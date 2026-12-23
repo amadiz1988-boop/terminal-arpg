@@ -373,6 +373,7 @@ const browserFiles = [
   "odin-look-stage.mjs",
   "odin-look.mjs",
   "odin-map-cells.mjs",
+  "odin-map-chunks.mjs",
   "odin-minimap.mjs",
   "odin-mob-hpbar.mjs",
   "odin-mob-swarm.mjs",

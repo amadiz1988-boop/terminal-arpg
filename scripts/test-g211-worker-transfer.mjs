@@ -71,7 +71,7 @@ async function fillRules(loads = LOADS, bundler = BUNDLER) {
 
 // M08：真 MapLoader 跑一次載入，ondata 照 ThreadEventHandler.js:154-156 的形狀送出
 async function transferRules(loads = LOADS) {
-  const { transferOwned, ownedBuffers } = await loadsModule(loads);
+  const { transferOwned, ownedBuffers } = await loadsModule(loads), { cutPosted } = await import(pathToFileURL(join(DASH, 'odin-map-chunks.mjs')).href); // FPS-8：打包進 Worker 的就是 transferOwned(self, cutPosted)
   const GND = await groundClass((await filler())(GROUND), dataUrl(LOADS)); // 打包替換後的（phone-std A2：多送 quads、index）
   const ground = synthGround(GND); ground.water = { level: 0, waveHeight: 1 };
   const gat = Object.create(GAT.prototype); gat.width = 9; gat.height = 7; gat.cells = Float32Array.from({ length: 9 * 7 * 5 }, (_, i) => i / 3);
@@ -81,7 +81,7 @@ async function transferRules(loads = LOADS) {
   globalThis.__g8lFakeFiles = { filesAlias: {}, load(name, done) { queueMicrotask(() => done(files[name] ?? `blob:${name}`)); } };
   const { default: MapLoader } = await import(dataUrl(`${swap(MAPLOADER, "import FileManager from '../Core/FileManager.js';", 'const FileManager = globalThis.__g8lFakeFiles;')}\n// ${seq++}`));
   const got = [], copies = [], scope = { postMessage(msg, transfer) { copies.push(structuredClone(msg)); got.push({ msg: structuredClone(msg, { transfer }), transfer: transfer ?? [] }); } };
-  transferOwned(scope);
+  transferOwned(scope, cutPosted);
   const sent = {};
   const done = new Promise((ok, fail) => {
     const map = new MapLoader();
@@ -92,16 +92,18 @@ async function transferRules(loads = LOADS) {
   });
   await done; // 載入走完：Worker 送出後沒有再讀被移走的陣列
   const byType = Object.fromEntries(got.map((g, i) => [g.msg.type, { ...g, copy: copies[i] }]));
-  const want = { MAP_ALTITUDE: ['cells'], MAP_GROUND: ['mesh', 'quads', 'index', 'waterMesh', 'lightmap', 'tileColor', 'shadowMap'], MAP_MODELS: ['buffer', 'vertices', 'index'] };
+  const cut = ['rel', 'runs', 'box', 'ends'].map(k => `chunks.${k}`), at = (data, path) => path.split('.').reduce((o, k) => o[k], data); // FPS-8：切好塊就不用再送整份編號（index 是 null），改送切塊表；水面沒有編號，所以沒有 rel
+  const want = { MAP_ALTITUDE: ['cells'], MAP_GROUND: ['mesh', 'quads', ...cut, 'waterChunks.runs', 'waterChunks.box', 'waterChunks.ends', 'waterMesh', 'lightmap', 'tileColor', 'shadowMap'], MAP_MODELS: ['buffer', 'vertices', ...cut] };
   for (const [type, keys] of Object.entries(want)) {
     const { msg, copy, transfer } = byType[type];
     assert.equal(transfer.length, keys.length, `M08 ${type}: moves ${keys.join(',')}`);
     for (const k of keys) {
-      assert.ok(bytes(msg.data[k]).equals(bytes(copy.data[k])), `M08 ${type}.${k}: the main thread gets the same bytes`);
-      assert.ok(msg.data[k].length > 0, `${type}.${k} not empty`);
-      assert.equal(sent[type][k].byteLength, 0, `M08 ${type}.${k}: the worker's copy is gone (moved, not copied)`);
+      assert.ok(bytes(at(msg.data, k)).equals(bytes(at(copy.data, k))), `M08 ${type}.${k}: the main thread gets the same bytes`);
+      assert.ok(at(msg.data, k).length > 0, `${type}.${k} not empty`);
+      assert.equal(at(sent[type], k).byteLength, 0, `M08 ${type}.${k}: the worker's copy is gone (moved, not copied)`);
     }
   }
+  assert.deepEqual([byType.MAP_GROUND.msg.data.index, byType.MAP_MODELS.msg.data.index], [null, null], 'FPS-8: the whole index is not sent as well');
   assert.deepEqual(byType.MAP_GROUND.msg.data.textures, ['blob:data\\texture\\a.bmp', 'blob:data\\texture\\b.bmp'], 'strings still copied');
   assert.equal(byType.MAP_PROGRESS.transfer.length, 0); assert.equal(byType.MAP_WORLD.transfer.length, 0);
   // 同一塊只列一次（重複列 postMessage 會丟 DataCloneError）；不蓋滿的 view、別的訊息、呼叫者自己給的清單都不動
@@ -115,7 +117,7 @@ async function transferRules(loads = LOADS) {
 }
 
 function bundleRules(bundler = BUNDLER, worker = WORKER) {
-  assert.match(bundler, /transferOwned\(self\);/, 'M08 the worker entry installs it');
+  assert.match(bundler, /transferOwned\(self, cutPosted\);/, 'M08 the worker entry installs it');
   assert.match(bundler, /if \(file\.endsWith\('\/vendor\/rbl\/Loaders\/Ground\.js'\)\) return groundFill\(code\);/, 'M09 the worker build rewrites Ground.js');
   assert.match(worker, /MAP_ALTITUDE:\w+=>\[\w+\.cells\]/, 'M08 in the built worker (regenerate: node scripts/gen-odin-rbl-bundle.mjs --write)');
   assert.match(worker, /waterMesh:\w+\.done\(\)/, 'M09 in the built worker');
@@ -126,7 +128,10 @@ const MUTANTS = [
   ['M08 no dedupe', 'return pick ? [...new Set(pick(msg.data).filter(whole).map(v => v.buffer))] : [];', 'return pick ? pick(msg.data).filter(whole).map(v => v.buffer) : [];'],
   ['M08 partial views moved', 'v.byteOffset === 0 && v.byteLength === v.buffer.byteLength', 'true'],
   ['M08 caller list dropped', 'if (transfer !== undefined) return send.call(scope, msg, transfer);', ''],
-  ['M08 models not moved', ' MAP_MODELS: d => [d.buffer, d.vertices, d.index] ', ' '],
+  ['M08 models not moved', ' MAP_MODELS: d => [d.buffer, d.vertices, d.index, ...cut(d)] ', ' '],
+  ['FPS-8 chunk tables not moved', 'const cut = d => [d.chunks, d.waterChunks]', 'const cut = d => []'],
+  ['FPS-8 water table not moved', 'const cut = d => [d.chunks, d.waterChunks]', 'const cut = d => [d.chunks]'],
+  ['FPS-8 not cut before sending', '    ready(msg);\n', ''],
   ['M08 ground lightmap not moved', 'd.waterMesh, d.lightmap, d.tileColor', 'd.waterMesh, d.tileColor'],
   ['M08 cells not moved', 'MAP_ALTITUDE: d => [d.cells], ', ''],
   ['M09 water edge', 'h[0] > top || h[1] > top || h[2] > top || h[3] > top', 'h[0] > top || h[1] > top || h[2] > top'],
@@ -144,7 +149,7 @@ test('mutants', { timeout: 120_000 }, async () => {
   const run = async (name, fn) => { try { await fn(); survived.push(name); } catch (error) { if (!(error instanceof assert.AssertionError) && !/DataCloneError|duplicate|Floats|count/i.test(`${error.name} ${error.message}`)) survived.push(`${name} (${error.message})`); } };
   for (const [name, from, to] of MUTANTS) { const loads = swap(LOADS, from, to); await run(name, async () => { await fillRules(loads); await transferRules(loads); }); }
   await run('M09 anchor swap dropped', () => fillRules(LOADS, swap(BUNDLER, "  [/mesh: new Float32Array\\(mesh\\),/, '...g8lPackGround(mesh.done(), this),'], // phone-std A2\n", '')));
-  await run('bundler: no transferOwned', () => bundleRules(swap(BUNDLER, '\\ntransferOwned(self);', '')));
+  await run('bundler: no transferOwned', () => bundleRules(swap(BUNDLER, '\\ntransferOwned(self, cutPosted);', '')));
   await run('bundler: Ground.js not rewritten', () => bundleRules(swap(BUNDLER, "if (file.endsWith('/vendor/rbl/Loaders/Ground.js')) return groundFill(code);", '')));
   console.log(`worker-transfer mutants: ${MUTANTS.length + 3}, survived ${survived.length}: ${survived.join('; ')}`);
   assert.deepEqual(survived, []);
