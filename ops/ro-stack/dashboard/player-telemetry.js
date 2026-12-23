@@ -123,10 +123,11 @@ const WEB_EXPERIENCE_QUEUE_LIMIT = 24;
 const WEB_EXPERIENCE_BATCH_BYTES = 6000;
 let webExperienceTelemetryQueuedBytes = 0;
 let webExperienceTelemetryFlushTimer = null;
-async function sendClassicTelemetry(url, options) {
-  try {await globalThis.CommandTracking.httpModule(() => import('/http-read.mjs?v=g211-w2-f-http'),
+async function sendClassicTelemetry(url, options) { // 回傳送到了沒
+  try {const sent = await globalThis.CommandTracking.httpModule(() => import('/http-read.mjs?v=g211-w2-f-http'),
     ({requestResponseJson}, deadline) => requestResponseJson(fetch, url, {...options, deadline, decode: null}), options);
-  } catch {}
+    return sent?.response?.ok === true;
+  } catch { return false; }
 }
 function flushWebExperienceTelemetry() {
   if (webExperienceTelemetryFlushTimer !== null) {
@@ -168,13 +169,17 @@ function reportPushApplyFailure(errorCode, error) {
 }
 // G8L-211 immersive-hunt-crash／crash-report：上一頁在可見中沒有正常離開（疑似當機）時留在手機上的真機紀錄（odin-hunt-diary.mjs），每次開頁第一個有效 full 之後送一次就清掉；同上，每個帳號都送。
 let huntDiaryReported = false;
+// 也給手機一鍵實測（odin-fxprobe.mjs，?fxprobe=1）量完當場送那一筆
+function postHuntDiag(diag) {
+  return sendClassicTelemetry('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', keepalive: true,
+    headers: { 'content-type': 'application/json', 'x-state-token': stateStreamSession?.connect?.().token ?? '' }, body: JSON.stringify({ events: [diag] }) });
+}
 function reportHuntDiary() {
   if (huntDiaryReported) return;
   huntDiaryReported = true;
   import('./odin-hunt-diary.mjs').then(({ takeHuntDiary }) => {
     const diag = takeHuntDiary(globalThis.localStorage);
-    if (diag) void sendClassicTelemetry('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', keepalive: true,
-      headers: { 'content-type': 'application/json', 'x-state-token': stateStreamSession?.connect?.().token ?? '' }, body: JSON.stringify({ events: [diag] }) }).catch(() => {});
+    if (diag) void postHuntDiag(diag);
   }).catch(() => {});
 }
 function payloadByteSize(payload) {
