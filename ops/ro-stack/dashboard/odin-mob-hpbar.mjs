@@ -32,7 +32,7 @@ export function installMobHpBar({ EntityManager, Entity, load, now = () => Date.
   const isMob = entity => entity?.objecttype === Entity.TYPE_MOB;
   const render = EntityManager.render;
   EntityManager.render = function (...args) {
-    if (!elite) return render.apply(this, args);
+    if (!elite || args[4]) return render.apply(this, args); // 第二趟（MapRenderer.js:404）只畫特效類的實體，沒有怪的血條
     let alive = 0;
     EntityManager.forEach(entity => { if (isMob(entity) && !entity.culled && !entity.remove_tick) alive++; });
     if (few && alive >= HPBAR_OFF) few = false;

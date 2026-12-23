@@ -12,11 +12,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
-import { ACTOR_VIEW_SWAPS, actorView, actorViewFill } from './gen-odin-rbl-bundle.mjs';
+import { ACTOR_LEAN_SWAPS, ACTOR_VIEW_SWAPS, actorLean, actorLeanFill, actorView, actorViewFill } from './gen-odin-rbl-bundle.mjs';
 
 const DASH = resolve(import.meta.dirname, '../ops/ro-stack/dashboard'), read = f => readFileSync(join(DASH, f), 'utf8').replaceAll('\r\n', '\n');
 const VIEW = read('odin-actor-view.mjs'), RENDER = read('vendor/rbl/Renderer/Entity/EntityRender.js'), MANAGER = read('vendor/rbl/Renderer/EntityManager.js'), SOUND = read('vendor/rbl/Renderer/Entity/EntitySound.js');
 const TYPE = Object.fromEntries([...read('vendor/rbl/Renderer/Entity/Entity.js').matchAll(/static (TYPE_[A-Z]+) = (-?\d+);/g)].map(m => [m[1], Number(m[2])]));
+const VIRTUE = [...read('vendor/rbl/Renderer/Entity/EntityState.js').matchAll(/^_stateToVirtue\[StatusConst\.Status\.(\w+)\] = StatusConst\.OPT3\.(\w+);/gm)], LEAN = 'Renderer/Entity/EntityRender.js';
 const HEADS = ['life', 'emblem', 'display', 'dialog', 'cast', 'room'], PARTS = ['shield', 'robe', 'weapon', 'weapon_effect', 'weapon_trail', 'head', 'accessory', 'accessory2', 'accessory3'];
 const sorted = L => [...L].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 const random = seed => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -30,6 +31,7 @@ const load = (code, deps) => {
 };
 
 const plain = async (f, deps = {}) => (await load(read(f), deps)).default, glMatrix = await load(read('vendor/rbl/Vendors/gl-matrix.js'), {}), StatusConst = await plain('vendor/rbl/DB/Status/StatusState.js', { StatusConst: await plain('vendor/rbl/DB/Status/StatusConst.js') });
+const glow = Object.fromEntries(VIRTUE.map(([, state, bit]) => [StatusConst.Status[state], StatusConst.OPT3[bit]])); // 狀態 → virtue 的哪一位（EntityState.js 原表）
 
 // ---- 假素材：大小、縮放、旋轉、錨點、聲音都亂給；八個方向的張數一樣（真素材也是）
 const ACTIONS = { IDLE: 0, WALK: 1, SIT: 2, ATTACK: 3, HURT: 4, DIE: 5, SKILL: 6, ATTACK1: -2, ATTACK2: -2, ATTACK3: -2 }, KINDS = 7;
@@ -54,8 +56,8 @@ function library(R) {
 const hill = (x, y) => 1.5 + 1.5 * Math.sin(x / 7) * Math.cos(y / 9); // 地面高低：人站在上面，圓影也畫在上面
 // ---- 一份世界。view：odin-actor-view.mjs 的原文（null＝純原廠）
 let clock = 0;
-async function world({ view, files, late = () => false, reach = null, blob = false, mouse = false }) {
-  const W = { quads: [], sounds: [], dom: [], attached: [], missing: [], asked: new Map(), factor: 0, now: null, reach, mouse }, mod = view === null ? null : await load(view, {});
+async function world({ view, patch = c => c, files, late = () => false, reach = null, blob = false, mouse = false }) {
+  const W = { quads: [], sounds: [], dom: [], attached: [], missing: [], asked: new Map(), factor: 0, binds: 0, now: null, reach, mouse }, mod = view === null ? null : await load(view, {});
   class Entity {
     constructor(o) {
       Object.assign(this, { position: Float32Array.from(o.at), direction: o.dir, headDir: 0, action: 0, job: 1002, _job: 1002, xSize: 5, ySize: 5, depth: 0, virtue: 0, remove_tick: 0, remove_delay: 500, culled: false, hideEntity: false, shield: 0, robe: 0, weapon: 0, accessory: 0, accessory2: 0, accessory3: 0, _castGlow: 0, _splitImageAge: -1, bodyHeight: 0,
@@ -66,7 +68,7 @@ async function world({ view, files, late = () => false, reach = null, blob = fal
       initSound.call(this); initRender.call(this); this.setAction({ action: 0, repeat: true, play: true });
       const draw = this.renderEntity; this.renderEntity = function () { W.now = this; try { return draw.call(this); } finally { W.now = null; } };
     }
-    getOpt3() { return false; }
+    getOpt3(state) { return state !== 0 && (this.virtue & glow[state]) !== 0; }
     setAction(a) { this.action = a.action; this.animation = { tick: clock, frame: a.frame ?? 0, repeat: a.repeat ?? false, play: a.play ?? true, next: a.next ?? false, delay: a.delay ?? 0, save: a.save ?? null, speed: 0, length: 0 }; this.sound.free(); }
     walkProcess() { this.steps++; if (this.action !== ACTIONS.WALK) return; const q = this.direction * Math.PI / 4, s = 1 / this.walk.speed * 16; this.position[0] += Math.cos(q) * s; this.position[1] += Math.sin(q) * s; this.position[2] = hill(...this.position); this.walk.dist += s; }
     entitiesWalkProcess() {}
@@ -74,15 +76,15 @@ async function world({ view, files, late = () => false, reach = null, blob = fal
   }
   Object.assign(Entity, TYPE); Entity.prototype.hideShadow = !blob; Entity.PickingPriority = { Normal: {}, Support: {} };
   const Client = { loadFile(name) { W.asked.set(name, clock); if (late(name)) { W.missing.push(name); return null; } return files.get(name) ?? null; } };
-  const SpriteRenderer = { position: new Float32Array(3), offset: new Float32Array(2), size: new Float32Array(2), color: new Float32Array(4), image: { palette: null, size: [0, 0] }, angle: 0, xSize: 5, ySize: 5, zIndex: 0, runWithDepth(a, b, c, f) { f(); }, bind3DContext() {}, beginBatch() {}, endBatch() {}, unbind() {},
-    render() { const { position: p, offset: o, size: s, xSize: x, ySize: y } = this; W.quads.push({ e: W.now, disk: Boolean(this.shadowQueue), at: [...p], q: [o[0] / 175 * x, o[1] / 175 * y, s[0] / 175 * x, s[1] / 175 * y, this.angle], frame: this.image.frame, color: [...this.color] }); } };
+  const SpriteRenderer = { position: new Float32Array(3), offset: new Float32Array(2), size: new Float32Array(2), color: new Float32Array(4), image: { palette: null, size: [0, 0] }, angle: 0, xSize: 5, ySize: 5, zIndex: 0, runWithDepth(a, b, c, f) { f(); }, bind3DContext() { W.binds++; }, beginBatch() {}, endBatch() {}, unbind() {},
+    render(one) { const { position: p, offset: o, size: s, xSize: x, ySize: y } = this; W.quads.push({ e: W.now, disk: Boolean(this.shadowQueue), at: [...p], q: [o[0] / 175 * x, o[1] / 175 * y, s[0] / 175 * x, s[1] / 175 * y, this.angle], one: Boolean(one), color: [...this.color] }); } };
   const deps = { glMatrix, StatusConst, SpriteRenderer, Client, Entity, Camera: { direction: 0 }, Ground: { getShadowFactor() { W.factor++; return 1; } }, Altitude: { getCellHeight: hill }, Session: { Entity: null }, DB: {}, GraphicsSettings: { performanceMode: false }, PathFinding: {}, KEYS: {}, Mouse: { screen: { x: NaN, y: NaN } }, SoundManager: { playPosition(name, at) { W.sounds.push(`${name}@${at[0]},${at[1]}`); } },
     GR2ModelRenderer: { attach: () => null, detach() {}, isMissing: () => false }, EntityComposer: { active: false, begin() {}, end() {}, capture: () => false, suspend: f => f(), endFrame() {}, remove() {} }, SpriteBatch: { active: true, atlasFor: () => null }, ...mod };
-  const { default: initSound } = await load(SOUND, deps), { default: initRender } = await load(mod ? actorViewFill(RENDER) : RENDER, deps), { default: EM } = await load(MANAGER, deps);
+  const { default: initSound } = await load(SOUND, deps), { default: initRender } = await load(mod ? patch(actorLeanFill(LEAN, actorViewFill(RENDER))) : RENDER, deps), { default: EM } = await load(mod ? patch(actorLeanFill('Renderer/EntityManager.js', MANAGER)) : MANAGER, deps);
   W.view = mod?.installActorView({ EntityManager: EM, Entity, EntityComposer: deps.EntityComposer, SpriteRenderer, SpriteBatch: deps.SpriteBatch, Client, Camera: deps.Camera, Session: deps.Session, shadow: () => W.reach, picking: () => W.mouse });
   const draw = cam => { deps.Camera.direction = cam.direction; EM.render({}, cam.modelView, cam.projection, {}, false); EM.render({}, cam.modelView, cam.projection, {}, true); };
   return Object.assign(W, { EM, Entity, Session: deps.Session, list: () => { const L = []; EM.forEach(e => { L.push(e); }); return L; }, take(...keys) { return keys.map(k => { const v = W[k]; W[k] = []; return v; }); },
-    frame(cam) { W.factor = 0; draw(cam); }, pane(cam) { W.view.pane(true); try { draw(cam); } finally { W.view.pane(false); } } });
+    frame(cam) { W.factor = W.binds = 0; draw(cam); }, pane(cam) { W.view.pane(true); try { draw(cam); } finally { W.view.pane(false); } } });
 }
 
 // ---- 鏡頭：看著 focus，離 dist，低頭 tilt、轉 yaw；世界座標同著色器 Project（x+0.5、−高度、y+0.5）
@@ -104,15 +106,16 @@ const onGround = (cam, e, points) => touches(points.map(([x, y]) => apply(cam.pr
 const laid = (cam, quad) => { const m = cam.modelView, r = [m[0], m[8]], f = [m[1], m[9]], n = Math.hypot(...r) || 1, k = Math.hypot(...f) || 1; return corners(quad.q).map(([x, y]) => [r[0] / n * x + f[0] / k * y * 1.3, r[1] / n * x + f[1] / k * y * 1.3]); };
 
 // ---- 一段亂數劇情：三份世界（原廠主畫面、原廠拿小視窗的鏡頭畫、新做法）餵同樣的事，每一格比。
-// panes：新的那份每三格先畫一遍小視窗。動作剛好在小視窗那一遍演完的，主畫面同一格就換下一個動作（原廠多畫一遍時也是），比沒有小視窗的早一格：那一格的圖不比，聲音最後比總數
-async function play({ view, seed, frames = 140, panes = false, reach = null, blob = false, mouse = false }) {
+// panes：新的那份每三格先畫一遍小視窗。動作剛好在小視窗那一遍演完的，主畫面同一格就換下一個動作（原廠多畫一遍時也是），比沒有小視窗的早一格：那一格的圖不比，聲音最後比總數。
+//   殘影也不比：原廠是先畫的那一遍留底，留到的是小視窗那顆鏡頭的面向（原廠多畫一遍時也是）
+async function play({ view, patch, seed, frames = 140, kinds = ['TYPE_MOB', 'TYPE_MOB', 'TYPE_PC', 'TYPE_NPC', 'TYPE_ITEM', 'TYPE_EFFECT'], panes = false, reach = null, blob = false, mouse = false }) {
   const R = random(seed), files = library(random(seed + 1)), hidden = new Set(['body2.act', 'head1.spr', 'mob3.act', 'weapon2.spr']), start = clock = 1e6, late = name => hidden.has(name) && clock < start + 900;
-  const opt = { files, late, reach, blob, mouse }, old = await world({ ...opt, view: null }), aside = await world({ ...opt, view: null }), now = await world({ ...opt, view }), all = [old, aside, now];
+  const opt = { files, late, reach, blob, mouse }, old = await world({ ...opt, view: null }), aside = await world({ ...opt, view: null }), now = await world({ ...opt, view, patch }), all = [old, aside, now];
   let next = 1; const each = f => { for (const w of all) f(w); }, born = (kind, at) => {
     const GID = next++, pc = kind === 'TYPE_PC', k = Math.floor(R() * (pc ? 3 : 6)), wear = Math.floor(R() * 3), [x, y] = at ?? [R() * 60 - 30, R() * 60 - 30], o = { at: [x, y, hill(x, y)], dir: Math.floor(R() * 8), body: `${pc ? 'body' : 'mob'}${k}`, size: R() < 0.2 ? 1.8 : 1, disk: [0.5, 1, 5][Math.floor(R() * 3)], set: { GID, objecttype: TYPE[kind], xSize: k === 5 ? 8 : 5, ySize: k === 5 ? 8 : 5, ...(pc ? { shield: 1, robe: 1, weapon: 1, accessory: 1, accessory2: 2, accessory3: 3 } : {}) } };
     each(w => { const e = new w.Entity(o); if (pc) for (const p of PARTS) Object.assign(e.files[p], { spr: `${p}${wear}.spr`, act: `${p}${wear}.act` }); w.EM.add(e); if (GID === 1) w.Session.Entity = e; }); return GID;
   };
-  born('TYPE_PC', [0, 0]); for (let i = 0; i < 44; i++) born(['TYPE_MOB', 'TYPE_MOB', 'TYPE_PC', 'TYPE_NPC', 'TYPE_ITEM', 'TYPE_EFFECT'][i % 6]);
+  born('TYPE_PC', [0, 0]); for (let i = 0; i < 44; i++) born(kinds[i % kinds.length]);
   const act = () => { // 每格兩件事
     const L = now.list(), GID = L[Math.floor(R() * L.length)].GID, k = R(), dir = Math.floor(R() * 8), a = R(), one = f => each(w => { const e = w.EM.get(GID); if (e) f(e, w); });
     if (k < 0.3) one(e => { e.direction = dir; e.setAction({ action: ACTIONS.WALK, repeat: true }); });
@@ -127,6 +130,8 @@ async function play({ view, seed, frames = 140, panes = false, reach = null, blo
     else if (k < 0.83) one(e => { e.attachments.list = a < 0.5 ? [900] : []; });
     else if (k < 0.86) one(e => { e._castGlow = a < 0.5 ? 1 : 0; });
     else if (k < 0.92 && L.length < 50) born(a < 0.5 ? 'TYPE_MOB' : 'TYPE_PC');
+    else if (k > 0.96) one(e => { const { OPT3: O } = StatusConst; e.virtue = [0, 0, O.QUICKEN, O.BERSERK, O.ENERGYCOAT, O.ASSUMPTIO, O.MARIONETTE, O.BUNSIN][dir]; });
+    else if (k > 0.93) one(e => { e[['_enableHalo', '_enableTrail', '_fastMoveTrail'][dir % 3]] = a < 0.7; });
   };
   const shot = () => camera({ focus: [R() * 16 - 8, R() * 16 - 8, 1], dist: 8 + R() * 50, tilt: 0.1 + R() * 1.1, yaw: R() * 6.28, fov: 0.25 + R() * 0.8, aspect: 0.4 + R(), shift: [R() - 0.5, R() - 0.5] });
   const fact = e => [e.GID, ...e.position, e.action, e.steps, e.ticks, e.walk.dist, e.depth, e.animation.frame, e.animation.play, e.animation.tick, e.animation.save === null, ...(panes || e.objecttype === TYPE.TYPE_PC ? [] : [e.sound._lastActionId, e.sound._lastAnimationId, e.sound._animCounter])].join(), n = { skipped: 0, drawn: 0, far: 0, panes: 0, cut: 0 };
@@ -144,8 +149,8 @@ async function play({ view, seed, frames = 140, panes = false, reach = null, blo
     old.frame(cam); now.frame(cam);
     const [q0, s0, d0, t0, m0] = old.take('quads', 'sounds', 'dom', 'attached', 'missing'), [q1, s1, d1, t1, m1] = now.take('quads', 'sounds', 'dom', 'attached', 'missing'), byId = L => sorted(L.map(fact));
     assert.deepEqual(byId(now.list()), byId(old.list()), `${tag} 狀態`); heard[0].push(...s0); heard[1].push(...s1); if (!panes) assert.deepEqual(sorted(s1), sorted(s0), `${tag} 聲音`); assert.deepEqual(sorted(d1.map(x => x.join())), sorted(d0.map(x => x.join())), `${tag} 頭上的 DOM`); assert.deepEqual(sorted(t1), sorted(t0), `${tag} 附掛圖那一步`); assert.deepEqual(sorted(new Set(m1)), sorted(new Set(m0)), `${tag} 還沒到的檔照樣去要`);
-    const skip = new Set(now.list().filter(e => Number.isNaN(e.boundingRect.x1)).map(e => e.GID)), row = q => [q.e.GID, ...q.at, ...q.q, ...q.color].join();
-    const just = new Set(panes ? now.list().filter(e => e.animation.tick === clock).map(e => e.GID) : []);
+    const skip = new Set(now.list().filter(e => Number.isNaN(e.boundingRect.x1)).map(e => e.GID)), row = q => [q.e.GID, ...q.at, ...q.q, q.one, ...q.color].join();
+    const just = new Set(panes ? now.list().filter(e => e.animation.tick === clock || e._trailData).map(e => e.GID) : []);
     assert.deepEqual(q1.filter(q => !just.has(q.e.GID)).map(row), q0.filter(q => !skip.has(q.e.GID) && !just.has(q.e.GID)).map(row), `${tag} 畫的每一筆、順序`);
     if (mouse) for (const e of now.list()) if (!skip.has(e.GID) && !just.has(e.GID)) assert.deepEqual(e.boundingRect, old.EM.get(e.GID)?.boundingRect ?? e.boundingRect, `${tag} 滑鼠外框`);
     for (const q of q0) if (skip.has(q.e.GID)) { assert.ok(!seen(cam, q), `${tag} ${q.e.GID} 號其實看得到：${JSON.stringify([q.disk, q.at, q.q])}`); if (q.disk) assert.ok(!onGround(cam, q.e, laid(cam, q)), `${tag} ${q.e.GID} 號平放的圓影看得到`); }
@@ -153,10 +158,11 @@ async function play({ view, seed, frames = 140, panes = false, reach = null, blo
     if (reach) for (const { e, up, side: s } of tops.values()) if (skip.has(e.GID)) for (let k = 0; k < 16; k++) { const L = Math.min(reach.reach * up, reach.most), c = Math.cos(k * Math.PI / 8), d = Math.sin(k * Math.PI / 8); assert.ok(!onGround(cam, e, [[-d * s, c * s], [d * s, -c * s], [c * L + d * s, d * L - c * s], [c * L - d * s, d * L + c * s]]), `${tag} ${e.GID} 號的影子伸進畫面`); }
     for (const e of old.list()) { if (!e.effectColor[3]) continue; if (skip.has(e.GID)) n.skipped++; else n.drawn++;
       const v = feet(cam, e.position), P = cam.projection, out = Math.max(...[0, 1].flatMap(i => [1, -1].map(s => { const k = [P[i] * s, P[4 + i] * s, P[8 + i] * s + P[11]], c = P[12 + i] * s; return -(k[0] * v[0] + k[1] * v[1] + k[2] * v[2] + c) / Math.hypot(...k); })), v[2]);
-      if (out > 20 && /^mob[01]/.test(e.files.body.act) && !e.attachments.list.length && !e._castGlow && !HEADS.some(k => e[k].display) && e !== old.Session.Entity && clock > start + 1000) { n.far++; assert.ok(skip.has(e.GID) || e.hideEntity, `${tag} ${e.GID} 號在 ${out.toFixed(0)} 格外還在畫`); } }
+      if (out > 20 && /^mob[01]/.test(e.files.body.act) && !e.attachments.list.length && !(e._castGlow || e.virtue || e._enableHalo || e._enableTrail || e._fastMoveTrail) && !HEADS.some(k => e[k].display) && e !== old.Session.Entity && clock > start + 1000) { n.far++; assert.ok(skip.has(e.GID) || e.hideEntity, `${tag} ${e.GID} 號在 ${out.toFixed(0)} 格外還在畫`); } }
     assert.ok(now.factor <= now.list().filter(e => !skip.has(e.GID)).length, `${tag} 畫不到的不問腳下亮度`);
+    assert.equal(now.binds, now.list().some(e => e.objecttype === TYPE.TYPE_EFFECT) ? 2 : 1, `${tag} 沒有特效類的實體，第二趟不綁程式`);
   }
-  assert.deepEqual(sorted(heard[1]), sorted(heard[0]), '全部的聲音'); assert.ok(n.skipped > frames * 5 && n.drawn > frames * 3 && n.far > frames / 8 && heard[0].length > 20 && (!panes || (n.panes > 20 && n.cut > n.panes)), `劇情太單調：${JSON.stringify({ ...n, heard: heard[0].length })}`);
+  assert.deepEqual(sorted(heard[1]), sorted(heard[0]), '全部的聲音'); assert.ok(n.skipped > frames * 5 && n.drawn > frames * 3 && n.far > 5 && heard[0].length > 20 && (!panes || (n.panes > 20 && n.cut > n.panes)), `劇情太單調：${JSON.stringify({ ...n, heard: heard[0].length })}`);
 }
 // 剛好開始不畫的那個位置：往八個方向各找一次「再近一點就會畫」的地方，把牠每個動作、每一張都擺一遍，沒有一張碰得到畫面；影子照最高的那一張算
 async function edge({ view }) {
@@ -184,23 +190,36 @@ async function kept({ view }) { // 畫不到的玩家：檔案不能被當成沒
   const heard = []; for (const v of [null, view]) { const u = await world({ view: v, files }), d = new u.Entity({ at: [500, 500, 0], dir: 0, body: 'body0', set: { GID: 9, objecttype: TYPE.TYPE_PC, robe: 1 } }); u.Session.Entity = {}; clock = 3e6; Object.assign(d.files.robe, { spr: 'robe2.spr', act: 'robe2.act' }); u.EM.add(d); d.setAction({ action: ACTIONS.SKILL, next: { action: ACTIONS.IDLE, repeat: true } }); for (let i = 0; i < 90; i++) { clock += 16; u.frame(cam); } heard.push(u.sounds); }
   assert.ok(heard[0].length > 0); assert.deepEqual(heard[1], heard[0], '袍子的聲音');
 }
-// 四關。變異各指名一關去抓
-const real = Date.now, STAGES = { 邊上: edge, 主畫面: async o => { await play({ ...o, seed: 11, reach: { reach: 1.4, most: 8 } }); await play({ ...o, seed: 23, blob: true }); await play({ ...o, seed: 53, mouse: true, frames: 90 }); }, 小視窗: async o => { await play({ ...o, seed: 37, mouse: true, reach: { reach: 3, most: 11 }, panes: true }); await play({ ...o, seed: 41, blob: true, panes: true }); }, 畫面外的玩家: kept };
-async function rules(view, ...names) { Date.now = () => clock; try { for (const n of names) await STAGES[n]({ view }); } finally { Date.now = real; } }
+// 狀態光、特效開的光暈與殘影：一隻在畫面裡走路，每一種各開一次，畫的每一筆（含混色）都和原廠一樣，而且真的比什麼都沒開多畫
+async function glowing({ view, patch }) {
+  const files = library(random(9)), cam = camera({ focus: [0, 0, 1.5], dist: 40, tilt: 0.7, yaw: 0.3, fov: 0.5, aspect: 0.6 }), { OPT3: O } = StatusConst; let plain = 0;
+  for (const { name, set } of [{ name: '什麼都沒開', set: {} }, ...['QUICKEN', 'OVERTHRUST', 'ENERGYCOAT', 'EXPLOSIONSPIRITS', 'BERSERK', 'MARIONETTE', 'ASSUMPTIO', 'BUNSIN', 'HALLUCINATIONWALK', 'SOULLINK'].map(k => ({ name: k, set: { virtue: O[k] } })), ...['_enableHalo', '_enableTrail', '_fastMoveTrail'].map(k => ({ name: k, set: { [k]: true } }))]) {
+    const rows = []; for (const o of [{ view: null }, { view, patch }]) { const w = await world({ ...o, files }); clock = 5e6; w.Session.Entity = {}; const e = new w.Entity({ at: [0, 0, hill(0, 0)], dir: 1, body: 'mob1', set: { GID: 5, objecttype: TYPE.TYPE_MOB, ...set } }); w.EM.add(e); e.setAction({ action: ACTIONS.WALK, repeat: true }); for (let i = 0; i < 40; i++) { clock += 16; w.frame(cam); } rows.push(w.quads.map(q => [...q.at, ...q.q, q.one, ...q.color].join())); }
+    assert.deepEqual(rows[1], rows[0], `${name}：畫的每一筆`); if (!Object.keys(set).length) plain = rows[0].length; else if (!['MARIONETTE', 'SOULLINK', 'BUNSIN'].includes(name)) assert.ok(rows[0].length > plain, `${name} 沒有多畫，這一條等於沒測`);
+  }
+}
+// 五關。變異各指名一關去抓
+const real = Date.now, STAGES = { 邊上: edge, 主畫面: async o => { await play({ ...o, seed: 11, reach: { reach: 1.4, most: 8 } }); await play({ ...o, seed: 23, blob: true }); await play({ ...o, seed: 53, mouse: true, frames: 90 }); }, 小視窗: async o => { await play({ ...o, seed: 37, mouse: true, reach: { reach: 3, most: 11 }, panes: true }); await play({ ...o, seed: 41, blob: true, panes: true }); await play({ ...o, seed: 61, panes: true, kinds: ['TYPE_MOB', 'TYPE_PC'], frames: 100 }); }, 畫面外的玩家: kept, 狀態光: glowing };
+async function rules(o, ...names) { Date.now = () => clock; try { for (const n of names) await STAGES[n](o); } finally { Date.now = real; } }
 
 void test('換掉的地方：三處各剛好一次，別的檔不動，錨點對不上就丟錯', () => {
   assert.equal(ACTOR_VIEW_SWAPS.length, 3); const out = actorView.transform(RENDER, 'E:/x/ops/ro-stack/dashboard/vendor/rbl/Renderer/Entity/EntityRender.js');
   for (const name of ['g8lFirst(this)', 'g8lAway(this, modelView, projection, calcAnimation)', 'g8lBare(this, modelView, projection)']) assert.equal(out.split(name).length, 2, name);
   assert.equal(actorView.transform(RENDER, 'E:/x/vendor/rbl/Renderer/Entity/EntityView.js'), null); assert.throws(() => actorViewFill(RENDER.replace('this.animations.process();', '')), /EntityRender/);
 });
+void test('少配物件的替換：錨點各剛好一次，別的檔不動', () => {
+  for (const f of Object.keys(ACTOR_LEAN_SWAPS)) { const code = read(`vendor/rbl/${f}`), out = actorLean.transform(code, `E:/x/vendor/rbl/${f}`); assert.notEqual(out, code); assert.throws(() => actorLeanFill(f, out.replace(/this\.list\.some|renderSecondary\(\);|\/\/ Use program/g, 'x')), /anchor moved/); }
+  assert.equal(actorLean.transform(RENDER, 'E:/x/vendor/rbl/Renderer/Entity/EntityView.js'), null);
+});
 void test('沒裝（installActorView 沒叫過）＝原廠：同一段劇情一筆不差', async () => {
   Date.now = () => clock; try { const files = library(random(3)), cam = camera({ focus: [0, 0, 0], dist: 25, tilt: 0.7, yaw: 0.4, fov: 0.5, aspect: 0.6 }), got = [];
     for (const view of [null, VIEW.replace('L = { shadow', 'return { pane() {}, on() {} }; L = { shadow')]) { clock = 3e6; const w = await world({ view, files }), R = random(8); for (let i = 1; i < 30; i++) w.EM.add(new w.Entity({ at: [R() * 60 - 30, R() * 60 - 30, 0], dir: i % 8, body: `mob${i % 6}`, set: { GID: i, objecttype: TYPE.TYPE_MOB } })); for (let i = 0; i < 40; i++) { clock += 16; w.frame(cam); } got.push(w.quads.map(q => [q.e.GID, ...q.at, ...q.q].join())); }
     assert.ok(got[0].length > 500); assert.deepEqual(got[1], got[0]); } finally { Date.now = real; }
 });
-void test('畫不到的只推進、不畫；畫得到的一筆不差；小視窗不多算一次', { timeout: 120000 }, () => rules(VIEW, ...Object.keys(STAGES)));
+void test('畫不到的只推進、不畫；畫得到的一筆不差；小視窗不多算一次', { timeout: 120000 }, () => rules({ view: VIEW }, ...Object.keys(STAGES)));
 void test('變異：每一條改壞都抓得到', { timeout: 300000 }, async t => {
   const swap = (from, to) => { assert.equal(VIEW.split(from).length, 2, `變異的錨點不是剛好一次：${from}`); return VIEW.replace(from, () => to); };
+  const caught = async (name, o, stage) => assert.rejects(rules(o, stage), e => { assert.equal(e.name, 'AssertionError', `${name}：${e.stack}`); t.diagnostic(`${name} → ${e.message.split(/\n/)[0]}`); return true; }, `沒抓到：${name}`);
   for (const [stage, name, from, to] of [
     ['邊上', '量大小不看縮放', 'Math.abs(f.width * l.scale[0]) / 2', 'f.width / 2'],
     ['邊上', '量大小只看第一個動作', 'for (const action of act.actions)', 'for (const action of act.actions.slice(0, 1))'],
@@ -232,5 +251,6 @@ void test('變異：每一條改壞都抓得到', { timeout: 300000 }, async t =
     ['畫面外的玩家', '玩家的檔放著不摸', 'if (beat % KEEP === 0)', 'if (false)'],
     ['畫面外的玩家', '袍子的聲音漏掉', 'if (q?.loud && i) w.loud = true;', ''],
     ['主畫面', '檔沒載好就跳過', '|| !span(e)) return false;', '|| (span(e), false)) return false;'],
-  ]) await assert.rejects(rules(swap(from, to), stage), e => { assert.equal(e.name, 'AssertionError', `${name}：${e.stack}`); t.diagnostic(`${name} → ${e.message.split(/\n/)[0]}`); return true; }, `沒抓到：${name}`);
+  ]) await caught(name, { view: swap(from, to) }, stage);
+  for (const [name, gone, stage = '狀態光'] of [['特效開的光暈沒畫', ' || entity._enableHalo'], ['特效開的殘影沒畫', ' || entity._enableTrail'], ['快跑的殘影沒畫', ' || entity._fastMoveTrail'], ['狀態光沒畫', 'entity.virtue || '], ['有特效類的也不跑第二趟', ' && !_list.some(e => e.objecttype == e.constructor.TYPE_EFFECT)', '主畫面']]) { let hit = 0; await caught(name, { view: VIEW, patch: c => { hit += c.split(gone).length - 1; return c.replace(gone, ''); } }, stage); assert.ok(hit > 0, `錨點不見：${gone}`); }
 });

@@ -168,6 +168,19 @@ export const ACTOR_VIEW_SWAPS = Object.freeze([
 ]);
 export const actorViewFill = code => `import { away as g8lAway, bare as g8lBare, first as g8lFirst } from '../../../../odin-actor-view.mjs';\n${swapped('Renderer/Entity/EntityRender.js', ACTOR_VIEW_SWAPS, code)}`;
 export const actorView = swapPlugin('g8l-actor-view', 'Renderer/Entity/EntityRender.js', actorViewFill);
+// 看得到的人每格少配物件（g211-fps-actors；照上游 roBrowserLegacy #1649 的做法，GPL-3）：renderElement 每個部位每格都問八次狀態光、配一個暫時函式和一個選項物件去叫 renderSecondBody，
+//   沒有光暈也沒有殘影時它一進去就返回。getOpt3 只看 virtue，所以 virtue 是 0、特效也沒開光暈殘影的，整段不進；有的照原文走。附掛圖那一步沒有東西時也不再配函式。
+//   白工第 15 條：EntityManager.render 每格叫兩次，第二次只畫特效類的實體（MapRenderer.js:404）；一個都沒有就不綁程式、不送矩陣與霧、不開關批次。排序照舊每叫一次數一次，先後不變。
+export const ACTOR_LEAN_SWAPS = Object.freeze({
+  'Renderer/Entity/EntityRender.js': [
+    [/\t\t\/\/ Check if special body effect and enable the correct blend mode\n/, '\t\tif (entity.virtue || entity._enableHalo || entity._enableTrail || entity._fastMoveTrail) {\n'],
+    [/\t\t\trenderSecondary\(\);\n\t\t\}\n/, '\t\t\trenderSecondary();\n\t\t}\n\t\t}\n'],
+  ],
+  'Renderer/Entity/EntityAttachments.js': [[/if \(!this\.list\.some\(/, 'if (!this.list.length || !this.list.some(']],
+  'Renderer/EntityManager.js': [[/\t\/\/ Use program\n/, '\tif (renderEffects && !_list.some(e => e.objecttype == e.constructor.TYPE_EFFECT)) {\n\t\treturn;\n\t}\n\n\t// Use program\n']],
+});
+export const actorLeanFill = (file, code) => swapped(file, ACTOR_LEAN_SWAPS[file], code);
+export const actorLean = { name: 'g8l-actor-lean', transform(code, id) { const file = Object.keys(ACTOR_LEAN_SWAPS).find(f => id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${f}`)); return file ? actorLeanFill(file, code) : null; } };
 // G8L-211 每格白工第 11 條（g211-vendor-waste/REPORT.md）：傷害數字與訊息圖（MISS、爆擊底…）的畫布寬高原本乘上 devicePixelRatio（Damage.js:199-200、:232-233、:443-444），
 // 字卻照原尺寸貼在正中間；畫的時候又拿整個框當大小（:476-477）。手機（3 倍）每個數字的四邊形是 9 倍面積的透明邊，上傳的位元組也是 9 倍。
 // 不乘之後字在畫面上的大小與位置照公式不變（框縮 3 倍、字占框的比例放大 3 倍；框與字的寬高差的奇偶不變，置中的半點位移也一樣）。
@@ -188,7 +201,7 @@ export const damageBox = swapPlugin('g8l-damage-box', 'Renderer/Effects/Damage.j
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, spriteAtlas, damageBox, idleClean, actorView],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, spriteAtlas, damageBox, idleClean, actorView, actorLean],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)

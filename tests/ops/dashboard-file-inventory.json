@@ -800,6 +800,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-actor-view.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-look.mjs",
     "kind": "前端需要"
   },
@@ -2941,10 +2945,6 @@
   },
   {
     "path": "odin-actor-shadow.mjs",
-    "kind": "前端需要"
-  },
-  {
-    "path": "odin-actor-view.mjs",
     "kind": "前端需要"
   },
   {
