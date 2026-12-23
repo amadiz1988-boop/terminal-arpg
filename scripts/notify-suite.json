@@ -125,6 +125,7 @@
     "scripts/test-g211-odin-glass-away.mjs",
     "scripts/test-g211-odin-glass-splat.mjs",
     "scripts/test-g211-odin-glass-water.mjs",
+    "scripts/test-g211-odin-glass-motes.mjs",
     "scripts/test-g211-odin-strike-browser.mjs",
     "scripts/test-g211-odin-strike-link.mjs",
     "scripts/test-g211-odin-strike-page.mjs",
