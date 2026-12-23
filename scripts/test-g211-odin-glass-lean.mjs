@@ -3,7 +3,7 @@
 // 1 合成依天氣分版本：和場景顏色無關的先在 1/4 大小算成小圖，全畫面那一趟每點只讀「場景＋小圖」（濕 2 張、乾 2 張＋最外圈、都有 4 張）。
 // 2 畫面不變：同一刻新舊逐點比，乾、濕、夜雨、霧、乾濕交接、太陽在前面的濕玻璃都幾乎一樣；手擦中、沙天走舊的那一支＝逐點相同。
 // 3 浮塵、水珠一顆不少：浮塵那幾個小三角形用同一條精簡算式＋舊合成那一句加亮再畫一次（同一張畫布、多一筆）；水珠那幾筆不變。
-// 4 預設開；一鍵退回舊玻璃（lean＝false、網址 ?glass=old 記在裝置上）。
+// 4 遊戲裡先關著；網址 ?glass=new 打開（記在裝置上）、執行中 lean(true／false) 切換。
 // 5 小圖和舊合成是同一份算式原文（不會各改各的）。
 // node：原文、假 GL 數每一格畫了哪幾筆；瀏覽器：真 Chromium（SwiftShader WebGL2）＋出貨的 odin-glass.mjs，同一份玻璃同一刻切新舊。每條下面都有變異。
 import assert from 'node:assert/strict';
@@ -88,10 +88,10 @@ function nodeChecks(mod) {
     const was = R.g.lean(), off = R.g.lean(false), c3 = R.frame(), back = R.g.lean(true), c4 = R.frame(); // 執行中切換
     ok(was === true && off === false && back === true && !names(c3).includes('layer') && c3.some(x => x[0] === 'comp' && x[1] === 0) && names(c4).includes('layer'), `lean(false) at run time: ${JSON.stringify([was, off, back, names(c3), names(c4)])}`);
   }
-  // 開關：網址 ?glass=old 記在裝置上；?glass=new 取消；存不了就只照網址
+  // 開關：沒說＝舊玻璃；網址 ?glass=new 記在裝置上；?glass=old 取消；存不了就只照網址
   const store = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v); } }; }, s = store(), broken = { getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); } };
-  ok(mod.leanChoice('', store()) === true && mod.leanChoice('?glass=old', s) === false && mod.leanChoice('', s) === false && mod.leanChoice('?x=1&glass=new', s) === true && mod.leanChoice('', s) === true, 'leanChoice: default new, ?glass=old sticks, ?glass=new clears');
-  ok(mod.leanChoice('?glass=old', broken) === false && mod.leanChoice('', broken) === true && mod.leanChoice('?glass=maybe', store()) === true, 'leanChoice: no storage follows the address only');
+  ok(mod.leanChoice('', store()) === false && mod.leanChoice('?x=1&glass=new', s) === true && mod.leanChoice('', s) === true && mod.leanChoice('?glass=old', s) === false && mod.leanChoice('', s) === false, 'leanChoice: default old, ?glass=new sticks, ?glass=old clears');
+  ok(mod.leanChoice('?glass=new', broken) === true && mod.leanChoice('', broken) === false && mod.leanChoice('?glass=maybe', store()) === false, 'leanChoice: no storage follows the address only');
   return bad;
 }
 void test('省力玻璃（node）：乾＝光圖→小圖→精簡合成→浮塵；濕＝小圖→精簡合成→水珠；沙天、手擦中走舊的那支；可以退回舊玻璃', async () => {
