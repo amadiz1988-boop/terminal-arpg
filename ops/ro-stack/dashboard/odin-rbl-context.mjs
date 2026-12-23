@@ -122,7 +122,7 @@ export function sameUniforms(gl) {
   const list = (at, v) => { const n = v.length; if (n > 16) { at.odinAge = -1; return true; } const k = sent(at, n); let changed = false; for (let i = 0; i < n; i++) if (k[i] !== v[i]) { k[i] = v[i]; changed = true; } return changed; };
   gl.getUniformLocation = (p, name) => p?.uniform?.[name] ?? p?.uniform?.[`${name}[0]`] ?? low.getUniformLocation(p, name);
   gl.uniform1f = (at, a) => { if (at && fresh(at, 1, a)) low.uniform1f(at, a); };
-  gl.uniform1i = (at, a) => { if (at && fresh(at, 1, a)) low.uniform1i(at, a); };
+  gl.uniform1i = (at, a) => { a = +a; if (at && fresh(at, 1, a)) low.uniform1i(at, a); }; // +：Legacy 送的是真假值（霧開不開、深度修正），記的是數
   gl.uniform2f = (at, a, b) => { if (at && fresh(at, 2, a, b)) low.uniform2f(at, a, b); };
   gl.uniform3f = (at, a, b, c) => { if (at && fresh(at, 3, a, b, c)) low.uniform3f(at, a, b, c); };
   gl.uniform4f = (at, a, b, c, d) => { if (at && fresh(at, 4, a, b, c, d)) low.uniform4f(at, a, b, c, d); };

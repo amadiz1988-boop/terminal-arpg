@@ -192,6 +192,7 @@ CHECKS['同一個參數送一樣的值就不送（g211-fps-main）：變了才�
   assert.deepEqual(sent(all), each('舊'), '第一次都送'); assert.deepEqual(sent(all), [], '一樣就不送');
   assert.deepEqual(sent(() => { gl.uniform3fv(c, v); v[2] = 4; gl.uniform3fv(c, v); gl.uniform3fv(c, v); gl.uniform3f(c, 1, 5, 4); gl.uniform3f(c, 0, 5, 4); gl.uniform1f(a, 0.6); gl.uniform1f(a, 0.5); m[15] = 0.2; gl.uniformMatrix4fv(d, false, m); }),
     ['舊 uniform3fv', '舊 uniform3f', '舊 uniform3f', '舊 uniform1f', '舊 uniform1f', '舊 uniformMatrix4fv'], '任何一個數變了就送（同一個陣列改內容也算），改回來也送');
+  const f = {}; assert.deepEqual(sent(() => { gl.uniform1i(f, true); gl.uniform1i(f, true); gl.uniform1i(f, 1); gl.uniform1i(f, false); gl.uniform1i(f, 0); }), ['舊 uniform1i', '舊 uniform1i'], '真假值也認得一樣');
   const e = {}, long = new Float32Array(32); assert.equal(sent(() => { gl.uniform4fv(e, long); gl.uniform4fv(e, long); }).length, 2, '長的陣列不比、照送'); assert.deepEqual(sent(() => { gl.uniform1f(null, 1); gl.uniform4fv(null, long); }), [], '著色器沒有的參數不必送');
   const p = { uniform: { uA: a, 'uL[0]': e } }; assert.deepEqual([gl.getUniformLocation(p, 'uA'), gl.getUniformLocation(p, 'uL')], [a, e], '建程式時列好的那個位置'); assert.equal(gl.getUniformLocation(p, 'uA'), a);
   assert.deepEqual(sent(() => gl.getUniformLocation(p, 'uB')), ['舊 getUniformLocation'], '表裡沒有的才問');

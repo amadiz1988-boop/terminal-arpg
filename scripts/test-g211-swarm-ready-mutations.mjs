@@ -44,6 +44,7 @@ const MUTANTS = [
   ['一樣的值照送', CTX, 'if (k[0] === a && (n < 2', 'if (n < 0 && (n < 2', AGAIN],
   ['第二個數沒比', CTX, '(n < 2 || k[1] === b) && ', '', AGAIN],
   ['陣列最後一個數沒比', CTX, 'for (let i = 0; i < n; i++) if (k[i] !== v[i])', 'for (let i = 0; i < n - 1; i++) if (k[i] !== v[i])', AGAIN],
+  ['真假值每次都送', CTX, 'a = +a; if', 'if', AGAIN],
   ['換新環境不重送（全黑）', CTX, 'low[name] = to; age++;', 'low[name] = to;', AGAIN],
   ['長的陣列也記', CTX, 'if (n > 16) { at.odinAge = -1; return true; } ', '', AGAIN],
   ['同一個參數兩個位置各記各的', CTX, 'p?.uniform?.[name] ?? ', '', AGAIN],
