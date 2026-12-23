@@ -3,7 +3,7 @@
 // 只有上一頁在可見中沒有正常離開才會送來，odin-hunt-diary.mjs），不連線、不對外發送。
 //   node scripts/player-crash-report.mjs --new --state <檔> [--dir <runtime>/dashboard]：只列上次之後新增的真人疑似當機，同類（裝置＋模式＋地圖）一行附次數；沒有就不輸出、exit 0。
 //   node scripts/player-crash-report.mjs --days N [--dir ...]：最近 N 天的真人疑似當機，同樣分組（滾動檔只保留約一天，見 production-telemetry.mjs hotWindowMs）。
-//   node scripts/player-crash-report.mjs --strike --days N [--dir ...]：諸神黃昏斷界每一刀的聲音有沒有響（R42；真機日記的 strike 那幾筆，玩家下次開頁才送來；測試帳號也列、標出來）。
+//   node scripts/player-crash-report.mjs --strike --days N [--dir ...]：諸神黃昏斷界每一刀的聲音有沒有響、抓節奏每一下早或晚幾毫秒（最後一段是各速度的平均；R42；真機日記的 strike 那幾筆，玩家下次開頁才送來；測試帳號也列、標出來）。
 // 其他報表測試帳號（is_test、UA 含 G211TEST）一律不列。對照同一時間的伺服器重啟（含部署換版：每次都重開 dashboard），來源是 dashboard 每次啟動的 *.out.log 第一行 at。
 import { readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -57,6 +57,12 @@ export function report(crashes, restarts) {
     g.why.size ? [...g.why].map(([n, w]) => `${n}：${w}`).join('；') : '原因不明（沒有資源上升、context lost、幀率急降或錯誤的紀錄）'}${
     g.restart.length ? `｜同時段伺服器重啟／部署：${[...new Set(g.restart)].join('、')}` : ''}`);
 }
+// 抓節奏：真人每一下差幾毫秒（日記 tap 欄）→ 各速度、各樣式的次數、命中幾成、平均與中位數（只算 ±250 毫秒以內：亂按的不拉歪）。調 odin-strike-ready.mjs RHYTHM.lag 用
+export function tapReport(texts) {
+  const groups = new Map(); for (const text of texts) { const [style, list = ''] = String(text ?? '').split(':'), [kind, pace] = style.split('-'); if (!pace) continue; for (const [, grade, ms] of list.matchAll(/(perfect|great|good|miss)(-?\d+)?/g)) for (const key of ['全部', `速度 ${pace}`, `樣式 ${kind}`]) { const g = groups.get(key) ?? { n: 0, hit: 0, dt: [] }; g.n++; if (grade !== 'miss') g.hit++; if (ms !== undefined && Math.abs(ms) <= 250) g.dt.push(Number(ms)); groups.set(key, g); } }
+  return [...groups].sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, { n, hit, dt }]) => { dt.sort((a, b) => a - b); return `抓節奏 ${key}：${n} 下、命中 ${Math.round(hit / n * 100)}%${dt.length ? `、平均 ${Math.round(dt.reduce((s, v) => s + v, 0) / dt.length)}、中位 ${dt[dt.length >> 1]} 毫秒（負＝早）` : ''}`; });
+}
+
 export function main(argv, { print = console.log, now = Date.now() } = {}) {
   const arg = name => { const i = argv.indexOf(name); return i < 0 ? undefined : argv[i + 1]; };
   const dir = resolve(arg('--dir') ?? join(process.env.RO_RUNTIME_ROOT ?? join(fileURLToPath(new URL('..', import.meta.url)), '.local', 'ro-stack'), 'dashboard'));
@@ -73,8 +79,8 @@ export function main(argv, { print = console.log, now = Date.now() } = {}) {
   const days = Number(arg('--days'));
   if (!(days > 0)) throw new Error('用法：--new --state <檔>、--days N 或 --strike --days N');
   if (argv.includes('--strike')) {
-    for (const l of readCrashes(dir, diary)) for (const r of l.rows) if (r.kind === 'strike' && (r.t ?? timeOf(l)) >= now - days * 86400000) print(`${hhmm(r.t ?? timeOf(l))} 角色 ${l.charId ?? '不明'}${l.isTest === true || l.testUa === true ? '（測試）' : ''} ${OS[l.dev?.os] ?? '裝置不明'} ${l.dev?.browser ?? '?'} ${l.dev?.ver ?? ''}｜${r.snd ?? '沒有內容'}`);
-    return 0;
+    const taps = []; for (const l of readCrashes(dir, diary)) for (const r of l.rows) if (r.kind === 'strike' && (r.t ?? timeOf(l)) >= now - days * 86400000) { if (l.isTest !== true && l.testUa !== true) taps.push(r.tap); print(`${hhmm(r.t ?? timeOf(l))} 角色 ${l.charId ?? '不明'}${l.isTest === true || l.testUa === true ? '（測試）' : ''} ${OS[l.dev?.os] ?? '裝置不明'} ${l.dev?.browser ?? '?'} ${l.dev?.ver ?? ''}｜${r.snd ?? '沒有內容'}${r.tap ? `｜${r.tap}` : ''}`); }
+    for (const line of tapReport(taps)) print(line); return 0;
   }
   const recent = crashes.filter(c => timeOf(c) >= now - days * 86400000), lines = report(recent, readRestarts(dir));
   print(lines.length ? `最近 ${days} 天真人疑似當機 ${recent.length} 次：` : `最近 ${days} 天沒有真人疑似當機`);

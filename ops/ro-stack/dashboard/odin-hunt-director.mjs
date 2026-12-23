@@ -91,7 +91,7 @@ export function createPipPacer() {
 // 對的是模型真正的外形；「入框＝真的看得見」以它為準（機位選好之前只能用可走格估，播出後由它驗，擋住就換機）。
 // 第 2 包：panels()：這支手機現在可以出幾格漫畫分格（0＝不出；舞台由量幀器給 5／3，卡死過就 0）；tops(x, y)：那一格上的地物（原廠 MAP_MODELS 的模型頂點）最高離地幾格，0＝沒有。
 export function createHuntDirector({ hero, entity, selfId, mobs = () => [], ground = () => 0, walkable = () => true, size = () => [400, 400], aspect = () => 0.46,
-  reduced = () => false, indoor = () => false, cave = () => false, upshot = () => UPSHOT.on, hpLow = () => false, pip = () => true, hide = () => {}, blocked = () => false, panels = () => 0, tops = () => 0 }) {
+  reduced = () => false, indoor = () => false, cave = () => false, upshot = () => UPSHOT.on, hpLow = () => false, pip = () => true, hide = () => {}, blocked = () => false, panels = () => 0, tops = () => 0, steady = () => false }) {
   let on = false, lastTick = 0, holdUntil = 0, since = 0, shown = null, last = null; // shown：最後輸出的節目；last：最後寫出的主畫面（防暈的基準）
   let foe = null, struck = false, lastAct = -1e9, lastHit = -1e9, dead = false, attackers = new Map(), wings = [];
   let take = null, takeAt = 0, wantCut = false, lineRun = 0, opening = 3, side = 1, arc = 0, badSince = null;
@@ -604,7 +604,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
       }
       if (!dep) {
         if (!take) start(choose(tick), tick, true);
-        const age = tick - takeAt, calm = !danger && tick >= safeUntil, slideMs = take.glide?.ms ?? 0, hold = age - slideMs, clock = take.th ? tick : Math.max(takeAt, tick - slideMs); // hold：滑到定位之後過了多久；clock：這一鏡自己的時間（滑的時候停在開頭，巡迴弧邊滑邊轉）
+        const age = tick - takeAt, calm = !danger && tick >= safeUntil && (!steady() || (lostSince !== null && tick - lostSince >= 400)), slideMs = take.glide?.ms ?? 0, hold = age - slideMs, clock = take.th ? tick : Math.max(takeAt, tick - slideMs); // hold：滑到定位之後過了多久；clock：這一鏡自己的時間（滑的時候停在開頭，巡迴弧邊滑邊轉）
         // 擊殺那一拍之後：留 0.9 秒；然後餘韻——該離場就從這裡起飛（§4.6 觸發），否則照排。
         if (calm && killAt !== askedKill && tick - killAt >= 900) { askedKill = killAt; if (departDue(tick)) depart(tick); }
         if (dep) return this.frame(tick);

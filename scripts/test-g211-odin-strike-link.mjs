@@ -3,12 +3,15 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { createHuntDirector } from '../ops/ro-stack/dashboard/odin-hunt-director.mjs';
+import * as hunting from '../ops/ro-stack/dashboard/odin-hunt-director.mjs';
 import { installLazyPost } from '../ops/ro-stack/dashboard/odin-rbl-post-lazy.mjs';
 import { REEL, createReel } from '../ops/ro-stack/dashboard/odin-strike-camera.mjs';
 import { createDeathHold, createOwners } from '../ops/ro-stack/dashboard/odin-strike-link.mjs';
-import { INK_FILES, NEBULAE, STRIKE_ART } from '../ops/ro-stack/dashboard/odin-strike-nebulae.mjs';
+import { GRADE_FILES, INK_FILES, NEBULAE, STRIKE_ART } from '../ops/ro-stack/dashboard/odin-strike-nebulae.mjs';
+import { GRADES, POP } from '../ops/ro-stack/dashboard/odin-strike-ready.mjs';
 import { STRIPS, createPrep, strips } from '../ops/ro-stack/dashboard/odin-strike-prep.mjs';
+import { hunt, shotId, world } from './lib/odin-hunt-rules.mjs';
+const { createHuntDirector } = hunting;
 
 // ---- 死亡封包（R40-4「先到先扣住，等第 10 段才倒…一律立刻放出，不准留下打不死的殘影」）
 const rig = () => { const waiting = new Set(), fed = [], hold = createDeathHold({ holding: id => waiting.has(id), feed: e => fed.push(e.id) }); return { waiting, fed, hold, die: id => hold.take({ e: 'out', id, why: 1 }) }; };
@@ -37,14 +40,24 @@ test('手指按下 0.45 秒內慢到停、停著不換鏡只跟主角、走的�
   { const other = stub(), r2 = createReel({ now: () => t, hero: () => hero }), w2 = r2.wrap(other.d); w2.frame(t); r2.stop(); t += REEL.stopMs; w2.frame(t); w2.frame(t += 16); hero = [30, 10, 0]; for (let i = 0; i < 100; i++) w2.frame(t += 16); const far = w2.frame(t).main.eye[0]; w2.map(t, false); hero = [50, 80, 0]; const fresh = w2.frame(t += 16).main.eye[0]; assert.ok(far - fresh > 10, `換圖：停著時跟主角走的那一段不帶過去（${far} → ${fresh}）`); r2.go(); for (let i = 0; i < 100; i++) w2.frame(t += 16); hero = [90, 80, 0]; const was = w2.frame(t += 16).main.eye[0]; r2.stop(); t += REEL.stopMs; const next = w2.frame(t).main.eye[0]; assert.ok(Math.abs(next - was) < 1, `下一刀從現在的位置算，不是上一刀的（${was} → ${next}）`); t -= 3232 + REEL.stopMs; t -= 1616 + REEL.stopMs + 16; hero = [16, 10, 0]; }
   reel.go(); t += 16; const first = w.frame(t).main.eye[0]; assert.ok(Math.abs(first - at) < 0.1, `接回的第一幀沒有跳：${first - at}`); assert.ok(seen.filter(Number.isFinite).at(-1) - before < 5, '從停下來的那一刻接著走'); let last = first, most = 0; for (let i = 0; i < 100; i++) { t += 16; const v = w.frame(t).main.eye[0]; most = Math.max(most, Math.abs(v - last)); last = v; } assert.ok(most < full + 0.12, `接回途中一幀最多移 ${most}`); assert.equal(reel.state().pace, 1); const n = seen.length; w.frame(t + 16); assert.ok(Math.abs(seen[n] - (t + 16 - reel.state().behind)) < 1e-6);
 });
-test('可以斬了＝不離場、不分格、正在分格的合回一格；離場或分格中＝主畫面不是主角那一幕；定格後的第一幀不當成卡頓（只算一次）', () => {
-  const { seen, d } = stub(); let diag = { departing: false, comic: null }; d.diagnostics = () => diag; const reel = createReel({ now: () => 0 }), w = reel.wrap(d); reel.ready(true); assert.equal(reel.busy(), true); w.frame(100); assert.deepEqual(seen[0], ['fold', 100]); reel.ready(false); assert.equal(reel.busy(), false); diag = { departing: true, comic: null }; assert.equal(reel.away(), true); diag = { departing: false, comic: '2a' }; assert.equal(reel.away(), true); d.on = () => false; assert.equal(createReel().away(), false); reel.froze(); assert.deepEqual([reel.skipped(), reel.skipped()], [true, false]);
+test('可以斬了＝不離場、不分格、正在分格的合回一格；離場、分格、怪物的視角＝主畫面不是主角那一幕（圈先收起來）；定格後的第一幀不當成卡頓（只算一次）', () => {
+  const { seen, d } = stub(); let diag = { departing: false, comic: null }; d.diagnostics = () => diag; const reel = createReel({ now: () => 0 }), w = reel.wrap(d); reel.ready(true); assert.equal(reel.busy(), true); w.frame(100); assert.deepEqual(seen[0], ['fold', 100]); reel.ready(false); assert.equal(reel.busy(), false); diag = { departing: true, comic: null }; assert.equal(reel.away(), true); diag = { departing: false, comic: '2a' }; assert.equal(reel.away(), true); for (const [shot, away] of [['N6', true], ['N6c', false], ['N4', false]]) { diag = { departing: false, comic: null, shot }; assert.equal(reel.away(), away, shot); } d.on = () => false; assert.equal(createReel().away(), false); reel.froze(); assert.deepEqual([reel.skipped(), reel.skipped()], [true, false]);
 });
 test('真的導演：出招前後畫面連續、中間一刀不剪、演完同一鏡接著滑', () => {
   const mobs = Array.from({ length: 12 }, (_, i) => ({ id: 100 + i, position: [100 + 4 * Math.cos(i), 100 + 4 * Math.sin(i), 0] })), hero = { position: [100, 100, 0] }; let t = 1e6;
   const reel = createReel({ now: () => t, hero: () => hero.position }), d = reel.wrap(createHuntDirector({ hero: () => hero, entity: id => mobs.find(m => m.id === id), selfId: () => 1, mobs: () => mobs, aspect: () => 0.46, pip: () => !reel.busy(), panels: () => (reel.busy() ? 0 : 5) }));
   d.set(true, t); const go = ms => { const out = []; for (let i = 0; i < ms; i += 16) { t += 16; if (i % 800 === 0) { d.event({ e: 'act', s: 1, t: 100, ty: 0, dmg: 5, at: t }, t); } out.push(d.frame(t)); } return out; }, jump = list => list.reduce((m, s, i) => (i ? Math.max(m, Math.hypot(...s.main.eye.map((v, k) => v - list[i - 1].main.eye[k]))) : m), 0);
   go(6000); const cuts = d.diagnostics(t).cuts, shot = d.diagnostics(t).shot, last = d.frame(t); reel.ready(true); reel.stop(); const slow = go(700), stopped = slow.at(-1); assert.ok(jump([last, ...slow]) < 0.6); t += 6900; reel.froze(); const after = go(1600); assert.deepEqual(after[0].main, stopped.main, '合上後的第一幀和定格那張同一個鏡位'); assert.equal(jump(after), 0, '跳數字時不動'); assert.equal(d.diagnostics(t).cuts, cuts, '從按下到數字跳完一刀都沒剪'); reel.ready(false); reel.go(); const back = go(700); assert.ok(jump([after.at(-1), ...back]) < 0.6, `接回去沒有跳 ${jump([after.at(-1), ...back])}`); assert.equal(d.diagnostics(t).shot.replace('G:', ''), shot.replace('G:', ''), '同一鏡接著演');
+});
+
+test('圈正在縮＝導演先別切（沉浸八條之三、中控 12/23 裁定）：四分鐘裡每一次在縮圈途中換鏡，都是主角已經 0.4 秒不在畫面裡；空拍照樣換鏡；被擋住、角色有危險照樣切', () => {
+  const film = (steady, ms = 240000) => { let w = null; w = world({ ...hunting, createHuntDirector: o => createHuntDirector({ ...o, steady: () => steady(w) }) }); w.pip = false; w.director.set(true, w.tick); w.run(ms, hunt(w, { smooth: true })); return w; }, shot = w => shotId(w.director.diagnostics(w.tick)), closing = tick => tick % 3000 < 2300; // 慢速：一圈 3 秒、縮圈到判定窗結束 2.3 秒；真的那一圈由 odin-strike-ready.mjs steady 給（另有測試）
+  const count = ({ frames: F, aspect }) => { let all = 0, inside = 0, early = 0; const gone = i => { const at = hunting.project(F[i - 1].out.main, [F[i].hero[0], F[i].hero[1], F[i].hero[2] + 0.8], aspect); return Math.abs(at.sx) > 1 || Math.abs(at.sy) > 1; }; for (let i = 30; i < F.length; i++) { const was = shotId(F[i - 1].d); if (shotId(F[i].d) === was) continue; all++; if (!closing(F[i].at) || was === 'N6') continue; inside++; if (!Array.from({ length: 25 }, (_, k) => i - 1 - k).every(gone)) early++; } return { all, inside, early }; };
+  const plain = count(film(() => false)), held = count(film(w => shot(w) !== 'N6' && closing(w.tick))); assert.ok(plain.early > 25, `沒有這一條時，縮圈途中常常換鏡：${plain.early}`); assert.equal(held.early, 0, '縮圈途中不換鏡（主角不見了例外）'); assert.ok(held.all > plain.all * 0.7, `空拍照樣換：${held.all}／${plain.all}`);
+  const w = film(() => true, 20000), from = shot(w), at = w.tick; w.run(3000); assert.equal(shot(w), from); w.blocked = true; while (shot(w) === from && w.tick < at + 9000) w.run(16); assert.ok(w.tick - at - 3000 < 1500, `被擋住：${w.tick - at - 3000} 毫秒後換`); w.blocked = false; const { cuts } = w.director.diagnostics(w.tick); w.hp = 0.1; w.run(16); assert.equal(w.director.diagnostics(w.tick).cuts, cuts + 1, '出事回主機：同一格就切');
+});
+test('斷界的圈接到導演：reel.closes 給的函式每次現問；沒有斷界（沒接）就是沒在縮', () => {
+  const reel = createReel(); assert.equal(reel.steady(), false); let v = true; reel.closes(() => v); assert.equal(reel.steady(), true); v = false; assert.equal(reel.steady(), false); const src = f => readFileSync(new URL(`../ops/ro-stack/dashboard/${f}`, import.meta.url), 'utf8'); assert.match(src('odin-hunt-stage.mjs'), /steady: \(\) => reel\.steady\(\)/); assert.match(src('odin-strike-stage.mjs'), /reel\.closes\(strike\.steady\)/);
 });
 
 // ---- 備料（R40-6「拆到蓄力七成之後的好幾格先備好」）
@@ -61,6 +74,9 @@ test('定格的畫面放在後製這一幀借過的那張：沒有效果在跑�
 });
 
 // ---- 素材與署名（R40-8）
+test('等級字兩套各四張：每一級都有、網址帶雜湊、一套不到 180 KB（每次集滿只載抽到的那一套）；最高的字也放得進主角頭上那一塊（不超過寬的三分之二）', () => {
+  assert.deepEqual(Object.keys(STRIKE_ART.grades), ['word', 'ink']); const seen = new Set(); for (const [set, files] of Object.entries(GRADE_FILES)) { assert.deepEqual(Object.keys(files), Object.keys(GRADES)); assert.ok(Object.values(files).reduce((s, f) => s + f.bytes, 0) < 180000); for (const [grade, f] of Object.entries(files)) { assert.match(f.sha256, /^[0-9a-f]{64}$/); seen.add(f.sha256); const art = STRIKE_ART.grades[set][grade]; assert.equal(art.url, `/ro/client/sky/strike-grade-${set}-${grade}.webp?v=${f.sha256.slice(0, 12)}`); assert.ok(Math.abs(art.ratio - f.h / f.w) < 1e-9 && art.ratio < 0.67); assert.ok(f.w >= POP[grade].wide * 390 * 2, '手機上不糊'); } } assert.equal(seen.size, 8);
+});
 test('28 個檔都登記了雜湊與大小、網址帶雜湊、放在天空照片的資料夾；總共不到 1.2 MB；身上星雲每一輪只要 25 KB 以下；13 張星雲的原圖都在設定頁那行署名裡', () => {
   const rows = [...NEBULAE.map(n => [n.name, n]), ...NEBULAE.map(n => [`${n.name}-a`, n.aura]), ...Object.entries(INK_FILES)]; assert.equal(new Set(rows.map(([, f]) => f.sha256)).size, 28); for (const [, f] of rows) { assert.match(f.sha256, /^[0-9a-f]{64}$/); assert.ok(f.bytes > 5000 && f.bytes < 120000); } assert.ok(rows.reduce((s, [, f]) => s + f.bytes, 0) < 1.2e6); for (const n of NEBULAE) assert.ok(n.aura.bytes < 25000, n.name);
   for (const n of STRIKE_ART.nebulae) assert.equal(n.url, `/ro/client/sky/strike-${n.name}.webp?v=${n.sha256.slice(0, 12)}`); for (const n of STRIKE_ART.nebulae) assert.equal(n.aura, `/ro/client/sky/strike-${n.name}-a.webp?v=${NEBULAE.find(q => q.name === n.name).aura.sha256.slice(0, 12)}`); assert.equal(STRIKE_ART.words, `/ro/client/sky/strike-name.webp?v=${INK_FILES.name.sha256.slice(0, 12)}`); assert.equal(STRIKE_ART.digits, `/ro/client/sky/strike-digits.webp?v=${INK_FILES.digits.sha256.slice(0, 12)}`);
