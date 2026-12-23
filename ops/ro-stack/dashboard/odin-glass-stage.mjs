@@ -19,7 +19,7 @@ export function installStageGlass(gl, gfx, hero, glass, covered, lamps, amount =
   const { enabled, strength, fine } = glassSettings(gfx, glass);
   // 主角真的站在畫面哪裡（R7：沉浸的導演會把主角放在旁邊，清楚的那一圈要跟著走）：身體中間（腳往上 1.2 格）；還沒有主角＝面板中心；抬頭看天、主角在鏡頭後面＝不在畫面裡（沒有那一圈）
   const where = () => { const p = Session.Entity?.position; return p ? onScreen(Camera.modelView, Camera.projection, [p[0] + 0.5, -p[2] - 1.2, p[1] + 0.5]) ?? [0.5, -9] : hero(); };
-  return installGlass({ gl, PostProcess, Damage, createProgram: (g, vs, fs) => WebGL.createShaderProgram.call(WebGL, g, vs, fs), enabled, strength, amount: () => amount('glass'), fine: () => Math.min(fine(), amount('glassFine')), hero: where,
+  return installGlass({ gl, PostProcess, Damage, createProgram: (g, vs, fs) => WebGL.createShaderProgram.call(WebGL, g, vs, fs), enabled, strength, air: () => amount('glassAir'), fine: () => Math.min(fine(), amount('glassFine')), hero: where,
     map: () => MapRenderer.currentMap, clock: () => serverNow() ?? Date.now(), vendorRain: () => RainWeather.isActive(), camera: () => Camera.modelView, projection: () => Camera.projection, lamps, covered,
     standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); // odin-gfx-stage.mjs 同一組
 }

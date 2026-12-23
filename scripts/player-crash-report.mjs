@@ -4,13 +4,18 @@
 //   node scripts/player-crash-report.mjs --new --state <檔> [--dir <runtime>/dashboard]：只列上次之後新增的真人疑似當機，同類（裝置＋模式＋地圖）一行附次數；沒有就不輸出、exit 0。
 //   node scripts/player-crash-report.mjs --days N [--dir ...]：最近 N 天的真人疑似當機，同樣分組（滾動檔只保留約一天，見 production-telemetry.mjs hotWindowMs）。
 //   node scripts/player-crash-report.mjs --strike --days N [--dir ...]：諸神黃昏斷界每一刀的聲音有沒有響（R42；真機日記的 strike 那幾筆，玩家下次開頁才送來；測試帳號也列、標出來）。
-//   node scripts/player-crash-report.mjs --film --days N [--dir ...]：過場影片按下到第一格幾毫秒（phone-std 8e；travel＝彩虹橋、service＝服務，加 wait＝影片沒趕上、走備用畫面），列法同上。
+//   node scripts/player-crash-report.mjs --level --days N [--dir ...]：畫質平衡器每次升降（使用者 12/23：待機也收到最低）：哪級到哪級、原因、當時一秒平均幾毫秒、是否還在載圖、怪數、全螢幕、抬頭；玩家下次開頁才送來，測試帳號也列、標出來。
+//   node scripts/player-crash-report.mjs --fxprobe --days N [--dir ...]：手機一鍵實測（?fxprobe=1）的結果：快測、細測、耐熱。
+//   node scripts/player-crash-report.mjs --pace --days N [--dir ...]：平常每格隔多久（同一種情況一段一筆：60／30／20 格與更慢各幾成、主程式毫秒、最慢那格在做什麼）。
+//   node scripts/player-crash-report.mjs --film --days N [--dir ...]：過場影片按下到第一格幾毫秒（phone-std 8e；travel＝彩虹橋、service＝服務，加 wait＝影片沒趕上、走備用畫面）。
 // 其他報表測試帳號（is_test、UA 含 G211TEST）一律不列。對照同一時間的伺服器重啟（含部署換版：每次都重開 dashboard），來源是 dashboard 每次啟動的 *.out.log 第一行 at。
 import { readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { causeText, decode, explain } from '../ops/ro-stack/dashboard/odin-fxprobe.mjs';
 
 const OS = { ios: 'iOS', android: 'Android', desktop: '桌機' }, MODE = { hunt: '狩獵', immersive: '沉浸', explore: '探索', full: '全開' };
+const WHY = { slow: '一秒平均太慢', long: '單獨卡住一格（毫秒＝那一格）', heat: '同樣畫面慢慢變慢（發燙）', crowd: '怪群先讓', storm: '暴雨先讓', enter: '第一次沉浸先讓', back: '忙完還原', try: '試著升一級', retry: '試升失敗退回' };
 const NEAR_MS = 2 * 60 * 1000; // 重啟在當機最後一筆前後 2 分鐘內＝重疊
 const ticks = rows => rows.filter(r => r.kind === 'tick');
 // 可能原因：規則只寫在這裡，每條回依據字串或 null；都不中＝原因不明（不猜）。
@@ -72,12 +77,13 @@ export function main(argv, { print = console.log, now = Date.now() } = {}) {
     return 0;
   }
   const days = Number(arg('--days'));
-  if (!(days > 0)) throw new Error('用法：--new --state <檔>、--days N、--strike --days N 或 --film --days N');
-  const kind = ['strike', 'film'].find(k => argv.includes(`--${k}`));
-  if (kind) {
-    for (const l of readCrashes(dir, diary)) for (const r of l.rows) if (r.kind === kind && (r.t ?? timeOf(l)) >= now - days * 86400000) print(`${hhmm(r.t ?? timeOf(l))} 角色 ${l.charId ?? '不明'}${l.isTest === true || l.testUa === true ? '（測試）' : ''} ${OS[l.dev?.os] ?? '裝置不明'} ${l.dev?.browser ?? '?'} ${l.dev?.ver ?? ''}｜${kind === 'film' ? `${r.step ?? '?'} ${r.filmMs === undefined ? '走備用畫面' : `${r.filmMs} 毫秒`}` : r.snd ?? '沒有內容'}`);
-    return 0;
-  }
+  if (!(days > 0)) throw new Error('用法：--new --state <檔>、--days N、--strike --days N、--level --days N、--pace --days N、--film --days N 或 --fxprobe --days N');
+  const each = (kind, say) => { for (const l of readCrashes(dir, diary)) for (const r of l.rows) if (r.kind === kind && (r.t ?? timeOf(l)) >= now - days * 86400000) print(`${hhmm(r.t ?? timeOf(l))} 角色 ${l.charId ?? '不明'}${l.isTest === true || l.testUa === true ? '（測試）' : ''} ${OS[l.dev?.os] ?? '裝置不明'} ${l.dev?.browser ?? '?'} ${l.dev?.ver ?? ''}｜${say(r)}`); return 0; };
+  if (argv.includes('--film')) return each('film', r => `${r.step ?? '?'} ${r.filmMs === undefined ? '走備用畫面' : `${r.filmMs} 毫秒`}`);
+  if (argv.includes('--strike')) return each('strike', r => r.snd ?? '沒有內容');
+  if (argv.includes('--level')) return each('level', r => `開頁後 ${r.up ?? '?'} 秒 ${r.map ?? '地圖不明'}（${MODE[r.mode] ?? '模式不明'}${r.full ? '、全螢幕' : ''}${r.look ? '、抬頭' : ''}）第 ${r.was ?? '?'} → ${r.lv ?? '?'} 級：${WHY[r.step] ?? r.step ?? '原因不明'}，平均 ${r.avgMs ?? '?'} 毫秒${r.main ? `（主程式 ${r.main}）` : ''}，${r.load ? '還在載圖' : '沒在載圖'}，怪 ${r.mobs ?? '?'} 隻`);
+  if (argv.includes('--fxprobe')) return each('fxprobe', r => explain(decode(r.fx)).join('\n   '));
+  if (argv.includes('--pace')) return each('pace', r => `${r.map ?? '地圖不明'}（${MODE[r.mode] ?? '模式不明'}${r.full ? '、全螢幕' : ''}${r.look ? '、抬頭' : ''}，怪 ${r.mobs ?? '?'} 隻、第 ${r.lv ?? '?'} 級）${r.n ?? '?'} 格：60 格 ${r.d16 ?? 0}%、30 格 ${r.d33 ?? 0}%、20 格 ${r.d50 ?? 0}%、更慢 ${r.d99 ?? 0}%；平均 ${r.avgMs ?? '?'} 毫秒、主程式 ${r.main ?? '?'}；最慢 ${r.worstMs ?? '?'}（${causeText(r.why)}）`);
   const recent = crashes.filter(c => timeOf(c) >= now - days * 86400000), lines = report(recent, readRestarts(dir));
   print(lines.length ? `最近 ${days} 天真人疑似當機 ${recent.length} 次：` : `最近 ${days} 天沒有真人疑似當機`);
   for (const line of lines) print(line);

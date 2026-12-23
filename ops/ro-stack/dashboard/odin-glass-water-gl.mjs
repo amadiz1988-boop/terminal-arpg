@@ -126,9 +126,10 @@ export function createWaterLayer({ gl, createProgram, fill }) {
   const eighth = g => board(g, 1, Math.max(1, Math.round(small.w / 2)), Math.max(1, Math.round(small.h / 2)), g.CLAMP_TO_EDGE, g.LINEAR), onto = (g, t, p) => { g.useProgram(p); g.bindFramebuffer(g.FRAMEBUFFER, t.fb); g.viewport(0, 0, t.w, t.h); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, small.tex); };
   return {
     data: D, cap,
-    // 場景縮成 1/4（連縮圖鏈）；水滴、霧都讀它
-    shrink(g, input, W, H, lamp = 0) {
+    // 場景縮成 1/4（連縮圖鏈）；水滴、霧都讀它。keep：沿用上一格的那張（有的話）
+    shrink(g, input, W, H, lamp = 0, keep = false) {
       const w = Math.max(1, Math.round(W / 4)), h = Math.max(1, Math.round(H / 4)); g.activeTexture(g.TEXTURE0);
+      if (keep && small?.w === w && small.h === h) return small.tex;
       if (!small || small.w !== w || small.h !== h) { dropSmall(); small = board(g, 1 + Math.floor(Math.log2(Math.max(w, h))), w, h, g.MIRRORED_REPEAT, g.LINEAR_MIPMAP_LINEAR); }
       g.useProgram(P.small); g.bindFramebuffer(g.FRAMEBUFFER, small.fb); g.viewport(0, 0, w, h); g.bindTexture(g.TEXTURE_2D, input); g.uniform1i(P.small.uniform.uTex, 0); g.uniform2f(P.small.uniform.uStep, 1 / W, 1 / H); g.uniform1f(P.small.uniform.uLamp, lamp); fill(P.small);
       g.bindTexture(g.TEXTURE_2D, small.tex); g.generateMipmap(g.TEXTURE_2D); return small.tex;

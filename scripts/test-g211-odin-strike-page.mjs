@@ -22,7 +22,8 @@ const DASHBOARD = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.m
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 async function open({ strike, leak = false } = {}) {
-  const s = await openSightPage({ viewport: { width: 320, height: 568 }, transformAsset: (p, text) => (p === '/odin-rbl-bundle/odin-rbl-stage.js' ? "throw new Error('test: 用原始碼樹');" : p === '/odin-rbl-stage.mjs' ? `import '/__patch.mjs';\n${text}` : text) });
+  // 畫質平衡器固定在玩家選的畫質：這裡用軟體繪圖、一格上百毫秒，不固定就會一路降級，關掉泛光後電腦版沒有後製、負片拿不到深度，測到什麼全看機器快慢
+  const s = await openSightPage({ viewport: { width: 320, height: 568 }, transformAsset: (p, text) => (p === '/odin-rbl-bundle/odin-rbl-stage.js' ? "throw new Error('test: 用原始碼樹');" : p === '/odin-rbl-stage.mjs' ? `import '/__patch.mjs';\n${text}\nbalance.frame = () => 0; window.__balance = balance;` : p === '/odin-strike-stage.mjs' ? text.replace('const strike = installStrike({', 'const strike = installStrike(window.__env = {') : text) });
   const { page } = s, asked = [], sent = []; let ss = 0, seq = 0, answer = null;
   if (leak) await page.addInitScript(leakProbe);
   page.on('request', r => { const p = new URL(r.url()).pathname; if (/strike/.test(p) && p !== '/odin-strike-camera.mjs') asked.push(p); }); // odin-strike-camera.mjs 是舞台打包檔的一部分（鏡頭接法），不是斷界開了才載的那幾支
@@ -108,7 +109,7 @@ test('同一頁連著試：手勢、收起來、伺服器拒絕、沉浸模式�
       const angle = () => s.evaluate(() => window.__rbl.Camera.angleFinal[1]), picks = () => s.evaluate(() => getComputedStyle(document.querySelector('.combat-window #log')).userSelect); let turned = await angle(); for (let k = 1; k <= 3; k++) { const was = turned; await s.drag([70, 420], [245, 420], { slow: 30 }); await wait(200); turned = await angle(); assert.notEqual(turned, was, `沒有怪＝不能斬：拖曳照舊轉鏡頭（第 ${k} 次；滑鼠拖曳不能選到戰況的字，不然第二次起就轉不動）`); } assert.equal(await s.evaluate(() => String(getSelection())), ''); assert.equal((await s.diag()).mode, 'idle'); assert.equal(await picks(), 'none', '全螢幕：戰況不選字'); assert.notEqual(await s.evaluate(() => { const c = document.documentElement.classList; c.remove('odin-fs'); const v = getComputedStyle(document.querySelector('.combat-window #log')).userSelect; c.add('odin-fs'); return v; }), 'none', '不是全螢幕：戰況照樣可以選字');
       await s.evaluate(() => { const i = document.createElement('input'); i.id = 'typing'; i.value = '打字中'; i.style.cssText = 'position:fixed;left:0;top:0;width:40px;z-index:99'; document.body.append(i); i.focus(); i.setSelectionRange(1, 2); });
       s.herd(20); await s.ready(); assert.equal(await picks(), 'none', '可以斬了：拖曳不選字（選到字之後，下一刀會被瀏覽器當成拖走那段字而取消）'); await s.page.keyboard.type('X'); assert.equal(await s.evaluate(() => { const i = document.getElementById('typing'), v = i.value; i.remove(); return v; }), '打X中', '正在打字的地方不受影響');
-      await s.drag([70, 420], [245, 420], { hold: true, slow: 30 }); await wait(200); assert.equal((await s.diag()).mode, 'draw'); assert.equal(await angle(), turned, '可以斬了：鏡頭不動'); await s.page.mouse.move(80, 420); await s.page.mouse.move(88, 420); await s.page.keyboard.press('Escape'); await s.evaluate(() => window.dispatchEvent(new Event('blur'))); await s.page.mouse.up(); await wait(500); assert.deepEqual([s.sent.length, (await s.diag()).mode], [0, 'idle'], '切走＝取消，不送');
+      await s.drag([70, 420], [245, 420], { hold: true, slow: 30 }); await wait(200); assert.equal((await s.diag()).mode, 'draw'); assert.equal(await angle(), turned, '可以斬了：鏡頭不動'); await s.page.mouse.move(80, 420); await s.page.mouse.move(88, 420); await s.page.keyboard.press('Escape'); await s.evaluate(() => window.dispatchEvent(new Event('blur'))); await s.page.mouse.up(); await s.until('切走＝收掉', async () => (await s.diag()).mode === 'idle'); await wait(200); assert.equal(s.sent.length, 0, '切走＝取消，不送');
       await s.ready(); await s.page.locator('.odin-fs-fold').click(); assert.equal(await s.evaluate(() => document.querySelector('.odin-fs-bar').classList.contains('is-folded')), true, '心跳的時候按鈕照樣按得到'); await s.page.locator('.odin-fs-fold').click(); assert.deepEqual(s.errors, []);
     });
     await t.test('該收起來就收起來：空拍機、城鎮搖桿、補給中、視窗蓋住——不跳、不能出招；好了自己回來（R40-2）', async () => {
@@ -139,6 +140,11 @@ test('同一頁連著試：手勢、收起來、伺服器拒絕、沉浸模式�
       }), own), kinds = list => [...new Set(list)].sort();
       const r = await watch(null), at = r.neg.indexOf('｜'); assert.deepEqual(kinds(r.calm), ['主角', '別人＋影', '｜'], `平常：只有主角不畫影子，也不留深度 ${r.calm}`); assert.equal(r.neg[0], '深度', `負片：還沒畫任何人就先留深度 ${r.neg}`); assert.deepEqual(kinds(r.neg.slice(0, at)), ['主角', '別人＋影', '深度']); assert.deepEqual(kinds(r.neg.slice(at + 1)), ['主角', '別人'], '遮罩裡誰的影子都不畫'); assert.deepEqual(r.kept, [false, false], '畫完還原：照大家的');
       assert.deepEqual((await watch(false)).kept, [true, false], '自己設過「要畫」：還是要畫'); assert.deepEqual((await watch(true)).kept, [true, true], '自己設過「不畫」：不動它'); assert.deepEqual(s.errors, []);
+    });
+    await t.test('斷界自己的分級問得到畫質平衡器：第 1 級以內＝不吃力、可以回來；第 2 級以上＝還在吃力（使用者：畫質一定要回到選的等級）', async () => {
+      await s.ready();
+      const r = await s.evaluate(() => { const own = Object.getOwnPropertyDescriptor(window.__balance, 'level'); try { return [0, 1, 2, 3, 4].map(n => { Object.defineProperty(window.__balance, 'level', { configurable: true, get: () => n }); return window.__env.rested(); }); } finally { Object.defineProperty(window.__balance, 'level', own); } });
+      assert.deepEqual(r, [true, true, false, false, false]);
     });
     await t.test('身上的星雲自己出錯：接住、連錯三次就不再畫；畫面照跑、照樣心跳、照樣可以斬（R48 demo 穩定優先）', async () => {
       await s.ready(); await s.until('星雲在', async () => (await s.diag()).aura.seen); const frames = () => s.evaluate(() => window.__frames), n = await frames(); await s.evaluate(() => { const { gl } = window.__rbl.Renderer; window.__sick = 0; gl.uniform1fv = () => { window.__sick++; throw new Error('壞了'); }; }); // 只有腳下那片的地面高低用到這一支

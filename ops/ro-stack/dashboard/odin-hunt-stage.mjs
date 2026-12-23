@@ -66,7 +66,7 @@ WebGL.createShaderProgram = function (gl, vs, fs, ...rest) {
 
 // lens(fov)：舞台的鏡片（Legacy vFov，只重算投影）。panel()：舞台的畫面 { width, height, dpr, cx, cy, scaleH }。
 // exploring()：城鎮、Native 推 explore.allowed（可探索，有搖桿）。這時沉浸鈕開的是空拍機（g211-drone-cam PLAN §5.2），否則是狩獵導演。
-export function installHunt({ lens, panel, exploring = () => false, where = () => ({}), scene = () => null, balance = null, storm = () => false, cast = () => false, layered = () => false }) {
+export function installHunt({ lens, panel, exploring = () => false, where = () => ({}), scene = () => null, balance = null, storm = () => false, cast = () => false, layered = () => false, loading = () => false, busy = () => 0 }) { // busy()：上一格主程式花幾毫秒（odin-rbl-stage.mjs）
   let director = null, wanted = false;
   // 空拍機只借 cinema 的天空穹頂（抬頭看得到地平線以上，Legacy 那裡是清屏黑）；不呼叫 cinema.set，所以不裝景深管線＝全清楚（FOCUS-RULES 第 42 列）。
   const flyer = { on: () => true, optics: () => drone.optics() }, gazer = { on: () => true, optics: () => ({ fov: Renderer.vFov, dof: tilt.focus(director.optics().dof), damage: Math.min(1, Math.max(0.3, (Camera.zoom * Math.tan((Renderer.vFov * Math.PI) / 360)) / 16.5)) }) }; // gazer：玩家抬頭看（odin-look-stage.mjs），全清楚；近鏡頭傷害數字縮小：照畫面框住幾格高和原廠俯視（125 × tan 7.5°＝16.5 格）的比例，最小同導演的 0.3
@@ -75,7 +75,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   // 分格保護（R3）：分格中嚴重卡住就收回、這次沉浸停用一段時間（odin-hunt-comic.mjs GUARD）。切回前景的第一幀間隔是背景暫停，不算（只記旗標，下一幀才定時間）。
   const guard = createComicGuard(); let comicWas = false, resumed = false;
   // 真機紀錄（odin-hunt-diary.mjs，G8L-211 crash-report）：地圖畫面每一幀都記（開頁前 90 秒每 5 秒、之後每 10 秒一筆水位；iphone-hang 加 texMB／canvasMB）；where()：舞台給地圖與畫面增強等級；模式在這裡判。
-  const diary = createHuntDiary({ storage: (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })(), snap: () => { const d = director.diagnostics(); return { ...where(), mode: director.on() ? 'immersive' : drone.on() || exploring() ? 'explore' : globalThis.document?.documentElement?.classList.contains('odin-fs') ? 'full' : 'hunt', lv: balance?.level ?? null, pipLevel: pacer.level(), canvasM: (Renderer.canvas?.width ?? 0) * (Renderer.canvas?.height ?? 0) / 1e6, canvasMB: (Renderer.canvas?.width ?? 0) * (Renderer.canvas?.height ?? 0) * 4 / 1048576, samples: canvasSamples(), heapMB: (globalThis.performance?.memory?.usedJSHeapSize ?? NaN) / 1048576, comics: d.comics, shot: d.shot }; } });
+  const diary = createHuntDiary({ loading, storage: (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })(), snap: () => { const d = director.diagnostics(); return { ...where(), mode: director.on() ? 'immersive' : drone.on() || exploring() ? 'explore' : globalThis.document?.documentElement?.classList.contains('odin-fs') ? 'full' : 'hunt', lv: balance?.level ?? null, pipLevel: pacer.level(), canvasM: (Renderer.canvas?.width ?? 0) * (Renderer.canvas?.height ?? 0) / 1e6, canvasMB: (Renderer.canvas?.width ?? 0) * (Renderer.canvas?.height ?? 0) * 4 / 1048576, samples: canvasSamples(), load: Number(loading()), mobs: mobs().length, full: Number(globalThis.document?.documentElement?.classList.contains('odin-fs') === true), look: Number(tilt.on()), heapMB: (globalThis.performance?.memory?.usedJSHeapSize ?? NaN) / 1048576, comics: d.comics, shot: d.shot }; } });
   // R4：子畫面與小格在同一張 WebGL 畫布裡貼（odin-hunt-panes.mjs）；context lost 時 handle 全作廢，下次用到時重建。
   const panes = createPanes({ track: trackGlState }); // iphone-hang 18:00：GL 狀態讀 odin-gfx 記下的值
   try { Renderer.canvas?.addEventListener('webglcontextlost', () => { diary.note('lost'); panes.lost(); }); Renderer.canvas?.addEventListener('webglcontextrestored', () => diary.note('restored')); } catch { /* no canvas yet */ }
@@ -112,7 +112,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     let shut = false; try { shut = enclosed(Altitude.width, Altitude.height, (x, y) => Altitude.getCellHeight(x, y), (x, y) => Boolean(Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE)); } catch { shut = false; }
     cave = isCave(String(MapRenderer.currentMap ?? '').replace(/\.(gat|rsw)$/i, ''), { building: DB.isIndoor(MapRenderer.currentMap) === true, enclosed: shut }); setSkyCave(MapRenderer.currentMap, cave); // 12/17 cave-nebula：洞穴＝地下城規則或幾何（中控 12/17 之三）
     droneJob(data?.buffer);
-    pulse?.hold(3000); // 載圖後幾秒的長格不算慢
+    pulse?.load(); // 載圖中、剛載完的長格不算慢
     return init.call(this, gl, data);
   };
   // ---- G8L-211 城鎮空拍機第 1 包（g211-drone-cam PLAN §2、§5）：碰撞柱高圖在地圖載入時（同一個 Models.init，模型頂點剛到、高度表已到：
@@ -406,7 +406,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   }
   const shots = [];
   // 畫質平衡器（odin-balance.mjs）：每幀一次；怪數只數活著的（同 director mobs）
-  const pulse = balance ? feedBalance(balance, { storm, strike: cast, mobs: () => mobs().length }) : null;
+  const pulse = balance ? feedBalance(balance, { storm, strike: cast, loading, mobs: () => mobs().length }) : null;
   MapRenderer.onRender = function huntRender(tick, gl) {
     if (reel.skipped()) lastTick = 0; // 斷界定格過：回來的第一格隔了好幾秒，不是卡（平衡器那邊由 odin-rbl-stage.mjs minimapFrame 說）
     pulse?.frame();
@@ -414,7 +414,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     if (tilt.finger() && director.on()) director.hold(tick); // 手指還按著（沒在動也算）：導演不回來
     const show = director.on() ? director.frame(tick) : null; // 空拍機開著時導演是關的（set 只開其中一個）
     tilt.begin(tick, flown || show ? 'theirs' : director.on() ? 'held' : '');
-    if (lastTick) diary.frame(tick, tick - lastTick, comicWas); // 每一幀（comicWas：上一幀是分格；導演關著時 set 已歸 false）
+    if (balance?.pinned) diary.rest(); else if (lastTick) diary.frame(tick, tick - lastTick, comicWas, busy()); // 每一幀（comicWas：上一幀是分格；導演關著時 set 已歸 false）
     if (flown) { if (pip && pipShown) { pipShown = false; pip.hidden = true; } comicHide(); }
     else if (show) {
       if (resumed) { resumed = false; guard.quiet(tick); }
@@ -445,7 +445,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   return {
     on: () => wanted, reel,
     drawn(fn) { shots.push(fn); }, // 下一格畫完的當下叫一次（畫布這時有整張畫面）
-    contextRestored() { pulse?.hold(3000); panes.lost(); cinema.contextRestored(); }, // G8L-211 iphone-hang（接 #911 換新 WebGL 環境，odin-rbl-stage parts）：分格 handle 作廢、景深與天空重建
+    contextRestored() { pulse?.load(); panes.lost(); cinema.contextRestored(); }, // G8L-211 iphone-hang（接 #911 換新 WebGL 環境，odin-rbl-stage parts）：分格 handle 作廢、景深與天空重建
     flying: () => drone.on(),
     landed: () => { const was = landed; landed = false; return was; },
     // 沉浸鈕（PLAN §5.2）：城鎮＋可探索 → 空拍機；否則 → 狩獵導演（現狀）。關：兩者都結束。
@@ -471,7 +471,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     // 單指拖曳與雙指（舞台的 cameraLook／cameraZoom 先問這裡）：空拍機開著就是它的轉向與推拉，回 true。
     look(x, y) { if (!drone.on()) return false; drone.look(x, y, Renderer.width); return true; },
     zoom(px) { if (!drone.on()) return false; drone.dolly(px); return true; },
-    map(tick, teleport) { pulse?.hold(3000); droneEnd(true); tilt.reset(); director.map(tick, teleport); guard.quiet(tick); }, // 伺服器換圖或傳送人物 → 鏡頭回人物（PLAN §5.3 狀態表）
+    map(tick, teleport) { if (teleport) pulse?.hold(3000); else pulse?.load(); droneEnd(true); tilt.reset(); director.map(tick, teleport); guard.quiet(tick); }, // 伺服器換圖或傳送人物 → 鏡頭回人物（PLAN §5.3 狀態表）
     event: (event, tick) => director.event(event, tick),
     hold: tick => director.hold(tick), heroUv: () => tilt.uv(),
     frame: tick => cinema.frame(tick), // 每幀畫完之後：鏡片與景深（焦點在誰由導演逐鏡給，含 dir）

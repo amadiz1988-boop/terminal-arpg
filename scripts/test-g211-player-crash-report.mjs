@@ -96,6 +96,15 @@ void test('--days N: the real suspected crashes of the last N days, grouped, tes
   } finally { r.done(); }
 });
 
+test('--level：平衡器每次升降一行：哪級到哪級、原因、毫秒、是否在載圖、怪數、全螢幕、抬頭；正常離開送來的也列、測試帳號標出來；不混進當機報表', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'crash-level-')), up = { kind: 'level', t: T0, up: 41.2, was: 0, lv: 4, step: 'slow', avgMs: 38.4, load: 1, mobs: 0, full: 1, look: 1, map: 'g8l_hub', mode: 'explore' };
+  try {
+    writeFileSync(path.join(dir, 'web-experience-telemetry-1.ndjson'), [{ actionId: 'immersive_hunt_diag', at: T0 + 1000, unclean: false, charId: 7, dev: { os: 'ios', browser: 'Safari', ver: 18 }, rows: [up, { kind: 'strike', t: T0, snd: 'draw:1/1' }] }, { actionId: 'immersive_hunt_diag', at: T0 + 2000, unclean: false, isTest: true, charId: 8, rows: [{ kind: 'level', t: T0, lv: 1 }] }].map(l => JSON.stringify(l)).join('\n'));
+    const out = []; assert.equal(main(['--level', '--days', '1', '--dir', dir], { print: l => out.push(l), now: T0 + 120000 }), 0); assert.equal(out.length, 2); assert.match(out[0], /角色 7 iOS Safari 18｜開頁後 41\.2 秒 g8l_hub（探索、全螢幕、抬頭）第 0 → 4 級：一秒平均太慢，平均 38\.4 毫秒，還在載圖，怪 0 隻$/); assert.match(out[1], /角色 8（測試）.*原因不明/);
+    const plain = []; main(['--days', '1', '--dir', dir], { print: l => plain.push(l), now: T0 + 120000 }); assert.deepEqual(plain, ['最近 1 天沒有真人疑似當機']);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('--strike：斷界每一刀的聲音紀錄，一刀一行；正常離開送來的也列、測試帳號標出來；不混進當機報表（R42-3）', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'strike-report-')), snd = 'draw:1/1~0.41 cut:0/1-gonex1', row = { kind: 'strike', t: T0, snd };
   try {

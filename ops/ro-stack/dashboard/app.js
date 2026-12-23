@@ -1367,7 +1367,7 @@ function loadOdinRblStage() {
       rebase: () => odinSightLink?.rebase?.(), onDead: () => location.reload(),
       onLoading: on => { odinMapLoading = on; odinExplore?.mapLoading(on); } }))))
     .catch(error => { console.warn('Odin Legacy stage unavailable', error); return null; })
-    .then(stage => { if (!stage) odinRblLoad = null; return stage; }));
+    .then(stage => { if (!stage) odinRblLoad = null; else if (/[?&]fxprobe=1(&|$)/.test(location.search)) void import('./odin-fxprobe.mjs').then(m => stage.probe(m.installFxProbe)); return stage; })); // fxprobe: 手機一鍵實測, only when the address asks for it
 }
 // R1c (使用者 12/06): an eye remembered open has Legacy build the character's map as soon as it is known, behind the logo when there is one, the way the
 // bridge-hold film does (stage prime: Legacy loads behind its loading picture, Renderer/MapRenderer.js:193-232, :630-650); the base that follows enters it
