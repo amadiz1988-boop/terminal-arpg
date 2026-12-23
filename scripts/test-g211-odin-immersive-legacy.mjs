@@ -348,7 +348,7 @@ const theBodies = async page => {
     const both = [[Session.Entity, 35, 61], [EntityManager.get(20), 98, 70]]; for (const [e, wide, top] of both) { e.renderEntity = function () { Object.assign(this.boundingRect, { x1: -wide / 2, x2: wide / 2, y1: top, y2: -5 }); }; e.attachments.renderAttachment = () => { window.attached++; return false; }; e.attachments.list = [{ renderBefore: false }]; }
     window.drawBodies = () => { for (const [e] of both) e.render(Camera.modelView, Camera.projection); }; });
   await page.clock.runFor(200);
-  const [hero, foe] = await seen(); [0.5 + 0.2, (61 / 175) * 5 + 0.2 + 0.65].forEach((v, i) => near(hero[i], v, `the hero, in cells: his head and cloak are other pictures ${hero}`, 0.01)); [1.4, 2.2].forEach((v, i) => near(foe[i], v, `the monster, as drawn ${foe}`, 0.01));
+  const [hero, foe] = await seen(); assert.ok(hero && foe, `both bodies are measured: ${JSON.stringify([hero, foe])}`); [0.5 + 0.2, (61 / 175) * 5 + 0.2 + 0.65].forEach((v, i) => near(hero[i], v, `the hero, in cells: his head and cloak are other pictures ${hero}`, 0.01)); [1.4, 2.2].forEach((v, i) => near(foe[i], v, `the monster, as drawn ${foe}`, 0.01));
   assert.ok(await page.evaluate(() => window.attached) >= 10, 'Legacy still draws the attachments');
 };
 

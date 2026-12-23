@@ -111,7 +111,8 @@ export const RULES = [
     const w = melee(mod, 300000), n = shotsOf(w.frames).length; assertRation(w.frames, '近戰');
     assert.ok(n >= 40, `300 秒只換了 ${n} 鏡：導演沒有在排鏡`); // 12/22 少切多滑：換鏡照舊，大多改成滑過去
   }],
-  ['規則 7：短殺（1.2 秒一隻）也守配額', mod => { const w = melee(mod, 120000, { killMs: 1200, swingMs: 400, walkMs: 200 }); assertRation(w.frames, '短殺'); assert.ok(shotsOf(w.frames).length >= 15); }],
+  ['規則 7：短殺（1.2 秒一隻）也守配額；主角一直被地物擋住（每台都看不到他）也一樣', mod => { const w = melee(mod, 120000, { killMs: 1200, swingMs: 400, walkMs: 200 }); assertRation(w.frames, '短殺'); assert.ok(shotsOf(w.frames).length >= 15);
+    const b = world(mod, { smooth: true }), step = hunt(b, { smooth: true }); b.pip = false; b.director.set(true, b.tick); b.run(90000, t => { b.blocked = t > 15000; step(t); }); assertRation(b.frames, '一直被擋'); assert.ok(rationedCuts(b.frames).length >= 15, '前提：一直被擋時一直在換鏡'); }], // camera-polish 之後平常每分鐘不到 3 刀，只有這時候才碰得到配額（不看配額的話 10 秒 8 刀）
   ['規則 7：各種擊殺節奏（1.5～7 秒一隻，離場中的換機、子畫面開關疊在一起）都守配額；小視窗放大每段最多 1 次', mod => {
     for (const killMs of [1500, 2000, 3200, 4600, 5200, 7000]) {
       const w = melee(mod, 240000, { killMs }); assertRation(w.frames, `${killMs} ms 一隻`);
