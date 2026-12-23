@@ -367,6 +367,8 @@
     "odin-drone-worker.mjs",
     "odin-drone-tour.mjs",
     "odin-hunt-stage.mjs",
+    "odin-look.mjs",
+    "odin-look-stage.mjs",
     "odin-gold-poring.mjs",
     "odin-rbl-missing.mjs",
     "odin-strike.mjs",
