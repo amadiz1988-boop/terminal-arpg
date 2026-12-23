@@ -336,7 +336,7 @@ function boot(aliases) {
   Thread.send('CLIENT_FILES_ALIAS', aliases ?? {});
   Renderer.gl = shellGl(getContext(Renderer.canvas, contextOptions())); countGl(Renderer.gl); // G8L-211 crash-report: live textures / buffers (odin-hunt-diary.mjs), from the context's first object
   if (!Renderer.gl) throw new Error('WebGL is not available');
-  Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn(), k => balance.amount(k))); glass = installStageGlass(Renderer.gl, () => gfxOn(), () => heroUv, () => glassOn(), () => glassAway(), () => gfx.lamps(), k => balance.amount(k)); // before the first map: Legacy compiles the ground / model / sprite shaders once; the glass compiles and draws its programs once here (the warm, behind the logo)
+  Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn(), k => balance.amount(k))); glass = installStageGlass(Renderer.gl, () => gfxOn(), () => hunt?.heroUv() ?? heroUv, () => glassOn(), () => glassAway(), () => gfx.lamps(), k => balance.amount(k)); // before the first map: Legacy compiles the ground / model / sprite shaders once; the glass compiles and draws its programs once here (the warm, behind the logo)
   scopeOverlays();
   EntityEngine();
   SkillEngine();
@@ -738,14 +738,15 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // G8L-211 camera drag: a finger at (x, y) turns Legacy's camera as its right-button drag does (Controls/MapControl.js:200-202, Core/Mobile.js:336-351
     // fill Mouse.screen and call Camera.rotate; Camera.js:384 turns 720 deg a screen width, :322-346 a second press within 500 ms back to straight);
     // null lets go (:317-319). The eye has no click-to-walk: while held the floor ray and the hover pick are off (MapRenderer.js:338, :418), and
-    // afterwards Mouse.screen is the shell again, as it was. KEYS.SHIFT / CTRL false: a plain drag turns, never tilts or zooms (12/06 §7-1).
+    // afterwards Mouse.screen is the shell again, as it was. A drag turns and tilts at once (user 12/23, in place of 12/06 §7-1's turn only: odin-look-stage.mjs), never zooms (KEYS.CTRL false).
     cameraLook(x, y) { if (immersive.look(x, y)) return; // G8L-211 空拍機：拖曳是它的偏航／俯仰（g211-drone-cam PLAN §5.1），不轉 Legacy 的鏡頭
       if (x === null) { Camera.rotate(false); if (lookHeld) { Mouse.screen = idleScreen; Mouse.intersect = lookHeld.intersect; lookHeld = null; } return; }
       lookHeld ??= { intersect: Mouse.intersect };
       immersive.hold(Renderer.tick); // the player's finger: the director lets go
-      Mouse.screen = lookScreen; Mouse.intersect = false; KEYS.SHIFT = false; KEYS.CTRL = false;
+      Mouse.screen = lookScreen; Mouse.intersect = false; KEYS.SHIFT = true; KEYS.CTRL = false; // SHIFT 只給下面那次按下：原廠連點兩下連俯仰一起回正（Camera.js:330-346）
       lookScreen.x = x; lookScreen.y = y; lookScreen.width = Renderer.width; lookScreen.height = Renderer.height;
       if (!Camera.action.active) Camera.rotate(true);
+      KEYS.SHIFT = false; // 拖曳照原廠是左右轉；上下由 odin-look-stage.mjs 同時加（原廠第三人稱也是一起，Camera.js:402-406）
     },
     // 12/06 user: the turn lives in full screen only; leaving it (odin-fullscreen.mjs set, every way out) puts the view back as a map entry does
     // (Camera.init, Camera.js:267-303: angle, height and zoom from the start; the stage's onLoad calls the same). 2nd package's pinch zoom resets here too.
