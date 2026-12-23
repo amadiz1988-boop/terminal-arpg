@@ -27,6 +27,7 @@ async function open({ strike, leak = false } = {}) {
   if (leak) await page.addInitScript(leakProbe);
   page.on('request', r => { const p = new URL(r.url()).pathname; if (/strike/.test(p) && p !== '/odin-strike-camera.mjs') asked.push(p); }); // odin-strike-camera.mjs 是舞台打包檔的一部分（鏡頭接法），不是斷界開了才載的那幾支
   await page.route(u => u.pathname === '/', async route => { const r = await route.fetch(); await route.fulfill({ response: r, headers: { ...r.headers(), 'content-security-policy': CSP } }); });
+  await page.addInitScript(() => { setInterval(() => dispatchEvent(new Event('odin-gfx-hold')), 700); }); // 畫質平衡器先別算（開設定頁時的同一個事件，odin-balance-feed.mjs）：機器忙的時候它會把後製收掉，那種格子沒有深度可留；平衡器自己在 test-g211-balance.mjs 驗
   await page.addInitScript(() => { window.__csp = []; addEventListener('securitypolicyviolation', e => window.__csp.push(`${e.violatedDirective} ${e.blockedURI} ${e.sourceFile}:${e.lineNumber}`)); });
   await page.route('**/__patch.mjs', route => route.fulfill({ contentType: 'text/javascript', body: PATCH }));
   await page.route('**/ro/client/**', route => { const p = new URL(route.request().url()).pathname; if (p === '/ro/client/rbl/scope.json') return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ scope: { maps: [MAP, 'prt_fild07'] }, tables: {} }) }); if (/\/(sky|damage)\//.test(p)) return route.fulfill({ contentType: 'image/bmp', body: picture(p) }); return route.fulfill({ status: 404, body: '' }); });
