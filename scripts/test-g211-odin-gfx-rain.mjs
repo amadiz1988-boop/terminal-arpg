@@ -365,17 +365,17 @@ void test('odin-gfx-thunder 排程: 下雨就打——開雨 6～25 秒後第一
 });
 
 function thunderRig({ tier = 0, hero = [100, 100, 0] } = {}) {
-  const calls = [], spam = [], made = { tex: 0, canvas: 0 }; let t = 0;
+  const calls = [], spam = [], made = { tex: 0, canvas: 0, prog: 0 }; let t = 0;
   const rec = k => (...a) => calls.push([k, ...a]);
   const gl = new Proxy({}, { get: (o, k) => (['drawArrays', 'enable', 'disable', 'blendFuncSeparate', 'useProgram', 'uniform4f', 'uniform3f', 'depthMask'].includes(k) ? rec(k === 'drawArrays' ? 'draw' : k)
     : k === 'createTexture' ? () => (made.tex++, {}) : k === 'isEnabled' ? () => true : k === 'getUniformLocation' ? (p, n) => n : /^[A-Z0-9_]+$/.test(String(k)) ? k : () => ({})) });
   const canvas = () => (made.canvas++, { width: 256, height: 512, getContext: () => new Proxy({}, { get: () => () => {} }) });
-  const th = installThunder({ gl, glState: { blend: [1, 2, 3, 4], program: 'prev', depthMask: true }, WebGL: { createShaderProgram: () => ({}) }, Altitude: { getCellHeight: (x, y) => x + y }, EffectManager: { spam: p => spam.push(p) }, makeCanvas: canvas, random: lcg(9), now: () => t });
+  const th = installThunder({ gl, glState: { blend: [1, 2, 3, 4], program: 'prev', depthMask: true }, WebGL: { createShaderProgram: () => (made.prog++, {}) }, Altitude: { getCellHeight: (x, y) => x + y }, EffectManager: { spam: p => spam.push(p) }, makeCanvas: canvas, random: lcg(9), now: () => t });
   const frame = (on = true, ms = 16, view = new Float32Array(16)) => { t += ms; return th.frame({ tier: on ? tier : -1, hero, view, proj: view, tick: t }); };
   return { th, calls, spam, made, frame, at: () => t };
 }
 void test('odin-gfx-thunder install: 打雷＝EffectManager.spam 雷暴特效 30（落點地面高度、60 ms）＋全畫面閃光＋閃電看板；貼圖整局只產生一次；L3 不打', () => {
-  const r = thunderRig(); let start = null, strikes = 0, frames = 0;
+  const r = thunderRig(); let start = null, strikes = 0, frames = 0; assert.equal(r.made.prog, 1, 'FPS-1：裝的時候（logo 期間）就編好，不等第一次打雷');
   for (let i = 0; i < 225000; i++) {
     const n = r.calls.length, x = r.frame(), c = r.calls.slice(n), draws = c.filter(k => k[0] === 'draw');
     if (x.strike) { start = r.at(); strikes++; }
@@ -399,7 +399,7 @@ void test('odin-gfx-thunder install: 打雷＝EffectManager.spam 雷暴特效 30
     assert.equal(p.position[2], p.position[0] + p.position[1], 'height = Altitude.getCellHeight at the strike');
     assert.equal(p.effectId, 30); assert.equal(p.duration, 60); assert.equal(typeof p.startTick, 'number');
   }
-  assert.equal(r.made.tex, 1, 'bolt texture made once'); assert.equal(r.made.canvas, 1, 'bolt drawn once');
+  assert.equal(r.made.tex, 1, 'bolt texture made once'); assert.equal(r.made.canvas, 1, 'bolt drawn once'); assert.equal(r.made.prog, 1, 'compiled once');
   const l3 = thunderRig({ tier: 3 }); for (let i = 0; i < 3600; i++) l3.frame(); assert.equal(l3.spam.length, 0, 'L3: no thunder'); assert.equal(l3.made.tex, 0);
   const l2 = thunderRig({ tier: 2 }); l2.frame(); l2.th.force(); assert.ok(l2.frame().strike, 'L2 still thunders');
   const off = thunderRig(); for (let i = 0; i < 3600; i++) off.frame(false); assert.equal(off.spam.length, 0, 'not raining (tier −1): no thunder');

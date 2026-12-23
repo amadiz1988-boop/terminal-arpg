@@ -378,6 +378,7 @@ const browserFiles = [
   "odin-minimap.mjs",
   "odin-mob-hpbar.mjs",
   "odin-mob-swarm.mjs",
+  "odin-occluder-ask.mjs",
   "odin-rail.mjs",
   "odin-rain-audio.mjs",
   "odin-rbl-adapter.mjs",

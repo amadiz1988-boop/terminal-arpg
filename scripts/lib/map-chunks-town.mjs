@@ -11,7 +11,7 @@ export function altitude() {
   for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) cells.set([hill(x, z), hill(x + 1, z), hill(x, z + 1), hill(x + 1, z + 1), 0], (x + z * W) * 5);
   return { cells, width: W, height: H };
 }
-// 地面：一片 2×2 格，照原廠的角順序（Loaders/Ground.js compile）；三成多一面往前的牆
+// 地面：一片 2×2 格，照原廠的角順序（Loaders/Ground.js compile；用的人再過一次 clientCut，和 Worker 一樣）；三成多一面往前的牆
 export function ground(seed = 3) {
   const rnd = rng(seed), mesh = [], at = (x, z) => hill(x, z);
   for (let j = 0; j < H / 2; j++) for (let i = 0; i < W / 2; i++) {

@@ -12,7 +12,7 @@ import glMatrix from '../ops/ro-stack/dashboard/vendor/rbl/Utils/gl-matrix.js';
 import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
 import { injectModelsVs } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { WEATHER, gust } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
-import { packGround, sharedVertices } from '../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs';
+import { clientCut, packGround, sharedVertices } from '../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs';
 import { chunkFill } from './gen-odin-rbl-bundle.mjs';
 import { H, W, WAVE, altitude, animated, camera, ground, hill, models, rng, water } from './lib/map-chunks-town.mjs';
 
@@ -23,7 +23,7 @@ async function load(src = SRC) { const stacks = dataUrl(src.stacks); return { ..
 
 // ---- 共用：一次載圖（照 Worker 送出的順序），留著原本那份對答案
 function townOf(m) {
-  const alt = altitude(), mesh = ground(), G = { ...packGround(mesh, { textures: ['a', 'b'], lightmap: { count: 4 }, width: W / 2, height: H / 2 }), waterMesh: water(), type: 0 }, M = models(); Object.assign(M, sharedVertices(M)); G.waterVertCount = G.waterMesh.length / 5;
+  const alt = altitude(), mesh = clientCut(ground()), G = { ...packGround(mesh, { textures: ['a', 'b'], lightmap: { count: 4 }, width: W / 2, height: H / 2 }), waterMesh: water(), type: 0 }, M = models(); Object.assign(M, sharedVertices(M)); G.waterVertCount = G.waterMesh.length / 5;
   const was = { ground: G.index.slice(), models: M.index.slice(), vertices: M.vertices.slice() };
   for (const [type, data] of [['MAP_ALTITUDE', alt], ['MAP_WORLD', { water: { waveHeight: -WAVE } }], ['MAP_GROUND', G], ['MAP_MODELS', M]]) m.cutPosted({ type, data }); // 浪高有負的（RSW 原樣）
   const all = n => Uint32Array.from({ length: n }, (_, i) => i);

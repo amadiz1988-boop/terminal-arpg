@@ -13,6 +13,7 @@ const ROOT = '/ro/asset-versions.json';
 const SCOPE = /^\/(?:ro\/client\/(?!appearance\/)|assets\/)/;
 const HASHED = /\.[0-9a-f]{16}\.[a-z0-9.]+$|^\/ro\/client\/rbl\/obj\/[0-9a-f]{64}\.bin$/;
 const RBL = '/ro/client/rbl/';
+const WITH_V = /^\?v=([0-9a-f]{12,16})$/; // 頁面自己帶內容版本的（光影圖、天空、傷害數字）：和版本表相同才由這裡給
 const AUDIO = /\.(?:mp3|m4a|ogg)$/i;
 
 // asset-versions.mjs assetKey 的同一個函式（測試對照兩邊）。
@@ -137,7 +138,7 @@ async function answer(event, url) {
   try {
     const hashed = HASHED.test(pathname);
     const v = hashed ? null : await versionOf(pathname);
-    if (!hashed && !v) return await fetch(request); // 表裡沒有：照舊走網路
+    if (!hashed && !v?.startsWith(WITH_V.exec(url.search)?.[1] ?? '')) return await fetch(request); // 表裡沒有、或頁面要的不是表上這一版：照舊走網路
     const cache = await caches.open(CACHE);
     const hit = await cache.match(pathname);
     if (hit && (hashed || hit.headers.get('x-asset-v') === v)) return await ranged(hit, request);
@@ -149,8 +150,11 @@ async function answer(event, url) {
     }
     const pending = filling.get(pathname);
     if (pending) { await pending; const kept = await cache.match(pathname); if (kept) return kept; }
-    const response = await download(cache, pathname, v, request.signal);
-    return response;
+    // 同一檔同時要兩次（開場預載和舞台）：後到的等先到的存好，不另抓一份。先到的失敗或被取消：後到的自己抓。
+    let release; const kept = new Promise(resolve => { release = resolve; });
+    filling.set(pathname, kept);
+    try { return await download(cache, pathname, v, request.signal); }
+    finally { if (filling.get(pathname) === kept) filling.delete(pathname); release(); }
   } catch {
     return fetch(request);
   }
@@ -191,6 +195,6 @@ self.addEventListener('fetch', event => {
   if (request.mode === 'navigate') { event.waitUntil(loadRoot().catch(() => null)); return; }
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin || url.search || !SCOPE.test(url.pathname)) return;
+  if (url.origin !== self.location.origin || (url.search && !WITH_V.test(url.search)) || !SCOPE.test(url.pathname)) return;
   event.respondWith(answer(event, url));
 });

@@ -32,7 +32,7 @@ import GraphicsSettings from './vendor/rbl/Preferences/Graphics.js';
 import { installCinema, reducedMotion } from './odin-cinema-stage.mjs';
 import { isCave, setSkyCave } from './odin-gfx-sky.mjs';
 import { createHuntDirector, enclosed, createPipPacer, legacyCamera, pipRect, eyeProjection, spriteSize, bring, SIZE } from './odin-hunt-director.mjs';
-import { inset, bbox, createComicGuard } from './odin-hunt-comic.mjs';
+import { LAYOUTS, inset, bbox, createComicGuard } from './odin-hunt-comic.mjs';
 import { createHuntDiary } from './odin-hunt-diary.mjs';
 import { createPanes } from './odin-hunt-panes.mjs';
 import { trackGlState } from './odin-gfx.mjs';
@@ -336,7 +336,8 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   const HEADS = ['life', 'emblem', 'display', 'dialog', 'cast', 'room']; // 頭上的 DOM（EntityRender.js:202-218）：主畫面那一次會照它的相機再寫一遍
   // target：這一格的鍵（子畫面的外框、小格）；dest：畫進它的哪一塊 [x, y, w, h]（像素）；aspect 就是 w÷h。子畫面與漫畫的小格都走這一條。
   // place：注視點落在格內哪裡（預設正中）＝投影中心移過去（等於鏡頭平移，不改透視；DESIGN-B §5.6.5 規則 3）。
-  function second(view, tick, gl, target, dest, place = [0.5, 0.5]) {
+  // room：漫畫小格變形完會到的框（odin-hunt-panes.mjs take）。
+  function second(view, tick, gl, target, dest, place = [0.5, 0.5], room = null) {
     const canvas = Renderer.canvas, dpr = canvas.width / Math.max(1, panel().width), w = Math.min(canvas.width, Math.max(1, Math.round(dest[2]))), h = Math.min(canvas.height, Math.max(1, Math.round(dest[3])));
     const skips = [...SKIPS, ...HEADS.map(k => [Object.getPrototypeOf(Session.Entity[k]), 'render']), ...(target === pip && OccluderFade.isActive() ? HOLE : [])], kept = skips.map(([owner, name]) => owner[name]);
     skips.forEach(([owner, name, own]) => { owner[name] = own ?? (() => {}); });
@@ -349,7 +350,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     // 子畫面的版面框：瀏覽器把外框對齊整數裝置像素，再內縮 2 px 線（odin-eye.css .odin-hunt-pip：border-box）＝舊畫布放大到的內容框
     const b = pipAt?.map(v => v * dpr), bx = b && Math.round(b[0]), by = b && Math.round(b[1]);
     const R = target === pip ? [bx + 2 * dpr, by + 2 * dpr, Math.round(b[0] + b[2]) - bx - 4 * dpr, Math.round(b[1] + b[3]) - by - 4 * dpr] : [0, 0, canvas.width, canvas.height];
-    panes.take(gl, target, [0, canvas.height - h, w, h], dest, [target.width, target.height], R, from, target === pip ? pipRoom : null);
+    panes.take(gl, target, [0, canvas.height - h, w, h], dest, [target.width, target.height], R, from, room ?? (target === pip && pipRoom ? [0, 0, ...pipRoom] : null));
     if (target === pip) panes.show(pip, [[R[0], R[1]], [R[0] + R[2], R[1]], [R[0] + R[2], R[1] + R[3]], [R[0], R[1] + R[3]]], [R[0], R[1], R[0] + R[2], R[1] + R[3], 4 * dpr]); // 內圓角＝6 px 外圓角減 2 px 線
     drawn++;
   }
@@ -371,6 +372,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     }
   }
   function comicHide() { cellPolys = null; if (!comicShown) return; comicShown = false; if (frameLayer) frameLayer.hidden = true; dropCells(); drawnRole.length = 0; lastPolys = ''; }
+  const spread = (c, poly, pad = 0) => { const [x0, y0, x1, y1] = bbox(poly); return [x0 * c.width - pad, y0 * c.height - pad, Math.max(1, (x1 - x0) * c.width) + 2 * pad, Math.max(1, (y1 - y0) * c.height) + 2 * pad]; }; // 四邊形的外接框 [x, y, w, h]（小格自己的座標）
   function comicDraw(comic, tick, gl) {
     const p = panel(), n = comic.panels.length, polys = comic.panels.map(x => inset(x.poly, 2.5, p.width, p.height));
     comicLayers(n - 1);
@@ -389,9 +391,8 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     for (let k = n > 1 ? pacer.cells(n - 1) : 0; k > 0; k--) {
       let i = comic.panels.findIndex((x, j) => j > 0 && x.view && drawnRole[j] !== x.role);
       if (i < 0) i = 1 + (rr++ % (n - 1));
-      const x = comic.panels[i], c = cells[i - 1];
-      if (x?.view && c) { const [x0, y0, x1, y1] = bbox(polys[i]), dest = [x0 * c.width, y0 * c.height, Math.max(1, (x1 - x0) * c.width), Math.max(1, (y1 - y0) * c.height)];
-        second(x.view, tick, gl, c, dest, x.place); drawnRole[i] = x.role; }
+      const x = comic.panels[i], c = cells[i - 1], goal = LAYOUTS[comic.id]?.panels[i]?.poly; // goal：變形完的樣子；多留 6 像素：剛長出來的細格內縮 2.5 px（兩倍密度）會翻到框外一點
+      if (x?.view && c) { second(x.view, tick, gl, c, spread(c, polys[i]), x.place, goal ? spread(c, goal, 6) : null); drawnRole[i] = x.role; }
     }
     const CW = Renderer.canvas.width, CH = Renderer.canvas.height; // 這一幀每格露出的四邊形（舊 clip-path 同一個），沒有的格不貼
     cells.forEach((c, i) => panes.show(c, i < n - 1 ? polys[i + 1].map(([x, y]) => [x * CW, y * CH]) : null, null, -i)); // 第 1 格最後貼（最上面），同舊的 DOM 順序
@@ -469,6 +470,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   return {
     on: () => wanted, reel,
     drawn(fn) { shots.push(fn); }, // 下一格畫完的當下叫一次（畫布這時有整張畫面）
+    warm: gl => cinema.warmSky(gl), // 舞台 boot（logo 期間）叫一次
     contextRestored() { pulse?.load(); panes.lost(); cinema.contextRestored(); }, // G8L-211 iphone-hang（接 #911 換新 WebGL 環境，odin-rbl-stage parts）：分格 handle 作廢、景深與天空重建
     flying: () => drone.on(),
     landed: () => { const was = landed; landed = false; return was; },

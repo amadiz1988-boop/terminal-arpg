@@ -51,7 +51,7 @@ async function fillRules(loads = LOADS, bundler = BUNDLER) {
   const Original = await groundClass(GROUND, loadsUrl), Filled = await groundClass(groundFill(GROUND), loadsUrl);
   for (const [W, H, seed, level, wave] of [[9, 7, 7, 0, 1], [1, 1, 3, 0, 1], [12, 5, 11, -9, 0], [6, 6, 5, 9, 0]]) {
     const a = synthGround(Original, W, H, seed), b = synthGround(Filled, W, H, seed);
-    const want = a.compile(level, wave), got = b.compile(level, wave);
+    const want = a.compile(level, wave), got = b.compile(level, wave); (await import(loadsUrl)).clientCut(want.mesh); // 對角線照官方切是另一件事（test-g211-ground-cut.mjs），其他逐位元組照舊
     for (const k of ['mesh', 'waterMesh', 'lightmap', 'tileColor', 'shadowMap']) {
       assert.ok(got[k] instanceof want[k].constructor, `${k} type`);
       assert.ok(bytes(got[k]).equals(bytes(want[k])), `M09 ${W}x${H}/${seed}: ${k} byte for byte`);
@@ -148,7 +148,7 @@ test('mutants', { timeout: 120_000 }, async () => {
   const survived = [];
   const run = async (name, fn) => { try { await fn(); survived.push(name); } catch (error) { if (!(error instanceof assert.AssertionError) && !/DataCloneError|duplicate|Floats|count/i.test(`${error.name} ${error.message}`)) survived.push(`${name} (${error.message})`); } };
   for (const [name, from, to] of MUTANTS) { const loads = swap(LOADS, from, to); await run(name, async () => { await fillRules(loads); await transferRules(loads); }); }
-  await run('M09 anchor swap dropped', () => fillRules(LOADS, swap(BUNDLER, "  [/mesh: new Float32Array\\(mesh\\),/, '...g8lPackGround(mesh.done(), this),'], // phone-std A2\n", '')));
+  await run('M09 anchor swap dropped', () => fillRules(LOADS, swap(BUNDLER, "  [/mesh: new Float32Array\\(mesh\\),/, '...g8lPackGround(g8lClientCut(mesh.done()), this),'], // phone-std A2；clientCut：對角線照官方切\n", '')));
   await run('bundler: no transferOwned', () => bundleRules(swap(BUNDLER, '\\ntransferOwned(self, cutPosted);', '')));
   await run('bundler: Ground.js not rewritten', () => bundleRules(swap(BUNDLER, "if (file.endsWith('/vendor/rbl/Loaders/Ground.js')) return groundFill(code);", '')));
   console.log(`worker-transfer mutants: ${MUTANTS.length + 3}, survived ${survived.length}: ${survived.join('; ')}`);
