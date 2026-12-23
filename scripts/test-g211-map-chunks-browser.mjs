@@ -22,7 +22,7 @@ try {
   const fresh = () => { const G = { ...L.packGround(L.clientCut(T.ground()), { textures: ['a', 'b'], lightmap: { count: 4 }, width: T.W / 2, height: T.H / 2 }), width: T.W / 2, height: T.H / 2, textures: [paint(1, 64, 64, FRONT), paint(2, 64, 64, FRONT)], lightmap: new Uint8Array(16 * 16 * 4).map((_, i) => (i % 4 === 3 ? 120 + (i * 7) % 130 : (i * 3) % 40)), lightmapSize: 4, tileColor: new Uint8Array(T.W * T.H).map((_, i) => (FRONT && i % 4 === 3 ? 255 : 200 + (i * 13) % 56)), shadowMap: null, waterMesh: T.water() }, m = T.models(); G.meshVertCount = G.index.length; G.waterVertCount = G.waterMesh.length / 5; m.infos.forEach((x, i) => { x.texture = paint(i, T.SHEETS[i][1], T.SHEETS[i][2], FRONT && (i < 5 || i === 7)); }); /* 第 7 批：貼圖沒洞、但是半透明的 */ return { G, m }; };
   async function world(tag, cut) { // 一個版本：自己的畫布、自己的模組
     const [Ground, Models, Anim, Water] = await Promise.all([get('/Renderer/Map/Ground.js', '?cut' + (cut ? '' : '&whole')), get('/Renderer/Map/Models.js', tag), get('/Renderer/Map/AnimatedModels.js', tag), get('/Renderer/Map/Water.js', tag)]);
-    const canvas = Object.assign(document.createElement('canvas'), { width: S, height: S }), gl = canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true }), live = new Set(), n = { draws: 0, points: 0, ups: 0, asked: 0, says: 0, first: 0 }; let ask = false;
+    const canvas = Object.assign(document.createElement('canvas'), { width: S, height: S }), gl = canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true }), live = new Set(), n = { draws: 0, points: 0, ups: 0, asked: 0, says: 0, first: 0, stuck: 0 }; let ask = false;
     for (const [make, drop] of [['createBuffer', 'deleteBuffer'], ['createTexture', 'deleteTexture'], ['createFramebuffer', 'deleteFramebuffer'], ['createVertexArray', 'deleteVertexArray']]) { const a = gl[make].bind(gl), b = gl[drop].bind(gl); gl[make] = () => { const o = a(); live.add(o); return o; }; gl[drop] = o => { live.delete(o); b(o); }; }
     for (const [k, at] of [['drawArrays', 2], ['drawElements', 1]]) { const f = gl[k].bind(gl); gl[k] = (...a) => { if (ask) n.asked++; else { n.draws++; n.points += a[at]; } f(...a); }; }
     const say = gl.vertexAttribPointer.bind(gl); gl.vertexAttribPointer = (...a) => { n.says++; say(...a); };
@@ -33,7 +33,7 @@ try {
     Ground.init(gl, G); Models.init(gl, m); for (const d of T.animated(M)) Anim.add(gl, d); Water.init(gl, water); for (let i = 0; i < 400 && (await import('/odin-rbl-textures.mjs')).texturesLoading(); i++) await new Promise(ok => setTimeout(ok, 5));
     const dome = gl.createProgram(); for (const [t, code] of [[gl.VERTEX_SHADER, '#version 300 es\\nvoid main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 1.0, 1.0); }'], [gl.FRAGMENT_SHADER, '#version 300 es\\nprecision highp float; out vec4 o; void main() { o = vec4(gl_FragCoord.xy / 224.0, 0.9, 1.0); }']]) { const x = gl.createShader(t); gl.shaderSource(x, code); gl.compileShader(x); gl.attachShader(dome, x); } gl.linkProgram(dome);
     const sky = () => { gl.useProgram(dome); gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true); };
-    const frame = (c, tick) => { gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); Camera.focus.set(c.focus); if (FRONT && cut && Models.g8lSolids(gl, c.view, c.proj, normal, fog, light)) { n.first++; gl.depthFunc(gl.LESS); } Ground.render(gl, c.view, c.proj, normal, fog, light); gl.depthFunc(gl.LEQUAL); if (FRONT) sky(); Models.render(gl, c.view, c.proj, normal, fog, light); Anim.render(gl, c.view, c.proj, normal, fog, light, tick); Water.render(gl, c.view, c.proj, fog, light, tick); const px = new Uint8Array(S * S * 4); gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+    const frame = (c, tick) => { gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); Camera.focus.set(c.focus); const loose = () => { if (gl.getParameter(gl.VERTEX_ARRAY_BINDING) !== null) n.stuck++; }; if (FRONT && cut && Models.g8lSolids(gl, c.view, c.proj, normal, fog, light)) n.first++; if (FRONT) { gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); } /* 沉浸時正式的地面也不混色、更近才畫（odin-gfx.mjs）；兩邊都這樣，比的是房子、地面、天空、樹葉的先後 */ Ground.render(gl, c.view, c.proj, normal, fog, light); loose(); gl.enable(gl.BLEND); gl.depthFunc(gl.LEQUAL); if (FRONT) sky(); Models.render(gl, c.view, c.proj, normal, fog, light); loose(); Anim.render(gl, c.view, c.proj, normal, fog, light, tick); Water.render(gl, c.view, c.proj, fog, light, tick); const px = new Uint8Array(S * S * 4); gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
     for (let i = 0; i < 12; i++) frame(T.camera(M, { at: [64, 0, 56] }), i * 16); // 貼圖疊每格搬一疊，先搬完
     return { gl, n, live, frame, chunks: Ground.g8lMesh, free() { Ground.free(gl); Models.free(gl); Anim.free(gl); Water.free(gl); } };
   }
@@ -45,12 +45,12 @@ try {
   // 遮擋詢問：同一個鏡頭，兩邊各問一次，等答案（淡化的強度有沒有動）
   Graphics.occluderFade = 'dither'; Camera.state = Camera.states.isometric; const asks = [];
   for (let i = 0; i < 24 && !FRONT; i++) {
-    const open = i % 3 === 2, x = open ? 5 + (i * 41) % 118 : 12 + (i * 37) % 104, z = open ? 5 + (i * 67) % 102 : 12 + (i * 29) % 88, c = T.camera(M, { at: [x, T.hill(x, z) - 1.3, z], yaw: i * 53, pitch: [225, 192, 184][i % 3], dist: [50, 14, 5][i % 3], fov: 40, aspect: 1 }), got = [];
+    const [x, z, empty] = i < 21 ? [12 + (i * 37) % 104, 12 + (i * 29) % 88, false] : [[6, 93, true], [9, 99, true], [39, 6, true]][i - 21], c = T.camera(M, { at: [x, T.hill(x, z) - 1.3, z], yaw: empty ? x * 7 + z * 3 : i * 53, pitch: empty ? 184 : [225, 192, 184][i % 3], dist: empty ? 5 : [50, 14, 8][i % 3], fov: 40, aspect: 1 }), got = []; // 最後三個站位旁邊什麼都沒有
     for (const w of [A, B]) { w.n.asked = 0; Fade.free(w.gl); Fade.beginFrame(w.gl, c.view, 1000); w.frame(c, 5000); w.gl.flush(); let left = 0; const ask = w.gl.getQueryParameter.bind(w.gl); w.gl.getQueryParameter = (q, p) => { const v = ask(q, p); if (p === w.gl.QUERY_RESULT) left++; return v; }; for (let k = 0; k < 400 && left < 2; k++) { await new Promise(ok => setTimeout(ok, 2)); Fade.beginFrame(w.gl, c.view, 1016 + k * 16); } delete w.gl.getQueryParameter; got.push([Fade.getStrength() > 0, left, w.n.asked]); Fade.free(w.gl); }
     asks.push(got);
   }
   const left = [A, B].map(w => ({ element: w.gl.getParameter(w.gl.ELEMENT_ARRAY_BUFFER_BINDING) !== null || w.gl.getParameter(w.gl.VERTEX_ARRAY_BINDING) !== null, unit: w.gl.getParameter(w.gl.ACTIVE_TEXTURE) - w.gl.TEXTURE0, error: w.gl.getError(), mesh: Boolean(w.chunks?.chunks?.pick && w.chunks.vertices && w.chunks.stride === 36) })); A.free(); B.free();
-  Object.assign(out, { rows, asks, left, live: [A.live.size, B.live.size], after: Boolean((await get('/Renderer/Map/Ground.js', '?cut')).g8lMesh) });
+  Object.assign(out, { stuck: A.n.stuck + B.n.stuck, rows, asks, left, live: [A.live.size, B.live.size], after: Boolean((await get('/Renderer/Map/Ground.js', '?cut')).g8lMesh) });
 } catch (e) { out.error = String(e?.stack || e); }
 out.done = true;
 </script>`;
@@ -83,6 +83,7 @@ async function rules(front = false) {
   const page = await browser.newPage(); let r;
   try { await page.goto(base + (front ? '?front' : '')); await page.waitForFunction(() => window.__out?.done, null, { timeout: 120000 }); r = await page.evaluate(() => window.__out); } finally { await page.close(); }
   if (r.error) throw new Error(r.error); // 不是斷言：變異寫壞、頁面報錯不算紅
+  assert.equal(r.stuck, 0, '頂點排法畫完就解開');
   assert.deepEqual(r.rows.filter(x => x.off).map(x => `${x.name}：${x.off} 個像素`), [], '每一格逐像素相同'); assert.equal(r.rows.length, 64); assert.ok(r.rows.every(x => x.lit > 224 * 224 / 10), '每一格都真的有畫面');
   const sum = (kind, side, key) => r.rows.filter(x => x.name.startsWith(kind)).reduce((a, x) => a + x[side][key], 0);
   for (const [kind, times] of [['down', 5], ['level', 2], ['up', 2]]) assert.ok(sum(kind, 'a', 'points') > times * sum(kind, 'b', 'points'), `${kind}：送的點數 ${sum(kind, 'a', 'points')} → ${sum(kind, 'b', 'points')}`);
@@ -92,7 +93,7 @@ async function rules(front = false) {
   if (front) { assert.ok(r.rows.every(x => x.b.first === 1 && x.a.first === 0), '每一格沒洞的都先畫了'); assert.deepEqual([r.left[1].element, r.left[1].error, r.live], [false, 0, [0, 0]]); return null; }
   assert.deepEqual(r.asks.map(([, b]) => b[0]), r.asks.map(([a]) => a[0]), '遮擋詢問：答案和整張畫一遍一樣'); const hit = r.asks.filter(([a]) => a[0]).length; assert.ok(hit >= 4 && hit <= 20 && r.asks.every(([a, b]) => a[1] >= 2 && b[1] >= 2), `樣本有擋到也有沒擋到（${hit}／24）`);
   assert.ok(r.asks.reduce((s, [, b]) => s + b[2], 0) * 4 < r.asks.reduce((s, [a]) => s + a[2], 0), '問的時候只送旁邊那幾筆');
-  assert.ok(r.asks.every(([a, b]) => b[2] > 0 || !a[0]), '旁邊一個模型都沒有的時候，整張畫一遍的答案也一定是沒擋（這時連顯示卡都不用問）'); assert.ok(r.asks.some(([, b]) => b[2] === 0), '樣本要有旁邊真的空的');
+  assert.ok(r.asks.every(([a, b]) => b[2] > 0 || !a[0]), '旁邊一個模型都沒有的時候，整張畫一遍的答案也一定是沒擋（這時連顯示卡都不用問）'); assert.ok(r.asks.filter(([, b]) => b[2] === 0).length >= 3, '樣本要有旁邊真的空的');
   assert.deepEqual(r.left, [{ element: false, unit: 0, error: 0, mesh: false }, { element: false, unit: 0, error: 0, mesh: true }], '不留編號緩衝、貼圖格、0 個 GL 錯誤；地面切塊對外拿得到'); assert.deepEqual([r.live, r.after], [[0, 0], false], '離圖：緩衝、貼圖、畫框全部還');
   return { hit, points: ['down', 'level', 'up'].map(k => `${k} ${Math.round(sum(k, 'a', 'points') / 8)} → ${Math.round(sum(k, 'b', 'points') / 8)} 點、${sum(k, 'a', 'draws') / 8} → ${sum(k, 'b', 'draws') / 8} 筆`) };
 }
@@ -116,7 +117,7 @@ const MUTANTS = [
   ['地面沒還', swap(MAP('Ground'), '_g8lChunks?.free(gl);', '')],
   ['頂點排法每格重說', swap(MAP('Models'), 'const g8lFresh = !_g8lVao;', 'const g8lFresh = true;')], ['頂點排法沒還', swap(MAP('Ground'), 'gl.deleteVertexArray(_g8lVao);', '')], ['畫完沒解開', swap(MAP('Models'), '\tgl.bindVertexArray(null);\n', '')],
   ['貼圖疊沒還', swap(MAP('Models'), '_g8lStacks?.free();', '')],
-  ['有洞的先畫', swap(CH, 's.split ? [1, 0] : [0]', 's.split ? [0, 1] : [0]'), true], ['有洞的當成沒洞', swap('/odin-rbl-textures.mjs', 'if (d[i] !== 255) return false;', ''), true], ['半透明的也先畫', swap(MAP('Models'), '!o.thin && ', ''), true],
+  ['有洞的先畫', swap(CH, 's.split ? [1, 0] : [0]', 's.split ? [0, 1] : [0]'), true], ['有洞的當成沒洞', swap('/odin-rbl-textures.mjs', 'if (d[i + 3] !== 255) whole = false;', ''), true], ['半透明的也先畫', swap(MAP('Models'), '!o.thin && ', ''), true],
   ['剩下的沒畫', swap(CH, 'i1 = part === 1 ? s.ahead : s.batches.length', 'i1 = s.ahead || s.batches.length'), true], ['先畫的時候照樣混色', swap(MAP('Models'), '\tgl.disable(gl.BLEND);\n', '\tgl.blendFunc(gl.ONE, gl.ONE);\n'), true],
 ];
 for (const [name, fn, front] of MUTANTS) test(`變異 ${name} 必須紅`, { timeout: 150_000 }, async () => {
