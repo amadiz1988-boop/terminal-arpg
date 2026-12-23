@@ -236,6 +236,13 @@ void test('成本：怪再多也只多一筆繪圖；玩家（各自一張合成
   w.frame(); w.frame(); assert.equal(w.shadow.diagnostics().actors, A.actors);
 });
 
+void test('算影子只看上一輪畫出來的人：不為了影子再把全場翻一遍；沒有燈時大家背同一個太陽，走動、離場、離圖照舊', () => {
+  const w = world(), me = w.player(), mob = w.add({ position: [102, 100, 0] }); w.frame();
+  let turns = 0; const all = w.list; w.hero = me; w.list = { *[Symbol.iterator]() { turns++; yield* all; } }; w.frame(); assert.equal(turns, 2, '掛記錄一次、畫一次；算影子那次拿掉'); w.list = all;
+  const at = () => bodies(w.rows(w.frame())).map(r => r.at.slice(0, 2)); mob.position[0] = 103; near(Math.max(...at().map(p => p[0])), 103.5); // 畫完才走的那一步，下一格就跟上
+  mob.renderEntity = () => {}; at(); all.pop(); assert.equal(at().length, 1, '離場的那一格沒畫牠，影子也跟著沒有');
+  w.add({ position: [101, 100, 0] }); w.frame(); w.free(); assert.equal(w.rows(w.frame()).length, 0, '離開地圖：不留上一張圖的人');
+});
 void test('省電／關、診斷關掉：一個 GL 呼叫都不多、遮罩貼圖刪掉；開回來再建', () => {
   const w = world(); w.add(); w.frame(); w.frame(); assert.equal(w.live.size, 2);
   w.active = false; let f = w.frame(); assert.equal(w.live.size, 0); assert.equal(w.shadow.diagnostics().bytes.texture, 0);
