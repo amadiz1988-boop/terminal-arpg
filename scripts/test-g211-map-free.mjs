@@ -130,7 +130,7 @@ test('打包有接上 Damage 轉換', () => {
 });
 
 // ---- d. M24（R4-5）：odin-gfx 的模型頂點（Models.init 給的 modelsData）——清單外的圖（manifest 沒有、確定沒有場景清單）不建頂點表，
-// 頂點不留到換圖；清單還沒到時照留（晚到的場景要用），場景到了但地形還沒好也照留。存活用 WeakRef＋gc 量（只看 odin-gfx 自己的持有）。
+// 頂點不留到換圖；清單還沒到時照留（晚到的場景要用），場景到了但地形還沒好也照留。存活用 WeakRef＋gc 量（只看 odin-gfx 自己的持有；phone-std A2 起它只留去重後的頂點 vertices）。
 async function modelsHeld(install, { inManifest, gateManifest, prior = false }) {
   const { setFlagsFromString } = await import('node:v8'), { runInNewContext } = await import('node:vm');
   setFlagsFromString('--expose-gc'); const gc = runInNewContext('gc');
@@ -146,7 +146,7 @@ async function modelsHeld(install, { inManifest, gateManifest, prior = false }) 
   if (prior) { Ground.init(gl, {}); await settle(); MapRenderer.currentMap = 'pay_fild01.gat'; } // 上一張是清單外的圖（確定沒有）
   arm(); Ground.init(gl, {});
   if (!gateManifest) await settle();
-  let ref; (() => { const data = { buffer: new Float32Array(3996972 / 4), infos: [] }; ref = new WeakRef(data); Models.init(gl, data); })();
+  let ref; (() => { const data = { vertices: new Float32Array(3996972 / 4), infos: [] }; ref = new WeakRef(data.vertices); Models.init(gl, data); })();
   const before = await alive(ref);
   if (gateManifest) { open(); await settle(); }
   return { before, after: await alive(ref) };
