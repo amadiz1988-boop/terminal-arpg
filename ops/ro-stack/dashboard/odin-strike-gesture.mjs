@@ -115,12 +115,12 @@ export function bot(lay, u, { dt = 0, cover = 1, turns = 2.6 } = {}) {
 }
 
 // ---- 接到斷界：手指（bindSlash 的 gesture）、每格 tick、示範、休息 ----
-// env：size() 畫面 { left, top, w, h }、goal() 收圈的目標環 { x, y, r }｜null、mobs()、beat(哪一聲, 第幾下, 還要等幾毫秒)、land({ grade, dt, cuts, lay }) 判定結果（lay 這一次排在哪）、redraw() 排不出來：換一種、shown 示範過的（Set 那樣的 has／add）
+// env：size() 畫面現在的 { left, top, w, h }（手指落在哪）、view() 只要寬高（每格問；沒給就用 size）、goal() 收圈的目標環 { x, y, r }｜null、mobs()、beat(哪一聲, 第幾下, 還要等幾毫秒)、land({ grade, dt, cuts, lay }) 判定結果（lay 這一次排在哪）、redraw() 排不出來：換一種、shown 示範過的（Set 那樣的 has／add）
 export function createGesture({ env, now = () => performance.now(), rnd = Math.random }) {
   let kind = 'ring', act = null, demo = null, on = false, restUntil = 0, hit = null; // demo { from 開始的時刻, p 手指 }；hit 剛剛那一下（畫面層收尾用）
-  const view = () => { const b = env.size(), goal = env.goal(); return goal && { size: { w: b.w, h: b.h }, goal, mobs: env.mobs?.() ?? [] }; };
+  const view = tap => { const b = (env.view ?? env.size)(), goal = env.goal(); return goal && { size: { w: b.w, h: b.h }, goal, mobs: tap ? env.mobs?.() ?? [] : [] }; }; // tap：只有連點要知道怪在哪（把每隻怪都投影一遍）
   const spot = (x, y) => { const b = env.size(); return [x - b.left, y - b.top]; };
-  function begin(t, lay = null) { const v = view(); lay ??= v && layout(kind, { ...v, rnd }); if (!lay) { act = null; if (v) env.redraw(); return; } act = createAct({ lay, start: t, beat: env.beat }); restUntil = 0; demo = env.shown.has(lay.kind) ? null : { from: t, p: null }; }
+  function begin(t, lay = null) { const v = view(!lay && kind === 'tap'); lay ??= v && layout(kind, { ...v, rnd }); if (!lay) { act = null; if (v) env.redraw(); return; } act = createAct({ lay, start: t, beat: env.beat }); restUntil = 0; demo = env.shown.has(lay.kind) ? null : { from: t, p: null }; }
   const wake = t => begin(PLAN[act.lay.kind].free ? t : t + 350, act.lay); // 從頭來一輪：轉盤、蓄力這一下就算開始；連點、滑條這一下只是叫醒，不算按太早
   const told = t => { env.shown.add(act.lay.kind); wake(t); }; // 示範過一次就不再出現
   function done(r) {
@@ -136,9 +136,9 @@ export function createGesture({ env, now = () => performance.now(), rnd = Math.r
     set(open, next, t = now()) { if (next !== kind) { kind = next; act = demo = null; } on = open && kind !== 'ring'; if (!on) { act?.drop(); demo = null; return; } if (!act || act.over() && !demo) begin(t + 350, act?.lay); },
     tick(t = now()) {
       if (!on || !act) { if (on) begin(t + 350); return; } if (restUntil && t < restUntil) return; if (restUntil) begin(t, act.lay);
-      const v = view(); if (!v) return; follow(act.lay, v); if (demo) ghost(t); else done(act.tick(t)); if (act?.idle() >= IDLE.laps) restUntil = t + IDLE.restMs;
+      const v = view(Boolean(act.lay.ids)); if (!v) return; follow(act.lay, v); if (demo) ghost(t); else done(act.tick(t)); if (act?.idle() >= IDLE.laps) restUntil = t + IDLE.restMs;
     },
-    can: k => { if (k !== 'tap') return true; const v = view(); return Boolean(v && layout(k, { ...v, rnd })); }, // 現在排不排得出來：連點要畫面上有三隻怪
+    can: k => { if (k !== 'tap') return true; const v = view(true); return Boolean(v && layout(k, { ...v, rnd })); }, // 現在排不排得出來：連點要畫面上有三隻怪
     active: () => on, // 這根手指歸手勢管
     steady(t = now()) { if (!on || !act || restUntil > t) return false; const s = act.state(t); return s.u !== null && s.deadAt === null && (PLAN[act.lay.kind].free ? 'held' : true); }, // 正在玩：導演先別換鏡；轉盤、蓄力走到這裡手指一定按著（odin-strike-camera.mjs steady）
     down(x, y, t) { if (!on || !act) return; if (demo) told(t); else if (restUntil) wake(t); done(act.down(...spot(x, y), t)); }, // 玩家一碰，示範就讓開

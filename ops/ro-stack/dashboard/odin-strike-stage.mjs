@@ -22,7 +22,9 @@ export function installStageStrike(L, options) {
     const t = performance.now(); if (rect && t - asked <= 8) return rect;
     const r = Renderer.canvas.getBoundingClientRect(); asked = t; return (rect = { w: r.width, h: r.height, left: r.left, top: r.top });
   };
-  const at = (position, b = size()) => projectAt(position, b.w, b.h, Camera.modelView, Camera.projection);
+  // 每幀要的只有寬高：舞台沒換過大小（Renderer.width／height，眼睛的 ResizeObserver 給的）就用上次量的，不必每幀逼瀏覽器先排版；一秒保險量一次。位置（手指落在哪、字跳在哪）照舊現問 size()：頁面可能捲動過
+  let shape = null; const view = () => { const t = performance.now(); if (!(shape?.w > 0) || shape.of !== Renderer.canvas || shape.W !== Renderer.width || shape.H !== Renderer.height || t - shape.t > 1000) { const { w, h } = size(); shape = { w, h, of: Renderer.canvas, W: Renderer.width, H: Renderer.height, t }; } return shape; };
+  const at = (position, b = view()) => projectAt(position, b.w, b.h, Camera.modelView, Camera.projection);
   // 打擊聲＝和平常普攻打中怪同一支：目前武器的（DBManager.js:2648 getWeaponHitSound），空手或沒資料用職業的（:2665 getJobHitSound，同 Damage.js 給怪的數字配聲音的查法）
   const hitFile = () => {
     const e = Session.Entity; if (!e) return null;
@@ -42,7 +44,7 @@ export function installStageStrike(L, options) {
   const prey = e => !L.elite?.(e._job) && (options.prey?.(e) ?? true); // 王（MVP、小王）免疫、別人正在打的伺服器不收
   const seen = (p, b) => p.front && p.x > 0 && p.x < b.w && p.y > 0 && p.y < b.h;
   const strike = installStrike({
-    gl, PostProcess, size, sound, preload: only => audio.preload(only), unload: () => audio.unload(), spare: () => lazyPost.used(), hud: () => options.hud?.() ?? [], mount: options.mount,
+    gl, PostProcess, size, view, sound, preload: only => audio.preload(only), unload: () => audio.unload(), spare: () => lazyPost.used(), hud: () => options.hud?.() ?? [], mount: options.mount,
     assets: { nebulae: options.nebulae, words: options.words, digits: options.digits, grades: options.grades, notes: options.notes }, tempo: options.tempo, style: options.style, shown: options.shown, tilt: options.tilt, ground: L.Altitude ? (x, y) => L.Altitude.getCellHeight(x, y) : null, quality: options.quality ?? (() => 'std'), rested: L.rested, reduced: options.reduced, now: options.now,
     onHit: options.onHit, onCast: options.onCast, onNumber(q, k) { if (!q.miss) void audio.hit(q.crit, k); options.onNumber?.(q, k, hitFile()); },
     onTouch() { reel.stop(); }, onEnd() { reel.go(); const heard = audio.end(); if (heard) options.onHeard?.(heard); options.onEnd?.(); }, // 鏡頭：手指按下就慢慢停、整招演完才慢慢走（odin-strike-camera.mjs）：斷痕、數字、總傷害都貼在畫面上，途中鏡頭一動就對不上
@@ -58,13 +60,13 @@ export function installStageStrike(L, options) {
       around('under', e); if (part !== 'cloud') { const own = strike.aura.treads() && noShadow(e); try { flat(g, MapRenderer.fog, () => e.render(Camera.modelView, Camera.projection)); } finally { if (own) shadowBack(e, own); } } around('over', e);
     },
     mobs() {
-      const out = [], b = size(), h = Session.Entity?.position; if (!h) return out;
+      const out = [], b = view(), h = Session.Entity?.position; if (!h) return out;
       EntityManager.forEach(e => { if (!live(e)) return; const p = at(e.position, b); if (p.front) out.push({ id: e.GID, x: p.x, y: p.y - p.cell * 0.6, tw: twMobs.has(e._job), prey: near(e, h) && prey(e), entity: e }); });
       return out;
     },
     // 打得到幾隻（R32「畫面裡可打的一般怪」，而且在伺服器的範圍裡）。沉浸模式的鏡頭一直換，同一群怪這一鏡看得到、下一鏡看不到，霧會忽隱忽現：那時只算主角身邊的
     crowd() {
-      const me = Session.Entity, h = me?.position, b = size(); let n = 0; if (!h || me.action === me.ACTION?.DIE) return 0; // 主角倒地：不能出招
+      const me = Session.Entity, h = me?.position, b = view(); let n = 0; if (!h || me.action === me.ACTION?.DIE) return 0; // 主角倒地：不能出招
       EntityManager.forEach(e => { if (live(e) && near(e, h) && prey(e) && (reel.directing() || seen(at(e.position, b), b))) n++; }); return n;
     },
     freeze(fn) { // Legacy 每幀呼叫的場景回呼（Renderer.js renderCallbacks）換成 fn；地圖重載會清空清單，那時還原就什麼都不做
