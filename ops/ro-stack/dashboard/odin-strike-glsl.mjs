@@ -22,15 +22,15 @@ float h21(vec2 p) { vec3 a = fract(vec3(p.xyx) * 0.1031); a += dot(a, a.yzx + 33
 // 場景與負片：負片＝灰階 ×(0.36, 0.40, 0.62)×0.8，輪廓（拉普拉斯）疊淡藍 (0.7, 0.8, 1)×60/255。使用者很喜歡，不准改亮、改藍。
 // 畫面外（板子傾斜露出來的地方）先接真畫面、再淡成負片底色。
 const SCENE = `
-uniform sampler2D uScene; uniform float uInk; // uInk 1＝畫面裡已經有招式名稱：純白（字的白邊）在負片裡照樣是白的
-// 輪廓＝小圈平均與大圈平均的差（不是相鄰像素的差）：草地的像素雜訊平均掉，只留怪、介面、地形的線
+uniform sampler2D uScene, uEdge; uniform float uInk; // uInk 1＝畫面裡已經有招式名稱：純白（字的白邊）在負片裡照樣是白的
+// 輪廓＝小圈平均與大圈平均的差（不是相鄰像素的差）：草地的像素雜訊平均掉，只留怪、介面、地形的線。差值先用一半解析度算好（EDGE_FS，每點讀畫面 12 次），畫的時候每點只讀 uEdge 一次再過門檻：差值變化平滑，放大看不出來
 const vec3 LUM = vec3(0.3, 0.59, 0.11), NEG_TONE = vec3(0.288, 0.32, 0.496);
 vec3 raw(vec2 p) {
   vec2 q = clamp(p, vec2(0.5), uRes - 0.5), over = p - q; // 畫面外：從邊緣往裡隨機抓一點來補（草、土的質感接得過去；直接延伸會拉絲、整片鏡射會出現 V 形和第二份按鈕）
   if (over.x != 0.0 || over.y != 0.0) q -= over * (0.4 + 2.2 * h21(floor(p * 0.7))) + sign(over) * 2.0; return textureLod(uScene, vec2(q.x / uRes.x, 1.0 - q.y / uRes.y), 0.0).rgb; }
 float gray(vec2 p) { return dot(raw(p), LUM); }
 float inside(vec2 p) { vec2 e = min(p, uRes - p); return smoothstep(-70.0, -14.0, min(e.x, e.y)); }
-float lineOf(vec2 p) { float i = 0.0, q = 0.0; for (int k = 0; k < 4; k++) { float a = float(k) * 1.5708 + 0.5; vec2 c = vec2(cos(a), sin(a)); i += gray(p + c * 0.7); q += gray(p + c * 2.1) + gray(p + vec2(c.x - c.y, c.x + c.y) * 1.485); } return smoothstep(0.095, 0.175, abs(q * 0.125 - i * 0.25)); }
+float lineOf(vec2 p) { return smoothstep(0.095, 0.175, abs(textureLod(uEdge, vec2(p.x / uRes.x, 1.0 - p.y / uRes.y), 0.0).r - 0.5) * 0.5); }
 vec3 negOf(vec2 p, float g) { return mix(NEG_TONE * 0.36, g * NEG_TONE + lineOf(p) * vec3(0.165, 0.188, 0.235), inside(p)); }
 vec3 look(vec2 p, float neg) { vec3 c = raw(p); if (neg <= 0.003) return mix(NEG_TONE * 0.36, c, inside(p)); return mix(mix(NEG_TONE * 0.36, c, inside(p)), negOf(p, dot(c, LUM)), neg * (1.0 - uInk * smoothstep(0.93, 1.0, min(c.r, min(c.g, c.b))))); }`;
 // 星雲：圖是圓形取景（四角黑）。nebQ：畫面上離中心 q（css px）→ 圖上位置，uNebM 帶這一刀隨機的旋轉、倍率、左右翻轉，uNebO 取景中心（strike.mjs frameNebula 挑過的）；
@@ -42,6 +42,11 @@ vec3 nebAt(vec2 u) { u = abs(u); u = 1.0 - abs(1.0 - mod(u, 2.0)); return textur
 vec3 key(vec3 c) { c *= uTint; float m = dot(c, vec3(0.3333)); return c * clamp(0.80 + m, 0.8, 1.6) * clamp((m - 0.05) * 3.0, 0.06, 1.0); }
 vec3 sky(vec2 u) { return key(nebAt(u)); }`;
 
+// 負片輪廓線的差值，畫進一半解析度的小圖（一個像素一位元組；×2＋0.5，超過門檻的一樣是滿的）
+export const EDGE_FS = `#version 300 es
+precision highp float; uniform vec2 uRes;${HASH}${SCENE}
+in vec2 vP; out vec4 o;
+void main() { float i = 0.0, q = 0.0; for (int k = 0; k < 4; k++) { float a = float(k) * 1.5708 + 0.5; vec2 c = vec2(cos(a), sin(a)); i += gray(vP + c * 0.7); q += gray(vP + c * 2.1) + gray(vP + vec2(c.x - c.y, c.x + c.y) * 1.485); } o = vec4((i * 0.25 - q * 0.125) * 2.0 + 0.5); }`;
 export const STILL_FS = `${LINE}${HASH}${SCENE}
 in vec2 vP; out vec4 o; uniform float uNeg, uZoom, uInv; uniform vec2 uShift; // uInv > 0＝黑白反轉（數值＝反轉前的明度倍率）
 void main() { vec2 c = 0.5 * uRes; o = vec4(look(c + (vP - uShift - c) / uZoom, uNeg), 1.0); if (uInv > 0.0) o.rgb = vec3(1.0 - dot(o.rgb, LUM) * uInv); }`;
