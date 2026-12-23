@@ -87,6 +87,17 @@ export function roomy(p, box, avoid = [], hero = null, k = 1) {
 export const onFace = (x, y, hero) => hero !== null && Math.hypot(x - hero.x, y - (hero.y - hero.h * 0.8)) <= Math.max(46, hero.h * 0.5);
 // 站在這裡會不會被前面的東西遮住。p 同上；others：畫面上其他怪與主角 { x, y, cell, tall }（腳下、一格多高、幾格高）
 export const veiled = (p, others) => others.some(q => q.cell > p.cell * 1.004 && Math.abs(q.x - p.x) < q.cell * 0.55 && p.y - p.cell * 0.5 < q.y && p.y - p.cell * 0.5 > q.y - q.cell * q.tall);
+// 牠的一跳（b 的位置都是離鏡頭中心幾格）：從 fx, fy 到 tx, ty，已經跳了 t、共 ms 毫秒，最高 high 格
+export const along = b => { const k = Math.min(1, Math.max(0, b.t / b.ms)); return [b.fx + (b.tx - b.fx) * k, b.fy + (b.ty - b.fy) * k]; }; // 現在到哪了（不含高度）
+export const land = (b, [x, y]) => Object.assign(b, { x, y, fx: x, fy: y, tx: x, ty: y, t: 1, ms: 1, high: 0 }); // 就站在這裡
+export const leap = (b, [tx, ty], ms, high) => { const [x, y] = along(b); return Object.assign(b, { x, y, fx: x, fy: y, tx, ty, t: 0, ms, high }); }; // 跳到一半改去別的地方：從現在的位置接著跳。從原點重跳的話，鏡頭一直動、一直改，就永遠到不了
+
+// 從鏡頭看過去有沒有被土坡擋住：沿著視線大約每 0.7 格看一次地面高。eye、to：[x, y, 高]；ground(x, y)：地面高。最靠鏡頭那兩步不算（貼地的鏡頭常常就在坡裡）
+export function hilly(eye, to, ground) {
+  const d = to.map((v, i) => v - eye[i]), n = Math.min(48, Math.ceil(Math.hypot(...d) / 0.7));
+  for (let i = 3; i < n; i++) { const k = i / n; if (ground(eye[0] + d[0] * k, eye[1] + d[1] * k) > eye[2] + d[2] * k + 0.05) return true; }
+  return false;
+}
 // 下一格去哪：from 附近 reach 格之間抽 tries 格，fit 說行的才算；偏好站在怪旁邊（混在怪群裡竄）。都不行回 null
 export function nextCell({ from, reach, fit, crowd = [], tries = 24, rnd = Math.random }) {
   let best = null, top = -Infinity;

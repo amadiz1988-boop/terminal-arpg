@@ -166,6 +166,23 @@ test('手快連打：每一個「＋n」都跳得出來，疊著也不會看成�
   } finally { await s.bye(); }
 });
 
+test('鏡頭推近、拉遠：快出畫面時一路跳回看得見的地方，不會又從原點重跳而卡在外面（12/23 沉浸近拍，直式手機有三分之一的時間看不到牠）', { timeout: 180000 }, async () => {
+  const s = await open({ gold: {}, wallet: 5 });
+  try {
+    await s.full(); s.herd(12); await s.until('接好', s.diag); await s.come();
+    const r = await s.evaluate(() => new Promise(done => { // 七秒：鏡頭在遠近之間來回推，每一格記牠在地圖上移動多少、在不在畫面裡
+      const C = window.__rbl.Camera, E = window.__rbl.EntityManager, box = document.querySelector('.combat-window #log').getBoundingClientRect(), from = performance.now(), snaps = []; let last = null, out = 0, worst = 0, n = 0; // eslint-disable-line no-undef
+      const tick = () => {
+        const t = performance.now(), d = odinGold.diagnostics(), e = E.get('g8l-gold-poring'); if (t - from > 7000 || d.phase !== 'find' || !e) { done({ snaps, worst: Math.round(worst), n, ms: Math.round(t - from) }); return; } // eslint-disable-line no-undef
+        C.zoom = C.zoomFinal = 42 + 26 * Math.cos((t - from) / 1500 * 2 * Math.PI); const now = { t, x: e.position[0], y: e.position[1], a: d.body.alpha }; n++;
+        if (last) { const dt = (t - last.t) / 1000, far = Math.hypot(now.x - last.x, now.y - last.y); if (last.a === 1 && now.a === 1 && far > 30 * dt + 0.5) snaps.push([Math.round(t - from), +far.toFixed(1), Math.round(dt * 1000)]); const b = d.body, see = b.x > box.left && b.x < box.right && b.y > box.top && b.y < box.bottom && b.alpha > 0; out = see ? 0 : out + dt * 1000; worst = Math.max(worst, out); }
+        last = now; requestAnimationFrame(tick);
+      }; tick();
+    }));
+    assert.deepEqual(r.snaps, [], `在 ${r.n} 格裡瞬間移動 ${r.snaps.length} 次：[第幾毫秒, 幾格遠, 隔多久]`); assert.ok(r.ms > 6000 && r.worst < 1200, `看不到最久 ${r.worst} 毫秒（共 ${r.ms} 毫秒）`); assert.deepEqual(s.errors, []);
+  } finally { await s.bye(); }
+});
+
 test('網路不穩：精靈檔載不到，牠說來了之後自己再載，載到就出來（鐵律 10：一隻最多三次、中間隔開）', { timeout: 180000 }, async () => {
   const s = await open({ gold: {}, wallet: 5, missing: 3 });
   try {

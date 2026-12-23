@@ -93,6 +93,16 @@ const RULES = {
     assert.deepEqual(M.barSpot({ ...size, W: 844, top: 30, avoid: [{ x0: 500, y0: 8, x1: 840, y1: 52 }] }), { x: 374, y: 30 }); assert.deepEqual(M.barSpot({ ...size, W: 430, avoid: [{ x0: 144, y0: 8, x1: 426, y1: 52 }, { x0: 100, y0: 60, x1: 330, y1: 100 }] }), { x: 167, y: 106 }, '讓過一排又碰到下一排：再往下');
     const a = { x: 10, y: 500 }, b = { x: 200, y: 20 }, c = { x: 40, y: 100 }; assert.deepEqual([M.arc(a, c, b, 0), M.arc(a, c, b, 1)], [a, b]); assert.ok(M.arc(a, c, b, 0.5).y < 260);
   },
+  '跳到一半改去別的地方：從半空中現在的位置接著跳，不會瞬間回到原點（12/23 沉浸近拍一直改目標，永遠跳不回畫面裡）'(M) {
+    const b = {}; M.land(b, [2, 0]); assert.deepEqual([M.along(b), b.high], [[2, 0], 0], '站著就是站著'); M.leap(b, [0, 1], 400, 1); assert.deepEqual([M.along(b), b.t, b.ms, b.high], [[2, 0], 0, 400, 1]);
+    b.t = 100; assert.deepEqual(M.along(b), [1.5, 0.25]); M.leap(b, [-1, 0.25], 200, 0.5); assert.deepEqual([M.along(b), [b.x, b.y]], [[1.5, 0.25], [1.5, 0.25]]); b.t = 100; assert.deepEqual(M.along(b), [0.25, 0.25]); b.t = 999; assert.deepEqual(M.along(b), [-1, 0.25], '到了就停在那裡');
+    M.land(b, [2, 0]); for (let i = 0; i < 9; i++) { M.leap(b, [0, 0], 380, 1); b.t += 120; } assert.ok(M.along(b)[0] < 0.1, `每 120 毫秒改一次，九次之後還離目標 ${M.along(b)[0]} 格`);
+  },
+  '從鏡頭看過去被土坡擋住也算看不到；鏡頭自己貼在坡裡不算'(M) {
+    const hill = (from, to, h, axis = 0) => (x, y) => { const v = axis ? y : x; return v >= from && v <= to ? h : 0; }, see = (ground, to = [10, 0, 0.5]) => !M.hilly([0, 0, 5], to, ground);
+    assert.deepEqual([see(() => 0), see(hill(4.5, 5.5, 3)), see(hill(4.5, 5.5, 2.4)), see(hill(5, 5.7, 3))], [true, false, true, false], '坡比視線高才擋得住；窄窄一道也看得出來');
+    assert.deepEqual([see(hill(4.5, 5.5, 3, 1), [0, 10, 0.5]), see(hill(4.5, 5.5, 3, 1))], [false, true], '兩個方向都算'); assert.equal(see(hill(-1, 1.3, 100)), true, '最靠鏡頭的那一小段不算'); assert.equal(see(() => 0, [200, 0, 0.5]), true);
+  },
 };
 for (const [name, rule] of Object.entries(RULES)) test(name, () => rule(real));
 
@@ -104,6 +114,8 @@ const MUTANTS = [
   ['走了還能打', "if (phase !== 'find' && phase !== 'fight') return null;", ''], ['走了還演', "if (tokens !== null || phase === 'over' || phase === 'gone') return null; tokens = n;", 'tokens = n;'],
   ['沒碰到牠也算', 'if (!near(x, y)) return false; on.set', 'on.set'], ['按住算兩拳', '{ f.hit = true; punch(f.x, f.y); }', 'punch(f.x, f.y);'], ['先拳後刀算三下', 'f.hit ? GOLD.slash - GOLD.punch : GOLD.slash', 'GOLD.slash'], ['來回劃只算一刀', 'if (f.dir && dx * f.dir[0] + dy * f.dir[1] > 0)', 'if (f.dir)'], ['在別處折返也算', '(f.dir && ![0, 0.5, 1].some(k => near(f.x + dx * k, f.y + dy * k)))', 'false'], ['往前劃一直算', '{ f.x = x; f.y = y; return; } // 同一刀', '{ } // 同一刀'], ['劃的時候先算拳', ' && Math.hypot(f.nx - f.x, f.ny - f.y) < GOLD.still', ''], ['放手不算', "if (!f.hit && !f.dir) punch(f.x, f.y); return true;", 'return true;'],
   ['只算現在的位置', 't - p.t <= GOLD.trailMs', 'false'], ['停久了點不到', '(k === i || ', '(false || '], ['拉近時範圍沒變大', 'Math.max(GOLD.reach, cell * 0.9 + 14)', 'GOLD.reach'],
+  ['改目標時回原點重跳', 'const [x, y] = along(b); return', 'const { fx: x, fy: y } = b; return'], ['跳過頭', 'Math.min(1, Math.max(0, b.t / b.ms))', 'b.t / b.ms'], ['站定還留著高度', 't: 1, ms: 1, high: 0', 't: 1, ms: 1'],
+  ['看不出土坡', '> eye[2] + d[2] * k + 0.05', '> 1e9'], ['鏡頭貼地就什麼都看不到', 'let i = 3; i < n', 'let i = 0; i < n'], ['隔很遠才看一次', '/ 0.7)', '/ 3)'], ['只看一個方向', 'eye[1] + d[1] * k)', 'eye[1])'],
   ['不放寬', ' * k;', ';'], ['貼著邊緣', 'x > box.x1 - m', 'x > box.x1'], ['躲到按鈕下面', 'if (avoid.some(', 'if (false && avoid.some('], ['擋住臉', 'return !onFace(x, y, hero);', 'return true;'], ['站到鏡頭後面', '!p.front || ', ''], ['後面的怪也算擋住', 'q.cell > p.cell * 1.004 && ', ''], ['擋住也站', 'Math.abs(q.x - p.x) < q.cell * 0.55', 'false'], ['不挑怪旁邊', 'score += Math.max(0, 0.6', 'score += 0 * Math.max(0, 0.6'], ['站到走不到的地方', 'score > top && fit(x, y)', 'score > top'],
   ['數字馬上跳到總數', 'was === null ? server : air === null ? was : Math.max(0, server - air)', 'server'], ['回條先到時數字往下掉', 'if (!told || server === before) server = wallet;', ''], ['只看有沒有推送', '!told || server === before', '!told'], ['回條蓋掉比較新的推送', 'if (!told || server === before) server = wallet', 'server = wallet'], ['演完停在舊數字', 'if (told || air === null) rest(); else over = true;', ''], ['推送沒到就掉回去', 'if (told || air === null) rest(); else over = true;', 'rest(); server = told ? server : null;'], ['推送到了還停在演出', 'if (over) rest();', ''], ['出現負數', 'Math.max(0, server - air)', 'server - air'], ['落地不加', 'air = Math.max(0, air - n)', 'air = air'], ['多落的多加', 'Math.max(0, air - n)', 'air - n'],
   ['蓋住按鈕', 'y = Math.ceil(r.y1 + 6)', 'y = y'], ['沒照順序讓', '[...avoid].sort((a, b) => a.y0 - b.y0)', '[...avoid].reverse()'], ['反推地面算反', '(ax * dy - dx * ay) / det', '(dx * ay - ax * dy) / det'],

@@ -91,9 +91,11 @@ export function installGoldGlow({ gl: context, createProgram, SpriteRenderer, Da
   }
   return { // on(entity)：這隻發光；null＝不發。每幀身體那一層的位置從它自己的 renderLayer 抄（EntityRender.js:1066 的算式：寬高×倍率、pos 相加）
     on(entity) { if (target === entity) return; if (target) target.renderLayer = base; target = entity; layer = null; front = false; seen.w = 0; Object.assign(look, { dim: 1, crack: 0, flash: 0, scar: 0, plain: false }); if (!entity) return; base = entity.renderLayer; const own = base; // 原廠的 renderLayer 是掛在每隻身上的：換掉要還原，不能刪
-      entity.renderLayer = function (l, spr, pal, scale, pos, type, one) { if (type === 'body' && l.index >= 0) { const f = spr.frames[l.index + (l.spr_type === 1 ? spr.old_rgba_index : 0)]; if (f) layer = { texture: f.texture, w: f.width * l.scale[0] * scale * (l.is_mirror ? -1 : 1), h: f.height * l.scale[1] * scale, x: l.pos[0] + pos[0], y: l.pos[1] + pos[1] }; } const paint = () => own.call(this, l, spr, pal, scale, pos, type, one); return front && type === 'body' ? SpriteRenderer.runWithDepth(false, false, false, paint) : paint(); };
+      entity.renderLayer = function (l, spr, pal, scale, pos, type, one) { if (type === 'body' && l.index >= 0) { const f = spr.frames[l.index + (l.spr_type === 1 ? spr.old_rgba_index : 0)]; if (f) layer = { texture: f.texture, w: f.width * l.scale[0] * scale * (l.is_mirror ? -1 : 1), h: f.height * l.scale[1] * scale, x: l.pos[0] + pos[0], y: l.pos[1] + pos[1] }; } const paint = () => own.call(this, l, spr, pal, scale, pos, type, one); if (!front || type !== 'body') return paint();
+        // 畫在所有怪的前面，但寫下牠自己的深度：景深照牠的遠近算，不會跟著前面那隻怪一起糊掉
+        SpriteRenderer.flushBatch(); gl.depthFunc(gl.ALWAYS); try { SpriteRenderer.runWithDepth(true, true, false, paint); SpriteRenderer.flushBatch(); } finally { gl.depthFunc(gl.LEQUAL); } };
       let depth = entity.depth; Object.defineProperty(entity, 'depth', { configurable: true, enumerable: true, get: () => (front ? -1 : depth), set(v) { depth = v; } }); }, // 排序由遠到近（EntityManager.js:304 sort）：front 時最後畫
-    front(on) { front = on; }, // 正在打牠：畫在所有怪的前面，不被擋住
+    front(on) { front = on; }, // 正在打牠，或畫面被貼著鏡頭的怪整個糊住：畫在所有怪的前面，不被擋住
     target: () => target, look, prepare,
     box: () => (seen.w > 0 ? seen : null), // 上一格畫在哪（中心、大小，css px）
     // 最後一刀：從現在這一格切成兩片（nx, ny 刀的法線；off 離中心幾格）。之後把牠藏起來，兩片自己飛開、淡掉
