@@ -30,7 +30,7 @@ export const LENS = [ // 水滴、水珠共用
 export const SMALL_FS = ['#version 300 es', 'precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform vec2 uStep; uniform float uLamp;',
   'vec3 dec(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }',
   'float lit(vec3 c) { return smoothstep(0.56, 0.72, max(c.r, c.g)) * smoothstep(0.11, 0.17, 0.5 * (c.r + c.g) - c.b) * max(smoothstep(0.15, 0.09, c.r - c.g), smoothstep(0.45, 0.30, c.b / max(c.r, 0.01))); }', // 燈本身：亮、偏黃（紅綠差不多），或火焰那種很飽和的橘；被燈照亮的地板一樣亮，但是淡橘，不算
-  'void main() { vec3 a = texture(uTex, vUv + uStep).rgb, b = texture(uTex, vUv - uStep).rgb, c = texture(uTex, vUv + vec2(uStep.x, -uStep.y)).rgb, d = texture(uTex, vUv + vec2(-uStep.x, uStep.y)).rgb; ',
+  'void main() { vec3 a = texture(uTex, vUv + uStep).rgb, b = texture(uTex, vUv - uStep).rgb, c = texture(uTex, vUv + vec2(uStep.x, -uStep.y)).rgb, d = texture(uTex, vUv + vec2(-uStep.x, uStep.y)).rgb;',
   '  o = vec4((dec(a) + dec(b) + dec(c) + dec(d)) * 0.25, uLamp * 0.25 * (lit(a) + lit(b) + lit(c) + lit(d))); }'].join(NL);
 
 // 光在玻璃上往前散（1/8 大小，畫面平滑看不出來）：玻璃上薄薄一層灰、水氣把太陽、月亮、燈的光往前散開＝離光越近越亮（Henyey-Greenstein 前向散射，Gu 等 2007 "Dirty Glass"）；
@@ -82,12 +82,12 @@ export const BEAD_FS = ['#version 300 es', 'precision highp float; in vec2 p; fl
   '  o = vec4(c, a); }'].join(NL);
 
 // 一顆顆真的水滴：uData 每顆三格＝(x, y, 半徑, 拉長)、(亂數, 濃度, 斜, 速度)、(剛併過的長軸)。大顆的上窄下寬、滑動的往上拖出尾巴；剛併過的還是長條，慢慢收圓；水往下墜所以下半比較鼓
-const DROP_AT = ['uniform sampler2D uData; uniform vec3 uHero; uniform vec2 uGrow;', // uGrow＝(四邊形比水滴大幾倍, 只畫半徑大於這個的)
+const DROP_AT = ['uniform highp sampler2D uData; uniform vec3 uHero; uniform vec2 uGrow;', // highp：位置是 32 位元浮點，取樣器預設低精度，手機會照低精度讀（水滴抖動）；uGrow＝(四邊形比水滴大幾倍, 只畫半徑大於這個的)
   'vec4 A, B; vec2 K; float R; vec2 corner() { A = texelFetch(uData, ivec2(gl_InstanceID, 0), 0); B = texelFetch(uData, ivec2(gl_InstanceID, 1), 0); K = texelFetch(uData, ivec2(gl_InstanceID, 2), 0).xy;',
   '  float hero = 1.0 - smoothstep(0.12, 0.34, length((A.xy / uSize - uHero.xy) * uSize * vec2(1.0, 1.1))); R = mix(A.z, min(A.z, 0.0072) * smoothstep(uHero.z, uHero.z - 0.08, B.x), hero);', // 主角周圍：大顆的縮小、只留幾成
   '  return (vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0) * (uGrow.x + uPx / max(R, 1e-6)); }',
   'vec4 place(vec2 q, vec2 shift) { vec2 e = vec2(q.x * R, q.y * R * (1.0 + A.w) + R * A.w * 0.55); float l = length(K); if (l > 0.01) { vec2 u = K / l; e += u * dot(e, u) * l * 0.9 - (e - u * dot(e, u)) * l * 0.30; } e.x += B.z * e.y; return vec4((A.xy + e + shift) / uSize * 2.0 - 1.0, 0.0, 1.0); }',
-  // 不圓的邊：角度 2、3 倍頻，大小看這一顆的亂數
+  // 不圓的邊：角度 2、3、5 倍頻，大小看這一顆的亂數
   'float round1(vec2 q, float id, out vec2 c) { float len = length(q); c = q / max(len, 1e-4); vec2 c2 = vec2(c.x * c.x - c.y * c.y, 2.0 * c.x * c.y), c3 = vec2(c2.x * c.x - c2.y * c.y, c2.y * c.x + c2.x * c.y); vec2 c5 = vec2(c3.x * c2.x - c3.y * c2.y, c3.y * c2.x + c3.x * c2.y); return len * (1.0 + 0.11 * dot(c2, vec2(cos(id * 6.3), sin(id * 6.3))) + 0.065 * dot(c3, vec2(cos(id * 17.0), sin(id * 17.0))) + 0.022 * dot(c5, vec2(cos(id * 41.0), sin(id * 41.0)))); }'];
 export const DROP_VS = [LENS, DROP_AT[0], ...DROP_AT.slice(1, 5),
   'out vec2 p, vUv; flat out vec4 k; flat out vec3 dk, sc, gp; flat out float hm;', // dk：全反射的地方看到的暗（四周的平均再壓暗）

@@ -51,7 +51,7 @@ export function createWater({ seed = 7, cap = WATER.cap } = {}) {
       for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) for (let j = head[k + b * cols + a] ?? -1; j >= 0; j = next[j]) {
         if (j === i || gone[j] || gone[i] || r[j] === 0) continue; const dx = x[j] - x[i], dy = y[j] - y[i], near = (r[i] + r[j]) * 0.86; if (dx * dx + dy * dy >= near * near) continue;
         const [big, small] = r[i] >= r[j] ? [i, j] : [j, i], B = r[big] ** 3, M = r[small] ** 3, k1 = M / (B + M), mx = (x[small] - x[big]) * k1, my = (y[small] - y[big]) * k1;
-        x[big] += mx; y[big] += my; ox[big] -= mx; oy[big] -= my; r[big] = Math.min(WATER.max, Math.cbrt(B + M)); v[big] = Math.max(v[big], v[small]); gone[small] = awake[big] = 1; calm[big] = 0;
+        x[big] += mx; y[big] += my; ox[big] -= mx; oy[big] -= my; r[big] = Math.min(WATER.max, Math.cbrt(B + M)); v[big] = Math.max(v[big], v[small]); gone[small] = awake[big] = 1; calm[big] = told[big] = 0;
         const far = Math.hypot(dx, dy) || 1, amount = Math.min(0.5, 0.9 * r[small] / r[big]), flip = big === i ? 1 : -1; kx[big] = kx[big] * 0.5 + flip * dx / far * amount; ky[big] = ky[big] * 0.5 + flip * dy / far * amount;
       }
     }
@@ -60,7 +60,7 @@ export function createWater({ seed = 7, cap = WATER.cap } = {}) {
   function tick(dt, rain, size, slant) {
     const [sx, sy] = size; now += dt; owed += rain * WATER.rate * dt * sx * sy / WATER.area;
     for (; owed >= 1; owed--) {
-      if (n > cap - 24) { let least = -1; for (let k = 0; k < 8; k++) { const i = Math.floor(rnd() * n); if (r[i] > 0 && v[i] < 0.004 && (least < 0 || r[i] < r[least])) least = i; } if (least >= 0) r[least] = calm[least] = 0; } // 滿了：挑一顆小的讓它乾掉，位子給新雨滴（不然滿了以後整片雨就凍住）
+      if (n > cap - 24) { let least = -1; for (let k = 0; k < 8; k++) { const i = Math.floor(rnd() * n); if (r[i] > 0 && v[i] < 0.004 && (least < 0 || r[i] < r[least])) least = i; } if (least >= 0) r[least] = calm[least] = told[least] = 0; } // 滿了：挑一顆小的讓它乾掉，位子給新雨滴（不然滿了以後整片雨就凍住）
       let px = sky() * sx, py = sky() * sy * 1.02; if (patch(px, py) < sky() * 0.8) { px = sky() * sx; py = sky() * sy * 1.02; }
       add(px, py, WATER.born[0] + WATER.born[1] * sky() ** 3, 0.3, sky(), sky);
     }
@@ -81,7 +81,7 @@ export function createWater({ seed = 7, cap = WATER.cap } = {}) {
   }
   function mapFor([sx, sy]) { const [a, b] = WATER.trail, size = sx > sy ? [b, a] : [a, b]; if (!trail || trail.size[0] !== size[0]) { trail = { size, at: new Uint8Array(size[0] * size[1]) }; dirty = true; } }
   return {
-    get n() { return n; }, get trail() { return trail; }, get clock() { return now; }, add,
+    get n() { return n; }, get trail() { return trail; }, get clock() { return now; }, add, mark: wiped, // mark：別的水（手指推開的大水滴）流過也擦出乾淨的路
     // 一開始就濕（登入時正在下雨、回到風景）：直接擺好一片，不等它慢慢長
     fill(k, size, paths = 6) { // paths：先擺幾道滑過的路
       mapFor(size); n = 0; const many = clamp01(k) * size[0] * size[1] / WATER.area;

@@ -37,7 +37,7 @@ function rig(mod, { weather = 'fog', ms = T('12:00'), map = 'prontera', on = () 
       if (key === 'createTexture') return () => { const x = {}; tex.add(x); return x; };
       if (key === 'deleteTexture') return x => { tex.delete(x); };
       if (key === 'texStorage2D') return () => { if (unit === 'TEXTURE4') log.storage++; }; // 只數擦痕圖那一格（水珠也有自己的貼圖）
-      if (key === 'texSubImage2D') return () => { if (unit === 'TEXTURE4') log.sub++; };
+      if (key === 'texSubImage2D') return (...a) => { if (unit === 'TEXTURE4') log.sub++; else if (a.at(-1) instanceof Uint8Array && a[4] === 144) log.trail = a.at(-1).slice(); }; // trail：水滴滑過的路徑圖（144×312）
       if (key === 'drawArraysInstanced') return (_m, _f, _v, k) => { log.inst.push(k); };
       if (key === 'activeTexture') return k => { unit = k; };
       if (key === 'bindTexture') return (_, x) => { units[unit] = x; };
@@ -152,6 +152,10 @@ export async function nodeChecks(mod) {
   ok(tip === 1, `push: no big drop piled at the stroke end (${tip})`);
   ok(left > 0 && at3 === left && still() === 0, `push: leftover drops ${left} → 3 s ${at3} → 6 s ${still()} (want kept, then gone after 4～5 s)`);
   const fb = rig(mod); drag(fb, 10, [[4, 300], [4, 500]]); ok(fb.g.diagnostics().beads === 0, 'fog: water pushed on a dry glass');
+  // 往下流的大水滴身後是乾淨的路（R7「滑過的路徑清楚」）：雨停的濕玻璃先放 12 秒（只剩掛著的），擦一道，擦痕下面 60～220 px 擦乾淨的格子要變多
+  { const p = rig(mod, { weather: 'cloudy', ms: T('23:00'), wet: 1 }), clean = () => { let k = 0; const m = p.log.trail; if (m) for (let y = 0; y < 312; y++) { const cy = 805 - (y + 0.5) / 312 * 805; if (cy > 260 && cy < 420) for (let x = 0; x < 144; x++) if (m[y * 144 + x] > 120) k++; } return k; };
+    p.run(12000); const was = clean(); drag(p, 16, [[60, 200], [150, 202], [250, 204], [340, 206]]); let most = 0; for (let i = 0; i < 6; i++) { p.run(500); most = Math.max(most, clean()); }
+    ok(most > was + 60, `pushed water flowing down leaves no clean path (${was} → ${most} cells)`); }
   w.setMap('prt_fild08'); w.frame(); ok(w.g.diagnostics().beads === 0, 'map change: pushed drops kept');
   // N11 放開的那一幀：收到的點先畫完才放掉手指（R2：原本會丟最後一段）
   const rl = rig(mod); rl.g.rub(12, 4, 300); rl.g.rub(12, 4, 500); rl.g.rub(12, null); rl.frame(); rl.run(1600);
@@ -517,6 +521,7 @@ const NODE_MUTANTS = {
   lastPointOnly: ['odin-glass.mjs', 'for (const to of r.to.splice(0))', 'for (const to of r.to.splice(0).slice(-1))'],
   noPush: ['odin-glass.mjs', ' if (water) (beads ??= pushedDrops()).push(...seg, R, asp);', ''],
   pushNotSent: ['odin-glass.mjs', 'if (beads) for (const b of beads.list) {', 'if (false) for (const b of beads.list) {'],
+  pushNoPath: ['odin-glass.mjs', 'if (b.v > 0) rain.mark(', 'if (false) rain.mark('],
   pushNeverFlows: ['odin-glass.mjs', 'if (b.r >= 0.9 * R) { b.go = true; cur[k] = null; }', ''],
   pushNeverLeaves: ['odin-glass.mjs', 'if (!b.go && b.age > 4) b.a -= dt;', ''],
   pushOnDryGlass: ['odin-glass.mjs', 'water = Math.max(params.rain, params.wet) > 0.2;', 'water = true;'],

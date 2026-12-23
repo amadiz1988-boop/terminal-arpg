@@ -58,6 +58,10 @@ export function checks({ createWater, WATER }) {
   { const w = createWater(); w.fill(1, TALL); ok(w.n > 150 && w.trail.at.some(v => v === 255), `fill: ${w.n} drops, ${w.trail.at.filter(v => v === 255).length} clean cells`); const h = createWater(); h.fill(0.3, TALL); ok(h.n < w.n * 0.5 && h.n > 10, `fill 0.3: ${h.n} of ${w.n}`); }
   // 停很久（讓開、切走分頁）再回來：不會一次補算到卡住
   { const w = createWater(); w.fill(1, TALL); w.step(3600, TALL, { rain: 1 }); ok(w.clock <= 2.05 && w.list().every(d => Number.isFinite(d.y)), `an hour away is simulated step by step (${w.clock} s)`); }
+  // 停好的水滴又被打到：畫面上要跟著變大、滑下去（12/23 自己重讀抓到：資料沒重寫，畫面上的水滴留在原地）
+  { const w = createWater(), D = new Float32Array(WATER.cap * 12); w.step(0, TALL); w.add(0.23, 0.8, 0.0105, 1, 1); run(w, 10, TALL, {}); w.pack(D, WATER.cap); const was = [D[1], D[2]]; w.add(0.23, 0.812, 0.0125, 1, 1); run(w, 0.4, TALL, {}); w.pack(D, WATER.cap); const grown = D[2]; run(w, 1.2, TALL, {}); w.pack(D, WATER.cap); const L = w.list(), big = L.findIndex(d => d.r === Math.max(...L.map(e => e.r)));
+    ok(grown > was[1] * 1.2, `a still drop hit by another does not grow on the picture (${was[1]} → ${grown})`); ok(big < 0 || Math.abs(D[big * 4 + 1] - L[big].y) < 0.004, `the drop slid to ${L[big]?.y}, the picture still has it at ${D[big * 4 + 1]}`);
+    const c = createWater(), E = new Float32Array(WATER.cap * 12); c.fill(1, TALL); let off = 0; for (let k = 0; k < 40; k++) { run(c, 1, TALL, { rain: 1 }); c.pack(E, WATER.cap); c.list().forEach((d, i) => { if (Math.abs(E[i * 4] - d.x) > 0.012 || Math.abs(E[i * 4 + 1] - d.y) > 0.012) off++; }); } ok(off === 0, `in the rain ${off} drops are drawn where they are not`); }
   // 停好的水滴不再重寫資料，但換了位置（別顆被拿掉）要重寫
   { const w = createWater(), D = new Float32Array(WATER.cap * 12); w.step(0, TALL); for (let i = 0; i < 6; i++) w.add(0.05 + i * 0.06, 0.5, 0.005, 1); run(w, 8, TALL, {}); w.pack(D, WATER.cap); D[0] = 9; w.pack(D, WATER.cap); const kept = D[0] === 9; w.wipe(0, 0.5, 0.2, 0.5, 0.01, TALL); w.pack(D, WATER.cap); const L = w.list(); ok(kept && L.every((d, i) => Math.abs(D[i * 4] - d.x) < 1e-6), 'pack: a drop that took another one’s place is not written again'); }
   return bad;
@@ -79,7 +83,7 @@ const MUTANTS = {
   pushChangesRain: ['sky = dice(seed + 77)', 'sky = rnd'],
   noBeads: ['if (run[i] > 0.012 + 0.02 * rnd() && r[i] > 0.006)', 'if (false)'],
   slantIgnored: [' + slant * dy; run[i] += dy;', '; run[i] += dy;'],
-  freezesWhenFull: ['if (least >= 0) r[least] = calm[least] = 0;', ''],
+  freezesWhenFull: ['if (least >= 0) r[least] = calm[least] = told[least] = 0;', ''],
   driesTogether: ['clamp01((left * 1.2 - id[i] * 0.9) / 0.3)', 'left'],
   pathNeverBack: ['fade(new Uint32Array(trail.at.buffer), by);', ''],
   pathSameInRain: ['(WATER.trailS[0] + (WATER.trailS[1] - WATER.trailS[0]) * clamp01(rain))', 'WATER.trailS[0]'],
@@ -90,6 +94,7 @@ const MUTANTS = {
   pushFromDry: ['if (!(soak > 0.2 && L > 0)) return;', 'if (!(L > 0)) return;'],
   noFirstPaths: ['for (let i = Math.round(paths * many); i > 0; i--)', 'for (let i = 0; i > 0; i--)'],
   simulatesTheHour: ['const all = Math.min(2, Math.max(0, dt));', 'const all = Math.max(0, dt);'],
+  stillAfterHit: ['calm[big] = told[big] = 0;', 'calm[big] = 0;'],
   staleSlot: [' told[i] = 0; }', ' }'],
   neverCalm: ['told[i] = calm[i];', 'told[i] = 0;'],
   clearKeepsPath: ['trail?.at.fill(0); }', '}'],

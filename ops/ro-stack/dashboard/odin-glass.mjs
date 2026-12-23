@@ -332,7 +332,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     if (water) {
       if (rainAt === null) { rain.fill(p.dew, size, p.fall > 0.3 ? 6 : 3); dried = p.fall > 0 ? 1 : p.wet; } else { const dt = Math.max(0, t - rainAt) / 1000; rain.step(dt, size, { rain: p.fall, slant }); dried += ((p.fall > 0 ? 1 : p.wet) - dried) * Math.min(1, dt); }
       rainAt = t; n = rain.pack(drops.data, drops.cap, slant, dried);
-      if (beads) for (const b of beads.list) { if (n >= drops.cap) break; const k = Math.min(1, 1 / asp), a = n * 4, c = a + drops.cap * 4; drops.data.set([b.x * size[0], b.y * size[1], b.r * 0.55 * k, Math.min(0.55, b.v * 2.6) + 0.06], a); drops.data.set([(n * 0.618) % 1, Math.min(1, b.a), 0, b.v], c); drops.data.fill(0, a + drops.cap * 8, a + drops.cap * 8 + 4); n++; } // 被手指推開的水珠（R2 ③）
+      if (beads) for (const b of beads.list) { if (n >= drops.cap) break; const k = Math.min(1, 1 / asp), a = n * 4, c = a + drops.cap * 4; if (b.v > 0) rain.mark(b.x * size[0], b.y * size[1] + b.r * 0.3 * k, b.r * 0.66 * k, size); drops.data.set([b.x * size[0], b.y * size[1], b.r * 0.55 * k, Math.min(0.55, b.v * 2.6) + 0.06], a); drops.data.set([(n * 0.618) % 1, Math.min(1, b.a), 0, b.v], c); drops.data.fill(0, a + drops.cap * 8, a + drops.cap * 8 + 4); n++; } // 被手指推開的水珠（R2 ③）
     } else if (rainAt !== null) { rain.clear(); rainAt = null; }
     if (!small) freeWater(); // 乾了、霧散了：縮圖、水珠資料都還回去
     const path = water ? drops.path(g, rain) : null;
