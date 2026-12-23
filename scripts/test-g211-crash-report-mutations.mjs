@@ -43,14 +43,14 @@ const MUTANTS = [
   ['error-every-time', D, 'if (!msg || msg === lastMsg) return;', 'if (!msg) return;'],
   ['msg-not-cleaned', D, ".replace(/[<>\\n]/g, ' ')", ''],
   ['file-full-url', D, ".split(/[?#]/)[0].split('/').pop()", ''],
-  ['pagehide-ignored', D, "on(win, 'pagehide', () => note('hide'));", ''],
+  ['pagehide-ignored', D, "on(win, 'pagehide', () => { flush(); note('hide'); });", ''],
   ['hidden-inverted', D, "win.document.visibilityState === 'hidden'", "win.document.visibilityState !== 'hidden'"],
   ['show-keeps-window', D, 'else { from = null; note(\'show\'); }', "else { note('show'); }"],
   ['error-ignored', D, "on(win, 'error', e => fault(e?.message, e?.filename));", ''],
   ['rejection-ignored', D, "on(win, 'unhandledrejection', e => fault(e?.reason?.message ?? e?.reason));", ''],
-  ['first-frame-counted', D, 'from = tick; frames = 0; worst = 0; comicMax = 0; return; }', 'from = tick; frames = 0; worst = 0; comicMax = 0; }'],
-  ['live-not-recorded', D, '...snap(), tex: live.tex, buf: live.buf,', '...snap(),'], // iphone-hang：live 多了 texBytes，改成逐欄寫
-  ['up-not-recorded', D, "note('tick', { up: (win.performance?.now?.() ?? NaN) / 1000,", "note('tick', {"],
+  ['first-frame-counted', D, 'comicMax = 0; bit = fresh(); return; }', 'comicMax = 0; bit = fresh(); }'],
+  ['live-not-recorded', D, '...s, tex: live.tex, buf: live.buf,', '...s,'], // iphone-hang：live 多了 texBytes，改成逐欄寫
+  ['up-not-recorded', D, "note('tick', { up, ...s,", "note('tick', { ...s,"],
   // ---- production-telemetry.mjs: the crash line
   ['server-no-time', P, 'at: now(), charId', 'charId'],
   ['server-no-character', P, 'charId: Number(identity.characterId) || null', 'charId: null'],
@@ -73,8 +73,14 @@ const MUTANTS = [
   ['cli-restart-far', C, 'const NEAR_MS = 2 * 60 * 1000;', 'const NEAR_MS = 20 * 60 * 1000;'],
   ['cli-days-all', C, 'timeOf(c) >= now - days * 86400000', 'true'],
   ['cli-days-unchecked', C, 'if (!(days > 0)) throw', 'if (false) throw'],
-  ['level-lost-on-clean-end', D, "SENT = new Set(['strike', 'level', 'fxprobe'])", "SENT = new Set(['strike', 'fxprobe'])"], // 使用者 12/23：正常離開也要拿得到平衡器的升降
-  ['level-washed-away', D, '[...steps.slice(0, first), ...steps.slice(first).slice(-late),', '['],
+  ['level-lost-on-clean-end', D, "SENT = new Set(['strike', 'level', 'fxprobe', 'pace'])", "SENT = new Set(['strike', 'fxprobe', 'pace'])"],
+  ['pace-not-sent', D, "SENT = new Set(['strike', 'level', 'fxprobe', 'pace'])", "SENT = new Set(['strike', 'level', 'fxprobe'])"], // 中控 12/23：平常的格距分布，正常離開也要送
+  ['pace-any-length', D, 'if (!p || p.n < PACE.least) return;', 'if (!p) return;'],
+  ['pace-one-situation', D, "key = [map, mode, full, look, mobs >= PACE.crowd].join()", "key = [map, mode, full].join()"],
+  ['pace-no-cause', D, 'bit.why = causeOf(was, { prog: live.prog, tex: live.tex, bytes: live.texBytes }, loading());', ''],
+  ['pace-probe-counted', D, 'rest() { from = null; }', 'rest() {}'],
+  ['report-too-big', D, "if (!out || JSON.stringify(out).length <= MOST) break;", 'break;'], // 使用者 12/23：正常離開也要拿得到平衡器的升降
+  ['level-washed-away', D, '[...own.slice(0, first), ...own.slice(first).slice(-late)]', '[]'],
   ['level-no-place', D, 'load: s.load, mobs: s.mobs, full: s.full, look: s.look, ...step', '...step'],
   ['cli-new-needs-state', C, "if (!state) throw new Error('--new 要 --state <檔>');", ''],
 ];

@@ -126,7 +126,7 @@ export function createBalance({ phone = false, onLevel = () => {} } = {}) {
     frame, seen, show, mobs, amount: k => (pinned ? pinned[k] ?? 1 : eased[k]), effects: () => EFFECTS[pinned ? 0 : level], pin(v) { pinned = v; }, // pin({ 項目: 幾成 })：不判快慢，沒給的全開；null 放開
     hold(ms, now) { holdUntil = Math.max(holdUntil, now + ms); forget(now); heat = []; },
     get idle() { return Object.values(eased).every(v => v === 1); }, // 完全沒在收（淡也淡完了）
-    get level() { return level; }, get shows() { return [...shows]; },
+    get level() { return level; }, get pinned() { return pinned !== null; }, get shows() { return [...shows]; },
     diagnostics: () => ({ level, base, shows: [...shows], trial: trial && { ...trial }, wait: B.tryMs[wait], amounts: { ...eased } }),
   };
 }
