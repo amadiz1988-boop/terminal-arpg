@@ -22,9 +22,10 @@ try {
   const fresh = () => { const G = { ...L.packGround(L.clientCut(T.ground()), { textures: ['a', 'b'], lightmap: { count: 4 }, width: T.W / 2, height: T.H / 2 }), width: T.W / 2, height: T.H / 2, textures: [paint(1), paint(2)], lightmap: new Uint8Array(16 * 16 * 4).map((_, i) => (i % 4 === 3 ? 120 + (i * 7) % 130 : (i * 3) % 40)), lightmapSize: 4, tileColor: new Uint8Array(T.W * T.H).map((_, i) => 200 + (i * 13) % 56), shadowMap: null, waterMesh: T.water() }, m = T.models(); G.meshVertCount = G.index.length; G.waterVertCount = G.waterMesh.length / 5; m.infos.forEach((x, i) => { x.texture = paint(i, T.SHEETS[i][1], T.SHEETS[i][2]); }); return { G, m }; };
   async function world(tag, cut) { // 一個版本：自己的畫布、自己的模組
     const [Ground, Models, Anim, Water] = await Promise.all([get('/Renderer/Map/Ground.js', '?cut' + (cut ? '' : '&whole')), get('/Renderer/Map/Models.js', tag), get('/Renderer/Map/AnimatedModels.js', tag), get('/Renderer/Map/Water.js', tag)]);
-    const canvas = Object.assign(document.createElement('canvas'), { width: S, height: S }), gl = canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true }), live = new Set(), n = { draws: 0, points: 0, ups: 0, asked: 0 }; let ask = false;
-    for (const [make, drop] of [['createBuffer', 'deleteBuffer'], ['createTexture', 'deleteTexture'], ['createFramebuffer', 'deleteFramebuffer']]) { const a = gl[make].bind(gl), b = gl[drop].bind(gl); gl[make] = () => { const o = a(); live.add(o); return o; }; gl[drop] = o => { live.delete(o); b(o); }; }
+    const canvas = Object.assign(document.createElement('canvas'), { width: S, height: S }), gl = canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true }), live = new Set(), n = { draws: 0, points: 0, ups: 0, asked: 0, says: 0 }; let ask = false;
+    for (const [make, drop] of [['createBuffer', 'deleteBuffer'], ['createTexture', 'deleteTexture'], ['createFramebuffer', 'deleteFramebuffer'], ['createVertexArray', 'deleteVertexArray']]) { const a = gl[make].bind(gl), b = gl[drop].bind(gl); gl[make] = () => { const o = a(); live.add(o); return o; }; gl[drop] = o => { live.delete(o); b(o); }; }
     for (const [k, at] of [['drawArrays', 2], ['drawElements', 1]]) { const f = gl[k].bind(gl); gl[k] = (...a) => { if (ask) n.asked++; else { n.draws++; n.points += a[at]; } f(...a); }; }
+    const say = gl.vertexAttribPointer.bind(gl); gl.vertexAttribPointer = (...a) => { n.says++; say(...a); };
     const up = gl.bufferData.bind(gl); gl.bufferData = (...a) => { if (a[0] === gl.ELEMENT_ARRAY_BUFFER) n.ups++; up(...a); }; const b0 = gl.beginQuery.bind(gl), e0 = gl.endQuery.bind(gl); gl.beginQuery = (...a) => { ask = true; b0(...a); }; gl.endQuery = t => { ask = false; e0(t); };
     const { G, m } = fresh(), water = { mesh: G.waterMesh, vertCount: G.waterVertCount, waveHeight: T.WAVE, waveSpeed: 2, level: T.LEVEL, animSpeed: 3, wavePitch: 50, type: 0, images: Array.from({ length: 32 }, () => paint(5)) };
     if (cut) { Object.assign(m, L.sharedVertices(m)); for (const [type, data] of [['MAP_ALTITUDE', T.altitude()], ['MAP_WORLD', { water }], ['MAP_GROUND', G], ['MAP_MODELS', m]]) C.cutPosted({ type, data }); water.g8lChunks = G.waterChunks; if (!G.chunks || !m.chunks || !G.waterChunks) throw new Error('沒有切塊資料'); }
@@ -35,18 +36,18 @@ try {
     return { gl, n, live, frame, chunks: Ground.g8lMesh, free() { Ground.free(gl); Models.free(gl); Anim.free(gl); Water.free(gl); } };
   }
   Graphics.occluderFade = 'off'; const A = await world('', false), B = await world('?cut', true), rows = [];
-  const same = (name, c, tick) => { for (const w of [A, B]) Object.assign(w.n, { draws: 0, points: 0, ups: 0 }); const a = A.frame(c, tick), b = B.frame(c, tick); let off = 0, lit = 0; for (let i = 0; i < a.length; i += 4) { if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) off++; if (a[i] !== 26 || a[i + 1] !== 26) lit++; } rows.push({ name, off, lit, a: { ...A.n }, b: { ...B.n } }); };
+  const same = (name, c, tick) => { for (const w of [A, B]) Object.assign(w.n, { draws: 0, points: 0, ups: 0, says: 0 }); const a = A.frame(c, tick), b = B.frame(c, tick); let off = 0, lit = 0; for (let i = 0; i < a.length; i += 4) { if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) off++; if (a[i] !== 26 || a[i + 1] !== 26) lit++; } rows.push({ name, off, lit, a: { ...A.n }, b: { ...B.n } }); };
   const spot = (kind, yaw, x = 60, z = 52) => T.camera(M, { at: [x, T.hill(x, z) - 1.5, z], yaw, aspect: 1, ...{ down: { pitch: 230, dist: 45, fov: 22 }, level: { pitch: 184, dist: 9, fov: 60 }, up: { pitch: 152, dist: 6, fov: 80 } }[kind] });
   for (const kind of ['down', 'level', 'up']) for (let d = 0; d < 8; d++) same(kind + d, spot(kind, d * 45 + 9), 4000 + d * 137);
   for (let i = 0; i < 40; i++) same('move' + i, spot('level', 20 + i * 3, 50 + i * 0.6, 60 - i * 0.4), 9000 + i * 16); // 會動的鏡頭：沿用上次挑的那幾格也不准漏
   // 遮擋詢問：同一個鏡頭，兩邊各問一次，等答案（淡化的強度有沒有動）
   Graphics.occluderFade = 'dither'; Camera.state = Camera.states.isometric; const asks = [];
   for (let i = 0; i < 24; i++) {
-    const x = 12 + (i * 37) % 104, z = 12 + (i * 29) % 88, c = T.camera(M, { at: [x, T.hill(x, z) - 1.3, z], yaw: i * 53, pitch: [225, 192, 184][i % 3], dist: [50, 14, 8][i % 3], fov: 40, aspect: 1 }), got = [];
+    const open = i % 3 === 2, x = open ? 5 + (i * 41) % 118 : 12 + (i * 37) % 104, z = open ? 5 + (i * 67) % 102 : 12 + (i * 29) % 88, c = T.camera(M, { at: [x, T.hill(x, z) - 1.3, z], yaw: i * 53, pitch: [225, 192, 184][i % 3], dist: [50, 14, 5][i % 3], fov: 40, aspect: 1 }), got = [];
     for (const w of [A, B]) { w.n.asked = 0; Fade.free(w.gl); Fade.beginFrame(w.gl, c.view, 1000); w.frame(c, 5000); w.gl.flush(); let left = 0; const ask = w.gl.getQueryParameter.bind(w.gl); w.gl.getQueryParameter = (q, p) => { const v = ask(q, p); if (p === w.gl.QUERY_RESULT) left++; return v; }; for (let k = 0; k < 400 && left < 2; k++) { await new Promise(ok => setTimeout(ok, 2)); Fade.beginFrame(w.gl, c.view, 1016 + k * 16); } delete w.gl.getQueryParameter; got.push([Fade.getStrength() > 0, left, w.n.asked]); Fade.free(w.gl); }
     asks.push(got);
   }
-  const left = [A, B].map(w => ({ element: w.gl.getParameter(w.gl.ELEMENT_ARRAY_BUFFER_BINDING) !== null, unit: w.gl.getParameter(w.gl.ACTIVE_TEXTURE) - w.gl.TEXTURE0, error: w.gl.getError(), mesh: Boolean(w.chunks?.chunks?.pick && w.chunks.vertices && w.chunks.stride === 36) })); A.free(); B.free();
+  const left = [A, B].map(w => ({ element: w.gl.getParameter(w.gl.ELEMENT_ARRAY_BUFFER_BINDING) !== null || w.gl.getParameter(w.gl.VERTEX_ARRAY_BINDING) !== null, unit: w.gl.getParameter(w.gl.ACTIVE_TEXTURE) - w.gl.TEXTURE0, error: w.gl.getError(), mesh: Boolean(w.chunks?.chunks?.pick && w.chunks.vertices && w.chunks.stride === 36) })); A.free(); B.free();
   Object.assign(out, { rows, asks, left, live: [A.live.size, B.live.size], after: Boolean((await get('/Renderer/Map/Ground.js', '?cut')).g8lMesh) });
 } catch (e) { out.error = String(e?.stack || e); }
 out.done = true;
@@ -84,10 +85,11 @@ async function rules() {
   const sum = (kind, side, key) => r.rows.filter(x => x.name.startsWith(kind)).reduce((a, x) => a + x[side][key], 0);
   for (const [kind, times] of [['down', 5], ['level', 2], ['up', 2]]) assert.ok(sum(kind, 'a', 'points') > times * sum(kind, 'b', 'points'), `${kind}：送的點數 ${sum(kind, 'a', 'points')} → ${sum(kind, 'b', 'points')}`);
   assert.ok(r.rows.every(x => x.b.draws <= x.a.draws), '沒有一格的筆數變多'); assert.ok(sum('level', 'b', 'draws') * 2 < sum('level', 'a', 'draws'), `筆數少一半以上（${sum('level', 'a', 'draws')} → ${sum('level', 'b', 'draws')}）`);
+  assert.ok(r.rows.every(x => x.a.says >= 6 && x.b.says <= 2), `房子的頂點怎麼排只說一次（每格 ${r.rows[0].a.says} → ${r.rows[0].b.says}，剩下的是水面；地面兩邊都用替換過的檔）`);
   assert.ok(sum('move', 'b', 'ups') > 0 && sum('move', 'b', 'ups') < 40 * 4 * 0.6, `動的時候不用每格重送（${sum('move', 'b', 'ups')}）`);
   assert.deepEqual(r.asks.map(([, b]) => b[0]), r.asks.map(([a]) => a[0]), '遮擋詢問：答案和整張畫一遍一樣'); const hit = r.asks.filter(([a]) => a[0]).length; assert.ok(hit >= 4 && hit <= 20 && r.asks.every(([a, b]) => a[1] >= 2 && b[1] >= 2), `樣本有擋到也有沒擋到（${hit}／24）`);
   assert.ok(r.asks.reduce((s, [, b]) => s + b[2], 0) * 4 < r.asks.reduce((s, [a]) => s + a[2], 0), '問的時候只送旁邊那幾筆');
-  assert.ok(r.asks.every(([a, b]) => b[2] > 0 || !a[0]), '旁邊一個模型都沒有的時候，整張畫一遍的答案也一定是沒擋（這時連顯示卡都不用問）'); assert.ok(r.asks.some(([, b]) => b[2] === 0));
+  assert.ok(r.asks.every(([a, b]) => b[2] > 0 || !a[0]), '旁邊一個模型都沒有的時候，整張畫一遍的答案也一定是沒擋（這時連顯示卡都不用問）'); assert.ok(r.asks.some(([, b]) => b[2] === 0), '樣本要有旁邊真的空的');
   assert.deepEqual(r.left, [{ element: false, unit: 0, error: 0, mesh: false }, { element: false, unit: 0, error: 0, mesh: true }], '不留編號緩衝、貼圖格、0 個 GL 錯誤；地面切塊對外拿得到'); assert.deepEqual([r.live, r.after], [[0, 0], false], '離圖：緩衝、貼圖、畫框全部還');
   return { hit, points: ['down', 'level', 'up'].map(k => `${k} ${Math.round(sum(k, 'a', 'points') / 8)} → ${Math.round(sum(k, 'b', 'points') / 8)} 點、${sum(k, 'a', 'draws') / 8} → ${sum(k, 'b', 'draws') / 8} 筆`) };
 }
@@ -108,6 +110,7 @@ const MUTANTS = [
   ['會動的模型少畫', swap(MAP('AnimatedModels'), 'if (g8lSeen && !g8lSeen.batches.length) {', 'if (g8lSeen && g8lSeen.batches.length < 2) {')],
   ['水面少畫', swap(MAP('Water'), 'if (g8lSeen && !g8lSeen.batches.length) {', 'if (g8lSeen) {')],
   ['地面沒還', swap(MAP('Ground'), '_g8lChunks?.free(gl);', '')],
+  ['頂點排法每格重說', swap(MAP('Models'), 'const g8lFresh = !_g8lVao;', 'const g8lFresh = true;')], ['頂點排法沒還', swap(MAP('Ground'), 'gl.deleteVertexArray(_g8lVao);', '')], ['畫完沒解開', swap(MAP('Models'), '\tgl.bindVertexArray(null);\n', '')],
   ['貼圖疊沒還', swap(MAP('Models'), '_g8lStacks?.free();', '')],
 ];
 for (const [name, fn] of MUTANTS) test(`變異 ${name} 必須紅`, { timeout: 150_000 }, async () => {

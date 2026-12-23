@@ -221,7 +221,19 @@ async function stackRules(m) {
   S.free(); assert.deepEqual([...gl.live].filter(o => !was.includes(o) || S.has(was.indexOf(o))), [], '離圖：疊、表、畫框都還'); assert.equal(m.createStacks(gl, { uniform: {} }, 5), null, '著色器沒換過就不疊'); assert.equal(m.createStacks(gl, program, 0), null);
 }
 
-const RULES = { 切塊表: cutRules, 樹擺動的餘量: swayRules, 每個鏡頭不漏不亂不多: pickRules, 鏡頭會動: moveRules, 遮擋詢問: nearRules, 會動的模型: animRules, 貼圖疊: stackRules };
+// ---- 9. 夜燈：照得到畫面任何一點的燈一定留著，整顆在鏡頭外的多半拿掉
+function ballRules(m) {
+  const r = rng(41); let kept = 0, all = 0, lit = 0;
+  for (const c of CAMS) { const see = m.seesBall(c.view, c.proj), clip = clipOf(c); for (let i = 0; i < 40; i++) {
+    const R = 1.5 + r() * 11, at = [c.focus[0] + (r() - 0.5) * 90, c.focus[1] + (r() - 0.7) * 20, c.focus[2] + (r() - 0.5) * 90], ok = see(...at, R); let hit = false; all++; if (ok) kept++;
+    for (let k = 0; k < 240 && !hit; k++) { const a = r() * 6.2832, b = Math.acos(2 * r() - 1), q = R * 0.999 * Math.cbrt(r()), p = [at[0] + q * Math.sin(b) * Math.cos(a), at[1] + q * Math.cos(b), at[2] + q * Math.sin(b) * Math.sin(a)], v = n => clip[n] * p[0] + clip[4 + n] * p[1] + clip[8 + n] * p[2] + clip[12 + n]; hit = v(3) > 0 && Math.abs(v(0)) < v(3) && Math.abs(v(1)) < v(3); }
+    if (hit) { lit++; assert.ok(ok, '照得到畫面的燈不准拿掉'); }
+    const far = Math.min(...[[0, 1], [0, -1], [1, 1], [1, -1]].map(([a, q]) => { const n = [0, 4, 8, 12].map(j => clip[j + 3] + q * clip[j + a]); return (n[0] * at[0] + n[1] * at[1] + n[2] * at[2] + n[3]) / Math.hypot(n[0], n[1], n[2]); })); if (Math.abs(far + R + 0.1) > 1e-3) assert.equal(ok, far + R + 0.1 > 0, '整顆在某一邊外面的都要拿掉'); // 四個側面自己從投影矩陣算
+  } }
+  assert.ok(lit > 200 && kept < all * 0.6, `樣本照得到 ${lit}、留下 ${kept}／${all}`); assert.ok(m.seesBall(new Float32Array(16), new Float32Array(16))(1, 2, 3, 4), '還沒有鏡頭時全留');
+}
+
+const RULES = { 夜燈照不照得到: ballRules, 切塊表: cutRules, 樹擺動的餘量: swayRules, 每個鏡頭不漏不亂不多: pickRules, 鏡頭會動: moveRules, 遮擋詢問: nearRules, 會動的模型: animRules, 貼圖疊: stackRules };
 for (const [name, rule] of Object.entries(RULES)) test(`FPS-8 ${name}`, { timeout: 60_000 }, async () => { await rule(await load()); });
 
 // 每個判斷改壞一次：[說明, 哪個檔, 原文, 換成, 該由哪條抓到]
@@ -264,6 +276,7 @@ const MUTANTS = [
   ['正交那份沒還', 'chunks', '[...views, sight, sun]', '[...views, sight]', '每個鏡頭不漏不亂不多'],
   ['多幾格沒算', 'chunks', 'side[s * 4 + 3] += slack *', 'side[s * 4 + 3] += 0 *', '每個鏡頭不漏不亂不多'],
   ['底數沒加', 'chunks', 'list[at++] = rel[j] + base;', 'list[at++] = rel[j];', '每個鏡頭不漏不亂不多'],
+  ['燈不看半徑', 'chunks', '+ (r + 0.1) * k >= 0', '>= 0', '夜燈照不照得到'], ['燈少看一邊', 'chunks', 'return (x, y, z, r) => n.every((k, i) =>', 'return (x, y, z, r) => n.every((k, i) => i === 2 ||', '夜燈照不照得到'], ['燈全留', 'chunks', '+ (r + 0.1) * k >= 0', '+ (r + 99) * k >= 0', '夜燈照不照得到'],
   ['下一張貼圖沒換', 'chunks', 'if (!open || r >= ends[b])', 'if (!open)', '每個鏡頭不漏不亂不多'],
   ['貼圖對錯一張', 'chunks', 'while (r >= ends[b]) b++;', 'while (r > ends[b]) b++;', '每個鏡頭不漏不亂不多'],
   ['送的塊不夠大', 'chunks', 'size = Math.ceil(total / step) * step', 'size = Math.floor(total / step) * step', '每個鏡頭不漏不亂不多'],

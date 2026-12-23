@@ -45,6 +45,8 @@ const swapped = (file, swaps, code) => {
 };
 const swapPlugin = (name, file, fill) => ({ name, transform: (code, id) => (id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${file}`) ? fill(code) : null) });
 export const groundFill = code => `import { clientCut as g8lClientCut, groundFloats as g8lGroundFloats, lightmapImage as g8lLightmapImage, packGround as g8lPackGround } from '../../../odin-rbl-worker-loads.mjs';\n${swapped('Loaders/Ground.js', GROUND_SWAPS, code)}`;
+// 頂點怎麼排只說一次：第一格照原廠那幾行設好、留在 VAO 裡，之後每格一個指令。原廠每格重送一遍（地面 15 個、模型 12 個指令），同一批的 Map/AnimatedModels.js:530-553 本來就是這樣做。離圖時還
+const VAO_OPEN = '\tconst g8lFresh = !_g8lVao;\n\tgl.bindVertexArray((_g8lVao ??= gl.createVertexArray()));\n\tif (g8lFresh) {\n\t// Enable all attributes\n', VAO_DONE = /\t\/\/ Is it needed \?\n(?:\tgl\.disableVertexAttribArray\(attribute\.\w+\);\n)+/;
 // phone-std 8d：主執行緒上傳的長寬與格式（和上面背景載入那一半同一組規則；沒有顏色的光照圖一格一個位元組＝gl.ALPHA）。
 export const GROUND_UPLOAD_SWAPS = Object.freeze([
   [/const width = WebGL\.toPowerOfTwo\(Math\.round\(Math\.sqrt\(size\)\) \* 8\);/, 'const width = Math.round(Math.sqrt(size)) * 8;'],
@@ -53,16 +55,17 @@ export const GROUND_UPLOAD_SWAPS = Object.freeze([
   [/const atlasWidth = WebGL\.toPowerOfTwo\(textureCols \* 258\);/, 'const atlasWidth = textureCols * 258;'],
   [/const atlasHeight = WebGL\.toPowerOfTwo\(Math\.ceil\(Math\.sqrt\(count\)\) \* 258\);/, 'const atlasHeight = Math.ceil(Math.sqrt(count)) * 258;'],
   // phone-std A2：一個面 4 點、每點 36 位元組＋編號（odin-rbl-worker-loads.mjs packGround）
-  [/let _buffer = null;/, 'let _buffer = null, _g8lIndex = null, _g8lUv = null, _g8lChunks = null;'],
+  [/let _buffer = null;/, 'let _buffer = null, _g8lIndex = null, _g8lUv = null, _g8lChunks = null, _g8lVao = null;'],
+  [/\t\/\/ Enable all attributes\n/, VAO_OPEN], [VAO_DONE, '\tgl.bindVertexArray(null);\n'],
   // FPS-8：背景切好塊的（odin-map-chunks.mjs）每格照鏡頭挑、只送看得到的；沒有切塊資料才整份編號傳一次、每格整張畫
   [/gl\.bufferData\(gl\.ARRAY_BUFFER, data\.mesh, gl\.STATIC_DRAW\);/, 'gl.bufferData(gl.ARRAY_BUFFER, data.quads, gl.STATIC_DRAW);\n\t_g8lChunks = g8lCreateChunks(data.chunks);\n\tif (!_g8lChunks) {\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex = gl.createBuffer());\n\t\tgl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.index, gl.STATIC_DRAW);\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);\n\t}\n\t_g8lUv = data.uv;\n\tdata.quads = data.index = data.chunks = null;'],
   [/gl\.vertexAttribPointer\(attribute\.aPosition, 3, gl\.FLOAT, false, 12 \* 4, 0\);/, 'gl.vertexAttribPointer(attribute.aPosition, 3, gl.FLOAT, false, 36, 0);'],
   [/gl\.vertexAttribPointer\(attribute\.aVertexNormal, 3, gl\.FLOAT, false, 12 \* 4, 3 \* 4\);/, 'gl.vertexAttribPointer(attribute.aVertexNormal, 3, gl.FLOAT, false, 36, 12);'],
   [/gl\.vertexAttribPointer\(attribute\.aTextureCoord, 2, gl\.FLOAT, false, 12 \* 4, 6 \* 4\);/, 'gl.vertexAttribPointer(attribute.aTextureCoord, 2, gl.UNSIGNED_SHORT, true, 36, 24);'],
   [/gl\.vertexAttribPointer\(attribute\.aLightmapCoord, 2, gl\.FLOAT, false, 12 \* 4, 8 \* 4\);/, 'gl.vertexAttribPointer(attribute.aLightmapCoord, 2, gl.UNSIGNED_SHORT, true, 36, 28);'],
-  [/gl\.vertexAttribPointer\(attribute\.aTileColorCoord, 2, gl\.FLOAT, false, 12 \* 4, 10 \* 4\);/, 'gl.vertexAttribPointer(attribute.aTileColorCoord, 2, gl.UNSIGNED_SHORT, true, 36, 32);\n\tgl.uniform4f(uniform.uG8lUv, _g8lUv[0], _g8lUv[1], _g8lUv[2], _g8lUv[3]);\n\tgl.uniform2f(uniform.uG8lTile, _g8lUv[4], _g8lUv[5]);'],
+  [/gl\.vertexAttribPointer\(attribute\.aTileColorCoord, 2, gl\.FLOAT, false, 12 \* 4, 10 \* 4\);/, 'gl.vertexAttribPointer(attribute.aTileColorCoord, 2, gl.UNSIGNED_SHORT, true, 36, 32);\n\t}\n\tgl.uniform4f(uniform.uG8lUv, _g8lUv[0], _g8lUv[1], _g8lUv[2], _g8lUv[3]);\n\tgl.uniform2f(uniform.uG8lTile, _g8lUv[4], _g8lUv[5]);'],
   [/gl\.drawArrays\(gl\.TRIANGLES, 0, _vertCount\);/, 'if (_g8lChunks) {\n\t\t_g8lChunks.draw(gl, _g8lChunks.pick(gl, modelView, projection));\n\t} else {\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex);\n\t\tgl.drawElements(gl.TRIANGLES, _vertCount, gl.UNSIGNED_INT, 0);\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);\n\t}'],
-  [/gl\.deleteBuffer\(_buffer\);\n\t\t_buffer = null;/, 'gl.deleteBuffer(_buffer);\n\t\tgl.deleteBuffer(_g8lIndex);\n\t\t_g8lChunks?.free(gl);\n\t\t_buffer = _g8lIndex = _g8lChunks = null;'],
+  [/gl\.deleteBuffer\(_buffer\);\n\t\t_buffer = null;/, 'gl.deleteBuffer(_buffer);\n\t\tgl.deleteBuffer(_g8lIndex);\n\t\tgl.deleteVertexArray(_g8lVao);\n\t\t_g8lChunks?.free(gl);\n\t\t_buffer = _g8lIndex = _g8lChunks = _g8lVao = null;'],
   [/getShadowFactor: getShadowFactor\n\};/, 'getShadowFactor: getShadowFactor,\n\t// 這張圖的地面切塊與頂點（介面見 odin-map-chunks.mjs 檔頭）：別的著色器要畫地面用\n\tget g8lMesh() {\n\t\treturn _g8lChunks && { chunks: _g8lChunks, vertices: _buffer, stride: 36 };\n\t}\n};'],
 ]);
 const chunksImport = `import { createChunks as g8lCreateChunks } from '../../../../odin-map-chunks.mjs';\n`;
@@ -77,7 +80,9 @@ export const groundUploadFill = code => chunksImport + swapped('Renderer/Map/Gro
 export const groundUpload = swapPlugin('g8l-ground-upload', 'Renderer/Map/Ground.js', groundUploadFill);
 // phone-std A2：模型用「去重後的點＋編號」畫（背景載入那一端 odin-rbl-worker-loads.mjs sharedVertices 做好）。
 export const MODEL_SWAPS = Object.freeze([
-  [/let _buffer = null;/, 'let _buffer = null, _g8lIndex = null, _g8lChunks = null, _g8lStacks = null;'],
+  [/let _buffer = null;/, 'let _buffer = null, _g8lIndex = null, _g8lChunks = null, _g8lStacks = null, _g8lVao = null;'],
+  [/\t\/\/ Enable all attributes\n/, VAO_OPEN], [new RegExp(`\\tconst attribute = _program\\.attribute;\\n\\n${VAO_DONE.source}`), '\tgl.bindVertexArray(null);\n'],
+  [/gl\.vertexAttribPointer\(attribute\.aAlpha, 1, gl\.FLOAT, false, 9 \* 4, 8 \* 4\);/, 'gl.vertexAttribPointer(attribute.aAlpha, 1, gl.FLOAT, false, 9 * 4, 8 * 4);\n\t}'],
   // FPS-8：同地面，每格只送鏡頭裡的；整張貼圖都在鏡頭外的那一批連貼圖都不綁。遮擋詢問只送「眼睛到主角」那條線旁邊的
   [/gl\.bufferData\(gl\.ARRAY_BUFFER, data\.buffer, gl\.STATIC_DRAW\);/, 'gl.bufferData(gl.ARRAY_BUFFER, data.vertices, gl.STATIC_DRAW);\n\t_g8lChunks = g8lCreateChunks(data.chunks);\n\t_g8lStacks = _g8lChunks && g8lCreateStacks(gl, _program, count); // 一樣大的貼圖疊成一疊，連著的併成一筆\n\tif (!_g8lChunks) {\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex = gl.createBuffer());\n\t\tgl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.index, gl.STATIC_DRAW);\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);\n\t}\n\tdata.index = data.chunks = null;'],
   [/function drawMeshes\(gl\) \{\n/, 'function drawMeshes(gl, g8lSeen) {\n\tif (_g8lChunks) {\n\t\t_g8lChunks.draw(gl, g8lSeen, g8lTexture, _g8lStacks);\n\t\treturn;\n\t}\n\n'],
@@ -87,8 +92,7 @@ export const MODEL_SWAPS = Object.freeze([
   [/gl\.drawArrays\(gl\.TRIANGLES, _batches\[i\]\.vertOffset, _batches\[i\]\.vertCount\);/, 'gl.drawElements(gl.TRIANGLES, _batches[i].vertCount, gl.UNSIGNED_INT, _batches[i].vertOffset * 4);'],
   [/gl\.drawArrays\(gl\.TRIANGLES, _objects\[i\]\.vertOffset, _objects\[i\]\.vertCount\);/, 'gl.drawElements(gl.TRIANGLES, _objects[i].vertCount, gl.UNSIGNED_INT, _objects[i].vertOffset * 4);'],
   [/gl\.enableVertexAttribArray\(attribute\.aAlpha\);/, 'gl.enableVertexAttribArray(attribute.aAlpha);\n\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex);'],
-  [/gl\.disableVertexAttribArray\(attribute\.aAlpha\);/, 'gl.disableVertexAttribArray(attribute.aAlpha);\n\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);'],
-  [/gl\.deleteBuffer\(_buffer\);\n\t\t_buffer = null;/, 'gl.deleteBuffer(_buffer);\n\t\tgl.deleteBuffer(_g8lIndex);\n\t\t_g8lChunks?.free(gl);\n\t\t_g8lStacks?.free();\n\t\t_buffer = _g8lIndex = _g8lChunks = _g8lStacks = null;'],
+  [/gl\.deleteBuffer\(_buffer\);\n\t\t_buffer = null;/, 'gl.deleteBuffer(_buffer);\n\t\tgl.deleteBuffer(_g8lIndex);\n\t\tgl.deleteVertexArray(_g8lVao);\n\t\t_g8lChunks?.free(gl);\n\t\t_g8lStacks?.free();\n\t\t_buffer = _g8lIndex = _g8lChunks = _g8lStacks = _g8lVao = null;'],
 ]);
 export const modelFill = code => `${chunksImport}import { createStacks as g8lCreateStacks } from '../../../../odin-map-stacks.mjs';\nimport G8lCamera from '../Camera.js';\nconst g8lTexture = b => (_objects[b].complete ? _objects[b].texture : null);\n${swapped('Renderer/Map/Models.js', MODEL_SWAPS, code)}`;
 export const modelUpload = swapPlugin('g8l-models', 'Renderer/Map/Models.js', modelFill);
