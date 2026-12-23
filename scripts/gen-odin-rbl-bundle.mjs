@@ -159,13 +159,14 @@ export function entityPotFill(code) {
 export const entityPot = { name: 'g8l-entity-pot', transform(code, id) {
   return id.replaceAll('\\', '/').endsWith('/vendor/rbl/Renderer/Entity/EntityRender.js') ? entityPotFill(code) : null;
 } };
-// G8L-211 每格白工第 3 條（g211-fps-actors）：EntityRender.js render 裡插兩個呼叫，做法與原廠對照在 odin-actor-view.mjs。
-//   畫不到的只走路、推進動作、出聲；頭上沒有字和血條的不算那幾個位置。沒裝就是原廠。vendor 檔不動。
+// G8L-211 每格白工第 3、4 條（g211-fps-actors）：EntityRender.js render 裡插三個呼叫，做法與原廠對照在 odin-actor-view.mjs。
+//   走路、動作一格只推進一次（小視窗、分格先畫過的那一格，主畫面沿用）；畫不到的只走路、推進動作、出聲；頭上沒有字和血條的（和小視窗那一遍）不算那幾個位置。沒裝就是原廠。vendor 檔不動。
 export const ACTOR_VIEW_SWAPS = Object.freeze([
-  [/this\.entitiesWalkProcess\(\); \/\/ falcon\/wug/, 'this.entitiesWalkProcess(); // falcon/wug\n\tif (g8lAway(this, modelView, projection, calcAnimation)) return;'],
+  [/this\.animations\.process\(\);/, 'if (g8lFirst(this)) {\n\tthis.animations.process();'],
+  [/this\.entitiesWalkProcess\(\); \/\/ falcon\/wug/, 'this.entitiesWalkProcess(); // falcon/wug\n\t}\n\tif (g8lAway(this, modelView, projection, calcAnimation)) return;'],
   [/\trenderGUI\(this, modelView, projection\);/, '\tif (!g8lBare(this, modelView, projection)) renderGUI(this, modelView, projection);'],
 ]);
-export const actorViewFill = code => `import { away as g8lAway, bare as g8lBare } from '../../../../odin-actor-view.mjs';\n${swapped('Renderer/Entity/EntityRender.js', ACTOR_VIEW_SWAPS, code)}`;
+export const actorViewFill = code => `import { away as g8lAway, bare as g8lBare, first as g8lFirst } from '../../../../odin-actor-view.mjs';\n${swapped('Renderer/Entity/EntityRender.js', ACTOR_VIEW_SWAPS, code)}`;
 export const actorView = swapPlugin('g8l-actor-view', 'Renderer/Entity/EntityRender.js', actorViewFill);
 // G8L-211 每格白工第 11 條（g211-vendor-waste/REPORT.md）：傷害數字與訊息圖（MISS、爆擊底…）的畫布寬高原本乘上 devicePixelRatio（Damage.js:199-200、:232-233、:443-444），
 // 字卻照原尺寸貼在正中間；畫的時候又拿整個框當大小（:476-477）。手機（3 倍）每個數字的四邊形是 9 倍面積的透明邊，上傳的位元組也是 9 倍。

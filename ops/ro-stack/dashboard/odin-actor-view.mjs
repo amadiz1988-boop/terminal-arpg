@@ -1,12 +1,13 @@
 // G8L-211 角色與怪物每格少算（g211-fps-actors；使用者 12/23：每格的工作量砍一半以上，畫質維持）。
 // 原廠（Legacy）每格對場上每一個人、怪、掉落物都從頭做一遍：走路與動作 → 查檔、挑動作圖、排圖層 → 腳下亮度 → 名字血條的位置（Renderer/Entity/EntityRender.js:92 render），
-// 在不在畫面裡都一樣。這裡分兩種：
+// 在不在畫面裡都一樣；小視窗、漫畫分格那一遍（odin-hunt-stage.mjs second）又全部再來一次，連走路、排序都重做。這裡分三種：
 //   畫得到的：照原廠整套做；頭上沒有字也沒有血條的，不算那幾個位置。
 //   畫不到的：只走路、推進動作、出聲（聲音記在動作圖裡）、記遠近與身形（導演挑鏡要用）；不排圖層、不算亮度、不碰名字血條。
+//   小視窗、分格那一遍：只畫那顆鏡頭看得到的，遠近照那顆鏡頭排；走路、動作一格只推進一次（先畫的那一遍做，主畫面沿用），不動主畫面的排序。
 // 原廠對照：Legacy 自己的剔除（EntityManager.js:352 getCulling、:407 cull）只在省電模式開，量的是離主角幾格，不看鏡頭；整隻跳過，連位置都停住，再入鏡會瞬移、死亡動畫不收尾
 //   （上游 #1649 之後補了一部分：b40696b EntityManager.js cull 的 culledToProcess）。我們的鏡頭會貼近、會轉，照鏡頭判斷才準；畫不到的照樣走路、照樣推進動作。
-// 看不看得到用實際的圖判斷：每個動作檔把所有動作的每一張圖量一次，記最寬、最高、最低（大隻怪、騎乘、翅膀、揮到最遠的武器都在裡面），再加影子伸多遠。
-// vendor 檔不動：打包時在 EntityRender.js 的 render 裡插兩個呼叫（scripts/gen-odin-rbl-bundle.mjs ACTOR_VIEW_SWAPS）；沒裝（installActorView 沒叫過）就完全是原廠。
+// 看不看得到用實際的圖判斷：每個動作檔把所有動作的每一張圖量一次，記最寬、最高、最低（大隻怪、騎乘、翅膀、揮到最遠的武器都在裡面），主畫面再加影子伸多遠。
+// vendor 檔不動：打包時在 EntityRender.js 的 render 裡插三個呼叫（scripts/gen-odin-rbl-bundle.mjs ACTOR_VIEW_SWAPS）；沒裝（installActorView 沒叫過）就完全是原廠。
 
 export const KEEP = 256; // 畫不到的玩家每幾格摸一次全部的檔：30 秒沒人用的檔會被清掉（Core/MemoryManager.js _rememberTime），轉回來那一格就少了頭或武器
 const PAD = 0.25, f32 = Math.fround; // PAD（格）：原廠把人抬高 0.2 格（EntityRender.js:402）
@@ -33,9 +34,9 @@ export function planesOf(P, out = new Float64Array(20)) {
   return out;
 }
 
-let L = null, on = true; // L：Legacy 的物件（installActorView）
+let L = null, pane = false, on = true; // L：Legacy 的物件（installActorView）；pane：正在畫小視窗、分格
 let cast = null, beat = 0, ex = 0, ey = 0, ez = 0, far = 0, wide = 0, up = 0, down = 0, disk = 0; // cast：這一格人形影子最長伸多遠（不投影＝null）；其餘是剛剛問的那個人：在哪、多遠、圖往左右、往上、往下最多伸幾格，腳下圓影最多幾格
-const planes = new Float64Array(20);
+const planes = new Float64Array(20), stepped = new Set(); // stepped：這一格已經走過路的（只有先畫了小視窗的那一格才有東西；特效類的在第二趟才畫，畫完那趟才清：MapRenderer.js:393、404）
 const known = new Map(), worn = new WeakMap(); // known：動作檔名 → measure（檔名一樣內容就一樣，清掉重載也不用重量）；worn：玩家 → 身上那幾個檔與大小
 
 function sizeOf(f) { // 還沒載好＝null
@@ -96,26 +97,38 @@ function pulse(e, calcAnimation) {
   e.attachments.render(Date.now());
 }
 
-// ---- 打包時插進 EntityRender.js render 的兩個呼叫
+// ---- 打包時插進 EntityRender.js render 的三個呼叫
+export const first = e => stepped.size === 0 || !stepped.has(e); // 走路、動作這一格還沒推進過
 export function away(e, modelView, projection, calcAnimation) { // true＝畫不到，這一格的事已經做完
-  if (!L || !on || extra(e) || !span(e)) return false;
+  if (!L || !on || pane || extra(e) || !span(e)) return false;
   place(e, modelView, projection); if (touches(Math.max(disk, cast ? Math.hypot(Math.min(cast.reach * up, cast.most), Math.max(wide, 1)) + PAD : 0))) return false; // 影子照身高往外伸，腳下那一圈最多 1 格（odin-actor-shadow.mjs update）
   e.depth = far; pulse(e, calcAnimation); const b = e.boundingRect; b.x1 = b.x2 = b.y1 = b.y2 = NaN; // 滑鼠點不到畫面外的人（EntityManager.js:560）
   return true;
 }
-export function bare(e, modelView, projection) { // true＝頭上的 DOM 與滑鼠外框（EntityRender.js:145 renderGUI）沒事要做，只記遠近
+export function bare(e, modelView, projection) { // true＝頭上的 DOM 與滑鼠外框（EntityRender.js:145 renderGUI）沒事要做，只記遠近。小視窗那一遍連遠近都不寫：主畫面接著會寫
+  if (pane) return true;
   if (!L || !on || heads(e) || L.picking()) return false;
   place(e, modelView, projection); e.depth = far; return true;
 }
 
-// Legacy 的物件由 odin-hunt-stage.mjs 給。包在名字血條那層外面，影子、星雲、疊層定位都包在這外面照舊。
+// Legacy 的物件由 odin-hunt-stage.mjs 給。包在名字血條那層外面（小視窗不用數血條），影子、星雲、疊層定位都包在這外面照舊。
 // shadow()：這一刻人形影子最長伸身高的幾倍、最多幾格 { reach, most }，不投＝null；picking()：有沒有人要用滑鼠外框
 export function installActorView(legacy) {
-  L = { shadow: () => null, picking: () => true, ...legacy }; const { EntityManager } = L, render = EntityManager.render;
+  L = { shadow: () => null, picking: () => true, ...legacy }; const { EntityManager, Entity, SpriteRenderer, EntityComposer } = L, render = EntityManager.render;
   EntityManager.render = function (gl, modelView, projection, fog, effects) {
     planesOf(projection, planes);
-    if (!effects) { beat++; cast = L.shadow(); }
-    return render.call(this, gl, modelView, projection, fog, effects);
+    if (!pane) { if (!effects) { beat++; cast = L.shadow(); } try { return render.call(this, gl, modelView, projection, fog, effects); } finally { if (effects) stepped.clear(); } }
+    const near = [], now = Date.now();
+    EntityManager.forEach(e => {
+      if (!e || e.culled || (e.objecttype === Entity.TYPE_EFFECT) !== Boolean(effects) || (e.remove_tick && e.remove_tick + e.remove_delay < now)) return; // 到期的由主畫面那一遍移除（EntityManager.js:477）
+      if (first(e)) { stepped.add(e); e.animations.process(); e.walkProcess(); e.entitiesWalkProcess(); }
+      const all = extra(e) || !span(e); place(e, modelView, projection); if (all || touches(disk)) near.push([far, e]);
+    });
+    if (!near.length) { EntityComposer.endFrame(gl); return undefined; }
+    near.sort((a, b) => b[0] - a[0]); // 遠的先畫（EntityManager.js:304）
+    SpriteRenderer.bind3DContext(gl, modelView, projection, fog); SpriteRenderer.beginBatch(gl); // 順序同 EntityManager.js:447-462
+    try { for (const [, e] of near) e.render(modelView, projection); } finally { SpriteRenderer.endBatch(); EntityComposer.endFrame(gl); }
+    SpriteRenderer.unbind(gl); return undefined;
   };
-  return { on(v) { on = v; } }; // on：對照用
+  return { pane(v) { pane = v; }, on(v) { on = v; } }; // pane：odin-hunt-stage.mjs second 畫小視窗、分格的前後；on：對照用
 }
