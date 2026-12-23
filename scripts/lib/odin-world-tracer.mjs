@@ -139,6 +139,7 @@ export function smoothNormals(buffer, charts, side, cosine = 0.5) {
 }
 // 每塊的取樣點：位置、法線、面法線。side：每塊朝哪一面（+1／−1，先用光線量哪一面開闊）。smooth：smoothNormals 的結果（沒給就用原廠頂點法線）。回 Float32Array（每點 12 個：xyz、旗標；法線、0；面法線、0）
 export function chartPoints(buffer, list, infos, side, center = false, smooth = null) {
+  if (center === true) center = [0.33, 0.33]; // center：每塊只取一點（塊裡的位置）
   const count = center ? list.length : list.reduce((s, c) => s + (c.w + 1) * (c.h + 1), 0), out = new Float32Array(count * 12), at = new Uint32Array(center ? 0 : count); let n = 0;
   const V = (t, k, o) => { const s = t * 27 + k * 9 + o; return [buffer[s], buffer[s + 1], buffer[s + 2]]; };
   for (let ci = 0; ci < list.length; ci++) {
@@ -147,7 +148,7 @@ export function chartPoints(buffer, list, infos, side, center = false, smooth = 
     const ga = g(...A), gb0 = B ? g(...B) : ga, flipB = ga[0] * gb0[0] + ga[1] * gb0[1] + ga[2] * gb0[2] < 0 ? -1 : 1, gb = gb0.map(x => x * flipB), s = side ? side[ci] : 1;
     const mid = [0, 1, 2].map(a => (A[1][a] + A[2][a]) / 2), leaf = infos[c.group].leaf ? 1 : 0; // 對角線中點＝塊的中心
     for (let j = 0; j <= (center ? 0 : c.h); j++) for (let i = 0; i <= (center ? 0 : c.w); i++) {
-      let u = center ? 0.33 : i / c.w, v = center ? 0.33 : j / c.h, X, N, G; if (!B && u + v > 1) { const k = (u + v - 1) / 2; u -= k; v -= k; } // 單個三角形的另一半：貼著斜邊
+      let u = center ? center[0] : i / c.w, v = center ? center[1] : j / c.h, X, N, G; if (!B && u + v > 1) { const k = (u + v - 1) / 2; u -= k; v -= k; } // 單個三角形的另一半：貼著斜邊
       if (u + v <= 1 || !B) { X = A; N = NA; G = ga; } else { u = 1 - u; v = 1 - v; X = B; N = NB; G = gb; } // B 的順序 [對角, s1, s0]
       const w = 1 - u - v, o = n * 12;
       let px = X[0][0] * w + X[1][0] * u + X[2][0] * v, py = X[0][1] * w + X[1][1] * u + X[2][1] * v, pz = X[0][2] * w + X[1][2] * u + X[2][2] * v;
@@ -275,7 +276,16 @@ fn oneLamp(i: u32, p: vec3f, n: vec3f, leaf: bool) -> vec3f {
   let i = g.x; if (i >= U.count) { return; } let p = pts[i * 3u].xyz; let n = pts[i * 3u + 1u].xyz; seed = hash((U.base + i) * 131u + U.start); var a = vec4f(0.0);
   for (var s = 0u; s < U.spp; s++) { let r = vec2f(rnd(), rnd()); for (var k = 0; k < 2; k++) { let m = select(n, -n, k == 1); let d = cosine(m, r); let h = trace(p + m * U.opt.x, d, 60.0, false); let open = select(0.0, 1.0, h.tri == 0xffffffffu && d.y < 0.0); a[k] += open; a[k + 2] += min(h.t, 60.0) / 60.0; } }
   for (var k = 0u; k < 4u; k++) { add(i * 4u + k, a[k]); }
-}`;
+}
+@compute @workgroup_size(64) fn outer(@builtin(global_invocation_id) g: vec3u) { // 每片哪一側是外面（sidesOf）：兩側各往外彈，最多 8 下，走得到天空的比例；牆裡的空心、貼在一起的縫走不出來。後兩格＝第一下就看到天
+  let i = g.x; if (i >= U.count) { return; } let p = pts[i * 3u].xyz; let n = pts[i * 3u + 1u].xyz;
+  for (var s = U.start; s < U.start + U.spp; s++) { seed = hash((U.base + i) * 131u + s * 7919u);
+    for (var k = 0u; k < 2u; k++) { var m = select(n, -n, k == 1u); var o = p + m * U.opt.x;
+      for (var b = 0u; b < 8u; b++) { let d = cosine(m, vec2f(rnd(), rnd())); let h = trace(o, d, 1e5, false);
+        if (h.tri == 0xffffffffu) { if (d.y < 0.0) { add(i * 4u + k, 1.0); if (b == 0u) { add(i * 4u + 2u + k, 1.0); } } break; }
+        var q = normalize(cross(tris[h.tri * 3u + 1u].xyz, tris[h.tri * 3u + 2u].xyz)); if (dot(q, d) > 0.0) { q = -q; } o = o + d * h.t + q * U.opt.x; m = q; } } }
+}
+`;
 
 // 備料（處理器）：場景 → 顯示卡直接吃的緩衝（格式見 FORMAT.md 第二節）；燈每 8 格一區先分好
 export function buffersOf(scene, lamps = []) {
@@ -295,10 +305,10 @@ export async function openTracer(buffers, { coneDeg = 1.2, bounces = 4, albedoPo
   const fixed = ['nodes', 'tris', 'tuv', 'mats', 'texels', 'lamps'].map(k => make(buffers[k])), ubo = device.createBuffer({ size: 96, usage: S.UNIFORM | S.COPY_DST });
   device.pushErrorScope('validation'); const module = device.createShaderModule({ code: WGSL }), info = await module.getCompilationInfo(), bad = info.messages.filter(m => m.type === 'error'); if (bad.length) throw new Error(bad.map(m => `${m.lineNum}:${m.linePos} ${m.message}`).join('\n'));
   const layout = device.createBindGroupLayout({ entries: Array.from({ length: 9 }, (_, i) => ({ binding: i, visibility: GPUShaderStage.COMPUTE, buffer: { type: i === 8 ? 'uniform' : i === 7 ? 'storage' : 'read-only-storage' } })) }), pl = device.createPipelineLayout({ bindGroupLayouts: [layout] });
-  const pipe = {}; for (const k of ['gather', 'sides', 'profile']) pipe[k] = await device.createComputePipelineAsync({ layout: pl, compute: { module, entryPoint: k } }); const err = await device.popErrorScope(); if (err) throw new Error(err.message);
+  const pipe = {}; for (const k of ['gather', 'sides', 'profile', 'outer']) pipe[k] = await device.createComputePipelineAsync({ layout: pl, compute: { module, entryPoint: k } }); const err = await device.popErrorScope(); if (err) throw new Error(err.message);
   // 一批點（≤ 一塊緩衝）跑 spp 次取樣，回平均；每次派工很短（目標 60 ms）：這張顯示卡大家共用，而且 Windows 對超過 2 秒的工作會重設驅動
   const learned = {}; // 每種工作上一次學到的每次派工取樣數
-  const WORDS = { gather: 36, sides: 4, profile: 24 }; // 每點幾個 32 位元字：gather＝反彈 8×RGB、天光 RGB、貼近比例、夜裡的燈 RGB、（空）、整天亮的彩色光 RGB、（空）
+  const WORDS = { gather: 36, sides: 4, profile: 24, outer: 4 }; // 每點幾個 32 位元字：gather＝反彈 8×RGB、天光 RGB、貼近比例、夜裡的燈 RGB、（空）、整天亮的彩色光 RGB、（空）
   async function run(kind, pts, { spp, start = 0, base = 0, onStep = null } = {}) {
     const W = WORDS[kind] * 4; let per = learned[kind] ?? 1;
     const count = pts.length / 12, pb = make(pts), ob = device.createBuffer({ size: count * W, usage: S.STORAGE | S.COPY_SRC }), rb = device.createBuffer({ size: count * W, usage: S.MAP_READ | S.COPY_DST }), group = device.createBindGroup({ layout, entries: [...fixed, pb, ob, ubo].map((buffer, binding) => ({ binding, resource: { buffer } })) });
@@ -310,6 +320,25 @@ export async function openTracer(buffers, { coneDeg = 1.2, bounces = 4, albedoPo
     const e = device.createCommandEncoder(); e.copyBufferToBuffer(ob, 0, rb, 0, count * W); device.queue.submit([e.finish()]); await rb.mapAsync(GPUMapMode.READ); const raw = rb.getMappedRange().slice(0); rb.unmap(); for (const b of [pb, ob, rb]) b.destroy(); if (kind === 'profile') return new Uint8Array(raw); const out = new Float32Array(raw); for (let i = 0; i < out.length; i++) out[i] /= spp; return out;
   }
   return { run, tris: meta.tris, bvh: { depth: meta.depth, nodes: buffers.nodes.length / 16 }, close: () => device.destroy() };
+}
+
+// 每一片牆哪一側是外面（光要算在那一側）。以前只看塊中心一點、第一下看到多少天，那一點剛好被擋就選錯邊（普隆德拉 3.3% 的牆面積算到牆裡，畫面上是一整片黑）。
+// 現在每片 5 點、每點兩側各 32 條，往外彈最多 8 下、走得到天空才算外面：①兩側差超過 5%：走得出去那側。②差不多（旗子、招牌、葉片兩側都是外面；或整片被蓋住、兩側都走不出去）：第一下看到比較多天的那側。③還是一樣：原廠法線指的那側（普隆德拉 97.8%、洞穴 99.98% 和①一致），沒有法線就照面的繞向。
+const PICK = [[0.33, 0.33], [0.12, 0.12], [0.76, 0.12], [0.12, 0.76], [0.55, 0.3]], PROOF = [[0.22, 0.22], [0.6, 0.2], [0.2, 0.6], [0.45, 0.45]];
+async function outerOf(tr, buffer, charts, infos, spots, base) {
+  const n = charts.length, sum = new Float64Array(n * 4);
+  for (let q = 0; q < spots.length; q++) { const p = chartPoints(buffer, charts, infos, null, spots[q]).pts; for (let o = 0; o < n; o += 65536) { const a = await tr.run('outer', p.subarray(o * 12, Math.min(n, o + 65536) * 12), { spp: 32, base: base + o + q * 1000003 }); for (let i = 0; i < a.length; i++) sum[o * 4 + i] += a[i] / spots.length; } }
+  return sum;
+}
+const across = (buffer, c) => { const v = (t, k, a) => [0, 1, 2].map(j => buffer[t * 27 + k * 9 + a + j]), P = c.k.map(k => v(c.t, k, 0)), N = c.k.map(k => v(c.t, k, 3)), x = P[1].map((q, j) => q - P[0][j]), y = P[2].map((q, j) => q - P[0][j]), g = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; return { area: Math.hypot(...g) / 2 * (c.t2 >= 0 ? 2 : 1), along: [0, 1, 2].reduce((t, j) => t + (N[0][j] + N[1][j] + N[2][j]) * g[j], 0) }; }; // 面積；原廠法線和面的繞向同不同邊
+export async function sidesOf(tr, buffer, charts, infos) {
+  const A = await outerOf(tr, buffer, charts, infos, PICK, 0); return Int8Array.from(charts, (c, i) => { const [f, b, f0, b0] = A.subarray(i * 4, i * 4 + 4); return Math.abs(f - b) > 0.05 ? (f > b ? 1 : -1) : Math.abs(f0 - b0) > 0.03 ? (f0 > b0 ? 1 : -1) : across(buffer, c).along < 0 ? -1 : 1; });
+}
+// 自動檢查：換 4 個沒參與判斷的點、換一串亂數再彈一次。選的那側走不出去、另一側走得出去＝算到牆裡。回佔全部牆面積幾 %；超過 LIMIT 備料就要停
+export const SIDE_LIMIT = 0.5;
+export async function wrongSides(tr, buffer, charts, infos, side) {
+  const V = await outerOf(tr, buffer, charts, infos, PROOF, 7e8); let all = 0, bad = 0; const worst = []; charts.forEach((c, i) => { const { area } = across(buffer, c), mine = V[i * 4 + (side[i] > 0 ? 0 : 1)], other = V[i * 4 + (side[i] > 0 ? 1 : 0)]; all += area; if (mine < 0.02 && other > 0.1) { bad += area; worst.push([area, i]); } });
+  return { percent: all ? 100 * bad / all : 0, count: worst.length, worst: worst.sort((a, b) => b[0] - a[0]).slice(0, 5).map(([a, i]) => ({ chart: i, area: +a.toFixed(1), at: [0, 1, 2].map(j => +buffer[charts[i].t * 27 + j].toFixed(1)) })) };
 }
 
 // ---- 匯出：把一張地圖變成「顯示卡直接吃」的緩衝（雲端用，cloud/bake.py 讀） ----
