@@ -106,6 +106,8 @@ function nodeChecks(mod) {
     const R = rig(mod, { at: '12:00', weather: 'rain', wet: 1 }); R.reds(); for (let i = 0; i < 40; i++) R.frame(17); const half = R.reds();
     const O = rig(mod, { at: '12:00', weather: 'rain', wet: 1, lean: () => false }); O.reds(); for (let i = 0; i < 40; i++) O.frame(17); const every = O.reds();
     ok(half >= 18 && half <= 22 && every >= 38, `the path map goes up every other frame: ${half} of 40 (the old pane ${every})`);
+    { const E = rig(mod, { at: '12:00', weather: 'rain', wet: 1 }); E.reds(); let both = 0, smalls = 0, ups = 0; for (let i = 0; i < 20; i++) { const n = names(E.frame(17, 0.5)), up = E.reds() > 0; if (n.includes('small')) smalls++; if (up) ups++; if (n.includes('small') && up) both++; }
+      ok(both === 0 && smalls === 10 && ups >= 9, `the path map goes up on the frames the small copy is not redrawn (so no frame does both): both ${both}, small ${smalls}, uploads ${ups} of 20`); }
     R.reds(); for (let i = 0; i < 20; i++) R.frame(60); const slow = R.reds(); ok(slow >= 19, `a slow screen sends it every frame: ${slow} of 20`);
     R.redBy(); R.frame(17); R.frame(17); const size = [...R.redBy().keys()]; ok(size.length === 1, `only the path map is single-channel when nothing is wiped: ${size}`);
     R.g.rub(1, 100, 400); R.g.rub(1, 140, 400); R.frame(17); R.redBy(); for (let i = 0; i < 10; i++) { R.g.rub(1, 150 + i * 6, 400 + i * 3); R.frame(17); } const wiping = R.redBy().get(size[0]) ?? 0; R.g.rub(1, null);
@@ -151,7 +153,8 @@ const NODE_MUTANTS = {
   '小畫布重畫前不丟': ["const toss = g => { if (part('toss')) g.invalidateFramebuffer(g.FRAMEBUFFER, [g.COLOR_ATTACHMENT0]); };", 'const toss = () => {};'],
   '舊玻璃也丟': ["const toss = g => { if (part('toss')) g.invalidateFramebuffer", 'const toss = g => { if (true) g.invalidateFramebuffer'],
   '路徑圖還是每格傳': ['drops.path(g, rain, lazy)', 'drops.path(g, rain, false)'],
-  '畫面很慢也隔格傳': ['frames % 2 === 1 && t - pathAt < 50, path', 'frames % 2 === 1, path'],
+  '畫面很慢也隔格傳': ['frames % 2 === 0 && t - pathAt < 50, path', 'frames % 2 === 0, path'],
+  '路徑圖和縮圖擠在同一格': ['frames % 2 === 0 && t - pathAt < 50, path', 'frames % 2 === 1 && t - pathAt < 50, path'],
   '手擦中也隔格傳': ["part('coarse') && !mask && !beads && frames", "part('coarse') && frames"],
   '執行中退回舊玻璃還照新的規則隔格': ['const L = !leanOff && lean(); return L === true', 'const L = lean(); return L === true'],
   '個別關不掉': ['(Boolean(L) && L[k] !== false)', 'Boolean(L)'],
