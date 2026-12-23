@@ -26,6 +26,7 @@ void test('落葉頻率（使用者 12/17「楓葉出現頻率很高」）：場
   const N = 4000, ks = Array.from({ length: N }, (_, k) => k), share = map => ks.filter(k => leavesNow(map, k)).length / N;
   for (const map of ['prt_fild08', 'payon']) assert.ok(share(map) > 0.15 && share(map) < 0.25, `${map} ${share(map)}`);
   assert.ok(ks.every(k => leavesNow('prt_fild08', k) === leavesNow('prt_fild05', k)));
+  for (const map of ['g8l_hub', 'splendide', 'prontera', 'geffen', 'izlude', 'morocc', ...ODD]) assert.equal(share(map), 0, `${map}：城鎮不飄零星落葉（使用者 12/23）`);
   const w = WEATHER_WEIGHTS.autumn; assert.ok(w.leaves / Object.values(w).reduce((a, b) => a + b) < 0.1);
 });
 

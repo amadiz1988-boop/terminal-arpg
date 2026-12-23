@@ -61,9 +61,9 @@ void test('平常的玻璃（node）：日夜交接不跳、陰天只有天光�
 });
 
 // ---- 瀏覽器：真 WebGL ----
-// 兩份玻璃：full＝出貨的整層；only＝只留環境倒影（光暈、鬼影圓、髒污、霧在送進瀏覽器的著色器裡關掉：它們跟著太陽、燈、玻璃邊走，本來就不動），量「反光圖」用
+// 兩份玻璃：full＝出貨的整層；only＝只留環境倒影（光暈、髒污、霧在送進瀏覽器的著色器裡關掉：它們跟著太陽、燈、玻璃邊走，本來就不動），量「反光圖」用
 const ORIGIN = 'http://glass.test', CW = 86, CH = 186, PARTS = ['still', 'slide', 'flick', 'lamp', 'rim', 'tile'];
-const ONLY = [['add += uSunCol * exp(-sd * 2.2) * uFlare * 0.55 * sunlit;', ''], ['add += g * uGhost * 0.3 * edge * mix(0.3, 1.0, sunlit); }', '}'], ['return sum * sunlit; }', 'return vec3(0.0); }'], ['if (uFog + uSand + uMist > 0.001) {', 'if (false) {']];
+const ONLY = [['if (uFlare > 0.001) add += uSunCol * exp(-sd * 2.2) * uFlare * 0.55 * sunlit;', ''], ['return sum * sunlit; }', 'return vec3(0.0); }'], ['if (uFog + uFilm + uMist + uGlowOn > 0.001) {', 'if (false) {']];
 async function measure(served = {}, parts = PARTS) {
   const { chromium } = await import('playwright');
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -176,11 +176,11 @@ const NODE_MUTANTS = {
   overcastHasSun: ['odin-glass.mjs', 'col: day ? sunCol.map(c => c * clearSky)', 'col: day ? sunCol'],
   mirrored: ['odin-glass.mjs', 'const back = [right[1] * up[2] - right[2] * up[1],', 'const back = [right[2] * up[1] - right[1] * up[2],'],
   lampsJump: ['odin-glass.mjs', '.map(r => [r.u, r.v, r.a - floor, 9, ...r.col])', '.map(r => [r.u, r.v, r.a, 9, ...r.col])'],
-  lampsBehind: ['odin-glass.mjs', 'if (!(p[3] > 0)) return null;', ''],
+  lampsBehind: ['odin-glass.mjs', 'return p[3] > 0 ? [', 'return p[3] !== 0 ? ['],
 };
 const BROWSER_MUTANTS = { // 第一格：只量這一項
   stopped: ['still', 'odin-glass.mjs', 'v = GLASS.drift * dt;', 'v = 0;'],
-  fixedOnScreen: ['slide', 'odin-glass.mjs', 'F = cameraFrame(view),', 'F = cameraFrame(null),'],
+  fixedOnScreen: ['slide', 'odin-glass.mjs', 'm = P.dirt.uniform, F = cameraFrame(view),', 'm = P.dirt.uniform, F = cameraFrame(null),'],
   slidesWithTheScene: ['slide', 'odin-glass-glsl.mjs', 'normalize(uEnv * vec3(p * 1.7, 1.0))', 'normalize(uEnv * vec3(-p.x * 1.7, p.y * 1.7, 1.0))'],
   noParallax: ['slide', 'odin-glass.mjs', '[ex, ez] = F.eye.map(v => v * 0.01)', '[ex, ez] = [0, 0]'],
   nightAsBright: ['still', 'odin-glass.mjs', '0.4 * moon), soft:', '0.8 * moon), soft:'],
@@ -190,7 +190,7 @@ const BROWSER_MUTANTS = { // 第一格：只量這一項
   dirtEverywhere: ['lamp', 'odin-glass-glsl.mjs', 'uLamp[i].z * a * a * a * (', 'uLamp[i].z * ('],
   redrawnTooSeldom: ['flick', 'odin-glass.mjs', 'lightMs: 30,', 'lightMs: 500,'],
   seam: ['tile', 'odin-glass-glsl.mjs', 'const vec2 TILE = vec2(8.0, 14.0);', 'const vec2 TILE = vec2(8.0, 14.5);'],
-  noRim: ['rim', 'odin-glass-glsl.mjs', 'if (uPane > 0.001 && min(e3.x, e3.y) < 0.05) {', 'if (false) {'],
+  noRim: ['rim', 'odin-glass-glsl.mjs', 'if (uPane > 0.001 && ed < 0.05) {', 'if (false) {'],
   rimNotSent: ['rim', 'odin-glass.mjs', "['uPane', p.pane]", "['uPane', 0]"],
   leavesItsTarget: ['rim', 'odin-glass.mjs', 'gl.bindFramebuffer(gl.FRAMEBUFFER, null); // 回到畫面', 'gl.bindFramebuffer(gl.FRAMEBUFFER, dirt.fb); // 回到畫面'],
   warmReadsItself: ['rim', 'odin-glass.mjs', 'pass(gl, dirt.tex, {', 'pass(gl, w.tex, {'],

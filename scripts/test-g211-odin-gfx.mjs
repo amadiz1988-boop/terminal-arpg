@@ -162,7 +162,7 @@ void test('odin-gfx install: 注入版編不過就用原文（畫面＝原廠，
   assert.deepEqual(bad.gfx.diagnostics().programs, []);
 });
 
-void test('odin-gfx install: 原廠圓影用 Entity.hideShadow 開關；設定關或降到第 3 級就還給原廠', () => {
+void test('odin-gfx install: 原廠圓影用 Entity.hideShadow 開關；設定關或省電（第 3 級）就還給原廠', () => {
   const r = rig();
   r.frame();
   assert.equal(r.Entity.prototype.hideShadow, true);
@@ -177,24 +177,6 @@ void test('odin-gfx install: 原廠圓影用 Entity.hideShadow 開關；設定�
   assert.equal(low.gfx.level(), LEVEL.LEGACY_SHADOW, '低階機（效能模式）從第 3 級開始');
   assert.equal(low.Entity.prototype.hideShadow, false);
   assert.equal(low.gfx.diagnostics().parts.light, false);
-});
-
-void test('odin-gfx install: 降級照 odin-dof — 連續兩個 5 秒窗 >10% 的幀 >45 ms 降一級（R1b）、不回升；切頁回來的長間隔不算', () => {
-  const r = rig();
-  r.frame();
-  for (let i = 0; i < 800; i++) r.frame(i % 8 === 0 ? 50 : 16.7); // 12.5% slow（R1b 遷移：門檻 25→45 ms、要兩窗：40 ms×400 幀 → 50 ms×800 幀）
-  assert.equal(r.gfx.level(), LEVEL.NO_LIGHT);
-  for (let i = 0; i < 400; i++) r.frame(16.7);
-  assert.equal(r.gfx.level(), LEVEL.NO_LIGHT, 'never steps back up');
-  const page = new EventTarget(), s = rig({ io: { doc: page } });
-  s.frame();
-  for (let i = 0; i < 400; i++) { if (i % 8 === 0) page.dispatchEvent(new Event('visibilitychange')); s.frame(i % 8 === 0 ? 1500 : 16.7); } // 12.5% 是切頁回來的長間隔
-  assert.equal(s.gfx.level(), LEVEL.FULL, 'a tab-away gap is not a slow frame');
-  const m = rig();
-  m.frame(); m.Ground.init(m.gl, {}); // 換圖：載入那幾秒的卡頓不算
-  for (let i = 0; i < 30; i++) m.frame(90); // 2.7 秒，沒排除的話這個 5 秒視窗 >10% 是慢幀
-  for (let i = 0; i < 400; i++) m.frame(16.7);
-  assert.equal(m.gfx.level(), LEVEL.FULL, 'map-load hitches are not slow frames');
 });
 
 void test('odin-gfx install: 別的效果（擋風玻璃）把貼圖單元 3／4 清空後，下一幀地面照樣拿得到烘焙光與雲影', () => {
@@ -426,7 +408,7 @@ void test('odin-gfx R41 R2e G: 目的地一確定就高優先序先抓烘焙圖�
   } finally { globalThis.createImageBitmap = saved; globalThis.OffscreenCanvas = savedC; if (!saved) delete globalThis.createImageBitmap; if (!savedC) delete globalThis.OffscreenCanvas; }
 });
 
-void test('odin-gfx R5→12/16: 一直慢也只降到第 3 級（烘焙圖留著）；第 4 級（診斷 forceLevel）＝全部還給原廠（A／D 也關、原廠圓影、不載也不留烘焙圖）；不回升', async () => {
+void test('odin-gfx R5→12/16: 省電（第 3 級）烘焙圖留著；第 4 級（診斷 forceLevel）＝全部還給原廠（A／D 也關、原廠圓影、不載也不留烘焙圖）', async () => {
   assert.deepEqual(Object.values(parts(true, LEVEL.LEGACY)), Array(8).fill(false));
   const entry = { file: 'prt_fild08.png', sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400] }, asked = [];
   const saved = globalThis.createImageBitmap, savedC = globalThis.OffscreenCanvas;
@@ -437,17 +419,13 @@ void test('odin-gfx R5→12/16: 一直慢也只降到第 3 級（烘焙圖留著
     const deleted = []; r.gl.deleteTexture = t => deleted.push(t);
     r.Ground.init(r.gl, {}); await new Promise(res => setTimeout(res, 5)); while (r.gfx.baking()) await new Promise(res => setTimeout(res, 1)); // 等載完（不靠牆鐘）
     assert.ok(r.gfx.diagnostics().bake, 'loaded at level 1');
-    r.frame(); r.advance(3100); // 換圖後 3 秒不量
-    for (let i = 0; i < 2000; i++) r.frame(60); // 一直慢（12/16 遷移：自動最低到第 3 級，40 ms 改 60 ms＝R1b 門檻 45 ms 以上）
-    assert.equal(r.gfx.level(), LEVEL.LEGACY_SHADOW, 'auto stops at level 3');
+    r.settings.enabled = 'save'; r.frame(); assert.equal(r.gfx.level(), LEVEL.LEGACY_SHADOW);
     assert.ok(r.gfx.diagnostics().bake, 'level 3 keeps the bake');
     r.gfx.forceLevel(LEVEL.LEGACY); r.frame(16.7);
     assert.equal(r.gfx.diagnostics().bake, null, 'bake texture released');
     assert.equal(deleted.length, 1);
     assert.equal(r.Entity.prototype.hideShadow, false, 'Legacy round shadow back');
     assert.deepEqual(Object.values(r.gfx.diagnostics().parts), Array(8).fill(false));
-    for (let i = 0; i < 400; i++) r.frame(16.7);
-    assert.equal(r.gfx.level(), LEVEL.LEGACY, 'never steps back up');
     const n = asked.length; r.Ground.init(r.gl, {}); await new Promise(res => setTimeout(res, 5));
     assert.equal(asked.length, n, 'next map: the bake is not even fetched');
   } finally { globalThis.createImageBitmap = saved; globalThis.OffscreenCanvas = savedC; if (!saved) delete globalThis.createImageBitmap; if (!savedC) delete globalThis.OffscreenCanvas; }
@@ -488,7 +466,7 @@ void test('odin-gfx R9: 影子網格快取 — 只有濃度變（主角帶著火
 });
 
 void test('天氣 R3：場景花瓣／落葉只走低密度的世界座標批次，雨中不殘留、不疊原廠', async () => {
-  for (const [map, kind, id, n] of [['prontera', 'petal', PARTICLE.petal, 58], ['payon', 'leaf', PARTICLE.leaf, 43], ['amatsu', 'petal', PARTICLE.petal, 58], ['prt_fild08', null, null, 0]]) {
+  for (const [map, kind, id, n] of [['prontera', 'petal', PARTICLE.petal, 58], ['payon', 'leaf', PARTICLE.leaf, 43], ['g8l_hub', 'leaf', PARTICLE.leaf, 0], ['amatsu', 'petal', PARTICLE.petal, 58], ['prt_fild08', null, null, 0]]) {
     const entry = { file: `${map}.png`, sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400], scene: { particle: kind } };
     let vendor = false;
     const r = rig({ io: { MapRenderer: { currentMap: `${map}.gat` }, hero: () => ({ position: [20, 20, 0] }), fetchJson: async () => ({ maps: { [map]: entry } }), vendorWeather: () => vendor } });
@@ -499,13 +477,13 @@ void test('天氣 R3：場景花瓣／落葉只走低密度的世界座標批次
     r.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); // 這一段落葉有飄（odin-gfx-sky leavesNow）
     const draw = (weather, frames = 1) => {
       if (weather) r.gfx.forceWeather(weather);
-      for (let i = 0; i < frames; i++) { r.gfx.forceLevel(1); r.gfx.hold(); r.frame(1000); r.EffectManager.render(); }
+      for (let i = 0; i < frames; i++) { r.gfx.forceLevel(1); r.frame(1000); r.EffectManager.render(); }
       const d = r.gfx.diagnostics();
       return d.weather.counts[2] - d.weather.counts[0];
     };
     for (const weather of ['cloudy', 'clear']) {
       assert.equal(draw(weather), n, `${map} ${weather}`);
-      if (kind) assert.deepEqual(r.gfx.diagnostics().particles.filter(([k]) => k === id), [[id, 18]], '只報一次世界粒子');
+      if (n) assert.deepEqual(r.gfx.diagnostics().particles.filter(([k]) => k === id), [[id, 18]], '只報一次世界粒子');
     }
     for (const weather of ['rain', 'storm', 'snow', 'fog', 'sand', 'smog']) {
       assert.equal(draw('cloudy'), n);
@@ -574,7 +552,7 @@ void test('odin-gfx 落葉／花瓣（G8L-211 玻璃層 r4，使用者 12/10「�
     r.Ground.init(r.gl, {}); await new Promise(resolve => setImmediate(resolve)); // 場景清單（manifest）讀進來
     r.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); r.gfx.forceWeather('clear');
     const counts = new Set();
-    for (const w of [0.15, 0.4, 1]) { r.gfx.forceWind(w); for (let i = 0; i < 300; i++) { r.gfx.forceLevel(1); r.gfx.hold(); r.frame(1000); r.EffectManager.render(); const c = r.gfx.diagnostics().weather.counts; counts.add(c[2] - c[0]); } } // 陣風一直在變（odin-gfx-sky gust）
+    for (const w of [0.15, 0.4, 1]) { r.gfx.forceWind(w); for (let i = 0; i < 300; i++) { r.gfx.forceLevel(1); r.frame(1000); r.EffectManager.render(); const c = r.gfx.diagnostics().weather.counts; counts.add(c[2] - c[0]); } } // 陣風一直在變（odin-gfx-sky gust）
     assert.equal(counts.size, 1, `${kind}: the same count every frame ${[...counts]}`);
     assert.ok([...counts][0] > 0, `${kind}: scene ${kind}s are drawn`);
   }

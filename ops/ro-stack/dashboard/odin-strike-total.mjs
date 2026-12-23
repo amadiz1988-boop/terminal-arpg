@@ -1,5 +1,5 @@
 // G8L-211 奧丁之擊的總傷害：中文大寫、和招式名稱同一套水墨字（使用者 12/22 R30、R35）。站位、節奏、退場照中控的 ref/中文數字（num.py LAY、times；mv.py）。純函式，畫在 odin-strike.mjs。
-// 小數字暗下 → 一個字一個字快速砸 → 最後一個字最大（重鼓＋阿修羅命中＋24 道光）→ 停 → 乾筆飛白沿玩家那一刀的方向掃掉。
+// 小數字暗下 → 一個字一個字快速砸 → 最後一個字最大（重鼓＋岩漿噴發＋同一張星雲從字背後炸開）→ 停 → 乾筆飛白沿玩家那一刀的方向掃掉。
 // 字圖：1024×1024 一張距離遮罩（demo/ink_atlas.py，和招式字圖同時載）。
 export const DIGITS = '零壹貳參肆伍陸柒捌玖拾佰仟萬';
 export const TOTAL = Object.freeze({ stepMs: 85, landMs: 70, restMs: 100, outMs: 350, fadeMs: 220 }); // 字與字的間隔、飛進來多久、最後一個字前面多停一下、掃掉多久、小數字暗下多久
@@ -26,6 +26,21 @@ export function totalPose(text, i, ms, { W, S }) {
   const n = text.length, land = landAt(i, n), u = clamp((ms - land + TOTAL.landMs) / TOTAL.landMs), big = i === n - 1; if (ms < land - TOTAL.landMs) return null; const [x, y, size, tilt] = place(text)[i], e = u * u, g = DIGITS.indexOf(text[i]), [bx, by, weight, left, right] = GLYPHS[g], q = 430 / 720 * S, k = size * q * (1 + (1 - e) * (big ? 1.5 : 0.9)) / weight;
   return { g, x: W / 2 + (x - 360) * q, y: (y + 28) * q, k, a: (tilt + (1 - e) * (tilt > 0 ? 9 : -9)) * Math.PI / 180, bx, by, left, right, soft: (1 - e) * 5 * S, alpha: clamp(u * 3), hot: u < 1 ? 0 : Math.exp(-(ms - land) * (big ? 0.009 : 0.016)) * (big ? 1 : 0.45) };
 }
-// 每落一個字震一下，最後一個最重；mid：24 道光的中心
+// 每落一個字震一下，最後一個最重；mid：整串字的正中
 export function totalShake(n, ms, S = 1) { let v = 0; for (let i = 0; i < n; i++) { const t = ms - landAt(i, n); if (t >= 0) v += (i === n - 1 ? 8.2 : 3.3) * Math.exp(-t * 0.016) * Math.cos(t * 0.075); } return { x: 0.4 * v * S, y: v * S }; }
 export const totalMid = (W, S) => [W / 2 + 6 * S, 255 * S];
+
+// ---- 字背後的星雲（使用者 12/23：不要那一圈線條爆炸，改成當下同色系同款的星雲）----
+// 前面的字在砸：很淡的星塵往最後那個字的位置聚。最後一個字落下的同一格：這一刀的星雲從字背後像墨在水裡炸開，約 120 毫秒撐到最大，之後慢慢翻動當底；退場跟著字一起順刀的方向被帶走。
+// ★ rx、ry 撐到最大的橫、直半徑（畫面短邊 430 為準；使用者看過樣片選奔放的這一種）；openMs 炸開的快慢（三倍時間到 95%）；slowMs 之後慢慢移到整串字的正中；k 多濃；most 橢圓最多佔畫面幾成（實際看到的約 1.2 倍，合起來不超過 45%；橫向、電腦的畫面會縮小）；puffs 幾團雲、dust 幾顆星塵
+export const BLOOM = Object.freeze({ rx: 304, ry: 164, openMs: 42, slowMs: 420, k: 0.86, most: 0.355, puffs: 9, dust: 40 });
+// 這一刀九團雲各往哪裡鼓：[方向, 多遠, 多大, 慢慢轉的快慢]，第一團留在正中
+export const bloomPuffs = rnd => Array.from({ length: BLOOM.puffs }, (_, i) => [i * 2.39996 + rnd() * 1.4, i ? 0.41 + 0.456 * rnd() : 0, 0.46 + 0.2 * rnd(), rnd() - 0.5]);
+// 開始砸字後第 ms 毫秒：at 中心與半徑（css px）、open 撐開幾成、age 炸開後幾秒、k 濃度、puffs 每團 [x, y, 1÷大小, 0]（中心為原點、半徑為 1）、dust 星塵的濃度與聚到幾成。still：減少動態、省電＝不炸不翻，淡淡一層直接淡入
+export function bloomAt(text, ms, L, puffs, still = false) {
+  const n = text.length, t = ms - (still ? 0 : landAt(n - 1, n)), p = totalPose(text, n - 1, 1e4, L), mid = totalMid(L.W, L.S), open = still ? 1 : t < 0 ? 0 : 1 - Math.exp(-t / BLOOM.openMs), slow = still ? 1 : 1 - Math.exp(-Math.max(t, 0) / BLOOM.slowMs), age = still ? 0 : Math.max(t, 0) / 1000, u = clamp(ms / landAt(n - 1, n)), w = BLOOM.rx + 18, h = BLOOM.ry + 16, big = L.S * Math.min(1, Math.sqrt(BLOOM.most * L.W * L.H / (0.785 * Math.min(2 * w * L.S, L.W) * 2 * h * L.S)));
+  return { open, age, k: still ? 0.5 * clamp(t / 250) : clamp(t / 16) * (1 + (BLOOM.k - 1) * slow),
+    at: [p.x + (mid[0] - p.x) * (0.55 * open + 0.3 * slow), p.y + (mid[1] - p.y) * (0.45 * open + 0.35 * slow), (45 + (BLOOM.rx - 45) * open + 18 * slow) * big, (37 + (BLOOM.ry - 37) * open + 16 * slow) * big],
+    puffs: puffs.flatMap(([a, far, size, turn]) => { const w = a + age * 0.12 * turn, r = far * (0.82 + 0.18 * open + 0.09 * age); return [Math.cos(w) * r, Math.sin(w) * r, 1 / (size * (0.6 + 0.4 * open) * (1 + 0.08 * age)), 0]; }),
+    dust: still ? 0 : clamp((ms - 20) / 200) * (1 - clamp(t / 60)), dustIn: u, dustAt: [p.x, p.y, 235 * L.S, 150 * L.S] };
+}

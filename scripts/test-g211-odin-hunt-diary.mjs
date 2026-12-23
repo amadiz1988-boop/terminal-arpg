@@ -32,13 +32,13 @@ const play = (d, from, to) => { for (let t = from; t <= to; t += 16) d.frame(t, 
 
 void test('diary: one water-level row every 10 s of map frames, with fps, the worst frame, the worst frame inside a comic and the page fields', () => {
   const storage = memory(), win = window();
-  const d = createHuntDiary({ storage, win, snap: () => ({ dofLevel: 3, pipLevel: 2, canvasM: 2.96, comics: 4, shot: 'N7', map: 'prt_fild08', mode: 'immersive', gfx: 2 }) });
+  const d = createHuntDiary({ storage, win, snap: () => ({ lv: 3, pipLevel: 2, canvasM: 2.96, comics: 4, shot: 'N7', map: 'prt_fild08', mode: 'immersive', gfx: 2 }) });
   d.frame(0, 16, false); // the first frame opens the window
   for (let t = 16; t < 10000; t += 16) d.frame(t, t === 4000 ? 400 : t === 6000 ? 300 : 16, t > 5000); // the 400 ms frame is outside a comic
   assert.deepEqual(rows(storage), [], 'nothing before 10 s');
   d.frame(10000, 16, false);
   const tick = rows(storage).at(-1);
-  assert.equal(tick.kind, 'tick'); assert.equal(tick.worstMs, 400); assert.equal(tick.comicMaxMs, 300, 'only the frames inside a comic'); assert.equal(tick.dofLevel, 3); assert.equal(tick.shot, 'N7');
+  assert.equal(tick.kind, 'tick'); assert.equal(tick.worstMs, 400); assert.equal(tick.comicMaxMs, 300, 'only the frames inside a comic'); assert.equal(tick.lv, 3, 'the quality balancer\'s level'); assert.equal(tick.shot, 'N7');
   assert.ok(tick.fps > 55 && tick.fps < 65, `fps ${tick.fps}`);
   assert.equal(tick.map, 'prt_fild08'); assert.equal(tick.mode, 'immersive'); assert.equal(tick.gfx, 2); assert.equal(tick.up, 120, 'seconds since the page opened');
   assert.equal(tick.heapMB, undefined, 'no JS heap on this browser: not recorded'); assert.equal(typeof tick.tex, 'number'); assert.equal(typeof tick.buf, 'number');
@@ -75,6 +75,7 @@ void test('live counts (iphone-hang): texture MB from uploads (level 0, mipmaps 
   assert.equal(live.texBytes - start, 4 * 1048576, 'a lower level is not counted again');
   gl.generateMipmap(gl.TEXTURE_2D);
   assert.equal(live.texBytes - start, 4 * 1048576 * 4 / 3);
+  for (let i = 0; i < 100; i++) gl.generateMipmap(gl.TEXTURE_2D); assert.equal(live.texBytes - start, 4 * 1048576 * 4 / 3, 'the levels made again every frame (the glass: 12/23, the count ran away to 10^22 MB) are the same memory');
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, gl.LUMINANCE, 0x1401, { width: 0, height: 0 });
   assert.equal(live.texBytes - start, 0, 'given back to 0x0: counted as nothing');
   bound[TA] = b; gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.R8, 2048, 2048, 2);
@@ -101,6 +102,23 @@ void test('report (iphone-hang 18:00): the page that sends it says how it was op
   assert.equal(sent.rows.at(-1).samples, 4);
   const odd = normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'tick' }], nav: 'evil<script>', gapS: 'x' });
   assert.equal(odd.nav, undefined); assert.equal(odd.gapS, undefined);
+});
+
+void test('diary: the quality balancer\'s steps (odin-balance.mjs): one row each, with the level and why, steps right after each other too (12/23: 0→2→3→4 used to read as one "0→4"); the server keeps them', () => {
+  const storage = memory(), d = createHuntDiary({ storage, win: window() });
+  d.note('level', { lv: 1, step: 'crowd' }); d.note('level', { lv: 3, step: 'crowd' }); d.note('comicStart'); d.note('level', { lv: 4, step: 'slow' });
+  assert.deepEqual(rows(storage).map(r => [r.kind, r.lv ?? null, r.step ?? null]), [['level', 1, 'crowd'], ['level', 3, 'crowd'], ['comicStart', null, null], ['level', 4, 'slow']]);
+  assert.deepEqual(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: rows(storage) }).rows.map(r => r.lv ?? null), [1, 3, null, 4]);
+});
+
+// 使用者 12/23：手機在世界樹待機也收到第 4 級，城鎮沒有日記、查不到當時多慢
+void test('level rows (the balancer, 12/23): every step in town or field with what was going on; the first 3 and the last 7 outlive the ticks; sent after a normal end too, never as a crash; the whole report stays under 8 KB', () => {
+  const p = phone(), storage = p.page(), win = window(), at = { map: 'g8l_hub', mode: 'explore', gfx: 1, load: 1, mobs: 0, full: 1, look: 1, canvasM: 2.96, canvasMB: 11.3, samples: 0, pipLevel: 1, comics: 0 }, d = createHuntDiary({ storage, win, snap: () => at });
+  d.frame(0, 16, false); play(d, 16, 60000); for (let i = 1; i <= 14; i++) { d.level({ was: i - 1, lv: i, step: 'slow', avgMs: 40.26 }); play(d, 60000 + i * 20000, 80000 + i * 20000); }
+  const kept = rows(storage), steps = kept.filter(r => r.kind === 'level'); assert.deepEqual(steps.map(r => r.lv), [1, 2, 3, 8, 9, 10, 11, 12, 13, 14]); assert.equal(kept.length - steps.length, DIARY.keep, 'the crash rows keep their own 20');
+  const { t, ...first } = steps[0]; assert.ok(t > 0); assert.deepEqual(first, { kind: 'level', up: 120, gfx: 1, lv: 1, was: 0, avgMs: 40.3, load: 1, mobs: 0, full: 1, look: 1, map: 'g8l_hub', mode: 'explore', step: 'slow' }); assert.deepEqual([kept.at(-2).load, kept.at(-2).mobs], [1, 0], 'the ticks say it too');
+  assert.ok(JSON.stringify(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, unclean: true, rows: kept })).length < 8192, 'one small report');
+  win.dispatchEvent(new Event('pagehide')); const sent = takeHuntDiary(p.page()); assert.equal(sent.unclean, false); assert.equal(sent.rows.length, 10); assert.ok(sent.rows.every(r => r.kind === 'level'));
 });
 
 void test('diary: only the last 20 rows are kept', () => {
@@ -188,7 +206,7 @@ void test('diary: only the allowlisted kinds, numbers and words leave the phone 
   assert.equal(normalizeHuntDiag({ actionId: 'other', timestamp: 1, rows: [{ kind: 'tick' }] }), null);
   assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [] }), null);
   assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', rows: [{ kind: 'tick' }] }), null, 'no timestamp');
-  assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: Array.from({ length: 40 }, () => ({ kind: 'tick' })) }).rows.length, 20);
+  assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: Array.from({ length: 40 }, () => ({ kind: 'tick' })) }).rows.length, 30, '20, and 10 more for the balancer');
   for (const dev of [undefined, null, 0, '', false, 'ios', { home: 1 }, { home: 'yes' }, { os: 'mac', browser: 'Chrome 1', screen: '1x1', web: '<x>', toString: 'x', constructor: 'x' }])
     assert.equal(JSON.stringify(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'tick' }], dev }).dev ?? {}), '{}', `dev ${typeof dev} ${JSON.stringify(dev)}`);
   assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'toString' }, { kind: '__proto__' }, { kind: 'constructor' }] }), null);

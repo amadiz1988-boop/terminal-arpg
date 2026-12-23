@@ -156,9 +156,9 @@ try {
     Object.assign(canvas.style, { position: 'fixed', left: '0px', top: '0px', width: '200px', height: '360px' }); document.body.append(canvas);
     let t = 1000; const glass = installGlass({ gl, PostProcess, Damage, createProgram: (g, vs, fs) => WebGL2.createShaderProgram.call(WebGL2, g, vs, fs), map: () => MapRenderer.currentMap || 'prontera', now: () => t });
     glass.force({ weather: 'rain', wet: 1 });
-    const step = n => { for (let i = 0; i < n; i++) { t += 16; PostProcess.prepare(gl); PostProcess.render(gl); } };
+    const step = (n, dt = 16) => { for (let i = 0; i < n; i++) { t += dt; PostProcess.prepare(gl); PostProcess.render(gl); } };
     const wipe = () => { glass.rub('g', 20, 60); for (let k = 1; k <= 10; k++) { glass.rub('g', 20 + 15 * k, 60 + 20 * k); step(1); } glass.rub('g', null); };
-    await run('glass', async () => { step(3); wipe(); step(2); PostProcess.clean(gl); step(3); wipe(); step(7000 / 16); });
+    await run('glass', async () => { step(3); wipe(); step(2); PostProcess.clean(gl); step(3); wipe(); step(70, 100); }); // 7 秒：0.1 秒一步（淡出照經過的時間算；少畫幀，軟體顯示卡上雨天玻璃一幀要十幾毫秒）
     canvas.remove();
   }
   // 五、光場後製（odin-gfx installLightPass，我們自己的通道）：每輪換圖（PostProcess.clean → 下一幀重新登記，odin-gfx.mjs:700-707）＋畫質關開。
