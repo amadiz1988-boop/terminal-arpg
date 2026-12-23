@@ -41,13 +41,14 @@ export function indexedLooks(FileManager) {
 // ground.width／height，MapLoader.js:375、462）、Altitude.js:81 的 cells（GAT 物件送出後丟棄，MapLoader.js:339）、MapLoader.js:549 合併頂點
 // （送出後只剩 requests.close／onload，:601-610）。整塊獨占（view 蓋滿自己的 buffer）才移轉、同一塊只列一次；貼圖、字串、動畫模型照舊複製。
 // 主執行緒收到的內容逐位元組相同（scripts/test-g211-worker-transfer.mjs）。打包時由 gen-odin-rbl-bundle 接在 Worker 入口。
-const OWNED = { MAP_ALTITUDE: d => [d.cells], MAP_GROUND: d => [d.mesh, d.waterMesh, d.lightmap, d.tileColor, d.shadowMap], MAP_MODELS: d => [d.buffer] };
+const OWNED = { MAP_ALTITUDE: d => [d.cells], MAP_GROUND: d => [d.mesh, d.quads, d.index, d.waterMesh, d.lightmap, d.tileColor, d.shadowMap], MAP_MODELS: d => [d.buffer, d.vertices, d.index] };
 const whole = v => ArrayBuffer.isView(v) && v.buffer instanceof ArrayBuffer && v.byteOffset === 0 && v.byteLength === v.buffer.byteLength;
 export const ownedBuffers = msg => { const pick = msg?.data && OWNED[msg.type]; return pick ? [...new Set(pick(msg.data).filter(whole).map(v => v.buffer))] : []; };
 export function transferOwned(scope) {
   const send = scope.postMessage; // Worker 對主執行緒的 postMessage（同程序，不是網路流程）
   scope.postMessage = function postOwned(msg, transfer) {
     if (transfer !== undefined) return send.call(scope, msg, transfer);
+    if (msg?.type === 'MAP_MODELS') Object.assign(msg.data, sharedVertices(msg.data));
     const owned = ownedBuffers(msg);
     return owned.length ? send.call(scope, msg, owned) : send.call(scope, msg);
   };
@@ -79,6 +80,26 @@ export function groundFloats(gnd, WATER_LEVEL, WATER_HEIGHT) {
   return { mesh: new Floats(mesh), water: new Floats(water) };
 }
 
+// phone-std A2（同上）：Legacy 的地面一個面存 6 點、每點 12 個數 48 位元組（Loaders/Ground.js:471、:598、:683），其中 2 點是重複的。這裡一個面只留不同的 4 點、每點 28 位元組，另給 6 個編號
+// （三角形的順序不變），主執行緒照編號畫（gen-odin-rbl-bundle GROUND_UPLOAD_SWAPS、GROUND_VS_SWAPS）；大廳 11.8 → 5.6 MB。每點：位置 3 個 float 照舊；法線 10 位元（平地與直牆剛好等於原值）；
+// 三組貼圖座標（圖集、光照圖、地塊色）存成「第幾個像素」的整數倍（uv 是換算倍率），1067 張圖 99.95% 的點剛好落在整數或半個像素＝沒有誤差，其餘最多差 1/60 個像素（地塊色在最右、最下緣超出半格，夾到邊界：取樣本來就夾在最後一格，顏色一樣）。mesh 照舊送：人形影要讀地面高度（odin-actor-shadow.mjs）。
+export const GROUND_STRIDE = 36;
+export function packGround(mesh, { textures, lightmap, width, height }) {
+  const across = n => Math.round(Math.sqrt(n)), down = n => Math.ceil(Math.sqrt(n)), t = textures.length, l = lightmap.count;
+  const size = [across(t) * 258, down(t) * 258, across(l) * 8, down(l) * 8, width, height], fine = size.map((s, i) => Math.floor(65535 / (i < 4 ? s : s + 1)) & ~1), uv = Float32Array.from(size, (s, i) => 65535 / (fine[i] * s)); // fine：一個像素切幾份（偶數：半個像素也剛好）；顏色格最外一圈的座標會超過 1，多留一格，不能夾掉
+  const n = mesh.length / 12, index = new Uint32Array(n), room = new ArrayBuffer(n * GROUND_STRIDE), f = new Float32Array(room), u16 = new Uint16Array(room), bits = new Int32Array(mesh.buffer, mesh.byteOffset, mesh.length);
+  const same = (a, b) => { for (let k = 0; k < 12; k++) if (bits[a + k] !== bits[b + k]) return false; return true; };
+  let kept = 0;
+  for (let v = 0; v < n; v++) {
+    const a = v * 12, face = v - (v % 6); let e = face; while (e < v && !same(a, e * 12)) e++;
+    if (e < v) { index[v] = index[e]; continue; }
+    const at = kept * 9; for (let k = 0; k < 6; k++) f[at + k] = mesh[a + k]; // 位置、法線逐位元照舊：原廠光照分 16 階，法線差一點就整片跳一階
+    for (let k = 0; k < 6; k++) u16[at * 2 + 12 + k] = Math.min(65535, Math.max(0, Math.round(mesh[a + 6 + k] * size[k] * fine[k])));
+    index[v] = kept++;
+  }
+  return { mesh, quads: new Uint8Array(room.slice(0, kept * GROUND_STRIDE)), index, uv };
+}
+
 // phone-std 8d（12/22 使用者：畫質不變，記憶體做到底）：Legacy 把地面圖集與光照圖的長寬各補到 2 的次方（Loaders/Ground.js:149-150、:232-233，WebGL1 的限制），
 // 補出來的地方從來不畫：全部 1067 張地圖平均，圖集 12.1 MB 只用到 4.6 MB。WebGL2 可用任意長寬，這裡用剛好的尺寸；貼圖座標是「第幾個像素÷長寬」，兩邊一起換，取樣落點不變。
 // 光照圖每格是 明暗（a）＋顏色（rgb）；三成的地圖（多數野外與城鎮）整張沒有顏色，只送明暗那一個位元組：著色器照樣讀 rgba，gl.ALPHA 貼圖的 rgb 就是 0（Renderer/Map/Ground.js initLightmap）。
@@ -97,6 +118,29 @@ export function lightmapImage({ lightmap: { count, data, per_cell: per } }) {
     }
   }
   return out;
+}
+
+// phone-std A2（12/22 使用者：畫質不變，記憶體做到底）：Legacy 的模型合併頂點（MapLoader.js:549 buffer）是一個個獨立的三角形，每點 9 個數 36 位元組，鄰面共用的點各存一份。
+// 這裡在同一個貼圖批次裡把九個數逐位元相同的點只留一份（vertices），另給每個角一個編號（index），主執行緒用編號畫（gen-odin-rbl-bundle MODEL_SWAPS）：數值一個都沒改，畫面一樣；
+// 大廳 26.0 → 約 11 MB。infos 補上這一批留下的點從第幾個起（keptFrom）、共幾個（kept），給畫面增強的窗戶／樹葉表用（odin-gfx.mjs buildVtx）。原本那份三角形照舊送：雨的遮擋、空拍機的碰撞要讀，讀完就放。
+export function sharedVertices({ buffer, infos }) {
+  const n = buffer.length / 9, bits = new Int32Array(buffer.buffer, buffer.byteOffset, buffer.length), index = new Uint32Array(n), first = new Uint32Array(n);
+  let most = 0, kept = 0;
+  for (const info of infos) { info.vertOffset = Math.round(info.vertOffset); info.vertCount = Math.round(info.vertCount); most = Math.max(most, info.vertCount); } // 原廠算成 長度×(1/9)，可能差最後一位
+  const slots = count => 2 ** Math.ceil(Math.log2(count * 2 + 1)), table = new Uint32Array(slots(most)); // 格子 → 留下的第幾個點＋1
+  for (const info of infos) {
+    const mask = slots(info.vertCount) - 1, end = info.vertOffset + info.vertCount; table.fill(0, 0, mask + 1); info.keptFrom = kept;
+    for (let v = info.vertOffset; v < end; v++) {
+      const a = v * 9; let h = 0, at, b, k; for (k = 0; k < 9; k++) h = Math.imul(h ^ bits[a + k], 0x9e3779b1) ^ (h >>> 13);
+      let slot = (h ^ (h >>> 16)) & mask;
+      while ((at = table[slot]) !== 0) { for (b = first[at - 1] * 9, k = 0; k < 9 && bits[b + k] === bits[a + k]; k++); if (k === 9) break; slot = (slot + 1) & mask; }
+      if (at === 0) { first[kept++] = v; table[slot] = at = kept; }
+      index[v] = at - 1;
+    }
+    info.kept = kept - info.keptFrom;
+  }
+  const vertices = new Float32Array(kept * 9); for (let i = 0; i < kept; i++) for (let k = 0, a = first[i] * 9; k < 9; k++) vertices[i * 9 + k] = buffer[a + k];
+  return { vertices, index };
 }
 
 // G8L-211 M44（12/18 中控：壓記憶體）：Sprite.js:540 把每格補成 2 的次方再置中（floor），怪物圖約一半是透明空白，圖集與每格資料都放著。
