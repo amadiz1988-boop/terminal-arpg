@@ -30,10 +30,8 @@ export function feedBalance(balance, { mobs, storm, strike = () => false, loadin
     enter() { if (entered || !/iPhone|iPad|iPod/.test(page.navigator?.userAgent ?? '')) return; entered = true; enterAt = now(); balance.show('enter', true, enterAt); },
   };
 }
-// 日記（odin-hunt-diary.mjs，有舞台才記）：3 秒內連降併成一筆，免得洗掉當機前的紀錄
-let told = null;
-export function noteLevel(level, why, now, ms = null, diary = globalThis[Symbol.for('odin.hunt.diary')]?.current) {
-  const again = told !== null && level > told.level && now - told.at < 3000;
-  told = again ? { ...told, level } : { was: told?.level ?? 0, level, why, at: now, ms };
-  diary?.level({ was: told.was, lv: level, step: told.why, avgMs: told.ms }, again);
+// 日記（odin-hunt-diary.mjs，有舞台才記）：每一步各寫一筆。以前 3 秒內連降併成一筆，使用者 12/23 那份 0→2→3→4 就只剩一行「0→4」，看起來像一次掉四級
+let told = 0;
+export function noteLevel(level, why, now, ms = null, main = null, diary = globalThis[Symbol.for('odin.hunt.diary')]?.current) { // main：那時主程式一格花幾毫秒
+  diary?.level({ was: told, lv: level, step: why, avgMs: ms, main }); told = level;
 }

@@ -315,7 +315,7 @@ test('G8L-211 gfx weather effects test has both scheduling and explicit registra
 
 test('G8L-211 gfx lens glass tests have both scheduling and explicit registration', () => {
   const registry = readNotifyRegistry();
-  for (const file of ['scripts/test-g211-odin-glass.mjs', 'scripts/test-g211-odin-glass-browser.mjs', 'scripts/test-g211-odin-glass-wipe.mjs', 'scripts/test-g211-odin-glass-real.mjs', 'scripts/test-g211-odin-glass-away.mjs', 'scripts/test-g211-odin-glass-water.mjs']) {
+  for (const file of ['scripts/test-g211-odin-glass.mjs', 'scripts/test-g211-odin-glass-browser.mjs', 'scripts/test-g211-odin-glass-wipe.mjs', 'scripts/test-g211-odin-glass-real.mjs', 'scripts/test-g211-odin-glass-away.mjs', 'scripts/test-g211-odin-glass-water.mjs', 'scripts/test-g211-odin-glass-motes.mjs']) {
     assert.equal(stages.flat().filter(arg => arg === file).length, 1, file);
     assert.equal(registry.added.filter(arg => arg === file).length, 1, file);
   }

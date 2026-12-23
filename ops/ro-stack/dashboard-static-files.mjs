@@ -341,6 +341,7 @@ const browserFiles = [
   "odin-fullscreen.mjs",
   "odin-fx-data.generated.js",
   "odin-fx-gl.mjs",
+  "odin-fxprobe.mjs",
   "odin-gfx-glsl.mjs",
   "odin-gfx-rain.mjs",
   "odin-gfx-sky.mjs",

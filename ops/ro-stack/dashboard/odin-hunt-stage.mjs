@@ -22,6 +22,7 @@ import OccluderFade from './vendor/rbl/Renderer/Map/OccluderFade.js';
 import PostProcess from './vendor/rbl/Renderer/Effects/PostProcess.js';
 import MemoryManager from './vendor/rbl/Core/MemoryManager.js';
 import EntityOverlay from './vendor/rbl/Renderer/Entity/EntityOverlay.js';
+import entityAttachments from './vendor/rbl/Renderer/Entity/EntityAttachments.js';
 import Models from './vendor/rbl/Renderer/Map/Models.js';
 import AnimatedModels from './vendor/rbl/Renderer/Map/AnimatedModels.js';
 import glMatrix from './vendor/rbl/Utils/gl-matrix.js';
@@ -30,11 +31,12 @@ import DB from './vendor/rbl/DB/DBManager.js';
 import GraphicsSettings from './vendor/rbl/Preferences/Graphics.js';
 import { installCinema, reducedMotion } from './odin-cinema-stage.mjs';
 import { isCave, setSkyCave } from './odin-gfx-sky.mjs';
-import { createHuntDirector, enclosed, createPipPacer, legacyCamera, pipRect, eyeProjection } from './odin-hunt-director.mjs';
+import { createHuntDirector, enclosed, createPipPacer, legacyCamera, pipRect, eyeProjection, spriteSize, bring, SIZE } from './odin-hunt-director.mjs';
 import { inset, bbox, createComicGuard } from './odin-hunt-comic.mjs';
 import { createHuntDiary } from './odin-hunt-diary.mjs';
 import { createPanes } from './odin-hunt-panes.mjs';
 import { trackGlState } from './odin-gfx.mjs';
+import { setAir, setDeep } from './odin-sky.mjs';
 import { feedBalance } from './odin-balance-feed.mjs';
 import { createReel } from './odin-strike-camera.mjs';
 import { installLook } from './odin-look-stage.mjs';
@@ -66,7 +68,7 @@ WebGL.createShaderProgram = function (gl, vs, fs, ...rest) {
 
 // lens(fov)：舞台的鏡片（Legacy vFov，只重算投影）。panel()：舞台的畫面 { width, height, dpr, cx, cy, scaleH }。
 // exploring()：城鎮、Native 推 explore.allowed（可探索，有搖桿）。這時沉浸鈕開的是空拍機（g211-drone-cam PLAN §5.2），否則是狩獵導演。
-export function installHunt({ lens, panel, exploring = () => false, where = () => ({}), scene = () => null, balance = null, storm = () => false, cast = () => false, layered = () => false, loading = () => false }) {
+export function installHunt({ lens, panel, exploring = () => false, where = () => ({}), scene = () => null, balance = null, storm = () => false, cast = () => false, layered = () => false, loading = () => false, busy = () => 0 }) { // busy()：上一格主程式花幾毫秒（odin-rbl-stage.mjs）
   let director = null, wanted = false;
   // 空拍機只借 cinema 的天空穹頂（抬頭看得到地平線以上，Legacy 那裡是清屏黑）；不呼叫 cinema.set，所以不裝景深管線＝全清楚（FOCUS-RULES 第 42 列）。
   const flyer = { on: () => true, optics: () => drone.optics() }, gazer = { on: () => true, optics: () => ({ fov: Renderer.vFov, dof: tilt.focus(director.optics().dof), damage: Math.min(1, Math.max(0.3, (Camera.zoom * Math.tan((Renderer.vFov * Math.PI) / 360)) / 16.5)) }) }; // gazer：玩家抬頭看（odin-look-stage.mjs），全清楚；近鏡頭傷害數字縮小：照畫面框住幾格高和原廠俯視（125 × tan 7.5°＝16.5 格）的比例，最小同導演的 0.3
@@ -75,7 +77,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   // 分格保護（R3）：分格中嚴重卡住就收回、這次沉浸停用一段時間（odin-hunt-comic.mjs GUARD）。切回前景的第一幀間隔是背景暫停，不算（只記旗標，下一幀才定時間）。
   const guard = createComicGuard(); let comicWas = false, resumed = false;
   // 真機紀錄（odin-hunt-diary.mjs，G8L-211 crash-report）：地圖畫面每一幀都記（開頁前 90 秒每 5 秒、之後每 10 秒一筆水位；iphone-hang 加 texMB／canvasMB）；where()：舞台給地圖與畫面增強等級；模式在這裡判。
-  const diary = createHuntDiary({ storage: (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })(), snap: () => { const d = director.diagnostics(); return { ...where(), mode: director.on() ? 'immersive' : drone.on() || exploring() ? 'explore' : globalThis.document?.documentElement?.classList.contains('odin-fs') ? 'full' : 'hunt', lv: balance?.level ?? null, pipLevel: pacer.level(), canvasM: (Renderer.canvas?.width ?? 0) * (Renderer.canvas?.height ?? 0) / 1e6, canvasMB: (Renderer.canvas?.width ?? 0) * (Renderer.canvas?.height ?? 0) * 4 / 1048576, samples: canvasSamples(), load: Number(loading()), mobs: mobs().length, full: Number(globalThis.document?.documentElement?.classList.contains('odin-fs') === true), look: Number(tilt.on()), heapMB: (globalThis.performance?.memory?.usedJSHeapSize ?? NaN) / 1048576, comics: d.comics, shot: d.shot }; } });
+  const diary = createHuntDiary({ loading, storage: (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })(), snap: () => { const d = director.diagnostics(); return { ...where(), mode: director.on() ? 'immersive' : drone.on() || exploring() ? 'explore' : globalThis.document?.documentElement?.classList.contains('odin-fs') ? 'full' : 'hunt', lv: balance?.level ?? null, pipLevel: pacer.level(), canvasM: (Renderer.canvas?.width ?? 0) * (Renderer.canvas?.height ?? 0) / 1e6, canvasMB: (Renderer.canvas?.width ?? 0) * (Renderer.canvas?.height ?? 0) * 4 / 1048576, samples: canvasSamples(), load: Number(loading()), mobs: mobs().length, full: Number(globalThis.document?.documentElement?.classList.contains('odin-fs') === true), look: Number(tilt.on()), heapMB: (globalThis.performance?.memory?.usedJSHeapSize ?? NaN) / 1048576, comics: d.comics, shot: d.shot }; } });
   // R4：子畫面與小格在同一張 WebGL 畫布裡貼（odin-hunt-panes.mjs）；context lost 時 handle 全作廢，下次用到時重建。
   const panes = createPanes({ track: trackGlState }); // iphone-hang 18:00：GL 狀態讀 odin-gfx 記下的值
   try { Renderer.canvas?.addEventListener('webglcontextlost', () => { diary.note('lost'); panes.lost(); }); Renderer.canvas?.addEventListener('webglcontextrestored', () => diary.note('restored')); } catch { /* no canvas yet */ }
@@ -97,7 +99,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     warmIdle(() => { if (wanted) return; try { cinema.warm(); panes.prepare(Renderer.getContext()); diary.mark('step', 'warm'); } catch { /* not warmed: compiled on the press, as before */ } });
   }
   try { globalThis.document?.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resumed = true; }); } catch { /* no DOM */ }
-  let pip = null, pipShown = false, pipAt = null, lastTick = 0, drawn = 0;
+  let pip = null, pipShown = false, pipAt = null, pipRoom = null, lastTick = 0, drawn = 0;
   // 第 2 包：每格地物最高點（原廠 MAP_MODELS 的模型頂點：Loaders/MapLoader.js:601 送出、Renderer/Map/Models.js:87-104 收下的同一份 buffer，
   // 每個頂點 9 個 float、前 3 個是世界座標 [x, −高, y]，同 Altitude.js:219 的換算）。導演用它判樹冠與近物（tops），取代「可走格估」。包 init 不改 vendor。
   let top = null, topW = 0, cave = false; // cave：這張圖是不是洞穴類（isCave：climateOf 室內且非建築室內，或 enclosed；換圖時算一次，Altitude 已就緒）
@@ -265,9 +267,18 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   }
   const tops = (x, y) => { if (!top || x < 0 || y < 0 || x >= topW) return 0; const v = top[y * topW + x]; return v > -1e8 ? Math.max(0, v - safe(() => Altitude.getCellHeight(x, y), 0)) : 0; };
   const safe = (fn, fallback) => { try { const v = fn(); return Number.isFinite(v) ? v : fallback; } catch { return fallback; } };
+  // 圖有多大（camera-polish 3）：原廠每畫完一個角色的身體就畫牠的附掛圖（EntityRender.js:130-131），那時 boundingRect 還是那張圖的像素（接著才換成螢幕座標，:313）——這時記下來，導演取景與「誰蓋住誰」用（換算與出處見 spriteSize）。
+  // 掛在附掛圖管理器共用的 render：renderEntity 是每個實體自己帶一份（:1167），包原型不會被叫到，而且人形影子（odin-actor-shadow.mjs watch）也在包它。
+  const bodies = new WeakMap(), owner = {}; entityAttachments.call(owner); const attached = Object.getPrototypeOf(owner.attachments), drawAttached = attached.render;
+  attached.render = function renderMeasured(tick) {
+    const e = this.entity, b = e.boundingRect;
+    if (director?.on() && b.x2 > b.x1 && b.y1 > b.y2) { const at = Renderer.tick; let m = bodies.get(e); if (!m) bodies.set(e, m = { at, size: [0, 0] }); spriteSize(b, e.xSize, e.ySize, e.objecttype === Entity.TYPE_PC, m.size, at - m.at); m.at = at; }
+    return drawAttached.call(this, tick);
+  };
+  const reel = createReel({ hero: () => Session.Entity?.position, bring: view => { const e = Session.Entity; if (!e?.position) return null; // 諸神黃昏斷界：出招時導演的鐘慢慢停、演完慢慢走（odin-strike-camera.mjs）；沒出招＝原樣。bring：主角整個留在畫面裡，鏡頭不鑽地
+    const m = bring(view, [...e.position], bodies.get(e)?.size ?? SIZE.hero, Renderer.width / Math.max(1, Renderer.height)), x = view.eye[0] + m[0], y = view.eye[1] + m[1]; m[2] = Math.max(m[2], Math.min(0, safe(() => Altitude.getCellHeight(x, y), 0) + 0.5 - view.eye[2])); return m; } });
   // 畫面上活著的怪：Legacy 自己的實體清單（EntityManager.js:85 forEach；Entity.TYPE_MOB），正在倒下的不算（同原廠攻擊路徑 Engine/MapEngine/Entity.js:1431）。
   const mobs = () => { const list = []; EntityManager.forEach(e => { if (e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE && e.GID > 0) list.push({ id: e.GID, position: e.position }); }); return list; };
-  const reel = createReel({ hero: () => Session.Entity?.position }); // 諸神黃昏斷界：出招時導演的鐘慢慢停、演完慢慢走（odin-strike-camera.mjs）；沒出招＝原樣
   director = reel.wrap(createHuntDirector({
     hero: () => Session.Entity, entity: id => EntityManager.get(id), selfId: () => Session.AID,
     mobs,
@@ -277,8 +288,8 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     aspect: () => Renderer.width / Math.max(1, Renderer.height),
     reduced: reducedMotion, indoor: () => DB.isIndoor(Camera.currentMap), cave: () => cave, hpLow: cinema.hooks.hpLow, hide: cinema.hooks.hide,
     blocked: () => OccluderFade.getStrength() >= 0.5, // 原廠的遮擋查詢（OccluderFade.js:150-160）：連續 75 ms 以上有地物在鏡頭與注視點之間
-    pip: () => !reel.busy() && !tilt.on(), // 霧出現後不離場：主角要在畫面裡；鏡頭正從玩家手上接回來也先不離場
-    panels: () => (!reel.busy() && !tilt.on() && guard.allowed(Renderer.tick) ? [0, 5, 3][pacer.level()] : 0), tops, // 漫畫分格的格數上限：順的 5 格、幀率低的 3 格（真的卡死由 guard 收回）
+    pip: () => !reel.busy() && !tilt.on(), pov: () => !reel.busy() && !tilt.on(), // 霧出現後不離場、不進怪物視角：主角要在畫面裡；鏡頭正從玩家手上接回來也先不要
+    panels: () => (!reel.busy() && !tilt.on() && guard.allowed(Renderer.tick) ? [0, 5, 3][pacer.level()] : 0), tops, body: id => bodies.get(id === 'hero' ? Session.Entity : EntityManager.get(id))?.size ?? null, // 漫畫分格的格數上限：順的 5 格、幀率低的 3 格（真的卡死由 guard 收回）
   }));
   // 投影：Legacy Renderer.resize 那一行（eyeProjection）；rect＝把畫面中心移到主格外接框的中心、以它的高為基準（分格時主畫布只露出主格）。
   let shifted = false;
@@ -291,8 +302,9 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     Camera.position[0] = -view.aim[0]; Camera.position[1] = -view.aim[1]; Camera.position[2] = view.aim[2];
   }
   // 子畫面的小畫布：疊在 Legacy 畫布上、同一個父層（.combat-window 的直屬子元素；不吃煙燻玻璃的寫法同 #820，見 odin-eye.css .odin-hunt-pip）。
-  function place() {
-    const canvas = Renderer.canvas, p = panel(), r = pipRect(p.width / Math.max(1, p.height));
+  // big：離場中擊殺的放大（0～1）；room：放大到底時的像素大小——開始放大那一刻貼圖就開到這麼大，之後每幀變大不重配（收起時才還）。
+  function place(big = 0) {
+    const canvas = Renderer.canvas, p = panel(), r = pipRect(p.width / Math.max(1, p.height), big);
     if (!pip) { pip = document.createElement('canvas'); pip.className = 'odin-hunt-pip'; pip.setAttribute('aria-hidden', 'true'); }
     if (pip.parentNode !== canvas.parentNode) canvas.after(pip);
     const w = Math.round(r[2] * p.width), h = Math.round(r[3] * p.height), dpr = Math.min(p.dpr || 1, 2);
@@ -301,6 +313,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     if (pip.width !== Math.round(w * dpr) || pip.height !== Math.round(h * dpr)) { pip.width = Math.round(w * dpr); pip.height = Math.round(h * dpr); }
     Object.assign(pip.style, { left: `${canvas.offsetLeft + lx}px`, top: `${canvas.offsetTop + ly}px`, width: `${w}px`, height: `${h}px` });
     pipAt = [lx, ly, w, h]; // 外框（CSS px）；內容框在 second() 算
+    const full = big > 0 ? pipRect(p.width / Math.max(1, p.height), 1) : null; pipRoom = full && [Math.round(full[2] * p.width) * dpr, Math.round(full[3] * p.height) * dpr];
   }
   // 全螢幕拖曳抬頭看天空（odin-look-stage.mjs）。world：地面、可走格、每格地物的頂與底（Worker 還沒算好就用 tops）；玩家的低視角期間黑地面不畫（同空拍機）、天空穹頂照畫、全清楚。
   const cell = (x, y) => (x < 0 || y < 0 || x >= Altitude.width || y >= Altitude.height ? -1 : y * Altitude.width + x);
@@ -311,13 +324,22 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   const legacy = MapRenderer.onRender.bind(MapRenderer);
   // 多跑的那一次：跳過 §8.4 表列的副作用（暫時換成空函式，畫完還原；和包 Sky.render、Damage.render 同一種做法，不改 vendor）。
   const SKIPS = [[Effects, 'spam'], [Sounds, 'render'], [OccluderFade, 'beginFrame'], [OccluderFade, 'renderQuery'], [MemoryManager, 'clean'], [PostProcess, 'prepare'], [PostProcess, 'render']]; // renderQuery：遮擋查詢只問主畫面的機位
+  // 小視窗打洞（camera-polish 5；使用者 12/22 要小視窗留久一點，樹多的圖卻整格都是樹葉）：原廠的遮蔽淡化（點陣打洞，Renderer/Map/OccluderFade.js）只認主畫面的視線；子畫面那一遍換成它自己的眼睛，
+  // 擋在它和主角之間的樹、屋頂就透過去。半徑比主畫面小（玩家的設定是給六十格外的俯視用的，小視窗離主角才十格半）。主畫面、遮擋查詢都不動。
+  const eyeOf = glMatrix.mat4.create(), HOLE = [[OccluderFade, 'opaqueMode', () => OccluderFade.MODE.DITHER], [OccluderFade, 'needsBlendPass', () => false], [OccluderFade, 'setUniforms', (g, u, mode) => {
+    glMatrix.mat4.invert(eyeOf, Camera.modelView); g.uniform1i(u.uOccluderFadeMode, mode); g.uniform3f(u.uOccluderFadeEye, eyeOf[12], eyeOf[13], eyeOf[14]); g.uniform3fv(u.uOccluderFadeFocus, Camera.focus);
+    g.uniform1f(u.uOccluderFadeRadius, 3.5); g.uniform1f(u.uOccluderFadeOpacity, 0.1); g.uniform1f(u.uOccluderFadeStrength, 1); }]];
+  // 遮蔽淡化與遮擋查詢看的是主角（原廠的本意，OccluderFade.js:3-13「鏡頭和玩家之間」）：Legacy 的 focus＝鏡頭的目標，導演把目標設成注視點（常是主角和怪的正中間），柱子擋在那一點就會當成看不到主角、一直換鏡。
+  // 不是離場時換回他的胸口，洞也開在他身上（同 odin-look-stage.mjs）；子畫面那一遍的注視點本來就是他。
+  const beginFade = OccluderFade.beginFrame; let gaze = false; // oxlint-disable-line typescript/unbound-method -- saved original, called back with .apply(this)
+  OccluderFade.beginFrame = function (...a) { const h = gaze && Session.Entity?.position; if (h) { Camera.focus[0] = h[0] + 0.5; Camera.focus[1] = -(h[2] + 0.8); Camera.focus[2] = h[1] + 0.5; } return beginFade.apply(this, a); };
   const HEADS = ['life', 'emblem', 'display', 'dialog', 'cast', 'room']; // 頭上的 DOM（EntityRender.js:202-218）：主畫面那一次會照它的相機再寫一遍
   // target：這一格的鍵（子畫面的外框、小格）；dest：畫進它的哪一塊 [x, y, w, h]（像素）；aspect 就是 w÷h。子畫面與漫畫的小格都走這一條。
   // place：注視點落在格內哪裡（預設正中）＝投影中心移過去（等於鏡頭平移，不改透視；DESIGN-B §5.6.5 規則 3）。
   function second(view, tick, gl, target, dest, place = [0.5, 0.5]) {
     const canvas = Renderer.canvas, dpr = canvas.width / Math.max(1, panel().width), w = Math.min(canvas.width, Math.max(1, Math.round(dest[2]))), h = Math.min(canvas.height, Math.max(1, Math.round(dest[3])));
-    const skips = [...SKIPS, ...HEADS.map(k => [Object.getPrototypeOf(Session.Entity[k]), 'render'])], kept = skips.map(([owner, name]) => owner[name]);
-    skips.forEach(([owner, name]) => { owner[name] = () => {}; });
+    const skips = [...SKIPS, ...HEADS.map(k => [Object.getPrototypeOf(Session.Entity[k]), 'render']), ...(target === pip && OccluderFade.isActive() ? HOLE : [])], kept = skips.map(([owner, name]) => owner[name]);
+    skips.forEach(([owner, name, own]) => { owner[name] = own ?? (() => {}); });
     // 直接畫在預設緩衝的左下角、只有這一格那麼大（剪裁框擋住清屏與畫），拷走之後主畫面照常整張重畫。手機的畫布沒有深度（phone-std 8c）：畫在主畫面等一下要用的那張場景緩衝
     const from = scene(gl), glState = trackGlState(gl);
     PostProcess.prepare = g => { g.bindFramebuffer(g.FRAMEBUFFER, from); g.viewport(0, 0, w, h); g.enable(g.SCISSOR_TEST); g.scissor(0, 0, w, h); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); };
@@ -327,7 +349,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     // 子畫面的版面框：瀏覽器把外框對齊整數裝置像素，再內縮 2 px 線（odin-eye.css .odin-hunt-pip：border-box）＝舊畫布放大到的內容框
     const b = pipAt?.map(v => v * dpr), bx = b && Math.round(b[0]), by = b && Math.round(b[1]);
     const R = target === pip ? [bx + 2 * dpr, by + 2 * dpr, Math.round(b[0] + b[2]) - bx - 4 * dpr, Math.round(b[1] + b[3]) - by - 4 * dpr] : [0, 0, canvas.width, canvas.height];
-    panes.take(gl, target, [0, canvas.height - h, w, h], dest, [target.width, target.height], R, from);
+    panes.take(gl, target, [0, canvas.height - h, w, h], dest, [target.width, target.height], R, from, target === pip ? pipRoom : null);
     if (target === pip) panes.show(pip, [[R[0], R[1]], [R[0] + R[2], R[1]], [R[0] + R[2], R[1] + R[3]], [R[0], R[1] + R[3]]], [R[0], R[1], R[0] + R[2], R[1] + R[3], 4 * dpr]); // 內圓角＝6 px 外圓角減 2 px 線
     drawn++;
   }
@@ -414,7 +436,8 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     if (tilt.finger() && director.on()) director.hold(tick); // 手指還按著（沒在動也算）：導演不回來
     const show = director.on() ? director.frame(tick) : null; // 空拍機開著時導演是關的（set 只開其中一個）
     tilt.begin(tick, flown || show ? 'theirs' : director.on() ? 'held' : '');
-    if (lastTick) diary.frame(tick, tick - lastTick, comicWas); // 每一幀（comicWas：上一幀是分格；導演關著時 set 已歸 false）
+    setAir((director.on() || tilt.on()) && !cave); setDeep(0); // camera-polish 2：狩獵沉浸、玩家抬頭看時遠處淡進天空；一般俯視、城鎮空拍機、洞穴不加
+    if (balance?.pinned) diary.rest(); else if (lastTick) diary.frame(tick, tick - lastTick, comicWas, busy()); // 每一幀（comicWas：上一幀是分格；導演關著時 set 已歸 false）
     if (flown) { if (pip && pipShown) { pipShown = false; pip.hidden = true; } comicHide(); }
     else if (show) {
       if (resumed) { resumed = false; guard.quiet(tick); }
@@ -423,17 +446,18 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
       comicWas = Boolean(show.comic);
       if (lastTick) pacer.sample(tick - lastTick, tick);
       if (show.pip && firstPip) { firstPip = false; diary.mark('step', 'pip1'); }
-      if (show.pip) { place(); second(show.pip, tick, gl, pip, [0, 0, pip.width, pip.height]); pip.style.opacity = show.pipAlpha; panes.fade(pip, show.pipAlpha); }
+      if (show.pip) { place(show.pipBig); second(show.pip, tick, gl, pip, [0, 0, pip.width, pip.height]); pip.style.opacity = show.pipAlpha; panes.fade(pip, show.pipAlpha); }
       if (pip && pipShown !== Boolean(show.pip)) { pipShown = Boolean(show.pip); pip.hidden = !pipShown; }
       if (show.comic && firstComic) { firstComic = false; diary.mark('step', 'comic1'); }
       const rect = show.comic ? comicDraw(show.comic, tick, gl) : null;
       if (!show.comic) comicHide();
       if (show.lift > 0) fogUp(show.lift); else if (!drone.on()) fogDown(); // 洞穴俯瞰：霧往後推（同空拍機 fogUp；Legacy 的霧從眼睛算，飛高了地面全在霧裡）
+      setDeep(Math.min(1, Math.max(0, show.lift) / 15)); // camera-polish 6：洞穴俯瞰的主畫面（小視窗那一遍已經畫完，照舊）
       write(show.main);
       if (rect || shifted) project(show.main.fov, rect); else lens(show.main.fov);
       if (tilt.on()) { const v = tilt.give(show.main, show.cut, reel.state().pace); write(v); lens(v.fov); } // 導演剛從玩家手上接回來：路上畫的是兩邊之間的畫面
     } else { if (pip && pipShown) { pipShown = false; pip.hidden = true; } comicHide(); if (shifted) project(Renderer.vFov); }
-    if (!flown && !show) warmUp(tick);
+    gaze = Boolean(show) && !show.flying; if (!flown && !show) warmUp(tick);
     lastTick = tick;
     const out = legacy(tick, gl); tilt.end();
     if (!pipShown) panes.drop(gl, pip); // 子畫面收起：刪它的貼圖

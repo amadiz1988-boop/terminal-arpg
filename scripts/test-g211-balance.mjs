@@ -31,7 +31,7 @@ const RULES = {
   },
   async 一路穩定慢(mod) {
     for (const ms of [28, 36, 45, 60]) { const r = run(mod, { cost: () => ms, seconds: 60 }); assert.ok(r.log[0]?.at <= 1100 + ms, `${ms} 毫秒：約 1 秒就降，實際 ${r.log[0]?.at}`); assert.equal(r.b.level, LAST, '一直慢就降到底'); assert.ok(r.log.at(-1).at < 12000); assert.ok(r.levels.every((v, i) => v > (r.levels[i - 1] ?? 0)), '只往下，不來回'); }
-    assert.equal(run(mod, { cost: () => 60, seconds: 2 }).b.level, 2, '超過目標 3 倍：一次兩級'); assert.equal(run(mod, { cost: () => 45, seconds: 1.2 }).b.level, 1);
+    for (const ms of [28, 45, 60, 130, 400]) { const r = run(mod, { cost: () => ms, seconds: 20 }); assert.deepEqual(r.levels, [1, 2, 3, 4], `每格 ${ms} 毫秒：一次只降一級`); for (let i = 1; i < 4; i++) assert.ok(r.log[i].at - r.log[i - 1].at >= 3000 && r.log[i].at - r.log[i - 1].at < 3700, `兩次之間至少 3 秒，實際 ${r.log[i].at - r.log[i - 1].at}`); }
   },
   async 鎖30不算慢(mod) { // iPhone 低電量模式只給 30 格：每格開工早晚差幾毫秒、零星掉格都是常態，不准因此降級；怪群結束也回得來
     for (const args of [[0, 0], [3, 0], [8, 0], [3, 0.05], [5, 0.08], [4, 0.02, 0.01]]) { const r = run(mod, { cost: noisy(1000 / 30, ...args), seconds: 600, events: crowd(20000, 45000) }); assert.deepEqual([r.whys, full(r.b)], [['crowd', 'back'], true], `晚 ${args[0]} 毫秒、掉 ${args[1]}、偶爾晚 25：${args[2] ?? 0}`); assert.ok(r.log[1].at < 57000, '怪少了 5 秒＋穩定 5 秒就回來'); }
@@ -44,7 +44,7 @@ const RULES = {
     for (const list of [[25], [40 / 3, 40 / 3, 40 / 3, 80 / 3], [13.9, 20.8, 13.9]]) { let i = 0; const late = noisy(0, 2, 0), r = run(mod, { cost: () => list[i++ % list.length] + late(), seconds: 200, events: crowd(20000, 45000) }); assert.deepEqual([r.whys, full(r.b)], [['crowd', 'back'], true], list.join('／')); }
   },
   async 撐不住的30不是鎖(mod) { // 看過這支手機跑得到 60：一路 33.3 是畫面太重
-    const r = run(mod, { cost: level => (level >= 3 ? F : 1000 / 30), seconds: 300, events: [quickly] }); assert.equal(r.b.level, 3, '停在跑得到 60 的那級'); assert.ok(r.log.find(x => x.level === 3).at < 6000); assert.ok(r.log.filter(x => x.why === 'try').length <= 3, '試升失敗越等越久');
+    const r = run(mod, { cost: level => (level >= 3 ? F : 1000 / 30), seconds: 300, events: [quickly] }); assert.equal(r.b.level, 3, '停在跑得到 60 的那級'); assert.ok(r.log.find(x => x.level === 3).at < 8000); assert.ok(r.log.filter(x => x.why === 'try').length <= 3, '試升失敗越等越久');
     assert.deepEqual(run(mod, { cost: () => 1000 / 30, seconds: 300 }).log, [], '沒看過它跑快：當成鎖 30，不動');
     const low = run(mod, { cost: (_, t) => (t < 60000 ? F : 1000 / 30), seconds: 420 }); assert.ok(low.levels.includes(LAST), '中途開低電量模式：分不出來，先收'); assert.ok(full(low.b) && low.log.at(-1).at < 60000 + 240000, '收到最低還是 30：認出是鎖，自己升回原樣'); assert.ok(!low.whys.includes('retry'));
   },
@@ -66,13 +66,13 @@ const RULES = {
   },
   async 持續吃力不震盪(mod) {
     let bad = 0, all = 0; const heavy = level => (level >= 3 ? F : 30), r = run(mod, { cost: heavy, seconds: 1500, each: (b, t, ms) => { all += ms; if (ms > 25) bad += ms; } });
-    assert.ok(r.log.find(x => x.level === 3).at < 6000, '六秒內停在撐得住的那級'); const tries = r.log.filter(x => x.why === 'try').map(x => x.at), gaps = tries.slice(1).map((x, i) => Math.round((x - tries[i]) / 60000));
-    assert.deepEqual(gaps.slice(0, 5), [2, 4, 4, 4, 4], '試升失敗：隔 2 分鐘、4 分鐘，之後都 4 分鐘'); assert.ok(r.log.filter(x => x.why === 'retry').every(x => x.level === 3), '失敗：一次退回原來那級'); assert.ok(bad / all < 0.02, '慢的時間不到 2%');
+    assert.ok(r.log.find(x => x.level === 3).at < 8000, '八秒內停在撐得住的那級'); const tries = r.log.filter(x => x.why === 'try').map(x => x.at), gaps = tries.slice(1).map((x, i) => Math.round((x - tries[i]) / 60000));
+    assert.deepEqual(gaps.slice(0, 5), [2, 4, 4, 4, 4], '試升失敗：隔 2 分鐘、4 分鐘，之後都 4 分鐘'); assert.ok(r.log.filter(x => x.why === 'retry').every(x => x.level === 3), '失敗：退一級'); assert.ok(bad / all < 0.02, '慢的時間不到 2%');
     for (const t of tries) { const back = r.log.find(x => x.at > t); assert.ok(back.why === 'retry' && back.at - t < 2500); }
     const eased = run(mod, { b: r.b, start: r.now, seconds: 900 }); assert.ok(full(eased.b), '不吃力了：自己升回原樣');
   },
   async 升要一分鐘一次(mod) {
-    const r = run(mod, { cost: (_, t) => (t < 5000 ? 30 : F), seconds: 400 }), ups = r.log.filter(x => x.why === 'try').map(x => x.at); assert.ok(r.log.filter(x => x.why === 'slow').length >= 3); for (let i = 1; i < ups.length; i++) assert.ok(ups[i] - ups[i - 1] >= 60000); assert.ok(ups.length >= 3 && full(r.b), '一級一級升回 0，每級都淡完');
+    const r = run(mod, { cost: (_, t) => (t < 8000 ? 30 : F), seconds: 400 }), ups = r.log.filter(x => x.why === 'try').map(x => x.at); assert.ok(r.log.filter(x => x.why === 'slow').length >= 3); for (let i = 1; i < ups.length; i++) assert.ok(ups[i] - ups[i - 1] >= 60000); assert.ok(ups.length >= 3 && full(r.b), '一級一級升回 0，每級都淡完');
   },
   async 忙完回到原樣(mod) {
     const events = [], ends = []; for (let i = 0; i < 10; i++) { events.push([i * 60000 + 2000, (b, t) => { b.mobs(20, t); assert.ok(b.level >= 1, '怪群一來先讓位，不等變卡'); }], [i * 60000 + 25000, (b, t) => b.mobs(3, t)], [i * 60000 + 30100, (b, t) => b.mobs(3, t)], [i * 60000 + 59000, b => ends.push(full(b))]); }
@@ -95,7 +95,7 @@ const RULES = {
     const quiet = run(mod, { seconds: 12, each: b => assert.ok(full(b)), events: [[1000, (b, t) => b.show('strike', true, t)], [6000, (b, t) => b.show('strike', false, t)]] }); assert.deepEqual(quiet.log, [], '不慢：整招什麼都沒動');
   },
   async 打很久也能升(mod) {
-    const r = run(mod, { cost: (_, t) => (t > 3000 && t < 9000 ? 28 : F), seconds: 600, events: [[1000, (b, t) => b.mobs(15, t)]] }); assert.ok(Math.max(...r.levels) >= 4); assert.equal(r.b.level, 1, '怪群還在：升到開演時讓的那級為止'); run(mod, { b: r.b, start: r.now, seconds: 20, events: [[1, (b, t) => b.mobs(0, t)], [5100, (b, t) => b.mobs(0, t)]] }); assert.ok(full(r.b));
+    const r = run(mod, { cost: (_, t) => (t > 3000 && t < 12000 ? 28 : F), seconds: 600, events: [[1000, (b, t) => b.mobs(15, t)]] }); assert.ok(Math.max(...r.levels) >= 4); assert.equal(r.b.level, 1, '怪群還在：升到開演時讓的那級為止'); run(mod, { b: r.b, start: r.now, seconds: 20, events: [[1, (b, t) => b.mobs(0, t)], [5100, (b, t) => b.mobs(0, t)]] }); assert.ok(full(r.b));
   },
   async 兩場疊在一起(mod) { const r = run(mod, { seconds: 60, events: [[1000, (b, t) => b.show('storm', true, t)], [5000, (b, t) => b.show('enter', true, t)], [8000, (b, t) => b.show('enter', false, t)], [40000, (b, t) => b.show('storm', false, t)]] }); assert.deepEqual(r.log.map(x => [x.why, x.level]).slice(0, 2), [['storm', 1], ['enter', 2]]); assert.ok(r.log.at(-1).why === 'back' && r.log.at(-1).at > 45000, '最後一場結束才還'); assert.ok(full(r.b)); },
   async 淡出淡入(mod) {
@@ -128,14 +128,16 @@ const BAD = [
   ['跑快過也當鎖 30', 'if (now - quickAt < B.quickForMs) return B.fast;', '', '撐不住的30不是鎖'],
   ['永遠記得跑快過', 'now - quickAt < B.quickForMs', 'quickAt > 0', '撐不住的30不是鎖'],
   ['穩定太嚴', 'calmShare: 0.15', 'calmShare: 0.02', '零星掉格也回得來'],
-  ['試升只看平均', "if (slow.length > frames.length * B.calmShare) { drop(1, 'slow', now); return level; } trial.held = true;", 'trial.held = true;', '試升要一樣穩'],
+  ['試升只看平均', "if (slow.length > frames.length * B.calmShare) { drop('slow', now); return level; } trial.held = true;", 'trial.held = true;', '試升要一樣穩'],
   ['慢的線剛好壓在 40 格上', 'slowTimes: 1.65', 'slowTimes: 1.5', '別的螢幕節奏'],
-  ['慢很多也只降一級', 'mean > beat * B.heavyTimes ? 2 : 1', '1', '一路穩定慢'],
+  ['一次降兩級', 'longRun > 1 ? 2 : 1', '2', '一路穩定慢'],
+  ['連著降不隔 3 秒', 'now - downAt >= B.gapMs || longRun > 1', 'true', '一路穩定慢'],
+  ['整秒沒畫面也慢慢等', 'now - downAt >= B.gapMs || longRun > 1', 'now - downAt >= B.gapMs', '掉到一格也要降'],
   ['超過 1 秒當切背景', 'if (!(ms > 0) || now - ms < holdUntil)', 'if (!(ms > 0) || ms > 1000 || now - ms < holdUntil)', '掉到一格也要降'],
   ['連續長格不算慢', '(times.length > 2 || longRun > 1)', 'times.length > 2', '掉到一格也要降'],
   ['長格算進平均', 'sum += Math.min(ms, B.capMs);', 'sum += ms;', '偶發長格只降一級'],
   ['短短一格就降', 'longMs: 500', 'longMs: 120', '偶發長格只降一級'],
-  ['長格降兩級', "drop(1, 'long', now)", "drop(2, 'long', now)", '偶發長格只降一級'],
+  ['長格降兩級', "drop('long', now)", "drop('long', now, 2)", '偶發長格只降一級'],
   ['長格一直算', 'now - longAt >= B.longEveryMs', 'true', '偶發長格只降一級'],
   ['長格帶到底', 'if (level < B.longLast + (ms >= B.windowMs ? 1 : 0)) drop', 'if (true) drop', '偶發長格只降一級'],
   ['單獨一格算進平均', 'if (lone && ms < B.longMs) {', 'if (false) {', '偶發長格只降一級'],
@@ -143,7 +145,7 @@ const BAD = [
   ['停滿 1 秒也等第二格', 'B.longLast + (ms >= B.windowMs ? 1 : 0)', 'B.longLast', '掉到一格也要降'],
   ['停滿 1 秒的帶到底', 'ms >= B.windowMs ? 1 : 0', 'ms >= B.windowMs ? 9 : 0', '偶發長格只降一級'],
   ['試升失敗不加倍', 'wait = Math.min(wait + 1, B.tryMs.length - 1);', '', '持續吃力不震盪'],
-  ['試升失敗一級一級退', "set(back, 'retry', now);", "set(level + 1, 'slow', now);", '持續吃力不震盪'],
+  ['試升失敗一次退回', "set(level + n, failed ? 'retry' : why, now);", "set(level + (failed ? 2 : n), failed ? 'retry' : why, now);", '使用者那支手機'],
   ['成功後等待不還原', 'trial = null; wait = 0; }', 'trial = null; }', '等待還原'],
   ['升不等一分鐘', '|| now - triedAt < B.tryMs[wait]) return;', ') return;', '升要一分鐘一次'],
   ['還在淡就說沒在收', 'Object.values(eased).every(v => v === 1)', 'level === 0', '忙完回到原樣'],
@@ -165,13 +167,19 @@ const BAD = [
   ['沒帶出幾毫秒', 'onLevel(level, why, now, ms);', 'onLevel(level, why, now);', '帶出幾毫秒'],
   ['單格卡住帶出平均', "why === 'long' ? latest : ", '', '帶出幾毫秒'],
   ['淡入太快', 'to < v ? B.downMs : B.upMs', 'B.downMs', '淡出淡入'],
-  ['發燙不判', "coolUntil = now + H.restMs; drop(1, 'heat', now);", '', '發燙'],
+  ['發燙不判', "coolUntil = now + H.restMs; drop('heat', now);", '', '發燙'],
   ['發燙不守', 'now < coolUntil || ', '', '發燙'],
 ];
 RULES.等待還原 = async mod => { // 失敗過一次（等 2 分鐘），之後成功：再下一次只等 1 分鐘
   let need = 3; const r = run(mod, { cost: level => (level >= need ? F : 30), seconds: 700, events: [[100000, () => { need = 0; }]] }), ups = r.log.filter(x => x.why === 'try').map(x => x.at); assert.ok(r.whys.includes('retry')); assert.ok(ups.at(-1) - ups.at(-2) < 65000, `成功之後回到一分鐘一次：${ups.join(' ')}`);
 };
 void test('等待還原', { timeout: 60000 }, async () => RULES.等待還原(await load()));
+RULES.使用者那支手機 = async mod => { // 12/23 15:36 iPhone（390×844、3 倍）世界樹抬頭的升降紀錄：滿畫質平均 28～34 毫秒、第 1～2 級 19～20；最後那幾秒每一級都慢，2.8 秒內 0→2→3→4（日記併成一筆「0→4」）
+  let acc = 0; const mix = avg => (acc += (avg - F) / F, acc >= 1 ? (acc -= 1, 2 * F) : F), at = [[6400, 20], [7600, 28.4], [13400, 18.7], [19800, 20], [20800, 34.2], [23200, 19], [24400, 28.4], [28600, 18.4], [29200, 20.2], [36000, 19], [41200, 28]];
+  const r = run(mod, { cost: (_, t) => mix((at.find(x => t < x[0]) ?? [0, 20])[1]), seconds: 60, events: [[0, (b, t) => b.show('load', true, t)], [24200, (b, t) => b.show('load', false, t)]] });
+  assert.deepEqual([r.whys, r.levels], [['slow', 'try', 'retry', 'slow', 'back', 'retry', 'slow'], [1, 0, 1, 2, 0, 1, 2]], '一次一級，那 5 秒的慢不會一路滑到底'); assert.ok(r.log[6].at - r.log[5].at >= 3000);
+};
+void test('使用者那支手機', { timeout: 60000 }, async () => RULES.使用者那支手機(await load()));
 RULES.底線 = async mod => { const r = run(mod, { cost: (_, t) => (Math.floor(t / 45) % 12 === 0 ? 110 : 34), seconds: 30 }); assert.ok(r.b.level > 0, '九成是 33.3、但平均超過 40：還是慢'); };
 void test('底線', { timeout: 60000 }, async () => RULES.底線(await load()));
 for (const [name, from, to, rule] of BAD) void test(`變異 ${name} 必須紅`, { timeout: 60000 }, async () => {
@@ -205,11 +213,11 @@ const FEEDS = {
   // 使用者 12/23：iPhone 開頁不到一分鐘就收到第 4 級，角色待機、沒有怪。剛載完還在忙的那幾陣慢一路往下降，回來卻一分鐘一級
   async 開頁那段(feed, mod) {
     const s = screen(feed, mod); s.f.load(); s.busy(true); s.play(12, 70); s.busy(false); s.play(2.5, 70); assert.deepEqual(s.log, [], '東西還在載、剛載完 3 秒內：不算'); s.play(1); s.play(2, 40); assert.ok(s.b.level > 0, '之後真的慢照降'); s.play(9); assert.deepEqual([s.b.level, s.log.at(-1)[1], s.b.shows], [0, 'back', []], '那段收掉的，載完穩定了一次還，不必一分鐘一級');
-    const slow = screen(feed, mod); slow.f.load(); slow.busy(true); slow.play(29, 50); assert.deepEqual(slow.log, []); slow.play(8, 50); assert.ok(slow.b.level >= 3, '載不完（4G 很慢）也只等 30 秒');
+    const slow = screen(feed, mod); slow.f.load(); slow.busy(true); slow.play(29, 50); assert.deepEqual(slow.log, []); slow.play(8, 50); assert.ok(slow.b.level >= 2, '載不完（4G 很慢）也只等 30 秒');
     const stuck = screen(feed, mod); stuck.f.load(); stuck.play(18); for (let i = 0; i < 400; i++) stuck.play(0.1, stuck.b.level < 2 ? 40 : F); const back = stuck.log.filter(x => x[1] === 'back').length, up = stuck.log.filter(x => x[1] === 'try').length; assert.ok(stuck.b.level === 2 && back <= 1 && up <= 1, `真的撐不住：還了又慢就退回、不來回跳 ${JSON.stringify(stuck.log)}`);
     const again = screen(feed, mod); again.play(5); again.play(3, 40); const was = again.b.level; assert.ok(was > 0); again.f.load(); again.play(6); again.play(3, 40); again.play(23); assert.ok(again.b.level <= was, '換圖前就在低級：還到換圖前那一級，不多降');
   },
-  async 日記(feed) { const rows = [], diary = { level: (x, again) => { if (again) rows.pop(); rows.push(['level', x.lv, x.step, x.was, x.avgMs]); } }; feed.noteLevel(1, 'crowd', 0, 17, diary); feed.noteLevel(2, 'slow', 1200, 40, diary); feed.noteLevel(4, 'slow', 2600, 50, diary); assert.deepEqual(rows, [['level', 4, 'crowd', 0, 17]], '3 秒內連降併成一筆，原因、從哪級、幾毫秒是第一個'); feed.noteLevel(0, 'back', 2700, 16, diary); feed.noteLevel(1, 'slow', 9000, 41, diary); feed.noteLevel(2, 'slow', 13000, 42, diary); assert.deepEqual(rows.slice(1), [['level', 0, 'back', 4, 16], ['level', 1, 'slow', 0, 41], ['level', 2, 'slow', 1, 42]]); feed.noteLevel(3, 'slow', 14000, 43, undefined); },
+  async 日記(feed) { const rows = [], diary = { level: x => rows.push([x.was, x.lv, x.step, x.avgMs, x.main]) }; feed.noteLevel(2, 'retry', 0, 27.5, 9, diary); feed.noteLevel(3, 'slow', 1400, 28, 24, diary); feed.noteLevel(4, 'slow', 2800, 29, 25, diary); feed.noteLevel(0, 'back', 9000, 16, 8, diary); assert.deepEqual(rows, [[0, 2, 'retry', 27.5, 9], [2, 3, 'slow', 28, 24], [3, 4, 'slow', 29, 25], [4, 0, 'back', 16, 8]], '每一步各一筆，連著降也不併（使用者 12/23 那份看不出中間）'); feed.noteLevel(3, 'slow', 14000, 43, 9, undefined); },
 };
 for (const [name, rule] of Object.entries(FEEDS)) void test(`接線：${name}`, { timeout: 60000 }, async () => rule(await load(undefined, undefined, FEED), await load()));
 for (const [name, from, to, rule] of [
@@ -225,7 +233,7 @@ for (const [name, from, to, rule] of [
   ['斷界沒接', "balance.show('strike', strike(), t);", '', '斷界'],
   ['每次沉浸都讓', 'entered = true; ', '', '第一次沉浸'],
   ['沉浸讓了不還', "if (enterAt !== null && t - enterAt > 1000) { enterAt = null; balance.show('enter', false, t); }", '', '第一次沉浸'],
-  ['連降每級一筆', 'now - told.at < 3000', 'false', '日記'],
+  ['從哪級來沒跟上', 'told = level;', '', '日記'],
   ['載圖照算慢', "if (t - began < LOAD_MS && loading()) balance.hold(3000, t); else if", 'if', '開頁那段'],
   ['載不完就一直不看', 't - began < LOAD_MS && loading()', 'loading()', '開頁那段'],
   ['載完不還', "balance.show('load', true, began);", '', '開頁那段'],
