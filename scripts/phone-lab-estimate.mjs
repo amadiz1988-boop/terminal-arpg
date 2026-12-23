@@ -48,7 +48,7 @@ function tree(spec, out) {
   let sha; try { sha = git(['rev-parse', '--verify', '--short=9', `${ref}^{commit}`]); } catch { throw Error(`找不到版本「${ref}」：不是工作樹資料夾，git 也不認得`); }
   const dir = join(out, 'ver', sha), index = join(out, 'ver', `${sha}.index`); mkdirSync(dir, { recursive: true });
   try { git(['read-tree', sha], { GIT_INDEX_FILE: index }); const files = git(['ls-files', DASH, RECORD_PATH, 'public/ro/client'], { GIT_INDEX_FILE: index }); execFileSync('git', ['-C', REPO, 'checkout-index', '-f', '-q', '--stdin', `--prefix=${dir.replaceAll('\\', '/')}/`], { input: files, env: { ...process.env, GIT_INDEX_FILE: index } }); } finally { rmSync(index, { force: true }); }
-  return { label: label ?? ref, dir, sha, temp: true };
+  return { label: label ?? sha, dir, sha, temp: true };
 }
 let client = null;
 export async function serve(dir) { // 正式站的網址，內容來自那一版；測試頁自己用這支腳本旁邊的（舊版沒有這一頁）
