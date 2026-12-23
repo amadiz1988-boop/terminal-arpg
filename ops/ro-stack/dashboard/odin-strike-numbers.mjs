@@ -1,5 +1,5 @@
 // G8L-211 奧丁之擊的傷害數字（使用者 12/22 R16、R17、R26）：畫面上每隻怪固定連跳 10 段、沿刀掃過去疊滿畫面，最後接中文大字的總傷害（odin-strike-total.mjs，R30）。
-// 素材與動作都是原版：RO 怪＝숫자.spr 數字＋爆擊黃字＋msg.spr #3 爆炸底＋EF_HIT 命中閃光（lens1／lens2，EffectTable.js:487）、總傷害「萬」落定那一下＝阿修羅命中（EffectTable.js:5868，24 道 lens1）；
+// 素材與動作都是原版：RO 怪＝숫자.spr 數字＋爆擊黃字＋msg.spr #3 爆炸底＋EF_HIT 命中閃光（lens1／lens2，EffectTable.js:487）；
 //   天翼怪＝天翼自己的數字、跳法與 CRITICAL 爆炸（素材框、每格大小、軌跡直接用 odin-tw-damage.mjs，不另寫一份）。同一刀混著打就兩種一起出現。
 // 省：全部拼成一張 512×256 圖集、一次 instanced 繪製（原廠 Damage.js 每個數字建一張貼圖）。一般攻擊的數字完全不經過這裡：每包每隻 6 段、只有第一個爆擊有爆炸的上限（odin-tw-damage.mjs PER_PACKET）照舊。
 // 傷害是伺服器算好、真的扣了血才送來的，這裡只播。資料形狀 { mobs: [{ id, hits: [{ dmg, crit, block? }], dead }], total }：dmg 0＝沒打中（block＝被擋下，天翼才有這張圖）；王怪免疫＝只有一段 dmg 0、dead false（R27）；各段相加＝那隻實際傷害、total＝全部相加；沒打到的怪不在裡面＝不演。
@@ -43,12 +43,12 @@ export async function loadNumbers(image, makeCanvas) {
 }
 
 // ---- 每一刻的四邊形 ----
-// calm：減少動態（沒有放射閃光）。dim：總傷害出場時小數字暗下幾成；blast { at, ms }：「萬」落定後幾毫秒、在哪。一個 12 個浮點：中心 x y、寬高、轉角、圖集框 u v w h（像素）、不透明度、疊加（1＝加亮）、明度。照畫的順序寫進 out，回傳幾個
-export function numberQuads(plan, ms, rects, { S = 1, calm = false, dim = 0, blast = null }, out) {
+// calm：減少動態（沒有放射閃光）。dim：總傷害出場時小數字暗下幾成。一個 12 個浮點：中心 x y、寬高、轉角、圖集框 u v w h（像素）、不透明度、疊加（1＝加亮）、明度。照畫的順序寫進 out，回傳幾個
+export function numberQuads(plan, ms, rects, { S = 1, calm = false, dim = 0 }, out) {
   const F = NUM.floats, max = Math.floor(out.length / F); let n = 0;
   const quad = (name, cx, cy, w, h, rot, a, add = 0, light = 1) => { const r = rects[name]; if (!r || n >= max || a <= 0.004) return; out.set([cx, cy, w, h, rot, r[0], r[1], r[2], r[3], Math.min(1, a), add, light], n++ * F); };
   const word = (text, set, cx, cy, h, a) => { const k = h / 13; let w = 0; for (const c of text) w += (rects[set + c]?.[2] ?? 8) - 1; let x = cx - w * k / 2; for (const c of text) { const r = rects[set + c]; if (!r) continue; quad(set + c, x + r[2] * k / 2, cy + (13 - r[3]) * k / 2, r[2] * k, r[3] * k, 0, a); x += (r[2] - 1) * k; } };
-  const rays = (cx, cy, count, p, R, spin, one, a = 1) => { const e = out2(p); for (let i = 0; i < count; i++) { const ang = spin + 6.2832 * (i + 0.35 * Math.sin(i * 7.3)) / count, len = R * (0.5 + 0.12 * Math.sin(i * 3.1 + 1)) * (0.25 + 0.75 * e), wide = R * 0.17 * (1 - 0.85 * e), far = R * 0.34 * e + len / 2; quad(one || i % 2 === 0 ? 'lens1' : 'lens2', cx + Math.sin(ang) * far, cy - Math.cos(ang) * far, wide, len, ang, a * (1 - p) ** 0.7, 1); } };
+  const rays = (cx, cy, count, p, R, spin, a = 1) => { const e = out2(p); for (let i = 0; i < count; i++) { const ang = spin + 6.2832 * (i + 0.35 * Math.sin(i * 7.3)) / count, len = R * (0.5 + 0.12 * Math.sin(i * 3.1 + 1)) * (0.25 + 0.75 * e), wide = R * 0.17 * (1 - 0.85 * e), far = R * 0.34 * e + len / 2; quad(i % 2 === 0 ? 'lens1' : 'lens2', cx + Math.sin(ang) * far, cy - Math.cos(ang) * far, wide, len, ang, a * (1 - p) ** 0.7, 1); } };
 const fade = 1 - 0.95 * clamp(dim); let live = 0;
   const now = plan.list.filter(q => { const v = ms - q.at; return v >= 0 && v < (q.miss ? (q.tw ? MISS_MS : NUM.missMs) : q.tw ? DIGIT_MS : NUM.lifeMs); }), skip = now.length - NUM.cap; let cut = 0; // 太多：先不畫最舊的一般數字
   for (const crit of [false, true]) for (const q of now) { // 爆擊疊在一般的上面
@@ -58,9 +58,8 @@ const fade = 1 - 0.95 * clamp(dim); let live = 0;
       const k = 0.8 * S, [rx, ry] = rootPosition(t, TW_HEIGHT, q.radius, q.lift), step = Math.min(Math.floor(t / TICK_MS), 10), a = fade * (1 - clamp((t - DIGIT_MS + 120) / 120)); if (q.crit && t < CRIT_MS && rects.tcrit) { const [sx, sy, ca] = criticalPose(v), r = rects.tcrit; quad('tcrit', q.x, q.y - 26 * S, r[2] * sx * S, r[3] * sy * S, 0, ca * fade); }
       for (let d = 0; d < q.text.length; d++) { const c = q.text.charCodeAt(d) - 48, [x, y, w, h] = DIGIT_FRAMES[c][step]; quad(`t${c}`, q.x + (rx + d * DIGIT_SPACING + x + w / 2) * k, q.y + (50 + ry + y + h / 2) * k, w * k, h * k, 0, a); }
     } else { // RO：一出來最大，彈起再落下、越來越小
-      const z = (q.crit ? NUM.crit : NUM.plain) * S * q.size * (1 + 1.1 * Math.exp(-v * 16)) * (1 - 0.45 * v / 0.72), a = fade * (1 - clamp((v - 0.5) / 0.22)), cx = q.x + q.vx * v, cy = q.y - (198 * v - 275 * v * v) * S; if (q.crit) { quad('boom', cx, cy, 70 * z / 13 * 0.74, 60 * z / 13 * 0.74, 0, a); } word(q.text, q.crit ? 'c' : 'n', cx, cy, z, a); if (q.crit && !calm && t < NUM.burstMs) rays(q.x, q.y, 8, t / NUM.burstMs, 58 * S, q.spin, false, fade);
+      const z = (q.crit ? NUM.crit : NUM.plain) * S * q.size * (1 + 1.1 * Math.exp(-v * 16)) * (1 - 0.45 * v / 0.72), a = fade * (1 - clamp((v - 0.5) / 0.22)), cx = q.x + q.vx * v, cy = q.y - (198 * v - 275 * v * v) * S; if (q.crit) { quad('boom', cx, cy, 70 * z / 13 * 0.74, 60 * z / 13 * 0.74, 0, a); } word(q.text, q.crit ? 'c' : 'n', cx, cy, z, a); if (q.crit && !calm && t < NUM.burstMs) rays(q.x, q.y, 8, t / NUM.burstMs, 58 * S, q.spin, fade);
     }
   }
-  if (blast && !calm && blast.ms >= 0 && blast.ms < 550) rays(...blast.at, 24, blast.ms / 550, 259 * S, 0.1, true); // 「萬」落定：阿修羅命中的 24 道光
   return { n, live };
 }

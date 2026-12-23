@@ -6,7 +6,7 @@ import * as K from '../ops/ro-stack/dashboard/odin-strike.mjs';
 import * as GLSL from '../ops/ro-stack/dashboard/odin-strike-glsl.mjs';
 import { TABLE, elbow, lineTable, pathFrame } from '../ops/ro-stack/dashboard/odin-strike-path.mjs';
 import { HEART, STEP, createHeart, createHint, hintStroke } from '../ops/ro-stack/dashboard/odin-strike-ready.mjs';
-import { DIGITS, DIGIT_SHEET, TOTAL, landAt, totalPose, totalShake, totalText } from '../ops/ro-stack/dashboard/odin-strike-total.mjs';
+import { BLOOM, DIGITS, DIGIT_SHEET, TOTAL, bloomAt, bloomPuffs, landAt, totalPose, totalShake, totalText } from '../ops/ro-stack/dashboard/odin-strike-total.mjs';
 import { NEBULAE, nebulaBag } from '../ops/ro-stack/dashboard/odin-strike-nebulae.mjs';
 import { INK, NAME, WORD, wordPose, wordShake } from '../ops/ro-stack/dashboard/odin-strike-words.mjs';
 import { BIG_DRUM, DIGIT_DRUM, STEP_DRUM, STEP_BACK, LUB_DRUM, DUB_DRUM, CEILING, DRUM, HIT, LATE, STRIKE_FILES, STRIKE_SOUNDS, soften, loudest, onset, soundClip, soundCue, strikeSound } from '../ops/ro-stack/dashboard/odin-strike-sound.mjs';
@@ -99,7 +99,7 @@ test('沒打中：天翼怪 Miss／Block 用天翼的圖，RO 怪用 RO 的 Miss
 test('一次畫完：60 隻各 10 段也不超過一張圖集、350 個同時、不溢出；太多時留爆擊；減少動態沒有放射閃光與壓暗（R16-1）', () => {
   const [d, at] = fakeHit(60, { crit: 3 }), p = planNumbers(d, at, K.rng(5), { roll: 2100 }); let most = 0; for (let ms = 0; ms < 2500; ms += 16) { const r = quadsAt(p, ms); most = Math.max(most, r.live); assert.ok(r.n < NUM.quads, '頂點暫存要夠'); for (const q of r.list) assert.ok([q.x, q.y, q.w, q.h, q.a].every(Number.isFinite)); } assert.ok(most > 150 && most <= NUM.cap, `${most}`);
   const flood = { list: Array.from({ length: 500 }, (_, i) => ({ ...p.list[0], tw: false, miss: null, at: 0, crit: i < 60, text: '7' })) }, r = quadsAt(flood, 300); assert.equal(r.live, 350); assert.equal(r.list.filter(q => q.name === 'boom').length, 60, '爆擊都留著');
-  const calm = new Set(); for (let ms = 0; ms < 2500; ms += 16) for (const q of quadsAt(p, ms, { calm: true }).list) calm.add(q.name); for (const n of ['lens1', 'lens2']) assert.ok(!calm.has(n), n); const boom = ms => quadsAt({ list: [] }, 0, { blast: { at: [200, 250], ms } }).list.filter(q => q.name === 'lens1').length; assert.deepEqual([boom(-10), boom(100), boom(600)], [0, 24, 0], '「萬」落定：阿修羅命中 24 道'); const dark = quadsAt(p, 600, { dim: 1 }).list; assert.ok(dark.every(q => q.a <= 0.06), '總傷害出場時小數字暗下');
+  const calm = new Set(); for (let ms = 0; ms < 2500; ms += 16) for (const q of quadsAt(p, ms, { calm: true }).list) calm.add(q.name); for (const n of ['lens1', 'lens2']) assert.ok(!calm.has(n), n); const dark = quadsAt(p, 600, { dim: 1 }).list; assert.ok(dark.every(q => q.a <= 0.06), '總傷害出場時小數字暗下');
 });
 test('圖集：39 張原版小圖放進一張 512×256，互不重疊；天翼圖沒載到，RO 照樣（R16-1、R17）', async () => {
   const size = { number: [10, 13], critical: [10, 13], lens: [32, 128], msg: [49, 16] }, image = async url => (url.includes('tw-damage') ? { width: 339, height: 81 } : url.includes('critical-bg') ? { width: 70, height: 60 } : (([width, height]) => ({ width, height }))(size[url.match(/damage\/([a-z]+)/)[1]])), drawn = [], canvas = (width, height) => ({ width, height, getContext: () => ({ drawImage: (...a) => drawn.push(a), fillRect() {} }) });
@@ -287,7 +287,7 @@ test('代幣機率 70／25／4.5／0.5%（R3 定案）；拉霸最後停在抽�
   for (const n of [1, 5, 6, 20, 21, 59, 60, 99, 100]) { assert.deepEqual(reelAt(n, reelMs(n)), { value: n, done: true, jump: 0 }); for (let t = 0; t < reelMs(n); t += 16) { const r = reelAt(n, t); assert.ok(!r.done && r.value >= 1 && r.value <= 100); } } assert.deepEqual([1, 6, 21, 60, 100].map(tokenTier), [0, 1, 2, 3, 4]); assert.ok(reelMs(100) > reelMs(50) && reelMs(50) > reelMs(3));
 });
 test('聲音：使用者選定的檔與參數（R8）；靜與癒合沒有聲音（R8、R15）；合上那一下 0.4 秒內收乾淨（R13）', () => {
-  assert.deepEqual(Object.fromEntries(Object.entries(STRIKE_SOUNDS).map(([k, v]) => [k, [v.file, v.rate, v.from]])), { draw: ['attack_twohand_sword.wav', 0.9, 0], cut: ['attack_twohand_sword.wav', 0.62, 0.08], shatter: ['_frozen_explosion.wav', 0.7, 0], second: ['_frozen_explosion.wav', 0.62, 0], join: ['effect/wizard_icewall.wav', 1.6, 0], seal: ['ice_titan_die.wav', 1, 0.88], total: ['effect/mon_\xbe\xc6\xbc\xf6\xb6\xf3 \xc6\xd0\xc8\xb2\xb1\xc7.wav', 1, 0] });
+  assert.deepEqual(Object.fromEntries(Object.entries(STRIKE_SOUNDS).map(([k, v]) => [k, [v.file, v.rate, v.from]])), { draw: ['attack_twohand_sword.wav', 0.9, 0], cut: ['attack_twohand_sword.wav', 0.62, 0.08], shatter: ['_frozen_explosion.wav', 0.7, 0], second: ['_frozen_explosion.wav', 0.62, 0], join: ['effect/wizard_icewall.wav', 1.6, 0], seal: ['ice_titan_die.wav', 1, 0.88], total: ['effect/nc_magma_eruption.wav', 1, 0.06] });
   const sr = 1000, flat = new Float32Array(3000).fill(0.5), seal = soundClip(flat, sr, STRIKE_SOUNDS.seal), peak = Math.max(...seal); assert.ok(Math.abs(peak - 0.92) < 0.01); assert.ok(Math.max(...seal.slice(470)) < 0.025 * 0.92 * 1.05 + 0.002, `0.47 秒後還有 ${Math.max(...seal.slice(470))}`);
   const ramp = Float32Array.from({ length: 1000 }, (_, i) => i / 1000), back = soundClip(ramp, sr, { from: 0, take: 0.7, reverse: true, gain: 1 }); assert.equal(back.length, 700); assert.ok(back[10] > back[600], '倒放');
 });
@@ -347,6 +347,23 @@ test('斷界會用到的每一支音檔都在素材樹裡：自己指名的、�
   const { readFileSync } = await import('node:fs'), have = new Set(JSON.parse(readFileSync(new URL('../docs/project-control/odin-rbl-v1-private-assets.json', import.meta.url), 'utf8')).files.map(row => row.key)), { rblKey } = await import('../ops/ro-stack/dashboard/rbl-client-static.mjs');
   const { default: weapon } = await import('../ops/ro-stack/dashboard/vendor/rbl/DB/Items/WeaponHitSoundTable.js'), { default: job } = await import('../ops/ro-stack/dashboard/vendor/rbl/DB/Jobs/JobHitSoundTable.js'), want = new Set([...STRIKE_FILES, ...Object.values(weapon).flat(), ...Object.values(job).flat()].filter(Boolean));
   assert.ok(want.size >= 25 && STRIKE_FILES.includes('_attack_mace.wav')); assert.deepEqual([...want].filter(file => !have.has(rblKey(`data/wav/${file}`))), []);
+});
+
+// ---- 總傷害背後的星雲（使用者 12/23：不要那一圈線條爆炸，改成當下同色系同款的星雲）----
+test('總傷害背後的星雲：最後一個字落下的同一格從那個字背後炸開，約 120 毫秒撐到最大，之後只慢慢動；前面的字在砸時只有星塵聚攏；不蓋超過 45% 的畫面', () => {
+  const text = '壹佰玖拾壹萬參仟', land = landAt(7, 8), puffs = bloomPuffs(K.rng(4)); assert.equal(puffs.length, BLOOM.puffs);
+  for (const [W, H] of SCREENS) { const L = { W, H, S: Math.min(W, H) / 430 }, b = ms => bloomAt(text, land + ms, L, puffs), tag = `${W}x${H}`, p = totalPose(text, 7, 1e4, L);
+    assert.deepEqual([b(-1).k, b(-400).k], [0, 0], `${tag} 字還沒落下：沒有星雲`); assert.ok(b(-300).dust > 0.9 && b(-300).dustIn < b(-50).dustIn, `${tag} 星塵一路聚攏`); assert.equal(b(60).dust, 0); assert.ok(b(16).k > 0.7, `${tag} 同一格就看得到`); assert.ok(Math.hypot(b(0).at[0] - p.x, b(0).at[1] - p.y) < 1 && b(0).at[2] < 50 * L.S, `${tag} 從那個字背後開始`); assert.ok(b(120).open > 0.93 && b(48).open < 0.75, `${tag} 約 120 毫秒撐到最大`);
+    let was = b(0); for (let ms = 16; ms < 1300; ms += 16) { const c = b(ms), step = Math.max(...c.at.map((v, i) => Math.abs(v - was.at[i]))) / L.S; assert.ok(c.at[2] >= was.at[2] && c.at[3] >= was.at[3], `${tag} 只長不縮`); if (ms > 250) assert.ok(step < 2.5 && c.puffs.every((v, i) => Math.abs(v - was.puffs[i]) < 0.02), `${tag} ${ms} 撐開後只慢慢動`); was = c; }
+    const [, , rx, ry] = b(1300).at, part = Math.min(2 * rx, W) * 2 * ry * 0.785 / (W * H); assert.ok(part * 1.2 < 0.45 && part > 0.2 && rx > 215 * L.S, `${tag} 佔畫面 ${part.toFixed(2)}、蓋得到整排字`); }
+});
+test('總傷害背後的星雲：減少動態、省電不炸也不翻，淡淡一層直接淡入；同一刀每次畫都一樣，不同刀不一樣', () => {
+  const L = { W: 430, H: 932, S: 1 }, puffs = bloomPuffs(K.rng(4)), b = ms => bloomAt('貳拾捌萬', ms, L, puffs, true); assert.equal(b(0).k, 0); assert.ok(b(250).k > 0.3 && b(250).k <= 0.5, '淡'); for (const ms of [100, 400, 1500]) { const c = b(ms); assert.deepEqual([c.open, c.age, c.dust, c.at, c.puffs], [1, 0, 0, b(0).at, b(0).puffs], `${ms}：不動`); }
+  assert.deepEqual(bloomPuffs(K.rng(9)), bloomPuffs(K.rng(9))); assert.notDeepEqual(bloomPuffs(K.rng(9)), bloomPuffs(K.rng(10)));
+});
+test('這張星雲拿哪一塊襯在字後面：最亮的一塊，但不要接近白的、也不要圖的四角', () => {
+  const n = 72, make = spots => ({ size: n, m: Float32Array.from({ length: n * n }, (_, i) => { const x = i % n / n - 0.5, y = Math.floor(i / n) / n - 0.5; let v = 0.08; for (const [sx, sy, r, l] of spots) if (Math.hypot(x - sx, y - sy) < r) v = l; return v; }) }), near = ([x, y], [sx, sy]) => Math.hypot(x - sx, y - sy) < 0.12;
+  assert.ok(near(K.nebulaCore(make([[-0.18, 0.15, 0.14, 0.45]])), [-0.18, 0.15])); assert.ok(near(K.nebulaCore(make([[0.2, -0.1, 0.14, 0.95], [-0.2, 0.12, 0.14, 0.4]])), [-0.2, 0.12]), '接近白的不要'); assert.ok(Math.max(...K.nebulaCore(make([[0.48, 0.48, 0.1, 0.5]])).map(Math.abs)) <= 0.31, '四角不要');
 });
 
 // ---- 身上的星雲（R49、R51）----
