@@ -80,13 +80,18 @@ export const groundUploadFill = code => chunksImport + swapped('Renderer/Map/Gro
 export const groundUpload = swapPlugin('g8l-ground-upload', 'Renderer/Map/Ground.js', groundUploadFill);
 // phone-std A2：模型用「去重後的點＋編號」畫（背景載入那一端 odin-rbl-worker-loads.mjs sharedVertices 做好）。
 export const MODEL_SWAPS = Object.freeze([
-  [/let _buffer = null;/, 'let _buffer = null, _g8lIndex = null, _g8lChunks = null, _g8lStacks = null, _g8lVao = null;'],
+  [/let _buffer = null;/, 'let _buffer = null, _g8lIndex = null, _g8lChunks = null, _g8lStacks = null, _g8lVao = null, _g8lAhead = false; // _g8lAhead：這一遍沒洞的已經先畫了（g8lSolids）'],
   [/\t\/\/ Enable all attributes\n/, VAO_OPEN], [new RegExp(`\\tconst attribute = _program\\.attribute;\\n\\n${VAO_DONE.source}`), '\tgl.bindVertexArray(null);\n'],
   [/gl\.vertexAttribPointer\(attribute\.aAlpha, 1, gl\.FLOAT, false, 9 \* 4, 8 \* 4\);/, 'gl.vertexAttribPointer(attribute.aAlpha, 1, gl.FLOAT, false, 9 * 4, 8 * 4);\n\t}'],
   // FPS-8：同地面，每格只送鏡頭裡的；整張貼圖都在鏡頭外的那一批連貼圖都不綁。遮擋詢問只送「眼睛到主角」那條線旁邊的
   [/gl\.bufferData\(gl\.ARRAY_BUFFER, data\.buffer, gl\.STATIC_DRAW\);/, 'gl.bufferData(gl.ARRAY_BUFFER, data.vertices, gl.STATIC_DRAW);\n\t_g8lChunks = g8lCreateChunks(data.chunks);\n\t_g8lStacks = _g8lChunks && g8lCreateStacks(gl, _program, count); // 一樣大的貼圖疊成一疊，連著的併成一筆\n\tif (!_g8lChunks) {\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex = gl.createBuffer());\n\t\tgl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.index, gl.STATIC_DRAW);\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);\n\t}\n\tdata.index = data.chunks = null;'],
-  [/function drawMeshes\(gl\) \{\n/, 'function drawMeshes(gl, g8lSeen) {\n\tif (_g8lChunks) {\n\t\t_g8lChunks.draw(gl, g8lSeen, g8lTexture, _g8lStacks);\n\t\treturn;\n\t}\n\n'],
-  [/OccluderFade\.renderOpaque\(gl, _program\.uniform, \(\) => drawMeshes\(gl\)\);/, 'if (_batchesReady) {\n\t\t_g8lStacks?.step(_objects);\n\t}\n\tconst g8lSeen = _g8lChunks?.pick(gl, modelView, projection);\n\tlet g8lSight = null; // 遮擋詢問：眼睛到主角那條線旁邊的幾段（問之前先算；一段都沒有就不問顯示卡，odin-occluder-ask.mjs）\n\tconst g8lNear = () => (g8lSight ??= _g8lChunks.near(gl, modelView, G8lCamera.focus));\n\tOccluderFade.renderOpaque(gl, _program.uniform, () => drawMeshes(gl, g8lSeen));'],
+  [/function drawMeshes\(gl\) \{\n/, 'function drawMeshes(gl, g8lSeen, g8lPart) {\n\tif (_g8lChunks) {\n\t\t_g8lChunks.draw(gl, g8lSeen, g8lTexture, _g8lStacks, g8lPart);\n\t\treturn;\n\t}\n\n'],
+  // FPS-9：貼圖都載好才知道哪幾張完全沒洞。g8lSolids：沉浸、抬頭時由 odin-gfx.mjs 在地面之前叫，先畫它們（不混色：輸出一定不透明）；其他的照舊在天空之後
+  [/_objects\[i\]\.complete = false;/, '_objects[i].complete = false;\n\t\t_objects[i].thin = data.infos[i].thin;'],
+  [/_batchesReady = true;/, '_batchesReady = true;\n\t_g8lChunks?.rank(_objects.map(o => Number(!o.thin && o.texture?.g8lSolid === true)));'],
+  [/\/\*\*\n \* Clean textures\/buffer from memory/, 'function g8lSolids(gl, modelView, projection, normalMat, fog, light) {\n\tconst seen = _batchesReady && _g8lChunks ? _g8lChunks.pick(gl, modelView, projection, true) : null;\n\tif (!seen?.ahead) {\n\t\treturn false;\n\t}\n\n\tbind(gl, modelView, projection, fog, light);\n\tgl.disable(gl.BLEND);\n\tOccluderFade.renderOpaque(gl, _program.uniform, () => drawMeshes(gl, seen, 1));\n\tgl.enable(gl.BLEND);\n\tunbind(gl);\n\t_g8lAhead = true;\n\treturn true;\n}\n\n/**\n * Clean textures/buffer from memory'],
+  [/\trenderFaded: renderFaded,/, '\trenderFaded: renderFaded,\n\tg8lSolids: g8lSolids,'],
+  [/OccluderFade\.renderOpaque\(gl, _program\.uniform, \(\) => drawMeshes\(gl\)\);/, 'if (_batchesReady) {\n\t\t_g8lStacks?.step(_objects);\n\t}\n\tconst g8lPart = _g8lAhead ? 2 : 0;\n\tconst g8lSeen = _g8lChunks?.pick(gl, modelView, projection, _g8lAhead);\n\t_g8lAhead = false;\n\tlet g8lSight = null; // 遮擋詢問：眼睛到主角那條線旁邊的幾段（問之前先算；一段都沒有就不問顯示卡，odin-occluder-ask.mjs）\n\tconst g8lNear = () => (g8lSight ??= _g8lChunks.near(gl, modelView, G8lCamera.focus));\n\tOccluderFade.renderOpaque(gl, _program.uniform, () => drawMeshes(gl, g8lSeen, g8lPart));'],
   [/\(\) => drawMeshes\(gl\), OccluderFade\.QUERY\.MODELS\);/, '() => drawMeshes(gl, _g8lChunks && g8lNear()), OccluderFade.QUERY.MODELS, _g8lChunks && (() => g8lNear().batches.length > 0));'],
   [/OccluderFade\.renderBlend\(gl, _program\.uniform, \(\) => drawMeshes\(gl\)\);/, 'OccluderFade.renderBlend(gl, _program.uniform, () => drawMeshes(gl, _g8lChunks?.pick(gl, modelView, projection)));'],
   [/gl\.drawArrays\(gl\.TRIANGLES, _batches\[i\]\.vertOffset, _batches\[i\]\.vertCount\);/, 'gl.drawElements(gl.TRIANGLES, _batches[i].vertCount, gl.UNSIGNED_INT, _batches[i].vertOffset * 4);'],
@@ -126,7 +131,9 @@ export const CHUNK_SWAPS = Object.freeze({
     [/gl\.drawArrays\(gl\.TRIANGLES, 0, _vertCount\);/, 'if (g8lSeen) {\n\t\t\t_g8lChunks.draw(gl, g8lSeen);\n\t\t} else {\n\t\t\tgl.drawArrays(gl.TRIANGLES, 0, _vertCount);\n\t\t}'],
     [/gl\.deleteBuffer\(_buffer\);\n\t\t_buffer = null;/, 'gl.deleteBuffer(_buffer);\n\t\t_g8lChunks?.free(gl);\n\t\t_buffer = _g8lChunks = null;'],
   ]],
-  'Renderer/MapRenderer.js': ['', [[/this\.water\.mesh = data\.waterMesh;/, 'this.water.mesh = data.waterMesh;\n\tthis.water.g8lChunks = data.waterChunks;']]],
+  // FPS-9：遮蔽淡化這一格的強度要在房子之前算好（房子現在可能在地面之前就畫）
+  'Renderer/MapRenderer.js': ['', [[/this\.water\.mesh = data\.waterMesh;/, 'this.water.mesh = data.waterMesh;\n\tthis.water.g8lChunks = data.waterChunks;'],
+    [/\t\tOccluderFade\.beginFrame\(gl, modelView, tick\);\n/, ''], [/\t\t\/\/ Render Ground\n/, '\t\tOccluderFade.beginFrame(gl, modelView, tick);\n\n\t\t// Render Ground\n']]],
 });
 export const chunkFill = (file, code) => CHUNK_SWAPS[file][0] + swapped(file, CHUNK_SWAPS[file][1], code);
 export const mapChunks = { name: 'g8l-map-chunks', transform(code, id) {

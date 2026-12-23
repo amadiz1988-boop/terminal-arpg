@@ -9,7 +9,7 @@
 //   切好的表 cut＝{ rel, runs, box, ends }：第 i 段＝runs[i * 2]～runs[i * 2 + 2] 這些角（起訖），編號＝rel[角] ＋ runs[i * 2 + 1]；box[i * 6]～[i * 6 + 5]＝這一段的範圍 [最小 x, y, z, 最大 x, y, z]（世界座標，y 往下為正，
 //     樹擺到最遠、浪最高最低都在裡面）；ends[b]＝第 b 張貼圖到第幾段為止。背景執行緒切好放在 MAP_GROUND、MAP_MODELS 那包的 chunks（水面 waterChunks）。
 //   const c = createChunks(cut)；const s = c.pick(gl, view, proj)＝這個鏡頭看得到的：s.ids＝第幾段（由小到大）、s.buffer＝接好的 32 位元編號、s.batches＝[[第幾張貼圖, 從第幾個編號起, 幾個], …]。
-//     c.draw(gl, s, texture) 照著畫（頂點屬性、著色器自己先綁好）；c.free(gl) 離圖時還。view、proj 用畫的那兩個矩陣；正交投影（太陽看下來）也可以，用自己單獨一份、不放寬。
+//     c.draw(gl, s, texture) 照著畫（頂點屬性、著色器自己先綁好）；c.free(gl) 離圖時還。c.rank([每張貼圖 1＝完全沒洞]) 之後，pick 最後一個參數 true＝沒洞的排前面：draw 最後一個參數 1＝只畫沒洞的、2＝只畫其他的（中間可以插別的東西）；不給就照原本的先後。view、proj 用畫的那兩個矩陣；正交投影（太陽看下來）也可以，用自己單獨一份、不放寬。
 //   seesBall(view, proj)＝(x, y, z, 半徑) → 這顆球碰不碰得到畫面（夜燈用）。
 //   地面的那一份在 Ground.g8lMesh＝{ chunks, vertices, stride }（頂點緩衝、每點幾個位元組；位置 3 個 float 在 0、法線在 12），沒有切塊資料是 null。
 import { codeTexture } from './odin-map-stacks.mjs';
@@ -140,22 +140,29 @@ function holds(w) {
 export function createChunks(cut) {
   if (!cut?.box?.length) return null;
   const { rel, runs, box, ends } = cut, count = box.length / 6;
-  const slot = () => ({ buffer: null, side: new Float64Array(16).fill(NaN), used: -Infinity, made: 0, lens: NaN, loose: false, ids: null, batches: [] }); // used、made：最近一次用、挑是第幾次；lens：哪個鏡片（投影的長寬與中心）；ids：挑中哪幾段；batches：[第幾張貼圖, 從第幾個編號起, 幾個]
+  const slot = () => ({ buffer: null, side: new Float64Array(16).fill(NaN), used: -Infinity, made: 0, lens: NaN, loose: false, split: false, ids: null, batches: [], ahead: 0 }); // used、made：最近一次用、挑是第幾次；lens：哪個鏡片（投影的長寬與中心）；ids：挑中哪幾段；batches：[第幾張貼圖, 從第幾個編號起, 幾個]；split：沒洞的排前面，前 ahead 批就是
+  let front = null; // 每張貼圖是不是完全沒洞（rank）
   const views = Array.from({ length: CHUNK.eyes }, slot), sight = slot(), sun = slot(); let clock = 0, made = -Infinity; // views：每個鏡頭一份（主畫面、小窗、漫畫的小格），用到才開緩衝；sight：遮擋詢問；sun：正交投影（畫影子圖）；made：最近一次重挑（哪個鏡頭都算）
   function fill(gl, s, n) { // 把挑中的 n 段照原本的順序接起來送上去；和上次挑中的一樣就不用再送
     let same = s.ids?.length === n; for (let i = 0; same && i < n; i++) same = s.ids[i] === seen[i];
     if (same) return;
-    s.ids = seen.slice(0, n); s.batches.length = 0;
-    let total = 0, at = 0, b = 0, open = null;
+    s.ids = seen.slice(0, n); s.batches.length = s.ahead = 0;
+    let total = 0, at = 0;
     for (let i = 0; i < n; i++) total += runs[seen[i] * 2 + 2] - runs[seen[i] * 2];
     if (!total) return;
     const step = total > 16384 ? 16384 : 2048, size = Math.ceil(total / step) * step; // 大小只用固定幾種：iPhone 的顯示層照「一樣大」回收舊的，每次都差一點就會一直堆（ANGLE mtl_buffer_manager）
     if (list.length < size) list = new Uint32Array(size);
-    for (let i = 0; i < n; i++) {
-      const r = seen[i], base = runs[r * 2 + 1], end = runs[r * 2 + 2];
-      if (!open || r >= ends[b]) { while (r >= ends[b]) b++; s.batches.push(open = [b, at, 0]); }
-      if (rel) for (let j = runs[r * 2]; j < end; j++) list[at++] = rel[j] + base; else for (let j = runs[r * 2]; j < end; j++) list[at++] = j;
-      open[2] = at - open[1];
+    for (const part of s.split ? [1, 0] : [0]) { // 沒洞的先、其他的後；各自照原本的順序
+      let b = 0, open = null;
+      for (let i = 0; i < n; i++) {
+        const r = seen[i], base = runs[r * 2 + 1], end = runs[r * 2 + 2];
+        if (r >= ends[b]) { while (r >= ends[b]) b++; open = null; }
+        if (s.split && front[b] !== part) continue;
+        if (!open) s.batches.push(open = [b, at, 0]);
+        if (rel) for (let j = runs[r * 2]; j < end; j++) list[at++] = rel[j] + base; else for (let j = runs[r * 2]; j < end; j++) list[at++] = j;
+        open[2] = at - open[1];
+      }
+      if (part) s.ahead = s.batches.length;
     }
     s.buffer ??= gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, s.buffer);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, list, gl.DYNAMIC_DRAW, 0, size); // 整塊重給，不用 bufferSubData：還在畫的那份不能動，後者會逼手機中途收尾重來
@@ -176,12 +183,12 @@ export function createChunks(cut) {
   }
   return {
     // 這個鏡頭看得到的：還在哪一份的範圍裡就沿用；都不在就重挑：先放回同一個鏡片那一份（同一個鏡頭在動；小窗、小格的長寬與位置都不同），再找沒人在用的（12 次內沒用到；漫畫一輪是 8 次），全都在用就換掉最久沒用的
-    pick(gl, view, proj) {
+    pick(gl, view, proj, ahead = false) {
       if (proj[15] === 1) { fill(gl, sun, choose(view, proj, CHUNK.exact)); return sun; } // 正交：每次照當下的範圍挑，不擠掉畫面用的那兩份
-      look(view, proj); let s = views.find(v => holds(v.side));
+      const split = ahead && front !== null; look(view, proj); let s = views.find(v => v.split === split && holds(v.side));
       clock++;
       if (!s || (s.loose && clock - s.made > 90)) {
-        const lens = proj[0] + proj[8]; s ??= views.find(v => v.lens === lens) ?? views.find(v => v.used < clock - 12) ?? views.reduce((a, b) => (b.used < a.used ? b : a)); s.lens = lens; s.loose = clock - made < 20; made = s.made = clock;
+        const lens = proj[0] + proj[8]; s ??= views.find(v => v.lens === lens) ?? views.find(v => v.used < clock - 12) ?? views.reduce((a, b) => (b.used < a.used ? b : a)); s.lens = lens; if (s.split !== split) { s.split = split; s.ids = null; } s.loose = clock - made < 20; made = s.made = clock;
         fill(gl, s, choose(view, proj, s.loose ? CHUNK.loose : CHUNK.tight)); s.side.set(side);
       }
       s.used = clock; return s;
@@ -205,11 +212,12 @@ export function createChunks(cut) {
     },
     // 照挑好的畫。texture(第幾張貼圖)：那一張的貼圖，還沒載好回 null＝先不畫（同原廠載入中的畫法）；地面、水面只有一批、貼圖外面綁好了，不給。
     // stacks：疊好的貼圖（odin-map-stacks.mjs），連著的幾批併成一筆
-    draw(gl, s, texture, stacks) {
-      if (!s.batches.length) return;
+    draw(gl, s, texture, stacks, part = 0) {
+      const i0 = part === 2 ? s.ahead : 0, i1 = part === 1 ? s.ahead : s.batches.length; if (i0 >= i1) return;
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, s.buffer); if (stacks) gl.bindTexture(gl.TEXTURE_2D, stacks.map);
       let first = 0, more = 0; // 併到一半的那一筆：從第幾個編號起、幾個
-      for (const [b, from, n] of s.batches) {
+      for (let i = i0; i < i1; i++) {
+        const [b, from, n] = s.batches[i];
         if (stacks?.has(b)) { if (!more) first = from; more += n; continue; }
         if (more) { gl.drawElements(gl.TRIANGLES, more, gl.UNSIGNED_INT, first * 4); more = 0; }
         if (texture) { const t = texture(b); if (!t) continue; gl.bindTexture(gl.TEXTURE_2D, t); }
@@ -218,6 +226,7 @@ export function createChunks(cut) {
       if (more) gl.drawElements(gl.TRIANGLES, more, gl.UNSIGNED_INT, first * 4);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
     },
+    rank(list) { front = list; }, // 貼圖都載好才知道哪幾張沒洞
     free(gl) { for (const s of [...views, sight, sun]) if (s.buffer) gl.deleteBuffer(s.buffer); list = new Uint32Array(0); seen = new Uint32Array(0); },
   };
 }

@@ -1,7 +1,7 @@
 // G8L-211 FPS-8：地圖切塊（odin-map-chunks.mjs）與貼圖疊（odin-map-stacks.mjs）的規則，不開瀏覽器。
 // 一條規則一個檢查，標準答案都在這裡自己算（頂點自己乘矩陣、著色器的式子從原文抄出來跑），不用被測檔的算式：
 //   切：展開回來＝原本的編號、外框包住自己的點（樹擺到最遠、浪最高最低、整段動畫也是）；挑：畫面上可能有的三角形一個都不能少、先後不變、而且真的只送該送的；
-//   鏡頭動：不用每格重挑、停下來換回貼緊的；主畫面＋小窗、主畫面＋漫畫四個小格都不互相擠掉；遮擋詢問：著色器會算數的點都送到；疊：透明度與第幾張一點誤差都沒有、連著的併一筆、放掉的都還。
+//   鏡頭動：不用每格重挑、停下來換回貼緊的；主畫面＋小窗、主畫面＋漫畫四個小格都不互相擠掉；遮擋詢問：著色器會算數的點都送到；沒洞的排前面（FPS-9）：分得乾淨、各自的先後不變、不要求的視角照原本；疊：透明度與第幾張一點誤差都沒有、連著的併一筆、放掉的都還。
 // 變異：每個判斷各改壞一次都要紅（「故意少畫一塊」在裡面）。畫出來的逐點對照在 test-g211-map-chunks-browser.mjs；真客戶端地圖的對照見 g211-fps-chunks/REPORT.md。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -221,6 +221,22 @@ async function stackRules(m) {
   S.free(); assert.deepEqual([...gl.live].filter(o => !was.includes(o) || S.has(was.indexOf(o))), [], '離圖：疊、表、畫框都還'); assert.equal(m.createStacks(gl, { uniform: {} }, 5), null, '著色器沒換過就不疊'); assert.equal(m.createStacks(gl, program, 0), null);
 }
 
+// ---- 8. FPS-9：完全沒洞的排前面（先畫房子、再畫地面與天空、最後才是有洞的樹葉）
+function frontRules(m, t = townOf(m)) {
+  assert.deepEqual(t.M.infos.map(i => i.thin === true), [false, false, false, false, false, false, false, true, true], '有半透明的那幾批要記下來');
+  const k = t.kinds[1], gl = fakeGl(), C = m.createChunks(k.cut), solid = [1, 1, 0, 1, 1, 0, 1, 0, 0], cams = CAMS.slice(0, 12), flat = () => gl.draws.flatMap(d => [...d]);
+  const runs = (s, keep) => [...s.ids].filter(r => keep(solid[k.cut.ends.findIndex(e => r < e)])).flatMap(r => [...k.index.subarray(k.cut.runs[r * 2], k.cut.runs[r * 2 + 2])]); // 標準答案：挑中的那幾段，照原本的編號
+  const plain = (c, i) => { const s = C.pick(gl, c.view, c.proj); gl.draws.length = 0; C.draw(gl, s, b => own[b]); assert.deepEqual(flat(), runs(s, () => true), `第 ${i} 個鏡頭：沒要求的視角照原本的先後`); };
+  assert.equal(C.pick(gl, cams[0].view, cams[0].proj, true).ahead, 0, '貼圖還沒載好：不分'); cams.forEach(plain); C.rank(solid); let both = 0;
+  for (const [i, c] of cams.entries()) {
+    const s = C.pick(gl, c.view, c.proj, true), part = (p, stacks) => { gl.draws.length = gl.binds.length = 0; C.draw(gl, s, b => own[b], stacks, p); return { list: flat(), n: gl.draws.length }; }, want = v => runs(s, q => q === v);
+    assert.deepEqual(part(1).list, want(1), `第 ${i} 個鏡頭：先畫的就是沒洞的，先後不變`); assert.deepEqual(part(2).list, want(0), `第 ${i} 個鏡頭：剩下的，先後不變`); assert.deepEqual(part(0).list, [...want(1), ...want(0)]);
+    if (want(1).length && want(0).length) both++; for (const v of [1, 0]) assert.equal(part(v ? 1 : 2, { map: 'map', has: () => true }).n, Number(want(v).length > 0), '疊好的各併成一筆');
+    plain(c, i);
+  }
+  assert.ok(both >= 8, `樣本兩種都看得到（${both}）`);
+}
+
 // ---- 9. 夜燈：照得到畫面任何一點的燈一定留著，整顆在鏡頭外的多半拿掉
 function ballRules(m) {
   const r = rng(41); let kept = 0, all = 0, lit = 0;
@@ -233,7 +249,7 @@ function ballRules(m) {
   assert.ok(lit > 200 && kept < all * 0.6, `樣本照得到 ${lit}、留下 ${kept}／${all}`); assert.ok(m.seesBall(new Float32Array(16), new Float32Array(16))(1, 2, 3, 4), '還沒有鏡頭時全留');
 }
 
-const RULES = { 夜燈照不照得到: ballRules, 切塊表: cutRules, 樹擺動的餘量: swayRules, 每個鏡頭不漏不亂不多: pickRules, 鏡頭會動: moveRules, 遮擋詢問: nearRules, 會動的模型: animRules, 貼圖疊: stackRules };
+const RULES = { 夜燈照不照得到: ballRules, 沒洞的排前面: frontRules, 切塊表: cutRules, 樹擺動的餘量: swayRules, 每個鏡頭不漏不亂不多: pickRules, 鏡頭會動: moveRules, 遮擋詢問: nearRules, 會動的模型: animRules, 貼圖疊: stackRules };
 for (const [name, rule] of Object.entries(RULES)) test(`FPS-8 ${name}`, { timeout: 60_000 }, async () => { await rule(await load()); });
 
 // 每個判斷改壞一次：[說明, 哪個檔, 原文, 換成, 該由哪條抓到]
@@ -276,16 +292,22 @@ const MUTANTS = [
   ['正交那份沒還', 'chunks', '[...views, sight, sun]', '[...views, sight]', '每個鏡頭不漏不亂不多'],
   ['多幾格沒算', 'chunks', 'side[s * 4 + 3] += slack *', 'side[s * 4 + 3] += 0 *', '每個鏡頭不漏不亂不多'],
   ['底數沒加', 'chunks', 'list[at++] = rel[j] + base;', 'list[at++] = rel[j];', '每個鏡頭不漏不亂不多'],
-  ['燈不看半徑', 'chunks', '+ (r + 0.1) * k >= 0', '>= 0', '夜燈照不照得到'], ['燈少看一邊', 'chunks', 'return (x, y, z, r) => n.every((k, i) =>', 'return (x, y, z, r) => n.every((k, i) => i === 2 ||', '夜燈照不照得到'], ['燈全留', 'chunks', '+ (r + 0.1) * k >= 0', '+ (r + 99) * k >= 0', '夜燈照不照得到'],
-  ['下一張貼圖沒換', 'chunks', 'if (!open || r >= ends[b])', 'if (!open)', '每個鏡頭不漏不亂不多'],
+  ['下一張貼圖沒換', 'chunks', 'b++; open = null; }', 'b++; }', '每個鏡頭不漏不亂不多'],
   ['貼圖對錯一張', 'chunks', 'while (r >= ends[b]) b++;', 'while (r > ends[b]) b++;', '每個鏡頭不漏不亂不多'],
+  ['燈不看半徑', 'chunks', '+ (r + 0.1) * k >= 0', '>= 0', '夜燈照不照得到'], ['燈少看一邊', 'chunks', 'return (x, y, z, r) => n.every((k, i) =>', 'return (x, y, z, r) => n.every((k, i) => i === 2 ||', '夜燈照不照得到'], ['燈全留', 'chunks', '+ (r + 0.1) * k >= 0', '+ (r + 99) * k >= 0', '夜燈照不照得到'],
+  ['有洞的排前面', 'chunks', 's.split ? [1, 0] : [0]', 's.split ? [0, 1] : [0]', '沒洞的排前面'],
+  ['沒記分到哪裡', 'chunks', 'if (part) s.ahead = s.batches.length;', '', '沒洞的排前面'],
+  ['俯視也換了先後', 'chunks', 'v.split === split && holds(v.side)', 'holds(v.side)', '沒洞的排前面'],
+  ['換了先後沒重送', 'chunks', 's.split = split; s.ids = null;', 's.split = split;', '沒洞的排前面'],
+  ['貼圖沒載好就分', 'chunks', 'ahead && front !== null', 'ahead', '沒洞的排前面'],
+  ['半透明的沒記', 'stacks', 'if (k < 255) info.thin = true;', '', '沒洞的排前面'],
   ['送的塊不夠大', 'chunks', 'size = Math.ceil(total / step) * step', 'size = Math.floor(total / step) * step', '每個鏡頭不漏不亂不多'],
   ['大小每次都不同', 'chunks', 'size = Math.ceil(total / step) * step', 'size = total', '每個鏡頭不漏不亂不多'],
   ['編號緩衝不解開', 'chunks', '      if (more) gl.drawElements(gl.TRIANGLES, more, gl.UNSIGNED_INT, first * 4);\n      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);', '      if (more) gl.drawElements(gl.TRIANGLES, more, gl.UNSIGNED_INT, first * 4);', '每個鏡頭不漏不亂不多'],
   ['沒載好也畫', 'chunks', 'if (!t) continue; ', '', '每個鏡頭不漏不亂不多'],
   ['永遠沿用上次的', 'chunks', "if (!(a * eye[0] + b * eye[1] + c * eye[2] + w[s + 3] >= 0)) return false;", 'if (Number.isNaN(a)) return false;', '鏡頭會動'],
   ['只看眼睛不看方向', 'chunks', 'if (!(a * corner[k] + b * corner[k + 1] + c * corner[k + 2] >= 0)) return false;', ';', '鏡頭會動'],
-  ['每格都重挑', 'chunks', 'let s = views.find(v => holds(v.side));', 'let s = null;', '鏡頭會動'],
+  ['每格都重挑', 'chunks', 'let s = views.find(v => v.split === split && holds(v.side));', 'let s = null;', '鏡頭會動'],
   ['小格擠掉彼此', 'chunks', 'eyes: 6,', 'eyes: 3,', '鏡頭會動'],
   ['一個鏡頭也開好幾份', 'chunks', 'views.find(v => v.lens === lens) ?? ', '', '鏡頭會動'],
   ['沒記是哪個鏡片', 'chunks', 's.lens = lens; ', '', '鏡頭會動'],
@@ -315,7 +337,7 @@ const MUTANTS = [
   ['擺正沒算', 'chunks', 'return moved(model._boxMat, ball);', 'return ball;', '會動的模型'],
   ['實例放大沒算', 'chunks', '.concat(r * Math.max(', '.concat(r * Math.min(1, ', '會動的模型'],
   ['半徑沒算', 'chunks', 'b[2] - c[2]) + b[3]);', 'b[2] - c[2]));', '會動的模型'],
-  ['透明度沒乘回來', 'stacks', '+ Math.round(vertices[v * 9 + 8] * 255)', '+ Math.round(vertices[v * 9 + 8] * 254)', '貼圖疊'],
+  ['透明度沒乘回來', 'stacks', 'Math.round(vertices[v * 9 + 8] * 255)', 'Math.round(vertices[v * 9 + 8] * 254)', '貼圖疊'],
   ['第幾張差一', 'stacks', '(b + 1) * 256 +', 'b * 256 +', '貼圖疊'],
   ['不透明的除出來差一點', 'stacks', 'g8lA > 254.5 ? 1.0 : g8lA / 255.0', 'g8lA / 256.0', '貼圖疊'],
   ['沒換過的也拆', 'stacks', 'if (aAlpha >= 256.0)', 'if (aAlpha >= 0.0)', '貼圖疊'],

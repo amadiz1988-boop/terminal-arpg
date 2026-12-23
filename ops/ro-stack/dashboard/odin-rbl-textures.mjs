@@ -56,11 +56,13 @@ function decode(data) {
 // G8L-211 iphone-hang (12/17, an iPhone 14 Pro's page gone about 10 s after 南門's first frame): an image file (a map's models and water,
 // Models.js:127, Water.js:103) is uploaded once from two canvases (Utils/Texture.js:65 its magenta taken out, Utils/WebGL.js:203 the
 // power-of-two copy) that nobody keeps; iOS frees a canvas's pixels late and against a fixed total, so they go as soon as the texture has them.
+// FPS-9：這張圖有沒有洞（去背、半透明）。完全沒洞的房子先畫，被它擋住的地面與天空就不用算（odin-map-chunks.mjs rank）；縮放過的邊緣不敢保證，當成有洞
+const whole = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i] !== 255) return false; return true; };
 WebGL.texture = function textureOnce(gl, data, done, ...rest) {
   if (typeof data === 'string') return Texture.load(data, function (ok) {
     if (!ok || gl.isContextLost()) return;
-    const canvas = powerOfTwo(this);
-    try { upload(gl, canvas, done, rest); } catch (e) { console.error('WebGL::texture creation error:', e); } // Utils/WebGL.js:225-227
+    const solid = size2(this.width) === this.width && size2(this.height) === this.height && whole(this), canvas = powerOfTwo(this);
+    try { upload(gl, canvas, (t, ...r) => { t.g8lSolid = solid; done(t, ...r); }, rest); } catch (e) { console.error('WebGL::texture creation error:', e); } // Utils/WebGL.js:225-227
     canvas.width = canvas.height = 0;
   });
   if (!(data instanceof ArrayBuffer)) return texture.call(this, gl, data, done, ...rest);
