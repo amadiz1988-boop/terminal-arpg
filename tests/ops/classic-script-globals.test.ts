@@ -51,7 +51,7 @@ const consumers = [
       'renderSocialDelta', 'loadSocialOnce', 'parseFld2',
       'ensureMap', 'paintMinimap', 'syncMinimapCanvas', 'ensureOriginalMinimapManager',
       'updateMinimapTargets', 'sampleMinimapTrack'],
-    writable: ['musicResting', 'musicPlaylistKey', 'musicFailures', 'gfxStepped', 'gfxShown',
+    writable: ['musicResting', 'musicPlaylistKey', 'musicFailures', 'gfxStepped',
       'combatAudioContext', 'musicRetryTimer', 'musicPlaylistIndex', 'musicContext',
       'minimapTelemetryLastAt', 'minimapFreshnessTelemetryLastAt', 'minimapTelemetryLastPosition',
       'damagePreviewGesture'],

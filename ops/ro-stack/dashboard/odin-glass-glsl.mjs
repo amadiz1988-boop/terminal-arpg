@@ -1,61 +1,11 @@
-// G8L-211 畫面增強 第三段「鏡頭玻璃層」G1（骨架＋雨）＋G2（起霧、光暈＋鬼影圓、正午淡光暈／髒污／反光、夜晚散景）的著色器。只有字串，沒有 WebGL：
+// G8L-211 畫面增強 第三段「鏡頭玻璃層」G1（骨架＋雨）＋G2（起霧、光暈、正午淡光暈／髒污／反光、夜晚散景）的著色器。只有字串，沒有 WebGL：
 // node 測試直接驗字串。設計：g211-gfx-glass PLAN.md §2、§3；外觀以 r2 靜態樣張「標準」那一欄為準（使用者 12/10 選標準）。
-// 水滴場照 "Heartfelt"（Martijn Steinrucken aka BigWIngs, 2017, https://www.shadertoy.com/view/ltffzl ；使用者已取得授權 12/08）：
-//   StaticDrops、DropLayer2、Saw、N13、N 原式，改的只有：座標（手機直式、uScale）、雨停後靜止的水點（uWet：不再生滅、只縮小；大小不均）。
-// 水滴外觀（暗邊、亮點）參考 "RainEffect" by Lucas Bebber, © Codrops 2015, https://github.com/codrops/RainEffect （使用者已取得授權 12/08）。
-// 管線：水滴場畫在 1/4 解析度（DROPS_FS），合成在全解析度只做一次（COMP_FS）：法線＝水滴場相鄰兩點的差 → 場景取樣偏移（折射）；
-// 水滴裡看到的是 1/4 模糊圖反向偏移（像一顆小透鏡）；模糊沿用 odin-gfx-glsl BLUR_FS（Jam3 MIT）。
+// 水滴（R7，12/23）：一顆顆真的水滴在 odin-glass-water.mjs（怎麼動）與 odin-glass-water-gl.mjs（怎麼畫），取代 Heartfelt 的格子水滴場；
+// 水滴的規則與外觀參考 "RainEffect" by Lucas Bebber, © Codrops 2015, https://github.com/codrops/RainEffect （使用者已取得授權 12/08）。
+// 管線：場景縮成 1/4＋縮圖鏈 → 全解析度合成一次（COMP_FS：霧、光、擦痕）→ 只在有水的地方畫水珠。
 const NL = JSON.parse('"\\n"'); // a line break the stage bundler does not fold into a literal one (odin-dof.mjs)
 
 export const GLASS_VS = ['#version 300 es', 'in vec2 aPosition; out vec2 vUv;', 'void main() { vUv = aPosition * 0.5 + 0.5; gl_Position = vec4(aPosition, 0.0, 1.0); }'].join(NL);
-
-// 水滴場：R＝水滴厚度（Heartfelt 的 c.x）、G＝水痕（c.y，水痕經過的地方霧被擦開；G2 用）、B＝被手指推開的水珠與它往下流的水痕（R2 ③，
-// uPush[i]＝(x, y, 半徑, 濃度)，uPushT[i]＝水痕上端 y（-1＝還沒流），uv、半徑以畫布高為 1；odin-glass pushedDrops；擦痕不會擦掉它們）。
-// uRain 0～1（雨量，第二段 weather.rain 夾到 1）、uWet 0～1（雨停後玻璃上留著的水點，天氣轉晴才往 0 走）、uTime 秒、uAspect 寬／高、
-// uScale 水滴大小（越大越小顆）；中央角色區不減量（使用者 12/10「水滴完全隨機、不避開角色」）、
-// uSlant 會滑的水滴往哪邊斜（畫面每往下 1 往右多少；使用者 12/10 想改點 4：跟風向 windDir 斜流、雷雨更斜）。
-export const DROPS_FS = [
-  '#version 300 es',
-  'precision highp float; in vec2 vUv; out vec4 o;',
-  'uniform float uTime, uRain, uWet, uAspect, uScale, uSlant; uniform vec4 uPush[32]; uniform float uPushT[32]; uniform int uPushN;',
-  '#define S(a, b, t) smoothstep(a, b, t)',
-  'vec3 N13(float p) { vec3 p3 = fract(vec3(p) * vec3(.1031, .11369, .13787)); p3 += dot(p3, p3.yzx + 19.19);',
-  '  return fract(vec3((p3.x + p3.y) * p3.z, (p3.x + p3.z) * p3.y, (p3.y + p3.z) * p3.x)); }',
-  'float N(float t) { return fract(sin(t * 12345.564) * 7658.76); }',
-  'float Saw(float b, float t) { return S(0., b, t) * S(1., b, t); }',
-  'vec2 DropLayer2(vec2 uv, float t) {',
-  '  vec2 UV = uv; uv.y += t * 0.75; vec2 a = vec2(6., 1.); vec2 grid = a * 2.; vec2 id = floor(uv * grid);',
-  '  float colShift = N(id.x); uv.y += colShift; id = floor(uv * grid);',
-  '  vec3 n = N13(id.x * 35.2 + id.y * 2376.1); vec2 st = fract(uv * grid) - vec2(.5, 0);',
-  '  float x = n.x - .5; float y = UV.y * 20.; float wiggle = sin(y + sin(y));',
-  '  x += wiggle * (.5 - abs(x)) * (n.z - .5); x *= .7;',
-  '  float ti = fract(t + n.z); y = (Saw(.85, ti) - .5) * .9 + .5; vec2 p = vec2(x, y);',
-  '  float d = length((st - p) * a.yx); float mainDrop = S(.4, .0, d);',
-  '  float r = sqrt(S(1., y, st.y)); float cd = abs(st.x - x);',
-  '  float trail = S(.23 * r, .15 * r * r, cd); float trailFront = S(-.02, .02, st.y - y); trail *= trailFront * r * r;',
-  '  y = UV.y; y = fract(y * 10.) + (st.y - .5); float dd = length(st - vec2(x, y)); float droplets = S(.3, 0., dd);',
-  '  return vec2(mainDrop + droplets * r * trailFront, trail); }',
-  // 雨中：Heartfelt 原式（每顆水點自己生滅＝新雨點打上來）；雨停後（frozen＝1）：同一批水點不再生滅，只隨 uWet 縮小變淡（天氣轉晴才乾），
-  // 大小不均（半徑 0.1～0.38 格，差 3.8 倍；使用者 12/10：看起來是水珠、不是均勻的髒污斑點）；大的往格子中間放，不會被格子切邊。雨中大小照原式（使用者 12/10 點 3 不改）
-  'float StaticDrops(vec2 uv, float t, float frozen) { uv *= 40.; vec2 id = floor(uv); uv = fract(uv) - .5;',
-  '  vec3 n = N13(id.x * 107.45 + id.y * 3543.654); float r = mix(.3, mix(.1, .38, pow(fract(n.y * 31.7), 2.)), frozen);',
-  '  vec2 p = (n.xy - .5) * mix(.7, .9 - 1.8 * r, frozen); float d = length(uv - p);',
-  '  float a = mix(fract(n.z * 10.) * Saw(.025, fract(t + n.z)), step(.7, fract(n.z * 10.)), frozen);', // 雨停後：約 30% 的格子有一顆、都是全亮（大小只看半徑；隨機亮度會多出一堆很小的點＝像髒污斑點）
-  '  return S(r, 0., d) * a; }',
-  'void main() {',
-  '  vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0) * uScale; float t = uTime * 0.2;',
-  '  float rain = clamp(uRain, 0.0, 1.0), wet = max(uWet, rain);',
-  '  float frozen = 1.0 - S(0.0, 0.15, rain);', // 雨量很小（剛開始、快停）時水點也要先出現、最後才消失
-  '  float l0 = S(-.5, 1., max(rain, 0.35 * wet)) * 2.0, l1 = S(.25, .75, rain), l2 = S(.0, .5, rain);', // Heartfelt：先有靜止水點，雨大了才有會滑的水滴
-  '  float s = StaticDrops(uv, t, frozen) * l0 * S(0.0, 0.6, wet);',
-  '  vec2 sl = vec2(uv.x + uv.y * uSlant, uv.y);', // 斜流：只斜會滑的兩層（靜止水點不動）
-  '  vec2 m1 = DropLayer2(sl, t) * l1, m2 = DropLayer2(sl * 1.85, t) * l2;',
-  '  float c = S(.3, 1., s + m1.x + m2.x), pb = 0.0;',
-  '  for (int i = 0; i < 32; i++) { if (i >= uPushN) break; vec4 b = uPush[i]; vec2 dv = (vUv - b.xy) * vec2(uAspect, 1.0);',
-  '    pb = max(pb, S(b.z, 0.0, length(dv * vec2(1.0, 0.85))) * b.w);', // 水珠（往下流的稍微拉長）
-  '    float tp = uPushT[i]; if (tp > b.y) pb = max(pb, S(b.z * 0.3, 0.0, abs(dv.x)) * step(b.y, vUv.y) * S(tp, b.y, vUv.y) * b.w * 0.5); }', // 流過留下的水痕：上端淡
-  '  o = vec4(c, max(m1.y * l0, m2.y * l1), pb, 1.0); }',
-].join(NL);
 
 // 髒污／霧邊雜訊貼圖（G2）：logo 期間畫一次到 256×448（手機直式比例），之後只取樣，不在全解析度每個像素算雜訊。
 // R＝擋風玻璃上的指紋、灰塵、擦過的油膜：只在光源附近看得見（12/22）；G＝起霧邊緣的不規則（低頻）、B＝高頻；
@@ -80,7 +30,7 @@ export const DIRT_FS = [
   // 光圖（12/22，uPart 1，畫到 1/4 大小；COMP_FS uLight）。環境倒影：玻璃照到的是鏡頭背後的天空。每一點的方向＝鏡頭背後＋外凸弧面往外偏（uEnv 三欄＝畫面右、畫面上、鏡頭背後的世界方向，上方是 -y）；
   // 天空用等角投影（頭頂到地平線大小只差一倍，不會擠成碎條），玻璃微微的起伏（固定在玻璃上的正弦）再扭一下＝倒影滑過去邊緣會跟著晃；取兩層：雲（uEnvOff.xy 隨風飄）、樹影（uEnvOff.zw 還跟著主角走＝視差）。
   // 亮的地方＝太陽（夜裡月亮，uKey）那一帶的天空，其他方向只剩一點天光（uSkyK）：轉到別的方向就看不見。
-  // a＝玻璃上照得到太陽的地方：雲影、樹影掃過去，灰塵散射的亮霧（光暈）和鬼影圓就暗一塊亮一塊，不是一團死的漸層
+  // a＝玻璃上照得到太陽的地方：雲影、樹影掃過去，灰塵散射的亮霧（光暈）就暗一塊亮一塊，不是一團死的漸層
   // 指紋、細刮痕、灰塵：光從玻璃後面照過來的那一小圈才看得見（前向散射約 10～20°），離光源遠就是 0。光源＝太陽、月亮、城鎮的燈（uLamp：畫面位置、亮度、1／半徑²）。
   // 細刮痕：玻璃上到處都是方向亂的髮絲痕，只有垂直於光線的那幾條會閃＝繞著光源的一段段細弧；玻璃磨得多的地方（B）才有，所以光源或鏡頭一動就換一批亮
   'uint hu(uint x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }',
@@ -112,88 +62,45 @@ export const DIRT_FS = [
   '  o = vec4(clamp(0.5 * film + 0.9 * dust + 0.85 * fp, 0.0, 1.0), fbm(q * 4.0), fbm(q * 14.0 + 3.0), clamp((m.x - 0.5) * 2.1 + 0.5, 0.0, 1.0)); }',
 ].join(NL);
 
-// 全解析度合成（一次）。uDrops 水滴場（uDropsOn 0＝這一幀沒有水，不取樣）、uDropStep 水滴場一格的 uv、uScene 場景、uBlur 1/4 模糊圖、uDirt 髒污貼圖、
-// uRefract 折射強度（uv）、uHero／uAspect 同上、uCenterRefract 中央區折射保留多少、uK 整體強度（關 0／淡 0.5／標準 1）、uRain／uWet 同水滴場
-// （雨停後的靜止水點暗邊加深：使用者 12/10 想改點 2，在亮石板路也看得出）。
-// G2：uFog 起霧（邊緣，中央 0%）、uFogCol 霧色、uSun 太陽在畫面的位置（uv，通常在畫面上緣外）、uSunCol 光色、uFlare 光暈（太陽那側的亮霧）、
-// uGhost 鬼影圓（使用者 12/09 ④，沿「太陽→畫面中心」排列，中央 0%）、uDirtK 髒污底亮（正午淡髒污，使用者 ②）、uLight 光圖（環境倒影＋光源附近的髒污，uSheen 還原亮度、0＝沒有這張圖）、uPane 乾玻璃（最外圈折射）、uBokeh 夜晚散景
-// （水珠裡的亮處加亮，燈火變成一顆顆光點；中央 50%）。PLAN §5：中央角色區光暈亮霧與髒污 30%、鬼影與霧 0%。
-// G3 擦痕（PLAN §6）：uWipe 擦痕圖（uWipeOn 0＝沒有，不取樣）。擦痕值高於一點點＝霧擦開（不規則邊取髒污貼圖 G，霧從擦痕邊緣長回）、沙剩 20%（uSand＝沙天邊緣的細沙，畫法同起霧、沙色）；
-// 擦過的地方（擦痕值 > 0.3～0.6）水滴、水痕、折射都暫停；uDropLife（最後一筆後依雨量 2～5 秒 1→0，雨越大越快）依髒污貼圖 G 錯開＝新雨滴從不規則的邊一片片咬回來（R5：不再跟 14 秒的擦痕淡出走）
-// R2：uMist 霧天整片起霧（主角那一圈 22%）；指痕邊（擦痕圖變化最陡的地方）一圈較濃的霧＋被推開的小水珠；擦過的濕玻璃留一層薄水痕（微反光）；沒擦過的濕玻璃微糊（haze），擦過的路徑比周圍清楚；
-// 水滴場 B＝被推開的水珠，不受擦痕影響。
+// 全解析度合成（一次）：玻璃上的霧、光、髒污、擦痕。水珠不在這裡（odin-glass-water-gl.mjs 在合成之後只畫有水的地方）。
+// uDirt 髒污貼圖、uHero 主角 uv、uK 整體強度（關 0／淡 0.5／標準 1）；uFog 邊緣起霧、uFogCol 沙霧底色；uSun 太陽在畫面的位置、uSunCol 光色、uFlare 光暈（太陽那側的亮霧）、uDirtK 髒污底亮；
+// uLight 光圖（環境倒影＋光源附近的髒污，uSheen 還原亮度、0＝沒有這張圖）、uPane 乾玻璃（最外圈折射）。
+// R7 霧與亮度在線性光裡算（平方＝線性、開根號＝螢幕）：霧＝薄薄一層散射，直接看過去的光變少（exp(-厚度)），換成四周散過來的光（uHaze：1/8 大小先算好，HAZE_FS）；沒有光源的地方只變糊、不變灰不變亮。
+// uFilm 濕玻璃整片的薄霧、uMist 霧天整片起霧；uTrail 水滴剛滑過的路徑（那裡沒有霧，再慢慢長回來）；uGlow 光在濕玻璃與霧上往前散的光暈（uGlowOn 還原亮度、0＝沒有）。
+// G3 擦痕（PLAN §6）：uWipe 擦痕圖（uWipeOn 0＝沒有，不取樣）。擦痕值高於一點點＝霧擦開（不規則邊取髒污貼圖 G，霧從擦痕邊緣長回）、沙剩 20%（uSand＝沙天邊緣的細沙）；指痕邊一圈較濃的霧。
 export const COMP_FS = [
   '#version 300 es',
   'precision highp float; in vec2 vUv; out vec4 o;',
-  'uniform sampler2D uScene, uBlur, uDrops, uDirt, uWipe, uLight; uniform vec2 uDropStep, uHero, uSun; uniform vec3 uFogCol, uSunCol;',
-  'uniform float uRefract, uAspect, uCenterRefract, uK, uRain, uWet, uDropsOn, uFog, uFlare, uGhost, uDirtK, uSheen, uPane, uBokeh, uWipeOn, uDropLife, uSand, uMist, uRidge, uHaze;',
-  'float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }',
+  'uniform sampler2D uScene, uHaze, uDirt, uWipe, uTrail, uLight, uGlow; uniform vec2 uHero, uSun; uniform vec3 uFogCol, uSunCol;',
+  'uniform float uAspect, uK, uFog, uFilm, uFlare, uDirtK, uSheen, uPane, uWipeOn, uSand, uMist, uTrailOn, uGlowOn, uSoak, uBack, uVeil;',
   'void main() {',
-  '  vec4 dirt = texture(uDirt, vUv); float wv = 0.0, rim = 0.0, ws4 = 0.0; vec2 asp = vec2(uAspect, 1.0), q = vUv * asp, wg = vec2(0.0);',
-  '  if (uWipeOn > 0.5) { wv = texture(uWipe, vUv).r; vec2 ws = 1.0 / vec2(textureSize(uWipe, 0));', // 指痕邊：擦痕圖一格內變化很陡的地方（wg＝往擦痕裡的方向）
-  '    wg = vec2(texture(uWipe, vUv + vec2(ws.x, 0.0)).r, texture(uWipe, vUv + vec2(0.0, ws.y)).r) - wv; rim = smoothstep(0.08, 0.3, length(wg));',
-  '    ws4 = 0.25 * (texture(uWipe, vUv + 4.0 * ws).r + texture(uWipe, vUv - 4.0 * ws).r + texture(uWipe, vUv + vec2(4.0, -4.0) * ws).r + texture(uWipe, vUv + vec2(-4.0, 4.0) * ws).r); }',
-  '  float fogGone = smoothstep(0.02, 0.3, wv - 0.05 * dirt.g), dropGone = smoothstep(0.3, 0.6, wv) * smoothstep(dirt.g * 0.7, dirt.g * 0.7 + 0.3, uDropLife);',
-  // R4／R5：濕玻璃微霧／薄水痕：空間上跟柔化過的擦痕值走（寬漸層，邊緣柔和）；時間上 uHaze（最後一筆後 1.2～3.8 秒 1→0）依雜訊 B 一塊塊咬回＝邊界不規則、4 秒內和周圍分不出來
-  // （原本和水滴共用窄門檻、跟擦痕值 14 秒慢慢降＝暗底上一塊硬邊深色長條，6 秒還在）
-  '  float hazeGone = smoothstep(0.1, 0.8, 0.5 * (wv + ws4)) * smoothstep(dirt.b * 0.7, dirt.b * 0.7 + 0.3, uHaze), rainy = uMist < 0.02 && uDropsOn > 0.5 ? 1.0 : 0.0;', // rainy：雨天濕玻璃（沒有整片霧）
-  '  float bead = 0.0; if (rim > 0.0) { vec2 bp = mat2(0.8, -0.6, 0.6, 0.8) * q * 150.0, bi = floor(bp); float bs = h21(bi);', // 指痕邊的小水珠：斜的格子、位置與大小隨機（不排成一列）
-  '    bead = rim * step(0.45, bs) * smoothstep(0.12 + 0.22 * h21(bi + 3.1), 0.04, length(fract(bp) - 0.5 - 0.3 * (vec2(h21(bi + 7.7), h21(bi + 1.3)) - 0.5))); }',
+  '  vec4 dirt = texture(uDirt, vUv); float wv = 0.0, rim = 0.0; vec2 asp = vec2(uAspect, 1.0), q = vUv * asp;',
+  '  if (uWipeOn > 0.5) { wv = texture(uWipe, vUv).r; vec2 ws = 1.0 / vec2(textureSize(uWipe, 0));', // 指痕邊：擦痕圖一格內變化很陡的地方
+  '    rim = smoothstep(0.08, 0.3, length(vec2(texture(uWipe, vUv + vec2(ws.x, 0.0)).r, texture(uWipe, vUv + vec2(0.0, ws.y)).r) - wv)); }',
+  '  float fogGone = smoothstep(0.02, 0.3, wv - 0.05 * dirt.g) * smoothstep(dirt.b * 0.7, dirt.b * 0.7 + 0.3, uBack);', // uBack：雨天最後一筆後 1.2～3.8 秒 1→0，濕玻璃的水氣一塊塊咬回（4 秒內和周圍分不出來，使用者 12/17 R5）；霧天、沙天一直是 1，照擦痕圖 8～12 秒長回
   '  vec2 hv = (vUv - uHero) * asp; float edge = smoothstep(0.13, 0.30, length(hv * vec2(1.0, 1.25)));', // 0＝主角那一圈、1＝外面
-  '  float k = uK * mix(uCenterRefract, 1.0, edge), d = 0.0, dd = 0.0, ridge = 0.0, trail = 0.0; vec2 n = vec2(0.0);',
-  '  if (uDropsOn > 0.5) { vec4 c0 = texture(uDrops, vUv), xa = texture(uDrops, vUv + vec2(uDropStep.x, 0.0)), xb = texture(uDrops, vUv - vec2(uDropStep.x, 0.0)),',
-  '    ya = texture(uDrops, vUv + vec2(0.0, uDropStep.y)), yb = texture(uDrops, vUv - vec2(0.0, uDropStep.y)); float keep = 1.0 - dropGone;',
-  '    d = max(c0.r * keep, c0.b); dd = d; trail = c0.g * keep; n = vec2(xa.r - xb.r, ya.r - yb.r) * keep + vec2(xa.b - xb.b, ya.b - yb.b);',
-  // R4／R5：被推到擦痕兩側的積水（擦痕外圈）：兩層亂數格子裡的水珠，大小、位置、有沒有都隨機＝聚成大小不同的水珠、斷斷續續，不是等寬的線；
-  // 擦痕下緣多又大、上緣少又小（重力：wg 朝上＝積水在擦痕下面）；每顆是小圓頂（折射＋暗邊＋點狀高光，沿用水滴那段）；uRidge＝最後一筆後 0.8～3.5 秒淡掉
-  '    float rz = smoothstep(0.04, 0.3, ws4) * (1.0 - smoothstep(0.45, 0.85, wv)) * uRidge * max(uRain, uWet);',
-  '    if (rz > 0.001) { float gv = smoothstep(-0.6, 0.6, normalize(wg + 1e-5).y);',
-  '      for (int s = 0; s < 2; s++) { vec2 cp = q * (s == 0 ? 60.0 : 30.0) + float(s) * 17.0, ci = floor(cp); float r = mix(0.15, 0.45, h21(ci + 9.1)) * mix(0.4, 1.0, gv);',
-  '        vec2 o = fract(cp) - 0.5 - (1.0 - 2.0 * r) * (vec2(h21(ci + 2.2), h21(ci + 6.6)) - 0.5); float in1 = step(mix(0.85, 0.4, gv), h21(ci + 5.3)) * smoothstep(r, 0.7 * r, length(o)) * rz;',
-  '        ridge = max(ridge, in1); n -= o / r * in1 * 0.12; } d = max(d, ridge * 0.95); dd = max(dd, ridge * 0.7); } }',
-  '  vec2 at = vUv + n * uRefract * k; vec3 col = texture(uScene, at).rgb;',
+  '  vec3 col = texture(uScene, vUv).rgb; vec2 e2 = min(vUv, 1.0 - vUv) * asp; float ed = min(e2.x, e2.y);',
   // 乾玻璃的最外圈（12/22）：玻璃邊緣微彎，景往裡縮一點點、紅藍錯開不到 1 px
-  '  vec2 e3 = min(vUv, 1.0 - vUv) * asp; if (uPane > 0.001 && min(e3.x, e3.y) < 0.05) { float bev = smoothstep(0.05, 0.0, min(e3.x, e3.y)) * uPane * uK * edge;',
-  '    vec2 bo = (0.5 - vUv) * bev * bev * 0.014; col = vec3(texture(uScene, at + bo * 1.2).r, texture(uScene, at + bo).g, texture(uScene, at + bo * 0.8).b); }',
+  '  if (uPane > 0.001 && ed < 0.05) { float bev = smoothstep(0.05, 0.0, ed) * uPane * uK * edge;',
+  '    vec2 bo = (0.5 - vUv) * bev * bev * 0.014; col = vec3(texture(uScene, vUv + bo * 1.2).r, texture(uScene, vUv + bo).g, texture(uScene, vUv + bo * 0.8).b); }',
   '  if (wv > 0.01) { vec2 px = 1.0 / vec2(textureSize(uScene, 0)), a = vUv - 1.5 * px, b = vUv + 0.5 * px;', // 擦過的地方直接看到場景：4 個雙線性取樣＝4×4 平均，去掉原廠遮擋物網點（OccluderFade.glsl 4×4 Bayer）的格紋
   '    col = mix(col, 0.25 * (texture(uScene, a).rgb + texture(uScene, b).rgb + texture(uScene, vec2(a.x, b.y)).rgb + texture(uScene, vec2(b.x, a.y)).rgb), smoothstep(0.01, 0.2, wv) * min(1.0, uK * 2.0)); }',
-  '  float film = uDropsOn * hazeGone * max(uRain, uWet) * uK;', // 擦過的濕玻璃：一層很淡的薄水痕
-  '  col += vec3(0.85, 0.92, 1.0) * (0.006 + 0.014 * dirt.g) * film;',
-  '  float haze = uDropsOn * max(uRain, uWet) * uK * (1.0 - hazeGone) * mix(0.5, 1.0, edge) * 0.7;', // 濕玻璃微霧：沒擦過的地方微糊，擦過的路徑比周圍清楚
-  '  if (haze > 0.001) col = mix(col, texture(uBlur, vUv).rgb * 1.05 + 0.06, haze);',
-  // 起霧：邊緣厚、中間沒有；不規則的邊（貼圖 G）；水痕經過的地方擦開（Heartfelt）
-  '  if (uFog + uSand + uMist > 0.001) { vec2 e2 = min(vUv, 1.0 - vUv) * asp; float ed = min(e2.x, e2.y);',
-  '    float fogW = mix(fogGone, hazeGone, rainy);', // R5：雨天濕玻璃自帶的邊緣霧跟微霧一起 4 秒內咬回；霧天、沙天、乾玻璃照寫字的 8～12 秒
-  '    float fogM = (uFog * (1.0 - fogW) + uSand * (1.0 - 0.8 * fogGone)) * uK * smoothstep(0.20 + 0.06 * dirt.g, 0.0, ed) * (1.0 - smoothstep(0.0, 0.4, trail) * 0.85) * edge;',
-  '    float mist = uMist * uK * mix(0.22, 1.0, edge) * (0.85 + 0.3 * dirt.g) * (1.0 - fogGone);', // 整片起霧（R2 ①）；擦痕邊一圈較濃（R2 ②）
-  '    fogM = fogM + mist * (1.0 - fogM) + rim * (1.0 - fogW) * (uFog + uMist) * uK * 0.45 * (1.0 - rainy);',
-  '    vec3 bl = texture(uBlur, vUv + n * uRefract * k).rgb, hc = mix(uFogCol, vec3(0.8, 0.68, 0.5) * (uFogCol.r + uFogCol.g + uFogCol.b) / 2.54, uSand / (uFog + uSand + uMist));',
-  '    col = mix(col, mix(bl, hc, 0.38) + (dirt.g - 0.5) * 0.05, clamp(fogM, 0.0, 0.92)); }',
-  // 指痕邊被推開的小水珠（霧或水上才有）：暗一點、透一點亮
-  '  float wetGlass = clamp(uFog + uMist + uSand + max(uRain, uWet), 0.0, 1.0) * uK; col = mix(col, col * 0.6 + vec3(0.22), bead * wetGlass * 0.85 * (1.0 - rainy));',
-  // 水滴：小透鏡（模糊、反向）＋暗邊＋亮點；夜裡亮處在水珠裡變成散景；雨停後的靜止水點暗邊加深（想改點 2）
-  '  if (uDropsOn > 0.5) {',
-  '    float still = uWet * (1.0 - smoothstep(0.0, 0.15, uRain));',
-  '    float inDrop = smoothstep(0.15, 0.55, d) * uK;',
-  '    vec3 lens = texture(uBlur, vUv - n * uRefract * 2.5 * k).rgb;',
-  '    float hl = max(max(lens.r, max(lens.g, lens.b)) - 0.45, 0.0); lens += lens * hl * uBokeh * 5.0 * mix(0.5, 1.0, edge);',
-  '    col = mix(col, lens * 1.04, inDrop * 0.6);',
-  '    float rim = smoothstep(0.05, 0.3, dd) - smoothstep(0.3, 0.75, dd); col *= 1.0 - (0.18 + 0.32 * still) * rim * uK;', // RainEffect 的暗邊（雨後靜止水點加深：想改點 2；使用者 12/10 從 0.68 收回到 0.5）
-  '    vec3 nn = normalize(vec3(-n * 6.0, 1.0)); float spec = pow(max(dot(nn, normalize(vec3(normalize(uSun - vUv), 1.2))), 0.0), 24.0);',
-  '    col += mix(vec3(1.0), uSunCol, 0.6) * spec * inDrop * (0.35 + 0.25 * uFlare); }', // 亮點
-  // 光暈：太陽那側的亮霧（隨距離衰減）＋髒污只在被照到時看得見（Chapman）＋鬼影圓（中央 0%）＋環境倒影（正午也有）
+  // 沙天邊緣積的細沙（擦過剩 20%）
+  '  if (uSand > 0.001) { float sandM = uSand * (1.0 - 0.8 * fogGone) * uK * smoothstep(0.20 + 0.06 * dirt.g, 0.0, ed) * edge; col = mix(col, mix(col, vec3(0.8, 0.68, 0.5) * (uFogCol.r + uFogCol.g + uFogCol.b) / 2.54, 0.38) + (dirt.g - 0.5) * 0.05, clamp(sandM, 0.0, 0.92)); }',
+  // 玻璃上的水氣（R7）：邊緣厚、中間薄、不規則（貼圖 G、B）；擦過、水滴剛滑過的地方清楚
+  '  if (uFog + uFilm + uMist + uGlowOn > 0.001) { float path = uTrailOn > 0.5 ? smoothstep(0.1, 0.75, texture(uTrail, vUv).r) : 0.0, dry = 1.0 - max(fogGone, path);',
+  '    float tau = (uFog * 4.0 * smoothstep(0.17 + 0.10 * dirt.g, 0.0, ed) * (0.7 + 0.6 * dirt.b) * edge + (uFilm + uMist * 0.95 * mix(0.25, 1.0, edge)) * (0.6 + 0.8 * dirt.g)) * dry * uK + rim * (1.0 - fogGone) * (uFog + uMist) * uK * 0.6;',
+  '    vec3 lin = col * col; float t1 = exp(-tau); lin = lin * t1 + texture(uHaze, vUv).rgb * (1.0 - t1);',
+  // 太陽在前面：玻璃上那層水氣把光往前散開。散掉的光從直接看過去的景裡扣（uVeil），再加上散過來的＝太陽旁邊染上它的顏色，不是整片加白
+  '    if (uGlowOn > 0.0) { float m = (0.72 + 0.5 * dirt.g) * (1.0 - 0.6 * max(fogGone, path)) * mix(0.3, 1.0, edge) * uK; lin = 1.0 - (1.0 - min(lin, 1.0) * exp(-uVeil * m)) * exp(-texture(uGlow, vUv).rgb * uGlowOn * m); }',
+  '    col = sqrt(lin) + vec3(0.85, 0.92, 1.0) * (0.006 + 0.014 * dirt.g) * uSoak * smoothstep(0.1, 0.8, wv) * uK; }', // uSoak：擦過的濕玻璃留一層很淡的薄水痕（使用者 12/17 R2 ③）
+  // 光暈：太陽那側的亮霧（隨距離衰減）＋髒污只在被照到時看得見（Chapman）＋環境倒影（正午也有）
   '  vec3 add = vec3(0.0); vec2 sq = uSun * asp; float sd = length(q - sq), sunlit = 1.0;',
   // 乾玻璃的光（12/22，取代寫死的斜帶）：uLight＝DIRT_FS 第二種用法畫的 1/4 光圖：rgb＝環境倒影＋光源附近的指紋刮痕（uSheen 還原亮度）、a＝玻璃上照得到太陽的地方。
   // 濕玻璃沒有這張圖（uSheen 0，讓給水珠）：光暈照舊，太陽附近的灰塵直接算
   '  if (uSheen > 0.0) { vec4 L = texture(uLight, vUv); sunlit = L.a; add = L.rgb * uSheen * edge; }',
   '  else if (uFlare > 0.0) { float sf = max(0.0, 1.0 - sd * sd * 3.2); add = uSunCol * sf * sf * sf * (uFlare + uDirtK * 5.0) * dirt.r * 0.42; }',
-  '  if (uFlare > 0.001) { add += uSunCol * exp(-sd * 2.2) * uFlare * 0.55 * sunlit;',
-  '    vec2 ax = 0.5 * asp - sq; vec3 g = vec3(0.0);',
-  '    float fs[5] = float[5](0.45, 0.8, 1.15, 1.45, 1.9); float rs[5] = float[5](0.035, 0.09, 0.025, 0.15, 0.06);',
-  '    vec3 cs[5] = vec3[5](vec3(1.0, 0.75, 0.45), vec3(0.55, 0.85, 1.0), vec3(1.0, 0.55, 0.75), vec3(0.65, 1.0, 0.7), vec3(0.85, 0.7, 1.0));',
-  '    for (int i = 0; i < 5; i++) { vec2 gv = q - (sq + ax * fs[i]); float r = rs[i], g2 = dot(gv, gv); if (g2 < r * r * 1.09) { float gd = sqrt(g2);', // 圓外（1.04 倍半徑以外兩項都是 0）不算
-  '      g += cs[i] * (smoothstep(r, r * 0.7, gd) * 0.55 + smoothstep(r * 0.12, 0.0, abs(gd - r * 0.92)) * 0.6); } }',
-  '    add += g * uGhost * 0.3 * edge * mix(0.3, 1.0, sunlit); }', // 使用者 12/10：預設鏡頭下晨昏鬼影圓要明顯（0.22→0.3）
+  '  if (uFlare > 0.001) add += uSunCol * exp(-sd * 2.2) * uFlare * 0.55 * sunlit;',
   '  col += add * (1.0 - 0.5 * clamp(col, 0.0, 1.0)) * uK * mix(0.3, 1.0, edge);', // 亮的地面上反光本來就看不清楚：亮處加得少
   '  o = vec4(min(col, vec3(1.0)), 1.0); }',
 ].join(NL);

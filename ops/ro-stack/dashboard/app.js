@@ -1362,12 +1362,12 @@ function loadOdinRblStage() {
         lobbyOwns: map => musicImmersive || Object.hasOwn(userMapPlaylists, map) }, // hub-bgm: the user's lists (and 沉浸模式's, tw-bgm) stay the lobby's while the eye is open
       // R3: each piece the tree lacks (a layer Legacy skips, a map shown as 地圖準備中), once, on the page's render-health channel (as the eye's FX faults were).
       diagnose: (kind, file) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_rbl_missing_${kind}`, 1, 'count', { detail: String(file).slice(0, 160) }),
-      enhance: () => gfxSetting(audioPrefs.gfxEnhance), glassStrength: () => audioPrefs.glassStrength, glassCovered: lobby.sceneryCovered, onGfxLevel: level => { gfxStepped = level > 1; syncGfxControls(); }, // 畫面增強／擋風玻璃: the stage reads them each frame (odin-gfx.mjs, odin-glass.mjs)
+      enhance: () => gfxSetting(audioPrefs.gfxEnhance), glassStrength: () => audioPrefs.glassStrength, glassCovered: lobby.sceneryCovered, onGfxLevel: level => { gfxStepped = level; syncGfxControls(); }, // 畫面增強／擋風玻璃: the stage reads them each frame (odin-gfx.mjs, odin-glass.mjs)
       // G8L-211 resume-freeze: a new WebGL context after iOS took the old one (odin-rbl-context.mjs) wants a fresh base; no context at all reloads the page
       rebase: () => odinSightLink?.rebase?.(), onDead: () => location.reload(),
       onLoading: on => { odinMapLoading = on; odinExplore?.mapLoading(on); } }))))
     .catch(error => { console.warn('Odin Legacy stage unavailable', error); return null; })
-    .then(stage => { if (!stage) odinRblLoad = null; return stage; }));
+    .then(stage => { if (!stage) odinRblLoad = null; else if (/[?&]fxprobe=1(&|$)/.test(location.search)) void import('./odin-fxprobe.mjs').then(m => stage.probe(m.installFxProbe)); return stage; })); // fxprobe: 手機一鍵實測, only when the address asks for it
 }
 // R1c (使用者 12/06): an eye remembered open has Legacy build the character's map as soon as it is known, behind the logo when there is one, the way the
 // bridge-hold film does (stage prime: Legacy loads behind its loading picture, Renderer/MapRenderer.js:193-232, :630-650); the base that follows enters it
@@ -5170,6 +5170,7 @@ $('#characterForm').onsubmit = async (event) => {
 // the creation page returns here. 刪除角色 is the roadmap VOLUNTARY_RELEASE: the
 // character stays in the world as a FREE_AGENT and the player loses control.
 let characterReleaseUsed = false;
+const CHARACTER_RELEASE_PAUSED = true; // 使用者 12/23：刪角後新角色進不了遊戲（審查 S-1），修好前關閉；伺服器也擋
 let accountCredentials = { password: true, google: false, discord: false };
 let characterAutonomyEligible = false;
 function setCharacterSelectState(state) {
@@ -5182,9 +5183,9 @@ function setCharacterSelectState(state) {
   $('#selectEnter').hidden = empty;
   $('#selectEnter').disabled = empty;
   // Each account may release a character once in its lifetime (anti-reroll).
-  $('#selectRelease').disabled = characterReleaseUsed;
-  $('#selectRelease').textContent = characterReleaseUsed ? '刪除已使用' : '刪除角色';
-  $('#selectRelease').title = characterReleaseUsed ? '每個帳號只能刪除角色一次' : '';
+  $('#selectRelease').disabled = CHARACTER_RELEASE_PAUSED || characterReleaseUsed;
+  $('#selectRelease').textContent = characterReleaseUsed ? '刪除已使用' : CHARACTER_RELEASE_PAUSED ? '刪除暫停' : '刪除角色';
+  $('#selectRelease').title = characterReleaseUsed ? '每個帳號只能刪除角色一次' : CHARACTER_RELEASE_PAUSED ? '刪除角色暫停開放，修好後恢復' : '';
 }
 function showEmptyCharacterSelect(notice = '') {
   setAuthLoading(false);
@@ -5231,7 +5232,7 @@ function closeCharacterRelease() {
   $('#selectRelease').focus({ preventScroll: true });
 }
 function openCharacterRelease() {
-  if ($('#characterSelectForm').dataset.state !== 'ready' || characterReleaseUsed) return;
+  if ($('#characterSelectForm').dataset.state !== 'ready' || characterReleaseUsed || CHARACTER_RELEASE_PAUSED) return;
   const usesPassword = Boolean(accountCredentials.password);
   const eligible = characterAutonomyEligible;
   $('#characterReleaseName').textContent = $('#selectCharacterName').textContent;
