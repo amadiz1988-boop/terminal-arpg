@@ -300,7 +300,7 @@ const SOURCES = { ...GLSL, ...AURA_GLSL }, PROGRAMS = { aura: ['AURA_VS', 'AURA_
 
 // env：gl、PostProcess（Legacy）；size() 畫布的 { w, h, left, top }（css px）；hero() 主角在畫面的 { x, y, w, h }（css px，h 是人物高）或 null；heroHide(on)、heroDraw(gl) 單獨畫主角；mobs() [{ id, x, y }]；
 // hud() 要一起被切的介面根元件；freeze(fn) 把 Legacy 的場景回呼換成 fn、回傳還原（換不了回 null）；assets { nebulae: NEBULAE 每張加上 url, words、digits：招式名稱與中文數字的字圖位址 }；onCast({ tempo, word }) 出招了、該送指令（word 有沒有演招式名稱；tempo 'std'｜'slow'｜'short' 要一起送，伺服器才知道何時合上；被拒絕就呼叫 refuse()）；onHit(targets, line) → 這一刀的傷害資料（形狀見 odin-strike-numbers.mjs；null＝沒有＝不演數字；undefined 或沒給＝還在路上，之後呼叫 result(data)，正式版走這條）；onPlay() 數字排好了；onTouch() 手指開始劃；onEnd() 這一刀收掉了（演完、取消、換圖、出錯都會叫）；asleep() 神力是 0 時每幀叫一次；onNumber(q, 0～1) 每跳一個數字叫一次（q.last 是那隻的最後一段、q.dead 伺服器說牠死了）；mobs() 的 tw＝天翼怪；sound(name, 這一拍幾毫秒；'drum'、'digit' 時是第幾個字，'breath' 時是第幾口)；duck(k) 音樂壓低 0～1（劃漸悶、靜起全無、癒合淡回）；tempo() 指定 std｜slow｜short（不給＝每一刀都是 std）；danger() 角色有危險就提早合上；side() 主畫面現在不是主角那一幕（離場空拍、漫畫分格）：小跳先記著、不能出招；hidden() 現在該收起來（用服務、開視窗、空拍機…）；crowd() 打得到的一般怪有幾隻（沒給就數畫面上的）；ready(on) 可以斬了／不行了；spare() 這一幀後製借過、已經用完的全畫面貼圖（沒有後製在跑＝null）；postSize() 後製緩衝的 [寬, 高]；preload()／unload() 音效的載入與釋放（回傳的 Promise 完成＝全部載好）；reduced()；quality() 'std'|'eco'；
-// mount() 就緒提示掛在哪個元件；glow() 奧丁之眼的發光小圖工廠（roOdinEyeGlow）；tilt() 裝置傾斜 [x, y] −1～1；bloom() 總傷害背後的星雲多奔放 0～1（樣片用，不給＝BLOOM.wild）。
+// mount() 就緒提示掛在哪個元件；glow() 奧丁之眼的發光小圖工廠（roOdinEyeGlow）；tilt() 裝置傾斜 [x, y] −1～1。
 export function installStrike(env) {
   const { gl, PostProcess, doc = globalThis.document, now = () => performance.now() } = env, view = doc.defaultView, hud = hudPainter(doc), prog = {}, recent = [], deal = nebulaBag(env.assets?.nebulae ?? [], rng(view.crypto?.getRandomValues?.(new Uint32Array(1))[0] ?? Date.now()));
   let quads = null, most = 0; // 數字的頂點暫存（用到才建）；同時最多幾個數字
@@ -441,10 +441,10 @@ export function installStrike(env) {
     for (const pass of [1, 2]) for (let i = 0; i < S.text.length; i++) { const p = totalPose(S.text, i, S.reduced ? 1e4 : sumMs(ms), L); if (!p) continue; shade(prog.ink, { uRes: [L.W, L.H], uT: L.t, uFill: [0, 0, 0, 0], uSheet: [DIGIT_SHEET.cell, DIGIT_SHEET.w, DIGIT_SHEET.h, DIGIT_SHEET.out], uCell: [p.g % 4 * DIGIT_SHEET.cell, Math.floor(p.g / 4) * DIGIT_SHEET.cell], uBody: [p.bx, p.by], uPose: [p.x, p.y, p.k, p.k], uRot: p.a, uHot: p.hot, uGlow: p.alpha, uPass: pass, uInv: 0, uSoft: p.soft, uWipe: out > 0 ? [out, at - wide, 1 / (wide * 2), 0] : [0, 0, 0, 0], uUnit: L.S * UNIT, uTex: { unit: 0, tex: R.digits } }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
   }
   function bloom(ms, wipe) { // 字背後的星雲（odin-strike-total.mjs）：這一刀的那一張，已經在顯示卡裡
-    const L = S.L, seed = (S.seed >>> 8) % 1000 / 1000, b = bloomAt(S.text, sumMs(ms), L, S.puffs ??= bloomPuffs(rng(S.seed ^ 0x2545f491)), { wild: call(env.bloom), still: S.reduced || std() > 0 });
+    const L = S.L, seed = (S.seed >>> 8) % 1000 / 1000, b = bloomAt(S.text, sumMs(ms), L, S.puffs ??= bloomPuffs(rng(S.seed ^ 0x2545f491)), S.reduced || std() > 0);
     if (b.dust > 0.004) { shade(prog.dust, { uRes: [L.W, L.H], uAt: b.dustAt, uGo: [b.dustIn, b.dust, seed, L.S], uTone: R.tone }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, BLOOM.dust); }
     if (b.k <= 0.004) return; const r = 0.001015 / L.S, a = seed * TAU, c = Math.cos(a) * r, s = Math.sin(a) * r;
-    shade(prog.bloom, { uRes: [L.W, L.H], uT: L.t, uNeb: { unit: 1, tex: R.neb }, uNebM: { m2: [c, s, -s, c] }, uNebO: R.thumb.core, uAt: b.at, uGo: [b.open, b.age, b.k, seed], uPuff: { v4: b.puffs }, uWipe: wipe, uUnit: L.S, uWild: b.wild }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    shade(prog.bloom, { uRes: [L.W, L.H], uT: L.t, uNeb: { unit: 1, tex: R.neb }, uNebM: { m2: [c, s, -s, c] }, uNebO: R.thumb.core, uAt: b.at, uGo: [b.open, b.age, b.k, seed], uPuff: { v4: b.puffs }, uWipe: wipe, uUnit: L.S }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
   function person({ z = 1, x = 0, y = 0, neg = 0, inv = 0, k = 1 } = {}) { // 主角那一小張
     if (!R.hero) return; const { W, H } = S.L, [bx, by, w, h] = R.hero.box; shade(prog.sprite, { uRes: [W, H], uBox: [W / 2 + (bx - W / 2) * z + x, H / 2 + (by - H / 2) * z + y, w * z, h * z], uFlip: 1, uNeg: neg, uInv: inv, uK: k, uTex: { unit: 0, tex: R.hero.tex } }); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -550,7 +550,7 @@ export function installStrike(env) {
   let wounded = 0; // 負片連續出錯三次就不再跳（照樣可以出招）
   function guard(fn) { try { fn(); } catch (error) { console.error('[odin-strike]', error); wounded++; cancel(); restore(); } } // 特效自己出事：收掉、介面還原，遊戲照跑
   const beats = f => { if (f.word >= 0) WORD.at.forEach((at, i) => { if (f.word >= at + WORD.lag[i] && !S.said[`drum${i}`]) { S.said[`drum${i}`] = true; call(env.sound, 'drum', i); call(env.vibrate, 16); } }); if (f.beat === 'cut') say('cut'); else if (f.beat === 'shatter') { say('shatter'); if (f.rush) { say('second'); if (!S.shook) { S.shook = true; call(env.vibrate, [14, 40, 22]); } } } else if (f.beat === 'join') say('join'); else if (f.beat === 'sum' && S.text) sums(); else if (f.beat === 'heal') say('heal'); };
-  function sums() { // 每落一個字一聲輕鼓，「萬」＝重鼓＋阿修羅命中＋短震動
+  function sums() { // 每落一個字一聲輕鼓，最後一個字＝重鼓＋岩漿噴發＋短震動
     const n = S.text.length, t = sumMs(now() - S.t0); for (let i = 0; i < n - 1; i++) if (t >= landAt(i, n) && !S.said[`digit${i}`]) { S.said[`digit${i}`] = true; call(env.sound, 'digit', i); } if (t >= landAt(n - 1, n) && !S.said.total) { say('total'); call(env.vibrate, [30, 30, 60]); }
   }
 
