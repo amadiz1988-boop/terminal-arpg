@@ -83,7 +83,7 @@ function composerGl() {
 async function composer(code, uploads) { // 原廠整支照跑：begin → capture（每一層）→ end
   const gl = composerGl(), drawn = [], S = globalThis.__g8lSprite = { gl, is2D: false, size: [0, 0], offset: [0, 0], color: [1, 1, 1, 1], angle: 0, image: { size: [0, 0] }, renderCanvas: () => false, render() { drawn.push({ ...gl.live.get(S.image.texture), tex: S.image.texture, at: [...S.offset], size: [...S.size] }); } }; S.color.set = v => { for (let i = 0; i < 4; i++) S.color[i] = v[i]; };
   globalThis.__g8lDoc = { createElement: () => new Layered() }; globalThis.__g8lUploads = uploads;
-  const body = code.replace(/^import .*$/gm, ''), { default: EntityComposer } = await import(`data:text/javascript;base64,${Buffer.from(`const SpriteRenderer = globalThis.__g8lSprite, SpriteBatch = { active: false }, GraphicsSettings = {}, document = globalThis.__g8lDoc, MAX_COLORS_PER_PALETTE = 4, { keepStack: g8lKeepStack, keptStack: g8lKeptStack, readsBack: g8lReadsBack, stackLayers: g8lStackLayers } = globalThis.__g8lUploads ?? {};\n${FRAME_CANVAS}\n${body}\n// ${seq++}`).toString('base64')}`);
+  const body = code.replace(/^import .*$/gm, ''), { default: EntityComposer } = await import(`data:text/javascript;base64,${Buffer.from(`const SpriteRenderer = globalThis.__g8lSprite, SpriteBatch = { active: false }, GraphicsSettings = {}, document = globalThis.__g8lDoc, MAX_COLORS_PER_PALETTE = 4, { keepStack: g8lKeepStack, keptStack: g8lKeptStack, readsBack: g8lReadsBack, stackLayers: g8lStackLayers, TURNS: g8lTurns } = globalThis.__g8lUploads ?? {};\n${FRAME_CANVAS}\n${body}\n// ${seq++}`).toString('base64')}`);
   const paint = (who, layers) => { EntityComposer.begin(who); for (const l of layers) { Object.assign(S, { angle: l.angle ?? 0 }); S.size[0] = l.w; S.size[1] = l.h; S.color.set(l.color ?? [1, 1, 1, 1]); EntityComposer.capture(who, l.frame, l.palette, [l.x, l.y]); } EntityComposer.end(); return drawn.at(-1); };
   return { paint, gl, EntityComposer };
 }
@@ -113,7 +113,7 @@ async function stackRules(code = UPLOADS, stack = STACK) {
   assert.equal(now.gl.canvas, 0, '不再把畫布直接當貼圖上傳');
   { const who = {}, c = now.gl.plain; now.paint(who, [body]); now.paint(who, [body]); assert.equal(now.gl.plain, c + 1, '沒換就不重傳（原廠本來就這樣）'); }
   // 換動作時兩張輪流：這一格開頭人物影子已經用過上一格那張（odin-actor-shadow.mjs paint），改同一張會把 iPhone 正在畫的那一趟切斷
-  { const who = {}, had = now.gl.live.size, tex = [0, 1, 2, 3, 4].map(k => now.paint(who, [{ ...body, x: k }]).tex); assert.ok(tex.every((t, k) => !k || t !== tex[k - 1]), '不改上一格畫過的那張'); assert.equal(new Set(tex).size, 2, '一個人兩張輪流'); assert.equal(now.paint(who, [{ ...body, x: 4 }]).tex, tex[4], '沒換動作就還是同一張');
+  { const who = {}, had = now.gl.live.size, tex = [0, 1, 2, 3, 4].map(k => now.paint(who, [{ ...body, x: k }]).tex); assert.ok(tex.every((t, k) => !k || t !== tex[k - 1]), '不改上一格畫過的那張'); assert.equal(new Set(tex).size, 2, '一個人兩張輪流'); assert.equal(now.paint(who, [{ ...body, x: 4 }]).tex, tex[4], '沒換動作就還是同一張'); uploads.TURNS.on = false; assert.deepEqual([5, 6].map(k => now.paint(who, [{ ...body, x: k }]).tex), [tex[4], tex[4]], '手機一鍵量關掉時：照原廠改同一張'); uploads.TURNS.on = true; assert.notEqual(now.paint(who, [{ ...body, x: 7 }]).tex, tex[4]);
     assert.equal(now.gl.live.size, had + 2); now.EntityComposer.remove(who); assert.equal(now.gl.live.size, had, '離開時兩張一起放掉'); now.paint(who, [body]); assert.equal(now.gl.live.size, had + 1, '只站著的人一張就夠'); now.EntityComposer.remove(who); assert.equal(now.gl.live.size, had); }
   { const pal = palette(), f = indexed(20, 20), a = now.paint({}, [layer(f, pal, 0, 0)]).px, b = now.paint({}, [layer(f, P[1], 0, 0)]).px; assert.ok(!a.equals(b), '換調色盤顏色就換'); same([layer(f, pal, 0, 0)], '再換回來'); }
 }
@@ -142,7 +142,7 @@ const MUTANTS = [
 ];
 test('改壞的都要紅', async () => {
   const survived = [];
-  for (const [name, from, to] of [['改這格畫過的那張', 'if (gl) [entry.texture, entry.g8lOther] = [entry.g8lOther ?? gl.createTexture(), entry.texture];', ''], ['每次都建新的', 'entry.g8lOther ?? gl.createTexture()', 'gl.createTexture()'], ['另一張沒放掉', 'if (entry.g8lOther) ctx.deleteTexture(entry.g8lOther);', '']]) try { await stackRules(UPLOADS, swap(STACK, from, to)); survived.push(name); } catch (error) { if (!(error instanceof assert.AssertionError)) survived.push(`${name}（${error.message}）`); }
+  for (const [name, from, to] of [['改這格畫過的那張', 'if (gl && g8lTurns.on) [entry.texture, entry.g8lOther] = [entry.g8lOther ?? gl.createTexture(), entry.texture];', ''], ['每次都建新的', 'entry.g8lOther ?? gl.createTexture()', 'gl.createTexture()'], ['另一張沒放掉', 'if (entry.g8lOther) ctx.deleteTexture(entry.g8lOther);', '']]) try { await stackRules(UPLOADS, swap(STACK, from, to)); survived.push(name); } catch (error) { if (!(error instanceof assert.AssertionError)) survived.push(`${name}（${error.message}）`); }
   for (const [name, from, to] of MUTANTS) { const code = swap(UPLOADS, from, to); try { await numberRules(code); await numberRules(code, true); await stackRules(code); await chromeRules(code); survived.push(name); } catch (error) { if (!(error instanceof assert.AssertionError || error instanceof TypeError || error instanceof RangeError)) survived.push(`${name}（${error.message}）`); } }
   console.log(`sprite-uploads 改壞 ${MUTANTS.length + 3}，沒抓到 ${survived.length}`); assert.deepEqual(survived, []);
 });
