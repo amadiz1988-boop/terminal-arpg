@@ -445,7 +445,8 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     // 地面高度每格只查一次（世界樹 72 萬頂點逐點查要 200 ms／4 倍降速，R6 外網量到）：取格子中心高度，擺動量 0.25 格一階，差異看不出
     const W = Altitude.width, H = Altitude.height, grid = new Float32Array(W * H).fill(NaN);
     const ground = (x, z) => { const cx = Math.min(W - 1, Math.max(0, Math.floor(x))), cz = Math.min(H - 1, Math.max(0, Math.floor(z))), k = cz * W + cx; let g = grid[k]; if (g !== g) g = grid[k] = -Altitude.getCellHeight(cx, cz); return g; };
-    try { built = vertexTable(modelsData.buffer, modelsData.infos, scene, ground); } catch { modelsData = null; return; }
+    // 去重後的點（odin-rbl-worker-loads.mjs sharedVertices）：gl_VertexID＝編號＝第幾個留下的點
+    try { built = vertexTable(modelsData.vertices, modelsData.infos.map(i => ({ filename: i.filename, vertOffset: i.keptFrom, vertCount: i.kept })), scene, ground); } catch { modelsData = null; return; }
     modelsData = null;
     const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, built.width, built.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, built.data);
@@ -458,7 +459,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   }
   if (Models?.init) {
     const modelsInit = Models.init;
-    Models.init = function (...args) { const data = args[1], r = modelsInit.apply(this, args); dropVtx(); modelsData = data; buildVtx(); rain.onModels(data); return r; }; // 雨 R2：頭上最高面（屋頂、樹冠）
+    Models.init = function (...args) { const data = args[1], r = modelsInit.apply(this, args); dropVtx(); modelsData = { vertices: data.vertices, infos: data.infos }; data.vertices = null; buildVtx(); rain.onModels(data); return r; }; // 雨 R2：頭上最高面（屋頂、樹冠）
   }
   // 4) 每幀：Ground.render 是每幀第一個畫的東西
   const shadowP = WebGL.createShaderProgram.call(WebGL, gl, SHADOW_VS, SHADOW_FS);
