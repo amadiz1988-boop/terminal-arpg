@@ -553,9 +553,9 @@ export function installStrike(env) {
     if (from) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from); for (const x of [0, mask.w]) gl.blitFramebuffer(x0, low, x0 + w, low + t, x, 0, x + w, t, gl.DEPTH_BUFFER_BIT, gl.NEAREST); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, from); gl.viewport(0, 0, W, H); masked = { box: [x0 / kx, y0 / ky, w / kx, t / ky], span: [w / mask.w / 2, t / mask.h], at: [x0, low, w, t, W, H] };
   }
-  function maskHero() {
+  function maskHero(neg) { // neg 這一格有負片：前面的怪、身上的星雲也要；四種手勢沒有負片，只要主角的輪廓
     if (!masked) return; const [x0, low, w, t, W, H] = masked.at, from = gl.getParameter(gl.FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.FRAMEBUFFER, mask.fb); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.enable(gl.SCISSOR_TEST);
-    for (const [part, x] of [['mask', 0], ['cloud', mask.w]]) { gl.scissor(x, 0, w, t); gl.viewport(x - x0, -low, W, H); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); call(env.heroDraw, gl, part); }
+    for (const [part, x] of neg ? [['mask', 0], ['cloud', mask.w]] : [['hero', 0]]) { gl.scissor(x, 0, w, t); gl.viewport(x - x0, -low, W, H); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); call(env.heroDraw, gl, part); }
     gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, from); gl.viewport(0, 0, W, H); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   }
   // 這一格有沒有負片。場景畫到「還沒畫任何人」時接線端先叫 keep()：有負片才留深度；沒叫（或沒留到）就在後製前才留
@@ -638,7 +638,7 @@ export function installStrike(env) {
   // 掛點：Legacy 每幀 PostProcess.prepare（MapRenderer.js:312 場景開始）與 render（:427 最後一步）前後；不登記成後製模組（多一個效果就多一張全畫面緩衝，odin-rbl-post-lazy.mjs）。
   const { prepare, render, clean } = PostProcess; // oxlint-disable-line typescript/unbound-method -- 存著原本的，用 .apply(this) 呼叫
   PostProcess.prepare = function (...a) { main = true; before(); return prepare.apply(this, a); };
-  PostProcess.render = function (...a) { main = false; const early = ahead !== undefined, c = early ? ahead : beatNow(); ahead = undefined; if (c || noting()) guard(() => { if (!early) room(); maskHero(); }); const r = render.apply(this, a); after(c); return r; };
+  PostProcess.render = function (...a) { main = false; const early = ahead !== undefined, c = early ? ahead : beatNow(); ahead = undefined; if (c || noting()) guard(() => { if (!early) room(); maskHero(c); }); const r = render.apply(this, a); after(c); return r; };
   PostProcess.clean = function (...a) { cancel(); return clean.apply(this, a); }; // 換圖
 
   // 身上的星雲（odin-strike-aura.mjs）：什麼時候畫、畫在場景的哪一層由接線端決定（odin-strike-stage.mjs）；負片的遮罩與定格時的主角那一張也一起畫，所以跟主角一樣一直是彩色

@@ -160,7 +160,8 @@ test('同一頁連著試：手勢、收起來、伺服器拒絕、沉浸模式�
       }), own), kinds = list => [...new Set(list)].sort();
       const both = async own => { s.power({ n: 64, full: 80 }); await s.until('神力沒滿：沒有環', async () => (await s.diag()).ready.level < 1); const seen = watch(own); await wait(900); s.power({ n: 80, full: 80 }); return seen; };
       const r = await both(null), at = r.neg.indexOf('｜'); assert.deepEqual(kinds(r.calm), ['主角', '別人＋影', '｜'], `平常：只有主角不畫影子，也不留深度 ${r.calm}`); assert.equal(r.neg[0], '深度', `負片：還沒畫任何人就先留深度 ${r.neg}`); assert.deepEqual(kinds(r.neg.slice(0, at)), ['主角', '別人＋影', '深度']); assert.deepEqual(kinds(r.neg.slice(at + 1)), ['主角', '別人'], '遮罩裡誰的影子都不畫'); assert.deepEqual(r.kept, [false, false], '畫完還原：照大家的');
-      assert.deepEqual((await both(false)).kept, [true, false], '自己設過「要畫」：還是要畫'); assert.deepEqual((await both(true)).kept, [true, true], '自己設過「不畫」：不動它'); assert.deepEqual(s.errors, []);
+      assert.deepEqual((await both(false)).kept, [true, false], '自己設過「要畫」：還是要畫'); assert.deepEqual((await both(true)).kept, [true, true], '自己設過「不畫」：不動它');
+      await s.evaluate(() => { Object.assign(window.__strike.style(), { gesture: 'spin', look: 'forge' }); }); const g = await both(null); assert.deepEqual(kinds(g.neg.slice(g.neg.indexOf('｜') + 1)), ['主角'], `轉盤等四種沒有負片：遮罩只畫主角，不把怪再畫一次 ${g.neg}`); await s.evaluate(() => { window.__strike.style().gesture = 'ring'; }); assert.deepEqual(s.errors, []);
     });
     await t.test('斷界自己的分級問得到畫質平衡器：第 1 級以內＝不吃力、可以回來；第 2 級以上＝還在吃力（使用者：畫質一定要回到選的等級）', async () => {
       await s.ready();
