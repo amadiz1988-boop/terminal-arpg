@@ -271,6 +271,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     ground: (x, y) => safe(() => Altitude.getCellHeight(x, y), 0),
     walkable: (x, y) => Boolean(Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE),
     size: () => [Altitude.width || 400, Altitude.height || 400],
+    steady: () => reel.steady(), // 諸神黃昏斷界的圈正在縮：不換鏡、不離場（看不到主角、出事回主機照樣切）
     aspect: () => Renderer.width / Math.max(1, Renderer.height),
     reduced: reducedMotion, indoor: () => DB.isIndoor(Camera.currentMap), cave: () => cave, hpLow: cinema.hooks.hpLow, hide: cinema.hooks.hide,
     blocked: () => OccluderFade.getStrength() >= 0.5, // 原廠的遮擋查詢（OccluderFade.js:150-160）：連續 75 ms 以上有地物在鏡頭與注視點之間

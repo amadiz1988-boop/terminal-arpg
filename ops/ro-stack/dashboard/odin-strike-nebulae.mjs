@@ -19,9 +19,25 @@ export const INK_FILES = Object.freeze({ // 兩張字圖：招式名稱六個字
   name: Object.freeze({ bytes: 44078, sha256: 'dbce55f9ef340ba8b7d31818c4481d447c364bc51bcb657eb2715e64a33de085' }),
   digits: Object.freeze({ bytes: 44620, sha256: '56f0bcf952941161bb77086051b40fa256747fe0f7c64f181e22fe44954feb8f' }),
 });
+// 抓節奏的等級字：英文、水墨中文各四張（g211-strike-timing demo/art.py、grades.py；水墨字和招式名稱同一支筆）。每次集滿抽一套，只載那四張
+export const GRADE_FILES = Object.freeze({
+  word: Object.freeze({
+    perfect: Object.freeze({ w: 618, h: 171, bytes: 26342, sha256: '0892e8406e31e828aececea190818712b392c7027b432267b4926b344a83a9dc' }),
+    great: Object.freeze({ w: 486, h: 157, bytes: 20014, sha256: 'abb94860d6bda71a7815536a6457ca1df48933a3cf5c9541bf3f74f8c798e465' }),
+    good: Object.freeze({ w: 394, h: 134, bytes: 17212, sha256: '4369ea129223829490fb9bc59f411c1ef9bbbdee2aa2b147bc92b1e3f1025417' }),
+    miss: Object.freeze({ w: 318, h: 135, bytes: 16650, sha256: '4aaa137eac1d04d160a18b811e57ab5030fe0e70dde5f968b2b852daed71d968' }),
+  }),
+  ink: Object.freeze({
+    perfect: Object.freeze({ w: 618, h: 397, bytes: 64874, sha256: '58d1abc482403bf679aff5b7eef292661d8fa2fd73a3de9dae7759eda037cd15' }),
+    great: Object.freeze({ w: 486, h: 320, bytes: 50998, sha256: '52e621a50a5954fe98b4141c7ea4cbf2ac4e63b09c803ac8664d6eb75596f3e1' }),
+    good: Object.freeze({ w: 394, h: 253, bytes: 34266, sha256: 'f39243a959deb73591072f873c82d1e1af762f2a95213c42b8e3a92a393d6887' }),
+    miss: Object.freeze({ w: 318, h: 197, bytes: 23864, sha256: '8a97cdcc64553205eff1348b2c8d6bad749aaf14773f18fa8781351639c6e6fc' }),
+  }),
+});
 // 檔案和照片天空、洞穴星雲放在一起：不進 Git，部署時放 public/ro/client/sky/，網址帶 sha256 前 12 碼（同 odin-sky.mjs skyPhotoUrl）。署名＝系統設定頁最下方 #skyCredits 那一行（13 張都出自那行列的七張 NASA 原圖）
 const url = (name, { sha256 }) => `/ro/client/sky/strike-${name}.webp?v=${sha256.slice(0, 12)}`;
-export const STRIKE_ART = Object.freeze({ nebulae: Object.freeze(NEBULAE.map(n => Object.freeze({ ...n, url: url(n.name, n), aura: url(`${n.name}-a`, n.aura) }))), words: url('name', INK_FILES.name), digits: url('digits', INK_FILES.digits) });
+export const STRIKE_ART = Object.freeze({ nebulae: Object.freeze(NEBULAE.map(n => Object.freeze({ ...n, url: url(n.name, n), aura: url(`${n.name}-a`, n.aura) }))), words: url('name', INK_FILES.name), digits: url('digits', INK_FILES.digits),
+  grades: Object.freeze(Object.fromEntries(Object.entries(GRADE_FILES).map(([set, files]) => [set, Object.freeze(Object.fromEntries(Object.entries(files).map(([grade, f]) => [grade, Object.freeze({ url: url(`grade-${set}-${grade}`, f), ratio: f.h / f.w })])))]))) });
 
 // 洗牌輪流：全部出過一輪才重複；同一張原圖的原色與調色不連續出現（跨輪也算）。回傳 next()
 export function nebulaBag(list, rnd) {

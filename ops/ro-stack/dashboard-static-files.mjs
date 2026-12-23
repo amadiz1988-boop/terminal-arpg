@@ -398,6 +398,7 @@ const browserFiles = [
   "odin-state-tables.generated.js",
   "odin-strike-aura.mjs",
   "odin-strike-camera.mjs",
+  "odin-strike-gesture.mjs",
   "odin-strike-glsl.mjs",
   "odin-strike-link.mjs",
   "odin-strike-nebulae.mjs",

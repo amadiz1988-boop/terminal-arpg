@@ -21,10 +21,14 @@ const drum = (rate, take, decay, gain) => Object.freeze({ file: 'golem_attack2.w
 const kit = (low, layers, extra) => Object.freeze({ low, layers: Object.freeze(layers), ...extra });
 export const DRUM = kit(2600, [drum(1.05, 0.33, 4.5, 1.2), snap(1.2, 0.12, 16, 0.5), skin(0.8, 0.14, 6, 1.4)], { gain: Object.freeze([1, 1, 1, 1, 1.12, 1.25]) }); // 招式名稱：六下同一顆，「斷」「界」大聲一點
 export const DIGIT_DRUM = kit(2800, [drum(1.12, 0.16, 9, 0.9), snap(1.25, 0.09, 18, 0.5), skin(0.92, 0.12, 8, 1.1)], { rise: 0.02 }), BIG_DRUM = kit(2400, [drum(1, 0.36, 4.5, 1.25), skin(0.72, 0.15, 6, 1.5)]); // 中文總傷害：每個字一聲輕短的、音高一點點往上；最後的「萬」重鼓（和 total 一起響）
-// 累積的小跳（輕、一次比一次重；擴開一下、收回再輕輕一下）與可以斬了的心跳（第一下最低最重、第二下短一點高一點；剛可以斬的那一次再重一點）
+// 累積的小跳（輕、一次比一次重；擴開一下、收回再輕輕一下）、斬那一下的重鼓（最低最重）
 export const STEP_DRUM = kit(1900, [drum(0.86, 0.33, 6, 1.1), skin(0.70, 0.15, 7, 1.5)], { gain: Object.freeze([0.22, 0.27, 0.33, 0.40]) }), STEP_BACK = kit(1700, [drum(0.98, 0.20, 10, 1.1), skin(0.80, 0.12, 9, 1.5)], { gain: Object.freeze([0.12, 0.15, 0.18, 0.22]) });
-export const LUB_DRUM = kit(2200, [drum(0.84, 0.36, 4, 1.35), skin(0.66, 0.16, 5, 1.6)], { gain: Object.freeze([1.15, 1, 1, 1, 1, 1]) }), DUB_DRUM = kit(2400, [drum(1, 0.26, 7, 1.15), skin(0.80, 0.14, 7, 1.4)], { gain: Object.freeze([0.85, 0.8, 0.8, 0.8, 0.8, 0.8]) });
-const KITS = Object.freeze({ drum: DRUM, digit: DIGIT_DRUM, total: BIG_DRUM, step: STEP_DRUM, step2: STEP_BACK, lub: LUB_DRUM, dub: DUB_DRUM });
+export const LUB_DRUM = kit(2200, [drum(0.84, 0.36, 4, 1.35), skin(0.66, 0.16, 5, 1.6)], { gain: Object.freeze([1.15, 1]) });
+// 抓節奏：三下預告輕、一下比一下高一點重一點，第四下是重鼓（lub）。按中的那一聲：Perfect＝騎士「自動反擊」（knight_autocounter，RO 裡本來就是時機抓準的那一聲）＋一層護盾擋下的亮音；Great、Good 用同一支護盾音，越來越輕；MISS＝波利彈一下，輕而可愛
+const tone = (file, rate, take, decay, gain) => Object.freeze({ file, rate, take, decay, gain });
+export const COUNT_DRUM = kit(2300, [drum(0.94, 0.20, 9, 1.15), skin(0.80, 0.12, 9, 1.5)], { rise: 0.05, gain: Object.freeze([0.50, 0.60, 0.74]) });
+export const GRADE_KITS = Object.freeze({ perfect: kit(11000, [tone('effect/knight_autocounter.wav', 1, 0.72, 2.4, 0.85), tone('effect/kyrie_guard.wav', 1.12, 0.6, 4, 0.5)]), great: kit(9000, [tone('effect/kyrie_guard.wav', 1, 0.5, 5, 0.62)]), good: kit(6000, [tone('effect/kyrie_guard.wav', 0.84, 0.4, 7, 0.42)]), miss: kit(7000, [tone('poring_damage.wav', 1.1, 0.3, 6, 0.36)]) });
+const KITS = Object.freeze({ drum: DRUM, digit: DIGIT_DRUM, total: BIG_DRUM, step: STEP_DRUM, step2: STEP_BACK, count: COUNT_DRUM, lub: LUB_DRUM, ...GRADE_KITS });
 // 斷界自己指名要的音檔（武器與職業的打擊聲另外由 Legacy 的表決定）：素材樹的產生器照這份收（scripts/generate-odin-rbl-assets.mjs），漏一支正式機就 404
 export const STRIKE_FILES = Object.freeze([...new Set([...Object.values(STRIKE_SOUNDS).map(v => v.file), HIT.crit, ...Object.values(KITS).flatMap(kind => kind.layers.map(l => l.file))])]);
 
@@ -81,19 +85,20 @@ export function strikeSound({ load, context, volume, hitFile, now = () => perfor
   return {
     preload(only) { if (only) return Promise.all(['step', 'step2'].flatMap(name => drums(KITS[name]))); const f = hitFile(), all = [...Object.keys(STRIKE_SOUNDS).map(beat), ...Object.values(KITS).flatMap(drums), ...(f ? [blow(f, 0), blow(f, 1)] : []), bang()]; return Promise.all(all).then(() => { raw.clear(); }); }, // 全部載好（載不到也算）才算數
     unload() { clips.clear(); raw.clear(); },
-    play(name, span = 0) { // 新的一拍一開始就把上一拍淡掉；沒有聲音的拍（靜、癒合）也一樣。鼓（KITS）不算一拍：span 是第幾下
-      if (name !== 'total' && Object.hasOwn(KITS, name)) return this.drum(span, name);
+    play(name, span = 0, ahead = 0) { // 新的一拍一開始就把上一拍淡掉；沒有聲音的拍（靜、癒合）也一樣。鼓（KITS）不算一拍：span 是第幾下
+      if (name !== 'total' && Object.hasOwn(KITS, name)) return this.drum(span, name, ahead);
       fade(name === 'still' ? 0.004 : name === 'heal' ? 0.2 : 0.03); current = name; const p = STRIKE_SOUNDS[name]; if (!p) return Promise.resolve(false); // 總傷害的數字還在淡出：聲音跟著它收，不硬切
       const t = ask(name), at = now(); if (!(volume() > 0)) return Promise.resolve(no(t, 'mute')); if (name === 'total') void this.drum(0, 'total');
       return beat(name).then(buffer => {
         const late = now() - at, bar = barred(t, buffer, current === name ? 0 : Infinity, 0); if (bar !== null) return bar; // 晚到：這一拍還沒過就照樣響
         const { wait, skip } = soundCue(buffer.duration, p, span, late), v = live = start(buffer, p.rate, wait, skip); v.s.onended = () => { v.g.disconnect(); if (live === v) live = null; }; return yes(t, late, wait); });
     },
-    // 第 i 個字砸下：同一顆鼓，不打斷彼此。name：drum 招式名稱、digit 總傷害的數字、total「萬」、step／step2 累積的小跳、lub／dub 心跳
-    drum(i, name = 'drum') {
+    // 第 i 個字砸下：同一顆鼓，不打斷彼此。name：drum 招式名稱、digit 總傷害的數字、total「萬」、step／step2 累積的小跳、count／lub 抓節奏、perfect…miss 按下那一聲
+    // ahead：還要等幾毫秒（抓節奏的鼓提早排）；扣掉喇叭自己的延遲，聽到的那一刻才在拍子上
+    drum(i, name = 'drum', ahead = 0) {
       const kind = KITS[name] ?? DRUM, t = ask(name === 'total' ? 'big' : name), at = now(); if (!(volume() > 0)) return Promise.resolve(no(t, 'mute'));
       return Promise.all(drums(kind)).then(list => {
-        const late = now() - at, bar = barred(t, list.some(Boolean), late, LATE.drum), wait = kind.wait ?? 0; if (bar !== null) return bar;
+        const late = now() - at, bar = barred(t, list.some(Boolean), late, LATE.drum), wait = (kind.wait ?? 0) + (ahead > 0 ? Math.max(0, (ahead - late) / 1000 - (ctx().outputLatency || ctx().baseLatency || 0)) : 0); if (bar !== null) return bar;
         list.forEach((b, k) => { if (!b) return; const v = start(b, kind.layers[k].rate + (kind.rise ?? 0) * i, wait, 0, kind.gain?.[i] ?? 1, kind.low); v.s.onended = () => v.g.disconnect(); }); return yes(t, late, wait); });
     },
     // 傷害數字跳一個響一下：同時最多 voices 聲，滿了就跳過一般的、爆擊照響（武器聲＋爆擊命中聲一起，算一聲）。progress 0～1（第幾個／總數）
@@ -105,7 +110,7 @@ export function strikeSound({ load, context, volume, hitFile, now = () => perfor
         if (extra) { const e = start(extra, 1 + (Math.random() - 0.5) * 0.1, 0, 0); e.s.onended = () => e.g.disconnect(); }
         const v = start(buffer, HIT.rate[c] + (crit ? 0 : HIT.rise * progress) + (Math.random() - 0.5) * 0.08, 0, 0); v.s.onended = () => { v.g.disconnect(); done(); }; return yes(t, late); });
     },
-    // 這一刀收掉了：還沒到的不再補響；交出上一刀之後到這一刀的紀錄（含小跳 step、心跳 lub／dub；沒真的劈下去＝空字串），重新記。格式：名稱:響了/叫了@最晚毫秒~輸出峰值-沒響的原因x幾次
+    // 這一刀收掉了：還沒到的不再補響；交出上一刀之後到這一刀的紀錄（含小跳 step、鼓 count／lub、按下那一聲；沒真的劈下去＝空字串），重新記。格式：名稱:響了/叫了@最晚毫秒~輸出峰值-沒響的原因x幾次
     end() {
       current = ''; const text = !tally.has('seal') && !tally.has('cut') ? '' : [...tally].map(([name, t]) => `${name}:${t.ok}/${t.asked}${t.late ? `@${t.late}` : ''}${t.peak >= 0 && t.peak !== null ? `~${t.peak.toFixed(2)}` : ''}${Object.entries(t.why).map(([k, n]) => `-${k}x${n}`).join('')}`).join(' ').slice(0, 400); tally.clear(); return text; // 400：日記那一欄的上限，超過整筆會被丟掉
     },

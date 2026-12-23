@@ -137,6 +137,7 @@ export function createGesture({ env, now = () => performance.now(), rnd = Math.r
       if (!on || !act) { if (on) begin(t + 350); return; } if (restUntil && t < restUntil) return; if (restUntil) begin(t, act.lay);
       const v = view(); if (!v) return; follow(act.lay, v); if (demo) ghost(t); else done(act.tick(t)); if (act?.idle() >= IDLE.laps) restUntil = t + IDLE.restMs;
     },
+    can: k => { if (k !== 'tap') return true; const v = view(); return Boolean(v && layout(k, { ...v, rnd })); }, // 現在排不排得出來：連點要畫面上有三隻怪
     active: () => on, // 這根手指歸手勢管
     steady(t = now()) { if (!on || !act || restUntil > t) return false; const s = act.state(t); return s.u !== null && s.deadAt === null; }, // 正在玩：導演先別換鏡
     down(x, y, t) { if (!on || !act) return; if (demo) told(t); else if (restUntil) wake(t); done(act.down(...spot(x, y), t)); }, // 玩家一碰，示範就讓開
