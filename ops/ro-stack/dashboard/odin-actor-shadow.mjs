@@ -235,7 +235,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
   function tile(i, j, x, y, z) {
     const a = i - x0, c = j - z0, k = c * S + a;
     if (a < 1 || c < 1 || a >= S - 1 || c >= S - 1 || i < 0 || j < 0 || i >= Altitude.width || j >= Altitude.height || seen[k] === stamp) return;
-    const h = Altitude.getCell(i, j), slack = 1.2 + 0.8 * Math.hypot(i + 0.5 - x, j + 0.5 - z);
+    const h = Altitude.getCell(i, j), u = i + 0.5 - x, v = j + 0.5 - z, slack = 1.2 + 0.8 * Math.sqrt(u * u + v * v); // 一格約 500 次：Math.hypot 在 WebKit 是離開快路的呼叫，這一行就占影子的一成
     for (let q = 0; q < 4; q++) if (Math.abs(h[q] - y) > slack) return; // 懸崖下、牆頭上那種高度接不上的格子：影子到邊就停，不浮在半空
     seen[k] = stamp;
     const o = tiles++ * CELL, steep = Math.max(h[0], h[1], h[2], h[3]) - Math.min(h[0], h[1], h[2], h[3]); ground[o] = i; ground[o + 1] = j; ground[o + 2] = h[0]; ground[o + 3] = h[1]; ground[o + 4] = h[2]; ground[o + 5] = h[3];
