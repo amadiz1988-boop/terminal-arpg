@@ -44,8 +44,9 @@ function synthGround(GND, W = 9, H = 7, seed = 7) {
 }
 const bytes = v => Buffer.from(v.buffer, v.byteOffset, v.byteLength);
 
+const filler = async (bundler = BUNDLER) => (await import(dataUrl(`${bundler.slice(bundler.indexOf('export const GROUND_SWAPS'), bundler.indexOf('const workerLoads'))}\n// ${seq++}`))).groundFill;
 async function fillRules(loads = LOADS, bundler = BUNDLER) {
-  const { groundFill } = await import(dataUrl(`${bundler.slice(bundler.indexOf('export const GROUND_SWAPS'), bundler.indexOf('const workerLoads'))}\n// ${seq++}`));
+  const groundFill = await filler(bundler);
   const loadsUrl = dataUrl(`${loads}\n// ${seq++}`);
   const Original = await groundClass(GROUND, loadsUrl), Filled = await groundClass(groundFill(GROUND), loadsUrl);
   for (const [W, H, seed, level, wave] of [[9, 7, 7, 0, 1], [1, 1, 3, 0, 1], [12, 5, 11, -9, 0], [6, 6, 5, 9, 0]]) {
@@ -71,7 +72,7 @@ async function fillRules(loads = LOADS, bundler = BUNDLER) {
 // M08：真 MapLoader 跑一次載入，ondata 照 ThreadEventHandler.js:154-156 的形狀送出
 async function transferRules(loads = LOADS) {
   const { transferOwned, ownedBuffers } = await loadsModule(loads);
-  const GND = await groundClass(GROUND, dataUrl(LOADS));
+  const GND = await groundClass((await filler())(GROUND), dataUrl(LOADS)); // 打包替換後的（phone-std A2：多送 quads、index）
   const ground = synthGround(GND); ground.water = { level: 0, waveHeight: 1 };
   const gat = Object.create(GAT.prototype); gat.width = 9; gat.height = 7; gat.cells = Float32Array.from({ length: 9 * 7 * 5 }, (_, i) => i / 3);
   const model = { alpha: 1, hasAnimation: () => false, createInstance() {}, compile: () => ({ meshes: [{ 0: Float32Array.from({ length: 18 }, (_, i) => i + 0.5) }], textures: ['m.bmp'] }) };
@@ -91,7 +92,7 @@ async function transferRules(loads = LOADS) {
   });
   await done; // 載入走完：Worker 送出後沒有再讀被移走的陣列
   const byType = Object.fromEntries(got.map((g, i) => [g.msg.type, { ...g, copy: copies[i] }]));
-  const want = { MAP_ALTITUDE: ['cells'], MAP_GROUND: ['mesh', 'waterMesh', 'lightmap', 'tileColor', 'shadowMap'], MAP_MODELS: ['buffer'] };
+  const want = { MAP_ALTITUDE: ['cells'], MAP_GROUND: ['mesh', 'quads', 'index', 'waterMesh', 'lightmap', 'tileColor', 'shadowMap'], MAP_MODELS: ['buffer', 'vertices', 'index'] };
   for (const [type, keys] of Object.entries(want)) {
     const { msg, copy, transfer } = byType[type];
     assert.equal(transfer.length, keys.length, `M08 ${type}: moves ${keys.join(',')}`);
@@ -109,7 +110,7 @@ async function transferRules(loads = LOADS) {
   assert.deepEqual(ownedBuffers({ type: 'MAP_ANIMATED_MODEL', data: { buffer: shared } }), []);
   assert.deepEqual(ownedBuffers({ uid: 3, arguments: [shared] }), []);
   const mine = [new ArrayBuffer(2)], calls = []; const s2 = { postMessage: (m, t) => calls.push(t) }; transferOwned(s2);
-  s2.postMessage({ type: 'MAP_MODELS', data: { buffer: shared } }, mine); s2.postMessage({ type: 'MAP_PROGRESS', data: 1 });
+  s2.postMessage({ type: 'MAP_MODELS', data: { buffer: shared, infos: [] } }, mine); s2.postMessage({ type: 'MAP_PROGRESS', data: 1 });
   assert.equal(calls[0], mine); assert.equal(calls[1], undefined, 'nothing to move: posted as before');
 }
 
@@ -125,8 +126,8 @@ const MUTANTS = [
   ['M08 no dedupe', 'return pick ? [...new Set(pick(msg.data).filter(whole).map(v => v.buffer))] : [];', 'return pick ? pick(msg.data).filter(whole).map(v => v.buffer) : [];'],
   ['M08 partial views moved', 'v.byteOffset === 0 && v.byteLength === v.buffer.byteLength', 'true'],
   ['M08 caller list dropped', 'if (transfer !== undefined) return send.call(scope, msg, transfer);', ''],
-  ['M08 models not moved', ' MAP_MODELS: d => [d.buffer] ', ' '],
-  ['M08 ground lightmap not moved', 'd.mesh, d.waterMesh, d.lightmap, d.tileColor', 'd.mesh, d.waterMesh, d.tileColor'],
+  ['M08 models not moved', ' MAP_MODELS: d => [d.buffer, d.vertices, d.index] ', ' '],
+  ['M08 ground lightmap not moved', 'd.waterMesh, d.lightmap, d.tileColor', 'd.waterMesh, d.tileColor'],
   ['M08 cells not moved', 'MAP_ALTITUDE: d => [d.cells], ', ''],
   ['M09 water edge', 'h[0] > top || h[1] > top || h[2] > top || h[3] > top', 'h[0] > top || h[1] > top || h[2] > top'],
   ['M09 front at edge', "cell.tile_front > -1 && y + 1 < height", 'cell.tile_front > -1'],
@@ -142,7 +143,7 @@ test('mutants', { timeout: 120_000 }, async () => {
   const survived = [];
   const run = async (name, fn) => { try { await fn(); survived.push(name); } catch (error) { if (!(error instanceof assert.AssertionError) && !/DataCloneError|duplicate|Floats|count/i.test(`${error.name} ${error.message}`)) survived.push(`${name} (${error.message})`); } };
   for (const [name, from, to] of MUTANTS) { const loads = swap(LOADS, from, to); await run(name, async () => { await fillRules(loads); await transferRules(loads); }); }
-  await run('M09 anchor swap dropped', () => fillRules(LOADS, swap(BUNDLER, "  [/mesh: new Float32Array\\(mesh\\),/, 'mesh: mesh.done(),'],\n", '')));
+  await run('M09 anchor swap dropped', () => fillRules(LOADS, swap(BUNDLER, "  [/mesh: new Float32Array\\(mesh\\),/, '...g8lPackGround(mesh.done(), this),'], // phone-std A2\n", '')));
   await run('bundler: no transferOwned', () => bundleRules(swap(BUNDLER, '\\ntransferOwned(self);', '')));
   await run('bundler: Ground.js not rewritten', () => bundleRules(swap(BUNDLER, "if (file.endsWith('/vendor/rbl/Loaders/Ground.js')) return groundFill(code);", '')));
   console.log(`worker-transfer mutants: ${MUTANTS.length + 3}, survived ${survived.length}: ${survived.join('; ')}`);
