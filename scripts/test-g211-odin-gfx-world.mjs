@@ -11,7 +11,7 @@ import { groundVsFill, modelGlslFill } from './gen-odin-rbl-bundle.mjs';
 import { gfxCallLog } from './lib/odin-gfx-test-rig.mjs';
 import { BAKE_LIGHT, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, SHADOW_FS } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
-import { PLANES, WORLD, actorSky, createWorld, overcast, crcOf, facing, shadowArea, skyLight, sunMatrices, topDown, unpackVerts, visAt, worldOf, wrapOf } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
+import { PLANES, WORLD, actorSky, createWorld, overcast, crcOf, facing, nearArea, shadowArea, skyLight, sunMatrices, topDown, unpackVerts, visAt, worldOf, wrapOf } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
 import { worldAnimated, worldGround, worldModels, worldRead, worldSprite } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
 import { WORLD_PACK, sharedVertices } from '../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs';
 
@@ -29,7 +29,7 @@ void test('著色器：原文與打包替換後的原文都接得上；地面不
   const swapped = { gVs: await bundled('Map/Ground.vs.raw.js', groundVsFill), mVs: await bundled('Effects/Shaders/GLSL/Models.vs.raw.js', s => modelGlslFill('Renderer/Effects/Shaders/GLSL/Models.vs.raw.js', s)), mFs: await bundled('Effects/Shaders/GLSL/Models.fs.raw.js', s => modelGlslFill('Renderer/Effects/Shaders/GLSL/Models.fs.raw.js', s)) };
   for (const [vs, mv, mf] of [[gVs, mVs, mFs], [swapped.gVs, swapped.mVs, swapped.mFs]]) {
     const ground = worldGround(injectGround(vs, gFs)), models = worldModels({ vs: injectModelsVs(mv), fs: injectModels(mf) }), anim = worldAnimated({ vs: aVs, fs: injectAnimated(aFs) }); assert.ok(ground && models && anim, '錨點都在');
-    for (const [name, s] of Object.entries({ ground, models, anim })) { assert.ok(s.fs.includes('g211Film(fragColor.rgb)'), name); assert.ok(!/smoothstep\( ?uFogNear/.test(s.fs), `${name} 的霧不在片段算`); assert.equal(s.fs.split('uniform float uG211World;').length, 2, `${name}：開關只宣告一次`); assert.ok(s.vs.includes('vG211Fog ='), name); assert.ok(!/\/\/[^\n]*uniform (vec|mat|float)/.test(s.vs), `${name}：插進去的註解沒有吃掉原廠同一行的宣告`); }
+    for (const [name, s] of Object.entries({ ground, models, anim })) { assert.ok(s.fs.includes('? g211GradeW(fragColor.rgb) : g211Grade(fragColor.rgb)') && s.fs.indexOf('vec3 g211GradeW') > s.fs.indexOf('uniform float uG211Gray;'), name); assert.ok(!/smoothstep\( ?uFogNear/.test(s.fs), `${name} 的霧不在片段算`); assert.equal(s.fs.split('uniform float uG211World;').length, 2, `${name}：開關只宣告一次`); assert.ok(s.vs.includes('vG211Fog ='), name); assert.ok(!/\/\/[^\n]*uniform (vec|mat|float)/.test(s.vs), `${name}：插進去的註解沒有吃掉原廠同一行的宣告`); }
     assert.ok(ground.fs.includes('uG211World > 0.5 ? vec4(0.0, 0.0, 0.0, 1.0) : texture( uLightmap'), '光照圖'); assert.ok(ground.fs.includes('uG211World > 0.5 ? 1.0 : g211Cloud('), '雲影'); assert.ok(ground.fs.includes('uG211Pud.x <= 0.0 ? 0.0 :'), '乾的時候不讀水窪');
     assert.ok(/if \(vG211A\.x >= 0\.0\) \{ vec3 q = textureLod\(uG211Atlas/.test(models.fs), '只有大面讀光影圖'); assert.ok(models.fs.includes('if (uG211World < 0.5) textureSample.rgb *= mix(1.0, g211Cloud'), '雲影在頂點'); assert.ok(!anim.fs.includes('uG211Sh'), '會動的模型：片段不查影子');
   }
@@ -58,10 +58,11 @@ void test('載入：四個檔到齊、指紋與點數都對才算有；壞一個
 });
 void test('重的三件事：第一格全部做完；之後一格最多一件、兩件都排隊時輪得到；太陽沒動、鏡頭沒動就什麼都不做；換鏡頭（跳很遠）一次做完', async () => {
   const r = rig(), w = r.make(files()); await w.load(W, 7); let sun = NOW, eye = view; const total = () => w.stats.composed + w.stats.drawn + w.stats.resolved, frame = () => { const was = total(); w.compose(sun); w.shade({ dir: sun.dir.slice(0, 3), power: 1, up: 1 }, eye, proj, 0, () => {}); w.resolve(sun, [0, 0, 400, 400]); return total() - was; };
-  assert.equal(frame(), 3, '第一格：混光、影子圖、地面'); assert.deepEqual([frame(), frame(), frame()], [0, 0, 0], '沒有變化就不重畫');
-  const run = n => Array.from({ length: n }, frame); sun = { ...NOW, tau: 0.6, dir: [0.6, -0.8, 0, 0] }; const after = run(8); assert.ok(Math.max(...after) <= 1, `一格最多一件：${after}`); assert.ok(after.reduce((a, b) => a + b) >= 3, '三件都做到了'); assert.deepEqual(run(4), [0, 0, 0, 0]);
+  assert.equal(frame(), 4, '第一格：混光、影子圖兩層、地面'); assert.deepEqual([frame(), frame(), frame()], [0, 0, 0], '沒有變化就不重畫');
+  const run = n => Array.from({ length: n }, frame); sun = { ...NOW, tau: 0.6, dir: [0.6, -0.8, 0, 0] }; const after = run(8); assert.ok(Math.max(...after) <= 1, `一格最多一件：${after}`); assert.equal(after.reduce((a, b) => a + b), 4, '四件都做到了'); assert.deepEqual(run(4), [0, 0, 0, 0]);
   const flicker = { ...w.stats }; for (let i = 0; i < 12; i++) { sun = { ...sun, sky: [1 + (i % 2) * 0.2, 1, 1], tau: 0.6 + (i + 1) * 0.01, dir: [0.6 - i * 0.02, -0.8, 0, 0] }; assert.ok(frame() <= 1); } assert.ok(w.stats.drawn > flicker.drawn && w.stats.composed > flicker.composed && w.stats.resolved > flicker.resolved, '光一直變：三件都不會永遠排不到');
   run(8); eye = Float32Array.from(view); eye[12] = -200; const jump = frame(); assert.ok(jump >= 2, `跳很遠：影子圖與地面同一格做完（${jump}）`); assert.ok(w.window, '新的範圍已經可以用');
+  sun = { ...sun, dir: [0.6, -0.8, 0, 0] }; run(8); const [m0, c0] = [w.shadow, w.close]; eye = Float32Array.from(eye); eye[12] -= 4; run(8); assert.equal(w.shadow, m0, '走四格：遠層還蓋得住，不重畫'); assert.notEqual(w.close, c0, '近層跟著鏡頭走');
   const none = rig({ mesh: false }), q = none.make(files()); await q.load(W, 7); q.compose(NOW); q.shade({ dir: [0, -1, 0], power: 1, up: 1 }, view, proj, 0, () => {}); q.resolve(NOW, [0, 0, 1, 1]); assert.equal(q.stats.resolved, 0, '沒有切塊資料：不算進地面，也不出錯'); assert.equal(q.window, null);
   const before = w.stats.drawn; w.shade({ dir: [0, -1, 0], power: 0, up: 0 }, view, proj, 0, () => assert.fail('太陽沒了還在畫')); assert.equal(w.stats.drawn, before);
 });
@@ -85,6 +86,7 @@ void test('矩陣：影子圖座標＝用同兩個矩陣畫出來的位置（多
   for (const p of [[100, -5, 80], [120, -9, 70], [85, 0, 99]]) { const c = at(p), s = look(p); assert.ok(Math.abs(s[0] - (c[0] * 0.5 + 0.5)) < 1e-4 && Math.abs(s[1] - (c[1] * 0.5 + 0.5)) < 1e-4); assert.ok(s[2] < c[2] * 0.5 + 0.5 && s[2] > c[2] * 0.5 + 0.4995, '往太陽推'); }
   const [v, q] = topDown([10, 20, 40, 60]), corner = (x, z) => mul(q, mul(v, [x, -3, z])).slice(0, 2).map(n => Math.round(n * 1e4) / 1e4); assert.deepEqual([corner(10, 20), corner(50, 80), corner(30, 50)], [[-1, -1], [1, 1], [0, 0]]); assert.equal(q[15], 1, '正交：切塊用自己那一份挑（odin-map-chunks.mjs）');
   const down = Float32Array.from([1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, -50, -60, -30, 1]), area = shadowArea(down, proj, 0); assert.ok(area.radius < WORLD.shadow.max && Math.abs(area.center[0] - 50) < 1e-3, '往下看：以落地點為中心'); assert.equal(shadowArea(view, proj, 0).radius, WORLD.shadow.max, '平視：最大半徑');
+  const tele = proj.slice(); tele[0] = tele[5] = 4; assert.equal(nearArea(down, shadowArea(down, tele, 0)), null, '往下看：一層就夠細'); const near = nearArea(view, shadowArea(view, proj, 0)); assert.ok(Math.abs(near.center[2]) <= near.radius, '平視：近層含鏡頭前面一小塊');
 });
 void test('太陽與月亮、日照表：低於 1 度沒有直射、6 度全亮；夜裡換月亮；日照表在起訖之間才亮、中間那段影子是暗的', () => {
   const s = deg => skyLight([Math.cos(deg * Math.PI / 180), -Math.sin(deg * Math.PI / 180), 0]).power; assert.equal(s(0.5), 0); assert.equal(s(7), 1); assert.ok(s(3) > 0 && s(3) < 1); const day = skyLight([0, -1, 0]), night = skyLight([0, 1, 0]); assert.ok(day.dir[1] < 0 && night.dir[1] < 0, '夜裡照下來的是月亮'); assert.ok(Math.abs(day.tau - 0.5) < 1e-9);
