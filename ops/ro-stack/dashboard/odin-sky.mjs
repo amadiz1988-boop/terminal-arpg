@@ -254,11 +254,11 @@ export function createSky({ load, small = () => false } = {}) {
       gl.activeTexture(gl.TEXTURE0 + PHOTO.units[0]); gl.bindTexture(gl.TEXTURE_2D, a?.tex ?? null); gl.uniform1i(uniforms.uPhotoA, PHOTO.units[0]);
       gl.activeTexture(gl.TEXTURE0 + PHOTO.units[1]); gl.bindTexture(gl.TEXTURE_2D, b?.tex ?? null); gl.uniform1i(uniforms.uPhotoB, PHOTO.units[1]);
       gl.activeTexture(gl.TEXTURE0);
-      gl.depthMask(false);
+      gl.depthMask(false); gl.disable(gl.BLEND); // FPS-9：每一條輸出的透明度都是 1，不用混
       gl.bindVertexArray(vao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindVertexArray(null);
-      gl.depthMask(true);
+      gl.depthMask(true); gl.enable(gl.BLEND);
     },
     cancelUpload() {
       loading = null;

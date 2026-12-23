@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import * as skyModule from '../ops/ro-stack/dashboard/odin-sky.mjs';
+import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { rig as gfxRig } from './lib/odin-gfx-test-rig.mjs';
 
 const rig = () => {
   const textures = new Set();
@@ -110,6 +112,27 @@ for (const [id, from, to, why] of [
 ]) test(`天空暖機變異：${id}會轉紅`, async () => {
   const code = readFileSync(new URL('../ops/ro-stack/dashboard/odin-sky.mjs', import.meta.url), 'utf8'); assert.equal(code.split(from).length, 2, '變異錨點');
   const mutated = await import(`data:text/javascript;base64,${Buffer.from(code.replace(from, () => to)).toString('base64')}`); assert.throws(() => firstLook(mutated), why);
+});
+
+// FPS-9（12/23 手機實測：地面與天空不混色約省一成）：天空每一條輸出的透明度都是 1，沉浸時的地面也是（odin-gfx-glsl.mjs AIR_EDGE）→ 畫的時候關混色、畫完還給 Legacy；一般俯視的地圖邊是半透明的，照舊混
+function unblended(sky, install) {
+  const seen = { ground: [], sky: [] }, r = gfxRig({ install: o => { o.Ground.render = () => seen.ground.push(r.on.has('BLEND')); return install(o); } }), m = new Float32Array(16).fill(1);
+  r.gl.enable('BLEND'); for (const air of [true, false]) { skyModule.setAir(air); r.frame(); assert.ok(r.on.has('BLEND'), '地面畫完混色還回去'); } skyModule.setAir(false);
+  assert.deepEqual(seen.ground, [false, true], '沉浸時地面不混、俯視照舊');
+  const gl = new Proxy({ getProgramParameter: () => true, getParameter: () => 8192, enable: k => { r.on.add(k); }, disable: k => { r.on.delete(k); }, drawArrays: () => seen.sky.push(r.on.has('BLEND')) }, { get: (o, key) => o[key] ?? (/^[A-Z_0-9]+$/.test(key) ? key : () => ({})) }), dome = sky.createSky({ load: () => new Promise(() => {}) });
+  dome.start(gl); for (let i = 1; i < 3; i++) { dome.draw(gl, m, m, i); assert.ok(r.on.has('BLEND'), '天空畫完混色還回去'); } assert.deepEqual(seen.sky, [false, false], '天空不混');
+}
+const source = file => readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+test('FPS-9：天空、沉浸時的地面畫的時候不混色，畫完還回去', () => {
+  unblended(skyModule, installGfx); const all = source('odin-sky.mjs').match(/ color = vec4\(/g).length; assert.ok(all >= 4); assert.equal(source('odin-sky.mjs').match(/ color = vec4\([^;]*, 1\.0\);/g).length, all, '天空每一條輸出的透明度都是 1（不是 1 就不能關混色）');
+});
+for (const [id, file, from, to, why] of [
+  ['俯視也關', 'odin-gfx.mjs', 'const solid = airOn && Boolean(programs.ground);', 'const solid = Boolean(programs.ground);', /俯視照舊/], ['沉浸也混', 'odin-gfx.mjs', 'if (solid) g.disable(g.BLEND);', '', /沉浸時地面不混/], ['地面沒還', 'odin-gfx.mjs', 'if (solid) g.enable(g.BLEND);', '', /地面畫完/],
+  ['天空照混', 'odin-sky.mjs', ' gl.disable(gl.BLEND);', '', /天空不混/], ['天空沒還', 'odin-sky.mjs', ' gl.enable(gl.BLEND);', '', /天空畫完/],
+]) test(`FPS-9 變異：${id}會轉紅`, async () => {
+  const code = source(file); assert.equal(code.split(from).length, 2, '變異錨點');
+  const mutated = await import(`data:text/javascript;base64,${Buffer.from(code.replace(from, () => to).replace(/from '\.\//g, `from '${new URL('../ops/ro-stack/dashboard/', import.meta.url).href}`)).toString('base64')}`);
+  assert.throws(() => unblended(file === 'odin-sky.mjs' ? mutated : skyModule, file === 'odin-gfx.mjs' ? mutated.installGfx : installGfx), why);
 });
 
 // 接線：沉浸舞台 set(false)（離開沉浸）要叫 cancelUpload；舞台檔引原廠模組，node 載不起來，只能讀 set(on) 的離場分支。

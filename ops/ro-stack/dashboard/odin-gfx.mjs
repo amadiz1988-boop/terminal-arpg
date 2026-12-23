@@ -572,7 +572,9 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const L = mapLight.direction; // MapRenderer.js:489-503（指向太陽，上方是 -y）
     step(modelView, L, fog); viewNow = modelView; projNow = projection;
     if (programs.ground) bindLight();
+    const solid = airOn && Boolean(programs.ground); if (solid) g.disable(g.BLEND); // FPS-9（手機實測「地面天空不混色」約省一成）：沉浸時地面輸出的透明度一定是 1（odin-gfx-glsl.mjs AIR_EDGE），混色只是白讀一次畫面；一般俯視的地圖邊是半透明的，照原廠
     const r = render.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
+    if (solid) g.enable(g.BLEND);
     drawShadows(modelView, projection, sunL ?? L); // R6：影子跟著這一刻的太陽（方向、長度）
     return r;
   };
