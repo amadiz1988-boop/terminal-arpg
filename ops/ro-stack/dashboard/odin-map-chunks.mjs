@@ -133,6 +133,16 @@ export function groundOpaque(gl, draw, Models, args) {
   const first = Models?.g8lSolids?.(...args) === true; if (first) gl.depthFunc(gl.LESS);
   gl.disable(gl.BLEND); const r = draw(); gl.enable(gl.BLEND); if (first) gl.depthFunc(gl.LEQUAL); return r;
 }
+// C8（12/24）：同一支程式另外編一份「不會丟點」的，沉浸時畫沒洞的房子與地面用。iPhone 的顯示晶片會先挑出最前面的點才上色，但著色器裡只要有 discard 就不行
+// （Apple WWDC20 10632「feedback fragments」：先畫不透明的、再畫會丟點的），一排排的房子每一層都算。貼圖完全沒洞、沒有要淡化、不在洞穴俯瞰的時候，那幾句 discard 本來就不會成立，拿掉畫面一樣。
+export function opaqueOnly(fs) { // 有一句拿不掉就回 null：不做這一份，照舊
+  const out = fs.replace(/if \((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*(?:\{\s*discard;\s*\}|discard;)/g, ''); return /\bdiscard\s*;/.test(out) ? null : out;
+}
+// make()：編那一份（WebGL.createShaderProgram 第四個參數 true，odin-gfx.mjs 接）。兩份共用同一個頂點排法（VAO），屬性位置排得不一樣就不用；編不出來也不用
+export function plainTwin(gl, main, make) {
+  try { const p = make(); if (Object.entries(main.attribute).every(([name, at]) => p.attribute[name] === at)) main.g8lPlain = p; else gl.deleteProgram(p); } catch { /* 沒有這一份就照舊 */ }
+  return main;
+}
 // 有原廠雲的圖（朱諾、昆侖…；Renderer/Effects/Sky.js:55 同一個判斷）照原本的順序畫，沒洞的房子不先畫：雲疊在天空上、再被房子蓋掉
 export function cloudsKeepOrder(Sky, Models, skies) {
   const { init } = Sky, { g8lSolids } = Models; let clouds = false;
