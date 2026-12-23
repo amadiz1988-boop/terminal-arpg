@@ -242,7 +242,7 @@ const MUTANTS = {
   thinBottomUp: ['watergl', 'uint(nth) * 7919U %', 'uint(nth) %', 'drop'],
   thinMoves: ['watergl', 'Math.sqrt(beads * o.size[0] / o.size[1])', 'Math.sqrt(beads * share * o.size[0] / o.size[1])', 'drop'],
   spotInMiddle: ['watergl', '-to * max(0.70, min(0.88,', '-to * min(0.20, min(0.88,', 'drop'],
-  spotThroughWalls: ['watergl', 'float clearSun() { return uSd.z < 0.05', 'float clearSun() { return uSd.z < 2.0', 'drop'],
+  spotThroughWalls: ['watergl', 'return uSunC.r <= 0.0 || uSd.z < 0.05 ||', 'return uSunC.r <= 0.0 || uSd.z < 2.0 ||', 'drop'],
   noCast: ['watergl', '&& o.cast > 0)', '&& false)', 'drop'],
   castUnderDrop: ['watergl', 'clamp(l, R * 1.45, 0.06)', '0.0', 'drop'],
   castDirtiesSky: ['watergl', '0.26 * sh * dim * dim)', '0.5 * sh)', 'drop'],

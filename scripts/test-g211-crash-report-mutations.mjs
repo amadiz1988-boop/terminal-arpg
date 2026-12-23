@@ -34,7 +34,7 @@ const MUTANTS = [
   ['carry-every-time', D, 'if (!storage || carried.has(storage)) return;', 'if (!storage) return;'],
   ['carry-not-cleared', D, "try { storage.removeItem(DIARY.key); storage.removeItem(`${DIARY.key}.dev`); } catch { /* storage refused */ }", ''],
   ['take-twice', D, "carried.set(storage, { rows: [], dev: null });", ''],
-  ['clean-end-reported', D, "unclean = rows.at(-1)?.kind !== 'hide'", 'unclean = true'], // #955：正常離開也會送（只送斷界、過場影片那幾筆），改看 unclean
+  ['clean-end-reported', D, "unclean = rows.at(-1)?.kind !== 'hide'", 'unclean = true'], // 原文改寫過（斷界聲音那次），錨點跟上；意思不變：正常離開也被當成當機回報
   // ---- pause (takeover)
   ['paused-notes-kept', D, "if (page.paused && kind !== 'hide') return;", ''],
   ['no-hide-on-takeover', D, "if (on) page.current?.note('hide');", ''],
@@ -72,7 +72,7 @@ const MUTANTS = [
   ['cli-error-ignored', C, "rows.filter(r => r.kind === 'error').at(-1)", 'null'],
   ['cli-restart-far', C, 'const NEAR_MS = 2 * 60 * 1000;', 'const NEAR_MS = 20 * 60 * 1000;'],
   ['cli-days-all', C, 'timeOf(c) >= now - days * 86400000', 'true'],
-  ['cli-days-unchecked', C, 'if (!(days > 0)) throw', 'if (false) throw'],
+  ['cli-days-unchecked', C, "if (!(days > 0)) throw new Error('用法：--new --state <檔>、--days N 或 --strike --days N');", ''],
   ['cli-new-needs-state', C, "if (!state) throw new Error('--new 要 --state <檔>');", ''],
 ];
 const HOOK = `import { registerHooks } from 'node:module';
