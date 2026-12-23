@@ -197,9 +197,11 @@ const BROWSER_MUTANTS = { // 第一格：只量這一項
 };
 // GLASS_REAL_MUTANTS＝逗號分隔的變異名：只跑這幾個（分段跑；沒設＝全部）
 const picked = name => !process.env.GLASS_REAL_MUTANTS || process.env.GLASS_REAL_MUTANTS.split(',').includes(name);
+// 省力玻璃（12/24 FPS-L1，預設）全畫面不走 COMP_FS：只改到舊合成那幾行的變異在新玻璃上不會紅，退回舊玻璃（lean＝false）再驗一次。新舊畫面一樣由 test-g211-odin-glass-lean.mjs 逐點比
+const oldPane = served => { const f = 'odin-glass.mjs', k = 'lean = () => true })', s = served[f] ?? read(f); assert.equal(s.split(k).length, 2, 'the lean switch is in odin-glass.mjs once'); return { ...served, [f]: s.replace(k, 'lean = () => false })') }; };
 void test('平常的玻璃：每個變異都讓某一條變紅', { timeout: 1800000 }, async t => {
   const survived = [], red = (name, bad) => { if (bad.length) t.diagnostic(`${name}: red (${bad.length}) ${bad[0].slice(0, 160)}`); else survived.push(name); };
   for (const [name, [file, from, to]] of Object.entries(NODE_MUTANTS)) if (picked(name)) red(name, nodeChecks(await load(file, swap(file, from, to))));
-  for (const [name, [part, file, from, to]] of Object.entries(BROWSER_MUTANTS)) if (picked(name)) red(name, check(await measure({ [file]: swap(file, from, to) }, [part])));
+  for (const [name, [part, file, from, to]] of Object.entries(BROWSER_MUTANTS)) if (picked(name)) { const served = { [file]: swap(file, from, to) }; let bad = check(await measure(served, [part])); if (!bad.length) bad = check(await measure(oldPane(served), [part])); red(name, bad); }
   assert.deepEqual(survived, [], 'survived');
 });
