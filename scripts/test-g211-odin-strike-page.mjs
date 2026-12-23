@@ -22,7 +22,8 @@ const DASHBOARD = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.m
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 async function open({ strike, leak = false } = {}) {
-  const s = await openSightPage({ viewport: { width: 320, height: 568 }, transformAsset: (p, text) => (p === '/odin-rbl-bundle/odin-rbl-stage.js' ? "throw new Error('test: 用原始碼樹');" : p === '/odin-rbl-stage.mjs' ? `import '/__patch.mjs';\n${text}` : p === '/odin-strike-stage.mjs' ? text.replace('export function installStageStrike(L, options) {', m => `${m} window.__parts = L;`) : text) });
+  // 畫質平衡器固定在玩家選的畫質：這裡用軟體繪圖、一格上百毫秒，不固定就會一路降級，關掉泛光後電腦版沒有後製、負片拿不到深度，測到什麼全看機器快慢
+  const s = await openSightPage({ viewport: { width: 320, height: 568 }, transformAsset: (p, text) => (p === '/odin-rbl-bundle/odin-rbl-stage.js' ? "throw new Error('test: 用原始碼樹');" : p === '/odin-rbl-stage.mjs' ? `import '/__patch.mjs';\n${text}\nbalance.frame = () => 0; window.__balance = balance;` : p === '/odin-strike-stage.mjs' ? text.replace('export function installStageStrike(L, options) {', m => `${m} window.__parts = L;`) : text) });
   const { page } = s, asked = [], sent = []; let ss = 0, seq = 0, answer = null;
   if (leak) await page.addInitScript(leakProbe);
   page.on('request', r => { const p = new URL(r.url()).pathname; if (/strike/.test(p) && p !== '/odin-strike-camera.mjs') asked.push(p); }); // odin-strike-camera.mjs 是舞台打包檔的一部分（鏡頭接法），不是斷界開了才載的那幾支
@@ -141,7 +142,9 @@ test('同一頁連著試：手勢、收起來、伺服器拒絕、沉浸模式�
       assert.deepEqual((await watch(false)).kept, [true, false], '自己設過「要畫」：還是要畫'); assert.deepEqual((await watch(true)).kept, [true, true], '自己設過「不畫」：不動它'); assert.deepEqual(s.errors, []);
     });
     await t.test('斷界自己的分級問得到畫質平衡器：第 1 級以內＝不吃力、可以回來；第 2 級以上＝還在吃力（使用者：畫質一定要回到選的等級）', async () => {
-      await s.ready(); for (let i = 0; i < 6; i++) { const [rested, level] = await s.evaluate(() => [window.__parts.rested(), odinRblStage.diagnostics().balance.level]); assert.equal(rested, level <= 1, `第 ${level} 級`); await wait(150); } // eslint-disable-line no-undef
+      await s.ready();
+      const r = await s.evaluate(() => { const own = Object.getOwnPropertyDescriptor(window.__balance, 'level'); try { return [0, 1, 2, 3, 4].map(n => { Object.defineProperty(window.__balance, 'level', { configurable: true, get: () => n }); return window.__parts.rested(); }); } finally { Object.defineProperty(window.__balance, 'level', own); } });
+      assert.deepEqual(r, [true, true, false, false, false]);
     });
     await t.test('身上的星雲自己出錯：接住、連錯三次就不再畫；畫面照跑、照樣心跳、照樣可以斬（R48 demo 穩定優先）', async () => {
       await s.ready(); await s.until('星雲在', async () => (await s.diag()).aura.seen); const frames = () => s.evaluate(() => window.__frames), n = await frames(); await s.evaluate(() => { const { gl } = window.__rbl.Renderer; window.__sick = 0; gl.uniform1fv = () => { window.__sick++; throw new Error('壞了'); }; }); // 只有腳下那片的地面高低用到這一支
