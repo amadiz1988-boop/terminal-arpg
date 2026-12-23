@@ -19,9 +19,10 @@ import * as WATER_GL from '../ops/ro-stack/dashboard/odin-glass-water-gl.mjs';
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard'), read = f => readFileSync(join(DASH, f), 'utf8');
 const T = h => { const [a, b] = h.split(':').map(Number); return GAME_EPOCH + (4100 + (a + b / 60) / 24) * GAME_DAY; };
 const swap = (file, from, to) => { const s = read(file); assert.equal(s.split(from).length - 1, 1, `${file}: the text is there once: ${from}`); return s.replace(from, () => to); };
-async function load(file, source = read(file)) {
+async function load(file, source = read(file), more = {}) { // more：{ 檔名: 改過的原文 }，file 改成從旁邊載這幾個
   const dir = mkdtempSync(join(tmpdir(), 'glass-lean-')), f = join(dir, file), root = pathToFileURL(DASH).href;
-  try { writeFileSync(f, source.replaceAll("from './", `from '${root}/`)); return await import(pathToFileURL(f).href); } finally { rmSync(dir, { recursive: true, force: true }); }
+  try { let text = source.replaceAll("from './", `from '${root}/`); for (const [name, body] of Object.entries(more)) { writeFileSync(join(dir, name), body.replaceAll("from './", `from '${root}/`)); text = text.replaceAll(`from '${root}/${name}'`, `from './${name}'`); }
+    writeFileSync(f, text); return await import(pathToFileURL(f).href); } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 const PROJ = [5.24, 0, 0, 0, 0, 2.414, 0, 0, 0, 0, -1.002, -1, 0, 0, -2, 0]; // 直式、45° 鏡片（同 test-g211-odin-glass-motes.mjs）
 function cam(deg, pitch = 0, E = [200, -8, 200]) {
@@ -48,10 +49,10 @@ void test('省力玻璃（原文）：小圖和舊合成同一份算式、不讀
 // ---- 假 GL：這一格畫了哪幾筆 ----
 const NAMES = new Map([[GLSL.COMP_FS, 'comp'], [GLSL.DIRT_FS, 'dirt'], [GLSL.LAYER_FS, 'layer'], [GLSL.LITE_FS.wet, 'wet'], [GLSL.LITE_FS.dry, 'dry'], [GLSL.LITE_FS.all, 'all'], [GLSL.MOTE_FS, 'mote'], [WATER_GL.SMALL_FS, 'small'], [WATER_GL.BEAD_FS, 'bead'], [WATER_GL.DROP_FS, 'drop'], [WATER_GL.SHADE_FS, 'shade'], [WATER_GL.GLOW_FS, 'glow'], [WATER_GL.HAZE_FS, 'haze']]);
 function rig(mod, { at, weather, wet = 0, map = 'prontera', lean, fine } = {}) {
-  let yaw = 120, t = 1000, id = 0, list = [], cur = null, calls = [], textures = 0, target = 'screen', tossed = [], reds = 0; const uni = {}; // uni：每支程式每個參數最後送到的值（「程式名.參數名」）
+  let yaw = 120, t = 1000, id = 0, list = [], cur = null, calls = [], textures = 0, target = 'screen', tossed = [], reds = 0; const uni = {}, redBy = new Map(); // redBy：單色上傳按大小分（路徑圖、擦痕圖大小不同） // uni：每支程式每個參數最後送到的值（「程式名.參數名」）
   const base = { drawingBufferWidth: 390, drawingBufferHeight: 844, canvas: { width: 390, height: 844, getBoundingClientRect: () => ({ left: 0, top: 0, right: 390, bottom: 844, width: 390, height: 844 }) },
     useProgram(p) { cur = p; }, uniform1f(at2, v) { uni[`${cur?.name}.${at2}`] = v; }, bindFramebuffer(_t, f) { target = f ? `fb${f.id}` : 'screen'; }, isEnabled: () => false, getExtension: () => null, getParameter: () => null, invalidateFramebuffer(_t, list2) { tossed.push([target, list2.length]); },
-    drawArrays(_m, first, n) { calls.push([cur?.name ?? '?', first, n, target]); }, texSubImage2D(...a) { if (a[6] === 'RED') reds++; }, drawArraysInstanced(_m, first, n, k) { calls.push([cur?.name ?? '?', first, n * k, target]); }, createTexture: () => ({ id: ++textures }) };
+    drawArrays(_m, first, n) { calls.push([cur?.name ?? '?', first, n, target]); }, texSubImage2D(...a) { if (a[6] === 'RED') { reds++; redBy.set(`${a[4]}x${a[5]}`, (redBy.get(`${a[4]}x${a[5]}`) ?? 0) + 1); } }, drawArraysInstanced(_m, first, n, k) { calls.push([cur?.name ?? '?', first, n * k, target]); }, createTexture: () => ({ id: ++textures }) };
   const gl = new Proxy(base, { get: (o, k) => (k in o ? o[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : () => ({ id: ++id })) });
   const Post = { register(m) { list.push(m); m.init(); }, clean() { list = []; }, beforeRenderPass(g, out) { g.bindFramebuffer('FRAMEBUFFER', out?.framebuffer ?? null); }, afterRenderPass() {}, render(g) { for (const m of list) if (m.isActive()) m.render(g, 'scene', null); } };
   const program = (_g, _vs, fs) => { assert.ok(NAMES.has(fs), '認得這支程式'); return { name: NAMES.get(fs), attribute: { aPosition: 0 }, uniform: new Proxy({}, { get: (_, k) => k }) }; };
@@ -59,7 +60,7 @@ function rig(mod, { at, weather, wet = 0, map = 'prontera', lean, fine } = {}) {
   g.force({ ms: T(at), weather, wet });
   const frame = (dt = 40, turn = 0) => { t += dt; yaw += turn; calls = []; Post.render(gl); return calls; }; // turn：這一格鏡頭轉幾度
   for (let i = 0; i < 5; i++) frame();
-  return { g, frame, textures: () => textures, tossed: () => tossed.splice(0), uni, reds: () => { const r = reds; reds = 0; return r; } };
+  return { g, frame, textures: () => textures, tossed: () => tossed.splice(0), uni, reds: () => { const r = reds; reds = 0; return r; }, redBy: () => { const m = new Map(redBy); redBy.clear(); return m; } };
 }
 const names = calls => calls.map(c => c[0]);
 function nodeChecks(mod) {
@@ -101,6 +102,16 @@ function nodeChecks(mod) {
     ok(T2.length >= 3 && T2.every(([at]) => at !== 'screen' && small.has(at)) && T2.some(([, n]) => n === 4), `discard before the small targets are redrawn: ${JSON.stringify(T2)} of ${JSON.stringify([...small])}`);
     const O = rig(mod, { at: '12:00', weather: 'rain', wet: 1, lean: () => false }); O.tossed(); O.frame(); ok(O.tossed().length === 0, 'the old pane never discards');
   }
+  { // 水滴的路徑圖（單色那張）每兩格才重傳一次（水滴照樣每格算）；舊玻璃每格；畫面很慢（每格 60 毫秒）每格傳；手擦中每格傳；換了 WebGL 環境的下一格一定傳
+    const R = rig(mod, { at: '12:00', weather: 'rain', wet: 1 }); R.reds(); for (let i = 0; i < 40; i++) R.frame(17); const half = R.reds();
+    const O = rig(mod, { at: '12:00', weather: 'rain', wet: 1, lean: () => false }); O.reds(); for (let i = 0; i < 40; i++) O.frame(17); const every = O.reds();
+    ok(half >= 18 && half <= 22 && every >= 38, `the path map goes up every other frame: ${half} of 40 (the old pane ${every})`);
+    R.reds(); for (let i = 0; i < 20; i++) R.frame(60); const slow = R.reds(); ok(slow >= 19, `a slow screen sends it every frame: ${slow} of 20`);
+    R.redBy(); R.frame(17); R.frame(17); const size = [...R.redBy().keys()]; ok(size.length === 1, `only the path map is single-channel when nothing is wiped: ${size}`);
+    R.g.rub(1, 100, 400); R.g.rub(1, 140, 400); R.frame(17); R.redBy(); for (let i = 0; i < 10; i++) { R.g.rub(1, 150 + i * 6, 400 + i * 3); R.frame(17); } const wiping = R.redBy().get(size[0]) ?? 0; R.g.rub(1, null);
+    ok(wiping >= 9, `while a finger wipes the path map goes up every frame: ${wiping} of 10`);
+    const N = rig(mod, { at: '12:00', weather: 'rain', wet: 1 }); for (const pre of [1, 2]) { for (let i = 0; i < pre; i++) N.frame(17); N.g.contextRestored(); N.reds(); N.frame(17); const up = N.reds(); ok(up >= 1, `a new WebGL context: the path map goes up on the very next frame, odd or even (${pre}: ${up})`); }
+  }
   { // 參數沒變就不重送；但新舊一切換要全部重送一次（舊的那條路直接改同幾支程式的參數）：省力 uFine＝1 → 退回舊的、改成 0.4 → 切回省力、改回 1，水滴那支最後拿到的要是 1
     let f = 1; const R = rig(mod, { at: '12:00', weather: 'rain', wet: 1, fine: () => f }); R.frame(17); const a = R.uni['drop.uFine'];
     R.g.lean(false); f = 0.4; R.frame(17); const b = R.uni['drop.uFine']; R.g.lean(true); f = 1; R.frame(17); const c = R.uni['drop.uFine'];
@@ -110,10 +121,10 @@ function nodeChecks(mod) {
   }
   { // 每一刀可以單獨關（樣品頁逐刀量用）；執行中 lean(false) 退回舊玻璃＝每一刀都關
     const one = (parts, runtimeOff = false) => { const R = rig(mod, { at: '12:00', weather: 'rain', wet: 1, lean: () => parts }); if (runtimeOff) R.g.lean(false); R.tossed(); R.reds(); let small = 0, layer = 0; for (let i = 0; i < 20; i++) { const n = names(R.frame(17, 0.5)); if (n.includes('small')) small++; if (n.includes('layer')) layer++; } return { small, layer, tossed: R.tossed().length, reds: R.reds() }; };
-    const all = one(true), noSkip = one({ skip: false }), noToss = one({ toss: false }), off = one(true, true);
-    ok(all.small === 10 && all.layer === 20 && all.tossed > 30, `every part on: ${JSON.stringify(all)}`);
-    ok(noSkip.small === 20 && noSkip.layer === 20 && noSkip.tossed > 30, `only the skipping off: ${JSON.stringify(noSkip)}`); ok(noToss.tossed === 0 && noToss.small === 10, `only the discard off: ${JSON.stringify(noToss)}`);
-    ok(off.small === 20 && off.layer === 0 && off.tossed === 0, `lean(false) at run time turns every part off: ${JSON.stringify(off)}`);
+    const all = one(true), noSkip = one({ skip: false }), noToss = one({ toss: false }), fine = one({ coarse: false }), off = one(true, true);
+    ok(all.small === 10 && all.layer === 20 && all.tossed > 30 && all.reds <= 11, `every part on: ${JSON.stringify(all)}`);
+    ok(noSkip.small === 20 && noSkip.layer === 20 && noSkip.reds <= 11 && noSkip.tossed > 30, `only the skipping off: ${JSON.stringify(noSkip)}`); ok(noToss.tossed === 0 && noToss.small === 10, `only the discard off: ${JSON.stringify(noToss)}`);
+    ok(fine.reds >= 19 && fine.small === 10, `only the coarse water off: ${JSON.stringify(fine)}`); ok(off.small === 20 && off.layer === 0 && off.tossed === 0 && off.reds >= 19, `lean(false) at run time turns every part off: ${JSON.stringify(off)}`);
   }
   // 開關：網址 ?glass=old 記在裝置上；?glass=new 取消；存不了就只照網址
   const store = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v); } }; }, s = store(), broken = { getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); } };
@@ -139,14 +150,18 @@ const NODE_MUTANTS = {
   '舊玻璃也隔格': [': !(soft > 0) && frames % 2 === 1;', ': frames % 2 === 1;'],
   '小畫布重畫前不丟': ["const toss = g => { if (part('toss')) g.invalidateFramebuffer(g.FRAMEBUFFER, [g.COLOR_ATTACHMENT0]); };", 'const toss = () => {};'],
   '舊玻璃也丟': ["const toss = g => { if (part('toss')) g.invalidateFramebuffer", 'const toss = g => { if (true) g.invalidateFramebuffer'],
+  '路徑圖還是每格傳': ['drops.path(g, rain, lazy)', 'drops.path(g, rain, false)'],
+  '畫面很慢也隔格傳': ['frames % 2 === 1 && t - pathAt < 50, path', 'frames % 2 === 1, path'],
+  '手擦中也隔格傳': ["part('coarse') && !mask && !beads && frames", "part('coarse') && frames"],
   '執行中退回舊玻璃還照新的規則隔格': ['const L = !leanOff && lean(); return L === true', 'const L = lean(); return L === true'],
   '個別關不掉': ['(Boolean(L) && L[k] !== false)', 'Boolean(L)'],
   '切換新舊不重送': ['if (thrift !== thriftWas) { sent.clear(); thriftWas = thrift; }', 'thriftWas = thrift;'],
-  '值沒變也重送': ['if (last.get(at) === k) return false;', ''],
+  '值沒變也重送': ['if (s[0] !== a) { s[0] = a; t.g.uniform1f(at, a); }', '{ s[0] = a; t.g.uniform1f(at, a); }'],
   '小圖每格重建': ['if (Lt && (Lt.w !== w || Lt.h !== h)) freeLayer();', 'freeLayer();'],
   '網址的 old 不記': ["if (q === 'old' || q === 'new') store.setItem('g8l-glass', q); else", 'if (false) store.setItem(0, q); else'],
 };
 void test('省力玻璃（node）：每個變異都讓某一條變紅', async () => {
+  { const gl2 = 'odin-glass-water-gl.mjs', bad = nodeChecks(await load('odin-glass.mjs', read('odin-glass.mjs'), { [gl2]: swap(gl2, 'if (wait && trail) return trail;', 'if (wait) return trail;') })); assert.notDeepEqual(bad, [], '還沒有路徑圖也先不傳'); assert.deepEqual(nodeChecks(await load('odin-glass.mjs', read('odin-glass.mjs'), { [gl2]: read(gl2) })), [], '從旁邊載沒改過的那一份照樣全過'); }
   for (const [name, [from, to]] of Object.entries(NODE_MUTANTS)) { let bad; try { bad = nodeChecks(await load('odin-glass.mjs', swap('odin-glass.mjs', from, to))); } catch (e) { bad = [`threw: ${e.message}`]; } assert.notDeepEqual(bad, [], name); } // 改壞後直接丟錯也算擋住
 });
 

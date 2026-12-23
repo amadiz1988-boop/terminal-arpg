@@ -145,8 +145,8 @@ export function createWaterLayer({ gl, createProgram, fill, toss = () => {}, sen
       g.uniform1f(u.uFilm, film); g.uniform1f(u.uMist, mist); g.uniform1f(u.uMax, max); g.uniform1f(u.uSpread, spread); fill(P.glow); return glow.tex;
     },
     // 滑過的路徑圖：有變才上傳
-    path(g, water) {
-      const t = water.take(); if (!t) return trail; g.activeTexture(g.TEXTURE0);
+    path(g, water, wait = false) { // wait：這一格先不傳，沿用上一格那張（還沒有圖就照傳）
+      if (wait && trail) return trail; const t = water.take(); if (!t) return trail; g.activeTexture(g.TEXTURE0);
       if (!trail || trailSize !== t.size.join()) { if (trail) g.deleteTexture(trail); trail = make(1, g.R8, t.size[0], t.size[1], g.CLAMP_TO_EDGE, g.LINEAR); trailSize = t.size.join(); } else g.bindTexture(g.TEXTURE_2D, trail);
       g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, t.size[0], t.size[1], g.RED, g.UNSIGNED_BYTE, t.at); g.pixelStorei(g.UNPACK_ALIGNMENT, 4); return trail;
     },

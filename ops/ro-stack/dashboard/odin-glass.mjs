@@ -309,7 +309,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
   const draw = p => { gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(p.attribute.aPosition); gl.vertexAttribPointer(p.attribute.aPosition, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 6); };
 
   const LAMP = [1, 0.62, 0.27], GLOW_MAX = 3; // 燈火的顏色；光暈圖的 1.0 代表多亮
-  // 省力玻璃的哪一刀開著：lean() 回 true＝全部；回物件＝可以個別關（{ skip 縮圖隔格, toss 先丟舊內容, thrift 參數不重送 } 給 false；樣品頁逐刀量用）；退回舊玻璃＝全部關
+  // 省力玻璃的哪一刀開著：lean() 回 true＝全部；回物件＝可以個別關（{ skip 縮圖隔格, toss 先丟舊內容, coarse 水滴的路徑圖隔格上傳, thrift 參數不重送 } 給 false；樣品頁逐刀量用）；退回舊玻璃＝全部關
   const part = k => { const L = !leanOff && lean(); return L === true || (Boolean(L) && L[k] !== false); };
   const toss = g => { if (part('toss')) g.invalidateFramebuffer(g.FRAMEBUFFER, [g.COLOR_ATTACHMENT0]); }; // 這張畫布馬上要整張重畫：舊內容丟掉
   // 省力玻璃：水珠那幾支與精簡合成、浮塵的參數，值沒變就不重送（一格少幾十個指令；這些參數大多整段時間不變。合成／小圖那一組照舊每格送：既有測試看的是「這一格有沒有送」）。sent：每支程式各記各的（參數位置 → 上次送的值），換了 WebGL 環境清掉（contextRestored）。
@@ -317,9 +317,14 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
   const sent = new Map(); let thriftWas = null; // thriftWas：上一格是不是省力玻璃——新舊一切換就把記錄清掉（舊的那條路直接改同幾支程式的參數，記錄不知道）
   function thrifty(prog, g) {
     let t = sent.get(prog); if (t) { t.g = g; return t; }
-    const last = new Map(), fresh = (at, v) => { if (at === undefined || at === null) return false; const k = v.length === 1 ? v[0] : v.join(); if (last.get(at) === k) return false; last.set(at, k); return true; };
-    t = { g, TEXTURE_2D: gl.TEXTURE_2D, useProgram: p => t.g.useProgram(p), activeTexture: u => t.g.activeTexture(u), bindTexture: (k, x) => t.g.bindTexture(k, x) };
-    for (const i of [0, 1, 2, 3, 4, 10, 11]) t[`TEXTURE${i}`] = gl[`TEXTURE${i}`]; for (const fn of ['uniform1i', 'uniform1f', 'uniform2f', 'uniform3f', 'uniform4f']) t[fn] = (at, ...v) => { if (fresh(at, v)) t.g[fn](at, ...v); };
+    const last = new Map(), slot = at => { let s = last.get(at); if (!s) last.set(at, s = new Float64Array(4).fill(NaN)); return s; }; // 每個參數位置記四個數字（一開始 NaN＝第一次一定送）。直接比數字：不收成陣列、不接成字串（一格幾十次，每次都配東西的話手機上比多送一次還貴；實測見 REPORT 第七階段）
+    t = { g, TEXTURE_2D: gl.TEXTURE_2D, useProgram: p => t.g.useProgram(p), activeTexture: u => t.g.activeTexture(u), bindTexture: (k, x) => t.g.bindTexture(k, x),
+      uniform1i(at, a) { if (at === undefined || at === null) return; const s = slot(at); if (s[0] !== a) { s[0] = a; t.g.uniform1i(at, a); } },
+      uniform1f(at, a) { if (at === undefined || at === null) return; const s = slot(at); if (s[0] !== a) { s[0] = a; t.g.uniform1f(at, a); } },
+      uniform2f(at, a, b) { if (at === undefined || at === null) return; const s = slot(at); if (s[0] !== a || s[1] !== b) { s[0] = a; s[1] = b; t.g.uniform2f(at, a, b); } },
+      uniform3f(at, a, b, c) { if (at === undefined || at === null) return; const s = slot(at); if (s[0] !== a || s[1] !== b || s[2] !== c) { s[0] = a; s[1] = b; s[2] = c; t.g.uniform3f(at, a, b, c); } },
+      uniform4f(at, a, b, c, d) { if (at === undefined || at === null) return; const s = slot(at); if (s[0] !== a || s[1] !== b || s[2] !== c || s[3] !== d) { s[0] = a; s[1] = b; s[2] = c; s[3] = d; t.g.uniform4f(at, a, b, c, d); } } };
+    for (const i of [0, 1, 2, 3, 4, 10, 11]) t[`TEXTURE${i}`] = gl[`TEXTURE${i}`];
     sent.set(prog, t); return t;
   }
   const send = (g, prog) => (part('thrift') ? thrifty(prog, g) : g);
@@ -331,7 +336,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     gl.bindFramebuffer(gl.FRAMEBUFFER, dirt.fb); gl.viewport(0, 0, dirt.w, dirt.h); gl.useProgram(P.dirt); draw(P.dirt); if (blend) gl.enable(gl.BLEND); gl.deleteTexture(table);
     gl.bindTexture(gl.TEXTURE_2D, dirt.tex); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.REPEAT); gl.bindTexture(gl.TEXTURE_2D, null); }
   // 光圖（倒影＋光源附近的指紋刮痕）：雲飄到哪、上次畫進哪張目標、那時鏡頭在哪、哪個時刻
-  const drift = [0, 0, 0, 0], float4 = [0, 0, 0, 0], viewWas = new Float32Array(16), LP = new Float32Array(16), LC = new Float32Array(12); let motes = 0, liteWas = null, leanOff = false, smallAt = -Infinity, driftAt = null, lightIn = null, lightAt = 0;
+  const drift = [0, 0, 0, 0], float4 = [0, 0, 0, 0], viewWas = new Float32Array(16), LP = new Float32Array(16), LC = new Float32Array(12); let motes = 0, liteWas = null, leanOff = false, smallAt = -Infinity, pathAt = -Infinity, driftAt = null, lightIn = null, lightAt = 0;
   let rainT = 0, beadT = 0; // 細水珠的鐘：下雨才走（雨停就停在原地）
   let seen = 1, seenAt = null; // 讓開：現在看得到幾分（0～1）、上一次算的時刻
   let params = glassParams(null, 0), madeOf = [], active = false, env = null, envAt = -Infinity, mapName = '', wet = 0, slant = 0, slantAt = 0;
@@ -363,7 +368,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
       if (beads) for (const b of beads.list) { if (n >= drops.cap) break; const k = Math.min(1, 1 / asp), a = n * 4, c = a + drops.cap * 4; if (b.v > 0) rain.mark(b.x * size[0], b.y * size[1] + b.r * 0.3 * k, b.r * 0.66 * k, size); drops.data.set([b.x * size[0], b.y * size[1], b.r * 0.55 * k, Math.min(0.55, b.v * 2.6) + 0.06], a); drops.data.set([(n * 0.618) % 1, Math.min(1, b.a), 0, b.v], c); drops.data.fill(0, a + drops.cap * 8, a + drops.cap * 8 + 4); n++; } // 被手指推開的水珠（R2 ③）
     } else if (rainAt !== null) { rain.clear(); rainAt = null; }
     if (!small) freeWater(); // 乾了、霧散了：縮圖、水珠資料都還回去
-    const path = water ? drops.path(g, rain) : null;
+    const lazy = part('coarse') && !mask && !beads && frames % 2 === 1 && t - pathAt < 50, path = water ? drops.path(g, rain, lazy) : null; if (water && !lazy) pathAt = t; // 省力玻璃：路徑圖隔一格才上傳（水滴照樣每格算，圖晚一格；畫面很慢、手擦中照舊每格傳）
     // 光圖（1/4）：鏡頭在動每幀畫，不動時每 GLASS.lightMs 畫一次（雲飄得慢）
     const dry = p.pane > 0.001, X2 = dry ? ensure(W, H, 'd') : giveBack('d') ?? null, view = camera(), dt = driftAt === null ? 0 : Math.min(1, Math.max(0, t - driftAt) / 1000); driftAt = t;
     // 浮塵（COMP_VS）：鏡頭一動，60 格外、30 格外的東西在畫面上移了多少＝遠的、近的灰塵跟著移多少（近的多動的那份分五層，每層 1/4，所以繞 4 才接得起來）
