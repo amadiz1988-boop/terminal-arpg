@@ -133,6 +133,14 @@ export function groundOpaque(gl, draw, Models, args) {
   const first = Models?.g8lSolids?.(...args) === true; if (first) gl.depthFunc(gl.LESS);
   gl.disable(gl.BLEND); const r = draw(); gl.enable(gl.BLEND); if (first) gl.depthFunc(gl.LEQUAL); return r;
 }
+// 一格的地面（odin-gfx.mjs 每格叫）：沉浸（opaque）照上面；還沒抬過頭的時候，先用同一套狀態在畫面外畫一次——手機的繪圖管線連「混不混色」、哪一份程式一起編，留到第一次抬頭才編會頓一下（同 odin-sky.mjs warm）。
+// 模型貼圖都到了、鏡頭裡有模型才做（Models.g8lCold），每張圖一次；視埠放在畫面外，一個點都不會動到
+export function groundPass(gl, opaque, draw, { Ground, Models }, args) {
+  if (opaque) return groundOpaque(gl, draw, Models, args);
+  const r = draw(); if (!Models?.g8lCold?.(...args)) return r;
+  const view = gl.getParameter(gl.VIEWPORT); gl.viewport(-2, -2, 1, 1); Models.g8lSolids(...args, true);
+  Ground.g8lUse?.(true); gl.disable(gl.BLEND); draw(); gl.enable(gl.BLEND); Ground.g8lUse?.(false); gl.viewport(...view); return r;
+}
 // C8（12/24）：同一支程式另外編一份「不會丟點」的，沉浸時畫沒洞的房子與地面用。iPhone 的顯示晶片會先挑出最前面的點才上色，但著色器裡只要有 discard 就不行
 // （Apple WWDC20 10632「feedback fragments」：先畫不透明的、再畫會丟點的），一排排的房子每一層都算。貼圖完全沒洞、沒有要淡化、不在洞穴俯瞰的時候，那幾句 discard 本來就不會成立，拿掉畫面一樣。
 export function opaqueOnly(fs) { // 有一句拿不掉就回 null：不做這一份，照舊
