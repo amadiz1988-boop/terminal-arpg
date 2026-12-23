@@ -1,5 +1,5 @@
 // G8L-211 諸神黃昏斷界：收圈以外的四種節奏手勢（使用者 12/23：「都可以用，就隨機出現」）：連點 tap、滑條 slide（折返 back）、轉盤 spin、蓄力放手 hold。
-// 這支只有邏輯（node 可測）：時間軸、判定、位置、刀路、抽籤、示範、手指。怎麼畫由 scene() 交出去的純資料決定（畫的那一層可以整個換掉）。收圈在 odin-strike-ready.mjs；結果都從 odin-strike.mjs land({ grade, dt, cuts }) 進。
+// 這支只有邏輯（node 可測）：時間軸、判定、位置、刀路、抽籤、示範、手指。怎麼畫由 scene() 交出去的純資料決定（odin-strike-notes-paint.mjs；外觀可以整個換掉）。收圈在 odin-strike-ready.mjs；結果都從 odin-strike.mjs land({ grade, dt, cuts }) 進。
 // 原廠對照：RO 客戶端與 roBrowser 沒有節奏手勢可沿用，斷界是本專案自製。概念與數值借 osu（滑條跟球範圍 2.4 倍 DrawableSliderBall.cs FOLLOW_AREA；轉盤最寬的過關線每分鐘 90 圈 Spinner.cs CLEAR_RPM_RANGE），素材全用現成的。
 const TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
@@ -57,7 +57,7 @@ export function follow(lay, { goal, mobs = [] }) {
   if (lay.ids) lay.ids.forEach((id, i) => { const m = mobs.find(q => q.id === id); if (m) lay.spots[i] = [clamp(m.x, lay.box.l, lay.box.r), clamp(m.y, lay.box.t, lay.box.b)]; }); else if (lay.c && goal) lay.c = [goal.x, goal.y]; return lay;
 }
 export const ballAt = (lay, u) => { const P = PLAN[lay.kind], p = clamp((u - P.head) / P.run), f = (lay.kind === 'back' ? 1 - Math.abs(1 - 2 * p) : p) * (lay.track.length - 1), i = Math.min(lay.track.length - 2, Math.floor(f)); return [0, 1].map(j => lay.track[i][j] + (lay.track[i + 1][j] - lay.track[i][j]) * (f - i)); };
-// 刀路：一條不打結的線（本體只會把畫面切成兩半，odin-strike-path.mjs）。轉盤＝繞過主角腳下的大弧，順著玩家轉的方向；蓄力＝從手指穿過主角；折返的第二刀、轉盤的整圈由畫面層畫
+// 刀路：一條不打結的線（本體只會把畫面切成兩半，odin-strike-path.mjs）。轉盤＝繞過主角腳下的大弧，順著玩家轉的方向；蓄力＝從手指穿過主角；折返的第二刀、轉盤其餘的一圈由本體用同一支刀光一起畫（odin-strike.mjs release 的 more）
 export function cutOf(lay, { finger = null, sign = 1 } = {}) {
   if (lay.spots) return curve(lay.spots, 24); if (lay.track) return lay.track.filter((_, i) => i % 2 === 0);
   if (lay.kind === 'spin') return Array.from({ length: 24 }, (_, i) => { const a = Math.PI * (0.5 + sign * 0.36 * (i / 11.5 - 1)); return [lay.c[0] + Math.cos(a) * lay.R, lay.c[1] + Math.sin(a) * lay.R]; });
@@ -115,7 +115,7 @@ export function bot(lay, u, { dt = 0, cover = 1, turns = 2.6 } = {}) {
 }
 
 // ---- 接到斷界：手指（bindSlash 的 gesture）、每格 tick、示範、休息 ----
-// env：size() 畫面 { left, top, w, h }、goal() 收圈的目標環 { x, y, r }｜null、mobs()、beat(哪一聲, 第幾下, 還要等幾毫秒)、land({ grade, dt, cuts }) 判定結果、redraw() 排不出來：換一種、shown 示範過的（Set 那樣的 has／add）
+// env：size() 畫面 { left, top, w, h }、goal() 收圈的目標環 { x, y, r }｜null、mobs()、beat(哪一聲, 第幾下, 還要等幾毫秒)、land({ grade, dt, cuts, lay }) 判定結果（lay 這一次排在哪）、redraw() 排不出來：換一種、shown 示範過的（Set 那樣的 has／add）
 export function createGesture({ env, now = () => performance.now(), rnd = Math.random }) {
   let kind = 'ring', act = null, demo = null, on = false, restUntil = 0, hit = null; // demo { from 開始的時刻, p 手指 }；hit 剛剛那一下（畫面層收尾用）
   const view = () => { const b = env.size(), goal = env.goal(); return goal && { size: { w: b.w, h: b.h }, goal, mobs: env.mobs?.() ?? [] }; };
@@ -125,7 +125,7 @@ export function createGesture({ env, now = () => performance.now(), rnd = Math.r
   const told = t => { env.shown.add(act.lay.kind); wake(t); }; // 示範過一次就不再出現
   function done(r) {
     if (!r) return; const b = env.size(), t = now(); hit = { t, grade: r.grade, value: r.value ?? null, lay: act.lay, line: r.line ?? null };
-    env.land({ grade: r.grade, dt: r.dt, cuts: r.line ? [r.line.map(([x, y], i) => ({ x: b.left + x, y: b.top + y, t: i * 12 }))] : null });
+    env.land({ grade: r.grade, dt: r.dt, cuts: r.line ? [r.line.map(([x, y], i) => ({ x: b.left + x, y: b.top + y, t: i * 12 }))] : null, lay: act.lay });
   }
   function ghost(t) { // 示範：機器手指照著做一遍，結果不算
     const p = bot(act.lay, t - demo.from - (PLAN[act.lay.kind].free ? 600 : 0)), was = demo.p?.down; if (p.down && !was) act.down(p.x, p.y, t); else if (p.down) act.move(p.x, p.y); else if (was) act.up(t); act.tick(t); demo.p = p; if (act.over() && t >= (demo.end ??= t + 400)) told(t);

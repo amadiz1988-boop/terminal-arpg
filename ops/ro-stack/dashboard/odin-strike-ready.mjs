@@ -26,7 +26,7 @@ export const GRADES = Object.freeze({
   good: Object.freeze({ hit: true, ink: '不錯', word: 'GOOD', tint: Object.freeze([0.55, 0.93, 0.62]), buzz: 14 }),
   miss: Object.freeze({ hit: false, ink: '再來', word: 'MISS', tint: Object.freeze([1, 0.66, 0.78]), buzz: 8 }),
 });
-// 每次神力集滿抽一組：玩法×樣式×速度×字（使用者 12/23：都隨機）。gesture 玩法，目前只有收圈 'ring' 一種；別的玩法（g211-strike-gestures）加在這張表，判定不用改（judge 只吃差幾毫秒）。MISS 後重試沿用同一組；連續兩次不會抽到完全相同的一組。判定寬度三種速度都一樣
+// 每次神力集滿抽一組：玩法×樣式×速度×字（使用者 12/23：都隨機）。gesture 這張表只有收圈 'ring'；別的玩法與外觀（look）各抽各的，在 odin-strike.mjs lot 併進來。MISS 後重試沿用同一組；連續兩次不會抽到完全相同的一組。判定寬度三種速度都一樣
 export const STYLES = Object.freeze(['disc', 'iris', 'ring'].flatMap(kind => Object.keys(PACE).flatMap(pace => ['word', 'ink'].map(set => Object.freeze({ gesture: 'ring', kind, pace, set })))));
 export function drawStyle(last = null, rnd = Math.random) { const list = STYLES.filter(s => s !== last); return list[Math.floor(rnd() * list.length)]; }
 // 離正中差幾毫秒（負＝早）→ 哪一級
@@ -138,21 +138,21 @@ export const POP = Object.freeze({
   good: { wide: 0.42, ms: 900, glow: 'rgb(90 220 130 / 65%)', way: [{ transform: S(0.92, 0.92, 16), opacity: 0.2 }, { transform: S(1), opacity: 1, offset: 0.11 }, { transform: S(1, 1, -3), opacity: 1, offset: 0.7 }, { transform: S(1, 1, -14), opacity: 0 }] },
   miss: { wide: 0.34, ms: 900, glow: 'rgb(255 140 180 / 55%)', way: [{ transform: S(0.6), opacity: 0.3 }, { transform: S(1.28, 0.70, 5), opacity: 1, offset: 0.08 }, { transform: S(0.84, 1.20, -9), offset: 0.21 }, { transform: S(1.10, 0.92, 2), offset: 0.34 }, { transform: S(0.97, 1.03, -2), offset: 0.47 }, { transform: S(1), opacity: 1, offset: 0.72 }, { transform: S(0.96, 0.96, 10), opacity: 0 }] },
 });
-// 字放哪（hero { x, y 腳, h 人物高 }、w/tall 字的寬高、top 上面留給按鈕與代幣列的高度）→ { x 中心, y 上緣, k 縮多少 }：永遠完整在畫面裡、不蓋臉
-export function popAt({ x, y, h }, w, tall, W, H, top = 100) {
-  const hat = y - h * BODY.hat, mid = clamp(x, w / 2 + 6, W - w / 2 - 6); if (!h || hat - tall - 6 >= top) return { x: mid, y: h ? hat - tall - 6 : H * 0.3, k: 1 }; // 頭頂上方
+// 字放哪（hero { x, y 腳, h 人物高 }、w/tall 字的寬高、top 上面留給按鈕與代幣列的高度、lid 有大環時環的上緣：字在環上面）→ { x 中心, y 上緣, k 縮多少 }：永遠完整在畫面裡、不蓋臉
+export function popAt({ x, y, h }, w, tall, W, H, top = 100, lid = Infinity) {
+  const hat = Math.min(y - h * BODY.hat, lid), mid = clamp(x, w / 2 + 6, W - w / 2 - 6); if (!h || hat - tall - 6 >= top) return { x: mid, y: h ? hat - tall - 6 : H * 0.3, k: 1 }; // 頭頂上方
   const face = h * BODY.head + 10, right = W - x - face - 6, left = x - face - 6, room = Math.max(left, right), k = Math.min(1, room / w); // 鏡頭近、頭頂沒有位置：臉的旁邊，哪邊空放哪邊，放不下就縮小
   if (k >= 0.5) return { x: x + (right >= left ? 1 : -1) * (face + w * k / 2), y: clamp(y - h * (BODY.top + BODY.chin) / 2 - tall * k / 2, top, H - SAFE.bottom - tall * k), k };
   return { x: mid, y: clamp(y - h * BODY.chin + 8, top, H - SAFE.bottom - tall), k: 1 }; // 兩邊都太窄：下巴底下
 }
 // art：{ word 英文, ink 水墨 } 各四張 { url, ratio 高／寬 }（odin-strike-nebulae.mjs STRIKE_ART.grades）。ready(哪一套)：神力滿了先抓好、解好；到時候還沒好就用文字頂著
 export function createPop({ doc, box, mount, art }) {
-  const view = doc.defaultView; let root = null, timer = null, set = '', pics = {}; const hide = () => { view.clearTimeout(timer); timer = null; root?.remove(); root = null; };
-  const plain = (grade, w) => { const e = doc.createElement('div'), c = GRADES[grade].tint.map(v => Math.round(v * 255)).join(' '); e.textContent = set === 'ink' ? GRADES[grade].ink : GRADES[grade].word; e.style.cssText = `font:italic 900 ${w / 3.4}px/1.2 "Arial Black",Impact,"PingFang TC","Microsoft JhengHei",sans-serif;text-align:center;color:rgb(${c});text-shadow:0 0 6px #000,0 2px 0 #000;white-space:nowrap`; return e; };
-  return { hide, shown: () => root !== null, free() { hide(); set = ''; pics = {}; },
+  const view = doc.defaultView; let root = null, timer = null, set = '', pics = {}, spot = null; const hide = () => { view.clearTimeout(timer); timer = null; root?.remove(); root = spot = null; }; // spot：現在這個字的框
+  const plain = (grade, w) => { const e = doc.createElement('div'), c = GRADES[grade].tint.map(v => Math.round(v * 255)).join(' '); e.textContent = set.endsWith('ink') ? GRADES[grade].ink : GRADES[grade].word; e.style.cssText = `font:italic 900 ${w / 3.4}px/1.2 "Arial Black",Impact,"PingFang TC","Microsoft JhengHei",sans-serif;text-align:center;color:rgb(${c});text-shadow:0 0 6px #000,0 2px 0 #000;white-space:nowrap`; return e; };
+  return { hide, shown: () => root !== null, box: () => spot, free() { hide(); set = ''; pics = {}; }, // box { x, y 中心, w, h }；沒有字＝null。圈的光碰到這一塊就淡掉（odin-strike-notes-paint.mjs word）
     ready(next) { if (next === set) return; set = next; pics = Object.fromEntries(Object.entries(art?.[set] ?? {}).map(([grade, { url, ratio }]) => { const img = new view.Image(); img.alt = GRADES[grade].word; img.src = url; return [grade, { img, ratio }]; })); },
-    show(grade, hero) { // 新的一個字直接換掉舊的（連按時不會疊成一團）
-      hide(); const b = box(), P = POP[grade], pic = pics[grade], real = Boolean(pic?.img.complete && pic.img.naturalWidth), w = P.wide * Math.min(b.w, b.h), tall = w * (real ? pic.ratio : 0.36), at = popAt(hero, w, tall, b.w, b.h), e = real ? pic.img : plain(grade, w * at.k); root = doc.createElement('div'); root.className = 'odin-strike-pop'; root.setAttribute('aria-live', 'polite'); root.style.cssText = `position:fixed;left:${b.left}px;top:${b.top}px;width:${b.w}px;height:${b.h}px;overflow:hidden;pointer-events:none;z-index:${READY.z + 1}`; (mount?.() ?? doc.body).append(root);
+    show(grade, hero, lid) { // 新的一個字直接換掉舊的（連按時不會疊成一團）
+      hide(); const b = box(), P = POP[grade], pic = pics[grade], real = Boolean(pic?.img.complete && pic.img.naturalWidth), w = P.wide * Math.min(b.w, b.h), tall = w * (real ? pic.ratio : 0.36), at = popAt(hero, w, tall, b.w, b.h, undefined, lid), e = real ? pic.img : plain(grade, w * at.k); root = doc.createElement('div'); root.className = 'odin-strike-pop'; root.setAttribute('aria-live', 'polite'); root.style.cssText = `position:fixed;left:${b.left}px;top:${b.top}px;width:${b.w}px;height:${b.h}px;overflow:hidden;pointer-events:none;z-index:${READY.z + 1}`; (mount?.() ?? doc.body).append(root); spot = { x: at.x, y: at.y + tall * at.k / 2, w: w * at.k, h: tall * at.k };
       for (const [k, v] of Object.entries({ position: 'absolute', left: `${at.x}px`, top: `${at.y}px`, width: `${w * at.k}px`, height: `${tall * at.k}px`, filter: `drop-shadow(0 0 ${grade === 'perfect' ? 14 : 8}px ${P.glow})` })) e.style.setProperty(k, v); for (const a of e.getAnimations?.() ?? []) a.cancel(); root.append(e); e.animate?.(P.way, { duration: P.ms, easing: 'ease-out', fill: 'both' });
       timer = view.setTimeout(hide, P.ms);
     } };
