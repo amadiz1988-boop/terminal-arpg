@@ -11,6 +11,8 @@ import modelsVs from './vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.j
 import Models from './vendor/rbl/Renderer/Map/Models.js';
 import animFs from './vendor/rbl/Renderer/Map/AnimatedModels.fs.raw.js';
 import spriteFs from './vendor/rbl/Renderer/SpriteBatch.fs.raw.js';
+import spriteVs from './vendor/rbl/Renderer/SpriteBatch.vs.raw.js';
+import Damage from './vendor/rbl/Renderer/Effects/Damage.js';
 import OccluderFade from './vendor/rbl/Renderer/Map/OccluderFade.js';
 import EffectManager from './vendor/rbl/Renderer/EffectManager.js';
 import EntityManager from './vendor/rbl/Renderer/EntityManager.js';
@@ -40,9 +42,9 @@ import CloudWeatherEffect from './vendor/rbl/Renderer/Effects/CloudWeatherEffect
 import PokJukWeatherEffect from './vendor/rbl/Renderer/Effects/PokJukWeatherEffect.js';
 
 // enabled()：關／省電／標準（odin-dof gfxMode）；amount(項目)：畫質平衡器（odin-balance.mjs）。
-export function installStageGfx(gl, enabled, amount = () => 1) {
-  const gfx = installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models, Camera, ThreeDEffect, smokeSprite: EffectTable[44]?.[0]?.spriteName, // 雨 R4：煙囪煙 EF_SMOKE（EffectTable.js:1960）
-    sources: { groundVs, groundFs, modelsVs, modelsFs: OccluderFade.injectShader(modelsFs), animFs: OccluderFade.injectShader(animFs), spriteFs }, enabled, amount, hero: () => Session.Entity, serverNow, vendorWeather: () => !!(RainWeather.isActive() || SnowWeather.isActive()), sound: AudioPreferences.Sound, // 雨 R2：雨聲跟原廠雨聲同一個玩家音效開關／音量（RainWeather.js:508,563）
+export function installStageGfx(gl, enabled, amount = () => 1, balance) { // balance：現在第幾級、有沒有重頭戲（odin-balance.mjs；斷界期間角色照原樣，怪群、斷界、收到 1 級以上不亮受擊）
+  const gfx = installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models, Camera, ThreeDEffect, Damage, balance, smokeSprite: EffectTable[44]?.[0]?.spriteName, // 雨 R4：煙囪煙 EF_SMOKE（EffectTable.js:1960）
+    sources: { groundVs, groundFs, modelsVs, modelsFs: OccluderFade.injectShader(modelsFs), animFs: OccluderFade.injectShader(animFs), spriteVs, spriteFs }, enabled, amount, hero: () => Session.Entity, serverNow, vendorWeather: () => !!(RainWeather.isActive() || SnowWeather.isActive()), sound: AudioPreferences.Sound, // 雨 R2：雨聲跟原廠雨聲同一個玩家音效開關／音量（RainWeather.js:508,563）
     standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); // odin-cinema-stage.mjs:146 同一組
   if (ACTOR_SHADOW.on) { // F-1 人物影子跟著光源走；關著就完全不裝
     const people = gfx.actorShadow = installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas, SpriteRenderer, Altitude, Camera, hero: () => Session.Entity, light: gfx.shadowLight, amount: () => amount('shadow') });
