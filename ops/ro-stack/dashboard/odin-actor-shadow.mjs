@@ -27,7 +27,8 @@ const UNIT = Object.freeze({ index: 5, rgba: 6, mask: 16, own: 17 }); // 5、6�
 const ROW = 20, CELL = 7; // 遮罩一筆剪影、貼地一格各幾個 float
 
 const lum = (r, g, b) => r * 0.2126 + g * 0.7152 + b * 0.0722;
-const sameLight = (a, b) => a === b || Boolean(a && b && Math.hypot(a[0] - b[0], a[2] - b[2]) < 1); // 火把跟著人走：同一支一幀走不到 1 格
+const len = (x, z) => Math.sqrt(x * x + z * z); // 不用 Math.hypot：一格問幾百次（每塊地面、每個人、夜裡每個人每盞燈），WebKit 每次都要離開快路，占影子的兩成多
+const sameLight = (a, b) => a === b || Boolean(a && b && len(a[0] - b[0], a[2] - b[2]) < 1); // 火把跟著人走：同一支一幀走不到 1 格
 
 // 這個人背向哪一盞光（來源 ActorShadows.js select，一人一個影子）。at＝腳下 [x, y, z]（世界座標，y 往上是負）；sun＝{ dir（指向光，同 Legacy light.direction）, power }；
 // lamps＝odin-gfx 這一刻的點光源 [x, y, z, 半徑, r, g, b]；was＝目前這個影子。回 { id（null＝太陽月亮）, dx, dz }：每 1 格身高往哪偏幾格；沒有能投影的光回 null。
@@ -35,7 +36,7 @@ export function pickCast(at, sun, lamps, was = null) {
   const A = ACTOR_SHADOW;
   let best = null, top = 0;
   const offer = (id, x, z, h, power) => {
-    const far = Math.hypot(x, z), slant = far / h;
+    const far = len(x, z), slant = far / h;
     if (!(power > 0 && h > 0 && slant > 0.04)) return; // 比腳低、幾乎在頭頂（或值壞掉）：投不出人形
     const score = power * Math.min(1, (slant - 0.04) / 0.21) * (was && sameLight(was.id, id) ? A.hold : 1);
     if (score <= top) return;
@@ -45,7 +46,7 @@ export function pickCast(at, sun, lamps, was = null) {
   if (sun) offer(null, sun.dir[0], sun.dir[2], -sun.dir[1], sun.power);
   for (const l of lamps) {
     const x = l[0] - at[0], z = l[2] - at[2], h = at[1] - l[1], a = 1 - (x * x + z * z + h * h) / (l[3] * l[3]); // 衰減同地面著色器 g211Lights
-    if (a > 0 && Math.hypot(x, z) >= A.own) offer(l, x, z, h, lum(l[4], l[5], l[6]) * a * a);
+    if (a > 0 && len(x, z) >= A.own) offer(l, x, z, h, lum(l[4], l[5], l[6]) * a * a);
   }
   return best;
 }
@@ -53,7 +54,7 @@ export function pickCast(at, sun, lamps, was = null) {
 export function followCast(was, want, ms) {
   const A = ACTOR_SHADOW, step = ms / (A.fadeMs / 2);
   if (!was || ms > 300) return want && { ...want, o: 1 };
-  const same = want && (was.id === null) === (want.id === null) && was.dx * want.dx + was.dz * want.dz > 0.94 * Math.hypot(was.dx, was.dz) * Math.hypot(want.dx, want.dz);
+  const same = want && (was.id === null) === (want.id === null) && was.dx * want.dx + was.dz * want.dz > 0.94 * len(was.dx, was.dz) * len(want.dx, want.dz);
   if (!same) return was.o > step ? { ...was, o: was.o - step } : want && { ...want, o: 0 };
   const k = 1 - Math.exp(-ms / A.followMs);
   return { id: want.id, dx: was.dx + (want.dx - was.dx) * k, dz: was.dz + (want.dz - was.dz) * k, o: Math.min(1, was.o + step) };
@@ -235,7 +236,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
   function tile(i, j, x, y, z) {
     const a = i - x0, c = j - z0, k = c * S + a;
     if (a < 1 || c < 1 || a >= S - 1 || c >= S - 1 || i < 0 || j < 0 || i >= Altitude.width || j >= Altitude.height || seen[k] === stamp) return;
-    const h = Altitude.getCell(i, j), u = i + 0.5 - x, v = j + 0.5 - z, slack = 1.2 + 0.8 * Math.sqrt(u * u + v * v); // 一格約 500 次：Math.hypot 在 WebKit 是離開快路的呼叫，這一行就占影子的一成
+    const h = Altitude.getCell(i, j), slack = 1.2 + 0.8 * len(i + 0.5 - x, j + 0.5 - z);
     for (let q = 0; q < 4; q++) if (Math.abs(h[q] - y) > slack) return; // 懸崖下、牆頭上那種高度接不上的格子：影子到邊就停，不浮在半空
     seen[k] = stamp;
     const o = tiles++ * CELL, steep = Math.max(h[0], h[1], h[2], h[3]) - Math.min(h[0], h[1], h[2], h[3]); ground[o] = i; ground[o + 1] = j; ground[o + 2] = h[0]; ground[o + 3] = h[1]; ground[o + 4] = h[2]; ground[o + 5] = h[3];
@@ -255,7 +256,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
       const e = w.e, p = e.position, x = p[0] + 0.5, z = p[1] + 0.5, y = -Altitude.getCellHeight(p[0], p[1]), was = w.cast;
       if (Math.abs(x - x0 - S / 2) > S / 2 - 1 || Math.abs(z - z0 - S / 2) > S / 2 - 1) continue;
       const c = w.cast = followCast(was, lamps.length ? pickCast([x, y, z], sun, lamps, was) : day, ms);
-      const slant = c ? Math.hypot(c.dx, c.dz) : 1, k = Math.min(1, A.most / Math.max(1, slant * w.t)), dx = c ? c.dx * k : 0, dz = c ? c.dz * k : 1, size = slant * k;
+      const slant = c ? len(c.dx, c.dz) : 1, k = Math.min(1, A.most / Math.max(1, slant * w.t)), dx = c ? c.dx * k : 0, dz = c ? c.dz * k : 1, size = slant * k;
       const side = (-dz * rx + dx * rz) / size; // 剪影的右邊朝畫面右邊（來源固定一邊，光從鏡頭後面來時人形左右相反）；快要正側面時沿用上一次，不來回翻
       if (c) c.flip = Math.abs(side) < 0.1 && was?.flip ? was.flip : side < 0 ? -1 : 1;
       const flip = c?.flip ?? 1, wide = w.foot; w.narrow = Math.max(0.3, Math.abs(side));
