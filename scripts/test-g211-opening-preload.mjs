@@ -630,13 +630,13 @@ async function stageOrder(app) {
   try {
     await context.route('**/*', async route => {
       const request = route.request(), file = new URL(request.url()).pathname, js = body => route.fulfill({ contentType: 'text/javascript', body });
-      if (file === '/') return route.fulfill({ contentType: 'text/html', body: `<!doctype html><script type="module">import '/opening-preload.mjs'; let odinRblStage = null; ${fn} window.done = loadOdinRblStage().then(stage => Boolean(stage));</script>` });
+      if (file === '/') return route.fulfill({ contentType: 'text/html', body: `<!doctype html><script type="module">import '/opening-preload.mjs'; window.warned = []; console.warn = (...a) => window.warned.push(a.map(String).join(' ')); let odinRblStage = null; const pageAudioContext = () => null; ${fn} window.done = loadOdinRblStage().then(stage => Boolean(stage));</script>` });
       if (file.startsWith('/odin-rbl-bundle/')) { const row = { file: file.split('/').at(-1), type: request.resourceType(), from: performance.now(), to: Infinity }; log.push(row); await new Promise(resolve => setTimeout(resolve, 300)); await js(file.endsWith('odin-rbl-stage.js') ? 'export const createRblStage = () => ({});' : ''); row.to = performance.now(); return undefined; }
       if (file === '/lobby-stage.mjs') return js('export const currentGuardian = () => null, sceneryCovered = () => false;');
       if (file.endsWith('scope.json')) return route.fulfill({ contentType: 'application/json', body: '{"scope":{}}' });
       const source = path.join(DASH, file.slice(1)); return file.endsWith('js') && fs.existsSync(source) ? js(fs.readFileSync(source, 'utf8')) : route.fulfill({ status: 404, body: '' });
     });
-    const page = await context.newPage(); await page.goto('http://stage.test/'); assert.equal(await page.evaluate(() => window.done), true, '舞台載得起來');
+    const page = await context.newPage(); await page.goto('http://stage.test/'); assert.deepEqual(await page.evaluate(async () => [await window.done, window.warned]), [true, []], '舞台載得起來');
     const mine = log.filter(row => row.file === 'odin-rbl-stage.js'), pre = mine.find(row => row.type === 'fetch'), own = mine.find(row => row.type === 'script'); // 攔截請求時瀏覽器不用快取，所以匯入那次也看得到
     assert.ok(pre && own && own.from >= pre.to, `先抓完才匯入：${JSON.stringify(mine)}`);
   } finally { await context.close(); }
