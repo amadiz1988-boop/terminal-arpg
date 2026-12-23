@@ -78,6 +78,7 @@ async function bakeInPage({ map, aliases, RES, NSUN, NSKY, CONE, L: LIGHT, FLOOR
     for (const k of ['MAP_WORLD', 'MAP_GROUND', 'MAP_MODELS']) Thread.hook(k, d => { got[k] = d; });
     Thread.send('LOAD_MAP', `${map}.rsw`, (success, error) => (success ? ok() : no(new Error(`LOAD_MAP ${map}: ${error}`))));
   });
+  (await import('/dash/odin-rbl-worker-loads.mjs')).clientCut(got.MAP_GROUND.mesh); // 地面對角線照官方切，和遊戲畫的同一種
   const world = got.MAP_WORLD, ground = got.MAP_GROUND, models = got.MAP_MODELS ?? { buffer: new Float32Array(0), infos: [] };
   // 太陽方向：MapRenderer.js:489-503（先繞 Y 轉經度、再繞 X 轉緯度，把 (0,1,0) 轉過去再取反）
   const lon = world.light.longitude * Math.PI / 180, lat = world.light.latitude * Math.PI / 180;

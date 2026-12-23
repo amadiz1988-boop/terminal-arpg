@@ -11,7 +11,7 @@ import { extname, join, normalize } from 'node:path';
 import test, { after, before } from 'node:test';
 import { chromium } from 'playwright';
 import { groundFill, groundUploadFill, groundVsFill, modelFill } from './gen-odin-rbl-bundle.mjs';
-import { sharedVertices } from '../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs';
+import { sharedVertices } from '../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs'; // 對角線（clientCut，test-g211-ground-cut.mjs 驗）：對照組的原檔也換成同一種切法，這支量的是瘦身
 import { vertexTable } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 
 const DASH = join(import.meta.dirname, '..', 'ops/ro-stack/dashboard');
@@ -58,7 +58,7 @@ try {
     const up = [], tex = gl.texImage2D.bind(gl); let atlas = null; const ready = new Promise(ok => { atlas = ok; });
     gl.texImage2D = (...a) => { tex(...a); if (a.length === 6) { up.push(['atlas', a[5].width, a[5].height, a[2]]); atlas(); } else up.push(['data', a[3], a[4], a[2], a[8]?.length ?? 0]); };
     const buf = gl.bufferData.bind(gl); let vertexBytes = 0; gl.bufferData = (t, d, u) => { vertexBytes += typeof d === 'number' ? d : d.byteLength; buf(t, d, u); };
-    const data = new GND(gnd.slice(0)).compile(5, 1);
+    const data = new GND(gnd.slice(0)).compile(5, 1); if (!tag) (await import('/odin-rbl-worker-loads.mjs')).clientCut(data.mesh);
     data.textures = data.textures.map((_, t) => paint(t));
     Ground.init(gl, data); await ready;
     gl.viewport(0, 0, S, S); gl.enable(gl.DEPTH_TEST); gl.clearColor(0.1, 0.1, 0.1, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
