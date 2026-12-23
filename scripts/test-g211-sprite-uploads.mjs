@@ -59,7 +59,7 @@ test('傷害數字替換的地方：Damage.js 四處都換到、別的檔不動�
 });
 const MUTANTS = [
   ['沒清乾淨', 'else sheet.fill(0, 0, size);', ''], ['字距少一點', 'x += f.width + gap;', 'x += f.width + gap - 1;'], ['矮的字沒置中', 'top = y + ((tall - f.height) >> 1)', 'top = y'], ['少一列', 'r < f.height; r++) sheet', 'r < f.height - 1; r++) sheet'],
-  ['每次都建', 'if (of[kind]) { users.get(of[kind]).n++; return of[kind]; }', ''], ['沒加人數', 'users.get(of[kind]).n++; ', ''], ['放掉沒扣', 'if (u && --u.n > 0) return;', 'if (u && u.n > 1) return;'], ['每次都讀畫布', 'if (!d) dots.set(canvas, d =', 'if (d || !d) dots.set(canvas, d ='], ['沒設放大濾鏡', 'gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);\n', 'gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);\n'],
+  ['每次都建', 'if (same) { users.get(same).n++; return same; }', ''], ['沒加人數', 'users.get(same).n++; ', ''], ['放掉沒扣', 'if (u && --u.n > 0) return;', 'if (u && u.n > 1) return;'], ['每次都讀畫布', 'if (!d) dots.set(canvas, d =', 'if (d || !d) dots.set(canvas, d ='], ['沒設放大濾鏡', 'gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);\n', 'gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);\n'],
   ['縮圖鏈漏了', 'if (mips) gl.generateMipmap(gl.TEXTURE_2D);', ''], ['不分哪一套圖', 'strings.get(frames)', 'strings.get(gl)'],
 ];
 test('改壞的都要紅', async () => {
