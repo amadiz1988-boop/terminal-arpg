@@ -42,7 +42,7 @@ function stage({ installGfx }, { native = false, keep = null, amount, attrs = nu
   const ready = () => { for (let i = 0; !once().fresh; i++) assert.ok(i < 3, '光場隔幀更新'); assert.equal(once().fresh, false); }; // 之後的下一格就是更新光場的那格（暫存也都配好了）
   const lit = () => { const f = once(); assert.ok(f.fresh, '這格要更新光場'); return f; };
   const parts = f => ({ main: f.scene.filter(x => x.draw), ...(late => ({ again: late.filter(x => x.block === 0), before: late.filter(x => x.block > 0) }))(f.log.slice(f.scene.length).filter(x => x.draw && x.id !== 0)) }); // 場景畫完之後重畫的：again 第①塊（場景怎麼變）、before 第②③塊（以前那張「原來」怎麼變）；id 0＝全畫面四邊形（算亮度、模糊、合成）
-  return { fx, r, gl, log, once, ready, lit, parts, SCENE };
+  return { fx, r, gl, log, once, ready, lit, parts, SCENE, at: () => at };
 }
 const PLAIN = 'ONE_MINUS_SRC_ALPHA', LIGHT = 'ONE';
 // 一個特效類別：畫一筆（id 當起點頂點），記下每一個呼叫
@@ -71,7 +71,7 @@ export const CHECKS = {
       s.ready(); const f = s.lit(), { main, again } = s.parts(f); assert.deepEqual([main.length, again.length], [n, n], '每個都畫一次、重畫一次');
       assert.equal(f.scene.filter(x => 'bind' in x).length, 0, '場景中途換畫布 0 次'); return f.log.filter(x => 'bind' in x).length;
     });
-    assert.equal(new Set(seen).size, 1, `換畫布 ${seen.join('／')}`); assert.ok(seen[0] <= 10, `一格最多 10 次綁畫布（搬深度 3、重畫 1、算亮度 1、模糊 4）：${seen[0]}`);
+    assert.equal(new Set(seen).size, 1, `換畫布 ${seen.join('／')}`); assert.ok(seen[0] <= 8, `一格最多 8 次綁畫布（搬深度 2、重畫 1、算亮度 1、模糊 4）：${seen[0]}`);
   },
   '技能光：重畫的筆、參數、順序和主畫面一樣，特效的程式只多跑一次；煙、霧、不透明的在「場景」和「原來」兩邊一樣（相減就沒了），光（目的因子 ONE）只加在「場景」': ({ gfx }) => {
     const s = stage(gfx), events = [], A = kind(events, 'A'), B = kind(events, 'B'), N = [`SRC_ALPHA,${PLAIN},ZERO,${PLAIN}`, `SRC_ALPHA,${PLAIN},SRC_ALPHA,${PLAIN}`, `ZERO,${PLAIN},SRC_ALPHA,${PLAIN}`], ADD = 'SRC_ALPHA,ONE,ZERO,ONE', ALL = ['ONE,ZERO,ZERO,ZERO', 'ONE,ZERO,ONE,ZERO', 'ZERO,ZERO,ONE,ZERO'];
@@ -90,13 +90,13 @@ export const CHECKS = {
     assert.deepEqual(again.map(x => [x.id, x.mix]), [[1, `SRC_ALPHA,${PLAIN},ZERO,${PLAIN}`], [2, 'SRC_ALPHA,ONE,ZERO,ONE'], [3, 'SRC_ALPHA,ONE,ZERO,ONE'], [5, 'ONE,ZERO,ZERO,ZERO']], '場景沒有透明度：DST_ALPHA 就是 1');
     assert.deepEqual(before.map(x => [x.id, x.block, x.mix]), [[3, 1, 'SRC_ALPHA,DST_ALPHA,SRC_ALPHA,DST_ALPHA'], [3, 2, 'ZERO,DST_ALPHA,SRC_ALPHA,DST_ALPHA'], [5, 1, 'DST_ALPHA,ONE_MINUS_DST_ALPHA,DST_ALPHA,ONE_MINUS_DST_ALPHA'], [5, 2, 'ZERO,ONE_MINUS_DST_ALPHA,DST_ALPHA,ONE_MINUS_DST_ALPHA']]);
   },
-  '技能光：牆和角色擋得住光——場景的深度縮成 1/4 搬進小圖才重畫，格式跟著場景（16、24 位元）；要用的那一格深度先留著，用完就丟；景深也要讀就不丟': ({ gfx }) => {
+  '技能光：牆和角色擋得住光——場景的深度縮成 1/4 搬進小圖才重畫，格式跟著場景（16、24 位元）；要用的那一格深度先留著；搬深度和重畫是同一趟，中間不回頭綁場景（手機的分塊顯示卡會把小圖先存出去再讀回來）': ({ gfx }) => {
     const s = stage(gfx), Fx = kind([]), { gl, r } = s, seq = [], fbs = [], tests = []; s.fx.add(new Fx(2)); s.fx.add(new Fx(3)); s.fx.add(new Fx(1, { dst: LIGHT })); let bits = 'DEPTH_COMPONENT16'; r.PostProcess.depthFormat = fb => { fbs.push(fb); return bits; };
-    gl.blitFramebuffer = (...a) => seq.push(['blit', ...a.slice(4)]); gl.renderbufferStorage = (t, f, w, h) => seq.push(['storage', f, w, h]); gl.invalidateFramebuffer = (t, list) => seq.push(['drop', ...list]); const draw = gl.drawArrays; gl.drawArrays = (...a) => { if (a[1] === 1) seq.push(['draw', 1]); else if (a[1]) tests.push(gl.isEnabled(gl.DEPTH_TEST)); draw(...a); };
+    gl.blitFramebuffer = (...a) => seq.push(['blit', ...a.slice(4)]); gl.renderbufferStorage = (t, f, w, h) => seq.push(['storage', f, w, h]); gl.invalidateFramebuffer = (t, list) => seq.push(['drop', s.at() === s.SCENE ? '場景' : '小圖', ...list]); const draw = gl.drawArrays; gl.drawArrays = (...a) => { if (a[1] === 1) seq.push(['draw', 1]); else if (a[1]) tests.push(gl.isEnabled(gl.DEPTH_TEST)); draw(...a); };
     s.ready(); gl.enable(gl.DEPTH_TEST); seq.length = tests.length = 0; const f = s.lit(); assert.equal(f.held, true, '場景剛畫完：深度還要用'); assert.deepEqual(tests, [true, true, true, false, false, true, false, false], '主畫面兩筆、之後每筆：第①塊看深度，②③不看（以前那張「原來」沒有深度），下一筆又看');
-    assert.deepEqual(seq, [['draw', 1], ['blit', 0, 0, 97, 211, 'DEPTH_BUFFER_BIT', 'NEAREST'], ['drop', 'DEPTH_ATTACHMENT'], ['draw', 1], ['drop', 'DEPTH_ATTACHMENT']], '深度搬到第①塊、場景的丟掉、重畫、小圖的也丟掉'); assert.equal(s.once().held, false, '沿用的那一格不用');
+    assert.deepEqual(seq, [['draw', 1], ['blit', 0, 0, 97, 211, 'DEPTH_BUFFER_BIT', 'NEAREST'], ['draw', 1], ['drop', '小圖', 'DEPTH_ATTACHMENT']], '深度搬到第①塊、重畫、小圖的深度用完就丟'); const turns = f.log.slice(f.scene.length).filter(x => 'bind' in x).map(x => (x.bind === s.SCENE ? '場景' : '別張')); assert.deepEqual([turns[0], turns.lastIndexOf('場景')], ['場景', 0], '只在搬深度時讀場景一次，之後不再綁它'); assert.equal(s.once().held, false, '沿用的那一格不用');
     bits = 'DEPTH_COMPONENT24'; seq.length = 0; s.lit(); assert.deepEqual(seq.filter(e => e[0] === 'storage'), [['storage', 'DEPTH_COMPONENT24', 291, 211]], '場景換成 24 位元：小圖跟著換'); s.once(); seq.length = 0; s.lit(); assert.deepEqual(seq.filter(e => e[0] === 'storage'), [], '沒換就不重配');
-    r.PostProcess.depthReaders.push(() => true); s.once(); seq.length = 0; s.lit(); assert.deepEqual(seq.map(e => e[0]), ['draw', 'blit', 'draw', 'drop'], '景深等一下還要讀：場景的留著'); assert.ok(fbs.length && fbs.every(fb => fb === s.SCENE), '問的是場景那張');
+    r.PostProcess.depthReaders.push(() => true); s.once(); seq.length = 0; s.lit(); assert.deepEqual(seq.filter(e => e[1] === '場景'), [], '場景的深度不歸這裡丟（景深等一下可能還要讀；下一格一開始就會清掉）'); assert.ok(fbs.length && fbs.every(fb => fb === s.SCENE), '問的是場景那張');
   },
   '技能光：同一個特效混色只設一次、連畫好幾筆（.str 以外的都這樣寫）：重畫時換過的混色與開關，每一筆畫完都要還回去': ({ gfx }) => {
     const s = stage(gfx), Many = class { constructor(on, d) { Object.assign(this, { on, d }); } render(g) { if (this.on) g.enable(g.BLEND); else g.disable(g.BLEND); g.blendFunc(g.SRC_ALPHA, this.d); g.drawArrays(g.TRIANGLES, 5, 6); g.drawArraysInstanced(g.TRIANGLES, 6, 6, 9); g.drawElements(g.TRIANGLES, 7, 'SHORT', 0); } free() {} };

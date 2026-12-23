@@ -74,8 +74,7 @@ export function installLightPass({ gl, glState, WebGL, PostProcess, EffectManage
     }
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, t.fb); gl.clearBufferfv(gl.COLOR, 0, DARK); // 先清再搬：小圖舊的不必讀回來。第三塊從 1 開始（原來的場景全在）
     gl.enable(gl.SCISSOR_TEST); gl.scissor(2 * w, 0, w, t.h); gl.clearBufferfv(gl.COLOR, 0, FULL); gl.disable(gl.SCISSOR_TEST);
-    gl.blitFramebuffer(0, 0, gl.canvas.width, gl.canvas.height, 0, 0, w, t.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); if (PostProcess.depthReaders.filter(f => f()).length < 2) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); // 只有這裡要：用完就丟，不必一直留著
+    gl.blitFramebuffer(0, 0, gl.canvas.width, gl.canvas.height, 0, 0, w, t.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST); // 接著就在這張上重畫，中間不換走：手機的分塊顯示卡會先存出去、再讀回來。場景的深度不用管，下一格一開始就清
   }
   // 同一筆畫進並排的三塊，只換畫在哪一塊、怎麼混色（特效的程式只跑一次）：
   //   ①場景：rgb＝特效自己加了多少，a＝原來的場景透過來多少（場景沒有透明度，DST_ALPHA 就是 1）
@@ -85,13 +84,12 @@ export function installLightPass({ gl, glState, WebGL, PostProcess, EffectManage
     depthTo(t, fb, w); gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);
     gl.enable(gl.BLEND); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -4); // 小圖一點＝原圖 4×4：貼著地面的光環、魔法陣，深度取樣差一點就會被地面吃掉，往眼前讓一點
     const own = DRAWS.map(k => Object.getOwnPropertyDescriptor(gl, k)?.value);
-    DRAWS.forEach((k, i) => { const draw = gl[k]; gl[k] = (...a) => {
+    DRAWS.forEach((k, i) => { const draw = gl[k]; let a = null; const put = (at, s, d, sa, da) => { gl.viewport(at * w, 0, w, t.h); gl.blendFuncSeparate(s, d, sa, da); draw.apply(gl, a); }; gl[k] = (...args) => {
       if (glState.fb !== t.fb) return; // 特效自己畫到別的畫布（離屏）的不動
-      const blend = gl.isEnabled(gl.BLEND), was = [...glState.blend], [s, d, sa, da] = blend ? was : opaque; if (!blend) gl.enable(gl.BLEND);
-      const put = (at, ...f) => { gl.viewport(at * w, 0, w, t.h); gl.blendFuncSeparate(...f); draw.apply(gl, a); };
+      a = args; const blend = gl.isEnabled(gl.BLEND), [s0, d0, sa0, da0] = glState.blend, [s, d, sa, da] = blend ? glState.blend : opaque; if (!blend) gl.enable(gl.BLEND);
       put(0, solid(s), solid(d), gl.ZERO, solid(d));
       if (i < 2 && d !== gl.ONE) { const deep = gl.isEnabled(gl.DEPTH_TEST); if (deep) gl.disable(gl.DEPTH_TEST); put(1, s, d, sa, da); put(2, gl.ZERO, d, sa, da); if (deep) gl.enable(gl.DEPTH_TEST); }
-      gl.blendFuncSeparate(...was); if (!blend) gl.disable(gl.BLEND);
+      gl.blendFuncSeparate(s0, d0, sa0, da0); if (!blend) gl.disable(gl.BLEND);
     }; });
     // 特效都照時間算，同一刻再畫一次不變；只有氣功彈的淡入是畫一次走一步（SpiritSphere.js:227、WarlockSphere.js:240）：退回去再走同一步
     const again = () => { for (const [f, self, args, fade] of list) { if (fade !== undefined) self.initialAlpha = fade; f.apply(self, args); } };
