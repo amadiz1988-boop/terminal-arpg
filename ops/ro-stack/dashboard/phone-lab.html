@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>手機順不順測試</title>
+    <!-- G8L-211：免登入，用正式的舞台檔重播固定場景，量每格毫秒（phone-lab.mjs）。 -->
+    <link rel="stylesheet" href="/phone-lab.css" />
+  </head>
+  <body>
+    <div id="stage" aria-hidden="true"></div>
+    <main id="panel">
+      <h1>手機順不順測試</h1>
+      <p id="say" role="status">按「開始」後約 1 分鐘量完。先關掉低耗電模式、不要邊充電，量的時候手不要碰畫面。</p>
+      <button id="go" type="button">開始</button>
+      <div id="result" hidden>
+        <table>
+          <thead><tr><th scope="col">場景</th><th scope="col">每格毫秒</th><th scope="col">其中主程式</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p id="sent"></p>
+        <label for="line">結果（一行）</label>
+        <input id="line" readonly />
+        <button id="copy" type="button">複製結果</button>
+      </div>
+    </main>
+    <script type="module" src="/phone-lab.mjs"></script>
+  </body>
+</html>
