@@ -30,7 +30,7 @@ export const worldRead = fs => replaceOnce(fs, READ, READ_WORLD) ?? fs;
 // 地面：鏡頭附近那張小圖（uG211Near：√(間接光÷4)、向光 × 影子；uG211NearW＝左上角 x、z、1／寬、1／深）裡一次讀完；圖外（很遠）讀間接光、影子用開闊程度估。原廠光照圖、雲影圖、舊烘焙圖都不用讀
 export function worldGround({ vs, fs }) {
   const v = chain(vs, [
-    ['uniform vec3 uLightDirection;', `uniform vec3 uLightDirection;${NL}uniform vec4 uG211SunD, uG211Cloud; uniform sampler2D uG211Noise; uniform bool uFogUse; uniform float uFogNear, uFogFar; out vec2 vG211Nl; out float vG211Fog; // 向光、雲；霧`],
+    ['uniform vec3 uLightDirection;', `uniform vec3 uLightDirection;${NL}uniform vec4 uG211SunD, uG211Cloud; uniform sampler2D uG211Noise; uniform bool uFogUse; uniform float uFogNear, uFogFar; out vec2 vG211Nl; out float vG211Fog;`], // 向光、雲；霧。原廠這一行後面可能還有字（打包時加的），插進去的字結尾不能是註解
     ['vG211Pos = aPosition;', `vG211Pos = aPosition; vG211Nl = vec2(max(0.0, (dot(normalize(aVertexNormal.y > 0.0 ? -aVertexNormal : aVertexNormal), uG211SunD.xyz) + uG211SunD.w) / (1.0 + uG211SunD.w)), 1.0 - uG211Cloud.x * textureLod(uG211Noise, aPosition.xz * uG211Cloud.y + uG211Cloud.zw, 0.0).r); ${FOG}`],
   ]);
   const f = chain(replaceOnce(fs, READ, READ_WORLD), [
