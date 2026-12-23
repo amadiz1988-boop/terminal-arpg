@@ -55,11 +55,14 @@ const RULES = {
   async 掉到一格也要降(mod) {
     for (const ms of [130, 200, 300, 450, 499]) { const r = run(mod, { cost: () => ms, seconds: 12 }); assert.ok(r.log[0].at <= 1100 + ms, `每格 ${ms} 毫秒：約 1 秒就降，實際 ${r.log[0]?.at}`); assert.equal(r.b.level, LAST); }
     for (const ms of [999, 1000, 1001, 1500, 3000]) { const r = run(mod, { cost: () => ms, seconds: ms * 6 / 1000 }); assert.ok(r.log[0].at <= Math.max(1100, ms), `${ms} 毫秒一格：第一格就降`); assert.ok(r.log.find(x => x.level >= 3).at <= 2 * ms + 1, '第二格起照慢處理'); assert.equal(r.b.level, LAST, '六格內到底'); }
+    for (const ms of [700, 999, 1000, 1050, 1500]) { const r = run(mod, { cost: (_, t) => (t < 9000 ? F : ms), seconds: 20, events: [[1000, (b, t) => b.mobs(30, t)]] }); assert.ok(r.log[0].why === 'crowd' && r.log[1]?.at <= 9000 + F + 2000, `怪群已經讓到第 1 級，每格 ${ms}：2 秒內要再降，實際 ${r.log[1]?.at}`); }
   },
   async 偶發長格只降一級(mod) {
     for (const ms of [130, 250, 400, 499]) assert.deepEqual(run(mod, { cost: (_, t) => (t >= 3000 && t < 3000 + F ? ms : F), seconds: 30 }).log, [], `一格 ${ms} 毫秒：不動（多半是第一次編譯、解圖）`);
     for (const ms of [500, 900, 1500, 4000]) { const r = run(mod, { cost: (_, t) => (t >= 3000 && t < 3000 + F ? ms : F), seconds: 30 }); assert.deepEqual([r.levels, r.whys], [[1, 0], ['long', 'try']], `一格 ${ms} 毫秒：降一級、自己回來`); assert.ok(r.log[1].at - r.log[0].at < 7000); }
-    const often = run(mod, { cost: (_, t) => (t % 15000 < F ? 600 : F), seconds: 600 }); assert.equal(Math.max(...often.levels), 1, '每 15 秒卡一格：不會被它帶下去'); assert.deepEqual(run(mod, { cost: (_, t) => ((t >= 3000 && t < 3000 + F) || (t >= 10000 && t < 10000 + F) ? 600 : F), seconds: 12 }).levels, [1, 0], '回來之後 10 秒內又卡一格：不算');
+    const often = run(mod, { cost: (_, t) => (t % 15000 < F ? 600 : F), seconds: 600 }); assert.equal(Math.max(...often.levels), 1, '每 15 秒卡一格：不會被它帶下去'); assert.equal(Math.max(...run(mod, { cost: (_, t) => (t % 15000 < F ? 1200 : F), seconds: 600 }).levels), 2, '每 15 秒停 1.2 秒：最低第 2 級');
+    for (const [ms, most] of [[600, 1], [900, 1], [1200, 2], [4000, 2]]) assert.equal(Math.max(...run(mod, { cost: (_, t) => (t >= 9000 && t < 9000 + F ? ms : F), seconds: 30, events: [[1000, (b, t) => b.mobs(30, t)]] }).levels), most, `怪群已經讓到第 1 級，只停一格 ${ms} 毫秒：最多再降一級`);
+    { let i = 0; const r = run(mod, { cost: (_, t) => (t < 9000 ? F : i++ % 2 ? F : 600), seconds: 20, events: [[1000, (b, t) => b.mobs(30, t)]] }); assert.ok(r.log[1]?.at <= 9000 + 3000 && r.b.level === LAST, `每隔一格就停 600 毫秒：不是偶發，照慢處理，實際 ${r.log[1]?.at}`); } assert.deepEqual(run(mod, { cost: (_, t) => ((t >= 3000 && t < 3000 + F) || (t >= 10000 && t < 10000 + F) ? 600 : F), seconds: 12 }).levels, [1, 0], '回來之後 10 秒內又卡一格：不算');
   },
   async 持續吃力不震盪(mod) {
     let bad = 0, all = 0; const heavy = level => (level >= 3 ? F : 30), r = run(mod, { cost: heavy, seconds: 1500, each: (b, t, ms) => { all += ms; if (ms > 25) bad += ms; } });
@@ -127,7 +130,11 @@ const BAD = [
   ['短短一格就降', 'longMs: 500', 'longMs: 120', '偶發長格只降一級'],
   ['長格降兩級', "drop(1, 'long', now)", "drop(2, 'long', now)", '偶發長格只降一級'],
   ['長格一直算', 'now - longAt >= B.longEveryMs', 'true', '偶發長格只降一級'],
-  ['長格帶到底', 'if (level < B.longLast) {', 'if (true) {', '偶發長格只降一級'],
+  ['長格帶到底', 'if (level < B.longLast + (ms >= B.windowMs ? 1 : 0)) drop', 'if (true) drop', '偶發長格只降一級'],
+  ['單獨一格算進平均', 'if (lone && ms < B.longMs) {', 'if (false) {', '偶發長格只降一級'],
+  ['下一格也卡還當單獨', 'if (lone && ms < B.longMs) {', 'if (lone) {', '掉到一格也要降'],
+  ['停滿 1 秒也等第二格', 'B.longLast + (ms >= B.windowMs ? 1 : 0)', 'B.longLast', '掉到一格也要降'],
+  ['停滿 1 秒的帶到底', 'ms >= B.windowMs ? 1 : 0', 'ms >= B.windowMs ? 9 : 0', '偶發長格只降一級'],
   ['試升失敗不加倍', 'wait = Math.min(wait + 1, B.tryMs.length - 1);', '', '持續吃力不震盪'],
   ['試升失敗一級一級退', "set(back, 'retry', now);", "set(level + 1, 'slow', now);", '持續吃力不震盪'],
   ['成功後等待不還原', 'trial = null; wait = 0; }', 'trial = null; }', '等待還原'],
