@@ -46,8 +46,8 @@ export const HAZE_FS = ['#version 300 es', 'precision highp float; in vec2 vUv; 
   // 縮圖鏈第 l 層用 B 樣條放大（4 個雙線性取樣）：平滑、看不出格子，不用另外跑模糊
   'vec4 soft(vec2 uv, int l) { vec2 n = vec2(textureSize(uS, l)), p = uv * n - 0.5, f = fract(p), i = p - f + 0.5, g = 1.0 - f, w0 = g * g * g / 6.0, w1 = (4.0 - 3.0 * f * f * (2.0 - f)) / 6.0, w3 = f * f * f / 6.0, s0 = w0 + w1, s1 = 1.0 - s0, a = (i - 1.0 + w1 / s0) / n, b = (i + 1.0 + w3 / s1) / n; float L = float(l);',
   '  return mix(mix(textureLod(uS, b, L), textureLod(uS, vec2(a.x, b.y), L), s0.x), mix(textureLod(uS, vec2(b.x, a.y), L), textureLod(uS, a, L), s0.x), s0.y); }',
-  'void main() { vec4 a = soft(vUv, 3), b = soft(vUv, 5); vec3 f = mix(a.rgb, b.rgb, 0.35); if (uLampC.r > 0.0) f += uLampC * (a.a * vec3(0.30, 0.42, 0.75) + b.a * vec3(0.9) + soft(vUv, 6).a * vec3(2.2, 1.75, 1.2));',
-  '  f = max(1.055 * pow(max(f, 1e-5), vec3(0.4166667)) - 0.055, 0.0); o = vec4(f * f, 1.0); }'].join(NL);
+  'void main() { vec4 a = soft(vUv, 3), b = soft(vUv, 5); vec3 f = mix(a.rgb, b.rgb, 0.35), lamp = vec3(0.0); if (uLampC.r > 0.0) f += lamp = uLampC * (a.a * vec3(0.30, 0.42, 0.75) + b.a * vec3(0.9) + soft(vUv, 6).a * vec3(2.2, 1.75, 1.2));',
+  '  f = max(1.055 * pow(max(f, 1e-5), vec3(0.4166667)) - 0.055, 0.0); o = vec4(f * f, min(0.25 * lamp.r, 1.0)); }'].join(NL); // a＝這裡有多少是燈火的光暈（浮塵用，COMP_FS）
 
 // 滿玻璃的細水珠：位置、大小、壽命都由編號的亂數決定（沒有頂點資料）。每顆活 14～60 秒就換一個地方重長（雨停 uTime 停住＝不再換）；剛被水滴滑過（uTrail）、手擦過（uWipe）的地方先沒有，再從小長回來。
 // 幾個像素大的水珠看不清裡面的風景，只算三個方向：下半看到上面的亮、上半看到下面的暗、中間是後面的景；每個頂點算一次，像素只內插

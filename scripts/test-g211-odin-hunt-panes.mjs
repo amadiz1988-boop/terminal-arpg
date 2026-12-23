@@ -148,6 +148,18 @@ void test('panes: 子畫面淡入淡出（g211-hunt-rail，使用者 12/22）：
   assert.deepEqual(paste(1).slice(0, 2), [false, 1]); p.fade('none', 0.5);
 });
 
+void test('panes（camera-polish，離場中擊殺的放大）：給了 room，那一格的貼圖與拷貝用的那張一次開到最大，放大、縮回的每一幀都不再重配；沒給照舊', () => {
+  const run = make => { const f = fakeGl(), p = make(), room = [0, 0, 524, 795], allocs = () => f.calls.filter(c => c[0] === 'texImage2D').length;
+    const frame = (k, r) => { const w = Math.round(312 * k), h = Math.round(473 * k); p.take(f.gl, 'pip', [0, H - h, w, h], [0, 0, w, h], [w, h], [500, 160, w * 1.5, h * 1.5], null, r); };
+    frame(1, null); assert.deepEqual(f.calls.filter(c => c[0] === 'texImage2D').at(-1), ['texImage2D', 312, 473], '平常：只開自己那麼大');
+    const small = allocs(); frame(1.02, room); assert.deepEqual(f.calls.filter(c => c[0] === 'texImage2D').slice(small).map(c => c.slice(1)).sort(), [[524, 795], [526, 797]], '開始放大：兩張各重開一次，直接開到最大');
+    const n = allocs(); for (let k = 1; k <= 1.68; k += 0.02) frame(k, room); for (let k = 1.68; k >= 1; k -= 0.02) frame(k, room); frame(1, null); assert.equal(allocs(), n, `放大與縮回之間又配了 ${allocs() - n} 次`);
+    p.drop(f.gl, 'pip'); assert.equal(texBytes(f), 0, '收起時兩張都還'); };
+  run(createPanes);
+  const wrap = edit => () => { const p = createPanes(); return { ...p, take: (...a) => p.take(...edit(a)) }; };
+  for (const [name, edit] of [['沒有 room', a => a.slice(0, 7)], ['只開一半', a => [...a.slice(0, 7), a[7] && a[7].map(v => v / 2)]]]) assert.throws(() => run(wrap(edit)), assert.AssertionError, `變異沒被抓到：${name}`);
+});
+
 // FPS-1（使用者 12/23：忽然卡）：漫畫展開時，每一格的貼圖以前每一幀重開一張更大的再搬過去；現在知道它最後多大（room），一次開好。畫面要和不給 room（＝以前的做法）逐點相同
 // （貼圖大小不同，取樣座標的捨入差一點點：允許滿分 255 裡差 1；真顯示卡 162 幀裡只有 69 個數值差 1）。
 // 真的 WebGL、真的版型與變形（odin-hunt-comic.mjs createComic：裂開→展開→碎裂→合一），一幀畫一格、其他格留著舊的，和舞台 comicDraw 同一個順序。mutate：改壞給 room 的那一邊。

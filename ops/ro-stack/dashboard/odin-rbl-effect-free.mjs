@@ -8,6 +8,7 @@
 // - 3D 特效有精靈（spriteRessource）時 this.texture 是 MemoryManager 的精靈幀貼圖（ThreeDEffect.js:535-537），不碰；特效表沒有同時有 file 與精靈的 3D 列。
 // - 還在載就被 free（怪死了、換圖）：載好那一刻直接刪，不留在實例上。
 // - buffers：init 另外建、free 也不刪的頂點緩衝（Cylinder.js:181 this.buffer）。
+// - phone-std A3：同一個檔的實例共用一張（odin-rbl-textures.mjs shareTextures／releaseTexture）；鋪法分兩種，因為圓柱重複鋪時每格把貼圖改成 REPEAT（Cylinder.js:216-218）。
 // 同一類：WebGL.createShaderProgram 連結成功後不刪兩個 shader（Utils/WebGL.js createShaderProgram，只在失敗時刪）；後製通道與特效類別在
 // 檔位切換、最後一個實例結束時刪程式（PostProcess 各通道 static clean、EffectManager.js:592-595 constructor.free）、下次再重編（12/23 起不再重編，見 keepPrograms），shader 每輪留 2 個
 // （實測下雨自動狩獵 15 分鐘 +126 個）。連結成功後就標記刪除：WebGL 規格上程式照常可用，程式刪掉時才一起釋放。
@@ -39,6 +40,8 @@ import StrEffect from './vendor/rbl/Renderer/Effects/StrEffect.js';
 import WarlockSphere from './vendor/rbl/Renderer/Effects/WarlockSphere.js';
 import WebGL from './vendor/rbl/Utils/WebGL.js';
 import Renderer from './vendor/rbl/Renderer/Renderer.js';
+import Client from './vendor/rbl/Core/Client.js';
+import { releaseTexture, shareTextures } from './odin-rbl-textures.mjs';
 import CloudWeatherEffect from './vendor/rbl/Renderer/Effects/CloudWeatherEffect.js';
 import RainWeather from './vendor/rbl/Renderer/Effects/RainWeather.js';
 import MapRenderer from './vendor/rbl/Renderer/MapRenderer.js';
@@ -138,18 +141,24 @@ export function freeLinkedShaders(api) {
 }
 
 export function freeOwnTextures(Effect, { buffers = [] } = {}) {
-  const proto = Effect?.prototype, free = proto?.free;
+  const proto = Effect?.prototype, free = proto?.free, init = proto?.init;
   if (typeof free !== 'function' || free.ownTextures) return;
+  if (typeof init === 'function') proto.init = function (...args) { // 這個實例載的檔：回來時（可能就在這裡面、也可能晚一點）標成要共用
+    if (this.sharedTexture) return init.apply(this, args); // 原廠自己共用、自己刪的那幾列
+    const load = Client.loadFile, kind = this.repeatTextureX > 1 ? 'repeat' : 'clamp'; // oxlint-disable-line typescript/unbound-method -- saved original, called back with .call(this)
+    Client.loadFile = function (name, done, ...rest) { return load.call(this, name, typeof done === 'function' ? (...got) => shareTextures(kind, () => done(...got)) : done, ...rest); };
+    try { return init.apply(this, args); } finally { Client.loadFile = load; }
+  };
   const wrapped = function (gl) {
     const result = free.call(this, gl);
     if (!gl || this.sharedTexture) return result;
-    const own = new Set(Array.isArray(this.textureList) ? this.textureList : []);
-    if (!this.spriteRessource && this.texture) own.add(this.texture);
-    for (const t of own) if (t) gl.deleteTexture(t);
+    const own = Array.isArray(this.textureList) ? this.textureList.filter(Boolean) : []; // 同一個檔列兩次＝載了兩次、數了兩次，要放兩次
+    if (!this.spriteRessource && this.texture && !own.includes(this.texture)) own.push(this.texture); // 3D 的 this.texture 是清單裡正在演的那格
+    for (const t of own) releaseTexture(gl, t);
     for (const key of buffers) if (this[key]) { gl.deleteBuffer(this[key]); this[key] = null; }
     // 之後才載好的（WebGL.texture 的回呼還沒回來）：一回來就刪
-    Object.defineProperty(this, 'texture', { configurable: true, enumerable: true, get: () => null, set: t => { if (t) gl.deleteTexture(t); } });
-    if (Array.isArray(this.textureList)) this.textureList = new Proxy([], { set: (list, key, t) => { if (t && typeof t === 'object') gl.deleteTexture(t); else list[key] = t; return true; } });
+    Object.defineProperty(this, 'texture', { configurable: true, enumerable: true, get: () => null, set: t => { if (t) releaseTexture(gl, t); } });
+    if (Array.isArray(this.textureList)) this.textureList = new Proxy([], { set: (list, key, t) => { if (t && typeof t === 'object') releaseTexture(gl, t); else list[key] = t; return true; } });
     return result;
   };
   wrapped.ownTextures = true;

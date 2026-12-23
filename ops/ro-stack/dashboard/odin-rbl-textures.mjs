@@ -19,13 +19,26 @@ Texture.load = function trackedLoad(data, done, ...rest) {
 };
 export const texturesLoading = () => pending.size > 0;
 // A map load starts (MapRenderer.setMap): an image that never came (Texture.load has no onerror) holds no later map's reveal; its hold's max bounds this one.
-export function texturesReset() { pending.clear(); }
+export function texturesReset() { pending.clear(); shared = new WeakMap(); }
 
 // G8L-211 melee-crash (12/17, an iPhone's page closed about 30 s into a katar's hunt): an effect's init asks WebGL.texture for its TGA each time
 // it plays (ThreeDEffect.js:484, TwoDEffect.js:464), and that decodes the same cached buffer again into two new canvases (Targa.js:326,
 // Utils/WebGL.js:203) - about 30 canvases a second in a melee, which iOS takes back late and against a fixed total. Here one file is decoded
 // once, kept while MemoryManager keeps its buffer (WeakMap), and each call uploads its own texture from that (its owner still deletes it).
 const decoded = new WeakMap(); // ArrayBuffer -> the power-of-two canvas
+// phone-std A3（12/23）：同一個特效檔好幾個實例同時在演（一招打一群怪、連續放箭術），原廠每個實例各上傳一份一樣的貼圖：草原沉浸輪流放 6 種技能，同時 160 張 128×128＝10.5 MB，
+// 手機每張還要把畫布搬一次。現在同一個檔、同一種鋪法只有一張，數著幾個在用，最後一個放掉才刪。內容與參數本來就一樣，畫出來不變。
+// 只給載入與釋放都經過我們的那幾類（odin-rbl-effect-free.mjs freeOwnTextures：init 包 shareTextures、free 用 releaseTexture）；其他自己刪貼圖的照舊各一張。
+// 換圖（texturesReset；換新 WebGL 環境也走換圖）從頭來：還在用的照數、之後的另建，不會拿到舊環境的。
+let shared = new WeakMap(), sharing = null; // shared：檔案內容 → { 鋪法: { texture, users, of, kind } }；sharing：現在這個載入回呼要不要共用（哪一種鋪法）
+const entryOf = new WeakMap(); // 共用的貼圖 → 它那一筆
+export function shareTextures(kind, work) { const was = sharing; sharing = kind; try { return work(); } finally { sharing = was; } }
+export function releaseTexture(gl, t) {
+  const e = entryOf.get(t);
+  if (e && --e.users > 0) return;
+  if (e) { entryOf.delete(t); if (e.of[e.kind] === e) delete e.of[e.kind]; }
+  gl.deleteTexture(t);
+}
 const texture = WebGL.texture, size2 = n => 2 ** Math.ceil(Math.log2(n));
 function powerOfTwo(canvas) { // Utils/WebGL.js:203-207: the image stretched to power-of-two sides
   const w = size2(canvas.width), h = size2(canvas.height);
@@ -54,7 +67,12 @@ WebGL.texture = function textureOnce(gl, data, done, ...rest) {
   if (gl.isContextLost()) return;
   let canvas = decoded.get(data);
   if (!canvas) { canvas = decode(data); if (!canvas) return; decoded.set(data, canvas); }
-  upload(gl, canvas, done, rest);
+  if (sharing === null) { upload(gl, canvas, done, rest); return; }
+  const kind = sharing; let of = shared.get(data); if (!of) shared.set(data, of = {});
+  if (of[kind]) { of[kind].users++; done(of[kind].texture, ...rest); return; }
+  const was = gl.getParameter(gl.TEXTURE_BINDING_2D);
+  upload(gl, canvas, t => { entryOf.set(t, of[kind] = { texture: t, users: 1, of, kind }); done(t, ...rest); }, []);
+  gl.bindTexture(gl.TEXTURE_2D, was); // 原廠同一群裡「和上一張同一個」就不再綁（SpriteRenderer.js:107）；共用之後這真的會發生，中間別的特效上傳完要綁回去
 };
 function upload(gl, canvas, done, rest) {
   // Utils/WebGL.js:209-224, as it is

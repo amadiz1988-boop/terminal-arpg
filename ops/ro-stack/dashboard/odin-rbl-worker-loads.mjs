@@ -180,3 +180,39 @@ export function trimLooks(FileManager) {
     return load.call(this, filename, (result, error) => { result?.frames?.forEach(trimFrame); return callback(result, error); }, args);
   };
 }
+
+// G8L-211 camera-polish 2：地面貼圖裡的純黑地磚（BACKSIDE.BMP、BLACK.BMP：原廠「這裡沒有地」）是第幾張，隨 MAP_GROUND 送給主執行緒——名稱到了那邊只剩 blob 網址
+// （MapLoader.js:369-371）。odin-gfx 在沉浸平視時把它們淡成空氣色。打包時由 gen-odin-rbl-bundle 接在 Worker 入口。
+export function markVoid(MapLoader) {
+  const load = MapLoader.prototype.loadGroundTextures;
+  MapLoader.prototype.loadGroundTextures = function loadMarked(world, ground, callback) {
+    ground.g211Void = ground.textures.flatMap((name, i) => (/(^|[\\/])(backside|black)\.bmp\s*$/i.test(name) ? [i] : [])).slice(0, 2);
+    return load.call(this, world, ground, callback);
+  };
+}
+
+// G8L-211 camera-polish 1（使用者 12/22；g211-audit-camera 第 1 項）：武器刀光（檔名字尾 _검광，DB/Items/WeaponTrailTable.js；EntityRender.js:463 疊在角色上）是一張
+// 由亮畫到暗的圖——素材自己用「變暗」收尾，卻整塊不透明。原廠鏡頭離人五十多格，看不出來；沉浸鏡頭只離 4～7 格，一刀就是一大塊灰紫色板子（蓋掉畫面 10～17%）。
+// 這裡編譯後照亮度換成透明度：以這張圖自己用到最亮的顏色為準（劍斧 206～255、槌杖 153～206、拳套 143），越暗越透明，顏色往白靠一半；形狀、位置、幀數不變。
+// 槍的同名圖（권총、기관총）是槍口火光，照原圖。主執行緒照 RGBA 幀上傳（Core/Client.js:319-330）。打包時由 gen-odin-rbl-bundle 接在 Worker 入口，vendor 檔不動。
+const TRAIL_PATH = /_\xb0\xcb\xb1\xa4\.spr\s*$/i, MUZZLE = /_(\xb1\xc7\xc3\xd1|\xb1\xe2\xb0\xfc\xc3\xd1)_\xb0\xcb/;
+export const isTrail = filename => typeof filename === 'string' && TRAIL_PATH.test(filename) && !MUZZLE.test(filename);
+export function softTrail(spr) {
+  const pal = spr?.palette, frames = pal ? (spr.frames ?? []).filter(f => f.type === 0) : []; // 0：索引幀（Loaders/Sprite.js:30）
+  if (!frames.length) return spr;
+  const used = new Uint8Array(256), lum = i => 0.2126 * pal[i * 4] + 0.7152 * pal[i * 4 + 1] + 0.0722 * pal[i * 4 + 2];
+  for (const f of frames) for (const i of f.data) used[i] = 1;
+  let top = 1; for (let i = 1; i < 256; i++) if (used[i]) top = Math.max(top, lum(i));
+  const lut = new Uint8Array(1024), k = 255 / top; // 0 號＝透明
+  for (let i = 1; i < 256; i++) lut.set([...[0, 1, 2].map(c => 128 + Math.min(255, pal[i * 4 + c] * k) / 2), 215 * Math.min(1, Math.max(0, (lum(i) * k - 62) / 178)) ** 1.4], i * 4);
+  const rgba = new Uint32Array(lut.buffer);
+  for (const f of frames) { f.data = new Uint8Array(Uint32Array.from(f.data, i => rgba[i]).buffer); f.type = 1; }
+  spr.rgba_index = 0; // 同 Sprite.js switchToRGBA：不再用調色盤
+  return spr;
+}
+export function softTrails(FileManager) {
+  const load = FileManager.load;
+  FileManager.load = function loadSoft(filename, callback, args) {
+    return load.call(this, filename, isTrail(filename) ? (result, error) => callback(softTrail(result), error) : callback, args);
+  };
+}

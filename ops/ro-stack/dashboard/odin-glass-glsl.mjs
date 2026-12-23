@@ -62,6 +62,24 @@ export const DIRT_FS = [
   '  o = vec4(clamp(0.5 * film + 0.9 * dust + 0.85 * fp, 0.0, 1.0), fbm(q * 4.0), fbm(q * 14.0 + 3.0), clamp((m.x - 0.5) * 2.1 + 0.5, 0.0, 1.0)); }',
 ].join(NL);
 
+// 光裡的浮塵（使用者 12/23：很亮的地方，空氣裡的灰塵會反光；玻璃有光暈就一定有，光暈多強就多明顯）：和合成同一次繪製——前 6 個頂點是整張玻璃，後面每顆灰塵一個小三角形，把那幾個像素再合成一次、多加一點光。
+// 不多一趟、不多一張圖、不用混色；光暈是 0 就只畫前 6 個頂點，和沒有這個功能逐像素相同。位置由編號的亂數決定，慢慢飄、小渦流；uAir 鏡頭轉動與走動帶來的位移（xy 遠的、zw 近的多動多少，分五層）；uDust＝(秒, 一個像素多高)
+export const COMP_VS = [
+  '#version 300 es',
+  'precision highp float; precision highp int; uniform vec4 uAir; uniform vec2 uDust; uniform float uAspect; out vec2 vUv, vQ; flat out float vDust;',
+  'uint hu(uint x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }',
+  'float h1(uint a, uint b) { return float(hu(a * 1597334677U ^ b * 3812015801U) >> 8) / 16777216.0; }',
+  'void main() { int v = gl_VertexID; vQ = vec2(0.0); vDust = 0.0;',
+  '  if (v < 6) { vec2 c = vec2(v == 1 || v > 3 ? 1.0 : -1.0, v == 2 || v == 3 || v == 5 ? 1.0 : -1.0); vUv = c * 0.5 + 0.5; gl_Position = vec4(c, 0.0, 1.0); return; }',
+  '  uint i = uint(v / 3); float t = uDust.x, z = floor(h1(i, 3U) * 5.0) * 0.25, turn = 6.2832 * h1(i, 6U), slow = 0.25 + 0.5 * h1(i, 7U);',
+  '  vec2 go = (vec2(h1(i, 4U), h1(i, 5U)) - vec2(0.5, 0.6)) * vec2(0.022, 0.014) * t + 0.011 * vec2(sin(t * slow + turn), cos(t * slow * 0.8 + 2.0 * turn));', // 每秒不到畫面高的 1%；多半慢慢往下沉
+  '  vec2 at = fract(vec2(h1(i, 1U), h1(i, 2U)) + uAir.xy + z * uAir.zw + go / vec2(uAspect, 1.0)) * 1.04 - 0.02;',
+  '  float big = h1(i, 8U), r = mix(0.0012, 0.0027, big * big * big), a = 0.35 + 0.35 * h1(i, 9U); if (h1(i, 10U) > 0.9) { r *= 2.6; a *= 0.3; }', // 十顆有一顆離鏡頭近：大一點、糊、很淡
+  '  a *= 0.55 + 0.45 * sin(t * (0.5 + h1(i, 11U)) + turn) + 2.2 * pow(max(0.0, sin(t * (0.35 + 0.5 * h1(i, 12U)) + 3.0 * turn)), 30.0);', // 翻身：慢慢明暗，偶爾轉到反光面閃一下
+  '  float R = max(r, 1.1 * uDust.y); vDust = max(a, 0.0) * r * r / (R * R); int c = v % 3; vQ = c == 0 ? vec2(0.0, 2.0) : vec2(c == 1 ? -1.7320508 : 1.7320508, -1.0);', // 小於一個像素：畫大一點、淡一點，不閃爍
+  '  at += vQ * R / vec2(uAspect, 1.0); vUv = at; gl_Position = vec4(at * 2.0 - 1.0, 0.0, 1.0); }',
+].join(NL);
+
 // 全解析度合成（一次）：玻璃上的霧、光、髒污、擦痕。水珠不在這裡（odin-glass-water-gl.mjs 在合成之後只畫有水的地方）。
 // uDirt 髒污貼圖、uHero 主角 uv、uK 整體強度（關 0／淡 0.5／標準 1）；uFog 邊緣起霧、uFogCol 沙霧底色；uSun 太陽在畫面的位置、uSunCol 光色、uFlare 光暈（太陽那側的亮霧）、uDirtK 髒污底亮；
 // uLight 光圖（環境倒影＋光源附近的髒污，uSheen 還原亮度、0＝沒有這張圖）、uPane 乾玻璃（最外圈折射）。
@@ -70,11 +88,11 @@ export const DIRT_FS = [
 // G3 擦痕（PLAN §6）：uWipe 擦痕圖（uWipeOn 0＝沒有，不取樣）。擦痕值高於一點點＝霧擦開（不規則邊取髒污貼圖 G，霧從擦痕邊緣長回）、沙剩 20%（uSand＝沙天邊緣的細沙）；指痕邊一圈較濃的霧。
 export const COMP_FS = [
   '#version 300 es',
-  'precision highp float; in vec2 vUv; out vec4 o;',
+  'precision highp float; in vec2 vUv, vQ; flat in float vDust; out vec4 o;',
   'uniform sampler2D uScene, uHaze, uDirt, uWipe, uTrail, uLight, uGlow; uniform vec2 uHero, uSun; uniform vec3 uFogCol, uSunCol;',
   'uniform float uAspect, uK, uFog, uFilm, uFlare, uDirtK, uSheen, uPane, uWipeOn, uSand, uMist, uTrailOn, uGlowOn, uSoak, uBack, uVeil;',
   'void main() {',
-  '  vec4 dirt = texture(uDirt, vUv); float wv = 0.0, rim = 0.0; vec2 asp = vec2(uAspect, 1.0), q = vUv * asp;',
+  '  vec4 dirt = texture(uDirt, vUv); float wv = 0.0, rim = 0.0; vec3 air = vec3(0.0); vec2 asp = vec2(uAspect, 1.0), q = vUv * asp;',
   '  if (uWipeOn > 0.5) { wv = texture(uWipe, vUv).r; vec2 ws = 1.0 / vec2(textureSize(uWipe, 0));', // 指痕邊：擦痕圖一格內變化很陡的地方
   '    rim = smoothstep(0.08, 0.3, length(vec2(texture(uWipe, vUv + vec2(ws.x, 0.0)).r, texture(uWipe, vUv + vec2(0.0, ws.y)).r) - wv)); }',
   '  float fogGone = smoothstep(0.02, 0.3, wv - 0.05 * dirt.g) * smoothstep(dirt.b * 0.7, dirt.b * 0.7 + 0.3, uBack);', // uBack：雨天最後一筆後 1.2～3.8 秒 1→0，濕玻璃的水氣一塊塊咬回（4 秒內和周圍分不出來，使用者 12/17 R5）；霧天、沙天一直是 1，照擦痕圖 8～12 秒長回
@@ -90,9 +108,9 @@ export const COMP_FS = [
   // 玻璃上的水氣（R7）：邊緣厚、中間薄、不規則（貼圖 G、B）；擦過、水滴剛滑過的地方清楚
   '  if (uFog + uFilm + uMist + uGlowOn > 0.001) { float path = uTrailOn > 0.5 ? smoothstep(0.1, 0.75, texture(uTrail, vUv).r) : 0.0, dry = 1.0 - max(fogGone, path);',
   '    float tau = (uFog * 4.0 * smoothstep(0.17 + 0.10 * dirt.g, 0.0, ed) * (0.7 + 0.6 * dirt.b) * edge + (uFilm + uMist * 0.95 * mix(0.25, 1.0, edge)) * (0.6 + 0.8 * dirt.g)) * dry * uK + rim * (1.0 - fogGone) * (uFog + uMist) * uK * 0.6;',
-  '    vec3 lin = col * col; float t1 = exp(-tau); lin = lin * t1 + texture(uHaze, vUv).rgb * (1.0 - t1);',
+  '    vec3 lin = col * col; float t1 = exp(-tau); lin = lin * t1 + texture(uHaze, vUv).rgb * (1.0 - t1); if (vDust > 0.0) air = vec3(3.0, 2.2, 1.3) * texture(uHaze, vUv).a * (1.0 - t1);',
   // 太陽在前面：玻璃上那層水氣把光往前散開。散掉的光從直接看過去的景裡扣（uVeil），再加上散過來的＝太陽旁邊染上它的顏色，不是整片加白
-  '    if (uGlowOn > 0.0) { float m = (0.72 + 0.5 * dirt.g) * (1.0 - 0.6 * max(fogGone, path)) * mix(0.3, 1.0, edge) * uK; lin = 1.0 - (1.0 - min(lin, 1.0) * exp(-uVeil * m)) * exp(-texture(uGlow, vUv).rgb * uGlowOn * m); }',
+  '    if (uGlowOn > 0.0) { float m = (0.72 + 0.5 * dirt.g) * (1.0 - 0.6 * max(fogGone, path)) * mix(0.3, 1.0, edge) * uK; lin = 1.0 - (1.0 - min(lin, 1.0) * exp(-uVeil * m)) * exp(-texture(uGlow, vUv).rgb * uGlowOn * m); if (vDust > 0.0) air += 0.5 * sqrt(min(texture(uGlow, vUv).rgb * uGlowOn * m, 1.0)); }',
   '    col = sqrt(lin) + vec3(0.85, 0.92, 1.0) * (0.006 + 0.014 * dirt.g) * uSoak * smoothstep(0.1, 0.8, wv) * uK; }', // uSoak：擦過的濕玻璃留一層很淡的薄水痕（使用者 12/17 R2 ③）
   // 光暈：太陽那側的亮霧（隨距離衰減）＋髒污只在被照到時看得見（Chapman）＋環境倒影（正午也有）
   '  vec3 add = vec3(0.0); vec2 sq = uSun * asp; float sd = length(q - sq), sunlit = 1.0;',
@@ -100,7 +118,10 @@ export const COMP_FS = [
   // 濕玻璃沒有這張圖（uSheen 0，讓給水珠）：光暈照舊，太陽附近的灰塵直接算
   '  if (uSheen > 0.0) { vec4 L = texture(uLight, vUv); sunlit = L.a; add = L.rgb * uSheen * edge; }',
   '  else if (uFlare > 0.0) { float sf = max(0.0, 1.0 - sd * sd * 3.2); add = uSunCol * sf * sf * sf * (uFlare + uDirtK * 5.0) * dirt.r * 0.42; }',
+  '  vec3 bare = add;',
   '  if (uFlare > 0.001) add += uSunCol * exp(-sd * 2.2) * uFlare * 0.55 * sunlit;',
   '  col += add * (1.0 - 0.5 * clamp(col, 0.0, 1.0)) * uK * mix(0.3, 1.0, edge);', // 亮的地面上反光本來就看不清楚：亮處加得少
+  // 浮塵：亮度就是這個像素上已經算好的光暈（air 濕玻璃與霧、add - bare 乾玻璃）放大，光暈是 0 就是 0；後面的景要暗才看得見（天空、亮的地面前幾乎沒有，才不會像雪）
+  '  if (vDust > 0.0) { air += (add - bare) * mix(0.3, 1.0, edge) * uK; col += (1.0 - exp(-air * 15.0 * vDust * max(0.0, exp(-3.2 * dot(vQ, vQ)) - 0.04))) * (1.0 - 0.5 * min(col, 1.0)) * (1.0 - smoothstep(0.35, 0.75, dot(texture(uScene, vUv).rgb, vec3(0.3, 0.6, 0.1)))); }',
   '  o = vec4(min(col, vec3(1.0)), 1.0); }',
 ].join(NL);
