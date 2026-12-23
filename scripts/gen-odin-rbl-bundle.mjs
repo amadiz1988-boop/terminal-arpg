@@ -7,7 +7,8 @@
 // 原始檔不動、只讀；輸出是產生物，--check 逐位元組比對（同 gen-rbl-vendor.mjs 慣例）。
 //   node scripts/gen-odin-rbl-bundle.mjs [--check]   打到暫存目錄後和 repo 內的產生物逐位元組比對（預設，唯讀）
 //   node scripts/gen-odin-rbl-bundle.mjs --write     重產 ops/ro-stack/dashboard/odin-rbl-bundle/
-import { mkdtempSync, readFileSync, readdirSync, rmSync, existsSync, mkdirSync, copyFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, existsSync, mkdirSync, copyFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -152,12 +153,19 @@ export const IDLE_CLEAN_SWAPS = Object.freeze([
 ]);
 export const idleCleanFill = code => `const g8lIdle = callback => (globalThis.requestIdleCallback ?? (run => setTimeout(() => run({ didTimeout: true, timeRemaining: () => 1 }), 1)))(callback);\n${swapped('Core/MemoryManager.js', IDLE_CLEAN_SWAPS, code)}`;
 export const idleClean = swapPlugin('g8l-idle-clean', 'Core/MemoryManager.js', idleCleanFill);
+// 舞台和背景檔要同一份（odin-rbl-worker-loads.mjs pairWorker）：兩邊各寫一個 BUILD，打包完換成背景檔的內容雜湊（下面 pinWorkers）。
+const BUILD = 'g8l-worker-build';
+export const threadFill = code => `import { pairWorker as g8lPairWorker } from '../../../odin-rbl-worker-loads.mjs';\n${swapped('Core/Thread.js', [
+  [/_source\.addEventListener\('message', Thread\.receive, false\);/, `g8lPairWorker(_source, { build: '${BUILD}', base: import.meta.url, receive: Thread.receive, replace: next => (_source = next) });`],
+], code)}`;
+export const readyFill = code => swapped('Core/ThreadEventHandler.js', [[/postMessage\(\{ type: 'THREAD_READY' \}\);/, `postMessage({ type: 'THREAD_READY', data: '${BUILD}' });`]], code);
+const workerPair = swapPlugin('g8l-worker-pair', 'Core/Thread.js', threadFill);
 const workerLoads = { name: 'g8l-worker-loads', transform(code, id) {
   const file = id.replaceAll('\\', '/');
   if (file.endsWith('/vendor/rbl/Loaders/Ground.js')) return groundFill(code);
   if (!file.endsWith('/vendor/rbl/Core/ThreadEventHandler.js')) return null;
   // G8L-211 mem-budget B：怪物與 NPC 圖保留索引（indexedLooks）；M08：地圖資料移轉不複製（transferOwned）；M44：怪物與 NPC 圖裁掉多餘空白（trimLooks）；camera-polish：刀光越暗越透明（softTrails）、記下純黑地磚（markVoid）；FPS-8：地面與模型切塊（cutPosted）
-  return `import G8lMapLoader from '../Loaders/MapLoader.js';\nimport G8lFileManager from './FileManager.js';\nimport { oneLoadAtATime, indexedLooks, transferOwned, trimLooks, softTrails, markVoid } from '../../../odin-rbl-worker-loads.mjs';\nimport { cutPosted } from '../../../odin-map-chunks.mjs';\noneLoadAtATime(G8lMapLoader);\nindexedLooks(G8lFileManager);\ntrimLooks(G8lFileManager);\nsoftTrails(G8lFileManager);\nmarkVoid(G8lMapLoader);\ntransferOwned(self, cutPosted);\n${code}`;
+  return `import G8lMapLoader from '../Loaders/MapLoader.js';\nimport G8lFileManager from './FileManager.js';\nimport { oneLoadAtATime, indexedLooks, transferOwned, trimLooks, softTrails, markVoid } from '../../../odin-rbl-worker-loads.mjs';\nimport { cutPosted } from '../../../odin-map-chunks.mjs';\noneLoadAtATime(G8lMapLoader);\nindexedLooks(G8lFileManager);\ntrimLooks(G8lFileManager);\nsoftTrails(G8lFileManager);\nmarkVoid(G8lMapLoader);\ntransferOwned(self, cutPosted);\n${readyFill(code)}`;
 } };
 
 // G8L-211 記憶體第三批 5：EntityComposer.end 每個實體各建一張合成畫布（EntityComposer.js:187-191），GL 路徑上傳後只剩貼圖在用
@@ -220,10 +228,26 @@ export const damageBox = swapPlugin('g8l-damage-box', 'Renderer/Effects/Damage.j
 // 靠的就是人物之前那一趟裡 ThreeDEffect／TwoDEffect 的準備動作順手歸零（ThreeDEffect.js:938、TwoDEffect.js:748）；省掉後它停在上一格最後一個傷害數字留下的值（Damage.js:670），
 // 人物整個往鏡頭前跳、技能特效蓋不到（真舞台同格對照 2～10% 的點不同，g211-fps-layers REPORT）。而且手機實測每格少幾十個指令量不出差（逐筆多送 430 個指令才 +0.13 毫秒）。
 
+// 背景檔的檔名每一版都一樣，瀏覽器會留著（static-content.mjs：程式 5 分鐘）、前面的代理也可能留著，舞台檔的網址卻帶版本：改版改到兩邊之間的資料格式時，就是新舞台＋舊背景檔。
+// 內容雜湊寫進舞台裡的網址（換版＝換網址，不會拿到舊的），也換掉兩邊的 BUILD。files：檔名 → 內容；回傳要改寫的那幾個。
+export function pinWorkers(files) {
+  const v = Object.fromEntries(['ThreadEventHandler.js', 'odin-drone-worker.js'].map(name => [name, createHash('sha256').update(files[name]).digest('hex').slice(0, 16)])), build = v['ThreadEventHandler.js'];
+  const once = (code, from, to) => { const parts = code.split(from); if (parts.length !== 2) throw new Error(`odin-rbl bundle: anchor moved ${from}`); return parts.join(to); };
+  return { 'ThreadEventHandler.js': once(files['ThreadEventHandler.js'], BUILD, build),
+    'odin-rbl-stage.js': Object.entries(v).reduce((code, [name, hash]) => once(code, `new URL(\`${name}\`,import.meta.url)`, `new URL(\`${name}?v=${hash}\`,import.meta.url)`), once(files['odin-rbl-stage.js'], BUILD, build)) };
+}
+// 開場預載（opening-preload.mjs STAGE_FILES）先抓的就是舞台會要的那個網址：網址與大小跟著打包檔一起換（--write 直接改那一行，--check 也比）。
+const PRELOAD = join(DASH, 'opening-preload.mjs'), STAGE_FILES = /^export const STAGE_FILES = .*$/m;
+const preloadOf = (source, dir) => {
+  const size = name => readFileSync(join(dir, name)).length, url = /ThreadEventHandler\.js\?v=[0-9a-f]{16}/.exec(readFileSync(join(dir, 'odin-rbl-stage.js'), 'utf8'))[0];
+  if (!STAGE_FILES.test(source)) throw new Error('opening-preload.mjs: STAGE_FILES moved');
+  return source.replace(STAGE_FILES, () => `export const STAGE_FILES = Object.freeze([['odin-rbl-bundle/odin-rbl-stage.js', ${size('odin-rbl-stage.js')}], ['odin-rbl-bundle/${url}', ${size('ThreadEventHandler.js')}]]);`);
+};
+
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, idleClean],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, idleClean, workerPair],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)
@@ -234,6 +258,7 @@ export async function bundle(outDir) {
     },
   });
   copyFileSync(join(DASH, 'vendor/rbl/__stubs__/npm/granny-ro-js', GRANNY_FILE), join(outDir, GRANNY_FILE));
+  for (const [name, code] of Object.entries(pinWorkers(Object.fromEntries(FILES.map(name => [name, readFileSync(join(outDir, name), 'utf8')]))))) writeFileSync(join(outDir, name), code);
   const made = readdirSync(outDir).sort();
   if (made.join() !== [...FILES].sort().join()) throw new Error(`odin-rbl bundle: expected ${FILES.join(', ')}, got ${made.join(', ')}`);
   return made;
@@ -246,14 +271,16 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
   const tmp = mkdtempSync(join(tmpdir(), 'odin-rbl-bundle-'));
   try {
     await bundle(tmp);
-    const sizes = Object.fromEntries(FILES.map(name => [name, size(join(tmp, name))]));
+    const sizes = Object.fromEntries(FILES.map(name => [name, size(join(tmp, name))])), was = readFileSync(PRELOAD, 'utf8'), now = preloadOf(was, tmp);
     if (write) {
       rmSync(OUT, { recursive: true, force: true });
       mkdirSync(OUT, { recursive: true });
       for (const name of FILES) copyFileSync(join(tmp, name), join(OUT, name));
+      if (now !== was) writeFileSync(PRELOAD, now);
       console.log(`odin-rbl bundle written: ${JSON.stringify(sizes)}`);
     } else {
       const stale = FILES.filter(name => !existsSync(join(OUT, name)) || !readFileSync(join(OUT, name)).equals(readFileSync(join(tmp, name))));
+      if (now !== was) stale.push('opening-preload.mjs STAGE_FILES');
       const extra = existsSync(OUT) ? readdirSync(OUT).filter(name => !FILES.includes(name)) : [];
       if (stale.length || extra.length) {
         console.error(`odin-rbl bundle check FAILED: stale=${stale.join(',') || '-'} extra=${extra.join(',') || '-'}; run node scripts/gen-odin-rbl-bundle.mjs --write`);
