@@ -1,6 +1,7 @@
 // G8L-211 畫面增強 第三段「鏡頭玻璃層」G1＋G2（g211-gfx-glass PLAN.md §0 進場表、§3、§5、§7、§8；使用者 12/09 五點、12/10 決定）：純規則＋安裝在假 GL 上的接法。
 // 期望值的出處：
 // - 玻璃濕度：使用者 12/09 更正「雨停後玻璃保持濕（陰天也不乾），直到天氣轉晴才開始變乾」；轉晴後 3 分鐘乾（使用者 12/09 ③原「3 分鐘」）；
+//   R7（12/23）：天氣換手要 4 分鐘，太陽露臉（GLASS.clearMs 2 分半）才算轉晴，之後照樣 3 分鐘——不然太陽還沒出來就乾了，看不到樣片第 2 格「雨停，太陽出來」；
 //   天氣段由第二段 odin-gfx-sky weatherOfSegment 決定（同一張圖、同一時刻大家相同）。
 // - 成本 0：PLAN §0「玻璃上沒有東西時，成本一律是 0」＝ isActive false、不留任何目標貼圖。
 // - 擦／轉：使用者 12/09 ①「手指起點落在有霧／水的地方＝只擦不轉鏡頭」；G1 擦痕還沒上線＝一律不搶（拖曳照原廠轉鏡頭，Mobile.js:349）。
@@ -9,12 +10,14 @@
 // - 零卡頓：12/09 使用者「loading 完之後就不要再產生任何卡頓」＝程式在安裝（logo 期間的 boot）時建立並各畫一次，換圖重新登記不再編譯。
 // - G2（使用者 12/09 ②④：正午也要一點光暈＋淡髒污＋反光、鬼影圓；12/10：預設標準、雨中水滴跟風向 windDir 斜流、雷雨更斜）；
 //   PLAN §3 天氣 × 時段表（晨昏光暈最強、夜裡沒有光暈、霧天霧最厚、清晨晨霧、冷／濕地圖夜霧、室內全無）；中控規格「光暈強度依太陽高度角、
-//   太陽在鏡頭前方」（RO 預設鏡頭朝北、台灣太陽在南：背對時留 GLASS.behind，面向時全亮）。成本 0 的情況改成：室內、強度關、晴朗夜晚的溫帶／沙漠。
+//   太陽在鏡頭前方」。成本 0 的情況改成：室內、強度關、晴朗夜晚的溫帶／沙漠。
+// - R5／R7（中控轉使用者 12/22、12/23）：太陽、月亮用真的方向經過目前鏡頭投影到畫面；在背後不畫假太陽，只剩靠它那一側的斜光（GLASS.behind）；綠紫鬼影圓整段拿掉；
+//   水珠是一顆顆真的（odin-glass-water*.mjs），不再有 Heartfelt 的格子水滴場；霧天沒下雨也會凝結出細水珠。
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_STRENGTH, GLASS, LEVEL, STRENGTH, cameraAxes, claims, glassParams, glassWet, installGlass } from '../ops/ro-stack/dashboard/odin-glass.mjs';
-import { GAME_DAY, GAME_EPOCH, WEATHER, WEATHER_WEIGHTS, boundary, environment, weatherOfSegment } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
-import { COMP_FS, DIRT_FS, DROPS_FS } from '../ops/ro-stack/dashboard/odin-glass-glsl.mjs';
+import { DEFAULT_STRENGTH, GLASS, LEVEL, STRENGTH, cameraAxes, claims, glassParams, glassWet, installGlass, lightOnGlass, cameraFrame, onScreen } from '../ops/ro-stack/dashboard/odin-glass.mjs';
+import { GAME_DAY, GAME_EPOCH, WEATHER, WEATHER_WEIGHTS, boundary, environment, sunVector, weatherOfSegment } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { COMP_FS, DIRT_FS } from '../ops/ro-stack/dashboard/odin-glass-glsl.mjs';
 
 const rainy = k => WEATHER[k].rain > 0, HOLD = k => k === 'cloudy' || k === 'fog';
 // 找一段天氣序列：從第 k0 段往後，map 上第一個「pattern(k) 為真」的 k（測試只用第二段真的天氣表，不造假天氣）
@@ -35,20 +38,21 @@ void test('glass wet: 雨停後陰天／霧保持濕（不會乾），整段都�
   for (const f of [0, 0.3, 0.99]) assert.equal(glassWet(map, boundary(k) + f * (boundary(k + 1) - boundary(k))), 1, `${W(map, k)} after rain at ${f}`);
 });
 
-void test('glass wet: 雨→陰→晴：陰天保持 1，晴天那一段開始才往 0 走，3 分鐘乾', () => {
+void test('glass wet: 雨→陰→晴：陰天保持 1，晴天那一段太陽露臉才往 0 走，3 分鐘乾', () => {
   const map = 'prontera', k = find(map, j => rainy(W(map, j - 2)) && HOLD(W(map, j - 1)) && !rainy(W(map, j)) && !HOLD(W(map, j)));
   const s = boundary(k);
   assert.equal(glassWet(map, s - 1000), 1, 'the overcast segment before: still wet');
-  assert.equal(glassWet(map, s), 1);
-  assert.equal(glassWet(map, s + GLASS.dryMs / 2), 0.5);
-  assert.equal(glassWet(map, s + GLASS.dryMs), 0);
+  assert.equal(glassWet(map, s), 1); assert.equal(glassWet(map, s + GLASS.clearMs), 1, 'the clouds are still parting: wet');
+  assert.equal(glassWet(map, s + GLASS.clearMs + GLASS.dryMs / 2), 0.5);
+  assert.equal(glassWet(map, s + GLASS.clearMs + GLASS.dryMs), 0); assert.equal(GLASS.dryMs, 3 * 60e3, '使用者 12/09：3 分鐘乾');
+  const sun = environment(map, s + GLASS.clearMs).weather.sunDim, before = environment(map, s).weather.sunDim; assert.ok(sun - before > 0.5 * (1 - before), `the sun is out when it starts to dry (${before.toFixed(2)} → ${sun.toFixed(2)})`);
 });
 
-void test('glass wet: 雨直接轉晴：轉晴那刻開始乾', () => {
+void test('glass wet: 雨直接轉晴：太陽露臉那刻開始乾', () => {
   const map = 'comodo', k = find(map, j => rainy(W(map, j - 1)) && !rainy(W(map, j)) && !HOLD(W(map, j)));
   const s = boundary(k);
-  assert.equal(glassWet(map, s + GLASS.dryMs / 4), 0.75);
-  assert.equal(glassWet(map, s + GLASS.dryMs + 1), 0);
+  assert.equal(glassWet(map, s + GLASS.clearMs + GLASS.dryMs / 4), 0.75);
+  assert.equal(glassWet(map, s + GLASS.clearMs + GLASS.dryMs + 1), 0);
 });
 
 void test('glass wet: 前面沒有雨（晴→陰、沙漠、室內）＝乾', () => {
@@ -102,22 +106,19 @@ void test('claims (使用者 ①): 擦痕上線（G3）；起點在水上才搶�
   assert.equal(claims(null, { wipe: true }), false);
 });
 
-void test('shader 字串：Heartfelt／RainEffect 署名在檔頭、雨停後靜止水點由 uniform 控制；水滴場不看主角位置（使用者 12/10：水滴完全隨機、中央不減量）', async () => {
+void test('shader 字串：RainEffect 署名在檔頭；霧、髒污都是先烘好的（全解析度不逐點算雜訊）；沒有鬼影圓', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../ops/ro-stack/dashboard/odin-glass-glsl.mjs', import.meta.url), 'utf8');
-  assert.match(src, /Heartfelt.*Martijn Steinrucken aka BigWIngs.*ltffzl/);
+  const read = f => readFileSync(new URL(`../ops/ro-stack/dashboard/${f}`, import.meta.url), 'utf8'), src = read('odin-glass-glsl.mjs');
   assert.match(src, /RainEffect.*Lucas Bebber.*Codrops/);
-  for (const u of ['uRain', 'uWet']) assert.ok(DROPS_FS.includes(u), u);
-  for (const u of ['uHero', 'uCenter']) assert.ok(!DROPS_FS.includes(u), `drops do not avoid the hero: ${u}`);
-  for (const u of ['uK', 'uCenterRefract', 'uRefract', 'uFog', 'uFlare', 'uGhost', 'uDirtK', 'uSheen', 'uBokeh', 'uDirt', 'uDropsOn']) assert.ok(COMP_FS.includes(u), u);
-  assert.ok(DROPS_FS.includes('uSlant'), 'slant');
+  for (const u of ['uK', 'uFog', 'uFilm', 'uMist', 'uHaze', 'uTrail', 'uGlow', 'uFlare', 'uDirtK', 'uSheen', 'uDirt']) assert.ok(COMP_FS.includes(u), u);
   assert.match(DIRT_FS, /fbm/, 'the dirt texture is baked from noise once (no per-pixel noise in the composite)');
   assert.doesNotMatch(COMP_FS, /fbm|vn\(/, 'no per-pixel noise at full resolution');
+  assert.doesNotMatch(src + read('odin-glass.mjs'), /ghost/i, 'R5: the green and purple discs are a camera lens, not a windscreen: gone, no dead code');
 });
 
 // ---- 安裝在假 GL 上 ----
 function fakeGl(extra = {}) {
-  const log = { draws: 0, textures: new Set(), deleted: 0, programs: 0 };
+  const log = { draws: 0, instanced: 0, textures: new Set(), deleted: 0, programs: 0 };
   let id = 0;
   const gl = new Proxy({ drawingBufferWidth: 390, drawingBufferHeight: 844, canvas: { width: 390, height: 844 } }, {
     get(target, key) {
@@ -126,6 +127,7 @@ function fakeGl(extra = {}) {
       if (key === 'getExtension') return () => null; // 預設：沒有 GPU 計時擴充
       if (typeof key === 'string' && /^[A-Z0-9_]+$/.test(key)) return key; // 常數
       if (key === 'drawArrays') return () => { log.draws++; };
+      if (key === 'drawArraysInstanced') return () => { log.instanced++; };
       if (key === 'createTexture') return () => { const t = { t: ++id }; log.textures.add(t); return t; };
       if (key === 'deleteTexture') return t => { log.textures.delete(t); log.deleted++; };
       if (key === 'isEnabled') return () => false;
@@ -151,15 +153,16 @@ function setup(o = {}, extra = {}) {
   return { g, gl, log, L, frame, advance: dt => { t += dt; }, made: () => made };
 }
 
-void test('install: 四支程式在安裝時建立並各畫一次（logo 期間），暖機的暫存貼圖都放掉、只留髒污貼圖；換圖重新登記不再編譯', () => {
+void test('install: 八支程式在安裝時建立並各畫一次（logo 期間），暖機的暫存貼圖都放掉、只留髒污貼圖；換圖重新登記不再編譯', () => {
   const s = setup();
-  assert.equal(s.made(), 4);
-  assert.ok(s.log.draws >= 7, `warm draws ${s.log.draws}`); // 髒污＋模糊 4 趟＋水滴場＋合成
+  assert.equal(s.made(), 8);
+  assert.ok(s.log.draws >= 5, `warm draws ${s.log.draws}`); // 髒污＋縮圖＋霧色＋光暈＋合成
+  assert.equal(s.log.instanced, 3, 'the beads, the drops and their shadows are drawn in the warm too (the first rain does not compile)');
   assert.equal(s.log.textures.size, 1, 'only the dirt texture is kept after the warm');
   s.g.force({ weather: 'rain' });
   s.frame(); s.frame();
   s.L.PostProcess.clean(); s.frame(); s.frame();
-  assert.equal(s.made(), 4, 'not compiled again');
+  assert.equal(s.made(), 8, 'not compiled again');
 });
 
 void test('install: 室內＝模組不啟用、沒有目標貼圖、傷害數字照原廠順序（在後製之前）', () => {
@@ -322,36 +325,50 @@ void test('G2 鏡頭軸：右＝m[0] m[8]、上＝m[1] m[9]（單位化）；沒
 });
 
 void test('G2 光暈（PLAN §3、中控「依太陽高度角、鏡頭前方」）：晨昏最強、正午淡但有（使用者 ②）、夜裡與陰雨霧沒有、室內沒有', () => {
-  const dawn = P('clear', '06:25'), noon = P('clear', '12:00'), dusk = P('clear', '17:40'), night = P('clear', '23:00');
+  const at = (h, yaw) => P('clear', h, 'prontera', { cam: camYaw(yaw) }), dawn = at('06:25', 93), noon = at('12:00', 180), dusk = at('17:40', 267), night = P('clear', '23:00'); // 鏡頭面向太陽
   assert.ok(dawn.flare > 0.5 && dusk.flare > 0.5, `dawn ${dawn.flare} dusk ${dusk.flare}`);
   assert.ok(noon.flare > 0.1 && noon.flare < dawn.flare * 0.7, `noon ${noon.flare}`);
-  assert.equal(night.flare, 0); assert.equal(night.ghost, 0);
-  for (const k of ['cloudy', 'rain', 'storm', 'fog']) assert.ok(P(k, '06:25').flare < 0.1, k);
+  assert.equal(night.flare, 0);
+  for (const k of ['cloudy', 'rain', 'storm', 'fog']) assert.ok(P(k, '06:25', 'prontera', { cam: camYaw(93) }).flare < 0.1, k);
   assert.equal(P('clear', '06:25', 'prt_in').flare, 0, 'indoor');
-  assert.ok(P('clear', '06:00').flare < dawn.flare, 'before the sun is up: fading in');
+  assert.ok(at('06:00', 90).flare < dawn.flare, 'before the sun is up: fading in');
   assert.equal(P('clear', '05:30').flare, 0, 'sun below −3°');
-  // 鬼影圓（使用者 ④）跟著光暈；正午淡到 60%
-  assert.ok(Math.abs(dawn.ghost - dawn.flare) < 0.05, 'dawn ghosts = flare');
-  assert.ok(Math.abs(noon.ghost / noon.flare - 0.6) < 0.05, `noon ghosts ${noon.ghost / noon.flare}`);
 });
 
-void test('G2 光暈的方向：面向太陽全亮、背對留 GLASS.behind；早上在右、黃昏在左（鏡頭朝北）；晨昏太陽在畫面上緣內（使用者 12/10 方案 b）、正午在上緣外', () => {
-  const az = environment('prontera', T('06:25')).sun.az;
-  const facing = P('clear', '06:25', 'prontera', { cam: camYaw(az) }), behind = P('clear', '06:25', 'prontera', { cam: camYaw(az + 180) });
-  assert.ok(facing.flare > 0.95, `facing the sun ${facing.flare}`);
-  assert.ok(Math.abs(behind.flare / facing.flare - GLASS.behind) < 0.02, `behind ${behind.flare}`);
-  assert.ok(Math.abs(facing.sun[0] - 0.5) < 0.02, 'facing: the sun is at the middle');
-  const am = P('clear', '06:25').sun, pm = P('clear', '17:40').sun, noon = P('clear', '12:00').sun;
-  assert.ok(am[0] > 0.75 && am[0] < 1, `morning, camera north: on the right (east), inside the picture (${am.join()})`);
-  assert.ok(pm[0] < 0.25 && pm[0] > 0, `evening: on the left (west), inside (${pm.join()})`);
-  assert.ok(am[1] < 1 && am[1] > 0.8 && pm[1] < 1, `dawn / dusk: just inside the top edge (${am[1]} ${pm[1]})`);
-  assert.ok(noon[1] > 1.2, `noon: above the top edge (${noon[1]})`);
-  const side = P('clear', '06:25', 'prontera', { cam: camYaw(az - 90) });
-  assert.ok(Math.abs(side.sun[0] - 0.88) < 0.02, `sun 90° to the right: x 0.88 (${side.sun[0]})`);
-  // 太陽在頭頂（仰角 88°）：不分前後
-  const june = { ...environment('prontera', T('12:00'), 'clear'), sun: { elev: 88, az: 180 } };
-  const a = glassParams(june, 0, { cam: camYaw(0) }).flare, b = glassParams(june, 0, { cam: camYaw(180) }).flare;
-  assert.ok(june.sun.elev > 80 && a > 0 && Math.abs(a - b) < 0.02 * a, `overhead: ${a} ${b}`);
+// 平視鏡頭（沉浸、空拍）：yaw 同 camYaw，pitch 往下看幾度；eye 0
+const camLevel = (deg, pitch = 0) => { const a = deg * Math.PI / 180, p = pitch * Math.PI / 180, right = [Math.cos(a), 0, -Math.sin(a)], fwd = [Math.sin(a) * Math.cos(p), Math.sin(p), Math.cos(a) * Math.cos(p)], up = [Math.sin(a) * Math.sin(p), -Math.cos(p), Math.cos(a) * Math.sin(p)];
+  return [right[0], up[0], -fwd[0], 0, right[1], up[1], -fwd[1], 0, right[2], up[2], -fwd[2], 0, 0, 0, 0, 1]; };
+const PROJ = [5.24, 0, 0, 0, 0, 2.414, 0, 0, 0, 0, -1.002, -1, 0, 0, -2, 0]; // 直式、45° 鏡片
+void test('R5 光的位置＝真的方向投影到畫面：和「很遠的那一點」用 Legacy 的矩陣投影同一個位置；轉鏡頭跟著反方向走；轉到背後＝不在畫面裡，放在靠它那一側的畫面外', () => {
+  for (const [yaw, pitch, az, elev] of [[93, 0, 93, 5], [90, 10, 98, 8], [260, -4, 267, 12], [180, 20, 170, 25]]) {
+    const view = camLevel(yaw, pitch), dir = sunVector(elev, az), far = onScreen(view, PROJ, dir.map(v => v * 1e6)), L = lightOnGlass(cameraFrame(view), dir, PROJ);
+    assert.ok(L.front > 0.99 && Math.hypot(L.at[0] - far[0], L.at[1] - far[1]) < 1e-3, `yaw ${yaw}: ${L.at} vs the matrices ${far}`); }
+  const at = yaw => lightOnGlass(cameraFrame(camLevel(yaw)), sunVector(8, 93), PROJ).at[0];
+  assert.ok(at(93) < at(90) && at(96) < at(93), 'the camera turns right: the sun goes left on the picture');
+  const back = yaw => lightOnGlass(cameraFrame(camYaw(yaw)), sunVector(8, 93), PROJ);
+  assert.equal(back(0).front, 0, 'default camera (north, looking down) at dawn: the sun is not in front');
+  assert.ok(back(0).at[0] > 1.1, `the light comes in from the right edge (${back(0).at})`); assert.ok(back(180).at[0] < -0.1, 'camera south: from the left');
+  let was = null; for (let y = 0; y <= 360; y += 1) { const p = lightOnGlass(cameraFrame(camLevel(y)), sunVector(8, 93), PROJ).at; if (was && Math.abs(y - 93) < 80) assert.ok(Math.hypot(p[0] - was[0], p[1] - was[1]) < 0.75, `turning the camera 1° at ${y}: the light jumps ${was} → ${p}`); was = p; }
+});
+void test('R5 光暈的強弱：面向太陽全亮、在背後只剩 GLASS.behind（不畫假太陽）；早上從右邊、黃昏從左邊（鏡頭朝北）；太陽越低整片玻璃越發霧、光越紅', () => {
+  const az = environment('prontera', T('06:25')).sun.az, facing = P('clear', '06:25', 'prontera', { cam: camLevel(az), proj: PROJ }), behind = P('clear', '06:25', 'prontera', { cam: camLevel(az + 180), proj: PROJ });
+  assert.ok(facing.flare > 0.95 && facing.key.front === 1, `facing the sun ${facing.flare}`); assert.ok(Math.abs(facing.sun[0] - 0.5) < 0.02, 'facing: the sun is at the middle');
+  assert.ok(Math.abs(behind.flare / facing.flare - GLASS.behind) < 0.02 && behind.key.front === 0, `behind ${behind.flare}`); assert.ok(GLASS.behind <= 0.3, 'behind: a faint slanting light only');
+  assert.ok(P('clear', '06:25').sun[0] > 1, `morning, camera north: from the right (${P('clear', '06:25').sun})`); assert.ok(P('clear', '17:40').sun[0] < 0, `evening: from the left (${P('clear', '17:40').sun})`);
+  const noon = P('clear', '12:00', 'prontera', { cam: camLevel(180), proj: PROJ }); assert.ok(noon.sun[1] > 1.2, `noon: above the top edge (${noon.sun})`);
+  assert.ok(facing.low > noon.low + 0.3 && noon.low === 1, `a low sun fogs the whole glass (${facing.low}, noon ${noon.low})`);
+  const red = c => c[0] / Math.max(1e-6, c[2]), low = P('clear', '17:55').beam, mid = P('clear', '16:30').beam; assert.ok(red(low) > red(mid) * 1.5 && red(mid) > red(noon.beam) && red(noon.beam) < 1.25, `the light through the drops: red at the horizon, white at noon (${low} / ${mid} / ${noon.beam})`);
+});
+void test('R7 穿過水滴的光：雲雨霧遮住＝沒有；晴天夜裡是月亮（冷白、比太陽暗得多）；室內沒有', () => {
+  const sum = c => c[0] + c[1] + c[2];
+  for (const k of ['cloudy', 'rain', 'storm', 'fog']) assert.equal(sum(P(k, '12:00').beam), 0, k);
+  const moon = P('clear', '23:00').beam, sun = P('clear', '12:00').beam; assert.ok(sum(moon) > 0.2 && sum(moon) < sum(sun) * 0.25 && moon[2] > moon[0], `moon ${moon} sun ${sun}`); assert.equal(sum(P('clear', '23:00', 'prt_in').beam), 0, 'indoor');
+  assert.ok(sum(P('rain', '12:00').sky) > 5 * sum(P('rain', '23:00').sky), 'the sky seen in the drops is dark at night');
+});
+void test('R7 雨量與凝結：中雨 1、暴雨 1.6（打上來比較多）、毛毛雨少；霧天沒下雨也有細水珠、偶爾滑一道；晴天乾玻璃沒有', () => {
+  assert.equal(P('rain', '12:00').fall, 1); assert.equal(P('storm', '12:00').fall, 1.6); assert.ok(P('drizzle', '12:00').fall < 0.5);
+  const fog = P('fog', '12:00'); assert.ok(fog.wet === 0 && fog.dew > 0.7 && fog.fall > 0 && fog.fall < 0.1, `fog: ${fog.dew} ${fog.fall}`);
+  const dry = P('clear', '12:00'); assert.equal(dry.dew + dry.fall, 0); assert.equal(glassParams(environment('prontera', T('12:00'), 'clear'), 0.4).dew, 0.4, 'after the rain: as wet as the glass');
 });
 
 void test('G2 髒污、反光（使用者 ②）：白天才有、正午最明顯；陰雨天髒污沒有、反光剩一點；夜裡都沒有', () => {
@@ -408,8 +425,8 @@ void test('斜流（使用者 12/10 想改點 4）：雨中水滴跟風向斜、
 });
 
 // 假 GL：記下每個 uniform 最後一次的值（uniform 位置＝名字，見 program()）
-function recordingSetup(o = {}) {
-  const u = {}, s = setup(o), gl = s.gl;
+function recordingSetup(o = {}, extra = {}) {
+  const u = {}, s = setup(o, extra), gl = s.gl;
   const wrapped = new Proxy(gl, { get: (target, key) => (typeof key === 'string' && key.startsWith('uniform') ? (loc, ...v) => { u[loc] = v; } : target[key]) });
   return { ...s, u, frame: (dt = 16) => { s.advance(dt); s.L.PostProcess.prepare(); s.L.Damage.render(); s.L.PostProcess.render(wrapped); } };
 }
@@ -420,23 +437,29 @@ void test('install G2：每幀把光暈、霧、斜流送進著色器；斜度�
   s.frame(); s.frame(16);
   const target = s.g.params().slant;
   assert.ok(target > 0.3);
-  assert.ok(s.u.uSlant[0] > 0 && s.u.uSlant[0] < target * 0.1, `first frames: just starting ${s.u.uSlant[0]}`);
+  assert.ok(s.g.params().slantNow > 0 && s.g.params().slantNow < target * 0.1, `first frames: just starting ${s.g.params().slantNow}`);
   for (let i = 0; i < 600; i++) s.frame(16);
-  assert.ok(Math.abs(s.u.uSlant[0] - target) < 0.01, `caught up ${s.u.uSlant[0]}`);
-  assert.equal(s.u.uDropsOn[0], 1); assert.equal(s.u.uBokeh[0], 1); assert.ok(s.u.uFog[0] > 0.2);
+  assert.ok(Math.abs(s.g.params().slantNow - target) < 0.01, `caught up ${s.g.params().slantNow}`);
+  assert.ok(s.g.diagnostics().water.n > 200 && s.g.diagnostics().water.sliding > 0, `the drops ${JSON.stringify(s.g.diagnostics().water)}`); assert.ok(s.u.uLampC[0] > 0, 'night: the lamps shine through'); assert.ok(s.u.uFog[0] > 0.2);
   cam = camYaw(yaw + 90); s.frame(16);
   assert.ok(s.g.params().slant < 0, 'the camera turned: the target follows the same frame (not once a second)');
 });
-void test('install G2：清晨晴天乾玻璃＝只有光暈／霧（不畫水滴場、uDropsOn 0）；輕量級不做散景', () => {
+void test('install G2：清晨晴天乾玻璃＝只有光暈／霧（不畫水珠）；正午晴天連縮圖都不做；輕量級的細水珠比較少、不做色散', () => {
   const s = recordingSetup({ clock: () => T('06:25') }); s.g.force({ ms: T('06:25'), weather: 'clear', wet: 0 });
-  s.frame(); s.frame(); const before = s.log.draws; s.frame();
-  assert.equal(s.g.diagnostics().active, true);
-  assert.equal(s.u.uDropsOn[0], 0); assert.ok(s.u.uFlare[0] > 0.5); assert.ok(s.u.uGhost[0] > 0.5); assert.ok(s.u.uSun[0] > 0.75);
-  assert.equal(s.log.draws - before, 1 + 4, 'blur ×4 (mist) + composite; no drop field');
+  s.frame(); s.frame(); const before = s.log.draws, wet = s.log.instanced; s.frame(40);
+  assert.equal(s.g.diagnostics().active, true); assert.equal(s.g.diagnostics().water, null);
+  assert.equal(s.log.instanced, wet, 'no drops'); assert.ok(s.u.uFlare[0] > 0.2); assert.ok(s.u.uSun[0] > 1, 'the light comes from the right');
+  assert.equal(s.log.draws - before, 4, 'dawn mist: small scene + haze + light map + composite');
   const n = recordingSetup({ clock: () => T('12:00') }); n.g.force({ ms: T('12:00'), weather: 'clear', wet: 0 });
-  n.frame(); n.frame(); const b2 = n.log.draws; n.frame();
-  assert.equal(n.log.draws - b2, 1, 'noon clear: composite only (no blur, no drops)');
-  const r = recordingSetup({ clock: () => T('21:00') }); r.g.force({ ms: T('21:00'), weather: 'rain' }); r.g.forceLevel(LEVEL.LITE);
-  r.frame(); r.frame();
-  assert.equal(r.u.uBokeh[0], 0, 'lite: no bokeh');
+  n.frame(); n.frame(40); const b2 = n.log.draws; n.frame(40);
+  assert.equal(n.log.draws - b2, 2, 'noon clear: light map + composite only');
+  const beads = lv => { const counts = [], r = recordingSetup({ clock: () => T('21:00') }, { drawArraysInstanced: (_m, _f, _v, k) => counts.push(k) }); r.g.force({ ms: T('21:00'), weather: 'rain' }); r.g.forceLevel(lv); r.frame(); counts.length = 0; r.frame(); return { n: Math.max(...counts), fine: r.u.uFine[0] }; };
+  const full = beads(LEVEL.FULL), lite = beads(LEVEL.LITE); assert.equal(full.n, GLASS.beads.std); assert.equal(lite.n, GLASS.beads.save); assert.deepEqual([full.fine, lite.fine], [1, 0]);
+});
+void test('install R7：雨停、轉晴、乾了＝水珠的貼圖全部還回去；回到下雨重新長；讓開時不畫、回來還是同一批水珠', () => {
+  let w = 'rain'; const s = setup(); s.g.force({ weather: 'rain' }); for (let i = 0; i < 60; i++) s.frame(33);
+  assert.ok(s.g.diagnostics().water.n > 200); assert.ok(s.log.textures.size > 3, `rain: ${s.log.textures.size} textures`);
+  s.g.force({ weather: 'clear', wet: 0 }); s.frame(1100); s.frame(); assert.equal(s.g.diagnostics().water, null); assert.ok(s.log.textures.size <= 2, `dry: ${s.log.textures.size} textures (the dirt and the light map)`);
+  let away = false; const c = setup({ covered: () => away }); c.g.force({ weather: 'rain' }); for (let i = 0; i < 60; i++) c.frame(33); const n = c.g.diagnostics().water.n; away = true; for (let i = 0; i < 60; i++) c.frame(33);
+  assert.equal(c.log.textures.size, 1, 'stood aside: only the dirt texture'); away = false; c.frame(33); assert.ok(Math.abs(c.g.diagnostics().water.n - n) < 60, `the same drops are back (${n} → ${c.g.diagnostics().water.n})`);
 });
