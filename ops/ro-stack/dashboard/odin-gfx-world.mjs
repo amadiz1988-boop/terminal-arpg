@@ -1,20 +1,17 @@
-// G8L-211 世界光影包（g211-bake-world 樣品）：整張地圖的光用離線光線追蹤算好，地面、房屋、樹都有；執行時只查。內部開關 WORLD_PACK.on 預設關（odin-rbl-worker-loads.mjs，背景載圖也要知道），
+// G8L-211 世界光影包（g211-bake-world 樣品）：整張地圖的光用離線光線追蹤算好，地面、房屋、樹都有；執行時只查。開關 worldOn（odin-gfx-glsl.mjs）預設關，
 // 開著、而且 gfx-bake/manifest.json 那張圖有 world 欄才用；缺檔、解不開、原廠模型檔換過（頂點指紋不同）都照舊畫。
 // 四個檔：verts＝合併後每個頂點 13 bytes（天光、夜燈、整天亮的燈、反彈光、平滑法線、燈的色相；gzip）；atlas＝大面的光影圖（天光、夜燈、整天亮的燈三張灰階上下疊）；
 //   ind＝地面的原料 1024×2816（天光 1024²、夜燈 1024²、12 格 256²：0～7 是 8 個時刻的反彈色、8 夜燈色相、9 整天亮的燈、10 倍率）；sun＝日照表 256×512（每格幾點曬到幾點），角色站在影子裡要變暗用。
 // 每格固定要做的只有查；三件重的（混間接光、畫影子圖、算進地面）太陽走了、鏡頭走遠才做，而且輪流，一格最多一件。著色器在 odin-gfx-world-glsl.mjs。
-import { BAKE_LIGHT, BAKE_ROOT, QUAD_VS } from './odin-gfx-glsl.mjs';
+import { BAKE_LIGHT, QUAD_VS, WORLD_PACK, worldOf, worldUrl } from './odin-gfx-glsl.mjs';
 import { COMPOSE_FS, HALO_FS, HALO_VS, MERGE_FS, RESOLVE_FS, RESOLVE_VS, worldAnimated, worldGround, worldModels, worldRead } from './odin-gfx-world-glsl.mjs';
-import { WORLD_PACK } from './odin-rbl-worker-loads.mjs';
 
 export const WORLD = Object.freeze({ lid: 0.2, warm: 0.6, wall: 1.4, vtxWidth: 2048, soft: 0.012, low: 1024, near: 1024, cpu: 256, stepTau: 0.00075, units: Object.freeze({ near: 29, verts: 30, depth: 31 }), // units：只有這裡用的貼圖格，綁一次就一直在（0～28 都有人用：odin-map-stacks.mjs、odin-actor-shadow.mjs；手機最多 32 格）。間接光放第 3 格（原本的烘焙圖）、大面的光影圖放第 8 格（原本的頂點分類表，開著時已併進 verts），主檔每格綁
   shadow: Object.freeze({ size: 1536, blur: 1.1, lift: 0.16, step: 0.15, drift: 0.12, max: 90, near: 18 }) }); // 影子圖邊長、邊緣取樣半徑（點）、往太陽推幾格、太陽走幾度重畫、鏡頭中心走半徑的幾成重畫、最大半徑（格）、平視時近層的半徑
 export const PLANES = 13; // verts 檔：一種資料一整排（壓得比較小）：法線 x、y｜反彈光係數 ×3｜反彈色 r、gb｜天光、夜燈、整天亮的燈（大面＝光影圖座標 12＋12 位元）｜燈的色相 rg、b｜旗標（1 燈頭、2 大面）
 export const TOP = Object.freeze([0, -0.905, -0.4254]); // 太陽每天的大圓最高點的方向（odin-gfx-sky.mjs gameSun 固定走春分；烘焙用同一個，scripts/lib/odin-world-tracer.mjs）
-export const worldUrl = f => `${BAKE_ROOT}${f.file}?v=${String(f.sha256).slice(0, 12)}`; // 同 bakeImageUrl：內容換了網址就換
 // 合併後頂點（odin-rbl-worker-loads.mjs sharedVertices）的指紋：每 7 點取一點的位置＋點數；第 9 個數另有用途（odin-map-stacks.mjs codeTexture），不算。對不上＝包是照別的原廠檔算的，不能用
 export function crcOf(vertices) { const u = new Uint32Array(vertices.buffer, vertices.byteOffset, vertices.length); let h = 2166136261; for (let i = 0; i < u.length; i += 63) for (let k = 0; k < 3; k++) h = Math.imul(h ^ u[i + k], 16777619) >>> 0; return Math.imul(h ^ (u.length / 9), 16777619) >>> 0; }
-export const worldOf = entry => { const w = entry?.world; return w?.v === 4 && ['sun', 'ind', 'atlas', 'verts'].every(k => typeof w[k]?.file === 'string' && w[k].sha256) ? w : null; };
 const clamp01 = x => Math.min(1, Math.max(0, x)), smooth = x => { const c = clamp01(x); return c * c * (3 - 2 * c); };
 // 這一刻誰在天上：太陽低於 1 度全淡掉、6 度全亮（之間只剩天光），夜裡換月亮（差半天、走同一個大圓）。sunVector 的格式（y 向上是負）。
 export function skyLight(sunVec) {
@@ -69,6 +66,8 @@ export function unpackVerts(bytes, count, tags, width = WORLD.vtxWidth) {
   for (let i = 0, o = 0; i < count; i++, o += 4) { out[o] = q0[i] | q1[i] << 8 | q2[i] << 16 | (flag[i] & 3) << 24 | cr[i] << 26; out[o + 1] = k0[i] | k1[i] << 8 | k2[i] << 16 | gb[i] << 24; out[o + 2] = ten(nx[i]) | ten(ny[i]) << 10 | hrg[i] << 20 | hb[i] << 28; out[o + 3] = tags?.[i] ?? 0; }
   return out;
 }
+// 會動的模型裡哪些是樹葉（櫻花、松、竹、草）：原廠把樹草花放在同一個資料夾，檔名是 EUC-KR 位元組照 latin1 讀（나무、풀、꽃）
+export const leafy = data => /³ª¹«|Ç®|²É|tree|leaf|flower|grass|bush|plant/i.test([data.filename, ...(data.textures ?? [])].join());
 // 會動的模型（招牌會轉的商店）原廠多半是平面法線：同一點上、夾角小於 60 度相連的面算同一組，交給原廠自己的「平滑」算法（AnimatedModels.js precalcSmoothNormals，最多 32 組）
 export function soften(data, cosine = 0.5) {
   for (const node of data.nodes) {
@@ -85,7 +84,7 @@ export function soften(data, cosine = 0.5) {
 // glState＝odin-gfx.mjs trackGlState；floorMesh()＝這張圖的地面 { chunks, vertices, stride }（Ground.g8lMesh，odin-map-chunks.mjs 檔頭），沒有切塊資料是 null
 export function createWorld({ gl, WebGL, glState, fetchBlob, floorMesh }) {
   const S = WORLD.shadow, U = WORLD.units, stats = { composed: 0, drawn: 0, resolved: 0, loadMs: 0 };
-  let pack = null, tags = null, blank = null, last = null, map = null, close = null, floor = null, raw = null, quad = null, halo = null, bound = null, stale = false, turn = 0; const progs = new Map(); // turn：這一格輪到哪一件重的（0 混間接光、1 影子圖、2 算進地面），一格最多一件，誰都不會一直排不到
+  let pack = null, tags = null, blank = null, last = null, map = null, close = null, floor = null, raw = null, quad = null, halo = null, bound = null, stale = false, turn = 0, early = null; const progs = new Map(); // turn：這一格輪到哪一件重的（0 混間接光、1 影子圖、2 算進地面），一格最多一件，誰都不會一直排不到
   const eye = new Float32Array(16), still = v => { for (let i = 0; i < 16; i++) if (Math.abs(v[i] - eye[i]) > (i < 12 ? 0.02 : 1)) return false; return true; }; // 和上次查影子範圍時比，鏡頭轉不到 1 度、走不到 1 格
   const prog = (vs, fs) => { if (!progs.has(fs)) progs.set(fs, WebGL.createShaderProgram(gl, vs, fs)); return progs.get(fs); };
   const texture = (fill, filter = gl.LINEAR) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); fill(); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindTexture(gl.TEXTURE_2D, null); return t; };
@@ -105,10 +104,12 @@ export function createWorld({ gl, WebGL, glState, fetchBlob, floorMesh }) {
     get pack() { return pack; }, free, leave, stats, get shadow() { return map; }, get close() { return close; }, get window() { return map?.win ?? null; },
     // 風、窗、燈的分類併進同一張頂點表；和光影包誰先到都可以
     tag(bytes) { tags = new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4); if (!pack?.table) return; const t = pack.table; for (let i = 0; i < pack.w.count; i++) t[i * 4 + 3] = tags[i]; gl.deleteTexture(pack.verts); pack.verts = uints(t); pack.table = bound = null; },
+    // 目的地一確定就先抓（主檔 prefetchBake）；load 拿同一份回應，失敗的那個檔再抓一次
+    ahead(w) { if (early?.key !== w.verts.sha256) early = { key: w.verts.sha256, got: Object.fromEntries(WORLD_PACK.files.map(k => [k, fetchBlob(worldUrl(w[k]), { priority: 'high' }).catch(() => null)])) }; },
     // 四個檔一起到才算有；任何一個失敗就整包不用（丟出去，呼叫端照舊畫）。still()＝還在這張圖
     async load(w, crc, still = () => true) {
-      const opt = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, get = f => fetchBlob(worldUrl(f)).then(r => r.blob()), cut = (b, ...box) => createImageBitmap(b, ...box, opt), n = WORLD.low;
-      const [sun, ind, atlas, verts] = await Promise.all([get(w.sun).then(b => cut(b)), get(w.ind).then(b => cut(b)), get(w.atlas).then(b => cut(b)), get(w.verts).then(b => new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())]), bytes = new Uint8Array(verts), all = [sun, ind, atlas];
+      const opt = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, first = early?.key === w.verts.sha256 ? early.got : null, get = async k => (await first?.[k] ?? await fetchBlob(worldUrl(w[k]))).blob(), cut = (b, ...box) => createImageBitmap(b, ...box, opt), n = WORLD.low; if (first) early = null;
+      const [sun, ind, atlas, verts] = await Promise.all([get('sun').then(b => cut(b)), get('ind').then(b => cut(b)), get('atlas').then(b => cut(b)), get('verts').then(b => new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())]), bytes = new Uint8Array(verts), all = [sun, ind, atlas];
       const parts = await Promise.all([cut(ind, 0, 0, n, n), cut(ind, 0, n, n, n), cut(ind, 0, n * 2, n, 768)]), t0 = performance.now(), c = new OffscreenCanvas(WORLD.cpu, WORLD.cpu * 4), x = c.getContext('2d', { willReadFrequently: true }), m = WORLD.cpu;
       if (!still() || crc !== w.crc || bytes.length !== w.count * PLANES) { for (const b of [...all, ...parts]) b.close(); throw new Error(`world pack ${crc}/${w.crc} ${bytes.length / PLANES}/${w.count}`); } // 下載時換了圖也丟掉（不能蓋掉新圖的包）
       x.drawImage(sun, 0, 0); x.drawImage(ind, 0, 0, n, n, 0, m * 2, m, m); x.drawImage(ind, 512, n * 2 + 512, 256, 256, 0, m * 3, m, m); // 主程式要查的四格：日照表兩格、天光、倍率
@@ -161,14 +162,14 @@ export function createWorld({ gl, WebGL, glState, fetchBlob, floorMesh }) {
 }
 
 // ---- 接進主檔（odin-gfx.mjs）：主檔每個接點都是 lit.xxx；開關關著時全部是空的（OFF），一個 GL 呼叫都不多 ----
-const OFF = Object.freeze({ on: false, now: null, atlas: null, ...Object.fromEntries(['leave', 'free', 'bind', 'ground', 'models', 'anim', 'step', 'tag', 'arrive', 'wants', 'lost', 'diagnostics'].map(k => [k, () => undefined])) });
+const OFF = Object.freeze({ on: false, now: null, atlas: null, ...Object.fromEntries(['leave', 'free', 'bind', 'ground', 'models', 'anim', 'step', 'tag', 'arrive', 'wants', 'ahead', 'scene', 'lost', 'diagnostics'].map(k => [k, () => undefined])) });
 // frame()＝主檔這一刻的狀態 { state, env, bake, light, comp }。now＝這一刻的光；null＝這張圖沒有包，照舊畫
 export function wireWorld({ on = WORLD_PACK.on, gl, WebGL, glState, programs, put, uni, hero, Altitude, GraphicsSettings, EffectManager, Ground, Models, AnimatedModels, fetchBlob, frame }) {
   if (!on) return OFF;
   const world = createWorld({ gl, WebGL, glState, fetchBlob, floorMesh: () => Ground.g8lMesh ?? null }), render = Ground.render, drawAnim = AnimatedModels?.render, addAnim = AnimatedModels?.add, halo = EffectManager.render;
   let now = null, sun = null, winSeen = null, animTick = 0, crc = 0, modelsIn = () => {}, error = null, mine = false, stamp = 0, rect = null, dark = 0, mat = null, air = null, legacy = null; // rect：這張圖的範圍；dark：夜的程度；mat、air、legacy：這一格原廠給的法線矩陣、霧、光（畫影子圖照傳）； crc：這張圖模型頂點的指紋；stamp：光、範圍、矩陣換過第幾次，每支程式收過就不再送
   const tone = [1, 1, 1], seen = new Map(), AWAY = new Float32Array(12).fill(-9), U = WORLD.units, S = WORLD.shadow, floorY = () => { const h = hero()?.position; return h ? -Altitude.getCellHeight(h[0], h[1]) : 0; };
-  if (drawAnim) { AnimatedModels.render = function (...a) { animTick = a[6]; return drawAnim.apply(this, a); }; AnimatedModels.add = function (g, data) { return addAnim.call(this, g, soften(data)); }; } // 會動的模型：載入時先把法線平滑；animTick：原廠給它的時刻
+  if (drawAnim) { AnimatedModels.render = function (...a) { animTick = a[6]; return drawAnim.apply(this, a); }; AnimatedModels.add = function (g, data) { if (leafy(data)) data.alpha += 2; return addAnim.call(this, g, soften(data)); }; } // 會動的模型：載入時先把法線平滑；animTick：原廠給它的時刻
   EffectManager.render = function (...a) { if (a[5] && now) world.halos(a[1], a[2], dark); return halo.apply(this, a); }; // 房屋之後、角色之前（MapRenderer.js:390）
   const units = p => { put(p, 'uG211Sh', gl.uniform1i, U.depth); put(p, 'uG211Near', gl.uniform1i, U.near); put(p, 'uG211Vw', gl.uniform1i, U.verts); put(p, 'uG211Atlas', gl.uniform1i, 8); put(p, 'uG211Bake', gl.uniform1i, 3); };
   // 地面、影子、人物影子共用的參數；models 再加房屋與會動的模型要的
@@ -194,7 +195,8 @@ export function wireWorld({ on = WORLD_PACK.on, gl, WebGL, glState, programs, pu
     shaders(kind, v, f) { const w = { ground: worldGround, models: worldModels, anim: worldAnimated }[kind]?.({ vs: v, fs: f }), t = w?.fs ?? worldRead(f); mine = t !== f; return [w?.vs ?? v, t]; },
     compiled(p) { if (!mine) return; const was = glState.program; gl.useProgram(p); toModels(p); gl.useProgram(was); },
     // 載入：模型和四個檔都到了才用；失敗回 null，呼叫端往下載原本那張
-    wants: entry => Boolean(worldOf(entry)), arrive(vertices) { if (vertices) { crc = crcOf(vertices); modelsIn(); } }, tag: bytes => world.tag(bytes),
+    // scene：只有光影包的地圖，植物／燈的清單放在 world.scene（關著的時候舊畫法才會和沒有這一欄一樣）
+    wants: entry => Boolean(worldOf(entry)), ahead: entry => world.ahead(worldOf(entry)), scene: entry => { const s = worldOf(entry)?.scene; return s && !entry.scene ? { ...entry, scene: s } : undefined; }, arrive(vertices) { if (vertices) { crc = crcOf(vertices); modelsIn(); } }, tag: bytes => world.tag(bytes),
     async load(entry, still) { try { if (!crc) await new Promise(ok => { modelsIn = ok; }); await world.load(worldOf(entry), crc, still); rect = entry.rect; error = null; stamp++; return { entry, texture: world.pack.low }; } catch (e) { error = String(e?.message ?? e).slice(0, 120); return null; } },
     leave() { world.leave(); crc = 0; drop(); }, free() { world.free(); drop(); }, lost() { seen.clear(); const had = Boolean(world.pack); world.free(); drop(); return had; },
     // 這一刻的太陽或月亮（方向、強弱）、天光、夜燈的顏色，地面／影子／模型同一組；主檔一秒算一次。時段色沿用 odin-gfx-sky；整體再乘一個曝光（這個時刻的平均亮度＝原本的畫面，離線量好）。gain：夜燈亮度（GFX.lampGain）

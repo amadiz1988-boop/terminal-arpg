@@ -47,9 +47,10 @@ const whole = v => ArrayBuffer.isView(v) && v.buffer instanceof ArrayBuffer && v
 export const ownedBuffers = msg => { const pick = msg?.data && OWNED[msg.type]; return pick ? [...new Set(pick(msg.data).filter(whole).map(v => v.buffer))] : []; };
 export function transferOwned(scope, ready = () => {}) { // ready(msg)：送出前最後一步（FPS-8 cutPosted）
   const send = scope.postMessage; // Worker 對主執行緒的 postMessage（同程序，不是網路流程）
+  let wide; scope.addEventListener?.('message', event => { if (event.data?.type === 'G8L_LIGHT') wide = event.data.data; }); // 光影包開著：舞台開機時先說大面的界線（odin-rbl-stage.mjs）
   scope.postMessage = function postOwned(msg, transfer) {
     if (transfer !== undefined) return send.call(scope, msg, transfer);
-    if (msg?.type === 'MAP_MODELS') Object.assign(msg.data, sharedVertices(msg.data));
+    if (msg?.type === 'MAP_MODELS') Object.assign(msg.data, sharedVertices(msg.data, wide));
     ready(msg);
     const owned = ownedBuffers(msg);
     return owned.length ? send.call(scope, msg, owned) : send.call(scope, msg);
@@ -132,14 +133,13 @@ export function lightmapImage({ lightmap: { count, data, per_cell: per } }) {
   return out;
 }
 
-// 世界光影包（g211-bake-world 樣品，odin-gfx-world.mjs）的內部開關，預設關。wide：長邊超過幾格的面，頂點不和別的面合併——它在光影圖上有自己的一塊，共用的點放不下兩個座標（世界樹多 3.5% 的點）
-export const WORLD_PACK = Object.freeze({ on: false, wide: 4 });
+// wide：世界光影包（odin-gfx-world.mjs）開著時，長邊超過幾格的面，頂點不和別的面合併——它在光影圖上有自己的一塊，共用的點放不下兩個座標（世界樹多 3.5% 的頂點）；關著＝Infinity，全部合併
 const legs = (b, t) => { const e = [0, 1, 2].map(i => { const p = (t + i) * 9, q = (t + (i + 1) % 3) * 9; return Math.hypot(b[p] - b[q], b[p + 1] - b[q + 1], b[p + 2] - b[q + 2]); }).sort((x, y) => x - y); return e[1]; }; // 三角形兩條直角邊裡長的那條
 // phone-std A2（12/22 使用者：畫質不變，記憶體做到底）：Legacy 的模型合併頂點（MapLoader.js:549 buffer）是一個個獨立的三角形，每點 9 個數 36 位元組，鄰面共用的點各存一份。
 // 這裡在同一個貼圖批次裡把九個數逐位元相同的點只留一份（vertices），另給每個角一個編號（index），主執行緒用編號畫（gen-odin-rbl-bundle MODEL_SWAPS）：數值一個都沒改，畫面一樣；
 // 大廳 26.0 → 約 11 MB。infos 補上這一批留下的點從第幾個起（keptFrom）、共幾個（kept），給畫面增強的窗戶／樹葉表用（odin-gfx.mjs buildVtx）。原本那份三角形照舊送：雨的遮擋、空拍機的碰撞要讀，讀完就放。
 // 留下的點的順序、哪些面不合併（wide）凍結了：離線算好的光影包（odin-gfx-world.mjs）照這個順序存，一改就整批對不上、自動退回原本的畫法，要重跑備料與合成。改了 test-g211-odin-gfx-world.mjs「合併頂點的順序凍結」會紅。
-export function sharedVertices({ buffer, infos }, wide = WORLD_PACK.on ? WORLD_PACK.wide : Infinity) {
+export function sharedVertices({ buffer, infos }, wide = Infinity) {
   const n = buffer.length / 9, bits = new Int32Array(buffer.buffer, buffer.byteOffset, buffer.length), index = new Uint32Array(n), first = new Uint32Array(n);
   let most = 0, kept = 0, alone = false;
   for (const info of infos) { info.vertOffset = Math.round(info.vertOffset); info.vertCount = Math.round(info.vertCount); most = Math.max(most, info.vertCount); } // 原廠算成 長度×(1/9)，可能差最後一位

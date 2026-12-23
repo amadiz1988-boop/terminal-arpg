@@ -325,7 +325,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     if (!name || toLegacy() || (name === mapName && (bake || baking))) return;
     void (async () => {
       manifest ??= await fetchJson(BAKE_MANIFEST).catch(() => null) ?? { maps: {} };
-      const entry = manifest.maps?.[name]; if (!entry?.file || lit.wants(entry)) return;
+      const entry = manifest.maps?.[name]; if (lit.wants(entry)) return lit.ahead(entry); if (!entry?.file) return;
       const url = bakeImageUrl(entry); if (early?.url === url) return;
       early = { url, res: fetchBlob(url, { priority: 'high' }).catch(() => null) };
     })();
@@ -334,7 +334,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     baking++;
     try {
       manifest ??= await fetchJson(BAKE_MANIFEST).catch(() => null) ?? { maps: {} };
-      const entry = manifest.maps?.[name];
+      const found = manifest.maps?.[name], entry = lit.scene(found) ?? found;
       if (name === mapName) { scene = entry?.scene ?? null; sceneSet = true; buildVtx(); const tree = 3 * (scene?.sway?.length ?? 0), house = scene?.building?.length ?? 0; actor.air.leafy = tree + house ? tree / (tree + house) : 0.7; } // R6 場景清單（植物／房屋／燈、夜燈位置）
       if (name === mapName && !toLegacy() && lit.wants(entry)) { const own = await lit.load(entry, () => name === mapName); if (own) { bake = own; return; } } if (!entry?.file || name !== mapName || toLegacy()) return; // 已退回原廠：不載（不佔下載後的解碼、上傳與顯示卡記憶體）
       // R5：瀏覽器背景執行緒解碼（含縮成 CPU 縮圖），主執行緒只上傳；上傳和讀縮圖分兩個工作。R4 的 Image＋texImage2D＋2048² 畫布縮圖

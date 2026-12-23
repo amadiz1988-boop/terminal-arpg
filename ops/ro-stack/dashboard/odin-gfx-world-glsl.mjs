@@ -64,7 +64,7 @@ const MODEL_VS = [
   '  float nl = max(0.0, (dot(n, uG211SunD.xyz) + uG211SunD.w) / (1.0 + uG211SunD.w)) * (1.0 - uG211Cloud.x * textureLod(uG211Noise, aPosition.xz * uG211Cloud.y + uG211Cloud.zw, 0.0).r), sky, own = 0.0;',
   '  if ((e.x & 33554432u) != 0u) { vG211A = (vec2(float(e.x & 4095u), float((e.x >> 12) & 4095u)) + 0.5) * uG211AtlasPx; vG211H = hue; sky = textureLod(uG211Atlas, vG211A, 0.0).r; } // 大面：天光、燈光由片段讀光影圖再加',
   '  else { vec3 q = vec3(float(e.x & 255u), float((e.x >> 8) & 255u), float((e.x >> 16) & 255u)) / 255.0; sky = own = q.x; lamp = hue * (uG211LampK * (q.y * q.y) + uG211GlowK * (q.z * q.z)); if (sky <= 0.0) nl = 0.0; }',
-  '  L += uG211MSky * (0.36 + 0.64 * own); // 0.36：最暗的角落也留一點，貼圖看得見',
+  '  L += uG211MSky * (0.36 + 0.64 * own + (vG211A.x < 0.0 && vG211Cls.x > 0.5 && vG211Cls.x < 1.5 ? 0.1 * (1.0 - own) : 0.0)); // 0.36：最暗的角落也留一點，貼圖看得見；植物再多一點：葉子會透光，光線追蹤當它不透光，樹冠裡面會太黑',
   '  vG211S = uG211ShM * vec4(aPosition, 1.0); vG211N = uG211ShN * vec4(aPosition, 1.0); vec2 b = abs(vG211S.xy - 0.5); float v = uG211ShK.z < 0.5 ? 1.0 : max(uG211ShK.y, smoothstep(0.44, 0.49, max(b.x, b.y))); // v：幾成不看影子圖（陰雨天、範圍外、還沒有圖）→ 用這裡開不開闊代替',
   '  vG211B = vec4(L + uG211MSun * (nl * v * smoothstep(0.1, 0.5, sky)) + lamp, nl * (1.0 - v)); }',
 ].join(NL);
@@ -91,14 +91,15 @@ export function worldModels({ vs, fs }) {
 }
 
 // 會動的模型（招牌會轉的商店）離線算不了，全部在頂點算（只有幾千個頂點，片段不多讀圖）：向光用頂點法線（載入時先平滑，odin-gfx-world.mjs soften）× 即時影子（四個點，頂點疏、邊放寬）；
-// 天光、燈光取牆前面那塊地的間接光，離地越高越淡（uG211Floor：主角腳下地面的高度）；朝上吃天光、朝下吃地面彈上來的光
+// 天光、燈光取牆前面那塊地的間接光，離地越高越淡（uG211Floor：主角腳下地面的高度）；朝上吃天光、朝下吃地面彈上來的光。
+// 會搖的樹葉（odin-gfx-world.mjs leafy，不透明度加 2 當記號）整體 ×0.85：這裡算不到葉子互相遮住的暗，不打折會比旁邊不動的樹亮三成（普隆德拉大道、斐揚實測）
 const ANIM_VS = [SHADOW, 'out vec3 vG211L; out float vG211Fog; uniform float uG211World, uG211Floor; uniform sampler2D uG211Bake; uniform vec4 uG211Rect, uG211SunD; uniform vec3 uG211MSun, uG211MSky;',
   'vec3 g211Still(vec3 p, vec3 n) { vec3 i = textureLod(uG211Bake, (p.xz + n.xz * 1.8 - uG211Rect.xy) / uG211Rect.zw, 0.0).rgb; float nl = max(0.0, (dot(n, uG211SunD.xyz) + uG211SunD.w) / (1.0 + uG211SunD.w));',
   '  if (nl > 0.0) { float v = 0.0; for (int k = 0; k < 4; k++) v += g211ShadowOne(p + n * 0.35 + vec3(k < 2 ? 0.3 : -0.3, 0.0, (k & 1) == 0 ? 0.3 : -0.3), 0.7); nl *= v * 0.25; }',
-  '  return uG211MSun * nl + uG211MSky * (0.66 - 0.2 * n.y) + i * i * 4.0 * (0.5 + 0.15 * n.y) * exp(-max(0.0, uG211Floor - p.y - 3.0) / 5.0); }',
+  '  return (uG211MSun * nl + uG211MSky * (0.66 - 0.2 * n.y) + i * i * 4.0 * (0.5 + 0.15 * n.y) * exp(-max(0.0, uG211Floor - p.y - 3.0) / 5.0)) * (aAlpha > 1.5 ? 0.85 : 1.0); }',
 ].join(NL);
 export function worldAnimated({ vs, fs }) {
-  const v = chain(vs, [['out vec3 vWorldPos;', `out vec3 vWorldPos;${NL}${ANIM_VS}`], ['vec3 normal = normalize(rotMat * aNormal);', `vec3 normal = normalize(rotMat * aNormal); vG211L = uG211World > 0.5 ? g211Still(worldPos.xyz, normal) : vec3(0.0); ${FOG}`]]);
+  const v = chain(vs, [['out vec3 vWorldPos;', `out vec3 vWorldPos;${NL}${ANIM_VS}`], ['vAlpha = aAlpha;', 'vAlpha = aAlpha > 1.5 ? aAlpha - 2.0 : aAlpha;'], ['vec3 normal = normalize(rotMat * aNormal);', `vec3 normal = normalize(rotMat * aNormal); vG211L = uG211World > 0.5 ? g211Still(worldPos.xyz, normal) : vec3(0.0); ${FOG}`]]);
   const f = chain(fs, [['uniform float uG211Grade;', `uniform float uG211World; in vec3 vG211L; in float vG211Fog;${NL}uniform float uG211Grade;`], GRADE_M, ['smoothstep(uFogNear, uFogFar, depth)', 'vG211Fog'], ['textureSample.rgb *= clamp(color, 0.0, 1.0);', 'textureSample.rgb *= uG211World > 0.5 ? vG211L : clamp(color, 0.0, 1.0);'], GRADED]);
   return v && f ? { vs: v, fs: f } : null;
 }
