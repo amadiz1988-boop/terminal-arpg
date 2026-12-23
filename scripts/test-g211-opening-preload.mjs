@@ -556,11 +556,11 @@ async function realPage({ splashOn, saveData = false, app = null, press = false 
     return { requests, pcts, progress: await page.evaluate(() => window.roOpeningPreload?.progress()) };
   } finally { await context.close(); await new Promise(resolve => fixture.server.close(resolve)); }
 }
-const wired = async app => {
+const { STAGE_FILES } = await load(PRELOAD), total = 5000 + STAGE_FILES.reduce((sum, [, bytes]) => sum + bytes, 0); /* 夾具的地圖清單 5000＋舞台檔（重產打包檔時 --write 自己換，這裡不用改） */ const wired = async app => {
   const run = await realPage({ splashOn: true, app });
   assert.deepEqual(run.requests.map(r => r.path).sort(), ['/ro/client/rbl/data/g8l_hub.rsw', '/ro/client/rbl/data/texture/hub.bmp'], 'logo 期間抓了自己角色地圖清單裡的檔；世界樹整包 NPC 不列（web-perf-cold：視野內的由舞台 prime 載）');
   assert.ok(run.requests.every(r => r.splash === true), `請求發出時 logo 還在播 ${JSON.stringify(run.requests)}`);
-  assert.deepEqual([run.progress.loaded, run.progress.total, run.progress.done], [3688762, 3688762, true], '進度＝清單位元組（web-perf-cold：不含整包 NPC；first-visit：含舞台 3067651＋415391（G8L-211 iphone-hang merge #911 後重產打包檔））');
+  assert.deepEqual([run.progress.loaded, run.progress.total, run.progress.done], [total, total, true], '進度＝清單位元組（web-perf-cold：不含整包 NPC；first-visit：含舞台與背景檔）');
   assert.ok(run.pcts.length > 0 && run.pcts.at(-1) === 100 && run.pcts.every((p, i) => i === 0 || p >= run.pcts[i - 1]), `百分比單調遞增到 100：${run.pcts}`);
 };
 void test('真頁面：logo 期間預抓自己角色的地圖、百分比單調到 100；沒有 logo 時閒置預抓；省流量模式不抓', { timeout: 240000 }, async () => {
