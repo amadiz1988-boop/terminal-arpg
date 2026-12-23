@@ -104,18 +104,18 @@ void test('report (iphone-hang 18:00): the page that sends it says how it was op
   assert.equal(odd.nav, undefined); assert.equal(odd.gapS, undefined);
 });
 
-void test('diary: the quality balancer\'s steps (odin-balance.mjs): one row each, with the level and why; "again" rewrites the row before it only when that is a step too; the server keeps them', () => {
+void test('diary: the quality balancer\'s steps (odin-balance.mjs): one row each, with the level and why, steps right after each other too (12/23: 0→2→3→4 used to read as one "0→4"); the server keeps them', () => {
   const storage = memory(), d = createHuntDiary({ storage, win: window() });
-  d.note('level', { lv: 1, step: 'crowd' }); d.note('level', { lv: 3, step: 'crowd' }, true); d.note('comicStart'); d.note('level', { lv: 4, step: 'slow' }, true);
-  assert.deepEqual(rows(storage).map(r => [r.kind, r.lv ?? null, r.step ?? null]), [['level', 3, 'crowd'], ['comicStart', null, null], ['level', 4, 'slow']]);
-  assert.deepEqual(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: rows(storage) }).rows.map(r => r.lv ?? null), [3, null, 4]);
+  d.note('level', { lv: 1, step: 'crowd' }); d.note('level', { lv: 3, step: 'crowd' }); d.note('comicStart'); d.note('level', { lv: 4, step: 'slow' });
+  assert.deepEqual(rows(storage).map(r => [r.kind, r.lv ?? null, r.step ?? null]), [['level', 1, 'crowd'], ['level', 3, 'crowd'], ['comicStart', null, null], ['level', 4, 'slow']]);
+  assert.deepEqual(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: rows(storage) }).rows.map(r => r.lv ?? null), [1, 3, null, 4]);
 });
 
 // 使用者 12/23：手機在世界樹待機也收到第 4 級，城鎮沒有日記、查不到當時多慢
 void test('level rows (the balancer, 12/23): every step in town or field with what was going on; the first 3 and the last 7 outlive the ticks; sent after a normal end too, never as a crash; the whole report stays under 8 KB', () => {
   const p = phone(), storage = p.page(), win = window(), at = { map: 'g8l_hub', mode: 'explore', gfx: 1, load: 1, mobs: 0, full: 1, look: 1, canvasM: 2.96, canvasMB: 11.3, samples: 0, pipLevel: 1, comics: 0 }, d = createHuntDiary({ storage, win, snap: () => at });
-  d.frame(0, 16, false); play(d, 16, 60000); for (let i = 1; i <= 14; i++) { d.level({ was: i - 1, lv: i, step: 'slow', avgMs: 40.26 }, false); play(d, 60000 + i * 20000, 80000 + i * 20000); } d.level({ was: 13, lv: 15, step: 'slow', avgMs: 41 }, true);
-  const kept = rows(storage), steps = kept.filter(r => r.kind === 'level'); assert.deepEqual(steps.map(r => r.lv), [1, 2, 3, 9, 10, 11, 12, 13, 14, 15]); assert.equal(kept.length - steps.length, DIARY.keep, 'the crash rows keep their own 20');
+  d.frame(0, 16, false); play(d, 16, 60000); for (let i = 1; i <= 14; i++) { d.level({ was: i - 1, lv: i, step: 'slow', avgMs: 40.26 }); play(d, 60000 + i * 20000, 80000 + i * 20000); }
+  const kept = rows(storage), steps = kept.filter(r => r.kind === 'level'); assert.deepEqual(steps.map(r => r.lv), [1, 2, 3, 8, 9, 10, 11, 12, 13, 14]); assert.equal(kept.length - steps.length, DIARY.keep, 'the crash rows keep their own 20');
   const { t, ...first } = steps[0]; assert.ok(t > 0); assert.deepEqual(first, { kind: 'level', up: 120, gfx: 1, lv: 1, was: 0, avgMs: 40.3, load: 1, mobs: 0, full: 1, look: 1, map: 'g8l_hub', mode: 'explore', step: 'slow' }); assert.deepEqual([kept.at(-2).load, kept.at(-2).mobs], [1, 0], 'the ticks say it too');
   assert.ok(JSON.stringify(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, unclean: true, rows: kept })).length < 8192, 'one small report');
   win.dispatchEvent(new Event('pagehide')); const sent = takeHuntDiary(p.page()); assert.equal(sent.unclean, false); assert.equal(sent.rows.length, 10); assert.ok(sent.rows.every(r => r.kind === 'level'));
