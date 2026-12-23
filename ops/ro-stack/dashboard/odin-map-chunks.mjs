@@ -144,33 +144,38 @@ export function groundOpaque(gl, draw, Models, args) {
   const first = Models?.g8lSolids?.(...args) === true; if (first) gl.depthFunc(gl.LESS);
   gl.disable(gl.BLEND); const r = draw(); gl.enable(gl.BLEND); if (first) gl.depthFunc(gl.LEQUAL); return r;
 }
-// 這一套（沒洞的房子先畫、不會丟點的程式）的開關：原理和電腦都說省，手機還沒量過（省力玻璃那次手機反而慢，12/24）。網址 ?map=old 關、?map=new 開，記在這支裝置上，之後不用再加（同 odin-glass.mjs leanChoice）。
-// 執行中也能改 MAP.fast（量快慢時輪流比）。關著＝只剩沉浸時地面不混色，俯視照原廠
+// 地圖的三刀，各自能開關（中控 12/24 新規矩：會影響畫圖順序的刀要能單獨開關、在手機上分開量；省力玻璃電腦上變快、手機反而慢 0.9～4.6 毫秒）：
+//   first＝完全沒洞的房子先畫，再畫地面與天空；plain＝沒洞的房子、地面換成不會丟點的那一份著色器；top＝俯視時鏡頭裡的地面全都不透明，也照沉浸那一套畫（房子先畫、不會丟點在俯視要一起開才有）
+// 三刀都先關著，等手機量過再開（改這裡的預設：q 沒有值時當成 'new'）。網址 ?map=new 全開、?map=old 全關、?map=first,plain 只開這幾刀，記在這支裝置上，之後不用再加（同 odin-glass.mjs leanChoice）；執行中也能直接改（gfx.map，不必重開頁），下一格就換過去
+const KNIVES = ['first', 'plain', 'top'];
 export function mapChoice(search = globalThis.location?.search ?? '', store = null) {
-  let q = null; try { q = new URLSearchParams(search).get('map'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
-  try { if (q === 'old' || q === 'new') store.setItem('g8l-map', q); else q = store.getItem('g8l-map'); } catch { /* 存不了：只照網址 */ }
-  return q !== 'old';
+  let q = null; const on = v => (v === 'new' ? KNIVES : (v ?? '').split(',').filter(k => KNIVES.includes(k)));
+  try { q = new URLSearchParams(search).get('map'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
+  try { if (q === 'old' || on(q).length) store.setItem('g8l-map', q); else q = store.getItem('g8l-map'); } catch { /* 存不了：只照網址 */ }
+  return Object.fromEntries(KNIVES.map(k => [k, on(q).includes(k)]));
 }
-export const MAP = { fast: mapChoice() };
+export const MAP = mapChoice();
 // 一格的地面（odin-gfx.mjs 每格叫）。opaque：沉浸，或俯視但鏡頭裡的地面全都不透明（Ground.g8lClear；主要地圖九成以上的地方都是，只有地圖最外圈不是）→ 照上面那套；其他照原廠混色。
 // 沒用到的那一套先在畫面外畫一次：手機的繪圖管線連「混不混色」、哪一份程式一起編，留到第一次抬頭、第一次走到地圖邊才編會頓一下（同 odin-sky.mjs warm）。視埠放在畫面外，一個點都不會動到。
-// 沉浸那套要等模型貼圖都到了、鏡頭裡有模型（Models.g8lCold），每張圖一次；混色那套只有地面，程式整個遊戲只編一次，暖一次就好（mixed）
-let mixed = false; const aside = (gl, paint) => { const view = gl.getParameter(gl.VIEWPORT); gl.viewport(-2, -2, 1, 1); paint(); gl.viewport(...view); };
+// 地面的程式整個遊戲只編一次，兩套各暖一次就好（drawn）；先畫的房子要等模型貼圖都到了、鏡頭裡有模型（Models.g8lCold），每張圖一次
+const drawn = new Set(), aside = (gl, paint) => { const view = gl.getParameter(gl.VIEWPORT); if (!view) return; /* 環境被收走時問不到 */ gl.viewport(-2, -2, 1, 1); paint(); gl.viewport(...view); };
 export function groundPass(gl, opaque, draw, { Ground, Models }, args) {
-  const r = opaque ? groundOpaque(gl, draw, MAP.fast ? Models : null, args) : draw(); if (!MAP.fast) return r;
-  if (opaque && !mixed) aside(gl, () => { Ground.g8lUse?.(false); draw(); });
-  else if (!opaque && Models?.g8lCold?.(...args)) aside(gl, () => { Models.g8lSolids(...args, true); Ground.g8lUse?.(true); gl.disable(gl.BLEND); draw(); gl.enable(gl.BLEND); Ground.g8lUse?.(false); });
-  mixed = true; return r;
+  const first = MAP.first ? Models : null, r = opaque ? groundOpaque(gl, draw, first, args) : draw(), cold = !opaque && first?.g8lCold?.(...args); drawn.add(opaque);
+  if (cold || !drawn.has(!opaque)) aside(gl, () => {
+    if (cold) first.g8lSolids(...args, true); Ground.g8lUse?.(gl, !opaque && MAP.plain); if (!opaque) gl.disable(gl.BLEND); draw(); gl.enable(gl.BLEND); Ground.g8lUse?.(gl, false);
+  });
+  drawn.add(!opaque); return r;
 }
 // C8（12/24）：同一支程式另外編一份「不會丟點」的，畫沒洞的房子與地面用。iPhone 的顯示晶片會先挑出最前面的點才上色，但著色器裡只要有 discard 就不行
 // （Apple WWDC20 10632「feedback fragments」：先畫不透明的、再畫會丟點的），一排排的房子每一層都算。貼圖完全沒洞、沒有要淡化、不在洞穴俯瞰的時候，那幾句 discard 本來就不會成立，拿掉畫面一樣。
 export function opaqueOnly(fs) { // 有一句拿不掉就回 null：不做這一份，照舊
   const out = fs.replace(/if \((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*(?:\{\s*discard;\s*\}|discard;)/g, ''); return /\bdiscard\s*;/.test(out) ? null : out;
 }
-// make()：編那一份（WebGL.createShaderProgram 第四個參數 true，odin-gfx.mjs 接）。兩份共用同一個頂點排法（VAO），屬性位置排得不一樣就不用；編不出來也不用
-export function plainTwin(gl, main, make) {
-  try { const p = make(); if (Object.entries(main.attribute).every(([name, at]) => p.attribute[name] === at)) main.g8lPlain = p; else gl.deleteProgram(p); } catch { /* 沒有這一份就照舊 */ }
-  return main;
+// main.g8lMake()：編那一份（WebGL.createShaderProgram 第四個參數 true，odin-gfx.mjs 接）。要用到（MAP.plain）才編，關著不多花載圖的時間。兩份共用同一個頂點排法（VAO），屬性位置排得不一樣就不用；編不出來也不用
+export function plainOf(gl, main) {
+  if (!MAP.plain || !main?.g8lMake) return null; if (main.g8lPlain !== undefined) return main.g8lPlain;
+  main.g8lPlain = null; try { const p = main.g8lMake(); if (Object.entries(main.attribute).every(([name, at]) => p.attribute[name] === at)) { main.g8lTell?.(p); main.g8lPlain = p; } else gl.deleteProgram(p); } catch { /* 沒有這一份就照舊 */ }
+  return main.g8lPlain;
 }
 // 有原廠雲的圖（朱諾、昆侖…；Renderer/Effects/Sky.js:55 同一個判斷）照原本的順序畫，沒洞的房子不先畫：雲疊在天空上、再被房子蓋掉
 export function cloudsKeepOrder(Sky, Models, skies) {

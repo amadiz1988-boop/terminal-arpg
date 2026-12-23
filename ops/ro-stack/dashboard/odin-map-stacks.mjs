@@ -24,7 +24,7 @@ export function createStacks(gl, program, count) {
   const at = program.uniform, table = new Uint8Array(count * 2); // 每張貼圖 [第幾疊（1 起，0＝沒疊）, 第幾層]
   if (!at.uG8lTable || !at['uG8lStack[0]'] || !(count > 0)) return null;
   const last = STACK.unit + STACK.most, map = gl.createTexture(), stacks = []; let plan = null, frame = null;
-  for (const p of [program, program.g8lPlain]) if (p) { gl.useProgram(p); gl.uniform1i(p.uniform.uG8lTable, last); gl.uniform1iv(p.uniform['uG8lStack[0]'], Array.from({ length: STACK.most }, (_, i) => STACK.unit + i)); } // g8lPlain：不會丟點的那一份（odin-map-chunks.mjs plainTwin）
+  const tell = p => { gl.useProgram(p); gl.uniform1i(p.uniform.uG8lTable, last); gl.uniform1iv(p.uniform['uG8lStack[0]'], Array.from({ length: STACK.most }, (_, i) => STACK.unit + i)); }; tell(program); program.g8lTell = tell; // g8lTell：不會丟點的那一份編好時也要說一次（odin-map-chunks.mjs plainOf）
   const send = () => { gl.activeTexture(gl.TEXTURE0 + last); gl.bindTexture(gl.TEXTURE_2D, map); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, count, 1, 0, gl.RG, gl.UNSIGNED_BYTE, table); };
   const plain = (target, filter) => { for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(target, k, v); }; // 同 Utils/WebGL.js:209-219
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); send(); plain(gl.TEXTURE_2D, gl.NEAREST); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.activeTexture(gl.TEXTURE0);
