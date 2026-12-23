@@ -248,15 +248,15 @@ export const DRONE_RULES = [
     const frame = { x0: 0, y0: 0, x1: 300, y1: 400 }, tV = Math.tan(22.5 * Math.PI / 180);
     near(mod.hmax(frame, 10, 0.5), 10 + 1.1 * 250 / (tV * 0.5), 1e-6, 'Hmax 直式'); near(mod.hmax(frame, 10, 2), 10 + 1.1 * 250 / tV, 1e-6, 'Hmax 橫式');
   }],
-  ['操作：拖曳一個畫面寬＝偏航 135°（R3 ×1.5；r3 電影檔，r1 是 180°；往右拖偏航減，同 Legacy Camera.js:384 的正負）；往下拖抬頭；俯仰夾在 150～269（drone-easy R2 6：可抬頭 30° 看天空；r3 是 185、r1 是 170）', mod => {
+  ['操作：拖曳一個畫面寬＝偏航 135°（R3 ×1.5；r3 電影檔，r1 是 180°；往右拖偏航減，同 Legacy Camera.js:384 的正負）；往上拖抬頭（使用者 12/23：上下拖＝抬頭／低頭，三種視角同方向；同 Legacy :361 的正負，原本是往下拖抬頭）；俯仰夾在 150～269（drone-easy R2 6：可抬頭 30° 看天空；r3 是 185、r1 是 170）', mod => {
     const w = worldOf(mod, []), drone = mod.createDrone({ world: () => w });
     drone.start([40, 40, 30], 10, 230, 0);
     drone.look(100, 100, 400); drone.look(500, 100, 400); drone.look(null);
     let t = 0; for (let i = 0; i < 600; i++) drone.frame(t += 16); // r3：偏航 ≤ 20°/s、俯仰 ≤ 12°/s，r1 的 200 幀（3.2 秒）轉不完
     near(drone.pose().yaw, 10 - 135, 0.5, '偏航');
-    drone.look(0, 0, 400); drone.look(0, 4000, 400); for (let i = 0; i < 600; i++) drone.frame(t += 16);
+    drone.look(0, 0, 400); drone.look(0, -4000, 400); for (let i = 0; i < 600; i++) drone.frame(t += 16);
     near(drone.pose().pitch, 150, 0.5, '俯仰下限');
-    drone.look(0, 0, 400); drone.look(0, -8000, 400); drone.look(null); for (let i = 0; i < 800; i++) drone.frame(t += 16);
+    drone.look(0, 0, 400); drone.look(0, 8000, 400); drone.look(null); for (let i = 0; i < 800; i++) drone.frame(t += 16);
     near(drone.pose().pitch, 269, 0.5, '俯仰上限');
   }],
   ['操作：搖桿跟鏡頭朝向平移（偏航 0 往前＝+y、往右＝+x；偏航 90 往前＝−x）；放開會停', mod => {
@@ -296,7 +296,7 @@ export const DRONE_RULES = [
       for (let i = 0; i < 1800; i++) {
         const s = i / 60;
         d.stick(Math.floor(s) % 2 ? sx : -sx * 0.3, Math.floor(s / 2) % 2 ? sy : -sy * 0.5); d.lift(s < 5 ? 1 : s < 9 ? -1 : s > 20 ? 0.6 : 0);
-        if (i % 180 === 0) { d.look(0, 0, 384); d.look(i % 360 ? 300 : -250, i % 540 ? -80 : 120, 384); d.look(null); }
+        if (i % 180 === 0) { d.look(0, 0, 384); d.look(i % 360 ? 300 : -250, i % 540 ? 80 : -120, 384); d.look(null); }
         t += 16 + (i % 3); const out = d.frame(t), p = d.pose();
         rows.push({ t, yaw: p.yaw, pitch: p.pitch, eye: out.view.eye });
         const bl = mod.blankFrac(out.view.eye, p.yaw, p.pitch, 384 / 672, rect, 0, 12, 21);
@@ -387,15 +387,15 @@ export const DRONE_RULES = [
     }
     assert.ok(c.d.pose().body.y > 60, '機身有繞過轉角'); assert.ok(cut > 30, '鏡頭有落後機身（不然沒驗到切彎）');
   }],
-  ['r2 不露白的硬夾與目標夾：進場時是平視（下限以上），第一幀就壓到下限；往上拖到底再往下拖 10°，0.3 秒內就往下（沒有死區）；貼邊但朝城內 30° 不自動轉', mod => {
+  ['r2 不露白的硬夾與目標夾：進場時是平視（下限以上），第一幀就壓到下限；抬頭到底再往回拖 10°，0.3 秒內就往下（沒有死區）；貼邊但朝城內 30° 不自動轉', mod => {
     const { d, rect } = mapDrone(mod, { eye: [80, 100, 10], yaw: 0, pitch: 180 }); let t = 1000;
     d.frame(t += 16); const p0 = d.pose();
     assert.ok(p0.pitch >= mod.pitchFloor([p0.x, p0.y, p0.h], p0.yaw, 384 / 672, rect, 0) - 1e-9, `第一幀俯仰 ${p0.pitch} 在下限上方（露白）`);
     const hi = mapDrone(mod, { eye: [80, 150, 60], yaw: 0, pitch: 180 }); hi.d.frame(1016); const p1 = hi.d.pose(); // drone-easy：城中低空平視不再露白，改在高空近北邊驗
     assert.ok(p1.pitch >= mod.pitchFloor([p1.x, p1.y, p1.h], p1.yaw, 384 / 672, rect, 0) - 1e-9, `高空近邊第一幀俯仰 ${p1.pitch} 在下限上方（露白）`);
     for (let i = 0; i < 120; i++) d.frame(t += 1000 / 60);
-    d.look(0, 0, 384); d.look(0, 3000, 384); for (let i = 0; i < 60; i++) d.frame(t += 1000 / 60); // 往下拖＝抬頭，拖到底
-    const before = d.pose().pitch; d.look(0, 3000 - (10 / 180) * 384, 384); for (let i = 0; i < 18; i++) d.frame(t += 1000 / 60); d.look(null);
+    d.look(0, 0, 384); d.look(0, -3000, 384); for (let i = 0; i < 60; i++) d.frame(t += 1000 / 60); // 往上拖＝抬頭，拖到底
+    const before = d.pose().pitch; d.look(0, (10 / 180) * 384 - 3000, 384); for (let i = 0; i < 18; i++) d.frame(t += 1000 / 60); d.look(null);
     assert.ok(d.pose().pitch > before + 1, `往回拖 10°，0.3 秒後俯仰 ${d.pose().pitch} 還在 ${before}（死區）`);
     const e = mapDrone(mod, { eye: [150, 100, 20], yaw: 90 + 30 }); t = 1000; // 東邊、朝城內（偏航 90＝朝西）偏 30°
     for (let i = 0; i < 120; i++) e.d.frame(t += 1000 / 60);
