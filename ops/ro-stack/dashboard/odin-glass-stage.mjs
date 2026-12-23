@@ -15,7 +15,7 @@ import { glassSettings, installGlass, leanChoice, onScreen } from './odin-glass.
 
 // gfx()：畫面增強設定（關＝玻璃也關）；glass()：擋風玻璃 關／淡／標準（12/16，odin-glass glassSettings）；covered()：玩家在用服務或開著大視窗（12/22）；lamps()：城鎮的夜燈（odin-gfx）。
 // amount(項目)：畫質平衡器（odin-balance.mjs）。
-// 省力玻璃（FPS-L1 R4，12/24）預設開。一鍵退回舊玻璃：網址加 ?glass=old（odin-glass.mjs leanChoice），或執行中呼叫回傳物件的 lean(false)。
+// 省力玻璃（FPS-L1 R4，12/24）先關著，原因與開法見 odin-glass.mjs leanChoice；執行中也能呼叫回傳物件的 lean(true)。
 export function installStageGlass(gl, gfx, hero, glass, covered, lamps, amount = () => 1) {
   const { enabled, strength, fine } = glassSettings(gfx, glass), lean = leanChoice();
   // 主角真的站在畫面哪裡（R7：沉浸的導演會把主角放在旁邊，清楚的那一圈要跟著走）：身體中間（腳往上 1.2 格）；還沒有主角＝面板中心；抬頭看天、主角在鏡頭後面＝不在畫面裡（沒有那一圈）
