@@ -101,11 +101,11 @@ export const NEBULAE = Object.freeze({
 });
 const entryOf = kind => SKY_PHOTOS[kind] ?? NEBULAE[kind]; // kind 只來自 photoOf（已擋原型鍵）
 export const skyPhotoUrl = (kind, small) => { const p = entryOf(kind), f = small ? p.small : p.big; return `${SKY_ROOT}${p.file}${small ? '' : p.nebula ? '-hd' : '-4k'}.webp?v=${f.sha256.slice(0, 12)}`; };
-// fade：換照片幾秒混完；drift／period：雲飄＝整張照片左右慢慢擺（u 的振幅、秒；只擺不轉，太陽留在 uSun 附近）；night：夜景照片壓暗（ref/skymock.py）；
+// fade：換照片幾秒混完；first：第一張（還沒有照片可換）幾秒浮出來——玩家抬頭看天只看幾秒，不能等六秒雲才出來；drift／period：雲飄＝整張照片左右慢慢擺（u 的振幅、秒；只擺不轉，太陽留在 uSun 附近）；night：夜景照片壓暗（ref/skymock.py）；
 // retry：下載失敗多久後再試（毫秒）；units：用的貼圖單元（Legacy 用 0～、畫面增強 8～13）；strips：上傳切幾條、一幀一條（4096×1024 一次上傳
 // 在桌機就要 63～121 ms，切 8 條每條 2 MB；單次 ≤50 ms，12/09 零卡頓規定）。
 export const NEBULA_BELOW = 0.5; // 洞穴往下看（中間與牆外的黑洞）：星雲約天空的一半亮
-export const PHOTO = Object.freeze({ fade: 6, drift: 0.01, period: 1200, night: Object.freeze([0.24, 0.3, 0.42]), retry: 60000, units: Object.freeze([14, 15]), strips: 8 });
+export const PHOTO = Object.freeze({ fade: 6, first: 1.2, drift: 0.01, period: 1200, night: Object.freeze([0.24, 0.3, 0.42]), retry: 60000, units: Object.freeze([14, 15]), strips: 8 });
 // 這一刻要哪張（只看 setSkyLook 給的 look，不另立天氣來源）：陰雨＞黃昏（glow 是黃昏強度，odin-gfx-weather.mjs skyLookOf；比夜深強時）＞夜＞多雲＞晴。
 // 星雲（cave-nebula）：洞穴一律是它的星雲；野外只有晴或少雲（cover < 0.33，同晴／多雲的分界）的夜裡換成今晚那張，多雲、陰雨照舊是雲。
 export function photoOf(l) {
@@ -194,7 +194,7 @@ export function createSky({ load, small = () => false, pack = () => {} } = {}) {
       try { if (!program) { build(gl); glRef = gl; } } catch (error) { failed = true; globalThis.console?.warn?.('Odin sky unavailable', error); return; }
       want(gl, photoOf(look), tick); // 只在天空會入鏡時（沉浸模式畫天空）才下載
       if (pending) upload(gl, tick);
-      let mix = incoming ? Math.min(1, Math.max(0, (tick - incoming.from) / 1000 / PHOTO.fade)) : 0;
+      let mix = incoming ? Math.min(1, Math.max(0, (tick - incoming.from) / 1000 / (shown ? PHOTO.fade : PHOTO.first))) : 0;
       if (incoming && mix >= 1) { if (shown) { gl.deleteTexture(shown.tex); counts.deleted++; } shown = { ...incoming }; incoming = null; mix = 0; }
       for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) toWorld[col * 3 + row] = modelView[row * 4 + col];
       gl.useProgram(program);
