@@ -127,7 +127,13 @@ export function seesBall(view, proj) {
   widen(view, proj, CHUNK.exact); const p = side.slice(), n = [0, 4, 8, 12].map(s => Math.hypot(p[s], p[s + 1], p[s + 2]));
   return (x, y, z, r) => n.every((k, i) => p[i * 4] * x + p[i * 4 + 1] * y + p[i * 4 + 2] * z + p[i * 4 + 3] + (r + 0.1) * k >= 0);
 }
-// FPS-9 第二步：有原廠雲的圖（朱諾、昆侖…；Renderer/Effects/Sky.js:55 同一個判斷）照原本的順序畫，沒洞的房子不先畫：雲疊在天空上、再被房子蓋掉
+// FPS-9（12/23 手機實測「地面天空不混色」約省一成）：沉浸時地面輸出的透明度一定是 1（odin-gfx-glsl.mjs AIR_EDGE），混色只是白讀一次畫面，畫的時候關掉；一般俯視的地圖邊是半透明的，照原廠。
+// 第二步：完全沒洞的房子先畫（Models.g8lSolids，gen-odin-rbl-bundle MODEL_SWAPS），被它擋住的地面、天空就不用算。地面改成「更近才畫」：和房子剛好同一個深度的地方還是房子贏，同原本地面先、房子後的 LEQUAL（Renderer.js:180）
+export function groundOpaque(gl, draw, Models, args) {
+  const first = Models?.g8lSolids?.(...args) === true; if (first) gl.depthFunc(gl.LESS);
+  gl.disable(gl.BLEND); const r = draw(); gl.enable(gl.BLEND); if (first) gl.depthFunc(gl.LEQUAL); return r;
+}
+// 有原廠雲的圖（朱諾、昆侖…；Renderer/Effects/Sky.js:55 同一個判斷）照原本的順序畫，沒洞的房子不先畫：雲疊在天空上、再被房子蓋掉
 export function cloudsKeepOrder(Sky, Models, skies) {
   const { init } = Sky, { g8lSolids } = Models; let clouds = false;
   Sky.init = (gl, map) => { clouds = Boolean(skies[map]); return init(gl, map); }; Models.g8lSolids = (...a) => !clouds && g8lSolids(...a);
