@@ -117,7 +117,7 @@ export function createHeart({ beat = () => {}, hint = () => {}, aside = () => fa
     },
     forgive() { miss = null; }, // 第二根手指跟著落下：那是兩指轉鏡頭，不是按偏
     phase: t => (mode === 'beat' && !asleep ? rhythmAt(t - t0, tune) : null), // 現在走到這一圈的哪裡（診斷用）
-    steady: t => mode === 'beat' && t < until, // 圈正在縮、判定窗還沒過：這段時間導演不要換鏡（odin-strike-camera.mjs steady）。記的是到幾點：畫面停了也會自己過期，導演不會卡住
+    steady: t => mode === 'touch' || (mode === 'beat' && t < until), // 圈正在縮、判定窗還沒過，或按中了還沒放手（鏡頭正在慢慢停，積著沒換的別在這時跳出來）：這段時間導演不要換鏡（odin-strike-camera.mjs steady）。記的是到幾點：畫面停了也會自己過期，導演不會卡住
     resting: () => asleep,
     ring: t => (tune ? after(t) : null), // 斬擊已經開始了，符文還沒散完：接著畫
     touch(t) { queued = null; if (mode !== 'touch') { last = t; enter('touch', t); } },
