@@ -22,7 +22,7 @@ const MUTANTS = [
   ['怪群', '一隻怪占掉半個畫面不管', 'if (x > a || y > b || fills(M) > c) return true;', 'if (x > a || y > b) return true;'],
   ['怪群', '只看單獨一隻蓋住多少（兩三隻各擋一半不管）', 'return (onH > a && masked(H, near) > a) || (onE > b && masked(E, near) > b);', 'return false;'],
   ['怪群', '主角被怪蓋住不算看不到', ' || (buried !== null && tick - buried >= HUNT.buriedMs) ? lostSince', ' ? lostSince'],
-  ['怪群', '出事時看不到主角也不換', '(calm ? due : lost && !comic && age >= HUNT.minShotMs)', '(calm && due)'],
+  ['怪群', '出事時看不到主角也不換', '(calm ? due : lost && firm !== \'held\' && !comic && age >= HUNT.minShotMs)', '(calm && due)'],
   ['怪群', '小視窗不看怪有沒有擋住', ' && !shaded({ eye, aim: up(a, 1.2), fov: 40 })', ''],
   ['怪群', '高位鏡只有一個方位', 'least = 9; for (const k of [0, 4, 1, 7, 2, 6, 3, 5])', 'least = 9; for (const k of [0])'],
   ['怪群', '高位鏡只試左右兩側', 'least = 9; for (const k of [0, 4, 1, 7, 2, 6, 3, 5])', 'least = 9; for (const k of [0, 4])'],
