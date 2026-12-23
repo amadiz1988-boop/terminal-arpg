@@ -19,9 +19,9 @@ export function beatAt(ms, { outMs, holdMs, inMs } = HEART) {
   return { r: 0, glow: (1 - c / HEART.glowMs) ** 2 * Math.min(1, c / 30), still: 0, phase: 'glow' };
 }
 // 負片現在多大：set 可不可以斬、step 神力過了第幾關、touch 手指碰了（擴滿停住）、drop 收回主角、reset 立刻沒有。at(毫秒, () => { short 短邊, full 蓋滿要多遠 }；要畫才會問) → { r 半徑 px, k 濃度 0～1, glow, zoom, duck, full }；null＝不用畫。
-// beat(name, i)：該打鼓了（和負片同一格）：step 小跳、lub 第一下、dub 第二下；hint()：該示範劃法了
-export function createHeart({ beat = () => {}, hint = () => {} } = {}) {
-  let mode = 'off', t0 = 0, last = -Infinity, index = 0, from = { r: 0, k: 1 }, calm = false, eco = false, queued = null, shown = null, spent = false; const said = new Set(); // last 上一次跳動的起點；queued 太密的小跳：先記著；spent 省電版已經跳過那一次
+// beat(name, i)：該打鼓了（和負片同一格）：step 小跳、lub 第一下、dub 第二下；hint()：該示範劃法了；aside()：現在不要小跳，先記著，可以了再跳最新的那一關
+export function createHeart({ beat = () => {}, hint = () => {}, aside = () => false } = {}) {
+  let mode = 'off', t0 = 0, last = -Infinity, index = 0, from = { r: 0, k: 1 }, calm = false, eco = false, queued = null, shown = null, spent = false; const said = new Set(); // last 上一次跳動的起點；queued 太密、或主畫面不是主角時的小跳：先記著；spent 省電版已經跳過那一次
   const say = (key, call) => { if (!said.has(key)) { said.add(key); call(); } }; // 每一下只叫一次
   const enter = (next, t) => { from = shown ? { r: shown.r, k: shown.k } : { r: 0, k: calm ? 0 : 1 }; mode = next; t0 = t; said.clear(); };
   const drums = (p, tag, first, second, i) => { say(`${tag}a`, () => beat(first, i)); if (p.phase === 'in' || p.phase === 'glow') say(`${tag}b`, () => beat(second, i)); }; // 畫面卡一格跳過了某一段：該打的照樣打
@@ -49,7 +49,8 @@ export function createHeart({ beat = () => {}, hint = () => {} } = {}) {
     },
     // 神力過了第 i 關：小跳一次；離上一次太近就等一下、只跳最新的那一關
     step(i, t) { if (calm || eco || (mode !== 'off' && mode !== 'step')) return; queued = { i, keep: true }; this.tick(t); },
-    tick(t) { if (queued && mode === 'off' && t >= last + HEART.gapMs) { index = queued.i; queued = null; last = t; enter('step', t); } },
+    tick(t) { if (queued && mode === 'off' && t >= last + HEART.gapMs && !aside()) { index = queued.i; queued = null; last = t; enter('step', t); } },
+    skip() { queued = null; }, // 神力變少了：記著的那一關不算了
     touch(t) { queued = null; if (mode !== 'touch') { last = t; enter('touch', t); } },
     fill(full) { shown = { r: full, k: 1 }; }, // 現在整個畫面是負片（伺服器拒絕、斬擊收回時接著收）
     drop(t) { if (mode === 'off' || mode === 'drop') { if (!shown) return; } enter('drop', t); },
