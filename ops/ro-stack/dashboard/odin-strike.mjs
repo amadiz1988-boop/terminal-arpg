@@ -389,7 +389,7 @@ export function installStrike(env) {
     S.safety = view.setTimeout(finish, totalOf(T) + 4000); // 畫面停了（切走、換圖）也一定把介面還回去
     call(env.vibrate, 12); return { tempo: Object.keys(TEMPO).find(k => TEMPO[k] === plan) ?? 'std', word: T.word > 0, seed, line: L };
   }
-  function thaw() { if (!S) return; S.unfreeze?.(); S.unfreeze = null; S.scene = null; if (S.own) { gl.deleteTexture(S.own); S.own = null; S.ownBytes = 0; } S.showHud?.(); S.showHud = null; dropHero(); }
+  function thaw() { if (!S) return; S.unfreeze?.(); S.unfreeze = null; S.scene = null; dropEdge(); /* 合上之後不再有負片 */ if (S.own) { gl.deleteTexture(S.own); S.own = null; S.ownBytes = 0; } S.showHud?.(); S.showHud = null; dropHero(); }
   function finish() { if (!S) return; const kept = S.refused, spentOne = S.mode === 'run' && !kept; view.clearTimeout(S.safety); thaw(); if (S.hidden) call(env.heroHide, false); S = null; settle(1); spent++; call(env.onEnd); if (spentOne) round(); if (R) { if (level >= STRIKE.preload) loadNebula(); rest(); } tell(); if (kept) watchOn(); } // 演完、換圖、切走、出錯：負片立刻沒有（不收放），下一格就是彩色。換下一輪的星雲（不重複）
   // 合上那一刻：傷害資料對得上才演（各段相加＝總和），演的位置照怪現在在哪、由起筆往收筆
   function hit() {
