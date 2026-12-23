@@ -354,6 +354,7 @@
     "asset-sw.js",
     "odin-minimap.mjs",
     "odin-fullscreen.mjs",
+    "odin-fxprobe.mjs",
     "odin-immersive.mjs",
     "odin-cinema-stage.mjs",
     "odin-dof.mjs",
