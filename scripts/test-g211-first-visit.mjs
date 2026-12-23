@@ -18,9 +18,11 @@ const fakeNet = size => { const gets = []; return { gets, fetch: async (url, ini
 
 // 規則一（真檔）：清單裡的兩個位元組數＝檔案實際大小（串流數的是解壓後位元組；壓縮回應沒有 Content-Length，HEAD 量不到）。
 async function sizeRules({ STAGE_FILES, stageMedia }) {
-  assert.deepEqual(STAGE_FILES.map(([file]) => file), ['odin-rbl-bundle/odin-rbl-stage.js', 'odin-rbl-bundle/ThreadEventHandler.js']);
-  for (const [file, bytes] of STAGE_FILES) assert.equal(fs.statSync(path.join(DASH, file)).size, bytes, `${file} 改版後要更新 STAGE_FILES（重產 bundle 時一起）`);
-  assert.deepEqual(stageMedia().map(item => item.url), ['/odin-rbl-bundle/odin-rbl-stage.js', '/odin-rbl-bundle/ThreadEventHandler.js']);
+  // 背景檔的網址帶內容雜湊，和舞台檔自己要的同一個（預載才會命中快取，也不會拿到上一版：test-g211-worker-loads.mjs）
+  const worker = /ThreadEventHandler\.js\?v=[0-9a-f]{16}/.exec(fs.readFileSync(path.join(DASH, 'odin-rbl-bundle/odin-rbl-stage.js'), 'utf8'))?.[0], files = ['odin-rbl-bundle/odin-rbl-stage.js', `odin-rbl-bundle/${worker}`], again = '重產：node scripts/gen-odin-rbl-bundle.mjs --write（連 STAGE_FILES 一起換）';
+  assert.deepEqual(STAGE_FILES.map(([file]) => file), files, again);
+  for (const [file, bytes] of STAGE_FILES) assert.equal(fs.statSync(path.join(DASH, file.split('?')[0])).size, bytes, `${file} ${again}`);
+  assert.deepEqual(stageMedia().map(item => item.url), files.map(file => `/${file}`));
   assert.ok(APP.includes("import('./odin-rbl-bundle/odin-rbl-stage.js')"), 'app.js 仍從同一個網址載舞台（預載才會命中快取）');
 }
 void test('舞台檔清單的位元組數等於 odin-rbl-bundle 真檔大小', () => load(PRELOAD).then(sizeRules));
@@ -143,7 +145,8 @@ const BAD = {
   operableNeverIfNoRun: () => swap(PRELOAD, '(run === null || state.done)', '(run !== null && state.done)'),
   appHeimNotWaiting: () => null,
   pageListUnused: () => swap(PRELOAD, ", list: pageList });", ' });'),
-  stageSizeStale: () => swap(PRELOAD, "['odin-rbl-bundle/ThreadEventHandler.js', 415243]", "['odin-rbl-bundle/ThreadEventHandler.js', 415244]"),
+  stageSizeStale: () => { const [was, name, size] = /(ThreadEventHandler\.js[^']*', )(\d+)/.exec(PRELOAD); return swap(PRELOAD, was, name + (Number(size) + 1)); },
+  stageUrlStale: () => swap(PRELOAD, /ThreadEventHandler\.js\?v=[0-9a-f]+/.exec(PRELOAD)[0], 'ThreadEventHandler.js?v=0000000000000000'),
 };
 for (const [name, source] of Object.entries(BAD)) {
   if (name === 'appHeimNotWaiting') continue;
