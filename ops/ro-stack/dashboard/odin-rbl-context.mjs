@@ -65,14 +65,16 @@ export function shellGl(first) {
   // boot 結束換成原生方法、換新環境時換回殼（熱路徑不多繞殼一層；boot 後才包的也不會在換環境後還打到舊環境）
   const lows = [];
   first[Symbol.for('odin.gl.low')] = (name, fn, set) => { if (own.has(name) && (own.get(name).value === fn || (!state.boot && fn === proto[name]))) lows.push([name, set]); };
-  // boot 結束、環境還沒被收過：不記的方法（每幀上千次的 draw／uniform／bind…）回到原型的原生方法，不付轉發的陣列與 apply。
-  // 只拆仍是殼自己的那個；別人之後再包的（countGl、trackGlState）不動，它們底下照樣是殼。
+  // boot 結束、環境還沒被收過：不記的方法（每幀上千次的 draw／uniform／bind…）換成原型的原生方法，不付轉發的陣列與 apply。
+  // 只換仍是殼自己的那個；別人之後再包的（countGl、trackGlState）不動，它們底下照樣是殼。
+  // 是「換成」不是刪掉：一個物件刪過幾百個屬性，WebKit 就不再快取它，之後每次讀 gl.任何東西 都走慢路（g211-fps-main 12/24，同 gen-odin-rbl-bundle.mjs idleClean）。
+  const native = name => { const real = Object.getOwnPropertyDescriptor(proto, name), what = real.get ? 'get' : 'value'; return { ...own.get(name), [what]: real[what] }; }; // 其他屬性照殼的：連可不可列舉都不變
   function endBoot() {
     state.boot = false;
     for (const [name, d] of own) {
       if (NOTED.has(name)) continue;
       const now = Object.getOwnPropertyDescriptor(first, name);
-      if (now && (d.get ? now.get === d.get : now.value === d.value)) delete first[name];
+      if (now && (d.get ? now.get === d.get : now.value === d.value)) Object.defineProperty(first, name, native(name));
     }
     if (!map) for (const [name, set] of lows) if (!NOTED.has(name)) set(proto[name].bind(first));
   }
@@ -99,7 +101,7 @@ export function shellGl(first) {
     }
     for (const shader of drop) proto.deleteShader.call(next, shader); // 全部 program 都重放完才刪（同一支 shader 可能接在好幾支 program 上）
     // 換過環境之後每個呼叫都要轉發。gl 自己身上掛著原生方法的（有人暫時包一層、用完把拿到的原生方法存回去：odin-gfx 技能光場的 drawArrays）也要換掉，不然會一直畫到舊環境＝整個畫面全黑
-    for (const [name, d] of own) { const now = Object.getOwnPropertyDescriptor(first, name); if (!now || (now.value && now.value === proto[name])) Object.defineProperty(first, name, d); }
+    for (const [name, d] of own) { const now = Object.getOwnPropertyDescriptor(first, name), real = native(name); if (!now || (d.get ? now.get === real.get : now.value === real.value)) Object.defineProperty(first, name, d); }
     for (const [name, set] of lows) set(own.get(name).value);
     target = next; map = m;
   }

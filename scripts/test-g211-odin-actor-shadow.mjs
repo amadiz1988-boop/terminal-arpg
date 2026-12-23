@@ -85,8 +85,8 @@ void test('原廠檔的寫法沒變：圖層資料順序、本體 zIndex 150、�
 });
 
 // ---- 整條流程：假 gl＋假 Legacy ----
-const ACTION = { IDLE: 0, WALK: 1, SIT: 2, DIE: 8 };
-function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = false, amount } = {}) {
+const ACTION = { IDLE: 0, WALK: 1, SIT: 2, DIE: 8 }, POSE = { width: 64, height: 128, originalWidth: 30, originalHeight: 80 };
+function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = false, amount, install = installActorShadow } = {}) {
   let faded = null; const calls = [], live = new Set(), on = new Set(['DEPTH_TEST', 'BLEND']), bound = {}; let unit = 0;
   const say = (...a) => { calls.push(a); };
   const known = { getParameter: () => null, isEnabled: k => on.has(k), createTexture: () => { const t = { kind: 'tex' }; live.add(t); return t; }, createFramebuffer: () => { const f = { kind: 'fb' }; live.add(f); return f; }, deleteTexture: t => live.delete(t), deleteFramebuffer: f => live.delete(f),
@@ -94,7 +94,7 @@ function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = fals
   const gl = new Proxy({ TEXTURE0: 100 }, { get: (o, k) => (k in o ? o[k] : k in known ? known[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : (...a) => { if (/^(blend|bindFramebuffer|depthMask)/.test(String(k))) say(String(k), ...a); return String(k).startsWith('create') ? {} : undefined; }) });
   const w = { calls, live, on, list: [], taken: null, active: true, t: 1000, ground: () => 0, faded: () => faded };
   const SpriteBatch = { MAIN: 1, SHADOW: 0, offset: 0, count: 0, data: new Float32Array(24 * 400), record() { SpriteBatch.offset = SpriteBatch.count++ * 24; return SpriteBatch.data; } };
-  const SpriteRenderer = { size: [0, 0], angle: 0 }, EntityComposer = { on: false, capture() { return EntityComposer.on; } };
+  const SpriteRenderer = { size: [0, 0], angle: 0, color: [1, 1, 1, 1] }, EntityComposer = { on: false, capture() { return EntityComposer.on; } };
   w.put = (texture, { z = 150, x = 0, y = 0, width = 35, height = 70, source = 1, row = 0, angle = 0, queue = 1 } = {}) => { const d = SpriteBatch.record(queue, texture, null, 0, 0, false, true, true, false), o = SpriteBatch.offset; d.set([0, 0, 0, z, x / 35, y / 35 - 0.5, width / 35, height / 35, 1, 1, 1, 1, 0.1, 0.2, 0.3, 0.4, angle, 0, 1, 0, source, 3, row], o); };
   const EntityManager = { forEach: cb => { for (const e of w.list) if (cb(e) === false) return; }, render(g, mv, pj, fog, effects) { SpriteBatch.count = 0; say('entities', Boolean(effects)); if (!effects) for (const e of w.list) e.renderEntity(); } };
   const PostProcess = { prepare: () => { say('prepare'); } }, EffectManager = { render(g, mv, pj, fog, tick, before) { say('effects', before); } }, Ground = { init() { say('init'); }, free() { say('free'); } };
@@ -106,12 +106,13 @@ function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = fals
     e.renderEntity = w.legacyRender; w.list.push(e); return e;
   };
   w.legacyRender = function () { this.paint(this); };
-  w.player = (o = {}) => w.add({ objecttype: 0, job: 1, tex: { name: 'p' }, paint: e => { EntityComposer.on = true; SpriteRenderer.size = [64, 128]; EntityComposer.capture(e, { width: 64, height: 128, originalWidth: 30, originalHeight: 80 }, null, [0, -35]); EntityComposer.on = false; w.put(e.tex, { y: -35, width: 100, height: 160, source: 0, row: -1 }); }, ...o });
+  w.player = (o = {}) => w.add({ objecttype: 0, job: 1, tex: { name: 'p' }, paint: e => { EntityComposer.on = true; SpriteRenderer.size = [64, 128]; EntityComposer.capture(e, e.pose ?? POSE, null, [0, -35]); EntityComposer.on = false; w.put(e.tex, { y: -35, width: 100, height: 160, source: 0, row: -1 }); }, ...o });
   w.camera = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-  w.shadow = installActorShadow({ gl, WebGL: { createShaderProgram: () => { if (fail) throw new Error('compile'); return { uniform: { uK: 'uK' } }; } }, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas: { textures: { index: 'I', rgba: 'R', palettes: 'P', indexSize: 2048 } }, SpriteRenderer, Altitude,
+  const textures = w.textures = { index: 'I', rgba: 'R', palettes: 'P', indexSize: 2048 }; // still：沒變就沿用上一張遮罩（FPS-4 f）；其他測試每格換一張圖集＝每格都重畫，照舊逐格看內容
+  w.shadow = install({ gl, WebGL: { createShaderProgram: () => { if (fail) throw new Error('compile'); return { uniform: { uK: 'uK' } }; } }, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas: { textures }, SpriteRenderer, Altitude,
     Camera: { modelView: w.camera }, hero: () => w.hero ?? w.list[0], light: w.light, amount, now: () => w.t });
   w.pane = () => { const { prepare } = PostProcess, from = calls.length; PostProcess.prepare = () => {}; try { EffectManager.render(gl, 'mv2', 'pj2', null, 0, true); EntityManager.render(gl, 'mv2', 'pj2', null, false); } finally { PostProcess.prepare = prepare; } return calls.slice(from); }; // 沉浸多畫的那一格（odin-hunt-stage.mjs second：自己的 prepare、自己的鏡頭）
-  w.frame = (ms = 16) => { w.t += ms; const from = calls.length; PostProcess.prepare(gl); EffectManager.render(gl, 'mv', 'pj', null, 0, true); EntityManager.render(gl, 'mv', 'pj', null, false); EffectManager.render(gl, 'mv', 'pj', null, 0, false); EntityManager.render(gl, 'mv', 'pj', null, true); return calls.slice(from); };
+  w.frame = (ms = 16) => { w.t += ms; if (!w.still) textures.index = {}; const from = calls.length; PostProcess.prepare(gl); EffectManager.render(gl, 'mv', 'pj', null, 0, true); EntityManager.render(gl, 'mv', 'pj', null, false); EffectManager.render(gl, 'mv', 'pj', null, 0, false); EntityManager.render(gl, 'mv', 'pj', null, true); return calls.slice(from); };
   w.free = () => Ground.free(gl);
   // 地面網格（vendor/rbl Loaders/Ground.js compile：每面 6 點、每點 12 個數；上表面 h0 h1 h3 h3 h2 h0，後面可能跟著前側面與右側面）
   w.map = (width, height, h, top = () => true) => {
@@ -284,4 +285,42 @@ void test('總開關關著＝和現在一樣：安裝那段整個在開關裡；
   const count = l => l.log.reduce((m, c) => { const k = c.split('(')[0]; m[k] = (m[k] ?? 0) + 1; return m; }, {}), a = count(now), b = count(given);
   for (const k of Object.keys(b)) assert.ok(b[k] <= a[k], `讓位後多了 ${k}：${a[k]} → ${b[k]}`);
   assert.deepEqual([a.bufferSubData, b.bufferSubData, a.ground, b.ground, a.effects, b.effects], [draws(now), undefined, 20, 20, 40, 40], '少的就是每幀上傳並畫拉長影子那一段，其他照跑');
+});
+
+// ---- FPS-4 f（使用者 12/23：手機穩 60 格、不發燙）：人物沒動、太陽轉不到 0.2 度，遮罩就沿用上一張，不重畫 ----
+const spin = (deg, dir = [-0.5, -0.707, -0.5]) => { const a = deg * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); return [dir[0] * c - dir[2] * n, dir[1], dir[0] * n + dir[2] * c]; }; // 太陽水平轉幾度
+const painted = f => f.some(c => c[0] === 'clear'), laid = f => f.filter(c => c[0] === 'draw').at(-1)?.[2] ?? 0; // 這一格有沒有重畫遮罩；貼了幾格地面
+function calm(install, more = () => {}) { const w = world({ install }); w.still = true; w.player(); w.add({ position: [102, 101, 0] }); more(w); for (let i = 0; i < 40; i++) { const f = w.frame(); if (painted(f)) w.kept = w.rows(f); } return w; } // 影子跟到定位（followCast 55 毫秒）；kept：遮罩裡現在的那批
+const STILL_RULES = {
+  '站著不動一分鐘：遮罩一次都不重畫，影子照貼、格子不變；以前每格都重畫': install => {
+    const w = calm(install), was = laid(w.frame()); assert.ok(was > 4); for (let i = 0; i < 3600; i++) { const f = w.frame(); assert.equal(painted(f), false, '第 ' + i + ' 格'); assert.equal(laid(f), was); assert.equal(f.filter(c => c[0] === 'data').length, 0, '什麼都不用再傳'); }
+  },
+  '太陽慢慢走：每轉過約 0.2 度才重畫一次，不到一成；轉一下子就當格重畫': install => {
+    const w = calm(install); let n = 0; for (let i = 0; i < 1200; i++) { w.light.sun = spin(i * 0.002); if (painted(w.frame())) n++; } assert.ok(n >= 4 && n <= 30, '20 秒轉 2.4 度，重畫 ' + n + ' 次');
+    w.light.sun = spin(2.4 + 1); let hit = 0; for (let i = 0; i < 20; i++) if (painted(w.frame())) hit++; assert.ok(hit >= 3, '一下轉 1 度：跟過去的那幾格都重畫');
+    const want = bodies(w.rows(world().frame())).length; assert.equal(want, 0); // 對照：空的世界沒有影子
+  },
+  '影子和每格重畫的比，位置方向差不到 0.0035（遮罩不到 1 點）': install => {
+    const a = calm(install), b = world({ install }); b.player(); b.add({ position: [102, 101, 0] }); for (let i = 0; i < 40; i++) b.frame(); let { kept } = a;
+    for (let i = 0; i < 900; i++) { a.light.sun = b.light.sun = spin(i * 0.004); const f = a.frame(), g = b.rows(b.frame()); if (painted(f)) kept = a.rows(f); kept.forEach((r, k) => { for (const [x, y] of [...r.at.map((v, j) => [v, g[k].at[j]]), ...r.side.map((v, j) => [v, g[k].side[j]])]) near(x, y, 0.0035 + 1e-6); assert.deepEqual([r.box, r.uv, r.kind], [g[k].box, g[k].uv, g[k].kind]); }); }
+  },
+  '真的變了就當格重畫：走動、轉鏡頭、換動作的圖、換方向、淡出、人來人去、玩家合成圖原地換內容、圖集重建': install => {
+    const cases = { 走動: w => { w.list[1].position = [102.02, 101, 0]; }, 轉鏡頭: w => { const a = 2 * Math.PI / 180; w.camera.splice(0, 11, Math.cos(a), 0, Math.sin(a), 0, 0, 1, 0, 0, -Math.sin(a), 0, Math.cos(a)); }, 換動作的圖: w => { w.list[1].paint = () => w.put(null, { y: -32, width: 40, height: 75, angle: 0, source: 2 }); }, 換方向: w => { w.list[1].paint = () => w.put(null, { y: -32, width: -40, height: 75 }); },
+      半透明: w => { w.list[1].remove_tick = Date.now() - 500; w.list[1].remove_delay = 1000; }, 來一個人: w => { w.add({ position: [98, 99, 0] }); }, 走一個人: w => { w.list.pop(); }, 玩家換動作: w => { w.list[0].pose = { ...POSE }; }, 圖集重建: w => { w.textures.index = 'J'; }, 主角換一格: w => { w.list[0].position = [101, 100, 0]; } };
+    for (const [name, change] of Object.entries(cases)) { const w = calm(install); assert.equal(painted(w.frame()), false, name + '：之前沒在重畫'); change(w); assert.ok([w.frame(), w.frame()].some(painted), name + '：兩格內（剪影本來就慢一格）要重畫'); }
+  },
+  '遮罩被放掉、換了繪圖環境、關掉再開：回來一定重畫，不拿空的遮罩貼': install => {
+    for (const who of [() => {}, w => { w.list.shift(); }]) { // 有玩家（自己的貼圖）、只有怪（全在圖集裡）
+    const w = calm(install, who); w.active = false; w.frame(); w.active = true; w.frame(); assert.ok(painted(w.frame()), '省電切回來'); for (let i = 0; i < 10; i++) w.frame(); w.live.clear(); w.shadow.contextRestored(); w.frame(); assert.ok(painted(w.frame()), '換環境'); for (let i = 0; i < 10; i++) w.frame(); w.free(); w.frame(); assert.ok(painted(w.frame()), '換圖');
+    }
+    const pane = calm(install); const f = pane.pane(); assert.equal(f.filter(c => c[0] === 'draw').length, 1, '沉浸多畫的那一格照貼'); assert.equal(painted(pane.frame()), false);
+  },
+};
+for (const [name, rule] of Object.entries(STILL_RULES)) void test('FPS-4 f：' + name, () => rule(installActorShadow));
+const SOURCE = readFileSync(new URL('../ops/ro-stack/dashboard/odin-actor-shadow.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n').replace(/from '\.\/([\w-]+\.mjs)'/g, (_, file) => 'from ' + JSON.stringify(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url).href));
+for (const [name, from, to, hit] of [
+  ['一點點差就重畫', 'const STILL = 0.0035;', 'const STILL = 0;', '太陽慢慢走'], ['差很多也不重畫', 'const STILL = 0.0035;', 'const STILL = 0.05;', '影子和每格重畫的比'], ['玩家合成圖換了內容沒發現', 'if (redone || p.rows', 'if (p.rows', '真的變了'], ['圖集重建沒發現', 'p.index !== atlas.index || ', '', '真的變了'],
+  ['換圖沒發現', "d !== 0) return false;", "false) return false;", '真的變了'], ['遮罩放掉還拿來貼', 'if (tex && laid && same())', 'if (laid && same())', '遮罩被放掉'], ['地面格又傳一次', 'tiles = was; sentTiles = true;', '', '站著不動一分鐘'], ['拿上一格比，慢慢走永遠不重畫', 'if (tex && laid && same()) {', 'if (tex && laid && same()) { printed.inst.set(inst.subarray(0, rows * ROW));', '影子和每格重畫的比'],
+]) void test('改壞也抓得到（FPS-4 f）：' + name, async () => {
+  assert.equal(SOURCE.split(from).length, 2, '變異錨點 ' + from); const mod = await import('data:text/javascript;base64,' + Buffer.from(SOURCE.replace(from, () => to)).toString('base64')); const [, rule] = Object.entries(STILL_RULES).find(([k]) => k.startsWith(hit)); assert.throws(() => rule(mod.installActorShadow), assert.AssertionError);
 });

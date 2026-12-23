@@ -300,8 +300,10 @@ const shot = async (page, name) => {
   const { data } = await (await page.context().newCDPSession(page)).send('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(SHOTS, name), Buffer.from(data, 'base64'));
 };
+const frosted = page => page.evaluate(() => getComputedStyle(document.querySelector('.combat-window')).backdropFilter);
 const realWindow = async page => {
   await realEye(page, true); await frame(page);
+  assert.equal(await frosted(page), 'blur(16px) saturate(1.4)', 'a window in the page keeps the frosted glass of every window');
   const u = await ui(page), p = await picture(page);
   assert.equal(p.shown, true);
   // 12/06 R-版面 2 (user): exploring in a town, the battle log under the window is gone (the eye reaches the screen's bottom instead).
@@ -317,6 +319,7 @@ const realPortrait = async page => {
   const u = await ui(page), p = await picture(page);
   assert.deepEqual({ titlebar: u.titlebar, battle: u.battle, log: u.log, win: u.win }, { titlebar: null, battle: null, log: [0, 0, 390, 844], win: [0, 0, 390, 844] }, 'only the game');
   assert.deepEqual(p, { box: [0, 0, 390, 844], store: [780, 1688], size: [390, 844, 2], shown: true }, 'Legacy refit to the screen: no black edge, no stretch');
+  assert.equal(await frosted(page), 'none', 'FPS-4 d: the whole screen is the opaque game picture, no full-screen blur behind it (the discs below keep theirs)');
   assert.ok(u.close[2] === u.bar[2] && u.close[1] < 60 && u.barOnTop, `關閉全螢幕 is the top-right corner ${JSON.stringify(u)}`);
   const disc = ['0px', 'rgba(0, 0, 0, 0)', '50%', 'rgba(12, 20, 38, 0.58)', 'blur(12px) saturate(1.6)'];
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.odin-fs-bar button:not([hidden])')].map(b => { const c = getComputedStyle(b), d = getComputedStyle(b.firstElementChild);
@@ -390,6 +393,7 @@ const MUTANTS = {
   logNotScreen: [mutate(CSS, 'html.odin-fs #game .combat-window.odin-eye-full > #log { position: absolute; inset: 0; height: auto !important; }', ''), realPortrait],
   windowNotFixed: [mutate(CSS, 'position: fixed !important; z-index: 39; inset: 0 0 auto;', 'position: relative;'), realLandscape],
   stickAboveNav: [mutate(CSS, 'html.odin-fs .odin-explore { --bottom-reserve: env(safe-area-inset-bottom); }', ''), realPortrait],
+  blursWholeScreen: [mutate(CSS, '-webkit-backdrop-filter: none; backdrop-filter: none; position: fixed !important;', 'position: fixed !important;'), realPortrait],
   barUnderTitlebar: [mutate(FS, '`${(log?.offsetTop ?? 0) + 8}px`', "'8px'"), realWindow],
 };
 for (const [name, [overrides, scenario]] of Object.entries(MUTANTS)) void test(`mutant killed: ${name}`, { timeout: 120000 }, async () => {

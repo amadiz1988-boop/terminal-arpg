@@ -516,6 +516,7 @@
       }
       for (const c of [st.under, st.over, st.fx, st.rbl]) if (c) c.hidden = true;
       hideLegacy(); // st.rblShown = false, and the music
+      safe(() => options.legacyScene?.()?.away?.(true)); // FPS-4 g：看不到了（切到背包等頁）；眼睛再跑起來，每格的 size 就把它收回
       hideDamage();
       setMask('');
       stopFrame();

@@ -283,11 +283,11 @@ const PRELOAD_BAD = {
   stopsAtFirstTooBig: [swap(PRELOAD, "for (const item of items) if (item.bytes >= 0 && mine.total + item.bytes <= budget) { fits.push(item); mine.total += item.bytes; }", "for (const item of items) { if (!(item.bytes >= 0 && mine.total + item.bytes <= budget)) break; fits.push(item); mine.total += item.bytes; }"), runRules],
   unknownSizeFetched: [swap(PRELOAD, "Number(response.headers.get('content-length')) || -1 : -1", "Number(response.headers.get('content-length')) || 0 : 0"), runRules],
   headForAll: [swap(PRELOAD, 'items.filter(item => item.bytes === null).map(', 'items.map('), runRules],
-  notLow: [swap(PRELOAD, "fetch(item.url, { priority: 'low', cache: 'force-cache', signal })", "fetch(item.url, { cache: 'force-cache', signal })"), runRules],
-  revalidatesCached: [swap(PRELOAD, "fetch(item.url, { priority: 'low', cache: 'force-cache', signal })", "fetch(item.url, { priority: 'low', signal })"), runRules],
+  notLow: [swap(PRELOAD, "read(item.url, { priority: 'low', signal }, count)", 'read(item.url, { signal }, count)'), runRules],
+  revalidatesCached: [swap(PRELOAD, "fetch(url, { cache: 'force-cache', ...options })", 'fetch(url, options)'), runRules],
   refetches: [swap(PRELOAD, '.filter(item => !fetched.has(item.url))', ''), runRules],
   sameMapAgain: [swap(PRELOAD, 'if (name === running) { wanted = name; return; }', '{ wanted = name; }'), runRules],
-  overCounts: [swap(PRELOAD, 'const counted = Math.min(value.byteLength, item.bytes - got);', 'const counted = value.byteLength;'), runRules],
+  overCounts: [swap(PRELOAD, 'const counted = Math.min(n, item.bytes - got);', 'const counted = n;'), runRules],
   failedStillOwed: [swap(PRELOAD, '    mine.total -= item.bytes - got;', ''), runRules],
   noAbort: [swap(PRELOAD, '    run?.abort();\n', ''), runRules],
   ignoresSaveData: [swap(PRELOAD, '    if (saveData()) return;', ''), runRules],
@@ -560,7 +560,7 @@ const wired = async app => {
   const run = await realPage({ splashOn: true, app });
   assert.deepEqual(run.requests.map(r => r.path).sort(), ['/ro/client/rbl/data/g8l_hub.rsw', '/ro/client/rbl/data/texture/hub.bmp'], 'logo 期間抓了自己角色地圖清單裡的檔；世界樹整包 NPC 不列（web-perf-cold：視野內的由舞台 prime 載）');
   assert.ok(run.requests.every(r => r.splash === true), `請求發出時 logo 還在播 ${JSON.stringify(run.requests)}`);
-  assert.deepEqual([run.progress.loaded, run.progress.total, run.progress.done], [3659169, 3659169, true], '進度＝清單位元組（web-perf-cold：不含整包 NPC；first-visit：含舞台 3067651＋415391（G8L-211 iphone-hang merge #911 後重產打包檔））');
+  assert.deepEqual([run.progress.loaded, run.progress.total, run.progress.done], [3661043, 3661043, true], '進度＝清單位元組（web-perf-cold：不含整包 NPC；first-visit：含舞台 3067651＋415391（G8L-211 iphone-hang merge #911 後重產打包檔））');
   assert.ok(run.pcts.length > 0 && run.pcts.at(-1) === 100 && run.pcts.every((p, i) => i === 0 || p >= run.pcts[i - 1]), `百分比單調遞增到 100：${run.pcts}`);
 };
 void test('真頁面：logo 期間預抓自己角色的地圖、百分比單調到 100；沒有 logo 時閒置預抓；省流量模式不抓', { timeout: 240000 }, async () => {

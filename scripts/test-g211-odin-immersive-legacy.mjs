@@ -310,9 +310,11 @@ const thePip = async page => {
   assert.deepEqual(pip.px, [156, 236]);
   assert.equal(c.aim.strength, 0, 'the flight is deep focus');
   assert.equal(await page.evaluate(() => Number(document.querySelector('.odin-hunt-pip').style.opacity)), 1, 'fully in');
-  await page.evaluate(() => { const g = window.stage.canvas.getContext('webgl2'), old = g.viewport; window.views = []; g.viewport = function (...v) { window.views.push(v.slice(2).join('x')); return old.apply(this, v); }; });
+  await page.evaluate(() => { const g = window.stage.canvas.getContext('webgl2'), old = g.viewport; window.views = []; g.viewport = function (...v) { window.views.push(v.slice(2).join('x')); return old.apply(this, v); };
+    const { clear } = g; window.cut = 0; g.clear = function (...m) { if (g.isEnabled(g.SCISSOR_TEST)) window.cut++; return clear.apply(this, m); }; });
   const a = await cam(page); await page.clock.runFor(1600); const b = await cam(page), frames = b.spams - a.spams;
   const small = await page.evaluate(([w, h]) => window.views.filter(v => v === `${w}x${h}`).length, pip.px); assert.ok(small >= frames * 2, `the second pass is drawn at the small picture's own size, then copied (two viewports a frame): ${small} of ${frames * 2}`);
+  assert.equal(await page.evaluate(() => window.cut), 0, 'FPS-4 e: the buffer is cleared whole, the scissor box opens after (a phone would read the whole old picture back to keep what is outside the box)');
   assert.ok(frames >= 60, `frames ran: ${frames}`);
   assert.equal(b.passes - a.passes, frames * 2, 'two passes of Legacy\'s frame each frame');
   assert.equal(b.d.pipDrawn - a.d.pipDrawn, frames, 'the small picture drawn each frame; the map effects\' spam once a frame');
@@ -425,6 +427,7 @@ const MUTANTS = {
   '空氣（camera-polish 2）: still on after leaving': [mutate(HUNT, 'setAir((director.on() || tilt.on()) && !cave);', 'setAir(true);'), theButton],
   '空氣（camera-polish 2）: never on': [mutate(HUNT, 'setAir((director.on() || tilt.on()) && !cave);', ''), theButton],
   '子母畫面: the second pass is the whole canvas (g211-hunt-rail: it was, and cost as much as the main picture)': [mutate(HUNT, 'g.viewport(0, 0, w, h); g.enable', 'g.viewport(0, 0, canvas.width, canvas.height); g.enable'), thePip],
+  '子母畫面: the clear is cut by the scissor box': [mutate(HUNT, 'g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.viewport(0, 0, w, h); g.enable(g.SCISSOR_TEST); g.scissor(0, 0, w, h); };', 'g.viewport(0, 0, w, h); g.enable(g.SCISSOR_TEST); g.scissor(0, 0, w, h); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); };'), thePip],
   '子母畫面: pops in, no fade': [mutate(HUNT, 'pip.style.opacity = show.pipAlpha;', ''), thePip],
   '子母畫面: stays after the flight': [mutate(HUNT, 'if (pip && pipShown !== Boolean(show.pip)) { pipShown = Boolean(show.pip); pip.hidden = !pipShown; }', 'if (pip && !pipShown && show.pip) { pipShown = true; pip.hidden = false; }'), thePip],
   'css: the small picture has the smoked glass': [mutate(CSS, '  box-shadow: 0 2px 10px rgb(0 0 0 / 55%);\n  background: transparent !important;\n', '  box-shadow: 0 2px 10px rgb(0 0 0 / 55%);\n'), thePip],
