@@ -17,7 +17,7 @@ export const CHUNK = Object.freeze({
   model: 32, ground: 16, // 一塊幾格見方
   tight: [1.05, 0.5, 0], loose: [1.1, 2, 0.08], exact: [1, 0, 0], // 挑的時候比鏡頭放寬：幾倍、多幾格、多轉多少（0.08＝左右上下各 4.5 度），鏡頭還在這個範圍裡就不用重挑。平常貼緊；才剛挑過又要挑（鏡頭在動）就放寬、少挑幾次，停下來再換回貼緊的
   eyes: 6, // 同時記得幾個鏡頭：主畫面每格畫，小窗也每格畫，漫畫的小格（最多四個，odin-hunt-comic.mjs）輪流畫；多一份給正在換的那個
-  near: 1, // 遮擋詢問：離「眼睛到主角」那條線幾格以內的才送（著色器只認 0.7 格，Renderer/Map/OccluderFade.js QUERY_RADIUS）
+  near: 0.71, // 遮擋詢問：離「眼睛到主角」那條線幾格以內的才算（著色器只認 0.7 格，Renderer/Map/OccluderFade.js QUERY_RADIUS；多 0.01 是座標的四捨五入）
   wind: 1.5, // 樹擺動的餘量照多大的風算（現在最大：暴風 1 × 陣風 1.23，odin-gfx-sky.mjs）
 });
 
@@ -180,7 +180,7 @@ export function createChunks(cut) {
       }
       s.used = clock; return s;
     },
-    // 遮擋詢問：只有「眼睛到主角」那條線旁邊的點算數，其他的著色器一律丟掉（OccluderFade.glsl 模式 4），所以外框碰不到那條線的不用送
+    // 遮擋詢問：只有「眼睛到主角」那條線旁邊的點算數，其他的著色器一律丟掉（OccluderFade.glsl 模式 4），所以外框碰不到那條線的不用送；一段都沒碰到（batches 是空的）＝沒擋，連顯示卡都不用問（odin-occluder-ask.mjs）
     near(gl, view, focus) {
       const r = CHUNK.near, lo = [0, 0, 0], hi = [0, 0, 0], d = [0, 0, 0]; let n = 0;
       if (seen.length < count) seen = new Uint32Array(count);
