@@ -126,15 +126,50 @@ try {
 out.done = true;
 </script>`;
 
-let server, browser, base, mutate = null; // mutate：變異測試時換掉 odin-rbl-post-lazy.mjs 的一段
+// 深度幾位元：問的時候直接答（odin-gfx.mjs trackGlState 記著；諸神黃昏斷界的負片每格問一次，去問瀏覽器要停下來等顯示卡程序）。真 shellGl＋真 PostProcess＋緩衝池＋真景深：
+// 場景那張的深度會在同一個 framebuffer 上 16、24 換來換去。每一格：記著的答案（told）要等於直接問的（real）；asks 是這一格真的問了瀏覽器幾次，same 是不是和上一格同一個 framebuffer。
+const DEPTH = `<!doctype html><meta charset="utf-8"><body><script type="module">
+const out = window.__out = { done: false };
+try {
+  const phone = new URL(location.href).searchParams.get('phone') === '1', ask = WebGL2RenderingContext.prototype.getFramebufferAttachmentParameter; let asked = 0;
+  WebGL2RenderingContext.prototype.getFramebufferAttachmentParameter = function (...a) { asked++; return ask.apply(this, a); }; // 殼在 shellGl 時抓原型的方法：要先換好
+  const [{ default: PostProcess }, { default: WebGL }, lazy, ctx, { installDof }, { trackGlState }] = await Promise.all(['/vendor/rbl/Renderer/Effects/PostProcess.js', '/vendor/rbl/Utils/WebGL.js', '/odin-rbl-post-lazy.mjs', '/odin-rbl-context.mjs', '/odin-dof.mjs', '/odin-gfx.mjs'].map(u => import(u)));
+  lazy.installLazyPost({ PostProcess });
+  const opts = { alpha: false, antialias: false, depth: !phone }, canvas = Object.assign(document.createElement('canvas'), { width: 96, height: 64 }); document.body.append(canvas);
+  const gl = ctx.shellGl(canvas.getContext('webgl2', opts)), direct = gl.getFramebufferAttachmentParameter, state = trackGlState(gl); // direct：殼的那一層，不經過記著的
+  const prog = WebGL.createShaderProgram(gl, '#version 300 es\\nin vec2 aPosition; void main(){ gl_Position = vec4(aPosition, 0.0, 1.0); }', '#version 300 es\\nprecision highp float; out vec4 o; void main(){ o = vec4(0.5); }');
+  let fx = 1; PostProcess.register({ program: prog, isActive: () => fx > 0, init() {}, clean() {}, render(g, input, target) { PostProcess.beforeRenderPass(g, target); PostProcess.afterRenderPass(g); } }, gl);
+  const dof = installDof({ gl, PostProcess, createProgram: WebGL.createShaderProgram }); dof.set(false);
+  let renewed = null; const done = new Promise(ok => { renewed = ok; });
+  ctx.watchContext({ Renderer: { gl, canvas }, getContext: c => c.getContext('webgl2', opts), parts: () => [{ contextRestored: () => state.reread() }, dof], on: kind => { if (kind !== 'lost') renewed(kind); } });
+  const bits = f => f.call(gl, gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE), rows = out.rows = []; let last = null;
+  const look = name => { const fb = gl.getParameter(gl.FRAMEBUFFER_BINDING), from = asked, told = bits(gl.getFramebufferAttachmentParameter), asks = asked - from; rows.push({ name, told, real: bits(direct), asks, same: fb === last }); last = fb; };
+  const step = (name, change) => { change?.(); for (let i = 0; i < 4; i++) { PostProcess.prepare(gl); look(name); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); PostProcess.render(gl); } };
+  step('一層後製'); if (phone) { step('沒有後製', () => { fx = 0; }); step('後製回來', () => { fx = 1; }); }
+  step('景深開', () => { dof.set(true); dof.aim({ mode: 2, strength: 1 }); }); step('景深關', () => dof.set(false)); if (phone) step('又沒有後製', () => { fx = 0; });
+  step('改大小', () => { fx = 1; canvas.width = 80; canvas.height = 48; PostProcess.recreateFbo(gl, 80, 48); });
+  // 一次只動一樣
+  const rb = format => { const b = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, b); gl.renderbufferStorage(gl.RENDERBUFFER, format, 8, 8); return b; }, tex = (format, type) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, format, 8, 8, 0, gl.DEPTH_COMPONENT, type, null); return t; };
+  const b16 = rb(gl.DEPTH_COMPONENT16), b24 = rb(gl.DEPTH_COMPONENT24), other = rb(gl.DEPTH_COMPONENT16), t16 = tex(gl.DEPTH_COMPONENT16, gl.UNSIGNED_SHORT), t24 = tex(gl.DEPTH_COMPONENT24, gl.UNSIGNED_INT), one = gl.createFramebuffer(), two = gl.createFramebuffer(), paint = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, paint); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 8, 8); const hang = b => gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, b), put = t => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, two); hang(other); gl.bindFramebuffer(gl.FRAMEBUFFER, one);
+  hang(b16); look('掛 16'); hang(b24); look('換掛 24'); put(t16); look('換成 16 的貼圖'); put(t24); look('換成 24 的貼圖'); hang(b16); look('掛回 16'); gl.bindRenderbuffer(gl.RENDERBUFFER, b16); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, 8, 8); look('同一個重配成 24');
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, paint, 0); look('只換顏色'); gl.bindFramebuffer(gl.FRAMEBUFFER, two); look('換到別張'); gl.bindFramebuffer(gl.FRAMEBUFFER, one); look('換回來');
+  out.other = gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE) === gl.RENDERBUFFER && gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_NAME) === paint; gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  out.glError = gl.getError(); gl.getExtension('WEBGL_lose_context').loseContext(); out.renewed = await done; step('換環境');
+} catch (e) { out.error = String(e?.stack || e); }
+out.done = true;
+</script>`;
+
+let server, browser, base, mutate = null, mutated = '/odin-rbl-post-lazy.mjs'; // mutate：變異測試時換掉 mutated 那支檔的一段
 before(async () => {
   server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (path === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(PAGE); return; }
-    if (path === '/renew') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(RENEW); return; }
+    if (path === '/renew' || path === '/depth') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(path === '/renew' ? RENEW : DEPTH); return; }
     const file = normalize(join(DASH, path));
     if (!file.startsWith(DASH)) { res.writeHead(403); res.end(); return; }
-    try { let body = readFileSync(file); if (mutate && path === '/odin-rbl-post-lazy.mjs') body = mutate(body.toString('utf8')); res.writeHead(200, { 'content-type': ['.js', '.mjs'].includes(extname(file)) ? 'text/javascript' : 'application/octet-stream' }); res.end(body); }
+    try { let body = readFileSync(file); if (mutate && path === mutated) body = mutate(body.toString('utf8')); res.writeHead(200, { 'content-type': ['.js', '.mjs'].includes(extname(file)) ? 'text/javascript' : 'application/octet-stream' }); res.end(body); }
     catch { res.writeHead(404); res.end(); }
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -220,4 +255,31 @@ test('C2. 換 WebGL 環境（#911）：一個效果在跑時環境被收、同�
   for (let i = 0; i < fresh.after.length; i++) assert.equal(diff(mine.after[i], fresh.after[i]), 0, `換環境後第 ${i} 幀和沒換過的相同（不同的位元組數）`);
   // Legacy 自己（不裝）同情境：同尺寸 createFbo 回傳舊環境的緩衝（PostProcess.js:243-246），記下來寫進 REPORT，不當關卡
   console.log('Legacy 換環境後：GL 錯誤', legacy.errors, '、和沒換過的相同幀數', legacy.after.filter((px, i) => px.join() === fresh.after[i].join()).length, '/', fresh.after.length);
+});
+
+// 深度幾位元記著、問的時候直接答：每一格都等於直接問的；沒換過就一次都不問（以前每格問一次，WebKit 0.02～0.23 毫秒、Chrome 0.23～0.27）
+async function depthRules() {
+  for (const phone of [false, true]) {
+    const r = await run(true, 'depth', phone ? '&phone=1' : ''), who = phone ? '手機' : '電腦', at = name => r.rows.filter(x => x.name === name), swaps = r.rows.filter((x, i) => i && x.same && x.real !== r.rows[i - 1].real).length;
+    assert.deepEqual(r.rows.filter(x => x.told !== x.real), [], `${who}：記著的和直接問的不一樣`);
+    assert.ok(swaps >= (phone ? 8 : 7), `${who}：真的在同一個 framebuffer 上換過好幾次（${swaps}）`); assert.deepEqual([...new Set(r.rows.map(x => x.real))].sort(), [16, 24]);
+    for (const name of new Set(r.rows.map(x => x.name))) { const rows = at(name); if (rows.length === 4) assert.deepEqual(rows.slice(2).map(x => x.asks), [0, 0], `${who}・${name}：沒換過還在問`); }
+    if (phone) assert.equal(at('後製回來')[0].asks, 0, '後製開開關關、深度沒換：不問'); assert.equal(at('只換顏色')[0].asks, 0, '只換顏色那格（沉浸的分格每格都換）：不重問');
+    assert.equal(r.other, true, '問別的照樣給瀏覽器回答'); assert.deepEqual([r.renewed, r.glError], ['renewed', 0]);
+  }
+}
+test('C5. 深度幾位元記著、直接答：換掛、重配、景深開關、改大小、換環境之後每一格都和直接問的一樣，沒換過就不問', TIMEOUT, depthRules);
+test('C6. 變異：C5 的每條規則拿掉都要紅', { timeout: 600000 }, async t => {
+  for (const [name, from, to] of [
+    ['renderbuffer 換掛不重問', '(t, at, kind, b) => { depth = null; ', '(t, at, kind, b) => { '],
+    ['貼圖換掛不重問', 'if (at !== gl.COLOR_ATTACHMENT0) depth = null; ', ''],
+    ['重配格式不重問', '(t, format, w, h) => { depth = null; ', '(t, format, w, h) => { '],
+    ['不看是哪一個 framebuffer', 'if (!depth || depth.fb !== s.fb)', 'if (!depth)'],
+    ['每格都問', 'if (!depth || depth.fb !== s.fb)', 'if (true)'],
+    ['換顏色也重問', 'if (at !== gl.COLOR_ATTACHMENT0) depth = null;', 'depth = null;'],
+    ['問別的也回答深度', 'if (t !== gl.FRAMEBUFFER || at !== gl.DEPTH_ATTACHMENT || what !== gl.FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE) return low.getFramebufferAttachmentParameter(t, at, what); ', ''],
+  ]) await t.test(name, async () => {
+    assert.equal(readFileSync(join(DASH, 'odin-gfx.mjs'), 'utf8').split(from).length, 2, `變異錨點：${from}`); mutated = '/odin-gfx.mjs'; mutate = source => source.replace(from, () => to);
+    try { await assert.rejects(depthRules(), error => error.code === 'ERR_ASSERTION'); } finally { mutate = null; mutated = '/odin-rbl-post-lazy.mjs'; }
+  });
 });
