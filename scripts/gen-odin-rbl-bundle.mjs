@@ -229,11 +229,11 @@ export const ACTOR_VIEW_SWAPS = Object.freeze([
 export const actorViewFill = code => `import { away as g8lAway, bare as g8lBare, first as g8lFirst } from '../../../../odin-actor-view.mjs';\n${swapped('Renderer/Entity/EntityRender.js', ACTOR_VIEW_SWAPS, code)}`;
 export const actorView = swapPlugin('g8l-actor-view', 'Renderer/Entity/EntityRender.js', actorViewFill);
 // 看得到的人每格少配物件（g211-fps-actors；照上游 roBrowserLegacy #1649 的做法，GPL-3）：renderElement 每個部位每格都問八次狀態光、配一個暫時函式和一個選項物件去叫 renderSecondBody，
-//   沒有光暈也沒有殘影時它一進去就返回。getOpt3 只看 virtue，所以 virtue 是 0、特效也沒開光暈殘影的，整段不進；有的照原文走。附掛圖那一步沒有東西時也不再配函式。
+//   沒有光暈也沒有殘影時它一進去就返回。getOpt3 只看 virtue，所以它是 0、特效也沒開光暈殘影的，整段不進（讀本體 _virtue：virtue 是每隻自己帶一份的存取器，iPhone Safari 的引擎讀一次很慢）；有的照原文走。附掛圖那一步沒有東西時也不再配函式。
 //   白工第 15 條：EntityManager.render 每格叫兩次，第二次只畫特效類的實體（MapRenderer.js:404）；一個都沒有就不綁程式、不送矩陣與霧、不開關批次。排序照舊每叫一次數一次，先後不變。
 export const ACTOR_LEAN_SWAPS = Object.freeze({
   'Renderer/Entity/EntityRender.js': [
-    [/\t\t\/\/ Check if special body effect and enable the correct blend mode\n/, '\t\tif (entity.virtue || entity._enableHalo || entity._enableTrail || entity._fastMoveTrail) {\n'],
+    [/\t\t\/\/ Check if special body effect and enable the correct blend mode\n/, '\t\tif (entity._virtue || entity._enableHalo || entity._enableTrail || entity._fastMoveTrail) {\n'],
     [/\t\t\trenderSecondary\(\);\n\t\t\}\n/, '\t\t\trenderSecondary();\n\t\t}\n\t\t}\n'],
   ],
   'Renderer/Entity/EntityAttachments.js': [[/if \(!this\.list\.some\(/, 'if (!this.list.length || !this.list.some(']],
@@ -259,6 +259,39 @@ export const ACTOR_SAME_SWAPS = Object.freeze({
 });
 export const actorSameFill = (file, code) => (file.endsWith('EntityRender.js') ? "import { missing as g8lMissing, note as g8lNote, part as g8lPart, same as g8lSame, seat as g8lSeat } from '../../../../odin-actor-same.mjs';\n" : '') + swapped(file, ACTOR_SAME_SWAPS[file], code);
 export const actorSame = { name: 'g8l-actor-same', transform(code, id) { const file = Object.keys(ACTOR_SAME_SWAPS).find(f => id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${f}`)); return file ? actorSameFill(file, code) : null; } };
+// 動作圖沒換就沿用、亮度與環境色隔幾格問（g211-fps-actors；使用者 12/24 第一原則）：做法與原廠對照在 odin-actor-still.mjs。沒裝就是原廠。
+export const ACTOR_STILL_SWAPS = Object.freeze({
+  'Renderer/Entity/EntityRender.js': [
+    [/SpriteRenderer\.shadow = Ground\.getShadowFactor\(this\.position\[0\], this\.position\[1\]\);/, 'SpriteRenderer.shadow = g8lShade(this, Ground);'],
+    [/\t\tdelay = animation\.speed;\n\t\}\n/, '\t\tdelay = animation.speed;\n\t}\n\tg8lPace(delay);\n'],
+    [/(\t\t\t\tSpriteRenderer\.ignoreDepthMinCap = true;\n\t\t\t\tSpriteRenderer\.zIndex = 150;\n)(\t\t\t\tSpriteRenderer\.runWithDepth\(true, true, false, function \(\) \{\n\t\t\t\t\trenderElement\(self, self\.files\.body, 'body', _position, true\);\n\t\t\t\t\}\);\n)/, '$1\t\t\t\tif (!g8lAgain(self, true)) {\n$2\t\t\t\t\tg8lKeep(self);\n\t\t\t\t}\n'],
+    [/(\t\t\t\tSpriteRenderer\.runWithDepth\(true, false, false, function \(\) \{\n\t\t\t\t\trenderElement\(self, self\.files\.body, 'body', _position, true\);\n\t\t\t\t\}\);\n)/, '\t\t\t\tif (!g8lAgain(self, false)) {\n$1\t\t\t\t\tg8lKeep(self);\n\t\t\t\t}\n'],
+  ],
+  'Renderer/SpriteRenderer.js': [[/\tstatic render = null;\n/, `\tstatic render = null;
+
+	// 照抄上次寫進批次的那幾筆，只換這一格的位置、先後、遠近、亮度（rows：一筆 24 個數，SpriteBatch.js FLOATS）
+	static g8lAgain(rows, depthMask) {
+		for (let i = 0; i < rows.length; i += 24) {
+			_blendOne = false;
+			const data = SpriteBatch.record(SpriteBatch.MAIN, null, null, 1, 1, false, true, depthMask, false);
+			const o = SpriteBatch.offset;
+			for (let k = 4; k < 23; ++k) {
+				data[o + k] = rows[i + k];
+			}
+			data[o] = this.position[0];
+			data[o + 1] = this.position[1];
+			data[o + 2] = this.position[2];
+			data[o + 3] = this.zIndex++;
+			data[o + 17] = this.depth;
+			data[o + 18] = this.shadow;
+		}
+	}
+`]],
+  'Renderer/SpriteBatch.js': [[/\tstatic enabled = true;\n/, '\tstatic enabled = true;\n\n\t// 本體那一條佇列（odin-actor-still.mjs 抄剛寫進去的那幾筆）\n\tstatic get g8lMain() {\n\t\treturn _queues[QUEUE_MAIN];\n\t}\n']],
+});
+const swappedMore = (file, swaps, code) => { for (const [anchor] of swaps) if (code.match(new RegExp(anchor.source, 'g'))?.length !== 1) throw new Error(`${file}: anchor moved ${anchor}`); return swaps.reduce((c, [a, b]) => c.replace(a, b), code); }; // 同 swapped，換上去的字可以用 $1、$2 留住原文
+export const actorStillFill = (file, code) => (file.endsWith('EntityRender.js') ? "import { again as g8lAgain, keep as g8lKeep, pace as g8lPace, shade as g8lShade } from '../../../../odin-actor-still.mjs';\n" : '') + swappedMore(file, ACTOR_STILL_SWAPS[file], code);
+export const actorStill = { name: 'g8l-actor-still', transform(code, id) { const file = Object.keys(ACTOR_STILL_SWAPS).find(f => id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${f}`)); return file ? actorStillFill(file, code) : null; } };
 // G8L-211 每格白工第 16 條（g211-fps-actors；照上游 b40696b EntityLife.js:58-79 等五檔的做法，GPL-3）：每個人、怪、掉落物一出生就建五張 2D 畫布（血條、名字、詠唱條、公會徽章、對話框），
 //   大多數一輩子用不到。改成第一次用到才建；沒建過的，移除與剔除（EntityManager.js setCulled）都不碰，不然一碰又全建出來。
 const LAZY_CANVAS = /\t\tthis\.canvas = document\.createElement\('canvas'\);\n(\t\tthis\.canvas\.className = '[\w-]+';\n)\t\tthis\.ctx = this\.canvas\.getContext\('2d'\);\n((?:\t\tthis\.canvas\.[\w.]+ = [^\n]+;\n)+)/g;
@@ -328,7 +361,7 @@ const preloadOf = (source, dir) => {
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, damageNumber, numberQueue, idleClean, workerPair, actorView, actorLean, actorSame, lazyCanvas],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, damageNumber, numberQueue, idleClean, workerPair, actorView, actorLean, actorSame, actorStill, lazyCanvas],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)

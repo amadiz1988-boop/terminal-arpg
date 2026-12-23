@@ -10,7 +10,7 @@ const UNIT = Object.freeze({ width: 1, height: 1, originalWidth: 1, originalHeig
 const FILES = ['body', 'shield', 'robe', 'weapon', 'weapon_effect', 'weapon_trail', 'head', 'accessory', 'accessory2', 'accessory3'], GEAR = ['shield', 'robe', 'weapon', 'accessory', 'accessory2', 'accessory3'];
 let L = null, on = true, view = null, owner = null, late = false; // view：正在畫哪個小視窗（null＝主畫面）；owner：這一輪的合成圖記在誰名下；late：這一輪有檔還沒到
 const parts = [], box = [0, 0, 0, 0], looks = new WeakMap(), seats = new WeakMap(); // parts、box：這一輪抓到的部位、各層的外框；looks：owner → 上次的樣子；seats：人 → 小視窗 → owner
-const glowing = e => Boolean(e.virtue || e._enableHalo || e._enableTrail || e._fastMoveTrail || e.remove_tick) || e._castGlow > 0 || e._splitImageAge >= 0;
+const glowing = e => Boolean(e._virtue || e._enableHalo || e._enableTrail || e._fastMoveTrail || e.remove_tick) || e._castGlow > 0 || e._splitImageAge >= 0;
 
 export function seat(e) {
   if (view === null) return e;

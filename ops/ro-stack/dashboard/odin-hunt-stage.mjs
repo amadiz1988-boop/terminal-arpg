@@ -48,6 +48,8 @@ import Mouse from './vendor/rbl/__stubs__/Controls/MouseEventHandler.js';
 import { ACTOR_SHADOW, pickCast } from './odin-actor-shadow.mjs';
 import { installActorView } from './odin-actor-view.mjs';
 import { installActorSame } from './odin-actor-same.mjs';
+import { installActorStill } from './odin-actor-still.mjs';
+import Damage from './vendor/rbl/Renderer/Effects/Damage.js';
 import { LOOK } from './odin-look.mjs';
 import { createDrone, DRONE, bounds, pillarAt, farClip, forward, boxesOf, boxIndex, createGyro, GYRO } from './odin-drone.mjs';
 import { createAutoPilot, decodeTable, noteOpen, readOpen, tableUrl, TABLE_ROOT } from './odin-drone-auto.mjs';
@@ -335,6 +337,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   // 人形影子這一刻最長伸身高的幾倍：沒有燈時大家背的都是同一個太陽（月亮），照它的仰角；有燈時每個人背的不一樣，用上限。平衡器收掉、省電、關著就沒有
   function casting() { const l = light(), lamps = l?.lamps.length; if (!l?.on || !((balance?.amount('shadow') ?? 1) > 0)) return null; const c = lamps ? null : pickCast([0, 0, 0], { dir: l.sun, power: 1 }, []); return { reach: lamps ? ACTOR_SHADOW.reach : c ? Math.hypot(c.dx, c.dz) : 0, most: ACTOR_SHADOW.most }; }
   const actors = installActorView({ EntityManager, Entity, EntityComposer, SpriteRenderer, SpriteBatch, Client, Camera, Session, shadow: casting, picking: () => !Number.isNaN(Mouse.screen.x) || !light() });
+  installActorStill({ Entity, Camera, Session, Client, SpriteBatch, SpriteRenderer, Damage }); // 動作圖沒換就沿用、亮度與環境色隔幾格問
   const alike = installActorSame({ EntityComposer, SpriteRenderer, Camera }); // 玩家的圖層沒變就不重抓；小視窗各記自己的合成圖（以前和主畫面共用一張，開著時每格互相蓋掉重拼）
   // 多跑的那一次：跳過 §8.4 表列的副作用（暫時換成空函式，畫完還原；和包 Sky.render、Damage.render 同一種做法，不改 vendor）。
   const SKIPS = [[Effects, 'spam'], [Sounds, 'render'], [OccluderFade, 'beginFrame'], [OccluderFade, 'renderQuery'], [MemoryManager, 'clean'], [PostProcess, 'prepare'], [PostProcess, 'render']]; // renderQuery：遮擋查詢只問主畫面的機位

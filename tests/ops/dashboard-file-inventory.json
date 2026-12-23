@@ -808,6 +808,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-actor-still.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-number-queue.mjs",
     "kind": "前端需要"
   },

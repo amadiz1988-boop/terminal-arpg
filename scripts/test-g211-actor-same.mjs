@@ -38,6 +38,8 @@ async function world({ same = null, code = NEW, files, late = () => false }) {
   const live = new Map(), gl = new Proxy({ createTexture() { const t = {}; live.set(t, ''); return t; }, deleteTexture(t) { live.delete(t); }, bindTexture(_, t) { gl.bound = t; }, texImage2D(...a) { W.composed++; const c = a[5]; live.set(gl.bound, `${c.width}x${c.height}|${c.ops.join('|')}`); } }, { get: (o, k) => (k in o ? o[k] : typeof k === 'string' && k === k.toUpperCase() ? k : () => {}) });
   const S = { gl, is2D: false, position: new Float32Array(3), offset: new Float32Array(2), size: new Float32Array(2), color: new Float32Array(4), image: { palette: null, size: [0, 0] }, angle: 0, xSize: 5, ySize: 5, runWithDepth(a, b, c, f) { f(); }, renderCanvas: () => false, render() { W.draws.push([live.get(S.image.texture), ...S.position, ...S.offset, ...S.size, S.xSize, S.ySize, S.angle, ...S.color].join('／')); } };
   class Entity {
+    get virtue() { return this._virtue; } // 同真的：存取器讀本體（EntityState.js:597）
+    set virtue(v) { this._virtue = v; }
     constructor(o) {
       Object.assign(this, { position: Float32Array.from(o.at), direction: o.dir, headDir: 0, action: 0, _job: 1, job: 1, objecttype: 0, xSize: 5, ySize: 5, depth: 0, virtue: 0, remove_tick: 0, remove_delay: 500, _castGlow: 0, _splitImageAge: -1, shield: 1, robe: 1, weapon: 1, accessory: 1, accessory2: 2, accessory3: 3, ACTION, effectColor: Float32Array.of(1, 1, 1, 1), walk: { dist: 0, speed: 150 }, boundingRect: {} });
       this.files = { shadow: { spr: null, act: null, size: 1 } }; for (const p of PARTS) this.files[p] = { spr: `${p}${o.wear}.spr`, act: `${p}${o.wear}.act`, pal: p === 'body' ? `dye${o.wear}.pal` : null, size: 1 };
