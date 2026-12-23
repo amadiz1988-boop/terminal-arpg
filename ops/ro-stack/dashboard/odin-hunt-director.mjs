@@ -132,7 +132,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
   let buried = null, off = 0, cutAt = -1e9, ringAt = null, rush = false, nextTry = 0, lostSince = null, heroAt = null; // buried：主角從什麼時候開始被怪蓋住；off：寫出去的朝向離想要的還差幾度；cutAt：上一次切；ringAt：上一段洞穴俯瞰從哪個方位起；rush：主角正要走出畫面，鏡頭馬上跟；nextTry：滑不過去、先留著時下一次再試的時間；heroAt：上一幀主角在哪（瞬移判斷）
   const sour = {}, shut = []; // 剛被地物擋過的機（rig → 到什麼時候先別回去）、方向（最近 12 個 [從主角看鏡頭的方向, 那時主角在哪, 到什麼時候]：柱子不會動，主角沒走開之前，同一個方向不管多遠都擋著）
   const cuts = [], ledger = [], seenAt = {}, firstBlow = new Map(), ttk = new Map();
-  const counts = { cuts: 0, forced: 0, shots: {}, rigs: {}, rejected: {}, glides: 0, glideNo: {}, reframes: 0, departSkip: 0, bigs: 0, pipOn: 0, pipOff: 0, pipMoves: 0, variants: [], comicAsk: [], pitches: [] }; // pitches：仰角環繞最近 8 次實際用的仰角
+  const counts = { cuts: 0, forced: 0, shots: {}, rigs: {}, rejected: {}, glides: 0, glideNo: {}, reframes: 0, departSkip: 0, bigs: 0, pipOn: 0, pipOff: 0, pipMoves: 0, variants: [], comicAsk: [], pitches: [], lands: [] }; // pitches：仰角環繞最近 8 次實際用的仰角；lands：最近 8 次降落 [離航線終點還差幾格, 多等了幾秒]
   const optic = { fov: 15, dof: DEEP, damage: 1, eye: null }, rail = createRail();
 
   const pos = id => { const p = (id === 'hero' ? hero() : entity(id))?.position; return p ? [p[0], p[1], p[2]] : null; };
@@ -563,8 +563,8 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     if (moved >= flowCap(was.eye[2] - ground(was.eye[0], was.eye[1]), was, m) * FLIGHT.nearCap) d.nearMs += dt; else d.nearMs = 0;
     if (turned >= HUNT.turnDps * FLIGHT.nearCap) d.turnMs += dt; else d.turnMs = 0;
     if (d.nearMs >= FLIGHT.nearCapMs - 800 || d.turnMs >= FLIGHT.nearCapMs - 800) { d.coolMs = 1000; d.nearMs = 0; d.turnMs = 0; } else d.coolMs = Math.max(0, d.coolMs - dt);
-    const behind = last && d.u < tr.end + 4 && Math.hypot(...view.eye.map((x, i) => x - last.eye[i])) > 4; // 落點還差 4 格以上（一路貼著樹、滑軌被近物上限拖住）：最多再等 4 秒讓它飛到，不在半路就算降落
-    if (d.u >= tr.end - 1e-3 && !behind) { endDepart(now, 'land'); return null; }
+    const gap = last ? Math.hypot(...view.eye.map((x, i) => x - last.eye[i])) : 0, behind = d.u < tr.end + 4 && gap > 4; // 落點還差 4 格以上（一路貼著樹、滑軌被近物上限拖住）：最多再等 4 秒讓它飛到，不在半路就算降落
+    if (d.u >= tr.end - 1e-3 && !behind) { counts.lands.push([+gap.toFixed(1), +(d.u - tr.end).toFixed(1)]); if (counts.lands.length > 8) counts.lands.shift(); endDepart(now, 'land'); return null; }
     // 高空（比主角高 12 格以上）的每一幀：畫面四角不出圖（地圖最外圈內縮 20 格，這裡用排航線時的 30 格，多的留給滑軌的前後，所以起飛時高 6 格就開始壓、下降時留到 11 格；外面是城牆與黑底）——排航線時關鍵點已經壓過，這裡管關鍵點之間與主角走遠之後。
     const [mw, mh] = size(), inMap = (x, y) => x >= FLIGHT.fit && y >= FLIGHT.fit && x <= mw - FLIGHT.fit && y <= mh - FLIGHT.fit;
     const fit = v => { if (v.eye[2] - h[2] < (v.seg === 'X1' ? 6 : 11)) return v; const [yaw, dip] = bearing(v); return { ...v, aim: fitAim(v.eye, yaw, dip, v.fov + 6, aspect(), inMap, h[2], 0.5, cave() ? null : (x, y) => x >= 0 && y >= 0 && x <= mw && y <= mh) }; };
