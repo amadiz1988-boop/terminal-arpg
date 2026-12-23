@@ -158,23 +158,23 @@ function counts(p, e, f) {
 }
 function nearRules(m, t = townOf(m)) {
   assert.ok(RADIUS > 0 && RADIUS <= m.CHUNK.near, `原廠半徑 ${RADIUS} 要在餘量裡`);
-  const k = t.kinds[1], b = k.pos, C = m.createChunks(k.cut); let hits = 0, few = 0, straight = 0;
+  const k = t.kinds[1], b = k.pos, C = m.createChunks(k.cut); let hits = 0, few = 0, straight = 0, none = 0;
   for (let i = 0; i < 90; i++) {
-    const r = rng(i + 77), x = 40 + r() * 34, z = 40 + r() * 34, focus = [x, hill(x, z) - 1.3, z], c = camera(glMatrix, { at: focus, yaw: i % 9 ? r() * 360 : 90 * (i % 4), pitch: i % 9 ? 170 + r() * 70 : 180, dist: 4 + r() * 58, fov: 40 }), eye = [0, 1, 2].map(j => -(c.view[j * 4] * c.view[12] + c.view[j * 4 + 1] * c.view[13] + c.view[j * 4 + 2] * c.view[14])); if (!(i % 9)) straight++;
+    const r = rng(i + 77), open = i % 3 === 1, x = open ? 4 + r() * (W - 8) : 40 + r() * 34, z = open ? 4 + r() * (H - 8) : 40 + r() * 34, focus = [x, hill(x, z) - 1.3, z], c = camera(glMatrix, { at: focus, yaw: i % 9 ? r() * 360 : 90 * (i % 4), pitch: open ? 182 + r() * 12 : i % 9 ? 170 + r() * 70 : 180, dist: open ? 4 + r() * 4 : 4 + r() * 58, fov: 40 }), eye = [0, 1, 2].map(j => -(c.view[j * 4] * c.view[12] + c.view[j * 4 + 1] * c.view[13] + c.view[j * 4 + 2] * c.view[14])); if (!(i % 9)) straight++;
     const gl = fakeGl(); C.draw(gl, C.near(gl, c.view, focus), j => own[j]); const got = new Set(gl.draws.flatMap(d => Array.from({ length: d.length / 3 }, (_, q) => `${d[q * 3]},${d[q * 3 + 1]},${d[q * 3 + 2]}`)));
     for (let v = 0; v < k.index.length; v += 3) { const P = [0, 1, 2].map(j => [b[(v + j) * 9], b[(v + j) * 9 + 1], b[(v + j) * 9 + 2]]); let hit = false; if ([0, 1, 2].some(j => Math.min(P[0][j], P[1][j], P[2][j]) > Math.max(eye[j], focus[j]) + 1 || Math.max(P[0][j], P[1][j], P[2][j]) < Math.min(eye[j], focus[j]) - 1)) continue; for (let u = 0; u <= 8 && !hit; u++) for (let w = 0; w <= 8 - u && !hit; w++) hit = counts(P[0].map((q, j) => (q * (8 - u - w) + P[1][j] * u + P[2][j] * w) / 8), eye, focus); if (hit) { hits++; assert.ok(got.has(`${k.index[v]},${k.index[v + 1]},${k.index[v + 2]}`), `第 ${i} 個鏡頭：擋在前面的三角形沒送去問`); } }
     if (gl.draws.reduce((a, d) => a + d.length, 0) < k.index.length / 10) few++;
-    const ups = gl.ups; C.near(gl, c.view, focus); assert.equal(gl.ups, ups, '同一條線再問一次：不重送');
+    const ups = gl.ups; if (!C.near(gl, c.view, focus).batches.length) none++; assert.equal(gl.ups, ups, '同一條線再問一次：不重送');
   }
-  // 線剛好和某一軸平行：這一軸只看在不在外框（放大一格）裡
-  for (const [axis, off, hit] of [0, 1, 2].flatMap(a => [[a, 0.5, true], [a, 1.9, true], [a, 2.1, false], [a, -0.9, true], [a, -1.1, false]])) {
+  // 線剛好和某一軸平行：這一軸只看在不在外框（放大一個半徑）裡
+  const wide = m.CHUNK.near; for (const [axis, off, hit] of [0, 1, 2].flatMap(a => [[a, 0.5, true], [a, 1 + wide - 0.05, true], [a, 1 + wide + 0.05, false], [a, 0.05 - wide, true], [a, -wide - 0.05, false]])) {
     const eye = [off, off, off], view = mat4.create(); eye[axis] = -6; const focus = [...eye]; focus[axis] = 6; mat4.identity(view); mat4.translate(view, view, eye.map(v => -v)); const gl = fakeGl(); assert.equal(m.createChunks({ rel: null, runs: Uint32Array.of(0, 0, 3, 0), box: Float32Array.of(0, 0, 0, 1, 1, 1), ends: Uint32Array.of(1) }).near(gl, view, focus).batches.length, Number(hit), `第 ${axis} 軸 ${off}`);
-    focus[axis] = -2.5; assert.equal(m.createChunks({ rel: null, runs: Uint32Array.of(0, 0, 3, 0), box: Float32Array.of(0, 0, 0, 1, 1, 1), ends: Uint32Array.of(1) }).near(gl, view, focus).batches.length, 0, '主角後面的不算');
+    focus[axis] = -wide - 0.05; assert.equal(m.createChunks({ rel: null, runs: Uint32Array.of(0, 0, 3, 0), box: Float32Array.of(0, 0, 0, 1, 1, 1), ends: Uint32Array.of(1) }).near(gl, view, focus).batches.length, 0, '主角後面的不算');
   }
   // 這次問到的塊數和上次一樣多、但不是同一塊：要換過去
   const pair = m.createChunks({ rel: null, runs: Uint32Array.of(0, 0, 3, 0, 6, 0), box: Float32Array.of(0, 0, 0, 1, 1, 1, 50, 0, 0, 51, 1, 1), ends: Uint32Array.of(2) }), g3 = fakeGl(), ask = x => { const view = mat4.create(); mat4.identity(view); mat4.translate(view, view, [-x, 6, -0.5]); return pair.near(g3, view, [x, 6, 0.5]); };
   assert.deepEqual([...ask(0.5).ids], [0]); assert.deepEqual([...ask(50.5).ids], [1]); assert.deepEqual([...ask(50.5).buffer.data.subarray(0, 3)], [3, 4, 5], '換一塊就重送'); assert.equal(g3.ups, 2);
-  assert.ok(hits > 40 && straight >= 10 && few > 60, `樣本有擋到的（${hits}）、多半只送一成以下（${few}／90）`);
+  assert.ok(hits > 40 && straight >= 10 && few > 60, `樣本有擋到的（${hits}）、多半只送一成以下（${few}／90）`); assert.ok(none >= 5, `有 ${none} 個鏡頭旁邊一個模型都沒有：不用問顯示卡`);
 }
 
 // ---- 6. 會動的模型：真的 AnimatedModels.js（打包替換過）收模型、照時間跑，每個點隨時都在外框裡
@@ -288,7 +288,8 @@ const MUTANTS = [
   ['一樣也重送', 'chunks', '    if (same) return;\n', '', '遮擋詢問'],
   ['段數一樣就當一樣', 'chunks', 'for (let i = 0; same && i < n; i++) same = s.ids[i] === seen[i];', '', '遮擋詢問'],
   ['離圖沒還', 'chunks', 'if (s.buffer) gl.deleteBuffer(s.buffer);', '', '鏡頭會動'],
-  ['詢問半徑太小', 'chunks', 'near: 1,', 'near: 0.3,', '遮擋詢問'],
+  ['膠囊半徑改小', 'chunks', 'near: 0.71,', 'near: 0.65,', '遮擋詢問'],
+  ['外框漏一個', 'chunks', '        if (a <= b) seen[n++] = i;', '        if (a <= b && i % 9) seen[n++] = i;', '遮擋詢問'],
   ['詢問不留半徑', 'chunks', 'const r = CHUNK.near,', 'const r = 0,', '遮擋詢問'],
   ['詢問漏掉平行的', 'chunks', 'if (from > 0 || to < 0) b = -1; continue;', 'b = -1; continue;', '遮擋詢問'],
   ['詢問只看一半', 'chunks', 'let a = 0, b = 1; // 線段', 'let a = 0, b = 0.5; // 線段', '遮擋詢問'],

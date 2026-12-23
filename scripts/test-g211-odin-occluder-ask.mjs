@@ -1,5 +1,6 @@
 // FPS-4 a：遮擋少問（odin-occluder-ask.mjs）。原廠的真檔 Renderer/Map/OccluderFade.js（只把它載入的相機、設定、畫精靈換成假的），步進時鐘、假顯示卡（問了幾格之後才有答案）。
 // 期望值：工作單 FPS-4 a（沒動 2 秒一次、有動約每秒 8～10 次、隔 3 格才看答案、淡化最多晚 0.12 秒、問的那格不要兩份一起重）；iPhone 以前每格都問、下一格就有答案（真機 12/23：每格房子樹木 220 筆＝畫兩遍）；淡入 150／淡出 300 毫秒是原廠 OccluderFade.js:63-64。
+// 兩段式（FPS-8）：near＝視線旁邊有沒有模型（真的那支由 test-g211-map-chunks.mjs 守「不漏」）；這裡守：沒有就一次都不送顯示卡，而且每一格的淡化和「照問」時一模一樣。
 // 「停下來的最後一點點」「旗子掃過」兩條是 12/23 真頁面同格對照抓到的（普隆德拉：停下來晚 44 格才還原、旗子掃過一格就淡掉 2 秒）。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -17,20 +18,20 @@ async function vendor() { // 每次一份新的（它的狀態在模組裡）
 const load = async (mutate = t => t) => (await import(asUrl(mutate(code('odin-occluder-ask.mjs')), `ask${++copies}`))).installOccluderAsk;
 
 // 一段：每格照原廠的順序 beginFrame → 靜態模型 renderQuery → 會動的模型 renderQuery（MapRenderer.js:376-378）。eye(t)、hero(t)＝那一刻在哪；blocked(t, 第幾份)＝那一刻問會問到什麼（0 靜態、1 會動的）；lag＝問了幾格之後才有答案
-async function play({ ask, held = null, ms = 10000, fps = 60, eye = () => [0, -40, 40], hero = () => [0, 0, 0], blocked = () => false, lag = 2, animated = false, loading = () => false, waits = false, at = {}, start = 1e6 }) {
-  const { OccluderFade, Camera } = await vendor(), reads = [], draws = [], log = []; let frame = 0, t = 0, open = null, asking = 0;
+async function play({ ask, held = null, ms = 10000, fps = 60, eye = () => [0, -40, 40], hero = () => [0, 0, 0], blocked = () => false, lag = 2, animated = false, loading = () => false, waits = false, at = {}, start = 1e6, near = null }) {
+  const { OccluderFade, Camera } = await vendor(), reads = [], draws = [], log = [], made = new Set(), asks = []; let frame = 0, t = 0, open = null, asking = 0;
   const handle = ask?.({ OccluderFade, Camera, loading: () => loading(t), waits });
-  const gl = { QUERY_RESULT: 'result', QUERY_RESULT_AVAILABLE: 'ready', ANY_SAMPLES_PASSED_CONSERVATIVE: 'any', createQuery: () => ({}), deleteQuery() {}, colorMask() {}, uniform1i() {}, uniform1f() {}, uniform3fv() {},
-    beginQuery: (_, q) => { open = q; }, endQuery: () => { open.frame = frame; open.hit = blocked(t, asking); open = null; },
+  const gl = { QUERY_RESULT: 'result', QUERY_RESULT_AVAILABLE: 'ready', ANY_SAMPLES_PASSED_CONSERVATIVE: 'any', createQuery: () => { const q = {}; made.add(q); return q; }, deleteQuery() {}, colorMask() {}, uniform1i() {}, uniform1f() {}, uniform3fv() {},
+    beginQuery: (_, q) => { assert.ok(made.has(q), '問的那一題要是顯示卡自己開的'); asks.push(t); open = q; }, endQuery: () => { open.frame = frame; open.hit = blocked(t, asking); open = null; },
     getQueryParameter(q, what) { reads.push(t); const ready = frame - q.frame >= lag; if (what === 'ready') return ready; if (waits && !ready) this.stalls = (this.stalls ?? 0) + 1; return waits || ready ? q.hit : false; } }; // Chrome：還沒好就回 false；WebKit：等到好
   for (; t <= ms; t = Math.round(++frame * 1000 / fps)) {
     at[Math.round(t / (1000 / fps))]?.(OccluderFade, gl);
     const e = eye(t), h = hero(t); Camera.focus = h; if (held) handle.hold(t >= held[0] && t < held[1]);
     OccluderFade.beginFrame(gl, Float32Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -e[0], -e[1], -e[2], 1), start + t);
-    for (const slot of animated ? [0, 1] : [0]) { asking = slot; OccluderFade.renderQuery(gl, {}, () => draws.push([t, slot]), slot); }
+    for (const slot of animated ? [0, 1] : [0]) { asking = slot; OccluderFade.renderQuery(gl, {}, () => draws.push([t, slot]), slot, near ? () => near(t, slot) : undefined); }
     log.push([t, OccluderFade.getStrength()]);
   }
-  return { reads, draws, log, stalls: gl.stalls ?? 0, fade: OccluderFade.getStrength() };
+  return { reads, draws, log, asks: asks.length, stalls: gl.stalls ?? 0, fade: OccluderFade.getStrength() };
 }
 const walk = t => [t / 150, 0, 0], follow = t => [t / 150, -40, 40]; // 走路 150 毫秒一格，鏡頭跟著
 const since = (log, from, ok) => log.find(([t, s]) => t >= from && ok(s))?.[0] - from; // from 之後多久才變成那樣
@@ -90,6 +91,14 @@ const CHECKS = {
     assert.deepEqual([at(now.draws.map(d => d[0])), at(now.reads)], [0, 0]); assert.ok(now.log.filter(([t]) => t > from && t < 6000).every(([, s]) => s === 1), '答案沒變'); assert.ok(since(now.log, 6000, s => s < 1) <= 240, '放開後照常');
     }
   },
+  '兩段式：視線旁邊沒有模型就不送顯示卡，每一格的淡化和照問時完全一樣': async ask => {
+    for (const waits of [true, false]) for (let k = 0; k < 8; k++) { // 走過一排樹：旁邊有樹的時候多，真的擋到的時候少；第一次問就沒碰到、中間又碰到都有
+      const near = (t, slot) => (t + k * 170 + slot * 400) % 1900 > 900, o = { ms: 9000, lag: 2, waits, animated: true, eye: follow, hero: walk, blocked: (t, slot) => near(t, slot) && (t + k * 170) % 1900 > 1300 }, all = await play({ ...o, ask }), two = await play({ ...o, ask, near });
+      assert.deepEqual(two.log, all.log, '淡化每一格都一樣'); assert.ok(all.log.some(([, s]) => s === 1) && all.log.some(([, s]) => s === 0)); assert.equal(two.draws.length, two.asks); assert.ok(two.asks > 0 && two.asks < all.asks * 0.75, `送顯示卡 ${all.asks} → ${two.asks} 次`); assert.ok(two.reads.length < all.reads.length * 0.75, '沒送就不用讀');
+    }
+    const none = await play({ ask, eye: follow, hero: walk, near: () => false, blocked: () => true }); assert.deepEqual([none.asks, none.draws.length, none.reads.length, none.fade], [0, 0, 0, 0], '旁邊一直沒有：一次都不送、不讀');
+    const { OccluderFade } = await vendor(), box = globalThis[`__occ${copies}`]; ask({ OccluderFade, Camera: box.Camera, waits: false }); box.Graphics.occluderFade = 'off'; let sums = 0; const m = Float32Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1); for (let i = 0; i < 30; i++) { OccluderFade.beginFrame({}, m, 1000 + i * 17); OccluderFade.renderQuery({}, {}, () => {}, 0, () => { sums++; return true; }); } assert.equal(sums, 0, '淡化關著就不用算');
+  },
   '關掉淡化（空拍機、實測）：照原廠不問、強度 0；子畫面那一次不算一格': async ask => {
     const { OccluderFade } = await vendor(), G = globalThis[`__occ${copies}`].Graphics; ask({ OccluderFade, Camera: globalThis[`__occ${copies}`].Camera, waits: false }); G.occluderFade = 'off'; let asked = 0;
     const m = Float32Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1), gl = { uniform1i() {}, colorMask() {}, createQuery: () => ({}), beginQuery() { asked++; }, endQuery() {}, uniform3fv() {}, uniform1f() {}, getQueryParameter: () => true };
@@ -113,6 +122,8 @@ const MUTANTS = [
   ['兩份排在同一格', 'busy === frame || ', '', '會動的模型另外問'],
   ['載圖時問到的算數', 's.loose = loading();', 's.loose = false;', '貼圖還在載'],
   ['換圖不重問', 'slots = []; return free', 'return free', '貼圖還在載'],
+  ['旁邊沒有也照問', 'const clear = Boolean(near) && !near();', 'const clear = false;', '兩段式'], ['算過沒擋卻當成有擋', 'const hit = !s.clear &&', 'const hit = s.clear ||', '兩段式'], ['算過的答案收不到', 'if (what === 0 && s.clear) return true; ', '', '兩段式'],
+  ['拿假的題目去問顯示卡', 'createQuery: () => hush.gl.createQuery()', 'createQuery: () => ({})', '兩段式'], ['上次算過就一直當沒擋', 's.clear = clear;', 's.clear ||= clear;', '兩段式'], ['淡化關著也每格算', ' || !OccluderFade.isActive()) return;', ') return;', '兩段式'],
   ['凍住了照問', 'if (held || busy === frame', 'if (busy === frame', '實測比較時凍住'], ['凍住了照看答案', 'if (held || frame - s.frame', 'if (frame - s.frame', '實測比較時凍住'],
 ];
 for (const [name, from, to, hit, from2, to2] of MUTANTS) void test(`改壞也抓得到：${name}`, async () => {
