@@ -3,10 +3,19 @@
 //   （Loaders/World.js「skip quadtree (not used)」），整張地圖每格全送（Renderer/Map/Ground.js:136、Models.js:136-157、AnimatedModels.js drawModels、Water.js:165）。
 //   這裡照原版的做法：切塊、每塊一個外框、照鏡頭挑。和原版不同的兩點：外框自己從頂點算（檔裡的有些偏小，prt_fild08 有三角形高出 8.2 格，照用會缺角；
 //   樹會隨風擺是我們加的，原版外框沒留）；挑出來的編號接成一份再畫（手機一筆繪圖指令比多送幾個點貴，散成幾百筆反而慢）。
-// 三角形的先後完全照原本：半透明的葉子邊、疊在一起的面，誰先誰後會影響顏色，所以只略過、不重排。
+// 三角形的先後完全照原本：半透明的葉子邊、疊在一起的面，誰先誰後會影響顏色，所以只略過、不重排。頂點也不重排：gl_VertexID 一直是「合併後第幾個點」（樹葉擺動、窗戶發光的表照它查）。
+//
+// 介面（全專案的「切塊與看不看得到」只有這一套，別的東西要挑地圖也用它）：
+//   切好的表 cut＝{ rel, runs, box, ends }：第 i 段＝runs[i * 2]～runs[i * 2 + 2] 這些角（起訖），編號＝rel[角] ＋ runs[i * 2 + 1]；box[i * 6]～[i * 6 + 5]＝這一段的範圍 [最小 x, y, z, 最大 x, y, z]（世界座標，y 往下為正，
+//     樹擺到最遠、浪最高最低都在裡面）；ends[b]＝第 b 張貼圖到第幾段為止。背景執行緒切好放在 MAP_GROUND、MAP_MODELS 那包的 chunks（水面 waterChunks）。
+//   const c = createChunks(cut)；const s = c.pick(gl, view, proj)＝這個鏡頭看得到的：s.ids＝第幾段（由小到大）、s.buffer＝接好的 32 位元編號、s.batches＝[[第幾張貼圖, 從第幾個編號起, 幾個], …]。
+//     c.draw(gl, s, texture) 照著畫（頂點屬性、著色器自己先綁好）；c.free(gl) 離圖時還。view、proj 用畫的那兩個矩陣；正交投影（太陽看下來）也可以，用自己單獨一份、不放寬。
+//   地面的那一份在 Ground.g8lMesh＝{ chunks, vertices, stride }（頂點緩衝、每點幾個位元組；位置 3 個 float 在 0、法線在 12），沒有切塊資料是 null。
+import { codeTexture } from './odin-map-stacks.mjs';
+
 export const CHUNK = Object.freeze({
   model: 32, ground: 16, // 一塊幾格見方
-  tight: [1.05, 0.5], loose: [1.15, 2], // 挑的時候比鏡頭放寬幾倍、再多幾格，鏡頭還在這個範圍裡就不用重挑。平常貼緊；才剛挑過又要挑（鏡頭在動）就放寬、少挑幾次，停下來再換回貼緊的
+  tight: [1.05, 0.5, 0], loose: [1.1, 2, 0.08], exact: [1, 0, 0], // 挑的時候比鏡頭放寬：幾倍、多幾格、多轉多少（0.08＝左右上下各 4.5 度），鏡頭還在這個範圍裡就不用重挑。平常貼緊；才剛挑過又要挑（鏡頭在動）就放寬、少挑幾次，停下來再換回貼緊的
   near: 1, // 遮擋詢問：離「眼睛到主角」那條線幾格以內的才送（著色器只認 0.7 格，Renderer/Map/OccluderFade.js QUERY_RADIUS）
   wind: 1.5, // 樹擺動的餘量照多大的風算（現在最大：暴風 1 × 陣風 1.23，odin-gfx-sky.mjs）
 });
@@ -15,20 +24,21 @@ export const CHUNK = Object.freeze({
 // pos：逐角的頂點，每角 stride 個數、前三個是世界座標；index：每個角用第幾個點（null＝沒有編號，就是第幾個角）；ends：每張貼圖到第幾個角為止；face：幾個角一面；size：一塊幾格。
 // 照原本的順序走，連續落在同一塊的面併成一段。回傳：rel＝編號減掉那一段的底數（16 位元，比整份 32 位元編號小一半）、runs＝每段 [第一個角, 底數]（最後多一筆收尾）、box＝每段外框、ends＝每張貼圖到第幾段。
 export function cutMap(pos, stride, index, ends, face, size) {
-  const rel = index && new Uint16Array(index.length), runs = [], box = [], last = [];
-  let v = 0;
+  const runs = [], box = [], last = [];
+  let v = 0, big = false; // big：同一面的三個編號就差超過 16 位元（合併時用到很前面的點），那張圖整份用 32 位元
   for (const end of ends) {
     for (let key = NaN, lo = 0, hi = 0, o = 0; v < end; v += face) {
       const a = v * stride, c = a + 2 * stride, k = Math.floor((pos[a] + pos[c]) / 2 / size) + 4096 * Math.floor((pos[a + 2] + pos[c + 2]) / 2 / size);
       let l = index ? Infinity : 0, h = 0;
       if (index) for (let j = v; j < v + face; j++) { l = Math.min(l, index[j]); h = Math.max(h, index[j]); }
+      big ||= h - l > 65535;
       if (k !== key || Math.max(hi, h) - Math.min(lo, l) > 65535) { key = k; lo = l; hi = h; o = box.length; runs.push(v, 0); box.push(Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity); }
       runs[runs.length - 1] = lo = Math.min(lo, l); hi = Math.max(hi, h);
       for (let j = 0; j < face; j++) for (let i = 0; i < 3; i++) { const q = pos[a + j * stride + i]; if (q < box[o + i]) box[o + i] = q; if (q > box[o + 3 + i]) box[o + 3 + i] = q; }
     }
     last.push(runs.length / 2);
   }
-  runs.push(v, 0);
+  runs.push(v, 0); const rel = index && new (big ? Uint32Array : Uint16Array)(index.length);
   if (rel) for (let r = 0; r + 2 < runs.length; r += 2) for (let j = runs[r]; j < runs[r + 2]; j++) rel[j] = index[j] - runs[r + 1];
   return { rel, runs: Uint32Array.from(runs), box: Float32Array.from(box), ends: Uint32Array.from(last) };
 }
@@ -61,7 +71,7 @@ export function cutPosted(msg) {
   else if (msg?.type === 'MAP_GROUND') {
     if (d.index?.length) { d.chunks = cutMap(d.mesh, 12, d.index, [d.index.length], 6, CHUNK.ground); d.index = null; }
     if (d.waterVertCount) { d.waterChunks = cutMap(d.waterMesh, 5, null, [d.waterVertCount], 6, CHUNK.ground); const { box } = d.waterChunks; for (let o = 0; o < box.length; o += 6) { box[o + 1] -= wave; box[o + 4] += wave; } } // 浪：Water.vs 上下最多一個浪高
-  } else if (msg?.type === 'MAP_MODELS' && d.index?.length) { d.chunks = cutMap(d.buffer, 9, d.index, d.infos.map(i => i.vertOffset + i.vertCount), 3, CHUNK.model); swayBoxes(d.chunks.box, low); d.index = null; }
+  } else if (msg?.type === 'MAP_MODELS' && d.index?.length) { d.chunks = cutMap(d.buffer, 9, d.index, d.infos.map(i => i.vertOffset + i.vertCount), 3, CHUNK.model); swayBoxes(d.chunks.box, low); codeTexture(d.vertices, d.infos); d.index = null; }
 }
 
 // ---- 會動的模型（風車、旗子、會搖的樹）：Map/AnimatedModels.js 一張貼圖一筆，那種模型的每一個實例每格全送。這裡一節（node）一個實例算一段，
@@ -102,11 +112,11 @@ function look(m, p) {
   for (let i = 0; i < 3; i++) eye[i] = -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]);
   for (let c = 0; c < 4; c++) { const x = ((c & 1 ? 1 : -1) + p[8]) / p[0], y = ((c & 2 ? 1 : -1) + p[9]) / p[5]; for (let i = 0; i < 3; i++) corner[c * 3 + i] = m[i * 4] * x + m[i * 4 + 1] * y - m[i * 4 + 2]; }
 }
-// 放寬後的左右下上四個面（裡面為正）。不看遠近：遠處一律算看得到，眼睛後面的兩邊都會落在外面
-function widen(m, p, [wide, slack]) {
+// 放寬後的左右下上四個面（裡面為正），透視、正交都適用。不看遠近：遠處一律算看得到，透視時眼睛後面的兩邊都會落在外面
+function widen(m, p, [wide, slack, turn]) {
   for (let s = 0; s < 4; s++) {
-    const axis = s >> 1, sign = s & 1 ? -1 : 1, scale = sign * p[axis * 5], shift = sign * p[8 + axis] - wide;
-    for (let i = 0; i < 4; i++) side[s * 4 + i] = scale * m[i * 4 + axis] + shift * m[i * 4 + 2];
+    const axis = s >> 1, sign = s & 1 ? -1 : 1, k = wide + turn * p[axis * 5], [a, b, c, d] = [0, 4, 8, 12].map(i => k * p[i + 3] + sign * p[i + axis]);
+    for (let i = 0; i < 4; i++) side[s * 4 + i] = a * m[i * 4] + b * m[i * 4 + 1] + c * m[i * 4 + 2] + (i === 3 ? d : 0);
     side[s * 4 + 3] += slack * Math.hypot(side[s * 4], side[s * 4 + 1], side[s * 4 + 2]);
   }
 }
@@ -124,7 +134,7 @@ export function createChunks(cut) {
   if (!cut?.box?.length) return null;
   const { rel, runs, box, ends } = cut, count = box.length / 6;
   const slot = () => ({ buffer: null, side: new Float64Array(16).fill(NaN), used: 0, made: -Infinity, loose: false, ids: null, batches: [] }); // used、made：最近一次用、挑是第幾次；ids：挑中哪幾段；batches：[第幾張貼圖, 從第幾個編號起, 幾個]
-  const views = [slot(), slot()], sight = slot(); let clock = 0; // 兩份：主畫面一份、同一格裡的小窗或漫畫分格一份（各用自己的鏡頭）；sight：遮擋詢問
+  const views = [slot(), slot()], sight = slot(), sun = slot(); let clock = 0; // 兩份：主畫面一份、同一格裡的小窗或漫畫分格一份（各用自己的鏡頭）；sight：遮擋詢問；sun：正交投影（畫影子圖）
   function fill(gl, s, n) { // 把挑中的 n 段照原本的順序接起來送上去；和上次挑中的一樣就不用再送
     let same = s.ids?.length === n; for (let i = 0; same && i < n; i++) same = s.ids[i] === seen[i];
     if (same) return;
@@ -144,23 +154,28 @@ export function createChunks(cut) {
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, list, gl.DYNAMIC_DRAW, 0, size); // 整塊重給，不用 bufferSubData：還在畫的那份不能動，後者會逼手機中途收尾重來
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
   }
+  // 放寬後的範圍碰得到哪幾段：放進 seen，回幾段
+  function choose(view, proj, room) {
+    widen(view, proj, room); if (seen.length < count) seen = new Uint32Array(count);
+    const [a0, a1, a2, a3, b0, b1, b2, b3, c0, c1, c2, c3, d0, d1, d2, d3] = side, far = v => (v > 0 ? 3 : 0); // 每個面只看外框離它最裡面的那個角
+    const ax = far(a0), ay = 1 + far(a1), az = 2 + far(a2), bx = far(b0), by = 1 + far(b1), bz = 2 + far(b2), cx = far(c0), cy = 1 + far(c1), cz = 2 + far(c2), dx = far(d0), dy = 1 + far(d1), dz = 2 + far(d2);
+    let n = 0;
+    for (let i = 0, o = 0; i < count; i++, o += 6) {
+      if (a0 * box[o + ax] + a1 * box[o + ay] + a2 * box[o + az] + a3 < 0 || b0 * box[o + bx] + b1 * box[o + by] + b2 * box[o + bz] + b3 < 0) continue;
+      if (c0 * box[o + cx] + c1 * box[o + cy] + c2 * box[o + cz] + c3 < 0 || d0 * box[o + dx] + d1 * box[o + dy] + d2 * box[o + dz] + d3 < 0) continue;
+      seen[n++] = i;
+    }
+    return n;
+  }
   return {
     // 這個鏡頭看得到的：還在上次挑的範圍裡就沿用，不然換掉最久沒用的那一份
     pick(gl, view, proj) {
+      if (proj[15] === 1) { fill(gl, sun, choose(view, proj, CHUNK.exact)); return sun; } // 正交：每次照當下的範圍挑，不擠掉畫面用的那兩份
       look(view, proj); let s = holds(views[0].side) ? views[0] : holds(views[1].side) ? views[1] : null;
       clock++;
       if (!s || (s.loose && clock - s.made > 90)) {
-        s ??= views[0].used <= views[1].used ? views[0] : views[1]; s.loose = clock - s.made < 40; s.made = clock; widen(view, proj, s.loose ? CHUNK.loose : CHUNK.tight); s.side.set(side);
-        if (seen.length < count) seen = new Uint32Array(count);
-        const [a0, a1, a2, a3, b0, b1, b2, b3, c0, c1, c2, c3, d0, d1, d2, d3] = side, far = v => (v > 0 ? 3 : 0); // 每個面只看外框離它最裡面的那個角
-        const ax = far(a0), ay = 1 + far(a1), az = 2 + far(a2), bx = far(b0), by = 1 + far(b1), bz = 2 + far(b2), cx = far(c0), cy = 1 + far(c1), cz = 2 + far(c2), dx = far(d0), dy = 1 + far(d1), dz = 2 + far(d2);
-        let n = 0;
-        for (let i = 0, o = 0; i < count; i++, o += 6) {
-          if (a0 * box[o + ax] + a1 * box[o + ay] + a2 * box[o + az] + a3 < 0 || b0 * box[o + bx] + b1 * box[o + by] + b2 * box[o + bz] + b3 < 0) continue;
-          if (c0 * box[o + cx] + c1 * box[o + cy] + c2 * box[o + cz] + c3 < 0 || d0 * box[o + dx] + d1 * box[o + dy] + d2 * box[o + dz] + d3 < 0) continue;
-          seen[n++] = i;
-        }
-        fill(gl, s, n);
+        s ??= views[0].used <= views[1].used ? views[0] : views[1]; s.loose = clock - s.made < 40; s.made = clock;
+        fill(gl, s, choose(view, proj, s.loose ? CHUNK.loose : CHUNK.tight)); s.side.set(side);
       }
       s.used = clock; return s;
     },
@@ -181,16 +196,21 @@ export function createChunks(cut) {
       }
       fill(gl, sight, n); return sight;
     },
-    // 照挑好的畫。texture(第幾張貼圖)：那一張的貼圖，還沒載好回 null＝先不畫（同原廠載入中的畫法）；地面、水面只有一批、貼圖外面綁好了，不給
-    draw(gl, s, texture) {
+    // 照挑好的畫。texture(第幾張貼圖)：那一張的貼圖，還沒載好回 null＝先不畫（同原廠載入中的畫法）；地面、水面只有一批、貼圖外面綁好了，不給。
+    // stacks：疊好的貼圖（odin-map-stacks.mjs），連著的幾批併成一筆
+    draw(gl, s, texture, stacks) {
       if (!s.batches.length) return;
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, s.buffer);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, s.buffer); if (stacks) gl.bindTexture(gl.TEXTURE_2D, stacks.map);
+      let first = 0, more = 0; // 併到一半的那一筆：從第幾個編號起、幾個
       for (const [b, from, n] of s.batches) {
+        if (stacks?.has(b)) { if (!more) first = from; more += n; continue; }
+        if (more) { gl.drawElements(gl.TRIANGLES, more, gl.UNSIGNED_INT, first * 4); more = 0; }
         if (texture) { const t = texture(b); if (!t) continue; gl.bindTexture(gl.TEXTURE_2D, t); }
         gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, from * 4);
       }
+      if (more) gl.drawElements(gl.TRIANGLES, more, gl.UNSIGNED_INT, first * 4);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
     },
-    free(gl) { for (const s of [...views, sight]) if (s.buffer) gl.deleteBuffer(s.buffer); list = new Uint32Array(0); seen = new Uint32Array(0); },
+    free(gl) { for (const s of [...views, sight, sun]) if (s.buffer) gl.deleteBuffer(s.buffer); list = new Uint32Array(0); seen = new Uint32Array(0); },
   };
 }

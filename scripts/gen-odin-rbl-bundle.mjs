@@ -11,6 +11,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, existsSync, mkdirSync, 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { STACK_FS, STACK_VS } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
 export const DASH = join(repo, 'ops/ro-stack/dashboard');
@@ -62,6 +63,7 @@ export const GROUND_UPLOAD_SWAPS = Object.freeze([
   [/gl\.vertexAttribPointer\(attribute\.aTileColorCoord, 2, gl\.FLOAT, false, 12 \* 4, 10 \* 4\);/, 'gl.vertexAttribPointer(attribute.aTileColorCoord, 2, gl.UNSIGNED_SHORT, true, 36, 32);\n\tgl.uniform4f(uniform.uG8lUv, _g8lUv[0], _g8lUv[1], _g8lUv[2], _g8lUv[3]);\n\tgl.uniform2f(uniform.uG8lTile, _g8lUv[4], _g8lUv[5]);'],
   [/gl\.drawArrays\(gl\.TRIANGLES, 0, _vertCount\);/, 'if (_g8lChunks) {\n\t\t_g8lChunks.draw(gl, _g8lChunks.pick(gl, modelView, projection));\n\t} else {\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex);\n\t\tgl.drawElements(gl.TRIANGLES, _vertCount, gl.UNSIGNED_INT, 0);\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);\n\t}'],
   [/gl\.deleteBuffer\(_buffer\);\n\t\t_buffer = null;/, 'gl.deleteBuffer(_buffer);\n\t\tgl.deleteBuffer(_g8lIndex);\n\t\t_g8lChunks?.free(gl);\n\t\t_buffer = _g8lIndex = _g8lChunks = null;'],
+  [/getShadowFactor: getShadowFactor\n\};/, 'getShadowFactor: getShadowFactor,\n\t// 這張圖的地面切塊與頂點（介面見 odin-map-chunks.mjs 檔頭）：別的著色器要畫地面用\n\tget g8lMesh() {\n\t\treturn _g8lChunks && { chunks: _g8lChunks, vertices: _buffer, stride: 36 };\n\t}\n};'],
 ]);
 const chunksImport = `import { createChunks as g8lCreateChunks } from '../../../../odin-map-chunks.mjs';\n`;
 // 頂點著色器把整數換回 0～1 的貼圖座標。原本那行留著：畫面增強的注入（odin-gfx-glsl.mjs injectGround）拿它當錨點。
@@ -75,21 +77,31 @@ export const groundUploadFill = code => chunksImport + swapped('Renderer/Map/Gro
 export const groundUpload = swapPlugin('g8l-ground-upload', 'Renderer/Map/Ground.js', groundUploadFill);
 // phone-std A2：模型用「去重後的點＋編號」畫（背景載入那一端 odin-rbl-worker-loads.mjs sharedVertices 做好）。
 export const MODEL_SWAPS = Object.freeze([
-  [/let _buffer = null;/, 'let _buffer = null, _g8lIndex = null, _g8lChunks = null;'],
+  [/let _buffer = null;/, 'let _buffer = null, _g8lIndex = null, _g8lChunks = null, _g8lStacks = null;'],
   // FPS-8：同地面，每格只送鏡頭裡的；整張貼圖都在鏡頭外的那一批連貼圖都不綁。遮擋詢問只送「眼睛到主角」那條線旁邊的
-  [/gl\.bufferData\(gl\.ARRAY_BUFFER, data\.buffer, gl\.STATIC_DRAW\);/, 'gl.bufferData(gl.ARRAY_BUFFER, data.vertices, gl.STATIC_DRAW);\n\t_g8lChunks = g8lCreateChunks(data.chunks);\n\tif (!_g8lChunks) {\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex = gl.createBuffer());\n\t\tgl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.index, gl.STATIC_DRAW);\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);\n\t}\n\tdata.index = data.chunks = null;'],
-  [/function drawMeshes\(gl\) \{\n/, 'function drawMeshes(gl, g8lSeen) {\n\tif (_g8lChunks) {\n\t\t_g8lChunks.draw(gl, g8lSeen, g8lTexture);\n\t\treturn;\n\t}\n\n'],
-  [/OccluderFade\.renderOpaque\(gl, _program\.uniform, \(\) => drawMeshes\(gl\)\);/, 'const g8lSeen = _g8lChunks?.pick(gl, modelView, projection);\n\tOccluderFade.renderOpaque(gl, _program.uniform, () => drawMeshes(gl, g8lSeen));'],
+  [/gl\.bufferData\(gl\.ARRAY_BUFFER, data\.buffer, gl\.STATIC_DRAW\);/, 'gl.bufferData(gl.ARRAY_BUFFER, data.vertices, gl.STATIC_DRAW);\n\t_g8lChunks = g8lCreateChunks(data.chunks);\n\t_g8lStacks = _g8lChunks && g8lCreateStacks(gl, _program, count); // 一樣大的貼圖疊成一疊，連著的併成一筆\n\tif (!_g8lChunks) {\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex = gl.createBuffer());\n\t\tgl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.index, gl.STATIC_DRAW);\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);\n\t}\n\tdata.index = data.chunks = null;'],
+  [/function drawMeshes\(gl\) \{\n/, 'function drawMeshes(gl, g8lSeen) {\n\tif (_g8lChunks) {\n\t\t_g8lChunks.draw(gl, g8lSeen, g8lTexture, _g8lStacks);\n\t\treturn;\n\t}\n\n'],
+  [/OccluderFade\.renderOpaque\(gl, _program\.uniform, \(\) => drawMeshes\(gl\)\);/, 'if (_batchesReady) {\n\t\t_g8lStacks?.step(_objects);\n\t}\n\tconst g8lSeen = _g8lChunks?.pick(gl, modelView, projection);\n\tOccluderFade.renderOpaque(gl, _program.uniform, () => drawMeshes(gl, g8lSeen));'],
   [/\(\) => drawMeshes\(gl\), OccluderFade\.QUERY\.MODELS\);/, '() => drawMeshes(gl, _g8lChunks?.near(gl, modelView, G8lCamera.focus)), OccluderFade.QUERY.MODELS);'],
   [/OccluderFade\.renderBlend\(gl, _program\.uniform, \(\) => drawMeshes\(gl\)\);/, 'OccluderFade.renderBlend(gl, _program.uniform, () => drawMeshes(gl, _g8lChunks?.pick(gl, modelView, projection)));'],
   [/gl\.drawArrays\(gl\.TRIANGLES, _batches\[i\]\.vertOffset, _batches\[i\]\.vertCount\);/, 'gl.drawElements(gl.TRIANGLES, _batches[i].vertCount, gl.UNSIGNED_INT, _batches[i].vertOffset * 4);'],
   [/gl\.drawArrays\(gl\.TRIANGLES, _objects\[i\]\.vertOffset, _objects\[i\]\.vertCount\);/, 'gl.drawElements(gl.TRIANGLES, _objects[i].vertCount, gl.UNSIGNED_INT, _objects[i].vertOffset * 4);'],
   [/gl\.enableVertexAttribArray\(attribute\.aAlpha\);/, 'gl.enableVertexAttribArray(attribute.aAlpha);\n\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex);'],
   [/gl\.disableVertexAttribArray\(attribute\.aAlpha\);/, 'gl.disableVertexAttribArray(attribute.aAlpha);\n\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);'],
-  [/gl\.deleteBuffer\(_buffer\);\n\t\t_buffer = null;/, 'gl.deleteBuffer(_buffer);\n\t\tgl.deleteBuffer(_g8lIndex);\n\t\t_g8lChunks?.free(gl);\n\t\t_buffer = _g8lIndex = _g8lChunks = null;'],
+  [/gl\.deleteBuffer\(_buffer\);\n\t\t_buffer = null;/, 'gl.deleteBuffer(_buffer);\n\t\tgl.deleteBuffer(_g8lIndex);\n\t\t_g8lChunks?.free(gl);\n\t\t_g8lStacks?.free();\n\t\t_buffer = _g8lIndex = _g8lChunks = _g8lStacks = null;'],
 ]);
-export const modelFill = code => `${chunksImport}import G8lCamera from '../Camera.js';\nconst g8lTexture = b => (_objects[b].complete ? _objects[b].texture : null);\n${swapped('Renderer/Map/Models.js', MODEL_SWAPS, code)}`;
+export const modelFill = code => `${chunksImport}import { createStacks as g8lCreateStacks } from '../../../../odin-map-stacks.mjs';\nimport G8lCamera from '../Camera.js';\nconst g8lTexture = b => (_objects[b].complete ? _objects[b].texture : null);\n${swapped('Renderer/Map/Models.js', MODEL_SWAPS, code)}`;
 export const modelUpload = swapPlugin('g8l-models', 'Renderer/Map/Models.js', modelFill);
+// FPS-8 第二段：模型著色器從貼圖疊裡讀（odin-map-stacks.mjs）。畫面增強的注入錨點（odin-gfx-glsl.mjs injectModels、injectModelsVs）都沒動
+export const MODEL_GLSL_SWAPS = Object.freeze({
+  'Renderer/Effects/Shaders/GLSL/Models.vs.raw.js': [[/out float vAlpha;/, 'out float vAlpha; out vec2 vG8lTex; uniform highp sampler2D uG8lTable;'], [/vAlpha          = aAlpha;/, STACK_VS]],
+  'Renderer/Effects/Shaders/GLSL/Models.fs.raw.js': [[/uniform sampler2D uDiffuse;/, `uniform sampler2D uDiffuse; ${STACK_FS}`], [/texture\( uDiffuse,  vTextureCoord\.st \)/, 'g8lTexture(vTextureCoord.st)']],
+});
+export const modelGlslFill = (file, code) => swapped(file, MODEL_GLSL_SWAPS[file], code);
+export const modelShaders = { name: 'g8l-model-glsl', transform(code, id) {
+  const file = Object.keys(MODEL_GLSL_SWAPS).find(f => id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${f}`));
+  return file ? modelGlslFill(file, code) : null;
+} };
 // FPS-8：會動的模型與水面也照鏡頭挑。會動的在收下模型時切（主執行緒才有整段動畫的關鍵格）；水面和地面一起在背景切，跟著那一包來，經 MapRenderer 交給 Water.init。
 // 水面都在鏡頭外時整段略過，只留它會改到的兩個狀態，後面畫的東西照舊。
 export const CHUNK_SWAPS = Object.freeze({
@@ -184,7 +196,7 @@ export const entityPot = { name: 'g8l-entity-pot', transform(code, id) {
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, mapChunks, spriteAtlas],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)
