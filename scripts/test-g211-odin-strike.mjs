@@ -4,11 +4,12 @@ import { test } from 'node:test';
 import * as K from '../ops/ro-stack/dashboard/odin-strike.mjs';
 import * as GLSL from '../ops/ro-stack/dashboard/odin-strike-glsl.mjs';
 import { TABLE, elbow, lineTable, pathFrame } from '../ops/ro-stack/dashboard/odin-strike-path.mjs';
+import * as R from '../ops/ro-stack/dashboard/odin-strike-ready.mjs';
 import { HEART, STEP, createHeart, createHint, hintStroke } from '../ops/ro-stack/dashboard/odin-strike-ready.mjs';
 import { DIGITS, DIGIT_SHEET, TOTAL, landAt, totalPose, totalShake, totalText } from '../ops/ro-stack/dashboard/odin-strike-total.mjs';
 import { NEBULAE, nebulaBag } from '../ops/ro-stack/dashboard/odin-strike-nebulae.mjs';
 import { INK, NAME, WORD, wordPose, wordShake } from '../ops/ro-stack/dashboard/odin-strike-words.mjs';
-import { BIG_DRUM, DIGIT_DRUM, STEP_DRUM, STEP_BACK, LUB_DRUM, DUB_DRUM, CEILING, DRUM, HIT, LATE, STRIKE_FILES, STRIKE_SOUNDS, soften, loudest, onset, soundClip, soundCue, strikeSound } from '../ops/ro-stack/dashboard/odin-strike-sound.mjs';
+import { BIG_DRUM, DIGIT_DRUM, STEP_DRUM, STEP_BACK, LUB_DRUM, DUB_DRUM, CEILING, DRUM, HIT, LATE, RHYTHM_KITS, STRIKE_FILES, STRIKE_SOUNDS, soften, loudest, onset, soundClip, soundCue, strikeSound } from '../ops/ro-stack/dashboard/odin-strike-sound.mjs';
 import { ATLAS, NUM, badDamage, strikeReceipt, loadNumbers, numberQuads, planNumbers } from '../ops/ro-stack/dashboard/odin-strike-numbers.mjs';
 import { DIGIT_MS, PER_PACKET, TW_RECTS } from '../ops/ro-stack/dashboard/odin-tw-damage.mjs';
 import { TOKEN_ODDS, dressGold, drawTokens, goldPalette, reelAt, reelMs, tokenTier } from '../ops/ro-stack/dashboard/odin-gold-poring.mjs';
@@ -382,4 +383,66 @@ test('身上的就是這一輪要劈開的那張：劈完淡掉才換下一張�
     e.v = 0.2; await e.run(200); assert.equal(e.aura.state().name, 'b'); e.art = { name: 'c', aura: '/c.webp' }; await e.run(200); assert.equal(e.aura.state().name, 'c'); assert.equal([...e.live].length, 2, '一張星雲、一個頂點物件'); e.aura.free(); assert.equal(e.live.size, 0, '全部還掉'); assert.equal(e.frame(16), 0);
     const f = fakeAura({ fail: true }); f.v = 1; await f.run(300); assert.deepEqual([f.urls.length, f.aura.state().seen], [1, false], '載不到：不畫、也不會每格去要'); f.t += A.AURA.retryMs; await f.run(10); assert.equal(f.urls.length, 2, '隔半分鐘再試一次'); const g = fakeAura({ cold: true }); g.v = 1; assert.equal(await g.run(100), 0, '著色器還沒編好：先不畫'); const h = fakeAura(); h.v = 1; h.frame(); h.aura.free(); await h.run(0); for (let i = 0; i < 6; i++) await new Promise(r => { setImmediate(r); }); assert.equal(h.live.size, 0, '還沒載完就收掉：晚到的圖不留');
   } finally { console.warn = quiet; }
+});
+
+// ---- 抓節奏（樣片；g211-strike-timing prompt.txt 12/23）----
+const KINDS = ['disc', 'iris', 'ring'], AIM = { short: 390, full: 700, goal: 78 };
+function beatbox({ kind = 'disc', pace = 'mid', step = 16, calm = false, eco = false, good } = {}) { // 跑假時鐘；drums 記的是「聽到的時刻」＝叫的時候＋還要等幾毫秒
+  const drums = [], b = { t: 0, drums }; b.h = R.createHeart({ beat: (name, i, ahead = 0) => drums.push({ t: b.t + ahead, name, i }), rhythm: { kind, ...R.PACE[pace], good } }); b.h.set(true, -R.RHYTHM.lead, calm, eco); b.look = () => b.h.at(b.t, () => AIM);
+  b.to = t => { const list = []; while (b.t + step <= t) { const c = b.look(); list.push({ t: b.t, c }); b.t += step; } b.t = t; return list; }; b.lead = R.RHYTHM.counts * R.PACE[pace].step; b.all = R.PACE[pace].step * R.PACE[pace].loop; return b;
+}
+const negative = c => (c && c.k > 0.01 && (c.flip ? c.r < AIM.full - 1 : c.r > 1) ? 1 : 0);
+test('抓節奏・四級：±80 Perfect、±160 Great、±500 Good（可調）、再偏＝MISS；前三級命中、MISS 不命中', () => {
+  for (const [dt, want] of [[0, 'perfect'], [80, 'perfect'], [-80, 'perfect'], [81, 'great'], [-160, 'great'], [161, 'good'], [-500, 'good'], [501, 'miss'], [-501, 'miss'], [-Infinity, 'miss']]) assert.equal(R.judge(dt), want, `${dt}`);
+  assert.deepEqual([R.judge(400, 300), R.judge(600, 700)], ['miss', 'good']); assert.deepEqual(Object.values(R.GRADES).map(g => g.hit), [true, true, true, false]);
+});
+test('抓節奏・節拍：三下預告＋一下重鼓，等間隔、永遠不變、不休息；畫面 60／30／20 格都打在同一刻（提早排進聲音時鐘）；負片一圈只進出一次、兩次起點至少隔 3 秒、下一圈最多等 3.2 秒', () => {
+  for (const kind of KINDS) for (const pace of Object.keys(R.PACE)) for (const step of [16, 33, 50]) {
+    const b = beatbox({ kind, pace, step }), list = b.to(b.all * 6), { step: beat, loop } = R.PACE[pace], want = Array.from({ length: 6 }, (_, k) => [0, 1, 2, 3].map(i => [k * b.all + i * beat, i < 3 ? 'count' : 'lub'])).flat();
+    assert.ok(b.all >= HEART.gapMs && b.all <= 3200 && loop > 3, `${pace} 一圈 ${b.all}`); assert.ok(b.drums.length >= want.length); want.forEach(([t, name], i) => { assert.equal(b.drums[i].name, name); assert.ok(Math.abs(b.drums[i].t - t) < 1 + (i ? 0 : step), `${kind} ${pace} ${step} 第 ${i} 下差 ${b.drums[i].t - t}`); });
+    const starts = list.filter((p, i) => p.t < b.all * 6 - R.RHYTHM.lead - step && negative(p.c) && !negative(list[i - 1]?.c)).map(p => p.t); assert.equal(starts.length, 6, `${kind} ${pace}：${starts}`); starts.forEach((t, i) => { if (i) assert.ok(t - starts[i - 1] >= HEART.gapMs - step, `${t - starts[i - 1]}`); });
+  } });
+test('抓節奏・縮圈等速，看到重疊＝第四下鼓（提早 lead 毫秒畫，補螢幕的延遲）；帶子的寬＝Perfect 的範圍；環多大一圈只定一次（鏡頭推拉不影響）', () => {
+  for (const kind of KINDS) for (const pace of Object.keys(R.PACE)) { const b = beatbox({ kind, pace }), late = R.RHYTHM.lead, list = b.to(b.lead - late).filter(p => p.t > 0), v = (R.RHYTHM.from - 1) * AIM.goal / b.lead; list.forEach(p => assert.ok(Math.abs(p.c.ring.edge - (AIM.goal + v * (b.lead - late - p.t))) < 1e-6)); assert.ok(Math.abs(b.look().ring.edge - AIM.goal) < 1e-6); assert.ok(Math.abs(b.look().ring.band - v * R.RHYTHM.perfect) < 1e-9); }
+});
+test('抓節奏・延遲補償：早 40 毫秒＝正中（使用者 iPhone 實測 26 次平均早 52，中控 12/23 裁定 40）；三種速度的判定寬度一樣', () => {
+  assert.equal(R.RHYTHM.lag, -40); for (const pace of Object.keys(R.PACE)) for (const [off, want] of [[0, 'perfect'], [80, 'perfect'], [-80, 'perfect'], [-81, 'great'], [160, 'great'], [500, 'good'], [-500, 'good'], [-501, 'miss']]) { const b = beatbox({ pace }), at = b.all + b.lead - 40 + off; b.to(at); const p = b.h.press(at); assert.deepEqual([p.grade, Math.round(p.dt)], [want, off], `${pace} ${off}`); }
+});
+test('抓節奏・每次集滿抽一組（三種樣式×三種速度×兩套字）：每一組都抽得到、機會一樣；連續兩次不會完全相同', () => {
+  assert.equal(R.STYLES.length, 18); assert.equal(new Set(R.STYLES.map(s => `${s.kind} ${s.pace} ${s.set}`)).size, 18); const rnd = K.rng(7), count = new Map(); let last = null; for (let i = 0; i < 18000; i++) { const s = R.drawStyle(last, rnd); assert.notEqual(s, last); count.set(s, (count.get(s) ?? 0) + 1); last = s; } assert.equal(count.size, 18); for (const n of count.values()) assert.ok(n > 850 && n < 1150, `${n}`);
+});
+test('抓節奏・MISS：負片收回、鼓和環照走、同一圈不再判、下一圈照常；神力與指令都不動（press 只回 false）', () => {
+  for (const kind of KINDS) for (const at of [300, 900, 2600]) { const b = beatbox({ kind }); b.to(at); assert.equal(b.h.press(b.t).grade, 'miss', `${at}`); assert.equal(b.h.mode(), 'beat'); assert.equal(b.h.press(b.t + 60), null, '同一圈再按不算'); const turn = Math.floor(at / b.all), rest = b.to((turn + 1) * b.all - 20);
+    assert.ok(rest.filter(p => p.t > at + R.RHYTHM.missMs + 20).every(p => p.c.k === 0 || at > b.lead), `${kind} ${at}：這一圈負片不再出現（也不再畫）`); if (at < b.lead) assert.ok(rest.some(p => p.c.ring.edgeA > 0 && p.c.ring.edge < AIM.goal * 1.1), '環照樣縮完'); b.to((turn + 1) * b.all + b.lead); assert.equal(b.drums.filter(d => d.name === 'lub').length, turn + 2, '重鼓一下都沒少'); assert.equal(b.h.press(b.t).grade, 'perfect', '下一圈可以命中'); }
+});
+test('抓節奏・命中：世界 130 毫秒內整個停在負片（乙是往裡合攏，不再張開一次）；Perfect 碎成符文，其他留一下「你按在這裡」', () => {
+  for (const kind of KINDS) for (const [dt, grade] of [[0, 'perfect'], [120, 'great'], [-300, 'good']]) { const b = beatbox({ kind }); b.to(b.lead + dt); b.look(); assert.equal(b.h.press(b.t).grade, grade); assert.equal(b.h.mode(), 'touch'); const list = b.to(b.t + 200); if (kind === 'iris' && dt < 0) assert.ok(list.every((p, i) => !i || p.c.full || p.c.r <= list[i - 1].c.r + 1e-9), '乙：只往裡'); assert.ok(b.look().full && b.look().k === 1); const q = b.h.ring(b.t); assert.equal(q.burst >= 0, grade === 'perfect'); if (grade !== 'perfect') assert.ok(q.ghostA > 0 && q.ghost > 0); b.to(b.t + 900); assert.equal(b.h.ring(b.t), null); assert.ok(b.look().full, '等玩家畫，不會自己放掉'); }
+});
+test('抓節奏・卡頓：畫面停住超過一拍，那一圈按偏不算 MISS、按準照算；只是掉到 20 格不算卡；第二根手指落下＝剛才那一下不算', () => {
+  const b = beatbox(); b.to(200); b.t += 700; assert.equal(b.h.press(b.t), null, '卡住的那一下'); b.look(); assert.equal(b.h.press(b.t + 40), null, '同一圈都不算 MISS'); b.to(b.lead); assert.equal(b.h.press(b.t).grade, 'perfect');
+  const slow = beatbox({ step: 50 }); slow.to(600); assert.equal(slow.h.press(slow.t).grade, 'miss'); slow.h.forgive(); slow.to(slow.lead - 70); assert.equal(slow.h.press(slow.lead - 70).grade, 'perfect', '兩指轉完鏡頭，同一圈還能按');
+});
+test('抓節奏・省電只有環與鼓、減少動態是四段燈（什麼都不動）：按下去才有負片，判定同一套', () => {
+  const eco = beatbox({ eco: true }), a = eco.to(eco.all * 2); assert.ok(a.every(p => !negative(p.c)) && a.some(p => p.c.ring.edgeA > 0.9)); const calm = beatbox({ calm: true }), c = calm.to(calm.all); assert.ok(c.every(p => !negative(p.c) && p.c.ring.edgeA === 0)); assert.deepEqual([...new Set(c.map(p => p.c.ring.lamp))], [1, 2, 3, 4, 0]); assert.deepEqual([eco, calm].map(b => b.drums.length >= 4), [true, true]);
+  for (const b of [eco, calm]) { b.to(b.all * 3 + b.lead + 30); b.look(); assert.equal(b.h.press(b.t).grade, 'perfect'); b.to(b.t + 1700); assert.equal(b.look().full, true); }
+});
+test('抓節奏・環的位置：大小固定（短邊兩成）、整個在畫面裡、不壓到上面的按鈕；主角很近才畫到身上，而且在臉下面', () => {
+  for (const [W, H] of [[390, 844], [393, 660], [430, 932]]) for (let i = 0; i < 400; i++) { const r = K.rng(i), hero = { x: r.in(-200, W + 200), y: r.in(60, H + 900), h: r.in(40, 1500) }, g = R.goalAt(hero, W, H); assert.ok(Math.abs(g.r - 0.2 * Math.min(W, H)) < 1e-9); assert.ok(g.x - g.r > 0 && g.x + g.r < W && g.y - g.r >= R.SAFE.top && g.y + g.r <= H - R.SAFE.bottom, JSON.stringify([hero, g])); }
+  assert.deepEqual([R.goalAt({ x: 195, y: 500, h: 200 }, 390, 844).over, R.goalAt({ x: 195, y: 900, h: 620 }, 390, 844).over], [0, 1]);
+});
+test('抓節奏・等級字：永遠完整在畫面裡、不蓋臉；頭頂有空就在頭上，鏡頭近就到臉的旁邊或下巴底下', () => {
+  for (const [W, H] of [[390, 844], [393, 660], [430, 932]]) for (const g of Object.values(R.POP)) for (const ratio of [0.26, 0.5]) for (let i = 0; i < 300; i++) {
+    const r = K.rng(i * 7 + 1), hero = { x: r.in(20, W - 20), y: r.in(H * 0.45, H + 500), h: r.in(60, 900) }, w = g.wide * W, p = R.popAt(hero, w, w * ratio, W, H), hw = w * p.k / 2, tall = w * ratio * p.k; if (hero.y - hero.h * 0.58 > H - 60) continue; // 臉都在畫面下面了：斷界不會開
+    assert.ok(p.k >= 0.5, `縮太小 ${p.k}`); assert.ok(p.x - hw >= 0 && p.x + hw <= W && p.y >= 0 && p.y + tall <= H, JSON.stringify([W, H, hero, p])); const face = { x0: hero.x - hero.h * 0.12, x1: hero.x + hero.h * 0.12, y0: hero.y - hero.h * 0.86, y1: hero.y - hero.h * 0.6 }, hit = Math.min(p.x + hw, face.x1) - Math.max(p.x - hw, face.x0) > 1 && Math.min(p.y + tall, face.y1) - Math.max(p.y, face.y0) > 1; if (face.y1 < H - R.SAFE.bottom - tall && face.y0 > 0) assert.ok(!hit, `蓋到臉 ${JSON.stringify([hero, p, face])}`); }
+});
+test('抓節奏・手勢：MISS 之後那根手指怎麼拖都不出招也不轉鏡頭，放開才能再按；兩指照舊轉鏡頭而且剛才不算按偏；命中沒劃就放開＝收回；用手指碰到的時刻判定', () => {
+  const handlers = {}, seen = [], view = { addEventListener: (type, fn) => { handlers[type] = fn; }, removeEventListener() {}, PointerEvent: class { constructor(type) { this.type = type; } } }; let ok = false, clock = 1000;
+  const s = K.bindSlash({ view, armed: () => true, takes: () => true, now: () => clock, press: t => { seen.push(['press', t]); return ok; }, lift: () => seen.push(['lift']), pardon: () => seen.push(['pardon']), start: () => seen.push(['start']), draw: () => {}, end: kind => seen.push([kind]), look: x => seen.push(['look', x]) });
+  const fire = (type, id, x = 0, y = 0, stamp = clock) => { let stopped = false; handlers[type]({ pointerId: id, clientX: x, clientY: y, button: 0, timeStamp: stamp, isTrusted: true, target: { dispatchEvent() {} }, stopPropagation() { stopped = true; } }); return stopped; };
+  assert.equal(fire('pointerdown', 1, 0, 0, 970), true, 'MISS：不給底下（不會變成轉鏡頭）'); assert.deepEqual(seen, [['press', 970]]); assert.equal(fire('pointermove', 1, 200, 200), true); assert.equal(fire('pointerup', 1, 200, 200), true); assert.equal(seen.length, 1, '拖再遠也不出招'); seen.length = 0;
+  fire('pointerdown', 1); fire('pointerdown', 2, 100, 0); assert.deepEqual(seen.map(q => q[0]), ['press', 'pardon', 'look']); fire('pointerup', 1); fire('pointerup', 2); seen.length = 0;
+  ok = true; fire('pointerdown', 3); fire('pointerup', 3); assert.deepEqual(seen.map(q => q[0]), ['press', 'lift']); seen.length = 0; fire('pointerdown', 4, 0, 0, 1e9); assert.deepEqual(seen, [['press', 1000]], '時間戳看不懂就用現在'); fire('pointermove', 4, 120, 0); fire('pointerup', 4, 120, 0); assert.deepEqual(seen.map(q => q[0]), ['press', 'start', 'strike']); s.destroy();
+});
+test('抓節奏・環併在負片同一趟畫；沒開抓節奏＝不多載音檔、不多編著色器', () => {
+  assert.ok(GLSL.PULSE_FS.includes('vec4 ringsAt(vec2 p)') && GLSL.RING_FS.includes('vec4 ringsAt(vec2 p)') && /uRing > 0\.5/.test(GLSL.PULSE_FS)); const files = Object.values(RHYTHM_KITS).flatMap(k => k.layers.map(l => l.file)); assert.ok(files.some(f => !STRIKE_FILES.includes(f)), '新音檔不在正式清單（上線前要補素材）');
 });

@@ -212,42 +212,48 @@ void main() { float a = abs(vV) * uHalf, w = vW, on = smoothstep(0.15, 1.2, w), 
   o = vec4(mix(glow, neb + core, in_) + rim * on, in_) * uK; }`;
 // 累積與可以斬了（R43～R48）：負片從主角身上擴開、再收回去；同一種負片（negOf 的色調與輪廓線），主角自己（uHero：主角的遮罩，被樹和房子擋住的地方已經扣掉）保持原色，貼著主角的地方不畫輪廓線＝沒有白邊。
 // uC 圓心（主角）、uR 半徑 px、uAll 1＝已經蓋滿（不用算邊）、uK 濃度、uZoom 停的那一拍推近一點、uGlow 收到底主角身上亮一下。邊緣不是完美的圓：用雜訊推進推出，帶一道很細的亮邊。圈外不畫（discard）：原本的畫面留著
+// 抓節奏的兩個環（樣片）：目標環（金；帶子寬＝Perfect 的範圍）、縮圈（白；貼著一圈盧恩，越近越密）、你按在這裡、碎成符文。主角在最前面（uHero 的遮罩）；近鏡頭人把環整個擋住時 uOver 變 1，環畫到身上。
+// 線自己發亮、兩旁壓一圈暗邊 → 白天草地、夜裡、怪很多都看得清楚。回傳已乘透明度。uGoal（半徑, 帶子半寬, 亮度, 重疊那一下）、uEdge（半徑, 亮度, 符文多高, 0）、uGhost（半徑, 亮度, 0, 0）、uLamp 減少動態時亮到第幾段（−1＝整圈）、uBurst 碎了幾成（−1＝沒有）
+// 有負片的格子併在 PULSE_FS 同一趟畫（不多一次繪製）；沒有負片時（空拍、省電、丙）RING_FS 只畫環附近那一小塊，不讀畫面
+const RING = `
+uniform sampler2D uRunes; uniform vec4 uGoal, uEdge, uGhost; uniform vec3 uTint; uniform float uSide, uSpin, uLamp, uBurst, uDark, uOver;
+const float TAU = 6.28319, SLOTS = 24.0; const vec3 GOLD = vec3(1.0, 0.79, 0.32), WHITE = vec3(0.96, 0.97, 1.0);
+vec4 lay(vec4 a, vec4 b) { return vec4(b.rgb + a.rgb * (1.0 - b.a), b.a + a.a * (1.0 - b.a)); } // b 疊在 a 上（都已乘透明度）
+vec4 wire(float d, float w, vec3 c, float k) { float x = abs(d), core = smoothstep(w + 0.6, w - 0.4, x), dark = smoothstep(w + 4.6 * uUnit, w + 0.4, x) * 0.55, haze = exp(-max(x - w, 0.0) / (5.0 * uUnit)) * 0.34; return vec4(c * (core + haze * (1.0 - core)), max(core, dark)) * k; }
+float rune(float i, vec2 v) { if (max(abs(v.x), abs(v.y)) > 0.5) return 0.0; float g = mod(i * 7.0 + 3.0, 24.0); return textureLod(uRunes, (vec2(mod(g, 5.0), floor(g / 5.0)) + 0.5 + v * 0.62) / 5.0, 0.7).r; } // 盧恩圖集一格一字（同 RUNE_FS）；字頭朝外
+vec3 gilt(float g) { return GOLD * smoothstep(0.0, 0.75, g) * 0.95 + vec3(0.35, 0.40, 0.55) * smoothstep(0.60, 0.98, g); }
+vec4 ringsAt(vec2 p) {
+  vec2 d = p - uC; float r = length(d), a = fract(atan(d.y, d.x) / TAU + 1.0), q = fract(a + uSpin) * SLOTS, i = floor(q), f = fract(q) - 0.5; vec4 s = vec4(0.0);
+  if (uGoal.z > 0.0) { float x = r - uGoal.x, lit = uGoal.z; if (uLamp > -0.5) { float w = fract(a + 0.25) * 4.0; lit *= mix(0.25, 1.0, step(floor(w) + 0.5, uLamp)) * smoothstep(0.0, 0.06, 0.5 - abs(fract(w) - 0.5)); } // 減少動態：四段燈，從正上方順時針一段一段亮
+    s = lay(mix(vec4(GOLD * 0.21, 0.17), vec4(GOLD * 0.07, 0.50), uDark) * smoothstep(uGoal.y + 0.7, uGoal.y - 0.7, abs(x)) * lit, wire(x, (1.15 + 0.35 * uDark) * uUnit, GOLD, lit)); }
+  s.rgb += GOLD * exp(-abs(r - uGoal.x) / (13.0 * uUnit)) * uGoal.w * 0.85;
+  if (uGhost.y > 0.0) s = lay(s, wire(r - uGhost.x, 1.3 * uUnit, uTint, uGhost.y));
+  if (uEdge.y > 0.0) { s = lay(s, wire(r - uEdge.x, 1.45 * uUnit, WHITE, uEdge.y)); float g = rune(i, vec2(f * TAU * r / SLOTS, uEdge.x + uSide * (uEdge.z * 0.5 + 5.0 * uUnit) - r) / uEdge.z); s = lay(s, vec4(gilt(g), smoothstep(0.1, 0.7, g) * 0.6) * uEdge.y); }
+  if (uBurst >= 0.0) { float e = 1.0 - pow(1.0 - uBurst, 3.0), z = h11(i + 1.7), c = cos((z - 0.5) * 2.6 * e), w = sin((z - 0.5) * 2.6 * e), left = pow(1.0 - uBurst, 1.3); // 環碎掉：一段段往外散，每一塊變成一個字，快慢不一（不是一個往外擴的圓）
+    vec2 v = mat2(c, -w, w, c) * vec2(f * TAU * r / SLOTS, uGoal.x + uUnit * (8.0 + (30.0 + 100.0 * z) * e) - r) / (uUnit * (18.0 + 12.0 * h11(i + 9.1)) * (1.0 - 0.3 * uBurst)); float g = rune(i, v);
+    s = lay(s, wire(r - uGoal.x - uUnit * 52.0 * h11(i + 4.3) * e, 1.3 * uUnit, GOLD, smoothstep(0.5, 0.36, abs(f)) * left * left)); s = lay(s, vec4(gilt(g) * 1.15, smoothstep(0.1, 0.7, g) * 0.6) * left); }
+  vec2 b = (p - uBox.xy) / max(uBox.zw, 1.0); if (uBox.z > 0.0 && min(b.x, b.y) > 0.0 && max(b.x, b.y) < 1.0) s *= 1.0 - (1.0 - uOver) * textureLod(uHero, vec2(b.x, 1.0 - b.y) * uSpan, 0.0).r;
+  return min(s, 1.0); }`;
 export const PULSE_FS = `#version 300 es
 precision highp float; uniform vec2 uRes;${HASH}${SCENE}
-in vec2 vP; out vec4 o; uniform sampler2D uHero; uniform vec4 uBox; uniform vec2 uSpan, uC; uniform float uR, uAll, uK, uZoom, uSeed, uUnit, uGlow, uFlip, uCore, uWave; // uFlip 1＝負片在圈外面、uCore 那時圈裡面幾成、uWave 邊緣多霧（1＝心跳的樣子、0＝乾淨的圓）。uBox 遮罩在畫面的框（css px；寬 0＝沒有）、uSpan 遮罩用到貼圖的幾成。左半：紅＝看得到主角幾成、綠＝被前面的怪擋住幾成；右半：身上的星雲（預乘透明度）
+in vec2 vP; out vec4 o; uniform sampler2D uHero; uniform vec4 uBox; uniform vec2 uSpan, uC; uniform float uR, uAll, uK, uZoom, uSeed, uUnit, uGlow, uFlip, uCore, uWave, uRing; // uRing 1＝這一格有抓節奏的環。uFlip 1＝負片在圈外面、uCore 那時圈裡面幾成、uWave 邊緣多霧（1＝心跳的樣子、0＝乾淨的圓）。uBox 遮罩在畫面的框（css px；寬 0＝沒有）、uSpan 遮罩用到貼圖的幾成。左半：紅＝看得到主角幾成、綠＝被前面的怪擋住幾成；右半：身上的星雲（預乘透明度）
 float n1(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + 1.0), f.x), f.y); }
 vec4 layer(vec2 p, float right) { vec2 q = (p - uBox.xy) / max(uBox.zw, 1.0); return uBox.z > 0.0 && min(q.x, q.y) > 0.0 && max(q.x, q.y) < 1.0 ? textureLod(uHero, vec2(q.x, 1.0 - q.y) * uSpan + vec2(right, 0.0), 0.0) : vec4(0.0); }
-float own(vec2 p) { return layer(p, 0.0).r; }
+float own(vec2 p) { return layer(p, 0.0).r; }${RING}
 void main() {
+  vec4 s = uRing > 0.5 ? ringsAt(vP) : vec4(0.0);
   vec2 d = vP - uC; float r = length(d), m = uK, rim = 0.0, glow = uGlow * exp(-r * r / (uUnit * uUnit * 1500.0));
   if (uAll < 0.5) { // 邊緣只看方向（不會有孤島）：大起伏慢慢推進推出；再用細雜訊把交界暈成霧
     vec2 w = d / max(r, 1.0); float e = n1(w * 2.1 + uSeed) * 0.55 + n1(w * 4.7 + uSeed * 1.7) * 0.30 + n1(w * 9.0 + uSeed * 2.3) * 0.15 - 0.5, edge = uR * (1.0 + 0.30 * e * uWave), soft = mix(uUnit * 0.9, uUnit * 7.0 + uR * 0.03, uWave), haze = n1(vP / (uUnit * 13.0) + uSeed) * 0.6 + n1(vP / (uUnit * 5.0) - uSeed) * 0.4 - 0.5;
-    float on = smoothstep(soft, -soft, r - edge + haze * soft * 1.6 * uWave); m *= uFlip > 0.5 ? 1.0 - on * (1.0 - uCore) : on; rim = uWave * exp(-pow((r - edge) / (uUnit * 1.2), 2.0)) * (0.45 + 0.55 * n1(w * 6.0 - uSeed)) * smoothstep(0.0, uUnit * 40.0, uR) * uK; if (m < 0.004 && rim < 0.01 && glow < 0.004) discard; }
+    float on = smoothstep(soft, -soft, r - edge + haze * soft * 1.6 * uWave); m *= uFlip > 0.5 ? 1.0 - on * (1.0 - uCore) : on; rim = uWave * exp(-pow((r - edge) / (uUnit * 1.2), 2.0)) * (0.45 + 0.55 * n1(w * 6.0 - uSeed)) * smoothstep(0.0, uUnit * 40.0, uR) * uK; if (m < 0.004 && rim < 0.01 && glow < 0.004 && s.a + s.r < 0.004) discard; }
   vec2 p = uC + d / uZoom, h = vec2(2.6, 0.0) * uUnit; float mine = own(p), near = max(mine, max(max(own(p + h), own(p - h)), max(own(p + h.yx), own(p - h.yx)))); vec3 c = raw(p), n = dot(c, LUM) * NEG_TONE;
   if (m > 0.0 && mine < 0.996 && near < 0.99) n += lineOf(p) * (1.0 - near) * vec3(0.165, 0.188, 0.235);
   o = vec4(min(mix(c, n, m * (1.0 - mine)) + rim * (1.0 - mine) * vec3(0.42, 0.46, 0.60) + glow * vec3(0.80, 0.84, 1.0), 1.0), 1.0);
-  vec4 cloud = layer(p, 0.5) * m * (1.0 - mine) * (1.0 - layer(p, 0.0).g); o.rgb = o.rgb * (1.0 - cloud.a) + cloud.rgb; }`; // 負片之後再疊一次星雲：透過雲看到的草地還是負片；前面的怪照樣擋住
-// 抓節奏的兩個環（樣片）：目標環（金；帶子寬＝Perfect 的範圍）、縮圈（白；貼著一圈盧恩，越近越密）、你按在這裡、碎成符文。只畫環附近那一塊，不讀畫面；主角在最前面（uHero 同 PULSE_FS 的遮罩）。
-// 混色 ONE, ONE_MINUS_SRC_ALPHA：線自己發亮、兩旁壓一圈暗邊 → 白天草地、夜裡、怪很多都看得清楚。uGoal（半徑, 帶子半寬, 亮度, 重疊那一下）、uEdge（半徑, 亮度, 符文多高, 0）、uGhost（半徑, 亮度, 0, 0）、uLamp 減少動態時亮到第幾段（−1＝整圈）、uBurst 碎了幾成（−1＝沒有）
+  vec4 cloud = layer(p, 0.5) * m * (1.0 - mine) * (1.0 - layer(p, 0.0).g); o.rgb = o.rgb * (1.0 - cloud.a) + cloud.rgb; o.rgb = min(o.rgb * (1.0 - s.a) + s.rgb, 1.0); }`; // 負片之後再疊一次星雲：透過雲看到的草地還是負片；前面的怪照樣擋住
+// 只有環的那幾格（空拍、省電、丙）：環附近的一塊方形，疊在畫好的畫面上（ONE, ONE_MINUS_SRC_ALPHA）
 export const RING_VS = `#version 300 es
 precision highp float; uniform vec2 uRes, uC; uniform float uFar; out vec2 vP;
 void main() { vP = uC + (vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0) * uFar; gl_Position = vec4(vP.x / uRes.x * 2.0 - 1.0, 1.0 - vP.y / uRes.y * 2.0, 0.0, 1.0); }`;
 export const RING_FS = `#version 300 es
-precision highp float; in vec2 vP; out vec4 o; uniform sampler2D uRunes, uHero; uniform vec4 uBox, uGoal, uEdge, uGhost; uniform vec3 uTint; uniform vec2 uSpan, uC; uniform float uUnit, uSide, uSpin, uLamp, uBurst, uDark;${HASH}
-const float TAU = 6.28319, N = 24.0; const vec3 GOLD = vec3(1.0, 0.79, 0.32), WHITE = vec3(0.96, 0.97, 1.0);
-vec4 over(vec4 a, vec4 b) { return vec4(b.rgb + a.rgb * (1.0 - b.a), b.a + a.a * (1.0 - b.a)); } // b 疊在 a 上（都已乘透明度）
-vec4 wire(float d, float w, vec3 c, float k) { float x = abs(d), core = smoothstep(w + 0.6, w - 0.4, x), dark = smoothstep(w + 4.6 * uUnit, w + 0.4, x) * 0.55, haze = exp(-max(x - w, 0.0) / (5.0 * uUnit)) * 0.34; return vec4(c * (core + haze * (1.0 - core)), max(core, dark)) * k; }
-float rune(float i, vec2 v) { if (max(abs(v.x), abs(v.y)) > 0.5) return 0.0; float g = mod(i * 7.0 + 3.0, 24.0); return textureLod(uRunes, (vec2(mod(g, 5.0), floor(g / 5.0)) + 0.5 + v * 0.62) / 5.0, 0.7).r; } // 盧恩圖集一格一字（同 RUNE_FS）；字頭朝外
-vec3 gilt(float g) { return GOLD * smoothstep(0.0, 0.75, g) * 0.95 + vec3(0.35, 0.40, 0.55) * smoothstep(0.60, 0.98, g); }
-void main() {
-  vec2 d = vP - uC; float r = length(d), a = fract(atan(d.y, d.x) / TAU + 1.0), q = fract(a + uSpin) * N, i = floor(q), f = fract(q) - 0.5; vec4 s = vec4(0.0);
-  if (uGoal.z > 0.0) { float x = r - uGoal.x, lit = uGoal.z; if (uLamp > -0.5) { float w = fract(a + 0.25) * 4.0; lit *= mix(0.25, 1.0, step(floor(w) + 0.5, uLamp)) * smoothstep(0.0, 0.06, 0.5 - abs(fract(w) - 0.5)); } // 減少動態：四段燈，從正上方順時針一段一段亮
-    s = over(mix(vec4(GOLD * 0.21, 0.17), vec4(GOLD * 0.07, 0.50), uDark) * smoothstep(uGoal.y + 0.7, uGoal.y - 0.7, abs(x)) * lit, wire(x, (1.15 + 0.35 * uDark) * uUnit, GOLD, lit)); }
-  s.rgb += GOLD * exp(-abs(r - uGoal.x) / (13.0 * uUnit)) * uGoal.w * 0.85;
-  if (uGhost.y > 0.0) s = over(s, wire(r - uGhost.x, 1.3 * uUnit, uTint, uGhost.y));
-  if (uEdge.y > 0.0) { s = over(s, wire(r - uEdge.x, 1.45 * uUnit, WHITE, uEdge.y)); float g = rune(i, vec2(f * TAU * r / N, uEdge.x + uSide * (uEdge.z * 0.5 + 5.0 * uUnit) - r) / uEdge.z); s = over(s, vec4(gilt(g), smoothstep(0.1, 0.7, g) * 0.6) * uEdge.y); }
-  if (uBurst >= 0.0) { float e = 1.0 - pow(1.0 - uBurst, 3.0), z = h11(i + 1.7), c = cos((z - 0.5) * 2.6 * e), w = sin((z - 0.5) * 2.6 * e), left = pow(1.0 - uBurst, 1.3); // 環碎掉：一段段往外散，每一塊變成一個字，快慢不一（不是一個往外擴的圓）
-    vec2 v = mat2(c, -w, w, c) * vec2(f * TAU * r / N, uGoal.x + uUnit * (8.0 + (30.0 + 100.0 * z) * e) - r) / (uUnit * (18.0 + 12.0 * h11(i + 9.1)) * (1.0 - 0.3 * uBurst)); float g = rune(i, v);
-    s = over(s, wire(r - uGoal.x - uUnit * 52.0 * h11(i + 4.3) * e, 1.3 * uUnit, GOLD, smoothstep(0.5, 0.36, abs(f)) * left * left)); s = over(s, vec4(gilt(g) * 1.15, smoothstep(0.1, 0.7, g) * 0.6) * left); }
-  vec2 b = (vP - uBox.xy) / max(uBox.zw, 1.0); if (uBox.z > 0.0 && min(b.x, b.y) > 0.0 && max(b.x, b.y) < 1.0) s *= 1.0 - textureLod(uHero, vec2(b.x, 1.0 - b.y) * uSpan, 0.0).r;
-  o = min(s, 1.0); }`;
+precision highp float; in vec2 vP; out vec4 o; uniform sampler2D uHero; uniform vec4 uBox; uniform vec2 uSpan, uC; uniform float uUnit;${HASH}${RING}
+void main() { o = ringsAt(vP); }`;

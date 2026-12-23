@@ -17,7 +17,8 @@ export const READY = Object.freeze({ z: 42 }); // 示範的光疊在哪一層（
 export const PACE = Object.freeze({ slow: Object.freeze({ step: 600, loop: 5 }), mid: Object.freeze({ step: 500, loop: 6 }), fast: Object.freeze({ step: 400, loop: 8 }) });
 // ★ perfect ±80（osu 最寬的 Great，OsuHitWindows.cs:12；Phigros 的 Perfect 也是 ±80）、great ±160、good ±500（使用者 12/23 放寬）。counts 幾下預告；from 從目標環的幾倍開始；ahead 鼓提早幾毫秒交給聲音時鐘；
 // openMs 甲：負片張開到環要多久；shutMs 乙：重疊後環裡那一塊幾毫秒也變負片、holdMs 全負片停到第幾毫秒；missMs MISS 之後負片退多快；ghostMs「你按在這裡」留多久；burstMs 碎成符文多久；idle 空拍時目標環多淡；duck 縮的時候音樂壓低幾成
-export const RHYTHM = Object.freeze({ counts: 3, from: 4, perfect: 80, great: 160, good: 500, ahead: 120, openMs: 150, shutMs: 90, holdMs: 280, missMs: 240, ghostMs: 520, burstMs: 700, idle: 0.45, duck: 0.35 });
+// ★ 延遲補償（毫秒）：lead 環提早多少畫（螢幕要晚一兩格才真的亮起來；鼓不動），lag 判定中心移多少：−40＝早 40 毫秒算正中（使用者 iPhone 實測 26 次平均早 52；人跟著鼓點按本來就會略早。中控 12/23 裁定，全體玩家一樣，之後看日記再調）。試玩頁用的是同一份
+export const RHYTHM = Object.freeze({ lead: 25, lag: -40, counts: 3, from: 4, perfect: 80, great: 160, good: 500, ahead: 120, openMs: 150, shutMs: 90, holdMs: 280, missMs: 240, ghostMs: 520, burstMs: 700, idle: 0.45, duck: 0.35 });
 // ★ 四級。hit 命中（全部演長版）；ink 水墨字、word 英文字；tint 顏色（字、「你按在這裡」的環）；buzz 手機震動（iPhone 的瀏覽器不支援）
 export const GRADES = Object.freeze({
   perfect: Object.freeze({ hit: true, ink: '神準', word: 'PERFECT', tint: Object.freeze([1, 0.80, 0.28]), buzz: Object.freeze([18, 24, 46]) }),
@@ -25,11 +26,18 @@ export const GRADES = Object.freeze({
   good: Object.freeze({ hit: true, ink: '不錯', word: 'GOOD', tint: Object.freeze([0.55, 0.93, 0.62]), buzz: 14 }),
   miss: Object.freeze({ hit: false, ink: '再來', word: 'MISS', tint: Object.freeze([1, 0.66, 0.78]), buzz: 8 }),
 });
+// 每次神力集滿抽一組：樣式×速度×字（使用者 12/23：都隨機）。MISS 後重試沿用同一組；連續兩次不會抽到完全相同的一組。判定寬度三種速度都一樣
+export const STYLES = Object.freeze(['disc', 'iris', 'ring'].flatMap(kind => Object.keys(PACE).flatMap(pace => ['word', 'ink'].map(set => Object.freeze({ kind, pace, set })))));
+export function drawStyle(last = null, rnd = Math.random) { const list = STYLES.filter(s => s !== last); return list[Math.floor(rnd() * list.length)]; }
 export const judge = (dt, good = RHYTHM.good) => { const d = Math.abs(dt); return d <= RHYTHM.perfect ? 'perfect' : d <= RHYTHM.great ? 'great' : d <= good ? 'good' : 'miss'; };
 // 開始後第 ms 毫秒：第幾輪、這一輪過了幾毫秒 u、離這一輪的「斬」差多少 dt（負＝早）、環縮多久 lead
 export function rhythmAt(ms, { step, loop }) { const all = loop * step, lead = RHYTHM.counts * step, turn = Math.floor(ms / all), u = ms - turn * all; return { turn, u, dt: u - lead, lead }; }
-// 目標環多大、放哪（css px；hero：腳的位置 x, y 與人物高 h）：圈得住人（人越大環越大），主角走到邊上時環停在畫面內
-export function goalAt({ x, y, h }, W, H) { const m = Math.min(W, H), r = clamp(h * 0.31, m * 0.2, m * 0.41), pad = r * 1.12 + 6; return { r, x: clamp(x, pad, W - pad), y: clamp(y - h * 0.45, pad, H - pad) }; }
+// 人在畫面上的比例（量遮罩得到的；h＝引擎給的人物高，含帽子的空間）：頭頂在腳上面 0.86 倍、臉到 0.58 倍、頭半寬 0.12 倍、身體半寬 0.19 倍
+const BODY = Object.freeze({ top: 0.86, hat: 0.92, chin: 0.58, mid: 0.43, head: 0.12, half: 0.19 });
+export const SAFE = Object.freeze({ top: 140, bottom: 44 }); // 上緣留給瀏海、按鈕、小地圖；下緣留給手機的橫條
+// 目標環多大、放哪（css px；hero：腳的位置 x, y 與人物高 h）。大小只看畫面短邊，不跟主角變（忽大忽小就抓不準）；圓心是身體中間（腳在畫面外也一樣），整個環永遠在畫面裡、不壓到按鈕。
+// over 0～1：近鏡頭主角大到把環擋住時，環改畫在身上（兩條細線，在臉的下面）
+export function goalAt({ x, y, h }, W, H, safe = SAFE) { const r = Math.min(W, H) * 0.2, pad = r * 1.16 + 6; return { r, x: clamp(x, pad, W - pad), y: clamp(y - h * BODY.mid, safe.top + pad, H - safe.bottom - pad), over: clamp((h * BODY.half / r - 0.75) / 0.3) }; }
 
 // 一次跳動開始後第 ms 毫秒：r 擴到幾成（0～1）、glow 主角亮幾成、still 停的那一拍走到哪（0→1→0）；phase：out、hold、in、glow；整個結束＝null
 export function beatAt(ms, { outMs, holdMs, inMs } = HEART) {
@@ -43,16 +51,17 @@ export function beatAt(ms, { outMs, holdMs, inMs } = HEART) {
 // beat(name, i, 還要等幾毫秒)：該打鼓了（和負片同一格）：step 小跳、lub 第一下、dub 第二下、count 抓節奏的預告；hint()：該示範劃法了
 // rhythm：抓節奏 { kind, step 一拍幾毫秒, loop 一輪幾拍, good 不錯的範圍 }；kind＝'disc' 甲（負片是環裡面那一塊，往主角縮）、'iris' 乙（負片在環外面，從四周合攏）、'ring' 丙（只有環，重疊那一下負片才從主角張開）。沒給＝現在的心跳
 export function createHeart({ beat = () => {}, hint = () => {}, rhythm = null } = {}) {
-  let lap = null, goal = 0, hit = null, miss = null, drum = -1, seen = null; // 抓節奏：第幾輪、這一輪的目標環多大、命中在哪、這一輪 MISS 在哪、打到第幾拍、上一格畫的環
+  let lap = null, goal = 0, hit = null, miss = null, drum = -1, seen = null, wasMs = null, jam = null; // 抓節奏：第幾輪、這一輪的目標環多大、命中在哪、這一輪 MISS 在哪、打到第幾拍、上一格畫的環、上一格的時刻、哪一輪畫面卡過
   let mode = 'off', t0 = 0, last = -Infinity, index = 0, from = { r: 0, k: 1 }, calm = false, eco = false, queued = null, shown = null, spent = false; const said = new Set(); // last 上一次跳動的起點；queued 太密的小跳：先記著；spent 省電版已經跳過那一次
   const say = (key, call) => { if (!said.has(key)) { said.add(key); call(); } }; // 每一下只叫一次
-  const enter = (next, t) => { from = shown ? { r: shown.r, k: shown.k, flip: shown.flip, core: shown.core } : { r: 0, k: calm ? 0 : 1 }; mode = next; t0 = t; drum = -1; lap = null; said.clear(); };
+  const enter = (next, t) => { from = shown ? { r: shown.r, k: shown.k, flip: shown.flip, core: shown.core } : { r: 0, k: calm ? 0 : 1 }; mode = next; t0 = t; drum = -1; lap = wasMs = jam = null; said.clear(); };
   const drums = (p, tag, first, second, i) => { say(`${tag}a`, () => beat(first, i)); if (p.phase === 'in' || p.phase === 'glow') say(`${tag}b`, () => beat(second, i)); }; // 畫面卡一格跳過了某一段：該打的照樣打
   // 抓節奏的這一刻。flip 負片在環外面、core 環裡那一塊變負片幾成、wave 邊緣多霧（越靠近目標越乾淨，才看得準）。
   // ring：goal 目標環半徑、band 帶子半寬＝Perfect 的範圍、edge 縮圈半徑、*A 亮度、hot 重疊那一下多亮、lamp 亮幾段（−1＝不是這種）、ghost 你按在哪、tint 哪一級的顏色、burst 碎了幾成（−1＝沒有）、side 符文在縮圈的外側還是內側、dark 目標環襯暗底（背後是彩色的世界時）
   const blank = () => ({ goal, goalA: 0, band: 0, edge: 0, edgeA: 0, hot: 0, lamp: -1, ghost: 0, ghostA: 0, tint: null, burst: -1, side: rhythm.kind === 'iris' ? 1 : -1, dark: rhythm.kind === 'disc' && !eco && !calm ? 0 : 1 });
   function chase(ms, g) {
-    const R = RHYTHM, { step, loop, kind } = rhythm, n = Math.floor((ms + R.ahead) / step), b = n % loop, { turn, u, dt, lead } = rhythmAt(ms, rhythm);
+    const R = RHYTHM, { step, loop, kind } = rhythm, n = Math.floor((ms + R.ahead) / step), b = n % loop, { turn, u, dt, lead } = rhythmAt(ms + R.lead, rhythm); // 畫的是「看到的那一刻」
+    if (wasMs !== null && ms - wasMs > step) jam = turn; wasMs = ms; // 畫面卡住超過一拍：這一圈看不到怎麼縮的，作廢，按偏了也不算 MISS
     if (n > drum) { drum = n; if (b <= R.counts) beat(b < R.counts ? 'count' : 'lub', b < R.counts ? b : 1, Math.max(0, n * step - ms)); } // 提早排進聲音時鐘：不受一格畫面多長影響
     if (turn !== lap) { lap = turn; goal = g.goal; miss = null; if (turn >= 0) last = Math.max(last, t0 + turn * loop * step); } // 環多大一輪只定一次：途中鏡頭推拉，目標不跟著變
     const near = Math.max(0, 1 - (R.from - 1) * dt / lead), edge = goal * near, tail = dt - R.great, q = blank(), c = { r: 0, k: 0, glow: 0, zoom: 1, duck: R.duck * clamp(u / 300) * (1 - clamp(tail / 300)), full: false, flip: 0, core: 0, wave: 0.35 * clamp((near - 1.5) / 2.5), ring: q };
@@ -96,7 +105,7 @@ export function createHeart({ beat = () => {}, hint = () => {}, rhythm = null } 
     set(on, t, quiet = false, thrifty = false) {
       const changed = quiet !== calm; calm = quiet; eco = thrifty; if (mode === 'touch') return; if (!on) { queued = queued?.keep ? queued : null; spent = false; if (mode === 'beat' || mode === 'calm') { if (shown) enter('drop', t); else mode = 'off'; } return; }
       const next = quiet && !rhythm ? 'calm' : 'beat'; queued = null; if (spent || mode === next) return; if (changed && shown) { enter('drop', t); return; } if (mode === 'step' || mode === 'drop') return; // 小跳、收回演完再開始
-      enter(next, next === 'calm' ? t : Math.max(t, last + HEART.gapMs));
+      const early = rhythm ? RHYTHM.lead : 0; enter(next, next === 'calm' ? t : Math.max(t, last + HEART.gapMs) + early); // 環提早 lead 畫：第一圈也從頭開始，兩次負片的起點才真的隔 3 秒
     },
     // 神力過了第 i 關：小跳一次；離上一次太近就等一下、只跳最新的那一關
     step(i, t) { if (calm || eco || (mode !== 'off' && mode !== 'step')) return; queued = { i, keep: true }; this.tick(t); },
@@ -104,10 +113,11 @@ export function createHeart({ beat = () => {}, hint = () => {}, rhythm = null } 
     // 手指按下的那一刻就判定（只有抓節奏）→ { grade 哪一級, dt 差幾毫秒（負＝早；−∞＝還沒開始數） }；沒開抓節奏、或這一圈已經 MISS 過＝null。
     // 命中：世界馬上停在負片，等玩家畫。MISS：負片退回去，鼓和環照走
     press(t) {
-      if (!rhythm || mode === 'touch') return null; const at = mode === 'beat' ? rhythmAt(t - t0, rhythm) : null, dt = at?.dt ?? -Infinity, grade = judge(dt, rhythm.good), r = seen?.edgeA > 0 ? seen.edge : 0;
-      if (!GRADES[grade].hit) { if (miss) return null; if (at) miss = { t, r, at: shown?.r ?? 0, k: shown?.k ?? 0, flip: shown?.flip ?? 0 }; return { grade, dt }; }
+      if (!rhythm || mode === 'touch') return null; const at = mode === 'beat' ? rhythmAt(t - t0 - RHYTHM.lag, rhythm) : null, dt = at?.dt ?? -Infinity, grade = judge(dt, rhythm.good), r = seen?.edgeA > 0 ? seen.edge : 0;
+      if (!GRADES[grade].hit) { if (miss || (at && (jam === at.turn || t - t0 - wasMs > rhythm.step))) return null; if (at) miss = { t, r, at: shown?.r ?? 0, k: shown?.k ?? 0, flip: shown?.flip ?? 0 }; return { grade, dt }; }
       if (miss) return null; hit = { grade, dt, t, goal, r }; if (dt < -RHYTHM.ahead && dt >= -RHYTHM.great) beat('lub', 1, -dt); this.touch(t); return { grade, dt }; // 早一點點按：那一下重鼓還沒排，照樣在拍子上響
     },
+    forgive() { miss = null; }, // 第二根手指跟著落下：那是兩指轉鏡頭，不是按偏
     phase: t => (rhythm && mode === 'beat' ? rhythmAt(t - t0, rhythm) : null), // 現在走到這一輪的哪裡（拍樣片、診斷用）
     ring: t => (rhythm ? after(t) : null), // 斬擊已經開始了，符文還沒散完：接著畫
     touch(t) { queued = null; if (mode !== 'touch') { last = t; enter('touch', t); } },
@@ -123,13 +133,18 @@ export function createHeart({ beat = () => {}, hint = () => {}, rhythm = null } 
 // ★ 四級一眼分得出來：wide 多寬（畫面短邊的幾成）、ms 停多久、glow 光暈、way 怎麼跳（Perfect 砸下來、Great 彈出來、Good 浮上來、MISS 像果凍晃兩下）
 const S = (x, y = x, up = 0) => `translate(-50%,${up}px) scale(${x},${y})`;
 export const POP = Object.freeze({
-  perfect: { wide: 0.66, ms: 1250, glow: 'rgb(255 190 60 / 95%)', way: [{ transform: S(2.4), opacity: 0.2 }, { transform: S(0.92), opacity: 1, offset: 0.06 }, { transform: S(1.08), offset: 0.12 }, { transform: S(1), offset: 0.19 }, { transform: S(1, 1, -4), opacity: 1, offset: 0.78 }, { transform: S(1.06, 1.06, -24), opacity: 0 }] },
+  perfect: { wide: 0.66, ms: 1250, glow: 'rgb(255 190 60 / 95%)', way: [{ transform: S(1.45), opacity: 0.2 }, { transform: S(0.92), opacity: 1, offset: 0.06 }, { transform: S(1.08), offset: 0.12 }, { transform: S(1), offset: 0.19 }, { transform: S(1, 1, -4), opacity: 1, offset: 0.78 }, { transform: S(1.06, 1.06, -24), opacity: 0 }] },
   great: { wide: 0.52, ms: 1000, glow: 'rgb(110 160 255 / 85%)', way: [{ transform: S(0.5), opacity: 0.3 }, { transform: S(1.14), opacity: 1, offset: 0.08 }, { transform: S(1), offset: 0.17 }, { transform: S(1, 1, -4), opacity: 1, offset: 0.74 }, { transform: S(1, 1, -20), opacity: 0 }] },
   good: { wide: 0.42, ms: 900, glow: 'rgb(90 220 130 / 65%)', way: [{ transform: S(0.92, 0.92, 16), opacity: 0.2 }, { transform: S(1), opacity: 1, offset: 0.11 }, { transform: S(1, 1, -3), opacity: 1, offset: 0.7 }, { transform: S(1, 1, -14), opacity: 0 }] },
   miss: { wide: 0.34, ms: 900, glow: 'rgb(255 140 180 / 55%)', way: [{ transform: S(0.6), opacity: 0.3 }, { transform: S(1.28, 0.70, 5), opacity: 1, offset: 0.08 }, { transform: S(0.84, 1.20, -9), offset: 0.21 }, { transform: S(1.10, 0.92, 2), offset: 0.34 }, { transform: S(0.97, 1.03, -2), offset: 0.47 }, { transform: S(1), opacity: 1, offset: 0.72 }, { transform: S(0.96, 0.96, 10), opacity: 0 }] },
 });
-// 字放哪：頭頂上方；鏡頭太近、頭上沒有空位就放到胸口（不擋臉）。hero { x, y 腳, h 人物高 }、w/tall 字的寬高、top 上面留給按鈕的高度 → { x 中心, y 上緣 }
-export function popAt({ x, y, h }, w, tall, W, top = 100) { const head = y - h, over = head - tall - 8; return { x: clamp(x, w / 2 + 6, W - w / 2 - 6), y: over >= top || !h ? Math.max(top, over) : head + h * 0.42 }; }
+// 字放哪（hero { x, y 腳, h 人物高 }、w/tall 字的寬高、top 上面留給按鈕與代幣列的高度）→ { x 中心, y 上緣, k 縮多少 }：永遠完整在畫面裡、不蓋臉
+export function popAt({ x, y, h }, w, tall, W, H, top = 100) {
+  const hat = y - h * BODY.hat, mid = clamp(x, w / 2 + 6, W - w / 2 - 6); if (!h || hat - tall - 6 >= top) return { x: mid, y: h ? hat - tall - 6 : H * 0.3, k: 1 }; // 頭頂上方
+  const face = h * BODY.head + 10, right = W - x - face - 6, left = x - face - 6, room = Math.max(left, right), k = Math.min(1, room / w); // 鏡頭近、頭頂沒有位置：臉的旁邊，哪邊空放哪邊，放不下就縮小
+  if (k >= 0.5) return { x: x + (right >= left ? 1 : -1) * (face + w * k / 2), y: clamp(y - h * (BODY.top + BODY.chin) / 2 - tall * k / 2, top, H - SAFE.bottom - tall * k), k };
+  return { x: mid, y: clamp(y - h * BODY.chin + 8, top, H - SAFE.bottom - tall), k: 1 }; // 兩邊都太窄：下巴底下
+}
 // art(哪一級) → { url, ratio 高／寬 }；wallet() 現在幾枚代幣；coin 代幣圖；land(第幾枚)：落進代幣列那一刻（叮一聲）
 export function createPop({ doc, box, mount, art, wallet = () => 0, coin = '', land = () => {}, rnd = Math.random }) {
   const view = doc.defaultView, timers = new Set(); let root = null, word = null, bar = null, shut = null;
@@ -149,8 +164,8 @@ export function createPop({ doc, box, mount, art, wallet = () => 0, coin = '', l
   }
   return { hide, shown: () => root !== null,
     show(grade, hero, tokens = 0) { // 新的一個字直接換掉舊的（連按時不會疊成一團）
-      const pic = art?.(grade); word?.remove(); word = null; if (!pic) return; const b = box(), P = POP[grade], w = P.wide * Math.min(b.w, b.h), at = popAt(hero, w, w * pic.ratio, b.w), e = word = make(`left:${at.x}px;top:${at.y}px;width:${w}px;height:${w * pic.ratio}px;filter:drop-shadow(0 0 ${grade === 'perfect' ? 14 : 8}px ${P.glow});will-change:transform,opacity`, stage(), 'img'); e.src = pic.url; e.alt = GRADES[grade].word;
-      e.animate?.(P.way, { duration: P.ms, easing: 'ease-out', fill: 'both' }); later(() => { e.remove(); if (word === e) word = null; rest(); }, P.ms); if (tokens > 0) pay(tokens, { x: at.x, y: at.y });
+      const pic = art?.(grade); word?.remove(); word = null; if (!pic) return; const b = box(), P = POP[grade], w = P.wide * Math.min(b.w, b.h), at = popAt(hero, w, w * pic.ratio, b.w, b.h), e = word = make(`left:${at.x}px;top:${at.y}px;width:${w * at.k}px;height:${w * at.k * pic.ratio}px;filter:drop-shadow(0 0 ${grade === 'perfect' ? 14 : 8}px ${P.glow});will-change:transform,opacity`, stage(), 'img'); e.src = pic.url; e.alt = GRADES[grade].word;
+      e.animate?.(P.way, { duration: P.ms, easing: 'ease-out', fill: 'both' }); later(() => { e.remove(); if (word === e) word = null; rest(); }, P.ms); if (tokens > 0) pay(tokens, { x: Math.min(b.w - 44, at.x + w * at.k * 0.36), y: at.y + 6 }); // 從字的右上角噴：不和上面中間的代幣列疊在一起
     } };
 }
 
