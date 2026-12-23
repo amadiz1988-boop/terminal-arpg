@@ -1,13 +1,8 @@
-// G8L-211 畫面增強（設定「畫面增強」，預設開；g211-gfx-style R3 推薦組合 A＋C＋D 上線版，R4）。Legacy 原檔不改，全部掛在 Legacy 自己的入口：
-//   A 離線重烘光照：地面著色器原本乘 lightmap.a，換成離線烘的「太陽可見度×太陽色＋天空可見度×天空色」（public/ro/client/gfx-bake/<地圖>.png，
-//     scripts/bake-odin-gfx-light.mjs 產生，亮度倍率讓地面平均亮度等於原廠）。沒有烘焙檔的地圖照原廠光照圖。
-//   D 雲影＋淡調色：雲的影子只遮太陽那一份光，地面、新影子、角色（Ground.getShadowFactor）同一片雲；調色在地面、模型、精靈的片段著色器尾端。
-//   新影子：原廠腳下圓影用 Legacy 自己的開關 Entity.hideShadow 關掉（Entity/EntityRender.js:376），角色與怪物改畫沿太陽反方向拉長的影子。
-//   C 會動的光：技能特效那一層的自發光擴散成光場，照亮地面與角色＋泛光（原廠後製模組格式，PostProcess.js:27）；角色迎光邊緣光與受光面（精靈著色器）。
-// 注入入口：WebGL.createShaderProgram（Legacy 的 Models 也在這裡注入 OccluderFade，Map/Models.js:100）；每幀入口：Ground.render（MapRenderer.js:333，
-//   地面是每幀第一個畫的東西）、EffectManager.render（:390、:403 前後各留一張 1/4 快照）。都是 Legacy 預設匯出物件上的屬性，包一層、原函式照呼叫。
-// 降級照 odin-dof.mjs（DESIGN-CINEMA §6.2）：連續兩個 5 秒窗都超過 10% 的幀 >45 ms 就降一級（R1b）、不回升：1 全開 → 2 不開 C → 3 原廠影子＋不開 C＝省電（A、D、天氣留著）。
-// 效能模式（GraphicsSettings.performanceMode，低階機）直接從第 3 級開始。閒置（4 秒內沒有新特效）C 的後製模組不啟用：場景照原廠直接畫到畫面上。
+// G8L-211 畫面增強（設定「畫面增強」，預設開；g211-gfx-style R3 推薦組合 A＋C＋D 上線版，R4）。Legacy 原檔不改，全部掛在 Legacy 自己的入口： A 離線重烘光照：地面著色器原本乘 lightmap.a，換成離線烘的「太陽可見度×太陽色＋天空可見度×天空色」（public/ro/client/gfx-bake/<地圖>.png，
+//     scripts/bake-odin-gfx-light.mjs 產生，亮度倍率讓地面平均亮度等於原廠）。沒有烘焙檔的地圖照原廠光照圖。 D 雲影＋淡調色：雲的影子只遮太陽那一份光，地面、新影子、角色（Ground.getShadowFactor）同一片雲；調色在地面、模型、精靈的片段著色器尾端。
+//   新影子：原廠腳下圓影用 Legacy 自己的開關 Entity.hideShadow 關掉（Entity/EntityRender.js:376），角色與怪物改畫沿太陽反方向拉長的影子。 C 會動的光：技能特效那一層的自發光擴散成光場，照亮地面與角色＋泛光（原廠後製模組格式，PostProcess.js:27）；角色迎光邊緣光與受光面（精靈著色器）。
+// 注入入口：WebGL.createShaderProgram（Legacy 的 Models 也在這裡注入 OccluderFade，Map/Models.js:100）；每幀入口：Ground.render（MapRenderer.js:333， 地面是每幀第一個畫的東西）、EffectManager.render（:390、:403 前後各留一張 1/4 快照）。都是 Legacy 預設匯出物件上的屬性，包一層、原函式照呼叫。
+// 降級照 odin-dof.mjs（DESIGN-CINEMA §6.2）：連續兩個 5 秒窗都超過 10% 的幀 >45 ms 就降一級（R1b）、不回升：1 全開 → 2 不開 C → 3 原廠影子＋不開 C＝省電（A、D、天氣留著）。 效能模式（GraphicsSettings.performanceMode，低階機）直接從第 3 級開始。閒置（4 秒內沒有新特效）C 的後製模組不啟用：場景照原廠直接畫到畫面上。
 import { gfxMode } from './odin-dof.mjs';
 import { installWeather, skyLookOf, weatherTier } from './odin-gfx-weather.mjs'; // 天氣補齊（g211-gfx-weather）：雪、櫻花、落葉、霧團、煙火、天空
 import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
