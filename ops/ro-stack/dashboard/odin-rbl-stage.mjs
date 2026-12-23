@@ -38,7 +38,7 @@ import { createRblFeed, entryLook } from './odin-rbl-feed.mjs';
 import DB from './vendor/rbl/DB/DBManager.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
 import { countMissing, missing, watchMissing } from './odin-rbl-missing.mjs';
-import { contextOptions, shellGl, watchContext } from './odin-rbl-context.mjs'; // G8L-211 resume-freeze: a WebGL context the phone took back is replaced (odin-rbl-context.mjs)
+import { contextOptions, sameUniforms, shellGl, watchContext } from './odin-rbl-context.mjs'; // G8L-211 resume-freeze: a WebGL context the phone took back is replaced (odin-rbl-context.mjs)
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { eyeProjection } from './odin-hunt-director.mjs';
 import { createTwChatter, createTwGate, aheadLooks, freeLook, keepLooks, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js'; import { installSpriteSmooth } from './odin-rbl-sprite-smooth.mjs'; installSpriteSmooth({ api: WebGL, Batch: SpriteBatch, Renderer: SpriteRenderer }); import { installLazyPost } from './odin-rbl-post-lazy.mjs'; const lazyPost = installLazyPost({ PostProcess, keep: () => !balance.idle }); import { installGroundFree } from './odin-rbl-ground-free.mjs'; installGroundFree({ Ground, Texture }); // G8L-211 mem-budget B：怪物／NPC 索引圖的 LINEAR 著色器（在 odin-gfx 注入之前裝）；C：後製緩衝用到才建；E：地面拼圖畫布上傳後放掉
@@ -276,15 +276,21 @@ function watchMapLoad(callback, loadId) {
 const overlay = globalThis.document?.createElement('div');
 const PARK_HIDDEN_MS = 5 * 60 * 1000; const PARK_CLOSED_MS = 60 * 60 * 1000; // a closed eye's kept map is freed once the tab has been hidden this long (phones are short of memory), or closed this long in sight (M15, user 12/18: at least an hour)
 let drawing = false, drawn = 0; // drawn: Legacy frames since the current map's onLoad (createRblStage ready)
+// g211-fps-main: the box is written again only when the canvas's own style or hidden changed (five style reads, twice a frame, were 2% of the main thread).
+// takeRecords() sees a change made earlier in this very task, before the observer is called. A canvas the eye has not placed (offset* below) is measured every time.
+let boxed = null; const boxWatch = overlay ? new globalThis.MutationObserver(() => { boxed = null; }) : null; // boxed: the canvas whose box the layer has now
 function placeOverlay(canvas) {
-  if (!canvas.parentNode) { overlay.hidden = true; return; }
+  if (!canvas.parentNode) { overlay.hidden = true; boxed = null; return; }
   if (overlay.previousSibling !== canvas) canvas.after(overlay);
+  if (boxed === canvas && !boxWatch.takeRecords().length) return;
   // The eye gives the canvas its box in px (odin-eye.js showLegacy); reading that back costs no layout. offset* would force style and layout every
   // Legacy frame, right after the eye's frame wrote its masks: only a canvas the eye has not placed yet is measured.
   const s = canvas.style, box = s.left && s.top && s.width && s.height ? { left: s.left, top: s.top, width: s.width, height: s.height, clipPath: s.clipPath }
     : { left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: `${canvas.offsetWidth}px`, height: `${canvas.offsetHeight}px`, clipPath: s.clipPath };
   if (overlay.dataset.holes) box.clipPath = overlay.dataset.holes; for (const [key, value] of Object.entries(box)) if (overlay.style[key] !== value) overlay.style[key] = value; // holes: G8L-211 R4 狩獵沉浸的子畫面與小格畫在主畫布裡，疊層在那裡挖洞（odin-hunt-stage.mjs holes）
   overlay.hidden = canvas.hidden;
+  boxWatch.disconnect(); boxWatch.observe(canvas, { attributes: true, attributeFilter: ['style', 'hidden'] });
+  boxed = s.left && s.top && s.width && s.height ? canvas : null;
 }
 function scopeOverlays() {
   overlay.className = 'entity-overlay';
@@ -336,7 +342,7 @@ function boot(aliases) {
   // hands its alias table to the thread at start (GameEngine.js:98 Thread.send('CLIENT_FILES_ALIAS', DB.mapalias)) and MapLoader.js:292-296 asks
   // data/<alias>. The stage runs no DB.init, so it hands the tree's scope.json rows (generator: mapAliases, the same parse) the same way.
   Thread.send('CLIENT_FILES_ALIAS', aliases ?? {});
-  Renderer.gl = shellGl(getContext(Renderer.canvas, contextOptions())); countGl(Renderer.gl); // G8L-211 crash-report: live textures / buffers (odin-hunt-diary.mjs), from the context's first object
+  Renderer.gl = shellGl(getContext(Renderer.canvas, contextOptions())); countGl(Renderer.gl); sameUniforms(Renderer.gl); // G8L-211 crash-report: live textures / buffers (odin-hunt-diary.mjs), from the context's first object
   if (!Renderer.gl) throw new Error('WebGL is not available');
   keepPrograms(Renderer.gl); // FPS-1（12/23）：同一支著色器一頁只編一次
   const draw = Renderer._render; // oxlint-disable-line typescript/unbound-method -- 存著原本的，用 .apply(this) 呼叫
@@ -459,10 +465,13 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   }
   // the original is the eye's music, except on a map the lobby's own list owns; muted (volume 0) it is not even loaded (bgm-loop; BGM.js:111 with Preferences.BGM.play off)
   const sounds = () => want && !music.lobbyOwns?.(map) && (Number(music.volume()) || 0) > 0;
+  let hushed = false; // stopped already: the eye asks every frame (syncVolume), and each BGM.stop reads and writes the media element again
   function musicPlayback() {
     if (!musicSet) return;
     musicVolume();
     AudioPreferences.BGM.play = sounds();
+    if (hushed && !AudioPreferences.BGM.play && BGM.audio.paused && !held) return;
+    hushed = !AudioPreferences.BGM.play;
     if (!sounds()) { BGM.stop(); holdLobby(false); return; }
     if (ready && BGM.filename) BGM.play(BGM.filename); // already playing it: BGM.js:99 returns
   }
@@ -473,15 +482,17 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // The eye's idle mouse point: NaN, inside no rectangle. Its Mouse is the Controls shell (point 0, 0), and Legacy's hover pick (MapRenderer.js:418-421,
   // turned on again by every teleport and map load, :254, :658) found any sprite over the canvas's corner and threw out the rest of each frame (R18 實掛).
   const idleScreen = Mouse.screen = { x: NaN, y: NaN, width: 0, height: 0 }, lookScreen = { x: 0, y: 0, width: 0, height: 0 };
+  // g211-fps-main: NaN hits nothing, yet Legacy walks its floor ray 200 steps and then every entity's box, each frame (MapRenderer.js:338, :418): answered at once.
+  for (const [owner, miss] of [[Altitude, false], [EntityManager, null]]) { const pick = owner.intersect; owner.intersect = function (...args) { return Number.isNaN(Mouse.screen.x) ? miss : pick.apply(this, args); }; }
   Object.assign(CameraPreferences, { zoom: 125, indoorZoom: 125 }); let lookHeld = null, zoomHome = null; // zoomHome: the saved zoom before the first pinch (cameraZoom), given back by every cameraReset; a page closed while pinched out in full screen never gave the zoom back: each page starts at Legacy's default
-  let canvas = Renderer.canvas, panel = { width: 0, height: 0, dpr: 1, cx: 0, cy: 0, scaleH: 0 }, fitted = { ...panel };
+  let canvas = Renderer.canvas, panel = { width: 0, height: 0, dpr: 1, cx: 0, cy: 0, scaleH: 0 }, fitted = { ...panel }; const SIDES = Object.keys(panel);
   // Renderer.resize (Renderer/Renderer.js:291-334) with the eye's panel in place of the window. Legacy's camera looks at the hero from the
   // middle of the screen; the eye's hole is off centre (its field's win point), so the projection is shifted, not the canvas: the canvas keeps
   // the LOG's box and with it the reveal clip the other layers use.
   function fit() {
     const { width, height, dpr } = panel;
     if (!Renderer.gl || !(width > 0 && height > 0)) return;
-    if (Object.keys(panel).every(key => fitted[key] === panel[key])) return;
+    if (SIDES.every(key => fitted[key] === panel[key])) return;
     Object.assign(fitted, panel);
     Renderer.width = width;
     Renderer.height = height;

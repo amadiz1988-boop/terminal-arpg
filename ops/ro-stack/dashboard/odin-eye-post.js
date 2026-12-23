@@ -252,12 +252,20 @@
       if (h > 0) box.style.height = `${h}px`;
       win.after(box);
       st.battle = body;
-      const rows = log.querySelectorAll?.('.event') ?? [];
-      for (let i = Math.max(0, rows.length - maxRows); i < rows.length; i++) battleRow(rows[i]);
+      fillBattle();
     }
-    function battleRow(node) {
-      if (!st.battle || !node.classList?.contains('event') || node.classList.contains('combat-replay')) return; // 重播列＝舊歷史，不補
-      st.battle.append(node.cloneNode(true));
+    function fillBattle() { // 從 LOG 重補最後一頁：剛長出來的時候、離開全螢幕的時候（app.js pageUncovered）
+      if (!st.battle) return;
+      while (st.battle.children.length) st.battle.children[0].remove();
+      const rows = log.querySelectorAll?.('.event') ?? [];
+      battleRows(Array.from(rows).slice(-maxRows));
+    }
+    // 一批新列一起補、捲一次底（每捲一次就要排版一次）；全螢幕蓋著（那個窗是 display:none）就不補，離開時整頁重補（g211-fps-main）
+    function battleRows(nodes) {
+      if (!st.battle || doc.documentElement?.classList?.contains('odin-fs')) return;
+      let added = false;
+      for (const node of nodes) if (node.classList?.contains('event') && !node.classList.contains('combat-replay')) { st.battle.append(node.cloneNode(true)); added = true; } // 重播列＝舊歷史，不補
+      if (!added) return;
       while (st.battle.children.length > maxRows) st.battle.children[0].remove();
       st.battle.scrollTop = st.battle.scrollHeight;
     }
@@ -274,7 +282,7 @@
       }
       return all ? shown / all : 0;
     }
-    return { syncView, revealClip, fullClip, debrisOf, showBattle, battleRow, hideBattle, shownRatio, FULL_GONE };
+    return { syncView, revealClip, fullClip, debrisOf, showBattle, fillBattle, battleRows, hideBattle, shownRatio, FULL_GONE };
   }
 
   root.roOdinEyePost = Object.freeze({ create, buildField, full });
