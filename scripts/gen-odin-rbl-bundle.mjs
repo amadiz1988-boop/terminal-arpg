@@ -224,6 +224,16 @@ export const DAMAGE_BOX_SWAPS = Object.freeze([
 ]);
 export const damageBoxFill = code => DAMAGE_BOX_SWAPS.reduce((c, [anchor, times, to]) => { if (c.match(anchor)?.length !== times) throw new Error(`Damage.js: anchor moved ${anchor}`); return c.replace(anchor, to); }, code);
 export const damageBox = swapPlugin('g8l-damage-box', 'Renderer/Effects/Damage.js', damageBoxFill);
+// G8L-211 g211-fps-main（12/24）：每個傷害數字不再各畫一張 2D 畫布，理由與做法在 odin-rbl-uploads.mjs numberTexture。0～9 的點陣在載入時就讀好，打怪途中不讀。接在 damageBox 後面（框的寬高照它的）。vendor 檔不動。
+export const DAMAGE_NUMBER_SWAPS = Object.freeze([
+  [/skinData\.numbers\[i\] = sprNumbers\.getCanvasFromFrame\(i\);/, 'g8lDigitDots(skinData.numbers[i] = sprNumbers.getCanvasFromFrame(i));'],
+  [/\t\tif \(procCanvas\.width !== finalWidth[\s\S]*?gl\.generateMipmap\(gl\.TEXTURE_2D\);\n\t\t\}\n(?=\n\t\tobj\.texture = texture;)/,
+    '\t\tconst texture = g8lNumberTexture(gl, numbers, numbersData, { width: finalWidth, height: finalHeight, x: (finalWidth - width) >> 1, y: (finalHeight - height) >> 1, tall: height, gap: PADDING, mips: Configs.get(\'enableMipmap\') });\n'],
+  [/gl\.deleteTexture\(damage\.texture\);/, 'g8lReleaseNumber(gl, damage.texture);'],
+  [/gl\.deleteTexture\(item\.texture\);/, 'g8lReleaseNumber(gl, item.texture);'],
+]);
+export const damageNumberFill = code => `import { digitDots as g8lDigitDots, numberTexture as g8lNumberTexture, releaseNumber as g8lReleaseNumber } from '../../../../odin-rbl-uploads.mjs';\n${swapped('Renderer/Effects/Damage.js', DAMAGE_NUMBER_SWAPS, code)}`;
+export const damageNumber = swapPlugin('g8l-damage-number', 'Renderer/Effects/Damage.js', damageNumberFill);
 // 每格白工第 12 條（特效兩趟裡「這一趟一個都沒有」的類別整類跳過準備與收尾）試過、不做：原廠畫人物時自己不設精靈的深度（SpriteRenderer.depth，Entity/EntityRender.js 沒有這一行），
 // 靠的就是人物之前那一趟裡 ThreeDEffect／TwoDEffect 的準備動作順手歸零（ThreeDEffect.js:938、TwoDEffect.js:748）；省掉後它停在上一格最後一個傷害數字留下的值（Damage.js:670），
 // 人物整個往鏡頭前跳、技能特效蓋不到（真舞台同格對照 2～10% 的點不同，g211-fps-layers REPORT）。而且手機實測每格少幾十個指令量不出差（逐筆多送 430 個指令才 +0.13 毫秒）。
@@ -247,7 +257,7 @@ const preloadOf = (source, dir) => {
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, idleClean, workerPair],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, damageNumber, idleClean, workerPair],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)
