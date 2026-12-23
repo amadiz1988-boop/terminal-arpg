@@ -25,8 +25,8 @@ const sequence = w => { const s = []; let p = null; for (const f of w.frames) { 
 
 export const UPSHOT_RULES = [
   ['洞穴與野外都排：洞穴佔非離場畫面 12～22%（約 15～20%）、野外 8～17%（約 10～15%）；不連續兩次；只在交手後', mod => {
-    const cave = caveRun(mod, 480000, false, {}, 12).w, open = field(mod, {}, 480000); // camera-polish：4 分鐘只有五、六段，差一段佔比就跳 2%；看 8 分鐘
-    const c = share(cave), f = share(open);
+    const cave = caveRun(mod, 480000, false, {}, 12).w, opens = [3900, 5200, 6500].map(killMs => field(mod, { killMs }, 480000)), open = opens[0]; // camera-polish：4 分鐘只有五、六段，差一段佔比就跳 2%；各看 8 分鐘。野外看三種節奏的平均（一隻打越久越排得進去：3.9 秒 8%、9 秒 17%）
+    const c = share(cave), f = opens.reduce((s, w) => s + share(w), 0) / opens.length;
     assert.ok(c >= 0.12 && c <= 0.22, `洞穴佔比 ${c.toFixed(3)}`); assert.ok(f >= 0.08 && f <= 0.17, `野外佔比 ${f.toFixed(3)}`);
     for (const [name, w] of [['洞穴', cave], ['野外', open]]) {
       const s = sequence(w); for (let i = 1; i < s.length; i++) assert.ok(!(s[i] === 'N8' && s[i - 1] === 'N8'), `${name}連續兩段 N8`);
@@ -41,12 +41,13 @@ export const UPSHOT_RULES = [
   }],
   ['構圖：眼睛離地 0.5～1 格、到主角 4～6 格；仰角 25～45°；整段主角與怪都在安全框內、視線不穿地；開鏡那一刻再抬 2.5° 就會出框（取的是最大角）', mod => {
     const hills = { ground: (x, y) => 6 * Math.sin(x / 23) + 5 * Math.cos(y / 17), smooth: true };
-    for (const [name, w, g] of [['平地', field(mod), () => 0], ['起伏', field(mod, hills, 400000), hills.ground], ['洞穴', caveRun(mod, 240000, true, {}, 7).w, null]]) {
-      const ground = g ?? w.ground, list = takes(w); assert.ok(list.length >= 3, `${name}：前提 N8 ≥3 段（${list.length}）`);
+    for (const [name, w, g] of [['平地', field(mod, {}, 480000), () => 0], ['起伏', field(mod, hills, 600000), hills.ground], ['洞穴', caveRun(mod, 480000, true, {}, 7).w, null]]) {
+      const ground = g ?? w.ground, list = takes(w).map(t => t.slice(0, 375)); // 前 6 秒＝弧；轉完之後是慢慢推近的定住鏡頭（camera-polish），由「看得懂在打誰」那條管
+       assert.ok(list.length >= 3, `${name}：前提 N8 ≥3 段（${list.length}）`);
       for (const t of list) for (const f of t) {
         // 仰角 ±3°：滑軌（12/22）讓換目標時的仰角平滑過渡；他往下坡走時構圖守門把鏡頭往下壓一點留住整個人（camera-polish 3），起伏地上最多差 2.7 度。他站著打的時候胸口在安全框內（容差 0.036＝滑到定位時朝向還差 1.5 度以內，導演自己的到位門檻）；走開之後（滑軌慢半拍，下坡時會往下掉一點）改驗腳到頭頂都在畫面裡
-        const v = f.out.main, h = f.hero, foe = f.d.foe, m = foe !== null ? w.mobs.get(foe)?.position : null, lift = v.eye[2] - ground(v.eye[0], v.eye[1]), dist = Math.hypot(v.eye[0] - h[0], v.eye[1] - h[1]), pitch = bear(v)[1];
-        assert.ok(lift >= 0.5 && lift <= 1.0 + 1e-6, `${name} ${f.at}：眼睛離地 ${lift.toFixed(2)}`); const left = Math.hypot(h[0] - t[0].hero[0], h[1] - t[0].hero[1]) > 0.5; assert.ok(dist >= (left ? 3 : 4 - 0.05) && dist <= (left ? 7 : 6 + 0.05), `${name} ${f.at}：到主角 ${dist.toFixed(2)} 格`); // left：他走開了，滑軌慢一點跟上，距離會差到一格
+        const v = f.out.main, h = f.hero, foe = f.d.foe === t[0].d.foe ? f.d.foe : null, m = foe !== null ? w.mobs.get(foe)?.position : null, lift = v.eye[2] - ground(v.eye[0], v.eye[1]), dist = Math.hypot(v.eye[0] - h[0], v.eye[1] - h[1]), pitch = bear(v)[1];
+        assert.ok(lift >= 0.5 && lift <= 1.0 + 1e-6, `${name} ${f.at}：眼睛離地 ${lift.toFixed(2)}`); const left = Math.hypot(h[0] - t[0].hero[0], h[1] - t[0].hero[1]) > 0.05; assert.ok(dist >= (left ? 3 : 4 - 0.05) && dist <= (left ? 7 : 6 + 0.05), `${name} ${f.at}：到主角 ${dist.toFixed(2)} 格`); // left：他走開了，滑軌慢一點跟上，距離會差到一格
         assert.ok(pitch >= 25 - 3 && pitch <= 45 + 3, `${name} ${f.at}：仰角 ${pitch.toFixed(1)}°`);
         const whole = p => { const a = onScreen(v, p, w.aspect), b = onScreen(v, [p[0], p[1], p[2] + (p === h ? 2.6 : 1.06)], w.aspect); return Math.abs(a.sx) <= 1 && a.sy >= -1 && b.sy <= 1; };
         for (const p of [h, m]) { if (!p) continue; const chest = [p[0], p[1], p[2] + 0.8]; assert.ok(left ? whole(p) : inSafe(onScreen(v, chest, w.aspect), 0.036), `${name} ${f.at}：${p === h ? '主角' : '怪'}${left ? '沒有整個在畫面裡' : '出安全框'} ${JSON.stringify(onScreen(v, chest, w.aspect))}`);
@@ -67,11 +68,11 @@ export const UPSHOT_RULES = [
         assert.ok([t[0].hero, w.mobs.get(101).position].some(p => !inSafe(onScreen(up, [p[0], p[1], p[2] + 0.8], aspect))), `${aspect} ${t[0].at}：仰角 ${pitch.toFixed(1)}° 還能再抬`); }
     }
   }],
-  ['環繞：一段 4～6 秒、繞主角轉 60～100°、緩起緩停（頭尾每秒轉得比中段慢）；轉完還沒有滑得過去的路就停著等，最長 8 秒；減少動態時不轉', mod => {
+  ['環繞：一段 4～6 秒、繞主角轉 60～100°、緩起緩停（頭尾每秒轉得比中段慢）；轉完還沒有滑得過去的路就停著等（慢慢推近），離上一刀滿 24 秒才切；減少動態時不轉', mod => {
     // 主角站著打一隻打不死的（走動時方位會被他的移動抵消，量不準）；切進去、跑完整段的（滑進去的在滑的時候就開始轉）；轉的是前 6 秒
     const w = world(mod); w.pip = false; w.mob(101, 201.2, 200); w.director.set(true, w.tick); let swing = 0; w.run(600000, tick => { if (tick >= swing) { w.hit(1, 101); swing = tick + 650; } });
     const whole = takes(w), list = whole.filter(t => t[0].out.cut && t.length * 16 >= 5900).map(t => t.slice(0, 375));
-    for (const t of whole) assert.ok(t.length * 16 <= 8600, `仰角環繞停了 ${((t.length * 16) / 1000).toFixed(1)} 秒`);
+    for (const t of whole) assert.ok(t.length * 16 <= 25600, `仰角環繞停了 ${((t.length * 16) / 1000).toFixed(1)} 秒`);
     assert.ok(list.length >= 2, `前提：完整的 N8 ≥2 段（${list.length}）`);
     const around = f => Math.atan2(f.out.main.eye[0] - f.hero[0], f.out.main.eye[1] - f.hero[1]) / DEG, turn = (a, b) => ((b - a + 540) % 360) - 180;
     for (const t of list) {

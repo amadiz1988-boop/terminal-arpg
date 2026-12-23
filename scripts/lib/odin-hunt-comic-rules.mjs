@@ -105,11 +105,11 @@ export const COMIC_RULES = [
     x.frames.forEach((f, i) => { const main = f.out?.comic?.panels[0]; if (!main || !far[i]) return; const [x0, y0, x1, y1] = comic.bbox(main.poly), [px, py] = main.place; all++; both += director.part(director.frameBox(f.out.main, far[i][0], [far[i][1][0], Math.min(far[i][1][1], 3)], ((x1 - x0) / (y1 - y0)) * x.aspect), { x0: -2 * px, x1: 2 * (1 - px), y0: -2 * (1 - py), y1: 2 * py }) >= 0.7; });
     assert.ok(all > 1000 && both / all >= 0.93, `隔著打的橫式分格：正在打的怪看得到的時間只有 ${((100 * both) / all).toFixed(0)}%（${all} 幀）`);
   }],
-  ['分格的排法（camera-polish 4）：6.5 秒一隻的怪（交手 2～2.5 秒那半秒內裂開才來得及展開）一半以上展開成三格以上——快裂開時先換到能當主格的鏡頭、定住的先別換；小格排不出來的地方（獵物兩側都是牆）不一直抱著同一鏡等，最多 8 秒就換', (director, comic) => {
+  ['分格的排法（camera-polish 4）：6.5 秒一隻的怪（交手 2～2.5 秒那半秒內裂開才來得及展開）一半以上展開成三格以上——快裂開時先換到能當主格的鏡頭、定住的先別換；小格排不出來的地方（獵物兩側都是牆）不一直抱著同一鏡等，離上一刀滿 24 秒就換', (director, comic) => {
     const w = comicHunt(director, 900000, { smooth: true, killMs: 6500 }), list = runs(w.frames), many = list.filter(r => r.some(f => f.out.comic.panels.length >= 3)).length; assert.ok(list.length >= 12 && many >= list.length * 0.5, `15 分鐘 ${list.length} 段分格，展開成三格以上 ${many} 段`);
     const wall = (x, y) => { const a = Math.abs(Math.round(y) - 200); return a < 3 || a > 5; }, tight = world(director, { walkable: wall }); tight.panels = 5; tight.pip = false; tight.mob(7, 201.2, 200); tight.mob(8, 206, 200); tight.director.set(true, tight.tick); let next = 0, id = 7, from = tight.tick; // 兩側 3～5 格外是牆：小格的機位站不住
     tight.run(240000, t => { if (t >= next) { tight.hit(1, id); next = t + 650; } if (t - from >= 14000) { tight.kill(id); id = 100 + Math.round(t / 14000); tight.mob(id, 201.2, 200); from = t; } });
-    assert.equal(runs(tight.frames).length, 0, '前提：這裡排不出分格'); let held = 0, most = 0, was = null; for (const f of tight.frames) { held = f.d.shot === was && !f.out?.cut ? held + 16 : 0; was = f.d.shot; most = Math.max(most, held); } assert.ok(most <= 9200, `同一鏡抱了 ${(most / 1000).toFixed(1)} 秒`);
+    assert.equal(runs(tight.frames).length, 0, '前提：這裡排不出分格'); let held = 0, most = 0, was = null; for (const f of tight.frames) { held = f.d.shot === was && !f.out?.cut ? held + 16 : 0; was = f.d.shot; most = Math.max(most, held); } assert.ok(most <= 25600, `同一鏡抱了 ${(most / 1000).toFixed(1)} 秒`);
   }],
   ['分格的收：擊殺那一幀合回一格（120 ms 內收完）、低血同一幀合回、手指碰畫面合回、轉成橫式合回；橫式畫面出橫式版型', (director, comic) => {
     const w = comicHunt(director, 200000), list = runs(w.frames); let kills = 0;

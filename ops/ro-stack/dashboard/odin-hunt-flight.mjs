@@ -247,7 +247,7 @@ export const RAIL = Object.freeze({
   minMs: 2000, maxMs: 6500, // 兩個機位之間滑過去要多久（參考影片每次加減速 2～5 秒）；超過就不滑
   ramp: 0.3, // 滑的速度曲線：頭尾各三成在加減速
   settleMs: 800, // 滑到之後景深慢慢帶進來
-  pushPerS: 0.014, pushMax: 0.1, // 定住的鏡頭：沿視線慢慢推近，每秒 1.4%、最多一成
+  pushPerS: 0.014, pushMax: 0.1, // 定住的鏡頭：沿視線慢慢推近，每秒 1.4%、最多一成，再同樣慢慢退回來
 });
 // 一個軸走一步：goal 以每步最多 dp 的速度追（dp 已限速），x 照三階臨界阻尼跟著 p；top：速度的硬上限（前饋的過衝不准超過它）。
 function spring(c, dp, w, h, top) {

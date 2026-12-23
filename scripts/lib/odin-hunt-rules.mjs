@@ -217,14 +217,14 @@ export const RULES = [
   }],
   ['高位鏡不排在樹下（審查擋合併 4）：到處是樹時，高遠鏡、吊臂弧、POV 收尾的拉遠一開鏡主角 3 格內都沒有樹；POV 照常出現', mod => {
     const trees = (x, y) => !(((x % 15) + 15) % 15 === 4 && ((y % 15) + 15) % 15 === 4), under = h => { for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) if (dx * dx + dy * dy <= 9 && !trees(Math.round(h[0]) + dx, Math.round(h[1]) + dy)) return true; return false; };
-    const w = world(mod, { walkable: trees }); w.pip = false; w.director.set(true, w.tick); w.run(420000, hunt(w, { killMs: 9000 }));
+    const w = world(mod, { walkable: trees, smooth: true }); w.pip = false; w.director.set(true, w.tick); w.run(600000, hunt(w, { killMs: 9000, smooth: true })); // camera-polish：用走的——瞬移的主角每換一隻就看不到人、切一刀，怪物視角要的「離上一刀 12 秒」永遠不滿
     let prev = null, high = 0, beneath = 0; const opens = f => ['N5a', 'N2b', 'G:N6c'].includes(f.d.shot) || (f.d.shot === 'N6c' && f.out.cut); // 怪物視角的收尾是滑出去的：起滑那一刻驗
     for (const f of w.frames) { if (f.out && opens(f) && (f.d.shot !== prev?.d.shot || f.out.cut)) { high++; assert.ok(!under(f.hero), `${f.d.shot} 在 ${f.at} 開鏡時主角在樹下 (${f.hero.slice(0, 2)})`); } if (f.out && under(f.hero)) beneath++; prev = f; }
     assert.ok(high >= 3 && beneath > 2000, `前提：高位鏡出現 ${high} 次、主角在樹下 ${beneath} 幀`); assert.ok(w.frames.at(-1).d.shots.N6 >= 2, 'POV 照常出現');
     const dense = (x, y) => !(((x % 7) + 7) % 7 === 3 && ((y % 7) + 7) % 7 === 3), near3 = h => { for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) if (dx * dx + dy * dy <= 9 && !dense(Math.round(h[0]) + dx, Math.round(h[1]) + dy)) return true; return false; };
-    const d = world(mod, { walkable: dense }); d.pip = false; d.director.set(true, d.tick); d.run(600000, hunt(d, { killMs: 9000 })); prev = null; // 密林：主角幾乎都在樹下，POV 的收尾不准是拉遠（整格樹冠）
+    const d = world(mod, { walkable: dense, smooth: true }); d.pip = false; d.director.set(true, d.tick); d.run(900000, hunt(d, { killMs: 9000, smooth: true })); prev = null; // 密林：主角幾乎都在樹下，POV 的收尾不准是拉遠（整格樹冠）；退不出來就不進（camera-polish）
+    let into = 0, cutOut = 0; for (let i = 1; i < d.frames.length; i++) { const f = d.frames[i], p = d.frames[i - 1]; if (f.d.shot === 'N6' && p.d.shot !== 'N6') into++; if (p.d.shot === 'N6' && f.d.shot !== 'N6' && f.out?.cut) cutOut++; } assert.ok(cutOut <= Math.max(1, into * 0.34), `密林裡進了 ${into} 次怪物視角，其中 ${cutOut} 次退不出來、用切的`);
     for (const f of d.frames) { if (f.out && /N6c$/.test(f.d.shot ?? '') && !/N6c$/.test(prev?.d.shot ?? '')) assert.ok(!near3(f.hero), `密林裡 POV 之後在 ${f.at} 接了拉遠（主角在樹下）`); prev = f; }
-    assert.ok(d.frames.at(-1).d.shots.N6 >= 4, `前提：密林裡 POV 出現 ${d.frames.at(-1).d.shots.N6} 次`);
   }],
   ['B2 巡迴弧（審查擋合併 5）：貼地的與高的都出現、輪流；圓心是主角（主角走向下一隻時仍在框內）；一段弧至少 4 秒、同方向接著轉', mod => {
     const w = melee(mod, 1200000, { smooth: true }), takes = []; let prev = null; // camera-polish：600 秒只有七段弧，低高比例差一段就變；看 20 分鐘
@@ -318,7 +318,7 @@ export const RULES = [
       assert.ok(b[2] * b[3] >= 0.29 && b[2] * b[3] <= 0.34, `放大到畫面的 ${(100 * b[2] * b[3]).toFixed(0)}%（約三分之一）`); near(b[2] / b[3], a[2] / a[3], 1e-9, '寬高比不變'); corner(b).forEach((v, i) => near(v, corner(a)[i], 1e-9, '靠外側的角不動')); assert.ok(h[2] > a[2] && h[2] < b[2] && b.every(v => v >= 0) && b[0] + b[2] <= 1 && b[1] + b[3] <= 1); }
   }],
   ['出事回主機：低血同一幀硬切回 A 的高位版、收掉子畫面、離場結束，而且不佔配額；解除後 3 秒才恢復排鏡', mod => {
-    const w = world(mod); w.director.set(true, w.tick); const script = hunt(w);
+    const w = world(mod, { smooth: true }); w.director.set(true, w.tick); const script = hunt(w, { smooth: true }); // 用走的：出事期間看不到主角會換一個高位鏡（camera-polish），瞬移的主角每換一隻就看不到
     w.run(13000, script); for (let i = 0; i < 3000 && !(w.frames.at(-1).d.departing && w.frames.at(-1).d.pip); i++) w.run(16, script);
     assert.ok(w.frames.at(-1).d.departing && w.frames.at(-1).d.pip, '前提：離場中、子畫面開著');
     const before = w.frames.at(-1).d; w.hp = 0.2; w.run(16, script);
@@ -333,12 +333,12 @@ export const RULES = [
     for (const id of [901, 902, 903]) { w.mob(id, 201, 201); w.hit(id, 1); }
     w.run(32, script); assert.equal(w.frames.at(-1).d.shot, 'N4-high');
   }],
-  ['POV（獵物的眼睛）：每次 ≤ 2.4 秒、兩次至少隔 50 秒、鏡頭就是那隻怪（牠自己隱藏）、主角在鏡頭前（不准空景）、結束從牠的眼睛一路退開', mod => {
-    const w = melee(mod, 420000, { killMs: 9000, upshot: false }), runs = []; let from = null; // upshot 關：驗 POV 自己的間隔（8dff066 起仰角環繞分走時段，POV 自然隔超過 50 秒，「不隔 50 秒」變異會存活）
+  ['POV（獵物的眼睛）：每次 ≤ 2.4 秒、兩次至少隔 50 秒、離上一刀至少 12 秒（camera-polish：只能切進去）、鏡頭就是那隻怪（牠自己隱藏）、主角在鏡頭前（不准空景）、結束從牠的眼睛一路退開', mod => {
+    const w = melee(mod, 600000, { killMs: 9000, upshot: false, smooth: true }), runs = []; let from = null; // 用走的（見高位鏡那條）；upshot 關：驗 POV 自己的間隔（8dff066 起仰角環繞分走時段，POV 自然隔超過 50 秒，「不隔 50 秒」變異會存活）
     for (const f of w.frames) { if (f.d.shot === 'N6' && from === null) from = f; if (f.d.shot !== 'N6' && from !== null) { runs.push({ from: from.at, ms: f.at - from.at, next: f.d.shot, first: from }); from = null; } }
-    assert.ok(runs.length >= 2, `420 秒內 POV 只出現 ${runs.length} 次`);
+    assert.ok(runs.length >= 2, `10 分鐘內 POV 只出現 ${runs.length} 次`);
     for (const r of runs) {
-      assert.ok(r.ms <= SPEC.povMs + 20, `POV ${r.ms} ms > 2400`);
+      assert.ok(r.ms <= SPEC.povMs + 20, `POV ${r.ms} ms > 2400`); const was = w.frames.findLast(f => f.at < r.from && f.out?.cut)?.at ?? -1e9; assert.ok(r.from - was >= 12000, `離上一刀 ${((r.from - was) / 1000).toFixed(1)} 秒就切進怪物視角`);
       const v = r.first.out.main, h = r.first.hero;
       assert.ok(Math.hypot(v.eye[0] - h[0], v.eye[1] - h[1]) <= 6.5, '主角在 6 格內');
       assert.equal(r.first.optics.fov, 50); assert.equal(r.first.optics.dof.mode, 0, 'POV 全清楚（FOCUS #8）');
@@ -372,7 +372,7 @@ export const RULES = [
     assert.ok(w.frames.some(f => f.d.shot === 'N7' && f.optics.dof.rack === 1) && w.frames.some(f => f.d.shot === 'N7' && f.optics.dof.rack === 0), '旁觀鏡有推焦的起點與終點');
   }],
   ['六台都播過；獵人、獵物、土地三條線；N 系列每一種鏡型都出現', mod => {
-    const w = melee(mod, 420000, { killMs: 9000 }), d = w.frames.at(-1).d;
+    const w = melee(mod, 600000, { killMs: 9000, smooth: true }), d = w.frames.at(-1).d;
     for (const rig of 'ABCDEF') assert.ok(d.rigs[rig] > 0, `${rig} 機沒播過：${JSON.stringify(d.rigs)}`);
     for (const id of ['N1', 'N2a', 'N2b', 'N3', 'N4', 'N5b', 'N6', 'N6c', 'N7']) assert.ok(d.shots[id] > 0, `${id} 沒出現：${JSON.stringify(d.shots)}`);
     const near = w.frames.filter(f => /N7$/.test(f.d.shot ?? '')).length / w.frames.length; assert.ok(near >= 0.15, `旁觀只佔 ${(100 * near).toFixed(1)}%`); // 看整段（實量 22～24%）：最後 120 秒那個視窗本來就會跳到 12～35%
@@ -429,7 +429,7 @@ export const RULES = [
     let low = 0, checked = 0;
     for (const f of w.frames) { if (!f.out || f.d.departing || f.d.shot === 'N6') continue; checked++; const e = f.out.main.eye; if (e[2] < 6) { low++; assert.ok(walkable(Math.round(e[0]), Math.round(e[1])), `${f.d.shot} 的鏡頭站在不可走格 (${e[0].toFixed(1)}, ${e[1].toFixed(1)})`); } }
     assert.ok(checked > 2000 && low < checked, '有升高成高位鏡的時候');
-    const rocks = (x, y) => !(((x % 5) + 5) % 5 === 2 && ((y % 5) + 5) % 5 === 2), r = world(mod, { walkable: rocks }); r.pip = false; r.director.set(true, r.tick); r.run(120000, hunt(r, { killMs: 6000 })); // 每 5 格一顆石頭：視線多半沒被擋，但機位不准貼著石頭
+    const rocks = (x, y) => !(((x % 5) + 5) % 5 === 2 && ((y % 5) + 5) % 5 === 2), r = world(mod, { walkable: rocks }); r.pip = false; r.director.set(true, r.tick); r.run(240000, hunt(r, { killMs: 6000 })); // 每 5 格一顆石頭：視線多半沒被擋，但機位不准貼著石頭
     let prev = null, starts = 0;
     for (const f of r.frames) { if (f.out && !f.d.departing && f.d.shot !== 'N6' && !f.d.shot.startsWith('G:') && (f.out.cut || f.d.shot !== prev?.d.shot) && f.out.main.eye[2] < 6) { starts++; const e = f.out.main.eye; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) assert.ok(rocks(Math.round(e[0]) + dx, Math.round(e[1]) + dy), `${f.d.shot} 開鏡的機位貼著不可走格 (${e[0].toFixed(1)}, ${e[1].toFixed(1)})`); } prev = f; }
     assert.ok(starts >= 15, `低機位只開了 ${starts} 鏡`);

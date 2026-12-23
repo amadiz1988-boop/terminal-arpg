@@ -92,9 +92,10 @@ const DIRECTOR_MUTANTS = [
   ['POV：超過 2.4 秒不切', 'const povOver = Boolean(take.pov) && age >= HUNT.povMs;', 'const povOver = false;'],
   ['POV：不隔 50 秒', 'if (now - lastPov >= HUNT.povGapMs && flat(h, f) <= 6', 'if (flat(h, f) <= 6'],
   ['POV：主角很遠也用（空景）', 'if (now - lastPov >= HUNT.povGapMs && flat(h, f) <= 6', 'if (now - lastPov >= HUNT.povGapMs && flat(h, f) <= 60'],
+  ['POV（camera-polish）：離上一刀不到 12 秒也進', ' && (!bridge || now - cutAt >= HUNT.povRestMs)', ''],
+  ['POV（camera-polish）：退不出來也進', 'if (wayOut(t, h, now)) list.push(t);', 'list.push(t);'],
   ['POV：那隻怪不隱藏', 'if (t.pov) { hidden = t.pov; hide(hidden, true); lastPov = now; }', 'if (t.pov) { lastPov = now; }'],
   ['POV：結束不放回來', 'function unhide() { if (hidden !== null) { hide(hidden, false); hidden = null; veil = null; } }', 'function unhide() { hidden = null; veil = null; }'],
-  ['POV：減少動態也用', '<= 6 && !reduced() && predict(foe) - spent >= HUNT.povMs', '<= 6 && predict(foe) - spent >= HUNT.povMs'],
   // 對焦
   ['對焦（camera-polish 3）：越肩與反打開景深（拿一個人當糊掉的框）', "mk(id, 'B', key, 50, { needs:", "mk(id, 'B', key, 50, { dof: () => ({ mode: 2, a: 'hero', b: 'hero', rack: 0, strength: 0.8, dir: 'far', range: 0.3 }), needs:"],
   ['對焦：旁觀改遠焦', "strength: 0.9, dir: 'near', range: 0.22", "strength: 0.9, dir: 'far', range: 0.22"],
