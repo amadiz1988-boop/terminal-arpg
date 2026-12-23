@@ -262,11 +262,12 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   }
   const tops = (x, y) => { if (!top || x < 0 || y < 0 || x >= topW) return 0; const v = top[y * topW + x]; return v > -1e8 ? Math.max(0, v - safe(() => Altitude.getCellHeight(x, y), 0)) : 0; };
   const safe = (fn, fallback) => { try { const v = fn(); return Number.isFinite(v) ? v : fallback; } catch { return fallback; } };
+  // 畫面上活著的怪：Legacy 自己的實體清單（EntityManager.js:85 forEach；Entity.TYPE_MOB），正在倒下的不算（同原廠攻擊路徑 Engine/MapEngine/Entity.js:1431）。
+  const mobs = () => { const list = []; EntityManager.forEach(e => { if (e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE && e.GID > 0) list.push({ id: e.GID, position: e.position }); }); return list; };
   const reel = createReel({ hero: () => Session.Entity?.position }); // 諸神黃昏斷界：出招時導演的鐘慢慢停、演完慢慢走（odin-strike-camera.mjs）；沒出招＝原樣
   director = reel.wrap(createHuntDirector({
     hero: () => Session.Entity, entity: id => EntityManager.get(id), selfId: () => Session.AID,
-    // 畫面上活著的怪：Legacy 自己的實體清單（EntityManager.js:85 forEach；Entity.TYPE_MOB），正在倒下的不算（同原廠攻擊路徑 Engine/MapEngine/Entity.js:1431）。
-    mobs: () => { const list = []; EntityManager.forEach(e => { if (e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE && e.GID > 0) list.push({ id: e.GID, position: e.position }); }); return list; },
+    mobs,
     ground: (x, y) => safe(() => Altitude.getCellHeight(x, y), 0),
     walkable: (x, y) => Boolean(Altitude.getCellType(x, y) & Altitude.TYPE.WALKABLE),
     size: () => [Altitude.width || 400, Altitude.height || 400],
@@ -396,7 +397,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   }
   const shots = [];
   // 畫質平衡器（odin-balance.mjs）：每幀一次；怪數只數活著的（同 director mobs）
-  const pulse = balance ? feedBalance(balance, { storm, strike: cast, mobs: () => { let n = 0; EntityManager.forEach(e => { if (e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE && e.GID > 0) n++; }); return n; } }) : null;
+  const pulse = balance ? feedBalance(balance, { storm, strike: cast, mobs: () => mobs().length }) : null;
   MapRenderer.onRender = function huntRender(tick, gl) {
     if (reel.skipped()) lastTick = 0; // 斷界定格過：回來的第一格隔了好幾秒，不是卡（平衡器那邊由 odin-rbl-stage.mjs minimapFrame 說）
     pulse?.frame();
