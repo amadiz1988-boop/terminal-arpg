@@ -56,6 +56,12 @@ test('圈正在縮＝導演先別切（沉浸八條之三、中控 12/23 裁定�
   const plain = count(film(() => false)), held = count(film(w => shot(w) !== 'N6' && closing(w.tick))); assert.ok(plain.early > 25, `沒有這一條時，縮圈途中常常換鏡：${plain.early}`); assert.equal(held.early, 0, '縮圈途中不換鏡（主角不見了例外）'); assert.ok(held.all > plain.all * 0.7, `空拍照樣換：${held.all}／${plain.all}`);
   const w = film(() => true, 20000), from = shot(w), at = w.tick; w.run(3000); assert.equal(shot(w), from); w.blocked = true; while (shot(w) === from && w.tick < at + 9000) w.run(16); assert.ok(w.tick - at - 3000 < 1500, `被擋住：${w.tick - at - 3000} 毫秒後換`); w.blocked = false; const { cuts } = w.director.diagnostics(w.tick); w.hp = 0.1; w.run(16); assert.equal(w.director.diagnostics(w.tick).cuts, cuts + 1, '出事回主機：同一格就切');
 });
+test('按中的那一刻不切鏡：縮圈時按住沒換的鏡頭，不會在按下去之後、鏡頭還在慢慢停的那 0.45 秒跳出來；整刀演完才照常換', () => {
+  const press = keep => { let w = null, cuts = 0, later = 0, t = 0; const reel = createReel({ now: () => t, hero: () => w.hero.position }); let closing = true; reel.closes(() => closing); // 每 9.3 秒按中一次：前面 2.3 秒在縮圈，按下去鏡頭開始停，停 3 秒，再走
+    w = world({ ...hunting, createHuntDirector: o => { const d = createHuntDirector({ ...o, steady: reel.steady, pip: () => false }); return reel.wrap(d); } }); w.director.set(true, w.tick); const play = hunt(w, { smooth: true }), run = ms => { for (const end = w.tick + ms; w.tick < end;) { t = w.tick + 16; w.run(16, play); } }, shots = () => { const d = w.director.diagnostics(w.tick); return `${d.cuts} ${shotId(d)}`; };
+    for (let n = 0; n < 24; n++) { closing = false; run(1500 + n * 131); closing = true; run(2300); const was = shots(); closing = keep; reel.stop(); run(REEL.stopMs + 32); if (shots() !== was) cuts++; run(3000); reel.go(); closing = false; const from = shots(); run(4000); if (shots() !== from) later++; } return [cuts, later]; };
+  const [loose] = press(false), [held, later] = press(true); assert.ok(loose >= 4, `按中就放開「先別切」：24 次有 ${loose} 次剛按下就換鏡`); assert.equal(held, 0); assert.ok(later >= 8, `演完照常換 ${later}`);
+});
 test('斷界的圈接到導演：reel.closes 給的函式每次現問；沒有斷界（沒接）就是沒在縮', () => {
   const reel = createReel(); assert.equal(reel.steady(), false); let v = true; reel.closes(() => v); assert.equal(reel.steady(), true); v = false; assert.equal(reel.steady(), false); const src = f => readFileSync(new URL(`../ops/ro-stack/dashboard/${f}`, import.meta.url), 'utf8'); assert.match(src('odin-hunt-stage.mjs'), /steady: \(\) => reel\.steady\(\)/); assert.match(src('odin-strike-stage.mjs'), /reel\.closes\(strike\.steady\)/);
 });
