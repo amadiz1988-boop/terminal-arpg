@@ -132,17 +132,21 @@ export function lightmapImage({ lightmap: { count, data, per_cell: per } }) {
   return out;
 }
 
+// 世界光影包（g211-bake-world 樣品，odin-gfx-world.mjs）的內部開關，預設關。wide：長邊超過幾格的面，頂點不和別的面合併——它在光影圖上有自己的一塊，共用的點放不下兩個座標（世界樹多 3.5% 的點）
+export const WORLD_PACK = Object.freeze({ on: false, wide: 4 });
+const legs = (b, t) => { const e = [0, 1, 2].map(i => { const p = (t + i) * 9, q = (t + (i + 1) % 3) * 9; return Math.hypot(b[p] - b[q], b[p + 1] - b[q + 1], b[p + 2] - b[q + 2]); }).sort((x, y) => x - y); return e[1]; }; // 三角形兩條直角邊裡長的那條
 // phone-std A2（12/22 使用者：畫質不變，記憶體做到底）：Legacy 的模型合併頂點（MapLoader.js:549 buffer）是一個個獨立的三角形，每點 9 個數 36 位元組，鄰面共用的點各存一份。
 // 這裡在同一個貼圖批次裡把九個數逐位元相同的點只留一份（vertices），另給每個角一個編號（index），主執行緒用編號畫（gen-odin-rbl-bundle MODEL_SWAPS）：數值一個都沒改，畫面一樣；
 // 大廳 26.0 → 約 11 MB。infos 補上這一批留下的點從第幾個起（keptFrom）、共幾個（kept），給畫面增強的窗戶／樹葉表用（odin-gfx.mjs buildVtx）。原本那份三角形照舊送：雨的遮擋、空拍機的碰撞要讀，讀完就放。
-export function sharedVertices({ buffer, infos }) {
+export function sharedVertices({ buffer, infos }, wide = WORLD_PACK.on ? WORLD_PACK.wide : Infinity) {
   const n = buffer.length / 9, bits = new Int32Array(buffer.buffer, buffer.byteOffset, buffer.length), index = new Uint32Array(n), first = new Uint32Array(n);
-  let most = 0, kept = 0;
+  let most = 0, kept = 0, alone = false;
   for (const info of infos) { info.vertOffset = Math.round(info.vertOffset); info.vertCount = Math.round(info.vertCount); most = Math.max(most, info.vertCount); } // 原廠算成 長度×(1/9)，可能差最後一位
   const slots = count => 2 ** Math.ceil(Math.log2(count * 2 + 1)), table = new Uint32Array(slots(most)); // 格子 → 留下的第幾個點＋1
   for (const info of infos) {
     const mask = slots(info.vertCount) - 1, end = info.vertOffset + info.vertCount; table.fill(0, 0, mask + 1); info.keptFrom = kept;
     for (let v = info.vertOffset; v < end; v++) {
+      if (wide < Infinity && (v - info.vertOffset) % 3 === 0) alone = legs(buffer, v) > wide; if (alone) { first[kept++] = v; index[v] = kept - 1; continue; }
       const a = v * 9; let h = 0, at, b, k; for (k = 0; k < 9; k++) h = Math.imul(h ^ bits[a + k], 0x9e3779b1) ^ (h >>> 13);
       let slot = (h ^ (h >>> 16)) & mask;
       while ((at = table[slot]) !== 0) { for (b = first[at - 1] * 9, k = 0; k < 9 && bits[b + k] === bits[a + k]; k++); if (k === 9) break; slot = (slot + 1) & mask; }
