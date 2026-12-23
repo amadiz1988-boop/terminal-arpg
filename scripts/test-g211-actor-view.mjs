@@ -209,7 +209,7 @@ void test('換掉的地方：三處各剛好一次，別的檔不動，錨點對
 });
 void test('少配物件的替換：錨點各剛好一次，別的檔不動', () => {
   for (const f of Object.keys(ACTOR_LEAN_SWAPS)) { const code = read(`vendor/rbl/${f}`), out = actorLean.transform(code, `E:/x/vendor/rbl/${f}`); assert.notEqual(out, code); assert.throws(() => actorLeanFill(f, out.replace(/this\.list\.some|renderSecondary\(\);|\/\/ Use program/g, 'x')), /anchor moved/); }
-  assert.equal(actorLean.transform(RENDER, 'E:/x/vendor/rbl/Renderer/Entity/EntityView.js'), null);
+  assert.equal(actorLean.transform(RENDER, 'E:/x/vendor/rbl/Renderer/Entity/EntityState.js'), null);
 });
 void test('沒裝（installActorView 沒叫過）＝原廠：同一段劇情一筆不差', async () => {
   Date.now = () => clock; try { const files = library(random(3)), cam = camera({ focus: [0, 0, 0], dist: 25, tilt: 0.7, yaw: 0.4, fov: 0.5, aspect: 0.6 }), got = [];

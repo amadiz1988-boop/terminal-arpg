@@ -238,6 +238,8 @@ export const ACTOR_LEAN_SWAPS = Object.freeze({
   ],
   'Renderer/Entity/EntityAttachments.js': [[/if \(!this\.list\.some\(/, 'if (!this.list.length || !this.list.some(']],
   'Renderer/EntityManager.js': [[/\t\/\/ Use program\n/, '\tif (renderEffects && !_list.some(e => e.objecttype == e.constructor.TYPE_EFFECT)) {\n\t\treturn;\n\t}\n\n\t// Use program\n']],
+  // 一隻怪進場，原廠換三次身體（UpdateBody），每次都把兩張坐騎表 179 筆從頭掃完，看「這個職業是不是其實是坐騎圖」；怪永遠不是。同一支檔本來就有坐騎圖的編號清單，不在裡面就不掃（g211-fps-main 在正式頁取樣抓到）。
+  'Renderer/Entity/EntityView.js': ['MountTable', 'AllMountTable'].map(t => [new RegExp(`for \\(baseJob in ${t}\\) \\{`), `for (baseJob in MOUNTED_SPRITE_JOBS.has(job) ? ${t} : null) {`]),
 });
 export const actorLeanFill = (file, code) => swapped(file, ACTOR_LEAN_SWAPS[file], code);
 export const actorLean = { name: 'g8l-actor-lean', transform(code, id) { const file = Object.keys(ACTOR_LEAN_SWAPS).find(f => id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${f}`)); return file ? actorLeanFill(file, code) : null; } };

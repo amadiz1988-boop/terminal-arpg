@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
-import { LAZY_CANVAS_FILES, lazyCanvas, lazyCanvasFill } from './gen-odin-rbl-bundle.mjs';
+import AllMountTable from '../ops/ro-stack/dashboard/vendor/rbl/DB/Jobs/AllMountTable.js';
+import MountTable from '../ops/ro-stack/dashboard/vendor/rbl/DB/Jobs/MountTable.js';
+import { LAZY_CANVAS_FILES, actorLeanFill, lazyCanvas, lazyCanvasFill } from './gen-odin-rbl-bundle.mjs';
 
 const DASH = resolve(import.meta.dirname, '../ops/ro-stack/dashboard'), read = f => readFileSync(join(DASH, 'vendor/rbl', f), 'utf8').replaceAll('\r\n', '\n');
 globalThis.__lazy = new Map(); let seq = 0;
@@ -53,6 +55,13 @@ void test('剔除（EntityManager.setCulled）：沒建過的不碰，建過的�
   const cut = code => { const a = code.indexOf('function setCulled('), b = code.indexOf('\n}\n', a) + 2; assert.ok(a > 0 && b > a); return load(`${code.slice(a, b)}\nexport default setCulled;`, {}); }, code = read('Renderer/EntityManager.js');
   const life = { get canvas() { throw new Error('一碰就會建出來'); }, _canvas: null }, shown = { _canvas: { style: {} } }, e = { culled: false, life, emblem: life, display: shown, dialog: life, cast: life, room: {} };
   (await cut(lazyCanvasFill('Renderer/EntityManager.js', code)))(e, true); assert.equal(e.culled, true); assert.equal(shown._canvas.style.display, 'none'); const was = await cut(code); assert.throws(() => was({ ...e, culled: false }, true), /一碰就會建出來/);
+});
+void test('換身體（EntityView.js UpdateBody）：不是坐騎圖的，兩張坐騎表都不掃；是的，換回哪個職業、穿哪個坐騎和原廠一樣；改壞四種都抓得到', async () => {
+  const file = 'Renderer/Entity/EntityView.js', mounts = new Set([...Object.values(MountTable), ...Object.values(AllMountTable)]), jobs = [...mounts, ...Object.keys({ ...MountTable, ...AllMountTable }).map(Number), 1002, 1113, 3000, 45, 0, undefined, '13']; let scans = 0;
+  const cut = code => { const a = code.indexOf('\tfor (baseJob in '), b = code.indexOf('\t// Clothes keep the old job', a); assert.ok(a > 0 && b > a); return load(`export default function (job, MountTable, AllMountTable, MOUNTED_SPRITE_JOBS) {\n\tlet baseJob;\n${code.slice(a, b)}\treturn job;\n}`, {}); };
+  const seen = t => new Proxy(t, { ownKeys: o => { scans++; return Reflect.ownKeys(o); } }), run = (f, job) => { const who = { costume: 7 }; scans = 0; return [f.call(who, job, seen(MountTable), seen(AllMountTable), mounts), who.costume]; };
+  const was = await cut(read(file)), good = actorLeanFill(file, read(file)), check = async code => { const now = await cut(code); for (const job of jobs) { const want = run(was, job); assert.deepEqual(run(now, job), want, String(job)); if (!mounts.has(job)) assert.equal(scans, 0, `${job} 不用掃`); } };
+  await check(good); for (const t of ['MountTable', 'AllMountTable']) for (const bad of ['null', t]) { const from = `MOUNTED_SPRITE_JOBS.has(job) ? ${t} : null`; assert.equal(good.split(from).length, 2); await assert.rejects(check(good.replace(from, bad)), { name: 'AssertionError' }, `沒抓到：${t} → ${bad}`); }
 });
 void test('替換的地方：六個檔都換到，別的檔不動，錨點對不上就丟錯', () => {
   for (const f of [...LAZY_CANVAS_FILES, 'Renderer/EntityManager.js']) { const code = read(f); assert.notEqual(lazyCanvas.transform(code, `E:/x/vendor/rbl/${f}`), code); assert.throws(() => lazyCanvasFill(f, code.replaceAll('canvas', 'cloth')), /anchor moved/); }
