@@ -337,6 +337,7 @@ function boot(aliases) {
   Renderer.gl = shellGl(getContext(Renderer.canvas, contextOptions())); countGl(Renderer.gl); // G8L-211 crash-report: live textures / buffers (odin-hunt-diary.mjs), from the context's first object
   if (!Renderer.gl) throw new Error('WebGL is not available');
   Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn(), k => balance.amount(k))); glass = installStageGlass(Renderer.gl, () => gfxOn(), () => hunt?.heroUv() ?? heroUv, () => glassOn(), () => glassAway(), () => gfx.lamps(), k => balance.amount(k)); // before the first map: Legacy compiles the ground / model / sprite shaders once; the glass compiles and draws its programs once here (the warm, behind the logo)
+  if (globalThis.devicePixelRatio >= 2 && globalThis.matchMedia?.('(pointer: coarse)').matches) texPack = installTexPack(Renderer.gl, { createProgram: (g, vs, fs) => WebGL.createShaderProgram.call(WebGL, g, vs, fs) }); // 手機：載好的貼圖就地壓成 ASTC（odin-tex-pack.mjs）；編譯與對答案都在 logo 後面
   scopeOverlays();
   EntityEngine();
   SkillEngine();
