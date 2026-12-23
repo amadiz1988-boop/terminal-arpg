@@ -530,8 +530,8 @@ const NODE_MUTANTS = {
   releaseDropsLast: ['odin-glass.mjs', 'if (r.moved) lastRub = now(); r.done = true; }', 'if (r.moved) lastRub = now(); rubs.delete(id); }'],
   noEndDrop: ['odin-glass.mjs', '      if (last) { const { x, y, ux, uy, R, asp } = last;', '      if (false) { const { x, y, ux, uy, R, asp } = last;'],
   capReplacesLast: ['odin-glass.mjs', 'r.to = r.to.filter((_, i) => i % 2);', 'r.to.pop();'],
-  restoredKeepsWipe: ['odin-glass.mjs', 'query = null; wipeTex = null; mask?.again(); }', 'query = null; }'],
-  restoredNoUpload: ['odin-glass.mjs', 'query = null; wipeTex = null; mask?.again(); }', 'query = null; wipeTex = null; }'],
+  restoredKeepsWipe: ['odin-glass.mjs', 'T = lightIn = null; wipeTex = null; mask?.again(); }', 'T = lightIn = null; }'],
+  restoredNoUpload: ['odin-glass.mjs', 'T = lightIn = null; wipeTex = null; mask?.again(); }', 'T = lightIn = null; wipeTex = null; }'],
   sandNotSent: ['odin-glass.mjs', 'g.uniform1f(c.uSand, p.sand);', ''],
   claimsAnyPoint: ['odin-glass.mjs', "if (!b || x < b.left || x > b.right || y < b.top || y > b.bottom) return false;", 'if (!b) return false;'],
 };
@@ -556,7 +556,7 @@ const BROWSER_MUTANTS = {
   hazeOff: ['odin-glass-glsl.mjs', 'if (haze > 0.001) col = mix(', 'if (false) col = mix('],
   rainFogLikeFog: ['odin-glass-glsl.mjs', 'float fogW = mix(fogGone, hazeGone, rainy);', 'float fogW = fogGone;'], // R6 錨點同步 R5（意圖不變：雨天邊緣霧照霧天 8～12 秒）
   sandAllWiped: ['odin-glass-glsl.mjs', 'uSand * (1.0 - 0.8 * fogGone)', 'uSand * (1.0 - fogGone)'],
-  offKeepsTargets: ['odin-glass.mjs', 'if (!on) free();', 'if (!on) {}'], // R6 #916：玻璃關了還抱著目標與擦痕貼圖（12/22 錨點同步「讓開」：關＝on 為假）
+  offKeepsTargets: ['odin-glass.mjs', 'if (!on && amount() > 0) free();', 'if (!on && amount() > 0) {}'], // R6 #916：玻璃關了還抱著目標與擦痕貼圖（12/22 錨點同步「讓開」：關＝on 為假）
 };
 // GLASS_WIPE_MUTANTS＝逗號分隔的變異名：只跑這幾個（分段跑；沒設＝全部）
 const picked = name => !process.env.GLASS_WIPE_MUTANTS || process.env.GLASS_WIPE_MUTANTS.split(',').includes(name);

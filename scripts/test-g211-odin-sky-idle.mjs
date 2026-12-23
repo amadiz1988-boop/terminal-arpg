@@ -63,6 +63,12 @@ async function exercise(t, { createSky, PHOTO, setSkyLook }, log = () => {}) {
   }
   assert.equal(urls.length, 2, '十次重開不重抓同一張圖');
   assert.equal(new Set(urls).size, 2);
+  // phone-std A3：一分鐘沒入鏡才還（連上傳到一半的也收），之後再入鏡照第一次重載
+  r.draw(sky, 9000); await setImmediate(); r.draw(sky, 9001); assert.equal(r.textures.size, 2, '一張在用、一張上傳到一半');
+  sky.rest(9001 + PHOTO.rest - 1); assert.equal(r.textures.size, 2, '不到一分鐘不動'); sky.rest(9001 + PHOTO.rest);
+  assert.deepEqual([r.textures.size, bitmaps.size, sky.diagnostics().alive, sky.diagnostics().shown], [0, 0, 0, null], '一分鐘沒入鏡：全部還給顯示卡');
+  sky.rest(9001 + PHOTO.rest * 2); r.draw(sky, 200000); await setImmediate(); for (let i = 0; i < PHOTO.strips; i++) r.draw(sky, 200001); r.draw(sky, 206002);
+  assert.deepEqual([r.textures.size, sky.diagnostics().shown], [1, 'overcast'], '再入鏡照樣有照片');
 }
 
 test('天空關開十次：清理半成品、保留原顯示，不多抓同一張圖', t => exercise(t, skyModule, console.log));
@@ -71,7 +77,10 @@ for (const [id, before, after, failure] of [
   ['晚到圖未關', 'if (!loading || gl !== glRef', 'if (gl !== glRef', /晚到的舊 bitmap 必須關閉/],
   ['半成品未刪', 'glRef.deleteTexture(pending.tex);', '', /離場只刪半成品/],
   ['半成品圖未關', 'pending.image.close?.();', '', /已開始上傳的 bitmap 必須關閉/],
-  ['取消即丟壓縮檔', 'cancelUpload() {', 'cancelUpload() { compressed = null;', /十次重開不重抓同一張圖/],
+  ['一直不還', 'tick - drawnAt < PHOTO.rest', 'true', /一分鐘沒入鏡/],
+  ['馬上就還', '|| tick - drawnAt < PHOTO.rest', '', /不到一分鐘不動/],
+  ['半張的沒收', 'this.cancelUpload();', '', /一分鐘沒入鏡/],
+  ['取消即丟壓縮檔', '    cancelUpload() {', '    cancelUpload() { compressed = null;', /十次重開不重抓同一張圖/],
 ]) {
   test(`天空變異：${id}會轉紅`, async t => {
     const code = readFileSync(new URL('../ops/ro-stack/dashboard/odin-sky.mjs', import.meta.url), 'utf8');
@@ -87,6 +96,7 @@ const cinema = readFileSync(new URL('../ops/ro-stack/dashboard/odin-cinema-stage
 test('離開沉浸時舞台作廢未完成的天空上傳', () => {
   assert.match(leaveBranch(cinema), /^\s*skyDome\.cancelUpload\(\);/m);
 });
+test('沒開沉浸的每一格都問天空該不該還', () => { assert.ok(cinema.includes('if (director().on()) optics(tick); else skyDome.rest(tick);')); });
 test('接線變異：離場不叫 cancelUpload 會轉紅', () => {
   assert.equal(cinema.split('skyDome.cancelUpload();').length, 2, '變異錨點');
   assert.doesNotMatch(leaveBranch(cinema.replace('skyDome.cancelUpload();', '')), /cancelUpload/);

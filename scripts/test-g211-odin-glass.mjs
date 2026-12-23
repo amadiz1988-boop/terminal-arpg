@@ -4,7 +4,7 @@
 //   天氣段由第二段 odin-gfx-sky weatherOfSegment 決定（同一張圖、同一時刻大家相同）。
 // - 成本 0：PLAN §0「玻璃上沒有東西時，成本一律是 0」＝ isActive false、不留任何目標貼圖。
 // - 擦／轉：使用者 12/09 ①「手指起點落在有霧／水的地方＝只擦不轉鏡頭」；G1 擦痕還沒上線＝一律不搶（拖曳照原廠轉鏡頭，Mobile.js:349）。
-// - 降級：中控 12/10 裁定「只看玻璃自身成本（GPU 計時），不因遊戲本身慢就關玻璃」；上限＝中控規格「三段合計每幀 ≤3 ms」的一半；一次降一級、不回升（odin-dof nextLevel）。
+// - 忙的時候畫幾成：畫質平衡器（odin-balance.mjs；使用者 12/22「自動去適應…平衡這個效能跟畫質」）給 amount／fine，玻璃自己不量快慢（取代中控 12/10「只看玻璃自身成本」）。
 // - 傷害數字不被玻璃折射：PLAN §5「UI 文字不受影響」；Legacy 的 Damage.render 在後製之前（MapRenderer.js:406 < :427）。
 // - 零卡頓：12/09 使用者「loading 完之後就不要再產生任何卡頓」＝程式在安裝（logo 期間的 boot）時建立並各畫一次，換圖重新登記不再編譯。
 // - G2（使用者 12/09 ②④：正午也要一點光暈＋淡髒污＋反光、鬼影圓；12/10：預設標準、雨中水滴跟風向 windDir 斜流、雷雨更斜）；
@@ -12,7 +12,7 @@
 //   太陽在鏡頭前方」（RO 預設鏡頭朝北、台灣太陽在南：背對時留 GLASS.behind，面向時全亮）。成本 0 的情況改成：室內、強度關、晴朗夜晚的溫帶／沙漠。
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_STRENGTH, GLASS, LEVEL, STRENGTH, cameraAxes, claims, glassParams, glassWet, installGlass } from '../ops/ro-stack/dashboard/odin-glass.mjs';
+import { DEFAULT_STRENGTH, GLASS, STRENGTH, cameraAxes, claims, glassParams, glassWet, installGlass } from '../ops/ro-stack/dashboard/odin-glass.mjs';
 import { GAME_DAY, GAME_EPOCH, WEATHER, WEATHER_WEIGHTS, boundary, environment, weatherOfSegment } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { COMP_FS, DIRT_FS, DROPS_FS } from '../ops/ro-stack/dashboard/odin-glass-glsl.mjs';
 
@@ -194,80 +194,27 @@ void test('install: 畫面增強關、讓位（VerticalFlip／Blind／效能模�
   }
 });
 
-// 假的 GPU 計時擴充（EXT_disjoint_timer_query_webgl2）：玻璃那一趟花 gpuMs() 毫秒；disjoint()＝GPU 中斷；busy()＝別人正在量（例如整幀計時）；ready()＝結果好了沒
-function timer({ gpuMs = () => 0.5, disjoint = () => false, busy = () => false, ready = () => true } = {}) {
-  const ext = { TIME_ELAPSED_EXT: 'TE', CURRENT_QUERY_EXT: 'CQ', GPU_DISJOINT_EXT: 'GD' }, log = { begun: 0, open: 0 };
-  return { log, extra: {
-    getExtension: n => (n === 'EXT_disjoint_timer_query_webgl2' ? ext : null),
-    getQuery: (target, pname) => (target === 'TE' && pname === 'CQ' && busy() ? {} : null),
-    createQuery: () => ({ ms: null }),
-    beginQuery: (target, q) => { assert.equal(target, 'TE'); log.begun++; log.open++; q.ms = gpuMs(); },
-    endQuery: () => { log.open--; },
-    getQueryParameter: (q, p) => (p === 'QUERY_RESULT_AVAILABLE' ? ready() : p === 'QUERY_RESULT' ? q.ms * 1e6 : null),
-    getParameter: p => (p === 'GD' ? disjoint() : null),
-    deleteQuery() {},
-  } };
-}
-const rainRig = (gpu, o = {}) => { const T = timer(gpu), s = setup(o, T.extra); s.g.force({ weather: 'rain' }); s.frame(); s.frame(); return { ...s, T }; }; // 第一幀登記、換圖的 3 秒從這時起算
-
-void test('install: 降級只看玻璃自己的 GPU 時間（中控 12/10）：中位數超過 GLASS.gpuMs 降一級、不回升；遊戲本身慢（幀間隔長）不算', () => {
-  const s = rainRig({ gpuMs: () => 2 }); s.advance(GLASS.settleMs);
-  for (let i = 0; i < GLASS.gpuSamples; i++) s.frame(16);
-  assert.equal(s.g.level(), LEVEL.LITE);
-  assert.equal(s.g.diagnostics().gpu, 2);
-  for (let i = 0; i < GLASS.gpuSamples - 1; i++) s.frame(16);
-  assert.equal(s.g.level(), LEVEL.LITE, 'a fresh gpuSamples window after each step (not the next frame)');
-  s.frame(16);
-  assert.equal(s.g.level(), LEVEL.NONE);
-  assert.equal(s.g.diagnostics().active, false);
-  assert.equal(s.T.log.open, 0, 'every query is ended');
-  const slow = rainRig({ gpuMs: () => 0.5 }); slow.advance(GLASS.settleMs);
-  for (let i = 0; i < 600; i++) slow.frame(40); // 遊戲 25 fps，玻璃自己便宜：照開
-  assert.equal(slow.g.level(), LEVEL.FULL, 'a slow game does not turn the glass off');
-  assert.ok(slow.T.log.begun >= 500, `measured every frame it drew (${slow.T.log.begun})`);
-  const edge = rainRig({ gpuMs: () => GLASS.gpuMs }); edge.advance(GLASS.settleMs);
-  for (let i = 0; i < 3 * GLASS.gpuSamples; i++) edge.frame(16);
-  assert.equal(edge.g.level(), LEVEL.FULL, 'right at the limit: stays');
-  let k = 0; const spikes = rainRig({ gpuMs: () => (k++ % 5 === 0 ? 6 : 0.5) }); spikes.advance(GLASS.settleMs); // 偶爾一趟很慢（20%，平均 1.6 ms）：看中位數
-  for (let i = 0; i < 3 * GLASS.gpuSamples; i++) spikes.frame(16);
-  assert.equal(spikes.g.level(), LEVEL.FULL, 'occasional spikes');
-  const few = rainRig({ gpuMs: () => 2 }); few.advance(GLASS.settleMs);
-  for (let i = 0; i < GLASS.gpuSamples - 2; i++) few.frame(16);
-  assert.equal(few.g.level(), LEVEL.FULL, 'not before gpuSamples measurements');
+void test('install: 畫質平衡器給幾成就畫幾成（使用者 12/22 一個平衡器；取代中控 12/10「只看玻璃自己的顯示卡時間」）：整片乘進強度、模糊縮到 0 再省掉四趟；0 不畫但目標留著；回到 1 一模一樣；不再問顯示卡時間', () => {
+  let amount = 1, fine = 1, asked = 0;
+  const s = recordingSetup({ clock: () => T('21:00'), amount: () => amount, fine: () => fine }, { getExtension: n => { asked += /timer/.test(n); return null; }, createQuery: () => { asked++; } });
+  const draws = () => { const was = s.log.draws; s.frame(); return s.log.draws - was; };
+  s.g.force({ ms: T('21:00'), weather: 'storm' }); s.frame(); s.frame();
+  assert.equal(draws(), 6, '模糊 4＋水滴場＋合成'); assert.deepEqual([s.u.uK[0], s.u.uBokeh[0]], [1, 1]);
+  const step = s.u.uStep[1], kept = [...s.log.textures];
+  amount = 0.25; s.frame(); assert.equal(s.u.uK[0], 0.25);
+  amount = 1; fine = 0.5; assert.equal(draws(), 6); assert.deepEqual([s.u.uK[0], s.u.uBokeh[0], s.u.uStep[1]], [1, 0.5, step / 2], '糊的半徑一起縮');
+  fine = 0; assert.equal(draws(), 2, '不模糊：只剩水滴場＋合成'); assert.equal(s.u.uBokeh[0], 0);
+  for (let i = 0; i < 10; i++) { amount = 0; assert.equal(draws(), 0); assert.equal(s.g.diagnostics().active, false); assert.equal(s.g.storm(), true, '收掉玻璃不等於雨停：重頭戲還在'); amount = 1; s.frame(); }
+  fine = 1; assert.equal(draws(), 6); assert.deepEqual([s.u.uK[0], s.u.uBokeh[0], s.u.uStep[1]], [1, 1, step]);
+  // 噴在玻璃上的那層（odin-glass-splat-stage.mjs over）：跟著一起淡、一起收，不會讓收掉的玻璃又跑起來
+  const seen = []; s.g.over({ live: () => true, step() {}, rub() {}, at: () => false, lost() {}, draw(g, o) { seen.push(o.k); }, clear() { seen.push('清掉'); } });
+  s.frame(); amount = 0.5; s.frame(); amount = 0; assert.equal(draws(), 0, '平衡器收掉玻璃：噴濺層也不畫'); assert.deepEqual([seen[1] / seen[0] < 0.6, seen.at(-1), s.g.diagnostics().active], [true, '清掉', false]); amount = 1; s.g.over(null);
+  assert.deepEqual([...s.log.textures], kept, '忙→閒 10 輪：目標沒有重配'); assert.equal(asked, 0);
 });
 
-void test('install: GPU 時間量不到就不降級：沒有擴充、GPU 中斷（disjoint）、別人正在量；換圖後 3 秒內的不算', () => {
-  const none = setup({}, {}); none.g.force({ weather: 'rain' });
-  for (let i = 0; i < 600; i++) none.frame(40);
-  assert.equal(none.g.level(), LEVEL.FULL, 'no extension: never steps down');
-  assert.equal(none.g.diagnostics().gpu, 'n/a');
-  const dj = rainRig({ gpuMs: () => 5, disjoint: () => true }); dj.advance(GLASS.settleMs);
-  for (let i = 0; i < 3 * GLASS.gpuSamples; i++) dj.frame(16);
-  assert.equal(dj.g.level(), LEVEL.FULL, 'disjoint results are dropped');
-  let ok = false; const wait = rainRig({ gpuMs: () => 5, ready: () => ok }); wait.advance(GLASS.settleMs);
-  for (let i = 0; i < 3 * GLASS.gpuSamples; i++) wait.frame(16); // 結果一直沒好（手機 GPU 落後好幾幀）：不讀、不再開第二個
-  assert.equal(wait.g.level(), LEVEL.FULL); assert.equal(wait.T.log.begun, 1, 'one query in flight at a time');
-  ok = true; wait.frame(16); assert.equal(wait.T.log.begun, 2, 'read once ready, then measure again');
-  const busy = rainRig({ gpuMs: () => 5, busy: () => true }); busy.advance(GLASS.settleMs);
-  for (let i = 0; i < 3 * GLASS.gpuSamples; i++) busy.frame(16);
-  assert.equal(busy.g.level(), LEVEL.FULL); assert.equal(busy.T.log.begun, 0, 'another query is running: do not nest');
-  let cost = 5; const m = rainRig({ gpuMs: () => cost });
-  for (let i = 0; i < 180; i++) m.frame(16); // 換圖後 2.9 秒（貼圖還在上傳）：很慢也不算
-  cost = 0.5; for (let i = 0; i < 3 * GLASS.gpuSamples; i++) m.frame(16);
-  assert.equal(m.g.level(), LEVEL.FULL);
-  const d = rainRig({ gpuMs: () => 5 }, { map: () => 'prt_in' }); d.g.force({ weather: 'clear', wet: 0 }); d.advance(GLASS.settleMs);
-  for (let i = 0; i < 3 * GLASS.gpuSamples; i++) d.frame(16); // 玻璃沒開＝沒畫＝沒有量測
-  assert.equal(d.g.level(), LEVEL.FULL);
-});
-
-void test('install: 換圖的 3 秒從新圖第一次畫出來（重新登記）才起算：載圖比 3 秒久時，載完後玻璃剛開的慢趟也不算（odin-gfx 從 Ground.init 起算同理）', () => {
-  let m = 'g8l_hub', cost = 0.5; const s = rainRig({ gpuMs: () => cost }, { map: () => m });
-  for (let i = 0; i < 400; i++) s.frame(16);
-  m = 'prontera'; s.frame(16); // 換圖開始：地圖名先變
-  s.advance(5000); s.L.PostProcess.clean(); // 載圖 5 秒（Legacy 換圖時清空後製模組），之後新圖才開始畫
-  cost = 5; for (let i = 0; i < 170; i++) s.frame(16); // 新圖剛畫出來的 2.7 秒（貼圖還在上傳）
-  cost = 0.5; for (let i = 0; i < 400; i++) s.frame(16);
-  assert.equal(s.g.level(), LEVEL.FULL);
+void test('install: 暴雨打在玻璃上（平衡器的重頭戲）：一般雨、強度關、畫面增強關都不算', () => {
+  const storm = (weather, o = {}) => { const s = setup(o); s.g.force({ weather }); s.frame(); s.frame(); return s.g.storm(); };
+  assert.deepEqual([storm('storm'), storm('rain'), storm('clear'), storm('storm', { strength: () => STRENGTH.off }), storm('storm', { enabled: () => false }), storm('storm', { map: () => 'prt_in' })], [true, false, false, false, false, false]);
 });
 
 void test('install: 換圖那一幀就用新圖的環境（不等下一次每秒更新）：進室內立刻不跑', () => {
@@ -408,8 +355,8 @@ void test('斜流（使用者 12/10 想改點 4）：雨中水滴跟風向斜、
 });
 
 // 假 GL：記下每個 uniform 最後一次的值（uniform 位置＝名字，見 program()）
-function recordingSetup(o = {}) {
-  const u = {}, s = setup(o), gl = s.gl;
+function recordingSetup(o = {}, extra = {}) {
+  const u = {}, s = setup(o, extra), gl = s.gl;
   const wrapped = new Proxy(gl, { get: (target, key) => (typeof key === 'string' && key.startsWith('uniform') ? (loc, ...v) => { u[loc] = v; } : target[key]) });
   return { ...s, u, frame: (dt = 16) => { s.advance(dt); s.L.PostProcess.prepare(); s.L.Damage.render(); s.L.PostProcess.render(wrapped); } };
 }
@@ -427,7 +374,7 @@ void test('install G2：每幀把光暈、霧、斜流送進著色器；斜度�
   cam = camYaw(yaw + 90); s.frame(16);
   assert.ok(s.g.params().slant < 0, 'the camera turned: the target follows the same frame (not once a second)');
 });
-void test('install G2：清晨晴天乾玻璃＝只有光暈／霧（不畫水滴場、uDropsOn 0）；輕量級不做散景', () => {
+void test('install G2：清晨晴天乾玻璃＝只有光暈／霧（不畫水滴場、uDropsOn 0）；平衡器收掉模糊就不做散景', () => {
   const s = recordingSetup({ clock: () => T('06:25') }); s.g.force({ ms: T('06:25'), weather: 'clear', wet: 0 });
   s.frame(); s.frame(); const before = s.log.draws; s.frame();
   assert.equal(s.g.diagnostics().active, true);
@@ -436,7 +383,7 @@ void test('install G2：清晨晴天乾玻璃＝只有光暈／霧（不畫水�
   const n = recordingSetup({ clock: () => T('12:00') }); n.g.force({ ms: T('12:00'), weather: 'clear', wet: 0 });
   n.frame(); n.frame(); const b2 = n.log.draws; n.frame();
   assert.equal(n.log.draws - b2, 1, 'noon clear: composite only (no blur, no drops)');
-  const r = recordingSetup({ clock: () => T('21:00') }); r.g.force({ ms: T('21:00'), weather: 'rain' }); r.g.forceLevel(LEVEL.LITE);
+  const r = recordingSetup({ clock: () => T('21:00'), fine: () => 0 }); r.g.force({ ms: T('21:00'), weather: 'rain' });
   r.frame(); r.frame();
-  assert.equal(r.u.uBokeh[0], 0, 'lite: no bokeh');
+  assert.equal(r.u.uBokeh[0], 0, 'fine 0: no bokeh');
 });

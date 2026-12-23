@@ -1,26 +1,9 @@
-// G8L-211 沉浸模式 包 1 (DESIGN-CINEMA v3 §9.1): the pure parts of the overlay and the depth of field. The degrade rule of odin-dof.mjs (a 5 s
-// window with more than 10 % of its frames over 25 ms steps the level down once: both -> tilt only -> none; nothing steps it up), and the slanted
-// bars of odin-film.mjs (normalised to the panel: they cover the edges only, never the middle; `shut` closes the 對決斜線 bars onto one slanted line).
+// G8L-211 沉浸模式 包 1 (DESIGN-CINEMA v3 §9.1): the pure parts of the overlay and the depth of field (how much of it a busy moment leaves: the
+// stage's one quality balancer, test-g211-balance), and the slanted bars of odin-film.mjs (normalised to the panel: they cover the edges only, never the middle; `shut` closes the 對決斜線 bars onto one slanted line).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { badWindow, nextLevel, median, LEVEL, DOF, installDof } from '../ops/ro-stack/dashboard/odin-dof.mjs';
+import { median, installDof } from '../ops/ro-stack/dashboard/odin-dof.mjs';
 import { barPolys } from '../ops/ro-stack/dashboard/odin-film.mjs';
-
-void test('odin-dof: a window is bad past 10 % of its frames over 25 ms; an empty one is not', () => {
-  assert.deepEqual([DOF.slowMs, DOF.slowShare, DOF.windowMs], [25, 0.1, 5000]);
-  const frames = (n, slow) => [...Array(n - slow).fill(16.7), ...Array(slow).fill(40)];
-  assert.equal(badWindow(frames(100, 10)), false, '10 % is still fine');
-  assert.equal(badWindow(frames(100, 11)), true, '11 %');
-  assert.equal(badWindow([...Array(100).fill(16.7), 25]), false, '25 ms is not slow');
-  assert.equal(badWindow([]), false);
-});
-
-void test('odin-dof: one bad window steps down once (both -> tilt -> none); a good one never steps back up', () => {
-  assert.equal(nextLevel(LEVEL.BOTH, true), LEVEL.TILT);
-  assert.equal(nextLevel(LEVEL.TILT, true), LEVEL.NONE);
-  assert.equal(nextLevel(LEVEL.NONE, true), LEVEL.NONE);
-  for (const level of Object.values(LEVEL)) assert.equal(nextLevel(level, false), level);
-});
 
 void test('odin-dof: median', () => {
   assert.deepEqual([median([]), median([3]), median([5, 1, 3]), median([4, 1, 3, 2])], [0, 3, 3, 2.5]);
