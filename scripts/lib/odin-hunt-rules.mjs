@@ -228,6 +228,10 @@ export const RULES = [
     for (const killMs of [7000, 9000, 14000]) { const d = world(mod, { walkable: dense, smooth: true }); d.pip = false; d.director.set(true, d.tick); d.run(900000, hunt(d, { killMs, smooth: true })); prev = null;
     for (let i = 1; i < d.frames.length; i++) { const f = d.frames[i], p = d.frames[i - 1]; if (f.d.shot === 'N6' && p.d.shot !== 'N6') into++; if (p.d.shot === 'N6' && f.d.shot !== 'N6' && f.out?.cut) cutOut++; }
     for (const f of d.frames) { if (f.out && /N6c$/.test(f.d.shot ?? '') && !/N6c$/.test(prev?.d.shot ?? '')) assert.ok(!near3(f.hero), `密林裡 POV 之後在 ${f.at} 接了拉遠（主角在樹下）`); prev = f; } }
+    // 樹冠伸出來（底下的格子可走、頂高 8 格；第 2 包遺留 1）：高位鏡開鏡那一刻，鏡頭到主角的視線不穿過樹冠（他身邊 3 格不算）。不看頂高的話三種樹距合計 6 次
+    let crossed = 0; for (const [n, r] of [[9, 1.6], [12, 2.6], [8, 1.6]]) { const tops = (x, y) => (Math.hypot((((x % n) + n) % n) - n / 2, (((y % n) + n) % n) - n / 2) <= r ? 8 : 0), c = world(mod, { smooth: true, tops }); c.pip = false; c.director.set(true, c.tick); c.run(600000, hunt(c, { smooth: true })); prev = null;
+      for (const f of c.frames) { if (f.out && ['N5a', 'N2b', 'N4-high'].includes(f.d.shot) && (prev?.d.shot !== f.d.shot || f.out.cut)) { const a = f.out.main.eye, b = [f.hero[0], f.hero[1], f.hero[2] + 0.8], far = Math.hypot(a[0] - b[0], a[1] - b[1]); for (let i = 0; i < far * 2; i++) { const s = i / (far * 2); if (far * (1 - s) > 3 && tops(Math.round(a[0] + (b[0] - a[0]) * s), Math.round(a[1] + (b[1] - a[1]) * s)) > a[2] + (b[2] - a[2]) * s) { crossed++; break; } } } prev = f; } }
+    assert.equal(crossed, 0, `高位鏡開鏡時視線穿過樹冠 ${crossed} 次`);
     assert.ok(into >= 5 && cutOut <= into * 0.7, `密林裡進了 ${into} 次怪物視角，其中 ${cutOut} 次退不出來、用切的`); // 實量 5／10；不先試退路 32／34
   }],
   ['B2 巡迴弧（審查擋合併 5）：貼地的與高的都出現、輪流；圓心是主角（主角走向下一隻時仍在框內）；一段弧至少 4 秒、同方向接著轉', mod => {
