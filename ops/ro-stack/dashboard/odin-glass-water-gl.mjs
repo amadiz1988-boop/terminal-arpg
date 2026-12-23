@@ -20,7 +20,7 @@ export const LENS = [ // 水滴、水珠共用
   'float clearSun() { return uSd.z < 0.05 || uSunAt.x < 0.0 || uSunAt.x > 1.0 || uSunAt.y < 0.0 || uSunAt.y > 1.0 ? 1.0 : smoothstep(0.20, 0.55, textureLod(uS, uSunAt, 2.5).r); }', // 光源被房子、樹、山擋住＝那一點不亮
   // 光在水滴上的亮點落在哪裡：光在前面＝穿過水滴折射（偏 41° 以內才看得到），光在背後＝水面反射；都在「光的反方向」那一側的邊緣（正對著太陽的也推到邊上：水滴中央要透明，不是珍珠）。回 (位置 xy, 多亮)
   'vec3 glint(vec3 V) { float off = acos(clamp(dot(V, uSd), -1.0, 1.0)) / 0.7225; vec2 to = uSd.xy - V.xy * dot(V, uSd); to /= max(length(to), 1e-4); float nz = sqrt(max(0.5 - 0.5 * uSd.z, 0.0)), back = sqrt(max(1.0 - nz * nz, 0.0)) / 0.8;',
-  '  return vec3(-to * max(0.70, min(0.88, off < 1.0 ? 0.92 * (1.0 - pow(1.0 - off, 3.2)) : back)), off < 1.0 ? mix(1.0, 0.25, off) : 0.45 * smoothstep(1.02, 0.85, back)); }',
+  '  return vec3(-to * max(0.70, min(0.88, off < 1.0 ? 0.92 * (1.0 - pow(max(1.0 - off, 0.0), 3.2)) : back)), off < 1.0 ? mix(1.0, 0.25, off) : 0.45 * smoothstep(1.02, 0.85, back)); }',
   // 玻璃內側那層水氣在水珠前面：太陽在前面時，水珠也跟著染上它的光（同 COMP_FS 那一段；m 主角周圍少一點）
   'vec3 haze(vec3 c, vec2 uv, float m) { return uGlowOn > 0.0 ? 1.0 - (1.0 - min(c, 1.0) * exp(-uVeil * m)) * exp(-textureLod(uGlow, uv, 0.0).rgb * uGlowOn * m) : c; }',
   'vec3 enc(vec3 c) { return max(1.055 * pow(max(c, 1e-5), vec3(0.4166667)) - 0.055, 0.0); }', // 線性光 → 螢幕

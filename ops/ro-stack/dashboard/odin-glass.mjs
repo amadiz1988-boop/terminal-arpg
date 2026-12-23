@@ -314,6 +314,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     env = mapName ? environment(mapName, ms, forced.weather) : null;
     wet = forced.wet ?? (forced.weather ? (rainy(forced.weather) ? 1 : 0) : glassWet(mapName, ms));
   }
+  const look = () => glassParams(env, wet, { vendor: Boolean(vendorRain()), strength: Number(strength()), cam: camera(), proj: projection() });
   function sample(t) { // 降級量測：上一趟玻璃的 GPU 時間好了就收（不等、不卡）；GPU 中斷（disjoint）、換圖後 settleMs 內的不算
     if (!query || !gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) return;
     const ms = gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6, ok = !gl.getParameter(timer.GPU_DISJOINT_EXT);
@@ -396,7 +397,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     isActive() {
       const t = now(); frames++;
       refresh(t);
-      params = glassParams(env, wet, { vendor: Boolean(vendorRain()), strength: Number(strength()), cam: camera(), proj: projection() }); // 每幀：鏡頭轉了光暈跟著走（環境每秒算一次）
+      params = look(); // 每幀算（環境每秒算一次）
       sample(t); // 降級在這一幀就生效
       const on = Boolean(enabled()) && level < LEVEL.NONE && (params.on || (Number(strength()) > 0 && Boolean(over?.live()))) && !standDown(), hide = Boolean(covered()), dt = seenAt === null ? 0 : t - seenAt; seenAt = t;
       seen = dt > GLASS.away.gapMs ? 0 : clamp01(seen + (hide ? -dt / GLASS.away.outMs : dt / GLASS.away.inMs));
@@ -410,7 +411,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     init() {}, // 程式在安裝時（logo 期間）就建好；換圖重新登記不再編譯
     clean() { free(); over?.clear(true); }, // 換圖：擦痕也清掉
     render(g, input, out) {
-      drawn = frames;
+      drawn = frames; params = look(); // 這一幀的鏡頭在 isActive（PostProcess.prepare）之後才更新：畫的當下再取一次，太陽的光暈才跟景物對得上、不慢一格
       const q = timer && !query && !g.getQuery(timer.TIME_ELAPSED_EXT, timer.CURRENT_QUERY_EXT ?? g.CURRENT_QUERY) ? g.createQuery() : null; // 一次只量一趟；別人在量（整幀計時）就不量
       if (q) g.beginQuery(timer.TIME_ELAPSED_EXT, q);
       pass(g, input, out, params, level);
