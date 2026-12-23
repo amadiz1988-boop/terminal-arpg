@@ -12,7 +12,7 @@ import { groundVsFill, modelGlslFill } from './gen-odin-rbl-bundle.mjs';
 import { gfxCallLog } from './lib/odin-gfx-test-rig.mjs';
 import { BAKE_LIGHT, injectAnimated, injectGround, injectModels, injectModelsVs, SHADOW_FS } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
-import { PLANES, WORLD, actorSky, createWorld, lidOf, overcast, crcOf, facing, nearArea, shadowArea, skyLight, sunMatrices, topDown, unpackVerts, visAt, wireWorld, worldOf, wrapOf } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
+import { PLANES, WORLD, actorSky, createWorld, lidOf, overcast, crcOf, facing, nearArea, shadowArea, skyLight, sunMatrices, topDown, unpackVerts, visAt, wallCap, wireWorld, worldOf, wrapOf } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
 import { worldAnimated, worldGround, worldModels, worldRead } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
 import { STACK } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
 import { WORLD_PACK, sharedVertices } from '../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs';
@@ -120,6 +120,9 @@ void test('接線：關著全部是空的；開著時光沒換就不再送，換
 });
 void test('正午的地面收一點光（白石地的石縫才不會曬淡）；黃昏、陰雨天、夜裡一點都不動', () => {
   assert.ok(Math.abs(lidOf(0.9, 0, 0) - (1 - WORLD.lid)) < 1e-9); for (const [up, veil, night] of [[0.4, 0, 0], [0.9, 1, 0], [0.9, 0, 1]]) assert.equal(lidOf(up, veil, night), 1); const mid = lidOf(0.6, 0, 0); assert.ok(mid < 1 && mid > 1 - WORLD.lid, '中間慢慢來，不跳');
+});
+void test('傍晚正對太陽的牆：直射加天光最亮剛好是上限；正午不動；最多收掉一半', () => {
+  const sun = [1.24, 0.9, 0.55], sky = [0.5, 0.47, 0.5], k = wallCap(sun, sky); assert.ok(Math.abs(Math.max(...sun.map((c, i) => c * k + sky[i])) - WORLD.wall) < 1e-9); assert.equal(wallCap([0.8, 0.7, 0.5], [0.45, 0.4, 0.4]), 1, '正午'); assert.equal(wallCap([9, 9, 9], sky), 0.5); assert.equal(wallCap([0, 0, 0], sky), 1, '夜裡、洞穴沒有直射');
 });
 void test('陰雨天：晴天不動、下雨剛好是合成時量好的那個數、暴風雨不會再低、毛毛雨在中間；清單沒有這一欄就不壓', async () => {
   assert.equal(overcast(1, 0.7), 1); assert.ok(Math.abs(overcast(0.55, 0.7) - 0.7) < 1e-9); assert.ok(Math.abs(overcast(0.45, 0.7) - 0.7) < 1e-9); const mid = overcast(0.6, 0.7); assert.ok(mid > 0.7 && mid < 1);

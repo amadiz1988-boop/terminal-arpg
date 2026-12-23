@@ -14,9 +14,11 @@ const SHADOW = [
   '  vec2 d = vec2(uG211ShK.x, uG211ShK.x * 0.4); return mix(0.5 * (texture(uG211Sh, vec4(s.xy + d, 0.0, s.z)) + texture(uG211Sh, vec4(s.xy - d, 0.0, s.z))), far, o); }',
 ].join(NL);
 // 光影包這條路的調色：樣子和 g211Grade（強度 0.6）一樣，三段合成一段、每點少 17 個指令：亮度只算一次、冷暖分色用直線代替 smoothstep（差不到 0.5%）；最後亮部慢慢收、不爆掉（0.9 以下不動、1.1 收到 1；太早收，白石地的石縫會變淡），放在乘完時段色之後，夜燈才亮得起來
-const GRADE = ['float g211GrayK = 1.0;', ['float g211GrayK = 1.0;',
+const grade = roll => ['float g211GrayK = 1.0;', ['float g211GrayK = 1.0;',
   'vec3 g211GradeW(vec3 c) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(c, l * vec3(0.95, 0.98, 1.04), uG211Gray * g211GrayK);',
-  '  c = (c * (vec3(1.02856, 1.04152, 1.07392) + vec3(0.0324, 0.00648, -0.05832) * clamp(l * 1.4286 - 0.2143, 0.0, 1.0)) - 0.048 * l) * (1.0 + uG211TintD); c = min(c, 1.1); vec3 x = max(c - 0.9, 0.0); return c - 2.5 * x * x; }'].join(NL)];
+  '  c = (c * (vec3(1.02856, 1.04152, 1.07392) + vec3(0.0324, 0.00648, -0.05832) * clamp(l * 1.4286 - 0.2143, 0.0, 1.0)) - 0.048 * l) * (1.0 + uG211TintD);', `  ${roll} }`].join(NL)];
+const GRADE = grade('c = min(c, 1.1); vec3 x = max(c - 0.9, 0.0); return c - 2.5 * x * x;');
+const GRADE_M = grade('c = min(c, 1.25); vec3 x = max(c - 0.75, 0.0); return c - x * x;'); // 房屋：曬到太陽的牆常到 1.2 倍，早一點開始收（0.75 起、1.25 收到 1），牆的紋理才留得住；每點一樣多
 const GRADED = ['fragColor.rgb = g211Grade(fragColor.rgb);', 'fragColor.rgb = uG211World > 0.5 ? g211GradeW(fragColor.rgb) : g211Grade(fragColor.rgb);'];
 // 霧改在頂點算：深度和原廠片段那一式相同（gl_FragCoord.z ÷ w 就是 (z＋w)/2，直線內插），每點少 9 個指令
 const FOG = 'vG211Fog = uFogUse ? smoothstep(uFogNear, uFogFar, 0.5 * (gl_Position.z + gl_Position.w)) : 0.0;', FOG_IN = ['smoothstep( uFogNear, uFogFar, depth )', 'vG211Fog'];
@@ -83,7 +85,7 @@ export function worldModels({ vs, fs }) {
     ['uniform float uG211Grade;', `uniform float uG211World;${NL}uniform float uG211Grade;`], ['in vec4 vG211Cls; uniform vec4 uG211Night;', `${MODEL_FS}${NL}in vec4 vG211Cls; uniform vec4 uG211Night;`], [LAMP_LIT, `${LAMP_WORLD} ${LAMP_LIT}`],
     ['textureSample.rgb *= clamp(color, 0.0, 1.0);', 'textureSample.rgb *= uG211World > 0.5 ? g211World() : clamp(color, 0.0, 1.0);'], ['textureSample.rgb *= clamp(uLightEnv, 0.0, 1.0);', 'if (uG211World < 0.5) textureSample.rgb *= clamp(uLightEnv, 0.0, 1.0);'],
     ['textureSample.rgb *= mix(1.0, g211Cloud(vWorldPos.xz), 0.6) * uG211CloudComp;', 'if (uG211World < 0.5) textureSample.rgb *= mix(1.0, g211Cloud(vWorldPos.xz), 0.6) * uG211CloudComp;'],
-    ['g211Base * g211Lights(vWorldPos) * 0.6', 'g211Base * (uG211Ln > 0 ? g211Lights(vWorldPos) * 0.6 : vec3(0.0))'], GRADE, FOG_IN, GRADED,
+    ['g211Base * g211Lights(vWorldPos) * 0.6', 'g211Base * (uG211Ln > 0 ? g211Lights(vWorldPos) * 0.6 : vec3(0.0))'], GRADE_M, FOG_IN, GRADED,
   ]);
   return v && f ? { vs: v, fs: f } : null;
 }
@@ -97,7 +99,7 @@ const ANIM_VS = [SHADOW, 'out vec3 vG211L; out float vG211Fog; uniform float uG2
 ].join(NL);
 export function worldAnimated({ vs, fs }) {
   const v = chain(vs, [['out vec3 vWorldPos;', `out vec3 vWorldPos;${NL}${ANIM_VS}`], ['vec3 normal = normalize(rotMat * aNormal);', `vec3 normal = normalize(rotMat * aNormal); vG211L = uG211World > 0.5 ? g211Still(worldPos.xyz, normal) : vec3(0.0); ${FOG}`]]);
-  const f = chain(fs, [['uniform float uG211Grade;', `uniform float uG211World; in vec3 vG211L; in float vG211Fog;${NL}uniform float uG211Grade;`], GRADE, ['smoothstep(uFogNear, uFogFar, depth)', 'vG211Fog'], ['textureSample.rgb *= clamp(color, 0.0, 1.0);', 'textureSample.rgb *= uG211World > 0.5 ? vG211L : clamp(color, 0.0, 1.0);'], GRADED]);
+  const f = chain(fs, [['uniform float uG211Grade;', `uniform float uG211World; in vec3 vG211L; in float vG211Fog;${NL}uniform float uG211Grade;`], GRADE_M, ['smoothstep(uFogNear, uFogFar, depth)', 'vG211Fog'], ['textureSample.rgb *= clamp(color, 0.0, 1.0);', 'textureSample.rgb *= uG211World > 0.5 ? vG211L : clamp(color, 0.0, 1.0);'], GRADED]);
   return v && f ? { vs: v, fs: f } : null;
 }
 
