@@ -115,11 +115,33 @@ void test('diary: the quality balancer\'s steps (odin-balance.mjs): one row each
 void test('level rows (the balancer, 12/23): every step in town or field with what was going on; the first 3 and the last 7 outlive the ticks; sent after a normal end too, never as a crash; the whole report stays under 8 KB', () => {
   const p = phone(), storage = p.page(), win = window(), at = { map: 'g8l_hub', mode: 'explore', gfx: 1, load: 1, mobs: 0, full: 1, look: 1, canvasM: 2.96, canvasMB: 11.3, samples: 0, pipLevel: 1, comics: 0 }, d = createHuntDiary({ storage, win, snap: () => at });
   d.frame(0, 16, false); play(d, 16, 60000); for (let i = 1; i <= 14; i++) { d.level({ was: i - 1, lv: i, step: 'slow', avgMs: 40.26 }); play(d, 60000 + i * 20000, 80000 + i * 20000); }
-  const kept = rows(storage), steps = kept.filter(r => r.kind === 'level'); assert.deepEqual(steps.map(r => r.lv), [1, 2, 3, 8, 9, 10, 11, 12, 13, 14]); assert.equal(kept.length - steps.length, DIARY.keep, 'the crash rows keep their own 20');
+  const kept = rows(storage), steps = kept.filter(r => r.kind === 'level'); assert.deepEqual(steps.map(r => r.lv), [1, 2, 3, 8, 9, 10, 11, 12, 13, 14]); assert.equal(kept.filter(r => r.kind !== 'level' && r.kind !== 'pace').length, DIARY.keep, 'the crash rows keep their own 20');
   const { t, ...first } = steps[0]; assert.ok(t > 0); assert.deepEqual(first, { kind: 'level', up: 120, gfx: 1, lv: 1, was: 0, avgMs: 40.3, load: 1, mobs: 0, full: 1, look: 1, map: 'g8l_hub', mode: 'explore', step: 'slow' }); assert.deepEqual([kept.at(-2).load, kept.at(-2).mobs], [1, 0], 'the ticks say it too');
   assert.ok(JSON.stringify(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, unclean: true, rows: kept })).length < 8192, 'one small report');
-  win.dispatchEvent(new Event('pagehide')); const sent = takeHuntDiary(p.page()); assert.equal(sent.unclean, false); assert.equal(sent.rows.length, 10); assert.ok(sent.rows.every(r => r.kind === 'level'));
+  win.dispatchEvent(new Event('pagehide')); const sent = takeHuntDiary(p.page()); assert.equal(sent.unclean, false); assert.equal(sent.rows.filter(r => r.kind === 'level').length, 10); assert.ok(sent.rows.every(r => r.kind === 'level' || r.kind === 'pace'));
 });
+
+// 幀數計畫 FPS-0（中控 12/23）：平衡器那幾筆只記「決定升降那一秒」；平常每格隔多久，正常離開也要送
+const PACES = {
+  'pace: how it ran in one situation (same map, mode, looking up, a crowd or not) is one row: shares of 60 / 30 / 20 fps and slower, the main thread, the slowest frame and what came with it'() {
+    const p = phone(), storage = p.page(), win = window(); let at = { map: 'g8l_hub', mode: 'explore', full: 1, look: 0, mobs: 0, lv: 1 }, heavy = false; const d = createHuntDiary({ storage, win, snap: () => at, loading: () => heavy }); let t = 0; const go = (n, ms, busy = 5) => { while (n-- > 0) { t += ms; d.frame(t, ms, false, busy); } }, paces = () => rows(storage).filter(r => r.kind === 'pace');
+    d.frame(0, 16, false); go(600, 16); go(200, 33, 11); go(20, 50); live.prog += 2; live.tex += 3; live.texBytes += 1.5 * 1048576; heavy = true; go(1, 420, 40); heavy = false; go(300, 16); assert.equal(paces().length, 0, 'the same situation goes on: nothing yet');
+    at = { ...at, look: 1 }; go(700, 16); const [one] = paces(); assert.ok(one, 'looking up now: the part before is written'); const n = one.n; assert.ok(n > 950 && n < 1000, `whole 10 s parts of it: ${n}`);
+    assert.deepEqual([one.map, one.mode, one.full, one.look, one.lv], ['g8l_hub', 'explore', 1, 0, 1]); assert.ok(Math.abs(one.d16 + one.d33 + one.d50 + one.d99 - 100) < 0.3 && Math.abs(one.d33 - 20000 / n) < 0.2 && Math.abs(one.d50 - 2000 / n) < 0.2 && one.d99 > 0, JSON.stringify(one)); assert.deepEqual([one.worstMs, one.why], [420, 'p2t3m1.5L']); assert.ok(one.main > 5.5 && one.main < 6.5, `${one.main}`); assert.ok(one.avgMs > 20 && one.avgMs < 20.6, `a frame counts 100 ms at most: ${one.avgMs}`);
+    win.dispatchEvent(new Event('pagehide')); const sent = takeHuntDiary(p.page()); assert.equal(sent.unclean, false); assert.deepEqual(sent.rows.map(r => [r.kind, r.look]), [['pace', 0], ['pace', 1]], 'sent after a normal end');
+  },
+  'pace: under 300 frames says nothing, a long one is cut every 5 minutes, the last 6 stay; the probe drawing the same frame over and over is not how it runs'() {
+    const p = phone(), storage = p.page(), win = window(); let look = 0; const d = createHuntDiary({ storage, win, snap: () => ({ map: 'payon', look }) }), paces = () => rows(storage).filter(r => r.kind === 'pace'); let t = 0; const go = (ms, each = 40) => { for (const end = t + ms; t < end;) { t += each; d.frame(t, each, false); } };
+    d.frame(0, 16, false); go(11000); look = 1; go(9000); win.hide(); assert.equal(paces().length, 0, '275 frames, then a part that was not closed'); win.show(); d.frame(t += 16, 16, false); go(20 * 60000); assert.equal(paces().length, 3, 'every 5 minutes');
+    for (let k = 0; k < 8; k++) { look = 1 - look; go(20000); } assert.equal(paces().length, 6); d.rest(); d.frame(t += 60000, 60000, false); go(30000); win.dispatchEvent(new Event('pagehide')); assert.ok(paces().every(r => r.worstMs === 40), 'the minute of the probe is not a 60 s frame');
+  },
+  'pace: a full report never goes over 8 KB; the water levels before a crash stay'() {
+    const p = phone(), storage = p.page(), d = createHuntDiary({ storage, win: window(), snap: () => ({ map: 'prt_fild08', mode: 'immersive', gfx: 1, lv: 2, load: 1, mobs: 28, full: 1, look: 1, canvasM: 2.96, canvasMB: 11.3, samples: 0, pipLevel: 1, comics: 0, heapMB: 312.5 }) });
+    for (let i = 0; i < 4; i++) { noteDiary('strike', { snd: 'x'.repeat(400) }); noteDiary('fxprobe', { fx: 'x'.repeat(700) }); } for (let i = 0; i < 12; i++) d.level({ was: 1, lv: 2, step: 'slow', avgMs: 28.4, main: 12.2 }); for (let i = 0; i < 8; i++) noteDiary('pace', { map: 'prt_fild08', mode: 'immersive', n: 17600, d16: 92.1, d33: 6.5, d50: 1, d99: 0.4, avgMs: 18.1, main: 7.2, worstMs: 420, why: 'p2t3m1.5L', up: 345.6, full: 1, look: 1, mobs: 28, lv: 2 });
+    d.frame(0, 16, false); play(d, 16, 250016); const sent = takeHuntDiary(p.page()); assert.equal(sent.unclean, true); assert.ok(JSON.stringify(sent).length <= 8000, `${JSON.stringify(sent).length}`); assert.ok(sent.rows.filter(r => r.kind === 'tick').length >= 17); assert.ok(rows(storage).length === 0);
+  },
+};
+for (const [name, rule] of Object.entries(PACES)) void test(name, rule);
 
 void test('diary: only the last 20 rows are kept', () => {
   const storage = memory(), d = createHuntDiary({ storage, win: window() });
@@ -127,7 +149,7 @@ void test('diary: only the last 20 rows are kept', () => {
   assert.equal(rows(storage).length, 20);
 });
 
-void test('crash: visible and never left (killed) is sent once at the next page open; a normal end sends nothing', () => {
+void test('crash: visible and never left (killed) is sent once at the next page open; a normal end sends no crash, only how it ran (pace)', () => {
   const p = phone();
   const killed = createHuntDiary({ storage: p.page(), win: window() }); killed.frame(0, 16, false); play(killed, 16, 20016); // page 1: visible, then the process dies
   const next = p.page(), sent = takeHuntDiary(next);
@@ -139,7 +161,7 @@ void test('crash: visible and never left (killed) is sent once at the next page 
     ['taken over by another window (the page stays and keeps drawing; the director still notes)', () => { pauseDiary(true); page.current.note('comicStart'); return true; }]]) {
     const q = phone(), win = window(), d = createHuntDiary({ storage: q.page(), win });
     d.frame(0, 16, false); play(d, 16, 10016); d.note('enter'); if (end(win)) play(d, 10032, 30000); // no frames after a pagehide or in the background
-    assert.equal(takeHuntDiary(q.page()), null, name); // the page died while it was taken: a normal end
+    const sent = takeHuntDiary(q.page()); assert.ok(sent === null || (sent.unclean === false && sent.rows.every(r => r.kind === 'pace')), name); // the page died while it was taken: a normal end
     pauseDiary(false); // the next case starts unpaused
   }
   assert.equal(takeHuntDiary(memory()), null, 'nothing recorded: nothing sent');
@@ -148,8 +170,8 @@ void test('crash: visible and never left (killed) is sent once at the next page 
 void test('strike rows (R42, the user\'s iPhone cast in silence): written through the page\'s own diary, the last 3 outlive the ticks, sent once after a normal end too, never as a crash', () => {
   const p = phone(), storage = p.page(), win = window(), d = createHuntDiary({ storage, win }), snd = 'draw:1/1@12~0.41 drum:6/6~0.38 cut:0/1-gonex1 hit:40/90-fullx50';
   d.frame(0, 16, false); for (let i = 0; i < 4; i++) noteDiary('strike', { snd: `${snd}${i}`, account: 'x' }); play(d, 16, 400016); // 40 ticks after the last one
-  const kept = rows(storage); assert.equal(kept.length, DIARY.keep, 'the size limit holds'); assert.deepEqual(kept.filter(r => r.kind === 'strike').map(r => r.snd), [1, 2, 3].map(i => `${snd}${i}`)); assert.equal(kept.at(-1).kind, 'tick'); assert.deepEqual(Object.keys(kept[0]).sort(), ['kind', 'snd', 't']);
-  win.dispatchEvent(new Event('pagehide')); const next = p.page(), sent = takeHuntDiary(next); assert.equal(sent.unclean, false, 'a normal end is not a crash'); assert.deepEqual(sent.rows.map(r => r.kind), ['strike', 'strike', 'strike']); assert.equal(takeHuntDiary(next), null, 'once');
+  const kept = rows(storage).filter(r => r.kind !== 'pace'); assert.equal(kept.length, DIARY.keep, 'the size limit holds'); assert.deepEqual(kept.filter(r => r.kind === 'strike').map(r => r.snd), [1, 2, 3].map(i => `${snd}${i}`)); assert.equal(kept.at(-1).kind, 'tick'); assert.deepEqual(Object.keys(kept[0]).sort(), ['kind', 'snd', 't']);
+  win.dispatchEvent(new Event('pagehide')); const next = p.page(), sent = takeHuntDiary(next); assert.equal(sent.unclean, false, 'a normal end is not a crash'); assert.deepEqual(sent.rows.map(r => r.kind).filter(k => k !== 'pace'), ['strike', 'strike', 'strike']); assert.equal(takeHuntDiary(next), null, 'once');
   const bad = normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'strike', snd: '<script>' }, { kind: 'strike', snd: 'x'.repeat(401) }] }); assert.deepEqual(bad.rows, [{ kind: 'strike' }, { kind: 'strike' }]);
   // 抓節奏（g211-strike-timing R7「日記記每次早晚毫秒＋樣式＋速度」）：樣式-速度-字:哪一級差幾毫秒；亂寫的不收
   const taps = ['ring-disc-slow-word:miss-640 good212 perfect-12', 'ring-iris-fast-ink:', ':', 'slide:good', `ring-ring-mid-word:${Array(8).fill('perfect-80 miss-1800').join(' ')}`], tapped = list => normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: list.map(tap => ({ kind: 'strike', tap })) }).rows.map(r => r.tap); assert.deepEqual(tapped(taps), taps); assert.deepEqual(tapped(['ring-disc-slow-word:<b>', 'x'.repeat(300), 'ring-disc-slow-word', 12]), [undefined, undefined, undefined, undefined]);
@@ -157,9 +179,9 @@ void test('strike rows (R42, the user\'s iPhone cast in silence): written throug
 
 void test("crash: the open page's own rows are never taken as the last page's", () => {
   const p = phone(), win = window();
-  const before = createHuntDiary({ storage: p.page(), win }); before.frame(0, 16, false); play(before, 16, 10016); win.dispatchEvent(new Event('pagehide')); // last page ended normally
+  const before = createHuntDiary({ storage: p.page(), win, snap: () => ({ map: 'payon' }) }); before.frame(0, 16, false); play(before, 16, 10016); win.dispatchEvent(new Event('pagehide')); // last page ended normally
   const open = p.page(), d = createHuntDiary({ storage: open, win: window() }); d.frame(0, 16, false); play(d, 16, 20016); // this page draws first
-  assert.equal(takeHuntDiary(open), null, 'the report (after the first full) is about the last page only');
+  assert.deepEqual(takeHuntDiary(open).rows.map(r => [r.kind, r.map]), [['pace', 'payon']], 'the report (after the first full) is about the last page only');
   assert.equal(rows(open).length, 2, 'this page keeps its own rows for the next open');
 });
 
@@ -168,7 +190,7 @@ void test('crash: back from the background and killed while visible is a crash; 
   d.frame(0, 16, false); play(d, 16, 10016); win.hide(); win.show();
   d.frame(90000, 80000, false); play(d, 90016, 100016); // the first frame back spans the pause
   const sent = takeHuntDiary(p.page());
-  assert.deepEqual(sent.rows.map(r => r.kind), ['tick', 'hide', 'show', 'tick']);
+  assert.deepEqual(sent.rows.map(r => r.kind), ['tick', 'pace', 'hide', 'show', 'tick']);
   assert.equal(sent.rows.at(-1).worstMs, 16, 'the pause is not a slow frame');
 });
 
@@ -208,7 +230,7 @@ void test('diary: only the allowlisted kinds, numbers and words leave the phone 
   assert.equal(normalizeHuntDiag({ actionId: 'other', timestamp: 1, rows: [{ kind: 'tick' }] }), null);
   assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [] }), null);
   assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', rows: [{ kind: 'tick' }] }), null, 'no timestamp');
-  assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: Array.from({ length: 40 }, () => ({ kind: 'tick' })) }).rows.length, 30, '20, and 10 more for the balancer');
+  assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: Array.from({ length: 60 }, () => ({ kind: 'tick' })) }).rows.length, 42, '20, 3 strikes, 10 of the balancer, 6 of the pace, 3 of the probe');
   for (const dev of [undefined, null, 0, '', false, 'ios', { home: 1 }, { home: 'yes' }, { os: 'mac', browser: 'Chrome 1', screen: '1x1', web: '<x>', toString: 'x', constructor: 'x' }])
     assert.equal(JSON.stringify(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'tick' }], dev }).dev ?? {}), '{}', `dev ${typeof dev} ${JSON.stringify(dev)}`);
   assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'toString' }, { kind: '__proto__' }, { kind: 'constructor' }] }), null);
