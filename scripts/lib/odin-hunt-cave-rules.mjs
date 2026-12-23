@@ -184,7 +184,7 @@ export const CAVE_RULES = [
       let n1 = 0, bad = 0; for (const f of w.frames) if (f.out && f.d.shot === 'N1' && !f.d.departing) { n1++; if (!heroSeen(f.out.main, f.hero, ground, w.aspect)) bad++; }
       assert.ok(after.length >= 3, `${name}：前提，擋了 ${after.length} 次`);
       assert.ok(bad <= n1 * 0.05, `${name}：跟拍 ${n1} 幀裡主角被牆擋 ${bad} 幀`);
-      if (every) assert.ok(n1 > 0 && after.every(x => x.endsWith('→N1')) && after.some(x => x.startsWith('N3')), `${name}：被擋之後 ${after.join('、')}`);
+      if (every) assert.ok(n1 > 0 && after.length >= 5 && after.slice(0, 5).every(x => x.endsWith('→N1')) && after.some(x => x.startsWith('N3')), `${name}：被擋之後 ${after.join('、')}`); // 看前五次：主角一直站著不動，之後兩側都記成擋過的方向（camera-polish），才輪到高位鏡
     }
   }],
   ['洞穴的遠景盡量保留：大廳裡排得進遠景（N5）；鏡頭中途被擋 → 切回近身跟拍（N1）', mod => {

@@ -37,7 +37,7 @@ const DIRECTOR_MUTANTS = [
   // 出手瞬間不切（規則 3）、最短鏡頭
   ['出手後 150 ms 也切', 'const quiet = now => now - lastAct >= HUNT.hitQuietMs || now < lastAct;', 'const quiet = () => true;'],
   ['最短鏡頭不守（要換就換）', '(hold >= take.min && (comicSoon(tick)', '(hold >= 0 && (comicSoon(tick)'],
-  ['看不到主角就立刻切（不守子拍 0.8 秒）', 'tick - badSince >= 400 && age >= (lost ? HUNT.subBeatMs : take.th && !afar() ? take.min + slideMs : hold >= HUNT.subBeatMs ? HUNT.subBeatMs : HUNT.minShotMs);', 'tick - badSince >= 0;'],
+  ['看不到主角就立刻切（不守子拍 0.8 秒）', 'tick - badSince >= 400 && age >= (lost ? HUNT.subBeatMs : take.th && !afar() ? take.min + slideMs : hold >= HUNT.subBeatMs || afar() ? HUNT.subBeatMs : HUNT.minShotMs);', 'tick - badSince >= 0;'],
   // 防暈
   ['防暈：離場速度不壓（最後一道）', 'cap: was && speedCap !== null ?', 'cap: false ?'],
   ['防暈：切之後仍拿切之前當基準（切變成滑）', 'cutAt = now; last = null; }', 'cutAt = now; }'],
@@ -104,7 +104,7 @@ const DIRECTOR_MUTANTS = [
   ['對焦：離場段開景深', 'optic.dof = dep || !take ? DEEP : focus(tick);', "optic.dof = !take ? { mode: 2, a: 'hero', b: 'hero', rack: 0, strength: 0.8, dir: 'near', range: 0.3 } : focus(tick);"],
   // 看得見、機位
   ['被擋不換機', 'const hid = !take?.pov && blocked();', 'const hid = false;'],
-  ['被擋的機立刻又用', 'if (hid) sour[take.rig] = tick + 6000;', ''],
+  ['被擋的機立刻又用', 'function avoid(now, h) { sour[take.rig] = now + 6000;', 'function avoid(now, h) { return; sour[take.rig] = now + 6000;'],
   ['低機位可以站在不可走格', "if (!t.pov && low(v.eye) && !stand(v.eye)) return 'stand';", ''],
   ['減少動態弧照轉', 'sweep = reduced() ? 0 : 20, th =', 'sweep = 20, th ='],
   ['高位鏡（r2）：主角在樹下也排', "if (over && canopy(p)) return 'roof';", ''],

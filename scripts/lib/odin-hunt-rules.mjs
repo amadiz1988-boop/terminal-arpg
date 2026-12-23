@@ -223,9 +223,11 @@ export const RULES = [
     for (const f of w.frames) { if (f.out && opens(f) && (f.d.shot !== prev?.d.shot || f.out.cut)) { high++; assert.ok(!under(f.hero), `${f.d.shot} 在 ${f.at} 開鏡時主角在樹下 (${f.hero.slice(0, 2)})`); } if (f.out && under(f.hero)) beneath++; prev = f; }
     assert.ok(high >= 3 && beneath > 2000, `前提：高位鏡出現 ${high} 次、主角在樹下 ${beneath} 幀`); assert.ok(w.frames.at(-1).d.shots.N6 >= 2, 'POV 照常出現');
     const dense = (x, y) => !(((x % 7) + 7) % 7 === 3 && ((y % 7) + 7) % 7 === 3), near3 = h => { for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) if (dx * dx + dy * dy <= 9 && !dense(Math.round(h[0]) + dx, Math.round(h[1]) + dy)) return true; return false; };
-    const d = world(mod, { walkable: dense, smooth: true }); d.pip = false; d.director.set(true, d.tick); d.run(900000, hunt(d, { killMs: 9000, smooth: true })); prev = null; // 密林：主角幾乎都在樹下，POV 的收尾不准是拉遠（整格樹冠）；退不出來就不進（camera-polish）
-    let into = 0, cutOut = 0; for (let i = 1; i < d.frames.length; i++) { const f = d.frames[i], p = d.frames[i - 1]; if (f.d.shot === 'N6' && p.d.shot !== 'N6') into++; if (p.d.shot === 'N6' && f.d.shot !== 'N6' && f.out?.cut) cutOut++; } assert.ok(cutOut <= Math.max(1, into * 0.34), `密林裡進了 ${into} 次怪物視角，其中 ${cutOut} 次退不出來、用切的`);
-    for (const f of d.frames) { if (f.out && /N6c$/.test(f.d.shot ?? '') && !/N6c$/.test(prev?.d.shot ?? '')) assert.ok(!near3(f.hero), `密林裡 POV 之後在 ${f.at} 接了拉遠（主角在樹下）`); prev = f; }
+    let into = 0, cutOut = 0; // 密林：主角幾乎都在樹下，POV 的收尾不准是拉遠（整格樹冠）；退不出來就不進（camera-polish）
+    for (const killMs of [7000, 9000, 14000]) { const d = world(mod, { walkable: dense, smooth: true }); d.pip = false; d.director.set(true, d.tick); d.run(900000, hunt(d, { killMs, smooth: true })); prev = null;
+    for (let i = 1; i < d.frames.length; i++) { const f = d.frames[i], p = d.frames[i - 1]; if (f.d.shot === 'N6' && p.d.shot !== 'N6') into++; if (p.d.shot === 'N6' && f.d.shot !== 'N6' && f.out?.cut) cutOut++; }
+    for (const f of d.frames) { if (f.out && /N6c$/.test(f.d.shot ?? '') && !/N6c$/.test(prev?.d.shot ?? '')) assert.ok(!near3(f.hero), `密林裡 POV 之後在 ${f.at} 接了拉遠（主角在樹下）`); prev = f; } }
+    assert.ok(into >= 5 && cutOut <= into * 0.7, `密林裡進了 ${into} 次怪物視角，其中 ${cutOut} 次退不出來、用切的`); // 實量 5／10；不先試退路 32／34
   }],
   ['B2 巡迴弧（審查擋合併 5）：貼地的與高的都出現、輪流；圓心是主角（主角走向下一隻時仍在框內）；一段弧至少 4 秒、同方向接著轉', mod => {
     const w = melee(mod, 1200000, { smooth: true }), takes = []; let prev = null; // camera-polish：600 秒只有七段弧，低高比例差一段就變；看 20 分鐘

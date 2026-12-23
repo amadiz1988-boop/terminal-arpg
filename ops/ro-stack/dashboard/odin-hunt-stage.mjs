@@ -326,6 +326,10 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   const eyeOf = glMatrix.mat4.create(), HOLE = [[OccluderFade, 'opaqueMode', () => OccluderFade.MODE.DITHER], [OccluderFade, 'needsBlendPass', () => false], [OccluderFade, 'setUniforms', (g, u, mode) => {
     glMatrix.mat4.invert(eyeOf, Camera.modelView); g.uniform1i(u.uOccluderFadeMode, mode); g.uniform3f(u.uOccluderFadeEye, eyeOf[12], eyeOf[13], eyeOf[14]); g.uniform3fv(u.uOccluderFadeFocus, Camera.focus);
     g.uniform1f(u.uOccluderFadeRadius, 3.5); g.uniform1f(u.uOccluderFadeOpacity, 0.1); g.uniform1f(u.uOccluderFadeStrength, 1); }]];
+  // 遮蔽淡化與遮擋查詢看的是主角（原廠的本意，OccluderFade.js:3-13「鏡頭和玩家之間」）：Legacy 的 focus＝鏡頭的目標，導演把目標設成注視點（常是主角和怪的正中間），柱子擋在那一點就會當成看不到主角、一直換鏡。
+  // 不是離場時換回他的胸口，洞也開在他身上（同 odin-look-stage.mjs）；子畫面那一遍的注視點本來就是他。
+  const beginFade = OccluderFade.beginFrame; let gaze = false; // oxlint-disable-line typescript/unbound-method -- saved original, called back with .apply(this)
+  OccluderFade.beginFrame = function (...a) { const h = gaze && Session.Entity?.position; if (h) { Camera.focus[0] = h[0] + 0.5; Camera.focus[1] = -(h[2] + 0.8); Camera.focus[2] = h[1] + 0.5; } return beginFade.apply(this, a); };
   const HEADS = ['life', 'emblem', 'display', 'dialog', 'cast', 'room']; // 頭上的 DOM（EntityRender.js:202-218）：主畫面那一次會照它的相機再寫一遍
   // target：這一格的鍵（子畫面的外框、小格）；dest：畫進它的哪一塊 [x, y, w, h]（像素）；aspect 就是 w÷h。子畫面與漫畫的小格都走這一條。
   // place：注視點落在格內哪裡（預設正中）＝投影中心移過去（等於鏡頭平移，不改透視；DESIGN-B §5.6.5 規則 3）。
@@ -447,7 +451,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
       if (rect || shifted) project(show.main.fov, rect); else lens(show.main.fov);
       if (tilt.on()) { const v = tilt.give(show.main, show.cut, reel.state().pace); write(v); lens(v.fov); } // 導演剛從玩家手上接回來：路上畫的是兩邊之間的畫面
     } else { if (pip && pipShown) { pipShown = false; pip.hidden = true; } comicHide(); if (shifted) project(Renderer.vFov); }
-    if (!flown && !show) warmUp(tick);
+    gaze = Boolean(show) && !show.flying; if (!flown && !show) warmUp(tick);
     lastTick = tick;
     const out = legacy(tick, gl); tilt.end();
     if (!pipShown) panes.drop(gl, pip); // 子畫面收起：刪它的貼圖

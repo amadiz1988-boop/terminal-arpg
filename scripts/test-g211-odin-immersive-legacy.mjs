@@ -339,6 +339,12 @@ const theHole = async page => {
   for (const h of small) { assert.deepEqual([h.mode, h.blend], [h.dither, false], 'the small picture: a dithered hole, no second blended pass'); assert.deepEqual([h.got.uOccluderFadeRadius, h.got.uOccluderFadeOpacity, h.got.uOccluderFadeStrength], [[3.5], [0.1], [1]]); h.eye.forEach((v, i) => near(h.got.uOccluderFadeEye[i], v, 'from the small picture\'s own eye', 0.01)); assert.deepEqual(h.got.uOccluderFadeFocus, h.focus); }
   await page.evaluate(() => { window.fadeOn = false; }); assert.equal((await passes()).holes.filter(h => h.own).length, 0, 'the player turned it off: no hole in the small picture either');
 };
+// 遮擋看主角（camera-polish 3）: what stands between the eye and THE HERO is what Legacy fades and what tells the director he is hidden (OccluderFade.js:3-13), not the middle of the picture between him and his foe; in flight it stays the picture's middle.
+const theGaze = async page => {
+  await directorOn(page); await page.evaluate(() => { window.mob(20, 153, 150); window.hp(1); }); await fight(page, 20, 1300);
+  const ask = () => page.evaluate(async () => { const [{ default: Fade }, { default: Camera }, { default: Session }, { default: Renderer }] = await Promise.all(['Map/OccluderFade', 'Camera', '../Engine/SessionStorage', 'Renderer'].map(f => import(`/vendor/rbl/Renderer/${f}.js`.replace('Renderer/../', '')))); const was = [...Camera.focus], h = Session.Entity.position; Fade.beginFrame(Renderer.getContext(), Camera.modelView, performance.now()); return { was, now: [...Camera.focus], chest: [h[0] + 0.5, -(h[2] + 0.8), h[1] + 0.5] }; });
+  const a = await ask(); assert.ok(Math.hypot(...a.was.map((v, i) => v - a.chest[i])) > 0.3, `前提：注視點不在主角身上 ${JSON.stringify(a)}`); a.chest.forEach((v, i) => near(a.now[i], v, 'his chest', 0.01));
+};
 // 圖有多大（camera-polish 3）: the director frames by what Legacy just drew of each body: its boundingRect in the picture's own pixels, read between the body and its attachments. Legacy's own Entity.render runs whole
 // (EntityRender.js:91-135: a fresh box, the body, the attachments, then the box goes to screen pixels); only the pictures are stood in, as this page has no sprite files. What the director does with it: test-g211-odin-hunt-read.mjs.
 const theBodies = async page => {
@@ -367,7 +373,7 @@ const thePick = async page => {
   assert.equal(await page.evaluate(() => window.pickAll()), null, 'a finger let go: the point is idle again');
 };
 
-const scenarios = { 'the 沉浸模式 button': theButton, 'Legacy draws what the formal director writes: whole each frame, the teleport a world cut, every turn under 24 deg/s, no old overlay': formalCamera, 'the player\'s finger': theFinger, '鎖定: a walk up to a monster': theLock, 'R18 the hover pick is off while the director has the view': thePick, '對焦: each shot\'s focus reaches odin-dof with its dir': theFocus, '子母畫面: its own pass, its side effects skipped, its place, no glass; low HP ends it': thePip, '打洞: the small picture sees through what stands in its own way': theHole, '圖有多大: the director frames by the size Legacy just drew': theBodies };
+const scenarios = { 'the 沉浸模式 button': theButton, 'Legacy draws what the formal director writes: whole each frame, the teleport a world cut, every turn under 24 deg/s, no old overlay': formalCamera, 'the player\'s finger': theFinger, '鎖定: a walk up to a monster': theLock, 'R18 the hover pick is off while the director has the view': thePick, '對焦: each shot\'s focus reaches odin-dof with its dir': theFocus, '子母畫面: its own pass, its side effects skipped, its place, no glass; low HP ends it': thePip, '打洞: the small picture sees through what stands in its own way': theHole, '遮擋看主角: what Legacy fades and asks about stands between the eye and the hero, not the middle of the picture': theGaze, '圖有多大: the director frames by the size Legacy just drew': theBodies };
 for (const [name, scenario] of Object.entries(scenarios)) void test(name, { timeout: 120000 }, () => run({}, scenario));
 
 void test('app.js wires the button to the stage, and full screen\'s end to the camera reset', () => {
@@ -406,6 +412,7 @@ const MUTANTS = {
   '打洞（camera-polish 5）: the small picture keeps the main view\'s hole (none for it)': [mutate(HUNT, '...(target === pip && OccluderFade.isActive() ? HOLE : [])', ''), theHole],
   '打洞（camera-polish 5）: on although the player turned it off': [mutate(HUNT, 'target === pip && OccluderFade.isActive() ? HOLE', 'target === pip ? HOLE'), theHole],
   '打洞（camera-polish 5）: the hole looks from the main camera': [mutate(HUNT, 'glMatrix.mat4.invert(eyeOf, Camera.modelView);', ''), theHole],
+  '遮擋看主角（camera-polish 3）: asks about the middle of the picture': [mutate(HUNT, 'const h = gaze && Session.Entity?.position;', 'const h = null;'), theGaze],
   '圖有多大（camera-polish 3）: never measured': [mutate(HUNT, "body: id => bodies.get(id === 'hero' ? Session.Entity : EntityManager.get(id))?.size ?? null,", ''), theBodies],
   '圖有多大（camera-polish 3）: Legacy\'s own drawing is lost': [mutate(HUNT, 'return drawAttached.call(this, tick);', ''), theBodies],
   '圖有多大（camera-polish 3）: hung on the prototype\'s renderEntity (each entity has its own: never called)': [mutate(HUNT, 'attached.render = function renderMeasured(tick) {\n    const e = this.entity,', 'Entity.prototype.renderEntity = function renderMeasured(tick) {\n    const e = this,'), theBodies],

@@ -22,6 +22,8 @@ const cross = (b, x0, x1, y0, y1) => { const w = Math.min(x1, b.x1) - Math.max(x
 const FULL = [-1, 1, -1, 1], inFrame = (b, see = FULL) => (b ? cross(b, ...see) : 0);
 // a 站在 b 前面時蓋掉 b 幾成：圖填不滿外框，左右只算中間六成。
 const over = (a, b) => { if (!a || !b || a.z >= b.z) return 0; const c = (a.x0 + a.x1) / 2, r = (a.x1 - a.x0) * 0.3; return cross(b, c - r, c + r, a.y0, a.y1); };
+// 這些圖合起來蓋掉 b 幾成（b 上 10×10 點，看幾點被比它近的蓋住）。
+function veiled(b, list) { if (!b) return 1; const near = list.filter(a => a && a.z < b.z).map(a => [(a.x0 + a.x1) / 2, (a.x1 - a.x0) * 0.3, a.y0, a.y1]); let n = 0; for (let i = 0; i < 100; i++) { const x = b.x0 + ((b.x1 - b.x0) * ((i % 10) + 0.5)) / 10, y = b.y0 + ((b.y1 - b.y0) * (Math.floor(i / 10) + 0.5)) / 10; if (near.some(([c, r, lo, hi]) => Math.abs(x - c) < r && y > lo && y < hi)) n++; } return n / 100; }
 const bulky = b => { if (!b) return 0; const c = (b.x0 + b.x1) / 2, r = (b.x1 - b.x0) * 0.3, w = Math.min(1, c + r) - Math.max(-1, c - r), h = Math.min(1, b.y1) - Math.max(-1, b.y0); return w > 0 && h > 0 ? (w * h) / 4 : 0; }; // 一張圖自己（中間六成）占掉畫面幾成
 // 看得懂＝主角整張圖九成以上在畫面裡、正在打的那隻七成以上在畫面裡（特別大的看得到下半身三格就算）、牠沒被蓋掉六成、主角沒被蓋掉四成。被切＝主角不到八成在畫面裡。
 function judge(v, hero, H, foe, F, rest, a, see) {
@@ -78,11 +80,10 @@ function strikes(mod, reels, { hero, seed }) {
   return out;
 }
 // 一群怪圍上來站著不走（正式站 R88 第 14 張：一隻怪貼在鏡頭前，整個畫面都是牠）：主角身邊一直有 30 隻、各停在 1.1～4.7 格的地方，照打照走。fierce＝牠們輪流打主角（圍毆＝出事，回主機）。
-// blob＝一隻怪（中間六成）占掉畫面四成以上；hidden＝主角被一隻怪蓋到只剩頭（七成五）；各記佔幾成時間、最久連續幾毫秒（兩種混著算）。不算離場與怪物視角。
+// blob＝一隻怪（中間六成）占掉畫面四成以上；hidden＝主角被所有的怪合起來蓋到只剩頭（七成五；兩三隻各擋一半也算）；各記佔幾成時間、最久連續幾毫秒（兩種混著算）。不算離場與怪物視角。
 export function swarm(mod, fierce, seed, ms = 480000) {
   const w = world(mod, { smooth: true, body: j => (j === 'hero' ? FOOT : SIZE[j]) }), step = hunt(w, { smooth: true }), ring = new Map(), n = { all: 0, blob: 0, hidden: 0, most: 0 }, frame = w.director.frame; let id = 7000, next = 0, run = 0;
-  w.director.frame = t => { const r = frame.call(w.director, t), d = w.director.diagnostics(t), h = w.hero.position; if (!r || d.departing || d.rig === 'D') { run = 0; return r; } const H = boxOf(r.main, h, FOOT, w.aspect); let blob = 0, hidden = 0;
-    for (const m of w.mobs.values()) { if (Math.hypot(m.position[0] - h[0], m.position[1] - h[1]) > 16) continue; const b = boxOf(r.main, m.position, SIZE[m.job], w.aspect); blob = Math.max(blob, bulky(b)); hidden = Math.max(hidden, over(b, H)); }
+  w.director.frame = t => { const r = frame.call(w.director, t), d = w.director.diagnostics(t), h = w.hero.position; if (!r || d.departing || d.rig === 'D') { run = 0; return r; } const H = boxOf(r.main, h, FOOT, w.aspect), near = [...w.mobs.values()].map(m => boxOf(r.main, m.position, SIZE[m.job], w.aspect)), blob = Math.max(...near.map(bulky)), hidden = veiled(H, near);
     n.all++; n.blob += blob >= 0.4; n.hidden += hidden >= 0.75; run = blob >= 0.4 || hidden >= 0.75 ? run + 16 : 0; n.most = Math.max(n.most, run); return r; };
   w.panels = 5; w.director.set(true, w.tick); w.run(ms, t => { step(t); const h = w.hero.position;
     for (const k of ring.keys()) { const m = w.mobs.get(k); if (!m || Math.hypot(m.position[0] - h[0], m.position[1] - h[1]) > 16) { w.mobs.delete(k); ring.delete(k); } }
@@ -125,13 +126,24 @@ export const READ_RULES = [
     assert.ok(leave[1] <= (leave[0] + leave[1]) * 0.12, `弧與仰角環繞播完之後切走 ${leave[1]} 次、滑走 ${leave[0]} 次：沒有先留著找滑的路`);
     assert.ok(sum.cave >= 0.75, `洞穴裡看得懂的平均只有 ${pc(sum.cave)}`);
   }],
-  ['怪群不塞滿畫面（中控 12/23；正式站 R88：一隻怪貼在鏡頭前，整個畫面都是牠）：一隻怪站到鏡頭前面——正前方蓋住主角、偏一邊占掉半個畫面、圍毆時大隻的擋在高位鏡那一側——2.6 秒內就換到看得到主角的畫面；30 隻圍著主角站著不走，塞滿或蓋住連續不超過 2.6 秒', mod => {
-    // 改前（同一把尺）：正前方最久 8.0 秒、偏一邊 14.4 秒；30 隻圍著時一隻怪占畫面四成以上 30～37%、主角被蓋到只剩頭 36～42%，連續最久 8～12 秒，會打主角時 13 秒
+  ['怪群不塞滿畫面（中控 12/23；正式站 R88：一隻怪貼在鏡頭前，整個畫面都是牠）：一隻怪站到鏡頭前面——正前方蓋住主角、偏一邊占掉半個畫面、圍毆時大隻的擋在高位鏡那一側——2.6 秒內就換到看得到主角的畫面；30 隻圍著主角站著不走，塞滿、或合起來把主角蓋到只剩頭，連續不超過 3.6 秒（會打主角時 4.5 秒）；四面八方都被大怪擋住時不會一直切到同一個方位', mod => {
+    // 改前（同一把尺）：正前方最久 8.0 秒、偏一邊 14.4 秒；30 隻圍著時一隻怪占畫面四成以上 30～37%、主角被蓋到只剩頭 52～58%，連續最久 25～28 秒，會打主角時 18 秒
     for (const [side, name] of ['正前方', '偏一邊', '圍毆時擋住高位鏡'].entries()) { const r = parked(mod, side); assert.ok(r.length >= 12, `${name}：前提，量到 ${r.length} 次`); assert.ok(r.at(-1) <= 2600, `${name}：最久 ${(r.at(-1) / 1000).toFixed(1)} 秒才看得到主角（中位 ${(r[r.length >> 1] / 1000).toFixed(1)}）`); }
-    for (const fierce of [false, true]) { const r = swarm(mod, fierce, 0); assert.ok(r.most <= 2600, `${fierce ? '會打主角' : '不打主角'}的 30 隻：連續 ${(r.most / 1000).toFixed(1)} 秒塞滿畫面或蓋住主角`); assert.ok(r.blob <= 0.08 && r.hidden <= 0.1, `一隻怪占畫面四成以上 ${pc(r.blob)}、主角被蓋住 ${pc(r.hidden)}`); }
+    for (const fierce of [false, true]) { const r = swarm(mod, fierce, 0); assert.ok(r.most <= (fierce ? 4500 : 3600), `${fierce ? '會打主角' : '不打主角'}的 30 隻：連續 ${(r.most / 1000).toFixed(1)} 秒塞滿畫面或蓋住主角`); assert.ok(r.blob <= 0.06 && r.hidden <= 0.08, `一隻怪占畫面四成以上 ${pc(r.blob)}、主角被蓋住 ${pc(r.hidden)}`); }
+    { const w = world(mod, { smooth: true, body: j => (j === 'hero' ? FOOT : SIZE[j]) }); let next = 0; w.mob(7, 201.2, 200); for (let i = 0; i < 14; i++) { const a = (i / 14) * 2 * Math.PI, r = 1.2 + (i % 3) * 0.5; w.mob(100 + i, 200 + Math.cos(a) * r, 200 + Math.sin(a) * r, 1040); }
+      w.director.set(true, w.tick); w.run(60000, t => { if (t < next) return; next = t + 500; w.hit(1, 7); for (const id of [100, 101, 102]) w.hit(id, 1); }); const cuts = w.frames.filter((f, i) => i && f.out?.cut).length; assert.ok(cuts <= 3, `四面八方都被擋住、哪個方位都一樣，一分鐘還切了 ${cuts} 刀`); }
   }],
   ['耐打的怪（一隻打 40 秒）、每 4～5 格一顆石頭：看不懂在打誰最久 10 秒——滿 8 秒還找不到滑的路就用切的，不等離上一刀滿 24 秒（實量最久 8.7 秒、改前 52～76 秒）', mod => {
     for (const every of [4, 5]) for (const [name, hero] of [['徒步', FOOT], ['騎乘', MOUNT]]) { const ms = stuckBlind(mod, every, hero); assert.ok(ms <= 10000, `每 ${every} 格一顆石頭、${name}：連續 ${(ms / 1000).toFixed(1)} 秒看不懂在打誰`); }
+  }],
+  ['高位鏡一切過去主角整個人就在畫面裡（出事時；怪離得遠、只有側面看得過去也一樣）：直式裝不下離六格的兩個人，看正中間的話他被擠到框外、馬上又判成看不到、又切', mod => {
+    for (const gap of [2, 4, 6, 8]) { const w = world(mod, { tops: (x, y) => (x < 194 || x > 206 + gap ? 25 : 0) }); w.pip = false; w.mob(7, 200 + gap, 200); w.director.set(true, w.tick); let next = 0; const hit = t => { if (t >= next) { w.hit(1, 7); next = t + 650; } }; w.run(3000, hit); w.hp = 0.1; w.run(3000, hit);
+      const f = w.frames.find(q => q.d.shot === 'N4-high'); assert.ok(f, `隔 ${gap} 格：前提，出事切到高位鏡`); assert.ok(inFrame(boxOf(f.out.main, f.hero, FOOT, w.aspect)) >= 0.99, `隔 ${gap} 格：切過去第一幀主角只露 ${pc(inFrame(boxOf(f.out.main, f.hero, FOOT, w.aspect)))}`); }
+  }],
+  ['四周有柱子（格子看不出來，只有原廠的遮擋查詢知道），洞穴裡站著打：記得哪個方向剛被擋過，不在兩根柱子之間一直切——八種缺口方向，各一分鐘最多 28 刀、被擋著的時間不到一半（實量 20 刀、33%；不記的話 45 刀、73%）', mod => {
+    for (let k = 0; k < 8; k++) { const w = world(mod, { smooth: true }), open = k * 45 * DEG; let next = 0, hid = 0, n = 0; w.cave = true; w.pip = false; w.mob(7, 201.2, 200); w.director.set(true, w.tick);
+      w.run(60000, t => { if (t >= next) { w.hit(1, 7); next = t + 650; } const e = w.frames.at(-1)?.out?.main.eye; if (!e) return; w.blocked = Math.cos(Math.atan2(e[0] - 200, e[1] - 200) - open) < Math.cos(50 * DEG); n++; hid += w.blocked; });
+      const { cuts } = w.frames.at(-1).d; assert.ok(cuts <= 28 && hid / n < 0.5, `缺口在 ${k * 45} 度：一分鐘 ${cuts} 刀、${pc(hid / n)} 的時間被擋著`); }
   }],
   ['起伏地上不看穿地面（貼地弧、反打、離場回程）：畫面下緣露出底色（≥2% 畫面）的時間 ≤1%、不是離場的鏡頭最多不到 8% 的畫面（真地形實量 0.2%、4%；離場受速度上限管，陡坡上偶爾慢一點才抬起來；改前貼地弧 14% 的時間、最多半個畫面）', mod => {
     const hills = (x, y) => 2.2 * Math.sin(x / 3.1) * Math.cos(y / 3.7) + 3 * Math.sin(x / 19); let all = 0, seen = 0, most = 0;

@@ -116,11 +116,12 @@ export const RAIL_RULES = [
         for (const x of [200, 200 + sep]) { const at = mod.project(f.out.main, [x, 200, 0.8], asp), px = c.panels[0].place?.[0] ?? 0.5, edge = Math.min(at.sx / 2 + px, 1 - px - at.sx / 2); assert.ok(edge >= 0.075, `相隔 ${sep} 格、${c.id}：${x === 200 ? '主角' : '目標'}離主格的邊只有 ${(100 * edge).toFixed(0)}%`); } }
       assert.ok(n > 200, `前提：相隔 ${sep} 格有分格（${n}）`); }
   }],
-  ['滑不過去時同一鏡會留到離上一刀滿 24 秒（camera-polish）：留著的時候一直在慢慢推近、退回來，沒有一刻死停超過 2 秒；推近不超過一成', mod => {
-    const wall = (x, y) => { const a = Math.abs(Math.round(y) - 200); return a < 3 || a > 5; }, w = world(mod, { walkable: wall }); w.pip = false; w.mob(7, 201.2, 200); w.director.set(true, w.tick); let next = 0; w.run(180000, t => { if (t >= next) { w.hit(1, 7); next = t + 650; } }); // 兩側是牆、站著打同一隻：幾乎滑不到別的鏡
+  ['滑不過去時同一鏡會留到離上一刀滿 24 秒（camera-polish）：留著的時候一直在慢慢推近、退回來，沒有一刻死停超過 2 秒；推近不超過一成；只有一個機位看得到主角時不會白切回原地', mod => {
+   for (const half of [5, 3]) { // 兩側是牆、站著打同一隻：寬的（5 格）有別的機位可換但幾乎滑不過去；窄的（3 格）只剩一個機位
+    const wall = (x, y) => { const a = Math.abs(Math.round(y) - 200); return a < half || a > half + (half === 3 ? 2 : 1); }, w = world(mod, { walkable: wall }); w.pip = false; w.mob(7, 201.2, 200); w.director.set(true, w.tick); let next = 0; w.run(180000, t => { if (t >= next) { w.hit(1, 7); next = t + 650; } });
     let held = 0, most = 0, still = 0, stop = 0, far = null, prev = null; for (const f of w.frames) { if (!f.out) continue; const v = f.out.main, same = prev && f.d.shot === prev.d.shot && !f.out.cut && !f.d.shot.startsWith('G:'), d = Math.hypot(...v.eye.map((x, i) => x - v.aim[i]));
       held = same ? held + 16 : 0; if (!same) far = null; most = Math.max(most, held); const step = prev ? Math.hypot(...v.eye.map((x, i) => x - prev.out.main.eye[i])) : 1; still = same && step < 0.02 * 0.016 ? still + 16 : 0; stop = Math.max(stop, still); if (same && held > 1000) { far = Math.max(far ?? 0, d); assert.ok(d >= far * 0.86, `${f.d.shot} 推近了 ${(100 * (1 - d / far)).toFixed(0)}%`); } prev = f; }
-    assert.ok(most >= 12000 && most <= 25600, `前提：同一鏡最久 ${(most / 1000).toFixed(1)} 秒`); assert.ok(stop <= 2000, `死停 ${(stop / 1000).toFixed(1)} 秒`);
+    if (half === 5) assert.ok(most >= 20000 && most <= 25600, `同一鏡最久 ${(most / 1000).toFixed(1)} 秒`); else assert.ok(w.frames.at(-1).d.cuts <= 1, `只有一個機位還切了 ${w.frames.at(-1).d.cuts} 刀`); assert.ok(stop <= 2000, `死停 ${(stop / 1000).toFixed(1)} 秒`); }
   }],
   ['少切多滑：四個場景各 8 分鐘，硬切 ≤ 改前的三分之一、平均每分鐘 ≤2.5 刀（camera-polish 工作單）；鏡位佔比和改前差不到 5 個百分點、遠景不到 2.5（沒有變單調）', mod => {
     const sum = {}; let all = 0, cuts = 0;
