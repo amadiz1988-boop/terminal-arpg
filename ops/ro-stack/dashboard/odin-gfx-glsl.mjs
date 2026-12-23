@@ -88,7 +88,7 @@ const GROUND_SHADE = [
   '  g211L = g211Lights(vG211Pos); g211GrayK = 1.0 - clamp(max(g211L.r, max(g211L.g, g211L.b)) * 3.0, 0.0, 1.0);',
   // R10（中控 12/10：雨天地面要濕）：整片變深 26%，雜訊圖固定位置取出的水窪再深 12%、帶一點天空的灰藍反光，燈光也映在水窪裡；乾的時候（uG211Wet＝0）全是 0
   // R4：水窪改成水位淹起伏（PUDDLE_SHADE）；水窪裡地面只剩三成（水面蓋掉紋理；實機 R4 截圖四成太淡），其餘換成倒影（g211Sheen）
-  '  float pud = g211Pud(texture(uG211Noise, vG211Pos.xz * ' + PUDDLE_UV + ').g, uG211Pud.x);',
+  '  float pud = uG211Pud.x > 0.0 ? g211Pud(texture(uG211Noise, vG211Pos.xz * ' + PUDDLE_UV + ').g, uG211Pud.x) : 0.0; // 乾地不讀起伏圖（水位整個畫面同一個值）',
   '  float cl = g211Cloud(vG211Pos.xz), wet = (1.0 - 0.26 * uG211Wet) * (1.0 - 0.7 * pud);',
   '  g211Sheen = pud > 0.0 ? g211Puddle(pud, g211L) : vec3(0.0);',
   '  if (uG211HasBake < 0.5) return vec3(a * mix(1.0, cl, 0.6) * uG211Comp) * wet + g211L;',
@@ -111,7 +111,7 @@ const GROUND_SHADE = [
 //   緊鄰「沒有地」的那一圈，做圖的人把格色塗黑（俯視時慢慢沒入黑暗；地圖外大片塗黑的也有）：平視時是一條黑線。格色越黑（g211Paint）同樣越淡進空氣。
 //   uG211Deep（camera-polish 6）＝洞穴俯瞰飛多高（0～1）：算完光之後幾乎全黑的地面（通道外的岩壁頂、黑坑）不畫，露出後面的星雲；0＝照原廠。隨高度慢慢開，不會突然挖一個洞。
 const AIR_EDGE = [
-  'uniform float uG211Air, uG211Deep; uniform vec4 uG211Blank[2];',
+  'uniform float uG211Air, uG211Deep; uniform vec4 uG211Blank[2]; vec4 g211Tile = vec4(0.0); // g211Tile：原廠讀到的格色（main 開頭），地圖邊要用時不必再讀一次',
   'bool g211Blank(vec2 uv) { for (int i = 0; i < 2; i++) if (all(greaterThanEqual(uv, uG211Blank[i].xy)) && all(lessThan(uv, uG211Blank[i].zw))) return true; return false; }',
   'float g211Paint(vec3 c) { return 1.0 - smoothstep(0.0, 0.6, max(c.r, max(c.g, c.b))); }',
 ].join(NL);
@@ -130,8 +130,9 @@ export function injectGround(vs, fs) {
     ['in vec2 vTextureCoord;', 'centroid in vec2 vTextureCoord;'],
     ['vec3 posterize(vec3 c) {', `${GRADE}${NL}${LIGHT}${NL}${POINT}${NL}${PUDDLE_SHADE}${NL}${GROUND_SHADE}${NL}${AIR_EDGE}${NL}vec3 posterize(vec3 c) {`],
     ['textureSample.rgb *= lightmap.a;', `textureSample.rgb *= g211Shade(lightmap.a);${NL}    textureSample.rgb = g211Knee(textureSample.rgb);${NL}    textureSample.rgb += g211Sheen;`],
+    ['textureSample    *= texture( uTileColor, vTileColorCoord.st);', 'g211Tile = texture( uTileColor, vTileColorCoord.st); textureSample *= g211Tile;'],
     ['fragColor = textureSample;', `fragColor = textureSample;${NL}    if (max(fragColor.r, max(fragColor.g, fragColor.b)) < 0.07 * uG211Deep) discard;${NL}    if (uG211Air > 0.5) fragColor = vec4(fragColor.rgb / max(fragColor.a, 0.1), 1.0); // 見 AIR_EDGE${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
-    ['float fogFactor = smoothstep( uFogNear, uFogFar, depth );', `float fogFactor = smoothstep( uFogNear, uFogFar, depth );${NL}        if (uG211Air > 0.5) fogFactor = max(fogFactor, (g211Blank(vTextureCoord.st) ? 1.0 : vTileColorCoord.st == vec2(0.0) ? 0.0 : g211Paint(texture(uTileColor, vTileColorCoord.st).rgb)) * smoothstep(12.0, 60.0, depth));`], // 格色座標 (0, 0)＝側牆，沒有格色（原文同一個判斷）
+    ['float fogFactor = smoothstep( uFogNear, uFogFar, depth );', `float fogFactor = smoothstep( uFogNear, uFogFar, depth );${NL}        if (uG211Air > 0.5) fogFactor = max(fogFactor, (g211Blank(vTextureCoord.st) ? 1.0 : vTileColorCoord.st == vec2(0.0) ? 0.0 : g211Paint(g211Tile.rgb)) * smoothstep(12.0, 60.0, depth));`], // 格色座標 (0, 0)＝側牆，沒有格色（原文同一個判斷）
   ]);
   return v && f ? { vs: v, fs: f } : null;
 }

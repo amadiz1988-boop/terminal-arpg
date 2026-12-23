@@ -1,0 +1,17 @@
+html, body { margin: 0; height: 100%; background: #0b0e14; color: #f4f1e8; font: 17px/1.6 system-ui, 'PingFang TC', 'Microsoft JhengHei', sans-serif; overflow: hidden; }
+#stage canvas { position: fixed; left: 0; top: 0; }
+#panel { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 16px); max-height: 86vh; overflow: auto; box-sizing: border-box; padding: 16px; border-radius: 16px; background: rgba(14, 18, 26, .94); }
+h1 { margin: 0 0 6px; font-size: 20px; }
+p { margin: 0 0 12px; }
+#say.done { font-size: 22px; font-weight: 700; }
+#say.hot { color: #ffb86b; }
+button { width: 100%; padding: 14px; border: 0; border-radius: 12px; background: #e8c66a; color: #221b08; font: inherit; font-weight: 700; }
+button:disabled { opacity: .5; }
+[hidden] { display: none !important; }
+table { width: 100%; border-collapse: collapse; margin: 0 0 12px; }
+th { font-size: 13px; font-weight: 400; text-align: right; opacity: .8; }
+td { padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, .15); text-align: right; font-size: 28px; font-weight: 700; }
+th:first-child, td:first-child { text-align: left; }
+td:first-child { font-size: 15px; font-weight: 400; }
+label { display: block; font-size: 13px; opacity: .8; }
+input { width: 100%; box-sizing: border-box; margin: 0 0 10px; padding: 10px; border: 1px solid rgba(255, 255, 255, .25); border-radius: 10px; background: transparent; color: inherit; font: 13px ui-monospace, monospace; }

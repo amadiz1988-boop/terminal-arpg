@@ -40,11 +40,11 @@ export const STRENGTH = Object.freeze({ off: 0, light: 0.5, std: 1 }); // 使用
 export const DEFAULT_STRENGTH = 'std'; // 使用者 12/10：預設標準（設定 UI 在 G3，之前用這個常數）
 // 設定（12/16）：玩家選的 關／淡／標準 → 強度（其他值＝標準；淡＝霧與光淡一半、水少一點）；畫面增強選「關」時玻璃也關。gfx()、glass()：app.js audioPrefs 的原值。
 export const glassStrength = v => STRENGTH[Object.hasOwn(STRENGTH, v) ? v : DEFAULT_STRENGTH];
-// 省力玻璃（FPS-L1 R4，12/24）預設開。一鍵退回舊玻璃：網址加 ?glass=old（記在這支裝置上，之後不用再加；?glass=new 取消）。回 true＝用省力的
+// 省力玻璃（FPS-L1 R4，12/24）先關著：手機實測（12/24 05:20，三次交替）比舊玻璃慢 0.9～4.6 毫秒，查清楚前用舊的。網址加 ?glass=new 打開（記在這支裝置上，之後不用再加；?glass=old 取消）。回 true＝用省力的
 export function leanChoice(search = globalThis.location?.search ?? '', store = null) {
   let q = null; try { q = new URLSearchParams(search).get('glass'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
   try { if (q === 'old' || q === 'new') store.setItem('g8l-glass', q); else q = store.getItem('g8l-glass'); } catch { /* 存不了：只照網址 */ }
-  return q !== 'old';
+  return q === 'new';
 }
 export const glassSettings = (gfx, glass) => ({ enabled: () => gfxMode(gfx()) !== 'off', strength: () => glassStrength(glass()), fine: () => (gfxMode(gfx()) === 'save' ? 0 : 1) }); // 省電：水珠少一點、不做色散，每顆的樣子不變（R7）
 const clamp01 = x => Math.min(1, Math.max(0, x));
