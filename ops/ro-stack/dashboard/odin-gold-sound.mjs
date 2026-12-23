@@ -56,8 +56,8 @@ export function createGoldSound({ context, volume, set = DEFAULT, get = url => f
     return clips.get(file);
   };
   return {
-    load() { if (context?.() && volume() > 0) for (const rows of Object.values(table)) for (const [file] of rows) void load(file); },
-    unload() { clips.clear(); },
+    load: () => (context?.() && volume() > 0 ? Promise.all(Object.values(table).flat().map(([file]) => load(file))) : Promise.resolve()), // 全部解開才算好
+    unload() { clips.clear(); }, // 正在響的不受影響
     // 太晚才載到（120 毫秒）寧可不響。speed：音高（連打往上走）；k：音量
     play(kind, speed = 1, k = 1) {
       const c = context?.(), v = Math.min(1, volume()) * k, asked = now(); onPlay(kind, speed, k); if (!c || c.state !== 'running' || !(v > 0)) return;

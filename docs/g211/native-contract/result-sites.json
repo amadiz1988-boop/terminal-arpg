@@ -71,7 +71,7 @@
   "src/map/persistent_agent_notify_tcp.hpp": "b09e40b070714ee6b8295836fc4c2ef748c63d4db292d29f96cfdb3db0a51262",
   "src/map/persistent_agent_npc.cpp": "a724806e3c553f888ef2c54cd0cbb2c297efe06b22bf953787506f078d997f7d",
   "src/map/persistent_agent_npc.hpp": "354c12add0b9c3936ccda82ad2a99f41dd67e2270f71ad9c11072e0e83d56b59",
-  "src/map/persistent_agent_player.cpp": "737347a5158df1de342ab4bd886020c791f804abce00ffaa31f04c49e2cbe2a9",
+  "src/map/persistent_agent_player.cpp": "97c38540f912760dfdc55936aab569fa40338949f6e58c8cd22e174dfe0252c0",
   "src/map/persistent_agent_player.hpp": "b2d7beae477b79329bc19616d2a8750b518bd41a364d74bcc34b9717d26821df",
   "src/map/persistent_agent_quarantine_recovery_policy.hpp": "f743a64fd1db12ea422545e353224b00de57c8683fd2dc51a8b3395d429880df",
   "src/map/persistent_agent_read_model_write_policy.hpp": "e57ed78a4ce377c7dd2a79688fee187a20f6629824462bdf0c5b056d0e0d4c1b",

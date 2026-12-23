@@ -76,17 +76,21 @@ export function createTrail() {
   };
 }
 
-// 這裡看得清楚、點得到嗎。p：腳下在畫面上的位置 { x, y, cell, front }；box：看得到的範圍 { x0, y0, x1, y1 }；avoid：小地圖、按鈕這些框；hero：主角腳下與身高 { x, y, h }（臉不能擋）
-export function roomy(p, box, avoid = [], hero = null) {
-  const x = p.x, y = p.y - p.cell * 0.5, m = Math.max(34, p.cell * 0.8);
+// 這裡看得清楚、點得到嗎。p：腳下在畫面上的位置 { x, y, cell, front }；box：看得到的範圍 { x0, y0, x1, y1 }；avoid：小地圖、按鈕這些框；hero：主角腳下與身高 { x, y, h }（臉不能擋）；k：離邊緣要多遠的倍率
+export function roomy(p, box, avoid = [], hero = null, k = 1) {
+  const x = p.x, y = p.y - p.cell * 0.5, m = Math.max(34, p.cell * 0.8) * k;
   if (!p.front || x < box.x0 + m || x > box.x1 - m || y < box.y0 + m || y > box.y1 - m) return false;
   if (avoid.some(r => x > r.x0 - m && x < r.x1 + m && y > r.y0 - m && y < r.y1 + m)) return false;
-  return !hero || Math.hypot(x - hero.x, y - (hero.y - hero.h * 0.8)) > Math.max(46, hero.h * 0.5);
+  return !onFace(x, y, hero);
 }
-// 下一格去哪：from 附近 reach 格之間抽 24 格，fit 說行的才算；偏好站在怪旁邊（混在怪群裡竄）。都不行回 null
-export function nextCell({ from, reach, fit, crowd = [], rnd = Math.random }) {
+// 牠的身體在 (x, y) 會不會擋到主角的臉
+export const onFace = (x, y, hero) => hero !== null && Math.hypot(x - hero.x, y - (hero.y - hero.h * 0.8)) <= Math.max(46, hero.h * 0.5);
+// 站在這裡會不會被前面的東西遮住。p 同上；others：畫面上其他怪與主角 { x, y, cell, tall }（腳下、一格多高、幾格高）
+export const veiled = (p, others) => others.some(q => q.cell > p.cell * 1.004 && Math.abs(q.x - p.x) < q.cell * 0.55 && p.y - p.cell * 0.5 < q.y && p.y - p.cell * 0.5 > q.y - q.cell * q.tall);
+// 下一格去哪：from 附近 reach 格之間抽 tries 格，fit 說行的才算；偏好站在怪旁邊（混在怪群裡竄）。都不行回 null
+export function nextCell({ from, reach, fit, crowd = [], tries = 24, rnd = Math.random }) {
   let best = null, top = -Infinity;
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < tries; i++) {
     const a = rnd() * 6.2832, d = reach[0] + rnd() * (reach[1] - reach[0]), x = Math.round(from[0] + Math.cos(a) * d), y = Math.round(from[1] + Math.sin(a) * d);
     let score = rnd(); for (const c of crowd) score += Math.max(0, 0.6 - Math.hypot(c[0] - x, c[1] - y) / 4);
     if (score > top && fit(x, y)) { top = score; best = [x, y]; }

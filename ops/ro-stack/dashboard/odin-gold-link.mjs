@@ -52,7 +52,7 @@ export function createGoldLink({ doc = globalThis.document, win, stage, charId, 
     state(value) {
       field = value;
       if (value === null) { gold.drop(); purse.end(); off?.(); off = null; return; }
-      off ??= commands?.subscribe?.(heard) ?? (() => {}); void gold.prepare();
+      if (!off) { off = commands?.subscribe?.(heard) ?? (() => {}); gold.prepare(); }
       if (value.id > 0) come(); else if (gold.phase() === 'find' || gold.phase() === 'next') gold.drop(); // 還沒打就說沒有了（換了地圖）；已經在打的不收：代幣入帳之後伺服器也會說沒有了
     },
     wallet(n) { purse.server(n); if (purse.counting()) paint(); }, // 伺服器推來的餘額

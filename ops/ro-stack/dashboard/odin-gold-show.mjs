@@ -71,7 +71,7 @@ export function createGoldShow({ doc = globalThis.document, win, calm = () => fa
     const t = clock(real), dt = Math.min(0.05, (t - last) / 1000); last = t; let busy = held; if (W !== view.innerWidth || H !== view.innerHeight) fit(); g.clearRect(0, 0, W, H);
     if (soon) { busy = true; if (t >= soon.t) { const { go } = soon; soon = null; go(); } }
     if (reel) busy = drawReel(t) || busy;
-    if (ring) { const k = (t - ring.t) / ring.ms; if (k >= 1) ring = null; else { busy = true; g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 - k; const r = ring.r * out3(k); g.drawImage(art.glow, ring.x - r, ring.y - r, r * 2, r * 2); g.strokeStyle = '#ffe9a0'; g.lineWidth = 5 * (1 - k) + 0.5; g.beginPath(); g.arc(ring.x, ring.y, r * 0.8, 0, 6.3); g.stroke(); g.globalCompositeOperation = 'source-over'; } }
+    if (ring) { const k = (t - ring.t) / ring.ms; if (k >= 1) ring = null; else { busy = true; g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 - k; const r = ring.r * out3(k); g.drawImage(art.glow, ring.x - r, ring.y - r, r * 2, r * 2); g.strokeStyle = '#ffe9a0'; g.lineWidth = 3.2 * (1 - k) + 0.4; g.beginPath(); g.arc(ring.x, ring.y, r * 0.8, 0, 6.3); g.stroke(); g.globalCompositeOperation = 'source-over'; } }
     for (const q of coins) if (q.on) { q.vy += 980 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.p += q.w * dt; if (q.y > q.floor && q.vy > 0) { q.y = q.floor; q.vy *= -0.4; q.vx *= 0.6; } const old = t - q.t; if (old > q.ms) { q.on = false; continue; } busy = true; g.globalAlpha = clamp01((q.ms - old) / 260); g.drawImage(art.coin, (Math.floor(q.p) % 6) * 48, 0, 48, 48, q.x - q.r, q.y - q.r, q.r * 2, q.r * 2); }
     busy = drawPanes(t) || busy;
     g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
