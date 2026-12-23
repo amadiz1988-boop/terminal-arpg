@@ -83,18 +83,18 @@ export function groundFloats(gnd, WATER_LEVEL, WATER_HEIGHT) {
 // phone-std A2（同上）：Legacy 的地面一個面存 6 點、每點 12 個數 48 位元組（Loaders/Ground.js:471、:598、:683），其中 2 點是重複的。這裡一個面只留不同的 4 點、每點 28 位元組，另給 6 個編號
 // （三角形的順序不變），主執行緒照編號畫（gen-odin-rbl-bundle GROUND_UPLOAD_SWAPS、GROUND_VS_SWAPS）；大廳 11.8 → 5.6 MB。每點：位置 3 個 float 照舊；法線 10 位元（平地與直牆剛好等於原值）；
 // 三組貼圖座標（圖集、光照圖、地塊色）存成「第幾個像素」的整數倍（uv 是換算倍率），1067 張圖 99.95% 的點剛好落在整數或半個像素＝沒有誤差，其餘最多差 1/60 個像素（地塊色在最右、最下緣超出半格，夾到邊界：取樣本來就夾在最後一格，顏色一樣）。mesh 照舊送：人形影要讀地面高度（odin-actor-shadow.mjs）。
-export const GROUND_STRIDE = 28;
+export const GROUND_STRIDE = 36;
 export function packGround(mesh, { textures, lightmap, width, height }) {
   const across = n => Math.round(Math.sqrt(n)), down = n => Math.ceil(Math.sqrt(n)), t = textures.length, l = lightmap.count;
-  const size = [across(t) * 258, down(t) * 258, across(l) * 8, down(l) * 8, width, height], fine = size.map(s => Math.floor(65535 / s) & ~1), uv = Float32Array.from(size, (s, i) => 65535 / (fine[i] * s)); // fine：一個像素切幾份（偶數：半個像素也剛好）
-  const n = mesh.length / 12, index = new Uint32Array(n), room = new ArrayBuffer(n * GROUND_STRIDE), f = new Float32Array(room), i32 = new Int32Array(room), u16 = new Uint16Array(room), bits = new Int32Array(mesh.buffer, mesh.byteOffset, mesh.length);
-  const same = (a, b) => { for (let k = 0; k < 12; k++) if (bits[a + k] !== bits[b + k]) return false; return true; }, ten = v => Math.round(Math.max(-1, Math.min(1, v)) * 511) & 1023;
+  const size = [across(t) * 258, down(t) * 258, across(l) * 8, down(l) * 8, width, height], fine = size.map((s, i) => Math.floor(65535 / (i < 4 ? s : s + 1)) & ~1), uv = Float32Array.from(size, (s, i) => 65535 / (fine[i] * s)); // fine：一個像素切幾份（偶數：半個像素也剛好）；顏色格最外一圈的座標會超過 1，多留一格，不能夾掉
+  const n = mesh.length / 12, index = new Uint32Array(n), room = new ArrayBuffer(n * GROUND_STRIDE), f = new Float32Array(room), u16 = new Uint16Array(room), bits = new Int32Array(mesh.buffer, mesh.byteOffset, mesh.length);
+  const same = (a, b) => { for (let k = 0; k < 12; k++) if (bits[a + k] !== bits[b + k]) return false; return true; };
   let kept = 0;
   for (let v = 0; v < n; v++) {
     const a = v * 12, face = v - (v % 6); let e = face; while (e < v && !same(a, e * 12)) e++;
     if (e < v) { index[v] = index[e]; continue; }
-    const at = kept * 7; f[at] = mesh[a]; f[at + 1] = mesh[a + 1]; f[at + 2] = mesh[a + 2]; i32[at + 3] = ten(mesh[a + 3]) | (ten(mesh[a + 4]) << 10) | (ten(mesh[a + 5]) << 20);
-    for (let k = 0; k < 6; k++) u16[at * 2 + 8 + k] = Math.min(65535, Math.max(0, Math.round(mesh[a + 6 + k] * size[k] * fine[k])));
+    const at = kept * 9; for (let k = 0; k < 6; k++) f[at + k] = mesh[a + k]; // 位置、法線逐位元照舊：原廠光照分 16 階，法線差一點就整片跳一階
+    for (let k = 0; k < 6; k++) u16[at * 2 + 12 + k] = Math.min(65535, Math.max(0, Math.round(mesh[a + 6 + k] * size[k] * fine[k])));
     index[v] = kept++;
   }
   return { mesh, quads: new Uint8Array(room.slice(0, kept * GROUND_STRIDE)), index, uv };

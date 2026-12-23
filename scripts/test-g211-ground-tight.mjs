@@ -124,7 +124,7 @@ async function rules(i) {
   const of = (x, kind) => x.up.find(u => u[0] === kind);
   assert.deepEqual(of(r.a, 'atlas').slice(1, 3), atlas.map(pot), '對照組：原廠補到 2 的次方'); assert.deepEqual(of(r.b, 'atlas').slice(1, 3), atlas, `${name}：圖集剛好的長寬`);
   assert.deepEqual(of(r.b, 'data').slice(1), [...light, GL[format], light[0] * light[1] * (format === 'ALPHA' ? 1 : 4)], `${name}：光照圖長寬、格式、位元組`);
-  const faces = r.a.vertCount / 6; assert.deepEqual([r.a.vertexBytes, r.b.vertexBytes], [faces * 288, faces * 136], '一個面 288 → 4 點×28＋6 個編號×4');
+  const faces = r.a.vertCount / 6; assert.deepEqual([r.a.vertexBytes, r.b.vertexBytes], [faces * 288, faces * 168], '一個面 288 → 4 點×36＋6 個編號×4');
   const m = r.models; assert.ok(m.lit > r.total / 10, `模型有畫出來（${m.lit}）`); assert.deepEqual([m.off, m.a.error, m.b.error, m.a.tex, m.b.tex, m.b.left], [0, 0, 0, 3, 3, false], '模型逐像素相同、0 個 GL 錯誤、畫完不留索引緩衝');
   assert.deepEqual([m.a.bytes, m.b.bytes], [m.a.corners * 36, 64 * 36 + m.a.corners * 4], '模型：每個面 6 點剩 4 點');
   return r;
@@ -168,7 +168,7 @@ const MUTANTS = [
   ['地面座標沒換算', 0, swap(VS, 'vTextureCoord *= uG8lUv.xy; ', '')],
   ['地面光照座標沒換算', 1, swap(VS, ' vLightmapCoord *= uG8lUv.zw;', '')],
   ['地塊色座標沒換算', 0, swap(VS, 'aTileColorCoord * uG8lTile;', 'aTileColorCoord;')],
-  ['地面法線放錯位', 0, swap(LOADS, '(ten(mesh[a + 4]) << 10) | (ten(mesh[a + 5]) << 20)', '(ten(mesh[a + 5]) << 10) | (ten(mesh[a + 4]) << 20)')],
+  ['地面法線放錯位', 0, swap(LOADS, 'f[at + k] = mesh[a + k];', 'f[at + k] = mesh[a + (k < 4 ? k : 9 - k)];')],
   ['地面編號接錯', 0, swap(LOADS, 'if (e < v) { index[v] = index[e]; continue; }', 'if (e < v) { index[v] = index[face]; continue; }')],
   ['地面照原本順序畫', 0, swap(DRAW, 'gl.drawElements(gl.TRIANGLES, _vertCount, gl.UNSIGNED_INT, 0);', 'gl.drawArrays(gl.TRIANGLES, 0, _vertCount);')],
   ['模型起點沒乘四', 0, swap(MODEL, '_batches[i].vertOffset * 4', '_batches[i].vertOffset * 0')],

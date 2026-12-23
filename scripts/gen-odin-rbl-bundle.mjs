@@ -51,15 +51,15 @@ export const GROUND_UPLOAD_SWAPS = Object.freeze([
   [/gl\.texImage2D\(gl\.TEXTURE_2D, 0, gl\.RGBA, width, height, 0, gl\.RGBA, gl\.UNSIGNED_BYTE, lightmap\);/, 'gl.texImage2D(gl.TEXTURE_2D, 0, g8lFormat, width, height, 0, g8lFormat, gl.UNSIGNED_BYTE, lightmap);'],
   [/const atlasWidth = WebGL\.toPowerOfTwo\(textureCols \* 258\);/, 'const atlasWidth = textureCols * 258;'],
   [/const atlasHeight = WebGL\.toPowerOfTwo\(Math\.ceil\(Math\.sqrt\(count\)\) \* 258\);/, 'const atlasHeight = Math.ceil(Math.sqrt(count)) * 258;'],
-  // phone-std A2：一個面 4 點、每點 28 位元組＋編號（odin-rbl-worker-loads.mjs packGround）
+  // phone-std A2：一個面 4 點、每點 36 位元組＋編號（odin-rbl-worker-loads.mjs packGround）
   [/let _buffer = null;/, 'let _buffer = null, _g8lIndex = null, _g8lUv = null;'],
   [/_buffer = gl\.createBuffer\(\);/, '_buffer = gl.createBuffer();\n\t\t_g8lIndex = gl.createBuffer();'],
   [/gl\.bufferData\(gl\.ARRAY_BUFFER, data\.mesh, gl\.STATIC_DRAW\);/, 'gl.bufferData(gl.ARRAY_BUFFER, data.quads, gl.STATIC_DRAW);\n\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex);\n\tgl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.index, gl.STATIC_DRAW);\n\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);\n\t_g8lUv = data.uv;\n\tdata.quads = data.index = null;'],
-  [/gl\.vertexAttribPointer\(attribute\.aPosition, 3, gl\.FLOAT, false, 12 \* 4, 0\);/, 'gl.vertexAttribPointer(attribute.aPosition, 3, gl.FLOAT, false, 28, 0);'],
-  [/gl\.vertexAttribPointer\(attribute\.aVertexNormal, 3, gl\.FLOAT, false, 12 \* 4, 3 \* 4\);/, 'gl.vertexAttribPointer(attribute.aVertexNormal, 4, gl.INT_2_10_10_10_REV, true, 28, 12);'],
-  [/gl\.vertexAttribPointer\(attribute\.aTextureCoord, 2, gl\.FLOAT, false, 12 \* 4, 6 \* 4\);/, 'gl.vertexAttribPointer(attribute.aTextureCoord, 2, gl.UNSIGNED_SHORT, true, 28, 16);'],
-  [/gl\.vertexAttribPointer\(attribute\.aLightmapCoord, 2, gl\.FLOAT, false, 12 \* 4, 8 \* 4\);/, 'gl.vertexAttribPointer(attribute.aLightmapCoord, 2, gl.UNSIGNED_SHORT, true, 28, 20);'],
-  [/gl\.vertexAttribPointer\(attribute\.aTileColorCoord, 2, gl\.FLOAT, false, 12 \* 4, 10 \* 4\);/, 'gl.vertexAttribPointer(attribute.aTileColorCoord, 2, gl.UNSIGNED_SHORT, true, 28, 24);\n\tgl.uniform4f(uniform.uG8lUv, _g8lUv[0], _g8lUv[1], _g8lUv[2], _g8lUv[3]);\n\tgl.uniform2f(uniform.uG8lTile, _g8lUv[4], _g8lUv[5]);'],
+  [/gl\.vertexAttribPointer\(attribute\.aPosition, 3, gl\.FLOAT, false, 12 \* 4, 0\);/, 'gl.vertexAttribPointer(attribute.aPosition, 3, gl.FLOAT, false, 36, 0);'],
+  [/gl\.vertexAttribPointer\(attribute\.aVertexNormal, 3, gl\.FLOAT, false, 12 \* 4, 3 \* 4\);/, 'gl.vertexAttribPointer(attribute.aVertexNormal, 3, gl.FLOAT, false, 36, 12);'],
+  [/gl\.vertexAttribPointer\(attribute\.aTextureCoord, 2, gl\.FLOAT, false, 12 \* 4, 6 \* 4\);/, 'gl.vertexAttribPointer(attribute.aTextureCoord, 2, gl.UNSIGNED_SHORT, true, 36, 24);'],
+  [/gl\.vertexAttribPointer\(attribute\.aLightmapCoord, 2, gl\.FLOAT, false, 12 \* 4, 8 \* 4\);/, 'gl.vertexAttribPointer(attribute.aLightmapCoord, 2, gl.UNSIGNED_SHORT, true, 36, 28);'],
+  [/gl\.vertexAttribPointer\(attribute\.aTileColorCoord, 2, gl\.FLOAT, false, 12 \* 4, 10 \* 4\);/, 'gl.vertexAttribPointer(attribute.aTileColorCoord, 2, gl.UNSIGNED_SHORT, true, 36, 32);\n\tgl.uniform4f(uniform.uG8lUv, _g8lUv[0], _g8lUv[1], _g8lUv[2], _g8lUv[3]);\n\tgl.uniform2f(uniform.uG8lTile, _g8lUv[4], _g8lUv[5]);'],
   [/gl\.drawArrays\(gl\.TRIANGLES, 0, _vertCount\);/, 'gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex);\n\tgl.drawElements(gl.TRIANGLES, _vertCount, gl.UNSIGNED_INT, 0);\n\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);'],
   [/gl\.deleteBuffer\(_buffer\);\n\t\t_buffer = null;/, 'gl.deleteBuffer(_buffer);\n\t\tgl.deleteBuffer(_g8lIndex);\n\t\t_buffer = _g8lIndex = null;'],
 ]);
