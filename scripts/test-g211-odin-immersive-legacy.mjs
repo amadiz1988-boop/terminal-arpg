@@ -7,7 +7,7 @@
 //   for 3 s; off and leaving full screen give Legacy's own view back (Camera.init). The old overlay (odin-film) is never built. Each shot's focus
 //   reaches odin-dof with its dir (far / near, 對焦鐵律). 子母畫面: a second pass of Legacy's onRender, its side effects skipped, drawn to the small canvas.
 // Expected values: Legacy's (map entry 230 / 0 / Preferences.zoom 125, Camera.js:275-303; drag -dx / width x 720, :384), DESIGN-B §7.5 (24 deg/s),
-// §5.4 (the small picture's place and size), FOCUS-RULES 決策表 (#5 #7 遠焦, #9 近焦).
+// §5.4 (the small picture's place and size), FOCUS-RULES 決策表 (#6 全清楚, #9 近焦).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -47,7 +47,7 @@ try {
   // spam (:336, counted: the small picture's pass must not run it); the ground is flat and walkable (the director asks Altitude where a camera may stand).
   window.passes = 0; window.spams = 0;
   Effects.spam = () => { window.spams++; };
-  MapRenderer.onRender = function (tick, gl) { window.passes++; PostProcess.prepare(gl); Camera.update(tick); Effects.spam(Session.Entity.position, tick); };
+  MapRenderer.onRender = function (tick, gl) { window.passes++; PostProcess.prepare(gl); Camera.update(tick); window.drawHole?.(); window.drawBodies?.(tick); Effects.spam(Session.Entity.position, tick); };
   Altitude.getCellType = () => Altitude.TYPE.WALKABLE; Altitude.getCellHeight = () => 0;
   const stage = window.stage = createRblStage({ scope: { maps: ['prontera', 'geffen'], jobs: [0], sexes: [0, 1], hairs: [0, 1, 2] }, selfLook: () => ({ sex: 1, hair: 2 }) });
   stage.canvas.className = 'odin-eye-layer';
@@ -165,7 +165,8 @@ const theButton = async page => {
   await page.setViewportSize({ width: W, height: H });
   assert.equal(await press(page, 'immersive'), true); await page.clock.runFor(100);
   const on = await button(page);
-  assert.deepEqual([on.pressed, (await cam(page)).d.on], ['true', true]);
+  const air = () => page.evaluate(() => window.stage.diagnostics().gfx?.air); // camera-polish 2：遠處淡進天空只在狩獵沉浸時開
+  assert.deepEqual([on.pressed, (await cam(page)).d.on, await air()], ['true', true, true]);
   assert.equal(on.disc, 'rgba(196, 150, 60, 0.78)', 'on: the disc is lit');
   assert.notEqual(off.disc, on.disc);
   const faded = to => page.waitForFunction(want => (Number(getComputedStyle(document.querySelector('.odin-fs-immersive')).opacity) < 0.01) === want, to, { timeout: 15000 }); // the fade is the compositor's time
@@ -181,7 +182,7 @@ const theButton = async page => {
   assert.notDeepEqual((await cam(page)).goal, LEGACY_ENTRY, 'the director has the camera');
   assert.equal(await press(page, 'immersive'), true); await page.clock.runFor(100); // off by the button: a cut back to Legacy's own view
   let c = await cam(page);
-  assert.deepEqual([(await button(page)).pressed, c.d.on, c.hero, c.goal, [c.pitch, c.yaw]], ['false', false, true, LEGACY_ENTRY, [230, 0]]);
+  assert.deepEqual([(await button(page)).pressed, c.d.on, c.hero, c.goal, [c.pitch, c.yaw], await air()], ['false', false, true, LEGACY_ENTRY, [230, 0], false]);
   assert.equal(await press(page, 'immersive'), true); await page.clock.runFor(3000);
   assert.equal(await press(page, 'close'), true); await page.clock.runFor(100); // every way out of full screen ends it (left -> cameraReset)
   c = await cam(page);
@@ -207,7 +208,7 @@ const formalCamera = async page => {
   c = await cam(page);
   assert.equal(c.d.foe, 20, 'the hero\'s blow names the foe');
   const seen = new Set();
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 60; i++) { // camera-polish（少切多滑，離上一刀滿 24 秒才再切）：26 秒有時只看到三種；75 種影格節拍算過，39 秒最少五種
     await fight(page, 20, 650);
     c = await cam(page); seen.add(c.d.shot.replace('G:', '')); // G:＝正滑向那一鏡（g211-hunt-rail）
     near(c.pitch, c.goal[0], 'what Legacy draws is what was written: height'); near(c.zoom, c.goal[2], 'zoom'); near(turn(c.yaw, c.goal[1]), 0, 'turn');
@@ -269,7 +270,7 @@ const theFinger = async page => {
 };
 
 // D 對焦: each shot's focus reaches odin-dof as the director wrote it, its direction included (dir: 'far' only the near side soft, 'near' only the far
-// side; odin-dof #821). FOCUS-RULES 決策表: N1 越肩 #7 遠焦, N3 反打 #5 例外 遠焦, N7 旁觀 #9 近焦; the two-shot deep (no blur).
+// side; odin-dof #821). FOCUS-RULES 決策表: N7 旁觀 #9 近焦; every shot of the two of them deep (#6; camera-polish 3: 越肩 N1 and 反打 N3 show both whole now).
 const theFocus = async page => {
   await directorOn(page);
   await page.evaluate(() => { window.mob(20, 152, 150); window.mob(21, 150, 144); });
@@ -278,13 +279,12 @@ const theFocus = async page => {
     await fight(page, 20, 650);
     const c = await cam(page);
     if (c.aim.strength > 0) (seen[c.d.shot] ??= new Set()).add(`${c.aim.dir}/${c.aim.mode}/${c.aim.range}`);
-    else if (/^N(4|5a|5b|2a|2b|6c)$/.test(c.d.shot)) (seen[c.d.shot] ??= new Set()).add('deep');
+    else if (/^N[1-6]/.test(c.d.shot)) (seen[c.d.shot] ??= new Set()).add('deep');
   }
   const got = Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, [...v].sort().join(' ')]));
-  assert.equal(got.N1, 'far/2/0.35', `越肩: ${JSON.stringify(got)}`);
-  assert.equal(got.N3, 'far/2/0.25', `反打: ${JSON.stringify(got)}`);
   assert.equal(got.N7, 'near/2/0.22', `旁觀: ${JSON.stringify(got)}`);
-  assert.equal(got.N4, 'deep', `雙人主鏡: ${JSON.stringify(got)}`);
+  for (const [id, v] of Object.entries(got)) if (/^N[1-6]/.test(id)) assert.equal(v, 'deep', `${id}: ${JSON.stringify(got)}`); // G:… = sliding there, the last shot's focus fading out
+  assert.ok(got.N4 && (got.N1 || got.N3), `雙人主鏡、越肩或反打都演過: ${JSON.stringify(got)}`);
 };
 
 // P 子母畫面 (DESIGN-B §5.4): the flight leaves the hero, the small picture keeps the fight: its own pass of Legacy's frame each frame (two passes),
@@ -316,12 +316,49 @@ const thePip = async page => {
   assert.ok(frames >= 60, `frames ran: ${frames}`);
   assert.equal(b.passes - a.passes, frames * 2, 'two passes of Legacy\'s frame each frame');
   assert.equal(b.d.pipDrawn - a.d.pipDrawn, frames, 'the small picture drawn each frame; the map effects\' spam once a frame');
+  await page.evaluate(() => window.out(22)); await page.clock.runFor(700); const big = await page.evaluate(() => window.pip()); // 離場中打死（使用者 12/22）：小視窗放大到約三分之一畫面、2 秒後縮回，主畫面照飛、一刀都沒有
+  near(big.box[2], 0.672, `放大到 67% 寬：${JSON.stringify(big.box)}`, 0.004); near(big.box[0] + big.box[2], 0.97, '外側的邊不動', 0.004); near(big.box[1], 0.065, '上緣不動', 0.003); near(big.box[3] / big.box[2], 0.7, '寬高比不變', 0.01);
+  await page.clock.runFor(1700); const shut = await page.evaluate(() => window.pip()); near(shut.box[2], 0.4, '縮回原來的大小', 0.003); c = await cam(page); assert.deepEqual([c.d.bigs, c.d.cuts, c.d.pip], [1, b.d.cuts, true]);
   await page.evaluate(() => window.hp(0.2)); await page.clock.runFor(64);
   c = await cam(page);
   const gone = await page.evaluate(() => window.pip());
   assert.deepEqual([c.d.departing, c.d.shot, gone.hidden, gone.shown], [false, 'N4-high', true, false], '低血: back to the main camera at once, the small picture gone');
   const p0 = c.passes, s0 = c.spams; await page.clock.runFor(800); c = await cam(page);
   assert.equal(c.passes - p0, c.spams - s0, 'one pass a frame again');
+};
+
+// 打洞（camera-polish 5，使用者 12/22 要小視窗留久一點）: Legacy fades what stands between ITS camera and the hero (OccluderFade.js); the small picture's own pass asks with its own eye, a dithered hole of 3.5 cells, 0.1 left;
+// the main picture's pass (and what Legacy keeps) is untouched; the player's switch off = no hole anywhere.
+const theHole = async page => {
+  await directorOn(page);
+  await page.evaluate(async () => { const { default: Fade } = await import('/vendor/rbl/Renderer/Map/OccluderFade.js'), { default: MapRenderer } = await import('/vendor/rbl/Renderer/MapRenderer.js'), { default: Camera } = await import('/vendor/rbl/Renderer/Camera.js'); window.fadeOn = true; window.holes = [];
+    Fade.isActive = () => window.fadeOn; const names = ['uOccluderFadeMode', 'uOccluderFadeEye', 'uOccluderFadeFocus', 'uOccluderFadeRadius', 'uOccluderFadeOpacity', 'uOccluderFadeStrength'], keep = [Fade.opaqueMode, Fade.needsBlendPass, Fade.setUniforms], draw = MapRenderer.onRender;
+    window.drawHole = () => { const got = {}, gl = new Proxy({}, { get: () => (u, ...v) => { got[u] = v.length === 1 && v[0]?.length ? [...v[0]] : v; } }), own = Fade.opaqueMode !== keep[0]; if (own) Fade.setUniforms(gl, Object.fromEntries(names.map(n => [n, n])), Fade.opaqueMode()); const m = Camera.modelView, eye = [0, 1, 2].map(i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14])); window.holes.push({ own, mode: Fade.opaqueMode(), dither: Fade.MODE.DITHER, blend: Fade.needsBlendPass(), got, eye, focus: [...Camera.focus] }); }; window.back = () => [Fade.opaqueMode, Fade.needsBlendPass, Fade.setUniforms].every((f, i) => f === keep[i]); void draw; });
+  await page.evaluate(() => { window.mob(20, 152, 150); window.mob(21, 150, 144); window.hp(1); });
+  await fight(page, 20, 13000); await page.evaluate(() => { window.out(20); window.mob(22, 148, 151); }); await page.clock.runFor(1000);
+  for (let i = 0; i < 1300 && !(await cam(page)).d.pip; i++) { if (i % 40 === 0) await page.evaluate(() => window.hit(10, 22)); await page.clock.runFor(16); }
+  const passes = async () => { await page.evaluate(() => { window.holes = []; }); await page.clock.runFor(160); return page.evaluate(() => ({ holes: window.holes, back: window.back() })); };
+  const seen = await passes(), small = seen.holes.filter(h => h.own), main = seen.holes.filter(h => !h.own); assert.ok(small.length >= 5 && main.length >= 5, `前提：小視窗 ${small.length} 遍、主畫面 ${main.length} 遍`); assert.equal(seen.back, true, 'Legacy has its own functions back after the small pass');
+  for (const h of small) { assert.deepEqual([h.mode, h.blend], [h.dither, false], 'the small picture: a dithered hole, no second blended pass'); assert.deepEqual([h.got.uOccluderFadeRadius, h.got.uOccluderFadeOpacity, h.got.uOccluderFadeStrength], [[3.5], [0.1], [1]]); h.eye.forEach((v, i) => near(h.got.uOccluderFadeEye[i], v, 'from the small picture\'s own eye', 0.01)); assert.deepEqual(h.got.uOccluderFadeFocus, h.focus); }
+  await page.evaluate(() => { window.fadeOn = false; }); assert.equal((await passes()).holes.filter(h => h.own).length, 0, 'the player turned it off: no hole in the small picture either');
+};
+// 遮擋看主角（camera-polish 3）: what stands between the eye and THE HERO is what Legacy fades and what tells the director he is hidden (OccluderFade.js:3-13), not the middle of the picture between him and his foe; in flight it stays the picture's middle.
+const theGaze = async page => {
+  await directorOn(page); await page.evaluate(() => { window.mob(20, 153, 150); window.hp(1); }); await fight(page, 20, 1300);
+  const a = await page.evaluate(async () => { const [{ default: Fade }, { default: Camera }, { default: Session }, { default: Renderer }] = await Promise.all(['Map/OccluderFade', 'Camera', '../Engine/SessionStorage', 'Renderer'].map(f => import(`/vendor/rbl/Renderer/${f}.js`.replace('Renderer/../', '')))); const h = Session.Entity.position; Camera.focus[0] += 3; Fade.beginFrame(Renderer.getContext(), Camera.modelView, performance.now()); return { now: [...Camera.focus], chest: [h[0] + 0.5, -(h[2] + 0.8), h[1] + 0.5] }; }); // 注視點先挪開三格：不靠導演那一刻剛好看著哪裡
+  a.chest.forEach((v, i) => near(a.now[i], v, 'his chest', 0.01));
+};
+// 圖有多大（camera-polish 3）: the director frames by what Legacy just drew of each body: its boundingRect in the picture's own pixels, read between the body and its attachments. Legacy's own Entity.render runs whole
+// (EntityRender.js:91-135: a fresh box, the body, the attachments, then the box goes to screen pixels); only the pictures are stood in, as this page has no sprite files. What the director does with it: test-g211-odin-hunt-read.mjs.
+const theBodies = async page => {
+  await directorOn(page); await page.evaluate(() => { window.mob(20, 152, 150); window.hp(1); }); await fight(page, 20, 1300);
+  const seen = () => page.evaluate(() => window.stage.diagnostics().immersive.bodies); assert.deepEqual(await seen(), [null, null], 'nothing drawn yet: the director takes its defaults');
+  await page.evaluate(async () => { const { default: Session } = await import('/vendor/rbl/Engine/SessionStorage.js'), { default: EntityManager } = await import('/vendor/rbl/Renderer/EntityManager.js'), { default: Camera } = await import('/vendor/rbl/Renderer/Camera.js'); window.attached = 0;
+    const both = [[Session.Entity, 35, 61], [EntityManager.get(20), 98, 70]]; for (const [e, wide, top] of both) { e.renderEntity = function () { Object.assign(this.boundingRect, { x1: -wide / 2, x2: wide / 2, y1: top, y2: -5 }); }; e.attachments.renderAttachment = () => { window.attached++; return false; }; e.attachments.list = [{ renderBefore: false }]; }
+    window.drawBodies = () => { for (const [e] of both) e.render(Camera.modelView, Camera.projection); }; });
+  await page.clock.runFor(200);
+  const [hero, foe] = await seen(); assert.ok(hero && foe, `both bodies are measured: ${JSON.stringify([hero, foe])}`); [0.5 + 0.2, (61 / 175) * 5 + 0.2 + 0.65].forEach((v, i) => near(hero[i], v, `the hero, in cells: his head and cloak are other pictures ${hero}`, 0.01)); [1.4, 2.2].forEach((v, i) => near(foe[i], v, `the monster, as drawn ${foe}`, 0.01));
+  assert.ok(await page.evaluate(() => window.attached) >= 10, 'Legacy still draws the attachments');
 };
 
 // R18 實掛: Legacy turns its hover pick back on after every same-map teleport and map load (MapRenderer.js:254, :658), the fly wing's 1.6 s rhythm.
@@ -340,7 +377,7 @@ const thePick = async page => {
   assert.deepEqual(await page.evaluate(() => [window.rays(), window.rays({ x: 10, y: 10, width: 100, height: 100 })]), [0, 1], 'the idle point walks no floor ray; a real point still does');
 };
 
-const scenarios = { 'the 沉浸模式 button': theButton, 'Legacy draws what the formal director writes: whole each frame, the teleport a world cut, every turn under 24 deg/s, no old overlay': formalCamera, 'the player\'s finger': theFinger, '鎖定: a walk up to a monster': theLock, 'R18 the hover pick is off while the director has the view': thePick, '對焦: each shot\'s focus reaches odin-dof with its dir': theFocus, '子母畫面: its own pass, its side effects skipped, its place, no glass; low HP ends it': thePip };
+const scenarios = { 'the 沉浸模式 button': theButton, 'Legacy draws what the formal director writes: whole each frame, the teleport a world cut, every turn under 24 deg/s, no old overlay': formalCamera, 'the player\'s finger': theFinger, '鎖定: a walk up to a monster': theLock, 'R18 the hover pick is off while the director has the view': thePick, '對焦: each shot\'s focus reaches odin-dof with its dir': theFocus, '子母畫面: its own pass, its side effects skipped, its place, no glass; low HP ends it': thePip, '打洞: the small picture sees through what stands in its own way': theHole, '遮擋看主角: what Legacy fades and asks about stands between the eye and the hero, not the middle of the picture': theGaze, '圖有多大: the director frames by the size Legacy just drew': theBodies };
 for (const [name, scenario] of Object.entries(scenarios)) void test(name, { timeout: 120000 }, () => run({}, scenario));
 
 void test('app.js wires the button to the stage, and full screen\'s end to the camera reset', () => {
@@ -373,11 +410,20 @@ const MUTANTS = {
   'full screen: the button shows in the window': [mutate(FS, "['immersive', 'portrait landscape', '沉浸模式'", "['immersive', 'window portrait landscape', '沉浸模式'"), theButton],
   'full screen: the button never says on': [mutate(FS, "    button('immersive').setAttribute('aria-pressed', String(directed));\n", ''), theButton],
   '對焦: dir is not passed to odin-dof': [mutate(CINE, "dir: d.dir ?? 'near', range: d.range ?? 0.16,", 'range: d.range ?? 0.16,'), theFocus],
-  '對焦: dir is always near': [mutate(CINE, "dir: d.dir ?? 'near', range: d.range ?? 0.16,", "dir: 'near', range: d.range ?? 0.16,"), theFocus],
   '對焦: range is not passed': [mutate(CINE, "dir: d.dir ?? 'near', range: d.range ?? 0.16,", "dir: d.dir ?? 'near',"), theFocus],
-  '子母畫面: the second pass keeps its side effects': [mutate(HUNT, 'skips.forEach(([owner, name]) => { owner[name] = () => {}; });', ''), thePip],
+  '子母畫面: the second pass keeps its side effects': [mutate(HUNT, 'skips.forEach(([owner, name, own]) => { owner[name] = own ?? (() => {}); });', ''), thePip],
+  '打洞（camera-polish 5）: the small picture keeps the main view\'s hole (none for it)': [mutate(HUNT, '...(target === pip && OccluderFade.isActive() ? HOLE : [])', ''), theHole],
+  '打洞（camera-polish 5）: on although the player turned it off': [mutate(HUNT, 'target === pip && OccluderFade.isActive() ? HOLE', 'target === pip ? HOLE'), theHole],
+  '打洞（camera-polish 5）: the hole looks from the main camera': [mutate(HUNT, 'glMatrix.mat4.invert(eyeOf, Camera.modelView);', ''), theHole],
+  '遮擋看主角（camera-polish 3）: asks about the middle of the picture': [mutate(HUNT, 'const h = gaze && Session.Entity?.position;', 'const h = null;'), theGaze],
+  '圖有多大（camera-polish 3）: never measured': [mutate(HUNT, "body: id => bodies.get(id === 'hero' ? Session.Entity : EntityManager.get(id))?.size ?? null,", ''), theBodies],
+  '圖有多大（camera-polish 3）: Legacy\'s own drawing is lost': [mutate(HUNT, 'return drawAttached.call(this, tick);', ''), theBodies],
+  '圖有多大（camera-polish 3）: hung on the prototype\'s renderEntity (each entity has its own: never called)': [mutate(HUNT, 'attached.render = function renderMeasured(tick) {\n    const e = this.entity,', 'Entity.prototype.renderEntity = function renderMeasured(tick) {\n    const e = this,'), theBodies],
   '子母畫面: the skipped side effects are not given back': [mutate(HUNT, 'finally { glState.aside = false; gl.disable(gl.SCISSOR_TEST); skips.forEach(([owner, name], i) => { owner[name] = kept[i]; }); }', 'finally { glState.aside = false; gl.disable(gl.SCISSOR_TEST); }'), thePip],
-  '子母畫面: never drawn': [mutate(HUNT, 'if (show.pip) { place(); second(show.pip, tick, gl, pip, [0, 0, pip.width, pip.height]);', 'if (show.pip) { place();'), thePip],
+  '子母畫面: never drawn': [mutate(HUNT, 'if (show.pip) { place(show.pipBig); second(show.pip, tick, gl, pip, [0, 0, pip.width, pip.height]);', 'if (show.pip) { place(show.pipBig);'), thePip],
+  '子母畫面（camera-polish）: a kill in flight does not enlarge it': [mutate(HUNT, 'place(show.pipBig);', 'place();'), thePip],
+  '空氣（camera-polish 2）: still on after leaving': [mutate(HUNT, 'setAir((director.on() || tilt.on()) && !cave);', 'setAir(true);'), theButton],
+  '空氣（camera-polish 2）: never on': [mutate(HUNT, 'setAir((director.on() || tilt.on()) && !cave);', ''), theButton],
   '子母畫面: the second pass is the whole canvas (g211-hunt-rail: it was, and cost as much as the main picture)': [mutate(HUNT, 'g.viewport(0, 0, w, h); g.enable', 'g.viewport(0, 0, canvas.width, canvas.height); g.enable'), thePip],
   '子母畫面: pops in, no fade': [mutate(HUNT, 'pip.style.opacity = show.pipAlpha;', ''), thePip],
   '子母畫面: stays after the flight': [mutate(HUNT, 'if (pip && pipShown !== Boolean(show.pip)) { pipShown = Boolean(show.pip); pip.hidden = !pipShown; }', 'if (pip && !pipShown && show.pip) { pipShown = true; pip.hidden = false; }'), thePip],

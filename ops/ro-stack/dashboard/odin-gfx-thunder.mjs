@@ -111,7 +111,8 @@ export const THUNDER_FS = [
 // gl、glState（odin-gfx trackGlState）、WebGL（Legacy Utils/WebGL.js）、Altitude、EffectManager（Legacy）、makeCanvas(w, h)、random、now。
 export function installThunder({ gl, glState, WebGL, Altitude, EffectManager, makeCanvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h }), random = Math.random, now = () => performance.now() }) {
   const clock = createThunderClock(random);
-  let prog = null, vao = null, tex = null, at = [0, 0, 0], strikes = 0, made = 0;
+  const prog = WebGL.createShaderProgram.call(WebGL, gl, THUNDER_VS, THUNDER_FS); // 裝的時候（logo 期間）就編，同 odin-gfx-rain.mjs：以前第一次打雷才編，那一下會頓（FPS-1）
+  let vao = gl.createVertexArray(), tex = null, at = [0, 0, 0], strikes = 0, made = 0;
   const loc = new Map(), U = name => { if (!loc.has(name)) loc.set(name, gl.getUniformLocation(prog, name)); return loc.get(name); };
   function boltTexture() { // 只產生一次（原廠每幀 isTexture，:256）
     if (tex) return tex;
@@ -123,7 +124,7 @@ export function installThunder({ gl, glState, WebGL, Altitude, EffectManager, ma
     return tex;
   }
   return {
-    contextRestored() { tex = null; if (vao) vao = gl.createVertexArray(); }, // G8L-211 resume-freeze：換了新的 WebGL 環境（odin-rbl-context.mjs）：閃電貼圖下次重畫，空 VAO 重建；程式由殼重放
+    contextRestored() { tex = null; vao = gl.createVertexArray(); }, // G8L-211 resume-freeze：換了新的 WebGL 環境（odin-rbl-context.mjs）：閃電貼圖下次重畫，空 VAO 重建；程式由殼重放
     // 每幀（雨畫完之後）：tier＝這一刻我們的雨的降級（沒在下我們的雨＝−1）；hero＝主角實體座標 [x, y, z]；tick＝Legacy Renderer.tick（spam 的 startTick）。回 { strike, flash }。
     frame({ tier, hero, view, proj, tick }) {
       const t = now(), go = Boolean(hero) && tier >= 0 && tier < THUNDER.tier, s = clock.update(t, go);
@@ -135,7 +136,6 @@ export function installThunder({ gl, glState, WebGL, Altitude, EffectManager, ma
       const cur = clock.current();
       if (!cur || !view || !proj) return { strike: s, flash: 0 };
       const e = t - cur.at, fa = flashAlpha(e, cur.double) ?? 0, ba = boltAlpha(e);
-      if (!prog) { prog = WebGL.createShaderProgram.call(WebGL, gl, THUNDER_VS, THUNDER_FS); vao = gl.createVertexArray(); }
       const blend = gl.isEnabled(gl.BLEND), depth = gl.isEnabled(gl.DEPTH_TEST), func = [...glState.blend], prev = glState.program, mask = glState.depthMask;
       gl.useProgram(prog); gl.bindVertexArray(vao); gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
       if (fa > 0) { gl.uniform1i(U('uMode'), 0); gl.uniform4f(U('uColor'), ...THUNDER.flash, fa); gl.drawArrays(gl.TRIANGLES, 0, 6); }

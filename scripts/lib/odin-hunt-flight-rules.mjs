@@ -2,6 +2,7 @@
 // 期望值出處：DESIGN-B.md §5.3（X 系列的高度、鏡片）、§4.6（甲乙的結構、甲 20～35 秒）、§7.5（速度上限的式子）、§2.8（待命的機器先飛）、§3.2（F 機畫面四角不落到地圖外）；
 // r2：藝術審查 g211-hunt-b-review1/REVIEW.md 擋合併 1（視錐不出圖、下降邊前進邊降）、3（乙落點看得到主角全身）、使用者 12/09「沿著地面快速穿梭回角色附近」
 // （速度上限改看地面在畫面上的流速：往下看時就是 §7.5 原式）。
+// camera-polish 2（使用者 12/22 參考片）：狩獵沉浸的遠處淡進天空，高空改成抬頭看地平線（上緣往下四分之一），地圖邊要在霧後面（那個方向 125 格＋離地高度還在圖裡）才准抬。
 import assert from 'node:assert/strict';
 
 const DEG = Math.PI / 180;
@@ -37,6 +38,14 @@ export const FLIGHT_RULES = [
     const kept = mod.fitAim([100, 20, 10], 0, 60, 50, 0.46, inside, 0); near(Math.atan2(10, kept[1] - 20) / DEG, 60, 1e-6, '本來就在圖內：俯角不動');
     near(Math.atan2(50, Math.hypot(...mod.fitAim(eye, 0, 30, 50, 0.46, () => false, 0).slice(0, 2).map((v, k) => v - eye[k]))) / DEG, 80, 1e-6, '怎麼壓都出圖：最多 80°');
   }],
+  ['抬頭的條件（camera-polish 2）：四角與上緣中點每一條視線，落在範圍裡、或那個方向走「離地高度＋125 格」還在地圖裡，才算露不出邊；沒給地圖（洞穴、沒有霧）就一定要落在範圍裡', mod => {
+    const inside = (x, y) => x >= 30 && y >= 30 && x <= 370 && y <= 370, land = (x, y) => x >= 0 && y >= 0 && x <= 400 && y <= 400, look = (y, dip, z = 40) => ({ eye: [200, y, z], aim: [200, y + 100, z - 100 * Math.tan(dip * DEG)], fov: 50 });
+    assert.equal(mod.framed(look(200, 13.5), 0.46, inside, 0, land), true, '往北還有 200 格（要 165）：可以看地平線'); assert.equal(mod.framed(look(200, 13.5), 0.46, inside, 0), false, '沒給地圖：不准抬頭');
+    assert.equal(mod.framed(look(240, 13.5), 0.46, inside, 0, land), false, '往北只剩 160 格（要 165）：看得到地圖邊'); assert.equal(mod.framed(look(240, 13.5, 30), 0.46, inside, 0, land), true, '飛低 10 格（要 155）：邊在霧後面'); assert.equal(mod.framed(look(240, 13.5, 40), 0.46, inside, 15, land), true, '高度從主角腳下算');
+    assert.equal(mod.framed(look(240, 55), 0.46, inside, 0, land), true, '往下看：四角都落在範圍裡就好');
+    assert.equal(mod.framed({ eye: [300, 200, 40], aim: [300, 300, 16], fov: 50 }, 2.16, inside, 0, land), false, '橫式畫面寬：右上角那個方向（偏 42°）先碰到東邊'); assert.equal(mod.framed({ eye: [300, 200, 40], aim: [300, 300, 16], fov: 50 }, 0.46, inside, 0, land), true, '直式沒有');
+    near(Math.atan2(40, Math.hypot(...mod.fitAim([200, 200, 40], 0, 13.5, 50, 0.46, inside, 0, 2, land).slice(0, 2).map((v, k) => v - 200))) / DEG, 13.5, 1e-6, '夠遠：俯角不動'); assert.ok(Math.atan2(40, mod.fitAim([200, 240, 40], 0, 13.5, 50, 0.46, inside, 0, 2, land)[1] - 240) / DEG > 30, '不夠遠：壓低');
+  }],
   ['軌：經過每個關鍵點、兩端夾住、定格點前後不衝過頭、鏡片與跟隨量跟著內插', mod => {
     const keys = [{ t: 0, e: [0, 0, 0], a: [0, 10, 0], fov: 30, stop: true, seg: 'A' }, { t: 2, e: [10, 0, 5], a: [10, 10, 0], fov: 50 }, { t: 4, e: [20, 10, 5], a: [30, 10, 0], fov: 50, follow: 1, seg: 'B' }, { t: 5, e: [20, 20, 2], a: [30, 20, 0], fov: 50, follow: 1, stop: true }];
     const tr = mod.track(keys);
@@ -66,17 +75,17 @@ export const FLIGHT_RULES = [
     assert.ok(Math.abs(mod.turnTo(350, 10) - 20) < 1e-9 && Math.abs(mod.turnTo(10, 350) + 20) < 1e-9, '最短轉向');
     const b = mod.bearing({ eye: [0, 0, 10], aim: [0, 17.3205, 0] }); assert.ok(Math.abs(b[0]) < 1e-9 && Math.abs(b[1] - 30) < 1e-3 && Math.abs(b[2] - 20) < 1e-3, '朝向：轉角、俯角、距離');
   }],
-  ['甲乙輪流：偶數段甲（一條軌、一段播到底）、奇數段乙（吊臂、高空機、探索機、穿越機四條軌依序）', mod => {
-    for (const n of [0, 2, 4]) { const p = plan(mod, n); assert.equal(p.variant, 'a'); assert.deepEqual(Object.keys(p.tracks), ['F']); assert.deepEqual(p.clips, [{ track: 'F', from: 0 }]); }
-    for (const n of [1, 3]) { const p = plan(mod, n); assert.equal(p.variant, 'b'); assert.deepEqual(p.clips.map(c => c.track), ['F', 'H', 'E', 'V']); assert.deepEqual(p.clips.map(c => c.from), [0, 0.6, 0, 1.5], '待命的機器先飛：切過去時已經在運動中（§2.8）'); }
+  ['甲乙輪流，兩種都是一條飛到底、中間沒有換機（camera-polish 4，使用者 12/22：以前乙換三台機＝三刀）：起飛 → 環繞 → 下降 →（乙：在怪的高度看一下別處）→ 貼地回來 → 落點，依序各一段', mod => {
+    for (const n of [0, 1, 2, 3, 4, 5]) { const p = plan(mod, n), segs = samples(p.track).map(v => v.seg).filter((id, i, all) => id !== all[i - 1]); assert.equal(p.variant, n % 2 ? 'b' : 'a'); assert.equal(typeof p.track, 'function', '一條軌'); assert.deepEqual(segs, n % 2 ? ['X1', 'X6', 'X3', 'X4', 'X8', 'LAND'] : ['X1', 'X6', 'X3', 'X8', 'LAND']); }
+    for (const n of [1, 3, 5]) { const list = samples(plan(mod, n).track); for (let i = 1; i < list.length; i++) assert.ok(Math.hypot(...list[i].eye.map((x, k) => x - list[i - 1].eye[k])) <= 26 * 0.05, `乙第 ${n} 段 ${(i * 0.05).toFixed(1)} 秒跳了一下`); }
   }],
   ['路線點：離主角夠遠、在地圖內、八個方位都去過才重來；環繞方向每兩段對調', mod => {
     const seen = new Set(); for (let n = 0; n < 8; n++) { const p = plan(mod, n).point, d = Math.hypot(p[0] - 200, p[1] - 200); assert.ok(Math.abs(d - (n % 2 ? 62 : 56)) < 0.01, `路線點離主角 ${d}（甲 56、乙 62）`); seen.add(p.map(v => Math.round(v)).join()); }
-    assert.equal(seen.size, 8, '八段的路線點都不同');
+    assert.ok(seen.size >= 7, `八段至少七個不同的路線點（乙從起飛那一側繞過去，背後那一邊到不了）：${seen.size}`);
     for (const n of [0, 1]) { const corner = plan(mod, n, { hero: [40, 40, 0] }).point; assert.ok(corner[0] >= 40 && corner[1] >= 40 && corner[0] <= 360 && corner[1] <= 360, '主角在角落：路線點仍在地圖內縮 40 格以內（最外圈是城牆與黑底）'); }
     assert.equal(plan(mod, 0, { world: { ...flat, size: [40, 40] }, hero: [20, 20, 0] }), null, '地圖太小：不飛');
-    const spin = n => { const tr = plan(mod, n).tracks.H, c = tr(0.5).aim, a = tr(1).eye, b = tr(3).eye; return Math.sign((a[0] - c[0]) * (b[1] - c[1]) - (a[1] - c[1]) * (b[0] - c[0])); };
-    assert.equal(spin(1), -spin(3), '環繞方向每段離場對調（乙的高空機）');
+    const spin = n => { const ring = samples(plan(mod, n).track).filter(v => v.seg === 'X6'), a = ring[10].eye, b = ring.at(-1).eye; return Math.sign((a[0] - 200) * (b[1] - 200) - (a[1] - 200) * (b[0] - 200)); };
+    for (const pair of [[0, 2], [1, 3]]) assert.equal(spin(pair[0]), -spin(pair[1]), '環繞方向每兩段對調');
   }],
   ['路線點挑開闊的地方：某個方位是樹林（不可走）就換下一個方位', mod => {
     const first = plan(mod, 0).point, forest = { ...flat, walkable: (x, y) => Math.hypot(x - first[0], y - first[1]) > 12 };
@@ -85,30 +94,31 @@ export const FLIGHT_RULES = [
       assert.ok(room >= 150, `回程朝主角看過去，他背後到圖緣只有 ${room.toFixed(0)} 格（北邊只有 100 格：不准從南邊來朝北看，會看到圖外）：${edge}`); }
     assert.ok(plan(mod, 0, { world: { ...flat, walkable: () => false } }), '整張圖都不可走：第二輪放寬，照樣有路線');
   }],
-  ['航線的高度與鏡片照 §5.3（環繞高度 r2 改 35～50 格：畫面不出圖又要斜著看）：甲 50° 一顆、回程 4～6.5 格、落點 2.4 格離主角 15 格、全長 ≤ 35 秒；乙 高空機 40°、穿越機 50°、落點離主角 10.5 格高 3 格（主角全身入鏡）', mod => {
-    const a = plan(mod, 0).tracks.F, list = samples(a), bySeg = id => list.filter(v => v.seg === id);
+  ['航線的高度與鏡片照 §5.3（環繞高度 r2 改 35～50 格；camera-polish 2：環繞時地平線在上緣往下四分之一）：甲 50° 一顆、回程 4～6.5 格、落點 2.4 格離主角 15 格、全長 ≤ 35 秒；乙 高空 40°、貼地回程 50°、全長 ≤ 38 秒、落點離主角 10.5 格高 3 格（主角全身入鏡）', mod => {
+    const a = plan(mod, 0).track, list = samples(a), bySeg = id => list.filter(v => v.seg === id);
     assert.ok(list.slice(Math.floor(list.length * 0.25)).every(v => v.fov === 50), '甲：起飛之後一顆 50° 鏡頭');
     const top = Math.max(...bySeg('X6').map(v => v.eye[2])); assert.ok(top >= 35 && top <= 50, `環繞高度 ${top}`);
     const pitch = v => Math.atan2(v.eye[2] - v.aim[2], Math.hypot(v.aim[0] - v.eye[0], v.aim[1] - v.eye[1])) / DEG, ring = bySeg('X6').filter(v => v.eye[2] > 40);
-    assert.ok(ring.length > 10 && ring.every(v => pitch(v) >= 30 && pitch(v) <= 46), `環繞的俯角 ${Math.min(...ring.map(pitch)).toFixed(0)}～${Math.max(...ring.map(pitch)).toFixed(0)}°：斜著看（超過 46° 就像從正上方看著轉——審查擋合併 1）`);
+    const line = v => 0.5 - Math.tan(pitch(v) * DEG) / (2 * Math.tan((v.fov / 2) * DEG)); // 地平線在畫面多高（0 上緣）
+    assert.ok(ring.length > 10 && ring.every(v => line(v) >= 0.2 && line(v) <= 0.3), `環繞時地平線在上緣往下 ${Math.min(...ring.map(line)).toFixed(2)}～${Math.max(...ring.map(line)).toFixed(2)}（要約四分之一）`);
     const back = bySeg('X8'); assert.ok(back.length > 20 && back.every(v => v.eye[2] >= 2.3 && v.eye[2] <= 6.6), `回程高度 ${Math.min(...back.map(v => v.eye[2]))}～${Math.max(...back.map(v => v.eye[2]))}`);
     const land = a(a.end); assert.ok(Math.abs(land.eye[2] - 2.4) < 1e-6 && Math.abs(Math.hypot(land.eye[0] - 200, land.eye[1] - 200) - 15) < 1e-6 && land.follow === 1, '落點＝N5b：高 2.4、離主角 15 格、跟著主角');
     assert.ok(list.filter(v => v.seg === 'LAND').every(v => v.follow > 0.999) && bySeg('X6').slice(-5).every(v => v.follow === 0), '落地那一段全程跟著主角；高空不跟');
     assert.ok(a.end >= 20 && a.end <= 35, `甲排出來 ${a.end.toFixed(1)} 秒（§4.6：20～35）`);
-    const b = plan(mod, 1).tracks; assert.ok(samples(b.H).every(v => v.fov === 40 && v.eye[2] >= 35 && v.eye[2] <= 50)); assert.ok(samples(b.V).every(v => v.fov === 50));
-    const n1 = b.V(b.V.end), far = Math.hypot(n1.eye[0] - 200, n1.eye[1] - 200, n1.eye[2] - 0.8), size = 1.6 / (2 * far * Math.tan(25 * DEG));
-    assert.ok(Math.abs(n1.eye[2] - 3) < 1e-6 && Math.abs(Math.hypot(n1.eye[0] - 200, n1.eye[1] - 200) - 10.5) < 1e-6 && n1.follow === 1, '乙的落點：離主角 10.5 格、高 3 格');
-    assert.ok(size >= 0.1 && size <= 0.25, `乙落點主角佔畫面高度 ${size.toFixed(2)}：全身入鏡、身邊 4 格的怪也在畫面裡（審查擋合併 3：原本 3 格、佔六成）`);
-    assert.ok(samples(b.E).some(v => v.eye[2] <= 1.9), '探索機降到怪的高度'); assert.ok(b.E(b.E.end).eye.some((v, k) => Math.abs(v - b.E(b.E.end - 2).eye[k]) > 0.2), '停下來看時仍在漂移，不准完全靜止');
+    for (const n of [1, 3, 5]) { const b = plan(mod, n).track, all = samples(b), of = id => all.filter(v => v.seg === id); assert.ok(of('X6').every(v => v.fov === 40) && Math.max(...of('X6').map(v => v.eye[2])) >= 35 && Math.max(...of('X6').map(v => v.eye[2])) <= 50, '乙的環繞：40°、43 格高'); assert.ok(of('X8').at(-1).fov === 50 && of('LAND').every(v => v.fov === 50));
+      assert.ok(b.end >= 20 && b.end <= 38, `乙排出來 ${b.end.toFixed(1)} 秒`); const end = b(b.end), far = Math.hypot(end.eye[0] - 200, end.eye[1] - 200, end.eye[2] - 0.8), size = 1.6 / (2 * far * Math.tan(25 * DEG));
+      assert.ok(Math.abs(end.eye[2] - 3) < 1e-6 && Math.abs(Math.hypot(end.eye[0] - 200, end.eye[1] - 200) - 10.5) < 1e-6 && end.follow === 1, '乙的落點：離主角 10.5 格、高 3 格');
+      assert.ok(size >= 0.1 && size <= 0.25, `乙落點主角佔畫面高度 ${size.toFixed(2)}：全身入鏡、身邊 4 格的怪也在畫面裡（審查擋合併 3：原本 3 格、佔六成）`);
+      const look = of('X4').filter(v => v.eye[2] <= 1.9); assert.ok(look.length * 0.05 >= 2, `降到怪的高度只停 ${(look.length * 0.05).toFixed(1)} 秒`); assert.ok(Math.hypot(...look[0].eye.map((v, k) => v - look.at(-1).eye[k])) > 0.6, '停下來看時仍在漂移，不准完全靜止'); }
   }],
-  ['回程（X8）與落點整段看著主角（注視點全跟著他）；甲從下降的後半起就對著他', mod => {
-    for (const n of [0, 1, 2, 3]) { const p = plan(mod, n), tr = p.tracks[n % 2 ? 'V' : 'F'], back = samples(tr).filter(v => v.seg === 'X8' || v.seg === 'LAND');
+  ['回程（X8）與落點整段看著主角（注視點全跟著他；乙從看別處轉回來，貼地飛到一半以前就對著他）；甲從下降的後半起就對著他', mod => {
+    for (const n of [0, 1, 2, 3]) { const p = plan(mod, n), all8 = samples(p.track).filter(v => v.seg === 'X8' || v.seg === 'LAND'), back = n % 2 ? all8.slice(Math.floor(all8.filter(v => v.seg === 'X8').length * 0.45)) : all8;
       assert.ok(back.length > 30 && back.every(v => v.fa > 0.999 && Math.hypot(v.aim[0] - 200, v.aim[1] - 200) < 0.01 && Math.abs(v.aim[2] - 1.2) < 0.01), `第 ${n} 段：回程有一幀沒看主角`); }
-    const late = samples(plan(mod, 0).tracks.F).filter(v => v.seg === 'X3').slice(-40); assert.ok(late.every(v => v.fa > 0.999), '甲：下降的最後 2 秒注視點已經全跟著主角');
+    const late = samples(plan(mod, 0).track).filter(v => v.seg === 'X3').slice(-40); assert.ok(late.every(v => v.fa > 0.999), '甲：下降的最後 2 秒注視點已經全跟著主角');
   }],
   ['甲是同一個旋向的螺旋：環繞到落地繞著主角只往一個方向轉、一直在前進（不停在原地轉頭）、下降至少 5 秒', mod => {
     for (const n of [0, 2, 4, 6]) {
-      const tr = plan(mod, n).tracks.F, list = samples(tr).filter(v => v.seg === 'X6' || v.seg === 'X3' || v.seg === 'X8'), spin = n % 4 < 2 ? 1 : -1, ang = v => Math.atan2(v.eye[0] - 200, v.eye[1] - 200) / DEG;
+      const tr = plan(mod, n).track, list = samples(tr).filter(v => v.seg === 'X6' || v.seg === 'X3' || v.seg === 'X8'), spin = n % 4 < 2 ? 1 : -1, ang = v => Math.atan2(v.eye[0] - 200, v.eye[1] - 200) / DEG;
       const ring = list.filter(v => v.seg !== 'X8' && v.follow < 0.5); let swept = 0, backward = 0;
       for (let i = 1; i < ring.length; i++) { const d = mod.turnTo(ang(ring[i - 1]), ang(ring[i])) * spin; swept += d; if (d < -0.05) backward++; }
       assert.ok(swept >= 110 && swept <= 270, `第 ${n} 段繞了 ${swept.toFixed(0)}°（至少看到地圖的三分之一圈，最多四分之三圈）`); assert.equal(backward, 0, `第 ${n} 段有 ${backward} 個取樣往回繞`);
@@ -117,25 +127,57 @@ export const FLIGHT_RULES = [
       assert.ok(down[0].eye[2] > 38 && down.at(-1).eye[2] < 16, '下降：從環繞高度降到樹梢');
     }
   }],
-  ['高空的關鍵點畫面四角都落在地圖內縮 30 格以內（地圖外是黑的）——主角靠邊、直式橫式都一樣', mod => {
+  ['高空的關鍵點露不出地圖外：每一條角落視線落在地圖內縮 30 格以內，或那個方向「離地高度＋125 格」還在地圖裡（邊在霧後面）——主角靠邊、直式橫式都一樣', mod => {
     for (const hero of [[200, 200, 0], [214, 300, 0], [100, 110, 0], [300, 90, 0]]) for (const aspect of [0.46, 2.16]) for (const n of [0, 1, 2, 3]) {
       const p = plan(mod, n, { hero, aspect }); let checked = 0;
-      for (const tr of Object.values(p.tracks)) for (const k of tr.keys) { if (!['X6', 'X3'].includes(tr(k.t).seg) || k.e[2] - hero[2] < 20 || k.follow) continue; checked++;
-        const fp = mod.footprint({ eye: k.e, aim: k.a, fov: k.fov }, aspect, hero[2]); assert.ok(fp.every(q => q && q[0] >= 30 - 1e-6 && q[1] >= 30 - 1e-6 && q[0] <= 370 + 1e-6 && q[1] <= 370 + 1e-6), `主角 ${hero}、比例 ${aspect}、第 ${n} 段：高 ${(k.e[2] - hero[2]).toFixed(0)} 格的關鍵點畫面出圖 ${JSON.stringify(fp)}`);
+      const tr = p.track; for (const k of tr.keys) { if (!['X6', 'X3'].includes(tr(k.t).seg) || k.e[2] - hero[2] < 20 || k.follow) continue; checked++;
+        const fp = mod.footprint({ eye: k.e, aim: k.a, fov: k.fov }, aspect, hero[2]), [yaw, dip] = mod.bearing({ eye: k.e, aim: k.a }), t = Math.tan((k.fov / 2) * DEG), far = 125 + k.e[2] - hero[2];
+        const behind = i => { const [x, y] = [[-1, 1], [0, 1], [1, 1], [-1, -1], [1, -1]][i], a = yaw * DEG + Math.atan2(x * t * aspect, Math.cos(dip * DEG) + y * t * Math.sin(dip * DEG)), q = [k.e[0] + Math.sin(a) * far, k.e[1] + Math.cos(a) * far]; return q.every(v => v >= -1e-6 && v <= 400 + 1e-6); }; // 這條視線的水平方位（獨立算）
+        assert.ok(fp.every((q, i) => behind(i) || (q && q[0] >= 30 - 1e-6 && q[1] >= 30 - 1e-6 && q[0] <= 370 + 1e-6 && q[1] <= 370 + 1e-6)), `主角 ${hero}、比例 ${aspect}、第 ${n} 段：高 ${(k.e[2] - hero[2]).toFixed(0)} 格的關鍵點畫面出圖 ${JSON.stringify(fp)}`);
         assert.ok(k.e[0] >= 40 - 1e-6 && k.e[1] >= 40 - 1e-6 && k.e[0] <= 360 + 1e-6 && k.e[1] <= 360 + 1e-6, '機位離地圖邊緣至少 40 格'); }
       assert.ok(checked >= (aspect < 1 ? 4 : 1), `只檢查到 ${checked} 個高空關鍵點`); // 橫式畫面寬：靠邊時降到 20 格以下的不在這條裡
     }
   }],
+  ['起飛（camera-polish 2）：往後退著升，看主角的俯角一直 ≤ 31°、他在畫面下半，地平線一直在畫面裡——從貼地、平視、俯視的鏡頭起飛都一樣（以前貼著他往上爬，壓到 55°，整段只看得到地板）', mod => {
+    for (const n of [0, 1]) for (const [d, h] of [[3, 1.4], [7, 0.45], [5, 2.6], [12, 2.4]]) { const p = mod.planDeparture({ world: flat, hero: [200, 200, 0], from: { eye: [200 - d * 0.6, 200 - d * 0.8, h], aim: [200, 200, 0.8], fov: 40 }, n, aspect: 0.46 }), tr = p.track, list = samples(tr).filter((v, i) => i * 0.05 > 1.6 && v.seg === 'X1'); // 前 1.6 秒還在從起飛前的鏡頭抬起來
+      assert.ok(list.length > 20, `第 ${n} 段：起飛只有 ${list.length} 個取樣`);
+      for (const v of list) { const far = Math.hypot(v.eye[0] - 200, v.eye[1] - 200), see = Math.atan2(v.eye[2] - 0.8, far) / DEG, dip = Math.atan2(v.eye[2] - v.aim[2], Math.hypot(v.aim[0] - v.eye[0], v.aim[1] - v.eye[1])) / DEG;
+        assert.ok(see <= 31, `從 ${d} 格外高 ${h} 起飛：看主角俯 ${see.toFixed(0)}°`); assert.ok(dip <= v.fov / 2 - 3, `從 ${d} 格外高 ${h} 起飛：俯 ${dip.toFixed(0)}°，畫面上緣看不到地平線`); assert.ok(see - dip <= v.fov * 0.3, `他掉出畫面下緣（中線下 ${(see - dip).toFixed(0)}°）`); }
+      const end = list.at(-1); assert.ok(Math.hypot(end.eye[0] - 200, end.eye[1] - 200) >= 24, '退得夠遠才進環繞');
+      const ks = tr.keys.slice(1, 4), away = k => Math.hypot(k.e[0] - 200, k.e[1] - 200); for (let i = 1; i < 3; i++) assert.ok(Math.log(away(ks[i]) / away(ks[i - 1])) / (ks[i].t - ks[i - 1].t) <= 0.31, `從 ${d} 格外高 ${h} 起飛：第 ${i} 段每秒遠了 ${(100 * (Math.exp(Math.log(away(ks[i]) / away(ks[i - 1])) / (ks[i].t - ks[i - 1].t)) - 1)).toFixed(0)}%`);
+    }
+    const high = mod.planDeparture({ world: flat, hero: [200, 200, 0], from: { eye: [192, 190, 13], aim: [200, 200, 0.8], fov: 30 }, n: 0, aspect: 0.46 }).track.keys[3]; assert.ok(high.e[2] >= 15 && Math.atan2(high.e[2] - high.a[2], Math.hypot(high.a[0] - high.e[0], high.a[1] - high.e[1])) / DEG <= 16, '從高位鏡起飛：退到最後也抬頭了');
+  }],
+  ['起飛的方向：回頭看過去是近的地圖邊就轉向內陸（不然鏡頭得壓低、看不到天）；後面都是樹冠就挑旁邊空的；都一樣空就不轉', mod => {
+    const end = (hero, eye, world = flat) => { const k = mod.planDeparture({ world, hero, from: { eye, aim: [hero[0], hero[1], 1], fov: 40 }, n: 0, aspect: 0.46 }).track.keys[3], back = Math.atan2(k.e[0] - hero[0], k.e[1] - hero[1]) / DEG; return [back, k]; };
+    near(end([200, 200, 0], [194, 200, 2])[0], -90, 1e-6, '中央：照現在的方向退'); const [b, k] = end([300, 200, 0], [294, 200, 2]), a = (b + 180) * DEG, far = 125 + k.e[2]; // 往東看只有 100 格
+    assert.ok(k.e[0] + Math.sin(a) * far <= 400 && k.e[0] + Math.sin(a) * far >= 0 && k.e[1] + Math.cos(a) * far <= 400 && k.e[1] + Math.cos(a) * far >= 0, `靠東邊：轉到 ${b.toFixed(0)}°，回頭看過去還是地圖邊`); assert.ok(Math.abs(mod.turnTo(-90, b)) <= 90, '最多轉 90°');
+    const crowns = { ...flat, tops: (x, y) => (x < 197 && x > 160 && Math.abs(y - 200) < 12 ? 9 : 0) }, [c] = end([200, 200, 0], [194, 200, 2], crowns); assert.ok(Math.abs(mod.turnTo(-90, c)) >= 30, `正後方是一片樹冠：退的方向 ${c.toFixed(0)}°`);
+  }],
+  ['乙的下降（camera-polish 2）：往前看、朝內陸那一側飛，順著環繞的方向滑進去、不掉頭——主角在中央或靠任一邊，下降的整段地平線都在畫面裡（以前盯著腳下，俯 24～44°）', mod => {
+    for (const hero of [[200, 200, 0], [300, 200, 0], [200, 300, 0], [320, 320, 0], [70, 200, 0]]) for (const n of [1, 3, 5, 7]) { const v = samples(mod.planDeparture({ world: flat, hero, from: from(hero), n, aspect: 0.46 }).track).filter(s => s.seg === 'X3'), dip = Math.max(...v.map(s => mod.bearing(s)[1]));
+      assert.ok(v.length > 40 && dip <= 18, `主角 ${hero.slice(0, 2)} 第 ${n} 段：探索機俯到 ${dip.toFixed(0)}°`); assert.ok(v[0].eye[2] > 18 && v.at(-1).eye[2] < 6, '從 21 格慢慢降到怪的高度');
+      const all = samples(mod.planDeparture({ world: flat, hero, from: from(hero), n, aspect: 0.46 }).track), i = all.findIndex(q => q.seg === 'X3'), go = k => Math.atan2(all[k].eye[0] - all[k - 6].eye[0], all[k].eye[1] - all[k - 6].eye[1]) / DEG; if (hero.every(v => v === 0 || (v >= 100 && v <= 300))) assert.ok(Math.abs(mod.turnTo(go(i - 2), go(i + 12))) <= 75, `主角 ${hero.slice(0, 2)} 第 ${n} 段：從環繞接下降時飛行方向轉了 ${Math.abs(mod.turnTo(go(i - 2), go(i + 12))).toFixed(0)}°`); }
+  }],
+  ['山區：主角在谷底、周圍的山高 60 格——高空的每一刻都高過附近的地面，不鑽進山裡（以前高度只從他腳下算，鏡頭在山體裡慢慢爬四十幾秒）', mod => {
+    const hill = (x, y) => 60 * Math.min(1, Math.max(0, (Math.hypot(x - 200, y - 200) - 25) / 30)), world = { ...flat, ground: hill };
+    for (const n of [0, 1, 2, 3]) for (const v of samples(mod.planDeparture({ world, hero: [200, 200, 0], from: from([200, 200, 0]), n, aspect: 0.46 }).track)) if (v.seg === 'X6' || v.seg === 'X3') assert.ok(v.eye[2] >= hill(v.eye[0], v.eye[1]) + 1.5, `第 ${n} 段 ${v.seg}：鏡頭高 ${v.eye[2].toFixed(0)}，那裡的地面 ${hill(v.eye[0], v.eye[1]).toFixed(0)}`);
+  }],
+  ['回程遇到樹往旁邊讓、從樹與樹之間穿過去；只有樹冠蓋著（樹幹在別處）就壓低從底下穿，不硬拉高', mod => {
+    const tree = (x, y) => Math.hypot(((x % 11) + 16.5) % 11 - 5.5, ((y % 11) + 16.5) % 11 - 5.5), wood = { ...flat, walkable: (x, y) => tree(x, y) > 1.2, tops: (x, y) => (tree(x, y) < 2.5 ? 12 : 0) }; // 每 11 格一棵的林子：直直飛一定會撞到
+    for (let n = 0; n < 8; n++) { const tr = plan(mod, n, { world: wood, hero: [203, 204, 0] }).track, i = tr.keys.findIndex(k => k.seg === 'X8'), way = i < 0 ? [] : tr.keys.slice(i, i + 6).filter(k => !k.land); assert.ok(way.every(k => k.e[2] <= 6.6 && tree(k.e[0], k.e[1]) > 2.5), `第 ${n} 段在林子裡：回程高 ${way.map(k => k.e[2].toFixed(1))}、離樹 ${way.map(k => tree(k.e[0], k.e[1]).toFixed(1))}`); }
+    const roof = plan(mod, 0, { world: { ...flat, tops: () => 12 } }).track.keys.filter(k => k.seg === 'X8' || k.follow > 0).filter(k => k.e[2] < 13 && Math.hypot(k.e[0] - 200, k.e[1] - 200) > 16 && Math.hypot(k.e[0] - 200, k.e[1] - 200) < 57); assert.ok(roof.length >= 4 && roof.every(k => k.e[2] <= 3), `整片樹冠、地面可走：${roof.map(k => k.e[2].toFixed(1))}（從底下穿）`);
+  }],
   ['起飛從現在的畫面接著動（不切）：第一個關鍵點就是餘韻鏡的機位與鏡片', mod => {
-    for (const n of [0, 1]) { const tr = plan(mod, n).tracks.F, v = tr(0), f = from([200, 200, 0]); assert.deepEqual([v.eye, v.aim, v.fov, v.seg], [f.eye, f.aim, 30, 'X1']); }
+    for (const n of [0, 1]) { const tr = plan(mod, n).track, v = tr(0), f = from([200, 200, 0]); assert.deepEqual([v.eye, v.aim, v.fov, v.seg], [f.eye, f.aim, 30, 'X1']); }
   }],
   ['回程挑沒有樹的走廊貼地飛；整張圖都是樹時拉到樹梢以上', mod => {
-    const lowest = p => Math.min(...samples(p.tracks.F).filter(v => v.seg === 'X8' && Math.hypot(v.eye[0] - 200, v.eye[1] - 200) > 22 && Math.hypot(v.eye[0] - 200, v.eye[1] - 200) < 50).map(v => v.eye[2]));
-    const highest = p => Math.max(...samples(p.tracks.F).filter(v => v.seg === 'X8').map(v => v.eye[2]));
+    const lowest = p => Math.min(...samples(p.track).filter(v => v.seg === 'X8' && Math.hypot(v.eye[0] - 200, v.eye[1] - 200) > 22 && Math.hypot(v.eye[0] - 200, v.eye[1] - 200) < 50).map(v => v.eye[2]));
+    const highest = p => Math.max(...samples(p.track).filter(v => v.seg === 'X8').map(v => v.eye[2]));
     const open = plan(mod, 0); assert.ok(highest(open) < 6.6, `空地上貼著飛（${highest(open)}）`);
     const woods = plan(mod, 0, { world: { ...flat, walkable: () => false } }); assert.ok(lowest(woods) > 12, `樹林上空拉高（${lowest(woods)}）`);
     // 一排樹擋在偏好的那條回程上、只擋擺向的那一側：換另一側擺，仍然貼地
-    const P = open.point, mid = [(P[0] + 200) / 2, (P[1] + 200) / 2], keys = open.tracks.F.keys.filter(k => k.seg === 'X8' || k.follow), bulge = keys.find(k => Math.hypot(k.e[0] - mid[0], k.e[1] - mid[1]) < 9).e;
+    const P = open.point, mid = [(P[0] + 200) / 2, (P[1] + 200) / 2], keys = open.track.keys.filter(k => k.seg === 'X8' || k.follow), bulge = keys.find(k => Math.hypot(k.e[0] - mid[0], k.e[1] - mid[1]) < 9).e;
     const tree = plan(mod, 0, { world: { ...flat, walkable: (x, y) => Math.hypot(x - bulge[0], y - bulge[1]) > 2.5 } });
     assert.ok(highest(tree) < 6.6, `樹只擋一側：繞開它、不拉高（${highest(tree)}）`);
   }],

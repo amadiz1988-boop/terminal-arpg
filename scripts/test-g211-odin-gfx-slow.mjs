@@ -33,7 +33,7 @@ async function stage({ installGfx }) {
   gfx.forceTime(NOON); gfx.forceWeather('clear'); Ground.init(gl, {}); await settle();
   const lay = WebGL.createShaderProgram(gl, groundVs, groundFs); compile(); // lay：人影貼地那支，和地面吃同一組光（shadowLight.uniforms）
   let L = Float32Array.of(-0.5, -0.707, -0.5); // 這張圖的光（MapRenderer.js:489-503）；換圖＝另一個陣列
-  return { gfx, light(i, v) { L = L.slice(); L[i] = v; }, compile, set setting(v) { setting = v; }, get parts() { return parts(setting !== 'off', setting === 'save' ? 3 : 1); }, bake: async () => { release(); await settle(); }, models: () => Models.init(gl, { vertices: new Float32Array(27).fill(-1), infos: [{ filename: 'data/texture/a', keptFrom: 0, kept: 3 }] }),
+  return { gfx, light(i, v) { L = L.slice(); L[i] = v; }, compile, set setting(v) { setting = v; }, get parts() { return parts(setting !== 'off', setting === 'save' ? 3 : 1); }, bake: async () => { release(); while (gfx.baking()) await settle(); }, map: async tile => { Ground.init(gl, { g211Void: [tile], textures: Array(16) }); await settle(); }, models: () => Models.init(gl, { vertices: new Float32Array(27).fill(-1), infos: [{ filename: 'data/texture/a', keptFrom: 0, kept: 3 }] }),
     frame() { t += 1000 / 60; mv[12] += 0.01; sends = 0; Ground.render(gl, mv, mv, null, null, { direction: L }); const n = sends; prog = lay; gfx.shadowLight.uniforms(lay); return n; },
     fresh() { gfx.contextRestored(); for (const p of programs) p.state = {}; }, factor: () => Ground.getShadowFactor(100, 100),
     state: () => [lay, ...used].map(p => Object.fromEntries(Object.entries(p.state).filter(([k, v]) => v.some(x => x !== 0) && !/uG211L[pc]$/.test(k)).sort())), lamps: () => used[0].state.uG211Ln?.[0] ?? 0 };
@@ -42,6 +42,7 @@ async function stage({ installGfx }) {
 const STEPS = {
   '一開始': () => {}, '入夜（一秒換一次的環境）': s => s.gfx.forceTime(NIGHT), '下雨': s => s.gfx.forceWeather('rain'), '頂點表到了': s => s.models(), '烘焙檔到了': s => s.bake(), '出太陽': s => { s.gfx.forceTime(NOON); s.gfx.forceWeather('clear'); },
   '這張圖的光換了高低': s => s.light(1, -0.4), '省電': s => { s.setting = 'save'; }, '關（太陽方向照原廠給的）': s => { s.setting = 'off'; }, '關著換光的 x': s => s.light(0, 0.3), '關著換光的 z': s => s.light(2, 0.2), '標準': s => { s.setting = 'std'; }, '程式重編（換圖）': s => s.compile(),
+  '換圖：純黑地磚換一塊': s => s.map(3), '再換圖（兩張都還沒有烘焙檔）': s => s.map(7),
 };
 async function sameAsAll(gfx) {
   const [a, b] = [await stage(gfx), await stage(gfx)], count = [], lamps = [];
@@ -51,12 +52,12 @@ async function sameAsAll(gfx) {
     assert.deepEqual(a.gfx.diagnostics().parts, a.parts, `${name}：開著哪幾樣`); assert.deepEqual(a.state(), b.state(), name); assert.equal(a.factor(), b.factor(), `${name}：角色明暗`); assert.deepEqual([...a.gfx.shadowLight.sun], [...b.gfx.shadowLight.sun], `${name}：太陽方向`);
   }
   assert.deepEqual(lamps.slice(0, 6), [0, 3, 3, 3, 3, 0], '夜裡主角的火把＋兩盞夜燈，白天 0 盞');
-  assert.ok(count[0] <= 6, `白天沒變的那一格只送雲（地面、模型）、水窪、眼睛、風、邊緣光：${count[0]}`); // 6 個；以前是 48 個拼成字串比
+  assert.ok(count[0] <= 8, `白天沒變的那一格只送雲（地面、模型）、水窪、眼睛、遠景（兩個）、風、邊緣光：${count[0]}`); // 8 個；以前是 48 個拼成字串比（正式舞台還有 sameUniforms：值一樣的也不送）
 }
 test('一秒才變一次的光照參數：變哪一樣都和全部重算一樣，沒變的那幾格只送在動的', async () => sameAsAll(await import(GFX)));
 
 const MUTANTS = [
-  ['環境換了沒重算', 'slow?.env !== env || ', '!slow || '], ['換級數沒重算', 'slow.state !== state || ', ''], ['烘焙檔到了沒重算', 'slow.bake !== bake || ', ''], ['頂點表到了沒重算', 'slow.vtx !== vtx || ', ''],
+  ['環境換了沒重算', 'slow?.env !== env || ', '!slow || '], ['換級數沒重算', 'slow.state !== state || ', ''], ['烘焙檔到了沒重算', 'slow.bake !== bake || ', ''], ['頂點表到了沒重算', 'slow.vtx !== vtx || ', ''], ['純黑地磚換了沒送', 'slow.voids !== voids || ', ''],
   ['光的 x 沒看', 'slow.x !== L[0] || ', ''], ['光的 y 沒看', 'slow.y !== L[1] || ', ''], ['光的 z 沒看', ' || slow.z !== L[2]', ''], ['級數變了 state 沒換', 'if (stateOf !== (on ? level : 0))', 'if (stateOf !== (on ? 1 : 0))'],
   ['新編好的程式沒收到', 'const due = p => p.g211 !== slow && Boolean(p.g211 = slow);', 'let last = null; const due = p => (p === programs.ground ? (last !== slow) : true) && Boolean(last = slow);'],
   ['燈熄了沒說', 'if (!lightsNow.length && !p.g211Lamps) return;', 'if (!lightsNow.length) return;'], ['每格都全部重送', '    if (!fresh) return;\n', ''],
