@@ -342,9 +342,9 @@ export const RULES = [
     w.run(32, script); assert.equal(w.frames.at(-1).d.shot, 'N4-high');
   }],
   ['POV（獵物的眼睛）：每次 ≤ 2.4 秒、兩次至少隔 50 秒、離上一刀至少 12 秒（camera-polish：只能切進去）、鏡頭就是那隻怪（牠自己隱藏）、主角在鏡頭前（不准空景）、結束從牠的眼睛一路退開', mod => {
-    const w = melee(mod, 600000, { killMs: 9000, upshot: false, smooth: true }), runs = []; let from = null; // 用走的（見高位鏡那條）；upshot 關：驗 POV 自己的間隔（8dff066 起仰角環繞分走時段，POV 自然隔超過 50 秒，「不隔 50 秒」變異會存活）
+    const w = world(mod, { smooth: true, upshot: false }), runs = []; let from = null; w.pip = false; w.director.set(true, w.tick); w.run(900000, hunt(w, { killMs: 9000, smooth: true })); // 用走的（見高位鏡那條）；仰角環繞與離場都關：驗 POV 自己的間隔（開著的話時段被分走，自然就隔超過 50 秒，「不隔 50 秒」變異會存活；關著時沒有這條最短 25 秒）
     for (const f of w.frames) { if (f.d.shot === 'N6' && from === null) from = f; if (f.d.shot !== 'N6' && from !== null) { runs.push({ from: from.at, ms: f.at - from.at, next: f.d.shot, first: from }); from = null; } }
-    assert.ok(runs.length >= 2, `10 分鐘內 POV 只出現 ${runs.length} 次`);
+    assert.ok(runs.length >= 4, `15 分鐘內 POV 只出現 ${runs.length} 次`);
     for (const r of runs) {
       assert.ok(r.ms <= SPEC.povMs + 20, `POV ${r.ms} ms > 2400`); const was = w.frames.findLast(f => f.at < r.from && f.out?.cut)?.at ?? -1e9; assert.ok(r.from - was >= 12000, `離上一刀 ${((r.from - was) / 1000).toFixed(1)} 秒就切進怪物視角`);
       const v = r.first.out.main, h = r.first.hero;
@@ -415,8 +415,8 @@ export const RULES = [
   }],
   ['降級：子畫面畫不動、減少動態、室內 → 不離場；減少動態沒有 POV、弧不轉', mod => {
     for (const key of ['pip', 'reduced', 'indoor']) { const w = world(mod); w[key] = key !== 'pip'; w.director.set(true, w.tick); w.run(120000, hunt(w, { killMs: 9000 })); assert.equal(w.frames.at(-1).d.departures, 0, key);
-      // 第 2 包：弧的圓心是主角（r2），主角瞬到時機位跟著平移；「弧不轉」量相對主角的位置
-      if (key === 'reduced') { assert.equal(w.frames.at(-1).d.shots.N6 ?? 0, 0); const i = w.frames.findIndex(f => f.d.shot === 'N2b'); if (i >= 0 && w.frames[i + 60].d.shot === 'N2b') near(w.frames[i + 5].out.main.eye[0] - w.frames[i + 5].hero[0], w.frames[i + 60].out.main.eye[0] - w.frames[i + 60].hero[0], 0.01, '減少動態：弧不轉'); } }
+      if (key === 'reduced') assert.equal(w.frames.at(-1).d.shots.N6 ?? 0, 0); }
+    const s = world(mod); s.reduced = true; s.director.set(true, s.tick); s.run(4000); const arc = s.frames.filter(f => f.d.shot === 'N2b'); assert.ok(arc.length > 200, `前提：一打開、還沒有怪，先是巡迴弧（${arc.length} 幀）`); near(arc[0].out.main.eye[0], arc.at(-1).out.main.eye[0], 0.01, '減少動態：弧不轉');
   }],
   ['看得見才算入框：地物擋住鏡頭與主體（原廠遮擋查詢）→ 換到別台，被擋的那台 6 秒內不回去', mod => {
     const w = world(mod); let hid = false;

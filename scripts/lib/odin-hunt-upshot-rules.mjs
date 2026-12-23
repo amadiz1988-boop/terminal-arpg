@@ -70,7 +70,7 @@ export const UPSHOT_RULES = [
   }],
   ['環繞：一段 4～6 秒、繞主角轉 60～100°、緩起緩停（頭尾每秒轉得比中段慢）；轉完還沒有滑得過去的路就停著等（慢慢推近），離上一刀滿 24 秒才切；減少動態時不轉', mod => {
     // 主角站著打一隻打不死的（走動時方位會被他的移動抵消，量不準）；切進去、跑完整段的（滑進去的在滑的時候就開始轉）；轉的是前 6 秒
-    const w = world(mod); w.pip = false; w.mob(101, 201.2, 200); w.director.set(true, w.tick); let swing = 0; w.run(600000, tick => { if (tick >= swing) { w.hit(1, 101); swing = tick + 650; } });
+    const stand = (ms, reduced) => { const w = world(mod); w.pip = false; w.reduced = reduced; w.mob(101, 201.2, 200); w.director.set(true, w.tick); let swing = 0; w.run(ms, tick => { if (tick >= swing) { w.hit(1, 101); swing = tick + 650; } }); return w; }, w = stand(600000, false);
     const whole = takes(w), list = whole.filter(t => t[0].out.cut && t.length * 16 >= 5900).map(t => t.slice(0, 375));
     for (const t of whole) assert.ok(t.length * 16 <= 25600, `仰角環繞停了 ${((t.length * 16) / 1000).toFixed(1)} 秒`);
     assert.ok(list.length >= 2, `前提：完整的 N8 ≥2 段（${list.length}）`);
@@ -81,9 +81,8 @@ export const UPSHOT_RULES = [
       const rate = i => Math.abs(turn(around(t[i]), around(t[i + 10]))), mid = t.length >> 1, end = t.length - 12;
       assert.ok(rate(0) < rate(mid) * 0.5 && rate(end) < rate(mid) * 0.5, `緩起緩停 ${rate(0).toFixed(2)} ${rate(mid).toFixed(2)} ${rate(end).toFixed(2)}`);
     }
-    const still = field(mod, { reduced: true }), quiet = takes(still).filter(t => t.length > 10);
-    assert.ok(quiet.length >= 1, '前提：減少動態也排得到（靜止的仰角鏡）');
-    for (const all of quiet) { const t = all.filter(f => Math.hypot(f.hero[0] - all[0].hero[0], f.hero[1] - all[0].hero[1]) < 0.01); assert.ok(Math.abs(turn(around(t[0]), around(t[t.length - 1]))) < 3, '減少動態時不環繞'); } // 他開始走向下一隻之後，鏡頭跟在後面追，方位會變：只量他站著的那幾秒
+    const quiet = takes(stand(240000, true)).filter(t => t.length * 16 >= 5900); assert.ok(quiet.length >= 1, '前提：減少動態也排得到（靜止的仰角鏡）');
+    for (const t of quiet) assert.ok(Math.abs(turn(around(t[0]), around(t[t.length - 1]))) < 3, '減少動態時不環繞'); // 主角站著打才量得準：走路時鏡頭跟在後面追，方位本來就會變
   }],
   ['被擋不排：主角頭頂有地物（看不到天）、視線被地物擋、四周不可站（眼睛會在岩石裡）都不排；被擋的那幾段之外照排', mod => {
     const roof = field(mod, { tops: () => 9 }); assert.equal(share(roof), 0, '頭頂有樹冠／屋簷');

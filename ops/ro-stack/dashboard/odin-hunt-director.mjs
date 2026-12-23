@@ -712,8 +712,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
         if (dep) return this.frame(tick);
         const hid = !take?.pov && blocked();
         // 主格被擋（持續 400 ms，同其他鏡頭換機的門檻：遮擋查詢偶發一幀不算）、轉向：合回單格（§5.6.5 規則 8）。出事、手指、換圖：別的鏡頭接手時 start() 立刻收掉（規則 9）
-        if (comic) comic.hidSince = hid ? comic.hidSince ?? tick : null;
-        if (comic && ((comic.hidSince !== null && tick - comic.hidSince >= 400) || (badSince !== null && tick - badSince >= 400) || comic.land !== aspect() > 1.2)) comic.seq.end(tick); // 主角走開、主格的構圖不成立了也合回
+        if (comic && ((badSince !== null && tick - badSince >= 400) || comic.land !== aspect() > 1.2)) comic.seq.end(tick); // badSince：看不到主角（被擋也算）、他走開、主格的構圖不成立了
         if (!comic && comicDue(tick)) startComic(tick);
         if (comic) panelsOut = comicFrame(tick);
         // lost：寫出去的畫面裡真的看不到主角（被擋、出框、被怪蓋住）——滑不過去就得切，已經在滑了還是看不到也切；只是這一鏡的構圖不成立了（換了目標、他走遠）就重新找一條滑過去的路，找不到先留著
