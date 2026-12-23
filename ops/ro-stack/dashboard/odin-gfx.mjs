@@ -492,7 +492,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   };
   let sunL = null; // 這一刻太陽（夜裡＝月亮，同一個方向反過來）的方向：新影子、邊緣光用
   const tintD = c => c.map(x => x - 1);
-  function step(modelView, projection, L, fog) {
+  function step(modelView, projection, L, fog, opaque) {
     const t = now(), m = gfxMode(enabled()), on = m !== 'off';
     if (m !== mode) { mode = m; if (m === 'save') level = LEVEL.LEGACY_SHADOW; else if (m === 'std') level = startLevel(); } // 切設定立即生效
     frame++; post.register();
@@ -518,13 +518,13 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     Entity.prototype.hideShadow = state.newShadow ? !(feet > 0) : shadowWas; // 原廠開關（Entity.js:654 預設 false）
     const prev = glState.program, grade = state.grade ? GFX.grade : 0;
     if (programs.ground) {
-      const p = Ground.g8lUse?.(airOn && !deep) ?? programs.ground, fresh = due(p), fall = rain.amount(); gl.useProgram(p); lightUniforms(p, fresh); pointUniforms(p);
+      const p = Ground.g8lUse?.(opaque && !deep) ?? programs.ground, fresh = due(p), fall = rain.amount(); gl.useProgram(p); lightUniforms(p, fresh); pointUniforms(p);
       if (fresh) { put(p, 'uG211Grade', gl.uniform1f, grade); put(p, 'uG211Wet', gl.uniform1f, sky ? env.weather.wet : 0); put(p, 'uG211Gray', gl.uniform1f, slow.gray); gl.uniform4fv(uni(p, 'uG211Blank'), voids); } // R10：雨夜地面一樣濕（不再夜裡打折）
       put(p, 'uG211Air', gl.uniform1f, airOn ? 1 : 0); put(p, 'uG211Deep', gl.uniform1f, deep);
       put(p, 'uG211Pud', gl.uniform4f, slow.puddle, fall, fall > 0.01 ? (t / 1000) % 3600 : 0, 0); // 秒只給雨滴的圈用（odin-gfx-glsl g211PudShade：雨量 0.01 以下不畫圈）
       const m = modelView, eye = i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]); put(p, 'uG211Eye', gl.uniform3f, eye(0), eye(1), eye(2)); // 雨 R4 水窪 Fresnel：modelView 反推眼睛位置
     }
-    for (const p of [programs.models, airOn && programs.models?.g8lPlain]) if (p) { // 沉浸時沒洞的房子用不會丟點的那一份，參數兩份都要給
+    for (const p of [programs.models, opaque && programs.models?.g8lPlain]) if (p) { // 沒洞的房子先畫時用不會丟點的那一份，參數兩份都要給
       const dir = sky ? env.weather.windDir : [1, 0]; gl.useProgram(p); pointUniforms(p);
       put(p, 'uG211Cloud', gl.uniform4f, state.cloud ? cloudAmount : 0, GFX.cloudScale, cloudOffset[0], cloudOffset[1]);
       if (due(p)) {
@@ -582,10 +582,10 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   const render = Ground.render;
   let viewNow = null, projNow = null;
   Ground.render = function (g, modelView, projection, normalMat, fog, mapLight) {
-    const L = mapLight.direction; // MapRenderer.js:489-503（指向太陽，上方是 -y）
-    step(modelView, projection, L, fog); viewNow = modelView; projNow = projection;
+    const L = mapLight.direction, opaque = airOn || Ground.g8lClear?.(g, modelView, projection) === true; // opaque：地面不用混色（odin-map-chunks.mjs groundPass）； MapRenderer.js:489-503（指向太陽，上方是 -y）
+    step(modelView, projection, L, fog, opaque); viewNow = modelView; projNow = projection;
     if (programs.ground) bindLight();
-    const draw = () => render.apply(this, arguments), r = programs.ground ? groundPass(g, airOn, draw, { Ground, Models }, arguments) : draw(); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
+    const draw = () => render.apply(this, arguments), r = programs.ground ? groundPass(g, opaque, draw, { Ground, Models }, arguments) : draw(); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
     drawShadows(modelView, projection, sunL ?? L); // R6：影子跟著這一刻的太陽（方向、長度）
     return r;
   };

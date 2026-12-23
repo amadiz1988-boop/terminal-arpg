@@ -1,7 +1,7 @@
 // G8L-211 FPS-8：地圖切塊（odin-map-chunks.mjs）與貼圖疊（odin-map-stacks.mjs）的規則，不開瀏覽器。
 // 一條規則一個檢查，標準答案都在這裡自己算（頂點自己乘矩陣、著色器的式子從原文抄出來跑），不用被測檔的算式：
 //   切：展開回來＝原本的編號、外框包住自己的點（樹擺到最遠、浪最高最低、整段動畫也是）；挑：畫面上可能有的三角形一個都不能少、先後不變、而且真的只送該送的；
-//   鏡頭動：不用每格重挑、停下來換回貼緊的；主畫面＋小窗、主畫面＋漫畫四個小格都不互相擠掉；遮擋詢問：著色器會算數的點都送到；沒洞的排前面（FPS-9）：分得乾淨、各自的先後不變、不要求的視角照原本；不會丟點的那一份（C8）：只拿掉丟點那幾句；疊：透明度與第幾張一點誤差都沒有、連著的併一筆、放掉的都還。
+//   鏡頭動：不用每格重挑、停下來換回貼緊的；主畫面＋小窗、主畫面＋漫畫四個小格都不互相擠掉；遮擋詢問：著色器會算數的點都送到；沒洞的排前面（FPS-9）：分得乾淨、各自的先後不變、不要求的視角照原本；不會丟點的那一份（C8）：只拿掉丟點那幾句；俯視也不混色：記成不透明的真的不透明；疊：透明度與第幾張一點誤差都沒有、連著的併一筆、放掉的都還。
 // 變異：每個判斷各改壞一次都要紅（「故意少畫一塊」在裡面）。畫出來的逐點對照在 test-g211-map-chunks-browser.mjs；真客戶端地圖的對照見 g211-fps-chunks/REPORT.md。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -271,7 +271,19 @@ function plainRules(m) {
   assert.equal(m.plainTwin(gl, main(), () => good).g8lPlain, good); assert.equal(m.plainTwin(gl, main(), () => off).g8lPlain, undefined, '屬性位置不一樣的不用'); assert.deepEqual(gone, [off], '不用的刪掉'); assert.equal(m.plainTwin(gl, main(), () => { throw new Error('編不過'); }).g8lPlain, undefined, '編不出來就照舊');
 }
 
-const RULES = { 不會丟點的那一份: plainRules, 夜燈照不照得到: ballRules, 沒洞的排前面: frontRules, 切塊表: cutRules, 樹擺動的餘量: swayRules, 每個鏡頭不漏不亂不多: pickRules, 鏡頭會動: moveRules, 遮擋詢問: nearRules, 會動的模型: animRules, 貼圖疊: stackRules };
+// ---- 11. 俯視也不混色：背景記的「這一段完全不透明」要和真的取樣一樣（格色圖線性內插，每片地撒點自己算），鏡頭裡挑中的全都是才算
+function clearRules(m) {
+  const w = W / 2, h = H / 2, r = rng(77), color = new Uint8Array(w * h * 4).fill(255); for (let k = 0; k < 40; k++) color[Math.floor(r() * w * h) * 4 + 3] = k % 2 ? 0 : 254; for (let x = 0; x < w; x++) color[(x + (h - 1) * w) * 4 + 3] = 0; color[3] = 0; // 散在各處的洞、差一階的、最下面一整排、左上角那格（牆的座標是 0, 0，不能去看它）
+  const mesh = clientCut(ground()), n = mesh.length / 12; for (let v = 0; v < n; v += 6) if (mesh[v * 12 + 1] !== mesh[(v + 4) * 12 + 1] && v % 5 === 0) for (let k = v; k < v + 6; k++) mesh[k * 12 + 10] = mesh[k * 12 + 11] = 0; // 有幾面當成牆：沒有格色
+  const d = { mesh, index: Uint32Array.from({ length: n }, (_, i) => i), tileColor: color, width: w, height: h }; m.cutPosted({ type: 'MAP_GROUND', data: d }); const { runs, clear } = d.chunks; assert.equal(clear.length, runs.length / 2 - 1);
+  const alpha = (x, y) => color[(Math.min(w - 1, Math.max(0, x)) + Math.min(h - 1, Math.max(0, y)) * w) * 4 + 3], tap = (u, v) => { const x = u * w - 0.5, y = v * h - 0.5, i = Math.floor(x + 1e-4), j = Math.floor(y + 1e-4), a = Math.max(0, x - i), b = Math.max(0, y - j); return [[0, 0, (1 - a) * (1 - b)], [1, 0, a * (1 - b)], [0, 1, (1 - a) * b], [1, 1, a * b]].reduce((s, [p, q, k]) => s + (k > 1e-3 ? alpha(i + p, j + q) * k : 255 * k), 0); };
+  let good = 0, bad = 0; for (let k = 0; k < clear.length; k++) { let low = 255, near = false; for (let v = runs[k * 2]; v < runs[k * 2 + 2]; v += 3) { const c = [0, 1, 2].map(i => [mesh[(v + i) * 12 + 10], mesh[(v + i) * 12 + 11]]); if (c.every(p => p[0] === 0 && p[1] === 0)) continue; for (const [u, q] of c) for (let e = 0; e < 25; e++) if (alpha(Math.round(u * w - 0.5) + e % 5 - 2, Math.round(q * h - 0.5) + Math.floor(e / 5) - 2) !== 255) near = true; for (let t = 0; t < 24; t++) { let a = r(), b = r(); if (a + b > 1) { a = 1 - a; b = 1 - b; } if (t < 3) { a = Number(t === 1); b = Number(t === 2); } low = Math.min(low, tap(c[0][0] + a * (c[1][0] - c[0][0]) + b * (c[2][0] - c[0][0]), c[0][1] + a * (c[1][1] - c[0][1]) + b * (c[2][1] - c[0][1]))); } } if (low < 254.99) bad++; assert.ok(low > 254.99 || !clear[k], `第 ${k} 段：有半透明的地方（${low.toFixed(2)}）卻記成不透明`); assert.ok(clear[k] || near, `第 ${k} 段：附近兩格都不透明，要記成不透明`); if (clear[k]) good++; }
+  assert.ok(bad > 10 && good > clear.length * 0.4 && good <= clear.length - bad, `樣本：${clear.length} 段裡 ${good} 段記成不透明、${bad} 段真的有半透明`);
+  const C = m.createChunks(d.chunks), gl = fakeGl(); let yes = 0, no = 0; for (const c of CAMS) { const s = C.pick(gl, c.view, c.proj), want = [...s.ids].every(i => clear[i] === 1); assert.equal(s.clear, want, '挑中的全都不透明才算'); if (s.ids.length) want ? yes++ : no++; } assert.ok(no > 5, `鏡頭：全不透明 ${yes}、有半透明 ${no}`);
+  const all = m.createChunks({ ...d.chunks, clear: new Uint8Array(clear.length).fill(1) }); assert.equal(all.pick(gl, CAMS[0].view, CAMS[0].proj).clear, true); assert.equal(m.createChunks({ ...d.chunks, clear: undefined }).pick(gl, CAMS[0].view, CAMS[0].proj).clear, false, '沒有這張表就照原廠');
+}
+
+const RULES = { 俯視也不混色: clearRules, 不會丟點的那一份: plainRules, 夜燈照不照得到: ballRules, 沒洞的排前面: frontRules, 切塊表: cutRules, 樹擺動的餘量: swayRules, 每個鏡頭不漏不亂不多: pickRules, 鏡頭會動: moveRules, 遮擋詢問: nearRules, 會動的模型: animRules, 貼圖疊: stackRules };
 for (const [name, rule] of Object.entries(RULES)) test(`FPS-8 ${name}`, { timeout: 60_000 }, async () => { await rule(await load()); });
 
 // 每個判斷改壞一次：[說明, 哪個檔, 原文, 換成, 該由哪條抓到]
@@ -375,6 +387,7 @@ const MUTANTS = [
   ['每格都重搬', 'stacks', 'plan ??= arrange(objects);', 'plan = arrange(objects);', '貼圖疊'],
   ['疊沒還', 'stacks', 'for (const t of [...stacks, map]) gl.deleteTexture(t);', '', '貼圖疊'],
   ['畫框沒還', 'stacks', 'if (frame) gl.deleteFramebuffer(frame);', '', '貼圖疊'],
+  ['格色只看自己那格', 'chunks', 'k < 16; k++) if (!solid(x - 1 + k % 4, y - 1 + (k >> 2)))', 'k < 1; k++) if (!solid(x, y))', '俯視也不混色'], ['格色少看右下', 'chunks', 'solid(x - 1 + k % 4, y - 1 + (k >> 2))', 'solid(x - 3 + k % 4, y - 3 + (k >> 2))', '俯視也不混色'], ['差一階也當不透明', 'chunks', '* width) * 4 + 3] === 255;', '* width) * 4 + 3] > 200;', '俯視也不混色'], ['有一段不透明就算', 'chunks', 's.ids.every(r => clear[r] === 1)', 's.ids.some(r => clear[r] === 1)', '俯視也不混色'], ['一段只看第一片', 'chunks', 'v < runs[r * 2 + 2]; v += 6) {\n      let u', 'v < runs[r * 2] + 6; v += 6) {\n      let u', '俯視也不混色'], ['牆也看格色', 'chunks', 'if (u + w > 0) for (let x', 'for (let x', '俯視也不混色'],
   ['丟點的沒拿乾淨也用', 'chunks', 'return /\\bdiscard\\s*;/.test(out) ? null : out;', 'return out;', '不會丟點的那一份'], ['只認得一種寫法', 'chunks', '\\s*(?:\\{\\s*discard;\\s*\\}|discard;)/g', '\\s*discard;/g', '不會丟點的那一份'], ['連後面那句一起拿掉', 'chunks', '|discard;)/g', '|discard;[^;]*;)/g', '不會丟點的那一份'],
   ['屬性位置不一樣也用', 'chunks', 'if (Object.entries(main.attribute).every(([name, at]) => p.attribute[name] === at)) main.g8lPlain = p; else gl.deleteProgram(p);', 'main.g8lPlain = p;', '不會丟點的那一份'], ['不用的沒刪', 'chunks', ' else gl.deleteProgram(p);', '', '不會丟點的那一份'], ['另一份沒說貼圖疊在哪', 'stacks', 'for (const p of [program, program.g8lPlain]) if (p)', 'for (const p of [program]) if (p)', '貼圖疊'],
   ['沒換過的著色器也疊', 'stacks', "if (!at.uG8lTable || !at['uG8lStack[0]'] || !(count > 0)) return null;", '', '貼圖疊'],

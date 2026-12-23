@@ -44,6 +44,17 @@ export function cutMap(pos, stride, index, ends, face, size) {
   if (rel) for (let r = 0; r + 2 < runs.length; r += 2) for (let j = runs[r]; j < runs[r + 2]; j++) rel[j] = index[j] - runs[r + 1];
   return { rel, runs: Uint32Array.from(runs), box: Float32Array.from(box), ends: Uint32Array.from(last) };
 }
+// 地面的每一段是不是整段不透明（俯視也能不混色，見 groundPass）：格色取樣會摸到自己和右邊、下面那一格（Loaders/Ground.js:483-544），多看一圈，透明度都要是 255；牆沒有格色（座標 0, 0），一定不透明
+export function clearRuns({ mesh, tileColor, width, height }, runs) {
+  const solid = (x, y) => tileColor[(Math.min(width - 1, Math.max(0, x)) + Math.min(height - 1, Math.max(0, y)) * width) * 4 + 3] === 255;
+  return Uint8Array.from({ length: runs.length / 2 - 1 }, (_, r) => {
+    for (let v = runs[r * 2]; v < runs[r * 2 + 2]; v += 6) {
+      let u = Infinity, w = Infinity; for (let k = v * 12; k < v * 12 + 72; k += 12) { u = Math.min(u, mesh[k + 10]); w = Math.min(w, mesh[k + 11]); }
+      if (u + w > 0) for (let x = Math.round(u * width - 0.5), y = Math.round(w * height - 0.5), k = 0; k < 16; k++) if (!solid(x - 1 + k % 4, y - 1 + (k >> 2))) return 0;
+    }
+    return 1;
+  });
+}
 // 樹最多擺多遠（格）：h＝離地幾格。同 odin-gfx-glsl.mjs MODEL_VS g211Sway 的 bend × sway 上限
 export const swayMost = h => ((h * h) / (h + 6)) * 0.05 * CHUNK.wind * (0.55 + 0.45 + 0.18);
 // 地面最低處（每 8 格一塊，y 往下為正）：頂點離地多高＝這個減掉頂點的 y，只會高估
@@ -71,7 +82,7 @@ export function cutPosted(msg) {
   if (msg?.type === 'MAP_ALTITUDE') low = lowestGround(d);
   else if (msg?.type === 'MAP_WORLD') wave = Math.abs(d.water?.waveHeight || 0);
   else if (msg?.type === 'MAP_GROUND') {
-    if (d.index?.length) { d.chunks = cutMap(d.mesh, 12, d.index, [d.index.length], 6, CHUNK.ground); d.index = null; }
+    if (d.index?.length) { d.chunks = cutMap(d.mesh, 12, d.index, [d.index.length], 6, CHUNK.ground); if (d.tileColor) d.chunks.clear = clearRuns(d, d.chunks.runs); d.index = null; }
     if (d.waterVertCount) { d.waterChunks = cutMap(d.waterMesh, 5, null, [d.waterVertCount], 6, CHUNK.ground); const { box } = d.waterChunks; for (let o = 0; o < box.length; o += 6) { box[o + 1] -= wave; box[o + 4] += wave; } } // 浪：Water.vs 上下最多一個浪高
   } else if (msg?.type === 'MAP_MODELS' && d.index?.length) { d.chunks = cutMap(d.buffer, 9, d.index, d.infos.map(i => i.vertOffset + i.vertCount), 3, CHUNK.model); swayBoxes(d.chunks.box, low); codeTexture(d.vertices, d.infos); d.index = null; }
 }
@@ -133,15 +144,17 @@ export function groundOpaque(gl, draw, Models, args) {
   const first = Models?.g8lSolids?.(...args) === true; if (first) gl.depthFunc(gl.LESS);
   gl.disable(gl.BLEND); const r = draw(); gl.enable(gl.BLEND); if (first) gl.depthFunc(gl.LEQUAL); return r;
 }
-// 一格的地面（odin-gfx.mjs 每格叫）：沉浸（opaque）照上面；還沒抬過頭的時候，先用同一套狀態在畫面外畫一次——手機的繪圖管線連「混不混色」、哪一份程式一起編，留到第一次抬頭才編會頓一下（同 odin-sky.mjs warm）。
-// 模型貼圖都到了、鏡頭裡有模型才做（Models.g8lCold），每張圖一次；視埠放在畫面外，一個點都不會動到
+// 一格的地面（odin-gfx.mjs 每格叫）。opaque：沉浸，或俯視但鏡頭裡的地面全都不透明（Ground.g8lClear；主要地圖九成以上的地方都是，只有地圖最外圈不是）→ 照上面那套；其他照原廠混色。
+// 沒用到的那一套先在畫面外畫一次：手機的繪圖管線連「混不混色」、哪一份程式一起編，留到第一次抬頭、第一次走到地圖邊才編會頓一下（同 odin-sky.mjs warm）。視埠放在畫面外，一個點都不會動到。
+// 沉浸那套要等模型貼圖都到了、鏡頭裡有模型（Models.g8lCold），每張圖一次；混色那套只有地面，程式整個遊戲只編一次，暖一次就好（mixed）
+let mixed = false; const aside = (gl, paint) => { const view = gl.getParameter(gl.VIEWPORT); gl.viewport(-2, -2, 1, 1); paint(); gl.viewport(...view); };
 export function groundPass(gl, opaque, draw, { Ground, Models }, args) {
-  if (opaque) return groundOpaque(gl, draw, Models, args);
-  const r = draw(); if (!Models?.g8lCold?.(...args)) return r;
-  const view = gl.getParameter(gl.VIEWPORT); gl.viewport(-2, -2, 1, 1); Models.g8lSolids(...args, true);
-  Ground.g8lUse?.(true); gl.disable(gl.BLEND); draw(); gl.enable(gl.BLEND); Ground.g8lUse?.(false); gl.viewport(...view); return r;
+  const r = opaque ? groundOpaque(gl, draw, Models, args) : draw();
+  if (opaque && !mixed) aside(gl, () => { Ground.g8lUse?.(false); draw(); });
+  else if (!opaque && Models?.g8lCold?.(...args)) aside(gl, () => { Models.g8lSolids(...args, true); Ground.g8lUse?.(true); gl.disable(gl.BLEND); draw(); gl.enable(gl.BLEND); Ground.g8lUse?.(false); });
+  mixed = true; return r;
 }
-// C8（12/24）：同一支程式另外編一份「不會丟點」的，沉浸時畫沒洞的房子與地面用。iPhone 的顯示晶片會先挑出最前面的點才上色，但著色器裡只要有 discard 就不行
+// C8（12/24）：同一支程式另外編一份「不會丟點」的，畫沒洞的房子與地面用。iPhone 的顯示晶片會先挑出最前面的點才上色，但著色器裡只要有 discard 就不行
 // （Apple WWDC20 10632「feedback fragments」：先畫不透明的、再畫會丟點的），一排排的房子每一層都算。貼圖完全沒洞、沒有要淡化、不在洞穴俯瞰的時候，那幾句 discard 本來就不會成立，拿掉畫面一樣。
 export function opaqueOnly(fs) { // 有一句拿不掉就回 null：不做這一份，照舊
   const out = fs.replace(/if \((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*(?:\{\s*discard;\s*\}|discard;)/g, ''); return /\bdiscard\s*;/.test(out) ? null : out;
@@ -168,14 +181,14 @@ function holds(w) {
 // cut＝切好的 { rel, runs, box, ends }；沒有就回 null，呼叫端照舊整張送
 export function createChunks(cut) {
   if (!cut?.box?.length) return null;
-  const { rel, runs, box, ends } = cut, count = box.length / 6;
-  const slot = () => ({ buffer: null, side: new Float64Array(16).fill(NaN), used: -Infinity, made: 0, lens: NaN, loose: false, split: false, ids: null, batches: [], ahead: 0 }); // used、made：最近一次用、挑是第幾次；lens：哪個鏡片（投影的長寬與中心）；ids：挑中哪幾段；batches：[第幾張貼圖, 從第幾個編號起, 幾個]；split：沒洞的排前面，前 ahead 批就是
+  const { rel, runs, box, ends, clear } = cut, count = box.length / 6;
+  const slot = () => ({ buffer: null, side: new Float64Array(16).fill(NaN), used: -Infinity, made: 0, lens: NaN, loose: false, split: false, ids: null, batches: [], ahead: 0, clear: false }); // used、made：最近一次用、挑是第幾次；lens：哪個鏡片（投影的長寬與中心）；ids：挑中哪幾段；batches：[第幾張貼圖, 從第幾個編號起, 幾個]；split：沒洞的排前面，前 ahead 批就是
   let front = null; // 每張貼圖是不是完全沒洞（rank）
   const views = Array.from({ length: CHUNK.eyes }, slot), sight = slot(), sun = slot(); let clock = 0, made = -Infinity; // views：每個鏡頭一份（主畫面、小窗、漫畫的小格），用到才開緩衝；sight：遮擋詢問；sun：正交投影（畫影子圖）；made：最近一次重挑（哪個鏡頭都算）
   function fill(gl, s, n) { // 把挑中的 n 段照原本的順序接起來送上去；和上次挑中的一樣就不用再送
     let same = s.ids?.length === n; for (let i = 0; same && i < n; i++) same = s.ids[i] === seen[i];
     if (same) return;
-    s.ids = seen.slice(0, n); s.batches.length = s.ahead = 0;
+    s.ids = seen.slice(0, n); s.batches.length = s.ahead = 0; s.clear = Boolean(clear) && s.ids.every(r => clear[r] === 1); // clear：這個鏡頭裡的地面全都不透明
     let total = 0, at = 0;
     for (let i = 0; i < n; i++) total += runs[seen[i] * 2 + 2] - runs[seen[i] * 2];
     if (!total) return;
