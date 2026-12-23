@@ -13,7 +13,7 @@ after(async () => { await browser?.close(); });
 
 // 先打一小波：著色器、共用貼圖這些只建一次的先建好，再放掉快取（原廠檔案快取 30 秒、特效類別 10 秒），這時候才是「起點」
 const battle = async ([seconds, waves]) => {
-  const { run, away, swarm, look } = window.__page.do, rest = async () => { swarm(0); await run(5000, 30); await away(45000); }; // 先演完，再等原廠的檔案快取清掉（MemoryManager.js：每 10 秒看一次、30 秒沒用到的）
+  const { run, away, swarm, look } = window.__page.do, rest = async () => { swarm(0); await run(5000); await away(45000); }; // 先演完，再等原廠的檔案快取清掉（MemoryManager.js：每 10 秒看一次、30 秒沒用到的）
   swarm(30); await run(3000); await rest();
   const start = await look(); swarm(30); await run(12000); const early = await look(8000); await run(seconds * 1000 - 28000); const busy = await look(8000); swarm(0); // 12 秒暖好；招式、倒下、補怪 8 秒輪一圈，比整圈才公平
   const back = []; for (let s = 1; s <= 10; s++) back.push(await look());
@@ -39,7 +39,7 @@ function judge({ start, early, busy, back, wave, errors }) {
   for (const k of ['effects', 'numbers', 'counted', 'events']) assert.equal(start.live[k], 0, `起點就要乾淨：${k} ${start.live[k]}`);
   assert.ok(busy.work.draws > start.work.draws * 3 && busy.live.actors > 20 && busy.live.textures > start.live.textures, `有在忙：${JSON.stringify(busy)}`);
   for (const k of ['calls', 'draws', 'uploads']) assert.ok(busy.work[k] <= early.work[k] * 1.1, `越打越多：每格 ${k} ${early.work[k]} → ${busy.work[k]}`);
-  assert.equal(start.level, 1, '技能光開著'); assert.equal(busy.level, 1);
+  for (const x of [start, busy]) assert.deepEqual([x.level, x.cap], [1, 0], '技能光開著、平衡器沒有收東西');
   const at = back.findIndex(b => Object.keys(start.work).every(k => near(b.work[k], start.work[k])) && ['effects', 'numbers', 'counted', 'events', 'actors'].every(k => b.live[k] <= start.live[k]));
   assert.ok(at >= 0, `10 秒內沒有回到開始時的水準：開始 ${JSON.stringify([start.work, start.live])} 第 10 秒 ${JSON.stringify([back[9].work, back[9].live])}`);
   for (const b of back.slice(at)) for (const k of Object.keys(start.work)) assert.ok(near(b.work[k], start.work[k]), `回來之後又變多：${k} ${b.work[k]}`);
@@ -62,21 +62,21 @@ const strike = async () => { const { run, swarm, look, freeze } = window.__page.
 function judgeStrike({ start, cuts, errors }) {
   sameSky(start, cuts.flatMap(c => [c.after, c.later]));
   for (const [i, { after, later }] of cuts.entries()) {
-    assert.deepEqual([after.level, after.cap], [1, 0], `第 ${i + 1} 刀：定格那段被當成卡，畫面增強 ${after.level}、怪群上限 ${after.cap}`); assert.ok(after.live.actors > 20, '30 隻正在倒下');
+    assert.deepEqual([after.level, after.cap], [1, 0], `第 ${i + 1} 刀：定格那段被當成卡，畫面增強 ${after.level}、平衡器 ${after.cap}`); assert.ok(after.live.actors > 20, '30 隻正在倒下');
     for (const k of ['effects', 'numbers', 'counted', 'events', 'actors']) assert.ok(later.live[k] <= start.live[k], `第 ${i + 1} 刀之後 10 秒 ${k}：${start.live[k]} → ${later.live[k]}`); for (const k of Object.keys(start.work)) assert.ok(near(later.work[k], start.work[k]), `第 ${i + 1} 刀之後 10 秒每格 ${k}：${start.work[k]} → ${later.work[k]}`);
   }
   assert.deepEqual(errors, []);
 }
 test('斷界定格 7 秒、30 隻同一刻倒下，連續三刀：不降級，10 秒內回到開始時', { timeout: 600000 }, async () => { judgeStrike(await scene({ play: strike })); });
 test('改壞也抓得到：定格那段當成卡（場景沒畫沒有告訴降級器）', { timeout: 600000 }, async () => {
-  const seen = await scene({ play: strike, mutate: { 'odin-rbl-stage.mjs': ['if (drawn === shown) { gfx?.rest(); mobSwarm.rest(); } shown = drawn;', ''] } }); assert.throws(() => judgeStrike(seen), /定格那段被當成卡/);
+  const seen = await scene({ play: strike, mutate: { 'odin-rbl-stage.mjs': ['if (drawn === shown) balance.hold(1, performance.now()); shown = drawn;', ''] } }); assert.throws(() => judgeStrike(seen), /定格那段被當成卡/);
 });
 
 // [改壞什麼, 檔, 原文, 換成, 要抓到什麼]：每一種「放大」或「不還」都要被同一套判定抓到，而且是抓到那一樣
 const MUTANTS = [
   ['晚一步放的特效從來沒放（技能光）', 'odin-gfx.mjs', 'for (const [f, self, args] of late.splice(0)) f.apply(self, args); }', '}', /textures|effects/],
   ['演完的傷害數字沒刪貼圖', 'vendor/rbl/Renderer/Effects/Damage.js', 'if (damage.isDisposable) {\n\t\t\t\t\tgl.deleteTexture(damage.texture);\n\t\t\t\t}', '', /textures/],
-  ['怪群特效名額沒還', 'odin-mob-swarm.mjs', 'if (mine === gen) effects--;', '', /counted/],
+  ['怪群特效名額沒還', 'odin-mob-swarm.mjs', 'if (mine === gen) { effects--; if (byHero) own--; }', '', /counted/],
   ['每加一個特效就多掛一個監聽', 'odin-gfx.mjs', '    return fxAdd.apply(this, arguments); // oxlint-disable-line', '    window.addEventListener("resize", () => effect); return fxAdd.apply(this, arguments); // oxlint-disable-line', /listeners/],
   ['補畫的清單沒清乾淨（每格多重畫兩個以前的）', 'odin-gfx.mjs', 'let r, drawn, after; calls = [];', 'let r, drawn, after; calls = (globalThis.__keep ??= []); calls.length = Math.min(calls.length, frames * 2);', /越打越多/],
 ];

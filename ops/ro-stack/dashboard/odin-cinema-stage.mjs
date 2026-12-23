@@ -32,7 +32,8 @@ export const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-mot
 // director(): the stage's odin-immersive director. lens(fov): the stage's projection at that vFov.
 // Returns the director's 包 1 lookups (spread into createImmersive), frame(tick) after each director frame, set(on), diagnostics().
 // film: false（狩獵沉浸正式版，odin-hunt-stage.mjs）：不建舊版的漫畫疊層（odin-film.mjs 封存不呼叫），只用這裡的共用底層：天空、傷害數字縮放、景深、鏡片。
-export function installCinema({ director, lens, film: filmed = true }) {
+// amount(項目)：畫質平衡器（odin-balance.mjs）。layered()：景深前面有沒有別層後製（odin-dof.mjs）。
+export function installCinema({ director, lens, film: filmed = true, amount = () => 1, layered = () => false }) {
   // A monster's class (Entity.job), the hero's HP (EntityLife: life.hp / life.hp_max, Entity.js:433-436), the density a player may store
   // ('odin.immersive.density' low | mid | high), Legacy's own hideEntity for a still (EntityRender.js:336), and the overlay.
   const hooks = {
@@ -109,7 +110,7 @@ export function installCinema({ director, lens, film: filmed = true }) {
   // 包 1 depth of field (odin-dof.mjs) on Legacy's post-process chain, installed the first time 沉浸模式 is on (Legacy's context exists by then).
   // It stands down whenever a Legacy pass registered before it must be last (VerticalFlip, Blind, performance mode's Upsampling).
   let dof = null, lastFrameTick = 0, probeCard = null, aimed = { strength: 0 };
-  const install = () => { if (!dof && Renderer.gl) dof = installDof({ gl: Renderer.gl, PostProcess, createProgram: createShaderProgram, standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); return Boolean(dof); };
+  const install = () => { if (!dof && Renderer.gl) dof = installDof({ gl: Renderer.gl, PostProcess, layered, amount: () => amount('dof'), createProgram: createShaderProgram, standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); return Boolean(dof); };
   const wantProbe = () => { try { return new URLSearchParams(globalThis.location?.search ?? '').has('odinPerf'); } catch { return false; } };
   function optics(tick) {
     const o = director().optics();
@@ -123,9 +124,7 @@ export function installCinema({ director, lens, film: filmed = true }) {
     if (d.mode && !a && !d.dist) { dof.aim(aimed = { strength: 0 }); return; }
     // tilt: the sharp band through the subjects (both, when there are two); depth: focus racked from a to b.
     // dir（對焦鐵律 12/09，odin-dof #821）：導演逐鏡明寫 'far'（只糊近）或 'near'（只糊遠）；沒寫的（舊版）照 odin-dof 的預設 near。range：從清楚過渡到最糊的距離。
-    // 降級到只剩移軸（odin-dof LEVEL.TILT）時，移軸只糊下緣（近側），只能當遠焦的替身（FOCUS-RULES R7）：明寫近焦的鏡頭改全清楚。
-    // tilt: false（導覽的地面鏡）：不合 R7 單邊下緣糊的三個條件，降級時也改全清楚。
-    aimed = { mode: d.mode, dist: d.dist ?? [0, 0], tilt: d.tilt !== false, strength: (d.dir === 'near' || d.tilt === false) && dof.level() > 1 ? 0 : d.strength, rack: d.rack, dir: d.dir ?? 'near', range: d.range ?? 0.16, focusA: a ?? [0.5, 0.5], focusB: b ?? a ?? [0.5, 0.5],
+    aimed = { mode: d.mode, dist: d.dist ?? [0, 0], tilt: d.tilt !== false, strength: d.strength, rack: d.rack, dir: d.dir ?? 'near', range: d.range ?? 0.16, focusA: a ?? [0.5, 0.5], focusB: b ?? a ?? [0.5, 0.5],
       focusY: !a ? 0.5 : d.mode === 1 ? (a[1] + (b ?? a)[1]) / 2 : a[1] + ((b ?? a)[1] - a[1]) * d.rack, // a depth look stood down to tilt keeps its focus
       band: d.mode === 1 && a && b ? Math.max(0.08, Math.abs(a[1] - b[1]) / 2 + 0.04) : 0.1 };
     dof.aim(aimed);
@@ -137,7 +136,7 @@ export function installCinema({ director, lens, film: filmed = true }) {
     const card = document.createElement('div'), line = (name, part) => `${name}：中位數 ${part.medianMs} ms、超過 25 ms ${(part.slowShare * 100).toFixed(1)}%（${part.frames} 幀）`;
     card.className = 'odin-perf-card';
     Object.assign(card.style, { position: 'absolute', left: '12px', right: '12px', top: '40%', padding: '12px', background: 'rgba(0,0,0,0.78)', color: '#fff', font: '14px/1.6 sans-serif', borderRadius: '10px', zIndex: '5' });
-    card.textContent = `沉浸模式手機量測\n${line('只開移軸', r.tilt)}\n${line('開依深度景深', r.depth)}\n降級等級 ${dof.level()}（點一下關閉）`;
+    card.textContent = `沉浸模式手機量測\n${line('只開移軸', r.tilt)}\n${line('開依深度景深', r.depth)}\n（點一下關閉）`;
     card.style.whiteSpace = 'pre-line';
     card.addEventListener('click', () => card.remove(), { once: true });
     Renderer.canvas.parentNode?.append(card);
@@ -146,7 +145,7 @@ export function installCinema({ director, lens, film: filmed = true }) {
   let pickWas = null;
   return {
     hooks,
-    frame: tick => { if (director().on()) optics(tick); },
+    frame: tick => { if (director().on()) optics(tick); else skyDome.rest(tick); },
     // G8L-211 iphone-hang 17:15（一按沉浸就卡死，按下時同步編譯約 0.2 s）：全螢幕穩定後的閒置時段先裝好景深、編好它的兩支程式，並馬上說「關」
     // （不掛深度貼圖、不建模糊緩衝，odin-dof set(false)）；按下時只剩掛深度。沒先暖過的照舊在按下時裝。
     warm() { if (!dof && install()) dof.set(false); },
