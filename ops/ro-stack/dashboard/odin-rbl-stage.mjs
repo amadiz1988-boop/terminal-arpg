@@ -337,7 +337,8 @@ function boot(aliases) {
   Thread.send('CLIENT_FILES_ALIAS', aliases ?? {});
   Renderer.gl = shellGl(getContext(Renderer.canvas, contextOptions())); countGl(Renderer.gl); // G8L-211 crash-report: live textures / buffers (odin-hunt-diary.mjs), from the context's first object
   if (!Renderer.gl) throw new Error('WebGL is not available');
-  const draw = Renderer._render; Renderer._render = function (...args) { const tick = this.tick, from = performance.now(); try { return draw.apply(this, args); } finally { if (this.tick !== tick) { busy = performance.now() - from; work += (busy - work) * 0.05; } } }; // 沒畫的那幾次（高更新率螢幕照 60 格限速）不算
+  const draw = Renderer._render; // oxlint-disable-line typescript/unbound-method -- 存著原本的，用 .apply(this) 呼叫
+  Renderer._render = function (...args) { const tick = this.tick, from = performance.now(); try { return draw.apply(this, args); } finally { if (this.tick !== tick) { busy = performance.now() - from; work += (busy - work) * 0.05; } } }; // 沒畫的那幾次（高更新率螢幕照 60 格限速）不算
   Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn(), k => balance.amount(k))); glass = installStageGlass(Renderer.gl, () => gfxOn(), () => hunt?.heroUv() ?? heroUv, () => glassOn(), () => glassAway(), () => gfx.lamps(), k => balance.amount(k)); // before the first map: Legacy compiles the ground / model / sprite shaders once; the glass compiles and draws its programs once here (the warm, behind the logo)
   scopeOverlays();
   EntityEngine();
@@ -739,7 +740,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
         rested: () => balance.level <= 1 }); // 現在不吃力：斷界自己降的分級可以回來了。用 ≤1：怪群在的時候手機固定讓在第 1 級，要 12 隻以上才能出招，等 0 就永遠等不到
       return strike;
     },
-    probe(install) { return install({ stage: this, balance, parts: () => ({ gfx, glass, gl: Renderer.gl, renderer: Renderer, settings: GraphicsSettings }), strength: fn => { const was = glassOn; glassOn = fn; return was; }, local: event => feed?.local(event), hero: () => ({ id: Session.AID, x: Session.Entity?.position[0] ?? 0, y: Session.Entity?.position[1] ?? 0 }), counts: () => ({ prog: live.prog, tex: live.tex, bytes: live.texBytes, load: loading() }) }); }, // 手機一鍵實測（odin-fxprobe.mjs；網址帶 ?fxprobe=1，app.js 才載）
+    probe(install) { return install({ stage: this, balance, parts: () => ({ gfx, glass, gl: Renderer.gl, renderer: Renderer, settings: GraphicsSettings, camera: Camera }), strength: fn => { const was = glassOn; glassOn = fn; return was; }, local: event => feed?.local(event), hero: () => ({ id: Session.AID, x: Session.Entity?.position[0] ?? 0, y: Session.Entity?.position[1] ?? 0 }), counts: () => ({ prog: live.prog, tex: live.tex, bytes: live.texBytes, load: loading() }) }); }, // 手機一鍵實測（odin-fxprobe.mjs；網址帶 ?fxprobe=1，app.js 才載）
     // G8L-211 camera drag: a finger at (x, y) turns Legacy's camera as its right-button drag does (Controls/MapControl.js:200-202, Core/Mobile.js:336-351
     // fill Mouse.screen and call Camera.rotate; Camera.js:384 turns 720 deg a screen width, :322-346 a second press within 500 ms back to straight);
     // null lets go (:317-319). The eye has no click-to-walk: while held the floor ray and the hover pick are off (MapRenderer.js:338, :418), and
