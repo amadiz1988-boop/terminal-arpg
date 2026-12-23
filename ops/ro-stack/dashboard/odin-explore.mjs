@@ -37,7 +37,7 @@ const ACTIONS = new Set(['explore_move', 'explore_enter']);
 const DRONE_KEYS = { Space: 1, ShiftLeft: -1, ShiftRight: -1, Escape: 0 }; // 空拍機開著時才吃（PLAN §5.1 鍵盤列）
 const KEYS = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 export const STICKDBG_KEY = 'ghost-island.stickdbg.v1', STICKDBG_PRESSES = 30, STICKDBG_ROWS = 3000; // ?stickdbg=1, see stickTrace
-const HINT_KEY = 'ghost-island.explore-hint.v3'; // v2: the camera drag joined the hint, v3 the pinch: a player who saw the last one reads it once more
+const HINT_KEY = 'ghost-island.explore-hint.v4'; // v2: the camera drag joined the hint, v3 the pinch, v4 the sky (a drag up): a player who saw the last one reads it once more
 
 // A screen offset (y down) as rAthena's direction (path.hpp:16-27: 0 north, 1 north-west ... 6 east, 7 north-east), turned by Legacy's camera.
 // null inside the dead zone. Legacy turns the map vector (x, -y) by -Camera.direction * 45 deg with its gl-matrix 2 mat2.rotate, which turns
@@ -97,7 +97,7 @@ const defaultPost = (charId, body) => requestCommandJson(stateFetch, commandPath
   headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 // The stick stays in the bottom-left corner (12/05 user): only a press inside its ring steers; a thin white ring and knob, no glass, no fill.
-const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is-rest"><div class="odin-explore-knob"></div></div><div class="odin-explore-room" hidden></div><div class="odin-explore-hintrow"><div class="odin-explore-hint" hidden>按住拖動移動・全螢幕拖曳轉視角、兩指縮放・點兩下回正</div><button type="button" class="odin-explore-help" aria-label="飛行教學" title="飛行教學" hidden>?</button></div></div>
+const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is-rest"><div class="odin-explore-knob"></div></div><div class="odin-explore-room" hidden></div><div class="odin-explore-hintrow"><div class="odin-explore-hint" hidden>按住拖動移動・全螢幕拖曳轉視角（往上看天空）、兩指縮放・點兩下回正</div><button type="button" class="odin-explore-help" aria-label="飛行教學" title="飛行教學" hidden>?</button></div></div>
 <button type="button" class="odin-explore-enter" hidden><span class="odin-explore-shadow"></span><span class="odin-explore-slab">
 <span class="odin-explore-edge r"></span><span class="odin-explore-edge b"></span><span class="odin-explore-face"></span>
 <span class="odin-explore-text"><span class="odin-explore-blk"><span class="odin-explore-t1">ENTER · 進入</span><span class="odin-explore-t2"></span></span></span></span></button>`;

@@ -796,6 +796,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-look.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-look-stage.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-gold-link.mjs",
     "kind": "前端需要"
   },
@@ -2940,7 +2948,15 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-glass-splat-body.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-glass-splat-gl.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-glass-splat-mesh.mjs",
     "kind": "前端需要"
   },
   {
