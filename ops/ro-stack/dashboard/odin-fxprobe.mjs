@@ -87,7 +87,7 @@ function muffle(gl, want) {
 }
 
 class Gone extends Error {}
-// 舞台給的（odin-rbl-stage.mjs probe）：stage、balance、parts()＝{ gfx, glass, gl, renderer, settings, camera }、strength(fn)＝換掉玻璃設定並回傳原來那個、local(事件)＝只動畫面的事件、hero()＝{ id, x, y }、counts()＝{ prog, tex, bytes, load }。view：瀏覽器（測試換假的）
+// 舞台給的（odin-rbl-stage.mjs probe）：stage、balance、parts()＝{ gfx, glass, gl, renderer, settings, camera, ask（遮擋詢問，odin-occluder-ask.mjs） }、strength(fn)＝換掉玻璃設定並回傳原來那個、local(事件)＝只動畫面的事件、hero()＝{ id, x, y }、counts()＝{ prog, tex, bytes, load }。view：瀏覽器（測試換假的）
 export function installFxProbe({ stage, balance, parts, strength, local, hero, counts }, view = globalThis) {
   const doc = view.document, bus = new view.MessageChannel(), clock = () => view.performance.now(); let run = null, args = null; const cond = [false, false, false];
   const size = stage.size; stage.size = function (w, h, d, ...rest) { args = [w, h, d, ...rest]; return size.call(this, w, h, run?.dpr ? Math.min(d, run.dpr) : d, ...rest); }; // 眼睛每次給的尺寸照收，只換密度
@@ -130,8 +130,8 @@ export function installFxProbe({ stage, balance, parts, strength, local, hero, c
     balance.pin({ ...x.amt }); Object.assign(run.want, { skip: x.skip ?? null, flat: x.flat === true }); run.off = x.glass === 'off'; run.parts.settings.occluderFade = x.ask === false ? 'off' : run.fade;
     const dpr = x.dots && args ? Math.sqrt(x.dots / (args[0] * args[1])) : x.dpr ?? null; if (run.dpr !== dpr) { run.dpr = dpr; if (args) stage.size(...args); }
   }
-  async function shoot(x) { // 換上、等它穩、連畫。次數照上一次全開的快慢給（偶數：技能光隔一格才更新），一次不超過半秒
-    set(x); await rest(PROBE.restMs); if (x.id !== 'empty') local({ e: 'fx', id: hero().id, ef: PROBE.fx }); await beat(); const [least, most] = PROBE.draws, n = Math.min(most, Math.max(least, 2 * Math.round(PROBE.burstMs / (run.pace ?? 999) / 2))), r = burst(n); if (x === FULL) run.pace = r.ms; return { id: x.id, ...r };
+  async function shoot(x) { // 換上、等它穩、連畫。遮擋的答案先凍住：問的那一格要把房子樹木多畫一遍，問到沒問到差一百多筆，會算到別項頭上（使用者 12/23：只關玻璃卻少 105 筆）。次數照上一次全開的快慢給（偶數：技能光隔一格才更新），一次不超過半秒
+    run.parts.ask?.hold(true); set(x); await rest(PROBE.restMs); if (x.id !== 'empty') local({ e: 'fx', id: hero().id, ef: PROBE.fx }); await beat(); const [least, most] = PROBE.draws, n = Math.min(most, Math.max(least, 2 * Math.round(PROBE.burstMs / (run.pace ?? 999) / 2))), r = burst(n); run.parts.ask?.hold(false); if (x === FULL) run.pace = r.ms; return { id: x.id, ...r };
   }
   function hold(on) { // 鏡頭釘住：原廠每格更新完，換回釘住那一刻的樣子（包括空拍、抬頭、鏡頭寬窄寫的）
     const C = run.parts.camera; if (run.camera) { C.update = run.camera; run.camera = null; } if (!on) return;
@@ -177,7 +177,7 @@ export function installFxProbe({ stage, balance, parts, strength, local, hero, c
     },
   };
   function undo() { // 全部還原
-    const r = run; hold(false); herd(0); run = null; r.unmuffle(); r.parts.settings.occluderFade = r.fade; r.parts.renderer.frameLimit = r.limit; if (r.css) doc.adoptedStyleSheets = r.css; r.parts.gfx.forceTime(null); r.parts.gfx.forceWeather(null); r.parts.glass.force(); strength(r.was); if (args) stage.size(...args);
+    const r = run; hold(false); herd(0); run = null; r.parts.ask?.hold(false); r.unmuffle(); r.parts.settings.occluderFade = r.fade; r.parts.renderer.frameLimit = r.limit; if (r.css) doc.adoptedStyleSheets = r.css; r.parts.gfx.forceTime(null); r.parts.gfx.forceWeather(null); r.parts.glass.force(); strength(r.was); if (args) stage.size(...args);
     balance.pin(null); balance.hold(3000, clock()); stage.cameraReset(); shade.remove(); if (r.flying) stage.immersive(true); // 按之前開著空拍或沉浸：還給他
   }
   let warned = false; const whole = () => doc.documentElement?.classList.contains('odin-fs') === true, post = async fx => { try { return await view.postHuntDiag?.({ actionId: 'immersive_hunt_diag', timestamp: Date.now(), unclean: false, rows: [{ kind: 'fxprobe', t: Date.now(), fx }], dev: deviceOf(view.navigator, view) }) === true; } catch { return false; } }; // 當場送：同開頁送日記那一條路（player-telemetry.js）

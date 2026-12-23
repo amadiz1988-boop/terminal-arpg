@@ -1,6 +1,6 @@
 // G8L-211 奧丁之眼開眼銜接（odin-smooth）。規則（出處：g211-odin-smooth REPORT 原廠對照）：
 //   1. 剛進的地圖只從黑淡入、不先淡到黑（原廠前半段是蓋 loading 圖用的：Renderer/MapRenderer.js:630-650、UI/Background.js:339-372）；畫布換上時黑幕已經蓋著。
-//   2. base 一到就套用（原廠收到封包就開始載圖：MapRenderer.js:193-220）；其後事件照舊延遲 300 ms。
+//   2. base 一到就套用（原廠收到封包就開始載圖：MapRenderer.js:193-220）；其後事件照舊延遲 200 ms（播放緩衝，12/15 起由 300 改 200）。
 //   3. 關眼保留這張地圖（原廠同圖不重載：MapRenderer.js:180-181）；再開眼不重載、不露出上一次的畫面；換圖或分頁隱藏滿 5 分鐘才釋放。
 //   4. 地圖第一幀沒好之前不裂開（上限 8 秒），眼睛下方有細線讀條；逾時後洞裡是等待畫面＋讀條。洞露出而沒有任何畫面的幀數＝0。
 // 真 Chromium＋index.html 真樣式與 LOG 框＋真 odin-eye*.js＋真 odin-rbl-stage.mjs／Legacy vendor，Playwright 手動時鐘（不 sleep）；
@@ -40,13 +40,13 @@ async function baseNow(make) {
   assert.equal(timeline.ingest({ ...head, k: 'ev', ts: 1000, ss: 1, ev: [{ e: 'in', at: 1000, ...SELF, id: 11, kd: 'mob', cls: 1002 }] }, 5000), true, '事件被收下');
   timeline.due(5000);
   assert.deepEqual(seen, ['base:prt_fild08'], '收到的那一幀就套用 base；事件還沒到播放時間');
-  timeline.due(5299);
-  assert.deepEqual(seen, ['base:prt_fild08'], '事件照舊延遲 300 ms（+299 還沒）');
-  timeline.due(5300);
-  assert.deepEqual(seen, ['base:prt_fild08', 'in:11'], '+300 ms 才套用事件');
+  timeline.due(5199);
+  assert.deepEqual(seen, ['base:prt_fild08'], '事件照舊延遲 200 ms（+199 還沒）');
+  timeline.due(5200);
+  assert.deepEqual(seen, ['base:prt_fild08', 'in:11'], '+200 ms 才套用事件');
 }
-void test('base 一到就套用，其後事件照舊延遲 300 ms', () => baseNow(createTimeline));
-void test('變異 baseDelayed（base 也等 300 ms）必須紅', async () => {
+void test('base 一到就套用，其後事件照舊延遲 200 ms', () => baseNow(createTimeline));
+void test('變異 baseDelayed（base 也等 200 ms）必須紅', async () => {
   // 記憶體內變異：相對 import 改成絕對網址，從 data: 載入（不寫檔進產品目錄）。
   const source = Object.values(mutant('/rift-core.js', 'while (pending.length && (pending[0].frame || pending[0].at <= at)) {', 'while (pending.length && pending[0].at <= at) {'))[0]
     .replaceAll("from '../", `from '${pathToFileURL(DASH).href}/`);

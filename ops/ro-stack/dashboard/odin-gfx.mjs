@@ -669,8 +669,8 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
 }
 
 function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, active, amount }) { // amount()：畫質平衡器給幾成（odin-balance.mjs glow），0 就整段不做：不拍快照、不補畫、不模糊、不合成
-  const prog = fs => WebGL.createShaderProgram.call(WebGL, gl, QUAD_VS, fs);
-  let emitP = null, blurP = null, spillP = null, quad = null, targets = null, on = false, frameFx = -1, frames = 0;
+  const [emitP, blurP, spillP] = [EMIT_FS, BLUR_FS, SPILL_FS].map(fs => WebGL.createShaderProgram.call(WebGL, gl, QUAD_VS, fs)); // 裝的時候（logo 期間）編一次；以前每次重新登記（換圖、斷線重連、切背景回來）的第一格重編（FPS-1）
+  let quad = null, targets = null, on = false, frameFx = -1, frames = 0;
   const target = (w, h) => {
     const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
@@ -742,10 +742,9 @@ function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, acti
     program: () => spillP,
     isActive: () => { frames++; const want = Boolean(active()); on = want && amount() > 0; if (!want) free(); return on; }, // 沒有特效了才放掉暫存；平衡器收到 0 的留著，回來那一格不重配
     init(g) {
-      emitP = prog(EMIT_FS); blurP = prog(BLUR_FS); spillP = prog(SPILL_FS);
       quad = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, quad); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), g.STATIC_DRAW);
     },
-    clean(g) { free(); g.deleteBuffer(quad); quad = null; }, // init 每次登記都建新的（換圖重新登記）；program 由 odin-rbl-effect-free.mjs freePassPrograms 刪
+    clean(g) { free(); g.deleteBuffer(quad); quad = null; }, // init 每次登記都建新的（換圖重新登記）
     render(g, input, out) {
       const T = targets, blend = g.isEnabled(g.BLEND), depth = g.isEnabled(g.DEPTH_TEST); // Legacy 只在 init 開一次，下一幀還要用（不還原＝水面蓋過地面）
       if (T && frameFx === frames) { // 寬光場 1/16、窄泛光 1/4，各一次水平＋垂直模糊（只在光場有更新的那幀）

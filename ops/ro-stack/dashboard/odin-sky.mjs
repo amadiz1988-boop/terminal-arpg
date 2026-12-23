@@ -150,7 +150,7 @@ async function fetchPhoto(url) {
 
 // load(url) → ImageBitmap（或任何 createImageBitmap 收的圖，要有 width／height）；small()：用 2048 版。
 export function createSky({ load, small = () => false } = {}) {
-  let program = null, vao = null, uniforms = null, failed = false;
+  let program = null, vao = null, uniforms = null, failed = false, primed = false; // uniforms：編好、可以畫了；primed：暖機那一筆畫過了
   let shown = null, incoming = null, loading = null, glRef = null; // shown／incoming：{ kind, tex, from }；loading：正在下載或上傳的 kind
   let pending = null, decoding = false, compressed = null, drawnAt = 0;
   // 同一時間一個解碼工作；只保留被中斷照片的壓縮檔，重開不再下載。
@@ -160,11 +160,15 @@ export function createSky({ load, small = () => false } = {}) {
   }
   const missed = new Map(), counts = { created: 0, deleted: 0, loads: 0 };
   const toWorld = new Float32Array(9);
-  function build(gl) {
-    const shader = (type, source) => { const s = gl.createShader(type); gl.shaderSource(s, source); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  // FPS-1（使用者 12/23：第一次抬頭會卡）：編譯分兩段，同 odin-hunt-panes.mjs。compile 只送出去編、不等結果；build 要用了才問
+  function compile(gl) {
+    const shader = (type, source) => { const s = gl.createShader(type); gl.shaderSource(s, source); gl.compileShader(s); return s; };
     program = gl.createProgram();
     gl.attachShader(program, shader(gl.VERTEX_SHADER, VERTEX)); gl.attachShader(program, shader(gl.FRAGMENT_SHADER, FRAGMENT));
     gl.linkProgram(program);
+  }
+  function build(gl) {
+    if (!program) compile(gl);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
     uniforms = Object.fromEntries(['uRay', 'uToWorld', 'uHaze', 'uSun', 'uZenith', 'uHorizon', 'uLook', 'uGlow', 'uPhotoA', 'uPhotoB', 'uMix', 'uGainA', 'uGainB', 'uNebA', 'uNebB', 'uBelow', 'uDeep', 'uAir'].map(name => [name, gl.getUniformLocation(program, name)]));
     vao = gl.createVertexArray(); // its own vertex array: Legacy's renderers keep their attributes on the default one
@@ -174,6 +178,11 @@ export function createSky({ load, small = () => false } = {}) {
     const at = gl.getAttribLocation(program, 'aPos');
     gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
+  }
+  function ready(gl) {
+    if (failed || typeof gl.createVertexArray !== 'function') return false;
+    try { if (!uniforms) { build(gl); glRef = gl; } } catch (error) { failed = true; globalThis.console?.warn?.('Odin sky unavailable', error); }
+    return !failed;
   }
   // 同時最多兩張在顯示卡：只有在沒有 incoming、沒在下載時才開始下一張；混完刪掉舊的。
   function want(gl, kind, tick) {
@@ -210,13 +219,20 @@ export function createSky({ load, small = () => false } = {}) {
   const nebOf = slot => { const e = slot && entryOf(slot.kind); return e?.nebula ? [1, ...e.place] : [0, 0, 0, 0]; };
   const fits = slot => Boolean(slot) && (look.cave !== true || nebOf(slot)[0] === 1); // 洞穴裡不畫任何照片（換圖時還在顯示卡上的藍天照片權重 0，只剩深空漸層）
   return {
-    // G8L-211 iphone-hang（接 #911 換新 WebGL 環境）：頂點陣列與照片貼圖是舊環境的，下一次畫時整套重建、照片重新下載
-    contextRestored() { program = null; shown = incoming = pending = loading = null; },
+    // G8L-211 iphone-hang（接 #911 換新 WebGL 環境）：程式由殼重放（odin-rbl-context.mjs）；頂點陣列與照片貼圖是舊環境的，下一次畫時重建、照片重新下載
+    contextRestored() { uniforms = null; primed = false; shown = incoming = pending = loading = null; },
+    start(gl) { if (!program) compile(gl); }, // 舞台開機時（logo 期間）
+    // 天空還沒入鏡的那幾格：第一格（還在載入畫面後面）先畫一筆，視埠放在畫面外，一個點都不會動到。顯示卡要真的畫過才算編完（同 odin-dof.mjs 的暖機），留到第一次抬頭照樣會頓
+    warm(gl) {
+      if (primed || !ready(gl)) return;
+      primed = true;
+      const view = gl.getParameter(gl.VIEWPORT);
+      gl.viewport(-2, -2, 1, 1); gl.useProgram(program); gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); gl.viewport(...view);
+    },
     // Inside MapRenderer.onRender, where Legacy draws its sky. Legacy's state (Renderer.js:179-182: depth test LEQUAL, blending) is left as found.
     draw(gl, modelView, projection, tick, haze = DEFAULT_HAZE) {
-      if (failed || typeof gl.createVertexArray !== 'function') return;
-      drawnAt = tick;
-      try { if (!program) { build(gl); glRef = gl; } } catch (error) { failed = true; globalThis.console?.warn?.('Odin sky unavailable', error); return; }
+      if (!ready(gl)) return;
+      drawnAt = tick; primed = true; // 真的畫了，不必再暖
       want(gl, photoOf(look), tick); // 只在天空會入鏡時（沉浸模式畫天空）才下載
       if (pending) upload(gl, tick);
       let mix = incoming ? Math.min(1, Math.max(0, (tick - incoming.from) / 1000 / (shown ? PHOTO.fade : PHOTO.first))) : 0;

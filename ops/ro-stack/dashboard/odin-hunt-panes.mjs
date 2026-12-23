@@ -10,7 +10,7 @@ const VS = ['#version 300 es', 'in vec2 aPos;', 'uniform vec2 uView;', 'void mai
 // 兩道共用一個片段著色器。uFlip：1＝畫到畫面（gl_FragCoord 由下往上，轉成由上往下）；0＝畫到貼圖（貼圖第 0 列＝格的最上面）。
 // uR：版面框（畫面像素）、uL：舊 2D 畫布大小、uD：目的框（舊畫布像素）、uSrc：取樣框（同一座標）對應到 uTex 的 [x, y, 寬, 高]（0..1）。
 const FS = ['#version 300 es', 'precision highp float;',
-  'uniform sampler2D uTex; uniform float uFlip, uH, uRadius, uAlpha; uniform vec4 uR, uD, uSrc, uRound; uniform vec2 uL;',
+  'uniform sampler2D uTex; uniform float uFlip, uH, uRadius, uAlpha; uniform vec4 uR, uD, uSrc, uRound; uniform vec2 uL, uPad;',
   'out vec4 o;',
   'void main() {',
   '  vec2 p = vec2(gl_FragCoord.x, mix(gl_FragCoord.y, uH - gl_FragCoord.y, uFlip));',
@@ -18,14 +18,16 @@ const FS = ['#version 300 es', 'precision highp float;',
   '  vec2 l = (p - uR.xy) * uL / uR.zw;', // 舊 2D 畫布上的位置
   '  vec2 d = (l - uD.xy) / uD.zw;', // 在目的框（drawImage 的 dest）裡的比例
   '  if (any(lessThan(d, vec2(0.0))) || any(greaterThan(d, vec2(1.0)))) discard;', // 框外不畫（像素中心判斷、取樣不夾在裁切框內：同 Chrome drawImage 小數目的框，fracdest 實測）
-  '  o = vec4(texture(uTex, uSrc.xy + d * uSrc.zw).rgb, uAlpha);',
+  '  o = vec4(texture(uTex, uSrc.xy + clamp(d, uPad, 1.0 - uPad) * uSrc.zw).rgb, uAlpha);', // uPad：半個貼圖像素＝只取畫過的範圍（同 CLAMP_TO_EDGE）；0＝不夾
   '}'].join(NL);
+const box = ([x, y, w, h]) => { const X = Math.floor(x), Y = Math.floor(y); return [X, Y, Math.max(1, Math.ceil(x + w) - X), Math.max(1, Math.ceil(y + h) - Y)]; }; // 外接的整數框
+const union = (a, b) => { const x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]); return [x, y, Math.max(a[0] + a[2], b[0] + b[2]) - x, Math.max(a[1] + a[3], b[1] + b[3]) - y]; };
 const ENABLES = ['BLEND', 'DEPTH_TEST', 'CULL_FACE', 'SCISSOR_TEST', 'STENCIL_TEST'];
 
 // track(g)：odin-gfx trackGlState（iphone-hang 18:00：每幀每格不再 getParameter／isEnabled 等 GPU 同步，讀它記下的值；0 號單元沒記過就查一次記進去）；沒給就照舊查。
 export function createPanes({ track = null } = {}) {
   let prog = null, vao = null, buf = null, fbo = null, fboRead = null, scratch = null, sw = 0, sh = 0, u = null;
-  const panes = new Map(); // key -> { tex, w, h, O, L, R, poly, round }
+  const panes = new Map(); // key -> { tex, w, h, O, V, L, R, poly, round }；O：貼圖蓋住舊 2D 畫布的哪一塊；V：其中真的畫過的
   // 編譯分兩段：start 只送出 compile／link（瀏覽器在背景做，不等），build 第一次用到時才查結果。進沉浸時就 start（prepare），
   // 第一次分格不必當場等編譯（A/B 實測：當場編譯讓第一次分格前後約 2 秒出現 >50 ms 長任務）。
   function start(g) {
@@ -35,7 +37,7 @@ export function createPanes({ track = null } = {}) {
   function build(g) {
     if (!prog) start(g);
     if (!g.getProgramParameter(prog, g.LINK_STATUS)) throw new Error(`odin panes: ${g.getProgramInfoLog(prog)}`);
-    u = Object.fromEntries(['uView', 'uTex', 'uFlip', 'uH', 'uRadius', 'uAlpha', 'uR', 'uD', 'uSrc', 'uRound', 'uL'].map(k => [k, g.getUniformLocation(prog, k)]));
+    u = Object.fromEntries(['uView', 'uTex', 'uFlip', 'uH', 'uRadius', 'uAlpha', 'uR', 'uD', 'uSrc', 'uRound', 'uL', 'uPad'].map(k => [k, g.getUniformLocation(prog, k)]));
     vao = g.createVertexArray(); g.bindVertexArray(vao);
     buf = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, buf);
     const at = g.getAttribLocation(prog, 'aPos'); g.enableVertexAttribArray(at); g.vertexAttribPointer(at, 2, g.FLOAT, false, 0, 0);
@@ -73,22 +75,21 @@ export function createPanes({ track = null } = {}) {
   };
   // key：哪一格（子畫面的畫布、或小格序號）。crop：從主畫布取的那一塊（畫布像素，上到下，可帶小數）；dest：舊 2D 畫布上的目的框；
   // L：舊 2D 畫布大小；R：舊 2D 畫布在主畫布上的版面框（畫布像素）。from：畫在哪個緩衝（null＝畫布；手機的畫布沒有深度，畫在場景緩衝，同尺寸）。
-  // room [寬, 高]：這一格接下來會變大到多大——貼圖與拷貝用的那張一次開夠，之後每幀變大不重配。
+  // room：這一格變形完會到的框（同 dest 的座標）。FPS-1（12/23）：貼圖一開始就開到那麼大，展開時不必每一幀重開一張更大的再搬過去（那一秒新配 20～48 MB）；畫面不變：沒畫過的地方照舊不貼（V）。
   function take(g, key, crop, dest, L, R, from = null, room = null) {
     // 四邊各多拷 1 像素：裁切框是小數時，邊上的線性內插要讀到主畫布真正的鄰列（drawImage 的取樣不夾在來源框內），不是 scratch 上次留下的。
     const H = g.drawingBufferHeight, x0 = Math.max(0, Math.floor(crop[0]) - 1), x1 = Math.min(g.drawingBufferWidth, Math.ceil(crop[0] + crop[2]) + 1);
     const y0 = Math.max(0, Math.floor(H - crop[1] - crop[3]) - 1), y1 = Math.min(H, Math.ceil(H - crop[1]) + 1), cw = x1 - x0, ch = y1 - y0;
-    const O = [Math.floor(dest[0]), Math.floor(dest[1])]; O.push(Math.max(1, Math.ceil(dest[0] + dest[2]) - O[0]), Math.max(1, Math.ceil(dest[1] + dest[3]) - O[1])); if (room) { O[2] = Math.max(O[2], Math.ceil(room[0])); O[3] = Math.max(O[3], Math.ceil(room[1])); }
+    const O = box(dest), need = room ? union(O, box(room)) : O, rw = room ? Math.ceil(room[2]) + 2 : 0, rh = room ? Math.ceil(room[3]) + 2 : 0;
     if (cw < 1 || ch < 1) return;
     kept(g, () => {
-      if (!scratch || sw < cw || sh < ch) { if (scratch) g.deleteTexture(scratch); sw = Math.max(sw, cw, Math.ceil(room?.[0] ?? 0) + 2); sh = Math.max(sh, ch, Math.ceil(room?.[1] ?? 0) + 2); scratch = texture(g, sw, sh); }
+      if (!scratch || sw < cw || sh < ch) { if (scratch) g.deleteTexture(scratch); sw = Math.max(sw, cw, rw); sh = Math.max(sh, ch, rh); scratch = texture(g, sw, sh); }
       g.bindTexture(g.TEXTURE_2D, scratch); g.bindFramebuffer(g.READ_FRAMEBUFFER, from);
       g.copyTexSubImage2D(g.TEXTURE_2D, 0, 0, 0, x0, y0, cw, ch);
       // 舊 2D 畫布整個分格期間都在：目的框外的像素留著上一次畫的（變形時露出來），每次只清目的框（clearRect(dest)）。
       // 所以這一格的貼圖只增不減：新的框超出時開聯集大小，舊內容原位 blit 過去。分格結束才刪（drop）。
       let p = panes.get(key);
-      const U = p ? [Math.min(p.O[0], O[0]), Math.min(p.O[1], O[1])] : O.slice(0, 2);
-      if (p) U.push(Math.max(p.O[0] + p.w, O[0] + O[2]) - U[0], Math.max(p.O[1] + p.h, O[1] + O[3]) - U[1]); else U.push(O[2], O[3]);
+      const U = p ? union(p.O, need) : need;
       if (!p || U.some((v, i) => v !== p.O[i])) {
         const tex = texture(g, U[2], U[3]);
         g.bindFramebuffer(g.DRAW_FRAMEBUFFER, fbo); g.framebufferTexture2D(g.DRAW_FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, tex, 0);
@@ -100,14 +101,14 @@ export function createPanes({ track = null } = {}) {
         }
         p = Object.assign(p ?? { poly: null, round: null }, { tex, O: U, w: U[2], h: U[3] }); panes.set(key, p);
       }
-      Object.assign(p, { L, R, ready: true });
+      Object.assign(p, { L, R, ready: true, V: p.V ? union(p.V, O) : O });
       g.bindTexture(g.TEXTURE_2D, scratch); g.bindFramebuffer(g.DRAW_FRAMEBUFFER, fbo);
       g.framebufferTexture2D(g.DRAW_FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, p.tex, 0);
       // 舊的 clearRect(dest)＋drawImage(dest)：中心在框內的像素整個換新（來源不透明），中心在框外的留著舊的。不另外清：
       // 外接框（取整）比目的框大，清了會把框邊那一列中心在框外的舊內容清成黑線（R5 像素比對抓到）。
       g.viewport(0, 0, p.w, p.h);
       // 這一道：貼圖像素 (i, j) ＝ 舊畫布 (p.O.x+i, p.O.y+j)；目的框外 discard（留著舊的）；來源取樣框：裁切那一塊在 scratch 的位置（scratch 第 0 列＝畫布由下往上的 y0）。
-      g.uniform1f(u.uFlip, 0); g.uniform1f(u.uH, p.h); g.uniform4f(u.uR, -p.O[0], -p.O[1], 1, 1); g.uniform2f(u.uL, 1, 1); g.uniform1f(u.uRadius, 0);
+      g.uniform1f(u.uFlip, 0); g.uniform1f(u.uH, p.h); g.uniform4f(u.uR, -p.O[0], -p.O[1], 1, 1); g.uniform2f(u.uL, 1, 1); g.uniform1f(u.uRadius, 0); g.uniform2f(u.uPad, 0, 0);
       g.uniform4f(u.uD, ...dest); g.uniform4f(u.uSrc, (crop[0] - x0) / sw, (H - crop[1] - y0) / sh, crop[2] / sw, -crop[3] / sh);
       quad(g, [[0, 0], [p.w, 0], [p.w, p.h], [0, p.h]], p.w, p.h);
       g.framebufferTexture2D(g.DRAW_FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, null, 0);
@@ -129,8 +130,8 @@ export function createPanes({ track = null } = {}) {
       kept(g, () => {
         g.bindFramebuffer(g.DRAW_FRAMEBUFFER, null); g.viewport(0, 0, W, H); g.uniform1f(u.uFlip, 1); g.uniform1f(u.uH, H);
         for (const p of list) {
-          g.bindTexture(g.TEXTURE_2D, p.tex);
-          g.uniform4f(u.uR, ...p.R); g.uniform2f(u.uL, ...p.L); g.uniform4f(u.uD, ...p.O); g.uniform4f(u.uSrc, 0, 0, 1, 1); g.uniform4f(u.uRound, ...(p.round ?? [0, 0, 0, 0]).slice(0, 4)); g.uniform1f(u.uRadius, p.round?.[4] ?? 0);
+          const { O, V, w, h } = p; g.bindTexture(g.TEXTURE_2D, p.tex);
+          g.uniform4f(u.uR, ...p.R); g.uniform2f(u.uL, ...p.L); g.uniform4f(u.uD, ...V); g.uniform4f(u.uSrc, (V[0] - O[0]) / w, (V[1] - O[1]) / h, V[2] / w, V[3] / h); g.uniform2f(u.uPad, 0.5 / V[2], 0.5 / V[3]); g.uniform4f(u.uRound, ...(p.round ?? [0, 0, 0, 0]).slice(0, 4)); g.uniform1f(u.uRadius, p.round?.[4] ?? 0);
           const alpha = p.alpha ?? 1; g.uniform1f(u.uAlpha, alpha); if (alpha < 1) { g.enable(g.BLEND); g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ZERO, g.ONE); } else g.disable(g.BLEND);
           quad(g, p.poly.map(([x, y]) => [x, H - y]), W, H);
         }

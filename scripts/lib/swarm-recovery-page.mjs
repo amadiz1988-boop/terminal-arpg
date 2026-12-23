@@ -39,6 +39,14 @@ export function glCounter() {
   const N = window.__gl = { calls: 0, draws: 0, uploads: 0, binds: 0 }, P = WebGL2RenderingContext.prototype;
   for (const k of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, k); if (typeof d.value !== 'function' || k === 'constructor') continue; const f = d.value, kind = /^draw(Arrays|Elements)/.test(k) ? 'draws' : /^(bufferData|bufferSubData|tex(Sub)?Image)/.test(k) ? 'uploads' : k === 'bindFramebuffer' ? 'binds' : null; P[k] = function (...a) { N.calls++; if (kind) N[kind]++; return kind === 'draws' ? undefined : f.apply(this, a); }; }
 }
+// 誰叫編著色器（包在原型上；純包裝的檔不算，往下找真正要用它的那一層）
+export function compileLog() {
+  const P = WebGL2RenderingContext.prototype, f = P.compileShader, WRAPPERS = /^(WebGL|PostProcess|odin-rbl-(context|effect-free|sprite-smooth)|odin-hunt-stage)\./; window.__compiled = [];
+  P.compileShader = function (...a) {
+    const files = String(new Error().stack).split('\n').map(line => /\/([\w.-]+\.m?js)(?:\?[^:]*)?:\d+/.exec(line)?.[1]).filter(file => file && !WRAPPERS.test(file));
+    window.__compiled.push([...new Set(files)].slice(0, 2).join('<')); return f.apply(this, a);
+  };
+}
 
 const PAGE = scope => `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><script>globalThis.CommandTracking = { readClassicAsset: () => Promise.reject(new Error('none')) };</script><script type="module">
 const out = window.__page = { ready: false, error: null };
@@ -55,9 +63,9 @@ try {
       hooks.MAP_ALTITUDE({ width: 400, height: 400, cells: new Float32Array(400 * 400 * 5) }, id); hooks.MAP_MODELS({ buffer: new Float32Array(0), infos: [] }, id); done(true); }, 20); return id; };
   const stage = createRblStage({ scope: ${JSON.stringify(scope)}, tables: null, selfLook: () => ({ sex: 1, hair: 2 }), enhance: () => 'std' }); document.body.append(stage.canvas);
   stage.size(160, 208, 1, 80, 110); const feed = stage.open(), give = e => feed.feed(e); // 小畫布：CI 用 CPU 畫
-  feed.feed(undefined, { k: 'base', map: 'prt_fild08', self: { id: SELF, kd: 'pc', cls: 0, x: AT[0], y: AT[1], dir: 0, st: 0, spd: 150, opt: 0, lv: 99 } });
   const until = async (ok, what) => { for (let i = 0; !ok(); i++) { if (i > 3000) throw new Error('等不到：' + what); clock.step(1000 / 60); await clock.wait(20); } }; // 下載、解碼要真的時間：邊等邊走格子
-  await until(() => stage.active() && !MapRenderer.loading && EntityManager.get(SELF), '地圖');
+  const enter = map => { feed.feed(undefined, { k: 'base', map, self: { id: SELF, kd: 'pc', cls: 0, x: AT[0], y: AT[1], dir: 0, st: 0, spd: 150, opt: 0, lv: 99 } }); return until(() => stage.active() && !MapRenderer.loading && EntityManager.get(SELF), '地圖 ' + map); };
+  await enter('prt_fild08');
   // 存活數：特效、排著的事件（取消的也扣）
   let effects = 0; const kinds = new Set(), waiting = new Set(), add = EffectManager.add, later = Events.setTimeout, cancel = Events.clearTimeout;
   EffectManager.add = function (e, ...r) { effects++; kinds.add(e.constructor); const o = add.call(this, e, ...r), free = e.free; let gone = false; e.free = function (...a) { if (!gone) { gone = true; effects--; } return free?.apply(this, a); }; return o; };
@@ -77,7 +85,7 @@ try {
     return { work: { calls: per('calls'), draws: per('draws'), uploads: per('uploads'), binds: per('binds') }, live: { textures: L.tex ?? 0, buffers: L.buf ?? 0, programs: L.prog ?? 0, framebuffers: L.fb ?? 0, vaos: L.vao ?? 0, listeners: L.listener ?? 0, intervals: L.interval ?? 0, timeouts: L.timeout ?? 0, frames: L.raf ?? 0, effects, numbers: s.numbers, counted: s.effects, events: waiting.size, actors }, kinds: kinds.size, level: stage.diagnostics().gfx.level, cap: stage.diagnostics().balance.level, sky: (e => [e.weather, e.wet, e.fog].join('/'))(stage.diagnostics().gfx.env) }; };
   // 斷界定格：場景回呼整段換掉、封包照收（同 odin-strike-stage.mjs freeze），合上時 30 隻同一刻倒下
   const freeze = async ms => { const i = Renderer.renderCallbacks.indexOf(MapRenderer.onRender); if (i < 0) throw new Error('場景回呼不見了'); const scene = Renderer.renderCallbacks[i], still = () => {}; Renderer.renderCallbacks[i] = still; clearInterval(timer); timer = null; await run(ms); Renderer.renderCallbacks[Renderer.renderCallbacks.indexOf(still)] = scene; for (const id of mobs.keys()) give({ e: 'out', id, why: 1, at: Date.now() }); mobs.clear(); };
-  await run(6000); out.do = { run, away, swarm, look, freeze, stage }; out.ready = true;
+  await run(6000); out.do = { run, away, swarm, look, freeze, stage, enter }; out.ready = true;
 } catch (error) { out.error = String(error?.stack ?? error); }
 </script></body>`;
 
@@ -88,7 +96,7 @@ export async function recoveryServer({ mutate = {} } = {}) {
   const body = { '.spr': sprBytes({ indexed: Array.from({ length: 12 }, () => ({ width: 20, height: 40, pixels: Array(800).fill(1) })), palette }), '.act': act, '.pal': Buffer.alloc(1024, 128), '.tga': TGA, '.bmp': BMP, '.str': strBytes() };
   for (const { key } of record.files) if (body[extname(key)]) files.set(rblKey(key), body[extname(key)]);
   const served = {}; for (const [file, [from, to]] of Object.entries(mutate)) { const text = readFileSync(join(DASH, file), 'utf8').replaceAll('\r\n', '\n'); if (text.split(from).length !== 2) throw new Error(`變異錨點不是剛好一處：${file} ${from.slice(0, 60)}`); served[`/${file}`] = text.replace(from, () => to); }
-  const page = PAGE({ maps: ['prt_fild08'], jobs: [0], sexes: [0, 1], hairs: [0, 1, 2] });
+  const page = PAGE({ maps: ['prt_fild08', 'prt_fild05'], jobs: [0], sexes: [0, 1], hairs: [0, 1, 2] });
   const server = createServer((req, res) => {
     const asked = new URL(req.url, 'http://x').pathname, path = decodeURIComponent(asked), send = (type, bytes) => { res.writeHead(200, { 'content-type': type }); res.end(bytes); };
     if (path === '/') return send('text/html; charset=utf-8', page);
