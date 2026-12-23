@@ -98,6 +98,7 @@
     "scripts/test-g211-odin-actor-shadow.mjs",
     "scripts/test-g211-actor-view.mjs",
     "scripts/test-g211-lazy-overhead.mjs",
+    "scripts/test-g211-number-queue.mjs",
     "scripts/test-g211-odin-audio-timeline-mutations.mjs",
     "scripts/test-g211-odin-audio-w4-wiring.mjs",
     "scripts/test-g211-odin-cinema-pack1.mjs",

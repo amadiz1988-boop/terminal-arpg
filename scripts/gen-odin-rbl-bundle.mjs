@@ -275,6 +275,18 @@ export const DAMAGE_NUMBER_SWAPS = Object.freeze([
 ]);
 export const damageNumberFill = code => `import { digitDots as g8lDigitDots, numberTexture as g8lNumberTexture, releaseNumber as g8lReleaseNumber } from '../../../../odin-rbl-uploads.mjs';\n${swapped('Renderer/Effects/Damage.js', DAMAGE_NUMBER_SWAPS, code)}`;
 export const damageNumber = swapPlugin('g8l-damage-number', 'Renderer/Effects/Damage.js', damageNumberFill);
+// 尖峰攤平（g211-fps-actors）：上面那張貼圖不在收到封包那一格建，記著，之後照出現的先後每格建幾張（理由與規則在 odin-number-queue.mjs）；還沒建好的那一格先不畫。接在 damageNumber 後面。
+//   白工第 34 條順手做：MISS 0.8 秒就飄完，卻留到 1.5 秒，後面透明度是負的照樣送畫；夾在 0，原廠 RenderCanvas3D 開頭就返回。
+export const NUMBER_QUEUE_SWAPS = Object.freeze([
+  [/\t\tconst texture = g8lNumberTexture\(/, '\t\tconst texture = g8lLaterNumber(obj, () => g8lNumberTexture('],
+  [/mips: Configs\.get\('enableMipmap'\) \}\);/, "mips: Configs.get('enableMipmap') }));"],
+  [/\t\t\/\/ Init program\n/, '\t\tg8lReadyNumbers(tick, G8lSession.Entity);\n\n\t\t// Init program\n'],
+  [/\t\t\tSpriteRenderer\.size\[0\] = damage\.width \* size;\n/, '\t\t\tif (!damage.texture) {\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tSpriteRenderer.size[0] = damage.width * size;\n'],
+  [/damage\.color\[3\] = 1\.0 - perc;/, 'damage.color[3] = Math.max(0, 1.0 - perc);'],
+  [/\t\t_list\.length = 0;\n/, '\t\t_list.length = 0;\n\t\tg8lForgetNumbers();\n'],
+]);
+export const numberQueueFill = code => `import G8lSession from '../../Engine/SessionStorage.js';\nimport { forgetNumbers as g8lForgetNumbers, laterNumber as g8lLaterNumber, readyNumbers as g8lReadyNumbers } from '../../../../odin-number-queue.mjs';\n${swapped('Renderer/Effects/Damage.js', NUMBER_QUEUE_SWAPS, code)}`;
+export const numberQueue = swapPlugin('g8l-number-queue', 'Renderer/Effects/Damage.js', numberQueueFill);
 // 每格白工第 12 條（特效兩趟裡「這一趟一個都沒有」的類別整類跳過準備與收尾）試過、不做：原廠畫人物時自己不設精靈的深度（SpriteRenderer.depth，Entity/EntityRender.js 沒有這一行），
 // 靠的就是人物之前那一趟裡 ThreeDEffect／TwoDEffect 的準備動作順手歸零（ThreeDEffect.js:938、TwoDEffect.js:748）；省掉後它停在上一格最後一個傷害數字留下的值（Damage.js:670），
 // 人物整個往鏡頭前跳、技能特效蓋不到（真舞台同格對照 2～10% 的點不同，g211-fps-layers REPORT）。而且手機實測每格少幾十個指令量不出差（逐筆多送 430 個指令才 +0.13 毫秒）。
@@ -298,7 +310,7 @@ const preloadOf = (source, dir) => {
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, damageNumber, idleClean, workerPair, actorView, actorLean, lazyCanvas],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, damageNumber, numberQueue, idleClean, workerPair, actorView, actorLean, lazyCanvas],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)
