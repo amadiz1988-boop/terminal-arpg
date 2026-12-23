@@ -128,26 +128,19 @@ function minimapPushLive() {
 function minimapPushAgeMs() {
   return stateStreamSeenAt > 0 ? Math.max(0, Date.now() - stateStreamSeenAt) : null;
 }
+// g211-fps-main: four times a second, so only what changed is written (the same text is a new text node, and the page is laid out again), and nothing while the eye's full
+// screen covers the page.
 function renderMinimapFreshness() {
   const element = $('#mapFreshness'),
     presence = minimapPresenceApi();
-  if (!element || !presence) return;
-  const ageMs = minimapPushAgeMs();
-  if (ageMs === null) {
-    element.textContent = '—';
-    element.dataset.state = 'unknown';
-    element.title = '小地圖資料即時性：等待資料';
-    return;
-  }
-  if (minimapPushLive()) {
-    element.textContent = '即時';
-    element.dataset.state = 'live';
-    element.title = '小地圖資料即時：推送連線正常';
-    return;
-  }
-  element.textContent = `資料延遲 ${presence.formatFreshnessMs(ageMs)}`;
-  element.dataset.state = 'stale';
-  element.title = `小地圖距離上次收到推送 ${Math.round(ageMs)}ms`;
+  if (!element || !presence || document.documentElement?.classList.contains('odin-fs')) return;
+  const ageMs = minimapPushAgeMs(),
+    [text, state, title] = ageMs === null ? ['—', 'unknown', '小地圖資料即時性：等待資料']
+      : minimapPushLive() ? ['即時', 'live', '小地圖資料即時：推送連線正常']
+        : [`資料延遲 ${presence.formatFreshnessMs(ageMs)}`, 'stale', `小地圖距離上次收到推送 ${Math.round(ageMs)}ms`];
+  if (element.textContent !== text) element.textContent = text;
+  if (element.dataset.state !== state) element.dataset.state = state;
+  if (element.title !== title) element.title = title;
 }
 function startMinimapFreshnessClock() {
   if (minimapFreshnessTimer !== null) return;

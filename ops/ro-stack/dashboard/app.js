@@ -1408,6 +1408,7 @@ let odinExplore = null, odinExploreLoad = null, odinExploreField = null, odinFul
 function pageCovered() { heimdallMedia?.release(); window.ServiceEntryContext?.film(false); }
 function pageUncovered() {
   minimapFrame ??= requestAnimationFrame(paintMinimap);
+  followLogBottom($('#log'), true); odinDamageView?.refillBattle?.(); // g211-fps-main: under the full screen the list's scroll and the battle window were left alone (the clocks catch up on their next tick)
   void Promise.resolve(heimdallMedia?.resume()).then(() => window.ServiceEntryContext?.film(true));
 }
 function loadOdinExplore() {
@@ -2158,7 +2159,9 @@ function setCharacter(c, derived) {
       dex: derived?.dexBonus,
       luk: derived?.lukBonus,
     };
-  $('#stats').replaceChildren(
+  // g211-fps-main: the rows are built again only when a number on them changed (a push comes about three times a second while farming).
+  const statList = $('#stats'), statRows = JSON.stringify([payloadValid, availableStatusPoints, bonuses, Object.keys(labels).map(key => derived?.[key] ?? c[key])]);
+  if (statList.rowsDrawn !== statRows) statList.replaceChildren(
     ...Object.entries(labels).map(([key, label]) => {
       const rawBaseValue = derived?.[key] ?? c[key],
         baseValue =
@@ -2200,6 +2203,7 @@ function setCharacter(c, derived) {
       return row;
     }),
   );
+  statList.rowsDrawn = statRows;
   const statNumber = (field) =>
       finiteNumber(derived?.[field]) ? Number(derived[field]) : null,
     pair = (left, right, separator = ' + ') =>
@@ -2216,7 +2220,8 @@ function setCharacter(c, derived) {
           ['aspd', 'Aspd', statNumber('aspd') ?? '—'],
         ]
       : null;
-  $('#derivedStats').replaceChildren(
+  const derivedList = $('#derivedStats'), derivedRows = JSON.stringify(details);
+  if (derivedList.rowsDrawn !== derivedRows) derivedList.replaceChildren(
     ...(
       details ?? [
         ['attack', 'Atk', '同步中'],
@@ -2241,6 +2246,7 @@ function setCharacter(c, derived) {
       return row;
     }),
   );
+  derivedList.rowsDrawn = derivedRows;
   $('#skillPoints').textContent =
     `Skill Point ${derived?.skillPoint ?? c.skillPoint ?? '—'}`;
   renderSkillTree(c, derived);
@@ -2803,10 +2809,13 @@ async function jobChangeAction(body, pendingText, experienceTrace = null) {
 // G8L-203: the doll follows the live job (derived.jobId), not the trailing SQL snapshot;
 // the novice fallback is only shown for a novice or a job with no showcase body.
 const noviceFallbackAllowed = (c) => !c.look && (Number(c.classId) === 0 || Boolean(characterShowcase.manifest && !showcaseLayersFor(c).body));
-function setEquipment(c, items = [], derived = lastState?.derived) {
+function setEquipment(c, items = [], derived = lastState?.derived, pushed = false) { // pushed: as setInventory (player-items.js), drawn again only when what the slots show changed
   if (!c) return;
   c = window.RoPaperdollFit?.liveCharacter(c, derived) ?? c;
   if (c.look) c = {...c, hair:c.look.hair, hairColor:c.look.hairColor, sex:c.look.sex === 0 ? 'F' : 'M'};
+  const shown = [items, inventoryItems, c.name, c.classId, c.sex, c.hair, c.hairColor, JSON.stringify(c.look)], drawn = setEquipment.drawn;
+  if (pushed && drawn && Date.now() - drawn.at < 5000 && shown.every((value, i) => value === drawn.shown[i])) return;
+  setEquipment.drawn = { shown, at: Date.now() };
   const job = jobNames[c.classId] ?? `職業 ${c.classId}`;
   if (!window.RoAppearanceEnabled && !characterShowcase.manifest) window.RoPaperdollFit?.setFallbackBody($('#paperdollBody'), c, noviceFallbackAllowed(c), paperdollAsset);
   characterShowcase.character = c;
@@ -4374,8 +4383,8 @@ function applyStateBody(incoming) {
   setMusicContext(state.character?.map);
   const editingChat = document.activeElement === $('#chatInput');
   if (!editingChat) {
-    setInventory(state.inventory);
-    setEquipment(state.character, optimisticItemActions.size ? equippedItemEntries() : state.equipment);
+    setInventory(state.inventory, true);
+    setEquipment(state.character, optimisticItemActions.size ? equippedItemEntries() : state.equipment, state.derived, true);
   }
   if (state.world) setServices(state.world); // G8L-211: a pushed body without world/items keeps what is shown
   if (Array.isArray(state.items)) setLoot(state.items);
@@ -6420,12 +6429,13 @@ function renderCharacterResetState() {
   ]) {
     const remaining = resetRemainingSeconds(type);
     const pending = characterResetPending === type;
-    $(`#${stateId}`).textContent = pending
+    const state = $(`#${stateId}`), button = $(`#${buttonId}`), text = pending
       ? '伺服器確認中'
       : remaining === null ? '狀態讀取中'
         : remaining > 0 ? `冷卻中：${formatResetRemaining(remaining)}`
-          : '可立即重置';
-    $(`#${buttonId}`).disabled = characterResetBusy || pending || remaining === null || remaining > 0;
+          : '可立即重置', off = characterResetBusy || pending || remaining === null || remaining > 0;
+    if (state.textContent !== text) state.textContent = text; // each second: the same words are not written again
+    if (button.disabled !== off) button.disabled = off;
   }
 }
 let characterResetReadSerial = 0;
@@ -6526,7 +6536,7 @@ setInterval(() => {
     renderCharacterResetState();
   }
   // UI-only cooldown repaint; never reads state or command results.
-  renderCharacterResetState();
+  if (!document.documentElement.classList.contains('odin-fs')) renderCharacterResetState(); // not under the eye's full screen (g211-fps-main)
 }, 1000);
 $('#skillList').onclick = async (event) => {
   const button = event.target.closest('[data-skill-id]');
@@ -6643,10 +6653,12 @@ addEventListener('keydown', (event) => {
 });
 addEventListener('pagehide', () => { clearWorldMapTravelBlockTimer(); worldMapTravelLifetime.abort(); worldMapTravelLifetime = new AbortController(); worldMapTravelPresentation?.dispose(); heimdallMedia?.dispose(); });
 setInterval(() => {
-  if (!$('#game').classList.contains('hidden'))
-    $('#duration').textContent = duration(sessionStartedAt, sessionEndedAt, lastState?.derived?.farmUpMs);
+  if (document.documentElement?.classList.contains('odin-fs')) return; // g211-fps-main: nobody sees these words under the eye's full screen; the same words are not written again
+  const clock = $('#duration'), elapsed = duration(sessionStartedAt, sessionEndedAt, lastState?.derived?.farmUpMs);
+  if (!$('#game').classList.contains('hidden') && clock.textContent !== elapsed)
+    clock.textContent = elapsed;
   if (nativeLogSyncedAt) renderNativeLogFreshness();
-  else if (lastEventAt && performance.now() - lastEventAt > 2000 && currentRunning)
+  else if (lastEventAt && performance.now() - lastEventAt > 2000 && currentRunning && $('#logLatency').textContent !== '等待戰鬥事件')
     $('#logLatency').textContent = '等待戰鬥事件';
 }, 1000);
 setupFoldableWindows();

@@ -493,7 +493,7 @@
     const { postStart, postFrame, postEnd } = root.roOdinEyePost.create({
       root, doc, win, log, makeCanvas, reduceMotion, st, duration: DUR,
     });
-    const { syncView, revealClip, fullClip, debrisOf, showBattle, battleRow, hideBattle, shownRatio, FULL_GONE } = root.roOdinEyePost.full({ doc, log, win, st, sm, // 全開的視角／裁切／碎片／戰鬥訊息窗；時間軸仍是這裡的 progress
+    const { syncView, revealClip, fullClip, debrisOf, showBattle, fillBattle, battleRows, hideBattle, shownRatio, FULL_GONE } = root.roOdinEyePost.full({ doc, log, win, st, sm, // 全開的視角／裁切／碎片／戰鬥訊息窗；時間軸仍是這裡的 progress
       statsOf: () => options.stats ?? doc.querySelector?.('.hunt-stats-window'), fullK: (t) => fullK(t), at: () => st.t0 + progress(now()), breakT: (s) => breakT(s) });
 
     // The eye outlives anything FX does while reporting a fault.
@@ -554,9 +554,9 @@
     function stopFrame() { if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame); st.frame = null; }
     function onRows(records) {
       st.taken = st.taken.filter((span) => log.contains(span));
-      if (st.battle) for (const rec of records) for (const node of rec.addedNodes ?? []) battleRow(node); // 全開：戰鬥列逐行進訊息窗
+      if (st.battle) battleRows(records.flatMap((rec) => Array.from(rec.addedNodes ?? []))); // 全開：戰鬥列逐行進訊息窗
       if (!visible() || !st.opened) return;
-      rowsMoved(); // 各列矩形只在列變動時讀一次，抓字的幀內不讀
+      rowsMoved(); // 各列矩形在列變動後的下一個抓字 pass 讀一次（odin-eye-text.js）
       const t = now();
       for (const rec of records)
         for (const node of rec.addedNodes ?? []) {
@@ -731,6 +731,7 @@
       lockFull, // R1d: the page passes Native's explore.mapExplorable
       isOpen: () => st.opened,
       damageLayer: () => st.opened && visible() ? st.damage : null,
+      refillBattle: fillBattle, // 離開全螢幕（app.js pageUncovered）：蓋著的時候沒有逐行補的戰鬥訊息窗，從 LOG 補回最後一頁
       acceptDamageCue: () => { syncDamageWindow(); return false; }, // R3: Legacy's Damage draws the numbers (odin-rbl-feed); the eye's own layer is retired with the self-written scene
       projectDamage, projectDamageInto, trackDamage,
       legacyActive: () => st.rblShown, // G8L-211 plan B: Legacy's screen is the scene; its Damage and SoundManager own numbers and hit sounds
