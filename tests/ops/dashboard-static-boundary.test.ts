@@ -209,7 +209,8 @@ describe('dashboard static publication boundary', () => {
       }
       expect((await call(path)).status, path).toBe(404);
     }
-    const player = await call('/command-outcome.mjs');
+    expect((await call('/command-outcome.mjs')).headers['cache-control']).toBe('public, max-age=0, must-revalidate'); // asked without its version
+    const player = await call('/command-outcome.mjs?v=0123456789abcdef');
     expect(player.headers['cache-control']).toBe('public, max-age=300, must-revalidate');
     expect(typeof player.headers.etag).toBe('string');
     const conditional = await call('/command-outcome.mjs', 'GET', false, {'if-none-match': player.headers.etag!});
