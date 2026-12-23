@@ -125,5 +125,5 @@ export function barSpot({ w, h, W, top = 8, avoid = [] }) {
   for (const r of [...avoid].sort((a, b) => a.y0 - b.y0)) if (x < r.x1 + 4 && x + w > r.x0 - 4 && y < r.y1 + 4 && y + h > r.y0 - 4) y = Math.ceil(r.y1 + 6);
   return { x, y };
 }
-// 代幣飛的弧線（二次貝茲）：k 0～1；c 是弧頂那個控制點
-export const arc = (a, c, b, k) => { const q = 1 - k; return { x: q * q * a.x + 2 * q * k * c.x + k * k * b.x, y: q * q * a.y + 2 * q * k * c.y + k * k * b.y }; };
+// 代幣飛的弧線（二次貝茲）：k 0～1；c 是弧頂那個控制點；out：寫進哪個物件（每格重複用同一個）
+export const arc = (a, c, b, k, out = {}) => { const q = 1 - k; out.x = q * q * a.x + 2 * q * k * c.x + k * k * b.x; out.y = q * q * a.y + 2 * q * k * c.y + k * k * b.y; return out; };

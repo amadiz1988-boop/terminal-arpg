@@ -35,7 +35,7 @@ export function installStageGold(L, options) {
   const glow = installGoldGlow({ gl: () => Renderer.gl, createProgram: (g, v, f) => WebGL.createShaderProgram.call(WebGL, g, v, f), SpriteRenderer, Damage, at: e => at(e.position[0], e.position[1], e.position[2] + LIFT), size, now, clock: () => show.clock() });
 
   // ---- 這一隻 ----
-  let key = null, loading = null, tries = 3; // 金色精靈放在 Legacy 的快取裡，30 秒沒用就會被清掉（Core/MemoryManager.js _rememberTime）：每次出現前確認還在。tries：載不到最多再試幾次（每隻重算）
+  let key = null, loading = null, tries = 3, quiet = true, asked = -Infinity; // 金色精靈放在 Legacy 的快取裡，30 秒沒用就會被清掉（Core/MemoryManager.js _rememberTime）：每次出現前確認還在。tries：載不到最多再試幾次（每隻重算）；quiet：聲音還沒解開；asked：什麼時候說來了一隻
   let next = null, gold = null, run = null, entity = null, fate = null; // next 等著出現；gold、run 這一隻與牠的一生；fate 最後怎麼演 { kind, t, … }
   let play = 0, last = 0, checked = -Infinity, stopped = true, lost = 0, hold = 0, freeze = 0, hurt = 0, blown = -Infinity, tried = -Infinity, wet = false, dressed = false, slit = null; // dressed：已經是金色的（還不是就不給看）；slit：最近那一刀的方向
   const body = { x: 0, y: 0, fx: 0, fy: 0, tx: 0, ty: 0, t: 0, ms: 1, high: 0, rest: 0, dash: 0, home: [0, 0], ox: 0, oy: 0, vx: 0, vy: 0, up: 0, uv: 0, s: 0, sv: 0, grow: 0, alpha: 0 }; // 這一跳從哪到哪、多久、多高；歇多久、連跳幾次；打的時候待在哪；被打飛多遠；離地；壓扁（正＝扁、負＝瘦高）；大小；透明
@@ -43,7 +43,8 @@ export function installStageGold(L, options) {
   const ready = () => key !== null && !loading && MemoryManager.exist(key);
   function prepare() { // 先載好、先編好：第一隻出現時不會卡一下。沒有牠的時候解開的聲音不留（檔案在瀏覽器快取裡，下一隻來再解）
     if (loading || tries <= 0) return; tries--; if (!key || !MemoryManager.exist(key)) key = null;
-    loading = Promise.all([sound.load(), key ?? loadGoldPoring({ Thread, Sprite, MemoryManager, gl: Renderer.gl }, SPR).catch(error => { console.warn('[gold] poring.spr', error); return null; })]).then(([, k]) => { key = k; loading = null; glow.prepare(); if (!next && !run) sound.unload(); });
+    quiet = true; void sound.load().then(() => { quiet = false; if (!next && !run) sound.unload(); });
+    loading = Promise.resolve(key ?? loadGoldPoring({ Thread, Sprite, MemoryManager, gl: Renderer.gl }, SPR)).catch(error => { console.warn('[gold] poring.spr', error); return null; }).then(k => { key = k; loading = null; try { glow.prepare(); } catch (error) { console.warn('[gold] shader', error); } });
   }
   function make() {
     const e = new Entity(); e.set({ objecttype: Entity.TYPE_PET, GID, job: JOB, PosDir: [Math.round(body.x), Math.round(body.y), 0], name: '', hp: -1, maxhp: -1, speed: 150 });
@@ -85,7 +86,8 @@ export function installStageGold(L, options) {
   }
   function step(t) {
     const dt = clamp((t - last) / 1000, 0, 0.1); last = t;
-    if (!run) { if (!next) return; if (next.until <= serverNow()) { next = null; options.ended?.('late'); return; } if (!ready()) return; if (t - checked < 200) return; checked = t; if (blocked()) return; appear(); return; }
+    if (!run) { if (!next) return; if (next.until <= serverNow()) { next = null; options.ended?.('late'); return; } if (!ready() || (quiet && t - asked < 1500)) return; if (t - checked < 200) return; // 聲音最多等 1.5 秒：網路慢時先出來，不讓牠在等的時候過期
+      checked = t; if (blocked()) return; appear(); return; }
     if (!fate && (t - checked > 200 || striking())) { checked = t; const was = stopped; stopped = striking() || blocked(); if (stopped && !was) { fingers.clear(); body.alpha = 0; } else if (was && !stopped) { const spot = place(null); if (spot) { body.x = spot[0]; body.y = spot[1]; hop(spot, 1, 0); body.rest = 300; pop(); } else stopped = true; } }
     if (!entity || EntityManager.get(GID) !== entity) { glow.on(null); entity = make(); act('IDLE'); } // 瞬移、同一張圖重進：Legacy 清掉所有實體（EntityManager.free）
     if (!ready()) prepare(); dressed = ready() && dressGold(entity, key); if (dressed && glow.target() !== entity) glow.on(entity); glow.front(run.phase() !== 'find' || fate !== null);
@@ -192,7 +194,7 @@ export function installStageGold(L, options) {
 
   return {
     prepare, takes, drop,
-    appear(one) { next = one; checked = -Infinity; tries = 3; hook(); prepare(); }, // 伺服器說來了一隻 { id, until }
+    appear(one) { next = one; checked = -Infinity; asked = now(); tries = 3; hook(); prepare(); }, // 伺服器說來了一隻 { id, until }
     answer(n) { const out = run?.answer(n, play); if (out) after(out); }, // 伺服器抽好幾枚了
     leave(text) { if (run?.leave()) after({ gone: 'refused' }); if (text) say(text); }, say,
     phase: () => (run ? run.phase() : next ? 'next' : null),

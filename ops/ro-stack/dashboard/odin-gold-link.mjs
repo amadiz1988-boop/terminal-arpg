@@ -9,7 +9,7 @@ import { installStageGold } from './odin-gold-stage.mjs';
 import { stateFetch } from './state-write.mjs';
 
 const defaultPost = (charId, body) => requestCommandJson(stateFetch, commandPath(charId), { method: 'POST', charId, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-const SILENT = '連線慢了一點，牠先溜走了。代幣有入帳的話，上面的數字會自己更新';
+const SILENT = '連線慢了一點，牠先溜走了\n代幣有入帳的話，上面的數字會自己更新';
 const whole = (n, low, high) => Number.isInteger(n) && n >= low && n <= high;
 // 回條 { id, tokens, before, wallet }：對得上這一隻、帳加得起來才算數，否則 null（不拿來演）
 export function goldReceipt(gold, id) { return gold && gold.id === id && whole(gold.tokens, 1, 100) && whole(gold.before, 0, 0xffffffff) && gold.wallet === gold.before + gold.tokens ? gold : null; }
@@ -27,7 +27,7 @@ export function createGoldLink({ doc = globalThis.document, win, stage, charId, 
     win, blocked, striking, quality, audioContext, set, calm: () => view.matchMedia('(prefers-reduced-motion: reduce)').matches,
     serverNow: () => (globalThis.roServerTime ? globalThis.roServerTime.serverMs + performance.now() - globalThis.roServerTime.localMs : Date.now()), // 同 odin-gfx-sky.mjs serverNow
     balance() { purse.server(wallet()); purse.begin(); return purse.shown(); }, first: send,
-    land(n) { purse.land(n); paint(); }, ended(how) { if (how === 'silent') gold.say(SILENT); if (how === 'done') { purse.end(); paint(); } },
+    land(n) { purse.land(n); paint(); }, ended(how) { if (how === 'silent') { cast = null; gold.say(SILENT); } if (how === 'done') { purse.end(); paint(); } },
   }); });
   const paint = () => { gold.write(purse.shown()); repaint(); };
 

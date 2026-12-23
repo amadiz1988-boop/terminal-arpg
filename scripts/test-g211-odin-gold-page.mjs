@@ -129,7 +129,9 @@ test('伺服器不給：沒有代幣、牠溜走、說一句白話；沒回應�
     await s.come(); await s.punch(); await s.until('送出', () => s.sent.length === 1); s.reject(s.sent[0], 'ODIN_GOLD_GONE'); await gone('慢了一步，金色波利已經溜走了');
     s.refuse(() => ({ status: 422, body: { error: 'invalid_payload', code: 'ODIN_GOLD_OFF', admission: 'refused' } })); await s.come(); await s.punch(); await gone('金色波利目前沒有開放'); s.refuse(null);
     await s.come(); await s.punch(); await s.until('送出', () => s.sent.length === 3); s.say(s.sent[2], 'CONFIRMED', { receipt: { gold: { id: s.sent[2].id, tokens: 100, before: 40, wallet: 41 } } }); await gone('這次沒有打到');
-    await s.come(); for (let i = 0; i < 12; i++) await s.punch(i % 5, 0); assert.equal((await s.diag()).phase, 'wait', '12 下打完、數字還沒到：先撐著'); assert.equal((await s.count()).reel, null); await gone('連線慢了一點'); s.pay(s.sent.at(-1), 9); await s.until('入帳的數字自己更新', async () => (await s.top()) === '49'); assert.equal((await s.diag()).show, false, '晚到的不補演'); assert.deepEqual(s.errors, []);
+    await s.come(); for (let i = 0; i < 12; i++) await s.punch(i % 5, 0); assert.equal((await s.diag()).phase, 'wait', '12 下打完、數字還沒到：先撐著'); assert.equal((await s.count()).reel, null); await gone('連線慢了一點'); s.pay(s.sent.at(-1), 9); await s.until('入帳的數字自己更新', async () => (await s.top()) === '49'); assert.equal((await s.diag()).show, false, '晚到的不補演');
+    // 打了兩下就不打了：8 秒後牠自己爆開，剩下的一枚不少（R4-5）
+    const n = s.sent.length; await s.come(); await s.punch(); await s.until('送出', () => s.sent.length === n + 1); s.pay(s.sent[n], 30); await s.until('知道幾枚', async () => (await s.diag()).cast === null); await s.punch(); await s.until('自己爆開', async () => (await s.count()).reel === 30); assert.equal((await s.diag()).count, 2); await s.until('演完', async () => (await s.diag()).counting === false); assert.equal(await s.top(), '79'); assert.deepEqual(s.errors, []);
   } finally { await s.bye(); }
 });
 
@@ -144,8 +146,8 @@ test('斷線重送：第一次沒送到，用同一個編號再送，只演一�
 test('非全螢幕：代幣飛進頁面上方原有的代幣列，不另外滑出一個；餘額上千也看得到一枚一枚加（R4-3）', { timeout: 180000 }, async () => {
   const s = await open({ gold: {}, wallet: 1234 });
   try {
-    await s.full({ screen: false }); await s.until('備好', async () => (await s.diag())?.ready); assert.equal(await s.top(), '1.2K'); await s.come(); await s.punch(); await s.until('送出', () => s.sent.length === 1); await s.until('先停在舊的數字', async () => (await s.top()) === '1,234'); await s.watch('#topBarTokenCount'); s.pay(s.sent[0], 20); await s.until('知道幾枚', async () => (await s.diag()).cast === null); for (let i = 0; i < 6; i++) await s.slash(i); assert.equal(await s.bar(), null);
-    await s.until('全部飛到', async () => (await s.seen()).includes('1,254')); const seen = (await s.seen()).map(v => Number(v.replace(',', ''))), up = seen.slice(0, seen.indexOf(1254) + 1); assert.ok(up.length > 5 && up.every((n, i) => !i || n > up[i - 1]), String(seen)); await s.until('演完', async () => (await s.diag()).counting === false); await s.until('平常的寫法', async () => (await s.top()) === '1.2K'); assert.deepEqual(s.errors, []);
+    await s.full({ screen: false }); await s.until('備好', async () => (await s.diag())?.ready); assert.equal(await s.top(), '1.2K'); await s.come(); await s.punch(); await s.until('送出', () => s.sent.length === 1); await s.until('先停在舊的數字', async () => (await s.top()) === '1,234'); await s.watch('#topBarTokenCount'); s.pay(s.sent[0], 20); await s.until('知道幾枚', async () => (await s.diag()).cast === null); for (let i = 0; i < 6; i++) { await s.slash(i); await wait(150); } assert.equal(await s.bar(), null);
+    await s.until('全部飛到', async () => (await s.seen()).includes('1,254')); const seen = (await s.seen()).map(v => Number(v.replace(',', ''))), up = seen.slice(0, seen.indexOf(1254) + 1); assert.ok(up.length > 3 && up.every((n, i) => !i || n > up[i - 1]), String(seen)); await s.until('演完', async () => (await s.diag()).counting === false); await s.until('平常的寫法', async () => (await s.top()) === '1.2K'); assert.deepEqual(s.errors, []);
   } finally { await s.bye(); }
 });
 

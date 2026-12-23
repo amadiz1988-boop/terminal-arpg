@@ -9,6 +9,7 @@ export const ICON = '/api/gacha/assets/gods/item-icons/gacha-currency.png'; // �
 export const MOST = Object.freeze({ coins: 24, tokens: 16, glass: 4, sparks: 48 }); // 同時最多幾個
 const SLOW = 0.22, BAR_MS = 1500; // 慢動作剩幾成速度；演完多久收起臨時代幣列
 const HAN = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif', FONT = `"Arial Black",Impact,${HAN}`, INK = '#5a2a00', RIM = '#fff3c0', FACE = [[0.1, '#fffde8'], [0.48, '#ffd84a'], [0.54, '#e58f0c'], [0.95, '#ffe58a']];
+const EDGE = [[9, '#ff9d1e', 0.35], [4.5, '#ffd75a', 0.8], [1.8, '#ffffff', 1]], TAIL = [[0.1, 0.2], [0.05, 0.4], [0, 0.75]], HERE = { x: 0, y: 0 }, GHOST = { x: 0, y: 0 }; // 刀光三層的寬、色、濃；代幣後面拖的光；每格重複用的座標
 const clamp01 = x => Math.min(1, Math.max(0, x)), out3 = x => 1 - (1 - clamp01(x)) ** 3, pool = (n, make) => Array.from({ length: n }, make);
 
 // calm()：減少動態（不噴金幣、不轉光）；few()：省電（金幣、火花減半）；land(n, i, last)：一枚代幣落進代幣列；total(n, tier)：拉霸停了；glass()：金幣敲到玻璃；done()：全部演完、代幣列也收好
@@ -87,11 +88,11 @@ export function createGoldShow({ doc = globalThis.document, win, calm = () => fa
   }
   function blade(q, k) { // 刀光：中間寬兩頭尖的一道，先畫過去再淡掉
     const head = clamp01(k / 0.35), tail = clamp01((k - 0.35) / 0.65), a = 1 - tail, x0 = q.x0 + (q.x1 - q.x0) * tail * 0.6, y0 = q.y0 + (q.y1 - q.y0) * tail * 0.6, x1 = q.x0 + (q.x1 - q.x0) * head, y1 = q.y0 + (q.y1 - q.y0) * head, dx = q.x1 - q.x0, dy = q.y1 - q.y0, len = Math.hypot(dx, dy) || 1, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-    for (const [w, c, o] of [[9, '#ff9d1e', 0.35], [4.5, '#ffd75a', 0.8], [1.8, '#ffffff', 1]]) { const nx = -dy / len * w, ny = dx / len * w; g.globalAlpha = a * o; g.fillStyle = c; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(mx + nx, my + ny, x1, y1); g.quadraticCurveTo(mx - nx, my - ny, x0, y0); g.fill(); }
+    for (const [w, c, o] of EDGE) { const nx = -dy / len * w, ny = dx / len * w; g.globalAlpha = a * o; g.fillStyle = c; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(mx + nx, my + ny, x1, y1); g.quadraticCurveTo(mx - nx, my - ny, x0, y0); g.fill(); }
   }
   function fly(q, k) { // 先蹦出來停一下，再加速飛過去；後面拖一點光
-    const at = u => arc(q.from, q.bend, q.to, u < 0.3 ? 0.42 * out3(u / 0.3) : 0.42 + 0.58 * ((u - 0.3) / 0.7) ** 1.9), p = at(k), size = 15 * (1.15 - 0.35 * k) * (q.n > 1 ? 1.15 : 1) * (k < 0.1 ? 0.4 + 6 * k : 1);
-    for (const [d, a] of [[0.1, 0.2], [0.05, 0.4], [0, 0.75]]) { const b = d ? at(Math.max(0, k - d)) : p, r = size * (d ? 1.25 : 1.9); g.globalAlpha = a; g.drawImage(art.glow, b.x - r, b.y - r, r * 2, r * 2); }
+    const at = (u, out) => arc(q.from, q.bend, q.to, u < 0.3 ? 0.42 * out3(u / 0.3) : 0.42 + 0.58 * ((u - 0.3) / 0.7) ** 1.9, out), p = at(k, HERE), size = 15 * (1.15 - 0.35 * k) * (q.n > 1 ? 1.15 : 1) * (k < 0.1 ? 0.4 + 6 * k : 1);
+    for (const [d, a] of TAIL) { const b = d ? at(Math.max(0, k - d), GHOST) : p, r = size * (d ? 1.25 : 1.9); g.globalAlpha = a; g.drawImage(art.glow, b.x - r, b.y - r, r * 2, r * 2); }
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; if (icon) g.drawImage(icon, p.x - size, p.y - size, size * 2, size * 2); else g.drawImage(art.coin, 0, 0, 48, 48, p.x - size, p.y - size, size * 2, size * 2);
     if (q.n > 1) word(`×${q.n}`, p.x + size * 1.35, p.y + size * 0.7, 17); g.globalCompositeOperation = 'lighter';
   }
@@ -145,7 +146,7 @@ export function createGoldShow({ doc = globalThis.document, win, calm = () => fa
       for (let i = few() || calm() ? 12 : 26; i > 0; i--) { const a = rnd() * 6.28, v = 200 + rnd() * 420; put(shards, { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 2 + rnd() * 2, t, ms: 320 + rnd() * 320 }); }
       send(rest, x, y, MOST.tokens, 52, 170); reel = { n, tier, t: t + 120, x: (box.x0 + box.x1) / 2, y: box.y0 + (box.y1 - box.y0) * 0.33, px: [46, 52, 62, 74, 92][tier], told: false };
     },
-    say(text, x, y) { start(); note = { lines: text.length > 20 ? [text.slice(0, Math.ceil(text.length / 2)), text.slice(Math.ceil(text.length / 2))] : [text], x, y, t: clock() }; },
+    say(text, x, y) { start(); note = { lines: text.split('\n'), x, y, t: clock() }; }, // 白話提示，2.6 秒
     flying: () => tokens.reduce((s, q) => s + (q.on ? q.n : 0), 0),
     // 立刻收：還在飛的當場落地（不響）。換圖、關眼、斷線
     settle() { for (const q of tokens) if (q.on) { q.on = false; land(q.n, -1, true); } if (bar) { bar.remove(); bar = null; } close = Infinity; const was = running; wipe(); if (was) done(); },

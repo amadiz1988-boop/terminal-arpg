@@ -143,7 +143,7 @@ export const COMMAND_TABLE = Object.freeze([
   // 諸神黃昏斷界 (Native process_odin_strike) is admitted the same way: its receipt holds every hit and when they land, the power left is the strike field.
   // 金色波利 (Native process_odin_gold): the first blow at the one the gold field shows; its receipt says how many tokens and the balance.
   ...['odin_eye', 'odin_strike', 'odin_gold'].map(action => Object.freeze({id: `sight.${action.slice(5)}`, method: 'POST', path: OWNERSHIP, match: Object.freeze({action}), kind: 'native', native: action,
-    entry: Object.freeze({gate: true}), stopFarm: false, cells: Object.freeze([]), replaces: Object.freeze([]), routeSet: false,
+    entry: Object.freeze({gate: true}), stopFarm: false, cells: Object.freeze(action === 'odin_gold' ? ['wallet'] : []), replaces: Object.freeze([]), routeSet: false,
     reasons: Object.freeze(['invalid_payload', 'invalid_transition', 'not_found', 'ownership_conflict', 'storage_error']),
     flow: 'F105', owner: 'W-RESULT', status: 'wired', film: null, filmFollow: null})),
   // G8L-211 town explore (Native process_explore_move / process_explore_enter, #318): the same view-command admission as odin_eye (0 world read,
