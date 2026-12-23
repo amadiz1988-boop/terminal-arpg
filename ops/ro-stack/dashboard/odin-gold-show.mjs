@@ -52,7 +52,7 @@ export function createGoldShow({ doc = globalThis.document, win, calm = () => fa
     if (!calm()) bar.animate([{ transform: 'translateY(-14px) scale(.9)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'cubic-bezier(.2,.9,.3,1.2)' });
   }
   const writeBar = () => { if (bar) bar.lastChild.textContent = count === null ? '—' : count.toLocaleString('en-US'); };
-  function shutBar() { const el = bar; bar = null; close = Infinity; if (!el) return; if (calm()) { el.remove(); return; } el.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-14px) scale(.9)', opacity: 0 }], { duration: 200, easing: 'ease-in' }).finished.catch(() => {}).then(() => el.remove()); }
+  function shutBar() { const el = bar; bar = null; close = Infinity; if (!el) return; if (calm()) { el.remove(); return; } el.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-14px) scale(.9)', opacity: 0 }], { duration: 200, easing: 'ease-in', fill: 'forwards' }).finished.catch(() => {}).then(() => el.remove()); }
   const goal = () => { if (bar) return spot; const r = chip()?.r; return r ? { x: r.left + 11, y: r.top + r.height / 2 } : { x: W / 2, y: 30 }; };
   function bump() { const el = bar ?? chip()?.el; el?.animate([{ transform: 'scale(1)', filter: 'brightness(1)' }, { transform: 'scale(1.22)', filter: 'brightness(1.9)' }, { transform: 'scale(1)', filter: 'brightness(1)' }], { duration: 240, easing: 'ease-out' }); }
 
