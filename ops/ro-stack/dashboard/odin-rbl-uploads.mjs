@@ -70,3 +70,14 @@ export const KEPT = 1 << 20; const kept = new Map(), ids = new WeakMap(); let la
 const named = key => key.map(v => { if (v === null || typeof v !== 'object') return v; let n = ids.get(v); if (!n) ids.set(v, n = ++last); return `#${n}`; }).join(); // key：EntityComposer makeKey 那一串
 export function keptStack(key) { const name = named(key), px = kept.get(name); if (!px) return null; kept.delete(name); kept.set(name, px); return px; } // 剛用過的排到最後
 export function keepStack(key, { data }) { const px = new Uint8Array(data.buffer); held += px.length; for (const [k, old] of kept) { if (held <= KEPT) break; kept.delete(k); held -= old.length; } kept.set(named(key), px); return px; }
+
+// ---- .str 特效放完留著（Core/MemoryManager.js clean：30 秒沒用到就清，下次再放同一招，檔案和每一張圖從頭載）
+// 最近放過的留著，貼圖加起來最多 EFFECTS；超過的從最久沒放的開始清。30 秒內用過的照舊不清、不算在裡面。解好的大小：一到二轉與進階二轉有 .str 的 99 招中位 0.36 MB、九成在 0.94 MB 以下，三轉以上中位約 0.9 MB。
+// 原廠對照：roBrowser 自己註明 30 秒是給共用主機設的，一般建議留 120～300 秒（MemoryManager.js:23-24）。手機記憶體小，所以不是放長時間，是設總量上限。
+export const EFFECTS = 4 << 20;
+const weigh = str => [...new Set(str.layers.flatMap(l => l.materials ?? []))].reduce((n, t) => n + (t?.g8lSize ? t.g8lSize[0] * t.g8lSize[1] * 4 : 0), 0); // 同一張圖共用一張貼圖，只算一次
+export function keptEffects(memory, tick) { // memory：檔名 → MemoryItem；回傳要留的檔名。讀 _data：data 那個取值會把它記成剛用過（MemoryItem.js:63-66）
+  const kept = new Set(); let room = EFFECTS;
+  for (const name of Object.keys(memory).filter(k => memory[k]._data?.layers && memory[k].lastTimeUsed < tick).sort((a, b) => memory[b].lastTimeUsed - memory[a].lastTimeUsed)) { room -= weigh(memory[name]._data); if (room < 0) break; kept.add(name); }
+  return kept;
+}

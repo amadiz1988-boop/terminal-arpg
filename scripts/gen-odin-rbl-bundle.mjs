@@ -156,8 +156,11 @@ export const spriteAtlas = swapPlugin('g8l-sprite-atlas', 'Renderer/SpriteAtlas.
 export const IDLE_CLEAN_SWAPS = Object.freeze([
   [/requestIdleCallback\(function cleanChunk\(deadline\) \{/, 'g8lIdle(function cleanChunk(deadline) {'],
   [/requestIdleCallback\(cleanChunk\);/, 'g8lIdle(cleanChunk);'],
+  // g211-fps-main（12/24）：最近放過的 .str 特效留著（貼圖加起來最多 4 MB），不是 30 秒沒放就丟：odin-rbl-uploads.mjs keptEffects
+  [/\t\tconst tick = now - _rememberTime;\n/, '\t\tconst tick = now - _rememberTime;\n\t\tconst g8lKept = g8lKeptEffects(_memory, tick);\n'],
+  [/if \(item\.complete && item\.lastTimeUsed < tick\) \{/, 'if (item.complete && item.lastTimeUsed < tick && !g8lKept.has(keys[i])) {'],
 ]);
-export const idleCleanFill = code => `const g8lIdle = callback => (globalThis.requestIdleCallback ?? (run => setTimeout(() => run({ didTimeout: true, timeRemaining: () => 1 }), 1)))(callback);\n${swapped('Core/MemoryManager.js', IDLE_CLEAN_SWAPS, code)}`;
+export const idleCleanFill = code => `import { keptEffects as g8lKeptEffects } from '../../../odin-rbl-uploads.mjs';\nconst g8lIdle = callback => (globalThis.requestIdleCallback ?? (run => setTimeout(() => run({ didTimeout: true, timeRemaining: () => 1 }), 1)))(callback);\n${swapped('Core/MemoryManager.js', IDLE_CLEAN_SWAPS, code)}`;
 export const idleClean = swapPlugin('g8l-idle-clean', 'Core/MemoryManager.js', idleCleanFill);
 // 舞台和背景檔要同一份（odin-rbl-worker-loads.mjs pairWorker）：兩邊各寫一個 BUILD，打包完換成背景檔的內容雜湊（下面 pinWorkers）。
 const BUILD = 'g8l-worker-build';
@@ -166,12 +169,19 @@ export const threadFill = code => `import { pairWorker as g8lPairWorker } from '
 ], code)}`;
 export const readyFill = code => swapped('Core/ThreadEventHandler.js', [[/postMessage\(\{ type: 'THREAD_READY' \}\);/, `postMessage({ type: 'THREAD_READY', data: '${BUILD}' });`]], code);
 export const workerPair = swapPlugin('g8l-worker-pair', 'Core/Thread.js', threadFill);
+// G8L-211 g211-fps-main（12/24）：特效圖在背景檔就解好了（odin-rbl-worker-loads.mjs effectPictures）。.bmp 收到的不是網址就直接存起來，不再請瀏覽器解碼、壓成 PNG 文字；.str 裡同一張圖共用一張貼圖（odin-rbl-textures.mjs g8lShared）。vendor 檔不動。
+export const EFFECT_PICTURE_SWAPS = Object.freeze([
+  [/\t\t\tcase 'bmp':\n/, "\t\t\tcase 'bmp':\n\t\t\t\tif (typeof data !== 'string') {\n\t\t\t\t\tMemory.set(input.filename, data, error);\n\t\t\t\t\treturn;\n\t\t\t\t}\n"],
+  [/WebGL\.texture\(gl, loadedUrl, function \(loadedTexture\) \{/, 'WebGL.g8lShared(gl, loadedUrl, function (loadedTexture) {'],
+]);
+export const effectPictureFill = code => swapped('Core/Client.js', EFFECT_PICTURE_SWAPS, code);
+export const effectPicture = swapPlugin('g8l-effect-picture', 'Core/Client.js', effectPictureFill);
 const workerLoads = { name: 'g8l-worker-loads', transform(code, id) {
   const file = id.replaceAll('\\', '/');
   if (file.endsWith('/vendor/rbl/Loaders/Ground.js')) return groundFill(code);
   if (!file.endsWith('/vendor/rbl/Core/ThreadEventHandler.js')) return null;
-  // G8L-211 mem-budget B：怪物與 NPC 圖保留索引（indexedLooks）；M08：地圖資料移轉不複製（transferOwned）；M44：怪物與 NPC 圖裁掉多餘空白（trimLooks）；camera-polish：刀光越暗越透明（softTrails）、記下純黑地磚（markVoid）；FPS-8：地面與模型切塊（cutPosted）
-  return `import G8lMapLoader from '../Loaders/MapLoader.js';\nimport G8lFileManager from './FileManager.js';\nimport { oneLoadAtATime, indexedLooks, transferOwned, trimLooks, softTrails, markVoid } from '../../../odin-rbl-worker-loads.mjs';\nimport { cutPosted } from '../../../odin-map-chunks.mjs';\noneLoadAtATime(G8lMapLoader);\nindexedLooks(G8lFileManager);\ntrimLooks(G8lFileManager);\nsoftTrails(G8lFileManager);\nmarkVoid(G8lMapLoader);\ntransferOwned(self, cutPosted);\n${readyFill(code)}`;
+  // G8L-211 mem-budget B：怪物與 NPC 圖保留索引（indexedLooks）；M08：地圖資料移轉不複製（transferOwned）；M44：怪物與 NPC 圖裁掉多餘空白（trimLooks）；camera-polish：刀光越暗越透明（softTrails）、記下純黑地磚（markVoid）；g211-fps-main：特效圖先解好（effectPictures）；FPS-8：地面與模型切塊（cutPosted）
+  return `import G8lMapLoader from '../Loaders/MapLoader.js';\nimport G8lTarga from '../Loaders/Targa.js';\nimport G8lFileManager from './FileManager.js';\nimport { oneLoadAtATime, indexedLooks, transferOwned, trimLooks, softTrails, markVoid, effectPictures } from '../../../odin-rbl-worker-loads.mjs';\nimport { cutPosted } from '../../../odin-map-chunks.mjs';\noneLoadAtATime(G8lMapLoader);\nindexedLooks(G8lFileManager);\ntrimLooks(G8lFileManager);\nsoftTrails(G8lFileManager);\nmarkVoid(G8lMapLoader);\neffectPictures(G8lFileManager, G8lTarga);\ntransferOwned(self, cutPosted);\n${readyFill(code)}`;
 } };
 
 // G8L-211 記憶體第三批 5：EntityComposer.end 每個實體各建一張合成畫布（EntityComposer.js:187-191），GL 路徑上傳後只剩貼圖在用
@@ -276,7 +286,7 @@ const preloadOf = (source, dir) => {
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, damageNumber, idleClean, workerPair],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, damageNumber, idleClean, workerPair, effectPicture],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)

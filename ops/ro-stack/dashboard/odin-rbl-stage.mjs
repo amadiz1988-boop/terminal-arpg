@@ -29,7 +29,7 @@ import WebGL, { getContext } from './vendor/rbl/Utils/WebGL.js';
 import { hooks } from './vendor/rbl/__stubs__/Network/NetworkManager.js';
 import Background from './vendor/rbl/__stubs__/UI/Background.js';
 import Guild from './vendor/rbl/__stubs__/Engine/MapEngine/Guild.js'; // G8L-211 guild emblem (odin-rbl-env/Guild.js)
-import Texture from './vendor/rbl/Utils/Texture.js'; import { texturesLoading, texturesReset } from './odin-rbl-textures.mjs';
+import Texture from './vendor/rbl/Utils/Texture.js'; import { releaseTexture, texturesLoading, texturesReset } from './odin-rbl-textures.mjs';
 import PACKET from './vendor/rbl/__stubs__/Network/PacketStructure.js';
 import Damage from './vendor/rbl/Renderer/Effects/Damage.js'; import SpriteRenderer from './vendor/rbl/Renderer/SpriteRenderer.js'; import { installTwDamage, loadTwDamage, uploadTwDamage, twMobIds } from './odin-tw-damage.mjs'; import { installMobHpBar } from './odin-mob-hpbar.mjs'; import { installEffectKeep, installMobSwarm } from './odin-mob-swarm.mjs'; import { installTwMobSound } from './odin-tw-mob-sound.mjs'; // G8L-211 TW damage numbers
 import EffectManager from './vendor/rbl/Renderer/EffectManager.js'; import { installEffectFree, keepPrograms, warmEffects } from './odin-rbl-effect-free.mjs'; // G8L-211 mem-growth: an effect's own texture goes when it ends
@@ -221,7 +221,7 @@ EffectManager.spamEffect = function (Params, ...rest) {
 // G8L-211 R2: iOS Safari has no requestIdleCallback, which MemoryManager.clean needs: the bundler gives that call its own fallback (scripts/gen-odin-rbl-bundle.mjs idleClean).
 
 // web-perf-bisect r3: Legacy's remove() asks gl.isTexture() per texture (Core/MemoryManager.js:228-233, a GPU round trip; its cleanChunk too): textures go first.
-MemoryManager.remove = removeWithoutQuery(MemoryManager.remove, MemoryManager); const keptLooks = keepLooks(MemoryManager), unwornLooks = keepLooks(MemoryManager); // r4: looks decoded ahead (primeLooks) wait for the hero (enter)
+MemoryManager.remove = removeWithoutQuery(MemoryManager.remove, MemoryManager, releaseTexture); const keptLooks = keepLooks(MemoryManager), unwornLooks = keepLooks(MemoryManager); // r4: looks decoded ahead (primeLooks) wait for the hero (enter)
 // r3: a look decoded ahead (preloadLooks) is packed into the sprite atlas then, not on its first draw, as SpriteBatch does on first use (open :250 init,
 // atlasFor :289 frame -> pack); batching off or no instancing: nothing. lookIdle: an idle moment (Legacy's cleanChunk; its timeout fallback, NetworkManager.js:92-97).
 function packLook(spr) {
