@@ -44,7 +44,7 @@ function synthGround(GND, W = 9, H = 7, seed = 7) {
 }
 const bytes = v => Buffer.from(v.buffer, v.byteOffset, v.byteLength);
 
-const filler = async (bundler = BUNDLER) => (await import(dataUrl(`${bundler.slice(bundler.indexOf('export const GROUND_SWAPS'), bundler.indexOf('const workerLoads'))}\n// ${seq++}`))).groundFill;
+const filler = async (bundler = BUNDLER) => (await import(dataUrl(`${bundler.slice(bundler.indexOf('export const GROUND_SWAPS'), bundler.indexOf('export const GROUND_UPLOAD_SWAPS'))}\n// ${seq++}`))).groundFill;
 async function fillRules(loads = LOADS, bundler = BUNDLER) {
   const groundFill = await filler(bundler);
   const loadsUrl = dataUrl(`${loads}\n// ${seq++}`);
