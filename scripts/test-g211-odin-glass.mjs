@@ -223,11 +223,13 @@ void test('install R7：平衡器任何一級，玻璃上的水珠、大水滴�
 void test('install R7：平衡器收掉薄霧那兩級真的省：雨天不畫霧那張小圖、合成不讀它，縮圖隔一格；太陽在前面時光暈、影子也不畫；乾玻璃轉鏡頭時倒影圖 0.1 秒一張；收放十次貼圖不增不減、同一批水珠', () => {
   for (const lean of [false, true]) { // 舊玻璃（退回開關）、省力玻璃（12/24 FPS-L1，預設）各驗一次
   const more = s => (lean ? 1 + (s.g.diagnostics().motes > 0 ? 1 : 0) : 0); // 省力玻璃每格多一筆 1/4 小圖；有浮塵時浮塵另一筆（舊玻璃和合成同一筆）
+  // 每格平均幾筆：舊玻璃剛好 old 筆；省力玻璃（12/24 第二刀）的縮圖與霧隔一格才畫、鏡頭沒動時約 0.1 秒一次，所以落在 [lo, hi]＋more
+  const draws = (got, s, old, [lo, hi], inst, msg) => { if (!lean) return assert.deepEqual(got, [old, inst], msg); const m = more(s); assert.equal(got[1], inst, msg); assert.ok(got[0] >= lo + m - 1e-9 && got[0] <= hi + m + 1e-9, `${msg ?? ''}（省力玻璃 ${got[0]}，要在 ${lo + m}～${hi + m}）`); };
   let air = 1; const fills = (at, force, o = {}) => { const s = recordingSetup({ clock: () => T(at), air: () => air, lean: () => lean, ...o }); s.g.force({ ms: T(at), ...force }); for (let i = 0; i < 40; i++) s.frame(33); return s; };
   const per = (s, n = 20, ms = 16) => { const a = s.log.draws, b = s.log.instanced; for (let i = 0; i < n; i++) s.frame(ms); return [(s.log.draws - a) / n, (s.log.instanced - b) / n]; };
-  const wet = fills('21:00', { weather: 'rain' }); assert.deepEqual(per(wet), [4 + more(wet), 1], '縮圖＋霧＋合成＋細水珠；大水滴一次'); const kept = wet.log.textures.size, n = wet.g.diagnostics().water.n; air = 0; wet.frame(); assert.deepEqual(per(wet), [2.5 + more(wet), 1]); assert.deepEqual([wet.u.uFilm[0], wet.u.uFog[0]], [0, 0]);
+  const wet = fills('21:00', { weather: 'rain' }); draws(per(wet), wet, 4, [2.2, 3], 1, '縮圖＋霧＋合成＋細水珠；大水滴一次'); const kept = wet.log.textures.size, n = wet.g.diagnostics().water.n; air = 0; wet.frame(); draws(per(wet), wet, 2.5, [2.1, 2.5], 1, '收掉薄霧：不畫霧、縮圖隔一格'); assert.deepEqual([wet.u.uFilm[0], wet.u.uFog[0]], [0, 0]);
   for (let i = 0; i < 10; i++) { air = i % 2; wet.frame(); wet.frame(); assert.equal(wet.log.textures.size, kept, '回來不重配'); } assert.ok(Math.abs(wet.g.diagnostics().water.n - n) < 40, '同一批水珠');
-  air = 1; const west = camLevel(environment('prontera', T('17:20')).sun.az), sunny = fills('17:20', { weather: 'clear', wet: 1 }, { camera: () => west, projection: () => PROJ }); assert.ok(sunny.g.params().key.front > 0.5, '太陽在前面'); assert.deepEqual(per(sunny), [5 + more(sunny), 2], '再加光暈一張、影子一次'); air = 0; sunny.frame(); assert.deepEqual(per(sunny), [2.5 + more(sunny), 1]);
+  air = 1; const west = camLevel(environment('prontera', T('17:20')).sun.az), sunny = fills('17:20', { weather: 'clear', wet: 1 }, { camera: () => west, projection: () => PROJ }); assert.ok(sunny.g.params().key.front > 0.5, '太陽在前面'); draws(per(sunny), sunny, 5, [3.2, 4], 2, '再加光暈一張、影子一次'); air = 0; sunny.frame(); draws(per(sunny), sunny, 2.5, [2.1, 2.5], 1, '收掉薄霧：光暈、影子也不畫');
   let turn = 0; air = 1; const dry = fills('12:00', { weather: 'clear', wet: 0 }, { camera: () => camYaw(turn += 2) }); assert.deepEqual(per(dry), [2 + more(dry), 0], '倒影圖＋合成，每格'); air = 0; dry.frame(); const [all] = per(dry, 60), slow = all - more(dry); assert.ok(slow > 1.1 && slow < 1.25, `60 格約 10 張：${slow}`);
   }
 });
