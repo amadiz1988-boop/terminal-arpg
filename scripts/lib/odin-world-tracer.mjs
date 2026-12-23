@@ -112,9 +112,11 @@ export function chartsOf(buffer, infos, { size = 2048, density = 0 } = {}) {
       charts.push({ t, k: [o, (o + 1) % 3, (o + 2) % 3], t2: -1, k2: null, lw: l[(o + 2) % 3], lh: l[(o + 1) % 3], group });
     }
   });
+  const spread = v => { v = (v | (v << 8)) & 0x00ff00ff; v = (v | (v << 4)) & 0x0f0f0f0f; v = (v | (v << 2)) & 0x33333333; return (v | (v << 1)) & 0x55555555; }; for (const c of charts) { const p = P(c.t, 0); c.m = spread(Math.max(0, p[0] / 2) | 0) | spread(Math.max(0, p[2] / 2) | 0) << 1; }
   const plan = d => { // 層架排版：高的先放；放得下就回每塊的位置
     for (const c of charts) { const s = infos[c.group].leaf ? 0.6 : 1; c.w = Math.min(200, Math.max(1, Math.round(c.lw * d * s))); c.h = Math.min(200, Math.max(1, Math.round(c.lh * d * s))); }
-    const list = [...charts].sort((a, b) => b.h - a.h || b.w - a.w); let x = 0, y = 0, row = 0; for (const c of list) { if (x + c.w + 1 > size) { x = 0; y += row; row = 0; } c.x = x; c.y = y; x += c.w + 1; row = Math.max(row, c.h + 1); } return y + row;
+    const list = [...charts].sort((a, b) => b.h - a.h || a.m - b.m); // 同高度照地圖位置排：畫面上相鄰的牆，在圖上也相鄰（顯示卡快取才吃得到）
+    let x = 0, y = 0, row = 0; for (const c of list) { if (x + c.w + 1 > size) { x = 0; y += row; row = 0; } c.x = x; c.y = y; x += c.w + 1; row = Math.max(row, c.h + 1); } return y + row;
   };
   let lo = 0.5, hi = 16; if (density) { lo = density; plan(lo); } else for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (plan(m) <= size) lo = m; else hi = m; }
   const rows = plan(lo); if (rows > size) throw new Error(`光影圖放不下：${rows} > ${size}`);

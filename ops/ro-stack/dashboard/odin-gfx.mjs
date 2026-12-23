@@ -317,7 +317,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const r = init.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
     mapName = String(MapRenderer.currentMap || '').replace(/\.(gat|rsw)$/i, '');
     if (bake?.texture) g.deleteTexture(bake.texture);
-    world.free(); modelsCrc = 0; bake = null; scene = null; fogBase = null; freeVtx(); rain.onMap(); meshCache = new WeakMap();
+    world.free(); if (worldLight()) { world.ground(_data.mesh); world.chunks.setGround(_data.mesh, [_data.width * 2, _data.height * 2]); } modelsCrc = 0; bake = null; scene = null; fogBase = null; freeVtx(); rain.onMap(); meshCache = new WeakMap();
     void loadBake(mapName);
     return r;
   };
@@ -452,7 +452,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const W = Altitude.width, H = Altitude.height, grid = new Float32Array(W * H).fill(NaN);
     const ground = (x, z) => { const cx = Math.min(W - 1, Math.max(0, Math.floor(x))), cz = Math.min(H - 1, Math.max(0, Math.floor(z))), k = cz * W + cx; let g = grid[k]; if (g !== g) g = grid[k] = -Altitude.getCellHeight(cx, cz); return g; };
     try { built = vertexTable(modelsData.buffer, modelsData.infos, scene, ground); } catch { modelsData = null; return; }
-    modelsData = null;
+    modelsData = null; if (worldLight()) world.tag(built.data);
     const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, built.width, built.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, built.data);
     for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
@@ -465,7 +465,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   let modelsReady = () => {}; const modelsHere = name => (modelsCrc ? Promise.resolve() : new Promise(ok => { modelsReady = ok; })).then(() => { if (name !== mapName) throw new Error('map changed'); }); // 模型可能比光影包晚到
   if (Models?.init) {
     const modelsInit = Models.init;
-    Models.init = function (...args) { const data = args[1], r = modelsInit.apply(this, args); if (worldLight()) { modelsCrc = crcOf(data.buffer); modelsReady(); } dropVtx(); modelsData = data; buildVtx(); rain.onModels(data); return r; }; // 雨 R2：頭上最高面（屋頂、樹冠）
+    Models.init = function (...args) { const data = args[1], r = modelsInit.apply(this, args); if (worldLight()) { modelsCrc = crcOf(data.buffer); world.models(data, glState.buffer, [Altitude.width, Altitude.height]); modelsReady(); } dropVtx(); modelsData = data; buildVtx(); rain.onModels(data); return r; }; // 雨 R2：頭上最高面（屋頂、樹冠）
   }
   // 4) 每幀：Ground.render 是每幀第一個畫的東西
   const shadowP = WebGL.createShaderProgram.call(WebGL, gl, SHADOW_VS, SHADOW_FS);
@@ -491,12 +491,12 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   }
   const packed = () => Boolean(state.bake && bake && world.pack);
   function worldUniforms(p) {
-    const n = worldNow; put(p, 'uG211World', gl.uniform1f, n ? 1 : 0); put(p, 'uG211Low', gl.uniform1i, WORLD.units.low); put(p, 'uG211Sh', gl.uniform1i, WORLD.units.depth); if (!n) return;
-    put(p, 'uG211Sun', gl.uniform3f, ...n.sun); put(p, 'uG211Sky', gl.uniform3f, ...n.sky); put(p, 'uG211SunD', gl.uniform4f, ...n.dir); put(p, 'uG211FilmK', gl.uniform1f, 0.07);
-    const m = world.shadow, S = WORLD.shadow; put(p, 'uG211ShK', gl.uniform3f, S.blur / S.size, S.lift, m ? 1 : 0); if (m && shadowSent.get(p) !== m) { shadowSent.set(p, m); gl.uniformMatrix4fv(uni(p, 'uG211ShM'), false, m.look); } // 矩陣只在重畫影子圖後才送
+    const n = worldNow; put(p, 'uG211World', gl.uniform1f, n ? 1 : 0); put(p, 'uG211Low', gl.uniform1i, WORLD.units.low); put(p, 'uG211Sh', gl.uniform1i, WORLD.units.depth); put(p, 'uG211Near', gl.uniform1i, WORLD.units.near); if (!n) return; put(p, 'uG211Win', gl.uniform4f, ...(world.window ?? [0, 0, 0, 0]));
+    put(p, 'uG211Sun', gl.uniform3f, ...n.sun); put(p, 'uG211Sky', gl.uniform3f, ...n.sky); put(p, 'uG211SunD', gl.uniform4f, ...n.dir); 
+    const m = world.shadow, S = WORLD.shadow; put(p, 'uG211ShK', gl.uniform3f, S.blur / S.size, 0, m ? 1 : 0); if (m && shadowSent.get(p) !== m) { shadowSent.set(p, m); gl.uniformMatrix4x3fv(uni(p, 'uG211ShM'), false, m.look); } // 矩陣只在重畫影子圖後才送
   }
   function worldModels(p) {
-    const n = worldNow; worldUniforms(p); put(p, 'uG211Atlas', gl.uniform1i, WORLD.units.atlas); put(p, 'uG211Vw', gl.uniform1i, WORLD.units.verts); put(p, 'uG211Ind', gl.uniform1i, WORLD.units.ind); if (!n) return;
+    const n = worldNow; worldUniforms(p); put(p, 'uG211Atlas', gl.uniform1i, WORLD.units.atlas); put(p, 'uG211Vw', gl.uniform1i, WORLD.units.verts); if (!n) return;
     const g = world.pack.w.gain; put(p, 'uG211MSun', gl.uniform3f, ...n.sun.map(c => c * g)); put(p, 'uG211MSky', gl.uniform3f, ...n.sky.map(c => c * g * world.pack.w.modelSky)); put(p, 'uG211GlowK', gl.uniform3f, ...n.glow); put(p, 'uG211LampK', gl.uniform3f, ...n.lamp); put(p, 'uG211Bk', gl.uniform4f, ...n.curve); put(p, 'uG211AtlasPx', gl.uniform2f, ...world.pack.px); put(p, 'uG211Rect', gl.uniform4f, ...bake.entry.rect);
   }
   // 單元 3／4：每幀重綁。擋風玻璃（odin-glass.mjs）也用這兩格、畫完解綁；以前「沒換圖就不重綁」，玻璃一開地面的烘焙光、樹影、雲影就全沒了（12/22）。
@@ -595,12 +595,13 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   let viewNow = null, projNow = null;
   // 影子圖用原廠自己的地面、模型繪製（MapRenderer.js:333、:370）換太陽視角畫深度；遮蔽淡化暫時關掉（不然主角旁的樹會在影子圖上破洞，也不會多問一次遮蔽查詢）
   // 會動的模型：載入時先把法線平滑；也畫進影子圖（animTick：原廠給它的時刻）
+  if (Models?.render) { const draw = Models.render; Models.render = function (...a) { return worldNow ? world.chunks.drawModels(a[1], a[2], () => draw.apply(this, a)) : draw.apply(this, a); }; } // 看不到的塊不畫
   let animTick = 0; const animRender = AnimatedModels?.render, animAdd = AnimatedModels?.add;
   if (animRender) { AnimatedModels.render = function (...a) { animTick = a[6]; return animRender.apply(this, a); }; AnimatedModels.add = function (g, data) { return animAdd.call(this, g, worldLight() ? soften(data) : data); }; }
-  const shadeWorld = (view, proj, normalMat, fog, mapLight) => {
+  let winSeen = null; const shadeWorld = (view, proj, normalMat, fog, mapLight) => {
     const h = hero()?.position, was = GraphicsSettings.occluderFade, seen = world.shadow;
-    world.shade(sun, view, proj, h ? -Altitude.getCellHeight(h[0], h[1]) : 0, (v, p) => { GraphicsSettings.occluderFade = 'off'; gl.colorMask(false, false, false, false); try { render.call(Ground, gl, v, p, normalMat, fog, mapLight); Models.render(gl, v, p, normalMat, fog, mapLight); animRender?.call(AnimatedModels, gl, v, p, normalMat, fog, mapLight, animTick); } finally { gl.colorMask(true, true, true, true); GraphicsSettings.occluderFade = was; } });
-    if (world.shadow === seen) return; const prev = glState.program; // 重畫了：這一格就要用新的矩陣
+    world.shade(sun, view, proj, h ? -Altitude.getCellHeight(h[0], h[1]) : 0, (v, p) => { GraphicsSettings.occluderFade = 'off'; gl.colorMask(false, false, false, false); try { world.chunks.drawGround(v, p, () => render.call(Ground, gl, v, p, normalMat, fog, mapLight)); Models.render(gl, v, p, normalMat, fog, mapLight); animRender?.call(AnimatedModels, gl, v, p, normalMat, fog, mapLight, animTick); } finally { gl.colorMask(true, true, true, true); GraphicsSettings.occluderFade = was; } });
+    world.resolveModels(worldNow.dir); world.resolve(worldNow.dir, bake.entry.rect); world.bind(); if (world.shadow === seen && world.window === winSeen) return; winSeen = world.window; const prev = glState.program; // 重畫了：這一格就要用新的矩陣
     if (programs.ground) { gl.useProgram(programs.ground); worldUniforms(programs.ground); } for (const k of ['models', 'anim']) if (programs[k]) { gl.useProgram(programs[k]); worldModels(programs[k]); } gl.useProgram(prev);
   };
   Ground.render = function (g, modelView, projection, normalMat, fog, mapLight) {
@@ -608,7 +609,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     step(modelView, L, fog); viewNow = modelView; projNow = projection;
     if (worldNow) shadeWorld(modelView, projection, normalMat, fog, mapLight); // 世界光影包：太陽走了或鏡頭走遠才重畫影子圖
     if (programs.ground) bindLight();
-    const r = render.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
+    const r = worldNow ? world.chunks.drawGround(modelView, projection, () => render.apply(this, arguments)) : render.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
     drawShadows(modelView, projection, sunL ?? L); // R6：影子跟著這一刻的太陽（方向、長度）
     return r;
   };
@@ -692,7 +693,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     shadowLight: { take(on) { shadowTaken = on; }, get on() { return state.newShadow; }, get sun() { return sunL ?? light; }, get lamps() { return lightsNow; }, get env() { return state.sky ? env : null; },
       uniforms(p) { lightUniforms(p); bindLight(); pointUniforms(p, true); put(p, 'uG211TintD', gl.uniform3f, ...(state.sky && env ? tintD(env.tod.tint) : [0, 0, 0])); } },
     contextRestored() { sent.clear(); thunder.contextRestored(); glState.reread(); }, // G8L-211 resume-freeze（odin-rbl-context.mjs）：重放的新程式沒有我們送過的 uniform 值（取樣單元等），全部重送
-    diagnostics: () => ({ on: state.bake, level, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res, ...(world.pack ? { world: true, tau: sun?.tau, ...world.stats } : {}) } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame,
+    diagnostics: () => ({ on: state.bake, level, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res, ...(world.pack ? { world: true, tau: sun?.tau, ...world.stats, chunks: world.chunks.stats } : {}) } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame,
       env: env ? { ms: clockMs(), server: serverNow() !== null, climate: env.climate, elev: +env.sun.elev.toFixed(1), az: +env.sun.az.toFixed(1), night: +env.tod.night.toFixed(2), weather: env.weather.kind, wet: +env.weather.wet.toFixed(2), fog: +env.weather.fog.toFixed(2), wind: +windNow.toFixed(2) } : null,
       bakeError, heroRect: hero()?.boundingRect ? { ...hero().boundingRect } : null, lights: lightsNow.length, lightList: lightsNow.map(l => l.map(v => Math.round(v * 100) / 100)), sceneLights: scene?.lights?.length ?? 0, vtx: vtx ? { ms: vtx.ms, verts: vtx.verts, windows: vtx.windows } : null, particles: [...particleList(), ...rainList(), ...weatherList()].map(([k, n]) => [k, Math.round(n)]), rain: rain.diagnostics(), thunder: thunder.diagnostics(), smoke: smoke.diagnostics(), puddle: env ? +(env.weather.puddle ?? 0).toFixed(3) : 0, weather: { ...weather.diagnostics(), show: show ? { start: show.show.start, end: show.show.end, bursts: show.bursts.length } : null } }),
     forceLevel(n) { level = n; }, // 診斷／驗收用；從第 4 級拉回來時下一幀補載烘焙圖（step）

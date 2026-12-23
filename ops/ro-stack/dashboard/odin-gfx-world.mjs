@@ -4,10 +4,11 @@
 //   相鄰兩份混合 ③ 天光（角落、屋簷下變暗）④ 夜裡的路燈、壁燈、窗光（有牆會擋、沒有盞數上限）與原廠整天亮著的彩色光池（原廠光照圖不再疊上去）。②③④ 在地面先混成一張 1024² 小圖（compose，光變了才混），平常每個像素只查一次。
 // 四個檔：ind＝②③④ 的原料（上 1024²：天光、倍率、夜燈；下 12 格 256²：8 個時刻的反彈色、夜燈的色相、整天亮的彩色光）；atlas＝房屋與樹的光影圖 2048²（R 天光、G 夜燈、B 整天亮的彩色光）；
 //   verts＝每個模型頂點 12 bytes（光影圖座標、反彈光的顏色與三個係數、平滑法線；gzip）；sun＝日照表 256²（每格幾點曬到幾點），角色站在影子裡要變暗用。
-import { BAKE_ROOT, QUAD_VS } from './odin-gfx-glsl.mjs';
+import { createChunks } from './odin-gfx-chunks.mjs';
+import { BAKE_ROOT, QUAD_VS, RESOLVE_FS, RESOLVE_MODEL_FS, RESOLVE_MODEL_VS, RESOLVE_VS } from './odin-gfx-glsl.mjs';
 
-export const WORLD = Object.freeze({ on: false, vtxWidth: 2048, soft: 0.012, low: 1024, stepTau: 0.0015, units: Object.freeze({ low: 5, atlas: 6, verts: 7, ind: 14, depth: 13 }), // units：貼圖單元（每格開頭重綁；13、14 天氣在後面才用）
-  shadow: Object.freeze({ size: 2048, blur: 1.1, lift: 0.12, step: 0.3, drift: 0.12, max: 110 }) }); // 影子圖邊長、邊緣取樣半徑（點）、往太陽推幾格、太陽走幾度重畫、鏡頭中心走半徑的幾成重畫、最大半徑（格）
+export const WORLD = Object.freeze({ on: false, vtxWidth: 2048, soft: 0.012, low: 1024, stepTau: 0.0015, near: 1024, units: Object.freeze({ low: 5, atlas: 6, verts: 7, near: 14, depth: 13 }), // units：貼圖單元（每格開頭重綁；13、14 天氣在後面才用）
+  shadow: Object.freeze({ size: 2048, blur: 1.1, lift: 0.16, step: 0.3, drift: 0.12, max: 90 }) }); // 影子圖邊長、邊緣取樣半徑（點）、往太陽推幾格、太陽走幾度重畫、鏡頭中心走半徑的幾成重畫、最大半徑（格）
 export const TOP = Object.freeze([0, -0.905, -0.4254]); // 太陽每天的大圓最高點的方向（odin-gfx-sky.mjs gameSun 固定走春分；烘焙用同一個，scripts/lib/odin-world-tracer.mjs top）
 export const worldUrl = f => `${BAKE_ROOT}${f.file}?v=${String(f.sha256).slice(0, 12)}`; // 同 bakeImageUrl：內容換了網址就換
 // 模型頂點順序的指紋（和 odin-world-tracer.mjs crcOf 同一式）：對不上＝包是照別的原廠檔算的，不能用
@@ -44,7 +45,7 @@ export function sunMatrices(dir, center, radius, size = WORLD.shadow.size, depth
   const norm = a => { const l = Math.hypot(...a); return a.map(x => x / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const z = norm(dir), x = norm(cross(Math.abs(z[1]) > 0.99 ? [1, 0, 0] : [0, 1, 0], z)), y = cross(z, x), px = 2 * radius / size, cx = Math.round(dot(x, center) / px) * px, cy = Math.round(dot(y, center) / px) * px, cz = dot(z, center);
   const view = [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -cx, -cy, -cz, 1], proj = [1 / radius, 0, 0, 0, 0, 1 / radius, 0, 0, 0, 0, -1 / depth, 0, 0, 0, 0, 1], k = 0.5 / radius, q = -0.5 / depth;
-  return { view: new Float32Array(view), proj: new Float32Array(proj), look: new Float32Array([x[0] * k, y[0] * k, z[0] * q, 0, x[1] * k, y[1] * k, z[1] * q, 0, x[2] * k, y[2] * k, z[2] * q, 0, -cx * k + 0.5, -cy * k + 0.5, -cz * q + 0.5, 1]) };
+  return { view: new Float32Array(view), proj: new Float32Array(proj), look: new Float32Array([x[0] * k, y[0] * k, z[0] * q, x[1] * k, y[1] * k, z[1] * q, x[2] * k, y[2] * k, z[2] * q, -cx * k + 0.5, -cy * k + 0.5, -cz * q + 0.5 + q * WORLD.shadow.lift]) }; // look：mat4x3，已含往太陽推 lift 格
 }
 
 // 會動的模型（招牌會轉的商店）原廠多半是平面法線：同一點上、夾角小於 60 度相連的面算同一組，交給原廠自己的「平滑」算法（AnimatedModels.js precalcSmoothNormals，最多 32 組）
@@ -71,42 +72,76 @@ const COMPOSE_FS = ['#version 300 es', 'precision highp float; in vec2 vUv; out 
   '  o = vec4(sqrt(L * 0.25) + n / 1023.0, 1.0); }'].join('\n'); // 存 √(光÷4)：暗處才夠細，最亮到 4（夜燈先除掉時段色）
 
 export function createWorld({ gl, WebGL, glState, fetchBlob }) {
-  let pack = null, blank = null, prog = null, vao = null, halo = null, last = null, composed = 0, map = null, drawn = 0;
+  let pack = null, tags = null, floor = null, stale = false, rp = null, mp = null, raw = null, mesh = null, chunks = null, blank = null, prog = null, vao = null, halo = null, last = null, composed = 0, map = null, drawn = 0, resolved = 0, shadowNew = false;
   const U = WORLD.units, W = WORLD.low, S = WORLD.shadow;
   const params = filter => { for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, x); };
   const texture = (fill, filter = gl.LINEAR) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); fill(); params(filter); gl.bindTexture(gl.TEXTURE_2D, null); return t; };
   const image = b => texture(() => { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b); b.close(); });
-  const uints = (w, h, d) => texture(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB32UI, w, h, 0, gl.RGB_INTEGER, gl.UNSIGNED_INT, d), gl.NEAREST);
-  const depth = n => texture(() => { gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, n, n, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL); });
+  const uints = (w, h, d) => texture(() => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32UI, w, h, 0, gl.RGBA_INTEGER, gl.UNSIGNED_INT, d), gl.NEAREST);
+  const depth = n => texture(() => { gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT16, n, n, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_SHORT, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL); });
   const target = (tex, at_) => { const was = glState.fb, fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, at_, gl.TEXTURE_2D, tex, 0); if (at_ === gl.DEPTH_ATTACHMENT) { gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); } gl.bindFramebuffer(gl.FRAMEBUFFER, was); return fb; };
-  const free = () => { if (pack) { for (const k of ['low', 'atlas', 'verts', 'ind', 'depth']) gl.deleteTexture(pack[k]); gl.deleteFramebuffer(pack.fb); gl.deleteFramebuffer(pack.sfb); } pack = null; last = null; map = null; };
+  const free = () => { if (pack) { for (const k of ['low', 'atlas', 'verts', 'ind', 'depth', 'near']) gl.deleteTexture(pack[k]); gl.deleteFramebuffer(pack.fb); gl.deleteFramebuffer(pack.nfb); gl.deleteFramebuffer(pack.afb); gl.deleteFramebuffer(pack.sfb); } if (floor) { gl.deleteVertexArray(floor.v); gl.deleteBuffer(floor.b); } pack = null; last = null; map = null; tags = null; floor = null; mesh = null; chunks?.free(); };
   const cpu = async (blob, n, w, h) => { const b = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = new OffscreenCanvas(n, n), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0, w, h, 0, 0, n, n); return { bitmap: b, data: x.getImageData(0, 0, n, n).data }; };
   // 暫時換掉畫布與狀態做一件事，做完照原樣還（glState＝odin-gfx.mjs trackGlState）
   const aside = fn => { const was = { fb: glState.fb, vp: [...glState.viewport], p: glState.program, b: glState.buffer, blend: gl.isEnabled(gl.BLEND), depth: gl.isEnabled(gl.DEPTH_TEST), mask: glState.depthMask }; fn(); gl.bindFramebuffer(gl.FRAMEBUFFER, was.fb); gl.viewport(...was.vp); if (was.blend) gl.enable(gl.BLEND); else gl.disable(gl.BLEND); if (was.depth) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST); gl.depthMask(was.mask); gl.bindBuffer(gl.ARRAY_BUFFER, was.b); gl.useProgram(was.p); };
+  // 軟影要的東西：同一張深度圖綁兩格——一格當影子比較、一格讀原值（raw 取樣器）
+  const softBind = (u, unit) => { const R = map.radius * (1 + S.drift); for (const [i, name] of [[unit, 'uSh'], [unit + 1, 'uRaw']]) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, pack.depth); gl.uniform1i(u[name], i); } gl.bindSampler(unit + 1, raw); gl.uniformMatrix4x3fv(u.uM, false, map.look); gl.uniform3f(u.uK, 1 / S.size, 0.5 / R, 1400); };
+  const softEnd = unit => { gl.bindSampler(unit + 1, null); for (const i of [unit + 1, unit, 0]) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } };
   return {
-    get pack() { return pack; }, free, get stats() { return { composed, drawn }; }, get shadow() { return map; },
+    get pack() { return pack; }, free,
+    // 看不到的塊不畫（odin-gfx-chunks.mjs）；mesh＝原廠模型的頂點緩衝（Models.init 剛綁上的那個）
+    get chunks() { return chunks ??= createChunks({ gl, glState }); },
+    models(data, buffer, size) { mesh = { buffer, vao: null, draws: data.infos.map(i => [i.vertOffset, i.vertCount]) }; this.chunks.setModels(data, size); },
+    // 風、窗、燈的分類（odin-gfx.mjs vertexTable，每頂點 4 bytes）併進同一張頂點表；兩邊誰先到都可以
+    tag(bytes) { tags = new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4); if (!pack) return; const t = pack.table; for (let i = 0; i < pack.w.count; i++) t[i * 4 + 3] = tags[i]; gl.deleteTexture(pack.verts); pack.verts = uints(WORLD.vtxWidth, t.length / 4 / WORLD.vtxWidth, t); pack.table = tags = null; }, get stats() { return { composed, drawn, resolved }; }, get shadow() { return map; },
     // 三個檔一起到才算有；任何一個失敗就整包不用（丟出去，呼叫端照舊畫）
     async load(w, crc, n) {
       const get = f => fetchBlob(worldUrl(f)).then(r => r.blob()), opt = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
       const [ind, atlas, verts] = await Promise.all([get(w.ind).then(b => cpu(b, n, 1024, 1024)), get(w.atlas).then(b => createImageBitmap(b, opt)), get(w.verts).then(b => new Response(b.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())]);
       const data = new Uint32Array(verts); if (crc !== w.crc || data.length !== w.count * 3) { ind.bitmap.close(); atlas.close(); throw new Error(`world pack ${crc}/${w.crc} ${data.length / 3}/${w.count}`); }
-      free(); const rows = Math.ceil(w.count / WORLD.vtxWidth), full = new Uint32Array(WORLD.vtxWidth * rows * 3); full.set(data); const px = [1 / atlas.width, 1 / atlas.height], low = texture(() => gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGB10_A2, W, W)), d = depth(S.size);
-      pack = { w, px, low, fb: target(low, gl.COLOR_ATTACHMENT0), depth: d, sfb: target(d, gl.DEPTH_ATTACHMENT), ind: image(ind.bitmap), indCpu: ind.data, atlas: texture(() => { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas); atlas.close(); }), verts: uints(WORLD.vtxWidth, rows, full) };
+      const keep = [floor, mesh, chunks]; floor = mesh = chunks = null; free(); [floor, mesh, chunks] = keep; const rows = Math.ceil(w.count / WORLD.vtxWidth), full = new Uint32Array(WORLD.vtxWidth * rows * 4); for (let i = 0, a = 0, b = 0; i < w.count; i++) { full[b++] = data[a++]; full[b++] = data[a++]; full[b++] = data[a++]; full[b++] = tags?.[i] ?? 0; } const px = [1 / atlas.width, 1 / atlas.height], low = texture(() => gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGB10_A2, W, W)), d = depth(S.size), near = texture(() => gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, WORLD.near, WORLD.near));
+      const at_ = texture(() => { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, atlas); atlas.close(); }); shadowNew = true;
+      pack = { w, px, low, fb: target(low, gl.COLOR_ATTACHMENT0), depth: d, sfb: target(d, gl.DEPTH_ATTACHMENT), near, nfb: target(near, gl.COLOR_ATTACHMENT0), ind: image(ind.bitmap), indCpu: ind.data, atlas: at_, afb: target(at_, gl.COLOR_ATTACHMENT0), verts: uints(WORLD.vtxWidth, rows, full), table: tags ? null : full }; tags = null; // table：分類還沒到就先留著
+    },
+    // 地面頂面的三角形（位置＋法線，12 bytes 一點）：把光算進鏡頭附近那張小圖時畫它。mesh＝Ground.init 的資料（Loaders/Ground.js:471-551，每點 12 個 float）
+    ground(mesh) {
+      const n = mesh.length / 12, buf = new ArrayBuffer(n * 12), F = new Float32Array(buf), H = new Uint16Array(buf), I = new Int8Array(buf); let k = 0;
+      for (let t = 0; t < n; t += 3) { const o = t * 12, det = (mesh[o + 12] - mesh[o]) * (mesh[o + 26] - mesh[o + 2]) - (mesh[o + 24] - mesh[o]) * (mesh[o + 14] - mesh[o + 2]); if (Math.abs(det) < 1e-6) continue; for (let v = 0; v < 3; v++, k++) { const q = o + v * 12, s = mesh[q + 4] > 0 ? -127 : 127; H[k * 6] = mesh[q]; H[k * 6 + 1] = mesh[q + 2]; F[k * 3 + 1] = mesh[q + 1]; I[k * 12 + 8] = mesh[q + 3] * s; I[k * 12 + 9] = mesh[q + 4] * s; I[k * 12 + 10] = mesh[q + 5] * s; } }
+      if (floor) { gl.deleteVertexArray(floor.v); gl.deleteBuffer(floor.b); } floor = { n: k, b: gl.createBuffer(), v: gl.createVertexArray() }; const was = glState.buffer; gl.bindVertexArray(floor.v); gl.bindBuffer(gl.ARRAY_BUFFER, floor.b); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(buf, 0, k * 12), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.UNSIGNED_SHORT, false, 12, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 12, 4); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 3, gl.BYTE, true, 12, 8); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, was);
+    },
+    get window() { return map?.win ?? null; },
+    // 影子圖或間接光換了 → 重算鏡頭附近地面的光（1024²，16 點軟影、越遠越軟）；平常每格 0
+    resolve(sunD, rect) {
+      if (!pack || !map || !floor || !stale) return; stale = false; resolved++; rp ??= WebGL.createShaderProgram(gl, RESOLVE_VS, RESOLVE_FS); if (!raw) { raw = gl.createSampler(); for (const [k, v] of [[gl.TEXTURE_COMPARE_MODE, gl.NONE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.samplerParameteri(raw, k, v); }
+      const r = map.radius * 1.3, x0 = Math.max(rect[0], map.center[0] - r), z0 = Math.max(rect[1], map.center[2] - r), w = Math.max(1, Math.min(rect[0] + rect[2], map.center[0] + r) - x0), h = Math.max(1, Math.min(rect[1] + rect[3], map.center[2] + r) - z0), u = rp.uniform; map.win = [x0, z0, 1 / w, 1 / h];
+      aside(() => { gl.bindFramebuffer(gl.FRAMEBUFFER, pack.nfb); gl.viewport(0, 0, WORLD.near, WORLD.near); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.useProgram(rp);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, pack.low); gl.uniform1i(u.uLow, 0); softBind(u, 1);
+        gl.uniform4f(u.uWin, ...map.win); gl.uniform4f(u.uSunD, ...sunD); gl.uniform4f(u.uRect, ...rect); gl.bindVertexArray(floor.v); gl.drawArrays(gl.TRIANGLES, 0, floor.n); gl.bindVertexArray(null);
+softEnd(1); });
+    },
+    // 房屋、樹的影子：只重算影子圖範圍內的塊，寫進光影圖的 a（其他三格是離線算好的，不動）。不用多一張圖，平常每格 0
+    resolveModels(sunD) {
+      if (!pack || !map || !mesh || !shadowNew) return; shadowNew = false; mp ??= WebGL.createShaderProgram(gl, RESOLVE_MODEL_VS, RESOLVE_MODEL_FS); const u = mp.uniform, r = map.radius * 1.02, [x, , z] = map.center;
+      mesh.vao ??= (() => { const v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 36, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 36, 12); gl.bindVertexArray(null); return v; })();
+      aside(() => { gl.bindFramebuffer(gl.FRAMEBUFFER, pack.afb); gl.viewport(0, 0, pack.w.size ?? 2048, pack.w.size ?? 2048); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.colorMask(false, false, false, true); gl.useProgram(mp); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, pack.verts); gl.uniform1i(u.uVw, 0); gl.uniform2f(u.uPx, ...pack.px); gl.uniform4f(u.uSunD, ...sunD); softBind(u, 1); gl.bindVertexArray(mesh.vao);
+        this.chunks.drawModels(null, null, () => { for (const [first, count] of mesh.draws) gl.drawArrays(gl.TRIANGLES, first, count); }, (c, b) => b[c * 6] < x + r && b[c * 6 + 3] > x - r && b[c * 6 + 2] < z + r && b[c * 6 + 5] > z - r);
+        gl.bindVertexArray(null); softEnd(1); gl.colorMask(true, true, true, true); });
     },
     // 沒有包的地圖也要綁東西：頂點表是整數貼圖、影子圖是深度貼圖，取樣器對到型別不合的單元顯示卡會拒畫（整張圖的房子不見）
-    bind(drawing = false) { blank ??= { verts: uints(1, 1, new Uint32Array(3)), depth: depth(1) }; for (const [k, u] of Object.entries(U)) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, pack && !(drawing && k === 'depth') ? pack[k] : blank[k] ?? null); } gl.activeTexture(gl.TEXTURE0); },
+    bind(drawing = false) { blank ??= { verts: uints(1, 1, new Uint32Array(4)), depth: depth(1) }; for (const [k, u] of Object.entries(U)) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, pack && !(drawing && k === 'depth') ? pack[k] : blank[k] ?? null); } gl.activeTexture(gl.TEXTURE0); },
     // 直射的影子圖：太陽走了 step 度（低角度影子走得快，按比例更勤）、鏡頭中心走遠、縮放換級才重畫；draw(view, proj)＝用原廠自己的函式把地面與模型畫一遍
     shade({ dir, power, up }, view, proj, groundY, draw) {
       if (!pack || power <= 0) return; const a = shadowArea(view, proj, groundY), step = Math.cos(S.step * Math.min(1, up / 0.35) * Math.PI / 180);
       if (map && map.radius === a.radius && map.dir[0] * dir[0] + map.dir[1] * dir[1] + map.dir[2] * dir[2] > step && Math.hypot(...a.center.map((x, i) => x - map.center[i])) < a.radius * S.drift) return;
-      const m = sunMatrices(dir, a.center, a.radius * (1 + S.drift)); map = { ...a, dir: [...dir], look: m.look }; drawn++;
+      const m = sunMatrices(dir, a.center, a.radius * (1 + S.drift)); map = { ...a, dir: [...dir], look: m.look, win: map?.win }; drawn++; stale = shadowNew = true;
       aside(() => { gl.bindFramebuffer(gl.FRAMEBUFFER, pack.sfb); gl.viewport(0, 0, S.size, S.size); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); this.bind(true); draw(m.view, m.proj); gl.disable(gl.POLYGON_OFFSET_FILL); });
       this.bind();
     },
     // 這一刻的光變了才把間接光重混一次：太陽每走約 0.3 度（6 秒）或顏色差 0.4%；一次 1024²，平常每幀 0
     compose(now) {
       const v = [...now.sky, ...now.sun, ...now.lamp, ...now.glow]; if (!pack || (last && Math.abs(last.tau - now.tau) < WORLD.stepTau && v.every((x, i) => Math.abs(x - last.v[i]) <= 0.004 * Math.max(0.25, Math.abs(x))))) return;
-      last = { tau: now.tau, v }; composed++; prog ??= WebGL.createShaderProgram(gl, QUAD_VS, COMPOSE_FS); const s = slotOf(pack.w, now.tau), k = pack.w, u = prog.uniform;
+      last = { tau: now.tau, v }; composed++; stale = true; prog ??= WebGL.createShaderProgram(gl, QUAD_VS, COMPOSE_FS); const s = slotOf(pack.w, now.tau), k = pack.w, u = prog.uniform;
       aside(() => {
         if (!vao) { vao = gl.createVertexArray(); const b = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(prog.attribute.aPosition); gl.vertexAttribPointer(prog.attribute.aPosition, 2, gl.FLOAT, false, 0, 0); }
         gl.bindFramebuffer(gl.FRAMEBUFFER, pack.fb); gl.viewport(0, 0, W, W); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.useProgram(prog); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, pack.ind); gl.uniform1i(u.uSrc, 0);
