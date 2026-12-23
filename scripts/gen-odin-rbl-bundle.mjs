@@ -82,8 +82,8 @@ export const MODEL_SWAPS = Object.freeze([
   // FPS-8：同地面，每格只送鏡頭裡的；整張貼圖都在鏡頭外的那一批連貼圖都不綁。遮擋詢問只送「眼睛到主角」那條線旁邊的
   [/gl\.bufferData\(gl\.ARRAY_BUFFER, data\.buffer, gl\.STATIC_DRAW\);/, 'gl.bufferData(gl.ARRAY_BUFFER, data.vertices, gl.STATIC_DRAW);\n\t_g8lChunks = g8lCreateChunks(data.chunks);\n\t_g8lStacks = _g8lChunks && g8lCreateStacks(gl, _program, count); // 一樣大的貼圖疊成一疊，連著的併成一筆\n\tif (!_g8lChunks) {\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex = gl.createBuffer());\n\t\tgl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.index, gl.STATIC_DRAW);\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);\n\t}\n\tdata.index = data.chunks = null;'],
   [/function drawMeshes\(gl\) \{\n/, 'function drawMeshes(gl, g8lSeen) {\n\tif (_g8lChunks) {\n\t\t_g8lChunks.draw(gl, g8lSeen, g8lTexture, _g8lStacks);\n\t\treturn;\n\t}\n\n'],
-  [/OccluderFade\.renderOpaque\(gl, _program\.uniform, \(\) => drawMeshes\(gl\)\);/, 'if (_batchesReady) {\n\t\t_g8lStacks?.step(_objects);\n\t}\n\tconst g8lSeen = _g8lChunks?.pick(gl, modelView, projection);\n\tOccluderFade.renderOpaque(gl, _program.uniform, () => drawMeshes(gl, g8lSeen));'],
-  [/\(\) => drawMeshes\(gl\), OccluderFade\.QUERY\.MODELS\);/, '() => drawMeshes(gl, _g8lChunks?.near(gl, modelView, G8lCamera.focus)), OccluderFade.QUERY.MODELS);'],
+  [/OccluderFade\.renderOpaque\(gl, _program\.uniform, \(\) => drawMeshes\(gl\)\);/, 'if (_batchesReady) {\n\t\t_g8lStacks?.step(_objects);\n\t}\n\tconst g8lSeen = _g8lChunks?.pick(gl, modelView, projection);\n\tlet g8lSight = null; // 遮擋詢問：眼睛到主角那條線旁邊的幾段（問之前先算；一段都沒有就不問顯示卡，odin-occluder-ask.mjs）\n\tconst g8lNear = () => (g8lSight ??= _g8lChunks.near(gl, modelView, G8lCamera.focus));\n\tOccluderFade.renderOpaque(gl, _program.uniform, () => drawMeshes(gl, g8lSeen));'],
+  [/\(\) => drawMeshes\(gl\), OccluderFade\.QUERY\.MODELS\);/, '() => drawMeshes(gl, _g8lChunks && g8lNear()), OccluderFade.QUERY.MODELS, _g8lChunks && (() => g8lNear().batches.length > 0));'],
   [/OccluderFade\.renderBlend\(gl, _program\.uniform, \(\) => drawMeshes\(gl\)\);/, 'OccluderFade.renderBlend(gl, _program.uniform, () => drawMeshes(gl, _g8lChunks?.pick(gl, modelView, projection)));'],
   [/gl\.drawArrays\(gl\.TRIANGLES, _batches\[i\]\.vertOffset, _batches\[i\]\.vertCount\);/, 'gl.drawElements(gl.TRIANGLES, _batches[i].vertCount, gl.UNSIGNED_INT, _batches[i].vertOffset * 4);'],
   [/gl\.drawArrays\(gl\.TRIANGLES, _objects\[i\]\.vertOffset, _objects\[i\]\.vertCount\);/, 'gl.drawElements(gl.TRIANGLES, _objects[i].vertCount, gl.UNSIGNED_INT, _objects[i].vertOffset * 4);'],
@@ -112,7 +112,7 @@ export const CHUNK_SWAPS = Object.freeze({
     [/\t\tif \(!model\.buffer \|\| model\.meshInfos\.length === 0\) \{\n\t\t\tcontinue;\n\t\t\}\n/, '\t\tif (!model.buffer || model.meshInfos.length === 0) {\n\t\t\tcontinue;\n\t\t}\n\n\t\tconst g8lSeen = model.g8lChunks && g8lPick(model.g8lChunks);\n\t\tif (g8lSeen && !g8lSeen.batches.length) {\n\t\t\tcontinue;\n\t\t}\n'],
     [/gl\.bindVertexArray\(model\.vao\);/, 'gl.bindVertexArray(model.vao);\n\n\t\tif (g8lSeen) {\n\t\t\tmodel.g8lChunks.draw(gl, g8lSeen, model.g8lTexture);\n\t\t\tcontinue;\n\t\t}'],
     [/OccluderFade\.renderOpaque\(gl, _program\.uniform, \(\) => drawModels\(gl\)\);/, 'const g8lPick = chunks => chunks.pick(gl, modelView, projection);\n\tOccluderFade.renderOpaque(gl, _program.uniform, () => drawModels(gl, g8lPick));'],
-    [/\(\) => drawModels\(gl\), OccluderFade\.QUERY\.ANIMATED\);/, '() => drawModels(gl, chunks => chunks.near(gl, modelView, G8lCamera.focus)), OccluderFade.QUERY.ANIMATED);'],
+    [/\(\) => drawModels\(gl\), OccluderFade\.QUERY\.ANIMATED\);/, '() => drawModels(gl, chunks => chunks.near(gl, modelView, G8lCamera.focus)), OccluderFade.QUERY.ANIMATED, () => _animatedModels.some(m => m.buffer && (!m.g8lChunks || m.g8lChunks.near(gl, modelView, G8lCamera.focus).batches.length > 0)));'],
     [/OccluderFade\.renderBlend\(gl, _program\.uniform, \(\) => drawModels\(gl\)\);/, 'OccluderFade.renderBlend(gl, _program.uniform, () => drawModels(gl, chunks => chunks.pick(gl, modelView, projection)));'],
     [/\t\tif \(model\.vao\) \{\n/, '\t\tmodel.g8lChunks?.free(gl);\n\t\tif (model.vao) {\n'],
   ]],
@@ -159,7 +159,7 @@ export const threadFill = code => `import { pairWorker as g8lPairWorker } from '
   [/_source\.addEventListener\('message', Thread\.receive, false\);/, `g8lPairWorker(_source, { build: '${BUILD}', base: import.meta.url, receive: Thread.receive, replace: next => (_source = next) });`],
 ], code)}`;
 export const readyFill = code => swapped('Core/ThreadEventHandler.js', [[/postMessage\(\{ type: 'THREAD_READY' \}\);/, `postMessage({ type: 'THREAD_READY', data: '${BUILD}' });`]], code);
-const workerPair = swapPlugin('g8l-worker-pair', 'Core/Thread.js', threadFill);
+export const workerPair = swapPlugin('g8l-worker-pair', 'Core/Thread.js', threadFill);
 const workerLoads = { name: 'g8l-worker-loads', transform(code, id) {
   const file = id.replaceAll('\\', '/');
   if (file.endsWith('/vendor/rbl/Loaders/Ground.js')) return groundFill(code);
@@ -176,6 +176,14 @@ export const composerCanvas = { name: 'g8l-composer-canvas', transform(code, id)
   if (code.split(anchor).length !== 2) throw new Error('EntityComposer.js: composite canvas anchor moved');
   return `let g8lComposeCanvas = null;\n${code.replace(anchor, "canvas: gl ? (g8lComposeCanvas ??= document.createElement('canvas')) : document.createElement('canvas'),")}`;
 } };
+// G8L-211 g211-fps-main（12/24）：玩家換動作時能精確疊的就在陣列裡疊好上傳，不碰 2D 畫布，理由與做法在 odin-rbl-uploads.mjs stackLayers；不能的照原廠用畫布。接在 composerCanvas 後面。vendor 檔不動。
+export const COMPOSER_STACK_SWAPS = Object.freeze([
+  [/\t\tif \(entry\.canvas\.width !== width \|\| entry\.canvas\.height !== height\) \{/, '\t\tconst g8lPixels = gl && g8lStackLayers(work.layers, minX, minY, width, height);\n\t\tif (!g8lPixels && (entry.canvas.width !== width || entry.canvas.height !== height)) {'],
+  [/\t\tentry\.ctx\.clearRect\(0, 0, width, height\);\n\t\tfor \(const layer of work\.layers\) \{/, '\t\tif (!g8lPixels) entry.ctx.clearRect(0, 0, width, height);\n\t\tfor (const layer of g8lPixels ? [] : work.layers) {'],
+  [/\t\t\tgl\.texImage2D\(gl\.TEXTURE_2D, 0, gl\.RGBA, gl\.RGBA, gl\.UNSIGNED_BYTE, entry\.canvas\);/, '\t\t\tif (g8lPixels) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, g8lPixels);\n\t\t\telse gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, entry.canvas);'],
+]);
+export const composerStackFill = code => `import { stackLayers as g8lStackLayers } from '../../../../odin-rbl-uploads.mjs';\n${swapped('Renderer/Entity/EntityComposer.js', COMPOSER_STACK_SWAPS, code)}`;
+export const composerStack = swapPlugin('g8l-composer-stack', 'Renderer/Entity/EntityComposer.js', composerStackFill);
 // G8L-211 記憶體第三批 6：Damage.init 兩色各六張訊息畫布上傳成貼圖後（Damage.js:195-255），讀者只讀 .canvas.width／height（:383-428）。
 // 上傳後只留寬高，畫布放掉；數字幀（skinData.numbers，:437、:460 仍取用）不動。vendor 檔不動。
 export const damageMsgCanvas = { name: 'g8l-damage-msg-canvas', transform(code, id) {
@@ -257,6 +265,16 @@ export const DAMAGE_BOX_SWAPS = Object.freeze([
 ]);
 export const damageBoxFill = code => DAMAGE_BOX_SWAPS.reduce((c, [anchor, times, to]) => { if (c.match(anchor)?.length !== times) throw new Error(`Damage.js: anchor moved ${anchor}`); return c.replace(anchor, to); }, code);
 export const damageBox = swapPlugin('g8l-damage-box', 'Renderer/Effects/Damage.js', damageBoxFill);
+// G8L-211 g211-fps-main（12/24）：每個傷害數字不再各畫一張 2D 畫布，理由與做法在 odin-rbl-uploads.mjs numberTexture。0～9 的點陣在載入時就讀好，打怪途中不讀。接在 damageBox 後面（框的寬高照它的）。vendor 檔不動。
+export const DAMAGE_NUMBER_SWAPS = Object.freeze([
+  [/skinData\.numbers\[i\] = sprNumbers\.getCanvasFromFrame\(i\);/, 'g8lDigitDots(skinData.numbers[i] = sprNumbers.getCanvasFromFrame(i));'],
+  [/\t\tif \(procCanvas\.width !== finalWidth[\s\S]*?gl\.generateMipmap\(gl\.TEXTURE_2D\);\n\t\t\}\n(?=\n\t\tobj\.texture = texture;)/,
+    '\t\tconst texture = g8lNumberTexture(gl, numbers, numbersData, { width: finalWidth, height: finalHeight, x: (finalWidth - width) >> 1, y: (finalHeight - height) >> 1, tall: height, gap: PADDING, mips: Configs.get(\'enableMipmap\') });\n'],
+  [/gl\.deleteTexture\(damage\.texture\);/, 'g8lReleaseNumber(gl, damage.texture);'],
+  [/gl\.deleteTexture\(item\.texture\);/, 'g8lReleaseNumber(gl, item.texture);'],
+]);
+export const damageNumberFill = code => `import { digitDots as g8lDigitDots, numberTexture as g8lNumberTexture, releaseNumber as g8lReleaseNumber } from '../../../../odin-rbl-uploads.mjs';\n${swapped('Renderer/Effects/Damage.js', DAMAGE_NUMBER_SWAPS, code)}`;
+export const damageNumber = swapPlugin('g8l-damage-number', 'Renderer/Effects/Damage.js', damageNumberFill);
 // 每格白工第 12 條（特效兩趟裡「這一趟一個都沒有」的類別整類跳過準備與收尾）試過、不做：原廠畫人物時自己不設精靈的深度（SpriteRenderer.depth，Entity/EntityRender.js 沒有這一行），
 // 靠的就是人物之前那一趟裡 ThreeDEffect／TwoDEffect 的準備動作順手歸零（ThreeDEffect.js:938、TwoDEffect.js:748）；省掉後它停在上一格最後一個傷害數字留下的值（Damage.js:670），
 // 人物整個往鏡頭前跳、技能特效蓋不到（真舞台同格對照 2～10% 的點不同，g211-fps-layers REPORT）。而且手機實測每格少幾十個指令量不出差（逐筆多送 430 個指令才 +0.13 毫秒）。
@@ -280,7 +298,7 @@ const preloadOf = (source, dir) => {
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, idleClean, workerPair, actorView, actorLean, lazyCanvas],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, damageNumber, idleClean, workerPair, actorView, actorLean, lazyCanvas],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)

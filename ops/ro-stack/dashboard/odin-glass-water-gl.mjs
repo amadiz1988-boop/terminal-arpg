@@ -78,6 +78,7 @@ export const BEAD_VS = [LENS,
 ].join(NL);
 export const BEAD_FS = ['#version 300 es', 'precision highp float; in vec2 p; flat in vec3 cT, cM, cB; flat in vec4 vG; flat in vec2 vR; flat in vec3 vL; uniform float uField, uK; out vec4 o;',
   'void main() { float d = length(p), a = clamp((1.0 - d) * vR.x + 0.5, 0.0, 1.0) * min(1.0, vR.x / 1.1) * uK; if (uField > 0.5) { o = vec4(a * (1.0 - 0.4 * d * d), 0.0, 0.0, 1.0); return; }',
+  '  if (a <= 0.0) { o = vec4(0.0); return; }', // 三角形在水珠外面的那幾角：完全透明，混色後本來就什麼都不留，後面不用算（FPS-L1 R4）
   '  float y = p.y + 0.10 - 0.25 * p.x * p.x; vec3 c = y > 0.0 ? mix(cM, cT, smoothstep(0.12, 0.75, y) * vR.y) : mix(cM, cB, smoothstep(0.05, 0.6, -y));',
   '  c *= 1.0 - smoothstep(0.60, 1.0, d) * max(0.0, 0.20 + 0.56 * p.y) * vR.y;', // 全反射的暗邊：上緣最深、下緣被天光照亮
   '  c = 1.0 - (1.0 - c) * exp(-vL * vG.w * 2.4 * smoothstep(vG.z, vG.z * 0.25, length(p - vG.xy)));',
@@ -99,6 +100,7 @@ export const DROP_FS = [LENS, 'in vec2 p, vUv; flat in vec4 k; flat in vec3 dk, 
   'void main() {',
   '  vec2 q = p, c; float up = max(q.y, 0.0); q.x *= 1.0 + up * up * 0.30 * min(k.y * 1.8, 1.0); float d = round1(q, k.z, c), a = clamp((1.0 - d) * k.x / uPx + 0.5, 0.0, 1.0) * k.w * uK, e = min(d, 1.0);',
   '  if (uField > 0.5) { o = vec4(a * (1.0 - 0.4 * e * e), 0.0, 0.0, 1.0); return; }',
+  '  if (a <= 0.0) { o = vec4(0.0); return; }', // 四邊形在水滴外面的那幾角（一半以上的點）：完全透明，混色後什麼都不留，折射與讀圖都不用做（FPS-L1 R4）
   '  vec2 T = mix(0.66, 0.81, smoothstep(-0.7, 0.75, c.y + 0.25 * (k.z - 0.5))) * c * e * vec2(1.0, 1.0 / (1.0 + 0.5 * k.y * smoothstep(-0.3, 0.4, c.y))) + vec2(0.0, 0.14 * (1.0 - e * e)); vec3 N = vec3(T, sqrt(max(1.0 - dot(T, T), 0.03))); V = dirOf(vUv); vec3 m = refract(V, -N, 1.333);', // N：水面朝外的法線。滑動的：拖出來的尾巴（上面）扁，頭（下面）照樣鼓。上緣比下緣斜（水往下墜）：上緣全反射＝暗、由粗到細往兩側收；下緣不到全反射，看得到上面的天＝亮
   '  float out1 = clamp(dot(m, N), 0.0, 1.0); lod = log2(max(1.0, 0.21 * (1.333 / max(out1, 0.08) - 1.0 / N.z) / k.x)) - 0.15;', // 水滴把景縮小幾倍＝要讀哪一層縮圖（越靠邊縮得越厲害）
   '  vec3 col = env(m); if (uFine > 0.01 && k.x > 0.0058) { col.r = env(refract(V, -N, 1.333 - 0.009 * uFine)).r; col.b = env(refract(V, -N, 1.333 + 0.012 * uFine)).b; }', // 色散：大顆才看得出來
