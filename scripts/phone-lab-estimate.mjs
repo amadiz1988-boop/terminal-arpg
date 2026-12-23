@@ -141,10 +141,11 @@ async function measure(version, calib, out) {
 }
 async function runPage(version, times, out) { // 測試頁整個流程，照使用者的走法
   const srv = await serve(version.dir), open = await browser('chromium');
+  const shot = (pg, name) => pg.screenshot({ path: join(out, name) }).catch(error => console.log(`  ${name} 沒拍到（顯示卡太忙時會這樣）：${error.message.split(':')[1]?.trim()}`));
   try {
     for (let i = 1; i <= times; i++) {
-      const p = await page(open.b, srv.url), t = Date.now(); await p.pg.screenshot({ path: join(out, `page-${i}-開始.png`) }); await p.pg.click('#go');
-      await p.pg.waitForFunction(() => globalThis.phoneLab.done || globalThis.phoneLab.error, null, { timeout: 600000 }); const r = await p.pg.evaluate(() => ({ ...phoneLab.done, error: phoneLab.error, say: document.getElementById('say').textContent })); await p.pg.screenshot({ path: join(out, `page-${i}-結果.png`) });
+      const p = await page(open.b, srv.url), t = Date.now(); await shot(p.pg, `page-${i}-開始.png`); await p.pg.click('#go');
+      await p.pg.waitForFunction(() => globalThis.phoneLab.done || globalThis.phoneLab.error, null, { timeout: 600000 }); const r = await p.pg.evaluate(() => ({ ...phoneLab.done, error: phoneLab.error, say: document.getElementById('say').textContent })); await shot(p.pg, `page-${i}-結果.png`);
       console.log(`第 ${i} 次（${Math.round((Date.now() - t) / 1000)} 秒）：${r.error ?? `${r.line}\n  ${r.say}`}`); if (r.takes) console.log(Object.entries(r.takes).map(([id, l]) => `  ${id} ${l.map(x => `${x.ms.map(v => v.toFixed(1)).join(',')}／${x.main.map(v => v.toFixed(1)).join(',')}`).join('  ')}`).join('\n')); if (p.errors.length) console.log('  頁面錯誤', [...new Set(p.errors)].slice(0, 5)); await p.close(); if (r.error) process.exitCode = 1;
     }
     console.log('缺檔', [...srv.missing].join('、') || '無');
