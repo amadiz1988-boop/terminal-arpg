@@ -1,5 +1,5 @@
 // G8L-211 怪物噴到擋風玻璃：畫的那一層（邏輯在 odin-glass-splat.mjs）。掛在 odin-glass.mjs over()：玻璃合成完、還綁著同一張目標時接著畫，
-// 一次 instanced 繪製最多 12 個四邊形（6 塊各一塊痕、一塊身體），只蓋有東西的地方；不開新的全畫面緩衝、不讀回顯示卡。場景（後製的輸入）與玻璃這一幀畫好的水滴場、擦痕圖、光圖直接借來取樣。
+// 兩次繪製：先一次 instanced 畫果汁（果凍小團、怪身邊擠出來的、濺開的小滴、星星；最多 12 個四邊形，只蓋有東西的地方），有怪才再一次畫牠們軟的身體與濕痕（odin-glass-splat-mesh.mjs）；不開新的全畫面緩衝、不讀回顯示卡。場景（後製的輸入）與玻璃這一幀畫好的水滴場、擦痕圖、光圖直接借來取樣。
 // 圖集 512×512 RGBA8 只在有東西時存在，最後一團消失 idleMs 後刪掉；沒有東西時每幀只多一個 live() 判斷。
 // 果凍：每團最多 12 顆圓的反平方場疊成一塊（metaballs，Blinn 1982「A Generalization of Algebraic Surface Drawing」），場值＝1 是邊；梯度就是表面朝向，所以高光、折射、融合的脖子都是連續的。
 import { ROWS, SPLAT, bodies, pack } from './odin-glass-splat.mjs';
@@ -10,9 +10,9 @@ const NL = JSON.parse('"\\n"'); // 同 odin-glass-glsl.mjs：打包器會把字�
 export const SPLAT_VS = ['#version 300 es', 'uniform vec4 uBox[12]; uniform int uN; out vec2 vUv; flat out int vI, vBody;',
   'void main() { vec4 b = uBox[gl_InstanceID]; vUv = mix(b.xy, b.zw, vec2(gl_VertexID & 1, gl_VertexID >> 1)); vI = gl_InstanceID % uN; vBody = gl_InstanceID / uN; gl_Position = vec4(vUv * 2.0 - 1.0, 0.0, 1.0); }'].join(NL);
 
-// 畫兩輪（同一次 draw）：vBody 0 所有的痕、漣漪、抹開的；1 所有的身體——滑過別人痕上的怪蓋住那道痕，不會被畫花臉。
-// uS 每塊 10 列：0 中心 xy、半徑、是不是怪；1 果汁色、整體透明；2 寬高倍率、轉角、壓在玻璃上幾成；3 痕：起點 xy、半寬、濃度；4 亂數、被雨沖淡、小亮點、圖是不是轉 90 度放；
-// 5 圖集裡的框；6 怪半寬高、暈眩星星、撞上後幾秒（−1＝還在飛）；7 手指抹開的那一筆；8 抹開的濃度與半寬、擦痕補時（擦痕圖會慢慢淡掉，抹掉的不准長回來）、被手指拖到旁邊多遠；9 往下拖的力道、掀開的摺線在哪個高度、撞上了沒有、痕還留到多高（上面的先乾掉）
+// 畫兩輪（同一次 draw）：vBody 0 所有的果凍痕、漣漪、抹開的；1 所有的果凍、小滴與星星。
+// uS 每塊 10 列：0 中心 xy、半徑、是不是怪；1 果汁色、整體透明；2 寬高倍率；3 痕：起點 xy、半寬、濃度；4 亂數、被雨沖淡、小亮點；
+// 5 空著；6 半寬與頭頂多高、暈眩星星、撞上後幾秒（−1＝還在飛）；7 手指抹開的那一筆；8 抹開的濃度與半寬、擦痕補時（擦痕圖會慢慢淡掉，抹掉的不准長回來）、被手指拖到旁邊多遠；9 空、空、撞上了沒有、痕還留到多高（上面的先乾掉）
 export const SPLAT_FS = [
   '#version 300 es',
   'precision highp float; precision highp int; in vec2 vUv; flat in int vI, vBody; out vec4 o;',
@@ -30,7 +30,6 @@ export const SPLAT_FS = [
   '  c += pale(col, 0.55) * (pow(max(-up, 0.0), 2.0) * 0.34 + pow(1.0 - h, 3.0) * 0.12) * uLit; return mix(c, col * mix(vec3(0.80), col, 0.35), 0.30 * pow(max(up, 0.0), 1.5) * smoothstep(0.0, 0.3, h)); }',
   // 大高光：左上一道豆子形、旁邊一小點（卡通果凍的招牌）
   'float shine(vec2 n) { vec2 m = n - vec2(-0.40, 0.49); m = vec2(m.x * 0.80 + m.y * 0.60, m.y * 0.80 - m.x * 0.60); return smoothstep(1.0, 0.68, length(m / vec2(0.31, 0.145))) * 0.95 + smoothstep(0.10, 0.055, length(n - vec2(-0.68, 0.10))) * 0.85; }',
-  'vec4 pic(vec2 e, float l, vec4 M, float turned) { vec2 u = vec2(e.x * 0.5 + 0.5, 0.5 - e.y * 0.5); if (turned > 0.5) u = u.yx; return max(abs(e.x), abs(e.y)) > 1.10 ? vec4(0.0) : textureLod(uAtlas, M.xy + u * M.zw, l); }', // 怪的圖：e 本地座標（−1～1，y 往上）
   'float star(vec2 d, float r) { d = abs(d) / r; return pow(max(0.0, 1.0 - d.x - 6.0 * d.y), 1.5) + pow(max(0.0, 1.0 - d.y - 6.0 * d.x), 1.5) + exp(-dot(d, d) * 26.0); }', // 四芒小亮點
   'void main() {',
   '  o = vec4(0.0); int k = vI * 10, sd = int(uS[k + 4].x * 9973.0) + 7; vec4 A = uS[k], C = uS[k + 1], D = uS[k + 2], T = uS[k + 3], E = uS[k + 4], M = uS[k + 5], N = uS[k + 6], G = uS[k + 7], F = uS[k + 8], J = uS[k + 9];',
