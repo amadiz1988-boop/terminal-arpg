@@ -2,7 +2,7 @@
 // 規則（期望值出處＝工作單「怎樣算完成」）：
 // 1 玻璃上沒有光暈＝0 顆、畫面和沒有這個功能逐像素相同；有光暈＝一定有，光暈越強越明顯；平衡器第 0～4 級都有，越低級只會更少。
 // 2 只在光暈附近、後面暗的地方看得見；細、少（碰到不到 1% 的畫面）；只會加亮。
-// 3 不多一趟、不多一張圖：和合成同一次繪製。
+// 3 不多一趟、不多一張圖：和合成同一次繪製。（12/24 FPS-L1 省力玻璃：全畫面合成換成精簡的那支之後，浮塵是緊接在後面的另一筆——同一張畫布、還是不多一趟；舊玻璃（退回開關）照舊同一筆。）
 // 4 在空氣裡、不是黏在玻璃上：鏡頭一轉，灰塵跟著景物走；自己慢慢飄。
 // node：假 GL 數頂點；瀏覽器：真 Chromium（SwiftShader WebGL2）＋出貨的 odin-glass.mjs，和「顆數改 0」的同一版同一刻相減。
 import assert from 'node:assert/strict';
@@ -32,20 +32,21 @@ const LEVELS = KNOBS.glassFine.map((fine, level) => ({ level, fine, air: KNOBS.g
 
 // ---- node：這一幀合成那一次畫幾個頂點 ----
 const program = () => ({ attribute: { aPosition: 0 }, uniform: new Proxy({}, { get: (_, k) => k }) });
-function counted(mod, { at, weather, wet = 0, map = 'prontera', yaw = sunAz(at), fine = 1, air = 1 }) {
+function counted(mod, { at, weather, wet = 0, map = 'prontera', yaw = sunAz(at), fine = 1, air = 1, lean }) { // lean：false＝退回舊玻璃；沒給＝預設（省力玻璃）
   let t = 1000, id = 0, list = [], active = [], calls = [], textures = 0;
   const gl = new Proxy({ drawingBufferWidth: 390, drawingBufferHeight: 844, canvas: { width: 390, height: 844 } }, { get: (o, k) => k in o ? o[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : k === 'drawArrays' ? (_m, _f, n) => calls.push(n) : k === 'isEnabled' ? () => false : ['getExtension', 'getParameter'].includes(k) ? () => null : k === 'createTexture' ? () => ({ id: ++textures }) : () => ({ id: ++id }) });
   const Post = { register(m) { list.push(m); m.init(); }, clean() { list = []; }, beforeRenderPass() {}, afterRenderPass() {}, render(g) { for (const m of active) m.render(g, 'scene', null); } };
-  const g = mod.installGlass({ gl, PostProcess: Post, Damage: { render() {} }, createProgram: program, map: () => map, now: () => t, clock: () => T(at), camera: () => cam(yaw), projection: () => PROJ, fine: () => fine, air: () => air });
+  const g = mod.installGlass({ gl, PostProcess: Post, Damage: { render() {} }, createProgram: program, map: () => map, now: () => t, clock: () => T(at), camera: () => cam(yaw), projection: () => PROJ, fine: () => fine, air: () => air, ...(lean === undefined ? {} : { lean: () => lean }) });
   g.force({ ms: T(at), weather, wet }); for (let i = 0; i < 5; i++) { t += 40; calls = []; active = list.filter(m => m.isActive()); Post.render(gl); }
-  const D = g.diagnostics(); return { motes: D.motes, passes: calls.length, extra: calls.filter(n => n === 6 + 3 * D.motes).length && D.motes ? 3 * D.motes : calls.some(n => n % 6) ? NaN : 0, textures };
+  const D = g.diagnostics(); return { motes: D.motes, passes: calls.length, extra: calls.filter(n => n === 6 + 3 * D.motes || n === 3 * D.motes).length === 1 && D.motes ? 3 * D.motes : calls.some(n => n % 6) ? NaN : 0, textures };
 }
 function nodeChecks(mod) {
   const bad = [], ok = (v, m) => { if (!v) bad.push(m); };
   for (const [name, o] of Object.entries({ 陰天: { at: '12:00', weather: 'cloudy' }, 晴朗的夜: { at: '23:00', weather: 'clear' }, 洞穴: { at: '12:00', weather: 'clear', map: 'prt_sewb1' }, 白天下雪: { at: '12:00', weather: 'snow' }, 白天下雨玻璃濕: { at: '12:00', weather: 'cloudy', wet: 1 } })) { const n = counted(mod, o); ok(n.motes === 0 && !(n.extra > 0), `${name}: no halo, ${JSON.stringify(n)}`); }
   for (const [name, o] of Object.entries({ 早晨迎光: { at: '07:30', weather: 'clear' }, 正午: { at: '12:00', weather: 'clear' }, 背對太陽但玻璃還有淡淡的光暈: { at: '07:30', weather: 'clear', yaw: sunAz('07:30') + 180 } })) {
     const L = LEVELS.map(l => counted(mod, { ...o, ...l })); ok(L.every(n => n.motes >= 60 && n.motes <= 400 && n.extra === 3 * n.motes), `${name}: a halo but no dust ${JSON.stringify(L)}`); ok(L.every((n, i) => !i || n.motes <= L[i - 1].motes) && L[4].motes < L[0].motes, `${name}: lower levels draw less ${L.map(n => n.motes)}`); }
-  const noon = counted(mod, { at: '12:00', weather: 'clear' }); ok(noon.passes === 2, `one pass more than the light map and the composite (${noon.passes})`);
+  const noon = counted(mod, { at: '12:00', weather: 'clear', lean: false }); ok(noon.passes === 2, `the old pane: one pass more than the light map and the composite (${noon.passes})`);
+  const lean = counted(mod, { at: '12:00', weather: 'clear' }); ok(lean.passes === 4 && lean.extra === 3 * lean.motes, `the lean pane: the light map, the small maps, the composite, then the dust as one draw (${JSON.stringify(lean)})`); // 省力玻璃：光圖、小圖、精簡合成、浮塵一筆
   return bad;
 }
 void test('浮塵（node）：沒有光暈＝0 顆；有光暈＝第 0～4 級都有、越低級越少；和合成同一次繪製，不多一趟', async () => { assert.deepEqual(nodeChecks(await load('odin-glass.mjs')), []); });
