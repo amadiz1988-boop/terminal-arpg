@@ -86,13 +86,13 @@ void test('原廠檔的寫法沒變：圖層資料順序、本體 zIndex 150、�
 
 // ---- 整條流程：假 gl＋假 Legacy ----
 const ACTION = { IDLE: 0, WALK: 1, SIT: 2, DIE: 8 };
-function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = false } = {}) {
-  const calls = [], live = new Set(), on = new Set(['DEPTH_TEST', 'BLEND']), bound = {}; let unit = 0;
+function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = false, amount } = {}) {
+  let faded = null; const calls = [], live = new Set(), on = new Set(['DEPTH_TEST', 'BLEND']), bound = {}; let unit = 0;
   const say = (...a) => { calls.push(a); };
   const known = { getParameter: () => null, isEnabled: k => on.has(k), createTexture: () => { const t = { kind: 'tex' }; live.add(t); return t; }, createFramebuffer: () => { const f = { kind: 'fb' }; live.add(f); return f; }, deleteTexture: t => live.delete(t), deleteFramebuffer: f => live.delete(f),
-    enable: k => on.add(k), disable: k => on.delete(k), activeTexture: u => { unit = u; }, bindTexture: (t, x) => { bound[unit] = x; }, bufferData: (t, d, u, from, len) => say('data', Array.from(d.subarray(from, from + len))), drawArraysInstanced: (mode, first, count, inst) => say('draw', count, inst, bound[17 + 100]), clearBufferfv: () => say('clear') };
+    enable: k => on.add(k), disable: k => on.delete(k), activeTexture: u => { unit = u; }, bindTexture: (t, x) => { bound[unit] = x; }, bufferData: (t, d, u, from, len) => say('data', Array.from(d.subarray(from, from + len))), drawArraysInstanced: (mode, first, count, inst) => say('draw', count, inst, bound[17 + 100]), clearBufferfv: () => say('clear'), uniform1f: (at, v) => { if (at === 'uK') faded = v; } };
   const gl = new Proxy({ TEXTURE0: 100 }, { get: (o, k) => (k in o ? o[k] : k in known ? known[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : (...a) => { if (/^(blend|bindFramebuffer|depthMask)/.test(String(k))) say(String(k), ...a); return String(k).startsWith('create') ? {} : undefined; }) });
-  const w = { calls, live, on, list: [], taken: null, active: true, t: 1000, ground: () => 0 };
+  const w = { calls, live, on, list: [], taken: null, active: true, t: 1000, ground: () => 0, faded: () => faded };
   const SpriteBatch = { MAIN: 1, SHADOW: 0, offset: 0, count: 0, data: new Float32Array(24 * 400), record() { SpriteBatch.offset = SpriteBatch.count++ * 24; return SpriteBatch.data; } };
   const SpriteRenderer = { size: [0, 0], angle: 0 }, EntityComposer = { on: false, capture() { return EntityComposer.on; } };
   w.put = (texture, { z = 150, x = 0, y = 0, width = 35, height = 70, source = 1, row = 0, angle = 0, queue = 1 } = {}) => { const d = SpriteBatch.record(queue, texture, null, 0, 0, false, true, true, false), o = SpriteBatch.offset; d.set([0, 0, 0, z, x / 35, y / 35 - 0.5, width / 35, height / 35, 1, 1, 1, 1, 0.1, 0.2, 0.3, 0.4, angle, 0, 1, 0, source, 3, row], o); };
@@ -108,8 +108,8 @@ function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = fals
   w.legacyRender = function () { this.paint(this); };
   w.player = (o = {}) => w.add({ objecttype: 0, job: 1, tex: { name: 'p' }, paint: e => { EntityComposer.on = true; SpriteRenderer.size = [64, 128]; EntityComposer.capture(e, { width: 64, height: 128, originalWidth: 30, originalHeight: 80 }, null, [0, -35]); EntityComposer.on = false; w.put(e.tex, { y: -35, width: 100, height: 160, source: 0, row: -1 }); }, ...o });
   w.camera = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-  w.shadow = installActorShadow({ gl, WebGL: { createShaderProgram: () => { if (fail) throw new Error('compile'); return { uniform: {} }; } }, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas: { textures: { index: 'I', rgba: 'R', palettes: 'P', indexSize: 2048 } }, SpriteRenderer, Altitude,
-    Camera: { modelView: w.camera }, hero: () => w.hero ?? w.list[0], light: w.light, now: () => w.t });
+  w.shadow = installActorShadow({ gl, WebGL: { createShaderProgram: () => { if (fail) throw new Error('compile'); return { uniform: { uK: 'uK' } }; } }, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas: { textures: { index: 'I', rgba: 'R', palettes: 'P', indexSize: 2048 } }, SpriteRenderer, Altitude,
+    Camera: { modelView: w.camera }, hero: () => w.hero ?? w.list[0], light: w.light, amount, now: () => w.t });
   w.pane = () => { const { prepare } = PostProcess, from = calls.length; PostProcess.prepare = () => {}; try { EffectManager.render(gl, 'mv2', 'pj2', null, 0, true); EntityManager.render(gl, 'mv2', 'pj2', null, false); } finally { PostProcess.prepare = prepare; } return calls.slice(from); }; // 沉浸多畫的那一格（odin-hunt-stage.mjs second：自己的 prepare、自己的鏡頭）
   w.frame = (ms = 16) => { w.t += ms; const from = calls.length; PostProcess.prepare(gl); EffectManager.render(gl, 'mv', 'pj', null, 0, true); EntityManager.render(gl, 'mv', 'pj', null, false); EffectManager.render(gl, 'mv', 'pj', null, 0, false); EntityManager.render(gl, 'mv', 'pj', null, true); return calls.slice(from); };
   w.free = () => Ground.free(gl);
@@ -242,6 +242,17 @@ void test('省電／關、診斷關掉：一個 GL 呼叫都不多、遮罩貼�
   f = w.frame(); assert.deepEqual(f.map(c => c[0]), ['prepare', 'effects', 'entities', 'effects', 'entities']);
   w.active = true; w.frame(); w.frame(); assert.equal(w.live.size, 2);
   w.shadow.force(false); assert.equal(w.taken, false, '舊影子接回去'); w.frame(); assert.equal(w.live.size, 0); assert.equal(w.frame().length, 5); w.shadow.force(null); assert.equal(w.taken, true);
+});
+
+void test('畫質平衡器（odin-balance.mjs）：淡的時候照幾成畫；收到 0 一個 GL 呼叫都不多、舊的拉長影子也不回來、遮罩貼圖留著；回來不重配、也不畫收掉前的舊剪影', () => {
+  let amount = 1; const w = world({ amount: () => amount }), who = w.add(); w.frame(); w.frame(); assert.equal(w.faded(), 1);
+  amount = 0.4; w.frame(); assert.equal(w.faded(), 0.4); const kept = [...w.live];
+  for (let i = 0; i < 10; i++) {
+    amount = 0; assert.deepEqual(w.frame().map(c => c[0]), ['prepare', 'effects', 'entities', 'effects', 'entities']); assert.equal(w.taken, true);
+    who.position = [100 + i, 100, 0]; amount = 0.1; assert.equal(w.frame().filter(c => c[0] === 'draw').length, 0, '回來第一格只記剪影'); amount = 1; assert.equal(bodies(w.rows(w.frame())).length, 1);
+  }
+  assert.deepEqual([...w.live], kept, '10 輪：同一張遮罩');
+  amount = 0; w.active = false; w.frame(); amount = 1; w.frame(); assert.equal(w.live.size, 0, '省電／關照舊刪掉');
 });
 
 void test('記憶體：最大的地圖、人擠滿時全部加起來不到 4 MB（貼圖 1.8、緩衝區與 JS 各不到 0.5）', () => {

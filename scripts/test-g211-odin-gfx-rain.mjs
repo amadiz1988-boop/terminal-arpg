@@ -746,6 +746,18 @@ void test('odin-gfx 雨 R4: 煙囪煙外包層跟著畫出來的雨量（漸變�
   } finally { globalThis.document = doc; }
 });
 
+// 畫質平衡器（odin-balance.mjs，使用者 12/22）：雨只減滴數（不停雨，地面濕、水窪、雨聲不變）；點光源（火把、夜燈）地面、模型、角色一起淡，0 就一盞都不送；回到 1 和原來一樣
+void test('odin-gfx 平衡器: 雨 ×幾成就畫幾成滴、雨量本身不動；點光源顏色乘幾成、0 就沒有燈；回到 1 逐數字相同', () => {
+  const knob = { rain: 1, lamps: 1 }, ent = { objecttype: 0, action: 0, ACTION: { IDLE: 0, DIE: 8, SIT: 2 }, position: [10, 20, 0], direction: 4 };
+  const r = rig({ io: { hero: () => ent, amount: k => knob[k] ?? 1 } }); r.Ground.init(r.gl, {}); r.gfx.forceTime(Date.parse('2026-12-09T20:00:00+08:00')); r.gfx.forceWeather('rain'); r.advance(1500);
+  const see = () => { r.frame(); r.EffectManager.render(r.gl, null, null, null, 0, false); const d = r.gfx.diagnostics(); return { drawn: d.rain.drawn, amount: d.rain.amount, puddle: d.puddle, lights: d.lights }; };
+  see(); const full = see(); assert.ok(full.drawn > 300 && full.lights === 1);
+  knob.rain = 0.5; const half = see(); assert.ok(Math.abs(half.drawn - full.drawn / 2) <= 1 + Math.abs(half.amount - full.amount) * 1000, `${half.drawn} of ${full.drawn}`); assert.deepEqual([half.puddle, half.lights], [full.puddle, 1]);
+  const warm = () => r.gfx.diagnostics().lightList[0].slice(4).reduce((a, b) => a + b), lit = () => r.Ground.getShadowFactor(10, 20), bright = lit(), dark = 0.77; // 0.77：原廠明暗（rig）
+  assert.ok(warm() > 0.3 && bright > dark + 0.1); const b = warm(); knob.lamps = 0.2; see(); assert.ok(Math.abs(warm() / b - 0.2) < 0.1, '顏色剩兩成（火把會閃，容許一成）'); assert.ok(lit() < bright && lit() > dark, `淡：角色也暗下來 ${lit()} / ${bright}`); knob.lamps = 0; assert.equal(see().lights, 0); assert.ok(Math.abs(lit() - dark) < 1e-6, '0：沒有燈，照原廠明暗');
+  knob.rain = knob.lamps = 1; const back = see(); assert.equal(back.lights, 1); assert.ok(Math.abs(back.drawn - full.drawn) <= 1 + Math.abs(back.amount - full.amount) * 1000 && warm() > 0.3);
+});
+
 void test('odin-gfx-glsl 雨 R4 水窪: 水位淹過起伏才是水；斜看倒影比俯看亮（Fresnel，真眼睛位置）；下雨才有漣漪、雨停水面靜；夜裡天色暗倒影跟著暗', { timeout: 120000 }, async () => {
   const base = { mode: 5, a: 0.8, bake: [255, 255, 128], c: [0.5, 0.45, 0.4], wet: 1 }, high = [0, 255, 0], mid = [0, 200, 0];
   const ts = Array.from({ length: 40 }, (_, i) => i * 0.083);

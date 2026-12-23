@@ -23,12 +23,12 @@ const out = window.__out = { done: false };
 try {
   const lazyOn = new URL(location.href).searchParams.get('lazy') === '1', phone = new URL(location.href).searchParams.get('phone') === '1';
   const [{ default: PostProcess }, { default: WebGL }, lazy] = await Promise.all(['/vendor/rbl/Renderer/Effects/PostProcess.js', '/vendor/rbl/Utils/WebGL.js', '/odin-rbl-post-lazy.mjs'].map(u => import(u)));
-  const state = lazyOn ? lazy.installLazyPost({ PostProcess }) : null;
+  const state = lazyOn ? lazy.installLazyPost({ PostProcess, keep: () => window.keep === true }) : null;
   const canvas = Object.assign(document.createElement('canvas'), { width: 96, height: 64 });
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: !phone, preserveDrawingBuffer: !phone }); // alpha：同 Utils/WebGL.js 的預設
-  // 存活的深度緩衝與格式
-  const depths = new Map(); let rb = null; const own = k => gl[k].bind(gl), bindRb = own('bindRenderbuffer'), storage = own('renderbufferStorage'), delRb = own('deleteRenderbuffer');
-  gl.bindRenderbuffer = (t, b) => { rb = b; bindRb(t, b); }; gl.renderbufferStorage = (t, f, w, h) => { depths.set(rb, f); storage(t, f, w, h); }; gl.deleteRenderbuffer = b => { depths.delete(b); delRb(b); };
+  // 存活的深度緩衝與格式；sized：（重）配了幾次
+  const depths = new Map(); let rb = null, sized = 0; const own = k => gl[k].bind(gl), bindRb = own('bindRenderbuffer'), storage = own('renderbufferStorage'), delRb = own('deleteRenderbuffer');
+  gl.bindRenderbuffer = (t, b) => { rb = b; bindRb(t, b); }; gl.renderbufferStorage = (t, f, w, h) => { sized++; depths.set(rb, f); storage(t, f, w, h); }; gl.deleteRenderbuffer = b => { depths.delete(b); delRb(b); };
   // 存活的後製顏色貼圖：PostProcess.createFramebuffer 建的 RGB 貼圖
   const live = new Set(), mk = gl.createTexture.bind(gl), del = gl.deleteTexture.bind(gl);
   gl.createTexture = () => { const t = mk(); live.add(t); return t; }; gl.deleteTexture = t => { live.delete(t); return del(t); };
@@ -65,6 +65,10 @@ try {
     if (n === 'idle') { for (let i = 0; i < ${IDLE_FRAMES} + 2; i++) frame(); shots.push(frame()); }
     else { count = n; for (let i = 0; i < 4; i++) shots.push(frame()); }
     out.steps.push({ n, fbos: fbos(), shots, depths: [...depths.values()] });
+  }
+  if (phone) { // 畫質平衡器收掉最後一層後製、再放回來：深度都不重配；沒在收了才照規則換成 24
+    count = 1; frame(); frame(); let from = sized; window.keep = true; count = 0; for (let i = 0; i < 3; i++) frame(); const held = [sized - from, ...depths.values()]; count = 1; frame(); frame(); const back = sized - from; window.keep = false; frame(); const calm = sized - from; count = 0; frame(); out.keep = { held, back, calm, after: [...depths.values()] };
+    for (let i = 0; i < ${IDLE_FRAMES} + 2; i++) frame();
   }
   // clean：Legacy 刪兩張並設 null，不為了刪而建
   const before = live.size; PostProcess.clean(gl); out.afterClean = { before, after: live.size, fbos: fbos() };
@@ -170,6 +174,7 @@ async function phoneRules(legacy) {
     assert.deepEqual(b.depths, [bits], `手機第 ${i} 步（${a.n} 個效果）只有一份深度、位元數照原本`);
     for (let s = 0; s < a.shots.length; s++) assert.ok(same(b.shots[s], a.shots[s]), `手機第 ${i} 步第 ${s} 幀和 Legacy 逐像素相同`);
   }
+  assert.deepEqual(mine.keep, { held: [0, D16], back: 0, calm: 0, after: [D24] }, '平衡器收掉後製那段：深度不重配');
   assert.deepEqual(mine.aside, [204, 51, 102, 255], '子畫面那張有深度：近的蓋住遠的');
   assert.equal(mine.glError, 0, '0 個 GL 錯誤'); assert.deepEqual(mine.moduleFbo, { own: true, w: 40 });
 }
@@ -181,11 +186,12 @@ const MUTANTS = [
   ['第二張也留著深度', 'gl.deleteRenderbuffer(real.rbo); real.rbo = null;', ''],
   ['沒有效果時深度只有 16', 'const bits = deep ? gl.DEPTH_COMPONENT24 : gl.DEPTH_COMPONENT16;', 'const bits = gl.DEPTH_COMPONENT16;'],
   ['有效果時深度用 24', 'const bits = deep ? gl.DEPTH_COMPONENT24 : gl.DEPTH_COMPONENT16;', 'const bits = gl.DEPTH_COMPONENT24;'],
-  ['深度位元只看第一次', '=== bits) return;', '=== bits || r.bits) return;'],
+  ['深度位元只看第一次', '=== bits || keep()) return;', '=== bits || r.bits) return;'],
+  ['平衡器收掉後製時也重配深度', '=== bits || keep()) return;', '=== bits) return;'],
   ['子畫面拿不到緩衝', 'const p = gl && flat(gl) ? proxies.values().next().value : null;', 'const p = null;'],
   ['子畫面借之前不還', 'if (!p) return null;\n    giveBack();', 'if (!p) return null;'],
 ];
-test('C4. 變異：C3 的每條規則拿掉都要紅', { timeout: 300000 }, async t => {
+test('C4. 變異：C3 的每條規則拿掉都要紅', { timeout: 600000 }, async t => {
   const legacy = await run(false);
   for (const [name, from, to] of MUTANTS) await t.test(name, async () => {
     mutate = source => { assert.equal(source.split(from).length, 2, `變異錨點：${from}`); return source.replace(from, () => to); };
