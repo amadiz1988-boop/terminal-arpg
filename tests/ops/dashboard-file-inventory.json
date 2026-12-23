@@ -796,6 +796,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-look.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-look-stage.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-gold-poring.mjs",
     "kind": "前端需要"
   },
