@@ -1,0 +1,103 @@
+// G8L-211 世界光影包（odin-gfx-world.mjs、odin-gfx-world-glsl.mjs、odin-rbl-worker-loads.mjs WORLD_PACK；g211-bake-world 樣品，內部開關預設關）。
+// 1) 開關關著：installGfx 一個光影包的東西都不碰（著色器、GL 呼叫逐次相同）。2) 開著：三支著色器的錨點都在（拿打包替換後的真原文），不再逐點讀舊的四張圖。
+// 3) 沒有包、檔案壞掉、模型對不上、下載時換圖：都照舊畫。4) 重的三件事一格最多一件、換鏡頭時一次做完。5) 純函式：矩陣、範圍、拆檔、指紋、日照表。
+// 不驗畫面與毫秒：真畫面對照與成本在 g211-bake-world 的 stage2、stage3。
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+import { gzipSync } from 'node:zlib';
+import { groundVsFill, modelGlslFill } from './gen-odin-rbl-bundle.mjs';
+import { gfxCallLog } from './lib/odin-gfx-test-rig.mjs';
+import { injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, SHADOW_FS } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { PLANES, WORLD, createWorld, crcOf, facing, shadowArea, skyLight, sunMatrices, topDown, unpackVerts, visAt, worldOf, wrapOf } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
+import { worldAnimated, worldGround, worldModels, worldRead, worldSprite } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
+import { WORLD_PACK, sharedVertices } from '../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs';
+
+const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard'), vendor = async p => (await import(`../ops/ro-stack/dashboard/vendor/rbl/Renderer/${p}`)).default;
+const [sVs, sFs, gVs, gFs, mVs, mFs, aVs, aFs] = await Promise.all(['SpriteBatch.vs.raw.js', 'SpriteBatch.fs.raw.js', 'Map/Ground.vs.raw.js', 'Map/Ground.fs.raw.js', 'Effects/Shaders/GLSL/Models.vs.raw.js', 'Effects/Shaders/GLSL/Models.fs.raw.js', 'Map/AnimatedModels.vs.raw.js', 'Map/AnimatedModels.fs.raw.js'].map(vendor));
+const bundled = async (file, fill) => { const src = readFileSync(join(DASH, 'vendor/rbl/Renderer', file), 'utf8'), out = fill(src); return (await import(`data:text/javascript;base64,${Buffer.from(out).toString('base64')}`)).default; };
+
+void test('開關預設關；關著時整段畫面（白天、夜晚、省電、關、標準）的每一個 GL 呼叫都和完全沒有這個模組時相同', () => {
+  assert.equal(WORLD_PACK.on, false);
+  const off = gfxCallLog(o => installGfx(o)).log, forced = gfxCallLog(o => installGfx({ ...o, packs: false })).log; assert.deepEqual(off, forced);
+  const text = JSON.stringify(off); for (const word of ['uG211World', 'uG211Atlas', 'uG211Vw', 'uG211Sh', 'uG211Near', 'TEXTURE5', 'TEXTURE13', 'DEPTH_COMPONENT16']) assert.ok(!text.includes(word), `關著不該碰 ${word}`);
+  assert.ok(JSON.stringify(gfxCallLog(o => installGfx({ ...o, packs: true })).log).includes('uG211World'), '開著才有（這條測試真的量得到）');
+});
+void test('著色器：原文與打包替換後的原文都接得上；地面不再讀光照圖、舊烘焙圖、雲影；房屋的小面不讀光影圖；霧搬到頂點', async () => {
+  const swapped = { gVs: await bundled('Map/Ground.vs.raw.js', groundVsFill), mVs: await bundled('Effects/Shaders/GLSL/Models.vs.raw.js', s => modelGlslFill('Renderer/Effects/Shaders/GLSL/Models.vs.raw.js', s)), mFs: await bundled('Effects/Shaders/GLSL/Models.fs.raw.js', s => modelGlslFill('Renderer/Effects/Shaders/GLSL/Models.fs.raw.js', s)) };
+  for (const [vs, mv, mf] of [[gVs, mVs, mFs], [swapped.gVs, swapped.mVs, swapped.mFs]]) {
+    const ground = worldGround(injectGround(vs, gFs)), models = worldModels({ vs: injectModelsVs(mv), fs: injectModels(mf) }), anim = worldAnimated({ vs: aVs, fs: injectAnimated(aFs) }); assert.ok(ground && models && anim, '錨點都在');
+    for (const [name, s] of Object.entries({ ground, models, anim })) { assert.ok(s.fs.includes('g211Film(fragColor.rgb)'), name); assert.ok(!/smoothstep\( ?uFogNear/.test(s.fs), `${name} 的霧不在片段算`); assert.ok(s.vs.includes('vG211Fog ='), name); assert.ok(!/\/\/[^\n]*uniform (vec|mat|float)/.test(s.vs), `${name}：插進去的註解沒有吃掉原廠同一行的宣告`); }
+    assert.ok(ground.fs.includes('uG211World > 0.5 ? vec4(0.0, 0.0, 0.0, 1.0) : texture( uLightmap'), '光照圖'); assert.ok(ground.fs.includes('uG211World > 0.5 ? 1.0 : g211Cloud('), '雲影'); assert.ok(ground.fs.includes('uG211Pud.x <= 0.0 ? 0.0 :'), '乾的時候不讀水窪');
+    assert.ok(models.fs.includes('if (vG211A.x >= 0.0) q = textureLod(uG211Atlas'), '只有大面讀光影圖'); assert.ok(models.fs.includes('if (uG211World < 0.5) textureSample.rgb *= mix(1.0, g211Cloud'), '雲影在頂點'); assert.ok(!anim.fs.includes('uG211Sh'), '會動的模型：片段不查影子');
+  }
+  const who = worldSprite({ vs: sVs, fs: injectSpriteBatch(sFs) }); assert.ok(who.fs.indexOf('*= vG211Tone') < who.fs.indexOf('g211Grade(fragColor.rgb)') && who.fs.includes('*= vG211Tone'), '角色：環境色在調色之前'); assert.ok(who.vs.includes('if (uG211Tone > 0.0)'), '沒有包的圖不查');
+  assert.notEqual(worldRead(SHADOW_FS), SHADOW_FS, '影子讀烘焙圖的那一行換了'); assert.ok(worldRead('void main() {}') === 'void main() {}', '沒有那一行就原樣');
+  assert.equal(worldGround({ vs: gVs, fs: gFs }), null, '沒注入過的原文：錨點不見就整支不換'); assert.equal(worldModels({ vs: injectModelsVs(mVs), fs: mFs }), null);
+});
+
+// ---- 假的顯示卡：記下畫了什麼；整數、深度貼圖不用真的 ----
+function rig({ mesh = true } = {}) {
+  const calls = [], gl = new Proxy({}, { get: (o, k) => (k in o ? o[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : (...a) => { calls.push([k, ...a]); return String(k).startsWith('create') ? { k } : String(k) === 'isEnabled' ? false : undefined; }) });
+  const picks = [], floor = mesh ? { vertices: {}, stride: 36, chunks: { pick: (g, v, p) => { picks.push([v, p]); return 'seen'; }, draw: (g, s) => calls.push(['ground', s]) } } : null, state = { fb: null, viewport: [0, 0, 1, 1], program: null, buffer: null, depthMask: true, blend: [] };
+  const WebGL = { createShaderProgram: () => ({ uniform: new Proxy({}, { get: (_, k) => k }), attribute: { aPosition: 0, aLamp: 0, aColor: 1 } }) };
+  return { gl, calls, picks, floor, state, make: files => createWorld({ gl, WebGL, glState: state, floorMesh: () => floor, fetchBlob: async url => { const f = files[url.split('/').pop().split('?')[0]]; if (!f) throw new Error('HTTP 404'); return { blob: async () => f }; } }) };
+}
+const COUNT = 5, bytes = Uint8Array.from({ length: COUNT * PLANES }, (_, i) => (i * 37 + 11) & 255), W = { v: 4, crc: 7, count: COUNT, gain: 1, bounce: 2, bounceScale: 0.5, lamp: 1, glow: 1, modelSky: 1, taus: [0, 1], sunK: [1, 2], skyK: [2, 1], basis: [[1, 0], [0, 1], [0, 0]], lo: [0, 0, 0], hi: [1, 1, 1], halos: [], ...Object.fromEntries(['sun', 'ind', 'atlas', 'verts'].map(k => [k, { file: `${k}.x`, sha256: 'a'.repeat(64), bytes: 1 }])) };
+const files = () => ({ 'sun.x': 'sun', 'ind.x': 'ind', 'atlas.x': 'atlas', 'verts.x': new Blob([gzipSync(bytes)]) });
+const shut = []; globalThis.createImageBitmap = async src => ({ src, width: 8, height: 24, close: () => shut.push(src) }); globalThis.OffscreenCanvas = class { getContext() { return { drawImage() {}, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(128) }) }; } };
+const NOW = { tau: 0.5, sun: [1, 1, 1], sky: [1, 1, 1], lamp: [0, 0, 0], glow: [0, 0, 0], dir: [0, -1, 0, 0], veil: 0 }, view = Float32Array.from([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1, 0, 0, 0, -5, 1]), proj = Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -1, 0]);
+
+void test('載入：四個檔到齊、指紋與點數都對才算有；壞一個就整包不用；下載時換了圖不能蓋掉新圖的包；分類表先到後到都併得進去', async () => {
+  const r = rig(), w = r.make(files()), tags = Uint8Array.from({ length: COUNT * 4 }, (_, i) => i + 1); w.tag(tags); await w.load(W, 7); assert.ok(w.pack); assert.equal(w.pack.table, null, '分類先到：載入時就併好');
+  const late = rig().make(files()); await late.load(W, 7); assert.ok(late.pack.table, '分類還沒到：表先留著'); late.tag(tags); assert.equal(late.pack.table, null);
+  for (const [why, f, crc, still] of [['模型不是同一份', files(), 8, () => true], ['點數不對', { ...files(), 'verts.x': new Blob([gzipSync(bytes.slice(1))]) }, 7, () => true], ['少一個檔', { ...files(), 'atlas.x': null }, 7, () => true], ['不是壓縮檔', { ...files(), 'verts.x': new Blob(['x']) }, 7, () => true], ['下載時換了圖', files(), 7, () => false]]) { const q = rig().make(f); await assert.rejects(q.load(W, crc, still), undefined, why); assert.equal(q.pack, null, why); }
+  const keep = rig().make(files()); await keep.load(W, 7); const had = keep.pack; await assert.rejects(keep.load(W, 7, () => false)); assert.equal(keep.pack, had, '舊圖晚到的包不能動到新圖的'); keep.free(); assert.equal(keep.pack, null);
+});
+void test('重的三件事：第一格全部做完；之後一格最多一件、兩件都排隊時輪得到；太陽沒動、鏡頭沒動就什麼都不做；換鏡頭（跳很遠）一次做完', async () => {
+  const r = rig(), w = r.make(files()); await w.load(W, 7); let sun = NOW, eye = view; const total = () => w.stats.composed + w.stats.drawn + w.stats.resolved, frame = () => { const was = total(); w.compose(sun); w.shade({ dir: sun.dir.slice(0, 3), power: 1, up: 1 }, eye, proj, 0, () => {}); w.resolve(sun, [0, 0, 400, 400]); return total() - was; };
+  assert.equal(frame(), 3, '第一格：混光、影子圖、地面'); assert.deepEqual([frame(), frame(), frame()], [0, 0, 0], '沒有變化就不重畫');
+  const run = n => Array.from({ length: n }, frame); sun = { ...NOW, tau: 0.6, dir: [0.6, -0.8, 0, 0] }; const after = run(8); assert.ok(Math.max(...after) <= 1, `一格最多一件：${after}`); assert.ok(after.reduce((a, b) => a + b) >= 3, '三件都做到了'); assert.deepEqual(run(4), [0, 0, 0, 0]);
+  const flicker = { ...w.stats }; for (let i = 0; i < 12; i++) { sun = { ...sun, sky: [1 + (i % 2) * 0.2, 1, 1], tau: 0.6 + (i + 1) * 0.01, dir: [0.6 - i * 0.02, -0.8, 0, 0] }; assert.ok(frame() <= 1); } assert.ok(w.stats.drawn > flicker.drawn && w.stats.composed > flicker.composed && w.stats.resolved > flicker.resolved, '光一直變：三件都不會永遠排不到');
+  run(8); eye = Float32Array.from(view); eye[12] = -200; const jump = frame(); assert.ok(jump >= 2, `跳很遠：影子圖與地面同一格做完（${jump}）`); assert.ok(w.window, '新的範圍已經可以用');
+  const none = rig({ mesh: false }), q = none.make(files()); await q.load(W, 7); q.compose(NOW); q.shade({ dir: [0, -1, 0], power: 1, up: 1 }, view, proj, 0, () => {}); q.resolve(NOW, [0, 0, 1, 1]); assert.equal(q.stats.resolved, 0, '沒有切塊資料：不算進地面，也不出錯'); assert.equal(q.window, null);
+  const before = w.stats.drawn; w.shade({ dir: [0, -1, 0], power: 0, up: 0 }, view, proj, 0, () => assert.fail('太陽沒了還在畫')); assert.equal(w.stats.drawn, before);
+});
+void test('清單那一欄：版本、四個檔都要對', () => {
+  assert.equal(worldOf({ world: W }), W); assert.equal(worldOf(undefined), null); assert.equal(worldOf({}), null); assert.equal(worldOf({ world: { ...W, v: 3 } }), null);
+  for (const k of ['sun', 'ind', 'atlas', 'verts']) assert.equal(worldOf({ world: { ...W, [k]: { file: 'x' } } }), null, k);
+});
+void test('大面的頂點不合併（只在開著時）；展開回來仍和原本一樣；指紋不受「第幾張貼圖」影響、位置一動就不同', () => {
+  const tri = (x, s) => [[x, 0, 0], [x + s, 0, 0], [x, s, 0]].flatMap(p => [...p, 0, 0, 1, 0, 0, 1]), soup = Float32Array.from([...tri(0, 1), ...tri(0, 1), ...tri(0, 9), ...tri(0, 9)]), infos = () => [{ filename: 'a', vertOffset: 0, vertCount: 12 }];
+  const plain = sharedVertices({ buffer: soup, infos: infos() }), wide = sharedVertices({ buffer: soup, infos: infos() }, 4); assert.equal(plain.vertices.length / 9, 5, '關著：相同的點一律合併（兩個小面 3 點，大面多 2 點）'); assert.equal(wide.vertices.length / 9, 3 + 6, '開著：小面合併、兩個大面各留各的');
+  for (const { vertices, index } of [plain, wide]) for (let v = 0; v < 12; v++) assert.deepEqual([...vertices.subarray(index[v] * 9, index[v] * 9 + 9)], [...soup.subarray(v * 9, v * 9 + 9)]);
+  const a = Float32Array.from({ length: 9 * 40 }, (_, i) => i / 3), b = a.slice(), c = a.slice(); for (let i = 8; i < b.length; i += 9) b[i] += 256; c[0] += 1; assert.equal(crcOf(a), crcOf(b)); assert.notEqual(crcOf(a), crcOf(c)); assert.notEqual(crcOf(a), crcOf(a.slice(0, 9 * 39)));
+});
+void test('拆檔：每一排資料放到顯示卡表的正確位元；大面的 24 位元是座標', () => {
+  const p = Array.from({ length: PLANES }, () => new Uint8Array(2)); [[255, 0], [128, 1], [1, 2], [3, 4], [5, 6], [31, 0], [0xba, 0], [0x34, 200], [0x12, 100], [0xab, 50], [0xdc, 0], [0xe, 0], [2, 1]].forEach((v, i) => p[i].set(v));
+  const all = new Uint8Array(PLANES * 2); p.forEach((x, i) => all.set(x, i * 2)); const t = unpackVerts(all, 2, Uint32Array.of(0x010203, 9), 4); assert.equal(t.length, 16);
+  const [a, b, c, d] = t; assert.equal(a & 4095, 0x234); assert.equal(a >>> 12 & 4095, 0xab1); assert.equal(a >>> 24 & 3, 2, '旗標：大面'); assert.equal(a >>> 26 & 31, 31); assert.equal(b & 0xffffff, 0x050301); assert.equal(b >>> 24, 0xba); assert.equal(c & 1023, 1023, '法線 255 → 1023'); assert.equal(c >>> 10 & 1023, 514); assert.equal(c >>> 20, 0xedc); assert.equal(d, 0x010203); assert.equal(t[4] & 0xffffff, 0x3264c8); assert.equal(t[4] >>> 24 & 3, 1, '旗標：燈頭');
+});
+void test('矩陣：影子圖座標＝用同兩個矩陣畫出來的位置（多推一點，不會自己遮自己）；俯視的一塊剛好填滿；範圍跟著鏡頭', () => {
+  const mul = (m, [x, y, z]) => [0, 1, 2].map(r => m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r]), dir = [0.3, -0.8, 0.52].map((v, i, a) => v / Math.hypot(...a)), m = sunMatrices(dir, [100, -5, 80], 40), at = p => mul(m.proj, mul(m.view, p)), look = p => [0, 1, 2].map(r => m.look[r] * p[0] + m.look[3 + r] * p[1] + m.look[6 + r] * p[2] + m.look[9 + r]);
+  for (const p of [[100, -5, 80], [120, -9, 70], [85, 0, 99]]) { const c = at(p), s = look(p); assert.ok(Math.abs(s[0] - (c[0] * 0.5 + 0.5)) < 1e-4 && Math.abs(s[1] - (c[1] * 0.5 + 0.5)) < 1e-4); assert.ok(s[2] < c[2] * 0.5 + 0.5 && s[2] > c[2] * 0.5 + 0.4995, '往太陽推'); }
+  const [v, q] = topDown([10, 20, 40, 60]), corner = (x, z) => mul(q, mul(v, [x, -3, z])).slice(0, 2).map(n => Math.round(n * 1e4) / 1e4); assert.deepEqual([corner(10, 20), corner(50, 80), corner(30, 50)], [[-1, -1], [1, 1], [0, 0]]); assert.equal(q[15], 1, '正交：切塊用自己那一份挑（odin-map-chunks.mjs）');
+  const down = Float32Array.from([1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, -50, -60, -30, 1]), area = shadowArea(down, proj, 0); assert.ok(area.radius < WORLD.shadow.max && Math.abs(area.center[0] - 50) < 1e-3, '往下看：以落地點為中心'); assert.equal(shadowArea(view, proj, 0).radius, WORLD.shadow.max, '平視：最大半徑');
+});
+void test('太陽與月亮、日照表：低於 1 度沒有直射、6 度全亮；夜裡換月亮；日照表在起訖之間才亮、中間那段影子是暗的', () => {
+  const s = deg => skyLight([Math.cos(deg * Math.PI / 180), -Math.sin(deg * Math.PI / 180), 0]).power; assert.equal(s(0.5), 0); assert.equal(s(7), 1); assert.ok(s(3) > 0 && s(3) < 1); const day = skyLight([0, -1, 0]), night = skyLight([0, 1, 0]); assert.ok(day.dir[1] < 0 && night.dir[1] < 0, '夜裡照下來的是月亮'); assert.ok(Math.abs(day.tau - 0.5) < 1e-9);
+  const row = [0.2, 0.8, 0.45, 0.55]; assert.ok(visAt(row, 0.3) > 0.99 && visAt(row, 0.1) < 0.01 && visAt(row, 0.9) < 0.01 && visAt(row, 0.5) < 0.01); assert.equal(visAt([1, 0, 0.5, 0.5], 0.5), 0, '整天曬不到'); assert.ok(visAt([0, 1, 0.5, 0.5], 0.5) > 0.99, '沒有影段');
+  assert.equal(facing(-1, 0.4), 0); assert.ok(facing(0, wrapOf(0.05)) > 0.2, '太陽很低：平地也吃到一點斜光'); assert.equal(facing(0, wrapOf(1)), 0);
+});
+
+// ---- 變異：每一條都要能把上面某一條弄紅 ----
+const MODULE = readFileSync(join(DASH, 'odin-gfx-world.mjs'), 'utf8').replaceAll(`from './`, `from 'file:///${DASH.replaceAll('\\', '/')}/`), mutant = async (from, to) => { assert.equal(MODULE.split(from).length, 2, `變異錨點：${from}`); return import(`data:text/javascript;base64,${Buffer.from(MODULE.replace(from, () => to)).toString('base64')}`); };
+void test('變異：指紋不比、點數不比、換圖不看、一格做兩件、法線放錯位、拆檔放錯位，都要紅', async () => {
+  const make = (m, f = files()) => { const r = rig(); return m.createWorld({ gl: r.gl, WebGL: { createShaderProgram: () => ({ uniform: {}, attribute: { aPosition: 0 } }) }, glState: r.state, floorMesh: () => r.floor, fetchBlob: async url => ({ blob: async () => f[url.split('/').pop().split('?')[0]] }) }); };
+  const loads = async (from, to, crc, still, f) => { const w = make(await mutant(from, to), f); await w.load(W, crc, still).catch(() => {}); return Boolean(w.pack); };
+  assert.equal(await loads('crc !== w.crc || ', '', 8, () => true), true, '指紋不比：錯的包也載進來（正常版上面已證明會擋）'); assert.equal(await loads('!still() || ', '', 7, () => false), true, '換圖不看');
+  const both = make(await mutant('if (!cut && turn !== 1) return;', '')); await both.load(W, 7); let most = 0; for (let i = 0; i < 8; i++) { const was = both.stats.composed + both.stats.drawn + both.stats.resolved, now = { ...NOW, tau: 0.5 + i * 0.02, dir: [0.1 * i, -0.8, 0, 0] }; both.compose(now); both.shade({ dir: now.dir.slice(0, 3), power: 1, up: 1 }, view, proj, 0, () => {}); both.resolve(now, [0, 0, 400, 400]); if (i > 0) most = Math.max(most, both.stats.composed + both.stats.drawn + both.stats.resolved - was); } assert.ok(most > 1, '不輪流：同一格做好幾件');
+  const wrong = await mutant('hb[i] << 28', 'hb[i] << 24'); assert.notEqual(wrong.unpackVerts(Uint8Array.from({ length: PLANES }, () => 7), 1, null, 1)[2], unpackVerts(Uint8Array.from({ length: PLANES }, () => 7), 1, null, 1)[2]);
+});

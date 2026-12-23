@@ -18,6 +18,7 @@ export async function loadMap({ map, aliases, sway = [] }) {
     Thread.send('LOAD_MAP', `${map}.rsw`, (s, e) => (s ? ok() : no(new Error(`LOAD_MAP ${map}: ${e}`))));
   });
   const ground = got.MAP_GROUND, models = got.MAP_MODELS ?? { buffer: new Float32Array(0), infos: [] }, world = got.MAP_WORLD;
+  (await import('/dash/odin-rbl-worker-loads.mjs')).clientCut(ground.mesh); // 地面對角線和遊戲同一種切法
   const pixels = src => new Promise(ok => { if (!src) return ok(null); Texture.load(src, function (good) { ok(good ? { w: this.width, h: this.height, canvas: this, d: this.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, this.width, this.height).data } : null); }); });
   const name = f => String(f).replace(/^data[\\/]texture[\\/]/i, ''), leaf = new Set(sway), mats = [], blocks = []; let off = 0;
   const addTex = (img, flags) => { mats.push(off, img.w, img.h, flags); blocks.push(new Uint32Array(img.d.buffer.slice(img.d.byteOffset, img.d.byteOffset + img.d.byteLength))); off += img.w * img.h; return mats.length / 4 - 1; };
@@ -313,9 +314,9 @@ export async function openTracer(buffers, { coneDeg = 1.2, bounces = 4, albedoPo
 // ---- 匯出：把一張地圖變成「顯示卡直接吃」的緩衝（雲端用，cloud/bake.py 讀） ----
 // 受光面＝模型全部頂點＋地面的崖壁（崖壁不能用俯視圖：同一個 xz 疊了整面牆，所以和建築一起排進光影圖）。
 export function wallsOf(mesh) { const list = []; for (let s = 0; s < mesh.length; s += 36) { const ax = mesh[s], az = mesh[s + 2], det = (mesh[s + 12] - ax) * (mesh[s + 26] - az) - (mesh[s + 24] - ax) * (mesh[s + 14] - az); if (Math.abs(det) < 1e-6) list.push(s / 36); } return list; }
-export function cellsOf(mesh, gw, gh) { // 每個地面格四角（(0,0)(1,0)(0,1)(1,1)）的高度＋法線；沒有地面＝NaN。頂面頂點順序 Loaders/Ground.js:471-551
-  const out = new Float32Array(gw * gh * 16).fill(NaN), corner = [0, 1, 3, -1, 2, -1];
-  for (let s = 0; s + 72 <= mesh.length; s += 36) { const det = (mesh[s + 12] - mesh[s]) * (mesh[s + 26] - mesh[s + 2]) - (mesh[s + 24] - mesh[s]) * (mesh[s + 14] - mesh[s + 2]); if (Math.abs(det) < 1e-6) continue; const o = (Math.round(mesh[s + 2] / 2) * gw + Math.round(mesh[s] / 2)) * 16; for (let v = 0; v < 6; v++) { const c = corner[v]; if (c < 0) continue; const q = s + v * 12; out[o + c] = mesh[q + 1]; out.set(mesh.subarray(q + 3, q + 6), o + 4 + c * 3); } s += 36; }
+export function cellsOf(mesh, gw, gh) { // 每個地面格四角（(0,0)(1,0)(0,1)(1,1)）的高度＋法線；沒有地面＝NaN。照位置認角（兩種對角線切法都對）
+  const out = new Float32Array(gw * gh * 16).fill(NaN);
+  for (let s = 0; s + 72 <= mesh.length; s += 36) { const det = (mesh[s + 12] - mesh[s]) * (mesh[s + 26] - mesh[s + 2]) - (mesh[s + 24] - mesh[s]) * (mesh[s + 14] - mesh[s + 2]); if (Math.abs(det) < 1e-6) continue; const o = (Math.round(mesh[s + 2] / 2) * gw + Math.round(mesh[s] / 2)) * 16; for (let v = 0; v < 6; v++) { const q = s + v * 12, c = (mesh[q] > mesh[s] ? 1 : 0) + (mesh[q + 2] > mesh[s + 2] ? 2 : 0); out[o + c] = mesh[q + 1]; out.set(mesh.subarray(q + 3, q + 6), o + 4 + c * 3); } s += 36; }
   return out;
 }
 export function packMap(scene, { atlas = 2048 } = {}) {

@@ -6,7 +6,7 @@
 import { BAKE_LIGHT, BAKE_ROOT, QUAD_VS } from './odin-gfx-glsl.mjs';
 import { COMPOSE_FS, HALO_FS, HALO_VS, MERGE_FS, RESOLVE_FS, RESOLVE_VS } from './odin-gfx-world-glsl.mjs';
 
-export const WORLD = Object.freeze({ vtxWidth: 2048, soft: 0.012, low: 1024, near: 1024, cpu: 256, stepTau: 0.0015, units: Object.freeze({ low: 5, atlas: 6, verts: 7, near: 14, depth: 13 }), // units：貼圖單元（每格開頭重綁；13、14 天氣在後面才用，16 以後是切塊的貼圖疊）
+export const WORLD = Object.freeze({ tone: 0.4, warm: 0.6, vtxWidth: 2048, soft: 0.012, low: 1024, near: 1024, cpu: 256, stepTau: 0.0015, units: Object.freeze({ low: 27, atlas: 28, verts: 29, near: 30, depth: 31 }), // units：貼圖單元。5～7 是角色圖集（SpriteBatch）、8～14 是頂點表與天氣、16～26 是切塊的貼圖疊；27～31 只有這裡用，綁一次就一直在
   shadow: Object.freeze({ size: 2048, blur: 1.1, lift: 0.16, step: 0.3, drift: 0.12, max: 90 }) }); // 影子圖邊長、邊緣取樣半徑（點）、往太陽推幾格、太陽走幾度重畫、鏡頭中心走半徑的幾成重畫、最大半徑（格）
 export const PLANES = 13; // verts 檔：一種資料一整排（壓得比較小）：法線 x、y｜反彈光係數 ×3｜反彈色 r、gb｜天光、夜燈、整天亮的燈（大面＝光影圖座標 12＋12 位元）｜燈的色相 rg、b｜旗標（1 燈頭、2 大面）
 export const TOP = Object.freeze([0, -0.905, -0.4254]); // 太陽每天的大圓最高點的方向（odin-gfx-sky.mjs gameSun 固定走春分；烘焙用同一個，scripts/lib/odin-world-tracer.mjs）
@@ -23,7 +23,9 @@ export function skyLight(sunVec) {
 // 低角度時讓平地也吃到一點斜光（不然黃昏地面全暗、只有牆亮）：向光＝(n·l＋w)/(1＋w)，太陽越低 w 越大。合成時對亮度用同一式
 export const wrapOf = up => 0.4 * (1 - smooth(up / 0.6)), facing = (d, w) => Math.max(0, (d + w) / (1 + w));
 // 太陽低的時候：亮面更暖、陰影更冷（正午＝1，不改）；夜裡月亮不加。
-export function golden(up, day) { const k = day ? 1 - smooth(up / 0.5) : 0, m = b => 1 + (b - 1) * k; return { sun: [m(1.16), m(0.9), m(0.6)], sky: [m(0.88), m(0.96), m(1.16)] }; }
+export function golden(up, day) { const k = day ? 1 - smooth(up / 0.5) : 0, m = b => 1 + (b - 1) * k; return { sun: [m(1.16), m(0.9), m(0.6)], sky: [m(0.96), m(0.99), m(1.05)] }; }
+// 底光（不分方向的那一份）的顏色：天空色加 warm 份太陽色，亮度不變。現在的烘焙圖平均下來就是這個色；只用天空色的話，白石地的陰影、黃昏、夜裡會整片發藍（普隆德拉實測）
+export function ambient(sky, sun, warm = WORLD.warm) { const lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], m = sky.map((c, i) => c + sun[i] * warm), k = lum(sky) / Math.max(lum(m), 1e-6); return m.map(c => c * k); }
 export const SUN_TRIM = Object.freeze([0.97, 1.03, 1.2]); // 正午太陽色從 (1.06, .86, .58) 收成約 (1.03, .89, .70)
 const at = (list, taus, tau) => { const n = taus.length - 1, x = Math.min(n, Math.max(0, (tau - taus[0]) / (taus[n] - taus[0]) * n)), i = Math.min(n - 1, Math.floor(x)); return { i, f: x - i, v: list ? list[i] * (1 - x + i) + list[i + 1] * (x - i) : 0 }; };
 export const slotOf = (w, tau) => at(null, w.taus, tau);
@@ -68,7 +70,7 @@ export function soften(data, cosine = 0.5) {
 // glState＝odin-gfx.mjs trackGlState；floorMesh()＝這張圖的地面 { chunks, vertices, stride }（Ground.g8lMesh，odin-map-chunks.mjs 檔頭），沒有切塊資料是 null
 export function createWorld({ gl, WebGL, glState, fetchBlob, floorMesh }) {
   const S = WORLD.shadow, U = WORLD.units, stats = { composed: 0, drawn: 0, resolved: 0, loadMs: 0 };
-  let pack = null, tags = null, blank = null, last = null, map = null, floor = null, raw = null, quad = null, halo = null, stale = false, turn = 0, idle = true; const progs = new Map(); // turn、idle：三件重的輪流做，一格最多一件（compose）
+  let pack = null, tags = null, blank = null, last = null, map = null, floor = null, raw = null, quad = null, halo = null, bound = null, stale = false, turn = 0; const progs = new Map(); // turn：這一格輪到哪一件重的（0 混間接光、1 影子圖、2 算進地面），一格最多一件，誰都不會一直排不到
   const prog = (vs, fs) => { if (!progs.has(fs)) progs.set(fs, WebGL.createShaderProgram(gl, vs, fs)); return progs.get(fs); };
   const texture = (fill, filter = gl.LINEAR) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); fill(); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindTexture(gl.TEXTURE_2D, null); return t; };
   const room = (format, w, h) => texture(() => gl.texStorage2D(gl.TEXTURE_2D, 1, format, w, h));
@@ -81,12 +83,12 @@ export function createWorld({ gl, WebGL, glState, fetchBlob, floorMesh }) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, was.fb); gl.viewport(...was.vp); if (was.blend) gl.enable(gl.BLEND); if (was.depth) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST); gl.depthMask(was.mask); gl.bindBuffer(gl.ARRAY_BUFFER, was.b); gl.useProgram(was.p); };
   const give = (p, list) => { list.forEach(([name, tex], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(p.uniform[name], i); }); return () => { for (let i = list.length - 1; i >= 0; i--) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } }; };
   const cover = p => { if (!quad) { quad = gl.createVertexArray(); const b = gl.createBuffer(); gl.bindVertexArray(quad); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(p.attribute.aPosition); gl.vertexAttribPointer(p.attribute.aPosition, 2, gl.FLOAT, false, 0, 0); } gl.bindVertexArray(quad); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); };
-  const free = () => { if (pack) { for (const k of ['low', 'near', 'depth', 'atlas', 'verts', 'open', 'lamp', 'tiles']) gl.deleteTexture(pack[k]); for (const f of pack.fbs) gl.deleteFramebuffer(f); } pack = last = map = null; };
+  const free = () => { if (pack) { for (const k of ['low', 'near', 'depth', 'atlas', 'verts', 'open', 'lamp', 'tiles']) gl.deleteTexture(pack[k]); for (const f of pack.fbs) gl.deleteFramebuffer(f); } pack = last = map = bound = null; };
   const leave = () => { free(); if (floor) gl.deleteVertexArray(floor.v); floor = tags = null; }; // 換圖才放：分類表跟著地圖走，光影包可以單獨放掉再載回來
   return {
     get pack() { return pack; }, free, leave, stats, get shadow() { return map; }, get window() { return map?.win ?? null; },
     // 風、窗、燈的分類併進同一張頂點表；和光影包誰先到都可以
-    tag(bytes) { tags = new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4); if (!pack?.table) return; const t = pack.table; for (let i = 0; i < pack.w.count; i++) t[i * 4 + 3] = tags[i]; gl.deleteTexture(pack.verts); pack.verts = uints(t); pack.table = null; },
+    tag(bytes) { tags = new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4); if (!pack?.table) return; const t = pack.table; for (let i = 0; i < pack.w.count; i++) t[i * 4 + 3] = tags[i]; gl.deleteTexture(pack.verts); pack.verts = uints(t); pack.table = bound = null; },
     // 四個檔一起到才算有；任何一個失敗就整包不用（丟出去，呼叫端照舊畫）。still()＝還在這張圖
     async load(w, crc, still = () => true) {
       const opt = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }, get = f => fetchBlob(worldUrl(f)).then(r => r.blob()), cut = (b, ...box) => createImageBitmap(b, ...box, opt), n = WORLD.low;
@@ -101,24 +103,24 @@ export function createWorld({ gl, WebGL, glState, fetchBlob, floorMesh }) {
       sun.close(); ind.close(); stats.loadMs = Math.round(performance.now() - t0);
     },
     // 沒有包的地圖也要綁東西：頂點表是整數貼圖、影子圖是深度貼圖，取樣器對到型別不合的單元顯示卡會拒畫（整張圖的房子不見）
-    bind(drawing = false) { blank ??= { verts: uints(new Uint32Array(4)), depth: depth(1) }; for (const [k, u] of Object.entries(U)) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, pack && !(drawing && k === 'depth') ? pack[k] : blank[k] ?? null); } gl.activeTexture(gl.TEXTURE0); },
+    bind(drawing = false) { const key = drawing ? 'draw' : pack ?? 'none'; if (key === bound) return; bound = key; blank ??= { verts: uints(new Uint32Array(4)), depth: depth(1) }; for (const [k, u] of Object.entries(U)) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, pack && !(drawing && k === 'depth') ? pack[k] : blank[k] ?? null); } gl.activeTexture(gl.TEXTURE0); },
     // 這一刻的光變了才把間接光重混一次：太陽每走約 0.3 度（6 秒）或顏色差 0.4%；一次 1024²，平常每幀 0
     compose(now) {
-      turn ^= 1; idle = Boolean(turn); // 雙數格才輪到它，單數格留給影子圖與地面，誰都不會一直排不到
-      const v = [...now.sky, ...now.sun, ...now.lamp, ...now.glow]; if (last && (Math.abs(last.tau - now.tau) < WORLD.stepTau && v.every((x, i) => Math.abs(x - last.v[i]) <= 0.004 * Math.max(0.25, Math.abs(x))) || turn)) return;
-      idle = !last; last = { tau: now.tau, v }; stats.composed++; stale = true; const s = slotOf(pack.w, now.tau), k = pack.w, p = prog(QUAD_VS, COMPOSE_FS), u = p.uniform;
+      turn = (turn + 1) % 3; // 每一格都會先呼叫這裡
+      const v = [...now.sky, ...now.sun, ...now.lamp, ...now.glow]; if (last && (Math.abs(last.tau - now.tau) < WORLD.stepTau && v.every((x, i) => Math.abs(x - last.v[i]) <= 0.004 * Math.max(0.25, Math.abs(x))) || turn !== 0)) return;
+      last = { tau: now.tau, v }; stats.composed++; stale = true; const s = slotOf(pack.w, now.tau), k = pack.w, p = prog(QUAD_VS, COMPOSE_FS), u = p.uniform;
       aside(pack.lowFb, WORLD.low, WORLD.low, () => { gl.useProgram(p); const done = give(p, [['uOpen', pack.open], ['uLampI', pack.lamp], ['uTiles', pack.tiles]]); gl.uniform3f(u.uSky, ...now.sky); gl.uniform3f(u.uSun, ...now.sun.map(c => c * k.bounce * k.bounceScale)); gl.uniform3f(u.uLamp, ...now.lamp); gl.uniform3f(u.uGlow, ...now.glow); gl.uniform3f(u.uSlot, s.i, s.i + 1, s.f); cover(p); done(); });
     },
     // 直射的影子圖：太陽走了 step 度（低角度影子走得快，按比例更勤）、鏡頭中心走遠、縮放換級才重畫；draw(view, proj)＝用原廠自己的函式把地面與模型畫一遍
     shade({ dir, power, up }, view, proj, groundY, draw) {
       if (power <= 0) return; const a = shadowArea(view, proj, groundY), step = Math.cos(S.step * Math.min(1, up / 0.35) * Math.PI / 180), far = map ? Math.hypot(...a.center.map((x, i) => x - map.center[i])) : Infinity;
-      if (map && map.radius === a.radius && map.dir[0] * dir[0] + map.dir[1] * dir[1] + map.dir[2] * dir[2] > step && far < a.radius * S.drift) return; const cut = far > a.radius * 0.5; if (!cut && !idle) return; idle = cut; // 換鏡頭（跳很遠）：這一格全部做完，不讓新畫面先沒有影子
+      if (map && map.radius === a.radius && map.dir[0] * dir[0] + map.dir[1] * dir[1] + map.dir[2] * dir[2] > step && far < a.radius * S.drift) return; const cut = far > a.radius * 0.5; if (!cut && turn !== 1) return; // 換鏡頭（跳很遠）：這一格全部做完，不讓新畫面先沒有影子
       const m = sunMatrices(dir, a.center, a.radius * (1 + S.drift)); map = { ...a, dir: [...dir], look: m.look, win: cut ? null : map.win }; stats.drawn++; stale = true;
       aside(pack.depFb, S.size, S.size, () => { gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 3); this.bind(true); draw(m.view, m.proj); gl.disable(gl.POLYGON_OFFSET_FILL); }); this.bind();
     },
     // 影子圖或間接光換了 → 重算鏡頭附近地面的光（1024²，16 點軟影、越遠越軟）；平常每格 0。畫的是原廠地面，直立的牆俯看面積是 0，不會有點
     resolve({ dir, veil, sky }, rect) {
-      const g = floorMesh(); if (!map || !g || !stale || (map.win && !idle)) return; stale = false; stats.resolved++; const p = prog(RESOLVE_VS, RESOLVE_FS), u = p.uniform, R = map.radius * (1 + S.drift);
+      const g = floorMesh(); if (!map || !g || !stale || (map.win && turn !== 2)) return; stale = false; stats.resolved++; const p = prog(RESOLVE_VS, RESOLVE_FS), u = p.uniform, R = map.radius * (1 + S.drift);
       if (floor?.of !== g.vertices) { if (floor) gl.deleteVertexArray(floor.v); floor = { of: g.vertices, v: gl.createVertexArray() }; const was = glState.buffer; gl.bindVertexArray(floor.v); gl.bindBuffer(gl.ARRAY_BUFFER, g.vertices); for (const k of [0, 1]) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 3, gl.FLOAT, false, g.stride, k * 12); } gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, was); }
       if (!raw) { raw = gl.createSampler(); for (const [k, v] of [[gl.TEXTURE_COMPARE_MODE, gl.NONE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.samplerParameteri(raw, k, v); } // 同一張深度圖綁兩格：一格當影子比較、一格讀原值
       const r = map.radius * 1.3, x0 = Math.max(rect[0], map.center[0] - r), z0 = Math.max(rect[1], map.center[2] - r), w = Math.max(1, Math.min(rect[0] + rect[2], map.center[0] + r) - x0), h = Math.max(1, Math.min(rect[1] + rect[3], map.center[2] + r) - z0), seen = g.chunks.pick(gl, ...topDown([x0, z0, w, h])); map.win = [x0, z0, 1 / w, 1 / h];
@@ -159,15 +161,16 @@ export function wireWorld({ gl, world, glState, programs, put, uni, on, frame, h
     put(p, 'uG211MSun', gl.uniform3f, ...n.sun.map(c => c * g)); put(p, 'uG211MSky', gl.uniform3f, ...n.sky.map(c => c * g * k.w.modelSky)); put(p, 'uG211GlowK', gl.uniform3f, ...n.glow); put(p, 'uG211LampK', gl.uniform3f, ...n.lamp);
     put(p, 'uG211Bk', gl.uniform4f, ...n.curve); put(p, 'uG211AtlasPx', gl.uniform2f, ...k.px); put(p, 'uG211Rect', gl.uniform4f, ...frame().bake.entry.rect); put(p, 'uG211Floor', gl.uniform1f, floorY());
   };
+  const sprite = p => { ground(p); put(p, 'uG211Tone', gl.uniform1f, now ? WORLD.tone : 0); if (now) put(p, 'uG211Rect', gl.uniform4f, ...frame().bake.entry.rect); }; // tone：角色吃幾成環境色
   return {
-    get now() { return now; }, ground, models,
+    get now() { return now; }, ground, models, sprite,
     // 這一刻的太陽或月亮（方向、強弱）、天光、夜燈的顏色，地面／影子／模型同一組。時段色沿用 odin-gfx-sky；整體再乘一個曝光（這個時刻的平均亮度＝原本的畫面，離線量好）。gain：夜燈亮度（GFX.lampGain）
     // 洞穴、室內（w.indoor）：沒有太陽，只有不分方向的底光（角落變暗）和整天亮的燈
     step(gain, sunVector) {
       const { state, env, bake, light, comp } = frame(); if (!on || !state.bake || !bake || !world.pack) { now = null; return; }
       const w = world.pack.w, sky = state.sky && env && !env.indoor && !w.indoor; sun = w.indoor ? { dir: [0, -1, 0], tau: 0.5, power: 0, up: 1 } : skyLight(sky ? sunVector(env.sun.elev, env.sun.az) : light); const e = world.expo(sun.tau), night = sky && state.lamps ? env.tod.night : 0, tint = state.sky && env ? env.tod.tint : [1, 1, 1], g = golden(sun.up, !sky || env.sun.elev > 0);
-      now = { tau: sun.tau, sun: BAKE_LIGHT.sun.map((c, i) => c * SUN_TRIM[i] * g.sun[i] * e.sun * (1 + 0.15 * night) * comp * sun.power * (sky ? env.tod.sun[i] * env.weather.sunDim : 1)), sky: (w.indoor ? [1, 1, 1] : BAKE_LIGHT.sky).map((c, i) => c * g.sky[i] * e.sky * (1 + 0.25 * night) * (sky ? env.tod.sky[i] : 1)),
-        lamp: tint.map(c => gain * night * w.lamp / c), glow: tint.map(c => w.glow * (w.indoor ? 1.15 : 0.4 + 0.75 * night) / c), dir: [...sun.dir, wrapOf(sun.up)], curve: world.curve(sun.tau), veil: sky ? 1 - smooth((env.weather.sunDim - 0.6) / 0.15) : 0 }; // veil：陰天、雨、雪、霧（太陽剩六成以下）＝1，沒有直射影子
+      now = { tau: sun.tau, sun: BAKE_LIGHT.sun.map((c, i) => c * SUN_TRIM[i] * g.sun[i] * e.sun * (1 - 0.2 * night) * comp * sun.power * (sky ? env.tod.sun[i] * env.weather.sunDim : 1)), sky: (w.indoor ? [1, 1, 1] : ambient(BAKE_LIGHT.sky.map((c, i) => c * (sky ? env.tod.sky[i] : 1)), BAKE_LIGHT.sun.map((c, i) => c * (sky ? env.tod.sun[i] : 1)))).map((c, i) => c * g.sky[i] * e.sky * (1 + 0.25 * night)),
+        lamp: tint.map(c => gain * night * w.lamp / c), glow: tint.map(c => w.glow * (1 - 0.3 * night) / Math.sqrt(c)), dir: [...sun.dir, wrapOf(sun.up)], curve: world.curve(sun.tau), veil: sky ? 1 - smooth((env.weather.sunDim - 0.6) / 0.15) : 0 }; // veil：陰天、雨、雪、霧（太陽剩六成以下）＝1，沒有直射影子
       world.compose(now);
     },
     // 影子圖用原廠自己的地面、模型繪製（MapRenderer.js:333、:370）換太陽視角畫深度，看不到的塊由 odin-map-chunks.mjs 挑掉；遮蔽淡化暫時關掉（不然主角旁的樹會在影子圖上破洞，也不會多問一次遮蔽查詢）
@@ -175,7 +178,7 @@ export function wireWorld({ gl, world, glState, programs, put, uni, on, frame, h
       const was = GraphicsSettings.occluderFade, seen = world.shadow;
       world.shade(sun, view, proj, floorY(), (v, p) => { GraphicsSettings.occluderFade = 'off'; gl.colorMask(false, false, false, false); try { render.call(Ground, gl, v, p, normalMat, fog, mapLight); Models.render(gl, v, p, normalMat, fog, mapLight); drawAnim?.call(AnimatedModels, gl, v, p, normalMat, fog, mapLight, animTick); } finally { gl.colorMask(true, true, true, true); GraphicsSettings.occluderFade = was; } });
       world.resolve(now, frame().bake.entry.rect); world.bind(); if (world.shadow === seen && world.window === winSeen) return; winSeen = world.window; const prev = glState.program; // 重畫了：這一格就要用新的矩陣
-      for (const [k, send] of [['ground', ground], ['models', models], ['anim', models]]) if (programs[k]) { gl.useProgram(programs[k]); send(programs[k]); } gl.useProgram(prev);
+      for (const [k, send] of [['ground', ground], ['models', models], ['anim', models], ['sprite', sprite]]) if (programs[k]) { gl.useProgram(programs[k]); send(programs[k]); } gl.useProgram(prev);
     },
     // 角色明暗用（主檔 bakeAt）：這一格這一刻的 [直射, 天光, 1]；L＝原廠光的方向
     at(x, z, L) {

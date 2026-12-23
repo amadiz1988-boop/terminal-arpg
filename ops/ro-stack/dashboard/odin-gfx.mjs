@@ -19,7 +19,7 @@ import { createRainAudio } from './odin-rain-audio.mjs';
 import { installThunder } from './odin-gfx-thunder.mjs';
 import { installSmoke, smokeLook } from './odin-gfx-smoke.mjs';
 import { createWorld, crcOf, wireWorld, worldOf } from './odin-gfx-world.mjs'; // 世界光影包（樣品，內部開關預設關）
-import { worldAnimated, worldGround, worldModels, worldRead } from './odin-gfx-world-glsl.mjs';
+import { worldAnimated, worldGround, worldModels, worldRead, worldSprite } from './odin-gfx-world-glsl.mjs';
 import { WORLD_PACK } from './odin-rbl-worker-loads.mjs';
 
 export const GFX = Object.freeze({
@@ -298,10 +298,11 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     else if (fs === sources.modelsFs) { const x = injectModels(fs), y = vs === sources.modelsVs ? injectModelsVs(vs) : null; if (x && y) { kind = 'models'; f = x; v = y; } } // 兩支一起換（片段著色器要頂點著色器的分類）
     else if (sources.animFs && fs === sources.animFs) { const x = injectAnimated(fs); if (x) { kind = 'anim'; f = x; } } // R6 動畫模型：時段色
     else if (fs === sources.spriteFs) { const x = injectSpriteBatch(fs); if (x) { kind = 'sprite'; f = x; } }
-    if (packs) { const w = { ground: worldGround, models: worldModels, anim: worldAnimated }[kind]?.({ vs: v, fs: f }); if (w) { v = w.vs; f = w.fs; } else f = worldRead(f); } // 影子、人物影子讀烘焙圖的那一行也換
+    if (packs) { const w = { ground: worldGround, models: worldModels, anim: worldAnimated, sprite: worldSprite }[kind]?.({ vs: v, fs: f }); if (w) { v = w.vs; f = w.fs; } else f = worldRead(f); } // 影子、人物影子讀烘焙圖的那一行也換
     let p;
     try { p = create.call(this, g, v, f); } catch (error) { if (!kind) throw error; kind = null; p = create.call(this, g, vs, fs); } // 注入版編不過：用原文
     if (kind) programs[kind] = p;
+    if (packs && (kind || f !== fs)) { const was = glState.program; gl.useProgram(p); lit[{ models: 'models', anim: 'models', sprite: 'sprite' }[kind] ?? 'ground'](p); gl.useProgram(was); } // 取樣單元先指定好：編好的那一格就會畫，不同種類的貼圖不能同在第 0 格
     return p;
   };
   const tex2d = (w, h, data, fmt = gl.RGBA, ifmt = gl.RGBA8, wrap = gl.CLAMP_TO_EDGE) => {
@@ -314,6 +315,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   const noise = tex2d(256, 256, rg, gl.RG, gl.RG8, gl.REPEAT); // R＝雲（cloudTable）、G＝水窪起伏（puddleTable，雨 R4）
   // 2) 烘焙檔：換圖時（Ground.init）查 manifest，有這張圖就載入；載好之前照原廠
   const world = createWorld({ gl, WebGL, glState, fetchBlob, floorMesh: () => Ground.g8lMesh ?? null }); let vertsCrc = 0, modelsIn = () => {}; // vertsCrc：這張圖模型頂點的指紋；modelsIn：模型到了
+  const render = Ground.render, lit = wireWorld({ gl, world, glState, programs, put, uni, on: packs, frame: () => ({ state, env, bake, light, comp }), hero, Altitude, GraphicsSettings, EffectManager, Ground, render, Models, AnimatedModels }); // 世界光影包
   let manifest = null, bake = null, mapName = '', scene = null, sceneSet = false, bakeError = null, baking = 0; // baking: loadBake runs under way (web-perf-bisect r9: the reveal waits, odin-rbl-stage settled)
   const init = Ground.init; let voids = voidCells(null, 1); // voids：這張圖的純黑地磚（Worker 記的 g211Void，odin-rbl-worker-loads markVoid）
   Ground.init = function (g, _data) {
@@ -329,7 +331,8 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   const groundFree = Ground.free;
   Ground.free = function (g) {
     if (bake?.texture) (g ?? gl).deleteTexture(bake.texture);
-    world.leave(); bake = null; mapName = '';
+    bake = null; mapName = '';
+    world.leave();
     return groundFree.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
   };
   // R41 R2e G（冷快取 netlog：g8l_hub 烘焙圖在 Ground.init 才開始抓，排在地形與貼圖後面，傳送後 63.7 秒才到、擋住揭露）：目的地一確定（頁面送出傳送：
@@ -535,7 +538,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
       const S = sunL, p = programs.sprite, m = modelView, v = [m[0] * S[0] + m[4] * S[1] + m[8] * S[2], m[1] * S[0] + m[5] * S[1] + m[9] * S[2]], n = Math.hypot(...v) || 1;
       const k = sky ? Math.max(env.weather.sunDim, 0.85 * env.tod.night, 0.9 * (1 - lum(env.tod.sun))) : 1; // 夜裡、晨昏的邊緣光（月光／斜陽）不減：角色對背景的對比不比正午低（使用者 12/08）
       gl.useProgram(p); put(p, 'uG211Grade', gl.uniform1f, state.grade ? GFX.grade : 0); put(p, 'uG211TintD', gl.uniform3f, ...(sky ? tintD(env.tod.sprite) : [0, 0, 0])); put(p, 'uG211Gray', gl.uniform1f, gray * 0.5);
-      put(p, 'uG211Rim', gl.uniform4f, v[0] / n, v[1] / n, state.light ? GFX.rim * k : 0, state.light ? GFX.side * k : 0); put(p, 'uG211RimColor', gl.uniform3f, ...(sky ? env.tod.rim : GFX.rimColor));
+      put(p, 'uG211Rim', gl.uniform4f, v[0] / n, v[1] / n, state.light ? GFX.rim * k : 0, state.light ? GFX.side * k : 0); put(p, 'uG211RimColor', gl.uniform3f, ...(sky ? env.tod.rim : GFX.rimColor)); if (packs) lit.sprite(p);
     }
     gl.useProgram(prev);
   }
@@ -575,7 +578,6 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
     gl.blendFuncSeparate(...func); gl.depthMask(mask); if (!blend) gl.disable(gl.BLEND);
   }
-  const render = Ground.render, lit = wireWorld({ gl, world, glState, programs, put, uni, on: packs, frame: () => ({ state, env, bake, light, comp }), hero, Altitude, GraphicsSettings, EffectManager, Ground, render, Models, AnimatedModels }); // 世界光影包
   let viewNow = null, projNow = null;
   Ground.render = function (g, modelView, projection, normalMat, fog, mapLight) {
     const L = mapLight.direction; // MapRenderer.js:489-503（指向太陽，上方是 -y）

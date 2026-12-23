@@ -51,7 +51,7 @@ const MODEL_VS = [
   'uniform vec2 uG211AtlasPx; uniform vec4 uG211SunD, uG211Bk, uG211Cloud; uniform sampler2D uG211Noise; uniform bool uFogUse; uniform float uFogNear, uFogFar; out float vG211Fog;',
   'centroid out vec2 vG211A; out vec3 vG211Q; out vec4 vG211Bs; out vec3 vG211Hue; // 光影圖座標（小面＝負）；天光、夜燈、整天亮的燈；反彈光＋（向光×雲）；燈的色相',
   'void g211WorldVs() { vG211A = vec2(-1.0); vG211Q = vec3(1.0, 0.0, 0.0); vG211Bs = vec4(0.0); vG211Hue = vec3(0.0); if (uG211World < 0.5) return;',
-  '  uvec4 e = g211E; uvec3 q = uvec3(e.x, e.x >> 8, e.x >> 16) & 255u; if (vG211Cls.x > 2.5 && (e.x & 16777216u) == 0u) vG211Cls.x = 0.0; // 燈柱不發光，只有燈頭',
+  '  uvec4 e = g211E; uvec3 q = uvec3(e.x, e.x >> 8, e.x >> 16) & 255u; if (vG211Cls.x > 2.5 && vG211Cls.z < 0.5 && (e.x & 16777216u) == 0u) vG211Cls.x = 0.0; // 燈柱不發光，只有燈頭；清單認得的燈罩玻璃（vG211Cls.z）一律亮',
   '  if ((e.x & 33554432u) != 0u) vG211A = (vec2(float(e.x & 4095u), float((e.x >> 12) & 4095u)) + 0.5) * uG211AtlasPx; else vG211Q = vec3(q) / 255.0;',
   '  vec2 o = vec2(float(e.z & 1023u), float((e.z >> 10) & 1023u)) / 511.5 - 1.0; vec3 n = vec3(o, 1.0 - abs(o.x) - abs(o.y)); if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0); n = normalize(n);',
   '  vG211Bs.w = max(0.0, (dot(n, uG211SunD.xyz) + uG211SunD.w) / (1.0 + uG211SunD.w)) * (1.0 - uG211Cloud.x * textureLod(uG211Noise, aPosition.xz * uG211Cloud.y + uG211Cloud.zw, 0.0).r);',
@@ -91,6 +91,16 @@ const ANIM_VS = [SHADOW, 'out vec3 vG211L; out float vG211Fog; uniform float uG2
 export function worldAnimated({ vs, fs }) {
   const v = chain(vs, [['out vec3 vWorldPos;', `out vec3 vWorldPos;${NL}${ANIM_VS}`], ['vec3 normal = normalize(rotMat * aNormal);', `vec3 normal = normalize(rotMat * aNormal); vG211L = uG211World > 0.5 ? g211Still(worldPos.xyz, normal) : vec3(0.0); ${FOG}`]]);
   const f = chain(fs, [['uniform float uG211Grade;', `${FILM}${NL}uniform float uG211World; in vec3 vG211L; in float vG211Fog;${NL}uniform float uG211Grade;`], ['smoothstep(uFogNear, uFogFar, depth)', 'vG211Fog'], ['textureSample.rgb *= clamp(color, 0.0, 1.0);', 'textureSample.rgb *= uG211World > 0.5 ? vG211L : clamp(color, 0.0, 1.0);'], GRADED]);
+  return v && f ? { vs: v, fs: f } : null;
+}
+
+// 角色、怪物的環境色（原圖不動，只乘一個顏色）：腳下那一點的光的顏色 ÷ 空曠處曬得到太陽的地方的顏色。空曠處＝1 完全不變；樹蔭偏冷、草地旁偏綠、夜裡燈旁偏暖。亮度不管（角色明暗另外算）。uG211Tone：幾成（0＝不做）
+const SPRITE_VS = 'out vec3 vG211Tone; uniform float uG211Tone; uniform sampler2D uG211Low, uG211Near; uniform vec4 uG211Rect, uG211NearW; uniform vec3 uG211Sun, uG211Sky;';
+const SPRITE_TONE = ['vG211Tone = vec3(1.0); if (uG211Tone > 0.0) { vec2 p = aPositionZIndex.xy + 0.5, k = (p - uG211NearW.xy) * uG211NearW.zw, e = abs(k - 0.5); bool in_ = max(e.x, e.y) < 0.495; vec4 t = in_ ? textureLod(uG211Near, k, 0.0) : vec4(textureLod(uG211Low, (p - uG211Rect.xy) / uG211Rect.zw, 0.0).rgb, 0.5);',
+  '  vec3 w = vec3(0.2126, 0.7152, 0.0722), here = t.rgb * t.rgb * 4.0 + uG211Sun * t.a, open = uG211Sun + uG211Sky; vec3 c = here * dot(open, w) / max(open * dot(here, w), vec3(1e-4)); vG211Tone = mix(vec3(1.0), clamp(c, 0.55, 1.8), uG211Tone); vG211Tone /= max(dot(vG211Tone, w), 0.2); }'].join(NL);
+export function worldSprite({ vs, fs }) {
+  const v = chain(vs, [['out vec2 vTextureCoord;', `${SPRITE_VS}${NL}out vec2 vTextureCoord;`], ['vSource = aSource;', `vSource = aSource;${NL}    ${SPRITE_TONE}`]]);
+  const f = chain(fs, [['in vec2 vTextureCoord;', `in vec3 vG211Tone;${NL}in vec2 vTextureCoord;`], ['fragColor   = textureSample * vColor;', 'fragColor   = textureSample * vColor; fragColor.rgb *= vG211Tone;']]);
   return v && f ? { vs: v, fs: f } : null;
 }
 
