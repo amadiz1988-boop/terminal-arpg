@@ -170,7 +170,7 @@ function lampsSeen(install) {
 }
 test('C8：照不到畫面的燈不送進著色器', () => lampsSeen(installGfx));
 // C8：不會丟點的那一份（odin-map-chunks.mjs plainTwin）：只有沉浸、不在洞穴俯瞰時地面才用；房子兩份都要給參數；哪一份收到的都和原本那支一樣
-function plainToo(install) {
+function plainToo(install, MAP = chunksModule.MAP) {
   const shot = plain => { // plain：地面有沒有那一份。回傳：每支程式手上的值、每格問地面要不要用
     let prog = null; const asked = [], made = {}, r = gfxRig({ install: o => { o.Ground.g8lUse = on => { asked.push(on); return (plain && on && made.ground.g8lPlain) || made.ground; }; return install(o); } });
     for (const [k, vs, fs] of [['ground', groundVs, groundFs], ['models', modelsVs, modelsFs]]) { made[k] = r.WebGL.createShaderProgram(r.gl, vs, fs); made[k].g8lPlain = r.WebGL.createShaderProgram(r.gl, vs, fs, true); assert.ok(/discard;/.test(made[k].fs) && !/discard;/.test(made[k].g8lPlain.fs) && made[k].vs === made[k].g8lPlain.vs, `${k}：只差丟點那幾句`); }
@@ -181,6 +181,7 @@ function plainToo(install) {
   const a = shot(true), b = shot(false); assert.deepEqual([a.asked, b.asked], [[false, false, true, true, false, false], [false, false, true, true, false, false]], '沉浸才用；洞穴俯瞰要丟掉全黑的地面，不能用');
   assert.deepEqual(a.all.map(x => x.map(Boolean)), [[true, false, true, false], [false, true, true, true], [true, false, true, true]], '用哪一份就給哪一份'); assert.ok(Object.keys(a.all[1][1]).length >= 12 && Object.keys(a.all[1][3]).length >= 10);
   for (const [k, v] of Object.entries(a.all[1][1])) if (k in b.all[1][0]) assert.deepEqual(v, b.all[1][0][k], `地面 ${k}：和原本那支一樣`); assert.deepEqual(Object.keys(b.all[1][0]).filter(k => !(k in a.all[1][1])), [], '地面一個都沒漏'); assert.deepEqual(a.all[1][3], { ...a.all[1][3], ...a.all[1][2] }, '房子兩份一樣');
+  MAP.fast = false; try { const off = shot(true); assert.deepEqual([off.asked, off.all[1].map(Boolean)], [Array(6).fill(false), [true, false, true, false]], '開關關著：一律用原本那支'); } finally { MAP.fast = true; }
 }
 test('C8：不會丟點的那一份，參數和原本那支一樣、該用的時候才用', () => plainToo(installGfx));
 const source = file => readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
@@ -191,6 +192,7 @@ for (const [id, file, from, to, why] of [
   ['俯視也關', 'odin-gfx.mjs', 'groundPass(g, airOn, draw,', 'groundPass(g, true, draw,', /俯視照舊/], ['沉浸也混', 'odin-map-chunks.mjs', 'gl.disable(gl.BLEND); const r = draw();', 'const r = draw();', /沉浸時地面不混/], ['地面沒還', 'odin-map-chunks.mjs', 'const r = draw(); gl.enable(gl.BLEND);', 'const r = draw();', /地面畫完/],
   ['天空照混', 'odin-sky.mjs', 'gl.depthMask(false); gl.disable(gl.BLEND);', 'gl.depthMask(false);', /天空不混/], ['天空沒還', 'odin-sky.mjs', 'gl.depthMask(true); gl.enable(gl.BLEND);', 'gl.depthMask(true);', /天空畫完/],
   ['照不到的燈也送', 'odin-gfx.mjs', 'lightsSeen = lightsNow.filter(l => seen(l[0], l[1], l[2], l[3]));', 'lightsSeen = lightsNow;', /不算/], ['照得到的也不送', 'odin-gfx.mjs', 'lightsSeen = lightsNow.filter(l => seen(l[0], l[1], l[2], l[3]));', 'lightsSeen = [];', /火把要算/],
+  ['開關管不到地面那一份', 'odin-gfx.mjs', 'Ground.g8lUse?.(MAP.fast && ', 'Ground.g8lUse?.(', /開關關著/], ['開關管不到房子那一份', 'odin-gfx.mjs', '[programs.models, MAP.fast && ', '[programs.models, ', /開關關著/],
   ['開關關不掉房子先畫', 'odin-map-chunks.mjs', 'MAP.fast ? Models : null', 'Models', /關著/], ['開關關著還在暖', 'odin-map-chunks.mjs', '!MAP.fast || ', '', /關著/], ['開關沒記住', 'odin-map-chunks.mjs', "store.setItem('g8l-map', q);", ';', /記住關/], ['預設變成關', 'odin-map-chunks.mjs', "return q !== 'old';", "return q === 'new';", /預設開|房子先/],
   ['有雲的圖暖不完', 'odin-map-chunks.mjs', '(!clouds || a[6] === true) && ', '!clouds && ', /暖得完/], ['每格都暖', 'odin-map-chunks.mjs', '!Models?.g8lCold?.(...args)', '!Models?.g8lSolids', /照原本|暖過就不再暖/], ['暖在畫面上', 'odin-map-chunks.mjs', 'gl.viewport(-2, -2, 1, 1); Models.g8lSolids(', 'Models.g8lSolids(', /暖一次/], ['暖機視埠沒還', 'odin-map-chunks.mjs', ' gl.viewport(...view); return r;', ' return r;', /還回去/], ['暖的是另一份程式', 'odin-map-chunks.mjs', 'Ground.g8lUse?.(true); gl.disable', 'gl.disable', /暖一次/], ['暖機照樣混色', 'odin-map-chunks.mjs', 'gl.disable(gl.BLEND); draw(); gl.enable(gl.BLEND); Ground', 'draw(); Ground', /暖一次/],
   ['洞穴俯瞰也用不丟點的', 'odin-gfx.mjs', 'Ground.g8lUse?.(MAP.fast && airOn && !deep)', 'Ground.g8lUse?.(MAP.fast && airOn)', /洞穴俯瞰/], ['俯視也用不丟點的', 'odin-gfx.mjs', 'Ground.g8lUse?.(MAP.fast && airOn && !deep)', 'Ground.g8lUse?.(!deep)', /沉浸才用/], ['房子那一份沒給參數', 'odin-gfx.mjs', 'for (const p of [programs.models, MAP.fast && airOn && programs.models?.g8lPlain]) if (p) {', 'for (const p of [programs.models]) if (p) {', /用哪一份就給哪一份/], ['那一份還留著丟點', 'odin-gfx.mjs', "if (plain) f = opaqueOnly(f) ?? '';", '', /只差丟點那幾句/], ['那一份蓋掉原本那支', 'odin-gfx.mjs', 'if (kind && !plain) programs[kind] = p;', 'if (kind) programs[kind] = p;', /./],
@@ -199,7 +201,7 @@ for (const [id, file, from, to, why] of [
   const code = source(file); assert.equal(code.split(from).length, 2, '變異錨點');
   const url = text => `data:text/javascript;base64,${Buffer.from(text.replace(/from '\.\//g, `from '${new URL('../ops/ro-stack/dashboard/', import.meta.url).href}`)).toString('base64')}`, bad = url(code.replace(from, () => to)), mutated = await import(bad);
   const install = file === 'odin-gfx.mjs' ? mutated.installGfx : file === 'odin-map-chunks.mjs' ? (await import(url(source('odin-gfx.mjs').replace("'./odin-map-chunks.mjs'", `'${bad}'`)))).installGfx : installGfx; // 改壞切塊檔時，讓 odin-gfx 載到改壞的那份
-  assert.throws(() => { unblended(file === 'odin-sky.mjs' ? mutated : skyModule, install); solidsFirst(install); lampsSeen(install); plainToo(install); if (mutated.groundPass) { warmPass(mutated.groundPass); cloudOrder(mutated.cloudsKeepOrder); mapSwitch(mutated); } }, why);
+  assert.throws(() => { unblended(file === 'odin-sky.mjs' ? mutated : skyModule, install); solidsFirst(install); lampsSeen(install); plainToo(install, mutated.MAP); if (mutated.groundPass) { warmPass(mutated.groundPass); cloudOrder(mutated.cloudsKeepOrder); mapSwitch(mutated); } }, why);
 });
 
 // 接線：沉浸舞台 set(false)（離開沉浸）要叫 cancelUpload；舞台檔引原廠模組，node 載不起來，只能讀 set(on) 的離場分支。
