@@ -303,7 +303,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
   const drift = [0, 0, 0, 0], viewWas = new Float32Array(16), LP = new Float32Array(16), LC = new Float32Array(12); let driftAt = null, lightIn = null, lightAt = 0;
   let rainT = 0, beadT = 0; // 細水珠的鐘：下雨才走（雨停就停在原地）
   let seen = 1, seenAt = null; // 讓開：現在看得到幾分（0～1）、上一次算的時刻
-  let params = glassParams(null, 0), active = false, env = null, envAt = -Infinity, mapName = '', wet = 0, slant = 0, slantAt = 0;
+  let params = glassParams(null, 0), madeOf = [], active = false, env = null, envAt = -Infinity, mapName = '', wet = 0, slant = 0, slantAt = 0;
   let forced = { ms: null, weather: null, wet: null }, frames = 0, drawn = 0, deferred = null;
   function refresh(t) {
     const m = String(map() ?? '').replace(/\.(gat|rsw)$/i, '');
@@ -390,7 +390,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     isActive() {
       const t = now(); frames++;
       refresh(t);
-      params = look(); // 每幀算（環境每秒算一次）
+      const made = [env, wet, Boolean(vendorRain()), Number(strength())]; if (made.some((v, i) => v !== madeOf[i])) { madeOf = made; params = look(); } // 開不開、雨多大和鏡頭無關，這幾樣變了才算；跟鏡頭有關的畫的當下才算（render）
       const on = Boolean(enabled()) && (params.on || (Number(strength()) > 0 && Boolean(over?.live()))) && !standDown(), hide = Boolean(covered()), dt = seenAt === null ? 0 : t - seenAt; seenAt = t;
       seen = dt > GLASS.away.gapMs ? 0 : clamp01(seen + (hide ? -dt / GLASS.away.outMs : dt / GLASS.away.inMs));
       active = on && (seen > 0 || !hide);
