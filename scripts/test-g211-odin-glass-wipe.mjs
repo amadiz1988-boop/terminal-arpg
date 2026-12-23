@@ -579,9 +579,9 @@ const BROWSER_MUTANTS = {
   hazeHardEdge: ['odin-glass-glsl.mjs', 'float fogGone = smoothstep(0.02, 0.3, wv - 0.05 * dirt.g)', 'float fogGone = step(0.5, wv)'], // 意圖不變：濕玻璃水氣的邊硬切
   hazeNeverBack: ['odin-glass.mjs', 'const bite = 1 - smooth(1200, 3800, t - inkAt),', 'const bite = 1,'],
   noRidge: ['odin-glass.mjs', RIDGE_TERM, NO_RIDGE], // 意圖不變：推開的水不畫
-  hazeOff: ['odin-glass.mjs', 'g.uniform1f(c.uFilm, GLASS.film * Math.max(p.rain, p.wet));', 'g.uniform1f(c.uFilm, 0);'],
+  hazeOff: ['odin-glass.mjs', 'g.uniform1f(c.uFilm, film);', 'g.uniform1f(c.uFilm, 0);'],
   sandAllWiped: ['odin-glass-glsl.mjs', 'uSand * (1.0 - 0.8 * fogGone)', 'uSand * (1.0 - fogGone)'],
-  offKeepsTargets: ['odin-glass.mjs', 'if (!on && amount() > 0) free();', 'if (!on && amount() > 0) {}'], // R6 #916：玻璃關了還抱著目標與擦痕貼圖（12/22 錨點同步「讓開」：關＝on 為假）
+  offKeepsTargets: ['odin-glass.mjs', 'if (!on) free();', 'if (!on) {}'], // R6 #916：玻璃關了還抱著目標與擦痕貼圖（12/22 錨點同步「讓開」：關＝on 為假）
 };
 // GLASS_WIPE_MUTANTS＝逗號分隔的變異名：只跑這幾個（分段跑；沒設＝全部）
 const picked = name => !process.env.GLASS_WIPE_MUTANTS || process.env.GLASS_WIPE_MUTANTS.split(',').includes(name);

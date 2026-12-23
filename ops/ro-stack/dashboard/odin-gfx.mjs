@@ -31,7 +31,7 @@ export const GFX = Object.freeze({
   //   改成暖橘、淺色地面接近過曝時保色壓亮（odin-gfx-glsl.mjs g211Knee）（邊緣照 (1−d²/r²)² 自然柔掉）、顏色先除掉時段色（火光不被月光染藍）、光心偏到持火把那側（hand：往右手 0.6 格、往前 0.15 格）。
   // R10（使用者 12/10：夢羅克的火把太大）：半徑 5.5→3.3 格（60%），他人 4.5→2.7；光心高度 1.6→1.2（半徑變小後腳下中心不會因離地太高而變淡，邊緣仍照 (1−d²/r²)² 漸淡）。
   torch: Object.freeze({ radius: 3.3, color: Object.freeze([1.0, 0.54, 0.2]), gain: 0.9, height: 1.2, hand: Object.freeze([0.6, 0.15]), flickerDepth: 1.5, others: 3, otherGain: 0.4, otherRadius: 2.7 }),
-  lampGain: 0.95, lampReach: 32, // 夜燈亮度、離主角多遠以內的燈才挑（格）
+  lampGain: 0.95, lampReach: 32, lampSwap: 4, // 夜燈亮度、離主角多遠以內的燈才挑（格）、只留幾盞時（share）比下一盞近幾格才全亮
   particles: Object.freeze({ sand: 240 }),
   vtxWidth: 2048, // 模型頂點資料表寬（gl_VertexID → 列、行）
   fogNear: 24, fogFar: 150, // 霧天（weather.fog＝1）時 Legacy 霧的起訖距離（視線距離）
@@ -70,16 +70,17 @@ export function torchOffset(direction) {
 // hero／others：{ x, y, z }（世界座標，y 向上是負）；mapLights：manifest scene.lights。
 // R9：火把閃得比路燈深（flickerDepth；特寫片量到 ±8% 在畫面上只剩 ±2.4%，看不出在跳）。
 // tint＝這一刻場景最後乘的時段色（夜裡偏藍）：火把顏色先除掉它，畫出來才是暖橘。
-export function pickLights({ hero, others = [], mapLights = [], torch = 0, night = 0, t = 0, max = MAX_LIGHTS, tint = [1, 1, 1] }) {
-  const out = [], T = GFX.torch, col = T.color.map((c, i) => c / tint[i]);
+export function pickLights({ hero, others = [], mapLights = [], torch = 0, night = 0, t = 0, max = MAX_LIGHTS, tint = [1, 1, 1], share = 1 }) { // share：畫質平衡器給幾成（odin-balance.mjs lamps）＝只留最近的幾盞；最後一盞跟著慢慢淡，快被別盞換掉的先淡到 0（走路時不會一盞亮一盞滅）
+  const out = [], most = max * share, T = GFX.torch, col = T.color.map((c, i) => c / tint[i]);
   const fire = (p, phase, gain, radius) => { const f = 1 + (flicker(t, phase) - 1) * T.flickerDepth; out.push([p.x, p.y, p.z, radius, ...col.map(c => c * f * gain * torch)]); };
   if (hero && torch > 0) fire(hero, 0, T.gain, T.radius);
   if (hero && torch > 0) for (const o of others.slice(0, T.others)) fire(o, o.x * 1.7 + o.z, T.otherGain, T.otherRadius);
   if (night > 0 && hero && mapLights.length) {
-    const near = mapLights.map(l => [l, (l[0] - hero.x) ** 2 + (l[2] - hero.z) ** 2]).filter(([, d]) => d < GFX.lampReach ** 2).sort((a, b) => a[1] - b[1]);
-    for (const [l] of near) { if (out.length >= max) break; const f = flicker(t, l[0] * 0.37 + l[2] * 0.11) * GFX.lampGain * night; out.push([l[0], l[1], l[2], l[3], l[4] * f / tint[0], l[5] * f / tint[1], l[6] * f / tint[2]]); } // R10：夜燈也除掉時段色——夜裡場景壓暗，燈不跟著暗
+    const near = mapLights.map(l => [l, (l[0] - hero.x) ** 2 + (l[2] - hero.z) ** 2]).filter(([, d]) => d < GFX.lampReach ** 2).sort((a, b) => a[1] - b[1]), next = near[Math.max(0, Math.ceil(most) - out.length)]?.[1] ?? Infinity, ease = Math.min(1, (1 - share) * 4);
+    for (const [l, d] of near) { if (out.length >= most) break; const f = flicker(t, l[0] * 0.37 + l[2] * 0.11) * GFX.lampGain * night * (1 - ease * (1 - Math.min(1, (Math.sqrt(next) - Math.sqrt(d)) / GFX.lampSwap))); out.push([l[0], l[1], l[2], l[3], l[4] * f / tint[0], l[5] * f / tint[1], l[6] * f / tint[2]]); } // R10：夜燈也除掉時段色——夜裡場景壓暗，燈不跟著暗
   }
-  return out.slice(0, max);
+  const kept = out.slice(0, Math.ceil(most)); if (share < 1) kept.forEach((l, i) => { const w = Math.min(1, most - i); for (let c = 4; c < 7; c++) l[c] *= w; });
+  return kept;
 }
 // R9（藝術審查 L2「月光影子壓在火把光上」：主角腳下最亮的地方有一條深色影子，暗色乘在橘光上還偏橄欖綠）：站在火把／夜燈光裡的角色，
 // 太陽／月亮的影子照被照亮的程度淡掉（近處的燈把那塊地照亮了，遠方月光的影子就看不出來）。量化到 0.1，閃動不會每幀改。
@@ -402,15 +403,14 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   const lp = new Float32Array(MAX_LIGHTS * 4), lc = new Float32Array(MAX_LIGHTS * 4);
   function collectLights(t) {
     lightsNow = [];
-    const k = amount('lamps'); if (!state.lamps || !env || !k) return;
+    if (!state.lamps || !env) return;
     const h = hero(), at = e => { const [ox, oz] = torchOffset(e.direction), x = e.position[0] + 0.5 + ox, z = e.position[1] + 0.5 + oz; return { x, z, y: -Altitude.getCellHeight(e.position[0], e.position[1]) - GFX.torch.height }; };
     if (!h?.position) return;
     const me = at(h), others = [];
     if (torchAmount(env) > 0) EntityManager.forEach(e => { if (e !== h && e.objecttype === 0 && e.position && !e.hideEntity && castsShadow(e)) { const o = at(e); o.d = (o.x - me.x) ** 2 + (o.z - me.z) ** 2; if (o.d < 400) others.push(o); } });
     others.sort((a, b) => a.d - b.d);
     lampFrom = torchAmount(env) > 0 ? 1 + Math.min(others.length, GFX.torch.others) : 0;
-    lightsNow = pickLights({ hero: me, others, mapLights: scene?.lights ?? [], torch: torchAmount(env), night: env.indoor ? 0 : env.tod.night, t: t / 1000, tint: state.sky ? env.tod.tint : undefined });
-    if (k < 1) for (const l of lightsNow) for (let i = 4; i < 7; i++) l[i] *= k; // 畫質平衡器淡出淡入（odin-balance.mjs）：地面、模型、角色一起
+    lightsNow = pickLights({ hero: me, others, mapLights: scene?.lights ?? [], torch: torchAmount(env), night: env.indoor ? 0 : env.tod.night, t: t / 1000, tint: state.sky ? env.tod.tint : undefined, share: amount('lamps') });
   }
   function pointUniforms(p) {
     lp.fill(0); lc.fill(0);
