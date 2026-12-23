@@ -119,9 +119,9 @@ export function createWorld({ gl, WebGL, glState, fetchBlob, floorMesh }) {
     bind(drawing = false) { const key = drawing ? 'draw' : pack ?? 'none'; if (key === bound) return; bound = key; blank ??= { verts: uints(new Uint32Array(4)), depth: depth(1, 1) }; for (const [k, u] of Object.entries(U)) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(k === 'depth' ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, pack && !(drawing && k === 'depth') ? pack[k] : blank[k] ?? null); } gl.activeTexture(gl.TEXTURE0); },
     // 這一刻的光變了才把間接光重混一次：太陽每走約 0.3 度（6 秒）或顏色差 0.4%；一次 1024²，平常每幀 0
     compose(now) {
-      turn = (turn + 1) % 3; // 每一格都會先呼叫這裡
-      const v = [...now.sky, ...now.sun, ...now.lamp, ...now.glow]; if (last && (Math.abs(last.tau - now.tau) < WORLD.stepTau && v.every((x, i) => Math.abs(x - last.v[i]) <= 0.004 * Math.max(0.25, Math.abs(x))) || turn !== 0)) return;
-      last = { tau: now.tau, v }; stats.composed++; stale = true; const s = slotOf(pack.w, now.tau), k = pack.w, p = prog(QUAD_VS, COMPOSE_FS), u = p.uniform;
+      turn = (turn + 1) % 3; if (last?.same === now) return; // 每一格都會先呼叫這裡；這一份光（一秒換一次）已經比過、不用重混
+      const v = [...now.sky, ...now.sun, ...now.lamp, ...now.glow]; if (last && Math.abs(last.tau - now.tau) < WORLD.stepTau && v.every((x, i) => Math.abs(x - last.v[i]) <= 0.004 * Math.max(0.25, Math.abs(x)))) { last.same = now; return; } if (last && turn !== 0) return;
+      last = { tau: now.tau, v, same: now }; stats.composed++; stale = true; const s = slotOf(pack.w, now.tau), k = pack.w, p = prog(QUAD_VS, COMPOSE_FS), u = p.uniform;
       aside(pack.lowFb, WORLD.low, WORLD.low, () => { gl.useProgram(p); const done = give(p, [['uOpen', pack.open], ['uLampI', pack.lamp], ['uTiles', pack.tiles]]); gl.uniform3f(u.uSky, ...now.sky); gl.uniform3f(u.uSun, ...now.sun.map(c => c * k.bounce * k.bounceScale)); gl.uniform3f(u.uLamp, ...now.lamp); gl.uniform3f(u.uGlow, ...now.glow); gl.uniform3f(u.uSlot, s.i, s.i + 1, s.f); cover(p); done(); });
     },
     // 直射的影子圖：太陽走了 step 度（低角度影子走得快，按比例更勤）、鏡頭中心走遠、縮放換級才重畫；draw(view, proj)＝用原廠自己的函式把地面與模型畫一遍。兩層都要重畫時一格畫一層，先遠後近
@@ -201,9 +201,9 @@ export function wireWorld({ on = WORLD_PACK.on, gl, WebGL, glState, programs, pu
     },
     // 每格：混光、影子圖、算進地面輪流看要不要做（大多什麼都不做）。影子圖用原廠自己的地面、模型繪製（MapRenderer.js:333、:370）換太陽視角畫深度，看不到的塊由 odin-map-chunks.mjs 挑掉；遮蔽淡化暫時關掉（不然主角旁的樹會在影子圖上破洞，也不會多問一次遮蔽查詢）
     shade(view, proj, normalMat, fog, mapLight) {
-      world.compose(now); const was = GraphicsSettings.occluderFade, seenFar = world.shadow, seenNear = world.close, t = mapLight.env.map(c => Math.min(1, Math.max(0, c)));
+      world.compose(now); const was = GraphicsSettings.occluderFade, seenFar = world.shadow, seenNear = world.close, part = c => Math.min(1, Math.max(0, c)), fresh = mapLight.env.some((c, i) => part(c) !== tone[i]); if (fresh) tone = Array.from(mapLight.env, part); // 比數值：原廠的入夜特效會原地改這個陣列（ScreenEffectManager.js:266）
       world.shade(sun, view, proj, floorY(), (v, p) => { GraphicsSettings.occluderFade = 'off'; gl.colorMask(false, false, false, false); try { render.call(Ground, gl, v, p, normalMat, fog, mapLight); Models.render(gl, v, p, normalMat, fog, mapLight); drawAnim?.call(AnimatedModels, gl, v, p, normalMat, fog, mapLight, animTick); } finally { gl.colorMask(true, true, true, true); GraphicsSettings.occluderFade = was; } });
-      world.resolve(now, frame().bake.entry.rect); world.bind(); if (world.shadow === seenFar && world.close === seenNear && world.window === winSeen && t.every((c, i) => c === tone[i])) return; winSeen = world.window; tone = t; stamp++; const prev = glState.program; // 重畫了：這一格就要用新的矩陣
+      world.resolve(now, frame().bake.entry.rect); world.bind(); if (world.shadow === seenFar && world.close === seenNear && world.window === winSeen && !fresh) return; winSeen = world.window; stamp++; const prev = glState.program; // 重畫了：這一格就要用新的矩陣
       for (const [k, send] of [['ground', toGround], ['models', toModels], ['anim', toModels]]) if (programs[k]) { gl.useProgram(programs[k]); send(programs[k]); } gl.useProgram(prev);
     },
     // 角色明暗用（主檔 bakeAt）：這一格這一刻的 [直射, 天光, 1]；L＝原廠光的方向

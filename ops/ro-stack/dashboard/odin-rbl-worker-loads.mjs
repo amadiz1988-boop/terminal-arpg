@@ -138,6 +138,7 @@ const legs = (b, t) => { const e = [0, 1, 2].map(i => { const p = (t + i) * 9, q
 // phone-std A2（12/22 使用者：畫質不變，記憶體做到底）：Legacy 的模型合併頂點（MapLoader.js:549 buffer）是一個個獨立的三角形，每點 9 個數 36 位元組，鄰面共用的點各存一份。
 // 這裡在同一個貼圖批次裡把九個數逐位元相同的點只留一份（vertices），另給每個角一個編號（index），主執行緒用編號畫（gen-odin-rbl-bundle MODEL_SWAPS）：數值一個都沒改，畫面一樣；
 // 大廳 26.0 → 約 11 MB。infos 補上這一批留下的點從第幾個起（keptFrom）、共幾個（kept），給畫面增強的窗戶／樹葉表用（odin-gfx.mjs buildVtx）。原本那份三角形照舊送：雨的遮擋、空拍機的碰撞要讀，讀完就放。
+// 留下的點的順序、哪些面不合併（wide）凍結了：離線算好的光影包（odin-gfx-world.mjs）照這個順序存，一改就整批對不上、自動退回原本的畫法，要重跑備料與合成。改了 test-g211-odin-gfx-world.mjs「合併頂點的順序凍結」會紅。
 export function sharedVertices({ buffer, infos }, wide = WORLD_PACK.on ? WORLD_PACK.wide : Infinity) {
   const n = buffer.length / 9, bits = new Int32Array(buffer.buffer, buffer.byteOffset, buffer.length), index = new Uint32Array(n), first = new Uint32Array(n);
   let most = 0, kept = 0, alone = false;

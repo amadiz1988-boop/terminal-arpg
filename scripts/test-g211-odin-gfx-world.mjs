@@ -3,6 +3,7 @@
 // 3) 沒有包、檔案壞掉、模型對不上、下載時換圖：都照舊畫。4) 重的三件事一格最多一件、換鏡頭時一次做完。5) 純函式：矩陣、範圍、拆檔、指紋、日照表。
 // 不驗畫面與毫秒：真畫面對照與成本在 g211-bake-world 的 stage2、stage3。
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -75,6 +76,12 @@ void test('大面的頂點不合併（只在開著時）；展開回來仍和原
   const plain = sharedVertices({ buffer: soup, infos: infos() }), wide = sharedVertices({ buffer: soup, infos: infos() }, 4); assert.equal(plain.vertices.length / 9, 5, '關著：相同的點一律合併（兩個小面 3 點，大面多 2 點）'); assert.equal(wide.vertices.length / 9, 3 + 6, '開著：小面合併、兩個大面各留各的');
   for (const { vertices, index } of [plain, wide]) for (let v = 0; v < 12; v++) assert.deepEqual([...vertices.subarray(index[v] * 9, index[v] * 9 + 9)], [...soup.subarray(v * 9, v * 9 + 9)]);
   const a = Float32Array.from({ length: 9 * 40 }, (_, i) => i / 3), b = a.slice(), c = a.slice(); for (let i = 8; i < b.length; i += 9) b[i] += 256; c[0] += 1; assert.equal(crcOf(a), crcOf(b)); assert.notEqual(crcOf(a), crcOf(c)); assert.notEqual(crcOf(a), crcOf(a.slice(0, 9 * 39)));
+});
+void test('合併頂點的順序凍結：算好的光影包照它存。這條紅＝已經算好的包全部對不上（會自動退回原本的畫法），要重跑備料與合成；真的要改規則才換這串指紋', async () => {
+  const tri = (x, s, u = 0) => [[x, 0, 0], [x + s, 0, 0], [x, s, 0]].flatMap(p => [...p, 0, 0, 1, u, 0, 1]), soup = [tri(0, 1), tri(0, 1), tri(5, 3.9), tri(5, 4), tri(5, 4.1), tri(5, 4.1), tri(5, 3.9), tri(-0, 1), tri(0, 1, 0.5), tri(0, 1), tri(5, 9), tri(0, 1)].flat(); // 重複的、剛好在大小面分界上下的、正負零、只差貼圖座標的；後三個是另一批貼圖
+  const print = ({ sharedVertices: merge, WORLD_PACK: { wide } }) => { const infos = [{ filename: 'a', vertOffset: 0, vertCount: 27 }, { filename: 'b', vertOffset: 27, vertCount: 9 }], { vertices, index } = merge({ buffer: Float32Array.from(soup), infos }, wide); return createHash('sha256').update(new Uint8Array(vertices.buffer)).update(new Uint8Array(index.buffer)).update(JSON.stringify(infos)).digest('hex').slice(0, 16); };
+  assert.equal(print({ sharedVertices, WORLD_PACK }), 'c5f6ca46721f976b');
+  const src = readFileSync(join(DASH, 'odin-rbl-worker-loads.mjs'), 'utf8'); for (const [from, to] of [['wide: 4 }', 'wide: 5 }'], ['legs(buffer, v) > wide', 'legs(buffer, v) >= wide'], ['return e[1];', 'return e[2];'], ['table.fill(0, 0, mask + 1); ', '']]) { assert.equal(src.split(from).length, 2, `變異錨點：${from}`); assert.notEqual(print(await import(`data:text/javascript;base64,${Buffer.from(src.replace(from, () => to)).toString('base64')}`)), 'c5f6ca46721f976b', `變異 ${from} 必須紅`); }
 });
 void test('拆檔：每一排資料放到顯示卡表的正確位元；大面的 24 位元是座標', () => {
   const p = Array.from({ length: PLANES }, () => new Uint8Array(2)); [[255, 0], [128, 1], [1, 2], [3, 4], [5, 6], [31, 0], [0xba, 0], [0x34, 200], [0x12, 100], [0xab, 50], [0xdc, 0], [0xe, 0], [2, 1]].forEach((v, i) => p[i].set(v));
