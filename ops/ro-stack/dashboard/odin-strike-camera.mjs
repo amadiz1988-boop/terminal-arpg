@@ -42,7 +42,9 @@ export function createReel({ hero = () => null, bring = () => null, now = () => 
     fresh = false;
     return held && out(held, k, dt);
   }
+  let closing = () => false; // 斷界的圈正在縮（到判定窗結束）
   return {
+    closes(fn) { closing = fn; }, steady: () => (still ? 'held' : closing()), // 導演在這段時間不換鏡（odin-hunt-director.mjs calm）。'held'＝手指已經按下（鏡頭正在停）或正按著玩：連看不到主角也不換
     // 同一組方法，時間換成導演自己的
     wrap(inner) {
       director = inner;
@@ -60,7 +62,7 @@ export function createReel({ hero = () => null, bring = () => null, now = () => 
     froze() { skip = true; }, // 定格過：回來的第一幀間隔有好幾秒，不是卡頓
     skipped() { const was = skip; skip = false; return was; },
     busy: () => ready || still || hug, directing: () => director?.on() === true,
-    away() { const d = director?.on() ? director.diagnostics() : null; return Boolean(d && (d.departing || d.comic !== null)); }, // 主畫面現在不是主角那一幕（離場空拍、漫畫分格）
+    away() { const d = director?.on() ? director.diagnostics() : null; return Boolean(d && (d.departing || d.comic !== null || d.shot === 'N6')); }, // 主畫面現在不是主角那一幕：離場空拍、漫畫分格、怪物的視角（最長 2.4 秒、時間到一定切：圈先收起來，才不會縮到一半被切掉）
     state: () => ({ pace: pace(), still, ready, behind }),
   };
 }
