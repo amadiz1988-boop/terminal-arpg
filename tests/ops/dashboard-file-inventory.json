@@ -948,6 +948,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-map-chunks.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-map-stacks.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-rbl-adapter.mjs",
     "kind": "前端需要"
   },

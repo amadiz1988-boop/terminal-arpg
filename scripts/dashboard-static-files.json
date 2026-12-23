@@ -395,6 +395,8 @@
     "odin-sight-link.mjs",
     "odin-sight-states.mjs",
     "odin-map-cells.mjs",
+    "odin-map-chunks.mjs",
+    "odin-map-stacks.mjs",
     "odin-mob-hpbar.mjs",
     "odin-mob-swarm.mjs",
     "odin-rbl-adapter.mjs",
