@@ -44,7 +44,7 @@ export const guess = (c, row) => (!c || c.error > TOO_WIDE || !(row[c.x] > 0) ? 
 // ---- 版本 → 資料夾（工作樹直接用；git 名字取出需要的檔放暫存，用完刪）
 const git = (args, env = {}) => execFileSync('git', ['-C', REPO, ...args], { encoding: 'utf8', env: { ...process.env, ...env }, maxBuffer: 64e6 }).trim();
 function tree(spec, out) {
-  const [, label, ref] = /^(?:([\w.-]+)=)?(.+)$/.exec(spec); if (existsSync(join(ref, DASH))) return { label: label ?? 'wt', dir: resolve(ref), sha: `${git(['-C', resolve(ref), 'rev-parse', '--short=9', 'HEAD'])}+` };
+  const [, label, ref] = /^(?:([^=|/\\:,]+)=)?(.+)$/.exec(spec); if (existsSync(join(ref, DASH))) return { label: label ?? 'wt', dir: resolve(ref), sha: `${git(['-C', resolve(ref), 'rev-parse', '--short=9', 'HEAD'])}+` };
   let sha; try { sha = git(['rev-parse', '--verify', '--short=9', `${ref}^{commit}`]); } catch { throw Error(`找不到版本「${ref}」：不是工作樹資料夾，git 也不認得`); }
   const dir = join(out, 'ver', sha), index = join(out, 'ver', `${sha}.index`); mkdirSync(dir, { recursive: true });
   try { git(['read-tree', sha], { GIT_INDEX_FILE: index }); const files = git(['ls-files', DASH, RECORD_PATH, 'public/ro/client'], { GIT_INDEX_FILE: index }); execFileSync('git', ['-C', REPO, 'checkout-index', '-f', '-q', '--stdin', `--prefix=${dir.replaceAll('\\', '/')}/`], { input: files, env: { ...process.env, GIT_INDEX_FILE: index } }); } finally { rmSync(index, { force: true }); }
