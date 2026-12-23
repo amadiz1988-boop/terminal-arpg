@@ -22,13 +22,17 @@ const DASHBOARD = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.m
 const wait = ms => new Promise(r => setTimeout(r, ms));
 // 抽到哪一種玩法由測試決定：平常固定收圈（下面多半在測按下、拖、放手），要別的就換 window.__style；window.__strike、__taps：看得到手勢現在走到哪、每一下判成什麼
 const LINK = text => [['const strike = stage.strike(parts => installStageStrike(parts, {', "const strike = window.__strike = stage.strike(parts => installStageStrike(parts, { style: () => window.__style ?? { gesture: 'ring' },"], ['onTap({ grade, dt, gesture, kind, pace, set, look }) {', 'onTap({ grade, dt, gesture, kind, pace, set, look }) { (window.__taps ??= []).push([gesture, grade, look]);']].reduce((out, [a, b]) => { assert.equal(out.split(a).length, 2, `掛點不見了：${a}`); return out.replace(a, () => b); }, text);
-// 機器手指（在頁面裡跑）：照玩法的時間軸，把「該按的那一刻」寫在事件上——機器忙、一格一百毫秒也不會變成按偏（產品本來就看手指碰到的時刻）
+// 機器手指（在頁面裡跑）：照玩法的時間軸，把「該按的那一刻」寫在事件上（產品本來就看手指碰到的時刻，不看畫格）。頁面卡住 0.25 秒以上＝這一輪放掉（取消不算 MISS），下一輪再來：測的是接線，不是機器快慢
 const HAND = async how => {
-  const G = await import('/odin-strike-gesture.mjs'), g = window.__strike.gesture, n = window.__taps?.length ?? 0, b = document.querySelector('.combat-window #log canvas')?.getBoundingClientRect() ?? { left: 0, top: 0 }, begun = performance.now(); let from = null, down = false, at = null, seen = begun, ghost = false;
-  const fire = (type, t) => { const e = new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 77, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1, clientX: b.left + at.x, clientY: b.top + at.y }); Object.defineProperty(e, 'timeStamp', { value: t }); (document.elementFromPoint(b.left + at.x, b.top + at.y) ?? document.body).dispatchEvent(Object.assign(e, { odinTest: true })); }, capture = Element.prototype.setPointerCapture; Element.prototype.setPointerCapture = () => {}; // 假的手指沒有真的觸點，瀏覽器不給抓
-  try { while ((window.__taps?.length ?? 0) === n) {
-    const now = performance.now(), s = g.scene(now); if (now - begun > 60000) throw new Error(`等不到結果 ${JSON.stringify([s && [s.kind, s.live, s.u, s.open], window.__strike.style(), window.__strike.diagnostics().ready])}`); ghost ||= Boolean(s?.ghost);
-    if (s?.live && !s.ghost) { if (s.plan.free && from === null && s.open) from = now + 60; for (let t = Math.max(seen, now - 400); t <= now && (window.__taps?.length ?? 0) === n; t += 8) { const u = s.plan.free ? (from === null ? -999 : t - from) : (s.u ?? -999) - (now - t), p = u < -900 ? { down: false } : G.bot(s.lay, u, how); if (p.down) at = p; if (p.down && !down) fire('pointerdown', t); else if (p.down) fire('pointermove', t); else if (down) fire('pointerup', t); down = p.down; } }
+  const G = await import('/odin-strike-gesture.mjs'), g = window.__strike.gesture, n = window.__taps?.length ?? 0, begun = performance.now(), got = () => (window.__taps?.length ?? 0) > n; let from = null, down = false, at = null, seen = begun, ghost = false, skip = true, was = Infinity;
+  const fire = (type, t) => { const e = new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 77, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1, clientX: at.x, clientY: at.y }); Object.defineProperty(e, 'timeStamp', { value: t }); (document.elementFromPoint(at.x, at.y) ?? document.body).dispatchEvent(Object.assign(e, { odinTest: true })); }, capture = Element.prototype.setPointerCapture; Element.prototype.setPointerCapture = () => {}; // 假的手指沒有真的觸點，瀏覽器不給抓；全螢幕：畫布的左上角就是 0,0
+  try { while (!got()) {
+    const now = performance.now(), s = g.scene(now), free = s?.plan?.free, u = s?.u ?? null, stuck = now - seen > 250; if (now - begun > 90000) throw new Error(`等不到結果 ${JSON.stringify([s && [s.kind, s.live, u, s.open, Boolean(s.ghost)], window.__strike.style(), window.__strike.diagnostics().ready])}`); ghost ||= Boolean(s?.ghost);
+    if (s?.live && !s.ghost) {
+      if (stuck && (down || from !== null || (s.dts.length && !skip))) { if (!down) { at = { x: 300, y: 540 }; fire('pointerdown', now); } fire('pointercancel', now); down = false; from = null; skip = true; } // 卡住：放掉這一輪
+      else if (free) { skip = false; if (from === null && s.open) from = now + 60; } else if (u !== null && u < was) skip = u > 250; // 新的一輪從頭跟
+      was = u ?? Infinity; if (!skip && (!free || from !== null)) for (let t = Math.max(seen, now - 250); t <= now && !got(); t += 8) { const p = G.bot(s.lay, free ? t - from : u - (now - t), how); if (p.down) at = p; if (p.down && !down) fire('pointerdown', t); else if (p.down) fire('pointermove', t); else if (down) fire('pointerup', t); down = p.down; }
+    }
     seen = now; await new Promise(ok => { setTimeout(ok, 4); });
   } if (down) fire('pointerup', performance.now()); return { tap: window.__taps[n], ghost }; } finally { Element.prototype.setPointerCapture = capture; }
 };
@@ -179,7 +183,7 @@ test('同一頁連著試：手勢、收起來、伺服器拒絕、沉浸模式�
   } finally { await s.bye(); }
 });
 
-test('四種節奏手勢在真的頁面上：第一次先示範、MISS 之後同一個位置再來、命中馬上出招而且伺服器只收到一次指令；第二根手指落下＝取消、轉鏡頭；沉浸裡從開始玩到收掉導演一鏡都不換；減少動態一律收圈', { timeout: 300000 }, async () => {
+test('四種節奏手勢在真的頁面上：第一次先示範、MISS 之後同一個位置再來、命中馬上出招而且伺服器只收到一次指令；第二根手指落下＝取消、轉鏡頭；沉浸裡從按下到收掉導演一鏡都不換；減少動態一律收圈', { timeout: 300000 }, async () => {
   const s = await open({ strike: { n: 10, full: 80 } });
   try {
     await s.evaluate(() => localStorage.setItem('roOdinStrikeShown', '["slide","back","spin","hold"]')); await s.full(); let from = 6000; const where = () => s.evaluate(() => { const c = window.__strike.gesture.scene(performance.now()); return c && JSON.stringify(c.lay.ids ?? c.lay.track ?? c.kind); });
@@ -189,9 +193,9 @@ test('四種節奏手勢在真的頁面上：第一次先示範、MISS 之後同
     for (const [gesture, look, miss, hit, grade] of [['tap', 'forge', { dt: -620 }, { dt: -180 }, 'great'], ['slide', 'ink', { cover: 0.3 }, { cover: 0.62 }, 'good'], ['spin', 'forge', { turns: 0.8 }, {}, 'perfect'], ['hold', 'ink', { dt: -620 }, { dt: -125 }, 'great']]) {
       if (gesture === 'spin') { await s.page.locator('.odin-fs-immersive').click(); await s.until('導演接手', () => s.evaluate(() => odinRblStage.diagnostics().immersive.on)); } // eslint-disable-line no-undef
       await draw(gesture, look); const spot = await where(), n = s.sent.length, first = await s.evaluate(HAND, miss); assert.deepEqual([first.tap, first.ghost], [[gesture, 'miss', look], gesture === 'tap'], `${gesture}：第一次遇到才示範`); await wait(300); assert.equal(s.sent.length, n, 'MISS 不送指令'); assert.equal((await s.diag()).ready.level, 1, '神力還在');
-      if (gesture === 'spin') await s.evaluate(() => { window.__cuts = []; const tick = () => { const d = odinRblStage.diagnostics().immersive; if (window.__strike.steady()) window.__cuts.push(d.cuts); window.__cutsOn = requestAnimationFrame(tick); }; tick(); }); // eslint-disable-line no-undef
+      if (gesture === 'spin') await s.evaluate(() => { window.__cuts = []; const tick = () => { const d = odinRblStage.diagnostics().immersive; window.__cuts.push([window.__strike.steady(), d.cuts]); window.__cutsOn = requestAnimationFrame(tick); }; tick(); }); // eslint-disable-line no-undef
       const second = await s.evaluate(HAND, hit); assert.deepEqual(second, { tap: [gesture, grade, look], ghost: false }); await s.until('送出指令', () => s.sent.length > n); await s.until('定格', async () => (await s.diag()).frozen); if (gesture !== 'spin' && gesture !== 'hold') assert.equal(await where(), spot, '同一個位置再來'); await wait(900); assert.equal(s.sent.length, n + 1, `${gesture}：只送一次`); assert.equal(s.sent.at(-1).tempo, 'std');
-      if (gesture === 'spin') { const cuts = await s.evaluate(() => { cancelAnimationFrame(window.__cutsOn); return window.__cuts; }); assert.ok(cuts.length > 5 && new Set(cuts.slice(cuts.length >> 1)).size === 1, `轉盤轉到一半起一鏡都沒換 ${[...new Set(cuts)]}`); }
+      if (gesture === 'spin') { const cuts = await s.evaluate(() => { cancelAnimationFrame(window.__cutsOn); return window.__cuts; }); const busy = cuts.filter(v => v[0]).length, bad = cuts.filter((v, i) => i && v[0] && cuts[i - 1][0] && v[1] !== cuts[i - 1][1]); assert.ok(busy > 5 && bad.length === 0, `從按下轉盤到收掉，一鏡都不換：${busy} 格裡換了 ${bad.length} 次`); } // 還沒按的時候照常換鏡
       await clear();
     }
     assert.deepEqual(await s.evaluate(() => JSON.parse(localStorage.getItem('roOdinStrikeShown')).sort((a, b) => (a < b ? -1 : 1))), ['back', 'hold', 'slide', 'spin', 'tap'], '示範過的記在手機裡');
