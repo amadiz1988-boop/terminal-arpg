@@ -36,11 +36,12 @@ try {
     const dome = gl.createProgram(); for (const [t, code] of [[gl.VERTEX_SHADER, '#version 300 es\\nvoid main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 1.0, 1.0); }'], [gl.FRAGMENT_SHADER, '#version 300 es\\nprecision highp float; out vec4 o; void main() { o = vec4(gl_FragCoord.xy / 224.0, 0.9, 1.0); }']]) { const x = gl.createShader(t); gl.shaderSource(x, code); gl.compileShader(x); gl.attachShader(dome, x); } gl.linkProgram(dome);
     const sky = () => { gl.useProgram(dome); gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true); };
     const frame = (c, tick) => { gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); Camera.focus.set(c.focus); const loose = () => { if (gl.getParameter(gl.VERTEX_ARRAY_BINDING) !== null) n.stuck++; }; if (FRONT && cut && Models.g8lSolids(gl, c.view, c.proj, normal, fog, light)) n.first++; if (cut) { Ground.g8lUse(gl, true); n.clear += Number(Ground.g8lClear(gl, c.view, c.proj)); } if (FRONT) { gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); } /* 沉浸時正式的地面也不混色、更近才畫（odin-gfx.mjs）；兩邊都這樣，比的是房子、地面、天空、樹葉的先後 */ const args = [gl, c.view, c.proj, normal, fog, light], ground = () => Ground.render(...args); if (cut && !FRONT) C.groundPass(gl, false, ground, { Ground, Models }, args); else ground(); loose(); gl.enable(gl.BLEND); gl.depthFunc(gl.LEQUAL); if (FRONT) sky(); plain = FRONT && !cut ? 5 : 0; Models.render(gl, c.view, c.proj, normal, fog, light); loose(); Anim.render(gl, c.view, c.proj, normal, fog, light, tick); Water.render(gl, c.view, c.proj, fog, light, tick); const px = new Uint8Array(S * S * 4); gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
-    for (let i = 0; i < 12; i++) frame(T.camera(M, { at: [64, 0, 56] }), i * 16); // 貼圖疊每格搬一疊，先搬完
-    const warm = n.plain; /* 前 12 格裡換到不會丟點的那一份幾次：不抬頭時＝編好時跟它說貼圖疊在哪一次、在畫面外暖一次 */ return { gl, n, live, frame, warm, chunks: Ground.g8lMesh, free() { Ground.free(gl); Models.free(gl); Anim.free(gl); Water.free(gl); } };
+    const head = frame(T.camera(M, { at: [64, 0, 56] }), 0); for (let i = 1; i < 12; i++) frame(T.camera(M, { at: [64, 0, 56] }), i * 16); // 貼圖疊每格搬一疊，先搬完。head：第一格（暖機那一格）的畫面
+    const warm = n.plain; /* 前 12 格裡換到不會丟點的那一份幾次：不抬頭時＝編好時跟它說貼圖疊在哪一次、在畫面外暖一次 */ return { gl, n, live, frame, warm, head, chunks: Ground.g8lMesh, free() { Ground.free(gl); Models.free(gl); Anim.free(gl); Water.free(gl); } };
   }
   Graphics.occluderFade = 'off'; const A = await world('', false), B = await world('?cut', true), rows = [];
-  const same = (name, c, tick) => { for (const w of [A, B]) Object.assign(w.n, { draws: 0, points: 0, ups: 0, says: 0, first: 0, plain: 0, clear: 0 }); const a = A.frame(c, tick), b = B.frame(c, tick); let off = 0, tiny = 0, lit = 0; for (let i = 0; i < a.length; i += 4) { const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); if (d > (FRONT ? 1 : 0)) off++; else if (d) tiny++; if (a[i] !== 26 || a[i + 1] !== 26) lit++; } rows.push({ name, off, tiny, lit, a: { ...A.n }, b: { ...B.n } }); };
+  const differ = (a, b) => { let off = 0, tiny = 0, lit = 0; for (let i = 0; i < a.length; i += 4) { const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); if (d > (FRONT ? 1 : 0)) off++; else if (d) tiny++; if (a[i] !== 26 || a[i + 1] !== 26) lit++; } return { off, tiny, lit }; };
+  const same = (name, c, tick) => { for (const w of [A, B]) Object.assign(w.n, { draws: 0, points: 0, ups: 0, says: 0, first: 0, plain: 0, clear: 0 }); const px = differ(A.frame(c, tick), B.frame(c, tick)); rows.push({ name, ...px, a: { ...A.n }, b: { ...B.n } }); };
   const spot = (kind, yaw, x = 60, z = 52) => T.camera(M, { at: [x, T.hill(x, z) - 1.5, z], yaw, aspect: 1, ...{ down: { pitch: 230, dist: 45, fov: 22 }, level: { pitch: 184, dist: 9, fov: 60 }, up: { pitch: 152, dist: 6, fov: 80 } }[kind] });
   for (const kind of ['down', 'level', 'up']) for (let d = 0; d < 8; d++) same(kind + d, spot(kind, d * 45 + 9), 4000 + d * 137);
   for (let i = 0; i < 40; i++) same('move' + i, spot('level', 20 + i * 3, 50 + i * 0.6, 60 - i * 0.4), 9000 + i * 16); // 會動的鏡頭：沿用上次挑的那幾格也不准漏
@@ -53,7 +54,7 @@ try {
   }
   let faded = null; if (FRONT) { const was = Fade.opaqueMode; Fade.opaqueMode = () => Fade.MODE.DITHER; B.n.plain = 0; B.frame(spot('level', 9), 4000); faded = B.n.plain; Fade.opaqueMode = was; } // 正在淡化（要丟點）的那一格
   const left = [A, B].map(w => ({ element: w.gl.getParameter(w.gl.ELEMENT_ARRAY_BUFFER_BINDING) !== null || w.gl.getParameter(w.gl.VERTEX_ARRAY_BINDING) !== null, unit: w.gl.getParameter(w.gl.ACTIVE_TEXTURE) - w.gl.TEXTURE0, error: w.gl.getError(), mesh: Boolean(w.chunks?.chunks?.pick && w.chunks.vertices && w.chunks.stride === 36) })); A.free(); B.free();
-  Object.assign(out, { plains: plains.size, warm: [A.warm, B.warm], faded, stuck: A.n.stuck + B.n.stuck, rows, asks, left, live: [A.live.size, B.live.size], after: Boolean((await get('/Renderer/Map/Ground.js', '?cut')).g8lMesh) });
+  Object.assign(out, { plains: plains.size, warm: [A.warm, B.warm], head: differ(A.head, B.head), faded, stuck: A.n.stuck + B.n.stuck, rows, asks, left, live: [A.live.size, B.live.size], after: Boolean((await get('/Renderer/Map/Ground.js', '?cut')).g8lMesh) });
 } catch (e) { out.error = String(e?.stack || e); }
 out.done = true;
 </script>`;
@@ -89,6 +90,7 @@ async function rules(kind = '') { // kind：''＝三刀都開；front＝都開�
   if (r.error) throw new Error(r.error); // 不是斷言：變異寫壞、頁面報錯不算紅
   assert.equal(r.stuck, 0, '頂點排法畫完就解開');
   assert.deepEqual(r.rows.filter(x => x.off).map(x => `${x.name}：${x.off} 個像素`), [], '每一格逐像素相同'); assert.ok(r.rows.every(x => x.tiny <= 3), `差 1 階的點：${Math.max(...r.rows.map(x => x.tiny))}`); assert.equal(r.rows.length, 64); assert.ok(r.rows.every(x => x.lit > 224 * 224 / 10), '每一格都真的有畫面');
+  assert.ok(r.head.off === 0 && r.head.tiny <= 3 && r.head.lit > 224 * 224 / 10, `暖機那一格的畫面也一樣（差 ${r.head.off} 個像素）`);
   const sum = (kind, side, key) => r.rows.filter(x => x.name.startsWith(kind)).reduce((a, x) => a + x[side][key], 0);
   for (const [kind, times] of [['down', 5], ['level', 2], ['up', 2]]) assert.ok(sum(kind, 'a', 'points') > times * sum(kind, 'b', 'points'), `${kind}：送的點數 ${sum(kind, 'a', 'points')} → ${sum(kind, 'b', 'points')}`);
   assert.ok(r.rows.every(x => x.b.draws <= x.a.draws), '沒有一格的筆數變多'); assert.ok(front || sum('level', 'b', 'draws') * 2 < sum('level', 'a', 'draws'), `筆數少一半以上（${sum('level', 'a', 'draws')} → ${sum('level', 'b', 'draws')}）`);
