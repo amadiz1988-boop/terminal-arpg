@@ -34,6 +34,7 @@ export const STRIKE = Object.freeze({
   stunMs: 100, // 合上後怪先僵直再跳數字
   idleMs: 3000, preload: 0.7, // 演完多久把貼圖、頂點、音效全放掉（結束 5 秒後要回到 +2 MB 內）；神力幾成開始載
   soundMs: 5000, // 音檔也備好才算可以出招；網路太慢最多等這麼久（之後才到的，那一拍還沒過就補響）。招式名稱的字圖同樣要等：從神力滿了起算
+  easeMs: 60000, // 分級降過之後至少隔這麼久才回來（同畫質平衡器試升的間隔：慢的手機不會每一刀都從最重的開始）
   holdMs: 90000, // 手指停在畫面上完全不動這麼久＝當作已經放開（漏掉放手事件時的保底：不會一直停在負片裡）
   startPx: 8, minPx: 70, // 手勢（R28-B、R29）：移動超過幾 px 才算開始劃（以下＝點一下）；放手時總長不到幾 px＝不施展、不耗神力。沒有速度門檻、沒有時間上限
   crowd: Object.freeze({ show: 12, hide: 8, showMs: 0, hideMs: 1500, everyMs: 250 }), // ★ 怪要夠多才值得出招（R32）：畫面上可打的一般怪 ≥show 隻持續 showMs 才能出招（0＝一夠就行，R47-4）；<hide 隻持續 hideMs 才收掉（兩個門檻隔開，不會忽開忽關）；多久數一次
@@ -293,14 +294,14 @@ const AURA_DOWN = 0.78; // 主角那一小塊往腳下多留幾個身高：身�
 const SOURCES = { ...GLSL, ...AURA_GLSL }, PROGRAMS = { aura: ['AURA_VS', 'AURA_FS'], still: ['FULL_VS', 'STILL_FS'], space: ['FULL_VS', 'SPACE_FS'], live: ['FULL_VS', 'LIVE_FS'], half: ['HALF_VS', 'HALF_FS'], shard: ['SHARD_VS', 'SHARD_FS'], blade: ['BLADE_VS', 'BLADE_FS'], streak: ['STREAK_VS', 'STREAK_FS'], sprite: ['SPRITE_VS', 'SPRITE_FS'], rune: ['RUNE_VS', 'RUNE_FS'], seam: ['SEAM_VS', 'SEAM_FS'], edge: ['FULL_VS', 'EDGE_FS'], pulse: ['FULL_VS', 'PULSE_FS'], number: ['NUMBER_VS', 'NUMBER_FS'], ink: ['INK_VS', 'INK_FS'] };
 
 // env：gl、PostProcess（Legacy）；size() 畫布的 { w, h, left, top }（css px）；hero() 主角在畫面的 { x, y, w, h }（css px，h 是人物高）或 null；heroHide(on)、heroDraw(gl) 單獨畫主角；mobs() [{ id, x, y }]；
-// hud() 要一起被切的介面根元件；freeze(fn) 把 Legacy 的場景回呼換成 fn、回傳還原（換不了回 null）；assets { nebulae: NEBULAE 每張加上 url, words、digits：招式名稱與中文數字的字圖位址 }；onCast({ tempo, word }) 出招了、該送指令（word 有沒有演招式名稱；tempo 'std'｜'slow'｜'short' 要一起送，伺服器才知道何時合上；被拒絕就呼叫 refuse()）；onHit(targets, line) → 這一刀的傷害資料（形狀見 odin-strike-numbers.mjs；null＝沒有＝不演數字；undefined 或沒給＝還在路上，之後呼叫 result(data)，正式版走這條）；onPlay() 數字排好了；onTouch() 手指開始劃；onEnd() 這一刀收掉了（演完、取消、換圖、出錯都會叫）；asleep() 神力是 0 時每幀叫一次；onNumber(q, 0～1) 每跳一個數字叫一次（q.last 是那隻的最後一段、q.dead 伺服器說牠死了）；mobs() 的 tw＝天翼怪；sound(name, 這一拍幾毫秒；'drum'、'digit' 時是第幾個字，'breath' 時是第幾口)；duck(k) 音樂壓低 0～1（劃漸悶、靜起全無、癒合淡回）；tempo() 指定 std｜slow｜short（不給＝每一刀都是 std）；danger() 角色有危險就提早合上；side() 主畫面現在不是主角那一幕（離場空拍、漫畫分格）：小跳先記著、不能出招；hidden() 現在該收起來（用服務、開視窗、空拍機…）；crowd() 打得到的一般怪有幾隻（沒給就數畫面上的）；ready(on) 可以斬了／不行了；spare() 這一幀後製借過、已經用完的全畫面貼圖（沒有後製在跑＝null）；postSize() 後製緩衝的 [寬, 高]；preload()／unload() 音效的載入與釋放（回傳的 Promise 完成＝全部載好）；reduced()；quality() 'std'|'eco'；
+// hud() 要一起被切的介面根元件；freeze(fn) 把 Legacy 的場景回呼換成 fn、回傳還原（換不了回 null）；assets { nebulae: NEBULAE 每張加上 url, words、digits：招式名稱與中文數字的字圖位址 }；onCast({ tempo, word }) 出招了、該送指令（word 有沒有演招式名稱；tempo 'std'｜'slow'｜'short' 要一起送，伺服器才知道何時合上；被拒絕就呼叫 refuse()）；onHit(targets, line) → 這一刀的傷害資料（形狀見 odin-strike-numbers.mjs；null＝沒有＝不演數字；undefined 或沒給＝還在路上，之後呼叫 result(data)，正式版走這條）；onPlay() 數字排好了；onTouch() 手指開始劃；onEnd() 這一刀收掉了（演完、取消、換圖、出錯都會叫）；asleep() 神力是 0 時每幀叫一次；onNumber(q, 0～1) 每跳一個數字叫一次（q.last 是那隻的最後一段、q.dead 伺服器說牠死了）；mobs() 的 tw＝天翼怪；sound(name, 這一拍幾毫秒；'drum'、'digit' 時是第幾個字，'breath' 時是第幾口)；duck(k) 音樂壓低 0～1（劃漸悶、靜起全無、癒合淡回）；tempo() 指定 std｜slow｜short（不給＝每一刀都是 std）；danger() 角色有危險就提早合上；side() 主畫面現在不是主角那一幕（離場空拍、漫畫分格）：小跳先記著、不能出招；hidden() 現在該收起來（用服務、開視窗、空拍機…）；crowd() 打得到的一般怪有幾隻（沒給就數畫面上的）；ready(on) 可以斬了／不行了；spare() 這一幀後製借過、已經用完的全畫面貼圖（沒有後製在跑＝null）；postSize() 後製緩衝的 [寬, 高]；preload()／unload() 音效的載入與釋放（回傳的 Promise 完成＝全部載好）；reduced()；quality() 'std'|'eco'；rested() 畫質平衡器說現在不吃力（沒給＝分級降了不回來）；
 // mount() 就緒提示掛在哪個元件；glow() 奧丁之眼的發光小圖工廠（roOdinEyeGlow）；tilt() 裝置傾斜 [x, y] −1～1。
 export function installStrike(env) {
   const { gl, PostProcess, doc = globalThis.document, now = () => performance.now() } = env, view = doc.defaultView, hud = hudPainter(doc), prog = {}, recent = [], deal = nebulaBag(env.assets?.nebulae ?? [], rng(view.crypto?.getRandomValues?.(new Uint32Array(1))[0] ?? Date.now()));
   let quads = null, most = 0; // 數字的頂點暫存（用到才建）；同時最多幾個數字
   let R = null; // 這次載入的資源 { neb, thumb, runes, tear, buffers }
   let pick = null; // 這一輪輪到的星雲（出過一刀才換）
-  let S = null, level = 0, seedNext = null, idle = null, tier = 0, fullAt = Infinity, warm = [], loadingNeb = null, spent = 0; const slow = [], prep = createPrep(); // fullAt：神力滿的那一刻；warm：送去編、還沒畫過一次的程式 { ok, run }
+  let S = null, level = 0, seedNext = null, idle = null, tier = 0, lowered = 0, fullAt = Infinity, warm = [], loadingNeb = null, spent = 0; const slow = [], prep = createPrep(); // lowered：上次降級的時刻；fullAt：神力滿的那一刻；warm：送去編、還沒畫過一次的程式 { ok, run }
   const call = (fn, ...a) => { try { return fn?.(...a); } catch (error) { console.warn('[odin-strike]', error); return undefined; } };
   function build(name) { // 一支程式：編譯、連結都不等結果，編好了（ok）再輪它畫第一次
     if (prog[name]) return; const par = gl.getExtension('KHR_parallel_shader_compile'), p = gl.createProgram();
@@ -406,7 +407,7 @@ export function installStrike(env) {
     const G = R.geo.number ??= geometry(prog.number, [['aBox', 4], ['aRot', 1], ['aRect', 4], ['aLook', 3]], NUM.floats, 1); shade(prog.number, { uRes: [L.W, L.H], uAtlas: [ATLAS.w, ATLAS.h], uTex: { unit: 0, tex: R.numbers.tex } }); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); G.fill(quads.subarray(0, n * NUM.floats)).draw(gl.TRIANGLE_STRIP);
   }
   const span = name => { const T = S.T; return { cut: T.cut, shatter: T.shatter * RUSH.at, second: T.shatter * (1 - RUSH.at), join: T.join, seal: T.roll, total: T.sum }[name] ?? 0; }, say = name => { if (!S.said[name]) { S.said[name] = true; call(env.sound, name, S.T ? span(name) : 0); } }; // 聲音由畫面的那一刻觸發，附上這一拍多長
-  function pace(ms) { slow.push(ms); if (slow.length > 8) slow.shift(); if (slow.length === 8 && [...slow].sort((a, b) => a - b)[4] > STRIKE.slowMs && tier < 2) { tier = Math.max(tier, std()) + 1; slow.length = 0; } } // 連續慢：降一級（先減碎片，再減視差層），不自動升回
+  function pace(ms) { slow.push(ms); if (slow.length > 8) slow.shift(); if (slow.length === 8 && [...slow].sort((a, b) => a - b)[4] > STRIKE.slowMs && tier < 2) { tier = Math.max(tier, std()) + 1; lowered = now(); slow.length = 0; } } // 連續慢：降一級（先減碎片，再減視差層）；忙完會回來（look）
 
   // 介面貼進留著的那一幀：借它當一次繪製目標；小貼圖用完就刪
   function composeHud(scene, W, H) {
@@ -531,8 +532,8 @@ export function installStrike(env) {
   let ahead, main = false; const beatNow = () => (S?.mode === 'run' || wounded > 2 || !heart.busy() ? null : heart.at(now(), middle)), keep = () => { if (!main) return; ahead = beatNow(); masked = null; if (ahead) guard(room); };
   let edge = null; const EDGE = { unit: 4 }; // 負片輪廓線的小圖 { tex, fb, w, h }；單元 4 每幀都有人重綁（odin-gfx.mjs bindLight），借用完解綁就好
   function dropEdge() { if (edge) { gl.deleteTexture(edge.tex); gl.deleteFramebuffer(edge.fb); edge = EDGE.tex = null; } }
-  function edges(scene) { // 每點讀畫面 12 次的那一步只在這裡做，解析度減半＝四分之一的點。會動的畫面每格一次；定格的畫面整刀兩次（留住那一幀、大字寫進去）
-    const b = box(), w = Math.ceil(gl.drawingBufferWidth / 2), h = Math.ceil(gl.drawingBufferHeight / 2); if (edge && (edge.w !== w || edge.h !== h)) dropEdge();
+  function edges(scene) { // 每點讀畫面 12 次的那一步只在這裡做。會動的畫面每格一次；定格的畫面整刀兩次（留住那一幀、大字寫進去）。一個版面像素至少算 1.5 點，再粗就看得出差別：手機 3 倍的畫面減半＝四分之一的點，電腦 1 倍的照原樣
+    const b = box(), k = Math.min(1, Math.max(0.5, 1.5 * b.w / gl.drawingBufferWidth)), w = Math.ceil(gl.drawingBufferWidth * k), h = Math.ceil(gl.drawingBufferHeight * k); if (edge && (edge.w !== w || edge.h !== h)) dropEdge();
     if (!edge) { edge = { tex: gl.createTexture(), fb: gl.createFramebuffer(), w, h }; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, edge.tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R8, w, h); setTex(gl.LINEAR); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, edge.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, edge.tex, 0); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, edge.fb); gl.viewport(0, 0, w, h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); shade(prog.edge, { uRes: [b.w, b.h], uScene: { unit: 0, tex: scene } }); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight); EDGE.tex = edge.tex;
   }
@@ -616,6 +617,7 @@ export function installStrike(env) {
   const gate = crowdGate(); let watcher = null;
   const prey = () => { if (env.crowd) return call(env.crowd) ?? 0; const b = box(); return (call(env.mobs) ?? []).filter(m => m.prey !== false && m.x > 0 && m.x < b.w && m.y > 0 && m.y < b.h).length; }; // 打得到的一般怪（王、別人正在打的、死的不算）
   function look() { // 有神力時隔一陣子看一次要不要收起；蓄到七成起才數怪
+    if (!S && tier && call(env.rested) && now() - lowered > STRIKE.easeMs) { tier = 0; slow.length = 0; } // 忙完了：分級回到玩家選的。演到一半不變樣；要在算 mood 之前，身上的星雲才同一次就回到完整
     first(); mood = call(env.quality) === 'eco' || tier > 1 ? 'feet' : call(env.reduced) ? 'still' : 'full'; if (level >= STRIKE.preload) gate.update(prey(), now()); if (!S) tell();
   }
   const watchOn = () => { if (watcher !== null) return; const beat = () => { watcher = null; if (!level) return; look(); watcher = view.setTimeout(beat, level < STRIKE.preload ? 1000 : STRIKE.crowd.everyMs); }; beat(); };
