@@ -116,7 +116,8 @@ const HEAD = ['#version 300 es', 'precision highp float; precision highp sampler
 // 間接光混成一張（光變了才跑）：天光、倍率、8 個時刻的反彈色（相鄰兩格混）、夜燈、整天亮的燈。uTiles：4×3 格 256²（0～7 反彈色、8 夜燈色相、9 整天亮的燈、10 倍率）
 export const COMPOSE_FS = [HEAD, 'in vec2 vUv; out vec4 o; uniform sampler2D uOpen, uLampI, uTiles; uniform vec3 uSky, uSun, uLamp, uGlow, uSlot; // uSlot：(前一個時刻, 後一個時刻, 比例)', DITHER,
   'vec3 tile(float k) { vec2 u = clamp(vUv, 0.002, 0.998); return texture(uTiles, vec2((mod(k + 0.5, 4.0) - 0.5 + u.x) * 0.25, (floor((k + 0.5) * 0.25) + u.y) / 3.0)).rgb; }',
-  'void main() { float s = texture(uOpen, vUv).r, l = texture(uLampI, vUv).r; vec3 p = tile(uSlot.x), q = tile(uSlot.y), g = tile(9.0);',
+  'void main() { float s = texture(uOpen, vUv).r, d = (1.0 - s) * (1.0 - s), l = texture(uLampI, vUv).r; s += 0.28 * d * d * d * d; // 最暗的下限：東西貼地的地方不會全黑（s 大於 0.4 幾乎不變）'
+  + NL + ' vec3 p = tile(uSlot.x), q = tile(uSlot.y), g = tile(9.0);',
   '  vec3 L = uSky * s * tile(10.0).r * 2.5 + uSun * mix(p * p, q * q, uSlot.z) + uLamp * tile(8.0) * l * l + uGlow * g * g; o = vec4(sqrt(L * 0.25) + (dither() - 0.5) / 1023.0, 1.0); }'].join(NL); // 存 √(光÷4)：暗處才夠細，最亮到 4（夜燈先除掉時段色）
 // 三張灰階疊在一起的檔 → 一張 16 位元的光影圖（載入時跑一次）
 export const MERGE_FS = [HEAD, 'in vec2 vUv; out vec4 o; uniform sampler2D uSrc;', DITHER, 'void main() { vec2 u = vec2(vUv.x, vUv.y / 3.0); float d = dither() - 0.5; o = vec4(texture(uSrc, u).r + d / 31.0, texture(uSrc, u + vec2(0.0, 1.0 / 3.0)).r + d / 63.0, texture(uSrc, u + vec2(0.0, 2.0 / 3.0)).r + d / 31.0, 1.0); }'].join(NL);
