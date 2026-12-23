@@ -28,8 +28,8 @@ export function installStageStrike(L, options) {
     const e = Session.Entity; if (!e) return null;
     const f = (e._weapon ? DB.getWeaponHitSound(e._weapon) : null) || DB.getJobHitSound(e._job); return Array.isArray(f) ? f[0] : f;
   };
-  const audio = strikeSound({ context: options.audioContext, hitFile, volume: () => (AudioPreferences.Sound.play ? SoundManager.volume : 0), load: async file => WAV + file.split('/').map(encodeURIComponent).join('/') });
-  const sound = (name, span) => { options.onSound?.(name, span); void audio.play(name, span); };
+  const audio = strikeSound({ rhythm: Boolean(options.rhythm), context: options.audioContext, hitFile, volume: () => (AudioPreferences.Sound.play ? SoundManager.volume : 0), load: async file => WAV + file.split('/').map(encodeURIComponent).join('/') });
+  const sound = (name, span, ahead) => { options.onSound?.(name, span, ahead); void audio.play(name, span, ahead); };
   // 角色圖用原廠自己的畫法（同 EntityManager.js:447-462 的呼叫順序）。FLAT：借原廠的霧把整張圖塗成一個顏色，透明度不變
   const FLAT = { hero: { use: true, exist: true, near: -2, far: -1, color: [1, 0, 0] }, front: { use: true, exist: true, near: -2, far: -1, color: [0, 1, 0] } };
   function flat(g, fog, paint) { SpriteRenderer.bind3DContext(g, Camera.modelView, Camera.projection, fog); SpriteRenderer.beginBatch(g); try { paint(); } finally { SpriteRenderer.endBatch(); SpriteRenderer.unbind(g); } }
@@ -43,6 +43,7 @@ export function installStageStrike(L, options) {
     onHit: options.onHit, onCast: options.onCast, onNumber(q, k) { if (!q.miss) void audio.hit(q.crit, k); options.onNumber?.(q, k, hitFile()); },
     onTouch() { reel.stop(); }, onEnd() { reel.go(); const heard = audio.end(); if (heard) options.onHeard?.(heard); options.onEnd?.(); }, // 鏡頭：手指按下就慢慢停、整招演完才慢慢走（odin-strike-camera.mjs）：斷痕、數字、總傷害都貼在畫面上，途中鏡頭一動就對不上
     ready(on) { reel.ready(on); options.onReady?.(on); }, side: () => reel.away() || flying(), hidden: options.hidden, onPlay: options.onPlay, asleep: options.asleep, duck: options.duck,
+    rhythm: options.rhythm, gradeArt: options.gradeArt, reward: options.reward, onGrade: options.onGrade, wallet: options.wallet, coin: options.coin, // 抓節奏（樣片才給）
     glow: () => globalThis.roOdinEyeGlow, vibrate: pattern => globalThis.navigator?.vibrate?.(pattern),
     postSize: () => { const k = GraphicsSettings.performanceMode ? 0.75 : 1; return [Math.floor(gl.canvas.width * k), Math.floor(gl.canvas.height * k)]; },
     hero() { const e = Session.Entity; if (!e?.position) return null; const p = at(e.position); return p.front ? { x: p.x, y: p.y, h: p.cell * 2.9 } : null; },

@@ -93,7 +93,7 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
   let off = null;
   function on() {
     if (off) return;
-    const slash = bindSlash({ view, armed: strike.armed, takes: event => event.target?.closest?.('.console')?.parentElement === win, start: strike.begin, draw: strike.draw, end: strike.end,
+    const slash = bindSlash({ view, armed: strike.armed, ...(strike.rhythm ? { press: strike.press, lift: strike.lift } : {}), takes: event => event.target?.closest?.('.console')?.parentElement === win, start: strike.begin, draw: strike.draw, end: strike.end,
       look: (x, y) => { if (x === null || html.classList.contains('odin-fs')) stage.cameraLook(x, y); }, zoom: px => { if (html.classList.contains('odin-fs')) stage.cameraZoom(px); } }); // 轉鏡頭與縮放本來就只在全螢幕
     const observer = new view.MutationObserver(sync), unsubscribe = commands?.subscribe?.(heard);
     observer.observe(win, { attributes: true, attributeFilter: ['class', 'data-odin-eye'] });
