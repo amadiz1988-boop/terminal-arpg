@@ -430,7 +430,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     if (tilt.finger() && director.on()) director.hold(tick); // 手指還按著（沒在動也算）：導演不回來
     const show = director.on() ? director.frame(tick) : null; // 空拍機開著時導演是關的（set 只開其中一個）
     tilt.begin(tick, flown || show ? 'theirs' : director.on() ? 'held' : '');
-    setAir(director.on() && !cave); setDeep(0); // camera-polish 2：狩獵沉浸時遠處淡進天空；一般俯視、城鎮空拍機、洞穴不加
+    setAir((director.on() || tilt.on()) && !cave); setDeep(0); // camera-polish 2：狩獵沉浸、玩家抬頭看時遠處淡進天空；一般俯視、城鎮空拍機、洞穴不加
     if (lastTick) diary.frame(tick, tick - lastTick, comicWas); // 每一幀（comicWas：上一幀是分格；導演關著時 set 已歸 false）
     if (flown) { if (pip && pipShown) { pipShown = false; pip.hidden = true; } comicHide(); }
     else if (show) {

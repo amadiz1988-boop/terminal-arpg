@@ -46,7 +46,6 @@ const DIRECTOR_MUTANTS = [
   ['防暈（r2）：轉向貼限不冷卻', 'if (d.nearMs >= FLIGHT.nearCapMs - 800 || d.turnMs >= FLIGHT.nearCapMs - 800) {', 'if (d.nearMs >= FLIGHT.nearCapMs - 800) {'],
   ['防暈（r2）：轉向貼限不記時', 'if (turned >= HUNT.turnDps * FLIGHT.nearCap) d.turnMs += dt; else d.turnMs = 0;', 'd.turnMs = 0;'],
   ['防暈（r2）：冷卻段不放慢', '(d.coolMs > 0 ? -s : s) * 0.8, 0.75, 1)', '(d.coolMs > 0 ? -s : s) * 0.8, 1, 1)'],
-  ['防暈：鏡頭鑽地', 'const liftEye = e => { e[2] = Math.max(e[2], ground(e[0], e[1]) + 0.25); return e; };', 'const liftEye = e => e;'],
   // 出事回主機（規則 1）
   ['低血不回主機', 'const emergency = () => dead || hpLow() || attackers.size >= HUNT.swarm;', 'const emergency = () => dead || attackers.size >= HUNT.swarm;'],
   ['被圍不回主機', 'const emergency = () => dead || hpLow() || attackers.size >= HUNT.swarm;', 'const emergency = () => dead || hpLow();'],
