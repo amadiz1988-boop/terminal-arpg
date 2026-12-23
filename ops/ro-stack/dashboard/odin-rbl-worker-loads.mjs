@@ -41,14 +41,16 @@ export function indexedLooks(FileManager) {
 // ground.width／height，MapLoader.js:375、462）、Altitude.js:81 的 cells（GAT 物件送出後丟棄，MapLoader.js:339）、MapLoader.js:549 合併頂點
 // （送出後只剩 requests.close／onload，:601-610）。整塊獨占（view 蓋滿自己的 buffer）才移轉、同一塊只列一次；貼圖、字串、動畫模型照舊複製。
 // 主執行緒收到的內容逐位元組相同（scripts/test-g211-worker-transfer.mjs）。打包時由 gen-odin-rbl-bundle 接在 Worker 入口。
-const OWNED = { MAP_ALTITUDE: d => [d.cells], MAP_GROUND: d => [d.mesh, d.quads, d.index, d.waterMesh, d.lightmap, d.tileColor, d.shadowMap], MAP_MODELS: d => [d.buffer, d.vertices, d.index] };
+const cut = d => [d.chunks, d.waterChunks].flatMap(c => Object.values(c ?? {})); // FPS-8 切塊表（odin-map-chunks.mjs cutPosted）
+const OWNED = { MAP_ALTITUDE: d => [d.cells], MAP_GROUND: d => [d.mesh, d.quads, d.index, ...cut(d), d.waterMesh, d.lightmap, d.tileColor, d.shadowMap], MAP_MODELS: d => [d.buffer, d.vertices, d.index, ...cut(d)] };
 const whole = v => ArrayBuffer.isView(v) && v.buffer instanceof ArrayBuffer && v.byteOffset === 0 && v.byteLength === v.buffer.byteLength;
 export const ownedBuffers = msg => { const pick = msg?.data && OWNED[msg.type]; return pick ? [...new Set(pick(msg.data).filter(whole).map(v => v.buffer))] : []; };
-export function transferOwned(scope) {
+export function transferOwned(scope, ready = () => {}) { // ready(msg)：送出前最後一步（FPS-8 cutPosted）
   const send = scope.postMessage; // Worker 對主執行緒的 postMessage（同程序，不是網路流程）
   scope.postMessage = function postOwned(msg, transfer) {
     if (transfer !== undefined) return send.call(scope, msg, transfer);
     if (msg?.type === 'MAP_MODELS') Object.assign(msg.data, sharedVertices(msg.data));
+    ready(msg);
     const owned = ownedBuffers(msg);
     return owned.length ? send.call(scope, msg, owned) : send.call(scope, msg);
   };
@@ -225,4 +227,31 @@ export function softTrails(FileManager) {
   FileManager.load = function loadSoft(filename, callback, args) {
     return load.call(this, filename, isTrail(filename) ? (result, error) => callback(softTrail(result), error) : callback, args);
   };
+}
+
+// g211-fps-main（12/24 正式站：新舞台配到快取裡的舊背景檔，地面每格丟錯、眼睛永遠停在載入圖）：舞台和背景檔要同一份。打包時兩邊寫進同一個號碼（build），背景檔一起來就報號碼
+// （Core/ThreadEventHandler.js 最後一行 THREAD_READY，它送來的第一個訊息）。對不上或載不起來：關掉它，換一個沒被快取過的網址重抓一次，之前送過去的照順序再送。
+// 還是不行：載圖一律回失敗，走舞台現有的失敗畫面（odin-rbl-stage.mjs watchMapLoad → 地圖準備中），格式不合的資料不進畫面。打包時由 gen-odin-rbl-bundle.mjs workerPair 接在 Core/Thread.js init。
+// 原廠對照：roBrowser 的程式與背景檔一起發行、原版客戶端由更新程式一次換齊，都不會各拿一版；網頁的兩個檔是分開快取的。
+const workerAt = url => new Worker(url, { type: 'module' });
+export function pairWorker(worker, { build, base, receive, replace }) {
+  let sent = [], again = false; // sent：報到之前送過去的；null＝對上了，之後直接收送
+  const listen = w => {
+    const direct = w.postMessage;
+    w.postMessage = function (...args) { sent.push(args); return direct.apply(this, args); };
+    const wrong = () => {
+      const held = sent; sent = []; w.terminate();
+      let next = { postMessage({ type, uid }) { if (type === 'LOAD_MAP') queueMicrotask(() => receive({ data: { uid, arguments: [false, 'worker build'] } })); } };
+      if (!again) { again = true; next = workerAt(new URL(`ThreadEventHandler.js?v=${build}&again=1`, base)); listen(next); }
+      replace(next); for (const args of held) next.postMessage(...args);
+    };
+    w.addEventListener('message', event => {
+      if (sent === null || event.data.type !== 'THREAD_READY') return receive(event);
+      if (event.data.data !== build) return wrong();
+      sent = null; w.postMessage = direct;
+      return receive(event);
+    });
+    w.addEventListener('error', () => { if (sent !== null) wrong(); });
+  };
+  listen(worker);
 }

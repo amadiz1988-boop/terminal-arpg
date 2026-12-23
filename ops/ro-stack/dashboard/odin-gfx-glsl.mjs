@@ -213,10 +213,10 @@ export function injectModels(fs) {
 }
 
 // 角色（C）：迎光邊緣光＋受光面。2D 精靈沒有立體資訊，由輪廓推：往太陽方向（螢幕上）走幾個貼圖像素就出了輪廓＝這一點面向太陽。
-// uG211Rim＝(太陽在螢幕上的方向 x, y（y 向上）, 邊緣光強度, 受光面強度)；兩個強度都是 0 時整段跳過（原廠算式）。
+// uG211Rim＝(太陽在螢幕上的方向 x, y（y 向上）, 邊緣光強度, 受光面強度)；兩個強度都是 0 時整段跳過（原廠算式）。每個角色自己的方向與顏色由頂點著色器給（SPRITE_ACTOR g211Rim）。
 // 方向換到這一格貼圖的座標用 dFdx／dFdy（左右翻轉、旋轉的精靈也對）；取樣的透明度判定和 SpriteBatch.fs 自己的 bilinearSample 同一套（調色盤 0＝透明）。
 const SPRITE_LIGHT = [
-  'uniform vec4 uG211Rim; uniform vec3 uG211RimColor;',
+  'flat in vec4 vG211Rim; flat in vec3 vG211RimColor;',
   'vec2 g211FrameSize() {',
   '  if (abs(vSource.z + 1.0) > 0.5) return floor((vUV.zw - vUV.xy) * (vSource.x > 0.5 ? uIndexAtlasSize : uTextSize * 0.5) + 0.5);',
   '  if (vSource.x > 1.5) return max((vUV.zw - vUV.xy) * vec2(textureSize(uRGBAAtlas, 0).xy), vec2(1.0));',
@@ -228,25 +228,64 @@ const SPRITE_LIGHT = [
   '  if (vSource.x > 1.5) return texture(uRGBAAtlas, vec3(toTexture(uv), vSource.y)).a;',
   '  return texture(uDiffuse, toTexture(uv)).a;',
   '}',
-  'vec3 g211Sprite(vec3 c, vec2 uv, vec2 duv) {',
-  '  if (uG211Rim.z + uG211Rim.w <= 0.0) return c;',
+  'vec4 g211Sprite(vec4 s, vec2 uv, vec2 duv) {',
+  '  if (vG211Rim.z + vG211Rim.w <= 0.0) { if (vG211Rim.w < 0.0) s.a *= 1.4 * (1.0 - smoothstep(0.25, 1.0, length(uv * 2.0 - 1.0))); return s; } // w＜0＝腳下圓影：柔邊（原廠是硬邊的橢圓）',
+  '  vec3 c = s.rgb;',
   '  vec2 size = g211FrameSize();',
   '  vec2 d = duv * size; float dl = length(d);',
-  '  if (dl < 1e-6) return c;',
+  '  if (dl < 1e-6) return s;',
   '  vec2 t = d / dl / size; // one texel toward the sun',
   '  float rim = max(1.0 - g211Alpha(uv + t * 1.5, size), (1.0 - g211Alpha(uv + t * 3.0, size)) * 0.55);',
   '  float side = g211Alpha(uv - t * 6.0, size) - g211Alpha(uv + t * 6.0, size);',
   '  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));',
-  '  return c * (1.0 + uG211Rim.w * side) + uG211RimColor * rim * uG211Rim.z * (0.35 + 0.65 * l);',
+  '  return vec4(c * (1.0 + vG211Rim.w * side) + vG211RimColor * rim * vG211Rim.z * (0.35 + 0.65 * l), s.a);',
   '}',
 ].join(NL);
 
-export function injectSpriteBatch(fs) {
-  return chain(fs, [
-    ['void main(void) {', `${GRADE}${NL}${SPRITE_LIGHT}${NL}void main(void) {${NL}    vec2 g211Duv = dFdx(vTextureCoord) * uG211Rim.x + dFdy(vTextureCoord) * uG211Rim.y;`],
-    ['textureSample.rgb   *= vShadow;', `textureSample.rgb = g211Sprite(textureSample.rgb, vTextureCoord, g211Duv);${NL}    textureSample.rgb   *= vShadow;`],
+// 人物融進場景（使用者 12/23：先以人物為主、便宜、一眼有感）。全部在頂點著色器（一張圖 4 個點），片段著色器的指令與取樣次數不變：
+//   g211Tone：原廠每個角色一個亮度（vShadow）改成一組顏色。色相偏移藏在同一個 float 的低位（odin-gfx.mjs packTone），不加欄位；沒解的著色器讀到的還是原本的亮度（差 ≤ 1/128）。
+//   g211Rim：亮邊朝這個角色身上最強的那盞光。各盞照到的亮度平方當權重、和太陽一起平均：走近走遠、點亮熄滅都連續，兩盞勢均力敵時先變淡再換邊，不會跳。
+//   g211Lay：原廠腳下圓影是面向鏡頭的小圖，下半截插進地面被切成一條直邊；改成平放在地上、深度往鏡頭拉一點（同 odin-actor-shadow.mjs LAY_VS）。原廠只有圓影的層序是 -1（EntityRender.js:372）。
+// uG211Look＝(染色幾成, 圓影多濃（0＝原廠畫法）, 亮邊跟燈火幾成, 太陽月亮的權重)
+const SPRITE_ACTOR = [
+  'flat out vec3 vShadow; flat out vec4 vG211Rim; flat out vec3 vG211RimColor;',
+  'uniform vec4 uG211Look; uniform vec4 uG211Rim; uniform vec3 uG211RimColor; uniform vec4 uG211RimLamp; // uG211RimLamp＝(燈火的邊緣光, 受光面強度, 圓影要不要柔邊, 0)',
+  `uniform vec4 uG211Lp[${MAX_LIGHTS}]; uniform vec4 uG211Lc[${MAX_LIGHTS}]; uniform int uG211Ln;`,
+  'vec3 g211Tone(float v) {',
+  '  if (uG211Look.x <= 0.0) return vec3(v);',
+  '  float n = floor(v * 256.0), t = (v * 256.0 - n) * 16384.0, r = floor(t / 128.0), b = t - r * 128.0; // 兩個 7 位元、有正負（64～127＝負），一階 1/256',
+  '  r = (r - 128.0 * step(64.0, r)) / 256.0; b = (b - 128.0 * step(64.0, b)) / 256.0;',
+  '  return n / 256.0 * (1.0 + uG211Look.x * vec3(r, -(0.2126 * r + 0.0722 * b) / 0.7152, b)); // 綠色補回來：亮度不變，只動色相',
+  '}',
+  'void g211Rim(vec3 at) {',
+  '  vG211Rim = uG211Rim; vG211RimColor = uG211RimColor;',
+  '  if (uG211Ln == 0) return;',
+  '  vec2 d = vec2(0.0); vec3 c = vec3(0.0); float s = 1e-6;',
+  `  for (int i = 0; i < ${MAX_LIGHTS}; i++) { if (i >= uG211Ln) break; vec3 r = uG211Lp[i].xyz - at; float a = clamp(1.0 - dot(r, r) / (uG211Lp[i].w * uG211Lp[i].w), 0.0, 1.0), q = dot(uG211Lc[i].rgb, vec3(0.2126, 0.7152, 0.0722)) * a * a; q *= q; d += q * (mat3(uModelViewMat) * r).xy / max(length(r), 0.01); c += q * uG211Lc[i].rgb; s += q; }`,
+  '  float k = s * uG211Look.z / (s * uG211Look.z + uG211Look.w); vec2 e = mix(uG211Rim.xy, d / s, k); float n = length(e);',
+  '  vG211Rim = vec4(e / max(n, 1e-4), mix(uG211Rim.zw, uG211RimLamp.xy * min(1.0, sqrt(s) * 1.6), k) * min(1.0, n * 1.8));',
+  '  vG211RimColor = mix(uG211RimColor, c / max(max(c.r, max(c.g, c.b)), 1e-4), k);',
+  '}',
+  'vec4 g211Lay(vec2 p) {',
+  '  mat4 m = uModelViewMat; vec2 r = vec2(m[0].x, m[2].x), f = vec2(m[0].y, m[2].y); // 畫面的右、上在地上的方向',
+  '  vec2 g = aPositionZIndex.xy + 0.5 + r / max(length(r), 0.01) * p.x + f / max(length(f), 0.01) * p.y * 1.3; // 1.3＝1／sin(50°)：平常的俯角下和原廠圖一樣高',
+  '  vec4 v = m * vec4(g.x, -aPositionZIndex.z, g.y, 1.0), o = uProjectionMat * v, n = uProjectionMat * vec4(v.xy, v.z + 0.4, 1.0);',
+  '  o.z = n.z / n.w * o.w; return o;',
+  '}',
+].join(NL);
+export function injectSpriteBatch(vs, fs) {
+  const v = chain(vs, [
+    ['flat out float vShadow;', ''],
+    ['void main(void) {', `${SPRITE_ACTOR}${NL}void main(void) {`],
+    ['vShadow = aAngleDepthShadowCap.z;', `vShadow = g211Tone(aAngleDepthShadowCap.z); g211Rim(vec3(aPositionZIndex.x + 0.5, -aPositionZIndex.z - 1.0, aPositionZIndex.y + 0.5));${NL}    if (aPositionZIndex.w == -1.0) { vG211Rim = vec4(0.0); if (uG211Look.y > 0.0) { gl_Position = g211Lay(position.xy); vColor.a *= uG211Look.y; vG211Rim.w = -uG211RimLamp.z; } }`],
+  ]);
+  const f = chain(fs, [
+    ['flat in float vShadow;', 'flat in vec3 vShadow;'],
+    ['void main(void) {', `${GRADE}${NL}${SPRITE_LIGHT}${NL}void main(void) {${NL}    vec2 g211Duv = dFdx(vTextureCoord) * vG211Rim.x + dFdy(vTextureCoord) * vG211Rim.y;`],
+    ['textureSample.rgb   *= vShadow;', `textureSample = g211Sprite(textureSample, vTextureCoord, g211Duv);${NL}    textureSample.rgb   *= vShadow;`],
     ['fragColor   = textureSample * vColor;', `fragColor   = textureSample * vColor;${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
   ]);
+  return v && f ? { vs: v, fs: f } : null;
 }
 
 // 新影子（取代原廠腳下圓影，Entity.hideShadow）：每個角色／怪物一片貼地的四邊形，沿太陽的反方向拉長；

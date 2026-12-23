@@ -5,15 +5,17 @@
 //   A→B→A：第二次 A 同名的檔重新抓、拿得到（不吃第一次被丟掉的那份）。
 //   打包：gen-odin-rbl-bundle 的 Worker 前置碼接在 ThreadEventHandler.js 前面，產出的 Worker 檔裡有這段。
 // 附變異：不關、關到自己、不記最新那次、打包前置碼拿掉。
+// g211-fps-main（12/24）：舞台和背景檔要同一份（pairWorker）——真的 vendor Core/Thread.js（打包會換上的那一份）＋假的背景執行緒：配到舊檔重抓一次就開得起來，重抓還是舊的就回載圖失敗，都不會卡死。
 // camera-polish 1（刀光）：softTrail／softTrails——近戰武器的刀光圖越暗越透明（下半）。用真的 vendor Sprite.js 編出來的幀。
 // camera-polish 2（地圖的邊）：markVoid 記下純黑地磚是第幾張、voidCells（odin-gfx-glsl）算出它在地面圖集的哪一塊——圖集的排法用真的打包進去的 Loaders/Ground.js（groundFill 換過長寬的那一份）parseTiles 核對。
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { voidCells } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
-import { groundFill } from './gen-odin-rbl-bundle.mjs';
+import { groundFill, pinWorkers, threadFill } from './gen-odin-rbl-bundle.mjs';
 
 const repo = resolve(import.meta.dirname, '..'), DASH = join(repo, 'ops/ro-stack/dashboard');
 const LOADS = readFileSync(join(DASH, 'odin-rbl-worker-loads.mjs'), 'utf8');
@@ -117,6 +119,61 @@ async function voidRules(loads = LOADS, cells = voidCells) {
 const VOID_MUTANTS = [['只認 backside', '(backside|black)', '(backside)'], ['大寫就漏', '\\.bmp\\s*$/i.test(name) ? [i]', '\\.bmp\\s*$/.test(name) ? [i]'], ['名字裡有就算', '/(^|[\\\\/])(backside', '/(backside'], ['不限兩張', '.slice(0, 2);', ';'], ['沒叫原廠的', 'return load.call(this, world, ground, callback);\n  };\n}\n\n// G8L-211 camera-polish 1', 'return undefined;\n  };\n}\n\n// G8L-211 camera-polish 1']];
 const CELL_MUTANTS = [['行列反了', c => (list, n) => { const cols = Math.round(Math.sqrt(n)); return c(list?.map(i => (i % cols) * cols + Math.floor(i / cols)), n); }], ['大一格', c => (list, n) => c(list, n).map((v, k) => (k % 4 > 1 ? v * 1.5 : v))], ['差一張', c => (list, n) => c(list?.map(i => i + 1), n)], ['圖集當成補到 2 的次方', c => (list, n) => { const size = k => (k * 258) / 2 ** Math.ceil(Math.log2(k * 258)), by = [size(Math.round(Math.sqrt(n))), size(Math.ceil(Math.sqrt(n)))]; return c(list, n).map((v, k) => v * by[k % 2]); }]];
 
+// ---- 舞台和背景檔要同一份
+const THREAD = threadFill(readFileSync(join(DASH, 'vendor/rbl/Core/Thread.js'), 'utf8')), HERE = 'https://x.test/odin-rbl-bundle/odin-rbl-stage.js?v=1', BUILD = 'g8l-worker-build', later = () => new Promise(resolve => setImmediate(resolve));
+async function pairRules(loads = LOADS) {
+  const { pairWorker } = await import(dataUrl(`${loads}\n// ${seq++}`)), was = globalThis.Worker;
+  class Worker { // 關掉之後，排隊中的訊息也不再送來（HTML 規格 terminate）
+    static made = [];
+    constructor(url) { Object.assign(this, { url: String(url), got: [], on: {}, dead: false }); Worker.made.push(this); }
+    postMessage(msg) { this.got.push(msg); }
+    addEventListener(type, fn) { (this.on[type] ??= []).push(fn); }
+    terminate() { this.dead = true; }
+    say(data) { if (!this.dead) for (const fn of this.on.message) fn({ data }); }
+    fail() { for (const fn of this.on.error ?? []) fn({}); }
+  }
+  const open = async () => { // 舞台開機＋馬上載一張圖（odin-rbl-stage boot、MapRenderer.setMap）
+    Worker.made = []; globalThis.Worker = Worker; globalThis.__g8lPair = pairWorker;
+    const { default: Thread } = await import(dataUrl(`${swap(THREAD, "import { pairWorker as g8lPairWorker } from '../../../odin-rbl-worker-loads.mjs';", 'const g8lPairWorker = globalThis.__g8lPair;').replaceAll('import.meta.url', JSON.stringify(HERE))}\n// ${seq++}`));
+    const ground = [], done = []; Thread.init(); Thread.hook('MAP_GROUND', data => ground.push(data)); Thread.send('SET_HOST', '/ro/'); const uid = Thread.send('LOAD_MAP', 'a.rsw', (...r) => done.push(r));
+    return { made: Worker.made, Thread, ground, done, uid };
+  };
+  const ready = { type: 'THREAD_READY', data: BUILD };
+  try {
+    { const w = await open(), [a] = w.made; assert.deepEqual(a.got.map(m => m.type), ['SET_HOST', 'LOAD_MAP'], '不等報到就先送，載圖不會變慢');
+      a.say(ready); a.say({ type: 'MAP_GROUND', data: 1 }); a.say({ uid: w.uid, arguments: [true] }); w.Thread.send('GET_FILE', 1);
+      a.fail(); assert.deepEqual([w.made.length, a.dead, w.ground, w.done, a.got.length], [1, false, [1], [[true]], 3], '同一份：照舊；之後背景檔自己出錯也照舊，不重抓'); }
+    for (const old of [{ type: 'THREAD_READY' }, { type: 'THREAD_READY', data: 'deadbeefdeadbeef' }, null]) { // 這次以前的版本（沒有號碼）、別版、根本載不起來
+      const w = await open(), [a] = w.made; if (old) a.say(old); else a.fail();
+      const b = w.made[1]; assert.ok(a.dead && w.made.length === 2, '舊的關掉、重抓一次'); assert.equal(b.url, `https://x.test/odin-rbl-bundle/ThreadEventHandler.js?v=${BUILD}&again=1`, '換一個沒被快取過的網址');
+      assert.deepEqual(b.got, a.got, '之前送過去的照順序再送，編號不變'); a.say({ type: 'MAP_GROUND', data: '舊格式' });
+      b.say(ready); b.say({ type: 'MAP_GROUND', data: 1 }); b.say({ uid: w.uid, arguments: [true] }); w.Thread.send('GET_FILE', 1);
+      assert.deepEqual([w.ground, w.done, a.got.length, b.got.length], [[1], [[true]], 2, 3], '地圖由新的那一個載完，舊格式的資料沒有進畫面');
+    }
+    { const w = await open(); w.made[0].say({ type: 'THREAD_READY' }); w.made[1].say({ type: 'THREAD_READY' }); await later();
+      assert.ok(w.made[1].dead && w.made.length === 2, '只重抓一次'); assert.deepEqual(w.done, [[false, 'worker build']], '還是舊的：這次載圖回失敗（舞台走地圖準備中）');
+      w.Thread.send('LOAD_MAP', 'b.rsw', (...r) => w.done.push(r)); await later(); assert.equal(w.done.length, 2, '之後再載也馬上回失敗，不會一直等'); assert.deepEqual(w.ground, []); }
+  } finally { globalThis.Worker = was; }
+}
+const PAIR_MUTANTS = [
+  ['不看號碼', '      if (event.data.data !== build) return wrong();\n', ''],
+  ['不重抓', 'if (!again) { again = true;', 'if (again) { again = true;'],
+  ['一直重抓', 'if (!again) { again = true;', 'if (!again) {'],
+  ['舊的沒關', ' w.terminate();', ''],
+  ['還是同一個網址', '&again=1', ''],
+  ['送過的沒再送', ' for (const args of held) next.postMessage(...args);', ''],
+  ['不回失敗', "if (type === 'LOAD_MAP') queueMicrotask", "if (type === '') queueMicrotask"],
+  ['載不起來不管', '() => { if (sent !== null) wrong(); }', '() => {}'],
+  ['對上之後還在記', '      sent = null; w.postMessage = direct;\n', '      w.postMessage = direct;\n'],
+];
+// 打包出來的那幾個檔：號碼＝背景檔自己的內容雜湊，舞台的網址、舞台拿來比的、背景檔報的是同一個
+const STAGE = readFileSync(join(DASH, 'odin-rbl-bundle/odin-rbl-stage.js'), 'utf8'), DRONE = readFileSync(join(DASH, 'odin-rbl-bundle/odin-drone-worker.js'), 'utf8'), hash = text => createHash('sha256').update(text).digest('hex').slice(0, 16);
+function pinRules(stage = STAGE, worker = WORKER, drone = DRONE) {
+  const again = '重產：node scripts/gen-odin-rbl-bundle.mjs --write', v = /new URL\(`ThreadEventHandler\.js\?v=([0-9a-f]{16})`,import\.meta\.url\)/.exec(stage)?.[1];
+  assert.ok(v, `背景檔的網址帶版本（${again}）`); assert.equal(worker.split(v).length, 2, again); assert.equal(hash(worker.replace(v, BUILD)), v, `內容一變網址就變（${again}）`);
+  assert.ok(stage.includes(`build:\`${v}\``), again); assert.ok(stage.includes(`new URL(\`odin-drone-worker.js?v=${hash(drone)}\`,import.meta.url)`), again); assert.equal((stage + worker).includes(BUILD), false);
+}
+
 const TRAIL_MUTANTS = [
   ['不以自己最亮的為準', 'const lut = new Uint8Array(1024), k = 255 / top;', 'const lut = new Uint8Array(1024), k = 1;'],
   ['沒用到的顏色也算最亮', 'if (used[i]) top = Math.max(top, lum(i));', 'top = Math.max(top, lum(i));'],
@@ -140,14 +197,22 @@ test('a new map load stops the previous one\'s queue; the new one and a quick re
 test('the bundled worker carries the prelude', () => { bundleRules(); });
 test('刀光：近戰武器的刀光圖越暗越透明，槍口火光不動（真的 Sprite.compile）', { timeout: 30_000 }, async () => { await trailRules(); });
 test('地圖的邊：純黑地磚記得是第幾張；它在圖集的框和原廠算出來的 uv 對得上（真的 Loaders/Ground.js）', async () => { await voidRules(); });
+test('舞台配到舊的背景檔：重抓一次就開得起來；還是舊的就回載圖失敗，不會卡死（真的 Core/Thread.js）', async () => { await pairRules(); });
+test('打包出來的背景檔網址帶自己的內容雜湊，兩邊號碼一致', () => {
+  pinRules(); assert.throws(() => pinRules(STAGE, `${WORKER} `), assert.AssertionError, '背景檔改了、舞台沒重產就紅');
+  const files = { 'ThreadEventHandler.js': `a ${BUILD}`, 'odin-drone-worker.js': 'd', 'odin-rbl-stage.js': `x(\`${BUILD}\`),new URL(\`ThreadEventHandler.js\`,import.meta.url),new URL(\`odin-drone-worker.js\`,import.meta.url)` }, out = pinWorkers(files), v = hash(files['ThreadEventHandler.js']);
+  assert.deepEqual(out, { 'ThreadEventHandler.js': `a ${v}`, 'odin-rbl-stage.js': `x(\`${v}\`),new URL(\`ThreadEventHandler.js?v=${v}\`,import.meta.url),new URL(\`odin-drone-worker.js?v=${hash('d')}\`,import.meta.url)` });
+  for (const name of ['ThreadEventHandler.js', 'odin-rbl-stage.js']) assert.throws(() => pinWorkers({ ...files, [name]: 'x' }), /anchor moved/, '錨點不見就打包失敗');
+});
 test('mutants', { timeout: 60_000 }, async () => {
   const survived = [];
+  for (const [name, from, to] of PAIR_MUTANTS) { try { await pairRules(swap(LOADS, from, to)); survived.push(name); } catch (error) { if (!(error instanceof assert.AssertionError || error instanceof TypeError)) survived.push(`${name} (${error.message})`); } }
   for (const [name, from, to] of VOID_MUTANTS) { try { await voidRules(swap(LOADS, from, to)); survived.push(name); } catch (error) { if (!(error instanceof assert.AssertionError)) survived.push(`${name} (${error.message})`); } }
   for (const [name, wrap] of CELL_MUTANTS) { try { await voidRules(LOADS, wrap(voidCells)); survived.push(name); } catch (error) { if (!(error instanceof assert.AssertionError)) survived.push(`${name} (${error.message})`); } }
   for (const [name, from, to] of TRAIL_MUTANTS) { try { await trailRules(swap(LOADS, from, to)); survived.push(name); } catch (error) { if (!(error instanceof assert.AssertionError)) survived.push(`${name} (${error.message})`); } }
   try { bundleRules(swap(BUNDLER, '\\nsoftTrails(G8lFileManager);', '')); survived.push('soft trails not wired'); } catch (error) { if (!(error instanceof assert.AssertionError)) survived.push('soft trails not wired (error)'); }
   for (const [name, from, to] of MUTANTS) { try { await rules(swap(LOADS, from, to)); survived.push(name); } catch (error) { if (!(error instanceof assert.AssertionError)) survived.push(`${name} (${error.message})`); } }
   try { bundleRules(swap(BUNDLER, 'plugins: () => [workerLoads], ', ''), WORKER); survived.push('bundler prelude dropped'); } catch (error) { if (!(error instanceof assert.AssertionError)) survived.push('bundler prelude dropped (error)'); }
-  console.log(`worker-loads mutants: ${MUTANTS.length + TRAIL_MUTANTS.length + VOID_MUTANTS.length + CELL_MUTANTS.length + 2}, survived ${survived.length}`);
+  console.log(`worker-loads mutants: ${MUTANTS.length + TRAIL_MUTANTS.length + VOID_MUTANTS.length + CELL_MUTANTS.length + PAIR_MUTANTS.length + 2}, survived ${survived.length}`);
   assert.deepEqual(survived, []);
 });

@@ -32,7 +32,7 @@ function page(appSource, read, { refresh = noop, displayedCharacter = character 
     window: { RoPaperdollFit: { liveCharacter: value => value, setFallbackBody: (_node, c, allowed) => fallbacks.push([c.classId, allowed]),
       loadRig: async data => { rigs.push(data.version); return { ready: displayedCharacter === character }; } } },
     readClassicAsset: async url => { requests.push(url); return read(requests.length); },
-    characterShowcase: { character: displayedCharacter, equipment: [], preloadGeneration: 0 },
+    characterShowcase: { character: displayedCharacter, equipment: [], preloadGeneration: 0 }, inventoryItems: [],
     lastState: { character: displayedCharacter, equipment: [] },
     loadCharacterSelectionAssets: noop, loadDeferredScript: noop, gameplayModulesPromise: null, petsEnabled: false,
     paperdollAsset: noop, jobNames: {}, showcaseLayersFor: () => ({}), currentShowcaseLayers: () => ({}),

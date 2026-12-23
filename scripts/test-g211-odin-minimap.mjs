@@ -132,6 +132,23 @@ const draw = async page => {
   await frame(page, { map: 'geffen' });
   assert.deepEqual(await page.evaluate(() => window.asked).then(a => a.length), 4, 'folded: nothing drawn, nothing asked');
 };
+// R6 (g211-fps-main): Legacy draws all of it every frame (MiniMapCommon.js:209); the same numbers give the same picture, so a frame with none of them changed
+// leaves the canvas alone. Whatever Legacy's own whole pixels (| 0) show moving, turning or zooming is drawn at once, and so is a picture that arrives late.
+const still = async page => {
+  await mount(page); await page.evaluate(() => {
+    window.eye(true, 'open'); localStorage.clear(); window.draws = 0;
+    const g = window.x.element.querySelector('canvas').getContext('2d'), clear = g.clearRect;
+    g.clearRect = function (...a) { window.draws++; return clear.apply(this, a); };
+  });
+  const drawn = async at => { const n = await page.evaluate(() => window.draws); await frame(page, at); return await page.evaluate(() => window.draws) - n; };
+  assert.equal(await drawn({}), 1, 'the first frame'); assert.equal(await drawn({}), 1, 'the picture arrived'); assert.equal(await drawn({}), 0, 'nothing changed');
+  for (const at of [{ x: 104 }, { x: 104, y: 96 }, { x: 104, y: 96, dir: 3 }, {}]) { assert.equal(await drawn(at), 1, `changed: ${JSON.stringify(at)}`); assert.equal(await drawn(at), 0, `and once: ${JSON.stringify(at)}`); }
+  assert.equal(await drawn({ x: 100.2 }), 0, 'a fifth of a cell moves no pixel of the whole map');
+  await page.click('.odin-minimap-plus'); assert.equal(await drawn({}), 1, 'zoomed'); assert.equal(await drawn({}), 0);
+  assert.equal(await drawn({ x: 100.5 }), 1, 'zoomed in, half a cell moves the picture under the hero'); assert.equal(await drawn({ x: 100.5, y: 100.5 }), 1);
+  let again = 0; for (let i = 0; i < 120; i++) again += await drawn({ x: 100.5, y: 100.5 });
+  assert.equal(again, 2, 'and once every 60 frames whatever happens (a phone may drop the canvas of a page that was away)');
+};
 // R4 the photo and the video: they take Legacy's canvas (here #c) only; the minimap never draws there and is not that canvas.
 const capture = async page => {
   await mount(page); await page.evaluate(() => window.eye(true, 'open'));
@@ -207,7 +224,7 @@ const look = async (page, name, folded, fs = null) => {
   await page.screenshot({ path: join(SHOTS, `${name}.png`) });
 };
 
-const SCENARIOS = { display, fold, draw, capture };
+const SCENARIOS = { display, fold, draw, still, capture };
 for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`minimap ${name}`, { timeout: 60000 }, () => run({}, scenario));
 const WIDE = [{ width: 844, height: 390 }, { hasTouch: true, isMobile: true, acceptDownloads: true }];
 void test('minimap fullscreenTall', { timeout: 60000 }, () => run({}, fullscreenTall));
@@ -239,6 +256,12 @@ const MUTANTS = {
   notCentred: [mutate(MINIMAP, 'startY = ((at.height - max) / 2) * f', 'startY = 0'), draw],
   askEveryFrame: [mutate(MINIMAP, 'if (at.map !== map) setMap(at.map);', 'setMap(at.map);'), draw],
   zoomIgnored: [mutate(MINIMAP, 'if (z === 1) ctx.drawImage(picture, 0, 0, SIZE, SIZE);', 'if (true) ctx.drawImage(picture, 0, 0, SIZE, SIZE);'), draw],
+  stillRedraws: [mutate(MINIMAP, 'if (++kept < AGAIN && now.every((v, i) => v === was[i])) return;', ''), still],
+  neverAgain: [mutate(MINIMAP, '++kept < AGAIN && now', 'now'), still],
+  latePictureKept: [mutate(MINIMAP, '[picture, sx, sy, px, py, at.dir]', '[sx, sy, px, py, at.dir]'), still],
+  turnKept: [mutate(MINIMAP, '[picture, sx, sy, px, py, at.dir]', '[picture, sx, sy, px, py]'), still],
+  walkKept: [mutate(MINIMAP, '[picture, sx, sy, px, py, at.dir]', '[picture, sx, sy, at.dir]'), still],
+  zoomedWalkKept: [mutate(MINIMAP, '[picture, sx, sy, px, py, at.dir]', '[picture, px, py, at.dir]'), still],
   drawsFolded: [mutate(MINIMAP, 'if (!shown || folded || !at?.map) return;', 'if (!at?.map) return;'), draw],
   fsNotLifted: [mutate(CSS, 'html.odin-fs #game .combat-window > .odin-minimap { top: calc(8px + env(safe-area-inset-top));', 'html.odin-fs #game .combat-window > .odin-minimap { top: 34px;'), fullscreenTall],
   photoHasMinimap: [mutate(MINIMAP, "ctx = canvas.getContext('2d')", "ctx = (doc.getElementById('c') ?? canvas).getContext('2d')"), fullscreenWide],

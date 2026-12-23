@@ -83,7 +83,7 @@ function upload(gl, canvas, done, rest) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
-  if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+  if (mip) gl.generateMipmap(gl.TEXTURE_2D); else t.g8lSize = [canvas.width, canvas.height]; // FPS-8：一樣大的模型貼圖疊成一疊要看長寬（odin-map-stacks.mjs）；有縮小版的先不疊
   done(t, ...rest);
 }
 

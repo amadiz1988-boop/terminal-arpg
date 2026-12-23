@@ -173,6 +173,8 @@ void test('strike rows (R42, the user\'s iPhone cast in silence): written throug
   const kept = rows(storage).filter(r => r.kind !== 'pace'); assert.equal(kept.length, DIARY.keep, 'the size limit holds'); assert.deepEqual(kept.filter(r => r.kind === 'strike').map(r => r.snd), [1, 2, 3].map(i => `${snd}${i}`)); assert.equal(kept.at(-1).kind, 'tick'); assert.deepEqual(Object.keys(kept[0]).sort(), ['kind', 'snd', 't']);
   win.dispatchEvent(new Event('pagehide')); const next = p.page(), sent = takeHuntDiary(next); assert.equal(sent.unclean, false, 'a normal end is not a crash'); assert.deepEqual(sent.rows.map(r => r.kind).filter(k => k !== 'pace'), ['strike', 'strike', 'strike']); assert.equal(takeHuntDiary(next), null, 'once');
   const bad = normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'strike', snd: '<script>' }, { kind: 'strike', snd: 'x'.repeat(401) }] }); assert.deepEqual(bad.rows, [{ kind: 'strike' }, { kind: 'strike' }]);
+  // 抓節奏（g211-strike-timing R7「日記記每次早晚毫秒＋樣式＋速度」）：樣式-速度-字:哪一級差幾毫秒；亂寫的不收
+  const taps = ['ring-disc-slow-word:miss-640 good212 perfect-12', 'ring-iris-fast-ink:', ':', 'slide:good', `ring-ring-mid-word:${Array(8).fill('perfect-80 miss-1800').join(' ')}`], tapped = list => normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: list.map(tap => ({ kind: 'strike', tap })) }).rows.map(r => r.tap); assert.deepEqual(tapped(taps), taps); assert.deepEqual(tapped(['ring-disc-slow-word:<b>', 'x'.repeat(300), 'ring-disc-slow-word', 12]), [undefined, undefined, undefined, undefined]);
 });
 
 void test("crash: the open page's own rows are never taken as the last page's", () => {
