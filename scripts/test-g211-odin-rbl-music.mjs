@@ -107,6 +107,14 @@ try {
   }
   if (variant === 'main') {
     page.volume = 0; asked.length = 0; stage.syncVolume(); out.muted = { ...state(), asked: [...asked] }; // bgm-loop: muted, the original is stopped and no file asked
+    { // g211-fps-main: the eye asks every frame; muted, one stop is enough. Anything that starts the track again, or takes the lobby's music, is still undone.
+      const stop = BGM.stop; let stops = 0; BGM.stop = function (...args) { stops += 1; return stop.apply(this, args); };
+      for (let i = 0; i < 5; i += 1) stage.syncVolume();
+      out.hushed = { stops };
+      element.play().catch(() => {}); stage.syncVolume(); out.hushed.stray = [stops, element.paused];
+      element.dispatchEvent(new Event('playing')); out.hushed.late = [stage.lobbyHeld()]; stage.syncVolume(); out.hushed.late.push(stage.lobbyHeld());
+      BGM.stop = stop;
+    }
     page.volume = 0.3; stage.syncVolume(); await until(() => !element.paused && stage.lobbyHeld(), 'unmuted original'); out.unmuted = state();
     page.volume = 0.4; stage.syncVolume(); out.louder = state(); // the slider while it sounds
     stage.music(false); // closed, paused or the tab hidden
@@ -149,6 +157,7 @@ function checkMain(out, errors) {
   near(out.playing.sounding, 0.6, 'the page\'s music volume');
   assert.equal(out.muted.sounding, 0, 'mute is silence');
   assert.deepEqual([out.muted.original, out.muted.asked], [false, []], 'bgm-loop: mute stops the track and asks no file (BGM.js:111 nothing is loaded while Preferences.BGM.play is off)');
+  assert.deepEqual(out.hushed, { stops: 0, stray: [1, true], late: [true, false] }, 'muted: asked five times more, stopped no more; a stray play is stopped, a late start gives the lobby back');
   near(out.unmuted.sounding, 0.3, 'unmuted volume');
   near(out.louder.sounding, 0.4, 'a volume change while it plays');
   assert.deepEqual([out.stopped.original, out.stopped.lobbyPlaying, out.stopped.held], [false, true, false], 'closed: the original stops and the lobby\'s music is back');
@@ -214,6 +223,10 @@ const MUTANTS = {
   // bgm-loop: muted, Legacy's switch is off (no file asked) and a mute or unmute reaches it.
   mutedStillLoads: ['  const sounds = () => want && !music.lobbyOwns?.(map) && (Number(music.volume()) || 0) > 0;', '  const sounds = () => want && !music.lobbyOwns?.(map);', 'main'],
   muteOnlyQuiets: ['      if (musicSet && want) musicPlayback(); // bgm-loop', '      if (musicSet && want) musicVolume(); // bgm-loop', 'main'],
+  hushedEveryFrame: ['    if (hushed && !AudioPreferences.BGM.play && BGM.audio.paused && !held) return;\n', '', 'main'],
+  strayPlayKept: ['BGM.audio.paused && !held) return;', '!held) return;', 'main'],
+  lateStartKept: ['BGM.audio.paused && !held) return;', 'BGM.audio.paused) return;', 'main'],
+  unmuteStaysHushed: ['if (hushed && !AudioPreferences.BGM.play && ', 'if (hushed && ', 'main'],
   lobbyKeepsPlaying: ['      if (element) { held = { element, was: !element.paused }; element.pause(); }', '      if (element) { held = { element, was: !element.paused }; }', 'main'],
   lobbyNotGivenBack: ['      if (was) element.play?.()?.catch?.(() => {}); // a browser', '      if (false) element.play?.()?.catch?.(() => {}); // a browser', 'main'],
   lobbyStartedAlways: ['      if (was) element.play?.()?.catch?.(() => {}); // a browser', '      element.play?.()?.catch?.(() => {}); // a browser', 'lobbyoff'],
@@ -354,6 +367,7 @@ const EYE_MUTANTS = {
   neverStarts: ['stage.music?.(true);', ''],
   closeKeepsPlaying: ['      st.rblShown = false;\n      safe(() => st.rblStage?.music?.(false));', '      st.rblShown = false;'],
   pauseKeepsPlaying: ['      hideLegacy(); // st.rblShown = false, and the music\n', '      st.rblShown = false;\n'],
+  pauseKeepsDrawing: ['safe(() => options.legacyScene?.()?.away?.(true));', ''], // FPS-4 g：切到別頁，舞台要知道沒人看（一秒只畫一格）
 };
 // The eye as it is, or with one line changed (a mutant). The module sets globalThis.roOdinEye when it runs, so each variant runs fresh from its own source.
 function eyeWith(mutant) {
@@ -369,7 +383,7 @@ async function eyeRun(mutant) {
   Object.assign(globalThis, p.globals);
   const roOdinEye = eyeWith(mutant);
   const calls = [], canvas = p.element('canvas');
-  const stage = { canvas, active: () => true, size() {}, syncVolume() {}, music: on => calls.push(on) };
+  let away = false; const stage = { canvas, active: () => true, size() { away = false; }, away(on) { away = on; }, syncVolume() {}, music: on => calls.push(on) }; // away、size：同 odin-rbl-stage.mjs
   const scene = { draw() {}, setActive() {}, presentSkillSight() {}, destroy() {} };
   const fxCanvas = p.element('canvas');
   globalThis.roOdinFxEngine = { create: () => new Proxy({}, { get: (_, k) => (k === 'canvas' ? fxCanvas : k === 'stats' ? () => ({ enabled: false, active: 0, dropped: 0 }) : () => (k === 'era' ? 0 : undefined)) }) };
@@ -378,13 +392,13 @@ async function eyeRun(mutant) {
   const seen = {};
   try {
     eye.open(false); p.step(); p.step(); p.step();
-    seen.shown = [...calls];
+    seen.shown = [...calls]; seen.away = [away];
     calls.length = 0;
     p.document.visibilityState = 'hidden'; p.step();
-    seen.hidden = [...calls];
+    seen.hidden = [...calls]; seen.away.push(away);
     calls.length = 0;
     p.document.visibilityState = 'visible'; p.listeners.get('visibilitychange')?.(); p.step(); p.step();
-    seen.back = [...calls];
+    seen.back = [...calls]; seen.away.push(away);
     calls.length = 0;
     eye.close();
     seen.closed = [...calls];
@@ -395,6 +409,7 @@ function checkEye(seen) {
   assert.ok(seen.shown.length > 0 && seen.shown.every(on => on === true), 'shown: the stage is told to play (every frame it shows, never off)');
   assert.equal(seen.hidden.at(-1), false, 'the page hidden pauses the eye: the original stops');
   assert.equal(seen.back.at(-1), true, 'shown again: it plays again');
+  assert.deepEqual(seen.away, [false, true, false], 'FPS-4 g：看得到時照畫、切走時告訴舞台沒人看、回來第一格就收回');
   assert.equal(seen.closed.at(-1), false, 'closed: the original stops');
 }
 

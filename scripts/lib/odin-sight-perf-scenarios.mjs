@@ -23,10 +23,13 @@ async function packets(s, name, send) {
   await s.settled();
   return report(name, diff(await work(s), before));
 }
+// g211-fps-main (12/23): the frame's view fed the self-written scene, archived since R3 (12/02: Legacy is the only scene, fed event by event through due). It was one per
+// frame here; nobody draws from it now, so the rule is one every 30 frames (odin-sight-link SWEEP_TICKS: the pass that drops expired corpses), counted over at least two of them.
+const SWEEP = 30, WINDOW = 2 * SWEEP;
 function assertOnePass(delta) {
   assert.equal(delta.repeatTicks, 0, 'one tick per eye frame');
   assert.equal(delta.dues, delta.ticks, 'one due per eye frame');
-  assert.equal(delta.views, delta.ticks, 'one view per eye frame');
+  assert.ok(Math.abs(delta.views - delta.ticks / SWEEP) < 1, `one view every ${SWEEP} eye frames: ${delta.views} in ${delta.ticks}`);
   assert.deepEqual(delta.frame, QUIET, 'the frame touches no DOM, canvas, timer, network or parser');
   assert.deepEqual(delta.packet, QUIET);
   assert.equal(delta.ingests, 0);
@@ -37,11 +40,11 @@ export const PERF_SCENARIOS = [
   {name: 'sim perf each eye frame does one timeline pass and nothing else, whatever the scene size', deps: 'perf:frame', countWork: true, async run(s) {
     await s.openEye();
     await s.until('base applied on a frame', async () => (await work(s)).baseApplies === 1);
-    assertOnePass(await frames(s, 20, 'frame-empty-scene'));
+    assertOnePass(await frames(s, WINDOW, 'frame-empty-scene'));
     const crowd = Array.from({length: 500}, (_, i) => mob(1000 + i, 11 + i % 50));
     s.ev(1, ...crowd);
     await s.settled();
-    assertOnePass(await frames(s, 20, 'frame-500-entities'));
+    assertOnePass(await frames(s, WINDOW, 'frame-500-entities'));
     assert.equal((await work(s)).baseApplies, 1, 'one base is applied once');
     assert.equal((await work(s)).ingestsInFrame, 0, 'frames are fed by events, never from the frame');
     assert.equal((await s.view()).ids.length, crowd.length + 1, 'the crowd and the player');
@@ -76,7 +79,7 @@ export const PERF_SCENARIOS = [
     // Entity.js new Entity -> EntityView's canvases (5 createElement), the follower guardian's choice (lobby-stage readChoice, 1 parse) and one
     // timer of that entry (bundle enter -> Legacy); nothing more, and the frames after it are idle again.
     assert.deepEqual(opened.frame, {...QUIET, dom: 5, parse: 1, timer: 1}, 'one Legacy map entry, nothing else');
-    assertOnePass(await frames(s, 10, 'frame-after-open'));
+    assertOnePass(await frames(s, WINDOW, 'frame-after-open'));
   }},
   {name: 'sim perf closing stops the timeline at once and later packets cost nothing', deps: 'perf:close', countWork: true, async run(s) {
     await s.openEye([mob(100)]);

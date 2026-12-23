@@ -9,14 +9,15 @@ import test from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { groundVsFill, modelGlslFill } from './gen-odin-rbl-bundle.mjs';
 import { gfxCallLog } from './lib/odin-gfx-test-rig.mjs';
-import { BAKE_LIGHT, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, SHADOW_FS } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { BAKE_LIGHT, injectAnimated, injectGround, injectModels, injectModelsVs, SHADOW_FS } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
-import { PLANES, WORLD, actorSky, createWorld, lidOf, overcast, crcOf, facing, nearArea, shadowArea, skyLight, sunMatrices, topDown, unpackVerts, visAt, worldOf, wrapOf } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
-import { worldAnimated, worldGround, worldModels, worldRead, worldSprite } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
+import { PLANES, WORLD, actorSky, createWorld, lidOf, overcast, crcOf, facing, nearArea, shadowArea, skyLight, sunMatrices, topDown, unpackVerts, visAt, wireWorld, worldOf, wrapOf } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
+import { worldAnimated, worldGround, worldModels, worldRead } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
+import { STACK } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
 import { WORLD_PACK, sharedVertices } from '../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs';
 
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard'), vendor = async p => (await import(`../ops/ro-stack/dashboard/vendor/rbl/Renderer/${p}`)).default;
-const [sVs, sFs, gVs, gFs, mVs, mFs, aVs, aFs] = await Promise.all(['SpriteBatch.vs.raw.js', 'SpriteBatch.fs.raw.js', 'Map/Ground.vs.raw.js', 'Map/Ground.fs.raw.js', 'Effects/Shaders/GLSL/Models.vs.raw.js', 'Effects/Shaders/GLSL/Models.fs.raw.js', 'Map/AnimatedModels.vs.raw.js', 'Map/AnimatedModels.fs.raw.js'].map(vendor));
+const [gVs, gFs, mVs, mFs, aVs, aFs] = await Promise.all(['Map/Ground.vs.raw.js', 'Map/Ground.fs.raw.js', 'Effects/Shaders/GLSL/Models.vs.raw.js', 'Effects/Shaders/GLSL/Models.fs.raw.js', 'Map/AnimatedModels.vs.raw.js', 'Map/AnimatedModels.fs.raw.js'].map(vendor));
 const bundled = async (file, fill) => { const src = readFileSync(join(DASH, 'vendor/rbl/Renderer', file), 'utf8'), out = fill(src); return (await import(`data:text/javascript;base64,${Buffer.from(out).toString('base64')}`)).default; };
 
 void test('開關預設關；關著時整段畫面（白天、夜晚、省電、關、標準）的每一個 GL 呼叫都和完全沒有這個模組時相同', () => {
@@ -33,7 +34,6 @@ void test('著色器：原文與打包替換後的原文都接得上；地面不
     assert.ok(ground.fs.includes('uG211World > 0.5 ? vec4(0.0, 0.0, 0.0, 1.0) : texture( uLightmap'), '光照圖'); assert.ok(ground.fs.includes('uG211World > 0.5 ? 1.0 : g211Cloud('), '雲影'); assert.ok(ground.fs.includes('uG211Pud.x <= 0.0 ? 0.0 :'), '乾的時候不讀水窪');
     assert.ok(/if \(vG211A\.x >= 0\.0\) \{ vec3 q = textureLod\(uG211Atlas/.test(models.fs), '只有大面讀光影圖'); assert.ok(models.fs.includes('if (uG211World < 0.5) textureSample.rgb *= mix(1.0, g211Cloud'), '雲影在頂點'); assert.ok(!anim.fs.includes('uG211Sh'), '會動的模型：片段不查影子');
   }
-  const who = worldSprite({ vs: sVs, fs: injectSpriteBatch(sFs) }); assert.ok(who.fs.indexOf('*= vG211Tone') < who.fs.indexOf('g211Grade(fragColor.rgb)') && who.fs.includes('*= vG211Tone'), '角色：環境色在調色之前'); assert.ok(who.vs.includes('if (uG211Tone.a > 0.0)'), '沒有包的圖不查');
   assert.notEqual(worldRead(SHADOW_FS), SHADOW_FS, '影子讀烘焙圖的那一行換了'); assert.ok(worldRead('void main() {}') === 'void main() {}', '沒有那一行就原樣');
   assert.equal(worldGround({ vs: gVs, fs: gFs }), null, '沒注入過的原文：錨點不見就整支不換'); assert.equal(worldModels({ vs: injectModelsVs(mVs), fs: mFs }), null);
 });
@@ -98,6 +98,18 @@ void test('角色明暗：主檔會乘天空色的亮度；洞穴的底光是白
   const [r, g, b] = BAKE_LIGHT.sky, dim = 0.2126 * r + 0.7152 * g + 0.0722 * b; assert.ok(Math.abs(actorSky(1, 1, 1, true) * dim - 1) < 1e-9, '洞穴空曠處＝原本的亮度'); assert.ok(dim < 0.6, '沒除掉就會掉到最暗那一階（0.6）'); assert.equal(actorSky(0.5, 2, 1.5, undefined), 1.5, '戶外不動');
 });
 
+void test('貼圖格：自己用的三格不和切塊的貼圖疊、人影、天空照片撞，也不超過手機的 32 格', () => {
+  const mine = Object.values(WORLD.units); assert.equal(new Set(mine).size, mine.length); for (const u of mine) assert.ok(u > STACK.unit + STACK.most && u < 32, `${u}`);
+});
+void test('接線：關著全部是空的；開著時光沒換就不再送，換了每支程式剛好再送一次；載入失敗回 null、離圖後不再當成有包', async () => {
+  const off = wireWorld({ on: false }); assert.equal(off.on, false); for (const k of ['ground', 'models', 'anim', 'step', 'bind', 'leave', 'free', 'tag', 'arrive']) assert.equal(off[k]({}), undefined); assert.equal(off.wants({ world: W }), undefined);
+  const r = rig(), sent = [], env = { sun: { elev: 60, az: 180 }, tod: { sun: [1, 1, 1], sky: [1, 1, 1], tint: [1, 1, 1], night: 0 }, weather: { sunDim: 1 }, indoor: false }, state = { bake: true, sky: true, lamps: true }; let bake = null; const G = { render() {}, g8lMesh: r.floor };
+  const lit = wireWorld({ on: true, gl: r.gl, WebGL: { createShaderProgram: () => ({ uniform: new Proxy({}, { get: (_, k) => k }), attribute: {} }) }, glState: r.state, programs: {}, put: (p, n) => sent.push(n), uni: (p, n) => n, hero: () => null, Altitude: {}, GraphicsSettings: {}, EffectManager: { render() {} }, Ground: G, Models: { render() {} }, AnimatedModels: null, fetchBlob: async url => { const f = files()[url.split('/').pop().split('?')[0]]; if (!f) throw new Error('404'); return { blob: async () => f }; }, frame: () => ({ state, env, bake, light: [0, -1, 0], comp: 1 }) }), p = {};
+  lit.ground(p); assert.ok(sent.includes('uG211World') && !sent.includes('uG211Sun'), '還沒有包：只送「沒有」'); sent.length = 0; lit.ground(p); assert.equal(sent.length, 0);
+  const verts = new Float32Array(9 * COUNT), entry = { rect: [0, 0, 9, 9], world: { ...W, crc: crcOf(verts) } }; assert.equal(lit.wants(entry), true); const going = lit.load(entry, () => true); lit.arrive(verts); bake = await going; assert.ok(bake?.texture, '模型晚到：等到了才載'); const got = lit.step(1, () => [0, -1, 0]); assert.ok(lit.now); assert.deepEqual(got, { sun: lit.now.sun, sky: lit.now.sky }, '太陽、天空交給主檔送');
+  lit.ground(p); assert.ok(sent.includes('uG211SunD')); sent.length = 0; lit.ground(p); assert.equal(sent.length, 0, '沒換就不再送'); lit.step(1, () => [0, -1, 0]); lit.ground(p); assert.equal(sent.filter(n => n === 'uG211SunD').length, 1);
+  assert.equal(await lit.load({ ...entry, world: { ...W, crc: 1 } }, () => true), null, '指紋不對'); lit.leave(); assert.equal(lit.now, null); assert.equal(lit.atlas, null); assert.deepEqual(lit.at(1, 1, [0, -1, 0]), [0, 1, 1]);
+});
 void test('正午的地面收一點光（白石地的石縫才不會曬淡）；黃昏、陰雨天、夜裡一點都不動', () => {
   assert.ok(Math.abs(lidOf(0.9, 0, 0) - (1 - WORLD.lid)) < 1e-9); for (const [up, veil, night] of [[0.4, 0, 0], [0.9, 1, 0], [0.9, 0, 1]]) assert.equal(lidOf(up, veil, night), 1); const mid = lidOf(0.6, 0, 0); assert.ok(mid < 1 && mid > 1 - WORLD.lid, '中間慢慢來，不跳');
 });

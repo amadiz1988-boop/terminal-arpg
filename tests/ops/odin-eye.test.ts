@@ -164,6 +164,37 @@ describe('奧丁之眼開關', () => {
     expect(eye.state().frames).toBeGreaterThan(100);
   });
 
+  it('每幀都問，但按鈕上的字和數字層的遮罩沒變就不重寫；一變就寫（g211-fps-main）', () => {
+    const p = page();
+    const eye = odin.mount(p.options)!;
+    const layer = () => p.win.children.find((c) => c.className === 'odin-eye-damage')!;
+    const seen = { button: 0, mask: 0 }, set = p.button.setAttribute.bind(p.button);
+    p.button.setAttribute = (k, v) => { seen.button++; set(k, v); };
+    p.button.click();
+    p.step(16, 10);
+    const early = String(layer().style.maskImage);
+    expect(early).toContain('radial-gradient'); // 崩解中：數字層跟著震波前沿露出來
+    p.step(16, 10);
+    expect(String(layer().style.maskImage)).not.toBe(early);
+    p.step(16, 200);
+    expect(layer().style.maskImage).toBe('');
+    let mask: unknown = '';
+    Object.defineProperty(layer().style, 'maskImage', { configurable: true, get: () => mask, set: (v: unknown) => { seen.mask++; mask = v; } });
+    seen.button = 0;
+    p.step(16, 60);
+    expect(seen).toEqual({ button: 0, mask: 0 });
+    p.button.click(); settle(p);
+    expect(p.button.title).toBe('關閉奧丁之眼');
+    p.button.click(); // 關：過場中鎖著、寫著下一按是打開；跑完解鎖
+    p.step(16, 1);
+    expect([p.button.title, p.button.getAttribute('aria-pressed'), p.button.disabled]).toEqual(['打開奧丁之眼', 'false', true]);
+    const back = new Set<unknown>(); // 收回時（先收全開那段、再收半開）遮罩又跟著前沿走
+    while (p.button.disabled) { p.step(16, 1); back.add(mask); }
+    expect([...back].filter((v) => String(v).includes('radial-gradient')).length).toBeGreaterThan(5);
+    expect(p.button.disabled).toBe(false);
+    expect(eye.state().open).toBe(false);
+  });
+
   it('開眼後 LOG 文字仍在、未被遮的區域看得到；只挖掉右上角約四成', () => {
     const p = page();
     const eye = odin.mount(p.options)!;

@@ -21,10 +21,10 @@ const GRADED = ['fragColor.rgb = g211Grade(fragColor.rgb);', 'fragColor.rgb = uG
 // 霧改在頂點算：深度和原廠片段那一式相同（gl_FragCoord.z ÷ w 就是 (z＋w)/2，直線內插），每點少 9 個指令
 const FOG = 'vG211Fog = uFogUse ? smoothstep(uFogNear, uFogFar, 0.5 * (gl_Position.z + gl_Position.w)) : 0.0;', FOG_IN = ['smoothstep( uFogNear, uFogFar, depth )', 'vG211Fog'];
 
-// 地面、影子、人物影子讀烘焙圖的那一行 → 有光影包時：[曬到幾成, 間接光相當於幾份天光, 1]。間接光已混好存在 uG211Low（compose），存 √(光÷4)
+// 地面、影子、人物影子讀烘焙圖的那一行 → 有光影包時：[曬到幾成, 間接光相當於幾份天光, 1]。間接光已混好（compose），放在原本烘焙圖那一格（uG211Bake），存 √(光÷4)
 const READ = 'vec3 g211Bake(vec2 xz) { vec3 b = texture(uG211Bake, (xz - uG211Rect.xy) / uG211Rect.zw).rgb; return vec3(b.rg, b.b * 2.0); } // b: 局部亮度倍率';
-const READ_WORLD = [SHADOW, 'uniform float uG211World; uniform sampler2D uG211Low; uniform vec4 uG211SunD;',
-  'vec3 g211Indirect(vec2 xz) { vec3 i = texture(uG211Low, (xz - uG211Rect.xy) / uG211Rect.zw).rgb; return i * i * 4.0; }',
+const READ_WORLD = [SHADOW, 'uniform float uG211World; uniform vec4 uG211SunD;',
+  'vec3 g211Indirect(vec2 xz) { vec3 i = texture(uG211Bake, (xz - uG211Rect.xy) / uG211Rect.zw).rgb; return i * i * 4.0; }',
   'float g211Open(vec3 i) { vec3 w = vec3(0.2126, 0.7152, 0.0722); return dot(i, w) / max(dot(uG211Sky, w), 0.01); }',
   'vec3 g211Bake(vec2 xz) { if (uG211World < 0.5) { vec3 b = texture(uG211Bake, (xz - uG211Rect.xy) / uG211Rect.zw).rgb; return vec3(b.rg, b.b * 2.0); }',
   '  float k = g211Open(g211Indirect(xz)); return vec3(g211Shadow(vG211Pos, smoothstep(0.3, 0.8, k)), k, 1.0); }'].join(NL);
@@ -90,24 +90,14 @@ export function worldModels({ vs, fs }) {
 
 // 會動的模型（招牌會轉的商店）離線算不了，全部在頂點算（只有幾千個頂點，片段不多讀圖）：向光用頂點法線（載入時先平滑，odin-gfx-world.mjs soften）× 即時影子（四個點，頂點疏、邊放寬）；
 // 天光、燈光取牆前面那塊地的間接光，離地越高越淡（uG211Floor：主角腳下地面的高度）；朝上吃天光、朝下吃地面彈上來的光
-const ANIM_VS = [SHADOW, 'out vec3 vG211L; out float vG211Fog; uniform float uG211World, uG211Floor; uniform sampler2D uG211Low; uniform vec4 uG211Rect, uG211SunD; uniform vec3 uG211MSun, uG211MSky;',
-  'vec3 g211Still(vec3 p, vec3 n) { vec3 i = textureLod(uG211Low, (p.xz + n.xz * 1.8 - uG211Rect.xy) / uG211Rect.zw, 0.0).rgb; float nl = max(0.0, (dot(n, uG211SunD.xyz) + uG211SunD.w) / (1.0 + uG211SunD.w));',
+const ANIM_VS = [SHADOW, 'out vec3 vG211L; out float vG211Fog; uniform float uG211World, uG211Floor; uniform sampler2D uG211Bake; uniform vec4 uG211Rect, uG211SunD; uniform vec3 uG211MSun, uG211MSky;',
+  'vec3 g211Still(vec3 p, vec3 n) { vec3 i = textureLod(uG211Bake, (p.xz + n.xz * 1.8 - uG211Rect.xy) / uG211Rect.zw, 0.0).rgb; float nl = max(0.0, (dot(n, uG211SunD.xyz) + uG211SunD.w) / (1.0 + uG211SunD.w));',
   '  if (nl > 0.0) { float v = 0.0; for (int k = 0; k < 4; k++) v += g211ShadowOne(p + n * 0.35 + vec3(k < 2 ? 0.3 : -0.3, 0.0, (k & 1) == 0 ? 0.3 : -0.3), 0.7); nl *= v * 0.25; }',
   '  return uG211MSun * nl + uG211MSky * (0.66 - 0.2 * n.y) + i * i * 4.0 * (0.5 + 0.15 * n.y) * exp(-max(0.0, uG211Floor - p.y - 3.0) / 5.0); }',
 ].join(NL);
 export function worldAnimated({ vs, fs }) {
   const v = chain(vs, [['out vec3 vWorldPos;', `out vec3 vWorldPos;${NL}${ANIM_VS}`], ['vec3 normal = normalize(rotMat * aNormal);', `vec3 normal = normalize(rotMat * aNormal); vG211L = uG211World > 0.5 ? g211Still(worldPos.xyz, normal) : vec3(0.0); ${FOG}`]]);
   const f = chain(fs, [['uniform float uG211Grade;', `uniform float uG211World; in vec3 vG211L; in float vG211Fog;${NL}uniform float uG211Grade;`], GRADE, ['smoothstep(uFogNear, uFogFar, depth)', 'vG211Fog'], ['textureSample.rgb *= clamp(color, 0.0, 1.0);', 'textureSample.rgb *= uG211World > 0.5 ? vG211L : clamp(color, 0.0, 1.0);'], GRADED]);
-  return v && f ? { vs: v, fs: f } : null;
-}
-
-// 角色、怪物的環境色（原圖不動，只乘一個顏色）：腳下那一點的光的顏色 ÷ 空曠處曬得到太陽的地方的顏色。空曠處＝1 完全不變；樹蔭偏冷、草地旁偏綠、夜裡燈旁偏暖。亮度不管（角色明暗另外算）。uG211Tone：a＝幾成（0＝不做）、rgb＝洞穴地面顏色的補償（地面那份彩色光除過地面自己的顏色）
-const SPRITE_VS = 'out vec3 vG211Tone; uniform vec4 uG211Tone; uniform sampler2D uG211Low, uG211Near; uniform vec4 uG211Rect, uG211NearW; uniform vec3 uG211Sun, uG211Sky;';
-const SPRITE_TONE = ['vG211Tone = vec3(1.0); if (uG211Tone.a > 0.0) { vec2 p = aPositionZIndex.xy + 0.5, k = (p - uG211NearW.xy) * uG211NearW.zw, e = abs(k - 0.5); bool in_ = max(e.x, e.y) < 0.495; vec4 t = in_ ? textureLod(uG211Near, k, 0.0) : vec4(textureLod(uG211Low, (p - uG211Rect.xy) / uG211Rect.zw, 0.0).rgb, 0.5);',
-  '  vec3 w = vec3(0.2126, 0.7152, 0.0722), here = t.rgb * t.rgb * 4.0 * uG211Tone.rgb + uG211Sun * t.a, open = uG211Sun + uG211Sky; vec3 c = here * dot(open, w) / max(open * dot(here, w), vec3(1e-4)); vG211Tone = mix(vec3(1.0), clamp(c, 0.7, 1.4), uG211Tone.a); vG211Tone /= max(dot(vG211Tone, w), 0.2); }'].join(NL);
-export function worldSprite({ vs, fs }) {
-  const v = chain(vs, [['out vec2 vTextureCoord;', `${SPRITE_VS}${NL}out vec2 vTextureCoord;`], ['vSource = aSource;', `vSource = aSource;${NL}    ${SPRITE_TONE}`]]);
-  const f = chain(fs, [['in vec2 vTextureCoord;', `in vec3 vG211Tone;${NL}in vec2 vTextureCoord;`], ['fragColor   = textureSample * vColor;', 'fragColor   = textureSample * vColor; fragColor.rgb *= vG211Tone;']]);
   return v && f ? { vs: v, fs: f } : null;
 }
 

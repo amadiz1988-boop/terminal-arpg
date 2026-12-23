@@ -16,6 +16,7 @@ import { codeTexture } from './odin-map-stacks.mjs';
 export const CHUNK = Object.freeze({
   model: 32, ground: 16, // 一塊幾格見方
   tight: [1.05, 0.5, 0], loose: [1.1, 2, 0.08], exact: [1, 0, 0], // 挑的時候比鏡頭放寬：幾倍、多幾格、多轉多少（0.08＝左右上下各 4.5 度），鏡頭還在這個範圍裡就不用重挑。平常貼緊；才剛挑過又要挑（鏡頭在動）就放寬、少挑幾次，停下來再換回貼緊的
+  eyes: 6, // 同時記得幾個鏡頭：主畫面每格畫，小窗也每格畫，漫畫的小格（最多四個，odin-hunt-comic.mjs）輪流畫；多一份給正在換的那個
   near: 1, // 遮擋詢問：離「眼睛到主角」那條線幾格以內的才送（著色器只認 0.7 格，Renderer/Map/OccluderFade.js QUERY_RADIUS）
   wind: 1.5, // 樹擺動的餘量照多大的風算（現在最大：暴風 1 × 陣風 1.23，odin-gfx-sky.mjs）
 });
@@ -133,8 +134,8 @@ function holds(w) {
 export function createChunks(cut) {
   if (!cut?.box?.length) return null;
   const { rel, runs, box, ends } = cut, count = box.length / 6;
-  const slot = () => ({ buffer: null, side: new Float64Array(16).fill(NaN), used: 0, made: -Infinity, loose: false, ids: null, batches: [] }); // used、made：最近一次用、挑是第幾次；ids：挑中哪幾段；batches：[第幾張貼圖, 從第幾個編號起, 幾個]
-  const views = [slot(), slot()], sight = slot(), sun = slot(); let clock = 0; // 兩份：主畫面一份、同一格裡的小窗或漫畫分格一份（各用自己的鏡頭）；sight：遮擋詢問；sun：正交投影（畫影子圖）
+  const slot = () => ({ buffer: null, side: new Float64Array(16).fill(NaN), used: -Infinity, made: 0, lens: NaN, loose: false, ids: null, batches: [] }); // used、made：最近一次用、挑是第幾次；lens：哪個鏡片（投影的長寬與中心）；ids：挑中哪幾段；batches：[第幾張貼圖, 從第幾個編號起, 幾個]
+  const views = Array.from({ length: CHUNK.eyes }, slot), sight = slot(), sun = slot(); let clock = 0, made = -Infinity; // views：每個鏡頭一份（主畫面、小窗、漫畫的小格），用到才開緩衝；sight：遮擋詢問；sun：正交投影（畫影子圖）；made：最近一次重挑（哪個鏡頭都算）
   function fill(gl, s, n) { // 把挑中的 n 段照原本的順序接起來送上去；和上次挑中的一樣就不用再送
     let same = s.ids?.length === n; for (let i = 0; same && i < n; i++) same = s.ids[i] === seen[i];
     if (same) return;
@@ -168,13 +169,13 @@ export function createChunks(cut) {
     return n;
   }
   return {
-    // 這個鏡頭看得到的：還在上次挑的範圍裡就沿用，不然換掉最久沒用的那一份
+    // 這個鏡頭看得到的：還在哪一份的範圍裡就沿用；都不在就重挑：先放回同一個鏡片那一份（同一個鏡頭在動；小窗、小格的長寬與位置都不同），再找沒人在用的（12 次內沒用到；漫畫一輪是 8 次），全都在用就換掉最久沒用的
     pick(gl, view, proj) {
       if (proj[15] === 1) { fill(gl, sun, choose(view, proj, CHUNK.exact)); return sun; } // 正交：每次照當下的範圍挑，不擠掉畫面用的那兩份
-      look(view, proj); let s = holds(views[0].side) ? views[0] : holds(views[1].side) ? views[1] : null;
+      look(view, proj); let s = views.find(v => holds(v.side));
       clock++;
       if (!s || (s.loose && clock - s.made > 90)) {
-        s ??= views[0].used <= views[1].used ? views[0] : views[1]; s.loose = clock - s.made < 40; s.made = clock;
+        const lens = proj[0] + proj[8]; s ??= views.find(v => v.lens === lens) ?? views.find(v => v.used < clock - 12) ?? views.reduce((a, b) => (b.used < a.used ? b : a)); s.lens = lens; s.loose = clock - made < 20; made = s.made = clock;
         fill(gl, s, choose(view, proj, s.loose ? CHUNK.loose : CHUNK.tight)); s.side.set(side);
       }
       s.used = clock; return s;

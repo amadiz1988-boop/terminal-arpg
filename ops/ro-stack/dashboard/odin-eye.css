@@ -202,9 +202,12 @@ html.odin-fs-bare #game .combat-window > .odin-fs-bar > .is-peek { pointer-event
 /* 直向／橫向全螢幕：只有遊戲。戰鬥窗＝整個畫面（CSS 滿版；有 Fullscreen API 時再加瀏覽器全螢幕），#log 盒＝眼的畫布盒，眼的 ResizeObserver 照它重設 Legacy 畫布
    （odin-rbl-stage.mjs fit＝Renderer.resize）。安全區只留給按鈕與搖桿，畫面畫到邊。 */
 html.odin-fs, html.odin-fs body { overflow: hidden; overscroll-behavior: none; }
-html.odin-fs #game .window.combat-window.odin-eye-full { position: fixed !important; z-index: 39; inset: 0 0 auto; width: 100vw !important; max-width: none; height: 100dvh !important; margin: 0; border: 0 !important; border-radius: 0 !important; touch-action: none; }
+/* FPS-4 d（12/23）：視窗共用的毛玻璃（game-glass.css #game .window:not(.ro-ui-primitive)）在這裡關掉：窗子這時就是整個螢幕，又被不透明的遊戲畫面蓋滿，每格算一整片模糊也看不到。上面的圓鈕照舊。 */
+html.odin-fs #game .window.combat-window.odin-eye-full { -webkit-backdrop-filter: none; backdrop-filter: none; position: fixed !important; z-index: 39; inset: 0 0 auto; width: 100vw !important; max-width: none; height: 100dvh !important; margin: 0; border: 0 !important; border-radius: 0 !important; touch-action: none; }
 html.odin-fs #game .combat-window.odin-eye-full > .titlebar, html.odin-fs #game .odin-eye-battle { display: none !important; }
 html.odin-fs #game .combat-window.odin-eye-full > #log { position: absolute; inset: 0; height: auto !important; }
+/* g211-fps-main: 全螢幕時 LOG 的字整片挖空、看不到，每批戰鬥紀錄卻要替 220 列重算樣式和排版。列先不排（框照 inset，不靠內容撐），離開全螢幕才排、捲回最底。 */
+html.odin-fs #game .combat-window.odin-eye-full > #log > * { display: none !important; }
 html.odin-fs #game .combat-window > .odin-fs-bar { top: calc(8px + env(safe-area-inset-top)); right: calc(4px + env(safe-area-inset-right)); }
 html.odin-fs .odin-explore { --bottom-reserve: env(safe-area-inset-bottom); }
 /* 12/06 iPhone：轉向提示（不能鎖方向時「請把手機轉成橫向／直向」，不擋操作）與拍照預覽／影片儲存卡（獨立 App 不下載）。共用液態玻璃 .glass-pane

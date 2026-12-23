@@ -14,6 +14,7 @@ import { chromium } from 'playwright';
 import { indexedLooks, hasMagenta, SMOOTH_PATH } from '../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs';
 import { injectBatch, injectRenderer, MARK } from '../ops/ro-stack/dashboard/odin-rbl-sprite-smooth.mjs';
 import batchFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.fs.raw.js';
+import batchVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.vs.raw.js';
 import rendererFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteRenderer.fs.raw.js';
 import { injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 
@@ -109,7 +110,7 @@ try {
     return rows; };
   out.rows = runRows();
   if (renewOn) {
-    out.hot = Object.getOwnPropertyNames(gl).filter(n => typeof gl[n] === 'function' && !/^(create|delete|shaderSource|compileShader|attachShader|bindAttribLocation|transformFeedbackVaryings|linkProgram|getUniformLocation)/.test(n)); // boot 後熱路徑不經過殼或我們的包裝
+    out.hot = Object.getOwnPropertyNames(gl).filter(n => typeof gl[n] === 'function' && gl[n] !== WebGL2RenderingContext.prototype[n] && !/^(create|delete|shaderSource|compileShader|attachShader|bindAttribLocation|transformFeedbackVaryings|linkProgram|getUniformLocation)/.test(n)); // boot 後熱路徑不經過殼或我們的包裝
     gl.getExtension('WEBGL_lose_context').loseContext(); out.renewed = await isRenewed;
     while (gl.getError() !== gl.NO_ERROR) { /* renew 之前的 */ }
     uploadAll();
@@ -202,7 +203,7 @@ test('B2. 調色盤（0 號以外）有洋紅：照 Legacy 轉 RGBA（索引編�
 });
 
 test('B3. 著色器錨點：原文與 odin-gfx 注入後都認得，只注入一次；別的著色器不動', () => {
-  for (const fs of [batchFs, injectSpriteBatch(batchFs)]) {
+  for (const fs of [batchFs, injectSpriteBatch(batchVs, batchFs).fs]) {
     const x = injectBatch(fs);
     assert.ok(x && x.includes('g211Linear') && x.includes(`fract(vSource.z) - ${MARK.toFixed(2)}`), '批次著色器注入');
     // 權重量化到 1/256（GPU LINEAR 的子像素精度）：swiftshader 的 ≤2 門檻看不出這 1/255，改用錨點守住

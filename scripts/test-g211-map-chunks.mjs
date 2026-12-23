@@ -1,7 +1,7 @@
 // G8L-211 FPS-8：地圖切塊（odin-map-chunks.mjs）與貼圖疊（odin-map-stacks.mjs）的規則，不開瀏覽器。
 // 一條規則一個檢查，標準答案都在這裡自己算（頂點自己乘矩陣、著色器的式子從原文抄出來跑），不用被測檔的算式：
 //   切：展開回來＝原本的編號、外框包住自己的點（樹擺到最遠、浪最高最低、整段動畫也是）；挑：畫面上可能有的三角形一個都不能少、先後不變、而且真的只送該送的；
-//   鏡頭動：不用每格重挑、停下來換回貼緊的；同一格兩個鏡頭不互相擠掉；遮擋詢問：著色器會算數的點都送到；疊：透明度與第幾張一點誤差都沒有、連著的併一筆、放掉的都還。
+//   鏡頭動：不用每格重挑、停下來換回貼緊的；主畫面＋小窗、主畫面＋漫畫四個小格都不互相擠掉；遮擋詢問：著色器會算數的點都送到；疊：透明度與第幾張一點誤差都沒有、連著的併一筆、放掉的都還。
 // 變異：每個判斷各改壞一次都要紅（「故意少畫一塊」在裡面）。畫出來的逐點對照在 test-g211-map-chunks-browser.mjs；真客戶端地圖的對照見 g211-fps-chunks/REPORT.md。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,9 +12,9 @@ import glMatrix from '../ops/ro-stack/dashboard/vendor/rbl/Utils/gl-matrix.js';
 import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
 import { injectModelsVs } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { WEATHER, gust } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
-import { packGround, sharedVertices } from '../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs';
+import { clientCut, packGround, sharedVertices } from '../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs';
 import { chunkFill } from './gen-odin-rbl-bundle.mjs';
-import { H, LEVEL, W, WAVE, altitude, animated, camera, ground, hill, models, rng, water } from './lib/map-chunks-town.mjs';
+import { H, W, WAVE, altitude, animated, camera, ground, hill, models, rng, water } from './lib/map-chunks-town.mjs';
 
 const DASH = join(import.meta.dirname, '..', 'ops/ro-stack/dashboard'), url = f => pathToFileURL(join(DASH, f)).href, read = f => readFileSync(join(DASH, f), 'utf8');
 const SRC = { chunks: read('odin-map-chunks.mjs'), stacks: read('odin-map-stacks.mjs') }, { mat4 } = glMatrix;
@@ -23,7 +23,7 @@ async function load(src = SRC) { const stacks = dataUrl(src.stacks); return { ..
 
 // ---- 共用：一次載圖（照 Worker 送出的順序），留著原本那份對答案
 function townOf(m) {
-  const alt = altitude(), mesh = ground(), G = { ...packGround(mesh, { textures: ['a', 'b'], lightmap: { count: 4 }, width: W / 2, height: H / 2 }), waterMesh: water(), type: 0 }, M = models(); Object.assign(M, sharedVertices(M)); G.waterVertCount = G.waterMesh.length / 5;
+  const alt = altitude(), mesh = clientCut(ground()), G = { ...packGround(mesh, { textures: ['a', 'b'], lightmap: { count: 4 }, width: W / 2, height: H / 2 }), waterMesh: water(), type: 0 }, M = models(); Object.assign(M, sharedVertices(M)); G.waterVertCount = G.waterMesh.length / 5;
   const was = { ground: G.index.slice(), models: M.index.slice(), vertices: M.vertices.slice() };
   for (const [type, data] of [['MAP_ALTITUDE', alt], ['MAP_WORLD', { water: { waveHeight: -WAVE } }], ['MAP_GROUND', G], ['MAP_MODELS', M]]) m.cutPosted({ type, data }); // 浪高有負的（RSW 原樣）
   const all = n => Uint32Array.from({ length: n }, (_, i) => i);
@@ -111,7 +111,7 @@ function pickRules(m, t = townOf(m)) {
     }
     assert.ok(few >= CAMS.length / 3, `${k.name}：至少三分之一的鏡頭只送不到三分之一（${few}）`);
   }
-  // 正交投影（太陽看下來）：照四個側面挑、不放寬、自己一份，畫面用的那兩份不受影響；範圍沒變不重送
+  // 正交投影（太陽看下來）：照四個側面挑、不放寬、自己一份，畫面用的那幾份不受影響；範圍沒變不重送
   for (const k of t.kinds) {
     const gl = fakeGl(), C = m.createChunks(k.cut), main = CAMS[1], held = C.pick(gl, main.view, main.proj), was = [...held.ids]; let few = 0;
     for (let i = 0; i < 6; i++) {
@@ -132,15 +132,21 @@ function moveRules(m, t = townOf(m)) {
     const N = 240; for (let i = 0; i < N; i++) { const c = at(i); gl.draws.length = 0; C.draw(gl, C.pick(gl, c.view, c.proj), k.name === '模型' ? b => own[b] : undefined); const mask = sent(gl, k), clip = clipOf(c); for (let v = 0; v < mask.length; v++) if (!mask[v]) assert.ok(!maybe(clip, k, v * 3), `${k.name} 第 ${i} 格：漏了`); }
     assert.ok(gl.ups <= N / 6, `${k.name}：轉著走 ${N} 格只重送 ${gl.ups} 次`); assert.ok(gl.ups >= 4, '真的有動到要重挑');
     for (let i = 0; i < 60; i++) { const q = camera(glMatrix, { at: [70 - i * 0.5, 0, 60], yaw: 40, pitch: 200, dist: 9, fov: 55, aspect: 0.46 }); gl.draws.length = 0; C.draw(gl, C.pick(gl, q.view, q.proj), k.name === '模型' ? b => own[b] : undefined); const mask = sent(gl, k), clip = clipOf(q); for (let v = 0; v < mask.length; v++) if (!mask[v]) assert.ok(!maybe(clip, k, v * 3), `${k.name} 不轉只移 第 ${i} 格：漏了`); }
+    for (let i = 0; i < 60; i++) { const q = camera(glMatrix, { at: [60, -2, 55], yaw: i * 3, pitch: 178, dist: 0.01, fov: 55, aspect: 0.46 }); gl.draws.length = 0; C.draw(gl, C.pick(gl, q.view, q.proj), k.name === '模型' ? b => own[b] : undefined); const mask = sent(gl, k), clip = clipOf(q); for (let v = 0; v < mask.length; v++) if (!mask[v]) assert.ok(!maybe(clip, k, v * 3), `${k.name} 站在原地轉頭 第 ${i} 格：漏了`); }
     const c = at(N), moved = gl.ups; let s; for (let i = 0; i < 200; i++) s = C.pick(gl, c.view, c.proj);
     const want = Array.from({ length: k.cut.box.length / 6 }, (_, r) => r).filter(r => !boxOut(c, k.cut.box, r * 6, m.CHUNK.tight)); assert.deepEqual([...s.ids], want, '停下來以後換回貼緊的'); assert.ok(gl.ups - moved <= 2, `停著 200 格最多再送 2 次（${gl.ups - moved}）`);
-    const still = gl.ups; for (let i = 0; i < 300; i++) C.pick(gl, c.view, c.proj); assert.equal(gl.ups, still, '站著不動一次都不送');
+    const still = gl.ups; for (let i = 0; i < 300; i++) C.pick(gl, c.view, c.proj); assert.equal(gl.ups, still, '站著不動一次都不送'); assert.equal(gl.live.size, 1, '只有一個鏡頭在動：只用一份');
+    for (let i = 0; i < 300; i++) { const q = camera(glMatrix, { at: [40 + i * 0.08, 0, 50], yaw: i * 0.5, pitch: 200, dist: 9, fov: 40 + i * 0.05, aspect: 0.46 }); C.pick(gl, q.view, q.proj); } assert.ok(gl.live.size <= 4, `邊走邊拉近拉遠（鏡片每格都不同）：不用開到 ${gl.live.size} 份`);
   }
-  // 同一格兩個鏡頭（主畫面＋小窗）：各留一份，不互相擠掉；第三個鏡頭只換掉最久沒用的
+  // 同一格兩個鏡頭（主畫面＋小窗）：各留一份，不互相擠掉；換第三個鏡頭時剛用的都還在
   const gl = fakeGl(), C = m.createChunks(t.M.chunks), [a, b, c] = [CAMS[1], CAMS[6], CAMS[11]], two = () => { C.pick(gl, b.view, b.proj); C.pick(gl, a.view, a.proj); };
   for (let i = 0; i < 150; i++) two(); const ups = gl.ups; for (let i = 0; i < 150; i++) two(); assert.equal(gl.ups, ups, '兩個鏡頭都不動：不重送');
-  C.pick(gl, c.view, c.proj); const after = gl.ups; C.pick(gl, a.view, a.proj); assert.equal(gl.ups, after, '最近用的那份還在');
-  assert.equal([...gl.live].length, 2); C.free(gl); assert.equal(gl.live.size, 0, '離圖全部還');
+  assert.equal(gl.live.size, 2); C.pick(gl, c.view, c.proj); const after = gl.ups; two(); assert.equal(gl.ups, after, '剛用的那兩份還在'); C.free(gl); assert.equal(gl.live.size, 0, '離圖全部還');
+  // 漫畫：主格每格畫、四個小格輪流：都不動就不重送；主格在走，小格也不用跟著重挑。鏡頭再多，緩衝也只有 eyes 份
+  const g2 = fakeGl(), D = m.createChunks(t.M.chunks), cells = [6, 11, 16, 21].map(i => CAMS[i]), page = (i, main) => { const q = cells[i % 4]; D.pick(g2, q.view, q.proj); D.pick(g2, main.view, main.proj); };
+  for (let i = 0; i < 200; i++) page(i, a); const quiet = g2.ups; for (let i = 0; i < 200; i++) page(i, a); assert.equal(g2.ups, quiet, '漫畫五格都不動：不重送');
+  const walk = i => camera(glMatrix, { at: [40 + i * 0.1, 0, 50], yaw: i * 0.4, pitch: 195, dist: 9, fov: 55, aspect: 0.46 }), lone = fakeGl(), L = m.createChunks(t.M.chunks); for (let i = 0; i < 160; i++) { page(i, walk(i)); const q = walk(i); L.pick(lone, q.view, q.proj); L.pick(lone, q.view, q.proj); } assert.ok(g2.ups - quiet <= lone.ups + 8, `主格在走時小格不用跟著重挑（${g2.ups - quiet}，只有主格是 ${lone.ups}）`);
+  for (const q of CAMS.slice(0, 20)) D.pick(g2, q.view, q.proj); assert.equal(g2.live.size, m.CHUNK.eyes); const last = g2.ups; for (const q of CAMS.slice(20 - m.CHUNK.eyes, 20)) D.pick(g2, q.view, q.proj); assert.equal(g2.ups, last, '最近用的那幾份都還在'); D.free(g2); assert.equal(g2.live.size, 0);
 }
 
 // ---- 5. 遮擋詢問：著色器（OccluderFade.glsl 模式 4）會算數的點都要送到。那一段照原文重寫
@@ -165,6 +171,9 @@ function nearRules(m, t = townOf(m)) {
     const eye = [off, off, off], view = mat4.create(); eye[axis] = -6; const focus = [...eye]; focus[axis] = 6; mat4.identity(view); mat4.translate(view, view, eye.map(v => -v)); const gl = fakeGl(); assert.equal(m.createChunks({ rel: null, runs: Uint32Array.of(0, 0, 3, 0), box: Float32Array.of(0, 0, 0, 1, 1, 1), ends: Uint32Array.of(1) }).near(gl, view, focus).batches.length, Number(hit), `第 ${axis} 軸 ${off}`);
     focus[axis] = -2.5; assert.equal(m.createChunks({ rel: null, runs: Uint32Array.of(0, 0, 3, 0), box: Float32Array.of(0, 0, 0, 1, 1, 1), ends: Uint32Array.of(1) }).near(gl, view, focus).batches.length, 0, '主角後面的不算');
   }
+  // 這次問到的塊數和上次一樣多、但不是同一塊：要換過去
+  const pair = m.createChunks({ rel: null, runs: Uint32Array.of(0, 0, 3, 0, 6, 0), box: Float32Array.of(0, 0, 0, 1, 1, 1, 50, 0, 0, 51, 1, 1), ends: Uint32Array.of(2) }), g3 = fakeGl(), ask = x => { const view = mat4.create(); mat4.identity(view); mat4.translate(view, view, [-x, 6, -0.5]); return pair.near(g3, view, [x, 6, 0.5]); };
+  assert.deepEqual([...ask(0.5).ids], [0]); assert.deepEqual([...ask(50.5).ids], [1]); assert.deepEqual([...ask(50.5).buffer.data.subarray(0, 3)], [3, 4, 5], '換一塊就重送'); assert.equal(g3.ups, 2);
   assert.ok(hits > 40 && straight >= 10 && few > 60, `樣本有擋到的（${hits}）、多半只送一成以下（${few}／90）`);
 }
 
@@ -263,16 +272,21 @@ const MUTANTS = [
   ['沒載好也畫', 'chunks', 'if (!t) continue; ', '', '每個鏡頭不漏不亂不多'],
   ['永遠沿用上次的', 'chunks', "if (!(a * eye[0] + b * eye[1] + c * eye[2] + w[s + 3] >= 0)) return false;", 'if (Number.isNaN(a)) return false;', '鏡頭會動'],
   ['只看眼睛不看方向', 'chunks', 'if (!(a * corner[k] + b * corner[k + 1] + c * corner[k + 2] >= 0)) return false;', ';', '鏡頭會動'],
-  ['每格都重挑', 'chunks', 'let s = holds(views[0].side) ? views[0] : holds(views[1].side) ? views[1] : null;', 'let s = null;', '鏡頭會動'],
-  ['動的時候不放寬', 'chunks', 's.loose = clock - s.made < 40;', 's.loose = false;', '鏡頭會動'],
+  ['每格都重挑', 'chunks', 'let s = views.find(v => holds(v.side));', 'let s = null;', '鏡頭會動'],
+  ['小格擠掉彼此', 'chunks', 'eyes: 6,', 'eyes: 3,', '鏡頭會動'],
+  ['一個鏡頭也開好幾份', 'chunks', 'views.find(v => v.lens === lens) ?? ', '', '鏡頭會動'],
+  ['沒記是哪個鏡片', 'chunks', 's.lens = lens; ', '', '鏡頭會動'],
+  ['沒人用的不先用', 'chunks', 'views.find(v => v.used < clock - 12) ?? ', '', '鏡頭會動'],
+  ['小格還在用就被換掉', 'chunks', 'v.used < clock - 12', 'v.used < clock - 4', '鏡頭會動'],
+  ['動的時候不放寬', 'chunks', 's.loose = clock - made < 20;', 's.loose = false;', '鏡頭會動'],
   ['轉的餘量沒留', 'chunks', 'k = wide + turn * p[axis * 5]', 'k = wide', '鏡頭會動'],
   ['沒記下這次的範圍', 'chunks', 's.side.set(side);', '', '鏡頭會動'],
   ['停下來不換回貼緊', 'chunks', "if (!s || (s.loose && clock - s.made > 90))", 'if (!s)', '鏡頭會動'],
-  ['一開始就放寬', 'chunks', 'made: -Infinity, loose', 'made: 0, loose', '每個鏡頭不漏不亂不多'],
-  ['擠掉剛用的那份', 'chunks', 'views[0].used <= views[1].used ? views[0] : views[1]', 'views[0].used <= views[1].used ? views[1] : views[0]', '鏡頭會動'],
+  ['一開始就放寬', 'chunks', 'let clock = 0, made = -Infinity;', 'let clock = 0, made = 0;', '每個鏡頭不漏不亂不多'],
+  ['擠掉剛用的那份', 'chunks', '(b.used < a.used ? b : a)', '(b.used > a.used ? b : a)', '鏡頭會動'],
   ['沒記最近用的', 'chunks', 's.used = clock; return s;', 'return s;', '鏡頭會動'],
   ['一樣也重送', 'chunks', '    if (same) return;\n', '', '遮擋詢問'],
-  ['段數一樣就當一樣', 'chunks', 'for (let i = 0; same && i < n; i++) same = s.ids[i] === seen[i];', '', '鏡頭會動'],
+  ['段數一樣就當一樣', 'chunks', 'for (let i = 0; same && i < n; i++) same = s.ids[i] === seen[i];', '', '遮擋詢問'],
   ['離圖沒還', 'chunks', 'if (s.buffer) gl.deleteBuffer(s.buffer);', '', '鏡頭會動'],
   ['詢問半徑太小', 'chunks', 'near: 1,', 'near: 0.3,', '遮擋詢問'],
   ['詢問不留半徑', 'chunks', 'const r = CHUNK.near,', 'const r = 0,', '遮擋詢問'],
