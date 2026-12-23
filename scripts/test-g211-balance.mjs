@@ -106,7 +106,11 @@ const RULES = {
     const r = run(mod, { cost: (level, t) => (level === 0 && t > 150000 && Math.floor(t / F) % 20 === 0 ? 30 : F), seconds: 700 }); assert.deepEqual(r.whys.slice(0, 2), ['heat', 'try'], '同一級、慢幀從 0 變 5%：降一級'); assert.ok(r.log[1].at - r.log[0].at >= 300000, '守 5 分鐘才試'); assert.deepEqual(run(mod, { cost: (_, t) => (Math.floor(t / F) % 20 === 0 ? 30 : F), seconds: 700 }).log, [], '一開始就這樣的不是發燙');
     assert.deepEqual(run(mod, { cost: (_, t) => (t > 150000 && Math.floor(t / F) % 20 === 0 ? 30 : F), seconds: 600, events: [[100, (b, t) => b.show('strike', true, t)]] }).log, [], '重頭戲中不判');
   },
-  async 資料表(mod) { const { KNOBS: K, EFFECTS: E } = mod; assert.deepEqual(Object.keys(K).sort(), [...KNOBS].sort()); for (const list of [...Object.values(K), E]) { assert.equal(list.length, LAST + 1); assert.ok(list.every((x, i) => i === 0 || x <= list[i - 1]), '越低級只會更少'); } for (const [k, list] of Object.entries(K)) assert.deepEqual([list[0], list[LAST]], [1, k === 'rain' ? 0.5 : 0], k); assert.ok(K.lamps.indexOf(0) > Math.max(...KNOBS.filter(k => k !== 'lamps').map(k => K[k].indexOf(0))), '點光源最後才收'); assert.equal(E[0], 140); },
+  async 共同原型被加東西(mod) { // 沉浸舞台收子母畫面時會把 render 寫回主角各部件的原型（odin-hunt-stage.mjs second），部件是普通物件時就寫到 Object.prototype 上
+    let r, error = null; Object.defineProperty(Object.prototype, 'render', { value: undefined, enumerable: true, configurable: true }); try { r = run(mod, { seconds: 30, events: crowd(1000, 5000) }); } catch (e) { error = e; } finally { delete Object.prototype.render; }
+    assert.equal(error, null, '每格丟錯＝畫面停住'); assert.ok(full(r.b) && r.whys.join() === 'crowd,back');
+  },
+  async 等待還原(mod) { const { KNOBS: K, EFFECTS: E } = mod; assert.deepEqual(Object.keys(K).sort(), [...KNOBS].sort()); for (const list of [...Object.values(K), E]) { assert.equal(list.length, LAST + 1); assert.ok(list.every((x, i) => i === 0 || x <= list[i - 1]), '越低級只會更少'); } for (const [k, list] of Object.entries(K)) assert.deepEqual([list[0], list[LAST]], [1, k === 'rain' ? 0.5 : 0], k); assert.ok(K.lamps.indexOf(0) > Math.max(...KNOBS.filter(k => k !== 'lamps').map(k => K[k].indexOf(0))), '點光源最後才收'); assert.equal(E[0], 140); },
 };
 for (const [name, rule] of Object.entries(RULES)) void test(name, { timeout: 60000 }, async () => rule(await load()));
 
@@ -154,6 +158,7 @@ const BAD = [
   ['怪群中升過頭', 'if (level <= floor() || trial', 'if (level <= 0 || trial', '打很久也能升'],
   ['一場結束就還', 'if (!shows.size) {\n      if (base', 'if (true) {\n      if (base', '兩場疊在一起'],
   ['沒有淡', 'step = dt / ms;', 'step = 1;', '淡出淡入'],
+  ['走到別人加的項目', 'for (const k of NAMES) {', 'for (const k in eased) {', '共同原型被加東西'],
   ['淡入太快', 'to < v ? B.downMs : B.upMs', 'B.downMs', '淡出淡入'],
   ['發燙不判', "coolUntil = now + H.restMs; drop(1, 'heat', now);", '', '發燙'],
   ['發燙不守', 'now < coolUntil || ', '', '發燙'],

@@ -31,13 +31,14 @@ export const KNOBS = Object.freeze({
   glass: [1, 1, 1, 0, 0], // 整片玻璃
   lamps: [1, 1, 1, 1, 0], // 點光源（夜燈、火把）：夜裡每個像素多算最多 8 盞，不多畫也不換畫布。夜晚城鎮、洞穴一眼看得出，放最後
 });
+const NAMES = Object.keys(KNOBS); // 逐項走都用這個，不用 for…in：別人在 Object.prototype 上留一個東西就會走到不存在的項目，每格丟錯、畫面停住
 // 別人的技能特效同時最多幾個（odin-mob-swarm.mjs；是上限不是比例，不淡）
 export const EFFECTS = Object.freeze([140, 140, 70, 25, 25]);
 const DURING_STRIKE = new Set(['glow', 'dof', 'lamps']); // 斷界出招中（手指按下到演完）這幾項不往下動：突然變暗玩家看得出，也會改到斷界自己的樣子
 
 // phone：要不要在重頭戲前先讓位（電腦只看實際快慢）。onLevel(級, 原因, 時間)：每次升降叫一次。
 export function createBalance({ phone = false, onLevel = () => {} } = {}) {
-  const B = BALANCE, shows = new Set(), eased = Object.fromEntries(Object.keys(KNOBS).map(k => [k, 1]));
+  const B = BALANCE, shows = new Set(), eased = Object.fromEntries(NAMES.map(k => [k, 1]));
   let level = 0, base = null; // base：重頭戲開始前那一級，全部結束並穩定後一次還
   let from = null, skip = 0, sum = 0, quick = 0, quickAt = -Infinity, times = [], calmFrom = null, slow = [], frames = [], longAt = -Infinity, holdUntil = -Infinity; // from：這一秒的起點；times：這一秒每格幾毫秒
   let longRun = 0, lone = false, trial = null, wait = 0, triedAt = -Infinity, coolUntil = -Infinity, heat = [], fewSince = null, kept = null, last = null; // kept：斷界出招時那一級
@@ -118,7 +119,7 @@ export function createBalance({ phone = false, onLevel = () => {} } = {}) {
   const aim = k => { const at = kept !== null && DURING_STRIKE.has(k) ? Math.min(level, kept) : level; return KNOBS[k][at]; };
   function ease(now) {
     const dt = last === null ? 0 : Math.max(0, now - last); last = now;
-    for (const k in eased) { const to = aim(k), v = eased[k]; if (v === to) continue; const ms = k === 'shadow' ? B.shadowMs : to < v ? B.downMs : B.upMs, step = dt / ms; eased[k] = to < v ? Math.max(to, v - step) : Math.min(to, v + step); }
+    for (const k of NAMES) { const to = aim(k), v = eased[k]; if (v === to) continue; const ms = k === 'shadow' ? B.shadowMs : to < v ? B.downMs : B.upMs, step = dt / ms; eased[k] = to < v ? Math.max(to, v - step) : Math.min(to, v + step); }
   }
   return {
     frame, seen, show, mobs, amount: k => eased[k], effects: () => EFFECTS[level],
