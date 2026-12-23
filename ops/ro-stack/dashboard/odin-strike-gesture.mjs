@@ -8,7 +8,7 @@ export const TIMING = Object.freeze({ perfect: 80, great: 160, good: 500, lag: -
 export const TAPS = Object.freeze({ perfect: 130, great: 220, good: 500 }); // 連點：三下平均差幾毫秒（使用者實測 8 次只有 1 次 Perfect，放寬到約七成；中控 12/23）；單下差超過 500 才 MISS
 export const FOLLOW = Object.freeze({ perfect: 0.95, great: 0.8, good: 0.5, reach: 2.4, slack: 90 }); // 滑條：跟到幾成；reach 手指離球幾倍半徑內都算；slack 手指本來就慢半拍，離 90 毫秒前的球夠近也算
 export const TURNS = Object.freeze({ perfect: 2.2, great: 1.6, good: 1 }); // 轉盤：2 秒轉幾圈。只看圈數，時間到自己出招，不用抓放手（實測 5 次全 Good：一直轉不放手被壓成 Good）
-export const IDLE = Object.freeze({ laps: 5, restMs: 10000 }); // 沒人理：連續幾輪就休息多久（同收圈）；休息時一碰就重新開始
+export const IDLE = Object.freeze({ laps: 5, restMs: 10000 }); // 沒人理：連續幾輪就休息多久（同收圈；轉盤、蓄力沒有輪次，3 秒沒按算一輪），不會一直蓋在畫面上；休息時一碰就重新開始
 // ★ 一拍 500 毫秒。at 三下各在什麼時候；head 球出發、run 跑多久；ms 從按下到「斬」；loop 一輪；beats [時刻, 哪一聲, 第幾下]。free＝手指按下才開始算，不用等拍子
 export const PLAN = Object.freeze({
   tap: Object.freeze({ at: [1000, 1500, 2000], loop: 3000, beats: [[500, 'count', 0], [1000, 'count', 1], [1500, 'count', 2], [2000, 'lub', 1]] }),
@@ -68,8 +68,8 @@ export function cutOf(lay, { finger = null, sign = 1 } = {}) {
 // 規則：沒碰就不算；前三級＝結束（over）；MISS＝這一輪作廢、同一個位置再來。時間一律用手指事件的時間戳。
 // down／move／up／tick 回傳 { grade, dt 差幾毫秒, dts 每一下, value 平均差｜幾成｜幾圈, line 刀路 }，還沒有結果＝null
 export function createAct({ lay, start, beat = () => {} }) {
-  const { kind } = lay, P = PLAN[kind], fresh = () => ({ dts: [], held: 0, lost: 0, first: null, sum: 0, turns: 0, angle: null, on: false, deadAt: null, skip: false }); let t0 = P.free ? null : start, open = start, last = null, drum = 0, finger = null, over = false, s = fresh(), idle = 0;
-  const again = t => { t0 = t; s = fresh(); drum = 0; };
+  const { kind } = lay, P = PLAN[kind], fresh = () => ({ dts: [], held: 0, lost: 0, first: null, sum: 0, turns: 0, angle: null, on: false, deadAt: null, skip: false }); let t0 = P.free ? null : start, open = start, since = start, last = null, drum = 0, finger = null, over = false, s = fresh(), idle = 0;
+  const again = t => { if (t === null) since = last ?? start; t0 = t; s = fresh(); drum = 0; }; // since：從什麼時候開始等玩家按
   const end = (grade, dt, t, more = {}) => { // MISS＝沒有刀路
      if (grade === 'miss') { s.deadAt = t; finger = null; s.on = false; if (P.free) open = Math.max(t + 700, t0 + TIMING.gapMs); } else over = true; return { grade, dt, dts: [dt], ...more, ...(grade === 'miss' && { line: null }) }; };
   const spun = t => end(enough(s.turns, TURNS), Math.min(0, t - t0 - P.ms), t, { value: s.turns, line: cutOf(lay, { sign: s.sum < 0 ? -1 : 1 }) });
@@ -77,7 +77,7 @@ export function createAct({ lay, start, beat = () => {} }) {
     if (over || (last !== null && t <= last)) return null; const was = last ?? t; last = t;
     if (t0 !== null && s.deadAt === null && t - was > TIMING.step && t > t0) { finger = null; if (P.free) { again(null); open = t; } else again(t); return null; } // 畫面卡住：看不到怎麼跑的，不能怪玩家
     if (P.free && s.deadAt !== null) { if (t >= open) again(null); return null; }
-    if (t0 === null) return null; if (!P.free) while (t - t0 >= P.loop) { idle = s.first === null && !s.dts.length && s.deadAt === null ? idle + 1 : 0; again(t0 + P.loop); }
+    if (t0 === null) { idle = Math.floor((t - Math.max(open, since)) / TIMING.gapMs); return null; } if (!P.free) while (t - t0 >= P.loop) { idle = s.first === null && !s.dts.length && s.deadAt === null ? idle + 1 : 0; again(t0 + P.loop); }
     const u = t - t0; while (drum < P.beats.length && P.beats[drum][0] <= u + TIMING.ahead) { const [at, name, i] = P.beats[drum++]; if (at > u - 250) beat(name, i, Math.max(0, at - u)); }
     if (s.deadAt !== null || s.skip) return null;
     if (kind === 'tap') return s.dts.length && u > P.at[s.dts.length] + TIMING.lag + TIMING.good ? end('miss', TIMING.good + 1, t) : null; // 點了一半沒點完
