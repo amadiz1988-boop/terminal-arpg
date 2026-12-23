@@ -3,7 +3,7 @@
 // - 技能光：補畫要和以前「畫一筆、切過去補一筆」完全同一組筆、同一個順序（真舞台逐位元組比對：g211-swarm-ready REPORT §1）；換畫布次數固定，不隨特效變多（工作單第 1 項）。
 //   原廠順序 EffectManager.js:515 beforeRender → :570 render → :582 free（這一格演完的）→ :590 afterRender → :594 類別 free。
 // - 開關：iPhone 的 Safari 每問一次 gl.isEnabled 都是同步來回（WebKit RemoteGraphicsContextGLProxy::isEnabled＝sendSync）→ 記著的直接答。
-// - 降級：穩定 999／1000／1001／3000 毫秒一格都要降；真的切背景、關眼再開不誤降（工作單【中控補充 12/22 22:0x】）；怪群 3 秒一級（odin-mob-swarm DOWN_MS）。
+// - 降級（穩定 999／1000／1001／3000 毫秒一格都要降、真的切背景不誤降）：兩支自己的降級都併進畫質平衡器，檢查在 test-g211-balance。
 // - 換新繪圖環境：iPhone 收走環境後，舞台手上那個 gl 的每個呼叫都要轉到新的（odin-rbl-context.mjs 檔頭）；漏一個＝畫到舊環境＝全黑（g211-stress shots/std-恢復後.png）。
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -28,9 +28,9 @@ const paged = run => {
 export const loadContext = (query = '') => paged(() => import(`../../ops/ro-stack/dashboard/odin-rbl-context.mjs${query}`));
 
 // ---- 技能光：一個舞台，記下每一次綁畫布與每一筆畫
-function stage({ installGfx }, { native = false, keep = null } = {}) {
+function stage({ installGfx }, { native = false, keep = null, amount } = {}) {
   const fx = effectLayer(); keep?.({ EffectManager: fx, now: () => 0 }); // 正式舞台先裝 installEffectKeep（odin-rbl-stage.mjs），它也包類別的 free
-  const r = rig({ install: installGfx, io: { EffectManager: fx, doc: null } }), { gl } = r, log = [];
+  const r = rig({ install: installGfx, io: { EffectManager: fx, amount } }), { gl } = r, log = [];
   r.gfx.forceWeather('clear'); r.frame(); r.frame();
   const bind = gl.bindFramebuffer, view = gl.viewport; let at = null, size = null;
   gl.bindFramebuffer = (t, f) => { if (t !== gl.READ_FRAMEBUFFER) at = f; log.push({ bind: f }); bind(t, f); };
@@ -44,8 +44,6 @@ function stage({ installGfx }, { native = false, keep = null } = {}) {
   return { fx, r, gl, log, once, ready, lit, parts };
 }
 const PLAIN = 'ONE_MINUS_SRC_ALPHA', LIGHT = 'ONE';
-// 看畫面增強的等級：still()＝從頭到尾一次都沒換過（先收又還回來的也算換過）
-function watched({ installGfx }, doc = null) { const said = [], r = rig({ install: installGfx, io: { doc, onLevel: n => said.push(n) } }); r.frame(); r.still = why => assert.deepEqual([r.gfx.level(), said], [1, []], why); return r; }
 // 一個特效類別：畫一筆（id 當起點頂點），記下每一個呼叫
 function kind(events, name = 'Fx') {
   const C = { [name]: class {
@@ -161,75 +159,13 @@ export const CHECKS = {
     assert.equal(gl.isEnabled(32823), true); assert.deepEqual(asked, [32823], '沒在記的（POLYGON_OFFSET_FILL）照問');
     ctx = new Set([2884]); st.reread(); assert.deepEqual([3042, 2929, 2884].map(c => gl.isEnabled(c)), [false, false, true], '新環境的狀態');
   },
-  '畫面增強：穩定慢格 999／1000／1001 毫秒 4 秒內降一級，3000 毫秒第二格就降，再 3 秒再降一級；從順變卡也一樣快': ({ gfx }) => {
-    for (const ms of [999, 1000, 1001, 3000]) for (const before of [0, 150]) {
-      const r = rig({ install: gfx.installGfx, io: { doc: null } }); r.frame(); for (let i = 0; i < before; i++) r.frame(16.7);
-      const fall = () => { const from = r.gfx.level(); let t = 0; while (r.gfx.level() === from && t < 60000) { r.frame(ms); t += ms; } return t; };
-      const first = fall(); assert.ok(first <= Math.max(4000, 2 * ms), `每格 ${ms} 毫秒、之前順 ${before} 格：${first} 毫秒才降`); assert.ok(first >= 3000, '不是一格就降');
-      const second = fall(); assert.ok(second <= Math.max(4000, 2 * ms) && second >= 3000, `一次一級，重新累計：第二級 ${second}`); assert.equal(r.gfx.level(), gfx.LEVEL.LEGACY_SHADOW);
-    }
-  },
-  '畫面增強：斷續卡頓（每格 50 毫秒、每 4 秒再停 1.2 秒）2 秒內降一級、再 2 秒到最低（停頓夾在中間最多再晚 1.2 秒）；每格 50／100／250／400 毫秒也是': ({ gfx }) => {
-    const plans = [0, 20, 60, 75].map(at => { const p = [...Array(76).fill(50), 1200]; return [...p.slice(at), ...p.slice(0, at)]; }); // g211-tools/measure/stress.mjs「很卡」的格子，從四個位置開始
-    for (const plan of [...plans, [1200, ...Array(76).fill(50)], [50], [100], [250], [400]]) for (const before of [65, 150, 700]) { // 65 格＝剛順過 1 秒
-      const r = rig({ install: gfx.installGfx, io: { doc: null } }); r.frame(); for (let i = 0; i < before; i++) r.frame(16.7);
-      let t = 0; const at = []; for (let i = 0, was = r.gfx.level(); t < 12000 && at.length < 2; i++) { const ms = plan[i % plan.length]; r.frame(ms); t += ms; if (r.gfx.level() !== was) { was = r.gfx.level(); at.push(t); } }
-      const stalled = (from, to) => { let x = 0; for (let i = 0; x < to; i++) { x += plan[i % plan.length]; if (x > from && x <= to && plan[i % plan.length] === 1200) return 1200; } return 0; }; // 停頓剛好夾在裡面：最多再等一個停頓
-      assert.ok(at[0] <= 2000 + stalled(0, at[0]), `${plan.slice(0, 3)}… 之前順 ${before} 格：${at[0]} 毫秒`); assert.ok(at[1] - at[0] <= 2000 + stalled(at[0], at[1]) && at[1] - at[0] >= 1800, `第二級 ${at}`);
-    }
-  },
-  '畫面增強：進圖後還沒順過 1 秒的（還在載圖）不走快的那條；切到別張圖也重新看': ({ gfx }) => {
-    // 每段一個新的：'圖'＝進圖（之後 3 秒不量）、正數＝頓幾毫秒（每格 50）、負數＝順幾毫秒
-    const after = plan => { const r = rig({ install: gfx.installGfx, io: { doc: null } }); for (const x of plan) { if (x === '圖') { r.Ground.init(r.gl, {}); r.frame(); } else for (let t = 0; t < Math.abs(x); t += x > 0 ? 50 : 16.7) r.frame(x > 0 ? 50 : 16.7); } return r.gfx.level(); };
-    assert.equal(after(['圖', 7900]), 1, '一直沒順過：照舊等兩個 5 秒窗'); assert.equal(after(['圖', 3000, -900, 3500]), 1, '只順 0.9 秒不算'); assert.equal(after(['圖', 3000, -600, 100, -600, 3500]), 1, '斷斷續續加起來不算');
-    assert.equal(after(['圖', -6000, 1600, '圖', -500, 6000]), 1, '換圖：重新看有沒有順過'); assert.equal(after(['圖', -6000, 1600, '圖', -2900, 800, -200]), 1, '前一張圖頓的不接著算'); assert.equal(after(['圖', -4000, 2100]), 2, '順過 1 秒再卡：2 秒就降');
-  },
-  '畫面增強：先收的要還——順 10 秒還一級，全部還完；只還一輪，之後再慢就照舊不回升，等級不會來回切': ({ gfx }) => {
-    const F = gfx.LEVEL.FULL, start = () => { const said = [], r = rig({ install: gfx.installGfx, io: { doc: null, onLevel: n => said.push(n) } }); r.frame(); const slow = (ms, each = 50) => { for (let t = 0; t < ms; t += each) r.frame(each); }, fine = ms => { for (let t = 0; t < ms; t += 16.7) r.frame(16.7); }; fine(5000); return { r, said, slow, fine }; };
-    { const { r, said, slow, fine } = start(); slow(4200); assert.equal(r.gfx.level(), 3, '一路頓：兩級都收'); assert.equal(r.gfx.degraded(), true); fine(4900); assert.equal(r.gfx.level(), 3, '還沒順滿 10 秒'); fine(11000); assert.equal(r.gfx.level(), 2); fine(11000); assert.equal(r.gfx.level(), F); assert.equal(r.gfx.degraded(), false); assert.deepEqual(said, [2, 3, 2, 1], '每次換級都通知（設定頁那行字）');
-      slow(5000); assert.equal(r.gfx.level(), F, '還過以後，快的那條不再用'); slow(7000); assert.equal(r.gfx.level(), 2, '兩個 5 秒窗照舊'); fine(120000); assert.equal(r.gfx.level(), 2, '照舊不回升'); }
-    { const { r, slow, fine } = start(); slow(3300, 1100); assert.equal(r.gfx.level(), 2, '掉到 1 fps 那條'); fine(12000); assert.equal(r.gfx.level(), F, '也要還'); slow(3300, 1100); assert.equal(r.gfx.level(), 2); fine(60000); assert.equal(r.gfx.level(), 2, '第二次就不還'); }
-    { const { r, slow, fine } = start(); slow(4200); fine(12000); assert.equal(r.gfx.level(), 2, '還了一級'); slow(11000); assert.equal(r.gfx.level(), 3); fine(60000); assert.equal(r.gfx.level(), 3, '還到一半又慢：不再還'); }
-    { const { r, slow, fine } = start(); for (let i = 0; i < 190; i++) r.frame(i % 10 === 9 ? 16.7 : 60); assert.equal(r.gfx.level(), 2, '兩個窗降的'); fine(60000); assert.equal(r.gfx.level(), 2, '不還'); }
-    { const { r, slow, fine } = start(); slow(2100); fine(5100); for (let t = 0, i = 0; t < 4800; i++) { const d = i % 5 ? 16.7 : 60; r.frame(d); t += d; } fine(5200); assert.equal(r.gfx.level(), 2, '中間有一個窗不順：重新數'); fine(6000); assert.equal(r.gfx.level(), F); }
-    { const { r, said, slow, fine } = start(); for (let i = 0; i < 30; i++) { slow(20000); fine(20000); } assert.ok(said.length <= 6, `20 分鐘一直忙閒交替，換了 ${said.length} 次`); }
-    { const { r, slow, fine } = start(); slow(4200); fine(23000); assert.equal(r.gfx.level(), F); r.settings.enabled = 'save'; r.frame(); r.settings.enabled = 'std'; r.frame(); fine(5000); slow(2100); assert.equal(r.gfx.level(), 2, '重新選標準：從頭來'); fine(12000); assert.equal(r.gfx.level(), F); }
-  },
-  '畫面增強：畫面看得見、但停很久一次（拉下控制中心這種，沒有事件）回來再頓一秒，不降': ({ gfx }) => {
-    for (const gap of [1200, 20000]) { const r = watched(gfx); for (let k = 0; k < 5; k++) { for (let i = 0; i < 700; i++) r.frame(16.7); r.frame(gap); for (let i = 0; i < 20; i++) r.frame(50); } for (let i = 0; i < 100; i++) r.frame(16.7); r.still(`停 ${gap} 毫秒`); }
-  },
-  '畫面增強：一次偶發的長格不降（這支降了不回升）；穩定 30 格、剛好 45 毫秒不降；中間有順的格照舊等兩個 5 秒窗': ({ gfx }) => {
-    const r = watched(gfx); for (let i = 0; i < 1500; i++) r.frame(i % 400 === 200 ? 5000 : 16.7); r.still('偶發 5 秒');
-    const s = watched(gfx); for (let i = 0; i < 1200; i++) s.frame(33.3); s.still('穩定 30 格');
-    const e = watched(gfx); for (let i = 0; i < 1200; i++) e.frame(45); e.still('45 毫秒不算慢');
-    const u = rig({ install: gfx.installGfx, io: { doc: null } }); u.frame(); let t = 0; for (let i = 0; u.gfx.level() === gfx.LEVEL.FULL && t < 60000; i++) { const ms = i % 10 === 9 ? 16.7 : 60; u.frame(ms); t += ms; } assert.ok(t > 9000 && t < 12000, `十格裡有一格順：兩個 5 秒窗 ${t}`);
-  },
-  '畫面增強：切到背景（事件）、關眼再開（hold）回來都不誤降，回來後 3 秒的卡頓也不算': ({ gfx }) => {
-    const page = new EventTarget(), r = watched(gfx, page); for (let i = 0; i < 100; i++) r.frame(16.7);
-    for (let k = 0; k < 6; k++) { page.dispatchEvent(new Event('visibilitychange')); r.frame(k % 2 ? 30000 : 2000); r.frame(900); r.frame(700); for (let i = 0; i < 400; i++) r.frame(16.7); }
-    r.still('切背景 6 次');
-    for (let k = 0; k < 6; k++) { r.advance(8000); r.gfx.hold(); r.frame(16.7); r.frame(900); r.frame(700); // 重新打開的那一刻呼叫 hold（odin-rbl-stage.mjs enter）
-      for (let i = 0; i < 400; i++) r.frame(16.7); }
-    r.still('關眼再開 6 次');
-    // 離開前正在卡：回來後重新累計，第一個長格不能接著算
-    r.frame(1000); r.frame(1000); page.dispatchEvent(new Event('visibilitychange')); r.frame(9000); for (let i = 0; i < 170; i++) r.frame(16.7); r.frame(1200); r.frame(16.7);
-    r.still('離開前的不接著算');
-    for (let i = 0; i < 200; i++) r.frame(16.7); for (let i = 0; i < 30; i++) r.frame(50); page.dispatchEvent(new Event('visibilitychange')); r.frame(9000); for (let i = 0; i < 170; i++) r.frame(16.7); for (let i = 0; i < 16; i++) r.frame(50); r.frame(16.7);
-    r.still('離開前頓 1.5 秒、回來又頓半秒：兩段不加在一起');
-    let t = 0; while (r.gfx.level() === gfx.LEVEL.FULL && t < 60000) { r.frame(1000); t += 1000; } assert.ok(t <= 4000, `切過背景之後照樣會降：${t}`);
-  },
-  '怪群上限：穩定慢格 999／1000／1001／3000 毫秒都 4 秒內降一級、再 4 秒到最省；從順變卡也一樣': ({ swarm }) => {
-    for (const ms of [999, 1000, 1001, 3000]) for (const before of [0, 150]) {
-      const r = mobs(swarm); for (let i = 0; i < before; i++) r.frame(16.7);
-      const fall = () => { const from = r.level(); let t = 0; while (r.level() === from && t < 60000) { r.frame(ms); t += ms; } return t; };
-      const a = fall(); assert.ok(a <= 4000, `每格 ${ms} 毫秒、之前順 ${before} 格：${a} 毫秒`); const b = fall(); assert.ok(b <= 4000, `第二級 ${b}`); assert.equal(r.level(), 2);
-    }
-  },
-  '怪群上限：切到背景（事件）、關眼再開（rest）回來都不誤降': ({ swarm }) => {
-    for (const away of ['event', 'rest']) for (const gap of [1500, 30000]) {
-      const r = mobs(swarm); for (let k = 0; k < 6; k++) { for (let i = 0; i < 100; i++) r.frame(16.7); if (away === 'event') r.page.dispatchEvent(new Event('visibilitychange')); else r.handle.rest(); r.frame(gap); }
-      for (let i = 0; i < 100; i++) r.frame(16.7); assert.equal(r.level(), 0, `${away} ${gap}`);
-    }
+  '技能光：畫質平衡器收到 0 就整段不做（不拍、不補、不換畫布），暫存留著、4 秒沒有特效才放；淡的時候照幾成加；回到 1 和原來一樣、不重配': ({ gfx }) => {
+    let k = 1; const s = stage(gfx, { amount: name => (name === 'glow' ? k : 1) }), Fx = kind([]), made = []; for (let i = 1; i <= 5; i++) s.fx.add(new Fx(i));
+    const gain = () => { let v = null; s.gl.uniform2f = (at, ...x) => { v = x; }; s.r.mods()[0].render(s.gl, 'IN', null); s.gl.uniform2f = () => {}; return v; }, binds = list => list.filter(x => 'bind' in x).length; // 合成那一趟最後一個 uniform2f＝(照亮, 泛光)
+    s.ready(); const full = s.lit(), at1 = gain(); assert.deepEqual(at1, [gfx.GFX.spill, gfx.GFX.glow]); s.gl.deleteTexture = t => made.push(t);
+    k = 0.5; s.once(); s.once(); assert.deepEqual(gain(), at1.map(v => v / 2)); assert.equal(made.length, 0);
+    k = 0; const none = [s.once(), s.once()]; for (const f of none) { assert.deepEqual([binds(f.log), f.log.filter(x => x.draw).length], [0, 5], '特效照畫一次，其他都沒有'); } assert.equal(s.r.mods()[0].isActive(), false); assert.equal(made.length, 0, '暫存留著'); const mk = s.gl.createTexture; let fresh = 0; s.gl.createTexture = (...a) => { fresh++; return mk(...a); };
+    k = 1; s.ready(); assert.deepEqual([binds(s.lit()), gain(), fresh], [binds(full), at1, 0], '回來不重配'); k = 0; s.r.advance(gfx.GFX.holdMs + 1); s.r.mods()[0].isActive(); assert.equal(made.length, 6, '特效沒了：放掉');
   },
 };
 // 一個舊環境、一個新環境；lose()＝舊的被收走、當場換成新的
@@ -265,7 +201,3 @@ CHECKS['換新繪圖環境：字樣重載時讀檔器丟錯，環境照樣換好
   LEAF['Client.js'].getFiles = () => { throw new Error('讀檔器還沒好'); }; const said = [], error = console.error; console.error = (...a) => { said.push(a.join(' ')); };
   try { const c = contexts(context); c.lose(); assert.deepEqual(c.told, ['lost', 'renewed']); assert.match(said.join('\n'), /讀檔器還沒好/, '有留下紀錄'); c.gl.drawArrays(1); assert.deepEqual(c.log.at(-1), ['新', 'drawArrays', 1]); } finally { console.error = error; LEAF['Client.js'].getFiles = getFiles; }
 };
-function mobs({ installMobSwarm }) {
-  let t = 1e6; const page = new EventTarget(), Damage = { TYPE: {}, add() {}, render() {} }, handle = installMobSwarm({ Damage, EffectManager: { add() {} }, Entity: { TYPE_MOB: 5 }, now: () => t, enabled: () => true, doc: page });
-  Damage.render(); return { page, handle, frame: ms => { t += ms; Damage.render(); }, level: () => handle.state().level };
-}
