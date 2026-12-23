@@ -544,13 +544,13 @@ export function installStrike(env) {
   let ahead, main = false; const beatNow = () => (S?.mode === 'run' || wounded > 2 || !heart.busy() ? null : heart.at(now(), middle)), keep = () => { if (!main) return; ahead = beatNow(); masked = null; if (ahead) guard(room); };
   let edge = null; const EDGE = { unit: 4 }; // 負片輪廓線的小圖 { tex, fb, w, h }；單元 4 每幀都有人重綁（odin-gfx.mjs bindLight），借用完解綁就好
   function dropEdge() { if (edge) { gl.deleteTexture(edge.tex); gl.deleteFramebuffer(edge.fb); edge = EDGE.tex = null; } }
-  function edges(scene) { // 每點讀畫面 12 次的那一步只在這裡做。會動的畫面每格一次；定格的畫面整刀兩次（留住那一幀、大字寫進去）。一個版面像素至少算 1.5 點，再粗就看得出差別：手機 3 倍的畫面減半＝四分之一的點，電腦 1 倍的照原樣
-    const b = box(), k = Math.min(1, Math.max(0.5, 1.5 * b.w / gl.drawingBufferWidth)), w = Math.ceil(gl.drawingBufferWidth * k), h = Math.ceil(gl.drawingBufferHeight * k); if (edge && (edge.w !== w || edge.h !== h)) dropEdge();
+  function edges(scene, at = [0, 0], zoom = 1, most = 1.5) { // 每點讀畫面 12 次的那一步只在這裡做。會動的畫面每格一次；定格的畫面整刀兩次（留住那一幀、大字寫進去）。一個版面像素至少算 1.5 點，再粗就看得出差別：手機 3 倍的畫面減半＝四分之一的點。電腦 1 倍的：定格會慢慢推近，算 1.5 倍細；心跳照推近後的位置算（at、zoom），一點對一點就夠
+    const b = box(), k = Math.min(most, Math.max(0.5, 1.5 * b.w / gl.drawingBufferWidth)), w = Math.ceil(gl.drawingBufferWidth * k), h = Math.ceil(gl.drawingBufferHeight * k); if (edge && (edge.w !== w || edge.h !== h)) dropEdge();
     if (!edge) { edge = { tex: gl.createTexture(), fb: gl.createFramebuffer(), w, h }; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, edge.tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R8, w, h); setTex(gl.LINEAR); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, edge.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, edge.tex, 0); }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, edge.fb); gl.viewport(0, 0, w, h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); shade(prog.edge, { uRes: [b.w, b.h], uScene: { unit: 0, tex: scene } }); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight); EDGE.tex = edge.tex;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, edge.fb); gl.viewport(0, 0, w, h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); shade(prog.edge, { uRes: [b.w, b.h], uScene: { unit: 0, tex: scene }, uC: at, uZoom: zoom }); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight); EDGE.tex = edge.tex;
   }
   function pulse(c, scene) { // 畫一格負片：圈外不動
-    edges(scene); const b = box(), g = middle(); shade(prog.pulse, { uRes: [b.w, b.h], uScene: { unit: 0, tex: scene }, uEdge: EDGE, uHero: { unit: 1, tex: masked ? mask.tex : null }, uBox: masked?.box ?? [0, 0, 0, 0], uSpan: masked?.span ?? [1, 1], uC: [g.x, g.y], uR: c.r, uAll: c.full ? 1 : 0, uK: c.k, uZoom: c.zoom, uSeed: c.seed % 97, uUnit: g.short / 430, uGlow: 0.20 * c.glow });
+    const b = box(), g = middle(); edges(scene, [g.x, g.y], c.zoom, 1); shade(prog.pulse, { uRes: [b.w, b.h], uScene: { unit: 0, tex: scene }, uEdge: EDGE, uHero: { unit: 1, tex: masked ? mask.tex : null }, uBox: masked?.box ?? [0, 0, 0, 0], uSpan: masked?.span ?? [1, 1], uC: [g.x, g.y], uR: c.r, uAll: c.full ? 1 : 0, uK: c.k, uZoom: c.zoom, uSeed: c.seed % 97, uUnit: g.short / 430, uGlow: 0.20 * c.glow });
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   // 沒有任何後製在跑（玻璃、增強都關）時沒有緩衝可借：自己一張縮小的，跳完就刪

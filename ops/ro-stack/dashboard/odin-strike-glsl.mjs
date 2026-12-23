@@ -42,11 +42,11 @@ vec3 nebAt(vec2 u) { u = abs(u); u = 1.0 - abs(1.0 - mod(u, 2.0)); return textur
 vec3 key(vec3 c) { c *= uTint; float m = dot(c, vec3(0.3333)); return c * clamp(0.80 + m, 0.8, 1.6) * clamp((m - 0.05) * 3.0, 0.06, 1.0); }
 vec3 sky(vec2 u) { return key(nebAt(u)); }`;
 
-// 負片輪廓線的差值，畫進一半解析度的小圖（一個像素一位元組；×2＋0.5，超過門檻的一樣是滿的）
+// 負片輪廓線的差值，畫進一半解析度的小圖（一個像素一位元組；×2＋0.5，超過門檻的一樣是滿的）。心跳那一拍會推近（uC、uZoom 同 PULSE_FS）：照推近後的位置算，電腦 1 倍的畫面才一點對一點，細線不會變淡
 export const EDGE_FS = `#version 300 es
-precision highp float; uniform vec2 uRes;${HASH}${SCENE}
+precision highp float; uniform vec2 uRes, uC; uniform float uZoom;${HASH}${SCENE}
 in vec2 vP; out vec4 o;
-void main() { float i = 0.0, q = 0.0; for (int k = 0; k < 4; k++) { float a = float(k) * 1.5708 + 0.5; vec2 c = vec2(cos(a), sin(a)); i += gray(vP + c * 0.7); q += gray(vP + c * 2.1) + gray(vP + vec2(c.x - c.y, c.x + c.y) * 1.485); } o = vec4((i * 0.25 - q * 0.125) * 2.0 + 0.5); }`;
+void main() { vec2 p = uC + (vP - uC) / uZoom; float i = 0.0, q = 0.0; for (int k = 0; k < 4; k++) { float a = float(k) * 1.5708 + 0.5; vec2 c = vec2(cos(a), sin(a)); i += gray(p + c * 0.7); q += gray(p + c * 2.1) + gray(p + vec2(c.x - c.y, c.x + c.y) * 1.485); } o = vec4((i * 0.25 - q * 0.125) * 2.0 + 0.5); }`;
 export const STILL_FS = `${LINE}${HASH}${SCENE}
 in vec2 vP; out vec4 o; uniform float uNeg, uZoom, uInv; uniform vec2 uShift; // uInv > 0＝黑白反轉（數值＝反轉前的明度倍率）
 void main() { vec2 c = 0.5 * uRes; o = vec4(look(c + (vP - uShift - c) / uZoom, uNeg), 1.0); if (uInv > 0.0) o.rgb = vec3(1.0 - dot(o.rgb, LUM) * uInv); }`;
@@ -263,6 +263,6 @@ void main() {
     vec2 w = d / max(r, 1.0); float e = n1(w * 2.1 + uSeed) * 0.55 + n1(w * 4.7 + uSeed * 1.7) * 0.30 + n1(w * 9.0 + uSeed * 2.3) * 0.15 - 0.5, edge = uR * (1.0 + 0.30 * e), soft = uUnit * 7.0 + uR * 0.03, haze = n1(vP / (uUnit * 13.0) + uSeed) * 0.6 + n1(vP / (uUnit * 5.0) - uSeed) * 0.4 - 0.5;
     m *= smoothstep(soft, -soft, r - edge + haze * soft * 1.6); rim = exp(-pow((r - edge) / (uUnit * 1.2), 2.0)) * (0.45 + 0.55 * n1(w * 6.0 - uSeed)) * smoothstep(0.0, uUnit * 40.0, uR) * uK; if (m < 0.004 && rim < 0.01 && glow < 0.004) discard; }
   vec2 p = uC + d / uZoom, h = vec2(2.6, 0.0) * uUnit; float mine = own(p), near = max(mine, max(max(own(p + h), own(p - h)), max(own(p + h.yx), own(p - h.yx)))); vec3 c = raw(p), n = dot(c, LUM) * NEG_TONE;
-  if (m > 0.0 && mine < 0.996 && near < 0.99) n += lineOf(p) * (1.0 - near) * vec3(0.165, 0.188, 0.235);
+  if (m > 0.0 && mine < 0.996 && near < 0.99) n += lineOf(vP) * (1.0 - near) * vec3(0.165, 0.188, 0.235);
   o = vec4(min(mix(c, n, m * (1.0 - mine)) + rim * (1.0 - mine) * vec3(0.42, 0.46, 0.60) + glow * vec3(0.80, 0.84, 1.0), 1.0), 1.0);
   vec4 cloud = layer(p, 0.5) * m * (1.0 - mine) * (1.0 - layer(p, 0.0).g); o.rgb = o.rgb * (1.0 - cloud.a) + cloud.rgb; }`; // 負片之後再疊一次星雲：透過雲看到的草地還是負片；前面的怪照樣擋住
