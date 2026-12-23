@@ -51,7 +51,7 @@ out.done = true;
 const LOGIN = '<!doctype html><meta charset="utf-8"><body style="margin:0"><div id="auth" class="login-background-lofi-01" style="position:fixed;inset:0"></div><script src="/login-ambient.js"></script>';
 
 // 換 WebGL 環境（#911 odin-rbl-context.mjs）：舞台 boot 完（shellEndBoot）才載地圖；環境被收、換新環境、地圖重進（Ground.init 同一個 gl）。
-// 要：熱路徑 gl 上不留我們的一層（hasOwn texImage2D＝false）；換環境後地面圖集上傳到「新」環境、內容和換之前相同、畫布照樣歸 0。
+// 要：熱路徑 gl 上不留我們的一層（texImage2D 就是原生的那支；boot 收尾是換成原生、不是刪掉，odin-rbl-context.mjs endBoot）；換環境後地面圖集上傳到「新」環境、內容和換之前相同、畫布照樣歸 0。
 // 記錄掛在原型上（殼在 shellGl 時抓原型的方法），不在 gl 上裝東西，免得測試自己改變殼的行為。
 const RENEW = `<!doctype html><meta charset="utf-8"><body><script type="module">
 const out = window.__out = { done: false };
@@ -77,7 +77,7 @@ try {
     await new Promise((resolve, reject) => { const t0 = performance.now(); const wait = () => recs.length > n ? resolve() : performance.now() - t0 > 20000 ? reject(new Error('圖集沒上傳')) : setTimeout(wait, 20); wait(); });
     await new Promise(resolve => setTimeout(resolve, 50));
     const r = recs[recs.length - 1];
-    return { hash: hash(r), lost: r.ctx.isContextLost(), freed: r.canvas.width === 0, own: Object.hasOwn(gl, 'texImage2D') };
+    return { hash: hash(r), lost: r.ctx.isContextLost(), freed: r.canvas.width === 0, own: gl.texImage2D !== P.texImage2D };
   };
   out.first = await load();
   gl.getExtension('WEBGL_lose_context').loseContext(); out.renewed = await done;

@@ -109,7 +109,7 @@ try {
     return rows; };
   out.rows = runRows();
   if (renewOn) {
-    out.hot = Object.getOwnPropertyNames(gl).filter(n => typeof gl[n] === 'function' && !/^(create|delete|shaderSource|compileShader|attachShader|bindAttribLocation|transformFeedbackVaryings|linkProgram|getUniformLocation)/.test(n)); // boot 後熱路徑不經過殼或我們的包裝
+    out.hot = Object.getOwnPropertyNames(gl).filter(n => typeof gl[n] === 'function' && gl[n] !== WebGL2RenderingContext.prototype[n] && !/^(create|delete|shaderSource|compileShader|attachShader|bindAttribLocation|transformFeedbackVaryings|linkProgram|getUniformLocation)/.test(n)); // boot 後熱路徑不經過殼或我們的包裝
     gl.getExtension('WEBGL_lose_context').loseContext(); out.renewed = await isRenewed;
     while (gl.getError() !== gl.NO_ERROR) { /* renew 之前的 */ }
     uploadAll();

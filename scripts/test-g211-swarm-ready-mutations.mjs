@@ -11,7 +11,7 @@ const COUNT = find('技能光：換畫布'), SAME = find('技能光：補畫的�
   LEFT = find('技能光：用完不在'), CAPS = find('開關'), BALANCED = find('技能光：畫質平衡器'), IDLE = find('技能光：沒有會發光'), WIPE = find('技能光：小圖整張'), RENEW = find('換新繪圖環境：每個呼叫'), SKIN = find('換新繪圖環境：爆擊底圖'), GUARD = find('換新繪圖環境：字樣重載時'), DEAD = find('技能光：最後畫的那個特效');
 
 // [改壞什麼, 檔, 原文, 換成, 必須紅的檢查]
-const AGAIN = find('同一個參數');
+const AGAIN = find('同一個參數'), ENDED = find('開機收尾');
 const MUTANTS = [
   // 技能光
   ['每畫一個特效就補一筆（以前的寫法）', GFX, 'calls.push([f, this, args, this.initialAlpha]); nested = true;\n    try { return f.apply(this, args); } finally { nested = false; }', 'const out = f.apply(this, args); if (targets && glState.fb !== targets.before.fb) { const was = glState.fb; gl.bindFramebuffer(gl.FRAMEBUFFER, targets.before.fb); gl.bindFramebuffer(gl.FRAMEBUFFER, was); } calls.push([f, this, args]); return out;', COUNT],
@@ -41,7 +41,10 @@ const MUTANTS = [
   ['還沒放完就先看要還原哪個', GFX, 'redraw(drawn, T.before);\n    } finally { for (const [f, self, args] of late.splice(0)) f.apply(self, args); }\n    const buffer = glState.buffer;', 'redraw(drawn, T.before); after.was = glState.buffer;\n    } finally { for (const [f, self, args] of late.splice(0)) f.apply(self, args); }\n    const buffer = after.was;', DEAD],
   ['一律解除綁定', GFX, 'gl.bindBuffer(gl.ARRAY_BUFFER, buffer);', 'gl.bindBuffer(gl.ARRAY_BUFFER, null);', DEAD],
   // 換新繪圖環境
-  // 同值不重送（g211-fps-main）
+  // 開機收尾不刪屬性、同值不重送（g211-fps-main）
+  ['收尾用刪的', CTX, 'Object.defineProperty(first, name, native(name));', 'delete first[name];', ENDED],
+  ['換新環境認不得原生的方法', CTX, 'now.value === real.value', 'false', ENDED],
+  ['換新環境認不得原生的取值', CTX, 'now.get === real.get', 'false', ENDED],
   ['一樣的值照送', CTX, 'if (k[0] === a && (n < 2', 'if (n < 0 && (n < 2', AGAIN],
   ['第二個數沒比', CTX, '(n < 2 || k[1] === b) && ', '', AGAIN],
   ['陣列最後一個數沒比', CTX, 'for (let i = 0; i < n; i++) if (k[i] !== v[i])', 'for (let i = 0; i < n - 1; i++) if (k[i] !== v[i])', AGAIN],
@@ -57,9 +60,9 @@ const MUTANTS = [
   ['版本沒還原', CTX, '    PacketVer.value = version;\n', '', SKIN],
   ['讀檔沒還原', CTX, '  } finally {\n    Client.getFiles = getFiles;\n', '  } finally {\n', SKIN],
   ['設定沒還原', CTX, '    Configs.set(key, was);\n    PacketVer.value = version;', '    Configs.set(key, !was);\n    PacketVer.value = version;', SKIN],
-  ['gl 上留著的原生方法沒換掉（以前的寫法，全黑）', CTX, 'if (!now || (now.value && now.value === proto[name])) Object.defineProperty(first, name, d);', 'if (!now) Object.defineProperty(first, name, d);', RENEW],
-  ['拆掉的沒裝回', CTX, 'if (!now || (now.value && now.value === proto[name])) Object.defineProperty(first, name, d);', 'if (now?.value && now.value === proto[name]) Object.defineProperty(first, name, d);', RENEW],
-  ['連別人包的那層也蓋掉', CTX, 'if (!now || (now.value && now.value === proto[name])) Object.defineProperty(first, name, d);', 'Object.defineProperty(first, name, d);', RENEW],
+  ['gl 上留著的原生方法沒換掉（以前的寫法，全黑）', CTX, 'if (!now || (d.get ? now.get === real.get : now.value === real.value)) Object.defineProperty(first, name, d);', 'if (!now) Object.defineProperty(first, name, d);', RENEW],
+  ['被人刪掉的沒裝回', CTX, 'if (!now || (d.get ? now.get === real.get : now.value === real.value)) Object.defineProperty(first, name, d);', 'if (now && (d.get ? now.get === real.get : now.value === real.value)) Object.defineProperty(first, name, d);', ENDED],
+  ['連別人包的那層也蓋掉', CTX, 'if (!now || (d.get ? now.get === real.get : now.value === real.value)) Object.defineProperty(first, name, d);', 'Object.defineProperty(first, name, d);', RENEW],
   // 開關
   ['每次都問顯示卡', GFX, "wrapGl('isEnabled', c => (c in s.on ? s.on[c] : low.isEnabled(c)));", "wrapGl('isEnabled', c => low.isEnabled(c));", CAPS],
   ['打開沒記', GFX, "wrapGl('enable', c => { if (c in s.on) s.on[c] = true; low.enable(c); });", "wrapGl('enable', c => { low.enable(c); });", CAPS],

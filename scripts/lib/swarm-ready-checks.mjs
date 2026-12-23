@@ -204,6 +204,12 @@ CHECKS['換新繪圖環境：每個呼叫都到新環境（含有人留在 gl �
   gl.drawArrays(2); gl.drawElements(3); gl.uniform1f(4); gl.useProgram(5);
   assert.deepEqual(log, [['新', 'drawArrays', 2], ['新', 'drawElements', 3], ['新', 'uniform1f', 4], ['新', 'useProgram', 5]]); assert.equal(counted, 1, '包的那一層還在'); assert.equal(gl.canvas, '新');
 };
+CHECKS['開機收尾：殼換成原生方法，不是刪掉（一個物件刪過幾百個屬性，WebKit 之後每次讀它都走慢路）；環境被收之後照樣轉到新的'] = ({ context }) => {
+  let boot = null; const { gl, log, lose } = contexts(context, g => { boot = Object.getOwnPropertyNames(g).sort(); }), proto = Object.getPrototypeOf(gl), own = k => Object.getOwnPropertyDescriptor(gl, k);
+  assert.ok(boot.includes('drawElements') && boot.includes('canvas')); assert.deepEqual(boot.filter(k => !own(k)), [], '開機時裝在 gl 身上的一個都沒少');
+  assert.equal(gl.drawElements, proto.drawElements, '熱路徑是原生方法'); assert.equal(own('canvas').get, Object.getOwnPropertyDescriptor(proto, 'canvas').get); assert.equal(gl.canvas, '舊');
+  delete gl.viewport; lose(); assert.notEqual(gl.drawElements, proto.drawElements); gl.drawElements(1); gl.viewport(2); assert.deepEqual(log, [['新', 'drawElements', 1], ['新', 'viewport', 2]], '有人把 gl 身上的刪掉（露出原型的）也裝回'); assert.equal(gl.canvas, '新');
+};
 CHECKS['同一個參數送一樣的值就不送（g211-fps-main）：變了才送、一個參數只有一個位置、換新環境全部重送'] = ({ context }) => {
   const { gl, log, lose } = contexts(context, g => context.sameUniforms(g)), a = {}, b = {}, c = {}, d = {}, v = Float32Array.of(1, 2, 3), m = new Float32Array(16).fill(0.1);
   const sent = run => { log.length = 0; run(); return log.map(([where, name]) => `${where} ${name}`); };
