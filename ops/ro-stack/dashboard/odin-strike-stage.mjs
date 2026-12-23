@@ -12,8 +12,8 @@ export function projectAt([x, y, z], w, h, mv, pr) {
   const p = [x + 0.5, -z, y + 0.5], v = [0, 1, 2].map(i => mv[i] * p[0] + mv[4 + i] * p[1] + mv[8 + i] * p[2] + mv[12 + i]), W = pr[3] * v[0] + pr[7] * v[1] + pr[11] * v[2] + pr[15];
   return { x: ((pr[0] * v[0] + pr[4] * v[1] + pr[8] * v[2] + pr[12]) / W * 0.5 + 0.5) * w, y: (0.5 - (pr[1] * v[0] + pr[5] * v[1] + pr[9] * v[2] + pr[13]) / W * 0.5) * h, cell: Math.abs(pr[5] / W) * 0.5 * h, front: W > 0 };
 }
-// options：hud() 要一起被切的介面根元件；nebulae、words、digits 素材（odin-strike-nebulae.mjs STRIKE_ART）；onCast({ tempo, word }) 放手出招＝送指令（word 有沒有演招式名稱）；onNumber(q) 每跳一個數字；
-// onPlay() 數字排好了；onEnd() 這一刀收掉了（演完、取消、換圖、出錯）；onHeard(text) 劈下去的那一刀每一聲有沒有響、為什麼沒響（odin-strike-sound.mjs end）；onReady(on) 霧要出現了／收掉了；hidden() 該收起來；duck(k) 音樂壓低 0～1；prey(entity) 這隻算不算可打（別人正在打的＝false；王由這裡排除）；quality()；reduced()；audioContext() 頁面已解鎖的 AudioContext；onHit 只給試玩頁（正式版的結果用推的）
+// options：hud() 要一起被切的介面根元件；nebulae、words、digits、grades、notes 素材（odin-strike-nebulae.mjs STRIKE_ART）；onCast({ tempo, word }) 放手出招＝送指令（word 有沒有演招式名稱）；onNumber(q) 每跳一個數字；
+// onPlay() 數字排好了；onEnd() 這一刀收掉了（演完、取消、換圖、出錯）；onTap({ grade, dt, gesture, kind, pace, set, look }) 每一下判定成哪一級、差幾毫秒、那一組的玩法、樣式、速度與外觀；onHeard(text) 劈下去的那一刀每一聲有沒有響、為什麼沒響（odin-strike-sound.mjs end）；onReady(on) 霧要出現了／收掉了；hidden() 該收起來；duck(k) 音樂壓低 0～1；prey(entity) 這隻算不算可打（別人正在打的＝false；王由這裡排除）；quality()；reduced()；audioContext() 頁面已解鎖的 AudioContext；onHit 只給試玩頁（正式版的結果用推的）
 export function installStageStrike(L, options) {
   const { Renderer, MapRenderer, EntityManager, Entity, SpriteRenderer, Camera, PostProcess, Damage, GraphicsSettings, DB, SoundManager, AudioPreferences, Session, lazyPost, reel, flying } = L;
   const gl = Renderer.gl, twMobs = twMobIds(L.npc);
@@ -29,7 +29,7 @@ export function installStageStrike(L, options) {
     const f = (e._weapon ? DB.getWeaponHitSound(e._weapon) : null) || DB.getJobHitSound(e._job); return Array.isArray(f) ? f[0] : f;
   };
   const audio = strikeSound({ context: options.audioContext, hitFile, volume: () => (AudioPreferences.Sound.play ? SoundManager.volume : 0), load: async file => WAV + file.split('/').map(encodeURIComponent).join('/') });
-  const sound = (name, span) => { options.onSound?.(name, span); void audio.play(name, span); };
+  const sound = (name, span, ahead) => { options.onSound?.(name, span, ahead); void audio.play(name, span, ahead); };
   // 角色圖用原廠自己的畫法（同 EntityManager.js:447-462 的呼叫順序）。FLAT：借原廠的霧把整張圖塗成一個顏色，透明度不變
   const FLAT = { hero: { use: true, exist: true, near: -2, far: -1, color: [1, 0, 0] }, front: { use: true, exist: true, near: -2, far: -1, color: [0, 1, 0] } };
   function flat(g, fog, paint) { SpriteRenderer.bind3DContext(g, Camera.modelView, Camera.projection, fog); SpriteRenderer.beginBatch(g); try { paint(); } finally { SpriteRenderer.endBatch(); SpriteRenderer.unbind(g); } }
@@ -43,17 +43,18 @@ export function installStageStrike(L, options) {
   const seen = (p, b) => p.front && p.x > 0 && p.x < b.w && p.y > 0 && p.y < b.h;
   const strike = installStrike({
     gl, PostProcess, size, sound, preload: only => audio.preload(only), unload: () => audio.unload(), spare: () => lazyPost.used(), hud: () => options.hud?.() ?? [], mount: options.mount,
-    assets: { nebulae: options.nebulae, words: options.words, digits: options.digits }, tempo: options.tempo, tilt: options.tilt, ground: L.Altitude ? (x, y) => L.Altitude.getCellHeight(x, y) : null, quality: options.quality ?? (() => 'std'), rested: L.rested, reduced: options.reduced, now: options.now,
+    assets: { nebulae: options.nebulae, words: options.words, digits: options.digits, grades: options.grades, notes: options.notes }, tempo: options.tempo, style: options.style, shown: options.shown, tilt: options.tilt, ground: L.Altitude ? (x, y) => L.Altitude.getCellHeight(x, y) : null, quality: options.quality ?? (() => 'std'), rested: L.rested, reduced: options.reduced, now: options.now,
     onHit: options.onHit, onCast: options.onCast, onNumber(q, k) { if (!q.miss) void audio.hit(q.crit, k); options.onNumber?.(q, k, hitFile()); },
     onTouch() { reel.stop(); }, onEnd() { reel.go(); const heard = audio.end(); if (heard) options.onHeard?.(heard); options.onEnd?.(); }, // 鏡頭：手指按下就慢慢停、整招演完才慢慢走（odin-strike-camera.mjs）：斷痕、數字、總傷害都貼在畫面上，途中鏡頭一動就對不上
     ready(on) { reel.ready(on); options.onReady?.(on); }, side: () => reel.away() || flying(), hidden: options.hidden, onPlay: options.onPlay, asleep: options.asleep, duck: options.duck,
+    onTap: options.onTap,
     glow: () => globalThis.roOdinEyeGlow, vibrate: pattern => globalThis.navigator?.vibrate?.(pattern),
     postSize: () => { const k = GraphicsSettings.performanceMode ? 0.75 : 1; return [Math.floor(gl.canvas.width * k), Math.floor(gl.canvas.height * k)]; },
     hero() { const e = Session.Entity; if (!e?.position) return null; const p = at(e.position); return p.front ? { x: p.x, y: p.y, h: p.cell * 2.9 } : null; },
     heroHide(on) { const c = Session.Entity?.effectColor; if (!c) return; if (on) { alpha = c[3]; c[3] = 0; } else if (alpha !== null) { c[3] = alpha; alpha = null; } },
-    // part：沒給＝主角和他身上的星雲（定格時的那一張）；'mask' 負片的遮罩：主角塗成紅、擋在他前面的塗成綠（邊緣照原圖的柔邊）；'cloud' 只有星雲
+    // part：沒給＝主角和他身上的星雲（定格時的那一張）；'mask' 負片的遮罩：主角塗成紅、擋在他前面的塗成綠（邊緣照原圖的柔邊）；'hero' 只有塗成紅的主角（四種手勢：路從他腳下過，沒有負片）；'cloud' 只有星雲
     heroDraw(g, part) {
-      const e = Session.Entity; if (!e) return; if (part === 'mask') { flat(g, FLAT.hero, () => e.effectColor[3] && paint(e)); flat(g, FLAT.front, () => EntityManager.forEach(q => { if (q !== e && !q.culled && q.objecttype !== Entity.TYPE_EFFECT && q.effectColor[3] && q.depth < e.depth - 0.05 && Math.abs(q.position[0] - e.position[0]) < 9 && Math.abs(q.position[1] - e.position[1]) < 9) paint(q); })); return; }
+      const e = Session.Entity; if (!e) return; if (part === 'mask' || part === 'hero') { flat(g, FLAT.hero, () => e.effectColor[3] && paint(e)); if (part === 'mask') flat(g, FLAT.front, () => EntityManager.forEach(q => { if (q !== e && !q.culled && q.objecttype !== Entity.TYPE_EFFECT && q.effectColor[3] && q.depth < e.depth - 0.05 && Math.abs(q.position[0] - e.position[0]) < 9 && Math.abs(q.position[1] - e.position[1]) < 9) paint(q); })); return; }
       around('under', e); if (part !== 'cloud') { const own = strike.aura.treads() && noShadow(e); try { flat(g, MapRenderer.fog, () => e.render(Camera.modelView, Camera.projection)); } finally { if (own) shadowBack(e, own); } } around('over', e);
     },
     mobs() {
@@ -76,6 +77,7 @@ export function installStageStrike(L, options) {
     },
     danger() { const e = Session.Entity; if (!e) return true; const { hp, hp_max: max } = e.life ?? {}; return e.action === e.ACTION?.DIE || (max > 0 && hp >= 0 && hp / max < 0.3); }, // 定格時角色血量剩不到三成、倒下、不在了：提早合上
   });
+  reel.closes(strike.steady); // 圈正在縮的時候導演不換鏡（odin-hunt-director.mjs steady）
   // 身上的星雲（只有自己）：腳下那片畫在原廠光環之前——滿級光環是相加混色，疊在星雲上面兩個都看得到（MapRenderer.js:380 cull → :390 光環 → :393 角色）；繞身畫在角色之後。沒有神力時每格只多兩次空判斷
   // 它自己出錯不能連累畫面與斬擊：接住、把狀態還回去，連錯三次就不再畫
   let sick = 0; const { cull, render } = EntityManager; // oxlint-disable-line typescript/unbound-method -- 存著原本的，用 .call(this) 呼叫

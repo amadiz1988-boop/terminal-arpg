@@ -3,7 +3,7 @@
 // 只有上一頁在可見中沒有正常離開才會送來，odin-hunt-diary.mjs），不連線、不對外發送。
 //   node scripts/player-crash-report.mjs --new --state <檔> [--dir <runtime>/dashboard]：只列上次之後新增的真人疑似當機，同類（裝置＋模式＋地圖）一行附次數；沒有就不輸出、exit 0。
 //   node scripts/player-crash-report.mjs --days N [--dir ...]：最近 N 天的真人疑似當機，同樣分組（滾動檔只保留約一天，見 production-telemetry.mjs hotWindowMs）。
-//   node scripts/player-crash-report.mjs --strike --days N [--dir ...]：諸神黃昏斷界每一刀的聲音有沒有響（R42；真機日記的 strike 那幾筆，玩家下次開頁才送來；測試帳號也列、標出來）。
+//   node scripts/player-crash-report.mjs --strike --days N [--dir ...]：諸神黃昏斷界每一刀的聲音有沒有響、抓節奏每一下早或晚幾毫秒，最後一段是各速度的平均（R42；真機日記的 strike 那幾筆，玩家下次開頁才送來；測試帳號也列、標出來）。
 //   node scripts/player-crash-report.mjs --level --days N [--dir ...]：畫質平衡器每次升降（使用者 12/23：待機也收到最低）：哪級到哪級、原因、當時一秒平均幾毫秒、是否還在載圖、怪數、全螢幕、抬頭；玩家下次開頁才送來，測試帳號也列、標出來。
 //   node scripts/player-crash-report.mjs --fxprobe --days N [--dir ...]：手機一鍵實測（?fxprobe=1）的結果：快測、細測、耐熱。
 //   node scripts/player-crash-report.mjs --pace --days N [--dir ...]：平常每格隔多久（同一種情況一段一筆：60／30／20 格與更慢各幾成、主程式毫秒、最慢那格在做什麼）。
@@ -62,6 +62,12 @@ export function report(crashes, restarts) {
     g.why.size ? [...g.why].map(([n, w]) => `${n}：${w}`).join('；') : '原因不明（沒有資源上升、context lost、幀率急降或錯誤的紀錄）'}${
     g.restart.length ? `｜同時段伺服器重啟／部署：${[...new Set(g.restart)].join('、')}` : ''}`);
 }
+// 抓節奏：真人每一下差幾毫秒（日記 tap 欄）→ 各玩法、樣式、速度的次數、命中幾成、平均與中位數（只算 ±250 毫秒以內：亂按的不拉歪）。調 odin-strike-ready.mjs RHYTHM.lag 用
+export function tapReport(texts) {
+  const groups = new Map(); for (const text of texts) { const [style, list = ''] = String(text ?? '').split(':'), [gesture, kind, pace] = style.split('-'); if (!gesture) continue; for (const [, grade, ms] of list.matchAll(/(perfect|great|good|miss)(-?\d+)?/g)) for (const key of ['全部', `玩法 ${gesture}`, ...(gesture === 'ring' ? [`速度 ${pace}`, `樣式 ${kind}`] : [])]) { const g = groups.get(key) ?? { n: 0, hit: 0, dt: [] }; g.n++; if (grade !== 'miss') g.hit++; if (ms !== undefined && Math.abs(ms) <= 250) g.dt.push(Number(ms)); groups.set(key, g); } }
+  return [...groups].sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, { n, hit, dt }]) => { dt.sort((a, b) => a - b); return `抓節奏 ${key}：${n} 下、命中 ${Math.round(hit / n * 100)}%${dt.length ? `、平均 ${Math.round(dt.reduce((s, v) => s + v, 0) / dt.length)}、中位 ${dt[dt.length >> 1]} 毫秒（負＝早）` : ''}`; });
+}
+
 export function main(argv, { print = console.log, now = Date.now() } = {}) {
   const arg = name => { const i = argv.indexOf(name); return i < 0 ? undefined : argv[i + 1]; };
   const dir = resolve(arg('--dir') ?? join(process.env.RO_RUNTIME_ROOT ?? join(fileURLToPath(new URL('..', import.meta.url)), '.local', 'ro-stack'), 'dashboard'));
@@ -77,8 +83,11 @@ export function main(argv, { print = console.log, now = Date.now() } = {}) {
   }
   const days = Number(arg('--days'));
   if (!(days > 0)) throw new Error('用法：--new --state <檔>、--days N、--strike --days N、--level --days N、--pace --days N 或 --fxprobe --days N');
-  const each = (kind, say) => { for (const l of readCrashes(dir, diary)) for (const r of l.rows) if (r.kind === kind && (r.t ?? timeOf(l)) >= now - days * 86400000) print(`${hhmm(r.t ?? timeOf(l))} 角色 ${l.charId ?? '不明'}${l.isTest === true || l.testUa === true ? '（測試）' : ''} ${OS[l.dev?.os] ?? '裝置不明'} ${l.dev?.browser ?? '?'} ${l.dev?.ver ?? ''}｜${say(r)}`); return 0; };
-  if (argv.includes('--strike')) return each('strike', r => r.snd ?? '沒有內容');
+  const each = (kind, say) => { for (const l of readCrashes(dir, diary)) for (const r of l.rows) if (r.kind === kind && (r.t ?? timeOf(l)) >= now - days * 86400000) print(`${hhmm(r.t ?? timeOf(l))} 角色 ${l.charId ?? '不明'}${l.isTest === true || l.testUa === true ? '（測試）' : ''} ${OS[l.dev?.os] ?? '裝置不明'} ${l.dev?.browser ?? '?'} ${l.dev?.ver ?? ''}｜${say(r, l)}`); return 0; };
+  if (argv.includes('--strike')) {
+    const taps = []; each('strike', (r, l) => { if (l.isTest !== true && l.testUa !== true) taps.push(r.tap); return `${r.snd ?? '沒有內容'}${r.tap ? `｜${r.tap}` : ''}`; });
+    for (const line of tapReport(taps)) print(line); return 0;
+  }
   if (argv.includes('--level')) return each('level', r => `開頁後 ${r.up ?? '?'} 秒 ${r.map ?? '地圖不明'}（${MODE[r.mode] ?? '模式不明'}${r.full ? '、全螢幕' : ''}${r.look ? '、抬頭' : ''}）第 ${r.was ?? '?'} → ${r.lv ?? '?'} 級：${WHY[r.step] ?? r.step ?? '原因不明'}，平均 ${r.avgMs ?? '?'} 毫秒${r.main ? `（主程式 ${r.main}）` : ''}，${r.load ? '還在載圖' : '沒在載圖'}，怪 ${r.mobs ?? '?'} 隻`);
   if (argv.includes('--fxprobe')) return each('fxprobe', r => explain(decode(r.fx)).join('\n   '));
   if (argv.includes('--pace')) return each('pace', r => `${r.map ?? '地圖不明'}（${MODE[r.mode] ?? '模式不明'}${r.full ? '、全螢幕' : ''}${r.look ? '、抬頭' : ''}，怪 ${r.mobs ?? '?'} 隻、第 ${r.lv ?? '?'} 級）${r.n ?? '?'} 格：60 格 ${r.d16 ?? 0}%、30 格 ${r.d33 ?? 0}%、20 格 ${r.d50 ?? 0}%、更慢 ${r.d99 ?? 0}%；平均 ${r.avgMs ?? '?'} 毫秒、主程式 ${r.main ?? '?'}；最慢 ${r.worstMs ?? '?'}（${causeText(r.why)}）`);
