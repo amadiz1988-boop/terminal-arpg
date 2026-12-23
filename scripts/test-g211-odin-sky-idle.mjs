@@ -101,20 +101,21 @@ for (const [id, before, after, failure] of [
 
 // FPS-1（使用者 12/23：第一次抬頭會卡）：logo 期間只送出去編、不等；第一格在畫面外先畫一筆；真的抬頭時一支都不編、不多問一次結果。換了新環境程式由殼重放，不重編。
 function firstLook({ createSky }) {
-  const n = { link: 0, asked: 0, texture: 0 }, drawn = []; let view = [0, 0, 1290, 2796];
-  const gl = new Proxy({ getParameter: k => (k === 'VIEWPORT' ? view : 8192), getProgramParameter: () => { n.asked++; return true; }, linkProgram: () => { n.link++; }, createTexture: () => { n.texture++; return {}; }, viewport: (...v) => { view = v; }, drawArrays: () => { drawn.push(view); } },
+  const n = { link: 0, asked: 0, texture: 0 }, drawn = [], mixed = []; let view = [0, 0, 1290, 2796], blend = true;
+  const gl = new Proxy({ getParameter: k => (k === 'VIEWPORT' ? view : 8192), getProgramParameter: () => { n.asked++; return true; }, linkProgram: () => { n.link++; }, createTexture: () => { n.texture++; return {}; }, viewport: (...v) => { view = v; }, enable: () => { blend = true; }, disable: () => { blend = false; }, drawArrays: () => { drawn.push(view); mixed.push(blend); } }, // 這裡只有混色一種開關
     { get: (o, key) => o[key] ?? (/^[A-Z_0-9]+$/.test(key) ? key : () => ({})) });
   const sky = createSky({ load: () => new Promise(() => {}) }), m = new Float32Array(16).fill(1), full = [0, 0, 1290, 2796];
   sky.start(gl); sky.start(gl); assert.deepEqual([n.link, n.asked, drawn.length], [1, 0, 0], 'logo 期間：送出去編一次，不等結果');
   for (let i = 0; i < 5; i++) sky.warm(gl);
   assert.equal(drawn.length, 1, '暖機只畫一次'); const [x, y, w, h] = drawn[0]; assert.ok(x + w <= 0 && y + h <= 0, `畫在畫面外：${drawn[0]}`); assert.deepEqual([view, n.texture], [full, 0], '視埠還回去、不載照片');
-  const asked = n.asked; sky.draw(gl, m, m, 1); assert.deepEqual([drawn.length, drawn[1], n.link, n.asked], [2, full, 1, asked], '真的抬頭：整片天空照畫，不編、不問');
+  const asked = n.asked; assert.ok(blend, '暖機後混色還回去'); sky.draw(gl, m, m, 1); assert.deepEqual(mixed, [false, false], '暖機和真的畫同一套狀態：都不混色'); assert.deepEqual([drawn.length, drawn[1], n.link, n.asked], [2, full, 1, asked], '真的抬頭：整片天空照畫，不編、不問');
   sky.contextRestored(); sky.warm(gl); assert.deepEqual([n.link, drawn.length], [1, 3], '換了新環境：再暖一次，不重編');
   sky.contextRestored(); sky.draw(gl, m, m, 2); sky.warm(gl); assert.equal(drawn.length, 4, '真的畫過（洞穴走出來）就不再暖');
 }
 test('天空的著色器：logo 期間編、第一格暖機，第一次抬頭不編', () => firstLook(skyModule));
 for (const [id, from, to, why] of [
   ['開機時就等結果', 'if (!program) compile(gl); }, // 舞台', 'if (!uniforms) build(gl); }, // 舞台', /不等結果/], ['每格都暖', '      primed = true;\n', '', /只畫一次/], ['畫過了還再暖一次', ' primed = true; // 真的畫了', ' // 真的畫了', /洞穴走出來/],
+  ['暖機時照樣混色', 'gl.disable(gl.BLEND); gl.useProgram(program);', 'gl.useProgram(program);', /同一套狀態/], ['暖機完混色沒還', 'gl.bindVertexArray(null); gl.enable(gl.BLEND);', 'gl.bindVertexArray(null);', /混色還回去/],
   ['暖機畫到畫面上', 'gl.viewport(-2, -2, 1, 1)', 'gl.viewport(0, 0, 1, 1)', /畫在畫面外/], ['視埠沒還', ' gl.viewport(...view);', '', /視埠還回去/], ['換環境重編', 'contextRestored() { uniforms = null;', 'contextRestored() { program = uniforms = null;', /不重編/],
 ]) test(`天空暖機變異：${id}會轉紅`, async () => {
   const code = readFileSync(new URL('../ops/ro-stack/dashboard/odin-sky.mjs', import.meta.url), 'utf8'); assert.equal(code.split(from).length, 2, '變異錨點');
@@ -171,7 +172,7 @@ test('FPS-9：天空、沉浸時的地面畫的時候不混色，畫完還回去
 });
 for (const [id, file, from, to, why] of [
   ['俯視也關', 'odin-gfx.mjs', 'r = airOn && programs.ground ? ', 'r = programs.ground ? ', /俯視照舊/], ['沉浸也混', 'odin-map-chunks.mjs', 'gl.disable(gl.BLEND); const r = draw();', 'const r = draw();', /沉浸時地面不混/], ['地面沒還', 'odin-map-chunks.mjs', 'const r = draw(); gl.enable(gl.BLEND);', 'const r = draw();', /地面畫完/],
-  ['天空照混', 'odin-sky.mjs', ' gl.disable(gl.BLEND);', '', /天空不混/], ['天空沒還', 'odin-sky.mjs', ' gl.enable(gl.BLEND);', '', /天空畫完/],
+  ['天空照混', 'odin-sky.mjs', 'gl.depthMask(false); gl.disable(gl.BLEND);', 'gl.depthMask(false);', /天空不混/], ['天空沒還', 'odin-sky.mjs', 'gl.depthMask(true); gl.enable(gl.BLEND);', 'gl.depthMask(true);', /天空畫完/],
   ['照不到的燈也送', 'odin-gfx.mjs', 'lightsSeen = lightsNow.filter(l => seen(l[0], l[1], l[2], l[3]));', 'lightsSeen = lightsNow;', /不算/], ['照得到的也不送', 'odin-gfx.mjs', 'lightsSeen = lightsNow.filter(l => seen(l[0], l[1], l[2], l[3]));', 'lightsSeen = [];', /火把要算/],
   ['洞穴俯瞰也用不丟點的', 'odin-gfx.mjs', 'Ground.g8lUse?.(airOn && !deep)', 'Ground.g8lUse?.(airOn)', /洞穴俯瞰/], ['俯視也用不丟點的', 'odin-gfx.mjs', 'Ground.g8lUse?.(airOn && !deep)', 'Ground.g8lUse?.(!deep)', /沉浸才用/], ['房子那一份沒給參數', 'odin-gfx.mjs', 'for (const p of [programs.models, airOn && programs.models?.g8lPlain]) if (p) {', 'for (const p of [programs.models]) if (p) {', /用哪一份就給哪一份/], ['那一份還留著丟點', 'odin-gfx.mjs', "if (plain) f = opaqueOnly(f) ?? '';", '', /只差丟點那幾句/], ['那一份蓋掉原本那支', 'odin-gfx.mjs', 'if (kind && !plain) programs[kind] = p;', 'if (kind) programs[kind] = p;', /./],
   ['房子沒先畫', 'odin-map-chunks.mjs', 'const first = Models?.g8lSolids?.(...args) === true;', 'const first = false;', /房子先、地面後/], ['共面時地面贏', 'odin-map-chunks.mjs', ' if (first) gl.depthFunc(gl.LESS);', '', /房子先、地面後/], ['深度比較沒還', 'odin-map-chunks.mjs', ' if (first) gl.depthFunc(gl.LEQUAL);', '', /還回去/],
