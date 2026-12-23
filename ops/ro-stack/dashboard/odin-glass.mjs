@@ -317,10 +317,10 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
   const look = () => glassParams(env, wet, { vendor: Boolean(vendorRain()), strength: Number(strength()), cam: camera(), proj: projection() });
   // 一幀：場景縮圖（有水或霧才做）→ 合成到 out → 水珠（有水才做）
   function pass(g, input, out, p) {
-    const W = g.drawingBufferWidth, H = g.drawingBufferHeight, t = now(), asp = W / Math.max(1, H), size = sizeOf(asp), rich = fine(), soft = air(), fog = p.mist > 0.02 ? p.fog : p.fog * soft, film = GLASS.film * Math.max(p.rain, p.wet) * soft, share = 0.35 + 0.65 * p.k; // soft：起霧的天氣霧就是主角、照舊，其他天氣玻璃邊那圈薄霧跟著淡； share：玻璃調淡＝少一點水（水滴、細水珠），不是把水滴變半透明
+    const W = g.drawingBufferWidth, H = g.drawingBufferHeight, t = now(), asp = W / Math.max(1, H), size = sizeOf(asp), rich = fine(), soft = air(), late = soft < 1 && frames % 2 === 1, fog = p.mist > 0.02 ? p.fog : p.fog * soft, film = GLASS.film * Math.max(p.rain, p.wet) * soft, share = 0.35 + 0.65 * p.k; // soft：起霧的天氣霧就是主角、照舊，其他天氣玻璃邊那圈薄霧跟著淡；late：開始收之後，縮圖、霧、光暈隔一格才重畫（水珠裡的倒影、霧慢一格看不出來）； share：玻璃調淡＝少一點水（水滴、細水珠），不是把水滴變半透明
     const water = p.rain > 0.005 || p.dew > 0.005, blend = g.isEnabled(g.BLEND), depth = g.isEnabled(g.DEPTH_TEST); g.disable(g.BLEND); g.disable(g.DEPTH_TEST);
     g.activeTexture(g.TEXTURE0);
-    const small = water || fog > 0.02 || p.mist > 0.02 ? drops.shrink(g, input, W, H, p.bokeh, !(soft > 0) && frames % 2 === 1) : null, h = hero(); // 收掉薄霧之後隔一格才縮：水珠裡的倒影慢一格看不出來
+    const small = water || fog > 0.02 || p.mist > 0.02 ? drops.shrink(g, input, W, H, p.bokeh, late) : null, h = hero();
     slant += (p.slant - slant) * Math.min(1, Math.max(0, t - slantAt) / GLASS.slantMs); slantAt = t; // 風向／鏡頭轉了：斜度慢慢跟上，水滴不會整片跳
     let n = 0;
     if (water) {
@@ -349,7 +349,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     }
     // 光在濕玻璃、霧上往前散的光暈：太陽或月亮（真的位置）（燈火直接用縮圖裡真的亮著的那幾塊，COMP_FS）
     const F = cameraFrame(view), sun = lightOnGlass(F, p.key.dir, null), lampC = LAMP.map(v => v * 1.5 * p.bokeh);
-    const lit = Math.max(...p.beam) * p.key.front > 0.004, haze = small && fog + film + p.mist > 0.001 ? drops.mist(g, lampC) : null, glow = small && lit && soft > 0 ? drops.halo(g, { at: p.key.at, col: p.beam, k: p.key.front * soft, size, film: (0.35 + 0.45 * p.dew) * p.low, spread: mix(4.6, 3.0, (p.low - 1) / 0.6), mist: Math.min(1, p.mist * 1.2 + fog * 0.3), max: GLOW_MAX }) : null;
+    const lit = Math.max(...p.beam) * p.key.front > 0.004, haze = small && fog + film + p.mist > 0.001 ? drops.mist(g, lampC, late) : null, glow = small && lit && soft > 0 ? drops.halo(g, { at: p.key.at, col: p.beam, k: p.key.front * soft, size, film: (0.35 + 0.45 * p.dew) * p.low, spread: mix(4.6, 3.0, (p.low - 1) / 0.6), mist: Math.min(1, p.mist * 1.2 + fog * 0.3), max: GLOW_MAX, keep: late }) : null;
     const veil = glow ? 1.1 * (p.low - 0.6) * p.dew * Math.max(...p.beam) * p.key.front * soft : 0; // 水氣把直射光散掉多少：太陽越低、玻璃越濕越多（逆光時景物變成剪影）
     const half = Math.atan(1 / (projection()?.[5] ?? 2.4)), top = F.back[1] * Math.cos(half) + Math.sqrt(Math.max(0, 1 - F.back[1] ** 2)) * Math.sin(half); // 畫面上緣那條視線的仰角（sin）：大於 0 看得到天
     // 怪貼在玻璃上（over）：牠身上也有雨滴，要一張水滴厚度圖（同一批水珠，1/4 大小；沒有怪就不畫）

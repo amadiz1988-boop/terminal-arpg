@@ -135,10 +135,10 @@ export function createWaterLayer({ gl, createProgram, fill }) {
       g.bindTexture(g.TEXTURE_2D, small.tex); g.generateMipmap(g.TEXTURE_2D); return small.tex;
     },
     // 霧裡散過來的光；lampC 夜裡燈火補回來的亮度。都要先有縮圖。回傳貼圖
-    mist(g, lampC) { haze ??= eighth(g); const u = P.haze.uniform; onto(g, haze, P.haze); g.uniform1i(u.uS, 0); g.uniform3f(u.uLampC, ...lampC); fill(P.haze); return haze.tex; },
+    mist(g, lampC, keep = false) { if (keep && haze) return haze.tex; haze ??= eighth(g); const u = P.haze.uniform; onto(g, haze, P.haze); g.uniform1i(u.uS, 0); g.uniform3f(u.uLampC, ...lampC); fill(P.haze); return haze.tex; },
     // 光暈圖：at 光源在畫面的位置、col 線性光色、k 在前面幾分、spread 亮霧散得多開（太陽越低散得越開）
-    halo(g, { at, col, k, size, film, mist, max, spread }) {
-      glow ??= eighth(g); const u = P.glow.uniform; onto(g, glow, P.glow); g.uniform1i(u.uS, 0); g.uniform2f(u.uSize, ...size); g.uniform3f(u.uL, at[0], at[1], k); g.uniform3f(u.uLc, ...col);
+    halo(g, { at, col, k, size, film, mist, max, spread, keep = false }) {
+      if (keep && glow) return glow.tex; glow ??= eighth(g); const u = P.glow.uniform; onto(g, glow, P.glow); g.uniform1i(u.uS, 0); g.uniform2f(u.uSize, ...size); g.uniform3f(u.uL, at[0], at[1], k); g.uniform3f(u.uLc, ...col);
       g.uniform1f(u.uFilm, film); g.uniform1f(u.uMist, mist); g.uniform1f(u.uMax, max); g.uniform1f(u.uSpread, spread); fill(P.glow); return glow.tex;
     },
     // 滑過的路徑圖：有變才上傳
