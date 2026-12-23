@@ -149,7 +149,7 @@ export const RULES = [
     const worst = assertMotion(w.frames, '抬高的地形'); assert.ok(worst.nearMax >= 3000, `前提：真的貼著速度上限飛過（最長 ${worst.nearMax} ms）`);
   }],
   ['高空不露地圖外（審查擋合併 1；12/22 起遠處淡進天空）：主角靠北邊或靠南邊——離場中比主角高 12 格以上的每一幀，畫面四角不是落在地圖內縮 20 格以內，就是那個方向走「離地高度＋115 格」還在地圖裡（邊緣在霧後面）；轉向限速追不上的不超過 1%', mod => {
-   for (const o of [{ smooth: true, hero: [214, 300] }, { killMs: 2600, hero: [300, 90] }]) {
+   for (const o of [{ smooth: true, hero: [214, 300] }, { smooth: true, killMs: 2600, hero: [300, 90] }]) { // 後者：飛行中不守視錐的話 17% 的幀露出地圖外
     const w = melee(mod, 360000, o); let high = 0, out = 0; // 第 2 包：巡迴弧變多、離場的時間點跟著移，300 秒內高空幀 1965＜2000；拉長模擬，不降門檻
     for (const f of w.frames) {
       if (!f.out || !f.d.departing || f.out.main.eye[2] - f.hero[2] < 12) continue; high++;
@@ -265,8 +265,8 @@ export const RULES = [
     assert.deepEqual(d.variants.slice(0, 2), ['a', 'b'], `甲乙沒有輪流：${d.variants}`);
     for (const f of w.frames) { if (f.d.departing && !prev?.d.departing) flights++; if (f.d.departing || prev?.d.departing) assert.ok(!f.out.cut && f.d.cuts === prev.d.cuts, `第 ${flights} 段離場（${prev.d.variant ?? f.d.variant}）在 ${f.at} 切了一刀`); prev = f; }
     assert.ok(flights >= 2, `前提：420 秒有 ${flights} 段離場`);
-    // 樹多的地方（每 6 格一棵）：最後一段被近物的速度上限拖慢時，等它飛到落點才接回戰鬥，不在半路就算降落（乙的落點離主角 10.5 格）
-    const tree = (x, y) => ((Math.round(x) % 6) + 6) % 6 < 2 && ((Math.round(y) % 6) + 6) % 6 < 2, v = world(mod, { smooth: true, walkable: (x, y) => !tree(x, y), tops: (x, y) => (tree(x, y) ? 9 : 0) }); v.director.set(true, v.tick); v.run(420000, hunt(v, { killMs: 2600, smooth: true })); let last = null, landed = 0;
+    // 樹多的地方（每 4 格一棵、14 格高）：最後一段被近物的速度上限拖慢時，等它飛到落點才接回戰鬥，不在半路就算降落（乙的落點離主角 10.5 格）
+    const tree = (x, y) => ((Math.round(x) % 4) + 4) % 4 < 2 && ((Math.round(y) % 4) + 4) % 4 < 2, v = world(mod, { smooth: true, walkable: (x, y) => !tree(x, y), tops: (x, y) => (tree(x, y) ? 14 : 0) }); v.director.set(true, v.tick); v.run(420000, hunt(v, { killMs: 2600, smooth: true })); let last = null, landed = 0;
     for (const f of v.frames) { if (last?.d.departing && last.d.variant === 'b' && !f.d.departing && f.d.shot === 'N5b') { landed++; const e = last.out.main.eye, far = Math.hypot(e[0] - f.hero[0], e[1] - f.hero[1]); assert.ok(far <= 11.6, `樹林裡，乙在離主角 ${far.toFixed(1)} 格的地方就當作降落了`); } last = f; }
     assert.ok(landed >= 1, `前提：樹林裡乙降落 ${landed} 次`);
   }],
@@ -346,6 +346,7 @@ export const RULES = [
     }
     for (let i = 1; i < runs.length; i++) assert.ok(runs[i].from - runs[i - 1].from >= SPEC.povGapMs, `兩次 POV 只隔 ${(runs[i].from - runs[i - 1].from) / 1000} 秒`);
     assert.ok(runs.filter(r => r.next === 'G:N6c').length >= runs.length / 2, `怪物視角之後滑出去的只有 ${runs.map(r => r.next)}`);
+    { const a = world(mod, { smooth: true, upshot: false }); a.director.set(true, a.tick); a.run(600000, hunt(a, { killMs: 9000, smooth: true, gap: 8 })); assert.equal(a.frames.at(-1).d.shots.N6 ?? 0, 0, '站八格外打的（弓手）：從那麼遠的怪眼睛看，主角小到像空景，不進'); }
     // 2.4 秒是硬上限：滑不出去（騎乘打大隻的怪）、主角又一直出手（照理剛出手不切）也準時離開
     const v = world(mod, { smooth: true, upshot: false, body: j => (j === 'hero' ? [1.25, 3.4] : [1.16, 3.27]) }), step = hunt(v, { killMs: 9000, smooth: true }); let hit = 0, long = 0, most = 0; v.pip = false; v.director.set(true, v.tick);
     v.run(300000, t => { step(t); const d = v.director.diagnostics(t); if (d.shot !== 'N6') { long = 0; return; } if (t >= hit) { hit = t + 100; v.hit(1, d.foe); } most = Math.max(most, long += 16); });
