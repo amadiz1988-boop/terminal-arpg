@@ -48,9 +48,9 @@ const MUTANTS = [
   ['show-keeps-window', D, 'else { from = null; note(\'show\'); }', "else { note('show'); }"],
   ['error-ignored', D, "on(win, 'error', e => fault(e?.message, e?.filename));", ''],
   ['rejection-ignored', D, "on(win, 'unhandledrejection', e => fault(e?.reason?.message ?? e?.reason));", ''],
-  ['first-frame-counted', D, 'from = tick; frames = 0; worst = 0; comicMax = 0; return; }', 'from = tick; frames = 0; worst = 0; comicMax = 0; }'],
-  ['live-not-recorded', D, '...snap(), tex: live.tex, buf: live.buf,', '...snap(),'], // iphone-hang：live 多了 texBytes，改成逐欄寫
-  ['up-not-recorded', D, "note('tick', { up: (win.performance?.now?.() ?? NaN) / 1000,", "note('tick', {"],
+  ['first-frame-counted', D, 'comicMax = 0; bit = fresh(); return; }', 'comicMax = 0; bit = fresh(); }'],
+  ['live-not-recorded', D, '...s, tex: live.tex, buf: live.buf,', '...s,'], // iphone-hang：live 多了 texBytes，改成逐欄寫
+  ['up-not-recorded', D, "note('tick', { up, ...s,", "note('tick', { ...s,"],
   // ---- production-telemetry.mjs: the crash line
   ['server-no-time', P, 'at: now(), charId', 'charId'],
   ['server-no-character', P, 'charId: Number(identity.characterId) || null', 'charId: null'],
@@ -80,7 +80,7 @@ const MUTANTS = [
   ['pace-no-cause', D, 'bit.why = causeOf(was, { prog: live.prog, tex: live.tex, bytes: live.texBytes }, loading());', ''],
   ['pace-probe-counted', D, 'rest() { from = null; }', 'rest() {}'],
   ['report-too-big', D, "if (!out || JSON.stringify(out).length <= MOST) break;", 'break;'], // 使用者 12/23：正常離開也要拿得到平衡器的升降
-  ['level-washed-away', D, '[...steps.slice(0, first), ...steps.slice(first).slice(-late),', '['],
+  ['level-washed-away', D, '[...own.slice(0, first), ...own.slice(first).slice(-late)]', '[]'],
   ['level-no-place', D, 'load: s.load, mobs: s.mobs, full: s.full, look: s.look, ...step', '...step'],
   ['cli-new-needs-state', C, "if (!state) throw new Error('--new 要 --state <檔>');", ''],
 ];
