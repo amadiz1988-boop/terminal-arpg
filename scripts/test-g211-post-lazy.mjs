@@ -3,7 +3,7 @@
 // 情境表 0～3 個效果在跑，各畫數幀，和不裝的 Legacy 比：畫面逐像素相同；存活緩衝 0／1／2／2（Legacy 一律 2）；
 // 效果從 2 個降到 1 個後 IDLE_FRAMES 幀放掉一張、再要時重建且畫面仍對；clean 時不為了刪而建；改尺寸時模組自己的 createFbo（Bloom.js:140）照舊。
 // phone-std 8c（C3）：手機的畫布沒有深度、不留拷貝（odin-rbl-context.mjs）。同一串幀（含要靠深度才對的遮擋）和 Legacy 在有深度的畫布上逐像素相同；
-// 全部只有一份深度，位元數照原本（有效果 16、沒有效果 24）；主畫面之前多跑的子畫面（odin-hunt-stage.mjs second）拿得到同一張、有深度。
+// 全部只有一份深度，位元數照原本（有效果 16、沒有效果 24），FPS-4 b 起只往上換、不來回重配；主畫面之前多跑的子畫面（odin-hunt-stage.mjs second）拿得到同一張、有深度。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -16,13 +16,14 @@ const DASH = join(import.meta.dirname, '..', 'ops/ro-stack/dashboard');
 const TIMEOUT = { timeout: 120000 };
 export const STEPS = [[0, 0], [1, 1], [2, 2], [3, 2], [1, 2], ['idle', 1], [2, 2], [0, 2], ['idle', 0]]; // [效果數, 裝了之後的存活緩衝數]
 const D16 = 0x81A5, D24 = 0x81A6; // DEPTH_COMPONENT16、24
-export const PHONE = [[1, D24], [1, D16], [2, D16], [2, D16], [2, D16], [1, D16], [2, D16], [2, D24], [1, D24]]; // 同上，手機畫布：[存活緩衝數, 唯一那份深度的格式]
+export const PHONE = [[1, D24], [1, D24], [2, D24], [2, D24], [2, D24], [1, D24], [2, D24], [2, D24], [1, D24]]; // 同上，手機畫布：[存活緩衝數, 唯一那份深度的格式]。FPS-4 b（12/23）：第 0 步沒有效果換成 24 之後就留著（以前一有效果又換回 16，每次重配整張深度）
 
 const PAGE = `<!doctype html><meta charset="utf-8"><body><script type="module">
 const out = window.__out = { done: false };
 try {
   const lazyOn = new URL(location.href).searchParams.get('lazy') === '1', phone = new URL(location.href).searchParams.get('phone') === '1';
   const [{ default: PostProcess }, { default: WebGL }, lazy] = await Promise.all(['/vendor/rbl/Renderer/Effects/PostProcess.js', '/vendor/rbl/Utils/WebGL.js', '/odin-rbl-post-lazy.mjs'].map(u => import(u)));
+  const made = [], make = PostProcess.createFramebuffer; PostProcess.createFramebuffer = function (...a) { const real = make.apply(this, a); made.push(real); return real; }; // 真的緩衝（池子裡那幾張）
   const state = lazyOn ? lazy.installLazyPost({ PostProcess, keep: () => window.keep === true }) : null;
   const canvas = Object.assign(document.createElement('canvas'), { width: 96, height: 64 });
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: !phone, preserveDrawingBuffer: !phone }); // alpha：同 Utils/WebGL.js 的預設
@@ -45,12 +46,13 @@ try {
       gl.vertexAttribPointer(solid.attribute.aPosition, 3, gl.FLOAT, false, 0, 0); gl.uniform3f(solid.uniform.uC, ...c); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     gl.disable(gl.DEPTH_TEST); };
   let count = 0;
+  const enroll = () => { for (let k = 0; k < 3; k++) PostProcess.register(effect(k), gl); };
   const effect = k => ({ program: prog, isActive: () => k < count, init() {}, clean() {},
     render(g, input, target) { PostProcess.beforeRenderPass(g, target); g.useProgram(prog); g.bindTexture(g.TEXTURE_2D, input);
       g.uniform1i(prog.uniform.uTex, 0); g.uniform3f(prog.uniform.uK, 0.9 - k * 0.2, 0.7 + k * 0.1, 1.0);
       g.bindBuffer(g.ARRAY_BUFFER, quad); g.enableVertexAttribArray(prog.attribute.aPosition); g.vertexAttribPointer(prog.attribute.aPosition, 2, g.FLOAT, false, 0, 0);
       g.drawArrays(g.TRIANGLE_STRIP, 0, 4); PostProcess.afterRenderPass(g); } });
-  for (let k = 0; k < 3; k++) PostProcess.register(effect(k), gl);
+  enroll();
   let f = 0;
   const aside = () => { // 主畫面之前多跑的那一次（odin-hunt-stage.mjs second）：畫在 scene() 給的那張
     const to = state.scene(gl); if (!to) return null;
@@ -66,8 +68,14 @@ try {
     else { count = n; for (let i = 0; i < 4; i++) shots.push(frame()); }
     out.steps.push({ n, fbos: fbos(), shots, depths: [...depths.values()] });
   }
-  if (phone) { // 畫質平衡器收掉最後一層後製、再放回來：深度都不重配；沒在收了才照規則換成 24
-    count = 1; frame(); frame(); let from = sized; window.keep = true; count = 0; for (let i = 0; i < 3; i++) frame(); const held = [sized - from, ...depths.values()]; count = 1; frame(); frame(); const back = sized - from; window.keep = false; frame(); const calm = sized - from; count = 0; frame(); out.keep = { held, back, calm, after: [...depths.values()] };
+  if (phone) { // 換一張圖（池子放掉，從 16 重新開始）。畫質平衡器收掉最後一層後製、再放回來：深度都不重配；沒在收了、又沒有效果才換成 24，之後不管怎麼開開關關都不再重配
+    count = 1; frame(); PostProcess.clean(gl); enroll(); frame(); frame(); let from = sized; /* 先有一格「有效果的」：子畫面在 prepare 之前就借，看的是上一格有沒有效果 */ window.keep = true; count = 0; for (let i = 0; i < 3; i++) frame(); const held = [sized - from, ...depths.values()]; count = 1; frame(); frame(); const back = sized - from; window.keep = false; frame(); const calm = sized - from; count = 0; frame(); const after = [...depths.values()]; count = 2; frame(); const up = sized; /* 第二張緩衝先建好（建的時候原廠會順手配一份深度，馬上刪掉） */ for (const n of [1, 0, 2, 0, 1, 1, 0]) { count = n; frame(); } out.keep = { held, back, calm, after, flips: sized - up };
+    const real = made.findLast(m => m.rbo && gl.isRenderbuffer(m.rbo)), rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, 96, 64); gl.bindFramebuffer(gl.FRAMEBUFFER, real.framebuffer); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb); gl.deleteRenderbuffer(real.rbo); real.rbo = rb; // 景深關掉時換回來的是新的 16 位元（odin-dof.mjs attachRenderbuffer）
+    count = 0; frame(); out.keep.swapped = [...depths.values()];
+    // FPS-4 e：沉浸時場景深度是貼圖（rbo 是 null）：景深這一格要讀才留，沒要讀就丟，不必存回記憶體
+    const dropped = read => { let n = 0; const own = gl.invalidateFramebuffer; PostProcess.depthRead = () => read; gl.invalidateFramebuffer = (...a) => { n++; return own.apply(gl, a); }; count = 1; frame(); gl.invalidateFramebuffer = own; delete PostProcess.depthRead; return n; }, plainDepth = dropped(true);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, real.framebuffer); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, null); gl.deleteRenderbuffer(real.rbo); real.rbo = null; out.dropped = [plainDepth, dropped(true), dropped(false)];
+    PostProcess.clean(gl); enroll(); count = 0; frame();
     for (let i = 0; i < ${IDLE_FRAMES} + 2; i++) frame();
   }
   // clean：Legacy 刪兩張並設 null，不為了刪而建
@@ -171,23 +179,27 @@ async function phoneRules(legacy) {
   for (let i = 0; i < STEPS.length; i++) {
     const [fbos, bits] = PHONE[i], a = legacy.steps[i], b = mine.steps[i];
     assert.equal(b.fbos, fbos, `手機第 ${i} 步（${a.n} 個效果）存活緩衝`);
-    assert.deepEqual(b.depths, [bits], `手機第 ${i} 步（${a.n} 個效果）只有一份深度、位元數照原本`);
+    assert.deepEqual(b.depths, [bits], `手機第 ${i} 步（${a.n} 個效果）只有一份深度、換成 24 之後不再換回去`);
     for (let s = 0; s < a.shots.length; s++) assert.ok(same(b.shots[s], a.shots[s]), `手機第 ${i} 步第 ${s} 幀和 Legacy 逐像素相同`);
   }
-  assert.deepEqual(mine.keep, { held: [0, D16], back: 0, calm: 0, after: [D24] }, '平衡器收掉後製那段：深度不重配');
+  assert.deepEqual(mine.keep, { held: [0, D16], back: 0, calm: 0, after: [D24], flips: 0, swapped: [D24] }, '平衡器收掉後製那段：深度不重配；換成 24 之後特效開開關關都不再重配；景深換掉過的照樣補成 24');
+  assert.deepEqual(mine.dropped, [1, 0, 1], '場景畫完就丟深度：一般的每格都丟；是貼圖時，景深要讀的那格留著、沒要讀就丟');
   assert.deepEqual(mine.aside, [204, 51, 102, 255], '子畫面那張有深度：近的蓋住遠的');
   assert.equal(mine.glError, 0, '0 個 GL 錯誤'); assert.deepEqual(mine.moduleFbo, { own: true, w: 40 });
 }
-test('C3. 手機畫布（沒有深度、不留拷貝）：每一幀和 Legacy 逐像素相同，只有一份深度（有效果 16、沒有 24 位元），子畫面也有深度', TIMEOUT, async () => { await phoneRules(await run(false)); });
+test('C3. 手機畫布（沒有深度、不留拷貝）：每一幀和 Legacy 逐像素相同，只有一份深度（只往上換成 24 位元，不來回重配），子畫面也有深度', TIMEOUT, async () => { await phoneRules(await run(false)); });
 
 const MUTANTS = [
   ['沒有效果時不改道', 'if (plain) PostProcess.beforeRenderPass(args[0], plain);', ''],
   ['畫完不搬上畫布', 'gl.blitFramebuffer(', '((..._) => {})('],
   ['第二張也留著深度', 'gl.deleteRenderbuffer(real.rbo); real.rbo = null;', ''],
-  ['沒有效果時深度只有 16', 'const bits = deep ? gl.DEPTH_COMPONENT24 : gl.DEPTH_COMPONENT16;', 'const bits = gl.DEPTH_COMPONENT16;'],
-  ['有效果時深度用 24', 'const bits = deep ? gl.DEPTH_COMPONENT24 : gl.DEPTH_COMPONENT16;', 'const bits = gl.DEPTH_COMPONENT24;'],
-  ['深度位元只看第一次', '=== bits || keep()) return;', '=== bits || r.bits) return;'],
-  ['平衡器收掉後製時也重配深度', '=== bits || keep()) return;', '=== bits) return;'],
+  ['沒有效果時深度只有 16', 'if (!deep || r.deep === real.rbo || keep()) return;', 'return;'],
+  ['一直有效果的也換成 24（多一次重配）', 'if (!deep || r.deep === real.rbo || keep()) return;', 'if (r.deep === real.rbo || keep()) return;'],
+  ['每次沒有效果都重配', 'if (!deep || r.deep === real.rbo || keep()) return;', 'if (!deep || keep()) return;'],
+  ['換過一次就不再看（景深換掉的那張只剩 16）', 'if (!deep || r.deep === real.rbo || keep()) return;', 'if (!deep || r.deep || keep()) return;'],
+  ['平衡器收掉後製時也重配深度', 'if (!deep || r.deep === real.rbo || keep()) return;', 'if (!deep || r.deep === real.rbo) return;'],
+  ['深度是貼圖就一律存回去', '(first.real.rbo || !PostProcess.depthRead?.())', 'first.real.rbo'],
+  ['景深要讀的也丟掉', '(first.real.rbo || !PostProcess.depthRead?.())', 'true'],
   ['子畫面拿不到緩衝', 'const p = gl && flat(gl) ? proxies.values().next().value : null;', 'const p = null;'],
   ['子畫面借之前不還', 'if (!p) return null;\n    giveBack();', 'if (!p) return null;'],
 ];

@@ -65,14 +65,16 @@ export function shellGl(first) {
   // boot 結束換成原生方法、換新環境時換回殼（熱路徑不多繞殼一層；boot 後才包的也不會在換環境後還打到舊環境）
   const lows = [];
   first[Symbol.for('odin.gl.low')] = (name, fn, set) => { if (own.has(name) && (own.get(name).value === fn || (!state.boot && fn === proto[name]))) lows.push([name, set]); };
-  // boot 結束、環境還沒被收過：不記的方法（每幀上千次的 draw／uniform／bind…）回到原型的原生方法，不付轉發的陣列與 apply。
-  // 只拆仍是殼自己的那個；別人之後再包的（countGl、trackGlState）不動，它們底下照樣是殼。
+  // boot 結束、環境還沒被收過：不記的方法（每幀上千次的 draw／uniform／bind…）換成原型的原生方法，不付轉發的陣列與 apply。
+  // 只換仍是殼自己的那個；別人之後再包的（countGl、trackGlState）不動，它們底下照樣是殼。
+  // 是「換成」不是刪掉：一個物件刪過幾百個屬性，WebKit 就不再快取它，之後每次讀 gl.任何東西 都走慢路（g211-fps-main 12/24，同 gen-odin-rbl-bundle.mjs idleClean）。
+  const native = name => { const real = Object.getOwnPropertyDescriptor(proto, name), what = real.get ? 'get' : 'value'; return { ...own.get(name), [what]: real[what] }; }; // 其他屬性照殼的：連可不可列舉都不變
   function endBoot() {
     state.boot = false;
     for (const [name, d] of own) {
       if (NOTED.has(name)) continue;
       const now = Object.getOwnPropertyDescriptor(first, name);
-      if (now && (d.get ? now.get === d.get : now.value === d.value)) delete first[name];
+      if (now && (d.get ? now.get === d.get : now.value === d.value)) Object.defineProperty(first, name, native(name));
     }
     if (!map) for (const [name, set] of lows) if (!NOTED.has(name)) set(proto[name].bind(first));
   }
@@ -99,7 +101,7 @@ export function shellGl(first) {
     }
     for (const shader of drop) proto.deleteShader.call(next, shader); // 全部 program 都重放完才刪（同一支 shader 可能接在好幾支 program 上）
     // 換過環境之後每個呼叫都要轉發。gl 自己身上掛著原生方法的（有人暫時包一層、用完把拿到的原生方法存回去：odin-gfx 技能光場的 drawArrays）也要換掉，不然會一直畫到舊環境＝整個畫面全黑
-    for (const [name, d] of own) { const now = Object.getOwnPropertyDescriptor(first, name); if (!now || (now.value && now.value === proto[name])) Object.defineProperty(first, name, d); }
+    for (const [name, d] of own) { const now = Object.getOwnPropertyDescriptor(first, name), real = native(name); if (!now || (d.get ? now.get === real.get : now.value === real.value)) Object.defineProperty(first, name, d); }
     for (const [name, set] of lows) set(own.get(name).value);
     target = next; map = m;
   }
@@ -108,6 +110,29 @@ export function shellGl(first) {
 }
 export const shellStats = gl => shells.get(gl)?.stats() ?? null;
 export const shellEndBoot = gl => shells.get(gl)?.endBoot(); // boot 結束：熱路徑回到原生方法（watchContext 的第一步；量測頁也用）
+
+// g211-fps-main：uniform 送的值和上次一樣就不送。iPhone 的 Safari 每個 GL 呼叫都要交給另一個程序；量到世界樹晴天抬頭每格 854 個呼叫裡約 130 個、30 隻怪 1,794 個裡約 430 個是重送同一個值。
+// 原廠同一招：SpriteRenderer.js:40-41 記著上次送的、一樣就跳過。值是程式自己的狀態，送過就一直在，所以記在位置物件上；換新環境（程式都是重放的，值全沒了）時底下那層會被換掉，
+// 記的就全部作廢（age）。同一個 uniform 只准有一個位置物件：建程式時列好的那張表裡有就給那個（Utils/WebGL.js:164），不然兩邊各記各的會對不上。超過 16 個數的陣列（燈、骨頭）不比、照送。
+export function sameUniforms(gl) {
+  if (!gl) return;
+  const hook = gl[Symbol.for('odin.gl.low')], low = {}; let age = 0;
+  const under = name => { const f = gl[name]; low[name] = f.bind(gl); hook?.(name, f, to => { low[name] = to; age++; }); };
+  for (const name of ['getUniformLocation', 'uniform1f', 'uniform1i', 'uniform2f', 'uniform3f', 'uniform4f', 'uniform2fv', 'uniform3fv', 'uniform4fv', 'uniformMatrix4fv']) under(name);
+  const sent = (at, n) => { if (at.odinAge !== age || at.odinSent.length !== n) { at.odinAge = age; at.odinSent = new Float64Array(n).fill(NaN); } return at.odinSent; };
+  const fresh = (at, n, a, b, c, d) => { const k = sent(at, n); if (k[0] === a && (n < 2 || k[1] === b) && (n < 3 || k[2] === c) && (n < 4 || k[3] === d)) return false; k[0] = a; if (n > 1) k[1] = b; if (n > 2) k[2] = c; if (n > 3) k[3] = d; return true; };
+  const list = (at, v) => { const n = v.length; if (n > 16) { at.odinAge = -1; return true; } const k = sent(at, n); let changed = false; for (let i = 0; i < n; i++) if (k[i] !== v[i]) { k[i] = v[i]; changed = true; } return changed; };
+  gl.getUniformLocation = (p, name) => p?.uniform?.[name] ?? p?.uniform?.[`${name}[0]`] ?? low.getUniformLocation(p, name);
+  gl.uniform1f = (at, a) => { if (at && fresh(at, 1, a)) low.uniform1f(at, a); };
+  gl.uniform1i = (at, a) => { a = +a; if (at && fresh(at, 1, a)) low.uniform1i(at, a); }; // +：Legacy 送的是真假值（霧開不開、深度修正），記的是數
+  gl.uniform2f = (at, a, b) => { if (at && fresh(at, 2, a, b)) low.uniform2f(at, a, b); };
+  gl.uniform3f = (at, a, b, c) => { if (at && fresh(at, 3, a, b, c)) low.uniform3f(at, a, b, c); };
+  gl.uniform4f = (at, a, b, c, d) => { if (at && fresh(at, 4, a, b, c, d)) low.uniform4f(at, a, b, c, d); };
+  gl.uniform2fv = (at, v) => { if (at && list(at, v)) low.uniform2fv(at, v); };
+  gl.uniform3fv = (at, v) => { if (at && list(at, v)) low.uniform3fv(at, v); };
+  gl.uniform4fv = (at, v) => { if (at && list(at, v)) low.uniform4fv(at, v); };
+  gl.uniformMatrix4fv = (at, turn, v) => { if (at && list(at, v)) low.uniformMatrix4fv(at, turn, v); };
+}
 
 // Damage 的數字貼圖：Damage.init 只在設定變了才重載（Damage.js:114-160 confChange）。先用相反的設定跑一次、不給它檔案（不建任何東西，只換掉舊的表），
 // 再換回原設定跑一次：爆擊底圖、MISS 這些字樣在新環境重載。設定只在記憶體（Configs.js:46-48），不存檔。

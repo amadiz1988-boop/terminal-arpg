@@ -141,6 +141,17 @@ export const SPRITE_ATLAS_SWAPS = Object.freeze([
 ]);
 export const spriteAtlasFill = code => swapped('Renderer/SpriteAtlas.js', SPRITE_ATLAS_SWAPS, code);
 export const spriteAtlas = swapPlugin('g8l-sprite-atlas', 'Renderer/SpriteAtlas.js', spriteAtlasFill);
+// G8L-211 R2（12/24 改做法，g211-fps-main）：iOS Safari 沒有 requestIdleCallback。原廠 MemoryManager.clean 先記「正在清」再叫它（MemoryManager.js:137-141），一丟錯那個記號就
+// 留著，之後什麼都不再釋放。以前是舞台每格在 globalThis 上借一個、用完 delete：★在 WebKit（iPhone Safari 的引擎，27.2 實測）每格在全域物件上加了又刪，整個舞台的程式就慢 4～5 倍
+// （單獨驗：讀 Math 的迴圈慢 4～15 倍；只改值、不加不刪就沒事）。Chrome 沒有這條路，所以電腦量不到。改成原廠那兩個呼叫自己帶備援，全域物件一下都不碰：
+// 沒有就用原廠同一個呼叫的備援 timeout（Network/NetworkManager.js:92-97），期限給 1 毫秒讓那一小批做得完（:146 timeRemaining 0 就停，:144 一批最多 5 個）。
+// 頁面自己的閒置判斷（app.js、odin-eye.js）照舊看不到它。
+export const IDLE_CLEAN_SWAPS = Object.freeze([
+  [/requestIdleCallback\(function cleanChunk\(deadline\) \{/, 'g8lIdle(function cleanChunk(deadline) {'],
+  [/requestIdleCallback\(cleanChunk\);/, 'g8lIdle(cleanChunk);'],
+]);
+export const idleCleanFill = code => `const g8lIdle = callback => (globalThis.requestIdleCallback ?? (run => setTimeout(() => run({ didTimeout: true, timeRemaining: () => 1 }), 1)))(callback);\n${swapped('Core/MemoryManager.js', IDLE_CLEAN_SWAPS, code)}`;
+export const idleClean = swapPlugin('g8l-idle-clean', 'Core/MemoryManager.js', idleCleanFill);
 const workerLoads = { name: 'g8l-worker-loads', transform(code, id) {
   const file = id.replaceAll('\\', '/');
   if (file.endsWith('/vendor/rbl/Loaders/Ground.js')) return groundFill(code);
@@ -192,11 +203,27 @@ export function entityPotFill(code) {
 export const entityPot = { name: 'g8l-entity-pot', transform(code, id) {
   return id.replaceAll('\\', '/').endsWith('/vendor/rbl/Renderer/Entity/EntityRender.js') ? entityPotFill(code) : null;
 } };
+// G8L-211 每格白工第 11 條（g211-vendor-waste/REPORT.md）：傷害數字與訊息圖（MISS、爆擊底…）的畫布寬高原本乘上 devicePixelRatio（Damage.js:199-200、:232-233、:443-444），
+// 字卻照原尺寸貼在正中間；畫的時候又拿整個框當大小（:476-477）。手機（3 倍）每個數字的四邊形是 9 倍面積的透明邊，上傳的位元組也是 9 倍。
+// 不乘之後字在畫面上的大小與位置照公式不變（框縮 3 倍、字占框的比例放大 3 倍；框與字的寬高差的奇偶不變，置中的半點位移也一樣）。
+// 「＋2」：四邊至少留 1 點透明。原圖剛好是 2 的次方時（msg.spr 第 0、1、5 張高 16、16、8；數字寬度加起來也會剛好 8、16…）不留的話，字會貼到框邊，
+// 內插到框外的那半點柔邊就不見了（訊息圖有鎖邊會變硬、數字圖沒鎖邊會從對邊滲色）。上游最新版（b40696b Damage.js:571-572）也還是乘 dpr，這是本專案自己的修法。vendor 檔不動。
+export const DAMAGE_BOX_SWAPS = Object.freeze([
+  [/WebGL\.toPowerOfTwo\(source\.width\) \* dpr/g, 2, 'WebGL.toPowerOfTwo(source.width + 2)'],
+  [/WebGL\.toPowerOfTwo\(source\.height\) \* dpr/g, 2, 'WebGL.toPowerOfTwo(source.height + 2)'],
+  [/WebGL\.toPowerOfTwo\(width\) \* dpr/g, 1, 'WebGL.toPowerOfTwo(width + 2)'],
+  [/WebGL\.toPowerOfTwo\(height\) \* dpr/g, 1, 'WebGL.toPowerOfTwo(height + 2)'],
+]);
+export const damageBoxFill = code => DAMAGE_BOX_SWAPS.reduce((c, [anchor, times, to]) => { if (c.match(anchor)?.length !== times) throw new Error(`Damage.js: anchor moved ${anchor}`); return c.replace(anchor, to); }, code);
+export const damageBox = swapPlugin('g8l-damage-box', 'Renderer/Effects/Damage.js', damageBoxFill);
+// 每格白工第 12 條（特效兩趟裡「這一趟一個都沒有」的類別整類跳過準備與收尾）試過、不做：原廠畫人物時自己不設精靈的深度（SpriteRenderer.depth，Entity/EntityRender.js 沒有這一行），
+// 靠的就是人物之前那一趟裡 ThreeDEffect／TwoDEffect 的準備動作順手歸零（ThreeDEffect.js:938、TwoDEffect.js:748）；省掉後它停在上一格最後一個傷害數字留下的值（Damage.js:670），
+// 人物整個往鏡頭前跳、技能特效蓋不到（真舞台同格對照 2～10% 的點不同，g211-fps-layers REPORT）。而且手機實測每格少幾十個指令量不出差（逐筆多送 430 個指令才 +0.13 毫秒）。
 
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, idleClean],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)

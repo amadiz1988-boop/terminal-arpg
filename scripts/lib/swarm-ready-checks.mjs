@@ -28,9 +28,9 @@ const paged = run => {
 export const loadContext = (query = '') => paged(() => import(`../../ops/ro-stack/dashboard/odin-rbl-context.mjs${query}`));
 
 // ---- 技能光：一個舞台，記下每一次綁畫布與每一筆畫
-function stage({ installGfx }, { native = false, keep = null, amount } = {}) {
+function stage({ installGfx }, { native = false, keep = null, amount, attrs = null } = {}) {
   const fx = effectLayer(); keep?.({ EffectManager: fx, now: () => 0 }); // 正式舞台先裝 installEffectKeep（odin-rbl-stage.mjs），它也包類別的 free
-  const r = rig({ install: installGfx, io: { EffectManager: fx, amount } }), { gl } = r, log = [];
+  const r = rig({ install: installGfx, attrs, io: { EffectManager: fx, amount } }), { gl } = r, log = [];
   r.gfx.forceWeather('clear'); r.frame(); r.frame();
   const bind = gl.bindFramebuffer, view = gl.viewport; let at = null, size = null;
   gl.bindFramebuffer = (t, f) => { if (t !== gl.READ_FRAMEBUFFER) at = f; log.push({ bind: f }); bind(t, f); };
@@ -141,6 +141,25 @@ export const CHECKS = {
     bad.boom = false; bad.last = true; s.once(); assert.equal(events.filter(x => x === 'free 2').length, 1, '沒更新光場的格照樣立刻放');
     assert.deepEqual(s.parts(s.lit()).again.map(x => x.id), [1], '下一次照常補畫');
   },
+  '技能光：沒有會發光的特效就整段不做，場景中途換畫布 0 次（以前最後一個特效加進來之後還跑 4 秒，煙囪冒煙的地圖從來不停）；一有光當格就拍，光沒了最後那張用完就停': ({ gfx }) => {
+    const binds = f => f.log.filter(x => 'bind' in x).length, made = (name, dst, more = {}) => { const C = { [name]: class { constructor() { Object.assign(this, more); } render(g) { g.blendFunc(g.SRC_ALPHA, dst); g.drawArrays(g.TRIANGLES, 7, 6); } free() {} } }[name]; return new C(); };
+    const s = stage(gfx), smoke = () => made('ThreeDEffect', PLAIN, { blendMode: undefined }), spark = () => made('ThreeDEffect', LIGHT, { blendMode: 2 }), quiet = (what, n = 6) => { for (let i = 0; i < n; i++) { const f = s.once(); assert.deepEqual([binds(f), f.fresh, s.r.gfx.diagnostics().light.active], [0, false, false], what + ' 第 ' + i + ' 格'); } };
+    s.fx.add(smoke()); quiet('只有煙'); s.fx.add(made('EffectPrim', PLAIN)); s.fx.add(made('Cylinder', PLAIN, { blendMode: 8 })); quiet('EffectPrim、一般混色的圓柱'); s.fx.add(made('GroundAura', LIGHT, { renderBeforeEntities: true, before: true })); quiet('腳下那層的光環本來就不算');
+    const light = spark(); s.fx.add(light); const first = s.once(); assert.ok(first.fresh, '一有光，當格就拍'); assert.deepEqual([1, 2, 3, 4].map(() => s.once().fresh), [false, true, false, true], '亮著的時候照舊隔一格拍一次');
+    light.needCleanUp = true; const last = [1, 2].map(() => { const f = s.once(); return [f.fresh, binds(f), s.r.gfx.diagnostics().light.active]; }); assert.deepEqual(last, [[false, 0, true], [false, 0, false]], '演完：上一張光場那一格還要用，用完就停（以前是再拍一張全黑，畫面一樣）'); quiet('光演完');
+    const mk = s.gl.createTexture; let fresh = 0; s.gl.createTexture = (...a) => { fresh++; return mk(...a); }; s.fx.add(spark()); assert.ok(s.once().fresh, '再放一次：當格就亮'); assert.equal(fresh, 0, '4 秒內不重配暫存');
+    const t = stage(gfx); for (const name of ['StrEffect', 'SpiritSphere', 'Mystery']) { const u = stage(gfx); u.fx.add(made(name, LIGHT)); assert.ok(u.once().fresh, name + '：混色寫在檔案裡、寫死是光、不認得的，一律當會發光'); }
+    const loose = made('LPEffect', LIGHT); loose.free = undefined; t.fx.add(loose); assert.ok(t.once().fresh); t.once(); loose.needCleanUp = true; t.once(); t.once(); const off = t.once(); assert.deepEqual([binds(off), t.r.gfx.diagnostics().light.active], [0, false], '沒有 free 的類別演完也不會卡著');
+    const web = made('SpiderWeb', LIGHT); web.free = undefined; t.fx.add(web); assert.ok(t.once().fresh); t.fx.free(t.gl); t.once(); t.once(); assert.equal(t.r.gfx.diagnostics().light.active, false, '沒有 free 的類別，換圖清掉之後也不會一直算活著');
+    const pc = stage(gfx, { attrs: { antialias: true } }); pc.fx.add(smoke()); assert.equal([1, 2, 3, 4].filter(() => pc.once().fresh).length, 2, '電腦的畫布有 4 倍取樣，開關會換掉邊緣的樣子：照舊跟著 4 秒');
+  },
+  '技能光：小圖整張蓋掉之前先清（手機的分塊顯示卡沒清就要先把舊的整張讀回來）；要在上面補畫的那張，拍下來的底不能清掉': ({ gfx }) => {
+    const s = stage(gfx), Fx = kind([]), seq = [], under = s.gl.bindFramebuffer; let at = null; s.fx.add(new Fx(1)); s.fx.add(new Fx(2, { dst: LIGHT })); s.ready();
+    s.gl.bindFramebuffer = (t, f) => { if (t !== s.gl.READ_FRAMEBUFFER) at = f; under(t, f); }; s.gl.clear = () => seq.push(['clear', at]); s.gl.blitFramebuffer = () => seq.push(['blit', at]); const quad = s.gl.drawArrays; s.gl.drawArrays = (...a) => { seq.push(['draw', at]); quad(...a); };
+    s.lit(); s.r.mods()[0].render(s.gl, 'IN', null); const clears = seq.map((e, i) => (e[0] === 'clear' ? i : -1)).filter(i => i >= 0);
+    assert.equal(clears.length, 7, '前後兩張快照、自發光、四趟模糊各清一次'); for (const i of clears) assert.deepEqual([seq[i + 1][0] === 'clear', seq[i + 1][1]], [false, seq[i][1]], '清完接著就把同一張整張蓋掉');
+    const base = seq.findIndex(e => e[0] === 'blit'), again = seq.findIndex((e, i) => i > base && e[0] === 'draw' && e[1] === seq[base][1]); assert.ok(again > base); assert.ok(!seq.slice(base, again).some(e => e[0] === 'clear' && e[1] === seq[base][1]), '補畫前沒有把底清掉');
+  },
   '技能光：用完不在 gl 上留原生方法（留著的話換新環境後會一直畫到舊環境＝全黑）': ({ gfx }) => {
     const s = stage(gfx, { native: true }), Fx = kind([]); s.fx.add(new Fx(1)); const own = k => Object.getOwnPropertyDescriptor(s.gl, k); // 假 gl 的方法在原型那層，gl 自己身上沒有
     assert.deepEqual(['drawArrays', 'drawElements', 'drawArraysInstanced'].map(own), [undefined, undefined, undefined]);
@@ -171,7 +190,7 @@ export const CHECKS = {
 // 一個舊環境、一個新環境；lose()＝舊的被收走、當場換成新的
 function contexts(context, wrap) {
   const log = [], told = []; class Ctx { constructor(name) { this.name = name; } isContextLost() { return false; } getError() { return 0; } get canvas() { return this.name; } createTexture() { return { by: this.name }; } }
-  for (const k of ['viewport', 'clearDepth', 'enable', 'depthFunc', 'blendFunc', 'drawArrays', 'drawElements', 'uniform1f', 'useProgram', 'bindTexture', 'texImage2D', 'texParameteri', 'deleteTexture']) Ctx.prototype[k] = function (...a) { log.push([this.name, k, ...a]); };
+  for (const k of ['viewport', 'clearDepth', 'enable', 'depthFunc', 'blendFunc', 'drawArrays', 'drawElements', 'uniform1f', 'uniform1i', 'uniform2f', 'uniform3f', 'uniform4f', 'uniform2fv', 'uniform3fv', 'uniform4fv', 'uniformMatrix4fv', 'getUniformLocation', 'useProgram', 'bindTexture', 'texImage2D', 'texParameteri', 'deleteTexture']) Ctx.prototype[k] = function (...a) { log.push([this.name, k, ...a]); };
   const old = new Ctx('舊'), fresh = new Ctx('新'), heard = {}, sheet = () => ({ style: {}, hasAttribute: () => false, addEventListener: (k, f) => { heard[k] = f; }, dispatchEvent() {}, replaceWith() {}, ownerDocument: { createElement: sheet } });
   const Renderer = { gl: context.shellGl(old), canvas: sheet() }, { gl } = Renderer; wrap?.(gl);
   context.watchContext({ Renderer, getContext: () => fresh, on: kind => { told.push(kind); }, doc: { hidden: false, addEventListener() {} } });
@@ -184,6 +203,25 @@ CHECKS['換新繪圖環境：每個呼叫都到新環境（含有人留在 gl �
   lose();
   gl.drawArrays(2); gl.drawElements(3); gl.uniform1f(4); gl.useProgram(5);
   assert.deepEqual(log, [['新', 'drawArrays', 2], ['新', 'drawElements', 3], ['新', 'uniform1f', 4], ['新', 'useProgram', 5]]); assert.equal(counted, 1, '包的那一層還在'); assert.equal(gl.canvas, '新');
+};
+CHECKS['開機收尾：殼換成原生方法，不是刪掉（一個物件刪過幾百個屬性，WebKit 之後每次讀它都走慢路）；環境被收之後照樣轉到新的'] = ({ context }) => {
+  let boot = null; const { gl, log, lose } = contexts(context, g => { boot = Object.getOwnPropertyNames(g).sort(); }), proto = Object.getPrototypeOf(gl), own = k => Object.getOwnPropertyDescriptor(gl, k);
+  assert.ok(boot.includes('drawElements') && boot.includes('canvas')); assert.deepEqual(boot.filter(k => !own(k)), [], '開機時裝在 gl 身上的一個都沒少');
+  assert.equal(gl.drawElements, proto.drawElements, '熱路徑是原生方法'); assert.equal(own('canvas').get, Object.getOwnPropertyDescriptor(proto, 'canvas').get); assert.equal(gl.canvas, '舊');
+  delete gl.viewport; lose(); assert.notEqual(gl.drawElements, proto.drawElements); gl.drawElements(1); gl.viewport(2); assert.deepEqual(log, [['新', 'drawElements', 1], ['新', 'viewport', 2]], '有人把 gl 身上的刪掉（露出原型的）也裝回'); assert.equal(gl.canvas, '新');
+};
+CHECKS['同一個參數送一樣的值就不送（g211-fps-main）：變了才送、一個參數只有一個位置、換新環境全部重送'] = ({ context }) => {
+  const { gl, log, lose } = contexts(context, g => context.sameUniforms(g)), a = {}, b = {}, c = {}, d = {}, v = Float32Array.of(1, 2, 3), m = new Float32Array(16).fill(0.1);
+  const sent = run => { log.length = 0; run(); return log.map(([where, name]) => `${where} ${name}`); };
+  const all = () => { gl.uniform1f(a, 0.5); gl.uniform1i(b, 3); gl.uniform3f(c, 1, 2, 3); gl.uniformMatrix4fv(d, false, m); }, each = where => ['uniform1f', 'uniform1i', 'uniform3f', 'uniformMatrix4fv'].map(k => `${where} ${k}`);
+  assert.deepEqual(sent(all), each('舊'), '第一次都送'); assert.deepEqual(sent(all), [], '一樣就不送');
+  assert.deepEqual(sent(() => { gl.uniform3fv(c, v); v[2] = 4; gl.uniform3fv(c, v); gl.uniform3fv(c, v); gl.uniform3f(c, 1, 5, 4); gl.uniform3f(c, 0, 5, 4); gl.uniform1f(a, 0.6); gl.uniform1f(a, 0.5); m[15] = 0.2; gl.uniformMatrix4fv(d, false, m); }),
+    ['舊 uniform3fv', '舊 uniform3f', '舊 uniform3f', '舊 uniform1f', '舊 uniform1f', '舊 uniformMatrix4fv'], '任何一個數變了就送（同一個陣列改內容也算），改回來也送');
+  const f = {}; assert.deepEqual(sent(() => { gl.uniform1i(f, true); gl.uniform1i(f, true); gl.uniform1i(f, 1); gl.uniform1i(f, false); gl.uniform1i(f, 0); }), ['舊 uniform1i', '舊 uniform1i'], '真假值也認得一樣');
+  const e = {}, long = new Float32Array(32); assert.equal(sent(() => { gl.uniform4fv(e, long); gl.uniform4fv(e, long); }).length, 2, '長的陣列不比、照送'); assert.deepEqual(sent(() => { gl.uniform1f(null, 1); gl.uniform4fv(null, long); }), [], '著色器沒有的參數不必送');
+  const p = { uniform: { uA: a, 'uL[0]': e } }; assert.deepEqual([gl.getUniformLocation(p, 'uA'), gl.getUniformLocation(p, 'uL')], [a, e], '建程式時列好的那個位置'); assert.equal(gl.getUniformLocation(p, 'uA'), a);
+  assert.deepEqual(sent(() => gl.getUniformLocation(p, 'uB')), ['舊 getUniformLocation'], '表裡沒有的才問');
+  lose(); assert.deepEqual(sent(all), each('新'), '新環境的程式是重放的，值全沒了'); assert.deepEqual(sent(all), []);
 };
 CHECKS['換新繪圖環境：爆擊底圖與 MISS 字樣在新環境重建（只重載畫面用的那一套），設定、版本、讀檔都還原'] = async ({ context }) => {
   const { default: Damage } = await paged(() => import('../../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Damage.js')), { default: Configs } = await import('../../ops/ro-stack/dashboard/vendor/rbl/Core/Configs.js'), { default: version } = await import('../../ops/ro-stack/dashboard/vendor/rbl/__stubs__/Network/PacketVerManager.js');

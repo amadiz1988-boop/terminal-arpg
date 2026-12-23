@@ -110,6 +110,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, layered =
     return fbo;
   };
   const want = { mode: 0, strength: 0, focusY: 0.5, band: 0.12, feather: 0.22, range: 0.16, rack: 0, dir: 'near', focusA: [0.5, 0.5], focusB: [0.5, 0.5], dist: [0, 0], tilt: true };
+  let ran = false; PostProcess.depthRead = () => ran; // 這一格景深有跑＝要讀場景的深度；沒跑就不必把深度存回記憶體（odin-rbl-post-lazy.mjs，FPS-4 e）
   let resident = false, told = false, blurP = null, compP = null, quad = null, half = [], warm = 0;
   const target = (w, h, old) => {
     if (old) { gl.deleteTexture(old.tex); gl.deleteFramebuffer(old.fb); }
@@ -123,7 +124,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, layered =
   const drawQuad = p => { gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(p.attribute.aPosition); gl.vertexAttribPointer(p.attribute.aPosition, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 6); };
   const Module = {
     program: () => compP,
-    isActive: () => resident && amount() > 0 && !standDown() && (warm > 0 || !layered() || (want.mode === 1 && want.strength > 0)),
+    isActive: () => (ran = resident && amount() > 0 && !standDown() && (warm > 0 || !layered() || (want.mode === 1 && want.strength > 0))),
     init(g) {
       blurP = createProgram(g, VS, BLUR); compP = createProgram(g, VS, COMP);
       quad = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, quad); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), g.STATIC_DRAW);
@@ -141,7 +142,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, layered =
         g.useProgram(blurP); g.activeTexture(g.TEXTURE0); g.uniform1i(blurP.uniform.uTex, 0); g.viewport(0, 0, hw, hh);
         let src = input;
         for (let r = 0; r < DOF.rounds; r++) for (const [i, dx, dy] of [[0, 1, 0], [1, 0, 1]]) {
-          g.bindFramebuffer(g.FRAMEBUFFER, half[i].fb); g.bindTexture(g.TEXTURE_2D, src);
+          g.bindFramebuffer(g.FRAMEBUFFER, half[i].fb); g.clear(g.COLOR_BUFFER_BIT); g.bindTexture(g.TEXTURE_2D, src); // 先清：同 odin-gfx.mjs 的小圖（FPS-4 e）
           g.uniform2f(blurP.uniform.uStep, dx * DOF.radius / hw, dy * DOF.radius / hh); drawQuad(blurP); src = half[i].tex;
         }
       }

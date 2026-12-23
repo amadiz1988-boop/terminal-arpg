@@ -50,7 +50,7 @@ const DIRECTOR_MUTANTS = [
   ['低血不回主機', 'const emergency = () => dead || hpLow() || attackers.size >= HUNT.swarm;', 'const emergency = () => dead || attackers.size >= HUNT.swarm;'],
   ['被圍不回主機', 'const emergency = () => dead || hpLow() || attackers.size >= HUNT.swarm;', 'const emergency = () => dead || hpLow();'],
   ['出事時離場不結束', "if (danger && !wasSafe) { if (dep) endDepart(tick, 'abort'); else start(choose(tick), tick, true); }", 'if (danger && !wasSafe && !dep) start(choose(tick), tick, true);'],
-  ['出事期間照常排鏡', 'calm = !danger && tick >= safeUntil,', 'calm = true,'],
+  ['出事期間照常排鏡', 'calm = !danger && tick >= safeUntil &&', 'calm ='],
   ['解除後立刻恢復排鏡', 'if (!danger && wasSafe) safeUntil = tick + HUNT.safeMs;', ''],
   ['出事回主機佔配額', "start(choose(now), now, how === 'abort');", 'start(choose(now), now, false);'],
   // 離場
