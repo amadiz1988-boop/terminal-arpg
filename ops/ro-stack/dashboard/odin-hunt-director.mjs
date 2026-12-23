@@ -529,18 +529,20 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
   }
   // 子畫面的來源：A 主機的近版（距主角 10.5 格、高 1.7 格、40°，§5.4）。對焦：全清楚｜#12 子母畫面｜R11
   // r2（審查擋合併 2、4）：這台機是架好的（dep.cam＝相對主角的機位），不跟著目標或面向每幀重算——換目標時不瞬移、放大時構圖不變；
-  // 跟主角用限速的錨點（dep.anchor，每秒最多 9 格）。架機時八個方位挑一個站得住、看得見主角的（視線兩旁一格內沒有樹）；被擋 0.5 秒就換到別的方位。
+  // 跟主角用限速的錨點（dep.anchor，每秒最多 9 格）。架機時八個方位挑一個站得住、看得見主角的（視線兩旁一格內沒有樹）；被地物或怪擋 0.5 秒就換到別的方位，八個都不行就留在原位。
   // 第 2 包：注視點往主角實際位置偏（最多 2.5 格）——錨點限速落後時，走動中的主角不貼到畫面邊（對調時只在框內 91% 的那一段）；瞬到的主角不會把畫面甩過去。
   const pipView = () => { const a = dep.anchor, c = dep.cam, h = pos('hero') ?? a, g = [h[0] - a[0], h[1] - a[1]], l = Math.hypot(...g), k = l > 2.5 ? 2.5 / l : 1;
     return { eye: liftLow([a[0] + c[0], a[1] + c[1], a[2] + c[2]]), aim: [a[0] + g[0] * k, a[1] + g[1] * k, a[2] + 1.2], fov: 40 }; };
   const pipBig = now => { if (!dep || dep.bigAt === null) return 0; const t = now - dep.bigAt, e = clamp(Math.min(t / HUNT.bigInMs, (HUNT.bigMs - t) / HUNT.bigOutMs), 0, 1); return e * e * (3 - 2 * e); };
+  // 這個畫面裡主角有沒有被怪擋住一半以上（或一隻怪占掉四成畫面）。
+  const shaded = v => crowded(v, frameBox(v, pos('hero'), bulk('hero'), aspect()), null, 0.5, 1, 0.4, true);
   function pipPlace(d, now) {
-    const a = d.anchor, bx = heading[1] * side, by = -heading[0] * side; let pick = null;
+    const a = d.anchor, bx = heading[1] * side, by = -heading[0] * side; let pick = d.camK < 0 ? null : [d.cam, d.camK];
     for (const k of [0, 4, 1, 7, 2, 6, 3, 5]) {
       if (k === d.camK) continue;
       const c = Math.cos(k * 45 * DEG), s = Math.sin(k * 45 * DEG), off = [(bx * c - by * s) * 10.5, (bx * s + by * c) * 10.5, 1.7], eye = liftEye([a[0] + off[0], a[1] + off[1], a[2] + off[2]]);
       pick ??= [off, k];
-      if (stand(eye) && sees(eye, up(a, 0.8), 1)) { pick = [off, k]; break; }
+      if (stand(eye) && sees(eye, up(a, 0.8), 1) && !shaded({ eye, aim: up(a, 1.2), fov: 40 })) { pick = [off, k]; break; }
     }
     [d.cam, d.camK] = pick; d.camAt = now; d.badMs = 0;
   }
@@ -577,7 +579,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     if (wantPip !== d.pip) { d.pip = wantPip; counts[wantPip ? 'pipOn' : 'pipOff']++; if (wantPip && !d.fade) { d.camK = -1; pipPlace(d, now); } }
     d.fade = clamp(d.fade + (d.pip ? dt : -dt) / HUNT.pipFadeMs, 0, 1);
     if (d.pip) { // 子畫面那台也要看得見主角：被擋 0.5 秒、而且這個機位已經播了 2 秒，就換方位（子畫面裡的一次切，不佔主畫面配額）
-      d.badMs = sees(pipView().eye, up(h, 0.8), 1) ? 0 : d.badMs + dt;
+      d.badMs = sees(pipView().eye, up(h, 0.8), 1) && !shaded(pipView()) ? 0 : d.badMs + dt;
       if (d.badMs >= 500 && now - d.camAt >= HUNT.minShotMs) { pipPlace(d, now); counts.pipMoves++; }
     }
     const rig = main.seg === 'X4' ? 'E' : 'F'; // 第二攝製組（E）：降到怪的高度看別處的那一段；其餘是空拍組（F）

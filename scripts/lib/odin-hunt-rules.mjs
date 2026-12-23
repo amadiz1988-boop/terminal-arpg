@@ -212,9 +212,10 @@ export const RULES = [
     const dark = world(mod, { walkable: (x, y) => Math.hypot(x - 200, y - 200) < 3 }); dark.director.set(true, dark.tick); dark.mob(50, 201, 200); n = 0; // 四周都是樹：子畫面怎麼架都被擋
     dark.run(120000, tick => { if (tick % 640 === 8) { dark.hit(1, 50); if (++n % 6 === 0) { dark.kill(50); dark.mob(50, 201, 200); } } });
     const d = dark.frames.at(-1).d; assert.ok(d.departures >= 1 && d.pipOn >= 1, '前提：有離場、子畫面開過'); assert.equal(d.bigs, 0, '子畫面被擋著：擊殺不放大（放大的會是一格樹）');
-    let prev = null, lastMove = null, moves = 0;
-    for (const f of dark.frames) { if (f.out?.pip && prev?.out?.pip && Math.hypot(...f.out.pip.eye.map((x, k) => x - prev.out.pip.eye[k])) > 2.5) { if (lastMove !== null && f.at - lastMove < 30000) { moves++; assert.ok(f.at - lastMove >= 1980, `子畫面 ${f.at - lastMove} ms 就又換機位（一個機位至少播 2 秒）`); } lastMove = f.at; } prev = f; }
-    assert.ok(moves >= 2, `前提：一直被擋時有在換方位（${moves} 次）`);
+    const spin = world(mod, { walkable: (x, y) => Math.hypot(x - 200, y - 200) < 3 || Math.cos(Math.atan2(x - 200, y - 200) - Math.floor(spin.tick / 1500) * 1.9) > Math.cos(0.9) }); spin.director.set(true, spin.tick); spin.mob(50, 201, 200); n = 0; // 缺口每 1.5 秒轉到別的方向：一直要換方位
+    spin.run(120000, tick => { if (tick % 640 === 8) { spin.hit(1, 50); if (++n % 6 === 0) { spin.kill(50); spin.mob(50, 201, 200); } } });
+    const swaps = list => { let prev = null, lastMove = null, moves = 0; for (const f of list) { if (f.out?.pip && prev?.out?.pip && Math.hypot(...f.out.pip.eye.map((x, k) => x - prev.out.pip.eye[k])) > 2.5) { if (lastMove !== null && f.at - lastMove < 30000) { moves++; assert.ok(f.at - lastMove >= 1980, `子畫面 ${f.at - lastMove} ms 就又換機位（一個機位至少播 2 秒）`); } lastMove = f.at; } prev = f; } return moves; };
+    const turns = swaps(spin.frames), idle = swaps(dark.frames); assert.ok(turns >= 2, `前提：缺口一直轉時有在換方位（${turns} 次）`); assert.equal(idle, 0, `八個方位都被擋：留在原位，不在兩個都看不到的方位之間換（換了 ${idle} 次）`);
   }],
   ['高位鏡不排在樹下（審查擋合併 4）：到處是樹時，高遠鏡、吊臂弧、POV 收尾的拉遠一開鏡主角 3 格內都沒有樹；POV 照常出現', mod => {
     const trees = (x, y) => !(((x % 15) + 15) % 15 === 4 && ((y % 15) + 15) % 15 === 4), under = h => { for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) if (dx * dx + dy * dy <= 9 && !trees(Math.round(h[0]) + dx, Math.round(h[1]) + dy)) return true; return false; };

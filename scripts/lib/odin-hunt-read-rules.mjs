@@ -115,6 +115,15 @@ function holeOf(v, ground, aspect) {
   for (let j = 0; j < 12; j++) for (let i = -2; i <= 2; i++) { const d = [0, 1, 2].map(q => f[q] + r[q] * i * 0.45 * k * aspect + u[q] * (j / 12 - 1) * k); if ([0.25, 0.4, 0.55, 0.7, 0.85, 1].some(s => v.eye[2] + d[2] * s < ground(v.eye[0] + d[0] * s, v.eye[1] + d[1] * s))) n++; }
   return n / 120;
 }
+// 離場的小視窗：主角四周站著 many 隻怪，小視窗裡他被擋掉一半以上的時間比例（小視窗的寬高比 0.657）。
+function pipShaded(mod, many) {
+  let n = 0, bad = 0; const w = world(mod, { smooth: true, body: j => (j === 'hero' ? FOOT : SIZE[j]) }), step = hunt(w, { smooth: true }), ring = new Map(), frame = w.director.frame; let id = 7000;
+  w.director.frame = t => { const r = frame.call(w.director, t); if (r?.pip && r.pipAlpha === 1) { n++; bad += veiled(boxOf(r.pip, w.hero.position, FOOT, 0.657), [...w.mobs.values()].map(m => boxOf(r.pip, m.position, SIZE[m.job], 0.657))) >= 0.5; } return r; };
+  w.panels = 5; w.director.set(true, w.tick); w.run(480000, t => { step(t); const h = w.hero.position; for (const k of ring.keys()) { const m = w.mobs.get(k); if (!m || Math.hypot(m.position[0] - h[0], m.position[1] - h[1]) > 16) { w.mobs.delete(k); ring.delete(k); } }
+    while (ring.size < many) { const a = id * 2.4, d = 5 + (id % 7); w.mob(++id, h[0] + Math.cos(a) * d, h[1] + Math.sin(a) * d, MIX[id % 5]); ring.set(id, 1.1 + (id % 9) * 0.45); }
+    for (const [k, stop] of ring) { const m = w.mobs.get(k), dx = h[0] - m.position[0], dy = h[1] - m.position[1], d = Math.hypot(dx, dy), s = Math.min(16 / 300, d - stop) / (d || 1); if (s > 0) m.position = [m.position[0] + dx * s, m.position[1] + dy * s, 0]; } });
+  return { n, bad: bad / n };
+}
 export const READ_RULES = [
   ['看得懂在打誰 ≥75%、主角被切 ≤7%、硬切 ≤2.5 刀／分，仰角環繞與低機位不比改前少（工作單第 3、4 項）：走路打波利、大小混雜、騎乘、弓手法師，各九段', mod => {
     // 改前（同一把尺）：看得懂 67／56／36／47%、被切 10／11／31／5%、每分鐘 4.9／4.9／4.9／4.3 刀；仰角環繞 12.0%、貼地弧 2.0%、低機位 45.2%、看得到地平線 85.1%、洞穴看得懂 55%
@@ -130,6 +139,7 @@ export const READ_RULES = [
     // 改前（同一把尺）：正前方最久 8.0 秒、偏一邊 14.4 秒；30 隻圍著時一隻怪占畫面四成以上 30～37%、主角被蓋到只剩頭 52～58%，連續最久 25～28 秒，會打主角時 18 秒
     for (const [side, name] of ['正前方', '偏一邊', '圍毆時擋住高位鏡'].entries()) { const r = parked(mod, side); assert.ok(r.length >= 12, `${name}：前提，量到 ${r.length} 次`); assert.ok(r.at(-1) <= 2600, `${name}：最久 ${(r.at(-1) / 1000).toFixed(1)} 秒才看得到主角（中位 ${(r[r.length >> 1] / 1000).toFixed(1)}）`); }
     for (const fierce of [false, true]) { const r = swarm(mod, fierce, 0); assert.ok(r.most <= (fierce ? 4500 : 3600), `${fierce ? '會打主角' : '不打主角'}的 30 隻：連續 ${(r.most / 1000).toFixed(1)} 秒塞滿畫面或蓋住主角`); assert.ok(r.blob <= 0.06 && r.hidden <= 0.08, `一隻怪占畫面四成以上 ${pc(r.blob)}、主角被蓋住 ${pc(r.hidden)}`); }
+    { const r = pipShaded(mod, 30); assert.ok(r.n > 3000, `前提：小視窗開了 ${r.n} 幀`); assert.ok(r.bad <= 0.7, `離場的小視窗裡主角被怪擋掉一半以上的時間 ${pc(r.bad)}`); } // 實量 52%；小視窗不看怪的話 95%
     { const w = world(mod, { smooth: true, body: j => (j === 'hero' ? FOOT : SIZE[j]) }); let next = 0; w.mob(7, 201.2, 200); for (let i = 0; i < 14; i++) { const a = (i / 14) * 2 * Math.PI, r = 1.2 + (i % 3) * 0.5; w.mob(100 + i, 200 + Math.cos(a) * r, 200 + Math.sin(a) * r, 1040); }
       w.director.set(true, w.tick); w.run(60000, t => { if (t < next) return; next = t + 500; w.hit(1, 7); for (const id of [100, 101, 102]) w.hit(id, 1); }); const cuts = w.frames.filter((f, i) => i && f.out?.cut).length; assert.ok(cuts <= 3, `四面八方都被擋住、哪個方位都一樣，一分鐘還切了 ${cuts} 刀`); }
   }],
