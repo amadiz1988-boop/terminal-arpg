@@ -527,7 +527,8 @@ export function installStrike(env) {
     gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, from); gl.viewport(0, 0, W, H); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   }
   // 這一格有沒有負片。場景畫到「還沒畫任何人」時接線端先叫 keep()：有負片才留深度；沒叫（或沒留到）就在後製前才留
-  let ahead; const beatNow = () => (S?.mode === 'run' || wounded > 2 || !heart.busy() ? null : heart.at(now(), middle)), keep = () => { ahead = beatNow(); masked = null; if (ahead) guard(room); };
+  // main：現在畫的是主畫面。沉浸的子畫面、漫畫小格是同一格多畫一次（odin-hunt-stage.mjs second，跳過 PostProcess 的 prepare／render）：那一次不能留深度、不能換畫布範圍，不然小格裡的人會放大、跑位
+  let ahead, main = false; const beatNow = () => (S?.mode === 'run' || wounded > 2 || !heart.busy() ? null : heart.at(now(), middle)), keep = () => { if (!main) return; ahead = beatNow(); masked = null; if (ahead) guard(room); };
   let edge = null; const EDGE = { unit: 4 }; // 負片輪廓線的小圖 { tex, fb, w, h }；單元 4 每幀都有人重綁（odin-gfx.mjs bindLight），借用完解綁就好
   function dropEdge() { if (edge) { gl.deleteTexture(edge.tex); gl.deleteFramebuffer(edge.fb); edge = EDGE.tex = null; } }
   function edges(scene) { // 每點讀畫面 12 次的那一步只在這裡做，解析度減半＝四分之一的點。會動的畫面每格一次；定格的畫面整刀兩次（留住那一幀、大字寫進去）
@@ -592,8 +593,8 @@ export function installStrike(env) {
   }
   // 掛點：Legacy 每幀 PostProcess.prepare（MapRenderer.js:312 場景開始）與 render（:427 最後一步）前後；不登記成後製模組（多一個效果就多一張全畫面緩衝，odin-rbl-post-lazy.mjs）。
   const { prepare, render, clean } = PostProcess; // oxlint-disable-line typescript/unbound-method -- 存著原本的，用 .apply(this) 呼叫
-  PostProcess.prepare = function (...a) { before(); return prepare.apply(this, a); };
-  PostProcess.render = function (...a) { const early = ahead !== undefined, c = early ? ahead : beatNow(); ahead = undefined; if (c) guard(() => { if (!early) room(); maskHero(); }); const r = render.apply(this, a); after(c); return r; };
+  PostProcess.prepare = function (...a) { main = true; before(); return prepare.apply(this, a); };
+  PostProcess.render = function (...a) { main = false; const early = ahead !== undefined, c = early ? ahead : beatNow(); ahead = undefined; if (c) guard(() => { if (!early) room(); maskHero(); }); const r = render.apply(this, a); after(c); return r; };
   PostProcess.clean = function (...a) { cancel(); return clean.apply(this, a); }; // 換圖
 
   // 身上的星雲（odin-strike-aura.mjs）：什麼時候畫、畫在場景的哪一層由接線端決定（odin-strike-stage.mjs）；負片的遮罩與定格時的主角那一張也一起畫，所以跟主角一樣一直是彩色
