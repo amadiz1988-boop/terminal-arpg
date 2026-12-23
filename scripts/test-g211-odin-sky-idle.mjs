@@ -126,10 +126,10 @@ function unblended(sky, install) {
 }
 // C8：照不到畫面的燈（夜裡主角的火把、路燈）不送進著色器；挑哪幾盞、照亮角色的還是原本那份
 function lampsSeen(install) {
-  const ent = { objecttype: 0, action: 0, ACTION: { IDLE: 0, DIE: 8, SIT: 2 }, position: [10, 20, 0], direction: 4 }, r = gfxRig({ install, io: { EntityManager: { forEach(cb) { cb(ent); } }, hero: () => ent } }); let sent = null;
-  r.gl.uniform1i = (l, v) => { if (l?.n === 'uG211Ln') sent = v; }; r.Ground.init(r.gl, {}); r.gfx.forceTime(Date.parse('2026-12-09T20:00:00+08:00')); r.gfx.forceWeather('clear');
-  const look = at => { const c = camera(glMatrix, { at, yaw: 0, pitch: 200, dist: 20, fov: 30, aspect: 0.5 }); r.advance(17); r.Ground.render(r.gl, c.view, c.proj, null, null, { direction: [-0.5, -0.707, -0.5] }); return sent; };
-  assert.deepEqual([look([10.5, -1, 20.5]), look([10.5, -1, 20.5])], [1, 1], '看著主角：火把要算'); assert.equal(look([300, -1, 300]), 0, '看別的地方：火把照不到，不算'); assert.equal(r.gfx.diagnostics().lightList.length, 1, '挑燈本身沒變（照亮角色的還是那份）');
+  const ent = { objecttype: 0, action: 0, ACTION: { IDLE: 0, DIE: 8, SIT: 2 }, position: [10, 20, 0], direction: 4 }, r = gfxRig({ install, io: { EntityManager: { forEach(cb) { cb(ent); } }, hero: () => ent } }); let sent = [];
+  r.gl.uniform1i = (l, v) => { if (l?.n === 'uG211Ln') sent.push(v); }; r.Ground.init(r.gl, {}); r.gfx.forceTime(Date.parse('2026-12-09T20:00:00+08:00')); r.gfx.forceWeather('clear');
+  const look = at => { const c = camera(glMatrix, { at, yaw: 0, pitch: 200, dist: 20, fov: 30, aspect: 0.5 }); r.advance(17); sent = []; r.Ground.render(r.gl, c.view, c.proj, null, null, { direction: [-0.5, -0.707, -0.5] }); return sent; };
+  assert.deepEqual([look([10.5, -1, 20.5]), look([10.5, -1, 20.5])], [[1, 1], [1, 1]], '看著主角：地面、角色，火把要算'); assert.deepEqual(look([300, -1, 300]), [0, 1], '看別的地方：火把照不到，地面不算；角色照舊（腳在畫面外、身體在畫面裡的也要亮）'); assert.equal(r.gfx.diagnostics().lightList.length, 1, '挑燈本身沒變（照亮角色的還是那份）');
 }
 test('C8：照不到畫面的燈不送進著色器', () => lampsSeen(installGfx));
 const source = file => readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');

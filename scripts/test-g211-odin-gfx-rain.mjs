@@ -754,7 +754,7 @@ void test('odin-gfx 平衡器: 雨 ×幾成就畫幾成滴、雨量本身不動�
   see(); const full = see(); assert.ok(full.drawn > 300 && full.lights === 1);
   knob.rain = 0.5; const half = see(); assert.ok(Math.abs(half.drawn - full.drawn / 2) <= 1 + Math.abs(half.amount - full.amount) * 1000, `${half.drawn} of ${full.drawn}`); assert.deepEqual([half.puddle, half.lights], [full.puddle, 1]);
   const warm = () => r.gfx.diagnostics().lightList[0].slice(4).reduce((a, b) => a + b), lit = () => r.Ground.getShadowFactor(10, 20), bright = lit(), dark = 0.77; // 0.77：原廠明暗（rig）
-  assert.ok(warm() > 0.3 && bright > dark + 0.1); const b = warm(); knob.lamps = 0.25; see(); assert.ok(Math.abs(warm() / b - 1) < 0.1, '最多留 3 盞：只有主角身上這一盞，不變暗（火把會閃，容許一成）'); knob.lamps = 0.2 / 12; see(); assert.ok(Math.abs(warm() / b - 0.2) < 0.1, '只剩 0.2 盞的份：最後一盞淡到兩成'); assert.ok(lit() < bright && lit() > dark, `淡：角色也暗下來 ${lit()} / ${bright}`); knob.lamps = 0; assert.equal(see().lights, 0); assert.ok(Math.abs(lit() - dark) < 1e-6, '0：沒有燈，照原廠明暗');
+  assert.ok(warm() > 0.3 && bright > dark + 0.1); const b = warm(); knob.lamps = 0.25; see(); assert.ok(Math.abs(warm() / b - 1) < 0.1, '最多留 3 盞：只有主角身上這一盞，不變暗（火把會閃，容許一成）'); knob.lamps = 0.2 / 12; see(); assert.ok(Math.abs(warm() / b - 0.2) < 0.1, '只剩 0.2 盞的份：最後一盞淡到兩成'); assert.ok(lit() < bright && lit() > dark, `淡：角色也暗下來 ${lit()} / ${bright}`); knob.lamps = 0; assert.equal(see().lights, 0); assert.ok(Math.abs(lit() - dark) < 1 / 128, '0：沒有燈，照原廠明暗（那一格低位多藏了色相，亮度差不到 1/128：odin-gfx-actor.mjs packTone）');
   knob.rain = knob.lamps = 1; const back = see(); assert.equal(back.lights, 1); assert.ok(Math.abs(back.drawn - full.drawn) <= 1 + Math.abs(back.amount - full.amount) * 1000 && warm() > 0.3);
 });
 

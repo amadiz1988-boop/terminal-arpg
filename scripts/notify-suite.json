@@ -832,6 +832,7 @@
     "scripts/test-g211-phone-context.mjs",
     "scripts/test-g211-phone-idle.mjs",
     "scripts/test-g211-balance.mjs",
+    "scripts/test-g211-odin-gfx-actor.mjs",
     "scripts/test-g211-ground-tight.mjs",
     "scripts/test-g211-map-chunks-browser.mjs",
     "scripts/test-g211-ground-cut.mjs",
