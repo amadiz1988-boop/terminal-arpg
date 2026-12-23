@@ -5192,6 +5192,7 @@ $('#characterForm').onsubmit = async (event) => {
 // the creation page returns here. 刪除角色 is the roadmap VOLUNTARY_RELEASE: the
 // character stays in the world as a FREE_AGENT and the player loses control.
 let characterReleaseUsed = false;
+const CHARACTER_RELEASE_PAUSED = true; // 使用者 12/23：刪角後新角色進不了遊戲（審查 S-1），修好前關閉；伺服器也擋
 let accountCredentials = { password: true, google: false, discord: false };
 let characterAutonomyEligible = false;
 function setCharacterSelectState(state) {
@@ -5204,9 +5205,9 @@ function setCharacterSelectState(state) {
   $('#selectEnter').hidden = empty;
   $('#selectEnter').disabled = empty;
   // Each account may release a character once in its lifetime (anti-reroll).
-  $('#selectRelease').disabled = characterReleaseUsed;
-  $('#selectRelease').textContent = characterReleaseUsed ? '刪除已使用' : '刪除角色';
-  $('#selectRelease').title = characterReleaseUsed ? '每個帳號只能刪除角色一次' : '';
+  $('#selectRelease').disabled = CHARACTER_RELEASE_PAUSED || characterReleaseUsed;
+  $('#selectRelease').textContent = characterReleaseUsed ? '刪除已使用' : CHARACTER_RELEASE_PAUSED ? '刪除暫停' : '刪除角色';
+  $('#selectRelease').title = characterReleaseUsed ? '每個帳號只能刪除角色一次' : CHARACTER_RELEASE_PAUSED ? '刪除角色暫停開放，修好後恢復' : '';
 }
 function showEmptyCharacterSelect(notice = '') {
   setAuthLoading(false);
@@ -5253,7 +5254,7 @@ function closeCharacterRelease() {
   $('#selectRelease').focus({ preventScroll: true });
 }
 function openCharacterRelease() {
-  if ($('#characterSelectForm').dataset.state !== 'ready' || characterReleaseUsed) return;
+  if ($('#characterSelectForm').dataset.state !== 'ready' || characterReleaseUsed || CHARACTER_RELEASE_PAUSED) return;
   const usesPassword = Boolean(accountCredentials.password);
   const eligible = characterAutonomyEligible;
   $('#characterReleaseName').textContent = $('#selectCharacterName').textContent;
