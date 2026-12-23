@@ -52,7 +52,7 @@ function herdTo(n) {
   for (; herd < n; herd++) { const r = 2.5 + (herd % 5) * 1.1, q = herd * 2.399; P.local({ e: 'in', id: HERD + herd, kd: 'mob', cls: [1002, 1063, 1113, 1031, 1049][herd % 5], x: Math.round(x + r * Math.cos(q)), y: Math.round(y + r * Math.sin(q)), dir: herd % 8, st: 0, spd: 200, opt: 0, lv: 10, hp: 50, mhp: 50, nm: '' }); }
 }
 const hits = i => { if (i % 9 === 0) for (let k = 0; k < 3; k++) P.local({ e: 'act', s: SELF, t: HERD + (i / 3 + k) % herd, ty: 0, at: Date.now(), amo: 400, dmo: 300, dmg: 317 + (i * 37 + k * 211) % 1900, div: 1, dmg2: 0 }); };
-const bolts = i => { if (i % 30 === 0) P.local({ e: 'skl', s: SELF, t: HERD, sk: 19, lv: 10, at: Date.now(), amo: 300, dmo: 200, dmg: 3000, div: 3, ty: 8 }); }; // 半秒一次火箭術：前一次的光還沒演完，所以每格都有技能光
+const bolts = i => { if (i % 60 === 0) P.local({ e: 'skl', s: SELF, t: HERD, sk: 19, lv: 10, at: Date.now(), amo: 300, dmo: 200, dmg: 3000, div: 10, ty: 8 }); }; // 一秒一次火箭術，照伺服器送的（rathena skill_db MG_FIREBOLT：10 級十發、Multi_Hit＝8）：前一次還沒落完，所以每格都有技能光
 function hold(on) { // 鏡頭釘在這一刻：原廠每格更新完，換回來
   const C = P.parts().camera; C.update = update; if (!on) return;
   const still = ['modelView', 'projection', 'normalMat', 'focus'].map(k => [C[k], [...C[k]]]);
