@@ -218,17 +218,7 @@ EffectManager.spamEffect = function (Params, ...rest) {
   endingCopy = made > 2;
   try { return spamEffect(Params, ...rest); } finally { endingCopy = false; }
 };
-// G8L-211 R2: iOS Safari has no requestIdleCallback (app.js:4974). MemoryManager.clean marks a clean as running and then calls it
-// (Core/MemoryManager.js:137-141): the throw leaves the mark set, so nothing loaded is ever freed again and memory grows until the tab dies.
-// Legacy's own fallback for the same call is a timeout (Network/NetworkManager.js:92-97); its deadline here leaves the chunk time to work
-// (MemoryManager.js:146 stops at timeRemaining 0; at most 5 a chunk, :144). It is lent only while Legacy's clean runs: the page's own idle
-// checks (app.js:4973, odin-eye.js:621) keep their timeouts.
-if (typeof globalThis.requestIdleCallback !== 'function') {
-  const lend = run => { globalThis.requestIdleCallback = idle; try { return run(); } finally { delete globalThis.requestIdleCallback; } };
-  const idle = callback => setTimeout(() => lend(() => callback({ didTimeout: true, timeRemaining: () => 1 })), 1);
-  const clean = MemoryManager.clean;
-  MemoryManager.clean = (gl, now) => lend(() => clean(gl, now));
-}
+// G8L-211 R2: iOS Safari has no requestIdleCallback, which MemoryManager.clean needs: the bundler gives that call its own fallback (scripts/gen-odin-rbl-bundle.mjs idleClean).
 
 // web-perf-bisect r3: Legacy's remove() asks gl.isTexture() per texture (Core/MemoryManager.js:228-233, a GPU round trip; its cleanChunk too): textures go first.
 MemoryManager.remove = removeWithoutQuery(MemoryManager.remove, MemoryManager); const keptLooks = keepLooks(MemoryManager), unwornLooks = keepLooks(MemoryManager); // r4: looks decoded ahead (primeLooks) wait for the hero (enter)
