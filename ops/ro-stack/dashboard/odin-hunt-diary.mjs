@@ -45,9 +45,9 @@ export function deviceOf(nav = globalThis.navigator, win = globalThis) {
 // 貼圖／緩衝存活數（建立減刪除）：只包 create／delete 加減計數，不存清單；同一張刪兩次只減一次。context 一建好就包（odin-rbl-stage boot）。
 // texBytes（iphone-hang）：貼圖估計位元組＝上傳時第 0 層 寬×高×每像素（generateMipmap 加三分之一、texStorage 照層數），刪掉時扣回；只在上傳／刪除時算，每幀不碰。
 export const live = { tex: 0, buf: 0, texBytes: 0 };
-const held = new WeakMap(); // texture -> 估計位元組
+const held = new WeakMap(), whole = new WeakSet(); // texture -> 估計位元組；whole：縮圖鏈那三分之一已經算進去的（每幀重做縮圖鏈的，不再加一次）
 const BPP = gl => new Map([[gl.RGBA, 4], [gl.RGB, 3], [gl.LUMINANCE_ALPHA, 2], [gl.LUMINANCE, 1], [gl.ALPHA, 1], [gl.RED, 1], [gl.RG, 2], [gl.R8, 1], [gl.RG8, 2]]);
-function hold(gl, binding, bytes) { const t = gl.getParameter(binding); if (!t || typeof t !== 'object' || t.diaryGone) return; live.texBytes += bytes - (held.get(t) ?? 0); held.set(t, bytes); }
+function hold(gl, binding, bytes, mips = false) { const t = gl.getParameter(binding); if (!t || typeof t !== 'object' || t.diaryGone) return; live.texBytes += bytes - (held.get(t) ?? 0); held.set(t, bytes); if (mips) whole.add(t); else whole.delete(t); }
 const sized = (s) => [s?.videoWidth || s?.naturalWidth || s?.displayWidth || s?.width || 0, s?.videoHeight || s?.naturalHeight || s?.displayHeight || s?.height || 0];
 export function countGl(gl) {
   if (!gl || gl.diaryCounts) return;
@@ -57,11 +57,11 @@ export function countGl(gl) {
     gl[make] = function (...args) { const o = create.apply(this, args); if (o) live[key]++; return o; };
     gl[drop] = function (o) { if (o && typeof o === 'object' && !o.diaryGone) { o.diaryGone = true; live[key]--; if (key === 'tex') { live.texBytes -= held.get(o) ?? 0; held.delete(o); } } return remove.call(this, o); };
   }
-  const bpp = BPP(gl), T2 = gl.TEXTURE_BINDING_2D, TA = gl.TEXTURE_BINDING_2D_ARRAY, wrap = (name, bytes) => { const f = gl[name]; if (typeof f === 'function') gl[name] = function (...a) { try { const b = bytes(a); if (b) hold(this, b[0], b[1]); } catch { /* an estimate only */ } return f.apply(this, a); }; };
+  const bpp = BPP(gl), T2 = gl.TEXTURE_BINDING_2D, TA = gl.TEXTURE_BINDING_2D_ARRAY, wrap = (name, bytes) => { const f = gl[name]; if (typeof f === 'function') gl[name] = function (...a) { try { const b = bytes(a); if (b) hold(this, b[0], b[1], b[2]); } catch { /* an estimate only */ } return f.apply(this, a); }; };
   wrap('texImage2D', a => (a[0] !== gl.TEXTURE_2D || a[1] !== 0 ? null : [T2, (a.length >= 8 ? a[3] * a[4] : sized(a[5]).reduce((x, y) => x * y)) * (bpp.get(a.length >= 8 ? a[6] : a[3]) ?? 4)]));
-  wrap('texStorage2D', a => (a[0] !== gl.TEXTURE_2D ? null : [T2, a[3] * a[4] * (bpp.get(a[2]) ?? 4) * (a[1] > 1 ? 4 / 3 : 1)]));
+  wrap('texStorage2D', a => (a[0] !== gl.TEXTURE_2D ? null : [T2, a[3] * a[4] * (bpp.get(a[2]) ?? 4) * (a[1] > 1 ? 4 / 3 : 1), a[1] > 1]));
   wrap('texStorage3D', a => (TA === undefined ? null : [TA, a[3] * a[4] * a[5] * (bpp.get(a[2]) ?? 4)]));
-  const mip = gl.generateMipmap; if (typeof mip === 'function') gl.generateMipmap = function (target) { if (target === gl.TEXTURE_2D) { const t = this.getParameter(T2); if (t && held.has(t)) hold(this, T2, held.get(t) * 4 / 3); } return mip.call(this, target); };
+  const mip = gl.generateMipmap; if (typeof mip === 'function') gl.generateMipmap = function (target) { if (target === gl.TEXTURE_2D) { const t = this.getParameter(T2); if (t && held.has(t) && !whole.has(t)) hold(this, T2, held.get(t) * 4 / 3, true); } return mip.call(this, target); };
 }
 const read = (storage, key = DIARY.key) => { try { const v = JSON.parse(storage?.getItem(key) ?? 'null'); return key === DIARY.key ? (Array.isArray(v) ? v : []) : v; } catch { return key === DIARY.key ? [] : null; } };
 // 上一頁留下的紀錄：這一頁第一次碰到 storage 時取出並清掉（之後這頁寫的是自己的），送一次就沒了。

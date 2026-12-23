@@ -357,6 +357,8 @@ const browserFiles = [
   "odin-glass-splat-stage.mjs",
   "odin-glass-splat.mjs",
   "odin-glass-stage.mjs",
+  "odin-glass-water-gl.mjs",
+  "odin-glass-water.mjs",
   "odin-glass.mjs",
   "odin-gold-poring.mjs",
   "odin-hub-npcs.mjs",
