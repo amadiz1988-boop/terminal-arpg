@@ -165,6 +165,13 @@ export const CHECKS = {
     const web = made('SpiderWeb', LIGHT); web.free = undefined; t.fx.add(web); assert.ok(t.once().fresh); t.fx.free(t.gl); t.once(); t.once(); assert.equal(t.r.gfx.diagnostics().light.active, false, '沒有 free 的類別，換圖清掉之後也不會一直算活著');
     const pc = stage(gfx, { attrs: { antialias: true } }); pc.fx.add(smoke()); assert.equal([1, 2, 3, 4].filter(() => pc.once().fresh).length, 2, '電腦的畫布有 4 倍取樣，開關會換掉邊緣的樣子：照舊跟著 4 秒');
   },
+  '技能光：小圖（貼圖、畫布、深度）開了又關都還回去，不會越積越多：技能演完、換圖、改尺寸': ({ gfx }) => {
+    const s = stage(gfx), { gl, r } = s, live = { Texture: 0, Framebuffer: 0, Renderbuffer: 0 }, FULL = { Texture: 6, Framebuffer: 6, Renderbuffer: 1 }, NONE = { ...live }, Fx = kind([]), M = r.mods()[0];
+    for (const k of Object.keys(live)) { gl['create' + k] = () => { live[k]++; return { k }; }; gl['delete' + k] = x => { if (x) live[k]--; }; }
+    for (let i = 0; i < 3; i++) for (const [name, end] of [['演完 4 秒後', e => { e.needCleanUp = true; r.advance(gfx.GFX.holdMs + 1); M.isActive(); }], ['換圖', e => { M.clean(gl); M.init(gl); e.needCleanUp = true; }]]) {
+      const e = new Fx(1, { dst: LIGHT }); s.fx.add(e); s.ready(); assert.deepEqual(live, FULL, '亮著：小圖六張、深度一塊'); gl.canvas.width += 40; s.ready(); assert.deepEqual(live, FULL, '改尺寸：舊的還了才開新的'); end(e); assert.deepEqual(live, NONE, name + '都還回去');
+    }
+  },
   '技能光：小圖整張蓋掉之前先清（手機的分塊顯示卡沒清就要先把舊的整張讀回來）；重畫的那張從「什麼都還沒加」開始，不管頁面的清屏色': ({ gfx }) => {
     const s = stage(gfx), Fx = kind([]), seq = [], under = s.gl.bindFramebuffer; let at = null; s.fx.add(new Fx(1)); s.fx.add(new Fx(2, { dst: LIGHT })); s.ready();
     s.gl.bindFramebuffer = (t, f) => { if (t !== s.gl.READ_FRAMEBUFFER) at = f; under(t, f); }; s.gl.clear = () => seq.push(['clear', at]); s.gl.clearBufferfv = (what, i, v) => seq.push(['fill', at, s.gl.isEnabled(s.gl.SCISSOR_TEST) ? cut : 'all', [...v]]); let cut = null; s.gl.scissor = (...a) => { cut = a.join(); }; const quad = s.gl.drawArrays; s.gl.drawArrays = (...a) => { seq.push(['draw', at]); assert.equal(s.gl.isEnabled(s.gl.SCISSOR_TEST), false, '畫的時候沒有剪裁框'); quad(...a); };

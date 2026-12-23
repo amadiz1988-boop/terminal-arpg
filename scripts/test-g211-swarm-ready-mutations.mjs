@@ -8,7 +8,7 @@ import { CHECKS, loadContext } from './lib/swarm-ready-checks.mjs';
 const GFX = 'odin-gfx.mjs', LIGHT = 'odin-gfx-light.mjs', SWARM = 'odin-mob-swarm.mjs', CTX = 'odin-rbl-context.mjs', PART = { [GFX]: 'gfx', [LIGHT]: 'gfx', [SWARM]: 'swarm', [CTX]: 'context' }, DASH = '../ops/ro-stack/dashboard/';
 const find = start => { const name = Object.keys(CHECKS).find(k => k.startsWith(start)); assert.ok(name, start); return name; };
 const COUNT = find('技能光：場景畫到一半'), SAME = find('技能光：重畫的筆'), SPRITES = find('技能光：一次送一批的'), WALL = find('技能光：牆和角色'), OWED = find('技能光：這一格場景畫完了'), TWICE = find('技能光：同一個特效混色只設一次'), DYING = find('技能光：這一格剛演完'), NOW = find('技能光：沒更新光場'), SUPER = find('技能光：子類別'), FADE = find('技能光：每畫一次就往前'), THROWS = find('技能光：特效自己丟錯'),
-  LEFT = find('技能光：用完不在'), CAPS = find('開關'), BALANCED = find('技能光：畫質平衡器'), IDLE = find('技能光：沒有會發光'), WIPE = find('技能光：小圖整張'), RENEW = find('換新繪圖環境：每個呼叫'), SKIN = find('換新繪圖環境：爆擊底圖'), GUARD = find('換新繪圖環境：字樣重載時');
+  LEFT = find('技能光：用完不在'), CAPS = find('開關'), BALANCED = find('技能光：畫質平衡器'), IDLE = find('技能光：沒有會發光'), WIPE = find('技能光：小圖整張'), BACK = find('技能光：小圖（貼圖'), RENEW = find('換新繪圖環境：每個呼叫'), SKIN = find('換新繪圖環境：爆擊底圖'), GUARD = find('換新繪圖環境：字樣重載時');
 
 // [改壞什麼, 檔, 原文, 換成, 必須紅的檢查]
 const AGAIN = find('同一個參數'), ENDED = find('開機收尾');
@@ -92,6 +92,10 @@ const MUTANTS = [
   ['不認得的當成沒有光', LIGHT, "effect.constructor.name !== 'EffectPrim'", 'false', IDLE],
   ['腳下那層也算', LIGHT, '!e.renderBeforeEntities && glows(e)', 'glows(e)', IDLE],
   ['演完的還算活著', LIGHT, 'if (e.needCleanUp) alive.delete(e); else if', 'if', IDLE],
+  ['小圖的深度沒還', LIGHT, ' if (t.depth) gl.deleteRenderbuffer(t.depth);', '', BACK],
+  ['小圖的畫布沒還', LIGHT, 'gl.deleteFramebuffer(t.fb); if (t.depth)', 'if (t.depth)', BACK],
+  ['改尺寸時舊的沒還', LIGHT, 'const was = glState.fb; free();', 'const was = glState.fb;', BACK],
+  ['換圖時沒還', LIGHT, 'clean(g) { settle(); free();', 'clean(g) { settle();', BACK],
   ['小圖沒先清', LIGHT, 'g.bindFramebuffer(g.FRAMEBUFFER, t.fb); g.clear(g.COLOR_BUFFER_BIT); ', 'g.bindFramebuffer(g.FRAMEBUFFER, t.fb); ', WIPE],
   ['重畫沒從全黑開始', LIGHT, 'gl.clearBufferfv(gl.COLOR, 0, DARK);', '', WIPE],
   ['第三塊沒從 1 開始', LIGHT, 'gl.clearBufferfv(gl.COLOR, 0, FULL);', '', WIPE],

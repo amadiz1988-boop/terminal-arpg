@@ -11,6 +11,7 @@ export const MUTANTS = {
   '天氣：換圖不補 free': ['odin-rbl-effect-free.mjs', 'for (const W of [CloudWeatherEffect, RainWeather]) freeDroppedWeather(W);', '', 'A'],
   '天氣：雲霧不刪貼圖': ['odin-rbl-effect-free.mjs', '  freeCloudTextures(CloudWeatherEffect);\n', '', 'A'],
   '後製：每次登記都重編': ['odin-rbl-effect-free.mjs', 'if (!made.has(source)) made.set(', 'made.set(', 'A'],
+  '光場：小圖的深度不刪': ['odin-gfx-light.mjs', ' if (t.depth) gl.deleteRenderbuffer(t.depth);', '', 'A'],
   '光場：不刪 quad 緩衝': ['odin-gfx-light.mjs', 'g.deleteBuffer(quad); quad = null;', '', 'A'],
   '玻璃擦痕：換圖不刪擦痕貼圖': ['odin-glass.mjs', 'const dropWipe = () => { if (wipeTex) gl.deleteTexture(wipeTex); wipeTex = mask = beads = null;', 'const dropWipe = () => { wipeTex = mask = beads = null;', 'A'],
   '天翼傷害：lastMiss 回到 Map': ['odin-tw-damage.mjs', 'let lastMiss = new WeakMap();', 'let lastMiss = new Map();', 'C'],
