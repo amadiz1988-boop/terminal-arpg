@@ -124,7 +124,7 @@ export function createPipPacer() {
 // body(id)：主角（'hero'）或那隻怪的圖現在多大 [半寬, 頂高]（格），還沒畫過＝null。
 // 第 2 包：panels()：這支手機現在可以出幾格漫畫分格（0＝不出；舞台由量幀器給 5／3，卡死過就 0）；tops(x, y)：那一格上的地物（原廠 MAP_MODELS 的模型頂點）最高離地幾格，0＝沒有。
 export function createHuntDirector({ hero, entity, selfId, mobs = () => [], ground = () => 0, walkable = () => true, size = () => [400, 400], aspect = () => 0.46,
-  reduced = () => false, indoor = () => false, cave = () => false, upshot = () => UPSHOT.on, hpLow = () => false, pip = () => true, pov = () => true, hide = () => {}, blocked = () => false, panels = () => 0, tops = () => 0, body = () => null }) {
+  reduced = () => false, indoor = () => false, cave = () => false, upshot = () => UPSHOT.on, hpLow = () => false, pip = () => true, pov = () => true, hide = () => {}, blocked = () => false, panels = () => 0, tops = () => 0, body = () => null, steady = () => false }) {
   let on = false, lastTick = 0, holdUntil = 0, since = 0, shown = null, last = null; // shown：最後輸出的節目；last：最後寫出的主畫面（防暈的基準）
   let foe = null, struck = false, lastAct = -1e9, lastHit = -1e9, dead = false, attackers = new Map(), wings = [];
   let take = null, takeAt = 0, wantCut = false, lineRun = 0, opening = 3, side = 1, arc = 0, badSince = null;
@@ -706,7 +706,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
       }
       if (!dep) {
         if (!take) start(choose(tick), tick, true);
-        const age = tick - takeAt, calm = !danger && tick >= safeUntil, slideMs = take.glide?.ms ?? 0, hold = age - slideMs, clock = take.th ? tick : Math.max(takeAt, tick - slideMs); // hold：滑到定位之後過了多久；clock：這一鏡自己的時間（滑的時候停在開頭，巡迴弧邊滑邊轉）
+        const age = tick - takeAt, firm = steady(), calm = !danger && tick >= safeUntil && (!firm || (firm !== 'held' && lostSince !== null && tick - lostSince >= 400)), slideMs = take.glide?.ms ?? 0, hold = age - slideMs, clock = take.th ? tick : Math.max(takeAt, tick - slideMs); // hold：滑到定位之後過了多久；clock：這一鏡自己的時間（滑的時候停在開頭，巡迴弧邊滑邊轉）
         // 擊殺那一拍之後：留 0.9 秒；然後餘韻——該離場就從這裡起飛（§4.6 觸發），否則照排。
         if (calm && killAt !== askedKill && tick - killAt >= 900) { askedKill = killAt; if (departDue(tick)) depart(tick); }
         if (dep) return this.frame(tick);
@@ -729,7 +729,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
         // 洞穴：主角被擋 0.4 秒以上的換機不等配額（記為世界的切，同出事回主機；改前量測洞穴被擋多在等配額的那幾秒）
         const room = cutsIn10(tick) < HUNT.cutsPer10s;
         const stuck = cave() && badSince !== null && tick - badSince >= 400;
-        if (((calm ? due : lost && !comic && age >= HUNT.minShotMs) && tick >= nextTry) || povOver) { // 出事時不排鏡，除非看不到主角：換一個看得到他的高位鏡（找來找去還是現在這個方位就留著，半秒後再找）
+        if (((calm ? due : lost && firm !== 'held' && !comic && age >= HUNT.minShotMs) && tick >= nextTry) || povOver) { // 出事時不排鏡，除非看不到主角：換一個看得到他的高位鏡（找來找去還是現在這個方位就留著，半秒後再找）
           const hp = pos('hero'), t = take.pov ? afterPov(hp, tick) : bad || lostSince !== null ? fallback(tick) : choose(tick, true);
           // 滑得過去就滑（不佔切的配額、不必避開出手）；滑不過去：先留在這一鏡（定住的慢慢推；弧與仰角環繞轉完也算定住了）、半秒後再找。離上一刀夠久（HUNT.restMs 那幾個），而且這一鏡播了 8 秒（或太久沒播、隔著打看不到目標、一直看不懂在打誰）才硬切
           if (t?.glide && lost && sliding(tick)) t.glide = null; // 已經在滑了還是看不到他：不再換一條路重新起步（每次都從慢的開始，等於沒動），直接切
