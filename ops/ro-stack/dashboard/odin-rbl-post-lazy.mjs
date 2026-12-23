@@ -9,7 +9,9 @@
 // 同一幀在主畫面之前多跑的子畫面（odin-hunt-stage.mjs second）也借這一張：scene()。
 // 原廠對照：roBrowser PostProcess 一律雙緩衝；原版客戶端沒有這層後製。
 export const IDLE_FRAMES = 600;
-export function installLazyPost({ PostProcess }) {
+// keep()：畫質平衡器（odin-balance.mjs）正在收東西。它把最後一層後製收掉時，那些幀就成了「沒有效果的幀」，照上面的規則會把整張深度從 16 重配成 24 位元、回來再換回去（各 7～15 MB，那一下會卡）：
+// 收的期間深度留著原來那張。
+export function installLazyPost({ PostProcess, keep = () => false }) {
   const state = { made: 0, released: 0, live: 0 };
   if (typeof PostProcess?.createFbo !== 'function') return state;
   let pool = [], proxies = new Set(), size = null, ours = 0, tearing = 0, frame = 0, plain = null, deep = false;
@@ -27,7 +29,7 @@ export function installLazyPost({ PostProcess }) {
     if (!real.rbo || !flat(gl)) return;
     if (r === pool[0]) {
       const bits = deep ? gl.DEPTH_COMPONENT24 : gl.DEPTH_COMPONENT16;
-      if ((r.depth === real.rbo ? r.bits : gl.DEPTH_COMPONENT16) === bits) return;
+      if ((r.depth === real.rbo ? r.bits : gl.DEPTH_COMPONENT16) === bits || keep()) return;
       gl.bindRenderbuffer(gl.RENDERBUFFER, r.depth = real.rbo); gl.renderbufferStorage(gl.RENDERBUFFER, r.bits = bits, p.width, p.height); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
       return;
     }
@@ -39,7 +41,7 @@ export function installLazyPost({ PostProcess }) {
     if (p.slot) return p.slot.real;
     let r = pool.find(x => !x.taken); // 一律先借前面的：一個效果時兩個代理輪流借，也只用到第一張，第二張才會閒置放掉
     if (!r) {
-      const real = PostProcess.createFramebuffer(gl, p.width, p.height, null);
+      const real = PostProcess.createFramebuffer(gl, p.width, p.height, null, pool.length > 0); // 第二張起只當後製的目標：景深（odin-dof.mjs）別掛深度貼圖
       if (!real) return null;
       pool.push(r = { real, taken: false, used: frame }); state.made++; state.live++;
     }

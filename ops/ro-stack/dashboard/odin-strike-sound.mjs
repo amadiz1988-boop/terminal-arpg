@@ -9,7 +9,7 @@ export const STRIKE_SOUNDS = Object.freeze({
   second: { file: '_frozen_explosion.wav', rate: 0.62, from: 0, take: 0, reverse: false, gain: 0.5, decay: 0 }, // 第二波大塊衝過鏡頭：同一支、低一點小一點
   join: { file: 'effect/wizard_icewall.wav', rate: 1.6, from: 0, take: 0.7, reverse: true, gain: 0.9, decay: 0 },
   seal: { file: 'ice_titan_die.wav', rate: 1, from: 0.88, take: 1.2, reverse: false, gain: 1, decay: 9.5 },
-  total: { file: 'effect/mon_\xbe\xc6\xbc\xf6\xb6\xf3 \xc6\xd0\xc8\xb2\xb1\xc7.wav', rate: 1, from: 0, take: 1.3, reverse: false, gain: 0.9, decay: 0 }, // 總傷害砸下：阿修羅命中（EffectTable.js 266）；韓文檔名用原始位元組，同 Legacy
+  total: { file: 'effect/nc_magma_eruption.wav', rate: 1, from: 0.06, take: 2.6, reverse: false, gain: 0.95, decay: 0 }, // 總傷害最後一個字砸下：岩漿噴發，低沉、餘韻約兩秒（使用者 12/23 聽過樣片選的，換掉阿修羅命中）；重鼓一起響；癒合開始時淡掉
 });
 export const HIT = Object.freeze({ voices: 4, lead: 0.02, decay: 17, take: Object.freeze([0.15, 0.22]), gain: Object.freeze([0.42, 0.95]), rate: Object.freeze([1, 0.86]), rise: 0.12, crit: 'effect/ef_hit2.wav', critGain: 0.62, critTake: 0.32 }); // [一般, 爆擊]；一般的音高隨進度微升 rise；爆擊再疊原版爆擊命中聲 crit（R16；天翼怪在正式版也沒有自己的爆擊聲，同一支，R17）
 // 晚到還補響：那一拍（還沒換下一拍）之外，鼓最多晚幾毫秒、數字的打擊聲最多晚幾毫秒；過了才不響

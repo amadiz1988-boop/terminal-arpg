@@ -200,6 +200,40 @@ void main() { if (uFill.a > 0.0) { o = vec4(uFill.rgb * uFill.a, uFill.a); retur
   if (uPass > 1.5) { edge = 0.0; g = vec3(0.0); } else if (uPass > 0.5) ink = 0.0;
   o = vec4(mix(mix(g, vec3(0.98, 0.98, 1.0), edge), vec3(0.035, 0.031, 0.051), ink), 1.0 - (1.0 - edge) * (1.0 - ink)); }`;
 
+// 總傷害背後的星雲（動作在 odin-strike-total.mjs bloomAt）：九團雲往外鼓、邊緣被雜訊咬成雲絲；顏色與紋路是這一刀那張星雲，最亮的一塊對準字。混色＝預乘透明度，「吸掉多少後面的光」和「自己發多少光」分開（同身上的星雲 odin-strike-aura.mjs）
+// uAt 中心與半徑（css px）；uGo：撐開幾成、炸開後幾秒、濃度、種子；uWipe：掃掉幾成、從哪裡起（沿刀向 px）、1÷長度
+export const BLOOM_VS = `#version 300 es
+precision highp float; uniform vec2 uRes; uniform vec4 uAt; out vec2 vP;
+void main() { vP = uAt.xy + (vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0) * uAt.zw * 1.62; gl_Position = vec4(vP.x / uRes.x * 2.0 - 1.0, 1.0 - vP.y / uRes.y * 2.0, 0.0, 1.0); }`;
+export const BLOOM_FS = `#version 300 es
+precision highp float; in vec2 vP; out vec4 o; uniform vec2 uT, uNebO; uniform mat2 uNebM; uniform sampler2D uNeb; uniform vec4 uAt, uGo, uPuff[9]; uniform vec3 uWipe; uniform float uUnit;
+float hash(vec2 p) { uvec2 q = uvec2(ivec2(p)); uint n = q.x * 1664525u + q.y * 22695477u; n = (n ^ (n >> 15)) * 2246822519u; n ^= n >> 13; return float(n & 0xffffffu) / 16777215.0; }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
+float fbm(vec2 p) { return vn(p) * 0.52 + vn(p * 2.07 + 17.0) * 0.29 + vn(p * 4.3 + 5.0) * 0.19; }
+const vec3 LUM = vec3(0.3, 0.59, 0.11);
+vec3 vivid(vec3 c, float k) { return max(mix(vec3(dot(c, LUM)), c, k), 0.0); }
+void main() {
+  vec2 p = vP; float gone = 1.0;
+  if (uWipe.x > 0.0) { float s = max(uWipe.x * 1.5 - 0.25 - (dot(p, uT) - uWipe.y) * uWipe.z, 0.0); p += uT * s * 0.62 / uWipe.z; vec2 e = abs(vP - uAt.xy) / uAt.zw; gone = exp(-s * s * 9.0) * (1.0 - 0.55 * uWipe.x) * smoothstep(1.6, 1.1, max(e.x, e.y)); } // 退場：順刀的方向帶走、拉成絲；拖到這一塊的邊界前先淡掉，不會切出直邊
+  vec2 q = (p - uAt.xy) / uAt.zw; if (q.y > 0.0) q.y *= 1.16; if (dot(q, q) > 2.6) discard; float age = uGo.y, thin = 1.0, sum = 0.02; vec2 off = vec2(0.0);
+  for (int i = 0; i < 9; i++) { vec2 v = (q - uPuff[i].xy) * uPuff[i].z; float w = exp(-dot(v, v) * 1.5); thin *= 1.0 - 0.82 * w; sum += w; off += w * (fract(float(i) * vec2(0.618, 0.414) + 0.3) - 0.5); }
+  vec2 n = q * vec2(uAt.z / uAt.w, 1.0) * 1.35 + uGo.w * 9.0, away = q / (length(q) + 0.25), d = vec2(fbm(n * 1.5 - away * age * 0.22), fbm(n * 1.5 + 5.2 - away * age * 0.22)) - 0.5; // 紋路順著往外的方向慢慢翻
+  float f = fbm(n * 2.2 + d * 2.3 - away * age * 0.3) + (vn(n * 11.0 + d * 7.0) - 0.5) * 0.18, wisp = smoothstep(0.34, 0.7, f), body = 1.0 - thin, dens = smoothstep(0.06, 0.95, body * (0.46 + 1.14 * f) - (1.0 - body) * (1.0 - f) * 0.65) * (1.0 - 0.5 * smoothstep(0.5, 1.05, q.y)); // 越外圈被雜訊咬得越深：邊緣是翻捲的雲絲，不是圓。字下面是主角：淡一半
+  vec3 c = textureLod(uNeb, uNebO + 0.5 + uNebM * ((p - uAt.xy) * 0.82 / (0.45 + 0.55 * uGo.x) + (d * 44.0 + off / sum * 130.0) * uUnit), 0.0).rgb * 1.15; float l = dot(c, LUM), k = l / (l + 0.05), gas = smoothstep(0.5, 1.6, k), dust = smoothstep(0.85, 0.4, k);
+  vec3 tint = vivid(c, 1.9) * (0.3 / (l + 0.12)); c = vivid(c * mix(1.5, 0.7, smoothstep(0.25, 0.65, l)), 1.55 + 0.9 * smoothstep(0.4, 0.75, l)); // 圖裡暗的地方補它自己的底色：整團是一片雲，不是黑影
+  vec3 em = (c * (0.5 + 1.15 * gas * (0.45 + 0.75 * wisp)) + tint * (0.5 + 0.45 * wisp) * (1.0 - 0.6 * gas)) * (1.0 - 0.5 * dust) * (1.0 + 0.5 * exp(-age * 7.0)) * 1.22 * dens;
+  float ab = dens * (0.56 + 0.16 * wisp + 0.14 * dust), top = max(em.r, max(em.g, em.b)); em *= min(1.0, 0.76 / max(top, 1e-3)); // 封頂：不會洗成一片白，黑字白邊一直最清楚
+  o = vec4(em, min(ab, 0.78)) * uGo.z * gone; if (max(o.a, top * uGo.z * gone) < 0.004) discard; }`;
+// 前面的字在砸：小星塵往最後那個字的位置聚。uGo：聚到幾成、濃度、種子、倍率
+export const DUST_VS = `#version 300 es
+precision highp float; uniform vec2 uRes; uniform vec4 uAt, uGo; out vec2 vP; flat out float vK;
+float hash(float f, uint k) { uint n = uint(f) * 4u + k + uint(uGo.z * 977.0); n = (n ^ (n >> 15)) * 2246822519u; n = (n ^ (n >> 13)) * 3266489917u; return float((n ^ (n >> 16)) & 0xffffffu) / 16777215.0; }
+void main() { float i = float(gl_InstanceID), late = hash(i, 1u) * 0.45, u = clamp((uGo.x - late) / (1.0 - late), 0.0, 1.0), near = u * u * u, a = hash(i, 0u) * 6.2832 + (1.0 - near) * 0.9 * (hash(i, 2u) - 0.3); int k = gl_VertexID; vP = vec2(k == 1 || k == 2 || k == 4 ? 1.0 : -1.0, k == 2 || k == 4 || k == 5 ? 1.0 : -1.0);
+  vK = smoothstep(0.0, 0.14, u) * (0.5 + 0.5 * hash(i, 2u)) * (1.0 - 0.4 * near); vec2 v = uAt.xy + vec2(cos(a), sin(a)) * uAt.zw * (0.55 + 0.75 * hash(i, 3u)) * (1.0 - near) + vP * (2.6 + 4.6 * hash(i, 1u) * hash(i, 3u)) * uGo.w; gl_Position = vec4(v.x / uRes.x * 2.0 - 1.0, 1.0 - v.y / uRes.y * 2.0, 0.0, 1.0); }`;
+export const DUST_FS = `#version 300 es
+precision highp float; in vec2 vP; flat in float vK; out vec4 o; uniform vec4 uGo; uniform vec3 uTone;
+void main() { float p = (exp(-dot(vP, vP) * 5.0) - 0.007) * vK * uGo.y; if (p <= 0.0) discard; o = vec4(mix(uTone, vec3(1.0), 0.4) * p, p * 0.5); }`;
+
 // 拖曳中的光縫：沿手指走過的路裂開一道，縫裡看得到星雲、中間一線白芯、縫口白邊、往外冷紫光暈。aV −1～1 橫向（uHalf px）、aW 這裡的半寬。一次畫完：縫裡蓋掉畫面、光暈加上去（ONE, ONE_MINUS_SRC_ALPHA）
 export const SEAM_VS = `#version 300 es
 precision highp float; in vec2 aPos; in float aV, aW; uniform vec2 uRes; out float vV, vW; out vec2 vP;
