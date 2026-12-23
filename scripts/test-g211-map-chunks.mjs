@@ -17,9 +17,9 @@ import { chunkFill } from './gen-odin-rbl-bundle.mjs';
 import { H, W, WAVE, altitude, animated, camera, ground, hill, models, rng, water } from './lib/map-chunks-town.mjs';
 
 const DASH = join(import.meta.dirname, '..', 'ops/ro-stack/dashboard'), url = f => pathToFileURL(join(DASH, f)).href, read = f => readFileSync(join(DASH, f), 'utf8');
-const SRC = { chunks: read('odin-map-chunks.mjs'), stacks: read('odin-map-stacks.mjs') }, { mat4 } = glMatrix;
+const ANIM = read('vendor/rbl/Renderer/Map/AnimatedModels.js'), SRC = { chunks: read('odin-map-chunks.mjs'), stacks: read('odin-map-stacks.mjs'), anim: chunkFill('Renderer/Map/AnimatedModels.js', ANIM) }, { mat4 } = glMatrix;
 let seq = 0; const dataUrl = code => `data:text/javascript;base64,${Buffer.from(`${code}\n// ${seq++}`).toString('base64')}`;
-async function load(src = SRC) { const stacks = dataUrl(src.stacks); return { ...await import(stacks), ...await import(dataUrl(src.chunks.replace("'./odin-map-stacks.mjs'", `'${stacks}'`))), stacksUrl: stacks, chunksSource: src.chunks.replace("'./odin-map-stacks.mjs'", `'${stacks}'`) }; }
+async function load(src = SRC) { const stacks = dataUrl(src.stacks); return { ...await import(stacks), ...await import(dataUrl(src.chunks.replace("'./odin-map-stacks.mjs'", `'${stacks}'`))), stacksUrl: stacks, animSource: src.anim, chunksSource: src.chunks.replace("'./odin-map-stacks.mjs'", `'${stacks}'`) }; }
 
 // ---- 共用：一次載圖（照 Worker 送出的順序），留著原本那份對答案
 function townOf(m) {
@@ -178,21 +178,26 @@ function nearRules(m, t = townOf(m)) {
 }
 
 // ---- 6. 會動的模型：真的 AnimatedModels.js（打包替換過）收模型、照時間跑，每個點隨時都在外框裡
-const ANIM = read('vendor/rbl/Renderer/Map/AnimatedModels.js');
 async function animRules(m) {
-  const code = chunkFill('Renderer/Map/AnimatedModels.js', ANIM).replace(/^import .*$/gm, l => (l.includes('odin-map-chunks') ? l.replace("'../../../../odin-map-chunks.mjs'", `'${dataUrl(m.chunksSource)}'`) : l.includes('gl-matrix') ? `import glMatrix from '${url('vendor/rbl/Utils/gl-matrix.js')}';` : ''))
-    .replace('const mat3 = glMatrix.mat3;', "const Client = { loadFile() {} }, WebGL = { createShaderProgram: () => ({}) }, GraphicsSettings = { performanceMode: false }, _vertexShader = '', _fragmentShader = '', G8lCamera = { focus: [60, 0, 50] }, OccluderFade = { injectShader: s => s, QUERY: {}, renderOpaque: (g, u, f) => f(), renderQuery: (g, u, f) => { asked = true; f(); asked = false; } }; export let asked = false; export const cuts = []; const g8lKeep = (...a) => (cuts.push(g8lCutAnimated(...a)), cuts.at(-1));\nconst mat3 = glMatrix.mat3;").replace('g8lCreateChunks(g8lCutAnimated(', 'g8lCreateChunks(g8lKeep(') + '\nexport const all = () => _animatedModels;';
-  const mod = await import(dataUrl(code)), A = mod.default, gl = fakeGl(); let vao = null; const drawn = [], draw = gl.drawElements; gl.getParameter = () => 8192; gl.bindVertexArray = v => { vao = v; }; gl.createVertexArray = () => { const v = {}; gl.live.add(v); return v; }; gl.deleteVertexArray = v => gl.live.delete(v);
+  const make = code => code.replace(/^import .*$/gm, l => (l.includes('odin-map-chunks') ? l.replace("'../../../../odin-map-chunks.mjs'", `'${dataUrl(m.chunksSource)}'`) : l.includes('gl-matrix') ? `import glMatrix from '${url('vendor/rbl/Utils/gl-matrix.js')}';` : ''))
+    .replace('const mat3 = glMatrix.mat3;', "const Client = { loadFile() {} }, WebGL = { createShaderProgram: () => ({}) }, GraphicsSettings = { performanceMode: false }, _vertexShader = '', _fragmentShader = '', G8lCamera = { get focus() { return globalThis.g8lFocus; } }, OccluderFade = { injectShader: s => s, QUERY: {}, renderOpaque: (g, u, f) => f(), renderQuery: (g, u, f) => { asked = true; f(); asked = false; } }; export let asked = false; export const cuts = []; const g8lKeep = (...a) => (cuts.push(g8lCutAnimated(...a)), cuts.at(-1));\nconst mat3 = glMatrix.mat3;") + '\nexport const all = () => _animatedModels;';
+  const mod = await import(dataUrl(make(m.animSource).replace('g8lCreateChunks(g8lCutAnimated(', 'g8lCreateChunks(g8lKeep('))), A = mod.default, gl = fakeGl();
+  const old = await import(dataUrl(make(ANIM))), gl0 = fakeGl(), sent = [0, 0]; for (const [i, g] of [gl, gl0].entries()) g.texSubImage2D = () => { sent[i]++; }; // old：原廠原封不動那一份，同一串時間、同一組鏡頭；sent：矩陣各重傳幾次
+  gl0.getParameter = () => 8192; gl0.bindVertexArray = gl0.drawArrays = gl0.bufferData = () => {}; for (const d of animated(glMatrix)) old.default.add(gl0, d);
+   let vao = null; const drawn = [], draw = gl.drawElements; gl.getParameter = () => 8192; gl.bindVertexArray = v => { vao = v; }; gl.createVertexArray = () => { const v = {}; gl.live.add(v); return v; }; gl.deleteVertexArray = v => gl.live.delete(v);
   let ab = null; const bind = gl.bindBuffer, fill = gl.bufferData; gl.bindBuffer = (t, b) => { if (t === 'ARRAY_BUFFER') ab = b; else bind(t, b); }; gl.bufferData = (t, ...a) => { if (t === 'ARRAY_BUFFER') ab.data = a[0]; else fill(t, ...a); }; gl.drawElements = (...a) => { draw(...a); drawn.push([mod.asked, vao, gl.draws.at(-1)]); };
-  for (const d of animated(glMatrix)) A.add(gl, d); const list = mod.all(); for (const x of list) for (const i of [0, 1]) x.textureObjects[i] = { i };
-  const place = (x, v) => { const b = x.buffer.data, a = v * 10, k = b[a + 9] * 16, M = x.matrixData; return [0, 1, 2].map(i => M[k + i] * b[a] + M[k + 4 + i] * b[a + 1] + M[k + 8 + i] * b[a + 2] + M[k + 12 + i]); };
+  globalThis.g8lFocus = [60, 0, 50]; for (const d of animated(glMatrix)) A.add(gl, d); const list = mod.all(); for (const x of list) for (const i of [0, 1]) x.textureObjects[i] = { i };
+  const whole = old.all(); sent.fill(0); let posed = 0; const away = camera(glMatrix, { at: [400, -1, 400], yaw: 200, pitch: 225 }); // away：一座都看不到的地方
+  const place = (x, v) => { const b = x.buffer.data, a = v * 10, k = b[a + 9] * 16, M = whole[list.indexOf(x)].matrixData; return [0, 1, 2].map(i => M[k + i] * b[a] + M[k + 4 + i] * b[a + 1] + M[k + 8 + i] * b[a + 2] + M[k + 12 + i]); };
   let skipped = 0, shown = 0;
-  for (let f = 0; f <= 96; f++) {
-    const c = CAMS[(f * 7) % CAMS.length]; drawn.length = 0; A.render(gl, c.view, c.proj, null, {}, { direction: [0, 1, 0] }, f * 25); if (f === 0) continue; // 第一刻：後面的節還拿不到上一節的位置（原廠就這樣）
+  for (let f = 0; f <= 220; f++) { // 一格 11 毫秒，一個動畫刻 38 毫秒：一個鏡頭看 8 格：刻到一半才入鏡的也要用那一刻開頭的時間
+    const c = Math.floor(f / 8) % 3 === 2 ? away : CAMS[(Math.floor(f / 8) * 7) % CAMS.length]; drawn.length = 0; globalThis.g8lNow = (f * 11) % 2400; globalThis.g8lFocus = c === away ? [400, -1, 400] : [60, 0, 50]; A.render(gl, c.view, c.proj, null, {}, { direction: [0, 1, 0] }, f * 11); old.default.render(gl0, c.view, c.proj, null, {}, { direction: [0, 1, 0] }, f * 11);
+    for (const [i, x] of list.entries()) if (drawn.some(d => d[1] === x.vao)) { posed++; assert.deepEqual(x.matrixData, whole[i].matrixData, `${x.filename} 第 ${f * 11} 毫秒：畫到的姿勢和原廠當下一樣`); } if (f === 0) continue; // 第一刻：後面的節還拿不到上一節的位置（原廠就這樣）
     for (const [i, x] of list.entries()) { const { runs, box } = mod.cuts[i]; for (let r = 0; r < box.length / 6; r++) for (let v = runs[r * 2]; v < runs[r * 2 + 2]; v++) for (const [j, q] of place(x, v).entries()) assert.ok(q >= box[r * 6 + j] - 1e-3 && q <= box[r * 6 + 3 + j] + 1e-3, `${x.filename} 第 ${f * 25} 毫秒：跑出外框`); }
     const clip = clipOf(c); for (const x of list) { const n = x.buffer.data.length / 10, got = new Uint8Array(n); let last = -1; for (const [ask, v, d] of drawn) if (!ask && v === x.vao) for (const i of d) { assert.ok(i > last, '會動的模型：先後變了'); last = i; got[i] = 1; }
       const k = { pos: Float32Array.from({ length: n }, (_, v) => place(x, v)).length ? Float32Array.from(Array.from({ length: n }, (_, v) => place(x, v)).flat()) : [], stride: 3, up: 0 }; for (let v = 0; v < n; v += 3) if (got[v]) shown++; else { skipped++; assert.ok(!maybe(clip, k, v), `${x.filename} 第 ${f * 25} 毫秒：畫面上可能有的沒送`); } }
   }
+  assert.ok(posed > 60 && sent[0] > 20 && sent[0] < sent[1] * 0.85, `看不到就不算姿勢：重傳 ${sent[1]} → ${sent[0]} 次（畫到 ${posed} 次）`);
   assert.ok(shown > 200 && skipped > shown, `有送有略過（${shown}／${skipped}）`); assert.ok(drawn.length < 60);
   A.free(gl); assert.deepEqual([...gl.live].filter(o => o.kind !== 'texture'), [], '離圖：緩衝都還');
 }
@@ -330,6 +335,7 @@ const MUTANTS = [
   ['詢問只看一半', 'chunks', 'let a = 0, b = 1; // 線段', 'let a = 0, b = 0.5; // 線段', '遮擋詢問'],
   ['詢問整張都送', 'chunks', '        if (a <= b) seen[n++] = i;', '        seen[n++] = i;', '遮擋詢問', "box[o + 4] < lo[1]) continue;", 'box[o + 4] < lo[1]) { seen[n++] = i; continue; }'],
   ['詢問外面的條件反了', 'chunks', 'if (box[o] > hi[0] ||', 'if (box[o] < hi[0] ||', '遮擋詢問'],
+  ['看得到也沒算姿勢', 'anim', '\t\tg8lPose(gl, model);\n\n\t\t//', '\t\t//', '會動的模型'], ['看不到也照算', 'anim', '\tif (force) {\n\t\tg8lPose(gl, model);\n\t}', '\tg8lPose(gl, model);', '會動的模型'], ['算成現在的時間', 'anim', '\tconst frame = model.lastFrame;\n', '\tconst frame = globalThis.g8lNow;\n', '會動的模型'],
   ['會轉的當不轉', 'chunks', 'node.rotKeyframes.length || node.rotangle ?', 'node.rotKeyframes.length > 9 ?', '會動的模型'],
   ['會移的只看第一格', 'chunks', 'node.posKeyframes.map(k => k._vec)', '[node.posKeyframes[0]._vec]', '會動的模型'],
   ['會縮放的不看', 'chunks', 'node.scaleKeyFrames.map(k => k._vec)', '[[1, 1, 1]]', '會動的模型'],
