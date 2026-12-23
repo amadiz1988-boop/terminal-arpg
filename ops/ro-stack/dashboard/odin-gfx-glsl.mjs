@@ -40,7 +40,7 @@ const GRADE = [
 
 const CLOUD = [
   'uniform sampler2D uG211Noise; uniform vec4 uG211Cloud; // (一朵雲遮多少, 每格幾張表, 位移 x, 位移 y)',
-  'float g211Cloud(vec2 xz) { return uG211Cloud.x > 0.0 ? 1.0 - uG211Cloud.x * texture(uG211Noise, xz * uG211Cloud.y + uG211Cloud.zw).r : 1.0; } // 濃淡表：odin-gfx.mjs cloudTable；沒有雲影就不讀',
+  'float g211Cloud(vec2 xz) { return 1.0 - uG211Cloud.x * texture(uG211Noise, xz * uG211Cloud.y + uG211Cloud.zw).r; } // 濃淡表：odin-gfx.mjs cloudTable',
 ].join(NL);
 // 雲影（D）＋離線烘焙光（A），地面與新影子共用。uG211Cloud＝(強度, 尺度, 位移 x, 位移 y)；uG211Sun／uG211Sky 已乘仰角與亮度倍率。
 export const LIGHT = [
