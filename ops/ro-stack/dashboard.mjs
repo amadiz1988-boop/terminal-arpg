@@ -7181,6 +7181,7 @@ async function handleDashboardRequest(request, response) {
       });
     }
     if (url.pathname === '/api/characters/release' && request.method === 'POST') {
+      throw new HttpError(503, '刪除角色暫停開放，修好後恢復'); // 使用者 12/23，審查 S-1：修好時整行刪掉
       const body = await requestBody(request);
       const released = await withLegacyHandlerNativeWaitPermit("ops/ro-stack/dashboard.mjs::handleDashboardRequest>dispatch>route[/api/characters/release]::call:releaseCharacter", "(account,body.password) @if(url.pathname==='/api/cha)", "releaseCharacter", () => releaseCharacter(account, body.password));
       const token = cookie(request, 'ro_session');
