@@ -232,8 +232,7 @@ export function trackGlState(gl, full = false) {
   reread();
   Object.defineProperty(s, 'reread', { value: reread }); // 不可列舉：測試比對 s 的欄位不受影響
   tracked.set(gl, s);
-  // 固定參數個數（Legacy 每幀呼叫上百次，不配置 rest 陣列）；屬性名寫死（P-GUARD 把 x[name](…) 當成動態呼叫）
-  // 往下呼叫的那一層放在 low：舞台的轉發殼（odin-rbl-context.mjs）boot 結束時換成原生方法、換新環境時換回殼（GL_LOW），熱路徑不多繞一層。
+  // 固定參數個數（Legacy 每幀呼叫上百次，不配置 rest 陣列）；屬性名寫死（P-GUARD 把 x[name](…) 當成動態呼叫）。往下呼叫的那一層放在 low：舞台的轉發殼（odin-rbl-context.mjs）boot 結束時換成原生方法、換新環境時換回殼（GL_LOW），熱路徑不多繞一層。
   const hook = gl[GL_LOW];
   const below = name => { const fn = gl[name]; if (typeof fn !== 'function') return false; low[name] = fn.bind(gl); hook?.(name, fn, f => { low[name] = f; }); return true; };
   const wrapGl = (name, fn) => { if (below(name)) gl[name] = fn; };
@@ -250,8 +249,10 @@ export function trackGlState(gl, full = false) {
   wrapGl('enable', c => { if (c in s.on) s.on[c] = true; low.enable(c); });
   wrapGl('disable', c => { if (c in s.on) s.on[c] = false; low.disable(c); });
   wrapGl('isEnabled', c => (c in s.on ? s.on[c] : low.isEnabled(c)));
-  // 新加的（iphone-hang）：分格要還原的（full，第一次進沉浸時才裝：平常不多付每次呼叫的記錄）；裝的時候照 GL 重查一次。沒有這個方法的 context（測試替身）就不包
-  let extended = false;
+  // 深度幾位元也一樣要等（斷界的負片每格都得知道場景那張是 16 還是 24，odin-strike.mjs depthKind；問一次 WebKit 0.02～0.23、Chrome 0.23～0.27 毫秒）：記著，有人換掛或重配深度才重問。景深開關、手機沒有後製的格都在同一個 framebuffer 上換，不能只認它
+  let depth = null; wrapGl('framebufferRenderbuffer', (t, at, kind, b) => { depth = null; low.framebufferRenderbuffer(t, at, kind, b); }); wrapGl('framebufferTexture2D', (t, at, kind, tex, level) => { if (at !== gl.COLOR_ATTACHMENT0) depth = null; low.framebufferTexture2D(t, at, kind, tex, level); }); wrapGl('renderbufferStorage', (t, format, w, h) => { depth = null; low.renderbufferStorage(t, format, w, h); });
+  wrapGl('getFramebufferAttachmentParameter', (t, at, what) => { if (t !== gl.FRAMEBUFFER || at !== gl.DEPTH_ATTACHMENT || what !== gl.FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE) return low.getFramebufferAttachmentParameter(t, at, what); if (!depth || depth.fb !== s.fb) depth = { fb: s.fb, bits: low.getFramebufferAttachmentParameter(t, at, what) }; return depth.bits; });
+  let extended = false; // 新加的（iphone-hang）：分格要還原的（full，第一次進沉浸時才裝：平常不多付每次呼叫的記錄）；裝的時候照 GL 重查一次。沒有這個方法的 context（測試替身）就不包
   Object.defineProperty(s, 'extend', { value: () => { if (extended) return; extended = true; reread(); extend(); } });
   const extend = () => {
     wrapGl('activeTexture', u => { s.unit = u; low.activeTexture(u); });
