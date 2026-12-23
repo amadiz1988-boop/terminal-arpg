@@ -7,6 +7,7 @@ import groundFs from '../../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Groun
 import modelsFs from '../../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.fs.raw.js';
 import modelsVs from '../../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
 import spriteFs from '../../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.fs.raw.js';
+import strFs from '../../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/StrEffect.fs.raw.js';
 
 // ---- 假 gl＋假 Legacy 物件 ----
 export function fakeGl() {
@@ -21,8 +22,8 @@ export function fakeGl() {
 export function rig({ performanceMode = false, compileFails = false, io = {}, install = installGfx, attrs = null } = {}) { // install：變異版的 installGfx（lib/swarm-ready-checks.mjs）；attrs：畫布的屬性（電腦的有 4 倍取樣）
   const { gl, on, calls, u1f, u3f, u4f, tex } = fakeGl(); if (attrs) gl.getContextAttributes = () => attrs;
   let t = 1000, mods = [];
-  const sources = { groundVs, groundFs, modelsVs, modelsFs, spriteFs }; // R10：加 modelsVs（模型那支要兩個原文都對才注入）
-  const WebGL = { createShaderProgram(g, vs, fs) { if (compileFails && fs.includes('uG211Grade')) throw new Error('compile'); /* 只有注入版有調色 */ return { vs, fs, uniform: {}, attribute: { aPosition: 0 } }; } };
+  const sources = { groundVs, groundFs, modelsVs, modelsFs, spriteFs, strFs }; // R10：加 modelsVs（模型那支要兩個原文都對才注入）
+  const WebGL = { createShaderProgram(g, vs, fs) { if (compileFails && /uG211(Grade|Scene)/.test(fs)) throw new Error('compile'); /* 只有注入版有調色、場景 */ return { vs, fs, uniform: {}, attribute: { aPosition: 0 } }; } };
   const Ground = { init() {}, render() {}, getShadowFactor: () => 0.77 };
   const EffectManager = { add() {}, render() {} };
   const Entity = { prototype: { hideShadow: false } };
@@ -30,7 +31,7 @@ export function rig({ performanceMode = false, compileFails = false, io = {}, in
   const settings = { enabled: true };
   const gfx = install({ gl, WebGL, Ground, EffectManager, EntityManager: { forEach() {} }, Entity, Altitude: { getCellHeight: () => 0 }, PostProcess,
     GraphicsSettings: { performanceMode }, MapRenderer: { currentMap: 'prt_fild08.gat' }, sources, enabled: () => settings.enabled, now: () => t, fetchJson: async () => ({ maps: {} }), ...io });
-  const programs = { ground: WebGL.createShaderProgram(gl, groundVs, groundFs), sprite: WebGL.createShaderProgram(gl, 'vs', spriteFs) };
+  const programs = { ground: WebGL.createShaderProgram(gl, groundVs, groundFs), sprite: WebGL.createShaderProgram(gl, 'vs', spriteFs), str: WebGL.createShaderProgram(gl, 'vs', strFs) };
   const frame = (ms = 16.7) => { t += ms; Ground.render(gl, new Float32Array(16), new Float32Array(16), null, null, { direction: [-0.5, -0.707, -0.5] }); };
   return { gl, on, calls, u1f, u3f, u4f, tex, WebGL, gfx, Entity, Ground, PostProcess, EffectManager, programs, settings, frame, mods: () => mods, advance: ms => { t += ms; } };
 }

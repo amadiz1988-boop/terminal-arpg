@@ -359,6 +359,7 @@
     "odin-cinema-stage.mjs",
     "odin-dof.mjs",
     "odin-gfx-glsl.mjs",
+    "odin-gfx-light.mjs",
     "odin-gfx-stage.mjs",
     "odin-hunt-director.mjs",
     "odin-hunt-flight.mjs",

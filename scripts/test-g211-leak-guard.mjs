@@ -162,7 +162,7 @@ try {
     await run('glass', async () => { step(3); wipe(); step(2); PostProcess.clean(gl); step(3); wipe(); step(70, 100); }); // 7 秒：0.1 秒一步（淡出照經過的時間算；少畫幀，軟體顯示卡上雨天玻璃一幀要十幾毫秒）
     canvas.remove();
   }
-  // 五、光場後製（odin-gfx installLightPass，我們自己的通道）：每輪換圖（PostProcess.clean → 下一幀重新登記，odin-gfx.mjs:700-707）＋畫質關開。
+  // 五、光場後製（odin-gfx-light.mjs installLightPass，我們自己的通道）：每輪換圖（PostProcess.clean → 下一幀重新登記，odin-gfx.mjs:700-707）＋畫質關開。
   // odin-gfx-test-rig 的假 gl／假 Legacy（scripts/lib），存活數記在假 gl 上；keepPrograms 是舞台 boot 裝的同一個
   {
     const { rig } = await import('/scripts/lib/odin-gfx-test-rig.mjs'), { keepPrograms } = await import('/odin-rbl-effect-free.mjs');
@@ -177,7 +177,7 @@ try {
     for (let k = 1; k <= ROUNDS; k++) {
       r.PostProcess.clean(r.gl); r.settings.enabled = false; r.frame(); r.settings.enabled = true;
       for (let i = 0; i < 3; i++) r.frame();
-      rows.rounds.push({ live: { ...live }, site: { 'prog odin-gfx.mjs:675': live.prog, 'buf odin-gfx.mjs:676': live.buf }, made: {} }); rows.made.push({});
+      rows.rounds.push({ live: { ...live }, site: { 'prog odin-gfx-light.mjs installLightPass': live.prog, 'buf odin-gfx-light.mjs init': live.buf }, made: {} }); rows.made.push({});
     }
   }
 } catch (error) { out.error = String(error?.stack ?? error); }

@@ -12,12 +12,13 @@ import { gfxMode } from './odin-dof.mjs';
 import { installWeather, skyLookOf, weatherTier } from './odin-gfx-weather.mjs'; // 天氣補齊（g211-gfx-weather）：雪、櫻花、落葉、霧團、煙火、天空
 import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
 import { airFog, airOn, deep, setSkyAir, setSkyLook } from './odin-sky.mjs';
-import { BAKE_LIGHT, BAKE_MANIFEST, BLUR_FS, CLASS, EMIT_FS, MAX_LIGHTS, PARTICLE, PARTICLE_FS, PARTICLE_VS, QUAD_VS, SHADOW_FS, SHADOW_VS, SPILL_FS, bakeImageUrl, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, voidCells } from './odin-gfx-glsl.mjs';
+import { BAKE_LIGHT, BAKE_MANIFEST, CLASS, MAX_LIGHTS, PARTICLE, PARTICLE_FS, PARTICLE_VS, SHADOW_FS, SHADOW_VS, bakeImageUrl, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, voidCells } from './odin-gfx-glsl.mjs';
 import { WEATHER, environment, gust, leavesNow, nightOf, nightSeed, skyCaveOf, rainSwell, sunVector, windowsLit } from './odin-gfx-sky.mjs';
 import { gustBurst, installRain, rainDrops, rainTier, RAIN } from './odin-gfx-rain.mjs';
 import { createRainAudio } from './odin-rain-audio.mjs';
 import { installThunder } from './odin-gfx-thunder.mjs';
 import { installSmoke, smokeLook } from './odin-gfx-smoke.mjs';
+import { installLightPass } from './odin-gfx-light.mjs';
 
 export const GFX = Object.freeze({
   cloud: 0.62, cloudScale: 1 / 512, wind: Object.freeze([0.005, 0.0024]), // 雲影：一朵雲遮掉太陽光的比例、每格幾張表（一張鋪 512 格）、每秒飄幾張表（約 2.8 格）
@@ -281,7 +282,7 @@ export function trackGlState(gl, full = false) {
 // modelsFs, spriteFs } }; enabled(): the setting; standDown(): a Legacy pass after ours is active (as odin-dof); hero(): Session.Entity; now(): ms clock.
 // R6：Models（Legacy Map/Models.js，包 init 拿頂點）、sources.modelsVs、serverNow()＝伺服器時刻 ms（沒有就 null，先用 Date.now()）。
 // 雨 R2：sound＝Legacy Preferences/Audio.js 的 Sound（雨聲音量、開關；沒給就不出聲）；AudioCtx＝Web Audio 建構子（不給用瀏覽器的）。
-export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models = null, Camera = null, ThreeDEffect = null, smokeSprite = null, sources,
+export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models = null, Camera = null, ThreeDEffect = null, smokeSprite = null, sources,
   serverNow = () => null, vendorWeather = () => false, sound = null, AudioCtx, enabled = () => true, standDown = () => false, hero = () => null, amount = () => 1, now = () => performance.now(), fetchJson = url => fetch(url).then(r => (r.ok ? r.json() : null)), fetchBlob = (url, init) => fetch(url, init).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; }) }) {
   const programs = {}, loc = new Map(), table = cloudTable(), shade = 1 - cloudMean(table, 1), glState = trackGlState(gl);
   const uni = (p, name) => { let m = loc.get(p); if (!m) loc.set(p, m = new Map()); if (!m.has(name)) m.set(name, gl.getUniformLocation(p, name)); return m.get(name); };
@@ -590,7 +591,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     return r;
   };
   // 5) C 技能光：原廠後製模組（odin-dof.mjs 同一套接法）＋特效前後快照
-  const post = installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, amount: () => amount('glow'), active: () => state.light && now() - lastEffect < GFX.holdMs && !standDown() });
+  const post = installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, SpriteRenderer, gain: GFX, amount: () => amount('glow'), active: () => state.light && now() - lastEffect < GFX.holdMs && !standDown() });
   // R6) 天氣粒子：特效層之後（包在技能光那層外面，雨絲不會被當成技能的自發光）
   const particleP = WebGL.createShaderProgram.call(WebGL, gl, PARTICLE_VS, PARTICLE_FS), particleVao = gl.createVertexArray();
   function particleList() {
@@ -681,120 +682,3 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   };
 }
 
-// 這個特效會不會畫出疊加混色（目的因子 ONE＝發光）的筆。原廠每一類的混色是寫死的（Renderer/Effects/*.js 的 blendFunc）：圓柱、2D、3D、QuadHorn 看特效表的 blendMode（2＝ONE）， EffectPrim 一律一般混色；其他（.str、氣功彈、光環…）一律當會，看錯只是多做，不會少光。逐個特效播一次的對照：test-g211-odin-rbl-effect-free。
-export const glows = effect => ('blendMode' in effect ? effect.blendMode === 2 : effect.constructor.name !== 'EffectPrim');
-function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, active, amount }) { // amount()：畫質平衡器給幾成（odin-balance.mjs glow），0 就整段不做：不拍快照、不補畫、不模糊、不合成
-  const [emitP, blurP, spillP] = [EMIT_FS, BLUR_FS, SPILL_FS].map(fs => WebGL.createShaderProgram.call(WebGL, gl, QUAD_VS, fs)); // 裝的時候（logo 期間）編一次；以前每次重新登記（換圖、斷線重連、切背景回來）的第一格重編（FPS-1）
-  let quad = null, targets = null, on = false, frameFx = -1, frames = 0;
-  // FPS-4 b（12/23）：沒有會發光的特效活著就整段不做（以前最後一個特效加進來之後還跑 4 秒，每格多一整張合成；煙囪一直冒煙的地圖從來不停）。alive：角色之後那層還沒演完的特效。
-  // lit：上一次拍的光場裡可能有光；half：這一格沿用上一張光場。要重拍的那一格才看，所以停下來之前一定拍過最後一張有光的、也用完了，和以前「再拍一張全黑」是同一個畫面。電腦的畫布有 4 倍取樣，這層開或關會換掉邊緣的樣子：照舊跟著 active()。
-  const alive = new Set(), smooth = gl.getContextAttributes?.()?.antialias === true; let lit = false, half = false;
-  const glowing = () => { if (smooth) return true; for (const e of alive) if (e.needCleanUp) alive.delete(e); else if (!e.renderBeforeEntities && glows(e)) return true; return false; };
-  const target = (w, h) => {
-    const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-    const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-    gl.bindTexture(gl.TEXTURE_2D, null); return { tex, fb, w, h };
-  };
-  const free = () => { if (targets) for (const t of Object.values(targets)) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); } targets = null; };
-  const ensure = (W, H) => {
-    const qw = Math.max(1, W >> 2), qh = Math.max(1, H >> 2), sw = Math.max(1, W >> 4), sh = Math.max(1, H >> 4);
-    if (targets && targets.before.w === qw && targets.before.h === qh) return targets;
-    const was = glState.fb; free();
-    targets = { before: target(qw, qh), after: target(qw, qh), emit: target(qw, qh), q2: target(qw, qh), w1: target(sw, sh), w2: target(sw, sh) };
-    gl.bindFramebuffer(gl.FRAMEBUFFER, was); return targets;
-  };
-  const draw = p => { gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(p.attribute.aPosition); gl.vertexAttribPointer(p.attribute.aPosition, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 6); };
-  const snap = (fb, t) => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, t.fb); gl.clear(gl.COLOR_BUFFER_BIT); gl.blitFramebuffer(0, 0, gl.canvas.width, gl.canvas.height, 0, 0, t.w, t.h, gl.COLOR_BUFFER_BIT, gl.LINEAR); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); };
-  // 小圖每次都整張蓋掉，畫之前先清（FPS-4 e）：手機的分塊顯示卡沒清就要先把舊的整張讀回來。
-  // 特效那一層的自發光：EffectManager.render 前後各一張 1/4 快照取差值。只取角色之後那一次（MapRenderer.js:403，技能光在這層；:390 是角色腳下那層），
-  // 而且隔幀更新（光場是 1/16 的大模糊，30 Hz 看不出差）：手機每幀 CPU 才壓得進 3 ms（R4 實量）。沒更新的幀沿用上一張模糊結果。
-  // 雨 R2 順修（煙囪煙過曝）：只有疊加混色（目的因子 ONE）才算自發光。煙、霧這類一般混色的特效也同一筆畫進「之前」那張快照，前後相減就消掉，
-  // 不會被當成光源擴散成一大團白（R1 ③④、R10 普隆德拉煙囪）。畫的是 1/4 快照、只在 C 有更新的那幀。
-  // g211-swarm-ready：那一份以前是每畫一筆就切到快照補一筆再切回來，來回換整張畫布（單體戰鬥每格 38 次、30 隻放火箭術最多 821 次；手機的分塊顯示卡每換一次要整張存、整張讀）。
-  // 改成記下這一格照順序呼叫了哪些特效（calls），主畫面畫完再照同樣順序補畫進快照：同樣的筆、同樣的順序，畫面逐像素不變，換畫布固定幾次。
-  let calls = null, nested = false; const late = [], known = new WeakSet(); // calls：這一格的呼叫 [函式, this, 參數, 畫之前的淡入值]；late：這一格演完的特效，補畫完才放掉它的貼圖與程式；known：包過的類別
-  const wrap = (owner, name, fn) => { const f = owner?.[name]; if (typeof f === 'function' && !known.has(f)) known.add(owner[name] = fn(f)); }; // 繼承來、已經包過的不再包
-  const noted = f => function (...args) {
-    if (!calls || nested) return f.apply(this, args); // nested：子類別裡的 super.render 不另外記（Effects/BezierArcThrow.js:50）
-    calls.push([f, this, args, this.initialAlpha]); nested = true;
-    try { return f.apply(this, args); } finally { nested = false; }
-  };
-  const later = f => function (...args) { alive.delete(this); if (!calls) return f.apply(this, args); late.push([f, this, args]); return undefined; };
-  const fxAdd = EffectManager.add, fxFree = EffectManager.free;
-  if (fxFree) EffectManager.free = function () { alive.clear(); return fxFree.apply(this, arguments); }; // oxlint-disable-line prefer-rest-params -- 換圖全部清掉；有的類別沒有 free（AreaSpawner、LPEffect、SpiderWeb），不清會一直當牠還活著
-  EffectManager.add = function (effect) { // 特效類別第一次進來時包：EffectManager.js 每格照順序呼叫的就是 beforeRender（:515）、render（:570）、afterRender（:590）；演完 free（:582、:594）
-    const C = effect?.constructor; if (C) alive.add(effect);
-    if (C && C !== Object && !known.has(C)) { known.add(C); wrap(C, 'beforeRender', noted); wrap(C.prototype, 'render', noted); wrap(C, 'afterRender', noted); wrap(C.prototype, 'free', later); wrap(C, 'free', later); }
-    return fxAdd.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
-  };
-  const DRAWS = ['drawArrays', 'drawElements', 'drawArraysInstanced'];
-  const redraw = (list, t) => { // 補畫進 t：疊加的（光）不畫；特效自己畫到別的畫布（離屏）的不動；instanced 的（瀑布水珠）一直都算光，照舊不補
-    gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.viewport(0, 0, t.w, t.h);
-    const own = DRAWS.map(k => Object.getOwnPropertyDescriptor(gl, k));
-    DRAWS.forEach((k, i) => { const draw = gl[k]; gl[k] = (...a) => { if (i < 2 && glState.fb === t.fb && !(gl.isEnabled(gl.BLEND) && glState.blend[1] === gl.ONE)) draw.apply(gl, a); }; });
-    // 特效都照時間算，同一刻再畫一次不變；只有氣功彈的淡入是畫一次走一步（SpiritSphere.js:227、WarlockSphere.js:240）：退回去再走同一步
-    try { for (const [f, self, args, fade] of list) { if (fade !== undefined) self.initialAlpha = fade; f.apply(self, args); } } finally { DRAWS.forEach((k, i) => { if (own[i]) Object.defineProperty(gl, k, own[i]); else delete gl[k]; }); } // 還回原來的樣子：留一個原生方法在 gl 上，換新環境後會一直畫到舊環境（全黑，odin-rbl-context.mjs renew）
-  };
-  const fxRender = EffectManager.render;
-  EffectManager.render = function (g, modelView, projection, fog, tick, beforeEntities) {
-    const fb = on && !beforeEntities && !half && !glState.aside ? glState.fb : null; // aside：主畫面之前多跑的子畫面（odin-hunt-stage.mjs second），不算進光場
-    if (!fb) return fxRender.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
-    const T = ensure(gl.canvas.width, gl.canvas.height);
-    frameFx = frames; snap(fb, T.before);
-    let r, drawn, after; calls = [];
-    try {
-      try { r = fxRender.apply(this, arguments); } finally { drawn = calls; calls = null; } // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
-      after = [gl.isEnabled(gl.BLEND), gl.isEnabled(gl.DEPTH_TEST), glState.program, [...glState.viewport], [...glState.blend], glState.depthMask];
-      snap(fb, T.after); redraw(drawn, T.before);
-    } finally { for (const [f, self, args] of late.splice(0)) f.apply(self, args); }
-    const buffer = glState.buffer; // 該放的都放完才看
-    gl.bindFramebuffer(gl.FRAMEBUFFER, T.emit.fb); gl.clear(gl.COLOR_BUFFER_BIT); gl.viewport(0, 0, T.emit.w, T.emit.h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-    gl.useProgram(emitP); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.before.tex); gl.uniform1i(emitP.uniform.uBefore, 0);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.after.tex); gl.uniform1i(emitP.uniform.uAfter, 1); draw(emitP);
-    gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
-    // 還原 Legacy 的狀態（特效畫完時的樣子）
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(...after[3]); gl.blendFuncSeparate(...after[4]); gl.depthMask(after[5]);
-    if (after[0]) gl.enable(gl.BLEND); else gl.disable(gl.BLEND); if (after[1]) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST);
-    gl.useProgram(after[2]); gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    return r;
-  };
-  const Module = {
-    program: () => spillP,
-    isActive: () => { frames++; const want = Boolean(active()); half = on && !half; if (!half) lit = glowing(); on = want && amount() > 0 && lit; if (!want) free(); return on; }, // 沒有特效了才放掉暫存；平衡器收到 0 的留著，回來那一格不重配
-    init(g) {
-      quad = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, quad); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), g.STATIC_DRAW);
-    },
-    clean(g) { free(); g.deleteBuffer(quad); quad = null; }, // init 每次登記都建新的（換圖重新登記）
-    render(g, input, out) {
-      const T = targets, blend = g.isEnabled(g.BLEND), depth = g.isEnabled(g.DEPTH_TEST); // Legacy 只在 init 開一次，下一幀還要用（不還原＝水面蓋過地面）
-      if (T && frameFx === frames) { // 寬光場 1/16、窄泛光 1/4，各一次水平＋垂直模糊（只在光場有更新的那幀）
-        g.disable(g.BLEND); g.disable(g.DEPTH_TEST); g.useProgram(blurP); g.activeTexture(g.TEXTURE0); g.uniform1i(blurP.uniform.uTex, 0);
-        for (const [src, dst, dx, dy, r] of [[T.emit, T.w1, 1, 0, 1.5], [T.w1, T.w2, 0, 1, 1.5], [T.emit, T.q2, 1, 0, 1.6], [T.q2, T.before, 0, 1, 1.6]]) {
-          g.bindFramebuffer(g.FRAMEBUFFER, dst.fb); g.clear(g.COLOR_BUFFER_BIT); g.viewport(0, 0, dst.w, dst.h); g.bindTexture(g.TEXTURE_2D, src.tex);
-          g.uniform2f(blurP.uniform.uStep, dx * r / src.w, dy * r / src.h); draw(blurP);
-        }
-      }
-      PostProcess.beforeRenderPass(g, out);
-      g.useProgram(spillP);
-      g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, input); g.uniform1i(spillP.uniform.uScene, 0);
-      g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, T ? T.w2.tex : input); g.uniform1i(spillP.uniform.uWide, 1);
-      g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, T ? T.before.tex : input); g.uniform1i(spillP.uniform.uGlow, 2);
-      g.uniform2f(spillP.uniform.uGain, T ? GFX.spill * amount() : 0, T ? GFX.glow * amount() : 0);
-      draw(spillP);
-      g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, null); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, null); g.activeTexture(g.TEXTURE0);
-      PostProcess.afterRenderPass(g);
-      if (blend) g.enable(g.BLEND); if (depth) g.enable(g.DEPTH_TEST);
-    },
-  };
-  // Legacy 換圖時 PostProcess.clean 清空模組清單（PostProcess.js:195-198），載完再登記自己的（MapRenderer.js:627 registerPostProcessModules）；
-  // 我們在下一幀（地圖已載完）補登記，排在 Legacy 的最後一個之後（odin-dof 同位置）
-  let registered = false;
-  const clean = PostProcess.clean;
-  PostProcess.clean = function () { registered = false; return clean.apply(this, arguments); }; // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
-  return {
-    register() { if (!registered) { registered = true; PostProcess.register(Module, gl); } },
-    layered: () => Boolean(active()), // 這一格該有這層（不管平衡器有沒有暫時收掉）
-    diagnostics: () => ({ active: on, targets: Boolean(targets), registered, fresh: frameFx === frames }),
-  };
-}

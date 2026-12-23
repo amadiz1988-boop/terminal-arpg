@@ -1,6 +1,6 @@
 // G8L-211 怪群開得起來（g211-swarm-ready）：每條規則一支檢查，正常版（test-g211-swarm-ready.mjs）與故意改壞的版本（test-g211-swarm-ready-mutations.mjs）跑同一套。
 // 期望值出處：
-// - 技能光：補畫要和以前「畫一筆、切過去補一筆」完全同一組筆、同一個順序（真舞台逐位元組比對：g211-swarm-ready REPORT §1）；換畫布次數固定，不隨特效變多（工作單第 1 項）。
+// - 技能光（FPS-10，12/23）：場景一口氣畫完，中途換畫布 0 次；畫完再把同一組筆、同一個順序重畫進 1/4 小圖，換畫布次數固定，不隨特效變多。真的顯示卡上算得對不對：test-g211-odin-gfx-light。
 //   原廠順序 EffectManager.js:515 beforeRender → :570 render → :582 free（這一格演完的）→ :590 afterRender → :594 類別 free。
 // - 開關：iPhone 的 Safari 每問一次 gl.isEnabled 都是同步來回（WebKit RemoteGraphicsContextGLProxy::isEnabled＝sendSync）→ 記著的直接答。
 // - 降級（穩定 999／1000／1001／3000 毫秒一格都要降、真的切背景不誤降）：兩支自己的降級都併進畫質平衡器，檢查在 test-g211-balance。
@@ -32,16 +32,17 @@ function stage({ installGfx }, { native = false, keep = null, amount, attrs = nu
   const fx = effectLayer(); keep?.({ EffectManager: fx, now: () => 0 }); // 正式舞台先裝 installEffectKeep（odin-rbl-stage.mjs），它也包類別的 free
   const r = rig({ install: installGfx, attrs, io: { EffectManager: fx, amount } }), { gl } = r, log = [];
   r.gfx.forceWeather('clear'); r.frame(); r.frame();
-  const bind = gl.bindFramebuffer, view = gl.viewport; let at = null, size = null;
+  const bind = gl.bindFramebuffer, view = gl.viewport; let at = null, size = null, left = 0;
   gl.bindFramebuffer = (t, f) => { if (t !== gl.READ_FRAMEBUFFER) at = f; log.push({ bind: f }); bind(t, f); };
-  gl.viewport = (x, y, w, h) => { size = [w, h]; view(x, y, w, h); };
-  if (!native) for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced']) gl[k] = (...a) => { log.push({ draw: k, id: a[1], at, size, args: a }); };
-  const once = () => { log.length = 0; r.mods()[0].isActive(); fx.render(gl, 'MV', 'PJ', 'FOG', 7, false); return { log: [...log], fresh: r.gfx.diagnostics().light.fresh }; };
+  gl.viewport = (x, y, w, h) => { size = [w, h]; left = x; view(x, y, w, h); };
+  let func = []; const f2 = gl.blendFunc, f4 = gl.blendFuncSeparate; gl.blendFunc = (a, b) => { func = [a, b, a, b]; f2(a, b); }; gl.blendFuncSeparate = (...a) => { func = a; f4(...a); };
+  if (!native) for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced']) gl[k] = (...a) => { log.push({ draw: k, id: a[1], at, size, block: left / size[0], args: a, mix: gl.isEnabled(gl.BLEND) ? func.join() : '不混' }); };
+  // 一格：PostProcess.prepare 問要不要跑 → 場景（特效層）→ 場景畫完 → 要跑的才 render（PostProcess.js:41-88）。scene：場景畫的時候發生的事
+  const SCENE = { scene: true }, once = () => { const M = r.mods()[0], on = M.isActive(); gl.bindFramebuffer(gl.FRAMEBUFFER, SCENE); gl.viewport(0, 0, 390, 844); log.length = 0; fx.render(gl, 'MV', 'PJ', 'FOG', 7, false); const scene = [...log], held = r.PostProcess.depthReaders.some(f => f()); if (on) M.render(gl, 'IN', null); return { log: [...log], scene, held, fresh: r.gfx.diagnostics().light.fresh }; };
   const ready = () => { for (let i = 0; !once().fresh; i++) assert.ok(i < 3, '光場隔幀更新'); assert.equal(once().fresh, false); }; // 之後的下一格就是更新光場的那格（暫存也都配好了）
-  const lit = () => { const f = once(); assert.ok(f.fresh, '這格要更新光場'); return f.log; };
-  // 主畫面＝第一次換畫布目標以外畫的；補畫＝畫進「之前」那張 1/4 快照（390×844 → 97×211）的
-  const parts = list => { const main = list.filter(x => x.draw && x.size?.[0] !== 97 && x.id !== 0), again = list.filter(x => x.draw && x.size?.[0] === 97 && x.id !== 0); return { main, again }; }; // id 0：全畫面四邊形（合成自發光）
-  return { fx, r, gl, log, once, ready, lit, parts };
+  const lit = () => { const f = once(); assert.ok(f.fresh, '這格要更新光場'); return f; };
+  const parts = f => ({ main: f.scene.filter(x => x.draw), ...(late => ({ again: late.filter(x => x.block === 0), before: late.filter(x => x.block > 0) }))(f.log.slice(f.scene.length).filter(x => x.draw && x.id !== 0)) }); // 場景畫完之後重畫的：again 第①塊（場景怎麼變）、before 第②③塊（以前那張「原來」怎麼變）；id 0＝全畫面四邊形（算亮度、模糊、合成）
+  return { fx, r, gl, log, once, ready, lit, parts, SCENE };
 }
 const PLAIN = 'ONE_MINUS_SRC_ALPHA', LIGHT = 'ONE';
 // 一個特效類別：畫一筆（id 當起點頂點），記下每一個呼叫
@@ -64,35 +65,45 @@ function kind(events, name = 'Fx') {
 }
 
 export const CHECKS = {
-  '技能光：換畫布次數固定，不隨特效變多（1、30、300 個一樣），主畫面一筆接一筆不中斷': ({ gfx }) => {
+  '技能光：場景畫到一半不換畫布（以前一格兩次整張存出去再讀回來）；畫完再重畫，換畫布次數固定，不隨特效變多（1、30、300 個一樣）': ({ gfx }) => {
     const seen = [1, 30, 300].map(n => {
       const s = stage(gfx), Fx = kind([]); for (let i = 1; i <= n; i++) s.fx.add(new Fx(i));
-      s.ready(); const log = s.lit(), { main, again } = s.parts(log);
-      assert.deepEqual([main.length, again.length], [n, n], '每個都畫一次、補一次');
-      const from = log.indexOf(main[0]), to = log.indexOf(main.at(-1));
-      assert.equal(log.slice(from, to).filter(x => 'bind' in x).length, 0, '主畫面中間沒有換畫布');
-      return log.filter(x => 'bind' in x).length;
+      s.ready(); const f = s.lit(), { main, again } = s.parts(f); assert.deepEqual([main.length, again.length], [n, n], '每個都畫一次、重畫一次');
+      assert.equal(f.scene.filter(x => 'bind' in x).length, 0, '場景中途換畫布 0 次'); return f.log.filter(x => 'bind' in x).length;
     });
-    assert.equal(new Set(seen).size, 1, `換畫布 ${seen.join('／')}`);
-    assert.ok(seen[0] <= 9, `一格最多 9 次綁畫布（以前每個特效 2 次）：${seen[0]}`);
+    assert.equal(new Set(seen).size, 1, `換畫布 ${seen.join('／')}`); assert.ok(seen[0] <= 10, `一格最多 10 次綁畫布（搬深度 3、重畫 1、算亮度 1、模糊 4）：${seen[0]}`);
   },
-  '技能光：補畫的筆、參數、順序和主畫面一樣，只少了光（疊加混色）': ({ gfx }) => {
-    const s = stage(gfx), events = [], A = kind(events, 'A'), B = kind(events, 'B');
+  '技能光：重畫的筆、參數、順序和主畫面一樣，特效的程式只多跑一次；煙、霧、不透明的在「場景」和「原來」兩邊一樣（相減就沒了），光（目的因子 ONE）只加在「場景」': ({ gfx }) => {
+    const s = stage(gfx), events = [], A = kind(events, 'A'), B = kind(events, 'B'), N = [`SRC_ALPHA,${PLAIN},ZERO,${PLAIN}`, `SRC_ALPHA,${PLAIN},SRC_ALPHA,${PLAIN}`, `ZERO,${PLAIN},SRC_ALPHA,${PLAIN}`], ADD = 'SRC_ALPHA,ONE,ZERO,ONE', ALL = ['ONE,ZERO,ZERO,ZERO', 'ONE,ZERO,ONE,ZERO', 'ZERO,ZERO,ONE,ZERO'];
     for (const e of [new A(1), new A(2, { dst: LIGHT }), new A(3, { blend: false, dst: LIGHT }), new A(4, { how: 'drawElements' }), new B(5), new B(6, { how: 'drawElements', dst: LIGHT }), new B(7)]) s.fx.add(e);
-    s.ready(); events.length = 0; const { main, again } = s.parts(s.lit());
-    assert.deepEqual(main.map(x => x.id), [1, 2, 3, 4, 5, 6, 7]);
-    assert.deepEqual(again.map(x => [x.id, x.draw, x.args]), [1, 3, 4, 5, 7].map(id => main.find(x => x.id === id)).map(x => [x.id, x.draw, x.args]), '沒開混色的不是光（照補），疊加的是光（不補）');
-    assert.deepEqual(again.map(x => x.size), Array(5).fill([97, 211]), '畫進 1/4 快照');
-    assert.equal(new Set(again.map(x => x.at)).size, 1);
+    s.ready(); events.length = 0; const { main, again, before } = s.parts(s.lit());
+    assert.deepEqual(main.map(x => x.id), [1, 2, 3, 4, 5, 6, 7]); assert.deepEqual(again.map(x => [x.id, x.draw, x.args]), main.map(x => [x.id, x.draw, x.args]), '同一組筆、同一個順序');
+    assert.deepEqual(again.map(x => x.mix), [N[0], ADD, ALL[0], N[0], N[0], ADD, N[0]], '①顏色照場景、透明度＝原來的場景透過來多少'); assert.deepEqual(before.map(x => [x.id, x.block, x.mix]), [1, 3, 4, 5, 7].flatMap(id => [1, 2].map(k => [id, k, (id === 3 ? ALL : N)[k]])), '②③沒有光那幾筆'); assert.deepEqual([main[1].mix, main[2].mix], ['SRC_ALPHA,ONE,SRC_ALPHA,ONE', '不混'], '主畫面那次原樣');
+    for (const x of [...again, ...before]) assert.deepEqual([x.size, x.at], [[97, 211], again[0].at], '畫進同一張 1/4 小圖');
     const half = events.length / 2; assert.deepEqual(events.slice(half), events.slice(0, half), '前後設定（beforeRender／afterRender）也照同樣順序再叫一次');
     assert.equal(events[0], 'A before MV,PJ,FOG,7', '給原廠的參數原樣');
   },
-  '技能光：畫到自己離屏畫布的特效、instanced 的（瀑布水珠）不補，照舊': ({ gfx }) => {
-    const s = stage(gfx), Fx = kind([]); s.fx.add(new Fx(1, { how: 'drawArraysInstanced' })); s.fx.add(new Fx(2, { own: { offscreen: true } }));
-    s.ready(); const log = s.lit().filter(x => x.draw && x.id !== 0);
-    assert.deepEqual(log.map(x => x.id), [1, 2], '各只畫一次');
+  '技能光：一次送一批的（瀑布水珠）照舊一直算光；.str 的疊加層（目的因子 DST_ALPHA）在「場景」是往上加、在「原來」照透明度乘淡（以前那張快照的樣子）；畫到自己離屏畫布的不重畫': ({ gfx }) => {
+    const s = stage(gfx), Fx = kind([]), Odd = class { render(g) { g.enable(g.BLEND); g.blendFunc('DST_ALPHA', 'ONE_MINUS_DST_ALPHA'); g.drawArrays(g.TRIANGLES, 5, 6); } free() {} };
+    s.fx.add(new Fx(1, { how: 'drawArraysInstanced' })); s.fx.add(new Fx(2, { how: 'drawArraysInstanced', dst: LIGHT })); s.fx.add(new Fx(3, { dst: 'DST_ALPHA' })); s.fx.add(new Odd()); const Off = kind([], 'Off'); s.fx.add(new Off(4, { own: { offscreen: true } }));
+    s.ready(); const { main, again, before } = s.parts(s.lit()); assert.deepEqual(main.map(x => x.id), [1, 2, 3, 5, 4], '主畫面各畫一次');
+    assert.deepEqual(again.map(x => [x.id, x.mix]), [[1, `SRC_ALPHA,${PLAIN},ZERO,${PLAIN}`], [2, 'SRC_ALPHA,ONE,ZERO,ONE'], [3, 'SRC_ALPHA,ONE,ZERO,ONE'], [5, 'ONE,ZERO,ZERO,ZERO']], '場景沒有透明度：DST_ALPHA 就是 1');
+    assert.deepEqual(before.map(x => [x.id, x.block, x.mix]), [[3, 1, 'SRC_ALPHA,DST_ALPHA,SRC_ALPHA,DST_ALPHA'], [3, 2, 'ZERO,DST_ALPHA,SRC_ALPHA,DST_ALPHA'], [5, 1, 'DST_ALPHA,ONE_MINUS_DST_ALPHA,DST_ALPHA,ONE_MINUS_DST_ALPHA'], [5, 2, 'ZERO,ONE_MINUS_DST_ALPHA,DST_ALPHA,ONE_MINUS_DST_ALPHA']]);
   },
-  '技能光：這一格剛演完的特效也補到，補完才放它的貼圖；類別最後一個演完也一樣': ({ gfx }) => {
+  '技能光：牆和角色擋得住光——場景的深度縮成 1/4 搬進小圖才重畫，格式跟著場景（16、24 位元）；要用的那一格深度先留著，用完就丟；景深也要讀就不丟': ({ gfx }) => {
+    const s = stage(gfx), Fx = kind([]), { gl, r } = s, seq = [], fbs = [], tests = []; s.fx.add(new Fx(2)); s.fx.add(new Fx(3)); s.fx.add(new Fx(1, { dst: LIGHT })); let bits = 'DEPTH_COMPONENT16'; r.PostProcess.depthFormat = fb => { fbs.push(fb); return bits; };
+    gl.blitFramebuffer = (...a) => seq.push(['blit', ...a.slice(4)]); gl.renderbufferStorage = (t, f, w, h) => seq.push(['storage', f, w, h]); gl.invalidateFramebuffer = (t, list) => seq.push(['drop', ...list]); const draw = gl.drawArrays; gl.drawArrays = (...a) => { if (a[1] === 1) seq.push(['draw', 1]); else if (a[1]) tests.push(gl.isEnabled(gl.DEPTH_TEST)); draw(...a); };
+    s.ready(); gl.enable(gl.DEPTH_TEST); seq.length = tests.length = 0; const f = s.lit(); assert.equal(f.held, true, '場景剛畫完：深度還要用'); assert.deepEqual(tests, [true, true, true, false, false, true, false, false], '主畫面兩筆、之後每筆：第①塊看深度，②③不看（以前那張「原來」沒有深度），下一筆又看');
+    assert.deepEqual(seq, [['draw', 1], ['blit', 0, 0, 97, 211, 'DEPTH_BUFFER_BIT', 'NEAREST'], ['drop', 'DEPTH_ATTACHMENT'], ['draw', 1], ['drop', 'DEPTH_ATTACHMENT']], '深度搬到第①塊、場景的丟掉、重畫、小圖的也丟掉'); assert.equal(s.once().held, false, '沿用的那一格不用');
+    bits = 'DEPTH_COMPONENT24'; seq.length = 0; s.lit(); assert.deepEqual(seq.filter(e => e[0] === 'storage'), [['storage', 'DEPTH_COMPONENT24', 291, 211]], '場景換成 24 位元：小圖跟著換'); s.once(); seq.length = 0; s.lit(); assert.deepEqual(seq.filter(e => e[0] === 'storage'), [], '沒換就不重配');
+    r.PostProcess.depthReaders.push(() => true); s.once(); seq.length = 0; s.lit(); assert.deepEqual(seq.map(e => e[0]), ['draw', 'blit', 'draw', 'drop'], '景深等一下還要讀：場景的留著'); assert.ok(fbs.length && fbs.every(fb => fb === s.SCENE), '問的是場景那張');
+  },
+  '技能光：同一個特效混色只設一次、連畫好幾筆（.str 以外的都這樣寫）：重畫時換過的混色與開關，每一筆畫完都要還回去': ({ gfx }) => {
+    const s = stage(gfx), Many = class { constructor(on, d) { Object.assign(this, { on, d }); } render(g) { if (this.on) g.enable(g.BLEND); else g.disable(g.BLEND); g.blendFunc(g.SRC_ALPHA, this.d); g.drawArrays(g.TRIANGLES, 5, 6); g.drawArraysInstanced(g.TRIANGLES, 6, 6, 9); g.drawElements(g.TRIANGLES, 7, 'SHORT', 0); } free() {} };
+    s.fx.add(new Many(true, PLAIN)); s.fx.add(new Many(false, PLAIN)); s.ready(); const mix = `SRC_ALPHA,${PLAIN},ZERO,${PLAIN}`, all = 'ONE,ZERO,ZERO,ZERO', { again, before } = s.parts(s.lit());
+    assert.deepEqual(again.map(x => [x.id, x.mix]), [[5, mix], [6, mix], [7, mix], [5, all], [6, all], [7, all]]); assert.deepEqual(before.map(x => x.id), [5, 5, 7, 7, 5, 5, 7, 7], '一次送一批的一直都算光');
+  },
+  '技能光：這一格剛演完的特效也重畫到，畫完才放它的貼圖；類別最後一個演完也一樣': ({ gfx }) => {
     const s = stage(gfx), events = [], Fx = kind(events); s.fx.add(new Fx(1)); s.ready(); events.length = 0;
     s.fx.add(new Fx(2, { last: true })); // 只畫這一格就演完
     assert.deepEqual(s.parts(s.lit()).again.map(x => x.id), [1, 2], '演完的那一格還是有補（不然它會被當成光閃一下）');
@@ -100,10 +111,11 @@ export const CHECKS = {
     const t = stage(gfx), seen = [], One = kind(seen, 'One'), Other = kind([], 'Other'); t.fx.add(new Other(9)); t.ready(); t.fx.add(new One(4, { last: true }));
     assert.deepEqual(t.parts(t.lit()).again.map(x => x.id), [9, 4]); assert.deepEqual(seen.slice(-2), ['free 4', 'One free'], '類別的著色器也等補畫完'); assert.equal(seen.filter(x => x === 'One free').length, 1);
   },
-  '技能光：最後畫的那個特效演完連頂點緩衝也刪掉時，不再綁回那個已經刪掉的': ({ gfx }) => {
-    const s = stage(gfx), dead = new Set(), wrong = [], under = s.gl.bindBuffer, Fx = class { constructor(last) { this.buf = { last }; this.last = last; } render(g) { g.bindBuffer(g.ARRAY_BUFFER, this.buf); g.drawArrays(g.TRIANGLES, 1, 6); this.needCleanUp = this.last; } free(g) { dead.add(this.buf); g.deleteBuffer(this.buf); } };
-    s.gl.bindBuffer = (t, b) => { if (dead.has(b)) wrong.push(b); under(t, b); }; const keep = new Fx(false); s.fx.add(keep); s.ready(); s.fx.add(new Fx(true)); s.lit(); assert.equal(dead.size, 1); assert.deepEqual(wrong, []);
-    s.ready(); const last = []; s.gl.bindBuffer = (t, b) => { last.push(b); under(t, b); }; s.lit(); assert.equal(last.at(-1), keep.buf, '還在的照舊綁回去');
+  '技能光：這一格場景畫完了、後製卻沒輪到（丟錯、換圖），下一格開頭就把該放的放掉，不會一直欠著': ({ gfx }) => {
+    const s = stage(gfx), events = [], Fx = kind(events), M = s.r.mods()[0], part = () => { M.isActive(); s.gl.bindFramebuffer(s.gl.FRAMEBUFFER, s.SCENE); s.fx.render(s.gl, 'MV', 'PJ', 'FOG', 7, false); }; s.fx.add(new Fx(1)); s.ready(); events.length = 0;
+    s.fx.add(new Fx(2, { last: true })); part(); assert.deepEqual(events.filter(x => /2$/.test(x)), ['render 2'], '還沒重畫，先不放'); M.isActive(); assert.deepEqual(events.filter(x => /2$/.test(x)), ['render 2', 'free 2']); assert.equal(s.r.PostProcess.depthReaders.some(f => f()), false);
+    const gone = new Fx(5); s.fx.add(gone); s.ready(); events.length = 0; part(); gone.free(s.gl); assert.deepEqual(events.filter(x => /5$/.test(x)), ['render 5'], '場景畫完到重畫之間被收掉（實體離場）：也等重畫完'); M.render(s.gl, 'IN', null); assert.deepEqual(events.filter(x => /5$/.test(x)), ['render 5', 'render 5', 'free 5']); gone.needCleanUp = true; s.once();
+    s.ready(); events.length = 0; s.fx.add(new Fx(3, { last: true })); part(); s.fx.free(s.gl); assert.equal(events.filter(x => x === 'free 3').length, 1, '換圖');
   },
   '技能光：沒更新光場的那一格、光關掉時，演完立刻放，不留到以後': ({ gfx }) => {
     const s = stage(gfx), events = [], Fx = kind(events); s.fx.add(new Fx(1)); s.ready(); s.lit(); events.length = 0;
@@ -153,24 +165,24 @@ export const CHECKS = {
     const web = made('SpiderWeb', LIGHT); web.free = undefined; t.fx.add(web); assert.ok(t.once().fresh); t.fx.free(t.gl); t.once(); t.once(); assert.equal(t.r.gfx.diagnostics().light.active, false, '沒有 free 的類別，換圖清掉之後也不會一直算活著');
     const pc = stage(gfx, { attrs: { antialias: true } }); pc.fx.add(smoke()); assert.equal([1, 2, 3, 4].filter(() => pc.once().fresh).length, 2, '電腦的畫布有 4 倍取樣，開關會換掉邊緣的樣子：照舊跟著 4 秒');
   },
-  '技能光：小圖整張蓋掉之前先清（手機的分塊顯示卡沒清就要先把舊的整張讀回來）；要在上面補畫的那張，拍下來的底不能清掉': ({ gfx }) => {
+  '技能光：小圖整張蓋掉之前先清（手機的分塊顯示卡沒清就要先把舊的整張讀回來）；重畫的那張從「什麼都還沒加」開始，不管頁面的清屏色': ({ gfx }) => {
     const s = stage(gfx), Fx = kind([]), seq = [], under = s.gl.bindFramebuffer; let at = null; s.fx.add(new Fx(1)); s.fx.add(new Fx(2, { dst: LIGHT })); s.ready();
-    s.gl.bindFramebuffer = (t, f) => { if (t !== s.gl.READ_FRAMEBUFFER) at = f; under(t, f); }; s.gl.clear = () => seq.push(['clear', at]); s.gl.blitFramebuffer = () => seq.push(['blit', at]); const quad = s.gl.drawArrays; s.gl.drawArrays = (...a) => { seq.push(['draw', at]); quad(...a); };
-    s.lit(); s.r.mods()[0].render(s.gl, 'IN', null); const clears = seq.map((e, i) => (e[0] === 'clear' ? i : -1)).filter(i => i >= 0);
-    assert.equal(clears.length, 7, '前後兩張快照、自發光、四趟模糊各清一次'); for (const i of clears) assert.deepEqual([seq[i + 1][0] === 'clear', seq[i + 1][1]], [false, seq[i][1]], '清完接著就把同一張整張蓋掉');
-    const base = seq.findIndex(e => e[0] === 'blit'), again = seq.findIndex((e, i) => i > base && e[0] === 'draw' && e[1] === seq[base][1]); assert.ok(again > base); assert.ok(!seq.slice(base, again).some(e => e[0] === 'clear' && e[1] === seq[base][1]), '補畫前沒有把底清掉');
+    s.gl.bindFramebuffer = (t, f) => { if (t !== s.gl.READ_FRAMEBUFFER) at = f; under(t, f); }; s.gl.clear = () => seq.push(['clear', at]); s.gl.clearBufferfv = (what, i, v) => seq.push(['fill', at, s.gl.isEnabled(s.gl.SCISSOR_TEST) ? cut : 'all', [...v]]); let cut = null; s.gl.scissor = (...a) => { cut = a.join(); }; const quad = s.gl.drawArrays; s.gl.drawArrays = (...a) => { seq.push(['draw', at]); assert.equal(s.gl.isEnabled(s.gl.SCISSOR_TEST), false, '畫的時候沒有剪裁框'); quad(...a); };
+    s.lit(); const clears = seq.map((e, i) => (e[0] === 'clear' ? i : -1)).filter(i => i >= 0);
+    assert.equal(clears.length, 5, '算亮度、四趟模糊各清一次'); for (const i of clears) assert.deepEqual(seq[i + 1], ['draw', seq[i][1]], '清完接著就把同一張整張蓋掉');
+    const from = seq.findIndex(e => e[0] === 'fill'), at0 = seq[from][1]; assert.deepEqual([seq.filter(e => e[0] === 'fill').length, ...seq.slice(from, from + 3)], [2, ['fill', at0, 'all', [0, 0, 0, 1]], ['fill', at0, '194,0,97,211', [1, 1, 1, 1]], ['draw', at0]], '①②從全黑、透明度 1 開始（同以前那張快照的底），③從 1 開始（原來的場景全在）');
   },
   '技能光：用完不在 gl 上留原生方法（留著的話換新環境後會一直畫到舊環境＝全黑）': ({ gfx }) => {
     const s = stage(gfx, { native: true }), Fx = kind([]); s.fx.add(new Fx(1)); const own = k => Object.getOwnPropertyDescriptor(s.gl, k); // 假 gl 的方法在原型那層，gl 自己身上沒有
     assert.deepEqual(['drawArrays', 'drawElements', 'drawArraysInstanced'].map(own), [undefined, undefined, undefined]);
-    s.once(); s.once(); s.once();
+    for (let i = 0; i < 3; i++) s.once();
     assert.deepEqual(['drawArrays', 'drawElements', 'drawArraysInstanced'].map(own), [undefined, undefined, undefined]);
   },
   '開關：記著的直接答，不問顯示卡；沒在記的照問；換新環境重查': ({ gfx }) => {
     const on = new Set([3042]), asked = [], sent = []; let ctx = on;
     const gl = { BLEND: 3042, DEPTH_TEST: 2929, CULL_FACE: 2884, SCISSOR_TEST: 3089, STENCIL_TEST: 2960, getParameter: () => null, isEnabled: c => { asked.push(c); return ctx.has(c); }, enable: c => { sent.push(['enable', c]); ctx.add(c); }, disable: c => { sent.push(['disable', c]); ctx.delete(c); } };
     for (const k of ['bindFramebuffer', 'useProgram', 'bindBuffer', 'viewport', 'blendFunc', 'blendFuncSeparate', 'depthMask']) gl[k] = () => {};
-    const st = gfx.trackGlState(gl); asked.length = 0;
+    gl.deleteBuffer = () => {}; const st = gfx.trackGlState(gl), buf = {}; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.deleteBuffer(buf); assert.equal(st.buffer, null, '刪掉正綁著的頂點緩衝＝解除綁定，還原時不綁一個已經刪掉的'); asked.length = 0;
     assert.deepEqual([gl.isEnabled(3042), gl.isEnabled(2929)], [true, false], '裝的時候查過一次');
     gl.disable(3042); gl.enable(2929); gl.enable(32823);
     assert.deepEqual([gl.isEnabled(3042), gl.isEnabled(2929)], [false, true]);
@@ -180,10 +192,10 @@ export const CHECKS = {
   },
   '技能光：畫質平衡器收到 0 就整段不做（不拍、不補、不換畫布），暫存留著、4 秒沒有特效才放；淡的時候照幾成加；回到 1 和原來一樣、不重配': ({ gfx }) => {
     let k = 1; const s = stage(gfx, { amount: name => (name === 'glow' ? k : 1) }), Fx = kind([]), made = []; for (let i = 1; i <= 5; i++) s.fx.add(new Fx(i));
-    const gain = () => { let v = null; s.gl.uniform2f = (at, ...x) => { v = x; }; s.r.mods()[0].render(s.gl, 'IN', null); s.gl.uniform2f = () => {}; return v; }, binds = list => list.filter(x => 'bind' in x).length; // 合成那一趟最後一個 uniform2f＝(照亮, 泛光)
+    const gain = () => { let v = null; s.gl.uniform2f = (at, ...x) => { v = x; }; s.r.mods()[0].render(s.gl, 'IN', null); s.gl.uniform2f = () => {}; return v; }, binds = f => f.log.filter(x => 'bind' in x).length; // 合成那一趟最後一個 uniform2f＝(照亮, 泛光)
     s.ready(); const full = s.lit(), at1 = gain(); assert.deepEqual(at1, [gfx.GFX.spill, gfx.GFX.glow]); s.gl.deleteTexture = t => made.push(t);
     k = 0.5; s.once(); s.once(); assert.deepEqual(gain(), at1.map(v => v / 2)); assert.equal(made.length, 0);
-    k = 0; const none = [s.once(), s.once()]; for (const f of none) { assert.deepEqual([binds(f.log), f.log.filter(x => x.draw).length], [0, 5], '特效照畫一次，其他都沒有'); } assert.equal(s.r.mods()[0].isActive(), false); assert.equal(made.length, 0, '暫存留著'); const mk = s.gl.createTexture; let fresh = 0; s.gl.createTexture = (...a) => { fresh++; return mk(...a); };
+    k = 0; const none = [s.once(), s.once()]; for (const f of none) { assert.deepEqual([binds(f), f.log.filter(x => x.draw).length], [0, 5], '特效照畫一次，其他都沒有'); } assert.equal(s.r.mods()[0].isActive(), false); assert.equal(made.length, 0, '暫存留著'); const mk = s.gl.createTexture; let fresh = 0; s.gl.createTexture = (...a) => { fresh++; return mk(...a); };
     k = 1; s.ready(); assert.deepEqual([binds(s.lit()), gain(), fresh], [binds(full), at1, 0], '回來不重配'); k = 0; s.r.advance(gfx.GFX.holdMs + 1); s.r.mods()[0].isActive(); assert.equal(made.length, 6, '特效沒了：放掉');
   },
 };

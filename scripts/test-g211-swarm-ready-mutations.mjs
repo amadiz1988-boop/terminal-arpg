@@ -5,41 +5,56 @@ import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { CHECKS, loadContext } from './lib/swarm-ready-checks.mjs';
 
-const GFX = 'odin-gfx.mjs', SWARM = 'odin-mob-swarm.mjs', CTX = 'odin-rbl-context.mjs', PART = { [GFX]: 'gfx', [SWARM]: 'swarm', [CTX]: 'context' }, DASH = '../ops/ro-stack/dashboard/';
+const GFX = 'odin-gfx.mjs', LIGHT = 'odin-gfx-light.mjs', SWARM = 'odin-mob-swarm.mjs', CTX = 'odin-rbl-context.mjs', PART = { [GFX]: 'gfx', [LIGHT]: 'gfx', [SWARM]: 'swarm', [CTX]: 'context' }, DASH = '../ops/ro-stack/dashboard/';
 const find = start => { const name = Object.keys(CHECKS).find(k => k.startsWith(start)); assert.ok(name, start); return name; };
-const COUNT = find('技能光：換畫布'), SAME = find('技能光：補畫的筆'), OFFSCREEN = find('技能光：畫到自己離屏'), DYING = find('技能光：這一格剛演完'), NOW = find('技能光：沒更新光場'), SUPER = find('技能光：子類別'), FADE = find('技能光：每畫一次就往前'), THROWS = find('技能光：特效自己丟錯'),
-  LEFT = find('技能光：用完不在'), CAPS = find('開關'), BALANCED = find('技能光：畫質平衡器'), IDLE = find('技能光：沒有會發光'), WIPE = find('技能光：小圖整張'), RENEW = find('換新繪圖環境：每個呼叫'), SKIN = find('換新繪圖環境：爆擊底圖'), GUARD = find('換新繪圖環境：字樣重載時'), DEAD = find('技能光：最後畫的那個特效');
+const COUNT = find('技能光：場景畫到一半'), SAME = find('技能光：重畫的筆'), SPRITES = find('技能光：一次送一批的'), WALL = find('技能光：牆和角色'), OWED = find('技能光：這一格場景畫完了'), TWICE = find('技能光：同一個特效混色只設一次'), DYING = find('技能光：這一格剛演完'), NOW = find('技能光：沒更新光場'), SUPER = find('技能光：子類別'), FADE = find('技能光：每畫一次就往前'), THROWS = find('技能光：特效自己丟錯'),
+  LEFT = find('技能光：用完不在'), CAPS = find('開關'), BALANCED = find('技能光：畫質平衡器'), IDLE = find('技能光：沒有會發光'), WIPE = find('技能光：小圖整張'), RENEW = find('換新繪圖環境：每個呼叫'), SKIN = find('換新繪圖環境：爆擊底圖'), GUARD = find('換新繪圖環境：字樣重載時');
 
 // [改壞什麼, 檔, 原文, 換成, 必須紅的檢查]
 const AGAIN = find('同一個參數'), ENDED = find('開機收尾');
 const MUTANTS = [
   // 技能光
-  ['每畫一個特效就補一筆（以前的寫法）', GFX, 'calls.push([f, this, args, this.initialAlpha]); nested = true;\n    try { return f.apply(this, args); } finally { nested = false; }', 'const out = f.apply(this, args); if (targets && glState.fb !== targets.before.fb) { const was = glState.fb; gl.bindFramebuffer(gl.FRAMEBUFFER, targets.before.fb); gl.bindFramebuffer(gl.FRAMEBUFFER, was); } calls.push([f, this, args]); return out;', COUNT],
-  ['沒有補畫', GFX, 'snap(fb, T.after); redraw(drawn, T.before);', 'snap(fb, T.after);', COUNT],
-  ['連光也補（光全部被消掉）', GFX, '!(gl.isEnabled(gl.BLEND) && glState.blend[1] === gl.ONE)) draw.apply', 'true) draw.apply', SAME],
-  ['只看混色因子、不看混色開沒開', GFX, '!(gl.isEnabled(gl.BLEND) && glState.blend[1] === gl.ONE)) draw.apply', 'glState.blend[1] !== gl.ONE) draw.apply', SAME],
-  ['補畫用整張畫布的大小', GFX, 'gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.viewport(0, 0, t.w, t.h);\n    const own', 'gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb);\n    const own', SAME],
-  ['順序反過來', GFX, 'for (const [f, self, args, fade] of list) { if (fade !== undefined) self.initialAlpha = fade; f.apply(self, args); } } finally { DRAWS', 'for (const [f, self, args, fade] of list.reverse()) { if (fade !== undefined) self.initialAlpha = fade; f.apply(self, args); } } finally { DRAWS', SAME],
-  ['沒記前置設定', GFX, "wrap(C, 'beforeRender', noted); ", '', SAME],
-  ['沒記收尾設定', GFX, "wrap(C, 'afterRender', noted); ", '', SAME],
-  ['drawElements 的沒補', GFX, 'if (i < 2 && glState.fb', 'if (i < 1 && glState.fb', SAME],
-  ['離屏的也再畫一次', GFX, 'if (i < 2 && glState.fb === t.fb && !(', 'if (i < 2 && !(', OFFSCREEN],
-  ['instanced 的也補', GFX, 'if (i < 2 && glState.fb', 'if (glState.fb', OFFSCREEN],
-  ['演完的當場就放（補畫時貼圖已經沒了）', GFX, "wrap(C.prototype, 'free', later); ", '', DYING],
-  ['類別的著色器當場就放', GFX, "wrap(C, 'free', later); }", '}', DYING],
-  ['晚一步放的從來沒放', GFX, 'for (const [f, self, args] of late.splice(0)) f.apply(self, args); }', '}', DYING],
-  ['放了沒清單（下一次再放一遍）', GFX, 'of late.splice(0)) f.apply', 'of late) f.apply', DYING],
-  ['沒在記的時候也晚一步放', GFX, 'alive.delete(this); if (!calls) return f.apply(this, args); late.push', 'alive.delete(this); late.push', NOW],
-  ['補畫前沒退回淡入值（氣功彈淡入快 1.5 倍）', GFX, 'if (fade !== undefined) self.initialAlpha = fade; ', '', FADE],
-  ['沒有淡入值的也塞一個', GFX, 'if (fade !== undefined) self.initialAlpha = fade; ', 'self.initialAlpha = 0; ', FADE],
-  ['super.render 也記一次', GFX, 'if (!calls || nested) return f.apply', 'if (!calls) return f.apply', SUPER],
-  ['每加一個特效就多包一層', GFX, 'if (C && C !== Object && !known.has(C)) { known.add(C);', 'if (C && C !== Object) {', SUPER],
-  ['丟錯之後還在記', GFX, 'try { r = fxRender.apply(this, arguments); } finally { drawn = calls; calls = null; }', 'r = fxRender.apply(this, arguments); drawn = calls; calls = null;', THROWS],
-  ['丟錯之後顯示卡方法沒還', GFX, 'try { for (const [f, self, args, fade] of list) { if (fade !== undefined) self.initialAlpha = fade; f.apply(self, args); } } finally { DRAWS.forEach((k, i) => { if (own[i]) Object.defineProperty(gl, k, own[i]); else delete gl[k]; }); }', 'for (const [f, self, args, fade] of list) { if (fade !== undefined) self.initialAlpha = fade; f.apply(self, args); }', LEFT],
-  ['還的時候存成 gl 自己的方法（換環境後全黑）', GFX, 'if (own[i]) Object.defineProperty(gl, k, own[i]); else delete gl[k];', 'const n = own[i]?.value; delete gl[k]; gl[k] = n ?? gl[k];', LEFT],
-  ['刪掉的頂點緩衝沒記（以前的寫法：還原時綁已經刪掉的）', GFX, "wrapGl('deleteBuffer', b => { if (b && s.buffer === b) s.buffer = null; low.deleteBuffer(b); });", "wrapGl('deleteBuffer', b => { low.deleteBuffer(b); });", DEAD],
-  ['還沒放完就先看要還原哪個', GFX, 'redraw(drawn, T.before);\n    } finally { for (const [f, self, args] of late.splice(0)) f.apply(self, args); }\n    const buffer = glState.buffer;', 'redraw(drawn, T.before); after.was = glState.buffer;\n    } finally { for (const [f, self, args] of late.splice(0)) f.apply(self, args); }\n    const buffer = after.was;', DEAD],
-  ['一律解除綁定', GFX, 'gl.bindBuffer(gl.ARRAY_BUFFER, buffer);', 'gl.bindBuffer(gl.ARRAY_BUFFER, null);', DEAD],
+  ['場景中途就重畫（以前的寫法：整張存出去再讀回來）', LIGHT, 'shot = { fb, calls, test, mask }; return r;', 'shot = { fb, calls, test, mask }; const was = glState.fb; gl.bindFramebuffer(gl.FRAMEBUFFER, targets?.light.fb ?? null); gl.bindFramebuffer(gl.FRAMEBUFFER, was); return r;', COUNT],
+  ['沒有重畫', LIGHT, 'redraw(shot, T.light);', '', COUNT],
+  ['光也畫進「原來」（光全部不見）', LIGHT, 'if (i < 2 && d !== gl.ONE)', 'if (i < 2)', SAME],
+  ['只看混色因子、不看混色開沒開', LIGHT, '= blend ? was : opaque;', '= was;', SAME],
+  ['煙沒畫進「原來」（普隆德拉煙囪一大團白）', LIGHT, 'if (i < 2 && d !== gl.ONE)', 'if (false)', SAME],
+  ['畫完一筆沒把混色還回去', LIGHT, 'gl.blendFuncSeparate(...was); if (!blend) gl.disable(gl.BLEND);', '', TWICE],
+  ['三塊疊在一起', LIGHT, 'gl.viewport(at * w, 0, w, t.h);', 'gl.viewport(0, 0, w, t.h);', SAME],
+  ['順序反過來', LIGHT, 'for (const [f, self, args, fade] of list) { if (fade !== undefined) self.initialAlpha = fade; f.apply(self, args); }', 'for (const [f, self, args, fade] of list.reverse()) { if (fade !== undefined) self.initialAlpha = fade; f.apply(self, args); }', SAME],
+  ['沒記前置設定', LIGHT, "wrap(C, 'beforeRender', noted); ", '', SAME],
+  ['沒記收尾設定', LIGHT, "wrap(C, 'afterRender', noted); ", '', SAME],
+  ['瀑布水珠不算光', LIGHT, 'if (i < 2 && d !== gl.ONE)', 'if (d !== gl.ONE)', SPRITES],
+  ['.str 疊加層少那一份（復活、光榮…變暗）', LIGHT, 'put(2, gl.ZERO, d, sa, da);', 'put(2, gl.ZERO, solid(d), sa, da);', SPRITES],
+  ['場景那塊也照透明度算', LIGHT, 'solid = f => (f === gl.DST_ALPHA ? gl.ONE : ', 'solid = f => (', SPRITES],
+  ['來源因子的透明度沒換成場景的', LIGHT, 'put(0, solid(s), solid(d)', 'put(0, s, solid(d)', SPRITES],
+  ['透明度沒照以前的走', LIGHT, 'put(1, s, d, sa, da);', 'put(1, s, d, gl.ZERO, gl.ONE);', SPRITES],
+  ['離屏的也再畫一次', LIGHT, 'if (glState.fb !== t.fb) return;', '', SPRITES],
+  ['光穿牆（沒搬深度）', LIGHT, '    gl.blitFramebuffer(0, 0, gl.canvas.width, gl.canvas.height, 0, 0, w, t.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);\n', '', WALL],
+  ['「原來」那兩塊也看深度', LIGHT, 'if (deep) gl.disable(gl.DEPTH_TEST); ', '', WALL],
+  ['看深度的開關沒還回去', LIGHT, ' if (deep) gl.enable(gl.DEPTH_TEST);', '', WALL],
+  ['深度格式固定 16（搬不過去）', LIGHT, 'PostProcess.depthFormat?.(fb) ?? gl.DEPTH_COMPONENT16', 'gl.DEPTH_COMPONENT16', WALL],
+  ['每次都重配深度', LIGHT, 'if (t.format !== format) {', 'if (true) {', WALL],
+  ['沒說還要用深度（場景畫完就被丟）', LIGHT, '.push(() => shot !== null);', '.push(() => false);', WALL],
+  ['深度一直留著', LIGHT, 'if (PostProcess.depthReaders.filter(f => f()).length < 2) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]);', '', WALL],
+  ['景深還要讀也丟掉', LIGHT, 'if (PostProcess.depthReaders.filter(f => f()).length < 2) gl.invalidate', 'gl.invalidate', WALL],
+  ['演完的當場就放（重畫時貼圖已經沒了）', LIGHT, "wrap(C.prototype, 'free', later); ", '', DYING],
+  ['類別的著色器當場就放', LIGHT, "wrap(C, 'free', later); }", '}', DYING],
+  ['晚一步放的從來沒放', LIGHT, 'for (const [f, self, args] of late.splice(0)) f.apply(self, args);', '', DYING],
+  ['放了沒清單（下一次再放一遍）', LIGHT, 'of late.splice(0)) f.apply', 'of late) f.apply', DYING],
+  ['場景一畫完就放（重畫之前）', LIGHT, 'if (!calls && !shot) return f.apply(this, args);', 'if (!calls) return f.apply(this, args);', OWED],
+  ['沒輪到後製就一直欠著', LIGHT, 'isActive: () => { if (shot) settle(); ', 'isActive: () => { ', OWED],
+  ['換圖時欠的沒放', LIGHT, 'alive.clear(); settle(); return fxFree', 'alive.clear(); return fxFree', OWED],
+  ['沒在記的時候也晚一步放', LIGHT, 'if (!calls && !shot) return f.apply(this, args); late.push', 'late.push', NOW],
+  ['重畫前沒退回淡入值（氣功彈淡入快 1.5 倍）', LIGHT, 'if (fade !== undefined) self.initialAlpha = fade; ', '', FADE],
+  ['沒有淡入值的也塞一個', LIGHT, 'if (fade !== undefined) self.initialAlpha = fade; ', 'self.initialAlpha = 0; ', FADE],
+  ['super.render 也記一次', LIGHT, 'if (!calls || nested) return f.apply', 'if (!calls) return f.apply', SUPER],
+  ['每加一個特效就多包一層', LIGHT, 'if (C && C !== Object && !known.has(C)) { known.add(C);', 'if (C && C !== Object) {', SUPER],
+  ['丟錯之後還在記', LIGHT, 'finally { calls = null; if (!shot) settle(); }', 'finally { if (!shot) settle(); }', THROWS],
+  ['丟錯之後該放的沒放', LIGHT, 'finally { calls = null; if (!shot) settle(); }', 'finally { calls = null; }', THROWS],
+  ['重畫完顯示卡方法沒還', LIGHT, 'DRAWS.forEach((k, i) => { if (own[i]) gl[k] = own[i]; else delete gl[k]; });', '', LEFT],
+  ['還的時候存成 gl 自己的方法（換環境後全黑）', LIGHT, 'if (own[i]) gl[k] = own[i]; else delete gl[k];', 'delete gl[k]; gl[k] = own[i] ?? gl[k];', LEFT],
+  ['刪掉的頂點緩衝沒記', GFX, "wrapGl('deleteBuffer', b => { if (b && s.buffer === b) s.buffer = null; low.deleteBuffer(b); });", "wrapGl('deleteBuffer', b => { low.deleteBuffer(b); });", CAPS],
   // 換新繪圖環境
   // 開機收尾不刪屬性、同值不重送（g211-fps-main）
   ['收尾用刪的', CTX, 'Object.defineProperty(first, name, native(name));', 'delete first[name];', ENDED],
@@ -71,25 +86,29 @@ const MUTANTS = [
   ['沒在記的也亂答', GFX, 'c => (c in s.on ? s.on[c] : low.isEnabled(c))', 'c => Boolean(s.on[c])', CAPS],
   ['換新環境時問到的是自己記的舊值', GFX, 'Boolean(low.isEnabled ? low.isEnabled(gl[k]) : gl.isEnabled?.(gl[k]))', 'Boolean(gl.isEnabled?.(gl[k]))', CAPS],
   // 畫質平衡器
-  ['收到 0 還照做', GFX, 'on = want && amount() > 0 && lit;', 'on = want && lit;', BALANCED],
-  ['沒有光也照跑（以前的寫法）', GFX, 'on = want && amount() > 0 && lit;', 'on = want && amount() > 0;', IDLE],
-  ['一般混色的也當光', GFX, "'blendMode' in effect ? effect.blendMode === 2 : ", '', IDLE],
-  ['不認得的當成沒有光', GFX, "effect.constructor.name !== 'EffectPrim'", 'false', IDLE],
-  ['腳下那層也算', GFX, '!e.renderBeforeEntities && glows(e)', 'glows(e)', IDLE],
-  ['演完的還算活著', GFX, 'if (e.needCleanUp) alive.delete(e); else if', 'if', IDLE],
-  ['快照沒先清', GFX, 'gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, t.fb); gl.clear(gl.COLOR_BUFFER_BIT); ', 'gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, t.fb); ', WIPE],
-  ['模糊沒先清', GFX, 'g.bindFramebuffer(g.FRAMEBUFFER, dst.fb); g.clear(g.COLOR_BUFFER_BIT); ', 'g.bindFramebuffer(g.FRAMEBUFFER, dst.fb); ', WIPE],
-  ['補畫前把底清掉', GFX, 'gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.viewport(0, 0, t.w, t.h);\n    const own', 'gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.clear(gl.COLOR_BUFFER_BIT); gl.viewport(0, 0, t.w, t.h);\n    const own', WIPE],
-  ['換圖沒清', GFX, 'alive.clear(); return fxFree', 'return fxFree', IDLE],
-  ['光一沒就當格停（最後那張沒用完）', GFX, 'if (!half) lit = glowing();', 'lit = glowing();', IDLE],
-  ['剛亮的那一格沒拍（合成到舊的光場）', GFX, 'half = on && !half;', 'half = !half;', IDLE],
-  ['電腦也跟著開關', GFX, 'if (smooth) return true; ', '', IDLE],
-  ['收到 0 就放掉、回來重配', GFX, 'if (!want) free(); return on;', 'if (!on) free(); return on;', BALANCED],
-  ['特效沒了也不放', GFX, 'if (!want) free(); return on;', 'return on;', BALANCED],
-  ['淡的時候照樣全亮', GFX, 'T ? GFX.spill * amount() : 0, T ? GFX.glow * amount() : 0', 'T ? GFX.spill : 0, T ? GFX.glow : 0', BALANCED],
+  ['收到 0 還照做', LIGHT, 'on = want && amount() > 0 && lit;', 'on = want && lit;', BALANCED],
+  ['沒有光也照跑（以前的寫法）', LIGHT, 'on = want && amount() > 0 && lit;', 'on = want && amount() > 0;', IDLE],
+  ['一般混色的也當光', LIGHT, "'blendMode' in effect ? effect.blendMode === 2 : ", '', IDLE],
+  ['不認得的當成沒有光', LIGHT, "effect.constructor.name !== 'EffectPrim'", 'false', IDLE],
+  ['腳下那層也算', LIGHT, '!e.renderBeforeEntities && glows(e)', 'glows(e)', IDLE],
+  ['演完的還算活著', LIGHT, 'if (e.needCleanUp) alive.delete(e); else if', 'if', IDLE],
+  ['小圖沒先清', LIGHT, 'g.bindFramebuffer(g.FRAMEBUFFER, t.fb); g.clear(g.COLOR_BUFFER_BIT); ', 'g.bindFramebuffer(g.FRAMEBUFFER, t.fb); ', WIPE],
+  ['重畫沒從全黑開始', LIGHT, 'gl.clearBufferfv(gl.COLOR, 0, DARK);', '', WIPE],
+  ['第三塊沒從 1 開始', LIGHT, 'gl.clearBufferfv(gl.COLOR, 0, FULL);', '', WIPE],
+  ['剪裁框沒關（只畫得到第三塊）', LIGHT, ' gl.disable(gl.SCISSOR_TEST);', '', WIPE],
+  ['換圖沒清', LIGHT, 'alive.clear(); settle(); return fxFree', 'settle(); return fxFree', IDLE],
+  ['光一沒就當格停（最後那張沒用完）', LIGHT, 'if (!half) lit = glowing();', 'lit = glowing();', IDLE],
+  ['剛亮的那一格沒拍（合成到舊的光場）', LIGHT, 'half = on && !half;', 'half = !half;', IDLE],
+  ['電腦也跟著開關', LIGHT, 'if (smooth) return true; ', '', IDLE],
+  ['收到 0 就放掉、回來重配', LIGHT, 'if (!want) free(); return on;', 'if (!on) free(); return on;', BALANCED],
+  ['特效沒了也不放', LIGHT, 'if (!want) free(); return on;', 'return on;', BALANCED],
+  ['淡的時候照樣全亮', LIGHT, 'T ? gain.spill * amount() : 0, T ? gain.glow * amount() : 0', 'T ? gain.spill : 0, T ? gain.glow : 0', BALANCED],
 ];
-registerHooks({ load(url, context, next) {
-  const at = /[?&]mutant=(\d+)/.exec(url), out = next(url, context); if (!at) return out;
+// 技能光自己一個檔（odin-gfx-light.mjs），由 odin-gfx.mjs 載入：改壞它時，那一份 odin-gfx.mjs 要跟著載改壞的
+registerHooks({ resolve(to, context, next) {
+  const out = next(to, context), at = /[?&]mutant=(\d+)/.exec(context.parentURL ?? ''); return at && MUTANTS[Number(at[1])][1] === LIGHT && to === './' + LIGHT ? { ...out, url: `${out.url}?mutant=${at[1]}` } : out;
+}, load(url, context, next) {
+  const at = /[?&]mutant=(\d+)/.exec(url), out = next(url, context); if (!at || !url.includes('/' + MUTANTS[Number(at[1])][1])) return out;
   const [name, , from, to] = MUTANTS[Number(at[1])], source = String(out.source);
   if (source.split(from).length !== 2) throw new Error(`MUTATION_TOOL_ERROR ${name}：錨點 ${source.split(from).length - 1} 處`);
   return { ...out, source: source.replace(from, () => to) };
@@ -99,7 +118,7 @@ const real = { gfx: await import(`${DASH}${GFX}`), swarm: await import(`${DASH}$
 test('每一種故意改壞都被抓到', { timeout: 600000 }, async () => {
   const alive = [];
   for (const [i, [name, file, , , check]] of MUTANTS.entries()) {
-    const broken = await import(`${DASH}${file}?mutant=${i}`); let why = null;
+    const broken = await import(`${DASH}${file === LIGHT ? GFX : file}?mutant=${i}`); let why = null;
     try { await CHECKS[check]({ ...real, [PART[file]]: broken }); } catch (error) { why = String(error.message).split('\n')[0]; }
     console.log(`${why === null ? '存活' : '抓到'}｜${name}｜${check.slice(0, 24)}｜${(why ?? '').slice(0, 110)}`); if (why === null) alive.push(name);
   }

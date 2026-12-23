@@ -343,6 +343,7 @@ const browserFiles = [
   "odin-fx-gl.mjs",
   "odin-fxprobe.mjs",
   "odin-gfx-glsl.mjs",
+  "odin-gfx-light.mjs",
   "odin-gfx-rain.mjs",
   "odin-gfx-sky.mjs",
   "odin-gfx-smoke.mjs",
