@@ -31,14 +31,15 @@ export function createDeathHold({ holding, feed }) {
 }
 // 這隻怪算誰的（Native persistent_agent_farm.cpp farm_monster_owned_by_other）：正在打我的＝我的；否則第一個打到牠的人。別人的不算進「打得到幾隻」。self()：主角的編號
 export function createOwners(self) {
-  const first = new Map(), people = new Set();
+  const first = new Map(), people = new Set(), gone = new Set(); // gone：剛死掉、是別人打的（怪倒下那一刻還會問；最多 64 隻）
   return {
     note(event) {
-      if (event.e === 'in') { if (event.kd === 'pc') people.add(event.id); } else if (event.e === 'out') { people.delete(event.id); first.delete(event.id); }
+      if (event.e === 'in') { gone.delete(event.id); if (event.kd === 'pc') people.add(event.id); } else if (event.e === 'out') { if (!this.mine(event.id)) { gone.add(event.id); if (gone.size > 64) gone.delete(gone.values().next().value); } people.delete(event.id); first.delete(event.id); }
       else if ((event.e === 'act' || event.e === 'skl') && event.dmg > 0) { if (event.t === self()) first.set(event.s, event.t); else if ((event.s === self() || people.has(event.s)) && !first.has(event.t)) first.set(event.t, event.s); }
     },
     mine: id => { const who = first.get(id); return who === undefined || who === self(); },
-    clear() { first.clear(); people.clear(); },
+    theirs: id => gone.has(id), // 剛死掉的這隻是別人打的（死亡封包一到 first 就清了，怪倒下那一刻要問這個）
+    clear() { first.clear(); people.clear(); gone.clear(); },
   };
 }
 
@@ -46,7 +47,7 @@ export function createOwners(self) {
 export function createStrikeLink({ doc = globalThis.document, win, stage, charId, selfId, viewerToken, commands, notify = () => {}, busy = () => false, exploring = () => false, quality = () => 'std', audioContext, bgm = () => null, post = defaultPost }) {
   const view = doc.defaultView, html = doc.documentElement, log = win.querySelector('#log');
   let power = null, inner = null, cast = null, awake = false; // cast：這一刀的 commandId；awake：上次看的時候畫面是開著的
-  let quiet = 1, music = null; // 音樂剩幾成；大廳音樂原本的音量
+  let quiet = 1, music = null, played = ''; // 音樂剩幾成；大廳音樂原本的音量；這一刀演哪一版（日記用）
   const owners = createOwners(selfId), hold = createDeathHold({ holding: id => strike.holding(id), feed: event => inner?.feed(event) });
 
   // ---- 什麼時候可以用 ----
@@ -59,11 +60,11 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
   const hud = () => [...win.querySelectorAll('.odin-minimap, .odin-fs-bar, .entity-overlay, .log-titlebar'), doc.getElementById('chatDockToggle')].filter(el => el?.getClientRects().length); // 疊在畫面上的東西一起被切（視窗時標題列疊在畫面頂端）
 
   let splat = null; const strike = stage.strike(parts => installStageStrike(parts, {
-    ...(splat = splatAfterStrike(parts, { win, quality, audioContext })), // 演完：倒下的怪噴到擋風玻璃上（只聽 onSound 說的每一拍）
+    ...(splat = splatAfterStrike(parts, { win, quality, audioContext, mine: entity => !owners.theirs(entity.GID) })), // 演完：倒下的怪噴到擋風玻璃上（只聽 onSound 說的每一拍）；沉浸狩獵的近景擊殺也是它
     ...STRIKE_ART, hud, hidden, quality, audioContext, prey: entity => owners.mine(entity.GID),
     reduced: () => view.matchMedia('(prefers-reduced-motion: reduce)').matches,
     onReady: grip, asleep() { if (!awake && power && watching()) sync(); }, // 地圖剛畫出來（舞台沒有通知）：神力與怪可能在載入時就先到了
-    onCast: send, onPlay() { hold.sweep(); }, onNumber(q) { if (q.last && q.dead) hold.release(q.id); }, onEnd() { hold.letGo(); cast = null; }, onHeard: snd => noteDiary('strike', { snd }), // 真機日記一筆：每一聲有沒有響、沒響的原因
+    onCast: send, onPlay() { hold.sweep(); }, onNumber(q) { if (q.last && q.dead) hold.release(q.id); }, onEnd() { hold.letGo(); cast = null; }, onHeard: snd => noteDiary('strike', { snd: `${played} ${snd}`.slice(0, 400) }), // 真機日記一筆：演哪一版、有沒有演名稱（play:std-word｜std-bare），每一聲有沒有響、沒響的原因。400：那一欄的上限
     duck(k) { // Legacy 的音樂每幀照設定重設（odin-rbl-stage.mjs syncVolume）→ 乘 hush()；大廳音樂直接調。留千分之一：歸零會被當成關掉音樂、之後從頭播
       quiet = Math.max(0.001, 1 - k); const a = bgm(); if (!a) return;
       if (k <= 0) { if (music !== null) a.volume = music; music = null; } else { music ??= a.volume; a.volume = music * quiet; }
@@ -75,8 +76,8 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
   const stop = () => { strike.cancel(); hold.letGo(); cast = null; }; // 立刻收掉：介面還回去、扣住的死亡全放
 
   // ---- 出招 ----
-  function send({ tempo }) {
-    const id = globalThis.crypto.randomUUID(), cid = charId(), token = viewerToken(); hold.arm(); cast = id;
+  function send({ tempo, word }) {
+    played = `play:${tempo}-${word ? 'word' : 'bare'}`; const id = globalThis.crypto.randomUUID(), cid = charId(), token = viewerToken(); hold.arm(); cast = id;
     if (!(cid > 0) || !token) { refused(id, null); return; }
     post(cid, { action: 'odin_strike', commandId: id, viewerToken: token, tempo }).catch(error => { if (commandAdmissionRefused(error)) refused(id, error?.code); }); // 沒有明確被拒（網路斷一下）：可能已經受理，等推送
   }
