@@ -112,12 +112,15 @@ export function installStageSplat(L, { enabled = () => SPLAT.on, calm = () => fa
   function overFace() { // 主角的臉（腳往上約 2 格，半徑 0.6 格；Legacy 精靈 35 像素一格）被哪幾塊擋住
     const h = Session.Entity?.position && at(Session.Entity.position); if (!h || !(h.z > 0)) return () => false; const r = h.cell * 0.6, y = h.y + h.cell * 2; return s => Math.hypot(s.x - h.x, s.y - y) < (s.soft?.reach ?? Math.max(s.hw, s.hh)) * 1.05 + r;
   }
-  // 狩獵沉浸：近景擊殺那一下。人物約 2.4 格高（Legacy 精靈 35 像素一格）；主角擺著施法的姿勢（物理技能用攻擊姿勢，Engine/MapEngine/Entity.js:1790 SkillInfo.ActionType）＝法術打死的，牠保持完整
+  // 狩獵沉浸：近景擊殺那一下。人物約 2.4 格高（Legacy 精靈 35 像素一格）；主角擺著施法的姿勢（物理技能用攻擊姿勢，Engine/MapEngine/Entity.js:1790 SkillInfo.ActionType）＝法術打死的，牠保持完整。
+  // 擊殺那一格只記下來，看清楚是什麼怪、切開、找位置留給後面幾格；等的時候鏡頭切走就算了
   function hunted(entity) {
     if (splats.live() || !reel.directing() || reel.busy() || reel.away() || calm() || !turn.ready(now() / 1000) || !mine(entity)) return; const hero = Session.Entity, h = at(hero.position), p = [...entity.position], m = where(p); if (!closeKill({ hero: { ...h, size: h.cell * 2.4 }, mob: m, face: (Camera.direction + hero.direction + 8) % 8 })) return;
-    const l = look(entity); if (!l) return; sound.load(); // 飛過來要 0.3 秒，聲音來得及
-    const v = view(), flat = l.flat(), kind = turn.next(now() / 1000, flat), victim = { ...l, ...m, p, id: entity.GID, entity, flat, ang: rnd() * Math.PI, whole: hero.action === hero.ACTION.SKILL }; hunts++;
-    layer.later((function* () { launch(planHunt(kind, victim, { ...v, from: [m.x, m.y] }, rnd).list, v.asp, true); })()); // 切與找位置留給下一格
+    const shot = jumps, v = view(), whole = hero.action === hero.ACTION.SKILL; sound.load(); // 飛過來要 0.3 秒，聲音來得及
+    layer.later((function* () {
+      yield* lookSteps(entity); const l = looks.get(entity._job), t = now() / 1000; if (!l || shot !== jumps || !turn.ready(t)) return; const flat = l.flat(), kind = turn.next(t, flat); hunts++; yield;
+      launch(planHunt(kind, { ...l, ...m, p, id: entity.GID, entity, flat, ang: rnd() * Math.PI, whole }, { ...v, from: [m.x, m.y] }, rnd).list, v.asp, true);
+    })());
   }
   // 總傷害演完：從這一刀倒下的怪裡挑（畫面裡的先，畫面外的也算），一次貼 3～5 塊、和上一次不一樣；可以貼的不夠就用小果凍補。有怪倒下就一定有東西貼上來。一段一段做，擠在同一格手機會頓；做到一半鏡頭切走＝照新的畫面重排
   function* ending(fell) {
