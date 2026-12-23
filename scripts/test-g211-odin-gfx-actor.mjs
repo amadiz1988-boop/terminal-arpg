@@ -17,7 +17,7 @@ void test('染色：正午曬太陽＝原樣；燈火旁偏暖、樹蔭偏綠、
   assert.ok(fire[0] > 0.03 && fire[1] < -0.03, `暖：紅多藍少 ${fire}`);
   assert.ok(leaf[0] < -0.03 && leaf[1] < -0.03, `綠：紅藍都少 ${leaf}`);
   assert.ok(house[1] > 0.02 && house[0] < 0 && night[1] > 0.02 && night[0] < 0, `藍 ${house}｜${night}`);
-  assert.ok(tone({ lamp: FIRE.map(c => c / 10) })[0] < fire[0], '離燈遠就淡'); const skirt = [1, 1 - (0.2126 * fire[0] + 0.0722 * fire[1]) / 0.7152, 1].map((c, i) => c + [fire[0], 0, fire[1]][i]); assert.ok(Math.min(...skirt) / Math.max(...skirt) > 0.85, `燈旁的白布還是白的 ${skirt}`);
+  assert.ok(tone({ lamp: FIRE.map(c => c / 10) })[0] < fire[0], '離燈遠就淡'); const skirt = [1, 1 - (0.2126 * fire[0] + 0.0722 * fire[1]) / 0.7152, 1].map((c, i) => c + [fire[0], 0, fire[1]][i]); assert.ok(Math.min(...skirt) / Math.max(...skirt) > 0.85, `燈旁的白布還是白的 ${String(skirt)}`);
   for (const lamp of [FIRE.map(c => c * 50), [0, 0, 90], [90, 0, 0]]) for (const v of tone({ lamp, tod: NIGHT, shade: 1 })) assert.ok(Math.abs(v) <= ACTOR.most && ACTOR.most <= 0.07, '色相上限');
 });
 
