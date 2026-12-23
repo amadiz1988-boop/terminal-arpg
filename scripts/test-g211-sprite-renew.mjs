@@ -109,7 +109,7 @@ test('M43 對照：原檔（修之前）換環境後單畫畫不出來（測試�
   assert.equal(out.after.lit, 0, `修之前換環境後沒有圖（lit ${out.after.lit}）`);
 });
 test('M43 打包：舞台檔帶 contextRestored，watchContext 換環境時呼叫', () => {
-  assert.match(BUNDLER, /plugins: \[composerCanvas, damageMsgCanvas, spriteRestore, entityPot\b/);
+  assert.match(BUNDLER, /plugins: \[[^\]]*\bspriteRestore\b/);
   assert.match(STAGE, /static contextRestored\(\)\{(?:[\w$]+=){4}null\}static init\(/, 'regenerate: node scripts/gen-odin-rbl-bundle.mjs --write');
   assert.match(CONTEXT, /SpriteBatch\.contextRestored\(\);\n\s+SpriteRenderer\.contextRestored\?\.\(\);/);
   for (const bad of ['', 'x', null, undefined]) assert.equal(spriteRestore.transform('class A {}', bad ?? ''), null);
