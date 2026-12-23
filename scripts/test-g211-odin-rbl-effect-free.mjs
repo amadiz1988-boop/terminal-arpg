@@ -5,7 +5,7 @@
 // phone-std A3：同一個檔的實例共用一張貼圖（odin-rbl-textures.mjs shareTextures）：同時幾個都只有一張、最後一個放掉才刪、鋪法不同的分開、中途上傳不動到別人的綁定、換圖後從頭來；故意改壞都要紅。
 // 檔案載入（Client.loadFile）換成回一張 2×2 TGA（Texture.load 的 TGA 路徑），其餘全是原廠碼。
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join, normalize } from 'node:path';
 import test, { after, before } from 'node:test';
@@ -13,15 +13,15 @@ import { chromium } from 'playwright';
 import { leakProbe } from './lib/leak-probe.mjs';
 
 const DASH = join(import.meta.dirname, '..', 'ops/ro-stack/dashboard');
-const N = 20;
+const N = 20, FX = readdirSync(join(DASH, 'vendor/rbl/Renderer/Effects')).filter(f => f.endsWith('.js') && !f.endsWith('.raw.js'));
 const PAGE = `<!doctype html><meta charset="utf-8"><body><script type="module">
 try {
   const wrap = new URLSearchParams(location.search).get('wrap') === '1';
   const N = ${N};
   const [{ default: Client }, { default: ThreeDEffect }, { default: TwoDEffect }, { default: Cylinder }] = await Promise.all(['/vendor/rbl/Core/Client.js',
     '/vendor/rbl/Renderer/Effects/ThreeDEffect.js', '/vendor/rbl/Renderer/Effects/TwoDEffect.js', '/vendor/rbl/Renderer/Effects/Cylinder.js'].map(u => import(u)));
-  if (wrap) (await import('/odin-rbl-effect-free.mjs')).installEffectFree(); // 舞台 boot 呼叫的同一個
-  const gl = document.createElement('canvas').getContext('webgl2');
+  const ours = await import('/odin-rbl-effect-free.mjs'); if (wrap) ours.installEffectFree(); // 舞台 boot 呼叫的同一個
+  const gl = document.createElement('canvas').getContext('webgl2'); if (wrap) ours.keepPrograms(gl); // 舞台 boot 一樣：環境建好就裝
   const L = window.__leak.live, live = { get tex() { return L.tex || 0; }, get buf() { return L.buf || 0; } }; // scripts/lib/leak-probe.mjs（共用攔截）
   const tga = new Uint8Array([0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 32, 8, ...new Array(16).fill(200)]).buffer;
   let pending = 0; const loads = [];
@@ -73,6 +73,16 @@ try {
     { const a = list(['a.tga']); a.init(gl); texturesReset(); const b = list(['a.tga']); b.init(gl); S.reset = [now(), a.textureList[0] !== b.textureList[0]]; a.free(gl); S.resetLeft = [now(), gl.isTexture(b.textureList[0])]; b.free(gl); S.resetGone = now(); }
     { const row = { type: '3D', file: 'effect/both.tga', sharedTexture: true, duration: 1000 }, a = new ThreeDEffect(row, Inst(), Init), b = new ThreeDEffect({ type: '3D', file: 'effect/both.tga', duration: 1000 }, Inst(), Init); files.set('data/texture/effect/both.tga', fileOf('both.tga')); a.init(gl); b.init(gl); a.free(gl); S.legacyShared = gl.isTexture(b.texture); b.free(gl); S.legacyGone = now(); }
     Client.loadFile = own; }
+  // FPS-1：每個特效類別（Effects/ 目錄每個有 static init 的）的程式什麼時候編。warm＝logo 期間（odin-rbl-stage.mjs boot），之後 [第一個實例要畫, 演完放掉之後又來]
+  { const effects = [], m = new Float32Array(16), fog = { use: false, exist: false, near: 0, far: 1, color: [1, 1, 1] };
+    for (const f of ${JSON.stringify(FX)}) { const C = (await import('/vendor/rbl/Renderer/Effects/' + f)).default; if (typeof C?.init === 'function' && typeof C.prototype?.render === 'function') effects.push([f, C]); }
+    let compiled = 0; const compile = gl.compileShader, count = fn => { const n = compiled; fn(); return compiled - n; }; gl.compileShader = shader => { compiled++; compile.call(gl, shader); };
+    const flags = () => effects.map(([, C]) => String([C.ready, C.needInit, Object.hasOwn(C, 'renderBeforeEntities') ? C.renderBeforeEntities : null])), idle = [], warm = () => { const slices = [count(() => ours.warmEffects(gl, run => idle.push(run)))]; while (idle.length) slices.push(count(idle.shift())); return slices; };
+    if (wrap) {
+      const was = flags(), tex = live.tex; out.slices = warm(); const now = flags(); out.touched = effects.filter((_, i) => now[i] !== was[i]).map(([f]) => f); out.warmed = { textures: live.tex - tex, files: loads.length };
+      const LockOn = effects.find(([f]) => f === 'LockOnTarget.js')[1]; LockOn.init(gl); warm(); await flush(); LockOn.beforeRender(gl, m, m, fog, 0); out.inUse = LockOn.ready; LockOn.free(gl); // 閒置時段剛好碰上正在用的類別（它的貼圖還在載）：不能把它的程式弄掉
+    }
+    out.compiles = Object.fromEntries(effects.map(([f, C]) => { const play = () => count(() => { C.init(gl); C.free?.(gl); }); return [f, [play(), play()]]; })); await flush(); }
   out.pending = pending;
   window.__out = out;
 } catch (error) { window.__out = { error: String(error?.stack ?? error) }; }
@@ -113,6 +123,7 @@ test('Legacy as it is: every effect played leaves its own texture (and a cylinde
   for (const [label, want] of Object.entries(WANT_LEAK)) assert.deepEqual(out.rows[label].played, want, label);
   assert.equal(out.shaders, 2 * (N + 1), 'Legacy keeps both shaders of every program it links');
   assert.deepEqual(out.drawn, [255, 0, 0, 255]);
+  assert.ok(Object.keys(out.compiles).length > 25 && Object.values(out.compiles).every(([first, again]) => again === first), `Legacy compiles again every time a kind comes back: ${JSON.stringify(out.compiles)}`);
 });
 
 test(`wrapped: after ${N} plays of each effect the live texture and buffer count is back where it was`, { timeout: 120000 }, async () => {
@@ -126,6 +137,12 @@ test(`wrapped: after ${N} plays of each effect the live texture and buffer count
   assert.equal(out.shaders, 0, `${N} programs made and deleted, and the live one, leave no shader behind`);
   assert.deepEqual(out.drawn, [255, 0, 0, 255], 'a program whose shaders were deleted after linking still draws');
   shareRules(out.share);
+  // FPS-1（使用者 12/23：忽然卡）
+  const late = Object.entries(out.compiles).filter(([, n]) => n[0] || n[1]);
+  assert.deepEqual(late, [['WaterfallEffect.js', [4, 0]]], '技能特效第一次出現、停打之後再出現都不編；瀑布載圖時編一次，之後也不再編');
+  assert.ok(out.slices.length > 20 && out.slices.every(n => n <= 2), `一個閒置時段最多編一類：${out.slices}`);
+  assert.deepEqual(out.touched, ['BezierArcThrow.js', 'StrEffect.js'], '先編不改類別的狀態（載貼圖的時機、畫在前面還是腳下）；StrEffect 照原廠 init 好放著'); assert.deepEqual(out.warmed, { textures: 0, files: 0 });
+  assert.equal(out.inUse, true, '正在用的類別不受影響');
 });
 
 function shareRules(s) {

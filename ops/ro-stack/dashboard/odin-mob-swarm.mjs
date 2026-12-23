@@ -72,6 +72,7 @@ export function installMobSwarm({ Damage, EffectManager, Entity, cap = () => 140
 // 把 ready 設回 false，下一波第一個實例再 init 重編（Cylinder.js:395、:406-415；StrEffect.js:552-581）。群怪每 0.5～1 秒一波，等於一直重編
 // （量測 REPORT.md §6：不節流 83～188 ms/s）。這裡只把「渲染途中、清單空了」那一次釋放延後 KEEP_MS：期間同類別新實例進來就取消（沿用同一支
 // 程式與貼圖＝和一直有實例時完全一樣）；到期、換圖（EffectManager.free，Legacy 換圖時呼叫）或關掉時照原廠釋放。每個類別最多留一份、到期就還。
+// FPS-1（12/23）：到期還的只剩貼圖與緩衝；程式留到關頁（odin-rbl-effect-free.mjs keepPrograms），停打 10 秒再打不再重編。
 export const EFFECT_KEEP = { on: true };
 export const KEEP_MS = 10000;
 export function installEffectKeep({ EffectManager, now = () => Date.now(), enabled = () => EFFECT_KEEP.on }) {

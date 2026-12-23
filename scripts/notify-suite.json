@@ -182,6 +182,7 @@
     "scripts/test-g211-player-page-source.mjs",
     "scripts/test-g211-pkw2-kafra-values-mutations.mjs",
     "scripts/test-g211-post-lazy.mjs",
+    "scripts/test-g211-odin-occluder-ask.mjs",
     "scripts/test-g211-qa-q08-mutations.mjs",
     "scripts/test-g211-qa-q08.mjs",
     "scripts/test-g211-quarantine-watch.mjs",

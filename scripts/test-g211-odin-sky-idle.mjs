@@ -90,6 +90,28 @@ for (const [id, before, after, failure] of [
   });
 }
 
+// FPS-1（使用者 12/23：第一次抬頭會卡）：logo 期間只送出去編、不等；第一格在畫面外先畫一筆；真的抬頭時一支都不編、不多問一次結果。換了新環境程式由殼重放，不重編。
+function firstLook({ createSky }) {
+  const n = { link: 0, asked: 0, texture: 0 }, drawn = []; let view = [0, 0, 1290, 2796];
+  const gl = new Proxy({ getParameter: k => (k === 'VIEWPORT' ? view : 8192), getProgramParameter: () => { n.asked++; return true; }, linkProgram: () => { n.link++; }, createTexture: () => { n.texture++; return {}; }, viewport: (...v) => { view = v; }, drawArrays: () => { drawn.push(view); } },
+    { get: (o, key) => o[key] ?? (/^[A-Z_0-9]+$/.test(key) ? key : () => ({})) });
+  const sky = createSky({ load: () => new Promise(() => {}) }), m = new Float32Array(16).fill(1), full = [0, 0, 1290, 2796];
+  sky.start(gl); sky.start(gl); assert.deepEqual([n.link, n.asked, drawn.length], [1, 0, 0], 'logo 期間：送出去編一次，不等結果');
+  for (let i = 0; i < 5; i++) sky.warm(gl);
+  assert.equal(drawn.length, 1, '暖機只畫一次'); const [x, y, w, h] = drawn[0]; assert.ok(x + w <= 0 && y + h <= 0, `畫在畫面外：${drawn[0]}`); assert.deepEqual([view, n.texture], [full, 0], '視埠還回去、不載照片');
+  const asked = n.asked; sky.draw(gl, m, m, 1); assert.deepEqual([drawn.length, drawn[1], n.link, n.asked], [2, full, 1, asked], '真的抬頭：整片天空照畫，不編、不問');
+  sky.contextRestored(); sky.warm(gl); assert.deepEqual([n.link, drawn.length], [1, 3], '換了新環境：再暖一次，不重編');
+  sky.contextRestored(); sky.draw(gl, m, m, 2); sky.warm(gl); assert.equal(drawn.length, 4, '真的畫過（洞穴走出來）就不再暖');
+}
+test('天空的著色器：logo 期間編、第一格暖機，第一次抬頭不編', () => firstLook(skyModule));
+for (const [id, from, to, why] of [
+  ['開機時就等結果', 'if (!program) compile(gl); }, // 舞台', 'if (!uniforms) build(gl); }, // 舞台', /不等結果/], ['每格都暖', '      primed = true;\n', '', /只畫一次/], ['畫過了還再暖一次', ' primed = true; // 真的畫了', ' // 真的畫了', /洞穴走出來/],
+  ['暖機畫到畫面上', 'gl.viewport(-2, -2, 1, 1)', 'gl.viewport(0, 0, 1, 1)', /畫在畫面外/], ['視埠沒還', ' gl.viewport(...view);', '', /視埠還回去/], ['換環境重編', 'contextRestored() { uniforms = null;', 'contextRestored() { program = uniforms = null;', /不重編/],
+]) test(`天空暖機變異：${id}會轉紅`, async () => {
+  const code = readFileSync(new URL('../ops/ro-stack/dashboard/odin-sky.mjs', import.meta.url), 'utf8'); assert.equal(code.split(from).length, 2, '變異錨點');
+  const mutated = await import(`data:text/javascript;base64,${Buffer.from(code.replace(from, () => to)).toString('base64')}`); assert.throws(() => firstLook(mutated), why);
+});
+
 // 接線：沉浸舞台 set(false)（離開沉浸）要叫 cancelUpload；舞台檔引原廠模組，node 載不起來，只能讀 set(on) 的離場分支。
 const leaveBranch = code => /\n {4}set\(on\) \{[\s\S]*?\n {6}if \(!on\) \{([\s\S]*?)\n {6}\}/.exec(code.replaceAll('\r\n', '\n'))?.[1] ?? '';
 const cinema = readFileSync(new URL('../ops/ro-stack/dashboard/odin-cinema-stage.mjs', import.meta.url), 'utf8');
