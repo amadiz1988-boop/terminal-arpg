@@ -10,10 +10,10 @@ export const BALANCE = Object.freeze({
   fast: 1000 / 60, locked: 1000 / 30, // 目標間隔只有這兩種已知節奏，不拿手機最近的表現當標準
   lockSpread: 8, lockShare: 0.8, lockTolerance: 2, // 鎖 30（手機低電量模式）＝最近 5 秒八成以上的格落在 33.3±8、那些格的平均離 33.3 不到 2：主執行緒忙，每格開工早晚幾毫秒是常態，平均會抵銷；16.7／50 交替不算
   quickMs: 22, quickRun: 5, quickForMs: 20000, // 連續 5 格 ≤22 毫秒＝這支手機沒鎖：之後 20 秒內掉到 30 格是撐不住，照 60 格算慢；收到最低還是 30 才認成鎖
-  slowTimes: 1.65, slowMs: 40, heavyTimes: 3, windowMs: 1000, // 慢＝1 秒平均超過目標 1.65 倍（60 格的是 27.5 毫秒＝36 格；不取 1.5 倍，因為 25.0 剛好是 120 赫茲手機跑 40 格、26.7 是 75 赫茲螢幕的節奏，會在線上跳）；超過 3 倍一次降兩級。鎖 30 的另加底線：5 秒平均 >40 毫秒（一秒只有 30 格，零星掉 5 格就會過線，所以看 5 秒）
+  slowTimes: 1.65, slowMs: 40, windowMs: 1000, gapMs: 3000, // 慢＝1 秒平均超過目標 1.65 倍（60 格的是 27.5 毫秒＝36 格；不取 1.5 倍，因為 25.0 剛好是 120 赫茲手機跑 40 格、26.7 是 75 赫茲螢幕的節奏，會在線上跳）。一次只降一級、離上一次降至少 3 秒（使用者 12/23：「一點一點的降低效能」；那天 iPhone 上 2.8 秒掉了三級）；連續兩格都卡 500 毫秒以上＝整整一秒沒畫面，才不等、一次兩級。鎖 30 的另加底線：5 秒平均 >40 毫秒（一秒只有 30 格，零星掉 5 格就會過線，所以看 5 秒）
   longMs: 500, capMs: 120, longEveryMs: 10000, longLast: 1, // 單格卡住（500：g211-stress 包 B；再短的多半是第一次編譯、解圖，和畫質無關）：10 秒內只算一次、最多降一級，光靠它最低到第 1 級，一格就滿 1 秒的（整整一秒沒畫面）到第 2 級：怪群時手機已經在第 1 級，等第二格就超過 2 秒了。算平均時一格最多當 120。連續兩格以上都卡＝真的慢，照「慢」處理
   calmMs: 5000, calmShare: 0.15, // 穩定＝5 秒內慢幀不到 15%。真手機平常每秒就會掉幾格（和畫質無關），門檻太嚴會永遠回不來；回去之後 10 秒內沒有一樣穩就退回
-  tryMs: Object.freeze([60000, 120000, 240000]), failMs: 10000, proveMs: 30000, // 試升：離上次至少 1 分鐘；10 秒內又慢、或滿 10 秒時不穩＝失敗，退回、下次等 2、4 分鐘；撐過 30 秒＝成功，回到 1 分鐘
+  tryMs: Object.freeze([60000, 120000, 240000]), failMs: 10000, proveMs: 30000, // 試升：離上次至少 1 分鐘；10 秒內又慢、或滿 10 秒時不穩＝失敗，退一級（還慢再退）、下次等 2、4 分鐘；撐過 30 秒＝成功，回到 1 分鐘
   crowdIn: 12, crowdOut: 8, crowdOutMs: 5000, // 怪群：≥12 隻開始，少於 8 隻持續 5 秒才算結束（同斷界星霧的規則），在 12 上下跳不會閃
   heat: Object.freeze({ slotMs: 10000, before: 0.01, now: 0.03, restMs: 300000 }), // 發燙的徵兆：同一級、沒有重頭戲，慢幀比例 3 分鐘前不到 1%、最近 1 分鐘超過 3% → 降一級並守 5 分鐘
   downMs: 400, upMs: 800, shadowMs: 200, // 淡出、淡入；影子兩邊都 200
@@ -42,18 +42,18 @@ export function createBalance({ phone = false, onLevel = () => {} } = {}) {
   const B = BALANCE, shows = new Set(), eased = Object.fromEntries(NAMES.map(k => [k, 1]));
   let level = 0, base = null; // base：重頭戲開始前那一級，全部結束並穩定後一次還
   let from = null, skip = 0, sum = 0, quick = 0, quickAt = -Infinity, times = [], calmFrom = null, slow = [], frames = [], longAt = -Infinity, holdUntil = -Infinity; // from：這一秒的起點；times：這一秒每格幾毫秒
-  let latest = null, longRun = 0, lone = false, trial = null, wait = 0, triedAt = -Infinity, coolUntil = -Infinity, heat = [], fewSince = null, kept = null, last = null; // kept：斷界出招時那一級
+  let latest = null, longRun = 0, lone = false, trial = null, wait = 0, triedAt = -Infinity, coolUntil = -Infinity, heat = [], fewSince = null, kept = null, last = null, downAt = -Infinity, pinned = null; // kept：斷界出招時那一級；downAt：上一次往下是什麼時候；pinned：手機一鍵實測鎖住的那幾項（odin-fxprobe.mjs）
   const forget = now => { from = null; sum = 0; times = []; calmFrom = null; slow = []; frames = []; skip = now; };
   const floor = () => (phone ? Math.max(0, ...[...shows].map(kind => SHOWS[kind])) : 0);
   function set(next, why, now) {
-    next = Math.min(B.last, Math.max(0, next)); if (next === level) return; const ms = why === 'long' ? latest : times.length ? sum / times.length : null;
+    next = Math.min(B.last, Math.max(0, next)); if (next === level) return; const ms = why === 'long' ? latest : times.length ? sum / times.length : null; if (next > level) downAt = now;
     forget(now + (next > level ? B.downMs : B.upMs)); level = next; heat = []; // 淡完才開始量，不把淡的那段算進去
     onLevel(level, why, now, ms);
   }
-  function drop(n, why, now) {
-    const back = why === 'slow' && trial && !trial.held ? trial.from : 0; trial = null;
-    if (back > level) { wait = Math.min(wait + 1, B.tryMs.length - 1); triedAt = now; set(back, 'retry', now); } // 試升失敗：一次退回原來那級，下次等久一點
-    else set(level + n, why, now);
+  function drop(why, now, n = 1) {
+    const failed = why === 'slow' && trial && !trial.held && trial.from > level; trial = null;
+    if (failed) { wait = Math.min(wait + 1, B.tryMs.length - 1); triedAt = now; } // 試升失敗：下次等久一點
+    set(level + n, failed ? 'retry' : why, now);
   }
   function target(now) {
     if (now - quickAt < B.quickForMs) return B.fast;
@@ -63,7 +63,7 @@ export function createBalance({ phone = false, onLevel = () => {} } = {}) {
   const seen = (ms, now) => { quick = ms <= B.quickMs ? quick + 1 : 0; if (quick >= B.quickRun) quickAt = now; return quickAt === now; }; // 還沒開始畫時也能叫（odin-balance-feed.mjs）
   // 每幀一次：ms＝離上一格多久。切回前景、載圖、開關眼睛那些由 hold() 說不算。
   function frame(ms, now) {
-    latest = ms; ease(now); seen(ms, now); longRun = ms >= B.longMs ? longRun + 1 : 0;
+    if (pinned) return level; latest = ms; ease(now); seen(ms, now); longRun = ms >= B.longMs ? longRun + 1 : 0;
     if (!(ms > 0) || now - ms < holdUntil) { longRun = 0; forget(now); return level; } // 那段時間裡就開始的那一格也不算（切背景回來的第一格）
     if (now < skip) return level;
     if (lone && ms < B.longMs) { from = null; sum = 0; times = []; } lone = false; // 上一格是單獨卡住的：不進平均（停 1.2 秒後那一秒只剩三格，平均會被它一格拉過線）
@@ -73,18 +73,18 @@ export function createBalance({ phone = false, onLevel = () => {} } = {}) {
     while (frames[0][0] <= now - B.calmMs) frames.shift(); while (slow[0] <= now - B.calmMs) slow.shift();
     const beat = target(now), late = ms > beat * B.slowTimes; if (late) slow.push(now);
     track(late, now);
-    if (ms >= B.longMs && now - longAt >= B.longEveryMs) { longAt = now; if (level < B.longLast + (ms >= B.windowMs ? 1 : 0)) drop(1, 'long', now); else lone = true; return level; }
+    if (ms >= B.longMs && now - longAt >= B.longEveryMs) { longAt = now; if (level < B.longLast + (ms >= B.windowMs ? 1 : 0)) drop('long', now); else lone = true; return level; }
     const full = now - from >= B.windowMs * 0.98 && (times.length > 2 || longRun > 1), mean = sum / times.length;
     const weary = beat === B.locked && now - frames[0][0] >= B.calmMs * 0.9 && frames.reduce((a, [, x]) => a + Math.min(x, B.capMs), 0) > frames.length * B.slowMs;
-    if ((full && mean > beat * B.slowTimes) || weary) { drop(mean > beat * B.heavyTimes ? 2 : 1, 'slow', now); if (now >= skip) forget(now); return level; }
-    if (trial && !trial.held && now - trial.at >= B.failMs) { if (slow.length > frames.length * B.calmShare) { drop(1, 'slow', now); return level; } trial.held = true; }
+    if ((full && mean > beat * B.slowTimes) || weary) { if (now - downAt >= B.gapMs || longRun > 1) { drop('slow', now, longRun > 1 ? 2 : 1); if (now >= skip) forget(now); } return level; }
+    if (trial && !trial.held && now - trial.at >= B.failMs) { if (slow.length > frames.length * B.calmShare) { drop('slow', now); return level; } trial.held = true; }
     if (now - calmFrom >= B.calmMs && slow.length <= frames.length * B.calmShare) calm(now);
     return level;
   }
   function calm(now) {
     if (trial && now - trial.at >= B.proveMs) { trial = null; wait = 0; }
     if (!shows.size) {
-      if (base !== null) { const to = base; base = null; if (to < level) { trial = { from: level, at: now }; triedAt = now; set(to, 'back', now); return; } } // 重頭戲的帳一次還；馬上又慢就照試升失敗處理
+      if (base !== null) { const to = base; base = null; if (to < level) { trial = { from: level, at: now }; triedAt = now; set(to, 'back', now); return; } } // 重頭戲的帳一次還；馬上又慢就照試升失敗，一級一級退
     }
     if (level <= floor() || trial || now < coolUntil || now - triedAt < B.tryMs[wait]) return; // 打很久的怪群也能試，只是不高過開演時讓的那一級
     triedAt = now; trial = { from: level, at: now }; set(level - 1, 'try', now);
@@ -97,7 +97,7 @@ export function createBalance({ phone = false, onLevel = () => {} } = {}) {
     s.n++; if (isSlow) s.slow++;
     if (heat.length < 24) return;
     const share = list => list.reduce((a, x) => a + x.slow, 0) / Math.max(1, list.reduce((a, x) => a + x.n, 0));
-    if (share(heat.slice(0, 6)) < H.before && share(heat.slice(-7, -1)) > H.now) { coolUntil = now + H.restMs; drop(1, 'heat', now); }
+    if (share(heat.slice(0, 6)) < H.before && share(heat.slice(-7, -1)) > H.now) { coolUntil = now + H.restMs; drop('heat', now); }
   }
   // 重頭戲開演／結束。第一場開演時記下現在這級；全部結束並穩定後一次還。
   function show(kind, on, now) {
@@ -123,7 +123,7 @@ export function createBalance({ phone = false, onLevel = () => {} } = {}) {
     for (const k of NAMES) { const to = aim(k), v = eased[k]; if (v === to) continue; const ms = k === 'shadow' ? B.shadowMs : to < v ? B.downMs : B.upMs, step = dt / ms; eased[k] = to < v ? Math.max(to, v - step) : Math.min(to, v + step); }
   }
   return {
-    frame, seen, show, mobs, amount: k => eased[k], effects: () => EFFECTS[level],
+    frame, seen, show, mobs, amount: k => (pinned ? pinned[k] ?? 1 : eased[k]), effects: () => EFFECTS[pinned ? 0 : level], pin(v) { pinned = v; }, // pin({ 項目: 幾成 })：不判快慢，沒給的全開；null 放開
     hold(ms, now) { holdUntil = Math.max(holdUntil, now + ms); forget(now); heat = []; },
     get idle() { return Object.values(eased).every(v => v === 1); }, // 完全沒在收（淡也淡完了）
     get level() { return level; }, get shows() { return [...shows]; },

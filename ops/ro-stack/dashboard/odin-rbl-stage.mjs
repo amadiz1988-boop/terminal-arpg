@@ -737,6 +737,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
         rested: () => balance.level <= 1 }); // 現在不吃力：斷界自己降的分級可以回來了。用 ≤1：怪群在的時候手機固定讓在第 1 級，要 12 隻以上才能出招，等 0 就永遠等不到
       return strike;
     },
+    probe(install) { return install({ stage: this, balance, parts: () => ({ gfx, glass, gl: Renderer.gl }), strength: fn => { const was = glassOn; glassOn = fn; return was; }, play: ef => feed?.local({ e: 'fx', id: Session.AID, ef }) }); }, // 手機一鍵實測（odin-fxprobe.mjs；網址帶 ?fxprobe=1，app.js 才載）
     // G8L-211 camera drag: a finger at (x, y) turns Legacy's camera as its right-button drag does (Controls/MapControl.js:200-202, Core/Mobile.js:336-351
     // fill Mouse.screen and call Camera.rotate; Camera.js:384 turns 720 deg a screen width, :322-346 a second press within 500 ms back to straight);
     // null lets go (:317-319). The eye has no click-to-walk: while held the floor ray and the hover pick are off (MapRenderer.js:338, :418), and

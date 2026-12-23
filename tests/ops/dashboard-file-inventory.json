@@ -764,6 +764,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-fxprobe.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-immersive.mjs",
     "kind": "前端需要"
   },
