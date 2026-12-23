@@ -367,6 +367,7 @@ const EYE_MUTANTS = {
   neverStarts: ['stage.music?.(true);', ''],
   closeKeepsPlaying: ['      st.rblShown = false;\n      safe(() => st.rblStage?.music?.(false));', '      st.rblShown = false;'],
   pauseKeepsPlaying: ['      hideLegacy(); // st.rblShown = false, and the music\n', '      st.rblShown = false;\n'],
+  pauseKeepsDrawing: ['safe(() => options.legacyScene?.()?.away?.(true));', ''], // FPS-4 g：切到別頁，舞台要知道沒人看（一秒只畫一格）
 };
 // The eye as it is, or with one line changed (a mutant). The module sets globalThis.roOdinEye when it runs, so each variant runs fresh from its own source.
 function eyeWith(mutant) {
@@ -382,7 +383,7 @@ async function eyeRun(mutant) {
   Object.assign(globalThis, p.globals);
   const roOdinEye = eyeWith(mutant);
   const calls = [], canvas = p.element('canvas');
-  const stage = { canvas, active: () => true, size() {}, syncVolume() {}, music: on => calls.push(on) };
+  let away = false; const stage = { canvas, active: () => true, size() { away = false; }, away(on) { away = on; }, syncVolume() {}, music: on => calls.push(on) }; // away、size：同 odin-rbl-stage.mjs
   const scene = { draw() {}, setActive() {}, presentSkillSight() {}, destroy() {} };
   const fxCanvas = p.element('canvas');
   globalThis.roOdinFxEngine = { create: () => new Proxy({}, { get: (_, k) => (k === 'canvas' ? fxCanvas : k === 'stats' ? () => ({ enabled: false, active: 0, dropped: 0 }) : () => (k === 'era' ? 0 : undefined)) }) };
@@ -391,13 +392,13 @@ async function eyeRun(mutant) {
   const seen = {};
   try {
     eye.open(false); p.step(); p.step(); p.step();
-    seen.shown = [...calls];
+    seen.shown = [...calls]; seen.away = [away];
     calls.length = 0;
     p.document.visibilityState = 'hidden'; p.step();
-    seen.hidden = [...calls];
+    seen.hidden = [...calls]; seen.away.push(away);
     calls.length = 0;
     p.document.visibilityState = 'visible'; p.listeners.get('visibilitychange')?.(); p.step(); p.step();
-    seen.back = [...calls];
+    seen.back = [...calls]; seen.away.push(away);
     calls.length = 0;
     eye.close();
     seen.closed = [...calls];
@@ -408,6 +409,7 @@ function checkEye(seen) {
   assert.ok(seen.shown.length > 0 && seen.shown.every(on => on === true), 'shown: the stage is told to play (every frame it shows, never off)');
   assert.equal(seen.hidden.at(-1), false, 'the page hidden pauses the eye: the original stops');
   assert.equal(seen.back.at(-1), true, 'shown again: it plays again');
+  assert.deepEqual(seen.away, [false, true, false], 'FPS-4 g：看得到時照畫、切走時告訴舞台沒人看、回來第一格就收回');
   assert.equal(seen.closed.at(-1), false, 'closed: the original stops');
 }
 

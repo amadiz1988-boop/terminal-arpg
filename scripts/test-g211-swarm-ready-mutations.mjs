@@ -8,7 +8,7 @@ import { CHECKS, loadContext } from './lib/swarm-ready-checks.mjs';
 const GFX = 'odin-gfx.mjs', SWARM = 'odin-mob-swarm.mjs', CTX = 'odin-rbl-context.mjs', PART = { [GFX]: 'gfx', [SWARM]: 'swarm', [CTX]: 'context' }, DASH = '../ops/ro-stack/dashboard/';
 const find = start => { const name = Object.keys(CHECKS).find(k => k.startsWith(start)); assert.ok(name, start); return name; };
 const COUNT = find('技能光：換畫布'), SAME = find('技能光：補畫的筆'), OFFSCREEN = find('技能光：畫到自己離屏'), DYING = find('技能光：這一格剛演完'), NOW = find('技能光：沒更新光場'), SUPER = find('技能光：子類別'), FADE = find('技能光：每畫一次就往前'), THROWS = find('技能光：特效自己丟錯'),
-  LEFT = find('技能光：用完不在'), CAPS = find('開關'), BALANCED = find('技能光：畫質平衡器'), RENEW = find('換新繪圖環境：每個呼叫'), SKIN = find('換新繪圖環境：爆擊底圖'), GUARD = find('換新繪圖環境：字樣重載時'), DEAD = find('技能光：最後畫的那個特效');
+  LEFT = find('技能光：用完不在'), CAPS = find('開關'), BALANCED = find('技能光：畫質平衡器'), IDLE = find('技能光：沒有會發光'), WIPE = find('技能光：小圖整張'), RENEW = find('換新繪圖環境：每個呼叫'), SKIN = find('換新繪圖環境：爆擊底圖'), GUARD = find('換新繪圖環境：字樣重載時'), DEAD = find('技能光：最後畫的那個特效');
 
 // [改壞什麼, 檔, 原文, 換成, 必須紅的檢查]
 const AGAIN = find('同一個參數'), ENDED = find('開機收尾');
@@ -29,7 +29,7 @@ const MUTANTS = [
   ['類別的著色器當場就放', GFX, "wrap(C, 'free', later); }", '}', DYING],
   ['晚一步放的從來沒放', GFX, 'for (const [f, self, args] of late.splice(0)) f.apply(self, args); }', '}', DYING],
   ['放了沒清單（下一次再放一遍）', GFX, 'of late.splice(0)) f.apply', 'of late) f.apply', DYING],
-  ['沒在記的時候也晚一步放', GFX, 'const later = f => function (...args) { if (!calls) return f.apply(this, args); late.push', 'const later = f => function (...args) { late.push', NOW],
+  ['沒在記的時候也晚一步放', GFX, 'alive.delete(this); if (!calls) return f.apply(this, args); late.push', 'alive.delete(this); late.push', NOW],
   ['補畫前沒退回淡入值（氣功彈淡入快 1.5 倍）', GFX, 'if (fade !== undefined) self.initialAlpha = fade; ', '', FADE],
   ['沒有淡入值的也塞一個', GFX, 'if (fade !== undefined) self.initialAlpha = fade; ', 'self.initialAlpha = 0; ', FADE],
   ['super.render 也記一次', GFX, 'if (!calls || nested) return f.apply', 'if (!calls) return f.apply', SUPER],
@@ -71,7 +71,19 @@ const MUTANTS = [
   ['沒在記的也亂答', GFX, 'c => (c in s.on ? s.on[c] : low.isEnabled(c))', 'c => Boolean(s.on[c])', CAPS],
   ['換新環境時問到的是自己記的舊值', GFX, 'Boolean(low.isEnabled ? low.isEnabled(gl[k]) : gl.isEnabled?.(gl[k]))', 'Boolean(gl.isEnabled?.(gl[k]))', CAPS],
   // 畫質平衡器
-  ['收到 0 還照做', GFX, 'on = want && amount() > 0;', 'on = want;', BALANCED],
+  ['收到 0 還照做', GFX, 'on = want && amount() > 0 && lit;', 'on = want && lit;', BALANCED],
+  ['沒有光也照跑（以前的寫法）', GFX, 'on = want && amount() > 0 && lit;', 'on = want && amount() > 0;', IDLE],
+  ['一般混色的也當光', GFX, "'blendMode' in effect ? effect.blendMode === 2 : ", '', IDLE],
+  ['不認得的當成沒有光', GFX, "effect.constructor.name !== 'EffectPrim'", 'false', IDLE],
+  ['腳下那層也算', GFX, '!e.renderBeforeEntities && glows(e)', 'glows(e)', IDLE],
+  ['演完的還算活著', GFX, 'if (e.needCleanUp) alive.delete(e); else if', 'if', IDLE],
+  ['快照沒先清', GFX, 'gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, t.fb); gl.clear(gl.COLOR_BUFFER_BIT); ', 'gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, t.fb); ', WIPE],
+  ['模糊沒先清', GFX, 'g.bindFramebuffer(g.FRAMEBUFFER, dst.fb); g.clear(g.COLOR_BUFFER_BIT); ', 'g.bindFramebuffer(g.FRAMEBUFFER, dst.fb); ', WIPE],
+  ['補畫前把底清掉', GFX, 'gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.viewport(0, 0, t.w, t.h);\n    const own', 'gl.bindFramebuffer(gl.FRAMEBUFFER, t.fb); gl.clear(gl.COLOR_BUFFER_BIT); gl.viewport(0, 0, t.w, t.h);\n    const own', WIPE],
+  ['換圖沒清', GFX, 'alive.clear(); return fxFree', 'return fxFree', IDLE],
+  ['光一沒就當格停（最後那張沒用完）', GFX, 'if (!half) lit = glowing();', 'lit = glowing();', IDLE],
+  ['剛亮的那一格沒拍（合成到舊的光場）', GFX, 'half = on && !half;', 'half = !half;', IDLE],
+  ['電腦也跟著開關', GFX, 'if (smooth) return true; ', '', IDLE],
   ['收到 0 就放掉、回來重配', GFX, 'if (!want) free(); return on;', 'if (!on) free(); return on;', BALANCED],
   ['特效沒了也不放', GFX, 'if (!want) free(); return on;', 'return on;', BALANCED],
   ['淡的時候照樣全亮', GFX, 'T ? GFX.spill * amount() : 0, T ? GFX.glow * amount() : 0', 'T ? GFX.spill : 0, T ? GFX.glow : 0', BALANCED],
