@@ -159,6 +159,14 @@ export function entityPotFill(code) {
 export const entityPot = { name: 'g8l-entity-pot', transform(code, id) {
   return id.replaceAll('\\', '/').endsWith('/vendor/rbl/Renderer/Entity/EntityRender.js') ? entityPotFill(code) : null;
 } };
+// G8L-211 每格白工第 3 條（g211-fps-actors）：EntityRender.js render 裡插兩個呼叫，做法與原廠對照在 odin-actor-view.mjs。
+//   畫不到的只走路、推進動作、出聲；頭上沒有字和血條的不算那幾個位置。沒裝就是原廠。vendor 檔不動。
+export const ACTOR_VIEW_SWAPS = Object.freeze([
+  [/this\.entitiesWalkProcess\(\); \/\/ falcon\/wug/, 'this.entitiesWalkProcess(); // falcon/wug\n\tif (g8lAway(this, modelView, projection, calcAnimation)) return;'],
+  [/\trenderGUI\(this, modelView, projection\);/, '\tif (!g8lBare(this, modelView, projection)) renderGUI(this, modelView, projection);'],
+]);
+export const actorViewFill = code => `import { away as g8lAway, bare as g8lBare } from '../../../../odin-actor-view.mjs';\n${swapped('Renderer/Entity/EntityRender.js', ACTOR_VIEW_SWAPS, code)}`;
+export const actorView = swapPlugin('g8l-actor-view', 'Renderer/Entity/EntityRender.js', actorViewFill);
 // G8L-211 每格白工第 11 條（g211-vendor-waste/REPORT.md）：傷害數字與訊息圖（MISS、爆擊底…）的畫布寬高原本乘上 devicePixelRatio（Damage.js:199-200、:232-233、:443-444），
 // 字卻照原尺寸貼在正中間；畫的時候又拿整個框當大小（:476-477）。手機（3 倍）每個數字的四邊形是 9 倍面積的透明邊，上傳的位元組也是 9 倍。
 // 不乘之後字在畫面上的大小與位置照公式不變（框縮 3 倍、字占框的比例放大 3 倍；框與字的寬高差的奇偶不變，置中的半點位移也一樣）。
@@ -179,7 +187,7 @@ export const damageBox = swapPlugin('g8l-damage-box', 'Renderer/Effects/Damage.j
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, spriteAtlas, damageBox, idleClean],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, spriteAtlas, damageBox, idleClean, actorView],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)

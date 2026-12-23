@@ -882,6 +882,7 @@
     "world-tree/ui.css",
     "world-tree/ui.mjs",
     "odin-actor-shadow.mjs",
+    "odin-actor-view.mjs",
     "odin-gfx-rain.mjs",
     "odin-gfx-sky.mjs",
     "odin-gfx-smoke.mjs",

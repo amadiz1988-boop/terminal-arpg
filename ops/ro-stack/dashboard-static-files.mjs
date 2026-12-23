@@ -320,6 +320,7 @@ const browserFiles = [
   "native-log-presentation.js",
   "npc-visual-manifest.js",
   "odin-actor-shadow.mjs",
+  "odin-actor-view.mjs",
   "odin-balance-feed.mjs",
   "odin-balance.mjs",
   "odin-cinema-stage.mjs",
