@@ -131,10 +131,19 @@ void test('gfx: 點光源 — 主角火把半徑 5～6 格、其他玩家較暗�
   assert.equal(l.filter(x => x[3] === GFX.torch.otherRadius).length, GFX.torch.others);
   assert.ok(l[1][4] < l[0][4], 'other players dimmer');
   assert.deepEqual(pickLights({ hero: { x: 0, y: 0, z: 0 }, others, mapLights, torch: 0, night: 0 }), [], 'noon: none');
+  assert.deepEqual(pickLights({ hero: { x: 0, y: 0, z: 0 }, others, mapLights, torch: 1, night: 1, t: 3, share: 1 }), l, 'share 1 changes nothing');
   assert.equal(torchAmount({ indoor: true }), 1);
   assert.ok(lightAt([[0, 0, 0, 5, 1, 1, 1]], 0, 0, 0) > 0.99 && lightAt([[0, 0, 0, 5, 1, 1, 1]], 6, 0, 0) === 0);
 });
 
+// 使用者 12/23：平衡器收到第 4 級時夜裡整個場景變黑。最低一級留最近的 3 盞，主角身邊照樣亮
+void test('odin-gfx-sky: 畫質平衡器少畫幾盞燈（share）＝留最近的，主角腳下的亮度接近全開；慢慢少、走路換燈都不跳', () => {
+  const lamp = (x, z, r = 12) => [x, -2, z, r, 1, 0.8, 0.5], hall = Array.from({ length: 24 }, (_, i) => lamp(6 * Math.cos(i * 2.4) * Math.sqrt(i + 1), 6 * Math.sin(i * 2.4) * Math.sqrt(i + 1))), at = (x, share, mapLights = hall) => pickLights({ hero: { x, y: 0, z: 0 }, mapLights, night: 1, t: 1, share }), foot = (x, share) => lightAt(at(x, share), x, 0, 0);
+  assert.equal(at(0, 1).length, 12); assert.equal(at(0, 0.25).length, 3); assert.deepEqual(at(0, 0.25).map(l => l[0]), at(0, 1).slice(0, 3).map(l => l[0]), '最近的 3 盞'); assert.ok(foot(0, 0.25) > foot(0, 1) * 0.6, `主角腳下 ${foot(0, 0.25)}，全開 ${foot(0, 1)}`);
+  const lum = list => list.reduce((a, l) => a + l[4], 0); for (let s = 1; s > 0.25; s -= 0.01) assert.ok(Math.abs(lum(at(0, s)) - lum(at(0, s - 0.01))) < 1, `少到 ${s.toFixed(2)}：一次最多少十分之一盞多一點`);
+  let was = null, worst = 0; for (let x = -20; x <= 20; x += 0.05) { const now = foot(x, 0.25); if (was !== null) worst = Math.max(worst, Math.abs(now - was)); was = now; } assert.ok(worst < 0.03, `走 0.05 格，腳下最多變 ${worst}`);
+  assert.equal(at(0, 0.25, [lamp(3, 0), lamp(0, 4)]).length, 2, '本來就沒幾盞：全留'); assert.ok(lum(at(0, 0.25, [lamp(3, 0), lamp(0, 4)])) > lum(at(0, 1, [lamp(3, 0), lamp(0, 4)])) * 0.999, '也不變暗');
+});
 void test('gfx: 頂點表 — 只標場景清單裡的貼圖；高度只給會擺的；其他 0（＝原廠）', () => {
   const buf = new Float32Array(4 * 9); [0, 1, 2, 3].forEach(i => { buf[i * 9 + 1] = -i; });
   const infos = [{ filename: 'data\\texture\\tree.bmp', vertOffset: 0, vertCount: 2 }, { filename: 'data/texture/house.bmp', vertOffset: 2, vertCount: 1 }, { filename: 'data\\texture\\rock.bmp', vertOffset: 3, vertCount: 1 }];
