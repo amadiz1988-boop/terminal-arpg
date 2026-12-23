@@ -440,8 +440,8 @@ export function installStrike(env) {
     for (const el of parts) { const p = call(hud.paint, el, scale); if (!p) continue; let t = null; try { t = texture(p.canvas, { premultiply: true }); shade(prog.sprite, { uRes: [b.w, b.h], uBox: [p.x - b.left, p.y - b.top, p.w, p.h], uFlip: 0, uNeg: 0, uK: 1, uTex: { unit: 0, tex: t } }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } finally { if (t) gl.deleteTexture(t); p.canvas.width = p.canvas.height = 0; } }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); S.showHud = hideHud(roots);
   }
-  function cutHero(W) { // 主角單獨畫進一張小貼圖（最多 2 倍像素密度）
-    const h = call(env.hero), b = box(); if (!h || !env.heroDraw) return; const k = Math.min(2, W / b.w), bw = Math.ceil(h.h * 1.9), bh = Math.ceil(h.h * (1.35 + AURA_DOWN)), x = h.x - bw / 2, y = h.y - h.h * 1.35, w = Math.ceil(bw * k), hh = Math.ceil(bh * k); if (!(w > 0 && hh > 0 && w < 1600 && hh < 1600)) return;
+  function cutHero(W) { // 主角單獨畫進一張小貼圖（最多 2 倍像素密度、每邊最多 1600 點：鏡頭很近就降密度，不能不畫——這時場景裡的他已經藏起來了）
+    const h = call(env.hero), b = box(); if (!h || !env.heroDraw) return; const bw = Math.ceil(h.h * 1.9), bh = Math.ceil(h.h * (1.35 + AURA_DOWN)), k = Math.min(2, W / b.w, 1600 / bw, 1600 / bh), x = h.x - bw / 2, y = h.y - h.h * 1.35, w = Math.ceil(bw * k), hh = Math.ceil(bh * k); if (!(w > 0 && hh > 0)) return;
     const tex = gl.createTexture(), fb = gl.createFramebuffer(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, hh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); setTex(gl.LINEAR); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
     gl.bindTexture(gl.TEXTURE_2D, null); gl.viewport(Math.round(-x * k), Math.round(-(b.h - y - bh) * k), Math.round(b.w * k), Math.round(b.h * k)); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); call(env.heroDraw, gl); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     dropHero(); R.hero = { tex, fb, box: [x, y, bw, bh], bytes: w * hh * 4 };
