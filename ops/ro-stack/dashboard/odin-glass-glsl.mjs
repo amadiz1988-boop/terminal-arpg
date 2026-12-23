@@ -86,32 +86,23 @@ export const COMP_VS = [
 // R7 霧與亮度在線性光裡算（平方＝線性、開根號＝螢幕）：霧＝薄薄一層散射，直接看過去的光變少（exp(-厚度)），換成四周散過來的光（uHaze：1/8 大小先算好，HAZE_FS）；沒有光源的地方只變糊、不變灰不變亮。
 // uFilm 濕玻璃整片的薄霧、uMist 霧天整片起霧；uTrail 水滴剛滑過的路徑（那裡沒有霧，再慢慢長回來）；uGlow 光在濕玻璃與霧上往前散的光暈（uGlowOn 還原亮度、0＝沒有）。
 // G3 擦痕（PLAN §6）：uWipe 擦痕圖（uWipeOn 0＝沒有，不取樣）。擦痕值高於一點點＝霧擦開（不規則邊取髒污貼圖 G，霧從擦痕邊緣長回）、沙剩 20%（uSand＝沙天邊緣的細沙）；指痕邊一圈較濃的霧。
-export const COMP_FS = [
-  '#version 300 es',
-  'precision highp float; in vec2 vUv, vQ; flat in float vDust; out vec4 o;',
+// 合成的算式分成幾段具名的原文：和場景顏色無關的那幾段（S_…：髒污與邊緣、霧多厚、光暈透過幾成、反光與光暈）LAYER_FS 也用同一份（省力玻璃先在 1/4 大小算好），
+// 兩邊不會各寫各的；COMP_FS 接起來和拆之前逐字相同（scripts/test-g211-odin-glass-lean.mjs 驗）。
+const C_UNI = [
   'uniform sampler2D uScene, uHaze, uDirt, uWipe, uTrail, uLight, uGlow; uniform vec2 uHero, uSun; uniform vec3 uFogCol, uSunCol;',
   'uniform float uAspect, uK, uFog, uFilm, uFlare, uDirtK, uSheen, uPane, uWipeOn, uSand, uMist, uTrailOn, uGlowOn, uSoak, uBack, uVeil;',
-  'void main() {',
-  '  vec4 dirt = texture(uDirt, vUv); float wv = 0.0, rim = 0.0; vec3 air = vec3(0.0); vec2 asp = vec2(uAspect, 1.0), q = vUv * asp;',
-  '  if (uWipeOn > 0.5) { wv = texture(uWipe, vUv).r; vec2 ws = 1.0 / vec2(textureSize(uWipe, 0));', // 指痕邊：擦痕圖一格內變化很陡的地方
-  '    rim = smoothstep(0.08, 0.3, length(vec2(texture(uWipe, vUv + vec2(ws.x, 0.0)).r, texture(uWipe, vUv + vec2(0.0, ws.y)).r) - wv)); }',
-  '  float fogGone = smoothstep(0.02, 0.3, wv - 0.05 * dirt.g) * smoothstep(dirt.b * 0.7, dirt.b * 0.7 + 0.3, uBack);', // uBack：雨天最後一筆後 1.2～3.8 秒 1→0，濕玻璃的水氣一塊塊咬回（4 秒內和周圍分不出來，使用者 12/17 R5）；霧天、沙天一直是 1，照擦痕圖 8～12 秒長回
-  '  vec2 hv = (vUv - uHero) * asp; float edge = smoothstep(0.13, 0.30, length(hv * vec2(1.0, 1.25)));', // 0＝主角那一圈、1＝外面
-  '  vec3 col = texture(uScene, vUv).rgb; vec2 e2 = min(vUv, 1.0 - vUv) * asp; float ed = min(e2.x, e2.y);',
-  // 乾玻璃的最外圈（12/22）：玻璃邊緣微彎，景往裡縮一點點、紅藍錯開不到 1 px
-  '  if (uPane > 0.001 && ed < 0.05) { float bev = smoothstep(0.05, 0.0, ed) * uPane * uK * edge;',
-  '    vec2 bo = (0.5 - vUv) * bev * bev * 0.014; col = vec3(texture(uScene, vUv + bo * 1.2).r, texture(uScene, vUv + bo).g, texture(uScene, vUv + bo * 0.8).b); }',
-  '  if (wv > 0.01) { vec2 px = 1.0 / vec2(textureSize(uScene, 0)), a = vUv - 1.5 * px, b = vUv + 0.5 * px;', // 擦過的地方直接看到場景：4 個雙線性取樣＝4×4 平均，去掉原廠遮擋物網點（OccluderFade.glsl 4×4 Bayer）的格紋
-  '    col = mix(col, 0.25 * (texture(uScene, a).rgb + texture(uScene, b).rgb + texture(uScene, vec2(a.x, b.y)).rgb + texture(uScene, vec2(b.x, a.y)).rgb), smoothstep(0.01, 0.2, wv) * min(1.0, uK * 2.0)); }',
-  // 沙天邊緣積的細沙（擦過剩 20%）
-  '  if (uSand > 0.001) { float sandM = uSand * (1.0 - 0.8 * fogGone) * uK * smoothstep(0.20 + 0.06 * dirt.g, 0.0, ed) * edge; col = mix(col, mix(col, vec3(0.8, 0.68, 0.5) * (uFogCol.r + uFogCol.g + uFogCol.b) / 2.54, 0.38) + (dirt.g - 0.5) * 0.05, clamp(sandM, 0.0, 0.92)); }',
-  // 玻璃上的水氣（R7）：邊緣厚、中間薄、不規則（貼圖 G、B）；擦過、水滴剛滑過的地方清楚
+];
+const S_HEAD = '  vec4 dirt = texture(uDirt, vUv); float wv = 0.0, rim = 0.0; vec3 air = vec3(0.0); vec2 asp = vec2(uAspect, 1.0), q = vUv * asp;';
+const S_GONE = '  float fogGone = smoothstep(0.02, 0.3, wv - 0.05 * dirt.g) * smoothstep(dirt.b * 0.7, dirt.b * 0.7 + 0.3, uBack);'; // uBack：雨天最後一筆後 1.2～3.8 秒 1→0，濕玻璃的水氣一塊塊咬回（4 秒內和周圍分不出來，使用者 12/17 R5）；霧天、沙天一直是 1，照擦痕圖 8～12 秒長回
+const S_EDGE = '  vec2 hv = (vUv - uHero) * asp; float edge = smoothstep(0.13, 0.30, length(hv * vec2(1.0, 1.25)));'; // 0＝主角那一圈、1＝外面
+const S_ED = 'vec2 e2 = min(vUv, 1.0 - vUv) * asp; float ed = min(e2.x, e2.y);';
+const S_BEV = 'smoothstep(0.05, 0.0, ed) * uPane * uK * edge'; // 乾玻璃最外圈那一條有幾成（0＝不在邊上）
+const S_FOG = [
   '  if (uFog + uFilm + uMist + uGlowOn > 0.001) { float path = uTrailOn > 0.5 ? smoothstep(0.1, 0.75, texture(uTrail, vUv).r) : 0.0, dry = 1.0 - max(fogGone, path);',
   '    float tau = (uFog * 4.0 * smoothstep(0.17 + 0.10 * dirt.g, 0.0, ed) * (0.7 + 0.6 * dirt.b) * edge + (uFilm + uMist * 0.95 * mix(0.25, 1.0, edge)) * (0.6 + 0.8 * dirt.g)) * dry * uK + rim * (1.0 - fogGone) * (uFog + uMist) * uK * 0.6;',
-  '    vec3 lin = col * col; float t1 = exp(-tau); lin = lin * t1 + texture(uHaze, vUv).rgb * (1.0 - t1); if (vDust > 0.0) air = vec3(3.0, 2.2, 1.3) * texture(uHaze, vUv).a * (1.0 - t1);',
-  // 太陽在前面：玻璃上那層水氣把光往前散開。散掉的光從直接看過去的景裡扣（uVeil），再加上散過來的＝太陽旁邊染上它的顏色，不是整片加白
-  '    if (uGlowOn > 0.0) { float m = (0.72 + 0.5 * dirt.g) * (1.0 - 0.6 * max(fogGone, path)) * mix(0.3, 1.0, edge) * uK; lin = 1.0 - (1.0 - min(lin, 1.0) * exp(-uVeil * m)) * exp(-texture(uGlow, vUv).rgb * uGlowOn * m); if (vDust > 0.0) air += 0.5 * sqrt(min(texture(uGlow, vUv).rgb * uGlowOn * m, 1.0)); }',
-  '    col = sqrt(lin) + vec3(0.85, 0.92, 1.0) * (0.006 + 0.014 * dirt.g) * uSoak * smoothstep(0.1, 0.8, wv) * uK; }', // uSoak：擦過的濕玻璃留一層很淡的薄水痕（使用者 12/17 R2 ③）
+];
+const S_GLOW = '    if (uGlowOn > 0.0) { float m = (0.72 + 0.5 * dirt.g) * (1.0 - 0.6 * max(fogGone, path)) * mix(0.3, 1.0, edge) * uK;';
+const S_LIGHT = [
   // 光暈：太陽那側的亮霧（隨距離衰減）＋髒污只在被照到時看得見（Chapman）＋環境倒影（正午也有）
   '  vec3 add = vec3(0.0); vec2 sq = uSun * asp; float sd = length(q - sq), sunlit = 1.0;',
   // 乾玻璃的光（12/22，取代寫死的斜帶）：uLight＝DIRT_FS 第二種用法畫的 1/4 光圖：rgb＝環境倒影＋光源附近的指紋刮痕（uSheen 還原亮度）、a＝玻璃上照得到太陽的地方。
@@ -120,8 +111,76 @@ export const COMP_FS = [
   '  else if (uFlare > 0.0) { float sf = max(0.0, 1.0 - sd * sd * 3.2); add = uSunCol * sf * sf * sf * (uFlare + uDirtK * 5.0) * dirt.r * 0.42; }',
   '  vec3 bare = add;',
   '  if (uFlare > 0.001) add += uSunCol * exp(-sd * 2.2) * uFlare * 0.55 * sunlit;',
+];
+export const COMP_FS = [
+  '#version 300 es',
+  'precision highp float; in vec2 vUv, vQ; flat in float vDust; out vec4 o;',
+  ...C_UNI,
+  'void main() {',
+  S_HEAD,
+  '  if (uWipeOn > 0.5) { wv = texture(uWipe, vUv).r; vec2 ws = 1.0 / vec2(textureSize(uWipe, 0));', // 指痕邊：擦痕圖一格內變化很陡的地方
+  '    rim = smoothstep(0.08, 0.3, length(vec2(texture(uWipe, vUv + vec2(ws.x, 0.0)).r, texture(uWipe, vUv + vec2(0.0, ws.y)).r) - wv)); }',
+  S_GONE,
+  S_EDGE,
+  '  vec3 col = texture(uScene, vUv).rgb; ' + S_ED,
+  // 乾玻璃的最外圈（12/22）：玻璃邊緣微彎，景往裡縮一點點、紅藍錯開不到 1 px
+  '  if (uPane > 0.001 && ed < 0.05) { float bev = ' + S_BEV + ';',
+  '    vec2 bo = (0.5 - vUv) * bev * bev * 0.014; col = vec3(texture(uScene, vUv + bo * 1.2).r, texture(uScene, vUv + bo).g, texture(uScene, vUv + bo * 0.8).b); }',
+  '  if (wv > 0.01) { vec2 px = 1.0 / vec2(textureSize(uScene, 0)), a = vUv - 1.5 * px, b = vUv + 0.5 * px;', // 擦過的地方直接看到場景：4 個雙線性取樣＝4×4 平均，去掉原廠遮擋物網點（OccluderFade.glsl 4×4 Bayer）的格紋
+  '    col = mix(col, 0.25 * (texture(uScene, a).rgb + texture(uScene, b).rgb + texture(uScene, vec2(a.x, b.y)).rgb + texture(uScene, vec2(b.x, a.y)).rgb), smoothstep(0.01, 0.2, wv) * min(1.0, uK * 2.0)); }',
+  // 沙天邊緣積的細沙（擦過剩 20%）
+  '  if (uSand > 0.001) { float sandM = uSand * (1.0 - 0.8 * fogGone) * uK * smoothstep(0.20 + 0.06 * dirt.g, 0.0, ed) * edge; col = mix(col, mix(col, vec3(0.8, 0.68, 0.5) * (uFogCol.r + uFogCol.g + uFogCol.b) / 2.54, 0.38) + (dirt.g - 0.5) * 0.05, clamp(sandM, 0.0, 0.92)); }',
+  // 玻璃上的水氣（R7）：邊緣厚、中間薄、不規則（貼圖 G、B）；擦過、水滴剛滑過的地方清楚
+  ...S_FOG,
+  '    vec3 lin = col * col; float t1 = exp(-tau); lin = lin * t1 + texture(uHaze, vUv).rgb * (1.0 - t1); if (vDust > 0.0) air = vec3(3.0, 2.2, 1.3) * texture(uHaze, vUv).a * (1.0 - t1);',
+  // 太陽在前面：玻璃上那層水氣把光往前散開。散掉的光從直接看過去的景裡扣（uVeil），再加上散過來的＝太陽旁邊染上它的顏色，不是整片加白
+  S_GLOW + ' lin = 1.0 - (1.0 - min(lin, 1.0) * exp(-uVeil * m)) * exp(-texture(uGlow, vUv).rgb * uGlowOn * m); if (vDust > 0.0) air += 0.5 * sqrt(min(texture(uGlow, vUv).rgb * uGlowOn * m, 1.0)); }',
+  '    col = sqrt(lin) + vec3(0.85, 0.92, 1.0) * (0.006 + 0.014 * dirt.g) * uSoak * smoothstep(0.1, 0.8, wv) * uK; }', // uSoak：擦過的濕玻璃留一層很淡的薄水痕（使用者 12/17 R2 ③）
+  ...S_LIGHT,
   '  col += add * (1.0 - 0.5 * clamp(col, 0.0, 1.0)) * uK * mix(0.3, 1.0, edge);', // 亮的地面上反光本來就看不清楚：亮處加得少
   // 浮塵：亮度就是這個像素上已經算好的光暈（air 濕玻璃與霧、add - bare 乾玻璃）放大，光暈是 0 就是 0；後面的景要暗才看得見（天空、亮的地面前幾乎沒有，才不會像雪）
   '  if (vDust > 0.0) { air += (add - bare) * mix(0.3, 1.0, edge) * uK; col += (1.0 - exp(-air * 15.0 * vDust * max(0.0, exp(-3.2 * dot(vQ, vQ)) - 0.04))) * (1.0 - 0.5 * min(col, 1.0)) * (1.0 - smoothstep(0.35, 0.75, dot(texture(uScene, vUv).rgb, vec3(0.3, 0.6, 0.1)))); }',
   '  o = vec4(min(col, vec3(1.0)), 1.0); }',
 ].join(NL);
+
+// ---- 省力玻璃（FPS-L1 R4，12/24）：全畫面那一趟每個點只讀「場景＋一兩張 1/4 的小圖」。
+// 合成裡和場景顏色無關的東西（霧把直接看過去的光留下幾成、散過來多少光、反光與光暈加多少、最外圈折射多少）本來就只跟著 1/4 以下的圖與平滑的算式變，
+// 先在 1/4 大小算成四張小圖（LAYER_FS，一趟畫四張）：
+//   oO＝(O 散過來的光（線性光）, t1 霧留下幾成)、oM＝(M 每一色留下幾成（有光暈時三色不同）, bev 最外圈折射幾成)、oA＝(A 反光與光暈, bev)、oAir＝(浮塵要的光暈強度 ÷ 4)
+// 全畫面（LITE_FS）只剩：線性光＝場景² × M ＋ O，開根號回螢幕，再加 A × (1 − 0.5 × 顏色)。和 COMP_FS 是同一條算式：
+//   霧：lin × t1 ＋ haze × (1 − t1)；光暈：1 − (1 − lin × V) × G ＝ lin × (V × G) ＋ (1 − G)（lin ≤ 1：場景與 haze 都不超過 1，原式的 min 不會動到）；
+//   A 超過 1 的地方結果一定 ≥ 1（原式最後也切到 1），所以存的時候切到 1 不影響結果。
+// O、A、浮塵那張存 sRGB 格式（暗處不出色階；讀出來是線性光，放大時也在線性光裡內插），M 與 bev 存一般 8 位元。
+// 手擦中、沙天不走這裡（COMP_FS 照舊）。浮塵（MOTE_FS）：那幾個小三角形用「同一條精簡算式＋COMP_FS 那一句加亮」再畫一次，底色和旁邊逐點相同。
+// 浮塵的那幾句直接取 COMP_FS 的原文（照位置取：那一行從「if (vDust」起；內容怎麼改都跟著變，找不到那一行就是空的）
+const lineOf = key => COMP_FS.split(NL).find(l => l.includes(key)) ?? '', from = (l, k) => (l.includes(k) ? l.slice(l.indexOf(k)) : '');
+const AIR_FOG = from(lineOf('float t1 = exp(-tau);'), 'if (vDust'), AIR_GLOW = from(lineOf('if (uGlowOn > 0.0) {'), 'if (vDust').replace(/ \}$/, ''); // 霧、光暈各給浮塵多少光（連前面的 if 一起）
+const DUST_LINE = from(lineOf('if (vDust > 0.0) {'), '{ ').replace(/^\{ /, '').replace(/ \}$/, ''), AIR_ADD = DUST_LINE.slice(0, Math.max(0, DUST_LINE.indexOf(' col += '))), DUST = DUST_LINE.slice(AIR_ADD.length).trim(); // 「反光給浮塵的光」與「加亮」那兩句
+export const LAYER_FS = [
+  '#version 300 es',
+  'precision highp float; in vec2 vUv; layout(location = 0) out vec4 oO; layout(location = 1) out vec4 oM; layout(location = 2) out vec4 oA; layout(location = 3) out vec4 oAir; const float vDust = 1.0;', // vDust：COMP_FS 那幾句前面的「這一點是不是浮塵」，小圖每一點都先算好
+  ...C_UNI,
+  'void main() {',
+  S_HEAD, S_GONE, S_EDGE,
+  '  ' + S_ED + ' float bev = uPane > 0.001 && ed < 0.05 ? ' + S_BEV + ' : 0.0, t1 = 1.0; vec3 M = vec3(1.0), O = vec3(0.0);',
+  ...S_FOG,
+  '    t1 = exp(-tau); M = vec3(t1); O = texture(uHaze, vUv).rgb * (1.0 - t1); ' + AIR_FOG,
+  S_GLOW + ' vec3 G = exp(-texture(uGlow, vUv).rgb * uGlowOn * m); float V = exp(-uVeil * m); O = 1.0 - G + O * V * G; M *= V * G; ' + AIR_GLOW + ' } }',
+  ...S_LIGHT,
+  '  ' + AIR_ADD + ' oO = vec4(O, t1); oM = vec4(M, bev); oA = vec4(min(add * uK * mix(0.3, 1.0, edge), vec3(1.0)), bev); oAir = vec4(air * 0.25, 1.0); }',
+].join(NL).replaceAll('uTrailOn', 'uPathOn'); // 參數改個名字：手機一鍵實測用「有沒有 uTrailOn」認合成那一支（odin-fxprobe.mjs MARKS），這張小圖不是合成
+
+const LITE_HEAD = 'uniform sampler2D uScene, uO, uM, uA;';
+// 場景（c）：最外圈折射（bev > 0）讀三次、紅藍錯開，其餘讀一次（同 COMP_FS）
+const liteScene = bev => 'vec3 c; if (' + bev + ' > 0.0) { vec2 bo = (0.5 - vUv) * ' + bev + ' * ' + bev + ' * 0.014; c = vec3(texture(uScene, vUv + bo * 1.2).r, texture(uScene, vUv + bo).g, texture(uScene, vUv + bo * 0.8).b); } else c = texture(uScene, vUv).rgb;';
+const LITE_ADD = 'c += A * (1.0 - 0.5 * clamp(c, 0.0, 1.0));', LITE_OUT = 'o = vec4(min(c, vec3(1.0)), 1.0);';
+const lite = body => ['#version 300 es', 'precision highp float; in vec2 vUv; out vec4 o; ' + LITE_HEAD, 'void main() { ' + body + ' ' + LITE_OUT + ' }'].join(NL);
+export const LITE_FS = Object.freeze({
+  wet: lite('vec4 L = texture(uO, vUv); vec3 c = texture(uScene, vUv).rgb; c = sqrt(c * c * L.a + L.rgb);'), // 濕玻璃、霧（沒有光暈、反光、最外圈）：每點讀 2 張
+  dry: lite('vec4 L = texture(uA, vUv); vec3 A = L.rgb; ' + liteScene('L.a') + ' ' + LITE_ADD), // 乾玻璃（沒有霧）：讀 2 張，最外圈 4 張
+  all: lite('vec4 L = texture(uM, vUv); ' + liteScene('L.a') + ' c = sqrt(c * c * L.rgb + texture(uO, vUv).rgb); vec3 A = texture(uA, vUv).rgb; ' + LITE_ADD), // 兩種都有（乾濕交接、太陽在前面的濕玻璃）：讀 4 張
+});
+// 浮塵（配 COMP_VS：只畫第 6 個頂點以後的小三角形）：底色＝上面「都有」的那一條（沒有霧時不開根號，和 dry 相同；只有霧時 M 三色都是 t1、A 是 0，和 wet 相同），再加 COMP_FS 的那一句
+export const MOTE_FS = ['#version 300 es', 'precision highp float; in vec2 vUv, vQ; flat in float vDust; out vec4 o; ' + LITE_HEAD + ' uniform sampler2D uAirMap; uniform float uFogOn;',
+  'void main() { vec4 L = texture(uM, vUv); ' + liteScene('L.a') + ' if (uFogOn > 0.5) c = sqrt(c * c * L.rgb + texture(uO, vUv).rgb); vec3 A = texture(uA, vUv).rgb; ' + LITE_ADD,
+  '  vec3 col = c, air = texture(uAirMap, vUv).rgb * 4.0; ' + DUST + ' c = col; ' + LITE_OUT + ' }'].join(NL);

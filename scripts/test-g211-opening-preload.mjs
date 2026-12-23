@@ -556,8 +556,7 @@ async function realPage({ splashOn, saveData = false, app = null, press = false 
     return { requests, pcts, progress: await page.evaluate(() => window.roOpeningPreload?.progress()) };
   } finally { await context.close(); await new Promise(resolve => fixture.server.close(resolve)); }
 }
-const { STAGE_FILES } = await load(PRELOAD), total = 5000 + STAGE_FILES.reduce((sum, [, bytes]) => sum + bytes, 0); // 夾具的地圖清單 5000＋舞台檔（重產打包檔時 --write 自己換，這裡不用改）
-const wired = async app => {
+const { STAGE_FILES } = await load(PRELOAD), total = 5000 + STAGE_FILES.reduce((sum, [, bytes]) => sum + bytes, 0); /* 夾具的地圖清單 5000＋舞台檔（重產打包檔時 --write 自己換，這裡不用改） */ const wired = async app => {
   const run = await realPage({ splashOn: true, app });
   assert.deepEqual(run.requests.map(r => r.path).sort(), ['/ro/client/rbl/data/g8l_hub.rsw', '/ro/client/rbl/data/texture/hub.bmp'], 'logo 期間抓了自己角色地圖清單裡的檔；世界樹整包 NPC 不列（web-perf-cold：視野內的由舞台 prime 載）');
   assert.ok(run.requests.every(r => r.splash === true), `請求發出時 logo 還在播 ${JSON.stringify(run.requests)}`);
