@@ -165,7 +165,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
   const init = Ground.init;
   Ground.init = function (...args) {
     const { mesh, width, height } = args[1]; floorW = width; floor = new Float32Array(width * height).fill(NaN);
-    for (let o = 0; o < mesh.length; o += 72) if (mesh[o + 24] > mesh[o] && mesh[o + 26] > mesh[o + 2]) floor[(mesh[o + 2] * width + mesh[o]) / 2] = (mesh[o + 1] + mesh[o + 13] + mesh[o + 25] + mesh[o + 49]) / 4; // 一面 6 個頂點、一點 12 個數；上表面第 1、3 點的 x、z 都往前（Loaders/Ground.js:471），側面只有一個會
+    for (let o = 0; o < mesh.length; o += 72) if (mesh[o + 36] > mesh[o] && mesh[o + 38] > mesh[o + 2]) floor[(mesh[o + 2] * width + mesh[o]) / 2] = (mesh[o + 1] + mesh[o + 13] + mesh[o + 37] + mesh[o + 49]) / 4; // 一面 6 個頂點、一點 12 個數；上表面第 1、4 點的 x、z 都往前（Loaders/Ground.js:471；兩種對角線切法第 1、2、4、5 點都是四個角，clientCut），側面只有一個會
     return init.apply(this, args);
   };
 

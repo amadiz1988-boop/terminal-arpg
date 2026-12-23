@@ -70,6 +70,9 @@ async function serverRules(mod) {
   assert.equal(await versions.verify('/ro/client/npcs/freyja/anim.mp4', v('film-1')), true, 'plain file at its version');
   assert.equal(await versions.verify('/ro/client/npcs/freyja/anim.mp4', v('film-2')), false, 'another version');
   assert.equal(await versions.verify('/ro/client/npcs/freyja/anim.mp4', v('film-1').toUpperCase()), false, 'upper case is not a version');
+  assert.equal(await versions.verify('/ro/client/npcs/freyja/anim.mp4', v('film-1').slice(0, 12)), true, 'the 12-character version our manifests write');
+  assert.equal(await versions.verify('/ro/client/npcs/freyja/anim.mp4', v('film-1').slice(0, 11)), false, 'too short');
+  assert.equal(await versions.verify('/ro/client/npcs/freyja/anim.mp4', v('film-2').slice(0, 12)), false, 'another short version');
   for (const bad of [undefined, null, '', '0', 'toString', '__proto__', 'constructor', false, 0]) assert.equal(await versions.verify('/ro/client/npcs/freyja/anim.mp4', bad), false, `v=${String(bad)}`);
   assert.equal(await versions.verify('/ro/client/sfx/other.wav', v('sound')), false, 'another name');
   assert.equal(await versions.verify(`/ro/client/sfx/${encodeURIComponent('_hit_권총.wav')}`, v('sound')), true, 'raw non-ASCII name, encoded URL');
@@ -322,6 +325,16 @@ async function swRules(source = SW) {
     assert.equal(odd.calls.filter(call => call.path.startsWith('/ro/client/bgm/track.mp3')).length, 2, `${name}: the stream is not kept, the whole track is fetched`);
     assert.equal(await odd.caches.stores.get('g8-assets-1').get('/ro/client/bgm/track.mp3').clone().text(), 'music-bytes', `${name}: the stored copy is the whole confirmed track`);
   }
+  // 頁面自己帶內容版本的網址（光影圖、天空、傷害數字：sha256 前 12 碼）：同時要兩次只抓一份，之後由本機給；不是表上這一版、或別的查詢字串照舊走網路。
+  const PIC = '/ro/client/gfx-bake/hub.webp'; contents[PIC] = 'bake-bytes';
+  const short = sha('bake-bytes').slice(0, 12), asked = world => world.calls.filter(call => call.path.startsWith(PIC));
+  const bake = swWorld(fakeServer(contents), source, url => (url.pathname === PIC ? new Promise(resolve => setTimeout(resolve, 30)) : null));
+  await bake.request('/', { mode: 'navigate' });
+  const twice = await Promise.all([bake.request(`${PIC}?v=${short}`), bake.request(`${PIC}?v=${short}`)]);
+  assert.deepEqual(await Promise.all(twice.map(r => r.text())), ['bake-bytes', 'bake-bytes']);
+  assert.equal(asked(bake).length, 1, 'two at once: one download');
+  assert.equal(await (await bake.request(`${PIC}?v=${short}`)).text(), 'bake-bytes'); assert.equal(asked(bake).length, 1, 'then from the store');
+  assert.ok(await bake.request(`${PIC}?v=${'0'.repeat(12)}`)); assert.equal(asked(bake).length, 2, 'another version is asked of the network');
   // 中途的段（bytes=N-）照舊走網路，不存。
   const mid = swWorld(fakeServer(contents), source);
   await mid.request('/', { mode: 'navigate' });
@@ -501,7 +514,7 @@ const SW_MUTANTS = [
   ['store without server confirmation', "const ok = response.status === 200 && !response.redirected && (v ? response.headers.get('x-asset-v') === v : true)", 'const ok = response.status === 200 && !response.redirected && true'],
   ['download without ?v=', 'fetch(v ? `${pathname}?v=${v}` : pathname, { credentials: \'same-origin\', signal })', 'fetch(pathname, { credentials: \'same-origin\', signal })'],
   ['stream without ?v=', 'fetch(v ? `${pathname}?v=${v}` : pathname, { credentials: \'same-origin\', headers', 'fetch(pathname, { credentials: \'same-origin\', headers'],
-  ['not in table still cached', "if (!hashed && !v) return await fetch(request);", ''],
+  ['not in table still cached', "if (!hashed && !v?.startsWith(WITH_V.exec(url.search)?.[1] ?? '')) return await fetch(request);", ''],
   ['no range slicing', "if (!range || (!range[1] && !range[2])) return hit;", 'return hit;'],
   ['suffix range', 'Math.max(0, size - Number(range[2]))', '0'],
   ['range end clamp', 'Math.min(Number(range[2]), size - 1)', 'Number(range[2])'],
@@ -512,9 +525,9 @@ const SW_MUTANTS = [
   ['sweep skipped', 'void sweep(stored, fresh).catch(() => {});', ''],
   ['sweep keeps old versions', "if (table && hit && table[key] !== hit.headers.get('x-asset-v')) await cache.delete(request);", ''],
   ['hashed old versions kept', 'if (latest.has(name)) await cache.delete(latest.get(name));', ''],
-  ['query strings intercepted', '|| url.search ||', '||'],
+  ['query strings intercepted', '|| (url.search && !WITH_V.test(url.search)) ||', '||'],
   ['paper doll stored', '(?!appearance\\/)', ''],
-  ['scope widened', "if (url.origin !== self.location.origin || url.search || !SCOPE.test(url.pathname)) return;", "if (url.origin !== self.location.origin || url.search) return;"],
+  ['scope widened', "if (url.origin !== self.location.origin || (url.search && !WITH_V.test(url.search)) || !SCOPE.test(url.pathname)) return;", "if (url.origin !== self.location.origin || url.search) return;"],
   ['POST intercepted', "if (request.method !== 'GET') return;", ''],
   ['hashed regex', 'const HASHED = /\\.[0-9a-f]{16}\\.[a-z0-9.]+$|', 'const HASHED = /\\.[0-9a-f]{99}\\.[a-z0-9.]+$|'],
   ['audio not stored', 'if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).catch(() => {}));\n      return await fetch(request);', 'return await fetch(request);'],
@@ -524,6 +537,9 @@ const SW_MUTANTS = [
   ['partial 206 kept', 'Number(span[1]) + 1 === Number(span[2])', 'true'],
   ['middle range kept', '/^bytes=0-$/.test(', '/^bytes=[0-9]+-$/.test('],
   ['content-range kept', " headers.delete('content-range');", ''],
+  ['?v= not taken', '(url.search && !WITH_V.test(url.search))', 'url.search'],
+  ['?v= not compared', "!v?.startsWith(WITH_V.exec(url.search)?.[1] ?? '')", '!v'],
+  ['two at once: two downloads', '    filling.set(pathname, kept);\n    try {', '    try {'],
   ['preload does not wait', 'if (pending) { await pending;', 'if (false) { await pending;'],
   ['rbl key case', ".replace(/[A-Z]/g, c => c.toLowerCase())", ''],
   ['redirect stored', 'response.status === 200 && !response.redirected', 'response.status === 200'],
@@ -537,7 +553,8 @@ const SW_MUTANTS = [
   ['warm key null', 'if (key) ids.add(await shardOf(key));', 'ids.add(await shardOf(key));'],
 ];
 const SERVER_MUTANTS = [
-  ['verify ignores value', 'if ((await table()).lookup.get(shardOf(key))?.[key] !== v) return false;', 'if ((await table()).lookup.get(shardOf(key))?.[key] === undefined) return false;'],
+  ['verify ignores value', '?.[key]?.startsWith(v)) return false;', '?.[key]) return false;'],
+  ['any short prefix is verified', '!SHORT_V.test(v) || ', ''],
   // G8L-211 PK-W5: no TTL rescan, so a file replaced since the scan must not be pinned to its old version
   ['verify ignores a replaced file', 'return info !== null && info.size === entry.size && info.mtimeMs === entry.mtimeMs;', 'return true;'],
   ['hashed names in table', '|| HASHED_NAME.test(name)', ''],

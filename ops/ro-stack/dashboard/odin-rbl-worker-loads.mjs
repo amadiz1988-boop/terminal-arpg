@@ -80,6 +80,16 @@ export function groundFloats(gnd, WATER_LEVEL, WATER_HEIGHT) {
   return { mesh: new Floats(mesh), water: new Floats(water) };
 }
 
+// G8L-211（12/23 中控裁定，bake-world stage-diag）：地面一格切成兩個三角形，沿哪條對角線切。官方客戶端沿「1-2」（右前角～左後角；上游 roBrowserLegacy #1617 的說明），
+// roBrowser 沿「0-3」（Loaders/Ground.js:471）。四角不在同一平面的格子，兩種切法中間的高度不同：prt_fild08、izlude、prt_fild05 各有上千格差半單位以上（最多 3 單位），
+// 舊切法岩壁多出稜線、草地像楔子插進岩石。一個面的六筆頂點原本是角 0、1、3、3、2、0，這裡換成 0、1、2、3、2、1：整筆一起搬（座標、法線、貼圖、光照），面的先後與正反面不變，
+// 前牆、右牆不動。走路高度是另一個檔（GAT），不受影響。client: false＝照舊切法。
+export const GROUND_CUT = Object.freeze({ client: true });
+export function clientCut(mesh, on = GROUND_CUT.client) {
+  if (on) for (let o = 0; o < mesh.length; o += 72) if (mesh[o + 36] > mesh[o] && mesh[o + 38] > mesh[o + 2]) { mesh.copyWithin(o + 24, o + 48, o + 60); mesh.copyWithin(o + 60, o + 12, o + 24); } // 上表面：第 4 筆（角 3）的 x、z 都比第 1 筆大，牆只有一個會
+  return mesh;
+}
+
 // phone-std A2（同上）：Legacy 的地面一個面存 6 點、每點 12 個數 48 位元組（Loaders/Ground.js:471、:598、:683），其中 2 點是重複的。這裡一個面只留不同的 4 點、每點 28 位元組，另給 6 個編號
 // （三角形的順序不變），主執行緒照編號畫（gen-odin-rbl-bundle GROUND_UPLOAD_SWAPS、GROUND_VS_SWAPS）；大廳 11.8 → 5.6 MB。每點：位置 3 個 float 照舊；法線 10 位元（平地與直牆剛好等於原值）；
 // 三組貼圖座標（圖集、光照圖、地塊色）存成「第幾個像素」的整數倍（uv 是換算倍率），1067 張圖 99.95% 的點剛好落在整數或半個像素＝沒有誤差，其餘最多差 1/60 個像素（地塊色在最右、最下緣超出半格，夾到邊界：取樣本來就夾在最後一格，顏色一樣）。mesh 照舊送：人形影要讀地面高度（odin-actor-shadow.mjs）。

@@ -28,7 +28,7 @@ const isGranny = id => id.replaceAll('\\', '/').endsWith(`/${GRANNY_FILE}`);
 // G8L-211 M09：Ground.js compile 的網格與水面先數再直接填 Float32Array（odin-rbl-worker-loads.mjs groundFloats）。
 export const GROUND_SWAPS = Object.freeze([
   [/const water = \[\],\s*mesh = \[\];/, 'const { water, mesh } = g8lGroundFloats(this, WATER_LEVEL, WATER_HEIGHT);'],
-  [/mesh: new Float32Array\(mesh\),/, '...g8lPackGround(mesh.done(), this),'], // phone-std A2
+  [/mesh: new Float32Array\(mesh\),/, '...g8lPackGround(g8lClientCut(mesh.done()), this),'], // phone-std A2；clientCut：對角線照官方切
   [/waterMesh: new Float32Array\(water\),/, 'waterMesh: water.done(),'],
   // phone-std 8d：圖集與光照圖用剛好的長寬（odin-rbl-worker-loads.mjs lightmapImage 的說明；上傳那一半在 groundUpload）
   [/const ATLAS_WIDTH = Math\.pow\(2, .*\);/, 'const ATLAS_WIDTH = ATLAS_COLS * 258;'],
@@ -43,7 +43,7 @@ const swapped = (file, swaps, code) => {
   return swaps.reduce((c, [a, b]) => c.replace(a, () => b), code);
 };
 const swapPlugin = (name, file, fill) => ({ name, transform: (code, id) => (id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${file}`) ? fill(code) : null) });
-export const groundFill = code => `import { groundFloats as g8lGroundFloats, lightmapImage as g8lLightmapImage, packGround as g8lPackGround } from '../../../odin-rbl-worker-loads.mjs';\n${swapped('Loaders/Ground.js', GROUND_SWAPS, code)}`;
+export const groundFill = code => `import { clientCut as g8lClientCut, groundFloats as g8lGroundFloats, lightmapImage as g8lLightmapImage, packGround as g8lPackGround } from '../../../odin-rbl-worker-loads.mjs';\n${swapped('Loaders/Ground.js', GROUND_SWAPS, code)}`;
 // phone-std 8d：主執行緒上傳的長寬與格式（和上面背景載入那一半同一組規則；沒有顏色的光照圖一格一個位元組＝gl.ALPHA）。
 export const GROUND_UPLOAD_SWAPS = Object.freeze([
   [/const width = WebGL\.toPowerOfTwo\(Math\.round\(Math\.sqrt\(size\)\) \* 8\);/, 'const width = Math.round(Math.sqrt(size)) * 8;'],
