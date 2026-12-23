@@ -840,6 +840,26 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-strike-notes-forge.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-notes-glsl.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-notes-paint.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-notes-pen.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-notes.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-strike-numbers.mjs",
     "kind": "前端需要"
   },

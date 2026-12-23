@@ -44,10 +44,10 @@ export const forge = {
 
   // 滑條的河道：玻璃＋兩邊的金工（一整圈連著，頭尾是圓的）
   river(P, C, { shown, head, tail, wide, u, open, heat, alpha }) {
-    const k = P.k, glass = { alpha, heat, back: 0.5 }; lens(P, head[0], head[1], wide, glass); lens(P, tail[0], tail[1], wide, glass); P.strip(40, shown, { kind: KIND.glass, rect: [2, -1, 3, 1], lo: -wide, hi: wide, ...glass });
+    const k = P.k, glass = { alpha, heat, back: 1 }; lens(P, head[0], head[1], wide, glass); lens(P, tail[0], tail[1], wide, glass); P.strip(40, shown, { kind: KIND.glass, rect: [2, -1, 3, 1], lo: -wide, hi: wide, ...glass });
     if (open <= 0.98) return;
     const E = C.edge, m = E.length - 1, spot = f => Math.min(m, Math.round(f * m)), edge = (f, q) => { const e = E[spot(f)]; q[0] = e[0]; q[1] = e[1]; q[2] = e[2]; q[3] = e[3]; };
-    P.strip(m, edge, { kind: KIND.metal, rect: cut(RECT.rail), along: f => C.run[spot(f)] / (170.7 * k), lo: -5.33 * k, hi: 5.33 * k, heat, alpha: alpha * clamp((u - 200) / 160) }); P.strip(m, edge, { lo: -5 * k, hi: -1.4 * k, alpha: 0.5 * alpha * (1 - heat) });
+    P.strip(m, edge, { kind: KIND.metal, rect: cut(RECT.rail), along: f => C.run[spot(f)] / (170.7 * k), lo: -5.33 * k, hi: 5.33 * k, heat, alpha: alpha * clamp((u - 200) / 160), back: 1 }); P.strip(m, edge, { lo: -5 * k, hi: -1.4 * k, alpha: 0.5 * alpha * (1 - heat), back: 1 });
   },
   // 折返的鉤：一把往回勾的彎刃（尖端由編排畫）
   hook: (P, way, { alpha }) => { const w = f => (0.35 + 0.75 * f) * P.k; P.strip(18, way, { ...metal, lo: f => -5 * w(f), hi: f => 5 * w(f), alpha: f => alpha * clamp(f * 5) }); },

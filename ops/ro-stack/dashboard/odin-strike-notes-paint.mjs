@@ -68,18 +68,18 @@ export function createNotePaint({ urls, load = fetchBitmap }) {
     guide.trail.push([p.x, p.y, t]); while (guide.trail.length > 40 || (guide.trail.length && t - guide.trail[0][2] > TRAIL)) guide.trail.shift();
     return { x: p.x, y: p.y, down: p.down, trail: guide.trail, since: t - guide.since };
   }
-  // 四種手勢。scene＝odin-strike-gesture.mjs scene()（純資料）；look＝這次抽到的外觀；其餘見 draw。出招後定格的前 400 毫秒請照樣叫（那時 scene 只剩 hit）：命中的收尾在那裡
-  function paint({ gl, scene, box, t, eco = false, look = 'forge', mask = null, word = null }) {
+  // 四種手勢。scene＝odin-strike-gesture.mjs scene()（純資料）；look＝這次抽到的外觀；over＝近鏡頭主角把環擋住幾成（goalAt 的 over：路平常在主角腳下，擋太多就改畫在身上）；其餘見 draw。出招後定格的前 400 毫秒請照樣叫（那時 scene 只剩 hit）：命中的收尾在那裡
+  function paint({ gl, scene, box, t, eco = false, over = 0, look = 'forge', mask = null, word = null }) {
     if (!scene) { guiding(null, t); return 0; }
     const { lay, hit } = scene, play = scene.live !== false, hoop = hit?.lay.kind === 'spin';
     return draw(gl, look, box, {
-      t, eco, act: play ? { ...scene, u: scene.u === null ? null : scene.u + LEAD } : null, spin: play && lay.kind === 'spin' ? turning(scene, t) : null, guide: guiding(play ? scene.ghost : null, t),
+      t, eco, over, act: play ? { ...scene, u: scene.u === null ? null : scene.u + LEAD } : null, spin: play && lay.kind === 'spin' ? turning(scene, t) : null, guide: guiding(play ? scene.ghost : null, t),
       press: lay.kind === 'hold' ? { x: lay.c[0] - lay.goal * 1.15, y: lay.c[1] + lay.goal * 1.35 } : null, // 蓄力建議按的地方（同 bot）
       hit: hit && hit.grade !== 'miss' ? { ms: t - hit.t, grade: hit.grade, lay: hit.lay, line: hoop ? null : hit.line, hoop: hoop ? [...hit.lay.c, hit.lay.R] : null } : null,
     }, mask, word);
   }
   // 收圈。q＝heart.at().ring 或 heart.ring(t)；at { x, y, over }（goalAt）；kind＝style().kind
-  const ring = ({ gl, q, at, kind, box, t, eco = false, look = 'forge', mask = null, word = null, into = null }) => (q ? draw(gl, look, box, { t, eco, ring: { q, x: at.x, y: at.y, over: at.over, kind, into } }, mask, word) : 0);
+  const ring = ({ gl, q, at, kind, box, t, eco = false, look = 'forge', mask = null, word = null, into = null }) => (q ? draw(gl, look, box, { t, eco, over: at.over, ring: { q, x: at.x, y: at.y, kind, into } }, mask, word) : 0);
 
   function free() { // 演完：圖、頂點、陣列都還回去；程式留著（很小），下次抽到同一種不用再編
     if (gpu) { const { gl } = gpu; for (const t of Object.values(gpu.art)) gl.deleteTexture(t); if (gpu.buffer) gl.deleteBuffer(gpu.buffer); for (const p of Object.values(gpu.programs)) { if (p.vao) gl.deleteVertexArray(p.vao); p.vao = p.at = null; } gpu.art = {}; gpu.bytes = {}; gpu.buffer = null; }

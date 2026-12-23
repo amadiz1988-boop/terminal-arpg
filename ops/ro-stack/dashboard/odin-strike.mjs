@@ -563,9 +563,9 @@ export function installStrike(env) {
     const b = box(), g = middle(); shade(prog.pulse, { uRes: [b.w, b.h], uScene: { unit: 0, tex: scene }, uHero: { unit: 1, tex: masked ? mask.tex : null }, uBox: masked?.box ?? [0, 0, 0, 0], uSpan: masked?.span ?? [1, 1], uC: [g.x, g.y], uR: c.r, uAll: c.full ? 1 : 0, uK: c.k, uZoom: c.zoom, uSeed: c.seed % 97, uUnit: g.short / 430, uGlow: 0.20 * c.glow, uFlip: c.flip ?? 0, uCore: c.core ?? 0, uWave: c.wave ?? 1, ...ringU(c.ring, g) });
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.drawArrays(gl.TRIANGLES, 0, 3); if (dressed()) rings(c.ring); // 新外觀的環另外疊在負片上面
   }
-  // 節奏手勢的外觀要的共同資料（odin-strike-notes-paint.mjs）；wake：命中就出招的那四種，收尾 0.4 秒壓在「靜」那一拍（要在 grab 之後，光才不會印進定格的圖）
-  const strokes = more => ({ gl, box: box(), t: now(), eco: call(env.quality) === 'eco', look: style?.look, mask: masked && { tex: mask.tex, box: masked.box, span: masked.span }, word: pop.box(), ...more });
-  const wake = () => { const hit = gesture.scene(now())?.hit; if (hit) notes?.paint(strokes({ scene: { kind: hit.lay.kind, lay: hit.lay, hit, live: false } })); };
+  // 節奏手勢的外觀要的共同資料（odin-strike-notes-paint.mjs）；wake：命中的收尾，出招之後接著散（收圈散 0.7 秒；命中就出招的那四種 0.4 秒，壓在「靜」那一拍）。每一格都要叫，包括剛定格的那一格，不然會空一格、閃一下；要在 grab 之後，光才不會印進定格的圖
+  const strokes = more => ({ gl, box: box(), t: now(), eco: call(env.quality) === 'eco', over: middle().over, look: style?.look, mask: masked && { tex: mask.tex, box: masked.box, span: masked.span }, word: pop.box(), ...more });
+  const wake = () => { rings(heart.ring(now())); const hit = gesture.scene(now())?.hit; if (hit) notes?.paint(strokes({ scene: { kind: hit.lay.kind, lay: hit.lay, hit, live: false } })); };
   // 抓節奏的環（q：odin-strike-ready.mjs ring）→ 著色器要的數字；有負片的格子併在 pulse 那一趟畫
   const runeH = (q, u) => 15 * u * clamp(Math.sqrt(q.edge / (q.goal || 1)), 0.9, 2), ringU = (q, g) => (q && !dressed() && R?.runes ? { uRing: 1, uGoal: [q.goal, q.band, q.goalA, q.hot], uEdge: [q.edge, q.edgeA, runeH(q, g.short / 430), 0], uGhost: [q.ghost, q.ghostA, 0, 0], uTint: q.tint ?? [1, 1, 1], uSide: q.side, uDark: q.dark, uOver: g.over, uSpin: now() / 90000 % 1, uLamp: q.lamp, uBurst: q.burst, uRunes: { unit: 2, tex: R.runes } } : { uRing: 0 });
   function rings(q) { // 只有環的格子（空拍、省電、丙）：只畫環附近那一塊，不用留畫面的副本
@@ -578,7 +578,7 @@ export function installStrike(env) {
   function restore() { for (let i = 3; i >= 0; i--) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } gl.useProgram(null); gl.bindBuffer(gl.ARRAY_BUFFER, null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.DEPTH_TEST); }
   let wounded = 0; // 負片連續出錯三次就不再跳（照樣可以出招）
   function guard(fn) { try { fn(); } catch (error) { console.error('[odin-strike]', error); wounded++; cancel(); restore(); } } // 特效自己出事：收掉、介面還原，遊戲照跑
-  const beats = f => { if (f.word >= 0) WORD.at.forEach((at, i) => { if (f.word >= at + WORD.lag[i] && !S.said[`drum${i}`]) { S.said[`drum${i}`] = true; call(env.sound, 'drum', i); call(env.vibrate, 16); } }); if (f.beat === 'cut') say('cut'); else if (f.beat === 'shatter') { say('shatter'); if (f.rush) { say('second'); if (!S.shook) { S.shook = true; call(env.vibrate, [14, 40, 22]); } } } else if (f.beat === 'join') say('join'); else if (f.beat === 'sum' && S.text) sums(); else if (f.beat === 'heal') say('heal'); };
+  const beats = f => { if (f.word >= 0 && pop.shown()) pop.hide(); /* 第一個字砸下：等級字讓開，不壓在招式名稱上（命中就出招的那四種，字才跳 0.4 秒） */ if (f.word >= 0) WORD.at.forEach((at, i) => { if (f.word >= at + WORD.lag[i] && !S.said[`drum${i}`]) { S.said[`drum${i}`] = true; call(env.sound, 'drum', i); call(env.vibrate, 16); } }); if (f.beat === 'cut') say('cut'); else if (f.beat === 'shatter') { say('shatter'); if (f.rush) { say('second'); if (!S.shook) { S.shook = true; call(env.vibrate, [14, 40, 22]); } } } else if (f.beat === 'join') say('join'); else if (f.beat === 'sum' && S.text) sums(); else if (f.beat === 'heal') say('heal'); };
   function sums() { // 每落一個字一聲輕鼓，最後一個字＝重鼓＋岩漿噴發＋短震動
     const n = S.text.length, t = sumMs(now() - S.t0); for (let i = 0; i < n - 1; i++) if (t >= landAt(i, n) && !S.said[`digit${i}`]) { S.said[`digit${i}`] = true; call(env.sound, 'digit', i); } if (t >= landAt(n - 1, n) && !S.said.total) { say('total'); call(env.vibrate, [30, 30, 60]); }
   }
@@ -587,7 +587,7 @@ export function installStrike(env) {
   function frozen(tick, g, live) {
     const t = now(), ms = t - S.t0; if (S.last) pace(t - S.last); S.last = t; if (gl.drawingBufferWidth !== S.w || gl.drawingBufferHeight !== S.h) { finish(); live(tick, g); return; } // 畫布換了大小：留著的那一幀沒了
     if (ms >= sealAt(S.T) || call(env.danger)) { if (ms < sealAt(S.T)) S.t0 = t - sealAt(S.T); thaw(); live(tick, g); return; } // 角色有危險：立刻合上
-    guard(() => { beats(strikeFrame(ms, S.T)); if (S.T.word && !S.inked && ms >= cutAt(S.T)) ink(); chores(ms >= cutAt(S.T)); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, S.w, S.h); paint(S.scene, ms); rings(heart.ring(t)); wake(); restore(); S.frames++; }); // 符文還沒散完就放手了：接著散
+    guard(() => { beats(strikeFrame(ms, S.T)); if (S.T.word && !S.inked && ms >= cutAt(S.T)) ink(); chores(ms >= cutAt(S.T)); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, S.w, S.h); paint(S.scene, ms); wake(); restore(); S.frames++; });
   }
   // 每幀場景開始前：暖機、收尾、這一幀先藏主角（主角另外畫）
   function before() {

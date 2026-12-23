@@ -47,15 +47,15 @@ export function follow(points, reach = 1) {
 }
 export const corner = (i, r) => { const a = DIAG * (2 * i + 5); return [Math.cos(a) * r, Math.sin(a) * r, a]; }; // 四個斜角，從左上開始順時針
 
-// ---- 畫筆：把帶子、方塊寫進一份頂點。k 尺寸倍率（畫面短邊／393）、eco 省電 ----
+// ---- 畫筆：把帶子、方塊寫進一份頂點。k 尺寸倍率（畫面短邊／393）、eco 省電、shy 躲到主角後面的都乘上這個（鏡頭近、主角大到把東西擋住時收小，改畫在身上）----
 const last = new Float32Array(12), here = new Float32Array(12), val = (q, t) => (typeof q === 'function' ? q(t) : q);
-export function pen(data, k, eco) {
+export function pen(data, k, eco, shy = 1) {
   let n = 0;
   function put(x, y, u, v, dx, dy, kind, heat, alpha, power, tint, back) {
     if (n >= NOTE_CAP) return;
     const o = n++ * NOTE_FLOATS;
     data[o] = x; data[o + 1] = y; data[o + 2] = u; data[o + 3] = v; data[o + 4] = dx; data[o + 5] = dy; data[o + 6] = kind;
-    data[o + 7] = heat; data[o + 8] = alpha; data[o + 9] = power; data[o + 10] = tint[0]; data[o + 11] = tint[1]; data[o + 12] = tint[2]; data[o + 13] = back;
+    data[o + 7] = heat; data[o + 8] = alpha; data[o + 9] = power; data[o + 10] = tint[0]; data[o + 11] = tint[1]; data[o + 12] = tint[2]; data[o + 13] = back * shy;
   }
   // 一條帶子。way(t, q)：t 0～1 → q＝[x, y, 走向 x, 走向 y]；lo、hi：往走向右轉 90 度那邊從幾 px 到幾 px；rect [u 起, v 起, u 終, v 終]。lo、hi、heat、alpha、power 可以是 t 的函式（粗細、亮度有變化）
   function strip(seg, way, { kind = KIND.beam, lo, hi, rect = FLAT, along = null, heat = 0, alpha = 1, power = 1, tint = moon, back = 0 }) {

@@ -8,7 +8,7 @@
 import { KIND, NOTE_MS, NOTE_TINT, RECT, TAU, TOP, arc, at, bump, clamp, corner, follow, heatAt, in2, mix, out3, pen, rand, wrap } from './odin-strike-notes-pen.mjs';
 import { forge } from './odin-strike-notes-forge.mjs';
 export { NOTE_CAP, NOTE_FLOATS, NOTE_LAYOUT, NOTE_MS, NOTE_TINT, heatAt } from './odin-strike-notes-pen.mjs';
-const { gold, moon, star, rose, night, white, silver, jade } = NOTE_TINT;
+const { gold, moon, star, night, white, silver, jade } = NOTE_TINT;
 
 // ---- 外觀：每次神力集滿抽一種，不連續兩次一樣；MISS 重試用同一套（和手勢種類各抽各的）----
 export const NOTE_SKINS = Object.freeze({ forge });
@@ -83,13 +83,13 @@ function burst(P, c, ms, { into = null, count = 24, tint = gold, strong = 1, big
 }
 
 // ================ 一、收圈 ================
-// q：odin-strike-ready.mjs 的 ring（一格）；x、y、over 目標環的圓心與「近鏡頭主角把環擋住幾成」（goalAt）；kind 三種樣式；into 命中的碎片收去哪（沒給＝主角身上）
-function paintRing(P, t, { q, x, y, over = 0, kind = 'disc', into = null }) {
-  const r = q.goal, c = { x, y, r }, back = 1 - over, near = q.edge / (r || 1);
+// q：odin-strike-ready.mjs 的 ring（一格）；x、y 目標環的圓心；kind 三種樣式；into 命中的碎片收去哪（沒給＝主角身上）
+function paintRing(P, t, { q, x, y, kind = 'disc', into = null }) {
+  const r = q.goal, c = { x, y, r }, near = q.edge / (r || 1);
   if (q.burst >= 0) { burst(P, c, q.burst * 700, { into }); return; }
   const count = 4 - near + 0.02, lamps = q.lamp >= 0 ? q.lamp : q.edgeA > 0 ? Math.min(4, Math.floor(count) + 1) : 0, heat = q.lamp >= 4 ? 1 : clamp(q.hot * 2.4), beat = q.lamp >= 0 || q.edgeA <= 0 ? 0 : Math.exp(-wrap(count, 1) * 7);
-  if (q.edgeA > 0) approach(P, c, near, { kind, alpha: q.edgeA, t, heat, back: back * 0.4, plates: true });
-  if (q.goalA > 0) target(P, c, { alpha: clamp(q.goalA) ** 0.7, heat, lamps: q.goalA > 0.5 ? lamps : 0, back, beat, lift: q.dark ? 0 : 1, flash: clamp((q.hot - 0.72) * 3.2) });
+  if (q.edgeA > 0) approach(P, c, near, { kind, alpha: q.edgeA, t, heat, back: 0.4, plates: true });
+  if (q.goalA > 0) target(P, c, { alpha: clamp(q.goalA) ** 0.7, heat, lamps: q.goalA > 0.5 ? lamps : 0, beat, lift: q.dark ? 0 : 1, flash: clamp((q.hot - 0.72) * 3.2) });
   if (!(q.ghostA > 0)) return;
   const m = 1 - q.ghostA, [red] = q.tint ?? white; // 你按在這裡
   if (red > 0.9) { crumble(P, { x, y, r: Math.max(q.ghost, r * 0.4) }, m); return; }
@@ -123,10 +123,10 @@ function paintTap(P, t, s) {
     const [p, q] = [spots[i], spots[i + 1]], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, dx = (q[0] - p[0]) / l, dy = (q[1] - p[1]) / l, e0 = r * 1.02, e1 = l - r * 0.92; if (e1 <= e0 + 4) continue;
     const way = (f, w) => { const d = mix(e0, e1, f); w[0] = p[0] + dx * d; w[1] = p[1] + dy * d; w[2] = dx; w[3] = dy; };
     const lit = done > i + 1, run = done > i && !dead && !lit, g = clamp((u - hits[i]) / (hits[i + 1] - hits[i])), dim = a0 * (i <= done ? 1 : 0.6);
-    P.strip(8, way, { kind: KIND.dark, lo: -13 * k, hi: 13 * k, alpha: 0.8 * dim, tint: night }); P.strip(8, way, { lo: -3 * k, hi: 3 * k, alpha: 0.7 * dim, tint: star });
-    if (lit || run) P.strip(10, (f, w) => way(f * (lit ? 1 : g), w), { lo: -5 * k, hi: 5 * k, alpha: a0, tint: gold, power: 1.5 });
+    P.strip(8, way, { kind: KIND.dark, lo: -13 * k, hi: 13 * k, alpha: 0.8 * dim, tint: night, back: 1 }); P.strip(8, way, { lo: -3 * k, hi: 3 * k, alpha: 0.7 * dim, tint: star, back: 1 });
+    if (lit || run) P.strip(10, (f, w) => way(f * (lit ? 1 : g), w), { lo: -5 * k, hi: 5 * k, alpha: a0, tint: gold, power: 1.5, back: 1 });
     const n = Math.max(2, Math.round((e1 - e0) / (15 * k))), face = Math.atan2(dy, dx);
-    for (let j = 1; j < n; j++) { way(j / n, at); P.skin.arrow(P, at[0], at[1], face, 0.42, { heat: lit || (run && j / n < g) ? 1 : 0, alpha: dim, power: 1.4 }); }
+    for (let j = 1; j < n; j++) { way(j / n, at); P.skin.arrow(P, at[0], at[1], face, 0.42, { heat: lit || (run && j / n < g) ? 1 : 0, alpha: dim, power: 1.4, back: 1 }); }
     if (!run) continue;
     way(Math.max(0, g - 0.3), at); const [x0, y0] = at; way(g, at); const [x1, y1] = at;
     P.trace(x0, y0, x1, y1, 8, { alpha: a0, tint: gold, power: 1.5 }); P.glint(x1, y1, 22 * k, a0);
@@ -173,20 +173,20 @@ function paintSlide(P, t, s) {
   const wide = r * 1.06, C = shapeOf(track, wide), { way } = C, n = track.length, H = track[0], Z = track[n - 1];
   const p = clamp((u - head) / run), pos = back ? 1 - Math.abs(1 - 2 * p) : p, second = back && p > 0.5, open = out3(u / 420), live = u >= head && !dead, hot = heatAt(u - end), now = heatAt(u - head), shown = (f, q) => way(f * open, q);
   way(pos, at); const [bx, by, dx, dy] = at; way(open, at); const tail = [at[0], at[1]];
-  P.strip(40, shown, { kind: KIND.dark, lo: -wide * 2.1, hi: wide * 2.1, alpha: 0.9 * a0, tint: night, back: 0.5 }); S.river(P, C, { shown, head: H, tail, wide, u, open, heat: hot, alpha: a0 });
+  P.strip(40, shown, { kind: KIND.dark, lo: -wide * 2.1, hi: wide * 2.1, alpha: 0.9 * a0, tint: night, back: 1 }); S.river(P, C, { shown, head: H, tail, wide, u, open, heat: hot, alpha: a0 });
   if ((live && pos > 0.004) || second) { // 走過的路＝刀光：越靠近球越亮；跟丟了就褪成月白
     const tint = s.on || hot > 0 ? gold : moon;
     const f0 = second ? pos : 0, f1 = second ? 1 : pos, path = (f, q) => way(mix(f0, f1, f), q), near = f => (second ? 1 - f : f), w = f => (4 + 7 * near(f) ** 2) * k;
-    P.strip(32, path, { kind: KIND.glow, lo: -wide * 1.2, hi: wide * 1.2, alpha: f => a0 * (0.35 + 0.65 * near(f)) * clamp((second ? 1 - f : f) * 6), tint }); P.strip(32, path, { lo: f => -w(f), hi: w, alpha: a0, tint, power: 1.6 });
+    P.strip(32, path, { kind: KIND.glow, lo: -wide * 1.2, hi: wide * 1.2, alpha: f => a0 * (0.35 + 0.65 * near(f)) * clamp((second ? 1 - f : f) * 6), tint, back: 1 }); P.strip(32, path, { lo: f => -w(f), hi: w, alpha: a0, tint, power: 1.6, back: 1 });
   }
   // 方向：箭頭一路往前亮過去；出發前先有一道光跑兩遍、頭上一個尖端指著要拖的方向
   const count = Math.floor(C.total / (31 * k)), pass = (u - 160) / ((head - 200) / 2), scout = pass < 0 ? 0 : pass < 2 ? pass % 1 : 1, wave = live ? pos : scout * 1.1, turn = second ? Math.PI : 0;
   for (let i = 1; i < count; i++) {
     const f = i / count; if (f > open || (live && (second ? f > pos : f < pos))) continue;
     way(f, at); const glow = Math.exp(-(((f - wave) * C.total / (44 * k)) ** 2));
-    P.spot(at[0], at[1], mix(15, 26, glow) * k, a0 * mix(0.35, 0.9, glow), star); S.arrow(P, at[0], at[1], Math.atan2(at[3], at[2]) + turn, mix(1.0, 1.22, glow), { alpha: a0, power: mix(2.1, 3, glow), tint: moon });
+    P.spot(at[0], at[1], mix(15, 26, glow) * k, a0 * mix(0.35, 0.9, glow), star, 1); S.arrow(P, at[0], at[1], Math.atan2(at[3], at[2]) + turn, mix(1.0, 1.22, glow), { alpha: a0, power: mix(2.1, 3, glow), tint: moon, back: 1 });
   }
-  if (!live && !dead && scout > 0 && scout < 1) { P.strip(14, (f, q) => way(scout - 0.30 * (1 - f), q), { lo: f => -13 * f * k, hi: f => 13 * f * k, alpha: f => a0 * f * f, tint: star, power: 1.6 }); way(scout, at); P.glint(at[0], at[1], 24 * k, a0); }
+  if (!live && !dead && scout > 0 && scout < 1) { P.strip(14, (f, q) => way(scout - 0.30 * (1 - f), q), { lo: f => -13 * f * k, hi: f => 13 * f * k, alpha: f => a0 * f * f, tint: star, power: 1.6, back: 1 }); way(scout, at); P.glint(at[0], at[1], 24 * k, a0); }
   // 頭尾：和連點同一種小圓
   gate(P, t, Z, r * 0.96, u - (back ? head + run / 2 : end), a0 * open ** 4, live && !second); if (back && !second) hook(P, Z, C.dir[n - 1], a0 * open ** 4, 1 + 0.14 * Math.exp(-wrap(u, 500) / 110), clamp((u - head) / (run / 2)));
   if (u < head) {
@@ -301,11 +301,11 @@ function paintHit(P, view, { ms, grade, lay, line = null, hoop = null }) {
 }
 
 // ================ 入口 ================
-// look 哪一種外觀（LOOKS）、view { w, h } 畫面 css px、t 現在（毫秒，和 deadAt 同一個時鐘）、eco 省電（火星、光柱、碎片減半，其他一樣）。以下可以同時給、都可以不給：
-//   ring { q, x, y, over, kind, into }｜act 手勢的 scene()（＋ spin { speed, angle }、press { x, y } 蓄力建議按哪）｜hit { ms, grade, lay, line, hoop }｜guide { x, y, down, trail, since }
+// look 哪一種外觀（LOOKS）、view { w, h } 畫面 css px、t 現在（毫秒，和 deadAt 同一個時鐘）、eco 省電（火星、光柱、碎片減半，其他一樣）、over 近鏡頭主角把環擋住幾成（goalAt）。以下可以同時給、都可以不給：
+//   ring { q, x, y, kind, into }｜act 手勢的 scene()（＋ spin { speed, angle }、press { x, y } 蓄力建議按哪）｜hit { ms, grade, lay, line, hoop }｜guide { x, y, down, trail, since }
 // 頂點寫進 data（Float32Array(NOTE_CAP × NOTE_FLOATS)），回傳有幾個
-export function noteMesh(data, { look = 'forge', view, t = 0, eco = false, ring = null, act = null, spin = null, press = null, hit = null, guide = null }) {
-  const P = pen(data, clamp(Math.min(view.w, view.h) / 393, 0.86, 1.5), eco); P.skin = NOTE_SKINS[look] ?? forge; if (ring?.q) paintRing(P, t, ring);
+export function noteMesh(data, { look = 'forge', view, t = 0, eco = false, over = 0, ring = null, act = null, spin = null, press = null, hit = null, guide = null }) {
+  const P = pen(data, clamp(Math.min(view.w, view.h) / 393, 0.86, 1.5), eco, 1 - clamp(over)); P.skin = NOTE_SKINS[look] ?? forge; if (ring?.q) paintRing(P, t, ring);
   if (act?.lay && act.live !== false) {
     const { kind } = act.lay;
     if (kind === 'tap') paintTap(P, t, act); else if (kind === 'spin') paintSpin(P, t, act, spin ?? {}); else if (kind === 'hold') paintHold(P, t, act, press); else paintSlide(P, t, act);
