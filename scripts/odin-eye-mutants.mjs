@@ -52,6 +52,11 @@ export const mutants = [
   ['pending locks while hidden', 'st.wanted && !st.opened && visible();', 'st.wanted && !st.opened;'],
   ['pending locks while open', 'st.wanted && !st.opened && visible();', 'st.wanted && visible();'],
   ['pending locks without a request', 'st.wanted && !st.opened && visible();', '!st.opened && visible();'],
+  // g211-fps-main：按鈕、數字層遮罩沒變就不重寫（odin-eye.test.ts「每幀都問，但……」殺）
+  ['button rewritten every frame', 'if (!th || on !== painted.on || lock !== painted.lock || title !== painted.title) {', 'if (true) {'],
+  ['button locked for good', ' || lock !== painted.lock', ''],
+  ['damage mask rewritten every frame', '      if (masked === value) return;\n', '', 'odin-eye-damage.js'],
+  ['damage mask stuck', 'if (masked === value) return;', 'if (masked !== null) return;', 'odin-eye-damage.js'],
   ['no canvas context throws', "const c = st.under, ctx = c?.getContext?.('2d'), f = st.field;", "const c = st.under, ctx = c.getContext('2d'), f = st.field; ctx.save();"],
 ];
 

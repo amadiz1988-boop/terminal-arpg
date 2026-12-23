@@ -93,10 +93,12 @@ test('the picture plays each listed one-shot: two uses in a frame are two plays,
 });
 
 // The real lane (odin-sight-link.mjs) as app.js wires it: its tick hands eye.presentSkills the view it applied; rbl is the packet feed.
-function lane(t, feed) {
+// asks: false is the page's own eye since R3 (odin-eye.js: Legacy is the scene): it has no presentSkills.
+function lane(t, feed, asks = true) {
   const scene = sceneOf(), rec = recorder(), presented = [];
   // The mounted eye as the state book reads it (odin-eye.js fxEra / effect / stop / sound); its skill present goes to the real scene.
   const eye = { fxEra: () => 0, effect: () => 1, stop: () => 1, sound() {}, presentSkills(view, tick) { presented.push(view); return scene.presentSkillSight(view, rec.eye, tick); } };
+  if (!asks) delete eye.presentSkills;
   const link = createOdinSightLink({ charId: () => 0, viewerToken: () => '', ready: () => false, closeView() {}, changed() {}, notify() {}, trace() {},
     commands: undefined, eye: () => eye, rbl: () => feed, mapCellsFetch: () => Promise.resolve(new Response(new Uint8Array(4), { status: 404 })) });
   t.after(() => link.destroy());
@@ -133,6 +135,20 @@ test('the real lane: a tick presents its own one-shots once, and a closed eye pr
   link.streamClosed();
   assert.equal(feed.diagnostics().closed, true, 'the session going closes the feed');
   assert.equal(feed.feed(act(0, 1)), false);
+});
+
+// g211-fps-main: a view copies a row for every entity in sight. An eye that does not ask for it gets none per frame; what Legacy is fed, what a reader sees and
+// when a corpse leaves stay as they were.
+test('the real lane with an eye that asks for no view: every event still reaches Legacy on its own tick, a reader sees now, a corpse leaves on time', t => {
+  const got = [], feed = { feed: event => { if (event) got.push(event.e); }, close() {} }; // no event: the base
+  const { link, ev } = lane(t, feed, false);
+  let now = 400; const ticks = n => { for (let i = 0; i < n; i++) link.tick(now += 16); }, seen = () => link.view(now).entities.map(e => [e.id, e.action]);
+  ticks(1); ev(1, [entity(20, 'mob', 102, 101)]); ticks(1);
+  assert.deepEqual(seen(), [[10, 'idle'], [20, 'idle']], 'what the tick applied, read in the same frame');
+  ev(2, [act(0, 30), { e: 'out', at: SERVER, id: 20, why: 1 }]); ticks(1);
+  assert.deepEqual(got, ['in', 'act', 'out'], 'each on the tick that applied it');
+  ticks(60); assert.deepEqual(seen(), [[10, 'idle'], [20, 'die']], 'a second later the corpse lies there');
+  ticks(360); assert.deepEqual(seen(), [[10, 'idle']], 'and five seconds after it died it is gone');
 });
 
 test('recovery: HP is a green number and EF_HPTIME, SP a blue number and EF_SPTIME, both on the hero (Main.js:689-717)', () => {

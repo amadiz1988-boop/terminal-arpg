@@ -97,6 +97,15 @@ try {
   place(B.left + 60 - 30, B.top + 25 - 40); // the LOG moved (a relayout): the eye moves the canvas
   await frames(() => true);
   out.looks.push(look('moved'));
+  // g211-fps-main: with nothing changed the layer's box is left alone (counted by its read of the canvas's hidden, the last step of writing it); a change of the
+  // canvas's own box or hidden is followed in the same task; a canvas the eye has not placed is measured every time.
+  const layer = document.querySelector('.entity-overlay'), hidden = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'hidden'); let reads = 0;
+  Object.defineProperty(canvas, 'hidden', { configurable: true, get() { reads++; return hidden.get.call(this); }, set(value) { hidden.set.call(this, value); } });
+  frame(); reads = 0; frame(); frame(); const quiet = { reads };
+  place(B.left + 10 - 30, B.top + 5 - 40); frame(); quiet.moved = ['left', 'top', 'width', 'height'].every(key => layer.style[key] === canvas.style[key]);
+  canvas.hidden = true; frame(); quiet.hidden = hidden.get.call(layer); canvas.hidden = false; frame(); quiet.back = !hidden.get.call(layer);
+  canvas.style.top = ''; frame(); const spacer = document.createElement('div'); spacer.style.height = '33px'; quiet.free = [layer.style.top]; canvas.before(spacer); frame(); quiet.free.push(layer.style.top);
+  spacer.remove(); delete canvas.hidden; place(B.left + 60 - 30, B.top + 25 - 40); frame(); out.quiet = quiet;
   out.paused = true; // the runner may take a picture of the page now
   await new Promise(ok => { const t = setInterval(() => { if (window.__go) { clearInterval(t); ok(); } }, 20); });
 
@@ -157,10 +166,20 @@ function checkMiss(out) {
   }
 }
 
+function checkQuiet(out) {
+  assert.equal(out.error, undefined, out.error);
+  assert.deepEqual(out.quiet, { reads: 0, moved: true, hidden: true, back: true, free: ['0px', '33px'] });
+}
+
 // Each mutant removes one fix; its scenario check must fail.
 const MUTANTS = {
   windowSized: ['    drawing = true;\n', '', checkOverlays],
   bodyLayer: ['    placeOverlay(Renderer.canvas);\n', '', checkOverlays],
+  boxEveryFrame: ['  if (boxed === canvas && !boxWatch.takeRecords().length) return;\n', '', checkQuiet],
+  boxOneTaskLate: [' && !boxWatch.takeRecords().length', '', checkQuiet],
+  hiddenNotWatched: ["attributeFilter: ['style', 'hidden']", "attributeFilter: ['style']", checkQuiet],
+  boxNotWatched: ["attributeFilter: ['style', 'hidden']", "attributeFilter: ['hidden']", checkQuiet],
+  unplacedMeasuredOnce: ['boxed = s.left && s.top && s.width && s.height ? canvas : null;', 'boxed = canvas;', checkQuiet],
 };
 
 async function runScenario(browser, server, mutant) {
@@ -228,7 +247,7 @@ void test('browser: Legacy\'s cast bar and skill name sit over the hero inside t
       const real = await runScenario(browser, server, null);
       if (process.env.ODIN_OVERLAY_DUMP) writeFileSync(process.env.ODIN_OVERLAY_DUMP, JSON.stringify(real, null, 1));
       checkOverlays(real.out, real.errors);
-      checkMiss(real.out);
+      checkMiss(real.out); checkQuiet(real.out);
       for (const [mutant, [, , check]] of Object.entries(MUTANTS)) {
         const run = await runScenario(browser, server, mutant);
         assert.throws(() => check(run.out, run.errors), `mutant ${mutant} must fail the scenario`);
