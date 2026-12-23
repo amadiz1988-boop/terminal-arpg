@@ -6,25 +6,25 @@
 // ---- 傷害數字（Renderer/Effects/Damage.js:442-469 每個數字在畫布上拼好再整張上傳）
 // 0～9 的點陣載入時各讀一次，之後在陣列裡接好直接上傳：位移是整數、沒有縮放、透明度只有 0 和 255，和畫布拼的逐點相同（scripts/test-g211-sprite-uploads.mjs）。
 // 同一串數字還在畫面上就共用那一張（多段技一招三下同值，原廠三張一起建），最後一個放掉才刪。
-const dots = new WeakMap(), strings = new WeakMap(), users = new WeakMap(); let sheet = new Uint8Array(0); // dots：畫布 → 點陣；strings：frames → { 字串: 貼圖 }；users：貼圖 → { 幾個在用, of, kind }；sheet：拼的地方，共用
+const dots = new WeakMap(), strings = new WeakMap(), users = new WeakMap(); let sheet = new Uint8Array(0); // dots：畫布 → 點陣；strings：frames → 字串 → 貼圖（用 Map：普通物件加了又刪，WebKit 會退回慢路）；users：貼圖 → { 幾個在用, of, kind }；sheet：拼的地方，共用
 export const digitDots = canvas => { let d = dots.get(canvas); if (!d) dots.set(canvas, d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data); return d; };
 // digits：一串字元；frames：字元 → 它的畫布（原廠 skinData.numbers）；width、height：貼圖大小；x、y：從哪裡開始排；tall：這一串最高幾點；gap：字和字隔幾點
 export function numberTexture(gl, digits, frames, { width, height, x, y, tall, gap, mips }) {
-  const kind = digits.join(); let of = strings.get(frames); if (!of) strings.set(frames, of = {});
-  if (of[kind]) { users.get(of[kind]).n++; return of[kind]; }
+  const kind = digits.join(); let of = strings.get(frames); if (!of) strings.set(frames, of = new Map());
+  const same = of.get(kind); if (same) { users.get(same).n++; return same; }
   const size = width * height * 4; if (sheet.length < size) sheet = new Uint8Array(size); else sheet.fill(0, 0, size);
   for (const c of digits) {
     const f = frames[c], d = digitDots(f), row = f.width * 4, top = y + ((tall - f.height) >> 1);
     for (let r = 0; r < f.height; r++) sheet.set(d.subarray(r * row, r * row + row), ((top + r) * width + x) * 4);
     x += f.width + gap;
   }
-  const t = of[kind] = gl.createTexture(); users.set(t, { n: 1, of, kind }); gl.bindTexture(gl.TEXTURE_2D, t);
+  const t = gl.createTexture(); of.set(kind, t); users.set(t, { n: 1, of, kind }); gl.bindTexture(gl.TEXTURE_2D, t);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, sheet.subarray(0, size));
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   if (mips) gl.generateMipmap(gl.TEXTURE_2D);
   return t;
 }
-export function releaseNumber(gl, t) { const u = users.get(t); if (u && --u.n > 0) return; if (u) { users.delete(t); delete u.of[u.kind]; } gl.deleteTexture(t); }
+export function releaseNumber(gl, t) { const u = users.get(t); if (u && --u.n > 0) return; if (u) { users.delete(t); u.of.delete(u.kind); } gl.deleteTexture(t); }
 
 // ---- 玩家疊好的圖（Renderer/Entity/EntityComposer.js end：身體、頭、頭飾、武器先疊成一張，動作每換一格就重疊、重傳）
 // 正式站兩分鐘的打怪記錄：重疊 995 次，955 次每一層都是整數位移、沒旋轉、沒縮放。這種直接在陣列裡疊好上傳，不碰畫布；有一層不符合（刀光放大、轉向的那幾格）就回 null，整張照原廠用畫布疊。

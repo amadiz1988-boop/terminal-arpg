@@ -118,11 +118,11 @@ test('玩家疊好的圖替換的地方：三處都換到、別的檔不動、�
 
 const MUTANTS = [
   ['沒清乾淨', 'else sheet.fill(0, 0, size);', ''], ['字距少一點', 'x += f.width + gap;', 'x += f.width + gap - 1;'], ['矮的字沒置中', 'top = y + ((tall - f.height) >> 1)', 'top = y'], ['少一列', 'r < f.height; r++) sheet', 'r < f.height - 1; r++) sheet'],
-  ['每次都建', 'if (of[kind]) { users.get(of[kind]).n++; return of[kind]; }', ''], ['沒加人數', 'users.get(of[kind]).n++; ', ''], ['放掉沒扣', 'if (u && --u.n > 0) return;', 'if (u && u.n > 1) return;'], ['每次都讀畫布', 'if (!d) dots.set(canvas, d =', 'if (d || !d) dots.set(canvas, d ='], ['沒設放大濾鏡', 'gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);\n', 'gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);\n'],
+  ['每次都建', 'if (same) { users.get(same).n++; return same; }', ''], ['沒加人數', 'users.get(same).n++; ', ''], ['放掉沒扣', 'if (u && --u.n > 0) return;', 'if (u && u.n > 1) return;'], ['每次都讀畫布', 'if (!d) dots.set(canvas, d =', 'if (d || !d) dots.set(canvas, d ='], ['沒設放大濾鏡', 'gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);\n', 'gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);\n'],
   ['疊之前沒清', 'else stack.fill(0, 0, size);', ''], ['翻面沒翻', 'step = w < 0 ? -1 : 1', 'step = 1'], ['翻面差一點', '(w < 0 ? f.width - 1 : 0)', '(w < 0 ? f.width : 0)'], ['上下翻漏了', '(h < 0 ? f.height - 1 - r : r)', 'r'], ['調色盤不換', '!(plain && inks === palette)', '!(plain && inks)'], ['染過沒換回來', 'inks = plain ? palette : null;', 'inks = palette;'], ['紅藍反了', '| (b << 16) | (g << 8) | r', '| (r << 16) | (g << 8) | b'],
   ['透明的也蓋', 'if (data[from]) stack[to]', 'stack[to]'], ['轉了也疊', 'if (angle || ', 'if ('], ['放大也疊', 'Math.abs(w) !== f.width || Math.abs(h) !== f.height || ', ''], ['淡出沒算', '255 * c[3]', '255'], ['染色沒算', 'palette[i * 4 + 1] * c[1]', 'palette[i * 4 + 1]'], ['刀光的染色沒算', 'data[o + 2] * c[2]', 'data[o + 2]'], ['差半格也疊', 'if (!Number.isInteger(x - minX - f.width / 2)', 'if (!Number.isInteger(y - minY - f.height / 2)'],
   ['半透明當不透明', 'if (a === 255) { stack[to] = px; continue; }', 'if (a) { stack[to] = px; continue; }'], ['底下的沒淡', 'over(over((under >>> k) & 255, ua), rest)', 'over((under >>> k) & 255, ua)'],
-  ['縮圖鏈漏了', 'if (mips) gl.generateMipmap(gl.TEXTURE_2D);', ''], ['不分哪一套圖', 'strings.get(frames)', 'strings.get(gl)'],
+  ['放掉沒從清單拿掉', 'u.of.delete(u.kind); ', ''], ['縮圖鏈漏了', 'if (mips) gl.generateMipmap(gl.TEXTURE_2D);', ''], ['不分哪一套圖', 'strings.get(frames)', 'strings.get(gl)'],
 ];
 test('改壞的都要紅', async () => {
   const survived = [];
