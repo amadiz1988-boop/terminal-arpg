@@ -124,7 +124,7 @@ export function createGesture({ env, now = () => performance.now(), rnd = Math.r
   const wake = t => begin(PLAN[act.lay.kind].free ? t : t + 350, act.lay); // 從頭來一輪：轉盤、蓄力這一下就算開始；連點、滑條這一下只是叫醒，不算按太早
   const told = t => { env.shown.add(act.lay.kind); wake(t); }; // 示範過一次就不再出現
   function done(r) {
-    if (!r || demo) return; const b = env.size(), t = now(); hit = { t, grade: r.grade, value: r.value ?? null, lay: act.lay, line: r.line ?? null };
+    if (!r) return; const b = env.size(), t = now(); hit = { t, grade: r.grade, value: r.value ?? null, lay: act.lay, line: r.line ?? null };
     env.land({ grade: r.grade, dt: r.dt, cuts: r.line ? [r.line.map(([x, y], i) => ({ x: b.left + x, y: b.top + y, t: i * 12 }))] : null });
   }
   function ghost(t) { // 示範：機器手指照著做一遍，結果不算

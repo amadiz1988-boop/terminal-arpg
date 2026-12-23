@@ -45,7 +45,10 @@ test('沒碰不算；點錯地方不算；畫面卡住超過一拍＝這一輪�
   for (const kind of ['spin', 'hold']) { const a = G.createAct({ lay: lay(kind), start: 0 }); a.down(80, 500, 100); a.tick(300); assert.equal(a.tick(1200), null); assert.equal(a.state(1200).u, null, `${kind} 卡住＝等玩家重新按`); }
 });
 test('點了一半沒點完、蓄力一直不放＝MISS', () => {
-  const l = lay('tap'), act = G.createAct({ lay: l, start: 0 }); act.down(...l.spots[0], 960); let out = null; for (let t = 970; t < 2600 && !out; t += 10) out = act.tick(t); assert.equal(out.grade, 'miss'); assert.equal(play('hold', { dt: 2000 }).out.grade, 'miss');
+  const l = lay('tap'), act = G.createAct({ lay: l, start: 0 }); act.down(...l.spots[0], 960); let out = null; for (let t = 970; t < 2600 && !out; t += 10) out = act.tick(t); assert.equal(out.grade, 'miss'); { const { out: late, t, lead } = play('hold', { dt: 2000 }); assert.equal(late.grade, 'miss'); assert.ok(t - lead < 1980, `不等他放手：第 ${t - lead} 毫秒`); }
+});
+test('滑條：手指慢半拍（130 毫秒）又偏一點，照樣跟得到；已經不可能跟到一半就馬上 MISS，不等球跑完', () => {
+  const slow = (l, u) => { const [x, y] = G.ballAt(l, u - 130); return { x: x + 24, y: y + 24, down: u >= 960 && u < 3200 }; }; for (const kind of ['slide', 'back']) assert.equal(play(kind, {}, { hand: slow }).out.grade, 'perfect', kind); const { t } = play('slide', { cover: 0.3 }); assert.ok(t < 2300, `第 ${t} 毫秒`);
 });
 test('MISS：同一個位置再來一輪會中；轉盤、蓄力兩次開始至少隔 3 秒（光敏）', () => {
   for (const kind of KINDS) {
@@ -84,16 +87,16 @@ test('抽籤 1000 次：五種機會一樣、不連續兩次同一種、排不�
   last = null; for (let i = 0; i < 200; i++) { last = G.drawGesture(last, r, g => g !== 'tap'); assert.notEqual(last, 'tap'); }
 });
 
-// ---- 接線：假的斷界（畫面左上角在 10,20）----
+// ---- 接線：假的斷界（畫面左上角在 140,90）----
 function rig(kind, { shown = new Set(KINDS), mobs = MOBS, goal = world().goal } = {}) {
-  const land = [], beats = [], count = { redraw: 0 }; let t = 0; const g = G.createGesture({ env: { size: () => ({ left: 10, top: 20, w: 393, h: 852 }), goal: () => goal, mobs: () => mobs, beat: name => beats.push(name), land: r => land.push(r), redraw: () => count.redraw++, shown }, now: () => t, rnd: rng(11) });
+  const land = [], beats = [], count = { redraw: 0 }; let t = 0; const g = G.createGesture({ env: { size: () => ({ left: 140, top: 90, w: 393, h: 852 }), goal: () => goal, mobs: () => mobs, beat: name => beats.push(name), land: r => land.push(r), redraw: () => count.redraw++, shown }, now: () => t, rnd: rng(11) });
   const run = (ms, how) => { let down = false, from = null; for (const end = t + ms; t < end; t += 10) {
-    g.set(true, kind, t); const s = g.scene(t); if (how && s?.live) { const free = s.plan.free; if (free && s.open && from === null) from = t + 50; const p = free ? (from === null ? { down: false } : G.bot(s.lay, t - from, how)) : G.bot(s.lay, s.u ?? -999, how); if (p.down && !down) g.down(p.x + 10, p.y + 20, t); else if (p.down) g.move(p.x + 10, p.y + 20); else if (down) g.up(t); down = p.down; }
+    g.set(true, kind, t); const s = g.scene(t); if (how && s?.live) { const free = s.plan.free; if (free && s.open && from === null) from = t + 50; const p = free ? (from === null ? { down: false } : G.bot(s.lay, t - from, how)) : G.bot(s.lay, s.u ?? -999, how); if (p.down && !down) g.down(p.x + 140, p.y + 90, t); else if (p.down) g.move(p.x + 140, p.y + 90); else if (down) g.up(t); down = p.down; }
     g.tick(t); if (how && land.length) return; } };
   return { g, land, beats, count, run, get t() { return t; } };
 }
 test('接線：命中只交一次結果，刀路是頁面座標；收圈時完全不插手', () => {
-  for (const kind of ['tap', 'slide', 'spin', 'hold']) { const r = rig(kind); r.run(9000, {}); assert.equal(r.land.length, 1, kind); assert.equal(r.land[0].grade, 'perfect'); const { hit } = r.g.scene(r.t); assert.deepEqual(r.land[0].cuts[0].map(p => [p.x - 10, p.y - 20].map(Math.round)), hit.line.map(p => p.map(Math.round))); assert.ok(r.land[0].cuts[0].every((p, i) => p.t === i * 12)); r.g.set(false, kind, r.t); assert.equal(r.g.active(), false); assert.equal(r.land.length, 1); }
+  for (const kind of ['tap', 'slide', 'spin', 'hold']) { const r = rig(kind); r.run(9000, {}); assert.equal(r.land.length, 1, kind); assert.equal(r.land[0].grade, 'perfect'); const { hit } = r.g.scene(r.t); assert.deepEqual(r.land[0].cuts[0].map(p => [p.x - 140, p.y - 90].map(Math.round)), hit.line.map(p => p.map(Math.round))); assert.ok(r.land[0].cuts[0].every((p, i) => p.t === i * 12)); r.g.set(false, kind, r.t); assert.equal(r.g.active(), false); assert.equal(r.land.length, 1); }
   const r = rig('ring'); r.run(3000); r.g.down(100, 100, r.t); assert.deepEqual([r.g.active(), r.g.steady(r.t), r.g.scene(r.t), r.land.length + r.beats.length], [false, false, null, 0]);
 });
 test('沒斬出去（怪不夠、伺服器拒絕）：同一種、同一個位置再來', () => {
@@ -101,12 +104,12 @@ test('沒斬出去（怪不夠、伺服器拒絕）：同一種、同一個位�
 });
 test('MISS 也從同一個口交出去、沒有刀路；第二根手指落下＝取消，不是 MISS', () => {
   const r = rig('hold'); r.run(9000, { dt: -700 }); assert.equal(r.land[0].grade, 'miss'); assert.equal(r.land[0].cuts, null);
-  for (const kind of ['tap', 'slide', 'spin', 'hold']) { const q = rig(kind); q.run(kind === 'tap' ? 1330 : 1500); const s = q.g.scene(q.t), p = s.lay.spots?.[0] ?? s.ball ?? [s.lay.c[0] - 90, s.lay.c[1]]; q.g.down(p[0] + 10, p[1] + 20, q.t); q.run(150); q.g.cancel(); q.run(1600); assert.equal(q.land.length, 0, `${kind} 取消後不能跳 MISS`); }
+  for (const kind of ['tap', 'slide', 'spin', 'hold']) { const q = rig(kind); q.run(kind === 'tap' ? 1330 : 1500); const s = q.g.scene(q.t), p = s.lay.spots?.[0] ?? s.ball ?? [s.lay.c[0] - 90, s.lay.c[1]]; q.g.down(p[0] + 140, p[1] + 90, q.t); q.run(150); q.g.cancel(); q.run(1600); assert.equal(q.land.length, 0, `${kind} 取消後不能跳 MISS`); }
 });
 test('示範：每種第一次做一遍、不算成績、做完記住；玩家一碰就讓開，那一下不算按太早', () => {
   for (const kind of ['tap', 'slide', 'spin', 'hold']) {
     const shown = new Set(), r = rig(kind, { shown }); r.run(1300); assert.ok(r.g.scene(r.t).ghost, `${kind} 有示範的手指`); r.run(3600); assert.equal(r.g.scene(r.t).ghost, null); assert.equal(shown.size, 1); assert.equal(r.land.length, 0);
-    const seen = new Set(), q = rig(kind, { shown: seen }); q.run(1300); const s = q.g.scene(q.t), at = s.lay.spots?.[0] ?? s.lay.track?.[0] ?? [100, 500]; q.g.down(at[0] + 10, at[1] + 20, q.t); assert.equal(q.g.scene(q.t).ghost, null); assert.equal(q.land.length, 0, `${kind} 叫停示範卻跳了 ${q.land[0]?.grade}`); assert.equal(seen.size, 1); assert.equal(q.g.scene(q.t).u !== null && G.PLAN[s.kind].free === true, G.PLAN[s.kind].free === true, '轉盤、蓄力：這一下就開始'); }
+    const seen = new Set(), q = rig(kind, { shown: seen }); q.run(1300); const s = q.g.scene(q.t), at = s.lay.spots?.[0] ?? s.lay.track?.[0] ?? [100, 500]; q.g.down(at[0] + 140, at[1] + 90, q.t); assert.equal(q.g.scene(q.t).ghost, null); assert.equal(q.land.length, 0, `${kind} 叫停示範卻跳了 ${q.land[0]?.grade}`); assert.equal(seen.size, 1); assert.equal(q.g.scene(q.t).u !== null && G.PLAN[s.kind].free === true, G.PLAN[s.kind].free === true, '轉盤、蓄力：這一下就開始'); }
 });
 test('沒人理：5 輪就休息 10 秒（導演可以換鏡、沒有鼓、什麼都不畫），一碰就重新開始', () => {
   const r = rig('tap'); r.run(1500); assert.equal(r.g.steady(r.t), true); r.run(15000); assert.equal(r.g.steady(r.t), false); assert.equal(r.g.scene(r.t), null); const n = r.beats.length; r.run(5000); assert.equal(r.beats.length, n); r.g.down(100, 100, r.t); r.run(1500); assert.ok(r.beats.length > n); assert.equal(r.land.length, 0); assert.equal(r.g.steady(r.t), true);
