@@ -252,12 +252,14 @@ const MUTANTS = {
   lampsNoHalo: ['watergl', 'if (uLampC.r > 0.0) f +=', 'if (false) f +=', 'drop'],
   floorIsLamp: ['watergl', ' * max(smoothstep(0.15, 0.09, c.r - c.g), smoothstep(0.45, 0.30, c.b / max(c.r, 0.01)));', ';', 'drop'],
 };
+// 省力玻璃（12/24 FPS-L1，預設）全畫面不走 COMP_FS：只改到舊合成那幾行的變異在新玻璃上不會紅，退回舊玻璃（lean＝false）再驗一次。新舊畫面一樣由 test-g211-odin-glass-lean.mjs 逐點比
+const oldPane = served => { const f = 'odin-glass.mjs', k = 'lean = () => true })', s = served[f] ?? read(f); assert.equal(s.split(k).length, 2, 'the lean switch is in odin-glass.mjs once'); return { ...served, [f]: s.replace(k, 'lean = () => false })') }; };
 void test('odin-glass G1＋G2＋R7：每個變異都讓某一條變紅', { timeout: 1500000 }, async t => {
   const survived = [];
   for (const [name, [file, from, to, only]] of Object.entries(MUTANTS)) {
     if (process.env.GLASS_MUTANTS && !process.env.GLASS_MUTANTS.split(',').includes(name)) continue; // 分段跑（同 test-g211-odin-glass-wipe.mjs）；沒設＝全部
     const src = read(FILES[file]); assert.equal(src.split(from).length - 1, 1, `${name}: its text is in the file once`);
-    const bad = check(await measure({ [FILES[file]]: src.replace(from, () => to) }, only ?? 'glass')); if (bad.length) t.diagnostic(`${name}: red (${bad.length}) ${bad[0]}`); else survived.push(name);
+    const served = { [FILES[file]]: src.replace(from, () => to) }; let bad = check(await measure(served, only ?? 'glass')); if (!bad.length) bad = check(await measure(oldPane(served), only ?? 'glass')); if (bad.length) t.diagnostic(`${name}: red (${bad.length}) ${bad[0]}`); else survived.push(name);
   }
   assert.deepEqual(survived, [], 'survived');
 });
