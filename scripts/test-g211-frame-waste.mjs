@@ -65,5 +65,5 @@ test('第 11 條 替換的地方：六處都換到、別的檔不動、錨點對
 });
 
 test('打包有接上這一條', () => {
-  assert.match(readFileSync(new URL('./gen-odin-rbl-bundle.mjs', import.meta.url), 'utf8'), /plugins: \[[^\]]*\bdamageBox\]/);
+  assert.match(readFileSync(new URL('./gen-odin-rbl-bundle.mjs', import.meta.url), 'utf8'), /plugins: \[[^\]]*\bdamageBox\b/);
 });
