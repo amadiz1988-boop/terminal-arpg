@@ -1,0 +1,114 @@
+/* eslint-disable no-undef -- page bodies run in the page */
+// G8L-211 FPS-8：真 Chromium WebGL2＋真 vendor 模組，切塊前後同一格逐像素比（合成小地圖 lib/map-chunks-town.mjs；規則與變異在 test-g211-map-chunks.mjs，真客戶端地圖見 g211-fps-chunks/REPORT.md）。
+// 改前＝原廠的模型、會動的模型、水面（地面用已上線的「4 點＋編號」整張畫）；改後＝打包替換過的同一組檔＋切塊表＋貼圖疊。一格照原廠順序畫完整的一張圖，8 個方向 × 俯視、平視、抬頭再加一段會動的鏡頭，
+// 一個像素都不准差；遮擋詢問兩邊答案要一樣。變異：少畫一塊、疊錯層、讀錯疊、鏡頭動了沒重挑…畫出來就不一樣，要紅。
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { extname, join, normalize } from 'node:path';
+import test, { after, before } from 'node:test';
+import { chromium } from 'playwright';
+import { chunkFill, groundUploadFill, groundVsFill, modelFill, modelGlslFill } from './gen-odin-rbl-bundle.mjs';
+
+const DASH = join(import.meta.dirname, '..', 'ops/ro-stack/dashboard'), GLSL = 'Renderer/Effects/Shaders/GLSL/Models';
+const PAGE = `<!doctype html><meta charset="utf-8"><body><script type="module">
+const out = window.__out = { done: false };
+try {
+  const V = '/vendor/rbl', get = async (u, tag = '') => (await import(V + u + tag)).default;
+  const [T, L, C, , Prefs, Graphics, Camera, Fade, Client, M] = await Promise.all([import('/town.mjs'), import('/odin-rbl-worker-loads.mjs'), import('/odin-map-chunks.mjs' + location.search), import('/odin-rbl-textures.mjs'), get('/Preferences/Map.js'), get('/Preferences/Graphics.js'), get('/Renderer/Camera.js'), get('/Renderer/Map/OccluderFade.js'), get('/Core/Client.js'), get('/Utils/gl-matrix.js')]);
+  Prefs.smoothlight = 1; const S = 224, light = { direction: new Float32Array([0.3, -0.8, 0.5]), opacity: 1, ambient: new Float32Array([0.35, 0.35, 0.4]), diffuse: new Float32Array([0.8, 0.75, 0.7]), env: new Float32Array([1, 1, 1]) }, fog = { use: false, exist: false, near: 1, far: 2, color: new Float32Array(3) }, normal = M.mat3.create();
+  const paint = (t, w = 64, h = 64) => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = w; c.height = h; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y * 3 + t) % 7 === 0 ? 'rgb(255,0,255)' : 'rgb(' + [(x * 32 + t * 40) % 256, (y * 32 + t * 70) % 256, ((x ^ y) * 32 + t * 20) % 256] + ')'; g.fillRect(x * w / 8, y * h / 8, w / 8, h / 8); } return c.toDataURL(); }; // 洋紅＝洞：邊緣內插出半透明，先後畫錯顏色就不一樣
+  Client.loadFile = (path, ok) => ok(paint(path.endsWith('a.bmp') ? 11 : 12)); // 會動的模型自己要貼圖
+  const fresh = () => { const G = { ...L.packGround(L.clientCut(T.ground()), { textures: ['a', 'b'], lightmap: { count: 4 }, width: T.W / 2, height: T.H / 2 }), width: T.W / 2, height: T.H / 2, textures: [paint(1), paint(2)], lightmap: new Uint8Array(16 * 16 * 4).map((_, i) => (i % 4 === 3 ? 120 + (i * 7) % 130 : (i * 3) % 40)), lightmapSize: 4, tileColor: new Uint8Array(T.W * T.H).map((_, i) => 200 + (i * 13) % 56), shadowMap: null, waterMesh: T.water() }, m = T.models(); G.meshVertCount = G.index.length; G.waterVertCount = G.waterMesh.length / 5; m.infos.forEach((x, i) => { x.texture = paint(i, T.SHEETS[i][1], T.SHEETS[i][2]); }); return { G, m }; };
+  async function world(tag, cut) { // 一個版本：自己的畫布、自己的模組
+    const [Ground, Models, Anim, Water] = await Promise.all([get('/Renderer/Map/Ground.js', '?cut' + (cut ? '' : '&whole')), get('/Renderer/Map/Models.js', tag), get('/Renderer/Map/AnimatedModels.js', tag), get('/Renderer/Map/Water.js', tag)]);
+    const canvas = Object.assign(document.createElement('canvas'), { width: S, height: S }), gl = canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true }), live = new Set(), n = { draws: 0, points: 0, ups: 0, asked: 0 }; let ask = false;
+    for (const [make, drop] of [['createBuffer', 'deleteBuffer'], ['createTexture', 'deleteTexture'], ['createFramebuffer', 'deleteFramebuffer']]) { const a = gl[make].bind(gl), b = gl[drop].bind(gl); gl[make] = () => { const o = a(); live.add(o); return o; }; gl[drop] = o => { live.delete(o); b(o); }; }
+    for (const [k, at] of [['drawArrays', 2], ['drawElements', 1]]) { const f = gl[k].bind(gl); gl[k] = (...a) => { if (ask) n.asked++; else { n.draws++; n.points += a[at]; } f(...a); }; }
+    const up = gl.bufferData.bind(gl); gl.bufferData = (...a) => { if (a[0] === gl.ELEMENT_ARRAY_BUFFER) n.ups++; up(...a); }; const b0 = gl.beginQuery.bind(gl), e0 = gl.endQuery.bind(gl); gl.beginQuery = (...a) => { ask = true; b0(...a); }; gl.endQuery = t => { ask = false; e0(t); };
+    const { G, m } = fresh(), water = { mesh: G.waterMesh, vertCount: G.waterVertCount, waveHeight: T.WAVE, waveSpeed: 2, level: T.LEVEL, animSpeed: 3, wavePitch: 50, type: 0, images: Array.from({ length: 32 }, () => paint(5)) };
+    if (cut) { Object.assign(m, L.sharedVertices(m)); for (const [type, data] of [['MAP_ALTITUDE', T.altitude()], ['MAP_WORLD', { water }], ['MAP_GROUND', G], ['MAP_MODELS', m]]) C.cutPosted({ type, data }); water.g8lChunks = G.waterChunks; if (!G.chunks || !m.chunks || !G.waterChunks) throw new Error('沒有切塊資料'); }
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.viewport(0, 0, S, S); gl.clearColor(0.1, 0.1, 0.1, 1);
+    Ground.init(gl, G); Models.init(gl, m); for (const d of T.animated(M)) Anim.add(gl, d); Water.init(gl, water); for (let i = 0; i < 400 && (await import('/odin-rbl-textures.mjs')).texturesLoading(); i++) await new Promise(ok => setTimeout(ok, 5));
+    const frame = (c, tick) => { gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); Camera.focus.set(c.focus); Ground.render(gl, c.view, c.proj, normal, fog, light); Models.render(gl, c.view, c.proj, normal, fog, light); Anim.render(gl, c.view, c.proj, normal, fog, light, tick); Water.render(gl, c.view, c.proj, fog, light, tick); const px = new Uint8Array(S * S * 4); gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+    for (let i = 0; i < 12; i++) frame(T.camera(M, { at: [64, 0, 56] }), i * 16); // 貼圖疊每格搬一疊，先搬完
+    return { gl, n, live, frame, chunks: Ground.g8lMesh, free() { Ground.free(gl); Models.free(gl); Anim.free(gl); Water.free(gl); } };
+  }
+  Graphics.occluderFade = 'off'; const A = await world('', false), B = await world('?cut', true), rows = [];
+  const same = (name, c, tick) => { for (const w of [A, B]) Object.assign(w.n, { draws: 0, points: 0, ups: 0 }); const a = A.frame(c, tick), b = B.frame(c, tick); let off = 0, lit = 0; for (let i = 0; i < a.length; i += 4) { if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) off++; if (a[i] !== 26 || a[i + 1] !== 26) lit++; } rows.push({ name, off, lit, a: { ...A.n }, b: { ...B.n } }); };
+  const spot = (kind, yaw, x = 60, z = 52) => T.camera(M, { at: [x, T.hill(x, z) - 1.5, z], yaw, aspect: 1, ...{ down: { pitch: 230, dist: 45, fov: 22 }, level: { pitch: 184, dist: 9, fov: 60 }, up: { pitch: 152, dist: 6, fov: 80 } }[kind] });
+  for (const kind of ['down', 'level', 'up']) for (let d = 0; d < 8; d++) same(kind + d, spot(kind, d * 45 + 9), 4000 + d * 137);
+  for (let i = 0; i < 40; i++) same('move' + i, spot('level', 20 + i * 3, 50 + i * 0.6, 60 - i * 0.4), 9000 + i * 16); // 會動的鏡頭：沿用上次挑的那幾格也不准漏
+  // 遮擋詢問：同一個鏡頭，兩邊各問一次，等答案（淡化的強度有沒有動）
+  Graphics.occluderFade = 'dither'; Camera.state = Camera.states.isometric; const asks = [];
+  for (let i = 0; i < 24; i++) {
+    const x = 12 + (i * 37) % 104, z = 12 + (i * 29) % 88, c = T.camera(M, { at: [x, T.hill(x, z) - 1.3, z], yaw: i * 53, pitch: [225, 192, 184][i % 3], dist: [50, 14, 8][i % 3], fov: 40, aspect: 1 }), got = [];
+    for (const w of [A, B]) { w.n.asked = 0; Fade.free(w.gl); Fade.beginFrame(w.gl, c.view, 1000); w.frame(c, 5000); w.gl.flush(); let left = 0; const ask = w.gl.getQueryParameter.bind(w.gl); w.gl.getQueryParameter = (q, p) => { const v = ask(q, p); if (p === w.gl.QUERY_RESULT) left++; return v; }; for (let k = 0; k < 400 && left < 2; k++) { await new Promise(ok => setTimeout(ok, 2)); Fade.beginFrame(w.gl, c.view, 1016 + k * 16); } delete w.gl.getQueryParameter; got.push([Fade.getStrength() > 0, left, w.n.asked]); Fade.free(w.gl); }
+    asks.push(got);
+  }
+  const left = [A, B].map(w => ({ element: w.gl.getParameter(w.gl.ELEMENT_ARRAY_BUFFER_BINDING) !== null, unit: w.gl.getParameter(w.gl.ACTIVE_TEXTURE) - w.gl.TEXTURE0, error: w.gl.getError(), mesh: Boolean(w.chunks?.chunks?.pick && w.chunks.vertices && w.chunks.stride === 36) })); A.free(); B.free();
+  Object.assign(out, { rows, asks, left, live: [A.live.size, B.live.size], after: Boolean((await get('/Renderer/Map/Ground.js', '?cut')).g8lMesh) });
+} catch (e) { out.error = String(e?.stack || e); }
+out.done = true;
+</script>`;
+
+let server, browser, base, mutate = null; // mutate(路徑, 原文) → 換過的原文（變異）
+before(async () => {
+  server = createServer((req, res) => {
+    const url = new URL(req.url, 'http://x'), path = decodeURIComponent(url.pathname), cut = url.searchParams.has('cut'), send = (type, body) => { res.writeHead(200, { 'content-type': type }); res.end(body); };
+    if (path === '/') { send('text/html', PAGE); return; }
+    if (path === '/town.mjs') { send('text/javascript', readFileSync(join(import.meta.dirname, 'lib/map-chunks-town.mjs'))); return; }
+    const file = normalize(join(DASH, path)); if (!file.startsWith(DASH)) { res.writeHead(403); res.end(); return; }
+    try {
+      let body = readFileSync(file); const name = path.replace('/vendor/rbl/', ''), text = () => body.toString('utf8');
+      if (cut && name === 'Renderer/Map/Ground.js') body = groundUploadFill(text()).replace("'./Ground.vs.raw.js'", "'./Ground.vs.raw.js?cut'");
+      if (cut && name === 'Renderer/Map/Ground.vs.raw.js') body = groundVsFill(text());
+      if (cut && name === 'Renderer/Map/Models.js') body = modelFill(text()).replace(`'../${GLSL.slice(9)}.vs.raw.js'`, `'../${GLSL.slice(9)}.vs.raw.js?cut'`).replace(`'../${GLSL.slice(9)}.fs.raw.js'`, `'../${GLSL.slice(9)}.fs.raw.js?cut'`);
+      if (cut && name.startsWith(GLSL)) body = modelGlslFill(name, text());
+      if (cut && /^Renderer\/Map\/(AnimatedModels|Water)\.js$/.test(name)) body = chunkFill(name, text());
+      if (mutate) body = mutate(path + (cut ? '?cut' : ''), body.toString()) ?? body;
+      send(['.js', '.mjs'].includes(extname(file)) ? 'text/javascript' : 'application/octet-stream', body);
+    } catch { res.writeHead(404); res.end(); }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  base = `http://127.0.0.1:${server.address().port}/`;
+  browser = await chromium.launch({ headless: true });
+});
+after(async () => { await browser?.close(); await new Promise(resolve => server?.close(resolve)); });
+
+async function rules() {
+  const page = await browser.newPage(); let r;
+  try { await page.goto(base); await page.waitForFunction(() => window.__out?.done, null, { timeout: 120000 }); r = await page.evaluate(() => window.__out); } finally { await page.close(); }
+  if (r.error) throw new Error(r.error); // 不是斷言：變異寫壞、頁面報錯不算紅
+  assert.deepEqual(r.rows.filter(x => x.off).map(x => `${x.name}：${x.off} 個像素`), [], '每一格逐像素相同'); assert.equal(r.rows.length, 64); assert.ok(r.rows.every(x => x.lit > 224 * 224 / 10), '每一格都真的有畫面');
+  const sum = (kind, side, key) => r.rows.filter(x => x.name.startsWith(kind)).reduce((a, x) => a + x[side][key], 0);
+  for (const [kind, times] of [['down', 5], ['level', 2], ['up', 2]]) assert.ok(sum(kind, 'a', 'points') > times * sum(kind, 'b', 'points'), `${kind}：送的點數 ${sum(kind, 'a', 'points')} → ${sum(kind, 'b', 'points')}`);
+  assert.ok(r.rows.every(x => x.b.draws <= x.a.draws), '沒有一格的筆數變多'); assert.ok(sum('level', 'b', 'draws') * 2 < sum('level', 'a', 'draws'), `筆數少一半以上（${sum('level', 'a', 'draws')} → ${sum('level', 'b', 'draws')}）`);
+  assert.ok(sum('move', 'b', 'ups') > 0 && sum('move', 'b', 'ups') < 40 * 4 * 0.6, `動的時候不用每格重送（${sum('move', 'b', 'ups')}）`);
+  assert.deepEqual(r.asks.map(([, b]) => b[0]), r.asks.map(([a]) => a[0]), '遮擋詢問：答案和整張畫一遍一樣'); const hit = r.asks.filter(([a]) => a[0]).length; assert.ok(hit >= 4 && hit <= 20 && r.asks.every(([a, b]) => a[1] >= 2 && b[1] >= 2), `樣本有擋到也有沒擋到（${hit}／24）`);
+  assert.ok(r.asks.reduce((s, [, b]) => s + b[2], 0) * 4 < r.asks.reduce((s, [a]) => s + a[2], 0), '問的時候只送旁邊那幾筆');
+  assert.deepEqual(r.left, [{ element: false, unit: 0, error: 0, mesh: false }, { element: false, unit: 0, error: 0, mesh: true }], '不留編號緩衝、貼圖格、0 個 GL 錯誤；地面切塊對外拿得到'); assert.deepEqual([r.live, r.after], [[0, 0], false], '離圖：緩衝、貼圖、畫框全部還');
+  return { hit, points: ['down', 'level', 'up'].map(k => `${k} ${Math.round(sum(k, 'a', 'points') / 8)} → ${Math.round(sum(k, 'b', 'points') / 8)} 點、${sum(k, 'a', 'draws') / 8} → ${sum(k, 'b', 'draws') / 8} 筆`) };
+}
+test('FPS-8 切塊＋貼圖疊：每一格和原廠逐像素相同，送的點與筆數變少', { timeout: 150_000 }, async () => { const r = await rules(); console.log(r.points.join('｜'), `｜遮擋 ${r.hit}／24 格有擋到`); });
+
+const swap = (at, from, to) => (path, text) => { if (path !== at) return null; assert.equal(text.split(from).length, 2, `變異錨點：${from}`); return text.replace(from, () => to); };
+const CH = '/odin-map-chunks.mjs', ST = '/odin-map-stacks.mjs', MAP = n => `/vendor/rbl/Renderer/Map/${n}.js?cut`, SH = k => `/vendor/rbl/${GLSL}.${k}.raw.js?cut`;
+const MUTANTS = [
+  ['故意少畫一塊', swap(CH, '    return n;\n  }\n  return {', '    return Math.max(0, n - 1);\n  }\n  return {')],
+  ['鏡頭動了沒重挑', swap(CH, 'if (!(a * corner[k] + b * corner[k + 1] + c * corner[k + 2] >= 0)) return false;', ';')],
+  ['詢問少送一塊', swap(CH, 'fill(gl, sight, n); return sight;', 'fill(gl, sight, Math.max(0, n - 1)); return sight;')],
+  ['疊錯層', swap(ST, 'gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i,', 'gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i ? i - 1 : list.length - 1,')],
+  ['疊起來的濾法不一樣', swap(ST, 'plain(gl.TEXTURE_2D_ARRAY, gl.LINEAR);', 'plain(gl.TEXTURE_2D_ARRAY, gl.NEAREST);')],
+  ['著色器讀錯疊', swap(SH('fs'), 'texture(uG8lStack[1], p)', 'texture(uG8lStack[0], p)')],
+  ['第幾張貼圖差一', swap(SH('vs'), 'ivec2(int(g8lBatch) - 1, 0)', 'ivec2(int(g8lBatch), 0)')],
+  ['透明度沒解開', swap(SH('vs'), 'vAlpha = g8lA > 254.5 ? 1.0 : g8lA / 255.0;', 'vAlpha = 1.0;')],
+  ['畫疊好的沒換掉第 0 格的圖', swap(CH, 'if (stacks?.has(b)) {', 'if (stacks && b > 1) {')],
+  ['會動的模型少畫', swap(MAP('AnimatedModels'), 'if (g8lSeen && !g8lSeen.batches.length) {', 'if (g8lSeen && g8lSeen.batches.length < 2) {')],
+  ['水面少畫', swap(MAP('Water'), 'if (g8lSeen && !g8lSeen.batches.length) {', 'if (g8lSeen) {')],
+  ['地面沒還', swap(MAP('Ground'), '_g8lChunks?.free(gl);', '')],
+  ['貼圖疊沒還', swap(MAP('Models'), '_g8lStacks?.free();', '')],
+];
+for (const [name, fn] of MUTANTS) test(`變異 ${name} 必須紅`, { timeout: 150_000 }, async () => {
+  mutate = fn; try { await assert.rejects(rules(), error => { assert.equal(error.code, 'ERR_ASSERTION', error.message); console.log(`  ${name} → ${error.message.match(/.*/)[0].slice(0, 60)}`); return true; }); } finally { mutate = null; }
+});
