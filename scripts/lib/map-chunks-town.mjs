@@ -3,7 +3,7 @@
 export const rng = seed => { let s = seed >>> 0; return () => (s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 2 ** 32; };
 export const W = 128, H = 112, WAVE = 0.6, LEVEL = 1.5; // 格數、浪高、水面（y 往下為正）
 export const hill = (x, z) => 5 * Math.sin(x / 19) * Math.cos(z / 23) - 1;
-// 貼圖 [檔名, 寬, 高]：三種大小，疊起來是三疊；最後兩張是半透明的
+// 貼圖 [檔名, 寬, 高]：三種大小，疊起來是三疊；最後兩張是半透明的（透明度是 k／255，同 Loaders/Model.js:787）
 export const SHEETS = [['tree.bmp', 64, 64], ['house.bmp', 64, 64], ['floor.bmp', 32, 32], ['lamp.bmp', 128, 64], ['wall.bmp', 64, 64], ['rock.bmp', 32, 32], ['sign.bmp', 64, 64], ['glass.tga', 64, 64], ['net.tga', 32, 32]];
 
 export function altitude() {
@@ -32,7 +32,7 @@ export function models(seed = 11) {
   const tree = () => { const [x, z] = spot(6), h = 8 + rnd() * 32, y = hill(x, z); return [...quad([[x - 3, y, z], [x + 3, y, z], [x + 3, y - h, z], [x - 3, y - h, z]], [0, 0, -1], 1), ...quad([[x, y, z - 3], [x, y, z + 3], [x, y - h, z + 3], [x, y - h, z - 3]], [1, 0, 0], 1)]; };
   const pane = a => () => { const [x, z] = [40 + rnd() * 30, 40 + rnd() * 30], y = hill(x, z) - rnd() * 6; return quad([[x, y, z], [x + 8, y, z + 1], [x + 8, y - 6, z + 1], [x, y - 6, z]], [0, 0, -1], a); };
   const parts = [many(60, tree), many(50, () => box(...spot(5), 1 + rnd() * 5, 2 + rnd() * 12, 1)), [...quad([[0, -9, 0], [W, -9, 0], [W, -9, H], [0, -9, H]], [0, -1, 0], 1, 0, 0.98), ...many(20, () => box(...spot(5), 1, 1, 1))], many(12, () => box(...spot(5), 1, 6, 1)),
-    many(40, () => box(...spot(5), 3, 2, 1)), many(25, () => box(...spot(5), 1.5, 1, 1)), many(6, () => box(10 + rnd() * 6, 10 + rnd() * 6, 1, 3, 1)), many(40, pane(0.5)), many(30, pane(200 / 255))];
+    many(40, () => box(...spot(5), 3, 2, 1)), many(25, () => box(...spot(5), 1.5, 1, 1)), many(6, () => box(10 + rnd() * 6, 10 + rnd() * 6, 1, 3, 1)), many(40, pane(128 / 255)), many(30, pane(200 / 255))];
   parts[0].push(...parts[0].slice(0, 54)); // 最後一棵用到最前面的點：底數不是第一個編號
   const buffer = new Float32Array(parts.flat()), infos = []; let at = 0;
   for (const [i, p] of parts.entries()) { infos.push({ filename: `data\\texture\\${SHEETS[i][0]}`, vertOffset: at / 9, vertCount: p.length / 9 }); at += p.length; }
