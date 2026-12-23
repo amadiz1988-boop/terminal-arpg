@@ -2,7 +2,7 @@
 // G8L-211 本機推估表：不用手機，先估某一版在 iPhone 上每格幾毫秒。場景與擺法就是免登入測試頁（ops/ro-stack/dashboard/phone-lab.mjs）那三個。
 //   node scripts/phone-lab-estimate.mjs [版本 …]        版本＝工作樹資料夾，或 git 認得的名字（origin/main、92de5f7b3…）；不寫＝origin/main（線上版就是它）。可寫 名字=版本，例 R105=92de5f7b3
 //   node scripts/phone-lab-estimate.mjs --page 2 [版本]  電腦上把測試頁從頭到尾跑兩次（驗流程與兩次差幾成），截圖存在結果資料夾
-//   node scripts/phone-lab-estimate.mjs --phone R105 "L|…"  把手機量到的那一行記下來當校正點
+//   node scripts/phone-lab-estimate.mjs --phone R105 "L2|…"  把手機量到的那一行記下來當校正點
 // 其他：--out <資料夾>（預設 PHONE_LAB_OUT 或 E:/codex-task-data/g211-iphone-lab/estimate）、--calib 重量校正點（名字要和校正檔的版本一樣：--calib R99=739ee3b81）。
 // 數量（筆數、指令、頂點、三角形、點數、讀圖）在 Chrome 裡數，電腦忙也準；主程式毫秒把繪圖指令換成空的再量，只剩程式自己。
 import { execFileSync, spawn } from 'node:child_process';
@@ -158,7 +158,7 @@ async function main(argv) {
   const out = resolve(take('--out') ?? process.env.PHONE_LAB_OUT ?? 'E:/codex-task-data/g211-iphone-lab/estimate'), pages = take('--page'), phone = take('--phone'), calib = flag('--calib'), points = JSON.parse(readFileSync(POINTS, 'utf8')); mkdirSync(out, { recursive: true });
   const store = join(out, 'counts.json'), known = existsSync(store) ? JSON.parse(readFileSync(store, 'utf8')) : {}, basisOf = r => ({ shaded: Math.round(r.shaded), webkit: Math.round(r.webkit * 100) / 100 }), save = () => writeFileSync(POINTS, `${JSON.stringify(points, null, 1)}\n`);
   if (phone) {
-    const r = decode(argv[0]); if (!r) throw Error('後面要接測試頁那一行（L| 開頭）'); if (r.heat > LIMIT.hot) throw Error('這一行是手機變熱時量的，不能拿來校正');
+    const r = decode(argv[0]); if (!r) throw Error('後面要接測試頁那一行（L2| 開頭）'); if (r.old) throw Error('這一行是舊量法（L| 開頭），整格偏高，請用新的測試頁重量一次'); if (r.heat > LIMIT.hot) throw Error('這一行是手機變熱時量的，不能拿來校正');
     if (r.rows.some(x => !known[`${phone}|${x.id}`])) throw Error(`還沒有 ${phone} 的推估表，先跑：node scripts/phone-lab-estimate.mjs ${phone}=<提交>`);
     points.points.push(...r.rows.map(x => ({ version: phone, scene: x.id, ms: x.ms, main: x.main, ...basisOf(known[`${phone}|${x.id}`]), page: true, from: `測試頁 ${r.version}` }))); save(); console.log(`記下 ${phone} 的 ${r.rows.length} 個校正點`); return;
   }

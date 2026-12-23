@@ -1,5 +1,6 @@
 // G8L-211 免登入手機測試頁（phone-lab.html）與本機推估表（phone-lab-estimate.mjs）：算法、一行結果、收件格式、整個流程。
 // 流程用假舞台＋假時鐘：主程式每格 js 毫秒、顯示晶片每格 gpu 毫秒（等讀回 1 點才算），heat＝第幾格以後變慢。
+// 沒有每格送出（flush）的話，攢著的格讀回時多花五成：和 iPhone 一樣會把連畫量高。
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
@@ -27,15 +28,20 @@ test('the rain measured again at the end tells a phone that got hot', () => {
   assert.equal(hot.heat, 1.8); assert.equal(isHot(hot), true); assert.match(explain(hot)[0], /手機變熱，最後是一開始的 1\.8 倍，這次不準/);
 });
 test('the one line goes through the existing inbox unchanged and comes back; other lines are not ours', () => {
-  const r = result([take(10.4, 3.2), take(10.4, 3.2)], [take(6.1)], [take(7.7)]), line = encode(r); assert.equal(line, 'L|abcd1234|1170x2097|1|rain:10.4/3.2|mobs:6.1/2|fly:7.7/2'); assert.deepEqual(decode(` ${line}\n`), r);
+  const r = result([take(10.4, 3.2), take(10.4, 3.2)], [take(6.1)], [take(7.7)]), line = encode(r); assert.equal(line, 'L2|abcd1234|1170x2097|1|rain:10.4/3.2|mobs:6.1/2|fly:7.7/2'); assert.deepEqual(decode(` ${line}\n`), r);
   assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'fxprobe', t: 5, fx: line }] }).rows[0].fx, line);
-  for (const other of ['q|0001|1170x2097|ends:1/1/1/1/1/1', '', null, 'L|x', 'L|x|y|1|hack:1/1', 'M|x|y|1|rain:1/1', 'L|x|y|0|rain:1/1', 'L|x|y|1|toString:1/1']) assert.equal(decode(other), null);
+  for (const other of ['q|0001|1170x2097|ends:1/1/1/1/1/1', '', null, 'L|x', 'L|x|y|1|hack:1/1', 'M|x|y|1|rain:1/1', 'L3|x|y|1|rain:1/1', 'L2|x|y|1|hack-old:1/1', 'L|x|y|0|rain:1/1', 'L|x|y|1|toString:1/1']) assert.equal(decode(other), null);
+  assert.deepEqual(decode(line.replace('L2', 'L')), { ...r, old: true }, '舊量法的那一行讀得回來，也認得出來'); assert.match(explain(decode(line.replace('L2', 'L')))[0], /舊量法：整格偏高/); assert.doesNotMatch(explain(decode(line))[0], /舊量法/);
+});
+test('old against new: two rows of one scene, said as one sentence, through the same inbox', () => {
+  const r = { version: 'abcd1234', px: '1170x2097', ...judge({ 'light-old': [take(8.4, 2), take(8.6, 2.4), take(8.2, 2)], 'light-new': [take(6.9, 2.5), take(6.8, 2.5), take(7, 2.6)] }) }, line = encode(r); assert.equal(line, 'L2|abcd1234|1170x2097|0.98|light-old:8.2/2|light-new:6.8/2.5'); assert.deepEqual(decode(line), r);
+  assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'fxprobe', t: 5, fx: line }] }).rows[0].fx, line); assert.match(sentence(r), /^技能光.*換成新的，每格省 1\.4 毫秒（8\.2 → 6\.8），其中主程式多 0\.5 毫秒（2 → 2\.5）$/); assert.match(sentence({ ...r, rows: [r.rows[0], { ...r.rows[1], ms: 8.3 }] }), /每格差不多（8\.2 → 8\.3）/); assert.match(explain(r)[2], /：新：整格 6\.8、主程式 2\.5 毫秒/);
 });
 test('player-crash-report --fxprobe prints it in words beside the in-game probe', () => {
   const dir = mkdtempSync(join(tmpdir(), 'phone-lab-')), at = Date.UTC(2026, 11, 24, 3), out = [];
   try {
-    const row = fx => JSON.stringify({ actionId: 'immersive_hunt_diag', at, charId: 1, rows: [{ kind: 'fxprobe', t: at, fx }] }); writeFileSync(join(dir, 'web-experience-telemetry-1.ndjson'), `${row('L|abcd1234|1170x2097|1|rain:10.4/3.2')}\n${row('h|0001|1170x2097|ends:5/1/1/5/1/1|0:16.7/99/5')}\n`);
-    report(['--fxprobe', '--days', '1', '--dir', dir], { print: x => out.push(x), now: at + 1000 }); assert.match(out[0], /免登入測試頁（舞台檔 abcd1234.*\n.*世界樹夜雨抬頭：整格 10\.4、主程式 3\.2 毫秒/); assert.match(out[1], /耐熱/);
+    const row = fx => JSON.stringify({ actionId: 'immersive_hunt_diag', at, charId: 1, rows: [{ kind: 'fxprobe', t: at, fx }] }); writeFileSync(join(dir, 'web-experience-telemetry-1.ndjson'), ['L2|abcd1234|1170x2097|1|rain:10.4/3.2', 'h2|0001|1170x2097|ends:5/1/1/5/1/1|0:16.7/99/5', 'L|abcd1234|1170x2097|1|rain:10.4/3.2', 'h|0001|1170x2097|ends:5/1/1/5/1/1|0:16.7/99/5'].map(x => `${row(x)}\n`).join(''));
+    report(['--fxprobe', '--days', '1', '--dir', dir], { print: x => out.push(x), now: at + 1000 }); assert.match(out[0], /免登入測試頁（舞台檔 abcd1234.*\n.*世界樹夜雨抬頭：整格 10\.4、主程式 3\.2 毫秒/); assert.match(out[1], /耐熱/); assert.doesNotMatch(out[0] + out[1], /舊量法/); assert.match(out[2], /舊量法/); assert.match(out[3], /耐熱.*舊量法：連畫偏高/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -57,34 +63,41 @@ test('the page is published, needs nothing inline (the site CSP) and names no pl
 
 // ---- 整個流程
 let turn = 0; const FAKE = 'fake:stage';
-registerHooks({ resolve: (id, ctx, next) => (id === './odin-rbl-bundle/odin-rbl-stage.js' ? { url: `${FAKE}?v=0123456789abcdef&n=${turn}`, shortCircuit: true } : next(id, ctx)), load: (url, ctx, next) => (url.startsWith(FAKE) ? { format: 'module', source: 'export const createRblStage = o => globalThis.fakeStage(o);', shortCircuit: true } : next(url, ctx)) });
-async function run({ js = 2, gpu = 6, hot = null, login = false, hide = false } = {}) {
-  let wall = 1000, owed = 0, frames = 0; const real = { performance: globalThis.performance, Date: Date.now, random: Math.random, body: Object.getOwnPropertyDescriptors(Response.prototype) }, asked = [], events = [], fed = [], disk = [], els = new Map();
+const PAGE = /phone-lab\.mjs\?turn=\d+&cut$/, SENT = ' gl.flush();';
+registerHooks({ resolve: (id, ctx, next) => (id === './odin-rbl-bundle/odin-rbl-stage.js' ? { url: `${FAKE}?v=0123456789abcdef&n=${turn}`, shortCircuit: true } : next(id, ctx)), load: (url, ctx, next) => (url.startsWith(FAKE) ? { format: 'module', source: 'export const createRblStage = o => globalThis.fakeStage(o);', shortCircuit: true } : PAGE.test(url) ? (({ source, ...x }) => { assert.equal(String(source).split(SENT).length, 2); return { ...x, source: String(source).replace(SENT, '') }; })(next(url, ctx)) : next(url, ctx)) });
+async function run({ js = 2, gpu = 6, hot = null, login = false, hide = false, search = '?auto=1', cut = false } = {}) {
+  let wall = 1000, owed = 0, frames = 0, loose = 0, fresh = false; const switched = [], light = { get late() { return fresh; }, set late(v) { fresh = v; switched.push(v); } }; const real = { performance: globalThis.performance, Date: Date.now, random: Math.random, body: Object.getOwnPropertyDescriptors(Response.prototype) }, asked = [], events = [], fed = [], disk = [], els = new Map();
   const el = id => els.get(id) ?? els.set(id, { id, textContent: '', className: '', value: '', hidden: false, disabled: false, style: {}, on: {}, kids: [], classList: { add() {} }, append(...x) { this.kids.push(...x); }, replaceChildren(...x) { this.kids = x; }, addEventListener(k, f) { this.on[k] = f; }, select() {} }).get(id), slow = () => (hot && frames > hot.at ? hot.times : 1);
-  const camera = { modelView: new Float32Array(16), projection: new Float32Array(16), normalMat: new Float32Array(9), focus: new Float32Array(3), update() {} }, gl = { readPixels() { wall += owed; owed = 0; } }; let active = false, flying = false; const flights = [];
+  const camera = { modelView: new Float32Array(16), projection: new Float32Array(16), normalMat: new Float32Array(9), focus: new Float32Array(3), update() {} }, gl = { flush() { loose = 0; }, readPixels() { wall += owed * (loose > 1 ? 1.5 : 1); owed = loose = 0; } }; let active = false, flying = false; const flights = [];
   globalThis.fakeStage = options => {
-    const loop = () => { frames++; wall += js * slow(); owed += gpu * slow(); camera.update(0); if (flying) flights.at(-1).push(camera.modelView[14]); if (options.enhance() !== 'std' || options.glassStrength() !== 'std') throw Error('標準畫質'); globalThis.localStorage.setItem('odin.hunt.diary', 'x'); requestAnimationFrame(loop); }; requestAnimationFrame(loop); const canvas = { style: {}, width: 300, height: 150 };
+    const loop = () => { frames++; loose++; wall += js * slow() * (fresh ? 1.5 : 1); owed += gpu * slow() * (fresh ? 0.5 : 1); camera.update(0); if (flying) flights.at(-1).push(camera.modelView[14]); if (options.enhance() !== 'std' || options.glassStrength() !== 'std') throw Error('標準畫質'); globalThis.localStorage.setItem('odin.hunt.diary', 'x'); requestAnimationFrame(loop); }; requestAnimationFrame(loop); const canvas = { style: {}, width: 300, height: 150 };
     return { canvas, size(w, h, d) { canvas.width = w * d; canvas.height = h * d; }, open: () => ({ feed(e, base) { if (base) { active = true; fed.push(base.map); } } }), active: () => active, ready: () => active, immersive(on) { flying = on; if (on) flights.push([]); }, cameraReset() { flying = false; }, cameraLook() {}, diagnostics: () => ({ settle: {} }),
-      probe: f => f({ balance: { pin() {} }, parts: () => ({ gl, camera, gfx: { forceTime() {}, forceWeather() {} }, glass: { force() {} } }), hero: () => ({ x: 170, y: 200 }), local: e => events.push(e) }) };
+      probe: f => f({ balance: { pin() {} }, parts: () => ({ gl, camera, gfx: { forceTime() {}, forceWeather() {}, light }, glass: { force() {} } }), hero: () => ({ x: 170, y: 200 }), local: e => events.push(e) }) };
   };
   const doc = { hidden: false, documentElement: el('html'), getElementById: el, createElement: () => ({ kids: [], append(...x) { this.kids.push(...x); } }), }, saved = Object.fromEntries(['window', 'document', 'location', 'localStorage', 'requestAnimationFrame', 'cancelAnimationFrame', 'fetch', 'createImageBitmap', 'phoneLab'].map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   const put = (k, value) => Object.defineProperty(globalThis, k, { value, writable: true, configurable: true });
-  put('window', globalThis); put('document', doc); put('location', { search: '?auto=1' }); put('localStorage', { getItem: k => { disk.push(k); return null; }, setItem: k => disk.push(k) }); put('performance', { now: () => wall }); put('createImageBitmap', async () => ({}));
+  put('window', globalThis); put('document', doc); put('location', { search }); put('localStorage', { getItem: k => { disk.push(k); return null; }, setItem: k => disk.push(k) }); put('performance', { now: () => wall }); put('createImageBitmap', async () => ({}));
   let ended = false; put('requestAnimationFrame', fn => { if (!ended) setImmediate(() => { wall += 1; if (hide && frames > 1500) doc.hidden = true; fn(wall); }); return 1; }); put('cancelAnimationFrame', () => {});
   put('fetch', async (url, o) => { asked.push([url, o]); return url.startsWith('/api/') ? new Response(login ? '{"ok":true}' : '{}', { status: login ? 202 : 401 }) : new Response('{"scope":{}}'); });
   try {
-    await import(`../ops/ro-stack/dashboard/phone-lab.mjs?turn=${++turn}`); const lab = globalThis.phoneLab; while (!lab.done && !lab.error) await new Promise(ok => setTimeout(ok, 5)); await new Promise(ok => setTimeout(ok, 5));
-    return { lab, asked, events, fed, disk, flights, say: el('say'), sent: el('sent').textContent, rows: el('rows').kids.map(r => r.kids.map(c => c.textContent)), result: el('result'), go: el('go') };
+    await import(`../ops/ro-stack/dashboard/phone-lab.mjs?turn=${++turn}${cut ? '&cut' : ''}`); const lab = globalThis.phoneLab; while (!lab.done && !lab.error) await new Promise(ok => setTimeout(ok, 5)); await new Promise(ok => setTimeout(ok, 5));
+    return { lab, asked, events, switched, fed, disk, flights, say: el('say'), sent: el('sent').textContent, rows: el('rows').kids.map(r => r.kids.map(c => c.textContent)), result: el('result'), go: el('go') };
   } finally {
     ended = true; await new Promise(ok => setTimeout(ok, 10)); for (const [k, d] of Object.entries(saved)) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; put('performance', real.performance); Date.now = real.Date; Math.random = real.random; for (const k of ['json', 'blob', 'arrayBuffer']) Object.defineProperty(Response.prototype, k, real.body[k]); delete globalThis.fakeStage;
   }
 }
 test('?auto=1 measures three scenes by itself: whole frame and main program, without a login the line is there to copy', { timeout: 120000 }, async () => {
   const r = await run(); assert.equal(r.lab.error, null); assert.deepEqual(r.rows, [['世界樹夜雨抬頭', '8.0', '2.0'], ['普隆德拉野外 30 隻怪', '8.0', '2.0'], ['沉浸運鏡（晴天）', '8.0', '2.0']]); assert.match(r.say.textContent, /^順：/);
-  assert.equal(r.lab.done.line, 'L|01234567|1170x2097|1|rain:8/2|mobs:8/2|fly:8/2'); assert.equal(r.lab.done.sent, false); assert.match(r.sent, /複製結果/); assert.equal(r.result.hidden, false); assert.equal(r.go.disabled, false);
+  assert.equal(r.lab.done.line, 'L2|01234567|1170x2097|1|rain:8/2|mobs:8/2|fly:8/2'); assert.deepEqual(r.switched, [], '平常不碰新舊開關'); assert.equal(r.lab.done.sent, false); assert.match(r.sent, /複製結果/); assert.equal(r.result.hidden, false); assert.equal(r.go.disabled, false);
   assert.deepEqual(r.fed, ['g8l_hub', 'prt_fild08', 'g8l_hub'], '夜雨頭尾都量'); assert.equal(Math.max(...r.events.filter(e => e.e === 'in').map(e => e.id)) - 1900000000 + 1, 30);
   const blows = r.events.filter(e => e.e === 'act'); assert.ok(blows.length > 200, `每 9 格打 3 下 ${blows.length}`); assert.ok(blows.every(e => e.s === 10 && Number.isInteger(e.t) && e.t >= 1900000000 && e.t < 1900000030));
   assert.deepEqual(r.disk, [], '同一個網址的遊戲設定與當機日記不碰'); assert.deepEqual(r.asked.map(a => a[0]), ['/ro/client/rbl/scope.json', '/api/web-experience/telemetry']);
+});
+test('every frame of a burst is handed to the graphics chip (gl.flush): without it the page reads high', { timeout: 120000 }, async () => { const r = await run({ cut: true }); assert.equal(r.lab.error, null); assert.deepEqual(r.rows[0], ['世界樹夜雨抬頭', '11.0', '2.0'], '拿掉 flush：6 毫秒的顯示晶片讀成 9，上面那條就會紅'); });
+test('?ab=light: one night scene with fire bolts, old new new old old new, two rows; an unknown name is the ordinary page', { timeout: 240000 }, async () => {
+  const r = await run({ search: '?auto=1&ab=light' }); assert.equal(r.lab.error, null); assert.deepEqual(r.switched, [false, true, true, false, false, true]); assert.deepEqual(r.rows, [['技能光（怪旁邊連放火箭術）：舊', '8.0', '2.0'], ['技能光（怪旁邊連放火箭術）：新', '6.0', '3.0']]); assert.equal(r.lab.done.line, 'L2|01234567|1170x2097|1|light-old:8/2|light-new:6/3'); assert.match(r.say.textContent, /換成新的，每格省 2 毫秒（8 → 6），其中主程式多 1 毫秒/);
+  assert.deepEqual(r.fed, ['prt_fild08']); const bolts = r.events.filter(e => e.e === 'skl'); assert.ok(bolts.length >= 6 * 5 && bolts.every(e => e.sk === 19 && e.s === 10 && e.t === 1900000000), `火箭術 ${bolts.length}`); assert.equal(r.events.filter(e => e.e === 'act').length, 0); assert.equal(Math.max(...r.events.filter(e => e.e === 'in').map(e => e.id)), 1900000000, '一隻怪');
+  const odd = await run({ search: '?auto=1&ab=toString' }); assert.equal(odd.rows.length, 3);
 });
 test('a phone already logged in: the same line goes to the existing inbox once, nothing else about the player', { timeout: 120000 }, async () => {
   const r = await run({ login: true }), [, [url, o]] = r.asked, body = JSON.parse(o.body); assert.equal(url, '/api/web-experience/telemetry'); assert.equal(r.lab.done.sent, true); assert.match(r.sent, /已經自動送出/); assert.equal(r.asked.length, 2);

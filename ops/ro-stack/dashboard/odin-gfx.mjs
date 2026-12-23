@@ -230,7 +230,8 @@ export function trackGlState(gl, full = false) {
     readFb: gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) ?? null, unit: gl.getParameter(gl.ACTIVE_TEXTURE) ?? gl.TEXTURE0, tex2d: new Map(), sampler0: gl.getParameter(gl.SAMPLER_BINDING) ?? null, vao: gl.getParameter(gl.VERTEX_ARRAY_BINDING) ?? null,
     on: Object.fromEntries(TRACKED_CAPS.map(k => [gl[k], Boolean(low.isEnabled ? low.isEnabled(gl[k]) : gl.isEnabled?.(gl[k]))])), mask: [...(gl.getParameter(gl.COLOR_WRITEMASK) ?? [true, true, true, true])], clear: [...(gl.getParameter(gl.COLOR_CLEAR_VALUE) ?? [0, 0, 0, 0])], scissor: [...(gl.getParameter(gl.SCISSOR_BOX) ?? [0, 0, 0, 0])] });
   // 換了新的 WebGL 環境（odin-rbl-context.mjs）：記的都是舊環境的狀態，照新環境重查一次（installGfx 的 contextRestored）
-  const low = {}, s = {}, reread = () => { Object.assign(s, read()); s.tex2d.set(s.unit, gl.getParameter(gl.TEXTURE_BINDING_2D) ?? null); };
+  const low = {}, s = {}, attr = []; let sent = null; // attr：頂點欄位開著沒（平常那一份；沒有的＝不知道，照送）；sent：深度遮罩已經送出去的值
+  const reread = () => { Object.assign(s, read()); s.tex2d.set(s.unit, gl.getParameter(gl.TEXTURE_BINDING_2D) ?? null); sent = s.depthMask; attr.length = 0; };
   reread();
   Object.defineProperty(s, 'reread', { value: reread }); // 不可列舉：測試比對 s 的欄位不受影響
   tracked.set(gl, s);
@@ -246,7 +247,20 @@ export function trackGlState(gl, full = false) {
   gl.viewport = (x, y, w, h) => { const v = s.viewport; v[0] = x; v[1] = y; v[2] = w; v[3] = h; low.viewport(x, y, w, h); };
   gl.blendFunc = (a, b) => { const v = s.blend; if (v[0] === a && v[1] === b && v[2] === a && v[3] === b) return; v[0] = v[2] = a; v[1] = v[3] = b; low.blendFunc(a, b); }; // 一樣就不送：30 隻怪時每格 44 個都是重送（g211-fps-main）
   gl.blendFuncSeparate = (a, b, c, d) => { const v = s.blend; v[0] = a; v[1] = b; v[2] = c; v[3] = d; low.blendFuncSeparate(a, b, c, d); };
-  gl.depthMask = m => { s.depthMask = m; low.depthMask(m); };
+  // 還沒要畫、或值沒變就不送（FPS-10，12/24：指令是主程式的錢，30 隻怪時每格 3,250 個裡這三種占 1,140 個）。畫的那一刻顯示卡的狀態和以前一樣，所以畫面不變：
+  //   深度遮罩：原廠每個特效都「關、畫、開」（SpriteRenderer.js runWithDepth），真的在畫的時候其實一直關著 → 先記著（s.depthMask 照舊是程式要的值），要畫、要清深度才送。混色與深度測試不能照做：原廠只在開機設一次，沒送出去殼就沒記到，換新環境後會不見
+  //   頂點欄位：原廠每個特效都重開自己那兩欄（Cylinder.js） → 開著的不再開。綁著 VAO 時它自己帶一份，照送
+  //   貼圖：同一個檔的特效共用一張（odin-rbl-textures.mjs），一個接一個綁同一張 → 綁著的不再綁
+  gl.depthMask = m => { s.depthMask = m; }; const flush = () => { if (sent !== s.depthMask) low.depthMask(sent = s.depthMask); };
+  wrapGl('drawArrays', (mode, first, n) => { flush(); low.drawArrays(mode, first, n); }); wrapGl('drawElements', (mode, n, type, at) => { flush(); low.drawElements(mode, n, type, at); });
+  wrapGl('drawArraysInstanced', (mode, first, n, k) => { flush(); low.drawArraysInstanced(mode, first, n, k); }); wrapGl('drawElementsInstanced', (mode, n, type, at, k) => { flush(); low.drawElementsInstanced(mode, n, type, at, k); });
+  wrapGl('clear', bits => { if (bits & gl.DEPTH_BUFFER_BIT) flush(); low.clear(bits); }); wrapGl('clearBufferfv', (what, i, v) => { if (what === gl.DEPTH) flush(); low.clearBufferfv(what, i, v); }); wrapGl('clearBufferfi', (what, i, depth, stencil) => { flush(); low.clearBufferfi(what, i, depth, stencil); });
+  wrapGl('enableVertexAttribArray', i => { if (!s.vao) { if (attr[i] === true) return; attr[i] = true; } low.enableVertexAttribArray(i); });
+  wrapGl('disableVertexAttribArray', i => { if (!s.vao) { if (attr[i] === false) return; attr[i] = false; } low.disableVertexAttribArray(i); });
+  wrapGl('bindVertexArray', v => { s.vao = v; low.bindVertexArray(v); }); wrapGl('deleteVertexArray', v => { if (v && s.vao === v) s.vao = null; low.deleteVertexArray(v); });
+  wrapGl('activeTexture', u => { if (s.unit === u) return; s.unit = u; low.activeTexture(u); });
+  wrapGl('bindTexture', (t, tex = null) => { if (t === gl.TEXTURE_2D) { if (s.tex2d.get(s.unit) === tex) return; s.tex2d.set(s.unit, tex); } low.bindTexture(t, tex); });
+  wrapGl('deleteTexture', t => { if (t) for (const [u, x] of s.tex2d) if (x === t) s.tex2d.delete(u); low.deleteTexture(t); }); // 刪掉的記成不知道（下一次照送、分格會去問）：綁一張已經刪掉的，顯示卡會拒絕、綁著的不變，記成 null 就對不上了
   // 開關也一直記、問的時候直接答：iPhone 的 Safari 每問一次 isEnabled 都要停下來等顯示卡程序回話（WebKit RemoteGraphicsContextGLProxy::isEnabled＝sendSync；g211-stress：標準畫質怪群每格 67 次）
   wrapGl('enable', c => { if (c in s.on) s.on[c] = true; low.enable(c); });
   wrapGl('disable', c => { if (c in s.on) s.on[c] = false; low.disable(c); });
@@ -255,18 +269,13 @@ export function trackGlState(gl, full = false) {
   let depth = null; wrapGl('framebufferRenderbuffer', (t, at, kind, b) => { depth = null; low.framebufferRenderbuffer(t, at, kind, b); }); wrapGl('framebufferTexture2D', (t, at, kind, tex, level) => { if (at !== gl.COLOR_ATTACHMENT0) depth = null; low.framebufferTexture2D(t, at, kind, tex, level); }); wrapGl('renderbufferStorage', (t, format, w, h) => { depth = null; low.renderbufferStorage(t, format, w, h); });
   wrapGl('getFramebufferAttachmentParameter', (t, at, what) => { if (t !== gl.FRAMEBUFFER || at !== gl.DEPTH_ATTACHMENT || what !== gl.FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE) return low.getFramebufferAttachmentParameter(t, at, what); if (!depth || depth.fb !== s.fb) depth = { fb: s.fb, bits: low.getFramebufferAttachmentParameter(t, at, what) }; return depth.bits; });
   let extended = false; // 新加的（iphone-hang）：分格要還原的（full，第一次進沉浸時才裝：平常不多付每次呼叫的記錄）；裝的時候照 GL 重查一次。沒有這個方法的 context（測試替身）就不包
-  Object.defineProperty(s, 'extend', { value: () => { if (extended) return; extended = true; reread(); extend(); } });
+  Object.defineProperty(s, 'extend', { value: () => { if (extended) return; extended = true; flush(); reread(); extend(); } });
   const extend = () => {
-    wrapGl('activeTexture', u => { s.unit = u; low.activeTexture(u); });
-    wrapGl('bindTexture', (t, tex) => { if (t === gl.TEXTURE_2D) s.tex2d.set(s.unit, tex); low.bindTexture(t, tex); });
     wrapGl('bindSampler', (u, smp) => { if (u === 0) s.sampler0 = smp; low.bindSampler(u, smp); });
-    wrapGl('bindVertexArray', v => { s.vao = v; low.bindVertexArray(v); });
     wrapGl('colorMask', (r, g, b, a) => { const v = s.mask; v[0] = r; v[1] = g; v[2] = b; v[3] = a; low.colorMask(r, g, b, a); });
     wrapGl('clearColor', (r, g, b, a) => { const v = s.clear; v[0] = r; v[1] = g; v[2] = b; v[3] = a; low.clearColor(r, g, b, a); });
     wrapGl('scissor', (x, y, w, h) => { const v = s.scissor; v[0] = x; v[1] = y; v[2] = w; v[3] = h; low.scissor(x, y, w, h); });
-    wrapGl('deleteTexture', t => { if (t) for (const [u, x] of s.tex2d) if (x === t) s.tex2d.set(u, null); low.deleteTexture(t); });
     wrapGl('deleteFramebuffer', fb => { if (fb && s.fb === fb) s.fb = null; if (fb && s.readFb === fb) s.readFb = null; low.deleteFramebuffer(fb); });
-    wrapGl('deleteVertexArray', v => { if (v && s.vao === v) s.vao = null; low.deleteVertexArray(v); });
   };
   if (full) s.extend();
   return s;
@@ -665,7 +674,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   const fxOuter = EffectManager.render;
   EffectManager.render = function (...args) { const r = fxOuter.apply(this, args); if (!args[5]) { actor.tick(args[4]); drawRain(args[4]); drawParticles(); } return r; }; // args[4]＝tick、args[5]＝beforeEntities（EffectManager.js:484）
   return {
-    actor: actor.on, level: () => level, lamps: () => lightsNow.slice(lampFrom), layered: () => post.layered(), baking: () => baking > 0, prefetchBake,
+    actor: actor.on, light: post.mode, level: () => level, lamps: () => lightsNow.slice(lampFrom), layered: () => post.layered(), baking: () => baking > 0, prefetchBake,
     // F-1（odin-actor-shadow.mjs）：這一刻照在角色身上的光；uniforms(p)＝和地面同一組光照值（太陽、天空、烘焙、雲、點光源）
     shadowLight: { take(on) { shadowTaken = on; }, get on() { return state.newShadow; }, get sun() { return sunL ?? light; }, get lamps() { return lightsNow; }, get env() { return state.sky ? env : null; },
       uniforms(p) { lightUniforms(p, due(p)); bindLight(); pointUniforms(p); } },

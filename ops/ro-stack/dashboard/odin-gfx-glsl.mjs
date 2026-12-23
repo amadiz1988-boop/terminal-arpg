@@ -319,9 +319,15 @@ export const SHADOW_FS = [
 
 // 技能光（C）：特效那一層的自發光（特效畫完減畫之前，1/4 解析），擴散成兩種範圍的光場：寬的照亮地面與角色、窄的當泛光。
 export const QUAD_VS = ['#version 300 es', 'in vec2 aPosition; out vec2 vUv;', 'void main() { vUv = aPosition * 0.5 + 0.5; gl_Position = vec4(aPosition, 0.0, 1.0); }'].join(NL);
-// 技能光的亮度（FPS-10，odin-gfx-light.mjs redraw 那三塊小圖）：「加上去之後」減「原來」，和以前場景中途拍前後兩張相減是同一個公式。uScene＝畫完的場景。
-// 原來的場景＝（畫完的 − 特效加的）÷ 透過來多少。亮到頂的、幾乎全擋住的那一點反推不出來，用旁邊的代替（越近算越重；地面在特效底下是連續的）。
 export const EMIT_FS = [
+  '#version 300 es',
+  'precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uBefore, uAfter;',
+  'void main() { vec3 e = max(texture(uAfter, vUv).rgb - texture(uBefore, vUv).rgb, 0.0);',
+  '  o = vec4(e * smoothstep(0.03, 0.12, max(e.r, max(e.g, e.b))), 1.0); }',
+].join(NL);
+// 新算法的亮度（FPS-10，odin-gfx-light.mjs redraw 那三塊小圖）：「加上去之後」減「原來」，和以前場景中途拍前後兩張相減是同一個公式。uScene＝畫完的場景。
+// 原來的場景＝（畫完的 − 特效加的）÷ 透過來多少。亮到頂的、幾乎全擋住的那一點反推不出來，用旁邊的代替（越近算越重；地面在特效底下是連續的）。
+export const EMIT_LATE_FS = [
   '#version 300 es',
   'precision highp float; out vec4 o; uniform sampler2D uLight, uScene;',
   'void main() { ivec2 size = textureSize(uLight, 0) / ivec2(3, 1), p = ivec2(gl_FragCoord.xy); vec4 e = texelFetch(uLight, p, 0);',

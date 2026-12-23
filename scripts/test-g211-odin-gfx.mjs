@@ -204,15 +204,17 @@ void test('odin-gfx install: C 只在有新特效 4 秒內啟用；換圖 clean 
   assert.equal(r.mods().length, 1, 're-registered after the map change');
   r.EffectManager.add({});
   assert.equal(r.mods()[0].isActive(), true);
-  const fx = (beforeEntities, n) => { const seen = []; for (let i = 0; i < n; i++) { const on = r.mods()[0].isActive(); r.EffectManager.render(r.gl, null, null, null, 0, beforeEntities); if (on) r.mods()[0].render(r.gl, {}, null); seen.push(r.gfx.diagnostics().light.fresh); } return seen; }; // 場景畫完才更新光場（FPS-10）
+  const fx = (beforeEntities, n) => { const seen = []; for (let i = 0; i < n; i++) { r.mods()[0].isActive(); r.EffectManager.render(r.gl, null, null, null, 0, beforeEntities); seen.push(r.gfx.diagnostics().light.fresh); } return seen; };
   fx(true, 4);
-  assert.equal(r.gfx.diagnostics().light.targets, false, '角色腳下那層（MapRenderer.js:390）不算');
+  assert.equal(r.gfx.diagnostics().light.targets, false, '角色腳下那層（MapRenderer.js:390）不快照');
   assert.deepEqual(fx(false, 4).filter(Boolean).length, 2, '隔幀更新光場');
   if (r.gfx.diagnostics().light.fresh) fx(false, 1);
   const draws = () => { const n = r.calls.length; r.mods()[0].render(r.gl, {}, null); return r.calls.slice(n).filter(c => c[0] === 'draw').length; };
   assert.equal(draws(), 1, '沒更新的幀：只合成，不重跑模糊');
+  fx(false, 1);
+  assert.equal(r.gfx.diagnostics().light.fresh, true); // 這幀有更新 → 後製會跑模糊（會關 BLEND／DEPTH_TEST）
   r.gl.enable('BLEND'); r.gl.enable('DEPTH_TEST');
-  assert.deepEqual(fx(false, 1), [true]); // 這幀有更新 → 後製會重畫特效、跑模糊（會關 BLEND／DEPTH_TEST）
+  r.mods()[0].render(r.gl, {}, null);
   assert.ok(r.on.has('BLEND') && r.on.has('DEPTH_TEST'), 'Legacy state restored (otherwise water draws over the ground next frame)');
   r.gl.disable('BLEND');
   r.mods()[0].render(r.gl, {}, null);
@@ -235,14 +237,14 @@ void test('odin-gfx install: 每幀 0 次 gl.getParameter（Chrome 要和 GPU �
   assert.equal(r.calls.slice(n).filter(c => c[0] === 'getParameter').length, 0);
   assert.equal(r.gfx.diagnostics().light.targets, true, 'the light pass did run');
   const seen = [], base = { FRAMEBUFFER: 1, READ_FRAMEBUFFER: 2, DRAW_FRAMEBUFFER: 3, ARRAY_BUFFER: 4, ELEMENT_ARRAY_BUFFER: 5, getParameter: () => null };
-  for (const k of ['bindFramebuffer', 'useProgram', 'bindBuffer', 'viewport', 'blendFunc', 'blendFuncSeparate', 'depthMask']) base[k] = (...a) => seen.push([k, ...a]);
+  for (const k of ['bindFramebuffer', 'useProgram', 'bindBuffer', 'viewport', 'blendFunc', 'blendFuncSeparate', 'depthMask', 'drawArrays']) base[k] = (...a) => seen.push([k, ...a]);
   const st = trackGlState(base);
   base.bindFramebuffer(1, 'A'); base.bindFramebuffer(2, 'R'); base.useProgram('P'); base.bindBuffer(5, 'E'); base.bindBuffer(4, 'B');
   base.viewport(1, 2, 3, 4); base.blendFunc('s', 'd'); base.depthMask(false);
   assert.deepEqual([st.fb, st.program, st.buffer, st.viewport, st.blend, st.depthMask], ['A', 'P', 'B', [1, 2, 3, 4], ['s', 'd', 's', 'd'], false]);
   base.blendFuncSeparate('a', 'b', 'c', 'e'); base.bindFramebuffer(3, 'D');
   assert.deepEqual([st.blend, st.fb], [['a', 'b', 'c', 'e'], 'D']);
-  assert.equal(seen.length, 10, 'every call still reaches GL');
+  assert.equal(seen.length, 9, 'every call still reaches GL; the depth mask waits until something is drawn'); base.drawArrays(4, 0, 3); assert.deepEqual(seen.slice(9), [['depthMask', false], ['drawArrays', 4, 0, 3]]);
 });
 
 // iphone-hang（接 #911 的轉發殼 odin-rbl-context.mjs）：trackGlState 往下呼叫的那一層向殼登記（GL_LOW），殼在 boot 結束換成原生、換新環境換回殼；
@@ -252,13 +254,13 @@ void test('trackGlState (iphone-hang): the layer under each wrap is handed to th
   let bound = 'T0';
   const gl = { FRAMEBUFFER: 1, READ_FRAMEBUFFER: 2, DRAW_FRAMEBUFFER: 3, ARRAY_BUFFER: 4, TEXTURE_2D: 9, TEXTURE0: 10, TEXTURE_BINDING_2D: 11, ACTIVE_TEXTURE: 12,
     getParameter: k => (k === 11 ? bound : k === 12 ? 10 : null) };
-  for (const k of ['bindFramebuffer', 'useProgram', 'bindBuffer', 'viewport', 'blendFunc', 'blendFuncSeparate', 'depthMask', 'bindTexture', 'enable']) gl[k] = (...a) => via.push(['shell', k, ...a]);
+  for (const k of ['bindFramebuffer', 'useProgram', 'bindBuffer', 'viewport', 'blendFunc', 'blendFuncSeparate', 'depthMask', 'bindTexture', 'enable', 'scissor']) gl[k] = (...a) => via.push(['shell', k, ...a]);
   const shellFns = { ...gl };
   gl[GL_LOW] = (name, fn, set) => { if (fn === shellFns[name]) setters.set(name, set); };
   const st = trackGlState(gl);
-  assert.equal(gl.bindTexture, shellFns.bindTexture, 'what only the panes need is not wrapped until they ask (full)');
+  assert.equal(gl.scissor, shellFns.scissor, 'what only the panes need is not wrapped until they ask (full)');
   assert.equal(trackGlState(gl, true), st);
-  assert.deepEqual([...setters.keys()].sort(), ['bindBuffer', 'bindFramebuffer', 'bindTexture', 'blendFunc', 'blendFuncSeparate', 'depthMask', 'enable', 'useProgram', 'viewport']);
+  assert.deepEqual([...setters.keys()].sort(), ['bindBuffer', 'bindFramebuffer', 'bindTexture', 'blendFunc', 'blendFuncSeparate', 'depthMask', 'enable', 'scissor', 'useProgram', 'viewport']);
   gl.bindTexture(9, 'A');
   for (const [k, set] of setters) set((...a) => via.push(['native', k, ...a])); // boot 結束
   gl.bindTexture(9, 'B'); gl.useProgram('P');
@@ -732,6 +734,25 @@ void test('odin-gfx 雨 R2: 雨在角色之後那層畫、每幀一次 draw call
   const low = rig({ performanceMode: true, io: { hero: () => ({ position: [10, 10, 0] }) } }); low.Ground.init(low.gl, {});
   low.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); low.gfx.forceWeather('storm'); low.advance(1500); low.frame(); low.EffectManager.render(low.gl, null, null, null, 0, false);
   assert.equal(low.gfx.diagnostics().rain.drawn, rainDrops(3, 1.6 * sw), 'performance mode: L3 (storm 1.6 × swell)');
+});
+
+void test('odin-gfx 雨 R2 順修: 技能光只把疊加混色當光——煙（一般混色）同一筆也畫進「之前」快照（前後相減消掉），疊加的照算；畫完把 drawArrays 還原', () => {
+  const fx = { blend: true, dst: 'ONE_MINUS_SRC_ALPHA' };
+  const EffectManager = effectLayer(); class Fx { render(g) { if (fx.offscreen) g.bindFramebuffer(g.FRAMEBUFFER, { offscreen: true }); if (fx.blend) g.enable(g.BLEND); else g.disable(g.BLEND); g.blendFunc(g.SRC_ALPHA, fx.dst); g.drawArrays(g.TRIANGLES, 0, 6); } }
+  const r = rig({ io: { EffectManager } }); r.gfx.forceWeather('clear'); r.frame(); r.frame();
+  const drawArrays = r.gl.drawArrays;
+  const run = () => { r.mods()[0].isActive(); const n = r.calls.length; EffectManager.render(r.gl, null, null, null, 0, false); return { draws: r.calls.slice(n).filter(c => c[0] === 'draw').length, fresh: r.gfx.diagnostics().light.fresh }; };
+  EffectManager.add(new Fx());
+  let x = run(); if (!x.fresh) x = run();
+  assert.equal(x.draws, 1 + 1 + 1, 'smoke: drawn + drawn again into the before snapshot + the emit pass');
+  fx.dst = 'ONE'; x = run(); if (!x.fresh) x = run();
+  assert.equal(x.draws, 1 + 1, 'additive glow: drawn once + the emit pass (it is light)');
+  fx.blend = false; x = run(); if (!x.fresh) x = run();
+  assert.equal(x.draws, 3, 'opaque draw (blend off) is not light either');
+  assert.equal(r.gl.drawArrays, drawArrays, 'drawArrays restored after the effect layer');
+  x = run(); assert.equal(x.fresh, false); assert.equal(x.draws, 1, 'frames without a snapshot: untouched');
+  fx.offscreen = true; x = run(); if (!x.fresh) x = run(); assert.equal(x.draws, 1 + 1, 'an effect drawing into its own offscreen target is left alone'); fx.offscreen = false;
+  r.advance(GFX.holdMs + 1); fx.dst = 'ONE_MINUS_SRC_ALPHA'; fx.blend = true; x = run(); x = run(); assert.equal(x.draws, 1, 'light pass off: untouched');
 });
 
 void test('odin-gfx 雨 R2: 換圖時 Models.init 的頂點拿去建「頭上最高面」（屋頂、樹冠）；雨聲照玩家音效開關、原廠雨在跑時我們的雨聲關掉（不疊兩套）', () => {

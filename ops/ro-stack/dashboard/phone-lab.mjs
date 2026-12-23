@@ -2,7 +2,7 @@
 // 只在量完送一筆結果到手機一鍵實測同一個收件入口（要登入才收；沒登入就請使用者複製那一行）。?auto=1 自動開始。
 // 場景的擺法（天氣、時刻、抬頭、30 隻怪、出手節奏、釘住鏡頭）照 odin-fxprobe.mjs，那邊量出來的手機數字才能拿來對。
 // 每格的遊戲時間固定走 1/60 秒、亂數固定：手機快慢不影響每格要做的事，同一版量兩次才會一樣。
-import { SCENES, encode, isHot, judge, sentence } from './phone-lab-result.mjs';
+import { NAMES, encode, isHot, judge, sentence } from './phone-lab-result.mjs';
 import { deviceOf } from './odin-hunt-diary.mjs';
 
 const VIEW = [390, 699, 3]; // 使用者 iPhone 全螢幕實測時的畫布 1170×2097；寫死，網址列收不收都一樣大
@@ -10,6 +10,8 @@ const HUB = 'g8l_hub', FIELD = 'prt_fild08', AT = { [HUB]: [200, 170], [FIELD]: 
 const SETUP = { rain: { map: HUB, weather: 'rain', hour: 21.5, look: true }, mobs: { map: FIELD, weather: 'clear', hour: 15, herd: 30 }, fly: { map: FIELD, weather: 'clear', hour: 11, herd: 8, fly: true } };
 // 夜雨頭兩輪、尾兩輪，另外兩個交替：手機中途變慢看得出來
 const ORDER = ['rain', 'rain', 'mobs', 'fly', 'fly', 'mobs', 'mobs', 'fly', 'fly', 'mobs', 'rain', 'rain'];
+// ?ab=名字：一項改動新舊交替量，順序舊新新舊舊新（手機慢慢變熱時兩邊都分到）。要比別的就加一列：用哪個場景、怎麼換（true＝新的）；中文名字寫在 phone-lab-result.mjs AB
+const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: 21.5, herd: 1, cast: true }, use: fresh => { P.parts().gfx.light.late = fresh; } } }, AB_ORDER = [false, true, true, false, false, true];
 const PARTS = 4, CHUNK = 15, /* 60 格＝運鏡走一趟 */ SELF = 10, HERD = 1900000000, F = 1000 / 60;
 const $ = id => document.getElementById(id), now = performance.now.bind(performance), raf = requestAnimationFrame.bind(window), clock = Date.now.bind(Date), beat = () => new Promise(ok => raf(ok));
 
@@ -23,7 +25,7 @@ Object.defineProperty(window, 'localStorage', { value: { getItem: k => memory.ge
 let pending = 0; // 還在下載或解圖的有幾個：天空照片舞台不報，只能自己數
 const track = (on, name) => { const f = on[name]; on[name] = function (...a) { pending++; return Promise.resolve(f.apply(this, a)).finally(() => { pending--; }); }; };
 track(window, 'fetch'); track(window, 'createImageBitmap'); for (const k of ['blob', 'arrayBuffer', 'json']) track(Response.prototype, k);
-function step() { t += F; const list = queue; queue = []; for (const [, fn] of list) fn(t); if (swinging) hits(swing++); }
+function step() { t += F; const list = queue; queue = []; for (const [, fn] of list) fn(t); if (swinging) swinging(swing++); }
 let every = 1; const steps = async n => { for (let i = 0; i < n; i++) { if (i % every === 0) await beat(); step(); } }; // every：推估表擺場景時一次走好幾格，省時間
 void (async () => { for (;;) { await beat(); if (!held) step(); } })(); // 載圖時照常一格一格走
 
@@ -50,6 +52,7 @@ function herdTo(n) {
   for (; herd < n; herd++) { const r = 2.5 + (herd % 5) * 1.1, q = herd * 2.399; P.local({ e: 'in', id: HERD + herd, kd: 'mob', cls: [1002, 1063, 1113, 1031, 1049][herd % 5], x: Math.round(x + r * Math.cos(q)), y: Math.round(y + r * Math.sin(q)), dir: herd % 8, st: 0, spd: 200, opt: 0, lv: 10, hp: 50, mhp: 50, nm: '' }); }
 }
 const hits = i => { if (i % 9 === 0) for (let k = 0; k < 3; k++) P.local({ e: 'act', s: SELF, t: HERD + (i / 3 + k) % herd, ty: 0, at: Date.now(), amo: 400, dmo: 300, dmg: 317 + (i * 37 + k * 211) % 1900, div: 1, dmg2: 0 }); };
+const bolts = i => { if (i % 30 === 0) P.local({ e: 'skl', s: SELF, t: HERD, sk: 19, lv: 10, at: Date.now(), amo: 300, dmo: 200, dmg: 3000, div: 3, ty: 8 }); }; // 半秒一次火箭術：前一次的光還沒演完，所以每格都有技能光
 function hold(on) { // 鏡頭釘在這一刻：原廠每格更新完，換回來
   const C = P.parts().camera; C.update = update; if (!on) return;
   const still = ['modelView', 'projection', 'normalMat', 'focus'].map(k => [C[k], [...C[k]]]);
@@ -70,14 +73,15 @@ async function setup(s) { // 擺好一個場景。同一串亂數、同一個出
   stage.cameraReset(); gfx.forceTime(ms); gfx.forceWeather(s.weather); glass.force({ ms, weather: s.weather, wet: s.weather === 'rain' ? 1 : 0 }); herdTo(s.herd ?? 0); await steps(36); // 半秒內再按一次鏡頭，原廠會回正
   if (s.look) { stage.cameraLook(w / 2, h * 0.8); for (let i = 1; i <= 20; i++) { await steps(1); stage.cameraLook(w / 2, h * (0.8 - 0.27 * i / 20)); } stage.cameraLook(null); }
   if (s.fly && !flown) { flown = true; stage.immersive(true); await steps(120); await settle(); stage.cameraReset(); } // 第一次進場先走一遍，天空照片才不會量到一半才載
-  await steps(60); await settle(); if (!s.fly) hold(true); seed = 7; swing = 0; swinging = Boolean(s.herd) && !s.calm; if (s.fly) { stage.immersive(true); flight(); } await steps(60);
+  await steps(60); await settle(); if (!s.fly) hold(true); s.use?.(); seed = 7; swing = 0; swinging = s.cast ? bolts : s.herd && !s.calm ? hits : false; if (s.fly) { stage.immersive(true); flight(); } await steps(60);
 }
 const here = async () => { await beat(); if (document.hidden) throw Error('中途切走了，請再按一次'); };
 const parts = async one => { const out = []; for (let i = 0; i < PARTS; i++) out.push(await one()); return out; };
 const live = () => parts(async () => { let sum = 0; for (let k = 0; k < CHUNK; k++) { await here(); const a = now(); step(); sum += now() - a; } return sum / CHUNK; }); // 照螢幕節奏跑：主程式每格忙多久
+// 每畫完一格就送出（flush，不等它畫完）：平常是交給螢幕那一刻送的；不送的話 iPhone 要攢 16 趟才自己送一次，顯示晶片在旁邊空等，連畫會量高（g211-fps-layers-d0，12/24）。一格的中間不能送：會把畫到一半的那一趟切斷
 const burst = () => { // 不等螢幕、一口氣畫 CHUNK 格再讀回 1 點（逼顯示晶片真的畫完）：整格多久，不受 60 格上限
   const { gl } = P.parts(), px = new Uint8Array(4), done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-  return parts(async () => { await here(); done(); const a = now(); for (let k = 0; k < CHUNK; k++) step(); done(); return (now() - a) / CHUNK; });
+  return parts(async () => { await here(); done(); const a = now(); for (let k = 0; k < CHUNK; k++) { step(); gl.flush(); } done(); return (now() - a) / CHUNK; });
 };
 
 const say = (text, state = '') => { $('say').textContent = text; $('say').className = state; };
@@ -85,8 +89,9 @@ function fail(error) { say(`沒量成：${String(error?.message ?? error).slice(
 // 收件入口要登入；同一支手機登入過遊戲、而且遊戲沒開著才收得到。不重送
 const send = async fx => { try { const r = await fetch('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ events: [{ actionId: 'immersive_hunt_diag', timestamp: clock(), unclean: false, rows: [{ kind: 'fxprobe', t: clock(), fx }], dev: deviceOf() }] }) }); return r.ok && (await r.json()).ok === true; } catch { return false; } };
 async function measure() {
-  const takes = {}; let last = null;
-  for (const [i, id] of ORDER.entries()) { say(`量測中 ${i + 1}／${ORDER.length}：${SCENES[id]}，手先不要碰`); if (id !== last || SETUP[id].fly) await setup(SETUP[id]); last = id; const main = await live(); (takes[id] ??= []).push({ main, ms: await burst() }); }
+  const takes = {}, name = new URLSearchParams(location.search).get('ab'), pair = Object.hasOwn(AB, name ?? '') ? AB[name] : null; let last = null;
+  const plan = pair ? AB_ORDER.map(fresh => [`${name}-${fresh ? 'new' : 'old'}`, { ...pair.scene, use: () => pair.use(fresh) }]) : ORDER.map(id => [id, SETUP[id]]);
+  for (const [i, [id, scene]] of plan.entries()) { say(`量測中 ${i + 1}／${plan.length}：${NAMES[id]}，手先不要碰`); if (pair || id !== last || scene.fly) await setup(scene); last = id; const main = await live(); (takes[id] ??= []).push({ main, ms: await burst() }); }
   held = false; return takes;
 }
 async function start() {
@@ -95,7 +100,7 @@ async function start() {
     if (!stage) { say('載入中，約 10～30 秒'); await open(); }
     const version = new URL(import.meta.resolve('./odin-rbl-bundle/odin-rbl-stage.js')).searchParams.get('v')?.slice(0, 8) ?? 'dev', takes = await measure(), { width, height } = stage.canvas;
     const r = { version, px: `${width}x${height}`, ...judge(takes) }, line = encode(r), sent = await send(line);
-    $('rows').replaceChildren(...r.rows.map(x => { const tr = document.createElement('tr'); for (const v of [SCENES[x.id], x.ms.toFixed(1), x.main.toFixed(1)]) tr.append(Object.assign(document.createElement('td'), { textContent: v })); return tr; }));
+    $('rows').replaceChildren(...r.rows.map(x => { const tr = document.createElement('tr'); for (const v of [NAMES[x.id], x.ms.toFixed(1), x.main.toFixed(1)]) tr.append(Object.assign(document.createElement('td'), { textContent: v })); return tr; }));
     say(isHot(r) ? '手機變熱，這次不準。放涼 5 分鐘再量一次' : sentence(r), isHot(r) ? 'done hot' : 'done'); $('line').value = line; $('sent').textContent = sent ? '結果已經自動送出。' : '這次沒辦法自動送出（沒登入遊戲，或遊戲正開著）：請按「複製結果」貼給我們。'; $('result').hidden = false; $('go').textContent = '再量一次'; $('go').disabled = false;
     lab.done = { line, sent, takes };
   } catch (error) { held = false; fail(error); lab.error = String(error?.stack ?? error); } finally { void awake?.release(); }

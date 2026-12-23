@@ -162,7 +162,7 @@ try {
     await run('glass', async () => { step(3); wipe(); step(2); PostProcess.clean(gl); step(3); wipe(); step(70, 100); }); // 7 秒：0.1 秒一步（淡出照經過的時間算；少畫幀，軟體顯示卡上雨天玻璃一幀要十幾毫秒）
     canvas.remove();
   }
-  // 五、光場後製（odin-gfx-light.mjs installLightPass，我們自己的通道）：每輪換圖（PostProcess.clean → 下一幀重新登記）＋畫質關開＋放一個會發光的技能到演完、再放一個留到下一輪換圖：小圖的貼圖、畫布、深度（FPS-10）都要還。
+  // 五、光場後製（odin-gfx-light.mjs installLightPass，我們自己的通道）：每輪換圖（PostProcess.clean → 下一幀重新登記）＋畫質關開＋放一個會發光的技能到演完、再放一個留到下一輪換圖，新舊兩種算法都走一遍：小圖的貼圖、畫布、深度（新的那種才有，FPS-10）都要還。
   // odin-gfx-test-rig 的假 gl／假 Legacy（scripts/lib），存活數記在假 gl 上；keepPrograms 是舞台 boot 裝的同一個
   {
     const { rig } = await import('/scripts/lib/odin-gfx-test-rig.mjs'), { keepPrograms } = await import('/odin-rbl-effect-free.mjs');
@@ -172,7 +172,7 @@ try {
     Object.assign(r.gl, { deleteProgram: p => { if (p) live.prog--; }, createBuffer: () => { live.buf++; return {}; }, deleteBuffer: b => { if (b) live.buf--; } });
     for (const [k, name] of [['tex', 'Texture'], ['fb', 'Framebuffer'], ['rb', 'Renderbuffer']]) Object.assign(r.gl, { ['create' + name]: () => { live[k]++; return {}; }, ['delete' + name]: x => { if (x) live[k]--; } });
     class Glow { render() {} free() {} } // 沒有 blendMode 的特效一律當會發光（odin-gfx-light.mjs glows）
-    const shine = () => { const e = new Glow(), M = r.mods()[0]; r.EffectManager.add(e); for (let i = 0; i < 3; i++) { const on = M.isActive(); r.EffectManager.render(r.gl, null, null, null, 0, false); if (on) M.render(r.gl, {}, null); } if (live.rb !== 1) throw new Error(`光場沒亮：深度 ${live.rb} 塊`); return e; };
+    const shine = () => { const e = new Glow(), M = r.mods()[0]; r.EffectManager.add(e); for (let i = 0; i < 3; i++) { const on = M.isActive(); r.EffectManager.render(r.gl, null, null, null, 0, false); if (on) M.render(r.gl, {}, null); } if (!r.gfx.diagnostics().light.targets || live.rb !== Number(r.gfx.light.late)) throw new Error(`光場沒亮：深度 ${live.rb} 塊`); return e; };
     keepPrograms(r.gl, r.WebGL);
     const clean = r.PostProcess.clean;
     r.PostProcess.clean = function (g) { for (const m of r.mods()) m.clean(g); return clean.apply(this, arguments); }; // 原廠 PostProcess.clean 叫每個模組的 clean（PostProcess.js:195-197）
@@ -180,7 +180,7 @@ try {
     for (let k = 1; k <= ROUNDS; k++) {
       r.PostProcess.clean(r.gl); r.settings.enabled = false; r.frame(); r.settings.enabled = true;
       for (let i = 0; i < 3; i++) r.frame();
-      shine().needCleanUp = true; r.advance(5000); r.mods()[0].isActive(); shine();
+      for (const late of [false, true]) { r.gfx.light.late = late; r.mods()[0].isActive(); shine().needCleanUp = true; r.advance(5000); r.mods()[0].isActive(); } shine();
       rows.rounds.push({ live: { ...live }, site: { 'prog odin-gfx-light.mjs installLightPass': live.prog, 'buf odin-gfx-light.mjs init': live.buf, 'tex odin-gfx-light.mjs ensure': live.tex, 'fb odin-gfx-light.mjs ensure': live.fb, 'rb odin-gfx-light.mjs depthTo': live.rb }, made: {} }); rows.made.push({});
     }
   }
