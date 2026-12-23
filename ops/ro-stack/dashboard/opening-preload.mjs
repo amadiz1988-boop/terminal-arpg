@@ -109,7 +109,7 @@ export async function openingPreloadList({ map = null, lobby = lobbyMedia, servi
 // cached(url): G8L-211 asset-cache: the file is already in the page's own store (asset-sw.js, asked through asset-cache.mjs roAssetCached): skipped, no request and no revalidation (also no HEAD).
 // R1c (使用者 12/06): while the page's remembered eye builds its map (hold), the logo waits for it. web-perf-bisect r2 (使用者 12/09): no time cap on the
 // logo any more; it waits for this list and goes only when nothing has moved for a while (idle-splash.js STALL).
-export function createOpeningPreload({ lanes = lanesFor(pageProtocol()), busy = () => false, cached = url => globalThis.roAssetCached?.(url) ?? false, warm = urls => globalThis.roAssetWarm?.(urls), fetch = globalThis.fetch, list = openingPreloadList, saveData = () => globalThis.navigator?.connection?.saveData === true,
+export function createOpeningPreload({ store = () => globalThis.localStorage, lanes = lanesFor(pageProtocol()), busy = () => false, cached = url => globalThis.roAssetCached?.(url) ?? false, warm = urls => globalThis.roAssetWarm?.(urls), fetch = globalThis.fetch, list = openingPreloadList, saveData = () => globalThis.navigator?.connection?.saveData === true,
   now = () => false, idle = fn => ('requestIdleCallback' in globalThis ? globalThis.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(() => fn(), 1500)), budget = BUDGET_BYTES,
   loaded = () => (globalThis.document && globalThis.document.readyState !== 'complete' ? new Promise(resolve => globalThis.addEventListener('load', resolve, { once: true })) : Promise.resolve()) } = {}) {
   const fetched = new Set(); // URLs this page has already put in the cache
@@ -120,19 +120,38 @@ export function createOpeningPreload({ lanes = lanesFor(pageProtocol()), busy = 
     const check = () => (!now() && (run === null || state.done) ? idle(resolve) : setTimeout(check, OPERABLE_POLL_MS)?.unref?.()); // unref: a poll never keeps a Node process (tests) alive
     check();
   });
+  async function read(url, options, count) {
+    // force-cache: a file the browser already holds is not asked for again (no revalidation); whoever uses it later validates it as usual.
+    const response = await fetch(url, { cache: 'force-cache', ...options });
+    if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
+    for (const reader = response.body.getReader(); ;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      count(value.byteLength);
+    }
+    fetched.add(url);
+  }
+  // 舞台那兩個檔（12/23）：頁面一登入就 import（app.js loadOdinRblStage），過一會兒預載也來抓同一個。Chrome 會把同時的兩個請求併成一個，iPhone 的 Safari 不會，每次改版抓兩份 0.9 MB（東京入口的存取紀錄）。
+  // 所以兩邊接在同一條下載上，抓完才 import（那時瀏覽器快取裡就有了）。import 也要它，換圖中斷預載時不斷它；進度照樣是真的收到幾個位元組。wires：網址 → { got, tell：誰在數, end }
+  // 同一版抓過一次就記下來，下次直接 import、不再先抓：WebKit 裡 import 用過的檔，fetch 拿不到快取，先抓的話每次開頁都整個重抓（實測三次開頁 1-1-1，記下來是 1-0-0）。快取被清掉時 import 自己會抓。
+  const wires = new Map();
+  function wire(url) {
+    let w = wires.get(url);
+    if (!w) { w = { got: 0, tell: new Set() }; wires.set(url, w); w.end = read(url, {}, n => { w.got += n; for (const count of w.tell) count(n); }).finally(() => wires.delete(url)); w.end.catch(() => {}); }
+    return w;
+  }
+  const HELD = 'ro-stage-held', version = files => files.map(file => file.url).join(' ');
+  const recall = files => { try { if (files.length && store()?.getItem(HELD) === version(files)) for (const file of files) fetched.add(file.url); } catch { /* no storage (private mode, blocked): asked for again */ } };
+  const stage = async (files = stageMedia()) => { if (saveData()) return; // 省流量：不先抓，直接 import
+    recall(files);
+    await Promise.allSettled(files.filter(file => !fetched.has(file.url)).map(file => wire(file.url).end)); // 沒抓到也放行：import 自己再要一次
+    try { if (files.every(file => fetched.has(file.url))) store()?.setItem(HELD, version(files)); } catch { /* no storage */ }
+  };
   async function pull(item, mine, signal) {
     let got = 0;
+    const count = n => { const counted = Math.min(n, item.bytes - got); got += counted; mine.loaded += counted; }; // never more than the list said
     try {
-      // force-cache: a file the browser already holds is not asked for again (no revalidation); whoever uses it later validates it as usual.
-      const response = await fetch(item.url, { priority: 'low', cache: 'force-cache', signal });
-      if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
-      for (const reader = response.body.getReader(); ;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        const counted = Math.min(value.byteLength, item.bytes - got); // never more than the list said
-        got += counted; mine.loaded += counted;
-      }
-      fetched.add(item.url);
+      if (item.part === 'stage') { const w = wire(item.url); count(w.got); w.tell.add(count); await w.end; } else await read(item.url, { priority: 'low', signal }, count);
     } catch { /* a file that failed is asked for again when it is used */ }
     mine.total -= item.bytes - got; // what did not come is no longer owed: the share moves up, never down
   }
@@ -145,7 +164,7 @@ export function createOpeningPreload({ lanes = lanesFor(pageProtocol()), busy = 
     if (urgent) rush = mine;
     try {
       await loaded();
-      const everything = await list({ map, lobby: withLobby ? undefined : null, fetch }), listed = everything.filter(item => item.part !== 'late'), unseen = listed.filter(item => !fetched.has(item.url));
+      const everything = await list({ map, lobby: withLobby ? undefined : null, fetch }), listed = everything.filter(item => item.part !== 'late'); recall(listed.filter(item => item.part === 'stage')); const unseen = listed.filter(item => !fetched.has(item.url));
       // first-visit (b): 'late' files are not part of this run (not in the logo's bar, budget or sizing); they wait for operable()
       for (const item of everything) if (item.part === 'late' && !fetched.has(item.url)) later.push(item);
       const stored = await Promise.all(unseen.map(item => cached(item.url))), items = unseen.filter((item, at) => !stored[at]);
@@ -199,6 +218,7 @@ export function createOpeningPreload({ lanes = lanesFor(pageProtocol()), busy = 
   }
   return {
     map,
+    stage, // app.js waits for this before it imports the stage (above)
     // { loaded, total, sized, done } of the latest run, bytes read from the response streams; sized false until the list and its sizes are known.
     // held(): true while the stage builds the map, or { loaded, total } bytes of the work it does behind the logo (r4: NPC looks), added to the bar.
     progress: () => { if (saveData()) return null; const work = held(); return !work ? state : work === true ? { ...state, done: false } : { ...state, loaded: state.loaded + work.loaded, total: state.total + work.total, done: false }; },

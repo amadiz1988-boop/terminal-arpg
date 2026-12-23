@@ -18,8 +18,8 @@ export function fakeGl() {
   const gl = new Proxy({ canvas: { width: 390, height: 844 } }, { get: (o, k) => (k in o ? o[k] : k in fns ? fns[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : () => {}) });
   return { gl, on, calls, u1f, u3f, u4f, tex };
 }
-export function rig({ performanceMode = false, compileFails = false, io = {}, install = installGfx } = {}) { // install：變異版的 installGfx（lib/swarm-ready-checks.mjs）
-  const { gl, on, calls, u1f, u3f, u4f, tex } = fakeGl();
+export function rig({ performanceMode = false, compileFails = false, io = {}, install = installGfx, attrs = null } = {}) { // install：變異版的 installGfx（lib/swarm-ready-checks.mjs）；attrs：畫布的屬性（電腦的有 4 倍取樣）
+  const { gl, on, calls, u1f, u3f, u4f, tex } = fakeGl(); if (attrs) gl.getContextAttributes = () => attrs;
   let t = 1000, mods = [];
   const sources = { groundVs, groundFs, modelsVs, modelsFs, spriteFs }; // R10：加 modelsVs（模型那支要兩個原文都對才注入）
   const WebGL = { createShaderProgram(g, vs, fs) { if (compileFails && fs.includes('uG211Grade')) throw new Error('compile'); /* 只有注入版有調色 */ return { vs, fs, uniform: {}, attribute: { aPosition: 0 } }; } };
@@ -40,6 +40,7 @@ export function effectLayer() {
   const lists = new Map();
   return {
     add(effect) { const C = effect.constructor; if (!lists.has(C)) lists.set(C, []); lists.get(C).push(effect); },
+    free(g) { for (const [C, list] of lists) { for (const e of list) e.free?.(g); C.free?.(g); } lists.clear(); }, // 換圖（EffectManager.js:455-477）
     render(g, modelView, projection, fog, tick, before) {
       for (const [C, list] of lists) {
         C.beforeRender?.(g, modelView, projection, fog, tick, null);

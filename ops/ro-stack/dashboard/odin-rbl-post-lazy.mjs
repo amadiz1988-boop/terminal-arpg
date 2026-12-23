@@ -5,7 +5,8 @@
 // （0 個效果 0 張、1 個 1 張、2 個以上 2 張）。後製緩衝不跨幀讀（每幀場景重畫），池子裡的真緩衝由 PostProcess.createFramebuffer（整條外包鏈，
 // 含 odin-dof 的深度貼圖）建；連續 IDLE_FRAMES 幀沒借出就照 Legacy 自己的刪法（:141-152 同三行）放掉。clean／restartModules 刪除時不為了刪而建。
 // phone-std 8c：手機的畫布沒有深度（odin-rbl-context.mjs contextOptions）。沒有效果在跑的幀 Legacy 直接畫到畫布（:53-55），那裡沒有深度可比；改成照樣畫進池子的第一張，
-// 畫完整張搬上畫布。深度位元照原本：有效果的幀 16（PostProcess.js:295）、沒有效果的幀 24（原本是畫布的深度），所以兩種幀的遮擋都和改前一樣。
+// 畫完整張搬上畫布。深度位元照原本：有效果的幀 16（PostProcess.js:295）、沒有效果的幀 24（原本是畫布的深度）。
+// FPS-4 b（12/23）：只往上換。技能光跟著特效開開關關，16、24 來回換每次都要重配整張深度（7～15 MB），那一下會卡；換成 24 之後就留著（遮擋只會更準），換圖時池子整個放掉再從 16 開始。
 // 同一幀在主畫面之前多跑的子畫面（odin-hunt-stage.mjs second）也借這一張：scene()。
 // 原廠對照：roBrowser PostProcess 一律雙緩衝；原版客戶端沒有這層後製。
 export const IDLE_FRAMES = 600;
@@ -28,9 +29,8 @@ export function installLazyPost({ PostProcess, keep = () => false }) {
     const { real } = r;
     if (!real.rbo || !flat(gl)) return;
     if (r === pool[0]) {
-      const bits = deep ? gl.DEPTH_COMPONENT24 : gl.DEPTH_COMPONENT16;
-      if ((r.depth === real.rbo ? r.bits : gl.DEPTH_COMPONENT16) === bits || keep()) return;
-      gl.bindRenderbuffer(gl.RENDERBUFFER, r.depth = real.rbo); gl.renderbufferStorage(gl.RENDERBUFFER, r.bits = bits, p.width, p.height); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+      if (!deep || r.deep === real.rbo || keep()) return;
+      gl.bindRenderbuffer(gl.RENDERBUFFER, r.deep = real.rbo); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, p.width, p.height); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
       return;
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, real.framebuffer); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, null); // 借的人接著就綁自己要的緩衝
@@ -102,7 +102,7 @@ export function installLazyPost({ PostProcess, keep = () => false }) {
   });
   wrap('render', function (f, args) {
     const gl = args[0], first = pool[0];
-    if (gl && flat(gl) && first?.taken && first.real.rbo) { gl.bindFramebuffer(gl.FRAMEBUFFER, first.real.framebuffer); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); } // 場景畫完：深度不必寫回記憶體（畫布自己的深度本來就這樣）
+    if (gl && flat(gl) && first?.taken && (first.real.rbo || !PostProcess.depthRead?.())) { gl.bindFramebuffer(gl.FRAMEBUFFER, first.real.framebuffer); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); } // 場景畫完：深度不必寫回記憶體（畫布自己的深度本來就這樣）。沉浸時深度是貼圖，景深這一格真的要讀（odin-dof.mjs）才留（FPS-4 e）
     const out = f.apply(this, args), real = plain?.slot?.real;
     plain = null;
     if (real) {

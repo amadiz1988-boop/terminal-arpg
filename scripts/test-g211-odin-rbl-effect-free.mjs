@@ -88,11 +88,37 @@ try {
 } catch (error) { window.__out = { error: String(error?.stack ?? error) }; }
 </script>`;
 
+// FPS-4 b：技能光「有沒有會發光的特效活著」看 odin-gfx.mjs glows()。原廠特效表每一個 id、技能表每一種時機都真的播一次（正式路徑 EffectManager：init → render → free），記下誰真的用疊加混色畫了東西
+const GLOW = `<!doctype html><meta charset="utf-8"><body><script type="module">
+try {
+  const V = '/vendor/rbl/', load = p => import(V + p).then(m => m.default), out = { ids: 0, played: 0, dull: 0, lit: 0, wrong: {}, dullKinds: {}, errors: {} };
+  await import('/odin-rbl-stage.mjs'); // 先匯入舞台：原廠模組的載入順序和正式一樣，也裝上它的「重複特效」防護（沒裝時，原廠會在同一格無限複製一個檔案載不到的特效）
+  const [EffectManager, Renderer, Session, Entity, EntityManager, Client, EffectTable, SkillEffect, glMatrix, SpriteRenderer, Altitude, WebGL] = await Promise.all(['Renderer/EffectManager.js', 'Renderer/Renderer.js', 'Engine/SessionStorage.js', 'Renderer/Entity/Entity.js', 'Renderer/EntityManager.js', 'Core/Client.js', 'DB/Effects/EffectTable.js', 'DB/Skills/SkillEffect.js', 'Utils/gl-matrix.js', 'Renderer/SpriteRenderer.js', 'Renderer/Map/Altitude.js', 'Utils/WebGL.js'].map(load));
+  const { glows } = await import('/odin-gfx.mjs'), gl = document.createElement('canvas').getContext('webgl2', { alpha: false }); gl.canvas.width = gl.canvas.height = 32; gl.viewport(0, 0, 32, 32);
+  Renderer.getContext = () => gl; Renderer.gl = gl; EffectManager.init(gl); SpriteRenderer.init(gl); gl.enable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
+  const tga = new Uint8Array([0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 32, 8, ...new Array(16).fill(200)]).buffer, loads = [];
+  Client.loadFile = (name, ok, no) => loads.push(() => (/\\.(tga|bmp|jpg|png)$/i.test(String(name)) ? ok?.(tga.slice(0)) : no?.())); const flush = async () => { for (let k = 0; k < 3; k++) { while (loads.length) try { loads.shift()(); } catch (e) { out.errors['load ' + String(e).slice(0, 60)] = 1; } await new Promise(r => setTimeout(r, 0)); } };
+  Altitude.init({ width: 200, height: 200, cells: new Float32Array(200 * 200 * 5) }); Session.AID = Session.GID = 10; Session.Entity = new Entity(); Session.Entity.set({ objecttype: Entity.TYPE_PC, GID: 10, job: 0, sex: 1, PosDir: [100, 100, 0], speed: 150, clevel: 1 }); Session.Entity.Summon1 = 1; EntityManager.add(Session.Entity);
+  // 誰在畫、當下是不是疊加（目的因子 ONE）
+  let who = null, additive = false, blending = true; const known = new WeakSet(), burned = new Set(), all = new Set(), add = EffectManager.add, blend = gl.blendFunc, separate = gl.blendFuncSeparate;
+  gl.blendFunc = (s, d) => { additive = d === gl.ONE; blend.call(gl, s, d); }; gl.blendFuncSeparate = (s, d, a, b) => { additive = d === gl.ONE; separate.call(gl, s, d, a, b); };
+  for (const [k, v] of [['enable', true], ['disable', false]]) { const f = gl[k]; gl[k] = c => { if (c === gl.BLEND) blending = v; f.call(gl, c); }; }
+  for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) gl[k] = () => { if (who && additive && blending) burned.add(who); }; // 只看誰在什麼混色下送了筆，不真的畫（軟體顯示卡畫幾十萬筆要好幾分鐘）
+  EffectManager.add = function (e, ...rest) { all.add(e); const P = e.constructor.prototype, render = P.render; if (Object.hasOwn(P, 'render') && !known.has(P)) { known.add(P); P.render = function (...a) { const was = who; who ??= this; try { return render.apply(this, a); } catch (error) { out.errors[this.constructor.name] ??= String(error).slice(0, 80); this.needCleanUp = true; } finally { who = was; } }; } return add.call(this, e, ...rest); };
+  const ids = Object.keys(EffectTable).map(k => (/^\\d+$/.test(k) ? Number(k) : k)), skills = Object.keys(SkillEffect).map(Number).filter(Number.isFinite), mv = glMatrix.mat4.create(), pr = glMatrix.mat4.create(), fog = { use: false, exist: false, near: 0, far: 1, color: [1, 1, 1] }; let tick = Date.now(); out.ids = ids.length;
+  const quiet = fn => { try { fn(); } catch (e) { out.errors['spam ' + String(e).slice(0, 60)] ??= 1; } }, frames = async n => { for (let i = 0; i < n; i++) { tick += 100; Renderer.tick = tick; for (const before of [true, false]) quiet(() => EffectManager.render(gl, mv, pr, fog, tick, before)); if (i % 5 === 0) await flush(); } };
+  for (let at = 0; at < ids.length; at += 120) { for (const id of ids.slice(at, at + 120)) quiet(() => EffectManager.spam({ effectId: id, ownerAID: 10, otherAID: 10, position: [100, 100, 0], otherPosition: [102, 100, 0], startTick: tick })); await flush(); await frames(40); quiet(() => EffectManager.free(gl)); }
+  for (let at = 0; at < skills.length; at += 80) { for (const sk of skills.slice(at, at + 80)) for (const fn of [() => EffectManager.spamSkillCast(sk, 10, tick, 10, 1000), () => EffectManager.spamSkill(sk, 10, [101, 100, 0], tick, 10, 1), () => EffectManager.spamSkillHit(sk, 10, tick, 10), () => EffectManager.spamSkillDamage(sk, 10, tick, 10)]) quiet(fn); await flush(); await frames(30); quiet(() => EffectManager.free(gl)); }
+  for (const e of all) { const k = e.constructor.name; out.played++; if (burned.has(e)) out.lit++; if (!glows(e)) { out.dull++; out.dullKinds[k] = (out.dullKinds[k] ?? 0) + 1; if (burned.has(e)) out.wrong[k] = (out.wrong[k] ?? 0) + 1; } }
+  window.__out = out;
+} catch (error) { window.__out = { error: String(error?.stack ?? error) }; }
+</script>`;
+
 let server, browser, mutate = null; // mutate：[檔, 原文, 換成]
 before(async () => {
   server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    if (path === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(PAGE); return; }
+    if (path === '/' || path === '/glow') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(path === '/' ? PAGE : GLOW); return; }
     const file = normalize(join(DASH, path.slice(1)));
     if (!file.startsWith(normalize(DASH))) { res.writeHead(403); res.end(); return; }
     try { let body = readFileSync(file); if (mutate && path === mutate[0]) { const text = String(body); assert.equal(text.split(mutate[1]).length, 2, `錨點要剛好一處：${mutate[1]}`); body = text.replace(mutate[1], () => mutate[2]); } res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(body); } catch { res.writeHead(404); res.end(); }
@@ -143,6 +169,16 @@ test(`wrapped: after ${N} plays of each effect the live texture and buffer count
   assert.ok(out.slices.length > 20 && out.slices.every(n => n <= 2), `一個閒置時段最多編一類：${out.slices}`);
   assert.deepEqual(out.touched, ['BezierArcThrow.js', 'StrEffect.js'], '先編不改類別的狀態（載貼圖的時機、畫在前面還是腳下）；StrEffect 照原廠 init 好放著'); assert.deepEqual(out.warmed, { textures: 0, files: 0 });
   assert.equal(out.inUse, true, '正在用的類別不受影響');
+});
+
+test('FPS-4 b：原廠特效表與技能表每一個都播一次，真的用疊加混色畫過的，一定被判成「會發光」；判成不會的只有這幾類', { timeout: 300000 }, async () => {
+  const page = await browser.newPage(), errors = []; page.on('pageerror', error => errors.push(error.message));
+  try {
+    await page.goto(`http://127.0.0.1:${server.address().port}/glow`); const out = await (await page.waitForFunction(() => window.__out, null, { timeout: 280000 })).jsonValue(), brief = JSON.stringify(out);
+    assert.equal(out.error, undefined, out.error); assert.deepEqual(errors, []); assert.deepEqual(out.wrong, {}, `少光：${brief}`);
+    assert.ok(out.ids > 1300 && out.played > 3000 && out.lit > 300 && out.dull > 500, `真的有播、兩種都很多（不是全部都說會發光）：${brief}`);
+    assert.deepEqual(Object.keys(out.dullKinds).filter(k => !['ThreeDEffect', 'TwoDEffect', 'Cylinder', 'QuadHorn', 'EffectPrim'].includes(k)), [], brief); console.log(brief);
+  } finally { await page.close(); }
 });
 
 function shareRules(s) {

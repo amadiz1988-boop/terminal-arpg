@@ -28,9 +28,9 @@ const paged = run => {
 export const loadContext = (query = '') => paged(() => import(`../../ops/ro-stack/dashboard/odin-rbl-context.mjs${query}`));
 
 // ---- 技能光：一個舞台，記下每一次綁畫布與每一筆畫
-function stage({ installGfx }, { native = false, keep = null, amount } = {}) {
+function stage({ installGfx }, { native = false, keep = null, amount, attrs = null } = {}) {
   const fx = effectLayer(); keep?.({ EffectManager: fx, now: () => 0 }); // 正式舞台先裝 installEffectKeep（odin-rbl-stage.mjs），它也包類別的 free
-  const r = rig({ install: installGfx, io: { EffectManager: fx, amount } }), { gl } = r, log = [];
+  const r = rig({ install: installGfx, attrs, io: { EffectManager: fx, amount } }), { gl } = r, log = [];
   r.gfx.forceWeather('clear'); r.frame(); r.frame();
   const bind = gl.bindFramebuffer, view = gl.viewport; let at = null, size = null;
   gl.bindFramebuffer = (t, f) => { if (t !== gl.READ_FRAMEBUFFER) at = f; log.push({ bind: f }); bind(t, f); };
@@ -140,6 +140,25 @@ export const CHECKS = {
     assert.equal(s.gl.drawArrays, draw); assert.equal(events.filter(x => x === 'free 3').length, 1, '丟錯之前演完的照樣放掉');
     bad.boom = false; bad.last = true; s.once(); assert.equal(events.filter(x => x === 'free 2').length, 1, '沒更新光場的格照樣立刻放');
     assert.deepEqual(s.parts(s.lit()).again.map(x => x.id), [1], '下一次照常補畫');
+  },
+  '技能光：沒有會發光的特效就整段不做，場景中途換畫布 0 次（以前最後一個特效加進來之後還跑 4 秒，煙囪冒煙的地圖從來不停）；一有光當格就拍，光沒了最後那張用完就停': ({ gfx }) => {
+    const binds = f => f.log.filter(x => 'bind' in x).length, made = (name, dst, more = {}) => { const C = { [name]: class { constructor() { Object.assign(this, more); } render(g) { g.blendFunc(g.SRC_ALPHA, dst); g.drawArrays(g.TRIANGLES, 7, 6); } free() {} } }[name]; return new C(); };
+    const s = stage(gfx), smoke = () => made('ThreeDEffect', PLAIN, { blendMode: undefined }), spark = () => made('ThreeDEffect', LIGHT, { blendMode: 2 }), quiet = (what, n = 6) => { for (let i = 0; i < n; i++) { const f = s.once(); assert.deepEqual([binds(f), f.fresh, s.r.gfx.diagnostics().light.active], [0, false, false], what + ' 第 ' + i + ' 格'); } };
+    s.fx.add(smoke()); quiet('只有煙'); s.fx.add(made('EffectPrim', PLAIN)); s.fx.add(made('Cylinder', PLAIN, { blendMode: 8 })); quiet('EffectPrim、一般混色的圓柱'); s.fx.add(made('GroundAura', LIGHT, { renderBeforeEntities: true, before: true })); quiet('腳下那層的光環本來就不算');
+    const light = spark(); s.fx.add(light); const first = s.once(); assert.ok(first.fresh, '一有光，當格就拍'); assert.deepEqual([1, 2, 3, 4].map(() => s.once().fresh), [false, true, false, true], '亮著的時候照舊隔一格拍一次');
+    light.needCleanUp = true; const last = [1, 2].map(() => { const f = s.once(); return [f.fresh, binds(f), s.r.gfx.diagnostics().light.active]; }); assert.deepEqual(last, [[false, 0, true], [false, 0, false]], '演完：上一張光場那一格還要用，用完就停（以前是再拍一張全黑，畫面一樣）'); quiet('光演完');
+    const mk = s.gl.createTexture; let fresh = 0; s.gl.createTexture = (...a) => { fresh++; return mk(...a); }; s.fx.add(spark()); assert.ok(s.once().fresh, '再放一次：當格就亮'); assert.equal(fresh, 0, '4 秒內不重配暫存');
+    const t = stage(gfx); for (const name of ['StrEffect', 'SpiritSphere', 'Mystery']) { const u = stage(gfx); u.fx.add(made(name, LIGHT)); assert.ok(u.once().fresh, name + '：混色寫在檔案裡、寫死是光、不認得的，一律當會發光'); }
+    const loose = made('LPEffect', LIGHT); loose.free = undefined; t.fx.add(loose); assert.ok(t.once().fresh); t.once(); loose.needCleanUp = true; t.once(); t.once(); const off = t.once(); assert.deepEqual([binds(off), t.r.gfx.diagnostics().light.active], [0, false], '沒有 free 的類別演完也不會卡著');
+    const web = made('SpiderWeb', LIGHT); web.free = undefined; t.fx.add(web); assert.ok(t.once().fresh); t.fx.free(t.gl); t.once(); t.once(); assert.equal(t.r.gfx.diagnostics().light.active, false, '沒有 free 的類別，換圖清掉之後也不會一直算活著');
+    const pc = stage(gfx, { attrs: { antialias: true } }); pc.fx.add(smoke()); assert.equal([1, 2, 3, 4].filter(() => pc.once().fresh).length, 2, '電腦的畫布有 4 倍取樣，開關會換掉邊緣的樣子：照舊跟著 4 秒');
+  },
+  '技能光：小圖整張蓋掉之前先清（手機的分塊顯示卡沒清就要先把舊的整張讀回來）；要在上面補畫的那張，拍下來的底不能清掉': ({ gfx }) => {
+    const s = stage(gfx), Fx = kind([]), seq = [], under = s.gl.bindFramebuffer; let at = null; s.fx.add(new Fx(1)); s.fx.add(new Fx(2, { dst: LIGHT })); s.ready();
+    s.gl.bindFramebuffer = (t, f) => { if (t !== s.gl.READ_FRAMEBUFFER) at = f; under(t, f); }; s.gl.clear = () => seq.push(['clear', at]); s.gl.blitFramebuffer = () => seq.push(['blit', at]); const quad = s.gl.drawArrays; s.gl.drawArrays = (...a) => { seq.push(['draw', at]); quad(...a); };
+    s.lit(); s.r.mods()[0].render(s.gl, 'IN', null); const clears = seq.map((e, i) => (e[0] === 'clear' ? i : -1)).filter(i => i >= 0);
+    assert.equal(clears.length, 7, '前後兩張快照、自發光、四趟模糊各清一次'); for (const i of clears) assert.deepEqual([seq[i + 1][0] === 'clear', seq[i + 1][1]], [false, seq[i][1]], '清完接著就把同一張整張蓋掉');
+    const base = seq.findIndex(e => e[0] === 'blit'), again = seq.findIndex((e, i) => i > base && e[0] === 'draw' && e[1] === seq[base][1]); assert.ok(again > base); assert.ok(!seq.slice(base, again).some(e => e[0] === 'clear' && e[1] === seq[base][1]), '補畫前沒有把底清掉');
   },
   '技能光：用完不在 gl 上留原生方法（留著的話換新環境後會一直畫到舊環境＝全黑）': ({ gfx }) => {
     const s = stage(gfx, { native: true }), Fx = kind([]); s.fx.add(new Fx(1)); const own = k => Object.getOwnPropertyDescriptor(s.gl, k); // 假 gl 的方法在原型那層，gl 自己身上沒有
