@@ -82,18 +82,24 @@ export function pen(data, k, eco, shy = 1) {
   const seg = r => Math.round(clamp(4.2 * Math.sqrt(Math.max(r, 1)), 18, 76));
   // 圖集裡的一個零件（flip：翻面時變窄，在空中翻滾用）
   const part = (rect, x, y, scale, face, o, flip = 1) => quad(x, y, rect[2] / 3 * scale * k * flip, rect[3] / 3 * scale * k, face, cut(rect), o);
-  const ring = (x, y, r, half, o) => { // 光暈比半徑寬：往裡只畫到圓心
-    const h = half * k; if (r > 0.5) strip(seg(r), arc(x, y, r, o.from ?? 0, o.span ?? TAU), { lo: -h, hi: Math.min(h, r), rect: h > r ? [0, -1, 0, r / h] : FLAT, ...o });
+  const ring = (x, y, r, half, o, soft = 1) => { // 光暈比半徑寬：往裡只畫到圓心。soft 柔邊的段數可以少（至少 20 段），看不出來
+    const h = half * k; if (r > 0.5) strip(soft < 1 ? Math.max(20, Math.ceil(seg(r) * soft)) : seg(r), arc(x, y, r, o.from ?? 0, o.span ?? TAU), { lo: -h, hi: Math.min(h, r), rect: h > r ? [0, -1, 0, r / h] : FLAT, ...o });
   };
   const disc = (x, y, r, o) => quad(x, y, r * 2, r * 2, 0, WHOLE, o);
   return {
     k, eco, seg, strip, quad, part, put, disc, count: () => n,
     line: (x, y, r, half, o) => ring(x, y, r, half, o), // 發光的細線（half 含光暈，亮芯約三成）
-    dark: (x, y, r, half, alpha, back = 0) => ring(x, y, r, half, { kind: KIND.dark, alpha, tint: night, back }), // 襯底的暗暈
-    shine: (x, y, r, half, alpha, tint, back = 0) => { if (alpha > 0.004) ring(x, y, r, half, { kind: KIND.glow, alpha, tint, back }); },
+    dark: (x, y, r, half, alpha, back = 0) => ring(x, y, r, half, { kind: KIND.dark, alpha, tint: night, back }, 0.55), // 襯底的暗暈
+    shine: (x, y, r, half, alpha, tint, back = 0) => { if (alpha > 0.004) ring(x, y, r, half, { kind: KIND.glow, alpha, tint, back }, 0.55); },
     spot: (x, y, r, alpha, tint, back = 0) => disc(x, y, r, { kind: KIND.glow, alpha, tint, back }),
     shade: (x, y, r, alpha, back = 0) => disc(x, y, r, { kind: KIND.dark, alpha, tint: night, back }),
     glint: (x, y, r, alpha, turn = 0, tint = white) => quad(x, y, r * 2, r * 2, turn, WHOLE, { kind: KIND.glint, alpha, tint }),
+    // 半透明的路：整條只蓋一次（頭尾是圓的，由著色器算）。u 5～6 是路、兩頭各多出 1 是圓頭，v −1～1
+    road(way, wide, o, seg = 48, cap = 4) {
+      const a = [0, 0, 0, 0], b = [0, 0, 0, 0], long = seg - 2 * cap; way(0, a); way(1, b);
+      strip(seg, (t, q) => { const i = t * seg, end = i < cap ? a : i > seg - cap ? b : null; if (!end) { way((i - cap) / long, q); return; } const d = (end === a ? i / cap - 1 : (i - seg + cap) / cap) * wide; q[0] = end[0] + end[2] * d; q[1] = end[1] + end[3] * d; q[2] = end[2]; q[3] = end[3]; },
+        { rect: [0, -1, 0, 1], along: t => { const i = t * seg; return i < cap ? 4 + i / cap : i > seg - cap ? 6 + (i - seg + cap) / cap : 5 + (i - cap) / long; }, lo: -wide, hi: wide, ...o });
+    },
     // 一小段拖尾：前面亮、後面淡
     trace(x0, y0, x1, y1, half, o) {
       const l = Math.hypot(x1 - x0, y1 - y0), a = o.alpha; if (l < 0.5) return;

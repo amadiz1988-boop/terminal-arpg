@@ -1,4 +1,5 @@
 // G8L-211 諸神黃昏斷界：節奏手勢的著色器字串（沒有 WebGL，node 可直接驗）。頂點由 odin-strike-notes.mjs noteMesh 產生。
+// 省電：每個像素只讀用得到的圖（暗暈、光暈、線都不讀；沒燒起來就不讀金箔），面積最大的那幾種畫法是最便宜的。
 // 座標：css px、左上原點、y 向下（同 odin-strike-glsl.mjs）。混色 ONE, ONE_MINUS_SRC_ALPHA：同一次畫裡有蓋上去的（alpha 1）也有疊亮的（alpha 0）。
 export const NOTE_VS = `#version 300 es
 precision highp float; in vec2 aPos, aUv, aDir; in vec4 aLook, aTint; uniform vec2 uRes; out vec2 vUv, vP, vDir; out vec3 vLook; out vec4 vTint; flat out int vKind;
@@ -15,17 +16,40 @@ float grain(vec2 p, float l) { return textureLod(uMore, fract(p), l).b; } // l 2
 vec3 leaf(float g, vec2 p) { float b = grain(p / 170.0, 0.0), run = pow(0.5 + 0.5 * sin(dot(p, vec2(0.031, 0.043)) - uTime * 2.6), 10.0); return mix(vec3(0.44, 0.19, 0.02), vec3(1.0, 0.76, 0.27), clamp(g * 1.05 - 0.05, 0.0, 1.0) * (0.55 + 0.75 * b)) + smoothstep(0.62, 0.86, b) * vec3(0.30, 0.26, 0.16) * g + run * g * vec3(0.22, 0.18, 0.10); } // 泥金：濃的地方亮、飛白露出底下的赭，一道反光慢慢掃過去
 vec4 ink(vec3 t, float heat, float power) {
   float d = (t.r - 0.5) * 12.0, w = clamp(fwidth(d) * 0.75, 0.05, 1.0), body = smoothstep(-w, w, d), wide = 0.45 + 1.5 * smoothstep(0.42, 0.64, grain(vP / 62.0, 2.0)), rim = smoothstep(-wide - w, -wide + w, d) * (1.0 - body) * smoothstep(0.02, 0.42, t.g), far = max(-d - 1.1, 0.0), halo = exp(-far * 0.62) * 0.34 * smoothstep(6.0, 3.6, -d) * (1.0 - body), g = min(heat, 1.0), pale = power * (1.0 - g);
-  vec3 cold = mix(mix(vec3(0.34, 0.38, 0.52), vec3(0.030, 0.028, 0.050), smoothstep(0.05, 0.80, t.g)), vTint.rgb * (0.62 + 0.38 * t.g), power), c = mix(cold, leaf(t.g, vP), g), edge = mix(mix(vec3(0.97, 0.97, 1.0), vec3(0.030, 0.034, 0.075), pale), vec3(1.0, 0.93, 0.72), g), glow = mix(mix(vec3(0.80, 0.87, 1.0), vec3(0.02, 0.03, 0.07), pale), vec3(1.0, 0.72, 0.28), g);
+  vec3 cold = mix(mix(vec3(0.34, 0.38, 0.52), vec3(0.030, 0.028, 0.050), smoothstep(0.05, 0.80, t.g)), vTint.rgb * (0.62 + 0.38 * t.g), power), c = g > 0.0 ? mix(cold, leaf(t.g, vP), g) : cold, edge = mix(mix(vec3(0.97, 0.97, 1.0), vec3(0.030, 0.034, 0.075), pale), vec3(1.0, 0.93, 0.72), g), glow = mix(mix(vec3(0.80, 0.87, 1.0), vec3(0.02, 0.03, 0.07), pale), vec3(1.0, 0.72, 0.28), g);
   float a = body * mix(0.40, 1.0, max(t.g, g * 0.75)); c = mix(c, vec3(1.0, 0.98, 0.90), clamp(heat - 1.0, 0.0, 1.0));
   return vec4(c * a + edge * rim * 0.95 + glow * halo, a + rim * 0.95 + halo * mix(0.45, 1.0, pale)); }
 // 淡墨：圓鈕（uv −1～1）、河道（u 5～6 是路、兩頭各多出 1 是圓頭，整條只蓋一次）、漩渦（power ≥ 9）。半透明，後面的怪和主角都看得到；邊上積墨比較濃，裡面透出幾顆星；燒起來是淡淡一層泥金
 vec4 wash(vec2 uv, float d, float heat, float power) {
-  if (power > 8.5) { float g = atan(uv.y, uv.x) + log(d + 0.10) * 1.9, n = grain(vec2(g * 0.31831, d * 0.42), 0.0) * 0.62 + grain(vec2(g * 0.95493, d * 0.9 + 0.3), 0.0) * 0.38, v = smoothstep(0.42, 0.66, n) * (power - 8.6) * smoothstep(1.0, 0.70, d) * smoothstep(0.06, 0.30, d); return vec4(mix(vec3(0.030, 0.034, 0.075), leaf(0.9, vP) * 0.9, heat) * v * 0.74, v * 0.74) + vec4(vec3(0.030, 0.034, 0.075) * 0.30, 0.30) * smoothstep(1.0, 0.70, d); }
+  if (power > 8.5) { float g = atan(uv.y, uv.x) + log(d + 0.10) * 1.9, n = grain(vec2(g * 0.31831, d * 0.42), 0.0) * 0.62 + grain(vec2(g * 0.95493, d * 0.9 + 0.3), 0.0) * 0.38, v = smoothstep(0.42, 0.66, n) * (power - 8.6) * smoothstep(1.0, 0.70, d) * smoothstep(0.06, 0.30, d); return vec4((heat > 0.0 ? mix(vec3(0.030, 0.034, 0.075), leaf(0.9, vP) * 0.9, heat) : vec3(0.030, 0.034, 0.075)) * v * 0.74, v * 0.74) + vec4(vec3(0.030, 0.034, 0.075) * 0.30, 0.30) * smoothstep(1.0, 0.70, d); }
   float n = grain(vP / 300.0 + 0.13, 2.0), e = (uv.x > 2.0 ? length(vec2(max(max(5.0 - uv.x, uv.x - 6.0), 0.0), uv.y)) : d) + (n - 0.5) * 0.10, px = fwidth(e) + 1e-4, on = smoothstep(1.0, 1.0 - px * 1.6 - 0.02, e), pool = smoothstep(0.62, 0.97, e);
-  float a = mix(clamp(0.60 + (n - 0.5) * 0.90, 0.36, 0.84), 0.84, pool) * on; vec3 c = mix(vec3(0.030, 0.034, 0.075) + vec3(0.03, 0.05, 0.11) * smoothstep(0.45, 0.8, n), leaf(0.70 + 0.3 * pool, vP), heat); a = mix(a, mix(0.74, 0.92, pool) * on, heat);
+  float a = mix(clamp(0.60 + (n - 0.5) * 0.90, 0.36, 0.84), 0.84, pool) * on; vec3 c = vec3(0.030, 0.034, 0.075) + vec3(0.03, 0.05, 0.11) * smoothstep(0.45, 0.8, n); if (heat > 0.0) c = mix(c, leaf(0.70 + 0.3 * pool, vP), heat); a = mix(a, mix(0.74, 0.92, pool) * on, heat);
   return vec4(c * a + vec3(0.80, 0.90, 1.0) * (stars(vP, 15.0) * 0.55 + stars(vP + 40.0, 34.0) * 0.9) * on * (1.0 - heat), a); }`,
   `else if (vKind == 10) c = ink(texture(uMore, vUv).rgb, heat, power);
   else if (vKind == 11) c = wash(vUv, d, heat, power);`],
+  // 裂界。黑曜石色的玻璃，裡面是同一片宇宙（共用圖集，不另外載圖）：偏紫、壓暗、彩度低，和藍色的怪、水裡的光分得開；只有斜邊吃光。燒起來＝縫裡流出金
+  rift: [`vec3 deep(vec2 q, float heat) {
+  q = 1.0 - abs(1.0 - mod(q, 2.0)); vec3 n = textureLod(uArt, vec2(mix(0.01, 0.99, q.x), mix(0.809, 0.991, q.y)), 0.0).rgb; float m = n.b * 0.6 + n.r * 0.4;
+  return mix(mix(vec3(0.020, 0.018, 0.052), vec3(0.150, 0.140, 0.350), smoothstep(0.02, 0.55, m)) + vec3(0.36, 0.38, 0.58) * smoothstep(0.5, 1.0, m), vec3(0.34, 0.13, 0.015) + vec3(0.72, 0.48, 0.17) * smoothstep(0.05, 0.6, m), heat); }
+// 一片碎片：uv.x 離這條邊幾 px；uv.y＝編號＋這一片多亮（小數）；dir 這條邊朝哪（斜邊的光由它決定）；power 摻多少 vTint
+vec4 shard(vec2 uv, vec2 dir, float heat, float power) {
+  float e = uv.x, id = floor(uv.y), tone = uv.y - id, g = min(heat, 1.0), px = fwidth(e) + 1e-4, on = smoothstep(0.0, px, e), li = smoothstep(-0.35, 0.95, dot(dir, vec2(-0.42, -0.91))), bevel = smoothstep(2.6, 1.4, e), line = smoothstep(1.0 + px, 0.6, e);
+  vec3 face = (deep(vP / vec2(260.0, 95.0) + id * 0.37, g) * (0.70 + 0.9 * tone) + mix(vec3(0.040, 0.043, 0.100), vec3(0.42, 0.21, 0.03), g) * tone) * mix(mix(0.55, 1.75, li), 0.80 + 0.45 * li, g) + mix(vec3(0.80, 0.84, 1.0), vec3(1.0, 0.9, 0.7), g) * stars(vP, 13.0) * 0.7 + vTint.rgb * power * (0.50 + 0.40 * li);
+  vec3 cut = mix(mix(vec3(0.060, 0.064, 0.150), vec3(0.62, 0.68, 0.94), li), mix(vec3(0.62, 0.30, 0.04), vec3(1.0, 0.88, 0.50), li), g) + vTint.rgb * power * 0.35;
+  face = mix(face, cut, bevel * 0.80); face = mix(face, mix(vec3(0.80, 0.86, 1.0), vec3(1.0, 0.95, 0.76), g), line * mix(0.30 + 0.70 * li, 1.0, g)); face = mix(face, vec3(1.0, 0.98, 0.90), clamp(heat - 1.0, 0.0, 1.0));
+  return vec4(min(face, 1.0), 0.95) * on; }
+// 整塊的玻璃：圓鈕（uv −1～1，切成一瓣一瓣的寶石面）、河道（u 5～6，一片片斜接的板，power＝全長 px）、漩渦（圓的而且 power ≥ 9）
+vec4 slab(vec2 uv, float d, float heat, float power) {
+  bool lane = uv.x > 2.0; vec3 dust = mix(vec3(0.80, 0.84, 1.0), vec3(1.0, 0.9, 0.7), heat);
+  if (!lane && power > 8.5) { float g = atan(uv.y, uv.x) + log(d + 0.10) * 1.9, lift = (power - 9.0) * 1.7 * smoothstep(1.0, 0.55, d) * smoothstep(0.05, 0.35, d) + 0.30; return vec4((deep(vec2(g * 0.63662, d * 1.5), heat) * 1.25 + dust * stars(vec2(g * 3.1831, d * 11.0) * 9.0, 9.0) * 0.6) * lift, 0.80) * smoothstep(1.0, 0.72, d); }
+  float s, e, cell, seam;
+  if (lane) { s = (clamp(uv.x, 5.0, 6.0) - 5.0) * power; e = length(vec2(max(max(5.0 - uv.x, uv.x - 6.0), 0.0), uv.y)); float q = (s + uv.y * 11.0 * (h21(vec2(floor(s / 34.0), 3.0)) - 0.5)) / 34.0; cell = floor(q); seam = min(q - cell, cell + 1.0 - q) * 34.0; }
+  else { float a = atan(uv.y, uv.x) * 1.11408 + 0.35, f = a - floor(a); e = d; cell = floor(a); seam = min(f, 1.0 - f) * 5.6 * d; if (d < 0.46) { cell = 9.0; seam = 9.0; } seam = min(seam, abs(d - 0.46) * 9.0); }
+  float px = fwidth(e) + 1e-4, on = smoothstep(1.0, 1.0 - px * 1.5, e), tone = h21(vec2(cell, 7.0)), rim = smoothstep(0.84, 0.97, e), up = clamp(0.5 - 0.62 * uv.y - (lane ? 0.0 : 0.30 * uv.x), 0.0, 1.0);
+  vec3 c = deep(vP / vec2(380.0, 140.0) + cell * 0.13, heat) * (0.80 + 0.75 * tone) + mix(vec3(0.020, 0.022, 0.058), vec3(0.30, 0.15, 0.02), heat) + dust * stars(vP, 14.0) * 0.55; c += mix(vec3(0.17, 0.19, 0.33), vec3(0.55, 0.36, 0.12), heat) * smoothstep(1.1, 0.2, seam) * 0.8;
+  c = mix(c, mix(mix(vec3(0.10, 0.11, 0.22), vec3(0.55, 0.60, 0.84), up), mix(vec3(0.62, 0.32, 0.05), vec3(1.0, 0.86, 0.48), up), heat), rim * 0.75); return vec4(min(c, 1.0), lane ? 0.90 : 0.94) * on; }`,
+  `else if (vKind == 20) c = shard(vUv, vDir, heat, power);
+  else if (vKind == 21) c = slab(vUv, d, heat, power);`],
 };
 export const noteFS = look => `#version 300 es
 precision highp float; in vec2 vUv, vP, vDir; in vec3 vLook; in vec4 vTint; flat in int vKind; out vec4 o;
@@ -67,8 +91,8 @@ vec4 glass(vec2 uv, float d, float heat, float power) {
 
 ${MORE[look][0]}
 void main() {
-  float heat = max(vLook.x, 0.0), a = vLook.y, power = vLook.z, d = length(vUv); vec4 c; vec3 art = texture(uArt, vUv).rgb;
-  if (vKind == 0) c = metal(art, normalize(vDir + vec2(1e-6, 0.0)), heat, power);
+  float heat = max(vLook.x, 0.0), a = vLook.y, power = vLook.z, d = length(vUv); vec4 c;
+  if (vKind == 0) c = metal(texture(uArt, vUv).rgb, normalize(vDir + vec2(1e-6, 0.0)), heat, power);
   else if (vKind == 1) { float g = smoothstep(1.0, 0.0, d); c = vec4(vTint.rgb, 1.0) * g * (0.35 + 0.65 * g); } // 襯底的暗暈
   else if (vKind == 2) { float g = max(0.0, 1.0 - d); g = g * g * 0.55 + pow(g, 6.0) * 0.6; c = vec4(vTint.rgb * g, g * 0.82); } // 光暈：帶一點遮蓋，在雪地、石板這種亮背景上才看得到顏色（只疊亮會洗成白的）
   else if (vKind == 3) c = glass(vUv, d, heat, power);

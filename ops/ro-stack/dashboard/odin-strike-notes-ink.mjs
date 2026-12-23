@@ -48,8 +48,7 @@ export const ink = {
   growing(P, x, y, r, { grow, heat, alpha, back }) { for (let i = 0; i < 4; i++) stroke(P, 12, arc(x, y, r, DIAG * (2 * i + 1) - 0.76, 1.44), 'leaf', { s: 0.86 * grow, inside: true, heat, alpha, back }); },
 
   river(P, C, { shown, wide, u, open, heat, alpha }) { // 淡墨的河道＋兩岸各一筆
-    const k = P.k, a = [0, 0, 0, 0], b = [0, 0, 0, 0], cap = 4, seg = 48; shown(0, a); shown(1, b); // 前後各 4 節是圓頭
-    P.strip(seg, (f, q) => { const i = f * seg, end = i < cap ? a : i > seg - cap ? b : null; if (!end) { shown((i - cap) / (seg - 2 * cap), q); return; } const d = (end === a ? i / cap - 1 : (i - seg + cap) / cap) * wide; q[0] = end[0] + end[2] * d; q[1] = end[1] + end[3] * d; q[2] = end[2]; q[3] = end[3]; }, { ...WASH, rect: [0, -1, 0, 1], along: f => { const i = f * seg; return i < cap ? 4 + i / cap : i > seg - cap ? 6 + (i - seg + cap) / cap : 5 + (i - cap) / (seg - 2 * cap); }, lo: -wide, hi: wide, alpha, heat, back: 1 });
+    const k = P.k; P.road(shown, wide, { ...WASH, alpha, heat, back: 1 });
     if (open <= 0.98) return;
     const E = C.edge, m = E.length - 1, spot = f => Math.min(m, Math.round(f * m));
     stroke(P, m, (f, q) => { const e = E[spot(f)]; q[0] = e[0]; q[1] = e[1]; q[2] = e[2]; q[3] = e[3]; }, 'rail', { s: 1.05, gap: -2.4, along: f => C.run[spot(f)] / (170.7 * k), heat, alpha: alpha * clamp((u - 200) / 160), back: 1 });

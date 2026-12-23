@@ -411,6 +411,7 @@ const browserFiles = [
   "odin-strike-notes-ink.mjs",
   "odin-strike-notes-paint.mjs",
   "odin-strike-notes-pen.mjs",
+  "odin-strike-notes-rift.mjs",
   "odin-strike-notes.mjs",
   "odin-strike-numbers.mjs",
   "odin-strike-path.mjs",

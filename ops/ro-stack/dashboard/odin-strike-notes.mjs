@@ -4,15 +4,16 @@
 // 共用的規則（學會一種外觀，另外兩種不用重學）：
 //   判定線＝一條乾淨的正圓細線，裝飾只長在線外；「現在」＝整圈燒成金色＋四個斜角十字光＋四顆燈全亮；四顆燈跟著鼓一顆顆亮，第四顆＝現在（減少動態只剩這四顆）；
 //   金色只留給這一刻與正在做對的事；月白＝會動的東西、星藍＝路與進度、淡玫瑰＝失手。
-// 原廠對照：roBrowserLegacy Renderer/Effects/LockOnTarget.js:67-75 的鎖定圈＝一張預先畫好的圖、等速縮小；照做（預先畫好的圖＋小方塊＋等速縮），差別只在圖存起伏不存顏色：同一張要有「還沒、現在、失手」三種樣子。
+// 原廠對照：roBrowserLegacy Renderer/Effects/LockOnTarget.js:81-98 的鎖定圈＝一張預先畫好的圖、等速縮小；照做（預先畫好的圖＋小方塊＋等速縮），差別只在圖存起伏不存顏色：同一張要有「還沒、現在、失手」三種樣子。
 import { KIND, NOTE_MS, NOTE_TINT, RECT, TAU, TOP, arc, at, bump, clamp, corner, follow, heatAt, in2, mix, out3, pen, rand, wrap } from './odin-strike-notes-pen.mjs';
 import { forge } from './odin-strike-notes-forge.mjs';
 import { ink } from './odin-strike-notes-ink.mjs';
+import { rift } from './odin-strike-notes-rift.mjs';
 export { NOTE_CAP, NOTE_FLOATS, NOTE_LAYOUT, NOTE_MS, NOTE_TINT, heatAt } from './odin-strike-notes-pen.mjs';
 const { gold, moon, star, night, white, silver, jade } = NOTE_TINT;
 
 // ---- 外觀：每次神力集滿抽一種，不連續兩次一樣；MISS 重試用同一套（和手勢種類各抽各的）----
-export const NOTE_SKINS = Object.freeze({ forge, ink });
+export const NOTE_SKINS = Object.freeze({ forge, ink, rift });
 export const LOOKS = Object.freeze(Object.keys(NOTE_SKINS));
 export function drawLook(last = null, rnd = Math.random) { const list = LOOKS.length > 1 ? LOOKS.filter(k => k !== last) : LOOKS; return list[Math.floor(rnd() * list.length)]; }
 export const wordSet = (look, set) => (look === 'forge' ? set : `${look}-${set}`); // 等級字跟著外觀走：set 'word' 英文、'ink' 中文 → 素材表（GRADE_FILES）的鍵，檔名 strike-grade-<鍵>-<級>.webp
@@ -46,7 +47,7 @@ function target(P, c, { alpha = 1, heat = 0, lamps = 0, back = 1, flash = 0, bea
 function approach(P, { x, y, r }, near, { kind = 'disc', alpha = 1, t = 0, size = 1, far = 4, heat = 0, back = 0, plates = false }) {
   if (alpha <= 0.004) return;
   const p = r * near, close = clamp((far - near) / (far - 1)), s = size * mix(0.66, 1, close), push = clamp((1.6 - near) / 0.6), away = clamp((near - 1) * 5), k = P.k;
-  P.dark(x, y, p + 6 * s * k, 24 * size, 0.62 * alpha * away);
+  P.dark(x, y, p, 21 * size, 0.74 * alpha * away); // 襯在線的正下方：雪地、亮石板上也分得出那條線
   for (const [q, a] of size < 1 ? [[0.07, 0.42]] : [[0.055, 0.42], [0.12, 0.20]]) P.line(x, y, p * (1 + q * (1.5 - close * 0.7)), 2.2 * size, { alpha: a * alpha * away }); // 後面拖著殘影
   P.skin.coming(P, x, y, p, { kind, near, s, size, push, t, plates, heat, alpha, back });
   P.line(x, y, p, 3.6 * size * mix(0.9, 1.25, push), { alpha: alpha * (1 - 0.7 * heat), tint: moon, power: 1 + 0.5 * push, back });
@@ -212,7 +213,7 @@ function paintSpin(P, t, s, { speed = 0, angle = 0, goals = [1, 1.6, 2.2] }) {
   const { c: [x, y], R } = s.lay, ms = s.plan.ms, u = s.u, k = P.k, S = P.skin, idle = u === null, dead = s.deadAt !== null, gone = dead ? clamp((t - s.deadAt) / NOTE_MS.miss) : 0, a0 = (idle && !s.open ? 0.45 : 1) * (1 - gone * 0.65);
   const full = goals[2], p = clamp(s.turns / full), fast = clamp(speed / 1.6), power = clamp(0.3 + 0.7 * Math.max(p, fast)), dt = idle ? -1e4 : u - ms, heat = heatAt(dt), won = p >= 1, tone = won ? gold : star;
   P.shade(x, y, R * 1.45, 0.75 * a0 * S.veil, 0.95); S.whirl(P, x, y, R, { angle, power, p, fast, won, alpha: a0 });
-  P.dark(x, y, R, 36, 0.8 * a0, 0.4); P.shine(x, y, R, 60, heat, gold, 0.4); S.big(P, x, y, R, { spin: angle, heat, alpha: a0, power: 0.6 + 1.2 * power, back: 0.4 });
+  P.dark(x, y, R, 36, 0.8 * a0, 0.4); P.shine(x, y, R, 60, heat, gold, 0.4); S.big(P, x, y, R, { spin: angle, whole: true, heat, alpha: a0, power: 0.6 + 1.2 * power, back: 0.4 });
   for (const d of S.edges) P.line(x, y, R + d * k, 2.4, { alpha: 0.9 * a0 * (1 - heat), power: 1.2, back: 0.4 });
   // 外圈的槽：轉到哪亮到哪；三顆寶石＝不錯、漂亮、神準；下面的刻痕＝轉滿幾圈
   const G = R + 20 * k, e = TOP + TAU * p; P.dark(x, y, G, 13, 0.85 * a0); P.line(x, y, G, 1.8, { alpha: 0.45 * a0 });

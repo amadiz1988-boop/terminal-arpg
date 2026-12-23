@@ -11,7 +11,7 @@ export const READY = Object.freeze({ z: 42 }); // 示範的光疊在哪一層（
 
 // ---- 抓節奏（使用者 12/23：「像 osu，一個圈圈收到重疊的時候去按，就是一個 perfect 打擊。我想要做成那樣子，就是負片」「一定要是前三級才能命中…太偏了就直接跳 MISS，能量不要消失，讓他繼續嘗試」）----
 // 一輪 loop 拍：3 下輕鼓預告，下一拍就是「斬」（兩環重疊＋重鼓），剩下是空拍。永遠同一個速度，才學得會；MISS 也不會打斷節拍。
-// 環等速縮：osu DrawableHitCircle.cs:94、197 從 4 倍縮到 1 倍、全程線性，所以預判得到；原廠的鎖定圈也是等速縮（LockOnTarget.js:67-75）。縮 1800／1500／1200 毫秒＝osu AR 0／2.5／5（OsuHitObject.cs:37-47）。
+// 環等速縮：osu DrawableHitCircle.cs:94、197 從 4 倍縮到 1 倍、全程線性，所以預判得到；原廠的鎖定圈也是等速縮（LockOnTarget.js:81-98）。縮 1800／1500／1200 毫秒＝osu AR 0／2.5／5（OsuHitObject.cs:37-47）。
 // 一輪 3.0～3.2 秒：兩次負片的起點至少隔 3 秒（光敏），MISS 之後最多等 3.2 秒就有下一圈。
 export const PACE = Object.freeze({ slow: Object.freeze({ step: 600, loop: 5 }), mid: Object.freeze({ step: 500, loop: 6 }), fast: Object.freeze({ step: 400, loop: 8 }) });
 // ★ perfect ±80（osu 最寬的 Great，OsuHitWindows.cs:12；Phigros 的 Perfect 也是 ±80）、great ±160、good ±500（使用者 12/23 放寬）。counts 幾下預告；from 從目標環的幾倍開始；ahead 鼓提早幾毫秒交給聲音時鐘；

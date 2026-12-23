@@ -93,7 +93,7 @@ function rig(kind, { shown = new Set(KINDS), mobs = MOBS, goal = world().goal } 
   const run = (ms, how) => { let down = false, from = null; for (const end = t + ms; t < end; t += 10) {
     g.set(true, kind, t); const s = g.scene(t); if (how && s?.live) { const free = s.plan.free; if (free && s.open && from === null) from = t + 50; const p = free ? (from === null ? { down: false } : G.bot(s.lay, t - from, how)) : G.bot(s.lay, s.u ?? -999, how); if (p.down && !down) g.down(p.x + 140, p.y + 90, t); else if (p.down) g.move(p.x + 140, p.y + 90); else if (down) g.up(t); down = p.down; }
     g.tick(t); if (how && land.length) return; } };
-  return { g, land, beats, count, run, get t() { return t; } };
+  return { g, land, beats, count, run, stall(ms) { t += ms; }, get t() { return t; } };
 }
 test('接線：命中只交一次結果，刀路是頁面座標；收圈時完全不插手', () => {
   for (const kind of ['tap', 'slide', 'spin', 'hold']) { const r = rig(kind); r.run(9000, {}); assert.equal(r.land.length, 1, kind); assert.equal(r.land[0].grade, 'perfect'); const { hit } = r.g.scene(r.t); assert.equal(r.land[0].lay, hit.lay, '排在哪也一起交（第二刀、整圈、等級字要用）'); assert.deepEqual(r.land[0].cuts[0].map(p => [p.x - 140, p.y - 90].map(Math.round)), hit.line.map(p => p.map(Math.round))); assert.ok(r.land[0].cuts[0].every((p, i) => p.t === i * 12)); r.g.set(false, kind, r.t); assert.equal(r.g.active(), false); assert.equal(r.land.length, 1); }
@@ -110,6 +110,9 @@ test('示範：每種第一次做一遍、不算成績、做完記住；玩家�
   for (const kind of ['tap', 'slide', 'spin', 'hold']) {
     const shown = new Set(), r = rig(kind, { shown }); r.run(1300); assert.ok(r.g.scene(r.t).ghost, `${kind} 有示範的手指`); r.run(3600); assert.equal(r.g.scene(r.t).ghost, null); assert.equal(shown.size, 1); assert.equal(r.land.length, 0);
     const seen = new Set(), q = rig(kind, { shown: seen }); q.run(1300); const s = q.g.scene(q.t), at = s.lay.spots?.[0] ?? s.lay.track?.[0] ?? [100, 500]; q.g.down(at[0] + 140, at[1] + 90, q.t); assert.equal(q.g.scene(q.t).ghost, null); assert.equal(q.land.length, 0, `${kind} 叫停示範卻跳了 ${q.land[0]?.grade}`); assert.equal(seen.size, 1); assert.equal(q.g.scene(q.t).u !== null && G.PLAN[s.kind].free === true, G.PLAN[s.kind].free === true, '轉盤、蓄力：這一下就開始'); }
+});
+test('示範途中畫面卡住半秒以上：玩法重來、示範也跟著從頭做一遍，不會停在那裡；做完照樣記住（整頁測試抓到：示範的手指照舊時間走，永遠做不完）', () => {
+  for (const kind of ['tap', 'slide', 'spin', 'hold']) for (const at of [900, 1500, 2100]) { const shown = new Set(), r = rig(kind, { shown }); r.run(at); r.stall(700); r.run(6200); assert.equal(r.g.scene(r.t).ghost, null, `${kind} 第 ${at} 毫秒卡住：示範還沒做完`); assert.equal(shown.size, 1); assert.equal(r.land.length, 0); }
 });
 test('沒人理：5 輪（轉盤、蓄力是 15 秒沒按）就休息 10 秒（導演可以換鏡、沒有鼓、什麼都不畫，不會一直蓋在主角身上），一碰就重新開始', () => {
   const r = rig('tap'); r.run(1500); assert.equal(r.g.steady(r.t), true); r.run(15000); assert.equal(r.g.steady(r.t), false); assert.equal(r.g.scene(r.t), null); const n = r.beats.length; r.run(5000); assert.equal(r.beats.length, n); r.g.down(100, 100, r.t); r.run(1500); assert.ok(r.beats.length > n); assert.equal(r.land.length, 0); assert.equal(r.g.steady(r.t), true);

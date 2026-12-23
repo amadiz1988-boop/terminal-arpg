@@ -19,7 +19,7 @@ export const INK_FILES = Object.freeze({ // 兩張字圖：招式名稱六個字
   name: Object.freeze({ bytes: 44078, sha256: 'dbce55f9ef340ba8b7d31818c4481d447c364bc51bcb657eb2715e64a33de085' }),
   digits: Object.freeze({ bytes: 44620, sha256: '56f0bcf952941161bb77086051b40fa256747fe0f7c64f181e22fe44954feb8f' }),
 });
-// 抓節奏的等級字：英文、水墨中文各四張（g211-strike-ui work/src/bake_words.py；水墨字和招式名稱同一支筆）。每次集滿抽一套，只載那四張。字跟著外觀走（odin-strike-notes.mjs wordSet）：word、ink 是甲鍛環的英文、中文，ink-word、ink-ink 是乙墨斬的
+// 抓節奏的等級字：英文、水墨中文各四張（g211-strike-ui work/src/bake_words.py；水墨字和招式名稱同一支筆）。每次集滿抽一套，只載那四張。字跟著外觀走（odin-strike-notes.mjs wordSet）：word、ink 是甲鍛環的英文、中文，ink-*、rift-* 是乙墨斬、丙裂界的
 export const GRADE_FILES = Object.freeze({
   word: Object.freeze({
     perfect: Object.freeze({ w: 618, h: 219, bytes: 46482, sha256: '7e697a2f93de756f806f282909d34024e8eb14db5bcb4804ce85f82b4a33a6ea' }),
@@ -44,6 +44,18 @@ export const GRADE_FILES = Object.freeze({
     great: Object.freeze({ w: 486, h: 333, bytes: 58880, sha256: '76210480b62b905699b0e9c0f1b8e116198f1937f2db7e0123cf77f2ae9f2d77' }),
     good: Object.freeze({ w: 394, h: 276, bytes: 38172, sha256: 'b7b1010418ad2e91bb3f95034eb080a398951a8b395ef47cd0b180959e22fd30' }),
     miss: Object.freeze({ w: 318, h: 202, bytes: 23910, sha256: '8bf265799a2bfec27824ebbe1b78b2827faa0159f75942da0671e73fcee55a0b' }),
+  }),
+  'rift-word': Object.freeze({
+    perfect: Object.freeze({ w: 618, h: 213, bytes: 48294, sha256: '832f81251c79fb969d5c88ca2e8937acc856af51d4256739bfd4624d4a7af5f4' }),
+    great: Object.freeze({ w: 486, h: 207, bytes: 39944, sha256: '7e1e274b239a5099c88c882e5084628e2ea023c1173502b0579cd562878cf7b7' }),
+    good: Object.freeze({ w: 394, h: 210, bytes: 32386, sha256: '6ccc41df47d569c76e6d79a8a49c07e5c8d144dbeb4155ec17cba3602c5d633f' }),
+    miss: Object.freeze({ w: 318, h: 178, bytes: 24956, sha256: '1edd0f815b538990051cf303b77932143cedbdebdd3b639b8b8438c742c7e314' }),
+  }),
+  'rift-ink': Object.freeze({
+    perfect: Object.freeze({ w: 618, h: 396, bytes: 75622, sha256: '0e1f703d32e4dde0005fb9453c664182bde9d25a053653bf7033f967a966044d' }),
+    great: Object.freeze({ w: 486, h: 318, bytes: 62124, sha256: '71db571a3abc5deda655c543a4376ab9207248b3926260b38ae895dac9bde2a5' }),
+    good: Object.freeze({ w: 394, h: 239, bytes: 38634, sha256: '02bbbcb11c00df30c8c1922532d8757b4fc43225f85be836d9735d9b7cdd0d7d' }),
+    miss: Object.freeze({ w: 318, h: 195, bytes: 25930, sha256: '776448ee097f4b3a0198737815ca8c9167ef0974e2e202f0ac6ccff412e3eacb' }),
   }),
 });
 // 節奏手勢外觀的圖集（odin-strike-notes-pen.mjs RECT；g211-strike-ui work/src/bake_atlas.py）：存的是高低起伏不是顏色，無損，不能重壓。notes 每一種外觀都要；ink 墨斬的筆觸，抽到才載（NOTE_SKINS 的 extra）

@@ -128,7 +128,8 @@ export function createGesture({ env, now = () => performance.now(), rnd = Math.r
     env.land({ grade: r.grade, dt: r.dt, cuts: r.line ? [r.line.map(([x, y], i) => ({ x: b.left + x, y: b.top + y, t: i * 12 }))] : null, lay: act.lay });
   }
   function ghost(t) { // 示範：機器手指照著做一遍，結果不算
-    const p = bot(act.lay, t - demo.from - (PLAN[act.lay.kind].free ? 600 : 0)), was = demo.p?.down; if (p.down && !was) act.down(p.x, p.y, t); else if (p.down) act.move(p.x, p.y); else if (was) act.up(t); act.tick(t); demo.p = p; if (act.over() && t >= (demo.end ??= t + 400)) told(t);
+    act.tick(t); const { free } = PLAN[act.lay.kind], { u } = act.state(t); let was = demo.p?.down; if (free && was && u === null) { demo.from = t; was = false; } // 畫面卡住、這一輪重來：示範也從頭
+    const p = bot(act.lay, free ? t - demo.from - 600 : u); if (p.down && !was) { act.down(p.x, p.y, t); if (free) demo.from = t - 600; } else if (p.down) act.move(p.x, p.y); else if (was) act.up(t); demo.p = p; if (act.over() && t >= (demo.end ??= t + 400)) told(t);
   }
   return {
     // 可不可以斬、這一次抽到哪一種：狀態變了才有動作。同一種沒斬出去（MISS、怪不夠、伺服器拒絕）＝同一個位置再來
