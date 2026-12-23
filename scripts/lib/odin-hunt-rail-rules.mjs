@@ -139,10 +139,10 @@ export const RAIL_RULES = [
     for (const every of [2, 4]) { const w = play(mod, '連戰', { every, ms: 480000 }), m = motion(w.frames), near = w.frames.filter(f => f.out && !f.d.departing), ok = near.filter(f => onScreen(mod, w, f)).length / near.length;
       assert.ok(m.cutsPerMin <= BEFORE.cutsPerMin.連戰 / 3 + 0.3, `${62.5 / every} fps：每分鐘硬切 ${m.cutsPerMin.toFixed(1)}`); assert.ok(m.turnA99 <= 160, `${62.5 / every} fps：角加速 p99 ${m.turnA99.toFixed(0)}`); assert.ok(ok >= 0.94, `${62.5 / every} fps：主角在畫面裡 ${(100 * ok).toFixed(1)}%`); }
   }],
-  ['主角這一步要走出畫面就馬上跟，不等這一鏡播滿：三種節奏各 8 分鐘，踏出那種一步之後半秒內就換鏡的 ≥ 14%（實量 17%，不看這件事 10%；camera-polish 之後滑不過去不再馬上用切的，比改前的 22% 少）', mod => {
-    let soon = 0, all = 0; for (const killMs of [3900, 5200, 3300]) { const w = world(mod, { smooth: true }), asks = [], send = w.event; w.event = e => { const f = w.frames.at(-1); if (e.e === 'mv' && f?.out && !f.d.departing && Math.abs(mod.project(f.out.main, [e.tx, e.ty, 0.8], w.aspect).sx) > 1) asks.push([w.tick, f.d.cuts + f.d.glides]); send(e); };
+  ['主角這一步要走出畫面就馬上跟，不等這一鏡播滿：五種節奏各 8 分鐘，踏出那種一步之後半秒內就換鏡的 ≥ 20%（實量 26%，不看這件事 15%；camera-polish 之後滑不過去不再馬上用切的，比改前的 22% 少）', mod => {
+    let soon = 0, all = 0; for (const killMs of [3300, 3900, 4500, 5200, 6500]) { const w = world(mod, { smooth: true }), asks = [], send = w.event; w.event = e => { const f = w.frames.at(-1); if (e.e === 'mv' && f?.out && !f.d.departing && Math.abs(mod.project(f.out.main, [e.tx, e.ty, 0.8], w.aspect).sx) > 1) asks.push([w.tick, f.d.cuts + f.d.glides]); send(e); };
       w.director.set(true, w.tick); w.run(480000, hunt(w, { smooth: true, killMs })); all += asks.length; soon += asks.filter(([at, n]) => w.frames.some(f => f.at >= at && f.at <= at + 500 && (f.d.departing || f.d.cuts + f.d.glides > n))).length; }
-    assert.ok(all >= 100, `前提：要走出畫面的步 ${all} 次`); assert.ok(soon / all >= 0.14, `半秒內跟上的只有 ${((100 * soon) / all).toFixed(0)}%`);
+    assert.ok(all >= 100, `前提：要走出畫面的步 ${all} 次`); assert.ok(soon / all >= 0.2, `半秒內跟上的只有 ${((100 * soon) / all).toFixed(0)}%`);
   }],
   ['滑的路上不進樹、不穿地，主角看得見；景深：滑到一半一定全清楚（FOCUS-RULES R10 移動中不准近焦），到位才帶進來', mod => {
     const tree = (x, y) => ((x % 11) + 11) % 11 < 2 && ((y % 9) + 9) % 9 < 2; let low = 0, inside = 0, touch = 0, free = 0, from = null, mid = 0, seen = 0, all = 0;
