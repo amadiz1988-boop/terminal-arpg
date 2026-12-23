@@ -30,13 +30,13 @@ const COUNTS = text => { const from = "    clock, live: () => running, bar: () =
 // 機器忙時（自動檢查同時跑好幾組）12 下可能超過 8 秒才打完：和倒數無關的案例把打鬥時間拉長；8 秒到了自己爆開在「伺服器不給」最後一段與 test-g211-odin-gold.mjs 驗
 const UNHURRIED = text => { assert.ok(text.includes('fightMs: 8000')); return text.replace('fightMs: 8000', 'fightMs: 60000'); };
 
-async function open({ gold, strike, wallet = 12, leak = false, width = 390, height = 760, lost = 0, unhurried = false } = {}) {
+async function open({ gold, strike, wallet = 12, leak = false, width = 390, height = 760, lost = 0, missing = 0, unhurried = false } = {}) {
   const s = await openSightPage({ viewport: { width, height }, transformAsset: (p, text) => (p === '/odin-rbl-bundle/odin-rbl-stage.js' ? "throw new Error('test: 用原始碼樹');" : p === '/odin-rbl-stage.mjs' ? `import '/__patch.mjs';\n${text}` : p === '/odin-gold-show.mjs' ? COUNTS(text) : p === '/odin-gold-play.mjs' && unhurried ? UNHURRIED(text) : text) });
-  const { page } = s, asked = [], sent = []; let ss = 0, seq = 0, answer = null, bag = wallet;
+  const { page } = s, asked = [], sent = []; let ss = 0, seq = 0, answer = null, bag = wallet, missed = 0;
   if (leak) await page.addInitScript(leakProbe);
   page.on('request', r => { const p = new URL(r.url()).pathname; if (/odin-gold/.test(p)) asked.push(p); });
   await page.route('**/__patch.mjs', route => route.fulfill({ contentType: 'text/javascript', body: PATCH }));
-  await page.route('**/ro/client/**', route => { const p = new URL(route.request().url()).pathname; if (p === '/ro/client/rbl/scope.json') return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ scope: { maps: [MAP, 'prt_fild07'] }, tables: {} }) }); if (/poring\.(spr|act)$/.test(p)) return route.fulfill({ contentType: 'application/octet-stream', body: p.endsWith('spr') ? SPR : ACT }); return route.fulfill({ status: 404, body: '' }); });
+  await page.route('**/ro/client/**', route => { const p = new URL(route.request().url()).pathname; if (p === '/ro/client/rbl/scope.json') return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ scope: { maps: [MAP, 'prt_fild07'] }, tables: {} }) }); if (/poring\.spr$/.test(p) && missed < missing) { missed++; return route.fulfill({ status: 503, body: '' }); } if (/poring\.(spr|act)$/.test(p)) return route.fulfill({ contentType: 'application/octet-stream', body: p.endsWith('spr') ? SPR : ACT }); return route.fulfill({ status: 404, body: '' }); });
   await page.route('**/ro/data/map-info/**', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ monsters: [{ id: 1002, isBoss: false }], bossMonsters: [] }) }));
   await page.route('**/api/gacha/assets/**', route => route.fulfill({ contentType: 'image/png', body: PNG }));
   await page.route('**/ownership/commands', route => {
@@ -48,7 +48,7 @@ async function open({ gold, strike, wallet = 12, leak = false, width = 390, heig
   const until = (name, fn, ms = 40000) => poll(name, fn, ms).catch(async error => { throw new Error(`${error.message}：${JSON.stringify(await diag().catch(() => null))}`); });
   const say = (data, status, extra = {}) => s.raw('command', JSON.stringify({ characterId: 9, command: { commandId: data.commandId, charId: 9, seq: ++seq, action: 'odin_gold', status, reasonCode: null, ...extra } }));
   let id = 70;
-  const t = Object.assign(s, { asked, sent, diag, until, refuse: fn => { answer = fn; }, bag: () => bag, push: f => s.delta({ gold: f }), wallet(n) { bag = n; s.delta({ wallet: n }); },
+  const t = Object.assign(s, { asked, sent, diag, until, refuse: fn => { answer = fn; }, bag: () => bag, missed: () => missed, push: f => s.delta({ gold: f }), wallet(n) { bag = n; s.delta({ wallet: n }); },
     base(map = MAP, at = [200, 200]) { ss = 0; s.sight({ k: 'base', ss: 0, why: 'MAP', map, self: { id: SELF, kd: 'pc', cls: 0, x: at[0], y: at[1], dir: 4, st: 0, spd: 150, opt: 0, lv: 50, look: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0], src: 'sight' } }); },
     send: (...ev) => s.ev(++ss, ...ev.map(e => ({ at: Date.now(), ...e }))),
     herd(n) { const ids = Array.from({ length: n }, (_, i) => 5000 + i); t.send(...ids.map((i, k) => ({ e: 'in', id: i, kd: 'mob', cls: 1002, x: 197 + k % 7, y: 196 + Math.floor(k / 7), dir: 0, st: 0, spd: 400, opt: 0, lv: 1, src: 'sight' }))); return ids; },
@@ -94,7 +94,7 @@ test('總開關關著（gold 是 null）：不下載任何檔、不建任何東�
 test('整隻走一次（全螢幕）：第一下只送「哪一隻」一次；每一下都算、不吃手；代幣一枚不少飛進臨時代幣列，演完等於伺服器的餘額，1.5 秒後收起（R4-1～5、R4-7）', { timeout: 180000 }, async () => {
   const s = await open({ gold: {}, wallet: 128, unhurried: true });
   try {
-    await s.full(); s.herd(24); await s.until('怪群站好', async () => (await s.mobs()) === 24); await s.until('備好', async () => (await s.diag())?.ready); const { id } = await s.come();
+    await s.full(); s.herd(24); await s.until('怪群站好', async () => (await s.mobs()) === 24); await s.until('接好', s.diag); const { id } = await s.come();
     // 牠不是怪：不是 TYPE_MOB（斷界名單、血條、傷害數字、貼玻璃都只看 TYPE_MOB）、滑鼠選不到、伺服器那 24 隻一隻不多
     assert.deepEqual(await s.evaluate(() => { const E = window.__rbl.EntityManager, T = window.__rbl.Entity, e = E.get('g8l-gold-poring'); return [e.objecttype === T.TYPE_PET, Number.isNaN(e.boundingRect.x1), e.life.display]; }), [true, true, false]); assert.equal(await s.mobs(), 24);
     assert.equal(await s.bar(), null, '還沒打：上面沒有多的東西'); assert.deepEqual(s.sent, []);
@@ -115,7 +115,7 @@ test('整隻走一次（全螢幕）：第一下只送「哪一隻」一次；�
 test('點不中：離牠遠的地方照樣轉鏡頭、不送指令；沒人打 12 秒就溜走、沒有代幣，同一隻再推一次也不出來（R3-5、R4-6）；全程看得到、點得到、不擋臉', { timeout: 180000 }, async () => {
   const s = await open({ gold: {}, wallet: 5 });
   try {
-    await s.full(); s.herd(20); await s.until('備好', async () => (await s.diag())?.ready); const one = await s.come(), t0 = Date.now(), before = await s.camera(), off = [];
+    await s.full(); s.herd(20); await s.until('接好', s.diag); const one = await s.come(), t0 = Date.now(), before = await s.camera(), off = [];
     const away = await s.evaluate(() => { const b = odinGold.diagnostics().body, r = document.querySelector('.combat-window #log').getBoundingClientRect(); return b.y > r.top + r.height / 2 ? [r.left + r.width / 2, r.top + r.height * 0.3] : [r.left + r.width / 2, r.top + r.height * 0.78]; }); // eslint-disable-line no-undef
     await s.page.mouse.move(...away); await s.page.mouse.down(); await s.page.mouse.move(away[0] + 60, away[1], { steps: 4 }); await s.page.mouse.up(); assert.notDeepEqual(await s.camera(), before, '別的地方拖＝轉鏡頭'); assert.equal((await s.diag()).count, 0); { let was = null; await s.until('鏡頭轉完', async () => { const now = await s.evaluate(() => [...window.__rbl.Camera.angle].map(v => v.toFixed(1)).join()), same = now === was; was = now; return same; }); await wait(600); } // 玩家自己轉鏡頭的那一下，牠要追上來
     // 溜走之前一直取樣：在畫面裡、離邊緣有距離、摸得到遊戲畫面（沒有被按鈕蓋住）、不在主角臉上
@@ -131,7 +131,7 @@ test('點不中：離牠遠的地方照樣轉鏡頭、不送指令；沒人打 1
 test('伺服器不給：沒有代幣、牠溜走、說一句白話；沒回應也一樣，而且不亂寫數字；回條對不上帳就不演（R4-5）', { timeout: 180000 }, async () => {
   const s = await open({ gold: {}, wallet: 40 });
   try {
-    await s.full(); await s.until('備好', async () => (await s.diag())?.ready); const gone = async text => { await s.until(`說「${text}」`, async () => ((await s.count()).note ?? '').includes(text)); assert.equal((await s.count()).tokens, 0); await s.until('收起來', async () => { const d = await s.diag(); return d.phase === null && !d.show && (await s.bar()) === null; }); assert.equal(await s.top(), '40'); };
+    await s.full(); await s.until('接好', s.diag); const gone = async text => { await s.until(`說「${text}」`, async () => ((await s.count()).note ?? '').includes(text)); assert.equal((await s.count()).tokens, 0); await s.until('收起來', async () => { const d = await s.diag(); return d.phase === null && !d.show && (await s.bar()) === null; }); assert.equal(await s.top(), '40'); };
     await s.come(); await s.punch(); await s.until('送出', () => s.sent.length === 1); s.reject(s.sent[0], 'ODIN_GOLD_GONE'); await gone('慢了一步，金色波利已經溜走了');
     s.refuse(() => ({ status: 422, body: { error: 'invalid_payload', code: 'ODIN_GOLD_OFF', admission: 'refused' } })); await s.come(); await s.punch(); await gone('金色波利目前沒有開放'); s.refuse(null);
     await s.come(); await s.punch(); await s.until('送出', () => s.sent.length === 3); s.say(s.sent[2], 'CONFIRMED', { receipt: { gold: { id: s.sent[2].id, tokens: 100, before: 40, wallet: 41 } } }); await gone('這次沒有打到');
@@ -144,15 +144,22 @@ test('伺服器不給：沒有代幣、牠溜走、說一句白話；沒回應�
 test('斷線重送：第一次沒送到，用同一個編號再送，只演一次；打到一半斷線：代幣已在帳上，重連後數字直接是對的、不補演（R4-5）', { timeout: 180000 }, async () => {
   const s = await open({ gold: {}, wallet: 7, lost: 1, unhurried: true });
   try {
-    await s.full(); await s.until('備好', async () => (await s.diag())?.ready); await s.come(); await s.punch(); await s.until('重送', () => s.sent.length === 2, 30000); assert.deepEqual(s.sent[1], s.sent[0], '同一個編號、同一份內容'); s.pay(s.sent[1], 3); await s.until('知道幾枚', async () => (await s.diag()).cast === null); for (let i = 0; i < 11; i++) await s.punch(i % 4, 2); await s.until('演完', async () => (await s.diag()).counting === false); assert.equal(await s.top(), '10');
+    await s.full(); await s.until('接好', s.diag); await s.come(); await s.punch(); await s.until('重送', () => s.sent.length === 2, 30000); assert.deepEqual(s.sent[1], s.sent[0], '同一個編號、同一份內容'); s.pay(s.sent[1], 3); await s.until('知道幾枚', async () => (await s.diag()).cast === null); for (let i = 0; i < 11; i++) await s.punch(i % 4, 2); await s.until('演完', async () => (await s.diag()).counting === false); assert.equal(await s.top(), '10');
     await s.come(); for (let i = 0; i < 5; i++) await s.punch(); await s.until('送出', () => s.sent.length === 3); s.pay(s.sent[2], 50); await wait(100); await s.evaluate(() => globalThis.roOdinSight.streamClosed()); assert.deepEqual([(await s.diag()).phase, (await s.diag()).counting, await s.evaluate(() => document.querySelectorAll('.odin-gold-show, .odin-gold-bar').length)], [null, false, 0]); assert.equal(await s.top(), '60'); assert.deepEqual(s.errors, []);
+  } finally { await s.bye(); }
+});
+
+test('網路不穩：精靈檔載不到，牠說來了之後自己再載，載到就出來（鐵律 10：一隻最多三次、中間隔開）', { timeout: 180000 }, async () => {
+  const s = await open({ gold: {}, wallet: 5, missing: 3 });
+  try {
+    await s.full(); await wait(1500); assert.equal((await s.diag()).ready, false, '沒載到、還沒有牠：不一直重試'); await s.come(); await s.punch(); await s.until('打得到', () => s.sent.length === 1); assert.equal(s.missed(), 3);
   } finally { await s.bye(); }
 });
 
 test('非全螢幕：代幣飛進頁面上方原有的代幣列，不另外滑出一個；餘額上千也看得到一枚一枚加（R4-3）', { timeout: 180000 }, async () => {
   const s = await open({ gold: {}, wallet: 1234, unhurried: true });
   try {
-    await s.full({ screen: false }); await s.until('備好', async () => (await s.diag())?.ready); assert.equal(await s.top(), '1.2K'); await s.come(); await s.punch(); await s.until('送出', () => s.sent.length === 1); await s.until('先停在舊的數字', async () => (await s.top()) === '1,234'); await s.watch('#topBarTokenCount'); s.pay(s.sent[0], 20); await s.until('知道幾枚', async () => (await s.diag()).cast === null); for (let i = 0; i < 6; i++) { await s.slash(i); await wait(150); } assert.equal(await s.bar(), null);
+    await s.full({ screen: false }); await s.until('接好', s.diag); assert.equal(await s.top(), '1.2K'); await s.come(); await s.punch(); await s.until('送出', () => s.sent.length === 1); await s.until('先停在舊的數字', async () => (await s.top()) === '1,234'); await s.watch('#topBarTokenCount'); s.pay(s.sent[0], 20); await s.until('知道幾枚', async () => (await s.diag()).cast === null); for (let i = 0; i < 6; i++) { await s.slash(i); await wait(150); } assert.equal(await s.bar(), null);
     await s.until('全部飛到', async () => (await s.seen()).includes('1,254')); const seen = (await s.seen()).map(v => Number(v.replace(',', ''))), up = seen.slice(0, seen.indexOf(1254) + 1); assert.ok(up.length > 3 && up.every((n, i) => !i || n > up[i - 1]), String(seen)); await s.until('演完', async () => (await s.diag()).counting === false); await s.until('平常的寫法', async () => (await s.top()) === '1.2K'); assert.deepEqual(s.errors, []);
   } finally { await s.bye(); }
 });
@@ -160,7 +167,7 @@ test('非全螢幕：代幣飛進頁面上方原有的代幣列，不另外滑�
 test('被視窗蓋住、補給、眼睛半開時：收起來、倒數停住，回來接著算；換了圖就不在了；同一張圖瞬移會跟上來（R3-5、base）', { timeout: 180000 }, async () => {
   const s = await open({ gold: {}, wallet: 5 });
   try {
-    await s.full(); await s.until('備好', async () => (await s.diag())?.ready); await s.come(); await s.evaluate(() => { const d = document.createElement('div'); d.id = 'cover'; d.style.cssText = 'position:fixed;inset:0;z-index:99'; document.body.append(d); }); await s.until('收起來', async () => { const d = await s.diag(); return d.stopped && d.body.alpha === 0; }); const { play } = await s.diag(); await wait(900); assert.equal((await s.diag()).play, play, '倒數停住'); await s.evaluate(() => document.getElementById('cover').remove()); await s.until('回來', async () => { const d = await s.diag(); return !d.stopped && d.body.alpha === 1; }); assert.ok((await s.diag()).play < play + 4000, '接著算，不重來');
+    await s.full(); await s.until('接好', s.diag); await s.come(); await s.evaluate(() => { const d = document.createElement('div'); d.id = 'cover'; d.style.cssText = 'position:fixed;inset:0;z-index:99'; document.body.append(d); }); await s.until('收起來', async () => { const d = await s.diag(); return d.stopped && d.body.alpha === 0; }); const { play } = await s.diag(); await wait(900); assert.equal((await s.diag()).play, play, '倒數停住'); await s.evaluate(() => document.getElementById('cover').remove()); await s.until('回來', async () => { const d = await s.diag(); return !d.stopped && d.body.alpha === 1; }); assert.ok((await s.diag()).play < play + 4000, '接著算，不重來');
     s.base(MAP, [230, 180]); await s.until('瞬移後跟上來', async () => { const d = await s.diag(); return d.phase === 'find' && d.body?.alpha === 1 && Boolean(await s.evaluate(() => { const e = window.__rbl.EntityManager.get('g8l-gold-poring'), h = window.__rbl.Session.Entity; return e && Math.hypot(e.position[0] - h.position[0], e.position[1] - h.position[1]) < 20; })); }); assert.equal(await s.punch(), true); await s.until('打得到', () => s.sent.length === 1); s.reject(s.sent[0], 'ODIN_GOLD_GONE'); await s.until('走了', async () => (await s.diag()).phase === null);
     await s.come(); s.base('prt_fild07'); s.push({}); await s.until('換圖就不在了', async () => (await s.diag()).phase === null); assert.equal(s.sent.length, 1); assert.deepEqual(s.errors, []);
   } finally { await s.bye(); }
@@ -169,7 +176,7 @@ test('被視窗蓋住、補給、眼睛半開時：收起來、倒數停住，�
 test('斷界可以出招時：從牠身上開始的手指是打牠，別的地方才是斷界（R3-5）', { timeout: 180000 }, async () => {
   const s = await open({ gold: {}, strike: { n: 80, full: 80 }, wallet: 5 });
   try {
-    await s.full(); s.herd(24); await s.until('備好', async () => (await s.diag())?.ready); await s.until('可以出招', () => s.evaluate(() => odinStrike?.diagnostics()?.armed)); await s.come(); // eslint-disable-line no-undef
+    await s.full(); s.herd(24); await s.until('接好', s.diag); await s.until('可以出招', () => s.evaluate(() => odinStrike?.diagnostics()?.armed)); await s.come(); // eslint-disable-line no-undef
     await s.slash(0.4); await s.until('打到牠', () => s.sent.length === 1); assert.deepEqual(await s.evaluate(() => { const d = odinStrike.diagnostics(); return [d.mode, d.cast]; }), ['idle', null]); assert.equal((await s.diag()).count, 2); // eslint-disable-line no-undef
     const far = await s.evaluate(() => { const b = odinGold.diagnostics().body; return b.y > innerHeight / 2 ? [60, innerHeight * 0.22] : [60, innerHeight * 0.8]; }); await s.page.mouse.move(...far); await s.page.mouse.down(); await s.page.mouse.move(far[0] + 200, far[1] - 40, { steps: 10 }); assert.equal(await s.evaluate(() => odinStrike.diagnostics().mode), 'draw', '別的地方＝斷界'); await s.until('斷界一動，牠就先收起來', async () => (await s.diag()).stopped); assert.equal((await s.diag()).count, 2); await s.page.mouse.up(); assert.deepEqual(s.errors, []); // eslint-disable-line no-undef
   } finally { await s.bye(); }
@@ -179,7 +186,7 @@ export const ROUNDS = 6;
 test('連續 6 隻：每一隻演完全部還回去（貼圖、畫布、監聽器、聲音…同 test-g211-leak-guard.mjs 的判定）', { timeout: 300000 }, async () => {
   const s = await open({ gold: {}, wallet: 0, leak: true, unhurried: true });
   try {
-    await s.full(); await s.until('備好', async () => (await s.diag())?.ready); const rounds = [];
+    await s.full(); await s.until('接好', s.diag); const rounds = [];
     for (let i = 0; i < ROUNDS; i++) { await s.come(); await s.punch(); await s.until('送出', () => s.sent.length === i + 1); s.pay(s.sent[i], 25); await s.until('知道幾枚', async () => (await s.diag()).cast === null); for (let k = 0; k < 6; k++) await s.slash(k); await s.until('演完', async () => { const d = await s.diag(); return !d.show && !d.counting; }); await wait(300); await s.page.requestGC?.(); rounds.push(await s.evaluate(() => window.__leak.snapshot())); }
     const list = leaks(rounds); assert.deepEqual(list.map(l => l.kind), [], describeLeaks(list)); const made = kind => (rounds.at(-1).made[kind] ?? 0) - (rounds.at(-2).made[kind] ?? 0); assert.ok(made('canvas') <= 12 && made('tex') <= 8, `一隻建 ${made('canvas')} 張畫布、${made('tex')} 張貼圖`); assert.equal(await s.top(), '150'); assert.deepEqual(s.errors, []);
   } finally { await s.bye(); }

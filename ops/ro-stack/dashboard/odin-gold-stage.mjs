@@ -86,8 +86,8 @@ export function installStageGold(L, options) {
   }
   function step(t) {
     const dt = clamp((t - last) / 1000, 0, 0.1); last = t;
-    if (!run) { if (!next) return; if (next.until <= serverNow()) { next = null; options.ended?.('late'); return; } if (!ready() || (quiet && t - asked < 1500)) return; if (t - checked < 200) return; // 聲音最多等 1.5 秒：網路慢時先出來，不讓牠在等的時候過期
-      checked = t; if (blocked()) return; appear(); return; }
+    if (!run) { if (!next) return; if (next.until <= serverNow()) { next = null; options.ended?.('late'); return; } if (!ready()) { if (t - checked > 800) { checked = t; prepare(); } return; } if (quiet && t - asked < 1500) return; // 精靈沒載到：隔 0.8 秒再載（一隻最多三次）。聲音最多等 1.5 秒：網路慢時先出來，不讓牠在等的時候過期
+      if (t - checked < 200) return; checked = t; if (blocked()) return; appear(); return; }
     if (!fate && (t - checked > 200 || striking())) { checked = t; const was = stopped; stopped = striking() || blocked(); if (stopped && !was) { fingers.clear(); body.alpha = 0; } else if (was && !stopped) { const spot = place(null); if (spot) { body.x = spot[0]; body.y = spot[1]; hop(spot, 1, 0); body.rest = 300; pop(); } else stopped = true; } }
     if (!entity || EntityManager.get(GID) !== entity) { glow.on(null); entity = make(); act('IDLE'); } // 瞬移、同一張圖重進：Legacy 清掉所有實體（EntityManager.free）
     if (!ready()) prepare(); dressed = ready() && dressGold(entity, key); if (dressed && glow.target() !== entity) glow.on(entity); glow.front(run.phase() !== 'find' || fate !== null);
