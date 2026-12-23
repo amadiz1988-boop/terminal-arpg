@@ -13,6 +13,7 @@ const lens = (P, x, y, r, { alpha = 1, heat = 0, back = 0 }) => P.disc(x, y, r, 
 
 export const forge = {
   extra: null, // 另外要載的圖（沒有）
+  veil: 1, // 小圓、河道、轉盤底下那片暗暈幾成（材質半透明的外觀要淡，後面的怪才看得到）
   edges: [9.7, -9.7], hot: [9.4, -9.4], // 目標環平常的亮邊、燒起來時兩道白熱的邊，離半徑幾 px
   // 目標環、轉盤的大環：盧恩大帶三段接成一圈，二十四個字各一次
   big(P, x, y, r, { spin = 0, ...o }) { for (let i = 0; i < 3; i++) P.strip(Math.ceil(P.seg(r) / 3) + 3, arc(x, y, r, spin + TOP + i * TAU / 3, TAU / 3), { kind: KIND.metal, lo: -12 * P.k, hi: 12 * P.k, rect: cut(RECT[`band${i}`]), tint: star, ...o }); },

@@ -6,7 +6,27 @@ void main() { vUv = aUv; vP = aPos; vDir = aDir; vLook = aLook.yzw; vTint = aTin
 
 // uArt 圖集（上面 512 是金工、下面 128 是宇宙的明暗；橫向重複、最多用到第 2 層縮圖）、uHero 主角遮罩（uBox、uSpan 同 PULSE_FS；寬 0＝沒有）、uTime 秒、uWord 等級字現在佔的框（中心 x, y、半寬、半高；半寬 0＝沒有字）：框裡的光與碎片淡到一成，字才不會被吃掉
 // vLook：x 冷熱（0 冷鐵、1 燒金、2 白熱）、y 濃度、z 鑲嵌多亮（或光暈多強）；vTint：rgb 顏色、a 躲到主角後面幾成
-const MORE = { forge: ['', ''] }; // 每一種外觀多出來的畫法：[函式, main 裡的分支]
+// 每一種外觀多出來的畫法：[函式, main 裡的分支]
+const MORE = { forge: ['', ''],
+  // 墨斬。uMore＝strike-notes-ink.webp（bake_ink.py）：R 離墨塊外緣多遠（0.5＝邊，±6 css px）、G 墨多濃（飛白的地方低）、B 接得起來的紋路（墨暈＋金箔裂紋）。上色照招式名稱那支水墨筆（INK_FS）：黑墨、緊貼的白邊、往外散的冷白光。
+  // z（power）＝顏料換成 vTint 幾成（0 黑墨 → 1 胡粉白、玫瑰…）；燒起來＝泥金壓在墨上
+  ink: [`uniform sampler2D uMore;
+float grain(vec2 p, float l) { return textureLod(uMore, fract(p), l).b; } // l 2＝糊一點，沒有金箔的裂紋
+vec3 leaf(float g, vec2 p) { float b = grain(p / 170.0, 0.0), run = pow(0.5 + 0.5 * sin(dot(p, vec2(0.031, 0.043)) - uTime * 2.6), 10.0); return mix(vec3(0.44, 0.19, 0.02), vec3(1.0, 0.76, 0.27), clamp(g * 1.05 - 0.05, 0.0, 1.0) * (0.55 + 0.75 * b)) + smoothstep(0.62, 0.86, b) * vec3(0.30, 0.26, 0.16) * g + run * g * vec3(0.22, 0.18, 0.10); } // 泥金：濃的地方亮、飛白露出底下的赭，一道反光慢慢掃過去
+vec4 ink(vec3 t, float heat, float power) {
+  float d = (t.r - 0.5) * 12.0, w = clamp(fwidth(d) * 0.75, 0.05, 1.0), body = smoothstep(-w, w, d), wide = 0.45 + 1.5 * smoothstep(0.42, 0.64, grain(vP / 62.0, 2.0)), rim = smoothstep(-wide - w, -wide + w, d) * (1.0 - body) * smoothstep(0.02, 0.42, t.g), far = max(-d - 1.1, 0.0), halo = exp(-far * 0.62) * 0.34 * smoothstep(6.0, 3.6, -d) * (1.0 - body), g = min(heat, 1.0), pale = power * (1.0 - g);
+  vec3 cold = mix(mix(vec3(0.34, 0.38, 0.52), vec3(0.030, 0.028, 0.050), smoothstep(0.05, 0.80, t.g)), vTint.rgb * (0.62 + 0.38 * t.g), power), c = mix(cold, leaf(t.g, vP), g), edge = mix(mix(vec3(0.97, 0.97, 1.0), vec3(0.030, 0.034, 0.075), pale), vec3(1.0, 0.93, 0.72), g), glow = mix(mix(vec3(0.80, 0.87, 1.0), vec3(0.02, 0.03, 0.07), pale), vec3(1.0, 0.72, 0.28), g);
+  float a = body * mix(0.40, 1.0, max(t.g, g * 0.75)); c = mix(c, vec3(1.0, 0.98, 0.90), clamp(heat - 1.0, 0.0, 1.0));
+  return vec4(c * a + edge * rim * 0.95 + glow * halo, a + rim * 0.95 + halo * mix(0.45, 1.0, pale)); }
+// 淡墨：圓鈕（uv −1～1）、河道（u 5～6 是路、兩頭各多出 1 是圓頭，整條只蓋一次）、漩渦（power ≥ 9）。半透明，後面的怪和主角都看得到；邊上積墨比較濃，裡面透出幾顆星；燒起來是淡淡一層泥金
+vec4 wash(vec2 uv, float d, float heat, float power) {
+  if (power > 8.5) { float g = atan(uv.y, uv.x) + log(d + 0.10) * 1.9, n = grain(vec2(g * 0.31831, d * 0.42), 0.0) * 0.62 + grain(vec2(g * 0.95493, d * 0.9 + 0.3), 0.0) * 0.38, v = smoothstep(0.42, 0.66, n) * (power - 8.6) * smoothstep(1.0, 0.70, d) * smoothstep(0.06, 0.30, d); return vec4(mix(vec3(0.030, 0.034, 0.075), leaf(0.9, vP) * 0.9, heat) * v * 0.74, v * 0.74) + vec4(vec3(0.030, 0.034, 0.075) * 0.30, 0.30) * smoothstep(1.0, 0.70, d); }
+  float n = grain(vP / 300.0 + 0.13, 2.0), e = (uv.x > 2.0 ? length(vec2(max(max(5.0 - uv.x, uv.x - 6.0), 0.0), uv.y)) : d) + (n - 0.5) * 0.10, px = fwidth(e) + 1e-4, on = smoothstep(1.0, 1.0 - px * 1.6 - 0.02, e), pool = smoothstep(0.62, 0.97, e);
+  float a = mix(clamp(0.60 + (n - 0.5) * 0.90, 0.36, 0.84), 0.84, pool) * on; vec3 c = mix(vec3(0.030, 0.034, 0.075) + vec3(0.03, 0.05, 0.11) * smoothstep(0.45, 0.8, n), leaf(0.70 + 0.3 * pool, vP), heat); a = mix(a, mix(0.74, 0.92, pool) * on, heat);
+  return vec4(c * a + vec3(0.80, 0.90, 1.0) * (stars(vP, 15.0) * 0.55 + stars(vP + 40.0, 34.0) * 0.9) * on * (1.0 - heat), a); }`,
+  `else if (vKind == 10) c = ink(texture(uMore, vUv).rgb, heat, power);
+  else if (vKind == 11) c = wash(vUv, d, heat, power);`],
+};
 export const noteFS = look => `#version 300 es
 precision highp float; in vec2 vUv, vP, vDir; in vec3 vLook; in vec4 vTint; flat in int vKind; out vec4 o;
 uniform sampler2D uArt, uHero; uniform vec4 uBox, uWord; uniform vec2 uSpan; uniform float uTime;

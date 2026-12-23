@@ -10,7 +10,7 @@ import { createDeathHold, createOwners } from '../ops/ro-stack/dashboard/odin-st
 import { GRADE_FILES, INK_FILES, NEBULAE, NOTE_FILES, STRIKE_ART } from '../ops/ro-stack/dashboard/odin-strike-nebulae.mjs';
 import { GRADES, POP } from '../ops/ro-stack/dashboard/odin-strike-ready.mjs';
 import { STRIPS, createPrep, strips } from '../ops/ro-stack/dashboard/odin-strike-prep.mjs';
-import { LOOKS, NOTE_SKINS } from '../ops/ro-stack/dashboard/odin-strike-notes.mjs';
+import { LOOKS, NOTE_SKINS, wordSet } from '../ops/ro-stack/dashboard/odin-strike-notes.mjs';
 import { cut } from '../ops/ro-stack/dashboard/odin-strike-notes-pen.mjs';
 import { hunt, shotId, world } from './lib/odin-hunt-rules.mjs';
 const { createHuntDirector } = hunting;
@@ -82,12 +82,12 @@ test('定格的畫面放在後製這一幀借過的那張：沒有效果在跑�
 });
 
 // ---- 素材與署名（R40-8）
-test('等級字兩套各四張：每一級都有、網址帶雜湊、一套不到 220 KB（每次集滿只載抽到的那一套）；最高的字也放得進主角頭上那一塊（高不超過寬的 0.68）', () => {
-  assert.deepEqual(Object.keys(STRIKE_ART.grades), ['word', 'ink']); const seen = new Set(); for (const [set, files] of Object.entries(GRADE_FILES)) { assert.deepEqual(Object.keys(files), Object.keys(GRADES)); assert.ok(Object.values(files).reduce((s, f) => s + f.bytes, 0) < 220000); for (const [grade, f] of Object.entries(files)) { assert.match(f.sha256, /^[0-9a-f]{64}$/); seen.add(f.sha256); const art = STRIKE_ART.grades[set][grade]; assert.equal(art.url, `/ro/client/sky/strike-grade-${set}-${grade}.webp?v=${f.sha256.slice(0, 12)}`); assert.ok(Math.abs(art.ratio - f.h / f.w) < 1e-9 && art.ratio < 0.68); assert.ok(f.w >= POP[grade].wide * 390 * 2, '手機上不糊'); } } assert.equal(seen.size, 8);
+test('等級字每種外觀兩套（英文、中文）各四張：每一級都有、網址帶雜湊、一套不到 220 KB（每次集滿只載抽到的那一套）；最高的字也放得進主角頭上那一塊（高不超過寬的 0.71）', () => {
+  assert.deepEqual(Object.keys(STRIKE_ART.grades), LOOKS.flatMap(look => ['word', 'ink'].map(set => wordSet(look, set))), '抽到的外觀＋字一定有圖'); const seen = new Set(); for (const [set, files] of Object.entries(GRADE_FILES)) { assert.deepEqual(Object.keys(files), Object.keys(GRADES)); assert.ok(Object.values(files).reduce((s, f) => s + f.bytes, 0) < 220000); for (const [grade, f] of Object.entries(files)) { assert.match(f.sha256, /^[0-9a-f]{64}$/); seen.add(f.sha256); const art = STRIKE_ART.grades[set][grade]; assert.equal(art.url, `/ro/client/sky/strike-grade-${set}-${grade}.webp?v=${f.sha256.slice(0, 12)}`); assert.ok(Math.abs(art.ratio - f.h / f.w) < 1e-9 && art.ratio < 0.71); assert.ok(f.w >= POP[grade].wide * 390 * 2, '手機上不糊'); } } assert.equal(seen.size, 8 * LOOKS.length);
 });
-test('節奏手勢外觀的圖集：一張、不到 100 KB、網址帶雜湊、放在天空照片的資料夾；大小和畫筆認得的一樣（切錯格整圈都會花掉）', () => {
-  assert.deepEqual(Object.keys(STRIKE_ART.notes), Object.keys(NOTE_FILES)); const f = NOTE_FILES.notes; assert.match(f.sha256, /^[0-9a-f]{64}$/); assert.ok(f.bytes < 1e5); assert.equal(STRIKE_ART.notes.notes, `/ro/client/sky/strike-notes.webp?v=${f.sha256.slice(0, 12)}`); assert.deepEqual(cut([0, 0, f.w, f.h]), [0, 0, 1, 1]);
-  for (const look of LOOKS) if (NOTE_SKINS[look].extra) assert.ok(NOTE_FILES[NOTE_SKINS[look].extra], `${look} 要的圖沒登記`);
+test('節奏手勢外觀的圖：大家共用一張（不到 100 KB）、自己另外要的都有登記（不到 250 KB，抽到才載）；網址帶雜湊、放在天空照片的資料夾；共用那張的大小和畫筆認得的一樣（切錯格整圈都會花掉）', () => {
+  assert.deepEqual(Object.keys(NOTE_FILES), ['notes', ...LOOKS.map(look => NOTE_SKINS[look].extra).filter(Boolean)]); assert.deepEqual(Object.keys(STRIKE_ART.notes), Object.keys(NOTE_FILES)); for (const [name, f] of Object.entries(NOTE_FILES)) { assert.match(f.sha256, /^[0-9a-f]{64}$/); assert.ok(f.bytes < (name === 'notes' ? 1e5 : 2.5e5), name); assert.equal(STRIKE_ART.notes[name], `/ro/client/sky/strike-notes${name === 'notes' ? '' : `-${name}`}.webp?v=${f.sha256.slice(0, 12)}`); }
+  assert.deepEqual(cut([0, 0, NOTE_FILES.notes.w, NOTE_FILES.notes.h]), [0, 0, 1, 1]);
 });
 test('28 個檔都登記了雜湊與大小、網址帶雜湊、放在天空照片的資料夾；總共不到 1.2 MB；身上星雲每一輪只要 25 KB 以下；13 張星雲的原圖都在設定頁那行署名裡', () => {
   const rows = [...NEBULAE.map(n => [n.name, n]), ...NEBULAE.map(n => [`${n.name}-a`, n.aura]), ...Object.entries(INK_FILES)]; assert.equal(new Set(rows.map(([, f]) => f.sha256)).size, 28); for (const [, f] of rows) { assert.match(f.sha256, /^[0-9a-f]{64}$/); assert.ok(f.bytes > 5000 && f.bytes < 120000); } assert.ok(rows.reduce((s, [, f]) => s + f.bytes, 0) < 1.2e6); for (const n of NEBULAE) assert.ok(n.aura.bytes < 25000, n.name);

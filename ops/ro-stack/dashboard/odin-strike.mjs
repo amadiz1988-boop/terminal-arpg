@@ -12,7 +12,7 @@ import { ELBOW, TABLE, blur, elbow, layPath, lineTable, onPath, pathFrame, pathL
 import { createPrep, strips } from './odin-strike-prep.mjs';
 import { GRADES, RHYTHM, STEP, createHeart, createHint, createPop, drawStyle, goalAt } from './odin-strike-ready.mjs';
 import { createGesture, drawGesture, shownStore } from './odin-strike-gesture.mjs';
-import { drawLook, loopCut } from './odin-strike-notes.mjs';
+import { drawLook, loopCut, wordSet } from './odin-strike-notes.mjs';
 import { createNotePaint } from './odin-strike-notes-paint.mjs';
 import { AURA_GLSL, createAura } from './odin-strike-aura.mjs';
 import { BLOOM, DIGIT_SHEET, TOTAL, bloomAt, bloomPuffs, landAt, totalMid, totalPose, totalShake, totalText } from './odin-strike-total.mjs';
@@ -316,7 +316,7 @@ export function installStrike(env) {
   // 節奏手勢的外觀（odin-strike-notes.mjs LOOKS）：和手勢種類各抽各的，不連續兩次一樣；記在 style.look，MISS、伺服器不准都沿用。七成就先抽好下一種（nextLook）、備好、暖過（warmed）。
   // 沒備好、這支手機編不過＝style.look 是 null：這一輪只出收圈、用舊的環（ringsAt）
   let notes = env.assets?.notes ? createNotePaint({ urls: env.assets.notes }) : null, nextLook = null; const warmed = new Set();
-  const nextUp = () => (!notes ? null : used ? (nextLook ??= drawLook(style?.look)) : style?.look ?? null), dressed = (look = style?.look) => Boolean(look && warmed.has(look) && notes?.ready(look));
+  const nextUp = () => (!notes ? null : used ? (nextLook ??= call(env.style)?.look ?? drawLook(style?.look)) : style?.look ?? null), dressed = (look = style?.look) => Boolean(look && warmed.has(look) && notes?.ready(look));
   const bare = () => { const look = nextUp(); return look && !dressed(look) ? look : null; }, dress = () => { const look = bare(); if (look && !notes.ready(look)) void prep.turn().then(() => notes?.prepare(gl, look)); }; // bare：抽到了、還沒備好的那一種
   function soak(look) { // 第一次畫驅動程式才真的編：在暫存的小畫布先畫一次（五種手勢同一支程式）。編不過＝不用新外觀，遊戲照跑
     try { warmUp(null, () => notes.ring({ gl, q: { goal: 78, goalA: 1, band: 0, edge: 90, edgeA: 1, hot: 0, lamp: -1, ghost: 0, ghostA: 0, tint: null, burst: -1, side: -1, dark: 0 }, at: { x: 196, y: 400, over: 0 }, kind: 'disc', box: { w: 393, h: 852 }, t: 0, look })); warmed.add(look); } catch (error) { console.error('[odin-strike] notes', error); notes.destroy(); notes = null; }
@@ -665,7 +665,7 @@ export function installStrike(env) {
   const back = () => { S = { mode: 'draw', pts: [], fade: now(), gone: 1 }; heart.fill(middle().full); heart.drop(now()); level = 1; tell(); watchOn(); }; // 伺服器拒絕：退回就緒的樣子
   const api = {
     charge(v, quiet = false) { // 神力 0～1；quiet：只是畫面剛回來、不是剛打倒怪（過關也不跳）
-      const was = level; level = clamp(Number(v) || 0); if (level < 1) fullAt = Infinity; else if (was < 1) fullAt = now(); if (level >= 1 && used) { style = { ...lot(), ...call(env.style) }; used = false; const own = `${style.look}-${style.set}`; pop.ready(env.assets?.grades?.[own] ? own : style.set); } if (level > 0) { first(); watchOn(); } if (level >= STRIKE.preload) ensure(); else { gate.reset(); if (R || !level) rest(); } tell();
+      const was = level; level = clamp(Number(v) || 0); if (level < 1) fullAt = Infinity; else if (was < 1) fullAt = now(); if (level >= 1 && used) { style = { ...lot(), ...call(env.style) }; used = false; pop.ready(style.look ? wordSet(style.look, style.set) : style.set); } if (level > 0) { first(); watchOn(); } if (level >= STRIKE.preload) ensure(); else { gate.reset(); if (R || !level) rest(); } tell();
       const i = quiet || S || level <= was || level >= 1 ? -1 : STEP.at.findLastIndex(k => was < k && level >= k); if (level < was) heart.skip(); else if (i >= 0 && prog.pulse?.checked && !call(env.hidden)) heart.step(i, now());
     },
     armed: () => open && level >= 1 && !S && !call(env.side), busy: () => S !== null, begin, draw(pts) { if (S?.mode === 'draw') { S.pts = local(pts); S.moved = now(); } }, end(kind, pts) { if (S?.mode !== 'draw') return null; if (kind === 'strike') return cast(pts); letGo(); return null; }, // 太短、取消：縮回去、不送指令、神力還在

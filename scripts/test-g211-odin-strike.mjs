@@ -439,7 +439,7 @@ test('抓節奏・環的位置：大小固定（短邊兩成）、整個在畫�
 });
 test('抓節奏・等級字：永遠完整在畫面裡、不蓋臉；頭頂有空就在頭上，鏡頭近就到臉的旁邊或下巴底下；有大環時放在環的上緣之上', () => {
   for (const [W, H] of [[390, 844], [393, 660], [430, 932]]) { const g = R.POP.perfect, hero = { x: W / 2, y: H * 0.55, h: 90 }, c = R.goalAt(hero, W, H), lid = c.y - c.r - 24, w = g.wide * W, p = R.popAt(hero, w, w * 0.36, W, H, undefined, lid); assert.ok(p.k === 1 && p.y + w * 0.36 <= lid, `${W}×${H} 平常的鏡頭：字在環上面 ${JSON.stringify([p, lid])}`); }
-  for (const [W, H] of [[390, 844], [393, 660], [430, 932]]) for (const g of Object.values(R.POP)) for (const ratio of [0.26, 0.5, 0.68]) for (const hoop of [false, true]) for (let i = 0; i < 300; i++) {
+  for (const [W, H] of [[390, 844], [393, 660], [430, 932]]) for (const g of Object.values(R.POP)) for (const ratio of [0.26, 0.5, 0.71]) for (const hoop of [false, true]) for (let i = 0; i < 300; i++) {
     const r = K.rng(i * 7 + 1), hero = { x: r.in(20, W - 20), y: r.in(H * 0.45, H + 500), h: r.in(60, 900) }, w = g.wide * W, c = R.goalAt(hero, W, H), p = R.popAt(hero, w, w * ratio, W, H, undefined, hoop ? c.y - c.r - 24 : Infinity), hw = w * p.k / 2, tall = w * ratio * p.k; if (hero.y - hero.h * 0.58 > H - 60) continue; // 臉都在畫面下面了：斷界不會開
     assert.ok(p.k >= 0.5, `縮太小 ${p.k}`); assert.ok(p.x - hw >= 0 && p.x + hw <= W && p.y >= 0 && p.y + tall <= H, JSON.stringify([W, H, hero, p])); const face = { x0: hero.x - hero.h * 0.12, x1: hero.x + hero.h * 0.12, y0: hero.y - hero.h * 0.86, y1: hero.y - hero.h * 0.6 }, hit = Math.min(p.x + hw, face.x1) - Math.max(p.x - hw, face.x0) > 1 && Math.min(p.y + tall, face.y1) - Math.max(p.y, face.y0) > 1; if (face.y1 < H - R.SAFE.bottom - tall && face.y0 > 0) assert.ok(!hit, `蓋到臉 ${JSON.stringify([hero, p, face])}`); }
 });

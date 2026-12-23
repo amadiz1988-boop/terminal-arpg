@@ -19,7 +19,7 @@ export const INK_FILES = Object.freeze({ // 兩張字圖：招式名稱六個字
   name: Object.freeze({ bytes: 44078, sha256: 'dbce55f9ef340ba8b7d31818c4481d447c364bc51bcb657eb2715e64a33de085' }),
   digits: Object.freeze({ bytes: 44620, sha256: '56f0bcf952941161bb77086051b40fa256747fe0f7c64f181e22fe44954feb8f' }),
 });
-// 抓節奏的等級字：英文、水墨中文各四張（g211-strike-ui work/src/bake_words.py；水墨字和招式名稱同一支筆）。每次集滿抽一套，只載那四張。這兩套是外觀甲「鍛環」的；乙、丙自己的字加在這裡、鍵＝「外觀-字」（例 ink-word），沒有就用這兩套
+// 抓節奏的等級字：英文、水墨中文各四張（g211-strike-ui work/src/bake_words.py；水墨字和招式名稱同一支筆）。每次集滿抽一套，只載那四張。字跟著外觀走（odin-strike-notes.mjs wordSet）：word、ink 是甲鍛環的英文、中文，ink-word、ink-ink 是乙墨斬的
 export const GRADE_FILES = Object.freeze({
   word: Object.freeze({
     perfect: Object.freeze({ w: 618, h: 219, bytes: 46482, sha256: '7e697a2f93de756f806f282909d34024e8eb14db5bcb4804ce85f82b4a33a6ea' }),
@@ -33,12 +33,24 @@ export const GRADE_FILES = Object.freeze({
     good: Object.freeze({ w: 394, h: 267, bytes: 42608, sha256: 'b7e26a4e27073046b77e9757a2e1c744ac830b8f8a69847ccaa5039b12e982c7' }),
     miss: Object.freeze({ w: 318, h: 203, bytes: 28896, sha256: '2b07815726172a3e6a2437e09b08214a993e1816f5c2c38461a395c42e00834b' }),
   }),
+  'ink-word': Object.freeze({
+    perfect: Object.freeze({ w: 618, h: 210, bytes: 59186, sha256: '116c5d1cbf425bd45c0cfe7b7ebd3370b7c20e06b170c0b87445affdfc4f4507' }),
+    great: Object.freeze({ w: 486, h: 212, bytes: 45910, sha256: '88ffbd0c7bb0eae4c4a2f7cde20897356f9d7b6579966acb8294fe4d780020d4' }),
+    good: Object.freeze({ w: 394, h: 200, bytes: 33738, sha256: '6f4313db787f974c0d2b9218d3b365a4f7923b754794084cb04cf40d31ee4856' }),
+    miss: Object.freeze({ w: 318, h: 175, bytes: 21380, sha256: '6829dbc90edad6ce903eb7327c3bf483200cfaf0b371f9a640023fc6f1807b44' }),
+  }),
+  'ink-ink': Object.freeze({
+    perfect: Object.freeze({ w: 618, h: 410, bytes: 83862, sha256: '6a0af53af9a7e4f19f69316679a12225a2525cafdd98341c0564d0a60cc1a755' }),
+    great: Object.freeze({ w: 486, h: 333, bytes: 58880, sha256: '76210480b62b905699b0e9c0f1b8e116198f1937f2db7e0123cf77f2ae9f2d77' }),
+    good: Object.freeze({ w: 394, h: 276, bytes: 38172, sha256: 'b7b1010418ad2e91bb3f95034eb080a398951a8b395ef47cd0b180959e22fd30' }),
+    miss: Object.freeze({ w: 318, h: 202, bytes: 23910, sha256: '8bf265799a2bfec27824ebbe1b78b2827faa0159f75942da0671e73fcee55a0b' }),
+  }),
 });
-// 節奏手勢外觀的圖集（odin-strike-notes-pen.mjs RECT；g211-strike-ui work/src/bake_atlas.py）：存的是高低起伏不是顏色，無損，不能重壓。外觀自己另外要的圖也加在這裡（NOTE_SKINS 的 extra）
-export const NOTE_FILES = Object.freeze({ notes: Object.freeze({ w: 512, h: 640, bytes: 93202, sha256: '8ab64e6bbf2d0cc57ae8165036f0d89291989b9f29e9610f411bb2275048ff5a' }) });
+// 節奏手勢外觀的圖集（odin-strike-notes-pen.mjs RECT；g211-strike-ui work/src/bake_atlas.py）：存的是高低起伏不是顏色，無損，不能重壓。notes 每一種外觀都要；ink 墨斬的筆觸，抽到才載（NOTE_SKINS 的 extra）
+export const NOTE_FILES = Object.freeze({ notes: Object.freeze({ w: 512, h: 640, bytes: 93202, sha256: '8ab64e6bbf2d0cc57ae8165036f0d89291989b9f29e9610f411bb2275048ff5a' }), ink: Object.freeze({ w: 512, h: 512, bytes: 229214, sha256: '4c5252f02962f926cebca58a072edd2442a44999531ef58b6c8a9c6ea4c1f53a' }) });
 // 檔案和照片天空、洞穴星雲放在一起：不進 Git，部署時放 public/ro/client/sky/，網址帶 sha256 前 12 碼（同 odin-sky.mjs skyPhotoUrl）。署名＝系統設定頁最下方 #skyCredits 那一行（13 張都出自那行列的七張 NASA 原圖）
 const url = (name, { sha256 }) => `/ro/client/sky/strike-${name}.webp?v=${sha256.slice(0, 12)}`;
-export const STRIKE_ART = Object.freeze({ nebulae: Object.freeze(NEBULAE.map(n => Object.freeze({ ...n, url: url(n.name, n), aura: url(`${n.name}-a`, n.aura) }))), words: url('name', INK_FILES.name), digits: url('digits', INK_FILES.digits), notes: Object.freeze(Object.fromEntries(Object.entries(NOTE_FILES).map(([name, f]) => [name, url(name, f)]))),
+export const STRIKE_ART = Object.freeze({ nebulae: Object.freeze(NEBULAE.map(n => Object.freeze({ ...n, url: url(n.name, n), aura: url(`${n.name}-a`, n.aura) }))), words: url('name', INK_FILES.name), digits: url('digits', INK_FILES.digits), notes: Object.freeze(Object.fromEntries(Object.entries(NOTE_FILES).map(([name, f]) => [name, url(name === 'notes' ? name : `notes-${name}`, f)]))),
   grades: Object.freeze(Object.fromEntries(Object.entries(GRADE_FILES).map(([set, files]) => [set, Object.freeze(Object.fromEntries(Object.entries(files).map(([grade, f]) => [grade, Object.freeze({ url: url(`grade-${set}-${grade}`, f), ratio: f.h / f.w })])))]))) });
 
 // 洗牌輪流：全部出過一輪才重複；同一張原圖的原色與調色不連續出現（跨輪也算）。回傳 next()

@@ -7,13 +7,15 @@
 // 原廠對照：roBrowserLegacy Renderer/Effects/LockOnTarget.js:67-75 的鎖定圈＝一張預先畫好的圖、等速縮小；照做（預先畫好的圖＋小方塊＋等速縮），差別只在圖存起伏不存顏色：同一張要有「還沒、現在、失手」三種樣子。
 import { KIND, NOTE_MS, NOTE_TINT, RECT, TAU, TOP, arc, at, bump, clamp, corner, follow, heatAt, in2, mix, out3, pen, rand, wrap } from './odin-strike-notes-pen.mjs';
 import { forge } from './odin-strike-notes-forge.mjs';
+import { ink } from './odin-strike-notes-ink.mjs';
 export { NOTE_CAP, NOTE_FLOATS, NOTE_LAYOUT, NOTE_MS, NOTE_TINT, heatAt } from './odin-strike-notes-pen.mjs';
 const { gold, moon, star, night, white, silver, jade } = NOTE_TINT;
 
 // ---- 外觀：每次神力集滿抽一種，不連續兩次一樣；MISS 重試用同一套（和手勢種類各抽各的）----
-export const NOTE_SKINS = Object.freeze({ forge });
+export const NOTE_SKINS = Object.freeze({ forge, ink });
 export const LOOKS = Object.freeze(Object.keys(NOTE_SKINS));
 export function drawLook(last = null, rnd = Math.random) { const list = LOOKS.length > 1 ? LOOKS.filter(k => k !== last) : LOOKS; return list[Math.floor(rnd() * list.length)]; }
+export const wordSet = (look, set) => (look === 'forge' ? set : `${look}-${set}`); // 等級字跟著外觀走：set 'word' 英文、'ink' 中文 → 素材表（GRADE_FILES）的鍵，檔名 strike-grade-<鍵>-<級>.webp
 
 // ================ 共用的零件 ================
 // 四顆燈：lamps 亮幾顆（跟著鼓一顆顆亮），燒起來時一起變金
@@ -100,9 +102,9 @@ function paintRing(P, t, { q, x, y, kind = 'disc', into = null }) {
 // state 0 還早、1 下一個、2 現在這個、3 點過了；dt 離它那一刻幾毫秒（負＝還沒到）；marks 幾道刻痕；ago 點過多久了
 function coin(P, t, { x, y, r }, { state, dt, marks = 0, alpha = 1, lead = 1000, far = 3.1, ago = 0 }) {
   const k = P.k, S = P.skin, big = r / (31 * k), now = state === 2, done = state === 3, heat = done ? 1 - 0.45 * clamp(ago / 600) : heatAt(dt), size = state > 1 ? 1 : state === 1 ? 0.88 : 0.76, s = r * size, a = alpha * (state > 1 ? 1 : state === 1 ? 0.92 : 0.72);
-  P.shade(x, y, s * 1.8, 0.85 * a); if (!done) P.shine(x, y, s, 34, heat * a, gold); S.face(P, x, y, s * 0.93, { alpha: a, heat: done ? 0.9 : heat }); if (now) P.shine(x, y, s * 0.95, 22, 0.55 * a * (1 - heat), star);
+  P.shade(x, y, s * 1.8, 0.85 * a * S.veil); if (!done) P.shine(x, y, s, 34, heat * a, gold); S.face(P, x, y, s * 0.93, { alpha: a, heat: done ? 0.9 : heat }); if (now) P.shine(x, y, s * 0.95, 22, 0.55 * a * (1 - heat), star);
   S.small(P, x, y, s * 0.90, { spin: now ? t / 2400 : 0, scale: mix(0.76, 0.94, size) * big, heat, alpha: a }); P.line(x, y, s * 1.03, 2.3, { alpha: a * (now ? 1 : 0.6) * (1 - heat), power: 1.2 });
-  for (let i = 0; i < marks; i++) S.mark(P, x + (i - (marks - 1) / 2) * 10.6 * k * big * size, y, 1.06 * big * size, { heat, alpha: a, power: done ? 1.4 : now ? 1.7 : 0.7 });
+  for (let i = 0; i < marks; i++) S.mark(P, x + (i - (marks - 1) / 2) * 10.6 * k * big * size, y, 1.06 * big * size, { heat, alpha: a, power: done ? 1.4 : now ? 1.7 : 0.7, onto: heat }); // onto：底下那塊燒到幾成（材質自己決定要不要換成深色）
   if (now) gems(P, { x, y, r: s * 0.92 }, { alpha: a, heat, lamps: heat > 0 ? 4 : 0, scale: 0.42 * big });
   if (!done && state > 0 && dt < 60) approach(P, { x, y, r: s }, 1 + (far - 1) * Math.max(0, -dt) / lead, { alpha: alpha * clamp((dt + lead) / 160) * (now ? 1 : 0.36) * (dt > 0 ? 1 - dt / 60 : 1), size: 0.58, far, t, heat });
   if (!done && heat > 0) ignite(P, { x, y, r: s }, heat * alpha, { lines: TIGHT, size: 0.62 });
@@ -173,7 +175,7 @@ function paintSlide(P, t, s) {
   const wide = r * 1.06, C = shapeOf(track, wide), { way } = C, n = track.length, H = track[0], Z = track[n - 1];
   const p = clamp((u - head) / run), pos = back ? 1 - Math.abs(1 - 2 * p) : p, second = back && p > 0.5, open = out3(u / 420), live = u >= head && !dead, hot = heatAt(u - end), now = heatAt(u - head), shown = (f, q) => way(f * open, q);
   way(pos, at); const [bx, by, dx, dy] = at; way(open, at); const tail = [at[0], at[1]];
-  P.strip(40, shown, { kind: KIND.dark, lo: -wide * 2.1, hi: wide * 2.1, alpha: 0.9 * a0, tint: night, back: 1 }); S.river(P, C, { shown, head: H, tail, wide, u, open, heat: hot, alpha: a0 });
+  P.strip(40, shown, { kind: KIND.dark, lo: -wide * 2.1, hi: wide * 2.1, alpha: 0.9 * a0 * S.veil, tint: night, back: 1 }); S.river(P, C, { shown, head: H, tail, wide, u, open, heat: hot, alpha: a0 });
   if ((live && pos > 0.004) || second) { // 走過的路＝刀光：越靠近球越亮；跟丟了就褪成月白
     const tint = s.on || hot > 0 ? gold : moon;
     const f0 = second ? pos : 0, f1 = second ? 1 : pos, path = (f, q) => way(mix(f0, f1, f), q), near = f => (second ? 1 - f : f), w = f => (4 + 7 * near(f) ** 2) * k;
@@ -209,14 +211,14 @@ function paintSlide(P, t, s) {
 function paintSpin(P, t, s, { speed = 0, angle = 0, goals = [1, 1.6, 2.2] }) {
   const { c: [x, y], R } = s.lay, ms = s.plan.ms, u = s.u, k = P.k, S = P.skin, idle = u === null, dead = s.deadAt !== null, gone = dead ? clamp((t - s.deadAt) / NOTE_MS.miss) : 0, a0 = (idle && !s.open ? 0.45 : 1) * (1 - gone * 0.65);
   const full = goals[2], p = clamp(s.turns / full), fast = clamp(speed / 1.6), power = clamp(0.3 + 0.7 * Math.max(p, fast)), dt = idle ? -1e4 : u - ms, heat = heatAt(dt), won = p >= 1, tone = won ? gold : star;
-  P.shade(x, y, R * 1.45, 0.75 * a0, 0.95); S.whirl(P, x, y, R, { angle, power, p, fast, won, alpha: a0 });
+  P.shade(x, y, R * 1.45, 0.75 * a0 * S.veil, 0.95); S.whirl(P, x, y, R, { angle, power, p, fast, won, alpha: a0 });
   P.dark(x, y, R, 36, 0.8 * a0, 0.4); P.shine(x, y, R, 60, heat, gold, 0.4); S.big(P, x, y, R, { spin: angle, heat, alpha: a0, power: 0.6 + 1.2 * power, back: 0.4 });
   for (const d of S.edges) P.line(x, y, R + d * k, 2.4, { alpha: 0.9 * a0 * (1 - heat), power: 1.2, back: 0.4 });
   // 外圈的槽：轉到哪亮到哪；三顆寶石＝不錯、漂亮、神準；下面的刻痕＝轉滿幾圈
   const G = R + 20 * k, e = TOP + TAU * p; P.dark(x, y, G, 13, 0.85 * a0); P.line(x, y, G, 1.8, { alpha: 0.45 * a0 });
   if (p > 0) { P.shine(x, y, G, 20, 0.5 * a0 * p, tone); P.line(x, y, G, 6.5, { from: TOP, span: TAU * p, alpha: a0, tint: tone, power: 1.6 }); if (!won) P.glint(x + Math.cos(e) * G, y + Math.sin(e) * G, 18 * k, a0); }
   goals.forEach((g, i) => { const a = TOP + TAU * g / full, on = s.turns >= g, gx = x + Math.cos(a) * G, gy = y + Math.sin(a) * G; P.part(RECT.gem, gx, gy, 0.72 + i * 0.14, a, { heat: on ? 1 : 0, alpha: a0, power: on ? 1.6 : 0.15 }); if (on) P.glint(gx, gy, 26 * k, a0); });
-  for (let i = 0; i < 2; i++) { const on = s.turns >= i + 1, nx = x + (i - 0.5) * 13 * k, ny = y + R + 46 * k; P.shade(nx, ny, 20 * k, 0.6 * a0); if (on) P.spot(nx, ny, 20 * k, 0.8 * a0, gold); S.mark(P, nx, ny, 0.86, { heat: on ? 1 : 0, alpha: a0, power: on ? 1.5 : 0.35 }); }
+  for (let i = 0; i < 2; i++) { const on = s.turns >= i + 1, nx = x + (i - 0.5) * 13 * k, ny = Math.min(y + R + 46 * k, P.view.h - 16 * k); P.shade(nx, ny, 20 * k, 0.6 * a0); if (on) P.spot(nx, ny, 20 * k, 0.8 * a0, gold); S.mark(P, nx, ny, 0.86, { heat: on ? 1 : 0, alpha: a0, power: on ? 1.5 : 0.35 }); }
   if (idle && s.open) for (let i = 0; i < 2; i++) { // 還沒按：兩道帶箭頭的光繞著跑＝繞圈
     const a = t / 620 + i * Math.PI, h = a + Math.PI / 2, ax = x + Math.cos(a) * R, ay = y + Math.sin(a) * R, w = f => (2 + 13 * f * f) * k;
     P.strip(18, arc(x, y, R, a - 1.7, 1.7), { lo: f => -w(f), hi: w, alpha: f => f * f, tint: moon, power: 1.5 }); S.arrow(P, ax + Math.cos(h) * 5 * k, ay + Math.sin(h) * 5 * k, h, 1.5, { power: 2.4, tint: moon }); P.glint(ax, ay, 26 * k, 0.9);
@@ -238,7 +240,7 @@ const lampsAt = p => Math.min(4, Math.floor(p * 3 + 0.02) + 1);
 // 手指底下：一圈（比手指大）＋填滿的弧＋被吸進來的光。p 0～1；idle 還沒按＝一圈圈往裡收（按這裡）
 function pad(P, t, x, y, p, { alpha = 1, heat = 0, idle = false }) {
   const k = P.k, R = (44 + 5 * p) * k, tone = heat > 0.3 ? gold : star;
-  P.shade(x, y, R * 1.6, 0.85 * alpha); P.skin.face(P, x, y, R * 0.95, { alpha: 0.85 * alpha, heat }); P.spot(x, y, R * mix(0.7, 1.5, p), alpha * mix(0.3, 1, p), tone); P.shine(x, y, R, 40, heat * alpha, gold);
+  P.shade(x, y, R * 1.6, 0.85 * alpha * P.skin.veil); P.skin.face(P, x, y, R * 0.95, { alpha: 0.85 * alpha, heat }); P.spot(x, y, R * mix(0.7, 1.5, p), alpha * mix(0.3, 1, p), tone); P.shine(x, y, R, 40, heat * alpha, gold);
   P.skin.small(P, x, y, R, { spin: t / mix(2600, 700, p), alpha, heat }); P.dark(x, y, R + 11 * k, 9, 0.7 * alpha); P.line(x, y, R + 11 * k, 1.8, { alpha: 0.5 * alpha });
   if (!idle) P.line(x, y, R + 11 * k, 6.5, { from: TOP, span: TAU * clamp(p), alpha, tint: tone, power: 1.6 });
   gems(P, { x, y, r: R }, { alpha, heat, lamps: idle ? 0 : lampsAt(p), scale: 0.52 });
@@ -305,7 +307,7 @@ function paintHit(P, view, { ms, grade, lay, line = null, hoop = null }) {
 //   ring { q, x, y, kind, into }｜act 手勢的 scene()（＋ spin { speed, angle }、press { x, y } 蓄力建議按哪）｜hit { ms, grade, lay, line, hoop }｜guide { x, y, down, trail, since }
 // 頂點寫進 data（Float32Array(NOTE_CAP × NOTE_FLOATS)），回傳有幾個
 export function noteMesh(data, { look = 'forge', view, t = 0, eco = false, over = 0, ring = null, act = null, spin = null, press = null, hit = null, guide = null }) {
-  const P = pen(data, clamp(Math.min(view.w, view.h) / 393, 0.86, 1.5), eco, 1 - clamp(over)); P.skin = NOTE_SKINS[look] ?? forge; if (ring?.q) paintRing(P, t, ring);
+  const P = pen(data, clamp(Math.min(view.w, view.h) / 393, 0.86, 1.5), eco, 1 - clamp(over)); P.skin = NOTE_SKINS[look] ?? forge; P.view = view; if (ring?.q) paintRing(P, t, ring);
   if (act?.lay && act.live !== false) {
     const { kind } = act.lay;
     if (kind === 'tap') paintTap(P, t, act); else if (kind === 'spin') paintSpin(P, t, act, spin ?? {}); else if (kind === 'hold') paintHold(P, t, act, press); else paintSlide(P, t, act);

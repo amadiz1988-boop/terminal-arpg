@@ -408,6 +408,7 @@ const browserFiles = [
   "odin-strike-nebulae.mjs",
   "odin-strike-notes-forge.mjs",
   "odin-strike-notes-glsl.mjs",
+  "odin-strike-notes-ink.mjs",
   "odin-strike-notes-paint.mjs",
   "odin-strike-notes-pen.mjs",
   "odin-strike-notes.mjs",

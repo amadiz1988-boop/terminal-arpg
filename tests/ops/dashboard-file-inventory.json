@@ -848,6 +848,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-strike-notes-ink.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-strike-notes-paint.mjs",
     "kind": "前端需要"
   },
