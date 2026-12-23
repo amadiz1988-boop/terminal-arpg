@@ -301,7 +301,7 @@ async function stageOut(served = {}) { // served：換掉哪個檔的內容（�
 void test('整台舞台：換圖時算洞穴（地下城名、enclosed 幾何兩條路都通到天空）；洞穴俯瞰也畫天空、野外與關畫面增強的俯瞰照舊不畫；沉浸的空氣只在野外（附變異）', { timeout: 120000 }, async () => {
   const out = await stageOut();
   assert.deepEqual(out.air, [[true, false], [false, false]], '野外開沉浸才有空氣、關掉就沒有；洞穴一直沒有');
-  const HUNT = readFileSync(new URL('odin-hunt-stage.mjs', DASH), 'utf8'), on = 'setAir(director.on() && !cave);'; assert.equal(HUNT.split(on).length, 2, '變異錨點'); assert.notDeepEqual((await stageOut({ 'odin-hunt-stage.mjs': HUNT.replace(on, 'setAir(director.on());') })).air, out.air, '變異：洞穴也加');
+  const HUNT = readFileSync(new URL('odin-hunt-stage.mjs', DASH), 'utf8'), on = 'setAir((director.on() || tilt.on()) && !cave);'; assert.equal(HUNT.split(on).length, 2, '變異錨點'); assert.notDeepEqual((await stageOut({ 'odin-hunt-stage.mjs': HUNT.replace(on, 'setAir(director.on());') })).air, out.air, '變異：洞穴也加');
   const want = [[0, 0], [0, 0.5], [0, 1], [0, 1]]; const flown = await stageOut(LIFTED()); assert.deepEqual([flown.deep, flown.deepAfter], [want, 0], '洞穴俯瞰：小視窗那一遍是 0、主畫面照高度 0 → 0.5 → 1；離開歸零');
   for (const [name, from, to] of [['主畫面不開', 'setDeep(Math.min(1, Math.max(0, show.lift) / 15));', ''], ['離開不歸零、小視窗也有', 'setDeep(0); //', '//']]) { assert.equal(HUNT.split(from).length, 2, `變異錨點：${name}`); const m = await stageOut({ ...LIFTED(), 'odin-hunt-stage.mjs': HUNT.replace(from, to) }); assert.notDeepEqual([m.deep, m.deepAfter], [want, 0], `變異：${name}`); }
   assert.deepEqual(out.dungeon, { cave: true, shut: false }, '地下城：沒有牆也是洞穴（地圖名規則）');
