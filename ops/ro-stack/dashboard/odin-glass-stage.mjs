@@ -1,5 +1,5 @@
 // G8L-211 畫面增強 第三段：把 odin-glass.mjs 接到 Legacy 的真物件上（瀏覽器專用：vendor 樹在載入時就碰 DOM）。odin-rbl-stage.mjs boot 在
-// Renderer.init 之後呼叫（logo 期間的 warm），四支程式（模糊、水滴場、合成、髒污）在那時編好、各畫一次。開關：畫面增強（和 odin-gfx 同一個）。
+// Renderer.init 之後呼叫（logo 期間的 warm），八支程式（髒污、合成、水珠那六支）在那時編好、各畫一次。開關：畫面增強（和 odin-gfx 同一個）。
 import { serverNow } from './odin-gfx-sky.mjs';
 import WebGL from './vendor/rbl/Utils/WebGL.js';
 import PostProcess from './vendor/rbl/Renderer/Effects/PostProcess.js';

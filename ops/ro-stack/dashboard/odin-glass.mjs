@@ -1,6 +1,6 @@
-// G8L-211 畫面增強 第三段「鏡頭玻璃層」G1：骨架＋雨；G2：起霧、光暈＋鬼影圓、正午淡光暈／髒污／反光、夜晚散景（設計 g211-gfx-glass PLAN.md §0-§9；
+// G8L-211 畫面增強 第三段「鏡頭玻璃層」G1：骨架＋雨；G2：起霧、光暈、正午淡光暈／髒污／反光、夜晚散景；R7：一顆顆真的水珠（odin-glass-water*.mjs）（設計 g211-gfx-glass PLAN.md §0-§9；
 // 使用者 12/09 五點：雨停後玻璃保持濕、天氣轉晴才開始乾；擦與轉鏡頭分開＝手指起點在霧／水上只擦，先留判斷接口 claims；正午也要淡光暈＋髒污＋反光；
-// 鬼影圓；強度 關／淡／標準。12/10：預設標準、雨後靜止水點加強暗邊與亮點、雨中水滴跟風向斜流（雷雨更斜））。
+// 鬼影圓（12/23 R5 拿掉：那是相機鏡頭才有的）；強度 關／淡／標準。12/10：預設標準、雨後靜止水點加強暗邊與亮點、雨中水滴跟風向斜流（雷雨更斜））。
 // 原廠對照：rAthena 天氣是地圖旗標、roBrowser 的雨雪是世界空間粒子（RainWeather.js／SnowWeather.js），沒有鏡頭前的玻璃；全畫面效果照 Legacy 的後製模組
 // 格式登記（PostProcess.js:27 register，program／isActive／init／render／clean，和 odin-dof、odin-gfx C 層同一個接法），原廠檔不改。
 // 資料源：第二段 odin-gfx-sky.mjs（伺服器時刻＋地圖名推算的天氣段），不另外推送、不另外算天氣。
@@ -230,14 +230,15 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
     gl.bindTexture(gl.TEXTURE_2D, null); return { tex, fb, w, h };
   };
-  let T = null; // { d 光圖, f 水滴場（只有怪貼著玻璃時才有） }，都是 1/4
+  let T = null; // { d 光圖（乾玻璃才有）, f 水滴厚度圖（只有怪貼著濕玻璃時才有） }，都是 1/4
   const rain = createWater(); let rainAt = null, dried = 1; // 玻璃上的水滴（R7）：上次動的時刻（null＝玻璃是乾的）、乾到剩幾成
   let over = null; // 黏在玻璃外面的一層（12/23 怪物噴到擋風玻璃，odin-glass-splat-gl.mjs）：沒掛＝什麼都不多做
   // 擦痕：mask 擦痕圖、wipeTex 它的貼圖（第一次擦時才建，淡完、玻璃停、換圖就刪）；rubs 擦著的手指 id → { x, y 上次蓋到的點, to 這一幀收到的點（最多 32 個，滿了隔一點丟一點）, done 放開了（畫完這一幀才刪） }
   // beads：雨天被推開的水珠（pushedDrops，有水才建）；lastRub：最後一筆放開的時刻（寫字的連筆）
   let mask = null, wipeTex = null, fadeAt = 0, beads = null, beadAt = 0, lastRub = -Infinity, inkAt = -Infinity; const rubs = new Map(); // inkAt：最後一次蓋擦痕（推開的積水跟著淡）
   const dropWipe = () => { if (wipeTex) gl.deleteTexture(wipeTex); wipeTex = mask = beads = null; rubs.clear(); };
-  const freeT = () => { if (T) for (const t of [T.d, T.f]) if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); } T = null; };
+  const giveBack = k => { const t = T?.[k]; if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); T[k] = null; } }; // 只有乾玻璃用光圖、有怪貼著才用厚度圖：用不到就還
+  const freeT = () => { giveBack('d'); giveBack('f'); T = null; };
   const freeWater = () => { drops.free(); rain.again(); };
   const free = () => { freeT(); freeWater(); dropWipe(); rain.clear(); rainAt = null; };
   // 讓開時：目標與擦痕貼圖都還回去，擦著的手指放掉；擦痕圖（CPU）與推開的水珠留著，回來時照時間恢復
@@ -339,7 +340,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     if (!small) freeWater(); // 乾了、霧散了：縮圖、水珠資料都還回去
     const path = water ? drops.path(g, rain) : null;
     // 光圖（1/4）：鏡頭在動每幀畫，不動時每 GLASS.lightMs 畫一次（雲飄得慢）
-    const dry = p.pane > 0.001, X2 = dry ? ensure(W, H, 'd') : null, view = camera(), dt = driftAt === null ? 0 : Math.min(1, Math.max(0, t - driftAt) / 1000); driftAt = t;
+    const dry = p.pane > 0.001, X2 = dry ? ensure(W, H, 'd') : giveBack('d') ?? null, view = camera(), dt = driftAt === null ? 0 : Math.min(1, Math.max(0, t - driftAt) / 1000); driftAt = t;
     let moved = lightIn !== X2; if (view) for (let i = 0; i < 16; i++) { if (Math.abs((view[i] ?? 0) - viewWas[i]) > 1e-4) moved = true; viewWas[i] = view[i] ?? 0; }
     const fresh = moved || t - lightAt >= GLASS.lightMs; if (fresh) lightAt = t;
     if (dry) {
@@ -361,7 +362,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     const veil = glow ? 1.1 * (p.low - 0.6) * p.dew * Math.max(...p.beam) * p.key.front : 0; // 水氣把直射光散掉多少：太陽越低、玻璃越濕越多（逆光時景物變成剪影）
     const half = Math.atan(1 / (projection()?.[5] ?? 2.4)), top = F.back[1] * Math.cos(half) + Math.sqrt(Math.max(0, 1 - F.back[1] ** 2)) * Math.sin(half); // 畫面上緣那條視線的仰角（sin）：大於 0 看得到天
     // 怪貼在玻璃上（over）：牠身上也有雨滴，要一張水滴厚度圖（同一批水珠，1/4 大小；沒有怪就不畫）
-    const wetOn = { n, size, fine: rich, hero: h, spare: GLASS.spare, k: Math.min(1, seen) * Math.min(1, 3 * p.k), up: [-F.right[1], -F.up[1], F.back[1]], sun: sun.cam, sunAt: p.key.at, sunCol: p.beam, sky: p.sky, skyIn: smooth(0.02, 0.18, top), lamp: lampC, glow, glowMax: GLOW_MAX, veil }, field = water && over?.live() ? ensure(W, H, 'f') : null;
+    const wetOn = { n, size, fine: rich, hero: h, spare: GLASS.spare, k: Math.min(1, seen) * Math.min(1, 3 * p.k), up: [-F.right[1], -F.up[1], F.back[1]], sun: sun.cam, sunAt: p.key.at, sunCol: p.beam, sky: p.sky, skyIn: smooth(0.02, 0.18, top), lamp: lampC, glow, glowMax: GLOW_MAX, veil }, field = water && over?.live() ? ensure(W, H, 'f') : giveBack('f') ?? null;
     if (water) {
       const back = mix(GLASS.rub.rainS[0], GLASS.rub.rainS[1], clamp01(p.rain)) * 1000; rainT = (rainT + (p.fall > 0 ? Math.min(0.1, Math.max(0, t - beadT) / 1000) * Math.min(1, 0.2 + 0.8 * p.fall) : 0)) % 36000; beadT = t;
       Object.assign(wetOn, { px: 1 / Math.max(W, H), beads: GLASS.beads, share: share * mix(GLASS.save, 1, rich), cast: lit ? 2.2 : 0, time: rainT, wet: p.rain > 0 ? Math.min(1, p.wet * 1.5) : p.dew, dense: p.rain > 0 ? 1 : 0.72,

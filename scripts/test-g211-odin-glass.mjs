@@ -483,6 +483,8 @@ void test('install R7：雨停、轉晴、乾了＝水珠的貼圖全部還回�
   let w = 'rain'; const s = setup(); s.g.force({ weather: 'rain' }); for (let i = 0; i < 60; i++) s.frame(33);
   assert.ok(s.g.diagnostics().water.n > 200); assert.ok(s.log.textures.size > 3, `rain: ${s.log.textures.size} textures`);
   s.g.force({ weather: 'clear', wet: 0 }); s.frame(1100); s.frame(); assert.equal(s.g.diagnostics().water, null); assert.ok(s.log.textures.size <= 2, `dry: ${s.log.textures.size} textures (the dirt and the light map)`);
+  // 用不到的暫存圖馬上還：乾玻璃的光圖在下雨後、怪貼玻璃的厚度圖在怪掉下去後
+  { let live = false; const m = setup(); m.g.over({ live: () => live, step() {}, draw() {}, at: () => false, rub() {}, clear() {}, lost() {} }); m.g.force({ weather: 'rain' }); m.frame(); m.frame(33); const wetOnly = m.log.textures.size; m.g.force({ weather: 'clear', wet: 0 }); m.frame(1100); m.frame(33); m.g.force({ weather: 'rain' }); m.frame(1100); m.frame(33); assert.equal(m.log.textures.size, wetOnly, 'rain after dry glass: the light map is given back'); live = true; m.frame(33); assert.equal(m.log.textures.size, wetOnly + 1, 'something on the glass: the drops it needs'); live = false; m.frame(33); assert.equal(m.log.textures.size, wetOnly, 'it fell off: given back'); }
   let away = false; const c = setup({ covered: () => away }); c.g.force({ weather: 'rain' }); for (let i = 0; i < 60; i++) c.frame(33); const n = c.g.diagnostics().water.n; away = true; for (let i = 0; i < 60; i++) c.frame(33);
   assert.equal(c.log.textures.size, 1, 'stood aside: only the dirt texture'); away = false; c.frame(33); assert.ok(Math.abs(c.g.diagnostics().water.n - n) < 60, `the same drops are back (${n} → ${c.g.diagnostics().water.n})`);
 });
@@ -491,6 +493,7 @@ void test('install R7：雨停、轉晴、乾了＝水珠的貼圖全部還回�
 const MUTANTS = {
   cameraBefore: ['odin-glass.mjs', 'drawn = frames; params = look();', 'drawn = frames;'], saveIgnored: ['odin-glass.mjs', "gfxMode(gfx()) === 'save' ? 0 : 1", '1'], liteFull: ['odin-glass.mjs', 'lv === LEVEL.FULL ? fine() : 0', 'fine()'],
   lightSame: ['odin-glass.mjs', 'share = 0.35 + 0.65 * p.k;', 'share = 1;'], lightFill: ['odin-glass.mjs', '{ rain: p.fall, slant, share }', '{ rain: p.fall, slant }'], popsOff: ['odin-glass.mjs', '* Math.min(1, 3 * p.k),', ','],
+  keepsLightMap: ['odin-glass.mjs', ": giveBack('d') ?? null,", ': null,'], keepsField: ['odin-glass.mjs', ": giveBack('f') ?? null;", ': null;'],
   notShuffled: ['odin-glass-water-gl.mjs', 'uint(nth) * 7919U %', 'uint(nth) %'], cellsShared: ['odin-glass-water-gl.mjs', 'uint(nth) * 7919U %', 'uint(nth) * 3300U %'],
 };
 void test('變異：每一個都讓某一條變紅', { timeout: 300000, skip: process.env.GLASS_MUTANT === '1' }, () => {
