@@ -739,6 +739,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     },
     // 金色波利（odin-gold-stage.mjs）：同上；多了自己解一份換過色盤的精靈要用的三個。
     gold(install) { boot(mapAlias); return (gold ??= install({ Renderer, MapRenderer, EntityManager, Entity, SpriteRenderer, Camera, Damage, Session, Altitude, SoundManager, AudioPreferences, reel: immersive.reel, Thread, Sprite, MemoryManager, WebGL })); },
+    probe(install) { return install({ stage: this, balance, parts: () => ({ gfx, glass, gl: Renderer.gl }), strength: fn => { const was = glassOn; glassOn = fn; return was; }, play: ef => feed?.local({ e: 'fx', id: Session.AID, ef }) }); }, // 手機一鍵實測（odin-fxprobe.mjs；網址帶 ?fxprobe=1，app.js 才載）
     // G8L-211 camera drag: a finger at (x, y) turns Legacy's camera as its right-button drag does (Controls/MapControl.js:200-202, Core/Mobile.js:336-351
     // fill Mouse.screen and call Camera.rotate; Camera.js:384 turns 720 deg a screen width, :322-346 a second press within 500 ms back to straight);
     // null lets go (:317-319). The eye has no click-to-walk: while held the floor ray and the hover pick are off (MapRenderer.js:338, :418), and
