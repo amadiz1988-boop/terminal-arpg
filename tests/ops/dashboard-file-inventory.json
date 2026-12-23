@@ -828,6 +828,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-strike-gesture.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-strike-glsl.mjs",
     "kind": "前端需要"
   },
@@ -837,6 +841,34 @@
   },
   {
     "path": "odin-strike-nebulae.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-notes-forge.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-notes-glsl.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-notes-ink.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-notes-paint.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-notes-pen.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-notes-rift.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-strike-notes.mjs",
     "kind": "前端需要"
   },
   {

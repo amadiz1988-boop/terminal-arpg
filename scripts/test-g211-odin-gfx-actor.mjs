@@ -41,6 +41,16 @@ void test('接線：標準畫質寫進那一格的是帶色相的數字；開關
   const bad = rig({ compileFails: true, io }); bad.Ground.init(bad.gl, {}); bad.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); bad.gfx.forceWeather('clear'); bad.frame(); bad.frame(); assert.equal(bad.Ground.getShadowFactor(10, 20), 0.77);
 });
 
+void test('送燈：技能的光只給亮邊，地面與人形影還是原來那幾盞；沒燈的格子一次都不送，熄掉那格說一次', () => {
+  let left = 1, prog = null, sent = []; const hero = { objecttype: 0, action: 0, ACTION: { IDLE: 0, DIE: 8, SIT: 2 }, position: [10, 20, 0], direction: 4 }, r = rig({ io: { hero: () => hero, amount: k => (k === 'lamps' ? left : 1) } });
+  r.gl.useProgram = p => { prog = p; }; r.gl.uniform1i = (l, n) => { if (l?.n === 'uG211Ln') sent.push([prog, n]); }; r.gl.uniform4fv = (l, v) => { if (l?.n === 'uG211Lp') sent.push([prog, [...v]]); };
+  const { ground, sprite } = r.programs, frame = () => { sent = []; r.frame(); return p => sent.filter(([q]) => q === p).map(([, v]) => v); }, at = (h, day) => { r.gfx.forceTime(Date.parse(`2026-12-09T${h}:00:00+08:00`)); r.gfx.forceWeather('clear'); r.advance(day); r.frame(); };
+  r.Ground.init(r.gl, {}); at(20, 1100); let on = frame(); assert.deepEqual([on(ground)[1], on(sprite)[1]], [1, 1]); assert.deepEqual(on(sprite)[0], on(ground)[0], '沒放技能＝同一份');
+  r.EffectManager.add(null, { effect: { file: 'firehit1' }, Inst: { position: [30, 40, 0], startTick: 0, endTick: 0 } }); r.advance(200); on = frame(); assert.deepEqual([on(ground)[1], on(sprite)[1]], [1, 2]); assert.deepEqual(on(sprite)[0].slice(0, 3), [30.5, -ACTOR.flare.height, 40.5].map(Math.fround)); assert.equal(on(ground)[0][0] === 30.5, false);
+  sent = []; r.gl.useProgram(ground); r.gfx.shadowLight.uniforms(ground); assert.deepEqual(sent.map(([, v]) => v), on(ground), '人形影在精靈之後才送：沒被技能的光蓋掉');
+  r.advance(1000); assert.equal(frame()(sprite)[1], 1, '技能放完'); left = 0; assert.equal(frame()(sprite)[1], 0, '熄掉說一次'); assert.deepEqual(frame()(sprite), [], '之後不再送');
+});
+
 void test('受擊亮只在平常打怪：怪群、斷界、平衡器 1 級以上那格挨打都不亮（用平衡器現成的判斷）；一鍵實測鎖住全開時照亮；開關不影響送給顯示卡的呼叫', () => {
   const balance = { level: 0, shows: [], pinned: false }, mob = { objecttype: 5, action: 0, ACTION: { IDLE: 0, DIE: 8, SIT: 2 }, position: [12, 20, 0], direction: 4 }, Damage = { TYPE: { HEAL: 1, MISS: 2, SP: 64 }, add() {} };
   const r = rig({ io: { balance, Damage, hero: () => ({ ...mob, objecttype: 0 }) } }); r.Ground.init(r.gl, {}); r.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); r.gfx.forceWeather('clear'); r.frame(); r.gfx.actor.tone = 0;

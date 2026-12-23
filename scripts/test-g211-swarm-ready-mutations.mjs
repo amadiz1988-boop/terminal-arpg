@@ -11,6 +11,7 @@ const COUNT = find('技能光：換畫布'), SAME = find('技能光：補畫的�
   LEFT = find('技能光：用完不在'), CAPS = find('開關'), BALANCED = find('技能光：畫質平衡器'), RENEW = find('換新繪圖環境：每個呼叫'), SKIN = find('換新繪圖環境：爆擊底圖'), GUARD = find('換新繪圖環境：字樣重載時'), DEAD = find('技能光：最後畫的那個特效');
 
 // [改壞什麼, 檔, 原文, 換成, 必須紅的檢查]
+const AGAIN = find('同一個參數');
 const MUTANTS = [
   // 技能光
   ['每畫一個特效就補一筆（以前的寫法）', GFX, 'calls.push([f, this, args, this.initialAlpha]); nested = true;\n    try { return f.apply(this, args); } finally { nested = false; }', 'const out = f.apply(this, args); if (targets && glState.fb !== targets.before.fb) { const was = glState.fb; gl.bindFramebuffer(gl.FRAMEBUFFER, targets.before.fb); gl.bindFramebuffer(gl.FRAMEBUFFER, was); } calls.push([f, this, args]); return out;', COUNT],
@@ -40,6 +41,15 @@ const MUTANTS = [
   ['還沒放完就先看要還原哪個', GFX, 'redraw(drawn, T.before);\n    } finally { for (const [f, self, args] of late.splice(0)) f.apply(self, args); }\n    const buffer = glState.buffer;', 'redraw(drawn, T.before); after.was = glState.buffer;\n    } finally { for (const [f, self, args] of late.splice(0)) f.apply(self, args); }\n    const buffer = after.was;', DEAD],
   ['一律解除綁定', GFX, 'gl.bindBuffer(gl.ARRAY_BUFFER, buffer);', 'gl.bindBuffer(gl.ARRAY_BUFFER, null);', DEAD],
   // 換新繪圖環境
+  // 同值不重送（g211-fps-main）
+  ['一樣的值照送', CTX, 'if (k[0] === a && (n < 2', 'if (n < 0 && (n < 2', AGAIN],
+  ['第二個數沒比', CTX, '(n < 2 || k[1] === b) && ', '', AGAIN],
+  ['陣列最後一個數沒比', CTX, 'for (let i = 0; i < n; i++) if (k[i] !== v[i])', 'for (let i = 0; i < n - 1; i++) if (k[i] !== v[i])', AGAIN],
+  ['真假值每次都送', CTX, 'a = +a; if', 'if', AGAIN],
+  ['換新環境不重送（全黑）', CTX, 'low[name] = to; age++;', 'low[name] = to;', AGAIN],
+  ['長的陣列也記', CTX, 'if (n > 16) { at.odinAge = -1; return true; } ', '', AGAIN],
+  ['同一個參數兩個位置各記各的', CTX, 'p?.uniform?.[name] ?? ', '', AGAIN],
+  ['陣列參數的位置各記各的', CTX, 'p?.uniform?.[`${name}[0]`] ?? ', '', AGAIN],
   ['字樣一套都沒重載（以前的寫法：原廠那圈還有版本判斷）', CTX, '  PacketVer.value = 20220821;\n', '', SKIN],
   ['字樣重載丟錯就整個停掉', CTX, "try { reloadDamage(gl); } catch (error) { console.error('damage glyphs not reloaded', error); }", 'reloadDamage(gl);', GUARD],
   ['字樣重載丟錯不留紀錄', CTX, "catch (error) { console.error('damage glyphs not reloaded', error); }", 'catch { /* */ }', GUARD],

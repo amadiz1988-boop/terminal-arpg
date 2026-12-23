@@ -667,7 +667,13 @@ function setInventoryLoading(loading) {
   $('#cardArtPreviewAction').disabled = loading;
   if (loading) setInventory([]);
 }
-function setInventory(items = []) {
+// pushed (applyStateBody: about three a second while farming, mostly HP and a step): the rows are built again only when the list on screen is another one. The pushed list itself is
+// compared: a push without a bag keeps the same list (mergeDashboardState), and one skipped while the player types is made up by the next. Never while an item action is projected over
+// the list, and every 5 s anyway: names, pictures and tables can arrive, or fail, after the rows were built (g211-fps-main).
+function setInventory(items = [], pushed = false) {
+  const plain = !inventoryLoading && !optimisticItemActions.size, drawn = setInventory.drawn;
+  if (pushed && plain && drawn?.items === items && Date.now() - drawn.at < 5000) return;
+  setInventory.drawn = plain ? { items, at: Date.now() } : null;
   inventoryItems = inventoryLoading ? [] : globalThis.GhostIslandItemOptimistic?.project(items, optimisticItemActions.values()) ?? items;
   $('#inventoryTotal').textContent = inventoryLoading ? '載入中' : `${inventoryItems.length} 種`;
   renderInventory();

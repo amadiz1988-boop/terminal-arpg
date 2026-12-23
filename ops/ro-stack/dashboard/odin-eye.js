@@ -182,6 +182,7 @@
       if (st.hintTimer !== null) root.clearTimeout?.(st.hintTimer);
       st.hintTimer = root.setTimeout?.(() => { st.hintTimer = null; if (st.hint) st.hint.hidden = true; }, HINT_MS) ?? null;
     }
+    const painted = { on: null, lock: null, title: null }; // 按鈕現在寫著什麼
     function maintenanceChanged() {
       if (st.destroyed) return;
       if (maintenance() && (st.opened || st.wanted)) { const kept = readStored(storage); close(); remember(kept); } // 不是玩家關的：記住的層級留著，維護結束後玩家自己按開
@@ -189,13 +190,16 @@
     }
     function paintButton(th) {
       const on = st.opened || st.wanted, lock = locked || busy();
-      if (button.disabled !== lock) button.disabled = lock; // 沿用 game-glass.css:164 的 button:disabled 變淡
-      button.setAttribute('aria-pressed', on ? 'true' : 'false');
-      button.title = maintenance() ? MAINT_TEXT : !on ? '打開奧丁之眼' : st.full || st.closeAt !== null || st.hold !== null ? '關閉奧丁之眼' : '全開奧丁之眼'; // 三段：下一按要做什麼
       const maint = maintenance(); // 維護中：眼收著、按了只跳短提示（不 disabled，點擊還要收得到）
-      button.classList.toggle('is-maintenance', maint); button.setAttribute('aria-disabled', maint ? 'true' : 'false');
-      if (maint) button.title = MAINT_TEXT;
-      button.classList.toggle('is-on', on); if (!th) button.classList.toggle('is-full', on && st.full); // is-full 只在狀態改變時（不在每幀）
+      const title = maint ? MAINT_TEXT : !on ? '打開奧丁之眼' : st.full || st.closeAt !== null || st.hold !== null ? '關閉奧丁之眼' : '全開奧丁之眼'; // 三段：下一按要做什麼
+      if (!th || on !== painted.on || lock !== painted.lock || title !== painted.title) { // g211-fps-main：每幀來一次（th），字沒變就不重寫；按鈕只有這裡會寫，維護中從 title 看得出來
+        Object.assign(painted, { on, lock, title });
+        if (button.disabled !== lock) button.disabled = lock; // 沿用 game-glass.css:164 的 button:disabled 變淡
+        button.setAttribute('aria-pressed', on ? 'true' : 'false');
+        button.title = title;
+        button.classList.toggle('is-maintenance', maint); button.setAttribute('aria-disabled', maint ? 'true' : 'false');
+        button.classList.toggle('is-on', on); if (!th) button.classList.toggle('is-full', on && st.full); // is-full 只在狀態改變時（不在每幀）
+      }
       if (th && th !== st.buttonTheme && button.style?.setProperty) { st.buttonTheme = th; // 換階才寫；變數只有按鈕用（odin-eye.css:34-44）：掛在按鈕，每幀不讓整個戰鬥窗（LOG 每列）重算樣式
         button.style.setProperty('--odin-eye-halo', `rgb(${th.halo})`);
         button.style.setProperty('--odin-eye-rune', `rgb(${th.rune})`);
@@ -489,7 +493,7 @@
     const { postStart, postFrame, postEnd } = root.roOdinEyePost.create({
       root, doc, win, log, makeCanvas, reduceMotion, st, duration: DUR,
     });
-    const { syncView, revealClip, fullClip, debrisOf, showBattle, battleRow, hideBattle, shownRatio, FULL_GONE } = root.roOdinEyePost.full({ doc, log, win, st, sm, // 全開的視角／裁切／碎片／戰鬥訊息窗；時間軸仍是這裡的 progress
+    const { syncView, revealClip, fullClip, debrisOf, showBattle, fillBattle, battleRows, hideBattle, shownRatio, FULL_GONE } = root.roOdinEyePost.full({ doc, log, win, st, sm, // 全開的視角／裁切／碎片／戰鬥訊息窗；時間軸仍是這裡的 progress
       statsOf: () => options.stats ?? doc.querySelector?.('.hunt-stats-window'), fullK: (t) => fullK(t), at: () => st.t0 + progress(now()), breakT: (s) => breakT(s) });
 
     // The eye outlives anything FX does while reporting a fault.
@@ -522,10 +526,6 @@
       if (st.wanted && !st.opened) { start(false); return; }
       if (st.opened || st.closeAt !== null) { prepare(); syncScene(); schedule(); }
     }
-    // Legacy plays a skill when its packet is applied (Entity.js onEntityCastSkill / onEntityUseSkill -> EffectManager.js:968-1036 spamSkill,
-    // :1524-1525 onSkillAppear -> EffectManager.js:902). The lane's tick hands over the view it applied this frame (odin-sight-link.mjs tick),
-    // so the eye reads no sight for skills and needs no damage number first.
-    function presentSkills() {} // R3: Legacy is the only scene; it plays each skill from its own packet (odin-rbl-feed)
     function frame() {
       st.frame = null;
       const t = now();
@@ -554,9 +554,9 @@
     function stopFrame() { if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame); st.frame = null; }
     function onRows(records) {
       st.taken = st.taken.filter((span) => log.contains(span));
-      if (st.battle) for (const rec of records) for (const node of rec.addedNodes ?? []) battleRow(node); // 全開：戰鬥列逐行進訊息窗
+      if (st.battle) battleRows(records.flatMap((rec) => Array.from(rec.addedNodes ?? []))); // 全開：戰鬥列逐行進訊息窗
       if (!visible() || !st.opened) return;
-      rowsMoved(); // 各列矩形只在列變動時讀一次，抓字的幀內不讀
+      rowsMoved(); // 各列矩形在列變動後的下一個抓字 pass 讀一次（odin-eye-text.js）
       const t = now();
       for (const rec of records)
         for (const node of rec.addedNodes ?? []) {
@@ -731,9 +731,9 @@
       lockFull, // R1d: the page passes Native's explore.mapExplorable
       isOpen: () => st.opened,
       damageLayer: () => st.opened && visible() ? st.damage : null,
+      refillBattle: fillBattle, // 離開全螢幕（app.js pageUncovered）：蓋著的時候沒有逐行補的戰鬥訊息窗，從 LOG 補回最後一頁
       acceptDamageCue: () => { syncDamageWindow(); return false; }, // R3: Legacy's Damage draws the numbers (odin-rbl-feed); the eye's own layer is retired with the self-written scene
       projectDamage, projectDamageInto, trackDamage,
-      presentSkills, // S15: the sight lane's tick (odin-sight-link.mjs) hands over the view it applied this frame
       legacyActive: () => st.rblShown, // G8L-211 plan B: Legacy's screen is the scene; its Damage and SoundManager own numbers and hit sounds
       onCombatCue: cue => { if (legacy()) return; try { if (st.opened && visible() && !st.destroyed) fx?.onCue(cue); } catch (error) { fxFault(fx.cueFailed, error); } },
       effect: (id, entity, tick = now(), related = false, last) => legacy() ? 0 : placeEffect(fx, id, entity, tick, related, last),

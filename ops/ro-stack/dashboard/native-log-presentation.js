@@ -5,11 +5,18 @@
     // Gap reasons stay in data-why for diagnostics; the tooltip says in Chinese who skipped the rows.
     const gapTitle = why => [...new Set(why.map(code => code === 'SLOW_VIEWER' ? '連線忙碌，部分戰鬥紀錄略過' : '伺服器未送出部分戰鬥紀錄'))].join('；');
     const validCursor = value => typeof value === 'string' && /^[1-9][0-9]{0,19}$/.test(value) && BigInt(value) <= 18446744073709551615n;
+    // g211-fps-main: Date.prototype.toLocale*String with options makes a formatter for each call, twice a row; these are the same two (ECMA-402: all fields numeric), made once.
+    const TAIPEI = { hour12: false, timeZone: 'Asia/Taipei', hour: 'numeric', minute: 'numeric', second: 'numeric' };
+    const clock = new Intl.DateTimeFormat('zh-TW', TAIPEI), stamp = new Intl.DateTimeFormat('zh-TW', { ...TAIPEI, year: 'numeric', month: 'numeric', day: 'numeric' });
+    const stampOf = at => { const date = new Date(at); return Number.isFinite(date.getTime()) ? stamp.format(date) : String(date); };
+    // Under the eye's full screen nobody sees the list and its rows take no layout (odin-eye.css): asking for its scroll would lay the whole page out for each batch of rows.
+    // app.js pageUncovered goes to the end on the way out.
+    const covered = () => deps.document?.documentElement?.classList?.contains('odin-fs') === true;
     function formatLogTime(sourceAt) {
-      if (sourceAt === undefined) return new Date().toLocaleTimeString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' });
+      if (sourceAt === undefined) return clock.format(new Date());
       if (/Z$/.test(String(sourceAt))) {
         const date = new Date(sourceAt);
-        return Number.isFinite(date.getTime()) ? date.toLocaleTimeString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' }) : '';
+        return Number.isFinite(date.getTime()) ? clock.format(date) : '';
       }
       // Command receipts already use the server's Taipei wall-clock contract.
       return String(sourceAt ?? '').match(/\b(\d{2}:\d{2}:\d{2})\b/)?.[1] ?? '';
@@ -19,7 +26,7 @@
       row.className = `event ${deps.eventClass(line)}`;
       const time = deps.document.createElement('small');
       time.textContent = formatLogTime(sourceAt);
-      time.title = /Z$/.test(String(sourceAt)) ? new Date(sourceAt).toLocaleString('zh-TW', { hour12: false, timeZone: 'Asia/Taipei' }) : String(sourceAt ?? '');
+      time.title = /Z$/.test(String(sourceAt)) ? stampOf(sourceAt) : String(sourceAt ?? '');
       const message = deps.document.createElement('span');
       message.textContent = deps.localize(line);
       row.append(time, message);
@@ -51,11 +58,13 @@
     // link). A live link says 已同步; a broken one 重新連線中; the tooltip keeps the latest combat row's time.
     function renderNativeLogFreshness() {
       if (!state.nativeLogSyncedAt) return;
-      if (state.eventPollFailures) { deps.$('#logLatency').textContent = '重新連線中'; return; }
-      deps.$('#logLatency').textContent = '已同步';
-      deps.$('#logLatency').title = state.nativeLogOccurredAt
-        ? '最新戰鬥紀錄：' + new Date(state.nativeLogOccurredAt).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) + '（事件時間，非網路延遲）'
+      const label = deps.$('#logLatency'), text = state.eventPollFailures ? '重新連線中' : '已同步'; // g211-fps-main: each second; the same words are not written again
+      if (label.textContent !== text) label.textContent = text;
+      if (state.eventPollFailures) return;
+      const title = state.nativeLogOccurredAt
+        ? '最新戰鬥紀錄：' + stampOf(state.nativeLogOccurredAt) + '（事件時間，非網路延遲）'
         : '目前沒有戰鬥紀錄';
+      if (label.title !== title) label.title = title;
     }
     function renderNativeCombatDelta(events, reset = false) {
       const ordered = events.filter(event => validCursor(event?.cursor))
@@ -106,7 +115,9 @@
         if (Number(event.charId) !== state.nativeLogCharacterId) continue;
         if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}:[1-9][0-9]{0,19}$/i.test(event.eventId ?? '') ||
             event.id !== `combat:${event.eventId}` || !event.at || !event.line) continue;
-        if (BigInt(event.cursor) > BigInt(state.nativeCombatEventId)) state.nativeCombatEventId = event.cursor;
+        // g211-fps-main: every row of the list passed here, so a cursor over all of them goes to the end: no scan of up to 220 rows.
+        const newest = BigInt(event.cursor) > BigInt(state.nativeCombatEventId);
+        if (newest) state.nativeCombatEventId = event.cursor;
         if (deps.nativeCombatEventIds.has(event.eventId)) continue;
         deps.nativeCombatEventIds.add(event.eventId);
         while (deps.nativeCombatEventIds.size > 5000) deps.nativeCombatEventIds.delete(deps.nativeCombatEventIds.values().next().value);
@@ -117,7 +128,7 @@
         const late = entry.timed ? entry.historical === true : !Number.isFinite(occurredAt) || Date.now() - occurredAt > 5000;
         const historical = reset || event.replay === true || late || event.map !== state.nativeLogMap;
         const group = [historical ? '歷史紀錄' : '戰鬥紀錄', event.map, event.executionEpoch].join('|');
-        const before = Array.from(log.children).find(node => node.dataset?.combatCursor && BigInt(node.dataset.combatCursor) > BigInt(event.cursor));
+        const before = newest ? undefined : Array.from(log.children).find(node => node.dataset?.combatCursor && BigInt(node.dataset.combatCursor) > BigInt(event.cursor));
         if (!before && group !== state.nativeLogGroup) {
           log.append(deps.eventNode((historical ? '歷史紀錄' : '戰鬥紀錄') + ' · ' + deps.mapDisplayName(event.map), event.occurredAt));
           state.nativeLogGroup = group;
@@ -148,6 +159,7 @@
     // than the window, or within 5px). Reading after the append would count the new
     // row as "left the bottom". The text log (renderEventDelta) calls the same two.
     function shouldFollowLog(log) {
+      if (covered()) return true;
       const height = log.clientHeight;
       // clientHeight 0 means #log has no layout: its combat-window sits in the
       // "monitor" subtab group and is hidden while another subtab is shown. A hidden
@@ -156,7 +168,7 @@
       return height >= log.scrollHeight || log.scrollTop + height >= log.scrollHeight - 5;
     }
     function followLogBottom(log, follow) {
-      if (follow) log.scrollTop = log.scrollHeight;
+      if (follow && !covered()) log.scrollTop = log.scrollHeight;
     }
     return { formatLogTime, eventNode, resetNativeLog, updateNativeLogMap,
       renderNativeLogFreshness, renderNativeCombatDelta, renderNativeCombatBatch,

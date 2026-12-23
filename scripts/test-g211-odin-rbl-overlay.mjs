@@ -82,6 +82,17 @@ try {
     const cast = document.querySelector('.entity-cast'), dialog = document.querySelector('.entity-dialog');
     return { label, canvas: rect(canvas), cast: rect(cast), dialog: rect(dialog), scroll: [scrollX, scrollY], inner: [innerWidth, innerHeight] };
   };
+  // g211-fps-main (?quiet): with nothing changed the layer's box is left alone (counted by its read of the canvas's hidden, the last step of writing it); a change of the
+  // canvas's own box or hidden is followed in the same task; a canvas the eye has not placed is measured every time.
+  if (location.search === '?quiet') {
+    const layer = () => document.querySelector('.entity-overlay'), hidden = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'hidden'); let reads = 0;
+    Object.defineProperty(canvas, 'hidden', { configurable: true, get() { reads++; return hidden.get.call(this); }, set(value) { hidden.set.call(this, value); } });
+    frame(); reads = 0; frame(); frame(); const quiet = { reads };
+    place(B.left + 10 - 30, B.top + 5 - 40); frame(); quiet.moved = ['left', 'top', 'width', 'height'].every(key => layer().style[key] === canvas.style[key]);
+    canvas.hidden = true; frame(); quiet.hidden = hidden.get.call(layer()); canvas.hidden = false; frame(); quiet.back = !hidden.get.call(layer());
+    canvas.style.top = ''; frame(); quiet.free = [layer().style.top]; const spacer = document.createElement('div'); spacer.style.height = '33px'; canvas.before(spacer); frame(); quiet.free.push(layer().style.top);
+    out.quiet = quiet; throw null;
+  }
   // Fire Bolt (SKID 19) with a 3 s cast, as the sight lane sends it (odin-rbl-feed cast -> USESKILL_ACK3).
   feed.feed({ e: 'cast', at: 1, s: 10, t: 10, x: 170, y: 370, sk: 19, ms: 3000, el: 3 });
   await frames(() => document.querySelector('.entity-cast')?.isConnected && document.querySelector('.entity-dialog')?.isConnected);
@@ -120,7 +131,7 @@ try {
   out.miss = { seen, size: [canvas.width, canvas.height], loaded };
   feed.close();
   out.closed = { overlays: document.querySelectorAll('.entity-cast, .entity-dialog').length };
-} catch (error) { out.error = String(error?.stack ?? error); }
+} catch (error) { if (error) out.error = String(error.stack ?? error); }
 out.done = true;
 </script>`;
 
@@ -157,24 +168,37 @@ function checkMiss(out) {
   }
 }
 
+function checkQuiet(out) {
+  assert.equal(out.error, undefined, out.error);
+  assert.deepEqual(out.quiet, { reads: 0, moved: true, hidden: true, back: true, free: ['0px', '33px'] });
+}
+
 // Each mutant removes one fix; its scenario check must fail.
 const MUTANTS = {
   windowSized: ['    drawing = true;\n', '', checkOverlays],
   bodyLayer: ['    placeOverlay(Renderer.canvas);\n', '', checkOverlays],
 };
+const QUIET = {
+  boxEveryFrame: ['  if (boxed === canvas && !boxWatch.takeRecords().length) return;\n', ''],
+  boxOneTaskLate: [' && !boxWatch.takeRecords().length', ''],
+  hiddenNotWatched: ["attributeFilter: ['style', 'hidden']", "attributeFilter: ['style']"],
+  boxNotWatched: ["attributeFilter: ['style', 'hidden']", "attributeFilter: ['hidden']"],
+  unplacedMeasuredOnce: ['boxed = s.left && s.top && s.width && s.height ? canvas : null;', 'boxed = canvas;'],
+};
 
-async function runScenario(browser, server, mutant) {
+async function runScenario(browser, server, mutant, search = '') {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   try {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     if (mutant) {
       const source = readFileSync(join(DASH, 'odin-rbl-stage.mjs'), 'utf8');
-      const [from, to] = MUTANTS[mutant];
+      const [from, to] = MUTANTS[mutant] ?? QUIET[mutant];
       assert.equal(source.split(from).length, 2, `mutation anchor ${mutant}`);
       await page.route('**/odin-rbl-stage.mjs', route => route.fulfill({ contentType: 'text/javascript', body: source.replace(from, to) }));
     }
-    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.goto(`http://127.0.0.1:${server.address().port}/${search}`);
+    if (search) return { out: await (await page.waitForFunction(() => window.__out?.done && window.__out, null, { timeout: 120000 })).jsonValue(), errors };
     await page.waitForFunction(() => window.__out?.ready || window.__out?.done, null, { timeout: 120000 });
     await page.setViewportSize({ width: 1000, height: 640 });
     await page.evaluate(() => { window.__resized = true; });
@@ -186,7 +210,7 @@ async function runScenario(browser, server, mutant) {
   } finally { await page.close(); }
 }
 
-void test('browser: Legacy\'s cast bar and skill name sit over the hero inside the scene box (placed, scrolled, resized, moved); MISS shows on the scene; each fix has a mutant', { timeout: 600000 }, async () => {
+async function served(run) {
   const root = mkdtempSync(join(tmpdir(), 'g211-rbl-overlay-'));
   const hung = [];
   try {
@@ -225,18 +249,26 @@ void test('browser: Legacy\'s cast bar and skill name sit over the hero inside t
     await new Promise((ok, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', ok); });
     const browser = await chromium.launch({ headless: true });
     try {
-      const real = await runScenario(browser, server, null);
-      if (process.env.ODIN_OVERLAY_DUMP) writeFileSync(process.env.ODIN_OVERLAY_DUMP, JSON.stringify(real, null, 1));
-      checkOverlays(real.out, real.errors);
-      checkMiss(real.out);
-      for (const [mutant, [, , check]] of Object.entries(MUTANTS)) {
-        const run = await runScenario(browser, server, mutant);
-        assert.throws(() => check(run.out, run.errors), `mutant ${mutant} must fail the scenario`);
-      }
+      await run(browser, server);
     } finally {
       await browser.close();
       for (const res of hung) res.destroy();
       await new Promise(ok => server.close(ok));
     }
   } finally { rmSync(root, { recursive: true, force: true }); }
-});
+}
+
+void test('browser: Legacy\'s cast bar and skill name sit over the hero inside the scene box (placed, scrolled, resized, moved); MISS shows on the scene; each fix has a mutant', { timeout: 600000 }, () => served(async (browser, server) => {
+  const real = await runScenario(browser, server, null);
+  if (process.env.ODIN_OVERLAY_DUMP) writeFileSync(process.env.ODIN_OVERLAY_DUMP, JSON.stringify(real, null, 1));
+  checkOverlays(real.out, real.errors);
+  checkMiss(real.out);
+  for (const [mutant, [, , check]] of Object.entries(MUTANTS)) {
+    const run = await runScenario(browser, server, mutant);
+    assert.throws(() => check(run.out, run.errors), `mutant ${mutant} must fail the scenario`);
+  }
+}));
+void test('browser: the layer\'s box is written again only when the scene canvas\'s own box or hidden changed, and then in the same task; each part has a mutant', { timeout: 600000 }, () => served(async (browser, server) => {
+  checkQuiet((await runScenario(browser, server, null, '?quiet')).out);
+  for (const mutant of Object.keys(QUIET)) { const run = await runScenario(browser, server, mutant, '?quiet'); assert.throws(() => checkQuiet(run.out), { code: 'ERR_ASSERTION' }, `mutant ${mutant} must fail the scenario`); }
+}));

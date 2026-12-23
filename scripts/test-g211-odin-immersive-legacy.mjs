@@ -90,6 +90,9 @@ try {
   window.pick = on => { if (on !== undefined) Mouse.intersect = on; return Mouse.intersect; };
   // Legacy's hover pick (EntityManager.js:508 intersect, called by MapRenderer.js:418-421) with every monster's rectangle over the whole screen.
   window.pickAll = () => { EntityManager.forEach(e => { if (e.objecttype === 5) Object.assign(e.boundingRect, { x1: -1e6, y1: -1e6, x2: 1e6, y2: 1e6 }); }); return EntityManager.intersect()?.GID ?? null; };
+  // g211-fps-main: how often Legacy's floor ray (Altitude.js:167-169) sets out, for the point the page has now or for the one given.
+  window.rays = at => { const was = Mouse.screen, own = Object.getOwnPropertyDescriptor(Altitude, 'MAX_INTERSECT_COUNT'); let n = 0; Object.defineProperty(Altitude, 'MAX_INTERSECT_COUNT', { configurable: true, get() { n++; return 200; } });
+    if (at) Mouse.screen = at; try { Altitude.intersect(Camera.modelView, Camera.projection, [0, 0]); } finally { Mouse.screen = was; Object.defineProperty(Altitude, 'MAX_INTERSECT_COUNT', own); } return n; };
   window.dying = () => { let n = 0; EntityManager.forEach(e => { if (e.objecttype === 5 && e.action === e.ACTION.DIE) n++; }); return n; };
   out.ready = true;
 } catch (error) { out.error = String(error?.stack ?? error); out.ready = true; }
@@ -371,6 +374,7 @@ const thePick = async page => {
   assert.equal(await page.evaluate(() => window.pickAll()), null, '沉浸模式 after a teleport: the pick finds nothing');
   await page.evaluate(() => window.stage.cameraLook(200, 400)); await page.clock.runFor(50); await page.evaluate(() => window.stage.cameraLook(null)); await page.clock.runFor(50);
   assert.equal(await page.evaluate(() => window.pickAll()), null, 'a finger let go: the point is idle again');
+  assert.deepEqual(await page.evaluate(() => [window.rays(), window.rays({ x: 10, y: 10, width: 100, height: 100 })]), [0, 1], 'the idle point walks no floor ray; a real point still does');
 };
 
 const scenarios = { 'the 沉浸模式 button': theButton, 'Legacy draws what the formal director writes: whole each frame, the teleport a world cut, every turn under 24 deg/s, no old overlay': formalCamera, 'the player\'s finger': theFinger, '鎖定: a walk up to a monster': theLock, 'R18 the hover pick is off while the director has the view': thePick, '對焦: each shot\'s focus reaches odin-dof with its dir': theFocus, '子母畫面: its own pass, its side effects skipped, its place, no glass; low HP ends it': thePip, '打洞: the small picture sees through what stands in its own way': theHole, '遮擋看主角: what Legacy fades and asks about stands between the eye and the hero, not the middle of the picture': theGaze, '圖有多大: the director frames by the size Legacy just drew': theBodies };
@@ -427,6 +431,8 @@ const MUTANTS = {
   'R18 stage: the idle point is the shell': [mutate(STAGE, 'const idleScreen = Mouse.screen = { x: NaN, y: NaN, width: 0, height: 0 },', 'const idleScreen = Mouse.screen,'), thePick],
   'R18 stage: the idle point is the corner': [mutate(STAGE, '{ x: NaN, y: NaN, width: 0, height: 0 }, lookScreen', '{ x: 0, y: 0, width: 0, height: 0 }, lookScreen'), thePick],
   'R18 stage: a finger let go leaves its point': [mutate(STAGE, '{ Mouse.screen = idleScreen; Mouse.intersect', '{ Mouse.intersect'), thePick],
+  'stage: the idle point walks the floor ray every frame': [mutate(STAGE, 'return Number.isNaN(Mouse.screen.x) ? miss : pick.apply(this, args);', 'return pick.apply(this, args);'), thePick],
+  'stage: no point is ever picked': [mutate(STAGE, 'return Number.isNaN(Mouse.screen.x) ? miss : pick.apply(this, args);', 'return miss;'), thePick],
   'full screen: leaving keeps the button on': [mutate(FS, '{ leaveScreen(); directed = false; }', '{ leaveScreen(); }'), theButton],
   'full screen: a stage that cannot still says on': [mutate(FS, 'try { immersive(!directed); directed = !directed; } catch { directed = false; }', 'try { directed = !directed; immersive(directed); } catch { /* */ }'), theButton],
   'full screen: the button does not switch off': [mutate(FS, 'immersive(!directed); directed = !directed;', 'immersive(true); directed = true;'), theButton],

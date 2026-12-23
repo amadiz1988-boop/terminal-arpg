@@ -284,11 +284,14 @@
       st.damage.hidden = true;
       for (const node of Array.from(st.damage.children)) node.remove?.();
     }
+    let masked = null; // g211-fps-main: the mask the layer wears: every frame asks, and once the reveal is over the answer is the same
     function damageMask(R) {
       if (!st.damage) return;
       st.damage.hidden = !st.opened;
       const f = st.field, radius = Math.max(0, R);
       const value = R >= f.maxDist + 40 ? '' : `radial-gradient(circle at ${f.W}px 0px, #000 ${radius.toFixed(1)}px, transparent ${(radius + 1).toFixed(1)}px)`;
+      if (masked === value) return;
+      masked = value;
       st.damage.style.maskImage = st.damage.style.webkitMaskImage = value;
       st.damage.style.maskSize = st.damage.style.webkitMaskSize = '100% 100%';
       st.damage.style.maskRepeat = st.damage.style.webkitMaskRepeat = 'no-repeat';
