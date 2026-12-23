@@ -5,7 +5,7 @@
 // 降級照 odin-dof.mjs（DESIGN-CINEMA §6.2）：連續兩個 5 秒窗都超過 10% 的幀 >45 ms 就降一級（R1b）、不回升：1 全開 → 2 不開 C → 3 原廠影子＋不開 C＝省電（A、D、天氣留著）。 效能模式（GraphicsSettings.performanceMode，低階機）直接從第 3 級開始。閒置（4 秒內沒有新特效）C 的後製模組不啟用：場景照原廠直接畫到畫面上。
 import { gfxMode } from './odin-dof.mjs';
 import { installWeather, skyLookOf, weatherTier } from './odin-gfx-weather.mjs'; // 天氣補齊（g211-gfx-weather）：雪、櫻花、落葉、霧團、煙火、天空
-import { seesBall } from './odin-map-chunks.mjs';
+import { groundOpaque, seesBall } from './odin-map-chunks.mjs';
 import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
 import { airFog, airOn, deep, setSkyAir, setSkyLook } from './odin-sky.mjs';
 import { BAKE_LIGHT, BAKE_MANIFEST, BLUR_FS, CLASS, EMIT_FS, MAX_LIGHTS, PARTICLE, PARTICLE_FS, PARTICLE_VS, QUAD_VS, SHADOW_FS, SHADOW_VS, SPILL_FS, bakeImageUrl, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, voidCells } from './odin-gfx-glsl.mjs';
@@ -391,8 +391,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     envAt = t; env = environment(mapName, clockMs(), forcedWeather, skyCaveOf(mapName)); // 洞穴（isCave）沒有天氣、不看日夜
   }
   // 點光源（火把、夜燈）：每幀挑，地面與模型著色器同一組
-  let lightsNow = [], lightsSeen = [], lampFrom = 0; // lampFrom：前面幾盞是火把（pickLights 的順序），之後才是地圖的夜燈
-  // lightsSeen：其中照得到畫面的，只有這幾盞送進著色器——燈是球形、超過半徑加的是 0，整顆在鏡頭外的拿掉畫面一模一樣，每個點卻少跑幾圈（夜裡平均 7.3 → 3 盞；手機實測地面房子的著色器比樣品貴 1.27 毫秒，C8）
+  let lightsNow = [], lightsSeen = [], lampFrom = 0; // lampFrom：前面幾盞是火把（pickLights 的順序），之後才是地圖的夜燈。lightsSeen：其中照得到畫面的，地面與房子只收這幾盞——燈是球形、超過半徑加的是 0，整顆在鏡頭外的拿掉畫面一模一樣，每個點卻少跑幾圈（夜裡平均 7.3 → 3 盞，C8）
   const [lp, lc, rp, rc] = [0, 0, 0, 0].map(() => new Float32Array(MAX_LIGHTS * 4)); // rp／rc：亮邊那一份（燈火＋技能的光）
   const packLamps = (list, a, b) => { for (let i = 0; i < list.length; i++) for (let k = 0; k < 7; k++) (k < 4 ? a : b)[i * 4 + k % 4] = list[i][k]; };
   function collectLights(t, view, proj) {
@@ -406,8 +405,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     others.sort((a, b) => a.d - b.d);
     lampFrom = torchAmount(env) > 0 ? 1 + Math.min(others.length, GFX.torch.others) : 0;
     lightsNow = pickLights({ hero: me, others, mapLights: scene?.lights ?? [], torch: torchAmount(env), night: env.indoor ? 0 : env.tod.night, t: t / 1000, tint: state.sky ? env.tod.tint : undefined, share: amount('lamps') });
-    if (!lightsNow.length) return;
-    const seen = seesBall(view, proj); lightsSeen = lightsNow.filter(l => seen(l[0], l[1], l[2], l[3])); packLamps(lightsSeen, lp, lc);
+    if (lightsNow.length) { const seen = seesBall(view, proj); lightsSeen = lightsNow.filter(l => seen(l[0], l[1], l[2], l[3])); packLamps(lightsSeen, lp, lc); }
   }
   function pointUniforms(p, n = lightsSeen.length, a = lp, b = lc) {
     if (!n && !p.g211Lamps) return; // 沒有燈，這支程式上次收到的也是 0 盞（沒收過＝預設值 0）
@@ -587,9 +585,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const L = mapLight.direction; // MapRenderer.js:489-503（指向太陽，上方是 -y）
     step(modelView, projection, L, fog); viewNow = modelView; projNow = projection;
     if (programs.ground) bindLight();
-    const solid = airOn && Boolean(programs.ground); if (solid) g.disable(g.BLEND); // FPS-9（手機實測「地面天空不混色」約省一成）：沉浸時地面輸出的透明度一定是 1（odin-gfx-glsl.mjs AIR_EDGE），混色只是白讀一次畫面；一般俯視的地圖邊是半透明的，照原廠
-    const r = render.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
-    if (solid) g.enable(g.BLEND);
+    const draw = () => render.apply(this, arguments), r = airOn && programs.ground ? groundOpaque(g, draw) : draw(); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
     drawShadows(modelView, projection, sunL ?? L); // R6：影子跟著這一刻的太陽（方向、長度）
     return r;
   };

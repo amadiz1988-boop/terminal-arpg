@@ -127,6 +127,8 @@ export function seesBall(view, proj) {
   widen(view, proj, CHUNK.exact); const p = side.slice(), n = [0, 4, 8, 12].map(s => Math.hypot(p[s], p[s + 1], p[s + 2]));
   return (x, y, z, r) => n.every((k, i) => p[i * 4] * x + p[i * 4 + 1] * y + p[i * 4 + 2] * z + p[i * 4 + 3] + (r + 0.1) * k >= 0);
 }
+// FPS-9（12/23 手機實測「地面天空不混色」約省一成）：沉浸時地面輸出的透明度一定是 1（odin-gfx-glsl.mjs AIR_EDGE），混色只是白讀一次畫面，畫的時候關掉；一般俯視的地圖邊是半透明的，照原廠
+export function groundOpaque(gl, draw) { gl.disable(gl.BLEND); const r = draw(); gl.enable(gl.BLEND); return r; }
 // 現在的鏡頭還整個在上次放寬的範圍裡嗎
 function holds(w) {
   for (let s = 0; s < 16; s += 4) {

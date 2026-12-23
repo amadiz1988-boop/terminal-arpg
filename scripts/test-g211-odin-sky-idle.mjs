@@ -137,13 +137,14 @@ test('FPS-9：天空、沉浸時的地面畫的時候不混色，畫完還回去
   unblended(skyModule, installGfx); const all = source('odin-sky.mjs').match(/ color = vec4\(/g).length; assert.ok(all >= 4); assert.equal(source('odin-sky.mjs').match(/ color = vec4\([^;]*, 1\.0\);/g).length, all, '天空每一條輸出的透明度都是 1（不是 1 就不能關混色）');
 });
 for (const [id, file, from, to, why] of [
-  ['俯視也關', 'odin-gfx.mjs', 'const solid = airOn && Boolean(programs.ground);', 'const solid = Boolean(programs.ground);', /俯視照舊/], ['沉浸也混', 'odin-gfx.mjs', 'if (solid) g.disable(g.BLEND);', '', /沉浸時地面不混/], ['地面沒還', 'odin-gfx.mjs', 'if (solid) g.enable(g.BLEND);', '', /地面畫完/],
+  ['俯視也關', 'odin-gfx.mjs', 'r = airOn && programs.ground ? ', 'r = programs.ground ? ', /俯視照舊/], ['沉浸也混', 'odin-map-chunks.mjs', 'gl.disable(gl.BLEND); const r = draw();', 'const r = draw();', /沉浸時地面不混/], ['地面沒還', 'odin-map-chunks.mjs', 'const r = draw(); gl.enable(gl.BLEND);', 'const r = draw();', /地面畫完/],
   ['天空照混', 'odin-sky.mjs', ' gl.disable(gl.BLEND);', '', /天空不混/], ['天空沒還', 'odin-sky.mjs', ' gl.enable(gl.BLEND);', '', /天空畫完/],
   ['照不到的燈也送', 'odin-gfx.mjs', 'lightsSeen = lightsNow.filter(l => seen(l[0], l[1], l[2], l[3]));', 'lightsSeen = lightsNow;', /不算/], ['照得到的也不送', 'odin-gfx.mjs', 'lightsSeen = lightsNow.filter(l => seen(l[0], l[1], l[2], l[3]));', 'lightsSeen = [];', /火把要算/],
 ]) test(`FPS-9 變異：${id}會轉紅`, async () => {
   const code = source(file); assert.equal(code.split(from).length, 2, '變異錨點');
-  const mutated = await import(`data:text/javascript;base64,${Buffer.from(code.replace(from, () => to).replace(/from '\.\//g, `from '${new URL('../ops/ro-stack/dashboard/', import.meta.url).href}`)).toString('base64')}`);
-  const install = file === 'odin-gfx.mjs' ? mutated.installGfx : installGfx; assert.throws(() => { unblended(file === 'odin-sky.mjs' ? mutated : skyModule, install); lampsSeen(install); }, why);
+  const url = text => `data:text/javascript;base64,${Buffer.from(text.replace(/from '\.\//g, `from '${new URL('../ops/ro-stack/dashboard/', import.meta.url).href}`)).toString('base64')}`, bad = url(code.replace(from, () => to)), mutated = await import(bad);
+  const install = file === 'odin-gfx.mjs' ? mutated.installGfx : file === 'odin-map-chunks.mjs' ? (await import(url(source('odin-gfx.mjs').replace("'./odin-map-chunks.mjs'", `'${bad}'`)))).installGfx : installGfx; // 改壞切塊檔時，讓 odin-gfx 載到改壞的那份
+  assert.throws(() => { unblended(file === 'odin-sky.mjs' ? mutated : skyModule, install); lampsSeen(install); }, why);
 });
 
 // 接線：沉浸舞台 set(false)（離開沉浸）要叫 cancelUpload；舞台檔引原廠模組，node 載不起來，只能讀 set(on) 的離場分支。
