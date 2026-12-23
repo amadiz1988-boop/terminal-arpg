@@ -15,15 +15,14 @@ const statCost = (value) =>
     ? 2 + Math.floor((value - 1) / 10)
     : 16 + 4 * Math.floor((value - 100) / 5);
 
-// 畫面增強／擋風玻璃 (12/16): the choices, the glass greyed out while 畫面增強 is 關, and one line of where 標準 is now (the stage's level, read here:
-// the settings page opening and the stage stepping down, no timer).
+// 畫面增強／擋風玻璃 (12/16): the choices, the glass greyed out while 畫面增強 is 關, and one line of how much the stage's quality balancer
+// holds back right now (odin-balance.mjs; it comes back by itself; synced when the settings page opens and at each of its steps, no timer).
 function syncGfxControls() {
   const mode = gfxSetting(audioPrefs.gfxEnhance), glass = glassSetting(audioPrefs.glassStrength);
-  if (mode !== gfxShown) { if (gfxShown !== null) gfxStepped = false; gfxShown = mode; }
   document.querySelectorAll('input[name="gfxEnhance"]').forEach((input) => { input.checked = input.value === mode; });
   document.querySelectorAll('input[name="glassStrength"]').forEach((input) => { input.checked = input.value === glass; });
   if ($('#glassStrengthMode')) $('#glassStrengthMode').disabled = mode === 'off';
-  if ($('#gfxEnhanceStatus')) $('#gfxEnhanceStatus').textContent = gfxStepped ? '手機較吃力，已自動切到省電' : `目前：${GFX_LABEL[mode]}`;
+  if ($('#gfxEnhanceStatus')) $('#gfxEnhanceStatus').textContent = `目前：${GFX_LABEL[mode]}${gfxStepped ? `，正在自動省力（第 ${gfxStepped} 級），順了會恢復` : ''}`;
 }
 function syncAudioControls() {
   window.dispatchEvent(new CustomEvent('ro-audio-change'));

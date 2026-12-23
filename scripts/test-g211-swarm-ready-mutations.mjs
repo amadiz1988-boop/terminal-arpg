@@ -8,7 +8,7 @@ import { CHECKS, loadContext } from './lib/swarm-ready-checks.mjs';
 const GFX = 'odin-gfx.mjs', SWARM = 'odin-mob-swarm.mjs', CTX = 'odin-rbl-context.mjs', PART = { [GFX]: 'gfx', [SWARM]: 'swarm', [CTX]: 'context' }, DASH = '../ops/ro-stack/dashboard/';
 const find = start => { const name = Object.keys(CHECKS).find(k => k.startsWith(start)); assert.ok(name, start); return name; };
 const COUNT = find('技能光：換畫布'), SAME = find('技能光：補畫的筆'), OFFSCREEN = find('技能光：畫到自己離屏'), DYING = find('技能光：這一格剛演完'), NOW = find('技能光：沒更新光場'), SUPER = find('技能光：子類別'), FADE = find('技能光：每畫一次就往前'), THROWS = find('技能光：特效自己丟錯'),
-  LEFT = find('技能光：用完不在'), CAPS = find('開關'), CRAWL = find('畫面增強：穩定慢格'), DRAG = find('畫面增強：斷續卡頓'), PEEK = find('畫面增強：畫面看得見'), RAN = find('畫面增強：進圖後還沒順過'), BACK = find('畫面增強：先收的要還'), ONCE = find('畫面增強：一次偶發'), AWAY = find('畫面增強：切到背景'), MOBS = find('怪群上限：穩定慢格'), MOBS_AWAY = find('怪群上限：切到背景'), RENEW = find('換新繪圖環境：每個呼叫'), SKIN = find('換新繪圖環境：爆擊底圖'), GUARD = find('換新繪圖環境：字樣重載時'), DEAD = find('技能光：最後畫的那個特效');
+  LEFT = find('技能光：用完不在'), CAPS = find('開關'), BALANCED = find('技能光：畫質平衡器'), RENEW = find('換新繪圖環境：每個呼叫'), SKIN = find('換新繪圖環境：爆擊底圖'), GUARD = find('換新繪圖環境：字樣重載時'), DEAD = find('技能光：最後畫的那個特效');
 
 // [改壞什麼, 檔, 原文, 換成, 必須紅的檢查]
 const MUTANTS = [
@@ -57,40 +57,11 @@ const MUTANTS = [
   ['記了但沒真的打開', GFX, "wrapGl('enable', c => { if (c in s.on) s.on[c] = true; low.enable(c); });", "wrapGl('enable', c => { if (c in s.on) s.on[c] = true; else low.enable(c); });", CAPS],
   ['沒在記的也亂答', GFX, 'c => (c in s.on ? s.on[c] : low.isEnabled(c))', 'c => Boolean(s.on[c])', CAPS],
   ['換新環境時問到的是自己記的舊值', GFX, 'Boolean(low.isEnabled ? low.isEnabled(gl[k]) : gl.isEnabled?.(gl[k]))', 'Boolean(gl.isEnabled?.(gl[k]))', CAPS],
-  // 畫面增強的降級
-  ['超過 1 秒就當成切背景（以前的寫法）', GFX, 'if (away) { away = false; hold(); }', 'if (away || (last && t - last >= 1000)) { away = false; hold(); }', CRAWL],
-  ['超過 1 秒的格不算進去', GFX, "if (mode === 'std' && last && t >= settle) {", "if (mode === 'std' && last && t - last < 1000 && t >= settle) {", CRAWL],
-  ['沒有快的那條', GFX, 'if (early || t - windowFrom >= 5000) {', 'if (t - windowFrom >= 5000) {', CRAWL],
-  ['快的那條要等兩個窗', GFX, 'if ((early || slowRun >= GFX.slowWindows)', 'if ((slowRun >= GFX.slowWindows)', CRAWL],
-  ['降了之後不重新累計（一格降一級）', GFX, 'slowRun = stuck = drag = calm = 0; onLevel(level);', 'slowRun = drag = calm = 0; onLevel(level);', CRAWL],
-  ['一格長的就降', GFX, '(stuck > ms && stuck >= GFX.stuckFor);', '(stuck >= GFX.stuckFor);', ONCE],
-  ['長格的界線放到 0.1 秒', GFX, 'stuckMs: 500,', 'stuckMs: 100,', DRAG],
-  ['中間順過也不歸零', GFX, 'stuck = ms >= GFX.stuckMs ? stuck + ms : 0;', 'stuck = ms >= GFX.stuckMs ? stuck + ms : stuck;', ONCE],
-  ['斷續卡頓沒有快的那條（以前的寫法）', GFX, '(drag >= GFX.dragFor && ran >= GFX.ranFor && !repaid) || ', '', DRAG],
-  ['停很久一次也整段算（拉下控制中心回來就被降）', GFX, 'drag + Math.min(ms, GFX.stuckMs)', 'drag + ms', PEEK],
-  ['斷續那條：中間有順的格也不歸零', GFX, 'drag + Math.min(ms, GFX.stuckMs) : 0;', 'drag + Math.min(ms, GFX.stuckMs) : drag;', ONCE],
-  ['斷續那條：剛好 45 毫秒也算慢', GFX, 'drag = ms > GFX.slowMs', 'drag = ms >= GFX.slowMs', ONCE],
-  ['斷續那條：降了之後不重新累計（一格降一級）', GFX, 'slowRun = stuck = drag = calm = 0; onLevel(level);', 'slowRun = stuck = calm = 0; onLevel(level);', DRAG],
-  ['hold 沒把斷續那條歸零', GFX, 'slowRun = stuck = drag = ran = calm = 0; };', 'slowRun = stuck = ran = calm = 0; };', RAN],
-  ['沒聽切背景的事件', GFX, "doc?.addEventListener?.('visibilitychange', rest);", '', AWAY],
-  ['切過一次背景就永遠不量', GFX, 'if (away) { away = false; hold(); }', 'if (away) hold();', AWAY],
-  ['hold 沒把連續慢格歸零', GFX, 'slowRun = stuck = drag = ran = calm = 0; };', 'slowRun = drag = ran = calm = 0; };', AWAY],
-  ['還在載圖也走快的那條', GFX, ' && ran >= GFX.ranFor', '', RAN],
-  ['順過一次就永遠算順過（換圖不重看）', GFX, 'slowRun = stuck = drag = ran = calm = 0; };', 'slowRun = stuck = drag = calm = 0; };', RAN],
-  ['斷斷續續加起來順 1 秒也算', GFX, 'ran = t - last > GFX.slowMs ? 0 : ran + t - last;', 'ran = t - last > GFX.slowMs ? ran : ran + t - last;', RAN],
-  ['先收了不還（以前的寫法）', GFX, 'else if (owed && calm >= GFX.calmWindows) {', 'else if (false) {', BACK],
-  ['順 5 秒就還', GFX, 'calmWindows: 2,', 'calmWindows: 1,', BACK],
-  ['可以一直還（忙閒交替就一直來回切）', GFX, 'level--; owed--; repaid = true;', 'level--; owed--;', BACK],
-  ['兩個窗降的也還', GFX, 'owed = early && !repaid ? owed + 1 : 0;', 'owed = !repaid ? owed + 1 : 0;', BACK],
-  ['還到一半又慢，還欠著繼續還', GFX, 'owed = early && !repaid ? owed + 1 : 0;', 'owed = early && !repaid ? owed + 1 : owed;', BACK],
-  ['還的時候沒通知設定頁', GFX, 'repaid = true; calm = 0; onLevel(level);', 'repaid = true; calm = 0;', BACK],
-  ['還過以後快的那條照用', GFX, ' && ran >= GFX.ranFor && !repaid)', ' && ran >= GFX.ranFor)', BACK],
-  ['中間有慢的窗也算連續順', GFX, 'calm = bad ? 0 : calm + 1;', 'calm = bad ? calm : calm + 1;', BACK],
-  ['重新選標準沒有從頭來', GFX, 'level = startLevel(); owed = 0; repaid = false; hold();', 'level = startLevel(); hold();', BACK],
-  // 怪群上限的降級
-  ['超過 1 秒就重新計時（以前的寫法）', SWARM, 'if (last === null || t < last) {', 'if (last === null || t - last > 1000 || t < last) {', MOBS],
-  ['沒聽切背景的事件（怪群）', SWARM, "doc?.addEventListener?.('visibilitychange', rest);", '', MOBS_AWAY],
-  ['rest 什麼都沒做', SWARM, 'const rest = () => { last = null; };', 'const rest = () => {};', MOBS_AWAY],
+  // 畫質平衡器
+  ['收到 0 還照做', GFX, 'on = want && amount() > 0;', 'on = want;', BALANCED],
+  ['收到 0 就放掉、回來重配', GFX, 'if (!want) free(); return on;', 'if (!on) free(); return on;', BALANCED],
+  ['特效沒了也不放', GFX, 'if (!want) free(); return on;', 'return on;', BALANCED],
+  ['淡的時候照樣全亮', GFX, 'T ? GFX.spill * amount() : 0, T ? GFX.glow * amount() : 0', 'T ? GFX.spill : 0, T ? GFX.glow : 0', BALANCED],
 ];
 registerHooks({ load(url, context, next) {
   const at = /[?&]mutant=(\d+)/.exec(url), out = next(url, context); if (!at) return out;
