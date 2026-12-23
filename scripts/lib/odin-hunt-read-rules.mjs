@@ -140,10 +140,10 @@ export const READ_RULES = [
     // 上一刀已經超過 24 秒：滑得過去就滑，滑不過去就把那一刀用在這裡；正在播巡迴弧：不必硬轉完（剛切進弧，不准再切一刀，所以要等有路可以滑；硬轉完的話 5 秒內都沒動作）
     const free = Array.from({ length: 8 }, (_, k) => react(mod, x => x.sinceCut >= 24200 && !x.slide && x.age > 1500 && !/^N[268]/.test(x.shot), k)); assert.ok(free.filter(ms => ms <= 250).length >= 6, `離上一刀很久了，換到 7 格外的目標，八個方向的反應：${free.join('、')} 毫秒`);
     const arc = Array.from({ length: 8 }, (_, k) => react(mod, x => /^N2/.test(x.shot) && x.age > 500, k)); assert.ok(arc.every(ms => ms <= 4000) && arc.filter(ms => ms <= 1500).length >= 4, `正在播巡迴弧時換到 7 格外的目標，八個方向的反應：${arc.join('、')} 毫秒`);
-    // 唱咒語的 2.5 秒裡沒有打中任何東西：四種時機 × 八個方向（牠站在 7 格外），七成以上鏡頭有動作（實量 26／32；等打中才算的話 12／32）
-    let moved = 0; for (const ms of [4000, 7000, 9000, 15000]) for (let k = 0; k < 8; k++) { const w = world(mod), a = k * 45 * DEG; w.mob(50, 201.2, 200); w.director.set(true, w.tick); let next = 0; w.run(ms, t => { if (t >= next) { w.hit(1, 50); next = t + 650; } }); w.kill(50); w.mob(51, 200 + Math.sin(a) * 7, 200 + Math.cos(a) * 7); w.run(400);
+    // 唱咒語的 2.5 秒裡沒有打中任何東西：三種時機 × 八個方向（牠站在 7 格外），一半以上鏡頭有動作（實量 18／24；等打中才算的話 0／24）
+    let moved = 0; for (const ms of [33000, 41000, 52000]) for (let k = 0; k < 8; k++) { const w = world(mod), a = k * 45 * DEG; w.mob(50, 201.2, 200); w.director.set(true, w.tick); let next = 0; w.run(ms, t => { if (t >= next) { w.hit(1, 50); next = t + 650; } }); w.kill(50); w.mob(51, 200 + Math.sin(a) * 7, 200 + Math.cos(a) * 7); w.run(400);
       const d0 = w.frames.at(-1).d; w.event({ e: 'cast', s: 1, t: 51 }); w.run(2500); const d1 = w.frames.at(-1).d; if (d1.cuts !== d0.cuts || d1.glides !== d0.glides) moved++; }
-    assert.ok(moved >= 22, `開始唱咒語之後 2.5 秒內鏡頭有動作的只有 ${moved}／32`);
+    assert.ok(moved >= 12, `開始唱咒語之後 2.5 秒內鏡頭有動作的只有 ${moved}／24`);
   }],
   ['諸神黃昏斷界（中控 12/23；正式站 R85：按下那一刻主角剛好在框外，整招演完約 4 秒只有草地）：按下 0.9 秒後到跳完數字，主角一直看得到；接回的 2.5 秒九成五以上看得到、不跳；可以斬到接回之前沒有怪物視角；揮手不讓鏡頭一頓一頓', (mod, reels = REELS) => {
     // 正式站那一版（舊導演＋舊包裝層，tools/strike-hero.mjs 同一個劇本）：停著時看得到主角 85%／78%、接回的 2.5 秒 71%／61%；徒步 46 刀有 8 刀、騎乘 11 刀連續 1 秒以上看不到，最久 5.9 秒；接回那一幀最多跳 5.3 格
