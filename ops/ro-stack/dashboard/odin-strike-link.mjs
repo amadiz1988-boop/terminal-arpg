@@ -31,14 +31,15 @@ export function createDeathHold({ holding, feed }) {
 }
 // 這隻怪算誰的（Native persistent_agent_farm.cpp farm_monster_owned_by_other）：正在打我的＝我的；否則第一個打到牠的人。別人的不算進「打得到幾隻」。self()：主角的編號
 export function createOwners(self) {
-  const first = new Map(), people = new Set();
+  const first = new Map(), people = new Set(), gone = new Set(); // gone：剛死掉、是別人打的（怪倒下那一刻還會問；最多 64 隻）
   return {
     note(event) {
-      if (event.e === 'in') { if (event.kd === 'pc') people.add(event.id); } else if (event.e === 'out') { people.delete(event.id); first.delete(event.id); }
+      if (event.e === 'in') { gone.delete(event.id); if (event.kd === 'pc') people.add(event.id); } else if (event.e === 'out') { if (!this.mine(event.id)) { gone.add(event.id); if (gone.size > 64) gone.delete(gone.values().next().value); } people.delete(event.id); first.delete(event.id); }
       else if ((event.e === 'act' || event.e === 'skl') && event.dmg > 0) { if (event.t === self()) first.set(event.s, event.t); else if ((event.s === self() || people.has(event.s)) && !first.has(event.t)) first.set(event.t, event.s); }
     },
     mine: id => { const who = first.get(id); return who === undefined || who === self(); },
-    clear() { first.clear(); people.clear(); },
+    theirs: id => gone.has(id), // 剛死掉的這隻是別人打的（死亡封包一到 first 就清了，怪倒下那一刻要問這個）
+    clear() { first.clear(); people.clear(); gone.clear(); },
   };
 }
 
@@ -59,7 +60,7 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
   const hud = () => [...win.querySelectorAll('.odin-minimap, .odin-fs-bar, .entity-overlay, .log-titlebar'), doc.getElementById('chatDockToggle')].filter(el => el?.getClientRects().length); // 疊在畫面上的東西一起被切（視窗時標題列疊在畫面頂端）
 
   let splat = null; const strike = stage.strike(parts => installStageStrike(parts, {
-    ...(splat = splatAfterStrike(parts, { win, quality, audioContext })), // 演完：倒下的怪噴到擋風玻璃上（只聽 onSound 說的每一拍）
+    ...(splat = splatAfterStrike(parts, { win, quality, audioContext, mine: entity => !owners.theirs(entity.GID) })), // 演完：倒下的怪噴到擋風玻璃上（只聽 onSound 說的每一拍）；沉浸狩獵的近景擊殺也是它
     ...STRIKE_ART, hud, hidden, quality, audioContext, prey: entity => owners.mine(entity.GID),
     reduced: () => view.matchMedia('(prefers-reduced-motion: reduce)').matches,
     onReady: grip, asleep() { if (!awake && power && watching()) sync(); }, // 地圖剛畫出來（舞台沒有通知）：神力與怪可能在載入時就先到了
