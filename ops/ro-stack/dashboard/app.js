@@ -2092,24 +2092,24 @@ function setCharacterHeader(c, derived) {
       ? Number(derived?.playerY ?? c.y)
       : null,
     job = jobNames[classId] ?? `職業 ${classId}`;
-  $('#name').textContent = c.name;
-  $('#jobName').textContent = job;
-  $('#base').textContent = baseLevel;
-  $('#jobLevel').textContent = jobLevel;
-  $('#baseExp').textContent = expProgressText(baseExp, baseExpMax, derived?.baseLevelMaxed === true);
-  $('#jobExp').textContent = expProgressText(jobExp, jobExpMax, derived?.jobLevelMaxed === true);
-  $('#baseExp').title = expProgressDetail(baseExp, baseExpMax, derived?.baseLevelMaxed === true);
-  $('#jobExp').title = expProgressDetail(jobExp, jobExpMax, derived?.jobLevelMaxed === true);
-  $('#hpText').textContent =
-    hp === null || maxHp === null ? '—' : `${hp} / ${maxHp}`;
-  $('#spText').textContent =
-    sp === null || maxSp === null ? '—' : `${sp} / ${maxSp}`;
+  // g211-fps-main: a push comes about three times a second while farming and mostly changes HP and the place; the same words are not written again (each is a new text node to lay out).
+  const write = (selector, text, key = 'textContent') => { const node = $(selector); if (node[key] !== String(text)) node[key] = text; };
+  write('#name', c.name);
+  write('#jobName', job);
+  write('#base', baseLevel);
+  write('#jobLevel', jobLevel);
+  write('#baseExp', expProgressText(baseExp, baseExpMax, derived?.baseLevelMaxed === true));
+  write('#jobExp', expProgressText(jobExp, jobExpMax, derived?.jobLevelMaxed === true));
+  write('#baseExp', expProgressDetail(baseExp, baseExpMax, derived?.baseLevelMaxed === true), 'title');
+  write('#jobExp', expProgressDetail(jobExp, jobExpMax, derived?.jobLevelMaxed === true), 'title');
+  write('#hpText', hp === null || maxHp === null ? '—' : `${hp} / ${maxHp}`);
+  write('#spText', sp === null || maxSp === null ? '—' : `${sp} / ${maxSp}`);
   $('#hpBar').style.width = pct(hp ?? 0, maxHp ?? 0);
   $('#spBar').style.width = pct(sp ?? 0, maxSp ?? 0);
   $('#baseBar').style.width = derived?.baseLevelMaxed === true ? '100%' : pct(baseExp ?? 0, baseExpMax ?? 0);
   $('#jobBar').style.width = derived?.jobLevelMaxed === true ? '100%' : pct(jobExp ?? 0, jobExpMax ?? 0);
-  $('#zeny').textContent = zeny === null ? '—' : zeny.toLocaleString();
-  $('#location').textContent = `${mapDisplayName(map) ?? '—'} (${x ?? '—'}, ${y ?? '—'})`;
+  write('#zeny', zeny === null ? '—' : zeny.toLocaleString());
+  write('#location', `${mapDisplayName(map) ?? '—'} (${x ?? '—'}, ${y ?? '—'})`);
   globalThis.TopBar?.render({ name: c.name, baseLevel, jobLevel, hp, maxHp, sp, maxSp, zeny, baseExp, baseExpMax, jobExp, jobExpMax, gachaTokens: derived?.gachaTokens, baseMaxed: derived?.baseLevelMaxed === true, jobMaxed: derived?.jobLevelMaxed === true });
 }
 function expProgressText(current, required, maxed = false) {
@@ -4368,13 +4368,14 @@ function applyStateBody(incoming) {
   const activeTask = taskInProgress(state.derived);
   renderAfkStatus(state, activeTask);
   syncAutomationControls(state);
-  // A counter the body does not carry keeps what the screen shows.
+  // A counter the body does not carry keeps what the screen shows; one that says the same is not written again (g211-fps-main).
+  const write = (selector, text) => { const node = $(selector); if (node.textContent !== String(text)) node.textContent = text; };
   for (const [selector, value] of [['#kills', state.kills],
     ['#baseExpGained', state.baseExpGained], ['#jobExpGained', state.jobExpGained]])
     if (Number.isFinite(Number(value)) && value !== null && value !== '')
-      $(selector).textContent = selector === '#kills' ? Number(value) : Number(value).toLocaleString();
-  $('#deaths').textContent = '—'; // no Native deaths counter yet: always a dash
-  $('#duration').textContent = duration(state.startedAt, state.endedAt, state.derived?.farmUpMs);
+      write(selector, selector === '#kills' ? Number(value) : Number(value).toLocaleString());
+  write('#deaths', '—'); // no Native deaths counter yet: always a dash
+  write('#duration', duration(state.startedAt, state.endedAt, state.derived?.farmUpMs));
   setCharacter(state.character, state.derived);
   if (statCommandQueue.length) void reconcilePendingStatCommands();
   renderMinimap(state.derived, {
