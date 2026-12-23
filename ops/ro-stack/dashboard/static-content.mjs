@@ -24,14 +24,16 @@ export function staticCacheControl(pathname, cacheableCode = false, catalog = fa
       pathname.startsWith('/assets/ui-themes/') ? 'public, max-age=86400' : 'no-store';
 }
 
-// Five minutes bounds code reuse; unversioned catalogs validate their content on reuse.
+// Five minutes bounds the reuse of code asked with its version (?v=, scripts/gen-dashboard-asset-versions.mjs). Code asked without one validates on reuse, as the
+// unversioned catalogs do: a worker's file and what it imports (an import map does not reach a worker) would else be the last release's under a new page for five
+// minutes (g211-fps-main 12/24: a new stage with an old worker never left its loading picture; appearance-raw-worker.mjs is asked the same way).
 export function serveStaticContent(pathname, target, content, response, request, mime, securityHeaders) {
   const extension = extname(target).toLowerCase();
   if (extension === '.html') content = auctionAssetHtml(petFeatureHtml(content));
   const cacheableCode =
     (!pathname.startsWith('/admin/') && !pathname.startsWith('/ro/') &&
       ['.js', '.mjs', '.css'].includes(extension));
-  const catalog = readonlyCatalogs.has(pathname) || pathname.startsWith('/ro/data/map-info/');
+  const catalog = readonlyCatalogs.has(pathname) || pathname.startsWith('/ro/data/map-info/') || (cacheableCode && !/[?&]v=[0-9a-f]{16}(?:&|$)/.test(request.url ?? ''));
   const headers = {
     'content-type': mime[extension] ?? 'application/octet-stream',
     'cache-control': staticCacheControl(pathname, cacheableCode, catalog),

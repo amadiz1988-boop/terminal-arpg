@@ -10,6 +10,7 @@
 //     樹擺到最遠、浪最高最低都在裡面）；ends[b]＝第 b 張貼圖到第幾段為止。背景執行緒切好放在 MAP_GROUND、MAP_MODELS 那包的 chunks（水面 waterChunks）。
 //   const c = createChunks(cut)；const s = c.pick(gl, view, proj)＝這個鏡頭看得到的：s.ids＝第幾段（由小到大）、s.buffer＝接好的 32 位元編號、s.batches＝[[第幾張貼圖, 從第幾個編號起, 幾個], …]。
 //     c.draw(gl, s, texture) 照著畫（頂點屬性、著色器自己先綁好）；c.free(gl) 離圖時還。view、proj 用畫的那兩個矩陣；正交投影（太陽看下來）也可以，用自己單獨一份、不放寬。
+//   seesBall(view, proj)＝(x, y, z, 半徑) → 這顆球碰不碰得到畫面（夜燈用）。
 //   地面的那一份在 Ground.g8lMesh＝{ chunks, vertices, stride }（頂點緩衝、每點幾個位元組；位置 3 個 float 在 0、法線在 12），沒有切塊資料是 null。
 import { codeTexture } from './odin-map-stacks.mjs';
 
@@ -121,6 +122,13 @@ function widen(m, p, [wide, slack, turn]) {
     side[s * 4 + 3] += slack * Math.hypot(side[s * 4], side[s * 4 + 1], side[s * 4 + 2]);
   }
 }
+// 一顆球（夜燈、火把照得到的範圍）碰不碰得到這個鏡頭的畫面：同上面那四個側面，多留 0.1 格
+export function seesBall(view, proj) {
+  widen(view, proj, CHUNK.exact); const p = side.slice(), n = [0, 4, 8, 12].map(s => Math.hypot(p[s], p[s + 1], p[s + 2]));
+  return (x, y, z, r) => n.every((k, i) => p[i * 4] * x + p[i * 4 + 1] * y + p[i * 4 + 2] * z + p[i * 4 + 3] + (r + 0.1) * k >= 0);
+}
+// FPS-9（12/23 手機實測「地面天空不混色」約省一成）：沉浸時地面輸出的透明度一定是 1（odin-gfx-glsl.mjs AIR_EDGE），混色只是白讀一次畫面，畫的時候關掉；一般俯視的地圖邊是半透明的，照原廠
+export function groundOpaque(gl, draw) { gl.disable(gl.BLEND); const r = draw(); gl.enable(gl.BLEND); return r; }
 // 現在的鏡頭還整個在上次放寬的範圍裡嗎
 function holds(w) {
   for (let s = 0; s < 16; s += 4) {

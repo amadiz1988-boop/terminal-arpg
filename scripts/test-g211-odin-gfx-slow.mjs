@@ -25,7 +25,7 @@ async function stage({ installGfx }) {
     : /^uniform/.test(k) ? set : k === 'useProgram' ? p => { prog = p; } : k === 'getParameter' ? () => null : k === 'isEnabled' ? () => false : k.startsWith('create') ? () => ({}) : () => {}) });
   const WebGL = { createShaderProgram: (g, vs, fs) => { const p = { vs, fs, uniform: {}, attribute: { aPosition: 0 }, state: {} }; programs.push(p); return p; } };
   const Ground = { init() {}, free() {}, render() {}, getShadowFactor: () => 0.77 }, Models = { init() {} }, hero = { objecttype: 0, action: 0, ACTION: { SIT: 2, DIE: 8 }, position: [100, 100, 0], direction: 4 };
-  const scene = { sway: ['a'], building: [], lamp: [], lights: [[104, -3, 104, 9, 1, 0.8, 0.5], [90, -3, 95, 9, 1, 0.8, 0.5]] }, mv = Float32Array.of(1, 0, 0, 0, 0, 0.94, -0.33, 0, 0, 0.33, 0.94, 0, 3, -8, -60, 1);
+  const scene = { sway: ['a'], building: [], lamp: [], lights: [[104, -3, 104, 9, 1, 0.8, 0.5], [90, -3, 95, 9, 1, 0.8, 0.5]] }, mv = Float32Array.of(1, 0, 0, 0, 0, 0.94, -0.33, 0, 0, 0.33, 0.94, 0, -100, -33, -120, 1), proj = Float32Array.of(2, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -2, 0); // 鏡頭看著主角與兩盞夜燈：地面、房子只收照得到畫面的燈（g211-fps-chunks）
   const gfx = installGfx({ gl, WebGL, Ground, Models, EffectManager: { add() {}, render() {} }, EntityManager: { forEach(cb) { cb(hero); } }, Entity: { prototype: { hideShadow: false } }, Altitude: { width: 400, height: 400, getCellHeight: () => 0 }, PostProcess: { register(m, g) { m.init(g); }, clean() {} },
     GraphicsSettings: { performanceMode: false }, MapRenderer: { currentMap: 'prt_fild08.gat' }, sources: { groundVs, groundFs, modelsVs, modelsFs, spriteVs, spriteFs }, hero: () => hero, enabled: () => setting, now: () => t,
     fetchJson: async () => ({ maps: { prt_fild08: { file: 'a.png', sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400], scene } } }), fetchBlob: () => new Promise(r => { release = () => r({ blob: async () => 'B' }); }) });
@@ -35,7 +35,7 @@ async function stage({ installGfx }) {
   const lay = WebGL.createShaderProgram(gl, groundVs, groundFs); compile(); // lay：人影貼地那支，和地面吃同一組光（shadowLight.uniforms）
   let L = Float32Array.of(-0.5, -0.707, -0.5); // 這張圖的光（MapRenderer.js:489-503）；換圖＝另一個陣列
   return { gfx, light(i, v) { L = L.slice(); L[i] = v; }, compile, set setting(v) { setting = v; }, get parts() { return parts(setting !== 'off', setting === 'save' ? 3 : 1); }, bake: async () => { release(); while (gfx.baking()) await settle(); }, map: async tile => { Ground.init(gl, { g211Void: [tile], textures: Array(16) }); await settle(); }, models: () => Models.init(gl, { vertices: new Float32Array(27).fill(-1), infos: [{ filename: 'data/texture/a', keptFrom: 0, kept: 3 }] }),
-    frame() { t += 1000 / 60; mv[12] += 0.01; sends = 0; Ground.render(gl, mv, mv, null, null, { direction: L }); const n = sends; prog = lay; gfx.shadowLight.uniforms(lay); return n; },
+    frame() { t += 1000 / 60; mv[12] += 0.01; sends = 0; Ground.render(gl, mv, proj, null, null, { direction: L }); const n = sends; prog = lay; gfx.shadowLight.uniforms(lay); return n; },
     fresh() { gfx.contextRestored(); for (const p of programs) p.state = {}; }, factor: () => Ground.getShadowFactor(100, 100),
     state: () => [lay, ...used].map(p => Object.fromEntries(Object.entries(p.state).filter(([k, v]) => v.some(x => x !== 0) && !/uG211L[pc]$/.test(k)).sort())), lamps: () => used[0].state.uG211Ln?.[0] ?? 0 };
 }
