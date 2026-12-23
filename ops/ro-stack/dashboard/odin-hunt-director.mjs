@@ -18,7 +18,7 @@ export const HUNT = Object.freeze({
   buriedMs: 1200, // 主角被怪蓋到只剩頭（七成五）、或一隻怪占掉畫面四成，連續這麼久就當成看不到他（目標撲上來擋一下不算）
   safeMs: 3000, holdMs: 3000, // 出事解除後 3 秒才恢復排鏡；手指碰畫面導演放手 3 秒
   windowMs: 120000, departGapMs: 35000, // 配額記帳 120 秒滾動視窗（§7.1）；兩段離場至少隔 35 秒（§4.6）
-  pipOpen: 0.05, pipClose: 0.065, pipAheadS: 6, pipFadeMs: 400, fightQuietMs: 4000, bigMs: 2100, bigInMs: 450, bigOutMs: 600, // 子母畫面（§5.4）；big：離場中擊殺，小視窗放大再縮回（共幾毫秒、放大、縮回）
+  pipOpen: 0.05, pipClose: 0.065, pipNear: 0.12, pipLateMs: 1000, pipAheadS: 6, pipFadeMs: 400, fightQuietMs: 4000, bigMs: 2100, bigInMs: 450, bigOutMs: 600, // 子母畫面（§5.4）；near：主角在主畫面裡這麼大又在框內就用不著小視窗；late：出框滿這麼久才開；big：離場中擊殺，小視窗放大再縮回（共幾毫秒、放大、縮回）
   swarm: 3, swarmMs: 3000, lockCells: 2, lookCps: 9, wingBurst: 3, wingWindowMs: 10000,
   safe: Object.freeze({ x: 0.8, up: 0.5, down: -0.62 }), // 入鏡安全框（§7.2）
 });
@@ -71,8 +71,10 @@ const HOLD = Object.freeze({ x: 0.77, up: 0.48, down: -0.6 }); // 構圖守門�
 // 原廠的圖永遠正對鏡頭、從腳底往上長（Renderer/SpriteBatch.vs 的球面看板），所以畫面上的框＝腳底那一點左右各 w、往上 top，除以那裡的深度。安全框看「整個人」，不再只看胸口一個點。
 export const SIZE = Object.freeze({ hero: Object.freeze([0.7, 2.6]), foe: Object.freeze([0.53, 1.1]) });
 // 原廠剛畫完身體那張圖的外框 b（像素，EntityRender.js:1108-1111）→ [半寬, 頂高]（格）：175 像素＝xSize 格、整張抬 0.2 格（:233）。玩家的頭與披風是另外的圖：頭比身體高 0.65 格、左右多留 0.2 格（量 40 種職業：含頭頂 2.6～2.8 格、騎乘 3.2～3.5）。
-// was、ms：上一次量到的、隔了幾毫秒——揮手、跳起來時立刻變大、每秒縮回半格：取景不跟著一伸一縮。
-export const spriteSize = (b, xSize, ySize, pc, was = null, ms = 0) => [((b.x2 - b.x1) / 350) * xSize + (pc ? 0.2 : 0), (b.y1 / 175) * ySize + 0.2 + (pc ? 0.65 : 0)].map((v, i) => Math.max(v, was ? was[i] - Math.max(0, ms) / 2000 : 0));
+// size、ms：上一次量到的（直接改寫它：每個角色每格都量，不每次配新的）、隔了幾毫秒——揮手、跳起來時立刻變大、每秒縮回半格：取景不跟著一伸一縮。
+export function spriteSize(b, xSize, ySize, pc, size = [0, 0], ms = 0) {
+  const less = Math.max(0, ms) / 2000; size[0] = Math.max(((b.x2 - b.x1) / 350) * xSize + (pc ? 0.2 : 0), size[0] - less); size[1] = Math.max((b.y1 / 175) * ySize + 0.2 + (pc ? 0.65 : 0), size[1] - less); return size;
+}
 const SCREEN = Object.freeze({ x0: -1, x1: 1, y0: -1, y1: 1 });
 export function frameBox(view, p, [w, top], aspect) { const at = project(view, p, aspect), k = at.z * Math.tan((view.fov / 2) * DEG); return at.z > 0.5 ? { x0: at.sx - w / (k * aspect), x1: at.sx + w / (k * aspect), y0: at.sy - 0.15 / k, y1: at.sy + top / k, z: at.z } : null; }
 // b 有幾成落在框 q 裡（沒給 q＝畫面）；a 站在 b 前面時蓋掉 b 幾成（圖填不滿外框：左右只算六成——14 種怪、8 種職業量過，八成的像素都在這裡面）。
@@ -517,7 +519,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     const h = pos('hero');
     const plan = (cave() ? planOverlook : planDeparture)({ world: { size: size(), ground, walkable, tops }, hero: h, from: shown.main, n: departures, aspect: aspect(), avoid: ringAt });
     if (!plan) { lastDepart = now; counts.departSkip++; return; }
-    dep = { plan, u: 0, from: now, hero0: h, delta: [0, 0, 0], pip: false, bigAt: null, nearMs: 0, turnMs: 0, coolMs: 0, anchor: [...h], cam: null, camAt: 0, camK: -1, badMs: 0, fade: 0, pace: 0.3, ease: 1 };
+    dep = { plan, u: 0, from: now, hero0: h, delta: [0, 0, 0], pip: false, bigAt: null, nearMs: 0, turnMs: 0, coolMs: 0, anchor: [...h], cam: null, camAt: 0, camK: -1, badMs: 0, goneMs: 0, fade: 0, pace: 0.3, ease: 1 };
     take = null; ringAt = plan.ring ?? null; departures++; counts.variants.push(plan.variant); if (counts.variants.length > 8) counts.variants.shift();
   }
   function endDepart(now, how) { // how：'land' 落點（不切）｜'abort' 世界的切（出事回主機）
@@ -547,7 +549,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     [d.cam, d.camK] = pick; d.camAt = now; d.badMs = 0;
   }
   // 主角在這個畫面裡多大、在不在框內、看不看得見。
-  function heroIn(view) { const h = pos('hero'), at = project(view, up(h, 0.8), aspect()); return { size: at.size, clear: Math.abs(at.sx) < 0.85 && Math.abs(at.sy) < 0.8 && sees(view.eye, up(h, 0.8)) }; }
+  function heroIn(view) { const h = pos('hero'), at = project(view, up(h, 0.8), aspect()), inside = Math.abs(at.sx) < 0.85 && Math.abs(at.sy) < 0.8; return { size: at.size, inside, clear: inside && sees(view.eye, up(h, 0.8)) }; }
   function departFrame(now, dt) {
     const d = dep, tr = d.plan.track, h = pos('hero'), s = dt / 1000;
     // 跟主角：每秒最多 9 格，而且緩起緩停（時間常數 0.25 秒）——他走走停停時，跟著他的鏡頭不跟著一頓一頓。
@@ -573,9 +575,11 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     const main = sunk(fit(view));
     // 子畫面的開關（§5.4 R5 三條）：開＝主角小於畫面 5% 或出框；關＝主角 ≥ 6.5%、在框內、看得見，而且之後 6 秒都如此（航線是排好的，導播先看後面）。
     const see = heroIn(last ?? main), ahead = u => heroIn(at(u));
-    const good = x => x.size >= HUNT.pipClose && x.clear, home = main.seg === 'X8' || main.seg === 'LAND', stays = (home || main.seg === 'X3') && good(see) && [2, 4, HUNT.pipAheadS].every(a => good(ahead(d.u + a)));
+    const good = x => x.size >= HUNT.pipClose && x.clear, home = main.seg === 'X8' || main.seg === 'LAND', big = see.size >= HUNT.pipNear && see.inside, stays = (home || main.seg === 'X3') && (big || (good(see) && [2, 4, HUNT.pipAheadS].every(a => good(ahead(d.u + a)))));
     // 使用者 12/22「出現久一點，直到鏡頭回到角色近處」：主角在主畫面裡小或看不見就一直留著（停手、走路也留），只有飛回來的那一段（X8、落點；洞穴是下降 X3）夠大、看得見、之後也都是（stays）才收；開關是淡入淡出，不是主畫面的切，不佔配額。
-    const wantPip = d.pip ? !stays : see.size < HUNT.pipOpen || (!see.clear && !home);
+    // 剛起飛、飛回到近處：他還很大又在框內，小視窗只會蓋到他的頭（中控 12/23 看樣片）——不開、開著就收；一起飛他常正往框外走，鏡頭半秒就跟上，出框滿 1 秒才開。
+    d.goneMs = big || see.clear ? 0 : d.goneMs + dt;
+    const wantPip = d.pip ? !stays : see.size < HUNT.pipOpen || (d.goneMs >= HUNT.pipLateMs && !home);
     if (wantPip !== d.pip) { d.pip = wantPip; counts[wantPip ? 'pipOn' : 'pipOff']++; if (wantPip && !d.fade) { d.camK = -1; pipPlace(d, now); } }
     d.fade = clamp(d.fade + (d.pip ? dt : -dt) / HUNT.pipFadeMs, 0, 1);
     if (d.pip) { // 子畫面那台也要看得見主角：被擋 0.5 秒、而且這個機位已經播了 2 秒，就換方位（子畫面裡的一次切，不佔主畫面配額）
@@ -713,7 +717,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
         if (!comic && comicDue(tick)) startComic(tick);
         if (comic) panelsOut = comicFrame(tick);
         // lost：寫出去的畫面裡真的看不到主角（被擋、出框、被怪蓋住）——滑不過去就得切，已經在滑了還是看不到也切；只是這一鏡的構圖不成立了（換了目標、他走遠）就重新找一條滑過去的路，找不到先留著
-        const seen = !take || take.pov || !last || comic || (at => Math.abs(at.sx) <= 1 && Math.abs(at.sy) <= 1 && sees(last.eye, up(h, 0.8)))(project(last, up(h, 0.8), aspect()));
+        const seen = !take || take.pov || !last || comic || (at => Math.abs(at.sx) <= 1 && Math.abs(at.sy) <= 1 && sees(last.eye, up(h, 0.8)) && (!reduced() || part(frameBox(last, h, bulk('hero'), aspect())) >= 0.75))(project(last, up(h, 0.8), aspect())); // 減少動態不滑、鏡片也不放寬，他走到畫面邊只能用切的追：露出不到七成五就算看不到
         buried = take && !take.pov && last && !comic && crowded(last, frameBox(last, h, bulk('hero'), aspect()), null, 0.75, 1, 0.4, true) ? buried ?? tick : null;
         lostSince = hid || !seen || (buried !== null && tick - buried >= HUNT.buriedMs) ? lostSince ?? tick : null;
         if (take && !take.pov && (lostSince !== null || !valid(take, clock))) { if (badSince === null) { badSince = tick; counts.reframes++; } if (hid && tick - badSince >= 400) avoid(tick, h); } else badSince = null; // hid 要連續 0.4 秒才算：剛切完的頭幾格，原廠的淡化強度還留著上一鏡的
@@ -731,8 +735,9 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
           // 滑得過去就滑（不佔切的配額、不必避開出手）；滑不過去：先留在這一鏡（定住的慢慢推；弧與仰角環繞轉完也算定住了）、半秒後再找。離上一刀夠久（HUNT.restMs 那幾個），而且這一鏡播了 8 秒（或太久沒播、隔著打看不到目標、一直看不懂在打誰）才硬切
           if (t?.glide && lost && sliding(tick)) t.glide = null; // 已經在滑了還是看不到他：不再換一條路重新起步（每次都從慢的開始，等於沒動），直接切
           if (t?.glide) start(t, tick); else if (t && !take.pov && last && t.id === take.id && flat(t.view(tick).eye, last.eye) < 2) { if (!lost) side = -side; nextTry = tick + 500; } // 會切回幾乎同一個地方＝白切：先留著，半秒後再找（看得到他的時候從另一側找；四面都被擋住時換來換去也沒用）
-          else if (!lost && !povOver && !reduced() && !t?.pov && !(badSince !== null && Math.min(tick - badSince, tick - cutAt) >= HUNT.unreadMs) && (tick - cutAt < HUNT.restMs || (!t?.must && hold < HUNT.maxShotMs && !(afar() && badSince !== null)))) nextTry = tick + 500;
+          else if (!lost && !povOver && !t?.pov && !(badSince !== null && Math.min(tick - badSince, tick - cutAt) >= HUNT.unreadMs) && (tick - cutAt < HUNT.restMs || (!t?.must && hold < HUNT.maxShotMs && !(afar() && badSince !== null)))) nextTry = tick + 500;
           else if (((room || stuck) && quiet(tick)) || povOver) start(t, tick, !room);
+          else nextTry = Math.min(tick + 500, quiet(tick) ? cuts[0] + 10000 : lastAct + HUNT.hitQuietMs); // 要切但現在不能切（剛出手、十秒內切滿了）：等到能切的那一刻、最多半秒後再找，不是每一格都重找（手機發熱）
         }
         // 洞穴的仰角環繞目標高（使用者 12/17：約 15～20%），一隻怪只活幾秒、等這一鏡播滿就來不及：欠很多時一交手就換過去
         else if (calm && !comic && lostSince === null && struck && cave() && take.push && hold >= HUNT.subBeatMs && tick >= nextTry && skyShare() - share('B8', tick) > 0.08) {

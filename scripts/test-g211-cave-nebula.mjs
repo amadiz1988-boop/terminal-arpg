@@ -370,9 +370,10 @@ void test('WebGL2 參考值：洞穴抬頭、往下看（轉 137.5°、縮 0.62�
 });
 
 async function deepRules(src) {
-  const up = cam(30, 45, 1.6), down = cam(30, -60, 1.6), steep = cam(30, -89.5, 1.6), steps = [...load(CAVE, up), shot(CAVE, up, T * 2), { ...shot(CAVE, up, T * 2), deep: 1 }, { ...shot(CAVE, down, T * 2), deep: 0.5 }, { ...shot(CAVE, down, T * 2), deep: 1 }, { ...shot(CAVE, steep, T * 2), deep: 1 }];
-  const r = await inChrome(skyRun, { src, patterns: { trifid: POS }, steps }), S = i => ({ ...r.out.at(i), W: r.W, H: r.H });
-  let diff = 0; S(-5).px.forEach((v, i) => { if (v !== S(-4).px[i]) diff++; }); assert.equal(diff, 0, '抬頭看的星雲不動');
+  const lion = { ...CAVE, nebula: 'lion' }, up = cam(0, 37, 1.6), down = cam(30, -60, 1.6), steep = cam(30, -89.5, 1.6); // 抬頭看的用 lion：圖中央不在天頂（其餘的都在，抬頭也跟著移也看不出來）
+  const steps = [...load(lion, up), shot(lion, up, T * 2), { ...shot(lion, up, T * 2), deep: 1 }, ...load(CAVE, down, T * 2 + 1), ...[[down, 0.5], [down, 1], [steep, 1]].map(([c, deep]) => ({ ...shot(CAVE, c, T * 4), deep }))];
+  const r = await inChrome(skyRun, { src, patterns: { trifid: POS, lion: POS }, steps }), S = i => ({ ...r.out.at(i), W: r.W, H: r.H });
+  let diff = 0; S(PHOTO.strips + 1).px.forEach((v, i) => { if (v !== S(PHOTO.strips + 2).px[i]) diff++; }); assert.equal(diff, 0, '抬頭看的星雲不動');
   for (const [name, s, c, deep] of [['飛到一半', S(-3), down, 0.5], ['飛到頂', S(-2), down, 1], ['正上方往下看', S(-1), steep, 1]]) { const m = matchRef(s, c, { deep }); assert.ok(m.n > 200 && m.ratio > 0.9, `${name}：${(m.ratio * 100).toFixed(1)}% 對上參考值（${m.n} 點）${JSON.stringify(m.worst)}`); }
   const mid = at(S(-1), 60, 130); assert.ok(Math.abs(mid[0] - mid[1]) < 60 && mid[0] > 20, `正下方是星雲圖的中央 ${mid}`);
 }

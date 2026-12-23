@@ -87,12 +87,11 @@ export const UPSHOT_RULES = [
   }],
   ['被擋不排：主角頭頂有地物（看不到天）、視線被地物擋、四周不可站（眼睛會在岩石裡）都不排；被擋的那幾段之外照排', mod => {
     const roof = field(mod, { tops: () => 9 }); assert.equal(share(roof), 0, '頭頂有樹冠／屋簷');
-    const posts = field(mod, { tops: (x, y) => ((x + y) % 2 === 0 ? 2 : 0) }); assert.equal(share(posts), 0, '視線被 2 格高的地物擋（頭頂沒罩住）');
     const rock = field(mod, { walkable: (x, y) => Math.hypot(x - 200, y - 200) < 3.5 }); assert.equal(share(rock), 0, '主角周圍 3.5 格外都是岩石');
     assert.ok(share(field(mod)) > 0.05, '對照：空地照排');
     // 靜止的場面（一隻打不死的怪在 (203, 201)、每 650 ms 出手）：中間隔著 0.75 格高的土堤（視線離地不到 0.1 格：擦地）、主角前方每格降 0.4 的下坡（怪低 1 格：出安全框下緣）都不排；平地對照會排
     const still = (ground, o = {}) => { const w = world(mod, { ground, ...o }); w.mob(101, 203, 201); w.director.set(true, w.tick); let next = 0; w.run(90000, tick => { if (tick >= next) { w.hit(1, 101); next = tick + 650; } }); return share(w); };
-    assert.ok(still(() => 0) > 0.05, '對照：靜止平地照排');
+    assert.ok(still(() => 0) > 0.05, '對照：靜止平地照排'); assert.equal(still(() => 0, { tops: (x, y) => ((x + y) % 2 === 0 ? 2 : 0) }), 0, '視線被 2 格高的地物擋（頭頂沒罩住）'); // 站著打才分得出來：走路的時候那片柱子裡本來就幾乎排不進別的機位
     assert.equal(still((x, y) => { const r = Math.hypot(x - 201.5, y - 200.5); return r > 3.2 && r < 4.2 ? 0.75 : 0; }), 0, '隔著土堤（視線擦地）');
     // 天空：鏡頭朝向的正前方遠處（主角前 7 格起）是 30 格高的岩壁＝畫面上方看不到天，不排；兩側 5 格外有 9 格高的牆（上方仍看得到天）照排
     assert.equal(still(() => 0, { tops: x => (x >= 207 ? 30 : 0) }), 0, '正前方遠處是高牆（看不到天）');

@@ -272,7 +272,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   const bodies = new WeakMap(), owner = {}; entityAttachments.call(owner); const attached = Object.getPrototypeOf(owner.attachments), drawAttached = attached.render;
   attached.render = function renderMeasured(tick) {
     const e = this.entity, b = e.boundingRect;
-    if (director?.on() && b.x2 > b.x1 && b.y1 > b.y2) { const was = bodies.get(e), at = Renderer.tick; bodies.set(e, { at, size: spriteSize(b, e.xSize, e.ySize, e.objecttype === Entity.TYPE_PC, was?.size, at - (was?.at ?? 0)) }); }
+    if (director?.on() && b.x2 > b.x1 && b.y1 > b.y2) { const at = Renderer.tick; let m = bodies.get(e); if (!m) bodies.set(e, m = { at, size: [0, 0] }); spriteSize(b, e.xSize, e.ySize, e.objecttype === Entity.TYPE_PC, m.size, at - m.at); m.at = at; }
     return drawAttached.call(this, tick);
   };
   const reel = createReel({ hero: () => Session.Entity?.position, bring: view => { const e = Session.Entity; if (!e?.position) return null; // 諸神黃昏斷界：出招時導演的鐘慢慢停、演完慢慢走（odin-strike-camera.mjs）；沒出招＝原樣。bring：主角整個留在畫面裡，鏡頭不鑽地

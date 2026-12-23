@@ -10,7 +10,7 @@ import * as REELS from '../../ops/ro-stack/dashboard/odin-strike-camera.mjs';
 const DEG = Math.PI / 180;
 // 圖有多大 [半寬, 頂高]（格）：波利、殭屍、骷髏、野狼、高崙；主角（含披風）站著、騎乘。走一格幾毫秒：rAthena db/re/mob_db.yml 的 WalkSpeed。
 const SIZE = { 1002: [0.53, 1.06], 1015: [0.6, 2.07], 1076: [0.91, 2.24], 1013: [0.94, 1.5], 1040: [1.02, 3.11] }, WALK = { 1002: 400, 1015: 400, 1076: 200, 1013: 200, 1040: 300 };
-const FOOT = [0.7, 2.6], MOUNT = [1.25, 3.4], HUGE = [2.2, 4.5], MIX = [1002, 1015, 1076, 1013, 1040];
+const FOOT = [0.7, 2.6], MOUNT = [1.25, 3.4], RIDER = [1.6, 3.3], HUGE = [2.2, 4.5], MIX = [1002, 1015, 1076, 1013, 1040];
 export const CASES = [['走路打波利', {}], ['大小混雜', { kinds: MIX }], ['騎乘', { kinds: MIX, hero: MOUNT }], ['弓手法師', { kinds: MIX, gap: 7 }]];
 // 腳底在 p、大小 [半寬, 頂高] 的一張圖在畫面上的外框（−1～1 是畫面邊緣；圖永遠正對鏡頭、從腳底往上長）。
 function boxOf(v, p, [w, top], aspect) {
@@ -143,6 +143,15 @@ export const READ_RULES = [
     { const w = world(mod, { smooth: true, body: j => (j === 'hero' ? FOOT : SIZE[j]) }); let next = 0; w.mob(7, 201.2, 200); for (let i = 0; i < 14; i++) { const a = (i / 14) * 2 * Math.PI, r = 1.2 + (i % 3) * 0.5; w.mob(100 + i, 200 + Math.cos(a) * r, 200 + Math.sin(a) * r, 1040); }
       w.director.set(true, w.tick); w.run(60000, t => { if (t < next) return; next = t + 500; w.hit(1, 7); for (const id of [100, 101, 102]) w.hit(id, 1); }); const cuts = w.frames.filter((f, i) => i && f.out?.cut).length; assert.ok(cuts <= 3, `四面八方都被擋住、哪個方位都一樣，一分鐘還切了 ${cuts} 刀`); }
   }],
+  ['減少動態的玩家（不滑、只能切）：換鏡一樣要離上一刀滿 24 秒，四種節奏平均每分鐘 ≤7 刀（改前 16）；他走到畫面外、露出不到七成五，半秒多就切回來（最久 ≤1.2 秒，實量 0.5；不管的話 8 秒）', mod => {
+    let cuts = 0; for (const killMs of [2700, 4500, 7500, 8100]) { const w = world(mod, { smooth: true, body: j => (j === 'hero' ? RIDER : [0.9, 2.2]) }); w.reduced = true; w.director.set(true, w.tick); w.run(300000, hunt(w, { smooth: true, killMs })); let run = 0, most = 0;
+      for (const f of w.frames) { run = f.out && f.d.rig !== 'D' && inFrame(boxOf(f.out.main, f.hero, RIDER, w.aspect)) < 0.75 ? run + 16 : 0; most = Math.max(most, run); } cuts += w.frames.at(-1).d.cuts / 20; assert.ok(most <= 1200, `每 ${killMs / 1000} 秒一隻：主角連續 ${(most / 1000).toFixed(1)} 秒露出不到七成五`); }
+    assert.ok(cuts <= 7, `每分鐘 ${cuts.toFixed(1)} 刀`);
+  }],
+  ['要切但現在還不能切（剛出手、十秒三刀切滿了）就等，不是每一格都重找一遍（找一次要試幾十個機位，手機會發熱）：主角一直被地物擋住時每秒最多找 6 次（實量 2.3；每格重找 31）', mod => {
+    const w = world(mod, { smooth: true }), list = w.mobs[Symbol.iterator].bind(w.mobs); let n = 0; w.mobs[Symbol.iterator] = () => { n++; return list(); }; w.pip = false; w.blocked = true; w.director.set(true, w.tick); w.run(60000, hunt(w, { smooth: true }));
+    const more = (n - w.frames.length) / 2 / 60; assert.ok(more > 0.5 && more <= 6, `每秒找 ${more.toFixed(1)} 次`); // 每格本來就問一次怪的清單，找一次機位多問兩次
+  }],
   ['耐打的怪（一隻打 40 秒）、每 4～5 格一顆石頭：看不懂在打誰最久 10 秒——滿 8 秒還找不到滑的路就用切的，不等離上一刀滿 24 秒（實量最久 8.7 秒、改前 52～76 秒）', mod => {
     for (const every of [4, 5]) for (const [name, hero] of [['徒步', FOOT], ['騎乘', MOUNT]]) { const ms = stuckBlind(mod, every, hero); assert.ok(ms <= 10000, `每 ${every} 格一顆石頭、${name}：連續 ${(ms / 1000).toFixed(1)} 秒看不懂在打誰`); }
   }],
@@ -163,7 +172,7 @@ export const READ_RULES = [
   }],
   ['圖的外框、落在畫面裡幾成、誰蓋住誰（純函式）：近的蓋遠的才算、圖填不滿外框所以左右只算中間六成；站到鏡頭後面沒有外框；原廠像素外框換成格（波利 37×30 像素＝半寬 0.53、頂高 1.06 格），揮手馬上變大、每秒縮半格', mod => {
     const size = mod.spriteSize({ x1: -18.5, x2: 18.5, y1: 30, y2: -7 }, 5, 5, false), hero = mod.spriteSize({ x1: -17.5, x2: 17.5, y1: 61, y2: -5 }, 5, 5, true); [[size[0], 0.529], [size[1], 1.057], [hero[0], 0.7], [hero[1], 2.593]].forEach(([a, b], i) => assert.ok(Math.abs(a - b) < 0.001, `圖的大小第 ${i} 個：${a}，應為 ${b}`));
-    const wide = { x1: -35, x2: 35, y1: 60, y2: -7 }, small = { x1: -18.5, x2: 18.5, y1: 30, y2: -7 }, up = mod.spriteSize(wide, 5, 5, false, size, 16), down = mod.spriteSize(small, 5, 5, false, up, 500), rest = mod.spriteSize(small, 5, 5, false, up, 5000); assert.ok(Math.abs(up[0] - 1) < 1e-9 && Math.abs(down[0] - 0.75) < 1e-9 && Math.abs(rest[0] - size[0]) < 1e-9, `揮手：${up[0]} → 半秒後 ${down[0]} → 5 秒後 ${rest[0]}`);
+    const wide = { x1: -35, x2: 35, y1: 60, y2: -7 }, small = { x1: -18.5, x2: 18.5, y1: 30, y2: -7 }, up = mod.spriteSize(wide, 5, 5, false, [...size], 16), down = mod.spriteSize(small, 5, 5, false, [...up], 500), rest = mod.spriteSize(small, 5, 5, false, [...up], 5000), mine = [...up]; assert.equal(mod.spriteSize(small, 5, 5, false, mine, 500), mine, '寫回同一個陣列：每個角色每格都量，不每次配新的'); assert.ok(Math.abs(up[0] - 1) < 1e-9 && Math.abs(down[0] - 0.75) < 1e-9 && Math.abs(rest[0] - size[0]) < 1e-9, `揮手：${up[0]} → 半秒後 ${down[0]} → 5 秒後 ${rest[0]}`);
     const v = { eye: [0, -10, 1], aim: [0, 0, 1], fov: 90 }, at = (x, y, s = [1, 2], a = 1) => mod.frameBox(v, [x, y, 0], s, a), same = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-9, `${what}：${a}，應為 ${b}`), b = at(0, 0), front = at(0, -5);
     same(b.x0, -0.1, '左'); same(b.x1, 0.1, '右'); same(b.y1, 0.1, '頂（腳在地平線下 0.1、圖高 0.2）'); same(at(0, 0, [1, 2], 0.5).x1, 0.2, '直式畫面左右佔兩倍'); assert.equal(at(0, -10), null, '站在鏡頭上沒有外框');
     assert.equal(mod.part(b), 1); same(mod.part(at(10, 0)), 0.5, '一半在畫面外'); assert.equal(mod.part(at(12, 0)), 0); assert.equal(mod.part(null), 0); same(mod.part(b, { x0: 0, x1: 1, y0: -1, y1: 1 }), 0.5, '指定的框');

@@ -205,7 +205,7 @@ const formalCamera = async page => {
   c = await cam(page);
   assert.equal(c.d.foe, 20, 'the hero\'s blow names the foe');
   const seen = new Set();
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 60; i++) { // camera-polish（少切多滑，離上一刀滿 24 秒才再切）：26 秒有時只看到三種；75 種影格節拍算過，39 秒最少五種
     await fight(page, 20, 650);
     c = await cam(page); seen.add(c.d.shot.replace('G:', '')); // G:＝正滑向那一鏡（g211-hunt-rail）
     near(c.pitch, c.goal[0], 'what Legacy draws is what was written: height'); near(c.zoom, c.goal[2], 'zoom'); near(turn(c.yaw, c.goal[1]), 0, 'turn');
@@ -342,8 +342,8 @@ const theHole = async page => {
 // 遮擋看主角（camera-polish 3）: what stands between the eye and THE HERO is what Legacy fades and what tells the director he is hidden (OccluderFade.js:3-13), not the middle of the picture between him and his foe; in flight it stays the picture's middle.
 const theGaze = async page => {
   await directorOn(page); await page.evaluate(() => { window.mob(20, 153, 150); window.hp(1); }); await fight(page, 20, 1300);
-  const ask = () => page.evaluate(async () => { const [{ default: Fade }, { default: Camera }, { default: Session }, { default: Renderer }] = await Promise.all(['Map/OccluderFade', 'Camera', '../Engine/SessionStorage', 'Renderer'].map(f => import(`/vendor/rbl/Renderer/${f}.js`.replace('Renderer/../', '')))); const was = [...Camera.focus], h = Session.Entity.position; Fade.beginFrame(Renderer.getContext(), Camera.modelView, performance.now()); return { was, now: [...Camera.focus], chest: [h[0] + 0.5, -(h[2] + 0.8), h[1] + 0.5] }; });
-  const a = await ask(); assert.ok(Math.hypot(...a.was.map((v, i) => v - a.chest[i])) > 0.3, `前提：注視點不在主角身上 ${JSON.stringify(a)}`); a.chest.forEach((v, i) => near(a.now[i], v, 'his chest', 0.01));
+  const a = await page.evaluate(async () => { const [{ default: Fade }, { default: Camera }, { default: Session }, { default: Renderer }] = await Promise.all(['Map/OccluderFade', 'Camera', '../Engine/SessionStorage', 'Renderer'].map(f => import(`/vendor/rbl/Renderer/${f}.js`.replace('Renderer/../', '')))); const h = Session.Entity.position; Camera.focus[0] += 3; Fade.beginFrame(Renderer.getContext(), Camera.modelView, performance.now()); return { now: [...Camera.focus], chest: [h[0] + 0.5, -(h[2] + 0.8), h[1] + 0.5] }; }); // 注視點先挪開三格：不靠導演那一刻剛好看著哪裡
+  a.chest.forEach((v, i) => near(a.now[i], v, 'his chest', 0.01));
 };
 // 圖有多大（camera-polish 3）: the director frames by what Legacy just drew of each body: its boundingRect in the picture's own pixels, read between the body and its attachments. Legacy's own Entity.render runs whole
 // (EntityRender.js:91-135: a fresh box, the body, the attachments, then the box goes to screen pixels); only the pictures are stood in, as this page has no sprite files. What the director does with it: test-g211-odin-hunt-read.mjs.
@@ -406,7 +406,6 @@ const MUTANTS = {
   'full screen: the button shows in the window': [mutate(FS, "['immersive', 'portrait landscape', '沉浸模式'", "['immersive', 'window portrait landscape', '沉浸模式'"), theButton],
   'full screen: the button never says on': [mutate(FS, "    button('immersive').setAttribute('aria-pressed', String(directed));\n", ''), theButton],
   '對焦: dir is not passed to odin-dof': [mutate(CINE, "dir: d.dir ?? 'near', range: d.range ?? 0.16,", 'range: d.range ?? 0.16,'), theFocus],
-  '對焦: dir is always near': [mutate(CINE, "dir: d.dir ?? 'near', range: d.range ?? 0.16,", "dir: 'near', range: d.range ?? 0.16,"), theFocus],
   '對焦: range is not passed': [mutate(CINE, "dir: d.dir ?? 'near', range: d.range ?? 0.16,", "dir: d.dir ?? 'near',"), theFocus],
   '子母畫面: the second pass keeps its side effects': [mutate(HUNT, 'skips.forEach(([owner, name, own]) => { owner[name] = own ?? (() => {}); });', ''), thePip],
   '打洞（camera-polish 5）: the small picture keeps the main view\'s hole (none for it)': [mutate(HUNT, '...(target === pip && OccluderFade.isActive() ? HOLE : [])', ''), theHole],

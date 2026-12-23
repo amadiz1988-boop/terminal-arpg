@@ -38,7 +38,10 @@ const MUTANTS = [
   ['已經播夠的鏡型也拿來當便橋', DIRECTOR, 'owe = key => badSince !== null || score({ key }) > 0', 'owe = () => true'],
   ['滑的路不看樹', DIRECTOR, "if (high < 0.2 || (high < 6 && !out && !stand(v.eye)) || tops(Math.round(v.eye[0]), Math.round(v.eye[1])) > high) { miss = 'wall'; return true; }", ''],
   ['滑到一半景深還開著', DIRECTOR, 'return age < go.ms ? soft(go.dof, 1 - age / 400) :', 'return age < go.ms ? go.dof :'],
-  ['小視窗：主角小到看不見才開', DIRECTOR, 'see.size < HUNT.pipOpen || (!see.clear && !home);', 'see.size < 0.02;'],
+  ['小視窗：主角小到看不見才開', DIRECTOR, 'see.size < HUNT.pipOpen || (d.goneMs >= HUNT.pipLateMs && !home);', 'see.size < 0.02;'],
+  ['小視窗：他就在眼前、只是柱子隔著也開', DIRECTOR, 'd.goneMs = big || see.clear ? 0', 'd.goneMs = see.clear ? 0'],
+  ['小視窗：一走出框馬上開', DIRECTOR, 'd.goneMs >= HUNT.pipLateMs', 'd.goneMs > 0'],
+  ['小視窗：飛回到眼前也不收', DIRECTOR, '(big || (good(see) &&', '((good(see) &&'],
   ['主角走出畫面也不跟（不先起步）', DIRECTOR, '|| (rush && take.push && hold >= HUNT.subBeatMs)', ''],
 ];
 void test('滑軌與小視窗的變異全被規則表殺掉', { timeout: 1800000 }, async () => {

@@ -71,7 +71,7 @@ const DIRECTOR_MUTANTS = [
   ['離場：落點硬切', "start(mk('N5b', 'F', 'B5', v.fov, {", "cut(now, false); start(mk('N5b', 'F', 'B5', v.fov, {"],
   ['離場（r2）：注視點不跟主角（回程看著他原本站的地方）', 'aim: v.aim.map((x, i) => x + d.delta[i] * v.fa) }; };', 'aim: v.aim.map((x, i) => x + d.delta[i] * v.follow) }; };'],
   // 子母畫面
-  ['子畫面：主角很大也開', 'see.size < HUNT.pipOpen || (!see.clear && !home);', 'true;'],
+  ['子畫面：主角很大也開', 'see.size < HUNT.pipOpen || (d.goneMs >= HUNT.pipLateMs && !home);', 'true;'],
   ['子畫面：不開', 'if (wantPip !== d.pip) {', 'if (false) {'],
   ['子畫面：停手就收', 'const wantPip = d.pip ? !stays :', 'const wantPip = d.pip ? !stays && now - lastHit < 4000 :'],
   ['子畫面（camera-polish）：擊殺不放大', 'counts.bigs++; dep.bigAt = tick;', 'counts.bigs++;'],
