@@ -374,5 +374,8 @@ export function glowLights(scene, glow, side, charts) {
       const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [C[0] - A[0], C[1] - A[1], C[2] - A[2]], n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], nl = Math.hypot(...n), size = nl / 2 / (Math.abs(d) / 2); // 貼圖整張在世界裡多大
       for (const b of boxes) { const s = ((b.u - A[6]) * (C[7] - A[7]) - (C[6] - A[6]) * (b.v - A[7])) / d, r = ((B[6] - A[6]) * (b.v - A[7]) - (b.u - A[6]) * (B[7] - A[7])) / d; if (s < 0 || r < 0 || s + r > 1) continue;
         const area = b.area * size; if (area < 0.15) continue; const k = face[t] / (nl || 1) * 0.4, P = [0, 1, 2].map(a => A[a] + u[a] * s + v[a] * r + n[a] * k), big = Math.min(1.5, Math.sqrt(area)); out.push([...P, 4.5 + 2.5 * big, ...b.c.map(x => x * (0.35 + 0.35 * big)), 0]); } } });
-  const keep = []; for (const l of out) if (!keep.some(k => (k[0] - l[0]) ** 2 + (k[1] - l[1]) ** 2 + (k[2] - l[2]) ** 2 < 0.8)) keep.push(l); return keep; // 兩面重疊的窗只算一盞
+  const keep = []; for (const l of out) if (!keep.some(k => (k[0] - l[0]) ** 2 + (k[1] - l[1]) ** 2 + (k[2] - l[2]) ** 2 < 0.8)) keep.push(l); return crowd(keep); // 兩面重疊的窗只算一盞
 }
+// 窗很多的房子（夢羅克一棟十幾扇）：每扇窗自己照樣亮，但照到街上的光疊起來會變一整片橘。8 格內超過 5 扇就把光收短（半徑往 4.5 格縮）、亮度小減：牆邊照樣暖，街心退成月光藍。
+// 量過的地面燈光中位數：夢羅克 0.50→0.11，普隆德拉 0.12、吉芬 0.08→0.06，世界樹不變。[x, y, z, 半徑, r, g, b, 組]
+export const crowd = (lights, most = 5, reach = 8, short = 4.5) => lights.map(l => { const n = lights.reduce((t, k) => t + ((k[0] - l[0]) ** 2 + (k[1] - l[1]) ** 2 + (k[2] - l[2]) ** 2 < reach * reach ? 1 : 0), 0), s = Math.min(1, most / n); return s === 1 ? l : [...l.slice(0, 3), short + (l[3] - short) * s, ...l.slice(4, 7).map(c => c * Math.sqrt(s)), ...l.slice(7)]; });
