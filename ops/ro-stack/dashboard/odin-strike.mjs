@@ -639,6 +639,7 @@ export function installStrike(env) {
       call(env.onGrade, p); if (g.hit) { show(); call(env.onTouch); } else pardoned = view.setTimeout(show, 70); return g.hit; // MISS 晚 70 毫秒才跳：第二根手指跟著落下＝要轉鏡頭，不是按偏
     },
     pardon() { view.clearTimeout(pardoned); heart.forgive(); },
+    pay(n) { const h = call(env.hero), b = box(); pop.pay(n, h ? { x: clamp(h.x, 40, b.w - 40), y: Math.max(150, h.y - h.h * 0.95) } : { x: b.w / 2, y: b.h * 0.4 }); }, // 樣片：總傷害之後噴代幣（正式的由伺服器給，第二包）
     lift() { if (S || heart.mode() !== 'touch') return; heart.drop(now()); call(env.onEnd); }, // 命中之後沒有劃就放開：負片收回，神力還在
     aura, keep, rhythm: env.rhythm ?? null, phase: heart.phase, seed(v) { seedNext = v; }, tier(v) { if (v !== undefined) tier = v; return tier; }, cancel, free, loading: () => loadingNeb,
     contextRestored() { if (S) { S.unfreeze?.(); S.unfreeze = null; S.showHud?.(); S = null; call(env.onEnd); } R = null; for (const k of Object.keys(prog)) delete prog[k]; forget(); mask = masked = own = null; aura.lost(); wounded = 0; settle(1); if (level > 0) first(); if (level >= STRIKE.preload) ensure(); tell(); }, // 舊環境的東西都沒了：神力還在就重新備

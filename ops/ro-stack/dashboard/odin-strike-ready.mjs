@@ -163,7 +163,7 @@ export function createPop({ doc, box, mount, art, wallet = () => 0, coin = '', l
       e.animate?.(way, { duration: ms, delay: wait }); later(() => { e.remove(); got++; num.textContent = have + got; land(i); bar?.animate?.([{ transform: 'translate(-50%,0) scale(1.14)' }, { transform: 'translate(-50%,0) scale(1)' }], { duration: 160 }); }, wait + ms); }
     shut = later(() => { const e = bar; bar = null; e?.animate?.([{ transform: 'translate(-50%,0)' }, { transform: 'translate(-50%,-60px)' }], { duration: 220, easing: 'ease-in', fill: 'both' }); later(() => { e?.remove(); rest(); }, 240); }, 140 + n * 52 + 730 + 1500);
   }
-  return { hide, shown: () => root !== null,
+  return { hide, shown: () => root !== null, pay,
     show(grade, hero, tokens = 0) { // 新的一個字直接換掉舊的（連按時不會疊成一團）
       const pic = art?.(grade); word?.remove(); word = null; if (!pic) return; const b = box(), P = POP[grade], w = P.wide * Math.min(b.w, b.h), at = popAt(hero, w, w * pic.ratio, b.w, b.h), e = word = make(`left:${at.x}px;top:${at.y}px;width:${w * at.k}px;height:${w * at.k * pic.ratio}px;filter:drop-shadow(0 0 ${grade === 'perfect' ? 14 : 8}px ${P.glow});will-change:transform,opacity`, stage(), 'img'); e.src = pic.url; e.alt = GRADES[grade].word;
       e.animate?.(P.way, { duration: P.ms, easing: 'ease-out', fill: 'both' }); later(() => { e.remove(); if (word === e) word = null; rest(); }, P.ms); if (tokens > 0) pay(tokens, { x: Math.min(b.w - 44, at.x + w * at.k * 0.36), y: at.y + 6 }); // 從字的右上角噴：不和上面中間的代幣列疊在一起
