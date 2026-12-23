@@ -6,7 +6,7 @@
 // 教學期間不碰角色：這裡沒有 post、沒有 drone 控制面，只讀螢幕上的元件位置（0 筆角色指令）。
 // 原廠／業界對照見 REPORT：roBrowserLegacy 沒有教學層（Mobile.js 只有手勢，無引導），所以照業界 coach mark／ghost hand 做法自寫。
 export const TOUR = Object.freeze({ key: 'ghost-island.odin-drone-tour.v1', stepMs: 2800, event: 'odin-drone-tour',
-  texts: Object.freeze(['推搖桿飛行（會自己越過建築）', '拖曳看四周、往下拖看天空', '點這裡開體感']) });
+  texts: Object.freeze(['推搖桿飛行（會自己越過建築）', '拖曳看四周、往上拖看天空', '點這裡開體感']) });
 const GYRO_STEP = 2, GYRO_INVITE_MS = 2000;
 const GYRO_TEXT = { on: '手機轉多少、畫面就轉多少（往後仰＝看天空）', denied: '需允許動作與方向' };
 

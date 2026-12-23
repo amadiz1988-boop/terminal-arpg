@@ -392,7 +392,7 @@ const MUTANTS = {
   'stage: the director never hears an event': [mutate(STAGE, 'immersive.event(event, Renderer.tick); ', ''), formalCamera],
   'hunt stage: any entity is a monster to lock': [mutate(HUNT, 'e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE', 'e.action !== e.ACTION.DIE'), theLock],
   'hunt stage: a dying monster is locked': [mutate(HUNT, 'e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE && e.GID > 0', 'e.objecttype === Entity.TYPE_MOB'), theLock],
-  'stage: a drag does not hold the director': [mutate(STAGE, '      immersive.hold(Renderer.tick); // the player\'s finger: the director lets go\n', ''), theFinger],
+  'stage: a drag does not hold the director': [{ ...mutate(STAGE, '      immersive.hold(Renderer.tick); // the player\'s finger: the director lets go\n', ''), ...mutate(HUNT, 'if (tilt.finger() && director.on()) director.hold(tick);', '') }, theFinger], // 12/23 look-sky: the hunt stage holds it too while the finger is down (odin-hunt-stage.mjs huntRender), so both go
   'stage: a pinch does not hold the director': [mutate(STAGE, '      immersive.hold(Renderer.tick);\n      Camera.setZoom(-px / 10);', '      Camera.setZoom(-px / 10);'), theFinger],
   'stage: leaving full screen leaves the director on': [mutate(STAGE, '      immersive.set(false, Renderer.tick, true);\n      this.cameraLook(null);', '      this.cameraLook(null);'), theButton],
   'stage: off does not give Legacy\'s view back': [mutate(STAGE, '      if (!on && Camera.target) Camera.init();\n', ''), theButton],

@@ -287,7 +287,7 @@ const hintClear = async page => {
 
 // 第一次空拍機的 3 步線條引導（drone-easy R2 7：≤ 3 步，共 ≤ 10.4 秒）；做出動作提早下一步；略過；看完或略過寫 localStorage；「?」重播；
 // 教學期間 0 筆角色指令、不擋原本手勢（拖曳照樣轉 Legacy 鏡頭）。
-const TEXTS = ['推搖桿飛行（會自己越過建築）', '拖曳看四周、往下拖看天空', '點這裡開體感'];
+const TEXTS = ['推搖桿飛行（會自己越過建築）', '拖曳看四周、往上拖看天空', '點這裡開體感'];
 const TILT = '手機轉多少、畫面就轉多少（往後仰＝看天空）';
 const ringBounds = page => page.evaluate(() => document.querySelectorAll('.odin-tour-svg .t-ring').length > 0 &&
   Array.from(document.querySelectorAll('.odin-tour-svg .t-ring')).every(ring => {
@@ -427,7 +427,7 @@ const MUTANTS = [
   ['略過鈕沒作用', 'odin-drone-tour.mjs', "addEventListener('click', () => stop(true))", "addEventListener('click', () => {})", 'tourSkip'],
   ['推搖桿不提早進下一步', 'odin-drone-tour.mjs', 'gone >= MOVE) show(1);', 'gone >= MOVE) {}', 'tourEarly'],
   ['拖曳不提早進下一步', 'odin-drone-tour.mjs', 'gone >= DRAG) show(2);', 'gone >= DRAG) {}', 'tourEarly'],
-  ['教學又多一步（R2 7 ≤ 3 步）', 'odin-drone-tour.mjs', "'拖曳看四周、往下拖看天空', ", "'拖曳看四周、往下拖看天空', '升降高度', ", 'tourOnce'],
+  ['教學又多一步（R2 7 ≤ 3 步）', 'odin-drone-tour.mjs', "'拖曳看四周、往上拖看天空', ", "'拖曳看四周、往上拖看天空', '升降高度', ", 'tourOnce'],
   ['體感步沒圈體感鈕', 'odin-drone-tour.mjs', "const b = rect('.odin-drone-gyro');", "const b = rect('.odin-drone-up');", 'tourEarly'],
   ['開體感不進動畫', FS, "        guide?.('on');", '', 'tourEarly'],
   ['拒絕未顯示教學提示', FS, "if (!guide?.('denied')) showHint('gyro');", "showHint('gyro');", 'tourDenied'],
