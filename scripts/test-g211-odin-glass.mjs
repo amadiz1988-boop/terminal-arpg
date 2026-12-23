@@ -158,16 +158,16 @@ function setup(o = {}, extra = {}) {
   return { g, gl, log, L, frame, advance: dt => { t += dt; }, made: () => made };
 }
 
-void test('install: 八支程式在安裝時建立並各畫一次（logo 期間），暖機的暫存貼圖都放掉、只留髒污貼圖；換圖重新登記不再編譯', () => {
+void test('install: 十三支程式（原本八支＋省力玻璃五支：小圖、精簡合成三支、浮塵；12/24 FPS-L1）在安裝時建立並各畫一次（logo 期間），暖機的暫存貼圖都放掉、只留髒污貼圖；換圖重新登記不再編譯', () => {
   const s = setup();
-  assert.equal(s.made(), 8);
+  assert.equal(s.made(), 13);
   assert.ok(s.log.draws >= 6, `warm draws ${s.log.draws}`); // 髒污＋縮圖＋霧色＋光暈＋合成＋細水珠
   assert.equal(s.log.instanced, 2, 'the drops and their shadows are drawn in the warm too (the first rain does not compile)');
   assert.equal(s.log.textures.size, 1, 'only the dirt texture is kept after the warm');
   s.g.force({ weather: 'rain' });
   s.frame(); s.frame();
   s.L.PostProcess.clean(); s.frame(); s.frame();
-  assert.equal(s.made(), 8, 'not compiled again');
+  assert.equal(s.made(), 13, 'not compiled again');
 });
 
 void test('install: 室內＝模組不啟用、沒有目標貼圖、傷害數字照原廠順序（在後製之前）', () => {
@@ -221,12 +221,15 @@ void test('install R7：平衡器任何一級，玻璃上的水珠、大水滴�
   for (const [at, force, key, least] of [['12:00', { weather: 'fog' }, 'uMist', 0.3], ['12:00', { weather: 'fog' }, 'uFog', 0.3], ['12:00', { weather: 'sand' }, 'uSand', 0.2], ['12:00', { weather: 'clear', wet: 0 }, 'uPane', 0.5]]) { const s = recordingSetup({ clock: () => T(at), map: () => (force.weather === 'sand' ? 'moc_fild01' : 'prontera'), fine: () => 0, air: () => 0 }); s.g.force({ ms: T(at), ...force }); s.frame(); s.frame(40); assert.ok(s.g.diagnostics().active && s.u[key][0] > least, `最低一級 ${force.weather}：${key} ${s.u[key][0]}`); }
 });
 void test('install R7：平衡器收掉薄霧那兩級真的省：雨天不畫霧那張小圖、合成不讀它，縮圖隔一格；太陽在前面時光暈、影子也不畫；乾玻璃轉鏡頭時倒影圖 0.1 秒一張；收放十次貼圖不增不減、同一批水珠', () => {
-  let air = 1; const fills = (at, force, o = {}) => { const s = recordingSetup({ clock: () => T(at), air: () => air, ...o }); s.g.force({ ms: T(at), ...force }); for (let i = 0; i < 40; i++) s.frame(33); return s; };
+  for (const lean of [false, true]) { // 舊玻璃（退回開關）、省力玻璃（12/24 FPS-L1，預設）各驗一次
+  const more = s => (lean ? 1 + (s.g.diagnostics().motes > 0 ? 1 : 0) : 0); // 省力玻璃每格多一筆 1/4 小圖；有浮塵時浮塵另一筆（舊玻璃和合成同一筆）
+  let air = 1; const fills = (at, force, o = {}) => { const s = recordingSetup({ clock: () => T(at), air: () => air, lean: () => lean, ...o }); s.g.force({ ms: T(at), ...force }); for (let i = 0; i < 40; i++) s.frame(33); return s; };
   const per = (s, n = 20, ms = 16) => { const a = s.log.draws, b = s.log.instanced; for (let i = 0; i < n; i++) s.frame(ms); return [(s.log.draws - a) / n, (s.log.instanced - b) / n]; };
-  const wet = fills('21:00', { weather: 'rain' }); assert.deepEqual(per(wet), [4, 1], '縮圖＋霧＋合成＋細水珠；大水滴一次'); const kept = wet.log.textures.size, n = wet.g.diagnostics().water.n; air = 0; wet.frame(); assert.deepEqual(per(wet), [2.5, 1]); assert.deepEqual([wet.u.uFilm[0], wet.u.uFog[0]], [0, 0]);
+  const wet = fills('21:00', { weather: 'rain' }); assert.deepEqual(per(wet), [4 + more(wet), 1], '縮圖＋霧＋合成＋細水珠；大水滴一次'); const kept = wet.log.textures.size, n = wet.g.diagnostics().water.n; air = 0; wet.frame(); assert.deepEqual(per(wet), [2.5 + more(wet), 1]); assert.deepEqual([wet.u.uFilm[0], wet.u.uFog[0]], [0, 0]);
   for (let i = 0; i < 10; i++) { air = i % 2; wet.frame(); wet.frame(); assert.equal(wet.log.textures.size, kept, '回來不重配'); } assert.ok(Math.abs(wet.g.diagnostics().water.n - n) < 40, '同一批水珠');
-  air = 1; const west = camLevel(environment('prontera', T('17:20')).sun.az), sunny = fills('17:20', { weather: 'clear', wet: 1 }, { camera: () => west, projection: () => PROJ }); assert.ok(sunny.g.params().key.front > 0.5, '太陽在前面'); assert.deepEqual(per(sunny), [5, 2], '再加光暈一張、影子一次'); air = 0; sunny.frame(); assert.deepEqual(per(sunny), [2.5, 1]);
-  let turn = 0; air = 1; const dry = fills('12:00', { weather: 'clear', wet: 0 }, { camera: () => camYaw(turn += 2) }); assert.deepEqual(per(dry), [2, 0], '倒影圖＋合成，每格'); air = 0; dry.frame(); const [slow] = per(dry, 60); assert.ok(slow > 1.1 && slow < 1.25, `60 格約 10 張：${slow}`);
+  air = 1; const west = camLevel(environment('prontera', T('17:20')).sun.az), sunny = fills('17:20', { weather: 'clear', wet: 1 }, { camera: () => west, projection: () => PROJ }); assert.ok(sunny.g.params().key.front > 0.5, '太陽在前面'); assert.deepEqual(per(sunny), [5 + more(sunny), 2], '再加光暈一張、影子一次'); air = 0; sunny.frame(); assert.deepEqual(per(sunny), [2.5 + more(sunny), 1]);
+  let turn = 0; air = 1; const dry = fills('12:00', { weather: 'clear', wet: 0 }, { camera: () => camYaw(turn += 2) }); assert.deepEqual(per(dry), [2 + more(dry), 0], '倒影圖＋合成，每格'); air = 0; dry.frame(); const [all] = per(dry, 60), slow = all - more(dry); assert.ok(slow > 1.1 && slow < 1.25, `60 格約 10 張：${slow}`);
+  }
 });
 
 void test('install: 換圖那一幀就用新圖的環境（不等下一次每秒更新）：進室內立刻不跑', () => {
@@ -401,14 +404,16 @@ void test('install G2：每幀把光暈、霧、斜流送進著色器；斜度�
   assert.ok(s.g.params().slant < 0, 'the camera turned: the target follows the same frame (not once a second)');
 });
 void test('install G2：清晨晴天乾玻璃＝只有光暈／霧（不畫水珠）；正午晴天連縮圖都不做', () => {
-  const s = recordingSetup({ clock: () => T('06:25') }); s.g.force({ ms: T('06:25'), weather: 'clear', wet: 0 });
+  for (const [lean, dawn, noon] of [[false, 4, 2], [true, 6, 4]]) { // 舊玻璃（退回開關）；省力玻璃（12/24 FPS-L1，預設）每格多「1/4 小圖」一筆、浮塵另一筆
+  const s = recordingSetup({ clock: () => T('06:25'), lean: () => lean }); s.g.force({ ms: T('06:25'), weather: 'clear', wet: 0 });
   s.frame(); s.frame(); const before = s.log.draws, wet = s.log.instanced; s.frame(40);
   assert.equal(s.g.diagnostics().active, true); assert.equal(s.g.diagnostics().water, null);
   assert.equal(s.log.instanced, wet, 'no drops'); assert.ok(s.u.uFlare[0] > 0.2); assert.ok(s.u.uSun[0] > 1, 'the light comes from the right');
-  assert.equal(s.log.draws - before, 4, 'dawn mist: small scene + haze + light map + composite');
-  const n = recordingSetup({ clock: () => T('12:00') }); n.g.force({ ms: T('12:00'), weather: 'clear', wet: 0 });
+  assert.equal(s.log.draws - before, dawn, 'dawn mist: small scene + haze + light map + composite');
+  const n = recordingSetup({ clock: () => T('12:00'), lean: () => lean }); n.g.force({ ms: T('12:00'), weather: 'clear', wet: 0 });
   n.frame(); n.frame(40); const b2 = n.log.draws; n.frame(40);
-  assert.equal(n.log.draws - b2, 2, 'noon clear: light map + composite only');
+  assert.equal(n.log.draws - b2, noon, 'noon clear: light map + composite only');
+  }
 });
 // 工作單 R7「要有省電與標準兩級；做不到就減水珠數，不減每顆的質感」；淡（使用者 12/09 ⑤ 關／淡／標準）＝水少一點，不是把水滴變半透明
 void test('install R7：省電＝細水珠少一半多、不做色散，大水滴一樣多；淡＝水滴與細水珠都少一點、每顆照樣不透明；調到快關才淡掉', () => {
@@ -434,7 +439,7 @@ void test('install R7：太陽的光暈用這一幀真的鏡頭（畫的當下�
 void test('install R7：雨停、轉晴、乾了＝水珠的貼圖全部還回去；回到下雨重新長；讓開時不畫、回來還是同一批水珠', () => {
   let w = 'rain'; const s = setup(); s.g.force({ weather: 'rain' }); for (let i = 0; i < 60; i++) s.frame(33);
   assert.ok(s.g.diagnostics().water.n > 200); assert.ok(s.log.textures.size > 3, `rain: ${s.log.textures.size} textures`);
-  s.g.force({ weather: 'clear', wet: 0 }); s.frame(1100); s.frame(); assert.equal(s.g.diagnostics().water, null); assert.ok(s.log.textures.size <= 2, `dry: ${s.log.textures.size} textures (the dirt and the light map)`);
+  s.g.force({ weather: 'clear', wet: 0 }); s.frame(1100); s.frame(); assert.equal(s.g.diagnostics().water, null); assert.ok(s.log.textures.size <= 6, `dry: ${s.log.textures.size} textures (the dirt, the light map and the four small maps of the lean pane)`); // 12/24 FPS-L1：省力玻璃的四張 1/4 小圖玻璃開著就留著（讓開、進室內才還）
   // 用不到的暫存圖馬上還：乾玻璃的光圖在下雨後、怪貼玻璃的厚度圖在怪掉下去後
   { let live = false; const m = setup(); m.g.over({ live: () => live, step() {}, draw() {}, at: () => false, rub() {}, clear() {}, lost() {} }); m.g.force({ weather: 'rain' }); m.frame(); m.frame(33); const wetOnly = m.log.textures.size; m.g.force({ weather: 'clear', wet: 0 }); m.frame(1100); m.frame(33); m.g.force({ weather: 'rain' }); m.frame(1100); m.frame(33); assert.equal(m.log.textures.size, wetOnly, 'rain after dry glass: the light map is given back'); live = true; m.frame(33); assert.equal(m.log.textures.size, wetOnly + 1, 'something on the glass: the drops it needs'); live = false; m.frame(33); assert.equal(m.log.textures.size, wetOnly, 'it fell off: given back'); }
   let away = false; const c = setup({ covered: () => away }); c.g.force({ weather: 'rain' }); for (let i = 0; i < 60; i++) c.frame(33); const n = c.g.diagnostics().water.n; away = true; for (let i = 0; i < 60; i++) c.frame(33);
