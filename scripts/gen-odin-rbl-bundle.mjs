@@ -97,6 +97,17 @@ export const SPRITE_ATLAS_SWAPS = Object.freeze([
 ]);
 export const spriteAtlasFill = code => swapped('Renderer/SpriteAtlas.js', SPRITE_ATLAS_SWAPS, code);
 export const spriteAtlas = swapPlugin('g8l-sprite-atlas', 'Renderer/SpriteAtlas.js', spriteAtlasFill);
+// G8L-211 R2（12/24 改做法，g211-fps-main）：iOS Safari 沒有 requestIdleCallback。原廠 MemoryManager.clean 先記「正在清」再叫它（MemoryManager.js:137-141），一丟錯那個記號就
+// 留著，之後什麼都不再釋放。以前是舞台每格在 globalThis 上借一個、用完 delete：★在 WebKit（iPhone Safari 的引擎，27.2 實測）每格在全域物件上加了又刪，整個舞台的程式就慢 4～5 倍
+// （單獨驗：讀 Math 的迴圈慢 4～15 倍；只改值、不加不刪就沒事）。Chrome 沒有這條路，所以電腦量不到。改成原廠那兩個呼叫自己帶備援，全域物件一下都不碰：
+// 沒有就用原廠同一個呼叫的備援 timeout（Network/NetworkManager.js:92-97），期限給 1 毫秒讓那一小批做得完（:146 timeRemaining 0 就停，:144 一批最多 5 個）。
+// 頁面自己的閒置判斷（app.js、odin-eye.js）照舊看不到它。
+export const IDLE_CLEAN_SWAPS = Object.freeze([
+  [/requestIdleCallback\(function cleanChunk\(deadline\) \{/, 'g8lIdle(function cleanChunk(deadline) {'],
+  [/requestIdleCallback\(cleanChunk\);/, 'g8lIdle(cleanChunk);'],
+]);
+export const idleCleanFill = code => `const g8lIdle = callback => (globalThis.requestIdleCallback ?? (run => setTimeout(() => run({ didTimeout: true, timeRemaining: () => 1 }), 1)))(callback);\n${swapped('Core/MemoryManager.js', IDLE_CLEAN_SWAPS, code)}`;
+export const idleClean = swapPlugin('g8l-idle-clean', 'Core/MemoryManager.js', idleCleanFill);
 const workerLoads = { name: 'g8l-worker-loads', transform(code, id) {
   const file = id.replaceAll('\\', '/');
   if (file.endsWith('/vendor/rbl/Loaders/Ground.js')) return groundFill(code);
@@ -168,7 +179,7 @@ export const damageBox = swapPlugin('g8l-damage-box', 'Renderer/Effects/Damage.j
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, spriteAtlas, damageBox],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, spriteAtlas, damageBox, idleClean],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)
