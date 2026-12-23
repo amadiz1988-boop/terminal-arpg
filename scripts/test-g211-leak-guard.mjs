@@ -12,6 +12,7 @@
 //   - 頁面：index.html 每個 [data-tab] 分頁開關；service-entry-contract.mjs SERVICE_KINDS 每個服務頁都要有分頁或在 PAGE_NOT_TAB 寫理由。
 //   - WebGL 環境被收再換新（G8L-211 resume-freeze，iPhone 切出 App 再切回）：test-g211-odin-resume-freeze.mjs 連續切 10 次，同一套 leak-probe 判定（下面 D 檢查它接著）。
 //   - 諸神黃昏斷界（大招）：真頁面連續出招，放在 test-g211-odin-strike-page.mjs，同一套 leak-probe 判定（下面 E 檢查它接著）。
+//   - 金色波利：真頁面連續打好幾隻，放在 test-g211-odin-gold-page.mjs，同一套 leak-probe 判定（下面 F 檢查它接著）。
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -393,6 +394,14 @@ test('D. 切出切回 App（WebGL 環境換新）由 resume-freeze 測試用同�
 // E. 諸神黃昏斷界：要跑真頁面＋真舞台，放在 test-g211-odin-strike-page.mjs；這裡只確認它還接著同一套判定、連出的刀數夠
 test('E. 諸神黃昏斷界連續出招由 odin-strike-page 測試用同一套 leak-probe 判定、至少 ROUNDS 刀', () => {
   const source = readFileSync(join(import.meta.dirname, 'test-g211-odin-strike-page.mjs'), 'utf8');
+  assert.match(source, /import \{ describeLeaks, leakProbe, leaks \} from '\.\/lib\/leak-probe\.mjs';/);
+  assert.match(source, /addInitScript\(leakProbe\)/);
+  assert.match(source, /const list = leaks\(rounds\);/);
+  assert.ok(Number(source.match(/export const ROUNDS = (\d+);/)?.[1]) >= ROUNDS);
+});
+// F. 金色波利：要跑真頁面＋真舞台，放在 test-g211-odin-gold-page.mjs；這裡只確認它還接著同一套判定、連續打的隻數夠
+test('F. 金色波利連續好幾隻由 odin-gold-page 測試用同一套 leak-probe 判定、至少 ROUNDS 隻', () => {
+  const source = readFileSync(join(import.meta.dirname, 'test-g211-odin-gold-page.mjs'), 'utf8');
   assert.match(source, /import \{ describeLeaks, leakProbe, leaks \} from '\.\/lib\/leak-probe\.mjs';/);
   assert.match(source, /addInitScript\(leakProbe\)/);
   assert.match(source, /const list = leaks\(rounds\);/);

@@ -42,8 +42,8 @@ export function createOwners(self) {
   };
 }
 
-// win：眼睛的視窗（odin-eye.js mount）；selfId()：主角在視野裡的編號；stage：Legacy 舞台；busy()：補給中；exploring()：城鎮搖桿；bgm()：大廳音樂元件；quality()：'std'｜'eco'；notify(code)：把伺服器的拒絕原因換成白話給玩家看
-export function createStrikeLink({ doc = globalThis.document, win, stage, charId, selfId, viewerToken, commands, notify = () => {}, busy = () => false, exploring = () => false, quality = () => 'std', audioContext, bgm = () => null, post = defaultPost }) {
+// win：眼睛的視窗（odin-eye.js mount）；selfId()：主角在視野裡的編號；stage：Legacy 舞台；busy()：補給中；exploring()：城鎮搖桿；yields(event)：這根手指是別人的（點在金色波利身上）；bgm()：大廳音樂元件；quality()：'std'｜'eco'；notify(code)：把伺服器的拒絕原因換成白話給玩家看
+export function createStrikeLink({ doc = globalThis.document, win, stage, charId, selfId, viewerToken, commands, notify = () => {}, busy = () => false, exploring = () => false, yields = () => false, quality = () => 'std', audioContext, bgm = () => null, post = defaultPost }) {
   const view = doc.defaultView, html = doc.documentElement, log = win.querySelector('#log');
   let power = null, inner = null, cast = null, awake = false; // cast：這一刀的 commandId；awake：上次看的時候畫面是開著的
   let quiet = 1, music = null; // 音樂剩幾成；大廳音樂原本的音量
@@ -93,7 +93,7 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
   let off = null;
   function on() {
     if (off) return;
-    const slash = bindSlash({ view, armed: strike.armed, takes: event => event.target?.closest?.('.console')?.parentElement === win, start: strike.begin, draw: strike.draw, end: strike.end,
+    const slash = bindSlash({ view, armed: strike.armed, takes: event => !yields(event) && event.target?.closest?.('.console')?.parentElement === win, start: strike.begin, draw: strike.draw, end: strike.end,
       look: (x, y) => { if (x === null || html.classList.contains('odin-fs')) stage.cameraLook(x, y); }, zoom: px => { if (html.classList.contains('odin-fs')) stage.cameraZoom(px); } }); // 轉鏡頭與縮放本來就只在全螢幕
     const observer = new view.MutationObserver(sync), unsubscribe = commands?.subscribe?.(heard);
     observer.observe(win, { attributes: true, attributeFilter: ['class', 'data-odin-eye'] });
@@ -113,7 +113,7 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
       return target.feed(event, frame);
     },
     closed() { stop(); owners.clear(); inner = null; strike.charge(0); awake = false; }, // 關眼、斷線：這一段視野結束（呼叫的人接著關 feed）
-    hush: () => quiet,
+    hush: () => quiet, busy: () => strike.busy(),
     diagnostics: () => ({ power, awake, cast, held: hold.size(), bound: off !== null, hidden: hidden(), ...strike.diagnostics() }),
   };
 }

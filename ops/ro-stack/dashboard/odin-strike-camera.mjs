@@ -10,7 +10,7 @@ const moved = (view, off) => ({ ...view, eye: view.eye.map((v, i) => v + off[i])
 
 // hero()：主角的世界座標（Legacy Entity.position）或 null
 export function createReel({ hero = () => null, now = () => performance.now() } = {}) {
-  let director = null, ready = false, skip = false;
+  let director = null, ready = false, skip = false; const asking = new Set(), holding = new Set(); // 誰要它別離場、誰要它停：斷界（strike）、金色波利（gold）；都放手了才恢復
   let still = false, since = -Infinity; // 正在停（或停著）；從什麼時候開始變速
   let behind = 0, last = null; // 導演的鐘比真的慢了幾毫秒；上一幀的 tick
   let held = null, base = null, off = [0, 0, 0], keep = off; // 停住那一幀的節目與主角位置；畫面現在平移了多少；上次變速那一刻平移了多少
@@ -42,9 +42,9 @@ export function createReel({ hero = () => null, now = () => performance.now() } 
         event: (event, tick) => inner.event(event, at(tick)),
         diagnostics: tick => inner.diagnostics(tick === undefined ? undefined : at(tick)) };
     },
-    ready(on) { ready = Boolean(on); }, // 可以斬了：不離場、不分格
-    stop() { if (!still) { still = true; since = now(); base = null; keep = off; } }, // 手指按下
-    go() { if (still) { still = false; since = now(); keep = off; } }, // 可以走了
+    ready(on, who = 'strike') { asking[on ? 'add' : 'delete'](who); ready = asking.size > 0; }, // 可以斬了：不離場、不分格
+    stop(who = 'strike') { holding.add(who); if (!still) { still = true; since = now(); base = null; keep = off; } }, // 手指按下
+    go(who = 'strike') { holding.delete(who); if (still && holding.size === 0) { still = false; since = now(); keep = off; } }, // 可以走了
     froze() { skip = true; }, // 定格過：回來的第一幀間隔有好幾秒，不是卡頓
     skipped() { const was = skip; skip = false; return was; },
     busy: () => ready || still, directing: () => director?.on() === true,

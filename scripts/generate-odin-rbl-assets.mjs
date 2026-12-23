@@ -22,6 +22,7 @@ import { allEffectIds, buildEffectTables, loadEffectSource } from './lib/rbl-eff
 import { collectSounds } from './lib/odin-rbl-sounds.mjs';
 import { STRIKE_FILES } from '../ops/ro-stack/dashboard/odin-strike-sound.mjs';
 import { SPLAT_SOUNDS } from '../ops/ro-stack/dashboard/odin-glass-splat-stage.mjs';
+import { GOLD_FILES } from '../ops/ro-stack/dashboard/odin-gold-sound.mjs';
 import { mapEffectIds, waterfallPaths } from './lib/odin-rbl-mapfx.mjs';
 import { actorNames, bodyPath, borrowedAliases, mapAliases, mapNames, worldScope } from './lib/odin-rbl-closure.mjs';
 import { rblKey } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
@@ -106,7 +107,7 @@ function skillNames(manifest, clientRoot, mapEffects = []) {
   };
   wavsOf(buildEffectTables(source, [], [], allEffectIds(source)).effects);
   // 諸神黃昏斷界 plays these itself (odin-strike-sound.mjs STRIKE_FILES); _attack_mace.wav is in no client table. Its one Korean name (cp949 bytes) is an EffectTable row above.
-  for (const file of [...STRIKE_FILES, ...Object.values(SPLAT_SOUNDS).flat().map(([name]) => name)]) if (/^[ -~]+$/.test(file)) wavs.add(normalize(`data/wav/${file}`));
+  for (const file of [...STRIKE_FILES, ...GOLD_FILES, ...Object.values(SPLAT_SOUNDS).flat().map(([name]) => name)]) if (/^[ -~]+$/.test(file)) wavs.add(normalize(`data/wav/${file}`));
   // A wav the client lacks stays a 404 as in the original client (installSoundGuard takes it); only what it holds is shipped.
   const held = new Set([...manifest.rows.values()].map(row => normalize(row.path)));
   for (const path of wavs) if (!held.has(path)) wavs.delete(path);

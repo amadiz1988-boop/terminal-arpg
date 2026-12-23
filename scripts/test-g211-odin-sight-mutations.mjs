@@ -290,6 +290,13 @@ const SERVER_MUTANTS = [
   ['srv.strike.short', DASHBOARD, `!['std', 'slow', 'short'].includes(body.tempo)`, `!['std', 'slow'].includes(body.tempo)`],
   ['srv.strike.payload.extra', DASHBOARD, `strike ? { viewerToken: body.viewerToken, tempo: body.tempo } :`, `strike ? { ...body } :`],
   ['srv.strike.actionset.del', TABLE, `'odin_eye', 'odin_strike', 'explore_move',`, `'odin_eye', 'explore_move',`],
+  // 金色波利 (odin_gold)
+  ['srv.gold.validate', DASHBOARD, `if (!(Number.isInteger(body.id) && body.id > 0 && body.id <= 0x7fffffff)) throw new HttpError(422, 'invalid_payload');`, ``],
+  ['srv.gold.type', DASHBOARD, `if (!(Number.isInteger(body.id) && body.id > 0`, `if (!(body.id > 0`],
+  ['srv.gold.positive', DASHBOARD, `Number.isInteger(body.id) && body.id > 0 && body.id <= 0x7fffffff`, `Number.isInteger(body.id) && body.id <= 0x7fffffff`],
+  ['srv.gold.bound', DASHBOARD, `body.id <= 0x7fffffff`, `body.id < 0x7fffffff`],
+  ['srv.gold.payload.extra', DASHBOARD, `payloadObject = { id: body.id };`, `payloadObject = { ...body };`],
+  ['srv.gold.actionset.del', TABLE, `'explore_enter', 'odin_gold',`, `'explore_enter',`],
   ['srv.observatory.domain.del', OBSERVATORY, `'MAIN_THREAD_UI_STALL', 'ODIN_SIGHT',`, `'MAIN_THREAD_UI_STALL',`],
   ['srv.observatory.metric.del', OBSERVATORY, `'link_load_failed', 'request_gave_up'],`, `'link_load_failed'],`],
 ];

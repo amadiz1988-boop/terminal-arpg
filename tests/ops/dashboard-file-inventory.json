@@ -796,7 +796,27 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-gold-link.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-gold-play.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-gold-poring.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-gold-show.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-gold-sound.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-gold-stage.mjs",
     "kind": "前端需要"
   },
   {

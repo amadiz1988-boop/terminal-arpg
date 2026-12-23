@@ -2854,7 +2854,10 @@ async function queueOwnershipCommand(
       throw new HttpError(422, 'invalid_payload');
     payloadObject = strike ? { viewerToken: body.viewerToken, tempo: body.tempo } : { on: body.on, viewerToken: body.viewerToken };
   } else if (isGachaAction(action)) payloadObject = prepareGachaIntent(action, body).payload;
-  else if (action === 'explore_move' || action === 'explore_enter') {
+  else if (action === 'odin_gold') { // 金色波利: which one, nothing else; how many tokens is Native's to draw (as odin_eye no revision is compared)
+    if (!(Number.isInteger(body.id) && body.id > 0 && body.id <= 0x7fffffff)) throw new HttpError(422, 'invalid_payload');
+    payloadObject = { id: body.id };
+  } else if (action === 'explore_move' || action === 'explore_enter') {
     // G8L-211 town explore: Native's strict payloads (persistent_agent_commands.json explore_move / explore_enter); like odin_eye no revision is compared.
     const dir = body.dir, warpId = body.warpId, enter = action === 'explore_enter';
     // G8L-211 explore touch: x, y (both, no dir) = a tap on the floor, the map cell to walk to (Native explore_go_to).

@@ -179,6 +179,7 @@
     explore: 'town explore stick and enter card: read by the stream listener (odin-explore.mjs); no drawn cell',
     chatroom: 'chat room the body sits in: read by the stream listener (chat-room.mjs); no drawn cell',
     strike: '諸神黃昏斷界 power {n, full}, null = switched off: read by the stage (odin-strike); no drawn cell',
+    gold: '金色波利 {id, until}, {} = none is here, null = switched off: read by the stage (odin-gold-link); no drawn cell',
     tpAt: 'PK-N6 teleport cooldown deadline: state-delta keeps derived.teleportAvailableAt for the world map arrival; no drawn cell',
   });
 

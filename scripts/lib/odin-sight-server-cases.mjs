@@ -69,6 +69,22 @@ export const SERVER_CASES = [
   ['the generic route admits odin_strike', async () => {
     assert.ok(ownershipActionsFrom({AUCTION_ACTIONS: {}, CHAT_ACTIONS: [], VOICE_ACTION: 'social_voice'}).includes('odin_strike'));
   }],
+  // 金色波利 (Native process_odin_gold): which one, and nothing a page says about tokens
+  ['gold: which one', accepted({action: 'odin_gold', id: 7, expectedRevision: 0}, {id: 7})],
+  ['gold: the highest number', accepted({action: 'odin_gold', id: 0x7fffffff, expectedRevision: 0}, {id: 0x7fffffff})],
+  ['gold: a page cannot name how many tokens', accepted({action: 'odin_gold', id: 7, tokens: 100, wallet: 9999, viewerToken: 'page.a', expectedRevision: 0}, {id: 7})],
+  ...[undefined, null, 0, -1, 1.5, '7', true, 0x80000000].map(id => [`gold: id ${JSON.stringify(id)}`, invalid({action: 'odin_gold', id, expectedRevision: 0})]),
+  ['gold: the same command sent again is stored once and answered with the first', async () => {
+    const db = createMemoryDb(), entry = entryFactoryFor(row)({db, native: createFakeNative()});
+    const body = {action: 'odin_gold', commandId: randomUUID(), id: 7, expectedRevision: 0};
+    const send = () => entry.submit({account: ACCOUNT, method: row.method, path: concretePath(row.path, 9), body});
+    const [first, again] = [await send(), await send()];
+    assert.deepEqual([first.status, again.status, db.rows.size], [202, 202, 1]);
+    assert.equal(again.data.commandId, body.commandId);
+  }],
+  ['the generic route admits odin_gold', async () => {
+    assert.ok(ownershipActionsFrom({AUCTION_ACTIONS: {}, CHAT_ACTIONS: [], VOICE_ACTION: 'social_voice'}).includes('odin_gold'));
+  }],
   ...['hold_dropped', 'hold_oversize', 'hold_expired', 'link_load_failed', 'request_gave_up'].map(metric => [`the observatory takes ODIN_SIGHT/${metric}`, async () => {
     const result = createPlayerWebObservatory({}).ingest({kind: 'WEB_OBSERVABILITY', timestamp: Date.now(), sessionId: 's1', correlationId: 'c1', route: '/', domain: 'ODIN_SIGHT', metric, value: 1, unit: 'count', visibility: 'visible', context: {held: 3}});
     assert.equal(result.ok, true, result.error);

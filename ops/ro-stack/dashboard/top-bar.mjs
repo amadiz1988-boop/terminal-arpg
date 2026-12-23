@@ -110,7 +110,7 @@ export function createTopBar(doc) {
       paintZeny();
       // Gacha tokens: a chip like Zeny, but only while the push carries a number (nothing yet -> no chip, never a "0").
       $('topBarTokens').hidden = !finite(m.gachaTokens);
-      if (finite(m.gachaTokens)) set('topBarTokenCount', formatZeny(m.gachaTokens));
+      if (finite(m.gachaTokens)) set('topBarTokenCount', m.tokensExact ? m.gachaTokens.toLocaleString('en-US') : formatZeny(m.gachaTokens)); // exact: while a golden Poring's tokens fly in, each one shows
     },
     setStatus(label) {
       const el = $('topBarStatus'), known = STATUS_LABELS.includes(label);

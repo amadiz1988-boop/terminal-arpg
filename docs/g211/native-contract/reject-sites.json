@@ -78,8 +78,8 @@
   },
   {
    "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_audit_unavailable#3",
-   "rule": "U",
-   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+   "rule": "R0",
+   "why": "fixture_learn_skill: the pending audit row could not be written, before the player mutation begins and before pc_skill; nothing executed"
   },
   {
    "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::atcommand_execution_failed#2",
@@ -89,7 +89,22 @@
   {
    "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_audit_unavailable#4",
    "rule": "R0",
-   "why": "fixture_learn_skill: the pending audit row could not be written, before the player mutation begins and before pc_skill; nothing executed"
+   "why": "fixture_strike: the pending audit row could not be written, before the admission, the group and the power; nothing executed"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::atcommand_execution_failed#3",
+   "rule": "R0",
+   "why": "fixture_strike: no monster of the group found room, so none came and the power is as it was (mob_swarm_call returned 0)"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_audit_unavailable#5",
+   "rule": "R0",
+   "why": "fixture_gold: the pending audit row could not be written, before the admission and before the golden Poring is there; nothing executed"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_audit_unavailable#6",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
   },
   {
    "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::outcome == AtCommandExecutionResult::PERMISSION_DENIED ? \"atcommand_permission_denied\" : \"atcommand_execution_failed\"",
@@ -145,6 +160,11 @@
    "key": "src/map/persistent_agent_fixture.cpp::process_prepare_m1_acceptance_fixture::reject_command_reason::m1_fixture_audit_unavailable",
    "rule": "U",
    "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command::result",
+   "rule": "R0",
+   "why": "the admission itself failed (view admission for fixture_battleconf, revision admission for every other command): the row is still QUEUED, nothing executed"
   },
   {
    "key": "src/map/persistent_agent_journey.cpp::m1_settle_cancelled_farm::persistent_agent_state_cancel_service_command::SERVICE_CANCELLED",
@@ -205,6 +225,11 @@
    "key": "src/map/persistent_agent_player.cpp::process_odin_strike::reject_command::PersistentOwnershipResult::STORAGE_ERROR",
    "rule": "R0",
    "why": "G8L-211 Odin's strike: failed durable terminal confirmation precedes odin_strike_start (odin_eye shape); fallback rejects only the command row, with the power, the monsters and the agent unchanged."
+  },
+  {
+   "key": "src/map/persistent_agent_player.cpp::process_odin_gold::reject_command::result",
+   "rule": "R0",
+   "why": "G8L-211 golden Poring: everything that can fail comes before the tokens (the char-server away, an earlier payment not saved yet, the admission not written); the fallback rejects only the command row, with the bag and the Poring unchanged"
   },
   {
    "key": "src/map/persistent_agent_player.cpp::process_explore::reject_command::PersistentOwnershipResult::STORAGE_ERROR",

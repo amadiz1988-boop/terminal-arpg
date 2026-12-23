@@ -4,7 +4,7 @@
 // SkillEngine), MapRenderer.onLoad adds the hero and aims the camera (Engine/MapEngine.js:626-700), MapRenderer.setMap; leaving is Renderer.stop + MapRenderer.free
 // (which stops SoundManager; Engine/MapEngine.js:864-866) and a cleared currentMap so the next entry loads the map again (:169). Packets come one by one from the sight lane (odin-rbl-feed.mjs); this module only gives them a stage.
 // Browser only: the vendor tree has import-time side effects (test-g211-rbl-vendor).
-import Thread from './vendor/rbl/Core/Thread.js'; import Client from './vendor/rbl/Core/Client.js'; import { HUB_NPCS } from './odin-hub-npcs.mjs'; // R7 preloadLooks
+import Thread from './vendor/rbl/Core/Thread.js'; import Client from './vendor/rbl/Core/Client.js'; import Sprite from './vendor/rbl/Loaders/Sprite.js'; import { HUB_NPCS } from './odin-hub-npcs.mjs'; // R7 preloadLooks
 import MapRenderer from './vendor/rbl/Renderer/MapRenderer.js';
 import Renderer from './vendor/rbl/Renderer/Renderer.js';
 import Session from './vendor/rbl/Engine/SessionStorage.js';
@@ -251,7 +251,7 @@ function dressHero(entity, tuple) {
 }
 
 let twDamage = null, mobHpBar = null, mobSwarm = null, hunt = null, twSound = null, booted = false, onContext = null, loadFailed = null, gfx = null, gfxOn = () => true, glassOn = () => 'std', glassAway = () => false, gfxLevel = () => {}, glass = null, heroUv = [0.5, 0.5]; // gfxOn: the page's 畫面增強 setting (createRblStage enhance); heroUv: where the hero stands on the canvas (uv, y up; size)
-let strike = null; // 諸神黃昏斷界（odin-strike-stage.mjs）：Native 推了神力欄位，頁面才載、才裝（strike 下面）
+let gold = null, strike = null; // 金色波利（odin-gold-stage.mjs）、諸神黃昏斷界（odin-strike-stage.mjs）：Native 推了神力欄位，頁面才載、才裝（strike 下面）
 // G8L-211 explore touch: the tapped walk's cell (Native's to) gets GridSelector after the ground, as Legacy's hover cell (MapRenderer.js:338-358).
 let marked = null;
 // A map the worker could not load (ThreadEventHandler.js:145-150 onload(false, error)): Legacy shows its error box and stays on the loading
@@ -355,7 +355,7 @@ function boot(aliases) {
   Ground.render = function (gl, modelView, projection, normalMat, fog, light) { ground.call(this, gl, modelView, projection, normalMat, fog, light);
     if (marked && Altitude.getCellType(marked.x, marked.y) & Altitude.TYPE.WALKABLE) GridSelector.render(gl, modelView, projection, fog, marked.x, marked.y);
   };
-  watchContext({ Renderer, getContext, parts: () => [gfx, glass, twDamage, hunt, strike], on: kind => onContext?.(kind) }); // the last step: what boot made once is recorded up to here
+  watchContext({ Renderer, getContext, parts: () => [gfx, glass, twDamage, hunt, strike, gold], on: kind => onContext?.(kind) }); // the last step: what boot made once is recorded up to here
   booted = true;
 }
 
@@ -733,6 +733,8 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
         SoundManager, AudioPreferences, Session, Altitude, lazyPost, reel: immersive.reel, flying: immersive.flying, elite: job => mobHpBar.elite(job), race: job => mobHpBar.race(job), glass, npc: tables?.npc });
       return strike;
     },
+    // 金色波利（odin-gold-stage.mjs）：同上；多了自己解一份換過色盤的精靈要用的三個。
+    gold(install) { boot(mapAlias); return (gold ??= install({ Renderer, MapRenderer, EntityManager, Entity, SpriteRenderer, Camera, Damage, Session, Altitude, SoundManager, AudioPreferences, reel: immersive.reel, Thread, Sprite, MemoryManager, WebGL })); },
     // G8L-211 camera drag: a finger at (x, y) turns Legacy's camera as its right-button drag does (Controls/MapControl.js:200-202, Core/Mobile.js:336-351
     // fill Mouse.screen and call Camera.rotate; Camera.js:384 turns 720 deg a screen width, :322-346 a second press within 500 ms back to straight);
     // null lets go (:317-319). The eye has no click-to-walk: while held the floor ray and the hover pick are off (MapRenderer.js:338, :418), and

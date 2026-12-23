@@ -106,6 +106,10 @@ copies under docs/g211/native-contract/ are synchronized at the fixed Native SHA
 revision). The result arrives as `t:"command"` with `receipt.strike = {ms,power,total,ids,crit,hits,miss}`: `ms` after which the damage lands; per id of `ids` ten numbers in
 `hits` (3 bytes each, big-endian, base64) and ten critical bits in `crit`; `miss` = bosses. State field `strike` = `{n,full}` (power), `null` = switched off. No new read, timer or frame.
 
+金色波利: state field `gold` = `{id,until}` (one is here, until epoch ms), `{}` = none, `null` = switched off; it is no unit of the map, the page draws it. The first blow is
+`POST .../ownership/commands {action:"odin_gold",commandId,id,expectedRevision:0}` (one INSERT, no revision compared). Native draws the tokens, puts them into the bag and answers only once the
+char-server has saved that bag: `t:"command"` with `receipt.gold = {id,tokens,before,wallet}`. One field push, one command and one save a Poring.
+
 Native envelope: `{v:1,t:"sight",cid,aid,epoch,k,ts,ss}`. `k:"base"` starts with `ss:0`, `why:OPEN|MAP|REBASE|OWNER`,
 `map,self`; following `k:"ev"` frames carry ordered `ev` arrays; `k:"end"` carries `why:CLOSE|OWNER|GONE`.
 The proposed event vocabulary is `in,mv,stop,out,act,skl,hp,look,cast,cancel,use,gnd,unit,unitdel,opt,sc,fx,emo,rec,slide,misc,mvp,hat`,

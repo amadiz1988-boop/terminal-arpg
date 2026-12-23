@@ -207,6 +207,8 @@ export const PANEL_FETCH_BASELINE = Object.freeze({
   "ops/ro-stack/dashboard/poc/minimap-live-combat/readonly-live-adapter.js": 4,
   // odin-rbl-env 外殼：Legacy 讀取畫面背景圖的靜態素材路徑前綴（LOADING），不是狀態讀取、沒有計時器。
   "ops/ro-stack/dashboard/odin-rbl-env/Background.js": 1,
+  // G8L-211 金色波利：飛去代幣列的代幣圖 img src（靜態素材，同 lobby-stage.mjs 那張），不是狀態讀取、沒有計時器。
+  "ops/ro-stack/dashboard/odin-gold-show.mjs": 1,
   // 伺服器端靜態路由判斷私有圖示前綴（#818 startsWith('/api/gacha/assets/')），不是頁面發的請求。
   "ops/ro-stack/dashboard/rbl-client-static.mjs": 1,
   "ops/ro-stack/dashboard/refine-session.mjs": 3,

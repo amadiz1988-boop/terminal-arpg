@@ -50,6 +50,9 @@ export const COMMAND_EXAMPLES = Object.freeze({
   'sight.strike': Object.freeze({...example({ action: 'odin_strike', tempo: 'std', viewerToken: 'page.a' }),
     push: Object.freeze({confirmed: Object.freeze({receipt: Object.freeze({strike: {ms: 6920, power: 0, total: 70000, ids: [110000001], crit: [1], hits: 'ABtY'.repeat(10), miss: []}}),
       f: Object.freeze({strike: {n: 0, full: 80}})})})}),
+  // 金色波利: seven tokens, saved (Native process_odin_gold / odin_gold_saved).
+  'sight.gold': Object.freeze({...example({ action: 'odin_gold', id: 7, expectedRevision: 0 }),
+    push: Object.freeze({confirmed: Object.freeze({receipt: Object.freeze({gold: {id: 7, tokens: 7, before: 12, wallet: 19}}), f: Object.freeze({gold: {}, wallet: 19})})})}),
   // G8L-211 town explore: Native's receipts (#318 process_explore: {explore:{dir}} / {explore:{enter, map}}); the walk itself is the sight lane's.
   'explore.move': Object.freeze({...example({ action: 'explore_move', dir: 0, viewerToken: 'page.a', expectedRevision: 0 }),
     push: Object.freeze({confirmed: Object.freeze({receipt: Object.freeze({explore: {dir: 0}}), f: Object.freeze({explore: {allowed: true, dir: 0, near: []}})})})}),

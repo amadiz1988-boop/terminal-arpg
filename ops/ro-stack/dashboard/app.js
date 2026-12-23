@@ -1471,21 +1471,43 @@ function loadOdinStrike() {
     if (!stage) { odinStrikeLoad = null; return; }
     odinStrike = createStrikeLink({ win: $('#log')?.closest('.combat-window'), stage, commands: globalThis.StateDelta?.commands, audioContext: pageAudioContext, bgm: () => $('#bgm'),
       charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId), selfId: () => gameEntryBootstrap?.character?.accountId, viewerToken: () => globalThis.stateWriter?.token() ?? '',
-      busy: () => afkStatusLabel(stateDeltaClient?.behavior(lastState?.character?.charId)) === '補給中', exploring: () => odinExploreField?.allowed === true,
+      busy: () => afkStatusLabel(stateDeltaClient?.behavior(lastState?.character?.charId)) === '補給中', exploring: () => odinExploreField?.allowed === true, yields: event => odinGold?.takes(event) === true,
       quality: () => (gfxSetting(audioPrefs.gfxEnhance) === 'std' ? 'std' : 'eco'),
       notify: code => { $('#automationNotice').textContent = globalThis.StateDelta?.knownReasonText?.(code) ?? '這次操作沒有完成，請稍後再試'; } });
     odinStrike.state(odinStrikePower);
   }).catch(error => { odinStrikeLoad = null; console.warn('Odin strike unavailable', error); });
 }
-// 視野事件進舞台前先過斷界：演出時怪的死亡先扣著，等牠自己的第 10 段；沒有斷界＝原樣交給舞台。
+// G8L-211 金色波利（odin-gold-link.mjs）：Native 的欄位 f.gold {id, until}；{}＝現在沒有、null＝總開關關著：不載、不建任何東西。不是 null、眼睛也要開時就先載好，牠來了才不會卡一下。
+let odinGold = null, odinGoldLoad = null, odinGoldField = null;
+function odinGoldState(fields) {
+  if (fields === null) { odinGold?.closed(); return; }
+  if (fields && Object.hasOwn(fields, 'wallet')) odinGold?.wallet(fields.wallet);
+  if (!(fields && Object.hasOwn(fields, 'gold'))) return;
+  odinGoldField = fields.gold;
+  if (odinGold) odinGold.state(odinGoldField); else loadOdinGold();
+}
+function loadOdinGold() {
+  if (odinGoldField === null || !odinSightWanted || odinGoldLoad !== null) return;
+  odinGoldLoad = Promise.all([import('./odin-gold-link.mjs'), loadOdinRblStage()]).then(([{ createGoldLink }, stage]) => {
+    if (!stage) { odinGoldLoad = null; return; }
+    odinGold = createGoldLink({ win: $('#log')?.closest('.combat-window'), stage, commands: globalThis.StateDelta?.commands, audioContext: pageAudioContext,
+      charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId), wallet: () => lastState?.derived?.wallet ?? null,
+      repaint: () => { if (lastState?.character) setCharacterHeader(lastState.character, lastState.derived); }, striking: () => odinStrike?.busy() === true,
+      busy: () => afkStatusLabel(stateDeltaClient?.behavior(lastState?.character?.charId)) === '補給中', exploring: () => odinExploreField?.allowed === true,
+      quality: () => (gfxSetting(audioPrefs.gfxEnhance) === 'std' ? 'std' : 'eco'),
+      reason: code => globalThis.StateDelta?.knownReasonText?.(code), notify: text => { $('#automationNotice').textContent = text; } });
+    odinGold.entered(lastState?.character?.map); odinGold.state(odinGoldField);
+  }).catch(error => { odinGoldLoad = null; console.warn('Odin golden Poring unavailable', error); });
+}
+// 視野事件進舞台前先過斷界：演出時怪的死亡先扣著，等牠自己的第 10 段；沒有斷界＝原樣交給舞台。新的 base（event 是 undefined）也告訴金色波利：換了圖牠就不在了。
 const odinStrikeFeed = feed => feed && {
-  feed: (event, frame) => (odinStrike ? odinStrike.feed(feed, event, frame) : feed.feed(event, frame)),
-  close: () => { odinStrike?.closed(); feed.close(); },
+  feed: (event, frame) => { if (event === undefined) odinGold?.entered(frame?.map); return odinStrike ? odinStrike.feed(feed, event, frame) : feed.feed(event, frame); },
+  close: () => { odinStrike?.closed(); odinGold?.closed(); feed.close(); },
 };
 function odinSightIntent(on) {
   odinSightWanted = on;
   if (on) odinEyeSeen = true;
-  if (on) { loadOdinExplore(); loadOdinMinimap(); loadOdinStrike(); }
+  if (on) { loadOdinExplore(); loadOdinMinimap(); loadOdinStrike(); loadOdinGold(); }
   // odin-smooth B: the map's files are asked for as the button is pressed, not when Native's base arrives (in the cache already: nothing is sent).
   if (on && lastState?.character?.map) globalThis.roOpeningPreload?.map(lastState.character.map, true);
   if (odinSightLink) { odinSightLink.setWanted(on); return; }
@@ -1519,9 +1541,9 @@ globalThis.roOdinSight = Object.freeze({
   isOpen: () => odinSightLink?.isOpen() === true,
   tick: t => odinSightLink?.tick(t),
   accepting: () => odinSightLink?.accepting() === true,
-  state: fields => { odinSightLink?.state(fields); odinExploreState(fields); odinRoomState(fields); odinStrikeState(fields); },
+  state: fields => { odinSightLink?.state(fields); odinExploreState(fields); odinRoomState(fields); odinStrikeState(fields); odinGoldState(fields); },
   frame: (frame, at, raw) => odinSightLink?.frame(frame, at, raw),
-  streamClosed: () => { odinSightLink?.streamClosed(); odinExploreState(null); odinRoomState(null); odinStrikeState(null); },
+  streamClosed: () => { odinSightLink?.streamClosed(); odinExploreState(null); odinRoomState(null); odinStrikeState(null); odinGoldState(null); },
   exploreAllowed: () => odinExploreField?.allowed === true, // chat-room.mjs: a room opens where Native allows exploring (standby, eye open)
   // push-sweep V4: the heartbeat's switch; a change closes an open eye and flips the button (odin-eye.js maintenanceChanged).
   maintenanceFlag: on => { if (on === odinEyeMaintFlag) return; odinEyeMaintFlag = on; odinDamageView?.maintenanceChanged?.(); },
@@ -2109,7 +2131,7 @@ function setCharacterHeader(c, derived) {
   $('#jobBar').style.width = derived?.jobLevelMaxed === true ? '100%' : pct(jobExp ?? 0, jobExpMax ?? 0);
   $('#zeny').textContent = zeny === null ? '—' : zeny.toLocaleString();
   $('#location').textContent = `${mapDisplayName(map) ?? '—'} (${x ?? '—'}, ${y ?? '—'})`;
-  globalThis.TopBar?.render({ name: c.name, baseLevel, jobLevel, hp, maxHp, sp, maxSp, zeny, baseExp, baseExpMax, jobExp, jobExpMax, gachaTokens: derived?.gachaTokens, baseMaxed: derived?.baseLevelMaxed === true, jobMaxed: derived?.jobLevelMaxed === true });
+  globalThis.TopBar?.render({ name: c.name, baseLevel, jobLevel, hp, maxHp, sp, maxSp, zeny, baseExp, baseExpMax, jobExp, jobExpMax, gachaTokens: odinGold?.purse() ?? derived?.wallet, tokensExact: odinGold?.purse() !== undefined, baseMaxed: derived?.baseLevelMaxed === true, jobMaxed: derived?.jobLevelMaxed === true });
 }
 function expProgressText(current, required, maxed = false) {
   if (!finiteNumber(current)) return '—';

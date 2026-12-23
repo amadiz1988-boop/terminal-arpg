@@ -225,6 +225,11 @@ html.odin-fs .odin-explore { --bottom-reserve: env(safe-area-inset-bottom); }
 #game .combat-window > .odin-drone-pad > button { position: relative; width: 44px; height: 44px; padding: 0; border: 0; background: transparent !important; color: var(--glass-icon-ink); cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
 #game .combat-window > .odin-drone-pad > button > i { display: grid; place-items: center; margin: 6px; font: 600 13px/1 var(--glass-font, system-ui); font-style: normal; background-color: var(--glass-icon-fill); }
 #game .combat-window > .odin-drone-pad > button:active > i { filter: brightness(1.35); }
+/* 金色波利 (odin-gold-show.mjs): its picture over everything, and the small token bar that slides in at the top while the page's own is out of sight (full screen) */
+.odin-gold-show { position: fixed; z-index: 42; top: 0; left: 0; pointer-events: none; }
+#game .combat-window > .odin-gold-bar { --safe-top: env(safe-area-inset-top); position: absolute; z-index: 5; display: flex; align-items: center; gap: 6px; box-sizing: border-box; min-width: 84px; height: 30px; padding: 0 14px 0 8px; border-radius: 15px; color: #ffeeb0; font: 700 15px/1 var(--glass-font, system-ui); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+.odin-gold-bar > i { width: 20px; height: 20px; background: url('/api/gacha/assets/gods/item-icons/gacha-currency.png') center / contain no-repeat; }
+.odin-gold-bar > b { margin-left: auto; font: inherit; }
 /* 啟用＝工具列那個金色（沉浸模式鈕開著：.odin-fs-immersive[aria-pressed="true"]）；體感開著＝金。回正（.odin-drone-level）只在體感開著時出現，與其他鈕同尺寸同底色。 */
 #game .combat-window > .odin-drone-pad > .odin-drone-gyro[aria-pressed="true"] > i { background-color: rgb(196 150 60 / 78%); }
 #game .combat-window > .odin-drone-pad > .odin-drone-level[hidden] { display: none; }
