@@ -95,7 +95,7 @@ export function worldModels({ vs, fs }) {
 // 會搖的樹葉（odin-gfx-world.mjs leafy，不透明度加 2 當記號）整體 ×0.85：這裡算不到葉子互相遮住的暗，不打折會比旁邊不動的樹亮三成（普隆德拉大道、斐揚實測）
 const ANIM_VS = [SHADOW, 'out vec3 vG211L; out float vG211Fog; uniform float uG211World, uG211Floor; uniform sampler2D uG211Bake; uniform vec4 uG211Rect, uG211SunD; uniform vec3 uG211MSun, uG211MSky;',
   'vec3 g211Still(vec3 p, vec3 n) { vec3 i = textureLod(uG211Bake, (p.xz + n.xz * 1.8 - uG211Rect.xy) / uG211Rect.zw, 0.0).rgb; float nl = max(0.0, (dot(n, uG211SunD.xyz) + uG211SunD.w) / (1.0 + uG211SunD.w));',
-  '  if (nl > 0.0) { float v = 0.0; for (int k = 0; k < 4; k++) v += g211ShadowOne(p + n * 0.35 + vec3(k < 2 ? 0.3 : -0.3, 0.0, (k & 1) == 0 ? 0.3 : -0.3), 0.7); nl *= v * 0.25; }',
+  '  if (nl > 0.0) { if (aAlpha > 1.5) nl *= g211ShadowOne(p + n * 0.35, 0.7); else { float v = 0.0; for (int k = 0; k < 4; k++) v += g211ShadowOne(p + n * 0.35 + vec3(k < 2 ? 0.3 : -0.3, 0.0, (k & 1) == 0 ? 0.3 : -0.3), 0.7); nl *= v * 0.25; } }', // 樹葉只查一點：普隆德拉大道有 4 萬多個葉子頂點，葉子碎、看不出差別
   '  return (uG211MSun * nl + uG211MSky * (0.66 - 0.2 * n.y) + i * i * 4.0 * (0.5 + 0.15 * n.y) * exp(-max(0.0, uG211Floor - p.y - 3.0) / 5.0)) * (aAlpha > 1.5 ? 0.85 : 1.0); }',
 ].join(NL);
 export function worldAnimated({ vs, fs }) {

@@ -78,6 +78,10 @@ void test('清單那一欄：版本、四個檔都要對', () => {
   assert.equal(worldOf({ world: W }), W); assert.equal(worldOf(undefined), null); assert.equal(worldOf({}), null); assert.equal(worldOf({ world: { ...W, v: 3 } }), null);
   for (const k of ['sun', 'ind', 'atlas', 'verts']) assert.equal(worldOf({ world: { ...W, [k]: { file: 'x' } } }), null, k);
 });
+void test('洞穴、室內沒有太陽：不配置影子圖和近地光圖（省 13 MB），也不會去畫', async () => {
+  const size = async w => { const r = rig(), m = r.make(files()); await m.load(w, 7); m.compose(NOW); m.shade({ dir: [0, -1, 0], power: w.indoor ? 0 : 1, up: 1 }, view, proj, 0, () => {}); m.resolve(NOW, [0, 0, 400, 400]); return [r.calls.filter(c => c[0] === 'texStorage3D').map(c => c[4]).at(-1), r.calls.filter(c => c[0] === 'texStorage2D').some(c => c[3] === 'RGBA8' && c[4] === WORLD.near), m.stats.drawn + m.stats.resolved]; };
+  assert.deepEqual(await size(W), [WORLD.shadow.size, true, 3]); assert.deepEqual(await size({ ...W, indoor: true }), [1, false, 0]);
+});
 void test('傳送時先抓：載入用同一份回應，不抓第二次；先抓失敗的那個檔才再抓；別張圖先抓的不動', async () => {
   const r = rig(), asked = [], bad = new Set(['v']), all = files(), w = createWorld({ gl: r.gl, WebGL: { createShaderProgram: () => ({ uniform: {}, attribute: { aPosition: 0 } }) }, glState: r.state, floorMesh: () => r.floor, fetchBlob: async url => { const n = url.split('/').pop().split('?')[0]; asked.push(n); if (bad.delete(n)) throw new Error('斷線'); return { blob: async () => all[n] }; } });
   bad.clear(); bad.add(W.verts.file); w.ahead(W); w.ahead(W); assert.equal(asked.length, 4, '同一張只抓一次'); await w.load(W, 7); assert.ok(w.pack); assert.deepEqual(asked.slice(4), [W.verts.file]); await w.load(W, 7); assert.equal(asked.length, 9, '用過就放掉，下次照常抓');
