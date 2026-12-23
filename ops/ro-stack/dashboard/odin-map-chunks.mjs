@@ -144,12 +144,20 @@ export function groundOpaque(gl, draw, Models, args) {
   const first = Models?.g8lSolids?.(...args) === true; if (first) gl.depthFunc(gl.LESS);
   gl.disable(gl.BLEND); const r = draw(); gl.enable(gl.BLEND); if (first) gl.depthFunc(gl.LEQUAL); return r;
 }
+// 這一套（沒洞的房子先畫、不會丟點的程式）的開關：原理和電腦都說省，手機還沒量過（省力玻璃那次手機反而慢，12/24）。網址 ?map=old 關、?map=new 開，記在這支裝置上，之後不用再加（同 odin-glass.mjs leanChoice）。
+// 執行中也能改 MAP.fast（量快慢時輪流比）。關著＝只剩沉浸時地面不混色，俯視照原廠
+export function mapChoice(search = globalThis.location?.search ?? '', store = null) {
+  let q = null; try { q = new URLSearchParams(search).get('map'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
+  try { if (q === 'old' || q === 'new') store.setItem('g8l-map', q); else q = store.getItem('g8l-map'); } catch { /* 存不了：只照網址 */ }
+  return q !== 'old';
+}
+export const MAP = { fast: mapChoice() };
 // 一格的地面（odin-gfx.mjs 每格叫）。opaque：沉浸，或俯視但鏡頭裡的地面全都不透明（Ground.g8lClear；主要地圖九成以上的地方都是，只有地圖最外圈不是）→ 照上面那套；其他照原廠混色。
 // 沒用到的那一套先在畫面外畫一次：手機的繪圖管線連「混不混色」、哪一份程式一起編，留到第一次抬頭、第一次走到地圖邊才編會頓一下（同 odin-sky.mjs warm）。視埠放在畫面外，一個點都不會動到。
 // 沉浸那套要等模型貼圖都到了、鏡頭裡有模型（Models.g8lCold），每張圖一次；混色那套只有地面，程式整個遊戲只編一次，暖一次就好（mixed）
 let mixed = false; const aside = (gl, paint) => { const view = gl.getParameter(gl.VIEWPORT); gl.viewport(-2, -2, 1, 1); paint(); gl.viewport(...view); };
 export function groundPass(gl, opaque, draw, { Ground, Models }, args) {
-  const r = opaque ? groundOpaque(gl, draw, Models, args) : draw();
+  const r = opaque ? groundOpaque(gl, draw, MAP.fast ? Models : null, args) : draw(); if (!MAP.fast) return r;
   if (opaque && !mixed) aside(gl, () => { Ground.g8lUse?.(false); draw(); });
   else if (!opaque && Models?.g8lCold?.(...args)) aside(gl, () => { Models.g8lSolids(...args, true); Ground.g8lUse?.(true); gl.disable(gl.BLEND); draw(); gl.enable(gl.BLEND); Ground.g8lUse?.(false); });
   mixed = true; return r;

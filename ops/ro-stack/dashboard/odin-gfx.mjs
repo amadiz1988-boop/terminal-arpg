@@ -5,7 +5,7 @@
 // 降級照 odin-dof.mjs（DESIGN-CINEMA §6.2）：連續兩個 5 秒窗都超過 10% 的幀 >45 ms 就降一級（R1b）、不回升：1 全開 → 2 不開 C → 3 原廠影子＋不開 C＝省電（A、D、天氣留著）。 效能模式（GraphicsSettings.performanceMode，低階機）直接從第 3 級開始。閒置（4 秒內沒有新特效）C 的後製模組不啟用：場景照原廠直接畫到畫面上。
 import { gfxMode } from './odin-dof.mjs';
 import { installWeather, skyLookOf, weatherTier } from './odin-gfx-weather.mjs'; // 天氣補齊（g211-gfx-weather）：雪、櫻花、落葉、霧團、煙火、天空
-import { groundPass, opaqueOnly, seesBall } from './odin-map-chunks.mjs';
+import { MAP, groundPass, opaqueOnly, seesBall } from './odin-map-chunks.mjs';
 import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
 import { airFog, airOn, deep, setSkyAir, setSkyLook } from './odin-sky.mjs';
 import { BAKE_LIGHT, BAKE_MANIFEST, BLUR_FS, CLASS, EMIT_FS, MAX_LIGHTS, PARTICLE, PARTICLE_FS, PARTICLE_VS, QUAD_VS, SHADOW_FS, SHADOW_VS, SPILL_FS, bakeImageUrl, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, voidCells } from './odin-gfx-glsl.mjs';
@@ -518,13 +518,13 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     Entity.prototype.hideShadow = state.newShadow ? !(feet > 0) : shadowWas; // 原廠開關（Entity.js:654 預設 false）
     const prev = glState.program, grade = state.grade ? GFX.grade : 0;
     if (programs.ground) {
-      const p = Ground.g8lUse?.(opaque && !deep) ?? programs.ground, fresh = due(p), fall = rain.amount(); gl.useProgram(p); lightUniforms(p, fresh); pointUniforms(p);
+      const p = Ground.g8lUse?.(MAP.fast && opaque && !deep) ?? programs.ground, fresh = due(p), fall = rain.amount(); gl.useProgram(p); lightUniforms(p, fresh); pointUniforms(p);
       if (fresh) { put(p, 'uG211Grade', gl.uniform1f, grade); put(p, 'uG211Wet', gl.uniform1f, sky ? env.weather.wet : 0); put(p, 'uG211Gray', gl.uniform1f, slow.gray); gl.uniform4fv(uni(p, 'uG211Blank'), voids); } // R10：雨夜地面一樣濕（不再夜裡打折）
       put(p, 'uG211Air', gl.uniform1f, airOn ? 1 : 0); put(p, 'uG211Deep', gl.uniform1f, deep);
       put(p, 'uG211Pud', gl.uniform4f, slow.puddle, fall, fall > 0.01 ? (t / 1000) % 3600 : 0, 0); // 秒只給雨滴的圈用（odin-gfx-glsl g211PudShade：雨量 0.01 以下不畫圈）
       const m = modelView, eye = i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]); put(p, 'uG211Eye', gl.uniform3f, eye(0), eye(1), eye(2)); // 雨 R4 水窪 Fresnel：modelView 反推眼睛位置
     }
-    for (const p of [programs.models, opaque && programs.models?.g8lPlain]) if (p) { // 沒洞的房子先畫時用不會丟點的那一份，參數兩份都要給
+    for (const p of [programs.models, MAP.fast && opaque && programs.models?.g8lPlain]) if (p) { // 沒洞的房子先畫時用不會丟點的那一份，參數兩份都要給
       const dir = sky ? env.weather.windDir : [1, 0]; gl.useProgram(p); pointUniforms(p);
       put(p, 'uG211Cloud', gl.uniform4f, state.cloud ? cloudAmount : 0, GFX.cloudScale, cloudOffset[0], cloudOffset[1]);
       if (due(p)) {
@@ -582,7 +582,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   const render = Ground.render;
   let viewNow = null, projNow = null;
   Ground.render = function (g, modelView, projection, normalMat, fog, mapLight) {
-    const L = mapLight.direction, opaque = airOn || Ground.g8lClear?.(g, modelView, projection) === true; // opaque：地面不用混色（odin-map-chunks.mjs groundPass）； MapRenderer.js:489-503（指向太陽，上方是 -y）
+    const L = mapLight.direction, opaque = airOn || (MAP.fast && Ground.g8lClear?.(g, modelView, projection) === true); // opaque：地面不用混色（odin-map-chunks.mjs groundPass）； MapRenderer.js:489-503（指向太陽，上方是 -y）
     step(modelView, projection, L, fog, opaque); viewNow = modelView; projNow = projection;
     if (programs.ground) bindLight();
     const draw = () => render.apply(this, arguments), r = programs.ground ? groundPass(g, opaque, draw, { Ground, Models }, arguments) : draw(); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
@@ -671,7 +671,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     diagnostics: () => ({ on: state.bake, level, air: airOn, deep, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame,
       env: env ? { ms: clockMs(), server: serverNow() !== null, climate: env.climate, elev: +env.sun.elev.toFixed(1), az: +env.sun.az.toFixed(1), night: +env.tod.night.toFixed(2), weather: env.weather.kind, wet: +env.weather.wet.toFixed(2), fog: +env.weather.fog.toFixed(2), wind: +windNow.toFixed(2) } : null,
       bakeError, heroRect: hero()?.boundingRect ? { ...hero().boundingRect } : null, lights: lightsNow.length, lightsSeen: lightsSeen.length, lightList: lightsNow.map(l => l.map(v => Math.round(v * 100) / 100)), sceneLights: scene?.lights?.length ?? 0, vtx: vtx ? { ms: vtx.ms, verts: vtx.verts, windows: vtx.windows } : null, particles: [...particleList(), ...rainList(), ...weatherList()].map(([k, n]) => [k, Math.round(n)]), rain: rain.diagnostics(), thunder: thunder.diagnostics(), smoke: smoke.diagnostics(), puddle: env ? +(env.weather.puddle ?? 0).toFixed(3) : 0, weather: { ...weather.diagnostics(), show: show ? { start: show.show.start, end: show.show.end, bursts: show.bursts.length } : null } }),
-    forceLevel(n) { level = n; }, // 診斷／驗收用；從第 4 級拉回來時下一幀補載烘焙圖（step）
+    map: MAP, forceLevel(n) { level = n; }, // map.fast：地圖的新畫法開不開（量快慢用）； 診斷／驗收用；從第 4 級拉回來時下一幀補載烘焙圖（step）
     forceThunder() { thunder.force(); }, // 驗收影片用：下一幀就打雷（之後照原廠 6～25 秒）
     forceWind(v) { forcedWind = Number.isFinite(v) ? v : null; }, // 驗收影片用：固定底風（0 無風～1 強風，陣風照算）
     forceTime(ms) { forcedTime = Number.isFinite(ms) ? ms : null; envAt = -Infinity; }, // 截圖／驗收用：固定某個時刻（null 回到伺服器時刻）
