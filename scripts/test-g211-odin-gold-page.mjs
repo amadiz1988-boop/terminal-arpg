@@ -52,6 +52,7 @@ async function open({ gold, strike, wallet = 12, leak = false, width = 390, heig
     base(map = MAP, at = [200, 200]) { ss = 0; s.sight({ k: 'base', ss: 0, why: 'MAP', map, self: { id: SELF, kd: 'pc', cls: 0, x: at[0], y: at[1], dir: 4, st: 0, spd: 150, opt: 0, lv: 50, look: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0], src: 'sight' } }); },
     send: (...ev) => s.ev(++ss, ...ev.map(e => ({ at: Date.now(), ...e }))),
     herd(n) { const ids = Array.from({ length: n }, (_, i) => 5000 + i); t.send(...ids.map((i, k) => ({ e: 'in', id: i, kd: 'mob', cls: 1002, x: 197 + k % 7, y: 196 + Math.floor(k / 7), dir: 0, st: 0, spd: 400, opt: 0, lv: 1, src: 'sight' }))); return ids; },
+    mobs: () => s.evaluate(() => { let n = 0; window.__rbl.EntityManager.forEach(q => { if (q.objecttype === window.__rbl.Entity.TYPE_MOB) n++; }); return n; }),
     // Native 付代幣（odin_gold_saved：存好才回）：先推餘額與「沒有了」，再回結果
     pay(data, tokens) { const before = bag; bag += tokens; s.delta({ wallet: bag, gold: {} }); say(data, 'CONFIRMED', { receipt: { gold: { id: data.id, tokens, before, wallet: bag } } }); }, reject: (data, reasonCode) => say(data, 'REJECTED', { reasonCode }), say,
     async full({ screen = true } = {}) { // 眼睛全開 → 全螢幕。鏡頭玻璃關掉：雨天時起點在水上是擦玻璃、不是轉鏡頭，測試不看天氣
@@ -63,8 +64,10 @@ async function open({ gold, strike, wallet = 12, leak = false, width = 390, heig
     // 手指：在頁面裡同一瞬間讀位置、送事件（牠一直在動）。拳＝點一下；刀＝劃 60 px。dx：離牠多遠落下
     punch: (dx = 0, dy = 0, pid = 11) => s.evaluate(([dx, dy, pid]) => { const b = odinGold.diagnostics().body; if (!b) return false; const x = b.x + dx, y = b.y + dy, el = document.elementFromPoint(x, y); for (const type of ['pointerdown', 'pointerup']) el.dispatchEvent(Object.assign(new PointerEvent(type, { pointerId: pid, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true, button: 0 }), { odinTest: true })); return true; }, [dx, dy, pid]), // eslint-disable-line no-undef
     slash: (a = 0.3) => s.evaluate(a => { const b = odinGold.diagnostics().body; if (!b) return false; const c = Math.cos(a), d = Math.sin(a), el = document.elementFromPoint(b.x, b.y), go = (type, k) => el.dispatchEvent(Object.assign(new PointerEvent(type, { pointerId: 12, pointerType: 'touch', clientX: b.x + c * k, clientY: b.y + d * k, bubbles: true, cancelable: true, button: 0 }), { odinTest: true })); go('pointerdown', -20); for (const k of [0, 20, 40]) go('pointermove', k); go('pointerup', 40); return true; }, a), // eslint-disable-line no-undef
-    // 這一格的數字變過哪些（一枚一枚加，用看的會漏）
-    watch: css => s.evaluate(css => { const el = document.querySelector(css), all = window.__seen = [el.textContent]; new MutationObserver(() => { if (el.textContent !== all.at(-1)) all.push(el.textContent); }).observe(el, { childList: true, characterData: true, subtree: true }); }, css), seen: () => s.evaluate(() => window.__seen),
+    // 這一格的數字變過哪些、最後一次什麼時候變、什麼時候整個拿掉（從外面一直問會漏：代幣列演完 1.5 秒就收）
+    watch: css => s.evaluate(css => { const el = document.querySelector(css), all = window.__seen = [el.textContent], when = window.__when = { last: 0, gone: 0 }; new MutationObserver(() => { if (el.textContent !== all.at(-1)) { all.push(el.textContent); when.last = performance.now(); } }).observe(el, { childList: true, characterData: true, subtree: true }); new MutationObserver((_, o) => { if (!el.isConnected) { when.gone = performance.now(); o.disconnect(); } }).observe(el.closest('.combat-window') ?? document.body, { childList: true }); }, css), seen: () => s.evaluate(() => window.__seen), when: () => s.evaluate(() => window.__when),
+    // 從現在起每一格數一次同時有幾枚，留最多的
+    peak: () => s.evaluate(() => { const most = window.__most = { tokens: 0, coins: 0, panes: 0 }; (function tick() { const c = globalThis.__goldCount(); for (const k in most) most[k] = Math.max(most[k], c[k]); if (window.__most === most) requestAnimationFrame(tick); })(); }), most: () => s.evaluate(() => { const most = window.__most; window.__most = null; return most; }),
     count: () => s.evaluate(() => globalThis.__goldCount?.() ?? null), top: () => s.evaluate(() => document.getElementById('topBarTokenCount').textContent), bar: () => s.evaluate(() => { const el = document.querySelector('.odin-gold-bar'); if (!el) return null; const r = el.getBoundingClientRect(); return { text: el.textContent, moving: el.getAnimations().length > 0, x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }; }),
     camera: () => s.evaluate(() => [...window.__rbl.Camera.angleFinal ?? window.__rbl.Camera.angle]),
     async bye() { clearInterval(beat); await s.close(); } });
@@ -91,21 +94,21 @@ test('總開關關著（gold 是 null）：不下載任何檔、不建任何東�
 test('整隻走一次（全螢幕）：第一下只送「哪一隻」一次；每一下都算、不吃手；代幣一枚不少飛進臨時代幣列，演完等於伺服器的餘額，1.5 秒後收起（R4-1～5、R4-7）', { timeout: 180000 }, async () => {
   const s = await open({ gold: {}, wallet: 128, unhurried: true });
   try {
-    await s.full(); s.herd(24); await s.until('備好', async () => (await s.diag())?.ready); const { id } = await s.come();
+    await s.full(); s.herd(24); await s.until('怪群站好', async () => (await s.mobs()) === 24); await s.until('備好', async () => (await s.diag())?.ready); const { id } = await s.come();
     // 牠不是怪：不是 TYPE_MOB（斷界名單、血條、傷害數字、貼玻璃都只看 TYPE_MOB）、滑鼠選不到、伺服器那 24 隻一隻不多
-    assert.deepEqual(await s.evaluate(() => { const E = window.__rbl.EntityManager, T = window.__rbl.Entity, e = E.get('g8l-gold-poring'); let mobs = 0; E.forEach(q => { if (q.objecttype === T.TYPE_MOB) mobs++; }); return [e.objecttype === T.TYPE_PET, Number.isNaN(e.boundingRect.x1), e.life.display, mobs]; }), [true, true, false, 24]);
+    assert.deepEqual(await s.evaluate(() => { const E = window.__rbl.EntityManager, T = window.__rbl.Entity, e = E.get('g8l-gold-poring'); return [e.objecttype === T.TYPE_PET, Number.isNaN(e.boundingRect.x1), e.life.display]; }), [true, true, false]); assert.equal(await s.mobs(), 24);
     assert.equal(await s.bar(), null, '還沒打：上面沒有多的東西'); assert.deepEqual(s.sent, []);
     // 同一瞬間三下（兩根大拇指加一刀）＝1＋1＋2 下
     const view = await s.camera(); await s.punch(4, 0, 11); await s.punch(-6, 3, 21); await s.slash(); await s.until('送出指令', () => s.sent.length > 0); assert.equal((await s.diag()).count, 4);
     const { commandId, ...rest } = s.sent[0]; assert.match(commandId, /^[0-9a-f-]{36}$/); assert.deepEqual(rest, { action: 'odin_gold', id, expectedRevision: 0 }, '頁面只說哪一隻，幾枚是伺服器的事');
     assert.equal((await s.bar()).text, '128', '先寫打之前的數字'); await s.until('代幣列站定', async () => !(await s.bar()).moving); const bar = await s.bar(); const hud = await s.evaluate(() => ['.odin-minimap', '.odin-fs-bar'].map(q => { const r = document.querySelector(`.combat-window ${q}`).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })); for (const [x0, y0, x1, y1] of hud) assert.ok(bar.x1 <= x0 || bar.x0 >= x1 || bar.y1 <= y0 || bar.y0 >= y1, `代幣列蓋到小地圖或按鈕：${JSON.stringify([bar, hud])}`);
     assert.equal((await s.count()).tokens, 0, '還不知道幾枚：只有火花，沒有像代幣的東西'); assert.equal((await s.count()).coins, 0);
-    await s.watch('.odin-gold-bar b'); s.pay(s.sent[0], 100); await wait(150); assert.equal((await s.bar()).text, '128', '伺服器的新餘額到了也不先跳'); await s.punch(); await s.until('代幣飛出去', async () => (await s.count()).tokens > 0); assert.equal((await s.count()).coins, 0, '散開的金幣只在最後一下');
-    let most = { tokens: 0, coins: 0, panes: 0 }, watch = true; const peak = (async () => { while (watch) { const c = await s.count(); for (const k in most) most[k] = Math.max(most[k], c[k]); await wait(15); } })();
-    for (let i = 0; i < 7; i++) { await s.punch(i % 2 ? 9 : -9, -4); await wait(110); } await s.until('爆了', async () => (await s.diag()).phase === null); assert.deepEqual(await s.camera(), view, '點牠、劃牠都沒有轉到鏡頭');
-    await s.until('全部飛到', async () => (await s.bar())?.text === '228'); watch = false; await peak; const seen = (await s.seen()).map(Number); assert.ok(seen.every((n, i) => !i || n > seen[i - 1]) && seen.length > 7 && seen[0] === 128, `一枚一枚往上加：${seen}`);
+    await s.watch('.odin-gold-bar b'); s.pay(s.sent[0], 100); await wait(150); assert.equal((await s.bar()).text, '128', '伺服器的新餘額到了也不先跳'); await s.peak(); await s.punch(); await s.until('掉了幾枚、飛到上面', async () => (await s.seen()).length > 1); { const few = await s.most(); assert.ok(few.tokens > 0 && few.coins === 0, `散開的金幣只在最後一下 ${JSON.stringify(few)}`); } await s.peak();
+    for (let i = 0; i < 7; i++) { await s.punch(i % 2 ? 9 : -9, -4); if (i < 6) assert.equal((await s.diag()).count, 6 + i, '每一下都算'); await wait(110); } await s.until('爆了', async () => (await s.diag()).phase === null); assert.deepEqual(await s.camera(), view, '點牠、劃牠都沒有轉到鏡頭');
+    await s.until('全部飛到', async () => (await s.seen()).includes('228')); const seen = (await s.seen()).map(Number); assert.ok(seen.every((n, i) => !i || n > seen[i - 1]) && seen.length > 7 && seen[0] === 128, `一枚一枚往上加：${seen}`);
+    await s.until('收起來', async () => !(await s.diag()).show && (await s.bar()) === null); const when = await s.when(), most = await s.most(); assert.ok(when.gone - when.last > 800, `演完停一下才收：${Math.round(when.gone - when.last)} 毫秒`);
     assert.ok(most.tokens > 5 && most.tokens <= 16, `同時在飛 ${most.tokens}`); assert.ok(most.coins > 5 && most.coins <= 24, `同時 ${most.coins} 枚金幣`); assert.ok(most.panes > 0 && most.panes <= 4, `玻璃上 ${most.panes} 枚`);
-    const t0 = Date.now(); await s.until('收起來', async () => !(await s.diag()).show && (await s.bar()) === null); assert.ok(Date.now() - t0 > 800, '演完停一下才收'); assert.equal(await s.top(), '228'); assert.equal(s.sent.length, 1, '整隻只有一次指令'); assert.equal((await s.diag()).counting, false); assert.equal(await s.evaluate(() => document.querySelectorAll('.odin-gold-show, .odin-gold-bar').length), 0); assert.deepEqual(s.errors, []);
+    assert.equal(await s.top(), '228'); assert.equal(s.sent.length, 1, '整隻只有一次指令'); assert.equal((await s.diag()).counting, false); assert.equal(await s.evaluate(() => document.querySelectorAll('.odin-gold-show, .odin-gold-bar').length), 0); assert.deepEqual(s.errors, []);
   } finally { await s.bye(); }
 });
 
