@@ -32,7 +32,7 @@ import Guild from './vendor/rbl/__stubs__/Engine/MapEngine/Guild.js'; // G8L-211
 import Texture from './vendor/rbl/Utils/Texture.js'; import { texturesLoading, texturesReset } from './odin-rbl-textures.mjs';
 import PACKET from './vendor/rbl/__stubs__/Network/PacketStructure.js';
 import Damage from './vendor/rbl/Renderer/Effects/Damage.js'; import SpriteRenderer from './vendor/rbl/Renderer/SpriteRenderer.js'; import { installTwDamage, loadTwDamage, uploadTwDamage, twMobIds } from './odin-tw-damage.mjs'; import { installMobHpBar } from './odin-mob-hpbar.mjs'; import { installEffectKeep, installMobSwarm } from './odin-mob-swarm.mjs'; import { installTwMobSound } from './odin-tw-mob-sound.mjs'; // G8L-211 TW damage numbers
-import EffectManager from './vendor/rbl/Renderer/EffectManager.js'; import { installEffectFree } from './odin-rbl-effect-free.mjs'; // G8L-211 mem-growth: an effect's own texture goes when it ends
+import EffectManager from './vendor/rbl/Renderer/EffectManager.js'; import { installEffectFree, keepPrograms, warmEffects } from './odin-rbl-effect-free.mjs'; // G8L-211 mem-growth: an effect's own texture goes when it ends
 import EffectConst from './vendor/rbl/DB/Effects/EffectConst.js';
 import { createRblFeed, entryLook } from './odin-rbl-feed.mjs';
 import DB from './vendor/rbl/DB/DBManager.js';
@@ -42,6 +42,7 @@ import { contextOptions, shellGl, watchContext } from './odin-rbl-context.mjs'; 
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { eyeProjection } from './odin-hunt-director.mjs';
 import { createTwChatter, createTwGate, aheadLooks, freeLook, keepLooks, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js'; import { installSpriteSmooth } from './odin-rbl-sprite-smooth.mjs'; installSpriteSmooth({ api: WebGL, Batch: SpriteBatch, Renderer: SpriteRenderer }); import { installLazyPost } from './odin-rbl-post-lazy.mjs'; const lazyPost = installLazyPost({ PostProcess, keep: () => !balance.idle }); import { installGroundFree } from './odin-rbl-ground-free.mjs'; installGroundFree({ Ground, Texture }); // G8L-211 mem-budget B：怪物／NPC 索引圖的 LINEAR 著色器（在 odin-gfx 注入之前裝）；C：後製緩衝用到才建；E：地面拼圖畫布上傳後放掉
+import OccluderFade from './vendor/rbl/Renderer/Map/OccluderFade.js'; import { installOccluderAsk } from './odin-occluder-ask.mjs'; const occluderAsk = installOccluderAsk({ OccluderFade, Camera, loading: texturesLoading }); // FPS-4 a（12/23）：主角有沒有被擋住，少問幾次
 import { installHunt } from './odin-hunt-stage.mjs'; import { countGl, live } from './odin-hunt-diary.mjs'; import { installStageGfx, installStageWeather } from './odin-gfx-stage.mjs'; import { createBalance } from './odin-balance.mjs'; import { noteLevel } from './odin-balance-feed.mjs'; import { installStageGlass } from './odin-glass-stage.mjs'; // G8L-211 畫面增強（第三段：鏡頭玻璃層）
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
 import RobeTable from './vendor/rbl/DB/Items/RobeTable.js';
@@ -337,9 +338,11 @@ function boot(aliases) {
   Thread.send('CLIENT_FILES_ALIAS', aliases ?? {});
   Renderer.gl = shellGl(getContext(Renderer.canvas, contextOptions())); countGl(Renderer.gl); // G8L-211 crash-report: live textures / buffers (odin-hunt-diary.mjs), from the context's first object
   if (!Renderer.gl) throw new Error('WebGL is not available');
+  keepPrograms(Renderer.gl); // FPS-1（12/23）：同一支著色器一頁只編一次
   const draw = Renderer._render; // oxlint-disable-line typescript/unbound-method -- 存著原本的，用 .apply(this) 呼叫
   Renderer._render = function (...args) { const tick = this.tick, from = performance.now(); try { return draw.apply(this, args); } finally { if (this.tick !== tick) { busy = performance.now() - from; work += (busy - work) * 0.05; } } }; // 沒畫的那幾次（高更新率螢幕照 60 格限速）不算
   Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn(), k => balance.amount(k))); glass = installStageGlass(Renderer.gl, () => gfxOn(), () => hunt?.heroUv() ?? heroUv, () => glassOn(), () => glassAway(), () => gfx.lamps(), k => balance.amount(k)); // before the first map: Legacy compiles the ground / model / sprite shaders once; the glass compiles and draws its programs once here (the warm, behind the logo)
+  hunt?.warm(Renderer.gl); warmEffects(Renderer.gl, lookIdle); // FPS-1（12/23）：天空與技能特效的著色器也在 logo 期間編好，第一次抬頭、第一次放技能不再當場編
   scopeOverlays();
   EntityEngine();
   SkillEngine();
@@ -740,7 +743,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
         rested: () => balance.level <= 1 }); // 現在不吃力：斷界自己降的分級可以回來了。用 ≤1：怪群在的時候手機固定讓在第 1 級，要 12 隻以上才能出招，等 0 就永遠等不到
       return strike;
     },
-    probe(install) { return install({ stage: this, balance, parts: () => ({ gfx, glass, gl: Renderer.gl, renderer: Renderer, settings: GraphicsSettings, camera: Camera }), strength: fn => { const was = glassOn; glassOn = fn; return was; }, local: event => feed?.local(event), hero: () => ({ id: Session.AID, x: Session.Entity?.position[0] ?? 0, y: Session.Entity?.position[1] ?? 0 }), counts: () => ({ prog: live.prog, tex: live.tex, bytes: live.texBytes, load: loading() }) }); }, // 手機一鍵實測（odin-fxprobe.mjs；網址帶 ?fxprobe=1，app.js 才載）
+    probe(install) { return install({ stage: this, balance, parts: () => ({ gfx, glass, gl: Renderer.gl, renderer: Renderer, settings: GraphicsSettings, camera: Camera, ask: occluderAsk }), strength: fn => { const was = glassOn; glassOn = fn; return was; }, local: event => feed?.local(event), hero: () => ({ id: Session.AID, x: Session.Entity?.position[0] ?? 0, y: Session.Entity?.position[1] ?? 0 }), counts: () => ({ prog: live.prog, tex: live.tex, bytes: live.texBytes, load: loading() }) }); }, // 手機一鍵實測（odin-fxprobe.mjs；網址帶 ?fxprobe=1，app.js 才載）
     // G8L-211 camera drag: a finger at (x, y) turns Legacy's camera as its right-button drag does (Controls/MapControl.js:200-202, Core/Mobile.js:336-351
     // fill Mouse.screen and call Camera.rotate; Camera.js:384 turns 720 deg a screen width, :322-346 a second press within 500 ms back to straight);
     // null lets go (:317-319). The eye has no click-to-walk: while held the floor ray and the hover pick are off (MapRenderer.js:338, :418), and

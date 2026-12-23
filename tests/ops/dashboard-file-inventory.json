@@ -3088,6 +3088,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-occluder-ask.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-rbl-ground-free.mjs",
     "kind": "前端需要"
   }

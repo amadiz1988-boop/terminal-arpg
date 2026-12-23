@@ -20,6 +20,7 @@ const SHARD_PATH = /^\/ro\/asset-versions\/([0-9a-f]{2})\.([0-9a-f]{16})\.json$/
 // 只有素材格式進表；程式、清單（.json）、頁面照舊自己驗證。
 export const VERSIONED_EXT = /\.(?:png|jpe?g|webp|gif|bmp|tga|wav|ogg|mp3|m4a|mp4|webm|spr|act|pal|gnd|gat|rsw|rsm|rsx|str|gr2|imf)$/i;
 // 名字帶自己內容雜湊的檔（static-content.mjs hashedClientFile 同一條規則）。
+const SHORT_V = /^[0-9a-f]{12,16}$/;
 export const HASHED_NAME = /\.[0-9a-f]{16}\.[a-z0-9.]+$/;
 const RBL = '/ro/client/rbl/';
 
@@ -111,7 +112,8 @@ export function createAssetVersions({ rblIndex, roots } = {}) {
   async function verify(pathname, v) {
     const key = assetKey(pathname);
     if (key === null) return false;
-    if ((await table()).lookup.get(shardOf(key))?.[key] !== v) return false;
+    // 前 12 碼也算（光影圖、天空、傷害數字的登記檔寫 12 碼）：以前只認 16 碼，那些圖一小時就過期重抓。
+    if (!SHORT_V.test(v) || !(await table()).lookup.get(shardOf(key))?.[key]?.startsWith(v)) return false;
     const entry = plain.get(key);
     if (!entry) return true; // the rbl tree: its own index is the truth
     const info = await stat(entry.file).catch(() => null);
