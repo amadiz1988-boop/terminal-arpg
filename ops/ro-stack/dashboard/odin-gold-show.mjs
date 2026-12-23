@@ -149,7 +149,7 @@ export function createGoldShow({ doc = globalThis.document, win, calm = () => fa
     },
     say(text, x, y) { start(); note = { lines: text.split('\n'), x, y, t: clock() }; }, // 白話提示，2.6 秒
     flying: () => tokens.reduce((s, q) => s + (q.on ? q.n : 0), 0),
-    // 立刻收：還在飛的當場落地（不響）。換圖、關眼、斷線
-    settle() { for (const q of tokens) if (q.on) { q.on = false; land(q.n, -1, true); } if (bar) { bar.remove(); bar = null; } close = Infinity; const was = running; wipe(); if (was) done(); },
+    // 立刻收：還在飛的當場落地（不響），上一隻還在淡出的代幣列也一起拿掉。換圖、關眼、斷線
+    settle() { for (const q of tokens) if (q.on) { q.on = false; land(q.n, -1, true); } for (const el of win.querySelectorAll('.odin-gold-bar')) el.remove(); bar = null; close = Infinity; const was = running; wipe(); if (was) done(); },
   };
 }

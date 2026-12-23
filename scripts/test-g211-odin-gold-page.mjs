@@ -120,10 +120,9 @@ test('點不中：離牠遠的地方照樣轉鏡頭、不送指令；沒人打 1
     await s.full(); s.herd(20); await s.until('接好', s.diag); const one = await s.come(), t0 = Date.now(), before = await s.camera(), off = [];
     const away = await s.evaluate(() => { const b = odinGold.diagnostics().body, r = document.querySelector('.combat-window #log').getBoundingClientRect(); return b.y > r.top + r.height / 2 ? [r.left + r.width / 2, r.top + r.height * 0.3] : [r.left + r.width / 2, r.top + r.height * 0.78]; }); // eslint-disable-line no-undef
     await s.page.mouse.move(...away); await s.page.mouse.down(); await s.page.mouse.move(away[0] + 60, away[1], { steps: 4 }); await s.page.mouse.up(); assert.notDeepEqual(await s.camera(), before, '別的地方拖＝轉鏡頭'); assert.equal((await s.diag()).count, 0); { let was = null; await s.until('鏡頭轉完', async () => { const now = await s.evaluate(() => [...window.__rbl.Camera.angle].map(v => v.toFixed(1)).join()), same = now === was; was = now; return same; }); await wait(600); } // 玩家自己轉鏡頭的那一下，牠要追上來
-    // 溜走之前一直取樣：在畫面裡、離邊緣有距離、摸得到遊戲畫面（沒有被按鈕蓋住）、不在主角臉上
-    let n = 0, stage = null; for (;;) {
-      const now = await s.evaluate(() => { const d = odinGold.diagnostics(), b = d.body; if (d.phase !== 'find') return null; const r = document.querySelector('.combat-window #log').getBoundingClientRect(), el = document.elementFromPoint(b.x, b.y); return { play: d.play, at: [Math.round(b.x), Math.round(b.y), +b.spot[0].toFixed(1), +b.spot[1].toFixed(1), +b.lost.toFixed(2)], a: b.alpha, edge: Math.min(b.x - r.left, r.right - b.x, b.y - r.top, r.bottom - b.y), own: el?.closest('.console')?.parentElement?.classList.contains('combat-window') === true }; }); // eslint-disable-line no-undef
-      if (!now) break; n++; stage = now; if (now.a === 1 && (now.edge < 24 || !now.own)) off.push(now); await wait(60); assert.ok(Date.now() - t0 < 60000, '一直沒走'); }
+    // 溜走之前每一格都記（在頁面裡記：機器卡住時從外面問，同一格會重複算）：在畫面裡、離邊緣有距離、摸得到遊戲畫面（沒有被按鈕蓋住）、不在主角臉上
+    const all = await s.evaluate(() => new Promise(done => { const out = [], from = performance.now(), tick = () => { const d = odinGold.diagnostics(), b = d.body; if (d.phase !== 'find' || performance.now() - from > 60000) { done(out); return; } const r = document.querySelector('.combat-window #log').getBoundingClientRect(), el = document.elementFromPoint(b.x, b.y); out.push({ play: d.play, at: [Math.round(b.x), Math.round(b.y), +b.spot[0].toFixed(1), +b.spot[1].toFixed(1), +b.lost.toFixed(2)], a: b.alpha, edge: Math.min(b.x - r.left, r.right - b.x, b.y - r.top, r.bottom - b.y), own: el?.closest('.console')?.parentElement?.classList.contains('combat-window') === true }); requestAnimationFrame(tick); }; tick(); })); // eslint-disable-line no-undef
+    const n = all.length, stage = all.at(-1); off.push(...all.filter(v => v.a === 1 && (v.edge < 24 || !v.own))); assert.ok(Date.now() - t0 < 90000, '一直沒走');
     assert.ok(n > 40 && off.length / n < 0.05, `${n} 次取樣有 ${off.length} 次點不到：${JSON.stringify(off.map(v => [v.play, ...v.at, Math.round(v.edge), v.own]))}`); assert.ok(stage.play > 11000, `只待了 ${stage.play} 毫秒`);
     await s.until('走了', async () => (await s.diag()).phase === null); s.push({ ...one }); s.delta({ hp: [80, 100] }); await wait(600); assert.deepEqual([(await s.diag()).phase, s.sent.length, await s.top(), (await s.count()).tokens], [null, 0, '5', 0]); assert.deepEqual(s.errors, []);
     const two = await s.come(); assert.ok(two.id !== one.id, '下一隻照常出來');
@@ -147,7 +146,7 @@ test('斷線重送：第一次沒送到，用同一個編號再送，只演一�
   const s = await open({ gold: {}, wallet: 7, lost: 1, unhurried: true });
   try {
     await s.full(); await s.until('接好', s.diag); await s.come(); await s.punch(); await s.until('重送', () => s.sent.length === 2, 30000); assert.deepEqual(s.sent[1], s.sent[0], '同一個編號、同一份內容'); s.pay(s.sent[1], 3); await s.until('知道幾枚', async () => (await s.diag()).cast === null); for (let i = 0; i < 11; i++) await s.punch(i % 4, 2); await s.until('演完', async () => (await s.diag()).counting === false); assert.equal(await s.top(), '10');
-    await s.come(); for (let i = 0; i < 5; i++) await s.punch(); await s.until('送出', () => s.sent.length === 3); s.pay(s.sent[2], 50); await wait(100); await s.evaluate(() => globalThis.roOdinSight.streamClosed()); assert.deepEqual([(await s.diag()).phase, (await s.diag()).counting, await s.evaluate(() => document.querySelectorAll('.odin-gold-show, .odin-gold-bar').length)], [null, false, 0]); assert.equal(await s.top(), '60'); assert.deepEqual(s.errors, []);
+    await s.come(); for (let i = 0; i < 5; i++) await s.punch(); await s.until('送出', () => s.sent.length === 3); s.pay(s.sent[2], 50); await wait(100); await s.evaluate(() => globalThis.roOdinSight.streamClosed()); assert.deepEqual([(await s.diag()).phase, (await s.diag()).counting, await s.evaluate(() => [...document.querySelectorAll('.odin-gold-show, .odin-gold-bar')].map(el => `${el.className} ${el.textContent} ${el.getAnimations().map(a => `${a.playState}@${a.currentTime}`)}`))], [null, false, []]); assert.equal(await s.top(), '60'); assert.deepEqual(s.errors, []);
   } finally { await s.bye(); }
 });
 
@@ -162,7 +161,9 @@ test('手快連打：每一個「＋n」都跳得出來，疊著也不會看成�
     }));
     assert.equal((await s.diag()).count, 10); const drops = Array.from({ length: 9 }, (_, i) => paidAfter(100, i + 2) - paidAfter(100, i + 1)), shown = new Set(film.flat().map(w => Number(w.s))); assert.deepEqual(drops.filter(n => !shown.has(n)), [], `掉了 ${drops}，跳出來的只有 ${[...shown]}`);
     for (const words of film) for (const [i, a] of words.entries()) for (const b of words.slice(i + 1)) assert.ok(Math.abs(a.y - b.y) >= 0.36 * (a.px + b.px) - 0.5 || Math.abs(a.x - b.x) > (a.w + b.w) / 2, `疊在一起：${a.s} 和 ${b.s} ${JSON.stringify([a, b])}`);
-    assert.ok(Math.max(...film.map(words => words.length)) >= 3, '真的有好幾個同時在'); assert.deepEqual(s.errors, []);
+    assert.ok(Math.max(...film.map(words => words.length)) >= 3, '真的有好幾個同時在');
+    // 打完、代幣列正在淡出的那 0.2 秒剛好斷線：立刻拿掉，不留在畫面上（12/23 機器卡住時留下一個）
+    await s.punch(); await s.punch(); const left = await s.evaluate(() => new Promise(done => { const tick = () => { const d = odinGold.diagnostics(), n = () => document.querySelectorAll('.odin-gold-show, .odin-gold-bar').length; if (!d.bar && !d.show && n() === 1) { globalThis.roOdinSight.streamClosed(); done(n()); } else requestAnimationFrame(tick); }; tick(); })); assert.equal(left, 0); assert.deepEqual(s.errors, []); // eslint-disable-line no-undef
   } finally { await s.bye(); }
 });
 
