@@ -113,7 +113,7 @@ export function createSplats({ rnd = rng(1), on = {} } = {}) {
   // 滑過的地方留下濕痕：每一列記住接觸區掃過的左右兩邊；身體離開之後慢慢乾
   function smear(s, dt, rain) {
     const b = s.soft, cap = clamp((s.until - s.age) / 1.6); for (const [n, r] of s.trail) { if (!r.on) r.wet -= dt * (0.34 + 0.9 * rain); r.wet = Math.min(r.wet, cap); r.on = false; if (r.wet <= 0) s.trail.delete(n); }
-    if (b.t < 0.35 || b.free) return; const top = Math.floor((b.y + b.reach * 1.6) / ROW); for (let n = Math.floor((b.y - b.reach * 1.6) / ROW); n <= top; n++) { const p = b.span((n + 0.5) * ROW), r = s.trail.get(n); if (!p) continue; const mid = (p[0] + p[1]) / 2, half = (p[1] - p[0]) * 0.45; if (r) { r.a = Math.min(r.a, mid - half); r.b = Math.max(r.b, mid + half); r.wet = Math.min(cap, r.wet + dt * 6); r.on = true; } else s.trail.set(n, { n, a: mid - half, b: mid + half, wet: Math.min(cap, 0.4), on: true }); }
+    if (b.t > 0.35 && !b.free) b.spans(ROW, (n, lo, hi) => { const r = s.trail.get(n), mid = (lo + hi) / 2, half = (hi - lo) * 0.45; if (r) { r.a = Math.min(r.a, mid - half); r.b = Math.max(r.b, mid + half); r.wet = Math.min(cap, r.wet + dt * 6); r.on = true; } else s.trail.set(n, { n, a: mid - half, b: mid + half, wet: Math.min(cap, 0.4), on: true }); });
   }
   function land(s, { asp, clear }) { s.t = 0; s.at = 1; if (s.mesh) smack(s); if (!s.said) { s.said = true; on.hit?.(s); } if (s.veil > 0.05) clear?.(s.x / asp, s.y, s.x / asp, s.y, s.hw * 0.9); }
   function step(dt, env) {

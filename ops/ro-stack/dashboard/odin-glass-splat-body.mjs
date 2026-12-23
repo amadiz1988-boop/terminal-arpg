@@ -92,10 +92,11 @@ export function createBody(mesh, { hw, hh, x, y, turn, flow, rnd, heavy = 0.5, f
       const ax = x1 - x0, ay = y1 - y0, L2 = ax * ax + ay * ay, now = t + soak; let touched = 0; for (const i of ids) { const k = L2 > 0 ? clamp(((X[i] - x0) * ax + (Y[i] - y0) * ay) / L2) : 0, w = smooth(R * 1.9, R * 0.5, Math.hypot(X[i] - x0 - ax * k, Y[i] - y0 - ay * k)); if (w <= 0) continue; touched = Math.max(touched, w); if (stuck[i]) { AX[i] += ax * w * 0.9; AY[i] += ay * w * 0.9; LET[i] = Math.min(LET[i], now + 0.35 + 0.6 * GRIP[i]); } else { X[i] += ax * w * 0.6; Y[i] += ay * w * 0.6; } }
       rubbed += Math.sqrt(L2) * touched; if (rubbed > 0.16) sooner(1.2); return touched > 0;
     },
-    // 接觸區在高度 h 左右到哪裡（痕寬照這個變）；沒貼著＝null
-    span(h) {
-      let a = 9, b = -9; for (let l = 0; l < m; l++) { const i = links[l * 2], j = links[l * 2 + 1]; if (C[i] < 0.5 || C[j] < 0.5 || D[i] < 0.08 || D[j] < 0.08 || (Y[i] - h) * (Y[j] - h) > 0) continue; const q = X[i] + (X[j] - X[i]) * (Y[i] === Y[j] ? 0 : (h - Y[i]) / (Y[j] - Y[i])); if (q < a) a = q; if (q > b) b = q; }
-      return b > a ? [a, b] : null;
+    // 接觸區每一列（列高 row，量那一列的中線）左右到哪裡：each(第幾列, 左, 右)；沒貼著的列不叫。每條彈簧只看一次，把它跨過的那幾列填好
+    spans(row, each) {
+      const lo = Math.floor((cy - reach * 1.6) / row), n = Math.floor((cy + reach * 1.6) / row) - lo + 1, L = new Float32Array(n).fill(9), R = new Float32Array(n).fill(-9);
+      for (let l = 0; l < m; l++) { const i = links[l * 2], j = links[l * 2 + 1]; if (C[i] < 0.5 || C[j] < 0.5 || D[i] < 0.08 || D[j] < 0.08) continue; const a = Math.min(Y[i], Y[j]), b = Math.max(Y[i], Y[j]); for (let k = Math.max(0, Math.ceil(a / row - 0.5) - lo); k < n; k++) { const h = (lo + k + 0.5) * row; if (h > b) break; const x = X[i] + (X[j] - X[i]) * (a === b ? 0 : (h - Y[i]) / (Y[j] - Y[i])); if (x < L[k]) L[k] = x; if (x > R[k]) R[k] = x; } }
+      for (let k = 0; k < n; k++) if (R[k] > L[k]) each(lo + k, L[k], R[k]);
     },
   };
 }
