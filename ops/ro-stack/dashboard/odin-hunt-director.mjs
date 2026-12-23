@@ -136,7 +136,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
   const optic = { fov: 15, dof: DEEP, damage: 1, eye: null }, rail = createRail();
 
   const pos = id => { const p = (id === 'hero' ? hero() : entity(id))?.position; return p ? [p[0], p[1], p[2]] : null; };
-  const flat = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const flat = (a, b) => { const x = a[0] - b[0], y = a[1] - b[1]; return Math.sqrt(x * x + y * y); };
   const unit = (dx, dy, fallback = [0, 1]) => { const l = Math.hypot(dx, dy); return l > 0.01 ? [dx / l, dy / l] : fallback; };
   const up = (p, h) => [p[0], p[1], p[2] + h];
   const bulk = id => body(id) ?? (id === 'hero' ? SIZE.hero : SIZE.foe), reach = (w, fov) => (w * 1.12) / (Math.tan((fov / 2) * DEG) * aspect()); // reach：左右半寬 w 整個入鏡，這顆鏡片至少要離多遠
@@ -187,12 +187,15 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
 
   const rival = () => { const h = pos('hero'), f = pos(foe); return h && f && (flat(h, f) <= 3 || (struck && flat(h, f) <= 8)) ? f : null; }; // 正在打的那隻（還在走過去的路上不算：沒出手、三格外）
   const afar = () => { const h = pos('hero'), f = rival(); return Boolean(h && f) && flat(h, f) > 3; }; // 隔著打（弓手、法師）：換目標時下一隻常在別的方向、不在畫面裡
-  // 鏡頭 14 格內、主角 14 格內的怪在畫面 v 裡的外框（all：正在打的那隻也算）。
-  const around = (v, all) => { const h = pos('hero'); return mobs().filter(m => (all || m.id !== foe) && Math.min(flat(h, m.position), flat(v.eye, m.position)) <= 14).map(m => frameBox(v, m.position, bulk(m.id), aspect())); };
+  // 這一幀的怪：位置、圖的大小、離主角多遠。同一幀裡不變，排鏡一次要看幾百個畫面，只整理一次（frame()、event() 開頭清掉）。
+  let herd = null; const around = () => (herd ??= (h => mobs().map(m => ({ id: m.id, at: m.position, size: bulk(m.id), far: flat(h, m.position) })))(pos('hero')));
   // 有沒有怪擋在前面：合起來蓋掉主角 a 成、蓋掉目標 b 成（圍上來時常是兩三隻各擋一半），或一隻怪自己就占掉畫面 c 成——怪群裡常有一隻站到鏡頭前面，塞滿整個畫面（正式站 R88）。
   function crowded(v, H, E, a, b, c, all = false) {
-    const near = around(v, all), behind = (B, k) => { let sum = 0; for (const M of near) { const part = covers(M, B); if (part > k) return true; sum += part; } return sum > k && masked(B, near) > k; }; // 一隻就夠多的直接算；各擋一部分的才取點看合起來多少
-    return near.some(M => fills(M) > c) || behind(H, a) || behind(E, b);
+    const near = [], asp = aspect(), k = Math.tan((v.fov / 2) * DEG), deep = Math.max(H?.z ?? 0, E?.z ?? 0); let onH = 0, onE = 0; project(v, v.aim, asp); const { f } = axes, e = v.eye;
+    for (const m of around()) { if ((m.id === foe && !all) || (m.far > 14 && flat(e, m.at) > 14)) continue; const z = (m.at[0] - e[0]) * f[0] + (m.at[1] - e[1]) * f[1] + (m.at[2] - e[2]) * f[2];
+      if (z <= 0.5 || (z > deep && (0.3 * m.size[0] * (m.size[1] + 0.15)) / (k * k * asp * z * z) <= c)) continue; // 站在兩個人後面、又占不到 c 成：不可能擋住（大多數的怪在這裡就略過）
+      const M = frameBox(v, m.at, m.size, asp), x = covers(M, H), y = covers(M, E); if (x > a || y > b || fills(M) > c) return true; if (x || y) { near.push(M); onH += x; onE += y; } }
+    return (onH > a && masked(H, near) > a) || (onE > b && masked(E, near) > b); // 各擋一部分的才取點看合起來多少
   }
   // 看得懂在打誰：主角整個人在畫面裡、正在打的那隻也在、誰也沒蓋住誰，旁邊的怪也沒站到前面擋住。level 2：排鏡當下要求高；1：播出中放寬，不然走一步就換鏡；0：只看主角（窄通道裡先看得到他）。空字串＝看得懂。
   function unread(v, level) {
@@ -321,7 +324,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
   // 高位鏡（N4-high）從哪個方位看得到他：先試雙人鏡的兩側，再繞主角每 45 度試一個，取第一個驗得過的；都不過（被圍得太密）取主角被擋得最少的。原廠的圖永遠正對鏡頭、從腳底往上長，升得再高也越不過前面那隻，只能繞到有縫的方位。
   function above(h, f, now) {
     let best = null, least = 9; for (const k of [0, 4, 1, 7, 2, 6, 3, 5]) { const c = Math.cos(k * 45 * DEG), s = Math.sin(k * 45 * DEG), x = f[0] - h[0], y = f[1] - h[1], t = n4(h, [h[0] + x * c - y * s, h[1] + x * s + y * c, f[2]], true), no = why(t, now, false, true); if (!no) return t;
-      const v = t.view(now), part = (no === 'hid' ? 0 : no === 'frame' ? 2 : 1) + masked(frameBox(v, h, bulk('hero'), aspect()), around(v, true)); if (part < least) { least = part; best = t; } }
+      const v = t.view(now), part = (no === 'hid' ? 0 : no === 'frame' ? 2 : 1) + masked(frameBox(v, h, bulk('hero'), aspect()), around().map(m => frameBox(v, m.at, m.size, aspect()))); if (part < least) { least = part; best = t; } }
     return best;
   }
 
@@ -412,7 +415,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
         if (need <= ms || !t.th) { path = list; ms = Math.max(ms, need); } else ms = need * 1.05;
       }
       if (!path) continue;
-      if (!out && path.filter(v => unread(v, 1)).length / path.length > (now - takeAt < 4500 ? 0.5 : 0.8)) { miss = 'read'; continue; } // 路上一半以上的時間看不懂在打誰就不滑（等久了放寬到八成）
+      let blind = 0; const lim = path.length * (now - takeAt < 4500 ? 0.5 : 0.8); if (!out && path.some(v => unread(v, 1) && ++blind > lim)) { miss = 'read'; continue; } // 路上一半以上的時間看不懂在打誰就不滑（等久了放寬到八成）
       const box = who.map(p => [path[0], path[GLIDE_N]].map(v => project(v, p, asp)));
       const bad = path.slice(1).some(v => { const high = v.eye[2] - ground(v.eye[0], v.eye[1]);
         if (high < 0.2 || (high < 6 && !out && !stand(v.eye)) || tops(Math.round(v.eye[0]), Math.round(v.eye[1])) > high) { miss = 'wall'; return true; }
@@ -641,6 +644,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     hold(tick = Date.now()) { if (on) { holdUntil = tick + HUNT.holdMs; if (dep) { dep = null; lastDepart = tick; } unhide(); take = null; } },
     // 一則視野事件（只讀 id、種類、格子）。
     event(event, tick = Date.now()) {
+      herd = null;
       const self = selfId(), blow = (event.e === 'act' && !(event.ty >= PICKUP && event.ty <= STAND)) || event.e === 'skl';
       const mine = blow && event.s === self && event.t && event.t !== self ? event.t : event.e === 'cast' && event.s === self && event.t && event.t !== self ? event.t : null;
       if (mine !== null && !firstBlow.has(mine)) { firstBlow.set(mine, tick); if (firstBlow.size > 64) firstBlow.delete(firstBlow.keys().next().value); }
@@ -680,6 +684,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     },
     // 每一幀：回傳要播的節目 { main: { eye, aim, fov }, pip: 子畫面的鏡頭或 null, cut }；null＝這一幀導演不寫（關著、沒有主角、玩家的手指）。
     frame(tick) {
+      herd = null;
       const dt = clamp(tick - lastTick, 0, 100), h = on ? pos('hero') : null;
       if (!h || tick < holdUntil) { lastTick = tick; if (on && h) { take = null; last = null; } return null; }
       for (const [id, seen] of attackers) if (tick - seen > HUNT.swarmMs) attackers.delete(id);
