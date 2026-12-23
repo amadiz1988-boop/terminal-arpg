@@ -124,6 +124,14 @@ function unblended(sky, install) {
   const gl = new Proxy({ getProgramParameter: () => true, getParameter: () => 8192, enable: k => { r.on.add(k); }, disable: k => { r.on.delete(k); }, drawArrays: () => seen.sky.push(r.on.has('BLEND')) }, { get: (o, key) => o[key] ?? (/^[A-Z_0-9]+$/.test(key) ? key : () => ({})) }), dome = sky.createSky({ load: () => new Promise(() => {}) });
   dome.start(gl); for (let i = 1; i < 3; i++) { dome.draw(gl, m, m, i); assert.ok(r.on.has('BLEND'), '天空畫完混色還回去'); } assert.deepEqual(seen.sky, [false, false], '天空不混');
 }
+// 第二步：完全沒洞的房子在地面之前畫（gen-odin-rbl-bundle 接在 Models.js 的 g8lSolids）；地面改成「更近才畫」：剛好同一個深度時還是房子贏，同原本地面先、房子後
+function solidsFirst(install) {
+  const log = []; let func = 'LEQUAL', cloudy = false, drew = true; const r = gfxRig({ install: o => { o.Ground.render = () => log.push(['地面', r.on.has('BLEND'), func]); return install({ ...o, cloudy: () => cloudy, Models: { g8lSolids: (...a) => { log.push(['房子', a.length, func]); return drew; } } }); } });
+  r.gl.depthFunc = f => { func = f; }; r.gl.enable('BLEND'); const go = air => { log.length = 0; skyModule.setAir(air); r.frame(); skyModule.setAir(false); assert.deepEqual([func, r.on.has('BLEND')], ['LEQUAL', true], '深度比較與混色還回去'); return structuredClone(log); };
+  assert.deepEqual(go(true), [['房子', 6, 'LEQUAL'], ['地面', false, 'LESS']], '沉浸：房子先、地面後，地面更近才畫'); assert.deepEqual(go(false), [['地面', true, 'LEQUAL']], '一般俯視照原本');
+  cloudy = true; assert.deepEqual(go(true), [['地面', false, 'LEQUAL']], '有雲的圖：順序不動'); cloudy = false; drew = false; assert.deepEqual(go(true).at(-1), ['地面', false, 'LEQUAL'], '房子還沒得先畫（貼圖在載）：地面照原本');
+}
+test('FPS-9 第二步：沒洞的房子先畫，地面與天空只補露出來的地方', () => solidsFirst(installGfx));
 // C8：照不到畫面的燈（夜裡主角的火把、路燈）不送進著色器；挑哪幾盞、照亮角色的還是原本那份
 function lampsSeen(install) {
   const ent = { objecttype: 0, action: 0, ACTION: { IDLE: 0, DIE: 8, SIT: 2 }, position: [10, 20, 0], direction: 4 }, r = gfxRig({ install, io: { EntityManager: { forEach(cb) { cb(ent); } }, hero: () => ent } }); let sent = null;
@@ -137,13 +145,14 @@ test('FPS-9：天空、沉浸時的地面畫的時候不混色，畫完還回去
   unblended(skyModule, installGfx); const all = source('odin-sky.mjs').match(/ color = vec4\(/g).length; assert.ok(all >= 4); assert.equal(source('odin-sky.mjs').match(/ color = vec4\([^;]*, 1\.0\);/g).length, all, '天空每一條輸出的透明度都是 1（不是 1 就不能關混色）');
 });
 for (const [id, file, from, to, why] of [
-  ['俯視也關', 'odin-gfx.mjs', 'const solid = airOn && Boolean(programs.ground);', 'const solid = Boolean(programs.ground);', /俯視照舊/], ['沉浸也混', 'odin-gfx.mjs', 'if (solid) g.disable(g.BLEND);', '', /沉浸時地面不混/], ['地面沒還', 'odin-gfx.mjs', 'if (solid) g.enable(g.BLEND);', '', /地面畫完/],
+  ['俯視也關', 'odin-gfx.mjs', 'const solid = airOn && Boolean(programs.ground), first', 'const solid = Boolean(programs.ground), first', /俯視照舊/], ['沉浸也混', 'odin-gfx.mjs', 'if (solid) g.disable(g.BLEND);', '', /沉浸時地面不混/], ['地面沒還', 'odin-gfx.mjs', 'if (solid) g.enable(g.BLEND);', '', /地面畫完/],
   ['天空照混', 'odin-sky.mjs', ' gl.disable(gl.BLEND);', '', /天空不混/], ['天空沒還', 'odin-sky.mjs', ' gl.enable(gl.BLEND);', '', /天空畫完/],
   ['照不到的燈也送', 'odin-gfx.mjs', 'lightsSeen = lightsNow.filter(l => seen(l[0], l[1], l[2], l[3]));', 'lightsSeen = lightsNow;', /不算/], ['照得到的也不送', 'odin-gfx.mjs', 'lightsSeen = lightsNow.filter(l => seen(l[0], l[1], l[2], l[3]));', 'lightsSeen = [];', /火把要算/],
+  ['房子沒先畫', 'odin-gfx.mjs', 'const solid = airOn && Boolean(programs.ground), first = solid && ', 'const solid = airOn && Boolean(programs.ground), first = false && ', /房子先、地面後/], ['有雲的圖也換順序', 'odin-gfx.mjs', '!cloudy() && ', '', /有雲的圖/], ['共面時地面贏', 'odin-gfx.mjs', 'if (first) g.depthFunc(g.LESS); ', '', /房子先、地面後/], ['深度比較沒還', 'odin-gfx.mjs', ' if (first) g.depthFunc(g.LEQUAL);', '', /還回去/],
 ]) test(`FPS-9 變異：${id}會轉紅`, async () => {
   const code = source(file); assert.equal(code.split(from).length, 2, '變異錨點');
   const mutated = await import(`data:text/javascript;base64,${Buffer.from(code.replace(from, () => to).replace(/from '\.\//g, `from '${new URL('../ops/ro-stack/dashboard/', import.meta.url).href}`)).toString('base64')}`);
-  const install = file === 'odin-gfx.mjs' ? mutated.installGfx : installGfx; assert.throws(() => { unblended(file === 'odin-sky.mjs' ? mutated : skyModule, install); lampsSeen(install); }, why);
+  const install = file === 'odin-gfx.mjs' ? mutated.installGfx : installGfx; assert.throws(() => { unblended(file === 'odin-sky.mjs' ? mutated : skyModule, install); solidsFirst(install); lampsSeen(install); }, why);
 });
 
 // 接線：沉浸舞台 set(false)（離開沉浸）要叫 cancelUpload；舞台檔引原廠模組，node 載不起來，只能讀 set(on) 的離場分支。
