@@ -21,17 +21,17 @@ async function load(source = read('odin-glass.mjs')) { // 出貨檔（或把一�
 
 // ---- node：假 GL ----
 function rig(mod) { // 霧天正午（整片有霧＝可以擦）
-  const u = {}, tex = new Set(), fb = new Set(), log = { draws: 0, bytes: null }, state = { covered: false }; let t = 1000;
+  const u = { uK: 0 }, tex = new Set(), fb = new Set(), log = { draws: 0, bytes: null }, state = { covered: false }; let t = 1000;
   const gl = new Proxy({ drawingBufferWidth: 393, drawingBufferHeight: 805, canvas: { getBoundingClientRect: () => ({ left: 0, top: 0, right: 393, bottom: 805, width: 393, height: 805 }) } }, {
     get(target, key) {
       if (key in target) return target[key];
       if (key === 'getExtension') return () => null;
       if (typeof key === 'string' && /^[A-Z0-9_]+$/.test(key)) return key;
-      if (typeof key === 'string' && key.startsWith('uniform')) return (loc, ...v) => { u[loc] = v[0]; };
+      if (typeof key === 'string' && key.startsWith('uniform')) return (loc, ...v) => { u[loc] = loc === 'uK' ? Math.max(u.uK, v[0]) : v[0]; }; // uK：整片玻璃與水珠各送一次，取大的（哪一個沒跟著淡都看得到）
       if (key === 'createTexture' || key === 'createFramebuffer') return () => { const x = {}; (key === 'createTexture' ? tex : fb).add(x); return x; };
       if (key === 'deleteTexture') return x => tex.delete(x);
       if (key === 'deleteFramebuffer') return x => fb.delete(x);
-      if (key === 'texSubImage2D') return (...a) => { log.bytes = Uint8Array.from(a.at(-1)); };
+      if (key === 'texSubImage2D') return (...a) => { if (a[4] === 96) log.bytes = Uint8Array.from(a.at(-1)); }; // 只看擦痕圖（短邊 96 格）；水滴的資料、滑過的路徑圖也走這裡
       if (key === 'drawArrays') return () => { log.draws++; };
       if (key === 'isEnabled') return () => false;
       if (key === 'getParameter') return () => null;
@@ -144,6 +144,7 @@ const NODE_MUTANTS = {
   hardCut: ['(hide ? -dt / GLASS.away.outMs : dt / GLASS.away.inMs)', '(hide ? -1 : 1)'],
   backTooFast: ['inMs: 800,', 'inMs: 200,'],
   fadeNotDrawn: ['g.uniform1f(c.uK, p.k * seen);', 'g.uniform1f(c.uK, p.k);'],
+  dropsNotFaded: ['k: Math.min(1, seen) * Math.min(1, 3 * p.k),', 'k: 1,'],
   keepsTargets: ['else if (!active) park();', 'else if (!active) { /* kept */ }'],
   dropsTheWipe: ['wipeTex = null; mask?.again(); rubs.clear(); };', 'wipeTex = mask = null; rubs.clear(); };'],
   wipeNotUploadedAgain: ['wipeTex = null; mask?.again(); rubs.clear(); };', 'wipeTex = null; rubs.clear(); };'],

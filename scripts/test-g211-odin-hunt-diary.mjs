@@ -75,6 +75,7 @@ void test('live counts (iphone-hang): texture MB from uploads (level 0, mipmaps 
   assert.equal(live.texBytes - start, 4 * 1048576, 'a lower level is not counted again');
   gl.generateMipmap(gl.TEXTURE_2D);
   assert.equal(live.texBytes - start, 4 * 1048576 * 4 / 3);
+  for (let i = 0; i < 100; i++) gl.generateMipmap(gl.TEXTURE_2D); assert.equal(live.texBytes - start, 4 * 1048576 * 4 / 3, 'the levels made again every frame (the glass: 12/23, the count ran away to 10^22 MB) are the same memory');
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, gl.LUMINANCE, 0x1401, { width: 0, height: 0 });
   assert.equal(live.texBytes - start, 0, 'given back to 0x0: counted as nothing');
   bound[TA] = b; gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.R8, 2048, 2048, 2);
