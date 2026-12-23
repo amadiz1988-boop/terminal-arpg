@@ -13,7 +13,7 @@ const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) 
 // load 神力幾成開始載圖；turnMs 腳下轉一圈多久、orbitMs 繞身轉一圈多久、calmMs 減少動態時繞一圈多久；beat 心跳時亮幾成；pull 往鏡頭拉近幾格（腳下、背後、前面）；steep 地面高低最多跟幾格（懸崖邊不垂下去）；
 // hero 主角算幾格高。主角在畫面上越大（沉浸的近鏡頭），few 佔幾成開始減團數、幾成減到剩 KEEP 第一個數（濃度約剩一半，臉前面再淡一點）；less 再近一點減到第二個數（畫素量不比正常距離多）；near 幾成開始收、幾成完全不畫，只留腳下
 export const AURA = Object.freeze({ at: Object.freeze([0.2, 0.4, 0.6, 0.8]), foot: Object.freeze([0.75, 1.25, 1.7, 2.07]), solid: Object.freeze([0.5, 0.85, 0.95, 1]), swirl: Object.freeze([0, 0, 0.5, 1]), tall: Object.freeze([0.6, 0.6, 0.62, 1]),
-  creep: 0.35, growMs: 230, load: 0.1, turnMs: 56000, orbitMs: 8500, calmMs: 20000, beat: 0.5, pull: Object.freeze([0.35, 2, 2.2]), steep: 1.2, retryMs: 30000, hero: 2.9, few: Object.freeze([0.3, 0.42]), less: Object.freeze([0.45, 0.62]), near: Object.freeze([0.75, 0.9]), cell: Object.freeze([128, 64]), brewMs: Object.freeze([48, 100]) }); // cell 一團雲的小圖幾點見方、brewMs 多久重畫一次（平常、撐不住時）
+  creep: 0.35, growMs: 230, load: 0.1, turnMs: 56000, orbitMs: 8500, calmMs: 20000, beat: 0.5, pull: Object.freeze([0.35, 2, 2.2]), steep: 1.2, retryMs: 30000, hero: 2.9, few: Object.freeze([0.3, 0.42]), less: Object.freeze([0.45, 0.62]), near: Object.freeze([0.75, 0.9]), cell: Object.freeze([128, 64]), brewMs: Object.freeze([48, 100]) }); // cell 一團雲的小圖最多幾點見方、brewMs 多久重畫一次（平常、撐不住時）
 const PUFFS = 36, KEEP = [13, 8], STARS = 24, SEG = 8, GRID = 6, GRAIN = 128, UNIT = 18, RANGE = 2.2; // 幾團雲、近鏡頭剩幾團（近、很近）、幾顆星、一團切成幾段（雲絲要彎）；小圖一排幾格、亂數小圖邊長、它綁在第幾個貼圖單元（0～17 都有人用：odin-actor-shadow.mjs UNIT）、小圖存到多亮
 const KEYS = ['foot', 'solid', 'swirl', 'tall'];
 // 神力 → 現在該長成什麼樣子，寫進 out。過一關（和那一聲鼓同時）明顯長大一截，兩關之間慢慢長
@@ -109,7 +109,8 @@ export function createAura({ gl, program, bitmap, texture, turn, level, art, gro
   const seen = () => neb !== null && show.solid > 0.004;
   // 每格場景開始前叫一次：雲團先畫進小圖（雲氣翻得慢，隔兩格重畫一次就夠；鏡頭正在拉近時紋路跟著變，才每格重畫）。沒有雲（神力不到六成、省電、貼到臉上）＝什麼都不做，用不到了就還回去
   function brew() {
-    if (!seen() || show.swirl <= 0.004) { drop(); return; } if (farOf(near) <= 0) return; const slow = rough() ? 1 : 0, cell = AURA.cell[slow], few = fewOf(near), t = now();
+    if (!seen() || show.swirl <= 0.004) { drop(); return; } if (farOf(near) <= 0) return; const slow = rough() ? 1 : 0, most = AURA.cell[slow], need = Math.min(most, near * gl.drawingBufferHeight / 2), few = fewOf(near), t = now(); let cell = pot?.cell ?? 0;
+    if (!cell || need > cell || cell > most || need < cell * 0.4) for (cell = 32; cell < need;) cell *= 2; // 一格多細看主角在畫面上幾點高（一半就夠，手機平常是 128）：電腦的小視窗用不著那麼細。少到四成才換小的，鏡頭來回推拉不會一直重建
     if (pot?.cell === cell && t - pot.at < AURA.brewMs[slow] && Math.abs(few - pot.few) < 0.004) return; if (!ready()) return; const n = cell * GRID;
     if (pot?.cell !== cell) { drop(); pot = { tex: gl.createTexture(), fb: gl.createFramebuffer(), cell }; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, pot.tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, n, n); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindFramebuffer(gl.FRAMEBUFFER, pot.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, pot.tex, 0); }
     else gl.bindFramebuffer(gl.FRAMEBUFFER, pot.fb);
