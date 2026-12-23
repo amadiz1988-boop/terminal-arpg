@@ -101,10 +101,11 @@ function firstLook({ createSky }) {
   assert.equal(drawn.length, 1, '暖機只畫一次'); const [x, y, w, h] = drawn[0]; assert.ok(x + w <= 0 && y + h <= 0, `畫在畫面外：${drawn[0]}`); assert.deepEqual([view, n.texture], [full, 0], '視埠還回去、不載照片');
   const asked = n.asked; sky.draw(gl, m, m, 1); assert.deepEqual([drawn.length, drawn[1], n.link, n.asked], [2, full, 1, asked], '真的抬頭：整片天空照畫，不編、不問');
   sky.contextRestored(); sky.warm(gl); assert.deepEqual([n.link, drawn.length], [1, 3], '換了新環境：再暖一次，不重編');
+  sky.contextRestored(); sky.draw(gl, m, m, 2); sky.warm(gl); assert.equal(drawn.length, 4, '真的畫過（洞穴走出來）就不再暖');
 }
 test('天空的著色器：logo 期間編、第一格暖機，第一次抬頭不編', () => firstLook(skyModule));
 for (const [id, from, to, why] of [
-  ['開機時就等結果', 'if (!program) compile(gl); }, // 舞台', 'if (!uniforms) build(gl); }, // 舞台', /不等結果/], ['每格都暖', 'primed = true;', '', /只畫一次/],
+  ['開機時就等結果', 'if (!program) compile(gl); }, // 舞台', 'if (!uniforms) build(gl); }, // 舞台', /不等結果/], ['每格都暖', '      primed = true;\n', '', /只畫一次/], ['畫過了還再暖一次', ' primed = true; // 真的畫了', ' // 真的畫了', /洞穴走出來/],
   ['暖機畫到畫面上', 'gl.viewport(-2, -2, 1, 1)', 'gl.viewport(0, 0, 1, 1)', /畫在畫面外/], ['視埠沒還', ' gl.viewport(...view);', '', /視埠還回去/], ['換環境重編', 'contextRestored() { uniforms = null;', 'contextRestored() { program = uniforms = null;', /不重編/],
 ]) test(`天空暖機變異：${id}會轉紅`, async () => {
   const code = readFileSync(new URL('../ops/ro-stack/dashboard/odin-sky.mjs', import.meta.url), 'utf8'); assert.equal(code.split(from).length, 2, '變異錨點');

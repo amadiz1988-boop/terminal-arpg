@@ -208,7 +208,7 @@ export function createSky({ load, small = () => false } = {}) {
     // Inside MapRenderer.onRender, where Legacy draws its sky. Legacy's state (Renderer.js:179-182: depth test LEQUAL, blending) is left as found.
     draw(gl, modelView, projection, tick, haze = DEFAULT_HAZE) {
       if (!ready(gl)) return;
-      drawnAt = tick;
+      drawnAt = tick; primed = true; // 真的畫了，不必再暖
       want(gl, photoOf(look), tick); // 只在天空會入鏡時（沉浸模式畫天空）才下載
       if (pending) upload(gl, tick);
       let mix = incoming ? Math.min(1, Math.max(0, (tick - incoming.from) / 1000 / (shown ? PHOTO.fade : PHOTO.first))) : 0;

@@ -87,6 +87,11 @@ const surprises = async () => {
 };
 const judgeSurprises = ({ seen, errors }) => { assert.deepEqual(errors, []); assert.deepEqual(seen, Object.fromEntries(Object.keys(seen).map(k => [k, []]))); assert.equal(Object.keys(seen).length, 6); };
 test('遊玩中一支著色器都不編：第一次抬頭、第一次打怪、停打 12 秒再打、第一次打雷、第一次進沉浸、換一張圖', { timeout: 600000 }, async () => { judgeSurprises(await scene({ play: surprises })); });
+for (const [name, mutate, when] of [
+  ['同一支不留著', { 'odin-rbl-stage.mjs': ['  keepPrograms(Renderer.gl);', ''] }, ['停打 12 秒再打', '換一張圖再打']],
+  ['技能特效沒有先編', { 'odin-rbl-stage.mjs': [' warmEffects(Renderer.gl, lookIdle);', ''] }, ['第一次打怪']],
+  ['天空沒有先編', { 'odin-rbl-stage.mjs': ['hunt?.warm(Renderer.gl);', ''], 'odin-cinema-stage.mjs': ['    else skyDome.warm(gl);\n', ''] }, ['第一次抬頭']],
+]) test(`改壞也抓得到（遊玩中才編）：${name}`, { timeout: 600000 }, async () => { const { seen } = await scene({ play: surprises, mutate }); for (const k of when) assert.ok(seen[k].length, `${k} 沒抓到：${JSON.stringify(seen)}`); });
 
 // [改壞什麼, 檔, 原文, 換成, 要抓到什麼]：每一種「放大」或「不還」都要被同一套判定抓到，而且是抓到那一樣
 const MUTANTS = [
