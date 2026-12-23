@@ -1,7 +1,7 @@
 /* eslint-disable no-undef -- page bodies run in the page */
 // G8L-211 FPS-8：真 Chromium WebGL2＋真 vendor 模組，切塊前後同一格逐像素比（合成小地圖 lib/map-chunks-town.mjs；規則與變異在 test-g211-map-chunks.mjs，真客戶端地圖見 g211-fps-chunks/REPORT.md）。
 // 改前＝原廠的模型、會動的模型、水面（地面用已上線的「4 點＋編號」整張畫）；改後＝打包替換過的同一組檔＋切塊表＋貼圖疊。一格照原廠順序畫完整的一張圖，8 個方向 × 俯視、平視、抬頭再加一段會動的鏡頭，
-// 一個像素都不准差；遮擋詢問兩邊答案要一樣。變異：少畫一塊、疊錯層、讀錯疊、鏡頭動了沒重挑…畫出來就不一樣，要紅。
+// 一個像素都不准差；遮擋詢問兩邊答案要一樣。?front（FPS-9 第二步）：加一片天空，改後先畫完全沒洞的房子、再畫地面與天空、最後才是有洞的；樣本裡有洞的本來就排在後面，所以畫面也要一樣；改前那幾張沒洞的也關混色畫，而且容許每格最多 3 點差 1 階（軟體顯示卡混色的四捨五入：不換先後、只差有沒有開混色，也會差 1 階）。變異：少畫一塊、疊錯層、讀錯疊、鏡頭動了沒重挑…畫出來就不一樣，要紅。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -15,40 +15,46 @@ const PAGE = `<!doctype html><meta charset="utf-8"><body><script type="module">
 const out = window.__out = { done: false };
 try {
   const V = '/vendor/rbl', get = async (u, tag = '') => (await import(V + u + tag)).default;
-  const [T, L, C, , Prefs, Graphics, Camera, Fade, Client, M] = await Promise.all([import('/town.mjs'), import('/odin-rbl-worker-loads.mjs'), import('/odin-map-chunks.mjs' + location.search), import('/odin-rbl-textures.mjs'), get('/Preferences/Map.js'), get('/Preferences/Graphics.js'), get('/Renderer/Camera.js'), get('/Renderer/Map/OccluderFade.js'), get('/Core/Client.js'), get('/Utils/gl-matrix.js')]);
-  Prefs.smoothlight = 1; const S = 224, light = { direction: new Float32Array([0.3, -0.8, 0.5]), opacity: 1, ambient: new Float32Array([0.35, 0.35, 0.4]), diffuse: new Float32Array([0.8, 0.75, 0.7]), env: new Float32Array([1, 1, 1]) }, fog = { use: false, exist: false, near: 1, far: 2, color: new Float32Array(3) }, normal = M.mat3.create();
-  const paint = (t, w = 64, h = 64) => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = w; c.height = h; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y * 3 + t) % 7 === 0 ? 'rgb(255,0,255)' : 'rgb(' + [(x * 32 + t * 40) % 256, (y * 32 + t * 70) % 256, ((x ^ y) * 32 + t * 20) % 256] + ')'; g.fillRect(x * w / 8, y * h / 8, w / 8, h / 8); } return c.toDataURL(); }; // 洋紅＝洞：邊緣內插出半透明，先後畫錯顏色就不一樣
+  const [T, L, C, , Prefs, Graphics, Camera, Fade, Client, M] = await Promise.all([import('/town.mjs'), import('/odin-rbl-worker-loads.mjs'), import('/odin-map-chunks.mjs'), import('/odin-rbl-textures.mjs'), get('/Preferences/Map.js'), get('/Preferences/Graphics.js'), get('/Renderer/Camera.js'), get('/Renderer/Map/OccluderFade.js'), get('/Core/Client.js'), get('/Utils/gl-matrix.js')]);
+  const GL = await get('/Utils/WebGL.js'), compile = GL.createShaderProgram, plains = new Set(); GL.createShaderProgram = (g, vs, fs, plain) => { const p = compile(g, vs, plain ? C.opaqueOnly(fs) : fs); if (plain) plains.add(p); return p; }; // 同 odin-gfx.mjs：第四個參數＝不會丟點的那一份
+  Prefs.smoothlight = 1; const S = 224, FRONT = location.search === '?front', light = { direction: new Float32Array([0.3, -0.8, 0.5]), opacity: 1, ambient: new Float32Array([0.35, 0.35, 0.4]), diffuse: new Float32Array([0.8, 0.75, 0.7]), env: new Float32Array([1, 1, 1]) }, fog = { use: false, exist: false, near: 1, far: 2, color: new Float32Array(3) }, normal = M.mat3.create();
+  const paint = (t, w = 64, h = 64, whole = false) => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = w; c.height = h; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = !whole && (x + y * 3 + t) % 7 === 0 ? 'rgb(255,0,255)' : 'rgb(' + [x * 32 + t * 40, y * 32 + t * 70, (x ^ y) * 32 + t * 20].map(v => v % (whole ? 200 : 256)) + ')'; g.fillRect(x * w / 8, y * h / 8, w / 8, h / 8); } return c.toDataURL(); }; // 洋紅＝洞：邊緣內插出半透明，先後畫錯顏色就不一樣。whole＝沒有洞：顏色不超過 200，不會剛好落在去背的範圍
+  if (location.search !== '?off') Object.assign(C.MAP, { first: true, plain: true, top: true }); // 三刀的開關（odin-map-chunks.mjs MAP），上線預設都關
   Client.loadFile = (path, ok) => ok(paint(path.endsWith('a.bmp') ? 11 : 12)); // 會動的模型自己要貼圖
-  const fresh = () => { const G = { ...L.packGround(L.clientCut(T.ground()), { textures: ['a', 'b'], lightmap: { count: 4 }, width: T.W / 2, height: T.H / 2 }), width: T.W / 2, height: T.H / 2, textures: [paint(1), paint(2)], lightmap: new Uint8Array(16 * 16 * 4).map((_, i) => (i % 4 === 3 ? 120 + (i * 7) % 130 : (i * 3) % 40)), lightmapSize: 4, tileColor: new Uint8Array(T.W * T.H).map((_, i) => 200 + (i * 13) % 56), shadowMap: null, waterMesh: T.water() }, m = T.models(); G.meshVertCount = G.index.length; G.waterVertCount = G.waterMesh.length / 5; m.infos.forEach((x, i) => { x.texture = paint(i, T.SHEETS[i][1], T.SHEETS[i][2]); }); return { G, m }; };
+  const fresh = () => { const G = { ...L.packGround(L.clientCut(T.ground()), { textures: ['a', 'b'], lightmap: { count: 4 }, width: T.W / 2, height: T.H / 2 }), width: T.W / 2, height: T.H / 2, textures: [paint(1, 64, 64, FRONT), paint(2, 64, 64, FRONT)], lightmap: new Uint8Array(16 * 16 * 4).map((_, i) => (i % 4 === 3 ? 120 + (i * 7) % 130 : (i * 3) % 40)), lightmapSize: 4, tileColor: new Uint8Array(T.W * T.H).map((_, i) => (FRONT && i % 4 === 3 ? 255 : 200 + (i * 13) % 56)), shadowMap: null, waterMesh: T.water() }, m = T.models(); G.meshVertCount = G.index.length; G.waterVertCount = G.waterMesh.length / 5; m.infos.forEach((x, i) => { x.texture = paint(i, T.SHEETS[i][1], T.SHEETS[i][2], FRONT && (i < 5 || i === 7)); }); /* 第 7 批：貼圖沒洞、但是半透明的 */ return { G, m }; };
   async function world(tag, cut) { // 一個版本：自己的畫布、自己的模組
     const [Ground, Models, Anim, Water] = await Promise.all([get('/Renderer/Map/Ground.js', '?cut' + (cut ? '' : '&whole')), get('/Renderer/Map/Models.js', tag), get('/Renderer/Map/AnimatedModels.js', tag), get('/Renderer/Map/Water.js', tag)]);
-    const canvas = Object.assign(document.createElement('canvas'), { width: S, height: S }), gl = canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true }), live = new Set(), n = { draws: 0, points: 0, ups: 0, asked: 0, says: 0, stuck: 0 }; let ask = false;
+    const canvas = Object.assign(document.createElement('canvas'), { width: S, height: S }), gl = canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true }), live = new Set(), n = { draws: 0, points: 0, ups: 0, asked: 0, says: 0, first: 0, plain: 0, clear: 0, stuck: 0 }; let ask = false, plain = 0; // plain：接下來幾筆關混色畫（改前沒洞的那五張）
     for (const [make, drop] of [['createBuffer', 'deleteBuffer'], ['createTexture', 'deleteTexture'], ['createFramebuffer', 'deleteFramebuffer'], ['createVertexArray', 'deleteVertexArray']]) { const a = gl[make].bind(gl), b = gl[drop].bind(gl); gl[make] = () => { const o = a(); live.add(o); return o; }; gl[drop] = o => { live.delete(o); b(o); }; }
-    for (const [k, at] of [['drawArrays', 2], ['drawElements', 1]]) { const f = gl[k].bind(gl); gl[k] = (...a) => { if (ask) n.asked++; else { n.draws++; n.points += a[at]; } f(...a); }; }
-    const say = gl.vertexAttribPointer.bind(gl); gl.vertexAttribPointer = (...a) => { n.says++; say(...a); };
+    for (const [k, at] of [['drawArrays', 2], ['drawElements', 1]]) { const f = gl[k].bind(gl); gl[k] = (...a) => { const off = plain > 0; if (off) { plain--; gl.disable(gl.BLEND); } if (ask) n.asked++; else { n.draws++; n.points += a[at]; } f(...a); if (off) gl.enable(gl.BLEND); }; }
+    const use = gl.useProgram.bind(gl); gl.useProgram = p => { if (plains.has(p)) n.plain++; use(p); }; const say = gl.vertexAttribPointer.bind(gl); gl.vertexAttribPointer = (...a) => { n.says++; say(...a); };
     const up = gl.bufferData.bind(gl); gl.bufferData = (...a) => { if (a[0] === gl.ELEMENT_ARRAY_BUFFER) n.ups++; up(...a); }; const b0 = gl.beginQuery.bind(gl), e0 = gl.endQuery.bind(gl); gl.beginQuery = (...a) => { ask = true; b0(...a); }; gl.endQuery = t => { ask = false; e0(t); };
     const { G, m } = fresh(), water = { mesh: G.waterMesh, vertCount: G.waterVertCount, waveHeight: T.WAVE, waveSpeed: 2, level: T.LEVEL, animSpeed: 3, wavePitch: 50, type: 0, images: Array.from({ length: 32 }, () => paint(5)) };
     if (cut) { Object.assign(m, L.sharedVertices(m)); for (const [type, data] of [['MAP_ALTITUDE', T.altitude()], ['MAP_WORLD', { water }], ['MAP_GROUND', G], ['MAP_MODELS', m]]) C.cutPosted({ type, data }); water.g8lChunks = G.waterChunks; if (!G.chunks || !m.chunks || !G.waterChunks) throw new Error('沒有切塊資料'); }
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.viewport(0, 0, S, S); gl.clearColor(0.1, 0.1, 0.1, 1);
     Ground.init(gl, G); Models.init(gl, m); for (const d of T.animated(M)) Anim.add(gl, d); Water.init(gl, water); for (let i = 0; i < 400 && (await import('/odin-rbl-textures.mjs')).texturesLoading(); i++) await new Promise(ok => setTimeout(ok, 5));
-    const frame = (c, tick) => { gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); Camera.focus.set(c.focus); const loose = () => { if (gl.getParameter(gl.VERTEX_ARRAY_BINDING) !== null) n.stuck++; }; Ground.render(gl, c.view, c.proj, normal, fog, light); loose(); Models.render(gl, c.view, c.proj, normal, fog, light); loose(); Anim.render(gl, c.view, c.proj, normal, fog, light, tick); Water.render(gl, c.view, c.proj, fog, light, tick); const px = new Uint8Array(S * S * 4); gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
-    for (let i = 0; i < 12; i++) frame(T.camera(M, { at: [64, 0, 56] }), i * 16); // 貼圖疊每格搬一疊，先搬完
-    return { gl, n, live, frame, chunks: Ground.g8lMesh, free() { Ground.free(gl); Models.free(gl); Anim.free(gl); Water.free(gl); } };
+    const dome = gl.createProgram(); for (const [t, code] of [[gl.VERTEX_SHADER, '#version 300 es\\nvoid main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 1.0, 1.0); }'], [gl.FRAGMENT_SHADER, '#version 300 es\\nprecision highp float; out vec4 o; void main() { o = vec4(gl_FragCoord.xy / 224.0, 0.9, 1.0); }']]) { const x = gl.createShader(t); gl.shaderSource(x, code); gl.compileShader(x); gl.attachShader(dome, x); } gl.linkProgram(dome);
+    const sky = () => { gl.useProgram(dome); gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true); };
+    const frame = (c, tick, front = FRONT) => { gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); Camera.focus.set(c.focus); const loose = () => { if (gl.getParameter(gl.VERTEX_ARRAY_BINDING) !== null) n.stuck++; }; if (front && cut && Models.g8lSolids(gl, c.view, c.proj, normal, fog, light)) n.first++; if (cut) { Ground.g8lUse(gl, true); n.clear += Number(Ground.g8lClear(gl, c.view, c.proj)); } if (front) { gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); } /* 沉浸時正式的地面也不混色、更近才畫（odin-gfx.mjs）；兩邊都這樣，比的是房子、地面、天空、樹葉的先後 */ const args = [gl, c.view, c.proj, normal, fog, light], ground = () => Ground.render(...args); if (cut && !front) C.groundPass(gl, false, ground, { Ground, Models }, args); else ground(); loose(); gl.enable(gl.BLEND); gl.depthFunc(gl.LEQUAL); if (front) sky(); plain = front && !cut ? 5 : 0; Models.render(gl, c.view, c.proj, normal, fog, light); loose(); Anim.render(gl, c.view, c.proj, normal, fog, light, tick); Water.render(gl, c.view, c.proj, fog, light, tick); const px = new Uint8Array(S * S * 4); gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
+    const head = frame(T.camera(M, { at: [64, 0, 56] }), 0, false); for (let i = 1; i < 12; i++) frame(T.camera(M, { at: [64, 0, 56] }), i * 16); // 貼圖疊每格搬一疊，先搬完。head：第一格（照平常的先後，順便暖機）的畫面
+    const warm = n.plain; /* 前 12 格裡換到不會丟點的那一份幾次：不抬頭時＝編好時跟它說貼圖疊在哪一次、在畫面外暖一次 */ return { gl, n, live, frame, warm, head, chunks: Ground.g8lMesh, free() { Ground.free(gl); Models.free(gl); Anim.free(gl); Water.free(gl); } };
   }
   Graphics.occluderFade = 'off'; const A = await world('', false), B = await world('?cut', true), rows = [];
-  const same = (name, c, tick) => { for (const w of [A, B]) Object.assign(w.n, { draws: 0, points: 0, ups: 0, says: 0 }); const a = A.frame(c, tick), b = B.frame(c, tick); let off = 0, lit = 0; for (let i = 0; i < a.length; i += 4) { if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) off++; if (a[i] !== 26 || a[i + 1] !== 26) lit++; } rows.push({ name, off, lit, a: { ...A.n }, b: { ...B.n } }); };
+  const differ = (a, b) => { let off = 0, tiny = 0, lit = 0; for (let i = 0; i < a.length; i += 4) { const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); if (d > (FRONT ? 1 : 0)) off++; else if (d) tiny++; if (a[i] !== 26 || a[i + 1] !== 26) lit++; } return { off, tiny, lit }; };
+  const same = (name, c, tick) => { for (const w of [A, B]) Object.assign(w.n, { draws: 0, points: 0, ups: 0, says: 0, first: 0, plain: 0, clear: 0 }); const px = differ(A.frame(c, tick), B.frame(c, tick)); rows.push({ name, ...px, a: { ...A.n }, b: { ...B.n } }); };
   const spot = (kind, yaw, x = 60, z = 52) => T.camera(M, { at: [x, T.hill(x, z) - 1.5, z], yaw, aspect: 1, ...{ down: { pitch: 230, dist: 45, fov: 22 }, level: { pitch: 184, dist: 9, fov: 60 }, up: { pitch: 152, dist: 6, fov: 80 } }[kind] });
   for (const kind of ['down', 'level', 'up']) for (let d = 0; d < 8; d++) same(kind + d, spot(kind, d * 45 + 9), 4000 + d * 137);
   for (let i = 0; i < 40; i++) same('move' + i, spot('level', 20 + i * 3, 50 + i * 0.6, 60 - i * 0.4), 9000 + i * 16); // 會動的鏡頭：沿用上次挑的那幾格也不准漏
   // 遮擋詢問：同一個鏡頭，兩邊各問一次，等答案（淡化的強度有沒有動）
   Graphics.occluderFade = 'dither'; Camera.state = Camera.states.isometric; const asks = [];
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 24 && !FRONT; i++) {
     const [x, z, empty] = i < 21 ? [12 + (i * 37) % 104, 12 + (i * 29) % 88, false] : [[6, 93, true], [9, 99, true], [39, 6, true]][i - 21], c = T.camera(M, { at: [x, T.hill(x, z) - 1.3, z], yaw: empty ? x * 7 + z * 3 : i * 53, pitch: empty ? 184 : [225, 192, 184][i % 3], dist: empty ? 5 : [50, 14, 8][i % 3], fov: 40, aspect: 1 }), got = []; // 最後三個站位旁邊什麼都沒有
     for (const w of [A, B]) { w.n.asked = 0; Fade.free(w.gl); Fade.beginFrame(w.gl, c.view, 1000); w.frame(c, 5000); w.gl.flush(); let left = 0; const ask = w.gl.getQueryParameter.bind(w.gl); w.gl.getQueryParameter = (q, p) => { const v = ask(q, p); if (p === w.gl.QUERY_RESULT) left++; return v; }; for (let k = 0; k < 400 && left < 2; k++) { await new Promise(ok => setTimeout(ok, 2)); Fade.beginFrame(w.gl, c.view, 1016 + k * 16); } delete w.gl.getQueryParameter; got.push([Fade.getStrength() > 0, left, w.n.asked]); Fade.free(w.gl); }
     asks.push(got);
   }
+  let faded = null; if (FRONT) { const was = Fade.opaqueMode; Fade.opaqueMode = () => Fade.MODE.DITHER; B.n.plain = 0; B.frame(spot('level', 9), 4000); faded = B.n.plain; Fade.opaqueMode = was; } // 正在淡化（要丟點）的那一格
   const left = [A, B].map(w => ({ element: w.gl.getParameter(w.gl.ELEMENT_ARRAY_BUFFER_BINDING) !== null || w.gl.getParameter(w.gl.VERTEX_ARRAY_BINDING) !== null, unit: w.gl.getParameter(w.gl.ACTIVE_TEXTURE) - w.gl.TEXTURE0, error: w.gl.getError(), mesh: Boolean(w.chunks?.chunks?.pick && w.chunks.vertices && w.chunks.stride === 36) })); A.free(); B.free();
-  Object.assign(out, { stuck: A.n.stuck + B.n.stuck, rows, asks, left, live: [A.live.size, B.live.size], after: Boolean((await get('/Renderer/Map/Ground.js', '?cut')).g8lMesh) });
+  Object.assign(out, { plains: plains.size, warm: [A.warm, B.warm], head: differ(A.head, B.head), faded, stuck: A.n.stuck + B.n.stuck, rows, asks, left, live: [A.live.size, B.live.size], after: Boolean((await get('/Renderer/Map/Ground.js', '?cut')).g8lMesh) });
 } catch (e) { out.error = String(e?.stack || e); }
 out.done = true;
 </script>`;
@@ -77,17 +83,21 @@ before(async () => {
 });
 after(async () => { await browser?.close(); await new Promise(resolve => server?.close(resolve)); });
 
-async function rules() {
+async function rules(kind = '') { // kind：''＝三刀都開；front＝都開、照沉浸的先後畫；off＝都關（上線預設）
+  const front = kind === 'front', on = kind !== 'off';
   const page = await browser.newPage(); let r;
-  try { await page.goto(base); await page.waitForFunction(() => window.__out?.done, null, { timeout: 120000 }); r = await page.evaluate(() => window.__out); } finally { await page.close(); }
+  try { await page.goto(base + (kind && `?${kind}`)); await page.waitForFunction(() => window.__out?.done, null, { timeout: 120000 }); r = await page.evaluate(() => window.__out); } finally { await page.close(); }
   if (r.error) throw new Error(r.error); // 不是斷言：變異寫壞、頁面報錯不算紅
   assert.equal(r.stuck, 0, '頂點排法畫完就解開');
-  assert.deepEqual(r.rows.filter(x => x.off).map(x => `${x.name}：${x.off} 個像素`), [], '每一格逐像素相同'); assert.equal(r.rows.length, 64); assert.ok(r.rows.every(x => x.lit > 224 * 224 / 10), '每一格都真的有畫面');
+  assert.deepEqual(r.rows.filter(x => x.off).map(x => `${x.name}：${x.off} 個像素`), [], '每一格逐像素相同'); assert.ok(r.rows.every(x => x.tiny <= 3), `差 1 階的點：${Math.max(...r.rows.map(x => x.tiny))}`); assert.equal(r.rows.length, 64); assert.ok(r.rows.every(x => x.lit > 224 * 224 / 10), '每一格都真的有畫面');
+  assert.ok(r.head.off === 0 && r.head.tiny <= 3 && r.head.lit > 224 * 224 / 10, `暖機那一格的畫面也一樣（差 ${r.head.off} 個像素）`);
   const sum = (kind, side, key) => r.rows.filter(x => x.name.startsWith(kind)).reduce((a, x) => a + x[side][key], 0);
   for (const [kind, times] of [['down', 5], ['level', 2], ['up', 2]]) assert.ok(sum(kind, 'a', 'points') > times * sum(kind, 'b', 'points'), `${kind}：送的點數 ${sum(kind, 'a', 'points')} → ${sum(kind, 'b', 'points')}`);
-  assert.ok(r.rows.every(x => x.b.draws <= x.a.draws), '沒有一格的筆數變多'); assert.ok(sum('level', 'b', 'draws') * 2 < sum('level', 'a', 'draws'), `筆數少一半以上（${sum('level', 'a', 'draws')} → ${sum('level', 'b', 'draws')}）`);
+  assert.ok(r.rows.every(x => x.b.draws <= x.a.draws), '沒有一格的筆數變多'); assert.ok(front || sum('level', 'b', 'draws') * 2 < sum('level', 'a', 'draws'), `筆數少一半以上（${sum('level', 'a', 'draws')} → ${sum('level', 'b', 'draws')}）`);
   assert.ok(r.rows.every(x => x.a.says >= 6 && x.b.says <= 2), `房子的頂點怎麼排只說一次（每格 ${r.rows[0].a.says} → ${r.rows[0].b.says}，剩下的是水面；地面兩邊都用替換過的檔）`);
   assert.ok(sum('move', 'b', 'ups') > 0 && sum('move', 'b', 'ups') < 40 * 4 * 0.6, `動的時候不用每格重送（${sum('move', 'b', 'ups')}）`);
+  assert.equal(r.plains, front ? 2 : Number(on), '不會丟點的：要用到才編（地面貼圖沒洞、沒洞的房子各一份），關著一份都不編'); assert.ok(r.rows.every(x => x.a.plain === 0 && x.b.plain === (front ? 2 : 0)), `不會丟點的那一份：地面貼圖沒洞才用、只畫沒洞的房子（${r.rows[0].b.plain}）`); assert.ok(r.rows.every(x => x.b.clear === Number(front)), '地面有洞、格色半透明時不能當成不透明'); if (!front) assert.deepEqual(r.warm, [0, on ? 2 : 0], '不抬頭：貼圖到齊後在畫面外暖一次，只暖一次'); if (front) assert.equal(r.faded, 1, '正在淡化時，房子用會丟點的');
+  if (front) { assert.ok(r.rows.every(x => x.b.first === 1 && x.a.first === 0), '每一格沒洞的都先畫了'); assert.deepEqual([r.left[1].element, r.left[1].error, r.live], [false, 0, [0, 0]]); return null; }
   assert.deepEqual(r.asks.map(([, b]) => b[0]), r.asks.map(([a]) => a[0]), '遮擋詢問：答案和整張畫一遍一樣'); const hit = r.asks.filter(([a]) => a[0]).length; assert.ok(hit >= 4 && hit <= 20 && r.asks.every(([a, b]) => a[1] >= 2 && b[1] >= 2), `樣本有擋到也有沒擋到（${hit}／24）`);
   assert.ok(r.asks.reduce((s, [, b]) => s + b[2], 0) * 4 < r.asks.reduce((s, [a]) => s + a[2], 0), '問的時候只送旁邊那幾筆');
   assert.ok(r.asks.every(([a, b]) => b[2] > 0 || !a[0]), '旁邊一個模型都沒有的時候，整張畫一遍的答案也一定是沒擋（這時連顯示卡都不用問）'); assert.ok(r.asks.filter(([, b]) => b[2] === 0).length >= 3, '樣本要有旁邊真的空的');
@@ -95,6 +105,8 @@ async function rules() {
   return { hit, points: ['down', 'level', 'up'].map(k => `${k} ${Math.round(sum(k, 'a', 'points') / 8)} → ${Math.round(sum(k, 'b', 'points') / 8)} 點、${sum(k, 'a', 'draws') / 8} → ${sum(k, 'b', 'draws') / 8} 筆`) };
 }
 test('FPS-8 切塊＋貼圖疊：每一格和原廠逐像素相同，送的點與筆數變少', { timeout: 150_000 }, async () => { const r = await rules(); console.log(r.points.join('｜'), `｜遮擋 ${r.hit}／24 格有擋到`); });
+test('FPS-9：沒洞的房子先畫、再畫地面與天空、最後才是有洞的，畫面一樣', { timeout: 150_000 }, async () => { await rules('front'); });
+test('三刀都關（上線預設）：每一格和原廠逐像素相同，不多編程式', { timeout: 150_000 }, async () => { await rules('off'); });
 
 const swap = (at, from, to) => (path, text) => { if (path !== at) return null; assert.equal(text.split(from).length, 2, `變異錨點：${from}`); return text.replace(from, () => to); };
 const CH = '/odin-map-chunks.mjs', ST = '/odin-map-stacks.mjs', MAP = n => `/vendor/rbl/Renderer/Map/${n}.js?cut`, SH = k => `/vendor/rbl/${GLSL}.${k}.raw.js?cut`;
@@ -113,7 +125,11 @@ const MUTANTS = [
   ['地面沒還', swap(MAP('Ground'), '_g8lChunks?.free(gl);', '')],
   ['頂點排法每格重說', swap(MAP('Models'), 'const g8lFresh = !_g8lVao;', 'const g8lFresh = true;')], ['頂點排法沒還', swap(MAP('Ground'), 'gl.deleteVertexArray(_g8lVao);', '')], ['畫完沒解開', swap(MAP('Models'), '\tgl.bindVertexArray(null);\n', '')],
   ['貼圖疊沒還', swap(MAP('Models'), '_g8lStacks?.free();', '')],
+  ['有洞的先畫', swap(CH, 's.split ? [1, 0] : [0]', 's.split ? [0, 1] : [0]'), true], ['有洞的當成沒洞', swap('/odin-rbl-textures.mjs', 'if (d[i + 3] !== 255) whole = false;', ''), true], ['半透明的也先畫', swap(MAP('Models'), '!o.thin && ', ''), true],
+  ['地面有洞也用不會丟點的', swap(MAP('Ground'), 'g8lWhole &&= success && this.g8lWhole === true;', '')], ['淡化時也用不會丟點的', swap(MAP('Models'), 'if (OccluderFade.opaqueMode() === OccluderFade.MODE.OFF) {', 'if (OccluderFade) {'), true], ['另一份沒說貼圖疊在哪', swap(CH, 'main.g8lTell?.(p); ', ''), true], ['不會丟點的那份用完沒換回來', swap(MAP('Models'), '\t_program = main;\n', ''), true],
+  ['暖機後把房子當成先畫了', swap(MAP('Models'), '_g8lAhead = !warm;', '_g8lAhead = true;'), true], ['每格都暖', swap(MAP('Models'), '\t_g8lWarm = true;\n', '')],
+  ['剩下的沒畫', swap(CH, 'i1 = part === 1 ? s.ahead : s.batches.length', 'i1 = s.ahead || s.batches.length'), true], ['先畫的時候照樣混色', swap(MAP('Models'), '\tgl.disable(gl.BLEND);\n', '\tgl.blendFunc(gl.ONE, gl.ONE);\n'), true],
 ];
-for (const [name, fn] of MUTANTS) test(`變異 ${name} 必須紅`, { timeout: 150_000 }, async () => {
-  mutate = fn; try { await assert.rejects(rules(), error => { assert.equal(error.code, 'ERR_ASSERTION', error.message); console.log(`  ${name} → ${error.message.match(/.*/)[0].slice(0, 60)}`); return true; }); } finally { mutate = null; }
+for (const [name, fn, front] of MUTANTS) test(`變異 ${name} 必須紅`, { timeout: 150_000 }, async () => {
+  mutate = fn; try { await assert.rejects(rules(front ? 'front' : ''), error => { assert.equal(error.code, 'ERR_ASSERTION', error.message); console.log(`  ${name} → ${error.message.match(/.*/)[0].slice(0, 60)}`); return true; }); } finally { mutate = null; }
 });
