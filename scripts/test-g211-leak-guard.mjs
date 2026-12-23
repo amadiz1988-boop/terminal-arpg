@@ -78,6 +78,7 @@ try {
   }
   const gl = (await import(V + '/Utils/WebGL.js')).default.getContext(document.createElement('canvas'));
   Renderer.getContext = () => gl; Renderer.gl = gl;
+  (await import('/odin-rbl-effect-free.mjs')).keepPrograms(gl); // 舞台 boot 一樣：環境建好就裝
   EffectManager.init(gl); SpriteRenderer.init(gl);
   // 檔案載入：圖檔一律回同一個檔名同一份 TGA（MemoryManager 留著同一個 ArrayBuffer），其他（str／spr／rsm）回失敗
   const tga = () => new Uint8Array([0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 32, 8, ...new Array(16).fill(200)]).buffer;
@@ -162,14 +163,14 @@ try {
     canvas.remove();
   }
   // 五、光場後製（odin-gfx installLightPass，我們自己的通道）：每輪換圖（PostProcess.clean → 下一幀重新登記，odin-gfx.mjs:700-707）＋畫質關開。
-  // odin-gfx-test-rig 的假 gl／假 Legacy（scripts/lib），存活數記在假 gl 上；freePassPrograms 是 installEffectFree 裝的同一個
+  // odin-gfx-test-rig 的假 gl／假 Legacy（scripts/lib），存活數記在假 gl 上；keepPrograms 是舞台 boot 裝的同一個
   {
-    const { rig } = await import('/scripts/lib/odin-gfx-test-rig.mjs'), { freePassPrograms } = await import('/odin-rbl-effect-free.mjs');
+    const { rig } = await import('/scripts/lib/odin-gfx-test-rig.mjs'), { keepPrograms } = await import('/odin-rbl-effect-free.mjs');
     const r = rig(), live = { prog: 0, buf: 0 }, rows = out.scen.gfx = { rounds: [], made: [] };
     const create = r.WebGL.createShaderProgram;
     r.WebGL.createShaderProgram = function () { live.prog++; return create.apply(this, arguments); };
     Object.assign(r.gl, { deleteProgram: p => { if (p) live.prog--; }, createBuffer: () => { live.buf++; return {}; }, deleteBuffer: b => { if (b) live.buf--; } });
-    freePassPrograms(r.PostProcess, r.WebGL);
+    keepPrograms(r.gl, r.WebGL);
     const clean = r.PostProcess.clean;
     r.PostProcess.clean = function (g) { for (const m of r.mods()) m.clean(g); return clean.apply(this, arguments); }; // 原廠 PostProcess.clean 叫每個模組的 clean（PostProcess.js:195-197）
     for (let i = 0; i < 3; i++) r.frame();
