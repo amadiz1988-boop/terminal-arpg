@@ -1,5 +1,5 @@
 // FPS-4 a：遮擋少問（odin-occluder-ask.mjs）。原廠的真檔 Renderer/Map/OccluderFade.js（只把它載入的相機、設定、畫精靈換成假的），步進時鐘、假顯示卡（問了幾格之後才有答案）。
-// 期望值：工作單 FPS-4 a（沒動 2 秒一次、有動 120 毫秒一次、隔 3 格才看答案、淡化最多晚 0.12 秒、問的那格不要兩份一起重）；淡入 150／淡出 300 毫秒是原廠 OccluderFade.js:63-64。
+// 期望值：工作單 FPS-4 a（沒動 2 秒一次、有動約每秒 8～10 次、隔 3 格才看答案、淡化最多晚 0.12 秒、問的那格不要兩份一起重）；iPhone 以前每格都問、下一格就有答案（真機 12/23：每格房子樹木 220 筆＝畫兩遍）；淡入 150／淡出 300 毫秒是原廠 OccluderFade.js:63-64。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -40,21 +40,23 @@ const CHECKS = {
     assert.ok(was.reads.length > 550 && was.draws.length > 150, `以前：讀 ${was.reads.length}、重畫 ${was.draws.length}`);
     assert.equal(now.draws.length, 6); assert.ok(now.reads.length <= 12); assert.equal(phone.reads.length, 5); assert.equal(phone.stalls, 0, '看答案時一定算好了，主程式不等');
   },
-  '走路：120 毫秒一次，iPhone 約每秒 8 次': async ask => {
+  '走路：0.1 秒一次，iPhone 每次只讀一回；以前 iPhone 每格都多畫一遍、讀兩回': async ask => {
+    const was = await play({ lag: 1, eye: follow, hero: walk }); assert.ok(was.draws.length >= 600 && was.reads.length >= 1190, `以前：重畫 ${was.draws.length}、讀 ${was.reads.length}`);
     const now = await play({ ask, eye: follow, hero: walk }), phone = await play({ ask, eye: follow, hero: walk, waits: true }), gaps = now.draws.slice(1).map(([t], i) => t - now.draws[i][0]);
-    assert.ok(Math.min(...gaps) >= 119 && Math.max(...gaps) <= 137, `間隔 ${Math.min(...gaps)}～${Math.max(...gaps)}`);
-    assert.ok(phone.reads.length >= 70 && phone.reads.length <= 84, `10 秒讀 ${phone.reads.length} 回`); assert.ok(now.reads.length <= 2 * now.draws.length);
+    assert.ok(Math.min(...gaps) >= 99 && Math.max(...gaps) <= 101, `間隔 ${Math.min(...gaps)}～${Math.max(...gaps)}`);
+    assert.ok(phone.reads.length >= 95 && phone.reads.length <= 101, `10 秒讀 ${phone.reads.length} 回`); assert.ok(now.reads.length <= 2 * now.draws.length);
   },
   '停下來以後（原廠鏡頭慢慢滑到定位，每格不到 0.05 格）不再一直問': async ask => {
     const slide = t => [0, -40, 40 + Math.exp(-t / 200)], now = await play({ ask, eye: slide }); assert.ok(now.draws.filter(([t]) => t > 1500).length <= 5, JSON.stringify(now.draws.map(([t]) => t)));
     const creep = await play({ ask, eye: t => [0, -40, 40 + t * 0.0002] }); assert.ok(creep.draws.length >= 12, '每格一點點、但一直在動（導演的推近）：累積到 0.05 格就算動');
   },
   '走進樹後、走出來：淡化開始的時間和原廠差不到 0.12 秒；淡入 150、淡出 300 毫秒照原廠': async ask => {
-    for (const fps of [60, 30]) for (let k = 0; k < 12; k++) {
-      const on = 3000 + k * 13, off = 6000 + k * 13, o = { fps, eye: follow, hero: walk, blocked: t => t >= on && t < off }, was = await play(o), now = await play({ ...o, ask });
-      for (const [from, ok, what] of [[on, s => s > 0, '開始淡'], [off, s => s < 1, '開始還原']]) { const a = since(was.log, from, ok), b = since(now.log, from, ok); assert.ok(b - a <= 120, `${fps} 格 ${what}：原廠 ${a}、現在 ${b} 毫秒`); }
+    const late = {}; for (const [fps, lag, waits] of [[60, 1, true], [60, 2, true], [60, 3, true], [60, 2, false], [60, 3, false], [30, 1, true], [30, 2, true], [30, 2, false], [120, 1, true], [120, 4, true], [120, 3, false]]) for (let k = 0; k < 12; k++) {
+      const on = 3000 + k * 13, off = 6000 + k * 13, o = { fps, lag, waits, eye: follow, hero: walk, blocked: t => t >= on && t < off }, was = await play(o), now = await play({ ...o, ask }); assert.equal(now.stalls, 0, '看答案時早就算好了，主程式不等');
+      for (const [from, ok, what] of [[on, s => s > 0, '開始淡'], [off, s => s < 1, '開始還原']]) { const a = since(was.log, from, ok), b = since(now.log, from, ok); assert.ok(b - a <= 120, `${fps} 格 ${what}：原廠 ${a}、現在 ${b} 毫秒`); const n = Math.round((b - a) * fps / 1000); late[fps] = Math.max(late[fps] ?? 0, n); }
       assert.equal(now.log.filter(([t, s]) => t > on + 600 && t < off && s < 1).length, 0, '擋著的時候一直是淡的，不閃');
     }
+    console.log('最多比以前晚幾格', JSON.stringify(late)); assert.ok(late[60] <= 7, JSON.stringify(late));
   },
   '顯示卡很慢（10 格才有答案）：不把「還沒算完」當成沒擋': async ask => {
     const now = await play({ ask, lag: 10, eye: follow, hero: walk, blocked: t => t > 1000 }); assert.equal(now.log.filter(([t, s]) => t > 2000 && s < 1).length, 0, '不閃'); assert.equal(now.fade, 1);
@@ -85,15 +87,15 @@ for (const [name, check] of Object.entries(CHECKS)) void test(`遮擋少問：${
 
 const MUTANTS = [
   ['沒動也一直問', 'still ? ASK.stillMs : ASK.movingMs', 'ASK.movingMs', '鏡頭和主角都沒動'],
-  ['有動也 2 秒才問', 'still ? ASK.stillMs : ASK.movingMs', 'ASK.stillMs', '走路：'],
-  ['每格都看答案', 'held || frame - slotOf(k).frame < ASK.frames', 'held', '鏡頭和主角都沒動'],
+  ['有動也 2 秒才問', 'still ? ASK.stillMs : ASK.movingMs', 'ASK.stillMs', '走路：'], ['0.12 秒才問一次（iPhone 會晚到 9 格）', 'movingMs: 90', 'movingMs: 120', '走進樹後'], ['下一格就看（顯示卡還沒算完，主程式要等）', 'frame - s.frame < 2 || now - s.at < ASK.waitMs', 'frame - s.frame < 1', '走進樹後'],
+  ['每格都看答案', 'held || frame - s.frame < 2 || now - s.at < ASK.waitMs', 'held', '鏡頭和主角都沒動'],
   ['還沒算完當成沒擋', 'waits ? once : gl, k);', 'Object.assign(once, { gl }), k);', '顯示卡很慢'],
   ['一點點動就算動', '<= ASK.moved', '<= 0', '停下來以後'],
   ['只比上一格、慢慢動永遠不算', 's.here.set(here); draw();', 'draw();', '停下來以後', 's.here.every((v, i) => Math.abs(v - here[i]) <= ASK.moved)', 's.here.every((v, i) => { const d = Math.abs(v - here[i]); s.here[i] = here[i]; return d <= ASK.moved; })'],
   ['兩份排在同一格', 'busy === frame || ', '', '會動的模型另外問'],
   ['載圖時問到的算數', 's.loose = loading();', 's.loose = false;', '貼圖還在載'],
   ['換圖不重問', 'slots = []; return free', 'return free', '貼圖還在載'],
-  ['凍住了照問', 'if (held || busy === frame', 'if (busy === frame', '實測比較時凍住'], ['凍住了照看答案', 'if (held || frame - slotOf', 'if (frame - slotOf', '實測比較時凍住'],
+  ['凍住了照問', 'if (held || busy === frame', 'if (busy === frame', '實測比較時凍住'], ['凍住了照看答案', 'if (held || frame - s.frame', 'if (frame - s.frame', '實測比較時凍住'],
 ];
 for (const [name, from, to, hit, from2, to2] of MUTANTS) void test(`改壞也抓得到：${name}`, async () => {
   const swap = (text, a, b) => { assert.equal(text.split(a).length, 2, `變異錨點 ${a}`); return text.replace(a, () => b); }, ask = await load(text => (from2 ? swap(swap(text, from, to), from2, to2) : swap(text, from, to)));
