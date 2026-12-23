@@ -86,4 +86,6 @@
   # X-Forwarded-For is trusted only from the relay peer 10.88.0.1. Empty both = loopback only (old behaviour).
   WebRelayListen = '10.88.0.2:8788'
   WebRelayPeer = '10.88.0.1'
+  # 12/23 audit RS-1: the dashboard restarts by itself after a crash (dashboard-service.ps1 supervise).
+  WebDashboardSupervisorEnabled = $true
 }

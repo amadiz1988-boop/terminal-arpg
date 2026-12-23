@@ -64,7 +64,7 @@ try {
   bindSlash({ armed: () => window.armed, takes: e => e.target?.closest?.('.console')?.parentElement === win, start: () => window.slash.push('start'), draw: () => {}, end: how => window.slash.push(how), look: (x, y) => stage.cameraLook(x, y), zoom: px => stage.cameraZoom(px) }); // odin-strike-link.mjs on()
   window.fs = createOdinFullscreen({ win, canvas: () => stage.canvas, left: () => stage.cameraReset(), immersive: on => stage.immersive(on), drone });
   window.legacy = () => ({ angle: [...Camera.angle], final: [...Camera.angleFinal], zoom: [Camera.zoom, Camera.zoomFinal], fov: Renderer.vFov, pj: [...Camera.projection], hero: Camera.target === Session.Entity, hid: Boolean(Session.Entity.hideEntity) });
-  stage.strike(parts => { window.reel = parts.reel; return {}; }); // 斷界拿到的鏡頭接口
+  stage.strike(parts => { window.reel = parts.reel; return { busy: () => false }; }); // 斷界拿到的鏡頭接口；busy：畫質平衡器每格都問（odin-rbl-stage.mjs cast）
   // 名字與血條：給一個「在鏡頭後面」（w 是負的）和「在前面」的矩陣，看它把自己擺到哪
   window.heads = w => { const e = Session.Entity, m = new Float32Array(16); m[0] = m[5] = m[10] = 1; m[15] = w; e.display.name = 'n'; e.display.update?.(1); e.display.render(m); e.life.hp = 1; e.life.hp_max = 2; e.life.update(); e.life.render(m); return [e.display.canvas, e.life.canvas].map(c => parseFloat(c.style.left)); };
   out.ready = true;
