@@ -116,7 +116,7 @@ test('示範途中畫面卡住半秒以上：玩法重來、示範也跟著從�
 });
 test('沒人理：5 輪（轉盤、蓄力是 15 秒沒按）就休息 10 秒（導演可以換鏡、沒有鼓、什麼都不畫，不會一直蓋在主角身上），一碰就重新開始', () => {
   const r = rig('tap'); r.run(1500); assert.equal(r.g.steady(r.t), true); r.run(15000); assert.equal(r.g.steady(r.t), false); assert.equal(r.g.scene(r.t), null); const n = r.beats.length; r.run(5000); assert.equal(r.beats.length, n); r.g.down(100, 100, r.t); r.run(1500); assert.ok(r.beats.length > n); assert.equal(r.land.length, 0); assert.equal(r.g.steady(r.t), true);
-  const h = rig('hold'); h.run(4000); assert.equal(h.g.steady(h.t), false, '還沒按：導演照常換鏡'); h.g.down(100, 600, h.t); h.run(200); assert.equal(h.g.steady(h.t), true);
+  const h = rig('hold'); h.run(4000); assert.equal(h.g.steady(h.t), false, '還沒按：導演照常換鏡'); h.g.down(100, 600, h.t); h.run(200); assert.equal(h.g.steady(h.t), 'held', '手指按著玩：主角被樹擋住也不換鏡（連點、滑條照收圈的規則）');
   for (const kind of ['spin', 'hold']) { const q = rig(kind); q.run(14000); assert.ok(q.g.scene(q.t), `${kind} 14 秒還在`); q.run(2500); assert.equal(q.g.scene(q.t), null, `${kind} 收起來`); q.run(9000); assert.ok(q.g.scene(q.t), `${kind} 10 秒後再出現`); q.run(16000); assert.equal(q.g.scene(q.t), null); q.g.down(100, 600, q.t); q.run(100); assert.equal(q.g.scene(q.t).u > 0, true, `${kind} 休息時一碰，這一下就開始`); assert.equal(q.land.length, 0); }
   const m = rig('spin'); m.g.set(true, 'spin', 0); for (let i = 0; i < 6; i++) { m.run(4000); assert.ok(m.g.scene(m.t), `第 ${i} 次碰之前：一直有在碰就不收`); m.g.down(300, 500, m.t); m.run(100); m.g.cancel(); }
 });

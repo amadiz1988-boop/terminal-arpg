@@ -604,7 +604,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
       }
       if (!dep) {
         if (!take) start(choose(tick), tick, true);
-        const age = tick - takeAt, calm = !danger && tick >= safeUntil && (!steady() || (lostSince !== null && tick - lostSince >= 400)), slideMs = take.glide?.ms ?? 0, hold = age - slideMs, clock = take.th ? tick : Math.max(takeAt, tick - slideMs); // hold：滑到定位之後過了多久；clock：這一鏡自己的時間（滑的時候停在開頭，巡迴弧邊滑邊轉）
+        const age = tick - takeAt, firm = steady(), calm = !danger && tick >= safeUntil && (!firm || (firm !== 'held' && lostSince !== null && tick - lostSince >= 400)), slideMs = take.glide?.ms ?? 0, hold = age - slideMs, clock = take.th ? tick : Math.max(takeAt, tick - slideMs); // hold：滑到定位之後過了多久；clock：這一鏡自己的時間（滑的時候停在開頭，巡迴弧邊滑邊轉）
         // 擊殺那一拍之後：留 0.9 秒；然後餘韻——該離場就從這裡起飛（§4.6 觸發），否則照排。
         if (calm && killAt !== askedKill && tick - killAt >= 900) { askedKill = killAt; if (departDue(tick)) depart(tick); }
         if (dep) return this.frame(tick);

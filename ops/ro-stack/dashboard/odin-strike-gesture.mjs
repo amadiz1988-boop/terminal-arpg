@@ -140,7 +140,7 @@ export function createGesture({ env, now = () => performance.now(), rnd = Math.r
     },
     can: k => { if (k !== 'tap') return true; const v = view(); return Boolean(v && layout(k, { ...v, rnd })); }, // 現在排不排得出來：連點要畫面上有三隻怪
     active: () => on, // 這根手指歸手勢管
-    steady(t = now()) { if (!on || !act || restUntil > t) return false; const s = act.state(t); return s.u !== null && s.deadAt === null; }, // 正在玩：導演先別換鏡
+    steady(t = now()) { if (!on || !act || restUntil > t) return false; const s = act.state(t); return s.u !== null && s.deadAt === null && (PLAN[act.lay.kind].free ? 'held' : true); }, // 正在玩：導演先別換鏡；轉盤、蓄力走到這裡手指一定按著（odin-strike-camera.mjs steady）
     down(x, y, t) { if (!on || !act) return; if (demo) told(t); else if (restUntil) wake(t); done(act.down(...spot(x, y), t)); }, // 玩家一碰，示範就讓開
     move(x, y) { if (on && !demo) act?.move(...spot(x, y)); }, up(t) { if (on && !demo && act) done(act.up(t)); }, cancel() { if (!demo) act?.drop(); },
     reset() { kind = 'ring'; act = demo = hit = null; on = false; restUntil = 0; },

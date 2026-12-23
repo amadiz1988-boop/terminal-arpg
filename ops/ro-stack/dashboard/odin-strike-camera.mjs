@@ -32,7 +32,7 @@ export function createReel({ hero = () => null, now = () => performance.now() } 
   }
   let closing = () => false; // 斷界的圈正在縮（到判定窗結束）
   return {
-    closes(fn) { closing = fn; }, steady: () => closing(), // 導演在這段時間不換鏡（odin-hunt-director.mjs calm）
+    closes(fn) { closing = fn; }, steady: () => (still ? 'held' : closing()), // 導演在這段時間不換鏡（odin-hunt-director.mjs calm）。'held'＝手指已經按下（鏡頭正在停）或正按著玩：連看不到主角也不換
     // 同一組方法，時間換成導演自己的
     wrap(inner) {
       director = inner;
