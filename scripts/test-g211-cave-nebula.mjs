@@ -154,7 +154,7 @@ async function skyRun({ src, patterns, steps }) {
   gl.viewport(0, 0, W, H); const out = [];
   for (const s of steps) {
     if (s.cancel) sky.cancelUpload(); if (s.restore) sky.contextRestored(); // 離開沉浸（odin-cinema-stage set(false)）／換新 WebGL 環境（#911）
-    mod.setSkyLook(s.look); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); sky.draw(gl, s.mv, s.proj, s.tick, [0.5, 0.6, 0.7]);
+    mod.setSkyLook(s.look); mod.setDeep(s.deep ?? 0); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); sky.draw(gl, s.mv, s.proj, s.tick, [0.5, 0.6, 0.7]);
     let px = null; if (s.read) { px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); px = Array.from(px); }
     if (s.flush) await new Promise(r => setTimeout(r, 30));
     out.push({ px, diag: sky.diagnostics(), made, freed });
@@ -246,8 +246,8 @@ try {
   const { skyCaveOf } = await import('/odin-gfx-sky.mjs');
   const { setSkyLook } = await import('/odin-sky.mjs');
   Models.init = function () {};
-  MapRenderer.onRender = function () {};
-  const stage = createRblStage({ scope: { maps: ['prontera'], jobs: [0], sexes: [0, 1], hairs: [0, 1, 2] }, selfLook: () => ({ sex: 1, hair: 2 }), exploring: () => false });
+  let deepAt = null; MapRenderer.onRender = function () { deepAt?.push(window.__stage.diagnostics().gfx.deep); };
+  const stage = window.__stage = createRblStage({ scope: { maps: ['prontera'], jobs: [0], sexes: [0, 1], hairs: [0, 1, 2] }, selfLook: () => ({ sex: 1, hair: 2 }), exploring: () => false });
   stage.size(120, 260, 1);
   MapRenderer.setMap = function (name) { this.loading = true; this.currentMap = name; };
   const feed = stage.open();
@@ -267,10 +267,18 @@ try {
   out.caveSky = draws({ zenith: [0, 0, 0], horizon: [0, 0, 0], sun: [0, -1, 0], cover: 0, night: 1, sunVisible: 0, cloud: 0, glow: [0, 0, 0], cave: true, nebula: 'trifid' });
   out.fieldSky = draws({ zenith: [0, 0, 0], horizon: [0, 0, 0], sun: [0, -1, 0], cover: 0, night: 1, sunVisible: 0, cloud: 0, glow: [0, 0, 0], nebula: 'trifid' });
   out.offSky = draws(null);
+  const air = name => { enter(name, 0); stage.immersive(true); MapRenderer.onRender(Renderer.tick, gl); const on = stage.diagnostics().gfx.air; stage.immersive(false); MapRenderer.onRender(Renderer.tick, gl); return [on, stage.diagnostics().gfx.air]; }; // camera-polish 2：開沉浸時遠處淡進天空，洞穴不加
+  out.air = [air('prt_fild08'), air('gef_dun00')];
+  // camera-polish 6：洞穴俯瞰飛多高（導演的 lift）→ 主畫面的 deep；小視窗那一遍（先畫）是 0；離開就歸零。lift 與小視窗由換掉的導演模組給（LIFTED），沒換就一直是 0
+  enter('gef_dun00', 0); stage.immersive(true); out.deep = [0, 7.5, 15, 40].map(l => { window.liftTo = l; deepAt = []; MapRenderer.onRender(Renderer.tick, gl); const seen = deepAt; deepAt = null; return seen; });
+  window.liftTo = undefined; stage.immersive(false); MapRenderer.onRender(Renderer.tick, gl); out.deepAfter = stage.diagnostics().gfx.deep;
   out.ready = true;
 } catch (error) { out.error = String(error?.stack ?? error); out.ready = true; }
 </script>`;
-void test('整台舞台：換圖時算洞穴（地下城名、enclosed 幾何兩條路都通到天空）；洞穴俯瞰也畫天空、野外與關畫面增強的俯瞰照舊不畫', { timeout: 120000 }, async () => {
+const DIRECTOR_FILE = 'odin-hunt-director.mjs', LIFTED = () => ({ [DIRECTOR_FILE]: `import { createHuntDirector as real } from './real-director.mjs';
+export * from './real-director.mjs';
+export function createHuntDirector(o) { const d = real(o), frame = d.frame; d.frame = function (t) { const s = frame.call(this, t); return s && window.liftTo !== undefined ? { ...s, lift: window.liftTo, pip: s.main, pipAlpha: 1, pipBig: 0 } : s; }; return d; }`, 'real-director.mjs': readFileSync(new URL(DIRECTOR_FILE, DASH), 'utf8') });
+async function stageOut(served = {}) { // served：換掉哪個檔的內容（變異用，不寫檔）
   const { createServer } = await import('node:http'), { extname } = await import('node:path'), { chromium } = await import('playwright');
   const { rblKeyOfPath } = await import('../ops/ro-stack/dashboard/rbl-client-static.mjs');
   const TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' };
@@ -278,7 +286,7 @@ void test('整台舞台：換圖時算洞穴（地下城名、enclosed 幾何兩
     const path = new URL(req.url, 'http://x').pathname;
     if (path === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(STAGE_PAGE); return; }
     if (rblKeyOfPath(path) !== null || path.includes('..') || !TYPES[extname(path)]) { res.writeHead(404); res.end(); return; }
-    try { const body = readFileSync(new URL(`.${decodeURIComponent(path)}`, DASH)); res.writeHead(200, { 'content-type': TYPES[extname(path)] }); res.end(body); } catch { res.writeHead(404); res.end(); }
+    try { const body = served[path.slice(1)] ?? readFileSync(new URL(`.${decodeURIComponent(path)}`, DASH)); res.writeHead(200, { 'content-type': TYPES[extname(path)] }); res.end(body); } catch { res.writeHead(404); res.end(); }
   });
   await new Promise((ok, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', ok); });
   const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -286,17 +294,24 @@ void test('整台舞台：換圖時算洞穴（地下城名、enclosed 幾何兩
     const page = await browser.newPage(); const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     const out = await (await page.waitForFunction(() => window.__out?.ready && window.__out, null, { timeout: 60000 })).jsonValue();
-    assert.equal(out.error, undefined, out.error);
-    assert.deepEqual(out.dungeon, { cave: true, shut: false }, '地下城：沒有牆也是洞穴（地圖名規則）');
-    assert.deepEqual(out.field, { cave: false, shut: false }, '野外平地不是');
-    const wall = [out.wallUp, out.wallDown].find(w => w.shut);
-    assert.ok(wall, `其中一個方向的牆是 enclosed ${JSON.stringify([out.wallUp, out.wallDown])}`);
-    assert.equal(wall.cave, true, 'enclosed 的野外名也是洞穴（hunt-stage 交給天空）');
-    assert.deepEqual(out.after, { cave: false, shut: false }, '換到下一張圖重算');
-    assert.equal(out.caveSky, 1, '洞穴：俯瞰（沒開沉浸）也畫天空');
-    assert.equal(out.fieldSky, 0, '野外俯瞰照舊不畫'); assert.equal(out.offSky, 0, '關畫面增強（原本的晴天）俯瞰不畫');
-    assert.deepEqual(errors.filter(e => !/sky photo|Failed to load|404/i.test(e)), []);
+    assert.equal(out.error, undefined, out.error); assert.deepEqual(errors.filter(e => !/sky photo|Failed to load|404/i.test(e)), []);
+    return out;
   } finally { await browser.close(); await new Promise(ok => server.close(ok)); }
+}
+void test('整台舞台：換圖時算洞穴（地下城名、enclosed 幾何兩條路都通到天空）；洞穴俯瞰也畫天空、野外與關畫面增強的俯瞰照舊不畫；沉浸的空氣只在野外（附變異）', { timeout: 120000 }, async () => {
+  const out = await stageOut();
+  assert.deepEqual(out.air, [[true, false], [false, false]], '野外開沉浸才有空氣、關掉就沒有；洞穴一直沒有');
+  const HUNT = readFileSync(new URL('odin-hunt-stage.mjs', DASH), 'utf8'), on = 'setAir((director.on() || tilt.on()) && !cave);'; assert.equal(HUNT.split(on).length, 2, '變異錨點'); assert.notDeepEqual((await stageOut({ 'odin-hunt-stage.mjs': HUNT.replace(on, 'setAir(director.on());') })).air, out.air, '變異：洞穴也加');
+  const want = [[0, 0], [0, 0.5], [0, 1], [0, 1]]; const flown = await stageOut(LIFTED()); assert.deepEqual([flown.deep, flown.deepAfter], [want, 0], '洞穴俯瞰：小視窗那一遍是 0、主畫面照高度 0 → 0.5 → 1；離開歸零');
+  for (const [name, from, to] of [['主畫面不開', 'setDeep(Math.min(1, Math.max(0, show.lift) / 15));', ''], ['離開不歸零、小視窗也有', 'setDeep(0); //', '//']]) { assert.equal(HUNT.split(from).length, 2, `變異錨點：${name}`); const m = await stageOut({ ...LIFTED(), 'odin-hunt-stage.mjs': HUNT.replace(from, to) }); assert.notDeepEqual([m.deep, m.deepAfter], [want, 0], `變異：${name}`); }
+  assert.deepEqual(out.dungeon, { cave: true, shut: false }, '地下城：沒有牆也是洞穴（地圖名規則）');
+  assert.deepEqual(out.field, { cave: false, shut: false }, '野外平地不是');
+  const wall = [out.wallUp, out.wallDown].find(w => w.shut);
+  assert.ok(wall, `其中一個方向的牆是 enclosed ${JSON.stringify([out.wallUp, out.wallDown])}`);
+  assert.equal(wall.cave, true, 'enclosed 的野外名也是洞穴（hunt-stage 交給天空）');
+  assert.deepEqual(out.after, { cave: false, shut: false }, '換到下一張圖重算');
+  assert.equal(out.caveSky, 1, '洞穴：俯瞰（沒開沉浸）也畫天空');
+  assert.equal(out.fieldSky, 0, '野外俯瞰照舊不畫'); assert.equal(out.offSky, 0, '關畫面增強（原本的晴天）俯瞰不畫');
 });
 
 void test('WebGL2 洞穴：離開沉浸（上傳到一半作廢）、換新 WebGL 環境之後，下一次畫照樣是那張星雲、沒有藍天、不漏貼圖', { timeout: 120000 }, async () => {
@@ -319,15 +334,15 @@ void test('WebGL2 洞穴：離開沉浸（上傳到一半作廢）、換新 WebG
 });
 
 // ---- 著色器參考值（odin-sky.mjs FRAGMENT 的 tap／sky／main 照寫成 JS）：每個像素該取星雲圖的哪一點、多亮 ----
-// 星雲＝立體投影平面上的一張圓（p＝d.xz／(1＋h)，轉 off×2π）；往下看＝把方向轉 137.5°、翻到上半球、縮 0.62、移 (0.17, −0.12)、亮度 NEBULA_BELOW。
-function refPixel(c, x, y, W, H, { off = 0, place = NEBULAE.trifid.place, gain = NEBULAE.trifid.gain, below = NEBULA_BELOW, look = CAVE } = {}) {
+// 星雲＝立體投影平面上的一張圓（p＝d.xz／(1＋h)，轉 off×2π）；往下看＝把方向轉 137.5°、翻到上半球、縮 0.62、移 (0.17, −0.12)、亮度 NEBULA_BELOW。deep（camera-polish 6，洞穴俯瞰飛多高）：改移到圖中央正對鏡頭正下方、亮度補到和天空一樣。
+function refPixel(c, x, y, W, H, { off = 0, place = NEBULAE.trifid.place, gain = NEBULAE.trifid.gain, deep = 0, below = NEBULA_BELOW + (1 - NEBULA_BELOW) * deep, look = CAVE } = {}) {
   const v = [((x + 0.5) / W * 2 - 1) / c.proj[0], (1 - (y + 0.5) / H * 2) / c.proj[5], -1];
   let d = [0, 1, 2].map(i => c.mv[i * 4] * v[0] + c.mv[i * 4 + 1] * v[1] + c.mv[i * 4 + 2] * v[2]); d = norm(d);
   let lo = 0, hh = -d[1];
   if (hh < 0) { const r = [-0.737 * d[0] - 0.675 * d[2], 0.675 * d[0] - 0.737 * d[2]]; d = norm([r[0], -d[1], r[1]]); hh = -d[1]; lo = 1; }
   hh = Math.min(hh, 1);
   const a = off * 2 * Math.PI, p = [(Math.cos(a) * d[0] - Math.sin(a) * d[2]) / (1 + hh), (Math.sin(a) * d[0] + Math.cos(a) * d[2]) / (1 + hh)];
-  const s = lo ? 0.62 : 1, q = [(p[0] * s + lo * 0.17 - place[0]) / place[2] * 0.5, (p[1] * s - lo * 0.12 - place[1]) / place[2] * 0.5];
+  const s = lo ? 0.62 : 1, q = [(p[0] * s + lo * (0.17 + (place[0] - 0.17) * deep) - place[0]) / place[2] * 0.5, (p[1] * s + lo * (-0.12 + (place[1] + 0.12) * deep) - place[1]) / place[2] * 0.5];
   const t = Math.pow(1 - hh, 3.2), base = [0, 1, 2].map(i => (look.zenith[i] + (look.horizon[i] - look.zenith[i]) * t) * 255), k = gain * (lo ? below : 1);
   const tex = [4 * Math.min(63, Math.max(0, (q[0] + 0.5) * 64 - 0.5)), 4 * Math.min(63, Math.max(0, (q[1] + 0.5) * 64 - 0.5)), 128];
   return { full: Math.hypot(...q) < 0.42 && Math.hypot(...p) < 0.72 && q[0] > -0.47 && q[0] < 0.47, lo, rgb: base.map((b, i) => b + tex[i] * k) };
@@ -352,6 +367,20 @@ void test('WebGL2 參考值：洞穴抬頭、往下看（轉 137.5°、縮 0.62�
   }
   let moved = 0, ring = 0; for (let y = 1; y < r.H; y += 3) for (let x = 1; x < r.W; x += 3) { const e = refPixel(up, x, y, r.W, r.H); if (!e.full) continue; ring++; const a = at(S(-2), x, y), b = at(S(-1), x, y); if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) >= 3) moved++; }
   assert.ok(moved / ring > 0.3, `+drift 與 −drift 兩個時刻星雲有轉（${moved}/${ring}）`);
+});
+
+async function deepRules(src) {
+  const lion = { ...CAVE, nebula: 'lion' }, up = cam(0, 37, 1.6), down = cam(30, -60, 1.6), steep = cam(30, -89.5, 1.6); // 抬頭看的用 lion：圖中央不在天頂（其餘的都在，抬頭也跟著移也看不出來）
+  const steps = [...load(lion, up), shot(lion, up, T * 2), { ...shot(lion, up, T * 2), deep: 1 }, ...load(CAVE, down, T * 2 + 1), ...[[down, 0.5], [down, 1], [steep, 1]].map(([c, deep]) => ({ ...shot(CAVE, c, T * 4), deep }))];
+  const r = await inChrome(skyRun, { src, patterns: { trifid: POS, lion: POS }, steps }), S = i => ({ ...r.out.at(i), W: r.W, H: r.H });
+  let diff = 0; S(PHOTO.strips + 1).px.forEach((v, i) => { if (v !== S(PHOTO.strips + 2).px[i]) diff++; }); assert.equal(diff, 0, '抬頭看的星雲不動');
+  for (const [name, s, c, deep] of [['飛到一半', S(-3), down, 0.5], ['飛到頂', S(-2), down, 1], ['正上方往下看', S(-1), steep, 1]]) { const m = matchRef(s, c, { deep }); assert.ok(m.n > 200 && m.ratio > 0.9, `${name}：${(m.ratio * 100).toFixed(1)}% 對上參考值（${m.n} 點）${JSON.stringify(m.worst)}`); }
+  const mid = at(S(-1), 60, 130); assert.ok(Math.abs(mid[0] - mid[1]) < 60 && mid[0] > 20, `正下方是星雲圖的中央 ${mid}`);
+}
+void test('camera-polish 6 洞穴俯瞰的星雲：真的 WebGL2——飛得越高，圖中央越往正下方移、亮度補到和天空一樣；抬頭看的不動（附變異）', { timeout: 240000 }, async () => {
+  await deepRules(SKY_SRC); const alive = [];
+  for (const [name, from, to] of [['圖不移到正下方', 'gl.uniform1f(uniforms.uDeep, deep);', ''], ['亮度不補', 'NEBULA_BELOW + (1 - NEBULA_BELOW) * deep', 'NEBULA_BELOW'], ['抬頭也跟著移', 'lo * mix(vec2(0.17, -0.12), neb.yz, uDeep)', 'mix(lo * vec2(0.17, -0.12), neb.yz, uDeep)']]) { assert.equal(SKY_SRC.split(from).length, 2, `變異錨點：${name}`); try { await deepRules(SKY_SRC.replace(from, to)); alive.push(name); } catch (e) { if (!(e instanceof assert.AssertionError)) throw e; } }
+  assert.deepEqual(alive, [], '變異全被抓到');
 });
 
 void test('WebGL2 兩槽與夜深：夜景照片→星雲交叉淡入時 B 槽用星雲自己的亮度與鋪法；星雲外圍是深空底色；天亮後 night<0.4 星雲是 0 不是負的；cave 只認 true', { timeout: 120000 }, async () => {

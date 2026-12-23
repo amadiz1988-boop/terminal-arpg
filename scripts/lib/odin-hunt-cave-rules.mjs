@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { world, hunt, assertRation, assertMotion, shotId } from './odin-hunt-rules.mjs';
+import { world, hunt, assertRation, assertMotion, shotId, chaseStep } from './odin-hunt-rules.mjs';
 
 const GOLDEN = JSON.parse(readFileSync(new URL('../fixtures/odin-hunt-field-golden.json', import.meta.url), 'utf8'));
 // 仰角環繞（N8）開著時的基準。由本版導演用 fieldTrace(mod, name, true) 產生。
@@ -42,7 +42,7 @@ export function caveWorld(room = false, WID = 12, wall = 8, scale = 1) {
   return { walkable: (x, y) => open(Math.round(x), Math.round(y)), ground: (x, y) => (open(Math.round(x), Math.round(y)) ? 0 : wall), size: [200 * scale, 200 * scale], hero: room ? [100 * scale, 100 * scale] : [106 * scale, 106 * scale], wall };
 }
 // 洞穴裡的掛機腳本：同 hunt()（odin-hunt-rules.mjs）smooth 的節奏（用走的，每秒 6.7 格，原廠 150 ms 一格），怪只出在主角 5～8 格內的可走格（固定角度序列，沒有亂數）。
-export function caveHunt(w, { killMs = 3900, swingMs = 650 } = {}) {
+export function caveHunt(w, { killMs = 3900, swingMs = 650, gap = 1.2, chase = null } = {}) { // gap：站多遠打（弓手、法師 6～8 格）；中間有牆就走近到打得到為止
   let id = 100, foe = null, foeFrom = 0, nextSwing = 0, walkUntil = 0, n = 0, goal = null;
   const spawn = () => { const h = w.hero.position; for (let k = 0; k < 24; k++) { const a = ((n++ * 2.4) % (2 * Math.PI)), r = 5 + (n % 3) * 1.5, x = h[0] + Math.cos(a) * r, y = h[1] + Math.sin(a) * r;
     if (w.walkable(x, y) && w.walkable(x + 1, y) && w.walkable(x - 1, y)) { w.mob(++id, x, y); return; } } };
@@ -51,11 +51,13 @@ export function caveHunt(w, { killMs = 3900, swingMs = 650 } = {}) {
     if (foe === null && tick >= walkUntil) {
       let best = null, far = Infinity; for (const [mid, m] of w.mobs) { const d = Math.hypot(m.position[0] - w.hero.position[0], m.position[1] - w.hero.position[1]); if (d < far) { far = d; best = mid; } }
       if (best === null) { spawn(); return; }
-      const m = w.mobs.get(best).position, h = w.hero.position, d = Math.hypot(m[0] - h[0], m[1] - h[1]) || 1, to = [m[0] - ((m[0] - h[0]) / d) * 1.2, m[1] - ((m[1] - h[1]) / d) * 1.2];
+      const m = w.mobs.get(best).position, h = w.hero.position, d = Math.hypot(m[0] - h[0], m[1] - h[1]) || 1, stop = r => [m[0] - ((m[0] - h[0]) / d) * r, m[1] - ((m[1] - h[1]) / d) * r];
+      let stand = Math.min(gap, d); for (let r = 1.2; gap > 1.2 && r <= stand; r += 0.5) { const [x, y] = stop(r); if (!w.walkable(Math.round(x), Math.round(y))) stand = Math.max(1.2, r - 1); } const to = stop(gap > 1.2 ? stand : 1.2);
       w.event({ e: 'mv', id: 1, fx: Math.round(h[0]), fy: Math.round(h[1]), tx: Math.round(to[0]), ty: Math.round(to[1]) });
       goal = to; foe = best; foeFrom = nextSwing = Infinity;
     }
     if (goal) { const h = w.hero.position, dx = goal[0] - h[0], dy = goal[1] - h[1], l = Math.hypot(dx, dy), step = 16 / 150; if (l > step) { w.hero.position = [h[0] + (dx / l) * step, h[1] + (dy / l) * step, 0]; return; } w.hero.position = [goal[0], goal[1], 0]; goal = null; foeFrom = nextSwing = tick + 150; }
+    if (chase && foe !== null && tick > foeFrom) chaseStep(w, foe, chase(w.mobs.get(foe).job));
     if (foe !== null && tick >= nextSwing) { w.hit(1, foe); nextSwing = tick + swingMs; if (tick - foeFrom >= killMs) { w.kill(foe); foe = null; walkUntil = tick + 300; spawn(); } }
   };
 }
@@ -122,7 +124,7 @@ export const CAVE_RULES = [
     for (const [wid, room, wall, scale] of [[7, false, 8, 1], [12, false, 8, 1], [7, true, 8, 1], [12, false, 40, 1], [12, false, 8, 2]]) {
       const c = caveWorld(room, wid, wall, scale), plan = fl.planOverlook({ world: { size: c.size, ground: c.ground, walkable: c.walkable }, hero: [...c.hero, 0], from: { eye: [c.hero[0] - 4, c.hero[1] - 4, 3], aim: [...c.hero, 1], fov: 40 }, n: 0, aspect: 0.46 });
       assert.ok(plan, `${wid} 格通道的洞穴排不出俯瞰`);
-      const ring = plan.tracks.F.keys.filter(k => k.dt === 2.4 || k.seg === 'X6'); assert.ok(ring.length >= 5, '環繞太短');
+      const ring = plan.track.keys.filter(k => k.dt === 2.4 || k.seg === 'X6'); assert.ok(ring.length >= 5, '環繞太短');
       let hit = 0, all = 0; // 獨立再算一次：畫面 7×11 個點落到地面，離可走格 3 格內＝地圖
       const onMap = (x, y) => { for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) if (c.walkable(x + dx, y + dy)) return true; return false; };
       for (const k of ring) { const [yaw, pitch] = bear({ eye: k.e, aim: k.a }), t = Math.tan((k.fov / 2) * DEG), f = [Math.sin(yaw) * Math.cos(pitch), Math.cos(yaw) * Math.cos(pitch), -Math.sin(pitch)], r = [Math.cos(yaw), -Math.sin(yaw), 0], u = [Math.sin(yaw) * Math.sin(pitch), Math.cos(yaw) * Math.sin(pitch), Math.cos(pitch)];
@@ -135,10 +137,10 @@ export const CAVE_RULES = [
     // 中間是黑坑的環狀洞穴（像 pay_dun00）、牆高 40：還是要畫面大部分是地圖，而且高過牆頂 10 格
     const ringOpen = (x, y) => { const r = Math.hypot(Math.round(x) - 100, Math.round(y) - 100); return r >= 40 && r <= 52; }, ringW = { size: [200, 200], ground: (x, y) => (ringOpen(x, y) ? 0 : 40), walkable: ringOpen };
     const rp = fl.planOverlook({ world: ringW, hero: [146, 100, 0], from: { eye: [142, 96, 3], aim: [146, 100, 1], fov: 40 }, n: 0, aspect: 0.46 });
-    assert.ok(rp && rp.share >= 0.5, `環狀洞穴：俯瞰 ${rp?.share}`); assert.ok(rp.tracks.F.keys.find(k => k.seg === 'X6').e[2] >= 50, '環狀洞穴：環繞低於牆頂 10 格');
+    assert.ok(rp && rp.share >= 0.5, `環狀洞穴：俯瞰 ${rp?.share}`); assert.ok(rp.track.keys.find(k => k.seg === 'X6').e[2] >= 50, '環狀洞穴：環繞低於牆頂 10 格');
     // 起點、旋向每段不同（同樣的起飛畫面，第 0～3 段）
     const c0 = caveWorld(false, 12), plan = n => fl.planOverlook({ world: { size: c0.size, ground: c0.ground, walkable: c0.walkable }, hero: [106, 106, 0], from: { eye: [102, 102, 3], aim: [106, 106, 1], fov: 40 }, n, aspect: 0.46 });
-    const yawOf = p => { const k = p.tracks.F.keys.filter(q => q.dt === 2.4 || q.seg === 'X6'); const a = i => Math.atan2(k[i].e[0] - p.point[0], k[i].e[1] - p.point[1]) / DEG; return [a(0), ((a(1) - a(0) + 540) % 360) - 180]; };
+    const yawOf = p => { const k = p.track.keys.filter(q => q.dt === 2.4 || q.seg === 'X6'); const a = i => Math.atan2(k[i].e[0] - p.point[0], k[i].e[1] - p.point[1]) / DEG; return [a(0), ((a(1) - a(0) + 540) % 360) - 180]; };
     const ys = [0, 1, 2, 3].map(n => yawOf(plan(n)));
     for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) assert.ok(Math.abs(((ys[i][0] - ys[j][0] + 540) % 360) - 180) >= 20, `第 ${i}、${j} 段環繞起點一樣（${ys.map(y => y[0].toFixed(0))}）`);
     assert.ok(ys[0][1] * ys[1][1] < 0 && ys[1][1] * ys[2][1] < 0, '旋向沒有每段反過來');
@@ -182,7 +184,7 @@ export const CAVE_RULES = [
       let n1 = 0, bad = 0; for (const f of w.frames) if (f.out && f.d.shot === 'N1' && !f.d.departing) { n1++; if (!heroSeen(f.out.main, f.hero, ground, w.aspect)) bad++; }
       assert.ok(after.length >= 3, `${name}：前提，擋了 ${after.length} 次`);
       assert.ok(bad <= n1 * 0.05, `${name}：跟拍 ${n1} 幀裡主角被牆擋 ${bad} 幀`);
-      if (every) assert.ok(n1 > 0 && after.every(x => x.endsWith('→N1')) && after.some(x => x.startsWith('N3')), `${name}：被擋之後 ${after.join('、')}`);
+      if (every) assert.ok(n1 > 0 && after.length >= 5 && after.slice(0, 5).every(x => x.endsWith('→N1')) && after.some(x => x.startsWith('N3')), `${name}：被擋之後 ${after.join('、')}`); // 看前五次：主角一直站著不動，之後兩側都記成擋過的方向（camera-polish），才輪到高位鏡
     }
   }],
   ['洞穴的遠景盡量保留：大廳裡排得進遠景（N5）；鏡頭中途被擋 → 切回近身跟拍（N1）', mod => {

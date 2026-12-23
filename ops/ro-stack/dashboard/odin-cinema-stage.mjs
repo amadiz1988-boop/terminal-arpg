@@ -40,7 +40,7 @@ export function installCinema({ director, lens, film: filmed = true, amount = ()
     classOf: id => EntityManager.get(id)?.job ?? 0,
     hpLow: () => { const life = Session.Entity?.life; return Boolean(life && life.hp_max > 0 && life.hp >= 0 && life.hp / life.hp_max < 0.3); },
     density: () => stored('odin.immersive.density', 'mid'),
-    hide: (id, on) => { const entity = EntityManager.get(id); if (entity) entity.hideEntity = on; },
+    hide: (id, on, fade = 1) => { const entity = EntityManager.get(id); if (!entity) return; entity.hideEntity = on; if (entity.effectColor && (fade < 1 || entity.g211Fade)) { entity.g211Fade = fade < 1; entity.effectColor[3] = fade; } }, // fade：怪物視角退開後淡入（原廠畫圖乘的透明度，EntityRender.js:1126）；淡完還成 1
     fx: (kind, data) => comic(kind, data),
   };
   // 包 1 the overlay (odin-film.mjs): a transparent 2D canvas over Legacy's, drawn after each Legacy frame while 沉浸模式 is on. The recoil's kick is
@@ -104,7 +104,8 @@ export function installCinema({ director, lens, film: filmed = true, amount = ()
   Damage.render = function (...args) {
     const k = director().on() ? director().optics().damage : 1;
     if (k >= 1) return legacyDamage.apply(this, args);
-    SpriteRenderer.runWithDepth = function (...inner) { SpriteRenderer.size[0] *= k; SpriteRenderer.size[1] *= k; return legacyDepth.apply(this, inner); };
+    const eye = director().optics().eye; // 每個數字照自己離鏡頭多遠縮（k 照主角的距離算；鏡頭旁邊那隻怪頭上的數字以前會蓋掉半個畫面，camera-polish 3）
+    SpriteRenderer.runWithDepth = function (...inner) { const p = SpriteRenderer.position, own = eye ? Math.min(k, Math.max(0.08, Math.hypot(p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]) / 28)) : k; SpriteRenderer.size[0] *= own; SpriteRenderer.size[1] *= own; return legacyDepth.apply(this, inner); };
     try { return legacyDamage.apply(this, args); } finally { SpriteRenderer.runWithDepth = legacyDepth; }
   };
   // 包 1 depth of field (odin-dof.mjs) on Legacy's post-process chain, installed the first time 沉浸模式 is on (Legacy's context exists by then).
