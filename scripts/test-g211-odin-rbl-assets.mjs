@@ -343,7 +343,6 @@ void test('Legacy is the eye\'s only scene: without its map the hole says 地圖
     assert.equal(canvas.parentNode, null, 'and Legacy\'s canvas is nowhere');
     assert.equal(eye.acceptDamageCue({ occurredAt: new Date().toISOString() }), false, 'no numbers of the eye\'s own');
     assert.equal(eye.effect(1, 20), 0, 'no effects of its own');
-    eye.presentSkills({ entities: [] }, p.options.now());
     eye.onCombatCue({ kind: 'hit' });
     active = true;
     p.step(); p.step(); p.step();
