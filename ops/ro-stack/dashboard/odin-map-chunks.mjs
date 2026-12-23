@@ -127,6 +127,11 @@ export function seesBall(view, proj) {
   widen(view, proj, CHUNK.exact); const p = side.slice(), n = [0, 4, 8, 12].map(s => Math.hypot(p[s], p[s + 1], p[s + 2]));
   return (x, y, z, r) => n.every((k, i) => p[i * 4] * x + p[i * 4 + 1] * y + p[i * 4 + 2] * z + p[i * 4 + 3] + (r + 0.1) * k >= 0);
 }
+// FPS-9 第二步：有原廠雲的圖（朱諾、昆侖…；Renderer/Effects/Sky.js:55 同一個判斷）照原本的順序畫，沒洞的房子不先畫：雲疊在天空上、再被房子蓋掉
+export function cloudsKeepOrder(Sky, Models, skies) {
+  const { init } = Sky, { g8lSolids } = Models; let clouds = false;
+  Sky.init = (gl, map) => { clouds = Boolean(skies[map]); return init(gl, map); }; Models.g8lSolids = (...a) => !clouds && g8lSolids(...a);
+}
 // 現在的鏡頭還整個在上次放寬的範圍裡嗎
 function holds(w) {
   for (let s = 0; s < 16; s += 4) {

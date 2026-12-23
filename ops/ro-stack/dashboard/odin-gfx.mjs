@@ -282,7 +282,7 @@ export function trackGlState(gl, full = false) {
 // modelsFs, spriteFs } }; enabled(): the setting; standDown(): a Legacy pass after ours is active (as odin-dof); hero(): Session.Entity; now(): ms clock.
 // R6：Models（Legacy Map/Models.js，包 init 拿頂點）、sources.modelsVs、serverNow()＝伺服器時刻 ms（沒有就 null，先用 Date.now()）。
 // 雨 R2：sound＝Legacy Preferences/Audio.js 的 Sound（雨聲音量、開關；沒給就不出聲）；AudioCtx＝Web Audio 建構子（不給用瀏覽器的）。
-export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models = null, cloudy = () => false, Camera = null, ThreeDEffect = null, smokeSprite = null, sources,
+export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models = null, Camera = null, ThreeDEffect = null, smokeSprite = null, sources,
   serverNow = () => null, vendorWeather = () => false, sound = null, AudioCtx, enabled = () => true, standDown = () => false, hero = () => null, amount = () => 1, now = () => performance.now(), fetchJson = url => fetch(url).then(r => (r.ok ? r.json() : null)), fetchBlob = (url, init) => fetch(url, init).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; }) }) {
   const programs = {}, loc = new Map(), table = cloudTable(), shade = 1 - cloudMean(table, 1), glState = trackGlState(gl);
   const uni = (p, name) => { let m = loc.get(p); if (!m) loc.set(p, m = new Map()); if (!m.has(name)) m.set(name, gl.getUniformLocation(p, name)); return m.get(name); };
@@ -589,7 +589,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     const L = mapLight.direction; // MapRenderer.js:489-503（指向太陽，上方是 -y）
     step(modelView, projection, L, fog); viewNow = modelView; projNow = projection;
     if (programs.ground) bindLight();
-    const solid = airOn && Boolean(programs.ground), first = solid && !cloudy() && Models?.g8lSolids?.(g, modelView, projection, normalMat, fog, mapLight) === true; // first：完全沒洞的房子已經先畫了（FPS-9 第二步，gen-odin-rbl-bundle MODEL_SWAPS）
+    const solid = airOn && Boolean(programs.ground), first = solid && Models?.g8lSolids?.(g, modelView, projection, normalMat, fog, mapLight) === true; // first：完全沒洞的房子已經先畫了（FPS-9 第二步，gen-odin-rbl-bundle MODEL_SWAPS）
     if (first) g.depthFunc(g.LESS); if (solid) g.disable(g.BLEND); // FPS-9（手機實測「地面天空不混色」約省一成）：沉浸時地面輸出的透明度一定是 1（odin-gfx-glsl.mjs AIR_EDGE），混色只是白讀一次畫面；一般俯視的地圖邊是半透明的，照原廠
     const r = render.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
     if (solid) g.enable(g.BLEND); if (first) g.depthFunc(g.LEQUAL); // LESS：和房子剛好同一個深度的地方還是房子贏，同原本「地面先、房子後」的 LEQUAL（Renderer.js:180）
