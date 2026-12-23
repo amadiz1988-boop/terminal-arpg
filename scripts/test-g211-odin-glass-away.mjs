@@ -145,7 +145,7 @@ const NODE_MUTANTS = {
   backTooFast: ['inMs: 800,', 'inMs: 200,'],
   fadeNotDrawn: ['g.uniform1f(c.uK, p.k * seen);', 'g.uniform1f(c.uK, p.k);'],
   dropsNotFaded: ['k: Math.min(1, seen) * Math.min(1, 3 * p.k),', 'k: 1,'],
-  keepsTargets: ['else if (on && !active) park();', 'else if (on && !active) { /* kept */ }'],
+  keepsTargets: ['else if (!active) park();', 'else if (on && !active) { /* kept */ }'],
   dropsTheWipe: ['wipeTex = null; mask?.again(); rubs.clear(); };', 'wipeTex = mask = null; rubs.clear(); };'],
   wipeNotUploadedAgain: ['wipeTex = null; mask?.again(); rubs.clear(); };', 'wipeTex = null; rubs.clear(); };'],
   wipeStandsStill: ['mask.fade((t - fadeAt) / 1000 / GLASS.rub.fogS);', 'mask.fade(GLASS.rub.fadeMs / 1000 / GLASS.rub.fogS);'],
