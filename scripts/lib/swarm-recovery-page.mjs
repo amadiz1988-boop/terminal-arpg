@@ -62,9 +62,10 @@ try {
   let effects = 0; const kinds = new Set(), waiting = new Set(), add = EffectManager.add, later = Events.setTimeout, cancel = Events.clearTimeout;
   EffectManager.add = function (e, ...r) { effects++; kinds.add(e.constructor); const o = add.call(this, e, ...r), free = e.free; let gone = false; e.free = function (...a) { if (!gone) { gone = true; effects--; } return free?.apply(this, a); }; return o; };
   Events.setTimeout = function (fn, ms) { const id = later.call(this, () => { waiting.delete(id); return fn(); }, ms); waiting.add(id); return id; }; Events.clearTimeout = function (id) { waiting.delete(id); return cancel.call(this, id); };
-  const breathe = () => clock.wait(0), run = async (ms, fps = 60) => { const n = Math.round(ms * fps / 1000); for (let i = 0; i < n; i++) { clock.step(1000 / fps); if (i % 8 === 7) await breathe(); } await breathe(); return n; };
+  // 一律每秒 60 格：中間改走 30 格的話，畫質平衡器會當成撐不住（剛看過這支手機跑得到 60）
+  const breathe = () => clock.wait(0), run = async ms => { const n = Math.round(ms * 60 / 1000); for (let i = 0; i < n; i++) { clock.step(1000 / 60); if (i % 8 === 7) await breathe(); } await breathe(); return n; };
   // 切到別的 App 一陣子再回來：時間過去、中間不畫（等快取到期用，不必一格一格推）
-  const away = async ms => { for (const hidden of [true, false]) { for (const [k, v] of [['hidden', hidden], ['visibilityState', hidden ? 'hidden' : 'visible']]) Object.defineProperty(document, k, { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); if (hidden) clock.jump(ms); } await run(3000, 30); };
+  const away = async ms => { for (const hidden of [true, false]) { for (const [k, v] of [['hidden', hidden], ['visibilityState', hidden ? 'hidden' : 'visible']]) Object.defineProperty(document, k, { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); if (hidden) clock.jump(ms); } await run(3000); };
   // 一群怪：每 0.5 秒全部挨一下（技能輪流：怒爆、火箭術、冰箭術，一成爆擊、一成沒打中），三下死、0.5 秒後補一隻
   const mobs = new Map(); let next = 1000, timer = null, beats = 0; const FIELD = [1002, 1063, 1007, 1008], SKILLS = [7, 19, 7, 14];
   const spawn = k => { const id = ++next, a = k * 2.399963, d = 2 + k % 7; mobs.set(id, { k, left: 3 }); give({ e: 'in', at: Date.now(), id, kd: 'mob', cls: FIELD[id % 4], x: Math.round(AT[0] + Math.cos(a) * d), y: Math.round(AT[1] + Math.sin(a) * d), dir: id % 8, st: 0, spd: 400, opt: 0, lv: 20, src: 'sight' }); };

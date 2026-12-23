@@ -13,7 +13,7 @@ after(async () => { await browser?.close(); });
 
 // 先打一小波：著色器、共用貼圖這些只建一次的先建好，再放掉快取（原廠檔案快取 30 秒、特效類別 10 秒），這時候才是「起點」
 const battle = async ([seconds, waves]) => {
-  const { run, away, swarm, look } = window.__page.do, rest = async () => { swarm(0); await run(5000, 30); await away(45000); }; // 先演完，再等原廠的檔案快取清掉（MemoryManager.js：每 10 秒看一次、30 秒沒用到的）
+  const { run, away, swarm, look } = window.__page.do, rest = async () => { swarm(0); await run(5000); await away(45000); }; // 先演完，再等原廠的檔案快取清掉（MemoryManager.js：每 10 秒看一次、30 秒沒用到的）
   swarm(30); await run(3000); await rest();
   const start = await look(); swarm(30); await run(12000); const early = await look(8000); await run(seconds * 1000 - 28000); const busy = await look(8000); swarm(0); // 12 秒暖好；招式、倒下、補怪 8 秒輪一圈，比整圈才公平
   const back = []; for (let s = 1; s <= 10; s++) back.push(await look());
