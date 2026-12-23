@@ -168,7 +168,9 @@ export function weatherOfSegment(map, k) {
 }
 // 使用者 12/17（楓葉太常出現）：晴天／陰天時場景自帶的零星落葉，只有五分之一的天氣段才飄（原本每段都飄）；同氣候的圖同一段一起飄。autumn 的落葉天同時 26 → 8。
 export const LEAF_CHANCE = 0.2;
-export const leavesNow = (map, k) => unit('lf', climateOf(map), k) < LEAF_CHANCE;
+// 使用者 12/23（城鎮沒有樹，飄楓葉不合理；合理的地方照樣有）：零星落葉只在有樹的野外和斐揚一帶，世界樹大廳與其他城鎮不飄。
+const LEAFY = /^pay|_fild\d/;
+export const leavesNow = (map, k) => LEAFY.test(String(map ?? '').toLowerCase()) && unit('lf', climateOf(map), k) < LEAF_CHANCE;
 // R4：地面濕的程度依雨量（毛毛雨約六成濕；中雨以上全濕）。
 export const wetOf = rain => clamp01(rain / 0.6);
 const smooth01 = x => { const t = clamp01(x); return t * t * (3 - 2 * t); };

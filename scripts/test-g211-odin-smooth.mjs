@@ -550,7 +550,7 @@ const BAD = {
   // ready()／waiting() 都先被 behind 擋住，behind 解除時 Legacy 已畫過這次的畫面；travel 黑幕（behind=false 的唯一路）只在眼開著時才有。
   // 探針（logs/smooth-stale-probe.log）：原碼與變異 base 後 ready() 逐幀完全相同。#840 head 1a4ea8637 同樣存活。程式那行保留（behind 之外的保險）。
   // staleFrameAtBase: [mutant(STAGE, 'if (parked) drawn = 0;', ''), null, reopen],
-  reopenIsSlow: [mutant('/odin-hunt-stage.mjs', 'map(tick, teleport) { pulse?.hold(3000);', 'map(tick, teleport) {'), null, reopenNotSlow],
+  reopenIsSlow: [mutant('/odin-hunt-stage.mjs', 'map(tick, teleport) { if (teleport) pulse?.hold(3000); else pulse?.load();', 'map(tick, teleport) {'), null, reopenNotSlow],
   parkedForever: [mutant(STAGE, '    parked = false;\n    if (occluderWas === null)', '    if (occluderWas === null)'), null, reopen],
   freesWhenVisible: [mutant(STAGE, 'if (parked && (played || globalThis.document?.hidden)) parkTimer', 'if (parked) parkTimer'), null, primeVisibleKept], // D31 R3：錨點隨程式改，預載看得見不放
   visibleNeverFrees: [mutant(STAGE, '(played || globalThis.document?.hidden)', 'globalThis.document?.hidden'), null, closeWhileVisible],

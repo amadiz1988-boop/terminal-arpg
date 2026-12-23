@@ -466,7 +466,7 @@ void test('odin-gfx R9: 影子網格快取 — 只有濃度變（主角帶著火
 });
 
 void test('天氣 R3：場景花瓣／落葉只走低密度的世界座標批次，雨中不殘留、不疊原廠', async () => {
-  for (const [map, kind, id, n] of [['prontera', 'petal', PARTICLE.petal, 58], ['payon', 'leaf', PARTICLE.leaf, 43], ['amatsu', 'petal', PARTICLE.petal, 58], ['prt_fild08', null, null, 0]]) {
+  for (const [map, kind, id, n] of [['prontera', 'petal', PARTICLE.petal, 58], ['payon', 'leaf', PARTICLE.leaf, 43], ['g8l_hub', 'leaf', PARTICLE.leaf, 0], ['amatsu', 'petal', PARTICLE.petal, 58], ['prt_fild08', null, null, 0]]) {
     const entry = { file: `${map}.png`, sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400], scene: { particle: kind } };
     let vendor = false;
     const r = rig({ io: { MapRenderer: { currentMap: `${map}.gat` }, hero: () => ({ position: [20, 20, 0] }), fetchJson: async () => ({ maps: { [map]: entry } }), vendorWeather: () => vendor } });
@@ -483,7 +483,7 @@ void test('天氣 R3：場景花瓣／落葉只走低密度的世界座標批次
     };
     for (const weather of ['cloudy', 'clear']) {
       assert.equal(draw(weather), n, `${map} ${weather}`);
-      if (kind) assert.deepEqual(r.gfx.diagnostics().particles.filter(([k]) => k === id), [[id, 18]], '只報一次世界粒子');
+      if (n) assert.deepEqual(r.gfx.diagnostics().particles.filter(([k]) => k === id), [[id, 18]], '只報一次世界粒子');
     }
     for (const weather of ['rain', 'storm', 'snow', 'fog', 'sand', 'smog']) {
       assert.equal(draw('cloudy'), n);

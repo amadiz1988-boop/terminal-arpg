@@ -19,35 +19,36 @@ export const BALANCE = Object.freeze({
   downMs: 400, upMs: 800, shadowMs: 200, // 淡出、淡入；影子兩邊都 200
 });
 // 重頭戲開演時先讓到第幾級（只在手機）。斷界不讓：它自己的畫面是定案的，而且要 12 隻以上才能出招，手機那時已經因為怪群讓了一級
-export const SHOWS = Object.freeze({ crowd: 1, storm: 1, enter: 2, strike: 0 });
+// load：開頁、換圖後那段（odin-balance-feed.mjs），什麼都不先讓；那段收掉的，載完穩定了一次還
+export const SHOWS = Object.freeze({ crowd: 1, storm: 1, enter: 2, strike: 0, load: 0 });
 // 每一級每一項畫幾成；欄＝第 0～4 級。順序照兩件事定：省多少（g211-stress 單項成本表 12/22 23:53、主線 0cdf02add，30 隻怪＋雨＋玻璃＋斷界的霧下只關一樣：每格少處理幾個整張畫面／少換幾次畫布）、看不看得出來（同格對照）。
-// 介面、傷害數字、自己、正在打的怪、王、危險提示不在表裡＝永遠不動。省不到的不收：樹葉擺動（只少兩個 sin，查表照做，夜裡窗戶也靠它）、雪花花瓣霧團（最多 640 片）。
+// 介面、傷害數字、自己、正在打的怪、王、危險提示、玻璃上的水珠不在表裡＝永遠都在（水珠：使用者 12/23「抬高視角後整片不見」，以前第 3 級整片玻璃收到 0）。省不到的不收：樹葉擺動（只少兩個 sin，查表照做，夜裡窗戶也靠它）、雪花花瓣霧團（最多 640 片）。
 export const KNOBS = Object.freeze({
   glow: [1, 0, 0, 0, 0], // 技能泛光：2.2／6，最大的一項；野外關掉差 8 階以上的像素只有 0.5～1.1%
   shadow: [1, 0, 0, 0, 0], // 人形影：0.3／1，5 隻和 30 隻一樣重（合成一張遮罩），所以不分「只留誰」，要收就整個收（使用者：大量怪群、斷界時自動消失）
-  glassFine: [1, 1, 0, 0, 0], // 玻璃的模糊與散景（整片玻璃 1.3／6，換畫布有四次是它）
+  glassFine: [1, 1, 0, 0, 0], // 玻璃上的細水珠少一半多、大水滴不做色散（同「省電」那一級，每顆的樣子不變）
   rain: [1, 1, 0.5, 0.5, 0.5], // 雨滴數：0.5／0.5（大雨 2400 滴＝7.2 萬個頂點）；不收到 0，雨突然停太明顯
   dof: [1, 1, 0, 0, 0], // 沉浸的景深：1／1。前面有玻璃或技能光時本來就不畫（odin-dof.mjs layered），所以不單獨佔一級
-  glass: [1, 1, 1, 0, 0], // 整片玻璃
-  lamps: [1, 1, 1, 1, 0], // 點光源（夜燈、火把）：夜裡每個像素多算最多 8 盞，不多畫也不換畫布。夜晚城鎮、洞穴一眼看得出，放最後
+  glassAir: [1, 1, 1, 0, 0], // 玻璃上的薄霧、光暈、水珠的影子：雨天每格少兩趟小圖、換兩次畫布，合成那一趟少讀三張圖
+  lamps: [1, 1, 1, 1, 0.25], // 點光源（夜燈、火把）：夜裡每個像素多算最多 12 盞，不多畫也不換畫布。夜晚城鎮、洞穴一眼看得出，放最後，而且留最近的 3 盞（整個關掉，主角身邊就黑了；使用者 12/23）
 });
 const NAMES = Object.keys(KNOBS); // 逐項走都用這個，不用 for…in：別人在 Object.prototype 上留一個東西就會走到不存在的項目，每格丟錯、畫面停住
 // 別人的技能特效同時最多幾個（odin-mob-swarm.mjs；是上限不是比例，不淡）
 export const EFFECTS = Object.freeze([140, 140, 70, 25, 25]);
 const DURING_STRIKE = new Set(['glow', 'dof', 'lamps']); // 斷界出招中（手指按下到演完）這幾項不往下動：突然變暗玩家看得出，也會改到斷界自己的樣子
 
-// phone：要不要在重頭戲前先讓位（電腦只看實際快慢）。onLevel(級, 原因, 時間)：每次升降叫一次。
+// phone：要不要在重頭戲前先讓位（電腦只看實際快慢）。onLevel(級, 原因, 時間, 那一秒平均幾毫秒；單格卡住的是那一格幾毫秒)：每次升降叫一次。
 export function createBalance({ phone = false, onLevel = () => {} } = {}) {
   const B = BALANCE, shows = new Set(), eased = Object.fromEntries(NAMES.map(k => [k, 1]));
   let level = 0, base = null; // base：重頭戲開始前那一級，全部結束並穩定後一次還
   let from = null, skip = 0, sum = 0, quick = 0, quickAt = -Infinity, times = [], calmFrom = null, slow = [], frames = [], longAt = -Infinity, holdUntil = -Infinity; // from：這一秒的起點；times：這一秒每格幾毫秒
-  let longRun = 0, lone = false, trial = null, wait = 0, triedAt = -Infinity, coolUntil = -Infinity, heat = [], fewSince = null, kept = null, last = null; // kept：斷界出招時那一級
+  let latest = null, longRun = 0, lone = false, trial = null, wait = 0, triedAt = -Infinity, coolUntil = -Infinity, heat = [], fewSince = null, kept = null, last = null; // kept：斷界出招時那一級
   const forget = now => { from = null; sum = 0; times = []; calmFrom = null; slow = []; frames = []; skip = now; };
   const floor = () => (phone ? Math.max(0, ...[...shows].map(kind => SHOWS[kind])) : 0);
   function set(next, why, now) {
-    next = Math.min(B.last, Math.max(0, next)); if (next === level) return;
+    next = Math.min(B.last, Math.max(0, next)); if (next === level) return; const ms = why === 'long' ? latest : times.length ? sum / times.length : null;
     forget(now + (next > level ? B.downMs : B.upMs)); level = next; heat = []; // 淡完才開始量，不把淡的那段算進去
-    onLevel(level, why, now);
+    onLevel(level, why, now, ms);
   }
   function drop(n, why, now) {
     const back = why === 'slow' && trial && !trial.held ? trial.from : 0; trial = null;
@@ -62,7 +63,7 @@ export function createBalance({ phone = false, onLevel = () => {} } = {}) {
   const seen = (ms, now) => { quick = ms <= B.quickMs ? quick + 1 : 0; if (quick >= B.quickRun) quickAt = now; return quickAt === now; }; // 還沒開始畫時也能叫（odin-balance-feed.mjs）
   // 每幀一次：ms＝離上一格多久。切回前景、載圖、開關眼睛那些由 hold() 說不算。
   function frame(ms, now) {
-    ease(now); seen(ms, now); longRun = ms >= B.longMs ? longRun + 1 : 0;
+    latest = ms; ease(now); seen(ms, now); longRun = ms >= B.longMs ? longRun + 1 : 0;
     if (!(ms > 0) || now - ms < holdUntil) { longRun = 0; forget(now); return level; } // 那段時間裡就開始的那一格也不算（切背景回來的第一格）
     if (now < skip) return level;
     if (lone && ms < B.longMs) { from = null; sum = 0; times = []; } lone = false; // 上一格是單獨卡住的：不進平均（停 1.2 秒後那一秒只剩三格，平均會被它一格拉過線）

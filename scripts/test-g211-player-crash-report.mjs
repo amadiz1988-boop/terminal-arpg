@@ -96,6 +96,15 @@ void test('--days N: the real suspected crashes of the last N days, grouped, tes
   } finally { r.done(); }
 });
 
+test('--level：平衡器每次升降一行：哪級到哪級、原因、毫秒、是否在載圖、怪數、全螢幕、抬頭；正常離開送來的也列、測試帳號標出來；不混進當機報表', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'crash-level-')), up = { kind: 'level', t: T0, up: 41.2, was: 0, lv: 4, step: 'slow', avgMs: 38.4, load: 1, mobs: 0, full: 1, look: 1, map: 'g8l_hub', mode: 'explore' };
+  try {
+    writeFileSync(path.join(dir, 'web-experience-telemetry-1.ndjson'), [{ actionId: 'immersive_hunt_diag', at: T0 + 1000, unclean: false, charId: 7, dev: { os: 'ios', browser: 'Safari', ver: 18 }, rows: [up, { kind: 'strike', t: T0, snd: 'draw:1/1' }] }, { actionId: 'immersive_hunt_diag', at: T0 + 2000, unclean: false, isTest: true, charId: 8, rows: [{ kind: 'level', t: T0, lv: 1 }] }].map(l => JSON.stringify(l)).join('\n'));
+    const out = []; assert.equal(main(['--level', '--days', '1', '--dir', dir], { print: l => out.push(l), now: T0 + 120000 }), 0); assert.equal(out.length, 2); assert.match(out[0], /角色 7 iOS Safari 18｜開頁後 41\.2 秒 g8l_hub（探索、全螢幕、抬頭）第 0 → 4 級：一秒平均太慢，平均 38\.4 毫秒，還在載圖，怪 0 隻$/); assert.match(out[1], /角色 8（測試）.*原因不明/);
+    const plain = []; main(['--days', '1', '--dir', dir], { print: l => plain.push(l), now: T0 + 120000 }); assert.deepEqual(plain, ['最近 1 天沒有真人疑似當機']);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('tapReport：各玩法、樣式、速度分開算（別的玩法沒有樣式與速度）；亂按的（差超過 250 毫秒）與 MISS 不拉歪平均，但算進命中率；沒有紀錄、看不懂的略過', () => {
   assert.deepEqual(tapReport([undefined, ':', 'ring-disc-slow-word:', 'x']), []); const list = tapReport(['ring-disc-slow-word:perfect-50 perfect-30 miss', 'ring-iris-slow-ink:great-100 good400', 'ring-disc-fast-ink:perfect0']); assert.equal(list[0], '抓節奏 全部：6 下、命中 83%、平均 -45、中位 -30 毫秒（負＝早）'); assert.ok(list.includes('抓節奏 速度 slow：5 下、命中 80%、平均 -60、中位 -50 毫秒（負＝早）') && list.includes('抓節奏 樣式 iris：2 下、命中 100%、平均 -100、中位 -100 毫秒（負＝早）') && list.includes('抓節奏 速度 fast：1 下、命中 100%、平均 0、中位 0 毫秒（負＝早）')); assert.deepEqual(tapReport(['slide:good40']), ['抓節奏 全部：1 下、命中 100%、平均 40、中位 40 毫秒（負＝早）', '抓節奏 玩法 slide：1 下、命中 100%、平均 40、中位 40 毫秒（負＝早）']);
 });
