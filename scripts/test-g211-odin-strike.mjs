@@ -1,6 +1,7 @@
 // G8L-211 奧丁之擊＋金色波利：純邏輯（刀線、撕裂、碎片、時間軸、星雲取景、手勢分流、盧恩、色盤、機率）。期望的出處＝g211-odin-strike prompt.txt R1～R36 的條文，寫在每一項。
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import * as K from '../ops/ro-stack/dashboard/odin-strike.mjs';
 import * as GLSL from '../ops/ro-stack/dashboard/odin-strike-glsl.mjs';
 import { TABLE, elbow, lineTable, pathFrame } from '../ops/ro-stack/dashboard/odin-strike-path.mjs';
@@ -211,8 +212,8 @@ test('太短放手＝不施展；沒動就放手＝點一下，照舊給底下�
 // ---- 大招就緒的開場（R33、R34）
 // ---- 累積與可以斬了（R43～R48）：負片從主角擴開再收回。跑假時鐘：每 16 毫秒一格，記下打了哪些鼓、負片多大
 const SIZE = { short: 430, full: 900 };
-function chest({ step = 16, from = 5000 } = {}) {
-  const drums = [], hints = [], c = { t: from, drums, hints, max: 0 }; c.h = createHeart({ beat: (name, i) => drums.push({ t: c.t, name, i }), hint: () => hints.push(c.t) });
+function chest({ step = 16, from = 5000, aside } = {}) {
+  const drums = [], hints = [], c = { t: from, drums, hints, max: 0 }; c.h = createHeart({ beat: (name, i) => drums.push({ t: c.t, name, i }), hint: () => hints.push(c.t), aside });
   c.run = (ms, each) => { const list = []; for (const end = c.t + ms; c.t < end; c.t += step) { const p = c.h.at(c.t, () => SIZE); list.push({ t: c.t, r: p?.r ?? 0, k: p ? p.k : 0, zoom: p?.zoom ?? 1, glow: p?.glow ?? 0, full: p?.full ?? false }); each?.(p); } return list; }; return c;
 }
 const flips = list => { let n = 0, on = false; const at = []; for (const p of list) { const now = p.r * p.k > 20; if (now !== on) { on = now; if (on) { n++; at.push(p.t); } } } return { n, at }; }; // 進出負片幾次
@@ -224,6 +225,12 @@ test('累積：神力過 20／40／60／80% 各小跳一次，一次比一次遠
 });
 test('一次倒一大群跨過好幾關：只跳最遠那一關；太密的等滿 3 秒再跳最新的（R47-2、R44 光敏）', () => {
   const c = chest(); c.h.step(0, c.t); c.run(300); c.h.step(1, c.t); c.run(400); c.h.step(2, c.t); const list = c.run(6000); assert.deepEqual(c.drums.map(d => [d.name, d.i]), [['step', 0], ['step2', 0], ['step', 2], ['step2', 2]]); assert.ok(c.drums[2].t - c.drums[0].t >= HEART.gapMs && c.drums[2].t - c.drums[0].t < HEART.gapMs + 40); assert.equal(flips(list).n, 1);
+});
+test('主畫面正在漫畫分格、離場空拍時過關：先記著，回到主角那一格補跳一次、只跳最新那一關，離上一次照樣隔 3 秒；神力變少就不算了；可以斬了就直接心跳（12/23 沉浸狩獵）', () => {
+  let away = true; const c = chest({ aside: () => away }), steps = () => c.drums.filter(d => d.name === 'step'); c.h.step(0, c.t); c.run(9000); c.h.set(false, c.t); c.h.step(1, c.t); assert.ok(c.run(9000).every(p => p.r === 0)); assert.equal(c.drums.length, 0, '分格中：不跳、不響');
+  away = false; const t = c.t; c.run(8000); assert.deepEqual(c.drums.map(d => [d.name, d.i]), [['step', 1], ['step2', 1]], '只補一次、最新那一關'); assert.ok(c.drums[0].t - t <= 16, '回來那一格就跳'); assert.equal(c.h.busy(), false);
+  c.h.step(2, c.t); c.run(700); away = true; c.h.step(3, c.t); c.run(1000); away = false; c.run(5000); assert.deepEqual(steps().map(d => d.i), [1, 2, 3]); assert.ok(steps()[2].t - steps()[1].t >= HEART.gapMs, '光敏：一樣隔 3 秒');
+  away = true; c.h.step(1, c.t); c.run(500); c.h.skip(); away = false; c.run(5000); assert.equal(steps().length, 3, '神力變少：記著的不算'); away = true; c.h.step(3, c.t); c.run(500); away = false; c.h.set(true, c.t); c.run(3000); assert.equal(steps().length, 3); assert.equal(c.drums.at(-2).name, 'lub', '可以斬了：直接心跳');
 });
 test('可以斬了：每 3.2 秒一次心跳——第一下鼓 150 毫秒內從主角擴滿畫面（先快後慢），停 280 毫秒，第二下鼓 220 毫秒收回主角（先慢後快）、收到底主角亮一下；跳 5 次休息 10 秒再來（R44～R47）', () => {
   assert.deepEqual([HEART.everyMs, HEART.beats, HEART.restMs, HEART.outMs, HEART.holdMs, HEART.inMs], [3200, 5, 10000, 150, 280, 220]); const c = chest(), t0 = c.t; c.h.set(true, c.t); const list = c.run(5 * 3200 + 10000 + 3100), at = ms => list[Math.round(ms / 16)];
@@ -372,10 +379,20 @@ test('身上的星雲每格最多五次小繪製（腳下、背後的雲與星�
     const n = e.heights; e.dead = false; await e.run(200); const m = e.heights; await e.run(60); assert.equal(e.heights, m, '站著不動：不用重量地面'); e.frame(16, [11, 20, 3]); assert.equal(e.heights, m + 49); assert.ok(m >= n);
   } finally { console.warn = quiet; }
 });
-test('主角在畫面上越大、繞身與柔光越淡：正常距離完全不變、約 55% 以上不畫，只留腳下；鏡頭硬切的那一格就對（正式機沉浸近鏡頭：放大成半個畫面、蓋住臉）', async () => {
-  const far = share => A.farAt(...lens(share), [10, 20, 3]); for (const v of [0.05, 0.22, 0.34]) assert.equal(far(v), 1, `${v}`); for (const v of [0.56, 0.7, 2]) assert.equal(far(v), 0, `${v}`); assert.ok(far(0.45) > 0.4 && far(0.45) < 0.6); assert.ok(far(0.4) > far(0.45) && far(0.45) > far(0.5));
-  const e = fakeAura(); e.v = 1; await e.run(200); assert.equal(e.frame(), 5); const full = e.draws(); assert.ok(full.slice(1).every(d => d.alpha > 0.99), '正常距離不變');
-  e.share = 0.45; assert.equal(e.frame(0), 5); const half = e.draws(); assert.ok(half.slice(1).every((d, i) => Math.abs(d.alpha - full[i + 1].alpha * far(0.45)) < 1e-6), '同一格就照新的鏡頭淡，前後同一個值'); assert.equal(half[0].alpha, full[0].alpha, '腳下不動'); e.share = 0.6; assert.equal(e.frame(0), 1, '近鏡頭只剩腳下'); e.share = 0.22; assert.equal(e.frame(0), 5, '切回來也是當格');
+test('沉浸近鏡頭：主角佔三成以內完全不變；變大時團數減少、繞身一直在；七成五以上才慢慢收，九成以上只留腳下；鏡頭硬切的那一格就對（正式機 12/23：拍主角時星雲不見了）', async () => {
+  const { farOf: far, fewOf: few, lessOf: less } = A, at = share => A.shareAt(...lens(share), [10, 20, 3]); for (const v of [0.05, 0.22, 0.6, 2]) assert.ok(Math.abs(at(v) - v) < 1e-6);
+  for (const v of [0.05, 0.22, 0.3]) assert.deepEqual([far(v), few(v), less(v)], [1, 0, 0], `${v}：正常距離不變`); for (const v of [0.42, 0.6, 0.75]) assert.deepEqual([far(v), few(v)], [1, 1], `${v}：還在，團數減完了`); for (const v of [0.9, 1.5, 9]) assert.equal(far(v), 0, `${v}：只留腳下`);
+  let was = [1, 0, 0]; for (let v = 0.25; v < 1; v += 0.005) { const now = [far(v), few(v), less(v)]; assert.ok(now[0] <= was[0] && now[1] >= was[1] && now[2] >= was[2] && now.every((x, i) => Math.abs(x - was[i]) < 0.08), `${v.toFixed(3)}：一點一點變，不跳`); was = now; }
+  // 著色器裡「第幾團留下來」那一條，照抄出來算：36 → 13 → 8 團，少掉的是慢慢變淡，留下的繞一圈都有
+  const [, by, of] = /rank = mod\(n \* ([0-9]+)[.], ([0-9]+)[.]\)/.exec(A.AURA_GLSL.AURA_VS), rule = /keep = ([^;]+);/.exec(A.AURA_GLSL.AURA_VS)[1], keep = (x, y) => Array.from({ length: Number(of) }, (_, n) => runInNewContext(rule, { rank: n * by % of, uFew: { x, y } })), left = list => list.flatMap((k, n) => (k >= 0.004 ? [n] : []));
+  assert.deepEqual([keep(0, 0), keep(1, 0), keep(1, 1)].map(k => left(k).length), [36, 13, 8]); assert.ok(keep(0, 0).every(k => k === 1), '正常距離：每一團照舊'); assert.ok(keep(0.5, 0).every(k => k === 1 || k === 0.5), '一半的時候：要走的那些剩一半濃'); for (const list of [left(keep(1, 0)), left(keep(1, 1))]) assert.ok(list.every((n, i) => (list[i + 1] ?? list[0] + 36) - n <= 5), `留下的沒有擠在一邊 ${list}`);
+  const e = fakeAura(), sent = () => e.log.findLast(([k, name]) => k === 'uniform2f' && name === 'uFew').slice(2); e.v = 1; await e.run(200); assert.equal(e.frame(), 5); const full = e.draws(); assert.ok(full.every(d => d.alpha > 0.99)); assert.deepEqual(sent(), [0, 0]);
+  e.share = 0.6; assert.equal(e.frame(0), 5, '近鏡頭繞身還在'); assert.deepEqual(e.draws(), full, '不是整個變淡，是團數變少'); assert.ok(sent()[0] === 1 && sent()[1] > 0.9); e.share = 0.825; assert.equal(e.frame(0), 5); const half = e.draws(); assert.ok(half.slice(1).every(d => Math.abs(d.alpha - full[1].alpha * far(0.825)) < 1e-6 && d.alpha > 0.4 && d.alpha < 0.6), '同一格就照新的鏡頭淡，前後同一個值'); assert.equal(half[0].alpha, full[0].alpha, '腳下不動');
+  e.share = 0.95; assert.equal(e.frame(0), 1, '貼到臉上：只剩腳下'); e.share = 0.22; assert.equal(e.frame(0), 5, '切回來也是當格');
+});
+test('腳下有星雲的時候才叫接線端別畫主角的圓影：還沒長出來、淡掉之後、圖載不到都照舊', async () => {
+  const e = fakeAura(), got = () => e.aura.treads(); assert.equal(got(), false); e.v = 0.2; await e.run(2); assert.equal(got(), false, '剛開始長：還很淡'); await e.run(200); assert.equal(got(), true); e.look = 'feet'; await e.run(100); assert.equal(got(), true, '省電只留腳下：也一樣'); e.v = 0; await e.run(200); assert.equal(got(), false);
+  const quiet = console.warn; console.warn = () => {}; try { const f = fakeAura({ fail: true }); f.v = 1; await f.run(200); assert.equal(f.aura.treads(), false); } finally { console.warn = quiet; }
 });
 test('身上的就是這一輪要劈開的那張：劈完淡掉才換下一張；沒畫的時候時間不走；全部還得回去；載不到就沒有、不會一直要（R49-3）', async () => {
   const quiet = console.warn; console.warn = () => {}; try {
@@ -388,7 +405,7 @@ test('身上的就是這一輪要劈開的那張：劈完淡掉才換下一張�
 // ---- 抓節奏（樣片；g211-strike-timing prompt.txt 12/23）----
 const KINDS = ['disc', 'iris', 'ring'], AIM = { short: 390, full: 700, goal: 78 };
 function beatbox({ kind = 'disc', pace = 'mid', step = 16, calm = false, eco = false, good } = {}) { // 跑假時鐘；drums 記的是「聽到的時刻」＝叫的時候＋還要等幾毫秒
-  const drums = [], b = { t: 0, drums }; b.h = R.createHeart({ beat: (name, i, ahead = 0) => drums.push({ t: b.t + ahead, name, i }), rhythm: { kind, ...R.PACE[pace], good } }); b.h.set(true, -R.RHYTHM.lead, calm, eco); b.look = () => b.h.at(b.t, () => AIM);
+  const drums = [], b = { t: -R.RHYTHM.lead, drums }; b.h = R.createHeart({ beat: (name, i, ahead = 0) => drums.push({ t: b.t + ahead, name, i }), rhythm: { kind, ...R.PACE[pace], good } }); b.h.set(true, -R.RHYTHM.lead, calm, eco); b.look = () => b.h.at(b.t, () => AIM);
   b.to = t => { const list = []; while (b.t + step <= t) { const c = b.look(); list.push({ t: b.t, c }); b.t += step; } b.t = t; return list; }; b.lead = R.RHYTHM.counts * R.PACE[pace].step; b.all = R.PACE[pace].step * R.PACE[pace].loop; return b;
 }
 const negative = c => (c && c.k > 0.01 && (c.flip ? c.r < AIM.full - 1 : c.r > 1) ? 1 : 0);

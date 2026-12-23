@@ -48,11 +48,11 @@ export function beatAt(ms, { outMs, holdMs, inMs } = HEART) {
   return { r: 0, glow: (1 - c / HEART.glowMs) ** 2 * Math.min(1, c / 30), still: 0, phase: 'glow' };
 }
 // 負片現在多大：set 可不可以斬、step 神力過了第幾關、touch 手指碰了（擴滿停住）、drop 收回主角、reset 立刻沒有。at(毫秒, () => { short 短邊, full 蓋滿要多遠 }；要畫才會問) → { r 半徑 px, k 濃度 0～1, glow, zoom, duck, full }；null＝不用畫。
-// beat(name, i, 還要等幾毫秒)：該打鼓了（和負片同一格）：step 小跳、lub 第一下、dub 第二下、count 抓節奏的預告；hint()：該示範劃法了
+// beat(name, i, 還要等幾毫秒)：該打鼓了（和負片同一格）：step 小跳、lub 第一下、dub 第二下、count 抓節奏的預告；hint()：該示範劃法了；aside()：現在不要小跳，先記著，可以了再跳最新的那一關
 // rhythm：抓節奏 { kind, step 一拍幾毫秒, loop 一輪幾拍, good 不錯的範圍 }；kind＝'disc' 甲（負片是環裡面那一塊，往主角縮）、'iris' 乙（負片在環外面，從四周合攏）、'ring' 丙（只有環，重疊那一下負片才從主角張開）。沒給＝現在的心跳
-export function createHeart({ beat = () => {}, hint = () => {}, rhythm = null } = {}) {
+export function createHeart({ beat = () => {}, hint = () => {}, aside = () => false, rhythm = null } = {}) {
   let lap = null, goal = 0, hit = null, miss = null, drum = -1, seen = null, wasMs = null, jam = null; // 抓節奏：第幾輪、這一輪的目標環多大、命中在哪、這一輪 MISS 在哪、打到第幾拍、上一格畫的環、上一格的時刻、哪一輪畫面卡過
-  let mode = 'off', t0 = 0, last = -Infinity, index = 0, from = { r: 0, k: 1 }, calm = false, eco = false, queued = null, shown = null, spent = false; const said = new Set(); // last 上一次跳動的起點；queued 太密的小跳：先記著；spent 省電版已經跳過那一次
+  let mode = 'off', t0 = 0, last = -Infinity, index = 0, from = { r: 0, k: 1 }, calm = false, eco = false, queued = null, shown = null, spent = false; const said = new Set(); // last 上一次跳動的起點；queued 太密、或主畫面不是主角時的小跳：先記著；spent 省電版已經跳過那一次
   const say = (key, call) => { if (!said.has(key)) { said.add(key); call(); } }; // 每一下只叫一次
   const enter = (next, t) => { from = shown ? { r: shown.r, k: shown.k, flip: shown.flip, core: shown.core } : { r: 0, k: calm ? 0 : 1 }; mode = next; t0 = t; drum = -1; lap = wasMs = jam = null; said.clear(); };
   const drums = (p, tag, first, second, i) => { say(`${tag}a`, () => beat(first, i)); if (p.phase === 'in' || p.phase === 'glow') say(`${tag}b`, () => beat(second, i)); }; // 畫面卡一格跳過了某一段：該打的照樣打
@@ -109,7 +109,8 @@ export function createHeart({ beat = () => {}, hint = () => {}, rhythm = null } 
     },
     // 神力過了第 i 關：小跳一次；離上一次太近就等一下、只跳最新的那一關
     step(i, t) { if (calm || eco || (mode !== 'off' && mode !== 'step')) return; queued = { i, keep: true }; this.tick(t); },
-    tick(t) { if (queued && mode === 'off' && t >= last + HEART.gapMs) { index = queued.i; queued = null; last = t; enter('step', t); } },
+    tick(t) { if (queued && mode === 'off' && t >= last + HEART.gapMs && !aside()) { index = queued.i; queued = null; last = t; enter('step', t); } },
+    skip() { queued = null; }, // 神力變少了：記著的那一關不算了
     // 手指按下的那一刻就判定（只有抓節奏）→ { grade 哪一級, dt 差幾毫秒（負＝早；−∞＝還沒開始數） }；沒開抓節奏、或這一圈已經 MISS 過＝null。
     // 命中：世界馬上停在負片，等玩家畫。MISS：負片退回去，鼓和環照走
     press(t) {
