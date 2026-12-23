@@ -7,12 +7,18 @@
 // 借鏡：lobby-rotate-diag.mjs normalizeRotateDiag（同一個滾動紀錄檔的白名單正規化，伺服器用同一個函式）。原廠對照見 g211-crash-report REPORT。
 // G8L-211 iphone-hang（12/17：iPhone 14 Pro 開頁約 40 秒就死，只留下一筆）：開頁前 90 秒每 5 秒一筆（early），之後照舊每 10 秒。
 export const DIARY = Object.freeze({ key: 'odin.hunt.diary', keep: 20, levels: Object.freeze([3, 7]), everyMs: 10000, earlyMs: 5000, earlyS: 90 });
-const ACTION = 'immersive_hunt_diag';
+const ACTION = 'immersive_hunt_diag', MOST = 8000; // MOST：一份最多幾個字（觀測資料一次 ≤8 KB）
+// pace（幀數計畫 g211-fps-hunt FPS-0）：平衡器那幾筆只記「決定升降那一秒」，不是平常值。同一張圖、同一種模式、抬不抬頭、怪多不多算一段：n 幾格，d16／d33／d50／d99＝隔 16.7、33.3、50 毫秒、更久的各幾成（%），
+// avgMs 平均（一格最多算 100 毫秒）、main 主程式、worstMs 最慢那格、why 那格比前一格多了什麼（causeOf）。換段或滿 5 分鐘記一筆，不到 300 格的不記
+const PACE = Object.freeze({ least: 300, mostMs: 300000, capMs: 100, crowd: 12 }), QUOTA = { level: DIARY.levels, pace: [0, 6], fxprobe: [0, 3] }; // QUOTA：有自己位子的（最早幾筆＋最近幾筆），不佔水位那 20 筆
+export const band = ms => (ms < 25 ? 0 : ms < 41.7 ? 1 : ms < 58.3 ? 2 : 3); // 16.7、33.3、50 毫秒、更久：分界取兩個節奏的中間
+// 這一格比上一格多了什麼：p 編了幾支程式、t 建了幾張貼圖、m 多傳幾 MB、L 還在載圖；x＝沒看到特別的事。a、b：前後兩格的 { prog, tex, bytes }
+export const causeOf = (a, b, loading) => [['p', b.prog - a.prog], ['t', b.tex - a.tex], ['m', Math.round((b.bytes - a.bytes) / 104857.6) / 10]].filter(([, v]) => v > 0).map(([k, v]) => k + v).join('') + (loading ? 'L' : '') || 'x';
 // iphone-hang 17:15（使用者：一按狩獵沉浸就卡死）：enterPress＝按下當下、任何配置之前先寫；step＝進場每一步做完（step 欄是哪一步）；restored＝context 回來。
 // strike（R42，使用者 iPhone 出招沒聲音）：諸神黃昏斷界一刀演完寫一筆，snd＝每一聲「名稱:響了/叫了@最晚毫秒~輸出峰值-沒響的原因x幾次」（odin-strike-sound.mjs end）；最近 3 刀不會被水位擠掉，正常離開也會送。
-const KINDS = new Set(['enter', 'exit', 'tick', 'comicStart', 'comicEnd', 'fold', 'lost', 'error', 'show', 'hide', 'enterPress', 'step', 'restored', 'level', 'strike', 'fxprobe']), STRIKES = 3, SENT = new Set(['strike', 'level', 'fxprobe']); // SENT：正常離開也送的；fxprobe：手機一鍵實測的結果（odin-fxprobe.mjs，網址帶 ?fxprobe=1 才會有），留最近一次； level：畫質平衡器升降（odin-balance.mjs；使用者 12/23 手機待機也收到最低，那時查不到原因）：was → lv 哪級到哪級、step 原因、avgMs 當時一秒平均幾毫秒、load 還在載圖、mobs 幾隻怪、full 全螢幕、look 抬頭看；哪張地圖、狩獵或城鎮都記，最早 3 筆＋最近 7 筆不會被水位擠掉（剛開頁那段最要緊），正常離開也會送
-const NUMBERS = ['t', 'up', 'fps', 'worstMs', 'comicMaxMs', 'pipLevel', 'canvasM', 'heapMB', 'comics', 'gfx', 'tex', 'buf', 'texMB', 'canvasMB', 'samples', 'lv', 'was', 'avgMs', 'load', 'mobs', 'full', 'look'];
-const WORDS = { shot: /^[A-Za-z0-9:_-]{1,24}$/, map: /^[A-Za-z0-9@._-]{1,24}$/, mode: /^(?:hunt|immersive|explore|full)$/, step: /^[a-z0-9]{1,16}$/, msg: /^[^<>\n]{1,120}$/, file: /^[\w.-]{1,60}$/, snd: /^[\w:/@~. -]{1,400}$/, fx: /^[\w:;/.-]{1,700}$/ };
+const KINDS = new Set(['enter', 'exit', 'tick', 'comicStart', 'comicEnd', 'fold', 'lost', 'error', 'show', 'hide', 'enterPress', 'step', 'restored', 'level', 'strike', 'fxprobe', 'pace']), STRIKES = 3, SENT = new Set(['strike', 'level', 'fxprobe', 'pace']); // SENT：正常離開也送的；fxprobe：手機一鍵實測的結果（odin-fxprobe.mjs，網址帶 ?fxprobe=1 才會有）；pace：平常的格距分布（下面 PACE）；level：畫質平衡器升降（odin-balance.mjs；使用者 12/23 手機待機也收到最低，那時查不到原因）：was → lv 哪級到哪級、step 原因、avgMs 當時一秒平均幾毫秒、main 那時主程式自己一格花幾毫秒（畫面太重還是主程式忙，靠它分）、load 還在載圖、mobs 幾隻怪、full 全螢幕、look 抬頭看；哪張地圖、狩獵或城鎮都記，最早 3 筆＋最近 7 筆不會被水位擠掉（剛開頁那段最要緊），正常離開也會送
+const NUMBERS = ['t', 'up', 'fps', 'worstMs', 'comicMaxMs', 'pipLevel', 'canvasM', 'heapMB', 'comics', 'gfx', 'tex', 'buf', 'texMB', 'canvasMB', 'samples', 'lv', 'was', 'avgMs', 'load', 'mobs', 'full', 'look', 'main', 'n', 'd16', 'd33', 'd50', 'd99'];
+const WORDS = { shot: /^[A-Za-z0-9:_-]{1,24}$/, map: /^[A-Za-z0-9@._-]{1,24}$/, mode: /^(?:hunt|immersive|explore|full)$/, step: /^[a-z0-9]{1,16}$/, msg: /^[^<>\n]{1,120}$/, file: /^[\w.-]{1,60}$/, snd: /^[\w:/@~. -]{1,400}$/, fx: /^[\w:;/.|-]{1,700}$/, why: /^[\w.]{1,24}$/ };
 const DEVICE = { os: /^(?:ios|android|desktop)$/, browser: /^[A-Za-z]{1,16}$/, screen: /^\d{2,5}x\d{2,5}$/, web: /^[\w.-]{1,40}$/ };
 const finite = v => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
 const pick = (input, numbers, words) => {
@@ -26,7 +32,7 @@ const device = input => (input && typeof input === 'object' ? { ...pick(input, [
 // 伺服器與頁面共用：只留白名單欄位；不合格的整筆不收（null）。
 export function normalizeHuntDiag(input) {
   if (input?.actionId !== ACTION || !Array.isArray(input.rows) || !input.rows.length || finite(input.timestamp) === null) return null;
-  const rows = input.rows.slice(-DIARY.keep - DIARY.levels[0] - DIARY.levels[1]).map(row).filter(Boolean), dev = device(input.dev);
+  const rows = input.rows.slice(-DIARY.keep - STRIKES - Object.values(QUOTA).flat().reduce((a, x) => a + x)).map(row).filter(Boolean), dev = device(input.dev);
   const reopen = pick(input, ['gapS'], { nav: NAV }); // iphone-hang 18:00：送出這筆的那一頁怎麼開的（reload＝系統殺頁後自動重載的線索）、距上一頁最後一筆幾秒
   return rows.length ? { actionId: ACTION, timestamp: input.timestamp, unclean: input.unclean === true, rows, ...(dev && { dev }), ...reopen } : null;
 }
@@ -44,7 +50,7 @@ export function deviceOf(nav = globalThis.navigator, win = globalThis) {
 }
 // 貼圖／緩衝存活數（建立減刪除）：只包 create／delete 加減計數，不存清單；同一張刪兩次只減一次。context 一建好就包（odin-rbl-stage boot）。
 // texBytes（iphone-hang）：貼圖估計位元組＝上傳時第 0 層 寬×高×每像素（generateMipmap 加三分之一、texStorage 照層數），刪掉時扣回；只在上傳／刪除時算，每幀不碰。
-export const live = { tex: 0, buf: 0, texBytes: 0 };
+export const live = { tex: 0, buf: 0, texBytes: 0, prog: 0 }; // prog：編過幾支程式
 const held = new WeakMap(), whole = new WeakSet(); // texture -> 估計位元組；whole：縮圖鏈那三分之一已經算進去的（每幀重做縮圖鏈的，不再加一次）
 const BPP = gl => new Map([[gl.RGBA, 4], [gl.RGB, 3], [gl.LUMINANCE_ALPHA, 2], [gl.LUMINANCE, 1], [gl.ALPHA, 1], [gl.RED, 1], [gl.RG, 2], [gl.R8, 1], [gl.RG8, 2], [gl.RGB565, 2], [gl.RGB5_A1, 2]]);
 function hold(gl, binding, bytes, mips = false) { const t = gl.getParameter(binding); if (!t || typeof t !== 'object' || t.diaryGone) return; live.texBytes += bytes - (held.get(t) ?? 0); held.set(t, bytes); if (mips) whole.add(t); else whole.delete(t); }
@@ -57,6 +63,7 @@ export function countGl(gl) {
     gl[make] = function (...args) { const o = create.apply(this, args); if (o) live[key]++; return o; };
     gl[drop] = function (o) { if (o && typeof o === 'object' && !o.diaryGone) { o.diaryGone = true; live[key]--; if (key === 'tex') { live.texBytes -= held.get(o) ?? 0; held.delete(o); } } return remove.call(this, o); };
   }
+  const link = gl.linkProgram; if (typeof link === 'function') gl.linkProgram = function (...args) { live.prog++; return link.apply(this, args); };
   const bpp = BPP(gl), T2 = gl.TEXTURE_BINDING_2D, TA = gl.TEXTURE_BINDING_2D_ARRAY, wrap = (name, bytes) => { const f = gl[name]; if (typeof f === 'function') gl[name] = function (...a) { try { const b = bytes(a); if (b) hold(this, b[0], b[1], b[2]); } catch { /* an estimate only */ } return f.apply(this, a); }; };
   wrap('texImage2D', a => (a[0] !== gl.TEXTURE_2D || a[1] !== 0 ? null : [T2, (a.length >= 8 ? a[3] * a[4] : sized(a[5]).reduce((x, y) => x * y)) * (bpp.get(a.length >= 8 ? a[6] : a[3]) ?? 4)]));
   wrap('texStorage2D', a => (a[0] !== gl.TEXTURE_2D ? null : [T2, a[3] * a[4] * (bpp.get(a[2]) ?? 4) * (a[1] > 1 ? 4 / 3 : 1), a[1] > 1]));
@@ -84,19 +91,22 @@ export function takeHuntDiary(storage, now = Date.now(), nav = navType()) {
   const { rows, dev } = carried.get(storage); carried.set(storage, { rows: [], dev: null });
   if (!rows.length) return null;
   const last = rows.at(-1)?.t, unclean = rows.at(-1)?.kind !== 'hide';
-  return normalizeHuntDiag({ actionId: ACTION, timestamp: now, unclean, rows: unclean ? rows : rows.filter(r => SENT.has(r?.kind)), dev, nav, gapS: typeof last === 'number' ? (now - last) / 1000 : undefined });
+  const out = normalizeHuntDiag({ actionId: ACTION, timestamp: now, unclean, rows: unclean ? rows : rows.filter(r => SENT.has(r?.kind)), dev, nav, gapS: typeof last === 'number' ? (now - last) / 1000 : undefined });
+  for (const kind of ['strike', 'pace', 'fxprobe', 'level']) { if (!out || JSON.stringify(out).length <= MOST) break; out.rows = out.rows.filter(r => r.kind !== kind); } // 太大：當機要看的水位先留著
+  return out?.rows.length ? out : null;
 }
 // 連線被其他視窗接管（頁面留著、不離開）＝正常：寫 hide、之後不再記；在這裡繼續（continueHere）才恢復。
 export function pauseDiary(on) { if (on) page.current?.note('hide'); page.paused = Boolean(on); if (!on) page.current?.note('show'); }
 // 頁面別處也記進同一份（諸神黃昏斷界）；日記還沒開就不記。
 export const noteDiary = (kind, extra) => page.current?.note(kind, extra);
-// 只留最近 20 筆；斷界最近 3 筆就算比較舊也留著（水位每 10 秒一筆，三分鐘就會把它擠掉）；平衡器升降另外算：最早幾筆＋最近幾筆
+// 只留最近 20 筆；斷界最近 3 筆就算比較舊也留著（水位每 10 秒一筆，三分鐘就會把它擠掉）；平衡器升降、格距、實測另外算（QUOTA）
 function trim(list) {
-  const steps = list.filter(r => r?.kind === 'level'), [first, late] = DIARY.levels, held = new Set([...steps.slice(0, first), ...steps.slice(first).slice(-late), ...list.filter(r => r?.kind === 'strike').slice(-STRIKES), list.findLast(r => r?.kind === 'fxprobe')]);
-  let drop = list.length - steps.length - DIARY.keep; return list.filter(r => held.has(r) || (r?.kind !== 'level' && drop-- <= 0));
+  const held = new Set(list.filter(r => r?.kind === 'strike').slice(-STRIKES)); let drop = list.length - DIARY.keep;
+  for (const [kind, [first, late]] of Object.entries(QUOTA)) { const own = list.filter(r => r?.kind === kind); drop -= own.length; for (const r of [...own.slice(0, first), ...own.slice(first).slice(-late)]) held.add(r); }
+  return list.filter(r => held.has(r) || (!Object.hasOwn(QUOTA, r?.kind) && drop-- <= 0));
 }
 // storage：localStorage（不能用就什麼都不做）。snap()：每 10 秒那一筆的水位（舞台給）。win：頁面（離開、切背景、未捕捉錯誤）。
-export function createHuntDiary({ storage, snap = () => ({}), win = globalThis }) {
+export function createHuntDiary({ storage, snap = () => ({}), win = globalThis, loading = () => false }) { // loading()：還在載圖嗎
   carry(storage);
   let from = null, frames = 0, worst = 0, comicMax = 0, lastMsg = null;
   const note = (kind, extra = {}) => {
@@ -113,8 +123,22 @@ export function createHuntDiary({ storage, snap = () => ({}), win = globalThis }
     lastMsg = msg; note('error', { msg, file: String(file ?? '').split(/[?#]/)[0].split('/').pop() });
   };
   const on = (target, type, fn) => { try { target?.addEventListener?.(type, fn); } catch { /* no DOM */ } };
-  on(win, 'pagehide', () => note('hide'));
-  on(win.document, 'visibilitychange', () => { if (win.document.visibilityState === 'hidden') note('hide'); else { from = null; note('show'); } });
+  // 平常的格距分布：10 秒一小段（now3），跟水位那一筆一起看是不是同一種情況，是就加進這一段（part）
+  const fresh = () => ({ n: 0, ms: 0, sum: 0, main: 0, d: [0, 0, 0, 0], worst: 0, why: 'x' }), was = { prog: 0, tex: 0, bytes: 0 }; let bit = fresh(), part = null;
+  function count(ms, busy) { // 每格：只做加法
+    bit.n++; bit.ms += ms; bit.sum += Math.min(ms, PACE.capMs); bit.main += busy; bit.d[band(ms)]++;
+    if (ms > bit.worst) { bit.worst = ms; bit.why = causeOf(was, { prog: live.prog, tex: live.tex, bytes: live.texBytes }, loading()); }
+    was.prog = live.prog; was.tex = live.tex; was.bytes = live.texBytes;
+  }
+  function flush() { const p = part; part = null; if (!p || p.n < PACE.least) return; const share = i => p.d[i] * 100 / p.n; note('pace', { ...p.at, n: p.n, d16: share(0), d33: share(1), d50: share(2), d99: share(3), avgMs: p.sum / p.n, main: p.main / p.n, worstMs: p.worst, why: p.why }); }
+  function settle(up, s) { // 這一小段是哪一種情況；換了就把前一段記下來
+    const { map, mode, full, look, mobs, lv } = s, key = [map, mode, full, look, mobs >= PACE.crowd].join(), b = bit; bit = fresh();
+    if (part && (part.key !== key || part.ms >= PACE.mostMs)) flush();
+    part ??= { ...fresh(), key }; part.at = { up, map, mode, full, look, mobs, lv };
+    part.n += b.n; part.ms += b.ms; part.sum += b.sum; part.main += b.main; b.d.forEach((v, i) => { part.d[i] += v; }); if (b.worst > part.worst) { part.worst = b.worst; part.why = b.why; }
+  }
+  on(win, 'pagehide', () => { flush(); note('hide'); });
+  on(win.document, 'visibilitychange', () => { if (win.document.visibilityState === 'hidden') { flush(); note('hide'); } else { from = null; note('show'); } });
   on(win, 'error', e => fault(e?.message, e?.filename));
   on(win, 'unhandledrejection', e => fault(e?.reason?.message ?? e?.reason));
   page.current = {
@@ -123,13 +147,14 @@ export function createHuntDiary({ storage, snap = () => ({}), win = globalThis }
     mark(kind, step) { let canvasMB; try { canvasMB = snap().canvasMB; } catch { /* no stage */ } note(kind, { step, up: (win.performance?.now?.() ?? NaN) / 1000, texMB: live.texBytes / 1048576, tex: live.tex, buf: live.buf, canvasMB }); },
     // 平衡器升降一筆：連同那一刻的地圖、模式、是否在載圖、怪數、全螢幕、抬頭
     level(step) { let s = {}; try { s = snap(); } catch { /* no stage */ } note('level', { up: (win.performance?.now?.() ?? NaN) / 1000, map: s.map, mode: s.mode, gfx: s.gfx, load: s.load, mobs: s.mobs, full: s.full, look: s.look, ...step }); },
-    // 地圖畫面的每一幀（tick：Legacy 的 Renderer.tick；ms：上一幀的間隔；comic：上一幀是分格）。切回前景後的第一幀不算（背景暫停）。
-    frame(tick, ms, comic) {
-      if (from === null) { from = tick; frames = 0; worst = 0; comicMax = 0; return; }
-      frames++; if (ms > worst) worst = ms; if (comic && ms > comicMax) comicMax = ms;
+    rest() { from = null; }, // 一鍵實測中：同一格連畫好幾次，不是平常的樣子，這段不記
+    // 地圖畫面的每一幀（tick：Legacy 的 Renderer.tick；ms：上一幀的間隔；comic：上一幀是分格；busy：上一幀主程式花幾毫秒）。切回前景後的第一幀不算（背景暫停）。
+    frame(tick, ms, comic, busy = 0) {
+      if (from === null) { from = tick; frames = 0; worst = 0; comicMax = 0; bit = fresh(); return; }
+      frames++; count(ms, busy); if (ms > worst) worst = ms; if (comic && ms > comicMax) comicMax = ms;
       if (tick - from < ((win.performance?.now?.() ?? Infinity) < DIARY.earlyS * 1000 ? DIARY.earlyMs : DIARY.everyMs)) return;
-      const heap = win.performance?.memory?.usedJSHeapSize; // Chromium 才有；iPhone 沒有就不記
-      note('tick', { up: (win.performance?.now?.() ?? NaN) / 1000, ...snap(), tex: live.tex, buf: live.buf, texMB: live.texBytes / 1048576, heapMB: heap / 1048576, fps: (frames * 1000) / (tick - from), worstMs: worst, comicMaxMs: comicMax });
+      const heap = win.performance?.memory?.usedJSHeapSize, up = (win.performance?.now?.() ?? NaN) / 1000, s = snap(); // heap：Chromium 才有；iPhone 沒有就不記
+      settle(up, s); note('tick', { up, ...s, tex: live.tex, buf: live.buf, texMB: live.texBytes / 1048576, heapMB: heap / 1048576, fps: (frames * 1000) / (tick - from), worstMs: worst, comicMaxMs: comicMax });
       from = tick; frames = 0; worst = 0; comicMax = 0;
     },
   };
