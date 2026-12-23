@@ -47,6 +47,7 @@ import Client from './vendor/rbl/Core/Client.js';
 import Mouse from './vendor/rbl/__stubs__/Controls/MouseEventHandler.js';
 import { ACTOR_SHADOW, pickCast } from './odin-actor-shadow.mjs';
 import { installActorView } from './odin-actor-view.mjs';
+import { installActorSame } from './odin-actor-same.mjs';
 import { LOOK } from './odin-look.mjs';
 import { createDrone, DRONE, bounds, pillarAt, farClip, forward, boxesOf, boxIndex, createGyro, GYRO } from './odin-drone.mjs';
 import { createAutoPilot, decodeTable, noteOpen, readOpen, tableUrl, TABLE_ROOT } from './odin-drone-auto.mjs';
@@ -334,6 +335,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   // 人形影子這一刻最長伸身高的幾倍：沒有燈時大家背的都是同一個太陽（月亮），照它的仰角；有燈時每個人背的不一樣，用上限。平衡器收掉、省電、關著就沒有
   function casting() { const l = light(), lamps = l?.lamps.length; if (!l?.on || !((balance?.amount('shadow') ?? 1) > 0)) return null; const c = lamps ? null : pickCast([0, 0, 0], { dir: l.sun, power: 1 }, []); return { reach: lamps ? ACTOR_SHADOW.reach : c ? Math.hypot(c.dx, c.dz) : 0, most: ACTOR_SHADOW.most }; }
   const actors = installActorView({ EntityManager, Entity, EntityComposer, SpriteRenderer, SpriteBatch, Client, Camera, Session, shadow: casting, picking: () => !Number.isNaN(Mouse.screen.x) || !light() });
+  const alike = installActorSame({ EntityComposer, SpriteRenderer, Camera }); // 玩家的圖層沒變就不重抓；小視窗各記自己的合成圖（以前和主畫面共用一張，開著時每格互相蓋掉重拼）
   // 多跑的那一次：跳過 §8.4 表列的副作用（暫時換成空函式，畫完還原；和包 Sky.render、Damage.render 同一種做法，不改 vendor）。
   const SKIPS = [[Effects, 'spam'], [Sounds, 'render'], [OccluderFade, 'beginFrame'], [OccluderFade, 'renderQuery'], [MemoryManager, 'clean'], [PostProcess, 'prepare'], [PostProcess, 'render']]; // renderQuery：遮擋查詢只問主畫面的機位
   // 小視窗打洞（camera-polish 5；使用者 12/22 要小視窗留久一點，樹多的圖卻整格都是樹葉）：原廠的遮蔽淡化（點陣打洞，Renderer/Map/OccluderFade.js）只認主畫面的視線；子畫面那一遍換成它自己的眼睛，
@@ -357,8 +359,8 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     const from = scene(gl), glState = trackGlState(gl);
     // FPS-4 e：先整張清、再開剪裁框（主畫面等一下整張重畫）。開了剪裁框才清，手機的分塊顯示卡要先把整張舊畫面讀回來，只為了留住框外；畫完深度沒人要，也不必存。
     PostProcess.prepare = g => { g.bindFramebuffer(g.FRAMEBUFFER, from); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.viewport(0, 0, w, h); g.enable(g.SCISSOR_TEST); g.scissor(0, 0, w, h); };
-    try { write(view); Renderer.vFov = view.fov; eyeProjection(glMatrix.mat4.perspective, Camera.projection, view.fov, { width: w, height: h, cx: place[0] * w, cy: place[1] * h, scaleH: h }); shifted = true; glState.aside = true; actors.pane(true); legacy(tick, gl); }
-    finally { glState.aside = false; actors.pane(false); gl.disable(gl.SCISSOR_TEST); skips.forEach(([owner, name], i) => { owner[name] = kept[i]; }); }
+    try { write(view); Renderer.vFov = view.fov; eyeProjection(glMatrix.mat4.perspective, Camera.projection, view.fov, { width: w, height: h, cx: place[0] * w, cy: place[1] * h, scaleH: h }); shifted = true; glState.aside = true; actors.pane(true); alike.view(target); legacy(tick, gl); }
+    finally { glState.aside = false; actors.pane(false); alike.view(null); gl.disable(gl.SCISSOR_TEST); skips.forEach(([owner, name], i) => { owner[name] = kept[i]; }); }
     if (from) { gl.bindFramebuffer(gl.FRAMEBUFFER, from); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); }
     // R4：拷進這一格自己的貼圖，主畫面畫完再貼回（odin-hunt-panes.mjs）。
     // 子畫面的版面框：瀏覽器把外框對齊整數裝置像素，再內縮 2 px 線（odin-eye.css .odin-hunt-pip：border-box）＝舊畫布放大到的內容框

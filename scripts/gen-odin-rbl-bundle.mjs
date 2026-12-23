@@ -241,6 +241,22 @@ export const ACTOR_LEAN_SWAPS = Object.freeze({
 });
 export const actorLeanFill = (file, code) => swapped(file, ACTOR_LEAN_SWAPS[file], code);
 export const actorLean = { name: 'g8l-actor-lean', transform(code, id) { const file = Object.keys(ACTOR_LEAN_SWAPS).find(f => id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${f}`)); return file ? actorLeanFill(file, code) : null; } };
+// 玩家的圖層沒變就不重抓（g211-fps-actors）：抓圖層之前先問一次，一樣就直接畫上次那張合成圖；小視窗各記自己的一張。做法與原廠對照在 odin-actor-same.mjs。沒裝就是原廠。
+export const ACTOR_SAME_SWAPS = Object.freeze({
+  'Renderer/Entity/EntityRender.js': [
+    [/\t\t\t\t\tEntityComposer\.begin\(self\);\n/, '\t\t\t\t\tif (g8lSame(self, calcAnimation)) {\n\t\t\t\t\t\treturn;\n\t\t\t\t\t}\n\t\t\t\t\tEntityComposer.begin(g8lSeat(self));\n'],
+    [/\t\t\t\t\tEntityComposer\.end\(\);\n/, '\t\t\t\t\tEntityComposer.end();\n\t\t\t\t\tg8lNote(self);\n'],
+    [/\t\t\/\/ Not loaded yet\n\t\tif \(!spr \|\| !act\) \{\n/, '\t\t// Not loaded yet\n\t\tif (!spr || !act) {\n\t\t\tg8lMissing();\n'],
+    [/\t\tconst layers = animation\.layers;\n/, '\t\tconst layers = animation.layers;\n\t\tif (EntityComposer.active) {\n\t\t\tg8lPart(type, action, animation_id, animation.sound > -1 ? act.sounds[animation.sound] : null, files.pal && pal === spr);\n\t\t}\n'],
+  ],
+  'Renderer/Entity/EntityComposer.js': [
+    [/let cacheGL = null;\n/, 'let cacheGL = null;\nlet g8lUsed = null; // 這一輪用的那張（沒有圖層＝null）\n'],
+    [/function useEntry\(entry\) \{\n/, 'function useEntry(entry) {\n\tg8lUsed = entry;\n'],
+    [/\tstatic begin\(entity\) \{\n/, '\tstatic get g8lUsed() {\n\t\treturn g8lUsed;\n\t}\n\n\t// 這張還在不在、內容換了沒\n\tstatic g8lKept(owner, entry, key) {\n\t\treturn cache.get(owner) === entry && entry.key === key && cacheGL === SpriteRenderer.gl;\n\t}\n\n\t// 不看圖層，把這張再畫一次（同 end 裡鑰匙一樣的那一路）\n\tstatic g8lAgain(owner, entry) {\n\t\tactive = null;\n\t\tentry.lastUsed = Date.now();\n\t\tcache.delete(owner);\n\t\tcache.set(owner, entry);\n\t\tuseEntry(entry);\n\t}\n\n\tstatic begin(entity) {\n\t\tg8lUsed = null;\n'],
+  ],
+});
+export const actorSameFill = (file, code) => (file.endsWith('EntityRender.js') ? "import { missing as g8lMissing, note as g8lNote, part as g8lPart, same as g8lSame, seat as g8lSeat } from '../../../../odin-actor-same.mjs';\n" : '') + swapped(file, ACTOR_SAME_SWAPS[file], code);
+export const actorSame = { name: 'g8l-actor-same', transform(code, id) { const file = Object.keys(ACTOR_SAME_SWAPS).find(f => id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${f}`)); return file ? actorSameFill(file, code) : null; } };
 // G8L-211 每格白工第 16 條（g211-fps-actors；照上游 b40696b EntityLife.js:58-79 等五檔的做法，GPL-3）：每個人、怪、掉落物一出生就建五張 2D 畫布（血條、名字、詠唱條、公會徽章、對話框），
 //   大多數一輩子用不到。改成第一次用到才建；沒建過的，移除與剔除（EntityManager.js setCulled）都不碰，不然一碰又全建出來。
 const LAZY_CANVAS = /\t\tthis\.canvas = document\.createElement\('canvas'\);\n(\t\tthis\.canvas\.className = '[\w-]+';\n)\t\tthis\.ctx = this\.canvas\.getContext\('2d'\);\n((?:\t\tthis\.canvas\.[\w.]+ = [^\n]+;\n)+)/g;
@@ -310,7 +326,7 @@ const preloadOf = (source, dir) => {
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, damageNumber, numberQueue, idleClean, workerPair, actorView, actorLean, lazyCanvas],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, damageNumber, numberQueue, idleClean, workerPair, actorView, actorLean, actorSame, lazyCanvas],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)
