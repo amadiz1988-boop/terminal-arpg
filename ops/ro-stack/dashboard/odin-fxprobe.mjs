@@ -8,7 +8,7 @@
 // 關掉一項的辦法：平衡器鎖住再照給（amount）、玻璃設定、畫布密度、遮擋設定；產品沒有開關的（房子、地面、天空、水滴…）認出那支繪圖程式，量的時候攔下它的繪圖指令。量完或中途離開，全部還原。
 import { band, causeOf, deviceOf, noteDiary } from './odin-hunt-diary.mjs';
 
-export const PROBE = Object.freeze({ liveMs: 8000, fixMs: 6000, sceneMs: 3500, restMs: 180, burstMs: 340, draws: Object.freeze([4, 20]), rounds: 2, blurMs: 2500, dropMs: 500, heatMin: 10, heatMs: 5000, lift: 0.27, herd: 30, fx: 49, same: 0.02, move: 0.04, jump: 1.25, tired: 1.15 }); // lift：手指往上拖畫面高的幾成（抬頭看天）；fx：量技能光時主角身上放的小火花；same：差不到百分之二算沒差（連畫本身的誤差）；move：前後兩次全開的筆數或三角形差超過這個＝畫面有變；jump：一樣多卻差這麼多倍＝手機忽然變速；tired：頭尾差這麼多倍才說手機變慢
+export const PROBE = Object.freeze({ liveMs: 8000, fixMs: 6000, sceneMs: 3000, restMs: 180, burstMs: 340, draws: Object.freeze([4, 20]), rounds: 2, blurMs: 2500, dropMs: 500, heatMin: 10, heatMs: 5000, lift: 0.27, herd: 30, fx: 49, same: 0.02, move: 0.04, crowd: 0.12, jump: 1.25, tired: 1.15 }); // lift：手指往上拖畫面高的幾成（抬頭看天）；fx：量技能光時主角身上放的小火花；same：差不到百分之二算沒差（連畫本身的誤差）；move、crowd：前後兩次全開的三角形、筆數差超過這個＝畫面有變（筆數放寬：路人走進走出、小火花本來就會差幾筆）；jump：一樣多卻差這麼多倍＝手機忽然變速；tired：頭尾差這麼多倍才說手機變慢
 export const SCENES = Object.freeze({ rain: Object.freeze({ name: '夜雨抬頭', weather: 'rain', hour: 21.5, look: true }), mobs: Object.freeze({ name: '30 隻怪', weather: 'clear', hour: 15, look: false, herd: true }), sun: Object.freeze({ name: '晴天抬頭', weather: 'clear', hour: 11, look: true }) });
 export const ITEMS = Object.freeze([
   { id: 'glass', name: '玻璃整塊', glass: 'off' }, { id: 'comp', name: '玻璃・合成', skip: 'comp' }, { id: 'drops', name: '玻璃・水滴', skip: 'drops' }, { id: 'air', name: '玻璃・霧與光暈', amt: { glassAir: 0 } },
@@ -32,7 +32,7 @@ export const causeText = code => { const n = k => Number(new RegExp(`${k}([\\d.]
 // 每一項省幾毫秒：和前後兩次全開照位置內插的值比（扣掉越畫越熱），幾輪平均；cut：每格少畫幾筆（攔繪圖指令的直接數攔下幾筆，0＝這時本來就沒在畫；其他的和全開比）
 // 兩次全開之間：畫面有變（m）、手機忽然變速（s）、都沒有（空字串）
 const less = (a, b) => Math.abs(a - b) / Math.max(1, a, b);
-export const between = (a, z) => (less(a.drawn, z.drawn) > PROBE.move && Math.abs(a.drawn - z.drawn) > 3) || less(a.tris, z.tris) > PROBE.move ? 'm' : Math.max(a.ms, z.ms) / Math.max(0.01, Math.min(a.ms, z.ms)) > PROBE.jump ? 's' : '';
+export const between = (a, z) => less(a.drawn, z.drawn) > PROBE.crowd || less(a.tris, z.tris) > PROBE.move ? 'm' : Math.max(a.ms, z.ms) / Math.max(0.01, Math.min(a.ms, z.ms)) > PROBE.jump ? 's' : '';
 export function judge(rounds) {
   const out = new Map();
   for (const rows of rounds) for (const [i, r] of rows.entries()) {
@@ -41,7 +41,7 @@ export function judge(rounds) {
   }
   return [...out.values()].map(o => ({ id: o.id, save: round(mean(o.save)), share: round(mean(o.save) / Math.max(0.01, mean(o.base)), 100), ms: round(mean(o.ms)), js: round(mean(o.js)), cut: Math.round(mean(o.cut)), wide: o.save.length ? round(Math.max(...o.save) - Math.min(...o.save)) : 0, bad: o.save.length ? '' : o.bad })); // 兩輪裡有一輪是好的就用那一輪
 }
-const nameOf = id => ITEMS.find(x => x.id === id)?.name ?? SCENES[id]?.name ?? id;
+const nameOf = id => ITEMS.find(x => x.id === id)?.name ?? id;
 export const verdict = r => (r.bad === 'm' ? '畫面有變，不算' : r.bad === 's' ? '手機忽然變速，不算' : SKIPS.has(r.id) && r.cut === 0 ? '這時沒在畫' : r.share < PROBE.same ? '沒差' : `${r.save.toFixed(1)}（${Math.round(r.share * 100)}%）`);
 export const endsText = e => { const flag = between(e[0], e[1]), up = e[1].ms / Math.max(0.01, e[0].ms), say = `開頭 ${e[0].ms} → 結尾 ${e[1].ms}`; return flag === 'm' ? `頭尾畫面不一樣，不能比快慢（${say}）` : up > PROBE.tired ? `手機變慢了（發熱或省電）：同一個畫面連畫 ${say}` : up < 1 / PROBE.tired ? `手機變快了：同一個畫面連畫 ${say}` : `頭尾一樣快（${say}）`; };
 export function limitOf(b, d = [0, 0, 0, 0]) { // b：LADDER 各檔（3、2、1.5、1 倍、空畫面）。3 倍畫到 1 倍少掉幾成：多＝顯示晶片先到頂；幾乎沒變＝主程式。很整齊的 30 格、可是畫一格遠不到 33 毫秒＝手機自己鎖的（低電量模式）
@@ -58,7 +58,7 @@ export function decode(text) {
 }
 const condText = (c, px) => [`${c[3] === '1' ? '全螢幕' : '視窗版'} ${px.replace('x', '×')}`, c[0] === '1' ? '充電中' : '沒充電', c[1] === '1' ? '亮度開滿' : '亮度一般', c[2] === '1' ? '手機已經熱' : '手機不熱'].join('、');
 export function explain(r) { // 幾行中文
-  if (r.mode === 'q') return [`快測（${condText(r.cond, r.px)}）`, ...r.scenes.flatMap(s => [`${nameOf(s.id)}：平均每格 ${s.avg} 毫秒，主程式 ${s.main}；60 格 ${s.d[0]}%、30 格 ${s.d[1]}%、20 格 ${s.d[2]}%、更慢 ${s.d[3]}%；最慢 ${s.worst} 毫秒（${causeText(s.why)}）`, `　連畫 3 倍 ${s.b[0]}、2 倍 ${s.b[1]}、73 萬點 ${s.b[2]}、1 倍 ${s.b[3]}、空畫面 ${s.b[4]}（其中送指令 ${s.js}）→ ${limitOf(s.b, s.d)}`]),
+  if (r.mode === 'q') return [`快測（${condText(r.cond, r.px)}）`, ...r.scenes.flatMap(s => [`${SCENES[s.id].name}：平均每格 ${s.avg} 毫秒，主程式 ${s.main}；60 格 ${s.d[0]}%、30 格 ${s.d[1]}%、20 格 ${s.d[2]}%、更慢 ${s.d[3]}%；最慢 ${s.worst} 毫秒（${causeText(s.why)}）`, `　連畫 3 倍 ${s.b[0]}、2 倍 ${s.b[1]}、73 萬點 ${s.b[2]}、1 倍 ${s.b[3]}、空畫面 ${s.b[4]}（其中送指令 ${s.js}）→ ${limitOf(s.b, s.d)}`]),
     `間隔穩不穩（夜雨抬頭，和平均平均差幾毫秒）：不限制 ${r.scenes[0]?.sway}${r.fixed.map(f => `、每張固定 ${f.want === 30 ? '33.3' : '25'} 毫秒 ${f.sway}（實際平均 ${f.avg}）`).join('')}${r.fixed.some(f => f.want === 40) ? '' : '；這支手機的網頁最快 60 格，25 毫秒那段做不到'}`, endsText(r.ends)];
   if (r.mode === 'd') return [`細測（夜雨抬頭；${condText(r.cond, r.px)}）：全開連畫 ${r.full.ms}，其中送指令 ${r.full.js}，每格 ${r.full.drawn} 筆`, ...[...r.items].sort((a, b) => b.save - a.save).map(x => `${nameOf(x.id)}：${verdict(x)}${x.cut ? `，少畫 ${x.cut} 筆` : ''}`), `真的跑來比：${[['遮擋詢問', r.ask], ['瀏覽器毛玻璃', r.blur]].map(([n, v]) => `${n} ${v === null ? '量不出（全開就到 60 格上限）' : Math.abs(v) < 0.8 ? '沒差' : `每格 ${v} 毫秒`}`).join('、')}`, endsText(r.ends)];
   return [`耐熱（夜雨抬頭；${condText(r.cond, r.px)}）`, ...r.mins.map(m => `第 ${m.at} 分鐘：平均每格 ${m.avg} 毫秒、60 格 ${m.d[0]}%、連畫 ${m.ms}`), endsText(r.ends)];
@@ -147,7 +147,7 @@ export function installFxProbe({ stage, balance, parts, strength, local, hero, c
     const s = SCENES[id], { gfx, glass } = run.parts, day = 86400000, ms = Math.floor((Date.now() + 8 * 3600000) / day) * day + (s.hour - 8) * 3600000, [w, h] = args ?? [390, 844]; // 台北今天的那個時刻
     hold(false); set(FULL); stage.cameraReset(); gfx.forceTime(ms); gfx.forceWeather(s.weather); glass.force({ ms, weather: s.weather, wet: s.weather === 'rain' ? 1 : 0 }); herd(s.herd ? PROBE.herd : 0); await rest(600); // 原廠：半秒內再按一次鏡頭會回正，所以隔一下才拖
     if (s.look) { stage.cameraLook(w / 2, h * 0.8); for (let i = 1; i <= 20; i++) { await beat(); stage.cameraLook(w / 2, h * (0.8 - PROBE.lift * i / 20)); } stage.cameraLook(null); }
-    await rest(PROBE.sceneMs - 600); hold(true);
+    await rest(PROBE.sceneMs - 600); hold(true); await shoot(FULL); // 暖身：小火花的圖第一次要載
   }
   const RUNS = {
     async q() {

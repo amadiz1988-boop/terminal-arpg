@@ -47,7 +47,7 @@ const RULES = {
   async 快測(mod) { // 三個場景；平常的格距分布、主程式、最慢那格在做什麼；連畫 3／2／1 倍與空畫面
     const r = await phone(mod, 'q', { jolt: { at: 9000 }, press: find => { find('充電中').on.click(); } }), q = r.fx(); assert.ok(r.took < 62000, `一分鐘內：${r.took}`); assert.deepEqual([r.rows.length, r.rows[0][0], q.mode, q.cond, q.px, q.scenes.map(s => s.id), q.fixed.map(f => f.want)], [1, 'fxprobe', 'q', '1001', '1170x2532', ['rain', 'mobs', 'sun'], [30]]);
     const [rain, mobs] = q.scenes, whole = 38.5 + 6 + 3; assert.ok(Math.abs(rain.avg - whole) < 1, `${rain.avg}／${whole}`); assert.ok(Math.abs(rain.main - 6) < 0.3, `主程式 ${rain.main}`); assert.ok(rain.d[2] >= 95 && Math.abs(rain.d.reduce((a, x) => a + x) - 100) <= 1, rain.d.join()); assert.deepEqual([rain.worst, rain.why], [300, 'p2t4']); assert.ok(mobs.worst < 60);
-    assert.ok(rain.b[0] > rain.b[1] && rain.b[1] > rain.b[2] && rain.b[2] > rain.b[3] && rain.b[1] > rain.b[4] && Math.abs(rain.js - 6) < 0.3, rain.b.join()); assert.match(r.text(), /當場編譯 2 支程式、新建 4 張貼圖/); assert.match(r.text(), /全螢幕 1170×2532、充電中、亮度一般、手機不熱/); assert.match(r.text(), /頭尾一樣快/); assert.match(r.text(), /顯示晶片先到頂/); assert.match(r.text(), /請截圖/);
+    assert.ok(rain.b[0] > rain.b[1] && rain.b[1] > rain.b[2] && rain.b[2] > rain.b[3] && rain.b[1] > rain.b[4] && Math.abs(rain.js - 6) < 0.3, rain.b.join()); assert.match(r.text(), /當場編譯 2 支程式、新建 4 張貼圖/); assert.match(r.text(), /全螢幕 1170×2532、充電中、亮度一般、手機不熱/); assert.match(r.text(), /頭尾一樣快/); assert.match(r.text(), /顯示晶片先到頂/); assert.match(r.text(), /請截圖/); assert.match(r.text(), /夜雨抬頭：平均每格.*30 隻怪：平均每格.*晴天抬頭：平均每格/);
     const born = r.events.filter(e => e.e === 'in'), gone = r.events.filter(e => e.e === 'out'); assert.deepEqual([born.length, gone.map(e => e.id).sort((a, b) => a - b)], [30, born.map(e => e.id).sort((a, b) => a - b)], '30 隻假怪，量完拿掉'); assert.ok(r.events.some(e => e.e === 'act')); assert.ok(r.camera.some(y => typeof y === 'number' && y < 0.55 * 844), '抬頭');
   },
   async 固定間隔(mod) { // 每張固定 33.3 毫秒；網頁跑得到 120 格的再加 25。和不限制的比間隔平均差幾毫秒；主程式只算有畫的那幾格
@@ -71,7 +71,7 @@ const RULES = {
   },
   async 畫面有變不算(mod) {
     const row = (id, ms, drawn = 155, tris = 240000) => ({ id, ms, js: 1, drawn, tris, hidden: 1 }), changed = [row('full', 22), row('glass', 18), row('comp', 20), row('full', 23, 155, 150000)], fine = [row('full', 22), row('glass', 18), row('comp', 20), row('full', 22)];
-    assert.deepEqual(mod.judge([changed]).map(mod.verdict), ['畫面有變，不算', '畫面有變，不算']); assert.deepEqual(mod.judge([changed, fine]).map(x => [x.bad, x.save]), [['', 4], ['', 2]], '另一輪是好的就用那一輪'); assert.equal(mod.between(row('full', 22), row('full', 22, 158)), '', '小火花的筆數本來就會差幾筆'); assert.equal(mod.between(row('full', 22), row('full', 22, 190)), 'm');
+    assert.deepEqual(mod.judge([changed]).map(mod.verdict), ['畫面有變，不算', '畫面有變，不算']); assert.deepEqual(mod.judge([changed, fine]).map(x => [x.bad, x.save]), [['', 4], ['', 2]], '另一輪是好的就用那一輪'); assert.equal(mod.between(row('full', 22), row('full', 22, 168)), '', '路人、小火花的筆數本來就會差幾筆'); assert.equal(mod.between(row('full', 22), row('full', 22, 190)), 'm');
     const r = await phone(mod, 'd', { grow: { at: 40000, times: 3 } }); assert.match(r.text(), /頭尾畫面不一樣，不能比快慢/);
   },
   async 手機忽然變慢(mod) { // 使用者 12/23 真機：量到一半，畫面和主程式同時慢一倍。跨過那一刻的不算，其他照樣準；結論寫「手機變慢了」
@@ -127,7 +127,7 @@ for (const [name, from, to, rule] of [
   ['鏡頭沒釘住', 'for (const [m, v] of still) for (let i = 0; i < v.length; i++) m[i] = v[i];', '', '鏡頭釘住'],
   ['鏡頭沒放開', 'const r = run; hold(false); herd(0);', 'const r = run; herd(0);', '鏡頭釘住'],
   ['空拍沒還他', 'if (r.flying) stage.immersive(true);', '', '鏡頭釘住'],
-  ['畫面變了照算', "less(a.tris, z.tris) > PROBE.move ? 'm'", "false ? 'm'", '畫面有變不算'],
+  ['畫面變了照算', "less(a.drawn, z.drawn) > PROBE.crowd || less(a.tris, z.tris) > PROBE.move ? 'm'", "false ? 'm'", '畫面有變不算'],
   ['忽然變慢照算', "> PROBE.jump ? 's' : ''", "> 99 ? 's' : ''", '手機忽然變慢'],
   ['頭尾沒比', 'up > PROBE.tired ?', 'up > 99 ?', '手機忽然變慢'],
   ['視窗版不提醒', '!whole() && !warned', 'false', '視窗版先提醒'],
