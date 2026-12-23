@@ -99,7 +99,7 @@ export function createAct({ lay, start, beat = () => {} }) {
       const n = s.dts.length; if (dist([x, y], lay.spots[n]) > lay.reach) return null; const dt = t - t0 - P.at[n] - TIMING.lag; if (judge(dt) === 'miss') return end('miss', dt, t); s.dts.push(dt); if (n < 2) return null;
       const off = s.dts.reduce((a, d) => a + Math.abs(d), 0) / 3; return end(judge(off, TAPS), s.dts.reduce((a, d) => a + d, 0) / 3, t, { dts: s.dts, value: off, line: cutOf(lay) });
     },
-    up(t) { const done = tick(t); if (done) return done; if (!finger) return null; const f = finger; finger = null; if (kind === 'spin') return spun(t); if (kind !== 'hold') return null; const dt = t - t0 - P.ms - TIMING.lag; return end(judge(dt), dt, t, { line: cutOf(lay, { finger: f }) }); },
+    up(t) { const done = tick(t); if (done) return done; if (over || !finger) return null; /* over：轉盤時間到就自己出招了，手指才離開，不能再算一次 */ const f = finger; finger = null; if (kind === 'spin') return spun(t); if (kind !== 'hold') return null; const dt = t - t0 - P.ms - TIMING.lag; return end(judge(dt), dt, t, { line: cutOf(lay, { finger: f }) }); },
     drop() { finger = null; if (over || s.deadAt !== null) return; if (P.free) again(null); else { s = fresh(); s.skip = true; } }, // 第二根手指落下、來電、切走：這一輪不算，不是 MISS
     idle: () => idle, over: () => over, state: t => ({ ...s, u: t0 === null ? null : t - t0, finger, over, open: t >= open }),
   };

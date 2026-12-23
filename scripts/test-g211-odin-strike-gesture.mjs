@@ -38,6 +38,9 @@ test('轉盤只看圈數：一直轉不放手也是 Perfect、2 秒自己出招�
   const cw = play('spin', {}, { hand: turn(u => u / 2000 * 2.5 * 6.2832) }).out, ccw = play('spin', {}, { hand: turn(u => -u / 2000 * 2.5 * 6.2832) }).out; assert.deepEqual([cw.grade, ccw.grade], ['perfect', 'perfect']);
   assert.ok(cw.line[0][0] > cw.line.at(-1)[0] && ccw.line[0][0] < ccw.line.at(-1)[0], '刀從腳下繞過去，順著玩家轉的方向');
 });
+test('出招之後手指才離開：每種都只有一次結果（轉盤時間到自己出招，手通常晚零點幾秒才放；算兩次＝出招兩次，畫面會停住回不來）', () => {
+  for (const kind of KINDS) for (const [want, how] of Object.entries(HOW[kind])) { if (want === 'miss') continue; const { out, act, t } = play(kind, kind === 'spin' ? { ...how, turns: (how.turns ?? 2.6) * 1.05, dt: 400 } : how), l = act.lay; assert.ok(out, `${kind} ${want}`); for (let i = 1; i < 60; i++) { act.move(300 + i, 500); assert.equal(act.tick(t + i * 8), null); } assert.equal(act.up(t + 490), null, `${kind} ${want}：放手又算了一次`); assert.equal(act.down(...(l.spots?.[0] ?? [80, 500]), t + 520), null); }
+});
 test('沒碰不算；點錯地方不算；畫面卡住超過一拍＝這一輪重來、不算 MISS', () => {
   const none = () => ({ x: 0, y: 0, down: false }); for (const kind of KINDS) assert.equal(play(kind, {}, { hand: none, until: 9000 }).out, null, kind);
   const l = lay('tap'), act = G.createAct({ lay: l, start: 0 }); assert.equal(act.down(l.spots[0][0], l.spots[0][1] - l.reach - 1, 960), null); assert.equal(act.state(960).dts.length, 0); assert.equal(act.down(...l.spots[0], 965), null); assert.equal(act.state(965).dts.length, 1);

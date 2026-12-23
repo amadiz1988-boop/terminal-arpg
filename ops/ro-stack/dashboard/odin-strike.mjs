@@ -413,7 +413,8 @@ export function installStrike(env) {
     S.safety = view.setTimeout(finish, totalOf(T) + 4000); // 畫面停了（切走、換圖）也一定把介面還回去
     call(env.vibrate, 12); return { tempo: Object.keys(TEMPO).find(k => TEMPO[k] === plan) ?? 'std', word: T.word > 0, seed, line: L };
   }
-  function thaw() { if (!S) return; S.unfreeze?.(); S.unfreeze = null; S.scene = null; dropEdge(); /* 合上之後不再有負片 */ if (S.own) { gl.deleteTexture(S.own); S.own = null; S.ownBytes = 0; } S.showHud?.(); S.showHud = null; dropHero(); }
+  let ice = null; // 畫面現在是誰定格的。萬一那一刀沒收就被換掉，frozen 靠它把畫面和介面還回去，不會一直黑著
+  function thaw(s = S) { if (!s) return; ice = null; s.unfreeze?.(); s.unfreeze = null; s.scene = null; dropEdge(); /* 合上之後不再有負片 */ if (s.own) { gl.deleteTexture(s.own); s.own = null; s.ownBytes = 0; } s.showHud?.(); s.showHud = null; dropHero(); }
   function finish() { if (!S) return; const kept = S.refused, spentOne = S.mode === 'run' && !kept; view.clearTimeout(S.safety); thaw(); if (S.hidden) call(env.heroHide, false); S = null; settle(1); spent++; call(env.onEnd); if (spentOne) round(); if (R) { if (level >= STRIKE.preload) loadNebula(); rest(); } tell(); if (kept) watchOn(); } // 演完、換圖、切走、出錯：負片立刻沒有（不收放），下一格就是彩色。換下一輪的星雲（不重複）
   // 合上那一刻：傷害資料對得上才演（各段相加＝總和），演的位置照怪現在在哪、由起筆往收筆
   function hit() {
@@ -594,6 +595,7 @@ export function installStrike(env) {
 
   // 定格中的一幀：不畫場景，只對留著的那一幀動刀。到合上的那一刻放開世界，同一幀就接著畫活的場景
   function frozen(tick, g, live) {
+    if (S !== ice) { thaw(ice); live(tick, g); return; }
     const t = now(), ms = t - S.t0; if (S.last) pace(t - S.last); S.last = t; if (gl.drawingBufferWidth !== S.w || gl.drawingBufferHeight !== S.h) { finish(); live(tick, g); return; } // 畫布換了大小：留著的那一幀沒了
     if (ms >= sealAt(S.T) || call(env.danger)) { if (ms < sealAt(S.T)) S.t0 = t - sealAt(S.T); thaw(); live(tick, g); return; } // 角色有危險：立刻合上
     guard(() => { beats(strikeFrame(ms, S.T)); if (S.T.word && !S.inked && ms >= cutAt(S.T)) ink(); chores(ms >= cutAt(S.T)); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, S.w, S.h); paint(S.scene, ms); wake(); restore(); S.frames++; });
@@ -622,7 +624,7 @@ export function installStrike(env) {
       if (S.mode === 'draw') { drawing(c, lend()); restore(); return; }
       if (S.hidden) { // 放手後的第一幀：定格
         S.hidden = false; S.tried = true; call(env.heroHide, false); S.unfreeze = call(env.freeze, frozen) ?? null;
-        if (S.unfreeze) { cutHero(W); let tex = seen, [w, h] = size2; if (!tex) { const k = Math.min(1, Math.sqrt(OWN_PX / (W * H))); w = Math.round(W * k); h = Math.round(H * k); tex = S.own = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); setTex(gl.LINEAR); S.ownBytes = w * h * 4; }
+        if (S.unfreeze) { ice = S; cutHero(W); let tex = seen, [w, h] = size2; if (!tex) { const k = Math.min(1, Math.sqrt(OWN_PX / (W * H))); w = Math.round(W * k); h = Math.round(H * k); tex = S.own = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); setTex(gl.LINEAR); S.ownBytes = w * h * 4; }
           grab(tex, w, h); composeHud(tex, w, h); edges(tex); S.scene = tex; S.sw = w; S.sh = h; S.w = W; S.h = H; S.last = 0; slow.length = 0; say('still'); call(env.duck, 1); } else { S.reduced = true; S.T = calmed(S.T); }
       }
       if (!S.scene || ms >= cutAt(S.T)) chores(true);
@@ -664,7 +666,7 @@ export function installStrike(env) {
     const full = level >= 1 && prepared() && gate.on() && !call(env.hidden); call(env.ready, full); open = full && !call(env.side) && S?.mode !== 'run'; if (open && style.look && !dressed()) style = { ...style, gesture: 'ring', look: null }; /* 等到期限還沒備好：這一輪就用舊的環，途中才到也不換 */ const kind = playing(); heart.set(open && kind === 'ring', now(), Boolean(call(env.reduced)), call(env.quality) === 'eco'); gesture.set(open, kind); if (!open) hint.hide();
   }
   const letGo = () => { heart.drop(now()); if (S) S.fade = now(); else call(env.onEnd); }; // 沒出招就放開：光縫縮回去、負片收回主角、鏡頭接著走
-  const cast = (pts, lay) => { if (prey() < STRIKE.crowd.hide) { letGo(); return null; } const r = release(pts, lay); call(env.onCast, r); return r; }; // 出招、送指令；怪不夠多＝不出招、神力還在
+  const cast = (pts, lay) => { if (S?.mode === 'run') return null; /* 還在演就再出一刀＝定格的還原弄丟，畫面回不來 */ if (prey() < STRIKE.crowd.hide) { letGo(); return null; } const r = release(pts, lay); call(env.onCast, r); return r; }; // 出招、送指令；怪不夠多＝不出招、神力還在
   const gate = crowdGate(); let watcher = null, pardoned = null;
   const prey = () => { if (env.crowd) return call(env.crowd) ?? 0; const b = box(); return (call(env.mobs) ?? []).filter(m => m.prey !== false && m.x > 0 && m.x < b.w && m.y > 0 && m.y < b.h).length; }; // 打得到的一般怪（王、別人正在打的、死的不算）
   function look() { // 有神力時隔一陣子看一次要不要收起；蓄到七成起才數怪
