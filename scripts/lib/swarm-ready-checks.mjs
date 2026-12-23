@@ -171,7 +171,7 @@ export const CHECKS = {
 // 一個舊環境、一個新環境；lose()＝舊的被收走、當場換成新的
 function contexts(context, wrap) {
   const log = [], told = []; class Ctx { constructor(name) { this.name = name; } isContextLost() { return false; } getError() { return 0; } get canvas() { return this.name; } createTexture() { return { by: this.name }; } }
-  for (const k of ['viewport', 'clearDepth', 'enable', 'depthFunc', 'blendFunc', 'drawArrays', 'drawElements', 'uniform1f', 'useProgram', 'bindTexture', 'texImage2D', 'texParameteri', 'deleteTexture']) Ctx.prototype[k] = function (...a) { log.push([this.name, k, ...a]); };
+  for (const k of ['viewport', 'clearDepth', 'enable', 'depthFunc', 'blendFunc', 'drawArrays', 'drawElements', 'uniform1f', 'uniform1i', 'uniform2f', 'uniform3f', 'uniform4f', 'uniform2fv', 'uniform3fv', 'uniform4fv', 'uniformMatrix4fv', 'getUniformLocation', 'useProgram', 'bindTexture', 'texImage2D', 'texParameteri', 'deleteTexture']) Ctx.prototype[k] = function (...a) { log.push([this.name, k, ...a]); };
   const old = new Ctx('舊'), fresh = new Ctx('新'), heard = {}, sheet = () => ({ style: {}, hasAttribute: () => false, addEventListener: (k, f) => { heard[k] = f; }, dispatchEvent() {}, replaceWith() {}, ownerDocument: { createElement: sheet } });
   const Renderer = { gl: context.shellGl(old), canvas: sheet() }, { gl } = Renderer; wrap?.(gl);
   context.watchContext({ Renderer, getContext: () => fresh, on: kind => { told.push(kind); }, doc: { hidden: false, addEventListener() {} } });
@@ -184,6 +184,18 @@ CHECKS['換新繪圖環境：每個呼叫都到新環境（含有人留在 gl �
   lose();
   gl.drawArrays(2); gl.drawElements(3); gl.uniform1f(4); gl.useProgram(5);
   assert.deepEqual(log, [['新', 'drawArrays', 2], ['新', 'drawElements', 3], ['新', 'uniform1f', 4], ['新', 'useProgram', 5]]); assert.equal(counted, 1, '包的那一層還在'); assert.equal(gl.canvas, '新');
+};
+CHECKS['同一個參數送一樣的值就不送（g211-fps-main）：變了才送、一個參數只有一個位置、換新環境全部重送'] = ({ context }) => {
+  const { gl, log, lose } = contexts(context, g => context.sameUniforms(g)), a = {}, b = {}, c = {}, d = {}, v = Float32Array.of(1, 2, 3), m = new Float32Array(16).fill(0.1);
+  const sent = run => { log.length = 0; run(); return log.map(([where, name]) => `${where} ${name}`); };
+  const all = () => { gl.uniform1f(a, 0.5); gl.uniform1i(b, 3); gl.uniform3f(c, 1, 2, 3); gl.uniformMatrix4fv(d, false, m); }, each = where => ['uniform1f', 'uniform1i', 'uniform3f', 'uniformMatrix4fv'].map(k => `${where} ${k}`);
+  assert.deepEqual(sent(all), each('舊'), '第一次都送'); assert.deepEqual(sent(all), [], '一樣就不送');
+  assert.deepEqual(sent(() => { gl.uniform3fv(c, v); v[2] = 4; gl.uniform3fv(c, v); gl.uniform3fv(c, v); gl.uniform3f(c, 1, 5, 4); gl.uniform3f(c, 0, 5, 4); gl.uniform1f(a, 0.6); gl.uniform1f(a, 0.5); m[15] = 0.2; gl.uniformMatrix4fv(d, false, m); }),
+    ['舊 uniform3fv', '舊 uniform3f', '舊 uniform3f', '舊 uniform1f', '舊 uniform1f', '舊 uniformMatrix4fv'], '任何一個數變了就送（同一個陣列改內容也算），改回來也送');
+  const e = {}, long = new Float32Array(32); assert.equal(sent(() => { gl.uniform4fv(e, long); gl.uniform4fv(e, long); }).length, 2, '長的陣列不比、照送'); assert.deepEqual(sent(() => { gl.uniform1f(null, 1); gl.uniform4fv(null, long); }), [], '著色器沒有的參數不必送');
+  const p = { uniform: { uA: a, 'uL[0]': e } }; assert.deepEqual([gl.getUniformLocation(p, 'uA'), gl.getUniformLocation(p, 'uL')], [a, e], '建程式時列好的那個位置'); assert.equal(gl.getUniformLocation(p, 'uA'), a);
+  assert.deepEqual(sent(() => gl.getUniformLocation(p, 'uB')), ['舊 getUniformLocation'], '表裡沒有的才問');
+  lose(); assert.deepEqual(sent(all), each('新'), '新環境的程式是重放的，值全沒了'); assert.deepEqual(sent(all), []);
 };
 CHECKS['換新繪圖環境：爆擊底圖與 MISS 字樣在新環境重建（只重載畫面用的那一套），設定、版本、讀檔都還原'] = async ({ context }) => {
   const { default: Damage } = await paged(() => import('../../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Damage.js')), { default: Configs } = await import('../../ops/ro-stack/dashboard/vendor/rbl/Core/Configs.js'), { default: version } = await import('../../ops/ro-stack/dashboard/vendor/rbl/__stubs__/Network/PacketVerManager.js');

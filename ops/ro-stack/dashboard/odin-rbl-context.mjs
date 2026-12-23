@@ -109,6 +109,29 @@ export function shellGl(first) {
 export const shellStats = gl => shells.get(gl)?.stats() ?? null;
 export const shellEndBoot = gl => shells.get(gl)?.endBoot(); // boot 結束：熱路徑回到原生方法（watchContext 的第一步；量測頁也用）
 
+// g211-fps-main：uniform 送的值和上次一樣就不送。iPhone 的 Safari 每個 GL 呼叫都要交給另一個程序；量到世界樹晴天抬頭每格 854 個呼叫裡約 130 個、30 隻怪 1,794 個裡約 430 個是重送同一個值。
+// 原廠同一招：SpriteRenderer.js:40-41 記著上次送的、一樣就跳過。值是程式自己的狀態，送過就一直在，所以記在位置物件上；換新環境（程式都是重放的，值全沒了）時底下那層會被換掉，
+// 記的就全部作廢（age）。同一個 uniform 只准有一個位置物件：建程式時列好的那張表裡有就給那個（Utils/WebGL.js:164），不然兩邊各記各的會對不上。超過 16 個數的陣列（燈、骨頭）不比、照送。
+export function sameUniforms(gl) {
+  if (!gl) return;
+  const hook = gl[Symbol.for('odin.gl.low')], low = {}; let age = 0;
+  const under = name => { const f = gl[name]; low[name] = f.bind(gl); hook?.(name, f, to => { low[name] = to; age++; }); };
+  for (const name of ['getUniformLocation', 'uniform1f', 'uniform1i', 'uniform2f', 'uniform3f', 'uniform4f', 'uniform2fv', 'uniform3fv', 'uniform4fv', 'uniformMatrix4fv']) under(name);
+  const sent = (at, n) => { if (at.odinAge !== age || at.odinSent.length !== n) { at.odinAge = age; at.odinSent = new Float64Array(n).fill(NaN); } return at.odinSent; };
+  const fresh = (at, n, a, b, c, d) => { const k = sent(at, n); if (k[0] === a && (n < 2 || k[1] === b) && (n < 3 || k[2] === c) && (n < 4 || k[3] === d)) return false; k[0] = a; if (n > 1) k[1] = b; if (n > 2) k[2] = c; if (n > 3) k[3] = d; return true; };
+  const list = (at, v) => { const n = v.length; if (n > 16) { at.odinAge = -1; return true; } const k = sent(at, n); let changed = false; for (let i = 0; i < n; i++) if (k[i] !== v[i]) { k[i] = v[i]; changed = true; } return changed; };
+  gl.getUniformLocation = (p, name) => p?.uniform?.[name] ?? p?.uniform?.[`${name}[0]`] ?? low.getUniformLocation(p, name);
+  gl.uniform1f = (at, a) => { if (at && fresh(at, 1, a)) low.uniform1f(at, a); };
+  gl.uniform1i = (at, a) => { if (at && fresh(at, 1, a)) low.uniform1i(at, a); };
+  gl.uniform2f = (at, a, b) => { if (at && fresh(at, 2, a, b)) low.uniform2f(at, a, b); };
+  gl.uniform3f = (at, a, b, c) => { if (at && fresh(at, 3, a, b, c)) low.uniform3f(at, a, b, c); };
+  gl.uniform4f = (at, a, b, c, d) => { if (at && fresh(at, 4, a, b, c, d)) low.uniform4f(at, a, b, c, d); };
+  gl.uniform2fv = (at, v) => { if (at && list(at, v)) low.uniform2fv(at, v); };
+  gl.uniform3fv = (at, v) => { if (at && list(at, v)) low.uniform3fv(at, v); };
+  gl.uniform4fv = (at, v) => { if (at && list(at, v)) low.uniform4fv(at, v); };
+  gl.uniformMatrix4fv = (at, turn, v) => { if (at && list(at, v)) low.uniformMatrix4fv(at, turn, v); };
+}
+
 // Damage 的數字貼圖：Damage.init 只在設定變了才重載（Damage.js:114-160 confChange）。先用相反的設定跑一次、不給它檔案（不建任何東西，只換掉舊的表），
 // 再換回原設定跑一次：爆擊底圖、MISS 這些字樣在新環境重載。設定只在記憶體（Configs.js:46-48），不存檔。
 // 版本早於 20220821（我們固定 20211103）時，表裡已經有東西就一套也不載（Damage.js:139），所以這一下當成新版；只放行第一套，畫面只用那套（:277），其他套的檔不在我們的素材裡。
