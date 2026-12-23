@@ -42,7 +42,7 @@ try {
   // 遮擋詢問：同一個鏡頭，兩邊各問一次，等答案（淡化的強度有沒有動）
   Graphics.occluderFade = 'dither'; Camera.state = Camera.states.isometric; const asks = [];
   for (let i = 0; i < 24; i++) {
-    const x = 12 + (i * 37) % 104, z = 12 + (i * 29) % 88, c = T.camera(M, { at: [x, T.hill(x, z) - 1.3, z], yaw: i * 53, pitch: [225, 192, 184][i % 3], dist: [50, 14, 8][i % 3], fov: 40, aspect: 1 }), got = [];
+    const [x, z, empty] = i < 21 ? [12 + (i * 37) % 104, 12 + (i * 29) % 88, false] : [[6, 93, true], [9, 99, true], [39, 6, true]][i - 21], c = T.camera(M, { at: [x, T.hill(x, z) - 1.3, z], yaw: empty ? x * 7 + z * 3 : i * 53, pitch: empty ? 184 : [225, 192, 184][i % 3], dist: empty ? 5 : [50, 14, 8][i % 3], fov: 40, aspect: 1 }), got = []; // 最後三個站位旁邊什麼都沒有
     for (const w of [A, B]) { w.n.asked = 0; Fade.free(w.gl); Fade.beginFrame(w.gl, c.view, 1000); w.frame(c, 5000); w.gl.flush(); let left = 0; const ask = w.gl.getQueryParameter.bind(w.gl); w.gl.getQueryParameter = (q, p) => { const v = ask(q, p); if (p === w.gl.QUERY_RESULT) left++; return v; }; for (let k = 0; k < 400 && left < 2; k++) { await new Promise(ok => setTimeout(ok, 2)); Fade.beginFrame(w.gl, c.view, 1016 + k * 16); } delete w.gl.getQueryParameter; got.push([Fade.getStrength() > 0, left, w.n.asked]); Fade.free(w.gl); }
     asks.push(got);
   }
@@ -87,7 +87,7 @@ async function rules() {
   assert.ok(sum('move', 'b', 'ups') > 0 && sum('move', 'b', 'ups') < 40 * 4 * 0.6, `動的時候不用每格重送（${sum('move', 'b', 'ups')}）`);
   assert.deepEqual(r.asks.map(([, b]) => b[0]), r.asks.map(([a]) => a[0]), '遮擋詢問：答案和整張畫一遍一樣'); const hit = r.asks.filter(([a]) => a[0]).length; assert.ok(hit >= 4 && hit <= 20 && r.asks.every(([a, b]) => a[1] >= 2 && b[1] >= 2), `樣本有擋到也有沒擋到（${hit}／24）`);
   assert.ok(r.asks.reduce((s, [, b]) => s + b[2], 0) * 4 < r.asks.reduce((s, [a]) => s + a[2], 0), '問的時候只送旁邊那幾筆');
-  assert.ok(r.asks.every(([a, b]) => b[2] > 0 || !a[0]), '旁邊一個模型都沒有的時候，整張畫一遍的答案也一定是沒擋（這時連顯示卡都不用問）'); assert.ok(r.asks.some(([, b]) => b[2] === 0));
+  assert.ok(r.asks.every(([a, b]) => b[2] > 0 || !a[0]), '旁邊一個模型都沒有的時候，整張畫一遍的答案也一定是沒擋（這時連顯示卡都不用問）'); assert.ok(r.asks.filter(([, b]) => b[2] === 0).length >= 3, '樣本要有旁邊真的空的');
   assert.deepEqual(r.left, [{ element: false, unit: 0, error: 0, mesh: false }, { element: false, unit: 0, error: 0, mesh: true }], '不留編號緩衝、貼圖格、0 個 GL 錯誤；地面切塊對外拿得到'); assert.deepEqual([r.live, r.after], [[0, 0], false], '離圖：緩衝、貼圖、畫框全部還');
   return { hit, points: ['down', 'level', 'up'].map(k => `${k} ${Math.round(sum(k, 'a', 'points') / 8)} → ${Math.round(sum(k, 'b', 'points') / 8)} 點、${sum(k, 'a', 'draws') / 8} → ${sum(k, 'b', 'draws') / 8} 筆`) };
 }
