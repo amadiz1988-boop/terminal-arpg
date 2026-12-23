@@ -830,6 +830,7 @@
     "scripts/test-g211-balance.mjs",
     "scripts/test-g211-ground-tight.mjs",
     "scripts/test-g211-ground-cut.mjs",
+    "scripts/test-g211-frame-waste.mjs",
     "scripts/test-g211-sprite-atlas-small.mjs",
     "scripts/test-g211-pk-w3-hidden-stream.mjs",
     "scripts/test-g211-pk-w3-shown-probe.mjs",
