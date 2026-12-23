@@ -14,6 +14,7 @@ const SHADOW = [
   '  vec2 d = vec2(uG211ShK.x, uG211ShK.x * 0.4); return mix(0.5 * (texture(uG211Sh, vec3(s.xy + d, s.z)) + texture(uG211Sh, vec3(s.xy - d, s.z))), far, o); }',
 ].join(NL);
 const FILM = 'vec3 g211Film(vec3 c) { vec3 x = max(c - 0.7, 0.0); return min(c, 0.7) + 0.3 * x / (x + 0.3); } // 亮部慢慢收、不爆掉；放在乘完時段色之後，夜燈才亮得起來';
+const CURVE = ['g = mix(g, g * g * (3.0 - 2.0 * g), 0.05 * step(g, vec3(1.0)));', 'if (uG211World < 0.5) g = mix(g, g * g * (3.0 - 2.0 * g), 0.05 * step(g, vec3(1.0)));']; // 調色最後那一點 S 曲線（最多差 1 階），由收亮部那一式接手
 const GRADED = ['fragColor.rgb = g211Grade(fragColor.rgb);', 'fragColor.rgb = g211Grade(fragColor.rgb); if (uG211World > 0.5) fragColor.rgb = g211Film(fragColor.rgb);'];
 // 霧改在頂點算：深度和原廠片段那一式相同（gl_FragCoord.z ÷ w 就是 (z＋w)/2，直線內插），每點少 9 個指令
 const FOG = 'vG211Fog = uFogUse ? smoothstep(uFogNear, uFogFar, 0.5 * (gl_Position.z + gl_Position.w)) : 0.0;', FOG_IN = ['smoothstep( uFogNear, uFogFar, depth )', 'vG211Fog'];
@@ -33,13 +34,13 @@ export function worldGround({ vs, fs }) {
     ['uniform vec3 uLightDirection;', `uniform vec3 uLightDirection;${NL}uniform vec4 uG211SunD, uG211Cloud; uniform sampler2D uG211Noise; uniform bool uFogUse; uniform float uFogNear, uFogFar; out vec2 vG211Nl; out float vG211Fog;`], // 向光、雲；霧。原廠這一行後面可能還有字（打包時加的），插進去的字結尾不能是註解
     ['vG211Pos = aPosition;', `vG211Pos = aPosition; vG211Nl = vec2(max(0.0, (dot(normalize(aVertexNormal.y > 0.0 ? -aVertexNormal : aVertexNormal), uG211SunD.xyz) + uG211SunD.w) / (1.0 + uG211SunD.w)), 1.0 - uG211Cloud.x * textureLod(uG211Noise, aPosition.xz * uG211Cloud.y + uG211Cloud.zw, 0.0).r); ${FOG}`],
   ]);
-  const f = chain(replaceOnce(fs, READ, READ_WORLD), [
-    ['uniform float uG211Grade;', `in vec3 vG211Pos; in vec2 vG211Nl; in float vG211Fog; uniform sampler2D uG211Near; uniform vec4 uG211NearW;${NL}${FILM}${NL}uniform float uG211Grade;`], ['in vec3 vG211Pos; uniform vec4 uG211Pud;', 'uniform vec4 uG211Pud;'],
+  const f = chain(replaceOnce(fs, READ, READ_WORLD.replace('uniform float uG211World; ', '')), [
+    ['uniform float uG211Grade;', `uniform float uG211World; in vec3 vG211Pos; in vec2 vG211Nl; in float vG211Fog; uniform sampler2D uG211Near; uniform vec4 uG211NearW;${NL}${FILM}${NL}uniform float uG211Grade;`], ['in vec3 vG211Pos; uniform vec4 uG211Pud;', 'uniform vec4 uG211Pud;'],
     ['  g211L = g211Lights(vG211Pos);', '  if (uG211Ln > 0) g211L = g211Lights(vG211Pos);'],
     ['  float pud = g211Pud(texture(uG211Noise,', '  float pud = uG211Pud.x <= 0.0 ? 0.0 : g211Pud(texture(uG211Noise,'], // 乾的時候少讀一次
     ['  float cl = g211Cloud(vG211Pos.xz), wet =', '  float cl = uG211World > 0.5 ? 1.0 : g211Cloud(vG211Pos.xz), wet ='],
     ['  vec3 s = g211Bake(vG211Pos.xz);', `  if (uG211World > 0.5) { vec2 k = (vG211Pos.xz - uG211NearW.xy) * uG211NearW.zw, e = abs(k - 0.5); vec3 i; float nl; if (max(e.x, e.y) < 0.495) { vec4 t = texture(uG211Near, k); i = t.rgb * t.rgb * 4.0; nl = t.a; } else { i = g211Indirect(vG211Pos.xz); nl = vG211Nl.x * smoothstep(0.3, 0.8, g211Open(i)); } return (uG211Sun * (nl * vG211Nl.y) + i) * wet + g211L; }${NL}  vec3 s = g211Bake(vG211Pos.xz);`],
-    ['vec4 lightmap = texture( uLightmap, vLightmapCoord.st);', 'vec4 lightmap = uG211World > 0.5 ? vec4(0.0, 0.0, 0.0, 1.0) : texture( uLightmap, vLightmapCoord.st);'], FOG_IN, GRADED,
+    ['vec4 lightmap = texture( uLightmap, vLightmapCoord.st);', 'vec4 lightmap = uG211World > 0.5 ? vec4(0.0, 0.0, 0.0, 1.0) : texture( uLightmap, vLightmapCoord.st);'], CURVE, FOG_IN, GRADED,
   ]);
   return v && f ? { vs: v, fs: f } : null;
 }
@@ -48,21 +49,20 @@ export function worldGround({ vs, fs }) {
 // 字 1＝反彈光三個係數 8×3、反彈色 g 4、b 4；字 2＝平滑法線（八面體 10＋10；原廠圓頂是一片片平面，強光下稜面很明顯）、這附近燈光的色相 4×3；字 3＝風、窗、燈的分類（odin-gfx.mjs vertexTable，載入時併進來）
 const MODEL_READ = 'vec4 f = texelFetch(uG211Vtx, ivec2(gl_VertexID % uG211VtxW, gl_VertexID / uG211VtxW), 0) * 255.0;';
 const MODEL_VS = [
-  'uniform vec2 uG211AtlasPx; uniform vec4 uG211SunD, uG211Bk, uG211Cloud; uniform sampler2D uG211Noise; uniform bool uFogUse; uniform float uFogNear, uFogFar; out float vG211Fog;',
-  'centroid out vec2 vG211A; out vec3 vG211Q; out vec4 vG211Bs; out vec3 vG211Hue; // 光影圖座標（小面＝負）；天光、夜燈、整天亮的燈；反彈光＋（向光×雲）；燈的色相',
-  'void g211WorldVs() { vG211A = vec2(-1.0); vG211Q = vec3(1.0, 0.0, 0.0); vG211Bs = vec4(0.0); vG211Hue = vec3(0.0); if (uG211World < 0.5) return;',
-  '  uvec4 e = g211E; uvec3 q = uvec3(e.x, e.x >> 8, e.x >> 16) & 255u; if (vG211Cls.x > 2.5 && vG211Cls.z < 0.5 && (e.x & 16777216u) == 0u) vG211Cls.x = 0.0; // 燈柱不發光，只有燈頭；清單認得的燈罩玻璃（vG211Cls.z）一律亮',
-  '  if ((e.x & 33554432u) != 0u) vG211A = (vec2(float(e.x & 4095u), float((e.x >> 12) & 4095u)) + 0.5) * uG211AtlasPx; else vG211Q = vec3(q) / 255.0;',
+  'uniform vec2 uG211AtlasPx; uniform vec4 uG211SunD, uG211Bk, uG211Cloud; uniform vec3 uG211MSun, uG211MSky, uG211LampK, uG211GlowK; uniform highp mat4x3 uG211ShM; uniform sampler2D uG211Noise; uniform bool uFogUse; uniform float uFogNear, uFogFar;',
+  'centroid out vec2 vG211A; out vec4 vG211B, vG211H; out vec3 vG211S; out float vG211Fog; // 光影圖座標（小面＝負）；底光（小面：天光＋反彈，大面：只有反彈）、向光×雲；小面的燈光（大面：燈的色相）、影子圖外用的值；影子圖座標；霧',
+  'void g211WorldVs() { vG211A = vec2(-1.0); vG211B = vG211H = vec4(0.0); vG211S = vec3(0.0); if (uG211World < 0.5) return;',
+  '  uvec4 e = g211E; if (vG211Cls.x > 2.5 && vG211Cls.z < 0.5 && (e.x & 16777216u) == 0u) vG211Cls.x = 0.0; // 燈柱不發光，只有燈頭；清單認得的燈罩玻璃（vG211Cls.z）一律亮',
   '  vec2 o = vec2(float(e.z & 1023u), float((e.z >> 10) & 1023u)) / 511.5 - 1.0; vec3 n = vec3(o, 1.0 - abs(o.x) - abs(o.y)); if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0); n = normalize(n);',
-  '  vG211Bs.w = max(0.0, (dot(n, uG211SunD.xyz) + uG211SunD.w) / (1.0 + uG211SunD.w)) * (1.0 - uG211Cloud.x * textureLod(uG211Noise, aPosition.xz * uG211Cloud.y + uG211Cloud.zw, 0.0).r);',
-  '  vec3 k = vec3(float(e.y & 255u), float((e.y >> 8) & 255u), float((e.y >> 16) & 255u)) / 255.0;',
-  '  vG211Bs.rgb = vec3(float((e.x >> 26) & 31u) / 31.0, float((e.y >> 24) & 15u) / 15.0, float(e.y >> 28) / 15.0) * max(0.0, dot(k, uG211Bk.xyz) + uG211Bk.w);',
-  '  vG211Hue = vec3(float((e.z >> 20) & 15u), float((e.z >> 24) & 15u), float(e.z >> 28)) / 15.0; }',
+  '  vec3 k = vec3(float(e.y & 255u), float((e.y >> 8) & 255u), float((e.y >> 16) & 255u)) / 255.0, hue = vec3(float((e.z >> 20) & 15u), float((e.z >> 24) & 15u), float(e.z >> 28)) / 15.0;',
+  '  vG211B = vec4(uG211MSun * vec3(float((e.x >> 26) & 31u) / 31.0, float((e.y >> 24) & 15u) / 15.0, float(e.y >> 28) / 15.0) * max(0.0, dot(k, uG211Bk.xyz) + uG211Bk.w), max(0.0, (dot(n, uG211SunD.xyz) + uG211SunD.w) / (1.0 + uG211SunD.w)) * (1.0 - uG211Cloud.x * textureLod(uG211Noise, aPosition.xz * uG211Cloud.y + uG211Cloud.zw, 0.0).r));',
+  '  vG211S = uG211ShM * vec4(aPosition, 1.0); if ((e.x & 33554432u) != 0u) { vG211A = (vec2(float(e.x & 4095u), float((e.x >> 12) & 4095u)) + 0.5) * uG211AtlasPx; vG211H = vec4(hue, 0.0); return; }',
+  '  vec3 q = vec3(float(e.x & 255u), float((e.x >> 8) & 255u), float((e.x >> 16) & 255u)) / 255.0; vG211B.rgb += uG211MSky * (0.36 + 0.64 * q.x); vG211H = vec4(hue * (uG211LampK * (q.y * q.y) + uG211GlowK * (q.z * q.z)), smoothstep(0.1, 0.5, q.x)); if (q.x <= 0.0) vG211B.a = 0.0; }', // 0.36：最暗的角落也留一點，貼圖看得見
 ].join(NL);
-const MODEL_FS = [SHADOW, FILM,
-  'uniform float uG211World; uniform sampler2D uG211Atlas; uniform vec3 uG211MSun, uG211MSky, uG211LampK, uG211GlowK; in float vG211Fog; centroid in vec2 vG211A; in vec3 vG211Q; in vec4 vG211Bs; in vec3 vG211Hue; vec3 g211LampM = vec3(0.0);',
-  'vec3 g211World() { vec3 q = vG211Q; if (vG211A.x >= 0.0) q = textureLod(uG211Atlas, vG211A, 0.0).rgb; g211LampM = vG211Hue * (uG211LampK * (q.y * q.y) + uG211GlowK * (q.z * q.z));',
-  '  float nl = vG211Bs.w; if (nl * q.x > 0.0) nl *= g211ShadowOne(vWorldPos, smoothstep(0.1, 0.5, q.x)); return uG211MSun * (nl + vG211Bs.rgb) + uG211MSky * (0.36 + 0.64 * q.x); } // 0.36：最暗的角落也留一點，貼圖看得見',
+const MODEL_FS = [
+  'uniform highp sampler2DShadow uG211Sh; uniform vec3 uG211ShK; uniform sampler2D uG211Atlas; uniform vec3 uG211MSun, uG211MSky, uG211LampK, uG211GlowK; in float vG211Fog; centroid in vec2 vG211A; in vec4 vG211B, vG211H; in vec3 vG211S; vec3 g211LampM = vec3(0.0);',
+  'vec3 g211World() { vec3 base = vG211B.rgb; g211LampM = vG211H.rgb; float nl = vG211B.a, far = vG211H.a; if (vG211A.x >= 0.0) { vec3 q = textureLod(uG211Atlas, vG211A, 0.0).rgb; base += uG211MSky * (0.36 + 0.64 * q.x); g211LampM *= uG211LampK * (q.y * q.y) + uG211GlowK * (q.z * q.z); far = smoothstep(0.1, 0.5, q.x); }',
+  '  if (nl > 0.0) { vec2 e = abs(vG211S.xy - 0.5); nl *= uG211ShK.y > 0.99 || uG211ShK.z < 0.5 || max(e.x, e.y) > 0.49 ? far : mix(texture(uG211Sh, vG211S), far, uG211ShK.y); } return uG211MSun * nl + base; }',
 ].join(NL);
 const LAMP_LIT = 'return lit + lamp * inv * smoothstep(0.5, 0.78, l) * uG211Night.w;', LAMP_WORLD = 'if (uG211World > 0.5) return lit + mix(vec3(1.0, 0.5, 0.16), vec3(1.0, 0.9, 0.62), smoothstep(0.3, 0.8, l)) * inv * (0.12 + 1.15 * smoothstep(0.12, 0.75, l)) * uG211Night.w;';
 export function worldModels({ vs, fs }) {
@@ -73,10 +73,10 @@ export function worldModels({ vs, fs }) {
     ['vLightWeighting = max(dotProduct, 0.0);', `vLightWeighting = max(dotProduct, 0.0);${NL}  g211WorldVs(); ${FOG}`],
   ]);
   const f = chain(fs, [
-    ['in vec4 vG211Cls; uniform vec4 uG211Night;', `${MODEL_FS}${NL}in vec4 vG211Cls; uniform vec4 uG211Night;`], [LAMP_LIT, `${LAMP_WORLD} ${LAMP_LIT}`],
+    ['uniform float uG211Grade;', `uniform float uG211World;${NL}${FILM}${NL}uniform float uG211Grade;`], ['in vec4 vG211Cls; uniform vec4 uG211Night;', `${MODEL_FS}${NL}in vec4 vG211Cls; uniform vec4 uG211Night;`], [LAMP_LIT, `${LAMP_WORLD} ${LAMP_LIT}`],
     ['textureSample.rgb *= clamp(color, 0.0, 1.0);', 'textureSample.rgb *= uG211World > 0.5 ? g211World() : clamp(color, 0.0, 1.0);'],
     ['textureSample.rgb *= mix(1.0, g211Cloud(vWorldPos.xz), 0.6) * uG211CloudComp;', 'if (uG211World < 0.5) textureSample.rgb *= mix(1.0, g211Cloud(vWorldPos.xz), 0.6) * uG211CloudComp;'],
-    ['g211Base * g211Lights(vWorldPos) * 0.6', 'g211Base * ((uG211Ln > 0 ? g211Lights(vWorldPos) * 0.6 : vec3(0.0)) + g211LampM)'], FOG_IN, GRADED,
+    ['g211Base * g211Lights(vWorldPos) * 0.6', 'g211Base * ((uG211Ln > 0 ? g211Lights(vWorldPos) * 0.6 : vec3(0.0)) + g211LampM)'], CURVE, FOG_IN, GRADED,
   ]);
   return v && f ? { vs: v, fs: f } : null;
 }
@@ -90,14 +90,14 @@ const ANIM_VS = [SHADOW, 'out vec3 vG211L; out float vG211Fog; uniform float uG2
 ].join(NL);
 export function worldAnimated({ vs, fs }) {
   const v = chain(vs, [['out vec3 vWorldPos;', `out vec3 vWorldPos;${NL}${ANIM_VS}`], ['vec3 normal = normalize(rotMat * aNormal);', `vec3 normal = normalize(rotMat * aNormal); vG211L = uG211World > 0.5 ? g211Still(worldPos.xyz, normal) : vec3(0.0); ${FOG}`]]);
-  const f = chain(fs, [['uniform float uG211Grade;', `${FILM}${NL}uniform float uG211World; in vec3 vG211L; in float vG211Fog;${NL}uniform float uG211Grade;`], ['smoothstep(uFogNear, uFogFar, depth)', 'vG211Fog'], ['textureSample.rgb *= clamp(color, 0.0, 1.0);', 'textureSample.rgb *= uG211World > 0.5 ? vG211L : clamp(color, 0.0, 1.0);'], GRADED]);
+  const f = chain(fs, [['uniform float uG211Grade;', `${FILM}${NL}uniform float uG211World; in vec3 vG211L; in float vG211Fog;${NL}uniform float uG211Grade;`], CURVE, ['smoothstep(uFogNear, uFogFar, depth)', 'vG211Fog'], ['textureSample.rgb *= clamp(color, 0.0, 1.0);', 'textureSample.rgb *= uG211World > 0.5 ? vG211L : clamp(color, 0.0, 1.0);'], GRADED]);
   return v && f ? { vs: v, fs: f } : null;
 }
 
-// 角色、怪物的環境色（原圖不動，只乘一個顏色）：腳下那一點的光的顏色 ÷ 空曠處曬得到太陽的地方的顏色。空曠處＝1 完全不變；樹蔭偏冷、草地旁偏綠、夜裡燈旁偏暖。亮度不管（角色明暗另外算）。uG211Tone：幾成（0＝不做）
-const SPRITE_VS = 'out vec3 vG211Tone; uniform float uG211Tone; uniform sampler2D uG211Low, uG211Near; uniform vec4 uG211Rect, uG211NearW; uniform vec3 uG211Sun, uG211Sky;';
-const SPRITE_TONE = ['vG211Tone = vec3(1.0); if (uG211Tone > 0.0) { vec2 p = aPositionZIndex.xy + 0.5, k = (p - uG211NearW.xy) * uG211NearW.zw, e = abs(k - 0.5); bool in_ = max(e.x, e.y) < 0.495; vec4 t = in_ ? textureLod(uG211Near, k, 0.0) : vec4(textureLod(uG211Low, (p - uG211Rect.xy) / uG211Rect.zw, 0.0).rgb, 0.5);',
-  '  vec3 w = vec3(0.2126, 0.7152, 0.0722), here = t.rgb * t.rgb * 4.0 + uG211Sun * t.a, open = uG211Sun + uG211Sky; vec3 c = here * dot(open, w) / max(open * dot(here, w), vec3(1e-4)); vG211Tone = mix(vec3(1.0), clamp(c, 0.55, 1.8), uG211Tone); vG211Tone /= max(dot(vG211Tone, w), 0.2); }'].join(NL);
+// 角色、怪物的環境色（原圖不動，只乘一個顏色）：腳下那一點的光的顏色 ÷ 空曠處曬得到太陽的地方的顏色。空曠處＝1 完全不變；樹蔭偏冷、草地旁偏綠、夜裡燈旁偏暖。亮度不管（角色明暗另外算）。uG211Tone：a＝幾成（0＝不做）、rgb＝洞穴地面顏色的補償（地面那份彩色光除過地面自己的顏色）
+const SPRITE_VS = 'out vec3 vG211Tone; uniform vec4 uG211Tone; uniform sampler2D uG211Low, uG211Near; uniform vec4 uG211Rect, uG211NearW; uniform vec3 uG211Sun, uG211Sky;';
+const SPRITE_TONE = ['vG211Tone = vec3(1.0); if (uG211Tone.a > 0.0) { vec2 p = aPositionZIndex.xy + 0.5, k = (p - uG211NearW.xy) * uG211NearW.zw, e = abs(k - 0.5); bool in_ = max(e.x, e.y) < 0.495; vec4 t = in_ ? textureLod(uG211Near, k, 0.0) : vec4(textureLod(uG211Low, (p - uG211Rect.xy) / uG211Rect.zw, 0.0).rgb, 0.5);',
+  '  vec3 w = vec3(0.2126, 0.7152, 0.0722), here = t.rgb * t.rgb * 4.0 * uG211Tone.rgb + uG211Sun * t.a, open = uG211Sun + uG211Sky; vec3 c = here * dot(open, w) / max(open * dot(here, w), vec3(1e-4)); vG211Tone = mix(vec3(1.0), clamp(c, 0.7, 1.4), uG211Tone.a); vG211Tone /= max(dot(vG211Tone, w), 0.2); }'].join(NL);
 export function worldSprite({ vs, fs }) {
   const v = chain(vs, [['out vec2 vTextureCoord;', `${SPRITE_VS}${NL}out vec2 vTextureCoord;`], ['vSource = aSource;', `vSource = aSource;${NL}    ${SPRITE_TONE}`]]);
   const f = chain(fs, [['in vec2 vTextureCoord;', `in vec3 vG211Tone;${NL}in vec2 vTextureCoord;`], ['fragColor   = textureSample * vColor;', 'fragColor   = textureSample * vColor; fragColor.rgb *= vG211Tone;']]);

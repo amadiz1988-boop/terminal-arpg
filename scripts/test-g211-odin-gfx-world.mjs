@@ -9,9 +9,9 @@ import test from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { groundVsFill, modelGlslFill } from './gen-odin-rbl-bundle.mjs';
 import { gfxCallLog } from './lib/odin-gfx-test-rig.mjs';
-import { injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, SHADOW_FS } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { BAKE_LIGHT, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, SHADOW_FS } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
-import { PLANES, WORLD, createWorld, crcOf, facing, shadowArea, skyLight, sunMatrices, topDown, unpackVerts, visAt, worldOf, wrapOf } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
+import { PLANES, WORLD, actorSky, createWorld, crcOf, facing, shadowArea, skyLight, sunMatrices, topDown, unpackVerts, visAt, worldOf, wrapOf } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
 import { worldAnimated, worldGround, worldModels, worldRead, worldSprite } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
 import { WORLD_PACK, sharedVertices } from '../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs';
 
@@ -29,11 +29,11 @@ void test('著色器：原文與打包替換後的原文都接得上；地面不
   const swapped = { gVs: await bundled('Map/Ground.vs.raw.js', groundVsFill), mVs: await bundled('Effects/Shaders/GLSL/Models.vs.raw.js', s => modelGlslFill('Renderer/Effects/Shaders/GLSL/Models.vs.raw.js', s)), mFs: await bundled('Effects/Shaders/GLSL/Models.fs.raw.js', s => modelGlslFill('Renderer/Effects/Shaders/GLSL/Models.fs.raw.js', s)) };
   for (const [vs, mv, mf] of [[gVs, mVs, mFs], [swapped.gVs, swapped.mVs, swapped.mFs]]) {
     const ground = worldGround(injectGround(vs, gFs)), models = worldModels({ vs: injectModelsVs(mv), fs: injectModels(mf) }), anim = worldAnimated({ vs: aVs, fs: injectAnimated(aFs) }); assert.ok(ground && models && anim, '錨點都在');
-    for (const [name, s] of Object.entries({ ground, models, anim })) { assert.ok(s.fs.includes('g211Film(fragColor.rgb)'), name); assert.ok(!/smoothstep\( ?uFogNear/.test(s.fs), `${name} 的霧不在片段算`); assert.ok(s.vs.includes('vG211Fog ='), name); assert.ok(!/\/\/[^\n]*uniform (vec|mat|float)/.test(s.vs), `${name}：插進去的註解沒有吃掉原廠同一行的宣告`); }
+    for (const [name, s] of Object.entries({ ground, models, anim })) { assert.ok(s.fs.includes('g211Film(fragColor.rgb)'), name); assert.ok(!/smoothstep\( ?uFogNear/.test(s.fs), `${name} 的霧不在片段算`); assert.equal(s.fs.split('uniform float uG211World;').length, 2, `${name}：開關只宣告一次`); assert.ok(s.vs.includes('vG211Fog ='), name); assert.ok(!/\/\/[^\n]*uniform (vec|mat|float)/.test(s.vs), `${name}：插進去的註解沒有吃掉原廠同一行的宣告`); }
     assert.ok(ground.fs.includes('uG211World > 0.5 ? vec4(0.0, 0.0, 0.0, 1.0) : texture( uLightmap'), '光照圖'); assert.ok(ground.fs.includes('uG211World > 0.5 ? 1.0 : g211Cloud('), '雲影'); assert.ok(ground.fs.includes('uG211Pud.x <= 0.0 ? 0.0 :'), '乾的時候不讀水窪');
-    assert.ok(models.fs.includes('if (vG211A.x >= 0.0) q = textureLod(uG211Atlas'), '只有大面讀光影圖'); assert.ok(models.fs.includes('if (uG211World < 0.5) textureSample.rgb *= mix(1.0, g211Cloud'), '雲影在頂點'); assert.ok(!anim.fs.includes('uG211Sh'), '會動的模型：片段不查影子');
+    assert.ok(/if \(vG211A\.x >= 0\.0\) \{ vec3 q = textureLod\(uG211Atlas/.test(models.fs), '只有大面讀光影圖'); assert.ok(models.fs.includes('if (uG211World < 0.5) textureSample.rgb *= mix(1.0, g211Cloud'), '雲影在頂點'); assert.ok(!anim.fs.includes('uG211Sh'), '會動的模型：片段不查影子');
   }
-  const who = worldSprite({ vs: sVs, fs: injectSpriteBatch(sFs) }); assert.ok(who.fs.indexOf('*= vG211Tone') < who.fs.indexOf('g211Grade(fragColor.rgb)') && who.fs.includes('*= vG211Tone'), '角色：環境色在調色之前'); assert.ok(who.vs.includes('if (uG211Tone > 0.0)'), '沒有包的圖不查');
+  const who = worldSprite({ vs: sVs, fs: injectSpriteBatch(sFs) }); assert.ok(who.fs.indexOf('*= vG211Tone') < who.fs.indexOf('g211Grade(fragColor.rgb)') && who.fs.includes('*= vG211Tone'), '角色：環境色在調色之前'); assert.ok(who.vs.includes('if (uG211Tone.a > 0.0)'), '沒有包的圖不查');
   assert.notEqual(worldRead(SHADOW_FS), SHADOW_FS, '影子讀烘焙圖的那一行換了'); assert.ok(worldRead('void main() {}') === 'void main() {}', '沒有那一行就原樣');
   assert.equal(worldGround({ vs: gVs, fs: gFs }), null, '沒注入過的原文：錨點不見就整支不換'); assert.equal(worldModels({ vs: injectModelsVs(mVs), fs: mFs }), null);
 });
@@ -90,6 +90,10 @@ void test('太陽與月亮、日照表：低於 1 度沒有直射、6 度全亮�
   const s = deg => skyLight([Math.cos(deg * Math.PI / 180), -Math.sin(deg * Math.PI / 180), 0]).power; assert.equal(s(0.5), 0); assert.equal(s(7), 1); assert.ok(s(3) > 0 && s(3) < 1); const day = skyLight([0, -1, 0]), night = skyLight([0, 1, 0]); assert.ok(day.dir[1] < 0 && night.dir[1] < 0, '夜裡照下來的是月亮'); assert.ok(Math.abs(day.tau - 0.5) < 1e-9);
   const row = [0.2, 0.8, 0.45, 0.55]; assert.ok(visAt(row, 0.3) > 0.99 && visAt(row, 0.1) < 0.01 && visAt(row, 0.9) < 0.01 && visAt(row, 0.5) < 0.01); assert.equal(visAt([1, 0, 0.5, 0.5], 0.5), 0, '整天曬不到'); assert.ok(visAt([0, 1, 0.5, 0.5], 0.5) > 0.99, '沒有影段');
   assert.equal(facing(-1, 0.4), 0); assert.ok(facing(0, wrapOf(0.05)) > 0.2, '太陽很低：平地也吃到一點斜光'); assert.equal(facing(0, wrapOf(1)), 0);
+});
+
+void test('角色明暗：主檔會乘天空色的亮度；洞穴的底光是白光，空曠處的角色不能因此變暗', () => {
+  const [r, g, b] = BAKE_LIGHT.sky, dim = 0.2126 * r + 0.7152 * g + 0.0722 * b; assert.ok(Math.abs(actorSky(1, 1, 1, true) * dim - 1) < 1e-9, '洞穴空曠處＝原本的亮度'); assert.ok(dim < 0.6, '沒除掉就會掉到最暗那一階（0.6）'); assert.equal(actorSky(0.5, 2, 1.5, undefined), 1.5, '戶外不動');
 });
 
 // ---- 變異：每一條都要能把上面某一條弄紅 ----

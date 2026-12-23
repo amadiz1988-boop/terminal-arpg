@@ -25,9 +25,12 @@ export const wrapOf = up => 0.4 * (1 - smooth(up / 0.6)), facing = (d, w) => Mat
 // 太陽低的時候：亮面更暖、陰影更冷（正午＝1，不改）；夜裡月亮不加。
 export function golden(up, day) { const k = day ? 1 - smooth(up / 0.5) : 0, m = b => 1 + (b - 1) * k; return { sun: [m(1.16), m(0.9), m(0.6)], sky: [m(0.96), m(0.99), m(1.05)] }; }
 // 底光（不分方向的那一份）的顏色：天空色加 warm 份太陽色，亮度不變。現在的烘焙圖平均下來就是這個色；只用天空色的話，白石地的陰影、黃昏、夜裡會整片發藍（普隆德拉實測）
-export function ambient(sky, sun, warm = WORLD.warm) { const lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], m = sky.map((c, i) => c + sun[i] * warm), k = lum(sky) / Math.max(lum(m), 1e-6); return m.map(c => c * k); }
+const lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+export function ambient(sky, sun, warm = WORLD.warm) { const m = sky.map((c, i) => c + sun[i] * warm), k = lum(sky) / Math.max(lum(m), 1e-6); return m.map(c => c * k); }
 export const SUN_TRIM = Object.freeze([0.97, 1.03, 1.2]); // 正午太陽色從 (1.06, .86, .58) 收成約 (1.03, .89, .70)
 const at = (list, taus, tau) => { const n = taus.length - 1, x = Math.min(n, Math.max(0, (tau - taus[0]) / (taus[n] - taus[0]) * n)), i = Math.min(n - 1, Math.floor(x)); return { i, f: x - i, v: list ? list[i] * (1 - x + i) + list[i + 1] * (x - i) : 0 }; };
+// 角色站的地方有幾份天光（主檔會再乘 BAKE_LIGHT.sky 的亮度）。洞穴的底光是白光，不是天空色 → 先除掉，不然整個洞的角色都掉到最暗
+export const actorSky = (open, gain, k, indoor) => open * gain * k / (indoor ? lum(BAKE_LIGHT.sky) : 1);
 export const slotOf = (w, tau) => at(null, w.taus, tau);
 // 日照表 → 這一刻曬到幾成（起、訖、中間最大一段影子的起訖，一天＝0～1）
 export function visAt([a, b, g0, g1], tau, s = WORLD.soft) { const soft = x => smooth(x * 0.5 + 0.5), gap = g1 - g0; return soft((tau - a) / s) * soft((b - tau) / s) * clamp01((b - a) / s) * (1 - (gap <= 0.004 ? 0 : clamp01(Math.min(tau - g0, g1 - tau) / s + 0.5 * clamp01(gap / (2 * s))))); }
@@ -161,7 +164,7 @@ export function wireWorld({ gl, world, glState, programs, put, uni, on, frame, h
     put(p, 'uG211MSun', gl.uniform3f, ...n.sun.map(c => c * g)); put(p, 'uG211MSky', gl.uniform3f, ...n.sky.map(c => c * g * k.w.modelSky)); put(p, 'uG211GlowK', gl.uniform3f, ...n.glow); put(p, 'uG211LampK', gl.uniform3f, ...n.lamp);
     put(p, 'uG211Bk', gl.uniform4f, ...n.curve); put(p, 'uG211AtlasPx', gl.uniform2f, ...k.px); put(p, 'uG211Rect', gl.uniform4f, ...frame().bake.entry.rect); put(p, 'uG211Floor', gl.uniform1f, floorY());
   };
-  const sprite = p => { ground(p); put(p, 'uG211Tone', gl.uniform1f, now ? WORLD.tone : 0); if (now) put(p, 'uG211Rect', gl.uniform4f, ...frame().bake.entry.rect); }; // tone：角色吃幾成環境色
+  const sprite = p => { ground(p); put(p, 'uG211Tone', gl.uniform4f, ...(frame()?.bake?.entry?.world?.hue ?? [1, 1, 1]), now ? WORLD.tone : 0); if (now) put(p, 'uG211Rect', gl.uniform4f, ...frame().bake.entry.rect); }; // tone：角色吃幾成環境色
   return {
     get now() { return now; }, ground, models, sprite,
     // 這一刻的太陽或月亮（方向、強弱）、天光、夜燈的顏色，地面／影子／模型同一組。時段色沿用 odin-gfx-sky；整體再乘一個曝光（這個時刻的平均亮度＝原本的畫面，離線量好）。gain：夜燈亮度（GFX.lampGain）
@@ -170,7 +173,7 @@ export function wireWorld({ gl, world, glState, programs, put, uni, on, frame, h
       const { state, env, bake, light, comp } = frame(); if (!on || !state.bake || !bake || !world.pack) { now = null; return; }
       const w = world.pack.w, sky = state.sky && env && !env.indoor && !w.indoor; sun = w.indoor ? { dir: [0, -1, 0], tau: 0.5, power: 0, up: 1 } : skyLight(sky ? sunVector(env.sun.elev, env.sun.az) : light); const e = world.expo(sun.tau), night = sky && state.lamps ? env.tod.night : 0, tint = state.sky && env ? env.tod.tint : [1, 1, 1], g = golden(sun.up, !sky || env.sun.elev > 0);
       now = { tau: sun.tau, sun: BAKE_LIGHT.sun.map((c, i) => c * SUN_TRIM[i] * g.sun[i] * e.sun * (1 - 0.2 * night) * comp * sun.power * (sky ? env.tod.sun[i] * env.weather.sunDim : 1)), sky: (w.indoor ? [1, 1, 1] : ambient(BAKE_LIGHT.sky.map((c, i) => c * (sky ? env.tod.sky[i] : 1)), BAKE_LIGHT.sun.map((c, i) => c * (sky ? env.tod.sun[i] : 1)))).map((c, i) => c * g.sky[i] * e.sky * (1 + 0.25 * night)),
-        lamp: tint.map(c => gain * night * w.lamp / c), glow: tint.map(c => w.glow * (1 - 0.3 * night) / Math.sqrt(c)), dir: [...sun.dir, wrapOf(sun.up)], curve: world.curve(sun.tau), veil: sky ? 1 - smooth((env.weather.sunDim - 0.6) / 0.15) : 0 }; // veil：陰天、雨、雪、霧（太陽剩六成以下）＝1，沒有直射影子
+        lamp: tint.map(c => gain * night * w.lamp / c), glow: tint.map(c => w.glow * (1 - 0.5 * night) / Math.sqrt(c)), dir: [...sun.dir, wrapOf(sun.up)], curve: world.curve(sun.tau), veil: sky ? 1 - smooth((env.weather.sunDim - 0.6) / 0.15) : 0 }; // veil：陰天、雨、雪、霧（太陽剩六成以下）＝1，沒有直射影子
       world.compose(now);
     },
     // 影子圖用原廠自己的地面、模型繪製（MapRenderer.js:333、:370）換太陽視角畫深度，看不到的塊由 odin-map-chunks.mjs 挑掉；遮蔽淡化暫時關掉（不然主角旁的樹會在影子圖上破洞，也不會多問一次遮蔽查詢）
@@ -183,7 +186,7 @@ export function wireWorld({ gl, world, glState, programs, put, uni, on, frame, h
     // 角色明暗用（主檔 bakeAt）：這一格這一刻的 [直射, 天光, 1]；L＝原廠光的方向
     at(x, z, L) {
       if (!now) return null; const r = frame().bake.entry.rect, n = WORLD.cpu, D = world.pack.cpu, i = Math.min(n - 1, Math.max(0, Math.floor((x - r[0]) / r[2] * n))), j = Math.min(n - 1, Math.max(0, Math.floor((z - r[1]) / r[3] * n))), k = (j * n + i) * 4, step = n * n * 4, e = world.expo(sun.tau), open = D[k + step * 2] / 255;
-      const s = visAt([D[k] / 255, D[k + 1] / 255, D[k + 2] / 255, D[k + step] / 255], sun.tau); return [(s + (smooth((open - 0.3) / 0.5) - s) * now.veil) * facing(sun.up, wrapOf(sun.up)) * sun.power * e.sun / Math.max(-L[1], 0.05), open * D[k + step * 3] / 255 * 2.5 * e.sky, 1];
+      const s = visAt([D[k] / 255, D[k + 1] / 255, D[k + 2] / 255, D[k + step] / 255], sun.tau); return [(s + (smooth((open - 0.3) / 0.5) - s) * now.veil) * facing(sun.up, wrapOf(sun.up)) * sun.power * e.sun / Math.max(-L[1], 0.05), actorSky(open, D[k + step * 3] / 255 * 2.5, e.sky, world.pack.w.indoor), 1];
     },
     diagnostics: () => (world.pack ? { world: true, tau: sun?.tau, ...world.stats } : {}),
   };
