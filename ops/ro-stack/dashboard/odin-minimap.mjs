@@ -58,21 +58,26 @@ export function createOdinMinimap({ doc = globalThis.document, win, image = () =
   press('.odin-minimap-fold', () => { folded = !folded; save(); paintFold(); });
 
   // One Legacy frame: at = { map, x, y, dir, width, height } (Session.Entity.position / direction, Altitude.width / height). MiniMapCommon.js:457-561.
+  // Legacy draws all of it every frame (:209). The same numbers give the same picture, so here a frame with none changed leaves the canvas alone (g211-fps-main:
+  // redrawing a hero who stands still, and the browser sending that canvas to the screen again, was 6% of a frame's main thread on the PC); once a second it is
+  // drawn anyway (AGAIN), for a phone that dropped the canvas while the page was away.
+  const AGAIN = 60; let was = [], kept = 0;
   function draw(at) {
     if (!shown || folded || !at?.map) return;
     if (at.map !== map) setMap(at.map);
     const z = ZOOM_FACTOR[zoom], max = Math.max(at.width, at.height) || 1, f = SIZE / max;
     const startX = ((max - at.width) / 2) * f, startY = ((at.height - max) / 2) * f;
+    const k = z === 1 || !picture?.width ? 0 : picture.width / SIZE; // Legacy's bitmaps are 512 px (the * 4 of :486-487)
+    const sx = ((startX + at.x * f) * k - ZOOM_SIZE * z) | 0, sy = ((startY + SIZE - at.y * f) * k - ZOOM_SIZE * z) | 0;
+    const px = z === 1 ? (startX + at.x * f) | 0 : SIZE / 2, py = z === 1 ? (startY + SIZE - at.y * f) | 0 : SIZE / 2; // projectX/Y (:443-455) of the hero
+    const now = [picture, sx, sy, px, py, at.dir]; // sx, sy hold the zoom too (- ZOOM_SIZE * z)
+    if (++kept < AGAIN && now.every((v, i) => v === was[i])) return;
+    was = now; kept = 0;
     ctx.clearRect(0, 0, SIZE, SIZE);
     if (picture?.width) {
       if (z === 1) ctx.drawImage(picture, 0, 0, SIZE, SIZE);
-      else {
-        const k = picture.width / SIZE; // Legacy's bitmaps are 512 px (the * 4 of :486-487)
-        ctx.drawImage(picture, ((startX + at.x * f) * k - ZOOM_SIZE * z) | 0, ((startY + SIZE - at.y * f) * k - ZOOM_SIZE * z) | 0,
-          ZOOM_SIZE * z * 2, ZOOM_SIZE * z * 2, 0, 0, SIZE, SIZE);
-      }
+      else ctx.drawImage(picture, sx, sy, ZOOM_SIZE * z * 2, ZOOM_SIZE * z * 2, 0, 0, SIZE, SIZE);
     }
-    const px = z === 1 ? (startX + at.x * f) | 0 : SIZE / 2, py = z === 1 ? (startY + SIZE - at.y * f) | 0 : SIZE / 2; // projectX/Y (:443-455) of the hero
     ctx.save(); ctx.translate(px, py); ctx.rotate(((at.dir + 4) * 45 * Math.PI) / 180); drawArrow(ctx); ctx.restore();
   }
 

@@ -224,6 +224,18 @@ describe('戰鬥訊息窗', () => {
     expect(body.children[0].textContent).toBe('[擊倒] 波利 20');
     expect(dom(body).scrollTop).toBe(dom(body).scrollHeight);
   }, 20_000); // 每支開眼要建距離場與四張貼圖（約 1.5 s）；負載下不吃 5 s 預設
+
+  it('一批只捲一次底；全螢幕蓋著不補，離開時從 LOG 重補最後一頁（g211-fps-main）', () => {
+    const p = page(), html = p.element('html'), rows = Array.from({ length: 50 }, (_, i) => p.row(`第 ${i} 列`));
+    Object.assign(p.document, { documentElement: html });
+    p.button.click(); p.run(80, 40); p.button.click();
+    const body = p.battle()!.children[1], text = () => body.children.map(c => c.textContent);
+    let scrolls = 0; Object.defineProperty(body, 'scrollTop', { configurable: true, get: () => 0, set: () => { scrolls++; } });
+    p.observe(rows.slice(0, 3)); expect([text(), scrolls]).toEqual([['第 0 列', '第 1 列', '第 2 列'], 1]);
+    html.classList.add('odin-fs'); p.observe(rows.slice(3)); expect([text().length, scrolls]).toEqual([3, 1]);
+    html.classList.remove('odin-fs'); Object.assign(p.log, { querySelectorAll: () => rows }); p.eye.refillBattle();
+    expect([text().length, text()[0], text().at(-1), scrolls]).toEqual([40, '第 10 列', '第 49 列', 2]);
+  }, 20_000);
 });
 
 describe('效能：關眼 0 成本', () => {

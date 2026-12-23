@@ -2,18 +2,21 @@
 (function attachOdinEyeText(root) {
   'use strict';
   // 使用者 11/28 同意：抓字每 ≥100 ms 一次、一個 pass 最多讀 120 個字的矩形（budget 600→120），分多幀續跑、每幀 ≤ 40 次讀取（S-D 上限）、
-  // 同時被抓住的字最多 16 個。各列的矩形不在幀內讀：measureRows() 由 onRows／ResizeObserver／scroll 事件呼叫，幀內只讀候選字的矩形。
+  // 同時被抓住的字最多 16 個。各列的矩形：measureRows()（onRows／ResizeObserver／scroll 事件）只記「動過了」，下一個真的要抓字的 pass 才量一次
+  // （g211-fps-main：以前每批戰鬥紀錄把 220 列量兩遍，而全開、沒有光束在跳的時候根本不抓字）；其他幀只讀候選字的矩形。
   const EVERY_MS = 100, READS = 40, PASS_READS = 120, MAX_TAKEN = 16, BEAM_I = 0.12;
   function create({ doc, log, st, dir: D, normal: NV, sm }) {
     // 光束脈衝抓字：只看脈衝中的光束附近那幾行；被抓的字在 DOM 裡包成隱形 span（文字內容不變），關閉後還原。
     let rowTop = new Float32Array(64), rowBottom = new Float32Array(64), rowLeft = new Float32Array(64), rowRight = new Float32Array(64);
     const rowEls = [], active = [], nodes = [], nodeRow = [];
-    let rowCount = 0, lrLeft = 0, lrTop = 0, passAt = -1e9;
-    function measureRows() {
+    let rowCount = 0, lrLeft = 0, lrTop = 0, passAt = -1e9, moved = false;
+    function measureRows() { moved = true; gen++; }
+    function measure() {
+      moved = false;
       if (!log.getBoundingClientRect) return;
       const lr = log.getBoundingClientRect(), kids = log.children, n = kids.length;
       if (n > rowTop.length) { rowTop = new Float32Array(n * 2); rowBottom = new Float32Array(n * 2); rowLeft = new Float32Array(n * 2); rowRight = new Float32Array(n * 2); }
-      lrLeft = lr.left; lrTop = lr.top; gen++;
+      lrLeft = lr.left; lrTop = lr.top;
       for (let i = 0; i < n; i++) {
         const row = kids[i], rr = row.getBoundingClientRect();
         rowEls[i] = row; rowTop[i] = rr.top - lr.top; rowBottom[i] = rr.bottom - lr.top; rowLeft[i] = rr.left - lr.left; rowRight[i] = rr.right - lr.left;
@@ -32,6 +35,7 @@
       active.length = n;
       if (!n) return;
       passAt = t;
+      if (moved) measure();
       let any = false;
       for (let k = 0; k < n && !any; k++) for (let r = 0; r < rowCount; r++) if (near(r, active[k])) { any = true; break; }
       if (!any) return;

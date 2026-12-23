@@ -170,7 +170,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
 
   // ---- 角色那一輪：記下每個人這一幀畫了哪些圖（SpriteBatch.js:36-48 一筆 24 個 float 的格式）
   let opened = false, recording = false, cur = null, original = null, n = 0, fresh = false;
-  const data = [], at = [], textures = [], lay = new Float32Array(A.layers * 12), layTex = [], box = [0, 0, 0, 0];
+  const data = [], at = [], textures = [], lay = new Float32Array(A.layers * 12), layTex = [], box = [0, 0, 0, 0], cast = []; // cast＝上一輪畫出來的人，照畫的順序：下一幀算影子只看他們，不再把全場（特效、掉落物也在裡面）翻一遍
   let lays = 0, round = 0, people = new WeakMap(); // 實體 → 牠的剪影與影子（round＝哪一輪畫的；沒畫到的那一輪就沒有影子）
   const record = SpriteBatch.record;
   SpriteBatch.record = function (queue, texture, palette, w, h, one, depthTest, depthMask, flat) {
@@ -207,6 +207,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
     if (!w) people.set(e, w = { round: 0, from: 0, to: 0, l: 0, r: 0, b: 0, t: 0, foot: 0, cast: null, x: 0, z: 0, dx: 0, dz: 0, ax: 0, az: 0, base: 0, lamp: false, gain: 0, narrow: 1, fade: 1, solid: 1 });
     w.round = round; w.from = from; w.to = lays; w.l = l * kx; w.r = r * kx; w.b = b * ky; w.t = t * ky;
     w.foot = whole ? 0.5 * e.xSize / 5 : Math.min(Math.max((w.r - w.l) * 0.36, 0.2), 1); // 腳下那一小圈的半徑（左右）；玩家的外框含武器和帽子，不照它算
+    w.e = e; cast.push(w);
   }
   const watched = function () {
     if (!recording || !castsShadow(this)) return original.call(this);
@@ -217,7 +218,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
   const renderAll = EntityManager.render;
   EntityManager.render = function (...args) {
     if (args[4] || !opened || !active()) return renderAll.apply(this, args); // args[4]＝只畫特效實體那一次（MapRenderer.js:404）。沒經過 prepare 的是沉浸多畫的那一格（odin-hunt-stage.mjs second，鏡頭不同）：沿用主畫面的影子，不記它的剪影
-    opened = false; round++; lays = 0; EntityManager.forEach(watch); recording = true;
+    opened = false; round++; lays = cast.length = 0; EntityManager.forEach(watch); recording = true;
     try { return renderAll.apply(this, args); } finally { recording = false; fresh = true; }
   };
 
@@ -248,13 +249,12 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
     const rl = Math.hypot(m[0], m[8]) || 1, rx = m[0] / rl, rz = m[8] / rl; // 畫面的右邊
     x0 = Math.floor(me[0] + 0.5) - S / 2; z0 = Math.floor(me[1] + 0.5) - S / 2; // 對齊整格：主角走動時遮罩的像素格不滑動，影子邊緣不閃
     const sun = { dir: light.sun, power: env?.indoor ? A.cave : 0.6 * (env ? lum(...env.tod.sun) * env.weather.sunDim : 1) }, tick = Date.now(); // 0.6：烘焙的太陽光（BAKE_LIGHT.sun 亮度 0.88 × 仰角）
-    EntityManager.forEach(e => {
-      const w = people.get(e);
-      if (w?.round !== round) return;
-      if (drawn.length >= A.actors) return false;
-      const x = e.position[0] + 0.5, z = e.position[1] + 0.5, y = -Altitude.getCellHeight(e.position[0], e.position[1]), was = w.cast;
-      if (Math.abs(x - x0 - S / 2) > S / 2 - 1 || Math.abs(z - z0 - S / 2) > S / 2 - 1) return;
-      const c = w.cast = followCast(was, pickCast([x, y, z], sun, lamps, was), ms);
+    const day = lamps.length ? null : pickCast([0, 0, 0], sun, lamps); // 沒有燈：每個人背的都是同一個太陽（月亮），一格算一次
+    for (const w of cast) {
+      if (drawn.length >= A.actors) break;
+      const e = w.e, p = e.position, x = p[0] + 0.5, z = p[1] + 0.5, y = -Altitude.getCellHeight(p[0], p[1]), was = w.cast;
+      if (Math.abs(x - x0 - S / 2) > S / 2 - 1 || Math.abs(z - z0 - S / 2) > S / 2 - 1) continue;
+      const c = w.cast = followCast(was, lamps.length ? pickCast([x, y, z], sun, lamps, was) : day, ms);
       const slant = c ? Math.hypot(c.dx, c.dz) : 1, k = Math.min(1, A.most / Math.max(1, slant * w.t)), dx = c ? c.dx * k : 0, dz = c ? c.dz * k : 1, size = slant * k;
       const side = (-dz * rx + dx * rz) / size; // 剪影的右邊朝畫面右邊（來源固定一邊，光從鏡頭後面來時人形左右相反）；快要正側面時沿用上一次，不來回翻
       if (c) c.flip = Math.abs(side) < 0.1 && was?.flip ? was.flip : side < 0 ? -1 : 1;
@@ -270,7 +270,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
       blob[1] = base; blob[2] = blob[3] = wide * 2; // 腳下貼地那一小圈（舊影子 SHADOW_FS core）：兩種光都擋；沒有能投影的光時只剩它
       row(w, blob, 0, 4, 0, 0, 0, A.contact * w.fade, 1, rx, rz, -rz * 0.55, rx * 0.55);
       if (c) for (let i = w.from; i < w.to; i++) if (!layTex[i]) layer(w, i, w.fade);
-    });
+    }
     shared = rows;
     for (const w of drawn) if (w.gain > 0) for (let i = w.from; i < w.to; i++) if (layTex[i]) { const was = rows; layer(w, i, lay[i * 12 + 8] ? w.fade : w.solid); if (rows > was) own.push(layTex[i]); } // 自己的貼圖：玩家的合成圖（透明度已含身體的淡出與隱身，除回去＝和舊影子一樣濃）
     if (!tex) make(); else gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
@@ -312,7 +312,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
   const effects = EffectManager.render;
   EffectManager.render = function (...args) { if (args[5] && tiles && tex && active()) draw(args[1], args[2], args[3]); return effects.apply(this, args); };
   const free = Ground.free;
-  Ground.free = function (...args) { drop(); floor = []; return free.apply(this, args); }; // 離開地圖（MapRenderer.js:276 free）
+  Ground.free = function (...args) { drop(); floor = []; cast.length = 0; return free.apply(this, args); }; // 離開地圖（MapRenderer.js:276 free）
 
   light.take(true);
   return {

@@ -20,6 +20,7 @@ export const REQUEST_MAX_ATTEMPTS = 3, REQUEST_RETRY_GAP_MS = 1000, REQUEST_SETT
 export const REASK_MAX = 3, REASK_WINDOW_MS = 60000;
 const RATE_LIMITED = 'ODIN_EYE_RATE_LIMITED';
 const TRACE_LIMIT = 16;
+const SWEEP_TICKS = 30; // tick: a view nobody asked for is still built this often
 const encoder = new TextEncoder();
 
 // eye / selfLv (S16-B): the mounted eye controller (effect, stop, sound, fxEra) and the own base level of the state push.
@@ -36,6 +37,7 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
   // A map whose cells did not load walks on all-walkable cells (odin-map-cells FALLBACK_TYPE): said here, in the eye's own diagnostics and trace.
   let cellsFallback = null;
   let held = [], heldBytes = 0, heldItems = 0, holdTimer = null, seen = null, seenAt = null;
+  let unread = 0, lateAt = 0; const late = { get entities() { return session.view(lateAt).entities; } }; // a view built only when it is read (tick)
   let sentOn = null, lastSentAt = -Infinity, desired = false, sendTimer = null;
   // The one request the page is waiting on: an on until its base arrives, an off until its receipt.
   let request = null, requestTimer = null, attempts = 0, reasks = 0, reaskWindowFrom = -Infinity;
@@ -303,9 +305,13 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
       afterStreamClose = broken;
     },
     // Called from the eye's existing rAF. S11 consumes no cue (combat-timeline schedules numbers and sound), but undrained cues would fill the queue.
+    // g211-fps-main: a view copies a row for every entity in sight. The eye that drew from it is archived (odin-eye.js R3: Legacy is the scene, fed event by event through
+    // session.due), so with no eye asking (presentSkills) none is built per frame: only when someone reads one (states.resume, link.view), and every SWEEP_TICKS, because
+    // the same pass drops the corpses whose time is up (odin-entities.js values, expire).
     tick(t) {
       if (session?.isOpen() !== true) return;
       session.due(t);
+      if (typeof eye()?.presentSkills !== 'function' && ++unread % SWEEP_TICKS) { lateAt = t; states.present(eye(), t, late); return; }
       seen = session.view(t);
       seenAt = t;
       states.present(eye(), t, seen); // S16-B: the state cues this tick applied go to the eye in this same frame

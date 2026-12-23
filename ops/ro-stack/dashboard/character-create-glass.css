@@ -392,9 +392,9 @@
   border-color: rgb(255 255 255 / 85%);
   background: var(--cg-blue);
   color: #fff;
+  /* the small line's colour. A rule ending in the bare tag (:has(...) small) made Chrome restyle every <small> of the page, one in each LOG row, on any change of the page (g211-fps-main) */
+  --cg-soft: rgb(255 255 255 / 85%);
 }
-
-#characterForm .ro-create-job:has(input:checked) small { color: rgb(255 255 255 / 85%); }
 
 #characterForm .ro-create-jobs[data-invalid='true'] {
   border-color: #d04242;
