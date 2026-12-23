@@ -197,6 +197,8 @@ export const PANEL_FETCH_BASELINE = Object.freeze({
   "ops/ro-stack/dashboard/log-ping.js": 2,
   "ops/ro-stack/dashboard/login-register.mjs": 2,
   "ops/ro-stack/dashboard/merchant-ui.mjs": 5,
+  // 免登入手機測試頁：使用者按「開始」量完送一筆結果（POST 既有的觀測入口），不讀狀態、沒有計時器。
+  "ops/ro-stack/dashboard/phone-lab.mjs": 1,
   "ops/ro-stack/dashboard/player-web-observability.js": 2,
   "ops/ro-stack/dashboard/poc/auction-v1/app.js": 4,
   "ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs": 2,

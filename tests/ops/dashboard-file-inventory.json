@@ -3116,6 +3116,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-rbl-uploads.mjs",
+    "kind": "伺服器專用"
+  },
+  {
     "path": "odin-rbl-worker-loads.mjs",
     "kind": "伺服器專用"
   },
@@ -3133,6 +3137,22 @@
   },
   {
     "path": "odin-rbl-ground-free.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "phone-lab-result.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "phone-lab.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "phone-lab.html",
+    "kind": "前端需要"
+  },
+  {
+    "path": "phone-lab.mjs",
     "kind": "前端需要"
   }
 ]

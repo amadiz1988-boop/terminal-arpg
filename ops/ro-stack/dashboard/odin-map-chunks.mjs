@@ -10,6 +10,7 @@
 //     樹擺到最遠、浪最高最低都在裡面）；ends[b]＝第 b 張貼圖到第幾段為止。背景執行緒切好放在 MAP_GROUND、MAP_MODELS 那包的 chunks（水面 waterChunks）。
 //   const c = createChunks(cut)；const s = c.pick(gl, view, proj)＝這個鏡頭看得到的：s.ids＝第幾段（由小到大）、s.buffer＝接好的 32 位元編號、s.batches＝[[第幾張貼圖, 從第幾個編號起, 幾個], …]。
 //     c.draw(gl, s, texture) 照著畫（頂點屬性、著色器自己先綁好）；c.free(gl) 離圖時還。view、proj 用畫的那兩個矩陣；正交投影（太陽看下來）也可以，用自己單獨一份、不放寬。
+//   seesBall(view, proj)＝(x, y, z, 半徑) → 這顆球碰不碰得到畫面（夜燈用）。
 //   地面的那一份在 Ground.g8lMesh＝{ chunks, vertices, stride }（頂點緩衝、每點幾個位元組；位置 3 個 float 在 0、法線在 12），沒有切塊資料是 null。
 import { codeTexture } from './odin-map-stacks.mjs';
 
@@ -17,7 +18,7 @@ export const CHUNK = Object.freeze({
   model: 32, ground: 16, // 一塊幾格見方
   tight: [1.05, 0.5, 0], loose: [1.1, 2, 0.08], exact: [1, 0, 0], // 挑的時候比鏡頭放寬：幾倍、多幾格、多轉多少（0.08＝左右上下各 4.5 度），鏡頭還在這個範圍裡就不用重挑。平常貼緊；才剛挑過又要挑（鏡頭在動）就放寬、少挑幾次，停下來再換回貼緊的
   eyes: 6, // 同時記得幾個鏡頭：主畫面每格畫，小窗也每格畫，漫畫的小格（最多四個，odin-hunt-comic.mjs）輪流畫；多一份給正在換的那個
-  near: 1, // 遮擋詢問：離「眼睛到主角」那條線幾格以內的才送（著色器只認 0.7 格，Renderer/Map/OccluderFade.js QUERY_RADIUS）
+  near: 0.71, // 遮擋詢問：離「眼睛到主角」那條線幾格以內的才算（著色器只認 0.7 格，Renderer/Map/OccluderFade.js QUERY_RADIUS；多 0.01 是座標的四捨五入）
   wind: 1.5, // 樹擺動的餘量照多大的風算（現在最大：暴風 1 × 陣風 1.23，odin-gfx-sky.mjs）
 });
 
@@ -121,6 +122,13 @@ function widen(m, p, [wide, slack, turn]) {
     side[s * 4 + 3] += slack * Math.hypot(side[s * 4], side[s * 4 + 1], side[s * 4 + 2]);
   }
 }
+// 一顆球（夜燈、火把照得到的範圍）碰不碰得到這個鏡頭的畫面：同上面那四個側面，多留 0.1 格
+export function seesBall(view, proj) {
+  widen(view, proj, CHUNK.exact); const p = side.slice(), n = [0, 4, 8, 12].map(s => Math.hypot(p[s], p[s + 1], p[s + 2]));
+  return (x, y, z, r) => n.every((k, i) => p[i * 4] * x + p[i * 4 + 1] * y + p[i * 4 + 2] * z + p[i * 4 + 3] + (r + 0.1) * k >= 0);
+}
+// FPS-9（12/23 手機實測「地面天空不混色」約省一成）：沉浸時地面輸出的透明度一定是 1（odin-gfx-glsl.mjs AIR_EDGE），混色只是白讀一次畫面，畫的時候關掉；一般俯視的地圖邊是半透明的，照原廠
+export function groundOpaque(gl, draw) { gl.disable(gl.BLEND); const r = draw(); gl.enable(gl.BLEND); return r; }
 // 現在的鏡頭還整個在上次放寬的範圍裡嗎
 function holds(w) {
   for (let s = 0; s < 16; s += 4) {
@@ -180,7 +188,7 @@ export function createChunks(cut) {
       }
       s.used = clock; return s;
     },
-    // 遮擋詢問：只有「眼睛到主角」那條線旁邊的點算數，其他的著色器一律丟掉（OccluderFade.glsl 模式 4），所以外框碰不到那條線的不用送
+    // 遮擋詢問：只有「眼睛到主角」那條線旁邊的點算數，其他的著色器一律丟掉（OccluderFade.glsl 模式 4），所以外框碰不到那條線的不用送；一段都沒碰到（batches 是空的）＝沒擋，連顯示卡都不用問（odin-occluder-ask.mjs）
     near(gl, view, focus) {
       const r = CHUNK.near, lo = [0, 0, 0], hi = [0, 0, 0], d = [0, 0, 0]; let n = 0;
       if (seen.length < count) seen = new Uint32Array(count);
