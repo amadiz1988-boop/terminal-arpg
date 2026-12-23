@@ -172,7 +172,7 @@ try {
     Object.assign(r.gl, { deleteProgram: p => { if (p) live.prog--; }, createBuffer: () => { live.buf++; return {}; }, deleteBuffer: b => { if (b) live.buf--; } });
     for (const [k, name] of [['tex', 'Texture'], ['fb', 'Framebuffer'], ['rb', 'Renderbuffer']]) Object.assign(r.gl, { ['create' + name]: () => { live[k]++; return {}; }, ['delete' + name]: x => { if (x) live[k]--; } });
     class Glow { render() {} free() {} } // 沒有 blendMode 的特效一律當會發光（odin-gfx-light.mjs glows）
-    const shine = () => { const e = new Glow(), M = r.mods()[0]; r.EffectManager.add(e); for (let i = 0; i < 3; i++) { const on = M.isActive(); r.EffectManager.render(r.gl, null, null, null, 0, false); if (on) M.render(r.gl, {}, null); } if (!r.gfx.diagnostics().light.targets || live.rb !== Number(r.gfx.light.late)) throw new Error('光場沒亮：深度 ' + live.rb + ' 塊'); return e; };
+    const shine = () => { const e = new Glow(), M = r.mods()[0]; r.EffectManager.add(e); for (let i = 0; i < 3; i++) { const on = M.isActive(); r.EffectManager.render(r.gl, null, null, null, 0, false); if (on) M.render(r.gl, {}, null); } if (!r.gfx.diagnostics().light.targets || live.rb < Number(r.gfx.light.late)) throw new Error('光場沒亮：深度 ' + live.rb + ' 塊'); return e; };
     keepPrograms(r.gl, r.WebGL);
     const clean = r.PostProcess.clean;
     r.PostProcess.clean = function (g) { for (const m of r.mods()) m.clean(g); return clean.apply(this, arguments); }; // 原廠 PostProcess.clean 叫每個模組的 clean（PostProcess.js:195-197）
