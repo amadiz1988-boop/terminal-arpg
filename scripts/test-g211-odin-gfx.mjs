@@ -192,7 +192,7 @@ void test('odin-gfx install: C 只在有新特效 4 秒內啟用；換圖 clean 
   assert.equal(r.mods().length, 1);
   const mod = r.mods()[0];
   assert.equal(mod.isActive(), false, 'idle: no pass');
-  r.EffectManager.add();
+  r.EffectManager.add({}); // 不認得的類別一律當會發光（FPS-4 b glows）
   assert.equal(mod.isActive(), true);
   r.advance(GFX.holdMs + 1);
   assert.equal(mod.isActive(), false);
@@ -200,7 +200,7 @@ void test('odin-gfx install: C 只在有新特效 4 秒內啟用；換圖 clean 
   assert.equal(r.mods().length, 0);
   r.frame();
   assert.equal(r.mods().length, 1, 're-registered after the map change');
-  r.EffectManager.add();
+  r.EffectManager.add({});
   assert.equal(r.mods()[0].isActive(), true);
   const fx = (beforeEntities, n) => { const seen = []; for (let i = 0; i < n; i++) { r.mods()[0].isActive(); r.EffectManager.render(r.gl, null, null, null, 0, beforeEntities); seen.push(r.gfx.diagnostics().light.fresh); } return seen; };
   fx(true, 4);
@@ -217,7 +217,7 @@ void test('odin-gfx install: C 只在有新特效 4 秒內啟用；換圖 clean 
   r.gl.disable('BLEND');
   r.mods()[0].render(r.gl, {}, null);
   assert.equal(r.on.has('BLEND'), false, 'does not turn on what Legacy had off');
-  r.settings.enabled = false; r.frame(); r.EffectManager.add();
+  r.settings.enabled = false; r.frame(); r.EffectManager.add({});
   assert.equal(r.mods()[0].isActive(), false, 'setting off: no pass');
 });
 
@@ -229,7 +229,7 @@ void test('odin-gfx install: 技能光的三支程式裝的時候編好；每次
 
 void test('odin-gfx install: 每幀 0 次 gl.getParameter（Chrome 要和 GPU 程序同步，R4 實量是最大成本）；狀態改由 trackGlState 記', () => {
   const r = rig();
-  r.frame(); r.EffectManager.add();
+  r.frame(); r.EffectManager.add({});
   const n = r.calls.length;
   for (let i = 0; i < 6; i++) { r.frame(); r.mods()[0].isActive(); r.EffectManager.render(r.gl, null, null, null, 0, false); r.mods()[0].render(r.gl, {}, null); }
   assert.equal(r.calls.slice(n).filter(c => c[0] === 'getParameter').length, 0);

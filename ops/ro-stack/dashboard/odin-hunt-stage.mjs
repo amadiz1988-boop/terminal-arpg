@@ -66,7 +66,7 @@ WebGL.createShaderProgram = function (gl, vs, fs, ...rest) {
 
 // lens(fov)：舞台的鏡片（Legacy vFov，只重算投影）。panel()：舞台的畫面 { width, height, dpr, cx, cy, scaleH }。
 // exploring()：城鎮、Native 推 explore.allowed（可探索，有搖桿）。這時沉浸鈕開的是空拍機（g211-drone-cam PLAN §5.2），否則是狩獵導演。
-export function installHunt({ lens, panel, exploring = () => false, where = () => ({}), scene = () => null, balance = null, storm = () => false, cast = () => false, layered = () => false, loading = () => false, busy = () => 0 }) { // busy()：上一格主程式花幾毫秒（odin-rbl-stage.mjs）
+export function installHunt({ lens, panel, exploring = () => false, where = () => ({}), scene = () => null, balance = null, storm = () => false, cast = () => false, layered = () => false, loading = () => false, busy = () => 0, away = () => false }) { // busy()：上一格主程式花幾毫秒；away()：沒人看得到這個畫面（都在 odin-rbl-stage.mjs）
   let director = null, wanted = false;
   // 空拍機只借 cinema 的天空穹頂（抬頭看得到地平線以上，Legacy 那裡是清屏黑）；不呼叫 cinema.set，所以不裝景深管線＝全清楚（FOCUS-RULES 第 42 列）。
   const flyer = { on: () => true, optics: () => drone.optics() }, gazer = { on: () => true, optics: () => ({ fov: Renderer.vFov, dof: tilt.focus(director.optics().dof), damage: Math.min(1, Math.max(0.3, (Camera.zoom * Math.tan((Renderer.vFov * Math.PI) / 360)) / 16.5)) }) }; // gazer：玩家抬頭看（odin-look-stage.mjs），全清楚；近鏡頭傷害數字縮小：照畫面框住幾格高和原廠俯視（125 × tan 7.5°＝16.5 格）的比例，最小同導演的 0.3
@@ -321,9 +321,11 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     skips.forEach(([owner, name]) => { owner[name] = () => {}; });
     // 直接畫在預設緩衝的左下角、只有這一格那麼大（剪裁框擋住清屏與畫），拷走之後主畫面照常整張重畫。手機的畫布沒有深度（phone-std 8c）：畫在主畫面等一下要用的那張場景緩衝
     const from = scene(gl), glState = trackGlState(gl);
-    PostProcess.prepare = g => { g.bindFramebuffer(g.FRAMEBUFFER, from); g.viewport(0, 0, w, h); g.enable(g.SCISSOR_TEST); g.scissor(0, 0, w, h); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); };
+    // FPS-4 e：先整張清、再開剪裁框（主畫面等一下整張重畫）。開了剪裁框才清，手機的分塊顯示卡要先把整張舊畫面讀回來，只為了留住框外；畫完深度沒人要，也不必存。
+    PostProcess.prepare = g => { g.bindFramebuffer(g.FRAMEBUFFER, from); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); g.viewport(0, 0, w, h); g.enable(g.SCISSOR_TEST); g.scissor(0, 0, w, h); };
     try { write(view); Renderer.vFov = view.fov; eyeProjection(glMatrix.mat4.perspective, Camera.projection, view.fov, { width: w, height: h, cx: place[0] * w, cy: place[1] * h, scaleH: h }); shifted = true; glState.aside = true; legacy(tick, gl); }
     finally { glState.aside = false; gl.disable(gl.SCISSOR_TEST); skips.forEach(([owner, name], i) => { owner[name] = kept[i]; }); }
+    if (from) { gl.bindFramebuffer(gl.FRAMEBUFFER, from); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); }
     // R4：拷進這一格自己的貼圖，主畫面畫完再貼回（odin-hunt-panes.mjs）。
     // 子畫面的版面框：瀏覽器把外框對齊整數裝置像素，再內縮 2 px 線（odin-eye.css .odin-hunt-pip：border-box）＝舊畫布放大到的內容框
     const b = pipAt?.map(v => v * dpr), bx = b && Math.round(b[0]), by = b && Math.round(b[1]);
@@ -405,10 +407,13 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     const path = list.length && (!own || own === 'none') ? `path(evenodd, "M0 0H${p.width}V${p.height}H0Z${list.map(q => `M${q.map(([x, y]) => `${+x.toFixed(2)} ${+y.toFixed(2)}`).join('L')}Z`).join('')}")` : '';
     if (layer.dataset.holes !== path) { layer.dataset.holes = path; layer.style.clipPath = path || own; }
   }
-  const shots = [];
+  const shots = [], AWAY_MS = 1000; let paintedAt = -Infinity;
   // 畫質平衡器（odin-balance.mjs）：每幀一次；怪數只數活著的（同 director mobs）
   const pulse = balance ? feedBalance(balance, { storm, strike: cast, loading, mobs: () => mobs().length }) : null;
   MapRenderer.onRender = function huntRender(tick, gl) {
+    // FPS-4 g（12/23 切頁不畫）：迴圈、事件照跑，只跳過畫。一秒還是畫一格：怪離場、特效與數字演完、檔案快取，原廠都是在畫的時候收的，完全不畫會一直積。沒畫的那幾格不算慢（minimapFrame 的 balance.hold、lastTick 歸零）
+    if (away() && tick >= paintedAt && tick - paintedAt < AWAY_MS) { lastTick = 0; return undefined; }
+    paintedAt = tick;
     if (reel.skipped()) lastTick = 0; // 斷界定格過：回來的第一格隔了好幾秒，不是卡（平衡器那邊由 odin-rbl-stage.mjs minimapFrame 說）
     pulse?.frame();
     const flown = drone.on() && droneFrame();

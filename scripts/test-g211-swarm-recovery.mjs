@@ -72,6 +72,23 @@ test('改壞也抓得到：定格那段當成卡（場景沒畫沒有告訴降�
   const seen = await scene({ play: strike, mutate: { 'odin-rbl-stage.mjs': ['if (drawn === shown) balance.hold(1, performance.now()); shown = drawn;', ''] } }); assert.throws(() => judgeStrike(seen), /定格那段被當成卡/);
 });
 
+// FPS-4 g（12/23 切頁不畫）：切到背包等頁（眼睛暫停→stage.away；回來眼睛每格都叫 size），怪照打、事件照收，畫面一秒最多畫一格；清單不積、平衡器不降級；回來下一格就是新畫面
+const turned = async ([seconds]) => {
+  const { run, swarm, look, stage } = window.__page.do, N = window.__gl, frames = async n => { let painted = 0; for (let i = 0; i < n; i++) { const was = N.draws; await run(1000 / 60); if (N.draws !== was) painted++; } return painted; };
+  swarm(30); await run(12000); const seen = await look(8000), before = await frames(60); stage.away(true); const per = []; for (let s = 0; s < 6; s++) per.push(await frames(60));
+  const early = await look(8000); await run(seconds * 1000); const late = await look(8000); stage.size(160, 208, 1, 80, 110); const back = [await frames(1), await frames(60)]; const after = await look(8000); swarm(0); return { seen, before, per, early, late, back, after };
+};
+function judgeTurned({ seen, before, per, early, late, back, after, errors }) {
+  assert.deepEqual(errors, []); assert.equal(before, 60); assert.ok(per.every(n => n <= 1) && per.reduce((a, n) => a + n) >= 5, `切走之後每秒畫幾格：${per}`); assert.deepEqual(back, [1, 60], '回來下一格就畫，之後照常 60 格');
+  for (const [name, x] of [['切走一陣子', early], ['切走很久', late]]) { assert.ok(x.live.actors > 20 && x.live.actors <= seen.live.actors + 30, `${name}的怪數 ${seen.live.actors} → ${x.live.actors}`); for (const k of ['effects', 'numbers']) assert.ok(x.live[k] <= 160, `${name} ${k} ${x.live[k]}（上限 140）`); assert.ok(x.work.draws < seen.work.draws / 20, `${name}每格畫幾筆 ${seen.work.draws} → ${x.work.draws}`); }
+  for (const k of ['actors', 'effects', 'numbers', 'counted', 'events', 'textures', 'listeners']) assert.ok(late.live[k] <= early.live[k] * 1.25 + 20, `越積越多：${k} ${early.live[k]} → ${late.live[k]}`);
+  assert.deepEqual([early.level, early.cap, late.level, late.cap, after.level, after.cap], [1, 0, 1, 0, 1, 0], '切頁不是卡，平衡器不降級'); assert.ok(after.work.draws > seen.work.draws * 0.8 && after.work.draws < seen.work.draws * 1.2, `回來每格畫幾筆 ${seen.work.draws} → ${after.work.draws}`);
+}
+test('切到背包等頁一分鐘：每秒最多畫一格、怪與特效不積、平衡器不降級，回來下一格就是新畫面', { timeout: 900000 }, async () => { const seen = await scene({ play: turned, args: [Number(process.env.AWAY_SECONDS ?? 60)] }); judgeTurned(seen); const line = r => JSON.stringify({ ...r.work, ...r.live }); console.log(`看著 ${line(seen.seen)}${String.fromCharCode(10)}切走後 ${line(seen.early)}${String.fromCharCode(10)}切走最後 ${line(seen.late)}${String.fromCharCode(10)}回來 ${line(seen.after)}`); });
+for (const [name, mutate, why] of [
+  ['切走照畫', { 'odin-hunt-stage.mjs': ['if (away() && tick >= paintedAt', 'if (false && tick >= paintedAt'] }, /每秒畫幾格/], ['切走完全不畫', { 'odin-hunt-stage.mjs': ['AWAY_MS = 1000;', 'AWAY_MS = Infinity;'] }, /每秒畫幾格|怪數|越積越多/], ['沒畫的格當成卡', { 'odin-rbl-stage.mjs': ['if (drawn === shown) balance.hold(1, performance.now()); shown = drawn;', ''] }, /不降級/], ['回來沒收回', { 'odin-rbl-stage.mjs': ['      away = false;' + String.fromCharCode(10), ''] }, /回來下一格|每秒畫幾格|Expected values/],
+]) test(`改壞也抓得到（切頁）：${name}`, { timeout: 600000 }, async () => { const seen = await scene({ play: turned, args: [15], mutate }); assert.throws(() => judgeTurned(seen), why); });
+
 // FPS-1（使用者 12/23：忽然卡）：地圖出來之後，第一次抬頭、第一次打怪、停打再打、第一次打雷、第一次進沉浸、換一張圖，都不再當場編著色器（擋風玻璃自己的那幾支歸玻璃的工作單，不算）
 const surprises = async () => {
   const { run, swarm, stage, enter } = window.__page.do, seen = {}; let gfx = null; stage.probe(({ parts }) => { gfx = parts().gfx; });

@@ -667,9 +667,17 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   };
 }
 
+// 這個特效會不會畫出疊加混色（目的因子 ONE＝發光）的筆。原廠每一類的混色是寫死的（Renderer/Effects/*.js 的 blendFunc）：圓柱、2D、3D、QuadHorn 看特效表的 blendMode（2＝ONE），
+// EffectPrim 一律一般混色；其他（.str、氣功彈、光環…）一律當會，看錯只是多做，不會少光。逐個特效播一次的對照：test-g211-odin-rbl-effect-free。
+export const glows = effect => ('blendMode' in effect ? effect.blendMode === 2 : effect.constructor.name !== 'EffectPrim');
 function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, active, amount }) { // amount()：畫質平衡器給幾成（odin-balance.mjs glow），0 就整段不做：不拍快照、不補畫、不模糊、不合成
   const [emitP, blurP, spillP] = [EMIT_FS, BLUR_FS, SPILL_FS].map(fs => WebGL.createShaderProgram.call(WebGL, gl, QUAD_VS, fs)); // 裝的時候（logo 期間）編一次；以前每次重新登記（換圖、斷線重連、切背景回來）的第一格重編（FPS-1）
   let quad = null, targets = null, on = false, frameFx = -1, frames = 0;
+  // FPS-4 b（12/23）：沒有會發光的特效活著就整段不做（以前最後一個特效加進來之後還跑 4 秒，每格多一整張合成；煙囪一直冒煙的地圖從來不停）。alive：角色之後那層還沒演完的特效。
+  // lit：上一次拍的光場裡可能有光；half：這一格沿用上一張光場。要重拍的那一格才看，所以停下來之前一定拍過最後一張有光的、也用完了，和以前「再拍一張全黑」是同一個畫面。
+  // 電腦的畫布有 4 倍取樣，這層開或關會換掉邊緣的樣子：照舊跟著 active()。
+  const alive = new Set(), smooth = gl.getContextAttributes?.()?.antialias === true; let lit = false, half = false;
+  const glowing = () => { if (smooth) return true; for (const e of alive) if (e.needCleanUp) alive.delete(e); else if (!e.renderBeforeEntities && glows(e)) return true; return false; };
   const target = (w, h) => {
     const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
@@ -685,7 +693,8 @@ function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, acti
     gl.bindFramebuffer(gl.FRAMEBUFFER, was); return targets;
   };
   const draw = p => { gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(p.attribute.aPosition); gl.vertexAttribPointer(p.attribute.aPosition, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 6); };
-  const snap = (fb, t) => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, t.fb); gl.blitFramebuffer(0, 0, gl.canvas.width, gl.canvas.height, 0, 0, t.w, t.h, gl.COLOR_BUFFER_BIT, gl.LINEAR); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); };
+  const snap = (fb, t) => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, t.fb); gl.clear(gl.COLOR_BUFFER_BIT); gl.blitFramebuffer(0, 0, gl.canvas.width, gl.canvas.height, 0, 0, t.w, t.h, gl.COLOR_BUFFER_BIT, gl.LINEAR); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); };
+  // 小圖每次都整張蓋掉，畫之前先清（FPS-4 e）：手機的分塊顯示卡沒清就要先把舊的整張讀回來。
   // 特效那一層的自發光：EffectManager.render 前後各一張 1/4 快照取差值。只取角色之後那一次（MapRenderer.js:403，技能光在這層；:390 是角色腳下那層），
   // 而且隔幀更新（光場是 1/16 的大模糊，30 Hz 看不出差）：手機每幀 CPU 才壓得進 3 ms（R4 實量）。沒更新的幀沿用上一張模糊結果。
   // 雨 R2 順修（煙囪煙過曝）：只有疊加混色（目的因子 ONE）才算自發光。煙、霧這類一般混色的特效也同一筆畫進「之前」那張快照，前後相減就消掉，
@@ -699,10 +708,11 @@ function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, acti
     calls.push([f, this, args, this.initialAlpha]); nested = true;
     try { return f.apply(this, args); } finally { nested = false; }
   };
-  const later = f => function (...args) { if (!calls) return f.apply(this, args); late.push([f, this, args]); return undefined; };
-  const fxAdd = EffectManager.add;
+  const later = f => function (...args) { alive.delete(this); if (!calls) return f.apply(this, args); late.push([f, this, args]); return undefined; };
+  const fxAdd = EffectManager.add, fxFree = EffectManager.free;
+  if (fxFree) EffectManager.free = function () { alive.clear(); return fxFree.apply(this, arguments); }; // oxlint-disable-line prefer-rest-params -- 換圖全部清掉；有的類別沒有 free（AreaSpawner、LPEffect、SpiderWeb），不清會一直當牠還活著
   EffectManager.add = function (effect) { // 特效類別第一次進來時包：EffectManager.js 每格照順序呼叫的就是 beforeRender（:515）、render（:570）、afterRender（:590）；演完 free（:582、:594）
-    const C = effect?.constructor;
+    const C = effect?.constructor; if (C) alive.add(effect);
     if (C && C !== Object && !known.has(C)) { known.add(C); wrap(C, 'beforeRender', noted); wrap(C.prototype, 'render', noted); wrap(C, 'afterRender', noted); wrap(C.prototype, 'free', later); wrap(C, 'free', later); }
     return fxAdd.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
   };
@@ -716,7 +726,7 @@ function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, acti
   };
   const fxRender = EffectManager.render;
   EffectManager.render = function (g, modelView, projection, fog, tick, beforeEntities) {
-    const fb = on && !beforeEntities && frames % 2 === 0 && !glState.aside ? glState.fb : null; // aside：主畫面之前多跑的子畫面（odin-hunt-stage.mjs second），不算進光場
+    const fb = on && !beforeEntities && !half && !glState.aside ? glState.fb : null; // aside：主畫面之前多跑的子畫面（odin-hunt-stage.mjs second），不算進光場
     if (!fb) return fxRender.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
     const T = ensure(gl.canvas.width, gl.canvas.height);
     frameFx = frames; snap(fb, T.before);
@@ -727,7 +737,7 @@ function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, acti
       snap(fb, T.after); redraw(drawn, T.before);
     } finally { for (const [f, self, args] of late.splice(0)) f.apply(self, args); }
     const buffer = glState.buffer; // 該放的都放完才看
-    gl.bindFramebuffer(gl.FRAMEBUFFER, T.emit.fb); gl.viewport(0, 0, T.emit.w, T.emit.h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, T.emit.fb); gl.clear(gl.COLOR_BUFFER_BIT); gl.viewport(0, 0, T.emit.w, T.emit.h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     gl.useProgram(emitP); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.before.tex); gl.uniform1i(emitP.uniform.uBefore, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.after.tex); gl.uniform1i(emitP.uniform.uAfter, 1); draw(emitP);
     gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
@@ -739,7 +749,7 @@ function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, acti
   };
   const Module = {
     program: () => spillP,
-    isActive: () => { frames++; const want = Boolean(active()); on = want && amount() > 0; if (!want) free(); return on; }, // 沒有特效了才放掉暫存；平衡器收到 0 的留著，回來那一格不重配
+    isActive: () => { frames++; const want = Boolean(active()); half = on && !half; if (!half) lit = glowing(); on = want && amount() > 0 && lit; if (!want) free(); return on; }, // 沒有特效了才放掉暫存；平衡器收到 0 的留著，回來那一格不重配
     init(g) {
       quad = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, quad); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), g.STATIC_DRAW);
     },
@@ -749,7 +759,7 @@ function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, acti
       if (T && frameFx === frames) { // 寬光場 1/16、窄泛光 1/4，各一次水平＋垂直模糊（只在光場有更新的那幀）
         g.disable(g.BLEND); g.disable(g.DEPTH_TEST); g.useProgram(blurP); g.activeTexture(g.TEXTURE0); g.uniform1i(blurP.uniform.uTex, 0);
         for (const [src, dst, dx, dy, r] of [[T.emit, T.w1, 1, 0, 1.5], [T.w1, T.w2, 0, 1, 1.5], [T.emit, T.q2, 1, 0, 1.6], [T.q2, T.before, 0, 1, 1.6]]) {
-          g.bindFramebuffer(g.FRAMEBUFFER, dst.fb); g.viewport(0, 0, dst.w, dst.h); g.bindTexture(g.TEXTURE_2D, src.tex);
+          g.bindFramebuffer(g.FRAMEBUFFER, dst.fb); g.clear(g.COLOR_BUFFER_BIT); g.viewport(0, 0, dst.w, dst.h); g.bindTexture(g.TEXTURE_2D, src.tex);
           g.uniform2f(blurP.uniform.uStep, dx * r / src.w, dy * r / src.h); draw(blurP);
         }
       }

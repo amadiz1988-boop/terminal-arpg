@@ -154,6 +154,7 @@ async function skyRun({ src, patterns, steps }) {
   gl.viewport(0, 0, W, H); const out = [];
   for (const s of steps) {
     if (s.cancel) sky.cancelUpload(); if (s.restore) sky.contextRestored(); // 離開沉浸（odin-cinema-stage set(false)）／換新 WebGL 環境（#911）
+    if (s.poison) { gl.activeTexture(gl.TEXTURE15); const t = ct(), bind = gl.bindTexture; bind.call(gl, gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1, 1, 0, gl.RGBA, gl.FLOAT, new Float32Array(4).fill(NaN)); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); gl.bindTexture = (target, x) => bind.call(gl, target, gl.getParameter(gl.ACTIVE_TEXTURE) === gl.TEXTURE15 ? t : x); } // 第二張照片的位置塞一張「不是數字」：讀了就會滲進畫面
     mod.setSkyLook(s.look); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); sky.draw(gl, s.mv, s.proj, s.tick, [0.5, 0.6, 0.7]);
     let px = null; if (s.read) { px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); px = Array.from(px); }
     if (s.flush) await new Promise(r => setTimeout(r, 30));
@@ -368,4 +369,25 @@ void test('WebGL2 兩槽與夜深：夜景照片→星雲交叉淡入時 B 槽�
   const c1 = await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: SKYBLUE, trifid: GRAY }, steps: [...load(day, up), shot({ ...CAVE, cave: 1 }, up, T + 1), shot({ ...CAVE, cave: 1 }, lookDown, T + 2)] });
   assert.ok(blue({ ...c1.out.at(-2), W: c1.W, H: c1.H }) > 20000, 'cave: 1 不是洞穴：照片照畫');
   const hz = block({ ...c1.out.at(-1), W: c1.W, H: c1.H }, 60, 130); assert.ok(Math.abs(hz[1] - 0.6 * 0.3 * 255) < 6, `cave: 1 往下看是霧不是星雲 ${hz}`);
+});
+
+// ---- FPS-4 c（12/23 天空不白算）：權重 0 的照片不讀、照片蓋滿時漸層不算；畫面和「全部都算」逐點相同。ALL：把三個判斷拿掉＝以前的算法 ----
+const LF = SKY_SRC.replaceAll('\r\n', '\n'), swapped = pairs => pairs.reduce((t, [a, b]) => { assert.equal(t.split(a).length, 2, '錨點 ' + a); return t.replace(a, () => b); }, LF);
+const BASE_IF = "'  if (left > 0.0 || uNebA.x + uNebB.x > 0.5) {'", A_IF = "'  if (uMix.x > 0.0) c += tap(uPhotoA", B_IF = "'  if (uMix.y > 0.0) c += tap(uPhotoB";
+const ALL = swapped([[BASE_IF, "'  {'"], [A_IF, "'  c += tap(uPhotoA"], [B_IF, "'  c += tap(uPhotoB"]]);
+void test('WebGL2 天空不白算：白天、黃昏、夜、陰天、洞穴、第一張淡入、換照片途中，每一點都和全部都算一樣', { timeout: 180000 }, async () => {
+  const up = cam(20, 35), level = cam(30, 0), sunny = cam(41, 25), down = cam(0, -60), pos = { type: 'pos' }, solid = (...rgb) => ({ type: 'solid', rgb });
+  const DUSK = { ...DAY, glow: [0.8, 0.35, 0.1], night: 0.3, zenith: [0.2, 0.2, 0.5], horizon: [0.9, 0.5, 0.3] }, NIGHT = { ...DAY, night: 1, sunVisible: 0, zenith: [0.02, 0.03, 0.1], horizon: [0.06, 0.08, 0.2], sun: [-0.5, 0.5, -0.6] }, GREY = { ...DAY, cover: 0.9 };
+  const steps = [shot(DAY, up, T - 9000), ...load(DAY, up), shot(DAY, up, T - 6500), shot(DAY, up), shot(DAY, level), shot(DAY, sunny), ...load(DUSK, up, T + 1), shot(DUSK, up, T + 2000), shot(DUSK, level, T + 9000), ...load(NIGHT, up, T + 10000), shot(NIGHT, up, T + 12000), shot(NIGHT, up, T + 30000), shot(NIGHT, sunny, T + 30001),
+    ...load(GREY, up, T + 31000), shot(GREY, up, T + 50000), ...load(CAVE, up, T + 51000), shot(CAVE, up, T + 53000), shot(CAVE, up, T + 90000), shot(CAVE, down, T + 90001), shot(CAVE, level, T + 90002)];
+  const patterns = { clear: pos, cloudy: pos, overcast: solid(120, 125, 130), dusk: solid(200, 90, 40), night: pos, trifid: pos }, now = await inChrome(skyRun, { src: LF, patterns, steps }), all = await inChrome(skyRun, { src: ALL, patterns, steps });
+  const shots = steps.map((s, i) => i).filter(i => steps[i].read);
+  for (const i of shots) { let worst = 0; now.out[i].px.forEach((v, k) => { worst = Math.max(worst, Math.abs(v - all.out[i].px[k])); }); assert.equal(worst, 0, '第 ' + i + ' 步差 ' + worst); }
+  const kinds = new Set(shots.map(i => now.out[i].px.join())).size; assert.ok(shots.length === 15 && kinds > 12, '（對照：這 ' + shots.length + ' 張本來就各不相同，' + kinds + ' 種）');
+});
+void test('WebGL2 天空不白算：平常只有一張照片時，第二張的位置不讀、漸層不算（以前兩樣都算了再乘 0）；星雲疊在漸層上，漸層照算', { timeout: 180000 }, async () => {
+  const up = cam(20, 35), dirty = { ...DAY, zenith: [NaN, NaN, NaN] }, steps = [...load(DAY, up), shot(DAY, up, T + 1000), { ...shot(DAY, up, T + 1001), poison: true }, shot(dirty, up, T + 1002)], patterns = { clear: GRAY, trifid: GRAY }, lit = r => r.out.slice(-3).map(o => block({ ...o, W: r.W, H: r.H }, 60, 130)[1]);
+  const now = lit(await inChrome(skyRun, { src: LF, patterns, steps })); assert.ok(now.every(v => v > 190), String(now));
+  for (const [name, pairs, k] of [['第二張照樣讀', [[B_IF, "'  c += tap(uPhotoB"]], 1], ['漸層照樣算', [[BASE_IF, "'  {'"]], 2]]) { const v = lit(await inChrome(skyRun, { src: swapped(pairs), patterns, steps })); assert.ok(v[0] > 190 && v[k] < 10, '改壞要看得出來：' + name + ' ' + v); }
+  const cave = [...load(CAVE, up), shot(CAVE, up, T + 9000)], a = await inChrome(skyRun, { src: LF, patterns, steps: cave }), b = await inChrome(skyRun, { src: swapped([[BASE_IF, "'  if (left > 0.0) {'"]]), patterns, steps: cave }); assert.notDeepEqual(a.out.at(-1).px, b.out.at(-1).px, '改壞要看得出來：星雲底下的漸層沒了');
 });
