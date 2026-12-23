@@ -6,8 +6,8 @@
 import { BAKE_LIGHT, BAKE_ROOT, QUAD_VS } from './odin-gfx-glsl.mjs';
 import { COMPOSE_FS, HALO_FS, HALO_VS, MERGE_FS, RESOLVE_FS, RESOLVE_VS } from './odin-gfx-world-glsl.mjs';
 
-export const WORLD = Object.freeze({ tone: 0.4, warm: 0.6, vtxWidth: 2048, soft: 0.012, low: 1024, near: 1024, cpu: 256, stepTau: 0.0015, units: Object.freeze({ low: 27, atlas: 28, verts: 29, near: 30, depth: 31 }), // units：貼圖單元。5～7 是角色圖集（SpriteBatch）、8～14 是頂點表與天氣、16～26 是切塊的貼圖疊；27～31 只有這裡用，綁一次就一直在
-  shadow: Object.freeze({ size: 2048, blur: 1.1, lift: 0.16, step: 0.3, drift: 0.12, max: 90 }) }); // 影子圖邊長、邊緣取樣半徑（點）、往太陽推幾格、太陽走幾度重畫、鏡頭中心走半徑的幾成重畫、最大半徑（格）
+export const WORLD = Object.freeze({ tone: 0.4, warm: 0.6, vtxWidth: 2048, soft: 0.012, low: 1024, near: 1024, cpu: 256, stepTau: 0.00075, units: Object.freeze({ low: 27, atlas: 28, verts: 29, near: 30, depth: 31 }), // units：貼圖單元。5～7 是角色圖集（SpriteBatch）、8～14 是頂點表與天氣、16～26 是切塊的貼圖疊；27～31 只有這裡用，綁一次就一直在
+  shadow: Object.freeze({ size: 2048, blur: 1.1, lift: 0.16, step: 0.15, drift: 0.12, max: 90 }) }); // 影子圖邊長、邊緣取樣半徑（點）、往太陽推幾格、太陽走幾度重畫、鏡頭中心走半徑的幾成重畫、最大半徑（格）
 export const PLANES = 13; // verts 檔：一種資料一整排（壓得比較小）：法線 x、y｜反彈光係數 ×3｜反彈色 r、gb｜天光、夜燈、整天亮的燈（大面＝光影圖座標 12＋12 位元）｜燈的色相 rg、b｜旗標（1 燈頭、2 大面）
 export const TOP = Object.freeze([0, -0.905, -0.4254]); // 太陽每天的大圓最高點的方向（odin-gfx-sky.mjs gameSun 固定走春分；烘焙用同一個，scripts/lib/odin-world-tracer.mjs）
 export const worldUrl = f => `${BAKE_ROOT}${f.file}?v=${String(f.sha256).slice(0, 12)}`; // 同 bakeImageUrl：內容換了網址就換
@@ -29,6 +29,8 @@ const lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 export function ambient(sky, sun, warm = WORLD.warm) { const m = sky.map((c, i) => c + sun[i] * warm), k = lum(sky) / Math.max(lum(m), 1e-6); return m.map(c => c * k); }
 export const SUN_TRIM = Object.freeze([0.97, 1.03, 1.2]); // 正午太陽色從 (1.06, .86, .58) 收成約 (1.03, .89, .70)
 const at = (list, taus, tau) => { const n = taus.length - 1, x = Math.min(n, Math.max(0, (tau - taus[0]) / (taus[n] - taus[0]) * n)), i = Math.min(n - 1, Math.floor(x)); return { i, f: x - i, v: list ? list[i] * (1 - x + i) + list[i + 1] * (x - i) : 0 }; };
+// 陰雨天天光剩幾成：合成時量好「太陽剩 0.55（下雨）」時要剩 q，總亮度才和現在的畫法一樣（太陽低的時候天光有補亮，不一起壓的話普隆德拉傍晚下雨會亮 1.6 倍）；別種天氣照太陽剩多少內插
+export const overcast = (dim, q) => 1 - (1 - q) * Math.min(1, (1 - dim) / 0.45);
 // 角色站的地方有幾份天光（主檔會再乘 BAKE_LIGHT.sky 的亮度）。洞穴的底光是白光，不是天空色 → 先除掉，不然整個洞的角色都掉到最暗
 export const actorSky = (open, gain, k, indoor) => open * gain * k / (indoor ? lum(BAKE_LIGHT.sky) : 1);
 export const slotOf = (w, tau) => at(null, w.taus, tau);
@@ -140,6 +142,7 @@ export function createWorld({ gl, WebGL, glState, fetchBlob, floorMesh }) {
     },
     // 房屋反彈光這一刻的三個係數（Σ 係數×曲線；係數量化成 0～1，這裡先把上下限乘進去）：[kx, ky, kz, 常數]
     curve(tau) { const w = pack.w, s = slotOf(w, tau), b = w.basis.map(r => (r[s.i] * (1 - s.f) + r[s.i + 1] * s.f) * w.bounce); return [...b.map((x, i) => x * (w.hi[i] - w.lo[i])), b.reduce((t, x, i) => t + x * w.lo[i], 0)]; },
+    dull: (k, tau) => (pack.w.dull ? at(pack.w.dull[k], pack.w.taus, tau).v : 1), // 0 地面、1 房屋
     expo: tau => ({ sun: at(pack.w.sunK, pack.w.taus, tau).v, sky: at(pack.w.skyK, pack.w.taus, tau).v }), // 這個時刻的曝光（離線量好：平均亮度＝原本的畫面）
   };
 }
@@ -161,7 +164,7 @@ export function wireWorld({ gl, world, glState, programs, put, uni, on, frame, h
   };
   const models = p => {
     ground(p); put(p, 'uG211Atlas', gl.uniform1i, U.atlas); put(p, 'uG211Vw', gl.uniform1i, U.verts); const n = now; if (!n) return; const k = world.pack, g = k.w.gain;
-    put(p, 'uG211MSun', gl.uniform3f, ...n.sun.map(c => c * g)); put(p, 'uG211MSky', gl.uniform3f, ...n.sky.map(c => c * g * k.w.modelSky)); put(p, 'uG211GlowK', gl.uniform3f, ...n.glow); put(p, 'uG211LampK', gl.uniform3f, ...n.lamp);
+    put(p, 'uG211MSun', gl.uniform3f, ...n.sun.map(c => c * g)); put(p, 'uG211MSky', gl.uniform3f, ...n.sky.map(c => c * g * n.mk)); put(p, 'uG211GlowK', gl.uniform3f, ...n.glow); put(p, 'uG211LampK', gl.uniform3f, ...n.lamp);
     put(p, 'uG211Bk', gl.uniform4f, ...n.curve); put(p, 'uG211AtlasPx', gl.uniform2f, ...k.px); put(p, 'uG211Rect', gl.uniform4f, ...frame().bake.entry.rect); put(p, 'uG211Floor', gl.uniform1f, floorY());
   };
   const sprite = p => { ground(p); put(p, 'uG211Tone', gl.uniform4f, ...(frame()?.bake?.entry?.world?.hue ?? [1, 1, 1]), now ? WORLD.tone : 0); if (now) put(p, 'uG211Rect', gl.uniform4f, ...frame().bake.entry.rect); }; // tone：角色吃幾成環境色
@@ -171,8 +174,8 @@ export function wireWorld({ gl, world, glState, programs, put, uni, on, frame, h
     // 洞穴、室內（w.indoor）：沒有太陽，只有不分方向的底光（角落變暗）和整天亮的燈
     step(gain, sunVector) {
       const { state, env, bake, light, comp } = frame(); if (!on || !state.bake || !bake || !world.pack) { now = null; return; }
-      const w = world.pack.w, sky = state.sky && env && !env.indoor && !w.indoor; sun = w.indoor ? { dir: [0, -1, 0], tau: 0.5, power: 0, up: 1 } : skyLight(sky ? sunVector(env.sun.elev, env.sun.az) : light); const e = world.expo(sun.tau), night = sky && state.lamps ? env.tod.night : 0, tint = state.sky && env ? env.tod.tint : [1, 1, 1], g = golden(sun.up, !sky || env.sun.elev > 0);
-      now = { tau: sun.tau, sun: BAKE_LIGHT.sun.map((c, i) => c * SUN_TRIM[i] * g.sun[i] * e.sun * (1 - 0.2 * night) * comp * sun.power * (sky ? env.tod.sun[i] * env.weather.sunDim : 1)), sky: (w.indoor ? [1, 1, 1] : ambient(BAKE_LIGHT.sky.map((c, i) => c * (sky ? env.tod.sky[i] : 1)), BAKE_LIGHT.sun.map((c, i) => c * (sky ? env.tod.sun[i] : 1)))).map((c, i) => c * g.sky[i] * e.sky * (1 + 0.25 * night)),
+      const w = world.pack.w, sky = state.sky && env && !env.indoor && !w.indoor; sun = w.indoor ? { dir: [0, -1, 0], tau: 0.5, power: 0, up: 1 } : skyLight(sky ? sunVector(env.sun.elev, env.sun.az) : light); const e = world.expo(sun.tau), night = sky && state.lamps ? env.tod.night : 0, tint = state.sky && env ? env.tod.tint : [1, 1, 1], g = golden(sun.up, !sky || env.sun.elev > 0), [dull, dullM] = [0, 1].map(k => (sky ? overcast(env.weather.sunDim, world.dull(k, sun.tau)) : 1));
+      now = { tau: sun.tau, sun: BAKE_LIGHT.sun.map((c, i) => c * SUN_TRIM[i] * g.sun[i] * e.sun * (1 - 0.2 * night) * comp * sun.power * (sky ? env.tod.sun[i] * env.weather.sunDim : 1)), sky: (w.indoor ? [1, 1, 1] : ambient(BAKE_LIGHT.sky.map((c, i) => c * (sky ? env.tod.sky[i] : 1)), BAKE_LIGHT.sun.map((c, i) => c * (sky ? env.tod.sun[i] : 1)))).map((c, i) => c * g.sky[i] * e.sky * dull * (1 + 0.25 * night)), dull, mk: w.modelSky * dullM / dull,
         lamp: tint.map(c => gain * night * w.lamp / c), glow: tint.map(c => w.glow * (1 - 0.5 * night) / Math.sqrt(c)), dir: [...sun.dir, wrapOf(sun.up)], curve: world.curve(sun.tau), veil: sky ? 1 - smooth((env.weather.sunDim - 0.6) / 0.15) : 0 }; // veil：陰天、雨、雪、霧（太陽剩六成以下）＝1，沒有直射影子
       world.compose(now);
     },
@@ -186,7 +189,7 @@ export function wireWorld({ gl, world, glState, programs, put, uni, on, frame, h
     // 角色明暗用（主檔 bakeAt）：這一格這一刻的 [直射, 天光, 1]；L＝原廠光的方向
     at(x, z, L) {
       if (!now) return null; const r = frame().bake.entry.rect, n = WORLD.cpu, D = world.pack.cpu, i = Math.min(n - 1, Math.max(0, Math.floor((x - r[0]) / r[2] * n))), j = Math.min(n - 1, Math.max(0, Math.floor((z - r[1]) / r[3] * n))), k = (j * n + i) * 4, step = n * n * 4, e = world.expo(sun.tau), open = D[k + step * 2] / 255;
-      const s = visAt([D[k] / 255, D[k + 1] / 255, D[k + 2] / 255, D[k + step] / 255], sun.tau); return [(s + (smooth((open - 0.3) / 0.5) - s) * now.veil) * facing(sun.up, wrapOf(sun.up)) * sun.power * e.sun / Math.max(-L[1], 0.05), actorSky(open, D[k + step * 3] / 255 * 2.5, e.sky, world.pack.w.indoor), 1];
+      const s = visAt([D[k] / 255, D[k + 1] / 255, D[k + 2] / 255, D[k + step] / 255], sun.tau); return [(s + (smooth((open - 0.3) / 0.5) - s) * now.veil) * facing(sun.up, wrapOf(sun.up)) * sun.power * e.sun / Math.max(-L[1], 0.05), actorSky(open, D[k + step * 3] / 255 * 2.5, e.sky * now.dull, world.pack.w.indoor), 1];
     },
     diagnostics: () => (world.pack ? { world: true, tau: sun?.tau, ...world.stats } : {}),
   };

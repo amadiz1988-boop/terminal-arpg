@@ -11,7 +11,7 @@ import { groundVsFill, modelGlslFill } from './gen-odin-rbl-bundle.mjs';
 import { gfxCallLog } from './lib/odin-gfx-test-rig.mjs';
 import { BAKE_LIGHT, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, SHADOW_FS } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
-import { PLANES, WORLD, actorSky, createWorld, crcOf, facing, shadowArea, skyLight, sunMatrices, topDown, unpackVerts, visAt, worldOf, wrapOf } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
+import { PLANES, WORLD, actorSky, createWorld, overcast, crcOf, facing, shadowArea, skyLight, sunMatrices, topDown, unpackVerts, visAt, worldOf, wrapOf } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
 import { worldAnimated, worldGround, worldModels, worldRead, worldSprite } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
 import { WORLD_PACK, sharedVertices } from '../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs';
 
@@ -94,6 +94,11 @@ void test('太陽與月亮、日照表：低於 1 度沒有直射、6 度全亮�
 
 void test('角色明暗：主檔會乘天空色的亮度；洞穴的底光是白光，空曠處的角色不能因此變暗', () => {
   const [r, g, b] = BAKE_LIGHT.sky, dim = 0.2126 * r + 0.7152 * g + 0.0722 * b; assert.ok(Math.abs(actorSky(1, 1, 1, true) * dim - 1) < 1e-9, '洞穴空曠處＝原本的亮度'); assert.ok(dim < 0.6, '沒除掉就會掉到最暗那一階（0.6）'); assert.equal(actorSky(0.5, 2, 1.5, undefined), 1.5, '戶外不動');
+});
+
+void test('陰雨天：晴天不動、下雨剛好是合成時量好的那個數、暴風雨不會再低、毛毛雨在中間；清單沒有這一欄就不壓', async () => {
+  assert.equal(overcast(1, 0.7), 1); assert.ok(Math.abs(overcast(0.55, 0.7) - 0.7) < 1e-9); assert.ok(Math.abs(overcast(0.45, 0.7) - 0.7) < 1e-9); const mid = overcast(0.6, 0.7); assert.ok(mid > 0.7 && mid < 1);
+  const w = rig().make(files()); await w.load(W, 7); assert.equal(w.dull(0, 0.5), 1); await w.load({ ...W, dull: [[0.6, 0.8], [1, 1.2]] }, 7); assert.ok(Math.abs(w.dull(0, 0.5) - 0.7) < 1e-9); assert.ok(Math.abs(w.dull(1, 0.5) - 1.1) < 1e-9);
 });
 
 // ---- 變異：每一條都要能把上面某一條弄紅 ----
