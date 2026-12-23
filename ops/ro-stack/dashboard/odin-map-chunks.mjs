@@ -154,7 +154,7 @@ export function plainTwin(gl, main, make) {
 // 有原廠雲的圖（朱諾、昆侖…；Renderer/Effects/Sky.js:55 同一個判斷）照原本的順序畫，沒洞的房子不先畫：雲疊在天空上、再被房子蓋掉
 export function cloudsKeepOrder(Sky, Models, skies) {
   const { init } = Sky, { g8lSolids } = Models; let clouds = false;
-  Sky.init = (gl, map) => { clouds = Boolean(skies[map]); return init(gl, map); }; Models.g8lSolids = (...a) => !clouds && g8lSolids(...a);
+  Sky.init = (gl, map) => { clouds = Boolean(skies[map]); return init(gl, map); }; Models.g8lSolids = (...a) => (!clouds || a[6] === true) && g8lSolids(...a); // a[6]：暖機那一次（groundPass，畫在畫面外），不擋，不然每格都以為還沒暖過
 }
 // 現在的鏡頭還整個在上次放寬的範圍裡嗎
 function holds(w) {
