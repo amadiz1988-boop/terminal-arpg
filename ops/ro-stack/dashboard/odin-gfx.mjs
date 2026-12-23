@@ -230,14 +230,17 @@ export function trackGlState(gl, full = false) {
     readFb: gl.getParameter(gl.READ_FRAMEBUFFER_BINDING) ?? null, unit: gl.getParameter(gl.ACTIVE_TEXTURE) ?? gl.TEXTURE0, tex2d: new Map(), sampler0: gl.getParameter(gl.SAMPLER_BINDING) ?? null, vao: gl.getParameter(gl.VERTEX_ARRAY_BINDING) ?? null,
     on: Object.fromEntries(TRACKED_CAPS.map(k => [gl[k], Boolean(low.isEnabled ? low.isEnabled(gl[k]) : gl.isEnabled?.(gl[k]))])), mask: [...(gl.getParameter(gl.COLOR_WRITEMASK) ?? [true, true, true, true])], clear: [...(gl.getParameter(gl.COLOR_CLEAR_VALUE) ?? [0, 0, 0, 0])], scissor: [...(gl.getParameter(gl.SCISSOR_BOX) ?? [0, 0, 0, 0])] });
   // 換了新的 WebGL 環境（odin-rbl-context.mjs）：記的都是舊環境的狀態，照新環境重查一次（installGfx 的 contextRestored）
-  const low = {}, s = {}, attr = []; let sent = null; // attr：頂點欄位開著沒（平常那一份；沒有的＝不知道，照送）；sent：深度遮罩已經送出去的值
-  const reread = () => { Object.assign(s, read()); s.tex2d.set(s.unit, gl.getParameter(gl.TEXTURE_BINDING_2D) ?? null); sent = s.depthMask; attr.length = 0; };
+  // 省指令用的，都是「確定已經送到顯示卡」的值，不確定的是 null／空的＝下一次照送。late：深度遮罩改過還沒送、sent：送出去的那個；at：貼圖單元；bare：綁的是不是平常那一份頂點設定（沒有 VAO）、attr：那一份哪幾欄開著；mixed：混色的記錄算不算數
+  const low = {}, s = {}, attr = []; let sent = null, late = false, at = null, bare = null, mixed = false;
+  const flush = () => { if (!late) return; late = false; if (sent !== s.depthMask) low.depthMask(sent = s.depthMask); };
+  const forget = () => { sent = at = bare = null; late = mixed = false; attr.length = 0; s.tex2d?.clear(); }; // 換新環境、底下那層換回殼的那一刻：舊的記錄全部作廢（同 odin-rbl-context.mjs sameUniforms）。各模組重建的指令都排在 reread 前面，拿舊環境的去比會漏送
+  const reread = () => { flush(); Object.assign(s, read()); s.tex2d.set(s.unit, gl.getParameter(gl.TEXTURE_BINDING_2D) ?? null); sent = s.depthMask; at = s.unit; bare = !s.vao; mixed = true; attr.length = 0; };
   reread();
   Object.defineProperty(s, 'reread', { value: reread }); // 不可列舉：測試比對 s 的欄位不受影響
   tracked.set(gl, s);
   // 固定參數個數（Legacy 每幀呼叫上百次，不配置 rest 陣列）；屬性名寫死（P-GUARD 把 x[name](…) 當成動態呼叫）。往下呼叫的那一層放在 low：舞台的轉發殼（odin-rbl-context.mjs）boot 結束時換成原生方法、換新環境時換回殼（GL_LOW），熱路徑不多繞一層。
   const hook = gl[GL_LOW];
-  const below = name => { const fn = gl[name]; if (typeof fn !== 'function') return false; low[name] = fn.bind(gl); hook?.(name, fn, f => { low[name] = f; }); return true; };
+  const below = name => { const fn = gl[name]; if (typeof fn !== 'function') return false; low[name] = fn.bind(gl); hook?.(name, fn, f => { low[name] = f; if (f === fn) forget(); }); return true; };
   const wrapGl = (name, fn) => { if (below(name)) gl[name] = fn; };
   for (const name of ['bindFramebuffer', 'useProgram', 'bindBuffer', 'viewport', 'blendFunc', 'blendFuncSeparate', 'depthMask']) below(name);
   gl.bindFramebuffer = (t, fb) => { if (t !== gl.READ_FRAMEBUFFER) s.fb = fb; if (t !== gl.DRAW_FRAMEBUFFER) s.readFb = fb; low.bindFramebuffer(t, fb); };
@@ -245,21 +248,21 @@ export function trackGlState(gl, full = false) {
   gl.bindBuffer = (t, b) => { if (t === gl.ARRAY_BUFFER) s.buffer = b; low.bindBuffer(t, b); };
   wrapGl('deleteBuffer', b => { if (b && s.buffer === b) s.buffer = null; low.deleteBuffer(b); }); // 刪掉正綁著的＝解除綁定，照著記（不然還原時會綁一個已經刪掉的）
   gl.viewport = (x, y, w, h) => { const v = s.viewport; v[0] = x; v[1] = y; v[2] = w; v[3] = h; low.viewport(x, y, w, h); };
-  gl.blendFunc = (a, b) => { const v = s.blend; if (v[0] === a && v[1] === b && v[2] === a && v[3] === b) return; v[0] = v[2] = a; v[1] = v[3] = b; low.blendFunc(a, b); }; // 一樣就不送：30 隻怪時每格 44 個都是重送（g211-fps-main）
-  gl.blendFuncSeparate = (a, b, c, d) => { const v = s.blend; v[0] = a; v[1] = b; v[2] = c; v[3] = d; low.blendFuncSeparate(a, b, c, d); };
-  // 還沒要畫、或值沒變就不送（FPS-10，12/24：指令是主程式的錢，30 隻怪時每格 3,250 個裡這三種占 1,140 個）。畫的那一刻顯示卡的狀態和以前一樣，所以畫面不變：
+  gl.blendFunc = (a, b) => { const v = s.blend; if (mixed && v[0] === a && v[1] === b && v[2] === a && v[3] === b) return; mixed = true; v[0] = v[2] = a; v[1] = v[3] = b; low.blendFunc(a, b); }; // 一樣就不送：30 隻怪時每格 44 個都是重送（g211-fps-main）
+  gl.blendFuncSeparate = (a, b, c, d) => { mixed = true; const v = s.blend; v[0] = a; v[1] = b; v[2] = c; v[3] = d; low.blendFuncSeparate(a, b, c, d); };
+  // 還沒要畫、或值沒變就不送（FPS-10，12/24：指令是主程式的錢。30 隻怪時每格 1,395 → 1,193 個，八成是深度遮罩那一項）。畫的那一刻顯示卡的狀態和以前一樣，所以畫面不變：
   //   深度遮罩：原廠每個特效都「關、畫、開」（SpriteRenderer.js runWithDepth），真的在畫的時候其實一直關著 → 先記著（s.depthMask 照舊是程式要的值），要畫、要清深度才送。混色與深度測試不能照做：原廠只在開機設一次，沒送出去殼就沒記到，換新環境後會不見
   //   頂點欄位：原廠每個特效都重開自己那兩欄（Cylinder.js） → 開著的不再開。綁著 VAO 時它自己帶一份，照送
   //   貼圖：同一個檔的特效共用一張（odin-rbl-textures.mjs），一個接一個綁同一張 → 綁著的不再綁
-  gl.depthMask = m => { s.depthMask = m; }; const flush = () => { if (sent !== s.depthMask) low.depthMask(sent = s.depthMask); };
+  gl.depthMask = m => { s.depthMask = m; late = true; };
   wrapGl('drawArrays', (mode, first, n) => { flush(); low.drawArrays(mode, first, n); }); wrapGl('drawElements', (mode, n, type, at) => { flush(); low.drawElements(mode, n, type, at); });
   wrapGl('drawArraysInstanced', (mode, first, n, k) => { flush(); low.drawArraysInstanced(mode, first, n, k); }); wrapGl('drawElementsInstanced', (mode, n, type, at, k) => { flush(); low.drawElementsInstanced(mode, n, type, at, k); });
   wrapGl('clear', bits => { if (bits & gl.DEPTH_BUFFER_BIT) flush(); low.clear(bits); }); wrapGl('clearBufferfv', (what, i, v) => { if (what === gl.DEPTH) flush(); low.clearBufferfv(what, i, v); }); wrapGl('clearBufferfi', (what, i, depth, stencil) => { flush(); low.clearBufferfi(what, i, depth, stencil); });
-  wrapGl('enableVertexAttribArray', i => { if (!s.vao) { if (attr[i] === true) return; attr[i] = true; } low.enableVertexAttribArray(i); });
-  wrapGl('disableVertexAttribArray', i => { if (!s.vao) { if (attr[i] === false) return; attr[i] = false; } low.disableVertexAttribArray(i); });
-  wrapGl('bindVertexArray', v => { s.vao = v; low.bindVertexArray(v); }); wrapGl('deleteVertexArray', v => { if (v && s.vao === v) s.vao = null; low.deleteVertexArray(v); });
-  wrapGl('activeTexture', u => { if (s.unit === u) return; s.unit = u; low.activeTexture(u); });
-  wrapGl('bindTexture', (t, tex = null) => { if (t === gl.TEXTURE_2D) { if (s.tex2d.get(s.unit) === tex) return; s.tex2d.set(s.unit, tex); } low.bindTexture(t, tex); });
+  wrapGl('enableVertexAttribArray', i => { if (bare) { if (attr[i] === true) return; attr[i] = true; } low.enableVertexAttribArray(i); });
+  wrapGl('disableVertexAttribArray', i => { if (bare) { if (attr[i] === false) return; attr[i] = false; } low.disableVertexAttribArray(i); });
+  wrapGl('bindVertexArray', v => { s.vao = v; bare = !v; low.bindVertexArray(v); }); wrapGl('deleteVertexArray', v => { if (v && s.vao === v) { s.vao = null; if (bare === false) bare = true; } low.deleteVertexArray(v); });
+  wrapGl('activeTexture', u => { if (at === u) return; s.unit = at = u; low.activeTexture(u); });
+  wrapGl('bindTexture', (t, tex = null) => { if (t === gl.TEXTURE_2D) { if (s.tex2d.get(at) === tex) return; s.tex2d.set(at, tex); } low.bindTexture(t, tex); });
   wrapGl('deleteTexture', t => { if (t) for (const [u, x] of s.tex2d) if (x === t) s.tex2d.delete(u); low.deleteTexture(t); }); // 刪掉的記成不知道（下一次照送、分格會去問）：綁一張已經刪掉的，顯示卡會拒絕、綁著的不變，記成 null 就對不上了
   // 開關也一直記、問的時候直接答：iPhone 的 Safari 每問一次 isEnabled 都要停下來等顯示卡程序回話（WebKit RemoteGraphicsContextGLProxy::isEnabled＝sendSync；g211-stress：標準畫質怪群每格 67 次）
   wrapGl('enable', c => { if (c in s.on) s.on[c] = true; low.enable(c); });
@@ -269,7 +272,7 @@ export function trackGlState(gl, full = false) {
   let depth = null; wrapGl('framebufferRenderbuffer', (t, at, kind, b) => { depth = null; low.framebufferRenderbuffer(t, at, kind, b); }); wrapGl('framebufferTexture2D', (t, at, kind, tex, level) => { if (at !== gl.COLOR_ATTACHMENT0) depth = null; low.framebufferTexture2D(t, at, kind, tex, level); }); wrapGl('renderbufferStorage', (t, format, w, h) => { depth = null; low.renderbufferStorage(t, format, w, h); });
   wrapGl('getFramebufferAttachmentParameter', (t, at, what) => { if (t !== gl.FRAMEBUFFER || at !== gl.DEPTH_ATTACHMENT || what !== gl.FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE) return low.getFramebufferAttachmentParameter(t, at, what); if (!depth || depth.fb !== s.fb) depth = { fb: s.fb, bits: low.getFramebufferAttachmentParameter(t, at, what) }; return depth.bits; });
   let extended = false; // 新加的（iphone-hang）：分格要還原的（full，第一次進沉浸時才裝：平常不多付每次呼叫的記錄）；裝的時候照 GL 重查一次。沒有這個方法的 context（測試替身）就不包
-  Object.defineProperty(s, 'extend', { value: () => { if (extended) return; extended = true; flush(); reread(); extend(); } });
+  Object.defineProperty(s, 'extend', { value: () => { if (extended) return; extended = true; reread(); extend(); } });
   const extend = () => {
     wrapGl('bindSampler', (u, smp) => { if (u === 0) s.sampler0 = smp; low.bindSampler(u, smp); });
     wrapGl('colorMask', (r, g, b, a) => { const v = s.mask; v[0] = r; v[1] = g; v[2] = b; v[3] = a; low.colorMask(r, g, b, a); });
