@@ -1,5 +1,5 @@
 // G8L-211 immersive-hunt-crash → crash-report（使用者 12/17：當機自動回報，要輕便）：遊戲頁的真機紀錄。桌機量不到 iPhone 卡死，所以手機自己留證據：
-// 地圖畫面每 10 秒一筆水位（開頁多久、地圖、模式、幀率、最長一幀、畫面增強等級、貼圖／緩衝存活數、主畫布像素、JS heap 有才記），加上進出沉浸、分格、
+// 地圖畫面每 10 秒一筆水位（開頁多久、地圖、模式、幀率、最長一幀、畫面增強等級、畫質平衡器第幾級（lv）、貼圖／緩衝存活數、主畫布像素、JS heap 有才記），加上進出沉浸、分格、
 // 收回、context lost、未捕捉錯誤、切到背景（hide）與回來（show）。只存在 localStorage、只留最近 20 筆；不上傳、不連線。
 // 規則：pagehide 或切到背景（含部署換版的重新整理、登出：都是頁面導覽）寫 hide＝正常；連線被其他視窗接管（頁面不離開）由 app.js pauseDiary 寫 hide 並停記。
 // 最後一筆不是 hide＝上次在可見中沒有正常離開＝疑似當機；只有這種才在下次開頁由 app.js 走既有 /api/web-experience/telemetry 送一次。
@@ -10,8 +10,8 @@ export const DIARY = Object.freeze({ key: 'odin.hunt.diary', keep: 20, everyMs: 
 const ACTION = 'immersive_hunt_diag';
 // iphone-hang 17:15（使用者：一按狩獵沉浸就卡死）：enterPress＝按下當下、任何配置之前先寫；step＝進場每一步做完（step 欄是哪一步）；restored＝context 回來。
 // strike（R42，使用者 iPhone 出招沒聲音）：諸神黃昏斷界一刀演完寫一筆，snd＝每一聲「名稱:響了/叫了@最晚毫秒~輸出峰值-沒響的原因x幾次」（odin-strike-sound.mjs end）；最近 3 刀不會被水位擠掉，正常離開也會送。
-const KINDS = new Set(['enter', 'exit', 'tick', 'comicStart', 'comicEnd', 'fold', 'lost', 'error', 'show', 'hide', 'enterPress', 'step', 'restored', 'film', 'strike']), STRIKES = 3; // film（phone-std 8e）：過場影片按下到第一格幾毫秒（filmMs），step 是 travel／service，走備用畫面的加 wait
-const NUMBERS = ['t', 'up', 'fps', 'worstMs', 'comicMaxMs', 'dofLevel', 'pipLevel', 'canvasM', 'heapMB', 'comics', 'gfx', 'tex', 'buf', 'texMB', 'canvasMB', 'samples', 'filmMs'];
+const KINDS = new Set(['enter', 'exit', 'tick', 'comicStart', 'comicEnd', 'fold', 'lost', 'error', 'show', 'hide', 'enterPress', 'step', 'restored', 'film', 'strike', 'level']), STRIKES = 3; // film（phone-std 8e）：過場影片按下到第一格幾毫秒（filmMs），step 是 travel／service，走備用畫面的加 wait level：畫質平衡器升降（odin-balance.mjs）：lv 第幾級、step 原因
+const NUMBERS = ['t', 'up', 'fps', 'worstMs', 'comicMaxMs', 'pipLevel', 'canvasM', 'heapMB', 'comics', 'gfx', 'tex', 'buf', 'texMB', 'canvasMB', 'samples', 'filmMs', 'lv'];
 const WORDS = { shot: /^[A-Za-z0-9:_-]{1,24}$/, map: /^[A-Za-z0-9@._-]{1,24}$/, mode: /^(?:hunt|immersive|explore|full)$/, step: /^[a-z0-9]{1,16}$/, msg: /^[^<>\n]{1,120}$/, file: /^[\w.-]{1,60}$/, snd: /^[\w:/@~. -]{1,400}$/ };
 const DEVICE = { os: /^(?:ios|android|desktop)$/, browser: /^[A-Za-z]{1,16}$/, screen: /^\d{2,5}x\d{2,5}$/, web: /^[\w.-]{1,40}$/ };
 const finite = v => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
@@ -45,9 +45,9 @@ export function deviceOf(nav = globalThis.navigator, win = globalThis) {
 // 貼圖／緩衝存活數（建立減刪除）：只包 create／delete 加減計數，不存清單；同一張刪兩次只減一次。context 一建好就包（odin-rbl-stage boot）。
 // texBytes（iphone-hang）：貼圖估計位元組＝上傳時第 0 層 寬×高×每像素（generateMipmap 加三分之一、texStorage 照層數），刪掉時扣回；只在上傳／刪除時算，每幀不碰。
 export const live = { tex: 0, buf: 0, texBytes: 0 };
-const held = new WeakMap(); // texture -> 估計位元組
+const held = new WeakMap(), whole = new WeakSet(); // texture -> 估計位元組；whole：縮圖鏈那三分之一已經算進去的（每幀重做縮圖鏈的，不再加一次）
 const BPP = gl => new Map([[gl.RGBA, 4], [gl.RGB, 3], [gl.LUMINANCE_ALPHA, 2], [gl.LUMINANCE, 1], [gl.ALPHA, 1], [gl.RED, 1], [gl.RG, 2], [gl.R8, 1], [gl.RG8, 2]]);
-function hold(gl, binding, bytes) { const t = gl.getParameter(binding); if (!t || typeof t !== 'object' || t.diaryGone) return; live.texBytes += bytes - (held.get(t) ?? 0); held.set(t, bytes); }
+function hold(gl, binding, bytes, mips = false) { const t = gl.getParameter(binding); if (!t || typeof t !== 'object' || t.diaryGone) return; live.texBytes += bytes - (held.get(t) ?? 0); held.set(t, bytes); if (mips) whole.add(t); else whole.delete(t); }
 const sized = (s) => [s?.videoWidth || s?.naturalWidth || s?.displayWidth || s?.width || 0, s?.videoHeight || s?.naturalHeight || s?.displayHeight || s?.height || 0];
 export function countGl(gl) {
   if (!gl || gl.diaryCounts) return;
@@ -57,11 +57,11 @@ export function countGl(gl) {
     gl[make] = function (...args) { const o = create.apply(this, args); if (o) live[key]++; return o; };
     gl[drop] = function (o) { if (o && typeof o === 'object' && !o.diaryGone) { o.diaryGone = true; live[key]--; if (key === 'tex') { live.texBytes -= held.get(o) ?? 0; held.delete(o); } } return remove.call(this, o); };
   }
-  const bpp = BPP(gl), T2 = gl.TEXTURE_BINDING_2D, TA = gl.TEXTURE_BINDING_2D_ARRAY, wrap = (name, bytes) => { const f = gl[name]; if (typeof f === 'function') gl[name] = function (...a) { try { const b = bytes(a); if (b) hold(this, b[0], b[1]); } catch { /* an estimate only */ } return f.apply(this, a); }; };
+  const bpp = BPP(gl), T2 = gl.TEXTURE_BINDING_2D, TA = gl.TEXTURE_BINDING_2D_ARRAY, wrap = (name, bytes) => { const f = gl[name]; if (typeof f === 'function') gl[name] = function (...a) { try { const b = bytes(a); if (b) hold(this, b[0], b[1], b[2]); } catch { /* an estimate only */ } return f.apply(this, a); }; };
   wrap('texImage2D', a => (a[0] !== gl.TEXTURE_2D || a[1] !== 0 ? null : [T2, (a.length >= 8 ? a[3] * a[4] : sized(a[5]).reduce((x, y) => x * y)) * (bpp.get(a.length >= 8 ? a[6] : a[3]) ?? 4)]));
-  wrap('texStorage2D', a => (a[0] !== gl.TEXTURE_2D ? null : [T2, a[3] * a[4] * (bpp.get(a[2]) ?? 4) * (a[1] > 1 ? 4 / 3 : 1)]));
+  wrap('texStorage2D', a => (a[0] !== gl.TEXTURE_2D ? null : [T2, a[3] * a[4] * (bpp.get(a[2]) ?? 4) * (a[1] > 1 ? 4 / 3 : 1), a[1] > 1]));
   wrap('texStorage3D', a => (TA === undefined ? null : [TA, a[3] * a[4] * a[5] * (bpp.get(a[2]) ?? 4)]));
-  const mip = gl.generateMipmap; if (typeof mip === 'function') gl.generateMipmap = function (target) { if (target === gl.TEXTURE_2D) { const t = this.getParameter(T2); if (t && held.has(t)) hold(this, T2, held.get(t) * 4 / 3); } return mip.call(this, target); };
+  const mip = gl.generateMipmap; if (typeof mip === 'function') gl.generateMipmap = function (target) { if (target === gl.TEXTURE_2D) { const t = this.getParameter(T2); if (t && held.has(t) && !whole.has(t)) hold(this, T2, held.get(t) * 4 / 3, true); } return mip.call(this, target); };
 }
 const read = (storage, key = DIARY.key) => { try { const v = JSON.parse(storage?.getItem(key) ?? 'null'); return key === DIARY.key ? (Array.isArray(v) ? v : []) : v; } catch { return key === DIARY.key ? [] : null; } };
 // 上一頁留下的紀錄：這一頁第一次碰到 storage 時取出並清掉（之後這頁寫的是自己的），送一次就沒了。
@@ -93,10 +93,10 @@ function trim(list) { const strikes = new Set(list.filter(r => r?.kind === 'stri
 export function createHuntDiary({ storage, snap = () => ({}), win = globalThis }) {
   carry(storage);
   let from = null, frames = 0, worst = 0, comicMax = 0, lastMsg = null;
-  const note = (kind, extra = {}) => {
+  const note = (kind, extra = {}, again = false) => { // again：和上一筆同一件事，改寫那一筆（平衡器 3 秒內連降）
     if (page.paused && kind !== 'hide') return;
     try {
-      const list = read(storage); list.push(row({ ...extra, kind, t: Date.now() }));
+      const list = read(storage); if (again && list.at(-1)?.kind === kind) list.pop(); list.push(row({ ...extra, kind, t: Date.now() }));
       storage?.setItem(DIARY.key, JSON.stringify(trim(list)));
       if (kind === 'tick') storage?.setItem(`${DIARY.key}.dev`, JSON.stringify(deviceOf(win.navigator, win)));
     } catch { /* full or refused: the diary is best effort, the game goes on */ }
