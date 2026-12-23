@@ -18,7 +18,7 @@ export function createGoldShow({ doc = globalThis.document, win, calm = () => fa
   { const pic = new view.Image(); pic.onload = () => { const c = doc.createElement('canvas'), k = c.getContext('2d'); c.width = c.height = 96; k.imageSmoothingQuality = 'high'; k.drawImage(pic, 0, 0, 96, 96); icon = c; }; pic.src = ICON; }
   let canvas = null, g = null, art = null, W = 0, H = 0, running = false, last = 0, lag = 0, slow = null; // slow：{ at, ms } 正在慢動作
   const coins = pool(MOST.coins, () => ({ on: false })), shards = pool(MOST.sparks, () => ({ on: false })), tokens = pool(MOST.tokens, () => ({ on: false, from: {}, bend: {} })), panes = pool(MOST.glass, () => ({ on: false })), pops = pool(6, () => ({ on: false })), cuts = pool(4, () => ({ on: false }));
-  let ring = null, reel = null, note = null, soon = null, side = 0, held = false; // soon：{ t, go } 慢動作過了才噴；side：「＋n」左右輪流，連打時不疊在一起； held：還在打，代幣列先不收
+  let ring = null, reel = null, note = null, soon = null, held = false; const gains = []; // soon：{ t, go } 慢動作過了才噴；held：還在打，代幣列先不收；gains：跳出來的「＋n」，舊的在前
 
   // ---- 鐘 ----
   const gap = t => (slow ? (1 - SLOW) * Math.min(slow.ms, Math.max(0, t - slow.at)) : 0);
@@ -63,7 +63,7 @@ export function createGoldShow({ doc = globalThis.document, win, calm = () => fa
     last = clock(); raf(frame);
   }
   function fit() { const dpr = Math.min(view.devicePixelRatio || 1, 1.5); W = view.innerWidth; H = view.innerHeight; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr); canvas.style.width = `${W}px`; canvas.style.height = `${H}px`; g.scale(dpr, dpr); }
-  function wipe() { for (const list of [coins, shards, tokens, panes, pops, cuts]) for (const q of list) q.on = false; ring = reel = note = soon = null; running = held = false; if (canvas) { canvas.width = canvas.height = 0; canvas.remove(); canvas = g = null; } }
+  function wipe() { for (const list of [coins, shards, tokens, panes, pops, cuts]) for (const q of list) q.on = false; ring = reel = note = soon = null; gains.length = 0; running = held = false; if (canvas) { canvas.width = canvas.height = 0; canvas.remove(); canvas = g = null; } }
   const put = (list, make) => { const q = list.find(p => !p.on); if (q) Object.assign(q, make, { on: true }); return q ?? null; };
 
   // ---- 每一格 ----
@@ -80,7 +80,8 @@ export function createGoldShow({ doc = globalThis.document, win, calm = () => fa
     for (const q of cuts) if (q.on) { const k = (t - q.t) / 190; if (k >= 1) { q.on = false; continue; } busy = true; blade(q, k); }
     for (const q of tokens) if (q.on) { busy = true; const k = (t - q.t) / q.ms; if (k < 0) continue; if (k >= 1) { q.on = false; hitBar(q); continue; } fly(q, k); }
     g.globalCompositeOperation = 'source-over';
-    for (const q of pops) if (q.on) { const k = (t - q.t) / q.ms; if (k >= 1) { q.on = false; continue; } busy = true; if (q.text) word(q.text, q.x, q.y - 34 * out3(k), q.px * (1 + 0.7 * Math.exp(-k * 14)), clamp01((1 - k) * 3)); else { g.globalAlpha = 1 - k; const r = q.px * (0.5 + 0.7 * out3(k)); g.drawImage(art.star, q.x - r, q.y - r, r * 2, r * 2); } }
+    for (const q of pops) if (q.on) { const k = (t - q.t) / q.ms; if (k >= 1) { q.on = false; continue; } busy = true; g.globalAlpha = 1 - k; const r = q.px * (0.5 + 0.7 * out3(k)); g.drawImage(art.star, q.x - r, q.y - r, r * 2, r * 2); }
+    let roof = Infinity; for (let i = gains.length - 1; i >= 0; i--) { const q = gains[i], k = (t - q.t) / q.ms; if (k >= 1) { gains.splice(i, 1); continue; } busy = true; const y = Math.min(q.y - 34 * out3(k), roof - q.px * 0.55); word(`+${q.n}`, q.x, y, q.px * (1 + 0.5 * Math.exp(-k * 14)), clamp01((1 - k) * 3)); roof = y - q.px * 0.55; } // 新的在下面，舊的往上讓一行：疊在一起時兩個「＋2」會看成「＋22」
     if (note) { const k = t - note.t; if (k > 2600) note = null; else { busy = true; g.globalAlpha = clamp01(k / 160) * clamp01((2600 - k) / 400); g.font = `700 16px ${HAN}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = 'rgba(40,18,0,.9)'; g.fillStyle = '#ffeeb0'; note.lines.forEach((s, i) => { g.strokeText(s, note.x, note.y + i * 21); g.fillText(s, note.x, note.y + i * 21); }); } }
     g.globalAlpha = 1;
     if (busy) close = Infinity; else if (close === Infinity) close = t + (bar ? BAR_MS : 0);
@@ -101,7 +102,7 @@ export function createGoldShow({ doc = globalThis.document, win, calm = () => fa
     let busy = false;
     for (const q of panes) if (q.on) {
       const k = t - q.t; if (k < 0) { busy = true; continue; } if (k > 1900) { q.on = false; continue; } busy = true; const come = clamp01(k / 230), stay = clamp01((k - 230) / 160), slide = Math.max(0, k - 390) / 1000, x = q.x0 + (q.x1 - q.x0) * come, y = q.y0 + (q.y1 - q.y0) * come - 40 * Math.sin(come * 3.14) + 150 * slide * slide + 26 * slide, r = 7 + (q.r - 7) * come * come;
-      if (come >= 1 && !q.rang) { q.rang = true; glass(); put(pops, { x, y, px: q.r * 1.5, t, ms: 170, text: '' }); }
+      if (come >= 1 && !q.rang) { q.rang = true; glass(); put(pops, { x, y, px: q.r * 1.5, t, ms: 170 }); }
       const squeeze = come < 1 ? 1 : 1 + 0.28 * Math.exp(-stay * 5) * Math.cos(stay * 9); g.globalAlpha = clamp01((1900 - k) / 350); if (come >= 1) { g.fillStyle = 'rgba(255,224,140,.09)'; g.fillRect(x - r * 0.5, q.y1, r, Math.max(0, y - q.y1)); } // 滑過的地方淡淡一道
       g.drawImage(art.coin, come < 1 ? (Math.floor(k / 34) % 6) * 48 : 0, 0, 48, 48, x - r * squeeze, y - r / squeeze, r * 2 * squeeze, r * 2 / squeeze);
     }
@@ -134,9 +135,9 @@ export function createGoldShow({ doc = globalThis.document, win, calm = () => fa
     release() { held = false; }, // 牠走了、不給了：代幣列照時間收
     write(n) { count = n; writeBar(); },
     // 打中：一顆星、一把火花。dx, dy：往哪邊噴（單位向量）；heat 0～1 越打越多
-    spark(x, y, dx, dy, heat) { start(); put(pops, { x, y, px: 20 + 12 * heat, t: clock(), ms: 150, text: '' }); for (let i = Math.round((9 + 9 * heat) * (few() || calm() ? 0.5 : 1)); i > 0; i--) { const a = Math.atan2(dy, dx) + (rnd() - 0.5) * 2.2, v = 150 + rnd() * (210 + 160 * heat); put(shards, { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, r: 1.6 + rnd() * 1.8, t: clock(), ms: 260 + rnd() * 240 }); } },
+    spark(x, y, dx, dy, heat) { start(); put(pops, { x, y, px: 20 + 12 * heat, t: clock(), ms: 150 }); for (let i = Math.round((9 + 9 * heat) * (few() || calm() ? 0.5 : 1)); i > 0; i--) { const a = Math.atan2(dy, dx) + (rnd() - 0.5) * 2.2, v = 150 + rnd() * (210 + 160 * heat); put(shards, { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, r: 1.6 + rnd() * 1.8, t: clock(), ms: 260 + rnd() * 240 }); } },
     cut(x0, y0, x1, y1) { start(); put(cuts, { x0, y0, x1, y1, t: clock() }); },
-    drop(n, x, y) { start(); side = (side + 1) % 3; put(pops, { x: x + [0, 26, -26][side], y: y - 32 - side * 5, px: 32 + Math.min(12, n), t: clock(), ms: 820, text: `+${n}` }); send(n, x, y, 5, 45); }, // 這一下掉了 n 枚
+    drop(n, x, y) { start(); const t = clock(); for (const q of gains.slice(0, -3)) q.ms = Math.min(q.ms, t - q.t + 160); gains.push({ n, x, y: y - 34, px: 32 + Math.min(12, n), t, ms: 820 }); send(n, x, y, 5, 45); }, // 這一下掉了 n 枚。手快時只留最近四個「＋n」，更早的快點淡掉
     slow(ms) { if (calm()) return; const t = now(); lag += gap(t); slow = { at: t, ms }; },
     // 最後一下。kind：slash 切開、punch 打爆、time 自己爆；rest：剩下幾枚；n：總共幾枚；box：舞台（寫字、玻璃的範圍）
     burst({ kind, n, rest, x, y, box }) {

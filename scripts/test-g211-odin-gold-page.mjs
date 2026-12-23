@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, test } from 'node:test';
+import { paidAfter } from '../ops/ro-stack/dashboard/odin-gold-play.mjs';
 import { GOLD_FILES, GOLD_SOUNDS } from '../ops/ro-stack/dashboard/odin-gold-sound.mjs';
 import { rblKey } from '../ops/ro-stack/dashboard/rbl-client-static.mjs';
 import { closeSharedBrowser, openSightPage } from './lib/odin-sight-browser.mjs';
@@ -24,8 +25,9 @@ const SPR = (() => { const w = 40, h = 36, px = Buffer.alloc(w * h); for (let y 
 const ACT = (() => { const motion = Buffer.alloc(32 + 4 + 32 + 4); motion.writeUInt32LE(1, 32); motion.writeInt32LE(0, 36); motion.writeInt32LE(-18, 40); motion.writeInt32LE(0, 44); motion.writeUInt32LE(0xffffffff, 52); motion.writeFloatLE(1, 56); motion.writeInt32LE(-1, 68); const one = Buffer.concat([Buffer.from([1, 0, 0, 0]), motion]), head = Buffer.alloc(16); head.write('AC'); head[3] = 2; head.writeUInt16LE(40, 4); return Buffer.concat([head, ...Array(40).fill(one)]); })();
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const wait = ms => new Promise(r => setTimeout(r, ms));
-// 演出模組裡看得到的東西另外開一個口（只有測試用）：現在同時有幾枚金幣、代幣、玻璃上的
-const COUNTS = text => { const from = "    clock, live: () => running, bar: () => bar,\n"; assert.ok(text.includes(from)); return text.replace(from, `${from}    __count: (globalThis.__goldCount = () => ({ coins: coins.filter(q => q.on).length, tokens: tokens.filter(q => q.on).length, panes: panes.filter(q => q.on).length, shards: shards.filter(q => q.on).length, note: note?.lines.join('') ?? null, reel: reel?.n ?? null })),\n`); };
+// 演出模組裡看得到的東西另外開一個口（只有測試用）：現在同時有幾枚金幣、代幣、玻璃上的；__words：這一格真的畫出來的「＋n」「×n」
+const WORD = 'let X = x - w / 2; g.globalAlpha = alpha;', CLEAR = 'g.clearRect(0, 0, W, H);';
+const COUNTS = text => { const from = "    clock, live: () => running, bar: () => bar,\n"; for (const part of [from, WORD, CLEAR]) assert.ok(text.includes(part), part); return text.replace(WORD, `(globalThis.__words ??= []).push({ s, x, y, w, px, alpha }); ${WORD}`).replace(CLEAR, `${CLEAR} globalThis.__words = [];`).replace(from, `${from}    __count: (globalThis.__goldCount = () => ({ coins: coins.filter(q => q.on).length, tokens: tokens.filter(q => q.on).length, panes: panes.filter(q => q.on).length, shards: shards.filter(q => q.on).length, note: note?.lines.join('') ?? null, reel: reel?.n ?? null })),\n`); };
 
 // 機器忙時（自動檢查同時跑好幾組）12 下可能超過 8 秒才打完：和倒數無關的案例把打鬥時間拉長；8 秒到了自己爆開在「伺服器不給」最後一段與 test-g211-odin-gold.mjs 驗
 const UNHURRIED = text => { assert.ok(text.includes('fightMs: 8000')); return text.replace('fightMs: 8000', 'fightMs: 60000'); };
@@ -146,6 +148,21 @@ test('斷線重送：第一次沒送到，用同一個編號再送，只演一�
   try {
     await s.full(); await s.until('接好', s.diag); await s.come(); await s.punch(); await s.until('重送', () => s.sent.length === 2, 30000); assert.deepEqual(s.sent[1], s.sent[0], '同一個編號、同一份內容'); s.pay(s.sent[1], 3); await s.until('知道幾枚', async () => (await s.diag()).cast === null); for (let i = 0; i < 11; i++) await s.punch(i % 4, 2); await s.until('演完', async () => (await s.diag()).counting === false); assert.equal(await s.top(), '10');
     await s.come(); for (let i = 0; i < 5; i++) await s.punch(); await s.until('送出', () => s.sent.length === 3); s.pay(s.sent[2], 50); await wait(100); await s.evaluate(() => globalThis.roOdinSight.streamClosed()); assert.deepEqual([(await s.diag()).phase, (await s.diag()).counting, await s.evaluate(() => document.querySelectorAll('.odin-gold-show, .odin-gold-bar').length)], [null, false, 0]); assert.equal(await s.top(), '60'); assert.deepEqual(s.errors, []);
+  } finally { await s.bye(); }
+});
+
+test('手快連打：每一個「＋n」都跳得出來，疊著也不會看成別的數字（兩個「＋2」不能變成「＋22」；R4-2）', { timeout: 180000 }, async () => {
+  const s = await open({ gold: {}, wallet: 0, unhurried: true });
+  try {
+    await s.full(); await s.until('接好', s.diag); await s.come(); await s.punch(); await s.until('送出', () => s.sent.length === 1); s.pay(s.sent[0], 100); await s.until('知道幾枚', async () => (await s.diag()).cast === null);
+    // 同一瞬間三下，隔三格再三下，共九下（第 2～10 下）；前後 40 格，每一格畫了哪些「＋n」都記下來
+    const film = await s.evaluate(() => new Promise(done => {
+      const film = []; let n = 0; const hit = pid => { const b = odinGold.diagnostics().body, el = document.elementFromPoint(b.x, b.y); for (const type of ['pointerdown', 'pointerup']) el.dispatchEvent(Object.assign(new PointerEvent(type, { pointerId: pid, pointerType: 'touch', clientX: b.x, clientY: b.y, bubbles: true, cancelable: true, button: 0 }), { odinTest: true })); }; // eslint-disable-line no-undef
+      const tick = () => { film.push((globalThis.__words ?? []).filter(w => w.s[0] === '+')); if (n < 9 && n % 3 === 0) for (const pid of [31, 32, 33]) hit(pid); if (n++ < 40) requestAnimationFrame(tick); else done(film); }; tick();
+    }));
+    assert.equal((await s.diag()).count, 10); const drops = Array.from({ length: 9 }, (_, i) => paidAfter(100, i + 2) - paidAfter(100, i + 1)), shown = new Set(film.flat().map(w => Number(w.s))); assert.deepEqual(drops.filter(n => !shown.has(n)), [], `掉了 ${drops}，跳出來的只有 ${[...shown]}`);
+    for (const words of film) for (const [i, a] of words.entries()) for (const b of words.slice(i + 1)) assert.ok(Math.abs(a.y - b.y) >= 0.36 * (a.px + b.px) - 0.5 || Math.abs(a.x - b.x) > (a.w + b.w) / 2, `疊在一起：${a.s} 和 ${b.s} ${JSON.stringify([a, b])}`);
+    assert.ok(Math.max(...film.map(words => words.length)) >= 3, '真的有好幾個同時在'); assert.deepEqual(s.errors, []);
   } finally { await s.bye(); }
 });
 
