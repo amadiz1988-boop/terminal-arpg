@@ -177,7 +177,7 @@ export function wipeMask(w, h) {
 }
 
 // R2 ③ 雨天被手指推開的水（Heartfelt／RainEffect 的「大水滴往下流、沿路吃掉小水滴」）：像推雪，擦痕兩側各有一顆「正在聚的」水珠跟著手指走，
-// 每走 0.5R 收進一份水（R＝指痕半徑；面積相加，位置往手指這邊挪）；長到 0.9R 就留在原地、0.3 秒後往下流（越流越快、最多拖 0.3 長的水痕），
+// 每走 0.5R 收進一份水（R＝指痕半徑；面積相加，位置往手指這邊挪）；長到 0.9R 就留在原地、0.3 秒後往下流（越流越快），
 // 順路把下面停著的吃進來；兩側再從小水珠重新聚。放開時沒聚滿的留在原地，4 秒後被新雨蓋掉（1 秒淡出）；流出畫面就拿掉。最多 cap 顆，滿了丟最舊。
 // 單位：uv（v 向上），半徑與距離以畫布高為 1（x 乘 asp）。
 export function pushedDrops(cap = GLASS.rub.push) {
@@ -213,7 +213,6 @@ export function pushedDrops(cap = GLASS.rub.push) {
       }
       for (let i = list.length - 1; i >= 0; i--) if (list[i].a <= 0) list.splice(i, 1);
     },
-    pack(p4, pt) { list.forEach((b, i) => { p4.set([b.x, b.y, b.r, Math.min(1, b.a)], i * 4); pt[i] = b.top ?? -1; }); return list.length; }, // 上傳給 DROPS_FS（uPush、uPushT）
   };
 }
 
@@ -237,7 +236,6 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
   // 擦痕：mask 擦痕圖、wipeTex 它的貼圖（第一次擦時才建，淡完、玻璃停、換圖就刪）；rubs 擦著的手指 id → { x, y 上次蓋到的點, to 這一幀收到的點（最多 32 個，滿了隔一點丟一點）, done 放開了（畫完這一幀才刪） }
   // beads：雨天被推開的水珠（pushedDrops，有水才建）；lastRub：最後一筆放開的時刻（寫字的連筆）
   let mask = null, wipeTex = null, fadeAt = 0, beads = null, beadAt = 0, lastRub = -Infinity, inkAt = -Infinity; const rubs = new Map(); // inkAt：最後一次蓋擦痕（推開的積水跟著淡）
-  const P4 = new Float32Array(GLASS.rub.push * 4), PT = new Float32Array(GLASS.rub.push);
   const dropWipe = () => { if (wipeTex) gl.deleteTexture(wipeTex); wipeTex = mask = beads = null; rubs.clear(); };
   const freeT = () => { if (T) for (const t of [T.d, T.f]) if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); } T = null; };
   const freeWater = () => { drops.free(); rain.again(); };

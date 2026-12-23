@@ -17,7 +17,7 @@ export const LENS = [ // 水滴、水珠共用
   'vec2 atOf(vec3 d, vec2 uv) { return 0.5 + (uv - 0.5) * 0.7 + d.xy / max(d.z, 0.08) * FOC / uSize; }',
   'vec4 see(vec2 u, float l) { return textureLod(uS, vec2(u.x, u.y > 1.0 ? 1.0 - min(0.12, (u.y - 1.0) * 0.25) : u.y), l + 3.5 * smoothstep(0.97, 1.12, u.y)); }', // 比畫面還高的地方：停在最上面那一條（不要鏡射回來看到地面），而且只取糊的：那一條被拉長，雨絲、草地會變成一條條直紋
   'vec3 V; vec3 beyond(vec3 c, vec3 d, vec2 u) { c = mix(c, uSky, (1.0 - uSkyIn) * smoothstep(1.0, 1.4, u.y) * smoothstep(-0.8, 0.05, dot(d, uUp))) * (1.0 - 0.5 * smoothstep(0.0, -0.5, u.y)); return max(c, uSky * 0.62 * (1.0 - uSkyIn) * smoothstep(0.02, 0.27, d.y - V.y)); }', // V 看過去的方向（main 先設）。畫面外：往上是天、往下是暗的地面。最後一項：俯視鏡頭畫面裡沒有天，水滴的下緣（光往上偏的地方）仍接得到一點天光，在畫面哪裡都一樣（少了它就像一顆顆黑殼、南瓜子）
-  'float clearSun() { return uSd.z < 0.05 || uSunAt.x < 0.0 || uSunAt.x > 1.0 || uSunAt.y < 0.0 || uSunAt.y > 1.0 ? 1.0 : smoothstep(0.20, 0.55, textureLod(uS, uSunAt, 2.5).r); }', // 光源被房子、樹、山擋住＝那一點不亮
+  'float clearSun() { return uSunC.r <= 0.0 || uSd.z < 0.05 || uSunAt.x < 0.0 || uSunAt.x > 1.0 || uSunAt.y < 0.0 || uSunAt.y > 1.0 ? 1.0 : smoothstep(0.20, 0.55, textureLod(uS, uSunAt, 2.5).r); }', // 光源被房子、樹、山擋住＝那一點不亮
   // 光在水滴上的亮點落在哪裡：光在前面＝穿過水滴折射（偏 41° 以內才看得到），光在背後＝水面反射；都在「光的反方向」那一側的邊緣（正對著太陽的也推到邊上：水滴中央要透明，不是珍珠）。回 (位置 xy, 多亮)
   'vec3 glint(vec3 V) { float off = acos(clamp(dot(V, uSd), -1.0, 1.0)) / 0.7225; vec2 to = uSd.xy - V.xy * dot(V, uSd); to /= max(length(to), 1e-4); float nz = sqrt(max(0.5 - 0.5 * uSd.z, 0.0)), back = sqrt(max(1.0 - nz * nz, 0.0)) / 0.8;',
   '  return vec3(-to * max(0.70, min(0.88, off < 1.0 ? 0.92 * (1.0 - pow(max(1.0 - off, 0.0), 3.2)) : back)), off < 1.0 ? mix(1.0, 0.25, off) : 0.45 * smoothstep(1.02, 0.85, back)); }',
@@ -59,16 +59,18 @@ export const BEAD_VS = [LENS,
   'float patchy(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); uint a = uint(i.x) * 131U + uint(i.y); return mix(mix(h1(a, 900U), h1(a + 131U, 900U), f.x), mix(h1(a + 1U, 900U), h1(a + 132U, 900U), f.x), f.y); }', // 玻璃上有的地方水珠密、有的地方疏
   'vec2 uv0; vec3 look(vec3 d, float l) { vec2 u = atOf(d, uv0); vec4 c = see(u, l); return beyond(c.rgb, d, u) + uLampC * c.a; }',
   'void main() {',
-  '  uint i = uint(gl_InstanceID) + 1U; float t = uBead.x / mix(14.0, 60.0, h1(i, 1U)) + h1(i, 2U), gen = floor(t), f = t - gen; uint g = uint(int(gen)) * 16U;',
-  '  float size = h1(i, g + 5U), late = h1(i, g + 6U), r = 0.0009 + 0.0021 * pow(size, 2.6); uint col = uint(uGrid.x), at = uint(gl_InstanceID) * 7919U % (col * uint(uGrid.y)); vec2 cell = uSize / uGrid, uv = (vec2(at % col, at / col) + 0.5) * cell; uv = (uv + (vec2(h1(i, g + 3U), h1(i, g + 4U)) - 0.5) * (cell * 1.15 - r)) / uSize;',
+  '  int nth = gl_VertexID / 3, corner = gl_VertexID % 3; uint i = uint(nth) + 1U; float t = uBead.x / mix(14.0, 60.0, h1(i, 1U)) + h1(i, 2U), gen = floor(t), f = t - gen; uint g = uint(int(gen)) * 16U;',
+  '  float r = 0.0009 + 0.0021 * pow(h1(i, g + 5U), 2.6), late = h1(i, g + 6U); gl_Position = vec4(2.0, 2.0, 2.0, 1.0); if (r < 0.35 * uPx || h1(i, g + 7U) > uBead.y * 1.12) return;', // 不到三分之一個像素看不見、玻璃還沒那麼濕：先跳過，後面的都不用算
+  '  uint col = uint(uGrid.x), at = uint(nth) * 7919U % (col * uint(uGrid.y)); vec2 cell = uSize / uGrid, uv = (vec2(at % col, at / col) + 0.5) * cell; uv = (uv + (vec2(h1(i, g + 3U), h1(i, g + 4U)) - 0.5) * (cell * 1.15 - r)) / uSize;',
   '  float gone = smoothstep(0.15, 0.5, texture(uTrail, uv).r), wv = 0.0; if (uWiped > 0.5) { wv = texture(uWipe, uv).r; gone = max(gone, smoothstep(0.25, 0.55, wv) * smoothstep(late * 0.7, late * 0.7 + 0.3, uLife)); }',
   '  float hero = 1.0 - smoothstep(0.12, 0.34, length((uv - uHero.xy) * uSize * vec2(1.0, 1.1)));',
   '  r *= sqrt(smoothstep(0.0, 0.012, f) * smoothstep(1.0, 0.985, f) * smoothstep(late * 0.55, late * 0.55 + 0.4, 1.0 - gone)) * smoothstep(0.0, 0.12, uBead.y * 1.12 - h1(i, g + 7U)) * step(h1(i, g + 8U), uBead.z * mix(1.0, uHero.z, hero) * mix(0.30, 1.35, patchy(uv * uSize * 7.0)));',
   '  if (uWiped > 0.5 && uBead.w > 0.0) { float h = 14.0 * uPx * 3.0 / uSize.y, side = texture(uWipe, uv + vec2(0.0, h)).r - texture(uWipe, uv - vec2(0.0, h)).r; r *= 1.0 + uBead.w * smoothstep(0.03, 0.25, abs(side) + wv) * smoothstep(0.62, 0.3, wv) * mix(0.1, 0.6, smoothstep(-0.15, 0.25, side)); }', // 手推到兩側的水：擦痕邊的細水珠比較大顆，下緣多一點（重力）
-  '  vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0; float pad = 1.0 + 1.0 * uPx / max(r, 1e-6); p = c * pad; vR = vec2(r / uPx, 1.0); vec2 oval = vec2(1.0, 0.86 + 0.34 * h1(i, g + 9U));',
-  '  if (r < 0.0004) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }',
-  '  gl_Position = vec4((uv + p * oval * r / uSize) * 2.0 - 1.0, 0.0, 1.0);',
-  '  uv0 = uv; V = dirOf(uv); cM = look(V, 2.5); cB = look(normalize(V + vec3(0.0, 0.55, 0.0)), 3.5); cT = look(normalize(V - vec3(0.0, 0.55, 0.0)), 3.5);',
+  '  if (r < max(0.0004, 0.35 * uPx)) return;',
+  // 一顆一個三角形（剛好包住圓）；裡面看到什麼（flat）只在最後一個頂點算：GLES 3.0 規定 flat 取三角形最後那個頂點的值。不用 instancing：一個 instance 才三個頂點，很多顯示卡反而慢（軟體顯示卡慢十倍）
+  '  float pad = 1.0 + 1.0 * uPx / r; p = (corner == 0 ? vec2(0.0, 2.0) : vec2(corner == 1 ? -1.7320508 : 1.7320508, -1.0)) * pad; vec2 oval = vec2(1.0, 0.86 + 0.34 * h1(i, g + 9U));',
+  '  gl_Position = vec4((uv + p * oval * r / uSize) * 2.0 - 1.0, 0.0, 1.0); if (corner < 2) return;',
+  '  vR = vec2(r / uPx, 1.0); uv0 = uv; V = dirOf(uv); cM = look(V, 2.5); cB = look(normalize(V + vec3(0.0, 0.55, 0.0)), 3.5); cT = look(normalize(V - vec3(0.0, 0.55, 0.0)), 3.5);',
   '  vec3 spot = glint(V); vG = vec4(spot.xy, max(0.16, 0.65 / vR.x), spot.z); vL = uSunC * clearSun();',
   // 亮的背景前（天空）：真的水珠幾乎透明，只剩一側細細的暗邊；暗的背景前才看得出上暗下亮
   '  float bright = smoothstep(0.18, 0.62, max(cM.r, max(cM.g, cM.b))); vR.y = mix(1.0, 0.4, bright);',
@@ -154,7 +156,7 @@ export function createWaterLayer({ gl, createProgram, fill }) {
       const set = p => { const u = p.uniform; g.useProgram(p); for (const k in V) if (u[k]) g.uniform1i(u[k], V[k]); for (const k in W) if (u[k]) { const v = W[k]; if (typeof v === 'number') g.uniform1f(u[k], v); else if (v.length === 2) g.uniform2f(u[k], v[0], v[1]); else g.uniform3f(u[k], v[0], v[1], v[2]); } return u; }; // 只設這支程式用得到的
       g.enable(g.BLEND); if (field) { g.blendEquation(g.MAX); } else g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ZERO, g.ONE);
       if (n > 0 && !field && o.cast > 0) { const u = set(P.shade); g.blendFuncSeparate(g.ONE, g.ONE_MINUS_SRC_ALPHA, g.ZERO, g.ONE); g.uniform2f(u.uGrow, 1.55, 0.0052); g.uniform2f(u.uCast, 0.045, o.cast); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, n); g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ZERO, g.ONE); } // 先畫影子：水珠蓋在上面才乾淨
-      if (beads > 0) { const u = set(P.bead), cols = Math.max(1, Math.round(Math.sqrt(beads * o.size[0] / o.size[1]))), rows = Math.ceil(beads / cols); g.uniform4f(u.uBead, o.time, o.wet, o.dense, o.pushed); g.uniform2f(u.uGrid, cols, rows); g.uniform1f(u.uWiped, wipe ? 1 : 0); g.uniform1f(u.uLife, o.life); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, Math.round(cols * rows * Math.min(1, share))); }
+      if (beads > 0) { const u = set(P.bead), cols = Math.max(1, Math.round(Math.sqrt(beads * o.size[0] / o.size[1]))), rows = Math.ceil(beads / cols); g.uniform4f(u.uBead, o.time, o.wet, o.dense, o.pushed); g.uniform2f(u.uGrid, cols, rows); g.uniform1f(u.uWiped, wipe ? 1 : 0); g.uniform1f(u.uLife, o.life); g.drawArrays(g.TRIANGLES, 0, 3 * Math.round(cols * rows * Math.min(1, share))); }
       if (n > 0) { const u = set(P.drop); g.uniform2f(u.uGrow, 1.18, 0.0006); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, n); }
       if (field) g.blendEquation(g.FUNC_ADD); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA); g.disable(g.BLEND);
       for (const i of [4, 3, 2, 1, 0]) { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, null); }
