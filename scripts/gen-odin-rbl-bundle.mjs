@@ -181,6 +181,17 @@ export const ACTOR_LEAN_SWAPS = Object.freeze({
 });
 export const actorLeanFill = (file, code) => swapped(file, ACTOR_LEAN_SWAPS[file], code);
 export const actorLean = { name: 'g8l-actor-lean', transform(code, id) { const file = Object.keys(ACTOR_LEAN_SWAPS).find(f => id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${f}`)); return file ? actorLeanFill(file, code) : null; } };
+// G8L-211 每格白工第 16 條（g211-fps-actors；照上游 b40696b EntityLife.js:58-79 等五檔的做法，GPL-3）：每個人、怪、掉落物一出生就建五張 2D 畫布（血條、名字、詠唱條、公會徽章、對話框），
+//   大多數一輩子用不到。改成第一次用到才建；沒建過的，移除與剔除（EntityManager.js setCulled）都不碰，不然一碰又全建出來。
+const LAZY_CANVAS = /\t\tthis\.canvas = document\.createElement\('canvas'\);\n(\t\tthis\.canvas\.className = '[\w-]+';\n)\t\tthis\.ctx = this\.canvas\.getContext\('2d'\);\n((?:\t\tthis\.canvas\.[\w.]+ = [^\n]+;\n)+)/g;
+export const LAZY_CANVAS_FILES = Object.freeze(['Life', 'Display', 'Cast', 'Emblem', 'Dialog'].map(name => `Renderer/Entity/Entity${name}.js`));
+export function lazyCanvasFill(file, code) {
+  const once = (c, anchor, to) => { if (c.match(anchor)?.length !== 1) throw new Error(`${file}: anchor moved ${anchor}`); return c.replace(anchor, to); };
+  if (file === 'Renderer/EntityManager.js') { const out = code.replace(/\tentity\.(\w+)\.canvas\.style\.display = display;\n/g, '\tif (entity.$1._canvas) {\n\t\tentity.$1._canvas.style.display = display;\n\t}\n'); if (out.split('._canvas.style.display = display').length !== 6) throw new Error(`${file}: anchor moved setCulled`); return out; }
+  let body = ''; const bare = once(code, LAZY_CANVAS, (_, name, rest) => { body = (name + rest).replaceAll('\t\tthis.canvas.', '\t\t\tcanvas.'); return '\t\tthis._canvas = null;\n'; });
+  return once(once(bare, /\t\tthis\.canvas\.remove\(\);\n/g, '\t\tthis._canvas?.remove();\n'), /^class \w+ \{\n/gm, head => `${head}\tget canvas() {\n\t\tif (!this._canvas) {\n\t\t\tconst canvas = (this._canvas = document.createElement('canvas'));\n${body}\t\t}\n\t\treturn this._canvas;\n\t}\n\n\tget ctx() {\n\t\treturn this.canvas.getContext('2d');\n\t}\n\n`);
+}
+export const lazyCanvas = { name: 'g8l-lazy-canvas', transform(code, id) { const file = [...LAZY_CANVAS_FILES, 'Renderer/EntityManager.js'].find(f => id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${f}`)); return file ? lazyCanvasFill(file, code) : null; } };
 // G8L-211 每格白工第 11 條（g211-vendor-waste/REPORT.md）：傷害數字與訊息圖（MISS、爆擊底…）的畫布寬高原本乘上 devicePixelRatio（Damage.js:199-200、:232-233、:443-444），
 // 字卻照原尺寸貼在正中間；畫的時候又拿整個框當大小（:476-477）。手機（3 倍）每個數字的四邊形是 9 倍面積的透明邊，上傳的位元組也是 9 倍。
 // 不乘之後字在畫面上的大小與位置照公式不變（框縮 3 倍、字占框的比例放大 3 倍；框與字的寬高差的奇偶不變，置中的半點位移也一樣）。
@@ -201,7 +212,7 @@ export const damageBox = swapPlugin('g8l-damage-box', 'Renderer/Effects/Damage.j
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, spriteAtlas, damageBox, idleClean, actorView, actorLean],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, spriteAtlas, damageBox, idleClean, actorView, actorLean, lazyCanvas],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)
