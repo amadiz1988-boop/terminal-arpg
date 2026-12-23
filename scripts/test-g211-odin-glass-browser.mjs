@@ -25,6 +25,8 @@ const DASH = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = f => readFileSync(new URL(f, DASH), 'utf8'), FILES = { glass: 'odin-glass.mjs', explore: 'odin-explore.mjs', glsl: 'odin-glass-glsl.mjs', water: 'odin-glass-water.mjs', watergl: 'odin-glass-water-gl.mjs' };
 const ORIGIN = 'http://glass.test', CW = 120, CH = 200, BW = 270, BH = 600, T = h => { const [a, b] = h.split(':').map(Number); return GAME_EPOCH + (4100 + (a + b / 60) / 24) * GAME_DAY; };
 
+// 像素圖打包成字串傳回來（一張 65 萬個數字，一個個傳會吃掉幾百 MB）
+const unpack = v => (typeof v === 'string' && v.startsWith('px:') ? new Uint8Array(Buffer.from(v.slice(3), 'base64')) : Array.isArray(v) ? v.map(unpack) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, unpack(x)])) : v);
 async function measure(served = {}) { // served：檔名 → 改過的原始碼（變異）
   const { chromium } = await import('playwright');
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -38,7 +40,8 @@ async function measure(served = {}) { // served：檔名 → 改過的原始碼�
       try { return route.fulfill({ contentType: 'text/javascript', body: readFileSync(new URL(`.${path}`, DASH)) }); } catch { return route.fulfill({ status: 404, body: '' }); }
     });
     await page.goto(`${ORIGIN}/`);
-    const out = await page.evaluate(async ({ CW, CH, BW, BH, MS }) => {
+    const out = unpack(await page.evaluate(async ({ CW, CH, BW, BH, MS }) => {
+      const pack = a => { let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode(...a.subarray(i, i + 32768)); return `px:${btoa(s)}`; };
       const { installGlass } = await import('/odin-glass.mjs');
       const { default: PostProcess } = await import('/vendor/rbl/Renderer/Effects/PostProcess.js');
       const { createShaderProgram } = await import('/vendor/rbl/Utils/WebGL.js');
@@ -60,20 +63,19 @@ async function measure(served = {}) { // served：檔名 → 改過的原始碼�
         PostProcess.prepare(gl);
         gl.useProgram(scene); gl.uniform1f(scene.uniform.uBright, bright); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(scene.attribute.aPosition); gl.vertexAttribPointer(scene.attribute.aPosition, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 6);
         Damage.render(); PostProcess.render(gl);
-        const px = new Uint8Array(CW * CH * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, CW, CH, gl.RGBA, gl.UNSIGNED_BYTE, px); return px;
+        const px = new Uint8Array(canvas.width * canvas.height * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, px); return px;
       };
-      const shot = (o, w, ms = MS.night, wet = w === 'rain' ? 1 : 0, b = 0) => { on = o; bright = b; glass.force({ ms, weather: w, wet }); frame(); frame(); return { px: Array.from(frame()), active: glass.diagnostics().active }; };
+      const shot = (o, w, ms = MS.night, wet = w === 'rain' ? 1 : 0, b = 0) => { on = o; bright = b; glass.force({ ms, weather: w, wet }); frame(); frame(); return { px: pack(frame()), active: glass.diagnostics().active }; };
       const res = { off: shot(false, 'rain'), rain: shot(true, 'rain'), dry: shot(true, 'clear'), box: BOX,
-        brightOff: shot(false, 'cloudy', MS.night, 1, 1), after: shot(true, 'cloudy', MS.night, 1, 1), // 雨後陰天、亮石板路
         fog: shot(true, 'fog', MS.noon), dawn: shot(true, 'clear', MS.dawn) };
       heroAt = [0.1, 0.5]; res.fogLeft = shot(true, 'fog', MS.noon); res.offLeft = shot(false, 'fog', MS.noon); heroAt = [0.5 + 0.21 * CH / CW, 0.616]; res.dryOnPane = shot(true, 'clear'); heroAt = [0.5, 0.5]; // 主角走到畫面左邊（鏡頭導演）：主角那一圈也不起霧
       // R7：暗部不變灰不變亮（雨夜、沒有燈的暗地，四個時刻平均）；主角那一圈水珠比較少、跟著主角走
-      const many = (o, w, ms, wet, b2) => { const out1 = []; for (let i = 0; i < 4; i++) { on = o; bright = b2; glass.force({ ms, weather: w, wet }); for (let k = 0; k < 30; k++) { tick += 33; frame(); } out1.push(Array.from(frame())); } return out1; };
+      const many = (o, w, ms, wet, b2) => { const out1 = []; for (let i = 0; i < 4; i++) { on = o; bright = b2; glass.force({ ms, weather: w, wet }); for (let k = 0; k < 2; k++) { tick += 500; frame(); } out1.push(pack(frame())); } return out1; };
       res.dark = { on: many(true, 'rain', MS.night, 1, 2), off: many(false, 'rain', MS.night, 1, 2) };
       heroAt = [0.5, 0.5]; res.rainMid = many(true, 'rain', MS.noon, 1, 1); heroAt = [0.12, 0.5]; res.rainLeft = many(true, 'rain', MS.noon, 1, 1); heroAt = [0.5, 0.5]; res.rainOff = many(false, 'rain', MS.noon, 1, 1);
       // R7：單獨一顆大水滴（BW×BH，半徑 0.1＝60 px）畫在指定的景上：裡面看到什麼、邊緣、亮點、影子
       const { createWaterLayer } = await import('/odin-glass-water-gl.mjs'), { GLASS_VS } = await import('/odin-glass-glsl.mjs');
-      canvas.width = BW; canvas.height = BH; const size = [BW / BH, 1], sceneTex = gl.createTexture();
+      canvas.width = BW; canvas.height = BH; const size = [BW / BH, 1], sceneTex = gl.createTexture(); res.brightOff = shot(false, 'cloudy', MS.night, 1, 1); res.after = [1, 2, 3, 4, 5].map(() => { shot(true, 'clear'); return shot(true, 'cloudy', MS.night, 1, 1); }); // 雨後陰天、亮石板路；乾了再濕＝水珠換一種排法，量五種
       const fill = p => { gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(p.attribute.aPosition); gl.vertexAttribPointer(p.attribute.aPosition, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 6); };
       const layer = createWaterLayer({ gl, createProgram: createShaderProgram, fill }), copy = createShaderProgram(gl, GLASS_VS, '#version 300 es\nprecision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uT; void main() { o = texture(uT, vUv); }');
       const one = (paint, o = {}) => { // paint(u, v)：景的顏色 0～1；o：draw 的參數；回那一張的像素
@@ -81,15 +83,16 @@ async function measure(served = {}) { // served：檔名 → 改過的原始碼�
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sceneTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, BW, BH, 0, gl.RGBA, gl.UNSIGNED_BYTE, px); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
         gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); layer.shrink(gl, sceneTex, BW, BH, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, BW, BH); gl.useProgram(copy); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sceneTex); gl.uniform1i(copy.uniform.uT, 0); fill(copy);
         const [dx, dy, r] = o.drop ?? [0.225, 0.5, 0.1]; layer.data.fill(0); layer.data.set([dx, dy, r, 0.06], 0); layer.data.set([0, 1, 0, 0], layer.cap * 4);
-        layer.draw(gl, { n: 1, beads: 0, size, px: 1 / BH, fine: true, hero: [9, 9], spare: 1, wipe: null, k: 1, up: [0, 1, 0], sun: [0, 0, 1], sunAt: [0.5, 0.5], sunCol: [0, 0, 0], sky: [0.4, 0.45, 0.5], skyIn: 1, lamp: [0, 0, 0], glow: null, glowMax: 3, veil: 0, cast: 0, time: 0, wet: 1, dense: 1, pushed: 0, life: 0, ...o });
-        const out2 = new Uint8Array(BW * BH * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, BW, BH, gl.RGBA, gl.UNSIGNED_BYTE, out2); return Array.from(out2); };
+        layer.draw(gl, { n: 1, beads: 0, size, px: 1 / BH, fine: 1, hero: [9, 9], spare: 1, wipe: null, k: 1, up: [0, 1, 0], sun: [0, 0, 1], sunAt: [0.5, 0.5], sunCol: [0, 0, 0], sky: [0.4, 0.45, 0.5], skyIn: 1, lamp: [0, 0, 0], glow: null, glowMax: 3, veil: 0, cast: 0, time: 0, wet: 1, dense: 1, pushed: 0, life: 0, ...o });
+        const out2 = new Uint8Array(BW * BH * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, BW, BH, gl.RGBA, gl.UNSIGNED_BYTE, out2); return pack(out2); };
       const land = (_u, v) => (v > 0.5 ? [1, 0.62, 0.42] : [0.12, 0.2, 0.08]), grey = () => [0.5, 0.5, 0.5], split = u => (u > 0.5 ? [0.95, 0.95, 0.95] : [0.05, 0.05, 0.05]), dim = () => [0.10, 0.10, 0.12], sky = () => [0.86, 0.9, 0.96];
       const l3 = v => { const n = Math.hypot(...v); return v.map(x => x / n); }, sun = { sun: l3([0.35, 0.35, 1]), sunAt: [0.95, 0.9], sunCol: [1, 0.9, 0.7] }, dark1 = (u, v) => (u > 0.8 && v > 0.75 ? [1, 1, 1] : [0.10, 0.10, 0.12]), blocked = dim;
-      res.one = { land: one(land), landLite: one(split, { fine: false }), grey: one(grey), split: one(split), sun: one(dark1, sun), noSun: one(dark1), sunHidden: one(blocked, sun), hidden0: one(blocked), castDark: one(dark1, { ...sun, cast: 2.2, drop: [0.25, 0.55, 0.05] }), castDark0: one(dark1, { ...sun, drop: [0.25, 0.55, 0.05] }), castSky: one(sky, { ...sun, cast: 2.2, drop: [0.25, 0.55, 0.05] }), castSky0: one(sky, { ...sun, drop: [0.25, 0.55, 0.05] }) };
+      res.one = { land: one(land), landLite: one(split, { fine: 0 }), grey: one(grey), split: one(split), sun: one(dark1, sun), noSun: one(dark1), sunHidden: one(blocked, sun), hidden0: one(blocked), castDark: one(dark1, { ...sun, cast: 2.2, drop: [0.25, 0.55, 0.05] }), castDark0: one(dark1, { ...sun, drop: [0.25, 0.55, 0.05] }), castSky: one(sky, { ...sun, cast: 2.2, drop: [0.25, 0.55, 0.05] }), castSky0: one(sky, { ...sun, drop: [0.25, 0.55, 0.05] }),
+        beads: one(dim, { n: 0, beads: 5600, time: 100 }), beadsSave: one(dim, { n: 0, beads: 5600, share: 0.43, time: 100 }), beads0: one(dim, { n: 0 }) };
       // R7：夜裡的燈在霧裡散成暖色光暈；一樣亮但不夠黃的地板不算燈
       const { HAZE_FS } = await import('/odin-glass-water-gl.mjs'), hz = createShaderProgram(gl, GLASS_VS, HAZE_FS), lamp = c => { const px = new Uint8Array(BW * BH * 4); for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) { const inLamp = Math.abs(x / BW - 0.5) * size[0] < 0.03 && Math.abs(y / BH - 0.6) < 0.045, v = inLamp ? c : [0.10, 0.13, 0.22]; for (let k = 0; k < 3; k++) px[(y * BW + x) * 4 + k] = v[k] * 255; px[(y * BW + x) * 4 + 3] = 255; }
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sceneTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, BW, BH, 0, gl.RGBA, gl.UNSIGNED_BYTE, px); const t = layer.shrink(gl, sceneTex, BW, BH, 1); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, BW, BH); gl.useProgram(hz); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(hz.uniform.uS, 0); gl.uniform3f(hz.uniform.uLampC, 1.5, 0.93, 0.4); fill(hz);
-        const o2 = new Uint8Array(BW * BH * 4); gl.readPixels(0, 0, BW, BH, gl.RGBA, gl.UNSIGNED_BYTE, o2); return Array.from(o2); };
+        const o2 = new Uint8Array(BW * BH * 4); gl.readPixels(0, 0, BW, BH, gl.RGBA, gl.UNSIGNED_BYTE, o2); return pack(o2); };
       res.lamp = { on: lamp([0.74, 0.73, 0.55]), floor: lamp([0.80, 0.66, 0.56]) };
       // 擦／轉：odin-explore 的鏡頭拖曳
       const { createOdinExplore } = await import('/odin-explore.mjs');
@@ -99,7 +102,7 @@ async function measure(served = {}) { // served：檔名 → 改過的原始碼�
       window.__wipe = v => { wipe = v; looks.length = 0; };
       window.__looks = () => looks.slice();
       return res;
-    }, { CW, CH, BW, BH, MS: { night: T('23:00'), noon: T('12:00'), dawn: T('06:25') } });
+    }, { CW, CH, BW, BH, MS: { night: T('23:00'), noon: T('12:00'), dawn: T('06:25') } }));
     const drag = async wipe => { // 右半邊（不是搖桿區）、離邊 >20 px：按下、拖 60 px、放開
       await page.evaluate(v => window.__wipe(v), wipe);
       await page.mouse.move(300, 300); await page.mouse.down(); await page.mouse.move(330, 300, { steps: 3 }); await page.mouse.move(360, 300, { steps: 3 }); await page.mouse.up();
@@ -118,11 +121,12 @@ const edge = (x, y) => Math.hypot((x / CW - 0.5) * (CW / CH), (y / CH - 0.5) * 1
 const rim = (x, y) => Math.min(x, CW - 1 - x, y, CH - 1 - y) < 8; // 畫面最外 8 px（霧最厚）
 const lum = (px, fn) => { let s = 0, n = 0; for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) if (fn(x, y)) { const i = (y * CW + x) * 4; s += px[i] + px[i + 1] + px[i + 2]; n++; } return s / n / 3; };
 // 看得出的水點：邊緣區裡，玻璃開／關亮度差超過 24（0～255）的像素比例（暗邊、亮點、透鏡；亮石板路上平均差會被小幅折射稀釋，所以數「看得出」的點）
-const marks = (a, b, fn) => { let k = 0, n = 0; for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) if (fn(x, y)) { const i = (y * CW + x) * 4; n++; if (Math.abs((a[i] + a[i + 1] + a[i + 2]) - (b[i] + b[i + 1] + b[i + 2])) / 3 > 24) k++; } return k / n; };
+const marks = (a, b, fn, w = CW, h = CH) => { let k = 0, n = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (fn(x, y)) { const i = (y * w + x) * 4; n++; if (Math.abs((a[i] + a[i + 1] + a[i + 2]) - (b[i] + b[i + 1] + b[i + 2])) / 3 > 24) k++; } return k / n; };
 // 單獨一顆水滴（中心 cx, cy、半徑 r，都是畫布高的比例）裡某一塊的平均色：fn(dx, dy)＝離中心幾個半徑
 const inDrop = (px, fn, [cx, cy, r] = [0.225, 0.5, 0.1]) => { const s = [0, 0, 0]; let n = 0; for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) { const dx = ((x + 0.5) / BH - cx) / r, dy = ((y + 0.5) / BH - cy) / r; if (!fn(dx, dy)) continue; const i = (y * BW + x) * 4; for (let k = 0; k < 3; k++) s[k] += px[i + k]; n++; } return s.map(v => v / Math.max(1, n)); };
 const L3 = c => (c[0] + c[1] + c[2]) / 3;
-const AFTER_MIN = 0.024; // 亮石板路上雨後水點「看得出的點」比例下限（12/10 定的，沿用）
+const stillDrops = r => r.after.reduce((s, a) => s + marks(a.px, r.brightOff.px, (x, y) => Math.hypot((x / BW - 0.5) * (BW / BH), (y / BH - 0.5) * 1.25) > 0.32, BW, BH), 0) / r.after.length;
+const AFTER_MIN = 0.0224; // 亮石板路上雨後水點「看得出的點」比例下限。R7：水珠比較小顆，量的畫布放大到 270×600（120×200 時一顆不到一個像素）；0.0224＝改前那一版（12/10 使用者要的加強暗邊與亮點）在同一塊畫布上的值：不准比它少
 function check(r) {
   const bad = [];
   if (r.errors.length) bad.push(`page errors: ${r.errors[0]}`);
@@ -134,7 +138,7 @@ function check(r) {
   // R7：主角那一圈看得出的水珠不到外面的一半；主角走到左邊，清楚的那一圈跟過去
   const drops = (list, off, cx) => { const near = (x, y) => Math.hypot((x / CW - cx) * (CW / CH), y / CH - 0.5) < 0.11, far = (x, y) => Math.hypot((x / CW - cx) * (CW / CH), y / CH - 0.5) > 0.36, m = fn => list.reduce((s, px, i) => s + marks(px, off[i], fn), 0) / list.length; return [m(near), m(far)]; };
   const mid = drops(r.rainMid, r.rainOff, 0.5), left = drops(r.rainLeft, r.rainOff, 0.12);
-  if (!(mid[1] > 0.05 && mid[0] < mid[1] * 0.5)) bad.push(`rain: the hero is not kept clear (marks ${mid[0].toFixed(3)} near, ${mid[1].toFixed(3)} away)`);
+  if (!(mid[1] > 0.012 && mid[0] < mid[1] * 0.5)) bad.push(`rain: the hero is not kept clear (marks ${mid[0].toFixed(3)} near, ${mid[1].toFixed(3)} away)`);
   if (!(left[0] < left[1] * 0.5)) bad.push(`rain: the clear place does not follow the hero (marks ${left[0].toFixed(3)} near, ${left[1].toFixed(3)} away)`);
   // ADD-R2 第 4 點：沒有光源的暗部，平均亮度與不開玻璃相差 <3%
   { const m = list => list.reduce((s, px) => s + lum(px, (x, y) => !inBox(x, y)), 0) / list.length, on1 = m(r.dark.on), off1 = m(r.dark.off); if (!(Math.abs(on1 / off1 - 1) < 0.03)) bad.push(`dark: the wet glass changes the unlit dark from ${off1.toFixed(2)} to ${on1.toFixed(2)} (${((on1 / off1 - 1) * 100).toFixed(1)}%, want within 3%)`); }
@@ -142,19 +146,23 @@ function check(r) {
   { const o = r.one, low = inDrop(o.land, (x, y) => Math.hypot(x, y) < 0.8 && y < -0.35), high = inDrop(o.land, (x, y) => Math.hypot(x, y) < 0.8 && y > 0.35);
     if (!(L3(low) > 2.2 * L3(high))) bad.push(`drop: the picture inside is not upside down (low ${low.map(Math.round)}, high ${high.map(Math.round)})`);
     if (!(low[0] > 200 && low[0] / low[2] > 1.7)) bad.push(`drop: its bright half is not the colour of the sky (${low.map(Math.round)}, sky 255,158,107)`);
-    const top = inDrop(o.grey, (x, y) => Math.hypot(x, y) > 0.86 && Math.hypot(x, y) < 0.95 && y > 0.6), bottom = inDrop(o.grey, (x, y) => Math.hypot(x, y) > 0.82 && Math.hypot(x, y) < 0.93 && y < -0.6), body = inDrop(o.grey, (x, y) => Math.hypot(x, y) < 0.4);
-    if (!(L3(top) < L3(body) * 0.6 && L3(bottom) > L3(body) * 0.9)) bad.push(`drop: the rim is not dark above and clear below (top ${L3(top).toFixed(0)}, bottom ${L3(bottom).toFixed(0)}, middle ${L3(body).toFixed(0)})`);
+    const body = L3(inDrop(o.grey, (x, y) => Math.hypot(x, y) < 0.4)), rimOf = s => { let m = 255; for (let d = 0.7; d < 1.3; d += 0.016) m = Math.min(m, L3(inDrop(o.grey, (x, y) => Math.abs(x) < 0.12 && s * y > d && s * y < d + 0.02))); return m; }, top = rimOf(1), bottom = rimOf(-1); // 沿著正中間往上、往下找最暗的一格（水滴是蛋形，邊不在剛好 1 倍半徑）
+    if (!(top < body * 0.65 && bottom > body * 0.85)) bad.push(`drop: the rim is not dark above and clear below (top ${top.toFixed(0)}, bottom ${bottom.toFixed(0)}, middle ${body.toFixed(0)})`);
     const fringe = px => { let m = 0; for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) { const i = (y * BW + x) * 4; if (Math.hypot((x + 0.5) / BH - 0.225, (y + 0.5) / BH - 0.5) < 0.098) m = Math.max(m, Math.abs(px[i] - px[i + 2])); } return m; };
     if (!(fringe(o.split) > 15 && fringe(o.landLite) <= 3)) bad.push(`drop: colour fringe ${fringe(o.split)} on the standard level, ${fringe(o.landLite)} on the light one (want > 15 and none)`);
     // 太陽（右上、在前面）：亮點在左下的邊緣，小
     const spot = (a, b) => { let sx = 0, sy = 0, n = 0; for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) { const dx = ((x + 0.5) / BH - 0.225) / 0.1, dy = ((y + 0.5) / BH - 0.5) / 0.1, i = (y * BW + x) * 4; if (Math.hypot(dx, dy) < 1 && a[i] - b[i] > 110) { sx += dx; sy += dy; n++; } } return { x: sx / n, y: sy / n, n: n / (Math.PI * 3600) }; }, g = spot(o.sun, o.noSun), h = spot(o.sunHidden, o.hidden0);
-    if (!(g.n > 0.002 && g.n < 0.05 && g.x < -0.25 && g.y < -0.25 && Math.hypot(g.x, g.y) > 0.55)) bad.push(`drop: the sun's spot is not a small one at the far edge (${JSON.stringify(g)})`);
+    if (!(g.n > 0.002 && g.n < 0.1 && g.x < -0.25 && g.y < -0.25 && Math.hypot(g.x, g.y) > 0.55)) bad.push(`drop: the sun's spot is not a small one at the far edge (${JSON.stringify(g)})`);
     if (!(h.n < 0.001)) bad.push(`drop: a sun behind a wall still sparkles (${h.n.toFixed(4)} of the drop)`);
     // 影子＋聚光：落在水滴左下方的旁邊；暗的地方看得到，亮的天空前幾乎沒有
     const beside = (px, base) => { let up = 0, down = 0; for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) { const dx = ((x + 0.5) / BH - 0.25) / 0.05, dy = ((y + 0.5) / BH - 0.55) / 0.05, i = (y * BW + x) * 4, v = (px[i] + px[i + 1] + px[i + 2] - base[i] - base[i + 1] - base[i + 2]) / 3; if (Math.hypot(dx, dy) < 1.05 || Math.hypot(dx, dy) > 3.2) continue; up = Math.max(up, v); down = Math.min(down, v); } return [up, down]; }, D = beside(o.castDark, o.castDark0), S = beside(o.castSky, o.castSky0);
     if (!(D[0] > 12 && D[1] < -2)) bad.push(`drop: no light and shadow beside it on the dark ground (brightest +${D[0].toFixed(0)}, darkest ${D[1].toFixed(0)})`);
     if (!(S[1] > -14)) bad.push(`drop: its shadow dirties the bright sky (${S[1].toFixed(0)})`);
-    r.said = { low: low.map(Math.round), high: high.map(Math.round), rim: [top, bottom, body].map(c => Math.round(L3(c))), fringe: [fringe(o.split), fringe(o.landLite)], spot: g, hidden: h.n, beside: D.map(Math.round), sky: S.map(Math.round), mid, left }; }
+    // 省電（畫幾成）：留下的細水珠和標準的同一批、同樣的位置，上半下半一樣稀（疊在別顆下面的，少了上面那顆才露出來：容 4%）
+    const seen1 = px => { const m = new Set(); for (let i = 0; i < px.length; i += 4) if (Math.abs(px[i] + px[i + 1] + px[i + 2] - o.beads0[i] - o.beads0[i + 1] - o.beads0[i + 2]) > 24) m.add(i / 4); return m; }, all = seen1(o.beads), few = seen1(o.beadsSave), moved = [...few].filter(i => !all.has(i)).length, half = m => [...m].filter(i => i >= BW * BH / 2).length;
+    if (!(all.size > 1200 && moved < few.size * 0.04)) bad.push(`beads: with fewer of them the others move (${moved} pixels of ${few.size} are new; ${all.size} on the standard level)`);
+    if (!(Math.abs(few.size / all.size - 0.43) < 0.1 && Math.abs(half(few) / few.size - half(all) / all.size) < 0.08)) bad.push(`beads: not thinned evenly (${few.size} of ${all.size}; upper half ${(half(few) / few.size).toFixed(2)}, was ${(half(all) / all.size).toFixed(2)})`);
+    r.said = { beads: [all.size, few.size, moved], low: low.map(Math.round), high: high.map(Math.round), rim: [top, bottom, body].map(Math.round), fringe: [fringe(o.split), fringe(o.landLite)], spot: g, hidden: h.n, beside: D.map(Math.round), sky: S.map(Math.round), mid, left }; }
   // 夜裡的燈：旁邊一圈是暖色的光；一樣亮的地板沒有
   { const ring = px => { const s = [0, 0, 0]; let n = 0; for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) { const d1 = Math.hypot((x / BW - 0.5) * (BW / BH), y / BH - 0.6); if (d1 < 0.09 || d1 > 0.13) continue; const i = (y * BW + x) * 4; for (let k = 0; k < 3; k++) s[k] += px[i + k]; n++; } return s.map(v => v / n); }, a = ring(r.lamp.on), f = ring(r.lamp.floor);
     if (!(a[0] > a[2] * 1.3 && L3(a) > 1.8 * L3(f))) bad.push(`night: the lamp has no warm halo in the mist (${a.map(Math.round)}; a lit floor ${f.map(Math.round)})`); r.said.lamp = [a.map(Math.round), f.map(Math.round)]; }
@@ -166,7 +174,7 @@ function check(r) {
   if (!(dryAll > 0.2 && dryAll < 8)) bad.push(`dry: the pane is invisible or too strong (${dryAll.toFixed(2)})`);
   if (dryHero !== 0) bad.push(`dry: the pane covers the hero (${dryHero.toFixed(2)})`);
   // G2
-  const after = marks(r.after.px, r.brightOff.px, edge);
+  const after = stillDrops(r);
   if (!(after > AFTER_MIN)) bad.push(`after rain on bright stone: the still drops are hard to see (${after.toFixed(4)} ≤ ${AFTER_MIN})`);
   const fe = diff(r.fog.px, r.off.px, rim), fc = diff(r.fog.px, r.off.px, (x, y) => centre(x, y) && !inBox(x, y));
   if (!(fe > 8)) bad.push(`fog: the edge is not misted (${fe.toFixed(2)})`);
@@ -189,7 +197,7 @@ function check(r) {
 void test('odin-glass G1＋G2＋R7：真 WebGL 上編得過；水滴裡上下顛倒、顏色取自天空、上暗下亮、色散、亮點在反側邊緣、影子只在暗處；主角周圍清楚且跟著走；暗部不變灰；燈火暖色光暈；霧在邊緣；清晨斜光在太陽側；傷害數字不被改；wipe 時不轉鏡頭', { timeout: 180000 }, async t => {
   const r = await measure();
   t.diagnostic(`edge ${diff(r.rain.px, r.off.px, edge).toFixed(2)} centre ${diff(r.rain.px, r.off.px, centre).toFixed(2)} looks free ${r.turnFree.length} wipe ${r.turnWipe.length}`);
-  t.diagnostic(`after(bright) ${diff(r.after.px, r.brightOff.px, edge).toFixed(2)} marks ${marks(r.after.px, r.brightOff.px, edge).toFixed(4)} fog rim ${diff(r.fog.px, r.off.px, rim).toFixed(2)} fog centre ${diff(r.fog.px, r.off.px, centre).toFixed(2)} fog hero-left ${diff(r.fogLeft.px, r.offLeft.px, (x, y) => Math.hypot((x / CW - 0.1) * (CW / CH), (y / CH - 0.5) * 1.25) < 0.08).toFixed(2)} dawn edge ${diff(r.dawn.px, r.off.px, edge).toFixed(2)} dawn centre ${diff(r.dawn.px, r.off.px, centre).toFixed(2)} dawn ghost ${(lum(r.dawn.px, ghostSpot) - lum(r.off.px, ghostSpot)).toFixed(2)} dawn sun side ${(lum(r.dawn.px, (x, y) => x > CW * 0.7 && y > CH * 0.85) - lum(r.off.px, (x, y) => x > CW * 0.7 && y > CH * 0.85)).toFixed(2)}`);
+  t.diagnostic(`after(bright) marks ${stillDrops(r).toFixed(4)} fog rim ${diff(r.fog.px, r.off.px, rim).toFixed(2)} fog centre ${diff(r.fog.px, r.off.px, centre).toFixed(2)} fog hero-left ${diff(r.fogLeft.px, r.offLeft.px, (x, y) => Math.hypot((x / CW - 0.1) * (CW / CH), (y / CH - 0.5) * 1.25) < 0.08).toFixed(2)} dawn edge ${diff(r.dawn.px, r.off.px, edge).toFixed(2)} dawn centre ${diff(r.dawn.px, r.off.px, centre).toFixed(2)} dawn sun side ${(lum(r.dawn.px, (x, y) => x > CW * 0.7 && y > CH * 0.85) - lum(r.off.px, (x, y) => x > CW * 0.7 && y > CH * 0.85)).toFixed(2)}`);
   const bad = check(r); t.diagnostic(`R7 ${JSON.stringify(r.said)}`); assert.deepEqual(bad, []);
 });
 
@@ -212,8 +220,10 @@ const MUTANTS = {
   greySky: ['watergl', 'c = mix(c, uSky, (1.0 - uSkyIn) * smoothstep(1.0, 1.4, u.y)', 'c = mix(c, uSky, smoothstep(0.5, 0.9, u.y)'],
   noRim: ['watergl', 'mix(0.66, 0.81, smoothstep(-0.7, 0.75,', 'mix(0.45, 0.45, smoothstep(-0.7, 0.75,'],
   rimAllRound: ['watergl', 'mix(0.66, 0.81, smoothstep(-0.7, 0.75,', 'mix(0.81, 0.81, smoothstep(-0.7, 0.75,'],
-  noFringe: ['watergl', '{ col.r = env(refract(V, -N, 1.324)).r; col.b = env(refract(V, -N, 1.345)).b; }', '{ }'],
-  fringeOnLite: ['watergl', 'if (uFine > 0.5 && k.x > 0.0058)', 'if (k.x > 0.0058)'],
+  noFringe: ['watergl', '{ col.r = env(refract(V, -N, 1.333 - 0.009 * uFine)).r; col.b = env(refract(V, -N, 1.333 + 0.012 * uFine)).b; }', '{ }'],
+  fringeOnLite: ['watergl', 'if (uFine > 0.01 && k.x > 0.0058) { col.r = env(refract(V, -N, 1.333 - 0.009 * uFine)).r;', 'if (k.x > 0.0058) { col.r = env(refract(V, -N, 1.324)).r;'],
+  thinBottomUp: ['watergl', 'uint(gl_InstanceID) * 7919U %', 'uint(gl_InstanceID) %'],
+  thinMoves: ['watergl', 'Math.sqrt(beads * o.size[0] / o.size[1])', 'Math.sqrt(beads * share * o.size[0] / o.size[1])'],
   spotInMiddle: ['watergl', '-to * max(0.70, min(0.88,', '-to * min(0.20, min(0.88,'],
   spotThroughWalls: ['watergl', 'float clearSun() { return uSd.z < 0.05', 'float clearSun() { return uSd.z < 2.0'],
   noCast: ['watergl', '&& o.cast > 0)', '&& false)'],

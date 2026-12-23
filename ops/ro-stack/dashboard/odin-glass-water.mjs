@@ -57,10 +57,14 @@ export function createWater({ seed = 7, cap = WATER.cap } = {}) {
     }
     for (let i = n - 1; i >= 0; i--) if (gone[i]) drop(i);
   }
-  function tick(dt, rain, size, slant) {
-    const [sx, sy] = size; now += dt; owed += rain * WATER.rate * dt * sx * sy / WATER.area;
+  function spare() { // 挑一顆小的、停著的讓它乾掉（縮小、消失）
+    let least = -1; for (let k = 0; k < 8; k++) { const i = Math.floor(rnd() * n); if (r[i] > 0 && v[i] < 0.004 && (least < 0 || r[i] < r[least])) least = i; }
+    if (least >= 0) r[least] = calm[least] = told[least] = 0;
+  }
+  function tick(dt, rain, size, slant, share) {
+    const [sx, sy] = size, most = cap * share - 24; now += dt; owed += rain * share * WATER.rate * dt * sx * sy / WATER.area; if (n > most + 24) spare(); // 水要少一點（玻璃調淡）：一顆顆乾到那個數
     for (; owed >= 1; owed--) {
-      if (n > cap - 24) { let least = -1; for (let k = 0; k < 8; k++) { const i = Math.floor(rnd() * n); if (r[i] > 0 && v[i] < 0.004 && (least < 0 || r[i] < r[least])) least = i; } if (least >= 0) r[least] = calm[least] = told[least] = 0; } // 滿了：挑一顆小的讓它乾掉，位子給新雨滴（不然滿了以後整片雨就凍住）
+      if (n > most) spare(); // 滿了：位子讓給新雨滴（不然滿了以後整片雨就凍住）
       let px = sky() * sx, py = sky() * sy * 1.02; if (patch(px, py) < sky() * 0.8) { px = sky() * sx; py = sky() * sy * 1.02; }
       add(px, py, WATER.born[0] + WATER.born[1] * sky() ** 3, 0.3, sky(), sky);
     }
@@ -93,9 +97,9 @@ export function createWater({ seed = 7, cap = WATER.cap } = {}) {
       }
       meet(size);
     },
-    // 走 dt 秒：rain 雨量（0＝只剩掛著的）、slant 斜流（畫面每往下 1 往右多少）。停很久（讓開、切走）最多補 2 秒，其餘直接當長滿
-    step(dt, size, { rain = 0, slant = 0 } = {}) {
-      mapFor(size); const all = Math.min(2, Math.max(0, dt)); for (let left = all; left > 1e-6; left -= 1 / 30) tick(Math.min(1 / 30, left), rain, size, slant);
+    // 走 dt 秒：rain 雨量（0＝只剩掛著的）、slant 斜流（畫面每往下 1 往右多少）、share 水有幾成（玻璃調淡＝少一點水）。停很久（讓開、切走）最多補 2 秒，其餘直接當長滿
+    step(dt, size, { rain = 0, slant = 0, share = 1 } = {}) {
+      mapFor(size); const all = Math.min(2, Math.max(0, dt)); for (let left = all; left > 1e-6; left -= 1 / 30) tick(Math.min(1 / 30, left), rain, size, slant, share);
       if (!live) return; due += 255 * dt / (WATER.trailS[0] + (WATER.trailS[1] - WATER.trailS[0]) * clamp01(rain));
       for (let by = Math.floor(due); by >= 2; by = Math.floor(due)) { by = Math.min(by, 120); due -= by; live = false; dirty = true; fade(new Uint32Array(trail.at.buffer), by); }
     },

@@ -374,7 +374,7 @@ export function edgeSide(a, b, side, lo = 15, hi = 45) {
     for (let x = 80; x < W - 80; x++) { const i = (y * W + x) * 4; s += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); n++; } }
   return s / n / 3;
 }
-const RIDGE_TERM = ', Math.max(params.rain, params.wet)); over?.rub(', NO_RIDGE = ', 0); over?.rub(';
+const RIDGE_TERM = 'sizeOf(asp), Math.max(params.rain, params.wet));', NO_RIDGE = 'sizeOf(asp), 0);';
 const SAND_TERM = 'uSand * (1.0 - 0.8 * fogGone)';
 export async function measure(served = {}) {
   const r = await withPage(served, async (page, touch) => {
@@ -566,7 +566,7 @@ const BROWSER_MUTANTS = {
   filmOff: ['odin-glass-glsl.mjs', ' + vec3(0.85, 0.92, 1.0) * (0.006 + 0.014 * dirt.g) * uSoak * smoothstep(0.1, 0.8, wv) * uK;', ';'],
   hazeHardEdge: ['odin-glass-glsl.mjs', 'float fogGone = smoothstep(0.02, 0.3, wv - 0.05 * dirt.g)', 'float fogGone = step(0.5, wv)'], // 意圖不變：濕玻璃水氣的邊硬切
   hazeNeverBack: ['odin-glass.mjs', 'const bite = 1 - smooth(1200, 3800, t - inkAt),', 'const bite = 1,'],
-  noRidge: ['odin-glass.mjs', 'sizeOf(asp), Math.max(params.rain, params.wet)); over?.rub(', 'sizeOf(asp), 0); over?.rub('], // 意圖不變：推開的水不畫
+  noRidge: ['odin-glass.mjs', RIDGE_TERM, NO_RIDGE], // 意圖不變：推開的水不畫
   hazeOff: ['odin-glass.mjs', 'g.uniform1f(c.uFilm, GLASS.film * Math.max(p.rain, p.wet));', 'g.uniform1f(c.uFilm, 0);'],
   rainFogLikeFog: ['odin-glass.mjs', 'soaked > 0.2 && p.mist < 0.02 ? bite : 1', '1'], // 意圖不變：雨天的水氣照霧天 8～12 秒
   sandAllWiped: ['odin-glass-glsl.mjs', 'uSand * (1.0 - 0.8 * fogGone)', 'uSand * (1.0 - fogGone)'],

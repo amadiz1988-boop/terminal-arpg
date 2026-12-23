@@ -14,10 +14,15 @@
 // - R5／R7（中控轉使用者 12/22、12/23）：太陽、月亮用真的方向經過目前鏡頭投影到畫面；在背後不畫假太陽，只剩靠它那一側的斜光（GLASS.behind）；綠紫鬼影圓整段拿掉；
 //   水珠是一顆顆真的（odin-glass-water*.mjs），不再有 Heartfelt 的格子水滴場；霧天沒下雨也會凝結出細水珠。
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
-import { DEFAULT_STRENGTH, GLASS, LEVEL, STRENGTH, cameraAxes, claims, glassParams, glassWet, installGlass, lightOnGlass, cameraFrame, onScreen } from '../ops/ro-stack/dashboard/odin-glass.mjs';
+import { DEFAULT_STRENGTH, GLASS, LEVEL, STRENGTH, cameraAxes, claims, glassParams, glassSettings, glassWet, installGlass, lightOnGlass, cameraFrame, onScreen } from '../ops/ro-stack/dashboard/odin-glass.mjs';
 import { GAME_DAY, GAME_EPOCH, WEATHER, WEATHER_WEIGHTS, boundary, environment, sunVector, weatherOfSegment } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { COMP_FS, DIRT_FS } from '../ops/ro-stack/dashboard/odin-glass-glsl.mjs';
+import { BEAD_VS } from '../ops/ro-stack/dashboard/odin-glass-water-gl.mjs';
 
 const rainy = k => WEATHER[k].rain > 0, HOLD = k => k === 'cloudy' || k === 'fog';
 // 找一段天氣序列：從第 k0 段往後，map 上第一個「pattern(k) 為真」的 k（測試只用第二段真的天氣表，不造假天氣）
@@ -106,8 +111,7 @@ void test('claims (使用者 ①): 擦痕上線（G3）；起點在水上才搶�
   assert.equal(claims(null, { wipe: true }), false);
 });
 
-void test('shader 字串：RainEffect 署名在檔頭；霧、髒污都是先烘好的（全解析度不逐點算雜訊）；沒有鬼影圓', async () => {
-  const { readFileSync } = await import('node:fs');
+void test('shader 字串：RainEffect 署名在檔頭；霧、髒污都是先烘好的（全解析度不逐點算雜訊）；沒有鬼影圓', () => {
   const read = f => readFileSync(new URL(`../ops/ro-stack/dashboard/${f}`, import.meta.url), 'utf8'), src = read('odin-glass-glsl.mjs');
   assert.match(src, /RainEffect.*Lucas Bebber.*Codrops/);
   for (const u of ['uK', 'uFog', 'uFilm', 'uMist', 'uHaze', 'uTrail', 'uGlow', 'uFlare', 'uDirtK', 'uSheen', 'uDirt']) assert.ok(COMP_FS.includes(u), u);
@@ -428,7 +432,7 @@ void test('斜流（使用者 12/10 想改點 4）：雨中水滴跟風向斜、
 function recordingSetup(o = {}, extra = {}) {
   const u = {}, s = setup(o, extra), gl = s.gl;
   const wrapped = new Proxy(gl, { get: (target, key) => (typeof key === 'string' && key.startsWith('uniform') ? (loc, ...v) => { u[loc] = v; } : target[key]) });
-  return { ...s, u, frame: (dt = 16) => { s.advance(dt); s.L.PostProcess.prepare(); s.L.Damage.render(); s.L.PostProcess.render(wrapped); } };
+  return { ...s, u, frame: (dt = 16, late = () => {}) => { s.advance(dt); s.L.PostProcess.prepare(); late(); s.L.Damage.render(); s.L.PostProcess.render(wrapped); } }; // late：Legacy 的 Camera.update 在 prepare 之後（MapRenderer.js:312、:326）
 }
 void test('install G2：每幀把光暈、霧、斜流送進著色器；斜度慢慢跟上（1.5 秒時間常數），不會整片跳', () => {
   const e = environment('prontera', T('21:00'), 'storm'), d = e.weather.windDir, yaw = Math.atan2(d[0], d[1]) * 180 / Math.PI;
@@ -444,7 +448,7 @@ void test('install G2：每幀把光暈、霧、斜流送進著色器；斜度�
   cam = camYaw(yaw + 90); s.frame(16);
   assert.ok(s.g.params().slant < 0, 'the camera turned: the target follows the same frame (not once a second)');
 });
-void test('install G2：清晨晴天乾玻璃＝只有光暈／霧（不畫水珠）；正午晴天連縮圖都不做；輕量級的細水珠比較少、不做色散', () => {
+void test('install G2：清晨晴天乾玻璃＝只有光暈／霧（不畫水珠）；正午晴天連縮圖都不做', () => {
   const s = recordingSetup({ clock: () => T('06:25') }); s.g.force({ ms: T('06:25'), weather: 'clear', wet: 0 });
   s.frame(); s.frame(); const before = s.log.draws, wet = s.log.instanced; s.frame(40);
   assert.equal(s.g.diagnostics().active, true); assert.equal(s.g.diagnostics().water, null);
@@ -453,8 +457,27 @@ void test('install G2：清晨晴天乾玻璃＝只有光暈／霧（不畫水�
   const n = recordingSetup({ clock: () => T('12:00') }); n.g.force({ ms: T('12:00'), weather: 'clear', wet: 0 });
   n.frame(); n.frame(40); const b2 = n.log.draws; n.frame(40);
   assert.equal(n.log.draws - b2, 2, 'noon clear: light map + composite only');
-  const beads = lv => { const counts = [], r = recordingSetup({ clock: () => T('21:00') }, { drawArraysInstanced: (_m, _f, _v, k) => counts.push(k) }); r.g.force({ ms: T('21:00'), weather: 'rain' }); r.g.forceLevel(lv); r.frame(); counts.length = 0; r.frame(); return { n: Math.max(...counts), fine: r.u.uFine[0] }; };
-  const full = beads(LEVEL.FULL), lite = beads(LEVEL.LITE); assert.equal(full.n, GLASS.beads.std); assert.equal(lite.n, GLASS.beads.save); assert.deepEqual([full.fine, lite.fine], [1, 0]);
+});
+// 工作單 R7「要有省電與標準兩級；做不到就減水珠數，不減每顆的質感」；淡（使用者 12/09 ⑤ 關／淡／標準）＝水少一點，不是把水滴變半透明
+void test('install R7：省電＝細水珠少一半多、不做色散，大水滴一樣多；淡＝水滴與細水珠都少一點、每顆照樣不透明；自動降的輕量級同省電；畫質平衡器把整片收到 0 時最後才淡掉', () => {
+  const set = (gfx, glass) => glassSettings(() => gfx, () => glass), run = (o = {}, lv = LEVEL.FULL, sec = 20) => { const counts = [], r = recordingSetup({ clock: () => T('21:00'), ...o }, { drawArraysInstanced: (_m, _f, _v, k) => counts.push(k) }); r.g.force({ ms: T('21:00'), weather: 'rain' }); r.g.forceLevel(lv); for (let i = 0; i < sec * 30; i++) r.frame(33); counts.length = 0; r.frame(); return { beads: Math.max(...counts), drops: r.g.diagnostics().water.n, fine: r.u.uFine[0], k: r.u.uK[0] }; };
+  assert.deepEqual([set('save', 'std').fine(), set('std', 'std').fine(), set(true, 'std').fine()], [0, 1, 1]); assert.equal(set('off', 'std').enabled(), false);
+  const std = run(set('std', 'std')), save = run(set('save', 'std')), light = run(set('std', 'light')), lite = run({}, LEVEL.LITE), last = run({ strength: () => 0.1 });
+  assert.ok(Math.abs(std.beads - GLASS.beads) < 80 && std.fine === 1 && std.k === 1, `standard: ${JSON.stringify(std)}`); assert.ok(Math.abs(save.beads / std.beads - GLASS.save) < 0.01 && save.fine === 0 && Math.abs(save.drops - std.drops) < 25 && save.k === 1, `save: ${JSON.stringify(save)}`);
+  assert.deepEqual([lite.beads, lite.fine], [save.beads, 0], 'the automatic step down is the same'); assert.ok(light.beads < std.beads * 0.75 && light.drops < std.drops * 0.78 && light.drops > std.drops * 0.5 && light.k === 1, `light: ${JSON.stringify(light)}`); assert.ok(last.k < 0.35, `almost off: fading (${last.k})`);
+});
+void test('R7 細水珠放哪一格是打散的：每格剛好一顆（各種畫面比例都一樣），所以少畫幾顆＝到處都稀一點、留下的不換位置', () => {
+  const step = Number(/gl_InstanceID\) \* (\d+)U % \(col \* uint\(uGrid\.y\)\)/.exec(BEAD_VS)?.[1]); assert.ok(step > 1, 'the cell comes from the instance number');
+  for (const asp of [0.42, 0.461, 0.5625, 0.75, 1, 1.34, 1.78, 2.17]) { const size = asp > 1 ? [1, 1 / asp] : [asp, 1], cols = Math.round(Math.sqrt(GLASS.beads * size[0] / size[1])), rows = Math.ceil(GLASS.beads / cols), n = cols * rows, seen = new Set(), top = [0, 0];
+    for (let i = 0; i < n; i++) { const at = i * step % n; seen.add(at); if (i < n * GLASS.save) top[Math.floor(at / cols) >= rows / 2 ? 1 : 0]++; } assert.equal(seen.size, n, `aspect ${asp}: ${n - seen.size} cells empty`); assert.ok(i32(n * step), 'fits 32 bits'); assert.ok(Math.abs(top[0] / top[1] - 1) < 0.1, `aspect ${asp}: thinned unevenly (${top})`); }
+});
+const i32 = v => v < 2 ** 32;
+// 12/23 錄影抓到：太陽的光暈一直往上飄、飄出畫面。後製在 Camera.update 之前就問要不要畫（MapRenderer.js:312 < :326），那時鏡頭是上一幀的、投影可能是別的導演留下的
+void test('install R7：太陽的光暈用這一幀真的鏡頭（畫的當下才取），不是 prepare 那一刻的', () => {
+  const az = environment('prontera', T('17:20')).sun.az, elev = environment('prontera', T('17:20')).sun.elev, wide = [...PROJ], tele = [...PROJ]; tele[0] *= 3; tele[5] *= 3; let proj = tele, cam = camLevel(az - 20);
+  const s = recordingSetup({ clock: () => T('17:20'), camera: () => cam, projection: () => proj }); s.g.force({ ms: T('17:20'), weather: 'clear', wet: 1 });
+  for (let i = 0; i < 4; i++) { proj = tele; cam = camLevel(az - 20); s.frame(16, () => { proj = wide; cam = camLevel(az - 3); }); }
+  const want = lightOnGlass(cameraFrame(camLevel(az - 3)), sunVector(elev, az), wide).at; assert.ok(s.u.uL && Math.hypot(s.u.uL[0] - want[0], s.u.uL[1] - want[1]) < 0.01, `the halo is at ${s.u.uL}, the sun at ${want}`);
 });
 void test('install R7：雨停、轉晴、乾了＝水珠的貼圖全部還回去；回到下雨重新長；讓開時不畫、回來還是同一批水珠', () => {
   let w = 'rain'; const s = setup(); s.g.force({ weather: 'rain' }); for (let i = 0; i < 60; i++) s.frame(33);
@@ -462,4 +485,20 @@ void test('install R7：雨停、轉晴、乾了＝水珠的貼圖全部還回�
   s.g.force({ weather: 'clear', wet: 0 }); s.frame(1100); s.frame(); assert.equal(s.g.diagnostics().water, null); assert.ok(s.log.textures.size <= 2, `dry: ${s.log.textures.size} textures (the dirt and the light map)`);
   let away = false; const c = setup({ covered: () => away }); c.g.force({ weather: 'rain' }); for (let i = 0; i < 60; i++) c.frame(33); const n = c.g.diagnostics().water.n; away = true; for (let i = 0; i < 60; i++) c.frame(33);
   assert.equal(c.log.textures.size, 1, 'stood aside: only the dirt texture'); away = false; c.frame(33); assert.ok(Math.abs(c.g.diagnostics().water.n - n) < 60, `the same drops are back (${n} → ${c.g.diagnostics().water.n})`);
+});
+
+// R7 這幾條規則的變異：在暫存副本上改一行、只跑名字裡有 R7 的測試，一定要有一條變紅
+const MUTANTS = {
+  cameraBefore: ['odin-glass.mjs', 'drawn = frames; params = look();', 'drawn = frames;'], saveIgnored: ['odin-glass.mjs', "gfxMode(gfx()) === 'save' ? 0 : 1", '1'], liteFull: ['odin-glass.mjs', 'lv === LEVEL.FULL ? fine() : 0', 'fine()'],
+  lightSame: ['odin-glass.mjs', 'share = 0.35 + 0.65 * p.k;', 'share = 1;'], lightFill: ['odin-glass.mjs', '{ rain: p.fall, slant, share }', '{ rain: p.fall, slant }'], popsOff: ['odin-glass.mjs', '* Math.min(1, 3 * p.k),', ','],
+  notShuffled: ['odin-glass-water-gl.mjs', 'uint(gl_InstanceID) * 7919U %', 'uint(gl_InstanceID) %'], cellsShared: ['odin-glass-water-gl.mjs', 'uint(gl_InstanceID) * 7919U %', 'uint(gl_InstanceID) * 3300U %'],
+};
+void test('變異：每一個都讓某一條變紅', { timeout: 300000, skip: process.env.GLASS_MUTANT === '1' }, () => {
+  const root = join(import.meta.dirname, '..'), D = 'ops/ro-stack/dashboard', tmp = mkdtempSync(join(tmpdir(), 'glass-mut-')), own = 'scripts/test-g211-odin-glass.mjs';
+  try {
+    mkdirSync(join(tmp, D), { recursive: true }); mkdirSync(join(tmp, 'scripts')); for (const f of readdirSync(join(root, D))) if (/^odin-(glass|gfx|dof).*\.mjs$/.test(f)) cpSync(join(root, D, f), join(tmp, D, f)); cpSync(join(root, own), join(tmp, own));
+    const run = () => spawnSync(process.execPath, ['--test', '--test-name-pattern=R7', join(tmp, own)], { encoding: 'utf8', env: { ...process.env, GLASS_MUTANT: '1', NODE_TEST_CONTEXT: undefined } }), clean = run(); assert.equal(clean.status, 0, `the copy itself passes: ${clean.stdout.slice(-600)}`); assert.match(clean.stdout, /pass [5-9]/, 'and the R7 tests did run');
+    const survived = []; for (const [name, [file, from, to]] of Object.entries(MUTANTS)) { const p = join(tmp, D, file), src = readFileSync(p, 'utf8'); assert.equal(src.split(from).length - 1, 1, `${name}: its text is in the file once`); writeFileSync(p, src.replace(from, () => to)); if (run().status === 0) survived.push(name); writeFileSync(p, src); }
+    assert.deepEqual(survived, [], 'survived');
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
 });

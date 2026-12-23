@@ -15,8 +15,9 @@ const TALL = [0.461, 1], WIDE = [1, 0.463]; // 手機直式、橫式（長邊＝
 const run = (w, sec, size, o) => { for (let i = 0; i < sec * 60; i++) w.step(1 / 60, size, o); };
 const volume = L => L.reduce((s, d) => s + d.r ** 3, 0);
 
-export function checks({ createWater, WATER }) {
-  const bad = [], ok = (c, m) => { if (!c) bad.push(m); };
+// first：有一條紅就停（變異只要知道抓不抓得到）
+export function checks(mod, first = false) { const bad = []; try { walk(mod, (c, m) => { if (!c) { bad.push(m); if (first) throw bad; } }); } catch (e) { if (e !== bad) throw e; } return bad; }
+function walk({ createWater, WATER }, ok) {
   // 併大：兩顆碰在一起變一顆，體積相加、位置在兩顆中間偏大的那顆；分開的不併
   { const w = createWater(); w.step(0, TALL); w.add(0.2, 0.5, 0.006); w.add(0.208, 0.5, 0.004); w.add(0.35, 0.5, 0.004); const v = volume(w.list()); w.step(1 / 60, TALL); const L = w.list().sort((a, b) => a.x - b.x);
     ok(L.length === 2, `merge: two touching drops did not become one (${L.length} left of 3)`); ok(Math.abs(volume(L) / v - 1) < 1e-4, `merge: the water is not kept (${(volume(L) / v).toFixed(3)})`); ok(L[0].x > 0.2 && L[0].x < 0.2045, `merge: the joined drop is not between them, nearer the big one (${L[0].x})`); }
@@ -29,13 +30,6 @@ export function checks({ createWater, WATER }) {
     ok(w.list().length > 2, 'the sliding drop left no small ones behind'); ok(w.trail.at.some(v => v > 200), 'the sliding drop left no clean path'); }
   // 斜流：風往畫面右吹＝滑到右邊
   { const at = slant => { const w = createWater(); w.step(0, TALL); w.add(0.2, 0.9, 0.0165); run(w, 1, TALL, { slant }); return Math.max(...w.list().map(d => (d.y < 0.88 ? d.x : 0))); }; ok(at(0.4) > at(0) + 0.02, `slant: the drops do not lean with the wind (${at(0)} ${at(0.4)})`); }
-  // 下多久都不會凍住：直式、橫式、毛毛雨、暴雨，各下 4 分鐘；最後一分鐘裡每 10 秒都有在滑的、都有新的，蓋住的面積穩定（不會長滿、不會空）
-  for (const [name, size, rain] of [['直式中雨', TALL, 1], ['橫式中雨', WIDE, 1], ['毛毛雨', TALL, 0.35], ['暴雨', TALL, 1.6]]) {
-    const w = createWater(); w.fill(1, size); run(w, 180, size, { rain }); let still = 0; const cover = [];
-    for (let k = 0; k < 6; k++) { const was = JSON.stringify(w.list().map(d => d.x)); let slid = 0; for (let i = 0; i < 600; i++) { w.step(1 / 60, size, { rain }); if (w.list().some(d => d.v > 0.05)) slid++; } if (!slid || JSON.stringify(w.list().map(d => d.x)) === was) still++; cover.push(w.list().reduce((s, d) => s + Math.PI * d.r * d.r, 0) / (size[0] * size[1])); }
-    ok(still === 0, `${name}: the rain froze (${still} of 6 ten-second windows without a sliding or a new drop)`); ok(cover.every(c => c > 0.05 && c < 0.2), `${name}: the glass fills up or empties (${cover.map(c => (c * 100).toFixed(0)).join()}%)`);
-    ok(w.n <= WATER.cap && w.list().every(d => Number.isFinite(d.x + d.y + d.r) && d.r <= WATER.max + 1e-6), `${name}: too many or broken drops (${w.n})`);
-  }
   // 水滴彼此不重疊（併過了）：靜止的任兩顆中心距離不小於半徑和的 0.86
   { const w = createWater(); w.fill(1, TALL); run(w, 20, TALL, { rain: 1 }); const L = w.list().filter(d => d.r > 0.001); let n = 0; for (let i = 0; i < L.length; i++) for (let j = 0; j < i; j++) if (Math.hypot(L[i].x - L[j].x, L[i].y - L[j].y) < (L[i].r + L[j].r) * 0.8) n++; ok(n <= 2, `${n} pairs of drops lie on top of each other`); }
   // 雨停：掛著的不再動、不再多，十分鐘後同一張（使用者 12/09：保持濕）
@@ -56,6 +50,8 @@ export function checks({ createWater, WATER }) {
     ok(a.length > 10 && b.length > a.length && same > a.length * 0.85, `wipe: where the rain falls changes when the finger wipes (${same} of ${a.length} drops the same)`); }
   // 一開始就濕：直接擺好一片，有幾道剛滑過的路
   { const w = createWater(); w.fill(1, TALL); ok(w.n > 150 && w.trail.at.some(v => v === 255), `fill: ${w.n} drops, ${w.trail.at.filter(v => v === 255).length} clean cells`); const h = createWater(); h.fill(0.3, TALL); ok(h.n < w.n * 0.5 && h.n > 10, `fill 0.3: ${h.n} of ${w.n}`); }
+  // 玻璃調淡＝少一點水：慢慢降到那個成數（一顆顆乾掉，不是整片不見），照樣有新的、有在滑的
+  { const w = createWater(); w.fill(1, TALL); run(w, 20, TALL, { rain: 1 }); const full = w.n; let jump = 0, slid = 0; for (let i = 0; i < 1800; i++) { const was = w.n; w.step(1 / 60, TALL, { rain: 1, share: 0.5 }); jump = Math.max(jump, was - w.n); if (w.list().some(d => d.v > 0.05)) slid++; } ok(full > WATER.cap * 0.9 && w.n < WATER.cap * 0.55 && w.n > WATER.cap * 0.35, `lighter: ${full} → ${w.n} drops of ${WATER.cap} (want about half)`); ok(jump <= 8, `lighter: ${jump} drops gone at once`); ok(slid > 300, `lighter: nothing slides any more (${slid} of 1800 frames)`); }
   // 停很久（讓開、切走分頁）再回來：不會一次補算到卡住
   { const w = createWater(); w.fill(1, TALL); w.step(3600, TALL, { rain: 1 }); ok(w.clock <= 2.05 && w.list().every(d => Number.isFinite(d.y)), `an hour away is simulated step by step (${w.clock} s)`); }
   // 停好的水滴又被打到：畫面上要跟著變大、滑下去（12/23 自己重讀抓到：資料沒重寫，畫面上的水滴留在原地）
@@ -64,7 +60,13 @@ export function checks({ createWater, WATER }) {
     const c = createWater(), E = new Float32Array(WATER.cap * 12); c.fill(1, TALL); let off = 0; for (let k = 0; k < 40; k++) { run(c, 1, TALL, { rain: 1 }); c.pack(E, WATER.cap); c.list().forEach((d, i) => { if (Math.abs(E[i * 4] - d.x) > 0.012 || Math.abs(E[i * 4 + 1] - d.y) > 0.012) off++; }); } ok(off === 0, `in the rain ${off} drops are drawn where they are not`); }
   // 停好的水滴不再重寫資料，但換了位置（別顆被拿掉）要重寫
   { const w = createWater(), D = new Float32Array(WATER.cap * 12); w.step(0, TALL); for (let i = 0; i < 6; i++) w.add(0.05 + i * 0.06, 0.5, 0.005, 1); run(w, 8, TALL, {}); w.pack(D, WATER.cap); D[0] = 9; w.pack(D, WATER.cap); const kept = D[0] === 9; w.wipe(0, 0.5, 0.2, 0.5, 0.01, TALL); w.pack(D, WATER.cap); const L = w.list(); ok(kept && L.every((d, i) => Math.abs(D[i * 4] - d.x) < 1e-6), 'pack: a drop that took another one’s place is not written again'); }
-  return bad;
+  // （最貴的放最後）下多久都不會凍住：直式、橫式、毛毛雨、暴雨，各下 4 分鐘；最後一分鐘裡每 10 秒都有在滑的、都有新的，蓋住的面積穩定（不會長滿、不會空）
+  for (const [name, size, rain] of [['直式中雨', TALL, 1], ['橫式中雨', WIDE, 1], ['毛毛雨', TALL, 0.35], ['暴雨', TALL, 1.6]]) {
+    const w = createWater(); w.fill(1, size); run(w, 180, size, { rain }); let still = 0; const cover = [];
+    for (let k = 0; k < 6; k++) { const was = JSON.stringify(w.list().map(d => d.x)); let slid = 0; for (let i = 0; i < 600; i++) { w.step(1 / 60, size, { rain }); if (w.list().some(d => d.v > 0.05)) slid++; } if (!slid || JSON.stringify(w.list().map(d => d.x)) === was) still++; cover.push(w.list().reduce((s, d) => s + Math.PI * d.r * d.r, 0) / (size[0] * size[1])); }
+    ok(still === 0, `${name}: the rain froze (${still} of 6 ten-second windows without a sliding or a new drop)`); ok(cover.every(c => c > 0.05 && c < 0.2), `${name}: the glass fills up or empties (${cover.map(c => (c * 100).toFixed(0)).join()}%)`);
+    ok(w.n <= WATER.cap && w.list().every(d => Number.isFinite(d.x + d.y + d.r) && d.r <= WATER.max + 1e-6), `${name}: too many or broken drops (${w.n})`);
+  }
 }
 
 void test('真實水珠（算式）：併大守恆、大的滑、路徑乾淨、下多久都不凍住、雨停不動、轉晴一顆顆乾、擦掉、不補算到卡住', { timeout: 120000 }, async () => {
@@ -73,6 +75,8 @@ void test('真實水珠（算式）：併大守恆、大的滑、路徑乾淨、
 
 const MUTANTS = {
   volumeLost: ['Math.min(WATER.max, Math.cbrt(B + M))', 'Math.min(WATER.max, Math.cbrt(B))'],
+  shareIgnored: ['most = cap * share - 24;', 'most = cap - 24;'],
+  thinsAtOnce: ['if (n > most + 24) spare();', 'while (n > most + 24) drop(n - 1);'],
   noMerge: ['if (dx * dx + dy * dy >= near * near) continue;', 'continue;'],
   mergeJumps: ['ox[big] -= mx; oy[big] -= my;', ''],
   sizeJumps: ['z[i] += (r[i] - z[i]) * chase;', 'z[i] = r[i];'],
@@ -83,7 +87,7 @@ const MUTANTS = {
   pushChangesRain: ['sky = dice(seed + 77)', 'sky = rnd'],
   noBeads: ['if (run[i] > 0.012 + 0.02 * rnd() && r[i] > 0.006)', 'if (false)'],
   slantIgnored: [' + slant * dy; run[i] += dy;', '; run[i] += dy;'],
-  freezesWhenFull: ['if (least >= 0) r[least] = calm[least] = told[least] = 0;', ''],
+  freezesWhenFull: ['if (n > most) spare();', ''],
   driesTogether: ['clamp01((left * 1.2 - id[i] * 0.9) / 0.3)', 'left'],
   pathNeverBack: ['fade(new Uint32Array(trail.at.buffer), by);', ''],
   pathSameInRain: ['(WATER.trailS[0] + (WATER.trailS[1] - WATER.trailS[0]) * clamp01(rain))', 'WATER.trailS[0]'],
@@ -105,7 +109,7 @@ void test('真實水珠（算式）：每個變異都讓某一條變紅', { time
     if (process.env.GLASS_MUTANTS && !process.env.GLASS_MUTANTS.split(',').includes(name)) continue;
     assert.equal(SOURCE.split(from).length - 1, 1, `${name}: its text is in the file once`);
     const dir = mkdtempSync(join(tmpdir(), 'glass-water-'));
-    try { const f = join(dir, 'odin-glass-water.mjs'); writeFileSync(f, SOURCE.replace(from, () => to)); const bad = checks(await import(pathToFileURL(f).href)); if (bad.length) t.diagnostic(`${name}: red (${bad.length}) ${bad[0].slice(0, 120)}`); else survived.push(name); } finally { rmSync(dir, { recursive: true, force: true }); }
+    try { const f = join(dir, 'odin-glass-water.mjs'); writeFileSync(f, SOURCE.replace(from, () => to)); const bad = checks(await import(pathToFileURL(f).href), true); if (bad.length) t.diagnostic(`${name}: red ${bad[0].slice(0, 120)}`); else survived.push(name); } finally { rmSync(dir, { recursive: true, force: true }); }
   }
   assert.deepEqual(survived, [], 'survived');
 });
