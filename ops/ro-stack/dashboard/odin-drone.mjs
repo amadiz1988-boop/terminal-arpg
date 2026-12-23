@@ -107,6 +107,26 @@ export function buildTop(buffer, W, H, ground) {
   if (ground) thin(top, PW, PH, ground, W);
   return top;
 }
+// 每一格地物的頂與底（離地幾格，0.25 格一級，Uint8 各 W×H）：抬頭看天空的鏡頭臂用（odin-look.mjs reach）。頂 0＝沒有；底＝樹冠、屋簷離地多高（下面站得進去）。
+// 整片離地不到 1 格的三角形（鋪面、花草）不算。
+export function coverOf(buffer, W, H, ground) {
+  const cap = new Uint8Array(W * H), gap = new Uint8Array(W * H).fill(255), tri = new Float64Array(9), row = new Float64Array(30), cell = new Float64Array(30), scratch = { tmp: new Float64Array(30), dst: row }, scratch2 = { tmp: new Float64Array(30), dst: cell };
+  for (let i = 0; i + 26 < buffer.length; i += 27) {
+    for (let v = 0; v < 3; v++) { tri[v * 3] = buffer[i + v * 9]; tri[v * 3 + 1] = buffer[i + v * 9 + 2]; tri[v * 3 + 2] = -buffer[i + v * 9 + 1]; }
+    const y0 = Math.min(tri[1], tri[4], tri[7]), y1 = Math.max(tri[1], tri[4], tri[7]), high = Math.max(tri[2], tri[5], tri[8]);
+    for (let j = Math.max(0, Math.floor(y0)); j <= Math.min(H - 1, Math.floor(y1)); j++) {
+      const n = clipAxis(tri, 3, 1, j, j + 1, scratch); let x0 = Infinity, x1 = -Infinity;
+      for (let k = 0; k < n; k++) { x0 = Math.min(x0, row[k * 3]); x1 = Math.max(x1, row[k * 3]); }
+      for (let c = Math.max(0, Math.floor(x0)); c <= Math.min(W - 1, Math.floor(x1)); c++) {
+        const m = clipAxis(row, n, 0, c, c + 1, scratch2), at = j * W + c, g = ground[at]; let lo = Infinity, hi = -Infinity;
+        for (let k = 0; k < m; k++) { lo = Math.min(lo, cell[k * 3 + 2]); hi = Math.max(hi, cell[k * 3 + 2]); }
+        if (!m || !(high > g + 1)) continue;
+        cap[at] = Math.max(cap[at], clamp(Math.ceil((hi - g) * 4), 1, 255)); gap[at] = Math.min(gap[at], clamp(Math.floor((lo - g) * 4), 0, 255));
+      }
+    }
+  }
+  return { cap, gap };
+}
 // 細物過濾（PLAN §2.1、§2.3）：高出地面 thinRise 以上的柱子找 8 連通塊，面積小於 thinArea 的整塊清除（路燈、招牌、旗桿）。
 export function thin(top, PW, PH, ground, W, area = DRONE.thinArea) {
   if (!(area > 0)) return top;
@@ -529,12 +549,12 @@ export function createDrone({ world = () => null, aspect = () => 1, auto = null 
     },
     stick(x, y) { if (exploring) return; mx = clamp(Number(x) || 0, -1, 1); my = clamp(Number(y) || 0, -1, 1); },
     lift(v) { if (exploring) return; lift = clamp(Number(v) || 0, -1, 1); },
-    // 單指拖曳：(x, y) 螢幕座標、width 畫面寬；null 放開。往右拖＝偏航減（同 Legacy Camera.js:384 的正負），往下拖＝抬頭。偏航不夾（360° 自由轉）。
+    // 單指拖曳：(x, y) 螢幕座標、width 畫面寬；null 放開。往右拖＝往右看、往上拖＝抬頭（同 Legacy Camera.js:384、:361 的正負；使用者 12/23：三種視角同一個方向，原本往下拖才是抬頭）。偏航不夾（360° 自由轉）。
     look(x, y, width = 1) {
       if (x === null) { if (drag?.moved && hand) hand.at = clock; drag = null; return; }
       if (drag && (x !== drag.x || y !== drag.y)) touch(); // 自動中：真的拖動才算操作（點一下不算）
       const moved = Boolean(drag);
-      if (drag) { yawT -= ((x - drag.x) / Math.max(1, width)) * DRONE.yawPerWidth; pitchT = clamp(pitchT - ((y - drag.y) / Math.max(1, width)) * DRONE.yawPerWidth, DRONE.pitchMin, DRONE.pitchMax); }
+      if (drag) { yawT -= ((x - drag.x) / Math.max(1, width)) * DRONE.yawPerWidth; pitchT = clamp(pitchT + ((y - drag.y) / Math.max(1, width)) * DRONE.yawPerWidth, DRONE.pitchMin, DRONE.pitchMax); }
       drag = { x, y, moved };
     },
     dolly(px) { const d = Number(px) || 0; if (!exploring) dollyPx += d; else if (d) { touch(); zoomT = clamp(zoomT * Math.exp(d * DRONE.zoomPx), 1, DRONE.zoomMax); } }, // 自動中雙指只拉近鏡片，路線不變
@@ -584,7 +604,7 @@ export function createDrone({ world = () => null, aspect = () => 1, auto = null 
         let ahead = floorP;
         if (w.rect) for (const s of [0.25, 0.5, 1, 2]) ahead = Math.max(ahead, pitchFloor(cam.map((c, i) => c + camV[i] * s), yawT, aspect(), w.rect, w.g0));
         if (w.rect) ahead = Math.max(ahead, pitchFloor(cam, yawT, aspect(), w.rect, w.g0));
-        const lead = w.rect ? DRONE.floorLead : 0; if (pitchT < ahead + lead) pitchT = Math.min(DRONE.pitchMax, ahead + lead); // 目標也夾（留 4°）：往上拖到底再往下拖立刻有反應（沒有死區）
+        const lead = w.rect ? DRONE.floorLead : 0; if (pitchT < ahead + lead) pitchT = Math.min(DRONE.pitchMax, ahead + lead); // 目標也夾（留 4°）：抬頭到底再往回拖立刻有反應（沒有死區）
         pose.pitch += (pitchT - pose.pitch) * k;
         if (pose.pitch < floorP && !(glide > 0)) { pose.pitch = floorP; stats.floorHits++; } // 追不上下限（剛飛近邊）那幾幀：硬夾（下限本身隨位置連續變）
         view = look([...cam], pose.yaw, pose.pitch);

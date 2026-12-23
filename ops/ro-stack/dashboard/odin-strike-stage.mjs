@@ -30,13 +30,16 @@ export function installStageStrike(L, options) {
   };
   const audio = strikeSound({ context: options.audioContext, hitFile, volume: () => (AudioPreferences.Sound.play ? SoundManager.volume : 0), load: async file => WAV + file.split('/').map(encodeURIComponent).join('/') });
   const sound = (name, span) => { options.onSound?.(name, span); void audio.play(name, span); };
+  // 角色圖用原廠自己的畫法（同 EntityManager.js:447-462 的呼叫順序）。FLAT：借原廠的霧把整張圖塗成一個顏色，透明度不變
+  const FLAT = { hero: { use: true, exist: true, near: -2, far: -1, color: [1, 0, 0] }, front: { use: true, exist: true, near: -2, far: -1, color: [0, 1, 0] } };
+  function flat(g, fog, paint) { SpriteRenderer.bind3DContext(g, Camera.modelView, Camera.projection, fog); SpriteRenderer.beginBatch(g); try { paint(); } finally { SpriteRenderer.endBatch(); SpriteRenderer.unbind(g); } }
   const live = e => e.objecttype === Entity.TYPE_MOB && !e.remove_tick && e.action !== e.ACTION.DIE;
   const near = (e, h) => Math.abs(e.position[0] - h[0]) <= RANGE && Math.abs(e.position[1] - h[1]) <= RANGE;
   const prey = e => !L.elite?.(e._job) && (options.prey?.(e) ?? true); // 王（MVP、小王）免疫、別人正在打的伺服器不收
   const seen = (p, b) => p.front && p.x > 0 && p.x < b.w && p.y > 0 && p.y < b.h;
   const strike = installStrike({
     gl, PostProcess, size, sound, preload: only => audio.preload(only), unload: () => audio.unload(), spare: () => lazyPost.used(), hud: () => options.hud?.() ?? [], mount: options.mount,
-    assets: { nebulae: options.nebulae, words: options.words, digits: options.digits, swirl: options.swirl }, tempo: options.tempo, tilt: options.tilt, ground: L.Altitude ? (x, y) => L.Altitude.getCellHeight(x, y) : null, quality: options.quality ?? (() => 'std'), reduced: options.reduced, now: options.now,
+    assets: { nebulae: options.nebulae, words: options.words, digits: options.digits }, tempo: options.tempo, tilt: options.tilt, ground: L.Altitude ? (x, y) => L.Altitude.getCellHeight(x, y) : null, quality: options.quality ?? (() => 'std'), reduced: options.reduced, now: options.now,
     onHit: options.onHit, onCast: options.onCast, onNumber(q, k) { if (!q.miss) void audio.hit(q.crit, k); options.onNumber?.(q, k, hitFile()); },
     onTouch() { reel.stop(); }, onEnd() { reel.go(); const heard = audio.end(); if (heard) options.onHeard?.(heard); options.onEnd?.(); }, // 鏡頭：手指按下就慢慢停、整招演完才慢慢走（odin-strike-camera.mjs）：斷痕、數字、總傷害都貼在畫面上，途中鏡頭一動就對不上
     ready(on) { reel.ready(on); options.onReady?.(on); }, side: () => reel.away() || flying(), hidden: options.hidden, onPlay: options.onPlay, asleep: options.asleep, duck: options.duck,
@@ -44,9 +47,10 @@ export function installStageStrike(L, options) {
     postSize: () => { const k = GraphicsSettings.performanceMode ? 0.75 : 1; return [Math.floor(gl.canvas.width * k), Math.floor(gl.canvas.height * k)]; },
     hero() { const e = Session.Entity; if (!e?.position) return null; const p = at(e.position); return p.front ? { x: p.x, y: p.y, h: p.cell * 2.9 } : null; },
     heroHide(on) { const c = Session.Entity?.effectColor; if (!c) return; if (on) { alpha = c[3]; c[3] = 0; } else if (alpha !== null) { c[3] = alpha; alpha = null; } },
-    heroDraw(g, mask) { // 同 EntityManager.js:447-462 的呼叫順序；身上的星雲跟主角是一組。mask：畫的是負片的遮罩
-      const e = Session.Entity; if (!e) return; around('under', e, mask); SpriteRenderer.bind3DContext(g, Camera.modelView, Camera.projection, MapRenderer.fog); SpriteRenderer.beginBatch(g);
-      try { e.render(Camera.modelView, Camera.projection); } finally { SpriteRenderer.endBatch(); SpriteRenderer.unbind(g); } around('over', e, mask);
+    // part：沒給＝主角和他身上的星雲（定格時的那一張）；'mask' 負片的遮罩：主角塗成紅、擋在他前面的塗成綠（邊緣照原圖的柔邊）；'cloud' 只有星雲
+    heroDraw(g, part) {
+      const e = Session.Entity; if (!e) return; if (part === 'mask') { flat(g, FLAT.hero, () => e.effectColor[3] && e.renderEntity()); flat(g, FLAT.front, () => EntityManager.forEach(q => { if (q !== e && !q.culled && q.objecttype !== Entity.TYPE_EFFECT && q.effectColor[3] && q.depth < e.depth - 0.05 && Math.abs(q.position[0] - e.position[0]) < 9 && Math.abs(q.position[1] - e.position[1]) < 9) q.renderEntity(); })); return; }
+      around('under', e); if (part !== 'cloud') flat(g, MapRenderer.fog, () => e.render(Camera.modelView, Camera.projection)); around('over', e);
     },
     mobs() {
       const out = [], b = size(), h = Session.Entity?.position; if (!h) return out;
@@ -72,8 +76,8 @@ export function installStageStrike(L, options) {
   // 它自己出錯不能連累畫面與斬擊：接住、把狀態還回去，連錯三次就不再畫
   let sick = 0; const { cull, render } = EntityManager; // oxlint-disable-line typescript/unbound-method -- 存著原本的，用 .call(this) 呼叫
   function faint(error) { sick++; console.error('[odin-strike] aura', error); gl.bindVertexArray(null); gl.depthMask(true); }
-  function around(part, e, mask = false) { if (sick < 3) try { strike.aura[part](Camera.modelView, Camera.projection, e.position, e.effectColor[3], mask); } catch (error) { faint(error); } }
+  function around(part, e) { if (sick < 3) try { strike.aura[part](Camera.modelView, Camera.projection, e.position, e.effectColor[3]); } catch (error) { faint(error); } }
   EntityManager.cull = function () { cull.call(this); const e = Session.Entity; if (sick < 3) try { strike.aura.step(Boolean(e?.position) && e.action !== e.ACTION?.DIE); } catch (error) { faint(error); } if (e?.position) around('under', e); };
-  EntityManager.render = function (g, mv, pr, fog, effects) { render.call(this, g, mv, pr, fog, effects); const e = Session.Entity; if (!effects && e?.position) around('over', e); };
+  EntityManager.render = function (g, mv, pr, fog, effects) { if (!effects) strike.keep(); render.call(this, g, mv, pr, fog, effects); const e = Session.Entity; if (!effects && e?.position) around('over', e); };
   return strike;
 }
