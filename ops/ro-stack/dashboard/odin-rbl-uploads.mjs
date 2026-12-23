@@ -27,7 +27,7 @@ export function numberTexture(gl, digits, frames, { width, height, x, y, tall, g
 export function releaseNumber(gl, t) { const u = users.get(t); if (u && --u.n > 0) return; if (u) { users.delete(t); u.of.delete(u.kind); } gl.deleteTexture(t); }
 
 // ---- 玩家疊好的圖（Renderer/Entity/EntityComposer.js end：身體、頭、頭飾、武器先疊成一張，動作每換一格就重疊、重傳）
-// 正式站兩分鐘的打怪記錄：重疊 995 次，955 次每一層都是整數位移、沒旋轉、沒縮放。這種直接在陣列裡疊好上傳，不碰畫布；有一層不符合（刀光放大、轉向的那幾格）就回 null，整張照原廠用畫布疊。
+// 正式站兩分鐘的打怪記錄：重疊 995 次，955 次每一層都是整數位移、沒旋轉、沒縮放。這種直接在陣列裡疊好上傳，不碰畫布；有一層不符合（刀光放大、轉向的那幾格）就回 null，整張照原廠用畫布疊（下面 keptStack）。
 // 同一次重疊兩種做法緊接著各做一次（24 種職業混戰，電腦 92% 忙）：WebKit 畫布中位 2.0、九成 47 毫秒（停下來等另一個程序），陣列平均 0.09；Chrome 0.36 對 0.12。
 // 顏色照原廠 fillImageData 的算式；不透明的點蓋上去，半透明的（刀光、淡出中的人）照畫布的算法：先乘透明度、四捨五入到整數再疊，最後除回來。貼圖讀回來逐點比：Chrome 2,600 萬點差 0；
 // WebKit 沒有半透明圖層的差 0，刀光疊過的點最多差 2／255。
@@ -59,4 +59,27 @@ export function stackLayers(layers, minX, minY, width, height) {
     }
   }
   return new Uint8Array(stack.buffer, 0, size * 4);
+}
+
+// 陣列疊不了的那幾次（刀光放大 1.1 倍、轉 4 度，整張都落在小數位置）：照原廠用畫布疊。iPhone 的引擎（WebKit）再把點陣讀回來留著，同一組圖層再出現就直接上傳，不再碰畫布。
+// 同一份兩分鐘記錄 40 次只有 8 種（主角刀光那兩格一直重複）：留著就剩 8 次。同一次重疊各做一次（WebKit、24 種職業混戰 1,284 次）：畫布直接上傳平均 4.24 毫秒，讀回來再上傳 5.09，之後拿留著的上傳 0.019；讀回來的和直接上傳的最多差 1／255（半透明的點）。
+// Chrome 照原廠：它直接上傳只要 0.3 毫秒，讀回來要等 18～28；把畫布放主記憶體（willReadFrequently）讀得快，但取樣和顯示卡不同，角色邊緣差半格。
+// 記憶體：主角一張約 35 KB，坐騎職業大一點；全部加起來最多 KEPT（1 MB，主角約 30 張，夠一把武器八個方向），滿了先丟最久沒用的。圖和調色盤用編號當鑰匙，不會抓住圖檔不放。
+export const readsBack = globalThis.navigator?.vendor === 'Apple Computer, Inc.'; // iPhone 上的每一種瀏覽器都是
+export const KEPT = 1 << 20; const kept = new Map(), ids = new WeakMap(); let last = 0, held = 0;
+const named = key => key.map(v => { if (v === null || typeof v !== 'object') return v; let n = ids.get(v); if (!n) ids.set(v, n = ++last); return `#${n}`; }).join(); // key：EntityComposer makeKey 那一串
+export function keptStack(key) { const name = named(key), px = kept.get(name); if (!px) return null; kept.delete(name); kept.set(name, px); return px; } // 剛用過的排到最後
+export function keepStack(key, { data }) { const px = new Uint8Array(data.buffer); held += px.length; for (const [k, old] of kept) { if (held <= KEPT) break; kept.delete(k); held -= old.length; } kept.set(named(key), px); return px; }
+// TURNS.on：換動作時兩張貼圖輪流（gen-odin-rbl-bundle.mjs COMPOSER_STACK_SWAPS）。平常一直開著；手機一鍵量（phone-lab）關掉它，量「改同一張」多花多少。
+export const TURNS = { on: true };
+
+// ---- .str 特效放完留著（Core/MemoryManager.js clean：30 秒沒用到就清，下次再放同一招，檔案和每一張圖從頭載）
+// 最近放過的留著，貼圖加起來最多 EFFECTS；超過的從最久沒放的開始清。30 秒內用過的照舊不清、不算在裡面。解好的大小：一到二轉與進階二轉有 .str 的 99 招中位 0.36 MB、九成在 0.94 MB 以下，三轉以上中位約 0.9 MB。
+// 原廠對照：roBrowser 自己註明 30 秒是給共用主機設的，一般建議留 120～300 秒（MemoryManager.js:23-24）。手機記憶體小，所以不是放長時間，是設總量上限。
+export const EFFECTS = 4 << 20;
+const weigh = str => [...new Set(str.layers.flatMap(l => l.materials ?? []))].reduce((n, t) => n + (t?.g8lSize ? t.g8lSize[0] * t.g8lSize[1] * 4 : 0), 0); // 同一張圖共用一張貼圖，只算一次
+export function keptEffects(memory, tick) { // memory：檔名 → MemoryItem；回傳要留的檔名。讀 _data：data 那個取值會把它記成剛用過（MemoryItem.js:63-66）
+  const kept = new Set(); let room = EFFECTS;
+  for (const name of Object.keys(memory).filter(k => memory[k]._data?.layers && memory[k].lastTimeUsed < tick).sort((a, b) => memory[b].lastTimeUsed - memory[a].lastTimeUsed)) { room -= weigh(memory[name]._data); if (room < 0) break; kept.add(name); }
+  return kept;
 }

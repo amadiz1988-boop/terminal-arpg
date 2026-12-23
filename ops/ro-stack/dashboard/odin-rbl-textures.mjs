@@ -11,7 +11,14 @@ import Renderer from './vendor/rbl/Renderer/Renderer.js';
 
 const pending = new Set(); // the image loads under way since the last map load
 const load = Texture.load;
+// 特效圖由背景檔解好、放大好送來（odin-rbl-worker-loads.mjs effectPicture），和一格 RGBA 精靈圖同一種樣子：{ type: 1, width, height, data }。
+const solved = data => data?.type === 1;
 Texture.load = function trackedLoad(data, done, ...rest) {
+  if (solved(data)) { // 自己拿畫布再加工的幾類（Effects/SpiritSphere.js:77、LockOnTarget.js:120、Tiles.js:13）
+    const canvas = Object.assign(document.createElement('canvas'), { width: data.width, height: data.height });
+    canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data.data.buffer), data.width, data.height), 0, 0);
+    return done.call(canvas, true, ...rest);
+  }
   if (typeof data !== 'string') return load.call(this, data, done, ...rest); // nothing, or a TGA buffer: answered at once
   const one = {};
   pending.add(one);
@@ -63,27 +70,32 @@ WebGL.texture = function textureOnce(gl, data, done, ...rest) {
     try { upload(gl, canvas, done, rest); } catch (e) { console.error('WebGL::texture creation error:', e); } // Utils/WebGL.js:225-227
     canvas.width = canvas.height = 0;
   });
-  if (!(data instanceof ArrayBuffer)) return texture.call(this, gl, data, done, ...rest);
+  if (!(data instanceof ArrayBuffer) && !solved(data)) return texture.call(this, gl, data, done, ...rest);
   if (gl.isContextLost()) return;
-  let canvas = decoded.get(data);
-  if (!canvas) { canvas = decode(data); if (!canvas) return; decoded.set(data, canvas); }
-  if (sharing === null) { upload(gl, canvas, done, rest); return; }
+  let from = solved(data) ? data : decoded.get(data);
+  if (!from) { from = decode(data); if (!from) return; decoded.set(data, from); }
+  if (sharing === null) { upload(gl, from, done, rest); return; }
   const kind = sharing; let of = shared.get(data); if (!of) shared.set(data, of = {});
   if (of[kind]) { of[kind].users++; done(of[kind].texture, ...rest); return; }
   const was = gl.getParameter(gl.TEXTURE_BINDING_2D);
-  upload(gl, canvas, t => { entryOf.set(t, of[kind] = { texture: t, users: 1, of, kind }); done(t, ...rest); }, []);
+  upload(gl, from, t => { entryOf.set(t, of[kind] = { texture: t, users: 1, of, kind }); done(t, ...rest); }, []);
   gl.bindTexture(gl.TEXTURE_2D, was); // 原廠同一群裡「和上一張同一個」就不再綁（SpriteRenderer.js:107）；共用之後這真的會發生，中間別的特效上傳完要綁回去
 };
-function upload(gl, canvas, done, rest) {
+// .str 特效的圖（Core/Client.js:291-309，打包時改叫這個）：同一個檔裡同一張圖，原廠每一層每一格各上傳一份（素材 3,625 個 .str：中位 0.88 MB，不重複的只有 0.50），這裡共用一張，最後一個放掉才刪（odin-tw-chatter.mjs dropTextures 走 releaseTexture）。
+WebGL.g8lShared = (gl, data, done) => shareTextures('str', () => WebGL.texture(gl, data, done));
+function upload(gl, from, done, rest) { // from：畫布，或解好的特效圖
   // Utils/WebGL.js:209-224, as it is
   const t = gl.createTexture(), mip = Configs.get('enableMipmap');
   gl.bindTexture(gl.TEXTURE_2D, t);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+  if (!solved(from)) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, from);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
-  if (mip) gl.generateMipmap(gl.TEXTURE_2D); else t.g8lSize = [canvas.width, canvas.height]; // FPS-8：一樣大的模型貼圖疊成一疊要看長寬（odin-map-stacks.mjs）；有縮小版的先不疊
+  // 解好的特效圖第一次綁到才上傳（下面 lazyFrames 同一個做法）：一個特效幾十張圖不擠在同一格，畫到哪一張才傳哪一張。照素材逐格算，一格最多新傳幾張：中位 2、九成 5、最多 13；一直沒畫到的不佔顯示卡。
+  // iPhone 上不會打斷正在畫的場景：這張還沒被用過（ANGLE TextureMtl.mm:256 GetBlitCommandEncoderForResources）。
+  if (solved(from)) { waiting(gl)([{ ...from, texture: t }]); if (mip) gl.bindTexture(gl.TEXTURE_2D, t); }
+  if (mip) gl.generateMipmap(gl.TEXTURE_2D); else t.g8lSize = [from.width, from.height]; // FPS-8：一樣大的模型貼圖疊成一疊要看長寬（odin-map-stacks.mjs）；有縮小版的先不疊
   done(t, ...rest);
 }
 
@@ -114,14 +126,13 @@ function lazyFrames(gl) {
     bind.call(gl, gl.TEXTURE_2D, was);
   };
 }
-const releases = new WeakMap(); // gl -> lazyFrames(gl)
+const releases = new WeakMap(), waiting = gl => { if (!releases.has(gl)) releases.set(gl, lazyFrames(gl)); return releases.get(gl); }; // gl -> lazyFrames(gl)
 const set = MemoryManager.set;
 MemoryManager.set = function (filename, data, error) {
   if (!error && Array.isArray(data?.frames) && /\.spr$/i.test(filename) && SpriteBatch.enabled) {
     const gl = Renderer.getContext(); // the context Client.js:313 uploaded them to
     if (gl && typeof gl.drawArraysInstanced === 'function' && !gl.isContextLost()) {
-      if (!releases.has(gl)) releases.set(gl, lazyFrames(gl));
-      releases.get(gl)(data.frames);
+      waiting(gl)(data.frames);
     }
   }
   return set.call(this, filename, data, error);
