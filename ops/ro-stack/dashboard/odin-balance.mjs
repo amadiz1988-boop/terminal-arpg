@@ -42,7 +42,7 @@ export function createBalance({ phone = false, onLevel = () => {} } = {}) {
   const B = BALANCE, shows = new Set(), eased = Object.fromEntries(NAMES.map(k => [k, 1]));
   let level = 0, base = null; // base：重頭戲開始前那一級，全部結束並穩定後一次還
   let from = null, skip = 0, sum = 0, quick = 0, quickAt = -Infinity, times = [], calmFrom = null, slow = [], frames = [], longAt = -Infinity, holdUntil = -Infinity; // from：這一秒的起點；times：這一秒每格幾毫秒
-  let latest = null, longRun = 0, lone = false, trial = null, wait = 0, triedAt = -Infinity, coolUntil = -Infinity, heat = [], fewSince = null, kept = null, last = null, downAt = -Infinity; // kept：斷界出招時那一級；downAt：上一次往下是什麼時候
+  let latest = null, longRun = 0, lone = false, trial = null, wait = 0, triedAt = -Infinity, coolUntil = -Infinity, heat = [], fewSince = null, kept = null, last = null, downAt = -Infinity, pinned = null; // kept：斷界出招時那一級；downAt：上一次往下是什麼時候；pinned：手機一鍵實測鎖住的那幾項（odin-fxprobe.mjs）
   const forget = now => { from = null; sum = 0; times = []; calmFrom = null; slow = []; frames = []; skip = now; };
   const floor = () => (phone ? Math.max(0, ...[...shows].map(kind => SHOWS[kind])) : 0);
   function set(next, why, now) {
@@ -63,7 +63,7 @@ export function createBalance({ phone = false, onLevel = () => {} } = {}) {
   const seen = (ms, now) => { quick = ms <= B.quickMs ? quick + 1 : 0; if (quick >= B.quickRun) quickAt = now; return quickAt === now; }; // 還沒開始畫時也能叫（odin-balance-feed.mjs）
   // 每幀一次：ms＝離上一格多久。切回前景、載圖、開關眼睛那些由 hold() 說不算。
   function frame(ms, now) {
-    latest = ms; ease(now); seen(ms, now); longRun = ms >= B.longMs ? longRun + 1 : 0;
+    if (pinned) return level; latest = ms; ease(now); seen(ms, now); longRun = ms >= B.longMs ? longRun + 1 : 0;
     if (!(ms > 0) || now - ms < holdUntil) { longRun = 0; forget(now); return level; } // 那段時間裡就開始的那一格也不算（切背景回來的第一格）
     if (now < skip) return level;
     if (lone && ms < B.longMs) { from = null; sum = 0; times = []; } lone = false; // 上一格是單獨卡住的：不進平均（停 1.2 秒後那一秒只剩三格，平均會被它一格拉過線）
@@ -123,7 +123,7 @@ export function createBalance({ phone = false, onLevel = () => {} } = {}) {
     for (const k of NAMES) { const to = aim(k), v = eased[k]; if (v === to) continue; const ms = k === 'shadow' ? B.shadowMs : to < v ? B.downMs : B.upMs, step = dt / ms; eased[k] = to < v ? Math.max(to, v - step) : Math.min(to, v + step); }
   }
   return {
-    frame, seen, show, mobs, amount: k => eased[k], effects: () => EFFECTS[level],
+    frame, seen, show, mobs, amount: k => (pinned ? pinned[k] ?? 1 : eased[k]), effects: () => EFFECTS[pinned ? 0 : level], pin(v) { pinned = v; }, // pin({ 項目: 幾成 })：不判快慢，沒給的全開；null 放開
     hold(ms, now) { holdUntil = Math.max(holdUntil, now + ms); forget(now); heat = []; },
     get idle() { return Object.values(eased).every(v => v === 1); }, // 完全沒在收（淡也淡完了）
     get level() { return level; }, get shows() { return [...shows]; },
