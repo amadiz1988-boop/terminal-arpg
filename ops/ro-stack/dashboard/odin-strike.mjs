@@ -327,7 +327,7 @@ export function installStrike(env) {
   function build(name) { // 一支程式：編譯、連結都不等結果，編好了（ok）再輪它畫第一次
     if (prog[name]) return; const par = gl.getExtension('KHR_parallel_shader_compile'), p = gl.createProgram();
     PROGRAMS[name].forEach((k, i) => { const s = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER); gl.shaderSource(s, SOURCES[k]); gl.compileShader(s); gl.attachShader(p, s); }); gl.linkProgram(p);
-    const P = prog[name] = { name, p, loc: new Map() }; warm.push({ ok: () => !par || gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR), run: () => warmUp(P) });
+    const P = prog[name] = { name, p, loc: new Map() }; warm.push({ ok: () => !par || gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR), run: () => { if (name === 'aura') gl.disable(gl.BLEND); /* 雲的小圖那一趟不混色：iPhone 每種混色要各編一次，在這裡先編好；warmUp 會還原 */ warmUp(P); } });
   }
   function shade(P, values) {
     if (!P.checked) { P.checked = true; if (!gl.getProgramParameter(P.p, gl.LINK_STATUS)) throw new Error(`odin-strike ${P.name}: ${gl.getProgramInfoLog(P.p)} ${gl.getAttachedShaders(P.p).map(s => gl.getShaderInfoLog(s)).join(' ')}`); }
@@ -602,7 +602,7 @@ export function installStrike(env) {
   }
   // 每幀場景開始前：暖機、收尾、這一幀先藏主角（主角另外畫）
   function before() {
-    gesture.tick(now());
+    gesture.tick(now()); call(aura.brew);
     if (!level) call(env.asleep); // 神力 0 或還沒醒：接線端看一眼畫面好了沒
     if (S || !prep.step()) { const look = level >= STRIKE.preload ? bare() : null, i = warm.findIndex(p => p.ok()); if (look && notes.ready(look)) soak(look); else if (i >= 0) call(warm.splice(i, 1)[0].run); } // 沒在出招時一格備一件；都備完了才一支支畫第一次（驅動程式第一次畫才真的編）。外觀插隊：排在十幾支後面，開頁就滿神力的慢手機會等過期限、那一輪變舊環
     if (!S) return; if (S.mode === 'draw') { if (!S.fade && now() - S.moved > STRIKE.holdMs) letGo(); if (S.fade && now() - S.fade > (S.gone ? 270 : 170)) { S = null; call(env.onEnd); tell(); } return; }
@@ -645,9 +645,9 @@ export function installStrike(env) {
 
   // 身上的星雲（odin-strike-aura.mjs）：什麼時候畫、畫在場景的哪一層由接線端決定（odin-strike-stage.mjs）；負片的遮罩與定格時的主角那一張也一起畫，所以跟主角一樣一直是彩色
   // 這一刀演完之前身上先沒有：這招打倒的怪會馬上算進下一輪，舊的那張不要在跳數字時又長回來；演完換下一張才從頭長
-  let mood = 'full'; // 省電、出招時一直慢（降到最低那級）＝只留腳下；減少動態＝不轉。跟著 look() 隔一陣子看一次，不每格問
+  let mood = 'full', rough = false; // 省電、出招時一直慢（降到最低那級）＝只留腳下；減少動態＝不轉；rough 開始吃力（自己降了一級、或平衡器降到第二級以下）＝雲的小圖先減半。跟著 look() 隔一陣子看一次，不每格問
   const aura = createAura({ gl, now, bitmap, texture, turn: () => prep.turn(), ground: env.ground, level: () => (S?.mode === 'run' ? 0 : level), art: () => pick, program: () => (prog.aura?.checked ? prog.aura : null),
-    look: () => mood, lit() { const c = heart.shown(); return c ? Math.max(c.glow ?? 0, c.full ? 0.7 : 0.4) : 0; } });
+    look: () => mood, main: () => main, rough: () => rough, lit() { const c = heart.shown(); return c ? Math.max(c.glow ?? 0, c.full ? 0.7 : 0.4) : 0; } });
 
   // 累積的小跳、抓節奏（odin-strike-ready.mjs）：負片與環、鼓、手機輕震。style：這一次集滿抽到的 { gesture, kind, pace, set, look }；MISS、畫太短、伺服器拒絕都沿用同一組，真的斬出去才算用掉（used）
   let style = null, row = null, used = true, prior = null; // row 收圈抽到哪一列（連續兩次不完全一樣）；prior 上一刀是哪一種
@@ -671,7 +671,7 @@ export function installStrike(env) {
   const prey = () => { if (env.crowd) return call(env.crowd) ?? 0; const b = box(); return (call(env.mobs) ?? []).filter(m => m.prey !== false && m.x > 0 && m.x < b.w && m.y > 0 && m.y < b.h).length; }; // 打得到的一般怪（王、別人正在打的、死的不算）
   function look() { // 有神力時隔一陣子看一次要不要收起；蓄到七成起才數怪
     if (!S && tier && call(env.rested) && now() - lowered > STRIKE.easeMs) { tier = 0; slow.length = 0; } // 忙完了：分級回到玩家選的。演到一半不變樣；要在算 mood 之前，身上的星雲才同一次就回到完整
-    first(); mood = call(env.quality) === 'eco' || tier > 1 ? 'feet' : call(env.reduced) ? 'still' : 'full'; if (level >= STRIKE.preload) gate.update(prey(), now()); if (!S) tell();
+    first(); mood = call(env.quality) === 'eco' || tier > 1 ? 'feet' : call(env.reduced) ? 'still' : 'full'; rough = tier > 0 || call(env.rested) === false; if (level >= STRIKE.preload) gate.update(prey(), now()); if (!S) tell();
   }
   const watchOn = () => { if (watcher !== null) return; const beat = () => { watcher = null; if (!level) return; look(); watcher = view.setTimeout(beat, level < STRIKE.preload ? 1000 : STRIKE.crowd.everyMs); }; beat(); };
   const back = () => { S = { mode: 'draw', pts: [], fade: now(), gone: 1 }; heart.fill(middle().full); heart.drop(now()); level = 1; tell(); watchOn(); }; // 伺服器拒絕：退回就緒的樣子

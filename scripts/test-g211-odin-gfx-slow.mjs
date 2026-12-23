@@ -9,6 +9,7 @@ import groundFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.f
 import modelsFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.fs.raw.js';
 import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
 import spriteFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.fs.raw.js';
+import spriteVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.vs.raw.js';
 import { gameHour } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { parts } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 
@@ -24,17 +25,17 @@ async function stage({ installGfx }) {
     : /^uniform/.test(k) ? set : k === 'useProgram' ? p => { prog = p; } : k === 'getParameter' ? () => null : k === 'isEnabled' ? () => false : k.startsWith('create') ? () => ({}) : () => {}) });
   const WebGL = { createShaderProgram: (g, vs, fs) => { const p = { vs, fs, uniform: {}, attribute: { aPosition: 0 }, state: {} }; programs.push(p); return p; } };
   const Ground = { init() {}, free() {}, render() {}, getShadowFactor: () => 0.77 }, Models = { init() {} }, hero = { objecttype: 0, action: 0, ACTION: { SIT: 2, DIE: 8 }, position: [100, 100, 0], direction: 4 };
-  const scene = { sway: ['a'], building: [], lamp: [], lights: [[104, -3, 104, 9, 1, 0.8, 0.5], [90, -3, 95, 9, 1, 0.8, 0.5]] }, mv = Float32Array.of(1, 0, 0, 0, 0, 0.94, -0.33, 0, 0, 0.33, 0.94, 0, 3, -8, -60, 1);
+  const scene = { sway: ['a'], building: [], lamp: [], lights: [[104, -3, 104, 9, 1, 0.8, 0.5], [90, -3, 95, 9, 1, 0.8, 0.5]] }, mv = Float32Array.of(1, 0, 0, 0, 0, 0.94, -0.33, 0, 0, 0.33, 0.94, 0, -100, -33, -120, 1), proj = Float32Array.of(2, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -2, 0); // 鏡頭看著主角與兩盞夜燈：地面、房子只收照得到畫面的燈（g211-fps-chunks）
   const gfx = installGfx({ gl, WebGL, Ground, Models, EffectManager: { add() {}, render() {} }, EntityManager: { forEach(cb) { cb(hero); } }, Entity: { prototype: { hideShadow: false } }, Altitude: { width: 400, height: 400, getCellHeight: () => 0 }, PostProcess: { register(m, g) { m.init(g); }, clean() {} },
-    GraphicsSettings: { performanceMode: false }, MapRenderer: { currentMap: 'prt_fild08.gat' }, sources: { groundVs, groundFs, modelsVs, modelsFs, spriteFs }, hero: () => hero, enabled: () => setting, now: () => t,
+    GraphicsSettings: { performanceMode: false }, MapRenderer: { currentMap: 'prt_fild08.gat' }, sources: { groundVs, groundFs, modelsVs, modelsFs, spriteVs, spriteFs }, hero: () => hero, enabled: () => setting, now: () => t,
     fetchJson: async () => ({ maps: { prt_fild08: { file: 'a.png', sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400], scene } } }), fetchBlob: () => new Promise(r => { release = () => r({ blob: async () => 'B' }); }) });
-  let used; const compile = () => { used = [[groundVs, groundFs], [modelsVs, modelsFs], ['vs', spriteFs]].map(([vs, fs]) => WebGL.createShaderProgram(gl, vs, fs)); }; // 地面、模型、角色：現在在用的三支
+  let used; const compile = () => { used = [[groundVs, groundFs], [modelsVs, modelsFs], [spriteVs, spriteFs]].map(([vs, fs]) => WebGL.createShaderProgram(gl, vs, fs)); }; // 地面、模型、角色：現在在用的三支
   gfx.shadowLight.take(true); // 正式舞台的影子歸 odin-actor-shadow.mjs
   gfx.forceTime(NOON); gfx.forceWeather('clear'); Ground.init(gl, {}); await settle();
   const lay = WebGL.createShaderProgram(gl, groundVs, groundFs); compile(); // lay：人影貼地那支，和地面吃同一組光（shadowLight.uniforms）
   let L = Float32Array.of(-0.5, -0.707, -0.5); // 這張圖的光（MapRenderer.js:489-503）；換圖＝另一個陣列
   return { gfx, light(i, v) { L = L.slice(); L[i] = v; }, compile, set setting(v) { setting = v; }, get parts() { return parts(setting !== 'off', setting === 'save' ? 3 : 1); }, bake: async () => { release(); while (gfx.baking()) await settle(); }, map: async tile => { Ground.init(gl, { g211Void: [tile], textures: Array(16) }); await settle(); }, models: () => Models.init(gl, { vertices: new Float32Array(27).fill(-1), infos: [{ filename: 'data/texture/a', keptFrom: 0, kept: 3 }] }),
-    frame() { t += 1000 / 60; mv[12] += 0.01; sends = 0; Ground.render(gl, mv, mv, null, null, { direction: L }); const n = sends; prog = lay; gfx.shadowLight.uniforms(lay); return n; },
+    frame() { t += 1000 / 60; mv[12] += 0.01; sends = 0; Ground.render(gl, mv, proj, null, null, { direction: L }); const n = sends; prog = lay; gfx.shadowLight.uniforms(lay); return n; },
     fresh() { gfx.contextRestored(); for (const p of programs) p.state = {}; }, factor: () => Ground.getShadowFactor(100, 100),
     state: () => [lay, ...used].map(p => Object.fromEntries(Object.entries(p.state).filter(([k, v]) => v.some(x => x !== 0) && !/uG211L[pc]$/.test(k)).sort())), lamps: () => used[0].state.uG211Ln?.[0] ?? 0 };
 }
@@ -52,7 +53,7 @@ async function sameAsAll(gfx) {
     assert.deepEqual(a.gfx.diagnostics().parts, a.parts, `${name}：開著哪幾樣`); assert.deepEqual(a.state(), b.state(), name); assert.equal(a.factor(), b.factor(), `${name}：角色明暗`); assert.deepEqual([...a.gfx.shadowLight.sun], [...b.gfx.shadowLight.sun], `${name}：太陽方向`);
   }
   assert.deepEqual(lamps.slice(0, 6), [0, 3, 3, 3, 3, 0], '夜裡主角的火把＋兩盞夜燈，白天 0 盞');
-  assert.ok(count[0] <= 8, `白天沒變的那一格只送雲（地面、模型）、水窪、眼睛、遠景（兩個）、風、邊緣光：${count[0]}`); // 8 個；以前是 48 個拼成字串比（正式舞台還有 sameUniforms：值一樣的也不送）
+  assert.ok(count[0] <= 9, `白天沒變的那一格只送雲（地面、模型）、水窪、眼睛、遠景（兩個）、風、邊緣光、人物染色與圓影（uG211Look）：${count[0]}`); // 9 個；以前是 48 個拼成字串比（正式舞台還有 sameUniforms：值一樣的也不送）
 }
 test('一秒才變一次的光照參數：變哪一樣都和全部重算一樣，沒變的那幾格只送在動的', async () => sameAsAll(await import(GFX)));
 
@@ -60,7 +61,7 @@ const MUTANTS = [
   ['環境換了沒重算', 'slow?.env !== env || ', '!slow || '], ['換級數沒重算', 'slow.state !== state || ', ''], ['烘焙檔到了沒重算', 'slow.bake !== bake || ', ''], ['頂點表到了沒重算', 'slow.vtx !== vtx || ', ''], ['純黑地磚換了沒送', 'slow.voids !== voids || ', ''],
   ['光的 x 沒看', 'slow.x !== L[0] || ', ''], ['光的 y 沒看', 'slow.y !== L[1] || ', ''], ['光的 z 沒看', ' || slow.z !== L[2]', ''], ['級數變了 state 沒換', 'if (stateOf !== (on ? level : 0))', 'if (stateOf !== (on ? 1 : 0))'],
   ['新編好的程式沒收到', 'const due = p => p.g211 !== slow && Boolean(p.g211 = slow);', 'let last = null; const due = p => (p === programs.ground ? (last !== slow) : true) && Boolean(last = slow);'],
-  ['燈熄了沒說', 'if (!lightsNow.length && !p.g211Lamps) return;', 'if (!lightsNow.length) return;'], ['每格都全部重送', '    if (!fresh) return;\n', ''],
+  ['燈熄了沒說', 'if (!n && !p.g211Lamps) return;', 'if (!n) return;'], ['每格都全部重送', '    if (!fresh) return;\n', ''],
 ];
 registerHooks({ load(url, context, next) {
   const at = /odin-gfx\.mjs\?slow=(\d+)/.exec(url), out = next(url, context); if (!at) return out;

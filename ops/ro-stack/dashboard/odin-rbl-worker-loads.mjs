@@ -228,3 +228,30 @@ export function softTrails(FileManager) {
     return load.call(this, filename, isTrail(filename) ? (result, error) => callback(softTrail(result), error) : callback, args);
   };
 }
+
+// g211-fps-main（12/24 正式站：新舞台配到快取裡的舊背景檔，地面每格丟錯、眼睛永遠停在載入圖）：舞台和背景檔要同一份。打包時兩邊寫進同一個號碼（build），背景檔一起來就報號碼
+// （Core/ThreadEventHandler.js 最後一行 THREAD_READY，它送來的第一個訊息）。對不上或載不起來：關掉它，換一個沒被快取過的網址重抓一次，之前送過去的照順序再送。
+// 還是不行：載圖一律回失敗，走舞台現有的失敗畫面（odin-rbl-stage.mjs watchMapLoad → 地圖準備中），格式不合的資料不進畫面。打包時由 gen-odin-rbl-bundle.mjs workerPair 接在 Core/Thread.js init。
+// 原廠對照：roBrowser 的程式與背景檔一起發行、原版客戶端由更新程式一次換齊，都不會各拿一版；網頁的兩個檔是分開快取的。
+const workerAt = url => new Worker(url, { type: 'module' });
+export function pairWorker(worker, { build, base, receive, replace }) {
+  let sent = [], again = false; // sent：報到之前送過去的；null＝對上了，之後直接收送
+  const listen = w => {
+    const direct = w.postMessage;
+    w.postMessage = function (...args) { sent.push(args); return direct.apply(this, args); };
+    const wrong = () => {
+      const held = sent; sent = []; w.terminate();
+      let next = { postMessage({ type, uid }) { if (type === 'LOAD_MAP') queueMicrotask(() => receive({ data: { uid, arguments: [false, 'worker build'] } })); } };
+      if (!again) { again = true; next = workerAt(new URL(`ThreadEventHandler.js?v=${build}&again=1`, base)); listen(next); }
+      replace(next); for (const args of held) next.postMessage(...args);
+    };
+    w.addEventListener('message', event => {
+      if (sent === null || event.data.type !== 'THREAD_READY') return receive(event);
+      if (event.data.data !== build) return wrong();
+      sent = null; w.postMessage = direct;
+      return receive(event);
+    });
+    w.addEventListener('error', () => { if (sent !== null) wrong(); });
+  };
+  listen(worker);
+}
