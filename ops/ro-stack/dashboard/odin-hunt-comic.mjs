@@ -6,41 +6,38 @@
 // （odin-hunt-stage.mjs 同幀多跑一次 onRender），格形用 CSS clip-path（DESIGN-B §5.6.7），這裡只決定「哪幾格、什麼形狀、每格拍誰」。
 const q = (x0, y0, x1, y1, x2, y2, x3, y3) => [[x0, y0], [x1, y1], [x2, y2], [x3, y3]];
 const P = (role, poly, o = {}) => ({ role, poly, ...o });
+// 主角格（main）不換鏡（camera-polish 4，使用者 12/22 選定）：就是裂開之前那顆鏡頭，導演只把畫面移到格子中間、鏡片跟著格高收（odin-hunt-director inPanel）；以前換成雙人或越過獵物的機位＝進出各一刀。
 // kind：a＝穩定（序列前半）、b＝不穩（擊殺前一拍；2 格例外：2b 眼是開場、2a 斬是高潮，§5.6.2 末段）。
 export const LAYOUTS = Object.freeze({
-  p2a: { n: 2, kind: 'b', land: false, panels: [P('twoLow', q(0, 0, 1, 0, 1, 0.66, 0, 0.5), { place: [0.5, 0.81] }), P('preyFace', q(0, 0.5, 1, 0.66, 1, 1, 0, 1), { span: 1.7, place: [0.5, 0.62] })] },
-  p2b: { n: 2, kind: 'a', land: false, panels: [P('two', q(0, 0, 1, 0, 1, 0.78, 0, 0.74), { place: [0.5, 0.56] }), P('preyEyes', q(0, 0.74, 1, 0.78, 1, 1, 0, 1))] },
-  p3a: { n: 3, kind: 'a', land: false, panels: [P('twoLow', q(0, 0, 1, 0, 1, 0.54, 0, 0.58), { place: [0.5, 0.86] }), P('nextBy', q(0, 0.58, 0.64, 0.5544, 0.56, 1, 0, 1)), P('pov', q(0.64, 0.5544, 1, 0.54, 1, 1, 0.56, 1))] },
-  p4a: { n: 4, kind: 'a', land: false, panels: [P('twoLow', q(0, 0, 1, 0, 1, 0.5, 0, 0.52), { place: [0.5, 0.92] }), P('nextBy', q(0, 0.52, 0.46, 0.5108, 0.4, 1, 0, 1), { span: 4.4 }),
+  p2a: { n: 2, kind: 'b', land: false, panels: [P('main', q(0, 0, 1, 0, 1, 0.66, 0, 0.5)), P('preyFace', q(0, 0.5, 1, 0.66, 1, 1, 0, 1), { span: 1.7, place: [0.5, 0.62] })] },
+  p2b: { n: 2, kind: 'a', land: false, panels: [P('main', q(0, 0, 1, 0, 1, 0.78, 0, 0.74)), P('preyEyes', q(0, 0.74, 1, 0.78, 1, 1, 0, 1))] },
+  p3a: { n: 3, kind: 'a', land: false, panels: [P('main', q(0, 0, 1, 0, 1, 0.54, 0, 0.58)), P('nextBy', q(0, 0.58, 0.64, 0.5544, 0.56, 1, 0, 1)), P('pov', q(0.64, 0.5544, 1, 0.54, 1, 1, 0.56, 1))] },
+  p4a: { n: 4, kind: 'a', land: false, panels: [P('main', q(0, 0, 1, 0, 1, 0.5, 0, 0.52)), P('nextBy', q(0, 0.52, 0.46, 0.5108, 0.4, 1, 0, 1), { span: 4.4 }),
     P('by1', q(0.46, 0.5108, 0.75, 0.505, 0.68, 1, 0.4, 1), { span: 2.4, place: [0.5, 0.62] }), P('by2', q(0.75, 0.505, 1, 0.5, 1, 1, 0.68, 1), { span: 2.8, place: [0.5, 0.62] })] },
-  p4b: { n: 4, kind: 'b', land: false, panels: [P('front', q(0, 0, 0.7, 0, 0.7, 0.66, 0, 0.72)), P('pov', q(0.7, 0, 1, 0, 1, 0.636, 0.7, 0.66), { span: 2.8 }),
+  p4b: { n: 4, kind: 'b', land: false, panels: [P('main', q(0, 0, 0.7, 0, 0.7, 0.66, 0, 0.72)), P('pov', q(0.7, 0, 1, 0, 1, 0.636, 0.7, 0.66), { span: 2.8 }),
     P('nextBy', q(0, 0.72, 0.62, 0.6669, 0.56, 1, 0, 1)), P('heroFeet', q(0.62, 0.6669, 1, 0.636, 1, 1, 0.56, 1), { spanW: 1.8 })] },
-  p5a: { n: 5, kind: 'a', land: false, panels: [P('two', q(0, 0, 1, 0, 1, 0.46, 0, 0.46), { place: [0.5, 0.56] }), P('preyEyes', q(0, 0.46, 1, 0.46, 1, 0.57, 0, 0.6)), P('nextBy', q(0, 0.6, 0.6, 0.582, 0.6, 1, 0, 1)),
+  p5a: { n: 5, kind: 'a', land: false, panels: [P('main', q(0, 0, 1, 0, 1, 0.46, 0, 0.46)), P('preyEyes', q(0, 0.46, 1, 0.46, 1, 0.57, 0, 0.6)), P('nextBy', q(0, 0.6, 0.6, 0.582, 0.6, 1, 0, 1)),
     P('by1', q(0.6, 0.582, 1, 0.57, 1, 0.8, 0.6, 0.78)), P('by2', q(0.6, 0.78, 1, 0.8, 1, 1, 0.6, 1))] },
-  p5b: { n: 5, kind: 'b', land: false, panels: [P('twoLow', q(0, 0, 1, 0, 1, 0.42, 0, 0.56), { place: [0.5, 0.81] }), P('pov', q(0, 0.56, 0.3, 0.518, 0.16, 1, 0, 1), { span: 2.2 }),
+  p5b: { n: 5, kind: 'b', land: false, panels: [P('main', q(0, 0, 1, 0, 1, 0.42, 0, 0.56)), P('pov', q(0, 0.56, 0.3, 0.518, 0.16, 1, 0, 1), { span: 2.2 }),
     P('nextFace', q(0.3, 0.518, 0.54, 0.4844, 0.46, 1, 0.16, 1), { span: 3.2 }), P('by1', q(0.54, 0.4844, 0.78, 0.4508, 0.82, 1, 0.46, 1), { span: 3 }), P('by2', q(0.78, 0.4508, 1, 0.42, 1, 1, 0.82, 1), { span: 3.6 })] },
-  l2a: { n: 2, kind: 'b', land: true, panels: [P('twoLow', q(0, 0, 0.7, 0, 0.6, 1, 0, 1), { spanW: 5.4, place: [0.6, 0.8] }), P('pov', q(0.7, 0, 1, 0, 1, 1, 0.6, 1), { span: 2.3 })] },
-  l2b: { n: 2, kind: 'a', land: true, panels: [P('two', q(0, 0, 1, 0, 1, 0.76, 0, 0.68), { spanW: 7, place: [0.5, 0.68] }), P('preyEyes', q(0, 0.68, 1, 0.76, 1, 1, 0, 1), { spanW: 2.6 })] },
-  l3a: { n: 3, kind: 'a', land: true, panels: [P('twoLow', q(0, 0, 0.62, 0, 0.56, 1, 0, 1), { spanW: 4.6, place: [0.5, 0.8] }), P('nextBy', q(0.62, 0, 1, 0, 1, 0.66, 0.5804, 0.66), { span: 3 }),
+  l2a: { n: 2, kind: 'b', land: true, panels: [P('main', q(0, 0, 0.7, 0, 0.6, 1, 0, 1)), P('pov', q(0.7, 0, 1, 0, 1, 1, 0.6, 1), { span: 2.3 })] },
+  l2b: { n: 2, kind: 'a', land: true, panels: [P('main', q(0, 0, 1, 0, 1, 0.76, 0, 0.68)), P('preyEyes', q(0, 0.68, 1, 0.76, 1, 1, 0, 1), { spanW: 2.6 })] },
+  l3a: { n: 3, kind: 'a', land: true, panels: [P('main', q(0, 0, 0.62, 0, 0.56, 1, 0, 1)), P('nextBy', q(0.62, 0, 1, 0, 1, 0.66, 0.5804, 0.66), { span: 3 }),
     P('heroFeet', q(0.5804, 0.66, 1, 0.66, 1, 1, 0.56, 1), { spanW: 2.6 })] },
-  l4a: { n: 4, kind: 'a', land: true, panels: [P('twoLow', q(0, 0, 0.58, 0, 0.54, 1, 0, 1), { spanW: 4.6, place: [0.5, 0.8] }), P('nextBy', q(0.58, 0, 1, 0, 1, 0.4, 0.564, 0.44), { span: 2.6 }),
+  l4a: { n: 4, kind: 'a', land: true, panels: [P('main', q(0, 0, 0.58, 0, 0.54, 1, 0, 1)), P('nextBy', q(0.58, 0, 1, 0, 1, 0.4, 0.564, 0.44), { span: 2.6 }),
     P('by1', q(0.564, 0.44, 1, 0.4, 1, 0.72, 0.5512, 0.72), { spanW: 2.2 }), P('by2', q(0.5512, 0.72, 1, 0.72, 1, 1, 0.54, 1), { spanW: 2.4 })] },
-  l4b: { n: 4, kind: 'b', land: true, panels: [P('two', q(0, 0, 0.74, 0, 0.7, 0.7, 0, 0.7), { spanW: 5.6, place: [0.5, 0.56] }), P('pov', q(0.74, 0, 1, 0, 1, 1, 0.6829, 1), { span: 2.3 }),
+  l4b: { n: 4, kind: 'b', land: true, panels: [P('main', q(0, 0, 0.74, 0, 0.7, 0.7, 0, 0.7)), P('pov', q(0.74, 0, 1, 0, 1, 1, 0.6829, 1), { span: 2.3 }),
     P('heroEyes', q(0, 0.7, 0.4, 0.7, 0.36, 1, 0, 1), { spanW: 1.6 }), P('preyEyes', q(0.4, 0.7, 0.7, 0.7, 0.6829, 1, 0.36, 1), { spanW: 1.5 })] },
-  l5a: { n: 5, kind: 'a', land: true, panels: [P('twoLow', q(0, 0, 0.5, 0, 0.46, 1, 0, 1), { spanW: 4.4, place: [0.5, 0.8] }), P('pov', q(0.5, 0, 0.68, 0, 0.64, 1, 0.46, 1), { span: 2.3 }),
+  l5a: { n: 5, kind: 'a', land: true, panels: [P('main', q(0, 0, 0.5, 0, 0.46, 1, 0, 1)), P('pov', q(0.5, 0, 0.68, 0, 0.64, 1, 0.46, 1), { span: 2.3 }),
     P('nextBy', q(0.68, 0, 1, 0, 1, 0.46, 0.6616, 0.46), { span: 2.8 }), P('by1', q(0.6616, 0.46, 1, 0.46, 1, 0.76, 0.6496, 0.76), { spanW: 2 }), P('by2', q(0.6496, 0.76, 1, 0.76, 1, 1, 0.64, 1), { spanW: 2.2 })] },
-  l5b: { n: 5, kind: 'b', land: true, panels: [P('twoLow', q(0, 0, 0.52, 0, 0.4, 1, 0, 1), { spanW: 4.6, place: [0.6, 0.8] }), P('pov', q(0.52, 0, 0.68, 0, 0.58, 1, 0.4, 1), { span: 2.3 }),
+  l5b: { n: 5, kind: 'b', land: true, panels: [P('main', q(0, 0, 0.52, 0, 0.4, 1, 0, 1)), P('pov', q(0.52, 0, 0.68, 0, 0.58, 1, 0.4, 1), { span: 2.3 }),
     P('nextFace', q(0.68, 0, 0.8, 0, 0.72, 1, 0.58, 1), { span: 2.4 }), P('by1', q(0.8, 0, 0.91, 0, 0.86, 1, 0.72, 1), { span: 2.2 }), P('by2', q(0.91, 0, 1, 0, 1, 1, 0.86, 1), { span: 2.6 })] },
 });
 export const SOLO = Object.freeze([[0, 0], [1, 0], [1, 1], [0, 1]]);
 // 每個角色拍誰、機位在哪（試拍 shots-r3.mjs:30-44 的 CAM 表）。座標系：at＝錨點（hero 主角、foe 目標、next 下一隻、by1／by2 旁觀）；
 // 偏移 [沿軸, 側向, 高]：主角與獵物的鏡頭沿「主角→目標」軸線、側向一律在同一側（§5.6.4 規則 5，180°）；下一隻的鏡頭沿「下一隻→主角」。
 // span／spanW：格內要看到的世界高度／寬度（格），由它反推鏡片。place：注視點落在格內的位置（格的比例，預設正中）。subj：這格必須看得見的主體（選版型時驗）。
-// pair：雙人格——試拍的目標在主角 2 格外；實際可能更遠（遠程、走位中），沿軸的偏移改以兩者中點為準、寬度至少裝得下兩者（距離＋2.4 格）。
 export const ROLES = Object.freeze({
-  two: { at: 'hero', eye: [1, -13, 1.8], aim: [1, 0, 1.1], spanW: 4.4, subj: ['hero', 'foe'], rig: 'A', pair: true },
-  twoLow: { at: 'hero', eye: [1.2, -10, 0.5], aim: [1.1, 0, 0.1], spanW: 4.2, subj: ['hero', 'foe'], rig: 'A', pair: true },
-  front: { at: 'foe', eye: [5.4, -2.6, 0.8], aim: [-1.2, 0, 1.3], span: 4.2, subj: ['hero'], rig: 'B' }, // 越過獵物看主角正面（aim 在主角：目標往回 2 格）
   heroEyes: { at: 'hero', eye: [5, -3.2, 1.7], aim: [0, 0, 1.95], spanW: 1.5, subj: ['hero'], rig: 'B' },
   heroFeet: { at: 'hero', eye: [0.6, -6, 0.25], aim: [0.3, 0, 0.3], spanW: 2.4, subj: ['hero'], rig: 'B' },
   preyEyes: { at: 'foe', eye: [0.6, -3.4, 0.5], aim: [0, 0, 0.28], spanW: 1.5, subj: ['foe'], rig: 'D' },
@@ -57,13 +54,12 @@ export function roleView(role, cast, side = 1) {
   if (!a || !h || !f) return null;
   const unit = (dx, dy) => { const l = Math.hypot(dx, dy); return l > 0.01 ? [dx / l, dy / l] : [0, 1]; };
   const u = r.at === 'next' ? unit(h[0] - a[0], h[1] - a[1]) : unit(f[0] - h[0], f[1] - h[1]), p = [-u[1] * side, u[0] * side]; // p：軸線的左手邊；試拍的「南側」＝ −p
-  const sep = Math.hypot(f[0] - h[0], f[1] - h[1]), shift = r.pair ? sep / 2 - 1 : 0, k = r.pair ? Math.max(1, (sep + 2.4) / r.spanW) : 1; // 雙人格：中點、退遠到裝得下
-  const at = (o, base, far = 1) => [base[0] + u[0] * (o[0] + shift) + p[0] * o[1] * far, base[1] + u[1] * (o[0] + shift) + p[1] * o[1] * far, base[2] + o[2]];
-  return { eye: at(r.eye, a, k), aim: r.aim ? at(r.aim, a) : [h[0], h[1], h[2] + 1.15], span: r.span, spanW: r.spanW, scale: k };
+  const at = (o, base) => [base[0] + u[0] * o[0] + p[0] * o[1], base[1] + u[1] * o[0] + p[1] * o[1], base[2] + o[2]];
+  return { eye: at(r.eye, a), aim: r.aim ? at(r.aim, a) : [h[0], h[1], h[2] + 1.15], span: r.span, spanW: r.spanW };
 }
 // 由「格內要看到的世界大小」反推垂直視野（度）。aspect：這一格外接框的寬÷高。
 export function lensOf(view, panel, aspect) {
-  const d = Math.hypot(view.aim[0] - view.eye[0], view.aim[1] - view.eye[1], view.aim[2] - view.eye[2]) || 1, span = (panel.span ?? (panel.spanW ?? view.spanW ?? 4) / aspect) * (view.scale ?? 1);
+  const d = Math.hypot(view.aim[0] - view.eye[0], view.aim[1] - view.eye[1], view.aim[2] - view.eye[2]) || 1, span = (panel.span ?? (panel.spanW ?? view.spanW ?? 4) / aspect);
   return Math.min(70, Math.max(8, (2 * Math.atan(span / 2 / d) * 180) / Math.PI));
 }
 export const area = poly => { let s = 0; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; s += a[0] * b[1] - b[0] * a[1]; } return Math.abs(s) / 2; };
@@ -106,10 +102,10 @@ export function createComic({ now, left, n, land, reduced = false, can = () => t
   const ease = s => s * s * (3 - 2 * s);
   // 新長出來的格從畫面下緣（直式）／右緣（橫式）長出；退掉的格收回同一邊（§5.6.3「切線從螢幕邊長出來」）。
   const collapse = poly => poly.map(([x, y]) => (land ? [1, y] : [x, 1]));
-  let was = LAYOUTS[id].panels; // 上一個版型的格（收回去的格還要知道自己拍誰）
+  let was = LAYOUTS[id].panels; // 上一個版型的格（收回去的格還要知道自己拍誰；三格碎裂成兩格的途中就擊殺：第三格還在收，留著它原本拍誰，camera-polish 修）
   from = polys(LAYOUTS[id]).map(collapse); from[0] = SOLO;
   function go(next, t, beatName, dur) {
-    const cur = current(t); from = cur.map(v => v.map(p => [...p])); was = id === 'solo' ? was : LAYOUTS[id].panels; id = next; beat = beatName; toAt = t; ms = reduced ? 0 : dur;
+    const cur = current(t); from = cur.map(v => v.map(p => [...p])); if (id !== 'solo') was = [...LAYOUTS[id].panels, ...was.slice(LAYOUTS[id].n)]; id = next; beat = beatName; toAt = t; ms = reduced ? 0 : dur;
   }
   function current(t) {
     const target = id === 'solo' ? [SOLO] : polys(LAYOUTS[id]), s = ms > 0 ? ease(Math.min(1, (t - toAt) / ms)) : 1, list = [];
