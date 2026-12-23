@@ -80,8 +80,7 @@ const turned = async ([seconds]) => {
 };
 function judgeTurned({ seen, before, per, early, late, back, after, errors }) {
   assert.deepEqual(errors, []); assert.equal(before, 60); assert.ok(per.every(n => n <= 1) && per.reduce((a, n) => a + n) >= 5, `切走之後每秒畫幾格：${per}`); assert.deepEqual(back, [1, 60], '回來下一格就畫，之後照常 60 格');
-  for (const [name, x] of [['切走一陣子', early], ['切走很久', late]]) { assert.ok(x.live.actors > 20 && x.live.actors <= seen.live.actors + 30, `${name}的怪數 ${seen.live.actors} → ${x.live.actors}`); assert.ok(x.live.counted <= 140 && x.live.numbers <= 160, `${name}：怪身上的特效 ${x.live.counted}（名額 140）、數字 ${x.live.numbers}`); assert.ok(x.work.draws < seen.work.draws / 20, `${name}每格畫幾筆 ${seen.work.draws} → ${x.work.draws}`); }
-  // 全部特效會比看著時多：主角出招的動作不受名額限制，一秒才畫一次＝一秒才收一次，疊著一兩秒份；要緊的是不會越積越多
+  for (const [name, x] of [['切走一陣子', early], ['切走很久', late]]) { assert.ok(x.live.actors > 20 && x.live.actors <= seen.live.actors + 30, `${name}的怪數 ${seen.live.actors} → ${x.live.actors}`); for (const k of ['effects', 'counted', 'numbers']) assert.ok(x.live[k] <= seen.live[k] * 1.25 + 20, `${name}和看著的時候差不多：${k} ${seen.live[k]} → ${x.live[k]}`); assert.ok(x.work.draws < seen.work.draws / 20, `${name}每格畫幾筆 ${seen.work.draws} → ${x.work.draws}`); }
   for (const k of ['actors', 'effects', 'numbers', 'counted', 'events', 'textures', 'buffers', 'listeners']) assert.ok(late.live[k] <= early.live[k] * 1.25 + 20, `越積越多：${k} ${early.live[k]} → ${late.live[k]}`);
   assert.deepEqual([early.level, early.cap, late.level, late.cap, after.level, after.cap], [1, 0, 1, 0, 1, 0], '切頁不是卡，平衡器不降級'); assert.ok(after.work.draws > seen.work.draws * 0.8 && after.work.draws < seen.work.draws * 1.2, `回來每格畫幾筆 ${seen.work.draws} → ${after.work.draws}`);
 }
