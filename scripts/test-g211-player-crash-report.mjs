@@ -96,8 +96,8 @@ void test('--days N: the real suspected crashes of the last N days, grouped, tes
   } finally { r.done(); }
 });
 
-test('tapReport：各速度、各樣式分開算；亂按的（差超過 250 毫秒）與 MISS 不拉歪平均，但算進命中率；沒有紀錄、看不懂的略過', () => {
-  assert.deepEqual(tapReport([undefined, ':', 'disc-slow-word:', 'x']), []); const list = tapReport(['disc-slow-word:perfect-50 perfect-30 miss', 'iris-slow-ink:great-100 good400', 'disc-fast-ink:perfect0']); assert.equal(list[0], '抓節奏 全部：6 下、命中 83%、平均 -45、中位 -30 毫秒（負＝早）'); assert.ok(list.includes('抓節奏 速度 slow：5 下、命中 80%、平均 -60、中位 -50 毫秒（負＝早）') && list.includes('抓節奏 樣式 iris：2 下、命中 100%、平均 -100、中位 -100 毫秒（負＝早）') && list.includes('抓節奏 速度 fast：1 下、命中 100%、平均 0、中位 0 毫秒（負＝早）'));
+test('tapReport：各玩法、樣式、速度分開算（別的玩法沒有樣式與速度）；亂按的（差超過 250 毫秒）與 MISS 不拉歪平均，但算進命中率；沒有紀錄、看不懂的略過', () => {
+  assert.deepEqual(tapReport([undefined, ':', 'ring-disc-slow-word:', 'x']), []); const list = tapReport(['ring-disc-slow-word:perfect-50 perfect-30 miss', 'ring-iris-slow-ink:great-100 good400', 'ring-disc-fast-ink:perfect0']); assert.equal(list[0], '抓節奏 全部：6 下、命中 83%、平均 -45、中位 -30 毫秒（負＝早）'); assert.ok(list.includes('抓節奏 速度 slow：5 下、命中 80%、平均 -60、中位 -50 毫秒（負＝早）') && list.includes('抓節奏 樣式 iris：2 下、命中 100%、平均 -100、中位 -100 毫秒（負＝早）') && list.includes('抓節奏 速度 fast：1 下、命中 100%、平均 0、中位 0 毫秒（負＝早）')); assert.deepEqual(tapReport(['slide:good40']), ['抓節奏 全部：1 下、命中 100%、平均 40、中位 40 毫秒（負＝早）', '抓節奏 玩法 slide：1 下、命中 100%、平均 40、中位 40 毫秒（負＝早）']);
 });
 test('--strike：斷界每一刀的聲音紀錄，一刀一行；正常離開送來的也列、測試帳號標出來；不混進當機報表（R42-3）', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'strike-report-')), snd = 'draw:1/1~0.41 cut:0/1-gonex1', row = { kind: 'strike', t: T0, snd };
@@ -106,7 +106,7 @@ test('--strike：斷界每一刀的聲音紀錄，一刀一行；正常離開送
     const out = []; assert.equal(main(['--strike', '--days', '1', '--dir', dir], { print: l => out.push(l), now: T0 + 120000 }), 0); assert.equal(out.length, 2); assert.match(out[0], /角色 7 iOS Safari 18｜draw:1\/1~0\.41 cut:0\/1-gonex1$/); assert.match(out[1], /角色 8（測試）/);
     const crashes = []; main(['--days', '1', '--dir', dir], { print: l => crashes.push(l), now: T0 + 120000 }); assert.match(crashes[0], /疑似當機 1 次/, '正常離開的不算當機');
     // 抓節奏（g211-strike-timing R7）：每一刀後面接上每一下差幾毫秒，最後是真人的平均（測試帳號不算進平均）
-    writeFileSync(path.join(dir, 'web-experience-telemetry-1.ndjson'), [crash({ rows: [{ ...row, tap: 'disc-slow-word:miss-700 perfect-20' }], charId: 7 }), crash({ rows: [{ ...row, tap: 'ring-fast-ink:good300 great-100' }], charId: 8, isTest: true })].map(l => JSON.stringify(l)).join('\n')); const taps = []; main(['--strike', '--days', '1', '--dir', dir], { print: l => taps.push(l), now: T0 + 120000 });
-    assert.match(taps[0], /gonex1｜disc-slow-word:miss-700 perfect-20$/); assert.match(taps[1], /（測試）.*｜ring-fast-ink:good300 great-100$/); assert.deepEqual(taps.slice(2), ['抓節奏 全部：2 下、命中 50%、平均 -20、中位 -20 毫秒（負＝早）', '抓節奏 樣式 disc：2 下、命中 50%、平均 -20、中位 -20 毫秒（負＝早）', '抓節奏 速度 slow：2 下、命中 50%、平均 -20、中位 -20 毫秒（負＝早）']);
+    writeFileSync(path.join(dir, 'web-experience-telemetry-1.ndjson'), [crash({ rows: [{ ...row, tap: 'ring-disc-slow-word:miss-700 perfect-20' }], charId: 7 }), crash({ rows: [{ ...row, tap: 'ring-ring-fast-ink:good300 great-100' }], charId: 8, isTest: true })].map(l => JSON.stringify(l)).join('\n')); const taps = []; main(['--strike', '--days', '1', '--dir', dir], { print: l => taps.push(l), now: T0 + 120000 });
+    assert.match(taps[0], /gonex1｜ring-disc-slow-word:miss-700 perfect-20$/); assert.match(taps[1], /（測試）.*｜ring-ring-fast-ink:good300 great-100$/); assert.deepEqual(taps.slice(2), ['抓節奏 全部：2 下、命中 50%、平均 -20、中位 -20 毫秒（負＝早）', '抓節奏 樣式 disc：2 下、命中 50%、平均 -20、中位 -20 毫秒（負＝早）', '抓節奏 玩法 ring：2 下、命中 50%、平均 -20、中位 -20 毫秒（負＝早）', '抓節奏 速度 slow：2 下、命中 50%、平均 -20、中位 -20 毫秒（負＝早）']);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

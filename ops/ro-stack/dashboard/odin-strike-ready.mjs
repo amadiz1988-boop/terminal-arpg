@@ -26,8 +26,8 @@ export const GRADES = Object.freeze({
   good: Object.freeze({ hit: true, ink: '不錯', word: 'GOOD', tint: Object.freeze([0.55, 0.93, 0.62]), buzz: 14 }),
   miss: Object.freeze({ hit: false, ink: '再來', word: 'MISS', tint: Object.freeze([1, 0.66, 0.78]), buzz: 8 }),
 });
-// 每次神力集滿抽一組：玩法×樣式×速度×字（使用者 12/23：都隨機）。play 玩法，目前只有收圈一種（osu 的圓圈）；以後的玩法加在這張表，判定不用改（judge 只吃差幾毫秒）。MISS 後重試沿用同一組；連續兩次不會抽到完全相同的一組。判定寬度三種速度都一樣
-export const STYLES = Object.freeze(['disc', 'iris', 'ring'].flatMap(kind => Object.keys(PACE).flatMap(pace => ['word', 'ink'].map(set => Object.freeze({ play: 'circle', kind, pace, set })))));
+// 每次神力集滿抽一組：玩法×樣式×速度×字（使用者 12/23：都隨機）。gesture 玩法，目前只有收圈 'ring' 一種；別的玩法（g211-strike-gestures）加在這張表，判定不用改（judge 只吃差幾毫秒）。MISS 後重試沿用同一組；連續兩次不會抽到完全相同的一組。判定寬度三種速度都一樣
+export const STYLES = Object.freeze(['disc', 'iris', 'ring'].flatMap(kind => Object.keys(PACE).flatMap(pace => ['word', 'ink'].map(set => Object.freeze({ gesture: 'ring', kind, pace, set })))));
 export function drawStyle(last = null, rnd = Math.random) { const list = STYLES.filter(s => s !== last); return list[Math.floor(rnd() * list.length)]; }
 // 離正中差幾毫秒（負＝早）→ 哪一級
 export const judge = dt => { const d = Math.abs(dt), R = RHYTHM; return d <= R.perfect ? 'perfect' : d <= R.great ? 'great' : d <= R.good ? 'good' : 'miss'; };

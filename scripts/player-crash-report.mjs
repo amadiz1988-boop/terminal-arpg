@@ -57,9 +57,9 @@ export function report(crashes, restarts) {
     g.why.size ? [...g.why].map(([n, w]) => `${n}：${w}`).join('；') : '原因不明（沒有資源上升、context lost、幀率急降或錯誤的紀錄）'}${
     g.restart.length ? `｜同時段伺服器重啟／部署：${[...new Set(g.restart)].join('、')}` : ''}`);
 }
-// 抓節奏：真人每一下差幾毫秒（日記 tap 欄）→ 各速度、各樣式的次數、命中幾成、平均與中位數（只算 ±250 毫秒以內：亂按的不拉歪）。調 odin-strike-ready.mjs RHYTHM.lag 用
+// 抓節奏：真人每一下差幾毫秒（日記 tap 欄）→ 各玩法、樣式、速度的次數、命中幾成、平均與中位數（只算 ±250 毫秒以內：亂按的不拉歪）。調 odin-strike-ready.mjs RHYTHM.lag 用
 export function tapReport(texts) {
-  const groups = new Map(); for (const text of texts) { const [style, list = ''] = String(text ?? '').split(':'), [kind, pace] = style.split('-'); if (!pace) continue; for (const [, grade, ms] of list.matchAll(/(perfect|great|good|miss)(-?\d+)?/g)) for (const key of ['全部', `速度 ${pace}`, `樣式 ${kind}`]) { const g = groups.get(key) ?? { n: 0, hit: 0, dt: [] }; g.n++; if (grade !== 'miss') g.hit++; if (ms !== undefined && Math.abs(ms) <= 250) g.dt.push(Number(ms)); groups.set(key, g); } }
+  const groups = new Map(); for (const text of texts) { const [style, list = ''] = String(text ?? '').split(':'), [gesture, kind, pace] = style.split('-'); if (!gesture) continue; for (const [, grade, ms] of list.matchAll(/(perfect|great|good|miss)(-?\d+)?/g)) for (const key of ['全部', `玩法 ${gesture}`, ...(gesture === 'ring' ? [`速度 ${pace}`, `樣式 ${kind}`] : [])]) { const g = groups.get(key) ?? { n: 0, hit: 0, dt: [] }; g.n++; if (grade !== 'miss') g.hit++; if (ms !== undefined && Math.abs(ms) <= 250) g.dt.push(Number(ms)); groups.set(key, g); } }
   return [...groups].sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, { n, hit, dt }]) => { dt.sort((a, b) => a - b); return `抓節奏 ${key}：${n} 下、命中 ${Math.round(hit / n * 100)}%${dt.length ? `、平均 ${Math.round(dt.reduce((s, v) => s + v, 0) / dt.length)}、中位 ${dt[dt.length >> 1]} 毫秒（負＝早）` : ''}`; });
 }
 
