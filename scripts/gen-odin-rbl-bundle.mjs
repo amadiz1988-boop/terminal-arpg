@@ -159,7 +159,7 @@ export const threadFill = code => `import { pairWorker as g8lPairWorker } from '
   [/_source\.addEventListener\('message', Thread\.receive, false\);/, `g8lPairWorker(_source, { build: '${BUILD}', base: import.meta.url, receive: Thread.receive, replace: next => (_source = next) });`],
 ], code)}`;
 export const readyFill = code => swapped('Core/ThreadEventHandler.js', [[/postMessage\(\{ type: 'THREAD_READY' \}\);/, `postMessage({ type: 'THREAD_READY', data: '${BUILD}' });`]], code);
-const workerPair = swapPlugin('g8l-worker-pair', 'Core/Thread.js', threadFill);
+export const workerPair = swapPlugin('g8l-worker-pair', 'Core/Thread.js', threadFill);
 const workerLoads = { name: 'g8l-worker-loads', transform(code, id) {
   const file = id.replaceAll('\\', '/');
   if (file.endsWith('/vendor/rbl/Loaders/Ground.js')) return groundFill(code);
