@@ -1,0 +1,39 @@
+{
+ "note": "手機實測（使用者 iPhone、R99、12/23，畫布 1170×2097），出處 g211-fps-hunt/PLAN.md 檔尾。ms＝連畫一格，main＝主程式。rain 的快測那次還在載圖不能用，連畫取細測的 17.9。oldMobs、oldSun＝當時在世界樹擺的 30 隻怪與晴天抬頭；oldMobsCalm＝同一個但沒出手（連畫那幾次沒有出手，主程式是出手時量的，所以拆成兩點）。新的點用 phone-lab-estimate.mjs --phone 加。",
+ "points": [
+  {
+   "version": "R99",
+   "scene": "rain",
+   "ms": 17.9,
+   "main": 10.4,
+   "from": "細測連畫、快測主程式",
+   "shaded": 10399244,
+   "webkit": 3.25
+  },
+  {
+   "version": "R99",
+   "scene": "oldMobsCalm",
+   "ms": 9.5,
+   "from": "快測連畫",
+   "shaded": 5952658,
+   "webkit": 2.71
+  },
+  {
+   "version": "R99",
+   "scene": "oldMobs",
+   "main": 10.3,
+   "from": "快測主程式",
+   "shaded": 9407289,
+   "webkit": 3.55
+  },
+  {
+   "version": "R99",
+   "scene": "oldSun",
+   "ms": 10.7,
+   "main": 8.8,
+   "from": "快測",
+   "shaded": 7167985,
+   "webkit": 2.02
+  }
+ ]
+}

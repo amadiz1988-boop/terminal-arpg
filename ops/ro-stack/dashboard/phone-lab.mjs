@@ -1,0 +1,107 @@
+// G8L-211 免登入手機測試頁：載正式的舞台打包檔，用手工組的固定資料重播三個場景，量每格毫秒。不登入、不讀任何玩家資料、不碰遊戲伺服器；
+// 只在量完送一筆結果到手機一鍵實測同一個收件入口（要登入才收；沒登入就請使用者複製那一行）。?auto=1 自動開始。
+// 場景的擺法（天氣、時刻、抬頭、30 隻怪、出手節奏、釘住鏡頭）照 odin-fxprobe.mjs，那邊量出來的手機數字才能拿來對。
+// 每格的遊戲時間固定走 1/60 秒、亂數固定：手機快慢不影響每格要做的事，同一版量兩次才會一樣。
+import { SCENES, encode, isHot, judge, sentence } from './phone-lab-result.mjs';
+import { deviceOf } from './odin-hunt-diary.mjs';
+
+const VIEW = [390, 699, 3]; // 使用者 iPhone 全螢幕實測時的畫布 1170×2097；寫死，網址列收不收都一樣大
+const HUB = 'g8l_hub', FIELD = 'prt_fild08', AT = { [HUB]: [200, 170], [FIELD]: [170, 200] };
+const SETUP = { rain: { map: HUB, weather: 'rain', hour: 21.5, look: true }, mobs: { map: FIELD, weather: 'clear', hour: 15, herd: 30 }, fly: { map: FIELD, weather: 'clear', hour: 11, herd: 8, fly: true } };
+// 夜雨頭兩輪、尾兩輪，另外兩個交替：手機中途變慢看得出來
+const ORDER = ['rain', 'rain', 'mobs', 'fly', 'fly', 'mobs', 'mobs', 'fly', 'fly', 'mobs', 'rain', 'rain'];
+const PARTS = 4, CHUNK = 15, /* 60 格＝運鏡走一趟 */ SELF = 10, HERD = 1900000000, F = 1000 / 60;
+const $ = id => document.getElementById(id), now = performance.now.bind(performance), raf = requestAnimationFrame.bind(window), clock = Date.now.bind(Date), beat = () => new Promise(ok => raf(ok));
+
+// 時鐘、亂數、排格：舞台載入前就換好（原廠在載入時把 requestAnimationFrame 記起來）
+let t = 0, seq = 0, seed = 7, queue = [], held = false; const DAY = Date.UTC(2027, 0, 5, 4);
+performance.now = () => t; Date.now = () => Math.round(DAY + t);
+Math.random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+window.requestAnimationFrame = fn => { queue.push([++seq, fn]); return seq; }; window.cancelAnimationFrame = id => { queue = queue.filter(q => q[0] !== id); };
+const memory = new Map(); // 同一個網址的遊戲設定與當機日記不讀也不寫
+Object.defineProperty(window, 'localStorage', { value: { getItem: k => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, String(v)); }, removeItem: k => { memory.delete(k); }, clear: () => { memory.clear(); } } });
+let pending = 0; // 還在下載或解圖的有幾個：天空照片舞台不報，只能自己數
+const track = (on, name) => { const f = on[name]; on[name] = function (...a) { pending++; return Promise.resolve(f.apply(this, a)).finally(() => { pending--; }); }; };
+track(window, 'fetch'); track(window, 'createImageBitmap'); for (const k of ['blob', 'arrayBuffer', 'json']) track(Response.prototype, k);
+function step() { t += F; const list = queue; queue = []; for (const [, fn] of list) fn(t); if (swinging) hits(swing++); }
+let every = 1; const steps = async n => { for (let i = 0; i < n; i++) { if (i % every === 0) await beat(); step(); } }; // every：推估表擺場景時一次走好幾格，省時間
+void (async () => { for (;;) { await beat(); if (!held) step(); } })(); // 載圖時照常一格一格走
+
+let stage = null, feed = null, P = null, map = null, herd = 0, swing = 0, swinging = false, update = null, flown = false;
+async function open() {
+  const read = url => fetch(url).then(r => (r.ok ? r.json() : null)), index = (await read('/ro/client/rbl/scope.json')) ?? (await read('/ro/client/rbl/index.json')); if (!index?.scope) throw Error('素材表讀不到');
+  const { createRblStage } = await import('./odin-rbl-bundle/odin-rbl-stage.js'), [w, h, dpr] = VIEW;
+  stage = createRblStage({ scope: index.scope, tables: index.tables, mapAlias: index.mapAlias, mapShift: index.mapShift, selfLook: () => ({ sex: 1, hair: 2 }), rebase: () => {}, onDead: () => fail(Error('手機把畫面收走了')), enhance: () => 'std', glassStrength: () => 'std' });
+  document.documentElement.classList.add('odin-fs'); $('stage').append(stage.canvas); Object.assign(stage.canvas.style, { width: `${w}px`, height: `${h}px` }); stage.size(w, h, dpr, w / 2, h * 0.55); feed = stage.open();
+}
+async function go(name) { // 換圖（和伺服器送的那一包同一種），等素材都到
+  if (map === name) return; herdTo(0); map = name; const [x, y] = AT[name];
+  feed.feed(undefined, { k: 'base', map: name, self: { id: SELF, kd: 'pc', cls: 4002, x, y, dir: 4, st: 0, spd: 150, opt: 0, lv: 99, nm: '', look: [4002, 2, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0] } });
+  if (name === HUB) { const { HUB_NPCS } = await import('./odin-hub-npcs.mjs'); HUB_NPCS.npcs.filter(n => Math.abs(n[1] - x) <= 14 && Math.abs(n[2] - y) <= 14).forEach(([cls, nx, ny], i) => feed.feed({ e: 'in', at: Date.now(), id: 1000 + i, kd: 'npc', cls, x: nx, y: ny, dir: 4, st: 0, spd: 200, opt: 0, lv: 1, nm: '', src: 'sight' })); }
+  await steps(5); await settle();
+  if (!P) { P = stage.probe(x => x); P.balance.pin({}); update = P.parts().camera.update; }
+}
+async function settle() { // 素材都到、而且連續 30 格沒有新的下載；再跳 7 秒：天空照片 6 秒才混完，混的時候一點要讀兩張
+  const end = now() + 240000; for (let calm = 0; calm < 6;) { const s = stage.diagnostics().settle; calm = stage.active() && stage.ready() && !s.tex && !s.baking && !s.behind && !s.looks && !pending ? calm + 1 : 0; if (now() > end) throw Error(`四分鐘還沒載完，網路可能太慢（還在等：${stage.ready() ? '' : '地圖 '}圖 ${s.tex}、下載 ${pending}${s.looks ? '、人物' : ''}${s.baking ? '、光影' : ''}）`); await steps(5); }
+  t += 7000; await steps(5);
+}
+function herdTo(n) {
+  if (!P) return; const { x, y } = P.hero(); while (herd > n) P.local({ e: 'out', id: HERD + --herd, why: 0 });
+  for (; herd < n; herd++) { const r = 2.5 + (herd % 5) * 1.1, q = herd * 2.399; P.local({ e: 'in', id: HERD + herd, kd: 'mob', cls: [1002, 1063, 1113, 1031, 1049][herd % 5], x: Math.round(x + r * Math.cos(q)), y: Math.round(y + r * Math.sin(q)), dir: herd % 8, st: 0, spd: 200, opt: 0, lv: 10, hp: 50, mhp: 50, nm: '' }); }
+}
+const hits = i => { if (i % 9 === 0) for (let k = 0; k < 3; k++) P.local({ e: 'act', s: SELF, t: HERD + (i / 3 + k) % herd, ty: 0, at: Date.now(), amo: 400, dmo: 300, dmg: 317 + (i * 37 + k * 211) % 1900, div: 1, dmg2: 0 }); };
+function hold(on) { // 鏡頭釘在這一刻：原廠每格更新完，換回來
+  const C = P.parts().camera; C.update = update; if (!on) return;
+  const still = ['modelView', 'projection', 'normalMat', 'focus'].map(k => [C[k], [...C[k]]]);
+  C.update = function (...a) { update.apply(this, a); for (const [m, v] of still) for (let i = 0; i < v.length; i++) m[i] = v[i]; };
+}
+// 沉浸運鏡：導演、景深、子畫面照常跑，只有鏡頭走這裡寫死的一段（從俯角繞到貼地抬頭看天，60 格走完再倒著走回來）。導演每次進場會換一種拍法、改版也會變，照他的拍就沒辦法比。
+// 算式同原廠 Renderer/Camera.js:531-551；路線的 pitch、yaw 是度，dist、aim 是格（離主角多遠、看向多高）
+const PATH = { pitch: [215, 168], yaw: [20, 80], dist: [14, 6], aim: [1.5, 4] }, LENS = [4.9239, 0, 0, 0, 0, 2.7475, 0, 0, 0, 0.1, -1.002, -1, 0, 0, -2.002, 0]; // LENS：直向 40 度，導演貼地那一鏡用的
+function track60(C, from) {
+  const u = Math.abs((((t - from) / F / 60 + 1) % 2) - 1), at = k => PATH[k][0] + (PATH[k][1] - PATH[k][0]) * u, [p, y] = [at('pitch'), at('yaw')].map(v => v * Math.PI / 180), [cp, sp, cy, sy] = [Math.cos(p), Math.sin(p), Math.cos(y), Math.sin(y)];
+  const R = [cy, sp * sy, -cp * sy, 0, cp, sp, sy, -sp * cy, cp * cy], [hx, hy] = AT[FIELD], pos = [-hx - 0.5, at('aim'), -hy - 0.5], back = [0, 1, 2].map(k => R[k] * pos[0] + R[k + 3] * pos[1] + R[k + 6] * pos[2]);
+  for (let k = 0; k < 9; k++) { C.modelView[k + Math.floor(k / 3)] = R[k]; C.normalMat[k] = R[k]; } for (let k = 0; k < 3; k++) { C.modelView[k + 12] = back[k] - (k === 2 ? at('dist') : 0); C.focus[k] = -pos[k]; } for (let k = 0; k < 16; k++) C.projection[k] = LENS[k];
+}
+function flight() { const C = P.parts().camera, from = t; C.update = function (...a) { update.apply(this, a); track60(C, from); }; }
+async function setup(s) { // 擺好一個場景。同一串亂數、同一個出手順序，每次擺都一樣
+  held = true; swinging = false; if (P) { hold(false); stage.cameraReset(); } await go(s.map);
+  const { gfx, glass } = P.parts(), [w, h] = VIEW, ms = Date.UTC(2027, 0, 5) + (s.hour - 8) * 3600000;
+  stage.cameraReset(); gfx.forceTime(ms); gfx.forceWeather(s.weather); glass.force({ ms, weather: s.weather, wet: s.weather === 'rain' ? 1 : 0 }); herdTo(s.herd ?? 0); await steps(36); // 半秒內再按一次鏡頭，原廠會回正
+  if (s.look) { stage.cameraLook(w / 2, h * 0.8); for (let i = 1; i <= 20; i++) { await steps(1); stage.cameraLook(w / 2, h * (0.8 - 0.27 * i / 20)); } stage.cameraLook(null); }
+  if (s.fly && !flown) { flown = true; stage.immersive(true); await steps(120); await settle(); stage.cameraReset(); } // 第一次進場先走一遍，天空照片才不會量到一半才載
+  await steps(60); await settle(); if (!s.fly) hold(true); seed = 7; swing = 0; swinging = Boolean(s.herd) && !s.calm; if (s.fly) { stage.immersive(true); flight(); } await steps(60);
+}
+const here = async () => { await beat(); if (document.hidden) throw Error('中途切走了，請再按一次'); };
+const parts = async one => { const out = []; for (let i = 0; i < PARTS; i++) out.push(await one()); return out; };
+const live = () => parts(async () => { let sum = 0; for (let k = 0; k < CHUNK; k++) { await here(); const a = now(); step(); sum += now() - a; } return sum / CHUNK; }); // 照螢幕節奏跑：主程式每格忙多久
+const burst = () => { // 不等螢幕、一口氣畫 CHUNK 格再讀回 1 點（逼顯示晶片真的畫完）：整格多久，不受 60 格上限
+  const { gl } = P.parts(), px = new Uint8Array(4), done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  return parts(async () => { await here(); done(); const a = now(); for (let k = 0; k < CHUNK; k++) step(); done(); return (now() - a) / CHUNK; });
+};
+
+const say = (text, state = '') => { $('say').textContent = text; $('say').className = state; };
+function fail(error) { say(`沒量成：${String(error?.message ?? error).slice(0, 120)}`); $('go').disabled = false; $('go').textContent = '再試一次'; }
+// 收件入口要登入；同一支手機登入過遊戲、而且遊戲沒開著才收得到。不重送
+const send = async fx => { try { const r = await fetch('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ events: [{ actionId: 'immersive_hunt_diag', timestamp: clock(), unclean: false, rows: [{ kind: 'fxprobe', t: clock(), fx }], dev: deviceOf() }] }) }); return r.ok && (await r.json()).ok === true; } catch { return false; } };
+async function measure() {
+  const takes = {}; let last = null;
+  for (const [i, id] of ORDER.entries()) { say(`量測中 ${i + 1}／${ORDER.length}：${SCENES[id]}，手先不要碰`); if (id !== last || SETUP[id].fly) await setup(SETUP[id]); last = id; const main = await live(); (takes[id] ??= []).push({ main, ms: await burst() }); }
+  held = false; return takes;
+}
+async function start() {
+  $('go').disabled = true; $('result').hidden = true; const awake = await navigator.wakeLock?.request('screen').catch(() => null); // 量的時候沒人碰，手機會自己暗掉鎖住
+  try {
+    if (!stage) { say('載入中，約 10～30 秒'); await open(); }
+    const version = new URL(import.meta.resolve('./odin-rbl-bundle/odin-rbl-stage.js')).searchParams.get('v')?.slice(0, 8) ?? 'dev', takes = await measure(), { width, height } = stage.canvas;
+    const r = { version, px: `${width}x${height}`, ...judge(takes) }, line = encode(r), sent = await send(line);
+    $('rows').replaceChildren(...r.rows.map(x => { const tr = document.createElement('tr'); for (const v of [SCENES[x.id], x.ms.toFixed(1), x.main.toFixed(1)]) tr.append(Object.assign(document.createElement('td'), { textContent: v })); return tr; }));
+    say(isHot(r) ? '手機變熱，這次不準。放涼 5 分鐘再量一次' : sentence(r), isHot(r) ? 'done hot' : 'done'); $('line').value = line; $('sent').textContent = sent ? '結果已經自動送出。' : '這次沒辦法自動送出（沒登入遊戲，或遊戲正開著）：請按「複製結果」貼給我們。'; $('result').hidden = false; $('go').textContent = '再量一次'; $('go').disabled = false;
+    lab.done = { line, sent, takes };
+  } catch (error) { held = false; fail(error); lab.error = String(error?.stack ?? error); } finally { void awake?.release(); }
+}
+$('go').addEventListener('click', () => void start());
+$('copy').addEventListener('click', async () => { $('line').select(); try { await navigator.clipboard.writeText($('line').value); $('copy').textContent = '已複製'; } catch { $('copy').textContent = '請長按上面那一行，選「拷貝」'; } });
+// 本機推估表（scripts/phone-lab-estimate.mjs）用同一套場景
+const lab = globalThis.phoneLab = { done: null, error: null, ready: true, SETUP, open, setup, step, hurry(n) { every = n; }, parts: () => P.parts(), look: () => stage.diagnostics() };
+if (new URLSearchParams(location.search).get('auto') === '1') void start();

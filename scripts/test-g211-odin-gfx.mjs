@@ -140,7 +140,7 @@ void test('odin-gfx-glsl: 拿 Legacy 真原文注入 — 錨點恰好一處、�
   const g = injectGround(groundVs, groundFs);
   assert.ok(g);
   keepsOriginal(groundVs, g.vs, ['out vec2 vTextureCoord;']); // camera-polish 2：只加 centroid（多重取樣時地磚接縫不取樣到圖集隔壁那張），算式不變
-  keepsOriginal(groundFs, g.fs, ['textureSample.rgb *= lightmap.a;', 'in vec2 vTextureCoord;']); assert.ok(g.vs.includes('centroid out vec2 vTextureCoord;') && g.fs.includes('centroid in vec2 vTextureCoord;'));
+  keepsOriginal(groundFs, g.fs, ['textureSample.rgb *= lightmap.a;', 'in vec2 vTextureCoord;', 'textureSample    *= texture( uTileColor, vTileColorCoord.st);']); assert.ok(g.fs.includes('g211Tile = texture( uTileColor, vTileColorCoord.st); textureSample *= g211Tile;')); assert.equal(g.fs.match(/texture\(\s*uTileColor/g).length, 1, 'C8：格色只讀一次'); assert.ok(g.vs.includes('centroid out vec2 vTextureCoord;') && g.fs.includes('centroid in vec2 vTextureCoord;'));
   assert.match(g.fs, /textureSample\.rgb \*= g211Shade\(lightmap\.a\);/);
   assert.match(g.fs, /vec3 g211Shade\(float a\) \{\n\s*if \(uG211On < 0\.5\) return vec3\(a\);/, 'off = Legacy lightmap.a');
   assert.match(g.fs, /if \(uG211Grade <= 0\.0\) return c \* \(vec3\(1\.0\) \+ uG211TintD\);/, 'grade off = original colour (R6: times 1 + tint delta, uniform default 0)');
