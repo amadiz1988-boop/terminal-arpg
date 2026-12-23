@@ -315,8 +315,8 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
   const groundFree = Ground.free;
   Ground.free = function (g) {
     if (bake?.texture) (g ?? gl).deleteTexture(bake.texture);
-    lit.leave(); bake = null; mapName = '';
-    return groundFree.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
+    bake = null; mapName = '';
+    lit.leave(); return groundFree.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
   };
   // R41 R2e G（冷快取 netlog：g8l_hub 烘焙圖在 Ground.init 才開始抓，排在地形與貼圖後面，傳送後 63.7 秒才到、擋住揭露）：目的地一確定（頁面送出傳送：
   // odin-rbl-stage prime；新地圖的畫面到了：enter）就以高優先序先抓，loadBake 拿同一份回應。只留最新一張（換了目的地就丟前一張）。
