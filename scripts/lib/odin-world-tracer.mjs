@@ -334,7 +334,7 @@ export function crcOf(buffer) { const u = new Uint32Array(buffer.buffer, buffer.
 
 // 貼圖上標好會亮的框（glow：貼圖名 → [左, 上, 右, 下, 種類]，百分比）→ 世界座標的光源：框的中心在三角形裡就算一盞，往外 0.4 格。windows：暖黃；magic：取框裡貼圖自己的顏色。
 export function glowLights(scene, glow, side, charts) {
-  const m = scene.models.buffer, out = [], face = new Int8Array(m.length / 27).fill(1), S = String.fromCharCode(92), nameOf = i => scene.names[i].replaceAll(S, '/').toLowerCase();
+  const m = scene.models.buffer, out = [], face = new Int8Array(m.length / 27).fill(1), S = String.fromCharCode(92), ko = t => ([...t].every(c => c.charCodeAt(0) < 256) ? new TextDecoder('euc-kr').decode(Uint8Array.from(t, c => c.charCodeAt(0))) : t), nameOf = i => ko(scene.names[i]).replaceAll(S, '/').toLowerCase(); // 原廠載入器把韓文檔名讀成 latin1，標記表是正常韓文；已經轉過的不會再轉
   charts.forEach((c, i) => { face[c.t] = side[i]; if (c.t2 >= 0) face[c.t2] = side[i]; });
   scene.models.infos.forEach((info, i) => { const list = glow[nameOf(i)]; if (!list) return; const [o, w, h] = [scene.mats[i * 4], scene.mats[i * 4 + 1], scene.mats[i * 4 + 2]];
     const color = b => { let r = 0, g = 0, l = 0; for (let y = Math.floor(b[1] / 100 * h); y < b[3] / 100 * h; y++) for (let x = Math.floor(b[0] / 100 * w); x < b[2] / 100 * w; x++) { const p = scene.texels[o + y * w + x]; r += p & 255; g += p >> 8 & 255; l += p >> 16 & 255; } const k = Math.max(r, g, l, 1); return [r / k, g / k, l / k]; };
