@@ -32,7 +32,7 @@ import Guild from './vendor/rbl/__stubs__/Engine/MapEngine/Guild.js'; // G8L-211
 import Texture from './vendor/rbl/Utils/Texture.js'; import { texturesLoading, texturesReset } from './odin-rbl-textures.mjs';
 import PACKET from './vendor/rbl/__stubs__/Network/PacketStructure.js';
 import Damage from './vendor/rbl/Renderer/Effects/Damage.js'; import SpriteRenderer from './vendor/rbl/Renderer/SpriteRenderer.js'; import { installTwDamage, loadTwDamage, uploadTwDamage, twMobIds } from './odin-tw-damage.mjs'; import { installMobHpBar } from './odin-mob-hpbar.mjs'; import { installEffectKeep, installMobSwarm } from './odin-mob-swarm.mjs'; import { installTwMobSound } from './odin-tw-mob-sound.mjs'; // G8L-211 TW damage numbers
-import EffectManager from './vendor/rbl/Renderer/EffectManager.js'; import { installEffectFree } from './odin-rbl-effect-free.mjs'; // G8L-211 mem-growth: an effect's own texture goes when it ends
+import EffectManager from './vendor/rbl/Renderer/EffectManager.js'; import { installEffectFree, keepPrograms, warmEffects } from './odin-rbl-effect-free.mjs'; // G8L-211 mem-growth: an effect's own texture goes when it ends
 import EffectConst from './vendor/rbl/DB/Effects/EffectConst.js';
 import { createRblFeed, entryLook } from './odin-rbl-feed.mjs';
 import DB from './vendor/rbl/DB/DBManager.js';
@@ -336,7 +336,9 @@ function boot(aliases) {
   Thread.send('CLIENT_FILES_ALIAS', aliases ?? {});
   Renderer.gl = shellGl(getContext(Renderer.canvas, contextOptions())); countGl(Renderer.gl); // G8L-211 crash-report: live textures / buffers (odin-hunt-diary.mjs), from the context's first object
   if (!Renderer.gl) throw new Error('WebGL is not available');
+  keepPrograms(Renderer.gl); // FPS-1（12/23）：同一支著色器一頁只編一次
   Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn(), k => balance.amount(k))); glass = installStageGlass(Renderer.gl, () => gfxOn(), () => hunt?.heroUv() ?? heroUv, () => glassOn(), () => glassAway(), () => gfx.lamps(), k => balance.amount(k)); // before the first map: Legacy compiles the ground / model / sprite shaders once; the glass compiles and draws its programs once here (the warm, behind the logo)
+  hunt?.warm(Renderer.gl); warmEffects(Renderer.gl, lookIdle); // FPS-1（12/23）：天空與技能特效的著色器也在 logo 期間編好，第一次抬頭、第一次放技能不再當場編
   scopeOverlays();
   EntityEngine();
   SkillEngine();

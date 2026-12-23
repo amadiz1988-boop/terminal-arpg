@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test, { after, before } from 'node:test';
 import { chromium } from 'playwright';
 import { leakProbe } from './lib/leak-probe.mjs';
-import { glCounter, recoveryServer, stepClock } from './lib/swarm-recovery-page.mjs';
+import { compileLog, glCounter, recoveryServer, stepClock } from './lib/swarm-recovery-page.mjs';
 
 let browser;
 before(async () => { browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); });
@@ -25,7 +25,7 @@ async function scene({ mutate, play = battle, args = [60, 5] } = {}) {
   const server = await recoveryServer({ mutate }), context = await browser.newContext({ viewport: { width: 160, height: 208 } }), page = await context.newPage(), errors = [];
   page.on('pageerror', e => errors.push(e.message));
   try {
-    for (const f of [stepClock, leakProbe, glCounter]) await page.addInitScript(f);
+    for (const f of [stepClock, leakProbe, glCounter, compileLog]) await page.addInitScript(f);
     await page.goto(server.url);
     for (const end = Date.now() + 240000; ;) { const s = await page.evaluate(() => ({ ready: window.__page?.ready, error: window.__page?.error })); assert.ok(!s.error, s.error); if (s.ready) break; assert.ok(Date.now() < end, '舞台四分鐘沒開起來'); await new Promise(r => setTimeout(r, 500)); }
     const seen = await page.evaluate(play, args);
@@ -71,6 +71,22 @@ test('斷界定格 7 秒、30 隻同一刻倒下，連續三刀：不降級，10
 test('改壞也抓得到：定格那段當成卡（場景沒畫沒有告訴降級器）', { timeout: 600000 }, async () => {
   const seen = await scene({ play: strike, mutate: { 'odin-rbl-stage.mjs': ['if (drawn === shown) balance.hold(1, performance.now()); shown = drawn;', ''] } }); assert.throws(() => judgeStrike(seen), /定格那段被當成卡/);
 });
+
+// FPS-1（使用者 12/23：忽然卡）：地圖出來之後，第一次抬頭、第一次打怪、停打再打、第一次打雷、第一次進沉浸、換一張圖，都不再當場編著色器（擋風玻璃自己的那幾支歸玻璃的工作單，不算）
+const surprises = async () => {
+  const { run, swarm, stage, enter } = window.__page.do, seen = {}; let gfx = null; stage.probe(({ parts }) => { gfx = parts().gfx; });
+  const during = async (name, act, ms = 1500) => { const n = window.__compiled.length; await act(); await run(ms); seen[name] = window.__compiled.slice(n).filter(file => !file.startsWith('odin-glass')); };
+  await during('第一次抬頭', async () => { for (let y = 190; y > 60; y -= 10) { stage.cameraLook(80, y); await run(17); } stage.cameraLook(null); });
+  await during('第一次打怪', () => swarm(8), 3000);
+  await during('停打 12 秒再打', async () => { swarm(0); await run(12000); swarm(8); }, 3000);
+  await during('第一次打雷', async () => { gfx.forceWeather('storm'); await run(500); gfx.forceThunder(); });
+  swarm(0); document.documentElement.classList.add('odin-fs'); await run(5000); // 全螢幕穩定 3 秒後的閒置預熱（odin-hunt-stage.mjs WARM_MS：景深、小格）是設計好的
+  await during('第一次進沉浸', () => stage.immersive(true)); stage.immersive(false);
+  await during('換一張圖再打', async () => { await enter('prt_fild05'); swarm(8); }, 3000);
+  return { seen };
+};
+const judgeSurprises = ({ seen, errors }) => { assert.deepEqual(errors, []); assert.deepEqual(seen, Object.fromEntries(Object.keys(seen).map(k => [k, []]))); assert.equal(Object.keys(seen).length, 6); };
+test('遊玩中一支著色器都不編：第一次抬頭、第一次打怪、停打 12 秒再打、第一次打雷、第一次進沉浸、換一張圖', { timeout: 600000 }, async () => { judgeSurprises(await scene({ play: surprises })); });
 
 // [改壞什麼, 檔, 原文, 換成, 要抓到什麼]：每一種「放大」或「不還」都要被同一套判定抓到，而且是抓到那一樣
 const MUTANTS = [

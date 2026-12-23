@@ -9,7 +9,7 @@
 // - 還在載就被 free（怪死了、換圖）：載好那一刻直接刪，不留在實例上。
 // - buffers：init 另外建、free 也不刪的頂點緩衝（Cylinder.js:181 this.buffer）。
 // 同一類：WebGL.createShaderProgram 連結成功後不刪兩個 shader（Utils/WebGL.js createShaderProgram，只在失敗時刪）；後製通道與特效類別在
-// 檔位切換、最後一個實例結束時刪程式（PostProcess 各通道 static clean、EffectManager.js:592-595 constructor.free）、下次再重編，shader 每輪留 2 個
+// 檔位切換、最後一個實例結束時刪程式（PostProcess 各通道 static clean、EffectManager.js:592-595 constructor.free）、下次再重編（12/23 起不再重編，見 keepPrograms），shader 每輪留 2 個
 // （實測下雨自動狩獵 15 分鐘 +126 個）。連結成功後就標記刪除：WebGL 規格上程式照常可用，程式刪掉時才一起釋放。
 
 import ThreeDEffect from './vendor/rbl/Renderer/Effects/ThreeDEffect.js';
@@ -20,9 +20,25 @@ import Level99Bubble from './vendor/rbl/Renderer/Effects/Level99Bubble.js';
 import MagicRing from './vendor/rbl/Renderer/Effects/MagicRing.js';
 import PropertyGround from './vendor/rbl/Renderer/Effects/PropertyGround.js';
 import SwirlingAura from './vendor/rbl/Renderer/Effects/SwirlingAura.js';
+import BoltRain from './vendor/rbl/Renderer/Effects/BoltRain.js';
+import CastCircle from './vendor/rbl/Renderer/Effects/CastCircle.js';
+import CastCone from './vendor/rbl/Renderer/Effects/CastCone.js';
+import CastFunnel from './vendor/rbl/Renderer/Effects/CastFunnel.js';
+import CastRing from './vendor/rbl/Renderer/Effects/CastRing.js';
+import EffectPrim from './vendor/rbl/Renderer/Effects/EffectPrim.js';
+import IceSpikes from './vendor/rbl/Renderer/Effects/IceSpikes.js';
+import LockOnTarget from './vendor/rbl/Renderer/Effects/LockOnTarget.js';
+import LPEffect from './vendor/rbl/Renderer/Effects/LPEffect.js';
+import MagicTarget from './vendor/rbl/Renderer/Effects/MagicTarget.js';
+import QuadHorn from './vendor/rbl/Renderer/Effects/QuadHorn.js';
+import RotateLine from './vendor/rbl/Renderer/Effects/RotateLine.js';
+import RsmEffect from './vendor/rbl/Renderer/Effects/RsmEffect.js';
+import SpiderWeb from './vendor/rbl/Renderer/Effects/SpiderWeb.js';
+import SpiritSphere from './vendor/rbl/Renderer/Effects/SpiritSphere.js';
+import StrEffect from './vendor/rbl/Renderer/Effects/StrEffect.js';
+import WarlockSphere from './vendor/rbl/Renderer/Effects/WarlockSphere.js';
 import WebGL from './vendor/rbl/Utils/WebGL.js';
 import Renderer from './vendor/rbl/Renderer/Renderer.js';
-import PostProcess from './vendor/rbl/Renderer/Effects/PostProcess.js';
 import CloudWeatherEffect from './vendor/rbl/Renderer/Effects/CloudWeatherEffect.js';
 import RainWeather from './vendor/rbl/Renderer/Effects/RainWeather.js';
 import MapRenderer from './vendor/rbl/Renderer/MapRenderer.js';
@@ -36,7 +52,6 @@ export function installEffectFree() {
   freeLinkedShaders(WebGL);
   freeCloudTextures(CloudWeatherEffect);
   for (const W of [CloudWeatherEffect, RainWeather]) freeDroppedWeather(W);
-  freePassPrograms(PostProcess, WebGL);
   freeMapData({ MapRenderer, Water, Altitude });
 }
 
@@ -53,25 +68,33 @@ export function freeMapData({ MapRenderer, Water, Altitude }) {
   MapRenderer.free = function () { const r = free.apply(this, arguments); Altitude.init(EMPTY_GAT); return r; }; // oxlint-disable-line prefer-rest-params
 }
 
-// G8L-211 leak-guard：後製通道（Effects/Shaders/*.js、odin-gfx 光場…）每次登記都在 init 編新 program，clean 只把參照設 null、不 deleteProgram
-// （CAS.js:47-75、Bloom.js:114-170 等，原廠快照 robrowser-b6ee6af5 同樣）；換圖時 PostProcess.clean 清掉、載完再登記（MapRenderer.js:294、:574-586），
-// 每換一次圖每個通道漏一個 program。外包 PostProcess.register：記下這個通道 init 時建的 program，它的 clean 之後刪掉（之後才登記的通道都包到）。
-export function freePassPrograms(Pass, api) {
-  const register = Pass?.register;
-  if (typeof register !== 'function' || register.freesPrograms) return;
-  Pass.register = Object.assign(function (module, ...rest) {
-    if (module && typeof module.init === 'function' && typeof module.clean === 'function' && !module.init.ownPrograms) {
-      const init = module.init, clean = module.clean;
-      let made = [];
-      module.init = Object.assign(function (...args) {
-        const create = api.createShaderProgram;
-        api.createShaderProgram = function (...args) { const program = create.apply(this, args); if (program) made.push(program); return program; };
-        try { return init.apply(this, args); } finally { api.createShaderProgram = create; }
-      }, { ownPrograms: true });
-      module.clean = function (gl, ...rest) { const result = clean.call(this, gl, ...rest); for (const program of made) gl?.deleteProgram(program); made = []; return result; };
-    }
-    return register.call(this, module, ...rest);
-  }, { freesPrograms: true });
+// FPS-1（使用者 12/23：忽然卡）：同一份著色器原始碼一頁只編一次。原廠的特效類別在最後一個實例演完時、地圖與後製通道在換圖時都丟掉自己的程式，下次要用再編
+// （EffectManager.js:592-595、:509；CAS.js:47-75；MapRenderer.js:276-294、:574-586）：停打 10 秒再打、換圖、斷線重連、切背景回來都頓一下。這裡刪的時候不刪、
+// 再要就給原來那一支，留到關頁（全部六十來支，不佔貼圖記憶體；原廠後製通道的 clean 不刪程式，以前每換一次圖各漏一支，現在也不會了）。貼圖、緩衝照原廠的時機放。
+// 可以共用：原廠和我們的模組每次畫之前都自己設 uniform。換 WebGL 環境由殼重放（odin-rbl-context.mjs）。gl：舞台的環境，建好就裝（第一支程式之前）。
+export function keepPrograms(gl, api = WebGL) {
+  const made = new Map(), create = api.createShaderProgram, drop = gl.deleteProgram; // made：原始碼 → 程式
+  gl.deleteProgram = program => { if (![...made.values()].includes(program)) drop.call(gl, program); };
+  api.createShaderProgram = function (g, vs, fs, ...rest) {
+    if (g !== gl) return create.call(this, g, vs, fs, ...rest);
+    const source = `${vs}\n${fs}`;
+    if (!made.has(source)) made.set(source, create.call(this, g, vs, fs, ...rest));
+    return made.get(source);
+  };
+}
+
+// FPS-1：原廠等第一個實例要畫了才編（EffectManager.js:509），第一次放某種技能就頓一下。logo 期間先編好，放進上面那張表；idle：一個閒置時段編一類，不連成一個長停頓。
+// 只編程式：init 一編完就打斷，它的貼圖幾時載、畫在角色前面還是腳下（renderBeforeEntities 是 init 設的）照舊等真的用到才來。瀑布（地圖物件，載圖時就用到）與單色地磚（工廠函式，沒有現成的類別）不在這裡。
+export function warmEffects(gl, idle) {
+  StrEffect.init(gl); // 編之前會先建自己的緩衝：在 boot 裡做，換 WebGL 環境時殼才會重放
+  const list = [EffectPrim, Cylinder, BoltRain, LockOnTarget, MagicTarget, CastCircle, CastRing, CastCone, CastFunnel, MagicRing, QuadHorn, RotateLine, IceSpikes, PropertyGround, SpiritSphere, WarlockSphere, LPEffect, SpiderWeb, GroundAura, SwirlingAura, Level99Bubble, RsmEffect];
+  const next = () => {
+    const Effect = list.shift(), create = WebGL.createShaderProgram;
+    WebGL.createShaderProgram = function (...args) { create.apply(this, args); throw new Error('compiled'); };
+    try { Effect.init(gl); } catch { /* 編好了；編不過的，第一次用到時照原廠 */ } finally { WebGL.createShaderProgram = create; }
+    if (list.length) idle(next);
+  };
+  idle(next);
 }
 
 // G8L-211 leak-guard：原廠雲霧／雨是單例，換圖時直接把舊實例丟掉不叫 free（CloudWeatherEffect.js:73-76、:97-100；RainWeather.js:446-448、

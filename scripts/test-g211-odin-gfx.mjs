@@ -221,6 +221,12 @@ void test('odin-gfx install: C 只在有新特效 4 秒內啟用；換圖 clean 
   assert.equal(r.mods()[0].isActive(), false, 'setting off: no pass');
 });
 
+void test('odin-gfx install: 技能光的三支程式裝的時候編好；每次重新登記（換圖、斷線重連、切背景回來）只重建四邊形（FPS-1：以前進場第一格才編、每次進場重編）', () => {
+  const r = rig(), create = r.WebGL.createShaderProgram; let late = 0; r.WebGL.createShaderProgram = function (...a) { late++; return create.apply(this, a); };
+  for (let i = 0; i < 3; i++) { r.frame(); assert.equal(r.mods().length, 1); assert.match(r.mods()[0].program().fs, /uGlow/); r.PostProcess.clean(); }
+  assert.equal(late, 0);
+});
+
 void test('odin-gfx install: 每幀 0 次 gl.getParameter（Chrome 要和 GPU 程序同步，R4 實量是最大成本）；狀態改由 trackGlState 記', () => {
   const r = rig();
   r.frame(); r.EffectManager.add();

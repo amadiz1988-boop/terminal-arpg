@@ -96,6 +96,7 @@ export function installCinema({ director, lens, film: filmed = true, amount = ()
   const skyDome = createSky({ small: () => GraphicsSettings.performanceMode }), legacySky = Sky.render; // 照片天空：效能模式用 2048 版
   Sky.render = (gl, modelView, projection, fog, tick) => {
     if (director().on() || skyLook().cave === true) skyDome.draw(gl, modelView, projection, tick, fog.exist ? fog.color : undefined); // 洞穴：俯瞰時中間與牆外的黑洞也透出星雲（cave-nebula）
+    else skyDome.warm(gl);
     legacySky(gl, modelView, projection, fog, tick);
   };
   // 包 1 Legacy's damage numbers are world-sized sprites (Damage.js:574-653): a close view makes them cover the screen. While the director's view is
@@ -149,6 +150,7 @@ export function installCinema({ director, lens, film: filmed = true, amount = ()
     // G8L-211 iphone-hang 17:15（一按沉浸就卡死，按下時同步編譯約 0.2 s）：全螢幕穩定後的閒置時段先裝好景深、編好它的兩支程式，並馬上說「關」
     // （不掛深度貼圖、不建模糊緩衝，odin-dof set(false)）；按下時只剩掛深度。沒先暖過的照舊在按下時裝。
     warm() { if (!dof && install()) dof.set(false); },
+    warmSky: gl => skyDome.start(gl), // 天空更早：全螢幕一開就能抬頭，洞穴一進去就有天空
     contextRestored() { dof?.contextRestored(); skyDome.contextRestored(); }, // 換了新的 WebGL 環境（odin-rbl-context.mjs parts）
     set(on) {
       film?.set(on);
