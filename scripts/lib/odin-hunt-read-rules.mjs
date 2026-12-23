@@ -108,6 +108,12 @@ export function stuckBlind(mod, every, hero, ms = 900000) {
   w.frames.forEach((f, i) => { const m = snaps[i].get(f.d.foe), v = f.out?.main; if (!v || f.d.departing || f.d.rig === 'D') { run = 0; return; } const h = boxOf(v, f.hero, hero, w.aspect), e = m && Math.hypot(m[0][0] - f.hero[0], m[0][1] - f.hero[1]) < 2.5 ? boxOf(v, m[0], m[1], w.aspect) : null;
     run = inFrame(h) < 0.75 || (e && (inFrame(e) < 0.5 || over(e, h) > 0.45 || over(h, e) > 0.6)) ? run + 16 : 0; most = Math.max(most, run); }); return most;
 }
+// 看穿地面：近裁面是 1 格，畫面下半部哪一條視線在一格之內就碰到地面，那一塊地就被裁掉、露出底色。回傳被裁掉的面積佔畫面幾成（下半部 12 條 × 5 點）。
+function holeOf(v, ground, aspect) {
+  const d0 = v.aim.map((x, i) => x - v.eye[i]), l = Math.hypot(...d0), f = d0.map(x => x / l), g = Math.hypot(f[0], f[1]), r = [f[1] / g, -f[0] / g, 0], u = [-f[0] * f[2] / g, -f[1] * f[2] / g, g], k = Math.tan((v.fov / 2) * DEG); let n = 0;
+  for (let j = 0; j < 12; j++) for (let i = -2; i <= 2; i++) { const d = [0, 1, 2].map(q => f[q] + r[q] * i * 0.45 * k * aspect + u[q] * (j / 12 - 1) * k); if ([0.25, 0.4, 0.55, 0.7, 0.85, 1].some(s => v.eye[2] + d[2] * s < ground(v.eye[0] + d[0] * s, v.eye[1] + d[1] * s))) n++; }
+  return n / 120;
+}
 export const READ_RULES = [
   ['看得懂在打誰 ≥75%、主角被切 ≤7%、硬切 ≤2.5 刀／分，仰角環繞與低機位不比改前少（工作單第 3、4 項）：走路打波利、大小混雜、騎乘、弓手法師，各九段', mod => {
     // 改前（同一把尺）：看得懂 67／56／36／47%、被切 10／11／31／5%、每分鐘 4.9／4.9／4.9／4.3 刀；仰角環繞 12.0%、貼地弧 2.0%、低機位 45.2%、看得到地平線 85.1%、洞穴看得懂 55%
@@ -127,6 +133,12 @@ export const READ_RULES = [
   ['耐打的怪（一隻打 40 秒）、每 4～5 格一顆石頭：看不懂在打誰最久 10 秒——滿 8 秒還找不到滑的路就用切的，不等離上一刀滿 24 秒（實量最久 8.7 秒、改前 52～76 秒）', mod => {
     for (const every of [4, 5]) for (const [name, hero] of [['徒步', FOOT], ['騎乘', MOUNT]]) { const ms = stuckBlind(mod, every, hero); assert.ok(ms <= 10000, `每 ${every} 格一顆石頭、${name}：連續 ${(ms / 1000).toFixed(1)} 秒看不懂在打誰`); }
   }],
+  ['起伏地上不看穿地面（貼地弧、反打、離場回程）：畫面下緣露出底色（≥2% 畫面）的時間 ≤1%、不是離場的鏡頭最多不到 8% 的畫面（真地形實量 0.2%、4%；離場受速度上限管，陡坡上偶爾慢一點才抬起來；改前貼地弧 14% 的時間、最多半個畫面）', mod => {
+    const hills = (x, y) => 2.2 * Math.sin(x / 3.1) * Math.cos(y / 3.7) + 3 * Math.sin(x / 19); let all = 0, seen = 0, most = 0;
+    for (const aspect of [0.46, 2.16]) { const w = world(mod, { smooth: true, ground: hills, body: j => (j === 'hero' ? FOOT : SIZE[1002]) }); w.aspect = aspect; w.director.set(true, w.tick); w.run(420000, hunt(w, { smooth: true, killMs: 5200 }));
+      w.frames.forEach((f, i) => { if (i % 5 || !f.out || f.d.shot === 'N6') return; const a = holeOf(f.out.main, hills, aspect); all++; seen += a >= 0.02; if (!f.d.departing) most = Math.max(most, a); }); }
+    assert.ok(seen / all <= 0.01 && most < 0.08, `看得到洞 ${pc(seen / all)} 的時間、最大 ${pc(most)} 的畫面`);
+  }],
   ['圖的外框、落在畫面裡幾成、誰蓋住誰（純函式）：近的蓋遠的才算、圖填不滿外框所以左右只算中間六成；站到鏡頭後面沒有外框；原廠像素外框換成格（波利 37×30 像素＝半寬 0.53、頂高 1.06 格），揮手馬上變大、每秒縮半格', mod => {
     const size = mod.spriteSize({ x1: -18.5, x2: 18.5, y1: 30, y2: -7 }, 5, 5, false), hero = mod.spriteSize({ x1: -17.5, x2: 17.5, y1: 61, y2: -5 }, 5, 5, true); [[size[0], 0.529], [size[1], 1.057], [hero[0], 0.7], [hero[1], 2.593]].forEach(([a, b], i) => assert.ok(Math.abs(a - b) < 0.001, `圖的大小第 ${i} 個：${a}，應為 ${b}`));
     const wide = { x1: -35, x2: 35, y1: 60, y2: -7 }, small = { x1: -18.5, x2: 18.5, y1: 30, y2: -7 }, up = mod.spriteSize(wide, 5, 5, false, size, 16), down = mod.spriteSize(small, 5, 5, false, up, 500), rest = mod.spriteSize(small, 5, 5, false, up, 5000); assert.ok(Math.abs(up[0] - 1) < 1e-9 && Math.abs(down[0] - 0.75) < 1e-9 && Math.abs(rest[0] - size[0]) < 1e-9, `揮手：${up[0]} → 半秒後 ${down[0]} → 5 秒後 ${rest[0]}`);
@@ -135,8 +147,8 @@ export const READ_RULES = [
     assert.equal(mod.part(b), 1); same(mod.part(at(10, 0)), 0.5, '一半在畫面外'); assert.equal(mod.part(at(12, 0)), 0); assert.equal(mod.part(null), 0); same(mod.part(b, { x0: 0, x1: 1, y0: -1, y1: 1 }), 0.5, '指定的框');
     assert.equal(mod.covers(front, b), 1, '同樣大、近一半距離：整個蓋住'); assert.equal(mod.covers(b, front), 0, '遠的蓋不到近的'); same(mod.covers(at(1, -5), b), 0.1, '近的那張站開一格：只有中間六成那一塊碰到'); assert.equal(mod.covers(at(2, -5), b), 0); assert.equal(mod.covers(null, b), 0);
   }],
-  ['隔著打（弓手、法師）：打到不在畫面裡的怪，鏡頭馬上有動作——四成五的時候不到四分之一秒（出手後 150 毫秒內不切），不是先等 0.4 秒、也不是一直等到能滑；法師一開始唱咒語就算', mod => {
-    const r = reactions(mod); assert.ok(r.length >= 40, `前提：換到畫面外的目標 ${r.length} 次`); const in_ = ms => r.filter(x => x <= ms).length / r.length; assert.ok(in_(250) >= 0.3 && in_(1000) >= 0.55, `四分之一秒內有動作的只有 ${pc(in_(250))}、一秒內 ${pc(in_(1000))}`); // 實量 45%、66%（樣本 56 次）；先等 0.4 秒的話 7%
+  ['隔著打（弓手、法師）：打到不在畫面裡的怪，鏡頭馬上有動作——一半以上的時候不到四分之一秒（出手後 150 毫秒內不切），不是先等 0.4 秒、也不是一直等到能滑；法師一開始唱咒語就算', mod => {
+    const r = reactions(mod); assert.ok(r.length >= 40, `前提：換到畫面外的目標 ${r.length} 次`); const in_ = ms => r.filter(x => x <= ms).length / r.length; assert.ok(in_(250) >= 0.5 && in_(1000) >= 0.7, `四分之一秒內有動作的只有 ${pc(in_(250))}、一秒內 ${pc(in_(1000))}`); // 實量 58%、76%（樣本 59 次）；先等 0.4 秒的話 7%、正在滑的不准馬上改道 45%
     // 上一刀已經超過 24 秒：滑得過去就滑，滑不過去就把那一刀用在這裡；正在播巡迴弧：不必硬轉完（剛切進弧，不准再切一刀，所以要等有路可以滑；硬轉完的話 5 秒內都沒動作）
     const free = Array.from({ length: 8 }, (_, k) => react(mod, x => x.sinceCut >= 24200 && !x.slide && x.age > 1500 && !/^N[268]/.test(x.shot), k)); assert.ok(free.filter(ms => ms <= 250).length >= 6, `離上一刀很久了，換到 7 格外的目標，八個方向的反應：${free.join('、')} 毫秒`);
     const arc = Array.from({ length: 8 }, (_, k) => react(mod, x => /^N2/.test(x.shot) && x.age > 500, k)); assert.ok(arc.every(ms => ms <= 4000) && arc.filter(ms => ms <= 1500).length >= 4, `正在播巡迴弧時換到 7 格外的目標，八個方向的反應：${arc.join('、')} 毫秒`);

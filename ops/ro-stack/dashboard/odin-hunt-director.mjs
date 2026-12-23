@@ -550,7 +550,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     // 高空（比主角高 12 格以上）的每一幀：畫面四角不出圖（地圖最外圈內縮 20 格，這裡用排航線時的 30 格，多的留給滑軌的前後，所以起飛時高 6 格就開始壓、下降時留到 11 格；外面是城牆與黑底）——排航線時關鍵點已經壓過，這裡管關鍵點之間與主角走遠之後。
     const [mw, mh] = size(), inMap = (x, y) => x >= FLIGHT.fit && y >= FLIGHT.fit && x <= mw - FLIGHT.fit && y <= mh - FLIGHT.fit;
     const fit = v => { if (v.eye[2] - h[2] < (v.seg === 'X1' ? 6 : 11)) return v; const [yaw, dip] = bearing(v); return { ...v, aim: fitAim(v.eye, yaw, dip, v.fov + 6, aspect(), inMap, h[2], 0.5, cave() ? null : (x, y) => x >= 0 && y >= 0 && x <= mw && y <= mh) }; };
-    const main = fit(view);
+    const main = sunk(fit(view));
     // 子畫面的開關（§5.4 R5 三條）：開＝主角小於畫面 5% 或出框；關＝主角 ≥ 6.5%、在框內、看得見，而且之後 6 秒都如此（航線是排好的，導播先看後面）。
     const see = heroIn(last ?? main), ahead = u => heroIn(at(u));
     const good = x => x.size >= HUNT.pipClose && x.clear, home = main.seg === 'X8' || main.seg === 'LAND', stays = (home || main.seg === 'X3') && good(see) && [2, 4, HUNT.pipAheadS].every(a => good(ahead(d.u + a)));
@@ -580,13 +580,18 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
     const far = b => Math.max(Math.abs(b.x0), Math.abs(b.x1), Math.abs(b.y0), Math.abs(b.y1)), base = Math.tan((view.fov / 2) * DEG), need = Math.tan((last.fov / 2) * DEG) * Math.max(far(H) / 0.95, E ? far(E) / 1.05 : 0);
     return { ...view, fov: (2 * Math.atan(clamp(need, base, base * 1.35))) / DEG };
   }
+  // 整個畫面抬到剛好不看穿地面：近裁面是 1 格，鏡頭前一格內的地面碰到畫面下緣就會被裁掉、露出一片底色（鏡頭放低、前面的地又比較高時）。看下緣的左、中、右三條視線走到一格時離地多高；不鑽地（至少離地 0.25 格）也在這裡管。
+  function sunk(v) {
+    project(v, v.aim, 1); const { f, r, u } = axes, k = Math.tan((v.fov / 2) * DEG), side = k * aspect(), e = v.eye; let up = ground(e[0], e[1]) + 0.25 - e[2];
+    for (const x of [-side, 0, side]) for (const s of [0.5, 1]) up = Math.max(up, ground(e[0] + (f[0] + r[0] * x - u[0] * k) * s, e[1] + (f[1] + r[1] * x - u[1] * k) * s) - e[2] - (f[2] - u[2] * k) * s);
+    return up > 0 ? { ...v, eye: [e[0], e[1], e[2] + up], aim: [v.aim[0], v.aim[1], v.aim[2] + up] } : v;
+  }
   function settle(view, dt, speedCap, keep) {
     if (!last) rail.reset();
     const was = last, close = was && speedCap !== null ? near(was.eye) : Infinity, floor = was ? ground(was.eye[0], was.eye[1]) : 0;
     const v = rail.step(view, dt, { aspect: aspect(), keep, turn: speedCap ?? 1, slow: speedCap === null ? RAIL.slow : RAIL.turn, cap: was && speedCap !== null ? (eye, move) => speedCap * Math.min(flowCap(Math.min(was.eye[2] - floor, eye[2] - ground(eye[0], eye[1])), was, move), close) : null });
     const [y0, p0] = bearing(view), [y1, p1] = bearing(v); off = Math.max(Math.abs(turnTo(y0, y1)), Math.abs(p1 - p0));
-    const up = speedCap === null ? liftEye([...v.eye])[2] - v.eye[2] : 0; // 滑過地面的起伏時不鑽地：整個畫面一起抬（離場的航線自己有高度與速度上限）
-    return (last = up > 0 ? { ...v, eye: [v.eye[0], v.eye[1], v.eye[2] + up], aim: [v.aim[0], v.aim[1], v.aim[2] + up] } : v);
+    return (last = speedCap === null ? sunk(v) : v); // 滑過地面的起伏時不鑽地、不看穿地面（離場的在排航線的位置就抬好，由滑軌照速度上限走過去）
   }
   function note(key, now) { const row = ledger.at(-1); if (row && row.key === key && now - row.to < 200) row.to = now; else ledger.push({ key, from: lastTick, to: now }); while (ledger.length && ledger[0].to < now - HUNT.windowMs) ledger.shift(); seenAt[key] = now; }
   function setFoe(id, now, blow) {
@@ -693,7 +698,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
         const povOver = Boolean(take.pov) && age >= HUNT.povMs; // POV 每次 ≤ 2.4 秒是硬上限：配額滿了也照切（記為世界的切）
         if (hold >= 0 && !take.landed && take.alive && !take.alive()) badSince = Math.min(badSince ?? tick, tick - 400);
         if (hold >= 0 && badSince === null && (!take.alive || off < 1.5)) take.landed = true; // 仰角環繞：朝向也追到了才算到位
-        const lost = lostSince !== null && tick - lostSince >= 400, bad = badSince !== null && tick - badSince >= 400 && age >= (lost ? HUNT.subBeatMs : take.th && !afar() ? take.min + slideMs : hold >= HUNT.subBeatMs ? HUNT.subBeatMs : HUNT.minShotMs); // 看不到主角、或這一鏡已經到位 0.8 秒就換；還在滑的至少播 2 秒；巡迴弧要轉完
+        const lost = lostSince !== null && tick - lostSince >= 400, bad = badSince !== null && tick - badSince >= 400 && age >= (lost ? HUNT.subBeatMs : take.th && !afar() ? take.min + slideMs : hold >= HUNT.subBeatMs || afar() ? HUNT.subBeatMs : HUNT.minShotMs); // 看不到主角、或這一鏡已經到位 0.8 秒就換；還在滑的至少播 2 秒（隔著打的不必：新目標在畫面外、只活幾秒，馬上改道）；巡迴弧要轉完
         const due = comic ? false : povOver || bad || (rush && take.push && hold >= HUNT.subBeatMs) || (hold >= take.min && (comicSoon(tick) && hold < HUNT.maxShotMs ? !mainable(take) : age >= take.len || wantCut || (killAt > takeAt && tick - killAt >= 1500))); // 快裂開了：能當主格的先別換（小格排不出來的話最多等到 8 秒），不能當的換到能當的
         // 洞穴：主角被擋 0.4 秒以上的換機不等配額（記為世界的切，同出事回主機；改前量測洞穴被擋多在等配額的那幾秒）
         const room = cutsIn10(tick) < HUNT.cutsPer10s;
