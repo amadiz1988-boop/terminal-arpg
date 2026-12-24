@@ -1,7 +1,7 @@
 // G8L-211 FPS-8：地圖切塊（odin-map-chunks.mjs）與貼圖疊（odin-map-stacks.mjs）的規則，不開瀏覽器。
 // 一條規則一個檢查，標準答案都在這裡自己算（頂點自己乘矩陣、著色器的式子從原文抄出來跑），不用被測檔的算式：
 //   切：展開回來＝原本的編號、外框包住自己的點（樹擺到最遠、浪最高最低、整段動畫也是）；挑：畫面上可能有的三角形一個都不能少、先後不變、而且真的只送該送的；
-//   鏡頭動：不用每格重挑、停下來換回貼緊的；主畫面＋小窗、主畫面＋漫畫四個小格都不互相擠掉；遮擋詢問：著色器會算數的點都送到；疊：透明度與第幾張一點誤差都沒有、連著的併一筆、放掉的都還。
+//   鏡頭動：不用每格重挑、停下來換回貼緊的；主畫面＋小窗、主畫面＋漫畫四個小格都不互相擠掉；遮擋詢問：著色器會算數的點都送到；沒洞的排前面（FPS-9）：分得乾淨、各自的先後不變、不要求的視角照原本；不會丟點的那一份（C8）：只拿掉丟點那幾句；俯視也不混色：記成不透明的真的不透明；疊：透明度與第幾張一點誤差都沒有、連著的併一筆、放掉的都還。
 // 變異：每個判斷各改壞一次都要紅（「故意少畫一塊」在裡面）。畫出來的逐點對照在 test-g211-map-chunks-browser.mjs；真客戶端地圖的對照見 g211-fps-chunks/REPORT.md。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -10,7 +10,11 @@ import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import glMatrix from '../ops/ro-stack/dashboard/vendor/rbl/Utils/gl-matrix.js';
 import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
-import { injectModelsVs } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import modelsFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.fs.raw.js';
+import fadeGlsl from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/OccluderFade.glsl.raw.js';
+import groundFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.fs.raw.js';
+import groundVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.vs.raw.js';
+import { injectGround, injectModels, injectModelsVs } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { WEATHER, gust } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { clientCut, packGround, sharedVertices } from '../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs';
 import { chunkFill } from './gen-odin-rbl-bundle.mjs';
@@ -212,8 +216,9 @@ async function stackRules(m) {
   const pickFs = new Function('s', `${/if \(s < .*(?= \}$)/.exec(m.STACK_FS)[0].replaceAll('texture(uDiffuse, uv)', '0').replace(/texture\(uG8lStack\[(\d+)\], p\)/g, '$1 + 1')}`); for (let s = 0; s <= m.STACK.most; s++) assert.equal(pickFs(s), s, '第幾疊讀哪一張'); // oxlint-disable-line typescript/no-implied-eval, no-new-func -- 同上
   assert.ok(m.STACK.most + 3 <= 16 && !/\bflat\b/.test(m.STACK_FS), '手機一支著色器最多 16 張圖');
   // 分疊：一樣大的放一起、太大的切開、最多 most 疊、裝不下的照舊；搬完舊的都放掉
-  const gl = fakeGl(), program = { uniform: { uG8lTable: 1, 'uG8lStack[0]': 2 } }, size = b => (b < 40 ? [256, 256] : b < 52 ? [128, 128] : [8 << (b % 7), 8 << Math.floor((b - 52) / 7)]), objects = Array.from({ length: 80 }, (_, b) => { const t = gl.createTexture(); t.g8lSize = size(b); return { complete: true, texture: t }; }); objects[60].texture.g8lSize = undefined;
+  const gl = fakeGl(), program = { uniform: { uG8lTable: 1, 'uG8lStack[0]': 2 } }, twin = { uniform: { uG8lTable: 3, 'uG8lStack[0]': 4 } }, said = () => gl.calls.filter(c => ['useProgram', 'uniform1i', 'uniform1iv'].includes(c[0])).map(c => [c[1], c[0] === 'uniform1iv' ? c[2].length : c[2]]), size = b => (b < 40 ? [256, 256] : b < 52 ? [128, 128] : [8 << (b % 7), 8 << Math.floor((b - 52) / 7)]), objects = Array.from({ length: 80 }, (_, b) => { const t = gl.createTexture(); t.g8lSize = size(b); return { complete: true, texture: t }; }); objects[60].texture.g8lSize = undefined;
   const was = objects.map(o => o.texture), S = m.createStacks(gl, program, 80), before = gl.live.size; assert.equal(before, 81);
+  assert.deepEqual(said(), [[program, undefined], [1, 28], [2, 10]], '貼圖疊在第幾格'); program.g8lTell(twin); assert.deepEqual(said().slice(3), [[twin, undefined], [3, 28], [4, 10]], '不會丟點的那一份編好時也說一次');
   for (let i = 0; i < 3; i++) { const n = gl.calls.filter(c => c[0] === 'texStorage3D').length; S.step(objects); assert.equal(gl.calls.filter(c => c[0] === 'texStorage3D').length, n + 1, '一格只搬一疊'); } for (let i = 0; i < 40; i++) S.step(objects);
   const kept = gl.calls.filter(c => c[0] === 'texStorage3D'), copies = gl.calls.filter(c => c[0] === 'copyTexSubImage3D'); assert.equal(kept.length, m.STACK.most, '最多幾疊'); assert.ok(kept.every(c => c[4] * c[5] * c[6] * 4 <= m.STACK.bytes && c[3] === 'RGBA8' && c[2] === 1), '一疊不超過上限'); assert.deepEqual([kept[0].slice(4), kept[1].slice(4), kept[2].slice(4)], [[256, 256, 32], [128, 128, 12], [256, 256, 8]], '裝最多張的先');
   assert.equal(copies.length, kept.reduce((a, c) => a + c[6], 0), '每一層都搬了'); objects.forEach((o, b) => assert.equal(S.has(b), !gl.live.has(was[b]), `第 ${b} 張：疊了的舊貼圖要放掉、沒疊的留著`)); assert.ok(!S.has(60) && objects[60].texture === was[60] && S.has(0) && objects[0].texture === null, '不知道長寬的不疊');
@@ -224,6 +229,22 @@ async function stackRules(m) {
   const t = townOf(m), k = t.kinds[1], C = m.createChunks(k.cut), g2 = fakeGl(), s = C.pick(g2, CAMS[1].view, CAMS[1].proj), seen = s.batches.map(x => x[0]); assert.ok(seen.length >= 7, `樣本看得到 ${seen.length} 批`);
   for (const loose of [[], [seen[2]], [seen[0], seen.at(-1)], [seen[3], seen[4]], seen]) { g2.draws.length = g2.binds.length = 0; const stacks = { map: 'map', has: b => !loose.includes(b) }; C.draw(g2, s, b => own[b], stacks); let runs = 0, open = false; for (const b of seen) { if (loose.includes(b)) { runs++; open = false; } else if (!open) { runs++; open = true; } } assert.equal(g2.draws.length, runs, `自己畫 ${loose.length} 張時 ${runs} 筆`); assert.deepEqual(g2.binds, ['map', ...loose.filter(b => seen.includes(b)).sort((a, b) => a - b).map(b => own[b])]); const one = fakeGl(); C.draw(Object.assign(one, { el: null }), s, b => own[b]); assert.deepEqual(g2.draws.flatMap(d => [...d]), one.draws.flatMap(d => [...d]), '編號和不疊的時候一樣'); }
   S.free(); assert.deepEqual([...gl.live].filter(o => !was.includes(o) || S.has(was.indexOf(o))), [], '離圖：疊、表、畫框都還'); assert.equal(m.createStacks(gl, { uniform: {} }, 5), null, '著色器沒換過就不疊'); assert.equal(m.createStacks(gl, program, 0), null);
+}
+
+// ---- 8. FPS-9：完全沒洞的排前面（先畫房子、再畫地面與天空、最後才是有洞的樹葉）
+function frontRules(m, t = townOf(m)) {
+  assert.deepEqual(t.M.infos.map(i => i.thin === true), [false, false, false, false, false, false, false, true, true], '有半透明的那幾批要記下來');
+  const k = t.kinds[1], gl = fakeGl(), C = m.createChunks(k.cut), solid = [1, 1, 0, 1, 1, 0, 1, 0, 0], cams = CAMS.slice(0, 12), flat = () => gl.draws.flatMap(d => [...d]);
+  const runs = (s, keep) => [...s.ids].filter(r => keep(solid[k.cut.ends.findIndex(e => r < e)])).flatMap(r => [...k.index.subarray(k.cut.runs[r * 2], k.cut.runs[r * 2 + 2])]); // 標準答案：挑中的那幾段，照原本的編號
+  const plain = (c, i) => { const s = C.pick(gl, c.view, c.proj); gl.draws.length = 0; C.draw(gl, s, b => own[b]); assert.deepEqual(flat(), runs(s, () => true), `第 ${i} 個鏡頭：沒要求的視角照原本的先後`); };
+  assert.equal(C.pick(gl, cams[0].view, cams[0].proj, true).ahead, 0, '貼圖還沒載好：不分'); cams.forEach(plain); C.rank(solid); let both = 0;
+  for (const [i, c] of cams.entries()) {
+    const s = C.pick(gl, c.view, c.proj, true), part = (p, stacks) => { gl.draws.length = gl.binds.length = 0; C.draw(gl, s, b => own[b], stacks, p); return { list: flat(), n: gl.draws.length }; }, want = v => runs(s, q => q === v);
+    assert.deepEqual(part(1).list, want(1), `第 ${i} 個鏡頭：先畫的就是沒洞的，先後不變`); assert.deepEqual(part(2).list, want(0), `第 ${i} 個鏡頭：剩下的，先後不變`); assert.deepEqual(part(0).list, [...want(1), ...want(0)]);
+    if (want(1).length && want(0).length) both++; for (const v of [1, 0]) assert.equal(part(v ? 1 : 2, { map: 'map', has: () => true }).n, Number(want(v).length > 0), '疊好的各併成一筆');
+    plain(c, i);
+  }
+  assert.ok(both >= 8, `樣本兩種都看得到（${both}）`);
 }
 
 // ---- 9. 夜燈：照得到畫面任何一點的燈一定留著，整顆在鏡頭外的多半拿掉
@@ -238,7 +259,34 @@ function ballRules(m) {
   assert.ok(lit > 200 && kept < all * 0.6, `樣本照得到 ${lit}、留下 ${kept}／${all}`); assert.ok(m.seesBall(new Float32Array(16), new Float32Array(16))(1, 2, 3, 4), '還沒有鏡頭時全留');
 }
 
-const RULES = { 夜燈照不照得到: ballRules, 切塊表: cutRules, 樹擺動的餘量: swayRules, 每個鏡頭不漏不亂不多: pickRules, 鏡頭會動: moveRules, 遮擋詢問: nearRules, 會動的模型: animRules, 貼圖疊: stackRules };
+// ---- 10. C8：不會丟點的那一份——只拿掉 discard 那幾句，其他一個字都不動；有拿不掉的就不做；屬性位置不一樣（共用頂點排法）、編不出來都不用
+function plainRules(m) {
+  const fs = 'void main() {\n  if (a < 0.1)\n    discard;\n  x = f(b);\n  if (max(c.r, max(c.g, c.b)) < 0.07 * d) discard;\n  if (!fade(p, t.a)) {\n    discard;\n  }\n  if (k) { y = 1.0; }\n}';
+  assert.equal(m.opaqueOnly(fs), 'void main() {\n  \n  x = f(b);\n  \n  \n  if (k) { y = 1.0; }\n}', '只拿掉丟點那幾句'); assert.equal(m.opaqueOnly('void main() { while (k) { discard; } }'), null, '有拿不掉的就不做');
+  const words = s => s.split(/\s+/).join(' ');
+  for (const [name, real] of [['地面', injectGround(groundVs, groundFs).fs], ['房子', injectModels(modelsFs.replace('// #include OccluderFade.glsl', fadeGlsl))]]) { // 正式的兩支：各兩句，拿掉之後就沒有了
+    const out = m.opaqueOnly(real), gone = [...real.matchAll(/if [^;{]*(?:\{\s*)?discard;(?:\s*\})?/g)].map(x => x[0]); assert.equal(gone.length, 2, `${name}：丟點的有兩句`); assert.equal(words(gone.reduce((t, g) => t.replace(g, ''), real)), words(out), `${name}：其他的一個字都沒動`);
+  }
+  // 開關開了才編（關著不多花載圖的時間）、只編一次；共用同一個頂點排法，屬性位置排得不一樣就不用
+  const gone = [], told = [], gl = { deleteProgram: p => gone.push(p) }, good = { attribute: { b: 1, a: 0 } }, off = { attribute: { a: 1, b: 0 } }, main = make => { const p = { attribute: { a: 0, b: 1 }, n: 0, g8lMake: () => { p.n++; return make(); }, g8lTell: x => told.push(x) }; return p; }, ask = p => [m.plainOf(gl, p), m.plainOf(gl, p), p.n];
+  const p = main(() => good), q = main(() => off), bad = main(() => { throw new Error('編不過'); });
+  m.MAP.plain = false; assert.deepEqual(ask(p), [null, null, 0], '開關關著：不編、不用'); m.MAP.plain = true; assert.deepEqual([ask(p), told], [[good, good, 1], [good]], '開了才編、只編一次，貼圖疊在第幾格跟它說一次'); m.MAP.plain = false; assert.equal(m.plainOf(gl, p), null, '玩到一半關掉：馬上用回原本那支'); m.MAP.plain = true;
+  assert.deepEqual([ask(q), gone, told.length], [[null, null, 1], [off], 1], '屬性位置不一樣的不用、刪掉'); assert.deepEqual(ask(bad), [null, null, 1], '編不出來就照舊，不再試'); assert.deepEqual([null, {}].map(x => m.plainOf(gl, x)), [null, null], '還沒有程式：照舊');
+}
+
+// ---- 11. 俯視也不混色：背景記的「這一段完全不透明」要和真的取樣一樣（格色圖線性內插，每片地撒點自己算），鏡頭裡挑中的全都是才算
+function clearRules(m) {
+  const w = W / 2, h = H / 2, r = rng(77), color = new Uint8Array(w * h * 4).fill(255); for (let k = 0; k < 40; k++) color[Math.floor(r() * w * h) * 4 + 3] = k % 2 ? 0 : 254; for (let x = 0; x < w; x++) color[(x + (h - 1) * w) * 4 + 3] = 0; color[3] = 0; // 散在各處的洞、差一階的、最下面一整排、左上角那格（牆的座標是 0, 0，不能去看它）
+  const mesh = clientCut(ground()), n = mesh.length / 12; for (let v = 0; v < n; v += 6) if (mesh[v * 12 + 1] !== mesh[(v + 4) * 12 + 1] && v % 5 === 0) for (let k = v; k < v + 6; k++) mesh[k * 12 + 10] = mesh[k * 12 + 11] = 0; // 有幾面當成牆：沒有格色
+  const d = { mesh, index: Uint32Array.from({ length: n }, (_, i) => i), tileColor: color, width: w, height: h }; m.cutPosted({ type: 'MAP_GROUND', data: d }); const { runs, clear } = d.chunks; assert.equal(clear.length, runs.length / 2 - 1);
+  const alpha = (x, y) => color[(Math.min(w - 1, Math.max(0, x)) + Math.min(h - 1, Math.max(0, y)) * w) * 4 + 3], tap = (u, v) => { const x = u * w - 0.5, y = v * h - 0.5, i = Math.floor(x + 1e-4), j = Math.floor(y + 1e-4), a = Math.max(0, x - i), b = Math.max(0, y - j); return [[0, 0, (1 - a) * (1 - b)], [1, 0, a * (1 - b)], [0, 1, (1 - a) * b], [1, 1, a * b]].reduce((s, [p, q, k]) => s + (k > 1e-3 ? alpha(i + p, j + q) * k : 255 * k), 0); };
+  let good = 0, bad = 0; for (let k = 0; k < clear.length; k++) { let low = 255, near = false; for (let v = runs[k * 2]; v < runs[k * 2 + 2]; v += 3) { const c = [0, 1, 2].map(i => [mesh[(v + i) * 12 + 10], mesh[(v + i) * 12 + 11]]); if (c.every(p => p[0] === 0 && p[1] === 0)) continue; for (const [u, q] of c) for (let e = 0; e < 25; e++) if (alpha(Math.round(u * w - 0.5) + e % 5 - 2, Math.round(q * h - 0.5) + Math.floor(e / 5) - 2) !== 255) near = true; for (let t = 0; t < 24; t++) { let a = r(), b = r(); if (a + b > 1) { a = 1 - a; b = 1 - b; } if (t < 3) { a = Number(t === 1); b = Number(t === 2); } low = Math.min(low, tap(c[0][0] + a * (c[1][0] - c[0][0]) + b * (c[2][0] - c[0][0]), c[0][1] + a * (c[1][1] - c[0][1]) + b * (c[2][1] - c[0][1]))); } } if (low < 254.99) bad++; assert.ok(low > 254.99 || !clear[k], `第 ${k} 段：有半透明的地方（${low.toFixed(2)}）卻記成不透明`); assert.ok(clear[k] || near, `第 ${k} 段：附近兩格都不透明，要記成不透明`); if (clear[k]) good++; }
+  assert.ok(bad > 10 && good > clear.length * 0.4 && good <= clear.length - bad, `樣本：${clear.length} 段裡 ${good} 段記成不透明、${bad} 段真的有半透明`);
+  const C = m.createChunks(d.chunks), gl = fakeGl(); let yes = 0, no = 0; for (const c of CAMS) { const s = C.pick(gl, c.view, c.proj), want = [...s.ids].every(i => clear[i] === 1); assert.equal(s.clear, want, '挑中的全都不透明才算'); if (s.ids.length) want ? yes++ : no++; } assert.ok(no > 5, `鏡頭：全不透明 ${yes}、有半透明 ${no}`);
+  const all = m.createChunks({ ...d.chunks, clear: new Uint8Array(clear.length).fill(1) }); assert.equal(all.pick(gl, CAMS[0].view, CAMS[0].proj).clear, true); assert.equal(m.createChunks({ ...d.chunks, clear: undefined }).pick(gl, CAMS[0].view, CAMS[0].proj).clear, false, '沒有這張表就照原廠');
+}
+
+const RULES = { 俯視也不混色: clearRules, 不會丟點的那一份: plainRules, 夜燈照不照得到: ballRules, 沒洞的排前面: frontRules, 切塊表: cutRules, 樹擺動的餘量: swayRules, 每個鏡頭不漏不亂不多: pickRules, 鏡頭會動: moveRules, 遮擋詢問: nearRules, 會動的模型: animRules, 貼圖疊: stackRules };
 for (const [name, rule] of Object.entries(RULES)) test(`FPS-8 ${name}`, { timeout: 60_000 }, async () => { await rule(await load()); });
 
 // 每個判斷改壞一次：[說明, 哪個檔, 原文, 換成, 該由哪條抓到]
@@ -281,16 +329,22 @@ const MUTANTS = [
   ['正交那份沒還', 'chunks', '[...views, sight, sun]', '[...views, sight]', '每個鏡頭不漏不亂不多'],
   ['多幾格沒算', 'chunks', 'side[s * 4 + 3] += slack *', 'side[s * 4 + 3] += 0 *', '每個鏡頭不漏不亂不多'],
   ['底數沒加', 'chunks', 'list[at++] = rel[j] + base;', 'list[at++] = rel[j];', '每個鏡頭不漏不亂不多'],
-  ['燈不看半徑', 'chunks', '+ (r + 0.1) * k >= 0', '>= 0', '夜燈照不照得到'], ['燈少看一邊', 'chunks', 'return (x, y, z, r) => n.every((k, i) =>', 'return (x, y, z, r) => n.every((k, i) => i === 2 ||', '夜燈照不照得到'], ['燈全留', 'chunks', '+ (r + 0.1) * k >= 0', '+ (r + 99) * k >= 0', '夜燈照不照得到'],
-  ['下一張貼圖沒換', 'chunks', 'if (!open || r >= ends[b])', 'if (!open)', '每個鏡頭不漏不亂不多'],
+  ['下一張貼圖沒換', 'chunks', 'b++; open = null; }', 'b++; }', '每個鏡頭不漏不亂不多'],
   ['貼圖對錯一張', 'chunks', 'while (r >= ends[b]) b++;', 'while (r > ends[b]) b++;', '每個鏡頭不漏不亂不多'],
+  ['燈不看半徑', 'chunks', '+ (r + 0.1) * k >= 0', '>= 0', '夜燈照不照得到'], ['燈少看一邊', 'chunks', 'return (x, y, z, r) => n.every((k, i) =>', 'return (x, y, z, r) => n.every((k, i) => i === 2 ||', '夜燈照不照得到'], ['燈全留', 'chunks', '+ (r + 0.1) * k >= 0', '+ (r + 99) * k >= 0', '夜燈照不照得到'],
+  ['有洞的排前面', 'chunks', 's.split ? [1, 0] : [0]', 's.split ? [0, 1] : [0]', '沒洞的排前面'],
+  ['沒記分到哪裡', 'chunks', 'if (part) s.ahead = s.batches.length;', '', '沒洞的排前面'],
+  ['俯視也換了先後', 'chunks', 'v.split === split && holds(v.side)', 'holds(v.side)', '沒洞的排前面'],
+  ['換了先後沒重送', 'chunks', 's.split = split; s.ids = null;', 's.split = split;', '沒洞的排前面'],
+  ['貼圖沒載好就分', 'chunks', 'ahead && front !== null', 'ahead', '沒洞的排前面'],
+  ['半透明的沒記', 'stacks', 'if (k < 255) info.thin = true;', '', '沒洞的排前面'],
   ['送的塊不夠大', 'chunks', 'size = Math.ceil(total / step) * step', 'size = Math.floor(total / step) * step', '每個鏡頭不漏不亂不多'],
   ['大小每次都不同', 'chunks', 'size = Math.ceil(total / step) * step', 'size = total', '每個鏡頭不漏不亂不多'],
   ['編號緩衝不解開', 'chunks', '      if (more) gl.drawElements(gl.TRIANGLES, more, gl.UNSIGNED_INT, first * 4);\n      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);', '      if (more) gl.drawElements(gl.TRIANGLES, more, gl.UNSIGNED_INT, first * 4);', '每個鏡頭不漏不亂不多'],
   ['沒載好也畫', 'chunks', 'if (!t) continue; ', '', '每個鏡頭不漏不亂不多'],
   ['永遠沿用上次的', 'chunks', "if (!(a * eye[0] + b * eye[1] + c * eye[2] + w[s + 3] >= 0)) return false;", 'if (Number.isNaN(a)) return false;', '鏡頭會動'],
   ['只看眼睛不看方向', 'chunks', 'if (!(a * corner[k] + b * corner[k + 1] + c * corner[k + 2] >= 0)) return false;', ';', '鏡頭會動'],
-  ['每格都重挑', 'chunks', 'let s = views.find(v => holds(v.side));', 'let s = null;', '鏡頭會動'],
+  ['每格都重挑', 'chunks', 'let s = views.find(v => v.split === split && holds(v.side));', 'let s = null;', '鏡頭會動'],
   ['小格擠掉彼此', 'chunks', 'eyes: 6,', 'eyes: 3,', '鏡頭會動'],
   ['一個鏡頭也開好幾份', 'chunks', 'views.find(v => v.lens === lens) ?? ', '', '鏡頭會動'],
   ['沒記是哪個鏡片', 'chunks', 's.lens = lens; ', '', '鏡頭會動'],
@@ -321,7 +375,7 @@ const MUTANTS = [
   ['擺正沒算', 'chunks', 'return moved(model._boxMat, ball);', 'return ball;', '會動的模型'],
   ['實例放大沒算', 'chunks', '.concat(r * Math.max(', '.concat(r * Math.min(1, ', '會動的模型'],
   ['半徑沒算', 'chunks', 'b[2] - c[2]) + b[3]);', 'b[2] - c[2]));', '會動的模型'],
-  ['透明度沒乘回來', 'stacks', '+ Math.round(vertices[v * 9 + 8] * 255)', '+ Math.round(vertices[v * 9 + 8] * 254)', '貼圖疊'],
+  ['透明度沒乘回來', 'stacks', 'Math.round(vertices[v * 9 + 8] * 255)', 'Math.round(vertices[v * 9 + 8] * 254)', '貼圖疊'],
   ['第幾張差一', 'stacks', '(b + 1) * 256 +', 'b * 256 +', '貼圖疊'],
   ['不透明的除出來差一點', 'stacks', 'g8lA > 254.5 ? 1.0 : g8lA / 255.0', 'g8lA / 256.0', '貼圖疊'],
   ['沒換過的也拆', 'stacks', 'if (aAlpha >= 256.0)', 'if (aAlpha >= 0.0)', '貼圖疊'],
@@ -336,6 +390,9 @@ const MUTANTS = [
   ['每格都重搬', 'stacks', 'plan ??= arrange(objects);', 'plan = arrange(objects);', '貼圖疊'],
   ['疊沒還', 'stacks', 'for (const t of [...stacks, map]) gl.deleteTexture(t);', '', '貼圖疊'],
   ['畫框沒還', 'stacks', 'if (frame) gl.deleteFramebuffer(frame);', '', '貼圖疊'],
+  ['格色只看自己那格', 'chunks', 'k < 16; k++) if (!solid(x - 1 + k % 4, y - 1 + (k >> 2)))', 'k < 1; k++) if (!solid(x, y))', '俯視也不混色'], ['格色少看右下', 'chunks', 'solid(x - 1 + k % 4, y - 1 + (k >> 2))', 'solid(x - 3 + k % 4, y - 3 + (k >> 2))', '俯視也不混色'], ['差一階也當不透明', 'chunks', '* width) * 4 + 3] === 255;', '* width) * 4 + 3] > 200;', '俯視也不混色'], ['有一段不透明就算', 'chunks', 's.ids.every(r => clear[r] === 1)', 's.ids.some(r => clear[r] === 1)', '俯視也不混色'], ['一段只看第一片', 'chunks', 'v < runs[r * 2 + 2]; v += 6) {\n      let u', 'v < runs[r * 2] + 6; v += 6) {\n      let u', '俯視也不混色'], ['牆也看格色', 'chunks', 'if (u + w > 0) for (let x', 'for (let x', '俯視也不混色'],
+  ['丟點的沒拿乾淨也用', 'chunks', 'return /\\bdiscard\\s*;/.test(out) ? null : out;', 'return out;', '不會丟點的那一份'], ['只認得一種寫法', 'chunks', '\\s*(?:\\{\\s*discard;\\s*\\}|discard;)/g', '\\s*discard;/g', '不會丟點的那一份'], ['連後面那句一起拿掉', 'chunks', '|discard;)/g', '|discard;[^;]*;)/g', '不會丟點的那一份'],
+  ['屬性位置不一樣也用', 'chunks', 'if (Object.entries(main.attribute).every(([name, at]) => p.attribute[name] === at)) {', 'if (p) {', '不會丟點的那一份'], ['不用的沒刪', 'chunks', ' else gl.deleteProgram(p); } catch', ' } catch', '不會丟點的那一份'], ['關著也編', 'chunks', 'if (!MAP.plain || !main?.g8lMake) return null;', 'if (!main?.g8lMake) return null;', '不會丟點的那一份'], ['每次都重編', 'chunks', 'if (main.g8lPlain !== undefined) return main.g8lPlain;', '', '不會丟點的那一份'], ['另一份沒說貼圖疊在哪', 'chunks', 'main.g8lTell?.(p); ', '', '不會丟點的那一份'], ['說給原本那支聽', 'stacks', 'const tell = p => { gl.useProgram(p);', 'const tell = p => { gl.useProgram(program);', '貼圖疊'], ['沒留下說的方法', 'stacks', ' program.g8lTell = tell;', '', '貼圖疊'],
   ['沒換過的著色器也疊', 'stacks', "if (!at.uG8lTable || !at['uG8lStack[0]'] || !(count > 0)) return null;", '', '貼圖疊'],
   ['疊好的不併', 'chunks', 'if (!more) first = from; more += n; continue; }', 'gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, from * 4); continue; }', '貼圖疊'],
   ['併過頭', 'chunks', 'if (more) { gl.drawElements(gl.TRIANGLES, more, gl.UNSIGNED_INT, first * 4); more = 0; }', '', '貼圖疊'],
