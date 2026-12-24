@@ -215,7 +215,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61109,
+          "aegisName": "TW_Card_C109",
+          "name": "冰凍果凍雞卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由冰凍果凍雞掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 82,
@@ -247,7 +260,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61110,
+          "aegisName": "TW_Card_C110",
+          "name": "冰屋偷盜者卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由冰屋偷盜者掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 82,
@@ -356,7 +382,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61111,
+          "aegisName": "TW_Card_C111",
+          "name": "雪兔卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由雪兔掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 152,
@@ -449,7 +488,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61112,
+          "aegisName": "TW_Card_C112",
+          "name": "冰晶豹卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由冰晶豹掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 196,

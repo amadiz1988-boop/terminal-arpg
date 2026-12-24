@@ -45,6 +45,8 @@
       time.title = /Z$/.test(String(sourceAt)) ? stampOf(sourceAt) : String(sourceAt ?? '');
       const message = deps.document.createElement('span');
       message.textContent = deps.localize(line);
+      const got = /^拾取 .+ \((\d+)\) × \d+$/.exec(line), kind = got && globalThis.roAssetResolver?.cardKindMark?.({ itemId: Number(got[1]) });
+      if (kind) message.append(' ', kind);
       row.append(time, message);
       return row;
     }

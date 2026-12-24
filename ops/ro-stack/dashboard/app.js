@@ -3115,7 +3115,7 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
           trigger.className = 'card-art-trigger';
           trigger.setAttribute(
             'aria-label',
-            `查看${localizedItemDisplayName(drop)}原廠卡片美術`,
+            `查看${localizedItemDisplayName(drop)}${resolvedDrop?.cardSet === 'tw' ? '' : '原廠'}卡片美術`,
           );
           trigger.setAttribute('aria-haspopup', 'dialog');
           attachCardArtPreviewData(trigger, drop, resolvedDrop);
@@ -3127,6 +3127,7 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
         const rate = document.createElement('span');
         rate.className = 'drop-rate';
         rate.textContent = percentage(drop.ratePerTenThousand);
+        dropName.append(...[window.roAssetResolver?.cardKindMark?.(drop)].filter(Boolean));
         dropSummary.append(dropName, rate);
         const description = document.createElement('div');
         description.className = 'drop-description';

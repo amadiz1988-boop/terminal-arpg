@@ -1358,7 +1358,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61032,
+          "aegisName": "TW_Card_C032",
+          "name": "小花貓卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由小花貓掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 58,
@@ -1544,7 +1557,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61066,
+          "aegisName": "TW_Card_C066",
+          "name": "武鬥白虎卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由武鬥白虎掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 66,
@@ -1722,7 +1748,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61056,
+          "aegisName": "TW_Card_C056",
+          "name": "武鬥玄虎卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由武鬥玄虎掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 72,
@@ -1908,7 +1947,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61086,
+          "aegisName": "TW_Card_C086",
+          "name": "趴趴熊卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由趴趴熊掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 84,
@@ -1940,7 +1992,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61085,
+          "aegisName": "TW_Card_C085",
+          "name": "武鬥虎卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由武鬥虎掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 84,
@@ -2073,7 +2138,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61087,
+          "aegisName": "TW_Card_C087",
+          "name": "大尾蛇狐卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由大尾蛇狐掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 86,

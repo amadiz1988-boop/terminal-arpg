@@ -274,7 +274,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61151,
+          "aegisName": "TW_Card_C151",
+          "name": "羅漢鼠卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由羅漢鼠掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 98,
@@ -383,7 +396,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61033,
+          "aegisName": "TW_Card_C033",
+          "name": "花果山猴子卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由花果山猴子掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 102,
@@ -553,7 +579,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61021,
+          "aegisName": "TW_Card_C021",
+          "name": "酷酷蟻卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由酷酷蟻掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 104,
@@ -654,7 +693,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61152,
+          "aegisName": "TW_Card_C152",
+          "name": "惡魔豬卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由惡魔豬掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 114,
@@ -779,7 +831,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61153,
+          "aegisName": "TW_Card_C153",
+          "name": "陸行雞卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由陸行雞掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 118,

@@ -428,7 +428,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61082,
+          "aegisName": "TW_Card_C082",
+          "name": "水晶蝴蝶卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由水晶蝴蝶掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 104,
@@ -598,7 +611,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61156,
+          "aegisName": "TW_Card_C156",
+          "name": "幽靈海星卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由幽靈海星掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 110,
@@ -711,7 +737,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61156,
+          "aegisName": "TW_Card_C156",
+          "name": "幽靈海星卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由幽靈海星掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 114,

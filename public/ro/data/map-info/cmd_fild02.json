@@ -128,7 +128,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61045,
+          "aegisName": "TW_Card_C045",
+          "name": "章頭虎目卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由章頭虎目掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 94,
@@ -237,7 +250,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61140,
+          "aegisName": "TW_Card_C140",
+          "name": "劍魚鴨戰士卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由劍魚鴨戰士掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 98,
@@ -439,7 +465,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61141,
+          "aegisName": "TW_Card_C141",
+          "name": "海星人卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由海星人掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 102,
@@ -617,7 +656,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61142,
+          "aegisName": "TW_Card_C142",
+          "name": "七彩貝殼卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由七彩貝殼掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 108,
@@ -649,7 +701,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61143,
+          "aegisName": "TW_Card_C143",
+          "name": "維京虎魚卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由維京虎魚掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 108,

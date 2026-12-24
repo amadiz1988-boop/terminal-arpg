@@ -140,7 +140,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61272,
+          "aegisName": "TW_Card_C272",
+          "name": "飛天寶貝卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由飛天寶貝掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 252,
@@ -245,7 +258,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61204,
+          "aegisName": "TW_Card_C204",
+          "name": "賽門卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由賽門掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 256,
@@ -463,7 +489,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61272,
+          "aegisName": "TW_Card_C272",
+          "name": "飛天寶貝卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由飛天寶貝掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 260,
@@ -495,7 +534,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61164,
+          "aegisName": "TW_Card_C164",
+          "name": "芙莉塔卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由芙莉塔、邪惡芙莉塔掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 260,
@@ -620,7 +672,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61272,
+          "aegisName": "TW_Card_C272",
+          "name": "飛天寶貝卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由飛天寶貝掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 264,

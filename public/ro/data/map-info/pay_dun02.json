@@ -683,7 +683,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61130,
+          "aegisName": "TW_Card_C130",
+          "name": "鐮刀手達克卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由鐮刀手達克掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 76,
@@ -715,7 +728,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61129,
+          "aegisName": "TW_Card_C129",
+          "name": "幽靈死神卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由幽靈死神掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 76,
@@ -840,7 +866,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61129,
+          "aegisName": "TW_Card_C129",
+          "name": "幽靈死神卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由幽靈死神掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 108,
@@ -973,7 +1012,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61131,
+          "aegisName": "TW_Card_C131",
+          "name": "殭屍貝雅卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由殭屍貝雅掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 124,
@@ -1082,7 +1134,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61132,
+          "aegisName": "TW_Card_C132",
+          "name": "殭屍蘭吉爾卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由殭屍蘭吉爾掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 126,

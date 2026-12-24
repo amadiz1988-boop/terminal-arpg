@@ -208,7 +208,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch2.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61054,
+          "aegisName": "TW_Card_C054",
+          "name": "紅椒花卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由紅椒花掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 48,
@@ -386,7 +399,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch2.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61035,
+          "aegisName": "TW_Card_C035",
+          "name": "粉色力塞拉卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由粉色力塞拉掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 50,
@@ -418,7 +444,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch2.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61063,
+          "aegisName": "TW_Card_C063",
+          "name": "飛蛾怪卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由飛蛾怪掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 50,
@@ -604,7 +643,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch2.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61031,
+          "aegisName": "TW_Card_C031",
+          "name": "跳跳菇卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由跳跳菇掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 54,
@@ -713,7 +765,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch2.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61064,
+          "aegisName": "TW_Card_C064",
+          "name": "多多熊卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由多多熊掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 66,

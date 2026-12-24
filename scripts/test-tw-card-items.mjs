@@ -1,0 +1,61 @@
+// G8L-211 TW monster cards as items: the index, the icon in four colours, the words on the card, where they drop. The screens are test-tw-card-items-browser.mjs.
+import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import fs from 'node:fs';
+import {test} from 'node:test';
+import '../ops/ro-stack/dashboard/state-delta.js';
+import {auctionCatalog} from '../ops/ro-stack/auction-service.mjs';
+import {combatEventLine} from '../ops/ro-stack/dashboard/combat-log-push.mjs';
+import {getItemDescriptions, getItemNames, resolveItemAsset, resolveItemIcon} from '../ops/ro-stack/ro-asset-resolver.mjs';
+import {replaceTwIcons, replaceTwRows, replaceTwTexts, twCardRow} from './build-tw-card-index.mjs';
+
+const read = file => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), docs = 'docs/ro-asset-index/';
+const files = {items: read(`${docs}items.json`), icons: read(`${docs}item-icons.json`), texts: read(`${docs}item-descriptions.json`)};
+const cards = JSON.parse(files.items).entries.filter(row => row.itemId > 61000 && row.itemId < 62000), isTw = id => id > 61000 && id < 62000;
+
+test('391 cards, each with its name, its pictures, its text and an icon', () => {
+  assert.equal(cards.length, 391); assert.equal(new Set(cards.map(row => row.zhHantName)).size, 391, 'no two cards share a name');
+  assert.ok(!cards.some(row => row.itemId === 61025), '寶物箱子 is a chest, it has no card'); // C025: the user's list leaves it out
+  for (const {itemId} of cards) {
+    const card = resolveItemAsset(itemId), number = `C${String(itemId - 61000).padStart(3, '0')}`;
+    assert.match(card.name, /^[^A-Za-z]*\p{Script=Han}[^A-Za-z]*$/u, `${itemId}: Chinese only`); assert.equal(getItemNames([itemId]).names[itemId], card.name, 'the bag, the log and the bell say the same name');
+    assert.deepEqual([card.type, card.stackable, card.equipLocations], ['Card', true, []]); assert.deepEqual([card.cardArt.sourceWidth, card.cardArt.sourceHeight], [600, 800]);
+    for (const [file, folder] of [[card.cardArt.webPath, ''], [card.tileArt, 'tile/']]) assert.match(file, new RegExp(`^/ro/client/items/tw-card/${folder}${number}\\.[0-9a-f]{16}\\.webp$`, 'u'));
+    assert.match(resolveItemIcon(itemId), /^\/ro\/client\/rbl\/item\/[0-9a-f]{64}\.png$/u, 'the RO cards\' way'); assert.notEqual(resolveItemIcon(itemId), resolveItemIcon(4001), 'not the RO card\'s icon');
+    const text = getItemDescriptions([itemId]).descriptions[itemId].join('\n').replace(/\^[0-9a-f]{6}/gu, ''); assert.equal(text, card.description); assert.match(text, /天翼之鍊的怪物卡片。\n由.+掉落。\n用途之後開放。$/u);
+  }
+  assert.equal(execFileSync('git', ['ls-files', 'public/ro/client/items/tw-card'], {encoding: 'utf8'}), '', 'the pictures are private: none in this public repository');
+});
+
+// 主動＝紅、輔助＝藍銀、被動＝綠, said in words as well (user, 12/25: 「小圖示要看得出是主動、輔助還是被動」).
+test('主動技／輔助／被動: the icon and the first line of the text', () => {
+  const art = {big: 'C001.0123456789abcdef.webp', tile: 'tile/C001.0123456789abcdef.webp'}, sha = Object.fromEntries(['active', 'support', 'passive', 'none'].map((type, i) => [type, String(i + 1).repeat(64)]));
+  const rows = ['active', 'support', 'passive', null].map((type, i) => twCardRow({card: `C00${i + 1}`, name: '測試卡片'}, ['測試怪'], art, type));
+  assert.deepEqual(rows.map(row => row.description.split('\n')[0]), ['主動技', '輔助', '被動', '天翼之鍊的怪物卡片。']);
+  const icons = JSON.parse(replaceTwIcons(files.icons, rows, sha)), byKey = new Map(icons.assets), iconOf = id => byKey.get(icons.entries.find(row => row.itemId === id).key).png.sha256;
+  assert.deepEqual(rows.map(row => iconOf(row.itemId)), Object.values(sha), 'four colours'); assert.equal(icons.assets.length, JSON.parse(files.icons).assets.length, 'the four old ones are gone');
+  const lines = JSON.parse(replaceTwTexts(files.texts, rows)).entries.filter(([id]) => isTw(id)), first = lines.filter(([id]) => id < 61005).map(([, text]) => text[0]);
+  assert.match(first[0], /^\^[0-9a-f]{6}主動技\^000000$/u); assert.equal(new Set(first.slice(0, 3).map(text => text.slice(1, 7))).size, 3, 'each in its own colour'); assert.equal(first[3], '天翼之鍊的怪物卡片。');
+  assert.throws(() => twCardRow({card: 'C001', name: '測試卡片'}, ['測試怪'], art, '主動'), /TYPE_INVALID/u); assert.throws(() => twCardRow({card: 'C001', name: 'Test 卡片'}, ['測試怪'], art), /ROW_INVALID/u);
+  // Built again from the same rows nothing moves, and nothing but these rows is ever touched.
+  for (const [build, text] of [[(t, r) => replaceTwRows(t, r), files.items], [(t, r) => replaceTwTexts(t, r), files.texts]]) { assert.equal(build(text, cards), text); assert.notEqual(build(text, rows), text); }
+  const kept = replaceTwIcons(files.icons, rows, sha).split('\n').filter(line => !/tw-card-|^\]/u.test(line)).map(line => line.replace(/,$/u, '')); assert.deepEqual(kept, files.icons.split('\n').filter(line => !/tw-card-|^\]/u.test(line)).map(line => line.replace(/,$/u, '')));
+});
+
+test('a card that goes into no gear, no mixing pot and no coin machine; 拍賣 has a page for it', () => {
+  const slot = id => globalThis.StateDelta.nativeSlot({i: 1, id, n: 1}, 1, resolveItemAsset(id)); // as the server and the page build a pushed bag row
+  assert.deepEqual([slot(61001).category, slot(61001).mergeable, slot(4001).mergeable], ['card', false, true]);
+  assert.doesNotMatch(read('ops/ro-stack/dashboard/card-synthesis-pools.json'), /\b61\d{3}\b/u);
+  const {61001: tw, 4001: ro} = auctionCatalog([resolveItemAsset(61001), resolveItemAsset(4001)]);
+  assert.deepEqual([tw.kind, tw.sub, tw.art, tw.icon], ['card', 'tw', resolveItemAsset(61001).tileArt, resolveItemIcon(61001)]); assert.deepEqual([ro.sub, ro.art], ['armor', undefined]);
+  assert.equal(combatEventLine({eventType: 'LOOT_ACQUIRED', facts: {itemId: 61001, amount: 1}}, {itemName: id => getItemNames([id]).names[id]}), '拾取 葉子精卡片 (61001) × 1');
+});
+
+test('地圖情報 and 彩虹橋: the monster of the card, 5 %', () => {
+  const dir = 'public/ro/data/map-info/', seen = new Set(); let rows = 0;
+  for (const name of fs.readdirSync(new URL(`../${dir}`, import.meta.url))) for (const mob of JSON.parse(read(dir + name)).monsters ?? []) for (const drop of mob.drops ?? []) if (isTw(drop.itemId)) {
+    rows++; seen.add(drop.itemId); assert.equal(drop.ratePerTenThousand, 500, `${name} ${mob.name}`); assert.ok(resolveItemAsset(drop.itemId).description.includes(mob.name.replace(/^TW/u, '天翼')), `${mob.name} drops ${drop.name}`);
+  }
+  assert.ok(rows > 1000); const found = JSON.parse(read('public/ro/data/rainbow-item-drops.json')).items.filter(item => isTw(item.id));
+  assert.ok(found.length >= 375); for (const item of found) { assert.ok(item.card && item.drops.every(drop => drop[2] === 500), item.zh); assert.equal(item.zh, resolveItemAsset(item.id).name); }
+});

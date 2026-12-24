@@ -345,7 +345,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61088,
+          "aegisName": "TW_Card_C088",
+          "name": "鐳射葉子精卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由鐳射葉子精掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 136,
@@ -547,7 +560,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61207,
+          "aegisName": "TW_Card_C207",
+          "name": "暴加屯戰士卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由暴加屯戰士掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 142,
@@ -749,7 +775,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61054,
+          "aegisName": "TW_Card_C054",
+          "name": "紅椒花卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由紅椒花掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 160,
@@ -781,7 +820,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61088,
+          "aegisName": "TW_Card_C088",
+          "name": "鐳射葉子精卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由鐳射葉子精掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 160,

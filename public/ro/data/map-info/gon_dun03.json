@@ -220,7 +220,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61235,
+          "aegisName": "TW_Card_C235",
+          "name": "暗黑使徒卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由暗黑使徒掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 188,
@@ -252,7 +265,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61095,
+          "aegisName": "TW_Card_C095",
+          "name": "布偶卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由布偶掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 188,
@@ -369,7 +395,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61095,
+          "aegisName": "TW_Card_C095",
+          "name": "布偶卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由布偶掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 200,
@@ -571,7 +610,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61272,
+          "aegisName": "TW_Card_C272",
+          "name": "飛天寶貝卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由飛天寶貝掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 202,

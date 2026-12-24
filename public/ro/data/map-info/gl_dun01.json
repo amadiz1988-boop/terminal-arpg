@@ -160,7 +160,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61233,
+          "aegisName": "TW_Card_C233",
+          "name": "時空守望者卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由時空守望者掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 216,
@@ -192,7 +205,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61315,
+          "aegisName": "TW_Card_C315",
+          "name": "開採機器人卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由開採機器人掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 216,
@@ -362,7 +388,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61055,
+          "aegisName": "TW_Card_C055",
+          "name": "艾力克卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由艾力克掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 222,

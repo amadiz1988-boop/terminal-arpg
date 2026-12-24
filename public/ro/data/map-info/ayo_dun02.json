@@ -132,7 +132,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61203,
+          "aegisName": "TW_Card_C203",
+          "name": "黑暗怪手卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由黑暗怪手掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 100,
@@ -164,7 +177,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61202,
+          "aegisName": "TW_Card_C202",
+          "name": "幽關獸卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由幽關獸掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 100,
@@ -281,7 +307,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61204,
+          "aegisName": "TW_Card_C204",
+          "name": "賽門卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由賽門掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 148,
@@ -483,7 +522,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61203,
+          "aegisName": "TW_Card_C203",
+          "name": "黑暗怪手卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由黑暗怪手掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 154,
@@ -515,7 +567,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61205,
+          "aegisName": "TW_Card_C205",
+          "name": "惡魔痞子卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由惡魔痞子掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 154,

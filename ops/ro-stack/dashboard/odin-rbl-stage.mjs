@@ -158,6 +158,9 @@ export function installLookTables({ hat = {}, robe = {}, classNum = {}, hatEffec
   for (const [id, [unidName, unidRes, idName, idRes]] of Object.entries(items)) ItemTable[id] = { ...(typeof ItemTable[id] === 'object' && ItemTable[id]),
     unidentifiedDisplayName: unidName.replace(/_/g, ' '), unidentifiedResourceName: unidRes, identifiedDisplayName: idName.replace(/_/g, ' '),
     identifiedResourceName: idRes, unidentifiedDescriptionName: [], identifiedDescriptionName: [] };
+  // TW monster cards (61000 + card number) are not in the client: on the ground they lie as RO cards do (4001's sprite), under their own name, never as Legacy's
+  // unknown item (an apple, DBManager.js:451).
+  if (items[4001]) for (const card of globalThis.roAssetResolver?.twCards?.() ?? []) ItemTable[card.itemId] = { ...ItemTable[4001], unidentifiedDisplayName: card.name, identifiedDisplayName: card.name };
   const getMessage = DB.getMessage; // oxlint-disable-line typescript/unbound-method -- called as getMessage.call(DB); MsgStringTable (:277) is filled by DB.init only; its rows answer getMessage (:3099-3105)
   DB.getMessage = (id, defaultText) => (Object.hasOwn(msg, id) ? msg[id] : getMessage.call(DB, id, defaultText));
 }

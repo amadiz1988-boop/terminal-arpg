@@ -234,7 +234,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61126,
+          "aegisName": "TW_Card_C126",
+          "name": "尤博卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由尤博掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 94,
@@ -367,7 +380,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61127,
+          "aegisName": "TW_Card_C127",
+          "name": "庭園-廚師雪怪卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由庭園-廚師雪怪掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 96,
@@ -399,7 +425,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61128,
+          "aegisName": "TW_Card_C128",
+          "name": "黃土士兵卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由黃土士兵、怨恨的黃土士兵掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 96,
@@ -601,7 +640,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61128,
+          "aegisName": "TW_Card_C128",
+          "name": "黃土士兵卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由黃土士兵、怨恨的黃土士兵掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 98,
@@ -633,7 +685,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61126,
+          "aegisName": "TW_Card_C126",
+          "name": "尤博卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由尤博掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 98,

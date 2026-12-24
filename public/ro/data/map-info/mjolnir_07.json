@@ -341,7 +341,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61053,
+          "aegisName": "TW_Card_C053",
+          "name": "腐化蜘蛛卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由腐化蜘蛛掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 118,
@@ -604,7 +617,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61168,
+          "aegisName": "TW_Card_C168",
+          "name": "沼澤食人者卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由沼澤食人者掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 126,
@@ -636,7 +662,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61066,
+          "aegisName": "TW_Card_C066",
+          "name": "武鬥白虎卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由武鬥白虎掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 126,
@@ -668,7 +707,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61092,
+          "aegisName": "TW_Card_C092",
+          "name": "和服貓卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由和服貓掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 126,

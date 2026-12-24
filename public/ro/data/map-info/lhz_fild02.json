@@ -295,7 +295,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61077,
+          "aegisName": "TW_Card_C077",
+          "name": "南瓜卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由南瓜掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 170,
@@ -489,7 +502,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61040,
+          "aegisName": "TW_Card_C040",
+          "name": "中秋月兔卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由中秋月兔(白)、中秋月兔(粉)、中秋月兔(黃)掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 176,
@@ -590,7 +616,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61241,
+          "aegisName": "TW_Card_C241",
+          "name": "火山岩泥人卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由火山岩泥人、腐敗的火山岩泥人掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 180,
@@ -679,7 +718,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61242,
+          "aegisName": "TW_Card_C242",
+          "name": "阿修德卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由阿修德、鋼鐵尾巴黃金阿修德掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 190,
@@ -812,7 +864,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61040,
+          "aegisName": "TW_Card_C040",
+          "name": "中秋月兔卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由中秋月兔(白)、中秋月兔(粉)、中秋月兔(黃)掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 192,

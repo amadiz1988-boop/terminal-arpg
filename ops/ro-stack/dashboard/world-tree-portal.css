@@ -81,6 +81,8 @@
 .trade-list:not(#x.x) .trade-part { position: absolute; right: 3px; bottom: 3px; padding: 1px 6px; border-radius: 8px; background: rgb(8 14 32 / 78%); color: #fff; font-size: 12px; }
 .trade-rows[data-group='卡片'] .trade-row:not(:has(.trade-amount)) .trade-name { display: block; margin-top: 4px; font-size: 13px; line-height: 1.25; }
 .trade-list:not(#x.x) .trade-rows[data-group='卡片'] .trade-row:not(:has(.trade-amount)) .trade-count { margin: 0 auto; text-align: center; }
+.trade-icon > .card-kind { position: absolute; z-index: 1; top: -4px; left: -4px; }
+.trade-rows[data-group='卡片'] > .trade-row:not(:has(.trade-amount)) .trade-icon > .card-kind { top: 7px; left: 30px; } /* the tick has the corner */
 .trade-name { overflow-wrap: anywhere; }
 .trade-list:not(#x.x) .trade-count { position: relative; display: block; min-width: 48px; min-height: 18px; border-radius: 0; background: none; color: var(--lg-ink-soft); font-size: 13px; font-weight: 600; text-align: left; text-decoration: underline rgb(255 255 255 / 50%); text-underline-offset: 3px; pointer-events: auto; }
 .trade-count::before { content: ''; position: absolute; inset: -18px -14px -8px -6px; } /* 44 high under the thumb */

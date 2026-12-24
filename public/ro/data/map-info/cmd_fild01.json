@@ -422,7 +422,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61167,
+          "aegisName": "TW_Card_C167",
+          "name": "蠻蠻破卡牛卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由蠻蠻破卡牛掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 118,
@@ -454,7 +467,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61166,
+          "aegisName": "TW_Card_C166",
+          "name": "搗蛋忍猴仔卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由搗蛋忍猴仔掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 118,
@@ -563,7 +589,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61168,
+          "aegisName": "TW_Card_C168",
+          "name": "沼澤食人者卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由沼澤食人者掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 126,

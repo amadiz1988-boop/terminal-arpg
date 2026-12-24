@@ -391,7 +391,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61298,
+          "aegisName": "TW_Card_C298",
+          "name": "刺客娃娃卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由刺客娃娃掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 218,
@@ -423,7 +436,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61262,
+          "aegisName": "TW_Card_C262",
+          "name": "特種花蕾卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由特種花蕾掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 218,
@@ -742,7 +768,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61338,
+          "aegisName": "TW_Card_C338",
+          "name": "塞特卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由塞特掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 242,
@@ -774,7 +813,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61339,
+          "aegisName": "TW_Card_C339",
+          "name": "影武者卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由影武者掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 242,
@@ -891,7 +943,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61005,
+          "aegisName": "TW_Card_C005",
+          "name": "星槌鴨戰士卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由星槌鴨戰士掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 244,
@@ -1024,7 +1089,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61338,
+          "aegisName": "TW_Card_C338",
+          "name": "塞特卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由塞特掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 246,
@@ -1149,7 +1227,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61338,
+          "aegisName": "TW_Card_C338",
+          "name": "塞特卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由塞特掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 248,
@@ -1282,7 +1373,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61338,
+          "aegisName": "TW_Card_C338",
+          "name": "塞特卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由塞特掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 252,
@@ -1407,7 +1511,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61340,
+          "aegisName": "TW_Card_C340",
+          "name": "橡膠樹卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由橡膠樹掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 268,

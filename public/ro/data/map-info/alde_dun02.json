@@ -138,7 +138,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61070,
+          "aegisName": "TW_Card_C070",
+          "name": "水晶蜘蛛卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由水晶蜘蛛掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 150,
@@ -271,7 +284,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61202,
+          "aegisName": "TW_Card_C202",
+          "name": "幽關獸卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由幽關獸掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 164,
@@ -303,7 +329,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61135,
+          "aegisName": "TW_Card_C135",
+          "name": "墮天使卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由墮天使掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 164,
@@ -489,7 +528,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61135,
+          "aegisName": "TW_Card_C135",
+          "name": "墮天使卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由墮天使掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 170,
@@ -590,7 +642,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61235,
+          "aegisName": "TW_Card_C235",
+          "name": "暗黑使徒卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由暗黑使徒掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 222,

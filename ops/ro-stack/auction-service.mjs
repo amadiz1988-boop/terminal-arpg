@@ -11,12 +11,13 @@ export function auctionCatalog(entries) {
   return Object.fromEntries(entries.filter((x) => Number.isSafeInteger(x.itemId)).map((x) => {
     const kind = x.type === 'Weapon' ? 'weapon' : x.type === 'Armor' ? 'armor' : x.type === 'Card' ? 'card' : ores.includes(x.itemId) ? 'ore' : boxes.includes(x.itemId) ? 'box' : 'use';
     const loc = x.equipLocations || [];
-    const sub = kind === 'ore' ? x.itemId < 758 ? 'rough' : x.itemId > 6000 ? 'advanced' : 'refined' : kind === 'box' ? [616, 12246].includes(x.itemId) ? 'album' : 'random' : kind === 'use' ? x.type === 'Healing' ? 'heal' : 'buff' : kind === 'weapon' ? ({ '1hspear':'spear', '2hspear':'spear', '1haxe':'axe', '2haxe':'axe', '2hstaff':'staff', revolver:'gun', rifle:'gun', gatling:'gun', shotgun:'gun', grenade:'gun' }[String(x.weaponType || '').toLowerCase()] || String(x.weaponType || '').toLowerCase()) :
+    const sub = x.cardSet === 'tw' ? 'tw' : kind === 'ore' ? x.itemId < 758 ? 'rough' : x.itemId > 6000 ? 'advanced' : 'refined' : kind === 'box' ? [616, 12246].includes(x.itemId) ? 'album' : 'random' : kind === 'use' ? x.type === 'Healing' ? 'heal' : 'buff' : kind === 'weapon' ? ({ '1hspear':'spear', '2hspear':'spear', '1haxe':'axe', '2haxe':'axe', '2hstaff':'staff', revolver:'gun', rifle:'gun', gatling:'gun', shotgun:'gun', grenade:'gun' }[String(x.weaponType || '').toLowerCase()] || String(x.weaponType || '').toLowerCase()) :
       loc.includes('Left_Hand') ? 'shield' : loc.includes('Garment') ? 'garment' : loc.includes('Shoes') ? 'shoes' :
       loc.includes('Armor') ? 'armor' : loc.includes('Right_Hand') ? 'weapon' : loc.some((s) => s.includes('Head')) ? 'head' : 'accessory';
     return [String(x.itemId), { id: x.itemId, zh: x.translationStatus === 'verified-zh-hant' ? x.canonicalZhHant || x.zhHantName : `道具 #${x.itemId}`, kind, sub,
       slots: x.slots ?? null, stack: x.stackable === true, weight: x.weight ?? null,
       icon: resolveItemIcon(x.itemId), // Legacy DBManager.js:2895-2900: numeric ID selects the client resource.
+      ...(x.tileArt ? {art: x.tileArt} : {}),
        effect: kind === 'card' ? x.description || '效果資料缺漏' : null }];
   }));
 }

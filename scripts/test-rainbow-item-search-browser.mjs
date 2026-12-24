@@ -66,7 +66,7 @@ try {
       return {ms: Math.round(performance.now() - start), items: index.items.length,
         transferBytes: entry?.encodedBodySize ?? null};
     });
-    assert.deepEqual(indexRequests, ['/ro/data/rainbow-item-drops.json.gz?v=g236-v4']);
+    assert.deepEqual(indexRequests, ['/ro/data/rainbow-item-drops.json.gz?v=g236-v5']);
     assert.equal(load.transferBytes, fs.statSync(path.join(publicRoot, 'ro/data/rainbow-item-drops.json.gz')).size);
     loads.push({viewport: viewport.width, path: 'gzip', ...load});
     // The stripped page leaves the game header unpopulated; measure what the search adds.
@@ -156,7 +156,7 @@ try {
     return {ms: Math.round(performance.now() - start), items: index.items.length, transferBytes: entry?.encodedBodySize ?? null,
       card: RainbowItemSearch.search(index, '4001')[0]?.rows[0]?.droppers[0]?.rateText};
   });
-  assert.deepEqual(indexRequests, ['/ro/data/rainbow-item-drops.json?v=g236-v4']);
+  assert.deepEqual(indexRequests, ['/ro/data/rainbow-item-drops.json?v=g236-v5']);
   assert.equal(fallback.items, loads[0].items);
   assert.equal(fallback.card, '5.00%');
   loads.push({viewport: 390, path: 'json-fallback', ...fallback});

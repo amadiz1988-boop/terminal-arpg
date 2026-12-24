@@ -144,7 +144,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61385,
+          "aegisName": "TW_Card_C385",
+          "name": "呆呆鳥卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由呆呆鳥掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 290,
@@ -294,7 +307,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61386,
+          "aegisName": "TW_Card_C386",
+          "name": "冰蚯卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由冰蚯掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 294,

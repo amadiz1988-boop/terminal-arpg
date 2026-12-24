@@ -487,7 +487,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_monsters.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61015,
+          "aegisName": "TW_Card_C015",
+          "name": "綠葉果凍雞卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由綠葉果凍雞掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 10,
@@ -519,7 +532,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_monsters.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61014,
+          "aegisName": "TW_Card_C014",
+          "name": "嘟嘟卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由嘟嘟掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 10,
@@ -705,7 +731,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_monsters.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61016,
+          "aegisName": "TW_Card_C016",
+          "name": "布布卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由布布掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 14,
@@ -814,7 +853,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_monsters.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61017,
+          "aegisName": "TW_Card_C017",
+          "name": "食人花妖卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由食人花妖掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 16,
@@ -923,7 +975,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_monsters.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61018,
+          "aegisName": "TW_Card_C018",
+          "name": "天翼蠍子卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由天翼蠍子掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 20,

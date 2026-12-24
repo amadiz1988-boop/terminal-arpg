@@ -360,7 +360,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61252,
+          "aegisName": "TW_Card_C252",
+          "name": "風之精靈卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由風之精靈、席捲的風之精靈掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 182,
@@ -392,7 +405,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61259,
+          "aegisName": "TW_Card_C259",
+          "name": "庭園-園藝巨獸卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由庭園-園藝巨獸掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 182,
@@ -493,7 +519,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61260,
+          "aegisName": "TW_Card_C260",
+          "name": "閃靈礦工卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由閃靈礦工掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 188,
@@ -703,7 +742,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61198,
+          "aegisName": "TW_Card_C198",
+          "name": "拉菲克卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由拉菲克掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 190,

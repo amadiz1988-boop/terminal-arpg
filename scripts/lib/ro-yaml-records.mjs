@@ -86,3 +86,10 @@ export async function readMobDbText(read) {
   }
   return texts.join('\n');
 }
+
+// G8L-211 TW monster cards (Native tools/tw-monsters/cards.csv → db/import/item_db_tw_cards.yml): Etc in item_db so that no RO slot, card synthesis or
+// gacha exchange takes them; for the player they are cards. `read(path)` may fail on a Native without the file: no TW cards then.
+export async function readTwCardRows(read) {
+  const text = await Promise.resolve(read('db/import/item_db_tw_cards.yml')).catch(() => '');
+  return parseYamlRecords(text ?? '').map((row) => ({ ...row, Type: 'Card' }));
+}

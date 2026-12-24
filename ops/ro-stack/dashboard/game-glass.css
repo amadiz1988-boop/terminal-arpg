@@ -932,6 +932,8 @@ body:has(#game:not(.hidden)) {
 #worldMapOverlay .rainbow-item-result{display:grid;gap:4px;min-width:0}
 #worldMapOverlay .rainbow-item-result h4{margin:0;font-size:14px;overflow-wrap:anywhere}
 #worldMapOverlay .rainbow-item-result h4 small{font-weight:normal;opacity:.75}
+#worldMapOverlay .rainbow-item-art{float:left;width:48px;margin-right:8px;cursor:pointer}
+#worldMapOverlay .rainbow-item-art img{display:block;width:48px;height:64px;border-radius:6px;background:rgb(120 130 150/25%)}
 #worldMapOverlay .rainbow-item-card{padding:0 4px;border-radius:4px;background:#a12d39;color:#fff;font-size:11px}
 #worldMapOverlay .rainbow-item-drop{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;width:100%;min-width:0;height:auto;padding:6px 8px;text-align:left;white-space:normal;background:rgb(255 255 255 / 50%);border:1px solid var(--glass-line);border-radius:6px;color:var(--glass-ink);text-shadow:none}
 #worldMapOverlay .rainbow-item-map,#worldMapOverlay .rainbow-item-mob{min-width:0;overflow-wrap:anywhere}
@@ -1146,6 +1148,15 @@ html.odin-fs #game .combat-window > .odin-minimap { top: calc(8px + env(safe-are
 #game #cardArtPreview .ro-item-detail-requirements li { color: #ffe2a8; }
 #game #cardArtPreview .ro-item-detail-meta { padding: 6px 2px 0; color: var(--lg-ink-soft); font-size: 12px; }
 #game #cardArtPreview .ro-item-detail-art-badge { background: var(--lg-field); color: var(--lg-ink-soft); }
+/* What a TW monster card is (ro-asset-resolver.js cardKindMark): a word beside a name; one letter on a 15px square in the corner of a cell. White on each is 5.5:1 or more. */
+#game .card-kind { --kind: #c42a2e; display: inline-block; box-sizing: border-box; min-width: 15px; margin-left: 5px; padding: 0 5px; border-radius: 5px; background: var(--kind); color: #fff; font: 700 11px/15px system-ui, sans-serif; text-align: center; white-space: nowrap; }
+#game .card-kind[data-kind='support'] { --kind: #2c5cbc; }
+#game .card-kind[data-kind='passive'] { --kind: #1e7844; }
+#game :is(.gear-box, .grid-pick > button, .trade-icon) > .card-kind { margin: 0; padding: 0; }
+/* TW monster cards: painted pictures, never pixel art. The big one keeps its 3:4 box, lit like an empty frame, before the file is in. */
+#game img[src*='/client/items/tw-card/'] { image-rendering: auto; }
+#game #cardArtPreview .ro-item-detail-image[src*='/items/tw-card/'] { width: 168px; height: auto; max-height: none; aspect-ratio: 3 / 4; background: rgb(214 224 244 / 18%); }
+#game #cardArtPreview .ro-item-detail-body:has([src*='/items/tw-card/']) .item-detail-description { grid-column: 2; align-self: start; } /* beside it: under it the last line is cut by the half-height sheet */
 .card-art-preview-keys { display: flex; flex: none; gap: 8px; }
 .card-art-preview-keys:not(:has(> :not(.hidden))) { display: none; }
 #game #cardArtPreview .card-art-preview-keys button { flex: 0 0 116px; width: auto !important; min-height: 48px !important; height: auto !important; max-width: none; margin: 10px 0 0 !important; border: 0; border-radius: var(--lg-r-key) !important; background: var(--lg-field); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 32%); color: var(--lg-ink) !important; font: 700 16px/1.2 system-ui, sans-serif !important; letter-spacing: 0; }

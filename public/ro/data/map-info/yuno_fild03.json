@@ -516,7 +516,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61230,
+          "aegisName": "TW_Card_C230",
+          "name": "地獄芙莉塔卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由地獄芙莉塔掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 140,
@@ -637,7 +650,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61231,
+          "aegisName": "TW_Card_C231",
+          "name": "布布女王卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由布布女王掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 162,
@@ -734,7 +760,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61197,
+          "aegisName": "TW_Card_C197",
+          "name": "重金屬卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由重金屬掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 168,
@@ -851,7 +890,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61224,
+          "aegisName": "TW_Card_C224",
+          "name": "蓋爾卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由蓋爾掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 170,
@@ -1029,7 +1081,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61147,
+          "aegisName": "TW_Card_C147",
+          "name": "鴨戰士卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由鴨戰士掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 174,

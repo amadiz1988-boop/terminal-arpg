@@ -309,7 +309,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch1.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61017,
+          "aegisName": "TW_Card_C017",
+          "name": "食人花妖卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由食人花妖掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 20,
@@ -479,7 +492,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch1.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61026,
+          "aegisName": "TW_Card_C026",
+          "name": "魔鏡葉子精卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由魔鏡葉子精掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 24,

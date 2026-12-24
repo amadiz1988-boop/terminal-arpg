@@ -481,7 +481,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61293,
+          "aegisName": "TW_Card_C293",
+          "name": "雷吉卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由雷吉掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 192,
@@ -513,7 +526,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61335,
+          "aegisName": "TW_Card_C335",
+          "name": "格尼爾卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由格尼爾掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 192,
@@ -602,7 +628,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61335,
+          "aegisName": "TW_Card_C335",
+          "name": "格尼爾卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由格尼爾掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 238,
@@ -691,7 +730,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61335,
+          "aegisName": "TW_Card_C335",
+          "name": "格尼爾卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由格尼爾掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 240,
@@ -910,7 +962,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61335,
+          "aegisName": "TW_Card_C335",
+          "name": "格尼爾卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由格尼爾掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 246,
@@ -1027,7 +1092,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61341,
+          "aegisName": "TW_Card_C341",
+          "name": "邪惡騎士卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由邪惡騎士掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 260,
@@ -1148,7 +1226,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61341,
+          "aegisName": "TW_Card_C341",
+          "name": "邪惡騎士卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由邪惡騎士掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 264,

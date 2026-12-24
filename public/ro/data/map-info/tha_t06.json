@@ -261,7 +261,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61247,
+          "aegisName": "TW_Card_C247",
+          "name": "光斑卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由光斑掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 192,
@@ -410,7 +423,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61277,
+          "aegisName": "TW_Card_C277",
+          "name": "皮克卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由皮克掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 232,
@@ -442,7 +468,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61334,
+          "aegisName": "TW_Card_C334",
+          "name": "克拉多卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由克拉多掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 232,
@@ -628,7 +667,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61217,
+          "aegisName": "TW_Card_C217",
+          "name": "黑暗之屑卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由黑暗之屑掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 236,
@@ -660,7 +712,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61277,
+          "aegisName": "TW_Card_C277",
+          "name": "皮克卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由皮克掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 236,
@@ -749,7 +814,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61277,
+          "aegisName": "TW_Card_C277",
+          "name": "皮克卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由皮克掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 238,
@@ -960,7 +1038,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61277,
+          "aegisName": "TW_Card_C277",
+          "name": "皮克卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由皮克掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 244,

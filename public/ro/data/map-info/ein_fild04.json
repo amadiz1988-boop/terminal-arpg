@@ -512,7 +512,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61040,
+          "aegisName": "TW_Card_C040",
+          "name": "中秋月兔卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由中秋月兔(白)、中秋月兔(粉)、中秋月兔(黃)掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 182,
@@ -544,7 +557,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61016,
+          "aegisName": "TW_Card_C016",
+          "name": "布布卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由布布掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 182,
@@ -645,7 +671,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61250,
+          "aegisName": "TW_Card_C250",
+          "name": "二等兵閃靈卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由二等兵閃靈掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 188,
@@ -827,7 +866,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61040,
+          "aegisName": "TW_Card_C040",
+          "name": "中秋月兔卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由中秋月兔(白)、中秋月兔(粉)、中秋月兔(黃)掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 190,
@@ -859,7 +911,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61251,
+          "aegisName": "TW_Card_C251",
+          "name": "石像魔卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由高原石像魔、殘暴的高原石像魔、石像魔掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 190,

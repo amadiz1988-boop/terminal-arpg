@@ -3,10 +3,10 @@
  * selectWorldMap → /api/grind-target flow. */
 (function(root) {
   'use strict';
-  const INDEX_URL = '/ro/data/rainbow-item-drops.json?v=g236-v4';
+  const INDEX_URL = '/ro/data/rainbow-item-drops.json?v=g236-v5';
   // The static handler sends files as-is, so the 552 KB JSON ships pre-gzipped (~121 KB) and is
   // decoded here; browsers without DecompressionStream (before iOS Safari 16.4) get the JSON.
-  const GZIP_URL = '/ro/data/rainbow-item-drops.json.gz?v=g236-v4';
+  const GZIP_URL = '/ro/data/rainbow-item-drops.json.gz?v=g236-v5';
   // Rates are 1/10000, as in rAthena mob_db. Only cards show a rate (the server-wide fixed
   // 5.00%, MVP reward cards included); other items only say 會掉 (decision 2026-10-15 11:11).
   const rateText = rate => `${(rate / 100).toFixed(2)}%`;
@@ -107,8 +107,17 @@
     list.replaceChildren(...shown.map(hit => {
       const group = el('section', null, 'rainbow-item-result'), title = el('h4', `${hit.name} #${hit.item.id}`);
       group.dataset.itemId = String(hit.item.id);
+      // A TW monster card shows its picture; a tap opens the item window with the big one (player-items.js armDetailItem).
+      const own = root.roAssetResolver?.resolveItemAsset?.({itemId: hit.item.id});
+      if (own?.cardSet === 'tw' && own.tileArt) {
+        const picture = el('span', null, 'rainbow-item-art'), image = el('img');
+        picture.dataset.detailItem = String(hit.item.id);
+        Object.assign(image, {src: own.tileArt, alt: `${hit.name}說明`, loading: 'lazy', decoding: 'async', width: 240, height: 320});
+        picture.append(image); title.prepend(picture);
+      }
       if (hit.card) title.append(' ', el('span', '卡片', 'rainbow-item-card'));
-      if (hit.item.zh && hit.item.en) title.append(' ', el('small', hit.item.en));
+      const kind = root.roAssetResolver?.cardKindMark?.({itemId: hit.item.id}); if (kind) title.append(kind);
+      if (hit.item.zh && hit.item.en && hit.item.en !== hit.item.zh) title.append(' ', el('small', hit.item.en));
       group.append(title);
       // A single matching item lists every map; several items keep the list short.
       const rows = shown.length === 1 ? hit.rows : hit.rows.slice(0, ROW_LIMIT);

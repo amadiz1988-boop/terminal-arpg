@@ -132,7 +132,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61216,
+          "aegisName": "TW_Card_C216",
+          "name": "爆炸的隕石卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由爆炸的隕石掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 302,
@@ -282,7 +295,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61012,
+          "aegisName": "TW_Card_C012",
+          "name": "石巨人卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由石巨人掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 304,
@@ -314,7 +340,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61216,
+          "aegisName": "TW_Card_C216",
+          "name": "爆炸的隕石卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由爆炸的隕石掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 304,
@@ -411,7 +450,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61216,
+          "aegisName": "TW_Card_C216",
+          "name": "爆炸的隕石卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由爆炸的隕石掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 310,
@@ -504,7 +556,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61216,
+          "aegisName": "TW_Card_C216",
+          "name": "爆炸的隕石卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由爆炸的隕石掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 318,

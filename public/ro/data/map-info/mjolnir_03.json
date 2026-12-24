@@ -319,7 +319,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61199,
+          "aegisName": "TW_Card_C199",
+          "name": "多哈龍卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由多哈龍掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 138,
@@ -351,7 +364,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61200,
+          "aegisName": "TW_Card_C200",
+          "name": "特使蜻蜓卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由特使蜻蜓掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 138,
@@ -383,7 +409,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61066,
+          "aegisName": "TW_Card_C066",
+          "name": "武鬥白虎卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由武鬥白虎掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 138,
@@ -569,7 +608,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61199,
+          "aegisName": "TW_Card_C199",
+          "name": "多哈龍卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由多哈龍掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 148,
@@ -601,7 +653,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61201,
+          "aegisName": "TW_Card_C201",
+          "name": "狂暴獅鷲格里芬卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由狂暴獅鷲格里芬掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 148,

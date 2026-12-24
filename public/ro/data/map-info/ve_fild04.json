@@ -364,7 +364,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61292,
+          "aegisName": "TW_Card_C292",
+          "name": "枯樹精卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由枯樹精掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 210,
@@ -396,7 +409,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61308,
+          "aegisName": "TW_Card_C308",
+          "name": "叢林偷獵者卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由叢林偷獵者掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 210,
@@ -566,7 +592,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61292,
+          "aegisName": "TW_Card_C292",
+          "name": "枯樹精卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由枯樹精掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 218,

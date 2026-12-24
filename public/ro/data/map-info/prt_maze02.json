@@ -138,7 +138,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61074,
+          "aegisName": "TW_Card_C074",
+          "name": "鴨嘴蛙卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由鴨嘴蛙掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 66,
@@ -308,7 +321,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61077,
+          "aegisName": "TW_Card_C077",
+          "name": "南瓜卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由南瓜掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 68,
@@ -340,7 +366,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61078,
+          "aegisName": "TW_Card_C078",
+          "name": "魔力的沙漏卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由魔力的沙漏掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 68,

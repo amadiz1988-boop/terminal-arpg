@@ -282,7 +282,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch2.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61046,
+          "aegisName": "TW_Card_C046",
+          "name": "愛莉娃卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由愛莉娃掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 42,
@@ -529,7 +542,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch2.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61047,
+          "aegisName": "TW_Card_C047",
+          "name": "海苔多多熊卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由海苔多多熊掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 44,
@@ -561,7 +587,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch2.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61048,
+          "aegisName": "TW_Card_C048",
+          "name": "珍珠樹精卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由珍珠樹精掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 44,

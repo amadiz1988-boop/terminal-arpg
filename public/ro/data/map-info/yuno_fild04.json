@@ -379,7 +379,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61228,
+          "aegisName": "TW_Card_C228",
+          "name": "醜陋南瓜卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由醜陋南瓜掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 92,
@@ -492,7 +505,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61198,
+          "aegisName": "TW_Card_C198",
+          "name": "拉菲克卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由拉菲克掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 154,
@@ -589,7 +615,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61208,
+          "aegisName": "TW_Card_C208",
+          "name": "諾格卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由諾格掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 168,
@@ -767,7 +806,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61126,
+          "aegisName": "TW_Card_C126",
+          "name": "尤博卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由尤博掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 174,
@@ -888,7 +940,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61004,
+          "aegisName": "TW_Card_C004",
+          "name": "布布國王卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由布布國王掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 176,

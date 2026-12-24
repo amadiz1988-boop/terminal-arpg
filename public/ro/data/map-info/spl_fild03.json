@@ -258,7 +258,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61342,
+          "aegisName": "TW_Card_C342",
+          "name": "酷猴小皮卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由酷猴小皮掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 226,
@@ -399,7 +412,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61049,
+          "aegisName": "TW_Card_C049",
+          "name": "懶惰的狸貓卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由懶惰的狸貓掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 242,
@@ -532,7 +558,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61343,
+          "aegisName": "TW_Card_C343",
+          "name": "越獄鸚鵡卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由越獄鸚鵡掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 248,
@@ -649,7 +688,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61344,
+          "aegisName": "TW_Card_C344",
+          "name": "哈尼貝爾卡片（精英）",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由哈尼貝爾掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 260,

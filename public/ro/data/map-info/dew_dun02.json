@@ -199,7 +199,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61232,
+          "aegisName": "TW_Card_C232",
+          "name": "殺手娃娃卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由殺手娃娃掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 178,
@@ -284,7 +297,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61243,
+          "aegisName": "TW_Card_C243",
+          "name": "邪惡術士卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由邪惡術士掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 184,
