@@ -209,7 +209,7 @@ function paintSlide(P, t, s) {
 
 // ================ 四、轉盤：越轉越亮，三道門檻 ================
 // spin { speed 每秒幾圈（平滑過）, angle 盤面轉到哪（弧度）, goals 不錯、漂亮、神準各要幾圈 }
-function paintSpin(P, t, s, { speed = 0, angle = 0, goals = [1, 1.6, 2.2] }) {
+function paintSpin(P, t, s, press, { speed = 0, angle = 0, goals = [1, 1.6, 2.2] }) {
   const { c: [x, y], R } = s.lay, ms = s.plan.ms, u = s.u, k = P.k, S = P.skin, idle = u === null, dead = s.deadAt !== null, gone = dead ? clamp((t - s.deadAt) / NOTE_MS.miss) : 0, a0 = (idle && !s.open ? 0.45 : 1) * (1 - gone * 0.65);
   const full = goals[2], p = clamp(s.turns / full), fast = clamp(speed / 1.6), power = clamp(0.3 + 0.7 * Math.max(p, fast)), dt = idle ? -1e4 : u - ms, heat = heatAt(dt), won = p >= 1, tone = won ? gold : star;
   P.shade(x, y, R * 1.45, 0.75 * a0 * S.veil, 0.95); S.whirl(P, x, y, R, { angle, power, p, fast, won, alpha: a0 });
@@ -220,16 +220,13 @@ function paintSpin(P, t, s, { speed = 0, angle = 0, goals = [1, 1.6, 2.2] }) {
   if (p > 0) { P.shine(x, y, G, 20, 0.5 * a0 * p, tone); P.line(x, y, G, 6.5, { from: TOP, span: TAU * p, alpha: a0, tint: tone, power: 1.6 }); if (!won) P.glint(x + Math.cos(e) * G, y + Math.sin(e) * G, 18 * k, a0); }
   goals.forEach((g, i) => { const a = TOP + TAU * g / full, on = s.turns >= g, gx = x + Math.cos(a) * G, gy = y + Math.sin(a) * G; P.part(RECT.gem, gx, gy, 0.72 + i * 0.14, a, { heat: on ? 1 : 0, alpha: a0, power: on ? 1.6 : 0.15 }); if (on) P.glint(gx, gy, 26 * k, a0); });
   for (let i = 0; i < 2; i++) { const on = s.turns >= i + 1, nx = x + (i - 0.5) * 13 * k, ny = Math.min(y + R + 46 * k, P.view.h - 16 * k); P.shade(nx, ny, 20 * k, 0.6 * a0); if (on) P.spot(nx, ny, 20 * k, 0.8 * a0, gold); S.mark(P, nx, ny, 0.86, { heat: on ? 1 : 0, alpha: a0, power: on ? 1.5 : 0.35 }); }
-  if (idle && s.open) for (let i = 0; i < 2; i++) { // 還沒按：兩道帶箭頭的光繞著跑＝繞圈
-    const a = t / 620 + i * Math.PI, h = a + Math.PI / 2, ax = x + Math.cos(a) * R, ay = y + Math.sin(a) * R, w = f => (2 + 13 * f * f) * k;
-    P.strip(18, arc(x, y, R, a - 1.7, 1.7), { lo: f => -w(f), hi: w, alpha: f => f * f, tint: moon, power: 1.5 }); S.arrow(P, ax + Math.cos(h) * 5 * k, ay + Math.sin(h) * 5 * k, h, 1.5, { power: 2.4, tint: moon }); P.glint(ax, ay, 26 * k, 0.9);
-  }
+  if (idle && s.open && press) pad(P, t, press.x, press.y, 0, { idle: true, alpha: a0 }); // 還沒按：指印叫人按住，不是繞圈
   if (!idle && !dead) { // 最外面一圈收上來＝時間
     const Q = (R + 31 * k) * (1 + 0.62 * Math.max(0, -dt) / ms); P.line(x, y, Q, 3, { alpha: (dt > 0 ? clamp(1 - dt / 160) : 1) * 0.85 });
     if (dt < 0) for (let i = 0; i < 4; i++) { const [cx, cy, a] = corner(i, Q + 9 * k); S.arrow(P, x + cx, y + cy, a + Math.PI, 0.55, { alpha: 0.9, power: 1.4 }); }
   }
   if (s.finger && !dead) {
-    const f = Math.atan2(s.finger[1] - y, s.finger[0] - x), dir = s.sum < 0 ? -1 : 1, long = mix(0.4, 1.9, fast), hx = x + Math.cos(f) * R, hy = y + Math.sin(f) * R, w = q => (2 + 13 * q * q) * k;
+    P.spot(s.finger[0], s.finger[1], 40 * k, 0.8, tone); const f = TOP + s.sum, dir = 1, long = mix(0.4, 1.9, fast), hx = x + Math.cos(f) * R, hy = y + Math.sin(f) * R, w = q => (2 + 13 * q * q) * k;
     P.strip(22, arc(x, y, R, f - dir * long, dir * long), { lo: q => -w(q), hi: w, alpha: q => q * q * mix(0.65, 1, fast), tint: tone, power: 1.6 }); P.spot(hx, hy, 34 * k, 1, tone); P.glint(hx, hy, (28 + 18 * fast) * k, 1, f);
     for (let i = 0; i < Math.round((P.eco ? 0 : 14) * fast); i++) { const z = rand(i + 3), q = wrap(t / (260 + 200 * z) + rand(i + 40), 1), a = f - dir * (0.25 + 0.5 * z + 0.4 * q), b = a + dir * 0.08, d = R + (4 + 52 * q) * k; P.trace(x + Math.cos(a) * (d - 10 * k), y + Math.sin(a) * (d - 10 * k), x + Math.cos(b) * d, y + Math.sin(b) * d, 2.6, { alpha: (1 - q) * fast, tint: won ? gold : white }); } // 轉得快：火星往外甩
   }
@@ -305,13 +302,13 @@ function paintHit(P, view, { ms, grade, lay, line = null, hoop = null }) {
 
 // ================ 入口 ================
 // look 哪一種外觀（LOOKS）、view { w, h } 畫面 css px、t 現在（毫秒，和 deadAt 同一個時鐘）、eco 省電（火星、光柱、碎片減半，其他一樣）、over 近鏡頭主角把環擋住幾成（goalAt）。以下可以同時給、都可以不給：
-//   ring { q, x, y, kind, into }｜act 手勢的 scene()（＋ spin { speed, angle }、press { x, y } 蓄力建議按哪）｜hit { ms, grade, lay, line, hoop }｜guide { x, y, down, trail, since }
+//   ring { q, x, y, kind, into }｜act 手勢的 scene()（＋ spin { speed, angle }、press { x, y } 轉盤、蓄力建議按哪）｜hit { ms, grade, lay, line, hoop }｜guide { x, y, down, trail, since }
 // 頂點寫進 data（Float32Array(NOTE_CAP × NOTE_FLOATS)），回傳有幾個
 export function noteMesh(data, { look = 'forge', view, t = 0, eco = false, over = 0, ring = null, act = null, spin = null, press = null, hit = null, guide = null }) {
   const P = pen(data, clamp(Math.min(view.w, view.h) / 393, 0.86, 1.5), eco, 1 - clamp(over)); P.skin = NOTE_SKINS[look] ?? forge; P.view = view; if (ring?.q) paintRing(P, t, ring);
   if (act?.lay && act.live !== false) {
     const { kind } = act.lay;
-    if (kind === 'tap') paintTap(P, t, act); else if (kind === 'spin') paintSpin(P, t, act, spin ?? {}); else if (kind === 'hold') paintHold(P, t, act, press); else paintSlide(P, t, act);
+    if (kind === 'tap') paintTap(P, t, act); else if (kind === 'spin') paintSpin(P, t, act, press, spin ?? {}); else if (kind === 'hold') paintHold(P, t, act, press); else paintSlide(P, t, act);
   }
   if (hit) paintHit(P, view, hit);
   if (guide) paintGuide(P, t, guide);

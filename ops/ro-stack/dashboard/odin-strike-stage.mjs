@@ -77,7 +77,7 @@ export function installStageStrike(L, options) {
       reel.froze();
       return () => { Damage.add = add; SoundManager.play = play; const k = Renderer.renderCallbacks.indexOf(still); if (k >= 0) Renderer.renderCallbacks[k] = scene; };
     },
-    danger() { const e = Session.Entity; if (!e) return true; const { hp, hp_max: max } = e.life ?? {}; return e.action === e.ACTION?.DIE || (max > 0 && hp >= 0 && hp / max < 0.3); }, // 定格時角色血量剩不到三成、倒下、不在了：提早合上
+    danger() { const e = Session.Entity; return !e || e.action === e.ACTION?.DIE; }, // 定格時角色倒下、不在了：提早合上（血少不算：使用者 12/24，動畫不能被吃掉）
   });
   reel.closes(strike.steady); // 圈正在縮的時候導演不換鏡（odin-hunt-director.mjs steady）
   // 身上的星雲（只有自己）：腳下那片畫在原廠光環之前——滿級光環是相加混色，疊在星雲上面兩個都看得到（MapRenderer.js:380 cull → :390 光環 → :393 角色）；繞身畫在角色之後。沒有神力時每格只多兩次空判斷
