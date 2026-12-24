@@ -155,7 +155,10 @@ test('「你在這裡」 stands on the character\'s own region only, keeps its w
     const capital = at.pin('prontera').box(); assert.ok(capital.left > 104 && capital.right < phone[0] && capital.bottom < phone[1] - 30, JSON.stringify(capital)); assert.ok(34 - pins.length <= 3, `${34 - pins.length}`);
   }
   const hub = page({ current: 'g8l_hub' });
+  // A pin hidden at the opening stays so until the map really moves, then comes back.
+  hub.context.aimRainbowYou(hub.context.worldMapZoom.model); assert.equal(hub.$('#worldMapNodes').cls('tucked').length, 2);
   hub.context.worldMapZoom.model.panBy(-400, 0); hub.context.aimRainbowYou(hub.context.worldMapZoom.model); assert.ok(hub.$('#worldMapAim').classes.has('hidden'));
+  assert.equal(hub.$('#worldMapNodes').cls('tucked').length, 0);
 });
 
 test('one name per map everywhere: shared names take their number, code names a Chinese one, twice changes nothing', () => {
