@@ -321,7 +321,7 @@ function rankingCard(entry) {
   const name = document.createElement('strong');
   name.textContent = entry.name;
   const levels = document.createElement('small');
-  levels.textContent = `${jobNames[entry.classId] ?? `職業 ${entry.classId}`}　Base ${entry.baseLevel} / Job ${entry.jobLevel}`;
+  levels.textContent = `${jobNames[entry.classId] ?? `職業 ${entry.classId}`}　Base ${entry.baseLevel}`;
   card.append(medal, viewport, name, levels);
   setupRankingCardRotation(viewport, card, entry);
   attachRankingPaperdoll(card, entry);
@@ -342,7 +342,6 @@ function renderRanking() {
       entry.name,
       jobNames[entry.classId] ?? `職業 ${entry.classId}`,
       `Lv. ${entry.baseLevel}`,
-      `Lv. ${entry.jobLevel}`,
     ]) {
       const cell = document.createElement('td');
       cell.textContent = String(value);
@@ -359,14 +358,14 @@ function renderRanking() {
   if (rankingState.entries.length <= 10) {
     const row = document.createElement('tr');
     const cell = document.createElement('td');
-    cell.colSpan = 5;
+    cell.colSpan = 4;
     cell.textContent = rankingState.entries.length ? `共 ${rankingState.entries.length} 名，皆已顯示於前十名展示區` : '目前沒有上榜角色';
     row.append(cell);
     rows.append(row);
   }
   const updatedAt = new Date(rankingState.generatedAt);
   $('#rankingUpdated').textContent = Number.isFinite(updatedAt.getTime()) ? `榜單更新（台灣時間）${formatLogTime(updatedAt.toISOString())}` : '尚未載入';
-  $('#rankingStatus').textContent = `共 ${rankingState.entries.length} 名，資料快取60秒`;
+  $('#rankingStatus').textContent = `共 ${rankingState.entries.length} 名`;
 }
 
 async function loadRanking() {

@@ -8,9 +8,7 @@
   --top-bar-group-h: 58px;
   --top-bar-hp: #ff9d94; /* r3: light hues for the dark capsules (same family as the level capsule's light green / gold); contrast measured in REPORT */
   --top-bar-sp: #9fcaff;
-  --top-bar-jlv: #ffdf86;
   --top-bar-exp-lv: #9af0ae; /* r3d: the level capsule is dark glass with light labels */
-  --top-bar-exp-job: #ffdf86;
   position: fixed;
   top: 0;
   left: 0;
@@ -38,6 +36,8 @@
 /* The bar leaves the flow, so the page starts below the pieces. */
 @media (max-width: 720px) {
   #game.desktop { padding-top: calc(var(--top-bar-group-h, 58px) + var(--top-edge) + var(--card-gap)); }
+  /* A service that opens scrolls itself into view (krm-frozen-shared.mjs openSurface, block nearest): its title stops below the bar, not under it. */
+  .town-service-surface { scroll-margin-top: calc(var(--top-bar-group-h, 58px) + var(--top-edge) + var(--card-gap)); }
 }
 /* 掛機頁（G8L-211 12/01 使用者紅圈）：按鈕列與 LOG 窗往上貼齊頂列膠囊底緣（膠囊底＝群組高 -1px），不再留卡片間距；只套掛機頁。 */
 @media (max-width: 720px) {
@@ -116,17 +116,16 @@
 }
 #game #topBar .top-bar-hp { color: var(--top-bar-hp); }
 #game #topBar .top-bar-sp { color: var(--top-bar-sp); }
-#game #topBar .top-bar-jlv { color: var(--top-bar-jlv); }
 #game #topBar .top-bar-chip b { font: inherit; } /* #game b would otherwise set its own size */
 #game #topBar .top-bar-zeny { cursor: pointer; }
-/* Under 360px the vitals and Zeny capsules no longer share a line beside the three buttons: the capsules take three lines, so the group is one line taller. */
+/* Under 360px HP/SP does not fit beside Zeny: Zeny and the level share line one, HP/SP takes line two. Only a token capsule needs a third line. */
 @media (max-width: 359px) {
-  #game, #game > #topBar.top-bar { --top-bar-group-h: 84px; }
-  /* Zeny stays first; the token capsule takes the free space beside it so the capsules stay on three lines. */
+  #game:has(#topBarTokens:not([hidden])), #game:has(#topBarTokens:not([hidden])) > #topBar.top-bar { --top-bar-group-h: 84px; }
+  #game #topBar .top-bar-exp .top-bar-pct { display: none; } /* 999.9M and Lv 175 99.9% would not share the line; the bar still shows it, the number is on the 角色 page */
   #topBar .top-bar-vitals { order: 1; }
-  #topBar .top-bar-exp { order: 2; }
+  #topBar .top-bar-tokens { order: 2; }
 }
-#topBar .top-bar-tokens[hidden] { display: none; }
+#game #topBar .top-bar-tokens[hidden] { display: none; } /* #game: the chip's own display: flex would win, and an empty capsule showed "—" */
 #game #topBar .top-bar-tokens { padding-left: 4px !important; } /* the 14px picture takes the room the old 10px dot plus 4px of padding used, so the capsule is no wider than before */
 #topBar .top-bar-tokens::before { content: ''; flex: none; width: 14px; height: 14px; margin-right: -4px; background: url('/api/gacha/assets/gods/item-icons/gacha-currency.png') center / contain no-repeat; } /* the gacha currency picture (the file the gacha page serves) instead of a word: the row is narrow; a failed load leaves no broken-image box. Smooth scaling on purpose: the 1254px art is shrunk ~90x, where pixelated would alias */
 #topBar .top-bar-actions { position: relative; display: flex; flex: none; align-items: center; margin-left: auto; }
@@ -216,6 +215,12 @@
 @media (min-width: 721px) {
   #topBar .top-bar-menu { left: auto; right: max(var(--menu-edge-r), calc((100% - 980px) / 2)); width: min(568px, calc(100% - 8px)); }
 }
+/* A phone (user 12/23): the settings sheet fills the page down to 8px above the bottom keys, like the 角色 sheet (character-sheet.css), and the page
+ * it covers goes once it has opened, so no half line of it shows between the keys. The lobby stays: it is a picture, not text. */
+@media (max-width: 720px) {
+  body.nav-float #topBar .top-bar-menu { max-height: calc(100dvh - var(--top-bar-group-h) - var(--top-edge) - 4px - var(--bottom-bar-h) - var(--bottom-edge) - 8px); }
+  body.nav-float:has(#topBarMenu:not([hidden])) #game > .panel:not(#lobby) { visibility: hidden; transition: visibility 0s 200ms; }
+}
 #topBar .top-bar-menu > * { min-width: 0; }
 #topBar .top-bar-menu #worldLamp { flex: 1 1 auto; }
 #topBar .top-bar-menu #system { flex: 1 0 100%; display: grid; gap: 6px; color: #1b2a41; }
@@ -286,10 +291,6 @@
 #topBar .top-bar-sheet > * { min-width: 0; }
 #topBar .top-bar-sheet .ro-subtabs > button { flex: 1 1 0; min-height: 44px; }
 #game #topBar .top-bar-sheet :is(#resetStats, #resetSkills) { min-height: 44px !important; }
-/* The 28px + keeps its look; its tap area grows to 44px around it (rows are 44px tall so neighbours never overlap). */
-#game #topBar .top-bar-sheet .base-stats > [data-stat-row] { min-height: 44px; }
-#game #topBar .top-bar-sheet .ro-status-increase { position: relative !important; }
-#game #topBar .top-bar-sheet .ro-status-increase::after { content: ''; position: absolute; inset: -9px; }
 /* header.brand carries a blanket glass rule for its buttons (game-glass.css, "#game .brand button"), which also lands on the sub page tabs; the shared active look wins again here. */
 #game #topBar .top-bar-sheet .ro-subtabs > button.active,
 #game #topBar .top-bar-sheet .ro-subtabs > button[aria-selected='true'] {
@@ -300,22 +301,17 @@
 }
 
 /* r3d (user 10/30, mock4): the level capsule is dark glass (the shared .glass-pane with a darker --glass-pane-fill, never a glass of its own) with white
- * numbers and a light green Lv / light gold Job label. Folded: "Lv 99  Job 50" and a thin bar under each (how full the EXP is); unfolded (tap, aria-expanded):
- * the percentages join the labels and the bars grow with them. */
+ * numbers and a light green Lv label: "Lv 99 12.3%" over a thin bar (how full the EXP is). Job level left the bar on 12/24, so there is nothing to fold any more. */
 #game #topBar .top-bar-exp {
   align-items: flex-start;
-  gap: 10px;
   padding: 3px 9px 0 !important;
   border-color: rgb(255 255 255 / 35%);
   color: #fff !important;
   font-size: 11px;
-  cursor: pointer;
 }
 #game #topBar .top-bar-exp > span { display: grid; gap: 2px; align-content: start; min-width: 0; }
 #game #topBar .top-bar-exp .top-bar-seg { display: flex; gap: 4px; line-height: 14px; }
 #game #topBar .top-bar-exp .top-bar-lv { color: var(--top-bar-exp-lv); }
-#game #topBar .top-bar-exp .top-bar-jlv { color: var(--top-bar-exp-job); }
 #game #topBar .top-bar-exp .top-bar-pct { color: #fff; }
-#game #topBar .top-bar-exp[aria-expanded='false'] .top-bar-pct { display: none; }
 #game #topBar .top-bar-exp .top-bar-bar { display: block; height: 3px; overflow: hidden; border-radius: 2px; background: rgb(255 255 255 / 28%); }
 #game #topBar .top-bar-exp .top-bar-bar > u { display: block; width: 0; height: 100%; border-radius: inherit; background: currentColor; text-decoration: none; }

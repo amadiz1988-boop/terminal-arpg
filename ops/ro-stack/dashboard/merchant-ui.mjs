@@ -1,4 +1,4 @@
-import { merchantCommandPayload, merchantCatalogIdentity, parseMerchantReceipt } from './merchant-contract.mjs';
+import { merchantCommandPayload, merchantSellPayload, merchantCatalogIdentity, parseMerchantReceipt } from './merchant-contract.mjs';
 import { followCommand, commandResults, commandOutcome } from './command-wait.mjs';
 import { COMMAND_OUTCOME_TEXT, isNotDelivered } from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
@@ -228,11 +228,13 @@ export class MerchantController {
     }
   }
 
+  // row: a row of the shop, or for a sale [{row, quantity}, ...] sent as one command.
   async submit(shop, row, operation, quantity = 1) {
     if (this.busy || this.pending || this.stateLoading || this.categoryLoading || this.categoryError) return false;
     const snapshot = this.snapshot;
     const commandId = this.newId();
-    const payload = merchantCommandPayload(snapshot, shop, row, operation, quantity, commandId);
+    const payload = Array.isArray(row) ? merchantSellPayload(snapshot, shop, row, commandId) : merchantCommandPayload(snapshot, shop, row, operation, quantity, commandId);
+    this.stoppedAt = null;
     this.busy = true;
     const owner = captureOwner(), life = this.lifecycle, frame = globalThis.CommandTracking.scope(this.waitAbort.signal);
     const current = () => life === this.lifecycle && owner() && !frame.signal.aborted;
@@ -323,6 +325,7 @@ export class MerchantController {
     if (outcome === 'REJECTED') {
       this.storage.removeItem(pendingKey(charId));
       this.pending = null;
+      this.stoppedAt = command.receipt ?? null; // a refused list names its row: {inventoryIndex, itemId, reason}
       this.emit('REJECTED', this.snapshot, command.reasonCode || '交易遭伺服器拒絕');
       return;
     }

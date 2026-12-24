@@ -97,14 +97,19 @@ export function kafraSnapshot({ accountId, charId, state, live, model, storageRo
 export function normalizeKafraPayload(body, accountId, charId) {
   const deposit = body.action === 'service_storage_deposit';
   const index = deposit ? 'inventoryIndex' : 'storageIndex';
+  // Several rows in one command: `inputs` in place of the single row's fields. How many is Native's word (service.batchMax, validateKafraSelection).
+  const many = body.inputs !== undefined, line = v => int(v?.[index]) && int(v.itemId, 1) && int(v.quantity, 1) && v.quantity <= 30000;
   if (!isKafraAction(body.action) || body.accountId !== accountId || body.charId !== charId ||
-      !withdrawStorId(deposit, body.storId) || !int(body[index]) || !int(body.itemId, 1) ||
-      !int(body.quantity, 1) || body.quantity > 30000 || !int(body.inventoryGeneration, 1) ||
-      !int(body.storageGeneration, 1) || !validItemIdentity(body.itemIdentity) ||
-      body.itemIdentity.itemId !== body.itemId || typeof body.npcName !== 'string' ||
+      !withdrawStorId(deposit, body.storId) || !int(body.inventoryGeneration, 1) || !int(body.storageGeneration, 1) ||
+      (many ? !Array.isArray(body.inputs) || body.inputs.length < 2 || body.inputs.length > 100 || !body.inputs.every(line) ||
+          new Set(body.inputs.map(v => v[index])).size !== body.inputs.length || body.itemId !== undefined || body[index] !== undefined
+        : !line(body) || !validItemIdentity(body.itemIdentity) || body.itemIdentity.itemId !== body.itemId) || typeof body.npcName !== 'string' ||
       !/^[A-Za-z0-9_ #:-]{1,64}$/.test(body.npcName) || !/^[a-z0-9_]{1,31}$/.test(body.targetMap) ||
       !int(body.storageMenuIndex, 1) || body.storageMenuIndex > 8)
     throw new Error('KAFRA_INTENT_INVALID');
+  if (many) return { npcName: body.npcName, targetMap: body.targetMap, accountId, charId, storId: body.storId,
+    inventoryGeneration: body.inventoryGeneration, storageGeneration: body.storageGeneration, storageMenuIndex: body.storageMenuIndex,
+    inputs: body.inputs.map(v => ({ [index]: v[index], itemId: v.itemId, quantity: v.quantity })) };
   // Fixed field order retains the existing payload-hash idempotency convention.
   return { npcName: body.npcName, targetMap: body.targetMap, accountId, charId, storId: body.storId,
     itemId: body.itemId, quantity: body.quantity, inventoryGeneration: body.inventoryGeneration,
@@ -130,11 +135,26 @@ export function kafraCommandPayload(snapshot, row, operation, quantity, commandI
       inventoryGeneration: snapshot.inventoryGeneration, storageGeneration: source.storageGeneration,
       [index]: row[index], itemIdentity: row.itemIdentity }, snapshot.accountId, snapshot.charId) };
 }
+// picks = [{row, quantity}] of one storage. Every row passes the single transfer's own checks; Native moves them in order up to the first that cannot.
+export function kafraBatchPayload(snapshot, picks, operation, commandId) {
+  const singles = picks.map(({ row, quantity }) => kafraCommandPayload(snapshot, row, operation, quantity, commandId));
+  if (!int(snapshot?.service?.batchMax, 2) || picks.length > snapshot.service.batchMax || singles.some(v => v.storId !== singles[0].storId)) throw new Error('KAFRA_SELECTION_STALE');
+  const { action, expectedRevision, npcName, targetMap, storId, storageMenuIndex, inventoryGeneration, storageGeneration } = singles[0], { accountId, charId } = snapshot;
+  return { action, commandId, expectedRevision,
+    ...normalizeKafraPayload({ action, accountId, charId, npcName, targetMap, storId, storageMenuIndex, inventoryGeneration, storageGeneration, inputs: singles }, accountId, charId) };
+}
 export function validateKafraSelection(snapshot, body) {
   const operation = body.action === 'service_storage_deposit' ? 'DEPOSIT' : 'WITHDRAW';
   const index = operation === 'DEPOSIT' ? 'inventoryIndex' : 'storageIndex';
   const source = kafraStorage(snapshot, operation === 'DEPOSIT' ? 0 : body.storId);
   const rows = operation === 'DEPOSIT' ? snapshot.inventory : source?.storage;
+  if (body.inputs !== undefined) {
+    const picks = body.inputs.map(v => ({ row: rows?.find(r => r[index] === v[index] && r.itemId === v.itemId), quantity: v.quantity }));
+    if (snapshot.revision !== body.expectedRevision || picks.some(p => !p.row) ||
+        !sameIdentity(normalizeKafraPayload(body, snapshot.accountId, snapshot.charId),
+          normalizeKafraPayload(kafraBatchPayload(snapshot, picks, operation, body.commandId), snapshot.accountId, snapshot.charId))) throw new Error('KAFRA_SELECTION_STALE');
+    return;
+  }
   const row = rows?.find(r => r[index] === body[index]);
   if (snapshot.revision !== body.expectedRevision || snapshot.inventoryGeneration !== body.inventoryGeneration ||
       source?.storageGeneration !== body.storageGeneration || !row || row.itemId !== body.itemId ||
@@ -151,6 +171,10 @@ export function parseKafraReceipt(r) {
       !int(r.accountId, 1) || !int(r.charId, 1) || !withdrawStorId(r.operation === 'DEPOSIT', r.storId) ||
       !['CONFIRMED','REJECTED','UNCERTAIN'].includes(r.outcome) || typeof r.reason !== 'string') return null;
   if (r.outcome !== 'CONFIRMED') return r;
+  // Several rows: `lines` moved in order ([slot, item, quantity]) and where Native stopped.
+  if (r.lines !== undefined) return Array.isArray(r.lines) && r.lines.length > 0 && r.lines.every(v => Array.isArray(v) && v.length === 3 && int(v[0]) && int(v[1], 1) && int(v[2], 1)) &&
+    (r.stoppedAt === null || int(r.stoppedAt?.index) && typeof r.stoppedAt.reason === 'string') &&
+    int(r.resultingRevision, 1) && int(r.inventoryGenerationAfter, 1) && int(r.storageGenerationAfter, 1) ? r : null;
   const amounts = ['sourceAmountBefore','sourceAmountAfter','destinationAmountBefore','destinationAmountAfter'];
   if (!int(r.sourceIndex) || !int(r.destinationIndex) || !int(r.itemId, 1) || !int(r.amount, 1) ||
       !validItemIdentity(r.itemIdentity) || r.itemIdentity.itemId !== r.itemId ||
@@ -183,6 +207,13 @@ export function parseKafraReceipt(r) {
   return r;
 }
 export function receiptMatchesIntent(r, p) {
+  if (p.inputs) { // the rows asked for, from the first one on; all of them unless it says where it stopped
+    const index = p.action === 'service_storage_deposit' ? 'inventoryIndex' : 'storageIndex', next = p.inputs[r?.lines?.length];
+    return r?.commandId === p.commandId && r.accountId === p.accountId && r.charId === p.charId && r.storId === p.storId &&
+      r.operation === (index === 'inventoryIndex' ? 'DEPOSIT' : 'WITHDRAW') && r.resultingRevision > p.expectedRevision && Array.isArray(r.lines) &&
+      r.lines.every((v, i) => p.inputs[i]?.[index] === v[0] && p.inputs[i].itemId === v[1] && p.inputs[i].quantity === v[2]) &&
+      (r.stoppedAt ? next?.[index] === r.stoppedAt.index : !next);
+  }
   return r?.commandId === p.commandId && r.accountId === p.accountId && r.charId === p.charId &&
     r.operation === (p.action === 'service_storage_deposit' ? 'DEPOSIT' : 'WITHDRAW') &&
     r.storId === p.storId && r.itemId === p.itemId && r.amount === p.quantity &&
@@ -201,6 +232,7 @@ function slotMatches(rows, index, slot, amount, identity, exact) {
     : sameIdentity(transferable(row?.itemIdentity), transferable(identity)));
 }
 function sideMatches(snapshot, r, side) {
+  if (r.lines) return true; // no slot amounts in it: the generations say the rows are the ones after it
   const inventory = side === 'inventory', rows = inventory ? snapshot.inventory : kafraStorage(snapshot, r.storId).storage;
   const index = inventory ? 'inventoryIndex' : 'storageIndex', after = inventory ? r.inventoryAfter : r.storageAfter;
   if (Array.isArray(after)) return rowsMatch(rows, after, index);

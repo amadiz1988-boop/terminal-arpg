@@ -102,10 +102,9 @@ function localize(line) {
     )
     .replace(
       /You have gained ([-\d]+)\/([-\d]+).* Exp/,
-      '[經驗] 人物 +$1，職業 +$2',
+      '[經驗] 人物 +$1',
     )
     .replace(/You are now level (\d+)/, '[升級] 人物等級 $1')
-    .replace(/You are now job level (\d+)/, '[升級] 職業等級 $1')
     .replace(/Item Appeared: (.+?) \(\d+\) x (\d+).*/, '[掉落] $1 × $2')
     .replace(
       /Item added to inventory: (.+?) \(\d+\) x (\d+).*/,
@@ -228,10 +227,6 @@ function playInterfaceEventSound(line) {
   if (/^(?:蒼蠅翅膀傳送完成|Fly Wing relocated)$/.test(line)) {
     if (worldMapTravelPresentation?.isTransitionActive()) return;
     playCombatSound('flyWing', 0, '', 0, 0.72);
-    return;
-  }
-  if (/Job (?:Level|Lv).*?(?:up|提升)|職業等級/i.test(line)) {
-    playCombatSound('jobLevelUp', 0, '', 0, 0.65);
     return;
   }
   if (/Base (?:Level|Lv).*?(?:up|提升)|等級提升|level up/i.test(line)) {

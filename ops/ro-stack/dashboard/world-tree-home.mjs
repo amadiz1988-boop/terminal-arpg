@@ -3,6 +3,7 @@
 import {nextOf} from './service-next.mjs';
 import {kafraManifest} from './kafra-surface.mjs';
 import {parsePools} from './card-synthesis-contract.mjs';
+import {mountTidyCard} from './bag-tidy.mjs';
 
 const GACHA_COIN = 60000; // poc/gacha-v1/gacha-client.mjs currencyItemId
 // Card lines from the pushed bag: {gacha, card_synthesis}; null = say the general text.
@@ -23,6 +24,7 @@ function mountHome(panel) {
   const general = new Map([...cards].map(([service, button]) => [service, button.querySelector('small')?.textContent ?? '']));
   const badge = cards.get('auction')?.querySelector('.world-tree-service-badge'), game = document.querySelector('#game');
   let state = null, pools = null, manifest = null, loaded = false;
+  const tidy = mountTidyCard(panel.querySelector('.world-tree-tidy'));
   const open = () => panel.classList.contains('active') && !document.hidden;
   const say = (service, text) => { const line = cards.get(service)?.querySelector('small'); if (line && line.textContent !== text) line.textContent = text; };
   // One picture per card: the small one, then the service's own poster, then the plain card.
@@ -39,6 +41,7 @@ function mountHome(panel) {
   function lines() {
     const text = cardLines(state?.inventory, {pools, gachaLabel: nextOf('gacha').label});
     for (const service of ['gacha', 'card_synthesis']) say(service, text[service] ?? general.get(service));
+    tidy(state);
     const unread = Number(game?.dataset.auctionMailUnread) || 0;
     if (badge) { badge.hidden = !unread; badge.textContent = '郵件 ' + unread; }
   }

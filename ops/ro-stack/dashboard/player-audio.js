@@ -135,11 +135,10 @@ function layoutDamageFloatPreview() {
   reference.style.transform = 'translate(-50%, -50%)';
   reference.style.left = `${positions.start[0]}px`;
   reference.style.top = `${positions.start[1]}px`;
-  const handle = $('#damagePreviewResizeHandle'),
-    previewRect = preview.getBoundingClientRect(),
-    referenceRect = reference.getBoundingClientRect();
-  handle.style.left = `${Math.min(width - 16, referenceRect.right - previewRect.left + 9)}px`;
-  handle.style.top = `${Math.min(height - 16, referenceRect.bottom - previewRect.top + 9)}px`;
+  // Layout sizes, not screen rects: the settings sheet opens from scale(0.09), and rects taken then left the handle in the frame's corner.
+  const handle = $('#damagePreviewResizeHandle');
+  handle.style.left = `${Math.min(width - 16, positions.start[0] + reference.offsetWidth / 2 + 9)}px`;
+  handle.style.top = `${Math.min(height - 16, positions.start[1] + reference.offsetHeight / 2 + 9)}px`;
   // One number at a time, each drawn by the live view's own glyphs and pose.
   const samples = [...preview.querySelectorAll('.damage-preview')].map((node) => {
     const type = node.classList.contains('critical') ? 'critical' : node.classList.contains('total') ? 'combo' : 'damage';
