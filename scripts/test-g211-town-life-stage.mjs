@@ -70,14 +70,14 @@ void test('視野整批重送、關眼再開、斷線重連、離開再回來、
   for (let k = 0; k < 3; k++) { w.leave(); w.ms += 60000; w.server += 60000; w.base(); w.run(4); w.one(true); } // 關眼、重連
   w.leave(); w.base('prt_fild08'); w.run(3); assert.equal(w.walkers(), 0); w.ms += 9e5; w.server += 9e5; w.base(); w.run(4); w.one(true);
   for (const [x, y] of [[160, 200], [198, 236], [240, 205], [200, 170]]) { while (w.me[0] !== x || w.me[1] !== y) { w.me[0] += Math.sign(x - w.me[0]); w.me[1] += Math.sign(y - w.me[1]); w.sight(); w.frame(150); w.one(); } w.run(3); w.one(true); }
+  const mine = new Set(HUB_NPCS.npcs.flatMap(([cls], i) => (data.cast.some(c => c.id === cls) ? [SERVER0 + i] : []))); assert.equal(w.log.filter(e => mine.has(e.id)).length, 0, '收著的那幾位，伺服器的事件一件都沒漏給畫面');
 });
 
 void test('退回：資料抓不到、時鐘沒校正、半路出錯、圖還沒放上去、手動關掉再打開——都變回站在原位的樣子，一個不多一個不少', async () => {
   const none = world({ load: () => { throw new Error('404'); } }); none.base(); await settle(); await settle(); none.run(3); none.one(true); assert.equal(none.walkers(), 0); assert.equal(none.warned.length, 1);
   const bad = world({ load: () => ({ ...file(), nodes: null }) }); await settle(); await settle(); bad.base(); bad.run(3); bad.one(true); assert.equal(bad.walkers(), 0);
   const early = world({ clock: false }); await settle(); early.base(); early.run(3); early.one(true); assert.equal(early.walkers(), 0, '時鐘還沒校正：照舊站著'); early.clock = true; for (let k = 0; k < 40; k++) { early.run(2); early.one(true); }
-  const crash = world({ broken: 'get' }); await settle(); crash.base(); crash.run(2); assert.ok(crash.walkers() > 3); crash.run(3, false); assert.equal(crash.life.diagnostics().broken, true); assert.equal([...crash.ents.values()].filter(e => e.GID < SERVER0).length, 0);
-  assert.equal(crash.ents.size, crash.seen.size, '伺服器視野裡的每一位都在'); assert.equal(crash.warned.length, 1);
+  const crash = world({ broken: 'get' }); await settle(); crash.base(); crash.run(2); assert.ok(crash.walkers() > 3); crash.run(3, false); assert.equal(crash.life.diagnostics().broken, true); assert.deepEqual([...crash.ents.keys()].toSorted((a, b) => a - b), [...crash.seen].toSorted((a, b) => a - b), '照行程走的全收掉，伺服器視野裡的每一位都在'); assert.equal(crash.warned.length, 1);
   const blank = world({ hour: 9, decodeMs: 0 }); blank.ready.add = () => blank.ready; await settle(); blank.base(); blank.run(20); blank.one(true); assert.equal(blank.walkers(), 0, '走路圖還沒放上去：全部照舊站著');
   const w = world({ hour: 15 }); await settle(); w.base(); w.run(4); assert.ok(w.walkers() > 3); w.life.turn(false); w.one(true); assert.equal(w.walkers(), 0); assert.equal(w.ents.size, w.seen.size); w.run(3); w.life.turn(true); for (let k = 0; k < 60; k++) { w.run(2); w.one(true); }
 });
@@ -109,9 +109,12 @@ void test('名額：給幾位就畫幾位，最遠的先收、淡出；名額回
   const full = w.walkers(); assert.ok(full >= 6 && full <= LIFE.most); assert.equal(other.walkers(), 3); const D = w.life.diagnostics().people, O = other.life.diagnostics().people;
   for (const [i, p] of O.entries()) if (p.on) { assert.ok(D[i].on, '少的那支畫的，多的那支也有'); assert.ok(Math.hypot(p.x - D[i].x, p.y - D[i].y) < 1e-6); }
   room = 0; w.run(0.3); assert.ok(w.walkers() > 0, '淡出，不是一下子不見'); w.run(1.5); assert.equal(w.walkers(), 0); w.one(); room = Infinity; w.run(4); w.one(true); assert.ok(w.walkers() >= full - 3);
-  const f = world({ hour: 12, seats: () => room }); await settle(); f.base(); f.run(3); room = Infinity; let who = null;
-  for (let k = 0; k < 4000 && !who; k++) { const g = f.life.diagnostics().people.filter(p => p.on && p.go).toSorted((a, b) => Math.hypot(a.x - f.me[0], a.y - f.me[1]) - Math.hypot(b.x - f.me[0], b.y - f.me[1]))[0]; if (g) f.me = [Math.round(g.x), Math.round(g.y) - 2]; f.sight(); f.frame(50); who = f.life.diagnostics().followed; }
-  assert.ok(who, '跟著走 5 秒，認得出玩家在跟誰'); room = 1; f.run(1.2); const left = f.life.diagnostics().people.filter(p => p.on); assert.deepEqual(left.map(p => p.id), [who], '只剩一個名額，留給被跟的那位');
+  const f = world({ hour: 12, seats: () => room }); await settle(); f.base(); f.run(3); let who = null, beside = null; const away = (p, q) => Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y));
+  for (let k = 0; k < 12000 && !beside; k++) { // 跟著一位走；等到旁邊剛好另有一位，就站到那一位身上（被跟的反而比較遠）
+    const P = f.life.diagnostics().people.filter(p => p.on), g = P.find(p => p.id === who) ?? P.filter(p => p.go).toSorted((a, b) => Math.hypot(a.x - f.me[0], a.y - f.me[1]) - Math.hypot(b.x - f.me[0], b.y - f.me[1]))[0]; if (g) f.me = [Math.round(g.x), Math.round(g.y) - 2]; f.sight(); f.frame(50); who = f.life.diagnostics().followed;
+    const w = who && f.life.diagnostics().people.find(p => p.id === who); if (w?.on) beside = f.life.diagnostics().people.find(p => p.on && !p.go && p.id !== who && away(p, w) >= 3 && away(p, w) <= 7) ?? null;
+  }
+  assert.ok(who && beside, '跟著走 5 秒，認得出玩家在跟誰'); f.me = [Math.round(beside.x), Math.round(beside.y)]; f.sight(); room = 1; f.run(1.2); const left = f.life.diagnostics().people.filter(p => p.on); assert.deepEqual(left.map(p => p.id), [who], '只剩一個名額，留給被跟的那位，不是最近的那位');
 });
 
 void test('兩支手機一起看：進場時間不同、裝置時鐘快 3 分鐘、一支中途切背景、伺服器時刻晚到 0.1 秒——位置差 0.5 格內，表情與進出門同一刻', async () => {

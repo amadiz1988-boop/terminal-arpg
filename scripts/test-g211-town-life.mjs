@@ -61,11 +61,13 @@ void test('30 天的規則：不重複、不同時起步、同門隔 4 秒、不
     for (const p of day.people) assert.ok(p.node === town.home[p.i] && p.slot < 0, `${C[p.i].id} 午夜在原位`);
     for (let a = 0; a < T.length; a++) { const h = T[a].t / HOUR, cap = data.cap.findLast(([from]) => h >= from)[1]; assert.ok(T.filter(o => o.t <= T[a].t && o.e > T[a].t).length <= cap, `${h.toFixed(1)} 點走動不超過 ${cap} 位`); }
   }
+  let windows = 0, again = 0;
   for (let i = 0; i < C.length; i++) {
     const L = days.flatMap(d => d.trips.filter(t => t.i === i)), key = t => `${t.key}#${Math.round(t.stay / 5000)}`; // 路線＋到了停多久（5 秒一級）
     assert.ok(new Set(L.map(t => t.ms)).size >= 10, `${C[i].id} 每趟快慢不同`);
-    for (let a = 0; a + 20 <= L.length; a++) { const w = L.slice(a, a + 20); assert.ok(new Set(w.map(key)).size >= 19, `${C[i].id} 連續 20 趟，路線＋停留最多重複 1 次`); assert.ok(new Set(w.map(t => t.key)).size >= 18, `${C[i].id} 只看路線最多重複 2 次`); }
+    for (let a = 0; a + 20 <= L.length; a++) { const w = L.slice(a, a + 20); assert.ok(new Set(w.map(key)).size >= 19, `${C[i].id} 連續 20 趟，路線＋停留最多重複 1 次`); const routes = new Set(w.map(t => t.key)).size; windows++; if (routes < 20) again++; assert.ok(routes >= 18, `${C[i].id} 只看路線最多重複 2 次`); }
   }
+  assert.ok(again / windows < 0.035, `任意 20 趟裡有重走同一條路的占 ${(again / windows * 100).toFixed(1)}%`); // 不記路的話約 6%
 });
 
 void test('任何一刻：兩人不貼在一起、一個位子一個人、聊天團不會剩一個人、輪到的人才出門', () => {
