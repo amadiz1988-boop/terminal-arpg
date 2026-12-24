@@ -65,16 +65,14 @@ export function createMailPanel({host, client = createAuctionClient()}) {
     model = mailListModel(auctionProjection(client.raw));
     return changed;
   }
-  let opening = false, openingId = null; // opening a letter marks it read by itself: nothing the player sent, so no 處理中
+  let opening = false; // opening a letter marks it read by itself: nothing the player sent, so no 處理中
   client.setUpdate?.(result => {
     if (lifetime.signal.aborted || !lifetimeOwner()) return;
     if (result.cells?.includes('mailMeta') && result.state === 'CONFIRMED') {
       if (!client.pending || client.pending.commandId === result.commandId) say('');
       projectSnapshot(); render();
     }
-    if (opening) openingId = result.commandId;
-    if (['PENDING', 'CHECKING'].includes(result.state) && openingId && result.commandId === openingId) return;
-    if (result.state === 'PENDING') say('處理中');
+    if (result.state === 'PENDING') { if (!opening) say('處理中'); }
     else if (result.state === 'REJECTED') say(mailMessage(result.reason));
     else if (result.state === 'CHECKING') say('結果確認中');
     else if (result.state === 'UNCERTAIN') say('結果未定，持續確認中，請勿重送。');

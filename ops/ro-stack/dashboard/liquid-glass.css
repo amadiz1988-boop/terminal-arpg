@@ -95,6 +95,7 @@ body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
 /* ===== World Tree services (12/24) ===== */
 /* The rim alone, for a piece whose own ::after is taken (the service cards show their busy pill there): put it on a child without a position. */
 .lg-rim::after { content: ''; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; background: var(--lg-edge); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+
 /* ===== 冒險 (12/24): material only =====
  * The hunt page keeps every size, place and word; only plates and keys change. Always frosted: the eye may be drawing right under it, so this page never
  * opens a second canvas. The fill is a neutral smoke, not --lg-dark, which is navy and turns the plate into a blue board on the night pictures; the blur

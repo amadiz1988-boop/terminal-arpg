@@ -115,14 +115,14 @@
   padding: 6px 6px 10px;
   overflow: hidden;
 }
-#game :is(#mail, #rankings, #mapInfo) > .window > :last-child { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 22px; }
-#game :is(#mail, #rankings, #mapInfo) > .window > :last-child::-webkit-scrollbar { display: none; }
+#game :is(#mail, #rankings, #mapInfo) > .window > :last-child { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-radius: 22px; }
+/* A phone hides the bar; a mouse keeps it, or nothing tells there is more below. */
+@media (max-width: 720px) { #game :is(#mail, #rankings, #mapInfo) > .window > :last-child, #game #topBar #topBarMenu { scrollbar-width: none; } }
 
 /* 系統設定 */
 #game #topBar #topBarMenu {
   gap: 8px;
   padding: 10px;
-  scrollbar-width: none;
 
   & #system { gap: 8px; color: var(--lg-ink); }
   & .ro-subtabs {
@@ -409,7 +409,7 @@
   & .chat-menu button { min-height: 44px; border-radius: 22px; }
   & .chat-rail > .chat-channels button { height: 40px; min-height: 40px; border-radius: 20px; }
   & :is(.chat-channels button.active, .emotion-toggle.active) { background: var(--chat-blue) !important; }
-  & .chat-rail-more { width: 40px; height: 40px; background: rgb(255 255 255 / 18%); box-shadow: none; }
+  & .chat-rail-more { width: 40px; height: 40px; background: rgb(5 11 26 / 46%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 28%); }
   & .chat-rail > :first-child { margin-right: 46px; }
   & .chat-feed { background: none; box-shadow: none; text-shadow: none; }
   & .chat-line { border-color: rgb(255 255 255 / 14%); box-shadow: none; text-shadow: none; }
@@ -443,7 +443,7 @@
   box-shadow: var(--lg-shadow), inset 0 1.5px 0 rgb(255 255 255 / 55%);
   -webkit-backdrop-filter: var(--lg-smoke-blur);
   backdrop-filter: var(--lg-smoke-blur);
-  & :is(.chat-pad-tab, .chat-pad-item, .chat-pad-emoji) { border-color: rgb(255 255 255 / 22%); box-shadow: none; }
+  & :is(.chat-pad-tab, .chat-pad-item, .chat-pad-emoji) { border-color: rgb(255 255 255 / 22%); box-shadow: none; color: var(--lg-ink) !important; }
   & .chat-pad-tab { height: 40px; border-radius: 20px; }
   & .chat-pad-item { background: rgb(255 255 255 / 16%); }
   & .chat-pad-turn { stroke: #fff; }

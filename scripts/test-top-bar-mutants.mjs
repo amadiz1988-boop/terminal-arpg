@@ -58,7 +58,7 @@ const MUTANTS = [ // [name, file, from, to, checks]; checks defaults to the top 
   ['tap outside no longer closes', 'top-bar.mjs', '!path.includes(trigger)) self.set(false);', '!path.includes(trigger) && false) self.set(false);', systemMenuChecks],
   ['Tab leaves the open menu', 'top-bar.mjs', 'else if (!event.shiftKey && doc.activeElement === last) { event.preventDefault(); first.focus(); }', '', systemMenuChecks],
   ['Shift+Tab leaves the open menu', 'top-bar.mjs', 'else if (event.shiftKey && doc.activeElement === first) { event.preventDefault(); last.focus(); }', '', systemMenuChecks],
-  ['opening focuses 登出 first', 'top-bar.mjs', "menu.querySelector('[role=tab].active') ?? focusable(menu)[0]", 'focusable(menu)[0]', systemMenuChecks],
+  ['opening focuses 登出 (the last key since 12/24)', 'top-bar.mjs', "menu.querySelector('[role=tab].active') ?? focusable(menu)[0]", 'focusable(menu).at(-1)', systemMenuChecks],
   ['menu does not hug the left edge', 'top-bar.css', '--menu-edge-l: max(4px,', '--menu-edge-l: max(30px,', systemMenuChecks],
   ['the settings run under the bottom keys', 'top-bar.css', ' - 4px - var(--bottom-bar-h) - var(--bottom-edge) - 8px); }', ' - 4px); }', systemMenuChecks],
   ['the page shows under the settings', 'top-bar.css', '{ visibility: hidden; transition: visibility 0s 200ms; }', '{ }', systemMenuChecks],
