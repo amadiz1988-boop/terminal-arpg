@@ -662,7 +662,7 @@ function batchHarness({ snapshots, outcomes }) {
   const a = appSource.indexOf('async function settleLive('), b = appSource.indexOf('function renderPages()', a);
   const sent = [], reveals = [];
   let snapIdx = 0;
-  const ctx = { LIVE: true, liveEntry: { available: true, accountId: 1, charId: 2, native: { admission: { service_gacha_redeem: true } } },
+  const ctx = { LIVE: true, machineKeys: () => ['head_top_a'], liveEntry: { available: true, accountId: 1, charId: 2, native: { admission: { service_gacha_redeem: true } } },
     client: { pending: null }, redeemSnapshot: null, cardCatalog: {}, Object, JSON, Number, setTimeout, sent, reveals, outcomes, gachaHub: { onHub: () => true, recovery: () => null }, page: 'exchange', AbortController, addEventListener() {},
     refreshEntry: async () => { ctx.redeemSnapshot = snapshots[Math.min(snapIdx++, snapshots.length - 1)]; return true; },
     gachaRedeemChoices: (snap) => snap.rows.map(row => ({ source: row.source, tier: 'NORMAL', row: Object.assign(row, { [row.source === 'storage' ? 'storageIndex' : 'inventoryIndex']: row.idx }) })),
