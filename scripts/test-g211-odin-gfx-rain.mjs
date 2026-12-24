@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { PUDDLE_GLSL, PUDDLE_LEVEL, PUDDLE_UV, RAIN, RAIN_FS, RAIN_TIERS, RAIN_VS, buildSurface, drizzleLite, gustBurst, heavyRain, puddleMask, rainAlpha, rainDrops, rainTier, rampRain, ringScale, surfaceSteps, installRain } from '../ops/ro-stack/dashboard/odin-gfx-rain.mjs';
-import { SWELL, WEATHER, WEATHER_WEIGHTS, boundary, environment, pool, rainSwell, segmentAt, weatherAt, weatherOfSegment, wetOf } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { SEGMENT, SWELL, WEATHER, WEATHER_WEIGHTS, boundary, canRain, climateOf, environment, pool, rainSwell, segmentAt, weatherAt, weatherOfSegment, wetOf } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { LEVEL, puddleTable } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { rig, runShade } from './lib/odin-gfx-test-rig.mjs';
 import { installSmoke, smokeLook } from '../ops/ro-stack/dashboard/odin-gfx-smoke.mjs';
@@ -254,6 +254,14 @@ void test('odin-gfx-rain install: 每幀一次 drawArrays（滴數 × 30 頂點�
   assert.equal(calls.length, n, 'no plan / no hero / level 4: no draw');
   r.onMap(); assert.equal(r.diagnostics().grid, null, 'map change drops the old surface'); assert.equal(r.amount(), 0);
   Altitude.width = 0; r.onModels(null); assert.deepEqual(tex.at(-1).slice(2, 5), ['RG32F', 1, 1], 'no terrain data yet: flat 1×1 ground'); assert.deepEqual(r.diagnostics().grid, [1, 1]);
+});
+void test('odin-gfx-rain install: 不會下雨的圖（沙漠、雪地、室內）不建落點圖——進圖不算、不上傳、不畫；換到會下雨的圖照建；哪些圖會下雨照天氣表', () => {
+  const { gl, calls, tex } = fakeGl(), later = []; let map = 'moc_fild12', t = 0; const plan = { tier: 0, target: 1, view: new Float32Array(16), proj: new Float32Array(16), center: [5, 5], wind: [0, 0], burst: 0, tint: [1, 1, 1], wet: 0, lat: 60 };
+  const r = installRain({ gl, glState: { blend: [1, 2, 3, 4], program: null, depthMask: true }, WebGL: { createShaderProgram: () => ({}) }, Altitude: { width: 20, height: 40, getCellHeight: () => 0 }, noise: {}, now: () => t, later: f => later.push(f), budgetMs: 1e9, needed: () => canRain(map) });
+  for (map of ['moc_fild12', 'xmas_fild01', 'prt_in']) { r.onMap(); r.onModels({ buffer: new Float32Array(quad(1, 1, 3, 3, 4)) }); t += 16; r.frame({ ...plan, target: 0 }); assert.equal(r.surface(), null, map); assert.ok(!r.diagnostics().building); } assert.deepEqual([tex.length, later.length, calls.length], [0, 0, 0], 'nothing computed, uploaded or drawn'); t += 16; r.frame(plan); assert.equal(tex.length, 1, 'unless someone makes it rain there (forced weather)'); tex.length = 0;
+  map = 'prt_fild08'; r.onMap(); r.onModels({ buffer: new Float32Array(quad(1, 1, 3, 3, 4)) }); assert.equal(tex.length, 1); assert.deepEqual(r.surface().grid, [20, 40]); assert.equal(r.frame(plan), 1000, 'and it rains there');
+  const wet = c => Object.keys(WEATHER_WEIGHTS[c]).some(k => WEATHER[k].rain > 0); assert.deepEqual(Object.keys(WEATHER_WEIGHTS).filter(c => !wet(c)).sort(), ['desert', 'indoor', 'polar', 'snow']); for (const m of ['moc_fild12', 'xmas_fild01', 'prt_in', 'prt_fild08', 'prontera', 'ein_fild08', 'g8l_hub']) assert.equal(canRain(m), wet(climateOf(m)), m);
+  for (let k = 0; k < 400; k++) for (const m of ['moc_fild12', 'xmas_fild01']) assert.equal(weatherAt(m, SEGMENT.anchor + k * SEGMENT.every).rain, 0, `${m} ${k}: the schedule never rains there`);
 });
 void test('odin-gfx-rain install: 頭上最高面分片——每片在預算內讓出、換圖時舊的工作作廢', () => {
   const { gl, tex } = fakeGl(); let t = 0; const later = [];

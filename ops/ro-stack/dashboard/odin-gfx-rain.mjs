@@ -249,7 +249,7 @@ export function installRain({ gl, glState, WebGL, Altitude, noise, now = () => p
       const t = now(), dt = last === null ? 0 : (t - last) / 1000; last = t;
       amount = dt === 0 && plan ? plan.target : rampRain(amount, plan ? plan.target : 0, dt); drawn = 0; // 進圖第一幀就是那一刻的雨量（到的時候已經在下），之後的變化才漸變
       if (!plan) return 0;
-      if (!grid && !job) start();
+      if (!grid && !job && (plan.target > 0 || needed())) start(); // 不會下雨的圖：真的要下雨（強制天氣）才建
       const n = Math.round(rainDrops(plan.tier, amount, plan.burst) * (plan.share ?? 1)); // share：畫質平衡器（odin-balance.mjs rain）
       if (!grid || !n || !plan.view || !plan.proj || !plan.center) return 0;
       const T = RAIN_TIERS[plan.tier], cw = gl.canvas.width, ch = gl.canvas.height;

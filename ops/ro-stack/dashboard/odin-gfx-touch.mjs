@@ -18,7 +18,7 @@ export const TOUCH = Object.freeze({
   pace: 1.18, // 鞋印隔幾格：原廠走路動畫 8 張走完 4.7 格（EntityRender.js:49 WALK_DIST_TO_MOTION 170.2 ÷ 每張 100），取四分之一輪
   hover: 0.1, // 圖的下緣離地超過幾格＝會飛的，沒有腳印（1,825 種怪量過：走地的最高 0.06、會飛的最低 0.14）
   sameMs: 300, windowMs: 340, burst: 4, togetherMs: 120, together: 3, waveMs: 500, fallMs: 250, queue: 64, // 同一隻 0.3 秒內只濺一次、全場 0.34 秒最多 4 次；0.12 秒內打中 3 隻以上也算大範圍；同一個地方 0.5 秒才再揚一次
-  widest: 8, dust: 5.5, // 大範圍：再大（全螢幕技）也只算幾格＝手機畫面看得到的、塵最多撒到幾格（粒子數固定，不隨半徑加）
+  widest: 8, dust: 5.5, dustS: 2.3, // 大範圍：再大（全螢幕技）也只算幾格＝手機畫面看得到的、塵最多撒到幾格（粒子數固定，不隨半徑加）、沙塵幾秒落下
   rope: 0.35, joint: 0.35, // 爬行的：尾巴離身體幾格（被拉著走，所以轉彎是圓的）、每幾格接一段拖痕
   wetS: 12, dryS: 45, // 衣服幾秒濕透、幾秒乾（沾沙同一組）
   live: Object.freeze({ step: 1.2, hit: 1.4 }), // 腳步、命中最久幾秒（最長的長相）
@@ -29,7 +29,7 @@ export function touchChoice(search = globalThis.location?.search ?? '', store = 
   try { if (q === 'old' || q === 'new') store.setItem('g8l-touch', q); else q = store.getItem('g8l-touch'); } catch { /* 存不了：只照網址 */ }
   return q === 'new';
 }
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), PLAYER = new Set([0, 9]), KINDS = new Set([0, 5, 6, 7, 8, 9, 10]); // 玩家、傭兵；玩家、怪、NPC、寵物、生命體、傭兵、精靈（同 odin-gfx.mjs SHADOW_TYPES；坐著的也算）
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), PLAYER = new Set([0, 9]), KINDS = new Set([0, 5, 6, 7, 8, 9, 10]), dusty = look => look === LOOK.sand || look === LOOK.dirt || look === LOOK.snow; // 玩家、傭兵；玩家、怪、NPC、寵物、生命體、傭兵、精靈（同 odin-gfx.mjs SHADOW_TYPES；坐著的也算）
 
 // ---- 身體的輪廓（水花從上緣彈出來，所以不會浮在半空；下緣離地的是會飛的）
 const HALF = 160, tops = new Float32Array(HALF * 2);
@@ -81,7 +81,7 @@ export function soleOf(e, shape) {
 
 // 名單、水花、腳步、命中（沒有 WebGL，node 直接測）。world：{ each(fn) 場上每一個、hero()、get(編號)、seen(x, 高, z) 在不在畫面裡、body(e) 站著的輪廓（outline 那一份）或 null、
 //   edge(e) 現在畫的那一張的輪廓或 null（還沒掃到就等下一格）、light(x, 高, z) 那裡的燈火多亮、look(x, z) 踩到的是什麼（LOOK，-1＝沒有反應）、wet() 地面濕不濕、pool(x, z) 水窪 0～1、
-//   stamp(種類, x, z, 往前 x, z, 大小, 多深, 左右腳) 蓋一個腳印、strip(接頭, 接頭, 多深, 有沒有腳) 一段拖痕、blast(x, z, 半徑, 轉幾度) 大招掀過一塊、clock() 痕跡的時鐘、area(技能, 出手的人) 大範圍技能 { r 幾格, x, z（地上的落點，可能沒有） } 或 null }；時間一律毫秒（performance.now）
+//   stamp(種類, x, z, 往前 x, z, 大小, 多深, 左右腳) 蓋一個腳印、strip(接頭, 接頭, 多深, 有沒有腳) 一段拖痕、blast(x, z, 半徑, 打中的怪在哪) 大招的一波、clock() 痕跡的時鐘、area(技能, 出手的人) 大範圍技能 { r 幾格, x, z（地上的落點，可能沒有） } 或 null }；時間一律毫秒（performance.now）
 export function createTouch(world, on = { ...TOUCH.on }) {
   const T = TOUCH, people = [], queue = [], later = [], crowns = [], last = new WeakMap(), at = new Float32Array(MAX.people * 4), crown = new Float32Array(MAX.crowns * 4);
   const sheet = (max, width) => ({ a: new Float32Array(max * width * 4), n: 0, max, width: width * 4, dirty: false, ends: [] }), steps = sheet(MAX.steps, 2), hits = sheet(MAX.hits, 3), waves = sheet(MAX.waves, 3); // ends：每一筆什麼時候過期
@@ -108,6 +108,12 @@ export function createTouch(world, on = { ...TOUCH.on }) {
   }
   function drop() { const i = people.findIndex(p => !p.want && p.w <= 0); if (i < 0) return false; people.splice(i, 1); return true; }
   const lookAt = (x, z) => (world.wet() ? LOOK.water : world.look(x, z));
+  // 貼地滾的塵：全場加起來最多 PART.billow 片。新的一波拿到完整的份，最舊的那幾圈從這一刻起 0.2 秒內讓掉（記在第 6 格：什麼時候開始讓）
+  const billows = (R, at0) => {
+    const want = R < 2 ? 4 : Math.min(PART.billow - 2, Math.round(6 + 3 * R)), w = waves.width, a = waves.a, live = []; for (let i = 0; i < waves.n; i++) if (dusty(a[i * w + 8]) && a[i * w + 4] > 0 && !a[i * w + 6]) live.push(i * w);
+    let sum = want; for (const o of live) sum += a[o + 4]; for (const o of live) { if (sum <= PART.billow) break; a[o + 6] = sec(at0) || 1e-3; sum -= a[o + 4]; } return want;
+  };
+  const ring = (at0, x, h, z, R, wide, secs, look, ink, light) => { const d = dusty(look); put(waves, at0 + (d ? (T.dustS + 0.25) * 1000 : secs * 1000 + 50), x, h, z, sec(at0), d ? billows(R, at0) : 0.3, R, d ? 0 : wide, d ? T.dustS : secs, look, ink, light, seed++ % 997); };
   // 爬行的：身體後面拖著的那一點被拉著走，隔 joint 格接一段；兩段共用接頭，所以是連著的一條、轉彎順
   function crawl(p, s, x, z) {
     const q = p.tail ??= { x, z, a: null, v: 0 }, dx = x - q.x, dz = z - q.z, d = Math.hypot(dx, dz); if (d <= T.rope) return; q.x += dx * (1 - T.rope / d); q.z += dz * (1 - T.rope / d);
@@ -146,9 +152,9 @@ export function createTouch(world, on = { ...TOUCH.on }) {
       let cx = 0, cz = 0; for (const p of targets) { cx += p.x / targets.length; cz += p.z / targets.length; } const f = first.from?.position, close = f && Math.hypot(f[0] - cx, f[1] - cz) < (A ? A.r + 0.5 : 3);
       const [px, pz] = A?.x !== undefined ? [A.x, A.z] : close ? f : [cx, cz], R = A ? Math.min(A.r, T.widest) + 0.5 : clamp(0.6 + Math.max(...targets.map(p => Math.hypot(p.x - px, p.z - pz))), 1.5, 3.2), x = px + 0.5, z = pz + 0.5, h = targets[0].e.position[2], look = lookAt(x, z);
       waved = waved.filter(w => first.t - w.t < T.waveMs); if (!waved.some(w => Math.hypot(w.x - x, w.z - z) < R)) {
-        waved.push({ t: first.t, x, z });
-        if (on.wave && look >= 0) put(waves, first.t + 750, x, h, z, sec(first.t), 0.3, Math.min(R, T.dust), look ? 0.42 : 0.3, look ? 0.7 : 0.55, look, look ? 0.7 : 0.95, world.light(x, h + 0.5, z), seed++ % 997);
-        if (on.print) later.push([first.t + 60, () => { if (soft(x, z)) world.blast(x, z, R, seed++ * 1.7); }]); // 塵揚起來的那一刻抹平，看不到腳印「啪」一下不見
+        waved.push({ t: first.t, x, z }); const spots = targets.map(p => [p.x + 0.5, p.z + 0.5]);
+        if (on.wave && look >= 0) ring(first.t, x, h, z, Math.min(R, T.dust), look ? 0.42 : 0.3, look ? 0.7 : 0.55, look, look ? 0.7 : 0.95, world.light(x, h + 0.5, z));
+        if (on.print) later.push([first.t + 60, () => { if (world.look(x, z) === LOOK.sand) world.blast(x, z, R, spots); }]); // 坑只在沙地；塵揚起來的那一刻才挖，看不到地面「啪」一下換掉
       }
     }
     list.sort((a, b) => b.rank - a.rank); let left = many ? 3 : T.burst;
@@ -163,7 +169,8 @@ export function createTouch(world, on = { ...TOUCH.on }) {
     const s = t + T.fallMs, x = p.x + 0.5, z = p.z + 0.5, up = p.e.position[2], look = lookAt(x, z), w = p.half;
     if (on.print && p.sole && soft(x, z)) later.push([s, () => world.stamp(KIND.pit, x, z, 1, 0, clamp(w * 0.85, 0.45, 1.3), 0.6, 1)]); if (look < 0) return;
     if (on.hit) put(hits, s + T.live.hit * 1000, x, up, z, sec(s), 0, 0, Math.min(1.5, 0.7 + w * 0.6), look + 0.5, 0.1, w, p.light, seed++ % 997);
-    if (on.wave) put(waves, s + 600, x, up, z, sec(s), 0.25, Math.min(1.7, 0.5 + w), look ? 0.3 : 0.2, 0.5, look, look ? 0.55 : 0.8, p.light, seed++ % 997);
+    let under = false; for (let i = 0; i < waves.n; i++) { const o = i * waves.width, a = waves.a; under ||= a[o + 5] > 2 && Math.hypot(a[o] - x, a[o + 2] - z) < a[o + 5] + 1; } // 大招的塵還在：不另外揚一圈（疊了反而把大的擠掉）
+    if (on.wave && !under) ring(s, x, up, z, Math.min(1.7, 0.5 + w), look ? 0.3 : 0.2, 0.5, look, look ? 0.55 : 0.8, p.light);
   }
   return {
     on, people, at, crown, crowns, steps, hits, waves,
@@ -202,7 +209,7 @@ export const crownChance = rain => (rain <= 0.02 ? 0 : Math.min(1, rain < 1 ? 0.
 export function installTouch({ gl, glState, WebGL, EntityManager, EffectManager, Client, Camera, hero, surface, noise, height, wade = () => false, light = () => 0, pool = () => 0, now = () => performance.now(), clock = () => Date.now() }) {
   const T = TOUCH, prog = WebGL.createShaderProgram.call(WebGL, gl, TOUCH_VS, TOUCH_FS), vao = gl.createVertexArray(), loc = {}, clip = new Float32Array(16), ends = new Int32Array(4), was = new Float32Array(7).fill(NaN), worn = [0, 0]; // ends：每一段畫到第幾片；was：上一次送的時段色、光的方向、高度圖；worn：衣服多濕、腳上沾多少沙
   for (const name of ['uMV', 'uP', 'uT', 'uV', 'uC', 'uF', 'uWide', 'uN', 'uAt', 'uCrown', 'uStep', 'uHit', 'uWave', 'uTint', 'uSun', 'uGrid', 'uSurf', 'uNoise']) loc[name] = gl.getUniformLocation(prog, name);
-  const prints = installPrints({ gl, glState, WebGL, height, noise }), books = new Map(), looks = new WeakMap(); let isWet = false, tick = null, tickAt = 0, last = null, drawn = 0, flowX = 0, flowZ = 0, soil = null, soilAt = -Infinity, scans = 0;
+  const prints = installPrints({ gl, glState, WebGL, height, sandy: (x, z) => look(x, z) === LOOK.sand }), books = new Map(), looks = new WeakMap(); let isWet = false, tick = null, tickAt = 0, last = null, drawn = 0, flowX = 0, flowZ = 0, soil = null, soilAt = -Infinity, scans = 0, given = 1;
   const look = (x, z) => { const k = soil ? soil.kinds[Math.min(soil.height - 1, Math.max(0, z >> 1)) * soil.width + Math.min(soil.width - 1, Math.max(0, x >> 1))] : 0; return !k || wade(x, z) ? -1 : k; }; // 那裡是什麼地（LOOK；-1＝沒有反應）：地圖檔一塊地＝2×2 走路格
   const share = new Float32Array(6); // 主角四周 30 格見方，每一種地佔幾成（一秒數一次）：一陣風來的時候草屑多不多
   function around(x, z) { share.fill(0); if (!soil) return; for (let j = -7; j <= 7; j++) for (let i = -7; i <= 7; i++) { const a = (x >> 1) + i, b = (z >> 1) + j; if (a >= 0 && b >= 0 && a < soil.width && b < soil.height) share[soil.kinds[b * soil.width + a]] += 1 / 225; } }
@@ -226,13 +233,17 @@ export function installTouch({ gl, glState, WebGL, EntityManager, EffectManager,
   return {
     on, logic, wear: () => worn,
     hit(damage, e, at, type, TYPE) { if (type && type & (TYPE.HEAL | TYPE.SP | TYPE.MISS)) return; logic.hit(damage, e, now() + (Math.min(3000, Math.max(0, at - tickAt)) || 0), Boolean(type & TYPE.CRIT)); },
-    onMap(ground) { logic.clear(); worn[0] = worn[1] = 0; prints.free(); last = null; tick = null; soil = ground?.kinds ? { kinds: ground.kinds, width: ground.width, height: ground.height } : null; soilAt = -Infinity; }, // ground：Legacy 的地面資料（kinds 由背景執行緒查好，odin-ground-kinds.mjs）
+    onMap(ground) { logic.clear(); worn[0] = worn[1] = 0; prints.free(); last = null; tick = null; soil = ground?.kinds ? { kinds: ground.kinds, width: ground.width, height: ground.height } : null; soilAt = -Infinity; if (on.print && soil?.kinds.includes(LOOK.sand)) prints.load(); }, // ground：Legacy 的地面資料（kinds 由背景執行緒查好，odin-ground-kinds.mjs）
     contextRestored() { was.fill(NaN); logic.resend(); prints.lost(); },
+    bake: prints.bake, // 清畫面之前：這一格新打出來的坑
     // 地面畫完之後：沙地、雪地的腳印（人物之前，人才會踩在上面）
-    ground(view, proj, sun, fog) { if (on.print) { const n = Math.hypot(sun[0], sun[2]) || 1; prints.draw(view, proj, [sun[0] / n, sun[2] / n], fog?.exist && fog.use ? [fog.near, fog.far] : [1e6, 2e6], snowy()); } },
+    ground(view, proj, sun, fog) {
+      if (on.print) { const n = Math.hypot(sun[0], sun[2]) || 1; prints.draw(view, proj, [sun[0] / n, sun[2] / n, clamp(n / Math.max(0.05, -sun[1]), 0.85, 1.15)], fog?.exist && fog.use ? [fog.near, fog.far] : [1e6, 2e6], snowy()); }
+      rolling(view, proj);
+    },
     // plan：{ tick, view, proj, rain, wet（地面多濕）, sand（沙塵天多濃：小腿沾沙）, wind: [x, z] 格/秒, gust 0～1, breeze（這一刻有沒有一陣風 0～1）, leaf（落葉佔幾成）, tint, sun: [x, y] 畫面上, share 平衡器給幾成, zoom }
     frame(plan) {
-      drawn = 0; const t = now(), me = hero(), s = surface(); if (!me?.position || !s || !plan.view || !plan.proj) return 0; const { view: V, proj: P } = plan, few = plan.share ?? 1;
+      drawn = 0; const t = now(), me = hero(), s = surface(); if (!me?.position || !s || !plan.view || !plan.proj) return 0; const { view: V, proj: P } = plan, few = given = plan.share ?? 1;
       if (plan.tick !== tick) { // 同一格畫好幾次（子畫面、漫畫小格、連畫）只換鏡頭
         tick = tickAt = plan.tick; scans = 0; const dt = last === null ? 0 : Math.min(0.25, (t - last) / 1000); last = t; isWet = plan.rain > 0.02 || plan.wet > 0.3;
         const soak = on.wet ? Math.min(1, plan.rain) : 0, dust = on.wet ? 0.45 * Math.min(1, plan.sand) : 0; worn[0] = soak > worn[0] ? Math.min(soak, worn[0] + dt / T.wetS) : Math.max(soak, worn[0] - dt / T.dryS); worn[1] = dust > worn[1] ? Math.min(dust, worn[1] + dt * 0.45 / T.wetS) : Math.max(dust, worn[1] - dt * 0.45 / T.dryS);
@@ -258,5 +269,15 @@ export function installTouch({ gl, glState, WebGL, EntityManager, EffectManager,
     },
     diagnostics: () => ({ people: logic.people.length, crowns: logic.crowns.length, steps: logic.steps.n, hits: logic.hits.n, waves: logic.waves.n, quads: drawn, prints: prints.drawn, outlines: [...books.values()].reduce((n, b) => n + b.size, 0) }),
   };
+  // 貼地往外滾的塵：地面畫完、人物之前，所以蓋不到人和怪。參數（時段色、落點那幾圈）上一格的 frame 已經送過；平衡器一減量就先收它，坑留著
+  function rolling(V, P) {
+    const { waves: w } = logic; let any = false; for (let i = 0; i < w.n; i++) any ||= dusty(w.a[i * w.width + 8]) && w.a[i * w.width + 4] > 0; if (!any || given < 1 || w.dirty) return;
+    const blend = gl.isEnabled(gl.BLEND), depth = gl.isEnabled(gl.DEPTH_TEST), func = [...glState.blend], prev = glState.program, mask = glState.depthMask;
+    gl.useProgram(prog); gl.bindVertexArray(vao); gl.uniformMatrix4fv(loc.uMV, false, V); gl.uniformMatrix4fv(loc.uP, false, P); gl.uniform4f(loc.uV, gl.canvas.width, gl.canvas.height, Camera?.zoom ?? 125, -1); gl.uniform4i(loc.uN, 0, 0, 0, w.n * PART.wave);
+    gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, surface().tex); gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, noise); gl.activeTexture(gl.TEXTURE0);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+    for (let i = 0; i < w.n; i++) if (dusty(w.a[i * w.width + 8]) && w.a[i * w.width + 4] > 0) gl.drawArrays(gl.TRIANGLES, i * PART.wave * 6, w.a[i * w.width + 4] * 6);
+    gl.bindVertexArray(null); gl.blendFuncSeparate(...func); gl.useProgram(prev); gl.depthMask(mask); if (!depth) gl.disable(gl.DEPTH_TEST); if (!blend) gl.disable(gl.BLEND);
+  }
   function snowy() { const e = hero(); return Boolean(e?.position) && look(e.position[0] + 0.5, e.position[1] + 0.5) === LOOK.snow; }
 }

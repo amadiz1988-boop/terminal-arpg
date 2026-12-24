@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CROWN_LIFE, LOOK, MAX, PART, TOUCH_FS, TOUCH_VS } from '../ops/ro-stack/dashboard/odin-gfx-touch-glsl.mjs';
 import { TOUCH, createTouch, crownChance, frameOf, installTouch, outline, soleOf, touchChoice } from '../ops/ro-stack/dashboard/odin-gfx-touch.mjs';
-import { KIND, PRINTS, createPrints } from '../ops/ro-stack/dashboard/odin-gfx-prints.mjs';
+import { KIND, PRINTS, createPrints, mould } from '../ops/ro-stack/dashboard/odin-gfx-prints.mjs';
+import { CRATER } from '../ops/ro-stack/dashboard/odin-sand-craters.mjs';
 import { groundKinds, kindOf } from '../ops/ro-stack/dashboard/odin-ground-kinds.mjs';
 import { areaIds, areaOf } from '../ops/ro-stack/dashboard/odin-skill-areas.mjs';
 import { fakeGl, gfxCallLog } from './lib/odin-gfx-test-rig.mjs';
@@ -109,9 +110,29 @@ void test('腳印表: 同一塊地重複踩不會越疊越深；滿了蓋掉最�
 
 void test('大招: 範圍裡的腳印抹平、外面的不動；同一塊地連放是同一塊重來（不疊）；最多幾塊；大的痕跡就是大', () => {
   const p = createPrints(() => 0), ink = i => p.data[i * 54 + 7], span = i => { const xs = Array.from({ length: PRINTS.patch ** 2 * 6 }, (_, k) => p.data[(PRINTS.max + i * PRINTS.patch ** 2) * 54 + k * 9]).filter(Boolean); return Math.max(...xs) - Math.min(...xs); };
-  p.stamp(KIND.shoe, 1, 0.5, 1, 0); p.stamp(KIND.paw, 2.9, 0.5, 1, 0); p.stamp(KIND.shoe, 9, 0.5, 1, 0); p.blast(0.5, 0.5, 2.5, 1); assert.equal(ink(0), 0, 'wiped'); near(ink(1), 0.35, 1e-6, 'half gone at the rim'); assert.equal(ink(2), 1, 'untouched outside'); near(span(0), 5, 0.01, '2 cells each way and a half');
-  const one = p.live().length; p.step(1, 0); p.blast(1.2, 0.5, 2.5, 2); assert.equal(p.live().length, one, 'the same patch again'); p.blast(30, 0.5, 5.5, 2); near(span(1), 11, 0.01, 'a bigger skill, a bigger mark'); for (let i = 0; i < 20; i++) p.blast(60 + i * 20, 0, 2.5, i); assert.ok(p.live().filter(r => r[0] >= PRINTS.max).length <= PRINTS.blasts);
+  p.stamp(KIND.shoe, 1, 0.5, 1, 0); p.stamp(KIND.paw, 2.9, 0.5, 1, 0); p.stamp(KIND.shoe, 9, 0.5, 1, 0); p.blast(0.5, 0.5, 2.5); assert.equal(ink(0), 0, 'wiped'); near(ink(1), 0.35, 1e-6, 'half gone at the rim'); assert.equal(ink(2), 1, 'untouched outside'); near(span(0), 5 + 2 * PRINTS.brim, 0.01, '2 cells each way and a half, and a brim for what rolled out');
+  const one = p.live().length; p.step(1, 0); p.blast(1.2, 0.5, 2.5); assert.equal(p.live().length, one, 'the same patch again'); p.blast(30, 0.5, 5.5); near(span(1), 11 + 2 * PRINTS.brim, 0.01, 'a bigger skill, a bigger mark'); for (let i = 0; i < 20; i++) p.blast(60 + i * 20, 0, 2.5); assert.ok(p.live().filter(r => r[0] >= PRINTS.max).length <= PRINTS.blasts);
   p.stamp(KIND.shoe, 440, 0, 1, 0); assert.equal(ink(3), 1, 'walking over it leaves fresh prints'); p.step(PRINTS.life + 1, 0); assert.deepEqual(p.live(), [], 'filled in after the same time as a footprint');
+});
+
+void test('大招: 一套規則、大小不同——小的一個坑、中的 3～5 個錯開、大的整片翻亂再落 8～12 個；一波一波多，先落在被打中的怪腳下；坑都在範圍裡，全場最多 24 個', () => {
+  const waves = (R, n, spots = []) => { const p = createPrints(() => 0), many = []; for (let i = 0; i < n; i++) { p.blast(10, 10, R, spots); many.push(p.blasts[0].pits.length); p.step(0.6, 0); } return { b: p.blasts[0], many }; };
+  const small = waves(2.5, 1), mid = waves(3.5, 2), big = waves(7.5, 4); assert.deepEqual(small.many, [1]); assert.deepEqual(small.b.pits[0].slice(0, 2), [0, 0], 'right where it landed'); assert.ok(mid.many[0] >= 3 && mid.many[1] > mid.many[0] && mid.many[1] <= 5, `${mid.many}`);
+  assert.ok(big.many.every((n, i) => !i || n > big.many[i - 1] || n === 12) && big.many[0] < 8 && big.many[3] >= 8 && big.many[3] <= 12, `${big.many}`); assert.deepEqual(waves(7.5, 9).many.at(-1), 12, 'and never more');
+  const turned = b => b.jobs.filter(j => j[3] < 0).length; assert.deepEqual([small.b, mid.b, big.b].map(turned), [0, 0, 1], 'only the big one turns the whole ground over, once'); assert.equal(big.b.jobs[0][3], -1, 'and before its pits'); assert.equal(turned(waves(2.5, 3).b), 1, 'a small one that keeps hitting the same spot does too');
+  for (const { b } of [small, mid, big]) for (const [x, z, r] of b.pits) assert.ok(Math.hypot(x, z) + r <= b.R + 1e-6 && r > 0.3, 'inside the range'); for (const { b } of [small, mid, big]) for (const [x, z, half, kind] of b.jobs) assert.ok(kind < 0 || Math.hypot(x, z) + (kind === 3 ? half * 0.85 : 0) <= b.F + 1e-6, 'nothing printed past the edge of its sheet'); const sizes = big.b.pits.map(q => q[2]); assert.ok(Math.max(...sizes) > 1.5 * Math.min(...sizes), 'not all alike');
+  const foes = [[12, 11], [8.5, 9]], hit = waves(3.5, 1, [...foes, [30, 30]]).b.pits; for (const [i, [x, z]] of foes.entries()) near(Math.hypot(hit[i][0] + 10 - x, hit[i][1] + 10 - z), 0, 1e-6, 'under the ones it hit'); assert.ok(hit.every(([x, z]) => Math.hypot(x, z) < 3.5), 'not under one far outside');
+  // 一直放大招：新的每次都打得出坑，占著名額的最多 24 個；滿了讓最舊的那塊先填平（2.2 秒內），不是新的沒有、也不是舊的「啪」一下不見
+  const p = createPrints(() => 0), held = () => p.blasts.filter(b => !b.hurry && p.clock - b.born + b.late < PRINTS.life), sum = () => held().reduce((n, b) => n + b.pits.length, 0); let most = 0;
+  for (let k = 0; k < 9; k++) { for (let i = 0; i < 4; i++) { p.blast(k * 40, 0, 7.5); most = Math.max(most, sum()); p.step(0.6, 0); } const mine = p.blasts.find(b => b.x === k * 40); assert.equal(mine.pits.length, 12, `blast ${k} still digs its pits`); assert.ok(!mine.hurry); } assert.ok(most <= PRINTS.pits && most > 12, `${most} at most`);
+  const old = createPrints(() => 0); for (let k = 0; k < 3; k++) for (let i = 0; i < 4; i++) old.blast(k * 40, 0, 7.5); const [first] = old.blasts; assert.ok(first.hurry && old.blasts.slice(1, 3).every(b => !b.hurry), 'the oldest makes room'); assert.equal(old.live().filter(r => r[0] >= PRINTS.max).length, 3, 'still there, filling in'); old.step(PRINTS.rush * 0.5, 0); assert.ok(first.late > PRINTS.life * 0.4 && old.live().length === 3); old.step(PRINTS.rush * 0.6, 0); assert.equal(old.live().length, 2, 'filled in within two seconds or so');
+});
+
+void test('大招: 坑的小圖——平的就是平的、坡度照高低差、挖下去的地方整個蓋過去；蓋住的幾成夠不夠都不會讓坡度被截掉', () => {
+  const S = CRATER.size, W = S * 2, flat = mould(new Uint8Array(W * S * 3).fill(128)), at = (a, w, x, y) => Array.from(a.subarray((y * w + x) * 4, (y * w + x) * 4 + 4)); assert.deepEqual(at(flat.pits, W, 3, 3), [128, 128, 128, 0], 'the corner of a flat one: nothing'); assert.deepEqual(at(flat.sand, S, 9, 9), [128, 128, 128, 255]);
+  const bowl = new Uint8Array(W * S * 3).fill(128); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const q = Math.hypot(x + 0.5 - S / 2, y + 0.5 - S / 2) / (S / 2 * CRATER.edge); if (q < 1) bowl[y * W + x] = Math.round(128 - CRATER.scale * (1 - q)); if (Math.hypot(x - 100, y - 100) < 3) bowl[y * W + x] = 150; }
+  const { pits } = mould(bowl), mid = S / 2, wall = Math.round(S / 4 * CRATER.edge); assert.equal(at(pits, W, mid, mid)[3], 255, 'the pit covers what was there'); near((at(pits, W, mid + wall, mid)[0] - 128) / 127, CRATER.deep, 0.03, 'the ground rises to the right of the middle: 1 deep over 1 radius'); near((at(pits, W, mid, mid - wall)[1] - 128) / 127, -CRATER.deep, 0.03, 'and falls towards it from above');
+  for (let i = 0; i < pits.length; i += 4) { const [x, z, h, a] = pits.subarray(i, i + 4), s = Math.hypot(x - 128, z - 128) / 127; assert.ok(s < 0.03 || a / 255 >= Math.min(1, s) - 0.01, `slope ${s} under cover ${a}`); assert.ok(h !== 150 || a > 0, 'a lump lying outside is kept'); }
 });
 
 void test('技能範圍: 照伺服器技能資料（暴風雪 5、隕石 3、箭雨 1～2、狂擊 2，裝備給的更高級另計）；一般單體招沒有；沒聽過的沒有', () => {
@@ -123,10 +144,19 @@ void test('大招: 照範圍掀開沙——以落點為中心、大小跟著技�
     const me = someone(10, 10, { objecttype: 0 }), foes = [someone(12, 10), someone(10, 13), someone(8, 10)], w = world([me, ...foes], { soil, area: skill => { const r = areaOf(skill, level); return r ? { r, ...spot } : null; } }), t = w.run(0, 600);
     for (const f of foes.slice(0, hits)) { w.logic.cast(f.GID, me.GID, id); w.logic.hit(900, f, t + 10); } w.run(t, 600); return { ...w, dust: rows(w.logic.waves, 3)[0] };
   };
-  const small = cast(7, 10), big = cast(89, 10, { spot: { x: 14, z: 10 } }); assert.equal(small.blasts.length, 1); assert.deepEqual(small.blasts[0].slice(0, 3), [10.5, 10.5, 2.5], 'around the one who swung it'); assert.deepEqual(big.blasts[0].slice(0, 3), [14.5, 10.5, 5.5], 'where it landed');
+  const small = cast(7, 10), big = cast(89, 10, { spot: { x: 14, z: 10 } }); assert.equal(small.blasts.length, 1); assert.deepEqual(small.blasts[0].slice(0, 3), [10.5, 10.5, 2.5], 'around the one who swung it'); assert.deepEqual(big.blasts[0].slice(0, 3), [14.5, 10.5, 5.5], 'where it landed'); assert.deepEqual(small.blasts[0][3], [[12.5, 10.5]], 'and who was standing there');
   assert.ok(small.dust && big.dust && big.dust[5] > small.dust[5], 'more ground thrown up'); assert.equal(cast(5, 10).blasts.length, 0, 'a single-target blow leaves the ground alone'); assert.equal(cast(777777, 1).blasts.length, 0);
-  const guess = cast(777777, 1, { hits: 3 }); assert.equal(guess.blasts.length, 1); assert.ok(guess.blasts[0][2] > 2.5 && guess.blasts[0][2] < 4, `as far as it reached: ${guess.blasts[0][2]}`); assert.equal(cast(89, 10, { soil: LOOK.grass }).blasts.length, 0, 'marks only on sand and snow');
-  for (const id of areaIds()) for (const level of [1, 5, 11]) { const r = cast(id, level); for (const b of r.blasts) assert.ok(b.every(Number.isFinite) && b[2] <= TOUCH.widest + 0.5, `skill ${id}`); assert.ok(!r.dust || r.dust[5] <= TOUCH.dust); }
+  const guess = cast(777777, 1, { hits: 3 }); assert.equal(guess.blasts.length, 1); assert.ok(guess.blasts[0][2] > 2.5 && guess.blasts[0][2] < 4, `as far as it reached: ${guess.blasts[0][2]}`); for (const soil of [LOOK.grass, LOOK.stone, LOOK.dirt, LOOK.snow]) assert.equal(cast(89, 10, { soil }).blasts.length, 0, 'pits only in sand');
+  for (const id of areaIds()) for (const level of [1, 5, 11]) { const r = cast(id, level); for (const b of r.blasts) assert.ok(b.slice(0, 3).every(Number.isFinite) && b[2] <= TOUCH.widest + 0.5 && b[3].flat().every(Number.isFinite), `skill ${id}`); assert.ok(!r.dust || r.dust[5] <= TOUCH.dust); }
+});
+
+void test('大招的塵: 貼地滾的全場最多 24 片，新的一波拿到完整的份、舊的 0.2 秒內讓掉；怪同時倒地不會把它擠掉；草地、石板照舊', () => {
+  const me = someone(10, 10, { objecttype: 0 }), foes = Array.from({ length: 5 }, (_, i) => someone(8 + i, 12)), w = world([me, ...foes], { area: () => ({ r: 7, x: 10, z: 10 }) }), dust = () => rows(w.logic.waves, 3).filter(r => r[4] > 0 && !r[6]);
+  let t = w.run(0, 600); const cast = (list = foes) => { for (const f of list) { w.logic.cast(f.GID, me.GID, 85); w.logic.hit(900, f, t + 10); } };
+  for (let k = 0; k < 6; k++) { cast(); t = w.run(t, 100); const now = dust(); assert.ok(now.reduce((n, r) => n + r[4], 0) <= PART.billow, `wave ${k}: ${now.map(r => r[4])}`); assert.equal(now.at(-1)[4], PART.billow - 2, 'the newest has all of its dust'); const old = rows(w.logic.waves, 3).filter(r => r[6]); assert.ok(old.every(r => r[6] <= now.at(-1)[3] + 0.001 && r[6] > r[3]), 'the ones before it give way from that moment'); t = w.run(t, 500); }
+  for (const f of foes) f.action = ACTION.DIE; t = w.run(t, 400); assert.equal(dust().length, 1, 'five bodies falling into it raise no rings of their own'); assert.equal(dust()[0][5], TOUCH.dust); assert.ok(w.logic.waves.n <= MAX.waves);
+  const alone = world([me, someone(11, 10)]); let u = alone.run(0, 600); alone.logic.people[1].e.action = ACTION.DIE; u = alone.run(u, 400); const [small] = rows(alone.logic.waves, 3); assert.equal(small[4], 4, 'one body: a small puff'); alone.run(u, TOUCH.dustS * 1000 + 300); assert.equal(alone.logic.waves.n, 0, 'settled');
+  for (const soil of [LOOK.grass, LOOK.stone]) { const three = [11, 12, 9].map(x => someone(x, 11)), g = world([me, ...three], { soil }); const v = g.run(0, 600); for (const f of three) { g.logic.cast(f.GID, me.GID, 83); g.logic.hit(900, f, v + 10); } g.run(v, 100); const [r] = rows(g.logic.waves, 3); near(r[4], 0.3, 1e-6, 'a ring from near the middle, as before'); near(r[7], 0.7, 1e-6, 'and as short as before'); }
 });
 
 void test('雨: 腳邊的水花和水圈一起、同一個人隔 0.7 秒才一次；濕的石板、沙地也濺水', () => {
@@ -186,7 +216,7 @@ function stage({ soil = null, list = null } = {}) {
   const touch = installTouch({ gl: wrap, glState, WebGL: { createShaderProgram: (g, vs) => ({ vs }) }, EntityManager: { forEach: fn => all.forEach(fn), get: id => all.find(e => e.GID === id) ?? null }, EffectManager: {}, Client: { loadFile: name => (/\.act$/.test(name) ? POSES : PICTURE) }, Camera: { direction: 0, zoom: 125 }, hero: () => all[0], surface: () => ({ tex: {}, grid: [4, 4] }), noise: {}, height: () => 0, now: () => t });
   touch.onMap(soil === null ? null : { kinds: new Uint8Array(400 * 400).fill(soil), width: 400, height: 400 });
   const plan = more => ({ tick: t, view: EYE, proj: LENS, rain: 0, wet: 0, sand: 0, wind: [1, 0.2], gust: 0.3, breeze: 0, leaf: 0, tint: [1, 1, 1], sun: [0.6, 0.8], share: 1, zoom: 125, ...more });
-  return { touch, me, draws, calls, sent, frame(more, ms = 16.7) { t += ms; const from = calls.length; draws.length = 0; const drawn = touch.frame(plan(more)); return { drawn, calls: calls.slice(from) }; }, ground() { draws.length = 0; touch.ground(EYE, LENS, [0.5, -0.7, 0.5], null); return [...draws]; } };
+  return { touch, me, draws, calls, sent, now: () => t, frame(more, ms = 16.7) { t += ms; const from = calls.length; draws.length = 0; const drawn = touch.frame(plan(more)); return { drawn, calls: calls.slice(from) }; }, ground() { draws.length = 0; touch.ground(EYE, LENS, [0.5, -0.7, 0.5], null); return [...draws]; } };
 }
 void test('成本: 沒下雨、沒颳沙、沒人動＝一個 GL 指令都不送；下雨時一次畫完，怪再多也有上限', () => {
   const s = stage({ soil: LOOK.stone }); for (let i = 0; i < 60; i++) { const r = s.frame(); assert.equal(r.drawn, 0); assert.deepEqual(r.calls, []); } assert.deepEqual(s.ground(), []);
@@ -199,6 +229,12 @@ void test('成本: 草屑只有一陣風來的時候才有；城裡石板幾乎�
   const blown = (soil, more) => { const s = stage({ soil }); for (let i = 0; i < 5; i++) s.frame(more); return s.frame(more).drawn; };
   assert.equal(blown(LOOK.grass, {}), 0, 'still air'); const grass = blown(LOOK.grass, { breeze: 1 }), stone = blown(LOOK.stone, { breeze: 1 }); assert.ok(grass > 30 && stone > 0 && stone < grass * 0.1, `grass ${grass} stone ${stone}`);
   assert.equal(blown(LOOK.sand, { breeze: 1, sand: 1 }), 0); assert.equal(blown(LOOK.grass, { breeze: 1, rain: 1 }), 0); assert.ok(grass <= MAX.drift); assert.ok(blown(LOOK.grass, { breeze: 1, share: 0 }) <= grass / 2 + 1);
+});
+
+void test('大招的塵: 畫在人物之前（地面那一次）；平衡器一減量就先收它，坑留著；沒有塵就不畫', () => {
+  const me = someone(10, 10, { objecttype: 0 }), foe = someone(11, 10), s = stage({ soil: LOOK.sand, list: [me, foe] }), rolling = () => s.ground().filter(n => n === (PART.billow - 2) * 6).length; for (let i = 0; i < 40; i++) s.frame(); assert.deepEqual(s.ground(), []);
+  s.touch.logic.cast(foe.GID, me.GID, 85); s.touch.logic.hit(900, foe, s.now()); for (let i = 0; i < 12; i++) s.frame(); assert.equal(rolling(), 1, 'one draw, before the people'); s.frame({ share: 0.5 }); assert.equal(rolling(), 0, 'the balancer takes the dust first'); assert.equal(s.touch.logic.waves.n, 1);
+  s.frame(); const from = s.calls.length; assert.equal(rolling(), 1); const names = s.calls.slice(from).map(c => c[0]); assert.ok(names.includes('use') && s.calls.slice(from).filter(c => c[0] === 'use').at(-1)[1] === 'before', 'the program from before is back'); for (let i = 0; i < 170; i++) s.frame(); assert.equal(rolling(), 0, 'settled');
 });
 
 void test('GL 狀態: 畫完混色、程式、深度都還原；同一格畫第二次（子畫面）只換鏡頭，不多走一步', () => {
@@ -215,29 +251,49 @@ void test('關著: ?touch 沒開時，白天、夜裡、省電、關四種設定
 });
 
 void test('著色器: 真的 WebGL2 編得過；鞋印只暗在鞋印裡、迎光那側亮一點、旁邊一點不變；拖痕中間暗；頭上的水花從給的那一點出來、0.15 秒後什麼都沒有', async () => {
-  const { chromium } = await import('playwright'), { PRINT_FS, PRINT_VS } = await import('../ops/ro-stack/dashboard/odin-gfx-prints.mjs'), foot = createPrints(() => 0), track = createPrints(() => 0), blast = createPrints(() => 0);
-  foot.stamp(KIND.shoe, 0, 0, 0, 1); const at0 = { x: 0, z: -0.45, nx: 0.15, nz: 0, v: 0, t: 0 }; track.strip(at0, { ...at0, z: 0.45, v: 0.9 }, 1, false); blast.blast(0, 0, 0.45, 1);
+  const { chromium } = await import('playwright'), { PRINT_FS, PRINT_VS } = await import('../ops/ro-stack/dashboard/odin-gfx-prints.mjs'), foot = createPrints(() => 0), track = createPrints(() => 0);
+  foot.stamp(KIND.shoe, 0, 0, 0, 1); const at0 = { x: 0, z: -0.45, nx: 0.15, nz: 0, v: 0, t: 0 }; track.strip(at0, { ...at0, z: 0.45, v: 0.9 }, 1, false);
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
-    const page = await browser.newPage(), out = await page.evaluate(({ PRINT_VS, PRINT_FS, TOUCH_VS, TOUCH_FS, foot, track, blast, crown }) => {
+    const page = await browser.newPage(), out = await page.evaluate(({ PRINT_VS, PRINT_FS, TOUCH_VS, TOUCH_FS, foot, track, crown }) => {
       const c = document.createElement('canvas'); c.width = c.height = 200; const gl = c.getContext('webgl2', { alpha: false }), make = (v, f) => { const p = gl.createProgram(); for (const [k, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p)); return p; };
       const read = () => { const b = new Uint8Array(200 * 200 * 4); gl.readPixels(0, 0, 200, 200, gl.RGBA, gl.UNSIGNED_BYTE, b); return Array.from({ length: 40000 }, (_, i) => b[i * 4]); }, I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
       const tex = (unit, f, a, b, w, d) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, a, w, w, 0, b, f, d); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); }; let k = 5; tex(10, gl.FLOAT, gl.RG32F, gl.RG, 1, new Float32Array([0, 0])); tex(11, gl.UNSIGNED_BYTE, gl.RG8, gl.RG, 64, Uint8Array.from({ length: 64 * 64 * 2 }, () => (k = (k * 1103515245 + 12345) >>> 0) >>> 24));
       // 正上方往下看 1 格見方：螢幕右＝世界 x、上＝世界 z
-      const top = [2, 0, 0, 0, 0, 0, 0.1, 0, 0, 2, 0, 0, 0, 0, 0.5, 1], pr = make(PRINT_VS, PRINT_FS); gl.useProgram(pr); const u = n => gl.getUniformLocation(pr, n); gl.uniformMatrix4fv(u('uMV'), false, I); gl.uniformMatrix4fv(u('uP'), false, top); gl.uniform4f(u('uNow'), 0, 28, 1e6, 2e6); gl.uniform2f(u('uSun'), -1, 0); gl.uniform3f(u('uShade'), 1, 1, 1); gl.uniform1i(u('uNoise'), 11);
+      const top = [2, 0, 0, 0, 0, 0, 0.1, 0, 0, 2, 0, 0, 0, 0, 0.5, 1], pr = make(PRINT_VS, PRINT_FS); gl.useProgram(pr); const u = n => gl.getUniformLocation(pr, n); gl.uniformMatrix4fv(u('uMV'), false, I); gl.uniformMatrix4fv(u('uP'), false, top); gl.uniform4f(u('uNow'), 0, 28, 1e6, 2e6); gl.uniform3f(u('uSun'), -1, 0, 1); gl.uniform3f(u('uShade'), 1, 1, 1); gl.uniform1i(u('uField'), 11);
       const lay = data => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW); for (const [i, n, o] of [[0, 3, 0], [1, 4, 12], [2, 2, 28]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 36, o); } gl.clearColor(0.5, 0.5, 0.5, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.SRC_COLOR); gl.drawArrays(gl.TRIANGLES, 0, data.length / 9); return read(); };
-      const res = { foot: lay(foot), track: lay(track), blast: lay(blast) }; for (const i of [0, 1, 2]) gl.disableVertexAttribArray(i);
+      const res = { foot: lay(foot), track: lay(track) }; for (const i of [0, 1, 2]) gl.disableVertexAttribArray(i);
       // 人站在原點；正面看 8 格見方。一朵水花從（0.3, 1.5）那一點往右彈：剛出來、半路、0.16 秒後
       const tp = make(TOUCH_VS, TOUCH_FS), w = n => gl.getUniformLocation(tp, n); gl.useProgram(tp); gl.uniformMatrix4fv(w('uMV'), false, [1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, -1, -10, 1]); gl.uniformMatrix4fv(w('uP'), false, [5, 0, 0, 0, 0, 5, 0, 0, 0, 0, -1.02, -1, 0, 0, -0.2, 0]);
       gl.uniform1i(w('uSurf'), 10); gl.uniform1i(w('uNoise'), 11); gl.uniform2i(w('uGrid'), 1, 1); gl.uniform4f(w('uV'), 200, 200, 125, 1); gl.uniform4f(w('uC'), 0, 0, 0, 0); gl.uniform3f(w('uTint'), 1, 1, 1); gl.uniform2f(w('uSun'), 0, 1); gl.uniform4i(w('uN'), crown, crown, crown, crown); gl.uniform4fv(w('uAt'), [0, 0, 0, 1]); gl.uniform4fv(w('uCrown'), [0.3, 1.5, 100, 32 * 26]);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); res.splash = [0.001, 0.07, 0.16].map(t => { gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform4f(w('uT'), 100 + t, 0, 0, 1); gl.drawArrays(gl.TRIANGLES, 0, crown * 6); return read(); }); res.err = gl.getError(); return res;
-    }, { PRINT_VS, PRINT_FS, TOUCH_VS, TOUCH_FS, foot: Array.from(foot.data.subarray(0, 54)), track: Array.from(track.data.subarray(0, 54)), blast: Array.from(blast.data.subarray(PRINTS.max * 54, (PRINTS.max + 9) * 54)), crown: PART.crown });
+    }, { PRINT_VS, PRINT_FS, TOUCH_VS, TOUCH_FS, foot: Array.from(foot.data.subarray(0, 54)), track: Array.from(track.data.subarray(0, 54)), crown: PART.crown });
     assert.equal(out.err, 0); const at = (img, x, z) => img[Math.round((z + 0.5) * 200) * 200 + Math.round((x + 0.5) * 200)], plain = at(out.foot, 0.4, 0.4);
     assert.ok(at(out.foot, 0.01, 0.08) < plain - 15, 'the ball of the foot is darker'); assert.ok(at(out.foot, 0, -0.13) < plain - 15, 'and the heel'); assert.ok(at(out.foot, 0.01, 0.08) > plain * 0.6, 'but only a shallow dent'); assert.equal(at(out.foot, 0.3, 0), plain); assert.equal(at(out.foot, 0, -0.35), plain, 'the sand around it is untouched');
     const lit = Math.max(...out.foot); assert.ok(lit > plain + 4 && lit < plain + 45, `one side catches the light: ${plain} → ${lit}`); assert.ok(out.foot.indexOf(lit) % 200 > 100, 'the wall that faces the sun (the sun is at −x)');
     assert.ok(at(out.track, 0, 0) < plain - 8 && at(out.track, 0, 0) > plain * 0.7, 'the drag mark: a shallow middle'); assert.equal(at(out.track, 0.3, 0), plain, 'nothing beside it');
-    const ring = r => Array.from({ length: 48 }, (_, i) => at(out.blast, r * Math.cos(i / 48 * 6.283), r * Math.sin(i / 48 * 6.283))).reduce((a, b) => a + b) / 48; assert.ok(at(out.blast, 0, 0) < plain - 8, 'a big skill leaves a dent'); for (const r of [0.3, 0.36, 0.4, 0.43, 0.46]) assert.ok(ring(r) <= plain + 5, `no ridge around it: ${ring(r).toFixed(1)} at ${r} vs ${plain}`); assert.equal(at(out.blast, 0.49, 0.49), plain);
     const spots = img => img.flatMap((v, i) => (v > 40 ? [[i % 200, Math.floor(i / 200)]] : [])), px = 200 / 4, from = [100 + 0.3 * px, 100 + (1.5 + 0.2 - 1) * px]; // 一格 50 點；腳底在畫面中央往下一格，人往上抬 0.2 格
     const [first, mid_, gone] = out.splash.map(spots); assert.ok(first.length > 0 && first.every(([x, y]) => Math.hypot(x + 0.5 - from[0], y + 0.5 - from[1]) <= 3.5), `born at the point it was given: ${JSON.stringify(first.slice(0, 4))} from ${from}`); assert.ok(mid_.length > 0 && mid_.every(([x, y]) => Math.hypot(x - from[0], y - from[1]) < 0.3 * px), 'a small splash'); assert.equal(gone.length, 0, 'gone after 0.15 s');
+  } finally { await browser.close(); }
+});
+
+void test('大招: 真的 WebGL2 印坑、貼地——靠光的坡亮、背光的坡暗，太陽換邊就反過來；範圍外一點不變；只在打到的那一格印；填平後不畫；GL 狀態還原', async () => {
+  const { chromium } = await import('playwright'), { readFile } = await import('node:fs/promises'), src = f => readFile(new URL(`../ops/ro-stack/dashboard/${f}`, import.meta.url), 'utf8'), url = s => 'data:text/javascript;base64,' + Buffer.from(s).toString('base64');
+  const module_ = url((await src('odin-gfx-prints.mjs')).replace(`'./odin-sand-craters.mjs'`, `'${url(await src('odin-sand-craters.mjs'))}'`)), browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  try {
+    const page = await browser.newPage(), out = await page.evaluate(async from => {
+      const M = await import(from), N = 240, c = document.createElement('canvas'); c.width = c.height = N; const gl = c.getContext('webgl2', { alpha: false, antialias: false }), glState = { fb: null, program: null, viewport: [0, 0, N, N], blend: [gl.ONE, gl.ZERO, gl.ONE, gl.ZERO], depthMask: true };
+      const make = (_g, v, f) => { const p = gl.createProgram(); for (const [k, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p)); return p; };
+      const P = M.installPrints({ gl, glState, WebGL: { createShaderProgram: make }, height: () => 0 }), I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], span = 9, k = 2 / span, top = [k, 0, 0, 0, 0, 0, 0.1, 0, 0, k, 0, 0, 0, 0, 0.5, 1]; // 正上方往下看 9 格見方：右＝世界 x、上＝世界 z
+      const shot = sun => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, N, N); gl.clearColor(0.5, 0.5, 0.5, 1); gl.clear(gl.COLOR_BUFFER_BIT); P.draw(I, top, sun, [1e6, 2e6], false); const b = new Uint8Array(N * N * 4); gl.readPixels(0, 0, N, N, gl.RGBA, gl.UNSIGNED_BYTE, b); return Array.from({ length: N * N }, (_, i) => b[i * 4]); };
+      const res = { idle: P.bake() }; P.prints.blast(0, 0, 2.5, []); P.load(); for (let i = 0; i < 200 && !(res.baked = P.bake()); i++) await new Promise(r => setTimeout(r, 25)); res.again = P.bake();
+      res.state = [gl.getParameter(gl.FRAMEBUFFER_BINDING) === null, [...gl.getParameter(gl.VIEWPORT)].join(), gl.isEnabled(gl.BLEND), gl.getParameter(gl.VERTEX_ARRAY_BINDING) === null, gl.getParameter(gl.ACTIVE_TEXTURE) === gl.TEXTURE0].join('|');
+      const see = sun => { shot(sun); P.bake(); return shot(sun); }; res.left = see([-1, 0, 1]); res.right = see([1, 0, 1]); P.prints.step(M.PRINTS.life * 0.6, 0); res.old = see([-1, 0, 1]); P.prints.step(M.PRINTS.life, 0); res.gone = shot([-1, 0, 1]); res.drawn = P.drawn; res.err = gl.getError(); P.free(); return res;
+    }, module_);
+    assert.equal(out.err, 0); assert.equal(out.idle, 0); assert.ok(out.baked >= 3 && out.baked <= 5, `one small skill: one pit and what rolled out of it: ${out.baked}`); assert.equal(out.again, 0, 'printed once, read afterwards'); assert.equal(out.state, 'true|0,0,240,240|false|true|true');
+    const N = 240, plain = out.left[0], half = (img, side) => { let s = 0, n = 0; for (let z = -0.7; z <= 0.7; z += 0.05) for (let x = 0.35; x <= 1.0; x += 0.05) { s += img[Math.round((z / 9 + 0.5) * N) * N + Math.round((side * x / 9 + 0.5) * N)]; n++; } return s / n; };
+    assert.ok(half(out.left, 1) > plain + 6 && half(out.left, -1) < plain - 12, `sun on the left: the far wall is lit (${half(out.left, 1).toFixed(1)}), the near one dark (${half(out.left, -1).toFixed(1)}), ground ${plain}`); assert.ok(half(out.right, -1) > plain + 6 && half(out.right, 1) < plain - 12, 'and the other way round');
+    for (let i = 0; i < N * N; i++) { const x = (i % N + 0.5) / N * 9 - 4.5, z = (Math.floor(i / N) + 0.5) / N * 9 - 4.5; if (Math.hypot(x, z) > 3.9) assert.equal(out.left[i], plain, 'nothing outside its range'); }
+    const rough = img => img.reduce((s, v) => s + Math.abs(v - plain), 0) / img.length; assert.ok(rough(out.old) < rough(out.left) * 0.7 && rough(out.old) > 0.5, `the wind is filling it: ${rough(out.left).toFixed(2)} → ${rough(out.old).toFixed(2)}`); assert.ok(out.gone.every(v => v === plain) && out.drawn === 0, 'filled in: not drawn');
   } finally { await browser.close(); }
 });
