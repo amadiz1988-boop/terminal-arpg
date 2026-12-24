@@ -2727,7 +2727,7 @@ function renderSkillTree(character, derived) {
   controls.open = skillControlsOpen;
   controls.addEventListener('toggle', () => { skillControlsOpen = controls.open; });
   const controlsLabel = document.createElement('summary');
-  controlsLabel.textContent = '自動施放與進階設定';
+  controlsLabel.textContent = '技能清單與說明';
   const controlsList = document.createElement('div');
   controlsList.className = 'skill-control-list';
   controlsList.append(...controlEntries);
@@ -2911,7 +2911,7 @@ function setEquipment(c, items = [], derived = lastState?.derived, pushed = fals
       const resolved = window.roAssetResolver?.resolveEquipmentAsset(item);
       attachItemDetailData(slot, { ...item, ...live, category: 'equipment', equipped: true }, resolved);
       bindItemName(slot.querySelector('b'), item, (text) => `${item.refine > 0 ? `+${item.refine} ` : ''}${text}`);
-      slot.title = `${equipmentTooltip(resolved, item, name)}\n\n雙擊卸下`;
+      slot.title = `${equipmentTooltip(resolved, item, name)}\n\n點一下看說明`;
       // Legacy EquipmentCommon.js:562 selects the icon independently of descriptive metadata.
       const source = window.roAssetResolver?.resolveItemIcon?.(item.itemId);
       slot.dataset.assetStatus = source ? 'ready' : 'missing';
@@ -3154,7 +3154,7 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
   $('#mapInfoTotal').textContent =
     `${map.monsters.length} 種／${map.totalMonsters} 隻`;
   $('#mapInfoSource').textContent =
-    '怪物、重生與掉落資料以目前遊戲世界的設定為準';
+    '點一下怪物看重生時間與掉落。';
   $('#mapMonsterList').replaceChildren(
     ...map.monsters.map((monster) => {
       const details = document.createElement('details');

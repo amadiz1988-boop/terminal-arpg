@@ -183,8 +183,8 @@
       >
         <div class="ro-character-select-stage">
           <div class="character-slots" role="listbox" aria-label="角色選擇，帳號限一個角色">
-            <button id="emptyCharacterSlot" class="ro-character-empty-slot" type="button" aria-label="空白欄位，雙擊建立角色" hidden>
-              <b>空白欄位</b><small>雙擊建立角色</small>
+            <button id="emptyCharacterSlot" class="ro-character-empty-slot" type="button" aria-label="空白欄位，按「創造角色」建立" hidden>
+              <b>空白欄位</b><small>按「創造角色」建立</small>
             </button>
             <label class="character-slot selected ro-character-single-slot">
               <input type="radio" name="characterSlot" value="0" checked />
@@ -448,7 +448,7 @@
                 <output id="skillResetState">狀態讀取中</output>
               </div>
               <p id="skillNotice" class="notice">
-                技能樹、前置條件、說明、等級與可加點狀態均由遊戲伺服器同步。
+                點一下技能圖示看說明。
               </p>
             </div>
             <div class="window job-change-window legacy-retired" hidden aria-hidden="true">
@@ -906,7 +906,7 @@
           />
         </label>
         <small id="chatStatus" class="chat-status"
-          >文字由遊戲伺服器回送後顯示；語音最長 15 秒。</small
+          >語音最長 15 秒。</small
         >
         <form id="chatForm" class="chat-compose">
           <label class="chat-send-channel" for="chatSendChannel">
@@ -1188,17 +1188,16 @@
               顯示裝備外觀
             </label>
           </div>
-          <p class="notice">人物基底與裝備狀態由遊戲伺服器即時同步。</p>
         </div>
         <div class="window equipment-bag">
           <div class="titlebar">
-            <span>可穿戴裝備</span><span>雙擊穿上</span>
+            <span>可穿戴裝備</span><span>點一下看說明</span>
           </div>
           <div id="equipmentInventoryList" class="inventory-list">
             <p>讀取裝備中</p>
           </div>
           <p id="equipmentItemNotice" class="notice">
-            雙擊上方已穿戴裝備可卸下；雙擊此處裝備可穿上。
+            點一下裝備看說明，再按按鈕穿上或卸下。
           </p>
         </div>
       </section>
@@ -1215,7 +1214,7 @@
           </div>
           <div id="inventoryList" class="inventory-list"><p>讀取道具中</p></div>
           <p id="itemNotice" class="notice">
-            雙擊消耗品使用；雙擊裝備穿上或卸下。
+            點一下道具看說明，再按按鈕使用、穿上或卸下。
           </p>
         </div>
       </section>

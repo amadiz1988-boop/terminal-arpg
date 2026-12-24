@@ -89,3 +89,50 @@ body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
 .ro-taken-card > .ro-taken-head { padding: 0 0 18px; border: 0; background: none; font-size: 18px; font-weight: 700; letter-spacing: normal; text-align: center; text-shadow: none; }
 .ro-taken-card > .ro-release-footer { padding: 0; }
 .ro-taken-card .lg-key { min-height: 50px; border: 0; border-radius: var(--lg-r-key); background: var(--lg-key); font-size: 18px; }
+
+/* ===== 冒險 (12/24): material only =====
+ * The hunt page keeps every size, place and word; only plates and keys change. Always frosted: the eye may be drawing right under it, so this page never
+ * opens a second canvas. The fill is a neutral smoke, not --lg-dark, which is navy and turns the plate into a blue board on the night pictures; the blur
+ * darkens instead, so white text keeps >= 4.5:1 on the snow picture. Windows take 18, not 28: their titles start 8 px from the edge.
+ * Left alone: a chosen UI theme (its art lives in these plates), 設定, and the fully open eye (odin-eye.css owns that window). */
+:root:not([data-ui-theme]:not([data-ui-theme='default'])) #game #hunt {
+  & > :is(.hunt-toolbar, .combat-window, .hunt-stats-window, .map-window):not(.odin-eye-full) {
+    --lg-line: rgb(255 255 255 / 16%);
+    position: relative;
+    border-color: transparent !important;
+    border-radius: 18px !important;
+    background: rgb(66 72 104 / 40%) !important;
+    box-shadow: var(--lg-shadow) !important;
+    color: var(--lg-ink) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(230%) brightness(0.54);
+    backdrop-filter: blur(24px) saturate(230%) brightness(0.54);
+  }
+  & > .hunt-toolbar { border-radius: var(--lg-r-panel) !important; }
+  & > :is(.hunt-toolbar, .combat-window, .hunt-stats-window, .map-window):not(.odin-eye-full)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    padding: 1.5px;
+    border-radius: inherit;
+    background: var(--lg-rim);
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+  & > :is(.combat-window, .hunt-stats-window, .map-window):not(.odin-eye-full) > .titlebar { border-color: transparent; background: none !important; text-shadow: none; }
+
+  /* Keys: the selected page is a drop of glass, the one main action is blue, the rest are dark glass. */
+  .hunt-toolbar .ro-subtabs { border-radius: var(--lg-r-key); background: var(--lg-field) !important; }
+  .hunt-toolbar .ro-subtabs > button { border-color: transparent !important; background: none !important; box-shadow: none !important; color: var(--lg-ink-soft) !important; text-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .hunt-toolbar .ro-subtabs > button:is(.active, [aria-selected='true']) { background: rgb(255 255 255 / 20%) !important; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%), inset 0 1px 0 rgb(255 255 255 / 50%) !important; color: var(--lg-ink) !important; }
+  :is(.hunt-action, .window-fold-button) { border-color: rgb(255 255 255 / 34%) !important; background: var(--lg-field) !important; box-shadow: inset 0 1px 0 rgb(255 255 255 / 30%) !important; color: var(--lg-ink) !important; text-shadow: none !important; }
+  .hunt-action:is(.primary, .active, [aria-pressed='true']) { border-color: rgb(255 255 255 / 40%) !important; background: var(--lg-key) !important; }
+  .hunt-action::before { content: none; } /* glass-motion.css's white sheen; its press glow (::after) stays */
+  .window-fold-button { border-radius: var(--lg-r-key) !important; }
+  .window-fold-button::after { border-color: var(--lg-ink); }
+  .map-window .map-zoom-controls button { border-color: rgb(255 255 255 / 34%) !important; border-radius: 12px !important; background: rgb(5 11 26 / 62%) !important; box-shadow: inset 0 1px 0 rgb(255 255 255 / 30%); color: var(--lg-ink) !important; }
+
+  .hunt-stats-window :is(.session-grid, .session-grid div, .loot-summary, .loot-summary div) { border-color: var(--lg-line); background: none; }
+  .hunt-stats-window :is(.notice, .session-grid span, .loot-summary, .loot-summary :is(span, b, p)) { color: var(--lg-ink-soft) !important; }
+  .hunt-stats-window .session-grid b { color: var(--lg-ink); }
+}

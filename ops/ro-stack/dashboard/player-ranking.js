@@ -366,7 +366,7 @@ function renderRanking() {
   }
   const updatedAt = new Date(rankingState.generatedAt);
   $('#rankingUpdated').textContent = Number.isFinite(updatedAt.getTime()) ? `榜單更新（台灣時間）${formatLogTime(updatedAt.toISOString())}` : '尚未載入';
-  $('#rankingStatus').textContent = `共 ${rankingState.entries.length} 名，資料快取60秒`;
+  $('#rankingStatus').textContent = `共 ${rankingState.entries.length} 名`;
 }
 
 async function loadRanking() {

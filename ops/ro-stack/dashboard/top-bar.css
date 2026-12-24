@@ -38,6 +38,8 @@
 /* The bar leaves the flow, so the page starts below the pieces. */
 @media (max-width: 720px) {
   #game.desktop { padding-top: calc(var(--top-bar-group-h, 58px) + var(--top-edge) + var(--card-gap)); }
+  /* A service that opens scrolls itself into view (krm-frozen-shared.mjs openSurface, block nearest): its title stops below the bar, not under it. */
+  .town-service-surface { scroll-margin-top: calc(var(--top-bar-group-h, 58px) + var(--top-edge) + var(--card-gap)); }
 }
 /* 掛機頁（G8L-211 12/01 使用者紅圈）：按鈕列與 LOG 窗往上貼齊頂列膠囊底緣（膠囊底＝群組高 -1px），不再留卡片間距；只套掛機頁。 */
 @media (max-width: 720px) {
