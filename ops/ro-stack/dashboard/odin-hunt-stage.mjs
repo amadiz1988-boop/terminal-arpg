@@ -68,7 +68,7 @@ WebGL.createShaderProgram = function (gl, vs, fs, ...rest) {
 
 // lens(fov)：舞台的鏡片（Legacy vFov，只重算投影）。panel()：舞台的畫面 { width, height, dpr, cx, cy, scaleH }。
 // exploring()：城鎮、Native 推 explore.allowed（可探索，有搖桿）。這時沉浸鈕開的是空拍機（g211-drone-cam PLAN §5.2），否則是狩獵導演。
-export function installHunt({ lens, panel, exploring = () => false, where = () => ({}), scene = () => null, balance = null, storm = () => false, cast = () => false, layered = () => false, loading = () => false, busy = () => 0, away = () => false }) { // busy()：上一格主程式花幾毫秒；away()：沒人看得到這個畫面（都在 odin-rbl-stage.mjs）
+export function installHunt({ lens, panel, exploring = () => false, where = () => ({}), scene = () => null, balance = null, storm = () => false, cast = () => false, layered = () => false, loading = () => false, busy = () => 0, away = () => false, unseen = null }) { // busy()：上一格主程式花幾毫秒；away()：沒人看得到這個畫面（都在 odin-rbl-stage.mjs）
   let director = null, wanted = false;
   // 空拍機只借 cinema 的天空穹頂（抬頭看得到地平線以上，Legacy 那裡是清屏黑）；不呼叫 cinema.set，所以不裝景深管線＝全清楚（FOCUS-RULES 第 42 列）。
   const flyer = { on: () => true, optics: () => drone.optics() }, gazer = { on: () => true, optics: () => ({ fov: Renderer.vFov, dof: tilt.focus(director.optics().dof), damage: Math.min(1, Math.max(0.3, (Camera.zoom * Math.tan((Renderer.vFov * Math.PI) / 360)) / 16.5)) }) }; // gazer：玩家抬頭看（odin-look-stage.mjs），全清楚；近鏡頭傷害數字縮小：照畫面框住幾格高和原廠俯視（125 × tan 7.5°＝16.5 格）的比例，最小同導演的 0.3
@@ -466,8 +466,9 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     } else { if (pip && pipShown) { pipShown = false; pip.hidden = true; } comicHide(); if (shifted) project(Renderer.vFov); }
     gaze = Boolean(show) && !show.flying; if (!flown && !show) warmUp(tick);
     lastTick = tick;
-    const out = legacy(tick, gl); tilt.end();
     if (!pipShown) panes.drop(gl, pip); // 子畫面收起：刪它的貼圖
+    unseen?.next(panes.covers(), gl.drawingBufferWidth, gl.drawingBufferHeight); // 小格、小視窗等一下整個蓋掉的地方，主畫面不畫（odin-unseen.mjs）
+    const out = legacy(tick, gl); tilt.end();
     panes.draw(gl); // R4：主畫面整幀（含後製）畫完，子畫面與小格貼回同一張畫布
     holes();
     for (const take of shots.splice(0)) take(); // phone-std 8c：畫布不留拷貝，拍照只能在畫完這一格的當下讀
@@ -476,8 +477,8 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   return {
     on: () => wanted, reel,
     drawn(fn) { shots.push(fn); }, // 下一格畫完的當下叫一次（畫布這時有整張畫面）
-    warm: gl => cinema.warmSky(gl), // 舞台 boot（logo 期間）叫一次
-    contextRestored() { pulse?.load(); panes.lost(); cinema.contextRestored(); }, // G8L-211 iphone-hang（接 #911 換新 WebGL 環境，odin-rbl-stage parts）：分格 handle 作廢、景深與天空重建
+    warm: gl => { cinema.warmSky(gl); unseen?.warm(gl); }, // 舞台 boot（logo 期間）叫一次
+    contextRestored() { pulse?.load(); panes.lost(); unseen?.contextRestored(); cinema.contextRestored(); }, // G8L-211 iphone-hang（接 #911 換新 WebGL 環境，odin-rbl-stage parts）：分格 handle 作廢、景深與天空重建
     flying: () => drone.on(),
     landed: () => { const was = landed; landed = false; return was; },
     // 沉浸鈕（PLAN §5.2）：城鎮＋可探索 → 空拍機；否則 → 狩獵導演（現狀）。關：兩者都結束。

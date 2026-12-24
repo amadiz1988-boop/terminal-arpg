@@ -460,6 +460,8 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     after = null; free(); gl.deleteTexture(w.tex); gl.deleteFramebuffer(w.fb); gl.bindFramebuffer(gl.FRAMEBUFFER, null); // 回到畫面：target 會留著自己的，綁著髒污圖離開，舞台第一次 clear 就把它清掉
   }
   const Module = {
+    // 最遠讀到幾點外（odin-unseen.mjs）。乾玻璃只讀自己那一點，最外圈往裡折 0.014 × 1.2 × 半個畫面；有水、霧、露（pass 裡要縮圖 small 的那幾種）或玻璃上黏著東西時會讀很遠；別種畫法（plan 有值）會另外抄整張縮圖，一律當成讀很遠
+    reach: () => (mode() || params.rain > 0.005 || params.dew > 0.005 || params.fog > 0.02 || params.mist > 0.02 || over?.live() ? Infinity : 2 + 0.0084 * Math.max(gl.drawingBufferWidth, gl.drawingBufferHeight)),
     program: () => P.comp,
     isActive() {
       const t = now(); frames++;
