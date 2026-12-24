@@ -15,7 +15,7 @@ export const LOOK = Object.freeze({
   arc: Object.freeze({ turn: 0.25, snap: 0.08, rest: 0.3 }),
   // [直射, 天光] 幾倍；天光的顏色。day：太陽高於 25 度；dusk：貼著地平線；night：月光。中間連續內插
   day: Object.freeze({ sun: Object.freeze([1.1, 0.95, 0.68]), sky: Object.freeze([0.86, 0.94, 1.08]) }),
-  dusk: Object.freeze({ sun: Object.freeze([1.2, 0.94, 0.52]), sky: Object.freeze([0.94, 0.86, 0.84]) }),
+  dusk: Object.freeze({ sun: Object.freeze([1.14, 1.02, 0.56]), sky: Object.freeze([0.94, 0.86, 0.84]) }),
   night: Object.freeze({ sun: Object.freeze([0.8, 0.95, 1.1]), sky: Object.freeze([0.64, 0.74, 0.86]) }),
   model: 0.5, // 房屋吃到幾成（牆的明暗原本就夠，全吃會太黑）
   actor: Object.freeze({ air: 0.85, most: 0.14, floor: 0.72 }), // 角色吃到的環境色（odin-gfx-actor.mjs ACTOR 原本 0.6、0.07）；floor：最暗幾成（原本 0.6；地面明暗拉開了，影子裡、夜裡的角色和怪要看得清楚）
