@@ -169,7 +169,7 @@
       for (const key of ['str', 'agi', 'vit', 'int', 'dex', 'luk'])
         if (f.stats[key] !== undefined) { character[key] = f.stats[key]; derived[key] = f.stats[key]; }
       // What makes the figures of 能力 and 裝備 (Native's clif_initialstatus values): only the ones it sends.
-      for (const key of ['attack', 'attackBonus', 'def', 'defBonus', 'matkMin', 'matkMax', 'mdef', 'mdefBonus', 'hit', 'flee', 'fleeBonus', 'critical', 'aspd',
+      for (const key of ['attack', 'attackBonus', 'def', 'defBonus', 'matk', 'matkBonus', 'mdef', 'mdefBonus', 'hit', 'flee', 'fleeBonus', 'critical', 'aspd',
         'strBonus', 'agiBonus', 'vitBonus', 'intBonus', 'dexBonus', 'lukBonus']) if (f.stats[key] !== undefined) derived[key] = f.stats[key];
       if (f.stats.points !== undefined) { character.statusPoint = f.stats.points; derived.statusPoint = f.stats.points; }
     }

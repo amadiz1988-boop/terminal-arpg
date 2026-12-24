@@ -700,7 +700,7 @@ const liveFieldsByStateDomain = Object.freeze({
   stat: Object.freeze(['statusPoint', ...characterBaseStatKeys]),
   map: Object.freeze(['map', 'mapWidth', 'mapHeight', 'playerX', 'playerY']),
   combat: Object.freeze([
-    'attack', 'attackBonus', 'matkMin', 'matkMax', 'def', 'defBonus',
+    'attack', 'attackBonus', 'matk', 'matkBonus', 'def', 'defBonus',
     'mdef', 'mdefBonus', 'hit', 'flee', 'fleeBonus', 'critical', 'aspd',
     'monsters', 'players', 'supplyCycle',
   ]),
@@ -2212,7 +2212,7 @@ function setCharacter(c, derived) {
       ? [
           ['attack', '攻擊', pair(statNumber('attack'), statNumber('attackBonus'))],
           ['def', '防禦', pair(statNumber('def'), statNumber('defBonus'))],
-          ['matk', '魔攻', statNumber('matkMin') === null || statNumber('matkMax') === null ? '—' : `${statNumber('matkMin')}~${statNumber('matkMax')}`],
+          ['matk', '魔攻', pair(statNumber('matk'), statNumber('matkBonus'))],
           ['mdef', '魔防', pair(statNumber('mdef'), statNumber('mdefBonus'))],
           ['hit', '命中', statNumber('hit') ?? '—'],
           ['flee', '迴避', pair(statNumber('flee'), statNumber('fleeBonus'))],
