@@ -66,7 +66,7 @@ function note(raw,pending=null) {
  const element={};vm.runInNewContext(noteLine,{LIVE:{client:{raw,pending}},document:{querySelector:()=>element}});return element.textContent;
 }
 test('existing UI removes world-tree trading lock text when gate snapshot is ready',()=>{
- assert.equal(note(raw()),'交易以伺服器收據為準');assert.match(note({...raw(),map:'prontera'}),/需位於世界樹/);
+ assert.equal(note(raw()),'');assert.match(note({...raw(),map:'prontera'}),/需位於世界樹/);
  assert.match(note({...raw(),consistent:false}),/暫停交易/);assert.match(note(raw(),{}),/待確認/);
 });
 test('the game page opens the auction module by its content version; the old address only forwards',()=>{

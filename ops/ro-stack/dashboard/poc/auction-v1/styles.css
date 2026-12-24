@@ -1,8 +1,13 @@
 /* 拍賣場自己的內容；框、分頁、膠囊、清單、按鈕在 liquid-glass.css「服務外殼」。 */
 #game .svc[data-service="auction"] { --good: #a4f5c2; --bad: #ffd9d2; --fx: #ddd0ff; }
-/* 整塊內容一起捲：選了武器會多出三排篩選，商品清單不會被擠扁。 */
+/* 只有清單自己捲，篩選和最下面的翻頁固定；清單至少留三列高，再放不下才整塊捲（矮螢幕選了武器時）。 */
 #game .svc[data-service="auction"] .svc-body { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border-radius: 16px; }
-#game .svc[data-service="auction"] .svc-list { flex: 1 0 auto; overflow: visible; }
+#game .svc[data-service="auction"] .svc-list { flex: 1 1 0; min-height: 132px; }
+#game .svc[data-service="auction"] .svc-row { min-height: 44px; padding: 2px 0; gap: 8px; }
+#game .svc[data-service="auction"] .svc-row:has(.progress) { padding: 0; }
+#game .svc[data-service="auction"] .pager { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; }
+#game .svc[data-service="auction"] .pager > :only-child { grid-column: 1 / -1; }
+#game .svc[data-service="auction"] #refresh { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; font-variant-numeric: tabular-nums; }
 #game .svc[data-service="auction"] :is(.toolbar, .section-title, .grid-pick, .banner, .actions, .card, .hint) { flex: none; }
 #game .svc[data-service="auction"] p { margin: 0; }
 #game .svc .toolbar { display: flex; flex-direction: column; gap: 8px; }
@@ -10,14 +15,12 @@
 #game .svc[data-service="auction"] :is(input, select, textarea) { min-width: 0; min-height: 0; margin: 0; padding: 0 14px; border: 0; border-radius: 99px; background: var(--lg-field); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%); color: #fff; font: 500 16px/1.35 "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
 #game .svc[data-service="auction"] ::placeholder { color: var(--lg-ink-soft); opacity: .8; }
 #game .svc[data-service="auction"] option { background: #0f182e; color: #fff; }
-#game .svc .search input { flex: 1; height: 36px; font-size: 16px; }
-#game .svc .search select { flex: none; max-width: 118px; height: 36px; padding: 0 10px; font-size: 13px; font-weight: 600; }
-#game .svc .svc-round.refresh { width: 36px; height: 36px; }
-#game .svc .svc-round.refresh::before { display: none; }
-#game .svc .refresh svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#game .svc .search input { flex: 1; height: 40px; font-size: 16px; }
+#game .svc .search select { flex: none; max-width: 118px; height: 40px; padding: 0 10px; font-size: 13px; font-weight: 600; }
+#game .svc #refresh svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #game .svc .svc-chips .none { opacity: .55; }
-#game .svc .chip-select { display: inline-flex; align-items: center; flex: none; height: 32px; padding-left: 13px; border-radius: 99px; background: var(--lg-field); font-size: 13px; font-weight: 600; color: var(--lg-ink-soft); }
-#game .svc[data-service="auction"] .chip-select select { height: 32px; padding: 0 8px 0 4px; background: none; box-shadow: none; font-size: 13px; font-weight: 700; }
+#game .svc .chip-select { display: inline-flex; align-items: center; flex: none; height: 40px; padding-left: 13px; border-radius: 99px; background: var(--lg-field); font-size: 13px; font-weight: 600; color: var(--lg-ink-soft); }
+#game .svc[data-service="auction"] .chip-select select { height: 40px; padding: 0 8px 0 4px; background: none; box-shadow: none; font-size: 13px; font-weight: 700; }
 #game .svc .chip-select.on { background: var(--svc-lit); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 40%); color: #fff; }
 #game .svc .section-title { display: flex; align-items: center; justify-content: space-between; min-height: 24px; padding: 0 4px; font-weight: 700; }
 #game .svc .section-title span + span { font-size: 12px; font-weight: 500; color: var(--lg-ink-soft); }
@@ -26,21 +29,21 @@
 #game .svc .svc-row[role="button"] { cursor: pointer; }
 #game .svc .svc-row:is(.disabled, .dim) { opacity: .62; }
 #game .svc .svc-row > span:nth-child(2) { flex: 1; min-width: 0; }
-#game .svc .ico { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: radial-gradient(circle at 50% 50%, rgb(255 255 255 / 42%), transparent 68%); font-size: 18px; }
+#game .svc .ico { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 12px; background: radial-gradient(circle at 50% 50%, rgb(255 255 255 / 46%), rgb(255 255 255 / 12%) 72%); font-size: 18px; }
 #game .svc .ico img { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; }
-#game .svc .name { display: -webkit-box; overflow: hidden; line-height: 19px; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+#game .svc .name { display: block; overflow: hidden; line-height: 19px; text-overflow: ellipsis; white-space: nowrap; }
 #game .svc .meta { display: block; overflow: hidden; font-size: 12px; line-height: 17px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; color: var(--lg-ink-soft); }
 #game .svc .tag { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 99px; background: rgb(255 255 255 / 18%); font-size: 11px; line-height: 16px; font-weight: 700; white-space: nowrap; color: #fff; }
 #game .svc .meta .tag { margin-left: 0; }
 #game .svc .tag.ok { color: var(--good); }
 #game .svc .tag:is(.warn, .bad) { color: var(--bad); }
 #game .svc .cards-line { display: block; font-size: 12px; line-height: 17px; font-weight: 500; color: var(--fx); }
-#game .svc .svc-row .cards-line.multi > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#game .svc .meta .cards-line { display: inline; }
+#game .svc .meta :is(.cards-line:not(.multi), .cards-line.multi > span)::before { content: '・'; }
 #game .svc .price { flex: none; font-weight: 700; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-#game .svc .price .svc-plain { height: 32px; margin-top: 4px; }
-#game .svc .star { flex: none; width: 32px; height: 40px; margin-right: -6px; font-size: 18px; color: #fff; }
-#game .svc .mail-row.unread .name::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #ff5d52; }
-#game .svc .progress { height: 5px; margin-top: 4px; overflow: hidden; border-radius: 3px; background: rgb(255 255 255 / 18%); }
+#game .svc .star { flex: none; width: 40px; height: 40px; margin-right: -6px; font-size: 18px; color: #fff; }
+#game .svc .letter-row.unread .name::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #ff5d52; }
+#game .svc .progress { height: 3px; margin-top: 1px; overflow: hidden; border-radius: 3px; background: rgb(255 255 255 / 18%); }
 #game .svc .progress i { display: block; height: 100%; background: var(--good); }
 #game .svc .svc-dot.full { width: 16px; height: 16px; font: 700 11px/16px system-ui; text-align: center; color: #fff; }
 #game .svc .banner { padding: 10px 14px; border-radius: 16px; background: rgb(5 11 26 / 62%); font-size: 13px; line-height: 19px; font-weight: 600; }
@@ -51,7 +54,6 @@
 #game .svc .svc-key.danger { background: linear-gradient(rgb(206 66 58 / 92%), rgb(166 38 34 / 94%)); }
 #game .svc .busy { pointer-events: none; opacity: .7; }
 #game .svc .card { position: relative; border-radius: 16px; background: var(--lg-field); }
-#game .svc .claim-all { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; }
 /* 道具格：寄售、選收購道具、依插卡篩選 */
 #game .svc .grid-pick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; border-radius: 0; background: none; }
 #game .svc .grid-pick::after { display: none; }

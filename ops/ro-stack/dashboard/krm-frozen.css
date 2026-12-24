@@ -54,8 +54,6 @@
   overflow: hidden;
 }
 .town-service-scene { position: relative; width: 100%; height: 100%; }
-.shop-scene { background: #d7dcda; }
-.kafra-scene { background: #5d7067; }
 .town-service-window {
   position: absolute;
   top: 12px;
@@ -69,7 +67,6 @@
 }
 .town-service-window > .titlebar { align-items: center; }
 .town-service-window > .titlebar > .town-service-close { margin-left: 8px; }
-.town-service-preview-tag { font-weight: normal; font-size: 12px; }
 .town-service-foot {
   display: flex;
   align-items: center;
@@ -85,58 +82,6 @@
 .town-service-item-icon img { max-width: 24px; max-height: 24px; image-rendering: pixelated; }
 
 .town-service-empty { display: block; padding: 12px 8px; color: #677381; font-size: 12px; }
-.town-service-bag-window {
-  left: 278px;
-  top: 12px;
-  width: min(356px, calc(100% - 290px));
-  min-width: 218px;
-  height: 232px;
-}
-.town-service-bag-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, 40px);
-  align-content: start;
-  gap: 3px;
-  padding: 8px;
-  overflow-y: auto;
-  flex: 1;
-  min-height: 0;
-  background: #f4f5f1;
-}
-.town-service-slot {
-  position: relative;
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border: 1px solid #b7bfc3;
-  background: #fff;
-  padding: 0;
-  cursor: pointer;
-}
-.town-service-slot:hover,
-.town-service-slot:focus-visible { border-color: #2f6ea5; background: #e8f1fb; }
-/* G8L-211 U3: multi-sell picks and the trade confirm window. */
-.town-service-slot.selected { border-color: #2f6ea5; background: #cfe2f6; box-shadow: inset 0 0 0 2px #2f6ea5; }
-.town-service-multi { justify-content: flex-end; gap: 6px; }
-.town-service-multi[hidden] { display: none; }
-.town-service-trade-confirm .town-service-quantity-body { flex-direction: column; align-items: stretch; max-height: 260px; overflow-y: auto; }
-.town-service-confirm-row { display: flex; align-items: center; gap: 8px; }
-.town-service-confirm-row span:nth-child(2) { flex: 1; }
-.town-service-trade-confirm .town-service-total { margin: 4px 0 0; text-align: right; }
-.shop-scene .town-service-trade-confirm .town-service-price,
-.shop-scene .town-service-trade-confirm .town-service-total b { color: #234765; } /* the confirm window is white, not glass */
-.town-service-slot b {
-  position: absolute;
-  right: 2px;
-  bottom: 0;
-  font-size: 11px;
-  color: #1f3954;
-  text-shadow: 0 0 2px #fff, 0 0 2px #fff;
-}
-
-/* Shop: L layout (list down the left, bag along the bottom) around the merchant film. */
-.shop-scene { --shop-list-w: min(340px, 34%); background: #2a1c10; }
 .merchant-film {
   position: absolute;
   inset: 0;
@@ -146,94 +91,6 @@
   object-position: 70% 30%;
   pointer-events: none;
 }
-.shop-scene > .town-service-window:not(.town-service-bag-window) {
-  top: 8px;
-  bottom: auto;
-  left: 8px;
-  width: var(--shop-list-w);
-  max-height: calc(100% - 16px);
-}
-.shop-scene .town-service-bag-window {
-  top: auto;
-  bottom: 8px;
-  left: calc(var(--shop-list-w) + 16px);
-  width: min(430px, calc(100% - var(--shop-list-w) - 24px));
-  min-width: 0;
-  height: min(340px, calc(100% - 16px));
-}
-.shop-scene .town-service-bag-window > .titlebar,
-.shop-scene .town-service-bag-window > .town-service-tabs,
-.shop-scene .town-service-bag-window > .town-service-foot { flex-shrink: 0; }
-.shop-scene .town-service-bag-grid > .town-service-empty { grid-column: 1 / -1; }
-/* Glass theme: the merchant film shows through every panel. */
-.shop-scene .town-service-window {
-  border: 1px solid rgb(255 214 150 / 45%);
-  border-radius: 8px;
-  background: rgb(28 16 8 / 38%);
-  backdrop-filter: blur(7px) saturate(1.15);
-  box-shadow: 0 6px 22px rgb(0 0 0 / 35%), inset 0 1px 0 rgb(255 240 210 / 25%);
-  color: #fbeed4;
-}
-.shop-scene .town-service-window > .titlebar {
-  background: linear-gradient(rgb(255 225 170 / 28%), rgb(120 70 30 / 22%));
-  border-bottom: 1px solid rgb(255 214 150 / 35%);
-  color: #fff3dc;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
-}
-.shop-scene .town-service-preview-tag { color: #f5d9a6; }
-.shop-scene .town-service-close {
-  border: 1px solid rgb(255 220 160 / 55%);
-  border-radius: 4px;
-  background: rgb(255 255 255 / 12%);
-  color: #fff3dc;
-}
-.shop-scene .town-service-bag-grid,
-.shop-scene .town-service-trade-list { background: transparent; }
-.shop-scene .town-service-window [role='tablist'],
-.shop-scene .town-service-window .tabs { background: rgb(0 0 0 / 18%); border-color: rgb(255 214 150 / 30%); }
-.shop-scene .town-service-window [role='tab'] {
-  border-color: rgb(255 214 150 / 30%);
-  background: rgb(255 255 255 / 8%);
-  color: #f1dfbf;
-}
-.shop-scene .town-service-window [role='tab'][aria-selected='true'] {
-  background: rgb(255 200 110 / 28%);
-  color: #fff6e4;
-  font-weight: bold;
-}
-.shop-scene .town-service-trade-row {
-  border-bottom-color: rgb(255 214 150 / 16%);
-  color: #fbeed4;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 60%);
-}
-.shop-scene .town-service-trade-row:hover { background: rgb(255 210 140 / 14%); }
-.shop-scene .town-service-price,
-.shop-scene .town-service-total b { color: #ffd98a; }
-.shop-scene .town-service-trade-row small { color: #e0c9a2; }
-.shop-scene .town-service-trade-row input {
-  border: 1px solid rgb(255 214 150 / 50%);
-  border-radius: 4px;
-  background: rgb(0 0 0 / 30%);
-  color: #fff6e4;
-}
-.shop-scene .town-service-foot { border-top-color: rgb(255 214 150 / 30%); color: #f1dfbf; }
-.shop-scene .town-service-foot .primary {
-  border: 1px solid rgb(255 220 150 / 70%);
-  border-radius: 4px;
-  background: linear-gradient(rgb(255 214 130 / 55%), rgb(190 120 40 / 55%));
-  color: #fff;
-  font-weight: bold;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 60%);
-}
-.shop-scene .town-service-notice { color: #ffcf9a; }
-.shop-scene .town-service-slot {
-  border: 1px solid rgb(255 214 150 / 40%);
-  border-radius: 4px;
-  background: rgb(255 255 255 / 14%);
-}
-.shop-scene .town-service-slot:hover,
-.shop-scene .town-service-slot:focus-visible { border-color: #ffd98a; background: rgb(255 210 140 / 26%); }
-.shop-scene .town-service-slot b { color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; }
 .town-service-trade-list { flex: 1; min-height: 0; overflow-y: auto; background: #f4f5f1; }
 .town-service-trade-row {
   display: flex;
@@ -374,29 +231,10 @@
   .town-service-surface { scroll-margin-bottom: 76px; }
   .minimap-wrap.town-service-open { height: 520px; }
   .town-service-window { top: auto; bottom: 8px; left: 8px; width: calc(100% - 16px); max-height: 60%; }
-  .shop-scene .town-service-window { top: 8px; max-height: calc(100% - 16px); }
-  .shop-scene > .town-service-window:not(.town-service-bag-window) {
-    top: 8px;
-    bottom: auto;
-    width: calc(100% - 16px);
-    height: 344px;
-  }
-  .shop-scene .town-service-bag-window {
-    top: auto;
-    bottom: 8px;
-    left: 8px;
-    width: calc(100% - 16px);
-    height: 152px;
-  }
 }
 
 /* Shop on phones: the film fills the scene; merchant on top, list, then bag. */
 @media (max-width: 520px) {
-  .minimap-wrap.town-service-open:has(.shop-scene) { height: 768px; }
-  .shop-scene {
-    background: linear-gradient(rgb(27 15 7 / 45%), rgb(27 15 7 / 65%)),
-      url('/assets/ui-themes/merchant-trump/merchant-poster.730388401eb4220e.jpg') 74% top / cover;
-  }
   .shop-scene .merchant-film {
     inset: 0 auto auto 0;
     width: 100%;
@@ -411,21 +249,6 @@
   .shop-scene .merchant-film.merchant-zoom {
     transform: scale(var(--merchant-closeup-scale, 3));
     transition-duration: 180ms;
-  }
-  .shop-scene > .town-service-window:not(.town-service-bag-window) {
-    top: 214px;
-    bottom: 278px;
-    left: 8px;
-    width: calc(100% - 16px);
-    height: auto;
-    max-height: none;
-  }
-  .shop-scene .town-service-bag-window {
-    top: auto;
-    bottom: 8px;
-    left: 8px;
-    width: calc(100% - 16px);
-    height: 262px;
   }
 }
 

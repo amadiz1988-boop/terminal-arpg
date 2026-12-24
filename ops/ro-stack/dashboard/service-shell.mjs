@@ -7,13 +7,14 @@ const button = (className, label) => { const b = make('button', className); b.ty
 
 // tabs: [{id, label}]；onClose：×。回傳的節點由服務自己填。
 // stage(film)：影片有自己演出的服務（精煉、合成、轉職）自己把影片放進 film，它放進去的音量鈕會移到板子上方的固定位置。
-export function createServiceShell({title, tabs = [], onTab = () => {}, onClose = () => {}, canFold = () => true, stage = null} = {}) {
-  const root = make('div', 'svc'), film = make('div', 'svc-film'), video = stage ? null : make('video');
+// play：上方大半是可以拖曳的整頁畫面（附魔的機關），板子縮到內容高。那一塊的手勢都歸它，瀏覽器不捲動也不縮放；只有板子上的 − 和 × 會收合、關閉。
+export function createServiceShell({title, tabs = [], onTab = () => {}, onClose = () => {}, canFold = () => true, stage = null, play = false} = {}) {
+  const root = make('div', play ? 'svc svc-short svc-play' : 'svc'), film = make('div', 'svc-film'), video = stage ? null : make('video');
   if (video) { Object.assign(video, {muted: true, loop: true, playsInline: true, preload: 'auto'}); film.append(video); }
   const own = stage?.(film);
   const cap = make('div', 'svc-cap'), plate = make('div', 'svc-plate lg-rim'), song = make('small', 'svc-song');
   plate.hidden = true;
-  const sound = stage ? {node: film.querySelector('.service-audio'), dispose() {}} : audioControl();
+  const ownSound = film.querySelector('.service-audio'), sound = ownSound ? {node: ownSound, dispose() {}} : audioControl();
   sound.node.classList.add('svc-sound');
   cap.append(plate, song, sound.node);
   const board = make('section', 'svc-board lg-panel'); board.setAttribute('aria-label', title);
@@ -29,7 +30,7 @@ export function createServiceShell({title, tabs = [], onTab = () => {}, onClose 
   board.append(head, nav, body, foot);
   root.append(film, cap, board);
   // 手機擋自動播放時，第一次點畫面要補播音樂；film 本身點不到，由外殼轉過去。
-  if (stage) root.addEventListener('pointerdown', () => film.dispatchEvent(new Event('pointerdown')));
+  if (stage && !play) root.addEventListener('pointerdown', () => film.dispatchEvent(new Event('pointerdown')));
   fold.onclick = () => {
     if (!canFold()) return;
     const folded = root.classList.toggle('svc-folded');

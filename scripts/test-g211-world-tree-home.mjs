@@ -112,6 +112,13 @@ test('card lines come from the pushed bag only; without it the general text stay
   assert.equal(cardLines([], {pools}).card_synthesis, '0 張卡・還不夠合成');
 });
 
+test('the cards in the page are the open ones of home.json; opening 附魔 adds an eighth, in its place', async () => {
+  const {HOME_CARDS, cardsHtml, withCards} = await import('./world-tree-home-cards.mjs'), html = read('index.html'), ids = text => [...text.matchAll(/data-world-tree-service="(\w+)"/g)].map(m => m[1]);
+  assert.equal(withCards(html), html, 'node scripts/world-tree-home-cards.mjs --write');
+  assert.deepEqual(ids(cardsHtml()), ['merchant', 'kafra', 'refine', 'card_synthesis', 'job_change', 'gacha', 'auction']); assert.doesNotMatch(html, /附魔/);
+  const open = HOME_CARDS.map(card => ({...card, open: true}));
+  assert.deepEqual(ids(cardsHtml(open)), ['merchant', 'kafra', 'refine', 'enchant', 'card_synthesis', 'job_change', 'gacha', 'auction']); assert.match(withCards(html, open), /<b>附魔<\/b>/);
+});
 test('the home is one sheet of the shared glass: one blur, rims from the shared rule, no solid dark sheet', () => {
   const css = read('world-tree-portal.css');
   const html = read('index.html');

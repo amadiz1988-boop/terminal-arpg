@@ -85,9 +85,6 @@ async function open() {
         atts.length > 20 ? '每次最多 20 個附件，請逐封領取' : atts.some((a) => a.frozen || a.state !== 'UNCLAIMED') ? '附件正在處理或已受保護' : null;
       const zeny = atts.reduce((sum, a) => sum + (a.zeny || 0), 0);
       if (!reason && zeny + s.zeny > 2147483647) reason = '領取後 Zeny 超過上限';
-      const itemAtts = atts.filter((a) => a.item);
-      if (!reason && itemAtts.every((a) => Number.isFinite(s.items[a.item]?.weight)) &&
-        itemAtts.reduce((sum, a) => sum + s.items[a.item].weight * a.amount, s.weight) > s.maxWeight) reason = '負重不足';
       // Full identity-sensitive stack/capacity admission stays Native. Do not
       // pretend matching item IDs alone imply compatible stacks.
       return { ok: !reason, reason };

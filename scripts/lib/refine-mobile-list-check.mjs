@@ -18,7 +18,7 @@ const read = r => fs.readFileSync(path.join(repo, r), 'utf8');
 // the 精煉 key sits under the list, so the list ends at the key and the board ends above the menu (before: at the menu itself).
 export const TOLERANCE_PX = 2;
 export const KEY_GAP_PX = 12; // list to key: one gap of the frame, no lost room
-export const MENU_GAP_PX = 72; // board to menu: the strip where the chat bubble floats, the same for the seven services
+export const MENU_GAP_PX = 8; // board to menu, the same for the seven services (the chat bubble moved above the name plate)
 export const ITEM_COUNT = 14; // more rows than any phone can show at once, so the list must scroll
 export const FEW_ROWS_VIEWPORT = 'iphone-393x852';
 export const MIN_ROWS_PX = 92; // two 46px rows stay in view even on a short screen

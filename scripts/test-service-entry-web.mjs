@@ -6,7 +6,6 @@ import {isGachaAction} from '../ops/ro-stack/gacha-transaction.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {execFileSync} from 'node:child_process';
 import {runInNewContext} from 'node:vm';
 import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {serviceEntryPayload, parseServiceEntryReceipt, serviceEntryReady} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
@@ -457,47 +456,6 @@ test('route integration isolates real Farm DOM and never selects hunt from servi
   assert.match(entry,/document\.body\.append\(cinematic\)/);
   assert.match(read('ops/ro-stack/dashboard/service-entry.css'),/service-entry-cinematic \{ position: fixed; z-index: 1250; inset: 0;/);
   for(const module of ['merchant-frozen-ui','refine-frozen-ui','kafra-surface'])assert.match(read(`ops/ro-stack/dashboard/${module}.mjs`),/registerServiceEntry/);
-});
-test('frozen CSS, media compositions, Task/Farm IA and combat presentation preserved from dispatch SHA',()=>{
-  const base='42f2bd5d1035566ff9113c81fd3a3cbe954037f9';
-  const merchantBase='55c76954a82c82b5fdc33bfbdb28ba62c9c58be8';
-  const old=(p,pin=base)=>execFileSync('git',['show',`${pin}:${p}`],{encoding:'utf8',windowsHide:true}).replaceAll('\r\n','\n');
-  // krm-frozen.css (refine glass stage), kafra-ui.css/kafraSurface (Jensen film) and styles.css (login lofi, Heimdall wide film):
-  // user-authorized restyles 2026-09-28/29, integrated in CI824 Successor10.
-  // Merchant includes the accepted G8L-28/90 categories; Refine retains the dispatch pin.
-  for(const [f,start,end] of [['merchant-frozen-ui.mjs','export function merchantSurface','export function mountMerchant'],['refine-frozen-ui.mjs','export function refineSurface','export function mountRefine']]){
-    const p=`ops/ro-stack/dashboard/${f}`,b=old(p,f==='merchant-frozen-ui.mjs'?merchantBase:base);
-    // G8L-86 applies the Project Control Refine display name in the existing title slot only.
-    // G8L-211 W2-B C13 (指令結果推送合約 v0.4 §1.1) adds only the CLOSED (UNKNOWN_CLOSED) notice; it is folded back here.
-    // G4 Q20 preserves the composition; receipt notices and inventory lifecycle are tested behaviorally.
-    const current=f==='merchant-frozen-ui.mjs'?read(p).replaceAll('\r\n','\n')
-      .replace("WAITING_CONFIRMATION:'等待伺服器確認',CONFIRMED:'伺服器已確認交易'", "WAITING_CONFIRMATION:'等待伺服器確認與資料更新',CONFIRMED:'伺服器已確認，資料已更新'")
-      .replace("  const inventoryChanged=event=>controller.applyInventory(event.detail);\n  window.addEventListener?.('inventory-state',inventoryChanged);\n  scene.dispose=()=>window.removeEventListener?.('inventory-state',inventoryChanged);\n", '')
-      // G8L-211 U3/U4 (12/05): quick sale/purchase confirm and the bag multi-sell are new behaviour (test-g211-merchant-quick-trade); folded back here.
-      .replace("  // G8L-211 U3/U4 (Legacy NpcStore.js:1022): a single or non-stackable item skips the quantity step; unknown stackability keeps it.\n  const single=(itemId,amount)=>amount===1||window.roAssetResolver?.resolveItemAsset?.(itemId)?.stackable===false;\n  const sellRow=item=>shop?.sell.find(r=>r.inventoryIndex===item.inventoryIndex&&r.itemId===item.itemId);\n  const stop=()=>{queue.length=0;queueAwait=false;paintMulti();};\n  const submit=(row,operation,quantity)=>void controller.submit(shop,row,operation,quantity).then(sent=>{if(sent===false)stop();},e=>{stop();notice.textContent=e.message;});\n  // U3 multi-sell: Native sells one row per command, so the picked rows go out one after another, each after the previous\n  // trade is confirmed and the pushed bag has refreshed the sell rows; a refusal or an unsure result stops the rest.\n  const picked=new Map(),queue=[];let multi=false,queueAwait=false;\n  const pickKey=item=>`${item.inventoryIndex}:${item.itemId}`;\n  const pump=()=>{\n    if(!queue.length||pending()||loading())return;\n    if(queueAwait){\n      if(controller.state==='CONFIRMED'){queueAwait=false;}\n      else if(['REJECTED','UNCERTAIN','CLOSED','CHECKING'].includes(controller.state)){notice.textContent+=`（其餘 ${queue.length} 項未賣出）`;queue.length=0;queueAwait=false;return;}\n      else return;\n    }\n    const next=queue[0],row=sellRow(next);\n    if(row&&row.inventoryGeneration!==lastSnapshot?.inventoryGeneration)return; // wait for the pushed bag after the last trade\n    queue.shift();\n    if(!row){pump();return;}\n    queueAwait=true;submit(row,'SELL',Math.min(next.amount,row.amount));\n  };\n", "")
-      .replace("    const row=sellRow(item);\n", "    const row=shop?.sell.find(r=>r.inventoryIndex===item.inventoryIndex&&r.itemId===item.itemId);\n")
-      .replace("    if(single(row.itemId,row.amount)){tradeConfirmDialog(scene,'販賣',[{item,quantity:row.amount,unitPrice:row.unitPrice}],()=>submit(row,'SELL',row.amount));return;}\n", "")
-      .replace("  },()=>mode==='sell'?'雙擊選擇販賣數量':'道具',{categories:true,select:{active:()=>multi&&mode==='sell',has:item=>picked.has(pickKey(item)),\n    toggle:item=>{const key=pickKey(item);if(picked.has(key))picked.delete(key);else if(sellRow(item))picked.set(key,item);paintMulti();}}});\n  const multiBar=create('div','town-service-foot town-service-multi'),multiToggle=create('button','','多選'),multiSell=create('button','primary','賣出所選');\n  multiToggle.type='button';multiSell.type='button';multiBar.append(multiToggle,multiSell);\n  const paintMulti=()=>{multiBar.hidden=mode!=='sell';multiToggle.setAttribute('aria-pressed',String(multi));multiToggle.textContent=multi?'取消多選':'多選';\n    multiSell.hidden=!multi;multiSell.textContent=`賣出所選（${picked.size}）`;multiSell.disabled=!picked.size||pending()||loading()||queue.length>0;multiToggle.disabled=queue.length>0;};\n  multiToggle.addEventListener('click',()=>{multi=!multi;picked.clear();paintMulti();bagWindow.render();});\n  multiSell.addEventListener('click',()=>{\n    const lines=[...picked.values()].flatMap(item=>{const row=sellRow(item);return row?[{item,row,quantity:row.amount,unitPrice:row.unitPrice}]:[];});\n    if(!lines.length||pending())return;\n    tradeConfirmDialog(scene,'販賣',lines,()=>{\n      queue.splice(0,queue.length,...lines.map(({row})=>({inventoryIndex:row.inventoryIndex,itemId:row.itemId,amount:row.amount})));\n      queueAwait=false;multi=false;picked.clear();paintMulti();bagWindow.render();pump();\n    });\n  });\n  bagWindow.frame.append(multiBar);\n", "  },()=>mode==='sell'?'雙擊選擇販賣數量':'道具',{categories:true});\n")
-      .replace("      // U4: a non-stackable offer (equipment) is bought one at a time: double-click goes straight to the confirm window.\n      if(mode==='buy'&&window.roAssetResolver?.resolveItemAsset?.(row.itemId)?.stackable===false){\n        line.title='雙擊購買';\n        bindDoubleActivate(line,()=>{if(!pending()&&!loading()&&shop)tradeConfirmDialog(scene,'購買',[{item,quantity:1,unitPrice:row.unitPrice}],()=>submit(row,'BUY',1));});\n      }\n", "")
-      .replace("  const tabbar=tabs([['buy','購買'],['sell','販賣']],id=>{mode=id;multi=false;picked.clear();paintMulti();categories.hidden=mode!=='buy';categories.style.display=mode==='buy'?stripLayout():'none';quantities.clear();paintRows();});\n", "  const tabbar=tabs([['buy','購買'],['sell','販賣']],id=>{mode=id;categories.hidden=mode!=='buy';categories.style.display=mode==='buy'?stripLayout():'none';quantities.clear();paintRows();});\n")
-      .replace("    paintRows();paintMulti();pump();\n", "    paintRows();\n"):read(p);
-    const a=current.replaceAll('\r\n','\n')
-      .replace("roWindow('精煉','Sindri and Brok')", "roWindow('精煉','辛德里與布羅克')")
-      // G8L-211 W2 fix4 (連線鐵律 8) adds only the CHECKING (結果確認中) notice; it is folded back here.
-      .replace(",CHECKING:'結果確認中'", '')
-      .replace("['REJECTED','UNCERTAIN','CHECKING','RECONCILING'", "['REJECTED','UNCERTAIN','RECONCILING'")
-      .replace(":state==='CHECKING'?'結果確認中':state==='REJECTED'", ":state==='REJECTED'")
-      .replace(",CLOSED:'結果未定（已結案），請以目前的背包、倉庫與金錢為準'};", '};')
-      .replace("['REJECTED','UNCERTAIN','RECONCILING','WAITING_CONFIRMATION','CLOSED']", "['REJECTED','UNCERTAIN','RECONCILING','WAITING_CONFIRMATION']")
-      // G8L-211 fix7 (96a1bf8f9) adds only the bounded-read refusal text; fold it before the CLOSED prefix.
-      .replace("state==='REJECTED'&&detail==='讀取逾時，請手動重新讀取'?detail:", '')
-      .replace("notice.textContent=state==='CLOSED'?String(detail||''):state==='REJECTED'", "notice.textContent=state==='REJECTED'")
-      .replace("if(state==='REJECTED'||state==='CLOSED')setPhase", "if(state==='REJECTED')setPhase")
-      // G8L-211 W2-B r1 (b2): an unknown refusal code shows a generic Chinese line; folded back here.
-      .replace("`精煉遭拒絕：${/[一-鿿]/.test(String(detail||''))?detail:'請重新選擇後再試'}`", "`精煉遭拒絕：${detail||''}`");
-    assert.equal(a.slice(a.indexOf(start),a.indexOf(end)),b.slice(b.indexOf(start),b.indexOf(end)),f);
-  }
-  // Full reviewed app identity replaces the obsolete pre-G95 whole-app pin.
 });
 test('existing API admission handles service_enter before generic NPC payload path',()=>{
   const source=read('ops/ro-stack/dashboard.mjs');

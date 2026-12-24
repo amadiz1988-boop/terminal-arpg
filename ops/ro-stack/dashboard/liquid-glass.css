@@ -146,7 +146,7 @@ body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
 /* ===== 服務外殼（service-shell.mjs）：世界樹七個服務同一種框 =====
    上半是角色影片，下半一塊霧面板子。整個外殼只有板子這一層模糊，裡面的格子都是半透明底色加亮邊。
    --svc-top／--svc-bottom：板子的上下緣；.svc-short 的板子高度跟著內容，影片露出更多。 */
-#game .svc { --svc-top: calc(64.5dvh - 258px); --svc-bottom: 122px; --svc-hair: rgb(255 255 255 / 16%); --svc-lit: linear-gradient(rgb(255 255 255 / 18%), rgb(255 255 255 / 18%)), var(--lg-field); --svc-up: linear-gradient(rgb(255 255 255 / 12%), rgb(255 255 255 / 12%)), var(--lg-field);
+#game .svc { --svc-top: calc(64.5dvh - 266px); --svc-bottom: calc(var(--bottom-bar-h) + var(--bottom-edge) + 3px); --svc-hair: rgb(255 255 255 / 16%); --svc-lit: linear-gradient(rgb(255 255 255 / 18%), rgb(255 255 255 / 18%)), var(--lg-field); --svc-up: linear-gradient(rgb(255 255 255 / 12%), rgb(255 255 255 / 12%)), var(--lg-field);
   position: fixed; inset: 0; z-index: 15; display: flex; flex-direction: column; justify-content: flex-end; box-sizing: border-box; padding: 0 8px var(--svc-bottom); pointer-events: none; color: var(--lg-ink); font: 500 14px/1.35 "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
 #game .svc *, #game .svc *::before, #game .svc *::after { box-sizing: border-box; letter-spacing: 0; text-shadow: none; }
 #game .svc [hidden] { display: none !important; }
@@ -155,6 +155,14 @@ body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
 #game .svc button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 #game .svc-film { position: absolute; inset: 40px 0 auto; height: 400px; overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 36px 78%, transparent); mask: linear-gradient(transparent, #000 36px 78%, transparent); }
 #game .svc-film video { width: 100%; height: 100%; object-fit: cover; }
+/* 商人喊價、倉庫電擊那一拍推近（原本的演出；影片已放大到填滿，倍率跟著收小）。 */
+@media (max-width: 520px) {
+  #game .svc-film :is(.merchant-film, .kafra-film) { transform-origin: 60% 30%; transition: transform 900ms cubic-bezier(.22, .61, .36, 1); }
+  #game .svc-film .merchant-film { object-position: 88% 30%; } /* 人物往中間，臉不被右上角的按鈕擋住 */
+  #game .svc-film .kafra-film { object-position: 84% 35%; }
+  #game .svc-film :is(.merchant-zoom, .kafra-zoom) { transform: scale(1.3); transition-duration: 160ms; }
+}
+@media (prefers-reduced-motion: reduce) { #game .svc-film :is(.merchant-film, .kafra-film) { transition: none; } }
 #game .svc-cap { position: relative; z-index: 2; display: flex; align-items: center; min-height: 36px; margin: 0 6px 9px; }
 #game .svc-plate { position: relative; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 13px; border-radius: 99px; background: var(--lg-dark); font-size: 13px; font-weight: 700; }
 #game .svc-plate small, #game .svc-song { font-size: 12px; font-weight: 600; color: var(--lg-ink-soft); }
@@ -166,17 +174,19 @@ body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
 #game .svc-board { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; height: calc(100dvh - var(--svc-top) - var(--svc-bottom)); flex: none; padding: 10px 12px 12px; pointer-events: auto; }
 #game .svc-short .svc-board { height: auto; max-height: calc(100dvh - var(--svc-top) - var(--svc-bottom)); }
 #game .svc-short .svc-film { height: auto; bottom: calc(var(--svc-bottom) + 40px); }
+/* 整頁可拖曳的畫面（service-shell.mjs play）：角色列以下到選單上緣，手指在上面怎麼滑都只歸它。 */
+#game .svc-play .svc-film { top: 136px; bottom: var(--svc-bottom); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-mask: none; mask: none; }
 #game .svc-folded .svc-board { height: auto; }
 #game .svc-folded .svc-board > :not(.svc-head) { display: none; }
-#game .svc-head { display: flex; align-items: center; gap: 6px; flex: none; height: 34px; padding-left: 4px; }
+#game .svc-head { display: flex; align-items: center; gap: 6px; flex: none; height: 40px; padding-left: 4px; }
 #game .svc-head h2 { margin: 0; font: 700 19px/26px "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: #fff; white-space: nowrap; }
 #game .svc-aside { display: flex; align-items: center; gap: 5px; margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #game .svc-aside img { width: 20px; height: 20px; object-fit: contain; }
-#game .svc .svc-round { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--lg-field); }
+#game .svc .svc-round { position: relative; display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--lg-field); }
 #game .svc .svc-round::before { content: ''; width: 12px; height: 2px; border-radius: 2px; background: #fff; }
 #game .svc .svc-x::before { width: 14px; height: 14px; border-radius: 0; background: linear-gradient(45deg, transparent 44%, #fff 44% 56%, transparent 56%), linear-gradient(-45deg, transparent 44%, #fff 44% 56%, transparent 56%); }
 #game .svc-folded .svc-min::before { width: 11px; height: 11px; border: 2px solid #fff; border-radius: 3px; background: none; }
-#game .svc-seg { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex: none; height: 38px; padding: 3px; border-radius: 99px; background: var(--lg-field); }
+#game .svc-seg { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex: none; height: 44px; padding: 2px; border-radius: 99px; background: var(--lg-field); }
 #game .svc-seg button { position: relative; font-weight: 600; line-height: 18px; color: var(--lg-ink-soft); }
 #game .svc-seg button[aria-selected="true"], #game .svc-seg button[aria-pressed="true"] { color: #fff; font-weight: 700; background: rgb(255 255 255 / 20%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%), inset 0 1px 0 rgb(255 255 255 / 50%), 0 2px 8px rgb(8 16 40 / 26%); }
 #game .svc-seg .svc-dot { position: absolute; right: 14px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: #ff5d52; }
@@ -184,11 +194,18 @@ body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
 #game .svc-short .svc-body { flex: 0 1 auto; }
 #game .svc-foot { display: grid; gap: 8px; flex: none; }
 #game .svc-foot:empty { display: none; }
+/* 聊天圖示平常在選單上緣，板子打開時移到人物名牌的上方，不蓋住板子裡的按鈕。 */
+@media (max-width: 1099px) { #game:has(> .panel.active .svc:not(.svc-folded)) > #chatDockToggle { left: 8px; bottom: calc(35.5dvh + 314px); } }
+/* 矮螢幕：名牌上方就是角色列，聊天鈕改放音樂鈕左邊。 */
+@media (max-width: 899px) and (max-height: 730px) {
+  #game:has(> .panel.active .svc:not(.svc-folded)) > #chatDockToggle { left: auto; right: 56px; bottom: calc(35.5dvh + 271px); }
+  #game .svc-song { margin-right: 50px; }
+}
 /* 內容用的零件：膠囊列、清單、一列、小字、主按鈕（藍）與次按鈕。 */
 #game .svc-chips { display: flex; gap: 6px; flex: none; margin-right: -12px; padding-right: 12px; overflow: auto hidden; scrollbar-width: none; }
 #game .svc-chips-4 { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; padding: 0; overflow: visible; }
-#game .svc-chips button { position: relative; flex: none; height: 32px; padding: 0 13px; background: var(--lg-field); font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--lg-ink-soft); }
-#game .svc-chips-4 button { height: 36px; padding: 0 4px; }
+#game .svc-chips button { position: relative; flex: none; height: 40px; padding: 0 14px; background: var(--lg-field); font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--lg-ink-soft); }
+#game .svc-chips-4 button { padding: 0 4px; }
 #game .svc-chips button[aria-pressed="true"] { color: #fff; font-weight: 700; background: var(--svc-lit); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 40%), inset 0 1px 0 rgb(255 255 255 / 50%); }
 #game .svc-list { position: relative; flex: 1; min-height: 0; padding: 0 12px; overflow: hidden auto; overscroll-behavior: contain; border-radius: 16px; background: var(--lg-field); }
 #game .svc-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 62px; padding: 8px 0; font-weight: 600; text-align: left; }
@@ -201,7 +218,7 @@ body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
 #game .svc .town-service-item-icon { display: grid; place-items: center; flex: none; width: 28px; height: 28px; }
 #game .svc .town-service-item-icon img { max-width: 28px; max-height: 28px; object-fit: contain; image-rendering: pixelated; }
 #game .svc .svc-key { position: relative; flex: none; height: 46px; padding: 0 26px; background: var(--lg-key); font-size: 16px; font-weight: 700; color: #fff; }
-#game .svc .svc-plain { position: relative; flex: none; height: 34px; padding: 0 14px; background: var(--svc-up); font-size: 13px; font-weight: 600; color: #fff; }
+#game .svc .svc-plain { position: relative; flex: none; height: 40px; padding: 0 14px; background: var(--svc-up); font-size: 13px; font-weight: 600; color: #fff; }
 #game .svc :is(.svc-key, .svc-plain):disabled { opacity: .45; }
 /* 蓋住板子的畫面（開獎）：× 在板子 × 的同一個位置；底下的板子先藏起來，字才不會疊在一起。 */
 #game .svc .svc-over { position: fixed; z-index: 6; pointer-events: auto; }
@@ -229,3 +246,16 @@ body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
 }
 /* 服務入口的容器（service-entry.css）：外殼自己定位，容器不佔位置、不畫黑底。 */
 #game .service-entry-host:has(> .svc) { height: 0; border: 0; overflow: visible; background: none; }
+/* 共用清單（trade-list.mjs）放在板子裡：訊息與確認視窗用外殼的底色。 */
+#game .svc .trade-note { background: var(--lg-field); }
+#game .svc .trade-list .trade-tabs > button[role][aria-selected='true'] { background: var(--svc-lit); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 40%), inset 0 1px 0 rgb(255 255 255 / 50%); } /* 藍色只留給主按鈕 */
+#game .svc .trade-confirm { background: rgb(34 26 40 / 97%); }
+/* 商人的購買頁（merchant-frozen-ui.mjs）；販賣頁用共用清單。 */
+#game .svc .town-service-trade-row { gap: 8px; min-height: 44px; padding: 2px 0; border-bottom: 0; }
+#game .svc .town-service-trade-row small { display: inline; margin-left: 6px; }
+#game .svc .town-service-price { font-weight: 700; color: #fff; }
+#game .svc .town-service-trade-row input { width: 58px; height: 40px; min-height: 0; padding: 0 6px; border: 1px solid rgb(255 255 255 / 34%); border-radius: 12px; background: var(--lg-field); color: #fff; font: 700 16px/1 inherit; text-align: center; }
+#game .svc .town-service-foot { display: flex; align-items: center; gap: 10px; padding: 0 4px; border: 0; color: var(--lg-ink-soft); font-size: 13px; }
+#game .svc .town-service-total { margin-left: auto; }
+#game .svc .town-service-total b { font-size: 15px; color: #fff; }
+#game .shop-scene.svc :is(.svc-chips, .svc-list, .svc-foot)[hidden] { display: none; }

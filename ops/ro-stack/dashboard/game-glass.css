@@ -314,9 +314,6 @@ body:has(#game:not(.hidden)) {
 #game .town-service-window .town-service-foot strong { color: #1f5fbf; }
 #game .town-service-window [class*='price'],
 #game .town-service-window [class*='zeny'] { color: #9a5a00 !important; }
-#game .town-service-storage-tabs { background: rgb(255 255 255 / 25%) !important; border-radius: 8px; }
-#game .town-service-storage-row,
-#game .town-service-slot { border-radius: 10px !important; }
 #game .town-service-window .town-service-foot button,
 #game .town-service-window button.primary {
   border: 0 !important;
@@ -382,18 +379,13 @@ body:has(#game:not(.hidden)) {
 }
 #game .window.folded .window-fold-button::after,
 #game .window-fold-button[aria-expanded='false']::after { transform: translateY(-2px) rotate(225deg); }
-
-
 /* Service windows were tuned for a dark stage; switch their text to the glass ink. */
-#game .town-service-window :is(.town-service-trade-row, .town-service-trade-row *, .town-service-preview-tag, .town-service-total, .town-service-notice):not(input) {
+#game .town-service-window :is(.town-service-total, .town-service-notice) {
   color: var(--glass-ink) !important;
   text-shadow: none !important;
 }
-#game .town-service-window .town-service-trade-row small { color: #5a6a7c !important; }
 #game .town-service-window .town-service-total b,
 #game .town-service-window .town-service-price { color: #b36b00 !important; }
-#game .town-service-window .town-service-trade-row { border-bottom-color: rgb(255 255 255 / 45%) !important; }
-#game .town-service-slot b { color: #1c2a3a !important; text-shadow: 0 0 2px #fff, 0 0 2px #fff !important; }
 
 /* 能力: rebuild the pixel-placed status sheet as glass rows. */
 #game .ro-status-scale-shell { height: auto !important; overflow: visible !important; }

@@ -18,6 +18,12 @@ const MUTANTS = [
   ['結果確認中 cannot be left', '/service-entry.mjs', "session.busy && session.state!=='CHECKING'", 'session.busy', ['kafra']],
   ['a closed sheet still covers the ×', '/liquid-glass.css', '#game .svc [hidden] { display: none !important; }', '', ['auction']],
   ['the auction keeps its page after the ×', '/auction-shell.mjs', 'close() { mounted?.dispose(); mounted = null;', 'close() { mounted = null; return;', ['auction']],
+  ['the board ends high above the menu', '/liquid-glass.css', '--svc-bottom: calc(var(--bottom-bar-h) + var(--bottom-edge) + 3px);', '--svc-bottom: 122px;', ['kafra']],
+  ['one service has its own board', '/merchant-frozen-ui.mjs', "scene.classList.add('shop-scene');", "scene.classList.add('shop-scene');scene.style.setProperty('--svc-top','300px');", ['kafra', 'merchant']],
+  ['the page scrolls under a drag on the play area', '/liquid-glass.css', 'pointer-events: auto; touch-action: none;', 'pointer-events: auto;', ['gacha']],
+  ['the play area lets the finger through', '/liquid-glass.css', 'pointer-events: auto; touch-action: none;', 'touch-action: none;', ['gacha']],
+  ['an even number of cards leaves a hole', '/world-tree-portal.css', 'button:nth-of-type(even):last-of-type', 'button:last-of-type:not(#x)', ['gacha']],
+  ['the frame keys are too small for a thumb', '/liquid-glass.css', 'flex: none; width: 40px; height: 40px; border-radius: 50%;', 'flex: none; width: 32px; height: 32px; border-radius: 50%;', ['merchant']],
 ];
 for (const [name, file, from, to, services] of MUTANTS) test(`mutant killed: ${name}`, {timeout: 300000}, async () => {
   let applied = 0;
