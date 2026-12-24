@@ -11,7 +11,7 @@ const { MapZoom } = globalThis;
 const DASH = 'ops/ro-stack/dashboard/';
 const source = name => fs.readFileSync(DASH + name, 'utf8');
 const mapInfo = fs.readFileSync('public/ro/data/map-info.json', 'utf8');
-const dropIndex = JSON.parse(fs.readFileSync(productionItemDropFile('.', '/ro/data/rainbow-item-drops.json'), 'utf8'));
+const dropIndex = JSON.parse(fs.readFileSync(productionItemDropFile('.', '/ro/data/rainbow-item-drops.json') ?? 'public/ro/data/rainbow-item-drops.json', 'utf8'));
 
 class El {
   constructor(tag) { this.tagName = tag.toUpperCase(); this.children = []; this.dataset = {}; this.attributes = {}; this.classes = new Set(); this.words = ''; this.value = '';
