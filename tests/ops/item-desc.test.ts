@@ -235,10 +235,10 @@ test('a service icon finds its own item, and stays out of buttons', () => {
   const source = page.slice(start, page.indexOf('function attachCardArtPreviewData(')) + cut('function attachItemDetailData(', 'function cardArtTouchMode()');
   const window = { roAssetResolver: { resolveItemIcon: (id: number) => id === 1108 ? '/icon/1108.png' : null,
     resolveItemAsset: (item: { itemId: number }) => item.itemId === 501 ? { itemId: 501, category: 'consumable', name: '紅色藥水', asset: { webPath: '/red.png' } } : { name: null, asset: null } } };
+  // oxlint-disable-next-line typescript/no-implied-eval -- 跑產品檔裡切出來的那一段
   const arm = new Function('window', 'localizedItemDisplayName', `${source}; return armDetailItem;`)(window, (item: { itemId: number }) => `道具 #${item.itemId}`);
   const icon = (dataset: Record<string, string>, inside = '', row?: object) => {
-    const node: Record<string, any> = { dataset, __detailItem: row };
-    node.closest = (selector: string) => selector === '[data-detail-item]' ? node : inside && selector.includes(inside) ? {} : null;
+    const node = { dataset, __detailItem: row, closest: (selector: string): unknown => selector === '[data-detail-item]' ? node : inside && selector.includes(inside) ? {} : null };
     return node;
   };
   const known = icon({ detailItem: '501' }, '', { itemId: 501, category: 'consumable', usable: true, amount: 3 });
