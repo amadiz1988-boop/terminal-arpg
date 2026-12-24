@@ -68,7 +68,7 @@
   background: linear-gradient(rgb(var(--valkyrie-accent, 70 110 185) / 62%), rgb(var(--valkyrie-accent, 70 110 185) / 82%)) !important;
 }
 #game .valkyrie-scene .job-change-confirm-dialog .town-service-quantity-actions button {
-  min-height: 34px; padding: 0 16px !important; border-radius: 17px !important; border: 1px solid rgb(255 255 255 / 75%) !important;
+  min-height: 44px; padding: 0 16px !important; border-radius: 22px !important; border: 1px solid rgb(255 255 255 / 75%) !important;
   background: linear-gradient(rgb(255 255 255 / 85%), rgb(255 255 255 / 60%)) !important; color: #1c2a3a !important;
 }
 #game .valkyrie-scene .job-change-confirm-dialog .town-service-quantity-actions button.primary {

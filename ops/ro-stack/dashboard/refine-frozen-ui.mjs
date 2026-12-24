@@ -4,6 +4,8 @@ import {refineRisk} from './refine-contract.mjs';
 import {refineAssets} from './refine-assets.mjs';
 import {create,openSurface,closeSurface,roWindow,forgeFilm,forgeSoundToggle,forgeQuake,forgeSparks,forgeSoundAllowed,forgeVolume,itemIcon,displayItem,FORGE_REACTION,REFINE_UI,REFINE_SOUND} from './krm-frozen-shared.mjs';
 const asset=src=>refineAssets[src]||src;
+// rAthena e_refine_cost_type (status.hpp:80): 0 normal, 1 HD, 2 enriched; named after their materials (高濃縮／濃縮).
+const COST_NAMES=['一般精煉','高濃縮精煉','濃縮精煉'];
 
 export function refineSurface(controller){
   const scene=create('div','town-service-scene refine-scene');
@@ -15,7 +17,7 @@ export function refineSurface(controller){
   const slot=create('span','forge-slot forge-slot-item');slot.title='精煉中的裝備';
   const material=create('span','forge-slot forge-slot-material'),blessing=create('span','forge-slot forge-slot-blessing');blessing.title='鐵匠的祝福';
   const result=create('span','forge-result'),actions=create('div','forge-actions'),button=create('button','refine-button');button.type='button';button.setAttribute('aria-label','精煉');
-  const cost=create('span','refine-cost');button.append(cost);
+  const cost=create('span','refine-cost');button.append(create('span','refine-verb','精煉'),cost);
   const again=create('button','forge-result-button forge-again','再次精煉'),back=create('button','forge-result-button forge-return','返回');again.type=back.type='button';actions.append(button,again,back);
   const listPanel=create('div','forge-list'),listToggle=create('button','forge-list-toggle','可精煉裝備');listToggle.type='button';listToggle.setAttribute('aria-expanded','true');
   const list=create('div','forge-list-rows');listPanel.append(listToggle,list);
@@ -64,7 +66,7 @@ export function refineSurface(controller){
     for(const candidate of item.options){
       const label=create('label','refine-option-row'),radio=create('input');radio.type='radio';radio.name='refineOption';radio.value=String(candidate.costType);radio.checked=candidate===option;
       radio.addEventListener('change',()=>{if(controller.snapshot!==snapshot||selected()!==item){overlay.remove();controller.selection=null;option=null;notice.textContent='精煉資料已更新，請重新選擇裝備。';paint();return;}option=candidate;useBlessing.checked=false;update();});
-      label.append(radio,create('span','',`${displayItem({itemId:candidate.materialItemId}).name} × ${candidate.materialAmount} · ${Number(candidate.zeny).toLocaleString('en-US')} Zeny · costType ${candidate.costType}${candidate.eligible?'':`（${candidate.reason||'目前不可用'}）`}`));options.append(label);
+      label.append(radio,create('span','',`${displayItem({itemId:candidate.materialItemId}).name} × ${candidate.materialAmount} · ${Number(candidate.zeny).toLocaleString('en-US')} Zeny${COST_NAMES[candidate.costType]?` · ${COST_NAMES[candidate.costType]}`:''}${candidate.eligible?'':`（${candidate.reason||'目前不可用'}）`}`));options.append(label);
     }
     useBlessing.addEventListener('change',update);
     cancel.addEventListener('click',()=>{overlay.remove();button.focus();});
@@ -92,7 +94,7 @@ export function refineSurface(controller){
     // No client safe-refine table: absent authoritative risk metadata stays unknown.
     risk.hidden=true;
     button.disabled=!item||!service||busy||Boolean(selectionProblem);button.dataset.state=button.disabled?'disable':'normal';
-    cost.textContent=option?Number(option.zeny).toLocaleString('en-US'):'';
+    cost.textContent=option?Number(option.zeny).toLocaleString('en-US'):'';button.setAttribute('aria-label',option?`精煉 ${cost.textContent} Zeny`:'精煉');
     again.disabled=locked()||!controller.snapshot?.items?.some(i=>i.inventoryIndex===selectedIndex);
     list.replaceChildren(...(controller.snapshot?.items??[]).filter(i=>i.options.length).map(item=>{
       const view=displayItem(item),row=create('button','forge-list-row');row.type='button';row.disabled=busy;row.dataset.index=String(item.inventoryIndex);

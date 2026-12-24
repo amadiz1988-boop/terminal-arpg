@@ -261,7 +261,9 @@
 .town-service-quantity-body { display: flex; align-items: center; gap: 8px; padding: 14px 10px; font-size: 13px; }
 .town-service-quantity-body span:nth-child(2) { flex: 1; }
 .town-service-quantity-body input { width: 66px; min-height: 30px; }
-.town-service-quantity-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 0 10px 10px; }
+.town-service-quantity-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 10px 10px; }
+/* Service keys are finger-sized (44 px) and stay under the scrolling list, never inside it. */
+.town-service-quantity-actions button, .town-service-foot button { min-height: 44px; padding: 2px 14px; font-size: 14px; }
 .refine-options-body { flex-direction: column; align-items: stretch; max-height: 320px; overflow-y: auto; }
 .refine-options-body .refine-option-row, .refine-options-body .refine-blessing-choice { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .refine-options-body input { width: 16px; flex: 0 0 16px; }
@@ -745,6 +747,8 @@
   background: linear-gradient(rgb(255 238 205 / 34%), transparent);
 }
 .forge-actions .refine-cost { position: relative; }
+/* The verb sits on the plate above the coin field. */
+.forge-actions .refine-verb { position: absolute; inset: 0 0 46%; display: grid; place-items: center; }
 /* Failure return button: smoke glass matching the dejected forge scene. */
 .forge-refine[data-phase='result-fail'] .forge-return {
   position: relative; isolation: isolate; border-radius: 9px; clip-path: none;

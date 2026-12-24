@@ -307,7 +307,7 @@ function quantityDialog(scene, verb, item, onConfirm) {
   const cancel = create('button', '', '取消');
   cancel.type = 'button';
   cancel.addEventListener('click', () => overlay.remove());
-  const confirm = create('button', 'primary', '確定');
+  const confirm = create('button', 'primary', `確定${verb}`);
   confirm.type = 'submit';
   actions.append(cancel, confirm);
   form.append(body, actions);

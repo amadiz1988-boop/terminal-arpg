@@ -51,7 +51,7 @@
 .card-synthesis-count { display: flex; justify-content: space-between; font-size: 13px; font-variant-numeric: tabular-nums; }
 .card-synthesis-upgrade { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--glass-ink, #1c2a3a); }
 .card-synthesis-window .card-synthesis-submit.card-synthesis-submit {
-  min-width: 132px; min-height: 42px; padding: 0 20px !important; border: 0 !important; border-radius: 21px !important;
+  min-width: 132px; min-height: 44px; padding: 0 20px !important; border: 0 !important; border-radius: 21px !important;
   background: var(--glass-blue, linear-gradient(#6f9ad6, #3f69a8)) !important; color: #fff !important; font: 700 15px var(--glass-font, sans-serif);
   box-shadow: 0 4px 12px rgb(40 80 150 / 30%) !important;
 }

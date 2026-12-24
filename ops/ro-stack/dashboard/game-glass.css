@@ -319,6 +319,40 @@ body:has(#game:not(.hidden)) {
 #game .town-service-slot,
 #game .forge-list-row,
 #game .forge-list-toggle { border-radius: 10px !important; }
+/* Phones: these service pages are taller than the screen, so the bar with the confirm key sticks above the floating navigation while the page
+ * scrolls. clip instead of hidden: same picture, but no scroll container in between (without clip support it stays where it was). */
+@media (max-width: 720px) {
+  #game :is(#merchant, #card_synthesis) :is(.service-entry-host, .town-service-surface, .card-synthesis-scene, .town-service-bag-window, .card-synthesis-window) { overflow: clip; }
+  #game #card_synthesis .service-entry-host { overflow: visible; }
+  #game #merchant .town-service-multi,
+  #game #card_synthesis .card-synthesis-footer { position: sticky; bottom: var(--bottom-reserve); z-index: 1; }
+  #game #merchant .town-service-multi { border-radius: 0 0 10px 10px; background: rgb(232 238 247 / 88%) !important; } /* rows pass underneath while it sticks */
+  #game #card_synthesis .card-synthesis-footer { background: rgb(238 236 247 / 93%); }
+}
+/* A refused or unsettled storage trade reads as a warning, not as a hint line. */
+#game #kafra .kafra-scene:is([data-state='REJECTED'], [data-state='UNCERTAIN']) .town-service-notice {
+  color: #a3271b !important;
+  font-size: 13px;
+  font-weight: 700;
+}
+/* Multi-sell picks. Two ids: the window-wide glass button rule above is !important and carries nine :not() classes. */
+#game #merchant .town-service-slot.selected {
+  border: 2px solid #2f6ea5 !important;
+  background: rgb(111 154 214 / 45%) !important;
+}
+#game #merchant .town-service-slot.selected::after {
+  content: '✓';
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--glass-blue);
+  color: #fff;
+  font: 700 12px/16px var(--glass-font);
+  text-align: center;
+}
 #game .town-service-window .town-service-foot button,
 #game .town-service-window button.primary {
   border: 0 !important;

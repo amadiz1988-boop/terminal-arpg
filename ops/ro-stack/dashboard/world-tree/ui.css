@@ -3,7 +3,7 @@
 .world-tree-content { padding: 8px 10px 0; display: grid; gap: 6px; }
 .world-tree-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; }
 .world-tree-fee { margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
-.world-tree-submit, .world-tree-acknowledge { min-height: 36px; min-width: 88px; }
+.world-tree-submit, .world-tree-acknowledge { min-height: 44px; min-width: 88px; }
 .world-tree-result { display: grid; place-items: center; min-height: 24px; padding: 0 10px; }
 .world-tree-result-body { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
 .world-tree-reveal { position: relative; width: min(220px, 70vw); height: 120px; border: 0; border-radius: 8px; cursor: pointer;

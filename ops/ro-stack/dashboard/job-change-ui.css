@@ -20,7 +20,7 @@
 .job-change-choice[aria-checked="true"] { outline: 2px solid #c9a35a; background: rgba(201, 163, 90, .2); }
 .job-change-footer { display: flex; justify-content: flex-end; padding: 8px 10px; }
 .job-change-footer[hidden] { display: none; }
-.job-change-confirm { min-height: 40px; min-width: 96px; }
+.job-change-confirm { min-height: 44px; min-width: 96px; }
 .job-change-empty, .job-change-success { margin: 8px 0; }
 .job-change-success { font-weight: 700; font-size: 16px; }
 .job-change-confirm-dialog.town-service-quantity-window { width: min(320px, calc(100% - 24px)); }

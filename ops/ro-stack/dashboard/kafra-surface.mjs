@@ -25,7 +25,7 @@ export function resizeKafraBag(scene, frame) {
     const top=Math.max(rect.top+8,8);
     // Keep the bag inside the visible part of its scene, including after focus scroll.
     const max=Math.max(0,Math.min(scene.clientHeight-16,bottom-top));
-    frame.style.bottom=`${Math.max(8,rect.bottom-bottom)}px`;
+    frame.style.bottom=`${Math.max(8,rect.bottom-bottom)}px`;scene.style.setProperty('--kafra-bag-bottom',frame.style.bottom); // phones: the storage window ends above the bag's default height
     return {min:Math.min(220,max),max};
   };
   const apply=value=>{
@@ -88,7 +88,8 @@ export function kafraSurface(controller,manifest){
   const check=create('button','','檢查交易結果');check.type='button';check.hidden=true;check.className='kafra-check';
   // G8L-287 A: per-storage usage of the main + extension storages; stays hidden while Native exports no extension storage.
   const breakdown=create('p','kafra-storage-breakdown');
-  body.append(categoryTabs,list);frame.append(body,breakdown,foot,notice,check);bagFrame.append(grid,bagFoot);scene.append(frame,bagFrame);
+  // The bag window sits on top of the storage window on phones: the status and its check button live in the bag, where nothing covers them.
+  body.append(categoryTabs,list);frame.append(body,breakdown,foot);bagFrame.append(notice,check,grid,bagFoot);scene.append(frame,bagFrame);
   const disposeResize=resizeKafraBag(scene,bagFrame);
   let selectedCategory='item',active=true,lastReceipt=controller.state==='CONFIRMED'?controller.detail?.commandId:null;
   const blocked=()=>controller.busy||Boolean(controller.pending)||Boolean(controller.staleSnapshot)||!controller.snapshot?.available||!controller.snapshot?.consistent||controller.state==='UNCERTAIN';

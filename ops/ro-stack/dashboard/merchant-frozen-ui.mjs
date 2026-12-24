@@ -15,7 +15,7 @@ export function merchantSurface(controller) {
   const loading=()=>controller.stateLoading||controller.categoryLoading;
   const sum=()=>rows().reduce((n,row)=>n+(quantities.get(row)||0)*row.unitPrice,0);
   const updateTotal=()=>{total.textContent=zeny(sum());};
-  const foot=create('div','town-service-foot'),confirm=create('button','primary','確定');confirm.type='button';
+  const foot=create('div','town-service-foot'),confirm=create('button','primary','購買');confirm.type='button';
   const wallet=create('span'),sumLabel=create('span','town-service-total','合計 ');sumLabel.append(total);foot.append(wallet,sumLabel,confirm);
   // G8L-211 U3/U4 (Legacy NpcStore.js:1022): a single or non-stackable item skips the quantity step; unknown stackability keeps it.
   const single=(itemId,amount)=>amount===1||window.roAssetResolver?.resolveItemAsset?.(itemId)?.stackable===false;
@@ -86,7 +86,7 @@ export function merchantSurface(controller) {
       return line;
     }));updateTotal();bagWindow.render();
   };
-  const tabbar=tabs([['buy','購買'],['sell','販賣']],id=>{mode=id;multi=false;picked.clear();paintMulti();categories.hidden=mode!=='buy';categories.style.display=mode==='buy'?stripLayout():'none';quantities.clear();paintRows();});
+  const tabbar=tabs([['buy','購買'],['sell','販賣']],id=>{mode=id;confirm.textContent=mode==='buy'?'購買':'販賣';multi=false;picked.clear();paintMulti();categories.hidden=mode!=='buy';categories.style.display=mode==='buy'?stripLayout():'none';quantities.clear();paintRows();});
   // Reuse the shop's existing brown tab component. Desktop shows all nine in a 3x3 grid;
   // the fixed-height mobile host keeps one swipeable row so the item list stays usable.
   const narrow=()=>typeof matchMedia==='function'&&matchMedia('(max-width: 520px)').matches;
