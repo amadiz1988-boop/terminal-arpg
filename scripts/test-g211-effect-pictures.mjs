@@ -77,7 +77,7 @@ async function keepRules(uploads = UPLOADS, filled = FILLED) {
 }
 
 function bundleRules(code = BUNDLER) {
-  assert.match(code, /effectPictures\(G8lFileManager, G8lTarga\);\\ntransferOwned\(self, cutPosted\);/, '背景檔裝上了'); assert.match(code, /plugins: \[[^\]]*\bidleClean\b[^\]]*\beffectPicture\]/, '主執行緒那一半有打包進去');
+  assert.match(code, /effectPictures\(G8lFileManager, G8lTarga\);\\ntransferOwned\(self, cutPosted\);/, '背景檔裝上了'); assert.match(code, /plugins: \[[^\]]*\bidleClean\b[^\]]*\beffectPicture\b[^\]]*\]/, '主執行緒那一半有打包進去');
   const page = read('odin-rbl-stage.mjs'); assert.match(page, /removeWithoutQuery\(MemoryManager\.remove, MemoryManager, releaseTexture\)/, '舞台清 .str 時照數放掉');
 }
 
