@@ -130,8 +130,9 @@ const marks = (a, b, fn, w = CW, h = CH) => { let k = 0, n = 0; for (let y = 0; 
 // 單獨一顆水滴（中心 cx, cy、半徑 r，都是畫布高的比例）裡某一塊的平均色：fn(dx, dy)＝離中心幾個半徑
 const inDrop = (px, fn, [cx, cy, r] = [0.225, 0.5, 0.1]) => { const s = [0, 0, 0]; let n = 0; for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) { const dx = ((x + 0.5) / BH - cx) / r, dy = ((y + 0.5) / BH - cy) / r; if (!fn(dx, dy)) continue; const i = (y * BW + x) * 4; for (let k = 0; k < 3; k++) s[k] += px[i + k]; n++; } return s.map(v => v / Math.max(1, n)); };
 const L3 = c => (c[0] + c[1] + c[2]) / 3;
-const stillDrops = r => r.after.reduce((s, a) => s + marks(a.px, r.brightOff.px, (x, y) => Math.hypot((x / BW - 0.5) * (BW / BH), (y / BH - 0.5) * 1.25) > 0.32, BW, BH), 0) / r.after.length;
-const AFTER_MIN = 0.0224; // 亮石板路上雨後水點「看得出的點」比例下限。R7：水珠比較小顆，量的畫布放大到 270×600（120×200 時一顆不到一個像素）；0.0224＝改前那一版（12/10 使用者要的加強暗邊與亮點）在同一塊畫布上的值：不准比它少
+const outer = (x, y, w, h) => Math.hypot(x / w * 2 - 1, y / h * 2 - 1) > 0.9; // 畫面四周那一圈（使用者 12/24：中間吹乾淨、水減半，所以只在四周量）
+const stillDrops = r => r.after.reduce((s, a) => s + marks(a.px, r.brightOff.px, (x, y) => outer(x, y, BW, BH), BW, BH), 0) / r.after.length;
+const AFTER_MIN = 0.009; // 亮石板路上雨後水點「看得出的點」比例下限。R7：量的畫布放大到 270×600（120×200 時一顆不到一個像素）。12/24 使用者要水減半：同一圈實量 舊 0.0228 → 新 0.0099，下限取舊的四成
 function check(r) {
   const bad = [];
   if (r.errors.length) bad.push(`page errors: ${r.errors[0]}`);
@@ -143,11 +144,11 @@ function checkGlass(r, bad) {
   if (!r.rain.active) bad.push('rain: the glass is not active');
   if (!(e > 3)) bad.push(`rain: the edge is not changed by the drops (${e.toFixed(2)})`);
   if (!(c > 0)) bad.push(`rain: no drops in the centre at all (${c.toFixed(2)})`);
-  // R7：主角那一圈看得出的水珠不到外面的一半；主角走到左邊，清楚的那一圈跟過去
-  const drops = (list, off, cx) => { const near = (x, y) => Math.hypot((x / CW - cx) * (CW / CH), y / CH - 0.5) < 0.11, far = (x, y) => Math.hypot((x / CW - cx) * (CW / CH), y / CH - 0.5) > 0.36, m = fn => list.reduce((s, px, i) => s + marks(px, off[i], fn), 0) / list.length; return [m(near), m(far)]; };
+  // 四周那一圈的下限 0.0095＝舊玻璃同一圈 0.0197 的一半（12/24 水減半；新玻璃實量 0.0125）。R7：主角那一圈看得出的水珠不到外面的一半；主角走到左邊，清楚的那一圈跟過去
+  const drops = (list, off, cx) => { const near = (x, y) => Math.hypot((x / CW - cx) * (CW / CH), y / CH - 0.5) < 0.11, far = (x, y) => outer(x, y, CW, CH) && Math.hypot((x / CW - cx) * (CW / CH), y / CH - 0.5) > 0.36, m = fn => list.reduce((s, px, i) => s + marks(px, off[i], fn), 0) / list.length; return [m(near), m(far)]; };
   const mid = drops(r.rainMid, r.rainOff, 0.5), left = drops(r.rainLeft, r.rainOff, 0.12);
-  if (!(mid[1] > 0.012 && mid[0] < mid[1] * 0.5)) bad.push(`rain: the hero is not kept clear (marks ${mid[0].toFixed(3)} near, ${mid[1].toFixed(3)} away)`);
-  if (!(left[0] < left[1] * 0.5)) bad.push(`rain: the clear place does not follow the hero (marks ${left[0].toFixed(3)} near, ${left[1].toFixed(3)} away)`);
+  if (!(mid[1] > 0.0095 && mid[0] < mid[1] * 0.5)) bad.push(`rain: the hero is not kept clear (marks ${mid[0].toFixed(3)} near, ${mid[1].toFixed(3)} away)`);
+  if (!(left[0] < left[1] * 0.2)) bad.push(`rain: the clear place does not follow the hero (marks ${left[0].toFixed(3)} near, ${left[1].toFixed(3)} away)`);
   // ADD-R2 第 4 點：沒有光源的暗部，平均亮度與不開玻璃相差 <3%
   { const m = list => list.reduce((s, px) => s + lum(px, (x, y) => !inBox(x, y)), 0) / list.length, on1 = m(r.dark.on), off1 = m(r.dark.off); if (!(Math.abs(on1 / off1 - 1) < 0.03)) bad.push(`dark: the wet glass changes the unlit dark from ${off1.toFixed(2)} to ${on1.toFixed(2)} (${((on1 / off1 - 1) * 100).toFixed(1)}%, want within 3%)`); }
   const d = diff(r.rain.px, r.off.px, inBox);
@@ -224,7 +225,7 @@ const MUTANTS = {
   paneNotSent: ['glass', 'g.uniform1f(m.uPane, p.pane);', 'g.uniform1f(m.uPane, 0);'],
   wipeIgnored: ['explore', 'rubber = wipe(event.clientX, event.clientY);', 'rubber = false;'],
   wipeAlways: ['explore', 'rubber = wipe(event.clientX, event.clientY);', 'rubber = true;'],
-  fogInCentre: ['glsl', 'uMist * 0.95 * mix(0.25, 1.0, edge)', 'uMist * 0.95'],
+  fogInCentre: ['glsl', '(uFilm + uMist * 0.95) * mix(0.12, 1.0, wind)', '(uFilm + uMist * 0.95)'],
   fogOff: ['glsl', 'if (uFog + uFilm + uMist + uGlowOn > 0.001) {', 'if (false) {'],
   flareCentreNotSpared: ['glsl', ' * uK * mix(0.3, 1.0, edge);', ' * uK;'],
   flareOff: ['glsl', 'if (uFlare > 0.001) add +=', 'if (false) add +='],
