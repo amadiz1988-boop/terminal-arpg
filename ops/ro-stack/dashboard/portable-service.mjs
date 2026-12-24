@@ -1,4 +1,4 @@
-/* global lastState -- app.js 的共用變數（畫面目前的狀態） */
+/* eslint-disable no-undef -- lastState 是 app.js 的共用變數（畫面目前的狀態） */
 // 隨身倉庫、隨身商店的視窗：道具頁的「倉庫」「商店」鈕呼叫 openPortableService('KAFRA' | 'MERCHANT')。蓋在道具頁上，不換頁、不傳送、不停掛機、沒有影片；
 // × 、上一頁、完成都回到道具頁，按別的分頁就關掉。資料與交易在 portable-session.mjs。
 import {PortableStorage, PortableShop, say} from './portable-session.mjs';

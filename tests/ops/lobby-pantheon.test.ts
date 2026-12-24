@@ -358,7 +358,7 @@ it.each([
 const COIN_FILE = process.env.G8L_GACHA_COIN_PNG || 'C:/Users/Administrator/Pictures/ROIMG/gacha-lucky-gods/item-icons/gacha-currency.png';
 const coinOptions = {...options, configure: async (context: Context) => {
   await clockAt(context);
-  await context.route('**/api/gacha/assets/gods/item-icons/gacha-currency.png', route => route.fulfill({contentType: 'image/png', body: readFileSync(COIN_FILE)}));
+  await context.route('**/api/gacha/assets/gods/item-icons/gacha-currency-72.webp', route => route.fulfill({contentType: 'image/png', body: readFileSync(COIN_FILE)}));
 }};
 const key = (page: Page, act: string) => page.locator(`.lobby-dialog [data-calc="${act}"]`);
 const typed = async (page: Page, keys: string[]) => { for (const k of keys) await key(page, k).click(); };
