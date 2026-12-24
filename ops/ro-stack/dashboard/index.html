@@ -212,7 +212,7 @@
           </div>
           <b id="selectCharacterName" class="ro-select-character-name">讀取中</b>
           <small id="selectCharacterMeta" class="ro-select-character-meta">初心者</small>
-          <small id="selectCharacterLevel" class="ro-select-character-level">Base 1 / Job 1</small>
+          <small id="selectCharacterLevel" class="ro-select-character-level">Base 1</small>
           <div id="selectCharacterSummary" class="ro-select-character-summary" aria-label="角色完整資料">
             <b id="selectCharacterExp" class="ro-select-character-value ro-select-character-exp">讀取中</b>
             <b id="selectCharacterHp" class="ro-select-character-value ro-select-character-hp">讀取中</b>
@@ -227,10 +227,8 @@
               <b id="selectCharacterLuk">讀取中</b>
             </div>
             <div class="ro-select-character-supplement" aria-label="其他角色資料">
-              <span>Job EXP <b id="selectCharacterJobExpDisplay">讀取中</b></span>
               <span>Zeny <b id="selectCharacterZenyDisplay">讀取中</b></span>
             </div>
-            <b id="selectCharacterJobExp" class="ro-select-character-data-mirror" aria-hidden="true">讀取中</b>
             <b id="selectCharacterStats" class="ro-select-character-data-mirror" aria-hidden="true">讀取中</b>
             <b id="selectCharacterZeny" class="ro-select-character-data-mirror" aria-hidden="true">讀取中</b>
           </div>
@@ -302,10 +300,9 @@
             </p>
             <span id="topBarTokens" class="top-bar-chip top-bar-tokens glass-pane" title="轉蛋代幣" aria-label="轉蛋代幣" hidden><b id="topBarTokenCount" data-gm-flow>—</b></span>
           </div>
-          <button id="topBarExp" class="top-bar-chip top-bar-exp glass-pane" type="button" aria-label="等級與經驗" aria-expanded="false">
+          <p id="topBarExp" class="top-bar-chip top-bar-exp glass-pane" aria-label="等級與經驗">
             <span class="top-bar-lv"><span class="top-bar-seg"><span id="topBarBaseLabel" data-gm-flow>Lv —</span> <b id="topBarBaseExp" class="top-bar-pct" data-gm-flow>—</b></span><i class="top-bar-bar"><u id="topBarBaseBar" data-gm-bar="glow"></u></i></span>
-            <span class="top-bar-jlv"><span class="top-bar-seg"><span id="topBarJobLabel" data-gm-flow>Job —</span> <b id="topBarJobExp" class="top-bar-pct" data-gm-flow>—</b></span><i class="top-bar-bar"><u id="topBarJobBar" data-gm-bar="glow"></u></i></span>
-          </button>
+          </p>
         </div>
         <div class="top-bar-actions">
           <span id="topBarStatus" class="top-bar-status" hidden></span>
@@ -357,8 +354,6 @@
               <div class="bar"><i id="spBar" class="sp" data-gm-bar="electric"></i></div>
               <label>Base Lv. <span id="base">0</span><span id="baseExp">0 / 0 EXP</span></label>
               <div class="bar"><i id="baseBar" class="level" data-gm-bar="glow"></i></div>
-              <label>Job Lv. <span id="jobLevel">0</span><span id="jobExp">0 / 0 EXP</span></label>
-              <div class="bar"><i id="jobBar" class="level" data-gm-bar="glow"></i></div>
             </div>
             <p class="cs-zeny">Zeny <b id="zeny" data-gm-flow>0</b></p>
           </section>
@@ -957,7 +952,6 @@
             <div><span>掛機時間</span><b id="duration">—</b></div>
             <div><span>擊倒怪物</span><b id="kills">—</b></div>
             <div><span>人物 EXP</span><b id="baseExpGained">—</b></div>
-            <div><span>職業 EXP</span><b id="jobExpGained">—</b></div>
             <div><span>撿取種類</span><b id="itemKinds">—</b></div>
             <div><span>撿取件數</span><b id="lootTotal">—</b></div>
             <div><span>死亡次數</span><b id="deaths">—</b></div>
@@ -1176,7 +1170,7 @@
       <section id="rankings" class="panel" data-pet-anchor="rankings">
         <div class="window ranking-window">
           <div class="titlebar">
-            <span>職業等級排行榜</span><span id="rankingUpdated">尚未載入</span>
+            <span>職業排行榜</span><span id="rankingUpdated">尚未載入</span>
           </div>
           <div class="ranking-controls">
             <label for="rankingJob">職業</label>
@@ -1202,14 +1196,13 @@
                   <th>角色名稱</th>
                   <th>職業</th>
                   <th>人物等級</th>
-                  <th>職業等級</th>
                 </tr>
               </thead>
               <tbody id="rankingRows"></tbody>
             </table>
           </div>
           <p class="notice">
-            排名依人物等級、職業等級與隱藏經驗進度計算；不公開裝備、能力、技能與所在地圖。
+            排名依人物等級與隱藏經驗進度計算；不公開裝備、能力、技能與所在地圖。
           </p>
         </div>
       </section>

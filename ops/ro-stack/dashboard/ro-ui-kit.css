@@ -1281,7 +1281,7 @@
 .ro-character-select-card .ro-select-character-map { grid-column: 2; grid-row: 7; }
 
 .ro-character-select-card .ro-select-character-name::before { content: 'Name'; }
-.ro-character-select-card .ro-select-character-meta::before { content: 'Job'; }
+.ro-character-select-card .ro-select-character-meta::before { content: '職業'; }
 .ro-character-select-card .ro-select-character-level::before { content: 'Lv.'; }
 .ro-character-select-card .ro-select-character-exp::before { content: 'EXP'; }
 .ro-character-select-card .ro-select-character-hp::before { content: 'HP'; }
@@ -1313,7 +1313,7 @@
 .ro-character-select-card .ro-select-character-name > *,
 .ro-character-select-card .ro-select-character-value > * { min-width: 0; }
 
-/* Job EXP / weight / Zeny line */
+/* Zeny line */
 .ro-character-select-card .ro-select-character-supplement {
   grid-column: 1 / -1;
   grid-row: 8;

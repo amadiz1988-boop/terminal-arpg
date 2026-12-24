@@ -1198,6 +1198,7 @@ const combatLogReady = import('/combat-log-push.mjs?v=g285-v1').then(({ createCo
 }));
 function shouldRenderPlayerLog(line) {
   const text = String(line ?? '');
+  if (/^You are now job level |Job (?:Level|Lv)|職業等級/i.test(text)) return false; // 職業等級已不給玩家看（12/24）：不列、不響、不跳升級膠囊
   if (/^(?:鎖定 |You are now attacking |Attacking |Dropping target |Can't reach or damage target|Routing towards Monster |Calculating route to .*attack)/i.test(text)) return false;
   if (!/^(?:攻擊 |You attack Monster )/i.test(text)) return true;
   const damage = damageEvent(text);
@@ -2085,23 +2086,14 @@ function setCharacterHeader(c, derived) {
   if (window.RoAppearanceEnabled) { characterShowcase.character = c; renderCharacterShowcase(); }
   if (window.RoPaperdollFit?.jobChanged(characterShowcase.character, c, derived)) setEquipment(c, characterShowcase.equipment, derived);
   const liveBaseLevel = Number(derived?.baseLevel),
-    liveJobLevel = Number(derived?.jobLevel),
     classId = Number(derived?.jobId ?? c.classId),
     baseLevel =
       liveBaseLevel > 0 ? liveBaseLevel : Math.max(1, Number(c.baseLevel) || 1),
-    jobLevel =
-      liveJobLevel > 0 ? liveJobLevel : Math.max(1, Number(c.jobLevel) || 1),
     baseExp = finiteNumber(derived?.baseExp ?? c.baseExp)
       ? Number(derived?.baseExp ?? c.baseExp)
       : null,
-    jobExp = finiteNumber(derived?.jobExp ?? c.jobExp)
-      ? Number(derived?.jobExp ?? c.jobExp)
-      : null,
     baseExpMax = finiteNumber(derived?.baseExpMax)
       ? Number(derived.baseExpMax)
-      : null,
-    jobExpMax = finiteNumber(derived?.jobExpMax)
-      ? Number(derived.jobExpMax)
       : null,
     hp = finiteNumber(derived?.hp ?? c.hp)
       ? Number(derived?.hp ?? c.hp)
@@ -2131,20 +2123,16 @@ function setCharacterHeader(c, derived) {
   write('#name', c.name);
   write('#jobName', job);
   write('#base', baseLevel);
-  write('#jobLevel', jobLevel);
   write('#baseExp', expProgressText(baseExp, baseExpMax, derived?.baseLevelMaxed === true));
-  write('#jobExp', expProgressText(jobExp, jobExpMax, derived?.jobLevelMaxed === true));
   write('#baseExp', expProgressDetail(baseExp, baseExpMax, derived?.baseLevelMaxed === true), 'title');
-  write('#jobExp', expProgressDetail(jobExp, jobExpMax, derived?.jobLevelMaxed === true), 'title');
   write('#hpText', hp === null || maxHp === null ? '—' : `${hp} / ${maxHp}`);
   write('#spText', sp === null || maxSp === null ? '—' : `${sp} / ${maxSp}`);
   $('#hpBar').style.width = pct(hp ?? 0, maxHp ?? 0);
   $('#spBar').style.width = pct(sp ?? 0, maxSp ?? 0);
   $('#baseBar').style.width = derived?.baseLevelMaxed === true ? '100%' : pct(baseExp ?? 0, baseExpMax ?? 0);
-  $('#jobBar').style.width = derived?.jobLevelMaxed === true ? '100%' : pct(jobExp ?? 0, jobExpMax ?? 0);
   write('#zeny', zeny === null ? '—' : zeny.toLocaleString());
   write('#location', `${mapDisplayName(map) ?? '—'} (${x ?? '—'}, ${y ?? '—'})`);
-  globalThis.TopBar?.render({ name: c.name, baseLevel, jobLevel, hp, maxHp, sp, maxSp, zeny, baseExp, baseExpMax, jobExp, jobExpMax, gachaTokens: derived?.wallet, baseMaxed: derived?.baseLevelMaxed === true, jobMaxed: derived?.jobLevelMaxed === true });
+  globalThis.TopBar?.render({ name: c.name, baseLevel, hp, maxHp, sp, maxSp, zeny, baseExp, baseExpMax, gachaTokens: derived?.wallet, baseMaxed: derived?.baseLevelMaxed === true });
 }
 function expProgressText(current, required, maxed = false) {
   if (!finiteNumber(current)) return '—';
@@ -2631,8 +2619,8 @@ function renderJobChange(character, live) {
         : '尚未符合資格';
   $('#jobEligibility').textContent =
     classId !== 0
-      ? `角色已完成一轉，Job Lv.${jobLevel}。`
-      : `${targetJob ? `創角志願：${firstJobs[targetJob]?.name ?? targetJob}。` : '舊角色請先選擇一轉志願。'} 一轉資格：初心者 Job Lv.10、基本技能 Lv.9${targetNeedsBase45 ? '、超級初心者另需 Base Lv.45' : ''}。目前為 Base Lv.${baseLevel}、Job Lv.${jobLevel}、基本技能 Lv.${basicLevel}。`;
+      ? `角色已完成一轉。`
+      : `${targetJob ? `創角志願：${firstJobs[targetJob]?.name ?? targetJob}。` : '舊角色請先選擇一轉志願。'} ${targetNeedsBase45 ? '超級初心者需要 Base Lv.45。' : ''}目前為 Base Lv.${baseLevel}。`;
   document.querySelectorAll('[data-job-route]').forEach((button) => {
     show(button, !targetJob || button.dataset.jobRoute === targetJob);
     button.disabled = !eligible || Boolean(route);
@@ -3064,7 +3052,6 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
         ['體型', monster.size],
         ['種族', monster.race],
         ['人物 EXP', monster.baseExp.toLocaleString()],
-        ['職業 EXP', monster.jobExp.toLocaleString()],
         ['ATK', `${monster.attackMin}～${monster.attackMax}`],
         [
           '重生',
@@ -4273,7 +4260,7 @@ function applyStateBody(incoming) {
   // A counter the body does not carry keeps what the screen shows; one that says the same is not written again (g211-fps-main).
   const write = (selector, text) => { if (globalThis.hallOwed?.(selector, () => write(selector, text))) return; const node = $(selector); if (node.textContent !== String(text)) node.textContent = text; };
   for (const [selector, value] of [['#kills', state.kills],
-    ['#baseExpGained', state.baseExpGained], ['#jobExpGained', state.jobExpGained]])
+    ['#baseExpGained', state.baseExpGained]])
     if (Number.isFinite(Number(value)) && value !== null && value !== '')
       write(selector, selector === '#kills' ? Number(value) : Number(value).toLocaleString());
   write('#deaths', '—'); // no Native deaths counter yet: always a dash
@@ -4612,7 +4599,7 @@ async function enter(latencyTrace = null, autoEnter = false, intent = beginClass
   $('#selectCharacterMeta').textContent =
     jobNames[character.classId] ?? `職業 ${character.classId}`;
   $('#selectCharacterLevel').textContent =
-    `Base ${character.baseLevel} / Job ${character.jobLevel}`;
+    `Base ${character.baseLevel}`;
   renderCharacterSelectionSummary(character);
   setMusicContext('title');
   // Paperdoll PNGs and title audio are decoration: never gate the select button on them.

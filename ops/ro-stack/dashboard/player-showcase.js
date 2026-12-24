@@ -335,10 +335,7 @@ function renderCharacterSelectionSummary(character) {
         ? Number(input).toLocaleString()
         : String(input);
   const baseExp = value(character.baseExp);
-  const jobExp = value(character.jobExp);
   $('#selectCharacterExp').textContent = baseExp;
-  $('#selectCharacterJobExp').textContent = jobExp;
-  $('#selectCharacterJobExpDisplay').textContent = jobExp;
   $('#selectCharacterHp').textContent = `${value(character.hp)} / ${value(character.maxHp)}`;
   $('#selectCharacterSp').textContent = `${value(character.sp)} / ${value(character.maxSp)}`;
   const stats = [

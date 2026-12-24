@@ -233,7 +233,7 @@ await test('transaction POST uses the command endpoint',async()=>{
 });
 await test('level gaps come from Native thresholds only',()=>{
   assert.deepEqual(levelGaps({baseLevel:8,jobLevel:10,requiredBaseLv:10,requiredJobLv:10}).map(g=>g.text),['Base Lv 還需要 2 級']);
-  assert.deepEqual(levelGaps({baseLevel:40,jobLevel:33,requiredBaseLv:40,requiredJobLv:40}).map(g=>g.text),['Job Lv 還需要 7 級']);
+  assert.deepEqual(levelGaps({baseLevel:40,jobLevel:33,requiredBaseLv:40,requiredJobLv:40}).map(g=>g.text),[]); // job level is not shown to players (12/24)
   assert.equal(parseJobChangeOptions({...entry.jobChange,options:[],requiredBaseLv:0}),null);
 });
 await test('Native point blocker is preserved and browser cannot submit zero',()=>{
@@ -392,11 +392,12 @@ function surface(s=snapshot,h=pushed()) {
 await test('T3 empty and unavailable catalogs open with Native blockers and no submit',async()=>{
   for(const [catalog,text] of [
     [{...entry.jobChange,options:[],baseLevel:8,jobLevel:10,requiredBaseLv:10,requiredJobLv:10,missing:[],reason:'LEVEL_REQUIRED'},'Base Lv 還需要 2 級'],
+    [{...entry.jobChange,options:[],baseLevel:62,jobLevel:33,requiredBaseLv:40,requiredJobLv:40,missing:['Job Lv 還需要 7 級'],reason:'LEVEL_REQUIRED'},'還要再練一下'],
     [{...entry.jobChange,options:[],skillPoint:3,missing:['還有 3 點技能點數，請先配點再轉職'],reason:'JOB_CHANGE_SKILL_POINTS_UNSPENT'},'還有 3 點技能點數'],
     [{...entry.jobChange,options:[],reason:'NO_NEXT_JOB'},'目前職業尚無可轉職職業'],
     [{...entry.jobChange,available:false,options:[],reason:'JOB_CHANGE_RULES_UNCONFIRMED'},'轉職服務尚未開放']]){
     const fields={...live,lv:[catalog.baseLevel,catalog.jobLevel],skp:catalog.skillPoint};const h=await opening({catalog,fields});assert.equal(h.ok,true);
-    const ui=surface(h.events.at(-1).detail.snapshot,h);assert.ok(ui.scene.textContent.includes(text));assert.equal(ui.scene.querySelector('.job-change-confirm').disabled,true);assert.equal(ui.posts(),0);assert.equal(serviceGets(h.paths).length,0);ui.scene.dispose();
+    const ui=surface(h.events.at(-1).detail.snapshot,h);assert.ok(ui.scene.textContent.includes(text));assert.doesNotMatch(ui.scene.textContent,/Job Lv|職業等級/);assert.equal(ui.scene.querySelector('.job-change-confirm').disabled,true);assert.equal(ui.posts(),0);assert.equal(serviceGets(h.paths).length,0);ui.scene.dispose();
   }
 });
 await test('T6 every Native refusal is readable and never confirms or reads service state',async()=>{
@@ -420,7 +421,7 @@ await test('confirmation cancel and Escape never POST; success updates lv withou
   const ui=surface();ui.scene.querySelector('.job-change-choice').click();ui.scene.querySelector('.job-change-confirm').click();
   ui.scene.querySelector('.job-change-confirm-dialog').listeners.keydown({key:'Escape',preventDefault(){}});assert.equal(ui.posts(),0);assert.equal(ui.scene.querySelector('.job-change-confirm-dialog'),null);
   ui.scene.render('CONFIRMED',{receipt,live:readback,freshTransition:true});assert.equal(ui.shocks(),1);assert.ok(ui.scene.querySelector('.job-change-stats').textContent.includes('刺客'));
-  ui.h.delta({job:12,lv:[41,2],skp:1});assert.ok(ui.scene.querySelector('.job-change-stats').textContent.includes('Base Lv41Job Lv2'));
+  ui.h.delta({job:12,lv:[41,2],skp:1});assert.ok(ui.scene.querySelector('.job-change-stats').textContent.includes('Base Lv41'));
   ui.scene.render('CONFIRMED',{receipt,live:readback,freshTransition:true});assert.equal(ui.shocks(),1);ui.scene.dispose();assert.equal(ui.h.bus.pending().length,0);
   const restored=surface();restored.scene.render('CONFIRMED',{receipt,live:readback,freshTransition:false});assert.equal(restored.shocks(),0);restored.scene.dispose();
 });

@@ -161,7 +161,7 @@ export async function characterSheetChecks({transform, shots} = {}) {
     const knight = JSON.parse(fs.readFileSync(skillTrees)).jobs, rows = [0, 1, 7].flatMap(id => knight[id]?.skills ?? []), all = [...new Map([...rows, ...knight[7].skills].map(row => [row.id, row])).values()];
     const skillsPage = (level, points) => phone.evaluate(({c, d}) => { lastState = {character: c, derived: d}; setCharacter(c, d); }, {c: {...CHAR, classId: 7, skillPoint: points},
       d: {...DERIVED, jobId: 7, skillPoint: points, skills: all.map(row => ({id: row.id, level: level(row), up: points > 0 && level(row) < row.maxLevel}))}});
-    const tap = handle => phone.click(`#skillList [data-skill-handle="${handle}"] .skill-tree-icon-button`), card = () => shown('#skillList .cs-detail'), cardText = () => q('#skillList .cs-detail', 'e => e.innerText');
+    const tap = async handle => { assert.equal(await shown('#topBarCharacter'), true, `the sheet is still open when ${handle} is tapped`); await phone.click(`#skillList [data-skill-handle="${handle}"] .skill-tree-icon-button`); }, card = () => shown('#skillList .cs-detail'), cardText = () => q('#skillList .cs-detail', 'e => e.innerText');
     const partly = row => ({SM_BASH: 6, SM_PROVOKE: 3, SM_ENDURE: 0, SM_MAGNUM: 0})[row.handle] ?? row.maxLevel;
     await skillsPage(partly, 2);
     await phone.click('#topBarCharacter [data-subtab="skills"]');
@@ -192,10 +192,15 @@ export async function characterSheetChecks({transform, shots} = {}) {
     }
     await phone.click('#skillList .cs-more');
     assert.deepEqual([await q('.cs-read > p', 'e => e.scrollHeight <= e.clientHeight + 1'), await shown('.cs-more')], [true, null], '看全文 shows all of it');
-    await skillsPage(row => row.maxLevel, 4);
-    assert.deepEqual([await shown('#skillPoints'), await shown('#resetSkills'), await shown('#skillResetState'), await shown('#skillDetailAdd'), await phone.evaluate(() => [...document.querySelectorAll('#skillList .skill-tree-rank, #skillList .skill-tree-add:not(:disabled)')].length)],
-      [false, false, false, null, 0], 'every skill at its top: nothing about points, reset or levels');
+    // An open text on a short phone hides points and reset by itself, so they are looked at with the text closed: there while a skill can go up, gone at the top.
     await phone.setViewportSize({width: 393, height: 852});
+    if (await card()) await phone.click('#skillList .skill-tree-section > h3');
+    const points = async () => [await card(), await shown('#skillPoints'), await shown('#resetSkills'), await shown('#skillResetState')];
+    assert.deepEqual(await points(), [false, true, true, true], 'no text open: points and reset are in sight while a skill can go up');
+    await skillsPage(row => row.maxLevel, 4);
+    assert.deepEqual(await points(), [false, false, false, false], 'every skill at its top: nothing about points or reset');
+    await tap('SM_BASH');
+    assert.deepEqual([await shown('#skillDetailAdd'), await phone.evaluate(() => [...document.querySelectorAll('#skillList .skill-tree-rank, #skillList .skill-tree-add:not(:disabled)')].length)], [null, 0], 'nor about levels, in the text and on the tiles');
     await phone.keyboard.press('Escape');
     assert.deepEqual(phone.errors, [], 'no page errors on the phone');
     await phone.close();
