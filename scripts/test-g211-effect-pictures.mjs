@@ -77,7 +77,7 @@ async function keepRules(uploads = UPLOADS, filled = FILLED) {
 }
 
 function bundleRules(code = BUNDLER) {
-  assert.match(code, /effectPictures\(G8lFileManager, G8lTarga\);\\ntransferOwned\(self, cutPosted\);/, '背景檔裝上了'); assert.match(code, /plugins: \[[^\]]*\bidleClean\b[^\]]*\beffectPicture\]/, '主執行緒那一半有打包進去');
+  assert.match(code, /effectPictures\(G8lFileManager, G8lTarga\);\\ntransferOwned\(self, cutPosted\);/, '背景檔裝上了'); assert.match(code, /plugins: \[[^\]]*\bidleClean\b[^\]]*\beffectPicture\b[^\]]*\]/, '主執行緒那一半有打包進去');
   const page = read('odin-rbl-stage.mjs'); assert.match(page, /removeWithoutQuery\(MemoryManager\.remove, MemoryManager, releaseTexture\)/, '舞台清 .str 時照數放掉');
 }
 
@@ -164,6 +164,6 @@ test('真的瀏覽器：.str 載進來兩張圖兩張貼圖、第一次綁到才
 test('改壞的都要紅', async () => {
   const survived = [], tryAll = async (list, code, rules) => { for (const [name, from, to] of list) try { await rules(swap(code, from, to)); survived.push(name); } catch (error) { if (!(error instanceof assert.AssertionError || error instanceof RangeError || error instanceof TypeError || /Targa/.test(error.message)) || /改壞的錨點/.test(error.message)) survived.push(`${name}（${error.message}）`); } };
   await tryAll(LOAD_MUTANTS, LOADS, pictureRules); await tryAll(WIRE_MUTANTS, LOADS, wireRules); await tryAll(KEEP_MUTANTS, UPLOADS, keepRules); await tryAll([['清理沒接上', ' && !g8lKept.has(keys[i])', '']], FILLED, code => keepRules(UPLOADS, code));
-  await tryAll([['背景檔沒裝', '\\neffectPictures(G8lFileManager, G8lTarga);', ''], ['主執行緒那一半沒打包', 'idleClean, workerPair, effectPicture],', 'idleClean, workerPair],']], BUNDLER, bundleRules);
+  await tryAll([['背景檔沒裝', '\\neffectPictures(G8lFileManager, G8lTarga);', ''], ['主執行緒那一半沒打包', 'idleClean, workerPair, effectPicture, ', 'idleClean, workerPair, ']], BUNDLER, bundleRules);
   console.log(`effect-pictures 改壞 ${LOAD_MUTANTS.length + WIRE_MUTANTS.length + KEEP_MUTANTS.length + 3}，漏掉 ${survived.length}`); assert.deepEqual(survived, []);
 });
