@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { GAME_DAY, GAME_EPOCH } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { GAME_DAY, GAME_EPOCH, environment } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import * as GLSL from '../ops/ro-stack/dashboard/odin-glass-glsl.mjs';
 import * as WATER_GL from '../ops/ro-stack/dashboard/odin-glass-water-gl.mjs';
 
@@ -56,8 +56,8 @@ void test('省力玻璃（原文）：小圖和舊合成同一份算式、不讀
 // ---- 假 GL：這一格畫了哪幾筆 ----
 const NAMES = new Map([[GLSL.COMP_FS, 'comp'], [GLSL.DIRT_FS, 'dirt'], [GLSL.LAYER_FS, 'layer'], [GLSL.LITE_FS.wet, 'wet'], [GLSL.LITE_FS.dry, 'dry'], [GLSL.LITE_FS.all, 'all'], [GLSL.MOTE_FS, 'mote'], [WATER_GL.SMALL_FS, 'small'], [WATER_GL.BEAD_FS, 'bead'], [WATER_GL.DROP_FS, 'drop'], [WATER_GL.SHADE_FS, 'shade'], [WATER_GL.GLOW_FS, 'glow'], [WATER_GL.HAZE_FS, 'haze'], [GLSL.OVER_FS, 'over'], [GLSL.OVER_OUT_FS, 'overOut'], [GLSL.OVER_MIX_FS, 'overMix'], [GLSL.OVER_MOTE_FS, 'overMote']]);
 { const [df, gf, hf] = WATER_GL.forScenery(WATER_GL.DROP_FS, WATER_GL.GLOW_FS, WATER_GL.HAZE_FS, WATER_GL.BEAD_VS, WATER_GL.DROP_VS, WATER_GL.SHADE_VS); NAMES.set(df, 'drop'); NAMES.set(gf, 'glow'); NAMES.set(hf, 'haze'); } // 讀小圖的那一組
-function rig(mod, { at, weather, wet = 0, map = 'prontera', lean, fine, plan, air, blind = false, hits = false } = {}) { // blind：沒有鏡頭；hits：每格有傷害數字要畫
-  let yaw = 120, east = 0, t = 1000, id = 0, list = [], cur = null, calls = [], textures = 0, target = 'screen', tossed = [], reds = 0, bound = null, ups = [], port = null; const on = new Set(['BLEND']); const uni = {}, redBy = new Map(); // redBy：單色上傳按大小分（路徑圖、擦痕圖大小不同） // uni：每支程式每個參數最後送到的值（「程式名.參數名」）
+function rig(mod, { at, weather, wet = 0, map = 'prontera', lean, fine, plan, air, blind = false, hits = false, yaw = 120 } = {}) { // blind：沒有鏡頭；hits：每格有傷害數字要畫
+  let east = 0, t = 1000, id = 0, list = [], cur = null, calls = [], textures = 0, target = 'screen', tossed = [], reds = 0, bound = null, ups = [], port = null; const on = new Set(['BLEND']); const uni = {}, redBy = new Map(); // redBy：單色上傳按大小分（路徑圖、擦痕圖大小不同） // uni：每支程式每個參數最後送到的值（「程式名.參數名」）
   const base = { drawingBufferWidth: 390, drawingBufferHeight: 844, canvas: { width: 390, height: 844, getBoundingClientRect: () => ({ left: 0, top: 0, right: 390, bottom: 844, width: 390, height: 844 }) },
     useProgram(p) { cur = p; }, uniform1f(at2, v) { uni[`${cur?.name}.${at2}`] = v; }, bindFramebuffer(_t, f) { target = f ? `fb${f.id}` : 'screen'; }, isEnabled: k => on.has(k), enable(k) { on.add(k); }, disable(k) { on.delete(k); }, viewport(...v) { port = v; }, bindTexture(_t, x) { bound = x; }, getExtension: () => null, getParameter: () => null, invalidateFramebuffer(_t, list2) { tossed.push([target, list2.length]); },
     drawArrays(_m, first, n) { calls.push([cur?.name ?? '?', first, n, target]); }, texSubImage2D(...a) { ups.push([a[6], bound?.id ?? 0, calls.length]); if (a[6] === 'RED') { reds++; redBy.set(`${a[4]}x${a[5]}`, (redBy.get(`${a[4]}x${a[5]}`) ?? 0) + 1); } }, drawArraysInstanced(_m, first, n, k) { calls.push([cur?.name ?? '?', first, n * k, target]); }, createTexture: () => ({ id: ++textures }) };
@@ -74,8 +74,10 @@ function rig(mod, { at, weather, wet = 0, map = 'prontera', lean, fine, plan, ai
 const names = calls => calls.map(c => c[0]);
 function nodeChecks(mod) {
   const bad = [], ok = (v, m) => { if (!v) bad.push(m); };
+  const SUNNY = environment('prontera', T('17:30')).sun.az; // 面向太陽：晴天的光圖只有這時候才畫（使用者 12/24：太陽不在附近時玻璃乾淨）
+  { const c = names(rig(mod, { at: '17:30', weather: 'clear', yaw: SUNNY + 180 }).frame()); ok(JSON.stringify(c) === JSON.stringify(['layer', 'dry']), `clear, the sun behind: no light map, no dust (${JSON.stringify(c)})`); }
   { // 乾玻璃：光圖 → 小圖 → 精簡合成 → 浮塵（同一張畫布、從第 6 個頂點起）
-    const R = rig(mod, { at: '12:00', weather: 'clear' }), c = R.frame(), D = R.g.diagnostics(), n0 = R.textures(); R.frame(); R.frame();
+    const R = rig(mod, { at: '17:30', weather: 'clear', yaw: SUNNY }), c = R.frame(), D = R.g.diagnostics(), n0 = R.textures(); R.frame(); R.frame();
     ok(D.lean === 'dry' && D.motes > 0, `dry: ${JSON.stringify([D.lean, D.motes])}`);
     ok(JSON.stringify(names(c)) === JSON.stringify(['dirt', 'layer', 'dry', 'mote']) && c[3][1] === 6 && c[3][2] === 3 * D.motes && c[2][1] === 0 && c[2][2] === 6 && c[2][3] === 'screen' && c[3][3] === 'screen' && c[1][3] !== 'screen' && c[1][3] !== c[0][3], `dry: the draws are ${JSON.stringify(c)}`);
     ok(R.textures() === n0, `dry: the three small maps are made once, not every frame (${n0} → ${R.textures()})`);
@@ -92,7 +94,7 @@ function nodeChecks(mod) {
   }
   for (const weather of ['clear', 'cloudy']) { const R = rig(mod, { at: '12:00', weather, wet: 0.5 }); R.frame(); ok(R.g.diagnostics().lean === 'all', `half dry, ${weather}: ${R.g.diagnostics().lean}`); } // 乾濕交接：霧和反光都有（陰天沒有光暈圖，也要走「都有」那支）
   { // 退回舊玻璃：和以前同一組繪製（光圖、合成連浮塵一筆），不建小圖
-    let on = false; const R = rig(mod, { at: '12:00', weather: 'clear', lean: () => on }), c = R.frame(), D = R.g.diagnostics();
+    let on = false; const R = rig(mod, { at: '17:30', weather: 'clear', yaw: SUNNY, lean: () => on }), c = R.frame(), D = R.g.diagnostics();
     ok(D.lean === null && JSON.stringify(c.map(x => x.slice(0, 3))) === JSON.stringify([['dirt', 0, 6], ['comp', 0, 6 + 3 * D.motes]]), `old: ${JSON.stringify(c)}`);
     on = true; const c2 = R.frame(); ok(names(c2).includes('layer') && R.g.diagnostics().lean === 'dry', `back to lean on the next frame: ${JSON.stringify(names(c2))}`);
     const was = R.g.lean(), off = R.g.lean(false), c3 = R.frame(), back = R.g.lean(true), c4 = R.frame(); // 執行中切換
@@ -161,7 +163,7 @@ function nodeChecks(mod) {
       const R = rig(mod, { ...wet, lean: old, plan: () => 'one', air: () => 0 }); let n = 0; for (let i = 0; i < 20; i++) if (names(R.frame(16, 0.5)).includes('small')) n++; ok(n === 10, `one, thin air: the small map every other frame as on the old pane (${n} of 20)`);
     }
     { // 乾：光圖也晚一格；硬切當格
-      const R = rig(mod, { at: '12:00', weather: 'clear', lean: old, plan: () => 'one' }), a = shape(R.frame(16, 0.5)), b = shape(R.frame(16, 40));
+      const R = rig(mod, { at: '17:30', weather: 'clear', yaw: SUNNY - 20, lean: old, plan: () => 'one' }), a = shape(R.frame(16, 0.5)), b = shape(R.frame(16, 40));
       ok(JSON.stringify(a.n.slice(0, 2)) === JSON.stringify(['comp', 'dirt']) && a.before.length === 0 && JSON.stringify(b.n.slice(0, 2)) === JSON.stringify(['dirt', 'comp']), `one, dry: the light map after the screen pass, first on a hard cut (${JSON.stringify([a.n, b.n])})`);
     }
     { // 太陽在前面的濕玻璃：光暈圖也在最後
@@ -367,7 +369,7 @@ function browserChecks({ out, errors }) {
     ok(r.mean > 0 && r.mean < L[0] && r.over[0] < L[1] && r.over[2] < L[2] && r.over[3] < L[3], `${name}: mean ${r.mean.toFixed(4)}, ≥2 ${r.over[0].toFixed(3)}%, ≥8 ${r.over[2].toFixed(3)}%, ≥16 ${r.over[3].toFixed(3)}%, top ${r.top} (limits ${L})`);
     if (/雨|霧|交接/.test(name)) ok(r.water > 20, `${name}: there is water on the pane (${r.water})`);
   }
-  ok(out.乾中午 === undefined || out.乾中午.motes > 0, 'dry noon has dust motes in the halo');
+  ok(out.乾黃昏迎光 === undefined || out.乾黃昏迎光.motes > 0, 'dry dusk, facing the sun: dust motes in the halo'); ok(out.乾中午 === undefined || out.乾中午.motes === 0, 'dry noon, looking down: no halo, no dust');
   return bad;
 }
 void test('省力玻璃（真 WebGL）：同一刻新舊逐點比——乾、濕、夜雨、霧、雨後迎光、乾濕交接幾乎一樣；沙天、手擦中逐點相同', { timeout: 900000 }, async () => {
@@ -378,7 +380,7 @@ const GL = 'odin-glass-glsl.mjs';
 const BROWSER_MUTANTS = { // [檔, 原文, 換成, 用哪幾種天氣量]
   '小圖漏了散過來的光': [GL, 'O = texture(uHaze, vUv).rgb * (1.0 - t1);', 'O = vec3(0.0);', ['白天下雨']],
   '小圖的霧不管水滴滑過的路': [GL, "].join(NL).replaceAll('uTrailOn', 'uPathOn');", "].join(NL).replaceAll('uTrailOn', 'uPathOn').replace('dry = 1.0 - max(fogGone, path)', 'dry = 1.0');", ['白天下雨']],
-  '乾玻璃的反光加太多': [GL, "const LITE_ADD = 'c += A * (1.0 - 0.5 * clamp(c, 0.0, 1.0));'", "const LITE_ADD = 'c += A;'", ['乾中午']],
+  '乾玻璃的反光加太多': [GL, "const LITE_ADD = 'c += A * (1.0 - 0.5 * clamp(c, 0.0, 1.0));'", "const LITE_ADD = 'c += A;'", ['乾黃昏迎光']],
   '浮塵的底色和旁邊不一樣': [GL, "' if (uFogOn > 0.5) c = sqrt(c * c * L.rgb + texture(uO, vUv).rgb); vec3 A = texture(uA, vUv).rgb; ' + LITE_ADD,", "' vec3 A = texture(uA, vUv).rgb; ' + LITE_ADD,", ['雨後迎光', '夜雨有燈', '乾濕交接']],
   '最外圈不折射': [GL, " * 0.014; c = vec3(texture(uScene, vUv + bo * 1.2).r,", " * 0.0; c = vec3(texture(uScene, vUv + bo * 1.2).r,", ['乾中午']],
   '光暈沒有扣掉直射光': [GL, "O = 1.0 - G + O * V * G; M *= V * G; '", "O = 1.0 - G + O * V * G; '", ['雨後迎光']],
