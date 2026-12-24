@@ -111,7 +111,7 @@
   flex-direction: column;
   box-sizing: border-box;
   max-height: calc(100dvh - var(--top-bar-group-h) - var(--top-edge) - var(--card-gap) - var(--bottom-reserve) - var(--chat-dock-lane, 0px)); /* and clear of the chat key */
-  margin: 0 2px;
+  margin: 0;
   padding: 6px 6px 10px;
   overflow: hidden;
 }
