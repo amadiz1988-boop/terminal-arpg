@@ -54,7 +54,7 @@ test('hunt toolbar carries the three existing actions; LOG header shows map and 
 });
 
 test('each monitoring statistic element appears exactly once', () => {
-  for (const id of ['status', 'grindTargetSummary', 'duration', 'kills', 'baseExpGained', 'jobExpGained',
+  for (const id of ['status', 'grindTargetSummary', 'duration', 'kills', 'baseExpGained',
     'itemKinds', 'lootTotal', 'deaths', 'supplyStage', 'lootSummary', 'configEditor'])
     assert.equal(html.split(`id="${id}"`).length - 1, 1, id);
 });

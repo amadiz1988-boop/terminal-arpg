@@ -228,7 +228,7 @@ page('Q4 LOG text: picking up, dropping, Zeny, potions make no sound; fly wing, 
     await s.evaluate(rows => renderEventDelta(rows, false), lines);
     return before;
   };
-  const kept = [['Fly Wing relocated', 'flyWing'], ['Base Level up to 11', 'levelUp'], ['Job Level up to 5', 'jobLevelUp'], ['You healed 30 HP', 'heal']];
+  const kept = [['Fly Wing relocated', 'flyWing'], ['Base Level up to 11', 'levelUp'], ['You healed 30 HP', 'heal']];
   for (const [line, key] of kept) {
     const before = await log([line]);
     await s.until(`${key} started`, () => s.evaluate(([n, k]) => globalThis.__q4.sounds.slice(n).some(r => r.key === k && r.started), [before, key]));

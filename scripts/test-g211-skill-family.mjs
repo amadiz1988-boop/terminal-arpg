@@ -359,9 +359,10 @@ test('real rendered skill buttons join numeric ids and require ready strict Nati
       if (!ready) client.handle('delta', {cid, epoch: 'ui', seq: 2, f: {sk: {reset: true, rows: [], removed: [], more: true}}});
       lastSkillTreeSignature = ''; renderSkillTree(lastState.character, lastState.derived);
       const tile = document.querySelector('#skillList .skill-tree-node');
-      return {disabled: tile.querySelector('[data-skill-id]').disabled, level: tile.querySelector('.skill-tree-level').textContent};
+      return {disabled: tile.querySelector('[data-skill-id]').disabled, level: tile.querySelector('.skill-tree-level')?.textContent ?? null};
     }, {rows, ready, points, cid});
-    assert.deepEqual(await render(), {disabled: false, level: '9'}, 'Native up is authoritative even at the catalog maximum');
+    assert.deepEqual(await render({rows: [[1, 4, true]]}), {disabled: false, level: '4'}, 'the level on the tile is the Native one');
+    assert.deepEqual(await render(), {disabled: false, level: null}, 'Native up is authoritative even at the catalog maximum; a skill at its top shows no level (12/24)');
     for (const fixture of [{rows: []}, {rows: [[1, 0, false]]}, {rows: [[1, 0, 1]]}, {ready: false}, {points: 0}, {cid: 0}])
       assert.equal((await render(fixture)).disabled, true, JSON.stringify(fixture));
     const {readFileSync} = await import('node:fs');

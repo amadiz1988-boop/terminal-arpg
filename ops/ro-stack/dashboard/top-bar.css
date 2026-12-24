@@ -8,9 +8,7 @@
   --top-bar-group-h: 58px;
   --top-bar-hp: #ff9d94; /* r3: light hues for the dark capsules (same family as the level capsule's light green / gold); contrast measured in REPORT */
   --top-bar-sp: #9fcaff;
-  --top-bar-jlv: #ffdf86;
   --top-bar-exp-lv: #9af0ae; /* r3d: the level capsule is dark glass with light labels */
-  --top-bar-exp-job: #ffdf86;
   position: fixed;
   top: 0;
   left: 0;
@@ -118,15 +116,14 @@
 }
 #game #topBar .top-bar-hp { color: var(--top-bar-hp); }
 #game #topBar .top-bar-sp { color: var(--top-bar-sp); }
-#game #topBar .top-bar-jlv { color: var(--top-bar-jlv); }
 #game #topBar .top-bar-chip b { font: inherit; } /* #game b would otherwise set its own size */
 #game #topBar .top-bar-zeny { cursor: pointer; }
-/* Under 360px the vitals and Zeny capsules no longer share a line beside the three buttons: the capsules take three lines, so the group is one line taller. */
+/* Under 360px HP/SP does not fit beside Zeny: Zeny and the level share line one, HP/SP takes line two. Only a token capsule needs a third line. */
 @media (max-width: 359px) {
-  #game, #game > #topBar.top-bar { --top-bar-group-h: 84px; }
-  /* Zeny stays first; the token capsule takes the free space beside it so the capsules stay on three lines. */
+  #game:has(#topBarTokens:not([hidden])), #game:has(#topBarTokens:not([hidden])) > #topBar.top-bar { --top-bar-group-h: 84px; }
+  #game #topBar .top-bar-exp .top-bar-pct { display: none; } /* 999.9M and Lv 175 99.9% would not share the line; the bar still shows it, the number is on the 角色 page */
   #topBar .top-bar-vitals { order: 1; }
-  #topBar .top-bar-exp { order: 2; }
+  #topBar .top-bar-tokens { order: 2; }
 }
 #game #topBar .top-bar-tokens[hidden] { display: none; } /* #game: the chip's own display: flex would win, and an empty capsule showed "—" */
 #game #topBar .top-bar-tokens { padding-left: 4px !important; } /* the 14px picture takes the room the old 10px dot plus 4px of padding used, so the capsule is no wider than before */
@@ -304,22 +301,17 @@
 }
 
 /* r3d (user 10/30, mock4): the level capsule is dark glass (the shared .glass-pane with a darker --glass-pane-fill, never a glass of its own) with white
- * numbers and a light green Lv / light gold Job label. Folded: "Lv 99  Job 50" and a thin bar under each (how full the EXP is); unfolded (tap, aria-expanded):
- * the percentages join the labels and the bars grow with them. */
+ * numbers and a light green Lv label: "Lv 99 12.3%" over a thin bar (how full the EXP is). Job level left the bar on 12/24, so there is nothing to fold any more. */
 #game #topBar .top-bar-exp {
   align-items: flex-start;
-  gap: 10px;
   padding: 3px 9px 0 !important;
   border-color: rgb(255 255 255 / 35%);
   color: #fff !important;
   font-size: 11px;
-  cursor: pointer;
 }
 #game #topBar .top-bar-exp > span { display: grid; gap: 2px; align-content: start; min-width: 0; }
 #game #topBar .top-bar-exp .top-bar-seg { display: flex; gap: 4px; line-height: 14px; }
 #game #topBar .top-bar-exp .top-bar-lv { color: var(--top-bar-exp-lv); }
-#game #topBar .top-bar-exp .top-bar-jlv { color: var(--top-bar-exp-job); }
 #game #topBar .top-bar-exp .top-bar-pct { color: #fff; }
-#game #topBar .top-bar-exp[aria-expanded='false'] .top-bar-pct { display: none; }
 #game #topBar .top-bar-exp .top-bar-bar { display: block; height: 3px; overflow: hidden; border-radius: 2px; background: rgb(255 255 255 / 28%); }
 #game #topBar .top-bar-exp .top-bar-bar > u { display: block; width: 0; height: 100%; border-radius: inherit; background: currentColor; text-decoration: none; }

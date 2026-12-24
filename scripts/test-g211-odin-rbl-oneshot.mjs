@@ -77,7 +77,8 @@ try {
 
 // [name, anchor in odin-rbl-feed.mjs, replacement, the step that must go red]
 const MUTANTS = [
-  ['misc route dropped', 'misc: event => [', 'misc: event => null && [', 'base level up'],
+  ['misc route dropped', 'misc: event => event.ty === 1 ? null : [', 'misc: event => null && [', 'base level up'],
+  ['the job level up effect comes back', 'misc: event => event.ty === 1 ? null : [', 'misc: event => [', 'job level up'],
   ['mvp route dropped', 'mvp: event => [', 'mvp: event => null && [', 'mvp'],
   ['spawn sent as an old entry', "event.src === 'spawn' ? NEW_ENTRY", "false ? NEW_ENTRY", 'enter, spawn'],
   ['ground unit dropped', 'unit: event => [', 'unit: event => null && [', 'ground unit'],
@@ -131,7 +132,7 @@ function check(out) {
     assert.deepEqual(spams(by[label], effect), [10], `${label}: EffectManager.spam got effect ${effect} on the hero`);
   };
   level('base level up', EF.ANGEL, ['NOTIFY_EFFECT', 'onSpecialEffect']);
-  level('job level up', EF.JOBLVUP, ['NOTIFY_EFFECT', 'onSpecialEffect']);
+  assert.deepEqual(spams(by['job level up'], EF.JOBLVUP), [], 'job level up shows nothing (12/24: players do not see job levels)');
   level('refine ok', EF.REFINEOK, ['NOTIFY_EFFECT', 'onSpecialEffect']);
   level('refine fail', EF.REFINEFAIL, ['NOTIFY_EFFECT', 'onSpecialEffect']);
   level('pharmacy ok', EF.PHARMACY_OK, ['NOTIFY_EFFECT', 'onSpecialEffect']);

@@ -4661,7 +4661,7 @@ html {
 .hunt-stats-window .session-grid {
   border-top: 0;
 }
-/* 本次掛機統計: target lives in the titlebar; eight stats in two rows of four. */
+/* 本次掛機統計: target lives in the titlebar; seven stats in two rows of four (the last takes two). */
 #game .hunt-stats-window .titlebar > .hunt-target {
   min-width: 0;
   overflow: hidden;
@@ -4677,6 +4677,7 @@ html {
   padding: 4px 8px;
   min-width: 0;
 }
+#game .hunt-stats-window .session-grid div:last-child { grid-column: span 2; } /* 七格：補給狀態字最長，佔兩格補滿 */
 #game .hunt-stats-window .session-grid span {
   font-size: 11px;
   color: #5f6870;

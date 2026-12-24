@@ -935,7 +935,7 @@
   "jobChange": {
    "JOB_CHANGE_SKILL_POINTS_UNSPENT": "請先使用剩餘技能點數，再進行轉職",
    "JOB_CHANGE_BASE_LEVEL_REQUIRED": "Base Lv 未達轉職等級",
-   "JOB_CHANGE_JOB_LEVEL_REQUIRED": "Job Lv 未達轉職等級",
+   "JOB_CHANGE_JOB_LEVEL_REQUIRED": "還不能轉職，請繼續掛機後再試",
    "JOB_CHANGE_CURRENT_JOB_CHANGED": "角色職業已變更，請重新開啟轉職服務",
    "JOB_CHANGE_BRANCH_INVALID": "目前職業不能轉為此職業",
    "JOB_CHANGE_SELECTION_STALE": "資料已更新，請重新開啟轉職服務",
