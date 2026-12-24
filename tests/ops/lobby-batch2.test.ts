@@ -20,6 +20,8 @@ type Side = {face: Rect; box: Rect; sourceSha256: string};
 type Layout = {lobbyGroupsBatch2: Array<{id: string; label: string; replaces?: string; members: string[]}>; lobbyGroups: Array<{id: string; label: string; members: string[]}>; npcManifestBatch2Sha256: string; npcs: Record<string, {shockCutout: string; idle: Side; shock: Side; reactions: unknown[]}>};
 type ManifestNpc = {id: string; name: string; video: string; poster: string; timeline: Record<string, number>; idleFocus: number[]; shockFocus: number[]; reactions: unknown[]} & Record<string, unknown>;
 const layoutFile = JSON.parse(readFileSync(new URL('lobby-showcase-layout.json', DASHBOARD), 'utf8')) as Layout;
+// The film a page plays: the manifest's own name, or its slimmed copy <name>.<16 hex>.mp4 when layout.films lists it.
+const played = (path: string) => { const hash = (layoutFile as {films?: Record<string, string>}).films?.[path]; return hash ? path.replace(/\.mp4$/, `.${hash}.mp4`) : path; };
 const manifestBytes = readFileSync(join(tree, 'npcs/lobby-batch2-manifest.json'));
 const manifestFile = JSON.parse(String(manifestBytes)) as {npcs: ManifestNpc[]};
 const record = JSON.parse(readFileSync(new URL('../../docs/project-control/world-tree-auction-v1-private-assets.json', import.meta.url), 'utf8')) as {files: Array<{path: string; sha256: string; bytes: number}>};
@@ -114,7 +116,7 @@ describe('the list', () => {
 describe.each(ROWS)('$name ($id, $group)', ({id, name, showId, group}) => {
   it('loads with its name, thumbnail, timing, framing taken from the measured face and the breakout cutout (the new one of this batch, not the legacy sin cutout)', async () => {
     const options = await mountOptions(await registry(), showId) as {film: {id: string; src: string; poster: string}; timing: Record<string, number>; cutout?: {src: string}; focus: {idle: number[]; shock: number[]}; subject: {idle: {point: number[]}; shock: {point: number[]}}; focusMode: string; ambient: string};
-    expect(options.film).toEqual({id: showId, src: ROOT + `npcs/${id}/v2/anim.mp4`, poster: ROOT + `npcs/${id}/v2/poster.jpg`});
+    expect(options.film).toEqual({id: showId, src: ROOT + played(`npcs/${id}/v2/anim.mp4`), poster: ROOT + `npcs/${id}/v2/poster.jpg`});
     expect(options.timing).toEqual({shockAt: 5, hitAt: 5.18, shockEnd: 7.35});
     expect(options.focusMode).toBe('subject'); expect(options.ambient).toBe('full-loop');
     const entry = layoutFile.npcs[showId], centre = (face: Rect) => [(face[0] + face[2]) / 2, (face[1] + face[3]) / 2];
@@ -155,7 +157,7 @@ describe.each(ROWS)('$name ($id, $group)', ({id, name, showId, group}) => {
 
   it('has the approved chest-tap clip, exact region and startAt in the manifest, layout and mounted film', async () => {
     const expected = {clip: `npcs/${id}/v2/wobble-bust-shy.mp4`, region: ({pride: [0.621, 0.316, 0.77, 0.446], wrath: [0.486, 0.343, 0.653, 0.503], envy: [0.447, 0.425, 0.52, 0.617], greed: [0.634, 0.41, 0.794, 0.588], lust: [0.624, 0.404, 0.789, 0.565], gluttony: [0.581, 0.371, 0.768, 0.545], sloth: [0.657, 0.458, 0.808, 0.608]} as Record<string, number[]>)[id], startAt: 0}, options = await mountOptions(await registry(), showId) as {reactions: unknown[]};
-    expect(options.reactions).toEqual([{...expected, clip: {src: ROOT + expected.clip}}]);
+    expect(options.reactions).toEqual([{...expected, clip: {src: ROOT + played(expected.clip)}}]);
     expect(manifestFile.npcs.find(npc => npc.id === showId)!.reactions).toEqual([expected]);
     expect(layoutFile.npcs[showId].reactions).toEqual([expected]);
     expect(record.files.some(file => file.path === expected.clip)).toBe(true);
@@ -288,7 +290,7 @@ describe('the tree and the layout agree', () => {
       const bytes = readFileSync(join(tree, row!.path));
       expect([bytes.length, sha(bytes)]).toEqual([row!.bytes, row!.sha256]);
     }
-    expect(record.files.filter(row => ROWS.some(({id}) => row.path.startsWith(`npcs/${id}/`)))).toHaveLength(57);
+    expect(record.files.filter(row => !/\.[0-9a-f]{16}\.mp4$/.test(row.path) && ROWS.some(({id}) => row.path.startsWith(`npcs/${id}/`)))).toHaveLength(57);
     expect(record.files.filter(row => /^frames\/.*-shock-cutout-v3\.png$/.test(row.path))).toHaveLength(7);   // the legacy sins' own cutouts stay: the auction and the fallback group still use them
   });
   it('the layout pins the private manifest it was written against, and the inventory has the same file; its ids are the decided 7, and no 女武神 id is in the inventory, manifest or layout', () => {

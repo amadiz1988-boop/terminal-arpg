@@ -1,4 +1,4 @@
-// Oracle: delivery manifest-draft.json of 草莓仙 and 葡萄仙 (2026-11-06), captured in tests/fixtures/lobby-xian-fruits-assets.json; the films are 1080x1870 and only the chest reacts.
+// Oracle: delivery manifest-draft.json of 草莓仙 and 葡萄仙 (2026-11-06), captured in tests/fixtures/lobby-xian-fruits-assets.json; the delivered films are 1080x1870 (the lobby plays their 720x1246 copies, layout.films) and only the chest reacts.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -81,7 +81,7 @@ it('仙人 lists 草莓仙, 葡萄仙, 藍莓仙 in that order, each with its ge
 it.each(IDS)('%s plays at source size on 390x844 with objectPosition at the manifest idlePan and the whole idle face on screen', async id => {
   await withFolderLobby(async (page: Page) => {
     const at = await selectAndHold(page, id), face = await at(centre(accepted[id].faces.idle));
-    assert.deepEqual([face.videoWidth, face.videoHeight], [1080, 1870]);
+    assert.deepEqual([face.videoWidth, face.videoHeight], [720, 1246]);
     await assertIdleFaceOnScreen(at, accepted[id].faces.idle, idlePanOf(id));
   }, options);
 }, 120000);

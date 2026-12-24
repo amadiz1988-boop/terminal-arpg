@@ -1,4 +1,4 @@
-// Oracle: delivery manifest-draft.json (2026-11-06); the film is 1080x1870, regions are fractions of that frame. Real page, real registry, real private bytes; only the guifei manifest response is held or failed.
+// Oracle: delivery manifest-draft.json (2026-11-06); the delivered film is 1080x1870 (the lobby plays its 720x1246 copy, layout.films), regions are fractions of that frame. Real page, real registry, real private bytes; only the guifei manifest response is held or failed.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -95,10 +95,10 @@ it('東方 lists 楊貴妃 first, with the Chinese name and generated thumbnail'
   await withFolderLobby(guifeiFirst, options);
 }, 120000);
 
-it('the 1080x1870 film plays at source size on 390x844 with objectPosition at the manifest idlePan and the whole idle face on screen', async () => {
+it('the 720x1246 film plays at source size on 390x844 with objectPosition at the manifest idlePan and the whole idle face on screen', async () => {
   await withFolderLobby(async (page: Page) => {
     const at = await selectAndHold(page), face = await at(centre(accepted.faces.idle));
-    assert.deepEqual([face.videoWidth, face.videoHeight], [1080, 1870]);
+    assert.deepEqual([face.videoWidth, face.videoHeight], [720, 1246]);
     await assertIdleFaceOnScreen(at, accepted.faces.idle, idlePanOf(ID));
   }, options);
 }, 120000);

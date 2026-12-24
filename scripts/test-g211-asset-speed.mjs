@@ -33,7 +33,7 @@ test('a hash-named client file is immutable for a year; other client files, pets
   const hex16 = '6ce939612d44d09a', hex64 = 'a'.repeat(64);
   // [path, policy] — the rule: /ro/client/ + name.<16 hex>.ext, or rbl obj/<64 hex>.bin(.br)
   for (const [path, policy] of [
-    [`/ro/client/items/card-art/27014.${hex16}.png`, IMMUTABLE],
+    [`/ro/client/items/card-art/27014.${hex16}.webp`, IMMUTABLE],
     [`/ro/client/town-service/bs_refine_1.${hex16}.wav`, IMMUTABLE],
     [`/ro/client/x.${hex16}.png`, IMMUTABLE],
     [`/ro/client/rbl/obj/${hex64}.bin`, IMMUTABLE],
