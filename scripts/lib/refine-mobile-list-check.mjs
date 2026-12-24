@@ -17,11 +17,11 @@ const read = r => fs.readFileSync(path.join(repo, r), 'utf8');
 // off; every item must be reachable and the list uses all the room there is. Since the shared service frame (使用者 12/24「統一 UI」)
 // the 精煉 key sits under the list, so the list ends at the key and the board ends above the menu (before: at the menu itself).
 export const TOLERANCE_PX = 2;
-export const KEY_GAP_PX = 12; // list to key: one gap of the frame, no lost room
+export const KEY_GAP_PX = 12; // strip to key: one gap of the frame, no lost room
 export const MENU_GAP_PX = 72; // board to menu: the strip where the chat bubble floats, the same for the seven services
-export const ITEM_COUNT = 14; // more rows than any phone can show at once, so the list must scroll
+export const ITEM_COUNT = 14; // more than any phone can show at once, so the strip must scroll (sideways since 12/24)
 export const FEW_ROWS_VIEWPORT = 'iphone-393x852';
-export const MIN_ROWS_PX = 92; // two 46px rows stay in view even on a short screen
+export const MIN_STRIP_PX = 58; // one whole piece of gear, even on a short screen
 export const VIEWPORTS = [
   {name: 'iphone-375x812', width: 375, height: 812, insets: {top: 59, bottom: 34, left: 0, right: 0}},
   {name: 'iphone-393x852', width: 393, height: 852, insets: {top: 59, bottom: 34, left: 0, right: 0}},
@@ -35,18 +35,22 @@ const HUB_REFINE = {npcName: 'G8L_HubRefine', targetMap: 'g8l_hub'}; // the fixt
 const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
 
 function refineBody(state, count) {
-  const option = {costType: 0, materialItemId: 1010, materialAmount: 1, zeny: 50, eligible: true, reason: '',
-    blessingAllowed: true, blessingItemId: 6635, blessingAmount: 2, blessingEligible: true, blessingReason: '',
-    risks: [false, true].map(useBlessing => ({useBlessing, riskKnown: true, mayBreak: false, mayDowngrade: false, riskReason: ''}))};
+  // Many items = the rules of 12/24 (Zeny only from +10 up, 全身 +10 below); two items = a server that still asks for materials.
+  const old = count < ITEM_COUNT;
+  const option = {costType: 0, materialItemId: old ? 1010 : 0, materialAmount: old ? 1 : 0, zeny: 50, eligible: true, reason: '',
+    ...(old ? {} : {chance: 6500, breakingRate: 0, downgradeAmount: 1}),
+    blessingAllowed: old, blessingItemId: 6635, blessingAmount: old ? 2 : 0, blessingEligible: old, blessingReason: '',
+    risks: [false, true].map(useBlessing => ({useBlessing, riskKnown: true, mayBreak: false, mayDowngrade: !old, riskReason: ''}))};
   const items = Array.from({length: count}, (_, i) => ({inventoryIndex: 100 + i, itemId: 1201 + i, inventoryGeneration: String(state.gen),
-    currentRefine: i % 10, identity: {nameid: 1201 + i}, eligible: true, reason: '', options: [{...option}]}));
+    currentRefine: old ? i % 10 : 7 + i, identity: {nameid: 1201 + i}, ...(old || i >= 3 ? {eligible: true, reason: '', options: [{...option}]} : {eligible: false, reason: 'REFINE_TEN_ONLY', options: []})}));
   const owner = {charId: 9, accountId: 3, agentEnabled: true, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', revision: state.rev};
   return refineSnapshot({charId: 9, accountId: 3, maxAgeMs: 60000, services: [HUB_REFINE], state: owner,
     live: {accountId: 3, resident: true, revision: state.rev, zeny: state.zeny, map: 'g8l_hub', ageMs: 0},
     model: {character: {revision: state.rev, inventoryGeneration: state.gen},
-      inventory: items.map(i => ({inventoryIndex: i.inventoryIndex, itemId: i.itemId, inventoryGeneration: state.gen, amount: 1, refine: i.currentRefine}))},
+      inventory: items.map(i => ({inventoryIndex: i.inventoryIndex, itemId: i.itemId, inventoryGeneration: state.gen, amount: 1, refine: i.currentRefine, equipMask: i.inventoryIndex === 101 ? 32 : 0}))},
     row: {revision: String(state.rev), inventoryGeneration: String(state.gen), ageMs: 0,
-      catalog: {schemaVersion: 1, available: true, accountId: 3, charId: 9, revision: String(state.rev), inventoryGeneration: String(state.gen), items}}});
+      catalog: {schemaVersion: 1, available: true, accountId: 3, charId: 9, revision: String(state.rev), inventoryGeneration: String(state.gen), items,
+        ...(old ? {} : {refineTen: {count: 3, readyAt: 0, cooldown: 30}})}}});
 }
 
 // Safe-area insets: Chromium has a real override (CDP). WebKit has none, so the served CSS gets the same px values in place of env().
@@ -61,7 +65,8 @@ export async function openPhonePage({browser, engine, vp, transform = (_p, text)
   const close = async () => { await context?.close(); await new Promise(resolve => fixture.server.close(resolve)); };
   try {
     context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, ...(engine === 'chromium' ? {isMobile: true} : {}),
-      hasTouch: true, userAgent: IPHONE_UA, reducedMotion: 'reduce'});
+      hasTouch: true, userAgent: IPHONE_UA, reducedMotion: 'reduce',
+      serviceWorkers: 'block'}); // WebKit lets the page's worker fetch past context.route, so the list below would never arrive
     if (vp.standalone) await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'standalone', {get: () => true}));
     const viaCss = engine === 'chromium' ? text => text : cssInsets(vp.insets);
     await context.route(url => url.pathname === '/' || /\.(css|html)$/.test(url.pathname), async route => {
@@ -100,7 +105,7 @@ export async function openPhonePage({browser, engine, vp, transform = (_p, text)
 // Everything the player sees of the list against the bottom menu, in CSS px of the visible viewport.
 export const measureRefine = page => page.evaluate(() => {
   const box = el => { const r = el.getBoundingClientRect(); return {top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height}; };
-  const list = document.querySelector('#refine .forge-list-rows'), rows = list, key = document.querySelector('#refine .refine-button');
+  const list = document.querySelector('#refine .refine-strip'), rows = list, key = document.querySelector('#refine .refine-button');
   const all = [...rows.querySelectorAll('.forge-list-row')], last = all.at(-1);
   // The menu's top edge is the top of its keys: on a phone the bar is a transparent strip and the keys float (mobile-nav.js).
   const keys = [...document.querySelectorAll('#game .tabs > button')].filter(b => b.getClientRects().length);
@@ -116,7 +121,7 @@ export const measureRefine = page => page.evaluate(() => {
   return {innerHeight, scrollY, navTop, visibleBottom, list: box(list), rows: box(rows), board: box(document.querySelector('#refine .svc-board')), key: box(key),
     keyHit: key.contains(document.elementFromPoint((box(key).left + box(key).right) / 2, (box(key).top + box(key).bottom) / 2)),
     host: box(document.querySelector('#refine .service-entry-host')), stage: box(document.querySelector('#refine .forge-stage')),
-    rowCount: all.length, rowsScrollTop: rows.scrollTop, rowsScrollHeight: rows.scrollHeight, rowsClientHeight: rows.clientHeight,
+    rowCount: all.length, rowsScrollWidth: rows.scrollWidth, rowsClientWidth: rows.clientWidth, rowsClientHeight: rows.clientHeight,
     last: lastBox, lastHit: Boolean(hit && last && (hit === last || last.contains(hit))),
     gap: visibleBottom === null ? null : box(list).bottom - visibleBottom};
 });
@@ -153,6 +158,9 @@ function placed(m, where) {
   assert.ok(toKey >= 0 && toKey <= KEY_GAP_PX, where + `the list ends right above the key (${toKey}px)`);
   assert.ok(m.keyHit && m.key.bottom <= m.board.bottom, where + 'the key is whole and on top');
   assert.ok(toMenu >= 0 && toMenu <= MENU_GAP_PX, where + `the board ends just above the menu (${toMenu}px)`);
+  // The frame stands on its bottom edge, so a wrong height shows at the top: over the film, or as room under the key.
+  assert.ok(m.innerHeight < 700 || m.board.top >= m.innerHeight / 4, where + `the board leaves the film in view (from ${m.board.top}px)`);
+  assert.ok(m.board.bottom - m.key.bottom <= 14, where + `the key stands on the board's own edge (${m.board.bottom - m.key.bottom}px)`);
 }
 
 // The behaviour under test, on every phone viewport: the whole list is usable and its last row can be reached.
@@ -175,18 +183,19 @@ export async function runRefineMobileListChecks({engine = 'chromium', transform,
           const m = await measureRefine(page);
           assert.equal(m.rowCount, ITEM_COUNT, where + 'every refinable item has a row');
           placed(m, where);
-          assert.ok(m.rowsScrollHeight > m.rowsClientHeight + 1, where + `the rows scroll inside the list (${m.rowsScrollHeight} in ${m.rowsClientHeight})`);
-          assert.ok(m.rowsClientHeight >= MIN_ROWS_PX, where + `at least two rows fit in the list (${m.rowsClientHeight}px)`);
+          assert.ok(m.rowsScrollWidth > m.rowsClientWidth + 1, where + `the gear scrolls inside the strip (${m.rowsScrollWidth} in ${m.rowsClientWidth})`);
+          assert.ok(m.rowsClientHeight >= MIN_STRIP_PX, where + `a whole piece fits in the strip (${m.rowsClientHeight}px)`);
           return m;
         });
         await shot('refine');
         // The player brings the last row into view. scrollIntoView moves whatever has to move; the checks below say what may.
-        await page.locator('#refine .forge-list-row').last().evaluate(row => row.scrollIntoView({block: 'nearest'}));
+        await page.locator('#refine .forge-list-row').last().evaluate(row => row.scrollIntoView({block: 'nearest', inline: 'nearest'}));
         const end = await eventually(page, async () => {
           const m = await measureRefine(page);
           assert.equal(m.scrollY, open.scrollY, where + 'reaching the last row does not scroll the page');
           placed(m, where);
           assert.ok(m.last.bottom <= m.list.bottom + TOLERANCE_PX && m.last.top >= m.list.top, where + `last row ${m.last.top}-${m.last.bottom} is inside the list ${m.list.top}-${m.list.bottom}`);
+          assert.ok(m.last.right <= m.list.right + TOLERANCE_PX && m.last.left >= m.list.left, where + `last row ${m.last.left}-${m.last.right} is inside the strip ${m.list.left}-${m.list.right}`);
           assert.ok(m.lastHit, where + 'last row is the topmost element at its centre (visible and tappable)');
           return m;
         });
@@ -194,6 +203,16 @@ export async function runRefineMobileListChecks({engine = 'chromium', transform,
         results.push({engine, viewport: vp.name, open, end});
         await page.locator('#refine .forge-list-row').last().click();
         assert.equal(await page.locator('#refine .forge-list-row').last().evaluate(n => n.classList.contains('selected')), true, where + 'last row can be chosen');
+        // A piece below +10 can be tapped and says what to do first; the big key then has nothing to do.
+        for (const [at, said] of [[101, /先按上面的「全身一鍵 \+10」/], [100, /先穿上，再按「全身一鍵 \+10」/]]) {
+          await page.locator(`#refine .refine-cell.low[data-index="${at}"]`).click();
+          assert.match(await page.locator('#refine .refine-facts').innerText(), said, where + `piece ${at} below +10 says what to do first`);
+          assert.equal((await measureRefine(page)).board.top, end.board.top, where + 'the board does not jump when another piece is chosen');
+        }
+        assert.equal(await page.locator('#refine .refine-cell').first().getAttribute('data-index'), '101', where + 'what is worn comes first');
+        assert.equal(await page.locator('#refine .refine-button').isDisabled(), true, where + 'and cannot be refined one by one');
+        assert.match(await page.locator('#refine .refine-ten').innerText(), /全身一鍵 \+10\s*免費，3 件/, where + '全身 +10 is on top and free');
+        assert.equal(await page.locator('#refine .refine-ten').isEnabled(), true, where + '全身 +10 can be pressed');
         assert.deepEqual(session.errors, [], where + 'no page errors');
       } finally { await session.close(); }
     }
@@ -208,6 +227,8 @@ export async function runRefineMobileListChecks({engine = 'chromium', transform,
           assert.equal(m.rowCount, 2, where + 'both items have a row');
           placed(m, where + 'a short list: ');
           assert.ok(m.lastHit, where + 'last row is visible and tappable');
+          assert.equal(await session.page.locator('#refine .refine-ten').isHidden(), true, where + 'a server without the command shows no 全身 +10');
+          assert.match(await session.page.locator('#refine .refine-facts').innerText(), / × 1、/, where + 'and its material is still listed');
           return m;
         });
         results.push({engine, viewport: vp.name + '-two-items', open: few, end: few});

@@ -1311,6 +1311,7 @@
     "path": "refine-ui.css",
     "kind": "前端需要"
   },
+  { "path": "refine-ten.css", "kind": "前端需要" },
   {
     "path": "refine-ui.mjs",
     "kind": "前端需要"

@@ -9,6 +9,16 @@ import {create,zeny,openSurface,closeSurface,forgeFilm,forgeQuake,forgeSparks,it
 const SOUND={strike:refineAssets[REFINE_SOUND.strike[0]],success:refineAssets[REFINE_SOUND.success],fail:refineAssets[REFINE_SOUND.fail]};
 const LEVEL=10,SHOW_MS=1000,TEN_MS=1500;
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const BIG=16; // from here a success shines one size larger (and from +18 the server tells everyone)
+// The client's own item painting, cut out of its paper (/collection-cut/, G8L-211 item window); no cut copy: the painting itself; no painting: the bag icon, small and sharp.
+const bigArt=view=>{
+  const art=window.roAssetResolver?.resolveItemAsset(view)?.collectionArt,icon=()=>{const node=itemIcon(view);node.classList.add('refine-art-icon');return node;};
+  if(art?.verified!==true||!art.webPath)return icon();
+  const image=create('img','refine-art'),cut=art.webPath.replace(/\/ro\/client\/collection\/([^/?]+)\.png/,'/ro/client/collection-cut/$1.webp');
+  image.alt='';image.decoding='async';
+  image.onerror=()=>{if(cut!==art.webPath&&!image.classList.contains('paper')){image.classList.add('paper');image.src=art.webPath;}else image.replaceWith(icon());};
+  image.src=cut;return image;
+};
 const said=value=>ReasonText.display(value);
 
 // 精煉（使用者 12/24）：最上面「全身 +10」免費；+10 以上一件一件衝，只收 Zeny，失敗退一級、不會壞。數字全部由伺服器給，這裡不算機率。
@@ -32,7 +42,7 @@ export function refineSurface(controller){
   const later=(fn,ms)=>{const id=setTimeout(()=>{timers.delete(id);if(active)fn();},ms);timers.add(id);return id;};
   const stop=id=>{clearTimeout(id);timers.delete(id);};
   const items=()=>(controller.snapshot?.items??[]).filter(i=>i.options.length||i.reason==='REFINE_TEN_ONLY'||i.inventoryIndex===selectedIndex);
-  const worn=item=>Boolean(controller.snapshot?.inventory?.find(r=>r.inventoryIndex===item.inventoryIndex)?.equipped);
+  const worn=item=>Boolean(controller.snapshot?.inventory?.find(r=>r.inventoryIndex===item.inventoryIndex)?.equipMask);
   const selected=()=>items().find(i=>i.inventoryIndex===selectedIndex);
   // The server still sending materials (not switched over yet): its first payable way, never the blessing.
   const optionOf=item=>item&&(item.options.find(o=>o.eligible)??item.options[0]);
@@ -41,9 +51,9 @@ export function refineSurface(controller){
 
   let showTimer=0,tenTimers=[];
   const clearShow=()=>{ // the next tap takes the last result away at once
-    stop(showTimer);tenTimers.forEach(stop);tenTimers=[];tenShow.replaceChildren();stage.querySelector('.forge-sparks')?.remove();result.textContent='';burst.classList.remove('on');stage.classList.remove('forge-quake','forge-quake-strong');setPhase(selected()?'ready':'wait');
+    stop(showTimer);tenTimers.forEach(stop);tenTimers=[];tenShow.replaceChildren();stage.querySelector('.forge-sparks')?.remove();result.textContent='';burst.classList.remove('on','big');stage.classList.remove('forge-quake','forge-quake-strong');setPhase(selected()?'ready':'wait');
   };
-  const sparkle=()=>{burst.classList.remove('on');if(!calm()){void burst.offsetWidth;burst.classList.add('on');stage.append(forgeSparks(18));}};
+  const sparkle=big=>{burst.classList.remove('on','big');if(!calm()){void burst.offsetWidth;burst.classList.toggle('big',Boolean(big));burst.classList.add('on');stage.append(forgeSparks(big?32:18));}};
   const showResult=receipt=>{
     if(lastReceipt===receipt.commandId)return;lastReceipt=receipt.commandId;clearShow();
     if(receipt.operation==='REFINE_TEN'){showTen(receipt.items);return;}
@@ -51,7 +61,7 @@ export function refineSurface(controller){
     setPhase(success?'result-success':'result-fail');
     result.textContent=success?`成功！ +${after}`:broken?'失敗，裝備損毀':after<receipt.refineLevelBefore?`失敗，退回 +${after}`:`失敗，還是 +${after}`;
     if(broken)selectedIndex=null;
-    if(success)sparkle();else forgeQuake(stage,true);
+    if(success)sparkle(after>=BIG);else forgeQuake(stage,true);
     playServiceSound(success?SOUND.success:SOUND.fail);
     showTimer=later(clearShow,SHOW_MS);
   };
@@ -67,7 +77,7 @@ export function refineSurface(controller){
     result.textContent=`${raised.length} 件升到 +${LEVEL}`;showTimer=later(clearShow,TEN_MS+2500);
   };
 
-  let tenTimer=0;
+  let tenTimer=0,shown='';
   const paintTen=()=>{
     const info=controller.snapshot?.refineTen;stop(tenTimer);
     ten.hidden=!info;if(!info)return; // an older server has no such command
@@ -81,11 +91,12 @@ export function refineSurface(controller){
   const paint=()=>{
     if(!picked&&controller.snapshot?.consistent&&!selected()){const first=items().find(i=>i.options.length&&worn(i))??items().find(i=>i.options.length);if(first)selectedIndex=first.inventoryIndex;picked=true;}
     const item=selected(),view=item&&displayItem(item),option=optionOf(item),snapshot=controller.snapshot,busy=locked(),low=item&&!item.options.length&&view.refine<LEVEL;
-    slot.replaceChildren(...(view?[itemIcon(view)]:[]));
+    const showing=view?`${view.inventoryIndex}:${view.itemId}`:'';if(showing!==shown){shown=showing;slot.replaceChildren(...(view?[bigArt(view)]:[]));}
     name.textContent=view?view.name:'選一件裝備';
     step.replaceChildren(...(!view?[]:low?[`+${view.refine}`]:!option?[`+${view.refine}　已經最高`]:[`+${view.refine}`,create('i','','→'),`+${view.refine+1}`]));
     const risk=option&&refineRisk(option,false),mayBreak=risk?.mayBreak===true;
-    facts.replaceChildren(...(low?[fact('提示',worn(item)?`按上面的「全身一鍵 +${LEVEL}」就會升上來`:`穿上之後按「全身一鍵 +${LEVEL}」就會升上來`)]:!option?[]:[
+    facts.classList.toggle('low',Boolean(low));
+    facts.replaceChildren(...(low?[create('div','',worn(item)?`先按上面的「全身一鍵 +${LEVEL}」`:`先穿上，再按「全身一鍵 +${LEVEL}」`),create('div','',`升到 +${LEVEL} 之後就能在這裡強化`)]:!option?[]:[
       ...(option.chance===undefined?[]:[fact('成功率',`${option.chance/100}%`)]),
       fact('失敗',mayBreak?'裝備可能損毀':risk?.mayDowngrade===false?`不退級，還是 +${view.refine}（不會壞）`:`退 ${option.downgradeAmount??''} 級（裝備和卡片都不會壞）`.replace('  ',' '),mayBreak),
       fact('每次',`${option.materialItemId?`${displayItem({itemId:option.materialItemId}).name} × ${option.materialAmount}、`:''}${zeny(option.zeny)}（手上 ${Number(snapshot.zeny).toLocaleString('en-US')}）`,snapshot.zeny<option.zeny)]));

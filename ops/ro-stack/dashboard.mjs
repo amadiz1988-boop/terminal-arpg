@@ -62,7 +62,7 @@ if (!notifyPersistentAgentCommand.enabled) console.warn('COMMAND_WAKE_DISABLED')
 import { merchantSellInputs, merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
 import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
 import { kafraSnapshot, kafraItemStorable, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
-import {parseRefineReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
+import {parseRefineReceipt, parseRefineTenReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
 import {CHAT_ACTIONS, GLOBAL_CHAT_ACTION, enabledChatActions, globalChatCapability, guildChatCapability, partyChatCapability, publicChatCapability, whisperChatCapability} from './dashboard/public-chat-contract.mjs';
 import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
@@ -2731,7 +2731,7 @@ async function readOwnershipCommand(account, charId, commandId) {
     try { command.receipt = parseJobChangeReceipt(JSON.parse(decodeHexText(hex))); }
     catch { command.receipt = null; }
   }
-  if (command.action === 'service_shop_buy' || command.action === 'service_shop_sell' || command.action === 'service_refine_item' || command.action === 'service_card_synthesis' || worldTree.ownsAction(command.action)) {
+  if (command.action === 'service_shop_buy' || command.action === 'service_shop_sell' || command.action === 'service_refine_item' || command.action === 'refine_ten' || command.action === 'service_card_synthesis' || worldTree.ownsAction(command.action)) {
     const receiptHex = await sql(
       `SELECT HEX(COALESCE(c.result_json,'')) FROM persistent_agent_command c JOIN persistent_agent_state s ON s.char_id=c.char_id WHERE c.command_id='${escapeSql(commandId)}' AND c.char_id=${charId} AND s.account_id=${Number(account.accountId)} LIMIT 1;`,
     );
@@ -2739,6 +2739,7 @@ async function readOwnershipCommand(account, charId, commandId) {
       const value = JSON.parse(decodeHexText(receiptHex));
       command.receipt = worldTree.ownsAction(command.action) ? worldTree.parseReceipt(command.action, value) :
         (command.action === 'service_card_synthesis' ? parseCardSynthesisReceipt :
+        command.action === 'refine_ten' ? parseRefineTenReceipt :
         command.action === 'service_refine_item' ? parseRefineReceipt : parseMerchantReceipt)(value);
     } catch { command.receipt = null; }
   }

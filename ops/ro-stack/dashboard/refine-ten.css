@@ -1,8 +1,8 @@
 /* 精煉頁（使用者 12/24）：外殼在 liquid-glass.css，鍛造影片的演出在 krm-frozen.css，這裡是裝備大圖、三行說明、裝備列和全身 +10。沒有每格重算的東西：動畫只有 transform／opacity／連環圖位移。 */
-#game .svc .refine-ten { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; background: linear-gradient(rgb(255 196 92 / 92%), rgb(196 118 28 / 94%)); }
+#game .svc .refine-ten { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; border: 1px solid rgb(255 224 160 / 72%); background: var(--lg-field); color: #fff; }
 #game .svc .refine-ten small { font-size: 13px; font-weight: 600; }
-#game .svc .refine-ten:disabled { background: var(--svc-up); opacity: .7; }
-#game .svc .refine-card { position: relative; display: grid; gap: 4px; flex: none; min-height: 142px; align-content: center; padding: 10px 14px; border-radius: 16px; background: var(--lg-field); text-align: center; }
+#game .svc .refine-ten:disabled { border-color: rgb(255 224 160 / 30%); opacity: .75; }
+#game .svc .refine-card { position: relative; display: grid; gap: 4px; flex: 1 0 auto; min-height: 142px; align-content: center; padding: 10px 14px; border-radius: 16px; background: var(--lg-field); text-align: center; }
 #game .svc .refine-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 #game .svc .refine-step { font-size: 28px; line-height: 34px; font-variant-numeric: tabular-nums; }
 #game .svc .refine-step i { margin: 0 10px; font-style: normal; opacity: .7; }
@@ -10,27 +10,38 @@
 #game .svc .refine-facts div { display: flex; justify-content: space-between; gap: 12px; }
 #game .svc .refine-facts dt { flex: none; color: var(--lg-ink-soft); }
 #game .svc .refine-facts dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+#game .svc .refine-facts.low div { justify-content: center; }
+#game .svc .refine-facts.low div:first-child { font-size: 15px; line-height: 22px; font-weight: 700; }
 #game .svc .refine-facts .alert dd { color: var(--lg-ink-alert); }
-#game .svc .refine-strip { position: relative; display: flex; align-items: center; gap: 6px; flex: 1; min-height: 72px; max-height: 88px; padding: 0 10px; overflow: auto hidden; overscroll-behavior: contain; border-radius: 16px; background: var(--lg-field); scrollbar-width: none; }
-#game .svc .refine-cell { position: relative; display: grid; place-items: center; align-content: center; flex: none; width: 54px; height: 62px; min-height: 0; border-radius: 14px; font-size: 12px; font-variant-numeric: tabular-nums; }
-#game .svc .refine-cell.selected { width: 54px; margin: 0; padding: 0; background: rgb(58 124 240 / 62%); }
-#game .svc .refine-cell.low { opacity: .6; }
+#game .svc .refine-strip { position: relative; display: flex; align-items: center; gap: 6px; flex: none; height: 92px; padding: 0 10px; overflow: auto hidden; overscroll-behavior: contain; touch-action: pan-x; border-radius: 16px; background: var(--lg-field); scrollbar-width: none; }
+#game .svc .refine-cell { position: relative; display: grid; place-items: center; align-content: center; flex: none; width: 66px; height: 76px; min-height: 0; border-radius: 14px; font-size: 14px; font-variant-numeric: tabular-nums; }
+#game .svc .refine-cell.selected { width: 66px; margin: 0; padding: 0; background: rgb(58 124 240 / 62%); }
+#game .svc .refine-cell .town-service-item-icon { width: 40px; height: 40px; }
+#game .svc .refine-cell .town-service-item-icon img { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: contain; }
+#game .svc .refine-cell.low b { color: var(--lg-ink-soft); }
 #game .svc .refine-cell small { position: absolute; top: 2px; right: 3px; font-size: 10px; line-height: 12px; }
 #game .svc .refine-cell + .refine-cell { border-top: 0; }
 .refine-scene .forge-stage { --forge-y: 40%; }
-.refine-scene .forge-slot-item { left: 50%; width: 96px; translate: -50% 0; }
-#game .svc.refine-scene .forge-slot .town-service-item-icon { width: 62%; height: 62%; }
+/* 大圖直接浮在影片上，後面一圈柔光；原廠淺藍白方框不要。 */
+.refine-scene .forge-slot-item { left: 50%; top: calc(var(--forge-y) - 46px); width: 144px; translate: -50% 0; clip-path: none; background: radial-gradient(closest-side, rgb(255 244 220 / 78%), rgb(170 196 255 / 34%) 55%, transparent); }
+.refine-scene .refine-art { width: 108px; height: 144px; object-fit: contain; }
+.refine-scene .refine-art.paper { width: 90px; height: 120px; border-radius: 12px; }
+#game .svc.refine-scene .forge-slot .refine-art-icon { width: 72px; height: 72px; }
+#game .svc.refine-scene .forge-slot .refine-art-icon img { image-rendering: pixelated; }
 #game .svc.refine-scene .forge-slot .town-service-item-icon img { max-width: none; max-height: none; width: 100%; height: 100%; }
 .refine-scene .forge-stage[data-phase='process'] .forge-flash { animation-duration: .6s; }
 .refine-scene .forge-stage[data-phase='ten'] .forge-slot-item { visibility: hidden; }
 /* 原廠 bs_refinesuccess.str（EF_REFINEOK）的收尾（劍立起、光環）預先畫成 8 格連環圖：0.6 秒，不開畫布。 */
-.refine-burst { position: absolute; left: 50%; top: calc(var(--forge-y) + 48px); width: 336px; height: 240px; translate: -50% -47%; pointer-events: none; opacity: 0; }
+.refine-scene .forge-result { top: calc(var(--forge-y) - 82px); }
+.refine-burst { position: absolute; left: 50%; top: calc(var(--forge-y) + 26px); width: 336px; height: 240px; translate: -50% -47%; pointer-events: none; opacity: 0; }
+.refine-burst.big { scale: 1.45; }
 .refine-burst.on { background: url('/assets/ui-themes/forge-brothers/refine-ok.31972f794c162b85.webp') 0 0 / 2688px 240px no-repeat, radial-gradient(closest-side, rgb(8 12 30 / 24%), rgb(8 12 30 / 52%) 60%, transparent) 0 0 / 100% 100% no-repeat; animation: refine-burst .6s steps(8) forwards; }
 @keyframes refine-burst { 0% { opacity: 1; background-position-x: 0px, 0px; } 99.9% { opacity: 1; background-position-x: -2688px, 0px; } 100% { opacity: 0; background-position-x: -2688px, 0px; } }
 .refine-ten-show { position: absolute; inset: 34% 14px auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; pointer-events: auto; }
 .refine-ten-show:empty { display: none; }
 #game .svc .refine-ten-cell { display: grid; place-items: center; width: 54px; height: 56px; border-radius: 14px; background: var(--lg-dark); color: #fff; font-size: 14px; font-weight: 700; opacity: .7; transition: transform .16s ease-out, opacity .16s; }
-#game .svc .refine-ten-cell.lit { opacity: 1; transform: scale(1.06); background: linear-gradient(rgb(255 196 92 / 88%), rgb(170 98 20 / 90%)); }
+#game .svc .refine-ten-cell.lit { opacity: 1; transform: scale(1.06); box-shadow: inset 0 0 0 1px rgb(255 224 160 / 90%), 0 0 14px rgb(255 214 130 / 60%); }
 @media (prefers-reduced-motion: reduce) { #game .svc .refine-ten-cell { transition: none; } }
-@media (max-height: 700px) { .refine-scene .forge-stage { --forge-y: 25%; } .refine-scene .forge-slot-item { width: 64px; } .refine-burst { top: calc(var(--forge-y) + 32px); } #game .svc .refine-card { min-height: 118px; padding: 4px 14px; } #game .svc .refine-step { font-size: 24px; line-height: 28px; } #game .svc .refine-strip { min-height: 66px; } }
+@media (max-height: 700px) { .refine-scene .forge-stage { --forge-y: 25%; } .refine-scene .forge-slot-item { top: calc(var(--forge-y) - 24px); width: 104px; } .refine-scene .forge-result { top: calc(var(--forge-y) - 56px); } .refine-scene .refine-art { width: 78px; height: 104px; } .refine-scene .refine-art.paper { width: 66px; height: 88px; } #game .svc.refine-scene .forge-slot .refine-art-icon { width: 48px; height: 48px; } .refine-burst { top: calc(var(--forge-y) + 28px); } #game .svc .refine-ten { height: 40px; } #game .svc .refine-card { gap: 0; min-height: 0; padding: 4px 14px; } #game .svc .refine-step { font-size: 22px; line-height: 26px; } #game .svc .refine-facts { line-height: 18px; margin: 0; } #game .svc .refine-strip { height: 82px; } }
+@media (max-height: 560px) { #game .svc.refine-scene .svc-body { gap: 4px; } #game .svc.refine-scene .svc-board { gap: 4px; padding-block: 6px; } #game .svc .refine-ten { height: 34px; font-size: 14px; } #game .svc .refine-card { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 12px; } #game .svc .refine-facts { width: 100%; } #game .svc .refine-strip { height: 62px; } #game .svc .refine-cell { height: 58px; } #game .svc .refine-cell .town-service-item-icon { width: 30px; height: 30px; } }
 @media (min-width: 900px) { .refine-scene .forge-stage { --forge-y: 50%; } }
