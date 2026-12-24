@@ -49,9 +49,9 @@ function sizeOf(f) { // 還沒載好＝null
 const isPlayer = e => e.objecttype === L.Entity.TYPE_PC || e.objecttype === L.Entity.TYPE_MERC;
 // 圖最遠伸到哪（寫進 wide、up、down）。還有檔沒載好回 false：照畫，載檔也是原廠那條路叫的
 function span(e) {
-  const f = e.files; let b; disk = 0;
-  if (!e.hideShadow) { const q = sizeOf(f.shadow); if (!q) return false; disk = 1.3 * Math.hypot(q.main[0], Math.max(q.main[1], q.main[2])) * f.shadow.size * Math.abs(e.xSize) / 175 + PAD; } // 原廠腳下的圓影（EntityRender.js:370，大隻的到 5 倍）；1.3：平放在地上的畫法往遠處拉長這麼多（odin-gfx-glsl.mjs g211Lay）
-  if (!isPlayer(e)) { const q = f.body.act && f.body.spr ? sizeOf(f.body) : null; if (!q) return false; b = q.main; } else {
+  const f = e.files, q = sizeOf(f.shadow); let b; if (!q && !e.hideShadow) return false;
+  disk = !q ? 0 : 1.3 * Math.hypot(q.main[0], Math.max(q.main[1], q.main[2])) * f.shadow.size * Math.abs(e.xSize) / 175 + PAD; // 原廠腳下的圓影（EntityRender.js:370，大隻的到 5 倍）；1.3：平放在地上的畫法往遠處拉長這麼多（odin-gfx-glsl.mjs g211Lay）
+  if (!isPlayer(e)) { const m = f.body.act && f.body.spr ? sizeOf(f.body) : null; if (!m) return false; b = m.main; } else {
     let w = worn.get(e); if (!w) worn.set(e, w = { parts: [f.body, f.shield, f.robe, f.weapon, f.weapon_effect, f.weapon_trail, f.head, f.accessory, f.accessory2, f.accessory3], names: [], box: null, loud: false }); // 前六個照自己的錨點畫、後四個掛在身體錨點上（EntityRender.js:413-468）
     let same = w.box !== null; for (let i = 0; i < 10; i++) if (w.names[i] !== w.parts[i].act) { w.names[i] = w.parts[i].act; same = false; }
     if (!same) { // 換裝、換職業、還沒載齊
@@ -80,7 +80,7 @@ const extra = e => e === L.Session.Entity || e.attachments.list.length > 0 || od
 // 多大：每 6 格問一次、每個人排在不同格（使用者 12/24 第一原則；odin-actor-still.mjs ASK）。位置、遠近、畫不畫得到、身上有沒有別的東西照樣每格看。false＝還有檔沒載好，或袍子武器自己帶聲音
 function ask(e) {
   const s = noteOf(e); if (beat >= s.next) { s.next = later(s, s.next === 0); s.all = !span(e); s.wide = wide; s.up = up; s.down = down; s.disk = disk; }
-  wide = s.wide; up = s.up; down = s.down; disk = s.disk; return !s.all;
+  wide = s.wide; up = s.up; down = s.down; disk = e.hideShadow ? 0 : s.disk; return !s.all; // 人形影子收掉、換成圓影是當格的事（畫質平衡器）
 }
 
 // 畫不到的這一格：原廠 renderEntity、renderElement 裡除了畫以外的事（EntityRender.js:350 換動作、:785-812 動作推進與聲音、:1104-1111 身形、:131 附掛圖那一步＝導演在那裡量身形）

@@ -142,6 +142,7 @@ async function play({ view, still, patch, seed, frames = 140, kinds = ['TYPE_MOB
   const fact = e => [e.GID, ...e.position, e.action, e.steps, e.ticks, e.walk.dist, e.depth, e.animation.frame, e.animation.play, e.animation.tick, e.animation.save === null, ...(panes || e.objecttype === TYPE.TYPE_PC ? [] : [e.sound._lastActionId, e.sound._lastAnimationId, e.sound._animCounter])].join(), n = { skipped: 0, drawn: 0, far: 0, panes: 0, cut: 0, again: 0 };
   let cam = shot(); const heard = [[], []];
   for (let i = 0; i < frames; i++) {
+    if (reach && i % 14 === 3) for (const w of all) { w.reach = null; w.Entity.prototype.hideShadow = false; } if (reach && i % 14 === 10) for (const w of all) { w.reach = reach; w.Entity.prototype.hideShadow = true; } // 畫質平衡器把人形影子收掉，換成腳下圓影，再換回來
     clock += 16; if (i < frames - 40) { act(); act(); } if (i % 5 === 0) cam = shot(); const side = panes && i % 3 === 0 ? shot() : null, tag = `第 ${i} 格`;
     if (side) { // 先畫小視窗，再畫主畫面（odin-hunt-stage.mjs second）
       now.pane(side); aside.frame(side); const [mine] = now.take('quads'), [full] = aside.take('quads'), drew = new Set(mine.map(q => q.e.GID)); aside.take('sounds', 'dom', 'attached', 'missing'); now.take('attached', 'missing'); n.panes++;
@@ -160,7 +161,7 @@ async function play({ view, still, patch, seed, frames = 140, kinds = ['TYPE_MOB
     if (mouse) for (const e of now.list()) if (!skip.has(e.GID) && !just.has(e.GID)) assert.deepEqual(e.boundingRect, old.EM.get(e.GID)?.boundingRect ?? e.boundingRect, `${tag} 滑鼠外框`);
     for (const q of q0) if (skip.has(q.e.GID)) { assert.ok(!seen(cam, q), `${tag} ${q.e.GID} 號其實看得到：${JSON.stringify([q.disk, q.at, q.q])}`); if (q.disk) assert.ok(!onGround(cam, q.e, laid(cam, q)), `${tag} ${q.e.GID} 號平放的圓影看得到`); }
     const tops = new Map(); for (const q of q0) if (!q.disk) { const t = tops.get(q.e.GID) ?? { e: q.e, up: 0, side: 0 }; for (const [x, y] of corners(q.q)) { t.up = Math.max(t.up, y); t.side = Math.max(t.side, Math.abs(x)); } tops.set(q.e.GID, t); }
-    if (reach) for (const { e, up, side: s } of tops.values()) if (skip.has(e.GID)) for (let k = 0; k < 16; k++) { const L = Math.min(reach.reach * up, reach.most), c = Math.cos(k * Math.PI / 8), d = Math.sin(k * Math.PI / 8); assert.ok(!onGround(cam, e, [[-d * s, c * s], [d * s, -c * s], [c * L + d * s, d * L - c * s], [c * L - d * s, d * L + c * s]]), `${tag} ${e.GID} 號的影子伸進畫面`); }
+    if (now.reach) for (const { e, up, side: s } of tops.values()) if (skip.has(e.GID)) for (let k = 0; k < 16; k++) { const L = Math.min(reach.reach * up, reach.most), c = Math.cos(k * Math.PI / 8), d = Math.sin(k * Math.PI / 8); assert.ok(!onGround(cam, e, [[-d * s, c * s], [d * s, -c * s], [c * L + d * s, d * L - c * s], [c * L - d * s, d * L + c * s]]), `${tag} ${e.GID} 號的影子伸進畫面`); }
     for (const e of old.list()) { if (!e.effectColor[3]) continue; if (skip.has(e.GID)) n.skipped++; else n.drawn++;
       const v = feet(cam, e.position), P = cam.projection, out = Math.max(...[0, 1].flatMap(i => [1, -1].map(s => { const k = [P[i] * s, P[4 + i] * s, P[8 + i] * s + P[11]], c = P[12 + i] * s; return -(k[0] * v[0] + k[1] * v[1] + k[2] * v[2] + c) / Math.hypot(...k); })), v[2]);
       if (out > 20 && /^mob[01]/.test(e.files.body.act) && !e.attachments.list.length && !(e._castGlow || e.virtue || e._enableHalo || e._enableTrail || e._fastMoveTrail) && !HEADS.some(k => e[k].display) && e !== old.Session.Entity && clock > start + 1000) { n.far++; assert.ok(skip.has(e.GID) || e.hideEntity, `${tag} ${e.GID} 號在 ${out.toFixed(0)} 格外還在畫`); } }
@@ -255,7 +256,7 @@ void test('變異：每一條改壞都抓得到', { timeout: 300000 }, async t =
     ['主畫面', '頭上有字的也跳過', '|| odd(e) || heads(e)', '|| odd(e)'],
     ['主畫面', '有附掛圖的也跳過', 'e.attachments.list.length > 0 || ', ''],
     ['邊上', '影子不算', 'cast ? Math.hypot(Math.min(cast.reach * up, cast.most), Math.max(wide, 1)) + PAD : 0', '0'],
-    ['邊上', '圓影不算', 'touches(Math.max(disk, ', 'touches(Math.max(0, '],
+    ['邊上', '圓影不算', 'touches(Math.max(disk, ', 'touches(Math.max(0, '], ['主畫面', '圓影的開關也隔幾格問', 's.disk = disk; }', 's.disk = e.hideShadow ? 0 : disk; }'],
     ['小視窗', '小視窗又走一次路', 'export const first = e => stepped.size === 0 || !stepped.has(e);', 'export const first = () => true;'],
     ['小視窗', '小視窗走過就不再走', 'finally { if (effects) stepped.clear(); }', 'finally { }'],
     ['小視窗', '特效類的一格走兩次', 'finally { if (effects) stepped.clear(); }', 'finally { if (!effects) stepped.clear(); }'],
