@@ -7,11 +7,11 @@ import '../ops/ro-stack/dashboard/state-delta.js';
 import {auctionCatalog} from '../ops/ro-stack/auction-service.mjs';
 import {combatEventLine} from '../ops/ro-stack/dashboard/combat-log-push.mjs';
 import {getItemDescriptions, getItemNames, resolveItemAsset, resolveItemIcon} from '../ops/ro-stack/ro-asset-resolver.mjs';
-import {replaceTwIcons, replaceTwRows, replaceTwTexts, TW_TOKEN, twCardRow} from './build-tw-card-index.mjs';
+import {replaceTwIcons, replaceTwRows, replaceTwTexts, TW_TOKEN, twCardRow, twHeroRow} from './build-tw-card-index.mjs';
 
 const read = file => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), docs = 'docs/ro-asset-index/';
 const files = {items: read(`${docs}items.json`), icons: read(`${docs}item-icons.json`), texts: read(`${docs}item-descriptions.json`)};
-const cards = JSON.parse(files.items).entries.filter(row => row.itemId > 61000 && row.itemId < 62000), isTw = id => id > 61000 && id < 62000;
+const all = JSON.parse(files.items).entries.filter(row => row.itemId > 61000 && row.itemId < 62000), cards = all.filter(row => row.itemId < 61400), heroes = all.filter(row => row.itemId > 61400), isTw = id => id > 61000 && id < 62000;
 
 test('391 cards, each with its name, its pictures, its text and an icon', () => {
   assert.equal(cards.length, 391); assert.equal(new Set(cards.map(row => row.zhHantName)).size, 391, 'no two cards share a name');
@@ -38,8 +38,20 @@ test('主動技／輔助／被動: the icon and the first line of the text', () 
   assert.match(first[0], /^\^[0-9a-f]{6}主動技\^000000$/u); assert.equal(new Set(first.slice(0, 3).map(text => text.slice(1, 7))).size, 3, 'each in its own colour'); assert.equal(first[3], '天翼之鍊的怪物卡片。');
   assert.throws(() => twCardRow({card: 'C001', name: '測試卡片'}, ['測試怪'], art, '主動'), /TYPE_INVALID/u); assert.throws(() => twCardRow({card: 'C001', name: 'Test 卡片'}, ['測試怪'], art), /ROW_INVALID/u);
   // Built again from the same rows nothing moves, and nothing but these rows is ever touched.
-  for (const [build, text] of [[(t, r) => replaceTwRows(t, r), files.items], [(t, r) => replaceTwTexts(t, r), files.texts]]) { assert.equal(build(text, text === files.texts ? [...cards, TW_TOKEN] : cards), text); assert.notEqual(build(text, rows), text); }
+  for (const [build, text] of [[(t, r) => replaceTwRows(t, r), files.items], [(t, r) => replaceTwTexts(t, r), files.texts]]) { assert.equal(build(text, text === files.texts ? [...all, TW_TOKEN] : all), text); assert.notEqual(build(text, rows), text); }
   const kept = replaceTwIcons(files.icons, rows, sha).split('\n').filter(line => !/tw-card-|^\]/u.test(line)).map(line => line.replace(/,$/u, '')); assert.deepEqual(kept, files.icons.split('\n').filter(line => !/tw-card-|^\]/u.test(line)).map(line => line.replace(/,$/u, '')));
+});
+
+// The advisor signed the first 179 skill cards (12/25): 58 主動, 61 輔助 (17 協戰 with them), 60 被動: 109 on monster cards, 70 on hero cards.
+test('the signed table: 109 monster cards have a kind, 282 wait for the second lot; 70 hero cards exist and nothing drops them', () => {
+  const count = rows => Object.fromEntries(['active', 'support', 'passive', undefined].map(type => [type ?? 'none', rows.filter(row => row.cardType === type).length]));
+  assert.deepEqual(count(cards), {active: 44, support: 33, passive: 32, none: 282}); assert.deepEqual(count(heroes), {active: 14, support: 28, passive: 28, none: 0}); assert.deepEqual(count(all), {active: 58, support: 61, passive: 60, none: 282});
+  const dropped = new Set(JSON.parse(read('public/ro/data/rainbow-item-drops.json')).items.map(item => item.id));
+  for (const row of heroes) {
+    const id = row.itemId; assert.ok(!dropped.has(id), `${row.zhHantName}: no source yet`); assert.equal(row.cardArt, undefined, 'no picture made yet: the icon stands for it'); assert.match(resolveItemIcon(id), /^\/ro\/client\/rbl\/item\/[0-9a-f]{64}\.png$/u);
+    assert.equal(getItemNames([id]).names[id], row.zhHantName); assert.equal(getItemDescriptions([id]).descriptions[id].join('\n').replace(/\^[0-9a-f]{6}/gu, ''), `${{active: '主動技', support: '輔助', passive: '被動'}[row.cardType]}\n天翼之鍊的主角卡片。\n用途之後開放。`);
+  }
+  assert.equal(heroes.find(row => row.itemId === 61401).zhHantName, '路西安．圓月斬卡片'); assert.throws(() => twHeroRow({card: 'T001', name: '測試卡片'}, undefined), /TYPE_INVALID/u);
 });
 
 test('TW代幣: its own icon, name and text; no card, no way to get one', () => {

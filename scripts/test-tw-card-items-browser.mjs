@@ -19,7 +19,7 @@ const repo = path.resolve(import.meta.dirname, '..'), read = file => fs.readFile
 const shotDir = process.env.TW_CARD_SHOTS || null, publicDirs = (process.env.TW_CARD_PUBLIC || '').split(';').filter(Boolean);
 const TW = 61001, ELITE = 61004, RO = 4001, NAME = '葉子精卡片';
 const BIG = /^\/ro\/client\/items\/tw-card\/C\d{3}\.[0-9a-f]{16}\.webp$/u, TILE = /^\/ro\/client\/items\/tw-card\/tile\/C\d{3}\.[0-9a-f]{16}\.webp$/u;
-// The skill card table is not signed yet, so no card in the index has a kind: three cards get one here, from the builder itself; 葉子精 stays without.
+// Three cards on the screens get a kind here, from the builder itself (the signed table gives these three none yet); 葉子精 stays without.
 const KINDS = {61002: ['active', '主動技', '蜜蜂卡片'], 61003: ['support', '輔助', '飛天豬卡片'], [ELITE]: ['passive', '被動', '布布國王卡片']};
 const typed = new Map(Object.entries(KINDS).map(([id, [type, , name]]) => { const card = resolveItemAsset(Number(id)), file = at => at.split('tw-card/')[1];
   return [Number(id), twCardRow({card: `C${String(id - 61000).padStart(3, '0')}`, name}, [name.replace('卡片', '')], {big: file(card.cardArt.webPath), tile: file(card.tileArt)}, type)]; }));
