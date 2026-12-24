@@ -3,6 +3,7 @@
 // 水滴（R7，12/23）：一顆顆真的水滴在 odin-glass-water.mjs（怎麼動）與 odin-glass-water-gl.mjs（怎麼畫），取代 Heartfelt 的格子水滴場；
 // 水滴的規則與外觀參考 "RainEffect" by Lucas Bebber, © Codrops 2015, https://github.com/codrops/RainEffect （使用者已取得授權 12/08）。
 // 管線：場景縮成 1/4＋縮圖鏈 → 全解析度合成一次（COMP_FS：霧、光、擦痕）→ 只在有水的地方畫水珠。
+import { WATER } from './odin-glass-water.mjs';
 const NL = JSON.parse('"\\n"'); // a line break the stage bundler does not fold into a literal one (odin-dof.mjs)
 
 export const GLASS_VS = ['#version 300 es', 'in vec2 aPosition; out vec2 vUv;', 'void main() { vUv = aPosition * 0.5 + 0.5; gl_Position = vec4(aPosition, 0.0, 1.0); }'].join(NL);
@@ -94,12 +95,12 @@ const C_UNI = [
 ];
 const S_HEAD = '  vec4 dirt = texture(uDirt, vUv); float wv = 0.0, rim = 0.0; vec3 air = vec3(0.0); vec2 asp = vec2(uAspect, 1.0), q = vUv * asp;';
 const S_GONE = '  float fogGone = smoothstep(0.02, 0.3, wv - 0.05 * dirt.g) * smoothstep(dirt.b * 0.7, dirt.b * 0.7 + 0.3, uBack);'; // uBack：雨天最後一筆後 1.2～3.8 秒 1→0，濕玻璃的水氣一塊塊咬回（4 秒內和周圍分不出來，使用者 12/17 R5）；霧天、沙天一直是 1，照擦痕圖 8～12 秒長回
-const S_EDGE = '  vec2 hv = (vUv - uHero) * asp; float edge = smoothstep(0.13, 0.30, length(hv * vec2(1.0, 1.25)));'; // 0＝主角那一圈、1＝外面
+const S_EDGE = `  vec2 hv = (vUv - uHero) * asp; float edge = smoothstep(0.13, 0.30, length(hv * vec2(1.0, 1.25))), wind = min(edge, smoothstep(${WATER.wind[0].toFixed(2)}, ${WATER.wind[1].toFixed(2)}, length(vUv * 2.0 - 1.0)));`; // wind：迎面風把霧、沙往四周吹，中間乾淨（使用者 12/24；fogAt 同一個式子）。edge： 0＝主角那一圈、1＝外面
 const S_ED = 'vec2 e2 = min(vUv, 1.0 - vUv) * asp; float ed = min(e2.x, e2.y);';
 const S_BEV = 'smoothstep(0.05, 0.0, ed) * uPane * uK * edge'; // 乾玻璃最外圈那一條有幾成（0＝不在邊上）
 const S_FOG = [
   '  if (uFog + uFilm + uMist + uGlowOn > 0.001) { float path = uTrailOn > 0.5 ? smoothstep(0.1, 0.75, texture(uTrail, vUv).r) : 0.0, dry = 1.0 - max(fogGone, path);',
-  '    float tau = (uFog * 4.0 * smoothstep(0.17 + 0.10 * dirt.g, 0.0, ed) * (0.7 + 0.6 * dirt.b) * edge + (uFilm + uMist * 0.95 * mix(0.25, 1.0, edge)) * (0.6 + 0.8 * dirt.g)) * dry * uK + rim * (1.0 - fogGone) * (uFog + uMist) * uK * 0.6;',
+  '    float tau = (uFog * 4.0 * smoothstep(0.17 + 0.10 * dirt.g, 0.0, ed) * (0.7 + 0.6 * dirt.b) * wind + (uFilm + uMist * 0.95) * mix(0.12, 1.0, wind) * (0.6 + 0.8 * dirt.g)) * dry * uK + rim * (1.0 - fogGone) * (uFog + uMist) * uK * 0.6;',
 ];
 const S_GLOW = '    if (uGlowOn > 0.0) { float m = (0.72 + 0.5 * dirt.g) * (1.0 - 0.6 * max(fogGone, path)) * mix(0.3, 1.0, edge) * uK;';
 const S_LIGHT = [
@@ -129,7 +130,7 @@ export const COMP_FS = [
   '  if (wv > 0.01) { vec2 px = 1.0 / vec2(textureSize(uScene, 0)), a = vUv - 1.5 * px, b = vUv + 0.5 * px;', // 擦過的地方直接看到場景：4 個雙線性取樣＝4×4 平均，去掉原廠遮擋物網點（OccluderFade.glsl 4×4 Bayer）的格紋
   '    col = mix(col, 0.25 * (texture(uScene, a).rgb + texture(uScene, b).rgb + texture(uScene, vec2(a.x, b.y)).rgb + texture(uScene, vec2(b.x, a.y)).rgb), smoothstep(0.01, 0.2, wv) * min(1.0, uK * 2.0)); }',
   // 沙天邊緣積的細沙（擦過剩 20%）
-  '  if (uSand > 0.001) { float sandM = uSand * (1.0 - 0.8 * fogGone) * uK * smoothstep(0.20 + 0.06 * dirt.g, 0.0, ed) * edge; col = mix(col, mix(col, vec3(0.8, 0.68, 0.5) * (uFogCol.r + uFogCol.g + uFogCol.b) / 2.54, 0.38) + (dirt.g - 0.5) * 0.05, clamp(sandM, 0.0, 0.92)); }',
+  '  if (uSand > 0.001) { float sandM = uSand * (1.0 - 0.8 * fogGone) * uK * smoothstep(0.20 + 0.06 * dirt.g, 0.0, ed) * wind; col = mix(col, mix(col, vec3(0.8, 0.68, 0.5) * (uFogCol.r + uFogCol.g + uFogCol.b) / 2.54, 0.38) + (dirt.g - 0.5) * 0.05, clamp(sandM, 0.0, 0.92)); }',
   // 玻璃上的水氣（R7）：邊緣厚、中間薄、不規則（貼圖 G、B）；擦過、水滴剛滑過的地方清楚
   ...S_FOG,
   '    vec3 lin = col * col; float t1 = exp(-tau); lin = lin * t1 + texture(uHaze, vUv).rgb * (1.0 - t1); if (vDust > 0.0) air = vec3(3.0, 2.2, 1.3) * texture(uHaze, vUv).a * (1.0 - t1);',

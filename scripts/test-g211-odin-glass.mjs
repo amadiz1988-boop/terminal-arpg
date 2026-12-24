@@ -205,7 +205,7 @@ void test('install: 畫面增強關、讓位（VerticalFlip／Blind／效能模�
 void test('install R7：畫質平衡器（使用者 12/22 一個平衡器；取代中控 12/10「只看玻璃自己的顯示卡時間」）：細水珠一顆顆少、色散淡掉；不再問顯示卡時間', () => {
   let fine = 1, asked = 0; const counts = [];
   const s = recordingSetup({ clock: () => T('21:00'), fine: () => fine }, { getExtension: n => { asked += /timer/.test(n); return null; }, createQuery: () => { asked++; }, drawArrays: (_m, _f, k) => counts.push(k / 3) }), beads = () => { counts.length = 0; s.frame(); return Math.max(0, ...counts); };
-  s.g.force({ ms: T('21:00'), weather: 'storm' }); s.frame(); s.frame(); const full = beads(); assert.ok(Math.abs(full - GLASS.beads) < 80); assert.deepEqual([s.u.uK[0], s.u.uFine[0]], [1, 1]);
+  s.g.force({ ms: T('21:00'), weather: 'storm' }); s.frame(); s.frame(); const full = beads(); assert.ok(Math.abs(full - GLASS.beads * GLASS.water) < 80); assert.deepEqual([s.u.uK[0], s.u.uFine[0]], [1, 1]);
   fine = 0.5; const half = beads(); assert.ok(half < full && half > full * GLASS.save); assert.equal(s.u.uFine[0], 0.5); fine = 0; assert.ok(Math.abs(beads() / full - GLASS.save) < 0.01); assert.equal(asked, 0);
 });
 
@@ -216,7 +216,7 @@ void test('install R7：平衡器任何一級，玻璃上的水珠、大水滴�
   const kinds = [['21:00', { weather: 'rain' }], ['21:00', { weather: 'storm' }], ['17:20', { weather: 'clear', wet: 1 }], ['12:00', { weather: 'cloudy', wet: 1 }]], seen = [];
   for (const [at, force] of kinds) for (const { level, fine, air } of LEVELS) { const counts = [], s = recordingSetup({ clock: () => T(at), fine: () => fine, air: () => air }, { drawArrays: (_m, _f, k) => counts.push(k / 3) }); s.g.force({ ms: T(at), ...force });
     for (let i = 0; i < 90; i++) s.frame(33); counts.length = 0; const big = s.log.instanced; s.frame(); const beads = Math.max(...counts), n = s.g.diagnostics().water.n, what = `${at} ${JSON.stringify(force)} 第 ${level} 級：細水珠 ${beads}、大水滴 ${n}`;
-    assert.ok(s.g.diagnostics().active && s.g.diagnostics().drawn && s.log.instanced > big && beads > 1000 && n > 200 && s.u.uK[0] === 1, what); seen.push([level, beads]); }
+    assert.ok(s.g.diagnostics().active && s.g.diagnostics().drawn && s.log.instanced > big && beads > 600 && n > 70 && s.u.uK[0] === 1, what); seen.push([level, beads]); }
   for (const l of [1, 2, 3, 4]) assert.ok(seen.filter(x => x[0] === l).every(([, b], i) => b <= seen.filter(x => x[0] === l - 1)[i][1]), '越低級只會更少');
   for (const [at, force, key, least] of [['12:00', { weather: 'fog' }, 'uMist', 0.3], ['12:00', { weather: 'fog' }, 'uFog', 0.3], ['12:00', { weather: 'sand' }, 'uSand', 0.2], ['12:00', { weather: 'clear', wet: 0 }, 'uPane', 0.5]]) { const s = recordingSetup({ clock: () => T(at), map: () => (force.weather === 'sand' ? 'moc_fild01' : 'prontera'), fine: () => 0, air: () => 0 }); s.g.force({ ms: T(at), ...force }); s.frame(); s.frame(40); assert.ok(s.g.diagnostics().active && s.u[key][0] > least, `最低一級 ${force.weather}：${key} ${s.u[key][0]}`); }
 });
@@ -401,7 +401,7 @@ void test('install G2：每幀把光暈、霧、斜流送進著色器；斜度�
   assert.ok(s.g.params().slantNow > 0 && s.g.params().slantNow < target * 0.1, `first frames: just starting ${s.g.params().slantNow}`);
   for (let i = 0; i < 600; i++) s.frame(16);
   assert.ok(Math.abs(s.g.params().slantNow - target) < 0.01, `caught up ${s.g.params().slantNow}`);
-  assert.ok(s.g.diagnostics().water.n > 200 && s.g.diagnostics().water.sliding > 0, `the drops ${JSON.stringify(s.g.diagnostics().water)}`); assert.ok(s.u.uLampC[0] > 0, 'night: the lamps shine through'); assert.ok(s.u.uFog[0] > 0.2);
+  assert.ok(s.g.diagnostics().water.n > 70 && s.g.diagnostics().water.sliding > 0, `the drops ${JSON.stringify(s.g.diagnostics().water)}`); assert.ok(s.u.uLampC[0] > 0, 'night: the lamps shine through'); assert.ok(s.u.uFog[0] > 0.2);
   cam = camYaw(yaw + 90); s.frame(16);
   assert.ok(s.g.params().slant < 0, 'the camera turned: the target follows the same frame (not once a second)');
 });
@@ -422,7 +422,7 @@ void test('install R7：省電＝細水珠少一半多、不做色散，大水�
   const set = (gfx, glass) => glassSettings(() => gfx, () => glass), run = (o = {}, sec = 20) => { const counts = [], r = recordingSetup({ clock: () => T('21:00'), ...o }, { drawArrays: (_m, _f, k) => counts.push(k / 3) }); r.g.force({ ms: T('21:00'), weather: 'rain' }); for (let i = 0; i < sec * 30; i++) r.frame(33); counts.length = 0; r.frame(); return { beads: Math.max(...counts), drops: r.g.diagnostics().water.n, fine: r.u.uFine[0], k: r.u.uK[0] }; };
   assert.deepEqual([set('save', 'std').fine(), set('std', 'std').fine(), set(true, 'std').fine()], [0, 1, 1]); assert.equal(set('off', 'std').enabled(), false);
   const std = run(set('std', 'std')), save = run(set('save', 'std')), light = run(set('std', 'light')), last = run({ strength: () => 0.1 });
-  assert.ok(Math.abs(std.beads - GLASS.beads) < 80 && std.fine === 1 && std.k === 1, `standard: ${JSON.stringify(std)}`); assert.ok(Math.abs(save.beads / std.beads - GLASS.save) < 0.01 && save.fine === 0 && Math.abs(save.drops - std.drops) < 25 && save.k === 1, `save: ${JSON.stringify(save)}`);
+  assert.ok(Math.abs(std.beads - GLASS.beads * GLASS.water) < 80 && std.fine === 1 && std.k === 1, `standard: ${JSON.stringify(std)}`); assert.ok(Math.abs(save.beads / std.beads - GLASS.save) < 0.01 && save.fine === 0 && Math.abs(save.drops - std.drops) < 25 && save.k === 1, `save: ${JSON.stringify(save)}`);
   assert.ok(light.beads < std.beads * 0.75 && light.drops < std.drops * 0.78 && light.drops > std.drops * 0.5 && light.k === 1, `light: ${JSON.stringify(light)}`); assert.ok(last.k < 0.35, `almost off: fading (${last.k})`);
 });
 void test('R7 細水珠放哪一格是打散的：每格剛好一顆（各種畫面比例都一樣），所以少畫幾顆＝到處都稀一點、留下的不換位置', () => {
@@ -440,7 +440,7 @@ void test('install R7：太陽的光暈用這一幀真的鏡頭（畫的當下�
 });
 void test('install R7：雨停、轉晴、乾了＝水珠的貼圖全部還回去；回到下雨重新長；讓開時不畫、回來還是同一批水珠', () => {
   let w = 'rain'; const s = setup(); s.g.force({ weather: 'rain' }); for (let i = 0; i < 60; i++) s.frame(33);
-  assert.ok(s.g.diagnostics().water.n > 200); assert.ok(s.log.textures.size > 3, `rain: ${s.log.textures.size} textures`);
+  assert.ok(s.g.diagnostics().water.n > 70); assert.ok(s.log.textures.size > 3, `rain: ${s.log.textures.size} textures`);
   s.g.force({ weather: 'clear', wet: 0 }); s.frame(1100); s.frame(); assert.equal(s.g.diagnostics().water, null); assert.ok(s.log.textures.size <= 6, `dry: ${s.log.textures.size} textures (the dirt, the light map and the four small maps of the lean pane)`); // 12/24 FPS-L1：省力玻璃的四張 1/4 小圖玻璃開著就留著（讓開、進室內才還）
   // 用不到的暫存圖馬上還：乾玻璃的光圖在下雨後、怪貼玻璃的厚度圖在怪掉下去後
   { let live = false; const m = setup(); m.g.over({ live: () => live, step() {}, draw() {}, at: () => false, rub() {}, clear() {}, lost() {} }); m.g.force({ weather: 'rain' }); m.frame(); m.frame(33); const wetOnly = m.log.textures.size; m.g.force({ weather: 'clear', wet: 0 }); m.frame(1100); m.frame(33); m.g.force({ weather: 'rain' }); m.frame(1100); m.frame(33); assert.equal(m.log.textures.size, wetOnly, 'rain after dry glass: the light map is given back'); live = true; m.frame(33); assert.equal(m.log.textures.size, wetOnly + 1, 'something on the glass: the drops it needs'); live = false; m.frame(33); assert.equal(m.log.textures.size, wetOnly, 'it fell off: given back'); }
@@ -451,7 +451,7 @@ void test('install R7：雨停、轉晴、乾了＝水珠的貼圖全部還回�
 // R7 這幾條規則的變異：在暫存副本上改一行、只跑名字裡有 R7 的測試，一定要有一條變紅
 const MUTANTS = {
   cameraBefore: ['odin-glass.mjs', 'drawn = frames; params = look();', 'drawn = frames;'], saveIgnored: ['odin-glass.mjs', "gfxMode(gfx()) === 'save' ? 0 : 1", '1'],
-  lightSame: ['odin-glass.mjs', 'share = 0.35 + 0.65 * p.k;', 'share = 1;'], lightFill: ['odin-glass.mjs', '{ rain: p.fall, slant, share }', '{ rain: p.fall, slant }'], popsOff: ['odin-glass.mjs', '* Math.min(1, 3 * p.k),', ','],
+  lightSame: ['odin-glass.mjs', 'share = (0.35 + 0.65 * p.k) * GLASS.water;', 'share = GLASS.water;'], lightFill: ['odin-glass.mjs', '{ rain: p.fall, slant, share, wind', '{ rain: p.fall, slant, wind'], popsOff: ['odin-glass.mjs', '* Math.min(1, 3 * p.k),', ','],
   keepsLightMap: ['odin-glass.mjs', ": giveBack('d') ?? null,", ': null,'], keepsField: ['odin-glass.mjs', ": giveBack('f') ?? null;", ': null;'],
   fineIgnored: ['odin-glass.mjs', 'rich = fine(),', 'rich = 1,'],
   airTakesWater: ['odin-glass.mjs', 'strength: Number(strength()), cam: camera(), proj:', 'strength: Number(strength()) * air(), cam: camera(), proj:'], airThinsAll: ['odin-glass.mjs', '* mix(GLASS.thin, 1, soft)', '* mix(0.1, 1, soft)'], airTakesFog: ['odin-glass.mjs', 'fog = p.mist > 0.02 ? p.fog : p.fog * soft', 'fog = p.fog * soft'],

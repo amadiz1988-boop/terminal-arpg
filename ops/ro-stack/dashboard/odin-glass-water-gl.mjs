@@ -3,7 +3,7 @@
 // （Tatarchuk, SIGGRAPH 2006 Advanced Real-Time Rendering 第 3 章）；水滴的樣子參考 RainEffect（Lucas Bebber, Codrops 2015，授權同 odin-glass-glsl.mjs 檔頭）。
 // 光學：水 1.333、球帽水滴（接觸角約 53°）。視線從水裡出到空氣，在彎的水面折射：像凸透鏡，裡面是上下顛倒的廣角風景；太斜的地方全反射＝暗邊；三色折射率不同＝大水滴邊緣一點點色散。
 // 風景讀一張 1/4 縮圖（sRGB＋縮圖鏈：顯示卡自動用線性光平均）：水滴把整個畫面縮進幾十個像素，本來就要讀縮小的版本，直接讀原圖會閃。
-import { WATER } from './odin-glass-water.mjs';
+import { RIM_GLSL, WATER } from './odin-glass-water.mjs';
 import { GLASS_VS } from './odin-glass-glsl.mjs';
 
 const NL = JSON.parse('"\\n"'); // 同 odin-glass-glsl.mjs：打包器會把字串裡的換行展開成真的行
@@ -52,19 +52,20 @@ export const HAZE_FS = ['#version 300 es', 'precision highp float; in vec2 vUv; 
 // 滿玻璃的細水珠：位置、大小、壽命都由編號的亂數決定（沒有頂點資料）。每顆活 14～60 秒就換一個地方重長（雨停 uTime 停住＝不再換）；剛被水滴滑過（uTrail）、手擦過（uWipe）的地方先沒有，再從小長回來。
 // 幾個像素大的水珠看不清裡面的風景，只算三個方向：下半看到上面的亮、上半看到下面的暗、中間是後面的景；每個頂點算一次，像素只內插
 export const BEAD_VS = [LENS,
-  'uniform sampler2D uTrail, uWipe; uniform vec4 uBead; uniform vec3 uHero; uniform vec2 uGrid; uniform float uWiped, uLife;', // uBead＝(時間, 有多濕, 濃度, 擦痕邊的水堆多高)；uGrid 幾欄幾列（一格一顆、格子裡隨機放＝不會疊成一串；第幾顆放哪一格是打散的：少畫幾顆＝到處都稀一點，其他的不換位置）；uHero＝主角 uv、那一圈留幾成
+  'uniform sampler2D uTrail, uWipe; uniform vec4 uBead; uniform vec3 uHero; uniform vec2 uGrid; uniform float uWiped, uLife, uWind;', // uBead＝(時間, 有多濕, 濃度, 擦痕邊的水堆多高)；uGrid 幾欄幾列（一格一顆、格子裡隨機放＝不會疊成一串；第幾顆放哪一格是打散的：少畫幾顆＝到處都稀一點，其他的不換位置）；uHero＝主角 uv、那一圈留幾成
   'out vec2 p; flat out vec3 cT, cM, cB; flat out vec4 vG; flat out vec2 vR; flat out vec3 vL;',
   'uint hu(uint x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }', // 整數雜湊（同 odin-glass-glsl.mjs hu）
   'float h1(uint a, uint b) { return float(hu(a * 1597334677U ^ b * 3812015801U) >> 8) / 16777216.0; }',
   'float patchy(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); uint a = uint(i.x) * 131U + uint(i.y); return mix(mix(h1(a, 900U), h1(a + 131U, 900U), f.x), mix(h1(a + 1U, 900U), h1(a + 132U, 900U), f.x), f.y); }', // 玻璃上有的地方水珠密、有的地方疏
-  'vec2 uv0; vec3 look(vec3 d, float l) { vec2 u = atOf(d, uv0); vec4 c = see(u, l); return beyond(c.rgb, d, u) + uLampC * c.a; }',
+  RIM_GLSL, 'vec2 uv0; vec3 look(vec3 d, float l) { vec2 u = atOf(d, uv0); vec4 c = see(u, l); return beyond(c.rgb, d, u) + uLampC * c.a; }',
   'void main() {',
   '  int nth = gl_VertexID / 3, corner = gl_VertexID % 3; uint i = uint(nth) + 1U; float t = uBead.x / mix(14.0, 60.0, h1(i, 1U)) + h1(i, 2U), gen = floor(t), f = t - gen; uint g = uint(int(gen)) * 16U;',
   '  float r = 0.0009 + 0.0021 * pow(h1(i, g + 5U), 2.6), late = h1(i, g + 6U); gl_Position = vec4(2.0, 2.0, 2.0, 1.0); if (r < 0.35 * uPx || h1(i, g + 7U) > uBead.y * 1.12) return;', // 不到三分之一個像素看不見、玻璃還沒那麼濕：先跳過，後面的都不用算
   '  uint col = uint(uGrid.x), at = uint(nth) * 7919U % (col * uint(uGrid.y)); vec2 cell = uSize / uGrid, uv = (vec2(at % col, at / col) + 0.5) * cell; uv = (uv + (vec2(h1(i, g + 3U), h1(i, g + 4U)) - 0.5) * (cell * 1.15 - r)) / uSize;',
+  '  float wet = 1.0 - uWind * (1.0 - g211Rim(uv * 2.0 - 1.0)); if (wet <= 0.0) return;', // 迎面風：中間沒有水（odin-glass-water.mjs rim）
   '  float gone = smoothstep(0.15, 0.5, texture(uTrail, uv).r), wv = 0.0; if (uWiped > 0.5) { wv = texture(uWipe, uv).r; gone = max(gone, smoothstep(0.25, 0.55, wv) * smoothstep(late * 0.7, late * 0.7 + 0.3, uLife)); }',
   '  float hero = 1.0 - smoothstep(0.12, 0.34, length((uv - uHero.xy) * uSize * vec2(1.0, 1.1)));',
-  '  r *= sqrt(smoothstep(0.0, 0.012, f) * smoothstep(1.0, 0.985, f) * smoothstep(late * 0.55, late * 0.55 + 0.4, 1.0 - gone)) * smoothstep(0.0, 0.12, uBead.y * 1.12 - h1(i, g + 7U)) * step(h1(i, g + 8U), uBead.z * mix(1.0, uHero.z, hero) * mix(0.30, 1.35, patchy(uv * uSize * 7.0)));',
+  '  r *= sqrt(smoothstep(0.0, 0.012, f) * smoothstep(1.0, 0.985, f) * smoothstep(late * 0.55, late * 0.55 + 0.4, 1.0 - gone)) * smoothstep(0.0, 0.12, uBead.y * 1.12 - h1(i, g + 7U)) * step(h1(i, g + 8U), wet * uBead.z * mix(1.0, uHero.z, hero) * mix(0.30, 1.35, patchy(uv * uSize * 7.0)));',
   '  if (uWiped > 0.5 && uBead.w > 0.0) { float h = 14.0 * uPx * 3.0 / uSize.y, side = texture(uWipe, uv + vec2(0.0, h)).r - texture(uWipe, uv - vec2(0.0, h)).r; r *= 1.0 + uBead.w * smoothstep(0.03, 0.25, abs(side) + wv) * smoothstep(0.62, 0.3, wv) * mix(0.1, 0.6, smoothstep(-0.15, 0.25, side)); }', // 手推到兩側的水：擦痕邊的細水珠比較大顆，下緣多一點（重力）
   '  if (r < max(0.0004, 0.35 * uPx)) return;',
   // 一顆一個三角形（剛好包住圓）；裡面看到什麼（flat）只在最後一個頂點算：GLES 3.0 規定 flat 取三角形最後那個頂點的值。不用 instancing：一個 instance 才三個頂點，很多顯示卡反而慢（軟體顯示卡慢十倍）
@@ -176,7 +177,7 @@ export function createWaterLayer({ gl, createProgram, fill, toss = () => {}, sen
       const Q = prog(), set = p => { const u = p.uniform, s = send(g, p); g.useProgram(p); for (const k in V) if (u[k]) s.uniform1i(u[k], V[k]); for (const k in W) if (u[k]) { const v = W[k]; if (typeof v === 'number') (k === 'uK' ? g : s).uniform1f(u[k], v); else if (v.length === 2) s.uniform2f(u[k], v[0], v[1]); else s.uniform3f(u[k], v[0], v[1], v[2]); } return u; }; // 只設這支程式用得到的
       g.enable(g.BLEND); if (field) { g.blendEquation(g.MAX); } else g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ZERO, g.ONE);
       if (n > 0 && !field && o.cast > 0) { const u = set(Q.shade); g.blendFuncSeparate(g.ONE, g.ONE_MINUS_SRC_ALPHA, g.ZERO, g.ONE); g.uniform2f(u.uGrow, 1.55, 0.0052); g.uniform2f(u.uCast, 0.045, o.cast); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, n); g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ZERO, g.ONE); } // 先畫影子：水珠蓋在上面才乾淨
-      if (beads > 0) { const u = set(Q.bead), cols = Math.max(1, Math.round(Math.sqrt(beads * o.size[0] / o.size[1]))), rows = Math.ceil(beads / cols); g.uniform4f(u.uBead, o.time, o.wet, o.dense, o.pushed); g.uniform2f(u.uGrid, cols, rows); g.uniform1f(u.uWiped, wipe ? 1 : 0); g.uniform1f(u.uLife, o.life); g.drawArrays(g.TRIANGLES, 0, 3 * Math.round(cols * rows * Math.min(1, share))); }
+      if (beads > 0) { const u = set(Q.bead), cols = Math.max(1, Math.round(Math.sqrt(beads * o.size[0] / o.size[1]))), rows = Math.ceil(beads / cols); g.uniform4f(u.uBead, o.time, o.wet, o.dense, o.pushed); g.uniform2f(u.uGrid, cols, rows); g.uniform1f(u.uWiped, wipe ? 1 : 0); g.uniform1f(u.uLife, o.life); g.uniform1f(u.uWind, o.wind ?? 0); g.drawArrays(g.TRIANGLES, 0, 3 * Math.round(cols * rows * Math.min(1, share))); }
       if (n > 0) { const u = set(Q.drop); g.uniform2f(u.uGrow, 1.18, 0.0006); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, n); }
       if (field) g.blendEquation(g.FUNC_ADD); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA); g.disable(g.BLEND);
       for (const i of [4, 3, 2, 1, 0]) { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, null); }
