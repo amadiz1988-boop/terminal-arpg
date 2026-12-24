@@ -222,7 +222,7 @@ const MUTANTS = {
   damageNotDeferred: ['glass', 'if (active && registered) { deferred = args; return undefined; }', ''],
   paneOff: ['glass', 'const dry = p.pane > 0.001,', 'const dry = false,'], // 12/22：斜帶改成環境倒影（光圖），下面兩條同步換錨點
   paneOnHero: ['glsl', 'add = L.rgb * uSheen * edge; }', 'add = L.rgb * uSheen; }'],
-  paneNotSent: ['glass', 'g.uniform1f(m.uPane, p.pane);', 'g.uniform1f(m.uPane, 0);'],
+  paneNotSent: ['glass', 'g.uniform1f(m.uPane, K.pane);', 'g.uniform1f(m.uPane, 0);'],
   wipeIgnored: ['explore', 'rubber = wipe(event.clientX, event.clientY);', 'rubber = false;'],
   wipeAlways: ['explore', 'rubber = wipe(event.clientX, event.clientY);', 'rubber = true;'],
   fogInCentre: ['glsl', '(uFilm + uMist * 0.95) * mix(0.12, 1.0, wind)', '(uFilm + uMist * 0.95)'],

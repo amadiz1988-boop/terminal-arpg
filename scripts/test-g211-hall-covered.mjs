@@ -14,7 +14,7 @@ const SHOT = () => {
     while (hallDraws.size && !hallHidden()) await __frames(1); let last = ''; for (let same = 0; same < 2;) { await new Promise(r => setTimeout(r, 250)); await __frames(2); const now = __shot(); same = now === last ? same + 1 : 0; last = now; } return last;
   };
   globalThis.__shot = () => { // 只拿掉和時間、亂數、夾具缺圖有關的；其餘（含血條寬度）逐字比
-    const g = document.querySelector('#game').cloneNode(true), bars = ['hpBar', 'spBar', 'baseBar', 'jobBar'].map(k => `${k} ${document.getElementById(k).style.width}`).join('｜');
+    const g = document.querySelector('#game').cloneNode(true), bars = ['hpBar', 'spBar', 'baseBar'].map(k => `${k} ${document.getElementById(k).style.width}`).join('｜');
     for (const n of g.querySelectorAll('gm-n, gm-d, canvas, .gm-flow, #mapFreshness, #duration, #logLatency, #logPing, #odinEyeToggle, #damageFloatLayer, .odin-eye-layer, .odin-eye-damage, .odin-fs-bar, .odin-minimap')) n.replaceChildren();
     for (const n of g.querySelectorAll('*')) for (const a of ['style', 'src', 'title', 'width', 'height', 'data-gm-live', 'data-gm-text', 'data-media-ending', 'data-media-state', 'data-damage-fallback', 'data-asset-status', 'data-wall', 'data-level', 'aria-hidden', 'hidden']) if (a !== 'title' || n.id === 'mapFreshness' || n.id === 'logLatency') n.removeAttribute(a);
     for (const a of ['data-background-mode', 'data-fallback-reason', 'title']) g.querySelector('#minimap').removeAttribute(a); // 小地圖捲在畫面外就不畫，記號看當時在不在畫面上
@@ -51,7 +51,7 @@ async function play([cover, change]) {
   renderNativeCombatBatch([{ kind: 'missing', cursor: '6', replay: false, unexplained: false, mergeKey: 'm', count: 3, why: ['SLOW_VIEWER'], line: '略過 3 筆' }, hit(8)]);
   renderNativeCombatBatch([{ kind: 'missing', replay: false, unexplained: false, mergeKey: 'm', count: 2, why: ['SLOW_VIEWER'], line: '略過 2 筆' }]); renderNativeCombatBatch([{ kind: 'missing', replay: false, unexplained: false, mergeKey: 'm', count: 4, why: ['SLOW_VIEWER'], line: '略過 4 筆' }]);
   renderEventDelta(['Base Level Up!'], false); await frames(2);
-  push({ derived: { map: 'prontera', playerX: 150, playerY: 150 }, character: { map: 'prontera' } }); renderEventDelta(['Job Level Up!'], false); await frames(2); // 換地圖：換圖那一列、之後的列屬於新地圖
+  push({ derived: { map: 'prontera', playerX: 150, playerY: 150 }, character: { map: 'prontera' } }); renderEventDelta(['Base Level Up!'], false); await frames(2); // 換地圖：換圖那一列、之後的列屬於新地圖
   renderNativeCombatBatch([hit(9)]); await frames(1);
   const sound = sounds.length, kicked = odinDamageView.field().beams.some((b, i) => b.kick !== beams[i]);
   out.now = { hp: lastState.derived.hp, bag: inventoryItems.find(x => x.itemKey === 'k2').amount, map: nativeLogMap, live: [minimapLive.map, minimapLive.playerX], ids: nativeCombatEventIds.size, cursor: nativeCombatEventId, sound, kicked };

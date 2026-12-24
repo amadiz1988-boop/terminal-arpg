@@ -130,6 +130,11 @@ const gainOf = (l, kind) => { const e = entryOf(kind), n = Number(l.night) || 0;
 // 空氣（camera-polish 2；使用者 12/22 參考片的遠景）：遠處的地淡成「鏡頭朝的那個方位」天空的地平線色——黃昏向陽與背陽差三倍亮，用整圈平均會接不上。
 // band：這一刻在畫的照片（draw 記下）；沒有照片、星雲＝漸層的地平線色。mv：Legacy 的 modelView（視線＝第三列反向）。回傳 [r, g, b]。
 let band = [], air = null;
+// 畫面上看得到的太陽在哪裡：照片的太陽高度是拍照那一刻的（SUN_UP，度，量法同 sun），不是遊戲時刻的 → 玻璃的光暈對準它（odin-glass.mjs glassParams seen）。
+// up 高度（沒有照片＝漸層畫的太陽在真的位置：null）、turn 比真的方位多轉幾度（雲飄）、k 換照片時舊的退、新的進（中途 0，光暈不會跳過去）
+const SUN_UP = Object.freeze({ clear: 48.5, cloudy: 43.4, dusk: 6.9 });
+let seenSun = { up: null, turn: 0, k: 1 };
+export const photoSun = () => seenSun;
 const rimAt = (rim, u) => { const x = ((u % 1) + 1) % 1 * 16 - 0.5, i = Math.floor(x), a = rim[(i + 16) % 16], b = rim[(i + 1) % 16]; return a.map((v, c) => v + (b[c] - v) * (x - i)); };
 export function skyAir(mv) {
   const u = Math.atan2(-mv[2], -mv[10]) / (2 * Math.PI), rest = band.reduce((r, b) => r - b.weight, 1), rims = band.map(b => rimAt(b.rim, u + b.off));
@@ -253,6 +258,8 @@ export function createSky({ load, small = () => false } = {}) {
       const a = shown ?? incoming, b = incoming ?? a; // 沒有照片時兩個單元綁 null（取樣得 0，權重也是 0）
       const parts = [[shown, fits(shown) ? 1 - mix : 0], [incoming, fits(incoming) ? mix : 0]];
       band = parts.filter(([s, w]) => w > 0 && entryOf(s.kind).rim).map(([s, weight]) => ({ rim: entryOf(s.kind).rim, weight, off: offset(s.kind, look.sun, tick), gain: gainOf(look, s.kind) }));
+      const [top, next] = [...parts.map(([s, w]) => [s ? SUN_UP[s.kind] ?? null : null, w]), [null, 1 - parts[0][1] - parts[1][1]]].sort((x, y) => y[1] - x[1]);
+      seenSun = { up: top[0], turn: top[0] === null ? 0 : -360 * PHOTO.drift * Math.sin(2 * Math.PI * tick / 1000 / PHOTO.period), k: top[1] - next[1] };
       gl.uniform4f(uniforms.uAir, ...(air && look.cave !== true ? [...air.rgb, air.top] : [0, 0, 0, 0]));
       gl.uniform4f(uniforms.uMix, parts[0][1], parts[1][1], a ? offset(a.kind, look.sun, tick) : 0, b ? offset(b.kind, look.sun, tick) : 0);
       gl.uniform3f(uniforms.uGainA, ...(a ? gainOf(look, a.kind) : [1, 1, 1])); gl.uniform3f(uniforms.uGainB, ...(b ? gainOf(look, b.kind) : [1, 1, 1]));

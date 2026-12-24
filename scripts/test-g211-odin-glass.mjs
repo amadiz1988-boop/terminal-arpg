@@ -230,7 +230,7 @@ void test('install R7：平衡器收掉薄霧那兩級真的省：雨天不畫�
   const wet = fills('21:00', { weather: 'rain' }); draws(per(wet), wet, 4, [2.2, 3], 1, '縮圖＋霧＋合成＋細水珠；大水滴一次'); const kept = wet.log.textures.size, n = wet.g.diagnostics().water.n; air = 0; wet.frame(); draws(per(wet), wet, 2.5, [2.1, 2.5], 1, '收掉薄霧：不畫霧、縮圖隔一格'); assert.deepEqual([wet.u.uFilm[0], wet.u.uFog[0]], [0, 0]);
   for (let i = 0; i < 10; i++) { air = i % 2; wet.frame(); wet.frame(); assert.equal(wet.log.textures.size, kept, '回來不重配'); } assert.ok(Math.abs(wet.g.diagnostics().water.n - n) < 40, '同一批水珠');
   air = 1; const west = camLevel(environment('prontera', T('17:20')).sun.az), sunny = fills('17:20', { weather: 'clear', wet: 1 }, { camera: () => west, projection: () => PROJ }); assert.ok(sunny.g.params().key.front > 0.5, '太陽在前面'); draws(per(sunny), sunny, 5, [3.2, 4], 2, '再加光暈一張、影子一次'); air = 0; sunny.frame(); draws(per(sunny), sunny, 2.5, [2.1, 2.5], 1, '收掉薄霧：光暈、影子也不畫');
-  let turn = 0; air = 1; const dry = fills('12:00', { weather: 'clear', wet: 0 }, { camera: () => camYaw(turn += 2) }); assert.deepEqual(per(dry), [2 + more(dry), 0], '倒影圖＋合成，每格'); air = 0; dry.frame(); const [all] = per(dry, 60), slow = all - more(dry); assert.ok(slow > 1.1 && slow < 1.25, `60 格約 10 張：${slow}`);
+  let turn = 0; air = 1; const dry = fills('23:00', { weather: 'clear', wet: 0 }, { camera: () => camYaw(turn += 2) }); assert.deepEqual(per(dry), [2 + more(dry), 0], '倒影圖＋合成，每格'); air = 0; dry.frame(); const [all] = per(dry, 60), slow = all - more(dry); assert.ok(slow > 1.1 && slow < 1.25, `60 格約 10 張：${slow}`);
   }
 });
 
@@ -286,7 +286,7 @@ void test('G2 鏡頭軸：右＝m[0] m[8]、上＝m[1] m[9]（單位化）；沒
 });
 
 void test('G2 光暈（PLAN §3、中控「依太陽高度角、鏡頭前方」）：晨昏最強、正午淡但有（使用者 ②）、夜裡與陰雨霧沒有、室內沒有', () => {
-  const at = (h, yaw) => P('clear', h, 'prontera', { cam: camYaw(yaw) }), dawn = at('06:25', 93), noon = at('12:00', 180), dusk = at('17:40', 267), night = P('clear', '23:00'); // 鏡頭面向太陽
+  const at = (h, yaw) => P('clear', h, 'prontera', { cam: camYaw(yaw) }), dawn = at('06:25', 93), noon = P('clear', '12:00', 'prontera', { cam: camLevel(180, -20) }), dusk = at('17:40', 267), night = P('clear', '23:00'); // 鏡頭面向太陽
   assert.ok(dawn.flare > 0.5 && dusk.flare > 0.5, `dawn ${dawn.flare} dusk ${dusk.flare}`);
   assert.ok(noon.flare > 0.1 && noon.flare < dawn.flare * 0.7, `noon ${noon.flare}`);
   assert.equal(night.flare, 0);
@@ -311,10 +311,10 @@ void test('R5 光的位置＝真的方向投影到畫面：和「很遠的那一
   assert.ok(back(0).at[0] > 1.1, `the light comes in from the right edge (${back(0).at})`); assert.ok(back(180).at[0] < -0.1, 'camera south: from the left');
   let was = null; for (let y = 0; y <= 360; y += 1) { const p = lightOnGlass(cameraFrame(camLevel(y)), sunVector(8, 93), PROJ).at; if (was && Math.abs(y - 93) < 80) assert.ok(Math.hypot(p[0] - was[0], p[1] - was[1]) < 0.75, `turning the camera 1° at ${y}: the light jumps ${was} → ${p}`); was = p; }
 });
-void test('R5 光暈的強弱：面向太陽全亮、在背後只剩 GLASS.behind（不畫假太陽）；早上從右邊、黃昏從左邊（鏡頭朝北）；太陽越低整片玻璃越發霧、光越紅', () => {
+void test('R5 光暈的強弱：面向太陽全亮、在背後沒有（晴天，使用者 12/24「像雲的霧氣」）、沙天只剩 GLASS.behind；早上從右邊、黃昏從左邊（鏡頭朝北）；太陽越低整片玻璃越發霧、光越紅', () => {
   const az = environment('prontera', T('06:25')).sun.az, facing = P('clear', '06:25', 'prontera', { cam: camLevel(az), proj: PROJ }), behind = P('clear', '06:25', 'prontera', { cam: camLevel(az + 180), proj: PROJ });
   assert.ok(facing.flare > 0.95 && facing.key.front === 1, `facing the sun ${facing.flare}`); assert.ok(Math.abs(facing.sun[0] - 0.5) < 0.02, 'facing: the sun is at the middle');
-  assert.ok(Math.abs(behind.flare / facing.flare - GLASS.behind) < 0.02 && behind.key.front === 0, `behind ${behind.flare}`); assert.ok(GLASS.behind <= 0.3, 'behind: a faint slanting light only');
+  assert.ok(behind.flare === 0 && behind.dirt === 0 && behind.halo[1] === 0 && behind.key.front === 0, `behind on a clear day: clean glass ${behind.flare}`); const sand = yaw => P('sand', '06:25', 'morocc', { cam: camLevel(az + yaw), proj: PROJ }).flare; assert.ok(sand(0) > 0.1 && Math.abs(sand(180) / sand(0) - GLASS.behind) < 0.02, `sand, as before: behind ${sand(180)}, facing ${sand(0)}`); assert.ok(GLASS.behind <= 0.3, 'behind: a faint slanting light only');
   assert.ok(P('clear', '06:25').sun[0] > 1, `morning, camera north: from the right (${P('clear', '06:25').sun})`); assert.ok(P('clear', '17:40').sun[0] < 0, `evening: from the left (${P('clear', '17:40').sun})`);
   const noon = P('clear', '12:00', 'prontera', { cam: camLevel(180), proj: PROJ }); assert.ok(noon.sun[1] > 1.2, `noon: above the top edge (${noon.sun})`);
   assert.ok(facing.low > noon.low + 0.3 && noon.low === 1, `a low sun fogs the whole glass (${facing.low}, noon ${noon.low})`);
@@ -332,9 +332,18 @@ void test('R7 雨量與凝結：中雨 1、暴雨 1.6（打上來比較多）、
   const dry = P('clear', '12:00'); assert.equal(dry.dew + dry.fall, 0); assert.equal(glassParams(environment('prontera', T('12:00'), 'clear'), 0.4).dew, 0.4, 'after the rain: as wet as the glass');
 });
 
-void test('G2 髒污、反光（使用者 ②）：白天才有、正午最明顯；陰雨天髒污沒有、反光剩一點；夜裡都沒有', () => {
-  const dawn = P('clear', '06:25'), noon = P('clear', '12:00'), rain = P('rain', '12:00'), night = P('clear', '23:00');
-  assert.ok(noon.dirt > dawn.dirt * 2 && dawn.dirt > 0, `dirt ${dawn.dirt} ${noon.dirt}`);
+void test('晴天的玻璃（使用者 12/24「有一層像雲的霧氣，沒看到光暈」）：沒有雲影樹影；光暈中心對準天空照片裡的太陽、跟著雲飄、換照片時先淡掉；水珠的光照舊用真的太陽；其他天氣、夜裡全部照舊', () => {
+  const o = { cam: camLevel(180, -40), proj: PROJ }, seen = { up: 48.5, turn: 3, k: 1 }, az = environment('prontera', T('12:00')).sun.az, real = P('clear', '12:00', 'prontera', o), noon = P('clear', '12:00', 'prontera', { ...o, seen });
+  const at = lightOnGlass(cameraFrame(o.cam), sunVector(48.5, az + 3), PROJ).at; assert.ok(Math.hypot(noon.sun[0] - at[0], noon.sun[1] - at[1]) < 1e-9 && Math.abs(noon.sun[1] - real.sun[1]) > 0.1, `the halo is on the sun of the picture (${noon.sun}), not where the clock puts it (${real.sun})`);
+  assert.deepEqual([noon.key.at, noon.beam], [real.key.at, real.beam], 'the light in the drops: as before'); assert.equal(noon.key.pane, 0, 'no clouds on the glass'); assert.equal(noon.pane, GLASS.pane.day, 'the bent rim stays');
+  assert.ok(noon.flare > 0.5 && noon.halo[0] > 3 && Math.abs(noon.halo[1] - noon.flare * GLASS.halo.top) < 1e-9, `one round halo ${noon.halo}`);
+  const half = P('clear', '12:00', 'prontera', { ...o, seen: { ...seen, k: 0.5 } }), swap = P('clear', '12:00', 'prontera', { ...o, seen: { ...seen, k: 0 } }); assert.ok(Math.abs(half.flare - noon.flare / 2) < 1e-9 && swap.flare === 0, 'one picture gives way to the other: the halo fades, it does not jump');
+  for (const [k, h, map] of [['sand', '12:00', 'morocc'], ['cloudy', '12:00'], ['rain', '12:00'], ['fog', '10:00'], ['snow', '12:00'], ['clear', '23:00']]) { const a = P(k, h, map, o); assert.deepEqual(P(k, h, map, { ...o, seen }), a, `${k} ${h}: the picture's sun changes nothing`); assert.ok(a.key.pane === a.pane && a.halo[0] === 2.2 && Math.abs(a.halo[1] - 0.55 * a.flare) < 1e-12, `${k} ${h}: the glass as before`); }
+});
+
+void test('G2 髒污、反光（使用者 ②）：白天才有；晴天的髒污只跟著光暈（12/24）；陰雨天髒污沒有、反光剩一點；夜裡都沒有', () => {
+  const dawn = P('clear', '06:25'), noon = P('clear', '12:00'), sand = P('sand', '12:00', 'morocc'), rain = P('rain', '12:00'), night = P('clear', '23:00');
+  assert.ok(noon.dirt === 0 && dawn.dirt === 0 && sand.dirt > 0, `dirt ${dawn.dirt} ${noon.dirt} ${sand.dirt}`);
   assert.ok(noon.sheen > 0.9 && dawn.sheen < 0.5 && dawn.sheen > 0.2, `sheen ${dawn.sheen} ${noon.sheen}`);
   assert.equal(rain.dirt, 0); assert.ok(rain.sheen > 0.2 && rain.sheen < 0.4);
   assert.equal(night.dirt, 0); assert.equal(night.sheen, 0);
@@ -405,16 +414,18 @@ void test('install G2：每幀把光暈、霧、斜流送進著色器；斜度�
   cam = camYaw(yaw + 90); s.frame(16);
   assert.ok(s.g.params().slant < 0, 'the camera turned: the target follows the same frame (not once a second)');
 });
-void test('install G2：清晨晴天乾玻璃＝只有光暈／霧（不畫水珠）；正午晴天連縮圖都不做', () => {
-  for (const [lean, dawn, noon] of [[false, 4, 2], [true, 6, 4]]) { // 舊玻璃（退回開關）；省力玻璃（12/24 FPS-L1，預設）每格多「1/4 小圖」一筆、浮塵另一筆
-  const s = recordingSetup({ clock: () => T('06:25'), lean: () => lean }); s.g.force({ ms: T('06:25'), weather: 'clear', wet: 0 });
+void test('install G2：清晨晴天乾玻璃＝只有光暈／霧（不畫水珠）；正午晴天連縮圖都不做；太陽在背後＝光圖不畫（12/24），只剩合成', () => {
+  for (const [lean, dawn, noon, back] of [[false, 5, 2, 1], [true, 5, 4, 2]]) { // 舊玻璃（退回開關）；省力玻璃（12/24 FPS-L1，預設）每格多「1/4 小圖」一筆、浮塵另一筆
+  const sun = (h, d, p) => () => camLevel(environment('prontera', T(h)).sun.az + d, p), s = recordingSetup({ clock: () => T('06:25'), lean: () => lean, camera: sun('06:25', -14), projection: () => PROJ }); s.g.force({ ms: T('06:25'), weather: 'clear', wet: 0 }); // 太陽在畫面右邊緣外一點
   s.frame(); s.frame(); const before = s.log.draws, wet = s.log.instanced; s.frame(40);
   assert.equal(s.g.diagnostics().active, true); assert.equal(s.g.diagnostics().water, null);
   assert.equal(s.log.instanced, wet, 'no drops'); assert.ok(s.u.uFlare[0] > 0.2); assert.ok(s.u.uSun[0] > 1, 'the light comes from the right');
-  assert.equal(s.log.draws - before, dawn, 'dawn mist: small scene + haze + light map + composite');
-  const n = recordingSetup({ clock: () => T('12:00'), lean: () => lean }); n.g.force({ ms: T('12:00'), weather: 'clear', wet: 0 });
+  assert.equal(s.log.draws - before, dawn, 'dawn mist, facing the sun: small scene + haze + halo in the mist + light map + composite');
+  const n = recordingSetup({ clock: () => T('12:00'), lean: () => lean, camera: sun('12:00', 0, -50), projection: () => PROJ }); n.g.force({ ms: T('12:00'), weather: 'clear', wet: 0 });
   n.frame(); n.frame(40); const b2 = n.log.draws; n.frame(40);
-  assert.equal(n.log.draws - b2, noon, 'noon clear: light map + composite only');
+  assert.equal(n.log.draws - b2, noon, 'noon clear, the sun in the picture: light map + composite only');
+  const b = recordingSetup({ clock: () => T('12:00'), lean: () => lean, camera: sun('12:00', 180), projection: () => PROJ }); b.g.force({ ms: T('12:00'), weather: 'clear', wet: 0 }); b.frame(); b.frame(40); const b3 = b.log.draws; b.frame(40);
+  assert.equal(b.log.draws - b3, back, 'noon clear, the sun behind: nothing on the glass but its rim'); assert.equal(b.u.uSheen[0], 0, 'and no stale light map is read');
   }
 });
 // 工作單 R7「要有省電與標準兩級；做不到就減水珠數，不減每顆的質感」；淡（使用者 12/09 ⑤ 關／淡／標準）＝水少一點，不是把水滴變半透明

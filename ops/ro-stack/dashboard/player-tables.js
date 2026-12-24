@@ -176,7 +176,7 @@ const jobNames = {
       name: '超級初心者',
       destination: '克里圖拉學院',
       transport: '新生快速引導',
-      requirement: 'Base Lv.45、Job Lv.10',
+      requirement: 'Base Lv.45',
     },
     taekwon: {
       name: '跆拳',
@@ -314,7 +314,6 @@ const combatSounds = {
   portal: `${officialCombatSoundRoot}/portal.wav`,
   heal: `${officialCombatSoundRoot}/heal.wav`,
   levelUp: `${officialCombatSoundRoot}/level_up.wav`,
-  jobLevelUp: `${officialCombatSoundRoot}/job_level_up.wav`,
   success: `${officialCombatSoundRoot}/success.wav`,
   failure: `${officialCombatSoundRoot}/failure.wav`,
 };
