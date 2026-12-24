@@ -39,7 +39,7 @@ export function openSellList(controller) {
   const unwatch = stopWhenAway(queue), close = () => { queue.stop('已停止'); unwatch(); layer.remove(); document.body.classList.remove('bag-tidy-open'); };
   // Any service closes to the World Tree services (user, 12/24): the 世界樹 tab, as its own key does it. Leaving closes this list too.
   const home = () => { close(); document.querySelector('#game .tabs > button[data-tab="quests"]')?.click(); };
-  const list = createTradeList({verb: '賣出', start: lines => queue.start(lines), stop: () => queue.stop('你按了停止'), done: home});
+  const list = createTradeList({verb: '賣出', first: '雜物', start: lines => queue.start(lines), stop: () => queue.stop('你按了停止'), done: home});
   const update = () => { queue.step(); if (!queue.running && shop()) list.setLines(sellLines((controller.snapshot.inventory ?? []).map(displayItem), shop().sell)); };
   back.type = 'button'; back.addEventListener('click', home);
   sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', '賣東西');

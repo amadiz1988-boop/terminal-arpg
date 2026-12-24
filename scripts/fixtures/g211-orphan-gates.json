@@ -43,7 +43,6 @@
     "scripts/test-hunt-settings-model.mjs",
     "scripts/test-j3-voice-lifecycle.mjs",
     "scripts/test-job-change-service.mjs",
-    "scripts/test-kafra-resize.mjs",
     "scripts/test-kafra-web.mjs",
     "scripts/test-legacy-item-rule-migration.mjs",
     "scripts/test-login-register-backend.mjs",

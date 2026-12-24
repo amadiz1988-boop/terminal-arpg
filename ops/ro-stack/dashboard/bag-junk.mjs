@@ -24,7 +24,7 @@ export function sellLines(inventory, sell) {
     if (item?.itemId !== quote.itemId || item.equipped || !zero(item.equipMask) || !(quote.unitPrice > 0)) return [];
     const locked = item.fv !== undefined ? !zero(item.fv) : quote.locked;
     return [{key: `${quote.inventoryIndex}:${quote.itemId}`, item, inventoryIndex: quote.inventoryIndex, itemId: quote.itemId, quantity: Math.min(item.amount, quote.amount), unitPrice: quote.unitPrice,
-      group: groupOf(item), locked: locked === true, unsure: locked === undefined, valuable: isValuable(item), ticked: isJunk(item) && locked === false && quote.plain !== false}];
+      group: groupOf(item), locked: locked === true, fixed: locked === true, unsure: locked === undefined, valuable: isValuable(item), ticked: isJunk(item) && locked === false && quote.plain !== false}];
   }).sort((a, b) => b.quantity * b.unitPrice - a.quantity * a.unitPrice);
 }
 export const totalOf = lines => lines.reduce((sum, line) => sum + line.quantity * (line.unitPrice ?? 0), 0);

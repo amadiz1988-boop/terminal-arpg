@@ -64,6 +64,7 @@
     "scripts/test-g211-fix7-auction-get.mjs",
     "scripts/test-g211-fix7-gacha-get.mjs",
     "scripts/test-g211-bag-tidy.mjs",
+    "scripts/test-g211-kafra-list.mjs",
     "scripts/test-g211-trade-list-browser.mjs",
     "scripts/test-g211-world-tree-home.mjs",
     "scripts/test-g211-fix7-service-get.mjs",
@@ -1056,8 +1057,7 @@
   ],
   [
     "node",
-    "--max-old-space-size=2048",
-    "scripts/test-kafra-resize.mjs"
+    "--max-old-space-size=2048"
   ],
   [
     "node",

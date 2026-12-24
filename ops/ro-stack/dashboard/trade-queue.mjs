@@ -1,8 +1,8 @@
 // Native takes one bag row per command, so a list goes out one after another: the next one only after the last one is confirmed and the pushed bag has refreshed the
 // rows (the same order as the merchant's 多選, merchant-frozen-ui.mjs pump). A refusal or an unsure result stops the rest; nothing is sent twice.
-//   const queue = createTradeQueue({controller, rowOf(line) -> the current row | null, submit(line, row) -> Promise, changed(queue)});
+//   const queue = createTradeQueue({controller, say(code) -> 中文, rowOf(line) -> the current row | null, submit(line, row) -> Promise, changed(queue)});
 //   queue.start(lines); then queue.step() on every update of the controller.
-export function createTradeQueue({controller, rowOf, submit, changed = () => {}}) {
+export function createTradeQueue({controller, rowOf, submit, changed = () => {}, say = code => code}) {
   let lines = [], waiting = null;
   const queue = {
     total: 0, done: 0, left: 0, running: false, reason: '', doneLines: [],
@@ -22,14 +22,14 @@ export function createTradeQueue({controller, rowOf, submit, changed = () => {}}
       if (!queue.running) return;
       if (waiting) {
         if (controller.state === 'CONFIRMED') { queue.done++; queue.left--; queue.doneLines.push(waiting); waiting = null; changed(queue); }
-        else if (controller.state === 'REJECTED') return queue.stop(text(controller.detail) || '伺服器沒有接受', false);
+        else if (controller.state === 'REJECTED') return queue.stop(`${waiting.item?.name ? `「${waiting.item.name}」` : ''}${text(controller.detail) || '伺服器沒有接受'}`, false);
         else if (['UNCERTAIN', 'CLOSED', 'CHECKING'].includes(controller.state)) return queue.stop('伺服器太久沒回覆');
         else return;
       }
       if (!lines.length) { queue.running = false; changed(queue); return; }
       if (controller.busy || controller.pending || controller.stateLoading || controller.categoryLoading) return;
       const line = lines[0], row = rowOf(line);
-      if (row && row.inventoryGeneration !== controller.snapshot?.inventoryGeneration) return; // the pushed bag is still on its way
+      if (row && row.inventoryGeneration !== undefined && row.inventoryGeneration !== controller.snapshot?.inventoryGeneration) return; // the pushed bag is still on its way
       if (!row) return queue.stop('背包內容變了，請重新打開清單');
       if (line.unitPrice !== undefined && row.unitPrice !== line.unitPrice) return queue.stop('價格變了，請重新打開清單');
       lines.shift(); waiting = line;
@@ -38,7 +38,7 @@ export function createTradeQueue({controller, rowOf, submit, changed = () => {}}
     },
   };
   // A reason the player can read: Native's codes are English.
-  const text = value => (typeof value === 'string' && /[\u4e00-\u9fff]/.test(value) ? value : '');
+  const text = code => { const value = typeof code === 'string' ? say(code) : ''; return /[\u4e00-\u9fff]/.test(value) ? value : ''; };
   return queue;
 }
 

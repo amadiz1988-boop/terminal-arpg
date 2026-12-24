@@ -105,6 +105,7 @@ test('closed, connection lost or switched away: stops at what is sold, and comin
 test('the list keeps nothing in storage, and both keys end at the World Tree services', () => {
   const tidy = readFileSync(new URL(D + 'bag-tidy.mjs', import.meta.url), 'utf8'), queue = readFileSync(new URL(D + 'trade-queue.mjs', import.meta.url), 'utf8');
   const list = readFileSync(new URL(D + 'trade-list.mjs', import.meta.url), 'utf8');
-  for (const source of [tidy, queue, list]) assert.doesNotMatch(source, /Storage|setInterval|setTimeout|fetch\(/);
+  for (const source of [tidy, queue, list]) assert.doesNotMatch(source, /(local|session)Storage|setInterval|fetch\(/);
+  for (const source of [tidy, queue]) assert.doesNotMatch(source, /setTimeout/); // the list's one timer is the long press
   assert.match(tidy, /done: home\}/); assert.match(tidy, /back\.addEventListener\('click', home\)/); assert.match(tidy, /data-tab="quests"/);
 });

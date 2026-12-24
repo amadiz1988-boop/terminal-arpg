@@ -220,9 +220,11 @@ test('UNCERTAIN: 保留原指令，晚到 CONFIRMED 只完成一次不讀服務'
 // Real UI module + session + command bus + HTTP decoder + teleport lock; only the DOM/transport are fixtures.
 // This is deterministic UI integration, not canonical-runtime or browser acceptance.
 class EntryElement extends EventTarget {
-  constructor(tag) { super(); Object.assign(this, {tag, children: [], dataset: {}, className: '', hidden: false, readyState: 3}); }
+  constructor(tag) { super(); Object.assign(this, {tag, children: [], dataset: {}, className: '', hidden: false, readyState: 3, style: {setProperty() {}}}); }
+  get lastChild() { return this.children.at(-1) ?? null; }
   get classList() { return {contains: c => this.className.split(' ').includes(c),
     add: c => { if (!this.classList.contains(c)) this.className += ` ${c}`; },
+    toggle: (c, on) => (on ? this.classList.add(c) : this.classList.remove(c)),
     remove: c => { this.className = this.className.split(' ').filter(x => x !== c).join(' '); }}; }
   matches(selector) {
     if (selector.includes(',')) return selector.split(',').some(s => this.matches(s));
