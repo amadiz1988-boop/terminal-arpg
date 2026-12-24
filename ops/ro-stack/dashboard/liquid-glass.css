@@ -93,3 +93,90 @@ body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
 /* ===== World Tree services (12/24) ===== */
 /* The rim alone, for a piece whose own ::after is taken (the service cards show their busy pill there): put it on a child without a position. */
 .lg-rim::after { content: ''; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; background: var(--lg-edge); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+
+/* ===== 服務外殼（service-shell.mjs）：世界樹七個服務同一種框 =====
+   上半是角色影片，下半一塊霧面板子。整個外殼只有板子這一層模糊，裡面的格子都是半透明底色加亮邊。
+   --svc-top／--svc-bottom：板子的上下緣；.svc-short 的板子高度跟著內容，影片露出更多。 */
+#game .svc { --svc-top: calc(64.5dvh - 258px); --svc-bottom: 122px; --svc-hair: rgb(255 255 255 / 16%); --svc-lit: linear-gradient(rgb(255 255 255 / 18%), rgb(255 255 255 / 18%)), var(--lg-field); --svc-up: linear-gradient(rgb(255 255 255 / 12%), rgb(255 255 255 / 12%)), var(--lg-field);
+  position: fixed; inset: 0; z-index: 15; display: flex; flex-direction: column; justify-content: flex-end; box-sizing: border-box; padding: 0 8px var(--svc-bottom); pointer-events: none; color: var(--lg-ink); font: 500 14px/1.35 "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+#game .svc *, #game .svc *::before, #game .svc *::after { box-sizing: border-box; letter-spacing: 0; text-shadow: none; }
+#game .svc [hidden] { display: none !important; }
+#game .svc button { appearance: none; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 99px; background: none; box-shadow: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
+#game .svc button:disabled { cursor: default; }
+#game .svc button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#game .svc-film { position: absolute; inset: 40px 0 auto; height: 400px; overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 36px 78%, transparent); mask: linear-gradient(transparent, #000 36px 78%, transparent); }
+#game .svc-film video { width: 100%; height: 100%; object-fit: cover; }
+#game .svc-cap { position: relative; z-index: 2; display: flex; align-items: center; min-height: 36px; margin: 0 6px 9px; }
+#game .svc-plate { position: relative; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 13px; border-radius: 99px; background: var(--lg-dark); font-size: 13px; font-weight: 700; }
+#game .svc-plate small, #game .svc-song { font-size: 12px; font-weight: 600; color: var(--lg-ink-soft); }
+#game .svc-song { margin-left: 8px; min-width: 0; padding: 4px 10px; border-radius: 99px; background: var(--lg-dark); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#game .svc-song:empty { display: none; }
+#game .svc-sound { position: relative; inset: auto; margin-left: auto; pointer-events: auto; }
+#game .svc .svc-sound .service-audio-button { border: 0 !important; background: var(--lg-dark) !important; color: #fff !important; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none !important; }
+#game .svc .svc-sound .service-audio-button[data-audio-state="off"] { color: var(--lg-ink-alert) !important; }
+#game .svc-board { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; height: calc(100dvh - var(--svc-top) - var(--svc-bottom)); flex: none; padding: 10px 12px 12px; pointer-events: auto; }
+#game .svc-short .svc-board { height: auto; max-height: calc(100dvh - var(--svc-top) - var(--svc-bottom)); }
+#game .svc-short .svc-film { height: auto; bottom: calc(var(--svc-bottom) + 40px); }
+#game .svc-folded .svc-board { height: auto; }
+#game .svc-folded .svc-board > :not(.svc-head) { display: none; }
+#game .svc-head { display: flex; align-items: center; gap: 6px; flex: none; height: 34px; padding-left: 4px; }
+#game .svc-head h2 { margin: 0; font: 700 19px/26px "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: #fff; white-space: nowrap; }
+#game .svc-aside { display: flex; align-items: center; gap: 5px; margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#game .svc-aside img { width: 20px; height: 20px; object-fit: contain; }
+#game .svc .svc-round { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--lg-field); }
+#game .svc .svc-round::before { content: ''; width: 12px; height: 2px; border-radius: 2px; background: #fff; }
+#game .svc .svc-x::before { width: 14px; height: 14px; border-radius: 0; background: linear-gradient(45deg, transparent 44%, #fff 44% 56%, transparent 56%), linear-gradient(-45deg, transparent 44%, #fff 44% 56%, transparent 56%); }
+#game .svc-folded .svc-min::before { width: 11px; height: 11px; border: 2px solid #fff; border-radius: 3px; background: none; }
+#game .svc-seg { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex: none; height: 38px; padding: 3px; border-radius: 99px; background: var(--lg-field); }
+#game .svc-seg button { position: relative; font-weight: 600; line-height: 18px; color: var(--lg-ink-soft); }
+#game .svc-seg button[aria-selected="true"], #game .svc-seg button[aria-pressed="true"] { color: #fff; font-weight: 700; background: rgb(255 255 255 / 20%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%), inset 0 1px 0 rgb(255 255 255 / 50%), 0 2px 8px rgb(8 16 40 / 26%); }
+#game .svc-seg .svc-dot { position: absolute; right: 14px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: #ff5d52; }
+#game .svc-body { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
+#game .svc-short .svc-body { flex: 0 1 auto; }
+#game .svc-foot { display: grid; gap: 8px; flex: none; }
+#game .svc-foot:empty { display: none; }
+/* 內容用的零件：膠囊列、清單、一列、小字、主按鈕（藍）與次按鈕。 */
+#game .svc-chips { display: flex; gap: 6px; flex: none; margin-right: -12px; padding-right: 12px; overflow: auto hidden; scrollbar-width: none; }
+#game .svc-chips-4 { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; padding: 0; overflow: visible; }
+#game .svc-chips button { position: relative; flex: none; height: 32px; padding: 0 13px; background: var(--lg-field); font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--lg-ink-soft); }
+#game .svc-chips-4 button { height: 36px; padding: 0 4px; }
+#game .svc-chips button[aria-pressed="true"] { color: #fff; font-weight: 700; background: var(--svc-lit); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 40%), inset 0 1px 0 rgb(255 255 255 / 50%); }
+#game .svc-list { position: relative; flex: 1; min-height: 0; padding: 0 12px; overflow: hidden auto; overscroll-behavior: contain; border-radius: 16px; background: var(--lg-field); }
+#game .svc-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 62px; padding: 8px 0; font-weight: 600; text-align: left; }
+#game .svc-row + .svc-row { border-top: 1px solid var(--svc-hair); }
+#game .svc-row small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 500; color: var(--lg-ink-soft); }
+#game .svc-note { flex: none; margin: 0; padding: 0 4px; font-size: 12px; line-height: 17px; color: var(--lg-ink-soft); }
+#game .svc-note:empty { display: none; }
+#game .svc-title { flex: none; margin: 0; padding: 2px 4px 0; font: 700 14px/20px "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: #fff; }
+#game .svc-title small { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--lg-ink-soft); }
+#game .svc .town-service-item-icon { display: grid; place-items: center; flex: none; width: 28px; height: 28px; }
+#game .svc .town-service-item-icon img { max-width: 28px; max-height: 28px; object-fit: contain; image-rendering: pixelated; }
+#game .svc .svc-key { position: relative; flex: none; height: 46px; padding: 0 26px; background: var(--lg-key); font-size: 16px; font-weight: 700; color: #fff; }
+#game .svc .svc-plain { position: relative; flex: none; height: 34px; padding: 0 14px; background: var(--svc-up); font-size: 13px; font-weight: 600; color: #fff; }
+#game .svc :is(.svc-key, .svc-plain):disabled { opacity: .45; }
+/* 蓋住板子的畫面（開獎）：× 在板子 × 的同一個位置；底下的板子先藏起來，字才不會疊在一起。 */
+#game .svc .svc-over { position: fixed; z-index: 6; pointer-events: auto; }
+#game .svc:has(.csr-stage) :is(.svc-board, .svc-cap) { visibility: hidden; }
+#game .svc .csr-stage { z-index: 4; padding: 112px 10px 92px; pointer-events: auto; background: radial-gradient(circle at 50% 45%, rgb(16 12 20 / 45%), rgb(6 5 10 / 78%)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+#game .svc .csr-panel { max-height: 100%; border: 1px solid rgb(255 255 255 / 24%); border-radius: 24px; background: rgb(24 18 28 / 74%); -webkit-backdrop-filter: none; backdrop-filter: none; color: #fff; }
+#game .svc .csr-title { position: static; padding: 10px 40px 2px; border: 0; background: none; }
+#game .svc .csr-actions button, #game .svc .csr-show button { min-height: 42px; padding: 0 22px; background: rgb(255 255 255 / 18%); font-size: 16px; font-weight: 700; color: #fff; }
+#game .svc .csr-actions button.primary, #game .svc .csr-show button.primary { background: var(--lg-key); }
+/* 確認小視窗（serviceDialog） */
+#game .svc .svc-dialog { position: fixed; inset: 0; z-index: 7; display: grid; place-items: center; padding: 16px; pointer-events: auto; background: rgb(8 6 12 / 58%); }
+#game .svc .svc-sheet { position: relative; display: grid; gap: 12px; width: min(340px, 100%); max-height: calc(100dvh - 180px); padding: 16px; border-radius: 24px; background: rgb(34 26 40 / 97%); color: #fff; font-size: 14px; }
+#game .svc .svc-sheet h3 { margin: 0; font: 700 18px/24px "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: #fff; }
+#game .svc .svc-sheet p { margin: 0; }
+#game .svc .svc-sheet-body { display: grid; gap: 8px; min-height: 0; overflow: hidden auto; }
+#game .svc .svc-sheet input:is([type="radio"], [type="checkbox"]) { flex: none; width: 20px; height: 20px; margin: 0; accent-color: #3a7cf0; }
+#game .svc .svc-sheet-actions { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; }
+#game .svc .svc-sheet-actions button { height: 46px; padding: 0 10px; font-size: 15px; }
+@media (max-height: 700px) { #game .svc-film { top: 0; } }
+@media (min-width: 900px) {
+  #game .svc { --svc-top: 156px; --svc-bottom: 36px; --svc-left: calc(50vw - 480px); padding-left: calc(var(--svc-left) + 12px); padding-right: calc(var(--svc-left) + 12px); }
+  #game .svc-film, #game .svc-short .svc-film { inset: 144px var(--svc-left) 24px; height: auto; border-radius: 28px; -webkit-mask: none; mask: none; }
+  #game .svc-board { width: 400px; padding: 12px 14px 14px; }
+  #game .svc-cap { position: absolute; top: 156px; right: calc(var(--svc-left) + 14px); margin: 0; gap: 10px; }
+}
+/* 服務入口的容器（service-entry.css）：外殼自己定位，容器不佔位置、不畫黑底。 */
+#game .service-entry-host:has(> .svc) { height: 0; border: 0; overflow: visible; background: none; }

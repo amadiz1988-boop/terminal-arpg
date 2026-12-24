@@ -20,6 +20,7 @@ import {readJson} from '../ops/ro-stack/dashboard/http-read.mjs';
 import {commandAdmissionRefused} from '../ops/ro-stack/dashboard/command-post.mjs';
 import {commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
 const {StateSseBroker} = await import(process.env.G211_STATE_SSE ?? '../ops/ro-stack/state-sse.mjs');
+import {gachaScript, pageShell} from './lib/service-page-source.mjs';
 const source = readFileSync(new URL('../ops/ro-stack/dashboard/poc/gacha-v1/app.js', import.meta.url), 'utf8');
 const flush = async (n = 24) => { for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r)); };
 const hint = (extra = {}, cid = 7, epoch = 'e1') => ({v: 1, t: 'service', cid, epoch, serviceKind: 'GACHA', rev: 5, gen: 3, ts: 1_700_000_000_000, ...extra});
@@ -317,8 +318,9 @@ function chain({enabled = true, page = 'gacha', failRead = null} = {}) {
       setTimer: (fn, ms) => { const t = {fn, ms}; pushTimers.add(t); return t; }, clearTimer: (t) => pushTimers.delete(t), readCommand: async () => null,
       onReenter: (d) => { reentered.push(d.reason); options.onReenter?.(d); }}),
     globalThis: {StateDelta: {automationReasonText: (r) => '原因:' + r}}};
-  const script = source.slice(0, source.indexOf('// ---------- World Tree music')).replace(/^import .*;\r?\n/gm, '').replace('export const WORLD_TREE_BGM', 'const WORLD_TREE_BGM');
-  runInNewContext(script, ctx);
+  ctx.page_ = {shell: pageShell(), query: ctx.location.search, LIVE: true, onClose() {}};
+  runInNewContext(gachaScript(source), ctx);
+  for (const tab of tabs) tab.onclick = () => runInNewContext('showPage(' + JSON.stringify(tab.dataset.page) + ')', ctx);
   const h = {hub, relay, broker, db, gets, timers, pushTimers, sse, reentered, doc, listeners,
     text: () => JSON.stringify(getNode('#page'), (k, v) => typeof v === 'function' ? undefined : v),
     get: (name) => runInNewContext(name, ctx),

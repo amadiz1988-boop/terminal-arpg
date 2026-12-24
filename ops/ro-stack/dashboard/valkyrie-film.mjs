@@ -31,9 +31,9 @@ export const VALKYRIE_BGM = Object.freeze({src: ROOT + 'valkyrie-bgm.' + VALKYRI
 // Keys valkyrie-film-last / valkyrie-film-next; the World Tree home shows valkyrieDuty.peek().
 export const valkyrieDuty = rotation('valkyrie-film', VALKYRIE_FILMS);
 
-export function valkyrieStage(scene, {pick = valkyrieDuty.take(), music = true, shockPolicy} = {}) {
+export function valkyrieStage(scene, {pick = valkyrieDuty.take(), music = true, shockPolicy, banner = true} = {}) {
   return filmStage(scene, {
     film: pick, timing: VALKYRIE_TIMING, bgm: VALKYRIE_BGM, music, shockPolicy, className: 'valkyrie',
-    banner: [{tag: 'span', cls: 'role', text: '轉職導師'}, {tag: 'strong', cls: 'name', text: '女武神'}, {tag: 'span', cls: 'style', text: pick.label}],
+    banner: banner && [{tag: 'span', cls: 'role', text: '轉職導師'}, {tag: 'strong', cls: 'name', text: '女武神'}, {tag: 'span', cls: 'style', text: pick.label}],
   });
 }

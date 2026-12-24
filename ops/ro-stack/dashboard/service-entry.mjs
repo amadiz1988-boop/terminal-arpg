@@ -3,6 +3,7 @@ import {createServiceMedia} from './service-entry-heimdall.mjs';
 import {serviceEntryMessage} from './service-entry-messages.mjs';
 import {COMMAND_OUTCOME_TEXT} from './command-outcome.mjs';
 import {teleportLock} from './world-tree-teleport-lock.mjs';
+import {toWorldTree, holdBack, dropBack} from './service-back.mjs';
 import {WORLD_TREE_SERVICES, WORLD_TREE_ENTRY_KINDS} from './world-tree/registry.generated.mjs';
 const titles = {MERCHANT:'商人', REFINE:'精煉', KAFRA:'倉庫', CARD_SYNTHESIS:'卡片合成', JOB_CHANGE:'轉職', AUCTION:'拍賣場',
   ...Object.fromEntries(WORLD_TREE_SERVICES.filter(s => WORLD_TREE_ENTRY_KINDS.includes(s.kind)).map(s => [s.kind, s.title]))};
@@ -12,12 +13,11 @@ const DEFINITE_REFUSALS = new Set(['SERVICE_ENTRY_COMBAT_RESTRICTED','SERVICE_EN
 const bindings = new Map();
 let active = null, farm = null, marker = null, restoredCharacter = null;
 let restoreRequest = null;
-let sourceTab = 'hunt', currentTab = 'hunt';
 const failureKey = (id, kind) => `service-entry-failures-${id}-${kind}`;
 const failureBudgets = new Map();
 function clearRestoreRequest() {clearTimeout(restoreRequest?.timer);restoreRequest=null;}
 const viewKey = id => `service-entry-view-${id}`;
-const rememberView = (id, kind, returnTab = sourceTab) => {try {if(kind)sessionStorage.setItem(viewKey(id),JSON.stringify({kind,sourceTab:returnTab}));else sessionStorage.removeItem(viewKey(id));} catch { /* command persistence has its own fail-closed gate */ }};
+const rememberView = (id, kind) => {try {if(kind)sessionStorage.setItem(viewKey(id),JSON.stringify({kind}));else sessionStorage.removeItem(viewKey(id));} catch { /* command persistence has its own fail-closed gate */ }};
 const el = (tag, cls, text) => {const n=document.createElement(tag); n.className=cls; if(text)n.textContent=text; return n;};
 let video, media, cinematic, mediaViewGeneration=0;
 function ensureMedia() {
@@ -59,15 +59,15 @@ function lockEntries(locked) {
 }
 function paint(state, detail, {countFailure = true} = {}) {
   const view = active; if (!view) return;
+  if(state==='CLOSED'){queueMicrotask(()=>{if(active===view)leaveToWorldTree();});return;} // nothing left to show (a finished job change after a reload)
   const readFailure=state==='CHECKING' && detail?.readError!==undefined;
   const generation=view.mountGeneration;
   const isCurrent=()=>active===view && view.mountGeneration===generation && view.panel.classList.contains('active') &&
     Number(window.getServiceEntryIdentity?.())===view.charId && (state!=='READY' || detail?.isCurrent?.()!==false);
-  lockEntries(!['READY','ERROR','CLOSED'].includes(state));
+  lockEntries(!['READY','ERROR'].includes(state));
   view.panel.dataset.serviceState = state;
-  view.retry.hidden = !['ERROR','CLOSED','CHECKING'].includes(state) || (state==='ERROR' && view.failures >= SERVICE_ENTRY_MAX_RETRIES);
-  view.back.hidden = !['ERROR','CLOSED','CHECKING'].includes(state);
-  view.retry.textContent = state === 'CLOSED' ? '重新開啟' : '重試';
+  view.retry.hidden = !['ERROR','CHECKING'].includes(state) || (state==='ERROR' && view.failures >= SERVICE_ENTRY_MAX_RETRIES);
+  view.back.hidden = !['ERROR','CHECKING'].includes(state);
   if(state === 'LOCAL_PENDING' && view.preview){
     view.host.inert=true;view.host.setAttribute('aria-busy','true');
     view.status.textContent='正在更新服務資料';view.transition.hidden=true;
@@ -96,12 +96,6 @@ function paint(state, detail, {countFailure = true} = {}) {
     if(DEFINITE_REFUSALS.has(error)){rememberView(view.charId,null);view.retry.hidden=true;}
     if(view.failures>=SERVICE_ENTRY_MAX_RETRIES){view.retry.hidden=true;view.status.textContent+=`（已達重試上限，請重新整理或${view.back.textContent}）`;}
   }
-  if (state === 'CLOSED') {
-    view.mountGeneration++;view.previewMount=null;view.openingFailed=false;
-    view.status.textContent='服務視窗已關閉，角色保留在目前位置。';
-    view.transition.hidden=false;
-    delete view.panel.dataset.serviceError;
-  }
   if (state !== 'READY') return;
   view.status.textContent = '服務已就緒';
   // The original frozen surface becomes interactive only after both gates pass.
@@ -123,14 +117,11 @@ function leave({remember = false} = {}) {
   stopMedia(); active.close?.();
   if (!remember) rememberView(active.charId,null);
   active.panel.replaceChildren(); delete active.panel.dataset.serviceState;
-  active = null; lockEntries(false); restoreFarm();
+  active = null; dropBack(); lockEntries(false); restoreFarm();
 }
-function enter(kind, {restore = false, identityFailure = null, returnTab = sourceTab} = {}) {
+function enter(kind, {restore = false, identityFailure = null} = {}) {
   if (session.busy) return; // one shared transition across all service buttons
-  if (active?.kind === kind) {
-    if(active.panel.dataset.serviceState==='CLOSED')active.run();
-    return; // rapid clicks never replay the command or film
-  }
+  if (active?.kind === kind) return; // rapid clicks never replay the command or film
   leave();
   const binding=bindings.get(kind), panel=document.querySelector(`#${kind.toLowerCase()}`);
   if (!binding || !panel) return;
@@ -139,15 +130,15 @@ function enter(kind, {restore = false, identityFailure = null, returnTab = sourc
   const host=el('div','service-entry-host'), transition=el('div','service-entry-transition');
   host.dataset.serviceKind=kind;
   const status=el('p','service-entry-status'), retry=el('button','service-entry-retry','重試');
-  const back=el('button','service-entry-back',returnTab==='quests'?'返回世界樹':'返回上一頁'); back.type='button'; back.hidden=true;
+  const back=el('button','service-entry-back','返回世界樹'); back.type='button'; back.hidden=true;
   status.setAttribute('role','status'); retry.type='button'; retry.hidden=true;
   transition.append(status,retry,back); panel.replaceChildren(host,transition);
   // Discard budgets persisted by older versions; command/receipt persistence is separate.
   sessionStorage.removeItem(failureKey(charId,kind));
   const failed=failureBudgets.get(failureKey(charId,kind))??{count:0};
-  active={kind,charId,panel,host,transition,status,retry,back,sourceTab:returnTab,failures:failed.count,lastError:failed.error,...binding};
+  active={kind,charId,panel,host,transition,status,retry,back,failures:failed.count,lastError:failed.error,...binding};
   const view=active;
-  if(Number.isSafeInteger(charId)&&charId>0)rememberView(charId,kind,returnTab);
+  if(Number.isSafeInteger(charId)&&charId>0)rememberView(charId,kind);
   const run=(restoring=false)=>{
     if(session.busy || active!==view)return;
     if(view.failures>=SERVICE_ENTRY_MAX_RETRIES){paint('ERROR',view.lastError,{countFailure:false});return;}
@@ -160,23 +151,22 @@ function enter(kind, {restore = false, identityFailure = null, returnTab = sourc
       {restore:restoring,retryOpening:view.openingFailed===true,owns:()=>teleportLock.owns(serviceLock),signal:serviceLock?.signal,arrived:()=>media?.arrived()});};
   active.run=run;
   retry.addEventListener('pointerdown',()=>{if(!session.busy)media.unlock();});
-  retry.addEventListener('click',()=>run(view.panel.dataset.serviceState!=='CLOSED' &&
-    (Boolean(identityFailure) || view.restoring || view.panel.dataset.serviceState==='CHECKING' || view.openingFailed)));
-  back.addEventListener('click',()=>{
-    if(session.busy)return;
-    const target=view.sourceTab;
-    leave(); // clears the remembered view so login never reopens it
-    document.querySelector(`[data-tab="${target}"]`)?.click();
-  });
+  retry.addEventListener('click',()=>run(Boolean(identityFailure) || view.restoring || view.panel.dataset.serviceState==='CHECKING' || view.openingFailed));
+  back.addEventListener('click',leaveToWorldTree);
   if(identityFailure)paint('ERROR',identityFailure.error);else run(restore);
+  holdBack(leaveToWorldTree);
 }
+// The quests tab's own click leaves the service (navigate below). false: a transition is running and cannot be left.
+// 結果確認中 can last as long as the server takes: it can be left (the original command stays saved and is asked again next time, never sent twice).
+const held=()=>session.busy && session.state!=='CHECKING';
+function leaveToWorldTree(){if(held())return false;toWorldTree();return true;}
 export function registerServiceEntry(kind, binding) {
   bindings.set(kind,binding);
   const unlock=()=>{if(session.busy || active?.kind===kind)return;ensureMedia();media.unlock();};
   for(const tab of document.querySelectorAll(`[data-tab="${kind.toLowerCase()}"]`)){
     tab.addEventListener('pointerdown',unlock);
     tab.addEventListener('keydown',event=>{if(['Enter',' '].includes(event.key))unlock();});
-    tab.addEventListener('click',()=>{unlock();enter(kind,{restore:restoreRequest?.dispatching===true,returnTab:restoreRequest?.sourceTab,
+    tab.addEventListener('click',()=>{unlock();enter(kind,{restore:restoreRequest?.dispatching===true,
       identityFailure:restoreRequest?.error ? restoreRequest : null});});
   }
   window.ServiceEntryContext.restore(Number(window.getServiceEntryIdentity?.()));
@@ -186,31 +176,30 @@ if (typeof document !== 'undefined') {
     // Existing renderers can update the retained DOM without mounting Farm behind services.
     query(selector) {return farm?.matches(selector) ? farm : farm?.querySelector(selector);},
     navigate(tab) {
-      if(session.busy)return false;
+      if(held())return false;
       if(restoreRequest && !restoreRequest.dispatching){restoredCharacter=restoreRequest.charId;clearRestoreRequest();}
-      if(tab!==currentTab){sourceTab=currentTab;currentTab=tab;}
       if(!Object.keys(titles).some(k=>k.toLowerCase()===tab))leave();
       return true;
     },
     film(on) {if(on)media?.resume();else media?.release();}, // phone-std 8a: the eye's full screen lets it go (app.js)
-    close() {if(active && !session.busy){session.leave(active.charId);active.close?.();paint('CLOSED');}},
+    close() {if(active)leaveToWorldTree();},
     restore(charId) {
       if (!Number.isSafeInteger(charId)||charId<=0) return;
       if(restoreRequest && restoreRequest.charId!==charId)clearRestoreRequest();
       if(restoredCharacter===charId)return;
       ensureMedia();media.scheduleLogin(globalThis.navigator?.connection,()=>!document.hidden);
       if(active && active.charId!==charId)leave({remember:true});
-      let kind, returnTab;try{
+      let kind;try{
         const saved=sessionStorage.getItem(viewKey(charId));
         const view=saved?.startsWith('{')?JSON.parse(saved):{kind:saved};
-        kind=view.kind;returnTab=view.sourceTab ?? 'hunt';
+        kind=view.kind;
       }catch{return;}
       if(kind && !bindings.has(kind))return;
       if(!kind){restoredCharacter=charId;clearRestoreRequest();return;}
       // Bootstrap renders the selected character before lastState/controller identity exists.
       // Reuse subsequent character renders as the readiness notification; never guess a delay.
       if(!restoreRequest){
-        const request={charId,kind,sourceTab:returnTab};restoreRequest=request;
+        const request={charId,kind};restoreRequest=request;
         const panel=document.querySelector(`#${kind.toLowerCase()}`);
         if(panel)panel.dataset.serviceRestoreState='WAITING_IDENTITY';
         request.timer=setTimeout(()=>{

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // World Tree home (user, 12/24): the character on a service card is the one inside. Real modules, a fake localStorage shared by "tabs".
+import {registerHooks} from 'node:module';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test, beforeEach} from 'node:test';
@@ -69,17 +70,23 @@ test('auction: the sin of the Taipei weekday; a home left open over midnight ope
   assert.equal(cell.auctionDuty(monday).id, 'sin-1'); assert.equal(cell.auctionQuery(monday), '');
   assert.match(read('poc/auction-v1/app.js'), /const day = Number\(params\.get\('day'\)\) \|\| taipeiWeekday\(\);/);
 });
-test('gacha: the card click opens the machine of the god shown', async () => {
+test('gacha: the card click opens the machine of the god shown, in the game page', async () => {
   const opened = []; let click; const note = {textContent: '精鍊材料・有 3 枚'};
   const button = {querySelector: () => note, setAttribute() {}, removeAttribute() {}, addEventListener: (_t, fn) => { click = fn; }};
-  const before = {document: globalThis.document, location: globalThis.location, fetch: globalThis.fetch};
-  globalThis.document = {...before.document, querySelector: s => (s === '[data-world-tree-service="gacha"]' ? button : null), querySelectorAll: () => []};
-  Object.defineProperty(globalThis, 'location', {value: {assign: url => opened.push(url)}, configurable: true, writable: true});
+  const node = () => ({classList: {add() {}, remove() {}, contains: () => true}, after() {}});
+  const before = {document: globalThis.document, window: globalThis.window, fetch: globalThis.fetch, MutationObserver: globalThis.MutationObserver};
+  globalThis.document = {...before.document, querySelector: s => (s === '[data-world-tree-service="gacha"]' ? button : s === '#auction' ? node() : null), querySelectorAll: () => [], createElement: node,
+    head: {append: link => link.onload()}};
+  globalThis.window = {addEventListener() {}}; globalThis.MutationObserver = class {observe() {}}; globalThis.openedGacha = opened;
   globalThis.fetch = async () => ({ok: true, json: async () => ({onHub: true})});
+  // Only the panel program is a stand-in; the entry, the duty roster and the way it is mounted are the real ones.
+  const hooks = registerHooks({load: (url, context, next) => /\/poc\/gacha-v1\/app\.js/.test(url)
+    ? {format: 'module', shortCircuit: true, source: 'export const mountGacha = (host, options) => { openedGacha.push(options.query); return {dispose() {}}; };'} : next(url, context)});
   try {
     await import(D + 'gacha-shell.mjs');
-    for (let i = 0; i < 20; i++) { const shown = cell.gachaDuty.peek(); await click(); assert.equal(opened.at(-1), '/poc/gacha-v1/live.html?machine=' + shown.machine); }
-  } finally { globalThis.document = before.document; globalThis.fetch = before.fetch; Object.defineProperty(globalThis, 'location', {value: before.location, configurable: true, writable: true}); }
+    for (let i = 0; i < 20; i++) { const shown = cell.gachaDuty.peek(); await click(); assert.equal(opened.at(-1), 'machine=' + shown.machine); }
+    assert.equal(opened.length, 20);
+  } finally { hooks.deregister(); Object.assign(globalThis, before); delete globalThis.openedGacha; }
   assert.match(read('poc/gacha-v1/app.js'), /machineIndex = Math\.max\(0, Math\.min\(6, \(Number\(params\.get\('machine'\)\) \|\| 1\) - 1\)\);/);
 });
 test('every service poster has a small picture in the public list, at most 25 KB; private pictures are only in the private record', () => {

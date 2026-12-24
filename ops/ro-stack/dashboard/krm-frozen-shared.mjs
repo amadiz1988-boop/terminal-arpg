@@ -20,9 +20,10 @@ export function closeSurface(){
 export function openSurface(scene, host){
   closeSurface();
   if(!host?.isConnected || !host.classList.contains('service-entry-host'))throw Error('SERVICE_SURFACE_UNAVAILABLE');
-  const surface=create('div','town-service-surface');surface.append(scene);
-  host.classList.add('town-service-open');host.append(surface);activeSurface={surface,scene,host};
-  surface.scrollIntoView({block:'nearest'});
+  const shell=scene.classList.contains('svc'); // the shared shell places itself (service-shell.mjs)
+  const surface=shell?scene:create('div','town-service-surface');if(!shell)surface.append(scene);
+  if(!shell)host.classList.add('town-service-open');host.append(surface);activeSurface={surface,scene,host};
+  if(!shell)surface.scrollIntoView({block:'nearest'});
   return surface;
 }
 export function displayItem(row){

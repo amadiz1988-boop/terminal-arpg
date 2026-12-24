@@ -1,3 +1,4 @@
+import {serviceDialog} from '../ops/ro-stack/dashboard/service-shell.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
@@ -383,7 +384,10 @@ function surface(s=snapshot,h=pushed()) {
   const create=(tag,cls='',text='')=>new Element(tag,cls,text);let shocks=0,disposals=0,posts=0;
   const session={results:h.bus,busy:false,confirm:async()=>{posts++;}};
   const code=jobChangeSurface.toString();
-  const ctx={create,roWindow:()=>create('section'),valkyrieStage:()=>({shock:()=>shocks++,dispose:()=>disposals++}),
+  // The frame is a stand-in (its own tests: test-service-shell-exit-browser.mjs); the confirm sheet is the real one.
+  globalThis.document={createElement:tag=>new Element(tag)};
+  const createServiceShell=({stage})=>{const root=create('div','svc'),body=create('div'),foot=create('div');root.append(body,foot);return {root,body,foot,stage:stage(create('div')),setPlate(){},dispose(){}};};
+  const ctx={create,createServiceShell,serviceDialog,valkyrieStage:()=>({pick:{label:'玄武'},shock:()=>shocks++,dispose:()=>disposals++}),
     commandResults:()=>h.bus,waitJoinPastDeadline,serviceCommandScope,jobChangeCatalogCurrent,levelGaps,
     jobName,reasonText:r=>ReasonText.known(r,'jobChange')??'轉職未完成，職業沒有變更'};
   const scene=vm.runInNewContext(code+';jobChangeSurface',ctx)(s,session);

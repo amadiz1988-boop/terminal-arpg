@@ -1,4 +1,5 @@
 // W2 fix9: real service/auction consumers; held HTTP and deterministic pushed results.
+import {auctionLifeExpression} from './lib/service-page-source.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFileSync} from 'node:fs';
@@ -163,29 +164,26 @@ for(const mode of ['identity','token','inactive']) {
 }
 
 async function bootstrapRig() {
-  const events=new Map(),elements=new Map(),scripts=[];let reads=0,connections=0,callbacks;
+  const pages=[];let reads=0,connections=0,callbacks;
   const client={raw:auctionSnapshot(),refresh:async()=>{reads++;},detach(){},acceptPush(value){this.raw=value;return true;},pending:null};
-  const element=()=>({children:[],replaceChildren(){this.children=[];},append(...v){this.children.push(...v);}});
-  const context={CommandTracking:globalThis.CommandTracking,ReasonText,console,Event,setTimeout,clearTimeout,
-    createAuctionClient:()=>client,auctionProjection:x=>x,auctionResultLines:()=>[],stateFetch:async()=>reply({}),
-    connectServicePush:options=>{connections++;callbacks=options;return{stop(){}};},
-    fetch:async()=>reply({preferences:{}}),localStorage:storage(),location:{assign(){}},
-    document:{querySelector:key=>{if(!elements.has(key))elements.set(key,element());return elements.get(key);},createElement:element,body:{append:node=>scripts.push(node)}},
-    window:{addEventListener:(type,fn)=>{if(!events.has(type))events.set(type,[]);events.get(type).push(fn);},dispatchEvent(){}}};
-  const source=readFileSync(new URL('../ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs',import.meta.url),'utf8').replace(/^import .*;$/gm,'');
-  await runInNewContext(`(async()=>{${source}})()`,context);
-  return{get reads(){return reads;},get connections(){return connections;},scripts,
-    taken:()=>callbacks.onTaken(),event:(type,value={})=>{for(const fn of events.get(type)??[])fn(value);},close:()=>context.window.AUCTION_LIVE.close()};
+  const document={querySelector:()=>({replaceChildren(){},append(){}})},window={addEventListener(){},dispatchEvent(){}};
+  const source=readFileSync(new URL('../ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs',import.meta.url),'utf8');
+  const life=runInNewContext(auctionLifeExpression(source),{CommandTracking:globalThis.CommandTracking,ReasonText,console,Event,
+    createAuctionClient:()=>client,auctionProjection:x=>x,auctionResultLines:()=>[]})({document,window,showPage:live=>pages.push(live),
+    connectServicePush:options=>{connections++;callbacks=options;return{stop(){}};}});
+  await life.opened;
+  return{get reads(){return reads;},get connections(){return connections;},pages,taken:()=>globalThis.CommandTracking.cancelAll(),reenter:()=>callbacks.onReenter(),close:()=>life.dispose()};
 }
-test('auction bootstrap taken ownership cannot auto-continue through BFCache pageshow',async()=>{
-  const h=await bootstrapRig();try{h.taken();h.event('pagehide');h.event('pageshow',{persisted:true});await flush();
-    assert.equal(h.reads,1,'taken requires explicit continue here, never BFCache auto-entry');assert.equal(h.connections,1);assert.equal(h.scripts.length,1);
+// The auction is a panel of the game page (12/24): the page owns the takeover screen and, on pagehide, takes the whole panel down
+// (service-entry.mjs). What is left here: a takeover ends this panel's reads, and 繼續 (the stream is back) reads once, never before.
+test('auction panel: another device takes the character, nothing is read until the stream is back, then once',async()=>{
+  const h=await bootstrapRig();try{h.taken();await flush();assert.equal(h.reads,1,'taken requires explicit continue here');
+    h.reenter();h.reenter();await flush();assert.equal(h.reads,2);assert.equal(h.connections,2);assert.equal(h.pages.length,1);
   }finally{h.close();await flush();}
 });
-test('auction bootstrap genuine pagehide resumes once without duplicate app script',async()=>{
-  const h=await bootstrapRig();try{h.event('pagehide');h.event('pageshow',{persisted:true});h.event('pageshow',{persisted:true});await flush();
-    assert.equal(h.reads,2);assert.equal(h.connections,2);assert.equal(h.scripts.length,1);
-  }finally{h.close();await flush();}
+test('auction panel: an ordinary reconnect reads nothing, and a closed panel never reads again',async()=>{
+  const h=await bootstrapRig();try{h.reenter();await flush();assert.equal(h.reads,1);h.close();h.reenter();await flush();assert.equal(h.reads,1);
+  }finally{await flush();}
 });
 for(const mode of ['identity','token','inactive'])test(`mail panel silent writer ${mode} suppresses real canceled load catch/finally`,async()=>{
   const savedDocument=globalThis.document,savedWriter=globalThis.stateWriter,late=deferred(),replaceWriter=writerRig(mode);

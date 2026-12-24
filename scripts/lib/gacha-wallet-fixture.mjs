@@ -4,6 +4,7 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {full, delta} from '../g211-notify-fixtures.mjs';
 import {browserRecoveryFixture} from './browser-recovery-fixture.mjs';
+import {gachaScript, pageShell} from './service-page-source.mjs';
 const base = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
 
 export async function gachaPageFixture({entry, commandId, observe = false} = {}) {
@@ -56,12 +57,16 @@ export async function gachaPageFixture({entry, commandId, observe = false} = {})
     location: {pathname: '/poc/gacha-v1/live.html', search: '', assign() {}}});
   window.location = c.location;
   const modules = new Map();
+  // The page program at module level on this fixture's document; the push is the real connection of service-push.mjs.
+  c.page_ = {shell: pageShell(), query: '', LIVE: true, onClose() {}};
+  const pageSource = (key, source) => key !== new URL('poc/gacha-v1/app.js', base).href ? source :
+    "import {connectServicePush} from '../../service-push.mjs';\n" + source.match(/^import .*;\r?$/gm).join('\n') + '\n' + gachaScript(source);
   function moduleFor(url) {
     const clean = new URL(url); clean.search = ''; clean.hash = ''; const key = clean.href;
     // Expose live bindings for RV67 observation only; execute the complete, unmodified controller and all imports.
     const expose = observe && key === new URL('poc/gacha-v1/app.js', base).href
       ? '\nexport {client, liveScope, liveEntry, busy, liveTransaction, refreshEntry, loadGachaPage};' : '';
-    if (!modules.has(key)) modules.set(key, new vm.SourceTextModule(readFileSync(clean, 'utf8') + expose, {context: c, identifier: key,
+    if (!modules.has(key)) modules.set(key, new vm.SourceTextModule(pageSource(key, readFileSync(clean, 'utf8')) + expose, {context: c, identifier: key,
       initializeImportMeta(meta) {meta.url = key;}, importModuleDynamically: async (spec, ref) => {
         const m = moduleFor(new URL(spec, ref.identifier)); if (m.status === 'unlinked') await m.link(link); if (m.status === 'linked') await m.evaluate(); return m;
       }}));
@@ -69,7 +74,7 @@ export async function gachaPageFixture({entry, commandId, observe = false} = {})
   }
   const link = (spec, ref) => moduleFor(new URL(spec, ref.identifier));
   const load = async relative => {const m = moduleFor(new URL(relative, base)); if (m.status === 'unlinked') await m.link(link); await m.evaluate(); return m.namespace;};
-  await load('state-delta.js'); await load('command-tracking.js'); await load('state-delta-commands.js'); await load('state-delta-view.js');
+  await load('state-delta.js'); await load('command-tracking.js'); await load('state-delta-commands.js'); await load('state-delta-view.js'); await load('ro-asset-resolver.js'); // the game page has it before the panel opens
   c.StateDelta.StateEventSource = Source;
   const ctx = await load('poc/gacha-v1/app.js'); await drain(); await drain();
   if (observe) await ctx.loadGachaPage(); // RV67 begins after the real bootstrap, never during automatic pending recovery.
@@ -80,7 +85,7 @@ export async function gachaPageFixture({entry, commandId, observe = false} = {})
     get timers() {return new Map([...timers].filter(([, task]) => task.ms === 15000));},
     fire() {const pending = [...timers]; for (const [id, task] of pending) if (task.ms === 15000) {timers.delete(id); task.fn();}},
     abort() {window.dispatchEvent(new Event('pagehide'));},
-    stop() {node('#closeBtn').onclick?.(); c.CommandTracking?.cancelAll();}};
+    stop() {this.abort(); c.CommandTracking?.cancelAll();}};
 }
 
 export async function walletScenario() {

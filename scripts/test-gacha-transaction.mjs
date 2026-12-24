@@ -496,7 +496,7 @@ function noticeHarness(entry, machineIndex = 0) {
     let selectedRedeem = 'storage:3', redeemAmount = 1;
     const gachaHub = { onHub: () => liveEntry ? liveEntry.onHub === true : null, recovery: () => null };
     ${part('const closedReason =', 'const save =')}
-    ${part('function renderGacha()', "document.querySelectorAll('#pages button')").replace('function renderExchangeIOS(', 'function realRenderExchangeIOS(')}
+    ${part('const machineName =', 'function showPage(').replace('function renderExchangeIOS(', 'function realRenderExchangeIOS(')}
     return { renderGacha, renderExchange, setEntry: value => { liveEntry = value; },
       setMessage: value => { transactionMessage = value; } };
   })()`, { LIVE: true, entry, client, machineIndex, el: node, $: () => root, playFilm() {}, pendingControls() {},
@@ -509,7 +509,7 @@ function noticeHarness(entry, machineIndex = 0) {
     window: { roAssetResolver: { resolveItemAsset: () => ({ name: '卡片' }) } } });
   const all = (n = root) => typeof n === 'object' ? [n, ...n.children.flatMap(c => all(c))] : [];
   return { ...page, client, hints: () => all().filter(n => n.className === 'hint').map(n => n.textContent),
-    buttons: () => all().filter(n => n.tag === 'button' && n.className === 'pull') };
+    buttons: () => all().filter(n => n.tag === 'button' && /\bpull\b/.test(n.className)) };
 }
 async function noticeEntry(draw = true, redeem = true) {
   return readGachaEntry(account, async () => ({ fresh: true, map: 'g8l_hub' }), { enabled: true,
