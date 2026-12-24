@@ -283,7 +283,7 @@ function Get-ScheduledTask {
 }
 function Get-ScheduledTaskInfo {param($TaskName,$ErrorAction);[pscustomobject]@{LastRunTime=[datetime]::UtcNow;LastTaskResult=0x41301}}
 function New-ScheduledTaskAction {param($Execute,$Argument,$WorkingDirectory);[pscustomobject]@{Execute=$Execute;Arguments=$Argument;WorkingDirectory=$WorkingDirectory}}
-function New-ScheduledTaskSettingsSet {param($MultipleInstances,[switch]$DisallowHardTerminate,$ExecutionTimeLimit,[switch]$Hidden);[pscustomobject]@{MultipleInstances=$MultipleInstances}}
+function New-ScheduledTaskSettingsSet {param($MultipleInstances,[switch]$DisallowHardTerminate,$ExecutionTimeLimit,[switch]$Hidden,$Priority);[pscustomobject]@{MultipleInstances=$MultipleInstances}}
 function New-ScheduledTaskTrigger {param([switch]$AtStartup);Require $AtStartup 'TRIGGER_NOT_AT_STARTUP';[pscustomobject]@{CimClass=[pscustomobject]@{CimClassName='MSFT_TaskBootTrigger'}}}
 function New-ScheduledTaskPrincipal {throw 'FORBIDDEN_PRINCIPAL_REPLACEMENT'}
 function Export-ScheduledTask {param($TaskName);Add-Seq "export:$TaskName";return '<Task/>'}

@@ -171,3 +171,13 @@ test('the items nobody can store come from the item data: a later file changes o
   assert.deepEqual(noStorageIds([usable, own]), [601, 701]);
   for (const id of [601, 602, 12323]) assert.ok(NO_STORAGE_ITEMS.has(id), `${id}`); for (const id of [501, 909, 1201]) assert.ok(!NO_STORAGE_ITEMS.has(id), `${id}`);
 });
+test('the first list: snapshot rows have no category, the page\'s own bag gives it; still unknown = asked about', async () => {
+  const {withLock} = await import(D + 'item-lock.mjs'), bare = ({category, ...item}) => item;
+  const own = [row({fv: 0}), row({inventoryIndex: 8, itemId: 4006, category: 'card', fv: 0}), row({inventoryIndex: 9, itemId: 1201, amount: 1, category: 'equipment', fv: 1})];
+  const sell = own.map(item => ({inventoryIndex: item.inventoryIndex, itemId: item.itemId, amount: item.amount, unitPrice: 5, locked: false, plain: true}));
+  const seen = bag => Object.fromEntries(sellLines(bag.map(withLock), sell).map(line => [line.itemId, [line.group, line.valuable, line.ticked, line.locked]]));
+  globalThis.lastState = {inventory: own};
+  try { assert.deepEqual(seen(own.map(bare)), {914: ['雜物', false, true, false], 4006: ['卡片', true, false, false], 1201: ['裝備', true, false, true]}); }
+  finally { delete globalThis.lastState; }
+  assert.deepEqual(seen([bare(own[1])].map(({fv, ...item}) => item)), {4006: ['其他', true, false, false]}, 'no bag yet: the sale still asks');
+});

@@ -43,6 +43,9 @@ test('locked stays, valuables are asked about, 全選 keeps to its group, a stop
     // a lock that arrives with the next bag takes the tick away
     await page.evaluate(() => window.list.setLines(window.lines.slice(1).map(l => ({...l, locked: true, fixed: true})))); assert.equal(await main.innerText(), '賣出 0 種'); assert.ok(await main.isDisabled());
     await page.evaluate(() => window.list.progress({running: false, reason: '', done: 2, left: 0, total: 2, doneLines: []})); await main.click(); assert.equal(await page.evaluate(() => window.ended), true);
+    // the group and 'ask first' of a row that come later are shown, though nothing else of the row changed
+    await page.evaluate(() => { const plain = {...window.lines[0], key: 'late', group: '其他', locked: false, fixed: false}; window.list.setLines([plain]); window.list.setLines([{...plain, group: '卡片', valuable: true}]); });
+    assert.match(await page.locator('[role=tab]', {hasText: '卡片'}).innerText(), /1/);
     // 存入 in a short service frame: 全選 beside the key, the storage's use, the lock's reminder only while a locked one is ticked, the card pictures only in 卡片
     await page.evaluate(async () => {
       const {createTradeList} = await import('/trade-list.mjs'); document.querySelector('.place').replaceChildren(); document.querySelector('.place').style.height = '300px';

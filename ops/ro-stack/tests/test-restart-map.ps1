@@ -298,8 +298,8 @@ $ready=$items+"Successfully logged on to Char Server`nServer is 'ready' and list
   function New-ScheduledTaskPrincipal {throw 'FORBIDDEN_PRINCIPAL_REPLACEMENT'}
   function Set-ScheduledTask {throw 'FORBIDDEN_CANONICAL_TASK_MODIFICATION'}
   function New-ScheduledTaskSettingsSet {
-    param($MultipleInstances,[switch]$DisallowHardTerminate,$ExecutionTimeLimit,[switch]$Hidden)
-    Require ($MultipleInstances -eq 'IgnoreNew' -and $DisallowHardTerminate -and $ExecutionTimeLimit -eq [TimeSpan]::Zero -and $Hidden) 'UNSAFE_HELPER_SETTINGS'
+    param($MultipleInstances,[switch]$DisallowHardTerminate,$ExecutionTimeLimit,[switch]$Hidden,$Priority)
+    Require ($MultipleInstances -eq 'IgnoreNew' -and $DisallowHardTerminate -and $ExecutionTimeLimit -eq [TimeSpan]::Zero -and $Hidden -and $Priority -eq 4) 'UNSAFE_HELPER_SETTINGS'
     return @{MultipleInstances=$MultipleInstances}
   }
   function Register-ScheduledTask {
