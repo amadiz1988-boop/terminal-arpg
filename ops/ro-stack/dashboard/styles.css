@@ -3083,7 +3083,7 @@ body.world-map-open {
 }
 .damage-preview-resize-handle::before {
   color: #fff;
-  content: '↘';
+  content: '↘\FE0E'; /* the text form: iOS draws the bare arrow as a blue emoji */
   font: 700 17px/26px Arial, sans-serif;
 }
 .damage-preview-reference:focus-visible,

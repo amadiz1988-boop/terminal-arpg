@@ -218,6 +218,12 @@
 @media (min-width: 721px) {
   #topBar .top-bar-menu { left: auto; right: max(var(--menu-edge-r), calc((100% - 980px) / 2)); width: min(568px, calc(100% - 8px)); }
 }
+/* A phone (user 12/23): the settings sheet fills the page down to 8px above the bottom keys, like the 角色 sheet (character-sheet.css), and the page
+ * it covers goes once it has opened, so no half line of it shows between the keys. The lobby stays: it is a picture, not text. */
+@media (max-width: 720px) {
+  body.nav-float #topBar .top-bar-menu { max-height: calc(100dvh - var(--top-bar-group-h) - var(--top-edge) - 4px - var(--bottom-bar-h) - var(--bottom-edge) - 8px); }
+  body.nav-float:has(#topBarMenu:not([hidden])) #game > .panel:not(#lobby) { visibility: hidden; transition: visibility 0s 200ms; }
+}
 #topBar .top-bar-menu > * { min-width: 0; }
 #topBar .top-bar-menu #worldLamp { flex: 1 1 auto; }
 #topBar .top-bar-menu #system { flex: 1 0 100%; display: grid; gap: 6px; color: #1b2a41; }

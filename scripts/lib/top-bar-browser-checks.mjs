@@ -11,7 +11,7 @@ export const DESKTOP = {width: 1440, height: 900, mobile: false, insets: null};
 export const startServer = startDashboardServer;
 
 export async function openPage(browser, server, {width, height, mobile, insets}) {
-  const page = await browser.newPage({viewport: {width, height}, isMobile: mobile, hasTouch: mobile});
+  const page = await browser.newPage({viewport: {width, height}, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce'}); // boxes are read at rest, not while a sheet or a bar is still moving (glass-motion.css)
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/`, {waitUntil: 'load'});
