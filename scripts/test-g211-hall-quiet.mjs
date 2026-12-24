@@ -56,7 +56,8 @@ const CHECKS = {
     p.did(push()); p.time.now += 5001; assert.equal(drawn(push()), 1, '五秒保險重畫');
   },
   stats(source) {
-    const p = page(['setCharacter'], source, { statDisplayDerived: (c, d) => d, setCharacterHeader() {}, reportInvalidCharacterStatPayload: () => true, finiteNumber: v => Number.isFinite(Number(v)) && v !== null && v !== '', statCost: v => v, renderSkillTree() {}, renderJobChange() {}, currentCharacterName: '' });
+    const p = page(['setCharacter'], source, { statDisplayDerived: (c, d) => d, setCharacterHeader() {}, reportInvalidCharacterStatPayload: () => true, finiteNumber: v => Number.isFinite(Number(v)) && v !== null && v !== '', statCost: v => v, renderSkillTree() {}, renderJobChange() {}, currentCharacterName: '',
+      characterBaseStatKeys: ['str', 'agi', 'vit', 'int', 'dex', 'luk'], statPlanFor: () => ({}), drawStatRows: list => list.replaceChildren() }); // 能力六列自己只改字不重建；這裡數的是「有沒有叫它重填」
     const d = { str: 1, agi: 2, vit: 3, int: 4, dex: 5, luk: 6, strBonus: 1, statusPoint: 3, attack: 10, attackBonus: 1, def: 1, defBonus: 1, hit: 5, hp: 50 }, drawn = more => p.did(() => p.c.setCharacter({ name: '甲' }, { ...d, ...more })).filter(x => /重建/.test(x));
     assert.deepEqual(drawn(), ['#stats 重建', '#derivedStats 重建']); assert.deepEqual(drawn({ hp: 49 }), [], '只有血量變：兩張表都不重建'); assert.deepEqual(drawn({ str: 2 }), ['#stats 重建']); assert.deepEqual(drawn({ str: 2, strBonus: 9 }), ['#stats 重建']);
     assert.deepEqual(drawn({ str: 2, strBonus: 9, statusPoint: 1 }), ['#stats 重建'], '點數不夠：按鈕要變灰'); assert.deepEqual(drawn({ str: 2, strBonus: 9, statusPoint: 1, attack: 11 }), ['#derivedStats 重建']);
@@ -109,7 +110,7 @@ const MUTANTS = [
   ['背包每次都重建', 'bag', 'drawn?.items === items &&', 'false &&'], ['背包換了沒重建', 'bag', 'drawn?.items === items &&', 'drawn &&'], ['等結果時沒重畫', 'bag', '!inventoryLoading && !optimisticItemActions.size, drawn', '!inventoryLoading, drawn'], ['沒有五秒保險', 'bag', 'drawn?.items === items && Date.now() - drawn.at < 5000', 'drawn?.items === items'],
   ['直接叫的也擋', 'bag', 'if (pushed && plain', 'if (plain'], ['裝備每次都重畫', 'slots', 'if (pushed && drawn && Date', 'if (false && drawn && Date'], ['外觀沒比', 'slots', 'JSON.stringify(c.look)]', "''], unused = JSON.stringify(c.look)"], ['背包沒比', 'slots', 'const shown = [items, inventoryItems,', 'const shown = [items,'],
   ['裝備沒比', 'slots', 'const shown = [items, inventoryItems,', 'const shown = [inventoryItems,'], ['裝備沒有五秒保險', 'slots', 'if (pushed && drawn && Date.now() - drawn.at < 5000 &&', 'if (pushed && drawn &&'],
-  ['能力值每次都重建', 'stats', 'if (statList.rowsDrawn !== statRows) ', ''], ['點數沒比', 'stats', 'JSON.stringify([payloadValid, availableStatusPoints, bonuses,', 'JSON.stringify([payloadValid, bonuses,'], ['加成沒比', 'stats', 'availableStatusPoints, bonuses, Object', 'availableStatusPoints, Object'], ['衍生值每次都重建', 'stats', 'if (derivedList.rowsDrawn !== derivedRows) ', ''],
+  ['能力值每次都重建', 'stats', 'if (statList.rowsDrawn !== statRows) ', ''], ['點數沒比', 'stats', 'JSON.stringify([payloadValid, statState, bonuses,', 'JSON.stringify([payloadValid, { ...statState, statusPoint: 0 }, bonuses,'], ['加成沒比', 'stats', 'statState, bonuses, plan', 'statState, plan'], ['衍生值每次都重建', 'stats', 'if (derivedList.rowsDrawn !== derivedRows) ', ''],
 ];
 for (const [name, check, from, to] of MUTANTS) test(`故意改壞必須紅：${name}`, () => { assert.throws(() => CHECKS[check](mutant(PAGE, from, to)), { code: 'ERR_ASSERTION' }); });
 const LOG_MUTANTS = [

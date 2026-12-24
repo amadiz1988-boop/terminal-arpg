@@ -26,7 +26,7 @@ const mutations = [
   ['fresh-client-replays-old-id', 'resume && !forceFull ? parseEventId(lastEventId) : null', '!forceFull ? parseEventId(lastEventId) : null', 'fresh and forceFull viewers', '/state-sse.mjs'],
   ['force-full-replays-old-id', 'resume && !forceFull ? parseEventId(lastEventId) : null', 'resume ? parseEventId(lastEventId) : null', 'fresh and forceFull viewers', '/state-sse.mjs'],
   ['ready-delta-overflow', 'if (size > 1641) return invalidate();', 'void 0;', 'revoked skill stages'],
-  ['ui-lazy-assets-race', 'export async function startDashboardServer(transform) {', uiMutation('if (!skillUiAssets) return;', 'void 0;'), 'real rendered skill buttons', '/dashboard-browser-fixture.mjs'],
+  ['ui-lazy-assets-race', 'export async function startDashboardServer(transform) {', uiMutation('if (!skillTreeData) return;', 'void 0;'), 'real rendered skill buttons', '/dashboard-browser-fixture.mjs'],
   ['server-full-keeps-envelope', 'delete f.sk;', 'void 0;', 'server mirror exposes normalized', '/pa-live-projection.mjs'],
   ['server-delta-merges-envelope', "if (key === 'sk') continue;", 'void 0;', 'server mirror exposes normalized', '/pa-live-projection.mjs'],
   ['stream-stage-survives-generation', 'export async function startDashboardServer(transform) {', uiMutation("function closeStateStream() {\n  if (typeof stateDeltaClient !== 'undefined') stateDeltaClient?.release?.();", 'function closeStateStream() {'), 'ending a real stream scope', '/dashboard-browser-fixture.mjs'],

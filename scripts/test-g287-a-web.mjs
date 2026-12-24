@@ -3,6 +3,7 @@
 // that does not push the flag), every screen is what it was before; extension storages are read only.
 // Expected values come from the Native PR body "給 Web 包的對接" (E:/codex-task-data/g211-f287-a-field-supply/PR-BODY.md) and
 // the work order, not from the code under test.
+import { mountKafraSurface } from './lib/kafra-surface-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -131,66 +132,37 @@ test('2 extension rows withdraw from their own storage, never as a main-storage 
   assert.equal(kafraCommandPayload(s, s.storage[0], 'WITHDRAW', 1, commandId).storId, 0);
 });
 
-// The real kafraSurface with a minimal DOM (same harness shape as test-kafra-rejection.mjs).
-class Element {
-  constructor(tag, className = '', text = '') { Object.assign(this, { tag, className, textContent: text, children: [], dataset: {}, handlers: {}, style: {}, attributes: {}, classList: { add() {} } }); }
-  append(...nodes) { this.children.push(...nodes); }
-  replaceChildren(...nodes) { this.children = nodes; }
-  setAttribute(name, value) { this.attributes[name] = value; }
-  addEventListener(name, fn) { this.handlers[name] = fn; }
-}
-const nodes = node => [node, ...node.children.flatMap(nodes)];
-function surface(snapshot) {
-  const source = read('ops/ro-stack/dashboard/kafra-surface.mjs');
-  const create = (...args) => new Element(...args);
-  const start = source.indexOf('export function kafraSurface'), end = source.indexOf('export function mountKafra');
-  const categories = source.slice(source.indexOf('const categories='), source.indexOf('const readPreference='));
-  const mount = runInNewContext(categories + source.slice(start, end).replace('export ', '') + '\nkafraSurface', {
-    ...kafra, create, roWindow: () => create('section'), resizeKafraBag: () => () => {},
-    resolveKafraTheme: () => null, readPreference: () => null, savePreference() {},
-    KAFRA_ROTATION_STORAGE_KEY: 'fixture', isKafraFilmTheme: () => false, takeKafraImage: () => null,
-    window: { roAssetResolver: { resolveItemAsset: row => ({ type: row?.itemId === 4001 ? 'Card' : 'Healing' }) } }, requestAnimationFrame() {},
-    displayItem: row => ({ ...row, name: `品${row.itemId}` }), itemIcon: () => create('img'),
-  });
-  const controller = { state: 'READY', snapshot, busy: false, pending: null, staleSnapshot: null, detail: null, open() {}, check() {}, submit() { throw Error('no submit'); } };
-  const scene = mount(controller, {});
-  const all = nodes(scene);
-  return { scene, all, list: all.find(e => e.className === 'town-service-storage-list'),
-    count: all.find(e => e.tag === 'span' && /^數量 /.test(e.textContent)) ?? all.find(e => e.tag === 'span'),
-    breakdown: all.find(e => e.className === 'kafra-storage-breakdown') };
-}
-test('2 surface: extensions merged read only with total and per-storage usage; without them the window is unchanged', () => {
+// The real kafraSurface with a minimal DOM: the lines it gives the shared list (取出 = every storage).
+const surface = snapshot => mountKafraSurface({ state: 'READY', snapshot, busy: false, pending: null, staleSnapshot: null, detail: null, open() {}, check() {}, submit() { throw Error('no submit'); } },
+  { typeOf: row => (row?.itemId === 4001 ? 'Card' : 'Healing'), nameOf: row => `品${row.itemId}` });
+test('2 surface: extensions merged with total and per-storage usage; without them the window is unchanged', () => {
   const plain = surface(kafraSnapshot(kafraInput()));
-  assert.equal(plain.count.textContent, '數量 2 / 600');
-  assert.equal(plain.breakdown?.hidden ?? true, true);
-  assert.equal(plain.breakdown?.textContent ?? '', '');
-  assert.deepEqual(plain.list.children.map(e => [e.tag, e.dataset.operation]), [['button', 'WITHDRAW'], ['button', 'WITHDRAW']]);
+  assert.equal(plain.meter(), '倉庫 2 / 600 格');
+  assert.deepEqual(plain.rows('WITHDRAW').map(r => [r.storId, r.tag]), [[0, ''], [0, '']]);
+  assert.equal(plain.breakdown.hidden, true);
+  assert.equal(plain.breakdown.textContent, '');
   const merged = surface(kafraSnapshot(kafraInput([extRow(1, 600), extRow(5, 2)])));
-  assert.equal(merged.count.textContent, '數量 604 / 1800');
+  assert.equal(merged.meter(), '倉庫 604 / 1800 格');
+  const rows = merged.rows('WITHDRAW');
   assert.equal(merged.breakdown.hidden, false);
   assert.equal(merged.breakdown.textContent, '主倉 2/600・擴充倉 1 600/600・擴充倉 5 2/600');
-  // Category 'item' (Healing): the 2 main rows and (G8L-211 F1, D31) the 602 extension rows are withdraw buttons.
-  const rows = merged.list.children;
-  assert.equal(rows.length, 604);
-  assert.deepEqual(rows.slice(0, 2).map(e => [e.tag, e.dataset.operation]), [['button', 'WITHDRAW'], ['button', 'WITHDRAW']]);
-  for (const row of rows.slice(2)) {
-    assert.equal(row.tag, 'button'); assert.equal(row.dataset.operation, 'WITHDRAW'); assert.equal(typeof row.handlers.click, 'function');
-    assert.match(row.title, /^擴充倉 [15]｜/);
-  }
-  assert.deepEqual([...new Set(rows.slice(2).map(e => e.dataset.storId))], ['1', '5']);
-  assert.equal(nodes(merged.scene).filter(e => e.dataset.operation === 'WITHDRAW').length, 604, 'every storage row withdraws');
-  assert.equal(nodes(merged.scene).filter(e => e.dataset.operation === 'DEPOSIT' && e.dataset.storId).length, 0, 'no deposit into an extension storage');
-  assert.doesNotMatch(merged.breakdown.textContent + merged.count.textContent, NO_ENGLISH);
+  assert.equal(rows.length, 604, 'every storage row withdraws');
+  assert.equal(new Set(rows.map(r => r.line.key)).size, 604, 'every row can be ticked on its own');
+  for (const row of rows.slice(2)) { assert.match(row.tag, /^擴充倉 [15]$/); assert.equal(row.disabled, false); }
+  assert.deepEqual([...new Set(rows.slice(2).map(r => r.storId))], [1, 5]);
+  assert.ok(merged.rows('DEPOSIT').every(r => r.storId === 0), 'no deposit into an extension storage');
+  assert.equal(merged.breakdown.hidden, true, '存入 goes to the main storage only');
+  assert.doesNotMatch(merged.meter(), NO_ENGLISH);
 });
 
-test('2 surface: extension rows follow the category tab; an unverified snapshot shows no extension storage', () => {
+test('2 surface: extension rows follow the group; an unverified snapshot shows no extension storage', () => {
   const mixed = surface(kafraSnapshot(kafraInput([extRow(1, 2), extRow(2, 1, { entries: extEntries(1, 4001) })])));
-  assert.equal(mixed.count.textContent, '數量 5 / 1800');
-  assert.deepEqual(mixed.list.children.filter(e => e.dataset.storId).map(e => e.dataset.storId), ['1', '1'], 'the card in 擴充倉 2 is not a 消耗 row');
+  assert.equal(mixed.meter(), '倉庫 5 / 1800 格');
+  assert.deepEqual(mixed.rows('WITHDRAW').filter(r => r.storId).map(r => [r.storId, r.group]), [[1, '消耗'], [1, '消耗'], [2, '卡片']], 'the card in 擴充倉 2 is not a 消耗 row');
   const unverified = surface({ ...kafraSnapshot(kafraInput([extRow(1, 2)])), consistent: false });
-  assert.equal(unverified.all.filter(e => e.dataset.storId).length, 0);
+  assert.equal(unverified.rows().length, 0);
   assert.equal(unverified.breakdown.hidden, true);
-  assert.doesNotMatch(unverified.count.textContent, /^數量 /);
+  assert.equal(unverified.meter(), '倉庫資料尚未核對');
 });
 
 // The real readKafraSnapshot (dashboard.mjs) with fake SQL: one extra read of stor_id 1..8, a damaged row is dropped alone.

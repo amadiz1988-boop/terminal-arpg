@@ -1,5 +1,5 @@
 // G8L-211 service-fixes: four small service-page fixes, on the real page at iPhone size (390x844), Chromium and WebKit.
-// 1 a refused storage trade is always readable (the bag window used to cover #kafraStatus)  2 a multi-sell pick is marked
+// 1 a refused storage trade is always readable (the bag window used to cover #kafraStatus; the one-list storage page fixed it, this keeps it)  2 a multi-sell pick is marked
 // 3 no program word (costType) in the refine window  4 confirm keys are 44 px, name their action, and scrolling never puts them under the menu.
 // Synthetic character and data only (world-tree fixture); no Native, DB or Production transport.
 import test from 'node:test';
@@ -48,13 +48,8 @@ async function scrolled(page, locator, what) {
 const tall = async (locator, what) => { const {height} = await locator.boundingBox(); assert.ok(height >= 44, `${what}: ${height} px high`); };
 
 async function storage({page, enter}) {
-  await enter('kafra'); await page.locator('#kafra .town-service-slot').first().waitFor();
-  await page.locator('#kafra .town-service-slot').first().click(); await tall(page.getByRole('button', {name: '確定存入'}), '確定存入'); await page.getByRole('button', {name: '取消', exact: true}).click();
-  const refuse = () => page.locator('#kafra .kafra-scene').evaluate(scene => scene.render('REJECTED', {consistent: true}, 'STORAGE_FULL')), status = page.locator('#kafraStatus');
-  await refuse(); assert.match(await status.textContent(), /^交易遭拒絕：/); await scrolled(page, status, 'the refusal');
-  await scrolled(page, page.locator('#kafra .town-service-foot button'), '更新／核對');
-  await page.locator('.kafra-bag-resize').press('End'); await scrolled(page, status, 'the refusal with the bag drawn all the way up');
-  await page.locator('#kafra .town-service-bag-window').getByRole('button', {name: /最小化|縮小/}).click(); await scrolled(page, status, 'the refusal with the bag folded');
+  await enter('kafra'); const status = page.locator('#kafraStatus'); await page.locator('#kafra .kafra-board').waitFor();
+  await page.locator('#kafra .kafra-scene').evaluate(scene => scene.render('REJECTED', {consistent: true}, 'STORAGE_FULL')); assert.match(await status.textContent(), /^交易遭拒絕：/); await scrolled(page, status, 'the refusal');
 }
 async function selling({page, enter}) {
   await enter('merchant'); const at = text => page.locator('#merchant button').getByText(text, {exact: true}).first(); await page.locator('#merchant .town-service-trade-row').first().waitFor();
@@ -79,9 +74,7 @@ for (const engine of ['chromium', 'webkit']) for (const [name, check] of Object.
 
 const GLASS = '/game-glass.css', KRM = '/krm-frozen.css';
 for (const [name, check, file, from, to] of [
-  ['status back in the covered window', storage, '/kafra-surface.mjs', 'frame.append(body,breakdown,foot);bagFrame.append(notice,check,', 'frame.append(body,breakdown,foot,notice,check);bagFrame.append('],
-  ['folded bag hides the status', storage, '/service-audio.css', '.kafra-check:not([hidden])) { display: block !important; }', '.kafra-check:not([hidden])) { }'],
-  ['storage window runs under the bag', storage, '/kafra-ui.css', 'bottom: calc(228px + var(--kafra-bag-bottom, 8px));', 'bottom: 168px;'],
+  ['status under the list', storage, '/kafra-surface.mjs', "content.append(sides,bar,breakdown,", "bar.style.display='none';content.append(sides,bar,breakdown,"],
   ['one id loses to the glass button rule', selling, GLASS, '#game #merchant .town-service-slot.selected {', '#game .town-service-slot.selected {'],
   ['no tick', selling, GLASS, "content: '✓';", "content: '';"],
   ['small keys', selling, KRM, 'min-height: 44px; padding: 2px 14px;', 'padding: 2px 14px;'],

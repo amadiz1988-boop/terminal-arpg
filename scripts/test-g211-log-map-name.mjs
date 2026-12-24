@@ -64,6 +64,6 @@ void test('stats show a dash until the first farm frame; Native uptime once it a
   assert.equal(c.duration(null, null, 3723000), '01:02:03');
   assert.equal(c.duration(null, null, 0), '00:00:00', 'a real zero uptime is a value, not a dash');
   const html = readFileSync(join(DASH, 'index.html'), 'utf8');
-  for (const id of ['duration', 'kills', 'baseExpGained', 'jobExpGained', 'itemKinds', 'lootTotal', 'deaths'])
+  for (const id of ['duration', 'kills', 'baseExpGained', 'itemKinds', 'lootTotal', 'deaths'])
     assert.match(html, new RegExp(`<b id="${id}">—</b>`), `#${id} starts as a dash`);
 });

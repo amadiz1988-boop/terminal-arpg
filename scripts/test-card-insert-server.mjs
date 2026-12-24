@@ -140,6 +140,17 @@ test('POST card preserves the observed source/target nameids, indices and genera
   } finally {await f.close();}
 });
 
+// 上鎖 (item-lock.mjs): the slot, its item and the state wanted; no generation, a resend changes nothing.
+test('POST lock sends the slot, its item and the wanted state; another item in that slot is refused', {timeout: 10000}, async () => {
+  const f = await fixture(), lock = {action: 'lock', commandId: input().commandId, inventoryIndex: 8, itemId: 2302, locked: true};
+  try {
+    assert.equal((await f.post(lock)).status, 202);
+    const {expectedRevision, ...sent} = JSON.parse(JSON.stringify(f.queued))[0];
+    assert.deepEqual(sent, {action: 'item_lock', commandId: lock.commandId, itemId: 2302, inventoryIndex: 8, locked: true});
+    const reply = await f.post({...lock, itemId: 2303}); assert.deepEqual([reply.status, reply.body.reasonCode, f.queued.length], [409, 'INVENTORY_IDENTITY_MISMATCH', 1]);
+  } finally {await f.close();}
+});
+
 // R3 F1: what the picker froze for the target goes to the server, which compares it with its own snapshot before Native.
 const seen = {targetRefine: 0, targetCardIds: [0, 0, 0, 0], targetInventoryGeneration: 17};
 for (const {label, target, sent = seen} of [
@@ -200,7 +211,7 @@ test('table extension reaches the existing browser bootstrap and POST admission,
   const f = await fixture({table});
   try {
     const bootstrap = await f.bootstrap();
-    assert.deepEqual(bootstrap.itemActions, ['future_item_action', 'use', 'equip', 'unequip', 'card']);
+    assert.deepEqual(bootstrap.itemActions, ['future_item_action', 'use', 'equip', 'unequip', 'card', 'lock']);
     assert.equal((await f.post({...input(), action: 'future_item_action'})).status, 202);
     assert.equal((await f.post({...input(), action: 'service_card_synthesis'})).status, 400);
     assert.equal((await f.post({...input(), action: 'wrong_method'})).status, 400);

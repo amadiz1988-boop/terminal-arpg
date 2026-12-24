@@ -229,18 +229,18 @@ export const composerCanvas = { name: 'g8l-composer-canvas', transform(code, id)
   if (code.split(anchor).length !== 2) throw new Error('EntityComposer.js: composite canvas anchor moved');
   return `let g8lComposeCanvas = null;\n${code.replace(anchor, "canvas: gl ? (g8lComposeCanvas ??= document.createElement('canvas')) : document.createElement('canvas'),")}`;
 } };
-// G8L-211 g211-fps-main（12/24）：玩家換動作時能精確疊的就在陣列裡疊好上傳，不碰 2D 畫布，理由與做法在 odin-rbl-uploads.mjs stackLayers；不能的照原廠用畫布疊，iPhone 的引擎再讀回來留著（keptStack）。接在 composerCanvas 後面。vendor 檔不動。
+// G8L-211 g211-fps-main、g211-fps-actors（12/24）：玩家換動作時在陣列裡疊好上傳，不碰 2D 畫布，理由與做法在 odin-rbl-uploads.mjs stackLayers；只有沒帶調色盤的照原廠用畫布疊。接在 composerCanvas 後面。vendor 檔不動。
 export const COMPOSER_STACK_SWAPS = Object.freeze([
-  [/\t\tif \(entry\.canvas\.width !== width \|\| entry\.canvas\.height !== height\) \{/, '\t\tconst g8lPixels = gl && (g8lStackLayers(work.layers, minX, minY, width, height) ?? g8lKeptStack(key));\n\t\tif (!g8lPixels && (entry.canvas.width !== width || entry.canvas.height !== height)) {'],
+  [/\t\tif \(entry\.canvas\.width !== width \|\| entry\.canvas\.height !== height\) \{/, '\t\tconst g8lPixels = gl && g8lStackLayers(key, work.layers, minX, minY, width, height);\n\t\tif (!g8lPixels && (entry.canvas.width !== width || entry.canvas.height !== height)) {'],
   [/\t\tentry\.ctx\.clearRect\(0, 0, width, height\);\n\t\tfor \(const layer of work\.layers\) \{/, '\t\tif (!g8lPixels) entry.ctx.clearRect(0, 0, width, height);\n\t\tfor (const layer of g8lPixels ? [] : work.layers) {'],
-  [/\t\t\tgl\.texImage2D\(gl\.TEXTURE_2D, 0, gl\.RGBA, gl\.RGBA, gl\.UNSIGNED_BYTE, entry\.canvas\);/, '\t\t\tif (g8lPixels || g8lReadsBack) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, g8lPixels || g8lKeepStack(key, entry.ctx.getImageData(0, 0, width, height)));\n\t\t\telse gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, entry.canvas);'],
+  [/\t\t\tgl\.texImage2D\(gl\.TEXTURE_2D, 0, gl\.RGBA, gl\.RGBA, gl\.UNSIGNED_BYTE, entry\.canvas\);/, '\t\t\tif (g8lPixels) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, g8lPixels);\n\t\t\telse gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, entry.canvas);'],
   // 換動作時兩張輪流，不改這一格已經畫過的那張：人物影子一開格就先用上一格疊好的那張畫剪影（odin-actor-shadow.mjs paint），場景畫到一半再改同一張，iPhone 的 ANGLE Metal
   // 只好把場景那一趟切斷，整張顏色和深度存出去再讀回來（TextureMtl.mm GetBlitCommandEncoderForResources）。以前 24 人混戰每格切斷 0.9 次、只有主角 0.3 次。每個玩家多一張約 35 KB，和原本那張一起放掉。
   [/\t\t\} else \{\n\t\t\tentry\.lastUsed = now;\n\t\t\}/, '\t\t} else {\n\t\t\tentry.lastUsed = now;\n\t\t\tif (gl && g8lTurns.on) [entry.texture, entry.g8lOther] = [entry.g8lOther ?? gl.createTexture(), entry.texture];\n\t\t}'],
   [/\t\tctx\.deleteTexture\(entry\.texture\);/, '\t\tctx.deleteTexture(entry.texture);\n\t\tif (entry.g8lOther) ctx.deleteTexture(entry.g8lOther);'],
   [/for \(const cached of cache\.values\(\)\) cacheGL\.deleteTexture\(cached\.texture\);/, 'for (const cached of cache.values()) for (const t of [cached.texture, cached.g8lOther]) if (t) cacheGL.deleteTexture(t);'],
 ]);
-export const composerStackFill = code => `import { keepStack as g8lKeepStack, keptStack as g8lKeptStack, readsBack as g8lReadsBack, stackLayers as g8lStackLayers, TURNS as g8lTurns } from '../../../../odin-rbl-uploads.mjs';\n${swapped('Renderer/Entity/EntityComposer.js', COMPOSER_STACK_SWAPS, code)}`;
+export const composerStackFill = code => `import { stackLayers as g8lStackLayers, TURNS as g8lTurns } from '../../../../odin-rbl-uploads.mjs';\n${swapped('Renderer/Entity/EntityComposer.js', COMPOSER_STACK_SWAPS, code)}`;
 export const composerStack = swapPlugin('g8l-composer-stack', 'Renderer/Entity/EntityComposer.js', composerStackFill);
 // G8L-211 記憶體第三批 6：Damage.init 兩色各六張訊息畫布上傳成貼圖後（Damage.js:195-255），讀者只讀 .canvas.width／height（:383-428）。
 // 上傳後只留寬高，畫布放掉；數字幀（skinData.numbers，:437、:460 仍取用）不動。vendor 檔不動。
@@ -375,13 +375,14 @@ export const lazyCanvas = { name: 'g8l-lazy-canvas', transform(code, id) { const
 // 不乘之後字在畫面上的大小與位置照公式不變（框縮 3 倍、字占框的比例放大 3 倍；框與字的寬高差的奇偶不變，置中的半點位移也一樣）。
 // 「＋2」：四邊至少留 1 點透明。原圖剛好是 2 的次方時（msg.spr 第 0、1、5 張高 16、16、8；數字寬度加起來也會剛好 8、16…）不留的話，字會貼到框邊，
 // 內插到框外的那半點柔邊就不見了（訊息圖有鎖邊會變硬、數字圖沒鎖邊會從對邊滲色）。上游最新版（b40696b Damage.js:571-572）也還是乘 dpr，這是本專案自己的修法。vendor 檔不動。
+// R-trim（12/24，總表 C17）：也不補到 2 的次方（WebGL 2 不需要；補出來的空白約占四成，iPhone 每一點都要讀一次圖才知道是空的）。每邊留幾點和怪物圖同一條算式（tightSide），字離框中央的位置不變。
 export const DAMAGE_BOX_SWAPS = Object.freeze([
-  [/WebGL\.toPowerOfTwo\(source\.width\) \* dpr/g, 2, 'WebGL.toPowerOfTwo(source.width + 2)'],
-  [/WebGL\.toPowerOfTwo\(source\.height\) \* dpr/g, 2, 'WebGL.toPowerOfTwo(source.height + 2)'],
-  [/WebGL\.toPowerOfTwo\(width\) \* dpr/g, 1, 'WebGL.toPowerOfTwo(width + 2)'],
-  [/WebGL\.toPowerOfTwo\(height\) \* dpr/g, 1, 'WebGL.toPowerOfTwo(height + 2)'],
+  [/WebGL\.toPowerOfTwo\(source\.width\) \* dpr/g, 2, 'g8lTight(source.width, WebGL.toPowerOfTwo(source.width + 2))'],
+  [/WebGL\.toPowerOfTwo\(source\.height\) \* dpr/g, 2, 'g8lTight(source.height, WebGL.toPowerOfTwo(source.height + 2))'],
+  [/WebGL\.toPowerOfTwo\(width\) \* dpr/g, 1, 'g8lTight(width, WebGL.toPowerOfTwo(width + 2))'],
+  [/WebGL\.toPowerOfTwo\(height\) \* dpr/g, 1, 'g8lTight(height, WebGL.toPowerOfTwo(height + 2))'],
 ]);
-export const damageBoxFill = code => DAMAGE_BOX_SWAPS.reduce((c, [anchor, times, to]) => { if (c.match(anchor)?.length !== times) throw new Error(`Damage.js: anchor moved ${anchor}`); return c.replace(anchor, to); }, code);
+export const damageBoxFill = code => `import { tightSide as g8lTight } from '../../../../odin-rbl-worker-loads.mjs';\n` + DAMAGE_BOX_SWAPS.reduce((c, [anchor, times, to]) => { if (c.match(anchor)?.length !== times) throw new Error(`Damage.js: anchor moved ${anchor}`); return c.replace(anchor, to); }, code);
 export const damageBox = swapPlugin('g8l-damage-box', 'Renderer/Effects/Damage.js', damageBoxFill);
 // G8L-211 g211-fps-main（12/24）：每個傷害數字不再各畫一張 2D 畫布，理由與做法在 odin-rbl-uploads.mjs numberTexture。0～9 的點陣在載入時就讀好，打怪途中不讀。接在 damageBox 後面（框的寬高照它的）。vendor 檔不動。
 export const DAMAGE_NUMBER_SWAPS = Object.freeze([

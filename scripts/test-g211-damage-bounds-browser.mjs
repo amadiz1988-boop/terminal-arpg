@@ -136,6 +136,9 @@ test('damage numbers stay inside the frame at RBL size in a real browser', { tim
       await openPreview(page);
 
       // Untouched preference 500% = RBL 1:1, measured through the settings tab that was hidden when the app started.
+      // The size handle sits at the grey digit's lower right corner, also when the sheet was still growing out of its key as the preview was laid out.
+      const handle = await page.evaluate(() => { const box = id => document.getElementById(id).getBoundingClientRect(), d = box('damagePreviewPositionHandle'), h = box('damagePreviewResizeHandle'); return [h.x + h.width / 2 - d.right, h.y + h.height / 2 - d.bottom]; });
+      for (const off of handle) assert.ok(Math.abs(off - 9) <= 1, `${name}: the size handle is at the digit's corner (${handle})`);
       let preview = await measurePreview(page);
       for (const [kind, box] of Object.entries(preview)) {
         assert.ok(box.poses > 0, `${name} ${kind} was never visible`);

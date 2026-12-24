@@ -260,6 +260,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "character-sheet.css",
+    "kind": "前端需要"
+  },
+  {
     "path": "chat-channels.js",
     "kind": "前端需要"
   },
@@ -2929,6 +2933,46 @@
   },
   {
     "path": "world-tree-portal.css",
+    "kind": "前端需要"
+  },
+  {
+    "path": "service-next.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "service-rotation.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "service-thumbs.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "world-tree-home.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "bag-junk.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "bag-tidy.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "bag-junk-items.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "trade-queue.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "trade-list.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "item-lock.mjs",
     "kind": "前端需要"
   },
   {

@@ -53,7 +53,6 @@
 #game .town-service-window > .titlebar .town-service-minimize + .town-service-close { margin-left: 0; }
 #game .town-service-window.town-service-minimized { height: auto !important; min-height: 0 !important; bottom: auto !important; max-height: none !important; }
 #game .town-service-window.town-service-minimized > :not(.titlebar) { display: none !important; }
-#game .kafra-scene .town-service-window.town-service-minimized > :is(.town-service-notice:not(:empty), .kafra-check:not([hidden])) { display: block !important; } /* a withdrawal can still fail while the bag is folded */
 /* Refine keeps its forge film inside the window: folding hides the controls and list, the forge stays. */
 #game .town-service-window.forge-window.town-service-minimized > .forge-refine { display: block !important; }
 #game .forge-window.town-service-minimized .forge-actions,

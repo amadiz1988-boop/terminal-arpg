@@ -85,7 +85,7 @@ function chatChannelHint(channel) {
     : channel === 'party' ? '隊伍文字只送給同隊成員。'
     : channel === 'private' ? '密語只送給指定的線上角色。'
     : channel === 'global' ? '全服文字會送給所有在線玩家。'
-    : channel === 'guild' ? '公會文字只送給在線的公會成員。' : '文字由遊戲伺服器指定頻道收發。';
+    : channel === 'guild' ? '公會文字只送給在線的公會成員。' : '文字會送到選定的頻道。';
 }
 // G8L-71 / G8L-239 / G8L-240 / G8L-241 / G8L-251: the server reports each direction. Public, party,
 // whisper, global and guild text send through Native PA commands and are read back from Native-confirmed

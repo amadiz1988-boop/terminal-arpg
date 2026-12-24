@@ -329,12 +329,6 @@ body:has(#game:not(.hidden)) {
   #game #merchant .town-service-multi { border-radius: 0 0 10px 10px; background: rgb(232 238 247 / 88%) !important; } /* rows pass underneath while it sticks */
   #game #card_synthesis .card-synthesis-footer { background: rgb(238 236 247 / 93%); }
 }
-/* A refused or unsettled storage trade reads as a warning, not as a hint line. */
-#game #kafra .kafra-scene:is([data-state='REJECTED'], [data-state='UNCERTAIN']) .town-service-notice {
-  color: #a3271b !important;
-  font-size: 13px;
-  font-weight: 700;
-}
 /* Multi-sell picks. Two ids: the window-wide glass button rule above is !important and carries nine :not() classes. */
 #game #merchant .town-service-slot.selected {
   border: 2px solid #2f6ea5 !important;

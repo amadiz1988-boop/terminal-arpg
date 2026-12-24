@@ -20,7 +20,16 @@ const MUTANTS = [
   ['overlay ignores the left safe area', 'top-bar.css', '--sheet-edge-l: max(4px, env(safe-area-inset-left));', '--sheet-edge-l: 4px;'],
   ['overlay not flush with the right edge', 'top-bar.css', '--sheet-edge-r: max(4px, env(safe-area-inset-right));', '--sheet-edge-r: 40px;'],
   ['long overlay cannot scroll', 'top-bar.css', '  overflow-y: auto;\n  overscroll-behavior: contain;\n  border-radius: 16px;\n  color: #1b2a41;\n  font: 13px', '  overflow-y: visible;\n  overscroll-behavior: contain;\n  border-radius: 16px;\n  color: #1b2a41;\n  font: 13px'],
-  ['stat + tap area back to 28px', 'top-bar.css', 'content: \'\'; position: absolute; inset: -9px;', 'content: \'\'; position: absolute; inset: 0;'],
+  ['stat + tap area loses its corners', 'character-sheet.css', '  & .cs-step > button::after { content: \'\'; position: absolute; inset: 0; }', ''],
+  ['a press on + is sent at once', 'app.js', 'else statPlan.presses.push(stat);', 'else void addStatusPoint(stat);'],
+  ['leaving 能力 keeps the plan', 'app.js', "detail.subtab !== 'stats') dropStatPlan();", "detail.subtab !== 'stats') void 0;"],
+  ['the sheet covers the bottom keys', 'character-sheet.css', ' - var(--bottom-bar-h) - var(--bottom-edge) - 8px);', ' - 8px);'],
+  ['the same skill does not close its text', 'app.js', 'if (again) return;', ''],
+  ['a tap beside the skills does not close the text', 'app.js', "if (!event.target.closest('.skill-tree-node, .cs-detail, button')) closeSkillDetail();", ''],
+  ['the text pushes its own skill out of sight', 'app.js', "tile.scrollIntoView({ block: 'nearest' });", ''],
+  ['a long text is not cut to four lines', 'character-sheet.css', ' -webkit-line-clamp: 4;', ''],
+  ['met requirements are listed', 'app.js', '.filter(required => required.owned < required.level);', ';'],
+  ['points and reset stay when every skill is full', 'character-sheet.css', '  & #skills.is-complete :is(.cs-top, .cs-reset) { display: none; }', ''],
   ['overlay stays open after logout', 'app.js', "if (el.id === 'game' && !on) globalThis.TopBar?.closeSheets();", ''],
 ];
 

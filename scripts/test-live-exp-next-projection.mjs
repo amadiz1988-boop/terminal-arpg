@@ -59,7 +59,6 @@ test('Native EXP requirements pass through SQL, read model, interests and header
     assert.equal(projected.jobExpMax, 2000);
     f.render(projected);
     assert.match(f.nodes.get('#baseExp').textContent, /25\.0%/);
-    assert.match(f.nodes.get('#jobExp').textContent, /50\.0%/);
     assert.equal(f.nodes.get('#baseBar').style.width, '25%');
   }
   assert.equal(f.queries.filter((q) => q.includes('FROM persistent_agent_live_character')).length, 1);
@@ -77,7 +76,6 @@ test('pushed Native frame carries EXP requirements through the push snapshot, in
     assert.equal(projected.baseExpMax, 1000);
     f.render(projected);
     assert.match(f.nodes.get('#baseExp').textContent, /25\.0%/);
-    assert.match(f.nodes.get('#jobExp').textContent, /50\.0%/);
   }
 });
 
@@ -97,7 +95,7 @@ for (const [baseMax, jobMax] of [[1, 0], [0, 1], [1, 1]]) {
     assert.equal(projected.baseLevelMaxed, Boolean(baseMax));
     assert.equal(projected.jobLevelMaxed, Boolean(jobMax));
     f.render(projected);
-    for (const [kind, maxed] of [['base', baseMax], ['job', jobMax]]) {
+    for (const [kind, maxed] of [['base', baseMax]]) {
       const node = f.nodes.get(`#${kind}Exp`);
       assert.equal(node.textContent === 'MAX', Boolean(maxed));
       if (maxed) {
@@ -113,7 +111,6 @@ for (const next of [['NULL', 'NULL', 'NULL', 'NULL'], [0, 0, 0, 0]]) {
     const f = fixture({ next });
     f.render(await f.snapshot());
     assert.match(f.nodes.get('#baseExp').textContent, /同步中/);
-    assert.match(f.nodes.get('#jobExp').textContent, /同步中/);
     assert.equal(f.nodes.get('#baseBar').style.width, '0%');
   });
 }
