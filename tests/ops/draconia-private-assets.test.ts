@@ -30,7 +30,9 @@ const isLuckyPackage = (row: Inventory['files'][number]) => row.path === 'npcs/l
 const LOADING_ROWS = [...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(n => `c${String(n).padStart(2, '0')}`), ...[1, 2, 3, 4, 5, 7, 8, 9, 17, 18, 19, 20, 21, 22].map(n => `l${String(n).padStart(2, '0')}`)]
   .map(id => `loading/loading-${id}.jpg`).concat('loading/loading-manifest.json');
 const isLoadingPackage = (row: Inventory['files'][number]) => LOADING_ROWS.includes(row.path);
-const isNewPackage = (row: Inventory['files'][number]) => isLoadingPackage(row) || isThumbPackage(row) || /^npcs\/(makeup-v4|dracolina)\//.test(row.path) || row.path === 'npcs/makeup-v3/wobble-bust-shy.mp4' || row.path === 'npcs/draconia-manifest-r4.json' || isBatchPackage(row) || isBatch2Package(row) || isLuckyPackage(row) || row.path === 'npcs/lobby-heroes-manifest.json' || /^npcs\/hero_(odin|qinshihuang|tesla|kojiro|satan|shakya)\//.test(row.path) || row.path === 'npcs/lobby-xian-manifest.json' || row.path.startsWith('npcs/blueberry/') || row.path === 'npcs/lobby-guifei-manifest.json' || row.path.startsWith('npcs/guifei/') || row.path === 'npcs/lobby-xian-manifest-r2.json' || row.path.startsWith('npcs/strawberry/') || row.path.startsWith('npcs/grape/');
+// 12/24 re-encoded films: a new row beside each original (anim.mp4 -> anim.<16 hex>.mp4), named by layout.films; the originals stay.
+const isSlimFilm = (row: Inventory['files'][number]) => /\.[0-9a-f]{16}\.mp4$/.test(row.path);
+const isNewPackage = (row: Inventory['files'][number]) => isLoadingPackage(row) || isSlimFilm(row) || isThumbPackage(row) || /^npcs\/(makeup-v4|dracolina)\//.test(row.path) || row.path === 'npcs/makeup-v3/wobble-bust-shy.mp4' || row.path === 'npcs/draconia-manifest-r4.json' || isBatchPackage(row) || isBatch2Package(row) || isLuckyPackage(row) || row.path === 'npcs/lobby-heroes-manifest.json' || /^npcs\/hero_(odin|qinshihuang|tesla|kojiro|satan|shakya)\//.test(row.path) || row.path === 'npcs/lobby-xian-manifest.json' || row.path.startsWith('npcs/blueberry/') || row.path === 'npcs/lobby-guifei-manifest.json' || row.path.startsWith('npcs/guifei/') || row.path === 'npcs/lobby-xian-manifest-r2.json' || row.path.startsWith('npcs/strawberry/') || row.path.startsWith('npcs/grape/');
 const before = record.files.filter(row => !isNewPackage(row));
 const addedBefore = before.filter(row => row.path.startsWith('npcs/') || isBreakout(row));
 
@@ -40,16 +42,26 @@ it('inventory preserves original 22, r1 31 and r2 40 rows and admits exactly two
   const original = r1.filter(row => !row.path.startsWith('npcs/'));
   assert.equal(r2.length, 40);
   assert.equal(sha(r2.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), '1723b9205cdaea94fc152a7de98af10b91ceecb94314a1c6ff2456c1833c220f');
-  assert.equal(original.length, 22); assert.equal(r1.length, 31); assert.equal(before.length, 42); assert.equal(record.fileCount, 439); assert.equal(record.files.length, 439); assert.equal(record.files.filter(isNewPackage).length, 397); assert.deepEqual(record.files.filter(row => row.path.startsWith('loading/')).map(row => row.path).sort(), [...LOADING_ROWS].sort()); assert.equal(addedBefore.length, 20); assert.equal(added.length, 391);
+  assert.equal(original.length, 22); assert.equal(r1.length, 31); assert.equal(before.length, 42); assert.equal(record.fileCount, 486); assert.equal(record.files.length, 486); assert.equal(record.files.filter(isNewPackage).length, 444); assert.deepEqual(record.files.filter(row => row.path.startsWith('loading/')).map(row => row.path).sort(), [...LOADING_ROWS].sort()); assert.equal(addedBefore.length, 20); assert.equal(added.length, 432);
   assert.equal(sha(r1.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), '083c6a7eaba8485a4718d693f347f76aa967a2409b139dff2395726e0e64744d');
   assert.equal(record.files.filter(isBreakout).length, 11);
   assert.equal(record.files.find(row => row.path === 'npcs/draconia-manifest-r4.json')?.sha256, 'eb38fbe98868d44c64dc28dc6b59f3177be819affe231741c87a6a6ec3354010');
   assert.equal(sha(original.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), '67f45d8dd6640620b4723bb404eaa2bae132cf0564794070c0d390679c4b1cc1');
   assert.equal(record.manifestSha256, '83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7');
   for (const row of record.files) { const bytes = readFileSync(join(root, row.path)); assert.equal(bytes.length, row.bytes, row.path); assert.equal(sha(bytes), row.sha256, row.path); }
-  assert.equal(record.totalBytes, 722418421);
+  assert.equal(record.totalBytes, 818669781);
   assert.equal(sha(record.files.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), record.assetTreeSha256);
   assert.ok(added.every(row => !/gen\.py|film\.py|check|greet/.test(row.path)));
+});
+
+it('every layout.films entry has its original and its re-encoded row, the name is the bytes, and it is smaller', () => {
+  const films = (JSON.parse(readFileSync(new URL('../../ops/ro-stack/dashboard/lobby-showcase-layout.json', import.meta.url), 'utf8')) as {films: Record<string, string>}).films;
+  const rows = new Map(record.files.map(row => [row.path, row]));
+  for (const [path, hash] of Object.entries(films)) {
+    const old = rows.get(path), slim = rows.get(path.replace(/\.mp4$/, `.${hash}.mp4`));
+    assert.ok(old && slim, path); assert.ok(slim.sha256.startsWith(hash), path); assert.ok(slim.bytes < old.bytes * 0.86, path);
+  }
+  assert.equal(record.files.filter(isSlimFilm).length, Object.keys(films).length);
 });
 
 it('the materializer admits the new content-addressed private package without weakening provenance', () => {

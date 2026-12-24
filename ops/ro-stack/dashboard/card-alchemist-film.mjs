@@ -8,7 +8,7 @@ import {serviceMusic} from './service-audio.mjs';
 const ROOT = '/assets/ui-themes/card-alchemist/';
 // SHA256 prefix of the private bytes (not in Git). Same 16-hex filename rule as Valkyrie.
 const WUTENG_HASH = Object.freeze({
-  loop: '8b855411de3b20dd', poster: '23e0ff8b215e87a1', bgm: 'de88b1122115df44',
+  loop: 'e764849ae4aa787d', poster: '23e0ff8b215e87a1', bgm: 'de88b1122115df44',
 });
 export const CARD_ALCHEMIST_FILM = Object.freeze({
   src: ROOT + 'wuteng-loop.' + WUTENG_HASH.loop + '.mp4',

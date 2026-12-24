@@ -16,6 +16,7 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: 21.5, herd: 1
   first: { scene: SETUP.rain, use: fresh => knives(fresh, false, false) }, plain: { scene: SETUP.rain, use: fresh => knives(true, fresh, false) },
   maprain: { scene: SETUP.rain, use: fresh => knives(fresh, fresh, fresh) }, maptop: { scene: SETUP.mobs, use: fresh => knives(fresh, fresh, fresh) },
   glassoff: { scene: SETUP.rain, use: fresh => { P.strength(() => (fresh ? 'off' : 'std')); } },
+  crowd: { scene: { map: HUB, weather: 'clear', hour: 11, crowd: true }, use: fresh => crowdTo(fresh ? 200 : 40) }, // 畫面人數天花板（odin-crowd-gate.mjs）：40 人在上限內，200 人超過；每格差不多＝撐得住
 }, AB_ORDER = [false, true, true, false, false, true];
 // ?ab=glass（FPS-L1 第九階段）：擋風玻璃三種畫法輪流比——現在的、省力三刀、疊上去版；濕、乾各一段。場景每段只擺一次，換畫法（glass.use）後先走 30 格再量；順序兩頭對稱，手機慢慢變熱時三種分到的一樣
 const TRIO = ['old', 'new', 'over', 'over', 'new', 'old'], TRIO_SCENES = { wet: SETUP.rain, dry: SETUP.mobs };
@@ -60,6 +61,12 @@ function herdTo(n) {
   if (!P) return; const { x, y } = P.hero(); while (herd > n) P.local({ e: 'out', id: HERD + --herd, why: 0 });
   for (; herd < n; herd++) { const r = 2.5 + (herd % 5) * 1.1, q = herd * 2.399; P.local({ e: 'in', id: HERD + herd, kd: 'mob', cls: [1002, 1063, 1113, 1031, 1049][herd % 5], x: Math.round(x + r * Math.cos(q)), y: Math.round(y + r * Math.sin(q)), dir: herd % 8, st: 0, spd: 200, opt: 0, lv: 10, hp: 50, mhp: 50, nm: '' }); }
 }
+const FOLK = 1800000000, JOBS = [4008, 4009, 4010, 4011, 4012, 4013, 4015, 4016, 4017, 4018, 4019, 4020, 7, 8, 9, 14], crowd = []; // crowd：每個玩家現在站哪一格
+function crowdTo(n) { // 玩家擠在主角四周（視野 14 格內），打扮都不同；和伺服器送的同一種事件、走同一道閘門
+  const [x, y] = AT[map]; while (crowd.length > n) { crowd.pop(); feed.feed({ e: 'out', at: Date.now(), id: FOLK + crowd.length, why: 0 }); }
+  for (let k = crowd.length; k < n; k++) { const r = 1.5 + Math.sqrt(k) * 0.85, at = [Math.round(x + r * Math.cos(k * 2.399)), Math.round(y + r * Math.sin(k * 2.399))], job = JOBS[k % 16]; crowd.push(at); feed.feed({ e: 'in', at: Date.now(), id: FOLK + k, kd: 'pc', cls: job, x: at[0], y: at[1], dir: k % 8, st: 0, spd: 150, opt: 0, lv: 90, nm: '', src: 'sight', look: [job, 1 + k % 20, [1, 2, 4, 6, 8, 10, 11, 0][k % 8], k % 3, [0, 8, 14, 22][k % 4], [0, 5, 16, 18, 20][k % 5], [0, 4, 12][k % 3], k % 9, k % 4, 0, k % 2, 0] }); }
+}
+const strolls = i => { if (i % 4) return; const k = (i / 4 * 7) % crowd.length, [x, y] = crowd[k], tx = x + (i % 3) - 1, ty = y + (i % 5 > 2 ? 1 : -1); crowd[k] = [tx, ty]; feed.feed({ e: 'mv', at: Date.now(), id: FOLK + k, fx: x, fy: y, tx, ty, t0: Date.now(), spd: 150 }); }; // 每秒 15 個人各走一步
 const hits = i => { if (i % 9 === 0) for (let k = 0; k < 3; k++) P.local({ e: 'act', s: SELF, t: HERD + (i / 3 + k) % herd, ty: 0, at: Date.now(), amo: 400, dmo: 300, dmg: 317 + (i * 37 + k * 211) % 1900, div: 1, dmg2: 0 }); };
 const bolts = i => { if (i % 60 === 0) P.local({ e: 'skl', s: SELF, t: HERD, sk: 19, lv: 10, at: Date.now(), amo: 300, dmo: 200, dmg: 3000, div: 10, ty: 8 }); }; // 一秒一次火箭術，照伺服器送的（rathena skill_db MG_FIREBOLT：10 級十發、Multi_Hit＝8）：前一次還沒落完，所以每格都有技能光
 function hold(on) { // 鏡頭釘在這一刻：原廠每格更新完，換回來
@@ -82,7 +89,7 @@ async function setup(s) { // 擺好一個場景。同一串亂數、同一個出
   stage.cameraReset(); gfx.forceTime(ms); gfx.forceWeather(s.weather); glass.force({ ms, weather: s.weather, wet: s.weather === 'rain' ? 1 : 0 }); herdTo(s.herd ?? 0); await steps(36); // 半秒內再按一次鏡頭，原廠會回正
   if (s.look) { stage.cameraLook(w / 2, h * 0.8); for (let i = 1; i <= 20; i++) { await steps(1); stage.cameraLook(w / 2, h * (0.8 - 0.27 * i / 20)); } stage.cameraLook(null); }
   if (s.fly && !flown) { flown = true; stage.immersive(true); await steps(120); await settle(); stage.cameraReset(); } // 第一次進場先走一遍，天空照片才不會量到一半才載
-  await steps(60); await settle(); if (!s.fly) hold(true); s.use?.(); seed = 7; swing = 0; swinging = s.cast ? bolts : s.herd && !s.calm ? hits : false; if (s.fly) { stage.immersive(true); flight(); } await steps(60);
+  await steps(60); await settle(); if (!s.fly) hold(true); s.use?.(); if (s.crowd) { await steps(240); await settle(); } seed = 7; swing = 0; swinging = s.cast ? bolts : s.crowd ? strolls : s.herd && !s.calm ? hits : false; if (s.fly) { stage.immersive(true); flight(); } await steps(60);
 }
 const here = async () => { await beat(); if (document.hidden) throw Error('中途切走了，請再按一次'); };
 const parts = async one => { const out = []; for (let i = 0; i < PARTS; i++) out.push(await one()); return out; };

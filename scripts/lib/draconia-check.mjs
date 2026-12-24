@@ -30,7 +30,7 @@ export async function withDraconia(check, {transform = (_p, text) => text, saved
     await context.route(/\/(lobby-stage\.mjs|film-stage\.mjs|lobby-npc-registry\.mjs|lobby-showcase-layout\.json)(\?.*)?$/, async route => {
       const pathname = new URL(route.request().url()).pathname, response = await route.fetch();
       let body = await response.text();
-      if (layoutPatch && pathname.endsWith('layout.json')) { const value = JSON.parse(body); layoutPatch(value); body = JSON.stringify(value); }
+      if (pathname.endsWith('layout.json')) { const value = JSON.parse(body); delete value.films; layoutPatch?.(value); body = JSON.stringify(value, null, 1); } // stand-in films: the slimmed names (films) are checked by lobby-batch2 / batch25 / reactions-registry
       await route.fulfill({response, body: transform(pathname, body)});
     });
     await context.route('**/api/auction/assets/npcs/**', route => {

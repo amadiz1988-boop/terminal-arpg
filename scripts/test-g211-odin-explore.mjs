@@ -472,11 +472,25 @@ const layout = async page => {
   await page.keyboard.down('KeyD'); await tick(page, 300);
   assert.deepEqual(await page.evaluate(() => [document.getElementById('gameNavigation').getAttribute('aria-hidden'), document.documentElement.classList.contains('odin-explore-steer')]), [null, false], 'a desktop bar stays');
 };
-const SCENARIOS = { display, direction, throttle, releases, keyboard, nearCard, stickArm, theme, lock, layout, ownWalk, loading, loadingFallback, loadingBar };
+// 12/24: the eye stays open and full while the player is on another page (裝備, 道具): no layer (stick, hint), no keys, no page lock; a held key ends in a stop.
+const otherPage = async page => {
+  await page.evaluate(() => { const w = document.getElementById('win'), p = document.createElement('section'); p.className = 'panel active'; p.id = 'hunt'; w.before(p); p.append(w); });
+  await mount(page); await show(page);
+  const seen = () => page.evaluate(() => [!document.querySelector('.odin-explore').hidden, document.documentElement.classList.contains('odin-explore-lock')]), go = on => page.evaluate(v => { document.getElementById('hunt').classList.toggle('active', v); }, on);
+  assert.deepEqual(await seen(), [true, true]);
+  await page.keyboard.down('KeyD'); await tick(page, 200); await go(false); await tick(page, 200);
+  assert.deepEqual(await seen(), [false, false], 'another page'); assert.equal((await dirs(page)).at(-1), null, 'left while walking: a stop');
+  await page.keyboard.up('KeyD'); const n = (await sent(page)).length; await page.keyboard.down('KeyA'); await tick(page, 300); await page.keyboard.up('KeyA');
+  assert.equal((await sent(page)).length, n, 'keys on another page walk nobody');
+  await go(true); assert.deepEqual(await seen(), [true, true], 'back on the page');
+};
+const SCENARIOS = { otherPage, display, direction, throttle, releases, keyboard, nearCard, stickArm, theme, lock, layout, ownWalk, loading, loadingFallback, loadingBar };
 for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`explore ${name}`, { timeout: 60000 }, () => run({}, scenario));
 
 const mutate = (path, from, to) => { const source = read(path); assert.equal(source.split(from).length, 2, `mutation anchor: ${from}`); return { [path]: source.replace(from, () => to) }; };
 const MUTANTS = {
+  otherPageShown: [mutate(EXPLORE, " && (!panel || panel.classList.contains('active'))", ''), otherPage],
+  otherPageUnseen: [mutate(EXPLORE, "  if (panel) observer.observe(panel, { attributes: true, attributeFilter: ['class'] });\n", ''), otherPage],
   showsHalfOpen: [mutate(EXPLORE, 'const show = full && allowed && !loading;', 'const show = allowed && !loading;'), display],
   closingCountsAsFull: [mutate(EXPLORE, "win.dataset.odinEye === 'open'", 'true'), display],
   cameraTurnsWrongWay: [mutate(EXPLORE, '(((screen + cam) % 8)', '(((screen - cam) % 8)'), direction],

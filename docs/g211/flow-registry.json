@@ -844,6 +844,7 @@
   {"kind":"client-call","file":"ops/ro-stack/dashboard/player-web-observability.js","key":"/api/web-experience/telemetry","flow":"F025"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/poc/auction-v1/app.js","key":"/api/auction/assets/","flow":"F094"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/poc/auction-v1/app.js","key":"fetch((LIVE ","flow":"F075"},
+  {"kind":"client-call","file":"ops/ro-stack/dashboard/poc/auction-v1/app.js","key":"fetch('/lobby-showcase-layout.json'","flow":"UI"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs","key":"/api/preferences","flow":"F121"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/poc/gacha-v1/app.js","key":"/api/gacha","flow":"F092"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/poc/gacha-v1/app.js","key":"/api/gacha/assets/exchange/","flow":"F094"},
