@@ -239,7 +239,7 @@ async function openBootstrap(showPage: (live: Live) => void = () => {}) {
   const {connectServicePush} = await import('../../ops/ro-stack/dashboard/service-push.mjs');
   let reenter!: () => void;
   const life = auctionLife({document, window: host, 
-    connectServicePush: (options: {onReenter(): void}) => { reenter = options.onReenter; return connectServicePush(options); },
+    connectServicePush: (options: {onReenter: () => void}) => { reenter = options.onReenter; return connectServicePush(options); },
     showPage: (live: Live) => { clients.push(live.client); showPage(live); }});
   await life.opened;
   return {live: life.live as Live, life, host, saved, id, fetcher, reenter: () => reenter()};

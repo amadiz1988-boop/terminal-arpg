@@ -23,6 +23,20 @@ const collisionIds = [
 type Row = { itemId: number; name?: string | null };
 const project = projectMerchantCategory as unknown as (snapshot: unknown, options: unknown) => { shops: { buy: Row[] }[] };
 
+it('all 632 hash-named card illustrations are WebP files named by their own bytes, the same in both indexes', () => {
+  type Art = { webPath?: string; webSha256?: string; assetRole?: string };
+  const art = (list: object[], pick: (row: { cardArt?: Art }) => Art | undefined) => new Map(list.map((row) => [(row as Entry).itemId, pick(row as { cardArt?: Art })] as const)
+    .filter(([, value]) => value?.webPath?.startsWith('/ro/client/items/card-art/')));
+  const shown = art(items, (row) => row.cardArt);
+  expect(shown.size).toBe(632);
+  for (const [id, value] of shown) {
+    expect(value!.webPath).toBe(`/ro/client/items/card-art/${id}.${value!.webSha256!.slice(0, 16)}.webp`);
+    expect(resolveItemAsset(id).cardArt?.webPath).toBe(value!.webPath);
+  }
+  const provenance = JSON.parse(fs.readFileSync(path.join(root, 'docs/ro-asset-index/item-art-provenance.json'), 'utf8').replace(/^\uFEFF/, '')).items as object[];
+  expect(art(provenance, (row) => row.cardArt)).toEqual(shown);
+});
+
 describe('numeric itemId lookups never hit another entry\'s viewId', () => {
   it('resolves every indexed itemId back to itself (server resolver, full catalog)', () => {
     expect(itemIds.length).toBeGreaterThan(3000);

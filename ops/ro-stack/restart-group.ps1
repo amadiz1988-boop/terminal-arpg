@@ -21,7 +21,7 @@ param(
   [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9_.-]*$')][string]$CharTaskName='GhostIslandRO-CanonicalChar',
   [string]$HookScript,
   [ValidateRange(1,3600)][int]$HookTimeoutSeconds=300,
-  [ValidateRange(1,30)][int]$ReadyTimeoutSeconds=30,
+  [ValidateRange(1,300)][int]$ReadyTimeoutSeconds=120, # a map start took over 30 s at CPU 92 % (R92); waiting longer stops nothing
   [ValidateRange(1,300)][int]$CharReadyTimeoutSeconds=60,
   [switch]$Foreground,
   [switch]$Worker

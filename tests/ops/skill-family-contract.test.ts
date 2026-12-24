@@ -62,9 +62,10 @@ it('core lazy authority keys equal the skill family keys', () => {
   expect(keys('state-delta.js')).toEqual(keys('skill-family.js'));
 });
 
-it('preview missing skill module is killed by the real standalone resolver assertion', () => {
+it('preview missing a module of the page is killed by the real standalone resolver assertion', () => {
   const preview = new URL('poc/gacha-v1/preview-server.mjs', dashboard);
-  const source = readFileSync(preview, 'utf8'), from = "'/skill-family.js', ";
+  // The machine's page no longer loads skill-family.js (12/24, it stands in the service shell): the shell is the module it cannot do without.
+  const source = readFileSync(preview, 'utf8'), from = "'/service-shell.mjs', ";
   expect(source.split(from)).toHaveLength(2);
   // Run the unchanged pure resolver cases, not unrelated C8/C9 resource-waiting cases.
   const standalone = readFileSync(new URL('../../scripts/test-g211-fix6-standalone.mjs', import.meta.url), 'utf8');
@@ -89,6 +90,6 @@ it('preview missing skill module is killed by the real standalone resolver asser
   let failure: unknown;
   try {graph!.run();} catch (error) {failure = error;}
   expect(failure).toMatchObject({name: 'AssertionError', code: 'ERR_ASSERTION'});
-  expect(String(failure)).toContain('/skill-family.js must map to its real imported module');
+  expect(String(failure)).toContain('/service-shell.mjs must map to its real imported module');
   expect(String(failure)).not.toMatch(/TypeError|ReferenceError|SyntaxError|MUTATION_ANCHOR|ERR_TEST_TIMEOUT/);
 }, 10000);

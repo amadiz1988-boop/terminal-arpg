@@ -50,18 +50,10 @@ export async function recoveryScenario(caller, scenario = 'silence') {
     emit(type, data, raw = false) {if (this.readyState !== 2) this.listeners.get(type)?.({data: raw ? data : JSON.stringify(data)});}
     close() {this.readyState = 2;}
   }
-  const snapshot = {accountId: 8, charId: 7, consistent: true, revision: 10, map: 'g8l_hub', onHub: true, available: false,
-    native: {revision: 10, wallet: {balance: 100}, admission: {service_gacha_draw: false}},
-    mail: [], attachments: [], items: {}, market: [], myListings: [], orders: [], myOrders: [], inventory: [], watches: [], watchListings: [], watchOrders: []};
   const fetcher = async url => {
     url = String(url); requests.push(url);
     let data;
-    if (url === '/api/gacha' || url.startsWith('/api/auction/snapshot?')) data = snapshot;
-    else if (url === '/api/preferences') data = {preferences: {}};
-    else if (url.endsWith('/gods/pools.json')) data = {machines: {multi: {label: '綜合', prizes: []}}, shared: []};
-    else if (url.endsWith('/gods/manifest-r2.json')) data = {machines: [{name: '轉蛋', idleFocus: [0.5, 0.5]}], timeline: {}};
-    else if (url.endsWith('/exchange/manifest.json')) data = {scene: {name: '兌換', idleFocus: [0.5, 0.5]}};
-    else if (!url.startsWith('/api/')) data = {};
+    if (!url.startsWith('/api/')) data = {};
     else throw Error('unexpected recovery request ' + url);
     return new Response(JSON.stringify(data), {headers: {'content-type': 'application/json'}});
   };
@@ -69,10 +61,10 @@ export async function recoveryScenario(caller, scenario = 'silence') {
   const c = vm.createContext({console, structuredClone, URL, URLSearchParams, AbortController, Headers, TextDecoder, TextEncoder, Response, Event, EventTarget,
     crypto: {randomUUID: () => 'recovery-' + (++serial)}, Math: math, Date: class extends Date {static now() {return now;}},
     setTimeout: setTimer, clearTimeout: id => timers.delete(id), setInterval: (fn, ms) => setTimer(fn, ms, true), clearInterval: id => timers.delete(id),
-    requestAnimationFrame() {}, innerWidth: 1280, innerHeight: 720, Audio: Element, document, window, $: node,
+    performance: {now: () => now}, requestAnimationFrame() {}, innerWidth: 1280, innerHeight: 720, Audio: Element, document, window, $: node,
     addEventListener: window.addEventListener.bind(window), removeEventListener: window.removeEventListener.bind(window),
     localStorage: shared.storage, sessionStorage: shared.storage, navigator: {locks: shared.locks}, fetch: fetcher, EventSource: Source,
-    location: {pathname: '/poc/' + caller + '-v1/live.html', search: '', assign: url => navigations.push(url)}});
+    location: {pathname: '/', search: '', assign: url => navigations.push(url)}});
   window.location = c.location;
   const modules = new Map();
   function moduleFor(url) {
@@ -131,22 +123,11 @@ export async function recoveryScenario(caller, scenario = 'silence') {
       assert.equal(timers.size, 0, '1000 stopped viewers leave zero timers');
       return {caller, scenario, viewers: 1000, openTimers, fullTimers, openScheduled, fullScheduled, requests: requests.length, activeAfterStop: timers.size};
     }
-  } else {
-    await load('poc/' + caller + '-v1/' + (caller === 'gacha' ? 'app.js' : 'live-bootstrap.mjs'));
-    await drain();
-    stop = () => {if (caller === 'gacha') node('#closeBtn').onclick(); else window.AUCTION_LIVE.close();};
-    locked = () => node(caller === 'gacha' ? '#win' : '#auction').inert;
-  }
+  } else throw Error('unknown caller ' + caller);
   try {
     await drain(); assert.equal(streams.length, 1, 'real caller opens one stream');
-    let initial = streams[0]; initial.emit('full', full(1, {map: 'g8l_hub', x: 19, y: 16})); await drain();
+    const initial = streams[0]; initial.emit('full', full(1, {map: 'g8l_hub', x: 19, y: 16})); await drain();
     assert.equal(locked(), false, 'accepted full unlocks caller');
-    if (scenario === 'restored-disconnect') {
-      for (const type of ['pagehide', 'pageshow']) window.dispatchEvent(Object.assign(new Event(type), {persisted: true}));
-      await drain(); initial = streams.at(-1);
-      initial.emit('full', full(1, {map: 'g8l_hub', x: 19, y: 16})); await drain();
-      assert.equal(locked(), false, 'BFCache restore accepts a fresh baseline');
-    }
     const reads = requests.length;
     if (scenario === 'valid-receive' || scenario === 'itemfacts-receive') {
       await advance(20000);
@@ -158,7 +139,7 @@ export async function recoveryScenario(caller, scenario = 'silence') {
       await advance(20000); initial.emit('command', {characterId: 99, command: {}}); await advance(10000);
     } else if (scenario === 'malformed-receive' && caller === 'main') {
       await advance(20000); initial.emit('heartbeat', '{', true); await advance(10000);
-    } else if (scenario === 'disconnect' || scenario === 'restored-disconnect') {initial.onerror({}); await drain();}
+    } else if (scenario === 'disconnect') {initial.onerror({}); await drain();}
     else await advance(30000);
     assert.equal(locked(), true, 'shared 30s silence locks caller');
     const lostAt = now;

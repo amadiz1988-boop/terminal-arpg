@@ -12,7 +12,7 @@ const slice = (a, b) => {
   const start = source.indexOf(a), end = source.indexOf(b, start);
   assert.ok(start > 0 && end > start, `${a} .. ${b}`); return source.slice(start, end);
 };
-const selection = slice('async function selectWorldMap(', '\nfunction renderWorldMapDestinationList(');
+const selection = slice('async function selectWorldMap(', '\nasync function ensureWorldMapTravelPresentation(');
 const waiter = slice('const pushedStateWaiters = new Set();', '\nfunction selectTownWorldMap(');
 const scope = slice('let appCommandController = null,', '\nfunction skillRefusalText(');
 const stop = slice('async function act(', "\n$('#discordLoginButton')");
@@ -22,7 +22,7 @@ const helpers = slice('function farmMapAvailabilityFor(', '\n// Player-facing re
   + slice('function showWorldMapNotice(', '\nasync function openWorldMap(')
   + slice('function syncAutomationControls(', '\nfunction applyGameEntryLeanState(');
 assert.doesNotMatch(waiter, /setInterval|\bsleep\(|readAuthority|\/api\/state/);
-const scripts = await Promise.all(['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js']
+const scripts = await Promise.all(['state-delta.js', 'state-delta-view.js', 'command-tracking.js', 'state-delta-commands.js', 'world-map-grid-config.js', 'world-map-grid.js', 'player-rainbow-bridge.js']
   .map(name => readFile(new URL(name, dashboard), 'utf8')));
 const modules = new Map(await Promise.all(['http-read.mjs', 'reason-text.generated.mjs', 'world-map-teleport-presentation.mjs']
   .map(async name => ['/' + name, await readFile(new URL(name, dashboard), 'utf8')])));
@@ -38,7 +38,7 @@ const browser = await chromium.launch({ headless: true });
 try {
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     for (const outcome of ['arrival', 'refusal']) {
-      const requests = [], errors = [];
+      const requests = [], errors = [], direct = viewport.width < 500;
       const context = await browser.newContext({ viewport, serviceWorkers: 'block',
         isMobile: viewport.width < 500, hasTouch: viewport.width < 500 });
       try {
@@ -75,12 +75,11 @@ try {
             fullLevelRange:{min:1,max:10},primaryMonsters:[]}},regions:[]},
             maps:[{map:'pay_fild04',farmSelectionAvailable:true,buttonState:'AVAILABLE',minLevel:1,cost:0,cooldownSeconds:60}],
             destinationList:{wild:[{map:'pay_fild04'}]}};
-          let selectedWorldMapCategory='wild',selectedWorldMapId,worldMapDetailTrigger;
+          let selectedWorldMapId,worldMapDetailTrigger;
           const pendingItemCommands=new Map(),optimisticItemActions=new Map(),itemCommandObservers=new Map();
           const statCommandQueue=[],skillCommandProjections=new Map(); let statAuthoritativeState,statCharacterId;
           // Non-target view/media adapters only; no replacement of selection, waits, bus, scope, or Stop.
-          const RainbowWorldMap={rangeText:()=> 'Lv.1–10'};
-          const renderWorldMapDestinationList=()=>{},renderWorldMapNodes=()=>{},prepareWorldMapTravelFilm=()=>{};
+          const renderWorldMapNodes=()=>{},prepareWorldMapTravelFilm=()=>{};
           const closeWorldMap=()=>$('#worldMapOverlay').classList.add('hidden');
           const teleportBlockedMessage=x=>x,farmTargetBlockedMessage=x=>x;
           const farmTargetRouteBlockerMessages=ReasonText.scope('farmRoute');
@@ -111,17 +110,19 @@ try {
             const {createWorldMapTeleportPresentation}=await import('/world-map-teleport-presentation.mjs');
             worldMapTravelPresentation=createWorldMapTeleportPresentation({onStage:()=>{},pauseBgm:()=>{},resumeBgm:()=>{},
               playPresentation:async()=>{},stopPresentation:()=>{},onFailure:()=>{},onComplete:({name})=>showWorldMapArrival(name)});
-            worldMapTravelPresentation.open();await selectWorldMap('pay_fild04');
+            worldMapTravelPresentation.open();await selectWorldMap('pay_fild04',${JSON.stringify(direct)}?{from:$('#start')}:{});
           };
         ` });
-        await page.evaluate(() => window.setup());
-        // Historical 更換該地圖掛機 / 確定更換 are now both shipped as 設定掛機地圖 (app.js).
-        const apply = page.locator('#worldMapDetail').getByRole('button', { name: '設定掛機地圖', exact: true });
-        await apply.click();
-        assert.equal(await page.locator('#worldMapConfirmTitle').textContent(), '是否設定 斐揚原野 為掛機地圖？需要補給時，先前往世界樹，完成後自動前往此地掛機。');
+        assert.deepEqual(errors, []); await page.evaluate(() => window.setup());
+        // Desktop: the map's page, then 前往. Phone: the 前往 key of a list row, straight to the confirm step (12/24).
+        const apply = page.locator('#worldMapDetail').getByRole('button', { name: '前往', exact: true });
+        if (!direct) await apply.click();
+        assert.equal(await page.locator('#worldMapDetail').isVisible(), !direct);
+        assert.equal(await page.locator('#worldMapConfirmTitle').textContent(), '前往斐揚原野？');
+        assert.equal(await page.locator('#worldMapConfirmCost').textContent(), '需要補給時會先去世界樹，補完再自動去掛機。\n傳送費用：免費');
         assert.deepEqual(requests, [], 'selection/first confirmation cannot submit');
         const submission = page.waitForResponse(response => new URL(response.url()).pathname === '/api/grind-target');
-        await page.locator('#worldMapConfirm').getByRole('button', { name: '設定掛機地圖', exact: true }).click();
+        await page.locator('#worldMapConfirm').getByRole('button', { name: '確認前往', exact: true }).click();
         await submission; await page.evaluate(() => window.lastAdmission);
         assert.equal(requests.length, 1, 'exactly one selection POST');
         const commandId = requests[0].body.commandId;
@@ -137,7 +138,7 @@ try {
           await page.locator('#worldMapNotice').waitFor({ state: 'visible' });
           assert.equal(await page.locator('#worldMapNotice').textContent(), '角色正在進行其他傳送或行動，請等目前動作結束後再重試。');
           assert.equal(await page.evaluate(() => waiterCount()), 0);
-          assert.equal(await apply.isEnabled(), true);
+          if (!direct) assert.equal(await apply.isEnabled(), true);
           assert.equal(requests.length, 1, 'refusal cannot read authority or resend');
         } else {
           await page.evaluate(id => pushCommand({commandId:id,charId:2,seq:4,action:'world_map_teleport',status:'CONFIRMED',
