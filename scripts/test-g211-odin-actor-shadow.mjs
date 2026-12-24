@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { ACTOR_SHADOW as A, followCast, installActorShadow, pickCast, shadowCells } from '../ops/ro-stack/dashboard/odin-actor-shadow.mjs';
+import { ACTOR_SHADOW as A, MASK_FS, followCast, installActorShadow, pickCast, shadowCells, shapeOf } from '../ops/ro-stack/dashboard/odin-actor-shadow.mjs';
 import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { gfxCallLog } from './lib/odin-gfx-test-rig.mjs';
 
@@ -95,7 +95,7 @@ function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = fals
   const w = { calls, live, on, list: [], taken: null, active: true, t: 1000, ground: () => 0, faded: () => faded };
   const SpriteBatch = { MAIN: 1, SHADOW: 0, offset: 0, count: 0, data: new Float32Array(24 * 400), record() { SpriteBatch.offset = SpriteBatch.count++ * 24; return SpriteBatch.data; } };
   const SpriteRenderer = { size: [0, 0], angle: 0, color: [1, 1, 1, 1] }, EntityComposer = { on: false, capture() { return EntityComposer.on; } };
-  w.put = (texture, { z = 150, x = 0, y = 0, width = 35, height = 70, source = 1, row = 0, angle = 0, queue = 1 } = {}) => { const d = SpriteBatch.record(queue, texture, null, 0, 0, false, true, true, false), o = SpriteBatch.offset; d.set([0, 0, 0, z, x / 35, y / 35 - 0.5, width / 35, height / 35, 1, 1, 1, 1, 0.1, 0.2, 0.3, 0.4, angle, 0, 1, 0, source, 3, row], o); };
+  w.put = (texture, { z = 150, x = 0, y = 0, width = 35, height = 70, source = 1, row = 0, angle = 0, queue = 1, frame } = {}) => { SpriteRenderer.image = { frame }; const d = SpriteBatch.record(queue, texture, null, 0, 0, false, true, true, false), o = SpriteBatch.offset; d.set([0, 0, 0, z, x / 35, y / 35 - 0.5, width / 35, height / 35, 1, 1, 1, 1, 0.1, 0.2, 0.3, 0.4, angle, 0, 1, 0, source, 3, row], o); };
   const EntityManager = { forEach: cb => { for (const e of w.list) if (cb(e) === false) return; }, render(g, mv, pj, fog, effects) { SpriteBatch.count = 0; say('entities', Boolean(effects)); if (!effects) for (const e of w.list) e.renderEntity(); } };
   const PostProcess = { prepare: () => { say('prepare'); } }, EffectManager = { render(g, mv, pj, fog, tick, before) { say('effects', before); } }, Ground = { init() { say('init'); }, free() { say('free'); } };
   const cell = new Float32Array(5), Altitude = { width: 400, height: 400, getCellHeight: (x, y) => -w.ground(x + 0.5, y + 0.5), getCell: (i, j) => { cell.set([w.ground(i, j), w.ground(i + 1, j), w.ground(i, j + 1), w.ground(i + 1, j + 1), 0]); return cell; } };
@@ -124,8 +124,8 @@ function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = fals
     }
     Ground.init(gl, { mesh: new Float32Array(mesh), width, height });
   };
-  w.rows = f => { const d = f.find(c => c[0] === 'data')?.[1] ?? [], out = []; for (let i = 0; i < d.length; i += 20) out.push({ at: d.slice(i, i + 4), side: d.slice(i + 4, i + 7), box: d.slice(i + 8, i + 12), uv: d.slice(i + 12, i + 16), kind: d[i + 16] % 8, layer: d[i + 17], sun: d[i + 16] >= 8 ? 0 : d[i + 18], lamp: d[i + 16] >= 8 || d[i + 16] === 4 ? d[i + 18] : 0, narrow: d[i + 19] }); return out; };
-  w.tiles = f => { const d = f.filter(c => c[0] === 'data')[1]?.[1] ?? [], out = []; for (let i = 0; i < d.length; i += 7) out.push(d.slice(i, i + 6)); w.deck = d.filter((_, i) => i % 7 === 6); return out; };
+  w.rows = f => { const d = f.find(c => c[0] === 'data')?.[1] ?? [], out = []; for (let i = 0; i < d.length; i += 20) out.push({ at: d.slice(i, i + 4), side: d.slice(i + 4, i + 7), box: d.slice(i + 8, i + 12), uv: d.slice(i + 12, i + 16), kind: d[i + 16] % 8, layer: d[i + 17], sun: d[i + 16] >= 8 ? 0 : d[i + 18], lamp: d[i + 16] >= 8 || d[i + 16] === 4 ? d[i + 18] : 0, narrow: d[i + 19], turn: d[i + 7] }); return out; };
+  w.tiles = f => { const d = f.filter(c => c[0] === 'data')[1]?.[1] ?? [], out = []; for (let i = 0; i < d.length; i += 7) out.push(d.slice(i, i + 6)); const flags = d.filter((_, i) => i % 7 === 6); w.deck = flags.map(v => v & 1); w.sides = flags.map(v => v >> 1); return out; }; // 第 7 個數：1＝模型地板、2＝右下半格要貼、4＝左上半格要貼
   return w;
 }
 const bodies = rows => rows.filter(r => r.kind !== 4);
@@ -316,7 +316,57 @@ const STILL_RULES = {
     const pane = calm(install); const f = pane.pane(); assert.equal(f.filter(c => c[0] === 'draw').length, 1, '沉浸多畫的那一格照貼'); assert.equal(painted(pane.frame()), false);
   },
 };
+
+// ---- R-trim（12/24，總表 C17）：只貼真的有影子的半格。怪的圖用亂數的（有空角、有洞、會左右翻、會轉），遮罩照 MASK_FS 的算式在這裡重算一遍當標準答案 ----
+const dice = seed => () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+// 一張怪的圖：中間一塊橢圓、外加一隻手，四角是空的；square＝整張塗滿（2＝只有右邊三成有東西：光從側面來、腳底收窄時會往中間移）；type 1＝RGBA
+function blob(r, type = 0, square = false) { const width = 20 + Math.floor(r() * 30), height = 20 + Math.floor(r() * 40), data = new Uint8Array(width * height * (type ? 4 : 1)), arm = Math.floor(r() * height * 0.7), left = r() < 0.5; for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) { const u = (x + 0.5) / width - 0.5, v = (y + 0.5) / height - 0.5; if (square === 2 ? u > 0.2 : square || u * u * 7 + v * v * 4.4 < 1 && r() > 0.04 || (left ? u < 0 : u > 0) && y >= arm && y < arm + 4) data[(y * width + x + 1) * (type ? 4 : 1) - 1] = 200; } return { type, width, height, data }; }
+const step = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, mixed = (a, b, t) => a + (b - a) * t;
+// 地上 (gx, gz) 這一點，這一筆剪影有多濃（MASK_VS 的外框＋MASK_FS）。frame 沒有＝整張都是
+function shade(row, frame, narrow, gx, gz, base) {
+  const [x, z, dx, dz] = row.at, [ax, az, angle] = row.side, [cx, cy, W, H] = row.box, px = gx - x, pz = gz - z, q = dx * dx + dz * dz, a = px * ax + pz * az, h = (px * dx + pz * dz) / q, run = Math.sqrt(q);
+  if (row.kind === 4) { const p = (px * ax + pz * az) / (ax * ax + az * az); return (1 - step(0.3, 1, Math.hypot(p - cx, h - cy) * 2 / W)) * row.sun; }
+  const c = Math.cos(-angle * Math.PI / 180), n = Math.sin(-angle * Math.PI / 180), hw = Math.abs(W) / 2, hh = Math.abs(H) / 2, ex = Math.abs(c) * hw + Math.abs(n) * hh + 0.1, ey = Math.abs(n) * hw + Math.abs(c) * hh + 0.1;
+  let lo = cx - ex, hi = cx + ex; lo *= lo > 0 ? narrow : 1; hi *= hi < 0 ? narrow : 1; if (a < lo || a > hi || h < Math.max(cy - ey, -0.1) || h > cy + ey) return 0;
+  const wide = mixed(narrow, 1, step(0, base, h)), qx = a / wide - cx, qy = h - cy, u = (c * qx + n * qy) / W + 0.5, v = (n * qx - c * qy) / H + 0.5, r = 0.018 + 0.058 * step(0, 2.8, Math.max(h, 0)), rx = r / Math.max(Math.abs(W), 0.001), ry = r / Math.max(Math.abs(H), 0.001);
+  const ink = (s, t) => { if (s < 0 || t < 0 || s >= 1 || t >= 1) return 0; if (!frame) return 1; const k = frame.type ? 4 : 1; return frame.data[(Math.floor(t * frame.height) * frame.width + Math.floor(s * frame.width) + 1) * k - 1] ? 1 : 0; }, d = 0.68;
+  const s = ink(u, v) * 0.2 + (ink(u + rx, v) + ink(u - rx, v) + ink(u, v + ry) + ink(u, v - ry) + ink(u + d * rx, v + d * ry) + ink(u - d * rx, v - d * ry) + ink(u + d * rx, v - d * ry) + ink(u - d * rx, v + d * ry)) * 0.1;
+  return Math.min(1, s * step(-0.1, 0.05, h) * (1 - 0.07 * Math.min(6, Math.max(0, h * run))) * row.sun);
+}
+const MASKED = { // 標準答案那支抄的是這幾句；著色器改了要一起改
+  '柔邊、收窄、腳底': [/float r|vec2 r = \(0\.018 \+ 0\.058 \* smoothstep\(0\.0, 2\.8, max\(vP\.y, 0\.0\)\)\)/, /float wide = mix\(vTurn\.w, 1\.0, smoothstep\(0\.0, vTurn\.z, vP\.y\)\)/, /s \*= smoothstep\(-0\.1, 0\.05, vP\.y\) \* \(1\.0 - 0\.07 \* clamp\(vP\.y \* vRun, 0\.0, 6\.0\)\)/, /1\.0 - smoothstep\(0\.3, 1\.0, length\(vP - vBox\.xy\) \* 2\.0 \/ vBox\.z\)/],
+};
+// 三十種站法：太陽換方向與高低、鏡頭轉、怪的圖換；再加 120 次「一隻方塊怪一點一點挪」，專門讓影子邊緣剛好落在格線兩側；install＝要驗的版本，whole＝整格都貼的對照（同一份檔，只把挑半格那一步拿掉）
+function halfRules(install, whole, shape = shapeOf) {
+  const r = dice(5); let had = 0, kept = 0, need = 0, full = 0, must = 0;
+  for (let k = 0; k < 150; k++) {
+    const lone = k >= 30, frames = Array.from({ length: 4 }, (_, i) => blob(r, !lone && i === 3 ? 1 : 0, lone ? 1 + k % 5 % 2 : i === 1 && k % 2 === 0)), sun = lone ? [[1, -1, 0], [0, -1, -1], [-0.7, -1, 0.7], [0.4, -1, 1.6]][k % 4] : [(r() - 0.5) * 3, -1, (r() - 0.5) * 3], turn = lone ? k % 3 * 0.8 : r() * 6.28, who = Array.from({ length: lone ? 1 : 5 }, (_, i) => ({ at: [98 + r() * 5, 98 + r() * 5], frame: frames[i % 4], flip: r() < 0.5 ? -1 : 1, angle: k % 5 === 4 ? r() * 360 : 0, size: lone && k % 5 % 2 ? 100 : 25 + r() * 45, drop: r() < 0.2 ? 60 : 0 }));
+    const run = make => { const w = world({ install: make, sun }); w.camera.splice(0, 11, Math.cos(turn), 0, Math.sin(turn), 0, 0, 1, 0, 0, -Math.sin(turn), 0, Math.cos(turn)); // 鏡頭轉
+      for (const p of who) { const width = p.size, height = p.size * p.frame.height / p.frame.width, d = p.angle ? Math.hypot(width, height) / 2 : 0, half = p.angle ? d : width / 2, tall = p.angle ? d : height / 2, y = -height / 2 + 5 - p.drop; w.add({ position: [...p.at, 0], boundingRect: { x1: -half, x2: half, y1: -y + tall, y2: -y - tall }, paint: () => w.put(null, { y, width: width * p.flip, height, angle: p.angle, frame: p.frame, source: p.frame.type ? 2 : 1 }) }); }
+      w.frame(); const f = w.frame(), tiles = w.tiles(f); return { w, f, rows: w.rows(f), cells: new Map(tiles.map((t, i) => [`${t[0]},${t[1]}`, w.sides[i]])) }; };
+    const now = run(install), was = run(whole); assert.deepEqual(now.rows, was.rows, '遮罩不變'); if (!lone) had += was.cells.size * 2;
+    for (const [at, side] of now.cells) { assert.ok(was.cells.has(at) && side > 0 && side < 4, '只會少、不會多'); if (!lone) kept += (side & 1) + (side >> 1); }
+    // 標準答案：遮罩一格 24 點，照圖的內插讀；一點影子都不能少
+    const step24 = 1 / 24, own = []; let p = -1; for (const row of now.rows) { if (row.kind === 4) p++; own.push(row.kind === 4 ? null : who[p]?.frame); } // 每個人先一筆腳下那圈、再一筆剪影
+    const value = new Map(), texel = (a, b) => { const key = a * 100000 + b; let v = value.get(key); if (v === undefined) { v = 0; now.rows.forEach((row, n) => { v = Math.max(v, shade(row, own[n], row.narrow, (a + 0.5) * step24, (b + 0.5) * step24, row.turn)); }); value.set(key, v = Math.round(v * 255)); } return v; };
+    for (const at of was.cells.keys()) { const [i, j] = at.split(',').map(Number); let real = 0; for (let b = 0; b < 24; b++) for (let a = 0; a < 24; a++) { full++;
+      const gx = i + (a + 0.27) / 24, gz = j + (b + 0.61) / 24, tx = gx * 24 - 0.5, tz = gz * 24 - 0.5, x0 = Math.floor(tx), z0 = Math.floor(tz), fx = tx - x0, fz = tz - z0, m = mixed(mixed(texel(x0, z0), texel(x0 + 1, z0), fx), mixed(texel(x0, z0 + 1), texel(x0 + 1, z0 + 1), fx), fz) / 255;
+      if (m < 0.004) continue; need++; real |= gx - i >= gz - j ? 1 : 2; assert.ok((now.cells.get(at) ?? 0) & (gx - i >= gz - j ? 1 : 2), `第 ${k} 種站法：(${gx.toFixed(2)}, ${gz.toFixed(2)}) 有影子（${m.toFixed(3)}）卻沒貼`); } if (!lone) must += (real & 1) + (real >> 1); }
+  }
+  assert.ok(need > 8000, `樣本真的有影子的點 ${need}`); assert.ok(kept < had * 0.78 && kept < must * 1.25, `貼的半格：${had} → ${kept}（真的有影子的 ${must}）`); return { had, kept, must, share: need / full };
+}
+void test('R-trim：只貼真的有影子的半格，一點都不漏；兩個人同一格時補上另一半', async () => { for (const list of Object.values(MASKED)) for (const line of list) assert.match(MASK_FS, line, '標準答案抄的那一句'); const whole = (await load('if (spots > 192) return 3;', 'return 3;')).installActorShadow, x = halfRules(installActorShadow, whole); console.log(`半格 ${x.had} → ${x.kept}（真的有影子的 ${x.must} 個半格，面積 ${(x.share * 100).toFixed(0)}%）`); });
+function shapeRules(of = shapeOf) {
+  const r = dice(11); for (let k = 0; k < 40; k++) {
+    const f = blob(r, k % 2), px = f.type ? 4 : 1, s = of(f); assert.equal(of(f), s, '同一張圖只算一次'); let area = 0;
+    for (let y = 0; y < f.height; y++) for (let x = 0; x < f.width; x++) if (f.data[(y * f.width + x + 1) * px - 1]) { const l = x / f.width - 0.5, t = y / f.height - 0.5; let ok = false; for (let o = 0; o < s.length; o += 4) if (s[o] <= l + 1e-6 && s[o + 1] >= l + 1 / f.width - 1e-6 && s[o + 2] <= t + 1e-6 && s[o + 3] >= t + 1 / f.height - 1e-6) ok = true; assert.ok(ok, `(${x}, ${y}) 有畫東西，不在任何一條裡`); }
+    for (let o = 0; o < s.length; o += 4) area += (s[o + 1] - s[o]) * (s[o + 3] - s[o + 2]); assert.ok(s.length / 4 <= 8 && area < (f.type ? 1.4 : 0.97), `八條加起來比整張小（${area.toFixed(2)}）`);
+  }
+  for (const f of [null, undefined, {}, { data: null, width: 4, height: 4 }, { data: new Uint8Array(3), width: 4, height: 4 }]) assert.deepEqual([...of(f)], [-0.5, 0.5, -0.5, 0.5], '讀不到圖就整張算'); assert.equal(of({ type: 0, width: 4, height: 4, data: new Uint8Array(16) }).length, 0, '整張空的：沒有東西要貼');
+}
+void test('R-trim：每張圖八橫條，有東西的點都在裡面、算一次大家共用', () => shapeRules());
 for (const [name, rule] of Object.entries(STILL_RULES)) void test('FPS-4 f：' + name, () => rule(installActorShadow));
+const load = (from, to) => { assert.equal(SOURCE.split(from).length, 2, '變異錨點 ' + from); return import('data:text/javascript;base64,' + Buffer.from(SOURCE.replace(from, () => to)).toString('base64')); };
 const SOURCE = readFileSync(new URL('../ops/ro-stack/dashboard/odin-actor-shadow.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n').replace(/from '\.\/([\w-]+\.mjs)'/g, (_, file) => 'from ' + JSON.stringify(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url).href));
 for (const [name, from, to, hit] of [
   ['一點點差就重畫', 'const STILL = 0.0035;', 'const STILL = 0;', '太陽慢慢走'], ['差很多也不重畫', 'const STILL = 0.0035;', 'const STILL = 0.05;', '影子和每格重畫的比'], ['玩家合成圖換了內容沒發現', 'if (redone || p.rows', 'if (p.rows', '真的變了'], ['圖集重建沒發現', 'p.index !== atlas.index || ', '', '真的變了'],
@@ -324,3 +374,7 @@ for (const [name, from, to, hit] of [
 ]) void test('改壞也抓得到（FPS-4 f）：' + name, async () => {
   assert.equal(SOURCE.split(from).length, 2, '變異錨點 ' + from); const mod = await import('data:text/javascript;base64,' + Buffer.from(SOURCE.replace(from, () => to)).toString('base64')); const [, rule] = Object.entries(STILL_RULES).find(([k]) => k.startsWith(hit)); assert.throws(() => rule(mod.installActorShadow), assert.AssertionError);
 });
+for (const [name, from, to] of [['柔邊沒留', 'l -= soft; r += soft;', ''], ['往上的柔邊沒留', 't += soft;', ''], ['遠的那頭柔邊少算', '(t + 0.076) / 2.8', '0'], ['內插那一點沒留', 'edge = 1.42 * S / A.res', 'edge = 0'], ['腳底收窄沒算', 'Math.min(l, l * w.narrow) - edge, Math.max(r, r * w.narrow) + edge', 'l - edge, r + edge'], ['左右翻沒算', 'x + Math.min(c * a0, c * a1) + Math.min(n * b0, n * b1), x + Math.max(c * a0, c * a1) + Math.max(n * b0, n * b1)', 'x + c * a0 + Math.min(n * b0, n * b1), x + c * a1 + Math.max(n * b0, n * b1)'], ['轉的方向反了', 'q = -lay[j + 10] * Math.PI / 180', 'q = lay[j + 10] * Math.PI / 180'],
+  ['少看一條', 'o < s.length; o += 4) {\n        const a0', 'o < s.length - 4; o += 4) {\n        const a0'], ['別人的那半格沒補', 'ground[o] |= side << 1; return; }', 'return; }'], ['兩半弄反', 'side |= 1;', 'side |= 2;'], ['腳下那圈沒算', "spots = 0; if (c) silhouette(w); spot(", "spots = 0; if (c) silhouette(w); if (!c) spot("], ['整格都貼（沒省）', 'if (spots > 192) return 3;', 'return 3;']])
+  void test('改壞也抓得到（R-trim）：' + name, async () => { const whole = (await load('if (spots > 192) return 3;', 'return 3;')).installActorShadow, bad = await load(from, to); assert.throws(() => halfRules(bad.installActorShadow, whole), { code: 'ERR_ASSERTION' }); });
+for (const [name, from, to] of [['右邊少一點', '(r + 1 + soft) / W', '(r + soft) / W'], ['每次都重算', 'shapes.set(frame, shape); return shape;', 'return shape;'], ['RGBA 看錯位元組', 'type === 1 ? 4 : 1', '1'], ['下面少一列', 'y < end; y++) {', 'y < end - 1; y++) {']]) void test('改壞也抓得到（R-trim 圖的形狀）：' + name, async () => { const bad = await load(from, to); assert.throws(() => shapeRules(bad.shapeOf), { code: 'ERR_ASSERTION' }); });
