@@ -1932,11 +1932,15 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       }
       if (type === 'full' && result === 'full' && pushApplyFailed) pushApplyFailed = false;
       const validFull = type === 'full' && result === 'full', finishedWaiting = validFull && stateStreamWaiting.waiting();
+      if (validFull || result === 'applied') globalThis.dispatchEvent?.(new CustomEvent('native:state', {detail: lastState})); // the service panels live on this page's one stream (service-shell.mjs connectPagePush)
       if (validFull || type === 'gone') stateStreamSession.accepted?.();
       if (validFull) (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.full(data);
       if (validFull) { stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); if (typeof reportHuntDiary === 'function') reportHuntDiary(); }
       if (globalThis.STATE_LATENCY_TRACE) traceStatePush(type, event, receivedAt);
-      if (validFull) { connectionLock?.restored(); if (finishedWaiting) restartStatePolling({ loadQuest: false }); }
+      if (validFull) {
+        if (connectionLock?.restored()) globalThis.dispatchEvent?.(new CustomEvent('native:reenter')); // back after a drop: an open service checks itself
+        if (finishedWaiting) restartStatePolling({ loadQuest: false });
+      }
       else if (type === 'gone' && (result === 'gone' || (result === 'dup' && stateDeltaClient?.goneReason())) && stateStream === stream) {
         if (result === 'gone') (typeof commandReplayClient === 'function' ? commandReplayClient() : null)?.gone?.();
         stateStreamWaiting.cancel(); stateStreamResubscribe?.reset(); connectionLock?.restored();

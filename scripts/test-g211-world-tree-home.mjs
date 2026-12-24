@@ -87,7 +87,11 @@ test('gacha: the card click opens the machine of the god shown, in the game page
     for (let i = 0; i < 20; i++) { const shown = cell.gachaDuty.peek(); await click(); assert.equal(opened.at(-1), 'machine=' + shown.machine); }
     assert.equal(opened.length, 20);
   } finally { hooks.deregister(); Object.assign(globalThis, before); delete globalThis.openedGacha; }
-  assert.match(read('poc/gacha-v1/app.js'), /machineIndex = Math\.max\(0, Math\.min\(6, \(Number\(params\.get\('machine'\)\) \|\| 1\) - 1\)\);/);
+  // The page picks the machine by the god's own key, so a machine taken off sale moves no other god to the wrong machine.
+  const {gachaMachineIndex: at} = await import(D + 'poc/gacha-v1/gacha-client.mjs'), gods = ['refine', 'a', 'b', 'c'].map(machine => ({machine}));
+  assert.deepEqual(['1', '2', '4', null, 'x', '9'].map(n => at(['refine', 'a', 'b', 'c'], gods, n)), [0, 1, 3, 0, 0, 0]);
+  assert.deepEqual(['1', '2', '3', '4', null].map(n => at(['a', 'b', 'c'], gods, n)), [0, 0, 1, 2, 0], 'refine off sale: its old link opens the first, the others keep their god');
+  assert.match(read('poc/gacha-v1/app.js'), /machineIndex = gachaMachineIndex\(machineKeys\(\), gods\.machines, params\.get\('machine'\)\);/);
 });
 test('every service poster has a small picture in the public list, at most 25 KB; private pictures are only in the private record', () => {
   const media = new Map(JSON.parse(read('service-media-manifest.json')).assets.map(row => [row.file, row]));

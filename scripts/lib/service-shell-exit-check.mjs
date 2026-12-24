@@ -26,7 +26,7 @@ const drawn = body => ({commandId: body.commandId, charId: 9, status: 'CONFIRMED
   request: {machineId: body.machineId, drawCount: body.drawCount, poolVersion: body.poolVersion, inventoryGeneration: body.inventoryGeneration}, inventoryGenerationBefore: 5, inventoryGenerationAfter: 6,
   currencyItemId: COIN, currencySpent: 1, currencyBefore: 9, currencyAfter: 8, currencyDelta: -1, weekStartUtc: 1, weeklyCountBefore: 0, weeklyCountAfter: body.machineId === 'refine' ? 1 : 0, prices: [1], rewards: [{itemId: PRIZE, amount: 1, tier: 'E'}]}});
 const ART = {'gods/pools.json': {machines: each(key => ({label: key, prizes: [{id: PRIZE, n: '神之金屬', qty: 1, pct: 100}], tiers: {E: 100}, D: [], E: [{id: PRIZE, n: '神之金屬'}]})), shared: [{id: PRIZE, n: '神之金屬', t: 'E'}]},
-  'gods/manifest-r2.json': {machines: MACHINES.map(name => ({name, video: 'film.mp4', poster: 'film.jpg', idleFocus: [0.5, 0.5]})), timeline: {}},
+  'gods/manifest-r2.json': {machines: MACHINES.map(name => ({name, machine: name, video: 'film.mp4', poster: 'film.jpg', idleFocus: [0.5, 0.5]})), timeline: {}},
   'exchange/manifest.json': {scene: {name: '兌換', video: 'film.mp4', poster: 'film.jpg', idleFocus: [0.5, 0.5]}}};
 
 export async function runServiceExitChecks({transform = (_p, text) => text, services = SERVICES, shotDir = null} = {}) {
@@ -69,6 +69,7 @@ await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.ro
         panels: [...document.querySelectorAll('.panel')].filter(p => p.getClientRects().length).map(p => p.id),
         left: ids.filter(id => document.querySelector(`#${id} :is(.svc, .town-service-surface, .service-entry-host, video)`)), path: location.pathname + location.search}), SERVICES);
       assert.deepEqual(seen, {cards: 8, panels: ['quests'], left: [], path: '/'}, `${why}: the seven cards and 回世界樹, nothing of the service left`);
+      await page.waitForFunction(() => !history.state?.service, null, {timeout: 3000}).catch(() => { throw Error(`${why}: 上一頁 on the home would do nothing once (the service's own history entry is still there)`); });
     };
     const mark = await page.evaluate(() => (window.exitCheckMark = Math.random()));
     const streams = sent.filter(line => line.endsWith('/api/state-stream')).length, documentsBefore = documents;
@@ -95,6 +96,9 @@ await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.ro
       await cross(service); if (services[i + 1]) await card(services[i + 1]);
     }
     await atHome('連續開關');
+    // … and the one opened in that same moment is still left by 上一頁.
+    await card(services[0]); await opened(services[0]); await cross(services[0]); await card(services[0]); await opened(services[0]);
+    await page.waitForFunction(() => history.state?.service); await page.evaluate(() => history.back()); await atHome(`${services[0]} × 後馬上再開，上一頁`);
     // Opened while another page is up (信件、大廳、裝備): × still ends on the World Tree, not on that page.
     for (const from of ['mail', 'lobby', 'equipment'])
       for (const service of services) { await tap(`[data-tab="${from}"]`); await card(service); await opened(service); await cross(service); await atHome(`${service} 從 ${from}`); }
@@ -120,18 +124,17 @@ await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.ro
         if (draws === 1) { await held; return route.abort().catch(() => {}); }
         gacha = gachaEntry(6, 8, 1); return json({command: drawn(body)})(route);
       });
-      const here = () => page.evaluate(() => window.dispatchEvent(new CustomEvent('native:state', {detail: {character: {charId: 9, map: 'g8l_hub'}, derived: {map: 'g8l_hub'}}})));
       const draw = () => page.waitForFunction(() => { const key = document.querySelector('#gacha .pull:enabled'); key?.click(); return Boolean(key); }).catch(async () => { throw Error('draw key stays off: ' + await page.locator('#gacha .svc-board').innerText()); });
       const until = async (test, why) => { for (let i = 0; i < 100 && !test(); i++) await page.waitForTimeout(50); assert.ok(test(), why); };
-      await card('gacha'); await opened('gacha'); await here(); await draw(); await until(() => draws === 1, 'the draw was sent');
+      await card('gacha'); await opened('gacha'); await draw(); await until(() => draws === 1, 'the draw was sent');
       await cross('gacha'); await atHome('gacha 抽獎送出中 ×');
-      await card('gacha'); await opened('gacha'); await here();
+      await card('gacha'); await opened('gacha');
       await page.locator('#gacha .svc-board', {hasText: '查詢原指令'}).waitFor();
       assert.equal(await page.locator('#gacha .pull:enabled').count(), 0, 'no new draw while the first has no answer');
       assert.equal(draws, 1, 'closing and coming back never sends the draw again');
       await cross('gacha'); await atHome('gacha 有未確認指令時 ×'); release();
       await page.evaluate(() => sessionStorage.removeItem('ghost-island.gacha.pending.v1')); // the first case is over
-      await card('gacha'); await opened('gacha'); await here(); await draw();
+      await card('gacha'); await opened('gacha'); await draw();
       await page.locator('#gacha .gr-stage').waitFor().catch(async () => { throw Error('no result on screen: ' + await page.locator('#gacha .svc-board').innerText()); });
       if (shotDir) await page.screenshot({path: path.join(shotDir, 'exit-gacha-result.png')});
       await page.waitForFunction(() => document.querySelector('#gacha .gr-show, #gacha .gr-item')); await cross('gacha', '.svc-over'); await atHome('gacha 開獎畫面 ×');

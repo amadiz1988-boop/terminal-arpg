@@ -7,7 +7,9 @@ const HOME = `export const toWorldTree = () => document.querySelector('[data-tab
 const MUTANTS = [
   ['the × reloads the page', '/service-back.mjs', HOME, `export const toWorldTree = () => location.assign('/?return=world-tree');`, ['gacha']],
   ['the × of an entered service only empties its window', '/service-entry.mjs', 'export function registerServiceEntry(kind, binding) {', "queueMicrotask(() => { window.ServiceEntryContext.close = () => { active?.panel.replaceChildren(); }; });\nexport function registerServiceEntry(kind, binding) {", ['merchant']],
-  ['上一頁 is not held', '/service-back.mjs', "if (!globalThis.history?.state?.service) globalThis.history?.pushState({service: true}, '');", '', ['gacha']],
+  ['the × leaves its history entry behind', '/service-back.mjs', 'retiring = true; globalThis.history.back();', '', ['gacha']],
+  ['a card opened right after the × is closed by the late popstate', '/service-back.mjs', 'if (retiring) { retiring = false; if (leaveService) holdBack(leaveService); return; }', 'retiring = false;', ['gacha']],
+  ['上一頁 is not held', '/service-back.mjs', "if (!retiring && !globalThis.history?.state?.service) globalThis.history?.pushState({service: true}, '');", '', ['gacha']],
   ['the gacha film survives the menu', '/gacha-shell.mjs', 'function closePanel() { mounted?.dispose(); mounted = null; dropBack(); }', 'function closePanel() { mounted = null; dropBack(); }', ['gacha']],
   ['the × on a draw result only ends the draw', '/service-shell.mjs', 'x.onclick = () => close.click();', 'x.onclick = () => over.remove();', ['gacha']],
   ['the × on a synthesis result only ends the draw', '/service-shell.mjs', 'x.onclick = () => close.click();', 'x.onclick = () => over.remove();', ['card_synthesis']],
