@@ -7,7 +7,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const fixture = new URL('../../scripts/lib/service-recovery-fixture.mjs', import.meta.url).href;
 const script = `import {recoveryScenario} from ${JSON.stringify(fixture)}; console.log(JSON.stringify(await recoveryScenario(...process.argv.slice(1))));`;
 const mutations = [
-  {name: 'private-service-silence', file: '/service-push.mjs', from: 'setTimer(lost, stateDelta.connectionHealth.silenceMs)', to: 'setTimer(lost, 45_000)', caller: 'auction', assertion: 'shared 30s silence locks caller'},
+  {name: 'private-service-silence', file: '/service-push.mjs', from: 'setTimer(lost, stateDelta.connectionHealth.silenceMs)', to: 'setTimer(lost, 45_000)', caller: 'service', assertion: 'shared 30s silence locks caller'},
   {name: 'combat-home-navigation', file: '/poc/minimap-live-combat/readonly-live-adapter.js', from: "guard(() => status('COMBAT_STREAM_DISCONNECTED'))", to: "guard(() => globalThis.location.assign('/'))", caller: 'combat', assertion: 'combat timeout belongs to host'},
   {name: 'no-recovery-deadline', file: '/state-delta.js', from: '}, deadlineMs);', to: '}, Infinity);', caller: 'main', assertion: 'full page timeout has disconnected marker'},
 ];
@@ -24,8 +24,9 @@ async function run(caller: string, scenario = 'silence', mutation?: typeof mutat
   return exec(process.execPath, ['--max-old-space-size=512', '--experimental-vm-modules', ...(mutation ? ['--import=' + hook(mutation)] : []),
     '--input-type=module', '-e', script, caller, scenario], {cwd: root, timeout: 30000, windowsHide: true, maxBuffer: 1024 * 1024});
 }
-for (const caller of ['service', 'main', 'auction', 'gacha', 'combat']) {
-  for (const scenario of ['silence', 'disconnect', 'valid-receive', 'foreign-receive', ...(caller === 'main' ? ['malformed-receive', 'itemfacts-receive'] : []), ...(caller === 'gacha' ? ['restored-disconnect'] : [])])
+// 拍賣場 and 轉蛋 have no stream of their own since 12/24: their connection is 'main', and what their panels hear is in relay-service-callers.test.ts.
+for (const caller of ['service', 'main', 'combat']) {
+  for (const scenario of ['silence', 'disconnect', 'valid-receive', 'foreign-receive', ...(caller === 'main' ? ['malformed-receive', 'itemfacts-receive'] : [])])
     it(`${caller}: ${scenario} uses shared health and its own landing`, async () => {
       const result = await run(caller, scenario); console.log(result.stdout.trim());
     }, 40000);
