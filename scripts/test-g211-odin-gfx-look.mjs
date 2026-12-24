@@ -9,6 +9,7 @@ import test from 'node:test';
 import { groundVsFill, modelGlslFill } from './gen-odin-rbl-bundle.mjs';
 import { gfxCallLog } from './lib/odin-gfx-test-rig.mjs';
 import { LAY_FS } from '../ops/ro-stack/dashboard/odin-actor-shadow.mjs';
+import { createActorLook } from '../ops/ro-stack/dashboard/odin-gfx-actor.mjs';
 import { injectGround, injectModels, injectModelsVs, SPILL_FS, worldOn } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { createStone, farAir, heroDepth, hourOf, LOOK, lookGround, lookLight, lookModels, lookOf, lookRead, NONE, PARTS, softSpill } from '../ops/ro-stack/dashboard/odin-gfx-look.mjs';
 import { worldGround, worldModels, worldRead } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
@@ -55,4 +56,10 @@ void test('地面凹凸小圖：同一張圖集只算一次、換了才重算並
   assert.equal(stone.ready(null), null); const a = { tex: 'A', w: 1032, h: 516, cell: 258 }, t = stone.ready(a); assert.deepEqual(size(), [516, 258]); const n = calls.length; assert.equal(stone.ready(a), t); assert.equal(calls.length, n);
   assert.deepEqual(calls.filter(c => c[0] === 'viewport').at(-1), ['viewport', 0, 0, 8, 8]); assert.deepEqual(calls.filter(c => c[0] === 'useProgram').at(-1), ['useProgram', 'p']); assert.ok(calls.some(c => c[0] === 'enable' && c[1] === 'DEPTH_TEST'));
   stone.ready({ tex: 'B', w: 2064, h: 1032, cell: 516 }); assert.deepEqual(size(), [516, 258]); assert.ok(calls.some(c => c[0] === 'deleteTexture' && c[1] === t)); assert.equal(calls.find(c => c[0] === 'uniform1f' && c[1] === 'uCell' && c[2] === 516)?.length, 3);
+});
+
+void test('技能照地：放了才有、放完淡掉；白色的雷光不比火光亮', () => {
+  let t = 1000; const a = createActorLook({ now: () => t }), lum = c => c[4] * 0.3 + c[5] * 0.59 + c[6] * 0.11, cast = file => { a.onMap(); a.effect({ effect: { file }, Inst: { position: [5, 5, 0], startTick: 0, endTick: 0 } }); }; assert.deepEqual(a.glows(11, 0.4, [1, 1, 1]), []);
+  const peak = {}; for (const file of ['firewall', 'lightning', 'thunderstorm', 'frostdiver', 'magnificat', 'stormgust']) { cast(file); let most = 0; for (let i = 0; i < 600; i++, t += 10) for (const g of a.glows(11, 0.4, [1, 1, 1])) most = Math.max(most, lum(g)); peak[file] = most; assert.deepEqual(a.glows(11, 0.4, [1, 1, 1]), [], `${file} 放完要淡掉`); }
+  const lit = Object.values(peak).filter(Boolean); assert.ok(lit.length > 0, JSON.stringify(peak)); assert.ok(Math.max(...lit) <= 0.4 * 0.6 + 1e-9, JSON.stringify(peak));
 });

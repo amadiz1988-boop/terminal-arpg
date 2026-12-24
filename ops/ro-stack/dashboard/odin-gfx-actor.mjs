@@ -70,9 +70,9 @@ export function createActorLook({ Damage = null, now, mood = ACTOR }) {
       const old = flares.find(l => l.c === c && Math.hypot(l.x - x, l.z - z) < F.same); if (old) { old.until = Math.max(old.until, until); return; }
       if (flares.length < F.most) flares.push({ c, x, z, y: -h - F.height, from, until });
     },
-    // 技能的光照到地面與房屋（城鎮質感）：同一份 flares，範圍大一點。tint：時段色（夜裡整個畫面壓暗，光先除掉它，同 pickLights）
+    // 技能的光照到地面與房屋（城鎮質感）：同一份 flares，範圍大一點。tint：時段色（夜裡整個畫面壓暗，光先除掉它，同 pickLights）。雷光、冰光近乎白色，照在地上會比火光刺眼：亮度收到和火光一樣
     glows(radius, gain, tint) {
-      const F = A.flare, t = now(); return flares.map(l => { const k = gain * Math.max(0, Math.min(1, (t - l.from) / F.riseMs, 1 - (t - l.until) / F.fallMs)); return [l.x + 0.5, l.y, l.z + 0.5, radius, ...l.c.map((c, i) => c * k / tint[i])]; }).filter(l => l[4] > 0.004);
+      const F = A.flare, t = now(); return flares.map(l => { const k = gain / Math.max(1, (l.c[0] * 0.3 + l.c[1] * 0.59 + l.c[2] * 0.11) / 0.6) * Math.max(0, Math.min(1, (t - l.from) / F.riseMs, 1 - (t - l.until) / F.fallMs)); return [l.x + 0.5, l.y, l.z + 0.5, radius, ...l.c.map((c, i) => c * k / tint[i])]; }).filter(l => l[4] > 0.004);
     },
     // 亮邊要看的光：技能＋火把、夜燈，最多 MAX_LIGHTS 盞
     lights(list) {
