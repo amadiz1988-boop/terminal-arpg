@@ -64,6 +64,7 @@
     "scripts/test-g211-fix7-auction-get.mjs",
     "scripts/test-g211-fix7-gacha-get.mjs",
     "scripts/test-g211-bag-tidy.mjs",
+    "scripts/test-portable-service.mjs",
     "scripts/test-g211-kafra-list.mjs",
     "scripts/test-g211-trade-batch.mjs",
     "scripts/test-refine-ten-web.mjs",
@@ -646,7 +647,22 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-portable-service-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-portable-service-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-refine-mobile-list-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-late-item-names-browser.mjs"
   ],
   [
     "node",

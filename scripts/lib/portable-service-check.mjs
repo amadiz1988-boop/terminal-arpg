@@ -1,0 +1,100 @@
+// G8L-211 the portable storage and shop in the real page (index.html and its modules, real Chromium, synthetic server): opened from 道具, everything a trade needs, and every way
+// out ends on 道具 with the hunt untouched. `transform(pathname, text)` changes a served file in memory (mutations).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {createRequire} from 'node:module';
+import {createFixture} from '../world-tree-browser-fixture.mjs';
+import {portableWorld, CID, AID} from './portable-service-data.mjs';
+import {portablePayload, portableWindow} from '../../ops/ro-stack/persistent-agent/portable-window.mjs';
+import {projectMerchantCategory} from '../../ops/ro-stack/merchant-category-projection.mjs';
+import {getRoAssetPublicSnapshot, resolveItemAsset} from '../../ops/ro-stack/ro-asset-resolver.mjs';
+const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const read = file => fs.readFileSync(path.resolve(import.meta.dirname, '../..', file), 'utf8');
+
+export async function runPortableChecks({transform = (_p, text) => text, shotDir = null, viewport = {width: 390, height: 844}} = {}) {
+  const fixture = createFixture({realPage: {index: read('ops/ro-stack/dashboard/index.html'), registry: read('ops/ro-stack/dashboard/world-tree/registry.generated.mjs')}, services: []});
+  const w = portableWorld(), bodies = {}, sent = [], posts = [], errors = [], browser = await chromium.launch(), out = {};
+  const mirror = () => { const bag = w.state(); Object.assign(fixture.state, {hunting: true, map: 'prt_fild08', zeny: w.zeny, gen: w.generation, rev: w.revision, inventory: bag.inventory.map(({inventoryGeneration, ...row}) => row)}); };
+  try {
+    mirror(); await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
+    const context = await browser.newContext({viewport, isMobile: viewport.width < 600, hasTouch: true}), page = await context.newPage(); page.setDefaultTimeout(8000);
+    const json = (route, body, status = 200) => route.fulfill({status, contentType: 'application/json', body: JSON.stringify(body)});
+    await context.route('**/api/ro-assets', route => json(route, getRoAssetPublicSnapshot()));
+    await context.route(/\/(portable-(service|session)|service-(back|shell)|merchant-frozen-ui|kafra-surface|bag-tidy|trade-(list|queue)|liquid-glass)\.(mjs|css)/, async route => {
+      const response = await route.fetch(); await route.fulfill({response, body: transform(new URL(route.request().url()).pathname, await response.text())}); });
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('request', request => { const url = new URL(request.url()); sent.push(`${request.method()} ${url.pathname}`); });
+    await context.route('**/api/portable?*', route => {
+      const params = new URL(route.request().url()).searchParams, window = portableWindow(bodies[params.get('kind')], {charId: CID, accountId: AID});
+      for (const item of window.inventory ?? []) item.name = resolveItemAsset(item.itemId)?.name; for (const item of [...(window.storage ?? []), ...(window.extensions ?? []).flatMap(e => e.storage)]) item.name = resolveItemAsset(item.itemId)?.name;
+      return json(route, params.get('kind') === 'KAFRA' ? window : projectMerchantCategory(window, {accountId: AID, sessionScope: 's', params, resolveMetadata: resolveItemAsset}));
+    });
+    await context.route('**/ownership/commands', async route => {
+      const {action, commandId, ...rest} = route.request().postDataJSON(), payload = portablePayload(action, rest); posts.push({action, payload});
+      if (!payload || !/^portable_/.test(action)) return json(route, {error: 'invalid_payload', admission: 'refused'}, 422);
+      const kind = payload.serviceKind ?? (['BUY', 'SELL'].includes(payload.operation) ? 'MERCHANT' : 'KAFRA'), done = action === 'portable_open' ? {} : w.transact(payload); mirror();
+      await json(route, {command: {commandId, charId: CID, action, ...(done.reason ? {status: 'REJECTED', reasonCode: done.reason} : {status: 'CONFIRMED', reasonCode: 'OK', receipt: done.receipt ?? null, resultingRevision: w.revision})}});
+      if (!done.reason) setTimeout(() => { bodies[kind] = w.body(kind); void page.evaluate(detail => window.dispatchEvent(new CustomEvent('native:service', {detail})), {type: 'service', cid: CID, serviceKind: kind, sid: posts.length}).catch(() => {}); }, 60);
+    });
+    await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`); await page.locator('#selectEnter').click();
+    await page.locator('#game:not(.hidden)').waitFor(); await page.waitForFunction(() => window.getServiceEntryIdentity?.() === 9 && window.openPortableService);
+    const bar = tab => page.evaluate(id => document.querySelector(`#game .tabs > button[data-tab="${id}"]`).click(), tab), shot = async name => { if (shotDir) { await page.waitForTimeout(500); await page.screenshot({path: path.join(shotDir, `${name}.png`)}); } };
+    await bar('inventory'); await page.waitForFunction(() => lastState?.inventory?.length === 5).catch(async () => { throw Error('the bag did not come: ' + await page.evaluate(() => JSON.stringify([lastState?.inventory, lastState?.character?.map]))); });
+    const mark = sent.length;
+    const open = async kind => { await page.evaluate(k => window.openPortableService(k), kind); await page.locator('.svc-quiet').waitFor(); await page.waitForFunction(() => document.querySelectorAll('.svc-quiet .trade-row, .svc-quiet .town-service-trade-row').length > 0); };
+    const hit = async (selector, text = null) => { // what a finger would touch there
+      const target = page.locator(`.svc-quiet ${selector}`).filter({visible: true, ...(text ? {hasText: text} : {})}).first(); await target.waitFor();
+      const box = await target.boundingBox(), covered = await target.evaluate((node, [x, y]) => { const top = document.elementFromPoint(x, y); return node.contains(top) || top?.contains(node) ? null : top?.id || top?.className || 'nothing'; }, [box.x + box.width / 2, box.y + box.height / 2]);
+      assert.equal(covered, null, `${selector} ${text ?? ''} is covered by ${covered}`); await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); };
+    const away = async why => { await page.waitForFunction(() => !document.querySelector('.svc-quiet, .service-entry-host'), null, {timeout: 3000}).catch(() => { throw Error(`${why}: the window is still there`); });
+      assert.equal(await page.evaluate(() => document.querySelector('.panel.active')?.id), 'inventory', `${why}: back on 道具`);
+      await page.waitForFunction(() => !history.state?.service, null, {timeout: 3000}).catch(() => { throw Error(`${why}: its history entry is left`); }); };
+    const main = verb => page.waitForFunction(v => [...document.querySelectorAll('.svc-quiet .trade-keys .lg-key')].some(b => b.getClientRects().length && b.textContent.includes(v) && !b.disabled), verb);
+
+    // 倉庫: store two kinds and a sword at once, take some out of the second storage.
+    await open('KAFRA');
+    out.board = await page.evaluate(() => { const r = document.querySelector('.svc-quiet .svc-board').getBoundingClientRect(), menu = document.querySelector('#game > .tabs').getBoundingClientRect().top, list = [...document.querySelectorAll('.svc-quiet .trade-rows')].find(n => n.clientHeight); return {top: Math.round(r.top), gap: Math.round(menu - r.bottom), list: list.clientHeight, wide: document.documentElement.scrollWidth - innerWidth}; });
+    assert.ok(out.board.list >= 220 && (viewport.width >= 900 || out.board.gap >= 0 && out.board.gap <= 8) && out.board.wide <= 0, `the board fits: ${JSON.stringify(out.board)}`);
+    assert.equal(await page.locator('.svc-quiet .portable-hint').textContent(), '掛機中拿出來的道具可能會被自動賣掉或存回，要留在身上請上鎖。');
+    assert.equal(await page.locator('.svc-quiet .trade-row').filter({visible: true}).count(), 4, 'what is worn is not offered'); await shot('portable-store');
+    assert.notEqual(await page.evaluate(() => { const r = document.querySelector('#chatDockToggle').getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('#chatDockToggle')?.id; }), 'chatDockToggle', 'the chat key is not on the board');
+    for (const id of [909, 1201]) await hit('.trade-hit >> nth=' + await page.evaluate(name => [...document.querySelectorAll('.svc-quiet .trade-list:not([hidden]) .trade-hit')].findIndex(b => b.getAttribute('aria-label') === name), resolveItemAsset(id).name));
+    // A kill in the middle: the ticks stay, the new stack comes by itself.
+    w.loot({inventoryIndex: 9, itemId: 938, amount: 3}); mirror(); await page.waitForFunction(() => [...document.querySelectorAll('.svc-quiet .trade-list:not([hidden]) .trade-row')].length === 5);
+    assert.equal(await page.locator('.svc-quiet .trade-hit[aria-pressed="true"]').count(), 2, 'the ticks survive a kill');
+    await hit('.trade-keys .lg-key'); await main('完成').catch(async () => { throw Error(`the deposit did not end: ${await page.locator('.svc-quiet').innerText()}`); });
+    assert.deepEqual(posts.at(-1).payload.inputs.map(line => [line.inventoryIndex, line.itemId, line.quantity, line.itemIdentity?.uniqueId]).sort(), [[3, 909, 40, undefined], [4, 1201, 1, '71']]);
+    await shot('portable-stored');
+    await hit('.svc-seg button', '取出'); await shot('portable-take'); await hit('.trade-list:not([hidden]) .trade-hit >> nth=2'); await hit('.trade-list:not([hidden]) .trade-keys .lg-key'); await main('完成');
+    assert.equal(posts.at(-1).payload.operation, 'WITHDRAW'); const before = posts.length;
+    await hit('.trade-keys .lg-key'); await away('完成'); assert.equal(posts.length, before);
+
+    // 商店: a typed amount outlives a kill, buy, then sell two kinds.
+    await open('MERCHANT'); await shot('portable-buy');
+    const amount = page.locator('.svc-quiet .town-service-trade-row input').first(); await amount.fill('3'); await page.locator('.svc-quiet h2').click();
+    w.loot({inventoryIndex: 12, itemId: 914, amount: 5}); mirror(); await page.waitForFunction(() => lastState.inventory.some(r => r.inventoryIndex === 12)); await page.waitForTimeout(2600);
+    assert.equal(await amount.inputValue(), '3', 'the amount typed stays after a kill'); await hit('.town-service-foot .primary'); await page.waitForFunction(() => document.querySelector('.svc-quiet').dataset.state === 'CONFIRMED');
+    assert.deepEqual(posts.at(-1).payload, {operation: 'BUY', itemId: 501, quantity: 3});
+    await hit('.svc-seg button', '販賣'); await shot('portable-sell'); await hit('.trade-tabs button', '全部');
+    await page.evaluate(() => { for (const b of document.querySelectorAll('.svc-quiet .trade-list .trade-hit[aria-pressed="false"]')) if (b.closest('.trade-row').textContent.includes('Z')) b.click(); });
+    await hit('.trade-keys .lg-key'); await page.waitForTimeout(100); if (await page.locator('.svc-quiet .trade-confirm').count()) await hit('.trade-confirm .lg-key');
+    await main('完成'); assert.equal(posts.at(-1).payload.operation, 'SELL'); assert.ok(posts.at(-1).payload.inputs.some(line => line.inventoryIndex === 12), 'the stack that came since is sold too'); await shot('portable-sold');
+    await hit('.svc-x'); await away('×');
+    // What the server lets nobody store cannot be ticked; a kind it refuses all the same is named at the end and the rest are stored.
+    w.loot({inventoryIndex: 30, itemId: 602, amount: 1}); w.loot({inventoryIndex: 31, itemId: 909, amount: 5, full: true}); w.loot({inventoryIndex: 32, itemId: 938, amount: 2}); mirror(); await open('KAFRA');
+    const wing = page.locator('.svc-quiet .trade-list:not([hidden]) .trade-row', {hasText: resolveItemAsset(602).name}); await wing.waitFor(); assert.match(await wing.innerText(), /不能存倉/); assert.ok(await wing.locator('.trade-hit').isDisabled());
+    await hit('.trade-list:not([hidden]) .trade-bar button', '全選'); await shot('portable-no-storage'); await hit('.trade-list:not([hidden]) .trade-keys .lg-key'); await main('完成');
+    assert.ok(posts.every(p => !p.payload.inputs?.some(line => line.itemId === 602)), '全選 leaves it out'); assert.ok(!w.bag.some(row => row.inventoryIndex === 32) && w.bag.some(row => row.inventoryIndex === 31), 'the rest are stored');
+    assert.ok((await page.locator('.svc-quiet .trade-list:not([hidden]) .trade-note').innerText()).includes(`沒存進去：「${resolveItemAsset(909).name}」`)); await shot('portable-skipped'); await hit('.svc-x'); await away('× after a skip');
+    // The other ways out.
+    await open('KAFRA'); await page.evaluate(() => history.back()); await away('上一頁');
+    await open('KAFRA'); await bar('hunt'); await page.waitForFunction(() => !document.querySelector('.svc-quiet')); assert.equal(await page.evaluate(() => document.querySelector('.panel.active')?.id), 'hunt'); await bar('inventory');
+    await open('KAFRA'); await open('MERCHANT'); assert.equal(await page.locator('.svc').count(), 1, 'one window at a time'); await hit('.svc-x'); await away('× after a second one');
+    // Nothing but the two commands, no film, no travel, one read per content.
+    assert.deepEqual([...new Set(posts.map(p => p.action))].sort(), ['portable_open', 'portable_transact']); assert.ok(posts.every(p => p.payload));
+    const since = sent.slice(mark); assert.deepEqual(since.filter(line => !line.includes('/rainbow-bridge/') /* the page's own idle preload after login */ && /\.(mp4|webm|mp3|ogg|wav)$|service_entry|\/api\/(kafra|merchant)$/.test(line)), [], 'no film, no music, no World Tree window');
+    out.reads = since.filter(line => line === 'GET /api/portable').length; assert.ok(out.reads <= posts.length * 2, `${out.reads} reads for ${posts.length} commands`); out.posts = posts.length;
+    assert.deepEqual(errors, []); return out;
+  } finally { await browser.close(); fixture.server.closeAllConnections?.(); await new Promise(resolve => fixture.server.close(resolve)); }
+}

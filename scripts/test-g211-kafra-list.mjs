@@ -22,6 +22,17 @@ test('存入: worn items are not listed; a locked one is, marked, and stays poss
   assert.ok(rows.every(r => !r.line.ticked && !r.line.valuable), 'nothing is ticked beforehand');
   assert.ok(ui.rows('WITHDRAW').every(r => !r.line.locked), 'a storage keeps no lock');
 });
+test('存入: what the server lets nobody store is shown, says so and cannot be ticked; taking out is not concerned', () => {
+  const {ui, c} = rig([bag(2, 602, 5), bag(3, 501, 5), bag(4, 501, 1, {bound: 1}), bag(5, 501, 1, {bound: 4}), bag(6, 1201, 1, {cards: [602, 0, 0, 0]}), bag(7, 1201, 1, {cards: [0, 602, 0, 0]})]), rows = ui.rows('DEPOSIT');
+  assert.deepEqual(rows.map(r => [r.index, r.disabled, r.line.tag]), [[2, true, '不能存倉'], [3, false, ''], [4, false, ''], [5, true, '不能存倉'], [6, true, '不能存倉'], [7, false, '']]); // a card beyond the item's one slot is not looked at, as in itemdb_isrestricted
+  c.snapshot = {...c.snapshot, storage: [{storageIndex: 1, itemId: 602, amount: 1, name: 'x', itemIdentity: identity(602)}]}; c.update('READY', c.snapshot, null);
+  assert.deepEqual(ui.rows('WITHDRAW').map(r => [r.disabled, r.line.tag]), [[false, '']]);
+});
+test('a kind the server refuses all the same is skipped, by name, and the rest are stored', async () => {
+  const {c, ui, sent} = rig([bag(2, 501, 5), bag(3, 502, 7), bag(4, 503, 1)]), list = ui.side('DEPOSIT'); list.options.start(list.lines); await new Promise(setImmediate);
+  await c.settle(); await c.settle('REJECTED', 'STORAGE_ITEM_REJECTED'); assert.equal(sent.length, 3); await c.settle();
+  const end = list.log.at(-1); assert.deepEqual([end.done, end.left, end.running, end.reason], [2, 0, false, '']); assert.deepEqual(end.skipped.map(s => [s.line.item.name, s.reason]), [['物502', '這個道具不能存取']]);
+});
 test('a batch: one after another, each once; a full storage stops there, by name, in Chinese', async () => {
   const {c, ui, sent} = rig([bag(2, 501, 5), bag(3, 502, 7), bag(4, 503, 1), bag(5, 504, 1)]), list = ui.side('DEPOSIT');
   list.options.start(list.lines.map((line, i) => (i ? line : {...line, quantity: 2}))); await new Promise(setImmediate);

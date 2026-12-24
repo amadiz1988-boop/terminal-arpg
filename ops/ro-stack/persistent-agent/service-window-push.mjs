@@ -7,11 +7,13 @@
 // holds at that revision (its status; Native runs only an enabled agent, and complete_service / fail_service write only
 // agent_enabled=1 rows). Anything not a consistent window goes as {lost: true}: the page reads once, as before.
 import {snapshotLiveRow, snapshotReadModel, snapshotRefineRow} from './service-snapshots.mjs';
+import {PORTABLE_KINDS} from './portable-window.mjs';
 import {refineWindow} from './refine-read-model.mjs';
 import {loadCardSynthesisCatalog} from './card-synthesis-read-model.mjs';
 import {cardSynthesisSnapshot} from '../dashboard/card-synthesis-contract.mjs';
 
 export const WINDOW_KINDS = Object.freeze(['REFINE', 'CARD_SYNTHESIS']);
+// The storage and the shop: a notice only (the storage alone can be 600 rows). The portable window reads its content once per notice (portable-window.mjs).
 
 export function serviceWindow(body, maxAgeMs, catalog = loadCardSynthesisCatalog()) {
   if (!body?.character || !body.status) return null;
@@ -26,8 +28,9 @@ export function serviceWindow(body, maxAgeMs, catalog = loadCardSynthesisCatalog
 
 // The `service` frame of one svcsnap event of a window kind; null for anything else. The caller sends it only to a watched character.
 export function serviceWindowEvent(event, maxAgeMs) {
-  if (event?.type !== 'svcsnap' || !WINDOW_KINDS.includes(event.serviceKind)) return null;
+  if (event?.type !== 'svcsnap' || !WINDOW_KINDS.includes(event.serviceKind) && !PORTABLE_KINDS.includes(event.serviceKind)) return null;
   const head = {type: 'service', cid: event.cid, epoch: event.epoch, serviceKind: event.serviceKind, sid: event.sid};
+  if (PORTABLE_KINDS.includes(event.serviceKind)) return event.lost === undefined && event.body ? head : {...head, lost: true};
   let window = null;
   if (event.lost === undefined && event.body?.serviceKind === event.serviceKind && event.body.charId === event.cid)
     try { window = serviceWindow(event.body, maxAgeMs); } catch { window = null; }

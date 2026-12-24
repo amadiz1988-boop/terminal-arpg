@@ -228,3 +228,25 @@ test('產生器：行依原表編號排序（不依 Map 插入順序）', () => 
   const tables = [{ decode: new TextDecoder('utf-8'), table: new Map([[7, new Map([['identifiedDescriptionName', lines]])]]) }];
   expect(locateDescription(7, tables)).toEqual(['第一行說明', '第二行說明', '第三行說明']);
 });
+
+// 服務裡的道具圖示：只有自己是一塊的圖示開說明；在按鈕裡的（選格子）和 data-no-detail 的不攔。
+test('a service icon finds its own item, and stays out of buttons', () => {
+  const page = playerPageSource(), start = page.indexOf('function descriptionArtOf('), cut = (from: string, to: string) => page.slice(page.indexOf(from), page.indexOf(to));
+  const source = page.slice(start, page.indexOf('function attachCardArtPreviewData(')) + cut('function attachItemDetailData(', 'function cardArtTouchMode()');
+  const window = { roAssetResolver: { resolveItemIcon: (id: number) => id === 1108 ? '/icon/1108.png' : null,
+    resolveItemAsset: (item: { itemId: number }) => item.itemId === 501 ? { itemId: 501, category: 'consumable', name: '紅色藥水', asset: { webPath: '/red.png' } } : { name: null, asset: null } } };
+  const arm = new Function('window', 'localizedItemDisplayName', `${source}; return armDetailItem;`)(window, (item: { itemId: number }) => `道具 #${item.itemId}`);
+  const icon = (dataset: Record<string, string>, inside = '', row?: object) => {
+    const node: Record<string, any> = { dataset, __detailItem: row };
+    node.closest = (selector: string) => selector === '[data-detail-item]' ? node : inside && selector.includes(inside) ? {} : null;
+    return node;
+  };
+  const known = icon({ detailItem: '501' }, '', { itemId: 501, category: 'consumable', usable: true, amount: 3 });
+  expect(arm(known)).toBe(known);
+  expect(known.dataset.itemAction).toBe(''); // 服務裡只看，不給「使用道具」
+  const unknown = icon({ detailItem: '1108', detailName: '厚刃劍' }); // 目錄沒有這件：用圖示和帶來的名字
+  expect(arm(unknown).__roItemDetail).toMatchObject({ item: { itemId: 1108, name: '厚刃劍' }, resolved: { asset: { webPath: '/icon/1108.png' } } });
+  expect(arm(icon({ detailItem: '9999999' }))).toBe(null); // 連圖示都沒有
+  expect(arm(icon({ detailItem: '501' }, 'button'))).toBe(null);
+  expect(arm(icon({ detailItem: '501' }, 'data-no-detail'))).toBe(null);
+});
