@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { ACTOR_SHADOW as A, MASK_FS, followCast, installActorShadow, pickCast, shadowCells, shapeOf } from '../ops/ro-stack/dashboard/odin-actor-shadow.mjs';
-import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { installGfx, trackGlState } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { gfxCallLog } from './lib/odin-gfx-test-rig.mjs';
 
 const read = p => readFileSync(new URL(`../ops/ro-stack/dashboard/${p}`, import.meta.url), 'utf8');
@@ -92,7 +92,7 @@ function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = fals
   const known = { getParameter: () => null, isEnabled: k => on.has(k), createTexture: () => { const t = { kind: 'tex' }; live.add(t); return t; }, createFramebuffer: () => { const f = { kind: 'fb' }; live.add(f); return f; }, deleteTexture: t => live.delete(t), deleteFramebuffer: f => live.delete(f),
     enable: k => on.add(k), disable: k => on.delete(k), activeTexture: u => { unit = u; }, bindTexture: (t, x) => { bound[unit] = x; }, bufferData: (t, d, u, from, len) => say('data', Array.from(d.subarray(from, from + len))), drawArraysInstanced: (mode, first, count, inst) => say('draw', count, inst, bound[17 + 100]), clearBufferfv: () => say('clear'), uniform1f: (at, v) => { if (at === 'uK') faded = v; } };
   const gl = new Proxy({ TEXTURE0: 100 }, { get: (o, k) => (k in o ? o[k] : k in known ? known[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : (...a) => { if (/^(blend|bindFramebuffer|depthMask)/.test(String(k))) say(String(k), ...a); return String(k).startsWith('create') ? {} : undefined; }) });
-  const w = { calls, live, on, list: [], taken: null, active: true, t: 1000, ground: () => 0, faded: () => faded };
+  const w = { calls, live, on, list: [], taken: null, active: true, t: 1000, ground: () => 0, faded: () => faded, gl };
   const SpriteBatch = { MAIN: 1, SHADOW: 0, offset: 0, count: 0, data: new Float32Array(24 * 400), record() { SpriteBatch.offset = SpriteBatch.count++ * 24; return SpriteBatch.data; } };
   const SpriteRenderer = { size: [0, 0], angle: 0, color: [1, 1, 1, 1] }, EntityComposer = { on: false, capture() { return EntityComposer.on; } };
   w.put = (texture, { z = 150, x = 0, y = 0, width = 35, height = 70, source = 1, row = 0, angle = 0, queue = 1, frame } = {}) => { SpriteRenderer.image = { frame }; const d = SpriteBatch.record(queue, texture, null, 0, 0, false, true, true, false), o = SpriteBatch.offset; d.set([0, 0, 0, z, x / 35, y / 35 - 0.5, width / 35, height / 35, 1, 1, 1, 1, 0.1, 0.2, 0.3, 0.4, angle, 0, 1, 0, source, 3, row], o); };
@@ -138,7 +138,7 @@ void test('一幀的順序：清畫面前畫遮罩 → 貼地（腳下特效與�
   assert.ok(mask >= 0 && mask < prepare && prepare < lay && lay < feet && feet < who, names.join(' '));
   assert.equal(names.lastIndexOf('draw'), lay, '角色畫了之後不再畫影子');
   assert.deepEqual(f.filter(c => c[0] === 'blendEquation').map(c => c[1]), ['MAX', 'FUNC_ADD'], '疊在一起只算最濃，畫完還原');
-  assert.deepEqual(f.slice(prepare).filter(c => /^blendFunc|^depthMask/.test(c[0])).map(c => c[1]), ['ZERO', false, null, true], '乘上去（只會變暗）、不寫深度，畫完還原');
+  assert.deepEqual(f.slice(prepare).filter(c => /^blendFunc|^depthMask/.test(c[0])).map(c => c[1]), ['ZERO', false, null], '乘上去（只會變暗）、不寫深度，畫完還原'); assert.equal(trackGlState(w.gl).depthMask, true, '深度遮罩也還原了：下一筆要畫才送出去（trackGlState，FPS-10）');
   const tiles = w.tiles(f).map(t => `${t[0]},${t[1]}`); assert.equal(new Set(tiles).size, tiles.length, '兩個人的影子重疊的格子只畫一次');
   assert.ok(w.on.has('DEPTH_TEST') && w.on.has('BLEND'));
 });

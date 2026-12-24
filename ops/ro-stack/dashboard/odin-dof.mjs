@@ -110,7 +110,7 @@ export function installDof({ gl, PostProcess, standDown = () => false, layered =
     return fbo;
   };
   const want = { mode: 0, strength: 0, focusY: 0.5, band: 0.12, feather: 0.22, range: 0.16, rack: 0, dir: 'near', focusA: [0.5, 0.5], focusB: [0.5, 0.5], dist: [0, 0], tilt: true };
-  let ran = false; PostProcess.depthRead = () => ran; // 這一格景深有跑＝要讀場景的深度；沒跑就不必把深度存回記憶體（odin-rbl-post-lazy.mjs，FPS-4 e）
+  let ran = false; (PostProcess.depthReaders ??= []).push(() => ran); // 這一格景深有跑＝要讀場景的深度；沒跑就不必把深度存回記憶體（odin-rbl-post-lazy.mjs，FPS-4 e）
   let resident = false, told = false, blurP = null, compP = null, quad = null, half = [], warm = 0;
   const target = (w, h, old) => {
     if (old) { gl.deleteTexture(old.tex); gl.deleteFramebuffer(old.fb); }

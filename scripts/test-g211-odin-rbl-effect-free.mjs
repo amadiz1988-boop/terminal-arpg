@@ -88,13 +88,13 @@ try {
 } catch (error) { window.__out = { error: String(error?.stack ?? error) }; }
 </script>`;
 
-// FPS-4 b：技能光「有沒有會發光的特效活著」看 odin-gfx.mjs glows()。原廠特效表每一個 id、技能表每一種時機都真的播一次（正式路徑 EffectManager：init → render → free），記下誰真的用疊加混色畫了東西
+// FPS-4 b：技能光「有沒有會發光的特效活著」看 odin-gfx-light.mjs glows()。原廠特效表每一個 id、技能表每一種時機都真的播一次（正式路徑 EffectManager：init → render → free），記下誰真的用疊加混色畫了東西
 const GLOW = `<!doctype html><meta charset="utf-8"><body><script type="module">
 try {
   const V = '/vendor/rbl/', load = p => import(V + p).then(m => m.default), out = { ids: 0, played: 0, dull: 0, lit: 0, wrong: {}, dullKinds: {}, errors: {} };
   await import('/odin-rbl-stage.mjs'); // 先匯入舞台：原廠模組的載入順序和正式一樣，也裝上它的「重複特效」防護（沒裝時，原廠會在同一格無限複製一個檔案載不到的特效）
   const [EffectManager, Renderer, Session, Entity, EntityManager, Client, EffectTable, SkillEffect, glMatrix, SpriteRenderer, Altitude, WebGL] = await Promise.all(['Renderer/EffectManager.js', 'Renderer/Renderer.js', 'Engine/SessionStorage.js', 'Renderer/Entity/Entity.js', 'Renderer/EntityManager.js', 'Core/Client.js', 'DB/Effects/EffectTable.js', 'DB/Skills/SkillEffect.js', 'Utils/gl-matrix.js', 'Renderer/SpriteRenderer.js', 'Renderer/Map/Altitude.js', 'Utils/WebGL.js'].map(load));
-  const { glows } = await import('/odin-gfx.mjs'), gl = document.createElement('canvas').getContext('webgl2', { alpha: false }); gl.canvas.width = gl.canvas.height = 32; gl.viewport(0, 0, 32, 32);
+  const { glows } = await import('/odin-gfx-light.mjs'), gl = document.createElement('canvas').getContext('webgl2', { alpha: false }); gl.canvas.width = gl.canvas.height = 32; gl.viewport(0, 0, 32, 32);
   Renderer.getContext = () => gl; Renderer.gl = gl; EffectManager.init(gl); SpriteRenderer.init(gl); gl.enable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
   const tga = new Uint8Array([0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 32, 8, ...new Array(16).fill(200)]).buffer, loads = [];
   Client.loadFile = (name, ok, no) => loads.push(() => (/\\.(tga|bmp|jpg|png)$/i.test(String(name)) ? ok?.(tga.slice(0)) : no?.())); const flush = async () => { for (let k = 0; k < 3; k++) { while (loads.length) try { loads.shift()(); } catch (e) { out.errors['load ' + String(e).slice(0, 60)] = 1; } await new Promise(r => setTimeout(r, 0)); } };

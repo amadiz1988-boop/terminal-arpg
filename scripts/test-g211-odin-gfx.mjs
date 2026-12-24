@@ -237,14 +237,14 @@ void test('odin-gfx install: 每幀 0 次 gl.getParameter（Chrome 要和 GPU �
   assert.equal(r.calls.slice(n).filter(c => c[0] === 'getParameter').length, 0);
   assert.equal(r.gfx.diagnostics().light.targets, true, 'the light pass did run');
   const seen = [], base = { FRAMEBUFFER: 1, READ_FRAMEBUFFER: 2, DRAW_FRAMEBUFFER: 3, ARRAY_BUFFER: 4, ELEMENT_ARRAY_BUFFER: 5, getParameter: () => null };
-  for (const k of ['bindFramebuffer', 'useProgram', 'bindBuffer', 'viewport', 'blendFunc', 'blendFuncSeparate', 'depthMask']) base[k] = (...a) => seen.push([k, ...a]);
+  for (const k of ['bindFramebuffer', 'useProgram', 'bindBuffer', 'viewport', 'blendFunc', 'blendFuncSeparate', 'depthMask', 'drawArrays']) base[k] = (...a) => seen.push([k, ...a]);
   const st = trackGlState(base);
   base.bindFramebuffer(1, 'A'); base.bindFramebuffer(2, 'R'); base.useProgram('P'); base.bindBuffer(5, 'E'); base.bindBuffer(4, 'B');
   base.viewport(1, 2, 3, 4); base.blendFunc('s', 'd'); base.depthMask(false);
   assert.deepEqual([st.fb, st.program, st.buffer, st.viewport, st.blend, st.depthMask], ['A', 'P', 'B', [1, 2, 3, 4], ['s', 'd', 's', 'd'], false]);
   base.blendFuncSeparate('a', 'b', 'c', 'e'); base.bindFramebuffer(3, 'D');
   assert.deepEqual([st.blend, st.fb], [['a', 'b', 'c', 'e'], 'D']);
-  assert.equal(seen.length, 10, 'every call still reaches GL');
+  assert.equal(seen.length, 9, 'every call still reaches GL; the depth mask waits until something is drawn'); base.drawArrays(4, 0, 3); assert.deepEqual(seen.slice(9), [['depthMask', false], ['drawArrays', 4, 0, 3]]);
 });
 
 // iphone-hang（接 #911 的轉發殼 odin-rbl-context.mjs）：trackGlState 往下呼叫的那一層向殼登記（GL_LOW），殼在 boot 結束換成原生、換新環境換回殼；
@@ -254,13 +254,13 @@ void test('trackGlState (iphone-hang): the layer under each wrap is handed to th
   let bound = 'T0';
   const gl = { FRAMEBUFFER: 1, READ_FRAMEBUFFER: 2, DRAW_FRAMEBUFFER: 3, ARRAY_BUFFER: 4, TEXTURE_2D: 9, TEXTURE0: 10, TEXTURE_BINDING_2D: 11, ACTIVE_TEXTURE: 12,
     getParameter: k => (k === 11 ? bound : k === 12 ? 10 : null) };
-  for (const k of ['bindFramebuffer', 'useProgram', 'bindBuffer', 'viewport', 'blendFunc', 'blendFuncSeparate', 'depthMask', 'bindTexture', 'enable']) gl[k] = (...a) => via.push(['shell', k, ...a]);
+  for (const k of ['bindFramebuffer', 'useProgram', 'bindBuffer', 'viewport', 'blendFunc', 'blendFuncSeparate', 'depthMask', 'bindTexture', 'enable', 'scissor']) gl[k] = (...a) => via.push(['shell', k, ...a]);
   const shellFns = { ...gl };
   gl[GL_LOW] = (name, fn, set) => { if (fn === shellFns[name]) setters.set(name, set); };
   const st = trackGlState(gl);
-  assert.equal(gl.bindTexture, shellFns.bindTexture, 'what only the panes need is not wrapped until they ask (full)');
+  assert.equal(gl.scissor, shellFns.scissor, 'what only the panes need is not wrapped until they ask (full)');
   assert.equal(trackGlState(gl, true), st);
-  assert.deepEqual([...setters.keys()].sort(), ['bindBuffer', 'bindFramebuffer', 'bindTexture', 'blendFunc', 'blendFuncSeparate', 'depthMask', 'enable', 'useProgram', 'viewport']);
+  assert.deepEqual([...setters.keys()].sort(), ['bindBuffer', 'bindFramebuffer', 'bindTexture', 'blendFunc', 'blendFuncSeparate', 'depthMask', 'enable', 'scissor', 'useProgram', 'viewport']);
   gl.bindTexture(9, 'A');
   for (const [k, set] of setters) set((...a) => via.push(['native', k, ...a])); // boot 結束
   gl.bindTexture(9, 'B'); gl.useProgram('P');

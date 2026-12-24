@@ -325,6 +325,22 @@ export const EMIT_FS = [
   'void main() { vec3 e = max(texture(uAfter, vUv).rgb - texture(uBefore, vUv).rgb, 0.0);',
   '  o = vec4(e * smoothstep(0.03, 0.12, max(e.r, max(e.g, e.b))), 1.0); }',
 ].join(NL);
+// 新算法的亮度（FPS-10，odin-gfx-light.mjs redraw 那三塊小圖）：「加上去之後」減「原來」，和以前場景中途拍前後兩張相減是同一個公式。uScene＝畫完的場景。
+// 原來的場景＝（畫完的 − 特效加的）÷ 透過來多少。亮到頂的、幾乎全擋住的那一點反推不出來，用旁邊的代替（越近算越重；地面在特效底下是連續的）。
+export const EMIT_LATE_FS = [
+  '#version 300 es',
+  'precision highp float; out vec4 o; uniform sampler2D uLight, uScene;',
+  'void main() { ivec2 size = textureSize(uLight, 0) / ivec2(3, 1), p = ivec2(gl_FragCoord.xy); vec4 e = texelFetch(uLight, p, 0);',
+  '  vec3 paint = texelFetch(uLight, p + ivec2(size.x, 0), 0).rgb, left = texelFetch(uLight, p + ivec2(size.x * 2, 0), 0).rgb; o = vec4(0.0, 0.0, 0.0, 1.0);',
+  '  if (e == o && left == vec3(1.0)) return; // 這一點沒有特效',
+  '  vec3 c = textureLod(uScene, (vec2(p) + 0.5) / vec2(size), 0.0).rgb, was = clamp((c - e.rgb) / max(e.a, 0.05), 0.0, 1.0), lost = max(step(0.994, c), step(e.a, 0.05));',
+  '  if (max(lost.r, max(lost.g, lost.b)) > 0.0) { vec3 sum = vec3(0.0), n = vec3(0.000001);',
+  '    for (int i = 0; i < 16; i++) { float a = float(i) * 2.3999632, r = 2.0 + float(i * i) * 0.35; ivec2 q = clamp(p + ivec2(cos(a) * r, sin(a) * r), ivec2(0), size - 1);',
+  '      vec4 f = texelFetch(uLight, q, 0); vec3 s = textureLod(uScene, (vec2(q) + 0.5) / vec2(size), 0.0).rgb, k = (1.0 - step(0.994, s)) * step(0.05, f.a) / (r * r); sum += clamp((s - f.rgb) / max(f.a, 0.05), 0.0, 1.0) * k; n += k; }',
+  '    was = mix(was, sum / n, lost); }',
+  '  vec3 l = max(min(was * e.a + e.rgb, 1.0) - was * left - paint, 0.0);',
+  '  o.rgb = l * smoothstep(0.03, 0.12, max(l.r, max(l.g, l.b))); }',
+].join(NL);
 export const BLUR_FS = [ // glsl-fast-gaussian-blur 9-tap (MIT, Jam3), as odin-dof.mjs
   '#version 300 es',
   'precision highp float; in vec2 vUv; uniform sampler2D uTex; uniform vec2 uStep; out vec4 o;',
