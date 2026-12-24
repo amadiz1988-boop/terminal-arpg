@@ -192,9 +192,28 @@ async function hubAndMaps(transform) {
   } finally { await close(); }
 }
 
+// 盲盒 60101 in the bag: under 消耗, its five names in the window, 使用道具 sends that slot, and the line under the bag says which card came out.
+async function heroBox(transform) {
+  const {page, close} = await open({map: 'prt_fild08', transform});
+  try {
+    let sent = null; await page.context().route('**/api/item-action', async route => { sent = route.request().postDataJSON(); await route.fulfill({status: 202, contentType: 'application/json', body: JSON.stringify({command: {commandId: sent.commandId, charId: CID, action: 'use_item', status: 'QUEUED', reasonCode: null}})}); });
+    await page.bar('inventory'); await page.waitForFunction(() => lastState?.inventory?.length === 10);
+    await page.evaluate(() => { globalThis.GhostIslandItemActions = ['use']; const slot = {i: 45, id: 60101, n: 2}; lastState.inventory.push(StateDelta.nativeSlot(slot, lastState.inventory[0].inventoryGeneration, roAssetResolver.resolveItemAsset({itemId: 60101}))); setInventory(lastState.inventory); setInventoryLoading(false); });
+    await page.click('[data-inventory="consumable"]'); await page.click('#inventoryList [data-inventory-index="45"]'); await shown(page); const at = await page.detail();
+    assert.deepEqual([at.name, at.action], ['路西安盲盒', '使用道具']); assert.match(at.text, /^打開後隨機得到路西安的一張卡片：(\n路西安．[^\n]+卡片){5}$/u); await page.shot('box-detail');
+    await page.click('#cardArtPreviewAction'); await page.waitForFunction(() => document.querySelector('#inventoryList [data-inventory-index="45"] strong') === null); // two, then one
+    for (let i = 0; i < 50 && !sent; i++) await page.waitForTimeout(50); assert.deepEqual([sent.action, sent.inventoryIndex], ['use', 45]);
+    await page.evaluate(([commandId, charId]) => StateDelta.commands.deliver({command: {commandId, charId, action: 'use_item', status: 'CONFIRMED', reasonCode: null, receipt: {got: [[61401, 1]]}}}), [sent.commandId, CID]);
+    await page.waitForFunction(() => /獲得/.test(document.querySelector('#itemNotice').textContent)); assert.equal(await page.locator('#itemNotice').textContent(), '獲得 路西安．圓月斬卡片 × 1');
+    assert.ok(await page.evaluate(() => { const n = document.querySelector('#itemNotice'), b = n.getBoundingClientRect(); return b.width > 0 && b.height > 0 && b.top >= 0 && b.bottom <= innerHeight; }), 'the line is on the screen'); await page.shot('box-opened');
+    assert.deepEqual(page.errors, []);
+  } finally { await close(); }
+}
+
 const same = (_path, text) => text, only = process.env.TW_CARD_MUTANTS; // all, or a part of one's name; without it the two screens alone (30 s of CI, not 6 min)
 test('道具、說明視窗、倉庫、商店', {timeout: 120000}, () => bagAndStores(same));
 test('拍賣、地圖情報、彩虹橋', {timeout: 120000}, () => hubAndMaps(same));
+test('盲盒', {timeout: 60000}, () => heroBox(same));
 const MUTANTS = [
   [bagAndStores, 'the cell loads the 600x800 file', 'player-items.js', 'src: cardArt.tile', 'src: cardArt.source'],
   [bagAndStores, 'only 300x400 counts as a card picture', 'player-items.js', 'Number(asset.sourceWidth) < 300 ||', 'Number(asset.sourceWidth) !== 300 ||'],
@@ -218,6 +237,7 @@ const MUTANTS = [
   [bagAndStores, 'the kind is too dark to read', 'ro-ui-kit.js', '${color} 42%, white', '${color} 42%, black'],
   [hubAndMaps, 'the sheet does not say the kind', 'poc/auction-v1/app.js', 'esc(label(k, refine, cards)) + kindTag(k)', 'esc(label(k, refine, cards))'],
   [hubAndMaps, 'called 原廠 in 地圖情報', 'app.js', "${resolvedDrop?.cardSet === 'tw' ? '' : '原廠'}", '原廠'],
+  [heroBox, 'the notice does not say the card', 'app.js', 'settled.confirmed.receipt?.got?.map(', '[]?.map('],
   [hubAndMaps, 'no word in 彩虹橋', 'player-rainbow-bridge.js', 'cardKindMark?.({ itemId: hit.item.id })', 'none'],
 ];
 for (const [run, why, file, from, to] of MUTANTS) if (only && (only === 'all' || why.includes(only))) test(`mutant: ${why}`, {timeout: 120000}, async () => {

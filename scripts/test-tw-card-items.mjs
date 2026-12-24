@@ -7,7 +7,8 @@ import '../ops/ro-stack/dashboard/state-delta.js';
 import {auctionCatalog} from '../ops/ro-stack/auction-service.mjs';
 import {combatEventLine} from '../ops/ro-stack/dashboard/combat-log-push.mjs';
 import {getItemDescriptions, getItemNames, resolveItemAsset, resolveItemIcon} from '../ops/ro-stack/ro-asset-resolver.mjs';
-import {replaceTwIcons, replaceTwRows, replaceTwTexts, TW_TOKEN, twCardRow, twHeroRow} from './build-tw-card-index.mjs';
+import {replaceTwIcons, replaceTwRows, replaceTwTexts, TW_TOKEN, twBoxRows, twCardRow, twHeroRow} from './build-tw-card-index.mjs';
+import {buildCommandView} from '../ops/ro-stack/command-result-push.mjs';
 
 const read = file => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), docs = 'docs/ro-asset-index/';
 const files = {items: read(`${docs}items.json`), icons: read(`${docs}item-icons.json`), texts: read(`${docs}item-descriptions.json`)};
@@ -58,6 +59,28 @@ test('TW代幣: its own icon, name and text; no card, no way to get one', () => 
   const id = TW_TOKEN.itemId; assert.equal(id, 60001); assert.equal(getItemNames([id]).names[id], 'TW代幣'); assert.deepEqual(getItemDescriptions([id]).descriptions[id], ['天翼之鍊的代幣。', '用途之後開放。']);
   assert.match(resolveItemIcon(id), /^\/ro\/client\/rbl\/item\/[0-9a-f]{64}\.png$/u); assert.notEqual(resolveItemIcon(id), resolveItemIcon(61001));
   assert.ok(!JSON.parse(read('public/ro/data/rainbow-item-drops.json')).items.some(item => item.id === id), 'no monster drops it');
+});
+
+// 14 boxes, one a hero (user, 12/25): opened, each gives one of that hero's five cards. The odds and the opening are Native's (test-tw-hero-boxes.py).
+test('盲盒: 14 boxes, usable, each says whose five cards are in it; every hero card is in one', () => {
+  const boxes = JSON.parse(files.items).entries.filter(row => row.boxSet === 'tw'), named = [];
+  assert.deepEqual(boxes.map(row => row.itemId), Array.from({length: 14}, (_, i) => 60101 + i)); assert.deepEqual([boxes[0].zhHantName, boxes[13].zhHantName], ['路西安盲盒', '貝雅盲盒']);
+  const catalog = auctionCatalog(boxes.map(row => resolveItemAsset(row.itemId)));
+  for (const {itemId, zhHantName} of boxes) {
+    const hero = zhHantName.slice(0, -2), [first, ...cards] = getItemDescriptions([itemId]).descriptions[itemId]; named.push(...cards);
+    assert.equal(getItemNames([itemId]).names[itemId], zhHantName); assert.equal(first, `打開後隨機得到${hero}的一張卡片：`); assert.equal(cards.length, 5); assert.ok(cards.every(name => name.startsWith(`${hero}．`)), zhHantName);
+    const slot = globalThis.StateDelta.nativeSlot({i: 1, id: itemId, n: 3}, 1, resolveItemAsset(itemId)); assert.deepEqual([slot.category, slot.usable, slot.equippable, slot.mergeable], ['consumable', true, false, false], '道具頁 shows 使用道具');
+    assert.deepEqual([catalog[itemId].kind, catalog[itemId].sub, catalog[itemId].stack], ['box', 'random', true], '拍賣: 隨機箱, for sale and for buying orders');
+    assert.match(resolveItemIcon(itemId), /^\/ro\/client\/rbl\/item\/[0-9a-f]{64}\.png$/u);
+  }
+  assert.deepEqual(named.toSorted(), heroes.map(row => row.zhHantName).toSorted(), 'the 70 hero cards, each once');
+  assert.throws(() => twBoxRows([{card: 'T001', name: '路西安．圓月斬卡片'}]), /TW_BOX_HEROES_INVALID/u);
+  // A box with its own picture changes that box's icon and nothing else.
+  const own = Object.fromEntries(boxes.map((row, i) => [String(i + 1).padStart(2, '0'), String(i % 10).repeat(64)])), icons = JSON.parse(replaceTwIcons(files.icons, boxes, own, 'tw-box-')), was = JSON.parse(files.icons);
+  assert.equal(new Map(icons.assets).get('tw-box-03').png.sha256, '2'.repeat(64)); assert.deepEqual([icons.entries.length, icons.assets.length], [was.entries.length, was.assets.length]);
+  // What came out of the box reaches the page on the command's own result.
+  const row = {commandId: '00000000-0000-4000-8000-000000000001', charId: 7, action: 'use_item', status: 'CONFIRMED', reasonCode: null};
+  assert.deepEqual(buildCommandView(row, '{"got":[[61401,1]]}').receipt, {got: [[61401, 1]]});
 });
 
 test('a card that goes into no gear, no mixing pot and no coin machine; 拍賣 has a page for it', () => {

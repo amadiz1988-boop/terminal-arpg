@@ -6591,11 +6591,14 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
       : action === 'card'
         ? '伺服器已確認卡片插入裝備'
         : action === 'use'
-          ? '伺服器已確認使用道具'
+          ? settled.confirmed.receipt?.got?.map(([itemId, amount]) => `獲得 ${localizedItemDisplayName({ itemId })} × ${amount}`).join('、') || '伺服器已確認使用道具'
           : action === 'equip'
             ? '伺服器已確認穿上裝備'
             : '伺服器已確認卸下裝備',
   );
+  // pc_isUseitem's rule for a box; it is still in the bag.
+  if (refusal?.reasonCode === 'item_not_usable' && globalThis.roAssetResolver?.resolveItemAsset?.(before)?.boxSet)
+    setItemActionNotice('現在打不開：背包要空出 11 格以上，負重低於九成');
   if (action === 'card'
     && inventoryIdentityKey(selectedCardIdentity()) === inventoryIdentityKey(trackedIdentity)) {
     closeCardMergeDialog({restoreFocus: false});
