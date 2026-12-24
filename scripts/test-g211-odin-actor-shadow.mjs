@@ -333,6 +333,8 @@ function shade(row, frame, narrow, gx, gz, base) {
   const s = ink(u, v) * 0.2 + (ink(u + rx, v) + ink(u - rx, v) + ink(u, v + ry) + ink(u, v - ry) + ink(u + d * rx, v + d * ry) + ink(u - d * rx, v - d * ry) + ink(u + d * rx, v - d * ry) + ink(u - d * rx, v + d * ry)) * 0.1;
   return Math.min(1, s * step(-0.1, 0.05, h) * (1 - 0.07 * Math.min(6, Math.max(0, h * run))) * row.sun);
 }
+// 對照版：原本的做法——照外框和腳底那一排，碰到就整格貼
+const WHOLE = ['who = w; if (w.cast) silhouette(w);', 'who = w; const all = (i, j) => tile(i, j, 3); if (w.cast) shadowCells(w.x, w.z, w.ax, w.az, w.dx, w.dz, w.l - 0.1, w.r + 0.1, -0.1, w.t - w.base + 0.1, all); shadowCells(w.x, w.z, rx, rz, -rz, rx, Math.min(w.cast ? w.l : 0, -w.foot) - 0.1, Math.max(w.cast ? w.r : 0, w.foot) + 0.1, -0.6, 0.6, all);'];
 const MASKED = { // 標準答案那支抄的是這幾句；著色器改了要一起改
   '柔邊、收窄、腳底': [/float r|vec2 r = \(0\.018 \+ 0\.058 \* smoothstep\(0\.0, 2\.8, max\(vP\.y, 0\.0\)\)\)/, /float wide = mix\(vTurn\.w, 1\.0, smoothstep\(0\.0, vTurn\.z, vP\.y\)\)/, /s \*= smoothstep\(-0\.1, 0\.05, vP\.y\) \* \(1\.0 - 0\.07 \* clamp\(vP\.y \* vRun, 0\.0, 6\.0\)\)/, /1\.0 - smoothstep\(0\.3, 1\.0, length\(vP - vBox\.xy\) \* 2\.0 \/ vBox\.z\)/],
 };
@@ -355,16 +357,16 @@ function halfRules(install, whole, shape = shapeOf) {
   }
   assert.ok(need > 8000, `樣本真的有影子的點 ${need}`); assert.ok(kept < had * 0.78 && kept < must * 1.25, `貼的半格：${had} → ${kept}（真的有影子的 ${must}）`); return { had, kept, must, share: need / full };
 }
-void test('R-trim：只貼真的有影子的半格，一點都不漏；兩個人同一格時補上另一半', async () => { for (const list of Object.values(MASKED)) for (const line of list) assert.match(MASK_FS, line, '標準答案抄的那一句'); const whole = (await load('if (spots > 192) return 3;', 'return 3;')).installActorShadow, x = halfRules(installActorShadow, whole); console.log(`半格 ${x.had} → ${x.kept}（真的有影子的 ${x.must} 個半格，面積 ${(x.share * 100).toFixed(0)}%）`); });
+void test('R-trim：只貼真的有影子的半格，一點都不漏；兩個人同一格時補上另一半', async () => { for (const list of Object.values(MASKED)) for (const line of list) assert.match(MASK_FS, line, '標準答案抄的那一句'); const whole = (await load(...WHOLE)).installActorShadow, x = halfRules(installActorShadow, whole); console.log(`半格 ${x.had} → ${x.kept}（真的有影子的 ${x.must} 個半格，面積 ${(x.share * 100).toFixed(0)}%）`); });
 function shapeRules(of = shapeOf) {
   const r = dice(11); for (let k = 0; k < 40; k++) {
     const f = blob(r, k % 2), px = f.type ? 4 : 1, s = of(f); assert.equal(of(f), s, '同一張圖只算一次'); let area = 0;
     for (let y = 0; y < f.height; y++) for (let x = 0; x < f.width; x++) if (f.data[(y * f.width + x + 1) * px - 1]) { const l = x / f.width - 0.5, t = y / f.height - 0.5; let ok = false; for (let o = 0; o < s.length; o += 4) if (s[o] <= l + 1e-6 && s[o + 1] >= l + 1 / f.width - 1e-6 && s[o + 2] <= t + 1e-6 && s[o + 3] >= t + 1 / f.height - 1e-6) ok = true; assert.ok(ok, `(${x}, ${y}) 有畫東西，不在任何一條裡`); }
-    for (let o = 0; o < s.length; o += 4) area += (s[o + 1] - s[o]) * (s[o + 3] - s[o + 2]); assert.ok(s.length / 4 <= 8 && area < (f.type ? 1.4 : 0.97), `八條加起來比整張小（${area.toFixed(2)}）`);
+    for (let o = 0; o < s.length; o += 4) area += (s[o + 1] - s[o]) * (s[o + 3] - s[o + 2]); assert.ok(s.length / 4 <= 4 && area < (f.type ? 1.2 : 0.99), `四條加起來比整張小（${area.toFixed(2)}）`);
   }
   for (const f of [null, undefined, {}, { data: null, width: 4, height: 4 }, { data: new Uint8Array(3), width: 4, height: 4 }]) assert.deepEqual([...of(f)], [-0.5, 0.5, -0.5, 0.5], '讀不到圖就整張算'); assert.equal(of({ type: 0, width: 4, height: 4, data: new Uint8Array(16) }).length, 0, '整張空的：沒有東西要貼');
 }
-void test('R-trim：每張圖八橫條，有東西的點都在裡面、算一次大家共用', () => shapeRules());
+void test('R-trim：每張圖四橫條，有東西的點都在裡面、算一次大家共用', () => shapeRules());
 for (const [name, rule] of Object.entries(STILL_RULES)) void test('FPS-4 f：' + name, () => rule(installActorShadow));
 const load = (from, to) => { assert.equal(SOURCE.split(from).length, 2, '變異錨點 ' + from); return import('data:text/javascript;base64,' + Buffer.from(SOURCE.replace(from, () => to)).toString('base64')); };
 const SOURCE = readFileSync(new URL('../ops/ro-stack/dashboard/odin-actor-shadow.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n').replace(/from '\.\/([\w-]+\.mjs)'/g, (_, file) => 'from ' + JSON.stringify(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url).href));
@@ -375,6 +377,6 @@ for (const [name, from, to, hit] of [
   assert.equal(SOURCE.split(from).length, 2, '變異錨點 ' + from); const mod = await import('data:text/javascript;base64,' + Buffer.from(SOURCE.replace(from, () => to)).toString('base64')); const [, rule] = Object.entries(STILL_RULES).find(([k]) => k.startsWith(hit)); assert.throws(() => rule(mod.installActorShadow), assert.AssertionError);
 });
 for (const [name, from, to] of [['柔邊沒留', 'l -= soft; r += soft;', ''], ['往上的柔邊沒留', 't += soft;', ''], ['遠的那頭柔邊少算', '(t + 0.076) / 2.8', '0'], ['內插那一點沒留', 'edge = 1.42 * S / A.res', 'edge = 0'], ['腳底收窄沒算', 'Math.min(l, l * w.narrow) - edge, Math.max(r, r * w.narrow) + edge', 'l - edge, r + edge'], ['左右翻沒算', 'x + Math.min(c * a0, c * a1) + Math.min(n * b0, n * b1), x + Math.max(c * a0, c * a1) + Math.max(n * b0, n * b1)', 'x + c * a0 + Math.min(n * b0, n * b1), x + c * a1 + Math.max(n * b0, n * b1)'], ['轉的方向反了', 'q = -lay[j + 10] * Math.PI / 180', 'q = lay[j + 10] * Math.PI / 180'],
-  ['少看一條', 'o < s.length; o += 4) {\n        const a0', 'o < s.length - 4; o += 4) {\n        const a0'], ['別人的那半格沒補', 'ground[o] |= side << 1; return; }', 'return; }'], ['兩半弄反', 'side |= 1;', 'side |= 2;'], ['腳下那圈沒算', "spots = 0; if (c) silhouette(w); spot(", "spots = 0; if (c) silhouette(w); if (!c) spot("], ['整格都貼（沒省）', 'if (spots > 192) return 3;', 'return 3;']])
-  void test('改壞也抓得到（R-trim）：' + name, async () => { const whole = (await load('if (spots > 192) return 3;', 'return 3;')).installActorShadow, bad = await load(from, to); assert.throws(() => halfRules(bad.installActorShadow, whole), { code: 'ERR_ASSERTION' }); });
+  ['少看一條', 'o < s.length; o += 4) {\n        const a0', 'o < s.length - 4; o += 4) {\n        const a0'], ['別人的那半格沒補', 'ground[slot[k] * CELL + 6] |= side << 1; return; }', 'return; }'], ['兩半弄反', 'side |= 1;', 'side |= 2;'], ['腳下那圈沒算', 'const wide = w.foot; shadowCells(', 'const wide = w.foot; if (!w.cast) shadowCells('], ['外框以外的也貼', 'if (!framed(who, i, j)) return;', ''], ['整格都貼（沒省）', ...WHOLE]])
+  void test('改壞也抓得到（R-trim）：' + name, async () => { const whole = (await load(...WHOLE)).installActorShadow, bad = await load(from, to); assert.throws(() => halfRules(bad.installActorShadow, whole), { code: 'ERR_ASSERTION' }); });
 for (const [name, from, to] of [['右邊少一點', '(r + 1 + soft) / W', '(r + soft) / W'], ['每次都重算', 'shapes.set(frame, shape); return shape;', 'return shape;'], ['RGBA 看錯位元組', 'type === 1 ? 4 : 1', '1'], ['下面少一列', 'y < end; y++) {', 'y < end - 1; y++) {']]) void test('改壞也抓得到（R-trim 圖的形狀）：' + name, async () => { const bad = await load(from, to); assert.throws(() => shapeRules(bad.shapeOf), { code: 'ERR_ASSERTION' }); });

@@ -61,30 +61,36 @@ export function followCast(was, want, ms) {
   return { id: want.id, dx: was.dx + (want.dx - was.dx) * k, dz: was.dz + (want.dz - was.dz) * k, o: Math.min(1, was.o + step) };
 }
 // R-trim（12/24，總表 C17）：外框的四個角多半是空的，照外框貼，打怪時貼上去的地面格一半以上一點影子都沒有（30 隻怪：140 格裡 77 格全空），iPhone 每一點還是要讀一次遮罩才知道。
-// 每張圖切 8 橫條、記住左右各到哪裡（寬高各從 −0.5 到 0.5，y 往下），算一次、用這張圖的怪共用。讀不到圖的點就整張算。
+// 每張圖切 4 橫條、記住左右各到哪裡（寬高各從 −0.5 到 0.5，y 往下），算一次、用這張圖的怪共用。切 8 條只再少貼 2%，每格要多算一倍。讀不到圖的點就整張算。
 const WHOLE = Float32Array.of(-0.5, 0.5, -0.5, 0.5), shapes = new WeakMap();
 export function shapeOf(frame) {
   const known = frame && shapes.get(frame); if (known) return known;
   const { data, width: W, height: H, type } = frame ?? {}, px = type === 1 ? 4 : 1, soft = px === 4 ? 1 : 0, out = []; // RGBA 的圖取樣會內插，左右多算 1 點
   if (!data || data.length < W * H * px) return WHOLE;
-  for (let k = 0; k < 8; k++) {
-    const top = Math.floor(H * k / 8), end = Math.floor(H * (k + 1) / 8); let l = W, r = -1;
+  for (let k = 0; k < 4; k++) {
+    const top = Math.floor(H * k / 4), end = Math.floor(H * (k + 1) / 4); let l = W, r = -1;
     for (let y = top; y < end; y++) { const at = y * W; for (let x = 0; x < l; x++) if (data[(at + x + 1) * px - 1]) l = x; for (let x = W - 1; x > r; x--) if (data[(at + x + 1) * px - 1]) r = x; }
     if (r >= 0) out.push((l - soft) / W - 0.5, (r + 1 + soft) / W - 0.5, (top - soft) / H - 0.5, (end + soft) / H - 0.5);
   }
   const shape = Float32Array.from(out); shapes.set(frame, shape); return shape;
 }
-// 半格的三個角 (a, h)（剪影上往右、往上幾格）和 patches 裡那一塊有沒有碰到
-const meets = (p, o, a, b, c, h, k, m) => Math.max(a, b, c) >= p[o + 6] && Math.min(a, b, c) <= p[o + 7] && Math.max(h, k, m) >= p[o + 8] && Math.min(h, k, m) <= p[o + 9];
-// 影子蓋到哪些地面格：fn(i, j)。(x, z)＝腳下；(ax, az)＝剪影往右 1 格、(dx, dz)＝往上 1 格在地上走多少（互相垂直）；[l, r]×[b, t]＝剪影外框（格）。
+// 一格地面 (i, j) 有沒有碰到那塊長方形（說明在 shadowCells）：0＝沒有；8＝有，再加碰到哪半格（1 右下、2 左上：沿 (0,0)-(1,1) 對角線切，同 LAY_VS）。low、high＝長方形的 x − z 最小、最大
+function touches(i, j, x, z, ax, az, ux, uz, l, r, b, t, low, high) {
+  const p = (i - x) * ax + (j - z) * az, h = (i - x) * ux + (j - z) * uz; // 格子左下角；其他三角再加 ax／az、ux／uz
+  if (p + Math.max(0, ax) + Math.max(0, az) < l || p + Math.min(0, ax) + Math.min(0, az) > r || h + Math.max(0, ux) + Math.max(0, uz) < b || h + Math.min(0, ux) + Math.min(0, uz) > t) return 0;
+  const n = i - j, q = p + ax + az, k = h + ux + uz, p0 = Math.min(p, q), p1 = Math.max(p, q), h0 = Math.min(h, k), h1 = Math.max(h, k); let side = 8;
+  if (high >= n && Math.max(p1, p + ax) >= l && Math.min(p0, p + ax) <= r && Math.max(h1, h + ux) >= b && Math.min(h0, h + ux) <= t) side |= 1;
+  if (low <= n && Math.max(p1, p + az) >= l && Math.min(p0, p + az) <= r && Math.max(h1, h + uz) >= b && Math.min(h0, h + uz) <= t) side |= 2;
+  return side;
+}
+// 影子蓋到哪些地面格：fn(i, j, 哪半格)。(x, z)＝腳下；(ax, az)＝剪影往右 1 格、(dx, dz)＝往上 1 格在地上走多少（互相垂直）；[l, r]×[b, t]＝剪影外框（格）。
 export function shadowCells(x, z, ax, az, dx, dz, l, r, b, t, fn) {
   const q = dx * dx + dz * dz, ux = dx / q, uz = dz / q; // 地上走 1 格 → 剪影上走多少
   const i0 = Math.floor(x + Math.min(l * ax, r * ax) + Math.min(b * dx, t * dx)), i1 = Math.floor(x + Math.max(l * ax, r * ax) + Math.max(b * dx, t * dx));
   const j0 = Math.floor(z + Math.min(l * az, r * az) + Math.min(b * dz, t * dz)), j1 = Math.floor(z + Math.max(l * az, r * az) + Math.max(b * dz, t * dz));
+  const e = ax - az, f = dx - dz, low = x - z + Math.min(l * e, r * e) + Math.min(b * f, t * f), high = x - z + Math.max(l * e, r * e) + Math.max(b * f, t * f);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-    const p = (i - x) * ax + (j - z) * az, h = (i - x) * ux + (j - z) * uz; // 格子左下角；其他三角再加 ax／az、ux／uz
-    if (p + Math.max(0, ax) + Math.max(0, az) < l || p + Math.min(0, ax) + Math.min(0, az) > r || h + Math.max(0, ux) + Math.max(0, uz) < b || h + Math.min(0, ux) + Math.min(0, uz) > t) continue;
-    fn(i, j);
+    const side = touches(i, j, x, z, ax, az, ux, uz, l, r, b, t, low, high); if (side) fn(i, j, side & 3);
   }
 }
 
@@ -256,44 +262,35 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
     for (let k = 0; k < 8; k++) inst[o + 8 + k] = src[j + k];
     inst[o + 9] -= w.base; inst[o + 16] = kind; inst[o + 17] = layer; inst[o + 18] = gain; inst[o + 19] = narrow;
   }
-  // 這個人的影子真的投得到的幾塊（沿影子方向的長方形）：剪影一橫條一塊、腳下那一圈一塊。edge：讀遮罩會內插，多算 1 點（斜著 1.42）
-  const patches = new Float64Array(16 * 192), edge = 1.42 * S / A.res; let spots = 0;
-  function spot(x, z, ax, az, dx, dz, l, r, b, t) {
-    const q = dx * dx + dz * dz, o = Math.min(spots++, 191) * 16, p = patches, x0 = x + Math.min(l * ax, r * ax) + Math.min(b * dx, t * dx), x1 = x + Math.max(l * ax, r * ax) + Math.max(b * dx, t * dx), z0 = z + Math.min(l * az, r * az) + Math.min(b * dz, t * dz), z1 = z + Math.max(l * az, r * az) + Math.max(b * dz, t * dz), a = ax - az, d = dx - dz;
-    p[o] = x; p[o + 1] = z; p[o + 2] = ax; p[o + 3] = az; p[o + 4] = dx / q; p[o + 5] = dz / q; p[o + 6] = l; p[o + 7] = r; p[o + 8] = b; p[o + 9] = t; p[o + 10] = x0; p[o + 11] = x1; p[o + 12] = z0; p[o + 13] = z1;
-    p[o + 14] = x - z + Math.min(l * a, r * a) + Math.min(b * d, t * d); p[o + 15] = x - z + Math.max(l * a, r * a) + Math.max(b * d, t * d); // 對角線哪一邊
-  }
+  // 一個人一個人貼：剪影一橫條一塊長方形、腳下那一圈一塊。who＝正在貼誰；edge：讀遮罩會內插，多算 1 點（斜著 1.42）
+  const edge = 1.42 * S / A.res, right = [1, 0], paste = (i, j, side) => tile(i, j, side); let who = null;
   function put(w, l, r, b, t) { // 剪影上 [l, r]×[b, t] 那一塊。柔邊（越高越寬，0.018～0.076）、−0.1、收窄：同 MASK_VS／MASK_FS
     const u = Math.min(1, Math.max(0, (t + 0.076) / 2.8)), soft = 0.018 + 0.058 * u * u * (3 - 2 * u), m = edge / len(w.dx, w.dz); l -= soft; r += soft; b = Math.max(b - soft, -0.1); t += soft;
-    if (t > b) spot(w.x, w.z, w.ax, w.az, w.dx, w.dz, Math.min(l, l * w.narrow) - edge, Math.max(r, r * w.narrow) + edge, b - m, t + m);
+    if (t > b) shadowCells(w.x, w.z, w.ax, w.az, w.dx, w.dz, Math.min(l, l * w.narrow) - edge, Math.max(r, r * w.narrow) + edge, b - m, t + m, paste);
   }
   function silhouette(w) {
     for (let i = w.from; i < w.to; i++) {
       if (layTex[i]) { put(w, w.l, w.r, w.b - w.base, w.t - w.base); continue; } // 玩家的合成圖：照各層量好的外框
-      const j = i * 12, s = layShape[i], q = -lay[j + 10] * Math.PI / 180, c = Math.cos(q), n = Math.sin(q), x = lay[j], y = lay[j + 1] - w.base;
+      const j = i * 12, s = layShape[i], q = -lay[j + 10] * Math.PI / 180, c = q ? Math.cos(q) : 1, n = q ? Math.sin(q) : 0, x = lay[j], y = lay[j + 1] - w.base;
       for (let o = 0; o < s.length; o += 4) {
         const a0 = s[o] * lay[j + 2], a1 = s[o + 1] * lay[j + 2], b0 = s[o + 2] * lay[j + 3], b1 = s[o + 3] * lay[j + 3]; // 圖上 (a, b) 在哪：x＝c a ＋ n b、y＝n a − c b（MASK_FS uv 那一行反過來）
         put(w, x + Math.min(c * a0, c * a1) + Math.min(n * b0, n * b1), x + Math.max(c * a0, c * a1) + Math.max(n * b0, n * b1), y + Math.min(n * a0, n * a1) - Math.max(c * b0, c * b1), y + Math.max(n * a0, n * a1) - Math.min(c * b0, c * b1));
       }
     }
   }
-  function touch(i, j) { // 這一格的哪半格碰得到：1＝右下（x 比 z 多）、2＝左上
-    if (spots > 192) return 3;
-    let side = 0; const p = patches;
-    for (let o = 0; o < spots * 16 && side < 3; o += 16) {
-      if (i > p[o + 11] || i + 1 < p[o + 10] || j > p[o + 13] || j + 1 < p[o + 12]) continue;
-      const ax = p[o + 2], az = p[o + 3], ux = p[o + 4], uz = p[o + 5], a = (i - p[o]) * ax + (j - p[o + 1]) * az, h = (i - p[o]) * ux + (j - p[o + 1]) * uz, a1 = a + ax + az, h1 = h + ux + uz;
-      if (p[o + 15] >= i - j && meets(p, o, a, a1, a + ax, h, h1, h + ux)) side |= 1;
-      if (p[o + 14] <= i - j && meets(p, o, a, a1, a + az, h, h1, h + uz)) side |= 2;
-    }
-    return side;
-  }
-  function tile(i, j, x, y, z) {
+  // 原本照整個外框會貼的那些格才貼（柔邊的尾巴超出外框 0.1 格的那一點點，原本就沒貼）：剪影的外框，或腳底那一排與那一小圈
+  const inBox = (i, j, x, z, ax, az, dx, dz, l, r, b, t) => {
+    const q = dx * dx + dz * dz; if (i < Math.floor(x + Math.min(l * ax, r * ax) + Math.min(b * dx, t * dx)) || i > Math.floor(x + Math.max(l * ax, r * ax) + Math.max(b * dx, t * dx)) || j < Math.floor(z + Math.min(l * az, r * az) + Math.min(b * dz, t * dz)) || j > Math.floor(z + Math.max(l * az, r * az) + Math.max(b * dz, t * dz))) return false;
+    return touches(i, j, x, z, ax, az, dx / q, dz / q, l, r, b, t, 0, 0) > 0;
+  };
+  const framed = (w, i, j) => Boolean(w.cast) && inBox(i, j, w.x, w.z, w.ax, w.az, w.dx, w.dz, w.l - 0.1, w.r + 0.1, -0.1, w.t - w.base + 0.1)
+    || inBox(i, j, w.x, w.z, right[0], right[1], -right[1], right[0], Math.min(w.cast ? w.l : 0, -w.foot) - 0.1, Math.max(w.cast ? w.r : 0, w.foot) + 0.1, -0.6, 0.6);
+  function tile(i, j, side) {
     const a = i - x0, c = j - z0, k = c * S + a;
-    if (a < 1 || c < 1 || a >= S - 1 || c >= S - 1 || i < 0 || j < 0 || i >= Altitude.width || j >= Altitude.height) return;
-    const side = touch(i, j); if (!side) return;
-    if (seen[k] === stamp) { const o = slot[k] * CELL + 6; ground[o] |= side << 1; return; } // 別人已經貼了這一格：補上缺的那半格
-    const h = Altitude.getCell(i, j), slack = 1.2 + 0.8 * len(i + 0.5 - x, j + 0.5 - z);
+    if (a < 1 || c < 1 || a >= S - 1 || c >= S - 1 || i < 0 || j < 0 || i >= Altitude.width || j >= Altitude.height || !side) return;
+    if (seen[k] === stamp) { ground[slot[k] * CELL + 6] |= side << 1; return; } // 已經貼了這一格（別條或別人）：補上缺的那半格
+    if (!framed(who, i, j)) return;
+    const { px: x, py: y, pz: z } = who, h = Altitude.getCell(i, j), slack = 1.2 + 0.8 * len(i + 0.5 - x, j + 0.5 - z);
     for (let q = 0; q < 4; q++) if (Math.abs(h[q] - y) > slack) return; // 懸崖下、牆頭上那種高度接不上的格子：影子到邊就停，不浮在半空
     seen[k] = stamp; slot[k] = tiles;
     const o = tiles++ * CELL, steep = Math.max(h[0], h[1], h[2], h[3]) - Math.min(h[0], h[1], h[2], h[3]); ground[o] = i; ground[o + 1] = j; ground[o + 2] = h[0]; ground[o + 3] = h[1]; ground[o + 4] = h[2]; ground[o + 5] = h[3];
@@ -311,7 +308,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
     last = t; fresh = false; rows = tiles = own.length = drawn.length = 0; sentTiles = false; stamp++;
     if (!me) return;
     const s2 = Math.max(0.25, m[1] * m[1] + m[9] * m[9]); front[0] = -m[1] / s2; front[1] = -m[9] / s2; // 鏡頭的「上」在地上的分量；俯角很低時封頂
-    const rl = Math.hypot(m[0], m[8]) || 1, rx = m[0] / rl, rz = m[8] / rl; // 畫面的右邊
+    const rl = Math.hypot(m[0], m[8]) || 1, rx = right[0] = m[0] / rl, rz = right[1] = m[8] / rl; // 畫面的右邊
     x0 = Math.floor(me[0] + 0.5) - S / 2; z0 = Math.floor(me[1] + 0.5) - S / 2; // 對齊整格：主角走動時遮罩的像素格不滑動，影子邊緣不閃
     const sun = { dir: light.sun, power: env?.indoor ? A.cave : 0.6 * (env ? lum(...env.tod.sun) * env.weather.sunDim : 1) }, tick = Date.now(); // 0.6：烘焙的太陽光（BAKE_LIGHT.sun 亮度 0.88 × 仰角）
     const day = lamps.length ? null : pickCast([0, 0, 0], sun, lamps); // 沒有燈：每個人背的都是同一個太陽（月亮），一格算一次
@@ -337,10 +334,8 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
     for (const w of drawn) if (w.gain > 0) for (let i = w.from; i < w.to; i++) if (layTex[i]) { const was = rows; layer(w, i, lay[i * 12 + 8] ? w.fade : w.solid); if (rows > was) own.push(layTex[i]); } // 自己的貼圖：玩家的合成圖（透明度已含身體的淡出與隱身，除回去＝和舊影子一樣濃）
     if (tex && laid && same()) { tiles = was; sentTiles = true; own.length = 0; return; } // 遮罩和已經送上去的地面格都沿用
     for (const w of drawn) { // 貼哪幾格：遮罩要重畫才算，沒變的沿用上面那批
-      const c = w.cast, wide = w.foot, paste = (i, j) => tile(i, j, w.px, w.py, w.pz);
-      spots = 0; if (c) silhouette(w); spot(w.x, w.z, rx, rz, -rz * 0.55, rx * 0.55, -wide - edge, wide + edge, -wide - edge / 0.55, wide + edge / 0.55); // 腳下那一小圈：左右 wide、前後 0.55 倍（下面 row 那一筆）
-      if (c) shadowCells(w.x, w.z, w.ax, w.az, w.dx, w.dz, w.l - 0.1, w.r + 0.1, -0.1, w.t - w.base + 0.1, paste);
-      shadowCells(w.x, w.z, rx, rz, -rz, rx, Math.min(c ? w.l : 0, -wide) - 0.1, Math.max(c ? w.r : 0, wide) + 0.1, -0.6, 0.6, paste); // 腳底那一排與那一小圈
+      who = w; if (w.cast) silhouette(w);
+      const wide = w.foot; shadowCells(w.x, w.z, rx, rz, -rz * 0.55, rx * 0.55, -wide - edge, wide + edge, -wide - edge / 0.55, wide + edge / 0.55, paste); // 腳下那一小圈：左右 wide、前後 0.55 倍（上面 row 那一筆）
     }
     redone = false; paints++; Object.assign(printed, { rows, shared, x0, z0, index: SpriteAtlas.textures.index, rgba: SpriteAtlas.textures.rgba }); printed.inst.set(inst.subarray(0, rows * ROW)); printed.own.length = 0; printed.own.push(...own);
     if (!tex) make(); else gl.bindFramebuffer(gl.FRAMEBUFFER, fb);

@@ -98,8 +98,8 @@ const shot = async (version = '') => (shots ??= (async () => {
     return Object.fromEntries(Object.keys(CASES).map((k, i) => { assert.ok(!out[i].failed, `${k} 著色器編不過`); assert.equal(out[i].error, 0, `${k} GL 錯誤`); return [k, Buffer.from(out[i].px, 'base64')]; }));
   } finally { await browser.close(); }
 })());
-// ?whole＝整格都貼的對照：同一份檔，只把「挑哪半格」那一步拿掉
-const served = (path, url) => { const code = readFileSync(new URL(`.${path}`, DASH), 'utf8'), from = 'if (spots > 192) return 3;'; if (!url.includes('?whole')) return code; assert.equal(code.split(from).length, 2, '對照版的錨點'); return code.replace(from, 'return 3;'); };
+// ?whole＝原本的做法：照外框和腳底那一排，碰到就整格貼（同一份檔，只換這一步）
+const served = (path, url) => { const code = readFileSync(new URL(`.${path}`, DASH), 'utf8'), from = 'who = w; if (w.cast) silhouette(w);', to = 'who = w; const all = (i, j) => tile(i, j, 3); if (w.cast) shadowCells(w.x, w.z, w.ax, w.az, w.dx, w.dz, w.l - 0.1, w.r + 0.1, -0.1, w.t - w.base + 0.1, all); shadowCells(w.x, w.z, rx, rz, -rz, rx, Math.min(w.cast ? w.l : 0, -w.foot) - 0.1, Math.max(w.cast ? w.r : 0, w.foot) + 0.1, -0.6, 0.6, all);'; if (!url.includes('?whole')) return code; assert.equal(code.split(from).length, 2, '對照版的錨點'); return code.replace(from, () => to); };
 // (x, z) 那一點暗了幾成（正上方看）；c＝哪個顏色
 const dark = (px, x, z, c = 0) => 1 - px[(Math.floor((z - X0) * PX) * N + Math.floor((x - X0) * PX)) * 4 + c] / BASE[c];
 const each = fn => { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) fn(X0 + (i + 0.5) / PX, X0 + (j + 0.5) / PX, (j * N + i) * 4); };
