@@ -128,7 +128,7 @@
   #topBar .top-bar-vitals { order: 1; }
   #topBar .top-bar-exp { order: 2; }
 }
-#topBar .top-bar-tokens[hidden] { display: none; }
+#game #topBar .top-bar-tokens[hidden] { display: none; } /* #game: the chip's own display: flex would win, and an empty capsule showed "—" */
 #game #topBar .top-bar-tokens { padding-left: 4px !important; } /* the 14px picture takes the room the old 10px dot plus 4px of padding used, so the capsule is no wider than before */
 #topBar .top-bar-tokens::before { content: ''; flex: none; width: 14px; height: 14px; margin-right: -4px; background: url('/api/gacha/assets/gods/item-icons/gacha-currency.png') center / contain no-repeat; } /* the gacha currency picture (the file the gacha page serves) instead of a word: the row is narrow; a failed load leaves no broken-image box. Smooth scaling on purpose: the 1254px art is shrunk ~90x, where pixelated would alias */
 #topBar .top-bar-actions { position: relative; display: flex; flex: none; align-items: center; margin-left: auto; }

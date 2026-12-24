@@ -2144,7 +2144,7 @@ function setCharacterHeader(c, derived) {
   $('#jobBar').style.width = derived?.jobLevelMaxed === true ? '100%' : pct(jobExp ?? 0, jobExpMax ?? 0);
   write('#zeny', zeny === null ? '—' : zeny.toLocaleString());
   write('#location', `${mapDisplayName(map) ?? '—'} (${x ?? '—'}, ${y ?? '—'})`);
-  globalThis.TopBar?.render({ name: c.name, baseLevel, jobLevel, hp, maxHp, sp, maxSp, zeny, baseExp, baseExpMax, jobExp, jobExpMax, gachaTokens: derived?.gachaTokens, baseMaxed: derived?.baseLevelMaxed === true, jobMaxed: derived?.jobLevelMaxed === true });
+  globalThis.TopBar?.render({ name: c.name, baseLevel, jobLevel, hp, maxHp, sp, maxSp, zeny, baseExp, baseExpMax, jobExp, jobExpMax, gachaTokens: derived?.wallet, baseMaxed: derived?.baseLevelMaxed === true, jobMaxed: derived?.jobLevelMaxed === true });
 }
 function expProgressText(current, required, maxed = false) {
   if (!finiteNumber(current)) return '—';
