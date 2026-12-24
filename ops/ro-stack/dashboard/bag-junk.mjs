@@ -13,7 +13,7 @@ export const junkRows = inventory => (Array.isArray(inventory) ? inventory.filte
 export const GROUPS = ['雜物', '消耗', '裝備', '卡片', '其他', '全部'];
 export const groupOf = row => (JUNK_ITEMS.has(Number(row.itemId)) ? '雜物' : {consumable: '消耗', equipment: '裝備', card: '卡片'}[row.category] ?? '其他');
 // Asked about once more before a sale: it cannot be bought back.
-export const isValuable = row => ['equipment', 'card'].includes(row.category) || !zero(row.refine) || (row.cardIds ?? []).some(Number);
+export const isValuable = row => !row.category || ['equipment', 'card'].includes(row.category) || !zero(row.refine) || (row.cardIds ?? []).some(Number);
 
 // shop.sell of the merchant snapshot has the price; `locked` and `plain` (not bound, not rented) come with it (merchant-contract.mjs), a pushed row has the newer lock
 // (fv). No word on the lock: `unsure`, the player ticks it.
