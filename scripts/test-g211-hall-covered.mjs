@@ -18,7 +18,7 @@ const SHOT = () => {
     for (const n of g.querySelectorAll('gm-n, gm-d, canvas, .gm-flow, #mapFreshness, #duration, #logLatency, #logPing, #odinEyeToggle, #damageFloatLayer, .odin-eye-layer, .odin-eye-damage, .odin-fs-bar, .odin-minimap')) n.replaceChildren();
     for (const n of g.querySelectorAll('*')) for (const a of ['style', 'src', 'title', 'width', 'height', 'data-gm-live', 'data-gm-text', 'data-media-ending', 'data-media-state', 'data-damage-fallback', 'data-asset-status', 'data-wall', 'data-level', 'aria-hidden', 'hidden']) if (a !== 'title' || n.id === 'mapFreshness' || n.id === 'logLatency') n.removeAttribute(a);
     for (const a of ['data-background-mode', 'data-fallback-reason', 'title']) g.querySelector('#minimap').removeAttribute(a); // 小地圖捲在畫面外就不畫，記號看當時在不在畫面上
-    return bars + '\n' + g.innerHTML.replace(/\d{1,2}:\d{2}:\d{2}/g, '時刻').replace(/></g, '>\n<');
+    return bars + '\n' + g.innerHTML.replace(/\d{1,2}:\d{2}:\d{2}/g, '時刻').replace(/ (?:data-media-[a-z]+|preload|fetchpriority)="[^"]*"/g, '').replace(/></g, '>\n<'); // 這三種屬性：過場影片閒下來才預載（heimdall-media.mjs），早晚看機器忙不忙
   };
 };
 // 在頁面裡跑：cover＝中間那段蓋不蓋；change＝那段裡換不換角色。回傳每個檢查點看到的東西。

@@ -2,7 +2,7 @@
 // 只在量完送一筆結果到手機一鍵實測同一個收件入口（要登入才收；沒登入就請使用者複製那一行）。?auto=1 自動開始。
 // 場景的擺法（天氣、時刻、抬頭、30 隻怪、出手節奏、釘住鏡頭）照 odin-fxprobe.mjs，那邊量出來的手機數字才能拿來對。
 // 每格的遊戲時間固定走 1/60 秒、亂數固定：手機快慢不影響每格要做的事，同一版量兩次才會一樣。
-import { NAMES, encode, isHot, judge, sentence } from './phone-lab-result.mjs';
+import { GROUPS, NAMES, encode, isHot, judge, sentence } from './phone-lab-result.mjs';
 import { deviceOf } from './odin-hunt-diary.mjs';
 
 const VIEW = [390, 699, 3]; // 使用者 iPhone 全螢幕實測時的畫布 1170×2097；寫死，網址列收不收都一樣大
@@ -16,7 +16,17 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: 21.5, herd: 1
   first: { scene: SETUP.rain, use: fresh => knives(fresh, false, false) }, plain: { scene: SETUP.rain, use: fresh => knives(true, fresh, false) },
   maprain: { scene: SETUP.rain, use: fresh => knives(fresh, fresh, fresh) }, maptop: { scene: SETUP.mobs, use: fresh => knives(fresh, fresh, fresh) },
   glass: { scene: SETUP.rain, use: fresh => { P.strength(() => (fresh ? 'off' : 'std')); } },
-}, AB_ORDER = [false, true, true, false, false, true];
+  // 主畫面被小格、小視窗蓋住的那塊不畫（odin-unseen.mjs，預設關）：晴天、玻璃是乾的才有得省。鏡頭與格子固定，人物照動
+  coveredquad: { scene: { map: FIELD, weather: 'clear', hour: 15, herd: 8, calm: true, pose: 'quad' }, use: fresh => unseen(fresh) }, coveredpip: { scene: { map: FIELD, weather: 'clear', hour: 15, herd: 8, calm: true, pose: 'pip' }, use: fresh => unseen(fresh) },
+}, AB_ORDER = [false, true, true, false, false, true], GROUP_ORDER = [false, true, true, false];
+const unseen = fresh => { const u = P.parts().unseen; if (u.on && !u.diagnostics().shown) throw Error('蓋住的沒有生效，這次不算'); u.use(fresh); };
+// 固定的擺法：主鏡頭、三個小格（或小視窗）各看主角的一邊。show＝導演這一格（只取地面高度）
+const POSES = { quad: polys => (show, cam) => ({ ...show, pip: null, comic: { id: 'p4a', panels: polys.map((x, i) => ({ role: x.role, poly: x.poly, place: x.place, view: i ? cam(i) : undefined })) }, main: cam(0) }), pip: () => (show, cam) => ({ ...show, comic: null, pip: cam(2), pipAlpha: 1, pipBig: 0, main: cam(0) }) };
+async function posed(name) {
+  const { LAYOUTS } = await import('./odin-hunt-comic.mjs'), draw = POSES[name](LAYOUTS.p4a.panels), [hx, hy] = AT[FIELD]; let z = null;
+  const cam = i => { const a = 0.9 + 1.3 * i, d = i ? 6 : 11; return { eye: [hx + 0.5 + Math.sin(a) * d, hy + 0.5 + Math.cos(a) * d, z + (i ? 1 : 3)], aim: [hx + 0.5, hy + 0.5, z], fov: i ? 26 : 40 }; };
+  P.parts().pose(show => { z ??= show.main.aim[2]; return draw(show, cam); });
+}
 const knives = (first, plain, top) => Object.assign(P.parts().gfx.map, { first, plain, top });
 const PARTS = 4, CHUNK = 15, /* 60 格＝運鏡走一趟 */ SELF = 10, HERD = 1900000000, F = 1000 / 60;
 const $ = id => document.getElementById(id), now = performance.now.bind(performance), raf = requestAnimationFrame.bind(window), clock = Date.now.bind(Date), beat = () => new Promise(ok => raf(ok));
@@ -74,12 +84,12 @@ function track60(C, from) {
 }
 function flight() { const C = P.parts().camera, from = t; C.update = function (...a) { update.apply(this, a); track60(C, from); }; }
 async function setup(s) { // 擺好一個場景。同一串亂數、同一個出手順序，每次擺都一樣
-  held = true; swinging = false; if (P) { hold(false); stage.cameraReset(); } await go(s.map);
+  held = true; swinging = false; if (P) { hold(false); P.parts().pose?.(null); stage.cameraReset(); } await go(s.map);
   const { gfx, glass } = P.parts(), [w, h] = VIEW, ms = Date.UTC(2027, 0, 5) + (s.hour - 8) * 3600000;
   stage.cameraReset(); gfx.forceTime(ms); gfx.forceWeather(s.weather); glass.force({ ms, weather: s.weather, wet: s.weather === 'rain' ? 1 : 0 }); herdTo(s.herd ?? 0); await steps(36); // 半秒內再按一次鏡頭，原廠會回正
   if (s.look) { stage.cameraLook(w / 2, h * 0.8); for (let i = 1; i <= 20; i++) { await steps(1); stage.cameraLook(w / 2, h * (0.8 - 0.27 * i / 20)); } stage.cameraLook(null); }
-  if (s.fly && !flown) { flown = true; stage.immersive(true); await steps(120); await settle(); stage.cameraReset(); } // 第一次進場先走一遍，天空照片才不會量到一半才載
-  await steps(60); await settle(); if (!s.fly) hold(true); s.use?.(); seed = 7; swing = 0; swinging = s.cast ? bolts : s.herd && !s.calm ? hits : false; if (s.fly) { stage.immersive(true); flight(); } await steps(60);
+  if ((s.fly || s.pose) && !flown) { flown = true; stage.immersive(true); await steps(120); await settle(); stage.cameraReset(); } // 第一次進場先走一遍，天空照片才不會量到一半才載
+  await steps(60); await settle(); if (s.pose) { await posed(s.pose); stage.immersive(true); await steps(30); } else if (!s.fly) hold(true); s.use?.(); seed = 7; swing = 0; swinging = s.cast ? bolts : s.herd && !s.calm ? hits : false; if (s.fly) { stage.immersive(true); flight(); } await steps(60);
 }
 const here = async () => { await beat(); if (document.hidden) throw Error('中途切走了，請再按一次'); };
 const parts = async one => { const out = []; for (let i = 0; i < PARTS; i++) out.push(await one()); return out; };
@@ -96,9 +106,10 @@ function fail(error) { say(`沒量成：${String(error?.message ?? error).slice(
 const send = async fx => { try { const r = await fetch('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ events: [{ actionId: 'immersive_hunt_diag', timestamp: clock(), unclean: false, rows: [{ kind: 'fxprobe', t: clock(), fx }], dev: deviceOf() }] }) }); return r.ok && (await r.json()).ok === true; } catch { return false; } };
 async function measure() {
   const takes = {}, name = new URLSearchParams(location.search).get('ab'), pair = Object.hasOwn(AB, name ?? '') ? AB[name] : null; let last = null;
-  const plan = pair ? AB_ORDER.map(fresh => [`${name}-${fresh ? 'new' : 'old'}`, { ...pair.scene, use: () => pair.use(fresh) }]) : ORDER.map(id => [id, SETUP[id]]);
-  for (const [i, [id, scene]] of plan.entries()) { say(`量測中 ${i + 1}／${plan.length}：${NAMES[id]}，手先不要碰`); if (pair || id !== last || scene.fly) await setup(scene); last = id; const main = await live(); (takes[id] ??= []).push({ main, ms: await burst() }); }
-  held = false; return takes;
+  const group = Object.hasOwn(GROUPS, name ?? '') ? GROUPS[name] : null, side = fresh => (fresh ? 'new' : 'old'); // 一組：每個場景只擺一次，舊新新舊只換開關（兩個場景 40 秒內）
+  const plan = group ? group.flatMap(id => GROUP_ORDER.map((fresh, i) => [`${id}-${side(fresh)}`, { ...AB[id].scene, use: () => AB[id].use(fresh) }, i > 0])) : pair ? AB_ORDER.map(fresh => [`${name}-${fresh ? 'new' : 'old'}`, { ...pair.scene, use: () => pair.use(fresh) }]) : ORDER.map(id => [id, SETUP[id]]);
+  for (const [i, [id, scene, again]] of plan.entries()) { say(`量測中 ${i + 1}／${plan.length}：${NAMES[id]}，手先不要碰`); if (again) { scene.use(); seed = 7; swing = 0; await steps(12); } else if (pair || group || id !== last || scene.fly) await setup(scene); last = id; const main = await live(); (takes[id] ??= []).push({ main, ms: await burst() }); }
+  if (group) { unseen(false); P.parts().pose(null); } held = false; return takes;
 }
 async function start() {
   $('go').disabled = true; $('result').hidden = true; const awake = await navigator.wakeLock?.request('screen').catch(() => null); // 量的時候沒人碰，手機會自己暗掉鎖住

@@ -566,7 +566,7 @@
       if (!was || (th !== st.buttonTheme && !doc.documentElement?.classList?.contains('odin-fs'))) paintButton(th);
       if (!was) applyMask(t);
       const rbl = legacy();
-      if (rbl) { showLegacy(rbl, t); hideFrom(was && !st.full && st.clip === st.halfClip ? hiddenTriangles(HIDDEN_GAP / st.sceneDpr) : null); } else { hideLegacy(); const stage = st.opened ? safe(options.legacyScene) : null; if (stage?.active?.() === true) stage.size(st.layout.w, st.layout.h, st.sceneDpr, st.view.x, st.view.y); } // D: a loading map gets the panel (projection) unseen
+      if (rbl) { showLegacy(rbl, t); hideFrom(rbl.unseen && was && !st.full && st.clip === st.halfClip ? hiddenTriangles(HIDDEN_GAP / st.sceneDpr) : null); } else { hideLegacy(); const stage = st.opened ? safe(options.legacyScene) : null; if (stage?.active?.() === true) stage.size(st.layout.w, st.layout.h, st.sceneDpr, st.view.x, st.view.y); } // D: a loading map gets the panel (projection) unseen
       drawUnder(t);
       if (!was || !st.still) { drawOver(t, th); captureText(t); } // still：走完了、上層是空的（只有全開會）、沒有亮著的光束也沒有抓著的字——這時光束與抓字只會被這兩支自己點起來
       postFrame(t, th);

@@ -2,7 +2,9 @@
 // 頁面、scripts/player-crash-report.mjs --fxprobe、scripts/phone-lab-estimate.mjs 共用。
 export const SCENES = Object.freeze({ rain: '世界樹夜雨抬頭', mobs: '普隆德拉野外 30 隻怪', fly: '沉浸運鏡（晴天）' });
 // ?ab=名字：同一個場景，把一項改動的新舊兩種交替量（擺法在 phone-lab.mjs AB），結果兩列：名字-old、名字-new
-export const AB = Object.freeze({ light: '技能光（怪旁邊連放火箭術）', first: '地圖・房子先畫（夜雨抬頭）', plain: '地圖・不丟點（夜雨抬頭）', maprain: '地圖三刀一起（夜雨抬頭）', maptop: '地圖三刀一起（30 隻怪）', glass: '擋風玻璃（夜雨抬頭，新＝關掉）' });
+export const AB = Object.freeze({ light: '技能光（怪旁邊連放火箭術）', first: '地圖・房子先畫（夜雨抬頭）', plain: '地圖・不丟點（夜雨抬頭）', maprain: '地圖三刀一起（夜雨抬頭）', maptop: '地圖三刀一起（30 隻怪）', glass: '擋風玻璃（夜雨抬頭，新＝關掉）', coveredquad: '蓋住的不畫（四格分鏡）', coveredpip: '蓋住的不畫（離場小視窗）' });
+// ?ab=名字 一次比好幾個場景的：結果一張表，每個場景兩列
+export const GROUPS = Object.freeze({ covered: Object.freeze(['coveredquad', 'coveredpip']) });
 export const NAMES = Object.freeze({ ...SCENES, ...Object.fromEntries(Object.entries(AB).flatMap(([id, say]) => [[`${id}-old`, `${say}：舊`], [`${id}-new`, `${say}：新`]])) });
 // cool：手機 2 分鐘內會因熱降到 54% 速度（12/23 耐熱實測 20.7 → 38.1），所以一開始要 9 毫秒以內，熱了才守得住 60 格；frame：60 格的一格；hot：同一段頭尾差這麼多＝手機變熱
 export const LIMIT = Object.freeze({ cool: 9, frame: 16.7, hot: 1.1 });
@@ -22,6 +24,7 @@ export const isHot = r => r.heat > LIMIT.hot;
 export const abOf = r => (r.rows.length === 2 && r.rows[0].id.endsWith('-old') ? r.rows[0].id.slice(0, -4) : null);
 const change = (a, b) => (Math.abs(a - b) < 0.3 ? '差不多' : `${b < a ? '省' : '多'} ${round(Math.abs(a - b))} 毫秒`);
 export function sentence(r) {
+  if (r.rows.length > 2 && r.rows.every(x => /-(old|new)$/.test(x.id))) return r.rows.filter(x => x.id.endsWith('-old')).map(x => sentence({ ...r, rows: [x, r.rows.find(y => y.id === `${x.id.slice(0, -4)}-new`)] })).join('。');
   const ab = abOf(r), [o, n] = r.rows; if (ab) return `${AB[ab]}：換成新的，每格${change(o.ms, n.ms)}（${o.ms} → ${n.ms}），其中主程式${change(o.main, n.main)}（${o.main} → ${n.main}）`;
   const w = worst(r), why = { 順: '手機變熱也守得住一秒 60 格', 勉強: '剛開始順，手機變熱就會掉格', 不順: '一開始就到不了一秒 60 格' }[word(r)];
   return `${word(r)}：最重的是「${SCENES[w.id]}」，每格 ${w.ms} 毫秒，${why}`;

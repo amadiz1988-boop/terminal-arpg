@@ -780,6 +780,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-event-guard.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-gfx-glsl.mjs",
     "kind": "前端需要"
   },
@@ -801,6 +805,22 @@
   },
   {
     "path": "odin-hunt-stage.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-actor-view.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-actor-same.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-actor-still.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-number-queue.mjs",
     "kind": "前端需要"
   },
   {

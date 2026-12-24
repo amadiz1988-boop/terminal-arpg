@@ -34,14 +34,18 @@ export function shrink(poly, by, W, H) {
 export const inBox = (poly, [x0, y0, x1, y1]) => [[1, 0, x0], [-1, 0, -x1], [0, 1, y0], [0, -1, -y1]].reduce((p, k) => (p.length > 2 ? cut(p, ...k) : p), poly);
 
 // PostProcess：Legacy 的；track(gl)：odin-gfx trackGlState（狀態記著的，不問顯示卡）。
-export function installUnseen({ PostProcess, track }) {
-  const active = new Map(); // 模組 → 這一格有沒有在跑（Legacy 在 prepare 裡各問一次 isActive）
-  const register = PostProcess.register, prepare = PostProcess.prepare;
-  PostProcess.register = function (pass, gl) {
-    if (!active.has(pass)) { active.set(pass, false); const ask = pass.isActive; pass.isActive = function () { const on = ask.apply(this, arguments); active.set(pass, Boolean(on)); return on; }; } // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
-    return register.call(this, pass, gl);
-  };
-  const clean = PostProcess.clean; PostProcess.clean = function () { for (const pass of active.keys()) active.set(pass, false); return clean.apply(this, arguments); }; // oxlint-disable-line prefer-rest-params -- 換圖：清單清空，重新登記前都不算在跑
+// 預設關（中控 12/24）：電腦上只省 2～7%，等手機數字（免登入測試頁 ?ab=covered）。關著時 Legacy 的 prepare、clean、每個後製模組都是原來那一個，一個 GL 指令都不多。
+// 每格省不到 0.3 毫秒就整段刪掉：這個檔、它的測試、odin-dof／odin-glass 的 reach、odin-hunt-panes 的 covers、odin-eye 的 hideFrom 與 odin-eye-post 的 hiddenTriangles、odin-hunt-stage 的 pose、phone-lab 的 covered。
+const asked = () => { try { return new URLSearchParams(globalThis.location?.search ?? '').get('covered') === '1'; } catch { return false; } }; // 正式頁網址加 ?covered=1
+export function installUnseen({ PostProcess, track, start = asked() }) {
+  const known = new Set(), active = new Map(); // known：登記過的後製；active：模組 → 這一格有沒有在跑（Legacy 在 prepare 裡各問一次 isActive），開著才記
+  const { register } = PostProcess; let prepare = null, clean = null, on = false;
+  PostProcess.register = function (pass, gl) { known.add(pass); if (on) listen(pass); return register.call(this, pass, gl); };
+  function listen(pass) {
+    if (active.has(pass)) return;
+    active.set(pass, false); const ask = pass.isActive; pass.isActive = function () { const yes = ask.apply(this, arguments); active.set(pass, Boolean(yes)); return yes; }; // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
+    pass.isActive.was = ask;
+  }
   let prog = null, buffer = null, vao = null, made = null, fixed = null, frame = null, shown = 0; // fixed：一直蓋著的（半開眼的三角形）；frame：只有下一格（小格、小視窗）
   const sent = { of: null, n: 0 };
   function build(gl) {
@@ -63,19 +67,29 @@ export function installUnseen({ PostProcess, track }) {
     gl.bindVertexArray(was.vao ?? null); gl.bindBuffer(gl.ARRAY_BUFFER, was.buffer ?? null); gl.useProgram(was.prog);
     shown++;
   }
-  PostProcess.prepare = function (gl) {
-    const out = prepare.apply(this, arguments), list = frame ?? fixed; // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
-    frame = null;
-    if (gl && list?.length && near()) paint(gl, list);
-    return out;
-  };
+  function use(want) {
+    if (Boolean(want) === on) return;
+    on = Boolean(want); frame = null;
+    if (!on) { Object.assign(PostProcess, { prepare, clean }); for (const pass of active.keys()) pass.isActive = pass.isActive.was; active.clear(); return; }
+    ({ prepare, clean } = PostProcess);
+    for (const pass of known) listen(pass);
+    PostProcess.clean = function () { known.clear(); for (const pass of active.keys()) active.set(pass, false); return clean.apply(this, arguments); }; // oxlint-disable-line prefer-rest-params -- 換圖：清單清空，重新登記前都不算在跑
+    PostProcess.prepare = function (gl) {
+      const out = prepare.apply(this, arguments), list = frame ?? fixed; // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
+      frame = null;
+      if (gl && list?.length && near()) paint(gl, list);
+      return out;
+    };
+  }
+  use(start);
   return {
-    warm: gl => build(gl), // logo 期間先編好，第一次分格不當場編
+    get on() { return on; }, use,
+    warm: gl => { if (on) build(gl); }, // logo 期間先編好，第一次分格不當場編
     contextRestored() { made = null; }, // 換了新的 WebGL 環境：下一次重建
     // 這一格主畫面會被這些蓋住：凸多邊形 poly ∩ 框 box（畫布點、上到下）
     next(covers, W, H) { const list = covers.map(({ poly, box }) => shrink(inBox(poly, box), MARGIN, W, H)).filter(p => p.length); frame = list.length ? fan(list, W, H) : null; },
     // 一直蓋著的三角形（裁切座標）；null＝沒有
     keep(list) { fixed = list; },
-    diagnostics: () => ({ shown, fixed: fixed ? fixed.length / 6 : 0, near: near(), far: [...active].filter(([m, on]) => on && !(m.reach?.() <= MARGIN)).length }),
+    diagnostics: () => ({ on, shown, fixed: fixed ? fixed.length / 6 : 0, near: near(), far: [...active].filter(([m, on]) => on && !(m.reach?.() <= MARGIN)).length }),
   };
 }

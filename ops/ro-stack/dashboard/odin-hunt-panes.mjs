@@ -124,8 +124,9 @@ export function createPanes({ track = null } = {}) {
     show(key, poly, round = null, z = 0) { const p = panes.get(key); if (p) { p.poly = poly; p.round = round; p.z = z; } },
     // 這一格貼回時的不透明度（子畫面淡入淡出，g211-hunt-rail）；沒設＝1。
     fade(key, alpha) { const p = panes.get(key); if (p) p.alpha = alpha; },
+    // gone：這一幀不會再貼的那一格（收起來的子畫面）。
     // 這一幀會蓋在主畫面上的每一格（主畫布的點、上到下）：poly 四邊形、box 真的畫過的框（odin-unseen.mjs next）。半透明的（子畫面淡入淡出）不算；圓角在它縮的邊以內。
-    covers: () => [...panes.values()].filter(p => p.ready && p.poly && (p.alpha ?? 1) >= 1).map(p => ({ poly: p.poly, box: drawnBox(p) })),
+    covers: gone => [...panes].filter(([key, p]) => key !== gone && p.ready && p.poly && (p.alpha ?? 1) >= 1).map(([, p]) => p).map(p => ({ poly: p.poly, box: drawnBox(p) })),
     // 主畫面畫完之後：每一格貼回畫布（預設緩衝）。
     draw(g) {
       const list = [...panes.values()].filter(p => p.ready && p.poly).sort((a, b) => a.z - b.z);

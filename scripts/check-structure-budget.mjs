@@ -18,8 +18,8 @@ export const DEFAULT_POLICY = Object.freeze({
   registerAboveLines: 1500,
   codeExtensions: ['.mjs', '.cjs', '.js', '.jsx', '.ts', '.tsx', '.ps1', '.psm1', '.py', '.pl', '.pm', '.sh', '.c', '.cc', '.cpp', '.h', '.hpp'],
   excludePrefixes: ['node_modules/', 'vendor/', 'third_party/', 'archive/', 'public/', 'dist/', 'tmp/', '.tmp-', '.local/', '.next/', '.vinext/', '.wrangler/'],
-  // R5 does not count generated data (structure-efficiency-direction-v1.md:40): the publication list is written by generate-dashboard-static-files.mjs.
-  excludeSubstrings: ['/node_modules/', '/vendor/', '/fixtures/', '/generated/', '.generated.', '.min.', 'ops/ro-stack/dashboard-static-files.mjs'],
+  // R5 does not count generated data (structure-efficiency-direction-v1.md:40): the publication list is written by generate-dashboard-static-files.mjs, the stage bundle by gen-odin-rbl-bundle.mjs (--check compares it byte by byte).
+  excludeSubstrings: ['/node_modules/', '/vendor/', '/fixtures/', '/generated/', '.generated.', '.min.', 'ops/ro-stack/dashboard-static-files.mjs', 'ops/ro-stack/dashboard/odin-rbl-bundle/'],
 });
 
 export function countLines(text) {
