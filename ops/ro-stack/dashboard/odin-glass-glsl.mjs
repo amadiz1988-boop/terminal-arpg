@@ -82,7 +82,7 @@ export const COMP_VS = [
 ].join(NL);
 
 // 全解析度合成（一次）：玻璃上的霧、光、髒污、擦痕。水珠不在這裡（odin-glass-water-gl.mjs 在合成之後只畫有水的地方）。
-// uDirt 髒污貼圖、uHero 主角 uv、uK 整體強度（關 0／淡 0.5／標準 1）；uFog 邊緣起霧、uFogCol 沙霧底色；uSun 太陽在畫面的位置、uSunCol 光色、uFlare 光暈（太陽那側的亮霧）、uDirtK 髒污底亮；
+// uDirt 髒污貼圖、uHero 主角 uv、uK 整體強度（關 0／淡 0.5／標準 1）；uFog 邊緣起霧、uFogCol 沙霧底色；uSun 太陽在畫面的位置、uSunCol 光色、uFlare 光暈（太陽那側的亮霧；uHalo＝往外多快淡掉、中心多亮）、uDirtK 髒污底亮；
 // uLight 光圖（環境倒影＋光源附近的髒污，uSheen 還原亮度、0＝沒有這張圖）、uPane 乾玻璃（最外圈折射）。
 // R7 霧與亮度在線性光裡算（平方＝線性、開根號＝螢幕）：霧＝薄薄一層散射，直接看過去的光變少（exp(-厚度)），換成四周散過來的光（uHaze：1/8 大小先算好，HAZE_FS）；沒有光源的地方只變糊、不變灰不變亮。
 // uFilm 濕玻璃整片的薄霧、uMist 霧天整片起霧；uTrail 水滴剛滑過的路徑（那裡沒有霧，再慢慢長回來）；uGlow 光在濕玻璃與霧上往前散的光暈（uGlowOn 還原亮度、0＝沒有）。
@@ -91,7 +91,7 @@ export const COMP_VS = [
 // 兩邊不會各寫各的；COMP_FS 接起來和拆之前逐字相同（scripts/test-g211-odin-glass-lean.mjs 驗）。
 const C_UNI = [
   'uniform sampler2D uScene, uHaze, uDirt, uWipe, uTrail, uLight, uGlow; uniform vec2 uHero, uSun; uniform vec3 uFogCol, uSunCol;',
-  'uniform float uAspect, uK, uFog, uFilm, uFlare, uDirtK, uSheen, uPane, uWipeOn, uSand, uMist, uTrailOn, uGlowOn, uSoak, uBack, uVeil;',
+  'uniform vec2 uHalo; uniform float uAspect, uK, uFog, uFilm, uFlare, uDirtK, uSheen, uPane, uWipeOn, uSand, uMist, uTrailOn, uGlowOn, uSoak, uBack, uVeil;',
 ];
 const S_HEAD = '  vec4 dirt = texture(uDirt, vUv); float wv = 0.0, rim = 0.0; vec3 air = vec3(0.0); vec2 asp = vec2(uAspect, 1.0), q = vUv * asp;';
 const S_GONE = '  float fogGone = smoothstep(0.02, 0.3, wv - 0.05 * dirt.g) * smoothstep(dirt.b * 0.7, dirt.b * 0.7 + 0.3, uBack);'; // uBack：雨天最後一筆後 1.2～3.8 秒 1→0，濕玻璃的水氣一塊塊咬回（4 秒內和周圍分不出來，使用者 12/17 R5）；霧天、沙天一直是 1，照擦痕圖 8～12 秒長回
@@ -111,7 +111,7 @@ const S_LIGHT = [
   '  if (uSheen > 0.0) { vec4 L = texture(uLight, vUv); sunlit = L.a; add = L.rgb * uSheen * edge; }',
   '  else if (uFlare > 0.0) { float sf = max(0.0, 1.0 - sd * sd * 3.2); add = uSunCol * sf * sf * sf * (uFlare + uDirtK * 5.0) * dirt.r * 0.42; }',
   '  vec3 bare = add;',
-  '  if (uFlare > 0.001) add += uSunCol * exp(-sd * 2.2) * uFlare * 0.55 * sunlit;',
+  '  if (uFlare > 0.001) add += uSunCol * exp(-sd * uHalo.x) * uHalo.y * sunlit;',
 ];
 export const COMP_FS = [
   '#version 300 es',

@@ -1,6 +1,7 @@
 // G8L-211 畫面增強 第三段：把 odin-glass.mjs 接到 Legacy 的真物件上（瀏覽器專用：vendor 樹在載入時就碰 DOM）。odin-rbl-stage.mjs boot 在
 // Renderer.init 之後呼叫（logo 期間的 warm），八支程式（髒污、合成、水珠那六支）在那時編好、各畫一次。開關：畫面增強（和 odin-gfx 同一個）。
 import { serverNow } from './odin-gfx-sky.mjs';
+import { photoSun } from './odin-sky.mjs';
 import WebGL from './vendor/rbl/Utils/WebGL.js';
 import PostProcess from './vendor/rbl/Renderer/Effects/PostProcess.js';
 import Damage from './vendor/rbl/Renderer/Effects/Damage.js';
@@ -21,6 +22,6 @@ export function installStageGlass(gl, gfx, hero, glass, covered, lamps, amount =
   // 主角真的站在畫面哪裡（R7：沉浸的導演會把主角放在旁邊，清楚的那一圈要跟著走）：身體中間（腳往上 1.2 格）；還沒有主角＝面板中心；抬頭看天、主角在鏡頭後面＝不在畫面裡（沒有那一圈）
   const where = () => { const p = Session.Entity?.position; return p ? onScreen(Camera.modelView, Camera.projection, [p[0] + 0.5, -p[2] - 1.2, p[1] + 0.5]) ?? [0.5, -9] : hero(); };
   return installGlass({ gl, PostProcess, Damage, lean: () => lean, plan: () => plan, createProgram: (g, vs, fs) => WebGL.createShaderProgram.call(WebGL, g, vs, fs), enabled, strength, air: () => amount('glassAir'), fine: () => Math.min(fine(), amount('glassFine')), hero: where,
-    map: () => MapRenderer.currentMap, clock: () => serverNow() ?? Date.now(), vendorRain: () => RainWeather.isActive(), camera: () => Camera.modelView, projection: () => Camera.projection, lamps, covered,
+    map: () => MapRenderer.currentMap, clock: () => serverNow() ?? Date.now(), vendorRain: () => RainWeather.isActive(), camera: () => Camera.modelView, projection: () => Camera.projection, sunSeen: photoSun, lamps, covered,
     standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); // odin-gfx-stage.mjs 同一組
 }
