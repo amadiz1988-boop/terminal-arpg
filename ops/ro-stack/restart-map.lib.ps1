@@ -161,7 +161,8 @@ function New-MapSignalTask {
   if($ProbeOnly){$arguments+=' -ProbeOnly'}
   if($DeadlineUtcTicks){$arguments+=' -DeadlineUtcTicks '+$DeadlineUtcTicks}
   $action=New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -Argument $arguments
-  $settings=New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -DisallowHardTerminate -ExecutionTimeLimit ([TimeSpan]::Zero) -Hidden
+  # Priority 4 = Normal. The default 7 runs the helper BelowNormal: on a busy machine (CPU 92 %, 2026-12-24) it took up to 34.5 s, over the 30 s budget; at 4 it took 2 s.
+  $settings=New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -DisallowHardTerminate -ExecutionTimeLimit ([TimeSpan]::Zero) -Hidden -Priority 4
   # Register only this new GUID helper; reuse the canonical principal unchanged.
   Register-ScheduledTask -TaskName $name -Action $action -Principal $Principal -Settings $settings -ErrorAction Stop|Out-Null
   return [pscustomobject]@{name=$name;result=$result}
