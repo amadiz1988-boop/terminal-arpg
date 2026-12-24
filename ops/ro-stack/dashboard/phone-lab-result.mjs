@@ -2,8 +2,11 @@
 // 頁面、scripts/player-crash-report.mjs --fxprobe、scripts/phone-lab-estimate.mjs 共用。
 export const SCENES = Object.freeze({ rain: '世界樹夜雨抬頭', mobs: '普隆德拉野外 30 隻怪', fly: '沉浸運鏡（晴天）' });
 // ?ab=名字：同一個場景，把一項改動的新舊兩種交替量（擺法在 phone-lab.mjs AB），結果兩列：名字-old、名字-new
-export const AB = Object.freeze({ light: '技能光（怪旁邊連放火箭術）', first: '地圖・房子先畫（夜雨抬頭）', plain: '地圖・不丟點（夜雨抬頭）', maprain: '地圖三刀一起（夜雨抬頭）', maptop: '地圖三刀一起（30 隻怪）', glass: '擋風玻璃（夜雨抬頭，新＝關掉）', touch: '雨碰得到人（暴雨夜、八隻怪一直走一直打）', touchsand: '沙地腳印與揚沙（沙塵、八隻怪一直走一直打）', touchsun: '草屑、揚塵、風（晴天、八隻怪一直走一直打）' });
-export const NAMES = Object.freeze({ ...SCENES, ...Object.fromEntries(Object.entries(AB).flatMap(([id, say]) => [[`${id}-old`, `${say}：舊`], [`${id}-new`, `${say}：新`]])) });
+export const AB = Object.freeze({ light: '技能光（怪旁邊連放火箭術）', first: '地圖・房子先畫（夜雨抬頭）', plain: '地圖・不丟點（夜雨抬頭）', maprain: '地圖三刀一起（夜雨抬頭）', maptop: '地圖三刀一起（30 隻怪）', glassoff: '擋風玻璃（夜雨抬頭，新＝關掉）', glass: '擋風玻璃（夜雨抬頭，新＝關掉）', touch: '雨碰得到人（暴雨夜、八隻怪一直走一直打）', touchsand: '沙地腳印與揚沙（沙塵、八隻怪一直走一直打）', touchsun: '草屑、揚塵、風（晴天、八隻怪一直走一直打）' }); // glass：12/24 中午以前的結果行用這個名字（之後 ?ab=glass 改成下面的三種輪流比），留著才讀得回來
+// ?ab=glass：擋風玻璃三種畫法輪流比（FPS-L1 第九階段，擺法在 phone-lab.mjs TRIO）。濕、乾各一段，結果六列：glass濕乾-畫法
+export const GLASS3 = Object.freeze({ scenes: { wet: '濕玻璃（夜雨抬頭）', dry: '乾玻璃（晴天 30 隻怪）' }, kinds: { old: '現在的', new: '省力三刀', over: '疊上去版' } });
+export const NAMES = Object.freeze({ ...SCENES, ...Object.fromEntries(Object.entries(AB).flatMap(([id, say]) => [[`${id}-old`, `${say}：舊`], [`${id}-new`, `${say}：新`]])),
+  ...Object.fromEntries(Object.entries(GLASS3.scenes).flatMap(([s, say]) => Object.entries(GLASS3.kinds).map(([k, kind]) => [`glass${s}-${k}`, `${say}：${kind}`]))) });
 // cool：手機 2 分鐘內會因熱降到 54% 速度（12/23 耐熱實測 20.7 → 38.1），所以一開始要 9 毫秒以內，熱了才守得住 60 格；frame：60 格的一格；hot：同一段頭尾差這麼多＝手機變熱
 export const LIMIT = Object.freeze({ cool: 9, frame: 16.7, hot: 1.1 });
 const round = (v, k = 10) => Math.round(v * k) / k;
@@ -21,7 +24,11 @@ export const word = r => { const ms = worst(r).ms; return ms <= LIMIT.cool ? '�
 export const isHot = r => r.heat > LIMIT.hot;
 export const abOf = r => (r.rows.length === 2 && r.rows[0].id.endsWith('-old') ? r.rows[0].id.slice(0, -4) : null);
 const change = (a, b) => (Math.abs(a - b) < 0.3 ? '差不多' : `${b < a ? '省' : '多'} ${round(Math.abs(a - b))} 毫秒`);
+// 三種畫法：每一段寫哪一種最快、比現在的每格省幾毫秒（差不到 0.3 毫秒算差不多）
+const trio = r => Object.entries(GLASS3.scenes).map(([s, say]) => { const of = k => r.rows.find(x => x.id === `glass${s}-${k}`), o = of('old'); if (!o) return ''; const best = ['new', 'over'].map(of).filter(Boolean).reduce((a, b) => (b.ms < a.ms ? b : a), o);
+  return `${say}：${o.ms - best.ms < 0.3 ? '三種差不多，用現在的就好' : `${GLASS3.kinds[best.id.split('-')[1]]}最快，每格省 ${round(o.ms - best.ms)} 毫秒`}（現在 ${o.ms}／省力 ${of('new')?.ms ?? '—'}／疊上去 ${of('over')?.ms ?? '—'}）`; }).filter(Boolean).join('；');
 export function sentence(r) {
+  if (r.rows.some(x => x.id.startsWith('glasswet-') || x.id.startsWith('glassdry-'))) return trio(r);
   const ab = abOf(r), [o, n] = r.rows; if (ab) return `${AB[ab]}：換成新的，每格${change(o.ms, n.ms)}（${o.ms} → ${n.ms}），其中主程式${change(o.main, n.main)}（${o.main} → ${n.main}）`;
   const w = worst(r), why = { 順: '手機變熱也守得住一秒 60 格', 勉強: '剛開始順，手機變熱就會掉格', 不順: '一開始就到不了一秒 60 格' }[word(r)];
   return `${word(r)}：最重的是「${SCENES[w.id]}」，每格 ${w.ms} 毫秒，${why}`;

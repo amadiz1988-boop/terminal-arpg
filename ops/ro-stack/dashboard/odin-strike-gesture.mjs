@@ -7,21 +7,22 @@ const TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)
 export const TIMING = Object.freeze({ perfect: 80, great: 160, good: 500, lag: -40, ahead: 120, step: 500, gapMs: 3000 });
 export const TAPS = Object.freeze({ perfect: 130, great: 220, good: 500 }); // 連點：三下平均差幾毫秒（使用者實測 8 次只有 1 次 Perfect，放寬到約七成；中控 12/23）；單下差超過 500 才 MISS
 export const FOLLOW = Object.freeze({ perfect: 0.95, great: 0.8, good: 0.5, reach: 2.4, slack: 90 }); // 滑條：跟到幾成；reach 手指離球幾倍半徑內都算；slack 手指本來就慢半拍，離 90 毫秒前的球夠近也算
-export const TURNS = Object.freeze({ perfect: 2.2, great: 1.6, good: 1 }); // 轉盤：2 秒轉幾圈。只看圈數，時間到自己出招，不用抓放手（實測 5 次全 Good：一直轉不放手被壓成 Good）
+export const TURNS = Object.freeze({ perfect: 2.2, great: 1.6, good: 1, full: 2.4 }); // 轉盤：按住不動，盤子自己越轉越快（使用者 12/24：不要畫圈，長按累積）。按滿＝full 圈自己出招；提早放手＝轉到幾圈算幾圈
+const turnsAt = u => TURNS.full * clamp(u / PLAN.spin.ms) ** 1.5;
 export const IDLE = Object.freeze({ laps: 5, restMs: 10000 }); // 沒人理：連續幾輪就休息多久（同收圈；轉盤、蓄力沒有輪次，3 秒沒按算一輪），不會一直蓋在畫面上；休息時一碰就重新開始
 // ★ 一拍 500 毫秒。at 三下各在什麼時候；head 球出發、run 跑多久；ms 從按下到「斬」；loop 一輪；beats [時刻, 哪一聲, 第幾下]。free＝手指按下才開始算，不用等拍子
 export const PLAN = Object.freeze({
   tap: Object.freeze({ at: [1000, 1500, 2000], loop: 3000, beats: [[500, 'count', 0], [1000, 'count', 1], [1500, 'count', 2], [2000, 'lub', 1]] }),
   slide: Object.freeze({ head: 1000, run: 1500, loop: 3500, beats: [[500, 'count', 0], [1000, 'count', 1], [1500, 'count', 1], [2000, 'count', 2], [2500, 'lub', 1]] }),
   back: Object.freeze({ head: 1000, run: 2000, loop: 4000, beats: [[500, 'count', 0], [1000, 'count', 1], [1500, 'count', 1], [2000, 'count', 2], [2500, 'count', 2], [3000, 'lub', 1]] }),
-  spin: Object.freeze({ free: true, ms: 2000, beats: [[0, 'count', 0], [500, 'count', 0], [1000, 'count', 1], [1500, 'count', 2], [2000, 'lub', 1]] }),
+  spin: Object.freeze({ free: true, ms: 1500, beats: [[0, 'count', 0], [500, 'count', 1], [1000, 'count', 2], [1500, 'lub', 1]] }),
   hold: Object.freeze({ free: true, ms: 1500, beats: [[0, 'count', 0], [500, 'count', 1], [1000, 'count', 2], [1500, 'lub', 1]] }),
 });
 export const judge = (dt, T = TIMING) => { const d = Math.abs(dt); return d <= T.perfect ? 'perfect' : d <= T.great ? 'great' : d <= T.good ? 'good' : 'miss'; };
 const enough = (v, T) => (v >= T.perfect ? 'perfect' : v >= T.great ? 'great' : v >= T.good ? 'good' : 'miss');
 
-// ---- 抽籤：五種機會一樣、不連續兩次同一種。can(哪一種)：現在排不排得出來（連點要畫面上有三隻怪）。減少動態只出收圈（接線端決定）----
-export const GESTURES = Object.freeze(['ring', 'tap', 'slide', 'spin', 'hold']);
+// ---- 抽籤：收圈、連點、蓄力轉盤、機會一樣、不連續兩次同一種（使用者 12/24 拿掉滑條：弱怪死得快，沿著軌跡走太花時間；程式留著，加回這張表就會再出）。can(哪一種)：現在排不排得出來（連點要畫面上有三隻怪）。減少動態只出收圈（接線端決定）----
+export const GESTURES = Object.freeze(['ring', 'tap', 'spin', 'hold']);
 export function drawGesture(last = null, rnd = Math.random, can = () => true) { const list = GESTURES.filter(g => g !== last && can(g)); return list[Math.floor(rnd() * list.length)] ?? 'ring'; }
 
 // ---- 位置（畫面座標，左上角是 0,0）----
@@ -68,11 +69,11 @@ export function cutOf(lay, { finger = null, sign = 1 } = {}) {
 // 規則：沒碰就不算；前三級＝結束（over）；MISS＝這一輪作廢、同一個位置再來。時間一律用手指事件的時間戳。
 // down／move／up／tick 回傳 { grade, dt 差幾毫秒, dts 每一下, value 平均差｜幾成｜幾圈, line 刀路 }，還沒有結果＝null
 export function createAct({ lay, start, beat = () => {} }) {
-  const { kind } = lay, P = PLAN[kind], fresh = () => ({ dts: [], held: 0, lost: 0, first: null, sum: 0, turns: 0, angle: null, on: false, deadAt: null, skip: false }); let t0 = P.free ? null : start, open = start, since = start, last = null, drum = 0, finger = null, over = false, s = fresh(), idle = 0;
+  const { kind } = lay, P = PLAN[kind], fresh = () => ({ dts: [], held: 0, lost: 0, first: null, sum: 0, turns: 0, on: false, deadAt: null, skip: false }); let t0 = P.free ? null : start, open = start, since = start, last = null, drum = 0, finger = null, over = false, s = fresh(), idle = 0;
   const again = t => { if (t === null) since = last ?? start; t0 = t; s = fresh(); drum = 0; }; // since：從什麼時候開始等玩家按
   const end = (grade, dt, t, more = {}) => { // MISS＝沒有刀路
      if (grade === 'miss') { s.deadAt = t; finger = null; s.on = false; if (P.free) open = Math.max(t + 700, t0 + TIMING.gapMs); } else over = true; return { grade, dt, dts: [dt], ...more, ...(grade === 'miss' && { line: null }) }; };
-  const spun = t => end(enough(s.turns, TURNS), Math.min(0, t - t0 - P.ms), t, { value: s.turns, line: cutOf(lay, { sign: s.sum < 0 ? -1 : 1 }) });
+  const spun = t => end(enough(s.turns, TURNS), Math.min(0, t - t0 - P.ms), t, { value: s.turns, line: cutOf(lay) });
   function tick(t) {
     if (over || (last !== null && t <= last)) return null; const was = last ?? t; last = t;
     if (t0 !== null && s.deadAt === null && t - was > TIMING.step && t > t0) { finger = null; if (P.free) { again(null); open = t; } else again(t); return null; } // 畫面卡住：看不到怎麼跑的，不能怪玩家
@@ -82,15 +83,14 @@ export function createAct({ lay, start, beat = () => {} }) {
     if (s.deadAt !== null || s.skip) return null;
     if (kind === 'tap') return s.dts.length && u > P.at[s.dts.length] + TIMING.lag + TIMING.good ? end('miss', TIMING.good + 1, t) : null; // 點了一半沒點完
     if (kind === 'hold') return u > P.ms + TIMING.lag + TIMING.good ? end('miss', u - P.ms - TIMING.lag, t) : null; // 一直不放
-    if (kind === 'spin') return u >= P.ms ? spun(t) : null;
+    if (kind === 'spin') { s.turns = turnsAt(u); s.sum = s.turns * TAU; return u >= P.ms ? spun(t) : null; }
     if (finger && s.first === null) s.first = Math.max(0, u - P.head - TIMING.lag); // 先按好等球不算早
     s.on = !!finger && Math.min(dist(finger, ballAt(lay, u)), dist(finger, ballAt(lay, u - FOLLOW.slack))) <= lay.reach;
     const span = Math.max(0, Math.min(u, P.head + P.run) - Math.max(was - t0, P.head)); if (s.on) s.held += span; else s.lost += span; const value = s.held / P.run;
     if (s.first === null) return null; if (s.lost > P.run * (1 - FOLLOW.good)) return end('miss', s.first, t, { value }); // 已經不可能跟到一半
     return u >= P.head + P.run ? end(enough(value, FOLLOW), s.first, t, { value, line: cutOf(lay) }) : null;
   }
-  const move = (x, y) => { if (!finger) return; finger = [x, y]; if (kind !== 'spin') return; const d = [x - lay.c[0], y - lay.c[1]]; if (Math.hypot(...d) < 24) { s.angle = null; return; } // 正中間方向亂跳，不算
-    const a = Math.atan2(d[1], d[0]); if (s.angle !== null) { const q = a - s.angle; s.sum += q - TAU * Math.round(q / TAU); s.turns = Math.max(s.turns, Math.abs(s.sum) / TAU); } s.angle = a; };
+  const move = (x, y) => { if (finger) finger = [x, y]; };
   return {
     lay, tick, move,
     down(x, y, t) {
@@ -105,13 +105,14 @@ export function createAct({ lay, start, beat = () => {} }) {
   };
 }
 
-// 照著做一遍的手指（第一次遇到時的示範；測試也用它）。u：這一輪（轉盤、蓄力＝按下後）第幾毫秒；dt 每一下差幾毫秒、cover 跟到幾成、turns 轉幾圈 → { x, y, down }
-export function bot(lay, u, { dt = 0, cover = 1, turns = 2.6 } = {}) {
+// 轉盤、蓄力建議按哪（畫面上的指印、示範的手指）：按哪裡都算
+export const pressAt = lay => (lay.kind === 'hold' ? [lay.c[0] - lay.goal * 1.15, lay.c[1] + lay.goal * 1.35] : [lay.c[0], lay.c[1] + lay.R]);
+// 照著做一遍的手指（第一次遇到時的示範；測試也用它）。u：這一輪（轉盤、蓄力＝按下後）第幾毫秒；dt 每一下差幾毫秒（轉盤、蓄力＝放手早晚）、cover 跟到幾成 → { x, y, down }
+export function bot(lay, u, { dt = 0, cover = 1 } = {}) {
   const P = PLAN[lay.kind], L = TIMING.lag + dt, away = ([x, y], k) => ({ x: x + 26 * k, y: y + 60 * k }), between = (a, b, k) => ({ x: a.x + (b[0] - a.x) * k, y: a.y + (b[1] - a.y) * k });
   if (lay.spots) { const at = P.at.map(a => a + L), n = at.findIndex(a => u < a + 110), i = n < 0 ? 2 : n, go = i ? at[i - 1] + 110 : at[0] - 410; return { ...between(i ? away(lay.spots[i - 1], 0) : away(lay.spots[0], 1), lay.spots[i], clamp((u - go) / Math.max(1, at[i] - 60 - go))), down: n >= 0 && u >= at[i] }; }
   if (lay.track) return { ...away(ballAt(lay, u), clamp((P.head - 100 - u) / 350)), down: u >= P.head + TIMING.lag && u < P.head + P.run * cover };
-  const over = P.ms + L, down = u >= 0 && u < over, k = clamp(-u / 350); if (lay.kind === 'hold') return { ...away([lay.c[0] - lay.goal * 1.15, lay.c[1] + lay.goal * 1.35], k), down };
-  const a = Math.PI * 0.5 + TAU * turns * clamp(u / over); return { ...away([lay.c[0] + Math.cos(a) * lay.R * 0.86, lay.c[1] + Math.sin(a) * lay.R * 0.86], k), down };
+  const over = P.ms + L, down = u >= 0 && u < over; return { ...away(pressAt(lay), clamp(-u / 350)), down };
 }
 
 // ---- 接到斷界：手指（bindSlash 的 gesture）、每格 tick、示範、休息 ----
@@ -120,9 +121,9 @@ export function createGesture({ env, now = () => performance.now(), rnd = Math.r
   let kind = 'ring', act = null, demo = null, on = false, restUntil = 0, hit = null; // demo { from 開始的時刻, p 手指 }；hit 剛剛那一下（畫面層收尾用）
   const view = tap => { const b = (env.view ?? env.size)(), goal = env.goal(); return goal && { size: { w: b.w, h: b.h }, goal, mobs: tap ? env.mobs?.() ?? [] : [] }; }; // tap：只有連點要知道怪在哪（把每隻怪都投影一遍）
   const spot = (x, y) => { const b = env.size(); return [x - b.left, y - b.top]; };
-  function begin(t, lay = null) { const v = view(!lay && kind === 'tap'); lay ??= v && layout(kind, { ...v, rnd }); if (!lay) { act = null; if (v) env.redraw(); return; } act = createAct({ lay, start: t, beat: env.beat }); restUntil = 0; demo = env.shown.has(lay.kind) ? null : { from: t, p: null }; }
+  function begin(t, lay = null) { const v = view(!lay && kind === 'tap'); lay ??= v && layout(kind, { ...v, rnd }); if (!lay) { act = null; if (v) env.redraw(); return; } act = createAct({ lay, start: t, beat: env.beat }); restUntil = 0; demo = env.shown.has(demoOf(lay.kind)) ? null : { from: t, p: null }; }
   const wake = t => begin(PLAN[act.lay.kind].free ? t : t + 350, act.lay); // 從頭來一輪：轉盤、蓄力這一下就算開始；連點、滑條這一下只是叫醒，不算按太早
-  const told = t => { env.shown.add(act.lay.kind); wake(t); }; // 示範過一次就不再出現
+  const told = t => { env.shown.add(demoOf(act.lay.kind)); wake(t); }; // 示範過一次就不再出現
   function done(r) {
     if (!r) return; const b = env.size(), t = now(); hit = { t, grade: r.grade, value: r.value ?? null, lay: act.lay, line: r.line ?? null };
     env.land({ grade: r.grade, dt: r.dt, cuts: r.line ? [r.line.map(([x, y], i) => ({ x: b.left + x, y: b.top + y, t: i * 12 }))] : null, lay: act.lay });
@@ -140,6 +141,7 @@ export function createGesture({ env, now = () => performance.now(), rnd = Math.r
     },
     can: k => { if (k !== 'tap') return true; const v = view(true); return Boolean(v && layout(k, { ...v, rnd })); }, // 現在排不排得出來：連點要畫面上有三隻怪
     active: () => on, // 這根手指歸手勢管
+    engaged(t = now()) { if (!on || !act || demo) return false; const s = act.state(t); return s.finger !== null || (s.dts.length > 0 && s.deadAt === null); }, // 玩家已經動手了：這時怪變少也不收走
     steady(t = now()) { if (!on || !act || restUntil > t) return false; const s = act.state(t); return s.u !== null && s.deadAt === null && (PLAN[act.lay.kind].free ? 'held' : true); }, // 正在玩：導演先別換鏡；轉盤、蓄力走到這裡手指一定按著（odin-strike-camera.mjs steady）
     down(x, y, t) { if (!on || !act) return; if (demo) told(t); else if (restUntil) wake(t); done(act.down(...spot(x, y), t)); }, // 玩家一碰，示範就讓開
     move(x, y) { if (on && !demo) act?.move(...spot(x, y)); }, up(t) { if (on && !demo && act) done(act.up(t)); }, cancel() { if (!demo) act?.drop(); },
@@ -152,6 +154,7 @@ export function createGesture({ env, now = () => performance.now(), rnd = Math.r
   };
 }
 // 示範過哪幾種：存在這支手機。存不了（無痕模式）＝這次開著的期間記得
+export const demoOf = kind => (kind === 'spin' ? 'spin-hold' : kind); // 轉盤 12/24 改成按住：看過舊示範（畫圈）的手機再示範一次
 export function shownStore(storage = globalThis.localStorage, key = 'roOdinStrikeShown') {
   let seen = []; try { const v = JSON.parse(storage?.getItem(key) ?? '[]'); if (Array.isArray(v)) seen = v; } catch { /* 內容壞了就當沒看過 */ }
   return { has: k => seen.includes(k), add(k) { if (seen.includes(k)) return; seen.push(k); try { storage?.setItem(key, JSON.stringify(seen)); } catch { /* 存不了：這次記得就好 */ } } };

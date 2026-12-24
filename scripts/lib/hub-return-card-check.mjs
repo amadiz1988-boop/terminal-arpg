@@ -89,24 +89,20 @@ export async function runHubReturnCardChecks({transform = (_p, text) => text, sh
         assert.equal(controllerReads.length, 0, label + 'opening the 世界樹 tab does not even start a return');
         assert.equal(await shown('.world-tree-travel-overlay'), false, label + 'no travel overlay after opening the tab');
 
-        // 3. The page lists 回世界樹 as a service of the same kind as 商人 and 倉庫, in the first slot.
+        // 3. 12/24 layout (user approved compare-hub.png): 回世界樹 is the key at the top right, above every service card.
         const cards = await page.evaluate(() => [...document.querySelectorAll('.world-tree-portal > button')].map(b => {
-          const r = b.getBoundingClientRect(), s = getComputedStyle(b);
-          return {name: b.querySelector('b')?.textContent.trim(), left: r.left, top: r.top, width: r.width, look: [s.backgroundColor, s.backgroundImage, s.borderTopWidth, s.borderTopColor, s.padding, s.display, s.color].join('|'), icon: !!b.querySelector('.world-tree-service-icon svg'), height: r.height, radius: s.borderRadius, shown: r.height > 0,
+          const r = b.getBoundingClientRect();
+          return {name: b.querySelector('b')?.textContent.trim(), left: r.left, top: r.top, width: r.width, height: r.height, shown: r.height > 0,
             disabled: b.disabled, tab: b.dataset.tab ?? null};
         }));
         cards.sort((x, y) => Math.round(x.top) - Math.round(y.top) || x.left - y.left); // what the player sees first, not DOM order
         const names = cards.map(c => c.name);
         assert.equal(names[0], '回世界樹', label + '回世界樹 is the first World Tree service');
-        for (const peer of ['商人', '倉庫']) {
-          const a = cards[0], b = cards[names.indexOf(peer)];
-          assert.ok(b, label + `${peer} card exists`);
-          assert.equal(a.radius, b.radius, label + `回世界樹 has the same card shape as ${peer}`);
-          assert.equal(a.look, b.look, label + `回世界樹 is painted like ${peer} (same service card style)`);
-          assert.ok(a.icon, label + '回世界樹 has the service icon like the other cards');
-          assert.ok(Math.abs(a.width - b.width) < 1, label + `回世界樹 is as wide as ${peer} (same grid column width)`);
-          assert.ok(Math.abs(a.height - b.height) < 24, label + `回世界樹 is as tall as ${peer} (a service card, not a toolbar button)`);
-        }
+        const hub = cards[0], right = Math.max(...cards.map(c => c.left + c.width));
+        assert.ok(Math.abs(hub.left + hub.width - right) < 1, label + '回世界樹 sits at the right edge');
+        assert.ok(cards.slice(1).every(c => c.top >= hub.top + hub.height), label + 'every service card is below 回世界樹');
+        assert.ok(cards.every(c => c.height >= 44), label + 'every key is at least 44 px high');
+        for (const service of ['商人', '倉庫', '精煉', '卡片合成', '轉職', '轉蛋', '拍賣場']) assert.ok(names.includes(service), label + `${service} card exists`);
         assert.equal(cards[0].tab, null, label + '回世界樹 opens no service page (not a data-tab service)');
         assert.ok(cards.every(c => c.shown && !c.disabled), label + 'every card is usable at rest');
         if (shotDir) { await page.locator('#hubReturnService').scrollIntoViewIfNeeded(); await page.screenshot({path: path.join(shotDir, `${vp.name}-world-tree.png`)}); }

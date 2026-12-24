@@ -19,6 +19,7 @@ import { WEATHER, gust } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { clientCut, packGround, sharedVertices } from '../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs';
 import { chunkFill } from './gen-odin-rbl-bundle.mjs';
 import { H, W, WAVE, altitude, animated, camera, ground, hill, models, rng, water } from './lib/map-chunks-town.mjs';
+import { GAP, keepOrder, tiesOf } from './odin-map-ties.mjs';
 
 const DASH = join(import.meta.dirname, '..', 'ops/ro-stack/dashboard'), url = f => pathToFileURL(join(DASH, f)).href, read = f => readFileSync(join(DASH, f), 'utf8');
 const ANIM = read('vendor/rbl/Renderer/Map/AnimatedModels.js'), SRC = { chunks: read('odin-map-chunks.mjs'), stacks: read('odin-map-stacks.mjs'), anim: chunkFill('Renderer/Map/AnimatedModels.js', ANIM) }, { mat4 } = glMatrix;
@@ -286,7 +287,19 @@ function clearRules(m) {
   const all = m.createChunks({ ...d.chunks, clear: new Uint8Array(clear.length).fill(1) }); assert.equal(all.pick(gl, CAMS[0].view, CAMS[0].proj).clear, true); assert.equal(m.createChunks({ ...d.chunks, clear: undefined }).pick(gl, CAMS[0].view, CAMS[0].proj).clear, false, '沒有這張表就照原廠');
 }
 
-const RULES = { 俯視也不混色: clearRules, 不會丟點的那一份: plainRules, 夜燈照不照得到: ballRules, 沒洞的排前面: frontRules, 切塊表: cutRules, 樹擺動的餘量: swayRules, 每個鏡頭不漏不亂不多: pickRules, 鏡頭會動: moveRules, 遮擋詢問: nearRules, 會動的模型: animRules, 貼圖疊: stackRules };
+// ---- 12. 沒洞的先畫：同一平面上疊在一起的要照原本的先後（深度一樣時後畫的贏）；離線找的那支腳本找得到、名單裡的真的不提前
+function tieRules(m) {
+  const flat = (x0, z0, x1, z1, y) => [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x1, y, z1], [x0, y, z1], [x0, y, z0]], wall = (x0, x1, turned = false) => { const v = [[x0, 0, 5], [x1, 0, 5], [x1, 4, 5], [x1, 4, 5], [x0, 4, 5], [x0, 0, 5]]; return turned ? v.toReversed() : v; }, lean = (a, z) => [[a, 0, z], [a + 3, 3, z], [a + 3, 3, z + 4], [a + 3, 3, z + 4], [a, 0, z + 4], [a, 0, z]];
+  const parts = [flat(0, 0, 8, 8, -1.004), flat(-1, -1, 9, 9, -1), wall(0, 4), wall(2, 10, true), wall(10, 14), wall(9, 12), lean(20, 0), lean(20, 1), wall(30, 40).map(([x, y, z]) => [x, y, z + 0.0005]), wall(33, 35)], solid = [0, 1, 0, 1, 1, 1, 0, 1, 1, 1].map(Boolean); // 花（有洞）、草地（低 0.004 格）、海報（有洞）、牆（反面朝前）、只靠著邊的磚、壓在牆和磚上的漆、斜面一對、只有沒洞的一對
+  const infos = []; let at = 0; const buffer = Float32Array.from(parts.flatMap(p => { infos.push({ vertOffset: at, vertCount: p.length }); at += p.length; return p.flatMap(v => [...v, 0, 0, 0, 0, 0, 1]); })), ties = tiesOf(buffer, infos);
+  assert.deepEqual(ties.map(String).sort(), ['2,3', '3,5', '4,5', '6,7', '8,9'], `同一平面真的疊到的才算（差 ${GAP} 格內）；差 0.004 格的花圃、只靠著邊的都不算`);
+  assert.deepEqual([...keepOrder(ties, solid)].sort(), [3, 5, 7], '牆前面有海報；壓在牆上的漆連帶；只有沒洞的疊在一起時先後本來就不變'); assert.deepEqual([...keepOrder(ties, solid.map(() => true))], []);
+  // 名單裡的：背景執行緒標成不提前（大小寫、資料夾不影響），別的不動
+  const [name] = m.TIED, M = models(); assert.ok(m.TIED.size >= 4 && m.TIED.has('glst-cstle7_1.bmp') && [...m.TIED].every(n => n === n.toLowerCase() && !n.includes('\\'))); Object.assign(M, sharedVertices(M)); M.infos[0].filename = 'data\\texture\\' + name.toUpperCase(); M.infos[4].filename = `data\\texture\\\xc7\xc1\\${name}`; M.infos[5].filename = undefined; m.cutPosted({ type: 'MAP_MODELS', data: M });
+  assert.deepEqual(M.infos.map(i => i.thin === true), [true, false, false, false, true, false, false, true, true], '名單裡的兩張、本來就半透明的兩張');
+}
+
+const RULES = { 同平面照原本先後: tieRules, 俯視也不混色: clearRules, 不會丟點的那一份: plainRules, 夜燈照不照得到: ballRules, 沒洞的排前面: frontRules, 切塊表: cutRules, 樹擺動的餘量: swayRules, 每個鏡頭不漏不亂不多: pickRules, 鏡頭會動: moveRules, 遮擋詢問: nearRules, 會動的模型: animRules, 貼圖疊: stackRules };
 for (const [name, rule] of Object.entries(RULES)) test(`FPS-8 ${name}`, { timeout: 60_000 }, async () => { await rule(await load()); });
 
 // 每個判斷改壞一次：[說明, 哪個檔, 原文, 換成, 該由哪條抓到]
@@ -307,7 +320,7 @@ const MUTANTS = [
   ['浪只往上留', 'chunks', 'box[o + 4] += wave;', '', '切塊表'],
   ['浪只往下留', 'chunks', 'box[o + 1] -= wave;', '', '切塊表'],
   ['浪高是負的沒管', 'chunks', 'wave = Math.abs(d.water?.waveHeight || 0);', 'wave = d.water?.waveHeight || 0;', '切塊表'],
-  ['整份編號也照送', 'chunks', 'codeTexture(d.vertices, d.infos); d.index = null;', 'codeTexture(d.vertices, d.infos);', '切塊表'],
+  ['整份編號也照送', 'chunks', 'i.thin = true; d.index = null;', 'i.thin = true;', '切塊表'],
   ['沒有切塊資料也硬挑', 'chunks', 'if (!cut?.box?.length) return null;', 'if (!cut) return null;', '切塊表'],
   ['擺動不留餘量', 'chunks', 'swayBoxes(d.chunks.box, low); ', '', '樹擺動的餘量'],
   ['擺動只留一邊', 'chunks', 'box[o + 3] += m; box[o + 5] += m;', 'box[o + 3] += m;', '樹擺動的餘量'],
@@ -393,6 +406,7 @@ const MUTANTS = [
   ['格色只看自己那格', 'chunks', 'k < 16; k++) if (!solid(x - 1 + k % 4, y - 1 + (k >> 2)))', 'k < 1; k++) if (!solid(x, y))', '俯視也不混色'], ['格色少看右下', 'chunks', 'solid(x - 1 + k % 4, y - 1 + (k >> 2))', 'solid(x - 3 + k % 4, y - 3 + (k >> 2))', '俯視也不混色'], ['差一階也當不透明', 'chunks', '* width) * 4 + 3] === 255;', '* width) * 4 + 3] > 200;', '俯視也不混色'], ['有一段不透明就算', 'chunks', 's.ids.every(r => clear[r] === 1)', 's.ids.some(r => clear[r] === 1)', '俯視也不混色'], ['一段只看第一片', 'chunks', 'v < runs[r * 2 + 2]; v += 6) {\n      let u', 'v < runs[r * 2] + 6; v += 6) {\n      let u', '俯視也不混色'], ['牆也看格色', 'chunks', 'if (u + w > 0) for (let x', 'for (let x', '俯視也不混色'],
   ['丟點的沒拿乾淨也用', 'chunks', 'return /\\bdiscard\\s*;/.test(out) ? null : out;', 'return out;', '不會丟點的那一份'], ['只認得一種寫法', 'chunks', '\\s*(?:\\{\\s*discard;\\s*\\}|discard;)/g', '\\s*discard;/g', '不會丟點的那一份'], ['連後面那句一起拿掉', 'chunks', '|discard;)/g', '|discard;[^;]*;)/g', '不會丟點的那一份'],
   ['屬性位置不一樣也用', 'chunks', 'if (Object.entries(main.attribute).every(([name, at]) => p.attribute[name] === at)) {', 'if (p) {', '不會丟點的那一份'], ['不用的沒刪', 'chunks', ' else gl.deleteProgram(p); } catch', ' } catch', '不會丟點的那一份'], ['關著也編', 'chunks', 'if (!MAP.plain || !main?.g8lMake) return null;', 'if (!main?.g8lMake) return null;', '不會丟點的那一份'], ['每次都重編', 'chunks', 'if (main.g8lPlain !== undefined) return main.g8lPlain;', '', '不會丟點的那一份'], ['另一份沒說貼圖疊在哪', 'chunks', 'main.g8lTell?.(p); ', '', '不會丟點的那一份'], ['說給原本那支聽', 'stacks', 'const tell = p => { gl.useProgram(p);', 'const tell = p => { gl.useProgram(program);', '貼圖疊'], ['沒留下說的方法', 'stacks', ' program.g8lTell = tell;', '', '貼圖疊'],
+  ['名單沒用到', 'chunks', 'if (TIED.has(', 'if (!TIED.size && TIED.has(', '同平面照原本先後'], ['大寫的檔名漏掉', 'chunks', ".split('\\\\').pop().toLowerCase())) i.thin", ".split('\\\\').pop())) i.thin", '同平面照原本先後'],
   ['沒換過的著色器也疊', 'stacks', "if (!at.uG8lTable || !at['uG8lStack[0]'] || !(count > 0)) return null;", '', '貼圖疊'],
   ['疊好的不併', 'chunks', 'if (!more) first = from; more += n; continue; }', 'gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, from * 4); continue; }', '貼圖疊'],
   ['併過頭', 'chunks', 'if (more) { gl.drawElements(gl.TRIANGLES, more, gl.UNSIGNED_INT, first * 4); more = 0; }', '', '貼圖疊'],

@@ -160,7 +160,7 @@ const PAGE_MUTANTS = {
   chatCounts: ['lobby-stage.mjs', "name !== '#chatChannelSettings' && ", ''],
   eyeCounts: ['lobby-stage.mjs', " && name !== '.odin-eye-open'", ''],
   neverRefreshed: ['lobby-stage.mjs', '    covered = isSceneryCovered(document);\n', ''],
-  notWired: ['app.js', ' glassCovered: lobby.sceneryCovered,', ''],
+  notWired: ['app.js', ' glassCovered: hallSeen = lobby.sceneryCovered,', ''],
 };
 const picked = name => !process.env.GLASS_AWAY_MUTANTS || process.env.GLASS_AWAY_MUTANTS.split(',').includes(name); // 分段跑；沒設＝全部
 void test('讓開：每個變異都讓某一條變紅', { timeout: 900000 }, async t => {

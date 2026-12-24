@@ -294,7 +294,7 @@ function presentCombatEvent(row, line) {
   if (damage) spawnDamageFloats(row, damage, `hit-${Date.now()}-${damageFloatSequence}`);
 }
 function renderEventDelta(lines, reset = false) {
-  const log = $('#log');
+  const log = typeof logRows === 'function' ? logRows() : $('#log'); // tests lift this function alone
   if (reset) {
     eventLines = [];
     log.replaceChildren();

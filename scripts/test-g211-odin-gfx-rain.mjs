@@ -446,7 +446,7 @@ void test('odin-rain-audio 雷聲: 照原廠 :641-689——延遲 距離×35 ms�
   const made0 = ctx.createBuffer; let buffers = 0; ctx.createBuffer = (...x) => { buffers++; return made0.call(ctx, ...x); };
   assert.ok(a.thunder(50) && a.thunder(10)); assert.equal(buffers, 0, 'rumble noise made once per AudioContext, reused (Legacy remade it each strike)');
   a.update(0, 0.016); a.update(1, 0.016); const ctx2 = made.at(-1); let b2 = 0; const m2 = ctx2.createBuffer; ctx2.createBuffer = (...x) => { b2++; return m2.call(ctx2, ...x); };
-  assert.ok(a.thunder(30)); assert.equal(b2, 1, 'new AudioContext after the rain stopped: made again for it');
+  assert.ok(a.thunder(30)); assert.equal(b2, 0, 'new AudioContext after the rain stopped: the same noise again (g211-fps-covered; samples: test-g211-rain-noise)');
   sound.play = false; assert.equal(a.thunder(30), false, 'sound off');
 });
 

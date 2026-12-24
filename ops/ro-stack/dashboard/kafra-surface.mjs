@@ -3,6 +3,7 @@ import {KafraController,kafraReasonMessage,itemLabel} from './kafra-ui.mjs';
 import {create,openSurface,closeSurface,roWindow,itemIcon,displayItem,quantityDialog,forgeSoundToggle} from './krm-frozen-shared.mjs';
 import {KAFRA_ROTATION_STORAGE_KEY,resolveKafraTheme,takeKafraImage,takeKafraFilm,isKafraFilmTheme} from './kafra-themes.mjs';
 import {kafraFilm} from './kafra-film.mjs';
+import {readCell,saveCell} from './service-rotation.mjs';
 
 const categories=[['item','消耗'],['cash','商城'],['armor','防具'],['weapon','武器'],['costume','服飾'],['throwable','投擲'],['card','卡片'],['etc','其他']];
 function category(row){
@@ -10,8 +11,10 @@ function category(row){
   if(item?.category==='costume')return 'costume';
   return ({Healing:'item',Usable:'item',DelayConsume:'item',Cash:'cash',Weapon:'weapon',Armor:'armor',Ammo:'throwable',Card:'card'})[item?.type]||'etc';
 }
-const readPreference=key=>{try{return localStorage.getItem(key);}catch{return null;}};
-const savePreference=(key,value)=>{try{localStorage.setItem(key,value);}catch{/* Art preferences never block storage. */}};
+const readPreference=readCell,savePreference=saveCell; // the same cell the World Tree home reads (kafra-themes.mjs peekKafra)
+// The presentation manifest, loaded once by mountKafra; the World Tree home reads the next costume from it.
+let manifestLoad=null;
+export const kafraManifest=()=>manifestLoad??Promise.reject(Error('卡普拉素材清單尚未讀取'));
 export function resizeKafraBag(scene, frame) {
   const grip=create('div','kafra-bag-resize');
   grip.tabIndex=0;grip.setAttribute('role','separator');grip.setAttribute('aria-orientation','horizontal');
@@ -171,7 +174,7 @@ export function mountKafra(){
   const tab=document.querySelector('[data-tab="kafra"]');if(!tab)return;let scene;
   const controller=new KafraController({update:(state,snapshot,detail)=>{if(scene?.isConnected)scene.render(state,snapshot,detail);}});
   // Fetch only presentation metadata; all transactional data comes from /api/kafra.
-  const manifest=globalThis.CommandTracking.boundedAsset(async signal=>{
+  const manifest=manifestLoad=globalThis.CommandTracking.boundedAsset(async signal=>{
     const response=await fetch('/kafra-themes-manifest.json',{signal});signal.throwIfAborted();
     if(!response.ok)throw Error('卡普拉素材清單讀取失敗');
     const data=await response.json();signal.throwIfAborted();return data;

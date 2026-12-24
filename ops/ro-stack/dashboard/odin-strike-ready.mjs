@@ -158,6 +158,16 @@ export function createPop({ doc, box, mount, art }) {
     } };
 }
 
+// 轉盤、蓄力的「按住」：貼在指印底下，告訴玩家按著不放（使用者 12/24：沒有字會以為要畫圈）。at 指印的中心，null＝收掉；沒變就不碰畫面
+export function createPress({ doc, box, mount }) {
+  let root = null, was = ''; const hide = () => { root?.remove(); root = null; was = ''; };
+  return { hide, at(p) {
+    if (!p) { if (root) hide(); return; } const b = box(), k = Math.min(b.w, b.h) / 430, x = Math.round(b.left + p[0]), y = Math.round(b.top + Math.min(p[1] + 60 * k, b.h - 34)), key = `${x},${y}`; if (key === was) return; was = key;
+    if (!root) { root = doc.createElement('div'); root.className = 'odin-strike-press'; root.textContent = '按住'; root.style.cssText = `position:fixed;left:0;top:0;pointer-events:none;z-index:${READY.z};font:900 20px/1.3 "PingFang TC","Microsoft JhengHei",sans-serif;letter-spacing:.12em;color:#fff;text-shadow:0 0 6px #000,0 1px 3px #000,0 0 14px rgb(170 150 255 / 80%);white-space:nowrap`; (mount?.() ?? doc.body).append(root); }
+    root.style.transform = `translate(${x}px,${y}px) translateX(-50%)`;
+  } };
+}
+
 // 示範的一刀：每次換位置、換方向，不出畫面 → { x, y, angle, length }
 export function hintStroke(rnd, W, H) { const m = Math.min(W, H), length = m * (0.52 + 0.2 * rnd()), angle = rnd() * Math.PI * 2, hx = Math.abs(Math.cos(angle)) * length / 2 + 40, hy = Math.abs(Math.sin(angle)) * length / 2 + 60; return { x: mix(Math.min(hx, W / 2), Math.max(W - hx, W / 2), rnd()), y: mix(Math.min(hy, H / 2), Math.max(H - hy, H / 2), rnd()), angle, length }; }
 // 一道光示範劃法：尖尾、頭亮，從一頭滑到另一頭；疊在最上面、不擋點擊（pointer-events: none），滑完就拿掉
