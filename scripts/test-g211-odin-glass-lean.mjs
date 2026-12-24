@@ -48,6 +48,8 @@ void test('省力玻璃（原文）：小圖和舊合成同一份算式、不讀
   { const dust = COMP_FS.slice(COMP_FS.indexOf('col += (1.0 - exp(-air'), COMP_FS.indexOf(';', COMP_FS.indexOf('col += (1.0 - exp(-air')) + 1); assert.ok(dust.length > 100 && MOTE_FS.includes(dust), '浮塵加亮的那一句就是舊合成的原文'); assert.ok(MOTE_FS.includes(LITE_FS.all.slice(LITE_FS.all.indexOf('vec3 c; if (L.a > 0.0)'), LITE_FS.all.indexOf('c = sqrt('))), '浮塵的底色和精簡合成讀同一個場景'); }
   for (const part of ['if (vDust > 0.0) air = vec3(3.0, 2.2, 1.3) * texture(uHaze, vUv).a * (1.0 - t1);', 'if (vDust > 0.0) air += 0.5 * sqrt(min(texture(uGlow, vUv).rgb * uGlowOn * m, 1.0));', 'air += (add - bare) * mix(0.3, 1.0, edge) * uK;']) assert.ok(COMP_FS.includes(part) && LAYER_FS.includes(part), `浮塵要的光暈強度：${part}`);
   assert.match(COMP_FS, /if \(uWipeOn > 0\.5\)/); assert.match(COMP_FS, /if \(uSand > 0\.001\)/); // 手擦、沙還在舊的那支
+  { const o = GLSL.OVER_FS, lines = o.split(String.fromCharCode(10)); assert.ok(o.includes('if (uWipeOn > 0.5) {') && !o.includes('clamp(0.0, 0.0, 0.92)') && !o.includes('slope * c1 + 0.0;') && !lines.some(l => l.trim() === ''), 'OVER_FS: every piece it takes from COMP_FS was found (a missing one would silently become 0 or an empty line)'); }
+  // ↑ 疊合圖（疊上去版，規則 7）的著色器是從 COMP_FS 原文取段落拼的：COMP_FS 之後被改到、取不到時要在這裡紅
 });
 
 // ---- 假 GL：這一格畫了哪幾筆 ----
