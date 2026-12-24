@@ -284,7 +284,35 @@ const SPRITE_ACTOR = [
   '  o.z = n.z / n.w * o.w; return o;',
   '}',
 ].join(NL);
-export function injectSpriteBatch(vs, fs) {
+// 角色受光（使用者 12/25）：光從哪一側來，那一側亮、背光那一側暗。方向圖與貼圖怎麼來在 odin-actor-relief.mjs；開關關著就不注入，著色器文字和以前一樣。
+//   頂點：這個角色的光從哪來、多強、什麼顏色，算一次。亮度平方當權重：最強的那盞說了算，走近走遠都連續；兩邊各一盞就互相抵掉，不會亂（和 g211Rim 同一個規矩）。沒有側光＝0，片段照走原本那條路。
+//   片段：每點多讀一次方向圖；原本由輪廓推受光面要讀的兩次省掉。
+// uG211Sun＝太陽月亮在鏡頭座標的方向 × 強度；uG211Lit＝(主角, 其他玩家, 怪與 NPC 各開幾成, 前面幾盞是技能的光)。aSource.y 的小數＝這張圖備好幾成（0～0.4），玩家的整數＝是不是主角
+const RELIEF_VS = [
+  'flat out vec4 vG211Lit; flat out vec3 vG211LitColor; uniform vec4 uG211Sun; uniform vec4 uG211Lit;',
+  'void g211Lit(vec3 at, float turn) {',
+  '  vG211Lit = vec4(0.0); vG211LitColor = vec3(1.0);',
+  '  float w = fract(aSource.y) * 2.5 * (aSource.x > 0.5 ? uG211Lit.z : aSource.y >= 1.0 ? uG211Lit.x : uG211Lit.y); if (w < 0.004) return;',
+  '  float k = uG211Sun.w * uG211Sun.w, sum = k, flash = 0.0; vec3 v = uG211Sun.xyz * k, c = uG211RimColor * k;',
+  `  for (int i = 0; i < ${MAX_LIGHTS}; i++) { if (i >= uG211Ln) break; vec3 r = uG211Lp[i].xyz - at; float a = clamp(1.0 - dot(r, r) / (uG211Lp[i].w * uG211Lp[i].w), 0.0, 1.0); a *= a; bool own = float(i) < uG211Lit.w; float q = dot(uG211Lc[i].rgb, vec3(0.2126, 0.7152, 0.0722)) * a * (own ? 4.0 : 1.0); if (own) flash += q * q; v += normalize(mat3(uModelViewMat) * r) * q * q; c += uG211Lc[i].rgb * a * q; sum += q * q; }`,
+  '  float n = length(v); if (n < 1e-5) return; flash /= sum; v *= (1.0 + 0.5 * flash) / n; n /= sqrt(sum); // 技能是一瞬間的光，比手上的火把亮：受光面再亮一點',
+  '  float s = sin(turn), o = cos(turn); v.xy = vec2(o * v.x + s * v.y, o * v.y - s * v.x) * sign(aOffsetSize.zw); // 轉回這張圖自己的方向（左右翻、旋轉的圖也對）',
+  '  vG211Lit = vec4(v, w * n / (n + 0.28) * mix(0.7, 1.0, flash)); // 路燈、火把、太陽七成，技能全開',
+  '  vG211LitColor = mix(vec3(1.0), c / max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-4), 0.3);',
+  '}',
+].join(NL);
+const RELIEF_FS = [
+  'flat in vec4 vG211Lit; flat in vec3 vG211LitColor; uniform highp sampler2DArray uG211Relief; uniform highp sampler2DArray uG211Relief4; // 索引圖集、彩色圖集（少數怪，像波利）各一張',
+  'vec3 g211Relief(vec3 c, vec2 uv) {',
+  '  vec2 e; float soft; // soft：背光時少暗幾成',
+  '  if (vSource.x > 0.5) { bool four = vSource.x > 1.5; vec2 one = 1.0 / (four ? vec2(textureSize(uRGBAAtlas, 0).xy) : uIndexAtlasSize); vec3 p = vec3(clamp(toTexture(uv), vUV.xy + one, max(vUV.xy + one, vUV.zw - one)), floor(vSource.y + 0.5)); e = four ? textureLod(uG211Relief4, p, 0.0).rg : textureLod(uG211Relief, p, 0.0).rg; soft = 0.3 * (1.0 - smoothstep(0.25, 0.55, uv.y)); } // 怪不知道頭在哪：上半截少暗一點',
+  '  else { vec2 all = vec2(textureSize(uDiffuse, 0)), own = vec2(all.x, floor(vUV.w * all.y + 0.5)); vec3 r = textureLod(uDiffuse, (clamp(uv * own * 0.5, vec2(0.5), ceil(own * 0.5) - 0.5) + vec2(0.0, own.y + 1.0)) / all, 0.0).rgb; e = r.rg; soft = r.b; } // 玩家：方向圖接在合成圖下面',
+  '  e = e * 2.0 - 1.004; float d = max(0.0, dot(vec3(e, sqrt(max(0.0, 1.0 - dot(e, e)))), vG211Lit.xyz) * 0.5 + 0.5); // 柔和過渡：直接切在 0 會在圓身體中間留一條硬線',
+  '  vec3 g = vG211Lit.w * (1.2 * d * d * vG211LitColor - RELIEF_DARK);',
+  '  return c * (1.0 + min(g, 0.0) * (1.0 - soft) + max(g, 0.0) * min(1.0, 4.0 - 4.0 * soft) * (1.0 - 0.75 * max(c.r, max(c.g, c.b)))); // 越白加得越少：臉、白甲、劍不過曝',
+  '}',
+].join(NL).replace('RELIEF_DARK', '0.36');
+export function injectSpriteBatch(vs, fs, relief = false) {
   const v = chain(vs, [
     ['flat out float vShadow;', ''],
     ['void main(void) {', `${SPRITE_ACTOR}${NL}void main(void) {`],
@@ -296,7 +324,14 @@ export function injectSpriteBatch(vs, fs) {
     ['textureSample.rgb   *= vShadow;', `textureSample = g211Sprite(textureSample, vTextureCoord, g211Duv);${NL}    textureSample.rgb   *= vShadow;`],
     ['fragColor   = textureSample * vColor;', `fragColor   = textureSample * vColor;${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
   ]);
-  return v && f ? { vs: v, fs: f } : null;
+  return !v || !f ? null : !relief ? { vs: v, fs: f } : { vs: chain(v, [
+    ['void main(void) {', `${RELIEF_VS}${NL}void main(void) {`],
+    ['if (aPositionZIndex.w == -1.0) { vG211Rim', `g211Lit(vec3(aPositionZIndex.x + 0.5, -aPositionZIndex.z - 1.0, aPositionZIndex.y + 0.5), angle); if (aPositionZIndex.w == -1.0) { vG211Lit = vec4(0.0); vG211Rim`],
+  ]), fs: chain(f, [
+    ['vec4 g211Sprite(vec4 s', `${RELIEF_FS}${NL}vec4 g211Sprite(vec4 s`],
+    ['if (vG211Rim.z + vG211Rim.w <= 0.0) {', 'if (vG211Lit.w > 0.0) s.rgb = g211Relief(s.rgb, uv);' + NL + '  if (vG211Rim.z + vG211Rim.w <= 0.0) {'],
+    ['float side = g211Alpha(uv - t * 6.0, size) - g211Alpha(uv + t * 6.0, size);', 'float side = 0.0, part = 1.0 - vG211Lit.w / 0.15; if (part > 0.0) side = min(1.0, part) * (g211Alpha(uv - t * 6.0, size) - g211Alpha(uv + t * 6.0, size)); // 有方向圖就不用推；側光很弱時兩種接著淡'],
+  ]) };
 }
 
 // 新影子（取代原廠腳下圓影，Entity.hideShadow）：每個角色／怪物一片貼地的四邊形，沿太陽的反方向拉長；

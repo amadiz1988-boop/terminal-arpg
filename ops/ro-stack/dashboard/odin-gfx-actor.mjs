@@ -32,6 +32,9 @@ export const packTone = (f, r, b) => (Math.min(511, Math.max(0, Math.round(f * 2
 const FLARES = [[/fire|flame|meteor|magma|explo|bomb|burn/, [1.5, 0.75, 0.25]], [/thunder|lightn|jupitel|^lord/, [0.95, 1, 1.45]], [/(^|_)ice|frost|freez|stormgust|cold/, [0.55, 1, 1.6]],
   [/holy|cross|magnus|sanct|gloria|angel/, [1.4, 1.2, 0.7]], [/poison|venom/, [0.7, 1.2, 0.5]]];
 export const flareColor = name => FLARES.find(([re]) => re.test(String(name ?? '').toLowerCase().split('/').pop()))?.[1] ?? null;
+// 這些特效的檔案比 holdMs 長（從開始到畫面暗下來幾毫秒）：光亮到特效自己暗為止。原廠特效表沒寫 .str 的長度，以前一律 0.8 秒就熄，流星還沒炸完人已經暗了。由 scripts/gen-odin-flare-times.mjs 從原廠檔案算出來，不要手改
+export const FLARE_MS = { abyss_flame_cast_bottom: 850, acidified_zone_fire_cast_bottom: 967, activity_burn: 983, activity_burn_cast_bottom: 967, angel: 1633, angelus: 3883, ardor_flamearmor: 1883, blazing_flame_blast_cast: 1417, blazing_flame_blast_cast_bottom: 1400, colors_of_hyun_rok_fire: 833, cross: 1033, cross_slash: 1033, deadlypoison: 850, enc_ice: 817, 'fire dragon': 817, fire_rain: 900, firedance: 1067, firepillar: 1800, firepillarbomb: 950, 'firewall%d': 900, flametrap_bottom: 983, flametrap_cast: 1950, four_charm_ice: 1717, four_charm_ice_bottom: 1550, freeze: 983, freezed: 983, freezing: 817, gloria: 2083, grenade_fragment_fire: 967, help_angel: 1433, help_angel_bottom: 1300, holy_cross: 983, hunter_poison: 1400, icecrash: 917, imperial_cross: 833, lightning: 2083, lightning_land: 933, lightning_land_bottom: 967, lightning_land_cast_bottom: 967, lord: 3650, magnus: 2867, 'meteor%d': 1467, meteor_storm_buster: 2183, meteor_storm_buster_bottom: 2650, nc_magma_eruption: 1817, new_cross_rain_cast: 983, new_cross_rain_cast_bottom: 983, new_holy_shield_bottom: 933, new_holy_shield_cast: 1150, new_jackfrost_cast: 950, 'new_poisonsmoke_%d': 933, new_potent_venom: 1067, oleumsanctum: 1150, oleumsanctum_bottom: 1283, poison_mist: 1033, sanctuary: 1717, secondflame_bottom: 1017, stormgust: 3833, thirdexorflame: 1983, thirdexorflame_cast: 1617, thirdflamebomb: 1900, thirdflamebomb_bottom: 2217, thunderstorm: 950, venom_swamp_bottom: 967, venom_swamp_cast: 967, venom_swamp_cast_bottom: 967, venomdust: 983, venomsplasher: 1367 };
+const flareName = name => String(name ?? '').toLowerCase().replaceAll('\\', '/').split('/').pop();
 
 export function createActorLook({ Damage = null, now }) {
   const A = ACTOR, on = { ...A.on }, lit = [0, 0, 0], hue = [0, 0], air = { sunW: 0, skyW: 1, shade: 0, leafy: 0.7, tod: null, lamp: lit, base: 1 };
@@ -45,7 +48,7 @@ export function createActorLook({ Damage = null, now }) {
     if (!hits.length) burst = t; hits.push({ e: entity, t });
   }
   return {
-    on, air, get quiet() { return quiet; },
+    on, air, get quiet() { return quiet; }, get flares() { return on.rim ? flares.length : 0; }, // flares：lights() 排在最前面的幾盞是技能的光
     step(dt, asIs, plain) { // plain：平常打怪（不是怪群、不在斷界、平衡器沒在收）才亮受擊
       calm = plain; if (!calm && hits.length) hits = [];
       quiet = Math.min(1, Math.max(0, quiet + (asIs ? -dt : dt) * 1000 / A.quietMs));
@@ -62,8 +65,8 @@ export function createActorLook({ Damage = null, now }) {
     },
     // 特效加進來（EffectManager.add）：會發光的技能記一盞
     effect(P) {
-      const F = A.flare, I = P?.Inst, c = on.rim && I?.position && !I.persistent ? flareColor(P.effect?.file ?? P.effect?.textureName) : null; if (!c) return;
-      const from = when(I.startTick), until = from + Math.min(F.mostMs, Math.max(F.holdMs, I.endTick - I.startTick || 0)), [x, z, h] = I.position;
+      const F = A.flare, I = P?.Inst, c = on.rim && I?.position && !I.persistent ? flareColor(P.effect?.file ?? P.effect?.textureName) : null; if (!c) return; const lasts = (FLARE_MS[flareName(P.effect.file)] ?? 0) - F.fallMs; // 特效暗的同時光也剛好熄
+      const from = when(I.startTick), until = from + Math.min(F.mostMs, Math.max(F.holdMs, lasts, I.endTick - I.startTick || 0)), [x, z, h] = I.position;
       const old = flares.find(l => l.c === c && Math.hypot(l.x - x, l.z - z) < F.same); if (old) { old.until = Math.max(old.until, until); return; }
       if (flares.length < F.most) flares.push({ c, x, z, y: -h - F.height, from, until });
     },
