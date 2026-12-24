@@ -34,7 +34,7 @@ export const VIEWPORTS = [
 const HUB_REFINE = {npcName: 'G8L_HubRefine', targetMap: 'g8l_hub'}; // the fixture's service_enter receipt (LEGACY_NPCS.REFINE)
 const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
 
-function refineBody(state, count) {
+export function refineBody(state, count) {
   // Many items = the rules of 12/24 (Zeny only from +10 up, 全身 +10 below); two items = a server that still asks for materials.
   const old = count < ITEM_COUNT;
   const option = {costType: 0, materialItemId: old ? 1010 : 0, materialAmount: old ? 1 : 0, zeny: 50, eligible: true, reason: '',
