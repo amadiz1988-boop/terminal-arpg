@@ -39,7 +39,7 @@ const rgba = css => css.match(/[\d.]+/g).map(Number); // 'rgb(1, 2, 3)' / 'rgba(
 
 // The user's NIKKE reference, measured on 393x852 with safe-area top 59 (user 10/29 20:3x). The top bar must land within TOL of it.
 export const NIKKE = {avatarLeft: 11, avatarTop: 60, avatarSize: 40, groupBottom: 117, zenyTop: 66, zenyBottom: 90, rightEdgeGap: 0, tol: 4};
-const PIECES = ['topBarAvatar', 'topBarName', 'topBarStatus', 'topBarVitals', 'topBarExp', 'topBarTokens', 'topBarZeny', 'quickAudio', 'topBarMail', 'topBarMore'];
+const PIECES = ['topBarAvatar', 'topBarName', 'topBarStatus', 'topBarVitals', 'topBarExp', 'topBarTokens', 'topBarTw', 'topBarZeny', 'quickAudio', 'topBarMail', 'topBarMore'];
 
 // Rects of every visible piece of the bar.
 export const measure = page => page.evaluate(pieces => {
@@ -91,17 +91,26 @@ export async function topBarChecks({transform} = {}) {
     await phone.click('#topBarZeny');
     assert.equal(await text(phone, '#topBarZeny'), '2.3M', 'tap again shortens');
 
-    // 2b. Gacha tokens (reserved chip): hidden while the push has no number, shown with the number once it has one (a real 0 is a number).
-    const tokens = () => phone.evaluate(() => { const el = document.getElementById('topBarTokens'); return {shown: el.getClientRects().length > 0, text: el.innerText.replace(/\s+/g, ' ').trim()}; });
-    assert.equal((await tokens()).shown, false, 'no wallet in the push: no chip');
-    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, wallet: 0}});
-    assert.deepEqual(await tokens(), {shown: true, text: '0'}, 'a real 0 from the push is shown (only a missing value hides the chip)');
-    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, wallet: 12}});
-    assert.deepEqual(await tokens(), {shown: true, text: '12'}, 'wallet 12 shows the chip');
-    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, wallet: '12'}});
-    assert.equal((await tokens()).shown, false, 'a non-number is not shown');
+    // 2b. (user 12/25) 轉蛋代幣 and TW代幣 stay on screen: a dash until the push has said a number, a real 0 is "0", and a read that carries no number never takes one away.
+    const tokens = () => phone.evaluate(() => ['topBarTokens', 'topBarTw'].map(id => { const el = document.getElementById(id); return el.getClientRects().length ? el.innerText.replace(/\s+/g, ' ').trim() : null; }));
+    const purse = (more, name = PUSH_A.c.name) => push(phone, {c: {...PUSH_A.c, name}, derived: {...PUSH_A.derived, ...more}});
+    await purse({}, '別的角色');
+    assert.deepEqual(await tokens(), ['—', '—'], 'nothing pushed yet: both capsules hold their place, no made-up number');
+    await purse({wallet: 0}, '別的角色');
+    assert.deepEqual(await tokens(), ['0', '0'], 'a real 0 is shown; a push without TW代幣 means 0');
+    await purse({wallet: 12, walletTw: 3}, '別的角色');
+    assert.deepEqual(await tokens(), ['12', '3'], 'each capsule shows its own number');
+    await purse({}, '別的角色');
+    assert.deepEqual(await tokens(), ['12', '3'], 'a read without the numbers (entering again) does not blank them');
+    await purse({wallet: '12'}, '別的角色');
+    assert.deepEqual(await tokens(), ['12', '3'], 'a non-number changes nothing');
     await push(phone, PUSH_A);
-    assert.equal((await tokens()).shown, false, 'the next push without a number hides it again');
+    assert.deepEqual(await tokens(), ['—', '—'], 'another character never shows the last one\'s tokens');
+    await purse({wallet: 12345, walletTw: 67890});
+    const open = async id => { await phone.click('#' + id); return phone.evaluate(() => ['topBarTokens', 'topBarTw'].map(id => { const el = document.getElementById(id); return [el.getAttribute('aria-expanded'), el.getAttribute('aria-label'), el.innerText.replace(/\s+/g, ' ').trim()]; })); };
+    assert.deepEqual(await open('topBarTokens'), [['true', '轉蛋代幣 12,345', '轉蛋代幣 12,345'], ['false', 'TW代幣 67,890', '']], 'a tap shows the name and the full number; the other one folds to its picture');
+    assert.deepEqual(await open('topBarTw'), [['false', '轉蛋代幣 12,345', ''], ['true', 'TW代幣 67,890', 'TW代幣 67,890']], 'one open at a time');
+    assert.deepEqual((await open('topBarTw')).map(row => row[2]), ['12.3K', '67.8K'], 'tap again shortens');
 
     // 3. Status: only the three player labels ever appear; internal strings never reach the bar.
     const status = () => phone.evaluate(() => { const el = document.getElementById('topBarStatus'); return {text: el.textContent.trim(), hidden: el.hidden || getComputedStyle(el).display === 'none'}; });
@@ -146,7 +155,7 @@ export async function topBarChecks({transform} = {}) {
         scrollTo(0, 0);
         const bar = document.getElementById('topBar'), cs = getComputedStyle(bar), r = bar.getBoundingClientRect();
         const onTop = ['topBarAvatar', 'topBarName', 'topBarZeny', 'quickAudio', 'topBarMore'].every(id => { const b = document.getElementById(id).getBoundingClientRect(); return document.getElementById(id).contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); });
-        const first = [...document.getElementById('game').children].filter(e => e !== bar && getComputedStyle(e).position !== 'fixed' && e.getClientRects().length).map(e => e.getBoundingClientRect().top).sort((a, b) => a - b)[0];
+        const first = [...document.getElementById('game').children].filter(e => e !== bar && (getComputedStyle(e).position !== 'fixed' || e.matches('.panel.active')) && e.getClientRects().length).map(e => e.getBoundingClientRect().top).sort((a, b) => a - b)[0];
         return {top: r.top, left: r.left, width: r.width, onTop, visible: cs.visibility === 'visible' && cs.display !== 'none', position: cs.position, firstContent: first, vw: innerWidth};
       });
       const g = (await measure(phone)).groupBottom;
@@ -178,16 +187,16 @@ export async function topBarChecks({transform} = {}) {
     // 7b. The HP/SP and EXP capsules are the Zeny capsule's twins (user r4): same height, radius, glass, font. r5: the glass is the shared .glass-pane (the
     // side rail's material). r3 (user 10/31): the text capsules carry the shared dark fill (--glass-chip-fill) and light inks, because dark inks on light glass fell below 4.5:1 over dark art.
     await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, wallet: 12}});
-    const look = await phone.evaluate(() => ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].map(id => { const e = document.getElementById(id), cs = getComputedStyle(e);
+    const look = await phone.evaluate(() => ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens', 'topBarTw'].map(id => { const e = document.getElementById(id), cs = getComputedStyle(e);
       return {h: e.getBoundingClientRect().height, radius: cs.borderTopLeftRadius, glass: cs.backdropFilter, fill: cs.backgroundColor, size: cs.fontSize, weight: cs.fontWeight, ink: cs.color}; }));
-    for (const [i, id] of ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].entries()) assert.deepEqual(id === 'topBarExp' ? {...look[i], fill: look[2].fill, ink: look[2].ink} : look[i], look[2], `${id} capsule looks like the zeny capsule (the level capsule only differs in the dark fill and the light ink, r3d)`);
+    for (const [i, id] of ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens', 'topBarTw'].entries()) assert.deepEqual(id === 'topBarExp' ? {...look[i], fill: look[2].fill, ink: look[2].ink} : look[i], look[2], `${id} capsule looks like the zeny capsule (the level capsule only differs in the dark fill and the light ink, r3d)`);
     assert.equal(look[2].h, 24, 'capsules are 24px tall like the NIKKE resource bar');
     // r5: all four capsules carry .glass-pane and compute to exactly what a bare .glass-pane element (the side rail's material) computes to.
     const pane = await phone.evaluate(() => { const probe = document.createElement('div'); probe.className = 'glass-pane'; document.getElementById('game').append(probe); const cs = getComputedStyle(probe);
       const out = {fill: cs.backgroundColor, glass: cs.backdropFilter, border: cs.borderTopColor}; probe.remove(); return out; });
-    const classes = await phone.evaluate(() => ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].map(id => document.getElementById(id).classList.contains('glass-pane')));
-    assert.deepEqual(classes, [true, true, true, true], 'HP/SP, EXP, Zeny and token capsules all use .glass-pane');
-    for (const [i, id] of ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].entries()) {
+    const classes = await phone.evaluate(() => ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens', 'topBarTw'].map(id => document.getElementById(id).classList.contains('glass-pane')));
+    assert.deepEqual(classes, [true, true, true, true, true], 'HP/SP, EXP, Zeny and token capsules all use .glass-pane');
+    for (const [i, id] of ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens', 'topBarTw'].entries()) {
       const [r, g, b, a] = rgba(look[i].fill); // r3: every text capsule (level capsule since r3d) is the same dark translucent fill, white ink, and the very same blur
       assert.ok(r < 60 && g < 60 && b < 70 && a >= 0.55 && a <= 0.85, `${id} fill is the dark glass fill (${look[i].fill})`);
       assert.deepEqual(rgba(look[i].ink).slice(0, 3), [255, 255, 255], `${id} ink is the shared white`);
@@ -238,13 +247,13 @@ export async function topBarChecks({transform} = {}) {
     assert.equal(longM.groupBottom, before.groupBottom, 'group height unchanged by a long name');
     await push(phone, PUSH_BIG); await phone.evaluate(() => window.writeAfkStatus('補給中'));
     const big = await measure(phone);
-    assert.ok(big.topBarZeny.right <= big.topBarVitals.left && big.topBarVitals.right <= big.topBarTokens.left && big.topBarTokens.right <= big.actions.left && big.actions.right <= big.vw, `three-digit levels and a token chip fit without overlap (${JSON.stringify([big.topBarZeny.right, big.topBarVitals.left, big.topBarVitals.right, big.topBarTokens.left, big.topBarTokens.right, big.actions.left])})`);
+    assert.ok(big.topBarZeny.right <= big.topBarVitals.left && big.topBarVitals.right <= big.actions.left && big.topBarExp.right <= big.topBarTokens.left && big.topBarTokens.right <= big.topBarTw.left && big.topBarTw.right <= big.actions.left && big.actions.right <= big.vw, `three-digit levels and a token chip fit without overlap (${JSON.stringify([big.topBarZeny.right, big.topBarVitals.left, big.topBarVitals.right, big.topBarTokens.left, big.topBarTokens.right, big.actions.left])})`);
     assert.ok(big.topBarExp.right <= big.actions.left, 'the exp capsule with Lv 175 stays left of the buttons');
-    for (const id of ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens']) assert.equal(await phone.evaluate(i => { const b = document.getElementById(i); return b.scrollWidth - b.clientWidth; }, id), 0, `${id} does not overflow itself`);
+    for (const id of ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens', 'topBarTw']) assert.equal(await phone.evaluate(i => { const b = document.getElementById(i); return b.scrollWidth - b.clientWidth; }, id), 0, `${id} does not overflow itself`);
     // No two pieces overlap in the most crowded state: long name + three-digit levels + token chip + the longest status.
     await push(phone, {c: PUSH_LONG.c, derived: PUSH_BIG.derived});
     const crowd = await measure(phone), shown = PIECES.filter(id => crowd[id]);
-    assert.ok(['topBarAvatar', 'topBarName', 'topBarStatus', 'topBarVitals', 'topBarExp', 'topBarTokens', 'topBarZeny', 'quickAudio', 'topBarMail', 'topBarMore'].every(id => shown.includes(id)), `every piece is on screen in the crowded state: ${shown.join(',')}`);
+    assert.ok(PIECES.every(id => shown.includes(id)), `every piece is on screen in the crowded state: ${shown.join(',')}`);
     for (const [i, x] of shown.entries()) for (const y of shown.slice(i + 1)) {
       const a = crowd[x], b = crowd[y], apart = a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
       assert.ok(apart, `${x} and ${y} overlap: ${JSON.stringify([a.left, a.top, a.right, a.bottom])} vs ${JSON.stringify([b.left, b.top, b.right, b.bottom])}`);
@@ -338,20 +347,20 @@ export async function topBarChecks({transform} = {}) {
 // G8L-211 (user 11/03, iPhone 390): the gacha token capsule slid under the sound button. Rule: no top bar piece overlaps another and every
 // capsule number is on screen, at every width, whatever the numbers are. Widths x number sets is one table; the boxes are measured in the page.
 const TINY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-export const TOKEN_WIDTHS = [320, 360, 390, 430, 1440];
+export const TOKEN_WIDTHS = [320, 360, 375, 390, 393, 430, 844, 1440];
 const TOKEN_DERIVED = {baseLevel: 99, jobLevel: 50, jobId: 0, hp: 1000, maxHp: 1000, sp: 120, maxSp: 120, zeny: 436312, baseExp: 12345, baseExpMax: 100000, jobExp: 500, jobExpMax: 1000};
 export const TOKEN_CASES = [ // [name, derived overrides]
   ['the reported case: 436.3K zeny, 128 tokens', {wallet: 128}],
-  ['five-digit tokens, 100% vitals, three-digit levels', {wallet: 99999, baseLevel: 175, jobLevel: 120, zeny: 99900000}],
+  ['five-digit tokens, 100% vitals, three-digit levels', {wallet: 99999, walletTw: 99999, baseLevel: 175, jobLevel: 120, zeny: 999900000, baseExp: 99900}],
   ['empty purse', {wallet: 0, zeny: 12, baseLevel: 1, jobLevel: 1}],
 ];
 const overlaps = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
 
 export async function topBarTokenChecks({transform} = {}) {
   const fixture = await createDashboardFixture(transform), {server, browser} = fixture;
-  // The dashboard fixture has no gacha backend: answer the currency picture with a tiny PNG. The route has to exist before the page loads (the stylesheet asks for the picture while the page loads), so every new context gets it first.
+  // The dashboard fixture has no gacha backend: answer the two currency pictures with a tiny PNG. The route has to exist before the page loads (the stylesheet asks for the picture while the page loads), so every new context gets it first.
   const newContext = browser.newContext.bind(browser);
-  browser.newContext = async options => { const context = await newContext(options); await context.route('**/api/gacha/assets/gods/item-icons/gacha-currency.png', route => route.fulfill({status: 200, contentType: 'image/png', body: Buffer.from(TINY_PNG, 'base64')})); return context; };
+  browser.newContext = async options => { const context = await newContext(options); await context.route('**/api/gacha/assets/gods/item-icons/*-currency.png', route => route.fulfill({status: 200, contentType: 'image/png', body: Buffer.from(TINY_PNG, 'base64')})); return context; };
   try {
     for (const width of TOKEN_WIDTHS) {
       const mobile = width < 900;
@@ -361,26 +370,38 @@ export async function topBarTokenChecks({transform} = {}) {
         await push(page, {c: {name: 'Aaaaaaaaaabbbbbbbbbbcccc', classId: 0}, derived: {...TOKEN_DERIVED, ...derived}});
         await page.evaluate(() => window.writeAfkStatus('待機中'));
         const m = await measure(page), shown = PIECES.filter(id => m[id]);
-        assert.ok(m.topBarTokens, `${where}: the token capsule is shown`);
+        assert.ok(m.topBarTokens && m.topBarTw, `${where}: both token capsules are shown`);
+        const tops = [...new Set(['topBarZeny', 'topBarVitals', 'topBarExp', 'topBarTokens', 'topBarTw'].map(id => Math.round(m[id].top)))];
+        assert.equal(tops.length, 2, `${where}: two rows of capsules, never a third (${tops})`);
+        assert.ok(m.topBarZeny.top === m.topBarVitals.top && m.topBarExp.top === m.topBarTokens.top && m.topBarExp.right <= m.topBarTokens.left && m.topBarTokens.right <= m.topBarTw.left, `${where}: the tokens stand right of the level, 轉蛋代幣 first`);
+        for (const id of ['topBarTokens', 'topBarTw', 'topBarZeny']) { // tapped open, nothing slides under a button or into a third row
+          await page.click('#' + id);
+          const o = await measure(page), on = PIECES.filter(x => o[x]);
+          for (const [i, x] of on.entries()) for (const y of on.slice(i + 1)) assert.ok(!overlaps(o[x], o[y]), `${where}: with ${id} open ${x} overlaps ${y}`);
+          assert.equal(await page.evaluate(i => { const e = document.getElementById(i); return e.scrollWidth - e.clientWidth; }, id), 0, `${where}: ${id} open shows all of its text`);
+          await page.click('#' + id);
+        }
         // The token capsule against the three buttons (the reported bug), then every pair of pieces.
-        for (const id of ['quickAudio', 'topBarMail', 'topBarMore']) assert.ok(!overlaps(m.topBarTokens, m[id]), `${where}: token capsule overlaps ${id}: ${JSON.stringify([m.topBarTokens.left, m.topBarTokens.top, m.topBarTokens.right, m.topBarTokens.bottom])} vs ${JSON.stringify([m[id].left, m[id].top, m[id].right, m[id].bottom])}`);
+        for (const id of ['quickAudio', 'topBarMail', 'topBarMore']) assert.ok(!overlaps(m.topBarTokens, m[id]) && !overlaps(m.topBarTw, m[id]), `${where}: token capsule overlaps ${id}: ${JSON.stringify([m.topBarTokens.left, m.topBarTokens.top, m.topBarTokens.right, m.topBarTokens.bottom])} vs ${JSON.stringify([m[id].left, m[id].top, m[id].right, m[id].bottom])}`);
         for (const [i, x] of shown.entries()) for (const y of shown.slice(i + 1)) assert.ok(!overlaps(m[x], m[y]), `${where}: ${x} overlaps ${y}`);
         assert.ok(m.topBarZeny.left < m.topBarVitals.left || m.topBarZeny.top < m.topBarVitals.top, `${where}: zeny capsule comes before (left of) the HP/SP capsule`);
         // R4: the coin in front of the number is the gacha currency picture (not a CSS dot), served from the gacha asset path, small, and inside the capsule.
-        const coin = await page.evaluate(async () => {
-          const chip = document.getElementById('topBarTokens'), cs = getComputedStyle(chip, '::before'), url = /url\(["']?([^"')]+)["']?\)/.exec(cs.backgroundImage)?.[1] ?? '';
+        for (const [id, count, picture] of [['topBarTokens', 'topBarTokenCount', 'gacha-currency'], ['topBarTw', 'topBarTwCount', 'tw-currency']]) {
+        const coin = await page.evaluate(async id => {
+          const chip = document.getElementById(id), cs = getComputedStyle(chip, '::before'), url = /url\(["']?([^"')]+)["']?\)/.exec(cs.backgroundImage)?.[1] ?? '';
           const loaded = url ? await new Promise(resolve => { const img = new Image(); img.onload = () => resolve(img.naturalWidth > 0); img.onerror = () => resolve(false); img.src = url; }) : false;
           return {url, loaded, width: parseFloat(cs.width), height: parseFloat(cs.height), size: cs.backgroundSize, chipHeight: chip.getBoundingClientRect().height};
-        });
-        assert.ok(new URL(coin.url || 'http://x/', 'http://x/').pathname === '/api/gacha/assets/gods/item-icons/gacha-currency.png', `${where}: the token coin is the gacha currency picture (${JSON.stringify(coin)})`);
+        }, id);
+        assert.ok(new URL(coin.url || 'http://x/', 'http://x/').pathname === `/api/gacha/assets/gods/item-icons/${picture}.png`, `${where}: the token coin is the gacha currency picture (${JSON.stringify(coin)})`);
         assert.ok(coin.loaded, `${where}: the token coin picture loads`);
         assert.ok(coin.width >= 12 && coin.width <= 18 && coin.height >= 12 && coin.height <= 18 && coin.height < coin.chipHeight && coin.size === 'contain', `${where}: the token coin is small and fits the capsule (${JSON.stringify(coin)})`);
         // The number is on screen and not cut off inside its capsule.
-        const num = await page.evaluate(() => { const c = document.getElementById('topBarTokenCount'), r = c.getBoundingClientRect(), chip = document.getElementById('topBarTokens'); return {left: r.left, right: r.right, top: r.top, bottom: r.bottom, text: c.textContent.trim(), clipped: chip.scrollWidth - chip.clientWidth, chipRight: chip.getBoundingClientRect().right}; });
+        const num = await page.evaluate(([id, count]) => { const c = document.getElementById(count), r = c.getBoundingClientRect(), chip = document.getElementById(id); return {left: r.left, right: r.right, top: r.top, bottom: r.bottom, text: c.textContent.trim(), clipped: chip.scrollWidth - chip.clientWidth, chipRight: chip.getBoundingClientRect().right}; }, [id, count]);
         assert.ok(num.text.length > 0 && num.left >= 0 && num.right <= m.vw && num.top >= 0, `${where}: token number is inside the screen (${JSON.stringify(num)})`);
         assert.ok(num.right <= num.chipRight + 0.5 && num.clipped <= 0, `${where}: token number is fully inside its capsule`);
+        }
         // The capsules end above where the page content starts, so a taller wrap never covers the first card.
-        const lowest = Math.max(...['topBarVitals', 'topBarZeny', 'topBarTokens', 'topBarExp'].map(id => m[id].bottom));
+        const lowest = Math.max(...['topBarVitals', 'topBarZeny', 'topBarTokens', 'topBarTw', 'topBarExp'].map(id => m[id].bottom));
         const contentTop = await page.evaluate(() => { const g = document.getElementById('game'); return g.getBoundingClientRect().top + parseFloat(getComputedStyle(g).paddingTop); });
         assert.ok(lowest <= contentTop, `${where}: capsules (bottom ${lowest}) stay above the page content (top ${contentTop})`);
       }
