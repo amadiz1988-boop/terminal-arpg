@@ -62,7 +62,7 @@ export function installStageStrike(L, options) {
     heroHide(on) { const c = Session.Entity?.effectColor; if (!c) return; if (on) { alpha = c[3]; c[3] = 0; } else if (alpha !== null) { c[3] = alpha; alpha = null; } },
     // part：沒給＝主角和他身上的星雲（定格時的那一張）；'mask' 負片的遮罩：主角塗成紅、擋在他前面的塗成綠（邊緣照原圖的柔邊）；'hero' 只有塗成紅的主角（四種手勢：路從他腳下過，沒有負片）；'cloud' 只有星雲。fit(外框)：主角的圖記好、還沒畫的時候叫，讓它先備好剛好那麼大的畫布（odin-strike.mjs outline）
     heroDraw(g, part, fit) {
-      const e = Session.Entity; if (!e) return; if (fit && !e.effectColor[3]) return; /* 看不見：沒有剪影 */ if (part === 'mask' || part === 'hero') { flat(g, FLAT.hero, () => { if (fit) fit(extent(() => paint(e))); else if (e.effectColor[3]) paint(e); }); if (part === 'mask') flat(g, FLAT.front, () => EntityManager.forEach(q => { if (q !== e && !q.culled && q.objecttype !== Entity.TYPE_EFFECT && q.effectColor[3] && q.depth < e.depth - 0.05 && Math.abs(q.position[0] - e.position[0]) < 9 && Math.abs(q.position[1] - e.position[1]) < 9) paint(q); })); return; }
+      const e = Session.Entity; if (!e) return; if (part === 'mask' || part === 'hero') { flat(g, FLAT.hero, () => { if (fit) fit(extent(() => paint(e))); else if (e.effectColor[3]) paint(e); }); if (part === 'mask') flat(g, FLAT.front, () => EntityManager.forEach(q => { if (q !== e && !q.culled && q.objecttype !== Entity.TYPE_EFFECT && q.effectColor[3] && q.depth < e.depth - 0.05 && Math.abs(q.position[0] - e.position[0]) < 9 && Math.abs(q.position[1] - e.position[1]) < 9) paint(q); })); return; }
       around('under', e); if (part !== 'cloud') { const own = strike.aura.treads() && noShadow(e); try { flat(g, MapRenderer.fog, () => e.render(Camera.modelView, Camera.projection)); } finally { if (own) shadowBack(e, own); } } around('over', e);
     },
     mobs() {
