@@ -61,7 +61,7 @@ function rig(kind, {lazyNotice = false} = {}) {
     if (!body) { seen.reads.push(path); const params = new URL(path, 'http://x').searchParams, window = portableWindow(pushed, ids); return kind === 'KAFRA' ? window : projectMerchantCategory(window, {accountId: AID, sessionScope: 's', params}); }
     const {action, commandId, ...rest} = JSON.parse(body), payload = portablePayload(action, rest); assert.ok(payload, body); seen.posts.push(payload);
     const extra = o.reply?.(action, payload); if (extra?.throw) throw extra.throw;
-    const done = action === 'portable_open' ? {} : extra ?? w.transact(payload);
+    const done = action === 'portable_open' ? o.open ?? {} : extra ?? w.transact(payload);
     setImmediate(() => {
       answer(commandId, action, done.status ? done : done.reason ? {status: 'REJECTED', reasonCode: done.reason} : {status: 'CONFIRMED', receipt: done.receipt ?? null, resultingRevision: w.revision});
       if (action === 'portable_transact') bag = w.state();
@@ -120,6 +120,16 @@ test('refusals before the queue, 倉庫開啟中, a late answer and a closed one
   o.reply = () => ({status: 'CANCELLED', reasonCode: 'STORAGE_RESULT_UNKNOWN'}); await view.submit(view.snapshot.inventory[0], 'DEPOSIT', 1); await flush();
   assert.equal(view.state, 'CLOSED'); assert.match(view.detail, /請看目前的背包和倉庫/); assert.equal(view.pending, null);
   const count = seen.states.length; o.reply = null; void view.submit(view.snapshot.inventory[0], 'DEPOSIT', 1); view.close(); const at = seen.states.length; await flush(); await new Promise(r => setTimeout(r, 90)); assert.equal(seen.states.length, at, 'a closed window hears nothing'); assert.ok(at >= count);
+});
+
+test('the content may come before the result; a refusal and an unknown result wait for none', async () => {
+  const {view, seen, o, answer, notice, w} = rig('KAFRA'); await view.open(); view.flow.noticeMs = 60000; // a wait would time the test out
+  o.reply = () => ({status: 'ACCEPTED', reasonCode: null}); const waiting = view.submit(view.snapshot.inventory[0], 'DEPOSIT', 30); await flush();
+  w.transact(last(seen)); notice(); await flush(); assert.equal(view.busy, true, 'the content alone is no result');
+  answer(view.flow.commandId, 'portable_transact', {status: 'CONFIRMED', receipt: {stoppedAt: null}}); await waiting; assert.deepEqual([view.state, view.busy, view.staleSnapshot], ['CONFIRMED', false, null]);
+  for (const reasonCode of ['INVENTORY_CAPACITY_REJECTED', 'STORAGE_NOT_READY']) { o.reply = () => ({status: 'REJECTED', reasonCode}); await view.submit(view.snapshot.storage[0], 'WITHDRAW', 1); assert.deepEqual([view.state, view.busy, view.staleSnapshot], ['REJECTED', false, null], reasonCode); }
+  o.open = {status: 'REJECTED', reasonCode: 'PORTABLE_BUSY'}; o.reply = () => ({status: 'CANCELLED', reasonCode: 'RUNTIME_RESTARTED_RESULT_UNKNOWN'}); await view.submit(view.snapshot.storage[0], 'WITHDRAW', 1);
+  assert.deepEqual([view.state, view.busy, Boolean(view.staleSnapshot)], ['CLOSED', false, true]); assert.match(view.detail, /結果無法確認/);
 });
 
 test('a refused open says why and shows no rows', async () => {
