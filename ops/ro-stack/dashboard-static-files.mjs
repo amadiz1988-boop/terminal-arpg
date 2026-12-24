@@ -329,6 +329,7 @@ const browserFiles = [
   "odin-drone-worker.mjs",
   "odin-drone.mjs",
   "odin-entities.js",
+  "odin-event-guard.mjs",
   "odin-explore.mjs",
   "odin-eye-damage.js",
   "odin-eye-glow.js",

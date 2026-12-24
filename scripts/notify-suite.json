@@ -106,6 +106,7 @@
     "scripts/test-g211-odin-drone-stick-stuck.mjs",
     "scripts/test-g211-odin-entity-port-mutations.mjs",
     "scripts/test-g211-odin-event-crash.mjs",
+    "scripts/test-g211-odin-event-guard.mjs",
     "scripts/test-g211-odin-entity-port-r2.mjs",
     "scripts/test-g211-odin-entity-vendor.mjs",
     "scripts/test-g211-odin-explore-latency.mjs",
