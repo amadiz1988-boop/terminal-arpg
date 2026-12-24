@@ -31,14 +31,14 @@ export function lifeChoice(search = globalThis.location?.search ?? '', store = n
   try { if (q === 'old' || q === 'new') store.setItem('g8l-life', q); else q = store.getItem('g8l-life'); } catch { /* 存不了：只照網址 */ }
   return q === 'new';
 }
-const VERSION = Object.freeze({ g8l_hub: 'ec9279764268' }); // 資料檔內容的雜湊（gen-town-life.mjs --write 會改）：換資料就換網址，同一版程式的每支手機一定拿到同一份
+const VERSION = Object.freeze({ g8l_hub: 'bcffba66355f' }); // 資料檔內容的雜湊（gen-town-life.mjs --write 會改）：換資料就換網址，同一版程式的每支手機一定拿到同一份
 export const lifeUrl = map => `/ro/data/town-life/${map}.json?v=${VERSION[map]}`;
 const read = map => fetch(lifeUrl(map)).then(r => { if (!r.ok) throw new Error(`town life ${r.status}`); return r.json(); });
 const apart = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
 
 // clock()：伺服器時刻，還沒校正回 null；hero()：主角的 entity；get(編號)、drop(編號)：Legacy 的人物；emit(事件)：只給畫面的事件；
 // camera()：Legacy 鏡頭轉到哪個方向；evict(編號)：收掉伺服器送的那一位；restore(事件)：把收著的伺服器事件還給 Legacy；height(x, y)：地面高度；path(外觀)：圖檔路徑；
-// loaded(外觀)、decode(外觀, 完成)：圖解好了沒、去解；seats()：路人還能畫幾位；idle(fn)：有空時做；warn：出錯時說一聲
+// loaded(外觀)、decode(外觀, 完成)：圖解好了沒、去解；seats()：路人還能畫幾位（舞台的共用名額，和怪同一種：單張圖）；idle(fn)：有空時做；warn：出錯時說一聲
 export function createTownLife({ map = 'g8l_hub', clock, hero, camera = () => 0, get, drop, emit, evict, restore, height, path, loaded, decode, seats = () => LIFE.most, idle = () => {}, load = read, now = () => performance.now(), warn = () => {} }) {
   let town = null, plan = null, day0 = 0, people = [], on = false, broken = false;
   let entered = 0, due = -Infinity, last = null, // due：下一次要重看誰該在畫面上的時刻

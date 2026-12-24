@@ -137,9 +137,14 @@ function createDay({ data, N, cast, home, linked, base, crews, slotsOf, path, ma
   const mates = (k, t, but) => [...(N[k].m ?? []), ...people.filter(q => q.i !== but && q.node === k && q.since <= t && segAt(q, t).k === 0).map(q => q.i)];
   // 停在一個地方的這段時間做什麼：聚在一起就聊天，看風景就換個方向看，找店家就問一句
   function dwell(p, t0, t1) {
+    if (!gaze || t1 <= gaze[0] || t0 >= gaze[1]) { pass(p, t0, t1); return; }
+    if (gaze[0] - t0 > 8000) pass(p, t0, gaze[0] - 4000); // 煙火前後照常過日子
+    watch(p, t0, t1);
+    if (t1 - gaze[1] > 14000) pass(p, gaze[1] + 8000, t1);
+  }
+  function pass(p, t0, t1) {
     const n = N[p.node], r = seeded(p.i, 'dwell', t0), g = segAt(p, t0);
     if (g.k !== 0) return;
-    if (gaze && t1 > gaze[0] && t0 < gaze[1]) return watch(p, r, g, t0, t1);
     if (n.k === 'shop') { if (talk(r, t0 + among(r, 500, 1100), p.i, n.m[0], pick(r, ['ask', 'money']), HOUR) && t1 - t0 > 9000) say(t1 - 1500, n.m[0], 15); return; }
     if (n.k === 'view' && p.slot >= 0) {
       const t = t0 + Math.floor((t1 - t0) * (0.35 + (r() % 30) / 100));
@@ -198,7 +203,8 @@ function createDay({ data, N, cast, home, linked, base, crews, slotsOf, path, ma
     curtain = q.next;
     return true;
   }
-  function watch(p, r, g, t0, t1) { // 放煙火：站著的人一個個轉過去看，放完再轉回來
+  function watch(p, t0, t1) { // 放煙火：站著的人一個個轉過去看，放完再轉回來
+    const g = segAt(p, t0), r = seeded(p.i, 'watch', t0); if (g.k !== 0) return;
     const back = g.looks.at(-1) ?? g.d, a = Math.max(t0, gaze[0], (g.looks.at(-2) ?? 0) + 3000) + among(r, 400, 3000), b = gaze[1] + among(r, 3000, 7000);
     g.looks.push(a, 4); if (t1 > b) g.looks.push(b, back);
     if (chance(r, 70)) say(a + among(r, 300, 6000), p.i, pick(r, [23, 2, 3, 0]), true);
@@ -430,9 +436,10 @@ function createDay({ data, N, cast, home, linked, base, crews, slotsOf, path, ma
     const egg = cue(p, t);
     if (egg) { if (walking(t) < cap && (!here || mayLeave([p.i], t)) && perform(p, t, egg)) return undefined; if (here && !on) return linger(p, t, t + among(r, ...PLAN.retry)); }
     if (here && !on) return linger(p, t, h >= PLAN.home ? GAME_DAY : (Math.floor(h / data.shift) + 1) * data.shift * HOUR + among(r, 2000, 60000));
-    if (walking(t) >= cap) return linger(p, t, t + among(r, 1500, 6000)); // 路上滿了：等一下就再看
-    if (here && !mayLeave([p.i], t)) return linger(p, t, t + among(r, 5000, 17000));
-    if (on && h < PLAN.home - 0.3 && walking(t) + 2 <= cap && together(p, t)) return undefined;
+    const alone = here && !mayLeave([p.i], t);
+    if (on && !alone && h < PLAN.home - 0.3 && walking(t) + 2 <= cap && together(p, t)) return undefined;
+    if (walking(t) >= cap - (cap > 5 ? 1 : 0)) return linger(p, t, t + among(r, 1500, 6000)); // 路上滿了：等一下就再看。白天最後一個名額留給結伴的
+    if (alone) return linger(p, t, t + among(r, 5000, 17000));
     if (!leave(p, t, !on || (!here && chance(r, 22)))) linger(p, t, t + among(r, 3000, 9000));
     return undefined;
   }

@@ -165,6 +165,7 @@ void test('彩蛋：照抽中的日子演、同時只演一個、守得住同一
     spans.sort((a, b) => a[0] - b[0]); for (let k = 1; k < spans.length; k++) assert.ok(spans[k][0] >= spans[k - 1][1], '同時只演一個');
     if (d % 4 === 0) { // 煙火
       const mid = SHOW[0] + 25000, out = day.people.map(p => p.segs.findLast(g => g.t0 <= mid)).filter(g => g.k === 0 && g.t0 < mid - 4000 && g.t1 > mid + 4000).map(g => pose(g, mid, {})), /* 走路的、剛到不滿 4 秒的不算 */ up = out.filter(o => o.d === 4).length; assert.ok(up / out.length > 0.9, `${up}／${out.length} 位在看`); assert.ok(day.trips.every(t => t.t < SHOW[0] || t.t > SHOW[1] || N[t.from].k === 'door'), '看完才走'); assert.ok(S.filter(s => s.t > SHOW[0] && s.t < SHOW[1]).length > 8); add(good, 25);
+      for (const p of day.people) for (const g of p.segs) if (g.k === 0 && g.t0 < SHOW[0] - 120000 && g.t1 > SHOW[0]) assert.ok(S.some(s => s.who === p.i && s.t >= g.t0 && s.t < SHOW[0]) || g.looks.some((v, q) => q % 2 === 0 && v < SHOW[0]), `${C[p.i].id} 等煙火等到發呆`);
     }
   }
   for (const e of data.eggs) if (e.hours) { const n = count.get(e.id) ?? 0; assert.ok(n >= 1 && n <= (e.week ? e.week * full / 7 : full * Math.min(1, e.daily / 100 * 1.7)), `#${e.id} 演了 ${n} 天`); assert.ok((good.get(e.id) ?? 0) >= n * 0.6, `#${e.id} 完整的只有 ${good.get(e.id)}／${n}`); }
