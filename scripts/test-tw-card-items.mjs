@@ -71,8 +71,9 @@ test('盲盒: 14 boxes, usable, each says whose five cards are in it; every hero
     assert.equal(getItemNames([itemId]).names[itemId], zhHantName); assert.equal(first, `打開後隨機得到${hero}的一張卡片：`); assert.equal(cards.length, 5); assert.ok(cards.every(name => name.startsWith(`${hero}．`)), zhHantName);
     const slot = globalThis.StateDelta.nativeSlot({i: 1, id: itemId, n: 3}, 1, resolveItemAsset(itemId)); assert.deepEqual([slot.category, slot.usable, slot.equippable, slot.mergeable], ['consumable', true, false, false], '道具頁 shows 使用道具');
     assert.deepEqual([catalog[itemId].kind, catalog[itemId].sub, catalog[itemId].stack], ['box', 'random', true], '拍賣: 隨機箱, for sale and for buying orders');
-    assert.match(resolveItemIcon(itemId), /^\/ro\/client\/rbl\/item\/[0-9a-f]{64}\.png$/u);
+    assert.match(resolveItemIcon(itemId), /^\/ro\/client\/rbl\/item\/[0-9a-f]{64}\.png$/u); assert.match(resolveItemAsset(itemId).collectionArt.webPath, new RegExp(`^/ro/client/items/tw-box/${String(itemId).slice(-2)}\\.[0-9a-f]{16}\\.png$`, 'u'));
   }
+  assert.equal(new Set([617, ...boxes.map(row => row.itemId)].map(id => resolveItemIcon(id))).size, 15, 'each its own icon'); assert.equal(execFileSync('git', ['ls-files', 'public/ro/client/items/tw-box'], {encoding: 'utf8'}), '', 'private pictures');
   assert.deepEqual(named.toSorted(), heroes.map(row => row.zhHantName).toSorted(), 'the 70 hero cards, each once');
   assert.throws(() => twBoxRows([{card: 'T001', name: '路西安．圓月斬卡片'}]), /TW_BOX_HEROES_INVALID/u);
   // A box with its own picture changes that box's icon and nothing else.

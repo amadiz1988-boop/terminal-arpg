@@ -17,7 +17,7 @@ import {getItemDescriptions, getRoAssetPublicSnapshot, resolveItemAsset, resolve
 const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const repo = path.resolve(import.meta.dirname, '..'), read = file => fs.readFileSync(path.join(repo, file), 'utf8');
 const shotDir = process.env.TW_CARD_SHOTS || null, publicDirs = (process.env.TW_CARD_PUBLIC || '').split(';').filter(Boolean);
-const TW = 61001, ELITE = 61004, RO = 4001, NAME = '葉子精卡片';
+const TW = 61001, ELITE = 61004, RO = 4001, BOX = 60101, NAME = '葉子精卡片';
 const BIG = /^\/ro\/client\/items\/tw-card\/C\d{3}\.[0-9a-f]{16}\.webp$/u, TILE = /^\/ro\/client\/items\/tw-card\/tile\/C\d{3}\.[0-9a-f]{16}\.webp$/u;
 // Three cards on the screens get a kind here, from the builder itself (the signed table gives these three none yet); 葉子精 stays without.
 const KINDS = {61002: ['active', '主動技', '蜜蜂卡片'], 61003: ['support', '輔助', '飛天豬卡片'], [ELITE]: ['passive', '被動', '布布國王卡片']};
@@ -25,9 +25,9 @@ const typed = new Map(Object.entries(KINDS).map(([id, [type, , name]]) => { cons
   return [Number(id), twCardRow({card: `C${String(id - 61000).padStart(3, '0')}`, name}, [name.replace('卡片', '')], {big: file(card.cardArt.webPath), tile: file(card.tileArt)}, type)]; }));
 const typedText = new Map(JSON.parse(replaceTwTexts('{"stats":{},"entries":[\n[1,["x"]]\n]}', [...typed.values()])).entries), withKind = row => typed.has(row.itemId) ? {...row, cardType: typed.get(row.itemId).cardType, description: typed.get(row.itemId).description} : row;
 const published = getRoAssetPublicSnapshot(), snapshot = JSON.stringify({...published, indexes: {...published.indexes, items: published.indexes.items.map(withKind)}});
-const ICON = resolveItemIcon(TW), catalog = auctionCatalog([TW, 61002, 61003, ELITE, RO].map(id => withKind(resolveItemAsset(id))));
+const ICON = resolveItemIcon(TW), catalog = auctionCatalog([TW, 61002, 61003, ELITE, RO, BOX].map(id => withKind(resolveItemAsset(id))));
 const listing = (id, itemId) => ({id, version: 1, itemId, amount: 1, unitPrice: 1200, seller: '別人', state: 'ACTIVE', itemJson: '{}', expiresAt: Date.now() / 1000 + 9e4});
-const AUCTION = {charId: CID, accountId: AID, consistent: true, available: true, map: 'g8l_hub', revision: 5, name: 'fixture', zeny: 99999, items: catalog, market: [listing(1, TW), listing(2, RO), listing(3, ELITE), listing(4, 61002), listing(5, 61003)], myListings: [], orders: [], myOrders: [],
+const AUCTION = {charId: CID, accountId: AID, consistent: true, available: true, map: 'g8l_hub', revision: 5, name: 'fixture', zeny: 99999, items: catalog, market: [listing(1, TW), listing(2, RO), listing(3, ELITE), listing(4, 61002), listing(5, 61003), listing(6, BOX)], myListings: [], orders: [], myOrders: [],
   inventory: [[1, TW, 3], [2, 61002, 12], [3, 61003, 99], [4, ELITE, 1]].map(([inventoryIndex, itemId, amount]) => ({inventoryIndex, itemId, amount, itemJson: '{}'})), watches: [], watchListings: [], watchOrders: [], watchCounts: {market: 0, orders: 0}, attachments: [{id: 9, version: 1, mailId: 7, kind: 'ITEM', itemId: TW, amount: 1, state: 'PENDING', itemJson: '{}'}],
   mail: [{id: '7', sender_kind: 'SYSTEM', sender_name: '拍賣場', title: '成交', body: '', read: 0, starred: 0, createdAt: 1}], mailSummary: [{unread: 1, count: 1}], slots: 1, maxSlots: 100, weight: 1, maxWeight: 1000};
 
@@ -48,7 +48,7 @@ async function open({map, transform}) {
     const sha = /^\/ro\/client\/rbl\/item\/(\d+)\.png$/u.exec(name), stored = sha ? resolveItemIcon(Number(sha[1])) : name, file = stored?.replace(/\/rbl\/item\/([0-9a-f]{64})\.png$/u, '/rbl/obj/$1.bin');
     if (page.hold && BIG.test(name)) await page.hold;
     for (const dir of publicDirs) if (file && fs.existsSync(path.join(dir, file))) return route.fulfill({contentType: /\.(bin|png)$/u.test(file) ? 'image/png' : 'image/webp', body: fs.readFileSync(path.join(dir, file))});
-    const [width, height] = BIG.test(name) ? [600, 800] : TILE.test(name) ? [240, 320] : /items\//u.test(name) ? [300, 400] : [24, 24];
+    const [width, height] = BIG.test(name) ? [600, 800] : TILE.test(name) ? [240, 320] : /tw-box\//u.test(name) ? [75, 100] : /items\//u.test(name) ? [300, 400] : [24, 24];
     return route.fulfill({contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#7aa"/></svg>`});
   });
   await context.route('**/ro/data/**', route => { const file = path.join(repo, 'public', new URL(route.request().url()).pathname); return fs.existsSync(file) ? route.fulfill({contentType: 'application/json', body: fs.readFileSync(file)}) : route.fulfill({status: 404, body: ''}); });
@@ -172,6 +172,12 @@ async function hubAndMaps(transform) {
     await page.evaluate(() => { const x = document.querySelector('#sheetClose'); if (x?.getClientRects().length) x.click(); }); await page.locator('#list .svc-row', {hasText: '蜜蜂卡片'}).locator('.name').click(); await page.locator('.hero .card-kind').waitFor(); assert.equal(await page.kind('拍賣詳細', '.hero .card-kind', '主動', '主動技'), 0); assert.match(await page.locator('.hero').innerText(), /主動技/u); await page.shot('auction-kind');
     await page.evaluate(() => { const x = document.querySelector('#sheetClose'); if (x?.getClientRects().length) x.click(); });
 
+    // 盲盒: under 箱子, 隨機箱, with its own icon in the row and in the sheet, its picture behind a tap.
+    await page.locator('#kinds [data-kind="box"]').click(); await page.locator('#subs [data-sub="random"]').click(); const box = page.locator('#list .svc-row', {hasText: '路西安盲盒'}); await box.waitFor(); await page.waitForFunction(() => document.querySelectorAll('#list .svc-row').length === 1);
+    assert.equal(await box.locator('img').evaluate(n => new URL(n.src).pathname), resolveItemIcon(BOX)); await page.shot('box-auction');
+    await box.locator('.name').click(); await page.locator('.hero img').waitFor(); assert.equal(await page.src('.hero img'), resolveItemIcon(BOX)); await page.locator('.hero .ico').click(); await shown(page); assert.match((await page.detail()).src, /\/items\/tw-box\/01\./u); await page.shot('box-auction-detail'); await page.close();
+    await page.evaluate(() => { const x = document.querySelector('#sheetClose'); if (x?.getClientRects().length) x.click(); });
+
     await page.locator('.svc-seg button', {hasText: '寄售'}).click(); await page.locator('.grid-pick button').first().waitFor(); await page.cornersAre('上架', '.grid-pick button'); await page.shot('auction-sell');
     await page.setViewportSize({width: 320, height: 640}); await page.cornersAre('上架 320', '.grid-pick button'); await page.setViewportSize({width: 393, height: 805});
 
@@ -200,7 +206,7 @@ async function heroBox(transform) {
     await page.bar('inventory'); await page.waitForFunction(() => lastState?.inventory?.length === 10);
     await page.evaluate(() => { globalThis.GhostIslandItemActions = ['use']; const slot = {i: 45, id: 60101, n: 2}; lastState.inventory.push(StateDelta.nativeSlot(slot, lastState.inventory[0].inventoryGeneration, roAssetResolver.resolveItemAsset({itemId: 60101}))); setInventory(lastState.inventory); setInventoryLoading(false); });
     await page.click('[data-inventory="consumable"]'); await page.click('#inventoryList [data-inventory-index="45"]'); await shown(page); const at = await page.detail();
-    assert.deepEqual([at.name, at.action], ['路西安盲盒', '使用道具']); assert.match(at.text, /^打開後隨機得到路西安的一張卡片：(\n路西安．[^\n]+卡片){5}$/u); await page.shot('box-detail');
+    assert.deepEqual([at.name, at.action], ['路西安盲盒', '使用道具']); assert.match(at.src, /^\/ro\/client\/items\/tw-box\/01\.[0-9a-f]{16}\.png$/u, 'the 75x100 picture'); assert.equal(await page.src('#inventoryList [data-inventory-index="45"] img'), '/ro/client/rbl/item/60101.png'); assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#cardArtPreviewImage')).backgroundColor), 'rgba(0, 0, 0, 0)', 'a cut-out: no white paper'); assert.match(at.text, /^打開後隨機得到路西安的一張卡片：(\n路西安．[^\n]+卡片){5}$/u); await page.shot('box-detail');
     await page.click('#cardArtPreviewAction'); await page.waitForFunction(() => document.querySelector('#inventoryList [data-inventory-index="45"] strong') === null); // two, then one
     for (let i = 0; i < 50 && !sent; i++) await page.waitForTimeout(50); assert.deepEqual([sent.action, sent.inventoryIndex], ['use', 45]);
     await page.evaluate(([commandId, charId]) => StateDelta.commands.deliver({command: {commandId, charId, action: 'use_item', status: 'CONFIRMED', reasonCode: null, receipt: {got: [[61401, 1]]}}}), [sent.commandId, CID]);

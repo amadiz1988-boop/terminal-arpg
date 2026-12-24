@@ -13,7 +13,7 @@ import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), INDEX = 'docs/ro-asset-index/items.json', ICONS = 'docs/ro-asset-index/item-icons.json', TEXTS = 'docs/ro-asset-index/item-descriptions.json';
-const PUBLIC = '/ro/client/items/tw-card/', HASHED = /^[\w/-]+\.[0-9a-f]{16}\.webp$/u, mark = '"cardSet":"tw"', ICON_KEY = 'tw-card-', BOX_MARK = '"boxSet":"tw"', BOX_KEY = 'tw-box-', TYPES = {active: '主動技', support: '輔助', passive: '被動'}, INK = {active: 'e46056', support: '689ade', passive: '60be84'};
+const PUBLIC = '/ro/client/items/tw-card/', HASHED = /^[\w/-]+\.[0-9a-f]{16}\.(?:webp|png)$/u, mark = '"cardSet":"tw"', ICON_KEY = 'tw-card-', BOX_MARK = '"boxSet":"tw"', BOX_KEY = 'tw-box-', TYPES = {active: '主動技', support: '輔助', passive: '被動'}, INK = {active: 'e46056', support: '689ade', passive: '60be84'};
 
 // TW代幣 (Native item 60001, no source and no use yet): its name, icon and text go with the cards'; it is no card, so it has no row in items.json.
 export const TW_TOKEN = Object.freeze({itemId: 60001, zhHantName: 'TW代幣', iconKind: 'token', description: '天翼之鍊的代幣。\n用途之後開放。'});
@@ -42,15 +42,18 @@ export function twHeroRow({card, name}, type) {
     description: `${TYPES[type]}\n天翼之鍊的主角卡片。\n用途之後開放。`, equipLocations: []};
 }
 // The hero boxes (Native items 60101-60114, tools/tw-monsters/gen_tw_hero_boxes.py): one a hero, in the order of hero-cards.csv; opened like 神秘紫箱 617.
-export function twBoxRows(heroes) {
+// art: {"01": {icon: sha256 of the 24x24 PNG, big: the 75x100 PNG, named by content hash}, ...}, private like the cards' pictures.
+export function twBoxRows(heroes, art) {
   const byHero = Map.groupBy(heroes, card => card.name.split('．')[0]);
   if (byHero.size !== 14 || [...byHero.values()].some(cards => cards.length !== 5)) throw Error('TW_BOX_HEROES_INVALID');
   return [...byHero].map(([hero, cards], i) => {
-    const aegis = `TW_Box_${String(i + 1).padStart(2, '0')}`, name = `${hero}盲盒`;
+    const no = String(i + 1).padStart(2, '0'), aegis = `TW_Box_${no}`, name = `${hero}盲盒`;
+    if (!HASHED.test(art?.[no]?.big)) throw Error(`TW_BOX_ART_INVALID ${no}`);
     return {itemId: 60101 + i, aegisName: aegis, internalName: aegis, zhHantName: name, canonicalZhHant: name, aliases: [aegis, name], translationStatus: 'verified-zh-hant',
       type: 'Usable', category: 'consumable', boxSet: 'tw', stackable: true, consumable: true, equipment: false, assetStatus: 'ready', verificationGrade: 'A',
       provenance: [{tier: 1, sourceType: 'native', sourcePath: 'tools/tw-monsters/hero-cards.csv'}],
-      description: [`打開後隨機得到${hero}的一張卡片：`, ...cards.map(card => card.name)].join('\n')};
+      description: [`打開後隨機得到${hero}的一張卡片：`, ...cards.map(card => card.name)].join('\n'),
+      collectionArt: {webPath: `/ro/client/items/tw-box/${art[no].big}`, sourceWidth: 75, sourceHeight: 100, verified: true, assetRole: 'collection-art'}};
   });
 }
 export function replaceTwRows(source, rows, own = mark) {
@@ -88,12 +91,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const [card, name, , ids] = line.split(',');
     return twCardRow({card, name}, ids.split('、').map(id => mobs.get(Number(id))?.replace(/^TW/u, '天翼')), art.cards[card], types[card]);
   });
-  const heroes = lines('hero-cards.csv').map(line => { const [card, name] = line.split(','); return {card, name}; }), rows = [...cards, ...heroes.map(hero => twHeroRow(hero, types[hero.card]))], boxes = twBoxRows(heroes);
+  const heroes = lines('hero-cards.csv').map(line => { const [card, name] = line.split(','); return {card, name}; }), rows = [...cards, ...heroes.map(hero => twHeroRow(hero, types[hero.card]))], boxes = twBoxRows(heroes, art.boxes);
   const file = join(root, INDEX), text = replaceTwRows(replaceTwRows(readFileSync(file, 'utf8'), boxes, BOX_MARK), rows);
-  // A box shows 神秘紫箱's icon until it has its own: art.boxIcons {"01": sha256, ...} names those that are made.
-  const iconFile = join(root, ICONS), iconText = readFileSync(iconFile, 'utf8'), index = JSON.parse(iconText), violet = new Map(index.assets).get(index.entries.find(row => row.itemId === 617).key).png.sha256;
-  const boxIcons = Object.fromEntries(boxes.map(row => row.aegisName.slice(-2)).map(no => [no, art.boxIcons?.[no] ?? violet]));
-  const icons = replaceTwIcons(replaceTwIcons(iconText, boxes, boxIcons, BOX_KEY), [...rows, TW_TOKEN], art.icons);
+  const iconFile = join(root, ICONS), boxIcons = Object.fromEntries(Object.entries(art.boxes).map(([no, {icon}]) => [no, icon]));
+  const icons = replaceTwIcons(replaceTwIcons(readFileSync(iconFile, 'utf8'), boxes, boxIcons, BOX_KEY), [...rows, TW_TOKEN], art.icons);
   const textFile = join(root, TEXTS), texts = replaceTwTexts(replaceTwTexts(readFileSync(textFile, 'utf8'), boxes), [...rows, TW_TOKEN]);
   JSON.parse(text); JSON.parse(icons); JSON.parse(texts); writeFileSync(file, text); writeFileSync(iconFile, icons); writeFileSync(textFile, texts);
   console.log(JSON.stringify({cards: cards.length, typed: cards.filter(row => row.cardType).length, heroes: heroes.length, boxes: boxes.length}));
