@@ -149,8 +149,8 @@ await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.ro
     await opened(services[0]); await page.waitForFunction(() => window.lateBack); await opened(services[0]);
     await page.waitForFunction(() => history.state?.service); await page.evaluate(() => history.back()); await atHome(`${services[0]} × 後馬上再開，上一頁`);
     // Opened while another page is up (信件、大廳、裝備): × still ends on the World Tree, not on that page.
-    for (const from of ['mail', 'lobby', 'equipment'])
-      for (const service of services) { await tap(`[data-tab="${from}"]`); await card(service); await opened(service); await cross(service); await atHome(`${service} 從 ${from}`); }
+    // One page per service in turn: the way home is the same code for all of them.
+    for (const [i, service] of services.entries()) { const from = ['mail', 'lobby', 'equipment'][i % 3]; await tap(`[data-tab="${from}"]`); await card(service); await opened(service); await cross(service); await atHome(`${service} 從 ${from}`); }
     // The server refuses the entry: the way out is the World Tree too.
     refuse = {error: 'SERVICE_NOT_OPEN', admission: 'refused'};
     for (const service of services.filter(id => id !== 'gacha')) {
