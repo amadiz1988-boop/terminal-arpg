@@ -7,6 +7,7 @@ import {createGachaClient, createGachaHub} from '../ops/ro-stack/dashboard/poc/g
 const dashboard = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const helperUrl = new URL('http-read.mjs', dashboard);
 const transport = existsSync(helperUrl) ? await import(helperUrl) : {};
+import {gachaDispose} from './lib/service-page-source.mjs';
 const app = readFileSync(new URL('poc/gacha-v1/app.js', dashboard), 'utf8');
 const flush = async () => {for (let i = 0; i < 12; i++) await new Promise(resolve => setImmediate(resolve));};
 const deferred = () => {let resolve, reject; const promise = new Promise((a,b) => {resolve=a; reject=b;}); return {promise, resolve, reject};};
@@ -72,13 +73,11 @@ for (const action of ['hide', 'tab', 'close']) test(`${action} cancels in-flight
   const h = rig({request: () => new Promise(() => {})}); const state = observe(h.ctx.refreshEntry()); await flush();
   if (action === 'hide') h.hide();
   if (action === 'tab') {
-    const button = {dataset: {page: 'exchange'}}; h.ctx.document = {querySelectorAll: () => [button]};
-    runInNewContext(slice("document.querySelectorAll('#pages button').forEach((b) => (b.onclick", '// LIVE reads'), h.ctx);
-    button.onclick();
+    runInNewContext(slice('function showPage(', '// LIVE reads') + "\nshowPage('exchange');", h.ctx);
   }
   if (action === 'close') {
-    const button = {}; h.ctx.$ = () => button; h.ctx.bgm = {pause() {}}; h.ctx.location = {assign() {}};
-    runInNewContext(slice("$('#closeBtn').onclick", '\nNONEXISTENT'), h.ctx); button.onclick();
+    Object.assign(h.ctx, {reveal: null, iosxStopHold() {}, iosxStopPress() {}});
+    runInNewContext(gachaDispose(app), h.ctx);
   }
   await flush(); assert.equal(state.done, true, 'cancel must settle independently of fetch');
   assert.equal(h.requests[0].options.signal.aborted, true); assert.equal(h.ctx.liveEntry.onHub, false);
@@ -194,11 +193,11 @@ test('shared helper keeps HTTP error data, rejects malformed json, and never acc
 function bootstrapRig(request) {
   const h = rig({onHub: true, request});
   h.ctx.client = {pending: null}; h.ctx.SRC = {gods: '/gods/', exchange: '/exchange/'};
-  h.ctx.params = new URLSearchParams(); h.ctx.tick = () => {h.ticks = (h.ticks || 0) + 1;};
+  h.ctx.params = new URLSearchParams();
   h.ctx.window.roAssetResolver = {load: () => new Promise(() => {})};
   h.ctx.$ = () => ({replaceChildren(...nodes) {h.pageNodes = nodes;}});
   h.ctx.renderPages = () => h.ctx.pendingControls({append(...nodes) {h.pageNodes = nodes;}});
-  runInNewContext(slice('const unavailablePage =', '// ---------- World Tree music'), h.ctx);
+  runInNewContext(slice('const unavailablePage =', '\nreturn {showPage'), h.ctx);
   return h;
 }
 for (const target of ['manifest-fetch', 'manifest-json', 'catalog-fetch', 'catalog-json']) test(`bootstrap ${target} is bounded, explicit retry coalesces, optional asset loader cannot block it`, async () => {
@@ -214,7 +213,7 @@ for (const target of ['manifest-fetch', 'manifest-json', 'catalog-fetch', 'catal
   const count = h.requests.length; await flush(); assert.equal(h.requests.length, count, 'no automatic retry');
   recover = true; await Promise.all([button.onclick(), button.onclick()]);
   assert.equal(h.requests.length, count + 5, 'one explicit bootstrap: three manifests, one entry, one catalog');
-  assert.ok(h.ctx.cardCatalog); assert.equal(h.timer.tasks.size, 0); assert.equal(h.ticks, 1, 'manual retries must not start duplicate animation loops');
+  assert.ok(h.ctx.cardCatalog); assert.equal(h.timer.tasks.size, 0);
 });
 
 test('bootstrap canceled generation does not block the next deliberate entry', async () => {
@@ -234,10 +233,8 @@ test('all app-owned JSON GETs use the bounded helper, including bootstrap manife
 for (const onHub of [false, true]) test(`PK-W3: 5 page switches on an opened page (World Tree ${onHub}) read nothing but, on the World Tree, the exchange page's one readback`, async () => {
   const h = rig({onHub, request: url => Promise.resolve(reply(url === '/api/kafra' ? {charId: 7, accountId: 8, consistent: true} : {charId: 7, accountId: 8, onHub, available: true}))});
   h.ctx.cardCatalog = {};
-  const buttons = ['gacha', 'exchange'].map(page => ({dataset: {page}}));
-  h.ctx.document = {querySelectorAll: () => buttons};
-  runInNewContext(slice("document.querySelectorAll('#pages button').forEach((b) => (b.onclick", '// LIVE reads'), h.ctx);
-  for (const page of ['exchange', 'gacha', 'exchange', 'gacha', 'exchange']) {buttons.find(b => b.dataset.page === page).onclick(); await flush();}
+  const showPage = runInNewContext(slice('function showPage(', '// LIVE reads') + '\nshowPage;', h.ctx);
+  for (const page of ['exchange', 'gacha', 'exchange', 'gacha', 'exchange']) {showPage(page); await flush();}
   assert.deepEqual(h.requests.map(r => r.url), onHub ? ['/api/gacha', '/api/kafra'] : [], onHub ? 'the readback the exchange page lacked, once' : 'nothing');
   if (onHub) assert.equal(h.ctx.redeemSnapshot?.consistent, true);
 });

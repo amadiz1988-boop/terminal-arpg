@@ -363,9 +363,12 @@ class ConsumerElement extends EntryElement {
   getContext() { return null; } // No decoded art or animation frames in this entry-only fixture.
   scrollIntoView() {} focus() {}
 }
+// The auction's own program needs a real page; a stand-in reports each mount. The entry that decides whether to mount it is the real one.
+registerHooks({load: (url, context, next) => /\/poc\/auction-v1\/live-bootstrap\.mjs/.test(url)
+  ? {format: 'module', shortCircuit: true, source: 'export const mountAuction = (host, options) => { auctionMounts.push(options.query); return {dispose() {}}; };'} : next(url, context)});
 function consumerFixture(kind = 'AUCTION', {crossMap = false, status = 'CONFIRMED'} = {}) {
   const document = new ConsumerElement('document'), window = new EventTarget(), storage = store(), requests = [], navigations = [];
-  document.body = document; document.hidden = true;
+  document.body = document; document.hidden = true; document.head = {append: link => link.onload()}; globalThis.auctionMounts = navigations;
   document.createElement = tag => new ConsumerElement(tag); document.createComment = () => new ConsumerElement('comment');
   window.matchMedia = () => ({matches: false, addEventListener() {}, removeEventListener() {}});
   Object.assign(globalThis, {requestAnimationFrame: () => 1, cancelAnimationFrame() {},
@@ -439,7 +442,7 @@ consumerCase('AUCTION healthy navigation', async () => {
   try {
     await import('../ops/ro-stack/dashboard/auction-shell.mjs');
     f.tab.click(); await f.settle();
-    assert.deepEqual(f.navigations, ['/poc/auction-v1/live.html?tab=market'], 'healthy CONFIRMED auction must navigate once');
+    assert.deepEqual(f.navigations, ['tab=market'], 'healthy CONFIRMED auction must navigate once');
     assert.equal(f.posts().length, 1);
     assert.equal(f.requests.filter(r => r.path === '/api/auction').length, 0, 'entry metadata already arrived in the receipt');
   } finally { f.close(); }
@@ -472,7 +475,7 @@ consumerCase('AUCTION cross-map navigation', async () => {
     await import('../ops/ro-stack/dashboard/auction-shell.mjs'); f.tab.click(); await f.settle();
     assert.deepEqual(f.navigations, [], 'navigation waits for the actual media ended event');
     f.document.querySelector('.service-entry-film').dispatchEvent(new Event('ended')); await f.settle();
-    assert.deepEqual(f.navigations, ['/poc/auction-v1/live.html?tab=market']);
+    assert.deepEqual(f.navigations, ['tab=market']);
     assert.equal(f.posts().length, 1); assert.equal(f.requests.filter(r => servicePath(r.path)).length, 0);
   } finally { f.close(); }
 });

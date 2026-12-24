@@ -287,6 +287,7 @@ async function refreshEntry(scope = captureLiveScope(), {fresh = false} = {}) {
       onState: pushed => walletView.apply(pushed),
       // Native hint (no snapshot) or a re-entered push (reconnect, new epoch, a hint dropped for this slow reader): one entry read.
       onReenter: () => gachaHub.hinted(),
+      onTaken: () => abortLiveScope(true), // another device took the character: the draw in flight no longer reveals here; 繼續 goes on with a new scope
       onService: data => {
         if (data.serviceKind === 'GACHA' && data.snapshot == null) { gachaHub.hinted(); return; }
         if (data.serviceKind !== 'GACHA' || data.snapshot?.charId !== liveEntry?.charId || olderEntry(data.snapshot)) return;

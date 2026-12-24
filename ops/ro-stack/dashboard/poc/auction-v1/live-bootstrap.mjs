@@ -41,16 +41,9 @@ const messages = {
 };
 const message = (code) => messages[code] || ReasonText.display(code);
 let opening = false, closed = false, retryButton = null, push = null, live = null;
-let lifetime = globalThis.CommandTracking.scope(), resumeOnPageshow = false;
+let lifetime = globalThis.CommandTracking.scope();
 const current = () => !closed && !lifetime.signal.aborted;
-function suspend(reason = 'closed') { resumeOnPageshow = reason === 'pagehide' && !closed; closed = true; lifetime.abort(); client.detach(); push?.stop(); push = null; }
-window.addEventListener('pagehide', () => suspend('pagehide'));
-window.addEventListener('g211-command-scope-end', () => suspend('scope-end'));
-window.addEventListener('pageshow', event => {
-  if (!event.persisted || !closed || !resumeOnPageshow) return;
-  resumeOnPageshow = false;
-  closed = false; opening = false; lifetime = globalThis.CommandTracking.scope(); void open();
-});
+function dispose() { closed = true; lifetime.abort(); client.detach(); push?.stop(); push = null; }
 function showResult(result) {
   if (!current()) return;
   if (result.cells?.some(cell => cell === 'mailMeta' || cell === 'watchMeta')) {
@@ -77,7 +70,8 @@ async function open() {
   push = connectServicePush({characterId: client.raw.charId, accountId: client.raw.accountId,
     onMail: data => {if (owns() && client.acceptMailEvent(data)) window.dispatchEvent(new Event('auction:native-update'));},
     onService: data => {if (owns() && data.snapshot && client.acceptPush(data.snapshot)) window.dispatchEvent(new Event('auction:native-update'));},
-    onState: state => {if (owns()) client.acceptLive(state);}});
+    onState: state => {if (owns()) client.acceptLive(state);},
+    onReenter: () => {if (!closed && lifetime === origin && origin.signal.aborted) {opening = false; lifetime = globalThis.CommandTracking.scope(); void open();}}}); // back after another device had the character
   // The service connection installs the writer after the opening read. Rebind
   // the metadata observer to that writer before C8 can deliver a saved receipt.
   client.detach(); client.acceptPush(client.raw);
@@ -113,5 +107,5 @@ async function open() {
     }
   } finally { if (lifetime === origin) opening = false; }
 }
-return {opened: open(), dispose: suspend, get live() { return live; }};
+return {opened: open(), dispose, get live() { return live; }};
 }

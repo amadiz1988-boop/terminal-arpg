@@ -7,6 +7,7 @@ import * as gacha from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs'
 import {readJson} from '../ops/ro-stack/dashboard/http-read.mjs';
 import {commandAdmissionRefused} from '../ops/ro-stack/dashboard/command-post.mjs';
 import {commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
+import {gachaScript, pageShell} from './lib/service-page-source.mjs';
 const source = readFileSync(new URL('../ops/ro-stack/dashboard/poc/gacha-v1/app.js', import.meta.url), 'utf8');
 const flush = async () => {for (let i = 0; i < 16; i++) await new Promise(r => setImmediate(r));};
 const reply = (data, status = 200) => ({ok: status < 400, status, json: async () => data});
@@ -39,8 +40,9 @@ function rig({page = 'gacha', request, pending = false, live = true} = {}) {
     button(label) {const walk = n => n && typeof n === 'object' ? [n, ...(n.children || []).flatMap(walk)] : []; return walk(getNode('#page')).find(n => n.tag === 'button' && n.textContent === label);},
     fire() {for (const [id, {fn}] of [...timers]) {timers.delete(id); fn();}},
     get(name) {return runInNewContext(name, ctx);}, hide() {listeners.get('pagehide')();}};
-  const script = source.slice(0, source.indexOf('// ---------- World Tree music')).replace(/^import .*;\r?\n/gm, '').replace('export const WORLD_TREE_BGM', 'const WORLD_TREE_BGM');
-  runInNewContext(script, ctx);
+  ctx.page_ = {shell: pageShell(), query: 'page=' + page, LIVE: live, onClose() {}};
+  runInNewContext(gachaScript(source), ctx);
+  for (const tab of tabs) tab.onclick = () => runInNewContext('showPage(' + JSON.stringify(tab.dataset.page) + ')', ctx);
   return h;
 }
 test('push during successful Kafra read cannot create a sticky read failure', async () => {

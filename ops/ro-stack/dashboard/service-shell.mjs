@@ -75,8 +75,8 @@ export function mountScope(root) {
 }
 
 // 和 service-push.mjs 的 connectServicePush 同樣的呼叫方式，但不另開連線：吃遊戲頁那一條已經收到的（app.js 發的 native:* 事件）。
-// 斷線鎖定、30 秒回登入、被別台接手都由遊戲頁自己處理，所以這裡沒有 onLock／onTimeout／onTaken。
-export function connectPagePush({characterId, onMail = () => {}, onService = () => {}, onReenter = () => {}, onPosition = () => {}, onState = () => {}} = {}) {
+// 斷線鎖定、30 秒回登入都由遊戲頁自己處理。被別台接手：遊戲頁收掉所有指令觀察（CommandTracking.cancelAll），這裡跟著叫 onTaken，送出中的那一次不再接著播。
+export function connectPagePush({characterId, onMail = () => {}, onService = () => {}, onReenter = () => {}, onPosition = () => {}, onState = () => {}, onTaken = () => {}} = {}) {
   const life = new AbortController(), listen = (type, fn) => window.addEventListener(type, ({detail}) => fn(detail), {signal: life.signal});
   const own = state => Number(state?.character?.charId) === characterId;
   listen('native:mail', onMail);
@@ -88,6 +88,10 @@ export function connectPagePush({characterId, onMail = () => {}, onService = () 
     onState(state);
   });
   listen('native:reenter', () => onReenter({reason: 'reconnect'}));
+  const watchTaken = () => globalThis.CommandTracking.scope(life.signal).signal.addEventListener('abort', () => {
+    if (!life.signal.aborted) { watchTaken(); onTaken(); }
+  }, {once: true});
+  watchTaken();
   return {stop: () => life.abort(), isLocked: () => false};
 }
 

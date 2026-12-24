@@ -26,7 +26,7 @@ class Element extends EventTarget {
 }
 function rig(t, {panel = false, auction = false} = {}) {
   t.mock.timers.enable({apis: ['setTimeout']});
-  const elements = new Map(['#game', '#mainMailBadge', '#mailPanel', '#mail', '#auction', '#panel', '#sheetBody', '#sheetTitle', '#sheet', '.preview-note', '#closeBtn'].map(k => [k, new Element()]));
+  const elements = new Map(['#game', '#mainMailBadge', '#mailPanel', '#mail', '#auction', '#panel', '#sheetBody', '#sheetTitle', '#sheet', '.preview-note'].map(k => [k, new Element()]));
   let opened = false, snapshotRead = () => response(snapshot());
   const document = new EventTarget(); document.body = new Element(); document.hidden = true;
   document.createElement = () => new Element(); document.querySelectorAll = () => [];
@@ -44,28 +44,30 @@ function rig(t, {panel = false, auction = false} = {}) {
   const saved = new Map(Object.keys(values).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries(values)) Object.defineProperty(globalThis, key, {value, writable: true, configurable: true});
   t.after(async () => {
-    window.dispatchEvent(new Event('pagehide')); window.AUCTION_LIVE?.client.detach(); globalThis.CommandTracking?.cancelAll(); delete globalThis.stateWriter;
+    window.dispatchEvent(new Event('pagehide')); api.life?.dispose(); globalThis.CommandTracking?.cancelAll(); delete globalThis.stateWriter;
     await flush();
     for (const [key, descriptor] of saved) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key]; }
   });
   const emit = detail => window.dispatchEvent(new CustomEvent('native:mail', {detail}));
-  return {document, window, requests, elements, streams, emit, read(fn) {snapshotRead = fn;},
+  const api = {document, window, requests, elements, streams, emit, read(fn) {snapshotRead = fn;},
     clickMail() { const event = new Event('click'); Object.defineProperty(event, 'target', {value: {closest: selector => selector === '[data-tab="mail"]'}}); document.dispatchEvent(event); },
     open(value) {opened = value; document.hidden = false;},
     async load() {
       if (auction) {
         // Use the real service consumer with an in-memory transport, not a second runtime.
-        await import('../ops/ro-stack/dashboard/service-push.mjs');
+        const {connectServicePush} = await import('../ops/ro-stack/dashboard/service-push.mjs');
         globalThis.StateDelta.StateEventSource = class extends EventTarget {
           constructor() { super(); streams.push(this); } close() {}
         };
         document.hidden = false;
-        await import(new URL(`../ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs?u2=${crypto.randomUUID()}`, import.meta.url));
+        const {auctionLife} = await import(new URL(`../ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs?u2=${crypto.randomUUID()}`, import.meta.url));
+        api.life = auctionLife({document, window, connectServicePush, showPage() {}}); await api.life.opened;
       } else {
         await import(new URL(`../ops/ro-stack/dashboard/auction-shell.mjs?u2=${crypto.randomUUID()}`, import.meta.url));
         if (panel) await import(new URL(`../ops/ro-stack/dashboard/mail-panel.mjs?u2=${crypto.randomUUID()}`, import.meta.url));
       }
     }};
+  return api;
 }
 
 test('U2 PK-W2 hints after the opening read add no read; a pushed row is shown', async t => {
@@ -300,7 +302,7 @@ test('U2 open panel ignores other characters and malformed hints; snapshot/summa
 test('U2 auction live consumes mid/lost hints through real service mail events without GET', async t => {
   const h = rig(t, {auction: true}); await h.load();
   assert.equal(h.streams.length, 1);
-  const client = h.window.AUCTION_LIVE.client, before = h.requests.length;
+  const client = h.life.live.client, before = h.requests.length;
   let updates = 0; h.window.addEventListener('auction:native-update', () => updates++);
   const emit = data => { const event = new Event('mail'); event.data = JSON.stringify({cid: 7, ...data}); h.streams[0].dispatchEvent(event); };
   emit({mid: '2'});
