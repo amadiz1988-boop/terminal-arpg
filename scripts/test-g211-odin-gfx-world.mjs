@@ -12,8 +12,8 @@ import { groundVsFill, modelGlslFill } from './gen-odin-rbl-bundle.mjs';
 import { gfxCallLog } from './lib/odin-gfx-test-rig.mjs';
 import { BAKE_LIGHT, BAKE_MANIFEST, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, SHADOW_FS, SHADOW_VS, WORLD_PACK, worldOf, worldOn, worldUrl } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
-import { GAME_DAY, gameSun, sunVector } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
-import { ARC, PLANES, PUNCH, WORLD, createWorld, leafy, overcast, punch, crcOf, facing, nearArea, shadowArea, skyLight, softAt, sunMatrices, topDown, unpackVerts, visAt, wallCap, wireWorld, wrapOf } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
+import { boundary, GAME_DAY, gameSun, sunVector, WEATHER, weatherAt } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { ARC, PLANES, PUNCH, WORLD, shadowOf, createWorld, leafy, overcast, punch, crcOf, facing, nearArea, shadowArea, skyLight, softAt, sunMatrices, topDown, unpackVerts, visAt, wallCap, wireWorld, wrapOf } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
 import { worldAnimated, worldGround, worldModels, worldRead } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
 import { STACK } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
 import { bakeMedia } from '../ops/ro-stack/dashboard/opening-preload.mjs';
@@ -175,6 +175,22 @@ void test('影子用的太陽：最高 50 度、最低 23 度；早上在東南�
   }
   assert.ok(day > 250 && behind / day < 0.15, `白天影子藏在背後 ${behind}／${day}`); assert.ok(slow / n > 0.75, '大半天每秒轉不到 0.05 度（影子圖三秒以上才重畫一次）');
   const pm = skyLight(sunVector(gameSun(1798002330000).elev, gameSun(1798002330000).az), ARC).dir, old = [-0.5, -0.7071, -0.5]; assert.ok(deg(Math.acos(pm.reduce((a, x, i) => a + x * old[i], 0))) < 8, '下午和原版固定的方向差不到 8 度');
+});
+// 接好線、載好包的一份；env.weather 直接改就是換天氣
+async function wired() {
+  const r = rig(), env = { sun: { elev: 60, az: 180 }, tod: { sun: [1, 1, 1], sky: [1, 1, 1], tint: [1, 1, 1], night: 0 }, weather: { sunDim: 1 }, indoor: false }, verts = new Float32Array(9 * COUNT); let bake = null;
+  const lit = wireWorld({ on: true, gl: r.gl, WebGL: { createShaderProgram: () => ({ uniform: new Proxy({}, { get: (_, k) => k }), attribute: {} }) }, glState: r.state, programs: {}, put() {}, uni: (p, n) => n, hero: () => null, Altitude: {}, GraphicsSettings: {}, EffectManager: { render() {} }, Ground: { render() {}, g8lMesh: r.floor }, Models: { render() {} }, AnimatedModels: null, fetchBlob: async url => ({ blob: async () => files()[url.split('/').pop().split('?')[0]] }), frame: () => ({ state: { bake: true, sky: true, lamps: true }, env, bake, light: [0, -1, 0], comp: 1 }) });
+  const going = lit.load({ rect: [0, 0, 9, 9], world: { ...W, crc: crcOf(verts) } }, () => true); lit.arrive(verts); bake = await going; return { lit, env };
+}
+void test('落地影多濃＝直射陽光多強（連續）：陰雨、暴風雨、濃霧、下雪沒有；沙塵在中間；落葉、櫻花差不多全濃。天氣轉換的那幾分鐘每一秒都只變一點點，不會突然出現或消失', async () => {
+  for (const k of ['cloudy', 'drizzle', 'rain', 'storm', 'fog', 'snow', 'smog']) assert.equal(shadowOf(WEATHER[k].sunDim), 0, k); assert.equal(shadowOf(WEATHER.clear.sunDim), 1); assert.ok(shadowOf(WEATHER.sand.sunDim) > 0.1 && shadowOf(WEATHER.sand.sunDim) < 0.6); for (const k of ['sakura', 'leaves']) assert.ok(shadowOf(WEATHER[k].sunDim) > 0.8, k);
+  const { lit, env } = await wired(), look = ms => { env.weather = weatherAt('prontera', ms); lit.step(1, () => sunVector(50, 220)); return { dark: 1 - lit.now.veil, sun: lit.now.sun[1], sky: lit.now.sky[1] }; }; let turns = 0;
+  for (let k = 1; k < 400 && turns < 6; k++) {
+    const w = weatherAt('prontera', boundary(k)), [a, b] = [w.prevKind, w.kind].map(x => shadowOf(WEATHER[x].sunDim)); if (Math.abs(a - b) < 0.9) continue; turns++; let was = look(boundary(k) - 5e3), first = was.dark; assert.ok(Math.abs(first - a) < 1e-9);
+    for (let s = -4; s < 250; s++) { const n = look(boundary(k) + s * 1e3); assert.ok(Math.abs(n.dark - was.dark) < 0.015, `影子一秒變了 ${n.dark - was.dark}`); assert.ok((n.dark - was.dark) * (b - a) >= -1e-9, '只往一個方向'); for (const c of ['sun', 'sky']) assert.ok(Math.abs(n[c] / was[c] - 1) < 0.02, `${c} 一秒變了 ${n[c] / was[c]}`); was = n; } assert.ok(Math.abs(was.dark - b) < 1e-9);
+  } assert.equal(turns, 6, '放晴、變天都碰到');
+  const world = () => lit.diagnostics().drawn, frames = n => { for (let i = 0; i < n; i++) lit.shade(view, proj, null, null, { env: [1, 1, 1] }); }, at = (dim, az) => { env.weather = { ...WEATHER.clear, sunDim: dim }; lit.step(1, () => sunVector(50, az)); };
+  at(1, 220); frames(9); const fine = world(); assert.ok(fine > 0); for (let i = 0; i < 9; i++) { at(0.55, 200 - i * 10); frames(3); } assert.equal(world(), fine, '陰雨天太陽再怎麼走，影子圖一次都不畫'); at(1, 100); frames(9); assert.ok(world() > fine, '放晴就重畫');
 });
 void test('地面的明暗：晴天白天影子裡剩曬到處的三到四成、偏藍，曬到的地方偏暖；陰雨天、夜裡、洞穴一點都不動', () => {
   assert.deepEqual(punch(0.9, 0), { sun: [1, 1, 1], sky: 1, warm: WORLD.warm, wall: 1 }); assert.deepEqual(punch(0.1, 0), punch(0.9, 0));

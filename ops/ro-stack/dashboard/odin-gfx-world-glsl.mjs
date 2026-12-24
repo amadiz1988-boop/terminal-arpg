@@ -15,11 +15,11 @@ const SHADOW = [
   'float g211Shadow(vec3 p, float far) { vec3 s = uG211ShM * vec4(p, 1.0); vec2 e = abs(s.xy - 0.5); float o = uG211ShK.z < 0.5 ? 1.0 : max(uG211ShK.y, smoothstep(0.43, 0.5, max(e.x, e.y))); if (o >= 1.0) return far;',
   '  vec2 d = vec2(uG211ShK.x, uG211ShK.x * 0.4); return mix(0.5 * (texture(uG211Sh, vec4(s.xy + d, 0.0, s.z)) + texture(uG211Sh, vec4(s.xy - d, 0.0, s.z))), far, o); }',
 ].join(NL);
-// 光影包這條路的調色：樣子和 g211Grade（強度 0.6）一樣，三段合成一段、每點少 17 個指令：亮度只算一次、冷暖分色用直線代替 smoothstep（差不到 0.5%）；最後亮部慢慢收、不爆掉（0.9 以下不動、1.1 收到 1；太早收，白石地的石縫會變淡），放在乘完時段色之後，夜燈才亮得起來
+// 光影包這條路的調色：樣子和 g211Grade（強度 0.6）一樣，三段合成一段、每點少 17 個指令：亮度只算一次、冷暖分色用直線代替 smoothstep（差不到 0.5%）；最後亮部慢慢收、不爆掉（0.8 以下不動、1.2 收到 1；範圍太窄，曬到太陽的白石板會變成一片白、看不到石紋），放在乘完時段色之後，夜燈才亮得起來
 const grade = roll => ['float g211GrayK = 1.0;', ['float g211GrayK = 1.0;',
   'vec3 g211GradeW(vec3 c) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(c, l * vec3(0.95, 0.98, 1.04), uG211Gray * g211GrayK);',
   '  c = (c * (vec3(1.02856, 1.04152, 1.07392) + vec3(0.0324, 0.00648, -0.05832) * clamp(l * 1.4286 - 0.2143, 0.0, 1.0)) - 0.048 * l) * (1.0 + uG211TintD);', `  ${roll} }`].join(NL)];
-const GRADE = grade('c = min(c, 1.1); vec3 x = max(c - 0.9, 0.0); return c - 2.5 * x * x;');
+const GRADE = grade('c = min(c, 1.2); vec3 x = max(c - 0.8, 0.0); return c - 1.25 * x * x;');
 const GRADE_M = grade('c = min(c, 1.25); vec3 x = max(c - 0.75, 0.0); return c - x * x;'); // 房屋：曬到太陽的牆常到 1.2 倍，早一點開始收（0.75 起、1.25 收到 1），牆的紋理才留得住；每點一樣多
 const GRADED = ['fragColor.rgb = g211Grade(fragColor.rgb);', 'fragColor.rgb = uG211World > 0.5 ? g211GradeW(fragColor.rgb) : g211Grade(fragColor.rgb);'];
 // 霧改在頂點算：深度和原廠片段那一式相同（gl_FragCoord.z ÷ w 就是 (z＋w)/2，直線內插），每點少 9 個指令
