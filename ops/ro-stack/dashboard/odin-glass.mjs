@@ -222,12 +222,19 @@ export function pushedDrops(cap = GLASS.rub.push) {
   };
 }
 
+// 鏡頭這一格是不是硬切（一趟版：硬切那一格的縮圖要當格重畫，不能用上一格的）：朝向差約 14 度以上，或眼睛移了 2 格以上；還沒有上一格（was 全是 0）也算。
+// 平常最快的環繞每格 0.1 度、走路每格 0.05 格（門檻同樣品頁第一階段的累積，g211-fps-layers/sample/src/render.mjs）
+export function cameraLeap(view, was) {
+  const eye = (m, i) => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]);
+  return !view || view[2] * was[2] + view[6] * was[6] + view[10] * was[10] < 0.97 || Math.hypot(eye(view, 0) - eye(was, 0), eye(view, 1) - eye(was, 1), eye(view, 2) - eye(was, 2)) > 2;
+}
+
 // Legacy pieces: gl, PostProcess, Damage（Renderer/Effects/Damage.js）、createProgram（WebGL.createShaderProgram）。enabled()：畫面增強設定；
 // strength()：關／淡／標準；standDown()：Legacy 排在我們前面的 VerticalFlip／Blind／效能模式（odin-dof 同一組）；hero()：主角在畫面的 uv（y 向上）；
 // map()：目前地圖名；clock()：伺服器時刻 ms；vendorRain()：原廠 EF_RAIN 開著；camera()：Camera.modelView（光暈位置、斜流方向、環境倒影）；projection()、lamps()：Camera.projection、城鎮的夜燈（odin-gfx lamps；燈附近的指紋與刮痕）；
 // covered()：玩家不是在看風景（用服務、開大視窗；頁面 lobby-stage.mjs sceneryCovered，唯一來源）；fine()：細節幾成（1 標準、0 省電）、air()：薄霧、光暈、影子幾成（畫質平衡器）；now()：單調時鐘。
 export function installGlass({ gl, PostProcess, Damage, createProgram, enabled = () => true, strength = () => STRENGTH[DEFAULT_STRENGTH], fine = () => 1, air = () => 1, standDown = () => false,
-  hero = () => [0.5, 0.5], map = () => '', clock = () => Date.now(), vendorRain = () => false, camera = () => null, projection = () => null, lamps = () => [], covered = () => false, now = () => performance.now(), lean = () => true }) { // lean：省力玻璃（FPS-L1 R4，預設開）；false＝退回舊玻璃（整個畫面都走 COMP_FS）
+  hero = () => [0.5, 0.5], map = () => '', clock = () => Date.now(), vendorRain = () => false, camera = () => null, projection = () => null, lamps = () => [], covered = () => false, now = () => performance.now(), plan = () => null, lean = () => true }) { // lean：省力玻璃（FPS-L1 R4，預設開）；false＝退回舊玻璃（整個畫面都走 COMP_FS）
   const P = { comp: createProgram(gl, COMP_VS, COMP_FS), dirt: createProgram(gl, GLASS_VS, DIRT_FS), layer: createProgram(gl, GLASS_VS, LAYER_FS), wet: createProgram(gl, GLASS_VS, LITE_FS.wet), dry: createProgram(gl, GLASS_VS, LITE_FS.dry), all: createProgram(gl, GLASS_VS, LITE_FS.all), mote: createProgram(gl, COMP_VS, MOTE_FS) };
   const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, null);
   const target = (w, h) => {
@@ -328,6 +335,11 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     sent.set(prog, t); return t;
   }
   const send = (g, prog) => (part('thrift') ? thrifty(prog, g) : g);
+  // 一趟版（FPS-L1 R7，12/24；預設不開，先給樣品頁在手機上量）：plan() 回 'one'＝場景畫完直接在最後那張畫布上一趟畫完（合成＋水珠），中間不換畫布、不上傳；
+  // 縮圖（連縮圖鏈）、模糊、光暈圖、乾玻璃的光圖用上一格的，等這一格全部畫完（傷害數字也畫完）才更新給下一格；鏡頭硬切、還沒有圖的那一格照舊當格先畫。
+  // 每格上傳的水滴資料提到開始畫最後那一趟之前（路徑圖本來就在前面）。回 'early'＝只有上傳提前那一樣（量原因用）。算式一行沒動；執行中 lean(false) 一樣退回舊玻璃
+  const mode = () => (leanOff ? null : plan()), early = () => { const m = mode(); return m === 'one' || m === 'early'; };
+  let after = null; // 一趟版：這一格畫完才做的事（PostProcess.render 的最後）
   const drops = createWaterLayer({ gl, createProgram, fill: draw, toss, send });
   // 髒污貼圖：安裝時（logo 期間）畫一次，一直留著（256×448 RGBA8，約 450 KB）
   const dirt = target(...GLASS.dirt);
@@ -359,13 +371,16 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     g.activeTexture(g.TEXTURE0);
     // 縮圖（水珠裡的倒影、霧裡散過來的光都讀它）：舊玻璃只有平衡器收掉薄霧之後才隔一格縮。省力玻璃（FPS-L1 R4）隔一格才縮（上一張要還在 50 毫秒內：畫面本來就慢的時候每格都縮），鏡頭沒動時每 GLASS.slowMs 才縮一次——水珠裡的倒影、糊掉的霧光慢一格看不出來
     const view0 = camera(), still = Boolean(view0) && viewWas[15] !== 0 && !viewWas.some((v, i) => Math.abs((view0[i] ?? 0) - v) > 1e-4), keep = part('skip') ? (frames % 2 === 1 && t - smallAt < 50) || (still && t - smallAt < GLASS.slowMs) : !(soft > 0) && frames % 2 === 1;
-    const small = water || fog > 0.02 || p.mist > 0.02 ? drops.shrink(g, input, W, H, p.bokeh, keep) : null, h = hero(); if (small && drops.fresh()) smallAt = t;
+    const one = mode() === 'one', first = early(), hold = one && !cameraLeap(view0, viewWas);
+    const small = water || fog > 0.02 || p.mist > 0.02 ? drops.shrink(g, input, W, H, p.bokeh, keep || hold) : null, h = hero(); if (small && drops.fresh()) smallAt = t;
+    const lag = hold && !(small && drops.fresh()), late = one ? [] : null; // lag：這一格的小圖用上一格的（剛好沒有圖、所以當格畫了的那一格不算）；late：畫完才更新的
     slant += (p.slant - slant) * Math.min(1, Math.max(0, t - slantAt) / GLASS.slantMs); slantAt = t; // 風向／鏡頭轉了：斜度慢慢跟上，水滴不會整片跳
     let n = 0;
     if (water) {
       if (rainAt === null) { rain.fill(p.dew * share, size, p.fall > 0.3 ? 6 : 3); dried = p.fall > 0 ? 1 : p.wet; } else { const dt = Math.max(0, t - rainAt) / 1000; rain.step(dt, size, { rain: p.fall, slant, share }); dried += ((p.fall > 0 ? 1 : p.wet) - dried) * Math.min(1, dt); }
       rainAt = t; n = rain.pack(drops.data, drops.cap, slant, dried);
       if (beads) for (const b of beads.list) { if (n >= drops.cap) break; const k = Math.min(1, 1 / asp), a = n * 4, c = a + drops.cap * 4; if (b.v > 0) rain.mark(b.x * size[0], b.y * size[1] + b.r * 0.3 * k, b.r * 0.66 * k, size); drops.data.set([b.x * size[0], b.y * size[1], b.r * 0.55 * k, Math.min(0.55, b.v * 2.6) + 0.06], a); drops.data.set([(n * 0.618) % 1, Math.min(1, b.a), 0, b.v], c); drops.data.fill(0, a + drops.cap * 8, a + drops.cap * 8 + 4); n++; } // 被手指推開的水珠（R2 ③）
+      if (first) drops.put(g); // 這一格的水滴資料現在就傳（還沒開始畫最後那一趟）
     } else if (rainAt !== null) { rain.clear(); rainAt = null; }
     if (!small) freeWater(); // 乾了、霧散了：縮圖、水珠資料都還回去
     const lazy = part('coarse') && !mask && !beads && frames % 2 === 0 && t - pathAt < 50, path = water ? drops.path(g, rain, lazy) : null; if (water && !lazy) pathAt = t; // 省力玻璃：路徑圖隔一格才上傳（水滴照樣每格算，圖晚一格；畫面很慢、手擦中照舊每格傳）。和縮圖錯開：縮圖在偶數格做（上面的 keep），路徑圖在奇數格傳，兩格差不多重
@@ -377,7 +392,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     const fresh = anew || (moved && soft > 0) || t - lightAt >= (soft > 0 ? GLASS.lightMs : GLASS.slowMs); if (fresh) lightAt = t;
     if (dry) {
       const [wx, wz] = env?.weather?.windDir ?? [1, 0], v = GLASS.drift * dt; [wx, wz, wz, -wx].forEach((d, i) => { drift[i] = (drift[i] + d * v) % 1; });
-      if (fresh) {
+      if (fresh) { const paint = () => {
         const m = P.dirt.uniform, F = cameraFrame(view), K = p.key, bare = 1 - p.dew, sun = (p.flare + p.dirt * 5) * bare, [ex, ez] = F.eye.map(v => v * 0.01); lightIn = X2; // bare：濕玻璃上看不到指紋、刮痕，讓給水珠；ex、ez：樹影在 100 格外（視差：主角往東走，它往西退，比地面慢得多）
         // 光源：白天＝太陽；夜裡＝月亮＋畫面上的燈
         const L = sun > 0.01 ? [[...p.sun, sun, 3.2, ...p.sunCol]] : K.moon * bare > 0.01 ? [[...K.at, K.moon * bare, 2.2, 0.62, 0.74, 1]] : []; if (p.bokeh * bare > 0) L.push(...lampsOnScreen(lamps(), view, projection(), 4 - L.length).map(l => [l[0], l[1], l[2] * bare, ...l.slice(3)]));
@@ -386,15 +401,16 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
         g.uniform1f(m.uPart, 1); g.uniform1f(m.uAspect, W / Math.max(1, H)); g.uniform1f(m.uPane, p.pane); g.uniform1f(m.uSkyK, K.sky); g.uniform3f(m.uKey, ...K.dir); g.uniform3f(m.uKeyCol, ...K.col); g.uniform3f(m.uSkyCol, ...K.skyCol);
         g.uniformMatrix3fv(m.uEnv, false, [...F.right, ...F.up, ...F.back]); g.uniform4f(m.uEnvOff, drift[0], drift[1], drift[2] + 1.2 * (0.8 * ex + 0.6 * ez), drift[3] + 0.686 * (0.8 * ez - 0.6 * ex)); // 樹影那層轉了 37°、縮放 1.2／0.686（DIRT_FS leaf）
         g.uniform1f(m.uGain, K.gain); g.uniform1f(m.uSoft, K.soft); g.uniform1f(m.uMax, GLASS.light); g.uniform1i(m.uLampN, L.length); g.uniform4fv(m['uLamp[0]'], LP); g.uniform3fv(m['uLampCol[0]'], LC); draw(P.dirt);
-      }
+      }; if (lag && !anew) late.push(paint); else paint(); }
     }
     // 光在濕玻璃、霧上往前散的光暈：太陽或月亮（真的位置）（燈火直接用縮圖裡真的亮著的那幾塊，COMP_FS）
     const F = cameraFrame(view), sun = lightOnGlass(F, p.key.dir, null), lampC = LAMP.map(v => v * 1.5 * p.bokeh);
-    const lit = Math.max(...p.beam) * p.key.front > 0.004, haze = small && fog + film + p.mist > 0.001 ? drops.mist(g, lampC, part('skip') && !drops.fresh()) : null, glow = small && lit && soft > 0 ? drops.halo(g, { at: p.key.at, col: p.beam, k: p.key.front * soft, size, film: (0.35 + 0.45 * p.dew) * p.low, spread: mix(4.6, 3.0, (p.low - 1) / 0.6), mist: Math.min(1, p.mist * 1.2 + fog * 0.3), max: GLOW_MAX }) : null;
+    let sunny = null; const lit = Math.max(...p.beam) * p.key.front > 0.004, haze = small && fog + film + p.mist > 0.001 ? (lag ? drops.mist(g, lampC, true) : drops.mist(g, lampC, part('skip') && !drops.fresh())) : null, glow = small && lit && soft > 0 ? drops.halo(g, sunny = { at: p.key.at, col: p.beam, k: p.key.front * soft, size, film: (0.35 + 0.45 * p.dew) * p.low, spread: mix(4.6, 3.0, (p.low - 1) / 0.6), mist: Math.min(1, p.mist * 1.2 + fog * 0.3), max: GLOW_MAX }, lag) : null;
+    if (lag && small && !keep) late.push(() => { drops.shrink(g, input, W, H, p.bokeh, false); smallAt = t; if (haze) drops.mist(g, lampC, false); if (glow) drops.halo(g, sunny, false); });
     const veil = glow ? 1.1 * (p.low - 0.6) * p.dew * Math.max(...p.beam) * p.key.front * soft : 0; // 水氣把直射光散掉多少：太陽越低、玻璃越濕越多（逆光時景物變成剪影）
     const half = Math.atan(1 / (projection()?.[5] ?? 2.4)), top = F.back[1] * Math.cos(half) + Math.sqrt(Math.max(0, 1 - F.back[1] ** 2)) * Math.sin(half); // 畫面上緣那條視線的仰角（sin）：大於 0 看得到天
     // 怪貼在玻璃上（over）：牠身上也有雨滴，要一張水滴厚度圖（同一批水珠，1/4 大小；沒有怪就不畫）
-    const wetOn = { n, size, fine: rich, hero: h, spare: GLASS.spare, k: Math.min(1, seen) * Math.min(1, 3 * p.k), up: [-F.right[1], -F.up[1], F.back[1]], sun: sun.cam, sunAt: p.key.at, sunCol: p.beam, sky: p.sky, skyIn: smooth(0.02, 0.18, top), lamp: lampC, glow, glowMax: GLOW_MAX, veil }, field = water && over?.live() ? ensure(W, H, 'f') : giveBack('f') ?? null;
+    const wetOn = { loaded: first, n, size, fine: rich, hero: h, spare: GLASS.spare, k: Math.min(1, seen) * Math.min(1, 3 * p.k), up: [-F.right[1], -F.up[1], F.back[1]], sun: sun.cam, sunAt: p.key.at, sunCol: p.beam, sky: p.sky, skyIn: smooth(0.02, 0.18, top), lamp: lampC, glow, glowMax: GLOW_MAX, veil }, field = water && over?.live() ? ensure(W, H, 'f') : giveBack('f') ?? null;
     if (water) {
       const back = mix(GLASS.rub.rainS[0], GLASS.rub.rainS[1], clamp01(p.rain)) * 1000; rainT = (rainT + (p.fall > 0 ? Math.min(0.1, Math.max(0, t - beadT) / 1000) * Math.min(1, 0.2 + 0.8 * p.fall) : 0)) % 36000; beadT = t;
       Object.assign(wetOn, { px: 1 / Math.max(W, H), beads: GLASS.beads, share: share * mix(GLASS.save, 1, rich) * mix(GLASS.thin, 1, soft), cast: lit ? 2.2 * soft : 0, time: rainT, wet: p.rain > 0 ? Math.min(1, p.wet * 1.5) : p.dew, dense: p.rain > 0 ? 1 : 0.72,
@@ -433,13 +449,15 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     for (const i of [11, 10, 4, 3, 2, 1]) { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, null); } g.activeTexture(g.TEXTURE0);
     PostProcess.afterRenderPass(g);
     if (blend) g.enable(g.BLEND); if (depth) g.enable(g.DEPTH_TEST);
+    after = late?.length ? () => { const b = g.isEnabled(g.BLEND), d = g.isEnabled(g.DEPTH_TEST); g.disable(g.BLEND); g.disable(g.DEPTH_TEST); g.activeTexture(g.TEXTURE0); for (const f of late) f();
+      g.bindTexture(g.TEXTURE_2D, null); PostProcess.afterRenderPass(g); g.viewport(0, 0, W, H); if (b) g.enable(g.BLEND); if (d) g.enable(g.DEPTH_TEST); } : null;
   }
   // 暖機（logo 期間）：每支程式在 4×4 的暫存目標各畫一次、強度 0（當成下過雨、太陽正對著：水珠、影子、光暈都會畫到），然後放掉。輸入用髒污圖：拿目標自己當輸入，瀏覽器會擋掉那次畫（合成就沒暖到）
   {
     const w = target(4, 4);
     pass(gl, dirt.tex, { framebuffer: w.fb, width: 4, height: 4 }, { ...glassParams(null, 0), on: true, wet: 1, dew: 1, beam: [1, 1, 1], key: { ...params.key, front: 1 } });
     freeLayer(); gl.bindFramebuffer(gl.FRAMEBUFFER, w.fb); gl.viewport(0, 0, 4, 4); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, dirt.tex); for (const k of ['layer', 'wet', 'dry', 'all']) { gl.useProgram(P[k]); draw(P[k]); } gl.useProgram(P.mote); gl.drawArrays(gl.TRIANGLES, 0, 9); gl.bindTexture(gl.TEXTURE_2D, null); gl.useProgram(null); sent.clear(); // （暖機送過的參數不算數：第一格全部照送一次）省力玻璃的五支：上面那一次只走到其中一種天氣，這裡每支各畫一次（取樣器都指第 0 格的髒污圖）
-    free(); gl.deleteTexture(w.tex); gl.deleteFramebuffer(w.fb); gl.bindFramebuffer(gl.FRAMEBUFFER, null); // 回到畫面：target 會留著自己的，綁著髒污圖離開，舞台第一次 clear 就把它清掉
+    after = null; free(); gl.deleteTexture(w.tex); gl.deleteFramebuffer(w.fb); gl.bindFramebuffer(gl.FRAMEBUFFER, null); // 回到畫面：target 會留著自己的，綁著髒污圖離開，舞台第一次 clear 就把它清掉
   }
   const Module = {
     program: () => P.comp,
@@ -474,6 +492,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     const r = render.call(this, g, ...rest);
     if (!registered) { registered = true; PostProcess.register(Module, gl); }
     if (deferred) { const a = deferred; deferred = null; g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, g.drawingBufferWidth, g.drawingBufferHeight); damage.apply(Damage, a); }
+    if (after) { const f = after; after = null; f(); } // 一趟版：小圖等這一格全部畫完才更新（接在傷害數字後面，最後那一趟才不會被切開）
     return r;
   };
   return {
@@ -501,7 +520,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     },
     // 診斷／截圖用：固定時刻、天氣、玻璃濕度（null 回到實際）
     force({ ms = null, weather = null, wet = null } = {}) { forced = { ms: Number.isFinite(ms) ? ms : null, weather: WEATHER[weather] ? weather : null, wet: Number.isFinite(wet) ? clamp01(wet) : null }; envAt = -Infinity; },
-    diagnostics: () => ({ lean: active ? liteWas : null, motes: active ? motes : 0, air: air(), fine: fine(), active, seen: +seen.toFixed(2), registered, drawn: drawn === frames, map: mapName, targets: T ? [T.w, T.h] : drops.diagnostics().small, water: rainAt === null ? null : { n: rain.n, sliding: rain.list().filter(d => d.v > 0.02).length }, rain: +params.rain.toFixed(2), wet: +params.wet.toFixed(2), k: params.k, weather: env?.weather?.kind ?? null,
+    diagnostics: () => ({ plan: mode(), lean: active ? liteWas : null, motes: active ? motes : 0, air: air(), fine: fine(), active, seen: +seen.toFixed(2), registered, drawn: drawn === frames, map: mapName, targets: T ? [T.w, T.h] : drops.diagnostics().small, water: rainAt === null ? null : { n: rain.n, sliding: rain.list().filter(d => d.v > 0.02).length }, rain: +params.rain.toFixed(2), wet: +params.wet.toFixed(2), k: params.k, weather: env?.weather?.kind ?? null,
       fog: +params.fog.toFixed(2), sand: +params.sand.toFixed(2), mist: +params.mist.toFixed(2), wipe: mask ? [mask.w, mask.h] : null, rubs: rubs.size, beads: beads?.list.length ?? 0, flare: +params.flare.toFixed(2), dirt: +params.dirt.toFixed(3), sheen: +params.sheen.toFixed(2), pane: +params.pane.toFixed(2), bokeh: +params.bokeh.toFixed(2),
       slant: +slant.toFixed(2), facing: +(params.facing ?? 0).toFixed(2), sun: params.sun.map(x => +x.toFixed(2)), elev: env ? +(env.sun?.elev ?? 0).toFixed(1) : null }),
   };

@@ -26,6 +26,7 @@ export function combatEventLine(event, { monsterName = () => '', itemName = item
   return null;
 }
 
+export const KEPT_EVENTS = 512;
 // timeline (combat-timeline.mjs) receives every accepted frame, and with one every event row reaches the LOG through its
 // logRow cue (W4): ATTACK_ACT when its first number lands, the other rows at their play time, replays at once, COMBAT_HIT
 // never (decision q1). timing ({ profile, clock, diagnose }) makes the page's one timeline here; log.timeline is it, for
@@ -104,9 +105,10 @@ export function createCombatLog({ renderEvent, renderMarker, renderBatch, diagno
         entries.push(...markers);
         if (entries.length) show(entries);
       }
-      // Keep every displayed ID, bounded above the LOG's 220 DOM rows.
+      // Displayed IDs, kept to drop what a replay sends again: at most 64 events (COMBAT_FRAME_LIMITS.replay), so 512 is plenty. Every frame rebuilds
+      // the ID set and sorts the whole list (combat-frame.mjs): at 5000 a frame cost 16 times the first ones, so a long hunt kept getting slower (g211-fps-main).
       const character = state.characters[frame.cid];
-      if (character?.events.length > 5000) character.events = character.events.slice(-5000);
+      if (character?.events.length > KEPT_EVENTS) character.events = character.events.slice(-KEPT_EVENTS);
       // Loss stays visible; the next live fact continues on cs. Only a real transport reconnect obtains a new base.
       return result.error ?? frame.k;
     },

@@ -8,9 +8,9 @@ export const STACK = Object.freeze({
   unit: 18, // 從第幾個貼圖格開始放（0～17 都有人用：odin-actor-shadow.mjs 的人影在 16、17；手機最多 32 格），綁一次就一直在；表放在最後一疊後面
 });
 
-// 背景執行緒（odin-map-chunks.mjs cutPosted）：頂點的透明度（k／255）改存「(第幾張貼圖＋1) × 256 ＋ k」；兩者都是整數，一個 float32 放得下、沒有誤差
+// 背景執行緒（odin-map-chunks.mjs cutPosted）：頂點的透明度（k／255）改存「(第幾張貼圖＋1) × 256 ＋ k」；兩者都是整數，一個 float32 放得下、沒有誤差。順便記下哪幾批有半透明的（thin）
 export function codeTexture(vertices, infos) {
-  infos.forEach((info, b) => { for (let v = info.keptFrom, end = v + info.kept; v < end; v++) vertices[v * 9 + 8] = (b + 1) * 256 + Math.round(vertices[v * 9 + 8] * 255); });
+  infos.forEach((info, b) => { for (let v = info.keptFrom, end = v + info.kept; v < end; v++) { const k = Math.round(vertices[v * 9 + 8] * 255); if (k < 255) info.thin = true; vertices[v * 9 + 8] = (b + 1) * 256 + k; } });
 }
 
 // 著色器（gen-odin-rbl-bundle.mjs 換進 Models.vs／Models.fs）
@@ -24,7 +24,7 @@ export function createStacks(gl, program, count) {
   const at = program.uniform, table = new Uint8Array(count * 2); // 每張貼圖 [第幾疊（1 起，0＝沒疊）, 第幾層]
   if (!at.uG8lTable || !at['uG8lStack[0]'] || !(count > 0)) return null;
   const last = STACK.unit + STACK.most, map = gl.createTexture(), stacks = []; let plan = null, frame = null;
-  gl.useProgram(program); gl.uniform1i(at.uG8lTable, last); gl.uniform1iv(at['uG8lStack[0]'], Array.from({ length: STACK.most }, (_, i) => STACK.unit + i));
+  const tell = p => { gl.useProgram(p); gl.uniform1i(p.uniform.uG8lTable, last); gl.uniform1iv(p.uniform['uG8lStack[0]'], Array.from({ length: STACK.most }, (_, i) => STACK.unit + i)); }; tell(program); program.g8lTell = tell; // g8lTell：不會丟點的那一份編好時也要說一次（odin-map-chunks.mjs plainOf）
   const send = () => { gl.activeTexture(gl.TEXTURE0 + last); gl.bindTexture(gl.TEXTURE_2D, map); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, count, 1, 0, gl.RG, gl.UNSIGNED_BYTE, table); };
   const plain = (target, filter) => { for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(target, k, v); }; // 同 Utils/WebGL.js:209-219
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); send(); plain(gl.TEXTURE_2D, gl.NEAREST); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.activeTexture(gl.TEXTURE0);
