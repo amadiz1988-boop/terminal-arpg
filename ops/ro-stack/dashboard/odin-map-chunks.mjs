@@ -75,6 +75,9 @@ export function swayBoxes(box, ground) {
   return box;
 }
 
+// 沒洞的房子先畫（MAP.first）時照原本先後的貼圖：和另一張疊在同一平面上（差不到 0.002 格）。深度一樣時後畫的贏，先後一換，贏的那張就不同。
+// 名單是離線把全部地圖組出來找的（scripts/odin-map-ties.mjs，2026-12-24 掃 1,076 張：197 張圖有，共 117 張貼圖），換了客戶端檔要重掃。別的圖用到同一張貼圖也跟著照舊：不會畫錯，只是少省一點。
+export const TIED = new Set('a_railing_02.bmp|abyss_j_05.bmp|alde-inirn01.bmp|alde_we_01.bmp|box2-side.bmp|busi_soja.bmp|c-gibon(side).bmp|ch_b01.bmp|ch_bd01.bmp|cmd_w03.bmp|com_tra3 copy.bmp|cursed_gate04.bmp|des_min210.bmp|dic_a02.bmp|dic_a03.bmp|dic_dgri01.bmp|dic_o02.bmp|gevent_z_07.bmp|glst-cstle7_1.bmp|heroage_y_17.bmp|hyper_s_18.bmp|ia_j_01.bmp|ildesk-side1.bmp|ilus_j_110.bmp|ilus_j_48.bmp|ilus_j_70.bmp|ilus_s_102.bmp|ilus_s_117.bmp|ilus_s_121.bmp|ilus_s_14.bmp|ilus_s_34.bmp|ilus_s_56.bmp|ilus_s_61.bmp|ilus_s_66.bmp|ilus_y_15.bmp|ilus_y_21.bmp|ilus_y_23.bmp|ilus_y_24.bmp|ind_house07.bmp|invasion_s_03.bmp|j_bo2.bmp|j_yatai02.bmp|job4for_j_05.bmp|jt_campob3.bmp|kung_ca_01.bmp|lion ring.bmp|lt_o004.bmp|ma_house016.bmp|ma_house08.bmp|mal_07.bmp|mal_08.bmp|mdesk3.bmp|mo-castle-st1.bmp|mo-fie02.bmp|mo-sang.bmp|mo-tree-block.bmp|ni_mar06.bmp|odin_j_04.bmp|odin_j_05.bmp|one-side1.bmp|pe_kingch_05.bmp|prihouse12.bmp|pron-ctwr4.bmp|pron_kan2_01 copy.bmp|prt_h_13.bmp|prt_h_14.bmp|prt_j_17.bmp|prt_k_11.bmp|prt_k_12.bmp|prt_k_24.bmp|prt_s_16.bmp|prt_s_21.bmp|rachel_arch.bmp|rc_st003.bmp|ridge_j_15.bmp|ridge_s_05.bmp|ridge_s_06.bmp|ridge_s_15.bmp|ridge_s_26.bmp|sage_ta003.bmp|sage_ta005.bmp|st_fieldso02_a.bmp|st_infactory04.bmp|st_ino016.bmp|st_ydoor1 copy.bmp|stone-down.bmp|table-up.bmp|tanaweapon_4nd_02.bmp|te_boway.bmp|te_juwall.bmp|te_juwall02.bmp|tera_s_03.bmp|tera_s_16.bmp|tera_s_19.bmp|tn_ino007.bmp|tor_ob002.bmp|tor_ob003.bmp|tr-side1.bmp|tr3-side1.bmp|uno_centr04.bmp|uno_cup.bmp|uno_table.bmp|ver_h_06.bmp|ver_h_13.bmp|ver_h_14.bmp|ver_h_27.bmp|ver_h_36.bmp|ver_j_03.bmp|ver_j_08.bmp|ver_j_19.bmp|ver_k_38.bmp|ver_k_41.bmp|whi_dunf4 copy.bmp|winebarrel.bmp|xmas_box02.bmp|xmas_bread.bmp|xmas_bread0.bmp'.split('|'));
 // Worker 送出地圖資料的那一刻切（odin-rbl-worker-loads.mjs transferOwned）；切好就不用再送整份編號。送的順序：高度表 → 世界（水的浪高）→ 地面 → 模型（Loaders/MapLoader.js）
 let low = null, wave = 0;
 export function cutPosted(msg) {
@@ -84,7 +87,7 @@ export function cutPosted(msg) {
   else if (msg?.type === 'MAP_GROUND') {
     if (d.index?.length) { d.chunks = cutMap(d.mesh, 12, d.index, [d.index.length], 6, CHUNK.ground); if (d.tileColor) d.chunks.clear = clearRuns(d, d.chunks.runs); d.index = null; }
     if (d.waterVertCount) { d.waterChunks = cutMap(d.waterMesh, 5, null, [d.waterVertCount], 6, CHUNK.ground); const { box } = d.waterChunks; for (let o = 0; o < box.length; o += 6) { box[o + 1] -= wave; box[o + 4] += wave; } } // 浪：Water.vs 上下最多一個浪高
-  } else if (msg?.type === 'MAP_MODELS' && d.index?.length) { d.chunks = cutMap(d.buffer, 9, d.index, d.infos.map(i => i.vertOffset + i.vertCount), 3, CHUNK.model); swayBoxes(d.chunks.box, low); codeTexture(d.vertices, d.infos); d.index = null; }
+  } else if (msg?.type === 'MAP_MODELS' && d.index?.length) { d.chunks = cutMap(d.buffer, 9, d.index, d.infos.map(i => i.vertOffset + i.vertCount), 3, CHUNK.model); swayBoxes(d.chunks.box, low); codeTexture(d.vertices, d.infos); for (const i of d.infos) if (TIED.has(String(i.filename).split('\\').pop().toLowerCase())) i.thin = true; d.index = null; }
 }
 
 // ---- 會動的模型（風車、旗子、會搖的樹）：Map/AnimatedModels.js 一張貼圖一筆，那種模型的每一個實例每格全送。這裡一節（node）一個實例算一段，
