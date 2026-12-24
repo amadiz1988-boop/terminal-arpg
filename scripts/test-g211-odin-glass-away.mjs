@@ -73,7 +73,7 @@ function nodeChecks(mod) {
   // 剛淡完就回來（只停了一兩幀）：第一幀擦痕就要在
   const blink = rig(mod); drag(blink, 'a'); blink.state.covered = true; while (blink.frame() > 0); blink.state.covered = false; blink.frame(); ok(blink.u.uK > 0 && blink.u.uWipeOn === 1, `wipe: missing on the first frame back (${blink.u.uWipeOn})`);
   away.state.covered = true; away.run(20000); away.state.covered = false; away.run(300); ok(away.g.diagnostics().wipe === null, 'wipe: grown back after 20 s away');
-  const h = rig(mod); ok(h.g.claims(100, 300), 'fog: a finger claims the glass'); h.g.rub('h', 40, 300); h.g.rub('h', 80, 300); h.frame(); h.state.covered = true; ok(!h.g.claims(100, 300), 'covered: a finger still claims the glass');
+  const h = rig(mod); ok(h.g.claims(20, 300), 'fog: a finger claims the glass'); h.g.rub('h', 40, 300); h.g.rub('h', 80, 300); h.frame(); h.state.covered = true; ok(!h.g.claims(20, 300), 'covered: a finger still claims the glass');
   h.run(200); h.g.rub('n', 40, 500); h.g.rub('n', 200, 500); h.run(600); h.g.rub('m', 40, 620); h.g.rub('m', 200, 620); h.run(100); h.state.covered = false; h.g.rub('h', 200, 300); h.run(1200);
   const rows = h.log.bytes ? [...h.log.bytes].reduce((m, v, i) => (v > 40 ? m.add(Math.floor(i / 96)) : m), new Set()) : new Set(); // 96 格寬；y 300 → 第 123 列附近、y 500 → 第 74 列、y 620 → 第 45 列附近（列從下往上數）
   ok([...rows].every(r => r > 100) && size(h) < 200, `covered: a finger wiped the glass (rows ${[...rows].join(',')}, ${size(h)} cells)`);
@@ -148,7 +148,7 @@ const NODE_MUTANTS = {
   keepsTargets: ['else if (!active) park();', 'else if (on && !active) { /* kept */ }'],
   dropsTheWipe: ['wipeTex = null; mask?.again(); rubs.clear(); };', 'wipeTex = mask = null; rubs.clear(); };'],
   wipeNotUploadedAgain: ['wipeTex = null; mask?.again(); rubs.clear(); };', 'wipeTex = null; rubs.clear(); };'],
-  wipeStandsStill: ['mask.fade((t - fadeAt) / 1000 / GLASS.rub.fogS);', 'mask.fade(GLASS.rub.fadeMs / 1000 / GLASS.rub.fogS);'],
+  wipeStandsStill: ['mask.fade((t - fadeAt) / 1000 / (water ? GLASS.rub.rainS : GLASS.rub.fogS));', 'mask.fade(GLASS.rub.fadeMs / 1000 / GLASS.rub.fogS);'],
   claimsWhileAway: ['if (covered()) return false;', ''],
   rubsWhileFading: ['else { if (hide) rubs.clear(); stamp(t); }', 'else stamp(t);'],
   rubsWhileAway: ['mask?.again(); rubs.clear(); };', 'mask?.again(); };'],

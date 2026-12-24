@@ -17,7 +17,14 @@ const volume = L => L.reduce((s, d) => s + d.r ** 3, 0);
 
 // first：有一條紅就停（變異只要知道抓不抓得到）
 export function checks(mod, first = false) { const bad = []; try { walk(mod, (c, m) => { if (!c) { bad.push(m); if (first) throw bad; } }); } catch (e) { if (e !== bad) throw e; } return bad; }
-function walk({ createWater, WATER }, ok) {
+function walk({ createWater, WATER, fromMiddle }, ok) {
+  // 迎面風（使用者 12/24「中間乾淨，雨水往四周跑」）：中間空的、四周照樣有水而且在動、總量少一半以上；中間那一顆被往外吹；從上面流下來的往旁邊繞；剛擦乾淨的地方不落雨
+  for (const size of [TALL, WIDE]) { const w = createWater(), at = d => fromMiddle(d.x / size[0], d.y / size[1]); w.fill(0.5, size, 6, 1); const start = w.list().filter(d => at(d) < 0.5).length; let mid = 0, edge = 0, most = 0, slid = 0;
+    for (let k = 0; k < 40; k++) { run(w, 1, size, { rain: 1.6, share: 0.5, wind: 1 }); const L = w.list(); mid += L.filter(d => at(d) < 0.5).length / 40; edge += L.filter(d => at(d) > 0.8).length / 40; most = Math.max(most, L.length); if (L.some(d => d.v > 0.02)) slid++; }
+    ok(start <= 3 && mid < 3, `wind: the middle is not clean (${start} at the start, ${mid.toFixed(1)} on average)`); ok(edge > 50 && slid > 15, `wind: no rain around it (${edge.toFixed(0)} drops, moving ${slid} of 40 s)`); ok(most < WATER.cap * 0.45, `wind: not half the water (${most})`); }
+  { const w = createWater(); w.step(0, TALL); w.add(0.25, 0.55, 0.004); run(w, 6, TALL, { wind: 1 }); const d = w.list()[0]; ok(d && fromMiddle(d.x / TALL[0], d.y) > 0.6, `wind: a drop in the middle stays there (${JSON.stringify(d)})`); }
+  { const drift = wind => { const w = createWater(); w.step(0, TALL); w.add(0.29, 0.95, 0.0165); run(w, 1.5, TALL, { wind }); return w.list().sort((a, b) => b.r - a.r)[0]?.x ?? 1; }; ok(drift(1) > drift(0) + 0.08, `wind: a drop running down does not go around the middle (${drift(0)} ${drift(1)})`); }
+  { const w = createWater(); w.step(0, TALL); run(w, 8, TALL, { rain: 1.6, dry: u => u > 0.5 }); const L = w.list(); ok(L.filter(d => d.x / TALL[0] > 0.6).length <= 3 && L.length > 40, `dry: rain falls where the finger has just wiped (${L.filter(d => d.x / TALL[0] > 0.6).length} of ${L.length})`); }
   // 併大：兩顆碰在一起變一顆，體積相加、位置在兩顆中間偏大的那顆；分開的不併
   { const w = createWater(); w.step(0, TALL); w.add(0.2, 0.5, 0.006); w.add(0.208, 0.5, 0.004); w.add(0.35, 0.5, 0.004); const v = volume(w.list()); w.step(1 / 60, TALL); const L = w.list().sort((a, b) => a.x - b.x);
     ok(L.length === 2, `merge: two touching drops did not become one (${L.length} left of 3)`); ok(Math.abs(volume(L) / v - 1) < 1e-4, `merge: the water is not kept (${(volume(L) / v).toFixed(3)})`); ok(L[0].x > 0.2 && L[0].x < 0.2045, `merge: the joined drop is not between them, nearer the big one (${L[0].x})`); }
@@ -44,8 +51,8 @@ function walk({ createWater, WATER }, ok) {
   // 手指擦過：只拿掉蓋到的
   { const w = createWater(); w.step(0, TALL); w.add(0.1, 0.5, 0.005); w.add(0.23, 0.52, 0.005); w.add(0.23, 0.7, 0.005); w.wipe(0, 0.5, 1, 0.5, 0.02, TALL); const L = w.list(); ok(L.length === 1 && Math.abs(L[0].y - 0.7) < 1e-6, `wipe: wrong drops left (${JSON.stringify(L)})`); }
   // 雨天擦過：水推到兩側聚成水滴，下緣多又大、上緣少又小；乾玻璃沒有水可推
-  { const side = soak => { const w = createWater(); w.step(0, TALL); for (let k = 0; k < 40; k++) w.wipe(0.05 + k * 0.022, 0.5, 0.072 + k * 0.022, 0.5, 0.018, TALL, soak); const L = w.list(); return [L.filter(d => d.y < 0.5), L.filter(d => d.y > 0.5)].map(a => a.reduce((s, d) => s + d.r * d.r, 0) * 1e6); }, [low, high] = side(1), dry = side(0);
-    ok(low > 200 && low > high * 2.5, `wipe: the pushed water does not gather below the stroke (below ${low.toFixed(0)}, above ${high.toFixed(0)})`); ok(high > 0, 'wipe: nothing at all above the stroke'); ok(dry[0] + dry[1] === 0, 'wipe: water came out of a dry glass');
+  { const side = soak => { const w = createWater(); w.step(0, TALL); for (let k = 0; k < 40; k++) w.wipe(0.05 + k * 0.022, 0.5, 0.072 + k * 0.022, 0.5, 0.018, TALL, soak); const L = w.list(); const at = [L.filter(d => d.y < 0.5), L.filter(d => d.y > 0.5)]; return [...at.map(a => a.reduce((s, d) => s + d.r * d.r, 0) * 1e6), ...at.map(a => a.length)]; }, [low, high, lows, highs] = side(1), dry = side(0);
+    ok(low > 200 && low > high * 2.5, `wipe: the pushed water does not gather below the stroke (below ${low.toFixed(0)}, above ${high.toFixed(0)})`); ok(high > 0, 'wipe: nothing at all above the stroke'); ok(lows > highs * 1.6, `wipe: not more drops below the stroke (${lows}, ${highs})`); ok(dry[0] + dry[1] === 0, 'wipe: water came out of a dry glass');
     const key = d => `${d.x.toFixed(4)},${d.y.toFixed(4)}`, rain = touch => { const w = createWater(); w.step(0, TALL); if (touch) w.wipe(0.1, 0.02, 0.9, 0.02, 0.01, TALL, 1); for (let i = 0; i < 40; i++) w.step(1 / 60, TALL, { rain: 1 }); return w.list().map(key); }, a = rain(false), b = rain(true), same = a.filter(k => b.includes(k)).length;
     ok(a.length > 10 && b.length > a.length && same > a.length * 0.85, `wipe: where the rain falls changes when the finger wipes (${same} of ${a.length} drops the same)`); }
   // 一開始就濕：直接擺好一片，有幾道剛滑過的路
@@ -75,7 +82,7 @@ void test('真實水珠（算式）：併大守恆、大的滑、路徑乾淨、
 
 const MUTANTS = {
   volumeLost: ['Math.min(WATER.max, Math.cbrt(B + M))', 'Math.min(WATER.max, Math.cbrt(B))'],
-  shareIgnored: ['most = cap * share - 24;', 'most = cap - 24;'],
+  shareIgnored: ['most = cap * share * (1 - 0.4 * wind) - 24;', 'most = cap - 24;'],
   thinsAtOnce: ['if (n > most + 24) spare();', 'while (n > most + 24) drop(n - 1);'],
   noMerge: ['if (dx * dx + dy * dy >= near * near) continue;', 'continue;'],
   mergeJumps: ['ox[big] -= mx; oy[big] -= my;', ''],
@@ -94,6 +101,7 @@ const MUTANTS = {
   fadeBorrows: ['& Math.imul((h | (t & H)) >>> 7, 255) & (0x7f7f7f7f | h)', ''],
   wipeAll: ['if (Math.hypot(px - t * dx, py - t * dy) < R * 1.05 + r[i] * 0.5) drop(i);', 'drop(i);'],
   wipeNone: ['if (Math.hypot(px - t * dx, py - t * dy) < R * 1.05 + r[i] * 0.5) drop(i);', ''],
+  windOff: ['const blow = 1 - rim(x[i] / sx, y[i] / sy, wind),', 'const blow = 0,'], rainsInside: ['0.06 + 0.94 * rim(px / sx, py / sy, wind)', '1'], fillsInside: ['if (rnd() < rim(px / size[0], py / size[1], wind)) add(', 'add('], straightDown: ['wind * (0.3 + 1.5 * blow)', '0'], dryIgnored: ['dry?.(px / sx, py / sy) ||', ''],
   pushSame: ['(uy < -0.3 ? 0.95 : uy > 0.3 ? 0.3 : 0.6)', '0.6'],
   pushFromDry: ['if (!(soak > 0.2 && L > 0)) return;', 'if (!(L > 0)) return;'],
   noFirstPaths: ['for (let i = Math.round(paths * many); i > 0; i--)', 'for (let i = 0; i > 0; i--)'],
