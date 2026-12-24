@@ -1128,6 +1128,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "player-rainbow-bridge.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "player-ranking.js",
     "kind": "前端需要"
   },
@@ -1286,6 +1290,10 @@
   {
     "path": "public-world-health.mjs",
     "kind": "伺服器專用"
+  },
+  {
+    "path": "rainbow-bridge.css",
+    "kind": "前端需要"
   },
   {
     "path": "rainbow-item-search.js",

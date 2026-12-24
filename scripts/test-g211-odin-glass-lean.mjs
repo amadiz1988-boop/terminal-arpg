@@ -40,7 +40,7 @@ void test('省力玻璃（原文）：小圖和舊合成同一份算式、不讀
   for (const key of ['float tau = ', 'if (uFog + uFilm + uMist + uGlowOn > 0.001) {', 'float fogGone = ', 'float edge = smoothstep(', 'vec3 add = vec3(0.0);', 'if (uSheen > 0.0) {', 'else if (uFlare > 0.0) {', 'if (uFlare > 0.001) add += ']) {
     const line = comp.filter(l => l.includes(key)); assert.equal(line.length, 1, key); assert.ok(layer.includes(line[0]), `小圖用的是舊合成的同一行：${key}`);
   }
-  for (const part of ['float m = (0.72 + 0.5 * dirt.g) * (1.0 - 0.6 * max(fogGone, path)) * mix(0.3, 1.0, edge) * uK;', 'smoothstep(0.05, 0.0, ed) * uPane * uK * edge', 'vec2 e2 = min(vUv, 1.0 - vUv) * asp; float ed = min(e2.x, e2.y);']) assert.ok(COMP_FS.includes(part) && layer.includes(part), part);
+  for (const part of ['float m = (0.72 + 0.5 * dirt.g) * (1.0 - 0.6 * max(fogGone, path)) * mix(0.3, 1.0, edge) * uK;', '(1.0 - smoothstep(0.0, 0.05, ed)) * uPane * uK * edge', 'vec2 e2 = min(vUv, 1.0 - vUv) * asp; float ed = min(e2.x, e2.y);']) assert.ok(COMP_FS.includes(part) && layer.includes(part), part);
   assert.doesNotMatch(LAYER_FS, /texture\(uScene|texture\(uWipe|uTrailOn|in float vDust/, '小圖和場景、擦痕無關；參數不叫 uTrailOn（手機一鍵實測用它認合成那一支）');
   assert.equal(LAYER_FS.match(/layout\(location = \d\) out vec4/g)?.length, 4, '一趟畫四張');
   assert.deepEqual([reads(LITE_FS.wet), reads(LITE_FS.dry), reads(LITE_FS.all)], [2, 5, 7], '原文裡讀圖的地方：濕＝場景＋小圖；乾＝小圖＋場景（最外圈 3 次、其餘 1 次）；都有＝小圖 3 張＋場景');

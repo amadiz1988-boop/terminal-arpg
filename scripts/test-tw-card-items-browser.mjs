@@ -180,14 +180,14 @@ async function hubAndMaps(transform) {
     const drop = await page.evaluate(id => { const n = document.querySelector(`#mapMonsterList [data-card-art-item-id="${id}"]`); const e = n.closest('.drop-entry'); return [e.querySelector('b').textContent, e.querySelector('.drop-rate').textContent, new URL(e.querySelector('img').src).pathname, e.querySelector('button').getAttribute('aria-label')]; }, TW);
     assert.deepEqual(drop, [NAME, '5%', `/ro/client/rbl/item/${TW}.png`, `查看${NAME}卡片美術`]);
 
-    // 彩虹橋 item search: the picture, the name once, the map and monster with 5 %; the picture opens the window above the map.
-    await page.evaluate(() => {
-      for (let n = document.querySelector('#worldMapOverlay'); n; n = n.parentElement) n.classList.remove('hidden'); document.body.classList.add('world-map-open');
-      const input = document.querySelector('#worldMapRegionSearch'), list = document.querySelector('#worldMapRegionIndex'), maps = ['prt_fild05', 'mjolnir_09'], data = {maps: maps.map(map => ({map, farmSelectionAvailable: true})), destinationList: {wild: maps.map(map => ({map})), caves: []}, worldMap: {maps: Object.fromEntries(maps.map(id => [id, {id, name: id}]))}};
-      window.travelled = []; input.oninput = () => RainbowItemSearch.mountQuery(list, input, data, map => window.travelled.push(map)); });
-    await page.locator('#worldMapRegionSearch').fill('葉子精'); const hit = page.locator(`.rainbow-item-result[data-item-id="${TW}"]`); await hit.waitFor(); const said = await hit.innerText();
-    assert.equal(said.split(NAME).length, 2, 'the name stands once'); assert.match(said, /葉子精[^\n]*[^%]*\s5(?:\.00)?\s?%/u); assert.match(said, /卡片/);
-    assert.match(await page.src('.rainbow-item-result .rainbow-item-art img'), TILE); await page.shot('rainbow-search'); await hit.locator('.rainbow-item-art').click(); await page.isTwCard('彩虹橋'); assert.deepEqual(await page.evaluate(() => window.travelled), [], 'looking at the card is not travelling'); await page.shot('rainbow-detail');
+    // 彩虹橋 item search: the card's own icon, the kind beside the name, its monster at 5 %; one hit lists its maps at once.
+    await page.evaluate(async () => {
+      for (let n = document.querySelector('#worldMapOverlay'); n; n = n.parentElement) n.classList.remove('hidden');
+      rainbowBridge.rows = [['prt_fild05', '普隆德拉原野 05'], ['gef_fild00', '妙勒尼山脈 01'], ['mjolnir_09', '妙勒尼山脈 09'], ['prt_fild07', '普隆德拉原野 07']].map(([map, name]) => ({map, name, kind: 'wild', family: '', range: {min: 1, max: 20}, fits: true, mobs: []}));
+      await loadRainbowItems(); });
+    const search = async text => { await page.evaluate(q => { document.querySelector('#worldMapRegionSearch').value = q; rainbowBridge.hitTab = 'items'; drawRainbowBridge(); }, text); const hit = page.locator('.rainbow-hit').first(); await hit.waitFor(); return {name: await hit.locator('b').innerText(), text: await hit.innerText(), icon: new URL(await hit.locator('img').evaluate(n => n.src)).pathname}; };
+    const plain = await search(NAME), bee = await search('蜜蜂卡片'); await page.shot('rainbow-search');
+    assert.equal(plain.name, NAME); assert.equal(plain.icon, `/ro/client/rbl/item/${TW}.png`); assert.match(plain.text, /葉子精 5(?:\.0+)?%/u); assert.equal(bee.name.replace(/\s/gu, ''), '蜜蜂卡片主動');
     assert.deepEqual(page.errors, []);
   } finally { await close(); }
 }
@@ -218,8 +218,7 @@ const MUTANTS = [
   [bagAndStores, 'the kind is too dark to read', 'ro-ui-kit.js', '${color} 42%, white', '${color} 42%, black'],
   [hubAndMaps, 'the sheet does not say the kind', 'poc/auction-v1/app.js', 'esc(label(k, refine, cards)) + kindTag(k)', 'esc(label(k, refine, cards))'],
   [hubAndMaps, 'called 原廠 in 地圖情報', 'app.js', "${resolvedDrop?.cardSet === 'tw' ? '' : '原廠'}", '原廠'],
-  [hubAndMaps, 'no picture in 彩虹橋', 'rainbow-item-search.js', "own?.cardSet === 'tw' && own.tileArt", 'false'],
-  [hubAndMaps, 'the name twice in 彩虹橋', 'rainbow-item-search.js', ' && hit.item.en !== hit.item.zh', ''],
+  [hubAndMaps, 'no word in 彩虹橋', 'player-rainbow-bridge.js', 'cardKindMark?.({ itemId: hit.item.id })', 'none'],
 ];
 for (const [run, why, file, from, to] of MUTANTS) if (only && (only === 'all' || why.includes(only))) test(`mutant: ${why}`, {timeout: 120000}, async () => {
   let changed = 0;

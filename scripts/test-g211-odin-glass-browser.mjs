@@ -247,11 +247,11 @@ const MUTANTS = {
   noCast: ['watergl', '&& o.cast > 0)', '&& false)', 'drop'],
   castUnderDrop: ['watergl', 'clamp(l, R * 1.45, 0.06)', '0.0', 'drop'],
   castDirtiesSky: ['watergl', '0.26 * sh * dim * dim)', '0.5 * sh)', 'drop'],
-  dropsOnHero: ['watergl', 'R = mix(A.z, min(A.z, 0.0072) * smoothstep(uHero.z, uHero.z - 0.08, B.x), hero);', 'R = A.z;'],
+  dropsOnHero: ['watergl', 'R = mix(A.z, min(A.z, 0.0072) * (1.0 - smoothstep(uHero.z - 0.08, uHero.z, B.x)), hero);', 'R = A.z;'],
   heroPlaceFixed: ['glass', 'hero: h, spare: GLASS.spare,', 'hero: [0.5, 0.5], spare: GLASS.spare,'],
   darkLifted: ['glsl', 'lin = lin * t1 + texture(uHaze, vUv).rgb * (1.0 - t1);', 'lin = lin * t1 + (texture(uHaze, vUv).rgb + 0.04) * (1.0 - t1);'],
   lampsNoHalo: ['watergl', 'if (uLampC.r > 0.0) f +=', 'if (false) f +=', 'drop'],
-  floorIsLamp: ['watergl', ' * max(smoothstep(0.15, 0.09, c.r - c.g), smoothstep(0.45, 0.30, c.b / max(c.r, 0.01)));', ';', 'drop'],
+  floorIsLamp: ['watergl', ' * max((1.0 - smoothstep(0.09, 0.15, c.r - c.g)), (1.0 - smoothstep(0.30, 0.45, c.b / max(c.r, 0.01))));', ';', 'drop'],
 };
 // 省力玻璃（12/24 FPS-L1，預設）全畫面不走 COMP_FS：只改到舊合成那幾行的變異在新玻璃上不會紅，退回舊玻璃（lean＝false）再驗一次。新舊畫面一樣由 test-g211-odin-glass-lean.mjs 逐點比
 const oldPane = served => { const f = 'odin-glass.mjs', k = 'lean = () => true })', s = served[f] ?? read(f); assert.equal(s.split(k).length, 2, 'the lean switch is in odin-glass.mjs once'); return { ...served, [f]: s.replace(k, 'lean = () => false })') }; };

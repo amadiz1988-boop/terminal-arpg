@@ -1232,6 +1232,11 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-rainbow-bridge.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-rainbow-item-search.mjs"
   ],
   [

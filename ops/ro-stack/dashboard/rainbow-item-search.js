@@ -107,17 +107,8 @@
     list.replaceChildren(...shown.map(hit => {
       const group = el('section', null, 'rainbow-item-result'), title = el('h4', `${hit.name} #${hit.item.id}`);
       group.dataset.itemId = String(hit.item.id);
-      // A TW monster card shows its picture; a tap opens the item window with the big one (player-items.js armDetailItem).
-      const own = root.roAssetResolver?.resolveItemAsset?.({itemId: hit.item.id});
-      if (own?.cardSet === 'tw' && own.tileArt) {
-        const picture = el('span', null, 'rainbow-item-art'), image = el('img');
-        picture.dataset.detailItem = String(hit.item.id);
-        Object.assign(image, {src: own.tileArt, alt: `${hit.name}說明`, loading: 'lazy', decoding: 'async', width: 240, height: 320});
-        picture.append(image); title.prepend(picture);
-      }
       if (hit.card) title.append(' ', el('span', '卡片', 'rainbow-item-card'));
-      const kind = root.roAssetResolver?.cardKindMark?.({itemId: hit.item.id}); if (kind) title.append(kind);
-      if (hit.item.zh && hit.item.en && hit.item.en !== hit.item.zh) title.append(' ', el('small', hit.item.en));
+      if (hit.item.zh && hit.item.en) title.append(' ', el('small', hit.item.en));
       group.append(title);
       // A single matching item lists every map; several items keep the list short.
       const rows = shown.length === 1 ? hit.rows : hit.rows.slice(0, ROW_LIMIT);

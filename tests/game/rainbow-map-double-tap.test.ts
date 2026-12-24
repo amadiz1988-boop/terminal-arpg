@@ -34,7 +34,10 @@ class El {
   parent: El | null = null;
   listeners: { type: string; fn: Listener; capture: boolean }[] = [];
   dataset: Record<string, string> = {};
-  style: Record<string, string> = {};
+  style: Record<string, string> & { setProperty?: () => void } = { setProperty: () => {} } as never;
+  get parentElement() {
+    return this.parent;
+  }
   attributes: Record<string, string> = {};
   classes = new Set<string>();
   classList = {
@@ -145,10 +148,8 @@ describe('彩虹橋 grid cell tap vs double tap', () => {
       onGesture: () => RainbowWorldMap.cancelPendingTap(),
     });
     const show = () => { detail.classList.remove('hidden'); stage.inert = true; };
-    const close = () => { detail.classList.add('hidden'); stage.inert = false; };
     const mount = () => RainbowWorldMap.mount({
-      view: { ...data.worldMap, maps: data.maps }, config, nodes, detail,
-      image: { complete: true, naturalWidth: 1280 }, select: () => undefined, show, close,
+      view: { ...data.worldMap, maps: data.maps }, config, nodes, pick: show,
     });
     mount();
     const cell = nodes.children[0];
