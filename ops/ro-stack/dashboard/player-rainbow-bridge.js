@@ -71,16 +71,14 @@ function mountRainbowBridge(data) {
   const home = cells.find((cell) => cell.name && cell.mapIds.includes(current)) ?? RainbowWorldMapConfig.placements.prontera;
   if (!worldMapZoom) return;
   worldMapZoom.home(home.x / width, home.y / height);
-  // The shortest step aside that takes every pin out from under the title and × and keeps the character's own in sight. Measured once per opening; trying a step is arithmetic.
-  const box = (node) => node.getBoundingClientRect(), [title, close, edge] = ['.world-map-header h2', '#closeWorldMap', '.world-map-stage'].map((id) => box($(`#worldMapOverlay ${id}`)));
-  const names = [...document.querySelectorAll('#worldMapNodes .rainbow-cell > span')], own = names.findIndex((name) => name.parentElement.classList.contains('here'));
-  const pins = names.map(box), { model } = worldMapZoom, start = model.state;
+  // The shortest step aside that takes every pin out from under the title and ×. Measured once per opening; trying a step is arithmetic.
+  const box = (node) => node.getBoundingClientRect(), covers = [$('#worldMapOverlay .world-map-header h2'), $('#closeWorldMap')].map(box);
+  const pins = [...document.querySelectorAll('#worldMapNodes .rainbow-cell > span')].map(box), { model } = worldMapZoom, start = model.state;
   const place = ([x, y]) => [home.x / width - x / start.width, home.y / height - y / start.height];
   const step = RAINBOW_STEPS.find((aside) => {
     model.setHome(...place(aside));
     const x = model.state.x - start.x, y = model.state.y - start.y; // what the map's edges leave of it
-    if (own >= 0 && (pins[own].left + x < edge.left || pins[own].right + x > edge.right)) return false;
-    return !pins.some((p) => [title, close].some((c) => p.left + x < c.right && c.left < p.right + x && p.top + y < c.bottom && c.top < p.bottom + y));
+    return !pins.some((p) => covers.some((c) => p.left + x < c.right && c.left < p.right + x && p.top + y < c.bottom && c.top < p.bottom + y));
   });
   worldMapZoom.home(...place(step ?? [0, 0]));
 }

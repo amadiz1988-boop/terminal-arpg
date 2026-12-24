@@ -67,8 +67,7 @@ function page(options = {}, { stored = null, index = dropIndex, phone = PHONES[0
   const data = context.RainbowWorldMap.nameMaps(answer(options), context.RainbowWorldMapConfig);
   context.farmMapAvailabilityData = data;
   // Where things stand on the screen: the title, × and every pin's words on the moved map.
-  const title = $('#worldMapOverlay .world-map-header h2'), close = $('#worldMapOverlay #closeWorldMap');
-  $('#worldMapOverlay .world-map-stage').box = () => ({ left: 0, right: width, top: 0, bottom: height });
+  const title = $('#worldMapOverlay .world-map-header h2'), close = $('#closeWorldMap');
   title.box = () => ({ left: 18, right: 82, top: top - 43, bottom: top - 14 }); close.box = () => ({ left: width - 56, right: width - 12, top: top - 56, bottom: top - 12 });
   El.prototype.box = function box() {
     if (!this.classes.has('rainbow-cell')) return undefined;
@@ -117,7 +116,7 @@ test('the nine main cities stand out, 普隆德拉 most and right under the red-
 test('wherever the character is, the map opens with its pin in sight and no pin under the title or ×', () => {
   const touch = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, wrong = [];
   for (const phone of PHONES) for (const family of page().$('#worldMapNodes').cls('rainbow-cell').map(e => [e.textContent, e.dataset.mapIds.split(' ')[0]])) {
-    const p = page({ current: family[1] }, { phone }), covers = [p.$('#worldMapOverlay .world-map-header h2'), p.$('#worldMapOverlay #closeWorldMap')].map(e => e.box()), [width, height] = phone;
+    const p = page({ current: family[1] }, { phone }), covers = [p.$('#worldMapOverlay .world-map-header h2'), p.$('#closeWorldMap')].map(e => e.box()), [width, height] = phone;
     const pins = p.$('#worldMapNodes').cls('rainbow-cell'), under = pins.filter(e => covers.some(c => touch(e.box(), c))).map(e => e.textContent), own = p.$('#worldMapNodes').cls('here')[0].box();
     if (under.length || own.left < 0 || own.right > width || own.top < 0 || own.bottom > height - 28) wrong.push([width, family[0], ...under]);
   }
@@ -147,6 +146,10 @@ test('適合你 opens first, nearest first; a level with too few fits is filled 
   assert.equal(p.tab('fits').attributes['aria-selected'], 'true'); assert.ok(rows.length > 5);
   const gaps = rows.map(id => Math.abs(near(p, id) - 62)); assert.deepEqual(gaps, [...gaps].sort((a, b) => a - b));
   assert.equal(p.tab('fits').textContent, `適合你${rows.length}`);
+  // level_penalty.yml written as a rule: +3..+10 gives 105..140, +11..+15 135..115, +2..-5 100, below that less.
+  const exp = gap => gap > 15 ? 40 : gap > 10 ? 190 - 5 * gap : gap > 2 ? 90 + 5 * gap : gap >= -5 ? 100 : gap >= -20 ? 85 + 5 * Math.floor((gap + 20) / 5 - 0.1) : 50;
+  const good = p.data.maps.map(m => m.map).filter(id => { const mobs = p.data.worldMap.maps[id].primaryMonsters ?? [], n = mobs.reduce((s, m) => s + m.count, 0); return n && mobs.reduce((s, m) => s + exp(m.level - 62) * m.count, 0) / n >= 100; });
+  assert.deepEqual([...rows].sort(), good.sort());
   const top = page({ level: 185, state: m => near({ data: { worldMap: { maps: { [m.id]: m } } } }, m.id) > 170 ? 'LEVEL_TOO_LOW' : 'AVAILABLE' });
   assert.equal(top.rows().length, 5); for (const id of top.rows()) assert.ok(near(top, id) <= 170, id);
 });
@@ -159,7 +162,8 @@ test('a row: 前往 goes straight to the confirm step, the name opens the page, 
   assert.deepEqual(p.calls, [['farm', 'pay_dun01', true], ['farm', 'pay_dun01', false], ['farm', 'pay_dun03', false]]);
   assert.deepEqual(['pay_dun01', 'pay_dun02', 'pay_dun03', 'pay_dun04'].map(id => go(id).textContent), ['前往', '錢不夠', '冷卻中', '要 1 級']);
   assert.ok(row('pay_dun04').classes.has('closed')); assert.ok(!row('pay_dun01').classes.has('closed'));
-  assert.ok(row('pay_dun01').cls('rainbow-mobs')[0].children.length <= 3);
+  assert.equal(row('pay_dun04').cls('fits').length, 0, 'good levels, but not open yet'); assert.equal(row('pay_dun03').cls('rainbow-go')[0].attributes['aria-label'], '冷卻中 斐揚洞穴 4樓');
+  assert.equal(Math.max(...p.list.cls('rainbow-mobs').map(e => e.children.length)), 3);
   p.tab('towns').onclick(); p.calls.length = 0; assert.deepEqual(p.rows(), ['izlude', 'g8l_hub']);
   go('g8l_hub').onclick(); assert.deepEqual(p.calls, [['town', 'g8l_hub']]);
   p.tab('wild').onclick(); const least = p.rows().map(id => p.data.worldMap.maps[id].levelRange?.min ?? Infinity); assert.deepEqual(least, [...least].sort((a, b) => a - b));
@@ -200,10 +204,12 @@ test('one box finds maps, monsters and items, in Chinese, English or by number, 
   await p.type('pay_dun04'); assert.deepEqual(p.rows(), ['pay_dun04']);
   for (const query of ['4001', 'poring card', '波利卡片']) {
     await p.type(query); const item = p.list.all(e => e.dataset.itemId === '4001')[0]; assert.ok(item, query);
-    if (!p.rows().length) item.onclick();
+    if (query === '4001') assert.ok(p.rows().length, 'the only item lists its maps at once'); else if (!p.rows().length) item.onclick();
     const card = dropIndex.items.find(i => i.id === 4001); assert.deepEqual(new Set(p.rows()), new Set(card.drops.map(d => d[0]).filter(id => p.data.worldMap.maps[id])), query);
     assert.match(p.list.textContent, /波利 5%/);
   }
+  const mvp = dropIndex.items.find(i => i.mvpDrops?.some(([map]) => p.data.worldMap.maps[map])); await p.type(String(mvp.id));
+  assert.match(p.list.textContent, /魔王/); assert.doesNotMatch(p.list.textContent, /MVP/);
   await p.type('沒有這種東西'); assert.equal(p.list.textContent, '找不到，換個字試試');
 });
 
@@ -220,6 +226,7 @@ test('the item part says so while its file loads or when it fails; the rest alre
 test('× first empties the box, then gives the map back; choosing a tab does too', async () => {
   const p = page(), panel = p.$('#worldMapOverlay .world-map-destinations'), clear = p.$('#worldMapSearchClear'); assert.ok(clear.classes.has('hidden'));
   await p.type('獸人'); assert.ok(panel.classes.has('searching'));
+  p.list.scrollTop = 90; p.input.onfocus(); assert.equal(p.list.scrollTop, 90, 'a redraw of the same list stays where it is'); p.tab('items').onclick(); assert.equal(p.list.scrollTop, 0);
   clear.onclick(); assert.equal(p.input.value, ''); assert.ok(p.input.focused); assert.ok(panel.classes.has('searching'));
   clear.onclick(); assert.ok(!panel.classes.has('searching')); assert.ok(clear.classes.has('hidden'));
   p.input.onfocus(); assert.ok(panel.classes.has('searching')); p.tab('wild').onclick(); assert.ok(!panel.classes.has('searching'));
