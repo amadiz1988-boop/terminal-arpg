@@ -218,7 +218,7 @@ const workerLoads = { name: 'g8l-worker-loads', transform(code, id) {
   if (file.endsWith('/vendor/rbl/Loaders/Ground.js')) return groundFill(code);
   if (!file.endsWith('/vendor/rbl/Core/ThreadEventHandler.js')) return null;
   // G8L-211 mem-budget B：怪物與 NPC 圖保留索引（indexedLooks）；M08：地圖資料移轉不複製（transferOwned）；M44：怪物與 NPC 圖裁掉多餘空白（trimLooks）；camera-polish：刀光越暗越透明（softTrails）、記下純黑地磚（markVoid）；g211-fps-main：特效圖先解好（effectPictures）；FPS-8：地面與模型切塊（cutPosted）
-  return `import G8lMapLoader from '../Loaders/MapLoader.js';\nimport G8lTarga from '../Loaders/Targa.js';\nimport G8lFileManager from './FileManager.js';\nimport { oneLoadAtATime, indexedLooks, transferOwned, trimLooks, softTrails, markVoid, effectPictures } from '../../../odin-rbl-worker-loads.mjs';\nimport { cutPosted } from '../../../odin-map-chunks.mjs';\noneLoadAtATime(G8lMapLoader);\nindexedLooks(G8lFileManager);\ntrimLooks(G8lFileManager);\nsoftTrails(G8lFileManager);\nmarkVoid(G8lMapLoader);\neffectPictures(G8lFileManager, G8lTarga);\ntransferOwned(self, cutPosted);\n${readyFill(code)}`;
+  return `import G8lMapLoader from '../Loaders/MapLoader.js';\nimport G8lTarga from '../Loaders/Targa.js';\nimport G8lFileManager from './FileManager.js';\nimport { oneLoadAtATime, indexedLooks, transferOwned, trimLooks, softTrails, markVoid, effectPictures } from '../../../odin-rbl-worker-loads.mjs';\nimport { cutPosted } from '../../../odin-map-chunks.mjs';\nimport { reliefs } from '../../../odin-relief-bake.mjs';\noneLoadAtATime(G8lMapLoader);\nindexedLooks(G8lFileManager);\ntrimLooks(G8lFileManager);\nsoftTrails(G8lFileManager);\nmarkVoid(G8lMapLoader);\neffectPictures(G8lFileManager, G8lTarga);\ntransferOwned(self, cutPosted);\n${readyFill(code)}\nreliefs(self); // 角色受光的方向圖\n`;
 } };
 
 // G8L-211 記憶體第三批 5：EntityComposer.end 每個實體各建一張合成畫布（EntityComposer.js:187-191），GL 路徑上傳後只剩貼圖在用
@@ -350,6 +350,22 @@ export const ACTOR_STILL_SWAPS = Object.freeze({
 const swappedMore = (file, swaps, code) => { for (const [anchor] of swaps) if (code.match(new RegExp(anchor.source, 'g'))?.length !== 1) throw new Error(`${file}: anchor moved ${anchor}`); return swaps.reduce((c, [a, b]) => c.replace(a, b), code); }; // 同 swapped，換上去的字可以用 $1、$2 留住原文
 export const actorStillFill = (file, code) => (file.endsWith('EntityRender.js') ? "import { again as g8lAgain, keep as g8lKeep, pace as g8lPace, shade as g8lShade } from '../../../../odin-actor-still.mjs';\n" : '') + swappedMore(file, ACTOR_STILL_SWAPS[file], code);
 export const actorStill = { name: 'g8l-actor-still', transform(code, id) { const file = Object.keys(ACTOR_STILL_SWAPS).find(f => id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${f}`)); return file ? actorStillFill(file, code) : null; } };
+// 角色受光（使用者 12/25）：玩家的合成圖下面接一塊半大的方向圖（同一張貼圖、同一次上傳），怪的層號小數那一段帶「備好幾成」。做法與原廠對照在 odin-actor-relief.mjs；沒裝就是原廠。接在 composerStack、actorSame 後面。
+export const ACTOR_RELIEF_SWAPS = Object.freeze({
+  'Renderer/Entity/EntityComposer.js': [
+    [/\tactive\.layers\.push\(\{\n([\s\S]*?)\n\t\}\);\n/, '\tactive.layers.push(g8lTag({\n$1\n\t}, SpriteRenderer.image.spr, entity));\n'],
+    [/if \(gl && entry && sameKey\(entry\.key, key\)\) \{/, 'if (gl && entry && sameKey(entry.key, key) && g8lLifted(entry, SpriteBatch.active)) {'],
+    [/entry\.key === key && cacheGL === SpriteRenderer\.gl;/, 'entry.key === key && cacheGL === SpriteRenderer.gl && g8lLifted(entry, SpriteBatch.active);'],
+    [/if \(g8lPixels\) gl\.texImage2D\(gl\.TEXTURE_2D, 0, gl\.RGBA, width, height, 0, gl\.RGBA, gl\.UNSIGNED_BYTE, g8lPixels\);/, 'const g8lBoth = g8lLift(entry, work.layers, minX, minY, width, height, g8lPixels, SpriteBatch.active);\n\t\t\tif (g8lPixels) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, g8lBoth ? g8lBoth.tall : height, 0, gl.RGBA, gl.UNSIGNED_BYTE, g8lBoth ? g8lBoth.data : g8lPixels);'],
+    [/SpriteRenderer\.sprite = \{ type: 1, width: entry\.width, height: entry\.height \};/, 'SpriteRenderer.sprite = { type: 1, width: entry.width, height: entry.height, g8lOf: entry.g8lLift ? entry.texture : null, g8lLit: g8lLiftAt(entry), g8lTop: entry.g8lLift ? entry.g8lLift.top : 1 };'],
+  ],
+  'Renderer/SpriteRenderer.js': [
+    [/\tlet layer = 0;\n\tlet u0 = 0,\n\t\tv0 = 0,\n\t\tu1 = 1,\n\t\tv1 = 1;\n/, '\tconst g8lMine = this.sprite && this.sprite.g8lOf === texture; // 玩家的合成圖：下面那塊是方向圖\n\tlet layer = g8lMine ? this.sprite.g8lLit : 0;\n\tlet u0 = 0,\n\t\tv0 = 0,\n\t\tu1 = 1,\n\t\tv1 = g8lMine ? this.sprite.g8lTop : 1;\n'],
+    [/\t\t\tlayer = rect\.layer;\n/, '\t\t\tlayer = _blendOne ? rect.layer : rect.layer + g8lReliefOf(image.spr);\n'],
+  ],
+});
+export const actorReliefFill = (file, code) => (file.endsWith('SpriteRenderer.js') ? "import { reliefOf as g8lReliefOf } from '../../../odin-actor-relief.mjs';\n" : "import { lift as g8lLift, liftAt as g8lLiftAt, lifted as g8lLifted, tag as g8lTag } from '../../../../odin-actor-relief.mjs';\n") + swappedMore(file, ACTOR_RELIEF_SWAPS[file], code);
+export const actorRelief = { name: 'g8l-actor-relief', transform(code, id) { const file = Object.keys(ACTOR_RELIEF_SWAPS).find(f => id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${f}`)); return file ? actorReliefFill(file, code) : null; } };
 // iPhone 的 Metal 裡 discard 只是做記號，後面的算式照跑（WebKit 的 ANGLE 只輸出 discard_fragment()，g211-fps-chunks 查引擎原始碼）。人物成批畫的片段著色器丟掉透明的點之後，還多取四次樣算亮邊、染色、調色、算霧。
 //   把後面整段包進 else：畫出來一樣（那幾張貼圖都只有一層，不看縮圖層級）。注入用的錨點（odin-gfx-glsl.mjs、odin-rbl-sprite-smooth.mjs）都不動。
 export const SPRITE_ELSE_SWAPS = Object.freeze([
@@ -429,7 +445,7 @@ const preloadOf = (source, dir) => {
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, damageNumber, numberQueue, idleClean, workerPair, effectPicture, actorView, actorLean, actorSame, actorStill, spriteElse, lazyCanvas, crashGuard],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, damageNumber, numberQueue, idleClean, workerPair, effectPicture, actorView, actorLean, actorSame, actorStill, actorRelief, spriteElse, lazyCanvas, crashGuard],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)

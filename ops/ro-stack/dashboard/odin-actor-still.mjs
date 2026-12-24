@@ -4,13 +4,14 @@
 //   用到什麼時候照原廠 calcAnimation 自己用的間隔（走路看走了多遠）；動作、方向、檔、大小、顏色、圖集裡的位置有一樣不同，就照原廠整套重來一次。畫不到的也用同一份筆記：這張還沒演完就不推進。
 // 亮度與環境色（Ground.getShadowFactor，odin-gfx.mjs 換成帶顏色的）是外觀：每 ASK 格問一次、每個人錯開；走了四分之一格、正在挨打亮起來的、主角自己照樣每格問。
 // vendor 檔不動：由 gen-odin-rbl-bundle.mjs ACTOR_STILL_SWAPS 接進 EntityRender.js、SpriteRenderer.js、SpriteBatch.js；沒裝（installActorStill 沒叫過）就是原廠。
+import { reliefOf } from './odin-actor-relief.mjs';
 export const ASK = 6, ROW = 24, LONG = 5000; // ASK：外觀隔幾格更新（60 格時每秒 10 次）；ROW：批次一筆幾個數字（SpriteBatch.js:36-48）；LONG：停在最後一張的也每 5 秒照原廠走一次（30 秒沒人查的檔會被清掉，Core/MemoryManager.js）
 const FLASH = 150, STEP = 0.25; // FLASH：傷害數字出現後幾毫秒內每格問亮度（受擊亮 80 毫秒，odin-gfx-actor.mjs ACTOR.flash）；STEP：走了幾格就重問
 let L = null, on = true, pane = false, cur = null, gap = 150, beat = 0, turn = 0; // pane：正在畫小視窗、分格（那顆鏡頭的面向不同：對得上就沿用，對不上照原廠、不改筆記）；cur：剛剛問的那個人（同一個人一格要問好幾次，只查一次表）；gap：原廠剛剛用的一張幾毫秒；beat：第幾格；turn：下一個新來的排在哪一格
 const notes = new WeakMap();
 const fresh = e => { const s = { e, slot: turn++ % ASK, next: 0, all: true, wide: 0, up: 0, down: 0, disk: 0, // 多大（odin-actor-view.mjs ask；all＝還量不到，整套照原廠）
   at: 0, until: 0, near: 0, far: 0, tick: 0, frame: 0, play: true, save: false, speed: 0, length: 0, repeat: false, action: 0, turn: 0, head: 0, spr: null, act: null, pal: null, size: 0, x1: 0, y1: 0, x2: 0, y2: 0, // 這張動作圖用到什麼時候、當時的樣子、身形
-  rows: null, store: new Float32Array(0), from: 0, sheet: null, made: 0, tint: null, row: -1, xs: 0, ys: 0, r: 0, g: 0, b: 0, a: 0, layer: null, // 寫進批次的那幾筆、圖集裡的位置還算不算數
+  rows: null, store: new Float32Array(0), from: 0, sheet: null, made: 0, lit: 0, tint: null, row: -1, xs: 0, ys: 0, r: 0, g: 0, b: 0, a: 0, layer: null, // 寫進批次的那幾筆、圖集裡的位置還算不算數
   ask: 0, light: 1, x: 0, y: 0, hit: 0, last: 0 }; notes.set(e, s); return s; }; // 亮度
 export const noteOf = e => (cur !== null && cur.e === e ? cur : (cur = notes.get(e) ?? fresh(e)));
 export const aside = v => { pane = v; };
@@ -51,10 +52,11 @@ export function again(e, depthMask) { // true＝照抄畫好了
   const B = L?.SpriteBatch; if (!B || !on || !B.active) return false; // 沒有批次（一張一張直接畫）照原廠
   const s = noteOf(e), c = e.effectColor, at = Date.now();
   if (s.rows !== null && c[0] === s.r && c[1] === s.g && c[2] === s.b && c[3] === s.a && e.xSize === s.xs && e.ySize === s.ys && e.renderLayer === s.layer && !e.remove_tick && !odd(e) && held(e, s, at)) {
-    if (packed(B, s.sheet) === s.made && (s.row < 0 || B.paletteRow(s.tint.texture, s.tint.palette) === s.row)) { bodyOf(e, s); L.SpriteRenderer.g8lAgain(s.rows, depthMask); return true; }
+    if (packed(B, s.sheet) === s.made && (s.row < 0 || B.paletteRow(s.tint.texture, s.tint.palette) === s.row)) { bodyOf(e, s); if (reliefOf(s.sheet) !== s.lit) relight(s); L.SpriteRenderer.g8lAgain(s.rows, depthMask); return true; }
   }
   if (!pane) { mark(e, s, at); s.from = B.g8lMain.count; } return false;
 }
+function relight(s) { s.lit = reliefOf(s.sheet); for (let i = 21; i < s.rows.length; i += ROW) s.rows[i] = Math.floor(s.rows[i]) + s.lit; } // 方向圖備好了幾成（odin-actor-relief.mjs）
 export function keep(e) { // 原廠畫完：把剛寫進批次的那幾筆抄下來
   const B = L?.SpriteBatch; if (!B || !on || pane || !B.active) return;
   const s = noteOf(e), q = B.g8lMain, n = (q.count - s.from) * ROW, base = s.from * ROW, d = q.data, f = e.files.body, c = e.effectColor;
@@ -63,7 +65,7 @@ export function keep(e) { // 原廠畫完：把剛寫進批次的那幾筆抄下
   let index = false; for (let i = base; i < base + n; i += ROW) { if (d[i + 20] === B.SOURCE_OWN || d[i + 22] <= B.PALETTE_OWN + 0.5) return; if (d[i + 20] === B.SOURCE_INDEX) index = true; } // 有一層沒進圖集、色盤沒進表：照原廠
   if (s.store.length !== n) s.store = new Float32Array(n);
   for (let i = 0; i < n; i++) s.store[i] = d[base + i];
-  s.sheet = spr; s.made = spr._atlasGeneration; s.tint = tint; s.row = index ? B.paletteRow(tint.texture, tint.palette) : -1;
+  s.sheet = spr; s.lit = reliefOf(spr); s.made = spr._atlasGeneration; s.tint = tint; s.row = index ? B.paletteRow(tint.texture, tint.palette) : -1;
   s.xs = e.xSize; s.ys = e.ySize; s.r = c[0]; s.g = c[1]; s.b = c[2]; s.a = c[3]; s.layer = e.renderLayer; s.rows = s.store;
 }
 // 腳下亮度與環境色（EntityRender.js:341）

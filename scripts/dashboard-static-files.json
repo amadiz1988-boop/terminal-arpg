@@ -931,6 +931,8 @@
     "world-tree/ui.mjs",
     "odin-actor-shadow.mjs",
     "odin-actor-view.mjs",
+    "odin-actor-relief.mjs",
+    "odin-relief-bake.mjs",
     "odin-actor-same.mjs",
     "odin-actor-still.mjs",
     "odin-crowd-gate.mjs",
