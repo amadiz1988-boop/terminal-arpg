@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
-const ROOT = resolve(import.meta.dirname, '..'), TOUCH = 'odin-gfx-touch.mjs', PRINTS = 'odin-gfx-prints.mjs', RAIN = 'odin-gfx-rain.mjs', ANCHOR = 97;
+const ROOT = resolve(import.meta.dirname, '..'), TOUCH = 'odin-gfx-touch.mjs', PRINTS = 'odin-gfx-prints.mjs', GLSL = 'odin-gfx-touch-glsl.mjs', RAIN = 'odin-gfx-rain.mjs', ANCHOR = 97;
 const SELF = 'scripts/test-g211-odin-gfx-touch.mjs', RAINY = 'scripts/test-g211-odin-gfx-rain.mjs';
 // [改壞什麼, 檔, 原文, 換成, 必須紅的測試（名字開頭）, 測試檔]
 const MUTANTS = [
@@ -27,9 +27,9 @@ const MUTANTS = [
   ['小招也整片翻亂', PRINTS, 'const big = R >= 6 || b.wave >= 3,', 'const big = true,', '大招: 一套規則'],
   ['第一波就全部挖出來', PRINTS, 'b.wave === 1 ? (big ? 4 : mid ? 3 : 1) : big ? 3 : 1', '99', '大招: 一套規則'],
   ['不先落在怪腳下', PRINTS, '? near.shift() : [0, 0]', '? null : [0, 0]', '大招: 一套規則'],
-  ['坑的總數沒有上限', PRINTS, '> T.pits && rush());', '> 1e9 && rush());', '大招: 一套規則'],
+  ['下一塊沒地方放時舊的啪一下不見', PRINTS, '.length >= T.blasts) rush();', '.length >= 99) rush();', '大招: 一套規則'],
   ['畫的面積沒有上限', PRINTS, '> T.area && rush());', '> 1e9 && rush());', '大招: 一套規則'],
-  ['名額滿了新的就挖不出來', PRINTS, 'let add = Math.min(most - b.pits.length,', 'let add = Math.min(T.pits - blasts.reduce((n, q) => n + (held(q) ? q.pits.length : 0), 0), most - b.pits.length,', '大招: 一套規則'],
+  ['名額滿了新的就挖不出來', PRINTS, 'let add = Math.min(most - b.pits.length,', 'let add = Math.min(12 - blasts.reduce((n, q) => n + (held(q) ? q.pits.length : 0), 0), most - b.pits.length,', '大招: 一套規則'],
   ['讓出名額的那塊不填平', PRINTS, 'if (b.hurry) b.late +=', 'if (false) b.late +=', '大招: 一套規則'],
   ['沙塊撒到圖外面被切一刀', PRINTS, 'Math.max(0, F - half * 0.85)', '9', '大招: 一套規則'],
   ['雪地也打出坑', TOUCH, 'if (world.look(x, z) === LOOK.sand) world.blast(', 'if (soft(x, z)) world.blast(', '大招: 照範圍'],
@@ -52,11 +52,15 @@ const MUTANTS = [
   // 平衡器第 2 級起整組關
   ['整組關時人物之後還在畫', TOUCH, 'if (!(few > 0)) { if (logic.people.length) logic.clear(); return 0; }', '', '平衡器: 給 0 成'],
   ['整組關時地上的還在畫', TOUCH, 'if (!(given > 0)) return; if (on.print) {', 'if (on.print) {', '平衡器: 給 0 成'],
-  ['關著時打中的回來才補', TOUCH, 'if (!(given > 0) || (type && ', 'if ((type && ', '平衡器: 給 0 成'],
+  ['關著時打中的回來才補', TOUCH, 'if (logic.people.length) logic.clear(); return 0;', 'return 0;', '平衡器: 給 0 成'],
   ['關著時腳印不會老', TOUCH, 'prints.prints.step(dt, plan.gust); if (few > 0) logic.step(', 'if (few > 0) prints.prints.step(dt, plan.gust); if (few > 0) logic.step(', '平衡器: 給 0 成'],
   // 幾個人同時放大招
   ['疊在一起的大招每塊都整塊畫', PRINTS, 'if (big) bury(b, R * 0.9);', '', '大招: 大的整片翻過去'],
   ['小招也把大的挖掉', PRINTS, 'if (big) bury(b, R * 0.9);', 'bury(b, R * 0.9);', '大招: 大的整片翻過去'],
+  // 長相（真的畫出來看，用這個檔自己的瀏覽器測試）
+  ['草屑被白光蓋完就沒了', GLSL, 'a, 1.7 + 0.7 * j3, s,', 'a, 0.4 + 0.2 * j3, s,', '著色器'],
+  ['石屑被白光蓋完就沒了', GLSL, "'    if (a >= 1.6 || float(k) >= 44.0", "'    if (a >= 0.6 || float(k) >= 44.0", '著色器'],
+  ['雪地揚起來的塵是褐色', GLSL, 'look == 5 ? -u : u,', 'u,', '著色器'],
   // 雨與命中
   ['雨天每一步都濺', TOUCH, 'if (t - p.ringAt < T.ringMs) return;', '', '雨: 腳邊'],
   ['水花從腳邊也冒', TOUCH, 'if (y < E.top * T.shoulder) continue;', '', '雨: 頭肩'],

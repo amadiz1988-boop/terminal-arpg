@@ -87,7 +87,7 @@ export const TOUCH_VS = [
   '  vec4 p = lift(clipOf(at), 1.2); if (p.w < 0.5) { hide(); return; } float px = max(size * min(cell(p.w), 191.0), 1.6 * uV.y / 844.0); vec2 e = mat2(cos(spin), sin(spin), -sin(spin), cos(spin)) * (q * vec2(0.85, 1.0));',
   '  gl_Position = p + vec4(e * px / (uV.xy * 0.5) * p.w, 0.0, 0.0); vQ = q; vC = col; vS = vec4(5.0, 4.0, seed, 0.0);',
   '}',
-  'vec3 gravel(float r) { return COL[4] * (r < 0.45 ? 0.5 + 0.3 * r : 0.8 + 0.35 * r); } // 石屑：將近一半是暗的，淺色石板上才看得到',
+  'vec3 gravel(float r) { return COL[4] * (r < 0.45 ? 0.6 + 0.35 * r : 0.8 + 0.35 * r); } // 石屑：將近一半暗一階，淺色石板上才看得到',
   '',
   // 頭肩水花：四顆小水珠從圖的邊緣那一點往外彈、落下，0.15 秒就沒了。顏色同雨絲（藍灰、半透明，不受燈火）
   'void crown(int b, vec2 q) {',
@@ -149,7 +149,7 @@ export const TOUCH_VS = [
   '    line(q, lift(clipOf(p1), 2.2), lift(clipOf(p0), 2.2), strand ? 0.062 + 0.045 * r2 : size, strand ? 2.2 : 1.0, vec4(look == 0 ? mix(lit(COL[0], E.z), COL[0] * uTint, 0.4) : dust(COL[look] * (0.62 + 0.6 * r2), E.z), (strand ? 0.98 : look == 0 ? 0.8 : 0.9) * al), strand ? 2.0 : 1.0); return;',
   '  }',
   '  if (part < 46) { // 柔的那幾團：晚 0.04 秒、散得慢；水是一陣細霧、沙是一團塵',
-  '    float late = a - 0.03 * r, life = (look == 0 ? 0.3 : 0.75) * (0.8 + 0.4 * r2) * (fall ? 1.25 : 1.0), u = late / life; if (late < 0.0 || u >= 1.0 || look == 0 && part > 42 || look == 2 && part > 42 || look == 4 && part > 43 || part - 40 > int(1.0 + 4.0 * pw)) { hide(); return; }',
+  '    float late = a - 0.03 * r, life = (look == 0 ? 0.3 : 0.75) * (0.8 + 0.4 * r2) * (fall ? 1.25 : 1.0), u = late / life; if (late < 0.0 || u >= 1.0 || look == 0 && part > 42 || look == 2 && part > 42 || look > 2 && look < 5 && part > 43 || part - 40 > int((1.0 + 4.0 * pw) * uT.w)) { hide(); return; }',
   '    float w = 6.2832 * r3; vec2 dir = fall || aimed < 0.5 ? vec2(cos(w), sin(w)) : normalize(d + vec2(cos(w), sin(w)) * 0.55); float go = (1.0 - exp(-3.2 * late)) * (look == 0 ? 0.62 : 0.55) * (0.6 + 0.8 * r4) * (fall ? 0.8 + E.y : 1.0);',
   '    if (look == 3) { roll(q, H.xz + dir * (E.y * 0.55 + go * 1.1), H.y, (0.26 + 0.3 * sqrt(u)) * (0.8 + 0.4 * r2) * (0.75 + 0.3 * pw), 0.6, u, vec2(r4 * 7.31, r * 3.17), vec4(dust(silt(3), E.z), 0.8 * min(1.0, u * 6.0) * (1.0 - u))); return; }',
   '    vec3 p = chest + vec3(dir.x * (go + E.y * (fall ? 0.7 : 0.25)), (fall ? 0.05 + 0.25 * u : 0.12 * u - 0.25 * u * u) + (r - 0.5) * (fall ? 0.05 : 0.45) * E.x, dir.y * (go + E.y * (fall ? 0.7 : 0.25))); p.xz += uT.yz * late * (look == 0 ? 0.03 : 0.16); p.y = max(p.y, H.y + 0.1);',
@@ -161,7 +161,7 @@ export const TOUCH_VS = [
   '  vec2 e = (c1.xy / c1.w - c0.xy / c0.w) * uV.xy * 0.5; float n = length(e); e = n > 1e-3 ? e / n : vec2(1.0, 0.0); float px = min(cell(c0.w), 191.0) * (0.95 + 0.7 * E.y) * (0.85 + 0.2 * pw) * (1.0 - 0.22 * two); vec2 at = e * (q.x * 0.5 + 0.5) * px + vec2(-e.y, e.x) * q.y * 0.75 * px;',
   '  gl_Position = c0 + vec4(at / (uV.xy * 0.5) * c0.w, 0.0, 0.0); vQ = q; vC = vec4(lit(COL[0], E.z), 0.74 * (1.0 - u * u)); vS = vec4(6.0, u, E.w * 0.173 + two * 0.41, 0.0);',
   '}',
-  // 沙、土、雪被大招打中：一把一把往外斜噴 → 一層貼地的塵往外滾、約 1.5 秒慢慢落下 → 幾塊沙塊落地彈一下
+  // 沙、土、雪被大招打中：一把一把往外斜噴 → 一層貼地的塵往外滾、約 2.3 秒慢慢落下 → 幾塊沙塊落地彈一下
   'void blown(vec4 W, vec4 R, vec4 L, int look, int k, float a, vec2 q) {',
   '  uint s = hu(uint(L.w) * 131u + uint(k) * 17u); float j = hf(s), j2 = hf(s + 1u), j3 = hf(s + 2u), far = R.y, u, th; vec3 c = COL[look] * 1.04;',
   `  if (k < ${PART.billow}) { // 滾的塵：畫在人物之前，所以永遠在人和怪後面`,
@@ -178,7 +178,7 @@ export const TOUCH_VS = [
   '  float n = float(k - 48), v0 = 2.6 + 1.6 * j3, run, up = hop(0.0, v0, 16.0, a, run); if (a >= 1.6 || n >= 8.0 * min(1.0, 0.1 + 0.16 * far)) { hide(); return; }',
   '  th = 6.2832 * (n + j) / 8.0; vec2 xz = W.xz + vec2(cos(th), sin(th)) * (far * 0.15 + min(far * (0.3 + 0.45 * j2) / (v0 * 0.15), 5.0) * run); chip(q, vec3(xz.x, land(xz, W.y) + up + 0.04, xz.y), 6.2832 * j + run * (9.0 + 8.0 * j2), 0.055 + 0.06 * j2 * j2, vec4(dust(c * 0.9, L.z), 1.0 - smoothstep(1.15, 1.6, a)), j);',
   '}',
-  // 大範圍技能、倒地：地上的東西從落點往外噴起來，約 0.6 秒落下（以落點為中心，不跟著人）。水另外有一圈貼地的漣漪。數量照範圍大小與平衡器給的幾成（uT.w）
+  // 大範圍技能、倒地：地上的東西從落點往外噴起來（以落點為中心，不跟著人；各撐多久＝odin-gfx-touch.mjs TOUCH.last）。水另外有一圈貼地的漣漪。數量照範圍大小與平衡器給的幾成（uT.w）
   'void wave(int b, vec2 q) {',
   `  int i = b / ${PART.wave}, k = b % ${PART.wave}; vec4 W = uWave[i * 3], R = uWave[i * 3 + 1], L = uWave[i * 3 + 2]; int look = int(L.x); float a = since(W.w), u = a / R.w; if (a < 0.0) { hide(); return; }`,
   '  if (look == 1 || look == 3 || look == 5) { blown(W, R, L, look, k, a, q); return; } if (uV.w < 0.0) { hide(); return; }',
@@ -190,18 +190,14 @@ export const TOUCH_VS = [
   '    if (float(k) >= 56.0 * min(1.0, 0.2 + 0.16 * R.y) * uT.w) { hide(); return; } uint s = hu(uint(L.w) * 131u + uint(k) * 17u); float j = hf(s), j2 = hf(s + 1u), j3 = hf(s + 2u), th = 2.39996 * float(k) + j; vec2 dir = vec2(cos(th), sin(th)); vec2 at = W.xz + dir * R.y * (0.08 + 0.5 * sqrt(j2));',
   '    leafy(q, vec3(at.x, land(at, W.y) + 0.05, at.y), dir * R.y * (0.25 + 0.3 * j), (0.6 + 0.25 * R.y) * (0.45 + j3), a, 1.7 + 0.7 * j3, s, W.y, L.z); return;',
   '  }',
+  '  if (look == 4) { // 石板：石屑往外滾，落地彈一下、停住',
+  '    if (a >= 1.6 || float(k) >= 44.0 * min(1.0, 0.25 + 0.2 * R.y) * uT.w) { hide(); return; } uint s = hu(uint(L.w) * 131u + uint(k) * 17u); float j = hf(s), j2 = hf(s + 1u), j3 = hf(s + 2u), th = 2.39996 * float(k) + j, v0 = 1.8 + 2.0 * j3, run, up = hop(0.0, v0, 17.0, a, run);',
+  '    vec2 at = W.xz + vec2(cos(th), sin(th)) * R.y * (0.1 + 0.5 * sqrt(j2) + (0.18 + 0.25 * j) * min(1.0, run / (v0 * 0.14))); chip(q, vec3(at.x, land(at, W.y) + up + 0.03, at.y), 6.2832 * j + run * (9.0 + 8.0 * j2), 0.036 + 0.04 * j2 * j2, vec4(dust(gravel(j3), L.z), 1.0 - smoothstep(1.2, 1.6, a)), j); return;',
+  '  }',
   '  if (float(k % 28) >= 28.0 * min(1.0, 0.25 + 0.3 * R.y) * uT.w) { hide(); return; } uint s = hu(uint(L.w) * 131u + uint(k) * 17u); float j = hf(s), j2 = hf(s + 1u), j3 = hf(s + 2u), th = 6.2832 * (float(k) + j) / 28.0; vec2 dir = vec2(cos(th), sin(th));',
-  '  if (k >= 28 && look == 4) { // 石板：石屑往外滾，落地彈一下、停住',
-  '    float v0 = 1.8 + 2.0 * j3, run, up = hop(0.0, v0, 17.0, a, run); if (a >= 1.6) { hide(); return; } vec2 at = W.xz + dir * R.y * (0.1 + 0.5 * sqrt(j2) + (0.18 + 0.25 * j) * min(1.0, run / (v0 * 0.14)));',
-  '    chip(q, vec3(at.x, land(at, W.y) + up + 0.03, at.y), 6.2832 * j + run * (9.0 + 8.0 * j2), 0.036 + 0.04 * j2 * j2, vec4(dust(gravel(j3), L.z), 1.0 - smoothstep(1.2, 1.6, a)), j); return;',
-  '  }',
-  '  if (k >= 28) { // 噴起來的水滴',
-  '    float life = 0.42 + 0.24 * j3, v = a / life; if (v >= 1.0) { hide(); return; } float g = 15.0, up = 0.5 * g * life, r0 = R.y * (0.1 + 0.62 * sqrt(j2)), far = R.y * (0.2 + 0.24 * j), a0 = max(a - 0.03, 0.0); vec2 p1 = W.xz + dir * (r0 + far * v), p0 = W.xz + dir * (r0 + far * a0 / life);',
-  '    vec4 c1 = lift(clipOf(vec3(p1.x, land(p1, W.y) + up * a - 0.5 * g * a * a + 0.03, p1.y)), 1.2);',
-  '    line(q, c1, lift(clipOf(vec3(p0.x, land(p0, W.y) + up * a0 - 0.5 * g * a0 * a0 + 0.03, p0.y)), 1.2), 0.03 + 0.03 * j2, 1.6, vec4(COL[0] * uTint, 0.7 * (1.0 - smoothstep(0.75, 1.0, v))), 1.0); return;',
-  '  }',
-  '  if (look == 0 || k % 2 == 1 || u >= 1.0) { hide(); return; } float go = 1.0 - (1.0 - u) * (1.0 - u), size = min(0.16 + 0.15 * R.y, 0.75) * (0.6 + 0.8 * j) * (0.65 + 0.7 * go); vec2 xz = W.xz + dir * R.y * mix(0.12 + 0.3 * j2, 0.45 + 0.5 * j2, go) + uT.yz * a * 0.1; // 揚起來的那一片塵',
-  '  puff(q, lift(clipOf(vec3(xz.x, land(xz, W.y) + size * 0.5 + 0.55 * j3 * sin(3.14 * u), xz.y)), 1.2), size, u, j2, vec4(dust(COL[look] * 1.06, L.z), L.y * (0.45 + 0.55 * j2) * (1.0 - u) * smoothstep(0.0, 0.12, u)));',
+  '  float life = 0.42 + 0.24 * j3, v = a / life; if (v >= 1.0) { hide(); return; } float g = 15.0, up = 0.5 * g * life, r0 = R.y * (0.1 + 0.62 * sqrt(j2)), far = R.y * (0.2 + 0.24 * j), a0 = max(a - 0.03, 0.0); vec2 p1 = W.xz + dir * (r0 + far * v), p0 = W.xz + dir * (r0 + far * a0 / life);',
+  '  vec4 c1 = lift(clipOf(vec3(p1.x, land(p1, W.y) + up * a - 0.5 * g * a * a + 0.03, p1.y)), 1.2);', // 噴起來的水滴
+  '  line(q, c1, lift(clipOf(vec3(p0.x, land(p0, W.y) + up * a0 - 0.5 * g * a0 * a0 + 0.03, p0.y)), 1.2), 0.03 + 0.03 * j2, 1.6, vec4(COL[0] * uTint, 0.7 * (1.0 - smoothstep(0.75, 1.0, v))), 1.0);',
   '}',
   // 一陣風帶過的草屑、落葉：位置是世界座標（不以任何人為中心），順著風走、翻著飛；一陣一陣、稀稀的，碰到主角與目標往旁邊讓一點
   'vec2 aside(vec2 p, vec2 w, vec2 c, float R) { vec2 d = p - c, n = vec2(-w.y, w.x); float a = dot(d, w), b = dot(d, n), g = exp(-pow(a / ((a < 0.0 ? 1.6 : 4.0) * R), 2.0)); return p + n * ((b < 0.0 ? -0.5 : 0.5) * (abs(b) + sqrt(b * b + 4.0 * R * R * g)) - b); }',

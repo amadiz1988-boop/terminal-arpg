@@ -232,7 +232,7 @@ export function installTouch({ gl, glState, WebGL, EntityManager, EffectManager,
   const send = (l, s) => { if (s.dirty && s.n) gl.uniform4fv(l, s.a, 0, s.n * s.width); }, wide = p => clamp((p?.half ?? 0.5) * 0.87, 0.35, 1);
   return {
     on, logic, wear: () => worn,
-    hit(damage, e, at, type, TYPE) { if (!(given > 0) || (type && type & (TYPE.HEAL | TYPE.SP | TYPE.MISS))) return; logic.hit(damage, e, now() + (Math.min(3000, Math.max(0, at - tickAt)) || 0), Boolean(type & TYPE.CRIT)); },
+    hit(damage, e, at, type, TYPE) { if (type && type & (TYPE.HEAL | TYPE.SP | TYPE.MISS)) return; logic.hit(damage, e, now() + (Math.min(3000, Math.max(0, at - tickAt)) || 0), Boolean(type & TYPE.CRIT)); },
     onMap(ground) { logic.clear(); worn[0] = worn[1] = 0; prints.free(); last = null; tick = null; soil = ground?.kinds ? { kinds: ground.kinds, width: ground.width, height: ground.height } : null; soilAt = -Infinity; if (on.print && soil?.kinds.includes(LOOK.sand)) prints.load(); }, // ground：Legacy 的地面資料（kinds 由背景執行緒查好，odin-ground-kinds.mjs）
     contextRestored() { was.fill(NaN); logic.resend(); prints.lost(); },
     bake: () => prints.bake(given > 0), // 清畫面之前：這一格新打出來的坑

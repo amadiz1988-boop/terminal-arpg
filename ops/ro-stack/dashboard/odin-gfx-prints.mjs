@@ -13,7 +13,7 @@ const NL = JSON.parse('"\\n"'); // a line break the stage bundler does not fold 
 export const PRINTS = Object.freeze({
   max: 448, life: 28, gust: 1.3, // 腳印與拖痕最多幾片（滿了蓋掉最舊的）、幾秒被風填平、陣風最大時快幾倍（1＋這個）
   near: 0.26, worn: 0.35, // 新的踩在舊的上面（中心差這麼近）：舊的只剩幾成。同一塊地來回走不會越疊越深
-  blasts: 5, patch: 9, pits: 24, area: 300, rush: 2.2, brim: 0.7, // 大招痕跡最多幾塊、一塊最多切成幾片見方（貼著起伏的地）、全部加起來最多幾個坑、幾平方格（7 格的大招一塊約 256＝手機一整個畫面，所以占滿畫面的同時只留一塊）；滿了就讓最舊的那塊先填平（幾秒內），新的照樣打得出來；沙塊可以滾到範圍外幾格。打在差不多同一個地方＝同一塊繼續打，不另外疊一層
+  blasts: 5, patch: 9, area: 300, rush: 2.2, brim: 0.7, // 大招痕跡最多幾塊、一塊最多切成幾片見方（貼著起伏的地）、全部加起來最多幾平方格（7 格的大招一塊約 256＝手機一整個畫面，所以占滿畫面的同時只留一塊；兩條合起來全場最多 24 個坑）；滿了就讓最舊的那塊先填平（幾秒內），新的照樣打得出來；沙塊可以滾到範圍外幾格。打在差不多同一個地方＝同一塊繼續打，不另外疊一層
 });
 export const KIND = Object.freeze({ shoe: 0, paw: 1, claw: 2, dots: 3, round: 4, crawl: 5, pit: 6, drag: 7, blast: 8 }); // 鞋印、獸掌、鳥爪、小點、圓印（波利）、爬行的拖痕、倒地的坑、被擊退的拖痕、大招
 const SPAN = [[0.15, 0.27], [0.2, 0.2], [0.2, 0.24], [0.26, 0.2], [0.42, 0.42], null, [1.25, 1.25], [0.22, 0.62]]; // 一步一個的：大小 1 時的半寬、半長（格）；著色器裡的形狀同一個單位
@@ -72,7 +72,7 @@ export function createPrints(height, sandy = () => true) {
       const strew = (cx, cz, half) => { const c = Math.min(1, Math.max(0, F - half * 0.85) / Math.max(1e-6, Math.hypot(cx, cz))); put(cx * c, cz * c, half, 3, roll() * 6.2832); };
       const big = R >= 6 || b.wave >= 3, mid = R >= 3, most = big ? 12 : mid ? 5 : 3; if (big && !b.turned) { b.turned = true; put(0, 0, F, -1, roll() * 9); for (let i = 0; i < 9; i++) { const a = (i + roll()) / 9 * 6.2832, d = R * (0.72 + 0.3 * roll()); strew(Math.cos(a) * d, Math.sin(a) * d, 0.8 + 0.7 * roll()); } }
       const near = spots.map(([a, c]) => [a - x, c - z]).filter(([a, c]) => Math.hypot(a, c) < R * 0.8 && sandy(a + x, c + z)); let add = Math.min(most - b.pits.length, b.wave === 1 ? (big ? 4 : mid ? 3 : 1) : big ? 3 : 1);
-      const rush = () => { const o = oldest(b); if (o) o.hurry = true; return o; }; while (blasts.reduce((n, q) => n + (q === b || held(q) ? q.pits.length : 0), add) > T.pits && rush()); if (blasts.filter(q => held(q)).length >= T.blasts) rush(); // 名額滿了、或下一塊沒地方放：最舊的先填平
+      const rush = () => { const o = oldest(b); if (o) o.hurry = true; return o; }; if (blasts.filter(q => held(q)).length >= T.blasts) rush(); // 下一塊沒地方放：最舊的先填平
       for (; add > 0; add--) {
         const r = big ? Math.min(1.9, Math.max(0.6, R * (0.09 + 0.16 * roll() ** 1.3))) : mid ? R * (0.17 + 0.15 * roll() ** 1.3) : R * (b.pits.length ? 0.28 : 0.5); let to = b.pits.length || mid || big ? near.shift() : [0, 0];
         if (!to) { let far = -1; for (let go = 0; go < 6; go++) { const a = roll() * 6.2832, d = Math.sqrt(roll()) * (R - r * 1.5), q = [Math.cos(a) * d, Math.sin(a) * d], gap = Math.min(9, ...b.pits.map(o => Math.hypot(o[0] - q[0], o[1] - q[1]) - o[2])); if (gap > far && sandy(q[0] + x, q[1] + z)) { far = gap; to = q; } } } // 沒有怪的地方：挑離別的坑最遠的
