@@ -5,7 +5,7 @@
 // ★同一位任何時刻恰好一個：伺服器送來的那一位（站在原位）和照行程走的這一位二選一，由 own 決定；換手只在「行程也說他正站在原位」或那一位不在畫面上的時候。
 import { GAME_DAY, GAME_EPOCH, WEATHER, fireworksShow, gameDay, segmentAt, weatherOfSegment } from './odin-gfx-sky.mjs';
 import { heading, spin } from './odin-town-path.mjs';
-import { STILL, createTown } from './odin-town-plan.mjs';
+import { PLAN, STILL, createTown } from './odin-town-plan.mjs';
 
 export const LIFE = Object.freeze({
   near: 17, far: 20, early: 28, // 主角幾格內放進畫面、幾格外收掉、幾格內先把圖解好（直式手機最遠看得到 12 格，轉鏡頭、跑幾步都有餘裕）
@@ -65,7 +65,7 @@ export function createTownLife({ map = 'g8l_hub', clock, hero, camera = () => 0,
   // 行程排到 t 之後一點；還在補排（剛進來、從背景回來）就多花一點時間。回傳排到了沒
   function planned(ms) {
     const day = gameDay(ms);
-    if (plan?.day !== day) {
+    if (plan?.day !== day || ms - day0 < plan.done - PLAN.keep) { // 換日；或時鐘被往回校到留著的行程之前（重連、伺服器換機）：整天重排
       const from = day0 = GAME_EPOCH + day * GAME_DAY, show = fireworksShow(map, day);
       plan = town.day(day, { rain: at => WEATHER[weatherOfSegment(map, segmentAt(from + at))].rain > 0.3, show: show && [show.start - from, show.end - from] }); last = null;
     }
