@@ -67,7 +67,7 @@ test('the chest region still fits the r2 shoot setting (chestCenter), and was no
 });
 
 test('lucifer_demon registration is unchanged (record rows, layout entry, manifest entry)', () => {
-  const rows = record.files.filter(row => row.path.startsWith('npcs/lucifer_demon/'));
+  const rows = record.files.filter(row => row.path.startsWith('npcs/lucifer_demon/') && !/\.[0-9a-f]{16}\.mp4$/.test(row.path)); // its slimmed copies are added beside the originals
   assert.equal(rows.length, fixture.demon.recordRowCount);
   assert.equal(sha(rows.map(row => `${row.path}\0${row.bytes}\0${row.sha256}\n`).join('')), fixture.demon.recordRowsDigest);
   assert.equal(sha(JSON.stringify(layout.npcs['lucifer_demon:v1'])), fixture.demon.layoutEntrySha256);
