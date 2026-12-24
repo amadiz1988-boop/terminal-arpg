@@ -133,16 +133,17 @@
     const glow = root.roOdinEyeGlow?.create(makeCanvas, RF); // 盧恩／碎片發光小圖（odin-eye-glow.js）；沒載入就照原樣每幀畫陰影
     const source = { live: options.live ?? (() => null), selfId: options.selfId ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), sight: options.sight ?? (() => null) };
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
-    const st = { opened: false, wanted: false, destroyed: false, sightAt: null, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, rbl: null, rblShown: false, rblSize: '', damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: newDustPool(), dustLive: 0, dustAt: 0, debris: [], runes: [], lastR: 0, lastKill: -1e9, size: '', dpr: 1, frames: 0, hold: null, hint: null, hintTimer: null, waitPct: -1, mask: '', maskOp: '', full: false, view: { x: 0, y: 0, minX: 0, minY: 0, maxX: 0, maxY: 0 }, clip: null, halfClip: '', cwRev: '', cwRevOf: null, battle: null, layout: { w: 0, h: 0, left: 0, top: 0 } };
-    let damageActive = false, damageIdentity = '';
+    const st = { opened: false, wanted: false, destroyed: false, sightAt: null, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, rbl: null, rblShown: false, rblSize: '', damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: newDustPool(), dustLive: 0, dustAt: 0, debris: [], runes: [], lastR: 0, lastKill: -1e9, size: '', dpr: 1, frames: 0, hold: null, hint: null, hintTimer: null, waitPct: -1, mask: '', maskOp: '', full: false, view: { x: 0, y: 0, minX: 0, minY: 0, maxX: 0, maxY: 0 }, clip: null, halfClip: '', cwRev: '', cwRevOf: null, battle: null, layout: { w: 0, h: 0, left: 0, top: 0 },
+      settled: false, still: false, sized: { size: null }, heard: [], heardAt: -Infinity }; // g211-fps-covered：過場走完的那一格起，沒變就不做（frame）；舞台收過的大小與音量（showLegacy）
+    let damageActive = false, damageIdentity = null;
     function resetDamageWindow() { damageActive = false; safe(options.clearDamage); }
     function syncDamageWindow() {
       const identity = safe(options.combatIdentity);
-      const key = JSON.stringify([identity?.charId, identity?.session, identity?.heroId]);
+      const same = damageIdentity !== null && identity?.charId === damageIdentity.charId && identity?.session === damageIdentity.session && identity?.heroId === damageIdentity.heroId; // 每格問一次：比三個值，不組字串
       const active = !st.destroyed && st.opened && st.wanted && visible()
         && (!options.combatIdentity || (Number(identity?.charId) > 0 && Number(identity?.heroId) > 0));
-      if (active !== damageActive || key !== damageIdentity) {
-        resetDamageWindow(); damageActive = active; damageIdentity = key;
+      if (active !== damageActive || !same) {
+        resetDamageWindow(); damageActive = active; damageIdentity = identity ?? {};
       }
       return active;
     }
@@ -222,6 +223,7 @@
       if (!st.field || st.size !== key) { st.field = buildField(m.w, m.h); st.tex = buildTextures(st.field, makeCanvas); st.size = key; }
     }
     function prepare() {
+      st.settled = st.still = false;
       const m = measure();
       if (!(m.w > 40 && m.h > 40)) return false;
       warm(m);
@@ -339,8 +341,8 @@
     // 12/02 D: only once its map has loaded and been drawn (stage.ready): Legacy hides that behind its loading image (MapRenderer.js:221-232, :630-650);
     // meanwhile the eye shows 地圖準備中 (preparing above; R3: its own picture is archived), not a black canvas.
     function legacy() { const stage = st.opened ? safe(options.legacyScene) : null; return stage?.active?.() === true && stage.ready?.() !== false ? stage : null; }
-    function showLegacy(stage) {
-      const c = stage.canvas, m = st.layout;
+    function showLegacy(stage, t) {
+      const c = stage.canvas, m = st.layout, z = st.sized, v = st.view;
       if (st.rbl !== c) { st.rbl = c; c.className = 'odin-eye-layer odin-eye-rbl'; c.setAttribute('aria-hidden', 'true'); c.style.pointerEvents = 'none'; }
       if (c.parentNode !== st.under.parentNode) st.under.after?.(c); // first show, or Legacy put it on body (Renderer.show)
       // U1 (12/05): fully open and the reveal done (no clip), the scene also runs up under the LOG titlebar (m.top above the LOG), the titlebar
@@ -351,13 +353,26 @@
         st.rblSize = key;
         win.classList.toggle('odin-eye-bleed', bleed > 0);
       }
-      stage.size(m.w, m.h + bleed, st.sceneDpr, st.view.x, st.view.y + bleed, m.h);
-      stage.syncVolume?.();
+      if (z.size !== stage.size || z.w !== m.w || z.h !== m.h || z.bleed !== bleed || z.dpr !== st.sceneDpr || z.x !== v.x || z.y !== v.y) { // z.size：手機量測頁會換掉它（odin-fxprobe.mjs）
+        Object.assign(z, { size: stage.size, w: m.w, h: m.h, bleed, dpr: st.sceneDpr, x: v.x, y: v.y });
+        stage.size(m.w, m.h + bleed, st.sceneDpr, st.view.x, st.view.y + bleed, m.h);
+      }
+      if (soundChanged() || t - st.heardAt >= SOUND_MS) { st.heardAt = t; stage.syncVolume?.(); }
       st.rblStage = stage; stage.music?.(true); // G8L-211: Legacy's own BGM while its screen shows, the lobby's music rests
       c.hidden = false; st.rblShown = true;
       if (st.fx) st.fx.hidden = true;
     }
+    // 組成音量的那幾個值（options.sceneSound）有一個不一樣就馬上說；沒給就照舊每格說。保險半秒一次：iPhone 自己把原曲停掉時，舞台在這裡接回來（odin-rbl-stage.mjs musicPlayback）。
+    const SOUND_MS = 500;
+    function soundChanged() {
+      const asks = options.sceneSound;
+      if (!asks) return true;
+      let changed = false;
+      for (let i = 0; i < asks.length; i++) { const now = asks[i](); if (now !== st.heard[i]) { st.heard[i] = now; changed = true; } }
+      return changed;
+    }
     function hideLegacy() {
+      st.sized.size = null; st.heardAt = -Infinity; // 下次露出來一定重說
       if (st.rbl) st.rbl.hidden = true;
       st.rblSize = ''; win.classList.remove('odin-eye-bleed'); // U1: the titlebar glass comes back with the hidden scene
       st.rblShown = false;
@@ -504,6 +519,7 @@
     function freeSight() { safe(options.clearDamage); try { if (fx?.stats().enabled) { fx.free(); fx.preload(); } } catch (error) { fxFault(fx.fail, error); } } // MapRenderer.js:238-240 Damage.free, EffectManager.free (a sound already waiting still plays, :735). The eye stays open, so the engine gets ready again; one a fault halted stays off until the eye next opens or resumes.
     function pause() {
       st.sightAt = null; st.hold = null; // 隱藏時不再等：回來直接是開好的樣子
+      st.settled = st.still = false;
       resetDamageWindow();
       if (st.closeAt !== null) { finishClose(); return; }
       fx?.clear();
@@ -541,16 +557,20 @@
       if (syncSight(true) && st.opened) freeSight();
       st.frames += 1;
       const th = themeStep(t);
-      paintButton(th);
-      applyMask(t);
+      // 過場與等地圖那幾格照舊每格；走完後（settled：上一格已經用最後的值畫過）按鈕只在換色那一格寫，全螢幕蓋著標題列就不寫；遮罩不再重算。會改按鈕字的地方都自己叫 paintButton(null)。
+      const settled = st.closeAt === null && st.hold === null && progress(t) >= motionEnd(), was = settled && st.settled;
+      if (!was || (th !== st.buttonTheme && !doc.documentElement?.classList?.contains('odin-fs'))) paintButton(th);
+      if (!was) applyMask(t);
       const rbl = legacy();
-      if (rbl) showLegacy(rbl); else { hideLegacy(); const stage = st.opened ? safe(options.legacyScene) : null; if (stage?.active?.() === true) stage.size(st.layout.w, st.layout.h, st.sceneDpr, st.view.x, st.view.y); } // D: a loading map gets the panel (projection) unseen
+      if (rbl) showLegacy(rbl, t); else { hideLegacy(); const stage = st.opened ? safe(options.legacyScene) : null; if (stage?.active?.() === true) stage.size(st.layout.w, st.layout.h, st.sceneDpr, st.view.x, st.view.y); } // D: a loading map gets the panel (projection) unseen
       drawUnder(t);
-      drawOver(t, th);
-      captureText(t);
+      if (!was || !st.still) { drawOver(t, th); captureText(t); } // still：走完了、上層是空的（只有全開會）、沒有亮著的光束也沒有抓著的字——這時光束與抓字只會被這兩支自己點起來
       postFrame(t, th);
+      st.settled = settled;
+      st.still = settled && !st.over?.width && !st.taken.length && !st.flyers.length && !st.dustLive && st.field.beams.every(dark);
       schedule();
     }
+    const dark = b => b.I <= 0;
     function schedule() { if (!st.frame && raf) st.frame = raf(frame); }
     function stopFrame() { if (st.frame !== null) (options.cancelAnimationFrame ?? root.cancelAnimationFrame?.bind(root))?.(st.frame); st.frame = null; }
     function onRows(records) {

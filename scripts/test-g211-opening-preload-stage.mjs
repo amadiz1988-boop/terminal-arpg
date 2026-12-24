@@ -88,7 +88,7 @@ async function stageOrder(app) {
   try {
     await context.route('**/*', async route => {
       const request = route.request(), file = new URL(request.url()).pathname, js = body => route.fulfill({ contentType: 'text/javascript', body });
-      if (file === '/') return route.fulfill({ contentType: 'text/html', body: `<!doctype html><script type="module">import '/opening-preload.mjs'; window.warned = []; console.warn = (...a) => window.warned.push(a.map(String).join(' ')); let odinRblStage = null; const pageAudioContext = () => null; ${fn} window.done = loadOdinRblStage().then(stage => Boolean(stage));</script>` });
+      if (file === '/') return route.fulfill({ contentType: 'text/html', body: `<!doctype html><script type="module">import '/opening-preload.mjs'; window.warned = []; console.warn = (...a) => window.warned.push(a.map(String).join(' ')); let odinRblStage = null, hallSeen = null; const pageAudioContext = () => null; ${fn} window.done = loadOdinRblStage().then(stage => Boolean(stage));</script>` });
       if (file.startsWith('/odin-rbl-bundle/')) { const row = { file: file.split('/').at(-1), type: request.resourceType(), from: performance.now(), to: Infinity }; log.push(row); await new Promise(resolve => setTimeout(resolve, 300)); await js(file.endsWith('odin-rbl-stage.js') ? 'export const createRblStage = () => ({});' : ''); row.to = performance.now(); return undefined; }
       if (file === '/lobby-stage.mjs') return js('export const currentGuardian = () => null, sceneryCovered = () => false;');
       if (file.endsWith('scope.json')) return route.fulfill({ contentType: 'application/json', body: '{"scope":{}}' });

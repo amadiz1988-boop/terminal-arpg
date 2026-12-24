@@ -413,7 +413,7 @@ const MUTANTS = {
   'full screen: the button never says on': [mutate(FS, "    button('immersive').setAttribute('aria-pressed', String(directed));\n", ''), theButton],
   '對焦: dir is not passed to odin-dof': [mutate(CINE, "dir: d.dir ?? 'near', range: d.range ?? 0.16,", 'range: d.range ?? 0.16,'), theFocus],
   '對焦: range is not passed': [mutate(CINE, "dir: d.dir ?? 'near', range: d.range ?? 0.16,", "dir: d.dir ?? 'near',"), theFocus],
-  '子母畫面: the second pass keeps its side effects': [mutate(HUNT, 'skips.forEach(([owner, name, own]) => { owner[name] = own ?? (() => {}); });', ''), thePip],
+  '子母畫面: the second pass keeps its side effects': [mutate(HUNT, 'skips.forEach(([owner, name, own]) => { owner[name] = own ?? nothing; });', ''), thePip],
   '打洞（camera-polish 5）: the small picture keeps the main view\'s hole (none for it)': [mutate(HUNT, '...(target === pip && OccluderFade.isActive() ? HOLE : [])', ''), theHole],
   '打洞（camera-polish 5）: on although the player turned it off': [mutate(HUNT, 'target === pip && OccluderFade.isActive() ? HOLE', 'target === pip ? HOLE'), theHole],
   '打洞（camera-polish 5）: the hole looks from the main camera': [mutate(HUNT, 'glMatrix.mat4.invert(eyeOf, Camera.modelView);', ''), theHole],

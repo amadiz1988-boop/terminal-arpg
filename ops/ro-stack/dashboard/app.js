@@ -1573,6 +1573,8 @@ globalThis.roOdinEye?.mount({
   prepareDamage: () => combatCueSinks?.damage.prepareEye(),
   releaseDamage: () => combatCueSinks?.damage.releaseEye(),
   onMount: view => { odinDamageView = view; },
+  // What the stage's two volumes and lobbyOwns are made of (loadOdinRblStage): one that changed is told the stage in that frame (odin-eye.js soundChanged).
+  sceneSound: [() => audioPrefs.soundEnabled, () => audioPrefs.muted, () => audioPrefs.soundVolume, () => audioPrefs.musicEnabled, () => audioPrefs.musicVolume, () => serviceMusicActive, () => masterGain(), () => odinStrike?.hush(), () => musicImmersive],
   legacyScene: () => odinRblStage, // plan B: Legacy's screen, the scene while it is active (odin-eye.js legacy)
   // r9 (user 12/10): the loading page's bar is the travel hold's share (loadShare: the preload's real bytes and Legacy's own progress), 100 only once the
   // stage shows the map (ready: loaded, drawn, its reveal's hold over).
