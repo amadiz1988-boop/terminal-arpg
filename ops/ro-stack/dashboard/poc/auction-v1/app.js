@@ -230,10 +230,22 @@ function toggleWatch(l) {
 }
 const refreshIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>';
 const refreshedText = () => '更新於 ' + new Date(S.refreshedAt || Date.now()).toLocaleTimeString('zh-TW', { hour12: false });
-function refreshBtn() { return '<button class="svc-round refresh lg-rim" id="refresh" type="button" aria-label="重新整理">' + refreshIcon + '</button>'; }
-function bindRefresh(p, again) { p.querySelector('#refresh').onclick = () => { if (LIVE) return liveWork(null, async () => { await LIVE.client.refresh(liveFilter()); return LIVE.client.reconcile(); }); S.refreshedAt = Date.now(); save(); again(p); toast('已更新'); }; }
+// 四個分頁共用的最下面一排：上一頁、重新整理（附更新時間）、下一頁。放在清單外面，不跟著捲、不會被切掉。
+function pager() {
+  const bar = document.createElement('div'); bar.className = 'pager';
+  for (const [text, delta] of LIVE ? [['上一頁', -100], ['', 0], ['下一頁', 100]] : [['', 0]]) {
+    const b = document.createElement('button'); b.className = 'svc-plain lg-rim'; b.type = 'button'; b.textContent = text; b.disabled = delta < 0 && !S.liveOffset;
+    if (!delta) { b.id = 'refresh'; b.setAttribute('aria-label', '重新整理'); b.innerHTML = refreshIcon + '<span>' + refreshedText() + '</span>'; }
+    b.onclick = () => {
+      if (!LIVE) { S.refreshedAt = Date.now(); save(); render(); return toast('已更新'); }
+      return liveWork(b, async () => { S.liveOffset = Math.max(0, (S.liveOffset || 0) + delta); await LIVE.client.refresh(liveFilter()); return LIVE.client.reconcile(); });
+    };
+    bar.append(b);
+  }
+  shell.foot.replaceChildren(bar);
+}
 function marketRow(l, gone) {
-  return '<div class="svc-row' + (gone ? ' disabled' : '') + '" role="button" tabindex="0" data-id="' + l.id + '"><span class="ico"><img src="' + icon(l.item) + '" alt="" loading="lazy"></span><span><span class="name">' + esc(baseName(l.item, l.refine)) + (l.qty > 1 ? ' ×' + l.qty : '') + slotTag(l) + (gone ? '<span class="tag bad">已下架</span>' : l.seller === FX.me ? '<span class="tag ok">你的商品</span>' : '') + '</span>' + effHtml(l.item, l.cards) + '<span class="meta">' + esc(l.seller) + (gone ? '' : '・剩 ' + left(l.left)) + '</span></span><span class="price">' + Z(l.unit * l.qty) + (l.qty > 1 ? '<small>單價 ' + Z(l.unit) + '</small>' : '') + '</span>' +
+  return '<div class="svc-row' + (gone ? ' disabled' : '') + '" role="button" tabindex="0" data-id="' + l.id + '"><span class="ico"><img src="' + icon(l.item) + '" alt="" loading="lazy"></span><span><span class="name">' + esc(baseName(l.item, l.refine)) + (l.qty > 1 ? ' ×' + l.qty : '') + slotTag(l) + (gone ? '<span class="tag bad">已下架</span>' : l.seller === FX.me ? '<span class="tag ok">你的商品</span>' : '') + '</span><span class="meta">' + esc(l.seller) + (gone ? '' : '・剩 ' + left(l.left)) + effHtml(l.item, l.cards) + '</span></span><span class="price">' + Z(l.unit * l.qty) + (l.qty > 1 ? '<small>單價 ' + Z(l.unit) + '</small>' : '') + '</span>' +
     (gone ? '<button class="star" type="button" data-unwatch="' + l.id + '" aria-label="移除追蹤">✕</button>' : '<button class="star" type="button" data-watch="' + l.id + '" aria-label="' + (watching(l.id) ? '取消追蹤' : '加入追蹤') + '">' + (watching(l.id) ? '★' : '☆') + '</button>') + '</div>';
 }
 function bindMarketRows(p) {
@@ -241,41 +253,45 @@ function bindMarketRows(p) {
   p.querySelectorAll('[data-watch]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const l = (LIVE && S.mview === 'watch' ? Object.values(S.watchSnap).filter((x) => x.state === 'ACTIVE' && x.left > 0) : S.listings).find((x) => x.id === Number(b.dataset.watch)); toast(toggleWatch(l)); renderMarket(p); }));
   p.querySelectorAll('[data-unwatch]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const id = Number(b.dataset.unwatch); if (LIVE) return liveWatch('market', id, false); S.watch = S.watch.filter((x) => x !== id); delete S.watchSnap[id]; save(); renderMarket(p); }));
 }
+// 分類那一排最前面的「追蹤」：點它看追蹤的，點任何一類就回到全部商品。
+const watchChip = (id, on, count, max) => '<button type="button" id="' + id + '" aria-pressed="' + on + '">★ 追蹤 ' + count + '/' + max + '</button>';
+const kindChips = (view) => '<div class="svc-chips" id="kinds">' + watchChip('watchView', view === 'watch', S.watchCounts?.market ?? (S.watch || []).length, WATCH_MAX) +
+  [['all', '全部'], ...Object.entries(KIND)].map(([k, v]) => '<button type="button" data-kind="' + k + '" aria-pressed="' + (view !== 'watch' && S.filter.kind === k) + '">' + v + '</button>').join('') + '</div>';
 function renderWatch(p, head) {
   const ids = S.watch || [], gone = ids.filter((id) => !(LIVE ? Object.values(S.watchSnap).filter((l) => l.state === 'ACTIVE' && l.left > 0) : S.listings).some((l) => l.id === id));
-  p.innerHTML = head + '<div class="section-title"><span>追蹤 ' + ids.length + ' / ' + WATCH_MAX + '</span>' + (gone.length ? '<button class="svc-plain" id="clearGone" type="button">清除已下架（' + gone.length + '）</button>' : '') + '</div>' +
+  p.innerHTML = head + (gone.length ? '<button class="svc-plain lg-rim" id="clearGone" type="button">清除已下架（' + gone.length + '）</button>' : '') +
     '<div class="svc-list lg-rim">' + (ids.length ? ids.map((id) => { const l = (LIVE && S.mview === 'watch' ? Object.values(S.watchSnap).filter((x) => x.state === 'ACTIVE' && x.left > 0) : S.listings).find((x) => x.id === id); return l ? marketRow(l, false) : marketRow({ id, ...S.watchSnap[id] }, true); }).join('') : '<p class="empty">在商品旁點 ☆ 就能追蹤，錢夠了再回來買。</p>') + '</div>';
   p.querySelector('#clearGone')?.addEventListener('click', () => { if (LIVE) return liveClearWatches('market', gone); for (const id of gone) delete S.watchSnap[id]; S.watch = ids.filter((id) => !gone.includes(id)); save(); renderMarket(p); });
 }
 function renderMarket(p) {
   const f = S.filter, view = S.mview || 'all';
-  const head = '<nav class="svc-seg lg-rim" role="tablist" id="mview"><button role="tab" data-v="all" aria-selected="' + (view === 'all') + '">全部商品</button><button role="tab" data-v="watch" aria-selected="' + (view === 'watch') + '">追蹤 ' + (S.watchCounts?.market ?? (S.watch || []).length) + '/' + WATCH_MAX + '</button></nav>';
-  const bindView = () => p.querySelectorAll('#mview button').forEach((b) => (b.onclick = () => { S.mview = b.dataset.v; save(); renderMarket(p); }));
-  if (view === 'watch') { renderWatch(p, head); bindView(); bindMarketRows(p); return; }
-  p.innerHTML = head + '<div class="toolbar"><div class="search"><input id="q" type="search" placeholder="搜尋道具名稱" value="' + esc(f.q) + '" enterkeyhint="search"><select id="sort" aria-label="排序"><option value="new">最新上架</option><option value="low">價格低</option><option value="high">價格高</option><option value="end">即將結束</option></select>' + refreshBtn() + '</div>' +
-    '<div class="svc-chips" id="kinds">' + [['all', '全部'], ...Object.entries(KIND)].map(([k, v]) => '<button type="button" data-kind="' + k + '" aria-pressed="' + (f.kind === k) + '">' + v + '</button>').join('') + '</div>' +
+  const bindView = () => {
+    p.querySelector('#watchView').onclick = () => { S.mview = 'watch'; save(); renderMarket(p); };
+    p.querySelectorAll('#kinds [data-kind]').forEach((b) => (b.onclick = () => { S.mview = 'all'; f.kind = b.dataset.kind; f.sub = 'all'; f.cards = []; f.slots = 'any'; f.freeSlot = false; f.refineMin = 0; save(); renderMarket(p); }));
+  };
+  if (view === 'watch') { renderWatch(p, kindChips(view)); bindView(); bindMarketRows(p); return; }
+  p.innerHTML = '<div class="toolbar"><div class="search"><input id="q" type="search" placeholder="搜尋道具名稱" value="' + esc(f.q) + '" enterkeyhint="search"><select id="sort" aria-label="排序"><option value="new">最新上架</option><option value="low">價格低</option><option value="high">價格高</option><option value="end">即將結束</option></select></div>' + kindChips(view) +
     (SUBS[f.kind] ? '<div class="svc-chips sub" id="subs">' + [['all', '全部' + KIND[f.kind]], ...SUBS[f.kind]].filter(([k]) => k === 'all' || f.allSubs || f.sub === k || S.listings.some((l) => item(l.item).kind === f.kind && item(l.item).sub === k)).map(([k, v]) => { const n = k === 'all' ? 0 : S.listings.filter((l) => item(l.item).kind === f.kind && item(l.item).sub === k).length; return '<button type="button" data-sub="' + k + '" aria-pressed="' + ((f.sub || 'all') === k) + '"' + (k !== 'all' && !n ? ' class="none"' : '') + '>' + v + (k !== 'all' ? ' <small>' + n + '</small>' : '') + '</button>'; }).join('') + '<button type="button" id="allSubs" class="more-chip">' + (f.allSubs ? '只看有商品' : '顯示全部') + '</button></div>' : '') +
     (f.kind === 'weapon' || f.kind === 'armor' ? '<div class="svc-chips sub" id="gearFlags"><button type="button" id="cardPick" aria-pressed="' + !!(f.cards && f.cards.length) + '">' + (f.cards && f.cards.length ? '插卡：' + esc(f.cards.map((c) => item(c).zh.replace('卡片', '')).join('、')) + ' ✕' : '插卡 ▾') + '</button><button type="button" data-flag="noCard" aria-pressed="' + !!f.noCard + '">未插卡</button>' +
-      '<label class="chip-select' + (f.refineMin ? ' on' : '') + '">精煉 ≥<select id="refineMin" aria-label="精煉值下限"><option value="0">不限</option>' + Array.from({ length: 20 }, (_, i) => '<option value="' + (i + 1) + '">+' + (i + 1) + '</option>').join('') + '</select></label></div>' +
-      '<div class="svc-chips sub" id="slotChips"><label class="chip-select' + (f.slots != null && f.slots !== 'any' && f.slots !== 'free' ? ' on' : '') + '">洞數<select id="slotCount" aria-label="洞數"><option value="any">不限</option><option value="0">無洞</option>' + [1, 2, 3, 4].map((n) => '<option value="' + n + '">' + n + ' 洞</option>').join('') + '</select></label>' +
-      '<button type="button" data-flag="freeSlot" aria-pressed="' + !!f.freeSlot + '">還有空洞</button></div>' : '') + '</div>' +
-    '<p class="hint refreshed">' + refreshedText() + '</p><div class="svc-list lg-rim" id="list"></div>';
+      '<label class="chip-select' + (f.refineMin ? ' on' : '') + '">精煉 ≥<select id="refineMin" aria-label="精煉值下限"><option value="0">不限</option>' + Array.from({ length: 20 }, (_, i) => '<option value="' + (i + 1) + '">+' + (i + 1) + '</option>').join('') + '</select></label>' +
+      '<label class="chip-select' + (f.slots != null && f.slots !== 'any' && f.slots !== 'free' ? ' on' : '') + '">洞數<select id="slotCount" aria-label="洞數"><option value="any">不限</option><option value="0">無洞</option>' + [1, 2, 3, 4].map((n) => '<option value="' + n + '">' + n + ' 洞</option>').join('') + '</select></label>' +
+      '<button type="button" id="freeSlot" aria-pressed="' + !!f.freeSlot + '">還有空洞</button></div>' : '') + '</div>' +
+    '<div class="svc-list lg-rim" id="list"></div>';
   p.querySelector('#sort').value = f.sort;
   const draw = () => {
     const rows = marketRows();
     p.querySelector('#list').innerHTML = rows.length ? rows.map((l) => marketRow(l, false)).join('') : '<p class="empty">找不到符合的商品</p>';
     bindMarketRows(p);
   };
-  bindView(); bindRefresh(p, renderMarket);
+  bindView();
   p.querySelector('#q').oninput = (e) => { f.q = e.target.value; if (LIVE) save(); draw(); };
   p.querySelector('#sort').onchange = (e) => { f.sort = e.target.value; save(); draw(); };
-  p.querySelectorAll('#kinds button').forEach((b) => (b.onclick = () => { f.kind = b.dataset.kind; f.sub = 'all'; f.cards = []; f.slots = 'any'; f.freeSlot = false; f.refineMin = 0; save(); renderMarket(p); }));
   p.querySelectorAll('#subs button').forEach((b) => (b.onclick = () => { f.sub = b.dataset.sub; save(); renderMarket(p); }));
   p.querySelectorAll('#gearFlags button[data-flag]').forEach((b) => (b.onclick = () => { f[b.dataset.flag] = !f[b.dataset.flag]; if (b.dataset.flag === 'noCard' && f.noCard) f.cards = []; save(); renderMarket(p); }));
   p.querySelector('#allSubs')?.addEventListener('click', () => { f.allSubs = !f.allSubs; save(); renderMarket(p); });
   const rm = p.querySelector('#refineMin'); if (rm) { rm.value = String(f.refineMin || 0); rm.onchange = () => { f.refineMin = Number(rm.value) || 0; save(); renderMarket(p); }; }
   const sc = p.querySelector('#slotCount'); if (sc) { sc.value = f.slots == null || f.slots === 'free' ? 'any' : String(f.slots); sc.onchange = () => { f.slots = sc.value; save(); renderMarket(p); }; }
-  p.querySelectorAll('#slotChips button[data-flag]').forEach((b) => (b.onclick = () => { f.freeSlot = !f.freeSlot; save(); renderMarket(p); }));
+  p.querySelector('#freeSlot')?.addEventListener('click', () => { f.freeSlot = !f.freeSlot; save(); renderMarket(p); });
   p.querySelector('#cardPick')?.addEventListener('click', () => { if (f.cards && f.cards.length) { f.cards = []; save(); renderMarket(p); } else cardFilterSheet(p); });
   draw();
 }
@@ -333,7 +349,7 @@ function renderSell(p) {
     '<div class="grid-pick card">' + S.inventory.map((v) => { const b = sellBlock(v); return '<button type="button" data-idx="' + v.idx + '" class="' + (b ? 'locked' : '') + '" title="' + esc(b) + '"><img src="' + icon(v.item) + '" alt=""><span>' + esc(item(v.item).zh) + '</span>' + (v.amount > 1 ? '<i>' + v.amount + '</i>' : '') + '</button>'; }).join('') + '</div>' +
     '<p class="hint">上架費每筆 5,000 Z，成交時收成交金額 3%。期限三天，到期未售出會寄回郵件。</p>' +
     '<div class="section-title"><span>我的寄售</span></div><div class="svc-list lg-rim">' +
-    (S.myListings.length ? S.myListings.map((l) => '<div class="svc-row static"><span class="ico"><img src="' + icon(l.item) + '" alt=""></span><span><span class="name">' + esc(label(l.item, l.refine, l.cards)) + (l.qty > 1 ? ' ×' + l.qty : '') + '</span>' + effHtml(l.item, l.cards) + '<span class="meta">' + (l.state === 'ACTIVE' ? '<span class="tag ok">寄售中</span> 剩 ' + left(l.left) : (LIVE ? '<span class="tag warn">' + esc(({ SOLD: '已售出', CANCELLED: '已下架', EXPIRED: '已到期', RESERVED: '處理中' })[l.state] || l.state) + '</span>' : '<span class="tag warn">已到期，已寄回郵件</span>')) + '</span></span><span class="price">' + Z(l.unit * l.qty) + (l.state === 'ACTIVE' ? '<br><button class="svc-plain" type="button" data-cancel="' + l.id + '">下架</button>' : '') + '</span></div>').join('') : '<p class="empty">尚未寄售任何道具</p>') + '</div>';
+    (S.myListings.length ? S.myListings.map((l) => '<div class="svc-row static"><span class="ico"><img src="' + icon(l.item) + '" alt=""></span><span><span class="name">' + esc(label(l.item, l.refine, l.cards)) + (l.qty > 1 ? ' ×' + l.qty : '') + '</span><span class="meta">' + (l.state === 'ACTIVE' ? '<span class="tag ok">寄售中</span> 剩 ' + left(l.left) : (LIVE ? '<span class="tag warn">' + esc(({ SOLD: '已售出', CANCELLED: '已下架', EXPIRED: '已到期', RESERVED: '處理中' })[l.state] || l.state) + '</span>' : '<span class="tag warn">已到期，已寄回郵件</span>')) + effHtml(l.item, l.cards) + '</span></span><span class="price">' + Z(l.unit * l.qty) + '</span>' + (l.state === 'ACTIVE' ? '<button class="svc-plain" type="button" data-cancel="' + l.id + '">下架</button>' : '') + '</div>').join('') : '<p class="empty">尚未寄售任何道具</p>') + '</div>';
   p.querySelectorAll('.grid-pick button').forEach((b) => (b.onclick = () => {
     const v = S.inventory.find((x) => x.idx === Number(b.dataset.idx)); const why = sellBlock(v);
     if (why) return toast(item(v.item).zh + '：' + why + '，不能上架');
@@ -392,11 +408,12 @@ function toggleOWatch(o) {
 }
 function renderOrders(p) {
   const view = S.orderView || 'market';
-  p.innerHTML = '<nav class="svc-seg lg-rim" role="tablist" id="oview"><button role="tab" data-v="market" aria-selected="' + (view === 'market') + '">收購市場</button><button role="tab" data-v="watch" aria-selected="' + (view === 'watch') + '">追蹤 ' + (S.watchCounts?.orders ?? (S.owatch || []).length) + '/' + OWATCH_MAX + '</button><button role="tab" data-v="mine" aria-selected="' + (view === 'mine') + '">我的收購</button></nav>' +
-    (view === 'mine' ? '<div class="actions"><button class="svc-key lg-rim" id="newOrder" type="button">刊登收購</button></div><div class="svc-list lg-rim">' + (S.myOrders.length ? S.myOrders.map((o) => orderRow(o, 'mine')).join('') : '<p class="empty">尚未刊登收購</p>') + '</div>'
+  p.innerHTML =
+    (view === 'mine' ? '<button class="svc-key lg-rim" id="newOrder" type="button">刊登收購</button>' + orderChips(view) + '<div class="svc-list lg-rim">' + (S.myOrders.length ? S.myOrders.map((o) => orderRow(o, 'mine')).join('') : '<p class="empty">尚未刊登收購</p>') + '</div>'
       : view === 'watch' ? orderWatchHtml()
-      : orderToolbar() + '<p class="hint">' + refreshedText() + '・可直接把背包裡符合的道具賣給收購者，成交後 Zeny 會寄到郵件。</p><div class="svc-list lg-rim" id="olist"></div>');
-  p.querySelectorAll('#oview button').forEach((b) => (b.onclick = () => { S.orderView = b.dataset.v; save(); renderOrders(p); }));
+      : orderToolbar() + '<div class="svc-list lg-rim" id="olist"></div>');
+  p.querySelectorAll('#ocats [data-v]').forEach((b) => (b.onclick = () => { S.orderView = b.dataset.v; save(); renderOrders(p); }));
+  p.querySelectorAll('#ocats [data-cat]').forEach((b) => (b.onclick = () => { S.orderView = 'market'; S.ofilter = { ...(S.ofilter || { q: '', mine: false, sort: 'new' }), cat: b.dataset.cat }; save(); renderOrders(p); }));
   p.querySelector('#newOrder')?.addEventListener('click', orderSheet);
   if (view === 'market') bindOrderToolbar(p);
   if (view === 'watch') {
@@ -407,7 +424,7 @@ function renderOrders(p) {
 }
 function orderWatchHtml() {
   const ids = S.owatch || [], gone = ids.filter(orderGone);
-  return '<div class="section-title"><span>收購追蹤 ' + ids.length + ' / ' + OWATCH_MAX + '</span>' + (gone.length ? '<button class="svc-plain" id="clearOGone" type="button">清除已結束（' + gone.length + '）</button>' : '') + '</div>' +
+  return orderChips('watch') + (gone.length ? '<button class="svc-plain lg-rim" id="clearOGone" type="button">清除已結束（' + gone.length + '）</button>' : '') +
     '<div class="svc-list lg-rim">' + (ids.length ? ids.map((id) => orderGone(id) ? orderRow((LIVE && S.orderView === 'watch' ? Object.values(S.owatchSnap) : S.orders).find((o) => o.id === id) || { id, ...S.owatchSnap[id] }, 'gone') : orderRow((LIVE && S.orderView === 'watch' ? Object.values(S.owatchSnap) : S.orders).find((o) => o.id === id), 'watch')).join('') : '<p class="empty">在收購單旁點 ☆ 就能追蹤，打到貨再回來交貨。</p>') + '</div>';
 }
 function bindOrderRows(p) {
@@ -424,11 +441,16 @@ function orderRows() {
   const by = { new: (a, b) => b.id - a.id, high: (a, b) => b.unit - a.unit, low: (a, b) => a.unit - b.unit, qty: (a, b) => (b.total - b.filled) - (a.total - a.filled), end: (a, b) => a.left - b.left }[f.sort];
   return rows.sort(by);
 }
+// 收購的一排：我的收購、追蹤，後面是分類；「我能交貨」只在收購市場有。
+function orderChips(view) {
+  const f = S.ofilter || {}, on = (v) => '" aria-pressed="' + (view === v) + '">';
+  return '<div class="svc-chips" id="ocats"><button type="button" data-v="mine' + on('mine') + '我的收購</button><button type="button" data-v="watch' + on('watch') + '★ 追蹤 ' + (S.watchCounts?.orders ?? (S.owatch || []).length) + '/' + OWATCH_MAX + '</button>' +
+    (view === 'market' ? '<button type="button" id="omine" aria-pressed="' + !!f.mine + '">我能交貨 <small>' + S.orders.filter((o) => o.filled < o.total && fillable(o).length).length + '</small></button>' : '') +
+    [['all', '全部'], ...Object.entries(CATEGORY).filter(([k]) => k !== 'REFINE_ORE')].map(([k, v]) => '<button type="button" data-cat="' + k + '" aria-pressed="' + (view === 'market' && (f.cat || 'all') === k) + '">' + v.replace('無強化無插卡', '') + '</button>').join('') + '</div>';
+}
 function orderToolbar() {
   const f = S.ofilter || (S.ofilter = { q: '', cat: 'all', mine: false, sort: 'new' });
-  return '<div class="toolbar"><div class="search"><input id="oq" type="search" placeholder="搜尋收購道具" value="' + esc(f.q) + '"><select id="osort" aria-label="排序"><option value="new">最新刊登</option><option value="high">單價高</option><option value="low">單價低</option><option value="qty">剩餘數量多</option><option value="end">即將結束</option></select>' + refreshBtn() + '</div>' +
-    '<div class="svc-chips" id="ocats">' + [['all', '全部'], ...Object.entries(CATEGORY).filter(([k]) => k !== 'REFINE_ORE')].map(([k, v]) => '<button type="button" data-cat="' + k + '" aria-pressed="' + (f.cat === k) + '">' + v.replace('無強化無插卡', '') + '</button>').join('') + '</div>' +
-    '<div class="svc-chips sub"><button type="button" id="omine" aria-pressed="' + f.mine + '">我能交貨 <small>' + S.orders.filter((o) => o.filled < o.total && fillable(o).length).length + '</small></button></div></div>';
+  return '<div class="toolbar"><div class="search"><input id="oq" type="search" placeholder="搜尋收購道具" value="' + esc(f.q) + '"><select id="osort" aria-label="排序"><option value="new">最新刊登</option><option value="high">單價高</option><option value="low">單價低</option><option value="qty">剩餘數量多</option><option value="end">即將結束</option></select></div>' + orderChips('market') + '</div>';
 }
 function bindOrderToolbar(p) {
   const f = S.ofilter;
@@ -440,8 +462,6 @@ function bindOrderToolbar(p) {
   };
   p.querySelector('#oq').oninput = (e) => { f.q = e.target.value; if (LIVE) save(); draw(); };
   p.querySelector('#osort').onchange = (e) => { f.sort = e.target.value; save(); draw(); };
-  p.querySelectorAll('#ocats button').forEach((b) => (b.onclick = () => { f.cat = b.dataset.cat; save(); renderOrders(p); }));
-  bindRefresh(p, renderOrders);
   p.querySelector('#omine').onclick = () => { f.mine = !f.mine; save(); renderOrders(p); };
   draw();
 }
@@ -450,7 +470,7 @@ function orderRow(o, mode) {
   const pct = Math.round(o.filled / o.total * 100), can = !mine && !gone && fillable(o).length > 0;
   const open = mine ? '<div class="svc-row static">' : gone ? '<div class="svc-row disabled">' : '<div class="svc-row' + (can ? '' : ' dim') + '" role="button" tabindex="0" data-order="' + o.id + '">';
   const star = mine ? '' : gone ? '<button class="star" type="button" data-ounwatch="' + o.id + '" aria-label="移除追蹤">✕</button>' : '<button class="star" type="button" data-owatch="' + o.id + '" aria-label="' + (owatching(o.id) ? '取消追蹤' : '加入追蹤') + '">' + (owatching(o.id) ? '★' : '☆') + '</button>';
-  return open + '<span class="ico"><img src="' + icon(o.item) + '" alt=""></span><span><span class="name">' + esc(item(o.item).zh) + '<span class="tag">' + CATEGORY[o.category] + '</span>' + (gone ? '<span class="tag bad">已結束</span>' : '') + '</span>' + effHtml(o.item) + '<span class="meta">' + (mine ? '' : esc(o.buyer) + '・') + '已收 ' + o.filled + ' / ' + o.total + (gone ? '' : '・剩 ' + left(o.left)) + (can ? '・<b>你有可交貨的道具</b>' : '') + '</span><div class="progress"><i data-progress="' + pct + '"></i></div></span><span class="price">' + Z(o.unit) + '<small>單價</small>' + (mine && (!LIVE || o.state === 'ACTIVE') ? '<button class="svc-plain" type="button" data-ocancel="' + o.id + '">取消</button>' : '') + '</span>' + star + '</div>';
+  return open + '<span class="ico"><img src="' + icon(o.item) + '" alt=""></span><span><span class="name">' + esc(item(o.item).zh) + '<span class="tag">' + CATEGORY[o.category] + '</span>' + (gone ? '<span class="tag bad">已結束</span>' : '') + '</span><span class="meta">' + (mine ? '' : esc(o.buyer) + '・') + '已收 ' + o.filled + ' / ' + o.total + (gone ? '' : '・剩 ' + left(o.left)) + (can ? '・<b>你有可交貨的道具</b>' : '') + effHtml(o.item) + '</span><div class="progress"><i data-progress="' + pct + '"></i></div></span><span class="price">' + Z(o.unit) + '<small>單價</small>' + '</span>' + (mine && (!LIVE || o.state === 'ACTIVE') ? '<button class="svc-plain" type="button" data-ocancel="' + o.id + '">取消</button>' : '') + star + '</div>';
 }
 function fillSheet(o) {
   if (LIVE && o.own) return toast('不能成交自己的收購單');
@@ -525,11 +545,10 @@ function claimAdmission(atts) {
     if (!stacks.has(a.item)) { const ex = stackOf(a.item); stacks.set(a.item, (ex ? ex.amount : 0)); if (!ex) slots += 1; }
     stacks.set(a.item, stacks.get(a.item) + a.amount);
   }
-  const free = S.bag.maxSlots - bagUsed(), room = S.bag.maxWeight - S.bag.weight;
+  const free = S.bag.maxSlots - bagUsed();
   let reason = null;
   if ([...stacks.values()].some((n) => n > MAX_STACK)) reason = '同一種道具超過 30,000 個上限';
   else if (slots > free) reason = '背包空格不足：需要 ' + slots + ' 格，剩 ' + free + ' 格';
-  else if (weight > room) reason = '負重不足：需要 ' + fmt(weight / 10) + '，剩 ' + fmt(room / 10);
   else if (zeny > MAX_ZENY - S.zeny) reason = '領取後 Zeny 會超過上限';
   return { ok: !reason, reason, slots, weight, zeny };
 }
@@ -543,7 +562,7 @@ function applyClaim(a) {
   a.state = 'CLAIMED';
 }
 const pendingAtts = () => LIVE ? S.mails.flatMap((m) => m.attachments).filter((a) => a.state !== 'CLAIMED') : S.mails.filter((m) => m.attach && m.attach.state !== 'CLAIMED').map((m) => m.attach);
-const bagLine = () => '背包 ' + bagUsed() + ' / ' + S.bag.maxSlots + '・負重 ' + fmt(S.bag.weight / 10) + ' / ' + fmt(S.bag.maxWeight / 10);
+const bagLine = () => '背包 ' + bagUsed() + ' / ' + S.bag.maxSlots;
 
 /* ---------- Mail ---------- */
 const unread = () => LIVE ? LIVE.client.raw.mailSummary[0].unread : S.mails.filter((m) => !m.read).length;
@@ -555,10 +574,9 @@ function mailBadge() {
 function renderMail(p) {
   const n = LIVE ? LIVE.client.raw.mailSummary[0].count : S.mails.length, list = S.mails.slice().sort((a, b) => b.at - a.at);
   p.innerHTML = (n >= MAIL_CAP ? '<div class="banner alert">信箱已滿（' + n + ' / 100）。新郵件仍會寄達，最舊的未加星號信件會被自動刪除；有附件未領的信不會刪除。</div>' : n >= MAIL_WARN ? '<div class="banner">信箱 ' + n + ' / 100。超過 100 封後，最舊的未加星號信件會被自動刪除。</div>' : '') +
-    (() => { const atts = pendingAtts(), adm = claimAdmission(atts); return '<div class="card lg-rim claim-all"><span class="hint">' + bagLine() + '</span><button class="svc-key lg-rim" id="claimAll" type="button"' + (atts.length && adm.ok ? '' : ' disabled') + '>全部領取' + (atts.length ? '（' + atts.length + '）' : '') + '</button>' + (atts.length && !adm.ok ? '<p class="err">' + esc(adm.reason) + '，請先整理背包，或逐封領取。</p>' : '') + '</div>'; })() +
-    '<div class="actions"><button class="svc-plain lg-rim" id="compose" type="button">寫信</button>' + (FX.guildLeader ? '<button class="svc-plain lg-rim" id="guildMail" type="button">公會群發</button>' : '') + '</div>' +
-    '<div class="section-title"><span>收件匣</span><span>' + n + ' / 100</span></div><div class="svc-list lg-rim">' +
-    list.map((m) => '<div class="svc-row mail-row' + (m.read ? '' : ' unread') + '" data-mail="' + m.id + '" role="button" tabindex="0"><span class="ico">' + (m.attach?.item ? '<img src="' + icon(m.attach.item) + '" alt="">' : m.attach ? '<b>Z</b>' : '✉') + '</span><span><span class="name">' + esc(m.title) + '</span><span class="meta">' + esc(m.from) + (m.attach ? (m.attach.state === 'CLAIMED' ? ' <span class="tag">已領取</span>' : ' <span class="tag warn">附件未領</span>') : '') + '</span></span><button class="star" type="button" data-star="' + m.id + '" aria-label="' + (m.star ? '取消星號' : '加星號') + '">' + (m.star ? '★' : '☆') + '</button></div>').join('') + '</div>';
+    (() => { const atts = pendingAtts(), adm = claimAdmission(atts); return '<div class="actions"><button class="svc-key lg-rim" id="claimAll" type="button"' + (atts.length && adm.ok ? '' : ' disabled') + '>全部領取' + (atts.length ? '（' + atts.length + '）' : '') + '</button><button class="svc-plain lg-rim" id="compose" type="button">寫信</button>' + (FX.guildLeader ? '<button class="svc-plain lg-rim" id="guildMail" type="button">公會群發</button>' : '') + '</div>' + (atts.length && !adm.ok ? '<p class="err">' + esc(adm.reason) + '，請先整理背包，或逐封領取。</p>' : ''); })() +
+    '<div class="section-title"><span>收件匣 ' + n + ' / 100</span><span>' + bagLine() + '</span></div><div class="svc-list lg-rim">' +
+    list.map((m) => '<div class="svc-row letter-row' + (m.read ? '' : ' unread') + '" data-mail="' + m.id + '" role="button" tabindex="0"><span class="ico">' + (m.attach?.item ? '<img src="' + icon(m.attach.item) + '" alt="">' : m.attach ? '<b>Z</b>' : '✉') + '</span><span><span class="name">' + esc(m.title) + '</span><span class="meta">' + esc(m.from) + (m.attach ? (m.attach.state === 'CLAIMED' ? ' <span class="tag">已領取</span>' : ' <span class="tag warn">附件未領</span>') : '') + '</span></span><button class="star" type="button" data-star="' + m.id + '" aria-label="' + (m.star ? '取消星號' : '加星號') + '">' + (m.star ? '★' : '☆') + '</button></div>').join('') + '</div>';
   p.querySelectorAll('[data-star]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const m = S.mails.find((x) => x.id === Number(b.dataset.star)); if (LIVE) return liveWork(b, () => LIVE.client.write('mail/meta', { id: m.id, action: 'star', value: !m.star })); m.star = !m.star; save(); renderMail(p); }));
   p.querySelectorAll('[data-mail]').forEach((r) => (r.onclick = () => readMail(S.mails.find((x) => x.id === Number(r.dataset.mail)))));
   p.querySelector('#compose').onclick = () => composeSheet(false);
@@ -611,13 +629,13 @@ function render() {
   $('#zenyText').textContent = Z(S.zeny);
   shell.selectTab(S.tab);
   mailBadge();
+  if (!KIND[S.filter.kind]) S.filter.kind = 'all'; // 記著的分類後來拿掉了
+  if (S.ofilter && !CATEGORY[S.ofilter.cat]) S.ofilter.cat = 'all';
   const p = $('#panel');
   ({ market: renderMarket, sell: renderSell, orders: renderOrders, mail: renderMail })[S.tab](p);
+  pager();
   if (LIVE) {
-    const note = document.querySelector('.preview-note'); note.textContent = LIVE.client.pending ? '有待確認的指令，重新整理只查詢原指令結果。' : LIVE.client.raw.map !== 'g8l_hub' ? '郵件可查閱；交易與附件領取需位於世界樹。' : !LIVE.client.raw.consistent ? '角色資料尚未同步，暫停交易。' : '交易以伺服器收據為準';
-    const bar = document.createElement('div'); bar.className = 'actions';
-    for (const [text, delta] of [['上一頁', -100], ['重新整理', 0], ['下一頁', 100]]) { const b = document.createElement('button'); b.className = 'svc-plain lg-rim'; b.textContent = text; b.disabled = delta < 0 && !S.liveOffset; b.onclick = () => liveWork(b, async () => { S.liveOffset = Math.max(0, (S.liveOffset || 0) + delta); await LIVE.client.refresh(liveFilter()); return LIVE.client.reconcile(); }); bar.append(b); }
-    p.append(bar);
+    const note = document.querySelector('.preview-note'); note.textContent = LIVE.client.pending ? '有待確認的指令，重新整理只查詢原指令結果。' : LIVE.client.raw.map !== 'g8l_hub' ? '郵件可查閱；交易與附件領取需位於世界樹。' : !LIVE.client.raw.consistent ? '角色資料尚未同步，暫停交易。' : '';
     const all = p.querySelector('#claimAll'); if (all && pendingAtts().length !== LIVE.client.raw.mailSummary[0].unclaimed) { all.disabled = true; all.title = '附件未全部載入，請逐封領取'; }
   }
 }

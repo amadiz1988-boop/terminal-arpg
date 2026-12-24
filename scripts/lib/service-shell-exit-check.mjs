@@ -29,6 +29,46 @@ const ART = {'gods/pools.json': {machines: each(key => ({label: key, prizes: [{i
   'gods/manifest-r2.json': {machines: MACHINES.map(name => ({name, machine: name, video: 'film.mp4', poster: 'film.jpg', idleFocus: [0.5, 0.5]})), timeline: {}},
   'exchange/manifest.json': {scene: {name: '兌換', video: 'film.mp4', poster: 'film.jpg', idleFocus: [0.5, 0.5]}}};
 
+// One frame (user, 12/24: 「跟商人還有倉庫是統一一種 UI」): the board's edges, the × and the sound key at the same place in all seven, every key a thumb high, and room for five
+// 44 px rows in each list. The two small targets inside a row of the shared list and the two 「!」 reach 44 by their own pseudo-element.
+const frameOf = id => {
+  const root = document.querySelector(`#${id} .svc`), box = selector => { const r = root.querySelector(selector)?.getBoundingClientRect(); return r && [r.left, r.top, r.right, r.bottom].map(Math.round); };
+  const list = root.querySelector('.trade-rows, .forge-list, .town-service-trade-list, #list');
+  // The fixture's storage is not confirmed: its status line stands above the list, and is counted as list here.
+  return {short: root.classList.contains('svc-short'), board: box('.svc-board'), close: box('.svc-x'), fold: box('.svc-min'), sound: box('.svc-sound .service-audio-button'), tabs: box('.svc-seg:not([hidden])'),
+    menu: Math.round(document.querySelector('#game > .tabs').getBoundingClientRect().top), list: list && Math.round(list.clientHeight + (root.querySelector('.kafra-state')?.offsetHeight || -8) + 8),
+    low: [...root.querySelectorAll('.svc-board button:not(.trade-icon, .trade-count, .info, .card-synthesis-info)')].filter(b => b.getClientRects().length && b.getBoundingClientRect().height < 40).map(b => `${b.className} ${b.textContent.trim()} ${b.getBoundingClientRect().height}`)};
+};
+function checkFrames(frames) {
+  const tall = Object.entries(frames).filter(([, f]) => !f.short), [, first] = tall[0] ?? Object.entries(frames)[0];
+  for (const [service, f] of Object.entries(frames)) {
+    const same = (key, from = 0) => assert.deepEqual(f[key]?.slice(from), first[key].slice(from), `${service}: ${key} at the same place`);
+    if (f.short) assert.deepEqual([f.board[0], f.board[2], f.board[3]], [first.board[0], first.board[2], first.board[3]], `${service}: the short board has the same sides and foot`);
+    else for (const key of ['board', 'close', 'fold', 'sound']) same(key);
+    if (f.tabs && first.tabs && !f.short) same('tabs');
+    assert.ok(f.menu - f.board[3] >= 0 && f.menu - f.board[3] <= 8, `${service}: the board ends at the menu (${f.menu - f.board[3]} px)`);
+    assert.deepEqual(f.low, [], `${service}: every key is at least 40 px high`);
+    if (f.list != null) assert.ok(f.list >= 220, `${service}: five rows fit (${f.list} px)`);
+  }
+}
+// The home with cards that are not open yet (user, 12/24: 附魔, then 時裝圖鑑 and 美容): each last row is full and no text is cut, on the narrowest phone too.
+const homeOf = more => {
+  const grid = document.querySelector('.world-tree-portal'), cards = () => [...grid.querySelectorAll(':scope > [data-world-tree-service]:not(#hubReturnService)')], added = [];
+  for (let i = 0; i < more; i++) { const b = cards()[0].cloneNode(true); b.removeAttribute('data-tab'); b.dataset.worldTreeService = 'more-' + i; cards()[3].before(b); added.push(b); }
+  const inside = grid.getBoundingClientRect(), boxes = cards().map(c => c.getBoundingClientRect()), first = boxes[0];
+  const rowEnds = [...new Set(boxes.map(b => b.top))].map(top => Math.max(...boxes.filter(b => b.top === top).map(b => b.right))); // every row, not only the last one
+  const out = {count: cards().length, left: Math.round(first.left - inside.left), right: Math.round(inside.right - Math.min(...rowEnds)), wide: document.documentElement.scrollWidth - innerWidth,
+    cut: cards().filter(c => { const r = c.getBoundingClientRect(), t = c.querySelector('.world-tree-service-text').getBoundingClientRect(); return t.top < r.top || t.bottom > r.bottom || t.right > r.right; }).length};
+  added.forEach(b => b.remove()); return out;
+};
+// A service whose upper part is one page to drag on (service-shell.mjs play): a finger on it moves nothing of the frame.
+const playOf = async () => {
+  const {createServiceShell} = await import('/service-shell.mjs'), seen = window.playSeen = {move: 0, cancel: 0, close: 0};
+  const shell = window.playShell = createServiceShell({title: '附魔', play: true, stage: film => { film.addEventListener('pointermove', () => seen.move++); film.addEventListener('pointercancel', () => seen.cancel++); }, onClose: () => seen.close++});
+  document.querySelector('#quests').append(shell.root); document.querySelector('.world-tree-window').style.minHeight = '200dvh'; // something behind it that could scroll
+  const film = shell.film.getBoundingClientRect(), board = shell.board.getBoundingClientRect();
+  return {top: film.top, free: board.top - film.top, above: shell.film.contains(document.elementFromPoint(195, 100)), inside: shell.film.contains(document.elementFromPoint(195, film.top + 60))};
+};
 export async function runServiceExitChecks({transform = (_p, text) => text, services = SERVICES, shotDir = null} = {}) {
   const fixture = createFixture({realPage: {index: read('ops/ro-stack/dashboard/index.html'), registry: read('ops/ro-stack/dashboard/world-tree/registry.generated.mjs')}, services: []});
   const browser = await chromium.launch();
@@ -41,7 +81,7 @@ export async function runServiceExitChecks({transform = (_p, text) => text, serv
     let gacha = gachaEntry(5, 9, 0);
     await context.route('**/api/gacha', route => json(gacha)(route)); await context.route('**/api/gacha/assets/**', route => { const art = ART[new URL(route.request().url()).pathname.slice('/api/gacha/assets/'.length)]; return art ? json(art)(route) : route.fulfill({status: 404, body: ''}); });
 await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.route('**/api/ro-assets', json(getRoAssetPublicSnapshot()));
-    await context.route(/\/(service-(entry|back|shell)|gacha-shell|auction-shell|card-synthesis-ui|refine-frozen-ui|job-change-ui|poc\/gacha-v1\/app|poc\/auction-v1\/(app|live-bootstrap)|liquid-glass)\.(m?js|css)(\?.*)?$/, async route => {
+    await context.route(/\/(service-(entry|back|shell)|merchant-frozen-ui|kafra-surface|bag-tidy|world-tree-portal|poc\/auction-v1\/styles|gacha-shell|auction-shell|card-synthesis-ui|refine-frozen-ui|job-change-ui|poc\/gacha-v1\/app|poc\/auction-v1\/(app|live-bootstrap)|liquid-glass)\.(m?js|css)(\?.*)?$/, async route => {
       const response = await route.fetch();
       await route.fulfill({response, body: transform(new URL(route.request().url()).pathname, await response.text())});
     });
@@ -72,12 +112,15 @@ await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.ro
       await page.waitForFunction(() => !history.state?.service, null, {timeout: 3000}).catch(() => { throw Error(`${why}: 上一頁 on the home would do nothing once (the service's own history entry is still there)`); });
     };
     const mark = await page.evaluate(() => (window.exitCheckMark = Math.random()));
-    const streams = sent.filter(line => line.endsWith('/api/state-stream')).length, documentsBefore = documents;
+    // The game's own connection first: counting before it has been asked for would take it for a second one.
+    for (let i = 0; i < 200 && !sent.some(line => line.endsWith('/api/state-stream')); i++) await page.waitForTimeout(50);
+    const streams = sent.filter(line => line.endsWith('/api/state-stream')).length, documentsBefore = documents; assert.equal(streams, 1, 'the game has its one connection');
     await bar('quests');
 
     // ×, 上一頁 and the other menu keys, each service; the next card right after the ×.
+    const frames = {};
     for (const service of services) {
-      await card(service); await opened(service);
+      await card(service); await opened(service); frames[service] = await page.evaluate(frameOf, service);
       if (shotDir) await page.screenshot({path: path.join(shotDir, `exit-${service}.png`)});
       // A phone may refuse the first play(): the service music starts again on the first tap anywhere on the board (service-audio.mjs listens on its film).
       if (['card_synthesis', 'job_change'].includes(service)) assert.equal(await page.evaluate(id => { let heard = false; document.querySelector(`#${id} .svc-film`).addEventListener('pointerdown', () => { heard = true; }, {once: true});
@@ -89,6 +132,7 @@ await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.ro
       assert.equal(await page.evaluate(id => Boolean(document.querySelector(`#${id}.active, #${id} video, #${id} .svc`)), service), false, `${service}: 選單切走 puts it away`);
       await bar('quests'); await atHome(`${service} 切選單再回來`);
     }
+    checkFrames(frames);
     // One after another without a pause: × and the next card in the same moment.
     for (const [i, service] of services.entries()) {
       if (!i) await card(service);
@@ -97,7 +141,12 @@ await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.ro
     }
     await atHome('連續開關');
     // … and the one opened in that same moment is still left by 上一頁.
-    await card(services[0]); await opened(services[0]); await cross(services[0]); await card(services[0]); await opened(services[0]);
+    await card(services[0]); await opened(services[0]);
+    await page.evaluate(id => { // a phone that reports the retired entry late: after the next card is already open
+      const back = history.back.bind(history); history.back = () => { delete history.back; setTimeout(back, 1500); };
+      window.addEventListener('popstate', () => { window.lateBack = true; }, {once: true});
+      document.querySelector(`#${id}.active button[aria-label="關閉"]`).click(); document.querySelector(`.world-tree-portal [data-world-tree-service="${id}"]`).click(); }, services[0]);
+    await opened(services[0]); await page.waitForFunction(() => window.lateBack); await opened(services[0]);
     await page.waitForFunction(() => history.state?.service); await page.evaluate(() => history.back()); await atHome(`${services[0]} × 後馬上再開，上一頁`);
     // Opened while another page is up (信件、大廳、裝備): × still ends on the World Tree, not on that page.
     for (const from of ['mail', 'lobby', 'equipment'])
@@ -156,6 +205,37 @@ await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.ro
     assert.equal(await page.evaluate(() => window.exitCheckMark), mark, 'the page never reloaded'); assert.equal(documents, documentsBefore, 'no document was requested');
     assert.equal(sent.filter(line => line.endsWith('/api/state-stream')).length, streams, 'the connection was never reopened');
     assert.deepEqual([...new Set(sent.filter(line => line.startsWith('POST') && /teleport|session|login|enter/.test(line)))], [], 'leaving moves no character and logs nobody in');
+    for (const width of [320, 390]) {
+      await page.setViewportSize({width, height: 844});
+      for (const more of [0, 1, 2, 3]) { const h = await page.evaluate(homeOf, more); assert.deepEqual([h.count, h.right, h.wide, h.cut], [7 + more, h.left, 0, 0], `${7 + more} cards fill the ${width} px home`); }
+    }
+    const play = await page.evaluate(playOf), touch = await context.newCDPSession(page), scrolls = () => page.evaluate(() => [scrollY, ...[...document.querySelectorAll('#game, #quests, .world-tree-window')].map(e => e.scrollTop)]);
+    assert.deepEqual([play.above, play.inside], [false, true], 'the play area takes the finger, the character row above it stays free'); assert.ok(play.free >= 844 * 0.5, `the play area is the larger part of the screen (${play.free} px)`);
+    const still = await scrolls(), y = play.top + 40;
+    for (const [dx, dy] of [[0, 260], [0, -30], [120, 0], [-150, 0]]) {
+      const x0 = 200, y0 = dy < 0 ? y + 260 : y;
+      await touch.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: x0, y: y0}]});
+      for (let i = 1; i <= 12; i++) await touch.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: x0 + dx * i / 12, y: y0 + dy * i / 12}]});
+      await touch.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+    }
+    const after = await page.evaluate(() => ({...window.playSeen, folded: window.playShell.root.classList.contains('svc-folded'), open: window.playShell.root.isConnected}));
+    assert.ok(after.move >= 20, `the play area got the drag (${after.move} moves)`);
+    assert.deepEqual([after.cancel, after.close, after.folded, after.open, await scrolls()], [0, 0, false, true, still], 'dragging neither scrolls, folds nor closes the frame');
+    await page.evaluate(() => { window.playShell.close.click(); window.playShell.dispose(); document.querySelector('.world-tree-window').style.minHeight = ''; }); assert.equal(await page.evaluate(() => window.playSeen.close), 1, 'its × still closes');
+    // The connection drops under an open service: the screen locks, the page takes the connection back, the service is still there and its × still goes home.
+    const locked = on => page.waitForFunction(on => document.querySelector('#connectionLock').classList.contains('hidden') === !on, on, {timeout: 20000}).catch(() => { throw Error(on ? 'a lost connection did not lock the screen' : 'the connection never came back'); });
+    let drops = 0;
+    for (const service of services) {
+      await card(service); await opened(service);
+      const back = page.evaluate(() => new Promise(resolve => window.addEventListener('native:reenter', () => resolve(true), {once: true})));
+      if (drops === 4) await page.waitForTimeout(10500); // state-delta.js: a seventh drop without ten quiet seconds between logs out
+      for (const res of [...fixture.viewers]) res.destroy(); drops++;
+      await locked(true); await locked(false); assert.equal(await back, true, `${service}: told that the connection is back`);
+      await opened(service); assert.equal(await page.evaluate(id => document.querySelectorAll(`#${id} .svc`).length, service), 1, `${service}: one frame after a reconnect`);
+      await cross(service); await atHome(`${service} 斷線接回後 ×`);
+    }
+    assert.equal(sent.filter(line => line.endsWith('/api/state-stream')).length, streams + drops, 'one new connection for each drop');
+    assert.equal(documents, documentsBefore, 'a reconnect loads no document');
     assert.deepEqual(errors, [], 'no page error');
     return {streams, services: services.length};
   } finally { await browser.close(); fixture.server.closeAllConnections(); await new Promise(resolve => fixture.server.close(resolve)); }

@@ -50,8 +50,8 @@
 .iosx-name .n { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--tc); }
 .iosx-name .c { font-size: 12px; font-weight: 500; color: var(--lg-ink-soft); }
 .iosx-name .c::before { content: var(--tn) '・'; }
-.iosx-step { display: grid; grid-template-columns: 38px minmax(30px, auto) 38px; align-items: center; flex: none; height: 34px; border-radius: 99px; background: var(--svc-up); text-align: center; font-variant-numeric: tabular-nums; }
-#game .svc .iosx-step button { height: 34px; font: 600 19px/32px system-ui; touch-action: none; }
+.iosx-step { display: grid; grid-template-columns: 40px minmax(30px, auto) 40px; align-items: center; flex: none; height: 40px; border-radius: 99px; background: var(--svc-up); text-align: center; font-variant-numeric: tabular-nums; }
+#game .svc .iosx-step button { height: 40px; font: 600 19px/38px system-ui; touch-action: none; }
 #game .svc .iosx-step button:disabled { opacity: .38; pointer-events: none; }
 .iosx-closed { margin: 0; font-size: 12px; text-align: center; color: var(--lg-ink-alert); }
 .iosx-bar { display: flex; align-items: center; gap: 10px; flex: none; }
@@ -59,7 +59,7 @@
 .iosx-sum b { display: flex; align-items: center; gap: 4px; font-size: 16px; color: #fff; font-variant-numeric: tabular-nums; }
 .iosx-sum img { width: 18px; height: 18px; object-fit: contain; }
 #game .svc :is(.iosx-go, .iosx-done) { position: relative; flex: none; height: 46px; padding: 0 26px; background: var(--lg-key); font-size: 16px; font-weight: 700; color: #fff; }
-#game .svc .iosx-clr { flex: none; order: 1; height: 34px; padding: 0 14px; background: var(--svc-up); font-size: 13px; font-weight: 600; }
+#game .svc .iosx-clr { flex: none; order: 1; height: 40px; padding: 0 14px; background: var(--svc-up); font-size: 13px; font-weight: 600; }
 #game .svc .iosx-go { order: 2; }
 #game .svc :is(.iosx-go, .iosx-clr):disabled { opacity: .45; }
 .iosx-ov { position: fixed; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; padding: 16px; border-radius: 28px; background: rgb(5 11 26 / 62%); }

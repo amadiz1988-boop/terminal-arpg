@@ -19,10 +19,13 @@
 .world-tree-portal > button:has(.world-tree-service-art)::before { content: ''; position: absolute; inset: 0; z-index: 1; background: radial-gradient(150% 122% at 0 100%, rgb(9 15 32 / 82%) 30%, rgb(9 15 32 / 56%) 62%, rgb(9 15 32 / 0%)); }
 .world-tree-service-badge { position: absolute; z-index: 1; top: 8px; right: 8px; padding: 2px 9px; border-radius: 99px; background: rgb(30 82 200); color: #fff; font: 700 12px/18px system-ui, sans-serif; }
 .world-tree-portal > button[disabled] { opacity: .6; }
-.world-tree-portal > [data-world-tree-service='auction'] { grid-column: span 2; }
+/* Any number of cards fills its last row. The first button in the grid is 回世界樹, so card n is button n + 1: an odd last card is two wide. */
+.world-tree-portal > button:nth-of-type(even):last-of-type { grid-column: span 2; }
 @media (min-width: 721px) {
   .world-tree-portal { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(120px, auto); }
   .world-tree-portal > h2 { grid-column: span 3; }
+  .world-tree-portal > button:nth-of-type(4n + 2):last-of-type { grid-column: span 4; }
+  .world-tree-portal > button:nth-of-type(4n + 3):last-of-type, .world-tree-portal > button:nth-of-type(4n + 2):nth-last-of-type(2) { grid-column: span 2; }
 }
 /* 整理背包 (bag-tidy.mjs): the card at the top, and its sale list over the merchant window. */
 .world-tree-tidy { position: relative; grid-column: 1 / -1; display: grid; gap: 8px; padding: 12px; }
@@ -39,19 +42,11 @@
 #game .world-tree-tidy button:not(.lg-key) { background: var(--lg-field); box-shadow: none; }
 #game .world-tree-tidy button:disabled { opacity: .55; }
 .world-tree-tidy-store > .lg-rim { border-radius: var(--lg-r-key); }
-/* The sell list's place until the shared service frame has it: between the character row and the bottom menu, both stay visible. */
-.bag-tidy-layer { position: fixed; z-index: 60; inset: calc(78px + env(safe-area-inset-top)) 0 calc(38px + env(safe-area-inset-bottom)); display: flex; justify-content: center; padding: 0 8px 4px; }
-.bag-tidy-sheet { position: relative; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; width: min(460px, 100%); height: 100%; padding: 10px 10px 12px; border-radius: var(--lg-r-panel);}
-.bag-tidy-sheet.lg-over { --lg-panel: var(--lg-note); } /* text sits on the sheet itself: the darker shared fill */
-.bag-tidy-open .shop-scene > .town-service-window { visibility: hidden; } /* the old windows under the list */
-.bag-tidy-sheet > header { display: flex; align-items: center; justify-content: space-between; padding-left: 8px; }
-.bag-tidy-sheet h3 { margin: 0; font-size: 19px; }
 /* trade-list.mjs: fills its container (about 340 x 250 and up), only the rows scroll. :not(#x.x) matches everything; it lifts the keys over the button resets
    of the frames the list is put in (#game .svc button). */
 .trade-list { flex: 1; min-height: 0; color: var(--lg-ink); font: 600 15px/1.3 system-ui, sans-serif; container-type: size; }
 .trade-box { position: relative; display: flex; flex-direction: column; gap: 6px; height: 100%; }
-:is(.trade-list, .bag-tidy-sheet > header, .kafra-board):not(#x.x) button { position: relative; min-width: 0; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: var(--lg-r-key); background: var(--lg-field); box-shadow: none; color: var(--lg-ink); font: inherit; font-weight: 700; text-shadow: none; }
-.bag-tidy-sheet:not(#x.x) > header > button.lg-rim { padding: 0 18px; }
+.trade-list:not(#x.x) button { position: relative; min-width: 0; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: var(--lg-r-key); background: var(--lg-field); box-shadow: none; color: var(--lg-ink); font: inherit; font-weight: 700; text-shadow: none; }
 .trade-list:not(#x.x) button:disabled { opacity: .55; }
 .trade-list [hidden] { display: none !important; }
 .trade-tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
@@ -124,30 +119,27 @@ button.trade-star[aria-pressed='true']::before { background: var(--lg-ink); opac
   .trade-box { display: grid; grid-template: auto auto minmax(0, 1fr) auto auto / auto 1fr; column-gap: 8px; }
   .trade-box > :is(.trade-tabs, .trade-note, .trade-rows, .trade-sum) { grid-column: 1 / -1; }
   .trade-tabs { grid-row: 1; } .trade-note { grid-row: 2; } .trade-rows { grid-row: 3; } .trade-sum { grid-row: 4; }
+  .trade-box { gap: 5px; }
+  .trade-row { min-height: 44px; margin-bottom: 4px; padding-block: 3px; } /* 五列一屏 */
+  .trade-list:not(#x.x) button.trade-star { margin-block: -3px; }
+  .trade-name { line-height: 1.2; }
+  .trade-sum b { font-size: 15px; line-height: 20px; }
+  .trade-sum { line-height: 20px; } .trade-meter { margin-top: 2px; }
   .trade-bar { display: contents; }
   .trade-bar > span { display: none; }
-  .trade-list:not(#x.x) .trade-bar button { grid-area: 5 / 1; min-width: 104px; min-height: 50px; }
+  .trade-list:not(#x.x) .trade-bar button { grid-area: 5 / 1; min-width: 104px; min-height: 46px; }
+  .trade-list:not(#x.x) .trade-keys button { min-height: 46px; }
   .trade-keys { grid-area: 5 / 2; }
   .trade-list:not([data-phase='list']):not(#x.x) .trade-bar button { display: none; }
   .trade-list:not([data-phase='list']) .trade-keys { grid-column: 1 / -1; }
 }
-/* 倉庫 (kafra-surface.mjs): the board until the shared service frame has it, between the film and the bottom menu. */
-.kafra-board.lg-over { position: fixed; z-index: 15; inset: 33dvh 8px calc(46px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; max-width: 460px; margin: 0 auto; padding: 8px 10px 12px; box-sizing: border-box; border-radius: var(--lg-r-panel); background: var(--lg-panel); --lg-panel: var(--lg-note); color: var(--lg-ink); }
-.kafra-board > .titlebar { display: flex; align-items: center; gap: 6px; padding-left: 8px; background: none; color: var(--lg-ink); font: 700 19px/1.3 system-ui, sans-serif; }
-.kafra-board > .titlebar > :nth-child(2) { flex: 1; }
-.kafra-board:not(#x.x) > .titlebar button { width: 44px; font-size: 20px; }
-@media (min-width: 900px) { .kafra-board.lg-over { margin-left: max(0px, calc(50vw - 475px)); } } /* beside the keeper */
-#game:has(.kafra-board:not(.town-service-minimized)) > #chatDockToggle { visibility: hidden; } /* it lay on 全選 */
-.kafra-board.town-service-minimized { top: auto; }
-.kafra-board.town-service-minimized > .kafra-content { display: none; }
-.kafra-content { display: flex; flex: 1; flex-direction: column; gap: 6px; min-height: 0; }
-.kafra-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-.kafra-board:not(#x.x) .kafra-sides button[aria-selected='true'] { background: var(--lg-key); }
+/* 倉庫的狀態列（kafra-surface.mjs）。 */
 .kafra-state { display: flex; align-items: center; gap: 8px; }
-.kafra-state:not(:has(> :not([hidden]))), .kafra-content [hidden] { display: none; }
-.kafra-content .kafra-state .town-service-notice { flex: 1; margin: 0; padding: 9px 12px; border-radius: var(--lg-r-field); background: var(--lg-field); color: var(--lg-ink); font: 600 14px/1.45 system-ui, sans-serif; }
-.kafra-board:not(#x.x) .kafra-state button { padding: 0 16px; }
-.kafra-content .kafra-storage-breakdown { margin: 0 8px; color: var(--lg-ink-soft); font-size: 12px; }
+.kafra-state:not(:has(> :not([hidden]))) { display: none; }
+.kafra-state .town-service-notice { flex: 1; margin: 0; padding: 9px 12px; border-radius: var(--lg-r-field); background: var(--lg-field); color: var(--lg-ink); font: 600 14px/1.45 system-ui, sans-serif; }
+#game .svc .kafra-state button { position: relative; flex: none; min-height: 40px; padding: 0 16px; background: var(--lg-field); font-weight: 700; }
+.kafra-storage-breakdown { margin: 0 8px; color: var(--lg-ink-soft); font-size: 12px; }
+.kafra-storage-breakdown:empty { display: none; }
 /* G8L-197 bounded travel overlay for 「回世界樹」 and off-hub 轉蛋; below the arrival toast (1300). */
 .world-tree-travel-overlay { position: fixed; inset: 0; z-index: 1250; display: grid; place-items: center; background: rgb(0 0 0 / 72%); color: #fff; touch-action: none; }
 .world-tree-travel-overlay[hidden] { display: none; }

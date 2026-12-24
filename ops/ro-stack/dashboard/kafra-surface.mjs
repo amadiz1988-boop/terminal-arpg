@@ -3,7 +3,8 @@ import {KafraController,kafraReasonMessage} from './kafra-ui.mjs';
 import {createTradeList} from './trade-list.mjs';
 import {createTradeQueue,stopWhenAway} from './trade-queue.mjs';
 import {JUNK_ITEMS} from './bag-junk-items.mjs';
-import {create,openSurface,closeSurface,roWindow,displayItem,forgeSoundToggle} from './krm-frozen-shared.mjs';
+import {createServiceShell} from './service-shell.mjs';
+import {create,openSurface,closeSurface,displayItem,forgeSoundToggle} from './krm-frozen-shared.mjs';
 import {KAFRA_ROTATION_STORAGE_KEY,resolveKafraTheme,takeKafraImage,takeKafraFilm,isKafraFilmTheme} from './kafra-themes.mjs';
 import {kafraFilm} from './kafra-film.mjs';
 import {readCell,saveCell} from './service-rotation.mjs';
@@ -33,38 +34,29 @@ const readPreference=readCell,savePreference=saveCell; // the same cell the Worl
 let manifestLoad=null;
 export const kafraManifest=()=>manifestLoad??Promise.reject(Error('卡普拉素材清單尚未讀取'));
 export function kafraSurface(controller,manifest){
-  const scene=create('div','town-service-scene kafra-scene');
   // One Storage presentation for everyone (the manifest default); no theme picker.
   const theme=resolveKafraTheme(manifest,null);
   let rotation;try{rotation=JSON.parse(readPreference(KAFRA_ROTATION_STORAGE_KEY));}catch{rotation=null;}
-  let film=null;
-  if(isKafraFilmTheme(manifest,theme)){
-    // A different costume on every open; the shock segment plays on entry.
-    const pick=takeKafraFilm(manifest,theme,rotation);
-    film=kafraFilm(pick,scene);scene.classList.add('kafra-film-scene');scene.dataset.kafraImage=`${pick.theme}/${pick.film.id}`;
-    // Phones show the film only at the top; a blurred still of the same costume
-    // fills the rest so the glass panels have warm light to show through.
-    const filmBackdrop=create('img','kafra-film-backdrop');filmBackdrop.alt='';filmBackdrop.src=pick.posterUrl;
-    scene.append(filmBackdrop,film,forgeSoundToggle(film.sound,'卡普拉音效'));
-    rotation=pick.rotation;savePreference(KAFRA_ROTATION_STORAGE_KEY,JSON.stringify(rotation));
-  }
-  const backdrop=create('img','kafra-backdrop'),art=create('img','kafra-art');backdrop.alt='';art.alt='卡普拉服務人員';
-  if(!film)scene.append(backdrop,art);
-  const setArt=()=>{
-    if(film)return;
-    const pick=takeKafraImage(manifest,theme,rotation);if(!pick)return;
-    backdrop.src=art.src=pick.url;scene.dataset.kafraImage=`${pick.theme}/${pick.image.file}`;
-    rotation=pick.rotation;savePreference(KAFRA_ROTATION_STORAGE_KEY,JSON.stringify(rotation));
-  };
-  setArt();
-
+  let film=null,shownImage='',active=true,side='DEPOSIT',lastReceipt=controller.state==='CONFIRMED'?controller.detail?.commandId:null;
   // One board: 存入 / 取出 over the shared list. The list, the ticks and the queue of each side stay while the other is shown.
-  const frame=roWindow('倉庫',''),content=create('div','kafra-content'),sides=create('div','kafra-sides');frame.className='kafra-board lg-panel lg-rim lg-over';sides.setAttribute('role','tablist');
+  const shell=createServiceShell({title:'倉庫',tabs:[{id:'DEPOSIT',label:'存入'},{id:'WITHDRAW',label:'取出'}],onTab:id=>{if(parts[side].queue.running)return;side=id;paint();},
+    onClose:()=>window.ServiceEntryContext?.close(),stage:stage=>{
+      let pick;
+      if(isKafraFilmTheme(manifest,theme)){
+        // A different costume on every open; the shock segment plays on entry.
+        pick=takeKafraFilm(manifest,theme,rotation);film=kafraFilm(pick,stage);stage.append(film,forgeSoundToggle(film.sound));shownImage=`${pick.theme}/${pick.film.id}`;
+      }else{
+        const art=create('img','kafra-art');art.alt='卡普拉服務人員';stage.append(art,forgeSoundToggle(null));
+        pick=takeKafraImage(manifest,theme,rotation);if(!pick)return;
+        art.src=pick.url;shownImage=`${pick.theme}/${pick.image.file}`;
+      }
+      rotation=pick.rotation;savePreference(KAFRA_ROTATION_STORAGE_KEY,JSON.stringify(rotation));
+    }});
+  const scene=shell.root;scene.classList.add('kafra-scene');scene.dataset.kafraImage=shownImage;
   const notice=create('p','town-service-notice');notice.id='kafraStatus';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
   const refresh=create('button','lg-rim','核對'),check=create('button','lg-rim','檢查交易結果'),bar=create('div','kafra-state');refresh.type=check.type='button';bar.append(notice,refresh,check);
   // G8L-287 A: per-storage usage of the main + extension storages; stays hidden while Native exports no extension storage.
   const breakdown=create('p','kafra-storage-breakdown');
-  let active=true,side='DEPOSIT',lastReceipt=controller.state==='CONFIRMED'?controller.detail?.commandId:null;
   const blocked=()=>controller.busy||Boolean(controller.pending)||Boolean(controller.staleSnapshot)||!controller.snapshot?.available||!controller.snapshot?.consistent||controller.state==='UNCERTAIN';
   const storages=()=>[controller.snapshot,...(controller.snapshot.extensions??[])];
   const meter=()=>{
@@ -76,16 +68,14 @@ export function kafraSurface(controller,manifest){
       // The original row goes out, with its full identity and exact index; the controller owns generations, idempotency, receipt and readback.
       submit:picks=>picks.length>1?controller.submit(picks,operation):controller.submit(picks[0].row,operation,picks[0].quantity),
       changed:now=>{if(active)list.progress(now);if(!now.running&&now.done)film?.kafraShock();}});
-    list=createTradeList({verb,start:lines=>queue.start(lines),stop:()=>queue.stop('你按了停止'),done:()=>document.querySelector('#game .tabs > button[data-tab="quests"]')?.click(),meter});
-    const key=create('button','',verb);key.type='button';key.dataset.operation=operation;key.setAttribute('role','tab');
-    key.addEventListener('click',()=>{if(parts[side].queue.running)return;side=operation;paint();});
-    sides.append(key);return [operation,{list,queue,key,unwatch:stopWhenAway(queue)}];
+    list=createTradeList({verb,start:lines=>queue.start(lines),stop:()=>queue.stop('你按了停止'),done:()=>window.ServiceEntryContext?.close(),meter});
+    return [operation,{list,queue,key:shell.nav.querySelector(`[data-view="${operation}"]`),unwatch:stopWhenAway(queue)}];
   }));
-  content.append(sides,bar,breakdown,parts.DEPOSIT.list.element,parts.WITHDRAW.list.element);frame.append(content);scene.append(frame);
+  shell.body.append(bar,breakdown,parts.DEPOSIT.list.element,parts.WITHDRAW.list.element);
   const paint=()=>{
     const snapshot=controller.snapshot,running=parts[side].queue.running,needsCheck=!snapshot?.consistent||Boolean(controller.staleSnapshot);
-    for(const [operation,{list,key}] of Object.entries(parts)){key.setAttribute('aria-selected',String(operation===side));key.disabled=running&&operation!==side;list.element.hidden=operation!==side;}
-    parts[side].list.setReady(!blocked());if(!running)parts[side].list.setLines(kafraLines(snapshot,side));
+    for(const [operation,{list,key}] of Object.entries(parts)){key.disabled=running&&operation!==side;list.element.hidden=operation!==side;}
+    shell.selectTab(side);parts[side].list.setReady(!blocked());if(!running)parts[side].list.setLines(kafraLines(snapshot,side));
     breakdown.hidden=side!=='WITHDRAW'||!snapshot?.consistent||!snapshot.extensions?.length;
     breakdown.textContent=breakdown.hidden?'':[`主倉 ${snapshot.usedSlots}/${snapshot.capacity}`,...snapshot.extensions.map(e=>`擴充倉 ${e.storId} ${e.usedSlots}/${e.capacity}`)].join('・');
     refresh.hidden=!needsCheck;refresh.disabled=controller.busy||Boolean(controller.pending);check.hidden=!controller.pending||controller.busy;check.disabled=controller.busy;
@@ -107,7 +97,7 @@ export function kafraSurface(controller,manifest){
     notice.hidden=!notice.textContent||parts[side].queue.running||state==='REJECTED'&&Boolean(parts[side].queue.reason);
   };
   refresh.addEventListener('click',()=>void controller.open());check.addEventListener('click',()=>void controller.check());
-  scene.dispose=()=>{active=false;for(const {queue,unwatch} of Object.values(parts)){queue.stop('已停止');unwatch();}};scene.render(controller.state,controller.snapshot,controller.detail);return scene;
+  scene.dispose=()=>{active=false;for(const {queue,unwatch} of Object.values(parts)){queue.stop('已停止');unwatch();}shell.dispose();};scene.render(controller.state,controller.snapshot,controller.detail);return scene;
 }
 
 export function mountKafra(){

@@ -389,7 +389,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
     res.writeHead(200, {'content-type': mime[path.extname(file)] ?? 'application/octet-stream'}); res.end(bytes);
   } catch { res.writeHead(404); res.end(); } });
   server.on('close', () => { for (const timer of timers) clearTimeout(timer); timers.clear(); });
-  return {server, state, metrics};
+  return {server, state, metrics, viewers};
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {

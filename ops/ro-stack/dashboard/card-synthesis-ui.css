@@ -2,13 +2,12 @@
 /* Entry lives in the 道具 panel: the sealed 12-destination navigation is unchanged. */
 .card-synthesis-entry-row { display: flex; justify-content: flex-end; padding: 4px 8px 0; }
 .card-synthesis-entry { min-height: 36px; padding: 4px 12px; }
-#game .svc .card-synthesis-pools { height: 46px; }
 #game .svc .card-synthesis-pool { display: grid; align-content: center; }
 #game .svc .card-synthesis-pool small { font-size: 12px; line-height: 15px; font-weight: 500; }
 #game .svc .card-synthesis-row { min-height: 46px; padding: 6px 0; }
 .card-synthesis-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.card-synthesis-stepper { display: grid; grid-template-columns: 34px minmax(44px, auto) 34px; align-items: center; flex: none; height: 32px; border-radius: 99px; background: rgb(255 255 255 / 14%); text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
-#game .svc .card-synthesis-step { position: relative; height: 32px; font-size: 19px; font-weight: 600; }
+.card-synthesis-stepper { display: grid; grid-template-columns: 40px minmax(40px, auto) 40px; align-items: center; flex: none; height: 40px; border-radius: 99px; background: rgb(255 255 255 / 14%); text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+#game .svc .card-synthesis-step { position: relative; height: 40px; font-size: 19px; font-weight: 600; }
 #game .svc .card-synthesis-step::before { content: ''; position: absolute; inset: -6px 0; } /* 手指點得到 44 高 */
 #game .svc .card-synthesis-step:disabled { opacity: .38; }
 .card-synthesis-footer { position: relative; display: grid; gap: 8px; }
@@ -16,6 +15,8 @@
 .card-synthesis-foot-row[hidden] { display: none; }
 .card-synthesis-batch, .card-synthesis-fill, .card-synthesis-upgrade { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--lg-ink-soft); }
 .card-synthesis-batch .card-synthesis-stepper { color: #fff; }
+.card-synthesis-batch > span:first-child { white-space: nowrap; }
+@media (max-width: 359px) { .card-synthesis-foot-row, .card-synthesis-batch, .card-synthesis-fill { gap: 4px; } #game .svc .card-synthesis-fill button { padding: 0 9px; } }
 .card-synthesis-tally { min-width: 0; padding-left: 4px; }
 .card-synthesis-count { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 #game .svc .card-synthesis-submit { min-width: 110px; }
