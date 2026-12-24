@@ -15,7 +15,7 @@ import { createRainAudio } from './odin-rain-audio.mjs';
 import { installThunder } from './odin-gfx-thunder.mjs';
 import { installSmoke, smokeLook } from './odin-gfx-smoke.mjs';
 import { installLightPass } from './odin-gfx-light.mjs';
-import { createActorLook, litAt } from './odin-gfx-actor.mjs'; // 人物融進場景（12/23）
+import { createActorLook, litAt } from './odin-gfx-actor.mjs'; import { wireWorld } from './odin-gfx-world.mjs'; // 人物融進場景（12/23）；世界光影包（樣品，內部開關預設關：lit.on＝false 時下面每一個 lit 都是空的）
 
 export const GFX = Object.freeze({
   cloud: 0.62, cloudScale: 1 / 512, wind: Object.freeze([0.005, 0.0024]), // 雲影：一朵雲遮掉太陽光的比例、每格幾張表（一張鋪 512 格）、每秒飄幾張表（約 2.8 格）
@@ -288,22 +288,22 @@ export function trackGlState(gl, full = false) {
 // modelsFs, spriteFs } }; enabled(): the setting; standDown(): a Legacy pass after ours is active (as odin-dof); hero(): Session.Entity; now(): ms clock.
 // R6：Models（Legacy Map/Models.js，包 init 拿頂點）、sources.modelsVs、serverNow()＝伺服器時刻 ms（沒有就 null，先用 Date.now()）。
 // 雨 R2：sound＝Legacy Preferences/Audio.js 的 Sound（雨聲音量、開關；沒給就不出聲）；AudioCtx＝Web Audio 建構子（不給用瀏覽器的）。
-export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models = null, Camera = null, ThreeDEffect = null, Damage = null, smokeSprite = null, sources,
+export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models = null, AnimatedModels = null, Camera = null, ThreeDEffect = null, Damage = null, smokeSprite = null, sources, packs,
   serverNow = () => null, vendorWeather = () => false, sound = null, AudioCtx, enabled = () => true, standDown = () => false, balance = { level: 0, shows: [], pinned: false }, hero = () => null, amount = () => 1, now = () => performance.now(), fetchJson = url => fetch(url).then(r => (r.ok ? r.json() : null)), fetchBlob = (url, init) => fetch(url, init).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; }) }) {
   const programs = {}, loc = new Map(), table = cloudTable(), shade = 1 - cloudMean(table, 1), glState = trackGlState(gl);
   const uni = (p, name) => { let m = loc.get(p); if (!m) loc.set(p, m = new Map()); if (!m.has(name)) m.set(name, gl.getUniformLocation(p, name)); return m.get(name); };
   const put = (p, name, fn, ...v) => fn.call(gl, uni(p, name), ...v); // fn：gl.uniform1f 這類
   // 1) 著色器注入：Legacy 編譯這三支時換成注入版（第一次載圖前就要裝好：Ground／Models 只編一次）
-  const create = WebGL.createShaderProgram;
+  const create = WebGL.createShaderProgram, lit = wireWorld({ on: packs, gl, WebGL, glState, programs, put, uni, hero: () => hero(), Altitude, GraphicsSettings, EffectManager, Ground, Models, AnimatedModels, fetchBlob, frame: () => ({ state, env, bake, light, comp }) });
   WebGL.createShaderProgram = function (g, vs, fs, plain = false) { // plain：不會丟點的那一份（odin-map-chunks.mjs plainOf 掛在原本那支的 g8lPlain）
     let kind = null, v = vs, f = fs;
     if (vs === sources.groundVs && fs === sources.groundFs) { const x = injectGround(vs, fs); if (x) { kind = 'ground'; v = x.vs; f = x.fs; } }
     else if (fs === sources.modelsFs) { const x = injectModels(fs), y = vs === sources.modelsVs ? injectModelsVs(vs) : null; if (x && y) { kind = 'models'; f = x; v = y; } } // 兩支一起換（片段著色器要頂點著色器的分類）
     else if (sources.animFs && fs === sources.animFs) { const x = injectAnimated(fs); if (x) { kind = 'anim'; f = x; } } // R6 動畫模型：時段色
     else if (vs === sources.spriteVs && fs === sources.spriteFs) { const x = injectSpriteBatch(vs, fs); if (x) { kind = 'sprite'; v = x.vs; f = x.fs; } }
-    let p; if (plain) f = opaqueOnly(f) ?? '';
+    let p; if (lit.on) [v, f] = lit.shaders(kind, v, f); if (plain) f = opaqueOnly(f) ?? '';
     try { p = create.call(this, g, v, f); } catch (error) { if (!kind || plain) throw error; kind = null; p = create.call(this, g, vs, fs); } // 注入版編不過：用原文
-    if (kind && !plain) programs[kind] = p;
+    if (kind && !plain) programs[kind] = p; if (lit.on) lit.compiled(p);
     return p;
   };
   const tex2d = (w, h, data, fmt = gl.RGBA, ifmt = gl.RGBA8, wrap = gl.CLAMP_TO_EDGE) => {
@@ -321,7 +321,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     const r = init.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
     mapName = String(MapRenderer.currentMap || '').replace(/\.(gat|rsw)$/i, '');
     if (bake?.texture) g.deleteTexture(bake.texture);
-    bake = null; scene = null; fogBase = null; freeVtx(); rain.onMap(); actor.onMap(); meshCache = new WeakMap(); voids = voidCells(_data?.g211Void, _data?.textures?.length || 1);
+    lit.leave(); bake = null; scene = null; fogBase = null; freeVtx(); rain.onMap(); actor.onMap(); meshCache = new WeakMap(); voids = voidCells(_data?.g211Void, _data?.textures?.length || 1);
     void loadBake(mapName);
     return r;
   };
@@ -331,7 +331,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   Ground.free = function (g) {
     if (bake?.texture) (g ?? gl).deleteTexture(bake.texture);
     bake = null; mapName = '';
-    return groundFree.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
+    lit.leave(); return groundFree.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
   };
   // R41 R2e G（冷快取 netlog：g8l_hub 烘焙圖在 Ground.init 才開始抓，排在地形與貼圖後面，傳送後 63.7 秒才到、擋住揭露）：目的地一確定（頁面送出傳送：
   // odin-rbl-stage prime；新地圖的畫面到了：enter）就以高優先序先抓，loadBake 拿同一份回應。只留最新一張（換了目的地就丟前一張）。
@@ -340,7 +340,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     if (!name || toLegacy() || (name === mapName && (bake || baking))) return;
     void (async () => {
       manifest ??= await fetchJson(BAKE_MANIFEST).catch(() => null) ?? { maps: {} };
-      const entry = manifest.maps?.[name]; if (!entry?.file) return;
+      const entry = manifest.maps?.[name]; if (lit.wants(entry)) return lit.ahead(entry); if (!entry?.file) return;
       const url = bakeImageUrl(entry); if (early?.url === url) return;
       early = { url, res: fetchBlob(url, { priority: 'high' }).catch(() => null) };
     })();
@@ -349,9 +349,9 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     baking++;
     try {
       manifest ??= await fetchJson(BAKE_MANIFEST).catch(() => null) ?? { maps: {} };
-      const entry = manifest.maps?.[name];
+      const found = manifest.maps?.[name], entry = lit.scene(found) ?? found;
       if (name === mapName) { scene = entry?.scene ?? null; sceneSet = true; buildVtx(); const tree = 3 * (scene?.sway?.length ?? 0), house = scene?.building?.length ?? 0; actor.air.leafy = tree + house ? tree / (tree + house) : 0.7; } // R6 場景清單（植物／房屋／燈、夜燈位置）
-      if (!entry?.file || name !== mapName || toLegacy()) return; // 已退回原廠：不載（不佔下載後的解碼、上傳與顯示卡記憶體）
+      if (name === mapName && !toLegacy() && lit.wants(entry)) { const own = await lit.load(entry, () => name === mapName); if (own) { bake = own; return; } } if (!entry?.file || name !== mapName || toLegacy()) return; // 已退回原廠：不載（不佔下載後的解碼、上傳與顯示卡記憶體）
       // R5：瀏覽器背景執行緒解碼（含縮成 CPU 縮圖），主執行緒只上傳；上傳和讀縮圖分兩個工作。R4 的 Image＋texImage2D＋2048² 畫布縮圖
       // 在手機條件（CPU 4×）是一個 0.8～1.1 秒的長任務（proto/r5/cache-local-*.json）。同一個網址（bakeImageUrl），預載過就從 HTTP 快取拿。
       const url = bakeImageUrl(entry), mine = early?.url === url ? early : null; if (mine) early = null;
@@ -370,7 +370,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
       bake = { entry, texture: t, cpu: x2.getImageData(0, 0, GFX.cpuRes, GFX.cpuRes).data };
     } catch (error) { bake = null; bakeError = String(error?.message ?? error).slice(0, 120); } finally { baking--; } // 沒有檔或解不開：照原廠
   }
-  const bakeAt = (x, z) => { // CPU 取烘焙值（角色明暗用）
+  const bakeAt = (x, z) => { if (!bake.cpu) return lit.at(x, z, light); // CPU 取烘焙值（角色明暗用）；世界光影包自己有一份
     const r = bake.entry.rect, n = GFX.cpuRes, i = Math.min(n - 1, Math.max(0, Math.floor((x - r[0]) / r[2] * n))), j = Math.min(n - 1, Math.max(0, Math.floor((z - r[1]) / r[3] * n))), k = (j * n + i) * 4;
     return [bake.cpu[k] / 255, bake.cpu[k + 1] / 255, bake.cpu[k + 2] / 255 * 2];
   };
@@ -392,7 +392,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     else {
       const s = bakeAt(x + 0.5, y + 0.5), cl = cloudAt(table, x + 0.5, y + 0.5, cloudOffset, cloudAmount);
       air.sunW = slow.sunLum * s[0] * cl; air.skyW = slow.skyLum * s[1]; air.shade = 1 - Math.min(1, s[0] * cl * 1.6);
-      f = Math.min(1, Math.max(0.6, (air.sunW + air.skyW) * s[2])); // 不比原廠最暗處更暗（樹下的角色還要看得清楚）
+      f = Math.min(1, Math.max(0.6, (air.sunW + air.skyW) * s[2])); if (lit.now) lit.tone(air); // 不比原廠最暗處更暗（樹下的角色還要看得清楚）
     }
     if (env?.indoor) air.shade = 0;
     return actor.shade(f, lightsNow, x, lightsNow.length ? -Altitude.getCellHeight(x, y) - 1 : 0, y, actor.on.tone && state.sky && Boolean(programs.sprite)); // 燈火、染色、受擊
@@ -419,7 +419,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     others.sort((a, b) => a.d - b.d);
     lampFrom = torchAmount(env) > 0 ? 1 + Math.min(others.length, GFX.torch.others) : 0;
     lightsNow = pickLights({ hero: me, others, mapLights: scene?.lights ?? [], torch: torchAmount(env), night: env.indoor ? 0 : env.tod.night, t: t / 1000, tint: state.sky ? env.tod.tint : undefined, share: amount('lamps') });
-    if (lightsNow.length) { const seen = seesBall(view, proj); lightsSeen = lightsNow.filter(l => seen(l[0], l[1], l[2], l[3])); packLamps(lightsSeen, lp, lc); }
+    if (lightsNow.length) { const seen = seesBall(view, proj); lightsSeen = lightsNow.filter(l => seen(l[0], l[1], l[2], l[3])); if (lit.now) lightsSeen = lightsSeen.filter(l => lightsNow.indexOf(l) < lampFrom); packLamps(lightsSeen, lp, lc); } // 光影包：地圖的夜燈已經烘進去，地面與房屋只剩火把要即時算
   }
   function pointUniforms(p, n = lightsSeen.length, a = lp, b = lc) {
     if (!n && !p.g211Lamps) return; // 沒有燈，這支程式上次收到的也是 0 盞（沒收過＝預設值 0）
@@ -455,7 +455,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     const ground = (x, z) => { const cx = Math.min(W - 1, Math.max(0, Math.floor(x))), cz = Math.min(H - 1, Math.max(0, Math.floor(z))), k = cz * W + cx; let g = grid[k]; if (g !== g) g = grid[k] = -Altitude.getCellHeight(cx, cz); return g; };
     // 去重後的點（odin-rbl-worker-loads.mjs sharedVertices）：gl_VertexID＝編號＝第幾個留下的點
     try { built = vertexTable(modelsData.vertices, modelsData.infos.map(i => ({ filename: i.filename, vertOffset: i.keptFrom, vertCount: i.kept })), scene, ground); } catch { modelsData = null; return; }
-    modelsData = null;
+    modelsData = null; lit.tag(built.data);
     const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, built.width, built.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, built.data);
     for (const [k, x] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_2D, k, x);
@@ -467,7 +467,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   }
   if (Models?.init) {
     const modelsInit = Models.init;
-    Models.init = function (...args) { const data = args[1], r = modelsInit.apply(this, args); dropVtx(); modelsData = { vertices: data.vertices, infos: data.infos }; data.vertices = null; buildVtx(); rain.onModels(data); return r; }; // 雨 R2：頭上最高面（屋頂、樹冠）
+    Models.init = function (...args) { const data = args[1], r = modelsInit.apply(this, args); lit.arrive(data.vertices); dropVtx(); modelsData = { vertices: data.vertices, infos: data.infos }; data.vertices = null; buildVtx(); rain.onModels(data); return r; }; // 雨 R2：頭上最高面（屋頂、樹冠）
   }
   // 4) 每幀：Ground.render 是每幀第一個畫的東西
   const shadowP = WebGL.createShaderProgram.call(WebGL, gl, SHADOW_VS, SHADOW_FS);
@@ -492,9 +492,9 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
       night: [night, windowsLit(ms, night), nightSeed(ms), night * 0.9], puddle: sky ? W.puddle ?? 0 : 0, rain: sky && W.rain > 0.02 ? W.rain * rainSwell(mapName, ms) : 0, // rain：R4 陣雨，該級 ±25%，rampRain 慢慢走過去
       own: (env?.indoor ? 0.08 : 0.6 * (sky ? lum(T.sun) * W.sunDim : 1)) ** 2, // 太陽月亮多強（亮邊和燈火比），和人形影挑光源同一把尺（odin-actor-shadow.mjs update）
       rim: sky ? Math.max(W.sunDim, 0.85 * T.night, 0.9 * (1 - lum(T.sun))) : 1 }; // 夜裡、晨昏的邊緣光（月光／斜陽）不減：角色對背景的對比不比正午低（使用者 12/08）
-  }
+    Object.assign(slow, lit.step(GFX.lampGain, sunVector)); } // 光影包開著：太陽、天空換成這一刻自己的
   function lightUniforms(p, fresh) {
-    put(p, 'uG211Cloud', gl.uniform4f, state.cloud ? cloudAmount : 0, GFX.cloudScale, cloudOffset[0], cloudOffset[1]);
+    put(p, 'uG211Cloud', gl.uniform4f, state.cloud ? cloudAmount : 0, GFX.cloudScale, cloudOffset[0], cloudOffset[1]); lit.ground(p);
     if (!fresh) return;
     put(p, 'uG211On', gl.uniform1f, state.bake || state.cloud ? 1 : 0); put(p, 'uG211HasBake', gl.uniform1f, slow.has ? 1 : 0); put(p, 'uG211Rect', gl.uniform4f, ...(slow.has ? bake.entry.rect : [0, 0, 1, 1]));
     put(p, 'uG211Comp', gl.uniform1f, state.cloud ? 1 / (1 - 0.6 * (1 - 1 / comp)) : 1); put(p, 'uG211Sun', gl.uniform3f, ...slow.sun); put(p, 'uG211Sky', gl.uniform3f, ...slow.sky);
@@ -502,7 +502,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   }
   // 單元 3／4：每幀重綁。擋風玻璃（odin-glass.mjs）也用這兩格、畫完解綁；以前「沒換圖就不重綁」，玻璃一開地面的烘焙光、樹影、雲影就全沒了（12/22）。
   const bindLight = () => {
-    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, bake?.texture ?? null); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, noise); gl.activeTexture(gl.TEXTURE0);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, bake?.texture ?? null); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, noise); gl.activeTexture(gl.TEXTURE0); lit.bind();
   };
   let sunL = null; // 這一刻太陽（夜裡＝月亮，同一個方向反過來）的方向：新影子、邊緣光用
   const tintD = c => c.map(x => x - 1);
@@ -512,7 +512,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     frame++; post.register();
     if (stateOf !== (on ? level : 0)) { stateOf = on ? level : 0; state = parts(on, level); }
     const legacyNow = toLegacy();
-    if (legacyNow && bake?.texture) { gl.deleteTexture(bake.texture); bake = null; } // 退回原廠：放掉烘焙貼圖（約 21 MB 含 mipmap）
+    if (legacyNow && bake?.texture) { gl.deleteTexture(bake.texture); lit.free(); bake = null; } // 退回原廠：放掉烘焙貼圖（約 21 MB 含 mipmap）
     if (wasLegacy && !legacyNow && !bake && mapName) void loadBake(mapName); // 從關切回來：補載
     wasLegacy = legacyNow;
     light = L;
@@ -539,16 +539,16 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
       const m = modelView, eye = i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]); put(p, 'uG211Eye', gl.uniform3f, eye(0), eye(1), eye(2)); // 雨 R4 水窪 Fresnel：modelView 反推眼睛位置
     }
     for (const p of [programs.models, MAP.first && opaque && Models?.g8lPlain?.(gl)]) if (p) { // 沒洞的房子先畫時用不會丟點的那一份，參數兩份都要給
-      const dir = sky ? env.weather.windDir : [1, 0]; gl.useProgram(p); pointUniforms(p);
+      const dir = sky ? env.weather.windDir : [1, 0]; gl.useProgram(p); pointUniforms(p); lit.models(p);
       put(p, 'uG211Cloud', gl.uniform4f, state.cloud ? cloudAmount : 0, GFX.cloudScale, cloudOffset[0], cloudOffset[1]);
       if (due(p)) {
-        put(p, 'uG211Grade', gl.uniform1f, grade); put(p, 'uG211TintD', gl.uniform3f, ...slow.tintM); put(p, 'uG211Gray', gl.uniform1f, slow.gray); put(p, 'uG211CloudComp', gl.uniform1f, state.cloud ? cloudLift(0.6 * cloudAmount, shade) : 1); put(p, 'uG211Noise', gl.uniform1i, 4);
+        put(p, 'uG211Grade', gl.uniform1f, grade); put(p, 'uG211TintD', gl.uniform3f, ...(lit.now ? slow.tint : slow.tintM)); put(p, 'uG211Gray', gl.uniform1f, slow.gray); put(p, 'uG211CloudComp', gl.uniform1f, state.cloud ? cloudLift(0.6 * cloudAmount, shade) : 1); put(p, 'uG211Noise', gl.uniform1i, 4);
         put(p, 'uG211Night', gl.uniform4f, ...slow.night); put(p, 'uG211VtxOn', gl.uniform1f, vtx && state.wind ? 1 : 0); put(p, 'uG211Vtx', gl.uniform1i, 8); put(p, 'uG211VtxW', gl.uniform1i, vtx?.width ?? GFX.vtxWidth); put(p, 'uG211Win', gl.uniform1i, 9);
       }
       gl.uniform4f(uni(p, 'uG211Wind'), dir[0], dir[1], state.wind ? windNow : 0, (t / 1000) % 3600);
-      if (vtx?.tex && p === programs.models) { gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, vtx.tex); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, vtx.win); gl.activeTexture(gl.TEXTURE0); }
+      if (vtx?.tex && p === programs.models) { gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, lit.atlas ?? vtx.tex); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, vtx.win); gl.activeTexture(gl.TEXTURE0); }
     }
-    if (programs.anim && due(programs.anim)) { const p = programs.anim; gl.useProgram(p); put(p, 'uG211Grade', gl.uniform1f, grade); put(p, 'uG211TintD', gl.uniform3f, ...slow.tintM); put(p, 'uG211Gray', gl.uniform1f, slow.gray); }
+    if (programs.anim && due(programs.anim)) { const p = programs.anim; gl.useProgram(p); put(p, 'uG211Grade', gl.uniform1f, grade); put(p, 'uG211TintD', gl.uniform3f, ...(lit.now ? slow.tint : slow.tintM)); put(p, 'uG211Gray', gl.uniform1f, slow.gray); } lit.anim();
     if (programs.sprite) {
       const S = sunL, p = programs.sprite, m = modelView, v = [m[0] * S[0] + m[4] * S[1] + m[8] * S[2], m[1] * S[0] + m[5] * S[1] + m[9] * S[2]], n = Math.hypot(...v) || 1, k = slow.rim, lamps = state.light ? actor.lights(lightsNow) : [];
       gl.useProgram(p); put(p, 'uG211Rim', gl.uniform4f, v[0] / n, v[1] / n, state.light ? GFX.rim * k : 0, state.light ? GFX.side * k : 0); put(p, 'uG211Look', gl.uniform4f, actor.on.tone && state.sky ? actor.quiet : 0, feet, actor.quiet, slow.own);
@@ -598,9 +598,9 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   Ground.render = function (g, modelView, projection, normalMat, fog, mapLight) {
     const L = mapLight.direction, opaque = airOn || (MAP.top && Ground.g8lClear?.(g, modelView, projection) === true); // opaque：地面不用混色（odin-map-chunks.mjs groundPass）； MapRenderer.js:489-503（指向太陽，上方是 -y）
     step(modelView, projection, L, fog, opaque); viewNow = modelView; projNow = projection;
-    if (programs.ground) bindLight();
+    if (programs.ground) bindLight(); if (lit.now) lit.shade(modelView, projection, normalMat, fog, mapLight); // 太陽走了或鏡頭走遠才重畫影子圖
     const draw = () => render.apply(this, arguments), r = programs.ground ? groundPass(g, opaque, draw, { Ground, Models }, arguments) : draw(); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
-    drawShadows(modelView, projection, sunL ?? L); // R6：影子跟著這一刻的太陽（方向、長度）
+    drawShadows(modelView, projection, lit.now?.dir ?? sunL ?? L); // R6：影子跟著這一刻的太陽（方向、長度）；光影包開著＝和房屋的影子同一個方向
     return r;
   };
   // 5) C 技能光：原廠後製模組（odin-dof.mjs 同一套接法）
@@ -679,10 +679,10 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   return {
     actor: actor.on, light: post.mode, level: () => level, lamps: () => lightsNow.slice(lampFrom), layered: () => post.layered(), baking: () => baking > 0, prefetchBake,
     // F-1（odin-actor-shadow.mjs）：這一刻照在角色身上的光；uniforms(p)＝和地面同一組光照值（太陽、天空、烘焙、雲、點光源）
-    shadowLight: { take(on) { shadowTaken = on; }, get on() { return state.newShadow; }, get sun() { return sunL ?? light; }, get lamps() { return lightsNow; }, get env() { return state.sky ? env : null; },
+    shadowLight: { take(on) { shadowTaken = on; }, get on() { return state.newShadow; }, get sun() { return lit.now?.dir ?? sunL ?? light; }, get lamps() { return lightsNow; }, get env() { return state.sky ? env : null; },
       uniforms(p) { lightUniforms(p, due(p)); bindLight(); pointUniforms(p); } },
-    contextRestored() { slow = null; thunder.contextRestored(); glState.reread(); }, // G8L-211 resume-freeze（odin-rbl-context.mjs）：重放的新程式沒有我們送過的 uniform 值（取樣單元等），全部重送
-    diagnostics: () => ({ on: state.bake, level, air: airOn, deep, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame,
+    contextRestored() { slow = null; thunder.contextRestored(); glState.reread(); if (lit.lost()) { bake = null; void loadBake(mapName); } }, // G8L-211 resume-freeze（odin-rbl-context.mjs）：重放的新程式沒有我們送過的 uniform 值（取樣單元等），全部重送
+    diagnostics: () => ({ on: state.bake, level, air: airOn, deep, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res, ...lit.diagnostics() } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame,
       env: env ? { ms: clockMs(), server: serverNow() !== null, climate: env.climate, elev: +env.sun.elev.toFixed(1), az: +env.sun.az.toFixed(1), night: +env.tod.night.toFixed(2), weather: env.weather.kind, wet: +env.weather.wet.toFixed(2), fog: +env.weather.fog.toFixed(2), wind: +windNow.toFixed(2) } : null,
       bakeError, heroRect: hero()?.boundingRect ? { ...hero().boundingRect } : null, lights: lightsNow.length, lightsSeen: lightsSeen.length, lightList: lightsNow.map(l => l.map(v => Math.round(v * 100) / 100)), sceneLights: scene?.lights?.length ?? 0, vtx: vtx ? { ms: vtx.ms, verts: vtx.verts, windows: vtx.windows } : null, particles: [...particleList(), ...rainList(), ...weatherList()].map(([k, n]) => [k, Math.round(n)]), rain: rain.diagnostics(), thunder: thunder.diagnostics(), smoke: smoke.diagnostics(), puddle: env ? +(env.weather.puddle ?? 0).toFixed(3) : 0, weather: { ...weather.diagnostics(), show: show ? { start: show.show.start, end: show.show.end, bursts: show.bursts.length } : null } }),
     map: MAP, forceLevel(n) { level = n; }, // map：地圖三刀的開關（odin-map-chunks.mjs MAP），執行中可改； 診斷／驗收用；從第 4 級拉回來時下一幀補載烘焙圖（step）

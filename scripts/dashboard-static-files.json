@@ -932,6 +932,8 @@
     "odin-gfx-rain.mjs",
     "odin-gfx-sky.mjs",
     "odin-gfx-actor.mjs",
+    "odin-gfx-world.mjs",
+    "odin-gfx-world-glsl.mjs",
     "odin-gfx-smoke.mjs",
     "odin-gfx-thunder.mjs",
     "odin-gfx-weather.mjs",
