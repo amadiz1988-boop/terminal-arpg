@@ -15,7 +15,7 @@ export function projectAt([x, y, z], w, h, mv, pr) {
 // options：hud() 要一起被切的介面根元件；nebulae、words、digits、grades、notes 素材（odin-strike-nebulae.mjs STRIKE_ART）；onCast({ tempo, word }) 放手出招＝送指令（word 有沒有演招式名稱）；onNumber(q) 每跳一個數字；
 // onPlay() 數字排好了；onEnd() 這一刀收掉了（演完、取消、換圖、出錯）；onTap({ grade, dt, gesture, kind, pace, set, look }) 每一下判定成哪一級、差幾毫秒、那一組的玩法、樣式、速度與外觀；onHeard(text) 劈下去的那一刀每一聲有沒有響、為什麼沒響（odin-strike-sound.mjs end）；onReady(on) 霧要出現了／收掉了；hidden() 該收起來；duck(k) 音樂壓低 0～1；prey(entity) 這隻算不算可打（別人正在打的＝false；王由這裡排除）；quality()；reduced()；audioContext() 頁面已解鎖的 AudioContext；onHit 只給試玩頁（正式版的結果用推的）
 export function installStageStrike(L, options) {
-  const { Renderer, MapRenderer, EntityManager, Entity, SpriteRenderer, Camera, PostProcess, Damage, GraphicsSettings, DB, SoundManager, AudioPreferences, Session, lazyPost, reel, flying } = L;
+  const { Renderer, MapRenderer, EntityManager, Entity, SpriteRenderer, SpriteBatch, Camera, PostProcess, Damage, GraphicsSettings, DB, SoundManager, AudioPreferences, Session, lazyPost, reel, flying } = L;
   const gl = Renderer.gl, twMobs = twMobIds(L.npc);
   let alpha = null, rect = null, asked = -1;
   const size = () => { // 一幀內問很多次：只量一次版面
@@ -39,6 +39,12 @@ export function installStageStrike(L, options) {
   function noShadow(e) { if (e.hideShadow) return 0; const own = Object.hasOwn(e, 'hideShadow') ? 1 : 2; e.hideShadow = true; return own; } // 0 本來就不畫；1 自己有設過、2 照大家的（還原要刪掉，畫面增強會統一開關）
   function shadowBack(e, own) { if (own === 1) e.hideShadow = false; else delete e.hideShadow; }
   const paint = e => { const own = noShadow(e); try { e.renderEntity(); } finally { if (own) shadowBack(e, own); } }; // 只畫角色圖，不畫影子
+  // paint 畫的圖在畫面上的外框 [左, 上, 右, 下]（css px）：原廠先記、整批才畫（SpriteBatch.js record 回傳寫進哪個陣列、從第幾格起：0 位置、4 偏移、6 大小、16 角度），所以還沒畫就知道
+  function extent(paint) {
+    const { record } = SpriteBatch, seen = [], f = [Infinity, Infinity, -Infinity, -Infinity], b = view(); SpriteBatch.record = function (...a) { const d = record.apply(this, a); seen.push([d, SpriteBatch.offset]); return d; }; try { paint(); } finally { SpriteBatch.record = record; } // oxlint-disable-line typescript/unbound-method -- 存著原本的，用 .apply(this) 呼叫
+    for (const [d, o] of seen) { const p = at([d[o], d[o + 1], d[o + 2]], b), x = p.x + d[o + 4] * p.cell, y = p.y + (d[o + 5] + 0.5) * p.cell, i = Math.abs(d[o + 6]) / 2 * p.cell, j = Math.abs(d[o + 7]) / 2 * p.cell, [w, h] = d[o + 16] ? [i + j, i + j] : [i, j]; f[0] = Math.min(f[0], x - w); f[1] = Math.min(f[1], y - h); f[2] = Math.max(f[2], x + w); f[3] = Math.max(f[3], y + h); }
+    return f;
+  }
   const live = e => e.objecttype === Entity.TYPE_MOB && !e.remove_tick && e.action !== e.ACTION.DIE;
   const near = (e, h) => Math.abs(e.position[0] - h[0]) <= RANGE && Math.abs(e.position[1] - h[1]) <= RANGE;
   const prey = e => !L.elite?.(e._job) && (options.prey?.(e) ?? true); // 王（MVP、小王）免疫、別人正在打的伺服器不收
@@ -54,9 +60,9 @@ export function installStageStrike(L, options) {
     postSize: () => { const k = GraphicsSettings.performanceMode ? 0.75 : 1; return [Math.floor(gl.canvas.width * k), Math.floor(gl.canvas.height * k)]; },
     hero() { const e = Session.Entity; if (!e?.position) return null; const p = at(e.position); return p.front ? { x: p.x, y: p.y, h: p.cell * 2.9 } : null; },
     heroHide(on) { const c = Session.Entity?.effectColor; if (!c) return; if (on) { alpha = c[3]; c[3] = 0; } else if (alpha !== null) { c[3] = alpha; alpha = null; } },
-    // part：沒給＝主角和他身上的星雲（定格時的那一張）；'mask' 負片的遮罩：主角塗成紅、擋在他前面的塗成綠（邊緣照原圖的柔邊）；'hero' 只有塗成紅的主角（四種手勢：路從他腳下過，沒有負片）；'cloud' 只有星雲
-    heroDraw(g, part) {
-      const e = Session.Entity; if (!e) return; if (part === 'mask' || part === 'hero') { flat(g, FLAT.hero, () => e.effectColor[3] && paint(e)); if (part === 'mask') flat(g, FLAT.front, () => EntityManager.forEach(q => { if (q !== e && !q.culled && q.objecttype !== Entity.TYPE_EFFECT && q.effectColor[3] && q.depth < e.depth - 0.05 && Math.abs(q.position[0] - e.position[0]) < 9 && Math.abs(q.position[1] - e.position[1]) < 9) paint(q); })); return; }
+    // part：沒給＝主角和他身上的星雲（定格時的那一張）；'mask' 負片的遮罩：主角塗成紅、擋在他前面的塗成綠（邊緣照原圖的柔邊）；'hero' 只有塗成紅的主角（四種手勢：路從他腳下過，沒有負片）；'cloud' 只有星雲。fit(外框)：主角的圖記好、還沒畫的時候叫，讓它先備好剛好那麼大的畫布（odin-strike.mjs outline）
+    heroDraw(g, part, fit) {
+      const e = Session.Entity; if (!e) return; if (fit && !e.effectColor[3]) return; /* 看不見：沒有剪影 */ if (part === 'mask' || part === 'hero') { flat(g, FLAT.hero, () => { if (fit) fit(extent(() => paint(e))); else if (e.effectColor[3]) paint(e); }); if (part === 'mask') flat(g, FLAT.front, () => EntityManager.forEach(q => { if (q !== e && !q.culled && q.objecttype !== Entity.TYPE_EFFECT && q.effectColor[3] && q.depth < e.depth - 0.05 && Math.abs(q.position[0] - e.position[0]) < 9 && Math.abs(q.position[1] - e.position[1]) < 9) paint(q); })); return; }
       around('under', e); if (part !== 'cloud') { const own = strike.aura.treads() && noShadow(e); try { flat(g, MapRenderer.fog, () => e.render(Camera.modelView, Camera.projection)); } finally { if (own) shadowBack(e, own); } } around('over', e);
     },
     mobs() {

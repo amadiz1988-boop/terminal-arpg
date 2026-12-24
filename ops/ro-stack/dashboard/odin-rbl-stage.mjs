@@ -742,7 +742,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // 諸神黃昏斷界：另一支檔（不在打包檔裡），要用的 Legacy 物件就是這一份；一頁裝一次。
     strike(install) {
       boot(mapAlias);
-      strike ??= install({ Renderer, MapRenderer, EntityManager, Entity, SpriteRenderer, Camera, PostProcess, Damage, GraphicsSettings, Client, DB,
+      strike ??= install({ Renderer, MapRenderer, EntityManager, Entity, SpriteRenderer, SpriteBatch, Camera, PostProcess, Damage, GraphicsSettings, Client, DB,
         SoundManager, AudioPreferences, Session, Altitude, lazyPost, reel: immersive.reel, flying: immersive.flying, elite: job => mobHpBar.elite(job), race: job => mobHpBar.race(job), glass, npc: tables?.npc,
         rested: () => balance.level <= 1 }); // 現在不吃力：斷界自己降的分級可以回來了。用 ≤1：怪群在的時候手機固定讓在第 1 級，要 12 隻以上才能出招，等 0 就永遠等不到
       return strike;
