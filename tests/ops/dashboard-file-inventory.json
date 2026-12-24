@@ -2936,6 +2936,22 @@
     "kind": "前端需要"
   },
   {
+    "path": "service-next.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "service-rotation.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "service-thumbs.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "world-tree-home.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "world-tree-return.mjs",
     "kind": "前端需要"
   },

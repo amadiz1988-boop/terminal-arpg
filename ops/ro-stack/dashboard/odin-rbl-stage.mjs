@@ -627,7 +627,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
         globalThis.console?.warn?.('Odin Legacy stage failed', error);
         try { leave(); } catch { map = null; }
       };
-      const guard = createEventGuard({ self: () => Session.AID, forget: id => { EntityManager.remove(id); EffectManager.remove(null, id, null); }, note: msg => noteDiary('skip', { msg, map }) }), give = one => guard.give(one, packets.feed); // 一個事件丟錯只跳過那一個（odin-event-guard.mjs）
+      const guard = createEventGuard({ self: () => Session.AID, forget: id => { EntityManager.remove(id); EffectManager.remove(null, id, null); }, note: msg => noteDiary('skip', { msg, map }) }), draw = event => packets.feed(event), give = one => guard.give(one, draw); // 一個事件丟錯只跳過那一個（odin-event-guard.mjs）
       const apply = event => { Session.serverTick = event.at; guard.give(event, one => immersive.event(one, Renderer.tick), false); const out = crowd.pass(event).flatMap(one => gate.pass(one)); return out.length ? out.map(give).some(Boolean) : true; }; // a waiting TW entry is taken, not drawn yet
       const own = {
         // Runs inside the lane's apply step (rift-core listen): a failure here leaves Legacy's map for the session (the eye shows 地圖準備中

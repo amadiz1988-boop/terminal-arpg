@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { NUMBER_QUEUE_SWAPS, damageBoxFill, damageNumberFill, numberQueue, numberQueueFill } from './gen-odin-rbl-bundle.mjs';
+import { tightSide } from '../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs';
 
 const read = f => readFileSync(new URL(`../ops/ro-stack/dashboard/${f}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const OLD = damageNumberFill(damageBoxFill(read('vendor/rbl/Renderer/Effects/Damage.js'))), NEW = numberQueueFill(OLD), QUEUE = read('odin-number-queue.mjs'), UPLOADS = read('odin-rbl-uploads.mjs');
@@ -28,7 +29,7 @@ async function world({ queue = QUEUE, fill = null } = {}) {
   const S = { position: [0, 0, 0], size: [0, 0], offset: [0, 0], image: {}, color: Object.assign([1, 1, 1, 1], { set(v) { for (let i = 0; i < 4; i++) this[i] = v[i]; } }), bind3DContext() {}, unbind() {}, runWithDepth(a, b, c, f) { f(); }, render() { if (!S.color[3]) return; if (S.color[3] < 0) { W.ghosts++; return; } W.draws.push([W.live.get(S.image.texture), ...S.position, ...S.size, ...S.offset, S.shadow, ...S.color].join()); } }; // 透明度 0：原廠 RenderCanvas3D 開頭就返回；負的：照樣送畫，看不見（ghosts）
   const deps = { WebGL: { toPowerOfTwo: n => { let p = 1; while (p < n) p *= 2; return p; } }, Configs: { get: () => undefined }, Renderer: { gl }, SpriteRenderer: S, MapPreferences: { miss: true }, DB: { getWeaponHitSound: w => `hit${w}.wav`, getJobHitSound: () => 'body.wav' }, Sound: { playPosition: (f, p) => { W.sounds.push(`${f}@${p}`); } }, EffectManager: { spam() {} }, MemoryManager: { remove() {} }, Entity: Mob, GraphicsSettings: { damageSkin: 0, damageMotion: 0 }, PACKETVER: { value: 20211103 }, G8lSession: { Entity: null },
     Sprite: class { getCanvasFromFrame(i) { return canvas(6 + i % 5, 9 + i % 4, 255); } }, Action: class { actions = [{ animations: [{ layers: [{ scale: [1, 1] }] }] }]; }, Client: { getFiles(_, done) { done(1, 1, 1, 1); } } };
-  Object.assign(deps, await load(UPLOADS)); const up = deps; deps.g = null; for (const k of ['digitDots', 'numberTexture', 'releaseNumber']) assert.equal(typeof up[k], 'function');
+  Object.assign(deps, await load(UPLOADS), { tightSide }); const up = deps; deps.g = null; for (const k of ['digitDots', 'numberTexture', 'releaseNumber']) assert.equal(typeof up[k], 'function');
   let q = null; if (fill !== null) { q = await load(queue); Object.assign(deps, q); }
   // 每個字的點陣要分得出來：讀點陣時依尺寸給值
   const Damage = await run(fill === null ? OLD : fill, deps); Damage.init(gl);

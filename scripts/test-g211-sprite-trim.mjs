@@ -116,7 +116,7 @@ async function entityRules(bundler = BUNDLER) {
 
 const MUTANTS = [
   ['keeps no margin', 'l = Math.min(L, 1), t = Math.min(T, 1)', 'l = 0, t = 0'],
-  ['odd pixel dropped', 'const nw = w + l + l + (W - w - L - L), nh = h + t + t + (H - h - T - T)', 'const nw = w + l + l, nh = h + t + t'],
+  ['odd pixel dropped', ' + ((W - w) & 1);', ';'], ['box keeps no margin', 'w + 2 * Math.min((W - w) >> 1, 1)', 'w'],
   ['not marked', 'f.g211PotWidth = W; f.g211PotHeight = H;', ''],
   ['view not cached', '    potViews.set(f, v);\n', ''],
   ['view ignores need', 'if (!need || !f?.g211PotWidth', 'if (!f?.g211PotWidth'],
