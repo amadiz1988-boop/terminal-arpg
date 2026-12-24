@@ -1,6 +1,9 @@
 // G8L-211 免登入手機測試頁（phone-lab.html）的結果：怎麼從幾段量到的毫秒得出一個數字、一句結論、一行可以送出或複製的字。
 // 頁面、scripts/player-crash-report.mjs --fxprobe、scripts/phone-lab-estimate.mjs 共用。
 export const SCENES = Object.freeze({ rain: '世界樹夜雨抬頭', mobs: '普隆德拉野外 30 隻怪', fly: '沉浸運鏡（晴天）' });
+// ?ab=名字：同一個場景，把一項改動的新舊兩種交替量（擺法在 phone-lab.mjs AB），結果兩列：名字-old、名字-new
+export const AB = Object.freeze({ light: '技能光（怪旁邊連放火箭術）', first: '地圖・房子先畫（夜雨抬頭）', plain: '地圖・不丟點（夜雨抬頭）', maprain: '地圖三刀一起（夜雨抬頭）', maptop: '地圖三刀一起（30 隻怪）', glass: '擋風玻璃（夜雨抬頭，新＝關掉）' });
+export const NAMES = Object.freeze({ ...SCENES, ...Object.fromEntries(Object.entries(AB).flatMap(([id, say]) => [[`${id}-old`, `${say}：舊`], [`${id}-new`, `${say}：新`]])) });
 // cool：手機 2 分鐘內會因熱降到 54% 速度（12/23 耐熱實測 20.7 → 38.1），所以一開始要 9 毫秒以內，熱了才守得住 60 格；frame：60 格的一格；hot：同一段頭尾差這麼多＝手機變熱
 export const LIMIT = Object.freeze({ cool: 9, frame: 16.7, hot: 1.1 });
 const round = (v, k = 10) => Math.round(v * k) / k;
@@ -8,23 +11,26 @@ export const mid = list => { const s = [...list].sort((a, b) => a - b), n = s.le
 // takes：{ 場景: [{ ms: [每一小塊的整格], main: [每一小塊的主程式] }, …照量的先後] }。每一輪走的是同一段，第 k 小塊畫的東西都一樣：
 // 別的程式插隊、系統忽然忙只會讓它變久，所以同一塊取各輪最快的那次，再把各塊平均
 const fastest = (list, k) => { const n = list[0][k].length; let sum = 0; for (let i = 0; i < n; i++) sum += Math.min(...list.map(x => x[k][i])); return sum / n; };
-// heat：夜雨開頭量幾輪、最後再量同樣幾輪，橫跨整趟；後半是前半的幾倍
+// heat：夜雨開頭量幾輪、最後再量同樣幾輪，橫跨整趟；後半是前半的幾倍。新舊交替的看舊的那幾輪
 export function judge(takes) {
-  const rows = Object.keys(SCENES).filter(id => takes[id]?.length).map(id => ({ id, ms: round(fastest(takes[id], 'ms')), main: round(fastest(takes[id], 'main')) })), half = takes.rain.length / 2;
-  return { rows, heat: round(fastest(takes.rain.slice(half), 'ms') / Math.max(0.01, fastest(takes.rain.slice(0, half), 'ms')), 100) };
+  const same = takes.rain ?? takes[Object.keys(takes).find(id => id.endsWith('-old'))], rows = Object.keys(NAMES).filter(id => takes[id]?.length).map(id => ({ id, ms: round(fastest(takes[id], 'ms')), main: round(fastest(takes[id], 'main')) })), half = same.length / 2;
+  return { rows, heat: round(fastest(same.slice(half), 'ms') / Math.max(0.01, fastest(same.slice(0, half), 'ms')), 100) };
 }
 export const worst = r => r.rows.reduce((a, b) => (b.ms > a.ms ? b : a));
 export const word = r => { const ms = worst(r).ms; return ms <= LIMIT.cool ? '順' : ms <= LIMIT.frame ? '勉強' : '不順'; };
 export const isHot = r => r.heat > LIMIT.hot;
+export const abOf = r => (r.rows.length === 2 && r.rows[0].id.endsWith('-old') ? r.rows[0].id.slice(0, -4) : null);
+const change = (a, b) => (Math.abs(a - b) < 0.3 ? '差不多' : `${b < a ? '省' : '多'} ${round(Math.abs(a - b))} 毫秒`);
 export function sentence(r) {
+  const ab = abOf(r), [o, n] = r.rows; if (ab) return `${AB[ab]}：換成新的，每格${change(o.ms, n.ms)}（${o.ms} → ${n.ms}），其中主程式${change(o.main, n.main)}（${o.main} → ${n.main}）`;
   const w = worst(r), why = { 順: '手機變熱也守得住一秒 60 格', 勉強: '剛開始順，手機變熱就會掉格', 不順: '一開始就到不了一秒 60 格' }[word(r)];
   return `${word(r)}：最重的是「${SCENES[w.id]}」，每格 ${w.ms} 毫秒，${why}`;
 }
-// 一行結果，只用收件入口允許的字（odin-hunt-diary.mjs WORDS.fx）：L|舞台檔版本|畫布|變熱幾倍|場景:整格/主程式|…
-export const encode = r => ['L', r.version, r.px, r.heat, ...r.rows.map(x => `${x.id}:${x.ms}/${x.main}`)].join('|');
+// 一行結果，只用收件入口允許的字（odin-hunt-diary.mjs WORDS.fx）：L2|舞台檔版本|畫布|變熱幾倍|場景:整格/主程式|…。開頭是量法：L2＝連畫時每格都送出（12/24 起）；L＝沒有，整格會偏高，兩種不能互相比
+export const encode = r => ['L2', r.version, r.px, r.heat, ...r.rows.map(x => `${x.id}:${x.ms}/${x.main}`)].join('|');
 export function decode(text) { // 不是這一頁的結果就回 null
-  const [mark, version, px, heat, ...rest] = String(text ?? '').trim().split('|'); if (mark !== 'L' || !(Number(heat) > 0)) return null;
-  const rows = rest.map(x => /^(\w+):([\d.]+)\/([\d.]+)$/.exec(x)).filter(m => m && Object.hasOwn(SCENES, m[1])).map(([, id, ms, main]) => ({ id, ms: +ms, main: +main }));
-  return rows.length ? { version, px, rows, heat: Number(heat) } : null;
+  const [mark, version, px, heat, ...rest] = String(text ?? '').trim().split('|'); if (!/^L2?$/.test(mark) || !(Number(heat) > 0)) return null;
+  const rows = rest.map(x => /^([\w-]+):([\d.]+)\/([\d.]+)$/.exec(x)).filter(m => m && Object.hasOwn(NAMES, m[1])).map(([, id, ms, main]) => ({ id, ms: +ms, main: +main }));
+  return rows.length ? { version, px, rows, heat: Number(heat), ...(mark === 'L' ? { old: true } : {}) } : null;
 }
-export const explain = r => [`免登入測試頁（舞台檔 ${r.version}、畫布 ${r.px}）${sentence(r)}${isHot(r) ? `（手機變熱，最後是一開始的 ${r.heat} 倍，這次不準）` : ''}`, ...r.rows.map(x => `${SCENES[x.id]}：整格 ${x.ms}、主程式 ${x.main} 毫秒`)];
+export const explain = r => [`免登入測試頁（舞台檔 ${r.version}、畫布 ${r.px}${r.old ? '、舊量法：整格偏高' : ''}）${sentence(r)}${isHot(r) ? `（手機變熱，最後是一開始的 ${r.heat} 倍，這次不準）` : ''}`, ...r.rows.map(x => `${NAMES[x.id]}：整格 ${x.ms}、主程式 ${x.main} 毫秒`)];
