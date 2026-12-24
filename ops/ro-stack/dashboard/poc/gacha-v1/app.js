@@ -162,8 +162,7 @@ class GachaReveal {
     this.status = el('p', 'gr-status', '點擊畫面可跳過'); this.status.setAttribute('aria-live', 'polite');
     this.panel.append(el('div', 'gr-title', title), this.box, this.status); this.stage.append(this.panel, this.flash);
     // The result covers the board, so it carries its own X, in the place of the board's.
-    const at = shell.close.getBoundingClientRect(), x = el('button', 'svc-round svc-x gr-x'); x.type = 'button'; x.setAttribute('aria-label', '關閉');
-    x.style.left = at.left + 'px'; x.style.top = at.top + 'px'; x.onclick = () => shell.close.click(); this.stage.append(x);
+    shell.cover(this.stage);
     this.stage.addEventListener('click', (e) => { if (!e.target.closest('button')) this.skip(); });
     this.stage.addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === ' ') { e.preventDefault(); this.skip(); } });
     $('#stageHost').append(this.stage); this.stage.focus({preventScroll: true});

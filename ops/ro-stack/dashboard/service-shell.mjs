@@ -6,13 +6,15 @@ const make = (tag, className = '', text) => { const n = document.createElement(t
 const button = (className, label) => { const b = make('button', className); b.type = 'button'; b.setAttribute('aria-label', label); return b; };
 
 // tabs: [{id, label}]；onClose：×。回傳的節點由服務自己填。
-export function createServiceShell({title, tabs = [], onTab = () => {}, onClose = () => {}, canFold = () => true} = {}) {
-  const root = make('div', 'svc'), film = make('div', 'svc-film'), video = make('video');
-  Object.assign(video, {muted: true, loop: true, playsInline: true, preload: 'auto'});
-  film.append(video);
+// stage(film)：影片有自己演出的服務（精煉、合成、轉職）自己把影片放進 film，它放進去的音量鈕會移到板子上方的固定位置。
+export function createServiceShell({title, tabs = [], onTab = () => {}, onClose = () => {}, canFold = () => true, stage = null} = {}) {
+  const root = make('div', 'svc'), film = make('div', 'svc-film'), video = stage ? null : make('video');
+  if (video) { Object.assign(video, {muted: true, loop: true, playsInline: true, preload: 'auto'}); film.append(video); }
+  const own = stage?.(film);
   const cap = make('div', 'svc-cap'), plate = make('div', 'svc-plate lg-rim'), song = make('small', 'svc-song');
   plate.hidden = true;
-  const sound = audioControl({className: 'svc-sound'});
+  const sound = stage ? {node: film.querySelector('.service-audio'), dispose() {}} : audioControl();
+  sound.node.classList.add('svc-sound');
   cap.append(plate, song, sound.node);
   const board = make('section', 'svc-board lg-panel'); board.setAttribute('aria-label', title);
   const head = make('header', 'svc-head'), heading = make('h2', '', title), aside = make('div', 'svc-aside');
@@ -45,22 +47,43 @@ export function createServiceShell({title, tabs = [], onTab = () => {}, onClose 
     const position = at(w, 1280 * k, point[0], side ? (board.offsetWidth + w) / 2 : w / 2).toFixed(1) + '% ' + at(h, 720 * k, point[1], h * 0.42).toFixed(1) + '%';
     if (video.style.objectPosition !== position) video.style.objectPosition = position;
   }
-  video.addEventListener('timeupdate', aim); video.addEventListener('loadedmetadata', aim);
-  const resize = globalThis.ResizeObserver ? new ResizeObserver(aim) : null; resize?.observe(film);
+  video?.addEventListener('timeupdate', aim); video?.addEventListener('loadedmetadata', aim);
+  const resize = video && globalThis.ResizeObserver ? new ResizeObserver(aim) : null; resize?.observe(film);
   function setFilm(next) {
     if (video.getAttribute('src') === next.src) return;
     ({focus, shock = null} = next);
     video.poster = next.poster ?? ''; video.src = next.src; aim();
     video.play().catch(() => {});
   }
-  return {root, video, plate, song, board, heading, aside, nav, body, foot, fold, close, setFilm,
-    setPlate(text, small = '') { plate.replaceChildren(text, ...(small ? [make('small', '', small)] : [])); plate.hidden = !text; },
+  return {root, film, stage: own, video, plate, song, board, heading, aside, nav, body, foot, fold, close, setFilm,
+    setPlate(text, small = '') { plate.textContent = text; if (small) plate.append(make('small', '', small)); plate.hidden = !text; },
+    // 蓋住板子的畫面（開獎）：在原來的位置放同一顆 ×。
+    cover(over) {
+      const at = close.getBoundingClientRect(), x = button('svc-round svc-x svc-over', '關閉');
+      x.style.left = at.left + 'px'; x.style.top = at.top + 'px'; x.onclick = () => close.click(); over.append(x);
+    },
     selectTab(id) { for (const b of nav.children) b.setAttribute('aria-selected', String(b.dataset.view === id)); },
     dispose() {
       resize?.disconnect(); sound.dispose();
-      video.pause(); video.removeAttribute('src'); video.removeAttribute('poster'); video.load(); // 影片解碼器要真的放掉
+      if (video) { video.pause(); video.removeAttribute('src'); video.removeAttribute('poster'); video.load(); } // 影片解碼器要真的放掉
       root.remove();
     }};
+}
+
+// 外殼裡的確認小視窗：Esc、返回都只關掉它自己。onSubmit 回 false 表示還不能關。
+export function serviceDialog(scene, {title, label = title, okText, cancelText = '返回', className = '', onSubmit, onCancel = () => {}}) {
+  scene.querySelector('.svc-dialog')?.remove();
+  const over = make('div', 'svc-dialog town-service-quantity'), form = make('form', 'svc-sheet lg-rim ' + className), body = make('div', 'svc-sheet-body');
+  form.setAttribute('role', 'dialog'); form.setAttribute('aria-modal', 'true'); form.setAttribute('aria-label', label);
+  const actions = make('div', 'svc-sheet-actions'), cancel = make('button', 'svc-plain', cancelText), ok = make('button', 'svc-key primary', okText);
+  cancel.type = 'button'; ok.type = 'submit'; actions.append(cancel, ok);
+  form.append(make('h3', '', title), body, actions); over.append(form);
+  const close = () => over.remove();
+  cancel.addEventListener('click', () => { close(); onCancel(); });
+  form.addEventListener('submit', event => { event.preventDefault(); if (onSubmit() !== false) close(); });
+  form.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); cancel.click(); } });
+  scene.append(over);
+  return {body, ok, cancel, close};
 }
 
 // 原本自己一頁的程式（轉蛋、拍賣）搬進遊戲頁：查元素只查自己的容器；監聽和影格都登記在 signal 上，dispose 一次全收。

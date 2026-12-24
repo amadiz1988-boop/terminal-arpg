@@ -131,7 +131,7 @@ await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.ro
       await card('gacha'); await opened('gacha'); await here(); await draw();
       await page.locator('#gacha .gr-stage').waitFor().catch(async () => { throw Error('no result on screen: ' + await page.locator('#gacha .svc-board').innerText()); });
       if (shotDir) await page.screenshot({path: path.join(shotDir, 'exit-gacha-result.png')});
-      await page.waitForFunction(() => document.querySelector('#gacha .gr-show, #gacha .gr-item')); await cross('gacha', '.gr-x'); await atHome('gacha 開獎畫面 ×');
+      await page.waitForFunction(() => document.querySelector('#gacha .gr-show, #gacha .gr-item')); await cross('gacha', '.svc-over'); await atHome('gacha 開獎畫面 ×');
       assert.equal(draws, 2); assert.equal(await page.evaluate(() => document.querySelectorAll('.gr-stage, .csr-bb-effects').length), 0, 'the result and its canvas are gone');
     }
     refuse = false;

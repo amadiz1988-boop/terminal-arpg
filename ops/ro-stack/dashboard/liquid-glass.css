@@ -133,6 +133,7 @@ body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
 #game .svc-seg .svc-dot { position: absolute; right: 14px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: #ff5d52; }
 #game .svc-body { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }
 #game .svc-short .svc-body { flex: 0 1 auto; }
+#game .svc-foot { display: grid; gap: 8px; flex: none; }
 #game .svc-foot:empty { display: none; }
 /* 內容用的零件：膠囊列、清單、一列、小字、主按鈕（藍）與次按鈕。 */
 #game .svc-chips { display: flex; gap: 6px; flex: none; margin-right: -12px; padding-right: 12px; overflow: auto hidden; scrollbar-width: none; }
@@ -146,9 +147,30 @@ body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
 #game .svc-row small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 500; color: var(--lg-ink-soft); }
 #game .svc-note { flex: none; margin: 0; padding: 0 4px; font-size: 12px; line-height: 17px; color: var(--lg-ink-soft); }
 #game .svc-note:empty { display: none; }
+#game .svc-title { flex: none; margin: 0; padding: 2px 4px 0; font: 700 14px/20px "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: #fff; }
+#game .svc-title small { margin-left: 6px; font-size: 12px; font-weight: 500; color: var(--lg-ink-soft); }
+#game .svc .town-service-item-icon { display: grid; place-items: center; flex: none; width: 28px; height: 28px; }
+#game .svc .town-service-item-icon img { max-width: 28px; max-height: 28px; object-fit: contain; image-rendering: pixelated; }
 #game .svc .svc-key { position: relative; flex: none; height: 46px; padding: 0 26px; background: var(--lg-key); font-size: 16px; font-weight: 700; color: #fff; }
 #game .svc .svc-plain { position: relative; flex: none; height: 34px; padding: 0 14px; background: var(--svc-up); font-size: 13px; font-weight: 600; color: #fff; }
 #game .svc :is(.svc-key, .svc-plain):disabled { opacity: .45; }
+/* 蓋住板子的畫面（開獎）：× 在板子 × 的同一個位置；底下的板子先藏起來，字才不會疊在一起。 */
+#game .svc .svc-over { position: fixed; z-index: 6; pointer-events: auto; }
+#game .svc:has(.csr-stage) :is(.svc-board, .svc-cap) { visibility: hidden; }
+#game .svc .csr-stage { z-index: 4; padding: 112px 10px 92px; pointer-events: auto; background: radial-gradient(circle at 50% 45%, rgb(16 12 20 / 45%), rgb(6 5 10 / 78%)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+#game .svc .csr-panel { max-height: 100%; border: 1px solid rgb(255 255 255 / 24%); border-radius: 24px; background: rgb(24 18 28 / 74%); -webkit-backdrop-filter: none; backdrop-filter: none; color: #fff; }
+#game .svc .csr-title { position: static; padding: 10px 40px 2px; border: 0; background: none; }
+#game .svc .csr-actions button, #game .svc .csr-show button { min-height: 42px; padding: 0 22px; background: rgb(255 255 255 / 18%); font-size: 16px; font-weight: 700; color: #fff; }
+#game .svc .csr-actions button.primary, #game .svc .csr-show button.primary { background: var(--lg-key); }
+/* 確認小視窗（serviceDialog） */
+#game .svc .svc-dialog { position: fixed; inset: 0; z-index: 7; display: grid; place-items: center; padding: 16px; pointer-events: auto; background: rgb(8 6 12 / 58%); }
+#game .svc .svc-sheet { position: relative; display: grid; gap: 12px; width: min(340px, 100%); max-height: calc(100dvh - 180px); padding: 16px; border-radius: 24px; background: rgb(34 26 40 / 97%); color: #fff; font-size: 14px; }
+#game .svc .svc-sheet h3 { margin: 0; font: 700 18px/24px "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: #fff; }
+#game .svc .svc-sheet p { margin: 0; }
+#game .svc .svc-sheet-body { display: grid; gap: 8px; min-height: 0; overflow: hidden auto; }
+#game .svc .svc-sheet input:is([type="radio"], [type="checkbox"]) { flex: none; width: 20px; height: 20px; margin: 0; accent-color: #3a7cf0; }
+#game .svc .svc-sheet-actions { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; }
+#game .svc .svc-sheet-actions button { height: 46px; padding: 0 10px; font-size: 15px; }
 @media (max-height: 700px) { #game .svc-film { top: 0; } }
 @media (min-width: 900px) {
   #game .svc { --svc-top: 156px; --svc-bottom: 36px; --svc-left: calc(50vw - 480px); padding-left: calc(var(--svc-left) + 12px); padding-right: calc(var(--svc-left) + 12px); }

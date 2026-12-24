@@ -85,7 +85,6 @@
 
 /* reveal stage (adapted from G8L-106 card synthesis reveal): over the film and the board, under the top bar and the menu */
 .stage-host { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
-#game .svc .gr-x { position: fixed; z-index: 4; }
 #game .svc:has(.gr-stage) :is(.svc-board, .svc-cap) { visibility: hidden; } /* its words would show through the result */
 .gr-stage { position: absolute; inset: 0; pointer-events: auto; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, rgb(16 12 20 / 45%), rgb(6 5 10 / 78%)); --w: 76px; --h: 76px; outline: none; }
 .gr-panel { width: min(760px, 94vw); border-radius: 28px; padding: 16px; background: rgb(24 18 28 / 74%); border: 1px solid var(--line); box-shadow: 0 20px 60px #000a; transition: opacity .35s ease, transform .35s ease; }

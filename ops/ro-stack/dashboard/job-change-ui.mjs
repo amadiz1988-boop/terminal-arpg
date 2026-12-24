@@ -5,7 +5,8 @@ import {serviceRequest, serviceCommandScope} from './service-entry-session.mjs';
 import {jobChangeCatalogCurrent} from './job-change-contract.mjs';
 import {commandResults, waitJoinPastDeadline} from './command-wait.mjs';
 import {JobChangeSession} from './job-change-session.mjs?v=g108-v3';
-import {create, openSurface, closeSurface, roWindow} from './krm-frozen-shared.mjs';
+import {createServiceShell, serviceDialog} from './service-shell.mjs';
+import {create, openSurface, closeSurface} from './krm-frozen-shared.mjs';
 import {valkyrieStage} from './valkyrie-film.mjs';
 import {ReasonText} from './reason-text.generated.mjs';
 
@@ -110,15 +111,15 @@ export function levelGaps(snapshot) {
 }
 
 export function jobChangeSurface(snapshot, session) {
-  const scene = create('div', 'town-service-scene job-change-scene');
-  const frame = roWindow('轉職', '轉職導師'); frame.classList.add('job-change-service-window');
-  const stats = create('dl', 'job-change-stats');
+  const shell = createServiceShell({title: '轉職', onClose: () => window.ServiceEntryContext?.close(), stage: box => valkyrieStage(box, {banner: null})});
+  const scene = shell.root, film = shell.stage; scene.classList.add('svc-short', 'job-change-scene');
+  shell.setPlate('轉職導師', `女武神・${film.pick.label}`);
+  const stats = create('dl', 'job-change-stats lg-rim');
   const body = create('div', 'job-change-body');
-  const footer = create('div', 'job-change-footer'), confirm = create('button', 'primary job-change-confirm', '轉職');
+  const footer = create('div', 'job-change-footer'), confirm = create('button', 'svc-key primary job-change-confirm', '轉職');
   confirm.type = 'button'; confirm.disabled = true; footer.append(confirm);
-  const notice = create('p', 'town-service-notice'); notice.setAttribute('role', 'status'); notice.setAttribute('aria-live', 'polite');
-  frame.append(stats, body, footer, notice); scene.append(frame);
-  const film = valkyrieStage(scene);
+  const notice = create('p', 'svc-note town-service-notice'); notice.setAttribute('role', 'status'); notice.setAttribute('aria-live', 'polite');
+  shell.body.append(stats, body); shell.foot.append(notice, footer);
   let chosen = null, done = false, alive = true, success = null, observer = null;
   const results = session.results ?? commandResults();
   const stat = (term, value) => { const row = create('div', 'job-change-stat'); row.append(create('dt', '', term), create('dd', '', value)); return row; };
@@ -172,23 +173,14 @@ export function jobChangeSurface(snapshot, session) {
   const dialog = () => {
     if (!snapshot?.consistent || !snapshot.available || !jobChangeCatalogCurrent(snapshot, results?.live?.(snapshot.charId))) { invalidate(); return; }
     const option = snapshot.options.find(o => o.nextJob === chosen); if (!option || session.busy || done) return;
-    scene.querySelector('.town-service-quantity')?.remove();
-    const overlay = create('div', 'town-service-quantity'), form = create('form', 'window town-service-quantity-window job-change-confirm-dialog'), inner = create('div', 'town-service-quantity-body');
-    form.setAttribute('role', 'dialog'); form.setAttribute('aria-modal', 'true'); form.setAttribute('aria-label', '確認轉職');
-    form.append(create('div', 'titlebar', '確認轉職'));
-    inner.append(create('strong', '', `${jobName(snapshot.currentJob)} → ${option.displayNameZh}`), create('p', '', '確認後立即轉職，無法復原。'));
-    const actions = create('div', 'town-service-quantity-actions'), cancel = create('button', '', '取消'), ok = create('button', 'primary', '確認轉職');
-    cancel.type = 'button'; ok.type = 'submit';
-    cancel.addEventListener('click', () => { overlay.remove(); confirm.focus(); });
-    form.addEventListener('submit', event => {
-      event.preventDefault(); ok.disabled = true; overlay.remove();
+    const {body: inner, ok} = serviceDialog(scene, {title: '確認轉職', okText: '確認轉職', cancelText: '取消', className: 'job-change-confirm-dialog', onCancel: () => confirm.focus(), onSubmit: () => {
       if (!alive || done || session.busy || !snapshot?.consistent || !snapshot.available ||
           !jobChangeCatalogCurrent(snapshot, results?.live?.(snapshot.charId)) ||
           !snapshot.options.some(row => row.nextJob === option.nextJob)) { invalidate(); return; }
       void session.confirm(snapshot, option.nextJob);
-    });
-    form.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); cancel.click(); } });
-    actions.append(cancel, ok); form.append(inner, actions); overlay.append(form); scene.append(overlay); ok.focus();
+    }});
+    inner.append(create('strong', '', `${jobName(snapshot.currentJob)} → ${option.displayNameZh}`), create('p', '', '確認後立即轉職，無法復原。'));
+    ok.focus();
   };
   confirm.addEventListener('click', () => { if (!confirm.disabled) dialog(); });
   scene.render = (state, detail) => {
@@ -213,7 +205,7 @@ export function jobChangeSurface(snapshot, session) {
     }
     paintChoices();
   };
-  scene.dispose = () => { alive = false; observer?.abort(); observer = null; film.dispose(); };
+  scene.dispose = () => { alive = false; observer?.abort(); observer = null; film.dispose(); shell.dispose(); };
   paintChoices(); observe(); return scene;
 }
 
