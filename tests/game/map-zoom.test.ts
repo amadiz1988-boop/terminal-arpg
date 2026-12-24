@@ -62,7 +62,7 @@ describe('map zoom model', () => {
   // The 彩虹橋 map: 800x600 in a 300x400 window whose upper 100 and lower 40 px lie under other things.
   const covering = () => {
     const model = MapZoom.createModel();
-    model.setSize(800, 600, { width: 300, height: 400, top: 100, bottom: 40 });
+    model.setSize(800, 600, { width: 300, height: 400, top: 100, bottom: 40 } as never);
     return model;
   };
 
