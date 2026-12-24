@@ -60,7 +60,7 @@ function createHarness(app, { seed = 7 } = {}) {
       selectedCardBinId = null, selectedCardItemKey = null, selectedCardInventoryIndex = null;
     var stateStreamSession = { isTaken: () => false, generation: () => 1 };
     var pushedStateWaiters = new Set();
-    var nonConsumableTravelItemIds = new Set([601, 602]);
+    var nonConsumableTravelItemIds = new Set([601, 602]), localizedItemDisplayName = item => '測試品';
     var $ = () => ({ textContent: '' });
     var listeners = {};
     var document = { addEventListener: (type, fn) => { listeners[type] = fn; } };
@@ -202,7 +202,7 @@ async function measure(app, label) {
 const current = playerPageSource();
 {
   const harness = createHarness(current, { seed: 11 });
-  const confirmedText = { use: '伺服器已確認使用道具', equip: '伺服器已確認穿上裝備', unequip: '伺服器已確認卸下裝備' };
+  const confirmedText = { use: '已使用 測試品', equip: '已穿上 測試品', unequip: '已卸下 測試品' };
   for (const spec of Object.values(cases)) {
     const ok = await harness.run(spec);
     assert.ok(ok.visibleAt !== null && ok.visibleAt < 30, `${spec.action} optimistic visible ${ok.visibleAt}`);
@@ -240,7 +240,7 @@ const current = playerPageSource();
   assert.equal(late.midway.notice, '結果確認中');
   assert.equal(late.midway.pending, 1, 'deadline is not a rollback');
   assert.equal(late.midway.shown.equipped, true, 'the projection is still shown after the deadline');
-  assert.equal(late.notice, '伺服器已確認穿上裝備');
+  assert.equal(late.notice, '已穿上 測試品');
   assert.equal(late.final.find((entry) => entry.itemKey === 'k1').equipped, true);
   assert.equal(late.pending, 0); assert.equal(late.deadlines, 0);
   assert.deepEqual(late.calls, ['/api/item-action']);

@@ -86,6 +86,28 @@ async function checks(transform) {
     assert.deepEqual([await seen('#costumeEquipment .equip-slot'), await seen('#equipment [data-slot="armor"]')], [false, true]); await page.click('[data-gear-tab="costume"]');
     assert.deepEqual([await seen('#costumeEquipment .equip-slot'), await seen('#equipment [data-slot="armor"]')], [true, false], '服飾 is a page of its own'); await page.click('[data-gear-tab="gear"]');
 
+    // 12/25 (user's phone): three whole rows of the bag under the character, with the wallet strip there too; the figures fold away above it.
+    await J(() => { gearKind = 'etc'; renderGearBag(); });
+    const rows = () => J(() => { const box = e => e.getBoundingClientRect(), bag = box(document.getElementById('equipmentInventoryList')), plate = document.querySelector('#equipment .gear-plate'), low = Math.min(bag.bottom, box(plate).bottom);
+      return {rows: new Set([...document.querySelectorAll('#equipmentInventoryList .inventory-item')].map(box).filter(r => r.top >= bag.top - 1 && r.bottom <= low + 1).map(r => Math.round(r.top))).size, clear: box(plate).bottom <= box(document.querySelector('#walletBar')).top, still: plate.scrollHeight <= plate.clientHeight + 1}; });
+    for (const [width, height] of [[393, 852], [390, 844], [430, 932]]) { await page.setViewportSize({width, height}); const at = await rows(); assert.ok(at.rows >= 3 && at.clear && at.still, `${width}x${height}: ${JSON.stringify(at)}`); }
+    await page.setViewportSize({width: 375, height: 667}); await J(() => { const plate = document.querySelector('#equipment .gear-plate'); plate.scrollTop = plate.scrollHeight; }); assert.ok((await rows()).rows >= 3, 'a short phone: the plate scrolls to three whole rows');
+    await page.setViewportSize({width: 393, height: 852});
+    const figures = () => J(() => [...document.querySelectorAll('#equipmentStats > div')].map(row => row.textContent));
+    const push = stats => J(sent => { const {character, derived} = StateDelta.project({stats: sent, hp: [40, 50], sp: [5, 9]}, 1); setCharacter({charId: 1, name: '小茶', classId: 1, ...character}, derived); return [document.querySelector('#gearStatsToggle > b').textContent, document.getElementById('derivedStats').hidden]; }, stats);
+    const base = {str: 9, agi: 8, vit: 7, int: 6, dex: 5, luk: 4, points: 3};
+    assert.deepEqual(await push(base), ['力量 9　敏捷 8　體質 7', true], 'the server sends no fighting figures: none are drawn'); assert.ok((await figures()).length >= 9 && (await figures()).every(text => !text.includes('—') || text.startsWith('技能點')), String(await figures()));
+    assert.deepEqual(await push({...base, strBonus: 2, attack: 148, attackBonus: 37, def: 42, defBonus: 58, matkMin: 21, matkMax: 24, mdef: 4, mdefBonus: 17, hit: 164, flee: 132, fleeBonus: 12, critical: 6, aspd: 168}), ['攻擊 148+37　防禦 42+58', false]);
+    for (const text of ['力量9+2', '攻擊148+37', '魔攻21~24', '迴避132+12', '攻速168']) assert.ok((await figures()).includes(text), `${text}: ${await figures()}`);
+    assert.equal(await seen('#equipmentStats'), false); await page.click('#gearStatsToggle'); assert.equal(await seen('#equipmentStats'), true); assert.equal(await J(() => document.getElementById('gearStatsToggle').getAttribute('aria-expanded')), 'true');
+    assert.ok((await rows()).still, 'open: the bag gives way, the plate does not scroll'); await page.click('#gearStatsToggle'); assert.equal(await seen('#equipmentStats'), false);
+    // What just happened is said over the plate and goes away; what waits for the server stays.
+    const place = () => J(() => document.getElementById('equipmentInventoryList').getBoundingClientRect().height), before = await place();
+    await J(() => setItemActionNotice('已使用 紅色藥水')); assert.equal(await seen('#equipmentItemNotice'), true); assert.equal(await place(), before, 'it takes no room');
+    await page.waitForTimeout(4400); assert.equal(await seen('#equipmentItemNotice'), false, 'gone by itself');
+    await J(() => setItemActionNotice('正在送出操作', true)); await page.waitForTimeout(4400); assert.equal(await seen('#equipmentItemNotice'), true, 'still waiting'); await J(() => setItemActionNotice(''));
+    await J(() => { gearKind = 'equipment'; renderGearBag(); });
+
     // Glass: one canvas, on the page being looked at; none when leaving it or while the eye is open.
     await page.emulateMedia({reducedMotion: 'no-preference'});
     await J(() => { const c = document.createElement('canvas'); c.width = 90; c.height = 160; document.body.style.setProperty('background-image', `url("${c.toDataURL()}")`, 'important'); document.documentElement.dataset.liquidGlass = 'on'; });
@@ -114,6 +136,10 @@ const MUTANTS = [
   ['倉庫 shows with no window to open', 'gear-bag.js', 'portableService === true && globalThis.openPortableService)', 'portableService === true)'],
   ['four across', 'gear-page.css', 'flex: 1 0 66px; grid-template-columns: repeat(5,', 'flex: 1 0 66px; grid-template-columns: repeat(4,'],
   ['the plate runs under the keys', 'gear-page.css', '  & .gear-bag { display: grid; flex: 1 0 66px;', '  & .gear-bag { display: grid; flex: 1 0 900px;'],
+  ['the bag gives up its three rows', 'gear-page.css', 'flex-basis: calc((min(100vw, 496px) - 75px) / 2 + 22px);', 'flex: 0 0 66px;'],
+  ['a missing figure is a dash', 'app.js', ".filter(([, , value]) => value !== '—')", ''],
+  ['the fighting figures are dropped', 'state-delta.js', "if (f.stats[key] !== undefined) derived[key] = f.stats[key];\n      if", 'if (false) derived[key] = 0;\n      if'],
+  ['the notice stays', 'app.js', 'if (message && !keep) setItemActionNotice.timer', 'if (false) setItemActionNotice.timer'],
   ['a free accessory side says 換上', 'gear-bag.js', 'compared.target === 136 &&', 'false &&'],
   ['a missing figure is compared as 0', 'gear-bag.js', "mine !== null && have !== null && (mine || have)", 'true'],
   ['the eye keeps the page canvas', 'liquid-page.mjs', '|| eye?.dataset.odinEye', ''],

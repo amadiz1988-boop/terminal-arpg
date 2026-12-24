@@ -24,7 +24,7 @@ export function withLock(row) {
 globalThis.paintItemLockKey = item => {
   const key = document.querySelector('#cardArtPreviewLock'); if (!key) return;
   let locked = Boolean(Number(item?.fv));
-  const paint = () => { key.textContent = locked ? '★ 已上鎖，點一下解鎖' : '☆ 上鎖，不會被賣掉'; key.setAttribute('aria-pressed', String(locked)); };
+  const paint = () => { key.textContent = locked ? '★ 已上鎖' : '☆ 上鎖'; key.title = locked ? '點一下解鎖' : '上鎖的道具不會被賣掉'; key.setAttribute('aria-pressed', String(locked)); };
   key.classList.toggle('hidden', item?.fv === undefined || !Number.isInteger(item.inventoryIndex)); key.disabled = false; paint();
   key.onclick = async () => {
     locked = !locked; key.disabled = true; paint();

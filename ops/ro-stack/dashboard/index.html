@@ -1111,14 +1111,17 @@
               <p><strong id="paperdollName">讀取中</strong><small id="paperdollDetails">外觀讀取中</small><small id="paperdollHint">左右拖曳角色可查看八個方向</small></p>
             </div>
           </div>
-          <div id="equipmentStats" class="gear-stats lg-field"></div>
+          <div class="gear-bar">
+            <button id="gearStatsToggle" type="button" aria-expanded="false" aria-controls="equipmentStats"><span>能力值</span><b></b></button>
+            <div class="gear-foot"><span id="equipmentBagCount"></span></div>
+          </div>
+          <div id="equipmentStats" class="gear-stats lg-field" hidden></div>
           <div class="gear-seg gear-kinds lg-field" role="group" aria-label="背包分類"><i class="gear-drop"></i>
             <button type="button" data-gear-kind="consumable">消耗</button><button type="button" class="active" data-gear-kind="equipment">裝備</button><button type="button" data-gear-kind="card">卡片</button><button type="button" data-gear-kind="etc">其他</button>
           </div>
           <div id="equipmentInventoryList" class="inventory-list gear-bag"><p>讀取裝備中</p></div>
-          <p id="equipmentItemNotice" class="notice" role="status"></p>
-          <div class="gear-foot"><span id="equipmentBagCount"></span></div>
         </div>
+        <p id="equipmentItemNotice" class="notice" role="status"></p>
       </section>
       <section id="inventory" class="panel" data-pet-anchor="inventory">
         <div class="gear-plate lg-panel">
@@ -1126,7 +1129,6 @@
             <button type="button" class="active" data-inventory="all">全部</button><button type="button" data-inventory="consumable">消耗</button><button type="button" data-inventory="equipment">裝備</button><button type="button" data-inventory="card">卡片</button><button type="button" data-inventory="etc">其他</button>
           </div>
           <div id="inventoryList" class="inventory-list gear-bag"><p>讀取道具中</p></div>
-          <p id="itemNotice" class="notice" role="status"></p>
           <div class="gear-foot">
             <span id="inventoryTotal">背包讀取中</span>
             <button id="bagSort" type="button" class="lg-chip" aria-pressed="false">整理</button>
@@ -1134,6 +1136,7 @@
             <button type="button" class="lg-chip" data-bag-service="MERCHANT" hidden>商店</button>
           </div>
         </div>
+        <p id="itemNotice" class="notice" role="status"></p>
       </section>
       <section id="refine" class="panel" data-pet-anchor="inventory"></section>
       <section id="merchant" class="panel" data-pet-anchor="inventory"></section>

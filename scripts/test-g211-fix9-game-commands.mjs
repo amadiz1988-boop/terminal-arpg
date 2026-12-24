@@ -22,7 +22,7 @@ function harness(){
  const c={GhostIslandItemActions:Object.freeze([...ITEM_ACTIONS]),console,AbortController,Headers,URL,performance,crypto:{randomUUID:()=>id},setTimeout:(f,ms)=>{timers.set(++next,{f,ms});return next;},clearTimeout:k=>timers.delete(k),setInterval(){},clearInterval(){},
   document:{addEventListener:(type,f)=>{if(type==='dblclick')callback=f;}},addEventListener:(type,f)=>(listeners[type]??=[]).push(f),
   $:node,window:{},location:{href:'http://fixture.invalid/'},stateStreamSession:{isTaken:()=>taken,generation:()=>1,connect:()=>({token:'owner'})},
-  inventoryLoading:false,connectionLock:null,nonConsumableTravelItemIds:new Set(),pendingItemCommands:new Set(),optimisticItemActions:new Map(),
+  inventoryLoading:false,connectionLock:null,nonConsumableTravelItemIds:new Set(),localizedItemDisplayName:item=>item.name,pendingItemCommands:new Set(),optimisticItemActions:new Map(),
   inventoryItems:[{binId:1,itemId:501,amount:3}],inventoryIdentityKey:()=> 'slot',nodeInventoryIdentity:()=>({binId:1}),hasInventoryIdentity:()=>true,selectedCardIdentity:()=>null,
   inventoryMatchesIdentity:(a,b)=>a.binId===b.binId,clearTimeout:k=>timers.delete(k),closeCardArtPreview(){},inventoryItemClickTimer:null,
   beginExperienceTrace:()=>null,markExperienceRequest(){},markExperienceResponse(){},markExperienceAuthoritative(){},settleExperienceTrace:async()=>{},

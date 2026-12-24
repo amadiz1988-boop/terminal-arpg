@@ -227,10 +227,25 @@ export function measureAppearanceBounds(options) {
     const frame = part.direction.f[index];
     for (const body of bodies) for (const layer of frame.l) {
       if (part.role === 'robe' && !part.value.entry.pass?.[action]?.[dir]) continue;
-      const c = commandFor({...part,index,frame},layer,body?.a); if (c) growBounds(bounds,c);
+      // Authors hide a layer with alpha 0, often parked 300px under the feet (58 headgears, side and back views): it takes no room.
+      const c = commandFor({...part,index,frame},layer,body?.a); if (c && c.color[3] !== 0) growBounds(bounds,c);
     }
   }
   return Number.isFinite(bounds.left) ? bounds : null;
+}
+/** One box for all eight directions, measured from the soles (`feet`: the body's lowest edge, up to 7px apart between the front and the
+ * back), so a turn changes neither the scale nor the floor line. A sheet split per direction only adds the direction that is loaded (four
+ * headgears in the whole pack). */
+export function measureTurnBounds(options) {
+  const body = options.plan.filter(p => p.role === 'body'), feet = [];
+  let all = null;
+  for (let dir = 0; dir < 8; dir++) {
+    const b = measureAppearanceBounds({...options,dir}); if (!b) continue;
+    const y = feet[dir] = measureAppearanceBounds({...options,plan:body,dir})?.bottom ?? 0;
+    all = {left:Math.min(all?.left ?? b.left,b.left),right:Math.max(all?.right ?? b.right,b.right),
+      top:Math.min(all?.top ?? Infinity,b.top - y),bottom:Math.max(all?.bottom ?? -Infinity,b.bottom - y)};
+  }
+  return all && {...all,feet};
 }
 
 // Decode exactly once inside the loader's ledger. ImageBitmap.close is owned by LRU.
@@ -284,26 +299,29 @@ export function paintShadow(ctx,box) {
 
 /** Only paperdoll owns this controller. Hidden starts with no pin, fetch, or RAF. */
 export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThis.RoPaperdollFit,document:documentRef = globalThis.document,onStatusChange = () => {},
-  fine = false,shadow = false,requestFrame = cb => globalThis.requestAnimationFrame(cb),cancelFrame = id => globalThis.cancelAnimationFrame(id),ownRaf = true} = {}) {
-  let visible = false, destroyed = false, generation = 0, raf = null, state = {}, signature = '', plan = [], profile, bounds, startedAt = null;
+  fine = false,turn = false,shadow = false,requestFrame = cb => globalThis.requestAnimationFrame(cb),cancelFrame = id => globalThis.cancelAnimationFrame(id),ownRaf = true} = {}) {
+  let visible = false, destroyed = false, generation = 0, raf = null, state = {}, signature = '', plan = [], profile, bounds, startedAt = null, painted = false, pending = false;
   const ctx = canvas.getContext('2d');
   let status = 'hidden';
   const setStatus = next => { status = next; onStatusChange(next); };
   const createCanvas = () => documentRef.createElement('canvas');
   const wake = () => { if (ownRaf && visible && !destroyed && bounds && raf === null) raf = requestFrame(tick => { raf = null; draw(tick); wake(); }); };
   const live = () => ({...state,action:appearanceAction(state.look,lookApi,state.action)});
-  function clear() { ctx.clearRect(0,0,canvas.width,canvas.height); }
+  function clear() { ctx.clearRect(0,0,canvas.width,canvas.height); painted = false; }
   function materialize() {
     plan = plan.map(p => ({...p,value:loader.peek(p.need)}));
     const options = {plan,profile,...live(),tick:0};
     const bodyReady = profile && buildAppearanceScene(options).commands.some(c => c.role === 'body' && c.image);
-    bounds = profile ? measureAppearanceBounds(options) : null;
+    bounds = profile ? (turn ? measureTurnBounds : measureAppearanceBounds)(options) : null;
+    if (!bounds) clear();
     setStatus(bodyReady || state.look?.job === 32767 ? 'ready' : 'unavailable');
   }
+  // While a new direction or look is on its way the last picture stays: it is replaced once, whole.
+  const waiting = () => pending && painted;
   const unsubscribe = loader.subscribe(event => {
-    if (event.consumer !== 'paperdoll' || event.generation !== generation || !visible || destroyed) return;
+    if (event.consumer !== 'paperdoll' || event.generation !== generation || !visible || destroyed || waiting()) return;
     materialize(); wake();
-  },event => { if (event.consumer === 'paperdoll' && event.generation === generation && visible) { materialize(); wake(); } });
+  },event => { if (event.consumer === 'paperdoll' && event.generation === generation && visible && !waiting()) { materialize(); wake(); } });
   // A newer refresh (visibility, resize, look change) supersedes an older one, which then returns early; callers that need
   // the final status wait for the newest run via settled().
   let inflight = Promise.resolve();
@@ -311,33 +329,34 @@ export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThi
   const settled = async () => { let seen; do { seen = inflight; await seen; } while (seen !== inflight); };
   async function refreshOnce() {
     const current = ++generation;
-    plan = []; bounds = null; clear();
+    plan = []; bounds = null; pending = true;
     if (raf !== null) { cancelFrame(raf); raf=null; }
-    if (!visible || destroyed || !normalizeAppearanceLook(state.look)) { loader.release('paperdoll'); setStatus(visible ? 'unavailable' : 'hidden'); return; }
+    if (!visible || destroyed || !normalizeAppearanceLook(state.look)) { clear(); loader.release('paperdoll'); setStatus(visible ? 'unavailable' : 'hidden'); return; }
     setStatus('loading');
     if (!loader.snapshot().root) await loader.request('paperdoll',[],current);
     if (!visible || destroyed || current !== generation) return;
-    const root = loader.snapshot().root; if (!root) { setStatus('unavailable'); return; }
+    const root = loader.snapshot().root; if (!root) { clear(); setStatus('unavailable'); return; }
     profile = root.profile;
     const resolved = resolveAppearance(state.look,root,lookApi,live()); plan = resolved.plan;
     await loader.request('paperdoll',resolved.needs,current);
     if (!visible || destroyed || current !== generation) return;
-    materialize(); wake();
+    pending = false; materialize(); wake();
   }
   function draw(tick) {
-    clear();
     if (!visible || destroyed || !profile || !bounds) return {commands:[],frames:{}};
+    clear();
     if (startedAt === null) startedAt = tick;
     const scene = buildAppearanceScene({plan,profile,...live(),tick:tick-startedAt});
     const width = canvas.clientWidth || canvas.width, height = canvas.clientHeight || canvas.height;
     if (canvas.width !== width || canvas.height !== height) {canvas.width=width;canvas.height=height;}
-    const layout = fit.fitLayout(bounds,width,height,{x:0,y:0},fit.SHADOW,fine ? 'fine' : Boolean(globalThis.matchMedia?.('(max-width: 720px)').matches));
+    const layout = fit.fitLayout(bounds,width,height,{x:0,y:0},fit.SHADOW,fine ? 'fine' : Boolean(globalThis.matchMedia?.('(max-width: 720px)').matches) && (turn ? 'turn' : true));
     // Ground shadow under the feet origin (RBL Entity draws it at the same anchor); fitLayout already reserved its box.  The select
     // portrait ('fine') shares this same painter (#700) instead of a CSS ellipse.
     if (shadow) paintShadow(ctx,layout.shadow);
-    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(layout.left,layout.top); ctx.scale(layout.scale,layout.scale);
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(layout.left,layout.top - Math.round((bounds.feet?.[state.dir] ?? 0) * layout.scale)); ctx.scale(layout.scale,layout.scale);
     for (const c of scene.commands) paintCommand(ctx,c,createCanvas);
     ctx.restore();
+    painted = true;
     canvas.dataset.appearanceFrames = JSON.stringify(scene.frames);
     return scene;
   }
@@ -364,7 +383,7 @@ export function createBrowserAppearancePaperdoll({lookApi,canvas,rootUrl = appea
 
 /** Visibility observers touch presentation and static pins only, never game state. */
 export function mountAppearancePaperdoll({lookApi,document:documentRef = globalThis.document,window:windowRef = globalThis.window,
-  stageSelector = '#paperdollStage',canvasSelector = '#paperdollAppearance',unavailableMessage,stage: stageElement,fine = false,shadow = false} = {}) {
+  stageSelector = '#paperdollStage',canvasSelector = '#paperdollAppearance',unavailableMessage,stage: stageElement,fine = false,turn = false,shadow = false} = {}) {
   const rootUrl = appearanceRootUrl(documentRef), stage = stageElement ?? documentRef.querySelector(stageSelector);
   if (!rootUrl || !stage) return null;
   let canvas = stage.querySelector(canvasSelector);
@@ -391,7 +410,7 @@ export function mountAppearancePaperdoll({lookApi,document:documentRef = globalT
     stage.setAttribute('aria-label',status === 'ready' ? '角色紙娃娃' : `角色${unavailableMessage}`);
   };
   onStatusChange('hidden');
-  const controller = createBrowserAppearancePaperdoll({rootUrl,lookApi,canvas,document:documentRef,fit:windowRef.RoPaperdollFit,onStatusChange,fine,shadow});
+  const controller = createBrowserAppearancePaperdoll({rootUrl,lookApi,canvas,document:documentRef,fit:windowRef.RoPaperdollFit,onStatusChange,fine,turn,shadow});
   let intersecting = true;
   const syncVisibility = () => controller.setVisible(!documentRef.hidden && intersecting && stage.getClientRects().length > 0 && !stage.closest('.hidden,[hidden]'));
   const intersection = new windowRef.IntersectionObserver(entries => {

@@ -66,14 +66,10 @@ export function createPushReadModel({mirror, classify = () => undefined}) {
     if (look) result.look = look;
     const shownTarget = farmTargetDisplay(f); // Native's farm target (the screen's 目標)
     if (shownTarget) result.grindMap = shownTarget;
-    Object.assign(result, project({farm: f.farm}, id).derived);
+    Object.assign(result, project({farm: f.farm, stats: f.stats}, id).derived);
     Object.assign(result, levelMaxedFromNext(f.nxt)); // I-22: the same Native sentinels, no SQL query
     for (const [key, max, pair] of [['hp','maxHp',f.hp], ['sp','maxSp',f.sp], ['weight','maxWeight',f.weight]])
       if (Array.isArray(pair)) { result[key] = pair[0]; result[max] = pair[1]; }
-    if (f.stats) {
-      for (const key of ['str','agi','vit','int','dex','luk']) if (f.stats[key] !== undefined) result[key] = f.stats[key];
-      if (f.stats.points !== undefined) result.statusPoint = f.stats.points;
-    }
     if (Array.isArray(f.inv?.d)) {
       result.inventoryGeneration = f.inv.gen;
       result.inventory = f.inv.d.map(item => nativeSlot(item, f.inv.gen, classify(item.id ?? item.itemId)));

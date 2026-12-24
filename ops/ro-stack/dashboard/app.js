@@ -5,7 +5,7 @@ if (window.RoAppearanceEnabled) window.RoAppearanceReady = import('./appearance-
   await loadRoAssetResolver();
   window.RoAppearanceModule = module;
   window.RoAppearanceLookApi = await window.roAssetResolver.appearanceLookAssets();
-  window.RoAppearancePaperdoll = module.mountAppearancePaperdoll({lookApi: window.RoAppearanceLookApi});
+  window.RoAppearancePaperdoll = module.mountAppearancePaperdoll({lookApi: window.RoAppearanceLookApi, turn: true});
   renderCharacterShowcase();
 }).catch(error => console.warn('Appearance paperdoll unavailable', error));
 window.getServiceEntryIdentity = () => lastState?.character?.charId;
@@ -2218,7 +2218,7 @@ function setCharacter(c, derived) {
           ['flee', '迴避', pair(statNumber('flee'), statNumber('fleeBonus'))],
           ['critical', '爆擊', statNumber('critical') ?? '—'],
           ['aspd', '攻速', statNumber('aspd') ?? '—'],
-        ]
+        ].filter(([, , value]) => value !== '—') // a figure the server has not sent is left out, not drawn as a dash
       : null;
   const derivedList = $('#derivedStats'), derivedRows = JSON.stringify(details);
   if (derivedList.rowsDrawn !== derivedRows) derivedList.replaceChildren(
@@ -2249,6 +2249,7 @@ function setCharacter(c, derived) {
     }),
   );
   derivedList.rowsDrawn = derivedRows;
+  derivedList.hidden = details?.length === 0;
   $('#skillPoints').textContent =
     `剩餘技能點 ${derived?.skillPoint ?? c.skillPoint ?? '—'}`;
   renderSkillTree(c, derived);
@@ -2261,6 +2262,7 @@ function drawEquipmentStats(stats, bonuses, details, derived) {
   const list = $('#equipmentStats');
   if (!list) return;
   const shown = value => finiteNumber(value) ? Number(value) : '—';
+  const lead = details?.length ? details.slice(0, 2).map(([, label, value]) => [label, value]) : characterBaseStatKeys.slice(0, 3).map(key => [statNames[key], shown(stats[key])]);
   const rows = JSON.stringify([
     ...characterBaseStatKeys.map(key => [statNames[key], bonuses[key] ? [shown(stats[key]), bonuses[key] > 0 ? `+${bonuses[key]}` : `−${-bonuses[key]}`] : shown(stats[key])]),
     ...(details ?? []).map(([, label, value]) => [label, value]),
@@ -2269,6 +2271,7 @@ function drawEquipmentStats(stats, bonuses, details, derived) {
   ]);
   if (list.rowsDrawn === rows) return;
   list.rowsDrawn = rows;
+  $('#gearStatsToggle > b').textContent = lead.map(([label, value]) => `${label} ${[value].flat().join('')}`).join('　');
   list.replaceChildren(...JSON.parse(rows).map(([label, value]) => {
     const row = document.createElement('div'), amount = document.createElement('b'), [number, bonus] = [value].flat();
     amount.textContent = number;
@@ -5705,6 +5708,12 @@ document.querySelector('.gear-plate')?.addEventListener('click', (event) => {
   if (button.dataset.gearTab) event.currentTarget.dataset.gearPage = button.dataset.gearTab;
   else { gearKind = button.dataset.gearKind; renderGearBag(); $('#equipmentInventoryList').scrollTop = 0; }
 });
+$('#gearStatsToggle')?.addEventListener('click', ({ currentTarget: key }) => {
+  const list = $('#equipmentStats');
+  list.hidden = !list.hidden;
+  key.setAttribute('aria-expanded', String(!list.hidden));
+  key.classList.toggle('is-open', !list.hidden); // last: liquid-page.mjs looks again when a class changes
+});
 document.querySelectorAll('[data-inventory]').forEach((button) =>
   button.addEventListener('click', () => {
     document
@@ -6573,9 +6582,12 @@ enter(initialEntryTrace).then(
   $('#authError').textContent = serverDown ? LOGIN_DOWN_MESSAGE : (error?.message || LOGIN_DOWN_MESSAGE);
   $('#loginSubmit').disabled = false;
 });
-function setItemActionNotice(message) {
+// A result goes away by itself; `keep` is for what is still waiting for the server.
+function setItemActionNotice(message, keep = false) {
+  clearTimeout(setItemActionNotice.timer);
   $('#itemNotice').textContent = message;
   $('#equipmentItemNotice').textContent = message;
+  if (message && !keep) setItemActionNotice.timer = setTimeout(() => setItemActionNotice(''), 4000);
 }
 async function confirmItemAction(action, trackedIdentity, before, experienceTrace = null, optimisticKey = null, commandId = null) {
   const charId = Number(lastState?.character?.charId), scope = appCommandScope(charId);
@@ -6586,7 +6598,7 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
     isCurrent: scope.isCurrent, signal: scope.signal,
     onStatus: (status) => {
       if (scope.isCurrent())
-        setItemActionNotice(globalThis.StateDelta.COMMAND_OUTCOME_TEXT[status] ?? globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING);
+        setItemActionNotice(globalThis.StateDelta.COMMAND_OUTCOME_TEXT[status] ?? globalThis.StateDelta.COMMAND_OUTCOME_TEXT.CHECKING, true);
     },
   });
   // Scope cancellation is not a refusal; the caller only releases its locks.
@@ -6605,13 +6617,7 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
   setItemActionNotice(
     refusal
       ? globalThis.StateDelta.itemRefusalText(refusal)
-      : action === 'card'
-        ? '伺服器已確認卡片插入裝備'
-        : action === 'use'
-          ? '伺服器已確認使用道具'
-          : action === 'equip'
-            ? '伺服器已確認穿上裝備'
-            : '伺服器已確認卸下裝備',
+      : `${{ card: '已插入', use: '已使用', equip: '已穿上' }[action] ?? '已卸下'} ${(before && localizedItemDisplayName(before)) || '道具'}`,
   );
   if (action === 'card'
     && inventoryIdentityKey(selectedCardIdentity()) === inventoryIdentityKey(trackedIdentity)) {
@@ -6637,7 +6643,7 @@ document.addEventListener('dblclick', async (event) => {
     return;
   }
   item.classList.add('pending');
-  setItemActionNotice('正在送出操作');
+  setItemActionNotice('正在送出操作', true);
   let action = item.dataset.action;
   if (action === 'card') {
     item.classList.remove('pending');
@@ -6746,7 +6752,7 @@ document.addEventListener('dblclick', async (event) => {
       if (!scope.isCurrent()) return;
       if (!rejectAppCommand(error, itemCommand.commandId, charId)) {
         item.classList.remove('pending');
-        setItemActionNotice('結果未定，繼續等候伺服器推送');
+        setItemActionNotice('結果未定，繼續等候伺服器推送', true);
       }
     });
   try {
@@ -6771,7 +6777,7 @@ document.addEventListener('dblclick', async (event) => {
     });
   } catch (error) {
     if (!scope.isCurrent()) return;
-    setItemActionNotice('結果未定，繼續等候伺服器推送');
+    setItemActionNotice('結果未定，繼續等候伺服器推送', true);
   } finally {
     if (scope.isCurrent()) release();
   }
