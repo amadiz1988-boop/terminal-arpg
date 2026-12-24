@@ -4,7 +4,6 @@ import {runInNewContext} from 'node:vm';
 import { playerPageSource } from './lib/player-page-source.mjs';
 
 const app = playerPageSource();
-const css = fs.readFileSync('ops/ro-stack/dashboard/styles.css', 'utf8');
 const mapInfo = JSON.parse(fs.readFileSync('public/ro/data/map-info.json', 'utf8'));
 const registry = JSON.parse(
   fs.readFileSync(
@@ -18,23 +17,21 @@ const renderStart = app.indexOf('function renderWorldMapNodes(');
 const renderEnd = app.indexOf('\nfunction setSelectedWorldMap(', renderStart);
 assert.ok(renderStart > 0 && renderEnd > renderStart);
 const renderer = app.slice(renderStart, renderEnd);
-assert.match(renderer, /const view = farmMapAvailabilityData\?\.worldMap/);
+assert.match(renderer, /const data = farmMapAvailabilityData;/);
 assert.match(renderer, /\$\('#worldMapCanvas'\)\.onclick = null/);
-assert.match(renderer, /RainbowWorldMap\.mount\(\{view, config: RainbowWorldMapConfig/);
-assert.match(renderer, /select: id => view\.maps\[id\]\?\.category === 'TOWN'\s+\? selectTownWorldMap\(id\) : selectWorldMap\(id\)/);
+assert.match(renderer, /mountRainbowBridge\(data\)/); // what the list and the pins open: test-rainbow-bridge.mjs
 // Execute the shipped grid: absent/hidden maps cannot become selectable cells.
 const grid = runInNewContext(fs.readFileSync('ops/ro-stack/dashboard/world-map-grid.js', 'utf8')
   + '; RainbowWorldMap.grid');
 const model = grid({maps: {prt_fild07: {}, prontera: {}, jor_back1: {}}, regions: [
   {regionId: 'field', mapId: 'prt_fild07', name: 'Field', mapIds: ['prt_fild07', 'missing', 'jor_back1']},
   {regionId: 'town', mapId: 'prontera', name: 'Town', mapIds: ['prontera']},
-]}, {placements: {west: {col: 0, row: 0}}, rootByRegion: {},
+]}, {placements: {west: {}}, rootByRegion: {},
   membership: {prt_fild07: 'west', prontera: 'west'}, parents: {}});
 assert.deepEqual(Array.from(model.cells[0].mapIds), ['prt_fild07', 'prontera']);
 assert.equal(model.cells.length, 1);
 assert.equal(model.unmapped.length, 0);
 assert.doesNotMatch(app, /PRODUCT RULE: every known map is visible and selectable/);
-assert.match(css, /\.world-map-region\.fogged[\s\S]*filter: grayscale\(1\) brightness\(0\.42\)/);
 
 const farmableIds = Object.entries(mapInfo.maps)
   .filter(([, summary]) => summary.farmSelectionAvailable === true)

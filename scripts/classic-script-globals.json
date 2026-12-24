@@ -1998,6 +1998,66 @@
       "files": ["ops/ro-stack/dashboard/item-lock.mjs"],
       "mode": "readonly",
       "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "$",
+      "files": ["ops/ro-stack/dashboard/player-rainbow-bridge.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "localizedItemDisplayName",
+      "files": ["ops/ro-stack/dashboard/player-rainbow-bridge.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "RainbowWorldMap",
+      "files": ["ops/ro-stack/dashboard/player-rainbow-bridge.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/world-map-grid.js"
+    },
+    {
+      "name": "RainbowWorldMapConfig",
+      "files": ["ops/ro-stack/dashboard/player-rainbow-bridge.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/world-map-grid-config.js"
+    },
+    {
+      "name": "selectWorldMap",
+      "files": ["ops/ro-stack/dashboard/player-rainbow-bridge.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "selectTownWorldMap",
+      "files": ["ops/ro-stack/dashboard/player-rainbow-bridge.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "worldMapZoom",
+      "files": ["ops/ro-stack/dashboard/player-rainbow-bridge.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "farmMapAvailabilityData",
+      "files": ["ops/ro-stack/dashboard/player-rainbow-bridge.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "mountRainbowBridge",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-rainbow-bridge.js"
+    },
+    {
+      "name": "rainbowMapDetail",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-rainbow-bridge.js"
     }
   ]
 }

@@ -58,6 +58,43 @@ describe('map zoom model', () => {
     model.setSize(400, 300);
     expect(model.state).toMatchObject({ scale: 1, x: 0, y: 0 });
   });
+
+  // The 彩虹橋 map: 800x600 in a 300x400 window whose upper 100 and lower 40 px lie under other things.
+  const covering = () => {
+    const model = MapZoom.createModel();
+    model.setSize(800, 600, { width: 300, height: 400, top: 100, bottom: 40 });
+    return model;
+  };
+
+  it('a map larger than its window opens on the home point, in the middle of the free part', () => {
+    const model = covering();
+    model.setHome(0.5, 0.5);
+    expect(model.state).toMatchObject({ scale: 1, x: 150 - 400, y: 230 - 300 });
+    model.panBy(60, 20);
+    model.zoomIn();
+    model.reset();
+    expect(model.state).toMatchObject({ scale: 1, x: -250, y: -70 });
+    model.setHome(0, 1);
+    expect(model.state).toMatchObject({ x: 0, y: 360 - 600 });
+  });
+
+  it('at fit it drags until each edge reaches the free part, never further', () => {
+    const model = covering();
+    model.panBy(10_000, 10_000);
+    expect(model.state).toMatchObject({ scale: 1, x: 0, y: 100 });
+    model.panBy(-10_000, -10_000);
+    expect(model.state).toMatchObject({ scale: 1, x: 300 - 800, y: 360 - 600 });
+    model.zoomAt(2, 0, 0);
+    model.panBy(-10_000, -10_000);
+    expect(model.state).toMatchObject({ scale: 2, x: 300 - 1600, y: 360 - 1200 });
+  });
+
+  it('the + key zooms about the middle of the window, not of the map', () => {
+    const model = covering();
+    model.setHome(0.5, 0.5);
+    model.zoomIn();
+    expect(model.state).toMatchObject({ scale: 1.5, x: 150 - 400 * 1.5, y: 200 - 270 * 1.5 });
+  });
 });
 
 // Minimal DOM double: enough for attach() buttons, wheel, drag and the hide/show observer.
@@ -151,6 +188,18 @@ describe('map zoom controller', () => {
     expect(content.style.transform).toBe('');
     for (let i = 0; i < 5; i += 1) minus.fire('click');
     expect(viewport.dataset.mapZoom).toBe('1.00');
+  });
+
+  it('cover: the window size and its CSS padding are the free part; home places the map', () => {
+    vi.stubGlobal('getComputedStyle', () => ({ paddingTop: '50px', paddingBottom: '30px' }));
+    const doc: FakeDocument = { createElement: () => new FakeElement(doc) };
+    const viewport = new FakeElement(doc), content = new FakeElement(doc);
+    Object.assign(viewport, { clientWidth: 200, clientHeight: 280, offsetWidth: 200, offsetHeight: 280 });
+    viewport.append(content);
+    const zoom = MapZoom.attach({ viewport, content, cover: true });
+    zoom.home(0.5, 0.5);
+    vi.unstubAllGlobals();
+    expect(content.style.transform).toBe('translate(-100px, 0px) scale(1)');
   });
 
   it('wheel zooms, drag stays bounded, hide and reopen returns to fit', () => {
