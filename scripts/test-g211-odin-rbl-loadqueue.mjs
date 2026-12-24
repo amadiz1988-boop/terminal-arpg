@@ -39,6 +39,10 @@ try {
     out.loaded = { active: stage.active(), failed: stage.diagnostics().feed.failed, mob: mob?.objecttype ?? null, at: mob ? [mob.position[0], mob.position[1]] : null,
       routed: mob ? mob.walk.total > 0 : null, late: feed.feed({ e: 'stop', at: now, id: 20, x: 175, y: 371 }) };
   }
+  // The eye is closed or another page is open when the map finishes: Legacy's load ends with Renderer.show() (MapRenderer.js:646), which hangs a canvas without a parent on document.body
+  // (production 12/24: a black 300x150 box under every page). The page alone decides where the canvas goes.
+  const { default: Renderer } = await import(V + 'Renderer/Renderer.js');
+  stage.canvas.remove(); Renderer.show(); out.stray = stage.canvas.parentNode?.localName ?? null;
   feed.close();
 } catch (error) { out.error = String(error?.stack ?? error); }
 out.done = true;
@@ -69,6 +73,7 @@ for (const queued of [true, false]) {
       const out = await (await page.waitForFunction(() => window.__out?.done && window.__out, null, { timeout: 60000 })).jsonValue();
       assert.equal(out.error, undefined, out.error);
       assert.deepEqual(errors, []);
+      assert.equal(out.stray, null, 'a map that finishes while the canvas is off the page leaves it off');
       if (queued) {
         assert.deepEqual(out.loading, { active: true, failed: null, early: [true, true], mob: null }, 'nothing is drawn before onLoad, and nothing fails');
         assert.deepEqual(out.loaded, { active: true, failed: null, mob: 5, at: [172, 371], routed: true, late: true },
@@ -83,3 +88,15 @@ for (const queued of [true, false]) {
     }
   });
 }
+
+void test('browser: the mutant that lets Legacy place the canvas leaves it on the body', { timeout: 90000 }, async () => {
+  const source = readFileSync(join(DASH, 'odin-rbl-stage.mjs'), 'utf8'), anchor = 'Renderer.show = () => {};'; assert.equal(source.split(anchor).length, 2, 'mutation anchor');
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.route('http://localhost/**', route => { const { pathname } = new URL(route.request().url()); if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: QUEUE_PAGE }); if (pathname === '/odin-rbl-stage.mjs') return route.fulfill({ contentType: 'text/javascript', body: source.replace(anchor, '') });
+      try { if (rblKeyOfPath(pathname) !== null || !TYPES[extname(pathname)]) throw 0; return route.fulfill({ contentType: TYPES[extname(pathname)], body: readFileSync(join(DASH, pathname)) }); } catch { return route.fulfill({ status: 404, body: '' }); } });
+    await page.goto('http://localhost/'); const out = await (await page.waitForFunction(() => window.__out?.done && window.__out, null, { timeout: 60000 })).jsonValue();
+    assert.equal(out.stray, 'body');
+  } finally { await browser.close(); }
+});
