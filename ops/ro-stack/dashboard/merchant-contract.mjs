@@ -29,6 +29,17 @@ export function parseMerchantCatalog(value) {
   return value;
 }
 
+// The sell list (trade-list.mjs): a sell row says whether the player locked that item (favorite: Native's shop buys it anyway while conf hide_fav_sell is no) and whether it
+// is plain (not bound, not rented). No identity = no word.
+const withLock = (shops, inventory) => {
+  const ids = new Map(inventory.map(row => [row.inventoryIndex, row.itemIdentity]));
+  return shops.map(shop => ({ ...shop, sell: shop.sell.map(row => {
+    const id = ids.get(row.inventoryIndex);
+    return id?.itemId === row.itemId && [id.favorite, id.bound, id.expireTime].every(value => integer(value))
+      ? { ...row, locked: id.favorite > 0, plain: !id.bound && !id.expireTime } : row;
+  }) }));
+};
+
 export function merchantSnapshot({ charId, accountId, state, live, model, catalogRow }) {
   const unavailable = (reason) => ({ charId, available: false, consistent: false, reason });
   if (!state || state.charId !== charId || state.accountId !== accountId ||
@@ -54,8 +65,8 @@ export function merchantSnapshot({ charId, accountId, state, live, model, catalo
     inventoryGeneration: generation,
     zeny: live.zeny,
     map: live.map,
-    inventory: model.inventory,
-    shops: catalog.shops,
+    inventory: model.inventory.map(({ itemIdentity, ...row }) => row),
+    shops: withLock(catalog.shops, model.inventory),
     available: catalog.available,
     consistent: true,
     truncated: catalog.truncated === true,
