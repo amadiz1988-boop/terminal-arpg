@@ -1147,3 +1147,36 @@ html.odin-fs #game .combat-window.odin-eye-full > #log { user-select: none; -web
 /* Full screen (odin-fullscreen.mjs, html.odin-fs): the eye's window is the screen and its LOG title bar is hidden; the minimap, inside that window,
  * goes up to the screen's top-left corner inside the safe area (the close / turn buttons hold the top-right, odin-eye.css .odin-fs-bar). */
 html.odin-fs #game .combat-window > .odin-minimap { top: calc(8px + env(safe-area-inset-top)); left: calc(6px + env(safe-area-inset-left)); }
+
+/* 道具說明 (player-items.js): dark glass like the lists it opens over. Touch: a sheet from below, at most half the screen, the list above stays usable. */
+#game #cardArtPreview.card-art-preview { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; }
+#game #cardArtPreview #cardArtPreviewPanel { box-sizing: border-box; padding: 14px; overflow: hidden; border: 0; border-radius: var(--lg-r-panel); background: var(--lg-panel); --lg-panel: rgb(15 24 46 / 72%); -webkit-backdrop-filter: blur(24px) saturate(190%); backdrop-filter: blur(24px) saturate(190%); box-shadow: var(--lg-shadow); color: var(--lg-ink); image-rendering: auto; font-family: system-ui, sans-serif; pointer-events: auto; }
+#game #cardArtPreview .card-art-preview-titlebar { min-height: 0; margin: 0 0 8px; padding: 0; border: 0; background: none; color: var(--lg-ink-soft); font: 700 14px/1.3 system-ui, sans-serif; text-shadow: none; }
+#game #cardArtPreview .ro-item-detail-body { grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: 6px 14px; padding: 0; scrollbar-width: none; }
+#game #cardArtPreview .ro-item-detail-body > * { grid-column: 1 / -1; }
+#game #cardArtPreview #itemDetailArt:not([hidden]) { grid-area: 1 / 1 / span 4; align-self: start; }
+#game #cardArtPreview #itemDetailArt:not([hidden]) ~ :is(#itemDetailName, #itemDetailStats) { grid-column: 2; }
+#game #cardArtPreview .ro-item-detail-image { max-height: 140px; border-radius: 14px; }
+#game #cardArtPreview .ro-item-detail-art--cut { background: radial-gradient(closest-side, rgb(214 226 255 / 36%), transparent); }
+#game #cardArtPreview .ro-item-detail-art--cut .ro-item-detail-image { border-radius: 0; background: none; }
+#game #cardArtPreview .ro-item-detail-art--fallback .ro-item-detail-image { background: rgb(214 224 244 / 34%); }
+#game #cardArtPreview .ro-item-detail-name { color: var(--lg-ink); font: 700 18px/1.3 system-ui, sans-serif; }
+#game #cardArtPreview :is(.ro-item-detail-stats, .ro-item-detail-requirements, .item-detail-description, small) { color: var(--lg-ink); font: 14px/1.5 system-ui, sans-serif; }
+#game #cardArtPreview .ro-item-detail-stats li > span { min-width: 58px; color: var(--lg-ink-soft); opacity: .82; }
+#game #cardArtPreview .item-detail-description { max-height: none; padding: 10px 12px; border: 0; border-radius: var(--lg-r-field); background: var(--lg-field); }
+#game #cardArtPreview .ro-item-detail-requirements li { color: #ffe2a8; }
+#game #cardArtPreview .ro-item-detail-meta { padding: 6px 2px 0; color: var(--lg-ink-soft); font-size: 12px; }
+#game #cardArtPreview .ro-item-detail-art-badge { background: var(--lg-field); color: var(--lg-ink-soft); }
+.card-art-preview-keys { display: flex; flex: none; gap: 8px; }
+.card-art-preview-keys:not(:has(> :not(.hidden))) { display: none; }
+#game #cardArtPreview .card-art-preview-keys button { flex: 0 0 116px; width: auto !important; min-height: 48px !important; height: auto !important; max-width: none; margin: 10px 0 0 !important; border: 0; border-radius: var(--lg-r-key) !important; background: var(--lg-field); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 32%); color: var(--lg-ink) !important; font: 700 16px/1.2 system-ui, sans-serif !important; letter-spacing: 0; }
+#game #cardArtPreview .card-art-preview-keys :is(#cardArtPreviewAction, #cardArtPreviewLock:first-child, #cardArtPreviewAction.hidden + *) { flex: 1; }
+#game #cardArtPreview .card-art-preview-keys #cardArtPreviewAction { height: 48px !important; max-height: none !important; background: var(--lg-key); box-shadow: none; font-size: 17px !important; }
+#game #cardArtPreview .card-art-preview-keys .hidden { display: none; }
+#game #cardArtPreview.mobile #cardArtPreviewPanel { position: fixed; inset: auto 8px calc(var(--bottom-bar-h, 0px) + var(--bottom-edge, 0px) + 8px) !important; width: auto; max-width: 460px; max-height: 50dvh; margin: 0 auto; padding-top: 0; animation: item-sheet-in 220ms cubic-bezier(.2, .8, .3, 1); }
+#game #cardArtPreview.mobile .card-art-preview-titlebar { justify-content: center; margin: 0; }
+#game #cardArtPreview.mobile #cardArtPreviewTitle { position: absolute; opacity: 0; pointer-events: none; }
+#game #cardArtPreview.mobile #cardArtPreviewClose { display: grid; place-items: center; width: 120px; height: 44px; min-width: 0; margin: 0 auto; border: 0; border-radius: 0; background: none; box-shadow: none; touch-action: none; }
+#game #cardArtPreview.mobile #cardArtPreviewClose::before { content: ''; width: 44px; height: 5px; border-radius: 5px; background: rgb(255 255 255 / 62%); }
+@keyframes item-sheet-in { from { transform: translateY(60%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #game #cardArtPreview.mobile #cardArtPreviewPanel { animation: none; } }

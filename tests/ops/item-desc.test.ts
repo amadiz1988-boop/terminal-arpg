@@ -124,13 +124,25 @@ test('色碼：照 Legacy formatMsgToHtml，^RRGGBB 轉成顏色節點，^000000
   const root = make('p');
   detail.renderDescription(root, ['將紅色藥草搗碎製成的體力恢復劑, ^000088HP恢復45^000000。', '<b>系列</b> : ^777777拳刃^000000']);
   const spans = (n: FakeNode): FakeEl[] => (n.children ?? []).flatMap((c): FakeNode[] => [c, ...spans(c)]).filter((c): c is FakeEl => Boolean(c.style?.color));
-  expect(spans(root).map(s => [s.style.color, s.textContent || flat(s)])).toEqual([['#000088', 'HP恢復45'], ['#777777', '拳刃']]);
+  expect(spans(root).map(s => [s.style.color, s.textContent || flat(s)])).toEqual([['color-mix(in oklab, #000088 42%, white)', 'HP恢復45'], ['color-mix(in oklab, #777777 42%, white)', '拳刃']]);
   const text = flat(root);
   expect(text).toBe('將紅色藥草搗碎製成的體力恢復劑, HP恢復45。\n<b>系列</b> : 拳刃');
   expect(text).not.toMatch(/\^[0-9a-f]{6}/iu);
   // 非六位十六進位的 ^ 不動
   const odd = make('p'); detail.renderDescription(odd, ['a^12 b^gg']); expect(flat(odd)).toBe('a^12 b^gg');
   const empty = make('p'); detail.renderDescription(empty, []); expect(flat(empty)).toBe('');
+});
+
+test('說明不重複上面已經顯示的欄位：值相同才拿掉，沒顯示或不一樣的留著', () => {
+  const { detail } = kit();
+  const armor = { stats: [{ label: '類型', value: '裝備' }, { label: 'DEF', value: '20' }, { label: '裝備部位', value: '鎧甲' }], requirements: ['需求等級：40'] };
+  expect(detail.dropShownFields(['專為冒險者製作的衣服。', '系列 : ^777777鎧甲^000000  防禦 :  ^77777720^000000', '裝備 : ^777777全職業^000000'], armor)).toEqual(['專為冒險者製作的衣服。']);
+  expect(detail.dropShownFields(['系列: 鎧甲 防禦: 20'], armor)).toEqual([]);
+  // 值不同、上面沒有、職業有限制：都留著
+  const keep = ['系列 : ^777777披肩^000000  防禦 : ^77777725^000000', '攻擊 : ^77777717^000000', '武器等級 : 1', '裝備 : ^777777初學者以外的全職業^000000', '要求等級 : ^777777無^000000'];
+  expect(detail.dropShownFields(keep, armor)).toEqual(keep);
+  expect(detail.dropShownFields(['系列 : ^777777鎧甲^000000  防禦 : ^77777725^000000', '要求等級 : ^77777740^000000'], armor)).toEqual(['防禦 : ^77777725^000000']);
+  expect(detail.dropShownFields(['系列 : ^777777鎧甲^000000'], {})).toEqual(['系列 : ^777777鎧甲^000000']);
 });
 
 test('產生器：只取台服欄；去掉重量行與「_」分隔行；韓文／英文／無漢字不收', () => {

@@ -138,3 +138,7 @@ body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
   .hunt-stats-window :is(.notice, .session-grid span, .loot-summary, .loot-summary :is(span, b, p)) { color: var(--lg-ink-soft) !important; }
   .hunt-stats-window .session-grid b { color: var(--lg-ink); }
 }
+
+/* ===== World Tree services (12/24) ===== */
+/* The rim alone, for a piece whose own ::after is taken (the service cards show their busy pill there): put it on a child without a position. */
+.lg-rim::after { content: ''; position: absolute; inset: 0; padding: 1.5px; border-radius: inherit; background: var(--lg-edge); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }

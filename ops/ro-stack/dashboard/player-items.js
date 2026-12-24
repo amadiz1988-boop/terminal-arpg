@@ -179,6 +179,7 @@ function openCardArtPreview(anchor, forceMobile = cardArtTouchMode()) {
   if (model && window.roAssetResolver)
     void roItemDetail.loadIndexedDescription(preview, model, (id) => window.roAssetResolver.loadItemDescription(id),
       () => cardArtPreviewAnchor === sourceNode && !preview.classList.contains('hidden'));
+  globalThis.showWornComparison?.(detail, sourceNode, forceMobile); // against what is worn, further down this file; no arguments: put away
   const actionButton = $('#cardArtPreviewAction');
   const fallbackAction = sourceNode.dataset.blockedReason
     ? ''
@@ -188,26 +189,24 @@ function openCardArtPreview(anchor, forceMobile = cardArtTouchMode()) {
   actionButton.dataset.itemAction = action;
   const actionLabel = action === 'card'
     ? '插入卡片'
-    : action === 'equip'
-      ? '穿上裝備'
-      : action === 'unequip'
-        ? '卸下裝備'
-        : '使用道具';
+    : action === 'equip' || action === 'unequip'
+      ? globalThis.wearWord?.(detail.item) ?? (action === 'equip' ? '穿上' : '卸下')
+      : '使用道具';
   actionButton.textContent = actionLabel;
   actionButton.setAttribute('aria-label', actionLabel);
   actionButton.title = actionLabel;
   actionButton.disabled = false;
+  globalThis.paintItemLockKey?.(detail.item); // item-lock.mjs
   preview.classList.toggle('mobile', forceMobile);
   preview.classList.toggle('anchored', !forceMobile);
   preview.classList.toggle('actionable', Boolean(action));
   preview.classList.remove('hidden');
   preview.setAttribute('role', forceMobile || action ? 'dialog' : 'tooltip');
   if (forceMobile) {
-    preview.setAttribute('aria-modal', 'true');
-    cardArtPreviewReturnFocus = document.activeElement;
+    // A sheet from below, not a modal: the list above it stays usable, the next item changes what it shows.
+    if (document.activeElement !== $('#cardArtPreviewClose')) cardArtPreviewReturnFocus = document.activeElement;
     $('#cardArtPreviewClose')?.focus({ preventScroll: true });
   } else {
-    preview.removeAttribute('aria-modal');
     positionCardArtPreview(sourceNode.closest('.inventory-item') ?? sourceNode);
   }
 }
@@ -219,6 +218,7 @@ function closeCardArtPreview({ restoreFocus = true } = {}) {
   preview.classList.add('hidden');
   preview.classList.remove('mobile', 'anchored');
   $('#cardArtPreviewImage').removeAttribute('src');
+  globalThis.showWornComparison?.();
   cardArtPreviewAnchor = null;
   if (wasMobile && restoreFocus && cardArtPreviewReturnFocus instanceof HTMLElement)
     cardArtPreviewReturnFocus.focus({ preventScroll: true });
@@ -295,10 +295,12 @@ function setupCardArtPreview() {
     }
     if (
       event.target.closest?.('[data-card-preview-close]') ||
-      event.target === $('#cardArtPreview')
+      ($('#cardArtPreview')?.classList.contains('mobile') && !event.target.closest?.('#cardArtPreviewPanel'))
     )
       closeCardArtPreview();
   });
+  // The handle: a drag down that ends anywhere still counts as its click.
+  $('#cardArtPreviewClose')?.addEventListener('pointerdown', (event) => event.currentTarget.setPointerCapture(event.pointerId));
   $('#cardArtPreviewAction')?.addEventListener('click', () => {
     if (inventoryLoading) return;
     const source = cardArtPreviewAnchor?.closest('.inventory-item') ?? cardArtPreviewAnchor;

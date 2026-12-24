@@ -66,7 +66,7 @@
     'derived.hp': {cells: ['vitals']}, 'derived.maxHp': {cells: ['vitals']},
     'derived.sp': {cells: ['vitals']}, 'derived.maxSp': {cells: ['vitals']},
     'derived.weight': {cells: ['weight']}, 'derived.maxWeight': {cells: ['weight']},
-    'derived.inventorySlots': {cells: []}, // F038: model only, no slot-count field on screen
+    'derived.inventorySlots': {cells: []}, 'derived.inventoryMaxSlots': {cells: []}, // shown by bag-tidy.mjs ('inventory-state'), no cell
     'character.zeny': {cells: ['zeny', 'skills']}, 'derived.zeny': {cells: ['zeny', 'skills']},
     'derived.wallet': {cells: ['wallet']},
     'character.map': {cells: ['location', 'minimap', 'music', 'jobRoute']},
@@ -139,7 +139,7 @@
     zeny: ['character.zeny', 'derived.zeny'],
     wallet: ['derived.wallet'],
     weight: ['derived.weight', 'derived.maxWeight'],
-    slots: ['derived.inventorySlots'],
+    slots: ['derived.inventorySlots', 'derived.inventoryMaxSlots'],
     supply: ['derived.supplyCycle', 'derived.supplyPhase', 'derived.supplyItemId', 'derived.supplyItemAmount', 'running'],
     cycles: ['derived.cycles'],
     standbyReason: ['derived.standbyReason'], // current state, never inferred from the last arv
@@ -312,7 +312,7 @@
       return STAT_KEYS.includes(target.stat) ? [`stat:${target.stat}`, 'statusPoint'] : [];
     if (action === 'reset_character_stat') return [...allStatCells];
     if (action === 'allocate_skill_point' || action === 'reset_character_skill') return ['skills'];
-    if (['use_item', 'equip_item', 'unequip_item', 'card_insert'].includes(action)) {
+    if (['use_item', 'equip_item', 'unequip_item', 'card_insert', 'item_lock'].includes(action)) {
       const indexes = [target.inventoryIndex, target.cardInventoryIndex, target.targetInventoryIndex].flat()
         .filter(index => index !== null && index !== undefined && index !== '' && Number.isInteger(Number(index)));
       const cells = [...new Set(indexes.map(index => `inv:${Number(index)}`))];
