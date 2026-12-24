@@ -61,6 +61,8 @@ export async function openMenu(page, {scrollbar} = {}) {
   if (scrollbar) await page.addStyleTag({content: `#topBarMenu::-webkit-scrollbar { width: ${scrollbar}px; }`});
   await page.click('#topBarMore');
   await must(() => page.locator('#topBarMenu').waitFor({state: 'visible', timeout: WAIT}), '更多 opens the menu');
+  // The sheet grows out of its key for 440 ms (glass-motion.css): measure it at rest.
+  await page.evaluate(() => Promise.all(document.getElementById('topBarMenu').getAnimations().map(a => a.finished.catch(() => {}))));
 }
 export async function openSubtab(page, tab) {
   await page.click(`#system [data-subtab="${tab}"]`);
