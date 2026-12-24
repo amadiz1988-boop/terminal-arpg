@@ -111,13 +111,14 @@ export async function openingPreloadList({ map = null, lobby = lobbyMedia, servi
 // logo any more; it waits for this list and goes only when nothing has moved for a while (idle-splash.js STALL).
 export function createOpeningPreload({ store = () => globalThis.localStorage, lanes = lanesFor(pageProtocol()), busy = () => false, cached = url => globalThis.roAssetCached?.(url) ?? false, warm = urls => globalThis.roAssetWarm?.(urls), fetch = globalThis.fetch, list = openingPreloadList, saveData = () => globalThis.navigator?.connection?.saveData === true,
   now = () => false, idle = fn => ('requestIdleCallback' in globalThis ? globalThis.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(() => fn(), 1500)), budget = BUDGET_BYTES,
+  entered = () => { const game = globalThis.document?.getElementById('game'); return !game || game.dataset.hydrationState === 'background-ready'; }, // the player is in and the page has its data (app.js)
   loaded = () => (globalThis.document && globalThis.document.readyState !== 'complete' ? new Promise(resolve => globalThis.addEventListener('load', resolve, { once: true })) : Promise.resolve()) } = {}) {
   const fetched = new Set(); // URLs this page has already put in the cache
   let state = { loaded: 0, total: 0, sized: false, done: false }, run = null, wanted, running, rush = null, lobbyDone = false, held = () => false;
   const later = []; let lateRun = null; // first-visit (b): 'late' files wait here until the page can be used
   // The page can be used: the logo is gone and the latest run has finished (or none was ever started), then one idle moment. Resolves for whoever waits (late files, the Heimdall film).
-  const operable = () => new Promise(resolve => {
-    const check = () => (!now() && (run === null || state.done) ? idle(resolve) : setTimeout(check, OPERABLE_POLL_MS)?.unref?.()); // unref: a poll never keeps a Node process (tests) alive
+  const operable = (also = () => true) => new Promise(resolve => {
+    const check = () => (!now() && (run === null || state.done) && also() ? idle(resolve) : setTimeout(check, OPERABLE_POLL_MS)?.unref?.()); // unref: a poll never keeps a Node process (tests) alive
     check();
   });
   async function read(url, options, count) {
@@ -193,7 +194,7 @@ export function createOpeningPreload({ store = () => globalThis.localStorage, la
     lateRun?.abort();
     if (!later.length) return;
     const control = lateRun = new AbortController(), { signal } = control;
-    await operable();
+    await operable(entered); // g211-fps-covered: not on the character screen or while the game is being entered (6.4 MB on the same line); a service opened first loads its own film, as ever
     while (!signal.aborted && later.length) {
       while (busy() && !signal.aborted) await pause();
       if (signal.aborted) break;
