@@ -26,7 +26,7 @@ function world({ hour = 10, load = () => file(), clock = true, seats = () => Inf
     evict: id => { gate.pass({ e: 'out', id }); w.ents.delete(id); }, restore: packets, height: () => 0, path: cls => `look${cls}`, loaded: cls => w.ready.has(cls),
     decode: (cls, done) => w.decodes.push({ cls, due: w.ms + decodeMs, done }), seats, idle: fn => w.idles.push(fn), load: async map => { w.loads++; return load(map); }, now: () => w.ms, warn: (...a) => w.warned.push(a) });
   const send = e => { if (!w.life.take(e)) for (const one of gate.pass(e)) packets(one); };
-  w.sight = () => { for (const n of npcs) { const near = Math.max(Math.abs(n.x - w.me[0]), Math.abs(n.y - w.me[1])) <= SIGHT; if (near === w.seen.has(n.id)) continue; near ? w.seen.add(n.id) : w.seen.delete(n.id); send(near ? { e: 'in', kd: 'npc', ...n } : { e: 'out', id: n.id, why: 0 }); } };
+  w.sight = () => { for (const n of npcs) { const near = Math.max(Math.abs(n.x - w.me[0]), Math.abs(n.y - w.me[1])) <= SIGHT; if (near === w.seen.has(n.id)) continue; if (near) w.seen.add(n.id); else w.seen.delete(n.id); send(near ? { e: 'in', kd: 'npc', ...n } : { e: 'out', id: n.id, why: 0 }); } };
   w.base = (map = 'g8l_hub') => { w.ents.clear(); gate = createTwGate({ hero: () => ({ position: w.me }), loaded: () => true }); w.seen = new Set(); inMap = map === 'g8l_hub'; w.life.enter(map); if (inMap) w.sight(); }; // 進圖、同圖傳送、視野整批重送（REBASE）：Legacy 先清光，再收一份新的
   w.leave = () => { w.life.clear(); w.ents.clear(); inMap = false; }; // 離開世界樹、關眼
   w.frame = (step = 50, real = step) => { w.ms += step; w.server += real; w.frames++; for (const d of w.decodes.splice(0)) if (d.due <= w.ms) { w.ready.add(d.cls); d.done(); } else w.decodes.push(d); for (const f of w.idles.splice(0)) f(); if (inMap) { w.life.frame(); for (const e of gate.admit(w.ms)) packets(e); } };
@@ -132,4 +132,18 @@ void test('伺服器時刻：心跳（每 10 秒）只會把它往前校，慢�
   const beat = (p, timestamp) => { root.p = p; root.data = { timestamp }; vm.runInContext(`{${step}}`, root); return root.roServerTime && serverNow(root.roServerTime, p); };
   assert.equal(beat(0, 5000), undefined, '還沒收到完整狀態就不動'); root.roServerTime = { serverMs: 10000 - 900, localMs: 1000 }; // 第一筆因為頁面在忙，晚了 0.9 秒才處理
   assert.equal(beat(2000, 10950), 10950, '晚 0.05 秒的心跳比較準：換它'); assert.equal(beat(12000, 20600), 20950, '晚 0.4 秒的心跳：不理'); assert.equal(beat(13000, 90000), 90000, '手機睡著，自己的時鐘停過：跳到現在'); assert.equal(beat(14000, undefined), 91000);
+});
+
+void test('一直跟著同一位：等他停下來才有反應，轉過來看你、冒一個表情；再跟下去換一個；只在自己的手機上，行程不變', async () => {
+  let found = 0; for (const hour of [9.5, 13, 16]) {
+    const w = world({ hour }); await settle(); w.base(); w.run(3); let who = null; const seen = [];
+    for (let k = 0; k < 9000 && seen.length < 2; k++) {
+      const P = w.life.diagnostics().people.filter(p => p.on), g = P.find(p => p.id === who) ?? P.filter(p => p.go).toSorted((a, b) => Math.hypot(a.x - w.me[0], a.y - w.me[1]) - Math.hypot(b.x - w.me[0], b.y - w.me[1]))[0];
+      if (!g) { w.frame(50); continue; } if (who !== g.id) { who = g.id; seen.length = 0; }
+      if (Math.hypot(g.x - w.me[0], g.y - w.me[1]) > 2.5) w.me = [Math.round(g.x + Math.sign(w.me[0] - g.x) * 2), Math.round(g.y + Math.sign(w.me[1] - g.y))]; w.sight(); w.log.length = 0; w.frame(50);
+      const p = w.life.diagnostics().people.find(v => v.id === who), c = data.cast.find(v => v.id === who); for (const e of w.log) if (e.e === 'emo' && e.id === p.gid && w.life.diagnostics().noticed > seen.length) { assert.equal(p.go, false, '停下來才回頭'); assert.equal(e.emo, seen.length ? ({ quick: 7, cat: 3 })[c.kind] ?? 4 : 1); w.run(0.5, false); const v = w.ents.get(p.gid), to = Math.atan2(w.me[1] - v.position[1], w.me[0] - v.position[0]), S = [[0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1], [1, 1], [1, 0], [1, -1]][v.direction]; assert.ok(Math.cos(to - Math.atan2(S[1], S[0])) > 0.7, '臉朝玩家'); seen.push(e.emo); }
+    }
+    found += seen.length;
+  }
+  assert.ok(found >= 3, `${found} 次`);
 });

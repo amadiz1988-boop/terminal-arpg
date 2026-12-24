@@ -3,8 +3,8 @@
 // 走路不用 Legacy 的走格子：每格直接寫 entity 的位置、面向、走了幾格（walk.total 一直是 0，EntityWalk.js:659 就不插手；腳步動畫照走了幾格推進，EntityRender.js:983-1016，不會滑步）。
 // 做法同守護者與天翼 NPC 的表情（odin-rbl-stage.mjs spawnGuardian、odin-tw-chatter.mjs）：只在畫面上的人。伺服器上的 NPC 一步都沒動，服務照舊。
 // ★同一位任何時刻恰好一個：伺服器送來的那一位（站在原位）和照行程走的這一位二選一，由 own 決定；換手只在「行程也說他正站在原位」或那一位不在畫面上的時候。
-import { GAME_DAY, GAME_EPOCH, WEATHER, gameDay, segmentAt, weatherOfSegment } from './odin-gfx-sky.mjs';
-import { heading } from './odin-town-path.mjs';
+import { GAME_DAY, GAME_EPOCH, WEATHER, fireworksShow, gameDay, segmentAt, weatherOfSegment } from './odin-gfx-sky.mjs';
+import { heading, spin } from './odin-town-path.mjs';
 import { STILL, createTown } from './odin-town-plan.mjs';
 
 export const LIFE = Object.freeze({
@@ -17,6 +17,7 @@ export const LIFE = Object.freeze({
   jump: 3000, drift: 0.1, // 時鐘差超過這麼多就直接跳，不然每秒最多追 0.1 秒（人不會閃一下）
   follow: 5, stick: 5000, lose: 10000, // 玩家在跟誰：幾格內、跟多久才算、離開多久才取消
   glance: 2, look: 1500, // 玩家從幾格內走過，站著的人看過去多久
+  notice: [40000, 90000], stare: 2800, // 被跟多久會有反應、看你多久
   crowd: 3, show: 3000, hear: 10, // 主角幾格內同時最多幾個表情（連站著的人的隨機表情一起算）、亮多久
 });
 const GID = 1960000000; // 只在畫面上的人用的編號：離 rAthena 的 NPC 編號（1.1 億起）很遠
@@ -63,7 +64,10 @@ export function createTownLife({ map = 'g8l_hub', clock, hero, camera = () => 0,
   // 行程排到 t 之後一點；還在補排（剛進來、從背景回來）就多花一點時間。回傳排到了沒
   function planned(ms) {
     const day = gameDay(ms);
-    if (plan?.day !== day) { const from = day0 = GAME_EPOCH + day * GAME_DAY; plan = town.day(day, { rain: at => WEATHER[weatherOfSegment(map, segmentAt(from + at))].rain > 0.3 }); last = null; }
+    if (plan?.day !== day) {
+      const from = day0 = GAME_EPOCH + day * GAME_DAY, show = fireworksShow(map, day);
+      plan = town.day(day, { rain: at => WEATHER[weatherOfSegment(map, segmentAt(from + at))].rain > 0.3, show: show && [show.start - from, show.end - from] }); last = null;
+    }
     const t = ms - day0, end = now() + (plan.done < t ? LIFE.late : LIFE.slice);
     if (plan.done < Math.min(GAME_DAY, t + LIFE.ahead)) plan.run(t + LIFE.ahead, () => now() < end);
     return plan.done >= Math.min(GAME_DAY, t);
@@ -116,7 +120,7 @@ export function createTownLife({ map = 'g8l_hub', clock, hero, camera = () => 0,
   const whereIs = (p, t, out) => { poses++; return plan.where(plan.people[p.i], t, out); };
 
   // 誰該在畫面上：玩家正在跟的先，再來離主角近的；在屋裡的不算
-  let trail = null, since = 0, followed = null, lost = 0;
+  let trail = null, since = 0, followed = null, lost = 0, began = 0, noticed = 0;
   function choose(t, me, p0) {
     const veiled = p0 - entered < LIFE.veil / 3; // 還在載入畫面後面：不用淡入，一次多放幾位
     let best = null;
@@ -131,7 +135,7 @@ export function createTownLife({ map = 'g8l_hub', clock, hero, camera = () => 0,
       if (p.own && (p.near <= LIFE.early || (!p.at.on && comesOut(p, t, me)))) ready(p);
       if (p.on && p.at.go && p.near <= LIFE.follow && p.near < (best?.near ?? Infinity)) best = p;
     }
-    follow(best, p0);
+    follow(best, p0, me);
     const want = people.filter(p => p.own && p.near <= (p.on ? LIFE.far : LIFE.near)).toSorted((a, b) => (b === followed) - (a === followed) || a.near - b.near), room = Math.max(0, Math.min(LIFE.most, seats()));
     let fresh = veiled ? 3 : 1;
     for (const [k, p] of want.entries()) {
@@ -143,12 +147,17 @@ export function createTownLife({ map = 'g8l_hub', clock, hero, camera = () => 0,
     due = p0 + LIFE.check; for (const p of people) due = Math.min(due, p.again);
   }
   const comesOut = (p, t, me) => { const a = whereIs(p, t + LIFE.soon[1], {}); return a.on && apart([a.x, a.y], me) <= LIFE.early; }; // 在屋裡、等一下就從旁邊那扇門出來
-  function follow(p, p0) { // 同一位在旁邊走了 5 秒＝玩家在跟他；離開 10 秒才算不跟了
+  function follow(p, p0, me) { // 同一位在旁邊走了 5 秒＝玩家在跟他；離開 10 秒才算不跟了
     if (p !== trail) { trail = p; since = p0; }
-    if (p && p0 - since > LIFE.stick) followed = p;
+    if (p && p !== followed && p0 - since > LIFE.stick) { followed = p; began = since; noticed = 0; }
     if (followed?.near <= LIFE.follow + 3) lost = p0;
     if (followed && p0 - lost > LIFE.lose) followed = null;
+    if (!followed || !(p0 - began > LIFE.notice[noticed]) || !followed.on || followed.at.go || followed.near > LIFE.follow || loud()) return;
+    const { gid, c } = followed; // 被跟久了：下次停下來時有反應（彩蛋；只在自己的手機上，不改行程）
+    glance(followed, me, p0, LIFE.stare);
+    emit({ e: 'emo', id: gid, emo: noticed++ ? { quick: 7, cat: 3 }[c.kind] ?? 4 : 1 }); told++;
   }
+  function glance(p, me, p0, ms) { p.look = { d: heading(me[0] - p.at.x, me[1] - p.at.y), since: p.look?.since ?? p0, until: p0 + ms }; } // 轉過來看玩家一眼
 
   function draw(p, t, ms, me, moved, p0) {
     const e = get(p.gid), a = whereIs(p, t, p.at);
@@ -159,8 +168,10 @@ export function createTownLife({ map = 'g8l_hub', clock, hero, camera = () => 0,
     e.effectColor[3] = a.a * p.fade;
     if (a.go) { if (e.action !== 1) e.setAction(WALKING); e.walk.dist = a.s; e.direction = a.d; p.look = null; return; }
     if (e.action === 1) { e.setAction(IDLE); stagger(p, e); }
-    if (moved && apart([a.x, a.y], me) <= LIFE.glance && far(a, me) > 0.5) p.look = { d: heading(me[0] - a.x, me[1] - a.y), until: p0 + LIFE.look }; // 只在自己的手機上轉過來看一眼，不影響行程
-    e.direction = p.look && p0 < p.look.until ? p.look.d : a.d;
+    if (moved && apart([a.x, a.y], me) <= LIFE.glance && far(a, me) > 0.5) glance(p, me, p0, Math.max(LIFE.look, (p.look?.until ?? 0) - p0)); // 只在自己的手機上，不影響行程
+    const L = p.look, over = L ? p0 - L.until : 0;
+    e.direction = L ? (over < 0 ? spin(a.d, L.d, p0 - L.since) : spin(L.d, a.d, over)) : a.d;
+    if (over > 400) p.look = null;
   }
   const far = (a, b) => Math.abs(a.x - b[0]) + Math.abs(a.y - b[1]);
 
@@ -218,6 +229,6 @@ export function createTownLife({ map = 'g8l_hub', clock, hero, camera = () => 0,
       return [...list.filter(r => !classes.has(r[0])), ...near.map(p => [p.c.walk, ...at, path(p.c.walk), p.c.spr, p.c.act_])];
     },
     waiting: () => on && town !== null && clock() !== null && now() - entered < LIFE.veil && (last === null || (line.length < Math.min(LIFE.most, seats()) && people.some(p => p.own && !p.bad && !p.on && p.near <= LIFE.near))),
-    diagnostics: () => ({ on, broken, ready: town !== null, day: plan?.day ?? null, t: last, done: plan?.done ?? 0, shown: people.filter(p => p.on).length, told, poses, followed: followed?.c.id ?? null, people: people.map(p => ({ id: p.c.id, gid: p.gid, own: p.own, on: p.on, server: p.server, x: p.at.x, y: p.at.y, d: p.at.d, go: p.at.go, inside: p.at.on === false })) }),
+    diagnostics: () => ({ on, broken, ready: town !== null, day: plan?.day ?? null, t: last, done: plan?.done ?? 0, shown: people.filter(p => p.on).length, told, poses, followed: followed?.c.id ?? null, noticed: followed ? noticed : 0, people: people.map(p => ({ id: p.c.id, gid: p.gid, own: p.own, on: p.on, server: p.server, x: p.at.x, y: p.at.y, d: p.at.d, go: p.at.go, inside: p.at.on === false })) }),
   };
 }

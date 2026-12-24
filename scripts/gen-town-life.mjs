@@ -50,6 +50,17 @@ export const TOWN = {
     { id: 19362, walk: 19383, kind: 'chatty', tempo: 560, fav: ['大屋', 'P6'] },
     { id: 19311, walk: 19384, kind: 'cat', tempo: 700, fav: ['酒館門口', 'P1', 'P3', 'P5'] },
   ],
+  // 彩蛋：一列一個，規則在 odin-town-plan.mjs。daily 每天幾成、week 一週（7 個遊戲日）幾次；hours 幾點到幾點；who 誰（寫好幾位＝當天抽一位，any＝誰都行）、with 和誰、to 去哪
+  eggs: [
+    { id: 3, daily: 60, hours: [8, 20], who: [19311], to: ['P1', 'P3', 'P4', 'P5', 'P6'], stay: [40, 70], chorus: 3, say: [[0.25, 2]] },
+    { id: 4, daily: 50, hours: [7, 20], who: [19007], cues: [0, 4] },
+    { id: 6, daily: 60, hours: [11, 14], who: [19006], to: ['酒館'], pause: 37 },
+    { id: 8, daily: 40, hours: [9, 20], who: [19000], with: 19003, duel: true, stay: [16, 30] },
+    { id: 11, week: 3, hours: [17, 19], who: [19001], to: ['北邊樹下'], stay: [100, 150], face: 4, say: [[0.45, 9]] },
+    { id: 16, week: 2, hours: [9, 19], who: [19005, 19009, 19012, 19007, 19003, 19010, 19008, 19019, 19362], any: true, split: true, lines: [17, 33] },
+    { id: 23, daily: 20, hours: [6, 21], rain: true, who: [19000], to: ['南路西', '南路東', '花圃西', '花圃東', '南口'], stay: [60, 90], say: [[0.12, 2], [0.6, 18]] },
+    { id: 25, daily: 100, show: true },
+  ],
   shift: 2, // 一班幾個遊戲小時（10 分鐘），輪流出門
   duty: [[0, 5], [5, 9], [7, 12], [17, 13], [21, 7]], // 幾點起，一班幾位；其他人在原位站著聊天
   cap: [[0, 2], [5, 3], [7, 5], [17, 6], [21, 3]], // 幾點起，全圖同時最多幾位在走
@@ -171,7 +182,9 @@ export function build({ town = TOWN, looks = {} } = {}) {
   const bits = new Uint8Array(Math.ceil(W * H / 8)); for (let y = Y; y < Y + H; y++) for (let x = X; x < X + W; x++) if (free(x, y)) { const k = (y - Y) * W + x - X; bits[k >> 3] |= 1 << (k & 7); }
   const used = [...new Set(nodes.flatMap(n => n.m ?? []))].toSorted((a, b) => a - b), slim = new Map(used.map((v, k) => [v, STILL + k])); // 只留會講話的那幾位
   for (const n of nodes) if (n.m) n.m = n.m.map(v => slim.get(v));
-  return { v: 1, map: town.map, pub: town.pub, shift: town.shift, duty: town.duty, cap: town.cap, grid: { x: X, y: Y, w: W, h: H, bits: Buffer.from(bits).toString('base64') }, nodes, still: used.map(v => still[v - STILL]), cast: cast.map(c => ({ id: c.id, walk: c.walk, at: c.at, d: [4, 3, 2, 1, 0, 7, 6, 5][dirs[c.id] ?? 4], home: c.home, kind: c.kind, fav: c.fav, t: c.t, ...looks.walk?.[c.id] })), edges };
+  const person = id => { const k = cast.findIndex(c => c.id === id); if (k < 0) throw Error(`彩蛋要的 ${id} 不在名單上`); return k; }, place = n => { const k = nodes.findIndex(v => v.n === n); if (k < 0) throw Error(`彩蛋要的地點 ${n} 不存在`); return k; };
+  const eggs = town.eggs.map(e => ({ ...e, who: e.who?.map(person), with: e.with && person(e.with), to: e.to?.map(place) }));
+  return { v: 1, map: town.map, pub: town.pub, shift: town.shift, duty: town.duty, cap: town.cap, grid: { x: X, y: Y, w: W, h: H, bits: Buffer.from(bits).toString('base64') }, nodes, still: used.map(v => still[v - STILL]), cast: cast.map(c => ({ id: c.id, walk: c.walk, at: c.at, d: [4, 3, 2, 1, 0, 7, 6, 5][dirs[c.id] ?? 4], home: c.home, kind: c.kind, fav: c.fav, t: c.t, ...looks.walk?.[c.id] })), eggs, edges };
 }
 // 每位的走路圖：每格幾毫秒（ms）、檔名、大小、走一格動幾張（gait）、幾張一步（beat；貓是整隻跳，一跳算一步）、招牌動作多久（act）。沒有真正走路圖的丟出來
 export function readLooks(dir, town = TOWN) {

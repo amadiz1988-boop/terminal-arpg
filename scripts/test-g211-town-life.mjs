@@ -13,8 +13,8 @@ import { HOUR, KINDS, PLAN, STILL, createTown } from '../ops/ro-stack/dashboard/
 import { TOWN, canWalk, readAct, readCells } from './gen-town-life.mjs';
 
 const FILE = join(import.meta.dirname, '../public/ro/data/town-life/g8l_hub.json'), data = JSON.parse(readFileSync(FILE, 'utf8')), town = createTown(data), { nodes: N, cast: C } = data;
-const DAYS = Number(process.env.TOWN_DAYS ?? 4), rain = t => t > 9 * HOUR && t < 13 * HOUR; // 每天中間下一場雨
-const days = Array.from({ length: DAYS }, (_, d) => { const day = town.day(4000 + d, { keep: true, rain: d % 2 ? rain : undefined }); day.run(GAME_DAY); return day; });
+const DAYS = Number(process.env.TOWN_DAYS ?? 4), rain = t => t > 9 * HOUR && t < 13 * HOUR, SHOW = [19.5 * HOUR, 19.5 * HOUR + 45000]; // 有的日子中間下一場雨、晚上放一場煙火
+const days = Array.from({ length: DAYS }, (_, d) => { const day = town.day(4000 + d, { keep: true, rain: d % 2 ? rain : undefined, show: d % 3 === 1 ? SHOW : null }); day.run(GAME_DAY); return day; });
 const each = (day, step, fn) => { const at = day.people.map(() => 0); for (let t = 0; t < GAME_DAY; t += step) fn(t, day.people.map((p, i) => { while (at[i] < p.segs.length - 1 && p.segs[at[i] + 1].t0 <= t) at[i]++; return { i, g: p.segs[at[i]], ...pose(p.segs[at[i]], t, {}) }; })); };
 const said = day => { const L = []; day.between(-1, GAME_DAY, s => L.push(s)); return L.toSorted((a, b) => a.t - b.t); };
 const digest = day => createHash('sha256').update(JSON.stringify([day.trips.map(t => [t.i, t.t, t.e, t.from, t.to, t.slot, t.key, t.ms]), said(day)])).digest('hex');
@@ -74,7 +74,7 @@ void test('任何一刻：兩人不貼在一起、一個位子一個人、聊天
       for (let a = 0; a < P.length; a++) for (let b = 0; b < a; b++) if (P[a].on && P[b].on && P[a].a > 0.3 && P[b].a > 0.3) closest = Math.min(closest, far(P[a].x, P[a].y, P[b].x, P[b].y));
       for (const [k, list] of Object.entries(who)) { const home = list.filter(i => P[i].on && far(P[i].x, P[i].y, ...C[i].at) < 1).length; assert.ok(still[k] + home >= 2 || t > GAME_DAY - 60000, `第 ${day.day} 天 ${t} ${k} 只剩 ${still[k] + home} 位`); }
     });
-    for (const t of day.trips) if (t.from === town.home[t.i] && t.t < PLAN.home * HOUR) assert.ok(day.onDuty(t.i, t.t), `${C[t.i].id} 沒輪到卻出門`);
+    for (const t of day.trips) if (t.from === town.home[t.i] && t.t < PLAN.home * HOUR && !t.egg) assert.ok(day.onDuty(t.i, t.t), `${C[t.i].id} 沒輪到卻出門`);
     assert.ok(new Set(Array.from({ length: 11 }, (_, q) => C.map((_, i) => day.onDuty(i, (q * data.shift + 0.5) * HOUR)).join())).size > 5, '每一班輪到的人不同');
   }
   assert.ok(closest >= 0.7, `兩人最近 ${closest.toFixed(2)} 格`);
@@ -84,7 +84,7 @@ void test('說話：同一人 20 秒一次、附近同時最多 3 個；回答�
   for (const day of days) {
     const S = said(day).filter(s => s.emo !== undefined), last = new Map();
     for (const [k, s] of S.entries()) {
-      assert.ok(s.t - (last.get(s.who) ?? -Infinity) >= PLAN.quiet, `${s.who} ${s.t} 表情連發`); last.set(s.who, s.t);
+      assert.ok(s.egg || s.t - (last.get(s.who) ?? -Infinity) >= PLAN.quiet, `${s.who} ${s.t} 表情連發`); last.set(s.who, s.t); // 彩蛋的台詞例外
       const lit = []; for (let q = k - 1; q >= 0 && s.t - S[q].t < PLAN.show; q--) if (far(S[q].x, S[q].y, s.x, s.y) < PLAN.hear) lit.push(S[q]);
       const together = lit.some((a, i) => lit.slice(0, i).some((b, j) => far(a.x, a.y, b.x, b.y) < PLAN.hear && lit.slice(0, j).some(c => far(a.x, a.y, c.x, c.y) < PLAN.hear && far(b.x, b.y, c.x, c.y) < PLAN.hear))); // 四個都在同一個人看得到的範圍裡
       assert.ok(!together, `${s.t} 附近同時超過 ${PLAN.crowd} 個表情`);
@@ -127,4 +127,28 @@ void test('名單與資料對得上：NPC 原位沒搬過、每位有走路圖�
   for (const [cls, x, y] of data.still) assert.ok(HUB_NPCS.npcs.some(r => r[0] === cls && r[1] === x && r[2] === y), `站著的 ${cls} 不在 ${x},${y}`);
   assert.equal(new Set(C.map(c => c.id)).size, C.length);
   const more = Array.from({ length: 99 }, (_, i) => ({ ...C[i % 15], id: 30000 + i })), big = createTown({ ...data, cast: more }).day(1); big.run(4 * HOUR); assert.ok(big.done === 4 * HOUR); // 只改資料，同一套程式
+});
+
+void test('彩蛋：照抽中的日子演、同時只演一個、守得住同一套規則；每一種都演得完整', { timeout: 120000 }, () => {
+  const count = new Map(), good = new Map(), add = (m, k) => m.set(k, (m.get(k) ?? 0) + 1), E = new Map(data.eggs.map(e => [e.id, e])), full = DAYS > 14 ? 28 : 14, wet = [6 * HOUR, 12 * HOUR], place = (day, who, t) => (who < STILL ? pose(day.people[who].segs.findLast(g => g.t0 <= t), t, {}) : { on: true, x: data.still[who - STILL][1], y: data.still[who - STILL][2] });
+  for (const e of data.eggs) for (const i of [...(e.who ?? []), ...(e.with === undefined ? [] : [e.with])]) assert.ok(C[i], `#${e.id} 的人在名單上`);
+  for (let d = 0; d < full; d++) {
+    const day = town.day(7000 + d, { keep: true, rain: d % 2 ? t => t > wet[0] && t < wet[1] : undefined, show: d % 4 === 0 ? SHOW : null }); day.run(GAME_DAY);
+    const S = said(day), T = day.trips.filter(t => t.egg).toSorted((a, b) => a.t - b.t), spans = [];
+    for (const id of new Set(T.map(t => t.egg))) {
+      const e = E.get(id), L = T.filter(t => t.egg === id), [a, z] = [L[0].t, L.at(-1).e + L.at(-1).stay], lines = S.filter(s => s.egg && s.t > a - 5000 && s.t <= z), by = emo => lines.filter(s => s.emo === emo); add(count, id); spans.push([a, L.at(-1).e]);
+      assert.ok(e.any || L.every(t => t.i === L[0].i && e.who.includes(t.i)), `#${id} 換了人`); assert.ok(a >= e.hours[0] * HOUR && a < e.hours[1] * HOUR + 5000, `#${id} ${(a / HOUR).toFixed(1)} 點`); if (e.rain) assert.ok(d % 2 && a > wet[0] && a < wet[1], '下雨才演');
+      const last = L.at(-1), there = place(day, last.i, last.e + 2000), beside = s => { const v = place(day, s.who, s.t); return far(v.x, v.y, there.x, there.y) < 9; };
+      const whole = e.chorus !== undefined ? by(e.chorus).filter(s => s.who !== last.i && beside(s)).length >= 1 : e.cues ? e.cues.every(v => by(v).length) && last.segs.filter(g => g.k === 1).length === 3 : e.pause !== undefined ? by(e.pause).length === 1 && by(e.pause)[0].t < last.e : e.duel ? lines.filter(s => s.emo >= 10 && s.emo <= 12).length === 2 && beside(lines.find(s => s.who === e.with)) : e.split ? L.length >= 2 && by(7).length >= 1 : e.say.every(([, v]) => by(v).length);
+      if (whole) add(good, id);
+      if (e.split && L.length === 3) { const [p, q, back] = L, w = by(e.lines[0])[0], y = by(e.lines[1])[0]; assert.equal(back.i, p.i); assert.equal(back.to, q.to, '回來找的是同一位'); if (w && y) { assert.ok(y.t - w.t === 1500 && w.who === p.i && y.who === q.i); const A = place(day, p.i, w.t), B = place(day, q.i, w.t); assert.ok(far(A.x, A.y, B.x, B.y) < 7); add(good, '和好'); } }
+      if (e.stay) assert.ok(e.duel || e.split || last.stay >= Math.min(e.stay[0] * 1000, 22 * HOUR - last.e), `#${id} 待夠久`);
+    }
+    spans.sort((a, b) => a[0] - b[0]); for (let k = 1; k < spans.length; k++) assert.ok(spans[k][0] >= spans[k - 1][1], '同時只演一個');
+    if (d % 4 === 0) { // 煙火
+      const mid = SHOW[0] + 25000, out = day.people.map(p => pose(p.segs.findLast(g => g.t0 <= mid), mid, {})).filter(o => o.on && !o.go), up = out.filter(o => o.d === 4).length; assert.ok(up / out.length > 0.9, `${up}／${out.length} 位在看`); assert.ok(day.trips.every(t => t.t < SHOW[0] || t.t > SHOW[1] || N[t.from].k === 'door'), '看完才走'); assert.ok(S.filter(s => s.t > SHOW[0] && s.t < SHOW[1]).length > 8); add(good, 25);
+    }
+  }
+  for (const e of data.eggs) if (e.hours) { const n = count.get(e.id) ?? 0; assert.ok(n >= 1 && n <= (e.week ? e.week * full / 7 : full * Math.min(1, e.daily / 100 * 1.7)), `#${e.id} 演了 ${n} 天`); assert.ok((good.get(e.id) ?? 0) >= n * 0.6, `#${e.id} 完整的只有 ${good.get(e.id)}／${n}`); }
+  assert.ok(good.get('和好') >= full / 14);
 });
