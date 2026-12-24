@@ -399,6 +399,7 @@ const browserFiles = [
   "odin-rbl-sprite-smooth.mjs",
   "odin-rbl-stage.mjs",
   "odin-rbl-textures.mjs",
+  "odin-rbl-uploads.mjs",
   "odin-sight-link.mjs",
   "odin-sight-states.mjs",
   "odin-skill-cues.mjs",
