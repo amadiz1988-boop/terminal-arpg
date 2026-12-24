@@ -349,7 +349,7 @@ test('real rendered skill buttons join numeric ids and require ready strict Nati
     assert.equal(earlyRender, null, 'Native rows arriving before lazy UI assets must not interrupt character rendering');
     const render = async ({rows = [[1, 9, true]], ready = true, points = 3, cid = 7} = {}) => page.evaluate(({rows, ready, points, cid}) => {
       skillTreeData = {jobs: {'0': {name: '初心者', skills: [{id: 1, handle: 'NV_BASIC', name: '基本技能', maxLevel: 9, requires: []}]}}};
-      skillTreeLayouts = {jobs: {} }; skillUiAssets = {emptySlot: {dataUrl: 'data:image/gif;base64,R0lGODlhAQABAAAAACw='}};
+      skillTreeLayouts = {jobs: {} };
       const client = StateDelta.createDeltaClient({getState: () => lastState, reconnect() {}, fullState() {}, apply(p) {
         lastState = {character: {...lastState?.character, ...p.character}, derived: {...lastState?.derived, ...p.derived}};
         StateDelta.removePaths(lastState, p.removed);
@@ -359,9 +359,10 @@ test('real rendered skill buttons join numeric ids and require ready strict Nati
       if (!ready) client.handle('delta', {cid, epoch: 'ui', seq: 2, f: {sk: {reset: true, rows: [], removed: [], more: true}}});
       lastSkillTreeSignature = ''; renderSkillTree(lastState.character, lastState.derived);
       const tile = document.querySelector('#skillList .skill-tree-node');
-      return {disabled: tile.querySelector('[data-skill-id]').disabled, level: tile.querySelector('.skill-tree-level').textContent};
+      return {disabled: tile.querySelector('[data-skill-id]').disabled, level: tile.querySelector('.skill-tree-level')?.textContent ?? null};
     }, {rows, ready, points, cid});
-    assert.deepEqual(await render(), {disabled: false, level: '9'}, 'Native up is authoritative even at the catalog maximum');
+    assert.deepEqual(await render({rows: [[1, 4, true]]}), {disabled: false, level: '4'}, 'the level on the tile is the Native one');
+    assert.deepEqual(await render(), {disabled: false, level: null}, 'Native up is authoritative even at the catalog maximum; a skill at its top shows no level (12/24)');
     for (const fixture of [{rows: []}, {rows: [[1, 0, false]]}, {rows: [[1, 0, 1]]}, {ready: false}, {points: 0}, {cid: 0}])
       assert.equal((await render(fixture)).disabled, true, JSON.stringify(fixture));
     const {readFileSync} = await import('node:fs');
@@ -568,9 +569,9 @@ test('missing Native points render unavailable without inventing a point fact', 
       setCharacter(lastState.character, lastState.derived);
       return {text: document.querySelector('#skillPoints').textContent, hasPoints: Object.hasOwn(lastState.derived, 'skillPoint')};
     }, points);
-    assert.deepEqual(await render(null), {text: 'Skill Point —', hasPoints: false});
-    assert.deepEqual(await render(0), {text: 'Skill Point 0', hasPoints: true});
-    assert.deepEqual(await render(4), {text: 'Skill Point 4', hasPoints: true});
+    assert.deepEqual(await render(null), {text: '剩餘技能點 —', hasPoints: false});
+    assert.deepEqual(await render(0), {text: '剩餘技能點 0', hasPoints: true});
+    assert.deepEqual(await render(4), {text: '剩餘技能點 4', hasPoints: true});
     await page.close();
   } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
 });

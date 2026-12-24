@@ -113,6 +113,6 @@ test('the home is one sheet of the shared glass: one blur, rims from the shared 
   const html = read('index.html');
   const home = html.slice(html.indexOf('world-tree-window'), html.indexOf('<section id="equipment"'));
   assert.match(home, /^world-tree-window lg-panel"/);
-  assert.equal(home.match(/lg-rim/g).length, 8); // seven cards and the home key
+  assert.equal(home.match(/lg-rim/g).length, 9); // seven cards, the home key and 存進倉庫
   assert.doesNotMatch(css, /backdrop-filter/);
 });

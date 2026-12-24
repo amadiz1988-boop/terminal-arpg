@@ -466,6 +466,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     if (!sounds()) { BGM.stop(); holdLobby(false); return; }
     if (ready && BGM.filename) BGM.play(BGM.filename); // already playing it: BGM.js:99 returns
   }
+  Renderer.show = () => {}; // 畫布放哪裡由眼睛決定（下面自己掛回去）。原廠在地圖載完時，看畫布沒掛著就掛到 body：記得開眼的人登入後馬上切到別頁，頁面底下就留一塊 300×150 的黑框（正式機 12/24）
   Background.host = () => Renderer.canvas;
   loading = () => texturesLoading() || looks !== null || gfx?.baking?.() === true; // 畫質平衡器：這段的長格是在載圖，不是畫質太重
   Background.shown = () => want; Background.settled = () => !feed?.twWaiting?.() && !texturesLoading() && (!Background.behind || (!looks && !gfx?.baking?.())); // r5: a map just entered stays black till its decoded TW NPCs are in (Background hold); r8: and its textures; r9: behind the eye's loading page, the looks in sight decoded (preloadLooks) and the bake on the GPU too
@@ -624,7 +625,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
         globalThis.console?.warn?.('Odin Legacy stage failed', error);
         try { leave(); } catch { map = null; }
       };
-      const guard = createEventGuard({ self: () => Session.AID, forget: id => { EntityManager.remove(id); EffectManager.remove(null, id, null); }, note: msg => noteDiary('skip', { msg, map }) }), give = one => guard.give(one, packets.feed); // 一個事件丟錯只跳過那一個（odin-event-guard.mjs）
+      const guard = createEventGuard({ self: () => Session.AID, forget: id => { EntityManager.remove(id); EffectManager.remove(null, id, null); }, note: msg => noteDiary('skip', { msg, map }) }), draw = event => packets.feed(event), give = one => guard.give(one, draw); // 一個事件丟錯只跳過那一個（odin-event-guard.mjs）
       const apply = event => { Session.serverTick = event.at; guard.give(event, one => immersive.event(one, Renderer.tick), false); const out = gate.pass(event); return out.length ? out.map(give).some(Boolean) : true; }; // a waiting TW entry is taken, not drawn yet
       const own = {
         // Runs inside the lane's apply step (rift-core listen): a failure here leaves Legacy's map for the session (the eye shows 地圖準備中

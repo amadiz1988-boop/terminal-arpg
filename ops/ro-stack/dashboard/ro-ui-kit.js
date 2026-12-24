@@ -54,30 +54,6 @@
     });
   }
 
-  function fitStatusPanel(shell) {
-    const content = shell.querySelector('.ro-status-scale-content');
-    if (!content) return;
-    const mobile = global.matchMedia('(max-width: 650px)').matches;
-    const wideDesktop = global.matchMedia('(min-width: 1200px)').matches;
-    const maximumScale = mobile ? 1.5 : wideDesktop ? 3 : 2;
-    const scale = Math.min(maximumScale, shell.clientWidth / 280);
-    content.style.transform = `scale(${scale})`;
-    shell.style.height = `${Math.ceil(163 * scale)}px`;
-    shell.dataset.mobileScale = scale.toFixed(4);
-  }
-
-  function installResponsiveStatusPanels() {
-    const shells = [...document.querySelectorAll('.ro-status-scale-shell')];
-    const update = () => shells.forEach(fitStatusPanel);
-    update();
-    if ('ResizeObserver' in global) {
-      const observer = new ResizeObserver(update);
-      shells.forEach((shell) => observer.observe(shell));
-    } else {
-      global.addEventListener('resize', update);
-    }
-  }
-
   function fitEquipmentPanel(shell) {
     const content = shell.querySelector('.ro-equipment-scale-content');
     if (!content) return;
@@ -411,7 +387,6 @@
     document.querySelectorAll('[data-ro-primitive]').forEach((element) =>
       enhance(element, element.dataset.roPrimitive),
     );
-    installResponsiveStatusPanels();
     installResponsiveEquipmentPanels();
   });
 })(window);

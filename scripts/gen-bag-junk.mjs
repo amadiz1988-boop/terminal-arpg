@@ -1,0 +1,48 @@
+#!/usr/bin/env node
+// G8L-211 整理背包: writes ops/ro-stack/dashboard/bag-junk-items.mjs, the items the bag tidy may offer to sell. An allowlist: an item is on it only
+// when every check below passes, so a new or unknown item is never offered.
+//   on it: type Etc, sellable at a price, no trade limit, no script, and the game itself already pays it as Zeny when a monster drops it (G8L-105);
+//   off it: what refining, forging, brewing, skills, pets and homunculus use, and what our World Tree services name (scripts, shop, refine, gacha, card synthesis).
+//   Not looked at: arrow crafting (it takes nearly every monster drop) and exchange NPCs that this game has no way to talk to.
+// Usage: RO_RATHENA_ROOT=<Native checkout> node scripts/gen-bag-junk.mjs [--check]
+import {readFileSync, readdirSync, writeFileSync, existsSync} from 'node:fs';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {parseYamlRecords, readMobDbText} from './lib/ro-yaml-records.mjs';
+
+const N = process.env.RO_RATHENA_ROOT; if (!N) throw Error('RO_RATHENA_ROOT is required');
+const W = fileURLToPath(new URL('..', import.meta.url)), OUT = join(W, 'ops/ro-stack/dashboard/bag-junk-items.mjs');
+const text = path => readFileSync(join(N, path), 'utf8');
+
+// The shared reader keeps the top fields; of a nested one (Trade, Flags, Script, Delay, Stack) it keeps that the heading is there.
+const items = new Map(), byName = new Map();
+for (const path of ['db/re/item_db_equip.yml', 'db/re/item_db_usable.yml', 'db/re/item_db_etc.yml', 'db/import/item_db.yml'])
+  for (const {Drops, MvpDrops, ...row} of parseYamlRecords(text(path))) items.set(row.Id, {...items.get(row.Id), ...row});
+for (const row of items.values()) byName.set(String(row.AegisName).toLowerCase(), row.Id);
+
+// What the player can still spend an item on: the first group from the Native tables, the second from our World Tree services. A YAML field that names an item: `Item: X`, `Material: X`, `FoodItem: X`...
+const used = new Map(), use = (id, why) => { if (items.has(id) && !used.has(id)) used.set(id, why); };
+const fields = path => { for (const [, name] of text(path).matchAll(/^[^#\n]*?\b\w*(?:Item|Material|Food)\w*:\s*(\w+)/gm)) use(byName.get(name.toLowerCase()), path); };
+const numbers = (source, why) => { for (const [word] of source.replace(/^\s*(#|\/\/).*$/gm, '').matchAll(/\b\d{3,6}\b/g)) use(Number(word), why); };
+for (const path of ['db/re/refine.yml', 'db/enchantgrade.yml', 'db/re/skill_db.yml', 'db/re/homunculus_db.yml', 'db/homunculus_db.yml', 'db/stylist.yml']) if (existsSync(join(N, path))) fields(path);
+for (const [, name] of text('db/re/pet_db.yml').matchAll(/^    (?:Tame|Food|Equip|Egg)Item:\s*(\w+)/gm)) use(byName.get(name.toLowerCase()), 'pet_db'); // not its evolution lists: there is no evolution here
+// Forging (item level 1-3), metals and stones (21), brewing (22). This game has no making screen at all; the other recipes (cooking, third-class making) take nearly every drop, so they do not count.
+for (const line of text('db/re/produce_db.txt').split(/\r?\n/)) { const cell = line.split(',').map(Number); if ([1, 2, 3, 21, 22].includes(cell[2])) for (let i = 5; i < cell.length; i += 2) use(cell[i], 'produce_db'); }
+for (const file of readdirSync(join(N, 'npc/custom')).filter(f => /^g8l_/.test(f))) numbers(text(`npc/custom/${file}`), file);
+const web = path => readFileSync(join(W, path), 'utf8');
+for (const path of ['ops/ro-stack/dashboard/merchant-category-map.json', 'ops/ro-stack/dashboard/card-synthesis-pools.json', 'docs/ro-asset-index/skills.json', 'ops/ro-stack/dashboard/refine-contract.mjs'])
+  if (existsSync(join(W, path))) numbers(web(path), path); else console.error('missing', path);
+
+// G8L-105: the game already pays its low-price drops as Zeny, and the drop row still names the item (SourceItem). That is its own list of junk;
+// what monsters still drop as an item was kept on purpose, so it is not junk.
+const mobs = await readMobDbText(path => { try { return text(path); } catch { return null; } });
+const paid = new Set([...mobs.matchAll(/^\s+SourceItem:\s*(\S+)/gm)].map(([, name]) => byName.get(name.toLowerCase())));
+const kept = new Set([...mobs.matchAll(/^\s+- Item:\s*(\S+)/gm)].map(([, name]) => byName.get(name.toLowerCase())));
+
+const sellable = row => (row.Sell ?? Math.floor((row.Buy ?? 0) / 2)) > 0;
+const etc = [...items.values()].filter(row => (row.Type ?? 'Etc') === 'Etc' && paid.has(row.Id));
+const junk = etc.filter(row => sellable(row) && !['Trade', 'Script', 'EquipScript', 'UnEquipScript', 'NoUse', 'Delay', 'Stack'].some(field => field in row) && !kept.has(row.Id) && !used.has(row.Id)).map(row => row.Id).sort((a, b) => a - b);
+if (process.env.WHY) for (const id of process.env.WHY.split(',').map(Number)) console.error(id, items.get(id)?.Name, junk.includes(id) ? 'JUNK' : used.get(id) ?? 'other check', Object.keys(items.get(id) ?? {}).join(' '), 'paid', paid.has(id), 'kept', kept.has(id));
+const out = `// Generated by scripts/gen-bag-junk.mjs from the Native item data; do not edit. ${junk.length} items the bag tidy may offer to sell (see that file for the checks).\nexport const JUNK_ITEMS = new Set([${junk.join(',')}]);\n`;
+if (process.argv.includes('--check')) { if (readFileSync(OUT, 'utf8') !== out) { console.error('bag-junk-items.mjs is not what the Native data gives'); process.exit(1); } } else writeFileSync(OUT, out);
+console.log(JSON.stringify({etcPaidAsZeny: etc.length, junk: junk.length, bytes: out.length}));

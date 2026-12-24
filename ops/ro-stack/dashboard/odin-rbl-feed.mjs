@@ -125,7 +125,8 @@ export const ROUTES = Object.freeze({
   emo: event => ['EMOTION', { GID: event.id, type: event.emo }],
   // 0x19b ZC_NOTIFY_EFFECT (onSpecialEffect, Skill.js:63-86): clif_misceffect's type, not an effect id; Legacy's own table turns it into the effect
   // (0 base level up, 1 job level up, 2 refine fail, 3 refine ok, 5 / 6 pharmacy ok / fail, 7-9 super novice / taekwon level up).
-  misc: event => ['NOTIFY_EFFECT', { AID: event.id, effectID: event.ty }],
+  // Job level up is not shown to players any more (12/24).
+  misc: event => event.ty === 1 ? null : ['NOTIFY_EFFECT', { AID: event.id, effectID: event.ty }],
   // 0x10c ZC_MVP (onEntityMvpReward, Entity.js:2782-2788): the MVP reward effect on the character that got it (clif_mvp_effect).
   mvp: event => ['MVP', { AID: event.id }],
   // 0xa3b ZC_HAT_EFFECT (onHatEffects, Entity.js:2907-2965; PacketStructure.js:14007-14020 GID, enabled, hatEffectIDs): clif_hat_effects sends the whole set on

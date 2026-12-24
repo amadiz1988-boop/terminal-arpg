@@ -1,5 +1,5 @@
 /* 轉職（job-change-ui.mjs）：外殼在 liquid-glass.css，這裡只有自己的內容。 */
-.job-change-stats { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: none; margin: 0; border-radius: 16px; background: var(--lg-field); }
+.job-change-stats { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); flex: none; margin: 0; border-radius: 16px; background: var(--lg-field); }
 .job-change-stat { display: grid; align-content: center; min-width: 0; min-height: 58px; padding: 6px 4px; text-align: center; }
 .job-change-stat + .job-change-stat { border-left: 1px solid var(--svc-hair); }
 .job-change-stat dt { font-size: 12px; color: var(--lg-ink-soft); }

@@ -104,7 +104,7 @@ const reasonText = r => ReasonText.known(r, 'jobChange') ?? '轉職未完成，�
 // Level gaps and the remaining point blocker come from Native.
 export function levelGaps(snapshot) {
   const rows = [];
-  for (const [label, current, required] of [['Base Lv', snapshot?.baseLevel, snapshot?.requiredBaseLv], ['Job Lv', snapshot?.jobLevel, snapshot?.requiredJobLv]])
+  for (const [label, current, required] of [['Base Lv', snapshot?.baseLevel, snapshot?.requiredBaseLv]])
     if (Number.isSafeInteger(current) && Number.isSafeInteger(required) && current < required)
       rows.push({label, current, required, text: `${label} 還需要 ${required - current} 級`});
   return rows;
@@ -123,8 +123,8 @@ export function jobChangeSurface(snapshot, session) {
   let chosen = null, done = false, alive = true, success = null, observer = null;
   const results = session.results ?? commandResults();
   const stat = (term, value) => { const row = create('div', 'job-change-stat'); row.append(create('dt', '', term), create('dd', '', value)); return row; };
-  const showStats = (job, base, level) => stats.replaceChildren(stat('目前職業', jobName(job)), stat('Base Lv', String(base)), stat('Job Lv', String(level)));
-  showStats(snapshot?.currentJob, snapshot?.baseLevel ?? '—', snapshot?.jobLevel ?? '—');
+  const showStats = (job, base) => stats.replaceChildren(stat('目前職業', jobName(job)), stat('Base Lv', String(base)));
+  showStats(snapshot?.currentJob, snapshot?.baseLevel ?? '—');
   const paintChoices = () => {
     body.replaceChildren(); footer.hidden = true; confirm.disabled = true;
     if (!snapshot?.consistent) { body.append(create('p', 'job-change-empty', '轉職資料尚未就緒，請重新開啟轉職服務。')); return; }
@@ -135,7 +135,8 @@ export function jobChangeSurface(snapshot, session) {
       for (const gap of gaps) {
         const li = create('li'); li.append(create('strong', '', gap.text), create('span', '', `目前 ${gap.current}／需要 ${gap.required}`)); list.append(li);
       }
-      for (const text of snapshot.missing) if (!gaps.some(gap => gap.text === text)) list.append(create('li', '', text));
+      for (const text of snapshot.missing) if (!/Job Lv|職業等級/.test(text) && !gaps.some(gap => gap.text === text)) list.append(create('li', '', text));
+      if (!list.children.length) list.append(create('li', '', '還要再練一下，請繼續掛機後再回來')); // 伺服器仍卡職業等級時：玩家已看不到那個數字，不寫沒說明的空白
       body.append(create('p', 'job-change-heading', '尚未符合轉職條件'), list); return;
     }
     body.append(create('p', 'job-change-heading', '選擇下一個職業'));
@@ -164,12 +165,12 @@ export function jobChangeSurface(snapshot, session) {
       if (!alive || !scope.isCurrent()) { scope.abort(); return false; }
       if (success && live?.gone !== true && live?.job === success.resultingJobId &&
           Array.isArray(live.lv) && live.lv.length === 2 && live.lv.every(n => Number.isSafeInteger(n) && n > 0))
-        showStats(live.job, live.lv[0], live.lv[1]);
+        showStats(live.job, live.lv[0]);
       else if (!done && !jobChangeCatalogCurrent(snapshot, live)) invalidate();
       return false; // observe each accepted field update until dispose/setSnapshot aborts
     }, {charId: snapshot.charId, timeoutMs: null, signal: scope.signal});
   };
-  scene.setSnapshot=fresh=>{snapshot=fresh;chosen=null;showStats(snapshot?.currentJob,snapshot?.baseLevel??'—',snapshot?.jobLevel??'—');paintChoices();observe();};
+  scene.setSnapshot=fresh=>{snapshot=fresh;chosen=null;showStats(snapshot?.currentJob,snapshot?.baseLevel??'—');paintChoices();observe();};
   const dialog = () => {
     if (!snapshot?.consistent || !snapshot.available || !jobChangeCatalogCurrent(snapshot, results?.live?.(snapshot.charId))) { invalidate(); return; }
     const option = snapshot.options.find(o => o.nextJob === chosen); if (!option || session.busy || done) return;
@@ -188,7 +189,7 @@ export function jobChangeSurface(snapshot, session) {
     if (state === 'CONFIRMED') {
       if (!done && detail.freshTransition) { film.shock(); globalThis.glassMotion?.flood('轉職成功！'); } // G8L-211 glass motion 19
       done = true; success = detail.receipt;
-      showStats(success.resultingJobId, detail.live?.lv?.[0] ?? success.baseLevelAfter, detail.live?.lv?.[1] ?? success.jobLevelAfter);
+      showStats(success.resultingJobId, detail.live?.lv?.[0] ?? success.baseLevelAfter);
       body.replaceChildren(create('p', 'job-change-success', `轉職成功：${jobName(detail.receipt.resultingJobId)}`)); footer.hidden = true;
       notice.textContent = '伺服器已確認轉職，角色職業已核對。'; return;
     }

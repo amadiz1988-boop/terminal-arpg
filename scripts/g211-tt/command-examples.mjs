@@ -28,6 +28,7 @@ export const COMMAND_EXAMPLES = Object.freeze({
   'item.use': example({ action: 'use', inventoryIndex: 2, itemId: 501, inventoryGeneration: 9 }),
   'item.equip': example({ action: 'equip', inventoryIndex: 3, itemId: 1201, inventoryGeneration: 9 }),
   'item.unequip': example({ action: 'unequip', inventoryIndex: 3, itemId: 1201, inventoryGeneration: 9 }),
+  'item.lock': example({ action: 'lock', inventoryIndex: 3, itemId: 1201, locked: true }),
   'item.card': example({ action: 'card', inventoryIndex: 3, cardInventoryIndex: 4, itemId: 1201, inventoryGeneration: 9 }),
   'social.chat': example({ action: 'chat', channel: 'local', text: 'hello' }),
   'social.emotion': example({ action: 'emotion', emotionId: 1 }),
