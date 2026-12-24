@@ -49,6 +49,7 @@ void test('省力玻璃（原文）：小圖和舊合成同一份算式、不讀
   for (const part of ['if (vDust > 0.0) air = vec3(3.0, 2.2, 1.3) * texture(uHaze, vUv).a * (1.0 - t1);', 'if (vDust > 0.0) air += 0.5 * sqrt(min(texture(uGlow, vUv).rgb * uGlowOn * m, 1.0));', 'air += (add - bare) * mix(0.3, 1.0, edge) * uK;']) assert.ok(COMP_FS.includes(part) && LAYER_FS.includes(part), `浮塵要的光暈強度：${part}`);
   assert.match(COMP_FS, /if \(uWipeOn > 0\.5\)/); assert.match(COMP_FS, /if \(uSand > 0\.001\)/); // 手擦、沙還在舊的那支
   { const o = GLSL.OVER_FS, lines = o.split(String.fromCharCode(10)); assert.ok(o.includes('if (uWipeOn > 0.5) {') && !o.includes('clamp(0.0, 0.0, 0.92)') && !o.includes('slope * c1 + 0.0;') && !lines.some(l => l.trim() === ''), 'OVER_FS: every piece it takes from COMP_FS was found (a missing one would silently become 0 or an empty line)'); }
+  { const stage = readFileSync(new URL('../ops/ro-stack/dashboard/odin-glass-stage.mjs', import.meta.url), 'utf8'); assert.ok(stage.includes('plan = planChoice(), lean = leanChoice()') && stage.includes('lean: () => lean, plan: () => plan,'), 'the stage hands the ?glass=over / ?glass=wet choice to the pane, and reads it before the lean choice'); }
   // ↑ 疊合圖（疊上去版，規則 7）的著色器是從 COMP_FS 原文取段落拼的：COMP_FS 之後被改到、取不到時要在這裡紅
 });
 
@@ -200,6 +201,19 @@ function nodeChecks(mod) {
       ok(asked === 0, `direct: the pane does not take the post-process buffer (${asked} of 2 frames asked for it)`);
     }
   }
+  { // 8 給手機一鍵表與網址用的開關（R112）：'wet'＝只在濕或有霧時疊上去；use()＝執行中換畫法
+    const wetScene = { at: '12:00', weather: 'rain', wet: 1 }, dryScene = { at: '23:00', weather: 'clear' }, last = (R, n = 6) => { let c = []; for (let i = 0; i < n; i++) c = names(R.frame(16, 0.5)); return c; }, old = () => false;
+    const D = rig(mod, { ...dryScene, lean: old, plan: () => 'wet' }), d = last(D), W = rig(mod, { ...wetScene, lean: old, plan: () => 'wet' }), w = last(W);
+    ok(d.includes('comp') && !d.includes('overOut') && D.g.diagnostics().over === false && D.g.diagnostics().plan === null, `plan 'wet' on dry glass is the old pane (${JSON.stringify(d)})`);
+    ok(w.includes('overOut') && !w.includes('comp') && W.g.diagnostics().over === true && W.g.diagnostics().plan === 'over', `plan 'wet' on wet glass is the overlay (${JSON.stringify(w)})`);
+    const U = rig(mod, { ...wetScene, lean: old }), seen = {}; for (const k of ['old', 'new', 'over', 'wet', 'old', null]) { const r = U.g.use(k), c = last(U), g = U.g.diagnostics(); seen[String(k)] = [r, c.includes('comp'), c.includes('layer'), c.includes('overOut'), g.over, g.lean !== null]; }
+    ok(JSON.stringify(seen) === JSON.stringify({ old: ['old', true, false, false, false, false], new: ['new', false, true, false, false, true], over: ['over', false, false, true, true, false], wet: ['wet', false, false, true, true, false], null: [null, true, false, false, false, false] }), `use(): old, lean, overlay, wet-only, back to the installed choice (${JSON.stringify(seen)})`);
+    const V = rig(mod, { ...dryScene, lean: old }); V.g.use('wet'); const v = last(V); V.g.lean(false); V.g.use('over'); const v2 = last(V); ok(v.includes('comp') && !v.includes('overOut') && v2.includes('overOut'), `use('wet') on dry glass stays old; use() clears an earlier lean(false) (${JSON.stringify([v, v2])})`);
+    const st = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, x) => { m.set(k, x); } }; }, s2 = st(), none = { getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); } };
+    ok(mod.planChoice('', st()) === null && mod.planChoice('?glass=over', s2) === 'over' && mod.planChoice('', s2) === 'over' && mod.leanChoice('', s2) === false && mod.planChoice('?glass=wet', s2) === 'wet' && mod.planChoice('', s2) === 'wet', 'planChoice: default off, ?glass=over and ?glass=wet stick, the lean choice stays off');
+    ok(mod.leanChoice('?glass=new', s2) === true && mod.planChoice('?glass=new', s2) === null && mod.planChoice('', s2) === null && mod.planChoice('?glass=over', s2) === 'over' && mod.planChoice('?glass=old', s2) === null && mod.leanChoice('?glass=old', s2) === false && mod.planChoice('', s2) === null, 'planChoice: ?glass=new or ?glass=old clears it');
+    ok(mod.planChoice('?glass=over', none) === 'over' && mod.planChoice('', none) === null && mod.planChoice('?glass=maybe', st()) === null, 'planChoice: no storage follows the address only');
+  }
   // 開關：沒說＝舊玻璃；網址 ?glass=new 記在裝置上；?glass=old 取消；存不了就只照網址
   const store = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v); } }; }, s = store(), broken = { getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); } };
   ok(mod.leanChoice('', store()) === false && mod.leanChoice('?x=1&glass=new', s) === true && mod.leanChoice('', s) === true && mod.leanChoice('?glass=old', s) === false && mod.leanChoice('', s) === false, 'leanChoice: default old, ?glass=new sticks, ?glass=old clears');
@@ -211,10 +225,10 @@ void test('省力玻璃（node）：乾＝光圖→小圖→精簡合成→浮�
 });
 const NODE_MUTANTS = {
   '浮塵在省力玻璃不畫了': ['g.uniform4f(m.uAir, ...float4); g.drawArrays(g.TRIANGLES, 6, 3 * motes);', 'g.uniform4f(m.uAir, ...float4);'],
-  '手擦中還走省力的': ['lite = !lean() || leanOff || mask || p.sand > 0.001 ? null', 'lite = !lean() || leanOff || p.sand > 0.001 ? null'],
-  '沙天還走省力的': ['lite = !lean() || leanOff || mask || p.sand > 0.001 ? null', 'lite = !lean() || leanOff || mask ? null'],
-  '退回開關沒作用': ['lite = !lean() || leanOff || mask || p.sand > 0.001 ? null', 'lite = leanOff || mask || p.sand > 0.001 ? null'],
-  '執行中切換沒作用': ['lite = !lean() || leanOff || mask || p.sand > 0.001 ? null', 'lite = !lean() || mask || p.sand > 0.001 ? null'],
+  '手擦中還走省力的': ['lite = !leanNow() || leanOff || mask || p.sand > 0.001 ? null', 'lite = !leanNow() || leanOff || p.sand > 0.001 ? null'],
+  '沙天還走省力的': ['lite = !leanNow() || leanOff || mask || p.sand > 0.001 ? null', 'lite = !leanNow() || leanOff || mask ? null'],
+  '退回開關沒作用': ['lite = !leanNow() || leanOff || mask || p.sand > 0.001 ? null', 'lite = leanOff || mask || p.sand > 0.001 ? null'],
+  '執行中切換沒作用': ['lite = !leanNow() || leanOff || mask || p.sand > 0.001 ? null', 'lite = !leanNow() || mask || p.sand > 0.001 ? null'],
   '乾濕交接當成只有霧': ["glow || dry || p.flare * (1 - p.wet) > 0 ? 'all' : 'wet'", "glow ? 'all' : 'wet'"],
   '省力玻璃的浮塵還是整支舊合成': ['g.useProgram(P.mote); tm.uniform1i(m.uScene, 0);', 'g.useProgram(P.comp); tm.uniform1i(m.uScene, 0);'],
   '縮圖每格都做': ["keep = part('skip') ? (frames % 2 === 1 && t - smallAt < 50) || (still && t - smallAt < GLASS.slowMs) :", "keep = part('skip') ? false :"],
@@ -228,7 +242,7 @@ const NODE_MUTANTS = {
   '畫面很慢也隔格傳': ['frames % 2 === 0 && t - pathAt < 50, path', 'frames % 2 === 0, path'],
   '路徑圖和縮圖擠在同一格': ['frames % 2 === 0 && t - pathAt < 50, path', 'frames % 2 === 1 && t - pathAt < 50, path'],
   '手擦中也隔格傳': ["part('coarse') && !mask && !beads && frames", "part('coarse') && frames"],
-  '執行中退回舊玻璃還照新的規則隔格': ['const L = !leanOff && lean(); return L === true', 'const L = lean(); return L === true'],
+  '執行中退回舊玻璃還照新的規則隔格': ['const L = !leanOff && leanNow(); return L === true', 'const L = lean(); return L === true'],
   '個別關不掉': ['(Boolean(L) && L[k] !== false)', 'Boolean(L)'],
   '切換新舊不重送': ['if (thrift !== thriftWas) { sent.clear(); thriftWas = thrift; }', 'thriftWas = thrift;'],
   '值沒變也重送': ['if (s[0] !== a) { s[0] = a; t.g.uniform1f(at, a); }', '{ s[0] = a; t.g.uniform1f(at, a); }'],
@@ -249,8 +263,13 @@ const NODE_MUTANTS = {
   '光暈圖沒有晚一格': ['max: GLOW_MAX }, lag || (ovm && !layerNow)) : null;', 'max: GLOW_MAX }, ovm && !layerNow) : null;'],
   '水滴資料沒有提早傳': ['if (first) drops.put(g);', ''],
   '提早傳了又傳一次': ['const wetOn = { loaded: first,', 'const wetOn = { loaded: false,'],
-  '舊玻璃也變成一趟版': ['const mode = () => (leanOff ? null : plan()),', "const mode = () => 'one',"],
-  '執行中退不回舊玻璃（一趟版）': ['const mode = () => (leanOff ? null : plan()),', 'const mode = () => plan(),'],
+  '舊玻璃也變成一趟版': ["const mode = () => { const m = leanOff ? null : pick === null ? plan() : pick === 'over' || pick === 'wet' ? pick : null;", "const mode = () => { const m = 'one';"],
+  '執行中退不回舊玻璃（一趟版）': ['const m = leanOff ? null : pick === null ? plan()', 'const m = pick === null ? plan()'],
+  '只在濕時疊上去的選項乾的也疊': ["return m === 'wet' ? (dampNow ? 'over' : null) : m;", "return m === 'wet' ? 'over' : m;"],
+  '濕不濕沒有每格更新': ['dampNow = wetish;', ''],
+  '執行中換成省力玻璃沒作用': ["const leanNow = () => (pick === null ? lean() : pick === 'new');", 'const leanNow = () => lean();'],
+  '執行中換成疊上去沒作用': ["pick === null ? plan() : pick === 'over' || pick === 'wet' ? pick : null;", 'plan();'],
+  '執行中換回安裝時的選擇沒作用': ['use(kind = null) { pick = kind; leanOff = false; return pick; }', "use(kind = null) { pick = kind ?? pick; leanOff = false; return pick; }"],
   '只有上傳那一樣也當成一趟版': ["const one = mode() === 'one', first = early() || ovm,", 'const first = early() || ovm, one = early(),'],
   '疊上去版還是每格抄縮圖': ['if (ovm && !drops.scene() && t - smallAt >= 125 && (damp || motes)) late.push(', 'if (ovm && !drops.scene() && (damp || motes)) late.push('],
   '疊上去版的縮圖永遠不更新': ['if (ovm && !drops.scene() && t - smallAt >= 125 && (damp || motes)) late.push(', 'if (false) late.push('],
