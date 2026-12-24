@@ -189,6 +189,7 @@ void test('落地影多濃＝直射陽光多強（連續）：陰雨、暴風雨
     const w = weatherAt('prontera', boundary(k)), [a, b] = [w.prevKind, w.kind].map(x => shadowOf(WEATHER[x].sunDim)); if (Math.abs(a - b) < 0.9) continue; turns++; let was = look(boundary(k) - 5e3), first = was.dark; assert.ok(Math.abs(first - a) < 1e-9);
     for (let s = -4; s < 250; s++) { const n = look(boundary(k) + s * 1e3); assert.ok(Math.abs(n.dark - was.dark) < 0.015, `影子一秒變了 ${n.dark - was.dark}`); assert.ok((n.dark - was.dark) * (b - a) >= -1e-9, '只往一個方向'); for (const c of ['sun', 'sky']) assert.ok(Math.abs(n[c] / was[c] - 1) < 0.02, `${c} 一秒變了 ${n[c] / was[c]}`); was = n; } assert.ok(Math.abs(was.dark - b) < 1e-9);
   } assert.equal(turns, 6, '放晴、變天都碰到');
+  const tint = () => lit.now.sky[0] / lit.now.sky[2]; env.weather = { sunDim: 0.55 }; lit.step(1, () => sunVector(50, 220)); const gray = tint(); env.tod.night = 1; lit.step(1, () => sunVector(-50, 40)); const night = tint(); env.tod.night = 0; assert.ok(gray < night * 0.95, '陰雨天的底光比夜裡少摻太陽色，地面才不會偏褐');
   const world = () => lit.diagnostics().drawn, frames = n => { for (let i = 0; i < n; i++) lit.shade(view, proj, null, null, { env: [1, 1, 1] }); }, at = (dim, az) => { env.weather = { ...WEATHER.clear, sunDim: dim }; lit.step(1, () => sunVector(50, az)); };
   at(1, 220); frames(9); const fine = world(); assert.ok(fine > 0); for (let i = 0; i < 9; i++) { at(0.55, 200 - i * 10); frames(3); } assert.equal(world(), fine, '陰雨天太陽再怎麼走，影子圖一次都不畫'); at(1, 100); frames(9); assert.ok(world() > fine, '放晴就重畫');
 });
