@@ -2,7 +2,8 @@
 // 只在量完送一筆結果到手機一鍵實測同一個收件入口（要登入才收；沒登入就請使用者複製那一行）。?auto=1 自動開始。
 // 場景的擺法（天氣、時刻、抬頭、30 隻怪、出手節奏、釘住鏡頭）照 odin-fxprobe.mjs，那邊量出來的手機數字才能拿來對。
 // 每格的遊戲時間固定走 1/60 秒、亂數固定：手機快慢不影響每格要做的事，同一版量兩次才會一樣。
-import { NAMES, encode, isHot, judge, sentence } from './phone-lab-result.mjs';
+import { NAMES, WALKERS, encode, isHot, judge, sentence } from './phone-lab-result.mjs';
+import { heading } from './odin-town-path.mjs';
 import { deviceOf } from './odin-hunt-diary.mjs';
 
 const VIEW = [390, 699, 3]; // 使用者 iPhone 全螢幕實測時的畫布 1170×2097；寫死，網址列收不收都一樣大
@@ -17,6 +18,17 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: 21.5, herd: 1
   maprain: { scene: SETUP.rain, use: fresh => knives(fresh, fresh, fresh) }, maptop: { scene: SETUP.mobs, use: fresh => knives(fresh, fresh, fresh) },
   glass: { scene: SETUP.rain, use: fresh => { P.strength(() => (fresh ? 'off' : 'std')); } },
 }, AB_ORDER = [false, true, true, false, false, true];
+// ?ab=life：會生活的城鎮（odin-town-life.mjs）。世界樹抵達點，畫面上一直是同樣 20 位天翼 NPC（走路版的圖），其中 0／3／6／12／20 位在走：差的只有「在走」這件事。
+// 走法和正式的一樣：每格直接寫位置、面向、走了幾格；原地繞小圈，才會一直留在畫面裡
+const STROLL = { ...SETUP.rain, weather: 'clear', hour: 15, look: false }, CROWD = 1970000000;
+const spot = i => [200 + (i % 4 - 1.5) * 2.2, 170 + (Math.floor(i / 4) - 2) * 3.4]; let crowded = false;
+function crowd(on) { // 站好 20 位；走路版的圖還沒上架就不量
+  if (!on && !crowded) return; crowded = on; const { DB } = stage.strike(x => x); if (on && !DB.getBodyPath(19370, 0).endsWith('_walk')) throw Error('走路圖還沒上架');
+  for (let i = 0; i < 20; i++) { const [x, y] = spot(i); P.local(on ? { e: 'in', at: Date.now(), id: CROWD + i, kd: 'npc', cls: 19370 + i % 15, x: Math.round(x), y: Math.round(y), dir: i % 8, st: 0, spd: 200, opt: 0, lv: 1, nm: '' } : { e: 'out', id: CROWD + i, why: 0 }); }
+}
+const stroll = n => { const { EntityManager, Altitude } = stage.strike(x => x), r = 0.9; return i => { for (let k = 0; k < n; k++) { // 每格 450 毫秒走一格；起點錯開
+  const e = EntityManager.get(CROWD + k); if (!e) continue; const d = i * F / 450, a = d / r + k, [x, y] = spot(k), px = x + r * Math.cos(a), py = y + r * Math.sin(a);
+  if (e.action !== 1) e.setAction({ action: 1, frame: 0, repeat: true, play: true }); e.position[0] = px; e.position[1] = py; e.position[2] = Altitude.getCellHeight(px, py); e.direction = heading(-Math.sin(a), Math.cos(a)); e.walk.dist = d; } }; };
 const knives = (first, plain, top) => Object.assign(P.parts().gfx.map, { first, plain, top });
 const PARTS = 4, CHUNK = 15, /* 60 格＝運鏡走一趟 */ SELF = 10, HERD = 1900000000, F = 1000 / 60;
 const $ = id => document.getElementById(id), now = performance.now.bind(performance), raf = requestAnimationFrame.bind(window), clock = Date.now.bind(Date), beat = () => new Promise(ok => raf(ok));
@@ -43,7 +55,7 @@ async function open() {
   document.documentElement.classList.add('odin-fs'); $('stage').append(stage.canvas); Object.assign(stage.canvas.style, { width: `${w}px`, height: `${h}px` }); stage.size(w, h, dpr, w / 2, h * 0.55); feed = stage.open();
 }
 async function go(name) { // 換圖（和伺服器送的那一包同一種），等素材都到
-  if (map === name) return; herdTo(0); map = name; const [x, y] = AT[name];
+  if (map === name) return; if (P) crowd(false); herdTo(0); map = name; const [x, y] = AT[name];
   feed.feed(undefined, { k: 'base', map: name, self: { id: SELF, kd: 'pc', cls: 4002, x, y, dir: 4, st: 0, spd: 150, opt: 0, lv: 99, nm: '', look: [4002, 2, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0] } });
   if (name === HUB) { const { HUB_NPCS } = await import('./odin-hub-npcs.mjs'); HUB_NPCS.npcs.filter(n => Math.abs(n[1] - x) <= 14 && Math.abs(n[2] - y) <= 14).forEach(([cls, nx, ny], i) => feed.feed({ e: 'in', at: Date.now(), id: 1000 + i, kd: 'npc', cls, x: nx, y: ny, dir: 4, st: 0, spd: 200, opt: 0, lv: 1, nm: '', src: 'sight' })); }
   await steps(5); await settle();
@@ -74,12 +86,12 @@ function track60(C, from) {
 }
 function flight() { const C = P.parts().camera, from = t; C.update = function (...a) { update.apply(this, a); track60(C, from); }; }
 async function setup(s) { // 擺好一個場景。同一串亂數、同一個出手順序，每次擺都一樣
-  held = true; swinging = false; if (P) { hold(false); stage.cameraReset(); } await go(s.map);
+  held = true; swinging = false; if (P) { hold(false); stage.cameraReset(); } await go(s.map); crowd(false); if (s.walk !== undefined) crowd(true);
   const { gfx, glass } = P.parts(), [w, h] = VIEW, ms = Date.UTC(2027, 0, 5) + (s.hour - 8) * 3600000;
   stage.cameraReset(); gfx.forceTime(ms); gfx.forceWeather(s.weather); glass.force({ ms, weather: s.weather, wet: s.weather === 'rain' ? 1 : 0 }); herdTo(s.herd ?? 0); await steps(36); // 半秒內再按一次鏡頭，原廠會回正
   if (s.look) { stage.cameraLook(w / 2, h * 0.8); for (let i = 1; i <= 20; i++) { await steps(1); stage.cameraLook(w / 2, h * (0.8 - 0.27 * i / 20)); } stage.cameraLook(null); }
   if (s.fly && !flown) { flown = true; stage.immersive(true); await steps(120); await settle(); stage.cameraReset(); } // 第一次進場先走一遍，天空照片才不會量到一半才載
-  await steps(60); await settle(); if (!s.fly) hold(true); s.use?.(); seed = 7; swing = 0; swinging = s.cast ? bolts : s.herd && !s.calm ? hits : false; if (s.fly) { stage.immersive(true); flight(); } await steps(60);
+  await steps(60); await settle(); if (!s.fly) hold(true); s.use?.(); seed = 7; swing = 0; swinging = s.walk !== undefined ? stroll(s.walk) : s.cast ? bolts : s.herd && !s.calm ? hits : false; if (s.fly) { stage.immersive(true); flight(); } await steps(60);
 }
 const here = async () => { await beat(); if (document.hidden) throw Error('中途切走了，請再按一次'); };
 const parts = async one => { const out = []; for (let i = 0; i < PARTS; i++) out.push(await one()); return out; };
@@ -96,8 +108,8 @@ function fail(error) { say(`沒量成：${String(error?.message ?? error).slice(
 const send = async fx => { try { const r = await fetch('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ events: [{ actionId: 'immersive_hunt_diag', timestamp: clock(), unclean: false, rows: [{ kind: 'fxprobe', t: clock(), fx }], dev: deviceOf() }] }) }); return r.ok && (await r.json()).ok === true; } catch { return false; } };
 async function measure() {
   const takes = {}, name = new URLSearchParams(location.search).get('ab'), pair = Object.hasOwn(AB, name ?? '') ? AB[name] : null; let last = null;
-  const plan = pair ? AB_ORDER.map(fresh => [`${name}-${fresh ? 'new' : 'old'}`, { ...pair.scene, use: () => pair.use(fresh) }]) : ORDER.map(id => [id, SETUP[id]]);
-  for (const [i, [id, scene]] of plan.entries()) { say(`量測中 ${i + 1}／${plan.length}：${NAMES[id]}，手先不要碰`); if (pair || id !== last || scene.fly) await setup(scene); last = id; const main = await live(); (takes[id] ??= []).push({ main, ms: await burst() }); }
+  const plan = name === 'life' ? [...WALKERS, ...WALKERS.toReversed()].map(n => [`life-${n}`, { ...STROLL, walk: n }]) : pair ? AB_ORDER.map(fresh => [`${name}-${fresh ? 'new' : 'old'}`, { ...pair.scene, use: () => pair.use(fresh) }]) : ORDER.map(id => [id, SETUP[id]]);
+  for (const [i, [id, scene]] of plan.entries()) { say(`量測中 ${i + 1}／${plan.length}：${NAMES[id]}，手先不要碰`); if (pair || id !== last || scene.fly || scene.walk !== undefined) await setup(scene); last = id; const main = await live(); (takes[id] ??= []).push({ main, ms: await burst() }); }
   held = false; return takes;
 }
 async function start() {

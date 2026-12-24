@@ -71,17 +71,11 @@ function joint(open, lane, x, y) {
 }
 // 走過頭又折回來的剪掉：後面有一格就在旁邊（跨得過去），中間那一圈不走
 function straighten(free, corner) {
-  const p = [], out = [];
-  for (let k = 0; k < corner.length; k += 2) {
-    const x = corner[k], y = corner[k + 1];
-    if (!k) { p.push([x, y]); continue; }
-    while (p.at(-1)[0] !== x || p.at(-1)[1] !== y) { const [u, v] = p.at(-1); p.push([u + Math.sign(x - u), v + Math.sign(y - v)]); }
-  }
-  const beside = ([x, y], [u, v]) => Math.abs(x - u) <= 1 && Math.abs(y - v) <= 1 && free(x, v) && free(u, y);
-  for (let i = 0; i < p.length;) {
-    out.push(...p[i]);
-    let j = p.length - 1; while (j > i + 1 && !beside(p[i], p[j])) j--;
-    i = i === p.length - 1 ? p.length : Math.max(j, i + 1);
+  const X = [corner[0]], Y = [corner[1]], out = [];
+  for (let k = 2; k < corner.length; k += 2) for (let u = X[X.length - 1], v = Y[Y.length - 1]; u !== corner[k] || v !== corner[k + 1];) { u += Math.sign(corner[k] - u); v += Math.sign(corner[k + 1] - v); X.push(u); Y.push(v); }
+  for (let i = 0, j; i < X.length; i = i === X.length - 1 ? X.length : Math.max(j, i + 1)) {
+    const x = X[i], y = Y[i]; out.push(x, y);
+    for (j = X.length - 1; j > i + 1; j--) { const u = X[j], v = Y[j]; if (u - x <= 1 && x - u <= 1 && v - y <= 1 && y - v <= 1 && free(x, v) && free(u, y)) break; }
   }
   return out;
 }
@@ -94,16 +88,14 @@ export function join(free, open, way, a, b) {
 // 折點 → 真的走的線：每半格一點、彎道拉順、靠右（side 可以是負的＝靠左；頭尾兩格內慢慢移過去），一路有一點站不住就回 null。
 // turns：走到第幾格換成哪個面向（差超過 30 度才換，不會左右抖）
 export function trace(free, corner, side = WALK.side) {
-  const X = [corner[0]], Y = [corner[1]];
+  let X = [corner[0]], Y = [corner[1]];
   for (let k = 2; k < corner.length; k += 2) {
     const ax = corner[k - 2], ay = corner[k - 1], dx = corner[k] - ax, dy = corner[k + 1] - ay, n = Math.ceil(far(0, 0, dx, dy) * 2);
     for (let i = 1; i <= n; i++) { X.push(ax + dx * i / n); Y.push(ay + dy * i / n); }
   }
   if (X.length < 2) return null;
-  for (let i = 0; i < WALK.ease; i++) for (let k = 1; k < X.length - 1; k++) { // 拉順：每一點往前後兩點的中間靠，彎就慢慢張開；靠過去會站不住的點不動
-    const x = X[k] / 2 + (X[k - 1] + X[k + 1]) / 4, y = Y[k] / 2 + (Y[k - 1] + Y[k + 1]) / 4;
-    if (free(x, y)) { X[k] = x; Y[k] = y; }
-  }
+  const was = [X.slice(), Y.slice()]; ease(X, Y);
+  if (!X.every((x, k) => free(x, Y[k]))) { X = was[0]; Y = was[1]; ease(X, Y, free); } // 多半整條都沒事；有一點進牆才從頭一點一點看
   if (side) shift(X, Y, side);
   for (let k = 0; k < X.length; k++) if (!free(X[k], Y[k])) return null;
   const n = X.length, s = new Float32Array(n), turns = [];
@@ -115,6 +107,12 @@ export function trace(free, corner, side = WALK.side) {
     if (to !== d) { turns.push(s[k - 1], to); d = to; at = s[k - 1]; }
   }
   return { x: Float32Array.from(X), y: Float32Array.from(Y), s, n, len: s[n - 1], turns, k: 1 };
+}
+function ease(X, Y, free) { // 拉順：每一點往前後兩點的中間靠，彎就慢慢張開；free：靠過去會站不住的點不動
+  for (let i = 0; i < WALK.ease; i++) for (let k = 1; k < X.length - 1; k++) {
+    const x = X[k] / 2 + (X[k - 1] + X[k + 1]) / 4, y = Y[k] / 2 + (Y[k - 1] + Y[k + 1]) / 4;
+    if (!free || free(x, y)) { X[k] = x; Y[k] = y; }
+  }
 }
 function shift(X, Y, side) {
   const n = X.length, S = [0], move = [];

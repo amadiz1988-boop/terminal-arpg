@@ -11,6 +11,7 @@ import { HUB_NPCS } from '../ops/ro-stack/dashboard/odin-hub-npcs.mjs';
 import { lifeUrl } from '../ops/ro-stack/dashboard/odin-town-life.mjs';
 import { WALK, far, gone, lasts, pose, spin } from '../ops/ro-stack/dashboard/odin-town-path.mjs';
 import { HOUR, KINDS, PLAN, STILL, createTown } from '../ops/ro-stack/dashboard/odin-town-plan.mjs';
+import { WALKERS, decode, encode, isHot, judge, sentence } from '../ops/ro-stack/dashboard/phone-lab-result.mjs';
 import { TOWN, canWalk, readAct, readCells } from './gen-town-life.mjs';
 
 const FILE = join(import.meta.dirname, '../public/ro/data/town-life/g8l_hub.json'), data = JSON.parse(readFileSync(FILE, 'utf8')), town = createTown(data), { nodes: N, cast: C } = data;
@@ -166,4 +167,9 @@ void test('彩蛋：照抽中的日子演、同時只演一個、守得住同一
   }
   for (const e of data.eggs) if (e.hours) { const n = count.get(e.id) ?? 0; assert.ok(n >= 1 && n <= (e.week ? e.week * full / 7 : full * Math.min(1, e.daily / 100 * 1.7)), `#${e.id} 演了 ${n} 天`); assert.ok((good.get(e.id) ?? 0) >= n * 0.6, `#${e.id} 完整的只有 ${good.get(e.id)}／${n}`); }
   assert.ok(good.get('和好') >= full / 14);
+});
+
+void test('手機量測頁 ?ab=life：五級走動人數一行結果、一句話；變熱看得出來', () => {
+  const take = ms => ({ ms: [ms, ms], main: [ms / 4, ms / 4] }), run = hot => ({ version: 'abcd1234', px: '1170x2097', ...judge(Object.fromEntries(WALKERS.map((n, k) => [`life-${n}`, [take(8 + n / 10), take((8 + n / 10) * (k ? 1 : hot))]]))) }), r = run(1);
+  assert.deepEqual(WALKERS, [0, 3, 6, 12, 20]); assert.deepEqual(decode(encode(r)), r); assert.equal(r.rows.length, 5); assert.equal(sentence(r), '走動的人：20 位全在走比全站著，每格多 2 毫秒（8 → 10），其中主程式多 0.5 毫秒（2 → 2.5）'); assert.equal(isHot(r), false); assert.equal(isHot(run(1.5)), true);
 });
