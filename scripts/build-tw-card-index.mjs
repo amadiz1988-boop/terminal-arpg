@@ -41,13 +41,16 @@ export function replaceTwIcons(source, rows, icons) {
   const own = text => { try { const row = JSON.parse(text.trim().replace(/,$/u, '')); return ids.has(row.itemId) || row[0]?.startsWith?.(ICON_KEY); } catch { return false; } };
   const kept = source.split('\n').filter(text => !own(text)).join('\n').replace(/,\n\](,\n"assets"|\})/gu, '\n]$1'), [entries, assets, rest] = kept.split(/\n\](?=,\n"assets"|\})/u);
   if (rest === undefined || !['none', ...Object.keys(TYPES)].every(type => /^[0-9a-f]{64}$/u.test(icons[type]))) throw Error('ITEM_ICONS_SHAPE_CHANGED');
-  return `${entries},\n${rows.map(row => line({itemId: row.itemId, key: ICON_KEY + (row.cardType ?? 'none'), name: row.zhHantName, nameSource: 'tw'})).join(',\n')}\n]${assets},\n${Object.entries(icons).map(([type, sha256]) => line([ICON_KEY + type, {png: {sha256}}])).join(',\n')}\n]${rest}`;
+  const text = `${entries},\n${rows.map(row => line({itemId: row.itemId, key: ICON_KEY + (row.cardType ?? 'none'), name: row.zhHantName, nameSource: 'tw'})).join(',\n')}\n]${assets},\n${Object.entries(icons).map(([type, sha256]) => line([ICON_KEY + type, {png: {sha256}}])).join(',\n')}\n]${rest}`;
+  return text.replace(/"namesTw":\d+/u, `"namesTw":${JSON.parse(text).entries.filter(row => row.nameSource === 'tw').length}`); // the count at its head
 }
 // item-descriptions.json: one item a line, ours at the end.
 export function replaceTwTexts(source, rows) {
   const ids = new Set(rows.map(row => row.itemId)), end = /,?\n\]\}\s*$/u, lines = source.split('\n').filter(text => !ids.has(Number(/^\[(\d+),/u.exec(text)?.[1]))).join('\n');
   if (!end.test(lines)) throw Error('ITEM_DESCRIPTIONS_SHAPE_CHANGED');
-  return lines.replace(end, () => `,\n${rows.map(row => JSON.stringify([row.itemId, row.description.split('\n').map((line, i) => row.cardType && !i ? `^${INK[row.cardType]}${line}^000000` : line)])).join(',\n')}${/\n\]\}\s*$/u.exec(lines)[0]}`);
+  const text = lines.replace(end, () => `,\n${rows.map(row => JSON.stringify([row.itemId, row.description.split('\n').map((line, i) => row.cardType && !i ? `^${INK[row.cardType]}${line}^000000` : line)])).join(',\n')}${/\n\]\}\s*$/u.exec(lines)[0]}`);
+  const stats = JSON.parse(text).stats, count = JSON.parse(text).entries.length; // the counts at its head
+  return text.replace(/"stats":\{[^}]*\}/u, `"stats":${JSON.stringify({...stats, total: count + stats.missingDescription, withDescription: count})}`);
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const at = process.argv.indexOf('--art'), native = process.env.RO_RATHENA_ROOT;

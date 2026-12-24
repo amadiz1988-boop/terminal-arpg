@@ -23,7 +23,7 @@ const BIG = /^\/ro\/client\/items\/tw-card\/C\d{3}\.[0-9a-f]{16}\.webp$/u, TILE 
 const KINDS = {61002: ['active', '主動技', '蜜蜂卡片'], 61003: ['support', '輔助', '飛天豬卡片'], [ELITE]: ['passive', '被動', '布布國王卡片']};
 const typed = new Map(Object.entries(KINDS).map(([id, [type, , name]]) => { const card = resolveItemAsset(Number(id)), file = at => at.split('tw-card/')[1];
   return [Number(id), twCardRow({card: `C${String(id - 61000).padStart(3, '0')}`, name}, [name.replace('卡片', '')], {big: file(card.cardArt.webPath), tile: file(card.tileArt)}, type)]; }));
-const typedText = new Map(JSON.parse(replaceTwTexts('{"entries":[\n[1,["x"]]\n]}', [...typed.values()])).entries), withKind = row => typed.has(row.itemId) ? {...row, cardType: typed.get(row.itemId).cardType, description: typed.get(row.itemId).description} : row;
+const typedText = new Map(JSON.parse(replaceTwTexts('{"stats":{},"entries":[\n[1,["x"]]\n]}', [...typed.values()])).entries), withKind = row => typed.has(row.itemId) ? {...row, cardType: typed.get(row.itemId).cardType, description: typed.get(row.itemId).description} : row;
 const published = getRoAssetPublicSnapshot(), snapshot = JSON.stringify({...published, indexes: {...published.indexes, items: published.indexes.items.map(withKind)}});
 const ICON = resolveItemIcon(TW), catalog = auctionCatalog([TW, 61002, 61003, ELITE, RO].map(id => withKind(resolveItemAsset(id))));
 const listing = (id, itemId) => ({id, version: 1, itemId, amount: 1, unitPrice: 1200, seller: '別人', state: 'ACTIVE', itemJson: '{}', expiresAt: Date.now() / 1000 + 9e4});
