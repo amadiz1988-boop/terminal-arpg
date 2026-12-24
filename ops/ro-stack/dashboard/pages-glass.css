@@ -243,9 +243,13 @@
   & .service i { width: 10px; height: 10px; margin-right: 10px; background: #ff8d86; }
   & .service.ok i { background: #6ee79a; }
   & .service small { margin-left: auto; color: var(--lg-ink); font-size: 15px; }
+  & .sky-credits-fold > summary { display: flex; align-items: center; min-height: 44px; padding: 0 10px; color: var(--lg-ink-soft); font: 600 14px/1 var(--glass-font); cursor: pointer; list-style: none; }
+  & .sky-credits-fold > summary::-webkit-details-marker { display: none; }
+  & .sky-credits-fold > summary::after { content: ''; width: 16px; height: 16px; margin-left: 6px; background: var(--pg-chevron) center / contain no-repeat; }
+  & .sky-credits-fold[open] > summary::after { transform: rotate(180deg); }
   & .sky-credits { margin: 0; padding: 0 10px; line-height: 1.5; }
   & .sky-credits small { font-size: 12px; }
-  & #system:not(:has([data-subtab='server'].active)) .sky-credits { display: none; } /* the pictures' credits: on the shortest page, not under each */
+  & #system:not(:has([data-subtab='server'].active)) .sky-credits-fold { display: none; } /* the pictures' credits: on the shortest page, not under each */
 
   /* The foot: the server's lamp and 登出 */
   & #logout { padding: 0 20px !important; background: rgb(5 11 26 / 40%) !important; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%), inset 0 1px 0 rgb(255 255 255 / 34%) !important; font: 600 15px/1 var(--glass-font); }
@@ -328,7 +332,12 @@
   & .ranking-card { padding: 10px 8px 12px; border: 0; border-radius: 20px; background: var(--pg-field); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 16%); }
   & .ranking-card.rank-1 { grid-column: 1 / -1; }
   & .ranking-card:is(.rank-1, .rank-2, .rank-3) { background: rgb(255 255 255 / 13%); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 44%); }
+  & .ranking-card.rank-1 { --medal: #ffd76a; }
+  & .ranking-card.rank-2 { --medal: #dfe7f2; }
+  & .ranking-card.rank-3 { --medal: #f0a878; }
+  & .ranking-card:is(.rank-1, .rank-2, .rank-3) { box-shadow: inset 0 0 0 1.5px var(--medal), inset 0 14px 26px -18px var(--medal); }
   & .ranking-medal { color: var(--lg-ink); font: 700 14px/1.4 var(--glass-font); }
+  & .ranking-card:is(.rank-1, .rank-2, .rank-3) .ranking-medal { justify-self: center; width: max-content; margin-inline: auto; padding: 3px 14px; border-radius: var(--lg-r-key); background: var(--medal); box-shadow: inset 0 1px 0 rgb(255 255 255 / 70%); color: #221a10; }
   & .ranking-card.rank-1 .ranking-medal { font-size: 17px; }
   & .ranking-card strong { overflow: hidden; margin-top: 6px; font: 700 16px/1.35 var(--glass-font); text-overflow: ellipsis; }
   & .ranking-card small { display: block; font-size: 13px; }
@@ -368,6 +377,10 @@
   & .drop-entry .item-icon img { background: none; }
   & .card-art-trigger { width: 44px; min-width: 44px !important; height: 44px !important; margin: -6px; padding: 6px !important; border: 0 !important; background: none !important; box-shadow: none !important; }
   & .drop-rate { color: var(--lg-ink); font-variant-numeric: tabular-nums; }
+  & .drop-zeny > summary { grid-template-columns: 32px minmax(0, 1fr) 18px; }
+  & .drop-zeny > summary::after { content: ''; width: 18px; height: 18px; background: var(--pg-chevron) center / contain no-repeat; }
+  & .drop-zeny[open] > summary::after { transform: rotate(180deg); }
+  & .drop-zeny p { display: flex; justify-content: space-between; margin: 0; padding: 4px 0; }
   & .drop-description { padding: 0 0 12px 42px; border: 0; background: none; font-size: 14px; }
 }
 

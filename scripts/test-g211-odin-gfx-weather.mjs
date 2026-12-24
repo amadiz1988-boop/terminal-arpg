@@ -439,7 +439,7 @@ async function skyRun({ src, patterns, steps }) {
     mod.setSkyLook(s.look); mod.setSkyAir(s.air ?? null); sky.draw(gl, s.mv, s.proj, s.tick, [0.5, 0.6, 0.7]);
     let px = null; if (s.read) { px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); px = Array.from(px); }
     if (s.flush) await new Promise(r => setTimeout(r, 30));
-    out.push({ px, diag: sky.diagnostics(), made, freed, rim: mod.skyAir(s.mv) });
+    out.push({ px, diag: sky.diagnostics(), made, freed, rim: mod.skyAir(s.mv), sun: mod.photoSun() });
   }
   return { W, H, out, urls };
 }
@@ -517,6 +517,10 @@ void test('photo sky: 真的 WebGL2——上緣取到照片、方位對 uSun、�
   const withPhoto = (await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: dot }, steps: showSteps(look, cam) })).out.at(-1);
   const c = pxAt(withPhoto, W, 60, 130); assert.ok(c.every(v => v > 200), `照片的白點在 uSun 方位 ${c}`);
   const off = pxAt(withPhoto, W, 60, 60); assert.ok(Math.max(...off) < 30, `白點旁邊是照片的黑，沒有程式太陽的光暈 ${off}`);
+  // photoSun（玻璃的光暈對準它，使用者 12/24）：雲飄到最遠那一刻，照它說的方位看過去，照片的太陽還在正中央；沒有照片時＝真的位置
+  const far = T + PHOTO.period * 250, first = await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: dot }, steps: [...showSteps(look, cam), { look, tick: far, ...cam }] }), turned = first.out.at(-1).sun;
+  assert.deepEqual([first.out[0].sun.up, first.out[0].sun.k], [null, 1], '還沒有照片：漸層的太陽在真的位置'); assert.ok(turned.k === 1 && turned.up > 40 && turned.up < 55 && Math.abs(Math.abs(turned.turn) - 360 * PHOTO.drift) < 1e-6, JSON.stringify(turned));
+  const aimed = (await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: dot }, steps: [...showSteps(look, cam), { look, tick: far, ...skyCam(40 + turned.turn, 27), read: true }] })).out.at(-1), row = Array.from({ length: 120 }, (_, x) => (pxAt(aimed, W, x, 130)[0] > 128 ? x : -1)).filter(x => x >= 0); assert.ok(row.length > 3 && Math.abs((row[0] + row.at(-1)) / 2 - 59.5) <= 1.5, `飄走的太陽在正中央：第 ${row[0]}～${row.at(-1)} 行`);
   const side = (await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: dot }, steps: showSteps(look, skyCam(130, 27)) })).out.at(-1);
   assert.ok(Math.max(...pxAt(side, W, 60, 130)) < 30, '別的方位沒有太陽');
 });
@@ -529,6 +533,7 @@ void test('photo sky: 真的 WebGL2——混合到一半、下載失敗只畫漸
   const mixRun = await inChrome(skyRun, { src: SKY_SRC, patterns: { clear: red, overcast: blue }, steps });
   const [fullA, start, mid, fullB] = mixRun.out.filter(o => o.px).map(o => pxAt({ ...o, H: 260 }, mixRun.W, 60, 130));
   assert.deepEqual(fullA, [255, 0, 0]); assert.deepEqual(start, [255, 0, 0], '剛下載好：還是舊的');
+  const suns = mixRun.out.filter(o => o.px).map(o => o.sun); assert.ok(suns[0].k === 1 && suns[0].up !== null && suns[2].k < 0.02 && suns[3].k === 1 && suns[3].up === null, `換照片：光暈中途淡到沒有，再換成新的那個 ${JSON.stringify(suns)}`);
   assert.ok(Math.abs(mid[0] - 128) <= 3 && Math.abs(mid[2] - 128) <= 3 && mid[1] === 0, `混合到一半 ${mid}`);
   assert.deepEqual(fullB, [0, 0, 255]);
   const mixDiag = mixRun.out.map(o => o.diag);

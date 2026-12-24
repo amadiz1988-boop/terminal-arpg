@@ -280,6 +280,19 @@
     },
     {
       "files": [
+        "ops/ro-stack/dashboard/item-lock.mjs"
+      ],
+      "globals": {
+        "api": "readonly",
+        "appCommandScope": "readonly",
+        "characterCommandMeta": "readonly",
+        "deliverAppCommand": "readonly",
+        "lastState": "readonly",
+        "rejectAppCommand": "readonly"
+      }
+    },
+    {
+      "files": [
         "ops/ro-stack/dashboard/player-audio.js"
       ],
       "globals": {

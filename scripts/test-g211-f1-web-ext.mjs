@@ -6,6 +6,7 @@
 // Native #384 8679431b: persistent_agent_service.cpp:302-307, persistent_agent_store_service.cpp:414-415,
 // persistent_agent_notify.cpp:448-458) and the origin/main 68cfa3d04 golden hashes below, not from the code under test.
 // No DB, no secrets, no Native runtime: pure functions, a vm-cut readKafraSnapshot with fake SQL, and the real controller.
+import { mountKafraSurface } from './lib/kafra-surface-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -298,60 +299,29 @@ test('controller: an extension withdraw CONFIRMED reads once and checks the bag 
   assert.deepEqual(h.c.snapshot.storage, snap().storage, 'main storage rows as before');
 });
 
-// ---------- the window: same rows, same transfer() and quantity dialog, no deposit into an extension ----------
-class Element {
-  constructor(tag, className = '', text = '') { Object.assign(this, { tag, className, textContent: text, children: [], dataset: {}, handlers: {}, style: {}, attributes: {}, classList: { add() {} } }); }
-  append(...nodes) { this.children.push(...nodes); }
-  replaceChildren(...nodes) { this.children = nodes; }
-  setAttribute(name, value) { this.attributes[name] = value; }
-  addEventListener(name, fn) { this.handlers[name] = fn; }
-  querySelector() { return this.dialog ??= new Element('div', 'town-service-quantity-body'); }
-}
-const nodes = node => [node, ...node.children.flatMap(nodes)];
+// ---------- the window: same list, same submit, no deposit into an extension ----------
 function surface(snapshot, controllerPatch = {}) {
-  const source = read('ops/ro-stack/dashboard/kafra-surface.mjs');
-  const create = (...args) => new Element(...args), dialogs = [], submits = [];
-  const start = source.indexOf('export function kafraSurface'), end = source.indexOf('export function mountKafra');
-  const categories = source.slice(source.indexOf('const categories='), source.indexOf('const readPreference='));
-  const mount = runInNewContext(categories + source.slice(start, end).replace('export ', '') + '\nkafraSurface', {
-    ...kafra, create, roWindow: () => create('section'), resizeKafraBag: () => () => {},
-    resolveKafraTheme: () => null, readPreference: () => null, savePreference() {},
-    KAFRA_ROTATION_STORAGE_KEY: 'fixture', isKafraFilmTheme: () => false, takeKafraImage: () => null,
-    window: { roAssetResolver: { resolveItemAsset: row => ({ type: row?.itemId === 4001 ? 'Card' : 'Healing' }) } }, requestAnimationFrame() {},
-    displayItem: row => ({ ...row, name: `品${row.itemId}` }), itemIcon: () => create('img'),
-    quantityDialog: (_scene, verb, item, done) => dialogs.push({ verb, item, done }),
-  });
-  const controller = { state: 'READY', snapshot, busy: false, pending: null, staleSnapshot: null, detail: null, open() {}, check() {},
+  const submits = [], controller = { state: 'READY', snapshot, busy: false, pending: null, staleSnapshot: null, detail: null, open() {}, check() {},
     submit: (row, operation, amount) => { submits.push([row, operation, amount]); return Promise.resolve(true); }, ...controllerPatch };
-  const scene = mount(controller, {});
-  return { scene, all: nodes(scene), dialogs, submits };
+  return { ...mountKafraSurface(controller, { typeOf: row => (row?.itemId === 4001 ? 'Card' : 'Healing'), nameOf: row => `品${row.itemId}` }), submits };
 }
-test('window: an extension row opens the same quantity dialog and submits that row; busy rows disabled; no extension deposit', () => {
+test('window: an extension row submits that very row; a storage in use and a busy window send nothing; no extension deposit', async () => {
   const s = snap([extRow(3), extRow(4, undefined, { activeCommandId: 'busy' })]);
   const w = surface(s);
-  const rows = w.all.filter(e => e.dataset.storId);
-  assert.deepEqual(rows.map(e => [e.tag, e.dataset.storId, e.dataset.operation, e.dataset.index, e.disabled]),
-    [['button', '3', 'WITHDRAW', '5', false], ['button', '4', 'WITHDRAW', '5', true]]);
-  rows[0].handlers.click();
-  assert.equal(w.dialogs.length, 1);
-  assert.equal(w.dialogs[0].verb, '領出');
-  assert.match(w.scene.querySelector().children.at(-1).textContent, /^擴充倉 3｜品501 × 3｜欄位 5/);
-  w.dialogs[0].done(2);
-  assert.deepEqual(w.submits, [[s.extensions[0].storage[0], 'WITHDRAW', 2]]);
+  const rows = w.rows('WITHDRAW').filter(r => r.storId);
+  assert.deepEqual(rows.map(r => [r.storId, r.index, r.disabled, r.tag]), [[3, 5, false, '擴充倉 3'], [4, 5, true, '擴充倉 4']]);
+  w.side('WITHDRAW').options.start([{ ...rows[0].line, quantity: 2 }]);
+  await new Promise(setImmediate);
+  assert.equal(w.submits.length, 1);
+  assert.equal(w.submits[0][0], s.extensions[0].storage[0], 'the snapshot\'s own row, not a copy');
+  assert.deepEqual(w.submits[0].slice(1), ['WITHDRAW', 2]);
   // The bag only deposits (into the main storage); nothing names an extension storage for a deposit.
-  const deposits = w.all.filter(e => e.dataset.operation === 'DEPOSIT');
+  const deposits = surface(s).rows('DEPOSIT');
   assert.equal(deposits.length, s.inventory.length);
-  assert.ok(deposits.every(e => e.dataset.storId === undefined && !/擴充倉/.test(e.attributes['aria-label'])));
-  // Player text names storages only as 主倉 / 擴充倉 N / 擴N (the names the read-only package set), never storId.
-  for (const e of w.all) for (const text of [e.textContent, e.title, e.attributes['aria-label']].filter(Boolean))
-    assert.doesNotMatch(String(text), /stor_?id|storage_ext|premium/i);
-  // Busy / stale / unavailable windows disable every extension row like the main rows.
-  for (const patch of [{ busy: true }, { pending: { commandId } }, { staleSnapshot: s }, { state: 'UNCERTAIN' }]) {
-    const busy = surface(s, patch);
-    assert.ok(busy.all.filter(e => e.dataset.operation === 'WITHDRAW').every(e => e.disabled), JSON.stringify(Object.keys(patch)));
-  }
-  const empty = surface(snap([]));
-  assert.equal(empty.all.filter(e => e.dataset.storId).length, 0, 'no extension storage, no extension rows');
+  assert.ok(deposits.every(r => r.storId === 0 && r.tag === ''));
+  for (const patch of [{ busy: true }, { pending: { commandId } }, { staleSnapshot: s }, { state: 'UNCERTAIN' }])
+    assert.ok(surface(s, patch).rows().every(r => r.disabled), JSON.stringify(Object.keys(patch)));
+  assert.equal(surface(snap([])).rows().filter(r => r.storId).length, 0, 'no extension storage, no extension rows');
 });
 
 // ---------- supply.field (Native #384 notify.cpp:448-458 writes field in every supply object) ----------

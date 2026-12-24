@@ -14,7 +14,7 @@ const SHOT = () => {
     while (hallDraws.size && !hallHidden()) await __frames(1); let last = ''; for (let same = 0; same < 2;) { await new Promise(r => setTimeout(r, 250)); await __frames(2); const now = __shot(); same = now === last ? same + 1 : 0; last = now; } return last;
   };
   globalThis.__shot = () => { // 只拿掉和時間、亂數、夾具缺圖有關的；其餘（含血條寬度）逐字比
-    const g = document.querySelector('#game').cloneNode(true), bars = ['hpBar', 'spBar', 'baseBar', 'jobBar'].map(k => `${k} ${document.getElementById(k).style.width}`).join('｜');
+    const g = document.querySelector('#game').cloneNode(true), bars = ['hpBar', 'spBar', 'baseBar'].map(k => `${k} ${document.getElementById(k).style.width}`).join('｜');
     for (const n of g.querySelectorAll('gm-n, gm-d, canvas, .gm-flow, #mapFreshness, #duration, #logLatency, #logPing, #odinEyeToggle, #damageFloatLayer, .odin-eye-layer, .odin-eye-damage, .odin-fs-bar, .odin-minimap')) n.replaceChildren();
     for (const n of g.querySelectorAll('*')) for (const a of ['style', 'src', 'title', 'width', 'height', 'data-gm-live', 'data-gm-text', 'data-media-ending', 'data-media-state', 'data-damage-fallback', 'data-asset-status', 'data-wall', 'data-level', 'aria-hidden', 'hidden']) if (a !== 'title' || n.id === 'mapFreshness' || n.id === 'logLatency') n.removeAttribute(a);
     for (const a of ['data-background-mode', 'data-fallback-reason', 'title']) g.querySelector('#minimap').removeAttribute(a); // 小地圖捲在畫面外就不畫，記號看當時在不在畫面上

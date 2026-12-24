@@ -4,7 +4,7 @@
   let zeny = 12500;
   const acts = {
     level: () => gm.levelUp('[升級] 人物等級 31'),
-    queue: () => { gm.levelUp('[升級] 人物等級 32'); gm.levelUp('[升級] 職業等級 18'); gm.island({ title: '已抵達', text: '普隆德拉', tone: '#7dd3ff' }); gm.island({ title: '掉落', text: '紅色藥水 × 3', tone: '#ff9ec7' }); },
+    queue: () => { gm.levelUp('[升級] 人物等級 32'); gm.island({ title: '已抵達', text: '普隆德拉', tone: '#7dd3ff' }); gm.island({ title: '掉落', text: '紅色藥水 × 3', tone: '#ff9ec7' }); },
     badges: () => { for (const b of document.querySelectorAll('#d8 .gm-badge')) b.classList.remove('gm-unlock'); requestAnimationFrame(() => gm.badges(document.querySelectorAll('#d8 .gm-badge'))); },
     zeny: () => { zeny += Math.round((Math.random() - 0.3) * 9000); $('dZeny').textContent = zeny.toLocaleString('en-US'); },
     hp: () => { $('dHp').textContent = '12%'; },

@@ -65,12 +65,15 @@ export function createMailPanel({host, client = createAuctionClient()}) {
     model = mailListModel(auctionProjection(client.raw));
     return changed;
   }
+  let opening = false, openingId = null; // opening a letter marks it read by itself: nothing the player sent, so no 處理中
   client.setUpdate?.(result => {
     if (lifetime.signal.aborted || !lifetimeOwner()) return;
     if (result.cells?.includes('mailMeta') && result.state === 'CONFIRMED') {
       if (!client.pending || client.pending.commandId === result.commandId) say('');
       projectSnapshot(); render();
     }
+    if (opening) openingId = result.commandId;
+    if (['PENDING', 'CHECKING'].includes(result.state) && openingId && result.commandId === openingId) return;
     if (result.state === 'PENDING') say('處理中');
     else if (result.state === 'REJECTED') say(mailMessage(result.reason));
     else if (result.state === 'CHECKING') say('結果確認中');
@@ -138,7 +141,7 @@ export function createMailPanel({host, client = createAuctionClient()}) {
       row.append(el('span', 'mail-dot', m.read ? '' : '●'), main, meta);
       row.onclick = () => {
         view = {name:'read', id:m.id}; render();
-        if (!m.read) void act(() => client.write('mail/meta', {id:m.id, action:'read', value:true}));
+        if (!m.read) void act(() => { opening = true; try { return client.write('mail/meta', {id:m.id, action:'read', value:true}); } finally { opening = false; } });
       };
       box.append(row);
     }
@@ -190,6 +193,7 @@ export function createMailPanel({host, client = createAuctionClient()}) {
     form.append(back, field('收件人', to), g, field('標題', title), field('內容', body), send);
     form.onsubmit = event => { event.preventDefault();
       if (!canCompose()) { say(mailMessage('MAIL_TEXT_DISABLED')); render(); return; }
+      say('處理中');
       void act(() => client.sendText({guild:draft.guild,
         ...(draft.guild ? {} : {to:draft.to.trim()}), title:draft.title, body:draft.body}), () => { view = {name:'list'}; say('信件已寄出'); }); };
     return form;

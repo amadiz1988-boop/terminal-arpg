@@ -1,4 +1,4 @@
-// G8L-211 P1-A: top bar (the RO BasicInfo "mini" row: name, HP/SP, Lv+EXP / JLv+JEXP, Zeny, gacha tokens). It only shows what the Native push
+// G8L-211 P1-A: top bar (the RO BasicInfo "mini" row: name, HP/SP, Lv+EXP, Zeny, gacha tokens). It only shows what the Native push
 // already put into setCharacterHeader / writeAfkStatus: no fetch, no timer, no state of its own beyond the last zeny.
 const STATUS_LABELS = Object.freeze(['掛機中', '補給中', '待機中']); // the only words a player sees (LESSONS E)
 const finite = value => typeof value === 'number' && Number.isFinite(value);
@@ -38,11 +38,6 @@ export function createTopBar(doc) {
   const set = (id, value) => { const el = $(id); if (el && el.textContent !== value) el.textContent = value; };
   let zeny = null, zenyFull = false;
   const paintZeny = () => set('topBarZeny', zeny === null ? '—' : zenyFull ? zeny.toLocaleString('en-US') : formatZeny(zeny));
-  // The level capsule folds to "Lv 99 / Job 50" with a thin bar under each; a tap unfolds the percentages, a tap anywhere else (the bottom bar, a page, the
-  // stage) folds it again. Not remembered: the page starts folded and stays folded across pages.
-  const expCap = $('topBarExp');
-  expCap.addEventListener('click', () => expCap.setAttribute('aria-expanded', String(expCap.getAttribute('aria-expanded') !== 'true')));
-  doc.addEventListener('click', event => { if (!event.composedPath().includes(expCap)) expCap.setAttribute('aria-expanded', 'false'); });
   $('topBarZeny').addEventListener('click', () => { zenyFull = !zenyFull; $('topBarZeny').setAttribute('aria-expanded', String(zenyFull)); paintZeny(); });
   // One overlay at a time (RO BasicInfo opens one window): 更多 and 角色 are both a panel under the bar with a trigger button, and a tap on the other's trigger is a tap outside. A tap outside (or Esc,
   // focus back on the trigger) closes it. composedPath() is read at dispatch, so a tap on a list that re-renders under the finger is still inside.
@@ -97,15 +92,12 @@ export function createTopBar(doc) {
       $('topBarName').title = m.name ?? ''; // the ellipsis hides the tail; long press / hover shows it
       const initial = String(m.name ?? '').codePointAt(0); // first character, not first UTF-16 unit
       set('topBarAvatar', initial === undefined ? '' : String.fromCodePoint(initial));
-      set('topBarBaseLabel', `Lv ${m.baseLevel ?? '—'}`); // the level replaces the EXP / JOB label words (user 10/29)
-      set('topBarJobLabel', `Job ${m.jobLevel ?? '—'}`);
+      set('topBarBaseLabel', `Lv ${m.baseLevel ?? '—'}`); // the level replaces the EXP label word (user 10/29)
       set('topBarHp', wholePercent(m.hp, m.maxHp));
       set('topBarSp', wholePercent(m.sp, m.maxSp));
       set('topBarBaseExp', expPercent(m.baseExp, m.baseExpMax, m.baseMaxed));
-      set('topBarJobExp', expPercent(m.jobExp, m.jobExpMax, m.jobMaxed));
       $('topBarBaseBar').style.width = expRatio(m.baseExp, m.baseExpMax, m.baseMaxed) + '%';
-      $('topBarJobBar').style.width = expRatio(m.jobExp, m.jobExpMax, m.jobMaxed) + '%';
-      $('topBarExp').setAttribute('aria-label', `等級與經驗 ${$('topBarBaseLabel').textContent} ${$('topBarBaseExp').textContent}，${$('topBarJobLabel').textContent} ${$('topBarJobExp').textContent}`); // the percentages are always readable, shown or not
+      $('topBarExp').setAttribute('aria-label', `等級與經驗 ${$('topBarBaseLabel').textContent} ${$('topBarBaseExp').textContent}`);
       zeny = finite(m.zeny) ? m.zeny : null;
       paintZeny();
       // Gacha tokens: a chip like Zeny, but only while the push carries a number (nothing yet -> no chip, never a "0").

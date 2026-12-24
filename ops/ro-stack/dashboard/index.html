@@ -213,7 +213,7 @@
           </div>
           <b id="selectCharacterName" class="ro-select-character-name">讀取中</b>
           <small id="selectCharacterMeta" class="ro-select-character-meta">初心者</small>
-          <small id="selectCharacterLevel" class="ro-select-character-level">Base 1 / Job 1</small>
+          <small id="selectCharacterLevel" class="ro-select-character-level">Base 1</small>
           <div id="selectCharacterSummary" class="ro-select-character-summary" aria-label="角色完整資料">
             <b id="selectCharacterExp" class="ro-select-character-value ro-select-character-exp">讀取中</b>
             <b id="selectCharacterHp" class="ro-select-character-value ro-select-character-hp">讀取中</b>
@@ -228,10 +228,8 @@
               <b id="selectCharacterLuk">讀取中</b>
             </div>
             <div class="ro-select-character-supplement" aria-label="其他角色資料">
-              <span>Job EXP <b id="selectCharacterJobExpDisplay">讀取中</b></span>
               <span>Zeny <b id="selectCharacterZenyDisplay">讀取中</b></span>
             </div>
-            <b id="selectCharacterJobExp" class="ro-select-character-data-mirror" aria-hidden="true">讀取中</b>
             <b id="selectCharacterStats" class="ro-select-character-data-mirror" aria-hidden="true">讀取中</b>
             <b id="selectCharacterZeny" class="ro-select-character-data-mirror" aria-hidden="true">讀取中</b>
           </div>
@@ -303,10 +301,9 @@
             </p>
             <span id="topBarTokens" class="top-bar-chip top-bar-tokens glass-pane" title="轉蛋代幣" aria-label="轉蛋代幣" hidden><b id="topBarTokenCount" data-gm-flow>—</b></span>
           </div>
-          <button id="topBarExp" class="top-bar-chip top-bar-exp glass-pane" type="button" aria-label="等級與經驗" aria-expanded="false">
+          <p id="topBarExp" class="top-bar-chip top-bar-exp glass-pane" aria-label="等級與經驗">
             <span class="top-bar-lv"><span class="top-bar-seg"><span id="topBarBaseLabel" data-gm-flow>Lv —</span> <b id="topBarBaseExp" class="top-bar-pct" data-gm-flow>—</b></span><i class="top-bar-bar"><u id="topBarBaseBar" data-gm-bar="glow"></u></i></span>
-            <span class="top-bar-jlv"><span class="top-bar-seg"><span id="topBarJobLabel" data-gm-flow>Job —</span> <b id="topBarJobExp" class="top-bar-pct" data-gm-flow>—</b></span><i class="top-bar-bar"><u id="topBarJobBar" data-gm-bar="glow"></u></i></span>
-          </button>
+          </p>
         </div>
         <div class="top-bar-actions">
           <span id="topBarStatus" class="top-bar-status" hidden></span>
@@ -358,8 +355,6 @@
               <div class="bar"><i id="spBar" class="sp" data-gm-bar="electric"></i></div>
               <label>Base Lv. <span id="base">0</span><span id="baseExp">0 / 0 EXP</span></label>
               <div class="bar"><i id="baseBar" class="level" data-gm-bar="glow"></i></div>
-              <label>Job Lv. <span id="jobLevel">0</span><span id="jobExp">0 / 0 EXP</span></label>
-              <div class="bar"><i id="jobBar" class="level" data-gm-bar="glow"></i></div>
             </div>
             <p class="cs-zeny">Zeny <b id="zeny" data-gm-flow>0</b></p>
           </section>
@@ -759,7 +754,7 @@
           </div>
           <div class="service-grid" id="services"></div>
         </div>
-        <p id="skyCredits" class="sky-credits"><small>夜空星雲影像（NASA 公開影像）：三裂星雲 NASA, ESA, STScI; Image Processing: Joseph DePasquale (STScI)／貓頭星雲 NASA, ESA, CSA, STScI; Image Processing: Joseph DePasquale (STScI)／船底座宇宙懸崖 NASA, ESA, CSA, STScI／蜘蛛星雲 NASA, ESA, CSA, STScI, Webb ERO Production Team／創生之柱 NASA, ESA, CSA, STScI; Image Processing: Joseph DePasquale, Anton Koekemoer, Alyssa Pagan (STScI)／年輕恆星天體 NASA, ESA, K. Stapelfeldt (Jet Propulsion Laboratory) and D. Watson (University of Rochester); Processing: Gladys Kober (NASA/Catholic University of America)／獅子星雲 NASA, ESA, CSA, STScI; Image Processing: Alyssa Pagan (STScI)</small></p>
+        <details class="sky-credits-fold"><summary>圖片來源</summary><p id="skyCredits" class="sky-credits"><small>夜空星雲影像（NASA 公開影像）：三裂星雲 NASA, ESA, STScI; Image Processing: Joseph DePasquale (STScI)／貓頭星雲 NASA, ESA, CSA, STScI; Image Processing: Joseph DePasquale (STScI)／船底座宇宙懸崖 NASA, ESA, CSA, STScI／蜘蛛星雲 NASA, ESA, CSA, STScI, Webb ERO Production Team／創生之柱 NASA, ESA, CSA, STScI; Image Processing: Joseph DePasquale, Anton Koekemoer, Alyssa Pagan (STScI)／年輕恆星天體 NASA, ESA, K. Stapelfeldt (Jet Propulsion Laboratory) and D. Watson (University of Rochester); Processing: Gladys Kober (NASA/Catholic University of America)／獅子星雲 NASA, ESA, CSA, STScI; Image Processing: Alyssa Pagan (STScI)</small></p></details>
       </section>
           <span id="worldLamp" class="lamp">連線確認中</span>
           <button id="logout" class="logout">登出</button>
@@ -974,7 +969,6 @@
             <div><span>掛機時間</span><b id="duration">—</b></div>
             <div><span>擊倒怪物</span><b id="kills">—</b></div>
             <div><span>人物 EXP</span><b id="baseExpGained">—</b></div>
-            <div><span>職業 EXP</span><b id="jobExpGained">—</b></div>
             <div><span>撿取種類</span><b id="itemKinds">—</b></div>
             <div><span>撿取件數</span><b id="lootTotal">—</b></div>
             <div><span>死亡次數</span><b id="deaths">—</b></div>
@@ -1025,6 +1019,11 @@
           <div class="world-tree-portal" aria-label="世界樹服務">
             <h2>世界樹</h2>
             <button type="button" id="hubReturnService" class="world-tree-service" data-world-tree-service="hub"><span class="lg-rim"><b>回世界樹</b><small>待機</small></span></button>
+            <div class="world-tree-tidy lg-field">
+              <p><b>整理背包</b><small>賣掉雜物、存放道具</small></p>
+              <div class="world-tree-tidy-row"><span class="world-tree-tidy-icons"></span><small></small></div>
+              <div class="world-tree-tidy-row"><button type="button" class="lg-key">賣雜物</button><button type="button" class="world-tree-tidy-store"><span class="lg-rim">存進倉庫</span></button></div>
+            </div>
             <button type="button" class="world-tree-service" data-tab="merchant" data-world-tree-service="merchant"><span class="world-tree-service-text lg-rim"><b>商人</b><small>買補給、賣道具</small></span></button>
             <button type="button" class="world-tree-service" data-tab="kafra" data-world-tree-service="kafra"><span class="world-tree-service-text lg-rim"><b>倉庫</b><small>存放與領取道具</small></span></button>
             <button type="button" class="world-tree-service" data-tab="refine" data-world-tree-service="refine"><span class="world-tree-service-text lg-rim"><b>精煉</b><small>強化武器與防具</small></span></button>
@@ -1324,6 +1323,7 @@
             <ul id="itemDetailRequirements" class="ro-item-detail-requirements"></ul>
           </div>
           <small id="cardArtPreviewMeta" class="ro-item-detail-meta"></small>
+          <button id="cardArtPreviewLock" class="hidden" type="button"></button>
           <button id="cardArtPreviewAction" class="official-skin-button official-use hidden" type="button"></button>
         </section>
       </div>

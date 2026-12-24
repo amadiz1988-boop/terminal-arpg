@@ -103,18 +103,23 @@ it('production mailbox consumes another viewer\'s command through the same bus w
   panel.detach();
 });
 
-it('the production read button clears pending feedback only after its terminal receipt', async () => {
+// Opening a letter marks it read by itself, so nothing is shown while that travels; what the player pressed (star) still says 處理中.
+it.each([['web_mail_read', ''], ['web_mail_star', '處理中']])('%s shows "%s" while pending and nothing after its terminal receipt', async (action, pending) => {
   const commands = bus(), host = new Element(), posted = gate(), ack = gate(), id = '66666666-6666-4666-8666-666666666666';
   vi.stubGlobal('document', {createElement: () => new Element()});
   const client = createClient({uuid: () => id, storage: storage(), fetcher: async (_url: string, options?: RequestInit) => {
     if (options?.method !== 'POST') return new Response(JSON.stringify(fixture()));
     posted.resolve(); await ack.promise;
-    return new Response(JSON.stringify({command: {commandId: id, charId: 7, action: 'web_mail_read', status: 'QUEUED'}}), {status: 202});
+    return new Response(JSON.stringify({command: {commandId: id, charId: 7, action, status: 'QUEUED'}}), {status: 202});
   }}); clients.push(client);
-  const panel = createMailPanel({host, client}); await panel.load();
-  const row = host.querySelector('.mail-row') as Element & {onclick(): void}; row.onclick(); await posted.promise;
-  expect(host.querySelector('.mail-status')?.textContent).toBe('處理中');
-  commands.deliver({command: {commandId: id, charId: 7, action: 'web_mail_read', status: 'CONFIRMED', seq: 1, receipt: {mailId: 11, isRead: true, unread: 0}}}); ack.resolve();
+  const snapshot = fixture(); if (action === 'web_mail_star') snapshot.mail[0].read = true;
+  client.acceptPush(snapshot);
+  const panel = createMailPanel({host, client}); panel.push(snapshot);
+  const row = host.querySelector('.mail-row') as Element & {onclick(): void}; row.onclick();
+  if (action === 'web_mail_star') (host.querySelector('.mail-actions')!.children[0] as Element & {onclick(): void}).onclick();
+  await posted.promise;
+  expect(host.querySelector('.mail-status')?.textContent).toBe(pending);
+  commands.deliver({command: {commandId: id, charId: 7, action, status: 'CONFIRMED', seq: 1, receipt: action === 'web_mail_star' ? {mailId: 11, isStarred: true, unread: 1} : {mailId: 11, isRead: true, unread: 0}}}); ack.resolve();
   expect(host.querySelector('.mail-status')?.textContent).toBe('');
   panel.detach();
 });
