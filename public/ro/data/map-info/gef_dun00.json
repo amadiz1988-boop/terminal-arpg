@@ -631,18 +631,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 65,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 2259,
           "aegisName": "Mini_Propeller",
           "name": "竹蜻蜓髮圈",
@@ -695,6 +683,10 @@
         {
           "amount": 180,
           "ratePerTenThousand": 650
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 65
         }
       ]
     },
@@ -723,18 +715,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 325,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
         {
           "itemId": 2259,
           "aegisName": "Mini_Propeller",
@@ -788,6 +768,10 @@
         {
           "amount": 180,
           "ratePerTenThousand": 3250
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 325
         }
       ]
     },

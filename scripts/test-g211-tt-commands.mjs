@@ -33,7 +33,7 @@ const admissionOnly = ({ db }) => {
 
 const kinds = (() => {
   const file = JSON.parse(readFileSync(new URL('../docs/g211/native-contract/reason-codes.json', import.meta.url), 'utf8'));
-  return Object.fromEntries([...Object.entries(file.codes), ...Object.entries(file.pushOnly)].map(([code, entry]) => [code, entry.kind]));
+  return Object.fromEntries([...Object.entries(file.admission), ...Object.entries(file.codes), ...Object.entries(file.pushOnly)].map(([code, entry]) => [code, entry.kind]));
 })();
 
 test('A1 at the shared admission layer: every command route refuses an invalid body with 0 SQL (real createItemActionAdmission)', async () => {

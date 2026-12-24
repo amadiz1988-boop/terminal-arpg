@@ -49,7 +49,7 @@ for (const [status, reason, expected] of OUTCOMES) {
   test(`refine: ${status}/${reason} from the POST response → ${expected}, pending freed, 0 GET command`, async () => {
     const storage = memory(), { calls, request } = counter(row('service_refine_item', status, reason));
     const c = new RefineController({ request, storage, results: scaledBus() });
-    c.pending = { charId: 7, accountId: 8, commandId: id };
+    c.pending = { action: 'service_refine_item', charId: 7, accountId: 8, commandId: id };
     storage.setItem(`refine-pending-7`, '{}');
     await c.checkResult(await request('/x', { method: 'POST' }).then((r) => r.command));
     assert.equal(c.state, expected);
@@ -173,9 +173,8 @@ const RECEIPT_FIELD_ALLOWLIST = Object.freeze([
   // auctionCompletion runs only for rows commandOutcome already settled (auction-client.mjs C5).
   "ops/ro-stack/dashboard/auction-contract.mjs::if (receipt.outcome === 'UNCERTAIN') return 'UNCERTAIN';",
   "ops/ro-stack/dashboard/auction-contract.mjs::if (receipt.outcome === 'REJECTED') return 'REJECTED';",
-  // Refine result (SUCCESS / BREAK / DOWNGRADE / PRESERVED) shown after CONFIRMED.
-  "ops/ro-stack/dashboard/refine-frozen-ui.mjs::const success=receipt.outcome==='SUCCESS',item=displayItem({itemId:receipt.itemId});",
-  "ops/ro-stack/dashboard/refine-frozen-ui.mjs::else if(receipt.outcome==='BREAK'){result.textContent=`精煉失敗… +${receipt.refineLevelBefore} ${item.name} 已損毀`;selectedIndex=null;}",
+  // Refine result (SUCCESS / DOWNGRADE / PRESERVED; BREAK only from a server without the new table) shown after CONFIRMED.
+  "ops/ro-stack/dashboard/refine-frozen-ui.mjs::const success=receipt.outcome==='SUCCESS',after=receipt.refineLevelAfter,broken=receipt.outcome==='BREAK';",
 ]);
 const FIELD = /\breceipt\??\.(?:outcome|status)\b|\br\??\.outcome\s*===?\s*'UNCERTAIN'/;
 function* walk(dir) {
@@ -190,7 +189,6 @@ test('rule A1: receipt outcome/status reads are limited to the allowlisted game-
     for (const line of readFileSync(file, 'utf8').split('\n'))
       if (FIELD.test(line)) found.push(`${relative(root, file).replaceAll('\\', '/')}::${line.trim()}`);
   const allowed = new Set(RECEIPT_FIELD_ALLOWLIST);
-  const unexpected = found.filter((entry) => !allowed.has(entry) &&
-    !(entry.startsWith('ops/ro-stack/dashboard/refine-frozen-ui.mjs::else result.textContent=`精煉失敗…')));
+  const unexpected = found.filter((entry) => !allowed.has(entry));
   assert.deepEqual(unexpected, []);
 });

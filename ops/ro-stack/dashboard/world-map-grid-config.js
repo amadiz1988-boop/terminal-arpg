@@ -1,6 +1,18 @@
 // Presentation relationships from preview efdb163. Pending relationships remain unverified.
 globalThis.RainbowWorldMapConfig = {
   "version": 1,
+  "map": {
+    "width": 1402,
+    "height": 1122,
+    "minWidth": 760
+  },
+  "mapNames": {
+    "gw_fild01": "灰狼原野 1 號",
+    "gw_fild02": "灰狼原野 2 號",
+    "moc_fild11": "蘇克拉特沙漠 11 號",
+    "prt_fild08": "普隆德拉原野 8 號"
+  },
+  "expRate": [[16, 40], [15, 115], [14, 120], [13, 125], [12, 130], [11, 135], [10, 140], [9, 135], [8, 130], [7, 125], [6, 120], [5, 115], [4, 110], [3, 105], [-5, 100], [-10, 95], [-15, 90], [-20, 85], [-25, 60], [-30, 35], [-999, 10]],
   "membership": {
     "hu_fild01": "hugel",
     "hu_fild02": "hugel",
@@ -254,296 +266,309 @@ globalThis.RainbowWorldMapConfig = {
   },
   "placements": {
     "alberta": {
-      "col": 8,
-      "row": 7,
       "label": "艾爾貝塔與離島",
-      "verified": true
+      "verified": true,
+      "name": "艾爾貝塔",
+      "x": 985,
+      "y": 722,
+      "city": 1
     },
     "aldebaran": {
-      "col": 6,
-      "row": 2,
       "label": "艾爾帕蘭地區",
-      "verified": true
+      "verified": true,
+      "name": "艾爾帕蘭",
+      "x": 937,
+      "y": 306,
+      "city": 1
     },
     "amatsu": {
-      "col": 2,
-      "row": 2,
       "label": "天津町地區",
-      "verified": true
+      "verified": true,
+      "name": "天津町",
+      "x": 405,
+      "y": 650
     },
     "ayothaya": {
-      "col": 6,
-      "row": 6,
       "label": "哎喲泰雅地區",
-      "verified": true
+      "verified": true,
+      "name": "哎喲泰雅",
+      "x": 1085,
+      "y": 900
     },
     "brasilis": {
-      "col": 7,
-      "row": 2,
       "label": "巴西地區",
-      "verified": true
+      "verified": true,
+      "name": "巴西",
+      "x": 1142,
+      "y": 816
     },
     "comodo": {
-      "col": 2,
-      "row": 6,
       "label": "克魔島地區",
-      "verified": true
+      "verified": true,
+      "name": "克魔島",
+      "x": 580,
+      "y": 1044,
+      "city": 1
     },
     "dali": {
-      "col": 2,
-      "row": 4,
       "label": "次元裂縫",
       "verified": true
     },
     "dewata": {
-      "col": 2,
-      "row": 5,
       "label": "德瓦他地區",
-      "verified": true
+      "verified": true,
+      "name": "德瓦他",
+      "x": 138,
+      "y": 830
     },
     "dicastes01": {
-      "col": 7,
-      "row": 4,
       "label": "艾爾迪卡斯特地區",
-      "verified": true
+      "verified": true,
+      "name": "艾爾迪卡斯特",
+      "x": 908,
+      "y": 488
     },
     "eclage": {
-      "col": 3,
-      "row": 1,
       "label": "埃克拉珠地區",
-      "verified": true
+      "verified": true,
+      "name": "埃克拉珠",
+      "x": 392,
+      "y": 326
     },
     "einbroch": {
-      "col": 4,
-      "row": 2,
       "label": "艾音地區",
-      "verified": true
+      "verified": true,
+      "name": "艾音",
+      "x": 600,
+      "y": 92
     },
     "geffen": {
-      "col": 4,
-      "row": 4,
       "label": "吉芬地區",
-      "verified": true
+      "verified": true,
+      "name": "吉芬",
+      "x": 478,
+      "y": 410,
+      "city": 1
     },
     "glast_01": {
-      "col": 3,
-      "row": 3,
       "label": "克雷斯特漢姆古城",
-      "verified": true
+      "verified": true,
+      "name": "克雷斯特漢姆",
+      "x": 275,
+      "y": 410
     },
     "gonryun": {
-      "col": 7,
-      "row": 1,
       "label": "崑崙地區",
-      "verified": true
+      "verified": true,
+      "name": "崑崙",
+      "x": 1220,
+      "y": 300
     },
     "gw_fild01": {
-      "col": 0,
-      "row": 2,
       "label": "灰狼原野",
-      "verified": true
+      "verified": true,
+      "name": "灰狼原野",
+      "x": 114,
+      "y": 440
     },
     "hugel": {
-      "col": 7,
-      "row": 0,
       "label": "毀葛地區",
-      "verified": true
+      "verified": true,
+      "name": "毀葛",
+      "x": 912,
+      "y": 174
     },
     "izlude": {
-      "col": 6,
-      "row": 5,
       "label": "依斯魯得地區",
-      "verified": true
+      "verified": true,
+      "name": "依斯魯得",
+      "x": 1032,
+      "y": 612,
+      "city": 1
     },
     "lasagna": {
-      "col": 4,
-      "row": 3,
       "label": "羅札納地區",
-      "verified": true
+      "verified": true,
+      "name": "羅札納",
+      "x": 893,
+      "y": 805
     },
     "lighthalzen": {
-      "col": 3,
-      "row": 2,
       "label": "里希塔樂鎮地區",
-      "verified": true
+      "verified": true,
+      "name": "里希塔樂鎮",
+      "x": 436,
+      "y": 113
     },
     "louyang": {
-      "col": 1,
-      "row": 5,
       "label": "龍之城地區",
-      "verified": true
+      "verified": true,
+      "name": "龍之城",
+      "x": 350,
+      "y": 952
     },
     "malangdo": {
-      "col": 9,
-      "row": 4,
       "label": "綿綿島",
-      "verified": true
+      "verified": true,
+      "name": "綿綿島",
+      "x": 1292,
+      "y": 880
     },
     "malaya": {
-      "col": 6,
-      "row": 7,
       "label": "馬來港地區",
-      "verified": true
+      "verified": true,
+      "name": "馬來港",
+      "x": 1180,
+      "y": 1012
     },
     "manuk": {
-      "col": 5,
-      "row": 5,
       "label": "魔怒克地區",
       "verified": true
     },
     "mid_camp": {
-      "col": 5,
-      "row": 4,
       "label": "聯盟營區",
       "verified": true
     },
     "mjolnir_02": {
-      "col": 5,
-      "row": 3,
       "label": "妙勒尼山脈",
-      "verified": true
+      "verified": true,
+      "name": "妙勒尼",
+      "x": 562,
+      "y": 196
     },
     "mora": {
-      "col": 2,
-      "row": 3,
       "label": "穆拉與彩虹橋",
-      "verified": true
+      "verified": true,
+      "name": "穆拉",
+      "x": 668,
+      "y": 506
     },
     "moro_cav": {
-      "col": 4,
-      "row": 1,
       "label": "火焰洞穴",
-      "verified": true
+      "verified": true,
+      "name": "火焰洞穴",
+      "x": 221,
+      "y": 302
     },
     "morocc": {
-      "col": 4,
-      "row": 6,
       "label": "夢羅克地區",
-      "verified": true
+      "verified": true,
+      "name": "夢羅克",
+      "x": 798,
+      "y": 889,
+      "city": 1
     },
     "moscovia": {
-      "col": 3,
-      "row": 4,
       "label": "莫斯科地區",
-      "verified": true
+      "verified": true,
+      "name": "莫斯科",
+      "x": 400,
+      "y": 504
     },
     "payon": {
-      "col": 7,
-      "row": 6,
       "label": "斐揚地區",
-      "verified": true
+      "verified": true,
+      "name": "斐揚",
+      "x": 862,
+      "y": 640,
+      "city": 1
     },
     "prontera": {
-      "col": 6,
-      "row": 4,
       "label": "普隆德拉地區",
-      "verified": true
+      "verified": true,
+      "name": "普隆德拉",
+      "x": 630,
+      "y": 372,
+      "city": 2
     },
     "rachel": {
-      "col": 1,
-      "row": 2,
       "label": "拉赫地區",
-      "verified": true
+      "verified": true,
+      "name": "拉赫",
+      "x": 378,
+      "y": 238
     },
     "splendide": {
-      "col": 3,
-      "row": 5,
       "label": "史波浪地區",
-      "verified": true
+      "verified": true,
+      "name": "史波浪",
+      "x": 615,
+      "y": 596
     },
     "umbala": {
-      "col": 1,
-      "row": 4,
       "label": "汶巴拉與尼芙菲姆",
-      "verified": true
+      "verified": true,
+      "name": "汶巴拉",
+      "x": 368,
+      "y": 790
     },
     "veins": {
-      "col": 1,
-      "row": 3,
       "label": "菲音斯地區",
-      "verified": true
+      "verified": true,
+      "name": "菲音斯",
+      "x": 208,
+      "y": 655
     },
     "xmas": {
-      "col": 5,
-      "row": 7,
       "label": "薑餅城地區",
-      "verified": true
+      "verified": true,
+      "name": "薑餅城",
+      "x": 960,
+      "y": 50
     },
     "yuno": {
-      "col": 5,
-      "row": 0,
       "label": "朱諾地區",
-      "verified": true
+      "verified": true,
+      "name": "朱諾",
+      "x": 755,
+      "y": 184,
+      "city": 1
     },
     "independent:icecastle": {
-      "col": 8,
-      "row": 6,
       "label": "icecastle",
       "verified": false
     },
     "independent:jor_back1": {
-      "col": 7,
-      "row": 7,
       "label": "jor_back1",
       "verified": false
     },
     "independent:jor_back2": {
-      "col": 7,
-      "row": 5,
       "label": "jor_back2",
       "verified": false
     },
     "independent:jor_back3": {
-      "col": 5,
-      "row": 6,
       "label": "jor_back3",
       "verified": false
     },
     "independent:jor_back4": {
-      "col": 6,
-      "row": 3,
       "label": "jor_back4",
       "verified": false
     },
     "independent:jor_back5": {
-      "col": 5,
-      "row": 2,
       "label": "jor_back5",
       "verified": false
     },
     "independent:jor_back6": {
-      "col": 4,
-      "row": 5,
       "label": "jor_back6",
       "verified": false
     },
     "independent:jor_tail": {
-      "col": 9,
-      "row": 7,
       "label": "jor_tail",
       "verified": false
     },
     "independent:jor_twice": {
-      "col": 5,
-      "row": 1,
       "label": "jor_twice",
       "verified": false
     },
     "independent:jor_twig": {
-      "col": 2,
-      "row": 1,
       "label": "jor_twig",
       "verified": false
     },
     "independent:odin_past": {
-      "col": 9,
-      "row": 0,
       "label": "古代奧丁神殿",
       "verified": false
     },
     "independent:prt_mk": {
-      "col": 8,
-      "row": 4,
       "label": "prt_mk",
       "verified": false
     }

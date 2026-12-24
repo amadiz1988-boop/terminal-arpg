@@ -105,18 +105,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 17,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4432,
           "aegisName": "Magmaring_Card",
           "name": "岩漿波利卡片",
@@ -133,6 +121,10 @@
         {
           "amount": 462,
           "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 17
         }
       ]
     },
@@ -230,18 +222,6 @@
           "description": "用施放強力電力能量的生物所做成的鞭,滑溜溜的讓人很不舒服,\nInt+2,Agi+2。\n攻擊時以有機率觸發雷鳴術3級和奧義箭亂舞,\n發動奧義箭亂舞的技能等級根據精煉值改變。\n(精煉11級以上時發動Lv.10)\n系列: 鞭  攻擊: 100\n重量: 200\n武器等級: 4\n要求等級: 70\n裝備: 冷豔舞姬"
         },
         {
-          "itemId": 6223,
-          "aegisName": "Carnium",
-          "name": "鈣礦石",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "米德加爾特大陸上最堅硬的金屬之一, 由於硬度過高不易精練。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
-        },
-        {
           "itemId": 4433,
           "aegisName": "Imp_Card",
           "name": "炙燄魔卡片",
@@ -265,6 +245,10 @@
         },
         {
           "amount": 10,
+          "ratePerTenThousand": 1
+        },
+        {
+          "amount": 1000,
           "ratePerTenThousand": 1
         }
       ]
@@ -375,18 +359,6 @@
           "description": "是最高的宮廷料理師所使用的手套,只要戴上的話好像可以模仿出他的手藝似的\nDEX+2,MATK+3%。\n系列: 飾品\n防禦: 0      重量: 10\n要求等級: 90\n裝備: 除了初學者之外所有進階職業群"
         },
         {
-          "itemId": 6223,
-          "aegisName": "Carnium",
-          "name": "鈣礦石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "米德加爾特大陸上最堅硬的金屬之一, 由於硬度過高不易精練。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
-        },
-        {
           "itemId": 4428,
           "aegisName": "Bow_Guardian_Card",
           "name": "弓箭手監護人怪物卡片",
@@ -403,6 +375,10 @@
         {
           "amount": 521,
           "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -492,18 +468,6 @@
           "description": "可輕易的切開禽獸或野獸的肌肉 有著鋸齒狀的劍\n當攻擊時, 有機率出血及啟動 自動念咒、緩速術 Lv.1。\n系列: 雙手劍  攻擊: 160\n重量: 220\n武器等級: 4\n要求等級: 55\n裝備: 進階劍士系列"
         },
         {
-          "itemId": 6223,
-          "aegisName": "Carnium",
-          "name": "鈣礦石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "米德加爾特大陸上最堅硬的金屬之一, 由於硬度過高不易精練。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
-        },
-        {
           "itemId": 4427,
           "aegisName": "Sword_Guardian_Card",
           "name": "劍士監護人怪物卡片",
@@ -520,6 +484,10 @@
         {
           "amount": 521,
           "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -860,18 +828,6 @@
       ],
       "drops": [
         {
-          "itemId": 6223,
-          "aegisName": "Carnium",
-          "name": "鈣礦石",
-          "ratePerTenThousand": 10,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "米德加爾特大陸上最堅硬的金屬之一, 由於硬度過高不易精練。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
-        },
-        {
           "itemId": 2680,
           "aegisName": "Lesser_Elemental_Ring",
           "name": "下級精靈的戒指",
@@ -940,6 +896,10 @@
         {
           "amount": 1500,
           "ratePerTenThousand": 15
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 10
         }
       ]
     }

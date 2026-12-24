@@ -281,7 +281,7 @@ function chain({enabled = true, page = 'gacha', failRead = null} = {}) {
     close() { if (this.closed) return; this.closed = true; this.response.emit('close'); }
   }
   const data = (url) => {
-    if (url === '/gods/pools.json' || url.endsWith('/gods/pools.json')) return {machines: {refine: {label: '精鍊', prizes: []}}, shared: []};
+    if (url === '/gods/pools.json' || url.endsWith('/gods/pools.json')) return {machines: {multi: {label: '綜合', prizes: []}}, shared: []};
     if (url.endsWith('/gods/manifest-r2.json')) return {machines: [{name: '轉蛋', idleFocus: [0.5, 0.5]}], timeline: {}};
     if (url.endsWith('/exchange/manifest.json')) return {scene: {name: '兌換', idleFocus: [0.5, 0.5]}};
     if (url === '/api/kafra') return {consistent: true, charId: 7, accountId: 8, inventory: [], storage: []};
@@ -348,7 +348,7 @@ test('GACHA-PUSH core (r3~r5): arrive on the World Tree first, the snapshot is w
     assert.equal(h.get('liveEntry.available'), false, 'Native has not written the snapshot yet');
     assert.equal(h.get('liveEntry.reason'), 'GACHA_NATIVE_CONTRACT_PENDING');
     assert.equal(canDraw(h), false);
-    assert.match(h.get("closedReason('draw', 'refine')"), /暫時無法使用/);
+    assert.match(h.get("closedReason('draw', 'multi')"), /暫時無法使用/);
     const timersBefore = h.pushTimers.size + h.timers.size;
     h.db.native = nativeModel(5);                                                       // Native writes the snapshot …
     const frame = h.hub.exportGacha(7, {rev: 5, gen: 3});                               // … and sends the hint
@@ -357,7 +357,7 @@ test('GACHA-PUSH core (r3~r5): arrive on the World Tree first, the snapshot is w
     assert.equal(h.gets.length, 3, 'the hint causes exactly one read');
     assert.equal(h.get('liveEntry.available'), true);
     assert.equal(canDraw(h), true, 'the page is usable');
-    assert.equal(h.get("closedReason('draw', 'refine')"), '');
+    assert.equal(h.get("closedReason('draw', 'multi')"), '');
     assert.equal(h.pushTimers.size + h.timers.size, timersBefore, 'no timer was added');
     assert.equal(h.broker.live.mirror(7).seq, h.hub.seqs.get(7), 'the hint took no seq');
   } finally { h.stop(); }
@@ -528,7 +528,7 @@ test('GACHA_DISABLED: the page shows the white-language reason that came with th
     await flush(); h.hub.push(7, {map: 'g8l_hub'}); await flush();
     h.hub.exportGacha(7, {rev: 5, gen: 3}); await flush();
     assert.equal(h.get('liveEntry.reason'), 'GACHA_DISABLED');
-    assert.match(h.get("closedReason('draw', 'refine')"), /原因:GACHA_DISABLED/);
+    assert.match(h.get("closedReason('draw', 'multi')"), /原因:GACHA_DISABLED/);
   } finally { h.stop(); }
 });
 

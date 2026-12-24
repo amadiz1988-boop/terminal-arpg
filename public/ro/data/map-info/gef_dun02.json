@@ -288,18 +288,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 55,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 1260,
           "aegisName": "Ghoul_Leg",
           "name": "骸靈拳刃",
@@ -328,6 +316,10 @@
         {
           "amount": 195,
           "ratePerTenThousand": 3000
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 55
         },
         {
           "amount": 60,
@@ -437,18 +429,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 65,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 2259,
           "aegisName": "Mini_Propeller",
           "name": "竹蜻蜓髮圈",
@@ -501,6 +481,10 @@
         {
           "amount": 180,
           "ratePerTenThousand": 650
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 65
         }
       ]
     },
@@ -554,18 +538,6 @@
           "description": "專門尋找敵人的弱點的拳刃,為了暗殺所做出來的武器\n增加對玩家人類型、人類型怪50%傷害\nDEF+3。\n完全迴避+2。\n迴避+5。\n系列: 拳刃 攻擊: 140\n重量: 150 屬性: 無\n武器等級: 4\n要求等級: 75\n裝載: 刺客"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 30,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4127,
           "aegisName": "Nightmare_Card",
           "name": "夢魘卡片",
@@ -594,6 +566,10 @@
         {
           "amount": 2500,
           "ratePerTenThousand": 50
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 30
         }
       ]
     },
@@ -796,18 +772,6 @@
       ],
       "drops": [
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 1458,
           "aegisName": "Partizan_",
           "name": "雙刃長戟",
@@ -832,18 +796,6 @@
           "description": "蜻蜓和狐尾草完全合為一體的草。\nMATK+240. MSP+100\n精煉值每+3時, MATK+2%, MSP+1%。\n- 喵族武器專屬能力值 -\n精煉+7時, 武器的基本屬性ATK&MATK+40%。\n自精煉+7起精煉每+1時, 武器的基本屬性ATK&MATK再+20%。\n(最多精煉+10)\n系列: 單手杖 攻擊: 100\n重量: 50\n武器等級: 3\n要求等級: 100\n裝備: 喵族"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 77,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4122,
           "aegisName": "Deviruchi_Card",
           "name": "小惡魔卡片",
@@ -866,8 +818,16 @@
           "ratePerTenThousand": 200
         },
         {
+          "amount": 550,
+          "ratePerTenThousand": 1
+        },
+        {
           "amount": 1,
           "ratePerTenThousand": 3
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 77
         }
       ]
     },
@@ -897,18 +857,6 @@
       ],
       "drops": [
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 1458,
           "aegisName": "Partizan_",
           "name": "雙刃長戟",
@@ -919,18 +867,6 @@
           "defense": 0,
           "slots": 2,
           "description": "寬刃上有兩個尖銳突起物之長戟。\n系列: 戟  攻擊: 124\n重量: 200\n武器等級: 2\n要求等級: 18\n裝備: 劍士系列"
-        },
-        {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 385,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
         },
         {
           "itemId": 4122,
@@ -955,12 +891,20 @@
           "ratePerTenThousand": 1000
         },
         {
+          "amount": 550,
+          "ratePerTenThousand": 5
+        },
+        {
           "amount": 1,
           "ratePerTenThousand": 15
         },
         {
           "amount": 25000,
           "ratePerTenThousand": 100
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 385
         }
       ]
     },

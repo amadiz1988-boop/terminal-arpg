@@ -31,11 +31,11 @@ function rig({status = 'QUEUED', reasonCode = null} = {}) {
     closeUnknown(r) {if (commandOutcome(r) !== 'UNKNOWN_CLOSED') return false; pending = null; return true;},
     settle(r) {if (!isTerminalOutcome(commandOutcome(r))) return false; pending = null; return true;},
     readback: async () => ({command: row})};
-  const entry = {charId: 7, accountId: 8, onHub: true, available: true, native: {admission: {service_gacha_draw: true}, machines: {refine: {available: true, prices: {'1': 5}}}}};
+  const entry = {charId: 7, accountId: 8, onHub: true, available: true, native: {admission: {service_gacha_draw: true}, machines: {multi: {available: true, prices: {'1': 5}}}}};
   const ctx = {AbortController, waitPastDeadline, readJson, commandAdmissionRefused, commandOutcome, isSettled, isTerminalOutcome, COMMAND_OUTCOME_TEXT,
     commandResults: () => bus, globalThis: {StateDelta: c.StateDelta}, LIVE: true, client, liveEntry: entry, servicePush: null,
     busy: false, revealOpen: false, transactionMessage: '', redeemSnapshot: null, page: 'gacha',
-    pools: {machines: {refine: {label: '精鍊', prizes: []}}}, gods: {}, exchange: {}, cardCatalog: {},
+    pools: {machines: {multi: {label: '綜合', prizes: []}}}, gods: {}, exchange: {}, cardCatalog: {},
     renderPages() {renderings.push(ctx.transactionMessage);}, wallet() {}, loadGachaPage: () => ctx.refreshEntry(),
     canRetryPending: () => true, canTransact: () => true,
     connectServicePush: opts => {ctx.pushOptions = opts; return {stop() {ctx.stops = (ctx.stops || 0) + 1;}};},
@@ -50,7 +50,7 @@ function rig({status = 'QUEUED', reasonCode = null} = {}) {
   runInNewContext(scope + '\n' + part('async function refreshEntry(', 'function renderPages()') + '\n' + part('const closedReason =', 'const canTransact =') + '\nthis.closedReason = closedReason;', ctx);
   return {ctx, client, bus, timers, requests, reveals, renderings, buttons, listeners,
     fire() {for (const [id, {fn}] of [...timers]) {timers.delete(id); fn();}},
-    push(status, reasonCode = null) {bus.deliver({command: {...row, status, reasonCode, receipt: {operation: 'GACHA_DRAW', reason: reasonCode, request: {machineId: 'refine'}, rewards: [], currencySpent: 5}}});},
+    push(status, reasonCode = null) {bus.deliver({command: {...row, status, reasonCode, receipt: {operation: 'GACHA_DRAW', reason: reasonCode, request: {machineId: 'multi'}, rewards: [], currencySpent: 5}}});},
     abort() {listeners.get('pagehide')?.();}};
 }
 
@@ -62,7 +62,7 @@ test('m3: known refusal reuses shared Chinese mapping; unknown is generic Chines
   const unknown = await g.ctx.settleLive({status: 'REJECTED', reasonCode: 'NEW_NATIVE_SECRET', receipt: {reason: 'NEW_NATIVE_SECRET'}});
   assert.equal(unknown, '伺服器拒絕交易：這次操作沒有完成，請稍後再試');
   h.ctx.liveEntry.available = false; h.ctx.liveEntry.reason = 'NEW_ENTRY_CODE';
-  assert.doesNotMatch(h.ctx.closedReason('draw', 'refine'), /NEW_ENTRY_CODE/);
+  assert.doesNotMatch(h.ctx.closedReason('draw', 'multi'), /NEW_ENTRY_CODE/);
 });
 
 test('m4: arrival read failure becomes explicit recoverable error, no automatic retry', async () => {
@@ -89,9 +89,9 @@ test('m4: production UI exposes error and explicit reread button, not perpetual 
   let reads = 0;
   h.ctx.gachaHub = createGachaHub({read: async () => {reads++; throw Error('network');}});
   h.ctx.gachaHub.adopt(h.ctx.liveEntry); h.ctx.gachaHub.pushed('g8l_hub'); await flush();
-  assert.match(h.ctx.closedReason('draw', 'refine'), /讀取失敗/);
+  assert.match(h.ctx.closedReason('draw', 'multi'), /讀取失敗/);
   h.ctx.transactionMessage = '抽卡完成，請以目前背包與餘額為準';
-  assert.match(h.ctx.closedReason('draw', 'refine'), /讀取失敗/, 'an old terminal notice must not hide arrival recovery failure');
+  assert.match(h.ctx.closedReason('draw', 'multi'), /讀取失敗/, 'an old terminal notice must not hide arrival recovery failure');
   const root = {append() {}}; h.ctx.pendingControls(root);
   const retry = h.buttons.find(b => b.textContent === '重新讀取轉蛋狀態'); assert.ok(retry, 'error must have manual exit');
   await retry.onclick(); await flush(); assert.equal(reads, 2);
@@ -212,7 +212,7 @@ test('deadline releases UI busy while retaining the original observer; actual ta
 
 test('recovered uncertain draw cannot run old readback or reveal when first lookup is terminal', async () => {
   const h = rig({status: 'CONFIRMED'}); h.client.pending.uncertain = true;
-  h.ctx.client.readback = async () => ({command: {commandId: 'gacha-6', charId: 7, status: 'CONFIRMED', receipt: {operation: 'GACHA_DRAW', request: {machineId: 'refine'}, rewards: []}}});
+  h.ctx.client.readback = async () => ({command: {commandId: 'gacha-6', charId: 7, status: 'CONFIRMED', receipt: {operation: 'GACHA_DRAW', request: {machineId: 'multi'}, rewards: []}}});
   await h.ctx.queryPending(); assert.equal(h.requests.length, 0); assert.equal(h.reveals.length, 0);
 });
 
@@ -307,7 +307,7 @@ async function inGachaPage(commandId, body) {
    import {gachaPageFixture} from ${JSON.stringify(fixture)};
    const flush = async () => {for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r));};
    const h = await gachaPageFixture({observe:true, commandId:${JSON.stringify(commandId)}, entry:{accountId:8,charId:7,consistent:true,revision:10,map:'g8l_hub',onHub:true,available:true,
-     native:{revision:10,wallet:{balance:100},inventory:[],admission:{service_gacha_draw:true,service_gacha_redeem:true},machines:{refine:{available:true,prices:{'1':5}}}}}});
+     native:{revision:10,wallet:{balance:100},inventory:[],admission:{service_gacha_draw:true,service_gacha_redeem:true},machines:{multi: {available:true,prices:{'1':5}}}}}});
    try {${body}} finally {h.stop();}`;
  try {
    const {stdout} = await promisify(execFile)(process.execPath, ['--max-old-space-size=512', '--experimental-vm-modules',
@@ -325,7 +325,7 @@ test('RV67 takeover during POST cannot trigger the departed reveal or GET',async
  const run=h.ctx.liveTransaction('draw',{}),departed=h.ctx.liveScope;await flush();
  streams[0].emit('taken',{cid:7});assert.equal(streams[0].closed,true);
  const scopeEnded=departed.signal.aborted;
- finish({command:{commandId:'00000000-0000-4000-8000-000000000067',charId:7,status:'CONFIRMED',receipt:{operation:'GACHA_DRAW',request:{machineId:'refine'},rewards:[],currencySpent:5}}});
+ finish({command:{commandId:'00000000-0000-4000-8000-000000000067',charId:7,status:'CONFIRMED',receipt:{operation:'GACHA_DRAW',request:{machineId: 'multi'},rewards:[],currencySpent:5}}});
  await run;console.log('RV67 takeover',JSON.stringify({reads:h.requests.length,reveals:h.reveals.length,pending:h.client.pending}));
  try{assert.equal(scopeEnded,true,'takeover must end the page scope, including reads outside command wait');assert.equal(h.requests.length,0,'takeover must invalidate the old intent, not merely inert the DOM');assert.equal(h.reveals.length,0);}finally{h.abort();}
 `));

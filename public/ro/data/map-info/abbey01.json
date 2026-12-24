@@ -69,18 +69,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 55,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 1260,
           "aegisName": "Ghoul_Leg",
           "name": "骸靈拳刃",
@@ -109,6 +97,10 @@
         {
           "amount": 195,
           "ratePerTenThousand": 3000
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 55
         },
         {
           "amount": 60,
@@ -452,18 +444,6 @@
           "description": "有著手槍特有的連射力高命中率為自豪的槍,曾經在荒野裡克服了所有的困難為了紀念這位無名的神槍手所做成的手槍\n依據Agi數值的不同 Hit 及攻擊速度增加\n系列: 手槍\n攻擊: 68\n重量: 58\n武器等級: 3\n要求等級: 70\n裝備: 神槍手"
         },
         {
-          "itemId": 6223,
-          "aegisName": "Carnium",
-          "name": "鈣礦石",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "米德加爾特大陸上最堅硬的金屬之一, 由於硬度過高不易精練。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
-        },
-        {
           "itemId": 4436,
           "aegisName": "Ragged_Zombie_Card",
           "name": "襤褸腐屍卡片",
@@ -484,6 +464,10 @@
         {
           "amount": 116,
           "ratePerTenThousand": 2250
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 1
         }
       ]
     },
@@ -557,18 +541,6 @@
           "description": "可以避開防具做攻擊 以半圓大彎曲具有獨特的型態\n必殺攻擊+50\n系列: 劍 攻擊: 130\n重量: 150\n武器等級: 4\n要求等級: 55\n裝備: 進階劍士/商人/盜賊 系列"
         },
         {
-          "itemId": 6223,
-          "aegisName": "Carnium",
-          "name": "鈣礦石",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "米德加爾特大陸上最堅硬的金屬之一, 由於硬度過高不易精練。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
-        },
-        {
           "itemId": 2886,
           "aegisName": "Sabah_Ring",
           "name": "沙巴赫魔戒",
@@ -609,6 +581,10 @@
         {
           "amount": 35,
           "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 1
         }
       ]
     },

@@ -99,18 +99,6 @@
           "description": "有塗抹可讓嘴巴僵硬的毒箭矢，有機率讓目標陷入沉默。\n系列 : 箭矢    攻擊 : 1\n重量 : 0.1      屬性 : 無"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 119,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4149,
           "aegisName": "Gargoyle_Card",
           "name": "蝙蝠弓箭手卡片",
@@ -131,6 +119,10 @@
         {
           "amount": 1000,
           "ratePerTenThousand": 250
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 119
         }
       ]
     },
@@ -204,18 +196,6 @@
           "description": "散發著紅光的雙手斧。\nATK增加至(精煉值*精煉值) (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n不可破壞。\n系列: 雙手斧 攻擊: 200\n重量: 200\n武器等級: 3\n要求等級: 70\n裝備: 劍士系列/商人系列"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 8,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 2611,
           "aegisName": "Silver_Ring",
           "name": "銀戒指",
@@ -248,6 +228,10 @@
         {
           "amount": 50,
           "ratePerTenThousand": 500
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 8
         },
         {
           "amount": 60,
@@ -285,18 +269,6 @@
       ],
       "drops": [
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 40,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4201,
           "aegisName": "Majoruros_Card",
           "name": "狂暴米諾斯卡片",
@@ -321,6 +293,10 @@
         {
           "amount": 50,
           "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 40
         },
         {
           "amount": 60,

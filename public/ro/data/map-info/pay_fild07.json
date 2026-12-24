@@ -133,30 +133,6 @@
       ],
       "drops": [
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 13,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4039,
           "aegisName": "Stainer_Card",
           "name": "瓢蟲卡片",
@@ -175,12 +151,20 @@
           "ratePerTenThousand": 35
         },
         {
+          "amount": 500,
+          "ratePerTenThousand": 15
+        },
+        {
           "amount": 45,
           "ratePerTenThousand": 4500
         },
         {
           "amount": 15,
           "ratePerTenThousand": 1050
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 13
         },
         {
           "amount": 125,
@@ -512,18 +496,6 @@
           "description": "動物的屎或大便等的,說起來會比較不文雅, 因此統稱糞便。\n受到玩家人類型、人類型的攻擊時, 傷害-10%\n不可精煉。\n系列: 頭具  防禦: 0\n位置: 上  重量: 70\n裝備: 全職業"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 22,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4074,
           "aegisName": "BigFoot_Card",
           "name": "大腳熊卡片",
@@ -556,6 +528,10 @@
         {
           "amount": 250,
           "ratePerTenThousand": 225
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 22
         }
       ]
     },
@@ -597,18 +573,6 @@
           "description": "動物的屎或大便等的,說起來會比較不文雅, 因此統稱糞便。\n受到玩家人類型、人類型的攻擊時, 傷害-10%\n不可精煉。\n系列: 頭具  防禦: 0\n位置: 上  重量: 70\n裝備: 全職業"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 110,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4074,
           "aegisName": "BigFoot_Card",
           "name": "大腳熊卡片",
@@ -641,6 +605,10 @@
         {
           "amount": 250,
           "ratePerTenThousand": 1125
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 110
         }
       ]
     },

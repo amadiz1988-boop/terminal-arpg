@@ -225,7 +225,6 @@ let authenticated = false,
   mapInfoLoadingId = '',
   mapInfoRequestId = 0,
   selectedWorldMapId = '',
-  selectedWorldMapCategory = 'towns',
   characterSheetOpen = false,
   skillTreeData = null,
   skillTreeLayouts = null,
@@ -2951,7 +2950,7 @@ async function loadFarmMapAvailability() {
           !Array.isArray(data?.worldMap?.regions) || !data?.worldMap?.maps)
         throw new Error('掛機地圖開放資料格式錯誤');
       if (farmMapAvailabilityPromise === loading && owner.isCurrent()) {
-        farmMapAvailabilityData = data;
+        farmMapAvailabilityData = globalThis.RainbowWorldMap?.nameMaps?.(data, RainbowWorldMapConfig) ?? data;
         farmMapAvailabilityLoadedAt = Date.now();
       }
       return data;
@@ -3268,19 +3267,14 @@ function syncGrindTargetSummary(state = lastState) {
     : '目標：尚未設定';
 }
 function renderWorldMapNodes() {
-  const view = farmMapAvailabilityData?.worldMap;
-  renderWorldMapDestinationList();
-  if (!view) return;
+  const data = farmMapAvailabilityData;
+  $('#worldMapSavedTown').textContent = `儲存據點：${data?.player?.savedTown?.name ?? '尚未設定'}`;
+  $('#worldMapSavedTownHint').classList.toggle('hidden', data?.player?.savedTownSetupRequired !== true);
+  if (!data?.worldMap) return;
   const image = $('#worldMapImage');
-  const asset = '/ro/client/world-map/rainbow-world-map.png';
-  image.dataset.gameSrc = asset;
-  if (image.getAttribute('src') !== asset) image.src = asset;
+  if (!image.getAttribute('src')) image.src = image.dataset.gameSrc;
   $('#worldMapCanvas').onclick = null;
-  RainbowWorldMap.mount({view, config: RainbowWorldMapConfig,
-    nodes: $('#worldMapNodes'), image, detail: $('#worldMapDetail'),
-    select: id => view.maps[id]?.category === 'TOWN'
-      ? selectTownWorldMap(id) : selectWorldMap(id),
-    show: showWorldMapDetail, close: () => closeWorldMapDetail()});
+  mountRainbowBridge(data);
 }
 function setSelectedWorldMap(mapId) {
   selectedWorldMapId = mapId;
@@ -3308,111 +3302,46 @@ function showWorldMapDetail() {
   $('#worldMapOverlay .world-map-destinations').inert = true;
   $('#worldMapDetail').querySelector('button')?.focus();
 }
-async function selectWorldMap(mapId) {
+async function selectWorldMap(mapId, { from = null } = {}) {
+  // `from`: the 前往 key of a list row. It goes straight to the confirm step and the page of the map stays closed.
   const summary = farmMapAvailabilityData?.worldMap?.maps?.[mapId];
   if (!summary || !farmMapAvailabilityData?.maps?.some((row) =>
     row.map === mapId && row.farmSelectionAvailable)) return;
   $('#worldMapNotice').classList.add('hidden');
-  const category = farmMapAvailabilityData.destinationList?.wild?.some((row) => row.map === mapId)
-    ? 'wild' : 'caves';
-  if (selectedWorldMapCategory !== category && !$('#worldMapRegionSearch').value.trim()) {
-    selectedWorldMapCategory = category;
-    renderWorldMapDestinationList();
-  }
-  setSelectedWorldMap(mapId);
+  if (!from) setSelectedWorldMap(mapId);
   const map = summary;
-  if (selectedWorldMapId !== mapId) return;
   const detail = $('#worldMapDetail');
-  if (detail.classList.contains('hidden')) worldMapDetailTrigger = document.activeElement;
-  const title = document.createElement('h3');
-  title.id = 'worldMapDetailTitle';
-  title.textContent = `${map.name} ${map.id}（${RainbowWorldMap.rangeText(map.fullLevelRange)}）`;
-  const heading = document.createElement('div');
-  heading.className = 'world-map-detail-heading';
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.textContent = '關閉';
-  close.onclick = () => closeWorldMapDetail();
-  heading.append(title, close);
-  const floorPicker = document.createElement('section');
-  floorPicker.className = 'world-map-floor-picker';
-  const region = farmMapAvailabilityData.worldMap.regions.find((candidate) =>
-    candidate.mapIds?.includes(mapId),
-  );
-  const relatedMaps = (summary.dungeon
-    ? Object.values(farmMapAvailabilityData.worldMap.maps).filter(
-        (candidate) => candidate.dungeon?.id === summary.dungeon.id,
-      )
-    : (region?.mapIds ?? [])
-        .map((candidateMapId) => farmMapAvailabilityData.worldMap.maps[candidateMapId])
-        .filter(Boolean)
-  ).sort(
-    (a, b) =>
-      (a.dungeon?.order ?? Number.MAX_SAFE_INTEGER) -
-        (b.dungeon?.order ?? Number.MAX_SAFE_INTEGER) ||
-      a.id.localeCompare(b.id),
-  );
-  if (relatedMaps.length > 1) {
-    const floorTitle = document.createElement('b');
-    floorTitle.textContent = summary.dungeon
-      ? `${summary.dungeon.name}樓層`
-      : region?.labelKind === 'red' ? `${region.name}樓層` : '同區域地圖';
-    const floorButtons = document.createElement('div');
-    floorButtons.className = 'world-map-floor-buttons';
-    for (const floor of relatedMaps) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'world-map-floor-button';
-      button.dataset.mapId = floor.id;
-      button.classList.toggle('selected', floor.id === mapId);
-      button.setAttribute('aria-pressed', String(floor.id === mapId));
-      button.textContent = `${floor.dungeon?.floorLabel ?? floor.name}　${levelRangeText(floor.levelRange)}`;
-      button.onclick = () => void selectWorldMap(floor.id);
-      floorButtons.append(button);
-    }
-    floorPicker.append(floorTitle, floorButtons);
-  }
-  const monsterTitle = document.createElement('b');
-  monsterTitle.textContent = '主要怪物';
-  const monsters = document.createElement('ul');
-  for (const monster of map.primaryMonsters ?? []) {
-    const row = document.createElement('li');
-    row.textContent = `${monster.name}　Lv.${monster.level}　${monster.count} 隻`;
-    monsters.append(row);
-  }
+  if (!from && detail.classList.contains('hidden')) worldMapDetailTrigger = document.activeElement;
   const controls = document.createElement('div');
   controls.className = 'controls';
   const availability = farmMapAvailabilityFor(mapId);
   const farmSelectionAvailable = farmMapSelectionAvailable(mapId, summary);
   const buttonState = availability?.buttonState ?? 'UNAVAILABLE_MAP';
-  const teleportInfo = document.createElement('p');
-  teleportInfo.className = 'world-map-teleport-info';
-  teleportInfo.textContent = `地圖需求：${availability?.minLevel ? `Base Lv.${availability.minLevel}` : '未開放'}　傳送費：${availability?.cost === 0 ? '免費' : Number.isFinite(availability?.cost) ? `${availability.cost} Zeny` : '待確認'}　冷卻：${availability?.cooldownSeconds || farmMapAvailabilityData?.cooldownSeconds || 60} 秒`;
-  const apply = document.createElement('button');
-  apply.type = 'button';
-  apply.className = 'primary';
-  if (farmSelectionAvailable) {
+  const apply = from ?? document.createElement('button');
+  if (!from && farmSelectionAvailable) {
+    apply.type = 'button';
+    apply.className = 'lg-key primary';
     apply.textContent = buttonState === 'ALREADY_ON_TARGET_MAP' ? '已經在該地圖'
-      : buttonState === 'LEVEL_TOO_LOW' ? `需要 Base Lv.${availability.minLevel}`
+      : buttonState === 'LEVEL_TOO_LOW' ? `要 ${availability.minLevel} 級才能去`
         : buttonState === 'WORLD_MAP_TELEPORT_COOLDOWN'
           ? `${worldMapCooldownLeft(availability)} 秒後可再次傳送`
           : buttonState === 'INSUFFICIENT_ZENY'
             ? `Zeny 不足：需 ${availability.cost}，現有 ${availability.currentZeny}`
-            : '設定掛機地圖';
+            : '前往';
     apply.disabled = buttonState !== 'AVAILABLE';
     if (buttonState === 'WORLD_MAP_TELEPORT_COOLDOWN')
       startWorldMapCooldown(apply, availability,
         (left) => { apply.textContent = left > 0 ? `${left} 秒後可再次傳送` : '冷卻已結束，點擊重新確認'; },
         () => { if (selectedWorldMapId === mapId) void selectWorldMap(mapId); });
   }
-  apply.onclick = () => {
+  const ask = () => {
     if (worldMapTravelPresentation?.state !== 'MAP_PORTAL_OPEN') return;
     const confirm = $('#worldMapConfirm');
-    $('#worldMapConfirmTitle').textContent = `是否設定 ${map.name} 為掛機地圖？需要補給時，先前往世界樹，完成後自動前往此地掛機。`;
+    $('#worldMapConfirmTitle').textContent = `前往${map.name}？`;
     $('#worldMapConfirmCost').textContent =
-      `傳送費用：${availability?.cost === 0 ? '免費' : `${availability?.cost ?? '待確認'} Zeny`}`;
+      `需要補給時會先去世界樹，補完再自動去掛機。\n傳送費用：${availability?.cost === 0 ? '免費' : `${availability?.cost ?? '待確認'} Zeny`}`;
     const submit = $('#worldMapConfirmSubmit');
-    submit.textContent = '設定掛機地圖';
+    submit.textContent = '確認前往';
     submit.disabled = false;
     prepareWorldMapTravelFilm('high');
     confirm.classList.remove('hidden');
@@ -3481,96 +3410,15 @@ async function selectWorldMap(mapId) {
     };
     submit.focus();
   };
+  if (from) {
+    if (farmSelectionAvailable && buttonState === 'AVAILABLE') ask();
+    return;
+  }
+  apply.onclick = ask;
   controls.append(apply);
-  detail.replaceChildren(
-    heading,
-    teleportInfo,
-    floorPicker,
-    monsterTitle,
-    monsters,
-    controls,
-  );
+  const { heading, teleportInfo, floorPicker, monsters } = rainbowMapDetail(map, availability, { close: () => closeWorldMapDetail(), select: (id) => void selectWorldMap(id) });
+  detail.replaceChildren(heading, teleportInfo, floorPicker, monsters, controls);
   showWorldMapDetail();
-}
-function renderWorldMapDestinationList() {
-  const input = $('#worldMapRegionSearch');
-  const list = $('#worldMapRegionIndex');
-  const tabs = $('#worldMapCategoryTabs');
-  const categories = [
-    { id: 'towns', label: '城鎮' },
-    { id: 'wild', label: '野外' },
-    { id: 'caves', label: '洞穴' },
-  ];
-  $('#worldMapSavedTown').textContent =
-    `儲存據點：${farmMapAvailabilityData?.player?.savedTown?.name ?? '尚未設定'}`;
-  $('#worldMapSavedTownHint').classList.toggle('hidden',
-    farmMapAvailabilityData?.player?.savedTownSetupRequired !== true);
-  const render = () => {
-    tabs.replaceChildren(...categories.map((category) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.role = 'tab';
-      button.id = `worldMapTab-${category.id}`;
-      button.textContent = category.label;
-      button.dataset.category = category.id;
-      button.setAttribute('aria-controls', 'worldMapRegionIndex');
-      button.setAttribute('aria-selected', String(selectedWorldMapCategory === category.id));
-      button.tabIndex = selectedWorldMapCategory === category.id ? 0 : -1;
-      button.onclick = () => {
-        input.value = '';
-        $('#worldMapNotice').classList.add('hidden');
-        closeWorldMapDetail({ restoreFocus: false });
-        selectedWorldMapCategory = category.id;
-        render();
-      };
-      button.onkeydown = (event) => {
-        const offset = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-        if (!offset) return;
-        event.preventDefault();
-        const index = categories.findIndex((entry) => entry.id === category.id);
-        input.value = '';
-        $('#worldMapNotice').classList.add('hidden');
-        closeWorldMapDetail({ restoreFocus: false });
-        selectedWorldMapCategory = categories[(index + offset + categories.length) % categories.length].id;
-        render();
-        tabs.querySelector(`[data-category="${selectedWorldMapCategory}"]`)?.focus();
-      };
-      return button;
-    }));
-    list.setAttribute('aria-labelledby', `worldMapTab-${selectedWorldMapCategory}`);
-    list.dataset.category = selectedWorldMapCategory;
-    const worldMaps = farmMapAvailabilityData?.worldMap?.maps ?? {};
-    // G8L-236: the search box searches items only (rainbow-item-search.js, absent in app.js-only harnesses).
-    if (globalThis.RainbowItemSearch?.mountQuery(list, input, farmMapAvailabilityData, selectWorldMap)) return;
-    // Save hubs and service interiors stay server destinations but are not towns.
-    const rows = (farmMapAvailabilityData?.destinationList?.[selectedWorldMapCategory] ?? [])
-      .filter((row) => selectedWorldMapCategory !== 'towns' ||
-        (worldMaps[row.map]?.category === 'TOWN' && !/_in\d*$/.test(row.map)));
-    const listed = RainbowWorldMap.listRows(rows, worldMaps);
-    const nameCount = new Map();
-    for (const row of rows) nameCount.set(row.name, (nameCount.get(row.name) ?? 0) + 1);
-    list.replaceChildren(...listed
-      .map((row) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'world-map-destination';
-        button.dataset.mapId = row.map;
-        button.dataset.category = selectedWorldMapCategory;
-        button.title = row.name;
-        const name = document.createElement('span');
-        const level = selectedWorldMapCategory === 'towns' && !row.range ? '' : `（${RainbowWorldMap.rangeText(row.range)}）`;
-        name.textContent = `${row.name}${nameCount.get(row.name) > 1 ? ` ${row.map}` : ''}${level}`;
-        button.append(name);
-        button.classList.toggle('long-name', [...row.name.replace(/\s/g, '')].length > 12);
-        button.onclick = () => {
-          if (selectedWorldMapCategory === 'towns') selectTownWorldMap(row.map);
-          else void selectWorldMap(row.map);
-        };
-        return button;
-      }));
-  };
-  input.oninput = render;
-  render();
 }
 async function ensureWorldMapTravelPresentation() {
   if (worldMapTravelPresentation) return worldMapTravelPresentation;
@@ -3797,7 +3645,6 @@ async function openWorldMap() {
   }
   if (!presentation.open()) return;
   $('#worldMapNotice').classList.add('hidden');
-  selectedWorldMapCategory = 'towns';
   RainbowWorldMap.cancelPendingTap();
   closeWorldMapDetail({ restoreFocus: false });
   $('#worldMapOverlay').classList.remove('hidden');
@@ -3983,7 +3830,7 @@ function selectTownWorldMap(mapId) {
   if (supplyTravelRefused(mapId)) { showWorldMapNotice(globalThis.SupplyTravelGuard.SUPPLY_TRAVEL_BLOCKED_TEXT); return; }
   const trigger = document.activeElement;
   const confirm = $('#worldMapConfirm');
-  $('#worldMapConfirmTitle').textContent = `是否前往 ${town.name ?? town.map}？抵達後回城待機。`;
+  $('#worldMapConfirmTitle').textContent = `前往${town.name ?? town.map}？抵達後回城待機。`;
   $('#worldMapConfirmCost').textContent = '傳送費用：免費';
   const submit = $('#worldMapConfirmSubmit');
   submit.textContent = '前往城鎮';
@@ -6638,12 +6485,16 @@ const worldMapZoom = globalThis.MapZoom?.attach({
   viewport: $('#worldMapOverlay .world-map-stage'),
   content: $('#worldMapCanvas'),
   label: '彩虹橋地圖',
+  cover: true,
   onGesture: () => RainbowWorldMap.cancelPendingTap(),
+  onMove: (model) => aimRainbowYou(model),
 });
-$('#openWorldMap').onclick = () =>
+$('#openWorldMap').onclick = () => {
+  prepareRainbowBridge();
   void openWorldMap().catch((error) => {
     $('#grindTargetSummary').textContent = error.message;
   });
+};
 $('#closeWorldMap').onclick = closeWorldMap;
 $('#worldMapDetailBackdrop').onclick = () => closeWorldMapDetail();
 $('#persistentLifeTimelineToggle')?.addEventListener('click', () => {

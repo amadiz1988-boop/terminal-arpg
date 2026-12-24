@@ -55,11 +55,11 @@ export const DIRT_FS = [
   '  vec2 id = floor(q * 8.0), p = (fract(q * 8.0) - 0.5 - 0.4 * (vec2(rn(id + 10.0), rn(id + 20.0)) - 0.5)) / 8.0; float turn = rn(id) * 3.1; p = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * p;',
   '  vec4 n = tf4(vec4(q.x * 4.0 + 7.0, along.x * 60.0, t.x + 3.0, t.x + 40.0), vec4(q.y * 3.0 + 7.0, along.y * 4.0, t.y + 3.0, t.y + 40.0), vec4(FAR, FAR, TILE.xx), vec4(FAR, FAR, TILE.yy));',
   '  vec4 m = tf4(vec4(t.x + 0.75 * (n.z - 0.5), p.x * 40.0 + id.x * 9.0, p.x * 28.0 + id.y * 7.0, p.x * 40.0 + 31.0), vec4(t.y + 0.75 * (n.w - 0.5), p.y * 40.0 + id.y * 9.0, p.y * 28.0 + id.x * 7.0, p.y * 40.0), vec4(TILE.x, FAR, FAR, FAR), vec4(TILE.y, FAR, FAR, FAR));',
-  '  float fp = step(mix(0.80, 0.55, smoothstep(0.55, 0.68, q.y)), rn(id + 30.0)) * mix(0.4, 1.0, rn(id + 40.0)) * smoothstep(1.1, 0.35, length(p / vec2(0.022, 0.032)) + 0.8 * (m.y - 0.5))',
+  '  float fp = step(mix(0.80, 0.55, smoothstep(0.55, 0.68, q.y)), rn(id + 30.0)) * mix(0.4, 1.0, rn(id + 40.0)) * (1.0 - smoothstep(0.35, 1.1, length(p / vec2(0.022, 0.032)) + 0.8 * (m.y - 0.5)))',
   '    * (0.85 + 0.15 * sin(length(p * vec2(1.3, 0.8) + vec2(0.012, -0.02) + 0.014 * m.w) * 620.0)) * smoothstep(0.05, 0.7, m.z);',
   '  float film = smoothstep(0.40, 0.78, n.x) * (0.45 + 0.55 * n.y);', // 擦過沒擦乾淨的油膜：順著擦的方向一絲絲
   '  float dust = 0.0; for (int k = 0; k < 2 + int(uPart); k++) { vec2 g = q * (k == 0 ? 34.0 : 71.0) + float(k) * 13.0, c = floor(g); float sz = (k == 0 ? 0.10 : 0.16) * mix(0.35, 1.0, rn(c + 50.0));',
-  '    dust = max(dust, step(0.80, rn(c)) * smoothstep(sz, 0.0, length(fract(g) - 0.5 - 0.7 * (vec2(rn(c + 10.0), rn(c + 20.0)) - 0.5))) * (0.3 + 0.7 * rn(c + 30.0))); }',
+  '    dust = max(dust, step(0.80, rn(c)) * (1.0 - smoothstep(0.0, sz, length(fract(g) - 0.5 - 0.7 * (vec2(rn(c + 10.0), rn(c + 20.0)) - 0.5)))) * (0.3 + 0.7 * rn(c + 30.0))); }',
   '  o = vec4(clamp(0.5 * film + 0.9 * dust + 0.85 * fp, 0.0, 1.0), fbm(q * 4.0), fbm(q * 14.0 + 3.0), clamp((m.x - 0.5) * 2.1 + 0.5, 0.0, 1.0)); }',
 ].join(NL);
 
@@ -97,10 +97,10 @@ const S_HEAD = '  vec4 dirt = texture(uDirt, vUv); float wv = 0.0, rim = 0.0; ve
 const S_GONE = '  float fogGone = smoothstep(0.02, 0.3, wv - 0.05 * dirt.g) * smoothstep(dirt.b * 0.7, dirt.b * 0.7 + 0.3, uBack);'; // uBack：雨天最後一筆後 1.2～3.8 秒 1→0，濕玻璃的水氣一塊塊咬回（4 秒內和周圍分不出來，使用者 12/17 R5）；霧天、沙天一直是 1，照擦痕圖 8～12 秒長回
 const S_EDGE = `  vec2 hv = (vUv - uHero) * asp; float edge = smoothstep(0.13, 0.30, length(hv * vec2(1.0, 1.25))), wind = min(edge, smoothstep(${WATER.wind[0].toFixed(2)}, ${WATER.wind[1].toFixed(2)}, length(vUv * 2.0 - 1.0)));`; // wind：迎面風把霧、沙往四周吹，中間乾淨（使用者 12/24；fogAt 同一個式子）。edge： 0＝主角那一圈、1＝外面
 const S_ED = 'vec2 e2 = min(vUv, 1.0 - vUv) * asp; float ed = min(e2.x, e2.y);';
-const S_BEV = 'smoothstep(0.05, 0.0, ed) * uPane * uK * edge'; // 乾玻璃最外圈那一條有幾成（0＝不在邊上）
+const S_BEV = '(1.0 - smoothstep(0.0, 0.05, ed)) * uPane * uK * edge'; // 乾玻璃最外圈那一條有幾成（0＝不在邊上）
 const S_FOG = [
   '  if (uFog + uFilm + uMist + uGlowOn > 0.001) { float path = uTrailOn > 0.5 ? smoothstep(0.1, 0.75, texture(uTrail, vUv).r) : 0.0, dry = 1.0 - max(fogGone, path);',
-  '    float tau = (uFog * 4.0 * smoothstep(0.17 + 0.10 * dirt.g, 0.0, ed) * (0.7 + 0.6 * dirt.b) * wind + (uFilm + uMist * 0.95) * mix(0.12, 1.0, wind) * (0.6 + 0.8 * dirt.g)) * dry * uK + rim * (1.0 - fogGone) * (uFog + uMist) * uK * 0.6;',
+  '    float tau = (uFog * 4.0 * (1.0 - smoothstep(0.0, 0.17 + 0.10 * dirt.g, ed)) * (0.7 + 0.6 * dirt.b) * wind + (uFilm + uMist * 0.95) * mix(0.12, 1.0, wind) * (0.6 + 0.8 * dirt.g)) * dry * uK + rim * (1.0 - fogGone) * (uFog + uMist) * uK * 0.6;',
 ];
 const S_GLOW = '    if (uGlowOn > 0.0) { float m = (0.72 + 0.5 * dirt.g) * (1.0 - 0.6 * max(fogGone, path)) * mix(0.3, 1.0, edge) * uK;';
 const S_LIGHT = [
@@ -130,7 +130,7 @@ export const COMP_FS = [
   '  if (wv > 0.01) { vec2 px = 1.0 / vec2(textureSize(uScene, 0)), a = vUv - 1.5 * px, b = vUv + 0.5 * px;', // 擦過的地方直接看到場景：4 個雙線性取樣＝4×4 平均，去掉原廠遮擋物網點（OccluderFade.glsl 4×4 Bayer）的格紋
   '    col = mix(col, 0.25 * (texture(uScene, a).rgb + texture(uScene, b).rgb + texture(uScene, vec2(a.x, b.y)).rgb + texture(uScene, vec2(b.x, a.y)).rgb), smoothstep(0.01, 0.2, wv) * min(1.0, uK * 2.0)); }',
   // 沙天邊緣積的細沙（擦過剩 20%）
-  '  if (uSand > 0.001) { float sandM = uSand * (1.0 - 0.8 * fogGone) * uK * smoothstep(0.20 + 0.06 * dirt.g, 0.0, ed) * wind; col = mix(col, mix(col, vec3(0.8, 0.68, 0.5) * (uFogCol.r + uFogCol.g + uFogCol.b) / 2.54, 0.38) + (dirt.g - 0.5) * 0.05, clamp(sandM, 0.0, 0.92)); }',
+  '  if (uSand > 0.001) { float sandM = uSand * (1.0 - 0.8 * fogGone) * uK * (1.0 - smoothstep(0.0, 0.20 + 0.06 * dirt.g, ed)) * wind; col = mix(col, mix(col, vec3(0.8, 0.68, 0.5) * (uFogCol.r + uFogCol.g + uFogCol.b) / 2.54, 0.38) + (dirt.g - 0.5) * 0.05, clamp(sandM, 0.0, 0.92)); }',
   // 玻璃上的水氣（R7）：邊緣厚、中間薄、不規則（貼圖 G、B）；擦過、水滴剛滑過的地方清楚
   ...S_FOG,
   '    vec3 lin = col * col; float t1 = exp(-tau); lin = lin * t1 + texture(uHaze, vUv).rgb * (1.0 - t1); if (vDust > 0.0) air = vec3(3.0, 2.2, 1.3) * texture(uHaze, vUv).a * (1.0 - t1);',

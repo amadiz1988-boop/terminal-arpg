@@ -63,30 +63,6 @@
       ],
       "drops": [
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 750,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 12008,
           "aegisName": "Fire_Arrow_Container",
           "name": "火箭矢筒",
@@ -119,6 +95,14 @@
         {
           "amount": 180,
           "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 750
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 750
         }
       ]
     },
@@ -147,30 +131,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 3750,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 3750,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
         {
           "itemId": 12008,
           "aegisName": "Fire_Arrow_Container",
@@ -204,6 +164,14 @@
         {
           "amount": 180,
           "ratePerTenThousand": 5000
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 3750
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 3750
         }
       ]
     },

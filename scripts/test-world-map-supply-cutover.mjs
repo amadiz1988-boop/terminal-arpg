@@ -122,7 +122,7 @@ for (const id of ['worldMapCategoryTabs', 'worldMapRegionIndex',
   'worldMapConfirmCancel', 'worldMapConfirmSubmit', 'worldMapArrivalToast'])
   assert.ok(html.includes(`id="${id}"`), id);
 assert.doesNotMatch(html, /worldMapTownLabels|world-map-town-labels/);
-assert.match(app, /selectedWorldMapCategory === 'towns'\) selectTownWorldMap\(row\.map\)/);
+assert.match(app, /row\.kind === 'towns'\) selectTownWorldMap\(row\.map\)/);
 // G8L-211 cutover-hub (Web drift, not hub): f34d40cb3 (fix9/10) made the town confirm wait on the pushed arrival bound to its own command and abort signal.
 assert.match(app, /waitForWorldMapAuthority\(state => state\.player\?\.currentMap === mapId, 30000, \{commandId, charId\}, travelSignal\)/);
 assert.match(app, /worldMapTravelPresentation\.preflightAccepted\(/);

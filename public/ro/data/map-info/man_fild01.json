@@ -569,18 +569,6 @@
           "description": "傳說中古老時代射殺過東方小國英雄而遭受詛咒的弓, 因弓本身有詛咒之力量, 所以會降低裝備者的運氣, luk -2；\n遠距離物理攻擊時, 有4%機率對敵人下詛咒\n系列: 弓 攻擊: 125\n重量: 125\n武器等級: 4\n要求等級: 80\n裝備: 進階弓箭手系列"
         },
         {
-          "itemId": 6224,
-          "aegisName": "Bradium",
-          "name": "鈽鐳礦石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在灰暗的塵世所發現的堅硬金屬之一, 雖硬度過高不易精練, 但經過不斷的研究後最近可用於武器強化上。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
-        },
-        {
           "itemId": 4447,
           "aegisName": "Centipede_Card",
           "name": "突變蜈蚣卡片",
@@ -601,6 +589,10 @@
         {
           "amount": 180,
           "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 5
         },
         {
           "amount": 224,

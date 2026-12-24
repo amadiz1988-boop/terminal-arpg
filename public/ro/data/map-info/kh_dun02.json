@@ -67,20 +67,7 @@
       "sourceFiles": [
         "npc/re/mobs/dungeons/kh_dun.txt"
       ],
-      "drops": [
-        {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        }
-      ],
+      "drops": [],
       "zeny": [
         {
           "amount": 800,
@@ -96,6 +83,10 @@
         },
         {
           "amount": 500,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 325,
           "ratePerTenThousand": 5
         }
       ]
@@ -214,18 +205,6 @@
           "description": "散發著紅光的拳套。\nATK增加至(精煉值*精煉值) (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 拳套 攻擊: 100\n重量: 100\n武器等級: 3\n要求等級: 70\n裝備: 祭司系列/武道家系列"
         },
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 13405,
           "aegisName": "Curved_Sword",
           "name": "彎曲劍",
@@ -262,6 +241,10 @@
         {
           "amount": 250,
           "ratePerTenThousand": 100
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 5
         }
       ]
     },
@@ -472,18 +455,6 @@
           "description": "不是刀刃而是以旋轉的鑽孔機所裝備的拳刃。被旋轉的鑽孔機觸碰時不管什麼樣的防禦具都是沒有用的\n有機率讓對方強制解除武裝\nHIT+30\n系列: 拳刃  攻擊: 110\n重量: 140\n武器等級: 4\n要求等級: 55\n裝備: 十字刺客"
         },
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 2517,
           "aegisName": "Vali's_Manteau",
           "name": "貝利的斗篷",
@@ -520,6 +491,10 @@
         {
           "amount": 250,
           "ratePerTenThousand": 100
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 5
         }
       ]
     },
@@ -573,18 +548,6 @@
           "description": "不是刀刃而是以旋轉的鑽孔機所裝備的拳刃。被旋轉的鑽孔機觸碰時不管什麼樣的防禦具都是沒有用的\n有機率讓對方強制解除武裝\nHIT+30\n系列: 拳刃  攻擊: 110\n重量: 140\n武器等級: 4\n要求等級: 55\n裝備: 十字刺客"
         },
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 2517,
           "aegisName": "Vali's_Manteau",
           "name": "貝利的斗篷",
@@ -621,6 +584,10 @@
         {
           "amount": 250,
           "ratePerTenThousand": 500
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 25
         }
       ]
     },

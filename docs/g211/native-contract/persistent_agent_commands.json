@@ -492,7 +492,7 @@
       "strictUnknownFields": true,
       "payload": { "required": {}, "optional": {} },
       "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
-      "statePrecondition": "resident, alive, PERSISTENT_IDLE, no active execution; native skill reset and character cooldown (the cooldown, not a revision CAS, admits one reset; domain key admission, which leaves revision, last_command_id and last_error_code); CONFIRMED result_json {points,skills} (skills = every skill still above level 0 after the reset, any source; unlisted = 0)"
+      "statePrecondition": "resident, alive, PERSISTENT_IDLE, no active execution, battle config pa_job_full off (else JOB_FULL_RESET_DISABLED: every skill is learned); native skill reset and character cooldown (the cooldown, not a revision CAS, admits one reset; domain key admission, which leaves revision, last_command_id and last_error_code); CONFIRMED result_json {points,skills} (skills = every skill still above level 0 after the reset, any source; unlisted = 0)"
     },
     {
       "action": "allocate_stat_point",
@@ -557,6 +557,8 @@
       "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
       "statePrecondition": "runtime resident, fd=0, character alive; native rAthena pc_useitem remains authoritative for item usability, map/state restrictions and cooldowns"
     },
+    {"action": "refine_ten", "category": "item", "dispatcher": "process_refine_ten", "enqueueAdmitted": true, "strictUnknownFields": true, "payload": {"required": {}, "optional": {}}, "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1", "statePrecondition": "resident, fd=0, alive, PERSISTENT_IDLE, no service or NPC interaction in progress (else invalid_transition); in g8l_hub with the World Tree smith available (else REFINE_SERVICE_INVALID); 30 seconds since the last one by the server clock, a character variable (else REFINE_TEN_COOLDOWN); at least one worn item that can be refined, is not rental and is below +10 (else REFINE_TEN_NOTHING); a refusal saves nothing; view admission leaves revision and active intent untouched; CONFIRMED result_json {operation,status,items:[[inventoryIndex,itemId,before,after]],readyAt}"},
+    {"action": "item_lock", "category": "item", "dispatcher": "process_item_lock", "enqueueAdmitted": true, "strictUnknownFields": true, "payload": {"required": {"itemId": "unsigned_integer", "inventoryIndex": "integer", "locked": "boolean"}, "optional": {}}, "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1", "statePrecondition": "resident sd!=nullptr fd=0, alive (else invalid_transition); the bag slot holds itemId (else item_not_found); locked is the state wanted, not a toggle, so a resend changes nothing; view admission leaves revision and active intent untouched; allowed while farming, supplying or in a service; the new state is the slot's fv in the inventory push"},
     {
       "action": "card_insert",
       "category": "item",
@@ -699,14 +701,28 @@
         "required": {
           "npcName": "string",
           "targetMap": "string",
+          "inventoryGeneration": "unsigned_integer"
+        },
+        "optional": {
           "itemId": "unsigned_integer",
           "quantity": "integer",
           "inventoryIndex": "integer",
-          "inventoryGeneration": "unsigned_integer"
-        },
-        "optional": {}
+          "inputs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "required": {
+                "inventoryIndex": "integer",
+                "itemId": "unsigned_integer",
+                "quantity": "integer"
+              },
+              "optional": {}
+            }
+          }
+        }
       },
-      "statePrecondition": "runtime resident, fd=0, service not active, agent_mode=PERSISTENT_IDLE"
+      "statePrecondition": "runtime resident, fd=0, service not active, agent_mode=PERSISTENT_IDLE; exactly one of the single line (itemId, quantity and inventoryIndex together) or inputs (1-50 different slots, sold all together or not at all), else invalid_payload; a locked slot is ITEM_LOCKED"
     },
     {
       "action": "service_refine_item",
@@ -772,18 +788,32 @@
           "charId": "unsigned_integer",
           "npcName": "string",
           "targetMap": "string",
-          "itemId": "unsigned_integer",
-          "quantity": "integer",
           "storId": "unsigned_integer",
           "storageMenuIndex": "integer",
-          "inventoryIndex": "integer",
           "inventoryGeneration": "unsigned_integer",
-          "storageGeneration": "unsigned_integer",
-          "itemIdentity": "object"
+          "storageGeneration": "unsigned_integer"
         },
-        "optional": {}
+        "optional": {
+          "itemId": "unsigned_integer",
+          "quantity": "integer",
+          "inventoryIndex": "integer",
+          "itemIdentity": "object",
+          "inputs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "required": {
+                "inventoryIndex": "integer",
+                "itemId": "unsigned_integer",
+                "quantity": "integer"
+              },
+              "optional": {}
+            }
+          }
+        }
       },
-      "statePrecondition": "authenticated owner, resident fd=0, PERSISTENT_IDLE, exact inventory and account storage identity, rAthena Kafra admission"
+      "statePrecondition": "authenticated owner, resident fd=0, PERSISTENT_IDLE, exact inventory and account storage identity, rAthena Kafra admission; exactly one of the single line (itemId, quantity, inventoryIndex and itemIdentity together) or inputs (1-50 different slots, moved in order up to the first that cannot: CONFIRMED with lines and stoppedAt, REJECTED when none moved), else invalid_payload"
     },
     {
       "action": "service_storage_withdraw",
@@ -797,18 +827,32 @@
           "charId": "unsigned_integer",
           "npcName": "string",
           "targetMap": "string",
-          "itemId": "unsigned_integer",
-          "quantity": "integer",
           "storId": "unsigned_integer",
           "storageMenuIndex": "integer",
-          "storageIndex": "integer",
           "inventoryGeneration": "unsigned_integer",
-          "storageGeneration": "unsigned_integer",
-          "itemIdentity": "object"
+          "storageGeneration": "unsigned_integer"
         },
-        "optional": {}
+        "optional": {
+          "itemId": "unsigned_integer",
+          "quantity": "integer",
+          "storageIndex": "integer",
+          "itemIdentity": "object",
+          "inputs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "required": {
+                "storageIndex": "integer",
+                "itemId": "unsigned_integer",
+                "quantity": "integer"
+              },
+              "optional": {}
+            }
+          }
+        }
       },
-      "statePrecondition": "authenticated owner, resident fd=0, PERSISTENT_IDLE, exact account storage identity and native inventory capacity"
+      "statePrecondition": "authenticated owner, resident fd=0, PERSISTENT_IDLE, exact account storage identity and native inventory capacity; exactly one of the single line (itemId, quantity, storageIndex and itemIdentity together) or inputs (1-50 different slots, moved in order up to the first that cannot: CONFIRMED with lines and stoppedAt, REJECTED when none moved), else invalid_payload"
     },
     {
       "action": "auction_cancel",

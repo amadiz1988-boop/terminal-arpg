@@ -63,18 +63,6 @@
       ],
       "drops": [
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 13,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4035,
           "aegisName": "Hydra_Card",
           "name": "海葵卡片",
@@ -88,6 +76,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 13
+        },
         {
           "amount": 35,
           "ratePerTenThousand": 2750
@@ -164,30 +156,6 @@
           "description": "透著神秘的紫色光芒且年代久遠的老舊箱子。打開來看的話好像有什麼東西會跑出來的樣子。\n\n重量: 20"
         },
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 31,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 104,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4200,
           "aegisName": "Megalith_Card",
           "name": "邪惡摩艾卡片",
@@ -204,6 +172,14 @@
         {
           "amount": 180,
           "ratePerTenThousand": 50
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 31
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 104
         }
       ]
     },
@@ -265,18 +241,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 53,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4308,
           "aegisName": "Tri_Joint_Card",
           "name": "三葉蟲卡片",
@@ -309,6 +273,10 @@
         {
           "amount": 750,
           "ratePerTenThousand": 70
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 53
         }
       ]
     },
@@ -370,18 +338,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 125,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 2147,
           "aegisName": "Round_Buckler",
           "name": "圓形鋁盾",
@@ -392,18 +348,6 @@
           "defense": 90,
           "slots": 1,
           "description": "普遍廣泛被使用的圓形盾牌, 外框上使用鋁以加強防禦力。\n系列: 盾牌 防禦: 90\n重量: 60\n要求等級: 22\n裝備: 初學者以外的全部進階職業"
-        },
-        {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 82,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
         },
         {
           "itemId": 4223,
@@ -434,6 +378,14 @@
         {
           "amount": 1500,
           "ratePerTenThousand": 15
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 125
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 82
         }
       ]
     },
@@ -463,18 +415,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 625,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 2147,
           "aegisName": "Round_Buckler",
           "name": "圓形鋁盾",
@@ -485,18 +425,6 @@
           "defense": 90,
           "slots": 1,
           "description": "普遍廣泛被使用的圓形盾牌, 外框上使用鋁以加強防禦力。\n系列: 盾牌 防禦: 90\n重量: 60\n要求等級: 22\n裝備: 初學者以外的全部進階職業"
-        },
-        {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 410,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
         },
         {
           "itemId": 4223,
@@ -527,6 +455,14 @@
         {
           "amount": 1500,
           "ratePerTenThousand": 75
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 625
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 410
         }
       ]
     },
@@ -632,30 +568,6 @@
           "description": "不會融化因魔法處理過的銳利的冰角,所縫紉成的鞭子\n系列: 鞭子  攻擊: 110\n重量: 70 屬性 :水\n武器等級: 3\n要求等級: 30\n裝備: 舞孃"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 90,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 19,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 4167,
           "aegisName": "Neraid_Card",
           "name": "奈利蟲卡片",
@@ -684,6 +596,14 @@
         {
           "amount": 100,
           "ratePerTenThousand": 125
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 90
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 19
         }
       ]
     }
