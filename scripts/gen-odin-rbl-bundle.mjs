@@ -190,6 +190,29 @@ export const EFFECT_PICTURE_SWAPS = Object.freeze([
 ]);
 export const effectPictureFill = code => swapped('Core/Client.js', EFFECT_PICTURE_SWAPS, code);
 export const effectPicture = swapPlugin('g8l-effect-picture', 'Core/Client.js', effectPictureFill);
+// G8L-211 當機修正（g211-fps-actors 12/24）：原廠有幾處，一個事件就會丟錯；事件是從我們的舞台餵進去的，丟錯整個舞台退出，玩家看到「地圖準備中」。
+//   用真的打包檔把每一種事件 × 誰在誰不在 × 全部技能編號餵過一遍找出來的（守著的測試：test-g211-odin-event-crash.mjs）。每一處只補那一個字，其餘照原廠；vendor 檔不動。
+export const CRASH_SWAPS = Object.freeze({
+  'Engine/MapEngine/Entity.js': [
+    [/\t\tif \(srcEntity\.falcon\) \{\n/, '\t\tif (srcEntity.falcon && dstEntity) {\n'], // 帶獵鷹的人放閃電衝擊、獵鷹突擊，對象不在畫面裡（剛死、隱身、在視野外）：只略過飛撲那一段。上游後來加了同一個保護，照搬
+    [/\t\tif \(srcEntity\.wug\) \{\n/, '\t\tif (srcEntity.wug && dstEntity) {\n'], // 帶狼的人放狼襲、狼咬，同上
+    [/if \(srcEntity && dstEntity && pkt\.action != SkillAction\.SPLASH\) \{/, 'if (srcEntity && dstEntity && pkt.action != SkillAction.SPLASH && pkt.SKID != SkillId.WZ_HEAVENDRIVE) {'], // 大地尖刺是地面技：尖刺在施放那一格長一次（Skill.js onSkillToGround）。打中每個目標時原廠又叫一次、沒給位置而丟錯，原廠的封包迴圈會接住，所以玩家本來就只看得到一次；不攔的話 30 隻怪會多長 750 根
+    // 狀態：沒帶秒數的封包（0x196）本來就沒有 val，原廠其他地方都先看有沒有，只有這幾個沒看（偽裝、召喚球、隱形力場、影子型態、旋轉刀、氏族）
+    ...['RollCounter', 'Camouflage', 'Summon1', 'Summon2', 'Summon3', 'Summon4', 'Summon5', 'Stealthfield', 'Shadowform'].map(k => [new RegExp(`entity\\.${k} = pkt\\.val\\[0\\];`), `entity.${k} = pkt.val ? pkt.val[0] : 0;`]),
+    [/case StatusConst\.CLAN_INFO:\n/, 'case StatusConst.CLAN_INFO:\n\t\t\tif (!pkt.val) {\n\t\t\t\tbreak;\n\t\t\t}\n'],
+  ],
+  'DB/Effects/EffectTable.js': [
+    [/\[Params\.Init\.position\[0\] \+ i, Params\.Init\.position\[1\] \+ j\]/, '[Params.Inst.position[0] + i, Params.Inst.position[1] + j]'], // 大地尖刺（142）本身也改成不會丟錯（NPC 特效也可能叫它）：Init.position 是「有給才有」，Inst.position 是 spamEffect 算好的，有給時兩個一樣
+    [/\t\t\t\t\t\tParams\.Init\.position\[0\],\n\t\t\t\t\t\tParams\.Init\.position\[1\],\n\t\t\t\t\t\tParams\.Inst\.endTick,/, '\t\t\t\t\t\tParams.Inst.position[0],\n\t\t\t\t\t\tParams.Inst.position[1],\n\t\t\t\t\t\tParams.Inst.endTick,'], // 地面瞄準圈（513），同上
+    [/\t\t\t\tconst entity = Params\.Init;\n/, '\t\t\t\tconst entity = Params.Init.ownerEntity;\n'], // 風車突進（ef_rush_windmill）：把參數當成角色用，一放就丟錯；同檔其他 18 處都是讀 ownerEntity
+    [/const AbyssEffects = SongEffects\.AbyssEffects;/, 'const AbyssEffects = SongEffects.AbyssEffects();'], // 深淵之中（詩人＋舞孃合奏，284_ground）：Songs.js 只有這一首是函式，其他都是清單；拿函式當清單用，一施放就丟錯。上游後來改成清單
+  ],
+  'DB/Skills/SkillEffect.js': [
+    [/SkillEffect\[SK\.ML_BRANDISH\] = SkillEffect\[SK\.KN_BRANDISH\];/, 'SkillEffect[SK.ML_BRANDISH] = SkillEffect[SK.KN_BRANDISHSPEAR];'], // 傭兵的怒爆槍抄錯名字，抄到不存在的一列：只要有人放就丟錯（上游最新版還是錯的）
+  ],
+});
+export const crashFill = (file, code) => swapped(file, CRASH_SWAPS[file], code);
+export const crashGuard = { name: 'g8l-crash-guard', transform(code, id) { const file = Object.keys(CRASH_SWAPS).find(f => id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${f}`)); return file ? crashFill(file, code) : null; } };
 const workerLoads = { name: 'g8l-worker-loads', transform(code, id) {
   const file = id.replaceAll('\\', '/');
   if (file.endsWith('/vendor/rbl/Loaders/Ground.js')) return groundFill(code);
@@ -300,7 +323,7 @@ const preloadOf = (source, dir) => {
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, damageNumber, idleClean, workerPair, effectPicture],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, damageNumber, idleClean, workerPair, effectPicture, crashGuard],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)
