@@ -221,7 +221,7 @@ try {
   if (!browserExited()) { chrome.kill(); await once(chrome,'exit'); }
   server.closeAllConnections();
   await new Promise(done => server.close(done));
-  if (profile) { assert.ok(resolve(profile).startsWith(resolve(tmpdir()) + sep + 'g171-chrome-')); rmSync(profile,{recursive:true,force:true,maxRetries:20,retryDelay:250}); }
+  if (profile) { assert.ok(resolve(profile).startsWith(resolve(tmpdir()) + sep + 'g171-chrome-')); try { rmSync(profile,{recursive:true,force:true,maxRetries:20,retryDelay:250}); } catch (error) { console.error('profile not removed', error.code); } }
   results.cleanup = {browserPid:chrome?.pid, browserStopped:browserExited(), browserExitCode:chrome?.exitCode,
     browserSignalCode:chrome?.signalCode, serverStopped:!server.listening, profileRemoved:!profile || !existsSync(profile)};
   if (evidence) writeFileSync(join(evidence,'browser-result.json'),JSON.stringify(results,null,2)+'\n');

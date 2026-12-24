@@ -69,14 +69,20 @@ async function checks(transform) {
     assert.equal(await J(() => document.querySelector('#inventoryList .is-compared')?.dataset.inventoryIndex), '3');
     assert.equal(await compare(9), '', 'no figures: no comparison'); await J(() => showWornComparison()); assert.equal(await J(() => document.querySelectorAll('.is-compared, .is-under-sheet').length), 0);
 
+    // A tap opens 道具說明 also for an item with no picture (the tiles carry no names); the next tile can be tapped beside it; its button says the wear word.
+    const detail = () => J(() => { const w = document.getElementById('cardArtPreview'); return w.classList.contains('hidden') ? null : [document.getElementById('itemDetailName').textContent, document.getElementById('cardArtPreviewAction').textContent.trim()]; });
+    const tap = async i => { await page.click(`#inventoryList [data-inventory-index="${i}"]`); await page.waitForFunction(n => document.querySelector('#inventoryList .is-compared')?.dataset.inventoryIndex === String(n), i, {timeout: 3000}).catch(() => {}); return detail(); };
+    assert.deepEqual(await tap(5), ['劍', '穿上']); assert.deepEqual(await tap(3), ['厚衣', '換上'], 'the next tile, with the window open'); assert.deepEqual(await tap(7), ['甲衣', '卸下']);
+    await page.keyboard.press('Escape'); assert.equal(await detail(), null);
+
     // 裝備: the same tiles by kind, and 服飾 on its own page.
     await show('equipment');
     assert.deepEqual(await order('#equipmentInventoryList'), [5, 3, 7, 10, 8, 9]); await page.click('[data-gear-kind="card"]'); assert.deepEqual(await order('#equipmentInventoryList'), [6]); assert.equal(await tile(6, 'em', '#equipmentInventoryList'), '鎧甲');
     await page.click('[data-gear-kind="equipment"]'); assert.equal(await J(() => getComputedStyle(document.getElementById('equipmentInventoryList')).gridTemplateColumns.split(' ').length), 6, 'six across in the shorter bag');
     assert.notEqual(await J(() => getComputedStyle(document.querySelector('#equipment .gear-drop')).backgroundColor), 'rgba(0, 0, 0, 0)', 'without liquid glass the chosen page still has its drop');
     const seen = q => J(s => Boolean(document.querySelector(s)?.getClientRects().length), q);
-    assert.deepEqual([await seen('#costumeEquipment'), await seen('#equipment [data-slot="armor"]')], [false, true]); await page.click('[data-gear-tab="costume"]');
-    assert.deepEqual([await seen('#costumeEquipment'), await seen('#equipment [data-slot="armor"]')], [true, false], '服飾 is a page of its own'); await page.click('[data-gear-tab="gear"]');
+    assert.deepEqual([await seen('#costumeEquipment .equip-slot'), await seen('#equipment [data-slot="armor"]')], [false, true]); await page.click('[data-gear-tab="costume"]');
+    assert.deepEqual([await seen('#costumeEquipment .equip-slot'), await seen('#equipment [data-slot="armor"]')], [true, false], '服飾 is a page of its own'); await page.click('[data-gear-tab="gear"]');
 
     // Glass: one canvas, on the page being looked at; none when leaving it or while the eye is open.
     await page.emulateMedia({reducedMotion: 'no-preference'});
@@ -99,6 +105,7 @@ const MUTANTS = [
   ['整理 does nothing', 'gear-bag.js', "(bagSorted ? a.name", '(false ? a.name'],
   ['every item is starred', 'player-items.js', 'if (Number(item.fv) === 1) icon.append', 'if (true) icon.append'],
   ['the worn mark is gone', 'player-items.js', "if (item.equipped) icon.append(mark('s', '穿'));", ''],
+  ['no picture, no window', 'player-items.js', "node.dataset.cardArtSource = asset?.webPath ?? '';", "if (!asset) return null; node.dataset.cardArtSource = asset.webPath;"],
   ['the card place is gone', 'player-items.js', "if (place) icon.append(mark('em', place[1]));", ''],
   ['倉庫 shows before the server can', 'gear-bag.js', 'lastState?.derived?.portableService === true && globalThis', 'globalThis'],
   ['倉庫 shows with no window to open', 'gear-bag.js', 'portableService === true && globalThis.openPortableService)', 'portableService === true)'],

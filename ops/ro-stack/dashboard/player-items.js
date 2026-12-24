@@ -86,17 +86,15 @@ function attachCardArtPreviewData(node, item, resolved) {
   return art;
 }
 function attachItemDetailData(node, item, resolved) {
-  const art = descriptionArtOf(resolved);
-  if (!art) return null;
-  const asset = art.asset;
-  node.dataset.cardArtSource = asset.webPath;
+  const art = descriptionArtOf(resolved), asset = art?.asset; // no picture: the window still opens, for the bag shows no names
+  node.dataset.cardArtSource = asset?.webPath ?? '';
   node.dataset.cardArtName = localizedItemDisplayName(item);
-  node.dataset.cardArtItemId = String(resolved.itemId ?? item.itemId ?? '');
-  node.dataset.cardArtWidth = String(Number(asset.sourceWidth) || 32);
-  node.dataset.cardArtHeight = String(Number(asset.sourceHeight) || 32);
-  node.dataset.itemAssetRole = art.role;
-  node.dataset.itemDescription = resolved.description ?? item.description ?? '';
-  node.dataset.itemCategory = item.category ?? resolved.category ?? '';
+  node.dataset.cardArtItemId = String(resolved?.itemId ?? item.itemId ?? '');
+  node.dataset.cardArtWidth = String(Number(asset?.sourceWidth) || 32);
+  node.dataset.cardArtHeight = String(Number(asset?.sourceHeight) || 32);
+  node.dataset.itemAssetRole = art?.role ?? '';
+  node.dataset.itemDescription = resolved?.description ?? item.description ?? '';
+  node.dataset.itemCategory = item.category ?? resolved?.category ?? '';
   node.dataset.itemBinId = item.binId ?? '';
   node.dataset.itemKey = item.itemKey ?? '';
   node.dataset.itemAction =
@@ -106,7 +104,7 @@ function attachItemDetailData(node, item, resolved) {
         ? item.equipped ? 'unequip' : item.canEquip === false ? '' : 'equip'
         : item.usable ? 'use' : '';
   node.__roItemDetail = { item, resolved };
-  return asset;
+  return asset ?? null;
 }
 
 function cardArtTouchMode() {
