@@ -302,10 +302,10 @@ function paintHit(P, view, { ms, grade, lay, line = null, hoop = null }) {
 
 // ================ 入口 ================
 // look 哪一種外觀（LOOKS）、view { w, h } 畫面 css px、t 現在（毫秒，和 deadAt 同一個時鐘）、eco 省電（火星、光柱、碎片減半，其他一樣）、over 近鏡頭主角把環擋住幾成（goalAt）。以下可以同時給、都可以不給：
-//   ring { q, x, y, kind, into }｜act 手勢的 scene()（＋ spin { speed, angle }、press { x, y } 轉盤、蓄力建議按哪）｜hit { ms, grade, lay, line, hoop }｜guide { x, y, down, trail, since }
+//   ring { q, x, y, kind, into, press { x, y } 還在等玩家按：指印畫在這裡，圈合上那一刻跟著燒成金色 }｜act 手勢的 scene()（＋ spin { speed, angle }、press { x, y } 轉盤、蓄力建議按哪）｜hit { ms, grade, lay, line, hoop }｜guide { x, y, down, trail, since }
 // 頂點寫進 data（Float32Array(NOTE_CAP × NOTE_FLOATS)），回傳有幾個
 export function noteMesh(data, { look = 'forge', view, t = 0, eco = false, over = 0, ring = null, act = null, spin = null, press = null, hit = null, guide = null }) {
-  const P = pen(data, clamp(Math.min(view.w, view.h) / 393, 0.86, 1.5), eco, 1 - clamp(over)); P.skin = NOTE_SKINS[look] ?? forge; P.view = view; if (ring?.q) paintRing(P, t, ring);
+  const P = pen(data, clamp(Math.min(view.w, view.h) / 393, 0.86, 1.5), eco, 1 - clamp(over)); P.skin = NOTE_SKINS[look] ?? forge; P.view = view; if (ring?.q) { paintRing(P, t, ring); const { q, press: at } = ring, calm = q.lamp >= 0; if (at) pad(P, calm ? 0 : t, at.x, at.y, 0, { idle: true, heat: calm ? Number(q.lamp >= 4) : clamp(q.hot * 2.4) }); }
   if (act?.lay && act.live !== false) {
     const { kind } = act.lay;
     if (kind === 'tap') paintTap(P, t, act); else if (kind === 'spin') paintSpin(P, t, act, press, spin ?? {}); else if (kind === 'hold') paintHold(P, t, act, press); else paintSlide(P, t, act);

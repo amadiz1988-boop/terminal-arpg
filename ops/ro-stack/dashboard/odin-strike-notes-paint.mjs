@@ -79,8 +79,8 @@ export function createNotePaint({ urls, load = fetchBitmap }) {
       hit: hit && hit.grade !== 'miss' ? { ms: t - hit.t, grade: hit.grade, lay: hit.lay, line: hoop ? null : hit.line, hoop: hoop ? [...hit.lay.c, hit.lay.R] : null } : null,
     }, mask, word);
   }
-  // 收圈。q＝heart.at().ring 或 heart.ring(t)；at { x, y, over }（goalAt）；kind＝style().kind
-  const ring = ({ gl, q, at, kind, box, t, eco = false, look = 'forge', mask = null, word = null, into = null }) => (q ? draw(gl, look, box, { t, eco, over: at.over, ring: { q, x: at.x, y: at.y, kind, into } }, mask, word) : 0);
+  // 收圈。q＝heart.at().ring 或 heart.ring(t)；at { x, y, over }（goalAt）；kind＝style().kind；press 還在等玩家按＝指印放哪 { x, y }
+  const ring = ({ gl, q, at, kind, press = null, box, t, eco = false, look = 'forge', mask = null, word = null, into = null }) => (q ? draw(gl, look, box, { t, eco, over: at.over, ring: { q, x: at.x, y: at.y, kind, into, press } }, mask, word) : 0);
 
   function free() { // 演完：圖、頂點、陣列都還回去；程式留著（很小），下次抽到同一種不用再編
     if (gpu) { const { gl } = gpu; for (const t of Object.values(gpu.art)) gl.deleteTexture(t); if (gpu.buffer) gl.deleteBuffer(gpu.buffer); for (const p of Object.values(gpu.programs)) { if (p.vao) gl.deleteVertexArray(p.vao); p.vao = p.at = null; } gpu.art = {}; gpu.bytes = {}; gpu.buffer = null; }
