@@ -1172,7 +1172,7 @@ const nativeLogPresentationState = {
   get lastEventAt() { return lastEventAt; }, set lastEventAt(v) { lastEventAt = v; },
   get eventPollFailures() { return eventPollFailures; }
 };
-const { formatLogTime, eventNode, resetNativeLog, updateNativeLogMap,
+const { formatLogTime, eventNode, logRows, resetNativeLog, updateNativeLogMap,
   renderNativeLogFreshness, renderNativeCombatDelta, renderNativeCombatBatch,
   shouldFollowLog, followLogBottom } = window.GhostIslandNativeLog.createPresentation({
   state: nativeLogPresentationState, document, performance, eventLines, nativeCombatEventIds,
@@ -1181,7 +1181,8 @@ const { formatLogTime, eventNode, resetNativeLog, updateNativeLogMap,
   renderEventDelta: (...args) => renderEventDelta(...args),
   playInterfaceEventSound: (...args) => playInterfaceEventSound(...args),
   requestAnimationFrame: (...args) => requestAnimationFrame(...args),
-  presentCombatEvent: (...args) => presentCombatEvent(...args)
+  presentCombatEvent: (...args) => presentCombatEvent(...args),
+  logParked: list => odinDamageView?.watchRows?.(list) // a kill lights the eye's seam and a beam as it lands, wherever its row is kept
 });
 const combatLogReady = import('/combat-log-push.mjs?v=g285-v1').then(({ createCombatLog, combatEventLine }) => createCombatLog({
   renderBatch: entries => renderNativeCombatBatch(entries),
@@ -1362,7 +1363,7 @@ function loadOdinRblStage() {
         lobbyOwns: map => musicImmersive || Object.hasOwn(userMapPlaylists, map) }, // hub-bgm: the user's lists (and 沉浸模式's, tw-bgm) stay the lobby's while the eye is open
       // R3: each piece the tree lacks (a layer Legacy skips, a map shown as 地圖準備中), once, on the page's render-health channel (as the eye's FX faults were).
       diagnose: (kind, file) => globalThis.playerWebObservability?.record('BROWSER_RENDER_HEALTH', `odin_rbl_missing_${kind}`, 1, 'count', { detail: String(file).slice(0, 160) }),
-      enhance: () => gfxSetting(audioPrefs.gfxEnhance), glassStrength: () => audioPrefs.glassStrength, glassCovered: lobby.sceneryCovered, onGfxLevel: level => { gfxStepped = level; syncGfxControls(); }, // 畫面增強／擋風玻璃: the stage reads them each frame (odin-gfx.mjs, odin-glass.mjs)
+      enhance: () => gfxSetting(audioPrefs.gfxEnhance), glassStrength: () => audioPrefs.glassStrength, glassCovered: hallSeen = lobby.sceneryCovered, onGfxLevel: level => { gfxStepped = level; syncGfxControls(); }, // 畫面增強／擋風玻璃: the stage reads them each frame (odin-gfx.mjs, odin-glass.mjs)
       // G8L-211 resume-freeze: a new WebGL context after iOS took the old one (odin-rbl-context.mjs) wants a fresh base; no context at all reloads the page
       rebase: () => odinSightLink?.rebase?.(), onDead: () => location.reload(),
       onLoading: on => { odinMapLoading = on; odinExplore?.mapLoading(on); } }))))
@@ -1406,9 +1407,40 @@ let odinExplore = null, odinExploreLoad = null, odinExploreField = null, odinFul
 // phone-std 8a: the eye's full screen covers every button that starts a trip or a service, so the two Heimdall films let their decoders go under it; the way out loads them again,
 // one decoder at a time, the World Map's first (it gives up 0.8 s after its trip is accepted; a service waits for its film). 8b: the minimap was covered too.
 function pageCovered() { heimdallMedia?.release(); window.ServiceEntryContext?.film(false); }
+// g211-fps-covered: under the eye's full screen nobody sees the page, so a push keeps its data at once and only owes what it would have drawn: each drawing function asks here
+// first, one last draw a part is kept, in the push's own order. The way out draws them over three frames (HALL_FRAME_ENDS). A window open over the scenery (lobby-stage.mjs
+// sceneryCovered; not loaded yet = maybe) can show these parts: drawn as ever.
+const hallDraws = new Map(), HALL_FRAME_ENDS = new Set(['character', 'bag']);
+let hallSeen = () => true, hallAsked = false, hallDrawing = false;
+const hallHidden = () => document.documentElement.classList.contains('odin-fs') && !hallSeen();
+globalThis.hallOwed = (part, draw) => { // true: kept, the caller draws nothing now
+  if (hallDrawing) return false;
+  if (hallHidden()) { hallDraws.set(part, draw); return true; }
+  hallDraws.delete(part); // the caller's draw is the newer one
+  payHall();
+  return false;
+};
+function payHall() {
+  if (hallAsked || !hallDraws.size) return;
+  hallAsked = true;
+  requestAnimationFrame(drawOwedHall);
+}
+function drawOwedHall() {
+  hallAsked = false;
+  if (hallHidden()) return; // covered again: still owed
+  hallDrawing = true;
+  for (const [part, draw] of hallDraws) {
+    hallDraws.delete(part);
+    try { draw(); } catch (error) { console.error('owed hall draw failed', part, error); reportPushApplyFailure('PUSH_APPLY_FAILED', error); }
+    if (HALL_FRAME_ENDS.has(part)) break;
+  }
+  hallDrawing = false;
+  payHall();
+}
 function pageUncovered() {
   minimapFrame ??= requestAnimationFrame(paintMinimap);
-  followLogBottom($('#log'), true); odinDamageView?.refillBattle?.(); // g211-fps-main: under the full screen the list's scroll and the battle window were left alone (the clocks catch up on their next tick)
+  logRows(); followLogBottom($('#log'), true); odinDamageView?.refillBattle?.(); // g211-fps-main: under the full screen the list's scroll and the battle window were left alone (the clocks catch up on their next tick)
+  renderNativeLogFreshness(); payHall();
   void Promise.resolve(heimdallMedia?.resume()).then(() => window.ServiceEntryContext?.film(true));
 }
 function loadOdinExplore() {
@@ -2045,11 +2077,12 @@ function restartStatePolling({ loadQuest = true } = {}) {
     void refresh({ full: true });
 }
 function setCharacterHeader(c, derived) {
+  if (Number(c.charId) > 0 && Number(c.charId) !== nativeLogCharacterId) resetNativeLog(c.charId);
+  updateNativeLogMap(derived?.map); // never owed: a row's sound asks which map is now (native-log-presentation.js historical)
+  window.ServiceEntryContext?.restore(Number(c.charId));
+  if (globalThis.hallOwed?.('header', () => setCharacterHeader(c, derived))) return;
   if (window.RoAppearanceEnabled) { characterShowcase.character = c; renderCharacterShowcase(); }
   if (window.RoPaperdollFit?.jobChanged(characterShowcase.character, c, derived)) setEquipment(c, characterShowcase.equipment, derived);
-  if (Number(c.charId) > 0 && Number(c.charId) !== nativeLogCharacterId) resetNativeLog(c.charId);
-  updateNativeLogMap(derived?.map);
-  window.ServiceEntryContext?.restore(Number(c.charId));
   const liveBaseLevel = Number(derived?.baseLevel),
     liveJobLevel = Number(derived?.jobLevel),
     classId = Number(derived?.jobId ?? c.classId),
@@ -2141,6 +2174,7 @@ function setCharacter(c, derived) {
     availableStatusPoints = finiteNumber(rawStatusPoints)
       ? Number(rawStatusPoints)
       : null;
+  if (globalThis.hallOwed?.('character', () => setCharacter(c, derived))) return;
   $('#points').textContent = `Status Point ${availableStatusPoints ?? '—'}`;
   $('#statusPointValue').textContent = `${availableStatusPoints ?? '—'}`;
   const labels = {
@@ -2810,7 +2844,7 @@ async function jobChangeAction(body, pendingText, experienceTrace = null) {
 // the novice fallback is only shown for a novice or a job with no showcase body.
 const noviceFallbackAllowed = (c) => !c.look && (Number(c.classId) === 0 || Boolean(characterShowcase.manifest && !showcaseLayersFor(c).body));
 function setEquipment(c, items = [], derived = lastState?.derived, pushed = false) { // pushed: as setInventory (player-items.js), drawn again only when what the slots show changed
-  if (!c) return;
+  if (!c || globalThis.hallOwed?.('equipment', () => setEquipment(c, items, derived, pushed))) return;
   c = window.RoPaperdollFit?.liveCharacter(c, derived) ?? c;
   if (c.look) c = {...c, hair:c.look.hair, hairColor:c.look.hairColor, sex:c.look.sex === 0 ? 'F' : 'M'};
   const shown = [items, inventoryItems, c.name, c.classId, c.sex, c.hair, c.hairColor, JSON.stringify(c.look)], drawn = setEquipment.drawn;
@@ -2894,6 +2928,7 @@ function setEquipment(c, items = [], derived = lastState?.derived, pushed = fals
   }
 }
 function setServices(s) {
+  if (globalThis.hallOwed?.('world', () => setServices(s))) return;
   const node = document.createElement('div');
   node.className = `service ${s.online ? 'ok' : ''}`;
   const indicator = document.createElement('i');
@@ -2910,6 +2945,7 @@ function setServices(s) {
 }
 const lootEmptyPlaceholder = Object.freeze({ name: '尚未撿取物品', amount: '' });
 function setLoot(items) {
+  if (globalThis.hallOwed?.('loot', () => setLoot(items))) return;
   if (Number.isFinite(items)) { // farm.pickups counts successful floor pickups, not item kinds/amounts.
     $('#itemKinds').textContent = '—'; $('#lootTotal').textContent = `${items} 次`;
     const label = document.createElement('span'), row = document.createElement('div');
@@ -3004,6 +3040,7 @@ const afkLabelHold = globalThis.StateDelta?.createLabelHold({ write: writeAfkSta
 // G8L-211: supply is a fixed part of the farm loop (no player switch), so the summary cell always shows the
 // authoritative phase / stage text, or the neutral loop label.
 function setSupplyCycle(live) {
+  if (globalThis.hallOwed?.('supply', () => setSupplyCycle(live))) return;
   const stage = live?.supplyCycle?.stage,
     phaseLabel = supplyPhaseLabels[live?.runtimePhase];
   $('#supplyStage').textContent = phaseLabel ?? supplyStageLabels[stage] ?? '掛機循環待命';
@@ -3322,6 +3359,7 @@ function levelRangeText(range) {
 // 目標 shows only Native's farm target (derived.grindMap, from the pushed grind.map). The Web-saved grindTarget is never shown, and
 // without a Native value the line says 尚未設定 instead of falling back to another map.
 function syncGrindTargetSummary(state = lastState) {
+  if (globalThis.hallOwed?.('target', () => syncGrindTargetSummary(state))) return;
   const transition = state?.grindHubTransition ?? state?.grindTarget?.hubTransition;
   if (transition?.active) {
     $('#grindTargetSummary').textContent =
@@ -4369,7 +4407,7 @@ function applyStateBody(incoming) {
   renderAfkStatus(state, activeTask);
   syncAutomationControls(state);
   // A counter the body does not carry keeps what the screen shows; one that says the same is not written again (g211-fps-main).
-  const write = (selector, text) => { const node = $(selector); if (node.textContent !== String(text)) node.textContent = text; };
+  const write = (selector, text) => { if (globalThis.hallOwed?.(selector, () => write(selector, text))) return; const node = $(selector); if (node.textContent !== String(text)) node.textContent = text; };
   for (const [selector, value] of [['#kills', state.kills],
     ['#baseExpGained', state.baseExpGained], ['#jobExpGained', state.jobExpGained]])
     if (Number.isFinite(Number(value)) && value !== null && value !== '')

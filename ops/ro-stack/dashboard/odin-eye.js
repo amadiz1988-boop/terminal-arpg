@@ -493,7 +493,7 @@
     const { postStart, postFrame, postEnd } = root.roOdinEyePost.create({
       root, doc, win, log, makeCanvas, reduceMotion, st, duration: DUR,
     });
-    const { syncView, revealClip, fullClip, debrisOf, showBattle, fillBattle, battleRows, hideBattle, shownRatio, FULL_GONE } = root.roOdinEyePost.full({ doc, log, win, st, sm, // 全開的視角／裁切／碎片／戰鬥訊息窗；時間軸仍是這裡的 progress
+    const { syncView, revealClip, fullClip, debrisOf, showBattle, battleRows, hideBattle, shownRatio, FULL_GONE } = root.roOdinEyePost.full({ doc, log, win, st, sm, // 全開的視角／裁切／碎片／戰鬥訊息窗；時間軸仍是這裡的 progress
       statsOf: () => options.stats ?? doc.querySelector?.('.hunt-stats-window'), fullK: (t) => fullK(t), at: () => st.t0 + progress(now()), breakT: (s) => breakT(s) });
 
     // The eye outlives anything FX does while reporting a fault.
@@ -732,7 +732,8 @@
       lockFull, // R1d: the page passes Native's explore.mapExplorable
       isOpen: () => st.opened,
       damageLayer: () => st.opened && visible() ? st.damage : null,
-      refillBattle: fillBattle, // 離開全螢幕（app.js pageUncovered）：蓋著的時候沒有逐行補的戰鬥訊息窗，從 LOG 補回最後一頁
+      watchRows: list => st.observer?.observe(list, { childList: true }), // 全螢幕蓋著時戰鬥列收在沒掛上頁面的清單（native-log-presentation.js logRows）：擊殺照樣當下知道
+      refillBattle() { st.observer?.takeRecords?.(); rowsMoved(); battleRows([]); }, // 離開全螢幕（app.js pageUncovered）：收著的列整批搬回來，不是新的列、不是新的擊殺；戰鬥訊息窗接上蓋著時留的那幾列
       acceptDamageCue: () => { syncDamageWindow(); return false; }, // R3: Legacy's Damage draws the numbers (odin-rbl-feed); the eye's own layer is retired with the self-written scene
       projectDamage, projectDamageInto, trackDamage,
       legacyActive: () => st.rblShown, // G8L-211 plan B: Legacy's screen is the scene; its Damage and SoundManager own numbers and hit sounds
