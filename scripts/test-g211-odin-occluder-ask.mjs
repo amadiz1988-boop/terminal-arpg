@@ -132,5 +132,5 @@ for (const [name, from, to, hit, from2, to2] of MUTANTS) void test(`改壞也抓
 });
 
 void test('舞台有裝，而且和貼圖載入接上；裝在原廠檔之外（原廠檔一個字都沒改由 rbl-vendor 測試守）', () => {
-  const stage = code('odin-rbl-stage.mjs'); assert.match(stage, /occluderAsk = installOccluderAsk\(\{ OccluderFade, Camera, loading: texturesLoading \}\)[\s\S]*camera: Camera, ask: occluderAsk \}/);
+  const stage = code('odin-rbl-stage.mjs'); assert.match(stage, /occluderAsk = installOccluderAsk\(\{ OccluderFade, Camera, loading: texturesLoading \}\)[\s\S]*camera: Camera, ask: occluderAsk[ ,]/);
 });
