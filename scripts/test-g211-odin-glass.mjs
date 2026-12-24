@@ -9,7 +9,7 @@
 // - 傷害數字不被玻璃折射：PLAN §5「UI 文字不受影響」；Legacy 的 Damage.render 在後製之前（MapRenderer.js:406 < :427）。
 // - 零卡頓：12/09 使用者「loading 完之後就不要再產生任何卡頓」＝程式在安裝（logo 期間的 boot）時建立並各畫一次，換圖重新登記不再編譯。
 // - G2（使用者 12/09 ②④：正午也要一點光暈＋淡髒污＋反光、鬼影圓；12/10：預設標準、雨中水滴跟風向 windDir 斜流、雷雨更斜）；
-//   PLAN §3 天氣 × 時段表（晨昏光暈最強、夜裡沒有光暈、霧天霧最厚、清晨晨霧、冷／濕地圖夜霧、室內全無）；中控規格「光暈強度依太陽高度角、
+//   PLAN §3 天氣 × 時段表（晨昏光暈最強、夜裡沒有光暈、霧天霧最厚、室內全無；清晨晨霧、冷／濕地圖夜霧只在不是晴天的時候：使用者 12/25「大晴天，結果擋風玻璃四周感覺有霧氣」）；中控規格「光暈強度依太陽高度角、
 //   太陽在鏡頭前方」。成本 0 的情況改成：室內、強度關、晴朗夜晚的溫帶／沙漠。
 // - R5／R7（中控轉使用者 12/22、12/23）：太陽、月亮用真的方向經過目前鏡頭投影到畫面；在背後不畫假太陽，只剩靠它那一側的斜光（GLASS.behind）；綠紫鬼影圓整段拿掉；
 //   水珠是一顆顆真的（odin-glass-water*.mjs），不再有 Heartfelt 的格子水滴場；霧天沒下雨也會凝結出細水珠。
@@ -349,21 +349,29 @@ void test('G2 髒污、反光（使用者 ②）：白天才有；晴天的髒�
   assert.equal(night.dirt, 0); assert.equal(night.sheen, 0);
 });
 
-void test('G2 起霧（PLAN §3）：霧天最厚、陰雨薄、清晨一點晨霧、玻璃濕一點；冷／濕地圖夜霧、溫帶晴夜沒有；沙不算霧；室內沒有', () => {
+void test('G2 起霧（PLAN §3）：霧天最厚、陰雨薄、玻璃濕一點；陰天清晨一點晨霧、冷／濕地圖夜霧；沙不算霧；室內沒有', () => {
   const fog = P('fog', '12:00').fog, rain = P('rain', '12:00').fog, cloudy = P('cloudy', '12:00').fog;
   assert.ok(fog > 0.65 && fog < 0.75, `fog weather: 0.7 of the full mist (使用者 12/10) ${fog}`); assert.ok(rain > 0.1 && rain < 0.5, `rain ${rain}`); assert.ok(cloudy > 0.1 && cloudy < fog, `cloudy ${cloudy}`);
-  assert.equal(P('clear', '12:00').fog, 0, 'clear noon');
-  assert.ok(P('clear', '06:25').fog > 0.2, 'dawn mist');
-  assert.equal(P('clear', '17:40').fog, 0, 'no mist at dusk (only in the morning)');
-  assert.ok(P('clear', '10:30').fog < 0.02, 'the morning mist is gone by mid-morning');
+  assert.ok(P('cloudy', '06:25').fog > cloudy + 0.05, 'overcast dawn: mist');
+  assert.equal(P('cloudy', '17:40').fog, cloudy, 'no mist at dusk (only in the morning)');
+  assert.equal(P('cloudy', '10:30').fog, cloudy, 'the morning mist is gone by mid-morning');
   assert.ok(glassParams(environment('prontera', T('12:00'), 'cloudy'), 1).fog >= 0.3, 'wet glass after rain');
-  assert.equal(P('clear', '23:00').fog, 0, 'temperate clear night');
-  assert.ok(P('clear', '23:00', 'lutie').fog > 0.3, 'snow map night');
-  assert.ok(P('clear', '23:00', 'comodo').fog > 0.2, 'tropic map night');
-  assert.ok(P('clear', '06:25', 'lutie').fog > P('clear', '06:25').fog, 'cold map: thicker');
-  assert.ok(P('clear', '06:25', 'morocc').fog < P('clear', '06:25').fog, 'desert: thinner');
+  assert.ok(P('cloudy', '23:00', 'lutie').fog > 0.3, 'snow map night');
+  assert.ok(P('cloudy', '23:00', 'comodo').fog > P('cloudy', '12:00', 'comodo').fog, 'tropic map night');
+  assert.ok(P('cloudy', '06:25', 'lutie').fog > P('cloudy', '06:25').fog, 'cold map: thicker');
+  assert.ok(P('cloudy', '06:25', 'morocc').fog < P('cloudy', '06:25').fog, 'desert: thinner');
+  assert.equal(P('sand', '06:25', 'morocc').fog, P('cloudy', '06:25', 'morocc').fog, 'sandstorm dawn: all of it, like an overcast one');
   assert.equal(P('sand', '12:00', 'morocc').fog, 0, 'sand is not fog on the glass (G3: sand)');
   assert.equal(P('fog', '12:00', 'prt_in').fog, 0, 'indoor');
+});
+// 使用者 12/25 00:41 正式機（普隆德拉野外、晴）：「現在看起來是大晴天，結果擋風玻璃四周感覺有霧氣」；12/24 也說過晴天玻璃不要像蒙一層霧
+const CLEAR_MAPS = { temperate: 'prontera', tropic: 'comodo', desert: 'morocc', snow: 'lutie', polar: 'xmas', blossom: 'gonryun', autumn: 'payon', industrial: 'einbroch', misty: 'niflheim' };
+void test('晴天玻璃乾的時候四周沒有霧：一整天每 10 分鐘、每一種氣候都是 0；雨剛停還濕著的薄霧照舊', () => {
+  assert.deepEqual(Object.keys(CLEAR_MAPS).sort(), Object.keys(WEATHER_WEIGHTS).filter(c => c !== 'indoor').sort(), 'every climate');
+  for (const [climate, map] of Object.entries(CLEAR_MAPS)) for (let m = 0; m < 1440; m += 10) {
+    const e = environment(map, T(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`), 'clear'); assert.equal(e.climate, climate);
+    assert.equal(glassParams(e, 0).fog, 0, `${climate} ${m / 60}h`); assert.ok(glassParams(e, 1).fog >= 0.15, `${climate} ${m / 60}h, still wet`);
+  }
 });
 
 void test('G2 霧色、光色：白天灰白、夜裡偏藍；光色＝第二段邊緣光色（清晨暖），黃昏更紅，正午近白', () => {
@@ -414,13 +422,13 @@ void test('install G2：每幀把光暈、霧、斜流送進著色器；斜度�
   cam = camYaw(yaw + 90); s.frame(16);
   assert.ok(s.g.params().slant < 0, 'the camera turned: the target follows the same frame (not once a second)');
 });
-void test('install G2：清晨晴天乾玻璃＝只有光暈／霧（不畫水珠）；正午晴天連縮圖都不做；太陽在背後＝光圖不畫（12/24），只剩合成', () => {
-  for (const [lean, dawn, noon, back] of [[false, 5, 2, 1], [true, 5, 4, 2]]) { // 舊玻璃（退回開關）；省力玻璃（12/24 FPS-L1，預設）每格多「1/4 小圖」一筆、浮塵另一筆
+void test('install G2：清晨、正午的晴天乾玻璃＝只有光暈（沒有水珠、沒有霧，連縮圖都不做）；太陽在背後＝光圖不畫（12/24），只剩合成', () => {
+  for (const [lean, noon, back] of [[false, 2, 1], [true, 4, 2]]) { // 舊玻璃（退回開關）；省力玻璃（12/24 FPS-L1，預設）每格多「1/4 小圖」一筆、浮塵另一筆
   const sun = (h, d, p) => () => camLevel(environment('prontera', T(h)).sun.az + d, p), s = recordingSetup({ clock: () => T('06:25'), lean: () => lean, camera: sun('06:25', -14), projection: () => PROJ }); s.g.force({ ms: T('06:25'), weather: 'clear', wet: 0 }); // 太陽在畫面右邊緣外一點
   s.frame(); s.frame(); const before = s.log.draws, wet = s.log.instanced; s.frame(40);
   assert.equal(s.g.diagnostics().active, true); assert.equal(s.g.diagnostics().water, null);
   assert.equal(s.log.instanced, wet, 'no drops'); assert.ok(s.u.uFlare[0] > 0.2); assert.ok(s.u.uSun[0] > 1, 'the light comes from the right');
-  assert.equal(s.log.draws - before, dawn, 'dawn mist, facing the sun: small scene + haze + halo in the mist + light map + composite');
+  assert.equal(s.log.draws - before, noon, 'clear dawn, facing the sun: no mist (使用者 12/25), the same as noon'); assert.equal(s.u.uFog[0], 0);
   const n = recordingSetup({ clock: () => T('12:00'), lean: () => lean, camera: sun('12:00', 0, -50), projection: () => PROJ }); n.g.force({ ms: T('12:00'), weather: 'clear', wet: 0 });
   n.frame(); n.frame(40); const b2 = n.log.draws; n.frame(40);
   assert.equal(n.log.draws - b2, noon, 'noon clear, the sun in the picture: light map + composite only');

@@ -2076,6 +2076,78 @@
       "files": ["ops/ro-stack/dashboard/app.js"],
       "mode": "readonly",
       "definedIn": "ops/ro-stack/dashboard/player-rainbow-bridge.js"
+    },
+    {
+      "name": "$",
+      "files": ["ops/ro-stack/dashboard/gear-bag.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "inventoryLoading",
+      "files": ["ops/ro-stack/dashboard/gear-bag.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "lastState",
+      "files": ["ops/ro-stack/dashboard/gear-bag.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "inventoryItems",
+      "files": ["ops/ro-stack/dashboard/gear-bag.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "localizedItemDisplayName",
+      "files": ["ops/ro-stack/dashboard/gear-bag.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-tables.js"
+    },
+    {
+      "name": "renderInventoryList",
+      "files": ["ops/ro-stack/dashboard/gear-bag.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-items.js"
+    },
+    {
+      "name": "renderGearBag",
+      "files": ["ops/ro-stack/dashboard/app.js", "ops/ro-stack/dashboard/player-items.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/gear-bag.js"
+    },
+    {
+      "name": "bagRows",
+      "files": ["ops/ro-stack/dashboard/player-items.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/gear-bag.js"
+    },
+    {
+      "name": "cardPlaces",
+      "files": ["ops/ro-stack/dashboard/player-items.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/gear-bag.js"
+    },
+    {
+      "name": "gearKind",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/gear-bag.js"
+    },
+    {
+      "name": "bagSorted",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/gear-bag.js"
+    },
+    {
+      "name": "gearMarks",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-items.js"
     }
   ]
 }
