@@ -2,7 +2,7 @@
 // 頁面、scripts/player-crash-report.mjs --fxprobe、scripts/phone-lab-estimate.mjs 共用。
 export const SCENES = Object.freeze({ rain: '世界樹夜雨抬頭', mobs: '普隆德拉野外 30 隻怪', fly: '沉浸運鏡（晴天）' });
 // ?ab=名字：同一個場景，把一項改動的新舊兩種交替量（擺法在 phone-lab.mjs AB），結果兩列：名字-old、名字-new
-export const AB = Object.freeze({ light: '技能光（怪旁邊連放火箭術）', first: '地圖・房子先畫（夜雨抬頭）', plain: '地圖・不丟點（夜雨抬頭）', maprain: '地圖三刀一起（夜雨抬頭）', maptop: '地圖三刀一起（30 隻怪）', glass: '擋風玻璃（夜雨抬頭，新＝關掉）' });
+export const AB = Object.freeze({ light: '技能光（怪旁邊連放火箭術）', first: '地圖・房子先畫（夜雨抬頭）', plain: '地圖・不丟點（夜雨抬頭）', maprain: '地圖三刀一起（夜雨抬頭）', maptop: '地圖三刀一起（30 隻怪）', glass: '擋風玻璃（夜雨抬頭，新＝關掉）', touch: '雨碰得到人（暴雨夜、八隻怪一直走一直打）', touchsand: '沙地腳印與揚沙（沙塵、八隻怪一直走一直打）', touchsun: '草屑、揚塵、風（晴天、八隻怪一直走一直打）' });
 export const NAMES = Object.freeze({ ...SCENES, ...Object.fromEntries(Object.entries(AB).flatMap(([id, say]) => [[`${id}-old`, `${say}：舊`], [`${id}-new`, `${say}：新`]])) });
 // cool：手機 2 分鐘內會因熱降到 54% 速度（12/23 耐熱實測 20.7 → 38.1），所以一開始要 9 毫秒以內，熱了才守得住 60 格；frame：60 格的一格；hot：同一段頭尾差這麼多＝手機變熱
 export const LIMIT = Object.freeze({ cool: 9, frame: 16.7, hot: 1.1 });

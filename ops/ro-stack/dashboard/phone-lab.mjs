@@ -6,7 +6,7 @@ import { NAMES, encode, isHot, judge, sentence } from './phone-lab-result.mjs';
 import { deviceOf } from './odin-hunt-diary.mjs';
 
 const VIEW = [390, 699, 3]; // 使用者 iPhone 全螢幕實測時的畫布 1170×2097；寫死，網址列收不收都一樣大
-const HUB = 'g8l_hub', FIELD = 'prt_fild08', AT = { [HUB]: [200, 170], [FIELD]: [170, 200] };
+const HUB = 'g8l_hub', FIELD = 'prt_fild08', SAND = 'moc_fild12', AT = { [HUB]: [200, 170], [FIELD]: [170, 200], [SAND]: [160, 197] };
 const SETUP = { rain: { map: HUB, weather: 'rain', hour: 21.5, look: true }, mobs: { map: FIELD, weather: 'clear', hour: 15, herd: 30 }, fly: { map: FIELD, weather: 'clear', hour: 11, herd: 8, fly: true } };
 // 夜雨頭兩輪、尾兩輪，另外兩個交替：手機中途變慢看得出來
 const ORDER = ['rain', 'rain', 'mobs', 'fly', 'fly', 'mobs', 'mobs', 'fly', 'fly', 'mobs', 'rain', 'rain'];
@@ -16,7 +16,10 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: 21.5, herd: 1
   first: { scene: SETUP.rain, use: fresh => knives(fresh, false, false) }, plain: { scene: SETUP.rain, use: fresh => knives(true, fresh, false) },
   maprain: { scene: SETUP.rain, use: fresh => knives(fresh, fresh, fresh) }, maptop: { scene: SETUP.mobs, use: fresh => knives(fresh, fresh, fresh) },
   glass: { scene: SETUP.rain, use: fresh => { P.strength(() => (fresh ? 'off' : 'std')); } },
+  // 雨、風沙、腳下的地碰得到人（odin-gfx-touch.mjs）：八隻怪一直走、一直被打＝最忙的時候。開頁就要裝好（localStorage g8l-touch），舊＝每一項都關
+  touch: { scene: { map: FIELD, weather: 'storm', hour: 21.5, herd: 8, march: true }, use: fresh => reach(fresh) }, touchsand: { scene: { map: SAND, weather: 'sand', hour: 13, herd: 8, march: true }, use: fresh => reach(fresh) }, touchsun: { scene: { map: FIELD, weather: 'clear', hour: 11, herd: 8, march: true }, use: fresh => reach(fresh) },
 }, AB_ORDER = [false, true, true, false, false, true];
+const reach = fresh => { const T = P.parts().gfx.touch; for (const k of Object.keys(T)) T[k] = fresh ? 1 : 0; };
 const knives = (first, plain, top) => Object.assign(P.parts().gfx.map, { first, plain, top });
 const PARTS = 4, CHUNK = 15, /* 60 格＝運鏡走一趟 */ SELF = 10, HERD = 1900000000, F = 1000 / 60;
 const $ = id => document.getElementById(id), now = performance.now.bind(performance), raf = requestAnimationFrame.bind(window), clock = Date.now.bind(Date), beat = () => new Promise(ok => raf(ok));
@@ -37,6 +40,7 @@ void (async () => { for (;;) { await beat(); if (!held) step(); } })(); // 載�
 
 let stage = null, feed = null, P = null, map = null, herd = 0, swing = 0, swinging = false, update = null, flown = false;
 async function open() {
+  if (/^touch/.test(new URLSearchParams(location.search).get('ab') ?? '')) memory.set('g8l-touch', 'new');
   const read = url => fetch(url).then(r => (r.ok ? r.json() : null)), index = (await read('/ro/client/rbl/scope.json')) ?? (await read('/ro/client/rbl/index.json')); if (!index?.scope) throw Error('素材表讀不到');
   const { createRblStage } = await import('./odin-rbl-bundle/odin-rbl-stage.js'), [w, h, dpr] = VIEW;
   stage = createRblStage({ scope: index.scope, tables: index.tables, mapAlias: index.mapAlias, mapShift: index.mapShift, selfLook: () => ({ sex: 1, hair: 2 }), rebase: () => {}, onDead: () => fail(Error('手機把畫面收走了')), enhance: () => 'std', glassStrength: () => 'std' });
@@ -58,6 +62,7 @@ function herdTo(n) {
   for (; herd < n; herd++) { const r = 2.5 + (herd % 5) * 1.1, q = herd * 2.399; P.local({ e: 'in', id: HERD + herd, kd: 'mob', cls: [1002, 1063, 1113, 1031, 1049][herd % 5], x: Math.round(x + r * Math.cos(q)), y: Math.round(y + r * Math.sin(q)), dir: herd % 8, st: 0, spd: 200, opt: 0, lv: 10, hp: 50, mhp: 50, nm: '' }); }
 }
 const hits = i => { if (i % 9 === 0) for (let k = 0; k < 3; k++) P.local({ e: 'act', s: SELF, t: HERD + (i / 3 + k) % herd, ty: 0, at: Date.now(), amo: 400, dmo: 300, dmg: 317 + (i * 37 + k * 211) % 1900, div: 1, dmg2: 0 }); };
+const march = i => { hits(i); if (i % 60 === 0) for (let k = 0; k < 6; k++) { const q = k * 1.05, [x, y] = AT[map], far = i % 120 ? 4 : 1; P.local({ e: 'mv', id: HERD + k, fx: Math.round(x + (5 - far) * Math.cos(q)), fy: Math.round(y + (5 - far) * Math.sin(q)), tx: Math.round(x + far * Math.cos(q)), ty: Math.round(y + far * Math.sin(q)), t0: Date.now() }); } }; // 六隻來回走，八隻輪流被打
 const bolts = i => { if (i % 60 === 0) P.local({ e: 'skl', s: SELF, t: HERD, sk: 19, lv: 10, at: Date.now(), amo: 300, dmo: 200, dmg: 3000, div: 10, ty: 8 }); }; // 一秒一次火箭術，照伺服器送的（rathena skill_db MG_FIREBOLT：10 級十發、Multi_Hit＝8）：前一次還沒落完，所以每格都有技能光
 function hold(on) { // 鏡頭釘在這一刻：原廠每格更新完，換回來
   const C = P.parts().camera; C.update = update; if (!on) return;
@@ -76,10 +81,10 @@ function flight() { const C = P.parts().camera, from = t; C.update = function (.
 async function setup(s) { // 擺好一個場景。同一串亂數、同一個出手順序，每次擺都一樣
   held = true; swinging = false; if (P) { hold(false); stage.cameraReset(); } await go(s.map);
   const { gfx, glass } = P.parts(), [w, h] = VIEW, ms = Date.UTC(2027, 0, 5) + (s.hour - 8) * 3600000;
-  stage.cameraReset(); gfx.forceTime(ms); gfx.forceWeather(s.weather); glass.force({ ms, weather: s.weather, wet: s.weather === 'rain' ? 1 : 0 }); herdTo(s.herd ?? 0); await steps(36); // 半秒內再按一次鏡頭，原廠會回正
+  stage.cameraReset(); gfx.forceTime(ms); gfx.forceWeather(s.weather); glass.force({ ms, weather: s.weather, wet: s.weather === 'rain' || s.weather === 'storm' ? 1 : 0 }); herdTo(s.herd ?? 0); await steps(36); // 半秒內再按一次鏡頭，原廠會回正
   if (s.look) { stage.cameraLook(w / 2, h * 0.8); for (let i = 1; i <= 20; i++) { await steps(1); stage.cameraLook(w / 2, h * (0.8 - 0.27 * i / 20)); } stage.cameraLook(null); }
   if (s.fly && !flown) { flown = true; stage.immersive(true); await steps(120); await settle(); stage.cameraReset(); } // 第一次進場先走一遍，天空照片才不會量到一半才載
-  await steps(60); await settle(); if (!s.fly) hold(true); s.use?.(); seed = 7; swing = 0; swinging = s.cast ? bolts : s.herd && !s.calm ? hits : false; if (s.fly) { stage.immersive(true); flight(); } await steps(60);
+  await steps(60); await settle(); if (!s.fly) hold(true); s.use?.(); seed = 7; swing = 0; swinging = s.cast ? bolts : s.march ? march : s.herd && !s.calm ? hits : false; if (s.fly) { stage.immersive(true); flight(); } await steps(60);
 }
 const here = async () => { await beat(); if (document.hidden) throw Error('中途切走了，請再按一次'); };
 const parts = async one => { const out = []; for (let i = 0; i < PARTS; i++) out.push(await one()); return out; };
