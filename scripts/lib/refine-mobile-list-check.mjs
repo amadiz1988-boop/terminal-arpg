@@ -58,7 +58,7 @@ export async function openPhonePage({browser, engine, vp, transform = (_p, text)
   const close = async () => { await context?.close(); await new Promise(resolve => fixture.server.close(resolve)); };
   try {
     context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, ...(engine === 'chromium' ? {isMobile: true} : {}),
-      hasTouch: true, userAgent: IPHONE_UA, reducedMotion: 'reduce'});
+      hasTouch: true, userAgent: IPHONE_UA, reducedMotion: 'reduce', serviceWorkers: 'block'}); // the site's worker would fetch around context.route (WebKit)
     if (vp.standalone) await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'standalone', {get: () => true}));
     const viaCss = engine === 'chromium' ? text => text : cssInsets(vp.insets);
     await context.route(url => url.pathname === '/' || /\.(css|html)$/.test(url.pathname), async route => {

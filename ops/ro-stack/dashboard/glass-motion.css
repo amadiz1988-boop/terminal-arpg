@@ -152,7 +152,7 @@
   position: absolute;
   top: -9px;
   right: -9px;
-  width: 18px; /* the prompt's 22 px is for a 44 px key; ours is 22 px tall */
+  width: 18px; /* the prompt's 22 px is for a 44 px key; drawn when ours was 22 px tall */
   height: 18px;
   box-sizing: border-box;
   border-radius: 50%;

@@ -52,7 +52,7 @@ async function storage({page, enter}) {
   await page.locator('#kafra .kafra-scene').evaluate(scene => scene.render('REJECTED', {consistent: true}, 'STORAGE_FULL')); assert.match(await status.textContent(), /^交易遭拒絕：/); await scrolled(page, status, 'the refusal');
 }
 async function selling({page, enter}) {
-  await enter('merchant'); const at = text => page.locator('#merchant button').getByText(text, {exact: true}).first(); await page.locator('#merchant .town-service-trade-row').first().waitFor();
+  await enter('merchant'); const at = text => page.locator('#merchant button').filter({hasText: new RegExp(`^${text}$`)}); // not by role: glass-motion.css puts 處理中 into the name await page.locator('#merchant .town-service-trade-row').first().waitFor();
   const key = page.locator('#merchant .shop-scene > .town-service-window:not(.town-service-bag-window) .town-service-foot button'); assert.equal(await key.textContent(), '購買');
   await page.locator('#merchant').getByRole('tab', {name: '販賣', exact: true}).or(page.locator('#merchant .town-service-tabs button', {hasText: /^販賣$/})).first().click(); assert.equal(await key.textContent(), '販賣'); await tall(key, '販賣'); await scrolled(page, key, '販賣');
   await at('多選').click(); const slots = page.locator('#merchant .town-service-slot'); await slots.nth(1).click();
