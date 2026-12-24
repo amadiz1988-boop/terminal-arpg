@@ -3603,7 +3603,6 @@ async function openWorldMap() {
   $('#worldMapNotice').classList.add('hidden');
   RainbowWorldMap.cancelPendingTap();
   closeWorldMapDetail({ restoreFocus: false });
-  prepareRainbowBridge();
   $('#worldMapOverlay').classList.remove('hidden');
   worldMapZoom?.reset();
   document.body.classList.add('world-map-open');
@@ -6430,10 +6429,12 @@ const worldMapZoom = globalThis.MapZoom?.attach({
   onGesture: () => RainbowWorldMap.cancelPendingTap(),
   onMove: (model) => aimRainbowYou(model),
 });
-$('#openWorldMap').onclick = () =>
+$('#openWorldMap').onclick = () => {
+  prepareRainbowBridge();
   void openWorldMap().catch((error) => {
     $('#grindTargetSummary').textContent = error.message;
   });
+};
 $('#closeWorldMap').onclick = closeWorldMap;
 $('#worldMapDetailBackdrop').onclick = () => closeWorldMapDetail();
 $('#persistentLifeTimelineToggle')?.addEventListener('click', () => {
