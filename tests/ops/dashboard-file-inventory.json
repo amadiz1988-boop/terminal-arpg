@@ -3229,6 +3229,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-unseen.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-rbl-ground-free.mjs",
     "kind": "前端需要"
   },
