@@ -16,10 +16,10 @@ export const BAKE_MANIFEST = `${BAKE_ROOT}manifest.json?v=26fde9c99d66`; // 內�
 export const bakeImageUrl = entry => `${BAKE_ROOT}${entry.file}?v=${String(entry.sha256).slice(0, 12)}`;
 // 世界光影包（odin-gfx-world.mjs；樣品，預設關）。放在這裡：背景載圖（odin-rbl-worker-loads.mjs）、開場預載（opening-preload.mjs）、舞台要用同一份開關與網址。wide：長邊超過幾格的大面不合併頂點
 export const WORLD_PACK = Object.freeze({ on: false, wide: 4, files: Object.freeze(['sun', 'ind', 'atlas', 'verts']) });
-// 這支裝置要不要用：網址加 ?light=new 打開、?light=old 關掉（記住，之後不用再加；做法同 odin-glass.mjs leanChoice）；沒選過就照 WORLD_PACK.on
+// 這支裝置要不要用：網址加 ?bake=new 打開、?bake=old 關掉（記住，之後不用再加；做法同 odin-glass.mjs leanChoice）；沒選過就照 WORLD_PACK.on
 export function worldOn(search = globalThis.location?.search ?? '', store = null) {
-  let q = null; try { q = new URLSearchParams(search).get('light'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
-  try { if (q === 'old' || q === 'new') store.setItem('g8l-light', q); else q = store.getItem('g8l-light'); } catch { /* 存不了：只照網址 */ }
+  let q = null; try { q = new URLSearchParams(search).get('bake'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
+  try { if (q === 'old' || q === 'new') store.setItem('g8l-bake', q); else q = store.getItem('g8l-bake'); } catch { /* 存不了：只照網址 */ }
   return q === 'new' || (q !== 'old' && WORLD_PACK.on);
 }
 export const worldOf = entry => { const w = entry?.world; return w?.v === 4 && WORLD_PACK.files.every(k => typeof w[k]?.file === 'string' && w[k].sha256) ? w : null; };

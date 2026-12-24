@@ -331,7 +331,7 @@ function boot(aliases) {
   // R3: a map that is another map's copy (data/resnametable.txt; DBManager.js:591-597 loadTable -> DB.mapalias) reads that map's files: Legacy
   // hands its alias table to the thread at start (GameEngine.js:98 Thread.send('CLIENT_FILES_ALIAS', DB.mapalias)) and MapLoader.js:292-296 asks
   // data/<alias>. The stage runs no DB.init, so it hands the tree's scope.json rows (generator: mapAliases, the same parse) the same way.
-  Thread.send('CLIENT_FILES_ALIAS', aliases ?? {}); if (worldOn()) Thread.send('G8L_LIGHT', WORLD_PACK.wide); // 世界光影包開著才說：頂點怎麼合併要和離線算的一樣（odin-rbl-worker-loads.mjs sharedVertices）
+  Thread.send('CLIENT_FILES_ALIAS', aliases ?? {}); if (worldOn()) Thread.send('G8L_BAKE', WORLD_PACK.wide); // 世界光影包開著才說：頂點怎麼合併要和離線算的一樣（odin-rbl-worker-loads.mjs sharedVertices）
   Renderer.gl = shellGl(getContext(Renderer.canvas, contextOptions())); countGl(Renderer.gl); sameUniforms(Renderer.gl); // G8L-211 crash-report: live textures / buffers (odin-hunt-diary.mjs), from the context's first object
   if (!Renderer.gl) throw new Error('WebGL is not available');
   keepPrograms(Renderer.gl); // FPS-1（12/23）：同一支著色器一頁只編一次
