@@ -4,7 +4,6 @@ import {audioControl, minimizeButton, playServiceSound, primeServiceSounds, audi
 import {itemNameOf} from './item-name.mjs';
 import {refineAssets} from './refine-assets.mjs';
 export const create=(tag,className='',text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
-const $=(selector,root=document)=>root.querySelector(selector);
 export const zeny=value=>`${Number(value).toLocaleString('en-US')} Zeny`;
 let activeSurface=null;
 export function closeSurface(){
