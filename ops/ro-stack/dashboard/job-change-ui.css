@@ -17,3 +17,5 @@
 #game .svc .job-change-choice[aria-checked="true"] { background: linear-gradient(rgb(48 108 220 / 62%), rgb(48 108 220 / 62%)), var(--lg-field); box-shadow: inset 0 0 0 2px rgb(255 255 255 / 80%); }
 .job-change-footer[hidden] { display: none; }
 #game .svc .job-change-confirm { width: 100%; padding-left: 46px; }
+/* 按鈕右邊的小條只在送出中出現，和世界樹服務卡同一個規則；平常七個服務的主按鈕長得一樣。 */
+#game .svc:not([data-state='SUBMITTING'], [data-state='WAITING_CONFIRMATION'], [data-state='PENDING_VERIFICATION'], [data-state='CHECKING']) .job-change-confirm::after { opacity: 0; }

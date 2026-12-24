@@ -34,14 +34,14 @@ export async function runServiceExitChecks({transform = (_p, text) => text, serv
   const browser = await chromium.launch();
   try {
     await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
-    fixture.state.map = 'g8l_hub';
+    fixture.state.map = 'g8l_hub'; fixture.state.inventory.push({...row(40, 4001, 5), equipMask: 0}); // five 波利卡片 for the synthesis case
     const context = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}), page = await context.newPage();
     page.setDefaultTimeout(12000);
     const json = body => route => route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(body)});
     let gacha = gachaEntry(5, 9, 0);
     await context.route('**/api/gacha', route => json(gacha)(route)); await context.route('**/api/gacha/assets/**', route => { const art = ART[new URL(route.request().url()).pathname.slice('/api/gacha/assets/'.length)]; return art ? json(art)(route) : route.fulfill({status: 404, body: ''}); });
 await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.route('**/api/ro-assets', json(getRoAssetPublicSnapshot()));
-    await context.route(/\/(service-(entry|back|shell)|gacha-shell|auction-shell|poc\/gacha-v1\/app|poc\/auction-v1\/(app|live-bootstrap)|liquid-glass)\.(m?js|css)(\?.*)?$/, async route => {
+    await context.route(/\/(service-(entry|back|shell)|gacha-shell|auction-shell|card-synthesis-ui|refine-frozen-ui|job-change-ui|poc\/gacha-v1\/app|poc\/auction-v1\/(app|live-bootstrap)|liquid-glass)\.(m?js|css)(\?.*)?$/, async route => {
       const response = await route.fetch();
       await route.fulfill({response, body: transform(new URL(route.request().url()).pathname, await response.text())});
     });
@@ -59,7 +59,7 @@ await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.ro
     const tap = selector => page.evaluate(s => { const node = document.querySelector(s); if (!node) throw Error('NO_NODE ' + s); node.click(); }, selector);
     const bar = tab => tap(`#game .tabs > button[data-tab="${tab}"]`), card = service => tap(`.world-tree-portal [data-world-tree-service="${service}"]`);
     const opened = service => page.waitForFunction(id => document.querySelector(`#${id}.active button[aria-label="關閉"]`)?.getClientRects().length > 0
-      && !document.querySelector(`#${id} [inert]`), service).catch(() => { throw Error(`${service} did not open`); });
+      && !document.querySelector(`#${id} [inert]`), service).catch(async () => { throw Error(`${service} did not open: ` + await page.evaluate(id => { const p = document.querySelector("#" + id); return p.className + " " + (p.dataset.serviceState ?? "") + " " + p.innerHTML.slice(0, 600); }, service)); });
     const cross = (service, extra = '') => page.evaluate(([id, extra]) => { // a finger on the X: what is really on top there gets the tap
       const r = document.querySelector(`#${id}.active button[aria-label="關閉"]${extra}`).getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2), hit = top?.closest('button');
       if (hit?.getAttribute('aria-label') !== '關閉') throw Error(`X_COVERED ${id} by ${top?.id || top?.className || top?.tagName} at ${Math.round(r.x)},${Math.round(r.y)}`); hit.click(); }, [service, extra]);
@@ -133,6 +133,18 @@ await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.ro
       if (shotDir) await page.screenshot({path: path.join(shotDir, 'exit-gacha-result.png')});
       await page.waitForFunction(() => document.querySelector('#gacha .gr-show, #gacha .gr-item')); await cross('gacha', '.svc-over'); await atHome('gacha 開獎畫面 ×');
       assert.equal(draws, 2); assert.equal(await page.evaluate(() => document.querySelectorAll('.gr-stage, .csr-bb-effects').length), 0, 'the result and its canvas are gone');
+    }
+    // A confirmed 合成 on screen: the × of the draw leaves too, and leaving sends nothing again.
+    if (services.includes('card_synthesis')) {
+      refuse = false; const posted = () => asked.length, wait = selector => page.waitForSelector(selector).catch(async () => { throw Error(`no ${selector}: ${await page.locator('#card_synthesis').innerText()}`); });
+      await card('card_synthesis'); await opened('card_synthesis');
+      await wait('#card_synthesis .card-synthesis-autofill:enabled'); await tap('#card_synthesis .card-synthesis-autofill');
+      await wait('#card_synthesis .card-synthesis-submit:enabled'); await tap('#card_synthesis .card-synthesis-submit');
+      await wait('#card_synthesis .svc-dialog .primary'); await tap('#card_synthesis .svc-dialog .primary');
+      await wait('#card_synthesis .csr-stage:not([data-phase="LOADING"]) .svc-over'); const before = posted();
+      if (shotDir) { await page.waitForTimeout(800); await page.screenshot({path: path.join(shotDir, 'exit-card-result.png')}); }
+      await cross('card_synthesis', '.svc-over'); await atHome('card_synthesis 開獎畫面 ×');
+      assert.equal(posted(), before, 'leaving a result sends nothing'); assert.equal(await page.evaluate(() => document.querySelectorAll('.csr-stage, .csr-bb-effects').length), 0, 'the result and its canvas are gone');
     }
     refuse = false;
     assert.equal(await page.evaluate(() => window.exitCheckMark), mark, 'the page never reloaded'); assert.equal(documents, documentsBefore, 'no document was requested');

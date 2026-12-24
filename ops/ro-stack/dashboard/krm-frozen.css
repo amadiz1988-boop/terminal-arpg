@@ -354,7 +354,13 @@
   .forge-stage.forge-quake-strong,
   .forge-stage[data-phase^='result'] .forge-reaction { animation: none; }
 }
-@media (max-height: 700px) { .forge-stage { --forge-y: 30%; top: -10px; } }
+@media (max-height: 700px) and (max-width: 899px) {
+  /* 矮螢幕只露出角色列到板子那一條：三個格子往右靠，不被左邊的名牌蓋住。 */
+  .forge-stage { --forge-y: 30%; top: -10px; }
+  .forge-slot-item { left: 52%; }
+  .forge-slot-material, .forge-slot-blessing { top: calc(var(--forge-y) + 8%); }
+  .forge-slot-material { left: 44%; } .forge-slot-blessing { left: 76%; }
+}
 @media (min-width: 900px) {
   /* 寬螢幕：板子在左邊，鐵砧完整露出來，格子回到鐵砧上。 */
   .forge-stage { --forge-y: 71%; inset: 0 0 0 400px; aspect-ratio: auto; }
