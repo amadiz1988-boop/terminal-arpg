@@ -43,7 +43,7 @@ export async function loadNumbers(image, makeCanvas) {
 }
 
 // ---- 每一刻的四邊形 ----
-// calm：減少動態（沒有放射閃光）。dim：總傷害出場時小數字暗下幾成。一個 12 個浮點：中心 x y、寬高、轉角、圖集框 u v w h（像素）、不透明度、疊加（1＝加亮）、明度。照畫的順序寫進 out，回傳幾個
+// calm：換不了定格的簡版（沒有放射閃光）。dim：總傷害出場時小數字暗下幾成。一個 12 個浮點：中心 x y、寬高、轉角、圖集框 u v w h（像素）、不透明度、疊加（1＝加亮）、明度。照畫的順序寫進 out，回傳幾個
 export function numberQuads(plan, ms, rects, { S = 1, calm = false, dim = 0 }, out) {
   const F = NUM.floats, max = Math.floor(out.length / F); let n = 0;
   const quad = (name, cx, cy, w, h, rot, a, add = 0, light = 1) => { const r = rects[name]; if (!r || n >= max || a <= 0.004) return; out.set([cx, cy, w, h, rot, r[0], r[1], r[2], r[3], Math.min(1, a), add, light], n++ * F); };

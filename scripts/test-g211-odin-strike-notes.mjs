@@ -15,7 +15,7 @@ function play(kind, u, { w = 393, h = 852, how = {}, touch = true } = {}) {
 let look = 'forge'; const each = fn => { for (look of LOOKS) fn(look); look = 'forge'; };
 const mesh = o => { data.fill(NaN); const n = noteMesh(data, { look, ...o }); return Array.from({ length: n }, (_, i) => data.slice(i * F, i * F + F)); }; // 一個頂點：x y｜u v｜走向｜種類 冷熱 濃度 鑲嵌｜r g b 躲在主角後面
 const gem = v => v[6] === 0 && v[2] >= 64 / 512 - 1e-6 && v[2] <= 128 / 512 + 1e-6 && v[3] >= 320 / 640 - 1e-6 && v[3] <= 384 / 640 + 1e-6, heat = v => v[7], alpha = v => v[8], near = (v, c) => c.every((q, i) => Math.abs(v[10 + i] - q) < 1e-4), golden = v => alpha(v) > 0.003 && (heat(v) > 0 || near(v, NOTE_TINT.gold)), seen = list => list.filter(v => alpha(v) > 0.003);
-const q = (at, o = {}) => ({ goal: 78.6, goalA: 1, band: 0, edge: 78.6 * at, edgeA: 1, hot: 0, lamp: -1, ghost: 0, ghostA: 0, tint: null, burst: -1, side: -1, dark: 0, ...o }), ring = (kind, at, o) => ({ view: { w: 393, h: 852 }, t: 500, ring: { q: q(at, o), x: 196, y: 400, over: 0, kind } });
+const q = (at, o = {}) => ({ goal: 78.6, goalA: 1, band: 0, edge: 78.6 * at, edgeA: 1, hot: 0, ghost: 0, ghostA: 0, tint: null, burst: -1, side: -1, dark: 0, ...o }), ring = (kind, at, o) => ({ view: { w: 393, h: 852 }, t: 500, ring: { q: q(at, o), x: 196, y: 400, over: 0, kind } });
 
 // 四顆燈：六個頂點一塊、整塊落在圖集的燈那一格。回傳 { 幾顆, 亮著幾顆 }
 const lampsOf = l => { let all = 0, lit = 0; for (let i = 0; i + 5 < l.length; i++) if (l.slice(i, i + 6).every(gem) && l[i][2] < l[i + 1][2] - 0.1) { all++; if (l[i][9] > 1) lit++; i += 5; } return { all, lit }; };
@@ -42,8 +42,8 @@ test('到了那一刻：兩格內燒滿、亮 110 毫秒、再退回冷的；三
 test('靠近的圈：三種外觀同一條判定線，永遠在「目標半徑 × 幾倍」，到了剛好疊上', () => { each(() => {
   for (const kind of ['disc', 'iris', 'ring']) for (const at of [3.5, 2.5, 1.5, 1]) { const list = mesh(ring(kind, at)).filter(v => v[6] === 4), mid = []; for (let i = 0; i + 1 < list.length; i += 6) mid.push(Math.hypot((list[i][0] + list[i + 1][0]) / 2 - 196, (list[i][1] + list[i + 1][1]) / 2 - 400)); assert.ok(mid.filter(r => Math.abs(r - 78.6 * at) < 0.05).length >= 18, `${look} ${kind} ${at}`); }
 }); });
-test('四顆寶石跟著鼓一顆顆亮；減少動態照 lamp 亮', () => {
-  const lit = o => lampsOf(mesh(o)).lit; each(() => { for (const [at, n] of [[3.9, 1], [2.9, 2], [1.9, 3], [1, 4]]) assert.equal(lit(ring('disc', at)), n, `${at} 倍`); for (const lamp of [0, 1, 2, 3]) assert.equal(lit(ring('disc', 1, { edge: 0, edgeA: 0, lamp })), lamp); });
+test('四顆寶石跟著鼓一顆顆亮', () => {
+  const lit = o => lampsOf(mesh(o)).lit; each(() => { for (const [at, n] of [[3.9, 1], [2.9, 2], [1.9, 3], [1, 4]]) assert.equal(lit(ring('disc', at)), n, `${at} 倍`); assert.equal(lit(ring('disc', 1, { edge: 0, edgeA: 0 })), 0, '環還沒出來'); });
 });
 test('收得乾淨：命中 400（收圈 700）毫秒後、失手 520 毫秒後什麼都不剩', () => { each(() => {
   const s = play('slide', 2600); assert.equal(s.hit.grade, 'perfect'); const at = ms => mesh({ view: s.view, t: 0, hit: { ms, grade: 'perfect', lay: s.hit.lay, line: s.hit.line } }); assert.ok(at(60).length > 300); assert.equal(seen(at(NOTE_MS.stop + NOTE_MS.quick.burst + NOTE_MS.quick.settle + 1)).length, 0); assert.equal(seen(mesh(ring('disc', 1, { edgeA: 0, goalA: 0, burst: 0.9999 }))).length, 0); assert.ok(NOTE_MS.stop + NOTE_MS.quick.burst + NOTE_MS.quick.settle <= 400);

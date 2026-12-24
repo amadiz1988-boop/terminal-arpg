@@ -177,7 +177,7 @@ function damp(state, key, goal, max, dt) {
 }
 
 // camera: Legacy's Camera. entity(id): a drawn entity ({ position }) or null. hero(): the hero's entity. selfId(): the hero's id in the events.
-// aspect(): the panel's width / height. reduced(): prefers-reduced-motion. indoor(): Legacy's DB.isIndoor of the map. kit(): melee | bow | gun |
+// aspect(): the panel's width / height. reduced(): 簡化版（現在沒有人傳，一律完整演；使用者 12/25）. indoor(): Legacy's DB.isIndoor of the map. kit(): melee | bow | gun |
 // magic (the hero's weapon). mobNear(x, y, cells): the nearest monster's id within cells of the client cell (x, y), or null. random(): the style draw.
 // 包 1: classOf(id): a monster's class (the prediction is per class). fx(kind, data): the overlay (odin-film.mjs through the stage): shot / kill /
 // crit / bars / barsOut / shut / hold / snap / splitEnd / abort. density(): low | mid | high (how often an execution may come). hpLow():
