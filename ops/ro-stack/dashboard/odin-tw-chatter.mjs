@@ -37,16 +37,17 @@ export function freeLook(gl, files, memory) {
 // web-perf-bisect r3: the same for any file Legacy frees (odin-rbl-stage wraps MemoryManager.remove with it, so its timed clean, cleanChunk, asks no
 // gl.isTexture either: 359-416 ms of a 60 s walk in r3 profiles): the textures of a .spr (frames, palette), a .pal and a .str (layers' materials) are
 // deleted and cleared, and remove() then finds none to ask about. deleteTexture of a deleted or lost texture does nothing (WebGL spec 5.14.8).
-export function dropTextures(gl, data) {
+// release：.str 的圖同一個檔共用一張（odin-rbl-textures.mjs g8lShared），舞台給 releaseTexture，最後一個放掉才刪。
+export function dropTextures(gl, data, release = (g, t) => g.deleteTexture(t)) {
   if (!gl || !data) return;
   for (const frame of data.frames ?? []) if (frame?.texture) { gl.deleteTexture(frame.texture); frame.texture = null; }
   if (data.texture) { gl.deleteTexture(data.texture); data.texture = null; }
-  for (const layer of data.layers ?? []) for (const [i, material] of (layer?.materials ?? []).entries()) if (material) { gl.deleteTexture(material); layer.materials[i] = null; }
+  for (const layer of data.layers ?? []) for (const [i, material] of (layer?.materials ?? []).entries()) if (material) { release(gl, material); layer.materials[i] = null; }
 }
 // remove: Legacy's MemoryManager.remove; memory: its MemoryManager. The remove the stage puts in its place: textures dropped first, then Legacy's own.
 // exist first: get() makes a slot for a file it lacks (MemoryManager.js:56-60), and remove() then goes on to read that name as a string (:212).
-export const removeWithoutQuery = (remove, memory) => (gl, filename) => {
-  if (memory.exist(filename)) dropTextures(gl, memory.get(filename));
+export const removeWithoutQuery = (remove, memory, release) => (gl, filename) => {
+  if (memory.exist(filename)) dropTextures(gl, memory.get(filename), release);
   return remove(gl, filename);
 };
 

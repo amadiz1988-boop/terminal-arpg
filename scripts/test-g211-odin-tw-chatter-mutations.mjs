@@ -116,13 +116,13 @@ const MUTANTS = [
   ['drop: palette guard off', 'if (data.texture) {', 'if (data) {'],
   ['drop: palette not cleared', '{ gl.deleteTexture(data.texture); data.texture = null; }', '{ gl.deleteTexture(data.texture); }'],
   ['freeLook: entry kept', '    memory.remove(gl, file);\n', ''],
-  ['drop: str left to remove', '  for (const layer of data.layers ?? []) for (const [i, material] of (layer?.materials ?? []).entries()) if (material) { gl.deleteTexture(material); layer.materials[i] = null; }\n', ''],
+  ['drop: str left to remove', '  for (const layer of data.layers ?? []) for (const [i, material] of (layer?.materials ?? []).entries()) if (material) { release(gl, material); layer.materials[i] = null; }\n', ''],
   ['drop: str guard off', 'if (material) {', '{'],
   ['drop: str not cleared', ' layer.materials[i] = null; }', ' }'],
   ['drop: no GL guard', 'if (!gl || !data) return;', 'if (!data) return;'],
   ['drop: no data guard', 'if (!gl || !data) return;', 'if (!gl) return;'],
   // r3: removeWithoutQuery
-  ['remove: no textures dropped', '  if (memory.exist(filename)) dropTextures(gl, memory.get(filename));\n', ''],
+  ['remove: no textures dropped', '  if (memory.exist(filename)) dropTextures(gl, memory.get(filename), release);\n', ''],
   ['remove: makes slots', '  if (memory.exist(filename)) dropTextures(', '  if (filename) dropTextures('],
   ['remove: Legacy remove skipped', '  return remove(gl, filename);\n', ''],
   // R7: preloadLooks / lookDecoded / the gate's decoded admit

@@ -92,7 +92,7 @@ test('抽籤 1000 次：五種機會一樣、不連續兩次同一種、排不�
 
 // ---- 接線：假的斷界（畫面左上角在 140,90）----
 function rig(kind, { shown = new Set(KINDS), mobs = MOBS, goal = world().goal } = {}) {
-  const land = [], beats = [], count = { redraw: 0 }; let t = 0; const g = G.createGesture({ env: { size: () => ({ left: 140, top: 90, w: 393, h: 852 }), goal: () => goal, mobs: () => mobs, beat: name => beats.push(name), land: r => land.push(r), redraw: () => count.redraw++, shown }, now: () => t, rnd: rng(11) });
+  const land = [], beats = [], count = { redraw: 0, size: 0, view: 0, mobs: 0 }; let t = 0; const g = G.createGesture({ env: { size: () => { count.size++; return { left: 140, top: 90, w: 393, h: 852 }; }, view: () => { count.view++; return { w: 393, h: 852 }; }, goal: () => goal, mobs: () => { count.mobs++; return mobs; }, beat: name => beats.push(name), land: r => land.push(r), redraw: () => count.redraw++, shown }, now: () => t, rnd: rng(11) });
   const run = (ms, how) => { let down = false, from = null; for (const end = t + ms; t < end; t += 10) {
     g.set(true, kind, t); const s = g.scene(t); if (how && s?.live) { const free = s.plan.free; if (free && s.open && from === null) from = t + 50; const p = free ? (from === null ? { down: false } : G.bot(s.lay, t - from, how)) : G.bot(s.lay, s.u ?? -999, how); if (p.down && !down) g.down(p.x + 140, p.y + 90, t); else if (p.down) g.move(p.x + 140, p.y + 90); else if (down) g.up(t); down = p.down; }
     g.tick(t); if (how && land.length) return; } };
@@ -101,6 +101,13 @@ function rig(kind, { shown = new Set(KINDS), mobs = MOBS, goal = world().goal } 
 test('接線：命中只交一次結果，刀路是頁面座標；收圈時完全不插手', () => {
   for (const kind of ['tap', 'slide', 'spin', 'hold']) { const r = rig(kind); r.run(9000, {}); assert.equal(r.land.length, 1, kind); assert.equal(r.land[0].grade, 'perfect'); const { hit } = r.g.scene(r.t); assert.equal(r.land[0].lay, hit.lay, '排在哪也一起交（第二刀、整圈、等級字要用）'); assert.deepEqual(r.land[0].cuts[0].map(p => [p.x - 140, p.y - 90].map(Math.round)), hit.line.map(p => p.map(Math.round))); assert.ok(r.land[0].cuts[0].every((p, i) => p.t === i * 12)); r.g.set(false, kind, r.t); assert.equal(r.g.active(), false); assert.equal(r.land.length, 1); }
   const r = rig('ring'); r.run(3000); r.g.down(100, 100, r.t); assert.deepEqual([r.g.active(), r.g.steady(r.t), r.g.scene(r.t), r.land.length + r.beats.length], [false, false, null, 0]);
+});
+test('一直沒斬：每格只問寬高、不量版面，怪的位置只有連點才問（問一次就把每隻怪投影一遍）；連點的圈照樣跟著怪走，手指落在哪照舊現問（g211-fps-main）', () => {
+  for (const kind of ['tap', 'slide', 'spin', 'hold']) {
+    const mobs = MOBS.map(m => ({ ...m })), r = rig(kind, { mobs }); r.run(100); Object.assign(r.count, { size: 0, view: 0, mobs: 0 }); r.run(1000); assert.deepEqual([r.count.size, r.count.view, r.count.mobs], [0, 100, kind === 'tap' ? 100 : 0], kind);
+    const { lay } = r.g.scene(r.t); if (kind === 'tap') { const [id] = lay.ids, m = mobs.find(q => q.id === id), was = [...lay.spots[0]]; m.x += 7; m.y -= 5; r.run(10); assert.deepEqual(r.g.scene(r.t).lay.spots[0], [was[0] + 7, was[1] - 5], '圈跟著怪'); }
+    r.g.down(300, 500, r.t); assert.ok(r.count.size > 0, `${kind}：手指落點要現在的位置`);
+  }
 });
 test('沒斬出去（怪不夠、伺服器拒絕）：同一種、同一個位置再來', () => {
   const r = rig('tap'); r.run(9000, {}); const { ids } = r.g.scene(r.t).lay; r.g.set(false, 'tap', r.t); r.run(600); assert.deepEqual(r.g.scene(r.t).lay.ids, ids); assert.equal(r.g.scene(r.t).live, true);
