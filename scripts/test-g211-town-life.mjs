@@ -75,10 +75,20 @@ void test('任何一刻：兩人不貼在一起、一個位子一個人、聊天
       for (let a = 0; a < P.length; a++) for (let b = 0; b < a; b++) if (P[a].on && P[b].on && P[a].a > 0.3 && P[b].a > 0.3) closest = Math.min(closest, far(P[a].x, P[a].y, P[b].x, P[b].y));
       for (const [k, list] of Object.entries(who)) { const home = list.filter(i => P[i].on && far(P[i].x, P[i].y, ...C[i].at) < 1).length; assert.ok(still[k] + home >= 2 || t > GAME_DAY - 60000, `第 ${day.day} 天 ${t} ${k} 只剩 ${still[k] + home} 位`); }
     });
-    for (const t of day.trips) if (t.from === town.home[t.i] && t.t < PLAN.home * HOUR && !t.egg) assert.ok(day.onDuty(t.i, t.t), `${C[t.i].id} 沒輪到卻出門`);
+    for (const t of day.trips) if (t.from === town.home[t.i] && t.t < PLAN.home * HOUR && !t.egg && t.mate === undefined) assert.ok(day.onDuty(t.i, t.t), `${C[t.i].id} 沒輪到卻出門`);
     assert.ok(new Set(Array.from({ length: 11 }, (_, q) => C.map((_, i) => day.onDuty(i, (q * data.shift + 0.5) * HOUR)).join())).size > 5, '每一班輪到的人不同');
   }
   assert.ok(closest >= 0.7, `兩人最近 ${closest.toFixed(2)} 格`);
+});
+
+void test('結伴：兩人先後起步，一起走的那段真的走在旁邊（一半以上的路在 2.2 格內），一天有好幾對', () => {
+  let pairs = 0;
+  for (const day of days) for (const t of day.trips) {
+    const m = t.mate === undefined || t.i > t.mate ? null : day.trips.find(o => o.i === t.mate && o.mate === t.i && Math.abs(o.t - t.t) < 9000); if (!m) continue;
+    pairs++; assert.ok(Math.abs(t.t - m.t) >= PLAN.start && t.to === m.to && t.slot !== m.slot); const D = []; for (let u = Math.max(t.t, m.t) + 1500; u < Math.min(t.e, m.e) - 1500; u += 200) { const [a, b] = [t, m].map(v => pose(v.segs.findLast(g => g.t0 <= u), u, {})); D.push(far(a.x, a.y, b.x, b.y)); }
+    D.sort((a, b) => a - b); assert.ok(D[D.length >> 1] <= PLAN.beside + 0.2, `${C[t.i].id}、${C[m.i].id} 中間差 ${D[D.length >> 1].toFixed(1)} 格`);
+  }
+  assert.ok(pairs >= DAYS * 4, `${DAYS} 天 ${pairs} 對`);
 });
 
 void test('說話：同一人 20 秒一次、附近同時最多 3 個；回答晚 0.8～1.8 秒；同一對人同一組問答不連著來', () => {
@@ -138,11 +148,11 @@ void test('彩蛋：照抽中的日子演、同時只演一個、守得住同一
   const count = new Map(), good = new Map(), add = (m, k) => m.set(k, (m.get(k) ?? 0) + 1), E = new Map(data.eggs.map(e => [e.id, e])), full = DAYS > 14 ? 28 : 14, wet = [6 * HOUR, 12 * HOUR], place = (day, who, t) => (who < STILL ? pose(day.people[who].segs.findLast(g => g.t0 <= t), t, {}) : { on: true, x: data.still[who - STILL][1], y: data.still[who - STILL][2] });
   for (const e of data.eggs) for (const i of [...(e.who ?? []), ...(e.with === undefined ? [] : [e.with])]) assert.ok(C[i], `#${e.id} 的人在名單上`);
   for (let d = 0; d < full; d++) {
-    const day = town.day(7000 + d, { keep: true, rain: d % 2 ? t => t > wet[0] && t < wet[1] : undefined, show: d % 4 === 0 ? SHOW : null }); day.run(GAME_DAY);
+    const day = town.day(7000 + d, { keep: true, rain: t => t > wet[0] && t < wet[1], show: d % 4 === 0 ? SHOW : null }); day.run(GAME_DAY);
     const S = said(day), T = day.trips.filter(t => t.egg).toSorted((a, b) => a.t - b.t), spans = [];
     for (const id of new Set(T.map(t => t.egg))) {
       const e = E.get(id), L = T.filter(t => t.egg === id), [a, z] = [L[0].t, L.at(-1).e + L.at(-1).stay], lines = S.filter(s => s.egg && s.t > a - 5000 && s.t <= z), by = emo => lines.filter(s => s.emo === emo); add(count, id); spans.push([a, L.at(-1).e]);
-      assert.ok(e.any || L.every(t => t.i === L[0].i && e.who.includes(t.i)), `#${id} 換了人`); assert.ok(a >= e.hours[0] * HOUR && a < e.hours[1] * HOUR + 5000, `#${id} ${(a / HOUR).toFixed(1)} 點`); if (e.rain) assert.ok(d % 2 && a > wet[0] && a < wet[1], '下雨才演');
+      assert.ok(e.any || L.every(t => t.i === L[0].i && e.who.includes(t.i)), `#${id} 換了人`); assert.ok(a >= e.hours[0] * HOUR && a < e.hours[1] * HOUR + 5000, `#${id} ${(a / HOUR).toFixed(1)} 點`); if (e.rain) assert.ok(a > wet[0] && a < wet[1], '下雨才演');
       const last = L.at(-1), there = place(day, last.i, last.e + 2000), beside = s => { const v = place(day, s.who, s.t); return far(v.x, v.y, there.x, there.y) < 9; };
       const whole = e.chorus !== undefined ? by(e.chorus).filter(s => s.who !== last.i && beside(s)).length >= 1 : e.cues ? e.cues.every(v => by(v).length) && last.segs.filter(g => g.k === 1).length === 3 : e.pause !== undefined ? by(e.pause).length === 1 && by(e.pause)[0].t < last.e : e.duel ? lines.filter(s => s.emo >= 10 && s.emo <= 12).length === 2 && beside(lines.find(s => s.who === e.with)) : e.split ? L.length >= 2 && by(7).length >= 1 : e.say.every(([, v]) => by(v).length);
       if (whole) add(good, id);

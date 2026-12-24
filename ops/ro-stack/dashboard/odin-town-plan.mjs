@@ -14,7 +14,8 @@ export const PLAN = Object.freeze({
   memory: 20, tries: 12, // 最近幾趟的路線不重走、最多重抽幾次
   keep: 120000, // 過去的行程留多久
   home: 22, spare: 5000, // 遊戲時刻幾點起只准回家、一天結束前多久一定要到家
-  together: 40, abreast: 0.6, // 有伴時幾成一起走、兩人各離中線幾格
+  together: 90, abreast: 0.6, wait: 4000, beside: 2.2, // 有伴時幾成一起走、兩人各離中線幾格、先走的最多等另一位多久才會並排（再久就換條路）、一半以上的路要在幾格內才算並肩
+  friend: 3, // 有朋友也在那裡作客，想去的機會幾倍
   retry: [8000, 20000], // 彩蛋這次演不成，多久再試
 });
 // 個性：停多久（秒）、想去哪一類地方的比重、遇到人幾成會打招呼
@@ -213,7 +214,7 @@ function createDay({ data, N, cast, home, linked, base, crews, slotsOf, path, pu
     const w = base[p.i].map((v, k) => {
       if (!v || k === not || !linked[from][k] || (N[k].k === 'door' ? via : !spares(k).length)) return 0;
       if (N[k].k === 'door') return v * (night ? 6 : 1) * (meal && k === pub ? 12 : 1) * (wet ? 4 : 1);
-      return v * linked[from][k] * (N[k].k === 'shop' && night ? 0.4 : N[k].k === 'view' && wet ? 0.3 : 1);
+      return v * linked[from][k] * (N[k].k === 'shop' && night ? 0.4 : N[k].k === 'view' && wet ? 0.3 : 1) * (people.some(q => q !== p && q.node === k && q.slot >= 0) ? PLAN.friend : 1);
     });
     const sum = w.reduce((a, b) => a + b, 0);
     if (sum <= 0) return -1;
@@ -369,16 +370,17 @@ function createDay({ data, N, cast, home, linked, base, crews, slotsOf, path, pu
   // 結伴：同一處另一位一起去同一個地方，慢的那位定速，並肩走
   function together(p, t) {
     const r = seeded(p.i, p.trips, 'pair'), able = q => cast[q.i].kind !== 'cat' && N[q.node].k !== 'door' && N[q.node].k !== 'shop';
-    const list = people.filter(q => q !== p && q.node === p.node && q.since < t - 6000 && q.next > t + 3000 && segAt(q, t).k === 0 && onDuty(q.i, t) && able(q) && mayLeave([p.i, q.i], t));
+    const list = people.filter(q => q !== p && q.node === p.node && q.since < t - 6000 && q.next > t + 3000 && segAt(q, t).k === 0 && able(q) && mayLeave([p.i, q.i], t)); // 對方這一班沒輪到也行：朋友找他出去
     if (!list.length || !able(p) || !chance(r, PLAN.together)) return false;
     const q = pick(r, list);
-    for (let n = 0; n < 6; n++) {
+    for (let n = 0; n < 10; n++) {
       const to = draw(p, r, t, p.node, true, home[q.i]), open = to < 0 || N[to].k === 'shop' ? [] : spares(to), lane = r() % 3;
       if (open.length < 2) continue;
       const ms = Math.max(pace(p, r, t), pace(q, r, t)), right = n % 2 ? -PLAN.abreast : PLAN.abreast, p1 = path(p.i, p.node, p.slot, to, open[0], lane, WALK.side + right), p2 = p1 && path(q.i, q.node, q.slot, to, open[1], lane, WALK.side - right);
       if (!p2 || p1.len < 9) continue;
-      const lead = (p1.len - p2.len) / 2 * ms + 0.3 * ms, gap = Math.round(Math.max(300, Math.min(2500, Math.abs(lead)))), t1 = lead < 0 ? t + gap : t, t2 = lead < 0 ? t : t + gap; // 半路上剛好並肩：路長的先走
-      if (!apartStart(t1) || !apartStart(t2)) continue;
+      along(p1, p1.len / 2, A);
+      const lead = (p1.len / 2 - closest(p2, A.x, A.y) + 0.3) * ms, gap = Math.round(Math.max(300, Math.abs(lead))), t1 = lead < 0 ? t + gap : t, t2 = lead < 0 ? t : t + gap; // 走到半路時剛好並肩：離得遠的先走
+      if (gap > PLAN.wait || !apartStart(t1) || !apartStart(t2)) continue;
       const one = layout(p, t1, [{ p: p1, a: 0, b: p1.len }], ms), two = layout(q, t2, [{ p: p2, a: 0, b: p2.len }], ms), met = Math.max(one.t1, two.t1) < GAME_DAY - PLAN.spare && close(one, two) ? passing(one, p.i, q.i) : null;
       if (!met || !passing(two, q.i, p.i)) continue;
       const key = `${p.node}>${to}.${lane}&`;
@@ -389,13 +391,16 @@ function createDay({ data, N, cast, home, linked, base, crews, slotsOf, path, pu
     }
     return false;
   }
+  const closest = (q, x, y) => { let s = 0, d = Infinity; for (let k = 0; k < q.n; k++) { const v = far(q.x[k], q.y[k], x, y); if (v < d) { d = v; s = q.s[k]; } } return s; }; // 這條線上離 (x, y) 最近的是第幾格
   const during = (plan, t, out) => pose(plan.segs[t < plan.segs[0].t1 ? 0 : 1], t, out);
-  function close(one, two) { // 並肩的兩人從頭到尾都不能疊在一起
+  function close(one, two) { // 並肩：從頭到尾不疊在一起，而且一起走的時候一半以上真的走在旁邊
+    let both = 0, beside = 0;
     for (let t = Math.min(one.t0, two.t0); t < Math.max(one.t1, two.t1); t += 200) {
-      during(one, t, A); during(two, t, B);
-      if (far(A.x, A.y, B.x, B.y) < PLAN.apart) return false;
+      during(one, t, A); during(two, t, B); const d = far(A.x, A.y, B.x, B.y);
+      if (d < PLAN.apart) return false;
+      if (t > Math.max(one.t0, two.t0) + 1500 && t < Math.min(one.t1, two.t1) - 1500) { both++; if (d < PLAN.beside) beside++; }
     }
-    return true;
+    return beside > both / 2;
   }
   // 到了：站多久
   function arrive(p, r, egg) {
@@ -422,7 +427,8 @@ function createDay({ data, N, cast, home, linked, base, crews, slotsOf, path, pu
     const egg = cue(p, t);
     if (egg) { if (walking(t) < cap && (!here || mayLeave([p.i], t)) && perform(p, t, egg)) return undefined; if (here && !on) return linger(p, t, t + among(r, ...PLAN.retry)); }
     if (here && !on) return linger(p, t, h >= PLAN.home ? GAME_DAY : (Math.floor(h / data.shift) + 1) * data.shift * HOUR + among(r, 2000, 60000));
-    if (walking(t) >= cap || (here && !mayLeave([p.i], t))) return linger(p, t, t + among(r, 5000, 17000));
+    if (walking(t) >= cap) return linger(p, t, t + among(r, 1500, 6000)); // 路上滿了：等一下就再看
+    if (here && !mayLeave([p.i], t)) return linger(p, t, t + among(r, 5000, 17000));
     if (on && h < PLAN.home - 0.3 && walking(t) + 2 <= cap && together(p, t)) return undefined;
     if (!leave(p, t, !on || (!here && chance(r, 22)))) linger(p, t, t + among(r, 3000, 9000));
     return undefined;

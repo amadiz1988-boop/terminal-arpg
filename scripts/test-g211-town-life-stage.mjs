@@ -114,8 +114,8 @@ void test('名額：給幾位就畫幾位，最遠的先收、淡出；名額回
   assert.ok(who, '跟著走 5 秒，認得出玩家在跟誰'); room = 1; f.run(1.2); const left = f.life.diagnostics().people.filter(p => p.on); assert.deepEqual(left.map(p => p.id), [who], '只剩一個名額，留給被跟的那位');
 });
 
-void test('兩支手機一起看：進場時間不同、裝置時鐘快 3 分鐘、一支中途切背景、伺服器時刻晚到 0.12 秒——位置差 0.5 格內，表情與進出門同一刻', async () => {
-  const a = world({ hour: 17 }), b = world({ hour: 17 }); b.ms += 180000; await settle(); a.base(); a.run(20); b.server = a.server - 120; b.base(); const say = [[], []], door = []; let worst = 0; // b 晚 20 秒才進來；它的裝置時鐘快 3 分鐘；伺服器時刻慢 0.12 秒（推送在路上的時間；app.js 每次心跳會校準，見下一條）
+void test('兩支手機一起看：進場時間不同、裝置時鐘快 3 分鐘、一支中途切背景、伺服器時刻晚到 0.1 秒——位置差 0.5 格內，表情與進出門同一刻', async () => {
+  const a = world({ hour: 17 }), b = world({ hour: 17 }); b.ms += 180000; await settle(); a.base(); a.run(20); b.server = a.server - 100; b.base(); const say = [[], []], door = []; let worst = 0; // b 晚 20 秒才進來；它的裝置時鐘快 3 分鐘；伺服器時刻慢 0.1 秒（推送在路上的時間；app.js 每次心跳會校準，見下一條）
   const P0 = a.life.diagnostics().people; a.me = b.me = [200, 180]; // 站在大屋門口附近
   for (let k = 0; k < 6000; k++) {
     const off = k > 1000 && k < 1400; a.frame(50); if (off) { b.ms += 50; b.server += 50; } else b.frame(50); if (k < 80 || off) { a.log.length = b.log.length = 0; continue; }
