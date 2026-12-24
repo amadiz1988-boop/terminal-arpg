@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { ACTOR_SHADOW as A } from '../ops/ro-stack/dashboard/odin-actor-shadow.mjs';
 
 const DASH = new URL('../ops/ro-stack/dashboard/', import.meta.url), N = 240, X0 = 94, CELLS = 12, PX = N / CELLS, FEET = 100.5, BASE = [200, 180, 160];
 
@@ -66,14 +67,15 @@ async function rig({ cases, N, X0, CELLS }) {
 }
 
 const me = { x: 100, z: 100 }, sunAt = (x, z, slant = 1) => [x * slant, -1, z * slant]; // sunAt：太陽在哪一邊（dir 指向太陽）
+const HOP = { ...me, drop: -0.2 }; // 離地 0.2 格：影子的起點不跟鏡頭走，才能拿正上方看的和 50 度看的逐點比（站在地上的坡度在 test-g211-odin-actor-shadow.mjs）
 const LAND = { slope: {}, side: {}, bumps: {}, stairs: { steps: true } };
 const CASES = {
   east: { who: [me], sun: sunAt(1, 0) }, west: { who: [me], sun: sunAt(-1, 0) }, north: { who: [me], sun: sunAt(0, 1) }, south: { who: [me], sun: sunAt(0, -1) }, corner: { who: [me], sun: sunAt(Math.SQRT1_2, -Math.SQRT1_2) }, low: { who: [me], sun: sunAt(0, -1, 9) }, noon: { who: [me], sun: sunAt(0, -1, 0.1) }, below: { who: [{ ...me, drop: 0.9 }], sun: sunAt(0, -1) },
   ...Object.fromEntries([0, 2, 3].map(kind => [`kind${kind}`, { who: [{ ...me, kind }], sun: sunAt(0, -1) }])),
   same: { who: [me, me, me], sun: sunAt(0, -1) }, beside: { who: [{ x: 100.25, z: 100 }], sun: sunAt(0, -1) }, both: { who: [me, { x: 100.25, z: 100 }], sun: sunAt(0, -1) },
   bodies: { who: [me, { x: 100, z: 101, body: true }], sun: sunAt(0, -1) },
-  flat: { who: [me], sun: sunAt(-0.8, -0.6), where: true },
-  ...Object.fromEntries(Object.entries(LAND).map(([k, v]) => [k, { who: [me], sun: sunAt(-0.8, -0.6), where: true, tilt: 50, ground: k, ...v }])),
+  flat: { who: [HOP], sun: sunAt(-0.8, -0.6), where: true },
+  ...Object.fromEntries(Object.entries(LAND).map(([k, v]) => [k, { who: [HOP], sun: sunAt(-0.8, -0.6), where: true, tilt: 50, ground: k, ...v }])),
   cliff: { who: [me], sun: sunAt(-1, 0), where: true, tilt: 50, ground: 'cliff', steps: true }, noCliff: { who: [me], sun: sunAt(-1, 0), where: true, tilt: 50 },
   sunlit: { who: [me], sun: sunAt(0, -1), gnd: 0, light: { bake: [1, 1, 0.5], sun: [1, 0.8, 0.5], sky: [0.3, 0.4, 0.6] } }, shade: { who: [me], sun: sunAt(0, -1), gnd: 0, light: { bake: [0, 0.4, 0.5], sun: [1, 0.8, 0.5], sky: [0.3, 0.4, 0.6] } },
   deck: { who: [me], sun: sunAt(0, -1), gnd: 0, ground: 'deck', light: { bake: [0, 0.4, 0.5], sun: [1, 0.8, 0.5], sky: [0.3, 0.4, 0.6] } },
@@ -120,7 +122,7 @@ void test('影子的形狀就是那張圖：手在畫面右邊、在遠的那一
 });
 
 void test('光從側面來：腳底往中間收（兩隻腳前後排成一線，影子才接得到腳），離腳遠就放到全寬；光從前後來不收', T, async () => {
-  const s = await shot(), wide = (k, dx, dz, h) => Math.max(...[-0.26, 0.26].map(p => dark(s[k], FEET + dx * h + dz * p, FEET + dz * h + dx * p))); // 離腳 h 格、離中線 0.26 格的兩點
+  const s = await shot(), wide = (k, dx, dz, h) => Math.max(...[-0.26, 0.26].map(p => dark(s[k], FEET + dx * h + dz * p, FEET + A.mid * 0.36 + dz * h + dx * p))); // 離腳 h 格、離中線 0.26 格的兩點；起點在兩腳中間：比站的位置往畫面上方 mid × 圈的半徑（35 像素寬的圖＝0.36 格）
   for (const [k, dx] of [['east', -1], ['west', 1]]) { assert.ok(wide(k, dx, 0, 0.4) < 0.1, `${k} 腳邊 ${wide(k, dx, 0, 0.4)}`); assert.ok(wide(k, dx, 0, 1.1) > 0.3, `${k} 遠處 ${wide(k, dx, 0, 1.1)}`); }
   assert.ok(wide('south', 0, 1, 0.4) > 0.3, String(wide('south', 0, 1, 0.4)));
 });

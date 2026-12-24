@@ -107,10 +107,18 @@ function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = fals
   };
   w.legacyRender = function () { this.paint(this); };
   w.player = (o = {}) => w.add({ objecttype: 0, job: 1, tex: { name: 'p' }, paint: e => { EntityComposer.on = true; SpriteRenderer.size = [64, 128]; EntityComposer.capture(e, e.pose ?? POSE, null, [0, -35]); EntityComposer.on = false; w.put(e.tex, { y: -35, width: 100, height: 160, source: 0, row: -1 }); }, ...o });
-  w.camera = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  // 原廠鏡頭：往下看 down 度（負的＝抬頭）、轉 turn 度、離主角 25 格；at＝從鏡頭看到主角的腳是往下幾度（抬頭時主角在畫面下半部，仍然是往下看到腳）
+  w.camera = Array(16).fill(0); w.look = (down, turn = 0, at = down) => {
+    const [s, c] = [Math.sin(down * Math.PI / 180), Math.cos(down * Math.PI / 180)], [x, z] = [Math.cos(turn * Math.PI / 180), Math.sin(turn * Math.PI / 180)], m = w.camera;
+    Object.assign(m, { 0: x, 1: -z * s, 2: z * c, 4: 0, 5: -c, 6: -s, 8: z, 9: x * s, 10: -x * c, 15: 1 });
+    m[12] = -(x + z) * 100.5; m[13] = -(m[1] + m[9]) * 100.5 - 25 * Math.tan((at - down) * Math.PI / 180); m[14] = -(m[2] + m[10]) * 100.5 - 25;
+  };
+  w.look(50);
+  // 影子從畫面上的哪裡開始：比那張圖的下緣高幾格（圖＝原廠看板：站的位置抬高 0.2 格，再照畫面往上 b 格）
+  w.above = ([x, z], b, ground = 0) => { const m = w.camera, view = (px, py, pz, up = 0) => [1, 2].map(k => m[k] * px + m[k + 4] * py + m[k + 8] * pz + m[k + 12] + (k === 1 ? up : 0)), [y0, z0] = view(100.5, ground - 0.2, 100.5, b), [y1, z1] = view(x, w.ground(x, z), z); return (y1 / z1 - y0 / z0) * z0; };
   const textures = w.textures = { index: 'I', rgba: 'R', palettes: 'P', indexSize: 2048 }; // still：沒變就沿用上一張遮罩（FPS-4 f）；其他測試每格換一張圖集＝每格都重畫，照舊逐格看內容
   w.shadow = install({ gl, WebGL: { createShaderProgram: () => { if (fail) throw new Error('compile'); return { uniform: { uK: 'uK' } }; } }, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas: { textures }, SpriteRenderer, Altitude,
-    Camera: { modelView: w.camera }, hero: () => w.hero ?? w.list[0], light: w.light, amount, now: () => w.t });
+    Camera: { modelView: w.camera, direction: 0 }, hero: () => w.hero ?? w.list[0], light: w.light, amount, now: () => w.t });
   w.pane = () => { const { prepare } = PostProcess, from = calls.length; PostProcess.prepare = () => {}; try { EffectManager.render(gl, 'mv2', 'pj2', null, 0, true); EntityManager.render(gl, 'mv2', 'pj2', null, false); } finally { PostProcess.prepare = prepare; } return calls.slice(from); }; // 沉浸多畫的那一格（odin-hunt-stage.mjs second：自己的 prepare、自己的鏡頭）
   w.frame = (ms = 16) => { w.t += ms; if (!w.still) textures.index = {}; const from = calls.length; PostProcess.prepare(gl); EffectManager.render(gl, 'mv', 'pj', null, 0, true); EntityManager.render(gl, 'mv', 'pj', null, false); EffectManager.render(gl, 'mv', 'pj', null, 0, false); EntityManager.render(gl, 'mv', 'pj', null, true); return calls.slice(from); };
   w.free = () => Ground.free(gl);
@@ -147,7 +155,7 @@ void test('一人一個影子：怪背著太陽倒；寬度橫過光線、右邊
   const w = world(); w.add(); w.frame();
   const rows = w.rows(w.frame()), [b] = bodies(rows);
   assert.equal(rows.length, 2, '腳下一圈＋一張剪影');
-  assert.deepEqual(b.at.slice(0, 2), [100.5, 100.5]); near(b.at[2], 0.5 / 0.707, 1e-5); near(b.at[3], 0.5 / 0.707, 1e-5);
+  near(b.at[0], 100.5, 1e-4); near(w.above(b.at, -5 / 35), A.mid * 40 / 35 * 0.36, 0.01); near(b.at[2], 0.5 / 0.707, 1e-5); near(b.at[3], 0.5 / 0.707, 1e-5);
   near(b.side[0] * b.at[2] + b.side[1] * b.at[3], 0); near(Math.hypot(b.side[0], b.side[1]), 1); assert.ok(b.side[0] > 0, '鏡頭右邊＝+x');
   assert.deepEqual([b.kind, b.layer, +b.uv[0].toFixed(3), +b.uv[3].toFixed(3), b.lamp], [1, 3, 0.1, 0.4, 0]); near(b.sun, 1);
   near(b.box[1], 32 / 35, 1e-5); near(b.box[3], 75 / 35, 1e-5);
@@ -171,17 +179,42 @@ void test('半透明（躲藏中的自己）影子一樣濃；離開畫面的淡
   const real = Date.now; Date.now = () => 1e12; try { mob.remove_tick = 1e12; mob.remove_delay = 0; w.frame(); assert.equal(bodies(w.rows(w.frame())).find(x => x.kind === 1).sun, 0, '立刻移除（Entity.js:528 時間是 0）：不會算出非數字'); } finally { Date.now = real; }
 });
 
-void test('飛行怪：影子貼在腳下那一格，不隨離地高度飄走；腳畫得比站的位置低的怪，從畫出來的腳開始（最多往下 0.35 格）', () => {
+void test('飛行怪：影子貼在腳下那一格，不隨離地高度飄走；腳畫得比站的位置低的怪，從畫出來的腳開始（最多往下 0.35 格）；離地的那一圈大小、濃度都是原樣', () => {
   const w = world(); w.add({ boundingRect: { x1: -20, x2: 20, y1: 120, y2: 60 }, paint: () => w.put(null, { y: -90, width: 40, height: 60 }) }); w.frame();
   let [b] = bodies(w.rows(w.frame())); near(b.box[1] - b.box[3] / 2, 0, 1e-5); assert.deepEqual(b.at.slice(0, 2), [100.5, 100.5], '剪影最低點＝站的那一點');
-  w.camera[1] = -0.6; w.camera[9] = 0.6; const k = 0.6 / 0.72; // 鏡頭的「上」在地上是 (−0.6, 0.6)：畫面往下 1 格＝地上 (k, −k) 格
-  w.list.length = 0; w.add(); w.frame(); [b] = bodies(w.rows(w.frame())); near(b.box[1] - b.box[3] / 2, (32 - 37.5) / 35, 1e-5); assert.deepEqual(b.at.slice(0, 2), [100.5, 100.5], '鞋底低 5 像素：一般人都這樣，從站的位置開始');
-  w.list.length = 0; w.add({ boundingRect: { x1: -20, x2: 20, y1: 70, y2: -14 } }); w.frame(); [b] = bodies(w.rows(w.frame()));
-  near(b.at[0], 100.5 + 0.25 * k, 1e-4); near(b.at[1], 100.5 - 0.25 * k, 1e-4); near(b.box[1], 32 / 35 + 0.25, 1e-5); // 低 14 像素＝0.4 格：扣掉鞋底 0.15，起點往畫面下方移 0.25
-  w.list.length = 0; w.add({ boundingRect: { x1: -60, x2: 60, y1: 100, y2: -40 }, paint: () => w.put(null, { y: -30, width: 120, height: 140 }) }); w.frame(); [b] = bodies(w.rows(w.frame()));
-  near(b.at[0], 100.5 + A.sink * k, 1e-4); near(b.box[1], 30 / 35 + A.sink, 1e-5);
+  for (const v of [[50], [-23, 30, 17], [15, 200]]) { w.look(...v); w.frame(); const [o] = w.rows(w.frame()).filter(q => q.kind === 4); assert.deepEqual(o.at.slice(0, 2), [100.5, 100.5]); near(Math.hypot(o.at[2], o.at[3]), 0.55, 1e-5); near(o.sun, A.contact, 1e-6); }
+  w.look(50);
+  for (const [y2, base] of [[-5, 0], [-14, -0.25], [-40, -A.sink]]) { // 圖最低點低 5、14、40 像素：剪影的腳底從那裡算（扣掉鞋底 0.15，最多 0.35 格）
+    w.list.length = 0; w.add({ boundingRect: { x1: -20, x2: 20, y1: 70, y2 } }); w.frame(); [b] = bodies(w.rows(w.frame())); near(b.box[1], 32 / 35 - base, 1e-5);
+    near(w.above(b.at, Math.max(y2 / 35, -A.sink - A.sole)), A.mid * 40 / 35 * 0.36, 0.01);
+  }
   w.list.length = 0; w.player({ boundingRect: { x1: -64, x2: 64, y1: 128, y2: -58 } }); w.frame(); const rows = w.rows(w.frame()); [b] = bodies(rows); // 玩家的合成圖四周補了空白：照各層原本的大小量，空白不算腳
-  assert.deepEqual(b.at.slice(0, 2), [100.5, 100.5]); near(rows.find(r => r.kind === 4).box[2], 1, 1e-5);
+  near(w.above(b.at, -5 / 35), A.mid * 0.5, 0.01); near(rows.find(r => r.kind === 4).box[2], 1, 1e-5);
+});
+
+void test('站在地上（使用者 12/24「角色好像浮在空中」）：任何鏡頭高低、方位、體型、坡度，影子在畫面上都從兩腳中間開始，腳下那一圈往下露出鞋底、往上蓋到高的那隻腳', () => {
+  const w = world(), worst = { from: 0, under: Infinity, over: Infinity };
+  for (const [down, at] of [[50, 50], [35, 35], [20, 25], [0, 20], [-23, 17]]) for (const turn of [0, 34, 150, 185, 270]) for (const [half, low] of [[20, 5], [20, 0], [50, 12], [14, 8]]) for (const hill of [0, 0.3]) {
+    const x = Math.cos(turn * Math.PI / 180), z = Math.sin(turn * Math.PI / 180); w.ground = (p, q) => -hill * (-z * (p - 100.5) + x * (q - 100.5)); w.look(down, turn, at); // hill：往遠處走 1 格升高幾格
+    w.list.length = 0; w.add({ boundingRect: { x1: -half, x2: half, y1: 70, y2: -low } }); w.frame();
+    const [o] = w.rows(w.frame()).filter(q => q.kind === 4), foot = o.box[2] / 2, from = w.above(o.at, -low / 35), edge = k => w.above([o.at[0] + o.at[2] * foot * k, o.at[1] + o.at[3] * foot * k], -low / 35); // edge：圈的上下緣
+    worst.from = Math.max(worst.from, Math.abs(from - A.mid * foot)); worst.under = Math.min(worst.under, -edge(-1) / foot); worst.over = Math.min(worst.over, edge(1) / foot);
+  }
+  assert.ok(worst.from < 0.05, `起點離兩腳中間最多 ${worst.from} 格`); assert.ok(worst.under > 0.15, `鞋底下面露出 ${worst.under}`); assert.ok(worst.over > 0.6, `往上蓋到 ${worst.over}`);
+});
+
+void test('鏡頭再貼地、地面背對鏡頭：圈最多拉長到固定倍數（一個人在遮罩裡的像素有上限），不會拖成一長條', () => {
+  const w = world(); let most = 0;
+  for (let at = -10; at <= 90; at += 1) for (const hill of [-1, -0.4, 0, 0.4, 3]) { w.ground = (_p, q) => -hill * (q - 100.5); w.look(Math.min(at, 60), 0, at === 90 ? 80 : at); w.list.length = 0; w.add(); w.frame(); const o = w.rows(w.frame()).find(q => q.kind === 4); most = Math.max(most, Math.hypot(o.at[2], o.at[3])); assert.ok(Math.hypot(o.at[0] - 100.5, o.at[1] - 100.5) < 2.2, String(o.at)); }
+  assert.ok(most <= A.round / A.grazing + 1e-4 && most > 1.5, String(most));
+});
+
+void test('呼吸、一跳一跳：圖的下緣上下動，影子的起點不跟著抖；換動作、換面向（換了一張圖）當格到位', () => {
+  const w = world(), e = w.add(); w.look(-23, 0, 17); w.frame(); const z = () => bodies(w.rows(w.frame()))[0].at[1], seen = [];
+  for (let i = 0; i < 240; i++) { e.boundingRect.y2 = i % 24 < 12 ? -5 : -8; const v = z(); if (i > 60) seen.push(v); } // 0.2 秒一個動作格，上下 0.09 格
+  assert.ok(Math.max(...seen) - Math.min(...seen) < 0.06, `抖 ${Math.max(...seen) - Math.min(...seen)}`);
+  const still = seen.at(-1); e.boundingRect.y2 = 12; for (let i = 0; i < 12; i++) assert.ok(Math.abs(z() - still) < 0.25, '跳起來 0.2 秒'); e.boundingRect.y2 = -8;
+  e.direction = 3; e.boundingRect.y2 = 0; z(); near(w.above(bodies(w.rows(w.frame()))[0].at, 0), A.mid * 40 / 35 * 0.36, 0.03);
 });
 
 void test('不投影的圖：殘影、光暈、墊在身後的附掛圖；多層的怪每層都投（疊在一起由 MAX 收掉）', () => {
@@ -199,7 +232,7 @@ void test('夜裡站在燈旁：背著燈倒、算在「燈」那一格；走出
 
 void test('光在正上方：沒有人形，只留腳下一圈（來源：投不出來就留原本的接地影）', () => {
   const w = world({ sun: [0, -1, 0] }); w.add(); w.frame();
-  const f = w.frame(), rows = w.rows(f); assert.deepEqual(rows.map(r => r.kind), [4]); near(rows[0].sun, A.contact, 1e-6); near(rows[0].lamp, A.contact, 1e-6); assert.ok(w.tiles(f).length >= 1);
+  const f = w.frame(), rows = w.rows(f); assert.deepEqual(rows.map(r => r.kind), [4]); near(rows[0].sun, A.grip, 1e-6); near(rows[0].lamp, A.grip, 1e-6); assert.ok(w.tiles(f).length >= 1);
 });
 
 void test('斜坡：每格各用自己四個角的高度；懸崖下高度接不上的格子不畫（不浮在半空）', () => {
