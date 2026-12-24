@@ -653,7 +653,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
           leave(true);
         },
         diagnostics: () => ({ map, failed: failed ? String(failed) : null, ...packets.diagnostics(), tw: gate.counts() }),
-        evict: id => { gate.pass({ e: 'out', id }); EntityManager.remove(id); }, restore: event => { if (own === feed && !failed) for (const one of gate.pass(event)) packets.feed(one); }, // 會生活的城鎮：收掉、還原伺服器送來的那一位
+        evict: id => { gate.pass({ e: 'out', id }); EntityManager.remove(id); }, restore: event => { if (own === feed && !failed) packets.feed(event); }, // 會生活的城鎮：收掉、還原伺服器送來的那一位（當下就放回去，不重新排隊）
         local: event => own === feed && !failed && map !== null && !parked && !queue && packets.feed(event), // a picture-only event (odin-tw-chatter)
         admit: now => { if (own === feed && !failed && map !== null && !parked && !queue) try { for (const event of gate.admit(now)) packets.feed(event); } catch (error) { fail(error); } }, twWaiting: () => gate.waiting(), // in minimapFrame
       };

@@ -1860,6 +1860,8 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       const data = seen('heartbeat', event);
       if (!data) return;
       stateDeltaClient?.handle('heartbeat', data);
+      const was = globalThis.roServerTime, at = performance.now(); // G8L-211 會生活的城鎮：推送在路上、頁面忙，都只會讓伺服器時刻看起來比較晚；心跳算出來比較早到就換它，兩支手機看到的同一位 NPC 才不會差半步
+      if (was && data.timestamp > was.serverMs + at - was.localMs) globalThis.roServerTime = { serverMs: data.timestamp, localMs: at };
       globalThis.roOdinSight?.maintenanceFlag?.(data.eyeMaint === 1); // 12/15: the server-wide 奧丁之眼維護 switch rides the heartbeat
       if (Number.isFinite(data.timestamp) && data.epoch === undefined && data.seq === undefined) {
         stateStreamSession.degrade?.(); stateStreamWaiting.start(stream);

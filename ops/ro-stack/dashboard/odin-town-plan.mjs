@@ -367,7 +367,7 @@ function createDay({ data, N, cast, home, linked, base, crews, slotsOf, path, pu
   for (const p of people) dwell(p, 0, p.next);
 
   return {
-    day, people, trips, where, onDuty,
+    day, people, trips, where, onDuty, until: (p, t) => segAt(p, t).t1, // 現在這一段到什麼時候
     between(a, b, fn) { for (let k = page(a); k <= page(b); k++) for (const s of book.get(k) ?? []) if (s.t > a && s.t <= b) fn(s); }, // a（不含）到 b 之間的表情與招牌動作
     get done() { return done; }, // 排到當天第幾毫秒
     // 往前排到 until；more() 回 false 就先停，下次接著排。回傳排完了沒
