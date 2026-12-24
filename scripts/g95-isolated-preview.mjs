@@ -74,7 +74,7 @@ http.createServer(async (req, res) => {
     }
     if (['/api/merchant', '/api/refine', '/api/kafra'].includes(p)) return sendJson(res, servicePayload(p.slice(5)));
     if (p === '/api/config') return sendJson(res, { config: defaultCanonicalConfig(), source: 'fixture' });
-    if (p === '/api/state') return sendJson(res, { ...recordedState, onboarding:{...recordedState.onboarding,complete:true,graduated:true,stage:3}, account, character: { ...character, charId: CHAR, statusPoint: 12, skillPoint: 3 }, derived: { ...recordedState.derived, ...character, jobId: 1, playerX: 50, playerY: 50, statusPoint: 12, strBonus: 5, dexBonus: 2, attack: 212, attackBonus: 45, def: 38, defBonus: 12, matkMin: 10, matkMax: 14, mdef: 2, mdefBonus: 1, hit: 76, flee: 75, fleeBonus: 1, critical: 3, aspd: 158 }, inventory: [], equipment: [] });
+    if (p === '/api/state') return sendJson(res, { ...recordedState, onboarding:{...recordedState.onboarding,complete:true,graduated:true,stage:3}, account, character: { ...character, charId: CHAR, statusPoint: 12, skillPoint: 3 }, derived: { ...recordedState.derived, ...character, jobId: 1, playerX: 50, playerY: 50, statusPoint: 12, strBonus: 5, dexBonus: 2, attack: 212, attackBonus: 45, def: 38, defBonus: 12, matk: 10, matkBonus: 4, mdef: 2, mdefBonus: 1, hit: 76, flee: 75, fleeBonus: 1, critical: 3, aspd: 158 }, inventory: [], equipment: [] });
 
     if (p === '/api/rankings') return sendJson(res, { ranking: { entries: [], generatedAt: new Date().toISOString() } });
     if (p === '/api/health') return sendJson(res, { ok: true });

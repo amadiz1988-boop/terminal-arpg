@@ -124,6 +124,14 @@
   & .paperdoll-rotation-controls > button { width: 44px; height: 44px; color: var(--lg-ink); font-size: 20px; pointer-events: auto; }
   & .paperdoll-rotation-controls > button::before { content: ''; position: absolute; inset: 6px; z-index: -1; border-radius: 50%; background: rgb(5 11 26 / 36%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 26%); }
 
+  /* One line: the figures fold away (tap to open), and how full the bag is. What it saves is the bag's three rows. */
+  & .gear-bar { display: flex; align-items: center; gap: 12px; height: 38px; }
+  & #gearStatsToggle { display: flex; flex: 1; align-items: center; gap: 8px; height: 38px; padding: 0 4px; overflow: hidden; font-size: 13px; white-space: nowrap; }
+  & #gearStatsToggle > span::after { content: '▾'; display: inline-block; margin-left: 4px; transition: rotate 200ms ease; }
+  & #gearStatsToggle.is-open > span::after { rotate: 180deg; }
+  & #gearStatsToggle > b { flex: 1; height: 18px; overflow: hidden; color: var(--lg-ink); font: 700 13px/18px var(--glass-font); font-variant-numeric: tabular-nums; text-align: left; white-space: normal; word-break: keep-all; } /* no room: a whole figure goes, never half of one */
+  & #gearStatsToggle.is-open > b { visibility: hidden; }
+  & .gear-stats[hidden] { display: none; }
   & .gear-stats { position: relative; display: grid; grid-template-rows: repeat(6, 17px); grid-auto-flow: column; justify-content: space-between; column-gap: 12px; padding: 7px 12px; }
   & .gear-stats > div { display: flex; justify-content: space-between; gap: 8px; color: var(--lg-ink-soft); font-size: 13px; line-height: 17px; white-space: nowrap; }
   & .gear-stats b { color: var(--lg-ink); font: 700 13px/17px system-ui; font-variant-numeric: tabular-nums; }
@@ -148,8 +156,6 @@
   & .inventory-item.pending { opacity: 0.55; }
   & .card-art-trigger { display: block; width: 100%; height: 100%; border-radius: 14px; }
 
-  & .notice:empty { display: none; }
-  & .notice { margin: 0; padding: 0 4px; border: 0; background: none; color: var(--lg-ink-soft); font-size: 13px; line-height: 17px; }
   & .gear-foot { display: flex; align-items: center; gap: 8px; padding: 0 4px; color: var(--lg-ink-soft); font-size: 13px; line-height: 16px; white-space: nowrap; }
   & .gear-foot > span { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; }
   & .gear-foot > span::after { content: ''; display: block; height: 4px; margin-top: 4px; border-radius: 9px; background: linear-gradient(#fff 0 0) 0 / var(--full, 0%) 100% no-repeat rgb(255 255 255 / 20%); }
@@ -172,7 +178,17 @@
 }
 @media (prefers-reduced-motion: reduce) { #game :is(#equipment, #inventory) :is(.gear-drop, input) { transition: none; } }
 
-#game #equipment .gear-plate .gear-bag { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; }
+/* Six across, never under three whole rows (row = (plate - its padding - five gaps) / 6): a phone too short for that scrolls the plate instead. */
+#game #equipment .gear-plate .gear-bag { flex-basis: calc((min(100vw, 496px) - 75px) / 2 + 22px); grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; overscroll-behavior: auto; }
+#game #equipment .gear-plate .gear-stats:not([hidden]) ~ .gear-bag { flex-basis: 66px; }
+#game #equipment .gear-bar > .gear-foot { flex: 0 0 96px; }
+
+/* What just happened to an item: over the plate, so nothing moves, and gone after a few seconds (setItemActionNotice). */
+#game :is(#equipment, #inventory) > .notice {
+  position: absolute; z-index: 3; right: 0; bottom: 60px; left: 0; width: fit-content; max-width: calc(100% - 32px); margin: 0 auto; padding: 9px 16px; border-radius: var(--lg-r-key);
+  background: rgb(12 20 42 / 90%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 28%); color: var(--lg-ink); font: 600 14px/20px var(--glass-font); pointer-events: none;
+}
+#game :is(#equipment, #inventory) > .notice:empty { display: none; }
 
 /* 服飾 (costumeEquipment): goes away as one block when the 時裝圖鑑 takes it over; the rules above do not use it. */
 #game #equipment {

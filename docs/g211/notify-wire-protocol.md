@@ -160,7 +160,8 @@ a resume with a token nobody took over simply continues.
 
 ### Delta fields the client applies
 
-Besides the DESIGN §3.1 list: `zeny`; `stats{str,agi,vit,int,dex,luk,points}` (merged one level; `points` = status points);
+Besides the DESIGN §3.1 list: `zeny`; `stats{str,agi,vit,int,dex,luk,points}` (merged one level; `points` = status points), and in the same object, applied when sent (Native does not send them yet):
+`attack attackBonus def defBonus matk matkBonus mdef mdefBonus hit flee fleeBonus critical aspd` (the values of `clif_initialstatus`) and `strBonus … lukBonus`;
 `inv{gen,d:[{i,id,n,rf,at,b,eq,c,o}]}` contains changed slots, with n=0 clearing a slot. Each slot object is the whole slot
 (Native `item_json`, the only writer): i/id/n always; since Native #67 eq (worn position mask, struct item.equip) is always
 sent (an older map omits it at 0); rf (refine), at (attribute, rAthena's broken flag), b (bound type), c (cards) and o only
