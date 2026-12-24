@@ -114,5 +114,5 @@ async function start() {
 $('go').addEventListener('click', () => void start());
 $('copy').addEventListener('click', async () => { $('line').select(); try { await navigator.clipboard.writeText($('line').value); $('copy').textContent = '已複製'; } catch { $('copy').textContent = '請長按上面那一行，選「拷貝」'; } });
 // 本機推估表（scripts/phone-lab-estimate.mjs）用同一套場景
-const lab = globalThis.phoneLab = { done: null, error: null, ready: true, SETUP, open, setup, step, hurry(n) { every = n; }, parts: () => P.parts(), look: () => stage.diagnostics() };
+const lab = globalThis.phoneLab = { done: null, error: null, ready: true, SETUP, open, setup, step, hurry(n) { every = n; }, parts: () => P.parts(), look: () => stage.diagnostics(), hero: () => P.hero(), local: e => P.local(e) }; // hero、local：scripts/g211-event-fuzz.mjs 餵事件用
 if (new URLSearchParams(location.search).get('auto') === '1') void start();
