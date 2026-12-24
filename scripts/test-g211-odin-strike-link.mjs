@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import * as hunting from '../ops/ro-stack/dashboard/odin-hunt-director.mjs';
 import { installLazyPost } from '../ops/ro-stack/dashboard/odin-rbl-post-lazy.mjs';
 import { REEL, createReel } from '../ops/ro-stack/dashboard/odin-strike-camera.mjs';
-import { createDeathHold, createOwners, leanChoice } from '../ops/ro-stack/dashboard/odin-strike-link.mjs';
+import { createDeathHold, createRebaseHold, createOwners, leanChoice } from '../ops/ro-stack/dashboard/odin-strike-link.mjs';
 import { GRADE_FILES, INK_FILES, NEBULAE, NOTE_FILES, STRIKE_ART } from '../ops/ro-stack/dashboard/odin-strike-nebulae.mjs';
 import { GRADES, POP } from '../ops/ro-stack/dashboard/odin-strike-ready.mjs';
 import { STRIPS, createPrep, strips } from '../ops/ro-stack/dashboard/odin-strike-prep.mjs';
@@ -24,6 +24,11 @@ test('死亡：在等第 10 段的先扣住，段落一到就放、只放一次�
 test('數字排好之後：不在畫面上的沒有第 10 段可等，馬上放；全部放出之後這一刀不再扣、下一刀才又開始扣', () => {
   const { waiting, fed, hold, die } = rig(); hold.arm(); for (const id of [1, 2, 3, 4]) { waiting.add(id); die(id); } waiting.delete(2); waiting.delete(4); hold.sweep(); assert.deepEqual(fed, [2, 4]);
   hold.letGo(); assert.deepEqual([fed, hold.size()], [[2, 4, 1, 3], 0]); waiting.add(5); assert.equal(die(5), false, '放過就不再扣'); hold.arm(); assert.equal(die(5), true);
+});
+test('怪太多、整批重送同一張圖（REBASE）：正在演或在比就先收著，演完照順序補、只補一次；又重送＝只留最新那批；換圖、沒在演＝照常走', () => {
+  let on = false; const went = [], late = createRebaseHold({ busy: () => on, pass: (e, f) => went.push(e?.id ?? f.why) }), feed = (id, why) => { if (!late.take(id === undefined ? undefined : { id }, { why })) went.push(id ?? why); };
+  feed(undefined, 'REBASE'); feed(1); assert.deepEqual(went.splice(0), ['REBASE', 1], '沒在演'); on = true; feed(2); feed(undefined, 'REBASE'); feed(3); late.flush(); assert.deepEqual([went.splice(0), late.size()], [[2], 2], '重送之前的照走、之後的收著'); feed(undefined, 'REBASE'); feed(4);
+  on = false; feed(5); late.flush(); assert.deepEqual([went.splice(0), late.size()], [['REBASE', 4, 5], 0], '演完'); on = true; feed(undefined, 'REBASE'); feed(undefined, 'MAP'); feed(6); assert.deepEqual(went.splice(0), ['MAP', 6], '換圖：收著的作廢'); feed(undefined, 'REBASE'); late.drop(); on = false; late.flush(); assert.deepEqual(went, [], '斷線、關眼');
 });
 test('怪算誰的：先打到的人；正在打我的一定算我的；別人的不算進「打得到幾隻」（R32「別人正在打的」）', () => {
   const o = createOwners(() => 10), pc = id => o.note({ e: 'in', kd: 'pc', id }), hit = (s, t, dmg = 5, e = 'act') => o.note({ e, s, t, dmg }); pc(20); o.note({ e: 'in', kd: 'mob', id: 1 }); assert.equal(o.mine(1), true, '沒人打過'); hit(20, 1); assert.equal(o.mine(1), false, '別的玩家先打'); hit(10, 1); assert.equal(o.mine(1), false, '後打的不算'); hit(1, 10); assert.equal(o.mine(1), true, '牠反過來打我');

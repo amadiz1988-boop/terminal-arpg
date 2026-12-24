@@ -10,10 +10,16 @@ export const WATER = Object.freeze({
   hang: [0.0098, 0.0035], slip: 0.0062, pull: 46, // 掛得住的半徑（起點、每顆多撐多少）、滑起來以後小於這個就停、越大滑越快
   trail: [144, 312], trailS: [11, 7], // 滑過的路徑圖幾格（短邊、長邊）、幾秒長滿（沒雨、中雨）
   joinS: 14, bend: 1.3, // 併大、挪位置的動畫（每秒追上幾成的速度）：不是一下子跳過去；剛併過的形狀幾秒慢慢收圓
-  push: 0.011, // 手指每擦過多長，兩側各推出一顆
+  push: 0.02, // 手指每擦過多長，兩側各推出一顆（12/24 減半：使用者「擦雨水越擦越多」）
+  wind: [0.55, 1.05, 0.8], // 迎面風（使用者 12/24「一直有風在吹鏡頭，中間乾淨，雨水往四周跑」）：離畫面中央多遠（0 正中、1 畫面邊）以內沒有水、多遠以外照常；第三個：手指按在這以內＝轉鏡頭
   sag: 0.34, // 大顆的水往下墜：停著也是上窄下寬的水滴形
 });
 const clamp01 = x => Math.min(1, Math.max(0, x));
+const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+export const fromMiddle = (u, v) => Math.hypot(u * 2 - 1, v * 2 - 1); // 離畫面中央多遠：0 正中、1 上下左右的邊（照畫面的長寬成橢圓）
+export const rim = (u, v, wind = 1) => 1 - wind * (1 - smooth(WATER.wind[0], WATER.wind[1], fromMiddle(u, v))); // 那裡留幾成的水（BEAD_VS 同一個式子）
+// 著色器用的同一條線：ndc（-1～1）→ 那裡留幾成的天氣（使用者 12/24「中間空白，效果集中在四周」；只有玻璃，空中的雨照下）
+export const RIM_GLSL = `float g211Rim(vec2 ndc) { return smoothstep(${WATER.wind[0].toFixed(2)}, ${WATER.wind[1].toFixed(2)}, length(ndc)); }`;
 const CELL = 0.04; // 找鄰居的格子：比最大的兩顆相碰還大（0.0185 × 2 × 0.86）
 
 export function createWater({ seed = 7, cap = WATER.cap } = {}) {
@@ -21,13 +27,13 @@ export function createWater({ seed = 7, cap = WATER.cap } = {}) {
   const dice = seed0 => { let k = seed0 >>> 0; return () => (k = (Math.imul(k, 1664525) + 1013904223) >>> 0) / 4294967296; }, rnd = dice(seed), sky = dice(seed + 77), // sky：雨落在哪裡另外擲骰子，手指擦不擦、哪顆滑走都不影響
     A = () => new Float32Array(cap);
   // kx ky 剛併過的長軸（往另一顆的方向，慢慢收圓）；x y 位置、r 半徑、v 往下的速度；z 畫出來的半徑、ox oy 畫出來的位置差（併大時慢慢追上）；id 亂數（形狀）、w 相位、hold 多撐多少、run 上次留下小水滴後滑了多遠；awake＝要找鄰居、calm＝停好了（這一步不用算）、told＝這一格的資料已經寫好、gone＝被吃掉了
-  const x = A(), y = A(), r = A(), v = A(), z = A(), ox = A(), oy = A(), id = A(), w = A(), hold = A(), run = A(), kx = A(), ky = A(), awake = new Uint8Array(cap), calm = new Uint8Array(cap), told = new Uint8Array(cap), gone = new Uint8Array(cap), next = new Int16Array(cap);
+  const x = A(), y = A(), r = A(), v = A(), z = A(), ox = A(), oy = A(), id = A(), w = A(), hold = A(), run = A(), kx = A(), ky = A(), lean = A(), awake = new Uint8Array(cap), calm = new Uint8Array(cap), told = new Uint8Array(cap), gone = new Uint8Array(cap), next = new Int16Array(cap);
   let head = new Int16Array(0), cols = 0, rows = 0;
   function add(px, py, pr, grown = 0.3, stay = rnd(), roll = rnd) { // grown：一出現就畫幾成大
     if (n >= cap) return -1;
-    x[n] = px; y[n] = py; r[n] = pr; v[n] = 0; z[n] = pr * grown; ox[n] = oy[n] = 0; id[n] = roll(); w[n] = roll() * 9; hold[n] = stay; run[n] = kx[n] = ky[n] = 0; awake[n] = 1; calm[n] = told[n] = gone[n] = 0; return n++;
+    x[n] = px; y[n] = py; r[n] = pr; v[n] = 0; z[n] = pr * grown; ox[n] = oy[n] = 0; id[n] = roll(); w[n] = roll() * 9; hold[n] = stay; run[n] = kx[n] = ky[n] = lean[n] = 0; awake[n] = 1; calm[n] = told[n] = gone[n] = 0; return n++;
   }
-  function drop(i) { n--; if (i !== n) for (const a of [x, y, r, v, z, ox, oy, id, w, hold, run, kx, ky, awake, calm, gone]) a[i] = a[n]; told[i] = 0; }
+  function drop(i) { n--; if (i !== n) for (const a of [x, y, r, v, z, ox, oy, id, w, hold, run, kx, ky, lean, awake, calm, gone]) a[i] = a[n]; told[i] = 0; }
   // 雨滴落在哪裡疏密不均：玻璃上有些地方比較吃水（慢慢換）。回 0～1
   const patch = (px, py) => 0.5 + 0.5 * Math.sin(px * 17 + 1.3 * Math.sin(py * 9 + now * 0.05) + now * 0.03) * Math.sin(py * 13 + 1.7 * Math.sin(px * 11 - now * 0.04));
   function wiped(px, py, pr, [sx, sy]) { // 滑過的地方：細水珠、霧被帶走
@@ -61,21 +67,25 @@ export function createWater({ seed = 7, cap = WATER.cap } = {}) {
     let least = -1; for (let k = 0; k < 8; k++) { const i = Math.floor(rnd() * n); if (r[i] > 0 && v[i] < 0.004 && (least < 0 || r[i] < r[least])) least = i; }
     if (least >= 0) r[least] = calm[least] = told[least] = 0;
   }
-  function tick(dt, rain, size, slant, share) {
-    const [sx, sy] = size, most = cap * share - 24; now += dt; owed += rain * share * WATER.rate * dt * sx * sy / WATER.area; if (n > most + 24) spare(); // 水要少一點（玻璃調淡）：一顆顆乾到那個數
+  function tick(dt, rain, size, slant, share, dry, wind) {
+    const [sx, sy] = size, most = cap * share * (1 - 0.4 * wind) - 24; now += dt; owed += rain * share * WATER.rate * dt * sx * sy / WATER.area; if (n > most + 24) spare(); // 水要少一點（玻璃調淡）：一顆顆乾到那個數
     for (; owed >= 1; owed--) {
       if (n > most) spare(); // 滿了：位子讓給新雨滴（不然滿了以後整片雨就凍住）
       let px = sky() * sx, py = sky() * sy * 1.02; if (patch(px, py) < sky() * 0.8) { px = sky() * sx; py = sky() * sy * 1.02; }
-      add(px, py, WATER.born[0] + WATER.born[1] * sky() ** 3, 0.3, sky(), sky);
+      const pr = WATER.born[0] + WATER.born[1] * sky() ** 3, stay = sky(); if (dry?.(px / sx, py / sy) || (px * 9173) % 1 > 0.06 + 0.94 * rim(px / sx, py / sy, wind)) { sky(); sky(); continue; } // 剛擦乾淨的地方先不落雨；迎面風：中間只偶爾落一顆，馬上被吹到旁邊（骰子照擲：其他地方的雨不變）
+      add(px, py, pr, 0.3, stay, sky);
     }
     const chase = 1 - Math.exp(-dt * WATER.joinS), left = 1 - chase, round = Math.exp(-dt / WATER.bend), m = n; // m：這一步才留下的小水滴下一步才動
     for (let i = m - 1; i >= 0; i--) {
       if (calm[i]) continue;
       z[i] += (r[i] - z[i]) * chase; ox[i] *= left; oy[i] *= left; kx[i] *= round; ky[i] *= round; if (r[i] === 0) { if (z[i] < 0.0006) gone[i] = 1; continue; }
-      if (!(r[i] > WATER.hang[0] + WATER.hang[1] * hold[i] || v[i] > 0.02)) { v[i] *= 0.8; if (v[i] < 1e-4 && Math.abs(r[i] - z[i]) < 2e-5 && Math.abs(kx[i]) + Math.abs(ky[i]) < 0.01) { v[i] = kx[i] = ky[i] = 0; calm[i] = 1; } continue; }
+      const blow = 1 - rim(x[i] / sx, y[i] / sy, wind), hx = x[i] * 2 / sx - 1, hy = y[i] * 2 / sy - 1, far = Math.hypot(hx, hy) || 1;
+      if (blow > 0.1) { const go = blow * (0.03 + 0.12 * far) * dt; x[i] += (hx / far) * go; y[i] += (hy / far) * go; awake[i] = 1; } // 風把中間的水往外推，推到風弱的地方才停
+      if (!(r[i] > WATER.hang[0] + WATER.hang[1] * hold[i] || v[i] > 0.02)) { v[i] *= 0.8; if (blow <= 0.1 && v[i] < 1e-4 && Math.abs(r[i] - z[i]) < 2e-5 && Math.abs(kx[i]) + Math.abs(ky[i]) < 0.01) { v[i] = kx[i] = ky[i] = 0; calm[i] = 1; } continue; }
       const slip = 0.5 + 0.5 * Math.sin(now * (1.3 + id[i] * 2) + id[i] * 40) + 0.35 * Math.sin(now * 5.3 + id[i] * 90); // 走走停停
       v[i] += (Math.max(0, (r[i] - WATER.slip) * WATER.pull * Math.max(0.05, slip)) - v[i]) * Math.min(1, dt * 5);
-      const dy = v[i] * dt; y[i] -= dy; x[i] += Math.sin(y[i] * 34 + w[i]) * dy * 0.22 + Math.sin(y[i] * 91 + w[i] * 3) * dy * 0.12 + slant * dy; run[i] += dy; awake[i] = 1;
+      lean[i] += ((hx < 0 ? -1 : 1) * wind * (0.3 + 1.5 * blow) - lean[i]) * Math.min(1, dt * 4); // 往下流的同時往兩邊偏：從上面流下來的繞過中間
+      const dy = v[i] * dt * (1 - 0.6 * blow); y[i] -= dy; x[i] += lean[i] * dy + Math.sin(y[i] * 34 + w[i]) * dy * 0.22 + Math.sin(y[i] * 91 + w[i] * 3) * dy * 0.12 + slant * dy; run[i] += dy; awake[i] = 1;
       if (v[i] > 0.004) wiped(x[i], y[i] + r[i] * 0.5, r[i] * 1.2, size);
       if (run[i] > 0.012 + 0.02 * rnd() && r[i] > 0.006) { run[i] = 0; const k = r[i] * (0.16 + 0.22 * rnd()); if (add(x[i] + (rnd() - 0.5) * r[i] * 0.7, y[i] + r[i] * 1.6, k, 0.6, 1) >= 0) r[i] = Math.cbrt(r[i] ** 3 - k ** 3 * 1.6); }
       if (y[i] < -0.05) gone[i] = 1;
@@ -87,19 +97,19 @@ export function createWater({ seed = 7, cap = WATER.cap } = {}) {
   return {
     get n() { return n; }, get trail() { return trail; }, get clock() { return now; }, add, mark: wiped, // mark：別的水（手指推開的大水滴）流過也擦出乾淨的路
     // 一開始就濕（登入時正在下雨、回到風景）：直接擺好一片，不等它慢慢長
-    fill(k, size, paths = 6) { // paths：先擺幾道滑過的路
+    fill(k, size, paths = 6, wind = 0) { // paths：先擺幾道滑過的路
       mapFor(size); n = 0; const many = clamp01(k) * size[0] * size[1] / WATER.area;
-      for (let i = Math.round(300 * many); i > 0; i--) { let px = rnd() * size[0], py = rnd() * size[1]; if (patch(px, py) < rnd() * 0.8) { px = rnd() * size[0]; py = rnd() * size[1]; } add(px, py, 0.003 + 0.0095 * rnd() ** 3.2, 1); }
+      for (let i = Math.round(300 * many); i > 0; i--) { let px = rnd() * size[0], py = rnd() * size[1]; if (patch(px, py) < rnd() * 0.8) { px = rnd() * size[0]; py = rnd() * size[1]; } if (rnd() < rim(px / size[0], py / size[1], wind)) add(px, py, 0.003 + 0.0095 * rnd() ** 3.2, 1); }
       for (let i = Math.round(paths * many); i > 0; i--) { // 幾道剛滑過的路：上面乾淨、留幾顆小的，最下面是那顆大水滴
-        const R = 0.0105 + 0.005 * rnd(), ww = rnd() * 9, end = (0.1 + 0.7 * rnd()) * size[1], top = Math.min(size[1], end + (0.15 + 0.35 * rnd()) * size[1]); let px = (0.04 + 0.92 * rnd()) * size[0], py = top, run1 = 0;
+        const R = 0.0105 + 0.005 * rnd(), ww = rnd() * 9, end = (0.1 + 0.7 * rnd()) * size[1], top = Math.min(size[1], end + (0.15 + 0.35 * rnd()) * size[1]); let px = (0.04 + 0.92 * rnd()) * size[0], py = top, run1 = 0; if (wind > 0.5) px = (px < size[0] / 2 ? 0.03 + 0.2 * rnd() : 0.77 + 0.2 * rnd()) * size[0]; // 有風：只在兩側
         for (; py > end; py -= R * 0.4) { px += (Math.sin(py * 34 + ww) * 0.22 + Math.sin(py * 91 + ww * 3) * 0.12) * R * 0.4; wiped(px, py, R * 1.2, size); for (let j = n - 1; j >= 0; j--) if (Math.hypot(x[j] - px, y[j] - py) < R + r[j]) drop(j); if ((run1 += R * 0.4) > 0.03 + 0.04 * rnd()) { run1 = 0; add(px + (rnd() - 0.5) * R * 0.7, py + R * 2.2, R * (0.16 + 0.2 * rnd()), 1, 1); } }
         add(px, end, R, 1, 0);
       }
       meet(size);
     },
     // 走 dt 秒：rain 雨量（0＝只剩掛著的）、slant 斜流（畫面每往下 1 往右多少）、share 水有幾成（玻璃調淡＝少一點水）。停很久（讓開、切走）最多補 2 秒，其餘直接當長滿
-    step(dt, size, { rain = 0, slant = 0, share = 1 } = {}) {
-      mapFor(size); const all = Math.min(2, Math.max(0, dt)); for (let left = all; left > 1e-6; left -= 1 / 30) tick(Math.min(1 / 30, left), rain, size, slant, share);
+    step(dt, size, { rain = 0, slant = 0, share = 1, dry = null, wind = 0 } = {}) { // dry(u, v)：這一點剛擦乾淨，雨先不落；wind：迎面風多強（0～1）
+      mapFor(size); const all = Math.min(2, Math.max(0, dt)); for (let left = all; left > 1e-6; left -= 1 / 30) tick(Math.min(1 / 30, left), rain, size, slant, share, dry, wind);
       if (!live) return; due += 255 * dt / (WATER.trailS[0] + (WATER.trailS[1] - WATER.trailS[0]) * clamp01(rain));
       for (let by = Math.floor(due); by >= 2; by = Math.floor(due)) { by = Math.min(by, 120); due -= by; live = false; dirty = true; fade(new Uint32Array(trail.at.buffer), by); }
     },
@@ -117,7 +127,7 @@ export function createWater({ seed = 7, cap = WATER.cap } = {}) {
     // 給顯示卡的資料：第一列 x y 半徑 拉長、第二列 亂數 濃度 斜 速度、第三列 剛併過的長軸；回傳幾顆。left＝還剩幾成濕（雨停後 1→0：一顆顆錯開縮小、乾掉）
     pack(out, width, slant = 0, left = 1) {
       if (left !== wasLeft) { told.fill(0); wasLeft = left; }
-      for (let i = 0; i < n; i++) { if (told[i]) continue; told[i] = calm[i]; const a = i * 4, b = a + width * 4, c = b + width * 4, e = Math.max(Math.min(0.55, v[i] * 2.6), WATER.sag * (0.35 + 0.65 * id[i]) * clamp01((z[i] - 0.0045) / 0.007)), k = left >= 1 ? 1 : clamp01((left * 1.2 - id[i] * 0.9) / 0.3); out[a] = x[i] + ox[i]; out[a + 1] = y[i] + oy[i]; out[a + 2] = z[i] * k; out[a + 3] = e + 0.06; out[b] = id[i]; out[b + 1] = 1; out[b + 2] = -slant * Math.min(1, v[i] * 10); out[b + 3] = v[i]; out[c] = kx[i]; out[c + 1] = ky[i]; out[c + 2] = out[c + 3] = 0; }
+      for (let i = 0; i < n; i++) { if (told[i]) continue; told[i] = calm[i]; const a = i * 4, b = a + width * 4, c = b + width * 4, e = Math.max(Math.min(0.55, v[i] * 2.6), WATER.sag * (0.35 + 0.65 * id[i]) * clamp01((z[i] - 0.0045) / 0.007)), k = left >= 1 ? 1 : clamp01((left * 1.2 - id[i] * 0.9) / 0.3); out[a] = x[i] + ox[i]; out[a + 1] = y[i] + oy[i]; out[a + 2] = z[i] * k; out[a + 3] = e + 0.06; out[b] = id[i]; out[b + 1] = 1; out[b + 2] = -(slant + lean[i]) * Math.min(1, v[i] * 10); out[b + 3] = v[i]; out[c] = kx[i]; out[c + 1] = ky[i]; out[c + 2] = out[c + 3] = 0; }
       return n;
     },
     take() { if (!dirty) return null; dirty = false; return trail; }, again() { dirty = Boolean(trail); told.fill(0); }, // 有變才上傳；換了 WebGL 環境整張重傳

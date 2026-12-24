@@ -57,7 +57,7 @@ async function open({ strike, leak = false } = {}) {
   const until = (name, fn, ms = 40000) => poll(name, fn, ms).catch(async error => { throw new Error(`${error.message}：${JSON.stringify(await s.evaluate(() => (window.__taps ?? []).slice(-8)).catch(() => null))} ${JSON.stringify(await diag().catch(() => null))}`); }); // 逾時時附上最後幾下的判定、當下的狀態
   const say = (data, status, extra = {}) => s.raw('command', JSON.stringify({ characterId: 9, command: { commandId: data.commandId, charId: 9, seq: ++seq, action: 'odin_strike', status, reasonCode: null, ...extra } }));
   const t = Object.assign(s, { asked, sent, diag, refuse: fn => { answer = fn; }, power: f => s.delta({ strike: f }), until,
-    base(map = MAP, at = [200, 200]) { ss = 0; s.sight({ k: 'base', ss: 0, why: 'MAP', map, self: { id: SELF, kd: 'pc', cls: 0, x: at[0], y: at[1], dir: 4, st: 0, spd: 150, opt: 0, lv: 50, look: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0], src: 'sight' } }); },
+    base(map = MAP, at = [200, 200], why = 'MAP') { ss = 0; s.sight({ k: 'base', ss: 0, why, map, self: { id: SELF, kd: 'pc', cls: 0, x: at[0], y: at[1], dir: 4, st: 0, spd: 150, opt: 0, lv: 50, look: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0], src: 'sight' } }); },
     send: (...ev) => s.ev(++ss, ...ev.map(e => ({ at: Date.now(), ...e }))),
     herd(n, from = 5000, { cls = 1002, x = 197, y = 196 } = {}) { const ids = Array.from({ length: n }, (_, i) => from + i); t.send(...ids.map((id, i) => ({ e: 'in', id, kd: 'mob', cls, x: x + i % 7, y: y + Math.floor(i / 7), dir: 0, st: 0, spd: 400, opt: 0, lv: 1, src: 'sight' }))); return ids; },
     dead: ids => t.send(...ids.map(id => ({ e: 'out', id, why: 1 }))),
@@ -258,6 +258,19 @@ test('中途出事：換圖、斷線、關眼、切背景、主角倒地——�
       assert.equal((await s.diag()).mode, 'idle');
     });
     assert.deepEqual(s.errors, []);
+  } finally { await s.bye(); }
+});
+
+test('怪太多、演到一半整批重送同一張圖（REBASE）：動畫照樣演完、怪照樣倒，演完才換場景，換完可以再出招（正式機 12/24：神準之後整個動畫不見）', { timeout: 240000 }, async () => {
+  const s = await open({ strike: { n: 80, full: 80 } });
+  try {
+    await s.full(); const ids = s.herd(20, 5000); await s.cast(ids); const n = s.sent.length;
+    await s.evaluate(() => { const M = window.__rbl.MapRenderer, set = M.setMap; window.__sets = []; M.setMap = function (...a) { window.__sets.push(odinStrike.diagnostics().mode); return set.apply(this, a); }; }); // eslint-disable-line no-undef
+    s.base(MAP, [200, 200], 'REBASE'); const later = s.herd(20, 7000); s.dead(ids); await wait(600);
+    assert.deepEqual([(await s.diag()).mode, (await s.diag()).frozen, await s.evaluate(() => window.__sets)], ['run', true, []], '還在演、場景沒有重進');
+    await s.until('怪照樣倒', async () => (await s.mobs(ids)).includes('dying')); assert.deepEqual([(await s.diag()).mode, await s.evaluate(() => window.__sets)], ['run', []], '倒的時候還在演');
+    await s.done(); await s.until('補上重送的場景', async () => (await s.evaluate(() => window.__sets.length)) === 1); await s.arrived(); await s.until('新的一批怪都在', async () => !(await s.mobs(later)).includes('dying')); assert.deepEqual(await s.evaluate(ids => ids.filter(id => window.__rbl.EntityManager.get(id)), ids), [], '死掉的沒有留下');
+    s.power({ n: 80, full: 80 }); await s.ready(); await s.drag(); await s.until('再出一刀', () => s.sent.length > n); assert.deepEqual(s.errors, []);
   } finally { await s.bye(); }
 });
 
