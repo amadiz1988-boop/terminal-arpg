@@ -7,14 +7,27 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {createFixture} from '../world-tree-browser-fixture.mjs';
+import {identity} from '../kafra-test-data.mjs';
+import {getRoAssetPublicSnapshot} from '../../ops/ro-stack/ro-asset-resolver.mjs';
+import {GACHA_POLICY} from '../../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const read = file => fs.readFileSync(path.resolve(import.meta.dirname, '../..', file), 'utf8');
 export const SERVICES = ['merchant', 'kafra', 'refine', 'card_synthesis', 'job_change', 'gacha', 'auction'];
 const HERE = {charId: 9, accountId: 3, consistent: true, available: true, map: 'g8l_hub', revision: 5};
 const AUCTION = {...HERE, name: 'fixture', zeny: 100, items: {}, market: [], myListings: [], orders: [], myOrders: [], inventory: [], watches: [], watchListings: [], watchOrders: [],
   watchCounts: {market: 0, orders: 0}, attachments: [], mail: [], mailSummary: [{unread: 0, count: 0}], slots: 1, maxSlots: 100, weight: 1, maxWeight: 1000};
-const GACHA = {...HERE, onHub: true, native: {revision: 5, wallet: {balance: 9}, admission: {service_gacha_draw: true}, machines: {refine: {available: true, prices: {1: 1, 10: 10}}},
-  inventory: [], inventoryGeneration: 1, poolVersion: 'g8l125-pools-v1'}};
+const row = (inventoryIndex, itemId, amount) => ({inventoryIndex, itemId, amount, itemIdentity: identity(itemId)});
+const COIN = 60000, PRIZE = 984, MACHINES = ['refine', 'head_top_a', 'head_top_b', 'head_mid', 'head_low', 'multi', 'garment'], each = make => Object.fromEntries(MACHINES.map(key => [key, make(key)]));
+const gachaEntry = (revision, coins, prizes) => ({...HERE, onHub: true, revision, native: {...HERE, revision, wallet: {balance: coins}, inventoryGeneration: revision, poolVersion: GACHA_POLICY.poolVersion,
+  admission: {service_gacha_draw: true, service_gacha_redeem: true}, machines: each(() => ({available: true, prices: {1: 1, 10: 10}, admission: {1: true, 10: true}})),
+  inventory: [row(2, COIN, coins), ...(prizes ? [row(3, PRIZE, prizes)] : [])]}});
+const drawn = body => ({commandId: body.commandId, charId: 9, status: 'CONFIRMED', expectedRevision: body.expectedRevision, reasonCode: 'OK', confirmedAt: 1, resultingRevision: 6, receipt: {schema: 'g8l125-gacha-receipt/1', operation: 'GACHA_DRAW', status: 'CONFIRMED', outcome: 'CONFIRMED',
+  reason: 'OK', mutated: true, requestId: body.commandId, commandId: body.commandId, accountId: 3, charId: 9, resultingRevision: 6,
+  request: {machineId: body.machineId, drawCount: body.drawCount, poolVersion: body.poolVersion, inventoryGeneration: body.inventoryGeneration}, inventoryGenerationBefore: 5, inventoryGenerationAfter: 6,
+  currencyItemId: COIN, currencySpent: 1, currencyBefore: 9, currencyAfter: 8, currencyDelta: -1, weekStartUtc: 1, weeklyCountBefore: 0, weeklyCountAfter: body.machineId === 'refine' ? 1 : 0, prices: [1], rewards: [{itemId: PRIZE, amount: 1, tier: 'E'}]}});
+const ART = {'gods/pools.json': {machines: each(key => ({label: key, prizes: [{id: PRIZE, n: '神之金屬', qty: 1, pct: 100}], tiers: {E: 100}, D: [], E: [{id: PRIZE, n: '神之金屬'}]})), shared: [{id: PRIZE, n: '神之金屬', t: 'E'}]},
+  'gods/manifest-r2.json': {machines: MACHINES.map(name => ({name, video: 'film.mp4', poster: 'film.jpg', idleFocus: [0.5, 0.5]})), timeline: {}},
+  'exchange/manifest.json': {scene: {name: '兌換', video: 'film.mp4', poster: 'film.jpg', idleFocus: [0.5, 0.5]}}};
 
 export async function runServiceExitChecks({transform = (_p, text) => text, services = SERVICES, shotDir = null} = {}) {
   const fixture = createFixture({realPage: {index: read('ops/ro-stack/dashboard/index.html'), registry: read('ops/ro-stack/dashboard/world-tree/registry.generated.mjs')}, services: []});
@@ -25,8 +38,10 @@ export async function runServiceExitChecks({transform = (_p, text) => text, serv
     const context = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}), page = await context.newPage();
     page.setDefaultTimeout(12000);
     const json = body => route => route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(body)});
-    await context.route('**/api/gacha', json(GACHA)); await context.route('**/api/auction/snapshot*', json(AUCTION));
-    await context.route(/\/(service-(entry|back|shell)|gacha-shell|auction-shell|poc\/gacha-v1\/app|poc\/auction-v1\/(app|live-bootstrap))\.m?js(\?.*)?$/, async route => {
+    let gacha = gachaEntry(5, 9, 0);
+    await context.route('**/api/gacha', route => json(gacha)(route)); await context.route('**/api/gacha/assets/**', route => { const art = ART[new URL(route.request().url()).pathname.slice('/api/gacha/assets/'.length)]; return art ? json(art)(route) : route.fulfill({status: 404, body: ''}); });
+await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.route('**/api/ro-assets', json(getRoAssetPublicSnapshot()));
+    await context.route(/\/(service-(entry|back|shell)|gacha-shell|auction-shell|poc\/gacha-v1\/app|poc\/auction-v1\/(app|live-bootstrap)|liquid-glass)\.(m?js|css)(\?.*)?$/, async route => {
       const response = await route.fetch();
       await route.fulfill({response, body: transform(new URL(route.request().url()).pathname, await response.text())});
     });
@@ -45,9 +60,9 @@ export async function runServiceExitChecks({transform = (_p, text) => text, serv
     const bar = tab => tap(`#game .tabs > button[data-tab="${tab}"]`), card = service => tap(`.world-tree-portal [data-world-tree-service="${service}"]`);
     const opened = service => page.waitForFunction(id => document.querySelector(`#${id}.active button[aria-label="關閉"]`)?.getClientRects().length > 0
       && !document.querySelector(`#${id} [inert]`), service).catch(() => { throw Error(`${service} did not open`); });
-    const cross = service => page.evaluate(id => { // a finger on the X: what is really on top there gets the tap
-      const r = document.querySelector(`#${id}.active button[aria-label="關閉"]`).getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2), hit = top?.closest('button');
-      if (hit?.getAttribute('aria-label') !== '關閉') throw Error(`X_COVERED ${id} by ${top?.id || top?.className || top?.tagName} at ${Math.round(r.x)},${Math.round(r.y)}`); hit.click(); }, service);
+    const cross = (service, extra = '') => page.evaluate(([id, extra]) => { // a finger on the X: what is really on top there gets the tap
+      const r = document.querySelector(`#${id}.active button[aria-label="關閉"]${extra}`).getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2), hit = top?.closest('button');
+      if (hit?.getAttribute('aria-label') !== '關閉') throw Error(`X_COVERED ${id} by ${top?.id || top?.className || top?.tagName} at ${Math.round(r.x)},${Math.round(r.y)}`); hit.click(); }, [service, extra]);
     const atHome = async why => {
       await page.waitForFunction(() => document.querySelector('#quests')?.classList.contains('active'), null, {timeout: 5000}).catch(async () => { throw Error(`${why}: not the World Tree page but ${await page.evaluate(() => [...document.querySelectorAll('.panel.active')].map(p => `${p.id} ${p.dataset.serviceState ?? ''} ${p.innerText.slice(0, 60)}`).join('|'))}`); });
       const seen = await page.evaluate(ids => ({cards: [...document.querySelectorAll('.world-tree-portal > button')].filter(b => b.getClientRects().length && !b.disabled).length,
@@ -93,6 +108,31 @@ export async function runServiceExitChecks({transform = (_p, text) => text, serv
       refuse = false;
       await card('kafra'); await opened('kafra'); await cross('kafra'); await atHome('kafra 確認中離開後再開');
       assert.equal(new Set(asked).size, 1, 'an entry without a verdict is never replaced by a second one');
+    }
+    // A draw on its way, then a draw on screen: the × leaves at once, and the draw is never sent a second time.
+    if (services.includes('gacha')) {
+      let draws = 0, release; const held = new Promise(resolve => { release = resolve; });
+      await context.route('**/api/gacha/draw', async route => {
+        const body = route.request().postDataJSON(); draws++;
+        if (draws === 1) { await held; return route.abort().catch(() => {}); }
+        gacha = gachaEntry(6, 8, 1); return json({command: drawn(body)})(route);
+      });
+      const here = () => page.evaluate(() => window.dispatchEvent(new CustomEvent('native:state', {detail: {character: {charId: 9, map: 'g8l_hub'}, derived: {map: 'g8l_hub'}}})));
+      const draw = () => page.waitForFunction(() => { const key = document.querySelector('#gacha .pull:enabled'); key?.click(); return Boolean(key); }).catch(async () => { throw Error('draw key stays off: ' + await page.locator('#gacha .svc-board').innerText()); });
+      const until = async (test, why) => { for (let i = 0; i < 100 && !test(); i++) await page.waitForTimeout(50); assert.ok(test(), why); };
+      await card('gacha'); await opened('gacha'); await here(); await draw(); await until(() => draws === 1, 'the draw was sent');
+      await cross('gacha'); await atHome('gacha 抽獎送出中 ×');
+      await card('gacha'); await opened('gacha'); await here();
+      await page.locator('#gacha .svc-board', {hasText: '查詢原指令'}).waitFor();
+      assert.equal(await page.locator('#gacha .pull:enabled').count(), 0, 'no new draw while the first has no answer');
+      assert.equal(draws, 1, 'closing and coming back never sends the draw again');
+      await cross('gacha'); await atHome('gacha 有未確認指令時 ×'); release();
+      await page.evaluate(() => sessionStorage.removeItem('ghost-island.gacha.pending.v1')); // the first case is over
+      await card('gacha'); await opened('gacha'); await here(); await draw();
+      await page.locator('#gacha .gr-stage').waitFor().catch(async () => { throw Error('no result on screen: ' + await page.locator('#gacha .svc-board').innerText()); });
+      if (shotDir) await page.screenshot({path: path.join(shotDir, 'exit-gacha-result.png')});
+      await page.waitForFunction(() => document.querySelector('#gacha .gr-show, #gacha .gr-item')); await cross('gacha', '.gr-x'); await atHome('gacha 開獎畫面 ×');
+      assert.equal(draws, 2); assert.equal(await page.evaluate(() => document.querySelectorAll('.gr-stage, .csr-bb-effects').length), 0, 'the result and its canvas are gone');
     }
     refuse = false;
     assert.equal(await page.evaluate(() => window.exitCheckMark), mark, 'the page never reloaded'); assert.equal(documents, documentsBefore, 'no document was requested');

@@ -109,7 +109,7 @@ body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
 #game .svc-cap { position: relative; z-index: 2; display: flex; align-items: center; min-height: 36px; margin: 0 6px 9px; }
 #game .svc-plate { position: relative; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 13px; border-radius: 99px; background: var(--lg-dark); font-size: 13px; font-weight: 700; }
 #game .svc-plate small, #game .svc-song { font-size: 12px; font-weight: 600; color: var(--lg-ink-soft); }
-#game .svc-song { margin-left: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#game .svc-song { margin-left: 8px; min-width: 0; padding: 4px 10px; border-radius: 99px; background: var(--lg-dark); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #game .svc-song:empty { display: none; }
 #game .svc-sound { position: relative; inset: auto; margin-left: auto; pointer-events: auto; }
 #game .svc .svc-sound .service-audio-button { border: 0 !important; background: var(--lg-dark) !important; color: #fff !important; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none !important; }

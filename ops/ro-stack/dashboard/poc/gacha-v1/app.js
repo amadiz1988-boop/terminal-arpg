@@ -163,7 +163,7 @@ class GachaReveal {
     this.panel.append(el('div', 'gr-title', title), this.box, this.status); this.stage.append(this.panel, this.flash);
     // The result covers the board, so it carries its own X, in the place of the board's.
     const at = shell.close.getBoundingClientRect(), x = el('button', 'svc-round svc-x gr-x'); x.type = 'button'; x.setAttribute('aria-label', '關閉');
-    x.style.left = at.left + 'px'; x.style.top = at.top + 'px'; x.onclick = () => onClose(); this.stage.append(x);
+    x.style.left = at.left + 'px'; x.style.top = at.top + 'px'; x.onclick = () => shell.close.click(); this.stage.append(x);
     this.stage.addEventListener('click', (e) => { if (!e.target.closest('button')) this.skip(); });
     this.stage.addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === ' ') { e.preventDefault(); this.skip(); } });
     $('#stageHost').append(this.stage); this.stage.focus({preventScroll: true});
@@ -503,7 +503,7 @@ function renderGacha() {
   const quote = liveEntry?.native?.machines?.[key];
   const unit = LIVE ? quote?.prices?.['1'] : key === 'refine' ? refineCost(state.refineWeek) : m.cost;
   cost.append('每次');
-  if (!LIVE) cost.append(Object.assign(el('img', 'coin'), {src: COIN, alt: ''}));
+  cost.append(Object.assign(el('img', 'coin'), {src: COIN, alt: ''}));
   cost.append(el('b', '', Number.isSafeInteger(unit) ? String(unit) : '待同步'));
   box.append(cost);
   if (key === 'refine') box.append(el('div', 'week', (LIVE ? '本週已抽 ' + (liveEntry?.native?.weeklyCount ?? '待同步') + ' 次' : '本週已抽 ' + state.refineWeek + ' 次・第 1～70 次 5 個、第 71～140 次 10 個、之後 20 個') + '・' + GACHA_POLICY.weeklyReset + '・無每週上限'));
@@ -512,7 +512,7 @@ function renderGacha() {
     const c = LIVE ? quote?.prices?.[String(n)] : costFor(key, n), b = el('button', 'pull lg-key'); b.type = 'button';
     b.disabled = busy || (LIVE ? !canTransact('draw') || quote?.admission?.[String(n)] !== true : state.coins < c);
     const small = el('small');
-    if (!LIVE) small.append(Object.assign(el('img'), {src: COIN, alt: ''}));
+    small.append(Object.assign(el('img'), {src: COIN, alt: ''}));
     small.append(Number.isSafeInteger(c) ? String(c) : '待同步');
     b.append(el('span', 'pull-machine', machineName(key)), '抽 ' + n + ' 次', small); b.onclick = () => pull(key, n); pulls.append(b);
     if (LIVE) hint.textContent = closedReason('draw', key);

@@ -13,8 +13,8 @@
 #game .svc .cost b { font-size: 18px; color: #fff; }
 #game .svc .cost img { width: 20px; height: 20px; object-fit: contain; }
 #game .svc .pulls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: none; }
-#game .svc .pull { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 66px; background: var(--lg-key); font-size: 17px; font-weight: 700; line-height: 20px; color: #fff; }
-#game .svc .pull-machine { font-size: 12px; line-height: 15px; font-weight: 600; }
+#game .svc .pull { position: relative; display: flex; flex-flow: row wrap; gap: 0 6px; align-items: center; align-content: center; justify-content: center; height: 66px; background: var(--lg-key); font-size: 17px; font-weight: 700; line-height: 20px; color: #fff; }
+#game .svc .pull-machine { flex: 0 0 100%; font-size: 12px; line-height: 15px; font-weight: 600; }
 #game .svc .pull small { display: flex; align-items: center; gap: 3px; font-size: 13px; line-height: 17px; font-weight: 600; }
 #game .svc .pull small img { width: 16px; height: 16px; object-fit: contain; }
 #game .svc .pull:disabled { opacity: .45; }

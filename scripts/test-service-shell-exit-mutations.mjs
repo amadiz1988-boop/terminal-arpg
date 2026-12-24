@@ -9,6 +9,9 @@ const MUTANTS = [
   ['the × of an entered service only empties its window', '/service-entry.mjs', 'export function registerServiceEntry(kind, binding) {', "queueMicrotask(() => { window.ServiceEntryContext.close = () => { active?.panel.replaceChildren(); }; });\nexport function registerServiceEntry(kind, binding) {", ['merchant']],
   ['上一頁 is not held', '/service-back.mjs', "if (!globalThis.history?.state?.service) globalThis.history?.pushState({service: true}, '');", '', ['gacha']],
   ['the gacha film survives the menu', '/gacha-shell.mjs', 'function closePanel() { mounted?.dispose(); mounted = null; dropBack(); }', 'function closePanel() { mounted = null; dropBack(); }', ['gacha']],
+  ['the × on a draw result only ends the draw', '/poc/gacha-v1/app.js', 'x.onclick = () => shell.close.click();', 'x.onclick = () => onClose();', ['gacha']],
+  ['結果確認中 cannot be left', '/service-entry.mjs', "session.busy && session.state!=='CHECKING'", 'session.busy', ['kafra']],
+  ['a closed sheet still covers the ×', '/liquid-glass.css', '#game .svc [hidden] { display: none !important; }', '', ['auction']],
   ['the auction keeps its page after the ×', '/auction-shell.mjs', 'close() { mounted?.dispose(); mounted = null;', 'close() { mounted = null; return;', ['auction']],
 ];
 for (const [name, file, from, to, services] of MUTANTS) test(`mutant killed: ${name}`, {timeout: 300000}, async () => {
