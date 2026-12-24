@@ -10,6 +10,7 @@ import { injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import * as BAKE from '../ops/ro-stack/dashboard/odin-relief-bake.mjs';
 import spriteFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.fs.raw.js';
 import spriteVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.vs.raw.js';
+import { rig } from './lib/odin-gfx-test-rig.mjs';
 import { ACTOR_RELIEF_SWAPS, actorReliefFill } from './gen-odin-rbl-bundle.mjs';
 
 const DASH = new URL('../ops/ro-stack/dashboard/', import.meta.url), text = f => readFileSync(new URL(f, DASH), 'utf8').replaceAll('\r\n', '\n');
@@ -48,13 +49,13 @@ function mobs(M) {
   for (const s of [a, b, c]) assert.equal(M.reliefOf(s), 0.4); assert.equal(M.reliefOf(high), 0); assert.equal(M.reliefOf(item), 0); const up = W.up.length; W.settle(); for (const s of [a, b, c]) M.reliefOf(s); W.settle(); assert.equal(W.up.length, up, '站著不動：什麼都不傳');
   assert.deepEqual(W.up.map(u => [u.layer, u.x, u.y, u.w]), [[0, 0, 0, 61], [1, 0, 0, 61], [0, 0, 0, 41]]);
   const late = monster(1); M.reliefOf(late); W.frame(); W.frame(); const seen = []; for (let i = 0; i < 25; i++) { W.frame(); seen.push(M.reliefOf(late)); } assert.ok(seen.some(v => v > 0 && v < 0.4), '剛備好：淡入'); assert.ok(seen.every((v, i) => i === 0 || v >= seen[i - 1] && v - seen[i - 1] < 0.11)); assert.equal(seen.at(-1), 0.4);
-  late._atlasGeneration = 2; assert.equal(M.reliefOf(late), 0, '圖集重排過：舊的位置不能用'); W.settle(); assert.equal(M.reliefOf(late), 0.4);
+  const snug = monster(8, 0, 121); snug.frames.forEach((f, i) => { f._atlas.u0 = i * 121 / 2048; }); const p0 = W.up.length; M.reliefOf(snug); W.settle(); assert.equal(W.up.length, p0 + 1, '緊貼、共用一行的兩張不拆開'); late._atlasGeneration = 2; assert.equal(M.reliefOf(late), 0, '圖集重排過：舊的位置不能用'); W.settle(); assert.equal(M.reliefOf(late), 0.4);
   // 整類收掉、打開：漸變，不閃
   const walk = (mine, others) => Array.from({ length: 30 }, () => { W.frame(20, mine, others); return [...W.R.k]; }), off = [[1, 1, 1], ...walk(true, false)]; assert.ok(off.every((v, i) => i === 0 || Math.abs(v[2] - off[i - 1][2]) < 0.06)); assert.deepEqual(off.at(-1), [1, 0, 0], '主角留著'); assert.deepEqual(walk(true, true).at(-1), [1, 1, 1]);
   W.R.onMap(); assert.equal(W.R.diagnostics().mb, 0, '離開地圖放掉'); assert.equal(M.reliefOf(a), 0); W.settle(); assert.equal(M.reliefOf(a), 0.4, '還在圖集裡的：再畫到就再算');
   M.reliefOf(b); W.frame(20, true, true, false); W.R.onMap(); W.settle(); assert.equal(W.R.diagnostics().mb, 0, '換圖時還在算的：回來也不傳');
   // 一大批：一格最多傳這麼多
-  const big = Array.from({ length: 8 }, (_, i) => monster(60, 0, 120 + i)); big.forEach(s => M.reliefOf(s)); let last = W.up.length; for (let i = 0; i < 120; i++) { W.frame(); const n = W.up.slice(last).reduce((s, u) => s + u.w * u.h * 2, 0); last = W.up.length; assert.ok(n < M.RELIEF.batch / 2 + 510 * 65 * 2, `一格 ${n}`); } big.forEach(s => assert.equal(M.reliefOf(s), 0.4));
+  const big = Array.from({ length: 8 }, (_, i) => monster(60, 0, 120 + i)); big.forEach(s => M.reliefOf(s)); let last = W.up.length; for (let i = 0; i < 120; i++) { W.frame(); const n = W.up.slice(last).reduce((s, u) => s + u.w * u.h * 2, 0); last = W.up.length; assert.ok(n < M.RELIEF.batch / 2 + 62 * 62 * 2 * 3, `一格 ${n}`); } big.forEach(s => assert.equal(M.reliefOf(s), 0.4));
   W.R.contextRestored(); assert.equal(M.reliefOf(a), 0); W.settle(); assert.equal(M.reliefOf(a), 0.4, '顯示卡重來：重新備'); M.dropRelief(); assert.equal(M.reliefOf(a), 0);
 }
 
@@ -72,7 +73,7 @@ function players(M) {
   const G = {}; W.settle(false, false); up(G, me, layers(me)); assert.equal(M.liftAt(G), 0); assert.ok(M.lifted(G, true)); W.settle(true, true); assert.equal(M.lifted(G, true), false, '打開後要重疊'); up(G, me, layers(me)); assert.equal(M.liftAt(G), 1.4);
   // 上限：滿了丟很久沒穿的，都在穿就先不做
   const wear = d => { const s = part(d, 8); M.setKind('body'); up({}, you, [layerOf(M, s, you)]); return s; }, crowd = Array.from({ length: 6 }, (_, i) => wear(700 + i)); W.settle(); assert.ok(W.R.diagnostics().partsMb <= 4, `${W.R.diagnostics().partsMb}`); assert.equal(crowd[5].g8lPart, undefined); W.add(20000); const fresh = wear(300); W.settle(); assert.ok(fresh.g8lPart.done); assert.ok(crowd[0].g8lPart.gone);
-  const beast = layerOf(M, monster(), me); up({}, me, [beast]); W.settle(); assert.equal(up({}, me, [beast]), null, '變身成怪：照原樣'); M.dropRelief(); assert.equal(up({}, me, layers(me)), null); assert.ok(M.lifted({}, true));
+  W.add(20000); const mine = part(200, 8); up({}, me, [layerOf(M, mine, me)]); for (let i = 0; i < 6; i++) wear(690 + i); const again = part(700, 8); assert.ok(W.R.diagnostics().partsMb > 2.1, `先擠滿 ${W.R.diagnostics().partsMb}`); up({}, me, [layerOf(M, again, me)]); W.settle(); assert.ok(again.g8lPart?.done, '滿了：主角的還是有位子'); assert.ok(!mine.g8lPart.gone, '不丟主角自己的'); assert.ok(W.R.diagnostics().partsMb <= 4); const beast = layerOf(M, monster(), me); up({}, me, [beast]); W.settle(); assert.equal(up({}, me, [beast]), null, '變身成怪：照原樣'); M.dropRelief(); assert.equal(up({}, me, layers(me)), null); assert.ok(M.lifted({}, true));
 }
 
 function choice(M) {
@@ -82,10 +83,10 @@ function choice(M) {
 }
 
 const muted = [
-  ['夾著怪只算一次', "if (r !== undefined && r.made === spr._atlasGeneration && r.epoch === R.epoch) return r.lit;", 'if (r !== undefined && r.lit > 0) return r.lit;', mobs], ['不是怪的不算', 'spr?.g8lLook !== true', 'false', mobs], ['層數上限', '< A.layers[l[1] & 1]', '< 9', mobs], ['縮半', 'layers ? atlases()[s] >> 1 : 1', 'layers ? atlases()[s] : 1', mobs], ['換圖放掉', 'if (cap[s]) { cap[s] = 0; make(s, 0); }', ';', mobs],
+  ['夾著怪只算一次', "if (r !== undefined && r.made === spr._atlasGeneration && r.epoch === R.epoch) return r.lit;", 'if (r !== undefined && r.lit > 0) return r.lit;', mobs], ['不是怪的不算', 'spr?.g8lLook !== true', 'false', mobs], ['層數上限', '< A.layers[l[1] & 1]', '< 9', mobs], ['緊貼的不拆', '(a[2] + a[0].width + 1) >> 1 > b[2] >> 1', 'false', mobs], ['縮半', 'layers ? atlases()[s] >> 1 : 1', 'layers ? atlases()[s] : 1', mobs], ['換圖放掉', 'if (cap[s]) { cap[s] = 0; make(s, 0); }', ';', mobs],
   ['淡入', 'Math.ceil((now() - r.since) / A.fadeMs * 8) / 8', '1', mobs], ['開關漸變', 'Math.max(-go, Math.min(go, want[i] - k[i]))', 'want[i] - k[i]', mobs], ['一格一批', 'total < A.batch', 'true', mobs],
   ['隔一列', 'sheet.copyWithin(width * height * 4, width * (height - 1) * 4, width * height * 4);', '', players], ['頭少暗', "l.kind === 'head' ? RELIEF.head", "l.kind === 'head' ? 0", players], ['刀光不套', "l.kind === 'weapon_trail' ||", '', players], ['翻面', 'Math.sign(l.width) || 1', '1', players], ['旋轉', 'out[o] = 128 + nx * c + ny * s;', 'out[o] = 128 + nx * c - ny * s;', players],
-  ['等檔到了重疊', 'l.wait !== null && l.wait.some(R.ready)', 'false', players], ['不走批次', ': l.top === 1)', ': true)', players], ['變身照原樣', 'if (spr.g8lLook) return null;', '', players], ['玩家上限', 'bytes + size > A.hero) return null', 'false) return null', players], ['主角記號', '(l.hero ? 1 : 0) + ', '', players],
+  ['等檔到了重疊', 'l.wait !== null && l.wait.some(R.ready)', 'false', players], ['不走批次', ': l.top === 1)', ': true)', players], ['變身照原樣', 'if (spr.g8lLook) return null;', '', players], ['玩家上限', 'bytes + size > A.hero) return null', 'false) return null', players], ['主角優先', '!first && now()', 'now()', players], ['不丟自己的', 'if (first && r.first) continue;', '', players], ['主角記號', '(l.hero ? 1 : 0) + ', '', players],
   ['預設關', "return q === '1' || ab === 'actorlight';", "return q !== '0';", choice], ['正午', 'high: 60', 'high: 95', choice],
 ];
 void test('方向圖：圓的東西算出來是圓的；只看輪廓；進圖集的位置對得上', () => shapes(BAKE));
@@ -93,6 +94,7 @@ void test('怪：同一種只算一次；有上限；剛備好、整類開關都
 void test('玩家：原圖一個位元組都不動，方向圖接在下面；頭少暗、刀光不套、左右翻與旋轉方向也跟著；有上限', async () => players(await load(RELIEF)));
 void test('開關：預設關，?actorlight=1 這支手機記住；太陽在頭頂沒有側光', async () => choice(await load(RELIEF)));
 void test('變異：每一條規矩改壞都要被抓到', async () => {
+  for (const check of [mobs, players, choice]) check(await load(RELIEF)); // 沒改壞的先過，下面的才算數
   for (const [name, from, to, check] of muted) { assert.equal(RELIEF.split(from).length, 2, `錨點 ${name}`); const M = await load(RELIEF.replace(from, () => to)); assert.throws(() => check(M), undefined, `沒抓到：${name}`); }
   const src = text('odin-relief-bake.mjs'); for (const [name, from, to] of [['右邊朝右', 'out[o] = Math.max(1, Math.round(128 + gx * z)) | 1', 'out[o] = Math.max(1, Math.round(128 - gx * z)) | 1'], ['單數起點', 'x & 1, y0 & 1', '0, 0'], ['不蓋鄰居', '(r.data[s] & 1 || !(strip[d] & 1))', 'true']]) { assert.equal(src.split(from).length, 2, name); const M = await load(src.replace(from, to)); if (name !== '單數起點') assert.throws(() => (shapes(M), touching(M)), undefined, name); }
 });
@@ -103,6 +105,16 @@ void test('接進原廠檔：玩家那四處、怪那兩處都接得上；沒裝
   for (const f of Object.keys(ACTOR_RELIEF_SWAPS)) assert.throws(() => actorReliefFill(f, ''), undefined, '原廠檔換版、接不上要大聲說');
   const stage = text('odin-rbl-bundle/odin-rbl-stage.js'), worker = text('odin-rbl-bundle/ThreadEventHandler.js'); assert.match(stage, /g8lOf:/); assert.match(stage, /G8L_RELIEF/); assert.match(worker, /G8L_RELIEF/);
   assert.deepEqual(injectSpriteBatch(spriteVs, spriteFs, false), injectSpriteBatch(spriteVs, spriteFs)); assert.doesNotMatch(Object.values(injectSpriteBatch(spriteVs, spriteFs)).join(''), /uG211Lit|uG211Relief|uG211Sun/, '開關關著：著色器不換');
+});
+
+void test('分級：平常全開；怪群、斷界、平衡器 1 級以上、省電＝怪與其他玩家收掉、主角留著；畫面增強關＝都收；換圖放掉；正午太陽不給側光', () => {
+  const balance = { level: 0, shows: [], pinned: false }, seen = [], maps = [], relief = { k: [1, 1, 1], step: (dt, mine, others) => seen.push([mine, others]), bind() {}, onMap: () => maps.push(1), diagnostics: () => null, contextRestored() {} }, r = rig({ io: { balance, relief } });
+  r.Ground.init(r.gl, {}); assert.equal(maps.length > 0, true); r.gfx.forceWeather('clear'); const at = set => { Object.assign(balance, { level: 0, shows: [], pinned: false }, set); r.frame(); return seen.at(-1).map(Boolean); };
+  assert.deepEqual(at({}), [true, true]); for (const set of [{ shows: ['crowd'] }, { shows: ['strike'] }, { level: 1 }, { level: 4 }]) assert.deepEqual(at(set), [true, false], JSON.stringify(set)); assert.deepEqual(at({ level: 3, pinned: true }), [true, true], '一鍵實測鎖住全開'); r.settings.enabled = false; for (let i = 0; i < 3; i++) at({}); assert.deepEqual(at({}), [false, false]); r.settings.enabled = true;
+  const low2 = rig({ performanceMode: true, io: { balance: { level: 0, shows: [], pinned: false }, relief } }); low2.Ground.init(low2.gl, {}); low2.frame(); low2.frame(); assert.deepEqual(seen.at(-1).map(Boolean), [true, false], '省電：主角留著');
+  assert.match(r.programs.sprite.fs, /uG211Relief4/); assert.doesNotMatch(rig().programs.sprite.fs, /uG211Relief/);
+const sun = min => { r.gfx.forceTime(Date.parse('2026-12-25T10:00:00+08:00') + min * 60000); for (let i = 0; i < 5; i++) r.frame(1000); return [r.gfx.diagnostics().env.elev, r.u4f.filter(([n]) => n === 'uG211Sun').at(-1)[1][3]]; }, day = Array.from({ length: 24 }, (_, i) => sun(i * 5)); // 遊戲一天 2 小時
+  assert.ok(day.some(([e]) => e > 60) && day.filter(([e]) => e > 60).every(([, v]) => v === 0), '正午'); assert.ok(day.filter(([e]) => e > 2 && e < 30).every(([, v]) => v > 0.4), '清晨傍晚');
 });
 
 void test('技能的光：.str 特效亮到自己暗為止（流星炸完才熄），短的照舊；連打不斷', () => {

@@ -5,9 +5,9 @@
 import { kind } from './odin-actor-same.mjs';
 export const RELIEF = Object.freeze({
   fadeMs: 400, // 整類開關、圖剛算好：淡入淡出，不閃
-  layers: Object.freeze([3, 4]), // 怪的方向圖最多幾層，對到圖集的同一層：索引圖集一層 1024×1024×2＝2 MB（一張地圖通常 1～2 層）、彩色圖集一層 0.5 MB（少數怪，像波利）。超過的那幾種怪照原樣
-  hero: 4 << 20, idleMs: 10000, // 玩家各部位的檔加起來最多 4 MB；滿了先丟 10 秒沒人穿的，沒得丟就先不做那個人
-  batch: 192 << 10, // 一次請背景檔算多少（原圖位元組）。上一批回來、下一格才請下一批，所以一格最多上傳一批：約 0.1 MB
+  layers: Object.freeze([2, 2]), // 怪的方向圖最多幾層，對到圖集的同一層：索引圖集一層 1024×1024×2＝2 MB（一張地圖通常 1～2 層）、彩色圖集一層 0.5 MB（少數怪，像波利）。超過的那幾種怪照原樣
+  hero: 4 << 20, idleMs: 10000, // 玩家各部位的檔加起來最多 4 MB；滿了先丟 10 秒沒人穿的，沒得丟就先不做那個人；主角要用時誰的都可以丟
+  batch: 96 << 10, // 一次請背景檔算多少（原圖位元組）。上一批回來、下一格才請下一批，所以一格最多上傳一批：約 50 KB
   unit: 30, // 30、31； 0～28 都有人用（odin-actor-shadow.mjs UNIT、odin-map-stacks.mjs STACK），手機最多 32 格
   head: 90, // 頭、帽子背光時只暗六成五（/255＝放寬幾成）
   low: 35, high: 60, // 太陽仰角：35 度以下側光全開，60 度以上沒有側光
@@ -76,26 +76,27 @@ export function createRelief({ gl, send, hero, atlases, now = () => performance.
     if (tex[s]) gl.deleteTexture(tex[s]); tex[s] = t; cap[s] = layers; gl.activeTexture(gl.TEXTURE0);
   };
   // 一個檔：怪照圖集的位置排好；玩家照原本的順序。list＝要算的圖，from＝算到第幾張
-  function ask(spr, pc) {
+  function ask(spr, pc, first = false) {
     if (!pc) {
       const size = atlases(), list = []; for (const f of spr.frames) { const q = usable(f) && f._atlas, s = q?.rgba ? 1 : 0; if (q) list.push([f, q.layer * 2 + s, Math.round(q.u0 * size[s]), Math.round(q.v0 * size[s])]); } // 層號 × 2 ＋ 哪一種圖集
       list.sort((a, b) => a[1] - b[1] || a[3] - b[3] || a[2] - b[2]);
       const r = spr.g8lRelief = { spr, pc, made: spr._atlasGeneration, epoch, lit: 0, since: 0, list, from: 0, left: 0, done: false }; if (list.length && list.every(l => l[1] >> 1 < A.layers[l[1] & 1])) queue.push(r); return r;
     }
     if (spr.g8lLook) return null; // 變身成怪的玩家：那種圖疊之前補過空白，對不到方向圖，照原樣
-    const old = spr.g8lPart; if (old && !old.gone) { old.used = now(); return old; }
+    const old = spr.g8lPart; if (old && !old.gone) { old.used = now(); old.first ||= first; return old; }
     const list = spr.frames.filter(usable).map(f => [f, -1, 0, 0]), size = list.reduce((n, [f]) => n + ((f.width + 1) >> 1) * ((f.height + 1) >> 1) * 2, 0);
-    if (bytes + size > A.hero) for (const r of [...pcs].sort((a, b) => a.used - b.used)) { if (bytes + size <= A.hero || now() - r.used < A.idleMs) break; pcs.delete(r); bytes -= r.size; r.map = null; r.gone = true; }
+    if (bytes + size > A.hero) for (const r of [...pcs].sort((a, b) => a.used - b.used)) { if (bytes + size <= A.hero || (!first && now() - r.used < A.idleMs)) break; if (first && r.first) continue; pcs.delete(r); bytes -= r.size; r.map = null; r.gone = true; }
     if (!list.length || bytes + size > A.hero) return null;
-    const r = spr.g8lPart = { pc, used: now(), size, list, from: 0, done: false, gone: false, first: false, map: new WeakMap() }; pcs.add(r); // 不抓著圖檔：原廠放掉它，這裡只剩方向圖，滿了就丟
+    const r = spr.g8lPart = { pc, used: now(), size, list, from: 0, done: false, gone: false, first, map: new WeakMap() }; pcs.add(r); // 不抓著圖檔：原廠放掉它，這裡只剩方向圖，滿了就丟
     bytes += size; queue.push(r); return r;
   }
+  const tight = (a, b) => a[1] === b[1] && a[3] === b[3] && (a[2] + a[0].width + 1) >> 1 > b[2] >> 1; // 同一排緊貼著、縮半後共用一行的兩張：不拆成兩批（原廠圖集每張隔一點，平常都拆得開）
   function pump() {
     while (!busy && queue.length) {
       const i = Math.max(0, queue.findIndex(r => r.first)), r = queue[i]; // 主角身上的先算
       if (r.gone || (!r.pc && (r.epoch !== epoch || r.made !== r.spr._atlasGeneration))) { queue.splice(i, 1); continue; } // 換圖、檔已經放掉
-      const from = r.from; let to = from, total = 0; // 同一排不拆開
-      while (to < r.list.length && (total < A.batch || (!r.pc && r.list[to][1] === r.list[to - 1][1] && r.list[to][3] === r.list[to - 1][3]))) total += r.list[to++][0].data.length;
+      const from = r.from; let to = from, total = 0;
+      while (to < r.list.length && (total < A.batch || (!r.pc && tight(r.list[to - 1], r.list[to])))) total += r.list[to++][0].data.length;
       const pixels = new Uint8Array(total), frames = []; let at = 0;
       for (let q = from; q < to; q++) { const [f, layer, x, y] = r.list[q]; pixels.set(f.data, at); frames.push([f.width, f.height, f.type === 1, at, layer, x, y]); at += f.data.length; }
       r.from = to; if (to >= r.list.length) queue.splice(i, 1); busy = true; sent++;
@@ -120,7 +121,7 @@ export function createRelief({ gl, send, hero, atlases, now = () => performance.
   R = { want, epoch, now, ask, ready: r => r.done && !r.gone,
     lift(entry, layers, minX, minY, width, height, px) {
       const me = layers[0].who === hero(), c = me ? 0 : 1, was = entry.g8lLift ?? null; if (!(want[c] > 0) && !(k[c] > 0)) { entry.g8lLift = { hero: me, off: true, wait: null, since: 0, top: 1 }; return null; }
-      let wait = null, body = false; for (const l of layers) { if (!l.spr) continue; const r = ask(l.spr, true); if (r && me) r.first = true; if (r?.done) body ||= l.kind === 'body'; else if (r) (wait ??= []).push(r); }
+      let wait = null, body = false; for (const l of layers) { if (!l.spr) continue; const r = ask(l.spr, true, me); if (r?.done) body ||= l.kind === 'body'; else if (r) (wait ??= []).push(r); }
       if (!body) { entry.g8lLift = { hero: me, off: false, wait, since: 0, top: 1 }; return null; }
       const tall = height + 1 + ((height + 1) >> 1), size = width * tall * 4; if (sheet.length < size) sheet = new Uint8Array(size); // 原圖、照抄最後一列（內插不混到下面）、方向圖
       sheet.set(px.subarray(0, width * height * 4)); sheet.copyWithin(width * height * 4, width * (height - 1) * 4, width * height * 4); stackRelief(sheet, height + 1, width, layers, minX, minY, width, height, l => l.spr?.g8lPart?.map?.get(l.frame)); stacks++;
