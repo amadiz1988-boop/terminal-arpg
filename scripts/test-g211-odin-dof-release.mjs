@@ -155,9 +155,9 @@ function layeredRules(install) {
   w.frame(2); assert.deepEqual([w.strength(), w.bytes() - on], [1, halves], '真的要糊時才建半解析度那兩張'); w.dof.set(false); assert.equal(w.bytes(), base, '關掉全還');
 }
 void test('dof release (phone-std A3): the second buffer of the chain carries no depth texture; with another layer before ours a depth look is not drawn and builds nothing, a tilt look is', () => layeredRules(real));
-// FPS-4 e（12/23）：沉浸時場景深度是貼圖，以前每格都存回記憶體（手機約 11.85 MB），玻璃或技能光讓景深根本沒跑的時候也存。depthRead()＝這一格景深真的有跑；看的是那一格開頭的決定，中途才有特效進來不能改口（不然已經排好要畫的那趟讀到丟掉的深度）
+// FPS-4 e（12/23）：沉浸時場景深度是貼圖，以前每格都存回記憶體（手機約 11.85 MB），玻璃或技能光讓景深根本沒跑的時候也存。depthReaders 裡景深那一個＝這一格景深真的有跑；看的是那一格開頭的決定，中途才有特效進來不能改口（不然已經排好要畫的那趟讀到丟掉的深度）
 function depthRules(install) {
-  let layered = false; const w = world({ layered: () => layered }, install), kept = () => w.PostProcess.depthRead(), begin = () => w.pass.isActive();
+  let layered = false; const w = world({ layered: () => layered }, install), kept = () => w.PostProcess.depthReaders.some(f => f()), begin = () => w.pass.isActive();
   assert.equal(kept(), false, '沒開沉浸'); w.dof.set(true); w.frame(0); w.frame(0); w.dof.aim({ mode: 2, strength: 1 }); assert.equal(begin(), true); assert.equal(kept(), true, '景深要讀'); layered = true; assert.equal(kept(), true, '這一格已經決定要畫了');
   assert.equal(begin(), false); assert.equal(kept(), false, '前面有別層：這一格沒跑，深度可以丟'); layered = false; begin(); assert.equal(kept(), true); w.dof.set(false); begin(); assert.equal(kept(), false);
 }
@@ -167,7 +167,7 @@ void test('FPS-4 e：這一格景深真的有跑才留場景的深度；半解�
 });
 const SOURCE = readFileSync(new URL('../ops/ro-stack/dashboard/odin-dof.mjs', import.meta.url), 'utf8');
 void test('FPS-4 e 故意改壞都要紅', async t => {
-  for (const [name, from, to] of [['一直說要讀', 'PostProcess.depthRead = () => ran;', 'PostProcess.depthRead = () => true;'], ['中途改口', 'PostProcess.depthRead = () => ran;', 'PostProcess.depthRead = () => Module.isActive();'], ['沒開也說要讀', 'PostProcess.depthRead = () => ran;', 'PostProcess.depthRead = () => ran || !resident;']]) await t.test(name, async () => {
+  for (const [name, from, to] of [['一直說要讀', '.push(() => ran);', '.push(() => true);'], ['中途改口', '.push(() => ran);', '.push(() => Module.isActive());'], ['沒開也說要讀', '.push(() => ran);', '.push(() => ran || !resident);']]) await t.test(name, async () => {
     assert.equal(SOURCE.split(from).length, 2, '錨點要剛好一處'); const { installDof } = await import(`data:text/javascript;base64,${Buffer.from(SOURCE.replace(from, () => to)).toString('base64')}`); assert.throws(() => depthRules(installDof), assert.AssertionError);
   });
 });

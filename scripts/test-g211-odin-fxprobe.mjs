@@ -1,5 +1,5 @@
 // G8L-211 手機一鍵實測第二版（odin-fxprobe.mjs；幀數計畫 g211-fps-hunt/PLAN.md FPS-0）：流程、算式、還原。
-// 假手機＋假時鐘：每一筆繪圖有自己的價錢，畫幾筆就花幾毫秒；關掉哪一項，那一項真的少畫，實測才量得出來。連畫的時間要等讀回 1 點才算完。
+// 假手機＋假時鐘：每一筆繪圖有自己的價錢，畫幾筆就花幾毫秒；關掉哪一項，那一項真的少畫，實測才量得出來。連畫的時間要等讀回 1 點才算完；沒有每次送出（flush）的話，攢著的讀回時多花五成（iPhone 就是這樣把連畫量高的）。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,18 +15,18 @@ const DRAWS = [['model', 2, ['uG211VtxW'], 'drawElements'], ['anim', 1, ['uMatri
 const SAVE = { glass: 10, comp: 3.9, drops: 3, air: 1, glow: 6, shadow: 5, model: 3, ground: 3, sky: 2, flat: 0.8, sprite: 1, rain: 1, lamp3: 1.5, lamp0: 2, feet: 1.2, aura: 2 }; // 遮擋詢問 1.5、毛玻璃 3：真的跑來比
 
 async function phone(mod, mode, { heat = 0, js = 6, eye = true, ready = true, sky = true, leave = null, jolt = null, share = 1, press = null, own60 = false, hz = 60, vsync = false, flying = '', full = true, send = false, slow = null, grow = null, twice = false, hit = 0 } = {}) {
-  const V = 1000 / hz; let drew = 0;
+  const V = 1000 / hz; let drew = 0, loose = 0;
   let now = 1000, queue = [], gpu = 0, busy = false, glassOn = () => 'light', seen = null; let frozen = false, turn = 0; const rows = [], events = [], sizes = [], camera = [], burst = [], count = { prog: 3, tex: 50, bytes: 0, load: false }, forced = { time: 'x', weather: 'x', glass: 'x' };
   const element = tag => ({ tag, style: {}, children: [], text: '', on: {}, append(...c) { for (const x of c) { x.remove?.(); this.children.push(x); x.parent = this; } }, remove() { if (this.parent) this.parent.children = this.parent.children.filter(x => x !== this); this.parent = null; }, addEventListener(t, f) { this.on[t] = f; }, set textContent(v) { this.text = v; this.children = []; }, get textContent() { return this.text + this.children.map(c => c.textContent).join(' '); } });
   const body = element('body'), sheet = [{ name: '頁面自己的' }], doc = { createElement: element, body, documentElement: { classList: { contains: k => full && k === 'odin-fs' } }, hidden: false, fullscreenElement: null, adoptedStyleSheets: sheet }, find = text => { const walk = e => (e.tag === 'button' && e.textContent.includes(text) ? e : e.children.map(walk).find(Boolean)); return walk(body); };
   const prog = new Map(), programs = list => list.map(([kind, cost, u, call, flat = 0]) => { const key = u.join(); if (!prog.has(key)) prog.set(key, { u }); return { kind, cost, p: prog.get(key), call, flat }; }), scene = programs(DRAWS), glassDraws = programs(GLASS); let bound = null, blend = true, area = 1; const tired = () => (slow && now - 1000 > slow.at ? slow.times : 1), hot = () => (1 + heat * (now - 1000) / 60000) * area * share * tired();
   const pay = call => { const e = [...scene, ...glassDraws].find(x => x.p === bound && x.call === call); gpu += (e ? e.cost - (blend ? 0 : e.flat) : bound.free ? 0 : 0.1) * hot(); }; // 認不得的＝實測自己那支「原樣搬一次」
   const gl = { ACTIVE_UNIFORMS: 1, VERTEX_SHADER: 2, FRAGMENT_SHADER: 3, TRIANGLES: 4, BLEND: 5, canvas: { width: 1170, height: 2532 }, getProgramParameter: p => p.u.length, getActiveUniform: (p, i) => ({ name: p.u[i] }), createProgram: () => ({ u: ['uTex'] }), createShader: () => ({}), shaderSource() {}, compileShader() {}, attachShader() {}, bindAttribLocation() {}, getAttribLocation: () => 0, linkProgram() {}, uniform1i() {}, getUniformLocation: () => ({}), deleteProgram() {},
-    isEnabled: () => blend, enable() { blend = true; }, disable() { blend = false; }, useProgram(p) { bound = p; }, readPixels() { now += gpu; gpu = 0; if (seen) { burst.push(seen.n); seen = null; } } };
+    isEnabled: () => blend, enable() { blend = true; }, disable() { blend = false; }, useProgram(p) { bound = p; }, flush() { loose = 0; }, readPixels() { now += gpu * (loose > 1 ? 1.5 : 1); gpu = loose = 0; if (seen) { burst.push(seen.n); seen = null; } } };
   for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) gl[k] = () => pay(k); const own = { ...gl };
   const balance = createBalance({ phone: true }), settings = { occluderFade: 'dither' }, extra = Object.fromEntries(['glow', 'shadow', 'glassAir', 'rain', 'ask'].map(k => [k, { u: [k], free: true }]));
   const render = () => { // 一格：平衡器與設定管的那幾項各算一筆（錢在下面加）
-    C.update(renderer.tick); saw.push(C.modelView[0]); now += js * tired(); const many = grow && now - 1000 > grow.at ? grow.times : 1, A = k => balance.amount(k), glass = glassOn() !== 'off'; for (const d of [...scene.filter(x => sky || x.kind !== 'sky'), ...(glass ? glassDraws : [])]) { gl.useProgram(d.p); const n = (d.kind === 'model' ? 90000 : 600) * many; if (d.call === 'drawElements') gl[d.call](4, n, 5123, 0); else gl[d.call](4, 0, n, 1); }
+    loose++; C.update(renderer.tick); saw.push(C.modelView[0]); now += js * tired(); const many = grow && now - 1000 > grow.at ? grow.times : 1, A = k => balance.amount(k), glass = glassOn() !== 'off'; for (const d of [...scene.filter(x => sky || x.kind !== 'sky'), ...(glass ? glassDraws : [])]) { gl.useProgram(d.p); const n = (d.kind === 'model' ? 90000 : 600) * many; if (d.call === 'drawElements') gl[d.call](4, n, 5123, 0); else gl[d.call](4, 0, n, 1); }
     const asks = settings.occluderFade !== 'off' && !frozen; if (asks && turn++ % 7 < 5) for (let i = 0; i < 105; i++) { gl.useProgram(extra.ask); gl.drawArrays(4, 0, 6); } // 問的那一格把房子樹木多畫一遍；有時問、有時不問（真機：同一個畫面 249 筆或 144 筆）
     for (const [k, on] of [['glow', A('glow')], ['shadow', A('shadow')], ['rain', A('rain')], ['glassAir', glass && A('glassAir')]]) if (on) { gl.useProgram(extra[k]); gl.drawArrays(4, 0, 6); }
     gpu += ((glass ? 2 + A('glassAir') : 0) + 6 * A('glow') + 5 * A('shadow') + (asks ? 1.5 : 0) + (actor.flash ? hit : 0) + A('rain') + 2 * A('lamps') + 1) * hot(); if (!busy) (seen ??= { n: 0 }).n++;
@@ -104,6 +104,7 @@ const RULES = {
 for (const [name, rule] of Object.entries(RULES)) void test(name, { timeout: 120000 }, async () => rule(await load()));
 for (const [name, from, to, rule] of [
   ['不扣飄移', '(rows[z].ms - rows[a].ms) * (i - a) / (z - a)', '0', '越畫越熱要扣掉'],
+  ['連畫沒有每次送出（偏高）', ' gl.flush(); }', ' }', '細測量得出誰在吃'],
   ['沒等它畫完', 'const b = clock(); done(); const c = clock();', 'const b = clock(); const c = clock(); done();', '細測量得出誰在吃'],
   ['空畫的也算進去', 'once(2); done(); run.want.drawn = run.want.hidden = run.want.dots = 0;', 'run.want.drawn = run.want.hidden = run.want.dots = 0; once(2);', '細測量得出誰在吃'],
   ['合成關掉就黑畫面', "if (k === 'comp') copy(); return undefined;", 'return undefined;', '合成要搬一次'],
@@ -149,7 +150,8 @@ void test('平衡器鎖住時：慢也不動、每一項照給的；放開照舊
 void test('日記：三種結果各一筆、白名單過得去、700 字以內；報表讀得回來', async () => {
   const mod = await load(), scenes = Object.keys(mod.SCENES).map(id => ({ id, avg: 123.4, p90: 166.7, d: [10, 20, 30, 40], main: 45.6, worst: 1234, why: 'p12t34m56.7L', b: [123.4, 100.1, 88.8, 77.7, 11.1], js: 45.6, sway: 12.3 })), fixed = [{ want: 30, avg: 33.3, sway: 1.2, main: 12.3 }, { want: 40, avg: 25, sway: 0.4, main: 12.3 }], items = mod.ITEMS.map(x => ({ id: x.id, save: 123.4, share: 0.99, cut: 1234, wide: 12.3, bad: '' })), ends = [{ ms: 123.4, drawn: 1234, tris: 1234000 }, { ms: 234.5, drawn: 1234, tris: 1234000 }], top = { cond: '1011', px: '1170x2532', ends }, broken = items.map((x, i) => (i % 3 ? x : { ...x, save: 0, share: 0, cut: 0, wide: 0, bad: i % 2 ? 'm' : 's' })), mins = Array.from({ length: 11 }, (_, at) => ({ at, avg: 123.4, d: [99], ms: 123.4 }));
   for (const r of [{ mode: 'q', ...top, scenes, fixed }, { mode: 'd', ...top, full: { ms: 123.4, js: 45.6, drawn: 1234 }, blur: 12.3, ask: 2.1, hit: 0.4, items }, { mode: 'd', ...top, full: { ms: 1, js: 1, drawn: 1 }, blur: null, ask: null, hit: null, items: broken }, { mode: 'h', ...top, mins }]) {
-    const fx = mod.encode(r), sent = normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'fxprobe', t: 5, fx }] }); assert.ok(fx.length <= 700, `${r.mode} ${fx.length}`); assert.equal(sent.rows[0].fx, fx); assert.deepEqual(mod.decode(fx), r); assert.ok(mod.explain(mod.decode(fx)).length > 3 && !/undefined|NaN/.test(mod.explain(mod.decode(fx)).join()));
+    const fx = mod.encode(r), sent = normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'fxprobe', t: 5, fx }] }); assert.ok(fx.length <= 700, `${r.mode} ${fx.length}`); assert.equal(sent.rows[0].fx, fx); assert.deepEqual(mod.decode(fx), r); assert.ok(mod.explain(mod.decode(fx)).length > 3 && !/undefined|NaN|舊量法/.test(mod.explain(mod.decode(fx)).join()));
+    const was = fx.replace(/^([qdh])2/, '$1'); assert.notEqual(was, fx); assert.deepEqual(mod.decode(was), { ...r, old: true }, '12/24 之前量的'); assert.match(mod.explain(mod.decode(was))[0], /舊量法：連畫偏高/);
   }
 });
 void test('平常完全不載：只有網址帶 ?fxprobe=1 才 import，打包檔裡沒有它', () => {

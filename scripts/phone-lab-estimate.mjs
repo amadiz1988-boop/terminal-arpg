@@ -2,7 +2,7 @@
 // G8L-211 本機推估表：不用手機，先估某一版在 iPhone 上每格幾毫秒。場景與擺法就是免登入測試頁（ops/ro-stack/dashboard/phone-lab.mjs）那三個。
 //   node scripts/phone-lab-estimate.mjs [版本 …]        版本＝工作樹資料夾，或 git 認得的名字（origin/main、92de5f7b3…）；不寫＝origin/main（線上版就是它）。可寫 名字=版本，例 R105=92de5f7b3
 //   node scripts/phone-lab-estimate.mjs --page 2 [版本]  電腦上把測試頁從頭到尾跑兩次（驗流程與兩次差幾成），截圖存在結果資料夾
-//   node scripts/phone-lab-estimate.mjs --phone R105 "L|…"  把手機量到的那一行記下來當校正點
+//   node scripts/phone-lab-estimate.mjs --phone R105 "L2|…"  把手機量到的那一行記下來當校正點
 // 其他：--out <資料夾>（預設 PHONE_LAB_OUT 或 E:/codex-task-data/g211-iphone-lab/estimate）、--calib 重量校正點（名字要和校正檔的版本一樣：--calib R99=739ee3b81）。
 // 數量（筆數、指令、頂點、三角形、點數、讀圖）在 Chrome 裡數，電腦忙也準；主程式毫秒把繪圖指令換成空的再量，只剩程式自己。
 import { execFileSync, spawn } from 'node:child_process';
@@ -81,7 +81,7 @@ export async function page(b, url, inject) {
   pg.on('pageerror', e => errors.push(String(e.message).slice(0, 200))); pg.on('console', m => { if ((m.type() === 'error' && !/404|401/.test(m.text())) || /GL_INVALID|INVALID_|CONTEXT_LOST/.test(m.text())) errors.push(m.text().slice(0, 200)); });
   if (inject) await pg.addInitScript(inject); await pg.goto(url); await pg.waitForFunction(() => globalThis.phoneLab?.ready, null, { timeout: 60000 }); return { pg, errors, close: () => context.close() };
 }
-// 注入：每個 WebGL2 指令包一層。mute＝不真的送（draw 只有繪圖不送，all 連參數、狀態也不送，只剩程式自己；建貼圖與畫布照送，不然之後換圖會載不起來）；on＝數數量；survey＝同一筆再畫一次到暫存畫布，每畫到一次那一點減半，讀回來數真的畫到幾個點（g211-fps-layers 樣品頁 covered 同一招，多接上原本的深度）
+// 注入：每個 WebGL2 指令包一層。mute＝不真的送（draw 只有繪圖不送，all 連參數、狀態也不送，只剩程式自己；建貼圖與畫布照送，不然之後換圖會載不起來）；on＝數數量；survey＝同一筆再畫一次到暫存畫布，每畫到一次那一點減半，讀回來數真的畫到幾個點（g211-fps-layers 樣品頁 covered 同一招，多接上原本的深度；深度照原本的寫：R107 起房子樹一筆畫完，同一筆裡被自己人擋住的不算，之後真的那一次深度一樣也畫得過，原廠是 LEQUAL）
 export function tap() {
   const G = WebGL2RenderingContext.prototype, real = {}, X = globalThis.__tap = { mute: false, on: false, survey: false, commands: 0, draws: 0, vertices: 0, triangles: 0, shaded: 0, taps: 0 }, taps = new WeakMap(), targets = new Map(); let inside = false;
   for (const k of Object.getOwnPropertyNames(G)) { const f = Object.getOwnPropertyDescriptor(G, k).value; if (typeof f === 'function' && k !== 'constructor') real[k] = f; }
@@ -94,7 +94,7 @@ export function tap() {
     const key = `${w}x${h}`; let t = targets.get(key); if (!t) { t = { fb: call('createFramebuffer'), tex: call('createTexture'), px: new Uint8Array(Math.ceil(w * h / 4) * 4) }; t.four = new Uint32Array(t.px.buffer); call('bindTexture', gl.TEXTURE_2D, t.tex); call('texStorage2D', gl.TEXTURE_2D, 1, gl.R8, w, h); targets.set(key, t); call('bindFramebuffer', gl.FRAMEBUFFER, t.fb); call('framebufferTexture2D', gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0); call('bindTexture', gl.TEXTURE_2D, keep.tex); }
     call('bindFramebuffer', gl.FRAMEBUFFER, t.fb); const attach = (type, name) => (type === gl.RENDERBUFFER ? call('framebufferRenderbuffer', gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, name) : call('framebufferTexture2D', gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, name, 0)); if (z) { attach(z.type, z.name); if (call('checkFramebufferStatus', gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) attach(z.type, null); }
     call('disable', gl.SCISSOR_TEST); call('colorMask', true, true, true, true); call('clearColor', 1, 1, 1, 1); call('clear', gl.COLOR_BUFFER_BIT); if (keep.cut) call('enable', gl.SCISSOR_TEST); if (!z) call('disable', gl.DEPTH_TEST);
-    call('depthMask', false); call('enable', gl.BLEND); call('blendEquation', gl.FUNC_ADD); call('blendFunc', gl.ZERO, gl.CONSTANT_COLOR); call('blendColor', 0.5, 0.5, 0.5, 0.5); draw(); if (keep.pack) call('bindBuffer', gl.PIXEL_PACK_BUFFER, null); const row = q(gl.PACK_ALIGNMENT); call('pixelStorei', gl.PACK_ALIGNMENT, 1); call('readPixels', 0, 0, w, h, gl.RED, gl.UNSIGNED_BYTE, t.px); call('pixelStorei', gl.PACK_ALIGNMENT, row); if (keep.pack) call('bindBuffer', gl.PIXEL_PACK_BUFFER, keep.pack);
+    call('depthMask', keep.depth); call('enable', gl.BLEND); call('blendEquation', gl.FUNC_ADD); call('blendFunc', gl.ZERO, gl.CONSTANT_COLOR); call('blendColor', 0.5, 0.5, 0.5, 0.5); draw(); if (keep.pack) call('bindBuffer', gl.PIXEL_PACK_BUFFER, null); const row = q(gl.PACK_ALIGNMENT); call('pixelStorei', gl.PACK_ALIGNMENT, 1); call('readPixels', 0, 0, w, h, gl.RED, gl.UNSIGNED_BYTE, t.px); call('pixelStorei', gl.PACK_ALIGNMENT, row); if (keep.pack) call('bindBuffer', gl.PIXEL_PACK_BUFFER, keep.pack);
     let n = 0; for (let i = 0; i < t.four.length; i++) if (t.four[i] !== 0xffffffff) for (let j = i * 4; j < i * 4 + 4 && j < w * h; j++) if (t.px[j] < 192) n += t.px[j] > 95 ? 1 : Math.round(Math.log2(255 / Math.max(t.px[j], 1))); if (z) attach(z.type, null);
     call('blendColor', ...keep.c); call('blendEquationSeparate', ...keep.e); call('blendFuncSeparate', ...keep.f); if (!keep.blend) call('disable', gl.BLEND); call('clearColor', ...keep.clear); call('colorMask', ...keep.mask); call('depthMask', keep.depth); if (keep.test) call('enable', gl.DEPTH_TEST); call('bindFramebuffer', gl.DRAW_FRAMEBUFFER, fb); call('bindFramebuffer', gl.READ_FRAMEBUFFER, read); return n;
   }
@@ -158,7 +158,7 @@ async function main(argv) {
   const out = resolve(take('--out') ?? process.env.PHONE_LAB_OUT ?? 'E:/codex-task-data/g211-iphone-lab/estimate'), pages = take('--page'), phone = take('--phone'), calib = flag('--calib'), points = JSON.parse(readFileSync(POINTS, 'utf8')); mkdirSync(out, { recursive: true });
   const store = join(out, 'counts.json'), known = existsSync(store) ? JSON.parse(readFileSync(store, 'utf8')) : {}, basisOf = r => ({ shaded: Math.round(r.shaded), webkit: Math.round(r.webkit * 100) / 100 }), save = () => writeFileSync(POINTS, `${JSON.stringify(points, null, 1)}\n`);
   if (phone) {
-    const r = decode(argv[0]); if (!r) throw Error('後面要接測試頁那一行（L| 開頭）'); if (r.heat > LIMIT.hot) throw Error('這一行是手機變熱時量的，不能拿來校正');
+    const r = decode(argv[0]); if (!r) throw Error('後面要接測試頁那一行（L2| 開頭）'); if (r.old) throw Error('這一行是舊量法（L| 開頭），整格偏高，請用新的測試頁重量一次'); if (r.heat > LIMIT.hot) throw Error('這一行是手機變熱時量的，不能拿來校正');
     if (r.rows.some(x => !known[`${phone}|${x.id}`])) throw Error(`還沒有 ${phone} 的推估表，先跑：node scripts/phone-lab-estimate.mjs ${phone}=<提交>`);
     points.points.push(...r.rows.map(x => ({ version: phone, scene: x.id, ms: x.ms, main: x.main, ...basisOf(known[`${phone}|${x.id}`]), page: true, from: `測試頁 ${r.version}` }))); save(); console.log(`記下 ${phone} 的 ${r.rows.length} 個校正點`); return;
   }

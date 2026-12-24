@@ -3,6 +3,7 @@
 //   快測＝三個場景（夜雨抬頭、30 隻怪、晴天抬頭）：每格隔多久的分布、主程式忙多久、最慢那格當時在做什麼，再連畫 3／2／1.5（73 萬點）／1 倍與空畫面，看是顯示晶片還是主程式先到頂；夜雨抬頭另外把每張固定成 33.3 毫秒（螢幕有 120 格的再加 25 毫秒）跑一段，比間隔穩不穩。
 //   細測＝夜雨抬頭，一項一項關掉連畫，兩輪平均；連畫量不到的三項（遮擋詢問要等下一輪才有答案、毛玻璃是瀏覽器自己疊的、受擊亮要有怪在挨打）真的跑幾秒來比。耐熱（選做）＝夜雨抬頭掛十分鐘，每分鐘量一次。
 // 連畫：同一格一口氣畫十幾次、最後讀回 1 點逼它畫完，除以次數。不受 60 格上限、一項不到一秒；但晶片會升頻、也量不到瀏覽器的毛玻璃，所以只看比例，不當真實毫秒。
+//   每畫完一次就送出（flush）：理由同 phone-lab.mjs burst。結果開頭的 q2、d2、h2 就是這種量法；沒有 2 的是 12/24 之前量的，連畫偏高，兩種不能互相比。
 // 使用者 12/23 真機第一版量了兩次：沉浸那次量到一半，畫面和主程式同時慢一倍，分不出是空拍換景還是手機降速。所以量的時候鏡頭釘住（空拍、沉浸先收，量完還原），每段記畫幾筆、幾個三角形：
 //   前後兩次全開筆數不一樣＝畫面有變，那一段不算；一樣但突然慢兩成五以上＝手機忽然變慢，也不算；開頭和結尾在同一個鏡頭各量一次全開，一樣多卻變慢＝手機降速（發熱或省電）。
 // 關掉一項的辦法：平衡器鎖住再照給（amount）、玻璃設定、畫布密度、遮擋設定；產品沒有開關的（房子、地面、天空、水滴…）認出那支繪圖程式，量的時候攔下它的繪圖指令。量完或中途離開，全部還原。
@@ -49,19 +50,19 @@ export function limitOf(b, d = [0, 0, 0, 0]) { // b：LADDER 各檔（3、2、1.
 }
 // 日記那一筆（odin-hunt-diary.mjs fx，≤700 字）與報表（scripts/player-crash-report.mjs --fxprobe）
 const ends = e => `ends:${e.map(x => `${x.ms}/${Math.round(x.drawn)}/${Math.round(x.tris / 1000)}`).join('/')}`;
-export const encode = r => [r.mode, r.cond, r.px, ends(r.ends), ...(r.mode === 'q' ? r.scenes.map(s => `${s.id}:${[s.avg, s.p90, ...s.d, s.main, s.worst, s.why, ...s.b, s.js, s.sway].join('/')}`).concat(r.fixed.map(f => `f${f.want}:${f.avg}/${f.sway}/${f.main}`)) : r.mode === 'd' ? [`full:${r.full.ms}/${r.full.js}/${r.full.drawn}/${r.blur ?? 'x'}/${r.ask ?? 'x'}/${r.hit ?? 'x'}`, ...r.items.map(x => `${x.id}:${x.bad || `${x.save}/${x.share}/${x.cut}/${x.wide}`}`)] : r.mins.map(m => `${m.at}:${m.avg}/${m.d[0]}/${m.ms}`))].join('|');
+export const encode = r => [`${r.mode}2`, r.cond, r.px, ends(r.ends), ...(r.mode === 'q' ? r.scenes.map(s => `${s.id}:${[s.avg, s.p90, ...s.d, s.main, s.worst, s.why, ...s.b, s.js, s.sway].join('/')}`).concat(r.fixed.map(f => `f${f.want}:${f.avg}/${f.sway}/${f.main}`)) : r.mode === 'd' ? [`full:${r.full.ms}/${r.full.js}/${r.full.drawn}/${r.blur ?? 'x'}/${r.ask ?? 'x'}/${r.hit ?? 'x'}`, ...r.items.map(x => `${x.id}:${x.bad || `${x.save}/${x.share}/${x.cut}/${x.wide}`}`)] : r.mins.map(m => `${m.at}:${m.avg}/${m.d[0]}/${m.ms}`))].join('|');
 export function decode(text) {
-  const [mode, cond = '0000', px = '', ...more] = String(text ?? '').split('|'), rest = more.filter(x => !x.startsWith('ends:')), e = (more.find(x => x.startsWith('ends:')) ?? 'ends:0/0/0/0/0/0').slice(5).split('/').map(Number), top = { mode, cond, px, ends: [0, 3].map(i => ({ ms: e[i], drawn: e[i + 1], tris: e[i + 2] * 1000 })) }, rows = rest.map(x => { const [id, v = ''] = x.split(':'); return [id, v.split('/')]; }), num = list => list.map(Number), maybe = v => (v === 'x' || v === undefined ? null : +v);
+  const [kind, cond = '0000', px = '', ...more] = String(text ?? '').split('|'), mode = kind[0], rest = more.filter(x => !x.startsWith('ends:')), e = (more.find(x => x.startsWith('ends:')) ?? 'ends:0/0/0/0/0/0').slice(5).split('/').map(Number), top = { mode, ...(kind.endsWith('2') ? {} : { old: true }), cond, px, ends: [0, 3].map(i => ({ ms: e[i], drawn: e[i + 1], tris: e[i + 2] * 1000 })) }, rows = rest.map(x => { const [id, v = ''] = x.split(':'); return [id, v.split('/')]; }), num = list => list.map(Number), maybe = v => (v === 'x' || v === undefined ? null : +v);
   if (mode === 'q') return { ...top, scenes: rows.filter(([id]) => SCENES[id]).map(([id, v]) => ({ id, avg: +v[0], p90: +v[1], d: num(v.slice(2, 6)), main: +v[6], worst: +v[7], why: v[8], b: num(v.slice(9, 14)), js: +v[14], sway: +v[15] })), fixed: rows.filter(([id]) => /^f\d+$/.test(id)).map(([id, v]) => ({ want: +id.slice(1), avg: +v[0], sway: +v[1], main: +v[2] })) };
   if (mode === 'd') { const [, f] = rows.find(([id]) => id === 'full') ?? [null, []]; return { ...top, full: { ms: +f[0], js: +f[1], drawn: +f[2] }, blur: maybe(f[3]), ask: maybe(f[4]), hit: maybe(f[5]), items: rows.filter(([id]) => id !== 'full').map(([id, v]) => (/^[ms]$/.test(v[0]) ? { id, save: 0, share: 0, cut: 0, wide: 0, bad: v[0] } : { id, save: +v[0], share: +v[1], cut: +v[2], wide: +v[3], bad: '' })) }; }
   return { ...top, mode: 'h', mins: rows.map(([at, v]) => ({ at: +at, avg: +v[0], d: [+v[1]], ms: +v[2] })) };
 }
-const condText = (c, px) => [`${c[3] === '1' ? '全螢幕' : '視窗版'} ${px.replace('x', '×')}`, c[0] === '1' ? '充電中' : '沒充電', c[1] === '1' ? '亮度開滿' : '亮度一般', c[2] === '1' ? '手機已經熱' : '手機不熱'].join('、');
+const condText = ({ cond: c, px, old }) => [`${c[3] === '1' ? '全螢幕' : '視窗版'} ${px.replace('x', '×')}`, c[0] === '1' ? '充電中' : '沒充電', c[1] === '1' ? '亮度開滿' : '亮度一般', c[2] === '1' ? '手機已經熱' : '手機不熱', ...(old ? ['舊量法：連畫偏高'] : [])].join('、');
 export function explain(r) { // 幾行中文
-  if (r.mode === 'q') return [`快測（${condText(r.cond, r.px)}）`, ...r.scenes.flatMap(s => [`${SCENES[s.id].name}：平均每格 ${s.avg} 毫秒，主程式 ${s.main}；60 格 ${s.d[0]}%、30 格 ${s.d[1]}%、20 格 ${s.d[2]}%、更慢 ${s.d[3]}%；最慢 ${s.worst} 毫秒（${causeText(s.why)}）`, `　連畫 3 倍 ${s.b[0]}、2 倍 ${s.b[1]}、73 萬點 ${s.b[2]}、1 倍 ${s.b[3]}、空畫面 ${s.b[4]}（其中送指令 ${s.js}）→ ${limitOf(s.b, s.d)}`]),
+  if (r.mode === 'q') return [`快測（${condText(r)}）`, ...r.scenes.flatMap(s => [`${SCENES[s.id].name}：平均每格 ${s.avg} 毫秒，主程式 ${s.main}；60 格 ${s.d[0]}%、30 格 ${s.d[1]}%、20 格 ${s.d[2]}%、更慢 ${s.d[3]}%；最慢 ${s.worst} 毫秒（${causeText(s.why)}）`, `　連畫 3 倍 ${s.b[0]}、2 倍 ${s.b[1]}、73 萬點 ${s.b[2]}、1 倍 ${s.b[3]}、空畫面 ${s.b[4]}（其中送指令 ${s.js}）→ ${limitOf(s.b, s.d)}`]),
     `間隔穩不穩（夜雨抬頭，和平均平均差幾毫秒）：不限制 ${r.scenes[0]?.sway}${r.fixed.map(f => `、每張固定 ${f.want === 30 ? '33.3' : '25'} 毫秒 ${f.sway}（實際平均 ${f.avg}）`).join('')}${r.fixed.some(f => f.want === 40) ? '' : '；這支手機的網頁最快 60 格，25 毫秒那段做不到'}`, endsText(r.ends)];
-  if (r.mode === 'd') return [`細測（夜雨抬頭；${condText(r.cond, r.px)}）：全開連畫 ${r.full.ms}，其中送指令 ${r.full.js}，每格 ${r.full.drawn} 筆`, ...[...r.items].sort((a, b) => b.save - a.save).map(x => `${nameOf(x.id)}：${verdict(x)}${x.cut ? `，少畫 ${x.cut} 筆` : ''}`), `真的跑來比：${[['遮擋詢問', r.ask], ['瀏覽器毛玻璃', r.blur], ['受擊亮（打 11 隻）', r.hit]].map(([n, v]) => `${n} ${v === null ? '量不出（全開就到 60 格上限）' : Math.abs(v) < 0.8 ? '沒差' : `每格 ${v} 毫秒`}`).join('、')}`, endsText(r.ends)];
-  return [`耐熱（夜雨抬頭；${condText(r.cond, r.px)}）`, ...r.mins.map(m => `第 ${m.at} 分鐘：平均每格 ${m.avg} 毫秒、60 格 ${m.d[0]}%、連畫 ${m.ms}`), endsText(r.ends)];
+  if (r.mode === 'd') return [`細測（夜雨抬頭；${condText(r)}）：全開連畫 ${r.full.ms}，其中送指令 ${r.full.js}，每格 ${r.full.drawn} 筆`, ...[...r.items].sort((a, b) => b.save - a.save).map(x => `${nameOf(x.id)}：${verdict(x)}${x.cut ? `，少畫 ${x.cut} 筆` : ''}`), `真的跑來比：${[['遮擋詢問', r.ask], ['瀏覽器毛玻璃', r.blur], ['受擊亮（打 11 隻）', r.hit]].map(([n, v]) => `${n} ${v === null ? '量不出（全開就到 60 格上限）' : Math.abs(v) < 0.8 ? '沒差' : `每格 ${v} 毫秒`}`).join('、')}`, endsText(r.ends)];
+  return [`耐熱（夜雨抬頭；${condText(r)}）`, ...r.mins.map(m => `第 ${m.at} 分鐘：平均每格 ${m.avg} 毫秒、60 格 ${m.d[0]}%、連畫 ${m.ms}`), endsText(r.ends)];
 }
 
 // 攔繪圖指令。want()＝{ skip, flat, drawn、hidden、dots（這段畫了、攔下幾筆，送了幾個點） }；回傳還原
@@ -123,7 +124,7 @@ export function installFxProbe({ stage, balance, parts, strength, local, hero, c
     return { ...stat(gaps, run.busy), worst: Math.round(worst), why };
   }
   function burst(n) { // 連畫 n 次。先空畫兩次（剛換設定的那一次會多做事），讀回 1 點＝等顯示晶片真的畫完
-    const { gl, renderer } = run.parts, px = new Uint8Array(4), once = k => { for (let i = 0; i < k; i++) for (const f of renderer.renderCallbacks) f(renderer.tick, gl); }, done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    const { gl, renderer } = run.parts, px = new Uint8Array(4), once = k => { for (let i = 0; i < k; i++) { for (const f of renderer.renderCallbacks) f(renderer.tick, gl); gl.flush(); } }, done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
     once(2); done(); run.want.drawn = run.want.hidden = run.want.dots = 0; const a = clock(); once(n); const b = clock(); done(); const c = clock(); return { ms: round((c - a) / n, 100), js: round((b - a) / n, 100), drawn: run.want.drawn / n, hidden: run.want.hidden / n, tris: run.want.dots / 3 / n };
   }
   function set(x) { // 換成只關這一項
