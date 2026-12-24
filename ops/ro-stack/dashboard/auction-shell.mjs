@@ -1,5 +1,6 @@
 import {registerServiceEntry} from './service-entry.mjs';
 import {mailHintSummary} from './auction-client.mjs';
+import {auctionQuery} from './service-rotation.mjs';
 
 // G8L-112: the World Tree auction card uses the same shared service entry as Merchant/Refine/Kafra/
 // Card Synthesis (registerServiceEntry below -> ServiceEntrySession.enter -> Native service_enter, which stops
@@ -32,7 +33,7 @@ function applyMailEvent(detail) {
 window.addEventListener('native:mail', ({detail}) => applyMailEvent(detail));
 window.addEventListener('auction:mail-loaded', ({detail}) => applyMailSummary(detail));
 export function openAuction(tab = 'market') {
-  location.assign('/poc/auction-v1/live.html?tab=' + (tab === 'mail' ? 'mail' : 'market'));
+  location.assign('/poc/auction-v1/live.html?tab=' + (tab === 'mail' ? 'mail' : 'market') + auctionQuery());
 }
 // G8L-112: the main-screen Mail tab is the standalone mail panel (mail-panel.mjs); it never opens the auction page.
 // ServiceEntrySession owns receipt, pushed-live and complete-media gates.

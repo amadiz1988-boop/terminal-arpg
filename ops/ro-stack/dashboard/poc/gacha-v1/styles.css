@@ -25,7 +25,7 @@ body.shock .bg video.main { transform: translate(var(--shock-dx), var(--shock-dy
 .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .tabs button { min-height: 40px; padding: 0 4px; }
 .machine { flex: 1; min-height: 0; border-radius: 16px; background: rgb(0 0 0 / 22%); border: 1px solid var(--line); padding: 14px; display: flex; flex-direction: column; gap: 10px; position: relative; }
-.machine h2 { margin: 0; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+.machine h2 { margin: 0; font-size: 22px; display: flex; align-items: center; gap: 8px; }
 .machine .sub { margin: 0; font-size: 13px; opacity: .85; line-height: 1.5; }
 .info { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line); background: rgb(255 255 255 / 18%); font-weight: 800; cursor: pointer; display: inline-grid; place-items: center; font-size: 14px; }
 .notice { position: absolute; left: 12px; right: 12px; top: 48px; z-index: 3; border-radius: 14px; padding: 12px 14px; background: rgb(18 24 40 / 92%); border: 1px solid var(--line); font-size: 13px; line-height: 1.7; box-shadow: 0 10px 30px #0008; }
@@ -37,7 +37,8 @@ body.shock .bg video.main { transform: translate(var(--shock-dx), var(--shock-dy
 .week { font-size: 12px; opacity: .8; }
 .spacer { flex: 1; }
 .pulls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.pull { min-height: 52px; border-radius: 14px; border: 0; background: var(--gold); color: #3a2400; font-weight: 800; font-size: 16px; cursor: pointer; box-shadow: inset 0 1px 0 #fff8, 0 6px 16px #0005; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; }
+.pull { min-height: 64px; border-radius: 14px; border: 0; background: var(--gold); color: #3a2400; font-weight: 800; font-size: 16px; cursor: pointer; box-shadow: inset 0 1px 0 #fff8, 0 6px 16px #0005; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; }
+.pull-machine { font-size: 13px; }
 .pull small { font-weight: 700; font-size: 12px; opacity: .8; display: flex; align-items: center; gap: 4px; }
 .pull small img { width: 16px; height: 16px; }
 .pull:disabled { filter: grayscale(.8) brightness(.7); cursor: not-allowed; }

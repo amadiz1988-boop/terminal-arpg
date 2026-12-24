@@ -494,17 +494,17 @@ function renderPages() {
   document.body.classList.toggle('page-exchange', page === 'exchange'); shockScale();
   wallet(); page === 'exchange' ? renderExchange() : renderGacha();
 }
+// The machine's full name, the same words as the World Tree card (dashboard/service-rotation.mjs gachaDuty): on the title and on each draw key, because a draw has no second step.
+const machineName = key => pools.machines[key].label + (key === 'refine' ? '' : '時裝');
 function renderGacha() {
   const keys = machineKeys(), key = keys[machineIndex], m = pools.machines[key], god = gods.machines[machineIndex];
   playFilm(god, SRC.gods, god.name);
   const root = $('#page'); root.replaceChildren();
   const tabs = el('div', 'tabs');
   keys.forEach((k, i) => { const b = el('button', '', pools.machines[k].label); b.type = 'button'; b.setAttribute('aria-pressed', String(i === machineIndex)); b.onclick = () => { if (busy) return; machineIndex = i; showNotice = false; renderGacha(); }; tabs.append(b); });
-  const box = el('div', 'machine'), h = el('h2', '', m.label);
-  {
-    const info = el('button', 'info', '!'); info.type = 'button'; info.setAttribute('aria-label', '機率說明'); info.setAttribute('aria-expanded', String(showNotice));
-    info.onclick = () => { showNotice = !showNotice; renderGacha(); }; h.append(info);
-  }
+  const box = el('div', 'machine'), h = el('h2', '', machineName(key));
+  const info = el('button', 'info', '!'); info.type = 'button'; info.setAttribute('aria-label', '機率說明'); info.setAttribute('aria-expanded', String(showNotice));
+  info.onclick = () => { showNotice = !showNotice; renderGacha(); }; h.append(info);
   box.append(h);
   if (showNotice && key === 'refine') {
     const n = el('div', 'notice'); n.append(el('b', '', '內容物與機率'));
@@ -517,7 +517,7 @@ function renderGacha() {
     const odds = el('div', 'odds'); for (const [t, p] of Object.entries(m.tiers)) { const s = el('span', '', t + '賞 ' + p + '%'); s.style.setProperty('--t', TIER_RGB[t]); odds.append(s); }
     n.append(odds); n.onclick = () => { showNotice = false; renderGacha(); }; box.append(n);
   }
-  box.append(el('p', 'sub', key === 'refine' ? '精鍊素材與鐵匠的祝福。' : m.label + '時裝。'));
+  if (key === 'refine') box.append(el('p', 'sub', '精鍊素材與鐵匠的祝福。'));
   const cost = el('div', 'cost');
   const quote = liveEntry?.native?.machines?.[key];
   const unit = LIVE ? quote?.prices?.['1'] : key === 'refine' ? refineCost(state.refineWeek) : m.cost;
@@ -534,7 +534,7 @@ function renderGacha() {
     const small = el('small');
     if (!LIVE) small.append(Object.assign(el('img'), {src: COIN, alt: ''}));
     small.append(Number.isSafeInteger(c) ? String(c) : '待同步');
-    b.append('抽 ' + n + ' 次', small); b.onclick = () => pull(key, n); pulls.append(b);
+    b.append(el('span', 'pull-machine', machineName(key)), '抽 ' + n + ' 次', small); b.onclick = () => pull(key, n); pulls.append(b);
     if (LIVE) hint.textContent = closedReason('draw', key);
     else if (state.coins < c && n === 1) hint.textContent = '轉蛋貨幣不足，可到「卡片兌換」用卡片換取。';
   }
