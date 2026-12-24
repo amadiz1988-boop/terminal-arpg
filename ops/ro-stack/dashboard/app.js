@@ -211,7 +211,7 @@ let authenticated = false,
   inventoryLoading = true,
   pendingItemCommands = new Set(),
   optimisticItemActions = new Map(),
-  inventoryCategory = 'consumable',
+  inventoryCategory = 'all',
   lastEventAt = 0,
   currentRunning = false,
   mapField = null,
@@ -2253,7 +2253,30 @@ function setCharacter(c, derived) {
   $('#skillPoints').textContent =
     `剩餘技能點 ${derived?.skillPoint ?? c.skillPoint ?? '—'}`;
   renderSkillTree(c, derived);
+  drawEquipmentStats(statState, bonuses, details, derived);
   renderJobChange(c, derived);
+}
+
+// 裝備 page: the same numbers as 能力 and 基本訊息, where the player changes what makes them. Points already planned but not applied are not counted.
+function drawEquipmentStats(stats, bonuses, details, derived) {
+  const list = $('#equipmentStats');
+  if (!list) return;
+  const shown = value => finiteNumber(value) ? Number(value) : '—';
+  const rows = JSON.stringify([
+    ...characterBaseStatKeys.map(key => [statNames[key], bonuses[key] ? [shown(stats[key]), bonuses[key] > 0 ? `+${bonuses[key]}` : `−${-bonuses[key]}`] : shown(stats[key])]),
+    ...(details ?? []).map(([, label, value]) => [label, value]),
+    ['生命', `${shown(derived?.hp)}/${shown(derived?.maxHp)}`], ['魔力', `${shown(derived?.sp)}/${shown(derived?.maxSp)}`],
+    ['能力點', shown(stats.statusPoint)], ...($('#skills')?.classList.contains('is-complete') ? [] : [['技能點', shown(derived?.skillPoint)]]), // every skill full: 技能 hides them too
+  ]);
+  if (list.rowsDrawn === rows) return;
+  list.rowsDrawn = rows;
+  list.replaceChildren(...JSON.parse(rows).map(([label, value]) => {
+    const row = document.createElement('div'), amount = document.createElement('b'), [number, bonus] = [value].flat();
+    amount.textContent = number;
+    if (bonus) amount.append(Object.assign(document.createElement('s'), { textContent: bonus }));
+    row.append(label, amount);
+    return row;
+  }));
 }
 
 const skillResourceLabels = Object.freeze({
@@ -2712,11 +2735,9 @@ function setEquipment(c, items = [], derived = lastState?.derived, pushed = fals
   characterShowcase.equipment = items;
   if (window.RoAppearanceEnabled) renderCharacterShowcase();
   else if (characterShowcase.manifest) void preloadCharacterShowcase(); // Legacy Client.js:115–120: reuse the view's loaded assets on updates.
-  $('#paperdollName').textContent = c.name;
-  $('#appearanceMeta').textContent =
-    `${job} · ${c.sex === 'F' ? '女性' : '男性'}`;
-  $('#paperdollDetails').textContent =
-    `已裝備 ${items.length} 件 · 髮型 ${c.hair} · 髮色 ${c.hairColor}`;
+  for (const [node, text] of [['#paperdollName', c.name], ['#appearanceMeta', `${job}・${c.sex === 'F' ? '女性' : '男性'}`],
+    ['#paperdollDetails', `已裝備 ${items.length} 件 · 髮型 ${c.hair} · 髮色 ${c.hairColor}`]])
+    if ($(node)) $(node).textContent = text; // name and hair are on the 服飾 page, which goes to the 時裝圖鑑
   document.querySelectorAll('.equip-slot').forEach((slot) => {
     slot.classList.remove('equipped');
     delete slot.dataset.binId;
@@ -2732,12 +2753,12 @@ function setEquipment(c, items = [], derived = lastState?.derived, pushed = fals
     slot.removeAttribute('title');
     slot.removeAttribute('tabindex');
     slot.querySelector('b').textContent = '未裝備';
-    slot.querySelector('img')?.remove();
+    (slot.querySelector('.gear-box') ?? slot).querySelectorAll('img, em, u').forEach((node) => node.remove());
   });
   for (const item of items) {
-    const costumeSlots = equipmentSlotBits.filter(([bit, name]) => name.startsWith('costume') &&
-      (Number(item.equipMask || item.equipTarget) & bit) !== 0).map(([, name]) => name);
-    for (const name of costumeSlots.length ? costumeSlots : [item.slot]) {
+    // Legacy EquipmentCommon.js getSelectorFromLocation: a worn item shows in every place it takes (a two-handed weapon in both hands).
+    const worn = equipmentSlotBits.filter(([bit]) => (Number(item.equipMask) & bit) !== 0).map(([, name]) => name);
+    for (const name of worn.length ? worn : [item.slot]) {
       const slot = document.querySelector(`.equip-slot[data-slot="${name}"]`);
       if (!slot) continue;
       slot.classList.add('equipped');
@@ -2769,6 +2790,7 @@ function setEquipment(c, items = [], derived = lastState?.derived, pushed = fals
       // Legacy EquipmentCommon.js:562 selects the icon independently of descriptive metadata.
       const source = window.roAssetResolver?.resolveItemIcon?.(item.itemId);
       slot.dataset.assetStatus = source ? 'ready' : 'missing';
+      slot.querySelector('.gear-box')?.append(...gearMarks(live ?? item, resolved));
       if (source) {
         const icon = document.createElement('img');
         icon.src = source;
@@ -2778,7 +2800,7 @@ function setEquipment(c, items = [], derived = lastState?.derived, pushed = fals
           slot.dataset.assetStatus = 'missing';
           icon.remove();
         };
-        slot.prepend(icon);
+        (slot.querySelector('.gear-box') ?? slot).prepend(icon);
       }
     }
   }
@@ -4822,7 +4844,7 @@ async function act(action) {
   if (taskInProgress()) {
     renderAfkStatus(lastState, true);
     $('#automationNotice').textContent =
-      '目前正在執行任務，完成後會自動恢復掛機。';
+      '目前正在忙，完成後會自動恢復掛機。';
     void completeLatencyInteraction(latencyTrace, {
       success: false,
       reject: true,
@@ -5810,6 +5832,14 @@ document.addEventListener('click', (event) => {
   // through Sound.play without a volume: the sound preference alone (SoundManager.js:123-125).
   if (button.matches('#loginForm button, #characterSelectForm button')) playCombatSound('uiOriginalButton');
 }, true);
+// 裝備 page: two pages over one character, and its own kind of bag under them (the 道具 page keeps its own choice).
+document.querySelector('.gear-plate')?.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-gear-tab], [data-gear-kind]');
+  if (!button) return;
+  for (const other of button.parentElement.querySelectorAll('button')) other.classList.toggle('active', other === button);
+  if (button.dataset.gearTab) event.currentTarget.dataset.gearPage = button.dataset.gearTab;
+  else { gearKind = button.dataset.gearKind; renderGearBag(); $('#equipmentInventoryList').scrollTop = 0; }
+});
 document.querySelectorAll('[data-inventory]').forEach((button) =>
   button.addEventListener('click', () => {
     document
@@ -5818,8 +5848,16 @@ document.querySelectorAll('[data-inventory]').forEach((button) =>
     button.classList.add('active');
     inventoryCategory = button.dataset.inventory;
     renderInventory();
+    $('#inventoryList').scrollTop = 0;
   }),
 );
+for (const button of document.querySelectorAll('[data-bag-service]')) button.addEventListener('click', () => globalThis.openPortableService?.(button.dataset.bagService));
+$('#bagSort').addEventListener('click', () => {
+  bagSorted = !bagSorted;
+  $('#bagSort').setAttribute('aria-pressed', String(bagSorted));
+  renderInventory();
+  $('#inventoryList').scrollTop = 0;
+});
 let statHoldDelay = null,
   statHoldTimer = null,
   statHoldStartedAt = 0,

@@ -42,7 +42,7 @@ const CHECKS = {
     p.html.delete('odin-fs'); p.did(all); assert.deepEqual([p.$('#mapFreshness').textContent, p.$('#duration').textContent], ['資料延遲 900 毫秒', '00:00:03'], '離開全螢幕補上');
   },
   bag(source) {
-    const p = page(['setInventory', 'renderInventory'], source, { inventoryLoading: false, inventoryItems: [], inventoryCategory: 'use', optimisticItemActions: new Map(), renderInventoryList: node => node.replaceChildren() }), drawn = run => p.did(run).filter(x => x === '#inventoryList 重建').length;
+    const p = page(['setInventory', 'renderInventory'], source, { inventoryLoading: false, inventoryItems: [], inventoryCategory: 'use', optimisticItemActions: new Map(), renderInventoryList: node => node.replaceChildren(), renderGearBag() {} }), drawn = run => p.did(run).filter(x => x === '#inventoryList 重建').length;
     const a = [{ itemId: 1 }], b = [{ itemId: 2 }], push = list => () => p.c.setInventory(list, true);
     assert.equal(drawn(push(a)), 1); assert.equal(drawn(push(a)), 0, '同一份清單再推一次：不重建'); assert.equal(drawn(push(b)), 1, '換了清單就重建');
     assert.equal(drawn(() => p.c.setInventory(b)), 1, '不是推送來的（用道具、換分頁）照畫'); p.time.now += 4999; assert.equal(drawn(push(b)), 0); p.time.now += 2; assert.equal(drawn(push(b)), 1, '五秒保險重畫：晚到的名稱、圖示');
@@ -56,7 +56,7 @@ const CHECKS = {
     p.did(push()); p.time.now += 5001; assert.equal(drawn(push()), 1, '五秒保險重畫');
   },
   stats(source) {
-    const p = page(['setCharacter'], source, { statDisplayDerived: (c, d) => d, setCharacterHeader() {}, reportInvalidCharacterStatPayload: () => true, finiteNumber: v => Number.isFinite(Number(v)) && v !== null && v !== '', statCost: v => v, renderSkillTree() {}, renderJobChange() {}, currentCharacterName: '',
+    const p = page(['setCharacter'], source, { statDisplayDerived: (c, d) => d, setCharacterHeader() {}, reportInvalidCharacterStatPayload: () => true, finiteNumber: v => Number.isFinite(Number(v)) && v !== null && v !== '', statCost: v => v, renderSkillTree() {}, renderJobChange() {}, drawEquipmentStats() {}, currentCharacterName: '',
       characterBaseStatKeys: ['str', 'agi', 'vit', 'int', 'dex', 'luk'], statPlanFor: () => ({}), drawStatRows: list => list.replaceChildren() }); // 能力六列自己只改字不重建；這裡數的是「有沒有叫它重填」
     const d = { str: 1, agi: 2, vit: 3, int: 4, dex: 5, luk: 6, strBonus: 1, statusPoint: 3, attack: 10, attackBonus: 1, def: 1, defBonus: 1, hit: 5, hp: 50 }, drawn = more => p.did(() => p.c.setCharacter({ name: '甲' }, { ...d, ...more })).filter(x => /重建/.test(x));
     assert.deepEqual(drawn(), ['#stats 重建', '#derivedStats 重建']); assert.deepEqual(drawn({ hp: 49 }), [], '只有血量變：兩張表都不重建'); assert.deepEqual(drawn({ str: 2 }), ['#stats 重建']); assert.deepEqual(drawn({ str: 2, strBonus: 9 }), ['#stats 重建']);

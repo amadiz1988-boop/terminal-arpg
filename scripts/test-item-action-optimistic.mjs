@@ -195,7 +195,7 @@ async function measure(app, label) {
     assert.ok(!new RegExp(`^\s*${prop}`, 'm').test(rule.replace(/\/\*[\s\S]*?\*\//g, '')), `skin ${prop} overridden`);
   const html = read('ops/ro-stack/dashboard/index.html');
   assert.ok(html.indexOf((await import('./lib/dashboard-asset-version-test.mjs')).dashboardAssetUrl('item-optimistic.js')+'"') > 0);
-  assert.ok(html.indexOf('/item-optimistic.js') < html.indexOf('/app.js?v='), 'helper loads before app.js');
+  assert.ok(html.indexOf('/item-optimistic.js') < html.indexOf('src="/app.js?v='), 'helper loads before app.js');
 }
 
 // 3. Real handler: optimistic feedback before the server; only a refusal rolls back; a deadline is not a failure.

@@ -86,20 +86,18 @@ function attachCardArtPreviewData(node, item, resolved) {
   return art;
 }
 function attachItemDetailData(node, item, resolved) {
-  // An item the catalog does not know still has its icon and its description by ID.
+  // An item the catalog does not know still has its icon and its description by ID; with no picture at all the window still opens, for the bag shows no names.
   const icon = !descriptionArtOf(resolved) && window.roAssetResolver?.resolveItemIcon?.(item.itemId);
   if (icon) resolved = { ...resolved, asset: { webPath: icon } };
-  const art = descriptionArtOf(resolved);
-  if (!art) return null;
-  const asset = art.asset;
-  node.dataset.cardArtSource = asset.webPath;
+  const art = descriptionArtOf(resolved), asset = art?.asset;
+  node.dataset.cardArtSource = asset?.webPath ?? '';
   node.dataset.cardArtName = localizedItemDisplayName(item);
-  node.dataset.cardArtItemId = String(resolved.itemId ?? item.itemId ?? '');
-  node.dataset.cardArtWidth = String(Number(asset.sourceWidth) || 32);
-  node.dataset.cardArtHeight = String(Number(asset.sourceHeight) || 32);
-  node.dataset.itemAssetRole = art.role;
-  node.dataset.itemDescription = resolved.description ?? item.description ?? '';
-  node.dataset.itemCategory = item.category ?? resolved.category ?? '';
+  node.dataset.cardArtItemId = String(resolved?.itemId ?? item.itemId ?? '');
+  node.dataset.cardArtWidth = String(Number(asset?.sourceWidth) || 32);
+  node.dataset.cardArtHeight = String(Number(asset?.sourceHeight) || 32);
+  node.dataset.itemAssetRole = art?.role ?? '';
+  node.dataset.itemDescription = resolved?.description ?? item.description ?? '';
+  node.dataset.itemCategory = item.category ?? resolved?.category ?? '';
   node.dataset.itemBinId = item.binId ?? '';
   node.dataset.itemKey = item.itemKey ?? '';
   node.dataset.itemAction =
@@ -109,7 +107,7 @@ function attachItemDetailData(node, item, resolved) {
         ? item.equipped ? 'unequip' : item.canEquip === false ? '' : 'equip'
         : item.usable ? 'use' : '';
   node.__roItemDetail = { item, resolved };
-  return asset;
+  return asset ?? null;
 }
 
 // Any item icon in a service: data-detail-item="ID", or the whole row in __detailItem. Looked up only when it is pointed at or tapped.
@@ -575,6 +573,19 @@ function currentShowcaseLayers() {
     characterShowcase.equipment,
   );
 }
+// Marks on an equipment picture: the refine capsule, and one dot per card slot (full = a card in it). Cards 254 / 255 are a maker's signature, not cards.
+function gearMarks(item, resolved) {
+  const marks = [], refine = Number(item.refine ?? 0), slots = Math.min(4, Number(resolved?.slots ?? item.slots ?? 0) || 0);
+  if (refine > 0) marks.push(Object.assign(document.createElement('em'), { textContent: `+${refine}` }));
+  if (slots > 0) {
+    const cards = [254, 255].includes(Number(item.cardIds?.[0])) ? 0 : (item.cardIds ?? []).filter(id => Number(id) > 0).length, dots = document.createElement('u');
+    dots.title = `卡片洞 ${slots}，已插 ${Math.min(cards, slots)}`;
+    dots.append(...Array.from({ length: slots }, (_, i) => Object.assign(document.createElement('i'), { className: i < cards ? 'is-full' : '' })));
+    marks.push(dots);
+  }
+  return marks;
+}
+// The bag of the 道具 and 裝備 pages: a picture per item; count, refine, place, lock and 穿 are marks on it, the name is for screen readers (a tap shows it).
 function renderInventoryList(target, category) {
   if (inventoryLoading) {
     const loading = document.createElement('p');
@@ -584,7 +595,7 @@ function renderInventoryList(target, category) {
     target.replaceChildren(loading);
     return;
   }
-  const filtered = inventoryItems.filter((item) => item.category === category);
+  const filtered = bagRows(category);
   target.replaceChildren(
     ...(filtered.length
       ? filtered
@@ -642,6 +653,17 @@ function renderInventoryList(target, category) {
               ? '點一下看說明'
               : '此物品不可使用';
       const icon = createItemIcon(item, resolvedItem);
+      const mark = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+      if (cardArt) icon.replaceChildren(Object.assign(document.createElement('img'), { src: cardArt.source, alt: '', loading: 'lazy', decoding: 'async' }));
+      icon.classList.toggle('gear-card', Boolean(cardArt));
+      icon.classList.add('gear-box');
+      if (item.category === 'equipment') icon.append(...gearMarks(item, resolvedItem));
+      const place = item.category === 'card' && cardPlaces.find(([location]) => (resolvedItem?.equipLocations ?? item.equipLocations ?? []).includes(location));
+      if (place) icon.append(mark('em', place[1]));
+      if (Number(item.fv) === 1) icon.append(Object.assign(mark('q', '★'), { title: '已上鎖' }));
+      if (item.equipped) icon.append(mark('s', '穿'));
+      if (Number(item.amount) > 1) icon.append(mark('strong', Number(item.amount).toLocaleString('en-US')));
+      node.classList.toggle('is-blocked', Boolean(item.equipRestriction));
       if (cardArt) {
         const trigger = document.createElement('button');
         trigger.type = 'button';
@@ -670,7 +692,7 @@ function renderInventoryList(target, category) {
 }
 function renderInventory() {
   renderInventoryList($('#inventoryList'), inventoryCategory);
-  renderInventoryList($('#equipmentInventoryList'), 'equipment');
+  renderGearBag();
 }
 function equippedItemEntries() {
   return inventoryItems.filter((item) => item.category === 'equipment' && item.equipped).map(itemEquipmentEntry);
@@ -702,7 +724,6 @@ function setInventory(items = [], pushed = false) {
   inventoryItems = inventoryLoading ? [] : globalThis.GhostIslandItemOptimistic?.project(items, optimisticItemActions.values()) ?? items;
   if (globalThis.hallOwed?.('bag', () => setInventory(items, pushed))) return; // others read inventoryItems at once
   setInventory.drawn = plain ? { items, at: Date.now() } : null;
-  $('#inventoryTotal').textContent = inventoryLoading ? '載入中' : `${inventoryItems.length} 種`;
   renderInventory();
 }
 function taskInProgress() {

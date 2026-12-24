@@ -44,6 +44,7 @@
     <link rel="stylesheet" href="/odin-eye.css" />
     <link rel="stylesheet" href="/liquid-glass.css" />
     <link rel="stylesheet" href="/character-sheet.css" />
+    <link rel="stylesheet" href="/gear-page.css" />
     <link rel="stylesheet" href="/glass-motion.css" />
   </head>
   <body>
@@ -1021,29 +1022,25 @@
         </div>
       </section>
       <section id="equipment" class="panel" data-pet-anchor="equipment">
-        <div class="window equipment-window ro-equipment-window" data-ro-primitive="RoWindow">
-          <div class="titlebar">
-            <span>裝備欄</span><span id="appearanceMeta">初心者</span>
-          </div>
-          <div class="ro-equipment-scale-shell">
-          <div class="paperdoll-layout ro-equipment-scale-content">
-            <div class="equip-column equip-column-left">
-              <div class="equip-slot" data-slot="headTop" data-side="left" data-ro-primitive="RoEquipmentSlot">
-                <span>頭上</span><b>未裝備</b>
-              </div>
-              <div class="equip-slot" data-slot="headMid" data-side="left" data-ro-primitive="RoEquipmentSlot">
-                <span>頭中</span><b>未裝備</b>
-              </div>
-              <div class="equip-slot" data-slot="rightHand" data-side="left" data-ro-primitive="RoEquipmentSlot">
-                <span>右手</span><b>未裝備</b>
-              </div>
-              <div class="equip-slot" data-slot="garment" data-side="left" data-ro-primitive="RoEquipmentSlot">
-                <span>披肩</span><b>未裝備</b>
-              </div>
-              <div class="equip-slot" data-slot="accessoryLeft" data-side="left" data-ro-primitive="RoEquipmentSlot">
-                <span>左飾品</span><b>未裝備</b>
-              </div>
+        <div class="gear-plate lg-panel" data-gear-page="gear">
+          <header class="gear-head">
+            <div class="gear-seg lg-field" role="group" aria-label="裝備或服飾"><i class="gear-drop"></i>
+              <button type="button" class="active" data-gear-tab="gear">裝備</button><button type="button" data-gear-tab="costume">服飾</button>
             </div>
+            <small id="appearanceMeta">初心者</small>
+            <label class="paperdoll-equipment-toggle" title="顯示裝備外觀"><span>外觀</span><input id="paperdollEquipmentVisible" type="checkbox" aria-label="顯示裝備外觀" checked /></label>
+          </header>
+          <div class="gear-slots">
+            <div class="equip-slot" data-slot="headTop" data-ro-primitive="RoEquipmentSlot"><i class="gear-box lg-field"></i><span>頭上</span><b>未裝備</b></div>
+            <div class="equip-slot" data-slot="headMid" data-ro-primitive="RoEquipmentSlot"><i class="gear-box lg-field"></i><span>頭中</span><b>未裝備</b></div>
+            <div class="equip-slot" data-slot="headLow" data-ro-primitive="RoEquipmentSlot"><i class="gear-box lg-field"></i><span>頭下</span><b>未裝備</b></div>
+            <div class="equip-slot" data-slot="armor" data-ro-primitive="RoEquipmentSlot"><i class="gear-box lg-field"></i><span>鎧甲</span><b>未裝備</b></div>
+            <div class="equip-slot" data-slot="garment" data-ro-primitive="RoEquipmentSlot"><i class="gear-box lg-field"></i><span>披肩</span><b>未裝備</b></div>
+            <div class="equip-slot" data-slot="shoes" data-ro-primitive="RoEquipmentSlot"><i class="gear-box lg-field"></i><span>鞋子</span><b>未裝備</b></div>
+            <div class="equip-slot" data-slot="rightHand" data-ro-primitive="RoEquipmentSlot"><i class="gear-box lg-field"></i><span>右手</span><b>未裝備</b></div>
+            <div class="equip-slot" data-slot="leftHand" data-ro-primitive="RoEquipmentSlot"><i class="gear-box lg-field"></i><span>左手</span><b>未裝備</b></div>
+            <div class="equip-slot" data-slot="accessoryLeft" data-ro-primitive="RoEquipmentSlot"><i class="gear-box lg-field"></i><span>左飾品</span><b>未裝備</b></div>
+            <div class="equip-slot" data-slot="accessoryRight" data-ro-primitive="RoEquipmentSlot"><i class="gear-box lg-field"></i><span>右飾品</span><b>未裝備</b></div>
             <div
               id="paperdollStage"
               class="paperdoll-stage"
@@ -1071,12 +1068,8 @@
                 <img id="paperdollBody" class="paperdoll-fallback" alt="角色紙娃娃" />
               </div>
               <div class="paperdoll-rotation-controls" aria-label="八方向旋轉">
-                <button id="paperdollRotateLeft" type="button" aria-label="向左旋轉">
-                  <img data-game-src="/ro/client/ui/original/equipment/chr_arrow_rotate_l_out.png" alt="" />
-                </button>
-                <button id="paperdollRotateRight" type="button" aria-label="向右旋轉">
-                  <img data-game-src="/ro/client/ui/original/equipment/chr_arrow_rotate_r_out.png" alt="" />
-                </button>
+                <button id="paperdollRotateLeft" type="button" aria-label="向左旋轉">↺</button>
+                <button id="paperdollRotateRight" type="button" aria-label="向右旋轉">↻</button>
               </div>
               <div class="paperdoll-actions" aria-label="展示動作" hidden>
                 <button type="button" data-showcase-action="stand" class="active">站立</button>
@@ -1085,71 +1078,37 @@
                 <button type="button" data-showcase-action="attack">攻擊</button>
               </div>
             </div>
-            <div class="equip-column equip-column-right">
-              <div class="equip-slot" data-slot="headLow" data-side="right" data-ro-primitive="RoEquipmentSlot">
-                <span>頭下</span><b>未裝備</b>
-              </div>
-              <div class="equip-slot" data-slot="armor" data-side="right" data-ro-primitive="RoEquipmentSlot">
-                <span>鎧甲</span><b>未裝備</b>
-              </div>
-              <div class="equip-slot" data-slot="leftHand" data-side="right" data-ro-primitive="RoEquipmentSlot">
-                <span>左手</span><b>未裝備</b>
-              </div>
-              <div class="equip-slot" data-slot="shoes" data-side="right" data-ro-primitive="RoEquipmentSlot">
-                <span>鞋子</span><b>未裝備</b>
-              </div>
-              <div class="equip-slot" data-slot="accessoryRight" data-side="right" data-ro-primitive="RoEquipmentSlot">
-                <span>右飾品</span><b>未裝備</b>
-              </div>
+            <!-- 服飾 (costumeEquipment): one block of its own. The 時裝圖鑑 takes it over later: this div, its button above and the last block of gear-page.css go together, nothing else reads them. -->
+            <div id="costumeEquipment" class="gear-costume" role="group" aria-label="服飾裝備">
+              <div class="equip-slot" data-slot="costumeHeadTop" data-ro-primitive="RoEquipmentSlot"><i class="gear-box lg-field"></i><span>服飾頭上</span><b>未裝備</b></div>
+              <div class="equip-slot" data-slot="costumeHeadMid" data-ro-primitive="RoEquipmentSlot"><i class="gear-box lg-field"></i><span>服飾頭中</span><b>未裝備</b></div>
+              <div class="equip-slot" data-slot="costumeHeadLow" data-ro-primitive="RoEquipmentSlot"><i class="gear-box lg-field"></i><span>服飾頭下</span><b>未裝備</b></div>
+              <div class="equip-slot" data-slot="costumeGarment" data-ro-primitive="RoEquipmentSlot"><i class="gear-box lg-field"></i><span>服飾披風</span><b>未裝備</b></div>
+              <p><strong id="paperdollName">讀取中</strong><small id="paperdollDetails">外觀讀取中</small><small id="paperdollHint">左右拖曳角色可查看八個方向</small></p>
             </div>
           </div>
+          <div id="equipmentStats" class="gear-stats lg-field"></div>
+          <div class="gear-seg gear-kinds lg-field" role="group" aria-label="背包分類"><i class="gear-drop"></i>
+            <button type="button" data-gear-kind="consumable">消耗</button><button type="button" class="active" data-gear-kind="equipment">裝備</button><button type="button" data-gear-kind="card">卡片</button><button type="button" data-gear-kind="etc">其他</button>
           </div>
-          <div class="equip-costumes" role="group" aria-labelledby="costumeEquipmentTitle">
-            <h3 id="costumeEquipmentTitle">服飾裝備</h3>
-            <div class="equip-costume-grid">
-              <div class="equip-slot" data-slot="costumeHeadTop" data-side="left" data-ro-primitive="RoEquipmentSlot"><span>服飾頭上</span><b>未裝備</b></div>
-              <div class="equip-slot" data-slot="costumeHeadMid" data-side="left" data-ro-primitive="RoEquipmentSlot"><span>服飾頭中</span><b>未裝備</b></div>
-              <div class="equip-slot" data-slot="costumeHeadLow" data-side="left" data-ro-primitive="RoEquipmentSlot"><span>服飾頭下</span><b>未裝備</b></div>
-              <div class="equip-slot" data-slot="costumeGarment" data-side="left" data-ro-primitive="RoEquipmentSlot"><span>服飾披風</span><b>未裝備</b></div>
-            </div>
-          </div>
-          <div class="equipment-character-info">
-            <strong id="paperdollName">讀取中</strong>
-            <small id="paperdollDetails">外觀讀取中</small>
-            <small id="paperdollHint" class="paperdoll-hint">左右拖曳角色可查看八個方向</small>
-            <label class="paperdoll-equipment-toggle">
-              <input id="paperdollEquipmentVisible" type="checkbox" checked data-ro-primitive="RoCheckbox" />
-              顯示裝備外觀
-            </label>
-          </div>
-        </div>
-        <div class="window equipment-bag">
-          <div class="titlebar">
-            <span>可穿戴裝備</span><span>點一下看說明</span>
-          </div>
-          <div id="equipmentInventoryList" class="inventory-list">
-            <p>讀取裝備中</p>
-          </div>
-          <p id="equipmentItemNotice" class="notice">
-            點一下裝備看說明，再按按鈕穿上或卸下。
-          </p>
+          <div id="equipmentInventoryList" class="inventory-list gear-bag"><p>讀取裝備中</p></div>
+          <p id="equipmentItemNotice" class="notice" role="status"></p>
+          <div class="gear-foot"><span id="equipmentBagCount"></span></div>
         </div>
       </section>
       <section id="inventory" class="panel" data-pet-anchor="inventory">
-        <div class="window">
-          <div class="titlebar">
-            <span>道具欄</span><span id="inventoryTotal">0 種</span>
+        <div class="gear-plate lg-panel">
+          <div class="gear-seg gear-kinds lg-field" role="group" aria-label="道具分類"><i class="gear-drop"></i>
+            <button type="button" class="active" data-inventory="all">全部</button><button type="button" data-inventory="consumable">消耗</button><button type="button" data-inventory="equipment">裝備</button><button type="button" data-inventory="card">卡片</button><button type="button" data-inventory="etc">其他</button>
           </div>
-          <div class="inventory-tabs">
-            <button class="active" data-inventory="consumable">消耗品</button
-            ><button data-inventory="equipment">裝備</button
-            ><button data-inventory="etc">其他</button
-            ><button data-inventory="card">卡片</button>
+          <div id="inventoryList" class="inventory-list gear-bag"><p>讀取道具中</p></div>
+          <p id="itemNotice" class="notice" role="status"></p>
+          <div class="gear-foot">
+            <span id="inventoryTotal">背包讀取中</span>
+            <button id="bagSort" type="button" class="lg-chip" aria-pressed="false">整理</button>
+            <button type="button" class="lg-chip" data-bag-service="KAFRA" hidden>倉庫</button>
+            <button type="button" class="lg-chip" data-bag-service="MERCHANT" hidden>商店</button>
           </div>
-          <div id="inventoryList" class="inventory-list"><p>讀取道具中</p></div>
-          <p id="itemNotice" class="notice">
-            點一下道具看說明，再按按鈕使用、穿上或卸下。
-          </p>
         </div>
       </section>
       <section id="refine" class="panel" data-pet-anchor="inventory"></section>
@@ -1436,6 +1395,7 @@
     <script src="/player-tables.js" defer fetchpriority="high"></script>
     <script src="/player-telemetry.js" defer fetchpriority="high"></script>
     <script src="/player-items.js" defer fetchpriority="high"></script>
+    <script src="/gear-bag.js" defer fetchpriority="high"></script>
     <script src="/player-showcase.js" defer fetchpriority="high"></script>
     <script src="/player-ranking.js" defer fetchpriority="high"></script>
     <script src="/player-audio.js" defer fetchpriority="high"></script>
@@ -1450,6 +1410,7 @@
     <script type="module" src="/voice-message-ui.mjs"></script>
     <script src="/login-ambient.js" defer></script>
     <script type="module" src="/liquid-login.mjs"></script>
+    <script type="module" src="/liquid-page.mjs"></script>
     <script src="/player-web-observability.js" defer></script>
     <script type="module" src="/merchant-ui.mjs"></script>
     <script type="module" src="/refine-ui.mjs"></script>

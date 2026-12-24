@@ -235,7 +235,7 @@ async function enterGame({ bag = BAG, ...options } = {}) {
 test('entry: the pushed full and bag deltas alone draw all four categories', async () => {
   const { browser, finish, close } = await enterGame();
   assert.equal(browser.context.inspect().inventoryLoading, false);
-  assert.deepEqual(browser.counts(), { ...expected(BAG), total: `${BAG.length} 種` });
+  assert.deepEqual(browser.counts(), { ...expected(BAG), total: `背包 ${BAG.length}／100` });
   await finish();
   close();
 });
@@ -248,7 +248,7 @@ test('entry: inventoryLoading does not hold back the one entry hydrate; the worl
   assert.equal(stateReads(browser, '?view=lean'), 1, 'one entry hydrate read');
   await finish();
   assert.equal(browser.context.inspect().lastState.onboarding?.step, 'fixture-onboarding', 'the hydrate body reached the screen');
-  assert.deepEqual(browser.counts(), { ...expected(BAG), total: `${BAG.length} 種` });
+  assert.deepEqual(browser.counts(), { ...expected(BAG), total: `背包 ${BAG.length}／100` });
   assert.equal(stateReads(browser), 2, 'entry + one hydrate read');
   close();
 });
@@ -259,14 +259,14 @@ test('an item first seen on the push and five inventory tab clicks keep the cate
   pushBag([LATE]); // never in an /api/state body
   await flush();
   const all = [...BAG, LATE];
-  assert.deepEqual(browser.counts(), { ...expected(all), total: `${all.length} 種` });
+  assert.deepEqual(browser.counts(), { ...expected(all), total: `背包 ${all.length}／100` });
   const before = stateReads(browser);
   for (let i = 1; i <= 5; i++) {
     await browser.tab('hunt');
     await browser.tab('inventory'); // reopens the stream for INVENTORY_PAGE; the relay mirror answers with a full
     await flush(); await flush();
     assert.equal(browser.context.inspect().inventoryLoading, false, `tab click ${i} loaded`);
-    assert.deepEqual(browser.counts(), { ...expected(all), total: `${all.length} 種` }, `tab click ${i}`);
+    assert.deepEqual(browser.counts(), { ...expected(all), total: `背包 ${all.length}／100` }, `tab click ${i}`);
   }
   assert.equal(stateReads(browser), before, 'tab clicks read no /api/state');
   // Each switch to the inventory tab reopens the stream (interest in the URL; P-INTEREST scope, listed in STATUS).
@@ -280,11 +280,11 @@ test('the hydrate answering before the full shows no bag from the DB body; only 
   await finish(); // the entry hydrate body (with its inventory rows) is applied while the full is still awaited
   assert.equal(browser.context.inspect().lastState.onboarding?.step, 'fixture-onboarding');
   assert.equal(browser.context.inspect().inventoryLoading, true);
-  assert.deepEqual(browser.counts(), { consumable: 0, equipment: 0, etc: 0, card: 0, total: '載入中' });
+  assert.deepEqual(browser.counts(), { consumable: 0, equipment: 0, etc: 0, card: 0, total: '背包讀取中' });
   answer();
   await flush();
   assert.equal(browser.context.inspect().inventoryLoading, false);
-  assert.deepEqual(browser.counts(), { ...expected(BAG), total: `${BAG.length} 種` });
+  assert.deepEqual(browser.counts(), { ...expected(BAG), total: `背包 ${BAG.length}／100` });
   close();
 });
 
@@ -340,7 +340,7 @@ test('a 200-slot bag draws every category on the screen at entry and after five 
   const big = Array.from({ length: 200 }, (_, i) => ({ slot: { i, id: i % 4 === 3 ? others[i % others.length] : equipment[(i * 7) % equipment.length], n: 1 + (i % 5) } }));
   const expectedRows = serverContext.serverAgentInventoryItems({ inventory: big.map(row => ({ inventoryIndex: row.slot.i, itemId: row.slot.id,
     amount: row.slot.n, equipMask: 0, identified: true, refine: 0, cardIds: [], inventoryGeneration: GEN })) }, 0);
-  const want = { ...expected(expectedRows), total: `${big.length} 種` };
+  const want = { ...expected(expectedRows), total: `背包 ${big.length}／100` };
   const { browser, finish, close } = await enterGame({ bag: big });
   await finish();
   assert.deepEqual(browser.counts(), want);

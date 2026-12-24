@@ -1330,6 +1330,11 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-g211-gear-pages-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-character-sheet-mutants.mjs"
   ],
   [
