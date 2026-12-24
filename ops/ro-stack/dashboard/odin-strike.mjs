@@ -566,7 +566,10 @@ export function installStrike(env) {
   const strong = c => Boolean(c && (c.k > 0 || c.glow > 0)), SKETCH_MS = 80; // 比 60 格的五格少一點點：一秒剛好 12 次
   function outline(c) {
     masked = null; const h = call(env.hero), t = now(); if (!h || middle().over >= 1) return;
-    if (!sketch || !mask || t - sketch.t >= SKETCH_MS || t < sketch.t) { room(false); maskHero(c, false); if (masked) sketch = { ...h, t, box: masked.box, span: masked.span }; return; }
+    if (!sketch || !mask || t - sketch.t >= SKETCH_MS || t < sketch.t) {
+      room(false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-1, -4); try { maskHero(c, false); } finally { gl.polygonOffset(0, 0); gl.disable(gl.POLYGON_OFFSET_FILL); } // 往眼前讓一點：場景的深度裡有他自己，重畫時差一點點，某幾列會被當成擋住＝身上多幾條細線
+      if (masked) sketch = { ...h, t, box: masked.box, span: masked.span }; return;
+    }
     const k = h.h / sketch.h, [x, y, w, v] = sketch.box; masked = { box: [h.x + (x - sketch.x) * k, h.y + (y - sketch.y) * k, w * k, v * k], span: sketch.span };
   }
   // 這一格有沒有負片。場景畫到「還沒畫任何人」時接線端先叫 keep()：有負片才留深度；沒叫（或沒留到）就在後製前才留
