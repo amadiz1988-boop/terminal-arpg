@@ -210,6 +210,12 @@ export const CRASH_SWAPS = Object.freeze({
   'DB/Skills/SkillEffect.js': [
     [/SkillEffect\[SK\.ML_BRANDISH\] = SkillEffect\[SK\.KN_BRANDISH\];/, 'SkillEffect[SK.ML_BRANDISH] = SkillEffect[SK.KN_BRANDISHSPEAR];'], // 傭兵的怒爆槍抄錯名字，抄到不存在的一列：只要有人放就丟錯（上游最新版還是錯的）
   ],
+  // 3D 模型的地面技能（陷阱那類）：模型和貼圖是慢慢載的。還沒載好就被收掉（怪剛好踩上去），載好的回呼照樣建緩衝區與貼圖；這時清單裡已經沒有它，沒有人會刪，要等瀏覽器自己回收才還（手機晚還）；貼圖晚到的還會丟一個沒人接的錯。收掉時做記號，之後才到的不建、已經建的貼圖當場刪（原廠 QuadHorn.js、EffectPrim.js 同一種寫法，這支漏了，上游最新版也還沒補）
+  'Renderer/Effects/RsmEffect.js': [
+    [/\tfree\(gl\) \{\n\t\tconst deletedTextures = new Set\(\);\n/, '\tfree(gl) {\n\t\tthis.g8lGone = true;\n\t\tconst deletedTextures = new Set();\n'],
+    [/\t\t\tfunction loadNextTexture\(\) \{\n/, '\t\t\tfunction loadNextTexture() {\n\t\t\t\tif (self.g8lGone) return;\n'],
+    [/\t\tWebGL\.texture\(gl, info\.textureData, function \(texture\) \{\n/, '\t\tWebGL.texture(gl, info.textureData, function (texture) {\n\t\t\tif (self.g8lGone) {\n\t\t\t\tgl.deleteTexture(texture);\n\t\t\t\treturn;\n\t\t\t}\n'],
+  ],
 });
 export const crashFill = (file, code) => swapped(file, CRASH_SWAPS[file], code);
 export const crashGuard = { name: 'g8l-crash-guard', transform(code, id) { const file = Object.keys(CRASH_SWAPS).find(f => id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${f}`)); return file ? crashFill(file, code) : null; } };
