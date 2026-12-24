@@ -131,7 +131,7 @@ async function bagAndStores(transform) {
     // 主動＝主, 輔助＝輔, 被動＝被 in the corner, the whole word for a screen reader; the window says it in its first line, in the colour of the card.
     assert.equal((await cell(43))[4], '查看蜜蜂卡片卡片美術，主動技'); const hues = [];
     for (const [i, [, word, name]] of [[43, KINDS[61002]], [44, KINDS[61003]], [41, KINDS[ELITE]]]) {
-      await page.click(`#inventoryList [data-inventory-index="${i}"]`); await shown(page); assert.equal((await page.detail()).text, `${word}\n天翼之鍊的怪物卡片。\n由${name.replace('卡片', '')}掉落。\n用途之後開放。`);
+      await page.click(`#inventoryList [data-inventory-index="${i}"]`); await shown(page); await page.setViewportSize({width: 375, height: 667}); const said = await page.detail(); assert.equal(said.whole, true, `${name}: all four lines without a scroll on the smallest iPhone`); await page.setViewportSize({width: 393, height: 805}); assert.equal(said.text, `${word}\n天翼之鍊的怪物卡片。\n由${name.replace('卡片', '')}掉落。\n用途之後開放。`);
       hues.push(await page.kind('道具說明', '#cardArtPreviewDescription > span:first-child', word)); if (i === 43) await page.shot('detail-kind'); await page.close();
     }
     assert.deepEqual(hues, [0, 2, 1], 'red, blue, green'); assert.deepEqual([await page.kind('格子', '[data-inventory-index="43"] .card-kind', '主', '主動技'), await page.kind('格子', '[data-inventory-index="44"] .card-kind', '輔', '輔助'), await page.kind('格子', '[data-inventory-index="41"] .card-kind', '被', '被動')], [0, 2, 1]);
