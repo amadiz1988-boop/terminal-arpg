@@ -11,6 +11,8 @@ const MUTANTS = [
   ['the list does not follow the hunt', '/portable-service.mjs', "if (kind === 'KAFRA') controller.applyInventory(); later();", ''],
   ['a kill clears the amount typed', '/merchant-frozen-ui.mjs', 'const offers=quiet?snapshot?.shops?.[0]?.buy:snapshot;', 'const offers=snapshot;'],
   ['equipment goes out without its identity', '/portable-session.mjs', '...(validItemIdentity(row.itemIdentity) ? {itemIdentity: row.itemIdentity} : {})', ''],
+  ['what cannot be stored can be ticked', '/kafra-surface.mjs', 'fixed:kept||', 'fixed:'],
+  ['a refused kind stops the batch', '/trade-queue.mjs', 'if (!REFUSED_ITEM.has(code) || ', 'if (true || '],
   ['the chat key lies on the board', '/liquid-glass.css', '> #chatDockToggle { visibility: hidden; }', '> #chatDockToggle { }'],
 ];
 for (const [name, file, from, to] of MUTANTS) test(`mutant killed: ${name}`, {timeout: 200000}, async () => {

@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 // 整理背包 (user, 12/24): what may be sold, one trade at a time, and where it stops.
+import {ReasonText} from '../ops/ro-stack/dashboard/reason-text.generated.mjs';
+import {noStorageIds} from './gen-no-storage-items.mjs';
+import {NO_STORAGE_ITEMS} from '../ops/ro-stack/dashboard/no-storage-items.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
@@ -62,10 +65,11 @@ test('merchant snapshot: the lock travels on the sell row, the identity stays ho
   assert.match(readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8'), /windowReaders\(charId, 'MERCHANT'\);[\s\S]{0,260}readers\.readModel\(charId, true\)/);
 });
 
-function rig({fail = 0, lose = 0, most} = {}) {
+const say = code => ReasonText.display(code, 'portable', code);
+function rig({fail = 0, lose = 0, most, inOrder} = {}) {
   const sent = [], controller = {state: 'IDLE', detail: null, busy: false, pending: null, stateLoading: false, categoryLoading: false, snapshot: {inventoryGeneration: 1}};
   const queue = createTradeQueue({controller, rowOf: line => (line.gone ? null : {...line, inventoryGeneration: controller.snapshot.inventoryGeneration}),
-    most, submit: async picks => { sent.push(...picks.map(pick => pick.row.itemId)); controller.state = 'SUBMITTING'; controller.busy = true; return true; }});
+    most, inOrder, say, submit: async picks => { sent.push(...picks.map(pick => pick.row.itemId)); controller.state = 'SUBMITTING'; controller.busy = true; return true; }});
   const tick = () => new Promise(resolve => setImmediate(resolve));
   const settle = async (state = sent.length === fail ? 'REJECTED' : sent.length === lose ? 'UNCERTAIN' : 'CONFIRMED', detail = null) => {
     controller.state = state; controller.detail = detail; controller.busy = false; controller.snapshot = {inventoryGeneration: controller.snapshot.inventoryGeneration + 1}; queue.step(); await tick(); };
@@ -130,8 +134,40 @@ test('queue: a batch that stopped on the way counts what moved and names the row
   r.controller.stoppedAt = {index: 2, itemId: 3, reason: '倉庫滿了'}; await r.settle('CONFIRMED');
   assert.deepEqual([r.queue.done, r.queue.left, r.queue.running, r.queue.reason, r.queue.doneLines.map(l => l.itemId), r.sent.length], [2, 4, false, '「物3」倉庫滿了', [1, 2], 6]);
 });
-test('queue: a refused sale of several moved nothing and names the row; leaving mid-way says how many are open', async () => {
+test('queue: a refused sale of several moved nothing: the row it names is skipped, the rest go again; leaving mid-way says how many are open', async () => {
   const list = lines(4).map(l => ({...l, item: {name: `物${l.itemId}`}})), r = rig({most: () => 50}); r.queue.start(list); await r.tick();
-  r.controller.stoppedAt = {inventoryIndex: 3, itemId: 4, reason: 'ITEM_LOCKED'}; await r.settle('REJECTED', '這個道具上鎖了'); assert.deepEqual([r.queue.done, r.queue.left, r.queue.reason], [0, 4, '「物4」這個道具上鎖了']);
+  r.controller.stoppedAt = {inventoryIndex: 3, itemId: 4, reason: 'ITEM_LOCKED'}; await r.settle('REJECTED', 'ITEM_LOCKED'); r.controller.stoppedAt = null;
+  assert.deepEqual([r.sent.slice(4), r.queue.left], [[1, 2, 3], 3]); await r.settle('CONFIRMED'); assert.deepEqual([r.queue.done, r.queue.left, r.queue.running, r.queue.reason, r.queue.skipped.map(s => s.line.itemId)], [3, 0, false, '', [4]]);
   const away = rig({most: () => 50}); away.queue.start(list); await away.tick(); away.queue.stop('連線中斷'); assert.match(away.queue.reason, /送出中的那 4 種以背包為準/); await away.settle('CONFIRMED'); assert.equal(away.sent.length, 4);
+});
+test('queue: an item the server does not take is skipped, the rest go on, each moved once', async () => {
+  const list = lines(7).map(l => ({...l, item: {name: `物${l.itemId}`}})), bad = new Set([2, 3, 7]);
+  // The storage goes in order: what came before the refused row moved; a refusal of the first row moved nothing and names none.
+  const moved = [], r = rig({most: () => 5, inOrder: true}); r.queue.start(list); await r.tick(); let seen = 0;
+  for (let n = 0; r.queue.running && n < 20; n++) {
+    const batch = r.sent.slice(seen), at = batch.findIndex(id => bad.has(id)); seen = r.sent.length; moved.push(...(at < 0 ? batch : batch.slice(0, at)));
+    r.controller.stoppedAt = at > 0 ? {index: batch[at] - 1, itemId: batch[at], reason: 'STORAGE_ITEM_REJECTED'} : null;
+    await r.settle(at === 0 ? 'REJECTED' : 'CONFIRMED', at === 0 ? 'STORAGE_ITEM_REJECTED' : null);
+  }
+  assert.deepEqual([moved, r.queue.done, r.queue.left, r.queue.reason], [[1, 4, 5, 6], 4, 0, '']);
+  assert.deepEqual(r.queue.skipped.map(s => [s.line.itemId, s.reason]), [[2, '這個道具不能存取'], [3, '這個道具不能存取'], [7, '這個道具不能存取']]);
+});
+test('queue: a sale refused without naming the row is halved until the item is alone', async () => {
+  const r = rig({most: () => 50}), sold = []; r.queue.start(lines(50)); await r.tick(); let seen = 0, commands = 0;
+  while (r.queue.running && commands < 40) {
+    const batch = r.sent.slice(seen), bad = batch.includes(37); seen = r.sent.length; commands++; if (!bad) sold.push(...batch);
+    await r.settle(bad ? 'REJECTED' : 'CONFIRMED', bad ? 'SELL_RESTRICTED_OR_INVALID' : null);
+  }
+  assert.deepEqual([sold.length, new Set(sold).size, r.queue.done, r.queue.left, r.queue.skipped.map(s => s.line.itemId)], [49, 49, 49, 0, [37]]); assert.ok(commands <= 14, `${commands} commands`);
+});
+test('queue: a full place, a stale window or an unknown result still stops the rest', async () => {
+  for (const code of ['STORAGE_FULL', 'INVENTORY_CAPACITY_REJECTED', 'SELL_PRICE_OR_ZENY_CAP_REJECTED', 'STALE_STORAGE_GENERATION', 'INVENTORY_IDENTITY_MISMATCH']) {
+    const r = rig({most: () => 5, inOrder: true}); r.queue.start(lines(7)); await r.tick(); await r.settle('REJECTED', code); assert.deepEqual([r.queue.running, r.queue.left, r.queue.skipped, r.sent.length], [false, 7, [], 5], code); assert.ok(r.queue.reason);
+  }
+});
+test('the items nobody can store come from the item data: a later file changes only what it names', () => {
+  const usable = 'Body:\n  - Id: 601\n    Name: a\n  - Id: 700\n    Trade:\n      NoStorage: true\n  - Id: 701\n    Trade:\n      NoStorage: true\n    Flags:\n      NoConsume: true\n  - Id: 702\n    Trade:\n      Override: 0\n      NoStorage: true\n#  - Id: 703\n#    Trade:\n#      NoStorage: true\n';
+  const own = 'Body:\n  - Id: 601\n    Trade:\n      NoSell: true\n      NoStorage: true\n  - Id: 700\n    Trade:\n      NoStorage: false\n  - Id: 701\n    Weight: 0\n';
+  assert.deepEqual(noStorageIds([usable, own]), [601, 701]);
+  for (const id of [601, 602, 12323]) assert.ok(NO_STORAGE_ITEMS.has(id), `${id}`); for (const id of [501, 909, 1201]) assert.ok(!NO_STORAGE_ITEMS.has(id), `${id}`);
 });

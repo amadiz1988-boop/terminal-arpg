@@ -343,6 +343,7 @@ const browserFiles = [
   "mobile-nav.css",
   "mobile-nav.js",
   "native-log-presentation.js",
+  "no-storage-items.mjs",
   "npc-visual-manifest.js",
   "odin-actor-same.mjs",
   "odin-actor-shadow.mjs",

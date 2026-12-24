@@ -12,7 +12,7 @@ export function portableWorld({map = 'prt_fild08'} = {}) {
   const touch = () => { w.revision += 1; w.generation += 1; };
   // The page's own pushed bag (state-delta.js nativeSlot: no itemIdentity).
   w.state = () => ({character: {charId: CID, zeny: w.zeny}, automationNative: {revision: w.revision}, inventoryGeneration: w.generation,
-    inventory: w.bag.map(({unique, ...row}) => ({equipMask: 0, refine: 0, cardIds: [0, 0, 0, 0], fv: 0, b: 0, name: `道具${row.itemId}`, category: stackable(row.itemId) ? 'etc' : 'equipment', ...row, inventoryGeneration: w.generation}))});
+    inventory: w.bag.map(({unique, full, unsellable, ...row}) => ({equipMask: 0, refine: 0, cardIds: [0, 0, 0, 0], fv: 0, b: 0, name: `道具${row.itemId}`, category: stackable(row.itemId) ? 'etc' : 'equipment', ...row, inventoryGeneration: w.generation}))});
   w.loot = row => { w.bag.push(row); touch(); };
   const place = (storId, rows) => ({storId, revision: 5, storageGeneration: 4, updatedAt: 1, available: true, activeCommandId: '', snapshot: {schemaVersion: 1, accountId: AID, storId, capacity: 600, usedSlots: rows.length,
     entries: rows.map(row => ({storageIndex: row.storageIndex, itemId: row.itemId, amount: row.amount, itemIdentity: id(row)}))}});
@@ -31,6 +31,7 @@ export function portableWorld({map = 'prt_fild08'} = {}) {
     const take = p.operation === 'WITHDRAW', key = take ? 'storageIndex' : 'inventoryIndex', store = p.storId ? w.second : w.storage, from = take ? store : w.bag, lines = []; let stoppedAt = null;
     const fits = line => { const row = from.find(r => r[key] === line[key]); return row?.itemId === line.itemId && row.amount >= line.quantity && (line.itemIdentity ? line.itemIdentity.uniqueId === (row.unique ?? '0') : stackable(line.itemId)) && row; };
     if (p.operation === 'SELL' && p.inputs.some(line => fits(line)?.fv)) return {reason: 'ITEM_LOCKED'};
+    if (p.operation === 'SELL' && p.inputs.some(line => fits(line)?.unsellable)) return {reason: 'SELL_RESTRICTED_OR_INVALID'}; // the row is not named
     if (!fits(p.inputs[0]) || p.operation === 'SELL' && !p.inputs.every(fits)) return {reason: take ? 'STORAGE_IDENTITY_MISMATCH' : 'INVENTORY_IDENTITY_MISMATCH'};
     const before = w.zeny;
     for (const line of p.inputs) {
@@ -42,6 +43,7 @@ export function portableWorld({map = 'prt_fild08'} = {}) {
       if (same) same.amount += line.quantity; else to.push({[slot]: 20 + to.length + w.generation, itemId: line.itemId, amount: line.quantity, ...(row.unique ? {unique: row.unique} : {})});
       lines.push([line[key], line.itemId, line.quantity]);
     }
+    if (!lines.length) return {reason: stoppedAt.reason}; // nothing moved: a refusal, and the receipt is not kept
     touch();
     return {receipt: p.operation === 'SELL' ? {operation: 'SELL', lines, totalAmount: w.zeny - before, zenyBefore: before, zenyAfter: w.zeny, status: 'CONFIRMED'}
       : {operation: p.operation, storId: p.storId, lines, stoppedAt, usedSlotsAfter: store.length, capacityAfter: 600, status: 'CONFIRMED'}};

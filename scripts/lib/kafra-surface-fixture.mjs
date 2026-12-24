@@ -4,6 +4,7 @@ import {runInNewContext} from 'node:vm';
 import * as kafra from '../../ops/ro-stack/dashboard/kafra-ui.mjs';
 import {createTradeQueue} from '../../ops/ro-stack/dashboard/trade-queue.mjs';
 import {JUNK_ITEMS} from '../../ops/ro-stack/dashboard/bag-junk-items.mjs';
+import {NO_STORAGE_ITEMS} from '../../ops/ro-stack/dashboard/no-storage-items.mjs';
 
 class Element {
   constructor(tag, className = '', text = '') { Object.assign(this, {tag, className, textContent: text, children: [], dataset: {}, handlers: {}, style: {}, attributes: {}, classList: {add() {}}}); }
@@ -27,11 +28,11 @@ export function mountKafraSurface(controller, {typeOf = () => 'Healing', nameOf 
     stage(film); root.append(film, nav, body, foot);
     return {root, film, nav, body, foot, setPlate() {}, selectTab: id => nav.children.forEach(key => key.setAttribute('aria-selected', String(key.dataset.view === id))), dispose() {}};
   };
-  const mount = runInNewContext(code.replaceAll('export ', '') + '\nkafraSurface', {...kafra, create, createTradeQueue, JUNK_ITEMS, stopWhenAway: () => () => {}, createServiceShell, forgeSoundToggle: () => create('div'),
+  const mount = runInNewContext(code.replaceAll('export ', '') + '\nkafraSurface', {...kafra, create, createTradeQueue, JUNK_ITEMS, NO_STORAGE_ITEMS, stopWhenAway: () => () => {}, createServiceShell, forgeSoundToggle: () => create('div'),
     createTradeList: options => { const element = create('div', 'trade-list'); Object.defineProperty(element, 'textContent', {get: () => options.meter().text});
       const list = {options, element, lines: [], ready: true, progress: [], setLines(lines) { list.lines = lines; }, setReady(value) { list.ready = value; }}; const log = []; list.log = log; list.progress = now => log.push({...now}); lists.push(list); return list; },
     resolveKafraTheme: () => null, readPreference: () => null, savePreference() {}, KAFRA_ROTATION_STORAGE_KEY: 'fixture', isKafraFilmTheme: () => false, takeKafraImage: () => null, document: {querySelector: () => null},
-    window: {roAssetResolver: {resolveItemAsset: row => ({type: typeOf(row)})}}, displayItem: row => ({...row, name: nameOf(row)}), lateNames: () => () => {}});
+    window: {roAssetResolver: {resolveItemAsset: row => ({type: typeOf(row), slots: 1})}}, displayItem: row => ({...row, name: nameOf(row)}), lateNames: () => () => {}});
   const scene = mount(controller, {}), all = nodesOf(scene); controller.update = (...args) => scene.render(...args);
   const side = operation => { all.find(e => e.dataset.view === operation).handlers.click(); return lists[operation === 'DEPOSIT' ? 0 : 1]; };
   // Every row of both sides as the player finds it; `disabled`: it cannot be sent now.

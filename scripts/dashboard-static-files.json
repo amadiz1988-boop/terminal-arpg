@@ -259,6 +259,7 @@
     "auction-shell.mjs",
     "bag-junk.mjs",
     "bag-junk-items.mjs",
+    "no-storage-items.mjs",
     "bag-tidy.mjs",
     "audio-prefs.mjs",
     "card-alchemist-film.css",

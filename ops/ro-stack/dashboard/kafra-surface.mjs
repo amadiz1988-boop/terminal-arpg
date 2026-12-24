@@ -3,6 +3,7 @@ import {KafraController,kafraReasonMessage} from './kafra-ui.mjs';
 import {createTradeList} from './trade-list.mjs';
 import {createTradeQueue,stopWhenAway} from './trade-queue.mjs';
 import {JUNK_ITEMS} from './bag-junk-items.mjs';
+import {NO_STORAGE_ITEMS} from './no-storage-items.mjs';
 import {createServiceShell} from './service-shell.mjs';
 import {create,openSurface,closeSurface,displayItem,lateNames,forgeSoundToggle} from './krm-frozen-shared.mjs';
 import {KAFRA_ROTATION_STORAGE_KEY,resolveKafraTheme,takeKafraImage,takeKafraFilm,isKafraFilmTheme} from './kafra-themes.mjs';
@@ -12,13 +13,15 @@ import {readCell,saveCell} from './service-rotation.mjs';
 const categories={Healing:'消耗',Usable:'消耗',DelayConsume:'消耗',Cash:'消耗',Weapon:'裝備',Armor:'裝備',Card:'卡片'};
 // The rows of the shared list (trade-list.mjs). A key is the item itself, not its slot: Native sorts the storage between two trades. `row` stays the snapshot's own object.
 const identityKey=row=>{const {internalId,equip,equipSwitch,favorite,...own}=row.itemIdentity;return JSON.stringify([row.itemId,own]);};
+// rAthena storage_additem: the item, or a card in one of its slots, is NoStorage, or it is bound to more than the account (BOUND_ACCOUNT 1).
+const unstorable=(row,asset)=>NO_STORAGE_ITEMS.has(row.itemId)||Number(row.itemIdentity.bound)>1||(row.itemIdentity.cards??[]).slice(0,asset?.slots??0).some(card=>NO_STORAGE_ITEMS.has(card));
 export function kafraLines(snapshot,operation,display=displayItem){
   if(!snapshot?.consistent)return [];
   const deposit=operation==='DEPOSIT',seen=new Map(),line=(row,storage)=>{
     const item=display(row),storId=storage?.storId??0,key=`${storId}:${identityKey(row)}`,nth=(seen.get(key)??0)+1;seen.set(key,nth);
-    const asset=window.roAssetResolver?.resolveItemAsset?.(row),locked=deposit&&Number(row.fv??row.itemIdentity.favorite)>0;
+    const asset=window.roAssetResolver?.resolveItemAsset?.(row),locked=deposit&&Number(row.fv??row.itemIdentity.favorite)>0,kept=deposit&&unstorable(row,asset);
     return {key:`${key}:${nth}`,item,row,storId,quantity:row.amount,group:JUNK_ITEMS.has(row.itemId)?'雜物':asset?.category==='costume'?'裝備':categories[asset?.type]??'其他',
-      locked,fixed:Boolean(storage&&!storage.available),unsure:false,valuable:false,ticked:false,tag:storId?`擴充倉 ${storId}`:''};
+      locked,fixed:kept||Boolean(storage&&!storage.available),unsure:false,valuable:false,ticked:false,tag:kept?'不能存倉':storId?`擴充倉 ${storId}`:''};
   };
   if(deposit)return snapshot.inventory.filter(row=>!row.itemIdentity.equip&&!row.itemIdentity.equipSwitch).map(row=>line(row));
   return [...snapshot.storage.map(row=>line(row)),...(snapshot.extensions??[]).flatMap(ext=>ext.storage.map(row=>line(row,ext)))];
@@ -65,7 +68,7 @@ export function kafraSurface(controller,manifest,{title='倉庫',quiet=false,lea
     const used=storages().reduce((n,s)=>n+s.usedSlots,0),max=storages().reduce((n,s)=>n+s.capacity,0);return {text:`倉庫 ${used} / ${max} 格`,used,max};
   };
   const parts=Object.fromEntries([['DEPOSIT','存入'],['WITHDRAW','取出']].map(([operation,verb])=>{
-    let list;const queue=createTradeQueue({controller,say,rowOf:(line,taken)=>kafraRow(controller.snapshot,line,operation,taken),most:()=>controller.snapshot?.service?.batchMax,
+    let list;const queue=createTradeQueue({controller,say,inOrder:true,rowOf:(line,taken)=>kafraRow(controller.snapshot,line,operation,taken),most:()=>controller.snapshot?.service?.batchMax,
       // The original row goes out, with its full identity and exact index; the controller owns generations, idempotency, receipt and readback.
       submit:picks=>picks.length>1?controller.submit(picks,operation):controller.submit(picks[0].row,operation,picks[0].quantity),
       changed:now=>{if(active)list.progress(now);if(!now.running&&now.done)film?.kafraShock();}});
