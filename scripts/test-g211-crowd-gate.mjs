@@ -4,6 +4,7 @@
 //   2. 500 個玩家＋60 隻怪＋NPC 同時出現、到處走、主角穿過人群：畫面裡的總數、玩家數從來不超過上限（永遠畫的不算超過），一格最多排隊進來 1 個，換圖那一批一開始就是近的先，停下來之後留下的就是最近的那些。
 //   3. 等的那段時間走了路、換了裝、上了狀態、坐下、扣了血：進場那一刻的樣子和一直都在畫面裡的一模一樣；沒進來的一個事件都不漏給 Legacy。
 //   4. 自己、打的目標、打我的、王、NPC 當下就在（被擋著的一開打就補上）；被擋著的人挨打、死掉、離場不留數字與殘影，斷界的總傷害照伺服器的收據；空出名額、人走近了自己補進來；
+//   5. 斷界打到的（伺服器收據的名單）出招後一秒內全部畫出來、留到倒下，降到最低級也一樣；讓位的是最外圍的，總數不超過上限。
 //      room() 是「自己加的路人最多幾位」：伺服器的人（含在等的）一多就變少，路人先讓位；平衡器降級會收、升回來會補；外圈的影子只在有人等的時候收，之後還原。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -86,14 +87,22 @@ const RULES = {
     const level = i => (i < 200 ? 0 : i < 700 ? 4 : 0), w = await run({ ...o, people: 200, mobs: 60, npcs: 10, frames: 1100, level: i => level(i), busy: 0.1, script(i, { W }) { if (i === 600) { const c = W.gate.counts(); assert.ok(c.shown <= CROWD.most[4] && c.people <= CROWD.people[4], `降到最低還有 ${c.shown} 個、玩家 ${c.people} 個`); } } }); const c = w.gate.counts(); assert.equal(c.shown, CROWD.most[0], '升回來沒有補滿'); assert.equal(c.people, CROWD.people[0]);
     const few = await run({ ...o, people: CROWD.people[0] - 2, frames: 700, busy: 0, level: i => (i < 100 ? 0 : 4), script() {} }); assert.equal(few.gate.counts().people, CROWD.people[4], '總數沒超過、只有玩家超過也要收');
   },
+  async 斷界(o) {
+    let missed = 0; for (const [mobs, people, lv] of [[135, 20, 0], [200, 40, 0], [90, 10, 3], [60, 15, 4], [90, 0, 4]]) {
+      let hit = []; const w = await run({ ...o, people, mobs, frames: 1000, busy: 0, whole: false, level: () => lv, script(i, { W }) {
+        if (i === 300) { hit = [...W.real].filter(([, q]) => q.kd === 'mob').map(([id, q]) => [Math.max(Math.abs(q.x - 100), Math.abs(q.y - 100)), id]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, 60).map(([, id]) => id); missed += hit.filter(id => !W.drawn.has(id)).length; W.gate.hit([...hit, 999999]); }
+        if (i >= 362 && i < 300 + CROWD.strikeMs / 16 - 5) assert.equal(hit.filter(id => !W.drawn.has(id)).length, 0, `怪 ${mobs}、玩家 ${people}、第 ${lv} 級、第 ${i} 格：打到卻沒畫出來`);
+      } }); assert.ok(w.most <= 0, `超過上限 ${w.most}`);
+    } assert.ok(missed > 0, '出招前沒有排在隊外的：這一條等於沒測');
+  },
   async 散場(o) { const w = await run({ ...o, people: 120, mobs: 40, npcs: 10, frames: 900, busy: 0, script(i, { send, W }) { if (i === 300) { assert.ok(W.plain.size > 10, '有人在等，外圈沒收影子'); for (const id of W.real.keys()) if (id >= 1030 && id < 2000) send({ e: 'out', id, why: 0 }); } if (i === 330) assert.ok(W.plain.size > 0, '人剛散就全部跳回來'); } }); assert.equal(w.plain.size, 0, '人散了影子沒還'); assert.equal(w.drawn.size, w.real.size, '人散了還有人沒進來'); },
 };
 void test('平常人數：事件原封不動', () => RULES.平常({}));
 void test('舞台接上了：每個事件先過天花板，讓位的人先抓住再送離場（原廠一收到離場就把編號改成 -1，之後用編號找不到人）', () => {
-  const stage = readFileSync(new URL('../ops/ro-stack/dashboard/odin-rbl-stage.mjs', import.meta.url), 'utf8'); for (const want of ['crowd.pass(event).flatMap(one => gate.pass(one))', 'const e = event.soon ? EntityManager.get(event.id) : null; give(event); if (e?.remove_tick) e.remove_delay = CROWD.fadeMs;', 'for (const one of crowd.admit()) for (const event of gate.pass(one)) yieldTo(event);', 'crowd.expect(events);']) assert.equal(stage.split(want).length, 2, want);
+  const stage = readFileSync(new URL('../ops/ro-stack/dashboard/odin-rbl-stage.mjs', import.meta.url), 'utf8'); for (const want of ['crowd.pass(event).flatMap(one => gate.pass(one))', 'const e = event.soon ? EntityManager.get(event.id) : null; give(event); if (e?.remove_tick) e.remove_delay = CROWD.fadeMs;', 'for (const one of crowd.admit()) for (const event of gate.pass(one)) yieldTo(event);', 'crowd.expect(events);', 'hit: ids => crowd.hit(ids)', 'strikeHit: ids => feed?.hit(ids)']) assert.equal(stage.split(want).length, 2, want);
   assert.match(readFileSync(new URL('../ops/ro-stack/dashboard/vendor/rbl/Renderer/Entity/Entity.js', import.meta.url), 'utf8'), /clean\(\) \{[\s\S]*?this\.GID = -1;/, '原廠離場就改編號');
 });
-for (const k of ['人潮', '穿過', '永遠', '降級', '散場']) void test(`${k}：不超過上限、近的先、樣子不差`, { timeout: 60000 }, () => RULES[k]({}));
+for (const k of ['人潮', '穿過', '永遠', '降級', '斷界', '散場']) void test(`${k}：不超過上限、近的先、樣子不差`, { timeout: 60000 }, () => RULES[k]({}));
 void test('變異：每一條改壞都抓得到', { timeout: 300000 }, async t => {
   for (const [rule, name, from, to] of [
     ['人潮', '沒有上限', 'size.all < c.all && (', '('], ['人潮', '玩家沒有自己的上限', 'size.pc < c.pc', 'true'], ['人潮', '一格放完', 'n < CROWD.each', 'n < 999'], ['人潮', '不照遠近排', 'queue.sort((a, b) => a.d - b.d); ', 'queue.sort((a, b) => b.d - a.d); '], ['人潮', '不換掉遠的', 'if (i < 0 || (q.d', 'if (true || (q.d'], ['人潮', '玩家換不進來就連怪也擋', 'if (!tight) break; shut = true;', 'if (all >= c.all) break; shut = true;'],
@@ -101,7 +110,7 @@ void test('變異：每一條改壞都抓得到', { timeout: 300000 }, async t =
     ['人潮', '走路沒跟到', "if (event.e === 'mv')", "if (event.e === 'x')"], ['穿過', '停下沒跟到', "event.e === 'stop' || event.e === 'slide'", "event.e === 'x'"], ['穿過', '血量沒跟到', 'q.hp = event.hp;', ''], ['穿過', '換裝沒跟到', 'q.look = event.look;', ';'], ['穿過', '姿態沒跟到', "more.set('opt', event);", ''], ['穿過', '狀態沒跟到', 'more.set(`sc${event.type}`, event)', '0'], ['穿過', '狀態結束沒跟到', 'more.delete(`sc${event.type}`)', '0'],
     ['穿過', '頭頂特效沒跟到', 'more.set(`hat${k}`, { ...event, ids: [k] })', '0'], ['穿過', '寵物配件沒跟到', 'more.set(`pet${event.ty}`, event)', '0'], ['穿過', '坐下沒跟到', 'if (r) r.is.st = event.ty === 2 ? 2 : 0;', ''], ['穿過', '等的人離開了沒刪', 'known.delete(id); if (!r.shown)', 'if (r.shown) known.delete(id); if (!r.shown)'], ['穿過', '頭頂特效結束沒跟到', 'more.delete(`hat${k}`)', '0'], ['穿過', '舊紀錄還在排隊', 'known.get(r.is.id) !== r || ', ''],
     ['穿過', '走開了不讓位', 'if (t - looked >= CROWD.everyMs)', 'if (looked < 0)'], ['永遠', '王要排隊', "(r.is.kd === 'mob' && elite(r.is.cls))", 'false'], ['永遠', 'NPC 要排隊', "r.is.kd === 'npc' || ", ''], ['永遠', '交手的要排隊', 'if (!foe.shown) return [...enter(foe, t), event];', ''], ['永遠', '打在被擋著的人身上也交出去', "if (e === 'skl' || e === 'act') return NONE;", ''], ['永遠', '詠唱對著沒畫出來的人', "if (e === 'cast') return [{ ...event, t: 0 }];", ''], ['平常', '路人不受玩家的上限管', "kind === 'pc' ? c.pc - pc : Infinity", 'Infinity'], ['降級', '名額滿了還在等的玩家，也算占了怪的位子', 'Math.min(pc, c.pc)', 'pc'], ['人潮', '名額只看畫面裡的，不看還在等的怪', 'known.size - pc + Math.min(pc, c.pc)', 'size.all - 3'], ['永遠', '交手的馬上被換掉', 'foe.hot = t + CROWD.hotMs;', ''], ['永遠', '同公會不優先', 'CROWD.kin : 0', '0 : 0'],
-    ['降級', '降級不收', 'while (out.length < CROWD.swaps && (size.all > c.all || size.pc > c.pc))', 'while (false)'], ['降級', '只有玩家超過不收', ' && size.pc <= c.pc) {', ') {'], ['散場', '影子不還', 'for (const id of dim) shade(known.get(id), false);', ''], ['散場', '影子馬上全部還', 't - calm > CROWD.calmMs', 'true'], ['平常', '平常也收影子', 'if (!waiting && size.all <= c.all && size.pc <= c.pc) {', 'if (false) {'],
+    ['斷界', '斷界打到的沒有補進來', 'r.hot = Math.max(r.hot, t + CROWD.strikeMs);', ';'], ['斷界', '還沒倒就讓位', 'strikeMs: 12000', 'strikeMs: 3000 + 0 * 12000'], ['降級', '降級不收', 'while (out.length < CROWD.swaps && (size.all > c.all || size.pc > c.pc))', 'while (false)'], ['降級', '只有玩家超過不收', ' && size.pc <= c.pc) {', ') {'], ['散場', '影子不還', 'for (const id of dim) shade(known.get(id), false);', ''], ['散場', '影子馬上全部還', 't - calm > CROWD.calmMs', 'true'], ['平常', '平常也收影子', 'if (!waiting && size.all <= c.all && size.pc <= c.pc) {', 'if (false) {'],
     ['人潮', '讓位的慢慢淡', ', soon: true }', ' }'], ['平常', '每次都抄一份', 'enter(r, t); return [event]; } return [];', 'return enter(r, t); } return [];'],
   ]) {
     assert.equal(GATE.split(from).length, 2, `變異的錨點不是剛好一次：${from}`); await assert.rejects(async () => RULES[rule]({ gate: GATE.replace(from, () => to) }), e => { assert.equal(e.name, 'AssertionError', `${name}：${e.stack}`); t.diagnostic(`${name} → ${e.message.split(/\n/)[0].slice(0, 100)}`); return true; }, `沒抓到：${name}`);
