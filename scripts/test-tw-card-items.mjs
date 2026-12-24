@@ -49,10 +49,13 @@ test('the signed table: 109 monster cards have a kind, 282 wait for the second l
   assert.deepEqual(count(cards), {active: 44, support: 33, passive: 32, none: 282}); assert.deepEqual(count(heroes), {active: 14, support: 28, passive: 28, none: 0}); assert.deepEqual(count(all), {active: 58, support: 61, passive: 60, none: 282});
   const dropped = new Set(JSON.parse(read('public/ro/data/rainbow-item-drops.json')).items.map(item => item.id));
   for (const row of heroes) {
-    const id = row.itemId; assert.ok(!dropped.has(id), `${row.zhHantName}: no source yet`); assert.equal(row.cardArt, undefined, 'no picture made yet: the icon stands for it'); assert.match(resolveItemIcon(id), /^\/ro\/client\/rbl\/item\/[0-9a-f]{64}\.png$/u);
+    const id = row.itemId; assert.ok(!dropped.has(id), `${row.zhHantName}: no source yet`); const number = `T${String(id - 61400).padStart(3, '0')}`;
+    assert.match(row.cardArt.webPath, new RegExp(`^/ro/client/items/tw-card/${number}\\.[0-9a-f]{16}\\.webp$`, 'u')); assert.match(row.tileArt, new RegExp(`^/ro/client/items/tw-card/tile/${number}\\.[0-9a-f]{16}\\.webp$`, 'u')); assert.deepEqual([row.cardArt.sourceWidth, row.cardArt.sourceHeight], [600, 800]);
+    assert.equal(auctionCatalog([resolveItemAsset(id)])[id].art, row.tileArt, '拍賣 shows it too'); assert.match(resolveItemIcon(id), /^\/ro\/client\/rbl\/item\/[0-9a-f]{64}\.png$/u);
     assert.equal(getItemNames([id]).names[id], row.zhHantName); assert.equal(getItemDescriptions([id]).descriptions[id].join('\n').replace(/\^[0-9a-f]{6}/gu, ''), `${{active: '主動技', support: '輔助', passive: '被動'}[row.cardType]}\n天翼之鍊的主角卡片。\n用途之後開放。`);
   }
-  assert.equal(heroes.find(row => row.itemId === 61401).zhHantName, '路西安．圓月斬卡片'); assert.throws(() => twHeroRow({card: 'T001', name: '測試卡片'}, undefined), /TYPE_INVALID/u);
+  assert.equal(heroes.find(row => row.itemId === 61401).zhHantName, '路西安．圓月斬卡片'); assert.equal(new Set(heroes.flatMap(row => [row.cardArt.webPath, row.tileArt])).size, 140);
+  assert.throws(() => twHeroRow({card: 'T001', name: '測試卡片'}, undefined), /TYPE_INVALID/u); assert.throws(() => twHeroRow({card: 'T001', name: '測試卡片'}, 'active', undefined), /ART_NAME_INVALID/u, 'no picture');
 });
 
 test('TW代幣: its own icon, name and text; no card, no way to get one', () => {

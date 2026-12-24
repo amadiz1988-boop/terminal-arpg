@@ -18,28 +18,32 @@ const PUBLIC = '/ro/client/items/tw-card/', HASHED = /^[\w/-]+\.[0-9a-f]{16}\.(?
 // TW代幣 (Native item 60001, no source and no use yet): its name, icon and text go with the cards'; it is no card, so it has no row in items.json.
 export const TW_TOKEN = Object.freeze({itemId: 60001, zhHantName: 'TW代幣', iconKind: 'token', description: '天翼之鍊的代幣。\n用途之後開放。'});
 
+function twArt(card, art) {
+  if (![art?.big, art?.tile].every(file => HASHED.test(file))) throw Error(`TW_CARD_ART_NAME_INVALID ${card}`);
+  const picture = {webPath: PUBLIC + art.big, sourceWidth: 600, sourceHeight: 800, verified: true, assetRole: 'card-art'};
+  return {icon: picture, cardArt: picture, tileArt: PUBLIC + art.tile};
+}
 export function twCardRow({card, name}, mobNames, art, type = null) {
   const id = 61000 + Number(card.slice(1)), aegis = `TW_Card_${card}`;
   if (!/^C\d{3}$/u.test(card) || /[A-Za-z]/u.test(name)) throw Error(`TW_CARD_ROW_INVALID ${card} ${name}`);
   if (!mobNames.length || mobNames.some(mob => !/\p{Script=Han}/u.test(mob ?? ''))) throw Error(`TW_CARD_MOB_NAME_MISSING ${card}`);
-  if (![art?.big, art?.tile].every(file => HASHED.test(file))) throw Error(`TW_CARD_ART_NAME_INVALID ${card}`);
+  const pictures = twArt(card, art);
   if (type !== null && !Object.hasOwn(TYPES, type)) throw Error(`TW_CARD_TYPE_INVALID ${card} ${type}`);
-  const picture = {webPath: PUBLIC + art.big, sourceWidth: 600, sourceHeight: 800, verified: true, assetRole: 'card-art'};
   return {itemId: id, aegisName: aegis, internalName: aegis, zhHantName: name, canonicalZhHant: name, aliases: [aegis, name], translationStatus: 'verified-zh-hant',
     type: 'Card', category: 'card', cardSet: 'tw', ...(type ? {cardType: type} : {}), stackable: true, consumable: false, equipment: false, assetStatus: 'ready', verificationGrade: 'A',
     provenance: [{tier: 1, sourceType: 'native', sourcePath: 'tools/tw-monsters/cards.csv'}],
-    description: `${type ? `${TYPES[type]}\n` : ''}天翼之鍊的怪物卡片。\n由${[...new Set(mobNames)].join('、')}掉落。\n用途之後開放。`, equipLocations: [],
-    icon: picture, cardArt: picture, tileArt: PUBLIC + art.tile};
+    description: `${type ? `${TYPES[type]}\n` : ''}天翼之鍊的怪物卡片。\n由${[...new Set(mobNames)].join('、')}掉落。\n用途之後開放。`, equipLocations: [], ...pictures};
 }
-// A hero card (Native tools/tw-monsters/hero-cards.csv, id 61400 + skill card number): an item with its kind and its icon, no monster, and no picture made yet.
-export function twHeroRow({card, name}, type) {
+// A hero card (Native tools/tw-monsters/hero-cards.csv, id 61400 + skill card number): an item with its kind, its icon and its pictures as a monster card has them, but no monster.
+// Another picture for one card: its line in --art, then this script; its one row in items.json is all that changes.
+export function twHeroRow({card, name}, type, art) {
   const id = 61400 + Number(card.slice(1)), aegis = `TW_Card_${card}`;
   if (!/^T[0-5]\d\d$/u.test(card) || /[A-Za-z]/u.test(name)) throw Error(`TW_CARD_ROW_INVALID ${card} ${name}`);
   if (!Object.hasOwn(TYPES, type)) throw Error(`TW_CARD_TYPE_INVALID ${card} ${type}`);
   return {itemId: id, aegisName: aegis, internalName: aegis, zhHantName: name, canonicalZhHant: name, aliases: [aegis, name], translationStatus: 'verified-zh-hant',
     type: 'Card', category: 'card', cardSet: 'tw', cardType: type, stackable: true, consumable: false, equipment: false, assetStatus: 'ready', verificationGrade: 'A',
     provenance: [{tier: 1, sourceType: 'native', sourcePath: 'tools/tw-monsters/hero-cards.csv'}],
-    description: `${TYPES[type]}\n天翼之鍊的主角卡片。\n用途之後開放。`, equipLocations: []};
+    description: `${TYPES[type]}\n天翼之鍊的主角卡片。\n用途之後開放。`, equipLocations: [], ...twArt(card, art)};
 }
 // The hero boxes (Native items 60101-60114, tools/tw-monsters/gen_tw_hero_boxes.py): one a hero, in the order of hero-cards.csv; opened like 神秘紫箱 617.
 // art: {"01": {icon: sha256 of the 24x24 PNG, big: the 75x100 PNG, named by content hash}, ...}, private like the cards' pictures.
@@ -91,7 +95,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const [card, name, , ids] = line.split(',');
     return twCardRow({card, name}, ids.split('、').map(id => mobs.get(Number(id))?.replace(/^TW/u, '天翼')), art.cards[card], types[card]);
   });
-  const heroes = lines('hero-cards.csv').map(line => { const [card, name] = line.split(','); return {card, name}; }), rows = [...cards, ...heroes.map(hero => twHeroRow(hero, types[hero.card]))], boxes = twBoxRows(heroes, art.boxes);
+  const heroes = lines('hero-cards.csv').map(line => { const [card, name] = line.split(','); return {card, name}; }), rows = [...cards, ...heroes.map(hero => twHeroRow(hero, types[hero.card], art.cards[hero.card]))], boxes = twBoxRows(heroes, art.boxes);
   const file = join(root, INDEX), text = replaceTwRows(replaceTwRows(readFileSync(file, 'utf8'), boxes, BOX_MARK), rows);
   const iconFile = join(root, ICONS), boxIcons = Object.fromEntries(Object.entries(art.boxes).map(([no, {icon}]) => [no, icon]));
   const icons = replaceTwIcons(replaceTwIcons(readFileSync(iconFile, 'utf8'), boxes, boxIcons, BOX_KEY), [...rows, TW_TOKEN], art.icons);

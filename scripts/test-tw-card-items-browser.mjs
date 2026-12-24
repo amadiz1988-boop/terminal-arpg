@@ -18,7 +18,7 @@ const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE 
 const repo = path.resolve(import.meta.dirname, '..'), read = file => fs.readFileSync(path.join(repo, file), 'utf8');
 const shotDir = process.env.TW_CARD_SHOTS || null, publicDirs = (process.env.TW_CARD_PUBLIC || '').split(';').filter(Boolean);
 const TW = 61001, ELITE = 61004, RO = 4001, BOX = 60101, NAME = '葉子精卡片';
-const BIG = /^\/ro\/client\/items\/tw-card\/C\d{3}\.[0-9a-f]{16}\.webp$/u, TILE = /^\/ro\/client\/items\/tw-card\/tile\/C\d{3}\.[0-9a-f]{16}\.webp$/u;
+const BIG = /^\/ro\/client\/items\/tw-card\/[CT]\d{3}\.[0-9a-f]{16}\.webp$/u, TILE = /^\/ro\/client\/items\/tw-card\/tile\/[CT]\d{3}\.[0-9a-f]{16}\.webp$/u;
 // Three cards on the screens get a kind here, from the builder itself (the signed table gives these three none yet); 葉子精 stays without.
 const KINDS = {61002: ['active', '主動技', '蜜蜂卡片'], 61003: ['support', '輔助', '飛天豬卡片'], [ELITE]: ['passive', '被動', '布布國王卡片']};
 const typed = new Map(Object.entries(KINDS).map(([id, [type, , name]]) => { const card = resolveItemAsset(Number(id)), file = at => at.split('tw-card/')[1];
@@ -212,6 +212,11 @@ async function heroBox(transform) {
     await page.evaluate(([commandId, charId]) => StateDelta.commands.deliver({command: {commandId, charId, action: 'use_item', status: 'CONFIRMED', reasonCode: null, receipt: {got: [[61401, 1]]}}}), [sent.commandId, CID]);
     await page.waitForFunction(() => /獲得/.test(document.querySelector('#itemNotice').textContent)); assert.equal(await page.locator('#itemNotice').textContent(), '獲得 路西安．圓月斬卡片 × 1');
     assert.ok(await page.evaluate(() => { const n = document.querySelector('#itemNotice'), b = n.getBoundingClientRect(); return b.width > 0 && b.height > 0 && b.top >= 0 && b.bottom <= innerHeight; }), 'the line is on the screen'); await page.shot('box-opened');
+    // The card that came out: its small picture in the cell, the big one behind a tap.
+    await page.evaluate(() => { const gen = lastState.inventory[0].inventoryGeneration; [61401, 61402, 61403].forEach((id, i) => { if (roAssetResolver.resolveItemAsset({itemId: id})?.name) lastState.inventory.push(StateDelta.nativeSlot({i: 46 + i, id, n: 1}, gen, roAssetResolver.resolveItemAsset({itemId: id}))); }); setInventory(lastState.inventory); setInventoryLoading(false); });
+    await page.click('[data-inventory="card"]'); const hero = '#inventoryList [data-inventory-index="46"]'; assert.equal(await page.src(`${hero} img`), resolveItemAsset(61401).tileArt); await page.shot('hero-bag');
+    await page.click(hero); await shown(page); await page.waitForFunction(() => document.querySelector('#cardArtPreviewImage').naturalWidth > 0); const card = await page.detail();
+    assert.deepEqual([card.name, card.src], ['路西安．圓月斬卡片', resolveItemAsset(61401).cardArt.webPath]); assert.match(card.text, /天翼之鍊的主角卡片。\n用途之後開放。$/u); await page.shot('hero-detail');
     assert.deepEqual(page.errors, []);
   } finally { await close(); }
 }
