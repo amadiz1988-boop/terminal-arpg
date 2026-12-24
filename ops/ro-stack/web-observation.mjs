@@ -231,8 +231,8 @@ const liveFieldsByDomain = Object.freeze({
   combat: Object.freeze([
     'attack',
     'attackBonus',
-    'matkMin',
-    'matkMax',
+    'matk',
+    'matkBonus',
     'def',
     'defBonus',
     'mdef',

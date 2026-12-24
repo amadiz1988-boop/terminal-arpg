@@ -69,7 +69,7 @@ test('card result is confirmed only by server push, clears selection, and render
     assert.equal(accepted.dialogHidden, true);
     assert.deepEqual(accepted.pending, ['card-4001']);
     assert.deepEqual(accepted.observers, [request.body.commandId]);
-    assert.notEqual(accepted.notice, '伺服器已確認卡片插入裝備', 'HTTP acceptance is not a game result');
+    assert.notEqual(accepted.notice, '已插入 波利卡片', 'HTTP acceptance is not a game result');
     await fixture.doubleClick(ARMOR);
     assert.equal((await fixture.snapshot()).requests.length, 1, 'pending card action cannot be submitted twice');
     const inventory = [{...CARD, amount: 1, inventoryGeneration: 18},
@@ -77,7 +77,7 @@ test('card result is confirmed only by server push, clears selection, and render
     await fixture.push({commandId: request.body.commandId, charId: 7, action: 'card', status: 'CONFIRMED'}, inventory);
     const result = await fixture.snapshot();
     assert.deepEqual(result.errors, []);
-    assert.equal(result.notice, '伺服器已確認卡片插入裝備');
+    assert.equal(result.notice, '已插入 波利卡片');
     assert.equal(result.equipmentNotice, result.notice);
     assert.deepEqual(result.pending, []);
     assert.deepEqual(result.observers, []);
@@ -117,9 +117,9 @@ for (const [reasonCode, notice] of [
 }
 
 for (const {action, item, after, notice} of [
-  {action: 'use', item: POTION, after: {...POTION, amount: 2}, notice: '伺服器已確認使用道具'},
-  {action: 'equip', item: ARMOR, after: {...ARMOR, equipped: true}, notice: '伺服器已確認穿上裝備'},
-  {action: 'unequip', item: {...ARMOR, equipped: true}, after: ARMOR, notice: '伺服器已確認卸下裝備'},
+  {action: 'use', item: POTION, after: {...POTION, amount: 2}, notice: '已使用 紅色藥水'},
+  {action: 'equip', item: ARMOR, after: {...ARMOR, equipped: true}, notice: '已穿上 棉襯衫'},
+  {action: 'unequip', item: {...ARMOR, equipped: true}, after: ARMOR, notice: '已卸下 棉襯衫'},
 ]) {
   test(`ordinary ${action} keeps its POST, identity, generation and pushed success`, async () => {
     const fixture = await createCardInsertFixture(browser, {inventory: [item]});
@@ -254,9 +254,9 @@ test('both inventory changes still wait for this commandId rather than another c
     await fixture.push({commandId: 'other-command', charId: 7, action: 'card_insert', status: 'CONFIRMED'},
       [{...CARD, amount: 1}, {...ARMOR, cardIds: [4001, 0, 0, 0]}]);
     assert.deepEqual((await fixture.snapshot()).observers, [request.body.commandId]);
-    assert.notEqual((await fixture.snapshot()).notice, '伺服器已確認卡片插入裝備');
+    assert.notEqual((await fixture.snapshot()).notice, '已插入 波利卡片');
     await fixture.push({commandId: request.body.commandId, charId: 7, action: 'card_insert', status: 'CONFIRMED'});
-    assert.equal((await fixture.snapshot()).notice, '伺服器已確認卡片插入裝備');
+    assert.equal((await fixture.snapshot()).notice, '已插入 波利卡片');
   } finally { await fixture.close(); }
 });
 
@@ -266,7 +266,7 @@ test('matching Native confirmation settles at once, whatever the bag shows', {ti
     const request = await cardRequest(fixture);
     await fixture.push({commandId: request.body.commandId, charId: 7, action: 'card_insert', status: 'CONFIRMED'});
     const settled = await fixture.snapshot();
-    assert.equal(settled.notice, '伺服器已確認卡片插入裝備');
+    assert.equal(settled.notice, '已插入 波利卡片');
     assert.deepEqual(settled.pending, []);
     assert.deepEqual(settled.inventory, [CARD, ARMOR], 'the bag waits for its own push; nothing is inferred');
     const pushed = [{...CARD, amount: 1, inventoryGeneration: 18}, {...ARMOR, cardIds: [4001, 0, 0, 0], inventoryGeneration: 18}];
@@ -329,7 +329,7 @@ test('F2 a late result keeps the newer pushed bag: amount and generation never g
     await fixture.push(row(request.body.commandId));
     const settled = await fixture.snapshot();
     assert.deepEqual(settled.errors, []);
-    assert.equal(settled.notice, '伺服器已確認卡片插入裝備');
+    assert.equal(settled.notice, '已插入 波利卡片');
     assert.deepEqual(settled.inventory, newer);
   } finally { await fixture.close(); }
 });
@@ -347,7 +347,7 @@ test('F3 Native CONFIRMED unlocks the source at once even if replenishment hides
     assert.deepEqual(settled.errors, []);
     assert.deepEqual(settled.pending, [], 'no timer involved: the result released it, with the experience trace still open');
     assert.deepEqual(settled.observers, []);
-    assert.equal(settled.notice, '伺服器已確認卡片插入裝備');
+    assert.equal(settled.notice, '已插入 波利卡片');
     assert.deepEqual(settled.inventory, replenished);
     await fixture.doubleClick(CARD);
     await fixture.choose();
@@ -392,7 +392,7 @@ test('F4 the deadline text follows the command, not the bag: the bag arriving fi
     assert.deepEqual(late.observers, [request.body.commandId], 'the deadline ends nothing');
     assert.equal(late.notice, CHECKING);
     await fixture.push(row(request.body.commandId));
-    assert.equal((await fixture.snapshot()).notice, '伺服器已確認卡片插入裝備');
+    assert.equal((await fixture.snapshot()).notice, '已插入 波利卡片');
   } finally { await fixture.close(); }
 });
 
@@ -404,7 +404,7 @@ test('F4 a result before the deadline is final: the clock passing later writes n
     await fixture.push(row(request.body.commandId));
     await fixture.page.clock.fastForward(8000);
     await fixture.page.evaluate(() => Promise.resolve());
-    assert.equal((await fixture.snapshot()).notice, '伺服器已確認卡片插入裝備');
+    assert.equal((await fixture.snapshot()).notice, '已插入 波利卡片');
   } finally { await fixture.close(); }
 });
 

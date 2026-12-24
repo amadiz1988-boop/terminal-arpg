@@ -1341,7 +1341,8 @@
   [
     "node",
     "--max-old-space-size=2048",
-    "scripts/test-g211-gear-pages-browser.mjs"
+    "scripts/test-g211-gear-pages-browser.mjs",
+    "scripts/test-g211-gear-turn.mjs"
   ],
   [
     "node",

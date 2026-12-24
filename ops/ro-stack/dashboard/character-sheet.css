@@ -114,6 +114,7 @@
   & .cs-apply > button { flex: none; }
   & .cs-apply > .cs-chip { height: 46px; }
   & #derivedStats { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; padding: 8px 14px; }
+  & #derivedStats[hidden] { display: none; }
   & #derivedStats > div { display: flex; justify-content: space-between; color: var(--lg-ink-soft); line-height: 24px; }
   & #derivedStats b { color: var(--lg-ink); font: 700 15px/24px system-ui; font-variant-numeric: tabular-nums; }
 

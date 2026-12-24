@@ -282,7 +282,7 @@ test('a confirmed equip keeps the pushed inventory generation, so the next unequ
   // Live run 2026-10-17: equip CONFIRMED, then unequip REJECTED stale_inventory with the pre-equip generation 15.
   const context = vm.createContext({
     markExperienceAuthoritative() {}, playCombatSound() {}, renderInventory() {},
-    setEquipment() {}, setItemActionNotice() {}, refresh() {}, optimisticItemActions: new Map(), setTimeout, clearTimeout, AbortController,
+    setEquipment() {}, setItemActionNotice() {}, localizedItemDisplayName: (item) => item?.name ?? '', refresh() {}, optimisticItemActions: new Map(), setTimeout, clearTimeout, AbortController,
     $: () => ({}), inventoryLoading: false, stateStreamSession: { isTaken: () => false },
     statCommandQueue: [], skillCommandProjections: new Map(),
   });
