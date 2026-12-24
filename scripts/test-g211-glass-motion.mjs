@@ -288,15 +288,15 @@ test('level-up island: only [升級] rows, one at a time, a bounded queue, each 
     await page.evaluate(() => { for (const t of ['[掉落] 紅色藥水 × 2', '[經驗] 人物 +5，職業 +3', '[公告] 人物等級 99 慶祝活動']) globalThis.glassMotion.levelUp(t); });
     assert.deepEqual(await islands(), [], 'other rows raise nothing');
     await page.evaluate(() => { for (let n = 31; n <= 36; n++) globalThis.glassMotion.levelUp(`[升級] 人物等級 ${n}`); globalThis.glassMotion.levelUp('[升級] 職業等級 12'); });
-    assert.deepEqual(await islands(), ['升級！人物等級 31'], 'one capsule at a time');
-    assert.equal(await page.evaluate(() => globalThis.glassMotion.dropped), 3, '7 raised, 1 shown, 3 waiting: the 3 oldest waiting are dropped and counted');
+    assert.deepEqual(await islands(), ['升級！等級 31'], 'one capsule at a time');
+    assert.equal(await page.evaluate(() => globalThis.glassMotion.dropped), 2, '6 raised (a job level raises nothing: it is not shown to players), 1 shown, 3 waiting: the 2 oldest waiting are dropped and counted');
     const seen = [];
     for (let i = 0; i < 4; i++) {
       await page.clock.runFor(2700); await settle(page);
       await page.waitForFunction(() => !document.querySelector('.gm-island.gm-out'), null, { polling: 50 });
       seen.push(...await islands());
     }
-    assert.deepEqual(seen, ['升級！人物等級 35', '升級！人物等級 36', '升級！職業等級 12']);
+    assert.deepEqual(seen, ['升級！等級 34', '升級！等級 35', '升級！等級 36']);
     await page.clock.runFor(2700); await settle(page);
     assert.deepEqual(await islands(), []);
 

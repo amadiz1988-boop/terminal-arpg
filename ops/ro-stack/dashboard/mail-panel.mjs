@@ -133,8 +133,9 @@ export function createMailPanel({host, client = createAuctionClient()}) {
       row.dataset.mailId = String(m.id);
       const main = el('span', 'mail-row-main');
       main.append(el('b', 'mail-row-title', m.title), el('small', 'mail-row-from', `${m.from}・${m.date}`));
-      row.append(el('span', 'mail-dot', m.read ? '' : '●'), main,
-        el('span', 'mail-row-meta', `${m.star ? '★' : ''}${m.pending.length ? ' 📎' + m.pending.length : ''}`));
+      const meta = el('span', 'mail-row-meta', m.star ? '★' : '');
+      if (m.pending.length) meta.append(el('span', 'mail-clip', `附件 ${m.pending.length}`));
+      row.append(el('span', 'mail-dot', m.read ? '' : '●'), main, meta);
       row.onclick = () => {
         view = {name:'read', id:m.id}; render();
         if (!m.read) void act(() => client.write('mail/meta', {id:m.id, action:'read', value:true}));

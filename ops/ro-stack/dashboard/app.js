@@ -3052,20 +3052,21 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
       const name = document.createElement('b');
       name.textContent = resolvedMonster?.name ?? monster.name;
       const level = document.createElement('small');
-      level.textContent = `Lv.${monster.level}`;
+      level.textContent = `等級 ${monster.level}`;
       const count = document.createElement('span');
       count.textContent = `${monster.count} 隻`;
-      summary.append(name, level, count);
+      name.append(level);
+      summary.append(name, count);
       const stats = document.createElement('div');
       stats.className = 'monster-stats';
       for (const [label, value] of [
         ['HP', monster.hp.toLocaleString()],
         ['屬性', monster.element],
         ['體型', monster.size],
-        ['種族', monster.race],
-        ['人物 EXP', monster.baseExp.toLocaleString()],
-        ['職業 EXP', monster.jobExp.toLocaleString()],
-        ['ATK', `${monster.attackMin}～${monster.attackMax}`],
+        ['種族', monster.race === 'Demihuman' ? '人形' : monster.race], // the data file keeps this one key in English (build-ro-map-info.mjs:141 expects DemiHuman)
+        ['人物經驗', monster.baseExp.toLocaleString()],
+        ['職業經驗', monster.jobExp.toLocaleString()],
+        ['攻擊力', `${monster.attackMin}～${monster.attackMax}`],
         [
           '重生',
           monster.respawnMinMs === monster.respawnMaxMs
@@ -3074,7 +3075,9 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
         ],
       ]) {
         const cell = document.createElement('span');
-        cell.textContent = `${label}：${value}`;
+        const figure = document.createElement('b');
+        figure.textContent = value;
+        cell.append(label, figure);
         stats.append(cell);
       }
       const drops = document.createElement('div');
@@ -3120,7 +3123,7 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
         const copy = document.createElement('p');
         copy.textContent = drop.description;
         const meta = document.createElement('small');
-        meta.textContent = `${drop.type}${drop.attack ? `　ATK ${drop.attack}` : ''}${drop.defense ? `　DEF ${drop.defense}` : ''}${drop.slots ? `　插槽 ${drop.slots}` : ''}`;
+        meta.textContent = `${drop.type === 'Petarmor' ? '寵物裝備' : drop.type}${drop.attack ? `　攻擊力 ${drop.attack}` : ''}${drop.defense ? `　防禦力 ${drop.defense}` : ''}${drop.slots ? `　插槽 ${drop.slots}` : ''}`;
         description.append(copy, meta);
         dropDetails.append(dropSummary, description);
         drops.append(dropDetails);
@@ -3164,10 +3167,11 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
       const name = document.createElement('b');
       name.textContent = npc.name;
       const kind = document.createElement('small');
-      kind.textContent = 'NPC';
+      kind.textContent = '服務人員';
       const role = document.createElement('span');
       role.textContent = npc.function ?? '地圖服務角色';
-      summary.append(portraitSlot, name, kind, role);
+      name.append(kind);
+      summary.append(portraitSlot, name, role);
       const information = document.createElement('div');
       information.className = 'monster-stats';
       information.textContent = `${mapDisplayName(npc.map, '未命名地圖')} (${npc.position?.x ?? '?'}, ${npc.position?.y ?? '?'})`;

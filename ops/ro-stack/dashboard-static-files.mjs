@@ -462,6 +462,7 @@ const browserFiles = [
   "odin-tw-mob-sound.mjs",
   "opening-preload.mjs",
   "original-minimap.js",
+  "pages-glass.css",
   "panel-subtabs.js",
   "paperdoll-fit.js",
   "pet-companion-settings.js",

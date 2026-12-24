@@ -270,6 +270,7 @@
     "card-synthesis-ui.mjs",
     "character-create-glass.css",
     "character-sheet.css",
+    "pages-glass.css",
     "chat-channels.js",
     "chat-dock.css",
     "chat-dock.mjs",
