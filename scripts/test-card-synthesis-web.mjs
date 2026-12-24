@@ -512,7 +512,7 @@ t('G108 UI keeps NORMAL-only convenience and reveals confirmed receipt results',
   assert.match(ui, /autofill\.disabled = most\.disabled = busy \|\| !p\?\.batch/);
   assert.match(ui, /const maxBatch = \(\) => pool\(\)\?\.batch \? MAX_BATCH_GROUPS : 1/);
   const confirmation = ui.slice(ui.indexOf('  const confirmDialog ='), ui.indexOf('  const infoText ='));
-  assert.match(confirmation, /form\.addEventListener\('submit',/);
+  assert.match(confirmation, /serviceDialog\(scene, \{[^\n]*onSubmit: \(\) => \{/); // the shared sheet of service-shell.mjs calls it on submit only
   assert.match(confirmation, /controller\.select\(poolName, lines\(\), snapshot\.services\[0\], batch\)/);
   assert.match(confirmation, /void controller\.submit\(\)/);
   assert.doesNotMatch(confirmation, /new CardSynthesisReveal|reveal\.land/);

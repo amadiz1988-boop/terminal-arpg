@@ -151,14 +151,19 @@ const releaseVideo = video => { video.pause(); video.removeAttribute('src'); vid
 
 const isRgb = v => Array.isArray(v) && v.length === 3 && v.every(n => finite(n) && n >= 0 && n <= 255);
 const isRegion = v => Array.isArray(v) && v.length === 4 && v.every(n => finite(n) && n >= 0 && n <= 1) && v[0] < v[2] && v[1] < v[3];
+// layout.films {private path: 16 hex}: the smaller re-encode beside the original (npcs/x/anim.mp4 -> npcs/x/anim.<hex>.mp4). The private manifests keep the original names; a path without a valid entry plays the original.
+const filmPath = (layout, path) => {
+  const films = layout?.films, hash = films && Object.hasOwn(films, path) ? films[path] : null;
+  return typeof hash === 'string' && /^[0-9a-f]{16}$/.test(hash) ? path.replace(/\.mp4$/, `.${hash}.mp4`) : path;
+};
 // The manifest's reactions with the layout's defaults filled in by position; one that is not a full valid {region, clip, startAt} is dropped alone.
-function reactionsOf(item, defaults, root) {
+function reactionsOf(item, defaults, root, layout) {
   if (!Array.isArray(item?.reactions)) return [];
   return item.reactions.flatMap((entry, i) => {
     const base = Array.isArray(defaults) ? defaults[i] : undefined;
     const region = entry?.region ?? base?.region, startAt = entry?.startAt ?? base?.startAt;
     if (!isRegion(region) || !finite(startAt) || startAt < 0 || typeof entry?.clip !== 'string' || !SAFE_PATH.test(entry.clip)) return [];
-    return [Object.freeze({region: Object.freeze([...region]), clip: Object.freeze({src: root + entry.clip}), startAt})];
+    return [Object.freeze({region: Object.freeze([...region]), clip: Object.freeze({src: root + filmPath(layout, entry.clip)}), startAt})];
   });
 }
 
@@ -169,13 +174,13 @@ function filmShowcase(item, layout, kind, tl) {
   if (!tl || ![tl.shockAt, tl.shockHit, tl.returnAt].every(finite) || !(tl.shockAt > 0 && tl.shockAt < tl.shockHit && tl.shockHit < tl.returnAt)) return null;
   const subject = subjectOf(layout, item.id, kind === 'npc');
   if (subject === null) return null;
-  const film = {id: item.id, src: ASSET_ROOT + item.video, poster: ASSET_ROOT + item.poster};
+  const film = {id: item.id, src: ASSET_ROOT + filmPath(layout, item.video), poster: ASSET_ROOT + item.poster};
   // idleEnd (optional) only narrows where a reaction is taken: a bad one is ignored, not the showcase, which still plays correctly on the checked shockAt.
   const timing = Object.freeze({shockAt: tl.shockAt, hitAt: tl.shockHit, shockEnd: tl.returnAt, ...(finite(tl.idleEnd) && tl.idleEnd > 0 && tl.idleEnd <= tl.shockAt ? {idleEnd: tl.idleEnd} : {})});
   // Optional breakout cutout: a missing or malformed path means no overlay, not a dropped showcase.
   const id = item.id, cutoutPath = layout?.sins?.[id]?.shockCutout;
   const cutout = typeof cutoutPath === 'string' && SAFE_PATH.test(cutoutPath) ? {src: ASSET_ROOT + cutoutPath} : undefined;
-  const reactions = reactionsOf(item, layout?.sins?.[id]?.reactions, ASSET_ROOT);
+  const reactions = reactionsOf(item, layout?.sins?.[id]?.reactions, ASSET_ROOT, layout);
   // Optional framing and colours of a portrait film: a malformed one means the default, not a dropped showcase.
   const idlePan = finite(item.idlePan) && item.idlePan >= 0 && item.idlePan <= 1 ? item.idlePan : undefined;
   const fxTheme = isRgb(item.fxTheme?.main) && isRgb(item.fxTheme?.accent) ? {main: [...item.fxTheme.main], accent: [...item.fxTheme.accent]} : undefined;
@@ -280,7 +285,7 @@ function npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes, x
     // The layout's displayNames are the one place a player-facing name is set (the private manifests are never edited and carry the English working name).
     const shown = layout?.displayNames?.[id];
     const item = entries.length === 1 ? {...entries[0], id, ...(typeof shown === 'string' && shown ? {name: shown} : {}), reactions: entries[0].reactions ?? extra?.reactions?.[id]} : null;
-    const show = item ? filmShowcase(item, {sins: layout?.npcs}, 'npc', item.timeline) : null;
+    const show = item ? filmShowcase(item, {sins: layout?.npcs, films: layout?.films}, 'npc', item.timeline) : null;
     // layout.thumbs {showcase id: path}: the small list picture derived from the poster (scripts/gen-lobby-thumbs.mjs). Without a valid entry the list falls back to the poster.
     const thumb = layout?.thumbs?.[id];
     return show ? [typeof thumb === 'string' && SAFE_PATH.test(thumb) ? {...show, thumb: ASSET_ROOT + thumb} : show] : [];

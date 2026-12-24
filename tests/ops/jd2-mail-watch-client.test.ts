@@ -222,61 +222,63 @@ it('C8 delete recovery does not decrement a snapshot that already excludes the d
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
 
-async function openBootstrap() {
+type Live = {client: Client; message(code: string): string; applyMetadata?: (value: Update) => void};
+async function openBootstrap(showPage: (live: Live) => void = () => {}) {
   vi.resetModules(); bus(); vi.stubGlobal('stateWriter', undefined);
   const saved = storage(), id = '88888888-8888-4888-8888-888888888888';
   saved.setItem('auction-command:1:7', JSON.stringify({commandId: id, action: 'web_mail_read'}));
-  const scripts: Array<{onload(): void}> = [];
-  const host = Object.assign(new EventTarget(), {AUCTION_LIVE: undefined as undefined | {
-    client: Client; message(code: string): string; applyMetadata?: (value: Update) => void;
-  }});
+  const host = new EventTarget();
   vi.stubGlobal('window', host); vi.stubGlobal('sessionStorage', saved); vi.stubGlobal('localStorage', storage());
   vi.stubGlobal('location', {assign: vi.fn()});
-  vi.stubGlobal('document', {hidden: false, body: {append: (script: {onload(): void}) => scripts.push(script)},
+  vi.stubGlobal('document', {hidden: false,
     createElement: () => new Element(), querySelector: () => new Element(), addEventListener: vi.fn(), removeEventListener: vi.fn()});
   const fetcher = vi.fn(async (url: string) => {
     if (url.startsWith('/api/auction/snapshot?')) return new Response(JSON.stringify(fixture()));
-    if (url === '/api/preferences') return new Response(JSON.stringify({preferences: {}}));
     if (url.startsWith('/api/state-stream?')) return new Response(new ReadableStream());
     if (url.includes('/commands/')) return new Response(JSON.stringify({command: {commandId: url.split('/').at(-1), charId: 7,
       action: 'web_mail_read', status: 'CONFIRMED', seq: url.endsWith(id) ? 1 : 2, receipt: {mailId: 11, isRead: true, unread: 0}}}));
     throw Error('unexpected request ' + url);
   });
   vi.stubGlobal('fetch', fetcher);
-  await import('../../ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs');
-  const live = host.AUCTION_LIVE!; clients.push(live.client);
-  return {live, scripts, host, saved, id, fetcher};
+  const {auctionLife} = await import('../../ops/ro-stack/dashboard/poc/auction-v1/live-bootstrap.mjs');
+  const {connectServicePush} = await import('../../ops/ro-stack/dashboard/service-push.mjs');
+  let reenter!: () => void;
+  const life = auctionLife({document, window: host, 
+    connectServicePush: (options: {onReenter(): void}) => { reenter = options.onReenter; return connectServicePush(options); },
+    showPage: (live: Live) => { clients.push(live.client); showPage(live); }});
+  await life.opened;
+  return {live: life.live as Live, life, host, saved, id, fetcher, reenter: () => reenter()};
 }
 
 it('bootstrap C8 opening and resumed entry display each metadata receipt once', async () => {
-  const {live, scripts, host, saved, id, fetcher} = await openBootstrap();
+  const paint = vi.fn(); let checking!: ReturnType<Client['reconcile']>;
+  const {live, life, host, saved, id, fetcher, reenter} = await openBootstrap(shown => {
+    shown.applyMetadata = paint; const original = shown.client.reconcile;
+    shown.client.reconcile = () => (checking = original());
+  });
   try {
-    const paint = vi.fn(); live.applyMetadata = paint;
-    const original = live.client.reconcile; let checking!: ReturnType<Client['reconcile']>;
-    live.client.reconcile = () => (checking = original());
-    scripts[0].onload(); await checking;
+    await checking;
     expect(paint).toHaveBeenCalledTimes(1);
     expect(live.client.raw.mail[0].read).toBe(true);
-    host.dispatchEvent(new Event('pagehide'));
+    (globalThis as unknown as {CommandTracking: {cancelAll(): void}}).CommandTracking.cancelAll(); // another device takes the character
     saved.setItem('auction-command:1:7', JSON.stringify({commandId: id + '-resume', action: 'web_mail_read'}));
     const projected = gate();
     host.addEventListener('auction:native-update', () => projected.resolve(), {once: true});
-    const resumed = new Event('pageshow'); Object.defineProperty(resumed, 'persisted', {value: true});
-    host.dispatchEvent(resumed); await projected.promise; await checking;
+    reenter(); await projected.promise; await checking;
     expect(paint).toHaveBeenCalledTimes(2); // One receipt on each entry, not two callbacks per receipt.
     expect(live.client.raw.mail[0].read).toBe(true);
     expect(fetcher.mock.calls.filter(([url]) => url.includes('/commands/'))).toHaveLength(2);
-  } finally {host.dispatchEvent(new Event('pagehide'));}
+  } finally {life.dispose();}
 });
 
 it('bootstrap uses the shared reason source for expiry, missing watch targets and unknown codes', async () => {
-  const {live, host} = await openBootstrap();
+  const {live, life} = await openBootstrap();
   try {
     for (const code of ['WEB_COMMAND_EXPIRED', 'WATCH_TARGET_NOT_FOUND', 'UNKNOWN_AUCTION_CODE']) {
       expect(live.message(code)).toBe(ReasonText.text(code));
       expect(live.message(code)).not.toContain(code);
     }
-  } finally {host.dispatchEvent(new Event('pagehide'));}
+  } finally {life.dispose();}
 });
 
 it('transport uncertainty stays in its metadata cell and a late receipt settles without reading', async () => {

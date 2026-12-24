@@ -517,3 +517,20 @@ test('a reject frame closes the page stream and the next connect waits for its r
     assert.deepEqual(r.transport.calls.filter(([verb]) => verb === 'SUB'), [['SUB', 7, 'page.token']], 'the relay sent no second SUB');
   } finally { r.close(); }
 });
+test('the page hands its one stream to the service panels: native:state on every accepted frame, native:reenter once per drop', async () => {
+  const b = browser(), h = sharedRig(b), heard = [];
+  b.c.CustomEvent = class { constructor(type, {detail} = {}) { this.type = type; this.detail = detail; } };
+  b.c.dispatchEvent = event => heard.push(event);
+  const types = () => heard.splice(0).map(event => event.type);
+  try {
+    h.connect(b); h.full(1);
+    assert.equal(heard[0].detail, b.c.inspect().state, 'the panel gets the state the page shows');
+    assert.deepEqual(types(), ['native:state'], 'the first full is no reconnect');
+    b.source.onerror({}); await b.advance(1000); h.connect(b);
+    assert.deepEqual(types(), [], 'nothing is vouched for before the new full');
+    h.full(2);
+    assert.deepEqual(types(), ['native:state', 'native:reenter']);
+    h.full(3);
+    assert.deepEqual(types(), ['native:state'], 'one drop is told once');
+  } finally {h.close();}
+});

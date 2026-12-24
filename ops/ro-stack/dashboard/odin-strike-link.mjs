@@ -98,7 +98,7 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
   function refused(id, code) { if (id !== cast) return; cast = null; strike.refuse(); if (code) notify(code); }
   const heard = command => {
     if (command?.action !== 'odin_strike' || command.commandId !== cast) return; const outcome = commandOutcome(command);
-    if (outcome === 'CONFIRMED') { cast = null; strike.result(strikeReceipt(command.receipt?.strike)); } else if (outcome !== 'PENDING' && outcome !== 'UNCERTAIN') refused(command.commandId, command.reasonCode);
+    if (outcome === 'CONFIRMED') { cast = null; stage.strikeHit?.(command.receipt?.strike?.ids ?? []); strike.result(strikeReceipt(command.receipt?.strike)); } else if (outcome !== 'PENDING' && outcome !== 'UNCERTAIN') refused(command.commandId, command.reasonCode);
   };
 
   // ---- 接線：神力欄位在的時候才掛 ----

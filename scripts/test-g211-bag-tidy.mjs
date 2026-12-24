@@ -39,6 +39,15 @@ test('sell lines: everything with a price, dearest first; only plain unlocked ju
   for (const [over, group, valuable] of [[{itemId: 999999, category: 'card'}, '卡片', true], [{itemId: 1201, category: 'equipment', refine: 4}, '裝備', true], [{itemId: 501, category: 'consumable'}, '消耗', false], [{itemId: 984}, '其他', false]])
     { const l = one(over); assert.deepEqual([l.group, l.valuable, l.ticked], [group, valuable, false]); assert.ok(GROUPS.includes(l.group)); }
 });
+test('a shop just opened: a row without its kind takes it from the page\'s own bag; with no word at all it is asked about', async () => {
+  const {withLock} = await import('../ops/ro-stack/dashboard/item-lock.mjs'), bare = {inventoryIndex: 4, itemId: 1505, amount: 1}, before = globalThis.lastState;
+  try {
+    globalThis.lastState = {inventory: [{inventoryIndex: 4, itemId: 1505, category: 'equipment', fv: 1}, {inventoryIndex: 5, itemId: 1505, category: 'card'}]};
+    assert.deepEqual(withLock(bare), {...bare, category: 'equipment', fv: 1}); assert.equal(withLock({...bare, fv: 0}).fv, 0, 'a pushed lock is not overwritten');
+    globalThis.lastState = undefined; const row = withLock(bare); assert.deepEqual(row, bare);
+    const [line] = sellLines([row], [{inventoryIndex: 4, itemId: 1505, amount: 1, unitPrice: 9, locked: false, plain: true}]); assert.deepEqual([line.valuable, line.ticked], [true, false]);
+  } finally { globalThis.lastState = before; }
+});
 test('merchant snapshot: the lock travels on the sell row, the identity stays home', () => {
   const inv = (inventoryIndex, id) => ({inventoryIndex, inventoryGeneration: 7, itemId: 914, amount: 1, ...(id ? {itemIdentity: {itemId: 914, favorite: 0, bound: 0, expireTime: 0, ...id}} : {})});
   const sell = i => ({inventoryIndex: i, inventoryGeneration: 7, itemId: 914, amount: 1, unitPrice: 4});
@@ -107,7 +116,8 @@ test('the list keeps nothing in storage, and both keys end at the World Tree ser
   const list = readFileSync(new URL(D + 'trade-list.mjs', import.meta.url), 'utf8');
   for (const source of [tidy, queue, list]) assert.doesNotMatch(source, /(local|session)Storage|setInterval|fetch\(/);
   for (const source of [tidy, queue]) assert.doesNotMatch(source, /setTimeout/); // the list's one timer is the long press
-  assert.match(tidy, /done: home\}/); assert.match(tidy, /back\.addEventListener\('click', home\)/); assert.match(tidy, /data-tab="quests"/);
+  const kafra = readFileSync(new URL(D + 'kafra-surface.mjs', import.meta.url), 'utf8');
+  for (const source of [tidy, kafra]) assert.match(source, /done: ?\(\) ?=> ?window\.ServiceEntryContext\?\.close\(\)/); // the same way out as × of the shared frame
 });
 
 test('queue: a server that takes several rows gets them in batches of its size', async () => {
@@ -124,4 +134,14 @@ test('queue: a refused sale of several moved nothing and names the row; leaving 
   const list = lines(4).map(l => ({...l, item: {name: `物${l.itemId}`}})), r = rig({most: () => 50}); r.queue.start(list); await r.tick();
   r.controller.stoppedAt = {inventoryIndex: 3, itemId: 4, reason: 'ITEM_LOCKED'}; await r.settle('REJECTED', '這個道具上鎖了'); assert.deepEqual([r.queue.done, r.queue.left, r.queue.reason], [0, 4, '「物4」這個道具上鎖了']);
   const away = rig({most: () => 50}); away.queue.start(list); await away.tick(); away.queue.stop('連線中斷'); assert.match(away.queue.reason, /送出中的那 4 種以背包為準/); await away.settle('CONFIRMED'); assert.equal(away.sent.length, 4);
+});
+test('the first list: snapshot rows have no category, the page\'s own bag gives it; still unknown = asked about', async () => {
+  const {withLock} = await import(D + 'item-lock.mjs'), bare = ({category, ...item}) => item;
+  const own = [row({fv: 0}), row({inventoryIndex: 8, itemId: 4006, category: 'card', fv: 0}), row({inventoryIndex: 9, itemId: 1201, amount: 1, category: 'equipment', fv: 1})];
+  const sell = own.map(item => ({inventoryIndex: item.inventoryIndex, itemId: item.itemId, amount: item.amount, unitPrice: 5, locked: false, plain: true}));
+  const seen = bag => Object.fromEntries(sellLines(bag.map(withLock), sell).map(line => [line.itemId, [line.group, line.valuable, line.ticked, line.locked]]));
+  globalThis.lastState = {inventory: own};
+  try { assert.deepEqual(seen(own.map(bare)), {914: ['雜物', false, true, false], 4006: ['卡片', true, false, false], 1201: ['裝備', true, false, true]}); }
+  finally { delete globalThis.lastState; }
+  assert.deepEqual(seen([bare(own[1])].map(({fv, ...item}) => item)), {4006: ['其他', true, false, false]}, 'no bag yet: the sale still asks');
 });

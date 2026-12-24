@@ -1,0 +1,130 @@
+// G8L-211 裝備 and 道具 pages (12/24) in a real browser: the shared bag of pictures (order, marks, counts, foot), the comparison with what is worn, the wear word, and
+// the glass canvas. The expected values come from 道具頁規格-1224 and the user's words, not from the code. Then each mutant (in memory) must fail an assertion.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {createDashboardFixture} from './lib/dashboard-browser-fixture.mjs';
+import {PHONE, openPage} from './lib/top-bar-browser-checks.mjs';
+
+const slot = (i, category, name, more = {}) => ({itemId: 90000 + i, inventoryIndex: i, inventoryGeneration: 1, category, name, amount: 1, refine: 0, cardIds: [], equipped: false, equipMask: 0, equipTarget: 0, usable: category === 'consumable', ...more});
+const gear = (i, name, place, more = {}) => slot(i, 'equipment', name, {equipTarget: place, canEquip: true, ...more});
+const BAG = [
+  slot(2, 'etc', '礦石', {amount: 1234, fv: 1}), gear(3, '厚衣', 16, {refine: 4, fv: 0}), slot(4, 'consumable', '藥水', {amount: 86}), gear(5, '劍', 2),
+  slot(6, 'card', '波利卡', {equipLocations: ['Armor']}), gear(7, '甲衣', 16, {equipped: true, equipMask: 16}), gear(8, '戒指一', 136, {equipped: true, equipMask: 8}), gear(9, '戒指二', 136), gear(10, '鞋', 64),
+  ...Array.from({length: 60}, (_, i) => slot(20 + i, 'etc', `材料${i}`, {amount: 2})),
+];
+const FIGURES = {90003: {defense: 20, slots: 0}, 90007: {defense: 15, slots: 0}, 90005: {attack: 50}, 90010: {}, 90008: {}, 90009: {}};
+
+async function checks(transform) {
+  const fixture = await createDashboardFixture(transform), {server, browser} = fixture;
+  try {
+    const page = await openPage(browser, server, PHONE), posts = [], J = (f, a) => page.evaluate(f, a);
+    page.on('request', request => { if (request.method() === 'POST' && /item-action/.test(request.url())) posts.push(request.url()); });
+    const set = (bag, loading = false) => J(([list, wait]) => { inventoryLoading = wait; setInventory(list); }, [bag, loading]);
+    const order = (list = '#inventoryList') => J(q => [...document.querySelectorAll(`${q} .inventory-item`)].map(n => Number(n.dataset.inventoryIndex)), list);
+    const tile = (i, part, list = '#inventoryList') => J(([q, n, s]) => { const e = document.querySelector(`${q} .inventory-item[data-inventory-index="${n}"] ${s}`); return e ? e.textContent : null; }, [list, i, part]);
+    await J(() => loadDeferredScript('/ro-asset-resolver.js?v=r008-g211-look-l0')); // the login path loads it
+    await J(figures => { const real = window.roAssetResolver, mine = {resolveEquipmentAsset: item => figures[item.itemId] ?? null, resolveItemAsset: () => null}; window.roAssetResolver = new Proxy({}, {get: (_, key) => mine[key] ?? (typeof real[key] === 'function' ? real[key].bind(real) : real[key])}); }, FIGURES);
+    const show = tab => page.click(`#game .tabs > button[data-tab="${tab}"]`);
+    await show('inventory');
+    await set([], true); assert.equal(await J(() => document.getElementById('inventoryTotal').textContent), '背包讀取中');
+    await set(BAG);
+
+    // Order: consumables, equipment by place (weapon, armour, shoes, accessory), cards, the rest; within a place as the server keeps it.
+    const first = [4, 5, 3, 7, 10, 8, 9, 6, 2, 20];
+    assert.deepEqual((await order()).slice(0, 10), first, 'the same kind of equipment stands together');
+    const swapped = BAG.map(item => item.inventoryIndex === 3 ? {...item, equipped: true, equipMask: 16} : item.inventoryIndex === 7 ? {...item, equipped: false, equipMask: 0} : item);
+    await set(swapped); assert.deepEqual((await order()).slice(0, 10), first, 'putting one on moves no tile'); assert.equal(await tile(3, 's'), '穿'); assert.equal(await tile(7, 's'), null); await set(BAG);
+    await page.click('#bagSort'); assert.deepEqual((await order()).slice(1, 4), [5, 7, 3], '整理: by name inside a place'); assert.equal(await J(() => document.getElementById('bagSort').getAttribute('aria-pressed')), 'true');
+    await page.click('#bagSort'); assert.deepEqual((await order()).slice(0, 10), first, '整理 again: back'); assert.deepEqual(posts, [], '整理 sends nothing');
+
+    // Marks, counts, foot.
+    assert.deepEqual([await tile(2, 'strong'), await tile(3, 'em'), await tile(7, 's'), await tile(6, 'em'), await tile(5, 'strong')], ['1,234', '+4', '穿', '鎧甲', null], 'amount, refine, worn, card place; no "1"');
+    assert.deepEqual([await tile(2, 'q'), await tile(3, 'q'), await tile(4, 'q')], ['★', null, null], 'a star only where the server says locked');
+    assert.deepEqual(await J(() => [...document.querySelectorAll('[data-inventory]')].map(b => b.textContent)), ['全部69', '消耗1', '裝備6', '卡片1', '其他61'], 'five kinds with their counts');
+    assert.equal(await J(() => document.getElementById('inventoryTotal').textContent), '背包 69／100');
+    await page.click('[data-inventory="equipment"]'); assert.deepEqual(await order(), [5, 3, 7, 10, 8, 9]); await page.click('[data-inventory="all"]');
+    assert.equal(await J(() => [...document.querySelectorAll('[data-bag-service]')].filter(b => b.getClientRects().length).length), 0, '倉庫 / 商店 wait for the server');
+    const services = (derived, opener) => J(([d, has]) => { window.opened = []; globalThis.openPortableService = has ? kind => opened.push(kind) : undefined; lastState = {derived: d}; renderInventory(); return [...document.querySelectorAll('[data-bag-service]')].filter(b => b.getClientRects().length).map(b => b.textContent).join(); }, [derived, opener]);
+    assert.deepEqual([await services({}, true), await services({portableService: false}, true), await services({portableService: true}, false), await services({portableService: true}, true)], ['', '', '', '倉庫,商店'], 'shown only when the server has it on and there is a window to open');
+    assert.deepEqual(await J(() => [{portable: true, field: true}, {portable: false}, {}].map(supply => StateDelta.project({supply}, 1).derived.portableService)), [true, false, false], 'supply.portable');
+    await page.click('[data-bag-service="KAFRA"]'); await page.click('[data-bag-service="MERCHANT"]'); assert.deepEqual(await J(() => opened), ['KAFRA', 'MERCHANT']);
+
+    // Layout: five across, inside the plate, above the bottom keys, nothing cut.
+    for (const [width, height] of [[393, 852], [375, 667], [320, 568]]) {
+      await page.setViewportSize({width, height});
+      const at = await J(() => {
+        const box = e => e.getBoundingClientRect(), tiles = [...document.querySelectorAll('#inventoryList .inventory-item')].map(box), plate = box(document.querySelector('#inventory .gear-plate')), list = document.getElementById('inventoryList');
+        return {across: tiles.filter(r => Math.abs(r.top - tiles[0].top) < 1).length, size: tiles[0].width, bottom: plate.bottom, keys: box(document.querySelector('#game > .tabs')).top, bar: box(document.getElementById('topBar')).bottom, top: plate.top,
+          wide: document.documentElement.scrollWidth - innerWidth, scrolls: list.scrollHeight > list.clientHeight, cut: [...document.querySelectorAll('#inventory .gear-plate button, #inventoryTotal')].filter(e => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)};
+      });
+      assert.equal(at.across, 5, `${width}: five across`); assert.ok(at.size >= 44, `${width}: a finger fits a tile (${at.size})`); assert.ok(at.bottom <= at.keys && at.top >= 59, `${width}: between the bars ${JSON.stringify(at)}`);
+      assert.ok(at.wide <= 0 && at.scrolls && !at.cut.length, `${width}: the bag scrolls, the page does not, no word is cut ${JSON.stringify(at)}`);
+    }
+    await page.setViewportSize({width: 393, height: 852});
+
+    // The wear word and the comparison: only figures both have.
+    assert.deepEqual(await J(() => [3, 7, 9, 10].map(i => wearWord(inventoryItems.find(item => item.inventoryIndex === i)))), ['換上', '卸下', '穿上', '穿上'], 'another worn / this worn / a free accessory side / nothing there');
+    const compare = i => J(n => { const item = inventoryItems.find(row => row.inventoryIndex === n); showWornComparison({item, resolved: window.roAssetResolver.resolveEquipmentAsset(item)}, document.querySelector(`#inventoryList [data-inventory-index="${n}"]`), true); const box = document.getElementById('itemDetailCompare'); return box.hidden ? '' : box.textContent; }, i);
+    const armour = await compare(3); assert.match(armour, /甲衣比.*▲ 防禦多 5.*20（身上 15）/); assert.doesNotMatch(armour, /卸下|攻擊多|卡片洞/);
+    assert.equal(await J(() => document.querySelector('#inventoryList .is-compared')?.dataset.inventoryIndex), '3');
+    assert.equal(await compare(9), '', 'no figures: no comparison'); await J(() => showWornComparison()); assert.equal(await J(() => document.querySelectorAll('.is-compared, .is-under-sheet').length), 0);
+
+    // A tap opens 道具說明 also for an item with no picture (the tiles carry no names); the next tile can be tapped beside it; its button says the wear word.
+    const detail = () => J(() => { const w = document.getElementById('cardArtPreview'); return w.classList.contains('hidden') ? null : [document.getElementById('itemDetailName').textContent, document.getElementById('cardArtPreviewAction').textContent.trim()]; });
+    const tap = async i => { await page.click(`#inventoryList [data-inventory-index="${i}"]`); await page.waitForFunction(n => document.querySelector('#inventoryList .is-compared')?.dataset.inventoryIndex === String(n), i, {timeout: 3000}).catch(() => {}); return detail(); };
+    assert.deepEqual(await tap(5), ['劍', '穿上']); assert.deepEqual(await tap(3), ['厚衣', '換上'], 'the next tile, with the window open');
+    const listed = () => J(() => [...document.querySelectorAll('#itemDetailStats > li')].map(row => row.firstChild.textContent)); // a figure stands once: in the comparison, or in the list when there is none
+    assert.ok(!(await listed()).includes('防禦'), 'compared: not listed as well'); assert.deepEqual(await tap(7), ['甲衣', '卸下']); assert.ok((await listed()).includes('防禦'), 'nothing to compare: listed');
+    await page.keyboard.press('Escape'); assert.equal(await detail(), null);
+
+    // 裝備: the same tiles by kind, and 服飾 on its own page.
+    await show('equipment');
+    assert.deepEqual(await order('#equipmentInventoryList'), [5, 3, 7, 10, 8, 9]); await page.click('[data-gear-kind="card"]'); assert.deepEqual(await order('#equipmentInventoryList'), [6]); assert.equal(await tile(6, 'em', '#equipmentInventoryList'), '鎧甲');
+    await page.click('[data-gear-kind="equipment"]'); assert.equal(await J(() => getComputedStyle(document.getElementById('equipmentInventoryList')).gridTemplateColumns.split(' ').length), 6, 'six across in the shorter bag');
+    assert.notEqual(await J(() => getComputedStyle(document.querySelector('#equipment .gear-drop')).backgroundColor), 'rgba(0, 0, 0, 0)', 'without liquid glass the chosen page still has its drop');
+    const seen = q => J(s => Boolean(document.querySelector(s)?.getClientRects().length), q);
+    assert.deepEqual([await seen('#costumeEquipment .equip-slot'), await seen('#equipment [data-slot="armor"]')], [false, true]); await page.click('[data-gear-tab="costume"]');
+    assert.deepEqual([await seen('#costumeEquipment .equip-slot'), await seen('#equipment [data-slot="armor"]')], [true, false], '服飾 is a page of its own'); await page.click('[data-gear-tab="gear"]');
+
+    // Glass: one canvas, on the page being looked at; none when leaving it or while the eye is open.
+    await page.emulateMedia({reducedMotion: 'no-preference'});
+    await J(() => { const c = document.createElement('canvas'); c.width = 90; c.height = 160; document.body.style.setProperty('background-image', `url("${c.toDataURL()}")`, 'important'); document.documentElement.dataset.liquidGlass = 'on'; });
+    const canvases = () => J(() => ['equipment', 'inventory'].map(id => document.querySelectorAll(`#${id} .lg-canvas`).length).join());
+    const settles = async (want, why) => { await page.waitForFunction(w => ['equipment', 'inventory'].map(id => document.querySelectorAll(`#${id} .lg-canvas`).length).join() === w, want, {timeout: 6000}).catch(() => {}); assert.equal(await canvases(), want, why); };
+    await show('inventory'); await settles('0,1', 'only the page on screen has a canvas');
+    await J(() => { document.querySelector('.combat-window').dataset.odinEye = 'on'; }); await settles('0,0', 'the eye is open: no second WebGL');
+    await J(() => { delete document.querySelector('.combat-window').dataset.odinEye; }); await settles('0,1', 'the eye closed');
+    await show('equipment'); await settles('1,0', 'left the page: its canvas is gone');
+    assert.deepEqual(page.errors, []);
+  } finally { await fixture.close(); }
+}
+
+const only = process.env.GEAR_PAGES_ONLY; // part of a mutant's name: run that one
+test('裝備 and 道具 pages', {timeout: 120000, skip: Boolean(only)}, () => checks());
+
+const MUTANTS = [
+  ['worn equipment jumps to the front', 'gear-bag.js', 'a.place - b.place ||', 'a.place - b.place || Number(b.item.equipped) - Number(a.item.equipped) ||'],
+  ['equipment in arrival order', 'gear-bag.js', 'a.place - b.place ||', ''],
+  ['整理 does nothing', 'gear-bag.js', "(bagSorted ? a.name", '(false ? a.name'],
+  ['every item is starred', 'player-items.js', 'if (Number(item.fv) === 1) icon.append', 'if (true) icon.append'],
+  ['the worn mark is gone', 'player-items.js', "if (item.equipped) icon.append(mark('s', '穿'));", ''],
+  ['no picture, no window', 'player-items.js', "node.dataset.cardArtSource = asset?.webPath ?? '';", "if (!asset) return null; node.dataset.cardArtSource = asset.webPath;"],
+  ['the card place is gone', 'player-items.js', "if (place) icon.append(mark('em', place[1]));", ''],
+  ['倉庫 shows before the server can', 'gear-bag.js', 'lastState?.derived?.portableService === true && globalThis', 'globalThis'],
+  ['倉庫 shows with no window to open', 'gear-bag.js', 'portableService === true && globalThis.openPortableService)', 'portableService === true)'],
+  ['four across', 'gear-page.css', 'flex: 1 0 66px; grid-template-columns: repeat(5,', 'flex: 1 0 66px; grid-template-columns: repeat(4,'],
+  ['the plate runs under the keys', 'gear-page.css', '  & .gear-bag { display: grid; flex: 1 0 66px;', '  & .gear-bag { display: grid; flex: 1 0 900px;'],
+  ['a free accessory side says 換上', 'gear-bag.js', 'compared.target === 136 &&', 'false &&'],
+  ['a missing figure is compared as 0', 'gear-bag.js', "mine !== null && have !== null && (mine || have)", 'true'],
+  ['the eye keeps the page canvas', 'liquid-page.mjs', '|| eye?.dataset.odinEye', ''],
+  ['a left page keeps its canvas', 'liquid-page.mjs', '!host.getClientRects().length ||', 'false ||'],
+  ['a figure stands in the list and in the comparison', 'gear-bag.js', "'卡片洞'))) row.remove();", "'卡片洞'))) row.isConnected;"],
+];
+for (const [name, file, from, to] of process.env.GEAR_PAGES_CLEAN ? [] : MUTANTS.filter(([name]) => !only || new RegExp(only).test(name))) test(`mutant killed: ${name}`, {timeout: 120000}, async () => {
+  let hits = 0;
+  await assert.rejects(() => checks((served, body) => { if (served !== file) return body; hits += body.split(from).length - 1; return body.replace(from, () => to); }), error => {
+    assert.ok(hits >= 1, `mutation anchor not found in ${file}: ${from}`);
+    assert.ok(error instanceof assert.AssertionError, `killed by a crash, not an assertion: ${error?.message}`);
+    return true;
+  }, `mutant survived: ${name}`);
+});

@@ -102,6 +102,7 @@ function ranged(route, body, type) {
 export async function installLobbyAssets(context, {film, poster, cutout}, {manifestBody = manifest(), cutoutPath} = {}) {
   await context.route('**/lobby-showcase-layout.json', async route => {
     const layout = await (await route.fetch()).json();
+    delete layout.films; // stand-in films keep the manifest's names
     // The stand-in face centre is IDLE / SHOCK; the shipped rectangles describe the real artwork.
     const face = ([x, y]) => [x - 0.01, y - 0.01, x + 0.01, y + 0.01];
     for (const id of IDS) {

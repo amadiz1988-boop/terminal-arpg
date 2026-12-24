@@ -13,6 +13,7 @@ import {commandAdmissionRefused} from '../ops/ro-stack/dashboard/command-post.mj
 import {commandOutcome, isSettled, isTerminalOutcome, COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 const root = new URL('../ops/ro-stack/dashboard/', import.meta.url);
+import {gachaDispose} from './lib/service-page-source.mjs';
 const app = readFileSync(new URL('poc/gacha-v1/app.js', root), 'utf8');
 const flush = async () => {for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r));};
 const within = p => Promise.race([p, new Promise((_, reject) => setTimeout(() => reject(Error('observer did not finish')), 700).unref())]);
@@ -206,9 +207,7 @@ for (const stale of [false, true]) test(`m4: leave/reenter during the previous a
 test('deadline releases UI busy while retaining the original observer; actual tab click aborts it', async () => {
   const h = rig(); const run = h.ctx.liveTransaction('draw', {}); await flush(); h.fire(); await flush();
   assert.equal(h.ctx.busy, false, 'deadline ends spinner, pending still blocks duplicate transaction');
-  const button = {dataset: {page: 'exchange'}}; h.ctx.document = {querySelectorAll: () => [button]};
-  runInNewContext(part("document.querySelectorAll('#pages button').forEach((b) => (b.onclick", '// LIVE reads'), h.ctx);
-  button.onclick(); await within(run); assert.equal(h.bus.pending().length, 0);
+  runInNewContext(part('function showPage(', '// LIVE reads') + "\nshowPage('exchange');", h.ctx); await within(run); assert.equal(h.bus.pending().length, 0);
 });
 
 test('recovered uncertain draw cannot run old readback or reveal when first lookup is terminal', async () => {
@@ -297,8 +296,8 @@ test('real client: terminalOnly rejects forged context and malformed receipt val
 
 test('scope: page switches and close clean the scoped wait; waitPastDeadline receives AbortSignal', () => {
   assert.match(app, /signal:\s*scope\.signal/);
-  assert.match(part("document.querySelectorAll('#pages button').forEach((b) => (b.onclick", '// LIVE reads'), /abortLiveScope\(/);
-  assert.match(part("$('#closeBtn').onclick", '\nNONEXISTENT_END'), /abortLiveScope\(/);
+  assert.match(part('function showPage(', '// LIVE reads'), /abortLiveScope\(/);
+  assert.match(gachaDispose(app), /abortLiveScope\(/);
 });
 
 // Like the wallet fixture, only the VM child needs the flag; keep the existing node:test/notify entry.
@@ -323,9 +322,9 @@ test('RV67 takeover during POST cannot trigger the departed reveal or GET',async
  await h.ctx.refreshEntry();streams[0].emit('full',{cid:7,epoch:'rv67',seq:1,f:{map:'g8l_hub'}});h.requests.length=0;let finish;
  const fetch=h.context.fetch;
  h.context.fetch=(url,options)=>options?.method==='POST'?new Promise(r=>finish=data=>r(new Response(JSON.stringify(data)))):fetch(url,options);
- const run=h.ctx.liveTransaction('draw',{});await flush();
+ const run=h.ctx.liveTransaction('draw',{}),departed=h.ctx.liveScope;await flush();
  streams[0].emit('taken',{cid:7});assert.equal(streams[0].closed,true);
- const scopeEnded=h.ctx.liveScope.signal.aborted;
+ const scopeEnded=departed.signal.aborted;
  finish({command:{commandId:'00000000-0000-4000-8000-000000000067',charId:7,status:'CONFIRMED',receipt:{operation:'GACHA_DRAW',request:{machineId:'refine'},rewards:[],currencySpent:5}}});
  await run;console.log('RV67 takeover',JSON.stringify({reads:h.requests.length,reveals:h.reveals.length,pending:h.client.pending}));
  try{assert.equal(scopeEnded,true,'takeover must end the page scope, including reads outside command wait');assert.equal(h.requests.length,0,'takeover must invalidate the old intent, not merely inert the DOM');assert.equal(h.reveals.length,0);}finally{h.abort();}

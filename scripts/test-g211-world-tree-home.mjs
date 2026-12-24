@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // World Tree home (user, 12/24): the character on a service card is the one inside. Real modules, a fake localStorage shared by "tabs".
+import {registerHooks} from 'node:module';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test, beforeEach} from 'node:test';
@@ -69,18 +70,28 @@ test('auction: the sin of the Taipei weekday; a home left open over midnight ope
   assert.equal(cell.auctionDuty(monday).id, 'sin-1'); assert.equal(cell.auctionQuery(monday), '');
   assert.match(read('poc/auction-v1/app.js'), /const day = Number\(params\.get\('day'\)\) \|\| taipeiWeekday\(\);/);
 });
-test('gacha: the card click opens the machine of the god shown', async () => {
+test('gacha: the card click opens the machine of the god shown, in the game page', async () => {
   const opened = []; let click; const note = {textContent: '精鍊材料・有 3 枚'};
   const button = {querySelector: () => note, setAttribute() {}, removeAttribute() {}, addEventListener: (_t, fn) => { click = fn; }};
-  const before = {document: globalThis.document, location: globalThis.location, fetch: globalThis.fetch};
-  globalThis.document = {...before.document, querySelector: s => (s === '[data-world-tree-service="gacha"]' ? button : null), querySelectorAll: () => []};
-  Object.defineProperty(globalThis, 'location', {value: {assign: url => opened.push(url)}, configurable: true, writable: true});
+  const node = () => ({classList: {add() {}, remove() {}, contains: () => true}, after() {}});
+  const before = {document: globalThis.document, window: globalThis.window, fetch: globalThis.fetch, MutationObserver: globalThis.MutationObserver};
+  globalThis.document = {...before.document, querySelector: s => (s === '[data-world-tree-service="gacha"]' ? button : s === '#auction' ? node() : null), querySelectorAll: () => [], createElement: node,
+    head: {append: link => link.onload()}};
+  globalThis.window = {addEventListener() {}}; globalThis.MutationObserver = class {observe() {}}; globalThis.openedGacha = opened;
   globalThis.fetch = async () => ({ok: true, json: async () => ({onHub: true})});
+  // Only the panel program is a stand-in; the entry, the duty roster and the way it is mounted are the real ones.
+  const hooks = registerHooks({load: (url, context, next) => /\/poc\/gacha-v1\/app\.js/.test(url)
+    ? {format: 'module', shortCircuit: true, source: 'export const mountGacha = (host, options) => { openedGacha.push(options.query); return {dispose() {}}; };'} : next(url, context)});
   try {
     await import(D + 'gacha-shell.mjs');
-    for (let i = 0; i < 20; i++) { const shown = cell.gachaDuty.peek(); await click(); assert.equal(opened.at(-1), '/poc/gacha-v1/live.html?machine=' + shown.machine); }
-  } finally { globalThis.document = before.document; globalThis.fetch = before.fetch; Object.defineProperty(globalThis, 'location', {value: before.location, configurable: true, writable: true}); }
-  assert.match(read('poc/gacha-v1/app.js'), /machineIndex = Math\.max\(0, Math\.min\(6, \(Number\(params\.get\('machine'\)\) \|\| 1\) - 1\)\);/);
+    for (let i = 0; i < 20; i++) { const shown = cell.gachaDuty.peek(); await click(); assert.equal(opened.at(-1), 'machine=' + shown.machine); }
+    assert.equal(opened.length, 20);
+  } finally { hooks.deregister(); Object.assign(globalThis, before); delete globalThis.openedGacha; }
+  // The page picks the machine by the god's own key, so a machine taken off sale moves no other god to the wrong machine.
+  const {gachaMachineIndex: at} = await import(D + 'poc/gacha-v1/gacha-client.mjs'), gods = ['refine', 'a', 'b', 'c'].map(machine => ({machine}));
+  assert.deepEqual(['1', '2', '4', null, 'x', '9'].map(n => at(['refine', 'a', 'b', 'c'], gods, n)), [0, 1, 3, 0, 0, 0]);
+  assert.deepEqual(['1', '2', '3', '4', null].map(n => at(['a', 'b', 'c'], gods, n)), [0, 0, 1, 2, 0], 'refine off sale: its old link opens the first, the others keep their god');
+  assert.match(read('poc/gacha-v1/app.js'), /machineIndex = gachaMachineIndex\(machineKeys\(\), gods\.machines, params\.get\('machine'\)\);/);
 });
 test('every service poster has a small picture in the public list, at most 25 KB; private pictures are only in the private record', () => {
   const media = new Map(JSON.parse(read('service-media-manifest.json')).assets.map(row => [row.file, row]));
@@ -101,6 +112,13 @@ test('card lines come from the pushed bag only; without it the general text stay
   assert.equal(cardLines([], {pools}).card_synthesis, '0 張卡・還不夠合成');
 });
 
+test('the cards in the page are the open ones of home.json; opening 附魔 adds an eighth, in its place', async () => {
+  const {HOME_CARDS, cardsHtml, withCards} = await import('./world-tree-home-cards.mjs'), html = read('index.html'), ids = text => [...text.matchAll(/data-world-tree-service="(\w+)"/g)].map(m => m[1]);
+  assert.equal(withCards(html), html, 'node scripts/world-tree-home-cards.mjs --write');
+  assert.deepEqual(ids(cardsHtml()), ['merchant', 'kafra', 'refine', 'card_synthesis', 'job_change', 'gacha', 'auction']); assert.doesNotMatch(html, /附魔/);
+  const open = HOME_CARDS.map(card => ({...card, open: true}));
+  assert.deepEqual(ids(cardsHtml(open)), ['merchant', 'kafra', 'refine', 'enchant', 'card_synthesis', 'job_change', 'gacha', 'auction']); assert.match(withCards(html, open), /<b>附魔<\/b>/);
+});
 test('the home is one sheet of the shared glass: one blur, rims from the shared rule, no solid dark sheet', () => {
   const css = read('world-tree-portal.css');
   const html = read('index.html');

@@ -143,7 +143,7 @@ export function createTradeList({verb = '賣出', first = '全部', start, stop,
     setReady(value) { if (ready !== value) { ready = value; paint(); } },
     // The bag changed. Kept for later while a trade runs or the question is on screen; under a result what was traded leaves the list.
     setLines(fresh) {
-      const text = JSON.stringify(fresh.map(line => [line.key, line.quantity, line.unitPrice, line.locked, line.unsure, line.item.fv]));
+      const text = JSON.stringify(fresh.map(line => [line.key, line.quantity, line.unitPrice, line.locked, line.unsure, line.item.fv, line.group, line.valuable]));
       if (text === shown) return paint(); shown = text; next = fresh;
       if (phase === 'list' || phase === 'result') { apply(fresh); draw(); }
     },

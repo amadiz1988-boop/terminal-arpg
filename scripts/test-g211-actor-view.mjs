@@ -57,7 +57,7 @@ function library(R) {
 const hill = (x, y) => 1.5 + 1.5 * Math.sin(x / 7) * Math.cos(y / 9); // 地面高低：人站在上面，圓影也畫在上面
 // ---- 一份世界。view：odin-actor-view.mjs 的原文（null＝純原廠）
 let clock = 0;
-async function world({ view, still = STILL, patch = c => c, files, late = () => false, reach = null, blob = false, mouse = false, light = () => 1 }) {
+async function world({ view, still = STILL, patch = c => c, files, late = () => false, reach = null, blob = false, mouse = false, light = () => 1, fresh = false }) { // fresh：剛進場的先量遠近（遠的先畫，EntityManager.js:304，進場那一格也算）；拿原廠當對照時用
   const W = { quads: [], sounds: [], dom: [], attached: [], missing: [], asked: new Map(), factor: 0, binds: 0, again: 0, now: null, reach, mouse }, notes = view === null ? null : await load(still, {}), mod = view === null ? null : { ...notes, ...await load(view, notes) };
   class Entity {
     get virtue() { return this._virtue; } // 真的是每隻自己帶一份的存取器（EntityState.js:597）
@@ -87,7 +87,7 @@ async function world({ view, still = STILL, patch = c => c, files, late = () => 
   const { default: initSound } = await load(SOUND, deps), { default: initRender } = await load(mod ? patch(actorStillFill(LEAN, actorLeanFill(LEAN, actorViewFill(RENDER)))) : RENDER, deps), { default: EM } = await load(mod ? patch(actorLeanFill('Renderer/EntityManager.js', MANAGER)) : MANAGER, deps);
   mod?.installActorStill({ Entity, Camera: deps.Camera, Session: deps.Session, Client, SpriteBatch: deps.SpriteBatch, SpriteRenderer, Damage: deps.Damage }); W.hit = (e, at) => deps.Damage.add(1, e, at);
   W.view = mod?.installActorView({ EntityManager: EM, Entity, EntityComposer: deps.EntityComposer, SpriteRenderer, SpriteBatch: deps.SpriteBatch, Client, Camera: deps.Camera, Session: deps.Session, shadow: () => W.reach, picking: () => W.mouse });
-  const draw = cam => { deps.Camera.direction = cam.direction; EM.render({}, cam.modelView, cam.projection, {}, false); EM.render({}, cam.modelView, cam.projection, {}, true); };
+  const draw = cam => { deps.Camera.direction = cam.direction; if (fresh) EM.forEach(e => { if (e.depth === 0) e.depth = apply(cam.projection, ...feet(cam, e.position))[3]; }); EM.render({}, cam.modelView, cam.projection, {}, false); EM.render({}, cam.modelView, cam.projection, {}, true); };
   return Object.assign(W, { EM, Entity, Session: deps.Session, list: () => { const L = []; EM.forEach(e => { L.push(e); }); return L; }, take(...keys) { return keys.map(k => { const v = W[k]; W[k] = []; return v; }); },
     frame(cam) { W.factor = W.binds = 0; draw(cam); }, pane(cam) { W.view.pane(true); try { draw(cam); } finally { W.view.pane(false); } } });
 }
@@ -115,7 +115,7 @@ const laid = (cam, quad) => { const m = cam.modelView, r = [m[0], m[8]], f = [m[
 //   殘影也不比：原廠是先畫的那一遍留底，留到的是小視窗那顆鏡頭的面向（原廠多畫一遍時也是）
 async function play({ view, still, patch, seed, frames = 140, kinds = ['TYPE_MOB', 'TYPE_MOB', 'TYPE_PC', 'TYPE_NPC', 'TYPE_ITEM', 'TYPE_EFFECT'], panes = false, reach = null, blob = false, mouse = false }) {
   const R = random(seed), files = library(random(seed + 1)), hidden = new Set(['body2.act', 'head1.spr', 'mob3.act', 'weapon2.spr']), start = clock = 1e6, late = name => hidden.has(name) && clock < start + 900;
-  const opt = { files, late, reach, blob, mouse }, old = await world({ ...opt, view: null }), aside = await world({ ...opt, view: null }), now = await world({ ...opt, view, still, patch }), all = [old, aside, now];
+  const opt = { files, late, reach, blob, mouse }, old = await world({ ...opt, view: null, fresh: true }), aside = await world({ ...opt, view: null, fresh: true }), now = await world({ ...opt, view, still, patch }), all = [old, aside, now];
   let next = 1; const each = f => { for (const w of all) f(w); }, born = (kind, at) => {
     const GID = next++, pc = kind === 'TYPE_PC', k = Math.floor(R() * (pc ? 3 : 6)), wear = Math.floor(R() * 3), [x, y] = at ?? [R() * 60 - 30, R() * 60 - 30], o = { at: [x, y, hill(x, y)], dir: Math.floor(R() * 8), body: `${pc ? 'body' : 'mob'}${k}`, size: R() < 0.2 ? 1.8 : 1, disk: [0.5, 1, 5][Math.floor(R() * 3)], set: { GID, objecttype: TYPE[kind], xSize: k === 5 ? 8 : 5, ySize: k === 5 ? 8 : 5, ...(pc ? { shield: 1, robe: 1, weapon: 1, accessory: 1, accessory2: 2, accessory3: 3 } : {}) } };
     each(w => { const e = new w.Entity(o); if (pc) for (const p of PARTS) Object.assign(e.files[p], { spr: `${p}${wear}.spr`, act: `${p}${wear}.act` }); w.EM.add(e); if (GID === 1) w.Session.Entity = e; }); return GID;
@@ -214,8 +214,14 @@ async function lit({ view, still }) {
   for (const e of L) { const old = seenAt.get(e); assert.ok(Math.max(...old) <= 5, `${e.GID} 號的亮度最舊 ${Math.max(...old)} 格`); if (e !== L[0] && e !== walker && e !== struck) assert.equal(Math.max(...old), 5, '站著的隔幾格才問'); }
   assert.ok(seenAt.get(L[0]).every(v => v === 0), '主角每格都是新的'); assert.ok(seenAt.get(struck).slice(33, 51).every(v => v === 0), '挨打那一刻起每格都是新的'); assert.ok(Math.max(...seenAt.get(struck).slice(54)) === 5, '亮完就回到隔幾格問');
 }
-// 六關。變異各指名一關去抓
-const real = Date.now, STAGES = { 邊上: edge, 主畫面: async o => { await play({ ...o, seed: 11, reach: { reach: 1.4, most: 8 } }); await play({ ...o, seed: 23, blob: true }); await play({ ...o, seed: 53, mouse: true, frames: 90 }); }, 小視窗: async o => { await play({ ...o, seed: 37, mouse: true, reach: { reach: 3, most: 11 }, panes: true }); await play({ ...o, seed: 41, blob: true, panes: true }); await play({ ...o, seed: 61, panes: true, kinds: ['TYPE_MOB', 'TYPE_PC'], frames: 100 }); }, 畫面外的玩家: kept, 狀態光: glowing, 亮度: lit };
+// 怪一隻一隻進場（圖都載好了）：進場那一格就要遠的先畫。原廠用上一格量的遠近排，新來的是 0＝當成最近的最後畫，前面淡得看不見的怪早寫好深度，新來的就缺一塊（12/24 正式頁拍到）
+async function arriving({ view, still }) {
+  const files = library(random(9)), cam = camera({ focus: [0, 0, 1.5], dist: 40, tilt: 0.4, yaw: 0.3, fov: 0.6, aspect: 1 }), R = random(12); clock = 8e6; const w = await world({ view, still, files }); w.Session.Entity = {};
+  const order = () => { clock += 16; w.quads.length = 0; w.frame(cam); return [...new Set(w.quads.filter(q => !q.disk).map(q => q.e))].map(e => -feet(cam, e.position)[2]); };
+  for (let i = 1; i < 30; i++) { w.EM.add(new w.Entity({ at: [R() * 12 - 6, R() * 12 - 6, 1.5], dir: i % 8, body: `mob${i % 3}`, set: { GID: i, objecttype: TYPE.TYPE_MOB } })); const far = order(); for (let k = 1; k < far.length; k++) assert.ok(far[k] <= far[k - 1] + 0.11, `第 ${i} 隻進場那一格：第 ${k} 個畫的（${far[k].toFixed(1)} 格遠）比前一個（${far[k - 1].toFixed(1)}）還遠`); } // 0.11：差不多遠的照編號排（EntityManager.js:304，最多 0.099）
+}
+// 七關。變異各指名一關去抓
+const real = Date.now, STAGES = { 邊上: edge, 主畫面: async o => { await play({ ...o, seed: 11, reach: { reach: 1.4, most: 8 } }); await play({ ...o, seed: 23, blob: true }); await play({ ...o, seed: 53, mouse: true, frames: 90 }); }, 小視窗: async o => { await play({ ...o, seed: 37, mouse: true, reach: { reach: 3, most: 11 }, panes: true }); await play({ ...o, seed: 41, blob: true, panes: true }); await play({ ...o, seed: 61, panes: true, kinds: ['TYPE_MOB', 'TYPE_PC'], frames: 100 }); }, 畫面外的玩家: kept, 狀態光: glowing, 亮度: lit, 進場: arriving };
 async function rules(o, ...names) { Date.now = () => clock; try { for (const n of names) await STAGES[n](o); } finally { Date.now = real; } }
 
 void test('換掉的地方：三處各剛好一次，別的檔不動，錨點對不上就丟錯', () => {
@@ -247,6 +253,7 @@ void test('變異：每一條改壞都抓得到', { timeout: 300000 }, async t =
     ['主畫面', '右邊那一面看反', '(k & 1 ? -1 : 1)', '(k === 1 ? 1 : k & 1 ? -1 : 1)'],
     ['主畫面', '畫不到的不記遠近', 'e.depth = far; pulse(e, noteOf(e), calcAnimation);', 'pulse(e, noteOf(e), calcAnimation);'],
     ['主畫面', '畫得到但頭上沒東西的不記遠近', 'place(e, modelView, projection); e.depth = far; return true;', 'return true;'],
+    ['進場', '新來的沒先量遠近', 'if (e?.depth === 0) {', 'if (!e) {'],
     ['主畫面', '遠近少一次捨入', 'far = f32(P[3] * ex + P[7] * ey + P[11] * ez + P[15])', 'far = P[3] * ex + P[7] * ey + P[11] * ez + P[15] + 1e-4'],
     ['主畫面', '畫不到的動作不推進', "id = calcAnimation(e, action, 'body', now - e.animation.tick)", 'id = 0'],
     ['主畫面', '畫不到的不出聲', 'if (sound > -1) e.sound.play(', 'if (sound > 99) e.sound.play('],

@@ -126,7 +126,8 @@ export function installActorView(legacy) {
   L = { shadow: () => null, picking: () => true, ...legacy }; const { EntityManager, Entity, SpriteRenderer, EntityComposer } = L, render = EntityManager.render;
   EntityManager.render = function (gl, modelView, projection, fog, effects) {
     planesOf(projection, planes);
-    if (!pane) { if (!effects) { beat = nextBeat(); cast = L.shadow(); pick = L.picking(); } try { return render.call(this, gl, modelView, projection, fog, effects); } finally { if (effects) stepped.clear(); } }
+    // 剛進場的先量遠近再排序：原廠排序用上一格量的，新來的是 0，那一格被當成最近的、最後才畫 → 前面的（鏡頭貼著、還淡得看不見的那隻也算）早就寫好深度，牠就被切掉一塊、邊緣露出一圈草地
+    if (!pane) { if (!effects) { beat = nextBeat(); cast = L.shadow(); pick = L.picking(); if (on) EntityManager.forEach(e => { if (e?.depth === 0) { place(e, modelView, projection); e.depth = far; } }); } try { return render.call(this, gl, modelView, projection, fog, effects); } finally { if (effects) stepped.clear(); } }
     const near = [], now = Date.now();
     EntityManager.forEach(e => {
       if (!e || e.culled || (e.objecttype === Entity.TYPE_EFFECT) !== Boolean(effects) || (e.remove_tick && e.remove_tick + e.remove_delay < now)) return; // 到期的由主畫面那一遍移除（EntityManager.js:477）

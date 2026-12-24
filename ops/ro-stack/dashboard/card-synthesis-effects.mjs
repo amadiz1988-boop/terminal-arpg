@@ -257,6 +257,7 @@ export class BBCardEffects {
       for (const b of this.buffers.values()) this.gl.deleteBuffer(b);
       for (const t of this.textures.values()) this.gl.deleteTexture(t);
       if (this.program) this.gl.deleteProgram(this.program);
+      this.gl.getExtension?.('WEBGL_lose_context')?.loseContext();
     }
     this.canvas?.remove(); this.buffers.clear(); this.textures.clear();
   }

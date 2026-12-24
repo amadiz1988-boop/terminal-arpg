@@ -63,11 +63,11 @@ const html = read('index.html');
 const slice = (from, to) => { const a = html.indexOf(from), b = html.indexOf(to, a); assert.ok(a >= 0 && b > a, `index.html anchor moved: ${from}`); return html.slice(a, b); };
 const TOP = slice('<header id="topBar"', '<section id="system"') + '</div></header>';
 const HUNT = slice('<div class="hunt-toolbar">', '<div class="console" id="log">') + '</section>';
-const SCENES = `<div class="service-entry-host town-service-open" style="position:relative;height:768px"><div class="town-service-surface"><div class="town-service-scene shop-scene" data-state="READY">
-<section class="window town-service-window"><div class="titlebar"><span>道具商人</span></div><div class="town-service-foot"><span>持有</span><button type="button" class="primary" id="shopKey">確定</button></div></section></div></div></div>
-<section id="job_change"><div class="town-service-scene job-change-scene" data-state="READY"><section class="window job-change-service-window"><div class="job-change-choices">
-<button class="job-change-choice" role="radio" aria-checked="false" data-next-job="1">劍士</button><button class="job-change-choice" role="radio" aria-checked="false" data-next-job="19">詩人</button></div>
-<div class="job-change-footer"><button class="job-change-confirm" id="jobKey">確定轉職</button></div></section></div></section>
+const SCENES = `<div class="service-entry-host" style="position:relative;height:768px"><div class="svc shop-scene" data-state="READY"><section class="svc-board lg-panel">
+<div class="svc-foot"><div class="town-service-foot"><span>持有</span><span class="town-service-total">合計</span><button type="button" class="svc-key primary" id="shopKey">確定</button></div></div></section></div></div>
+<section id="job_change"><div class="svc job-change-scene" data-state="READY"><section class="svc-board lg-panel"><div class="svc-body"><div class="job-change-choices">
+<button class="job-change-choice" role="radio" aria-checked="false" data-next-job="1">劍士</button><button class="job-change-choice" role="radio" aria-checked="false" data-next-job="19">詩人</button></div></div>
+<div class="svc-foot"><button class="svc-key job-change-confirm" id="jobKey">確定轉職</button></div></section></div></section>
 <div class="world-map-floor-buttons"><button class="world-map-floor-button" aria-pressed="false">1F</button><button class="world-map-floor-button" aria-pressed="false">2F</button></div>
 <div class="forge-actions"><button type="button" class="refine-button" data-state="normal" id="refineKey">精煉</button></div>
 <div class="csr-show" data-pool="MVP"><div class="csr-show-stage"><div class="csr-show-card" id="holoCard" style="position:relative;width:120px;height:160px">卡</div></div></div>

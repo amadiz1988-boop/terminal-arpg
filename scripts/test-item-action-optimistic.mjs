@@ -185,7 +185,7 @@ async function measure(app, label) {
   const app = playerPageSource();
   const open = blockAfter(app, 'function openCardArtPreview(');
   assert.match(open, /actionButton\.textContent = actionLabel;/);
-  for (const label of ['插入卡片', '穿上裝備', '卸下裝備', '使用道具']) assert.ok(open.includes(`'${label}'`));
+  for (const label of ['插入卡片', '穿上', '卸下', '使用道具']) assert.ok(open.includes(`'${label}'`));
   const css = read('ops/ro-stack/dashboard/styles.css');
   const rule = blockAfter(css, '.card-art-preview.mobile #cardArtPreviewAction {');
   assert.match(rule, /color: #[0-9a-f]{6} !important/);
@@ -195,7 +195,7 @@ async function measure(app, label) {
     assert.ok(!new RegExp(`^\s*${prop}`, 'm').test(rule.replace(/\/\*[\s\S]*?\*\//g, '')), `skin ${prop} overridden`);
   const html = read('ops/ro-stack/dashboard/index.html');
   assert.ok(html.indexOf((await import('./lib/dashboard-asset-version-test.mjs')).dashboardAssetUrl('item-optimistic.js')+'"') > 0);
-  assert.ok(html.indexOf('/item-optimistic.js') < html.indexOf('/app.js?v='), 'helper loads before app.js');
+  assert.ok(html.indexOf('/item-optimistic.js') < html.indexOf('"/app.js?v='), 'helper loads before app.js');
 }
 
 // 3. Real handler: optimistic feedback before the server; only a refusal rolls back; a deadline is not a failure.

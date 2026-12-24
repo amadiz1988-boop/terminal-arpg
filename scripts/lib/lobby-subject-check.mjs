@@ -71,7 +71,9 @@ export async function runSubjectChecks({transform = (_p, text) => text, viewport
       contexts.add(context);
       await context.route(/\/(index\.html)?$|\/(lobby-stage\.(mjs|css)|film-stage\.mjs|lobby-npc-registry\.mjs|lobby-showcase-layout\.json)(\?.*)?$/, async route => {
         const pathname = new URL(route.request().url()).pathname, response = await route.fetch();
-        await route.fulfill({response, body: transform(pathname, await response.text())});
+        let body = await response.text();
+        if (pathname.endsWith('layout.json')) { const value = JSON.parse(body); delete value.films; body = JSON.stringify(value, null, 1); } // the drawn films keep the manifest's names
+        await route.fulfill({response, body: transform(pathname, body)});
       });
       if (noLayout) await context.route('**/lobby-showcase-layout.json', route => route.fulfill({status: 404, body: ''}));
       await installSubjectAssets(context, films, {...(manifestBody ? {manifestBody} : {}), ...(npcManifest ? {npcManifest} : {})});

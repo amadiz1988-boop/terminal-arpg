@@ -21,7 +21,7 @@ ok('menu button and shell script');
 
 // 2. Shell only navigates when the server says the character is on g8l_hub.
 const shell = read('ops/ro-stack/dashboard/gacha-shell.mjs');
-assert.ok(/if \(entry\?\.onHub\) \{ openGacha\(\); return; \}/.test(shell));
+assert.ok(/if \(entry\?\.onHub\) \{ await openGacha\(\); return; \}/.test(shell));
 ok('shell navigation gate');
 
 // 3. Live page: controls require LIVE + Native admission; preview balances never decide LIVE.

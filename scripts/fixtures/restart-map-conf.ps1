@@ -62,7 +62,7 @@ function Get-ScheduledTask {
   [pscustomobject]@{State=$(if($mock.alive -or $mock.started -or $delayed){'Running'}else{'Ready'});Principal=@{UserId='Administrator';LogonType='S4U'};Settings=@{MultipleInstances='IgnoreNew'};Actions=@(@{Execute='powershell.exe';Arguments=('-File "'+$launcher+'"')})}
 }
 function New-ScheduledTaskAction {param($Execute,$Argument);@{Arguments=$Argument}}
-function New-ScheduledTaskSettingsSet {param($MultipleInstances,[switch]$DisallowHardTerminate,$ExecutionTimeLimit,[switch]$Hidden);@{}}
+function New-ScheduledTaskSettingsSet {param($MultipleInstances,[switch]$DisallowHardTerminate,$ExecutionTimeLimit,[switch]$Hidden,$Priority);@{}}
 function Register-ScheduledTask {
   param($TaskName,$Action,$Principal,$Settings,$ErrorAction)
   Require ($TaskName -like 'GhostIslandRO-MapSignal-*') 'canonical task modified'
