@@ -178,18 +178,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 55,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 1260,
           "aegisName": "Ghoul_Leg",
           "name": "骸靈拳刃",
@@ -218,6 +206,10 @@
         {
           "amount": 195,
           "ratePerTenThousand": 3000
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 55
         },
         {
           "amount": 60,

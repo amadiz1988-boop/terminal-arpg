@@ -208,18 +208,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 2604,
           "aegisName": "Glove",
           "name": "防禦手套",
@@ -260,6 +248,10 @@
         {
           "amount": 175,
           "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 50
         },
         {
           "amount": 300,
@@ -333,18 +325,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 98,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 1361,
           "aegisName": "Two_Handed_Axe_",
           "name": "雙手斧",
@@ -373,6 +353,10 @@
         {
           "amount": 284,
           "ratePerTenThousand": 2668
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 98
         },
         {
           "amount": 1,
@@ -418,18 +402,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 490,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 1361,
           "aegisName": "Two_Handed_Axe_",
           "name": "雙手斧",
@@ -458,6 +430,10 @@
         {
           "amount": 284,
           "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 490
         },
         {
           "amount": 1,

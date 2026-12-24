@@ -96,18 +96,6 @@
           "description": "在地面上滾動的石頭\n重量: 3"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 19,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4153,
           "aegisName": "Crab_Card",
           "name": "卡拉蟹卡片",
@@ -136,6 +124,10 @@
         {
           "amount": 125,
           "ratePerTenThousand": 500
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 19
         }
       ]
     },
@@ -177,18 +169,6 @@
           "description": "在地面上滾動的石頭\n重量: 3"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 9,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4273,
           "aegisName": "Shellfish_Card",
           "name": "貝殼魔靈卡片",
@@ -221,6 +201,10 @@
         {
           "amount": 125,
           "ratePerTenThousand": 500
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 9
         }
       ]
     },
@@ -468,30 +452,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 603,
           "aegisName": "Old_Blue_Box",
           "name": "神秘箱子",
@@ -530,6 +490,14 @@
           "ratePerTenThousand": 1500
         },
         {
+          "amount": 325,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 50
+        },
+        {
           "amount": 10,
           "ratePerTenThousand": 700
         }
@@ -560,30 +528,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
         {
           "itemId": 603,
           "aegisName": "Old_Blue_Box",
@@ -621,6 +565,14 @@
         {
           "amount": 153,
           "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 250
         },
         {
           "amount": 10,

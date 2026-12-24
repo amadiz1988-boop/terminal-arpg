@@ -104,18 +104,6 @@
       ],
       "drops": [
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 617,
           "aegisName": "Old_Violet_Box",
           "name": "神秘紫箱",
@@ -135,6 +123,10 @@
         },
         {
           "amount": 250,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 550,
           "ratePerTenThousand": 50
         }
       ]
@@ -197,18 +189,6 @@
       ],
       "drops": [
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 617,
           "aegisName": "Old_Violet_Box",
           "name": "神秘紫箱",
@@ -228,6 +208,10 @@
         },
         {
           "amount": 250,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 550,
           "ratePerTenThousand": 50
         }
       ]
@@ -322,18 +306,6 @@
       ],
       "drops": [
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 617,
           "aegisName": "Old_Violet_Box",
           "name": "神秘紫箱",
@@ -353,6 +325,10 @@
         },
         {
           "amount": 250,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 550,
           "ratePerTenThousand": 50
         }
       ]
@@ -415,18 +391,6 @@
       ],
       "drops": [
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 617,
           "aegisName": "Old_Violet_Box",
           "name": "神秘紫箱",
@@ -446,6 +410,10 @@
         },
         {
           "amount": 250,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 550,
           "ratePerTenThousand": 50
         },
         {

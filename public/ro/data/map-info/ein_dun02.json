@@ -111,18 +111,6 @@
           "description": "得到詛咒的幸運的女神別針,不知道是好是壞一思不解是重點\n必殺攻擊+6%, 攻擊時以較低的機率自己會得到詛咒\n系列: 飾品\n防禦: 0      重量: 10\n要求等級: 40\n裝備: 全職業"
         },
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 4340,
           "aegisName": "Teddy_Bear_Card",
           "name": "玩偶熊卡片",
@@ -147,6 +135,10 @@
         {
           "amount": 2500,
           "ratePerTenThousand": 150
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -341,30 +333,6 @@
       ],
       "drops": [
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 40,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 400,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4339,
           "aegisName": "Mineral_Card",
           "name": "礦石魔卡片",
@@ -389,6 +357,14 @@
         {
           "amount": 1,
           "ratePerTenThousand": 1
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 40
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 400
         },
         {
           "amount": 225,
@@ -426,30 +402,6 @@
       ],
       "drops": [
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 200,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 2000,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4339,
           "aegisName": "Mineral_Card",
           "name": "礦石魔卡片",
@@ -474,6 +426,14 @@
         {
           "amount": 1,
           "ratePerTenThousand": 5
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 200
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 2000
         },
         {
           "amount": 225,
@@ -543,18 +503,6 @@
       ],
       "drops": [
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 1263,
           "aegisName": "Unholy_Touch",
           "name": "邪惡拳刃",
@@ -591,6 +539,10 @@
         {
           "amount": 250,
           "ratePerTenThousand": 250
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 25
         },
         {
           "amount": 500,

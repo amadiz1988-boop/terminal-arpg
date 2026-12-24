@@ -210,18 +210,6 @@
           "description": "傳說中古老時代射殺過東方小國英雄而遭受詛咒的弓, 因弓本身有詛咒之力量, 所以會降低裝備者的運氣, luk -2；\n遠距離物理攻擊時, 有4%機率對敵人下詛咒\n系列: 弓 攻擊: 125\n重量: 125\n武器等級: 4\n要求等級: 80\n裝備: 進階弓箭手系列"
         },
         {
-          "itemId": 6224,
-          "aegisName": "Bradium",
-          "name": "鈽鐳礦石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在灰暗的塵世所發現的堅硬金屬之一, 雖硬度過高不易精練, 但經過不斷的研究後最近可用於武器強化上。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
-        },
-        {
           "itemId": 4447,
           "aegisName": "Centipede_Card",
           "name": "突變蜈蚣卡片",
@@ -242,6 +230,10 @@
         {
           "amount": 180,
           "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 5
         },
         {
           "amount": 224,
@@ -311,18 +303,6 @@
           "description": "傳說中古老時代射殺過東方小國英雄而遭受詛咒的弓, 因弓本身有詛咒之力量, 所以會降低裝備者的運氣, luk -2；\n遠距離物理攻擊時, 有4%機率對敵人下詛咒\n系列: 弓 攻擊: 125\n重量: 125\n武器等級: 4\n要求等級: 80\n裝備: 進階弓箭手系列"
         },
         {
-          "itemId": 6224,
-          "aegisName": "Bradium",
-          "name": "鈽鐳礦石",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在灰暗的塵世所發現的堅硬金屬之一, 雖硬度過高不易精練, 但經過不斷的研究後最近可用於武器強化上。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
-        },
-        {
           "itemId": 4447,
           "aegisName": "Centipede_Card",
           "name": "突變蜈蚣卡片",
@@ -343,6 +323,10 @@
         {
           "amount": 180,
           "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 25
         },
         {
           "amount": 224,
@@ -432,18 +416,6 @@
           "description": "大型低音管弦樂器, 共有四條琴弦, 音色沉穩又平和, 適合獨奏或合奏的音樂上；AGI+2, Dex+3；\n樂器攻擊技能會有2格, 奧義箭亂舞 技能會有3格的倒退效果。\n系列: 樂器  攻擊: 110\n重量: 70\n武器等級: 3\n要求等級: 70\n裝備: 搞笑藝人"
         },
         {
-          "itemId": 6224,
-          "aegisName": "Bradium",
-          "name": "鈽鐳礦石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在灰暗的塵世所發現的堅硬金屬之一, 雖硬度過高不易精練, 但經過不斷的研究後最近可用於武器強化上。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
-        },
-        {
           "itemId": 4442,
           "aegisName": "Tatacho_Card",
           "name": "塔塔丘卡片",
@@ -468,6 +440,10 @@
         {
           "amount": 350,
           "ratePerTenThousand": 1550
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 5
         },
         {
           "amount": 242,
@@ -545,18 +521,6 @@
           "description": "用鈽鐳原石加工而成的戒指,\nATK+5, STR+1, VIT+1。\n系列: 飾品 防禦: 0\n重量: 20\n要求等級 :1\n裝備: 初學者以外的全部進階職業"
         },
         {
-          "itemId": 6224,
-          "aegisName": "Bradium",
-          "name": "鈽鐳礦石",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在灰暗的塵世所發現的堅硬金屬之一, 雖硬度過高不易精練, 但經過不斷的研究後最近可用於武器強化上。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
-        },
-        {
           "itemId": 1984,
           "aegisName": "Stem_Whip",
           "name": "植物梗鞭",
@@ -597,6 +561,10 @@
         {
           "amount": 1,
           "ratePerTenThousand": 5
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 250
         }
       ]
     },

@@ -69,18 +69,6 @@
       ],
       "drops": [
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 23,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4058,
           "aegisName": "Thara_Frog_Card",
           "name": "突變蛙卡片",
@@ -94,6 +82,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 23
+        },
         {
           "amount": 70,
           "ratePerTenThousand": 2750
@@ -417,18 +409,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 58,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4315,
           "aegisName": "Pest_Card",
           "name": "單眼蟲卡片",
@@ -461,6 +441,10 @@
         {
           "amount": 225,
           "ratePerTenThousand": 125
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 58
         }
       ]
     },

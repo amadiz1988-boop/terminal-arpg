@@ -268,18 +268,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 15026,
           "aegisName": "Aqua_Robe",
           "name": "水精靈外袍",
@@ -326,6 +314,10 @@
           "ratePerTenThousand": 500
         },
         {
+          "amount": 325,
+          "ratePerTenThousand": 50
+        },
+        {
           "amount": 30,
           "ratePerTenThousand": 25
         },
@@ -360,18 +352,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
         {
           "itemId": 15026,
           "aegisName": "Aqua_Robe",
@@ -417,6 +397,10 @@
         {
           "amount": 330,
           "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 250
         },
         {
           "amount": 30,
@@ -512,18 +496,6 @@
       ],
       "drops": [
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 10,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 1731,
           "aegisName": "Frozen_Bow",
           "name": "冰凍之弓",
@@ -570,6 +542,10 @@
           "ratePerTenThousand": 1500
         },
         {
+          "amount": 550,
+          "ratePerTenThousand": 10
+        },
+        {
           "amount": 50,
           "ratePerTenThousand": 50
         },
@@ -604,18 +580,6 @@
         "npc/re/mobs/dungeons/ice_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
         {
           "itemId": 13314,
           "aegisName": "Huuma_Fluttering_Snow",
@@ -653,6 +617,10 @@
         {
           "amount": 17500,
           "ratePerTenThousand": 50
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 5
         },
         {
           "amount": 50,

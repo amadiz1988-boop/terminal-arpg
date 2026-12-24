@@ -166,18 +166,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4065,
           "aegisName": "Kaho_Card",
           "name": "卡浩卡片",
@@ -206,6 +194,10 @@
         {
           "amount": 500,
           "ratePerTenThousand": 50
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 500
         },
         {
           "amount": 225,
@@ -307,18 +299,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 400,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4267,
           "aegisName": "Explosion_Card",
           "name": "爆炎蝙蝠卡片",
@@ -343,6 +323,10 @@
         {
           "amount": 487,
           "ratePerTenThousand": 1600
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 400
         },
         {
           "amount": 4250,
@@ -376,18 +360,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 2000,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4267,
           "aegisName": "Explosion_Card",
           "name": "爆炎蝙蝠卡片",
@@ -412,6 +384,10 @@
         {
           "amount": 487,
           "ratePerTenThousand": 8000
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 2000
         },
         {
           "amount": 4250,

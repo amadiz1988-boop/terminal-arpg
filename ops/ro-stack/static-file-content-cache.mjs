@@ -72,7 +72,7 @@ export function createStaticFileReader({readFile = readBytes, stat = fileStat, c
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const webRoot = join(root, 'ops/ro-stack/dashboard');
 const archiveFiles = new Set(['/rainbow-item-search.js', '/ro/data/rainbow-item-drops.json', '/ro/data/rainbow-item-drops.json.gz']
-  .map(path => productionItemDropFile(root, path)));
+  .map(path => productionItemDropFile(root, path) ?? join(root, 'public', path)));
 export const readFile = createStaticFileReader({cacheable(path) {
   const target = resolve(path);
   if (archiveFiles.has(target)) return true;

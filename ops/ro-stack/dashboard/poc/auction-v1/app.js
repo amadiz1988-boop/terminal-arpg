@@ -19,13 +19,12 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const ico = (id) => '<span class="ico" data-detail-item="' + esc(id) + '" data-detail-name="' + esc(item(id).zh) + '"><img src="' + icon(id) + '" alt="" loading="lazy"></span>';
 const bytes = (s) => new TextEncoder().encode(s).length;
 const left = (sec) => sec <= 0 ? '已到期' : sec >= 86400 ? Math.floor(sec / 86400) + ' 天 ' + Math.floor(sec % 86400 / 3600) + ' 小時' : Math.max(1, Math.floor(sec / 3600)) + ' 小時';
-const KIND = { weapon: '武器', armor: '防具', card: '卡片', box: '箱子', ore: '精煉材料', use: '消耗品' };
+const KIND = { weapon: '武器', armor: '防具', card: '卡片', box: '箱子', use: '消耗品' }; // refine materials are retired (user 2026-12-24): no filter, no new buy order
 const SUBS = {
   weapon: [['dagger', '短劍'], ['1hsword', '單手劍'], ['2hsword', '雙手劍'], ['spear', '長矛'], ['axe', '斧'], ['mace', '鈍器'], ['staff', '杖'], ['bow', '弓'], ['knuckle', '拳套'], ['musical', '樂器'], ['whip', '鞭子'], ['book', '書'], ['katar', '拳刃'], ['gun', '槍'], ['huuma', '風魔飛鏢']],
   armor: [['head', '頭飾'], ['armor', '鎧甲'], ['shield', '盾牌'], ['garment', '披肩'], ['shoes', '鞋子'], ['accessory', '飾品']],
   card: [['weapon', '武器卡'], ['armor', '鎧甲卡'], ['shield', '盾牌卡'], ['garment', '披肩卡'], ['shoes', '鞋子卡'], ['head', '頭飾卡'], ['accessory', '飾品卡']],
   box: [['random', '隨機箱'], ['album', '收集冊']],
-  ore: [['rough', '原石'], ['refined', '成品'], ['advanced', '高階礦石']],
   use: [['heal', '回復'], ['teleport', '傳送'], ['buff', '輔助']],
 };
 const CATEGORY = { CARD: '卡片', CLEAN_EQUIPMENT: '無強化無插卡裝備', REFINE_ORE: '精煉礦石', RANDOM_BOX: '隨機箱' };
@@ -397,7 +396,7 @@ function listSheet(v) {
 }
 
 /* ---------- Buy orders ---------- */
-function orderCategory(k) { const it = item(k); if (it.restricted) return null; const c = it.kind === 'card' ? 'CARD' : it.kind === 'ore' ? 'REFINE_ORE' : it.kind === 'box' ? 'RANDOM_BOX' : (it.kind === 'weapon' || it.kind === 'armor') ? 'CLEAN_EQUIPMENT' : null; return CATEGORY[c] ? c : null; } // 拿掉一類只要改 CATEGORY
+function orderCategory(k) { const it = item(k); if (it.restricted) return null; return it.kind === 'card' ? 'CARD' : it.kind === 'box' ? 'RANDOM_BOX' : (it.kind === 'weapon' || it.kind === 'armor') ? 'CLEAN_EQUIPMENT' : null; }
 function fillable(o) { return S.inventory.filter((v) => v.item === o.item && !sellBlock(v) && (o.category !== 'CLEAN_EQUIPMENT' || (!v.refine && !v.cards.length))); }
 const OWATCH_MAX = 10;
 const owatching = (id) => (S.owatch || []).includes(id);
@@ -449,7 +448,7 @@ function orderChips(view) {
   const f = S.ofilter || {}, on = (v) => '" aria-pressed="' + (view === v) + '">';
   return '<div class="svc-chips" id="ocats"><button type="button" data-v="mine' + on('mine') + '我的收購</button><button type="button" data-v="watch' + on('watch') + '★ 追蹤 ' + (S.watchCounts?.orders ?? (S.owatch || []).length) + '/' + OWATCH_MAX + '</button>' +
     (view === 'market' ? '<button type="button" id="omine" aria-pressed="' + !!f.mine + '">我能交貨 <small>' + S.orders.filter((o) => o.filled < o.total && fillable(o).length).length + '</small></button>' : '') +
-    [['all', '全部'], ...Object.entries(CATEGORY)].map(([k, v]) => '<button type="button" data-cat="' + k + '" aria-pressed="' + (view === 'market' && (f.cat || 'all') === k) + '">' + v.replace('無強化無插卡', '') + '</button>').join('') + '</div>';
+    [['all', '全部'], ...Object.entries(CATEGORY).filter(([k]) => k !== 'REFINE_ORE')].map(([k, v]) => '<button type="button" data-cat="' + k + '" aria-pressed="' + (view === 'market' && (f.cat || 'all') === k) + '">' + v.replace('無強化無插卡', '') + '</button>').join('') + '</div>';
 }
 function orderToolbar() {
   const f = S.ofilter || (S.ofilter = { q: '', cat: 'all', mine: false, sort: 'new' });

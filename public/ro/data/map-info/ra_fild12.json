@@ -214,18 +214,6 @@
       ],
       "drops": [
         {
-          "itemId": 1010,
-          "aegisName": "Phracon",
-          "name": "強化武器金屬-級數一",
-          "ratePerTenThousand": 43,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化等級一的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 2306,
           "aegisName": "Adventurere's_Suit_",
           "name": "冒險衣",
@@ -263,6 +251,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 100,
+          "ratePerTenThousand": 43
+        },
         {
           "amount": 13,
           "ratePerTenThousand": 2750

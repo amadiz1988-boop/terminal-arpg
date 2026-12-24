@@ -365,18 +365,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 22,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 2297,
           "aegisName": "Goblini_Mask",
           "name": "哥布靈面具",
@@ -435,6 +423,10 @@
           "ratePerTenThousand": 4500
         },
         {
+          "amount": 275,
+          "ratePerTenThousand": 22
+        },
+        {
           "amount": 9,
           "ratePerTenThousand": 900
         }
@@ -465,18 +457,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 110,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
         {
           "itemId": 2297,
           "aegisName": "Goblini_Mask",
@@ -534,6 +514,10 @@
         {
           "amount": 60,
           "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 110
         },
         {
           "amount": 9,
@@ -764,18 +748,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 60,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 5090,
           "aegisName": "Goblin_Mask_04",
           "name": "哥布靈首領假面",
@@ -832,6 +804,10 @@
         {
           "amount": 500,
           "ratePerTenThousand": 400
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 60
         },
         {
           "amount": 20,

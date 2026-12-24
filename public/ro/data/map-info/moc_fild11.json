@@ -178,18 +178,6 @@
       ],
       "drops": [
         {
-          "itemId": 1010,
-          "aegisName": "Phracon",
-          "name": "強化武器金屬-級數一",
-          "ratePerTenThousand": 43,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化等級一的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 2306,
           "aegisName": "Adventurere's_Suit_",
           "name": "冒險衣",
@@ -227,6 +215,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 100,
+          "ratePerTenThousand": 43
+        },
         {
           "amount": 13,
           "ratePerTenThousand": 2750
@@ -271,18 +263,6 @@
       ],
       "drops": [
         {
-          "itemId": 1010,
-          "aegisName": "Phracon",
-          "name": "強化武器金屬-級數一",
-          "ratePerTenThousand": 215,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化等級一的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 13011,
           "aegisName": "Asura_",
           "name": "匕首",
@@ -308,6 +288,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 100,
+          "ratePerTenThousand": 215
+        },
         {
           "amount": 13,
           "ratePerTenThousand": 10000
@@ -388,18 +372,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 29,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4068,
           "aegisName": "Scorpion_Card",
           "name": "蠍子卡片",
@@ -420,6 +392,10 @@
         {
           "amount": 62,
           "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 29
         },
         {
           "amount": 224,

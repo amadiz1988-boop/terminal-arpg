@@ -441,18 +441,6 @@
       ],
       "drops": [
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 18,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 1452,
           "aegisName": "Guisarme_",
           "name": "彎刃長矛",
@@ -481,6 +469,10 @@
         {
           "amount": 500,
           "ratePerTenThousand": 40
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 18
         },
         {
           "amount": 58,
@@ -558,18 +550,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 20,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4052,
           "aegisName": "Elder_Wilow_Card",
           "name": "長老樹精卡片",
@@ -594,6 +574,10 @@
         {
           "amount": 125,
           "ratePerTenThousand": 500
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 20
         },
         {
           "amount": 750,

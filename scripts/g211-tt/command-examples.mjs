@@ -62,6 +62,8 @@ export const COMMAND_EXAMPLES = Object.freeze({
   'storage.deposit': example({ action: 'service_storage_deposit', itemId: 501, quantity: 1, inventoryIndex: 2, inventoryGeneration: 9 }),
   'storage.withdraw': example({ action: 'service_storage_withdraw', itemId: 501, quantity: 1, inventoryGeneration: 9 }),
   'refine.item': example({ action: 'service_refine_item', inventoryIndex: 3, inventoryGeneration: 9, itemId: 1201 }),
+  'refine.ten': Object.freeze({...example({ action: 'refine_ten', expectedRevision: 20 }),
+    push: Object.freeze({confirmed: Object.freeze({receipt: Object.freeze({operation: 'REFINE_TEN', status: 'CONFIRMED', items: [[3, 1201, 7, 10]], readyAt: 1798000000})})})}),
   'card.synth': example({ action: 'service_card_synthesis', inventoryIndex: 4, inventoryGeneration: 9, itemId: 4001 }),
   'job.second': example({ action: 'service_job_change', jobId: 7 }),
   'auction.list': example({ action: 'service_auction_list', inventoryIndex: 2, price: 100 }),

@@ -306,18 +306,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 35,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 2285,
           "aegisName": "Apple_Of_Archer",
           "name": "蘋果頭飾",
@@ -370,6 +358,10 @@
         {
           "amount": 116,
           "ratePerTenThousand": 2250
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 35
         },
         {
           "amount": 9,
@@ -540,18 +532,6 @@
           "description": "\"※注意:背包中保管的道具超過3萬個時，道具有可能會消失。\"\n\n裝有火箭矢500支。\n\n重量 : 25"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 59,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4103,
           "aegisName": "Horong_Card",
           "name": "鬼火卡片",
@@ -572,6 +552,10 @@
         {
           "amount": 180,
           "ratePerTenThousand": 250
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 59
         },
         {
           "amount": 10,
@@ -608,18 +592,6 @@
         "npc/re/mobs/dungeons/pay_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 75,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
         {
           "itemId": 1517,
           "aegisName": "Sword_Mace_",
@@ -675,6 +647,10 @@
           "ratePerTenThousand": 4500
         },
         {
+          "amount": 325,
+          "ratePerTenThousand": 75
+        },
+        {
           "amount": 75000,
           "ratePerTenThousand": 1
         },
@@ -709,18 +685,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 375,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
         {
           "itemId": 1517,
           "aegisName": "Sword_Mace_",
@@ -774,6 +738,10 @@
         {
           "amount": 146,
           "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 375
         },
         {
           "amount": 75000,
@@ -887,18 +855,6 @@
           "description": "會散發出神秘藍色光芒的舊箱子,打開的話好像有什麼東西會跑出來似的。\n\n重量: 20"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4159,
           "aegisName": "Nine_Tail_Card",
           "name": "九尾狐卡片",
@@ -931,6 +887,10 @@
         {
           "amount": 250,
           "ratePerTenThousand": 175
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -984,30 +944,6 @@
           "description": "體罰時所用到的棒子,屬於危險性武器。\n種類: 可愛寵物裝備\n裝載: 殭屍"
         },
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 300,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 400,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 617,
           "aegisName": "Old_Violet_Box",
           "name": "神秘紫箱",
@@ -1036,6 +972,14 @@
         {
           "amount": 6000,
           "ratePerTenThousand": 75
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 300
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 400
         },
         {
           "amount": 75000,
@@ -1068,18 +1012,6 @@
         "npc/re/mobs/dungeons/pay_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 80,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
         {
           "itemId": 28705,
           "aegisName": "Scarlet_Dagger",
@@ -1147,6 +1079,10 @@
           "ratePerTenThousand": 1275
         },
         {
+          "amount": 275,
+          "ratePerTenThousand": 80
+        },
+        {
           "amount": 10,
           "ratePerTenThousand": 2
         }
@@ -1177,18 +1113,6 @@
         "npc/re/mobs/dungeons/pay_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 125,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
         {
           "itemId": 16040,
           "aegisName": "Scarlet_Mace",
@@ -1242,6 +1166,10 @@
         {
           "amount": 146,
           "ratePerTenThousand": 2275
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 125
         },
         {
           "amount": 75000,

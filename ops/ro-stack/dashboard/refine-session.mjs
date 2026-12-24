@@ -1,4 +1,4 @@
-import {refinePayload,refineSelectionContext,receiptMatches,refineReadbackReady,uuid} from './refine-contract.mjs';
+import {refinePayload,refineSelectionContext,receiptMatches,refineReadbackReady,parseRefineTenReceipt,uuid} from './refine-contract.mjs';
 import {followCommand,commandResults,commandOutcome,waitJoinPastDeadline} from './command-wait.mjs';
 import {COMMAND_OUTCOME_TEXT, isNotDelivered} from './command-outcome.mjs';
 import {stateFetch} from './state-write.mjs';
@@ -85,18 +85,26 @@ export class RefineController {
     this.selectionContext=refineSelectionContext(this.snapshot,intent);this.selection=intent;
     this.emit('READY');return true;
   }
+  // 全身 +10: nothing to choose, so nothing to compare; Native alone decides (service, cooldown, what is worn).
+  async raiseAll() {
+    if(this.busy||this.pending||!this.snapshot?.consistent)return false;
+    this.selection={action:'refine_ten',commandId:this.newId(),expectedRevision:this.snapshot.revision};
+    return this.submit();
+  }
   async submit({riskConfirmed=false}={}) {
     if(this.busy||this.pending||!this.selection)return false;
     this.busy=true;
     const owner=captureOwner(),intent=this.selection,generation=this.generation,frame=globalThis.CommandTracking.scope(this.waitAbort.signal),current=()=>generation===this.generation&&owner()&&!frame.signal.aborted;
     try {
       // How long the window was open is no reason to refuse (PK-N5 2a R6): the read below, compared with the selection, is the freshness gate.
-      const context=this.selectionContext;
+      const context=this.selectionContext,ten=intent.action==='refine_ten';
+      if(!ten){
       if(!context||refineSelectionContext(this.snapshot,intent).fingerprint!==context.fingerprint)throw Error('REFINE_SELECTION_STALE');
       if((context.risk.mayBreak||context.risk.mayDowngrade)&&riskConfirmed!==true)throw Error('REFINE_RISK_CONFIRMATION_REQUIRED');
       await this.read();if(!current())return false;
       if(!Number.isFinite(this.snapshot.expiresInMs)||this.snapshot.expiresInMs<=0)throw Error('REFINE_SELECTION_STALE');
       if(refineSelectionContext(this.snapshot,intent).fingerprint!==context.fingerprint)throw Error('REFINE_SELECTION_STALE');
+      }
       this.pending={...intent,charId:this.snapshot.charId,accountId:this.snapshot.accountId};
       // Persist before transmission; storage failure must stop the POST.
       this.storage.setItem(key(this.pending.charId),JSON.stringify(this.pending));
@@ -150,12 +158,17 @@ export class RefineController {
         onDeadline:()=>{if(current()){this.busy=false;this.emit('CHECKING',COMMAND_OUTCOME_TEXT.CHECKING);}}, // W2 fix4: keep awaiting the push
         decide:async c=>{
           if(isNotDelivered(c,p)){onTerminal();this.finish('REJECTED','沒有送達，請再試一次');return 'stop';}
-          if(c?.status==='ABANDONED' || c?.commandId!==p.commandId || c.action!=='service_refine_item'){this.emit('UNCERTAIN','回執身分不符');return 'stop';}
+          if(c?.status==='ABANDONED' || c?.commandId!==p.commandId || c.action!==p.action){this.emit('UNCERTAIN','回執身分不符');return 'stop';}
           const outcome=commandOutcome(c);
           if(['CONFIRMED','REJECTED','UNKNOWN_CLOSED'].includes(outcome))onTerminal();
           if(outcome==='REJECTED'){this.finish('REJECTED',c.reasonCode);return 'stop';}
           if(outcome==='UNKNOWN_CLOSED'){this.finish('CLOSED',COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED);return 'stop';}
           if(outcome==='UNCERTAIN'){this.emit('UNCERTAIN',COMMAND_OUTCOME_TEXT.UNCERTAIN);return 'wait';}
+          if(c.status==='CONFIRMED'&&p.action==='refine_ten') { // a view command: no revision of its own, the pushed window follows
+            if(!parseRefineTenReceipt(c.receipt)){this.emit('UNCERTAIN','回執尚未可核對');return 'stop';}
+            await this.read();if(!current())return 'stop';
+            this.finish('CONFIRMED',{...c.receipt,commandId:p.commandId});return 'stop';
+          }
           if(c.status==='CONFIRMED') {
             if(!receiptMatches(c.receipt,p)||c.resultingRevision!==c.receipt.resultingRevision){this.emit('UNCERTAIN','回執尚未可核對');return 'stop';}
             await this.settleWindow(p,c.receipt.resultingRevision,signal);

@@ -427,18 +427,6 @@
           "description": "戴著時可讓你全力衝刺的戒指, 不過會有相當程度的反作用力；\n技能的變動詠唱時間-10%, 不過技能後延遲+5%。\n系列: 飾品\n防禦: 0      重量: 10\n裝備: 進階2轉"
         },
         {
-          "itemId": 6224,
-          "aegisName": "Bradium",
-          "name": "鈽鐳礦石",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在灰暗的塵世所發現的堅硬金屬之一, 雖硬度過高不易精練, 但經過不斷的研究後最近可用於武器強化上。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
-        },
-        {
           "itemId": 15043,
           "aegisName": "Black_Wing_Suits",
           "name": "惡魔羽翼戰袍",
@@ -464,6 +452,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 1
+        },
         {
           "amount": 250,
           "ratePerTenThousand": 150
