@@ -3190,5 +3190,10 @@
   {
     "path": "phone-lab.mjs",
     "kind": "前端需要"
-  }
+  },
+  { "path": "service-shell.mjs", "kind": "前端需要" },
+  { "path": "service-back.mjs", "kind": "前端需要" },
+  { "path": "service-link.mjs", "kind": "前端需要" },
+  { "path": "poc/live-redirect.js", "kind": "前端需要" },
+  { "path": "poc/gacha-v1/preview.mjs", "kind": "前端需要" }
 ]

@@ -1,0 +1,26 @@
+// G8L-211: each old way of leaving a service, put back in memory, must turn the exit checks red. Nothing is written to the product directory.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {runServiceExitChecks} from './lib/service-shell-exit-check.mjs';
+
+const HOME = `export const toWorldTree = () => document.querySelector('[data-tab="quests"]')?.click();`;
+const MUTANTS = [
+  ['the × reloads the page', '/service-back.mjs', HOME, `export const toWorldTree = () => location.assign('/?return=world-tree');`, ['gacha']],
+  ['the × of an entered service only empties its window', '/service-entry.mjs', 'export function registerServiceEntry(kind, binding) {', "queueMicrotask(() => { window.ServiceEntryContext.close = () => { active?.panel.replaceChildren(); }; });\nexport function registerServiceEntry(kind, binding) {", ['merchant']],
+  ['上一頁 is not held', '/service-back.mjs', "if (!globalThis.history?.state?.service) globalThis.history?.pushState({service: true}, '');", '', ['gacha']],
+  ['the gacha film survives the menu', '/gacha-shell.mjs', 'function closePanel() { mounted?.dispose(); mounted = null; dropBack(); }', 'function closePanel() { mounted = null; dropBack(); }', ['gacha']],
+  ['the auction keeps its page after the ×', '/auction-shell.mjs', 'close() { mounted?.dispose(); mounted = null;', 'close() { mounted = null; return;', ['auction']],
+];
+for (const [name, file, from, to, services] of MUTANTS) test(`mutant killed: ${name}`, {timeout: 300000}, async () => {
+  let applied = 0;
+  const transform = (pathname, text) => {
+    if (pathname !== file) return text;
+    assert.ok(text.includes(from), `mutation anchor not found in ${pathname}: ${from}`); applied++;
+    return text.replace(from, () => to);
+  };
+  await assert.rejects(runServiceExitChecks({transform, services}), error => {
+    console.log(`  killed by: ${String(error.message).split('\n')[0]}`);
+    return !/mutation anchor not found/.test(error.message);
+  });
+  assert.ok(applied > 0, 'the mutant was served to the browser');
+});

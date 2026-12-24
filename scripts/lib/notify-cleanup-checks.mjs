@@ -15,6 +15,7 @@ const fixtureChecks = [
   ['lobby-edge-measure', 'measureEdges'],
   ['side-rail-check', 'runSideRailChecks'],
   ['hub-return-card-check', 'runHubReturnCardChecks'],
+  ['service-shell-exit-check', 'runServiceExitChecks'],
   ['lobby-nav-nikke-check', 'runNavNikkeChecks'],
   ['lobby-subject-check', 'runSubjectChecks'],
 ];
