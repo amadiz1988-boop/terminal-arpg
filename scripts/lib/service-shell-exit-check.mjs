@@ -33,7 +33,11 @@ export async function runServiceExitChecks({transform = (_p, text) => text, serv
     const sent = [], errors = []; let documents = 0, refuse = false;
     page.on('pageerror', error => errors.push(error.message));
     page.on('request', request => { sent.push(`${request.method()} ${new URL(request.url()).pathname}`); if (request.isNavigationRequest()) documents++; });
-    await context.route('**/ownership/commands', route => (refuse ? route.fulfill({status: 403, contentType: 'application/json', body: '{"error":"SERVICE_NOT_OPEN"}'}) : route.fallback()));
+    await context.route('**/ownership/commands', async route => {
+      if (!refuse) return route.fallback();
+      if (refuse.lost) await route.fetch(); // the server took it, the page never hears so
+      await route.fulfill({status: refuse.lost ? 503 : 403, contentType: 'application/json', body: JSON.stringify(refuse)});
+    });
     await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`);
     await page.locator('#selectEnter').click();
     await page.locator('#game:not(.hidden)').waitFor(); await page.waitForFunction(() => window.getServiceEntryIdentity?.() === 9);
@@ -42,10 +46,10 @@ export async function runServiceExitChecks({transform = (_p, text) => text, serv
     const opened = service => page.waitForFunction(id => document.querySelector(`#${id}.active button[aria-label="關閉"]`)?.getClientRects().length > 0
       && !document.querySelector(`#${id} [inert]`), service).catch(() => { throw Error(`${service} did not open`); });
     const cross = service => page.evaluate(id => { // a finger on the X: what is really on top there gets the tap
-      const r = document.querySelector(`#${id}.active button[aria-label="關閉"]`).getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('button');
-      if (hit?.getAttribute('aria-label') !== '關閉') throw Error('X_COVERED ' + id); hit.click(); }, service);
+      const r = document.querySelector(`#${id}.active button[aria-label="關閉"]`).getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2), hit = top?.closest('button');
+      if (hit?.getAttribute('aria-label') !== '關閉') throw Error(`X_COVERED ${id} by ${top?.id || top?.className || top?.tagName} at ${Math.round(r.x)},${Math.round(r.y)}`); hit.click(); }, service);
     const atHome = async why => {
-      await page.waitForFunction(() => document.querySelector('#quests')?.classList.contains('active'), null, {timeout: 5000}).catch(() => { throw Error(`${why}: not the World Tree page`); });
+      await page.waitForFunction(() => document.querySelector('#quests')?.classList.contains('active'), null, {timeout: 5000}).catch(async () => { throw Error(`${why}: not the World Tree page but ${await page.evaluate(() => [...document.querySelectorAll('.panel.active')].map(p => `${p.id} ${p.dataset.serviceState ?? ''} ${p.innerText.slice(0, 60)}`).join('|'))}`); });
       const seen = await page.evaluate(ids => ({cards: [...document.querySelectorAll('.world-tree-portal > button')].filter(b => b.getClientRects().length && !b.disabled).length,
         panels: [...document.querySelectorAll('.panel')].filter(p => p.getClientRects().length).map(p => p.id),
         left: ids.filter(id => document.querySelector(`#${id} :is(.svc, .town-service-surface, .service-entry-host, video)`)), path: location.pathname + location.search}), SERVICES);
@@ -77,9 +81,18 @@ export async function runServiceExitChecks({transform = (_p, text) => text, serv
     for (const from of ['mail', 'lobby', 'equipment'])
       for (const service of services) { await tap(`[data-tab="${from}"]`); await card(service); await opened(service); await cross(service); await atHome(`${service} 從 ${from}`); }
     // The server refuses the entry: the way out is the World Tree too.
-    refuse = true;
+    refuse = {error: 'SERVICE_NOT_OPEN', admission: 'refused'};
     for (const service of services.filter(id => id !== 'gacha')) {
       await card(service); await page.locator(`#${service} .service-entry-back`).click(); await atHome(`${service} 開失敗`);
+    }
+    // No verdict from the server (結果確認中, 逾時): the way out works while it is still being asked, and the same card asks with the same command.
+    const asked = []; page.on('request', request => { if (/ownership\/commands$/.test(request.url())) asked.push(request.postDataJSON()?.commandId); });
+    if (services.includes('kafra')) {
+      refuse = {error: 'UNAVAILABLE', lost: true};
+      await card('kafra'); await page.locator('#kafra[data-service-state="CHECKING"] .service-entry-back').click(); await atHome('kafra 結果確認中');
+      refuse = false;
+      await card('kafra'); await opened('kafra'); await cross('kafra'); await atHome('kafra 確認中離開後再開');
+      assert.equal(new Set(asked).size, 1, 'an entry without a verdict is never replaced by a second one');
     }
     refuse = false;
     assert.equal(await page.evaluate(() => window.exitCheckMark), mark, 'the page never reloaded'); assert.equal(documents, documentsBefore, 'no document was requested');

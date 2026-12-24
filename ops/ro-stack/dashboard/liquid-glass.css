@@ -100,7 +100,7 @@ body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
 #game .svc { --svc-top: calc(64.5dvh - 258px); --svc-bottom: 122px; --svc-hair: rgb(255 255 255 / 16%); --svc-lit: linear-gradient(rgb(255 255 255 / 18%), rgb(255 255 255 / 18%)), var(--lg-field); --svc-up: linear-gradient(rgb(255 255 255 / 12%), rgb(255 255 255 / 12%)), var(--lg-field);
   position: fixed; inset: 0; z-index: 15; display: flex; flex-direction: column; justify-content: flex-end; box-sizing: border-box; padding: 0 8px var(--svc-bottom); pointer-events: none; color: var(--lg-ink); font: 500 14px/1.35 "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
 #game .svc *, #game .svc *::before, #game .svc *::after { box-sizing: border-box; letter-spacing: 0; text-shadow: none; }
-#game .svc [hidden] { display: none; }
+#game .svc [hidden] { display: none !important; }
 #game .svc button { appearance: none; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 99px; background: none; box-shadow: none; color: inherit; font: inherit; cursor: pointer; touch-action: manipulation; }
 #game .svc button:disabled { cursor: default; }
 #game .svc button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

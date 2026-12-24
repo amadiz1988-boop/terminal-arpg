@@ -157,7 +157,9 @@ function enter(kind, {restore = false, identityFailure = null} = {}) {
   holdBack(leaveToWorldTree);
 }
 // The quests tab's own click leaves the service (navigate below). false: a transition is running and cannot be left.
-function leaveToWorldTree(){if(session.busy)return false;toWorldTree();return true;}
+// 結果確認中 can last as long as the server takes: it can be left (the original command stays saved and is asked again next time, never sent twice).
+const held=()=>session.busy && session.state!=='CHECKING';
+function leaveToWorldTree(){if(held())return false;toWorldTree();return true;}
 export function registerServiceEntry(kind, binding) {
   bindings.set(kind,binding);
   const unlock=()=>{if(session.busy || active?.kind===kind)return;ensureMedia();media.unlock();};
@@ -174,7 +176,7 @@ if (typeof document !== 'undefined') {
     // Existing renderers can update the retained DOM without mounting Farm behind services.
     query(selector) {return farm?.matches(selector) ? farm : farm?.querySelector(selector);},
     navigate(tab) {
-      if(session.busy)return false;
+      if(held())return false;
       if(restoreRequest && !restoreRequest.dispatching){restoredCharacter=restoreRequest.charId;clearRestoreRequest();}
       if(!Object.keys(titles).some(k=>k.toLowerCase()===tab))leave();
       return true;
