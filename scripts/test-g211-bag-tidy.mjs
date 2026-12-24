@@ -1,0 +1,110 @@
+#!/usr/bin/env node
+// 整理背包 (user, 12/24): what may be sold, one trade at a time, and where it stops.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+
+const D = '../ops/ro-stack/dashboard/';
+const {isJunk, junkRows, sellLines, totalOf, GROUPS} = await import(D + 'bag-junk.mjs'), {JUNK_ITEMS} = await import(D + 'bag-junk-items.mjs');
+const {createTradeQueue, stopWhenAway} = await import(D + 'trade-queue.mjs'), {merchantSnapshot} = await import(D + 'merchant-contract.mjs');
+const junk = {inventoryIndex: 3, itemId: 914, amount: 145, category: 'etc', equipMask: 0, equipped: false, refine: 0, cardIds: []};
+const row = (over = {}) => ({...junk, ...over});
+
+test('junk: only an allowlisted plain stack', () => {
+  assert.ok(isJunk(junk));
+  for (const [name, over] of Object.entries({
+    worn: {equipMask: 2}, 'worn (flag)': {equipped: true}, bound: {b: 1}, 'bound identity': {itemIdentity: {bound: 1}},
+    rental: {itemIdentity: {expireTime: 5}}, refined: {refine: 4}, 'refined identity': {itemIdentity: {refine: 1}}, broken: {at: 1}, carded: {cardIds: [0, 4009, 0, 0]},
+    'not etc': {category: 'equipment'}, card: {category: 'card', itemId: 4009}, 'no category': {category: undefined}, none: {amount: 0}, 'no amount': {amount: undefined},
+    'an item nobody listed (a new skill card)': {itemId: 999999},
+  })) assert.equal(isJunk(row(over)), false, name);
+  assert.equal(isJunk(null), false); assert.deepEqual(junkRows(undefined), []);
+  assert.deepEqual(junkRows([row({fv: 0}), row({fv: 1})]).length, 1, 'locked is not counted');
+});
+test('junk: nothing a service uses is on the list', () => {
+  // refine / forge / ore / gem / gacha coin / gemstones / cards; Jellopy is forge material here
+  for (const id of [909, 919, 984, 985, 1010, 1011, 756, 757, 998, 999, 1002, 1003, 715, 716, 717, 7033, 713, 4001, 4009, 6417, 6418]) assert.ok(!JUNK_ITEMS.has(id), String(id));
+  assert.ok(JUNK_ITEMS.size > 400);
+});
+test('sell lines: everything with a price, dearest first; only plain unlocked junk is ticked', () => {
+  const bag = [row(), row({inventoryIndex: 4, itemId: 935, amount: 2}), row({inventoryIndex: 5, itemId: 938}), row({inventoryIndex: 6, itemId: 949}), row({inventoryIndex: 7, itemId: 955})];
+  const quote = (inventoryIndex, itemId, unitPrice, over) => ({inventoryIndex, itemId, amount: 145, unitPrice, locked: false, plain: true, ...over});
+  const lines = sellLines(bag, [quote(3, 914, 4), quote(4, 935, 900), quote(5, 914, 9), quote(6, 949, 5, {locked: true}), quote(7, 955, 1, {locked: undefined, plain: undefined})]);
+  assert.deepEqual(lines.map(l => [l.itemId, l.quantity, l.unitPrice, l.locked, l.unsure, l.ticked]),
+    [[935, 2, 900, false, false, true], [949, 145, 5, true, false, false], [914, 145, 4, false, false, true], [955, 145, 1, false, true, false]]);
+  assert.equal(totalOf(lines), 1800 + 725 + 580 + 145); assert.deepEqual(sellLines(bag, undefined), []);
+  const one = (over, q = {}) => sellLines([row(over)], [quote(3, over.itemId ?? 914, 4, q)])[0];
+  assert.deepEqual([one({fv: 1}).locked, one({fv: 0}, {locked: true}).locked], [true, false], 'the pushed lock is newer than the snapshot');
+  assert.equal(one({equipMask: 2}), undefined, 'worn is not on the list'); assert.equal(one({}, {plain: false}).ticked, false, 'bound: shown, not ticked');
+  for (const [over, group, valuable] of [[{itemId: 999999, category: 'card'}, '卡片', true], [{itemId: 1201, category: 'equipment', refine: 4}, '裝備', true], [{itemId: 501, category: 'consumable'}, '消耗', false], [{itemId: 984}, '其他', false]])
+    { const l = one(over); assert.deepEqual([l.group, l.valuable, l.ticked], [group, valuable, false]); assert.ok(GROUPS.includes(l.group)); }
+});
+test('merchant snapshot: the lock travels on the sell row, the identity stays home', () => {
+  const inv = (inventoryIndex, id) => ({inventoryIndex, inventoryGeneration: 7, itemId: 914, amount: 1, ...(id ? {itemIdentity: {itemId: 914, favorite: 0, bound: 0, expireTime: 0, ...id}} : {})});
+  const sell = i => ({inventoryIndex: i, inventoryGeneration: 7, itemId: 914, amount: 1, unitPrice: 4});
+  const catalog = {schemaVersion: 1, available: true, truncated: false, map: 'g8l_hub', zeny: 5, shops: [{npcName: 'm', targetMap: 'g8l_hub', x: 1, y: 1, shopType: 'NORMAL_ZENY', stockPolicy: 'UNLIMITED', buy: [], sell: [0, 1, 2, 3, 4].map(sell)}]};
+  const out = merchantSnapshot({charId: 9, accountId: 3, state: {charId: 9, accountId: 3, agentEnabled: true, controlOwner: 'SERVER_AGENT', ownershipState: 'SERVER_AGENT', revision: 2},
+    live: {fresh: true, accountId: 3, revision: 2, zeny: 5, map: 'g8l_hub'}, catalogRow: {revision: 2, inventoryGeneration: 7, catalog},
+    model: {character: {revision: 2, inventoryGeneration: 7}, inventory: [inv(0, {}), inv(1, {favorite: 1}), inv(2, {bound: 1}), inv(3, {expireTime: 9}), inv(4)]}});
+  assert.equal(out.available, true, out.reason);
+  assert.deepEqual(out.shops[0].sell.map(r => [r.locked, r.plain]), [[false, true], [true, true], [false, false], [false, false], [undefined, undefined]]);
+  assert.ok(out.inventory.every(r => !('itemIdentity' in r)));
+  // only the pushed window snapshot has the identity; the reader asks for it
+  assert.match(readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8'), /windowReaders\(charId, 'MERCHANT'\);[\s\S]{0,260}readers\.readModel\(charId, true\)/);
+});
+
+function rig({fail = 0, lose = 0} = {}) {
+  const sent = [], controller = {state: 'IDLE', detail: null, busy: false, pending: null, stateLoading: false, categoryLoading: false, snapshot: {inventoryGeneration: 1}};
+  const queue = createTradeQueue({controller, rowOf: line => (line.gone ? null : {...line, inventoryGeneration: controller.snapshot.inventoryGeneration}),
+    submit: async line => { sent.push(line.itemId); controller.state = 'SUBMITTING'; controller.busy = true; return true; }});
+  const tick = () => new Promise(resolve => setImmediate(resolve));
+  const settle = async (state = sent.length === fail ? 'REJECTED' : sent.length === lose ? 'UNCERTAIN' : 'CONFIRMED', detail = null) => {
+    controller.state = state; controller.detail = detail; controller.busy = false; controller.snapshot = {inventoryGeneration: controller.snapshot.inventoryGeneration + 1}; queue.step(); await tick(); };
+  return {sent, controller, queue, tick, settle};
+}
+const lines = n => Array.from({length: n}, (_, i) => ({itemId: i + 1, inventoryIndex: i, quantity: 1, unitPrice: 1}));
+
+test('queue: twelve kinds, one at a time, in order, each once', async () => {
+  const r = rig(); assert.ok(r.queue.start(lines(12))); await r.tick(); assert.equal(r.queue.start(lines(2)), false, 'a second press adds nothing');
+  for (let i = 1; i <= 12; i++) { assert.equal(r.sent.length, i); r.queue.step(); await r.tick(); assert.equal(r.sent.length, i, 'updates before the result send nothing'); await r.settle(); }
+  assert.deepEqual(r.sent, lines(12).map(l => l.itemId)); assert.deepEqual([r.queue.done, r.queue.left, r.queue.running, r.queue.reason], [12, 0, false, '']);
+});
+test('queue: a refusal at the sixth stops there and says so', async () => {
+  const r = rig({fail: 6}); r.queue.start(lines(9)); await r.tick(); for (let i = 0; i < 6; i++) await r.settle(undefined, i === 5 ? '背包資料已更新' : null);
+  assert.deepEqual([r.queue.done, r.queue.left, r.queue.running, r.queue.reason, r.sent.length], [5, 4, false, '背包資料已更新', 6]);
+  await r.settle('CONFIRMED'); assert.equal(r.sent.length, 6);
+});
+test('queue: an English code is never shown; no answer, a changed price or a gone row stops', async () => {
+  let r = rig({fail: 1}); r.queue.start(lines(2)); await r.tick(); await r.settle('REJECTED', 'MERCHANT_STALE'); assert.equal(r.queue.reason, '伺服器沒有接受');
+  for (const state of ['UNCERTAIN', 'CLOSED', 'CHECKING']) { r = rig(); r.queue.start(lines(2)); await r.tick(); await r.settle(state); assert.equal(r.queue.running, false, state); assert.match(r.queue.reason, /以背包為準/); assert.equal(r.sent.length, 1); }
+  r = rig(); r.queue.start([{...lines(1)[0], gone: true}]); await r.tick(); assert.deepEqual([r.sent.length, r.queue.running], [0, false]);
+});
+test('queue: waits for the pushed bag before the next one', async () => {
+  const sent = [], controller = {state: 'IDLE', snapshot: {inventoryGeneration: 2}}; let generation = 2;
+  const queue = createTradeQueue({controller, rowOf: line => ({...line, inventoryGeneration: generation}), submit: async line => { sent.push(line.itemId); }});
+  queue.start(lines(2)); await new Promise(setImmediate); controller.state = 'CONFIRMED'; controller.snapshot = {inventoryGeneration: 3}; queue.step(); await new Promise(setImmediate);
+  assert.equal(sent.length, 1); generation = 3; queue.step(); await new Promise(setImmediate); assert.equal(sent.length, 2);
+});
+test('closed, connection lost or switched away: stops at what is sold, and coming back sends nothing', async () => {
+  for (const [name, away] of Object.entries({
+    close: (r) => r.queue.stop('已停止'),
+    'connection lost': (r, page) => { page.lockHidden = false; page.observed(); },
+    'switched away': (r, page) => { page.hidden = true; page.listeners.visibilitychange(); },
+  })) {
+    const page = {hidden: false, lockHidden: true, listeners: {}, observed: null, off: 0};
+    globalThis.document = {get hidden() { return page.hidden; }, querySelector: s => (s === '#connectionLock' ? {classList: {contains: () => page.lockHidden}} : null),
+      addEventListener: (type, fn) => { page.listeners[type] = fn; }, removeEventListener: () => { page.off++; }};
+    globalThis.MutationObserver = class { constructor(fn) { page.observed = fn; } observe() {} disconnect() { page.off++; } };
+    const r = rig(), unwatch = stopWhenAway(r.queue); r.queue.start(lines(9)); await r.tick(); await r.settle(); await r.settle(); assert.equal(r.sent.length, 3);
+    away(r, page);
+    assert.deepEqual([r.queue.running, r.queue.done, r.queue.left], [false, 2, 7], name);
+    page.hidden = false; page.lockHidden = true; page.observed(); page.listeners.visibilitychange(); await r.settle(); await r.settle(); // back again, and the late result arrives
+    assert.equal(r.sent.length, 3, `${name}: nothing more is sent`); assert.equal(r.queue.running, false); unwatch(); assert.equal(page.off, 2);
+  }
+});
+test('the list keeps nothing in storage, and both keys end at the World Tree services', () => {
+  const tidy = readFileSync(new URL(D + 'bag-tidy.mjs', import.meta.url), 'utf8'), queue = readFileSync(new URL(D + 'trade-queue.mjs', import.meta.url), 'utf8');
+  const list = readFileSync(new URL(D + 'trade-list.mjs', import.meta.url), 'utf8');
+  for (const source of [tidy, queue, list]) assert.doesNotMatch(source, /Storage|setInterval|setTimeout|fetch\(/);
+  assert.match(tidy, /done: home\}/); assert.match(tidy, /back\.addEventListener\('click', home\)/); assert.match(tidy, /data-tab="quests"/);
+});

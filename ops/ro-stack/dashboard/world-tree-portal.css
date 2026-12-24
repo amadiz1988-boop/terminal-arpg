@@ -2,7 +2,7 @@
 .legacy-retired, .legacy-retired[hidden] { display: none !important; }
 /* World Tree home (12/24): one sheet of the shared glass (liquid-glass.css .lg-panel), the only blur on the page. On it, each service card (the field fill and .lg-rim, no blur of its own)
  * shows the character on duty (world-tree-home.mjs); only the corner under the text is darkened. */
-.world-tree-window { position: relative; }
+.world-tree-window { position: relative; margin-bottom: 52px; } /* scrolled to the end, the chat key is below the last card */
 .world-tree-portal { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(84px, auto); gap: 8px; padding: 12px; }
 .world-tree-portal > h2 { margin: 0; align-self: center; padding-left: 4px; color: #fff; font-size: 20px; }
 #game .world-tree-portal > button { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; min-height: 84px; overflow: hidden; margin: 0; padding: 10px 12px;
@@ -24,6 +24,74 @@
   .world-tree-portal { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(120px, auto); }
   .world-tree-portal > h2 { grid-column: span 3; }
 }
+/* 整理背包 (bag-tidy.mjs): the card at the top, and its sale list over the merchant window. */
+.world-tree-tidy { position: relative; grid-column: 1 / -1; display: grid; gap: 8px; padding: 12px; }
+.world-tree-tidy p { display: flex; align-items: baseline; justify-content: space-between; margin: 0; }
+.world-tree-tidy b { font-size: 17px; }
+.world-tree-tidy small { color: var(--lg-ink-soft); font-size: 13px; font-weight: 600; }
+.world-tree-tidy-row { display: flex; align-items: center; gap: 8px; }
+.world-tree-tidy-row > small { flex: none; margin-left: auto; }
+.world-tree-tidy-icons { display: flex; gap: 6px; min-height: 30px; overflow: hidden; }
+.world-tree-tidy-icons > span { width: 30px; height: 30px; flex: none; }
+.world-tree-tidy-icons img { width: 100%; height: 100%; object-fit: contain; }
+#game .world-tree-tidy button { position: relative; flex: 1; min-height: 46px; margin: 0; border: 0; border-radius: var(--lg-r-key); color: var(--lg-ink); font-size: 16px; font-weight: 700; text-shadow: none; }
+#game .world-tree-tidy button.lg-key { background: var(--lg-key); }
+#game .world-tree-tidy button:not(.lg-key) { background: var(--lg-field); box-shadow: none; }
+#game .world-tree-tidy button:disabled { opacity: .55; }
+.world-tree-tidy-store > .lg-rim { border-radius: var(--lg-r-key); }
+/* The sell list's place until the shared service frame has it: between the character row and the bottom menu, both stay visible. */
+.bag-tidy-layer { position: fixed; z-index: 60; inset: calc(78px + env(safe-area-inset-top)) 0 calc(38px + env(safe-area-inset-bottom)); display: flex; justify-content: center; padding: 0 8px 4px; }
+.bag-tidy-sheet { position: relative; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; width: min(460px, 100%); height: 100%; padding: 10px 10px 12px; border-radius: var(--lg-r-panel);}
+.bag-tidy-sheet.lg-over { --lg-panel: var(--lg-note); } /* text sits on the sheet itself: the darker shared fill */
+.bag-tidy-open .shop-scene > .town-service-window { visibility: hidden; } /* the old windows under the list */
+.bag-tidy-sheet > header { display: flex; align-items: center; justify-content: space-between; padding-left: 8px; }
+.bag-tidy-sheet h3 { margin: 0; font-size: 19px; }
+/* trade-list.mjs: fills its container (about 390 x 360 and up), only the rows scroll. */
+.trade-list { position: relative; display: flex; flex: 1; flex-direction: column; gap: 6px; min-height: 0; color: var(--lg-ink); font: 600 15px/1.3 system-ui, sans-serif; }
+:is(.trade-list, .bag-tidy-sheet > header) button { position: relative; min-width: 0; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: var(--lg-r-key); background: var(--lg-field); box-shadow: none; color: var(--lg-ink); font: inherit; font-weight: 700; text-shadow: none; }
+.bag-tidy-sheet > header > button.lg-rim { padding: 0 18px; }
+.trade-list button:disabled { opacity: .55; }
+.trade-list [hidden] { display: none !important; }
+.trade-tabs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.trade-list .trade-tabs button { display: grid; align-content: center; justify-items: center; border-radius: 14px; font-size: 14px; }
+.trade-tabs small { color: var(--lg-ink-soft); font-size: 12px; font-weight: 600; }
+.trade-list :is(.trade-tabs button[aria-selected='true'], .lg-key) { background: var(--lg-key); }
+.trade-bar { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 8px; font-size: 14px; }
+.trade-list .trade-bar button { padding: 0 16px; }
+.trade-note { margin: 0; padding: 9px 12px; border-radius: var(--lg-r-field); background: var(--lg-note); color: var(--lg-ink); font-size: 14px; line-height: 1.45; }
+.trade-rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.trade-row { position: relative; display: grid; grid-template-columns: 24px 34px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 52px; margin-bottom: 5px; padding: 4px 12px; box-sizing: border-box; border-radius: var(--lg-r-field); background: var(--lg-field); }
+.trade-row > * { pointer-events: none; }
+.trade-list .trade-hit { position: absolute; inset: 0; border-radius: inherit; background: none; pointer-events: auto; opacity: 1; }
+.trade-tick { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgb(255 255 255 / 70%); }
+.trade-hit[aria-pressed='true'] + .trade-tick { background: rgb(46 108 230) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='m6 11.5 3.4 3.4L16 8' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); box-shadow: none; }
+.trade-icon { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 10px; background: rgb(214 224 244 / 34%); } /* dark item art stays visible */
+.trade-icon :is(span, img) { width: 28px; height: 28px; object-fit: contain; }
+.trade-name { overflow-wrap: anywhere; }
+.trade-list .trade-count { position: relative; display: block; min-width: 48px; min-height: 18px; border-radius: 0; background: none; color: var(--lg-ink-soft); font-size: 13px; font-weight: 600; text-align: left; text-decoration: underline rgb(255 255 255 / 50%); text-underline-offset: 3px; pointer-events: auto; }
+.trade-count::before { content: ''; position: absolute; inset: -18px -14px -8px -6px; } /* 44 high under the thumb */
+.trade-value { font-weight: 700; text-align: right; }
+.trade-amount { display: grid; grid-column: 1 / -1; grid-template-columns: 52px 1fr 52px 76px; gap: 6px; padding: 2px 0 6px; }
+.trade-row > .trade-amount { pointer-events: auto; }
+.trade-list .trade-amount button { z-index: 1; font-size: 18px; }
+.trade-amount input { position: relative; z-index: 1; box-sizing: border-box; min-width: 0; width: 100%; height: 44px; border: 1px solid rgb(255 255 255 / 45%); border-radius: 12px; background: var(--lg-field); color: var(--lg-ink); font: 700 18px/1 system-ui, sans-serif; text-align: center; }
+.trade-split { margin: 0; padding: 6px 8px; color: var(--lg-ink-soft); font-size: 13px; }
+.trade-row.locked :is(.trade-tick, .trade-icon) { opacity: .45; }
+.trade-row.locked .trade-value { grid-column: 4; }
+.trade-star { grid-column: 5; width: 22px; height: 22px; background: var(--lg-ink); clip-path: polygon(50% 4%, 62% 36%, 96% 38%, 69% 59%, 79% 93%, 50% 73%, 21% 93%, 31% 59%, 4% 38%, 38% 36%); }
+.trade-row:not(.locked) .trade-star { display: none; }
+.trade-row.sent .trade-value { text-decoration: line-through; }
+.trade-sum { display: flex; align-items: baseline; justify-content: space-between; padding: 0 8px; }
+.trade-sum b { font-size: 18px; }
+.trade-keys { display: flex; gap: 8px; }
+.trade-list .trade-keys button { flex: 1; min-height: 50px; font-size: 17px; }
+.trade-list .trade-keys .trade-plain { flex: 0 0 104px; }
+.trade-confirm { position: absolute; z-index: 2; inset: auto 0 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; max-height: 100%; padding: 16px 12px 12px; border-radius: 22px; background: rgb(12 20 42 / 96%); }
+.trade-confirm :is(h3, p) { margin: 0 4px; }
+.trade-confirm h3 { font-size: 18px; }
+.trade-confirm p { color: var(--lg-ink-soft); font-size: 14px; }
+.trade-confirm .trade-row { grid-template-columns: 34px minmax(0, 1fr) auto; }
+.trade-list[data-phase='confirm'] > :not(.trade-confirm) { visibility: hidden; }
 /* G8L-197 bounded travel overlay for 「回世界樹」 and off-hub 轉蛋; below the arrival toast (1300). */
 .world-tree-travel-overlay { position: fixed; inset: 0; z-index: 1250; display: grid; place-items: center; background: rgb(0 0 0 / 72%); color: #fff; touch-action: none; }
 .world-tree-travel-overlay[hidden] { display: none; }

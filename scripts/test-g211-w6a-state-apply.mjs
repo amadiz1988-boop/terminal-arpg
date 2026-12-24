@@ -317,7 +317,7 @@ const stamp = derived => ({character: {charId: 7}, derived, partial: true});
 // F119 (near), N-SKILL (sk), N-STATS2 (stats.d), W-A (notice), #262 (*Maxed), patch and service frames write.
 const BODY_CASES = [
   ['mode (W6-B projection)', 'mode', stamp({agentMode: 'MANUAL'}), ['afk', 'automation']],
-  ['slots (W6-B projection, F038)', 'slots', stamp({inventorySlots: [5, 100]}), []],
+  ['slots (W6-B projection, F038)', 'slots', stamp({inventorySlots: [5, 100], inventoryMaxSlots: [100, 100]}), []],
   ['near monsters (F119)', 'near', stamp({monsters: [{id: 1, x: 2, y: 3}]}), ['minimap']],
   ['near players (F119)', 'near', stamp({players: [{id: 9, x: 2, y: 3}]}), ['minimap']],
   ['near count (F119)', 'near', stamp({mapPlayerCount: 3}), ['minimap']],

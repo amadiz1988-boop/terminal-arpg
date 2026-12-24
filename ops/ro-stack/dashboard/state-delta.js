@@ -101,6 +101,7 @@
     pair(f.hp, 'hp', 'maxHp', derived);
     pair(f.sp, 'sp', 'maxSp', derived);
     pair(f.weight, 'weight', 'maxWeight', derived);
+    pair(f.slots, 'inventorySlots', 'inventoryMaxSlots', derived); // 整理背包 (bag-tidy.mjs)
     if (f.zeny !== undefined) { character.zeny = f.zeny; derived.zeny = f.zeny; }
     if (f.wallet !== undefined) derived.wallet = f.wallet;
     if (Number.isSafeInteger(f.tpAt)) derived.teleportAvailableAt = f.tpAt; // PK-N6: Native's teleport cooldown deadline (server epoch s, 0 = none)
