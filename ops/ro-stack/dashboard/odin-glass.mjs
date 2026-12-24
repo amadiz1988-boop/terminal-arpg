@@ -388,7 +388,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
       if (beads) for (const b of beads.list) { if (n >= drops.cap) break; const k = Math.min(1, 1 / asp), a = n * 4, c = a + drops.cap * 4; if (b.v > 0) rain.mark(b.x * size[0], b.y * size[1] + b.r * 0.3 * k, b.r * 0.66 * k, size); drops.data.set([b.x * size[0], b.y * size[1], b.r * 0.55 * k, Math.min(0.55, b.v * 2.6) + 0.06], a); drops.data.set([(n * 0.618) % 1, Math.min(1, b.a), 0, b.v], c); drops.data.fill(0, a + drops.cap * 8, a + drops.cap * 8 + 4); n++; } // 被手指推開的水珠（R2 ③）
       if (first) drops.put(g); // 這一格的水滴資料現在就傳（還沒開始畫最後那一趟）
     } else if (rainAt !== null) { rain.clear(); rainAt = null; }
-    if (!small) freeWater(); // 乾了、霧散了：縮圖、水珠資料都還回去
+    if (!(ovm ? held : small)) freeWater(); // 乾了、霧散了：縮圖、水珠資料都還回去（疊上去版手上那張縮圖浮塵還要看，留著）
     const lazy = part('coarse') && !mask && !beads && frames % 2 === 0 && t - pathAt < 50, path = water ? drops.path(g, rain, lazy) : null; if (water && !lazy) pathAt = t; // 省力玻璃：路徑圖隔一格才上傳（水滴照樣每格算，圖晚一格；畫面很慢、手擦中照舊每格傳）。和縮圖錯開：縮圖在偶數格做（上面的 keep），路徑圖在奇數格傳，兩格差不多重
     // 光圖（1/4）：鏡頭在動每幀畫，不動時每 GLASS.lightMs 畫一次（雲飄得慢）
     const dry = p.pane > 0.001, X2 = dry ? ensure(W, H, 'd') : giveBack('d') ?? null, view = camera(), dt = driftAt === null ? 0 : Math.min(1, Math.max(0, t - driftAt) / 1000); driftAt = t;
