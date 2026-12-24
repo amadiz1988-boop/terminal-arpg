@@ -135,13 +135,18 @@ test('色碼：照 Legacy formatMsgToHtml，^RRGGBB 轉成顏色節點，^000000
 
 test('說明不重複上面已經顯示的欄位：值相同才拿掉，沒顯示或不一樣的留著', () => {
   const { detail } = kit();
-  const armor = { stats: [{ label: '類型', value: '裝備' }, { label: 'DEF', value: '20' }, { label: '裝備部位', value: '鎧甲' }], requirements: ['需求等級：40'] };
+  const armor = { stats: [{ label: '類型', value: '裝備' }, { label: '防禦', value: '20' }, { label: '裝備部位', value: '鎧甲' }], requirements: ['需求等級：40'] };
   expect(detail.dropShownFields(['專為冒險者製作的衣服。', '系列 : ^777777鎧甲^000000  防禦 :  ^77777720^000000', '裝備 : ^777777全職業^000000'], armor)).toEqual(['專為冒險者製作的衣服。']);
   expect(detail.dropShownFields(['系列: 鎧甲 防禦: 20'], armor)).toEqual([]);
   // 值不同、上面沒有、職業有限制：都留著
-  const keep = ['系列 : ^777777披肩^000000  防禦 : ^77777725^000000', '攻擊 : ^77777717^000000', '武器等級 : 1', '裝備 : ^777777初學者以外的全職業^000000', '要求等級 : ^777777無^000000'];
+  const keep = ['防禦 : ^77777725^000000', '攻擊 : ^77777717^000000', '武器等級 : 1', '裝備 : ^777777初學者以外的全職業^000000', '要求等級 : ^777777無^000000'];
   expect(detail.dropShownFields(keep, armor)).toEqual(keep);
   expect(detail.dropShownFields(['系列 : ^777777鎧甲^000000  防禦 : ^77777725^000000', '要求等級 : ^77777740^000000'], armor)).toEqual(['防禦 : ^77777725^000000']);
+  // 防具的系列＝部位，換個說法也拿掉；武器的系列是種類、服飾和影子是另一類裝備，留著。只有底線的分隔行拿掉
+  const at = (slot: string) => ({ stats: [{ label: '裝備部位', value: slot }] });
+  expect(detail.dropShownFields(['圍巾式的斗篷。', '系列: 披挂用 防禦: 8', '^ffffff_^000000', '__'], at('披肩'))).toEqual(['圍巾式的斗篷。', '防禦: 8']);
+  expect(detail.dropShownFields(['系列 : 短劍', '系列 : 盾牌'], at('右手'))).toEqual(['系列 : 短劍', '系列 : 盾牌']);
+  expect(detail.dropShownFields(['系列 : 服飾裝備', '系列 : 影子裝備'], at('披肩'))).toEqual(['系列 : 服飾裝備', '系列 : 影子裝備']);
   expect(detail.dropShownFields(['系列 : ^777777鎧甲^000000'], {})).toEqual(['系列 : ^777777鎧甲^000000']);
 });
 
