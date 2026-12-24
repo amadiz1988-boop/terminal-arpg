@@ -102,7 +102,7 @@ void test('拖痕: 貼地爬的（蠍子）留一條連著的淺痕——寬約�
 });
 
 void test('腳印表: 同一塊地重複踩不會越疊越深；滿了蓋掉最舊的；風大填得快；填平就不畫', () => {
-  const ink = (p, i) => p.data[i * 54 + 7], p = createPrints((x, z) => x * 0.1);
+  const ink = (p, i) => p.data[i * 54 + 7], p = createPrints(x => x * 0.1);
   p.stamp(KIND.shoe, 5, 5, 1, 0); near(p.data[1], -p.data[0] * 0.1, 1e-5, 'each corner lies on the ground'); p.stamp(KIND.shoe, 5.05, 5, 1, 0); p.stamp(KIND.shoe, 5.1, 5, 1, 0); p.stamp(KIND.shoe, 6.2, 5, 1, 0);
   assert.equal(ink(p, 2), 1); assert.equal(ink(p, 3), 1); near(ink(p, 1), PRINTS.worn, 1e-6, 'the one just under'); near(ink(p, 0), PRINTS.worn ** 2, 1e-6, 'two prints down'); assert.ok(ink(p, 0) + ink(p, 1) + ink(p, 2) < 1.6, 'three steps on one spot stay lighter than two prints');
   assert.deepEqual(p.live(), [[0, 4]]); assert.deepEqual(p.take(), [[0, 4]]); assert.deepEqual(p.take(), [], 'nothing new, nothing sent'); p.step(PRINTS.life - 1, 0); assert.deepEqual(p.live(), [[0, 4]]); p.step(1.1, 0); assert.deepEqual(p.live(), [], 'filled in');
@@ -238,7 +238,7 @@ const PICTURE = { frames: [{ type: 0, width: 35, height: 70, data: new Uint8Arra
 function stage({ soil = null, list = null } = {}) {
   let t = 1000; const { gl, calls } = fakeGl(), draws = [], me = someone(10, 10, { objecttype: 0 }), all = list ?? [me], glState = { blend: ['A', 'B', 'C', 'D'], program: 'before', depthMask: true }, sent = [];
   const real = gl, wrap = new Proxy(real, { get: (o, k) => (k === 'drawArrays' ? (mode, first, n) => { draws.push(n); } : k === 'uniform4fv' ? (l, v) => { sent.push([l?.n, v.length]); } : k === 'useProgram' ? p => { calls.push(['use', p]); } : Reflect.get(o, k)) });
-  const touch = installTouch({ gl: wrap, glState, WebGL: { createShaderProgram: (g, vs) => ({ vs }) }, EntityManager: { forEach: fn => all.forEach(fn), get: id => all.find(e => e.GID === id) ?? null }, EffectManager: {}, Client: { loadFile: name => (/\.act$/.test(name) ? POSES : PICTURE) }, Camera: { direction: 0, zoom: 125 }, hero: () => all[0], surface: () => ({ tex: {}, grid: [4, 4] }), noise: {}, height: () => 0, now: () => t });
+  const touch = installTouch({ gl: wrap, glState, WebGL: { createShaderProgram: (g, vs) => ({ vs }) }, EntityManager: { forEach: fn => all.forEach(fn), get: id => all.find(e => e.GID === id) ?? null }, EffectManager: {}, Client: { loadFile: name => (name.endsWith('.act') ? POSES : PICTURE) }, Camera: { direction: 0, zoom: 125 }, hero: () => all[0], surface: () => ({ tex: {}, grid: [4, 4] }), noise: {}, height: () => 0, now: () => t });
   touch.onMap(soil === null ? null : { kinds: new Uint8Array(400 * 400).fill(soil), width: 400, height: 400 });
   const plan = more => ({ tick: t, view: EYE, proj: LENS, rain: 0, wet: 0, sand: 0, wind: [1, 0.2], gust: 0.3, tint: [1, 1, 1], sun: [0.6, 0.8], share: 1, zoom: 125, ...more });
   return { touch, me, draws, calls, sent, now: () => t, frame(more, ms = 16.7) { t += ms; const from = calls.length; draws.length = 0; const drawn = touch.frame(plan(more)); return { drawn, calls: calls.slice(from) }; }, ground() { draws.length = 0; touch.ground(EYE, LENS, [0.5, -0.7, 0.5], null); return [...draws]; } };
