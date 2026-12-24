@@ -744,6 +744,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       boot(mapAlias);
       strike ??= install({ Renderer, MapRenderer, EntityManager, Entity, SpriteRenderer, Camera, PostProcess, Damage, GraphicsSettings, Client, DB,
         SoundManager, AudioPreferences, Session, Altitude, lazyPost, reel: immersive.reel, flying: immersive.flying, elite: job => mobHpBar.elite(job), race: job => mobHpBar.race(job), glass, npc: tables?.npc,
+        covered: () => !OccluderFade.isActive() || OccluderFade.getStrength() > 0, // 主角現在有沒有被樹、房子擋住（原廠的遮擋淡出；沒開就不知道，當有）
         rested: () => balance.level <= 1 }); // 現在不吃力：斷界自己降的分級可以回來了。用 ≤1：怪群在的時候手機固定讓在第 1 級，要 12 隻以上才能出招，等 0 就永遠等不到
       return strike;
     },

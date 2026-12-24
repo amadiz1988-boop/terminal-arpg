@@ -52,7 +52,7 @@ export function installStageStrike(L, options) {
     onTap: options.onTap,
     glow: () => globalThis.roOdinEyeGlow, vibrate: pattern => globalThis.navigator?.vibrate?.(pattern),
     postSize: () => { const k = GraphicsSettings.performanceMode ? 0.75 : 1; return [Math.floor(gl.canvas.width * k), Math.floor(gl.canvas.height * k)]; },
-    hero() { const e = Session.Entity; if (!e?.position) return null; const p = at(e.position); return p.front ? { x: p.x, y: p.y, h: p.cell * 2.9 } : null; },
+    covered: L.covered, hero() { const e = Session.Entity; if (!e?.position) return null; const p = at(e.position); return p.front ? { x: p.x, y: p.y, h: p.cell * 2.9 } : null; },
     heroHide(on) { const c = Session.Entity?.effectColor; if (!c) return; if (on) { alpha = c[3]; c[3] = 0; } else if (alpha !== null) { c[3] = alpha; alpha = null; } },
     // part：沒給＝主角和他身上的星雲（定格時的那一張）；'mask' 負片的遮罩：主角塗成紅、擋在他前面的塗成綠（邊緣照原圖的柔邊）；'hero' 只有塗成紅的主角（四種手勢：路從他腳下過，沒有負片）；'cloud' 只有星雲
     heroDraw(g, part) {
