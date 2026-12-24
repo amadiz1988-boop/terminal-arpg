@@ -57,6 +57,19 @@ test('locked stays, valuables are asked about, 全選 keeps to its group, a stop
     const cards = await page.evaluate(() => [...document.querySelectorAll('.trade-row')].map(e => e.getBoundingClientRect())); assert.equal(cards[0].y, cards[1].y);
     assert.ok(cards.find(box => box.y > cards[0].y).y >= cards[0].y + cards[0].height, 'the second line of cards is below the first');
     await page.evaluate(() => window.list.setReady(false)); assert.ok(await key.isDisabled());
+    // the star: shown at once, a locked item loses its tick, a refusal puts it back; no star key without the server's fv
+    await page.evaluate(async () => {
+      const {createTradeList} = await import('/trade-list.mjs'), root = document.querySelector('.bag-tidy-sheet'); root.replaceChildren(); root.style.height = '436px'; window.locks = [];
+      window.list = createTradeList({verb: '賣出', first: '雜物', start() {}, stop() {}, done() {}, lock: (item, locked) => new Promise(resolve => { window.locks.push([item.itemId, locked]); window.answer = resolve; })});
+      window.bag = locked => [1, 2, 3].map(id => ({key: `${id}`, item: {itemId: id, name: `物${id}`, ...(id < 3 && {fv: Number(id === 1 && locked)})}, quantity: 1, unitPrice: 5, group: '雜物', locked: id === 1 && locked, fixed: id === 1 && locked, ticked: !(id === 1 && locked)}));
+      root.append(window.list.element); window.list.setLines(window.bag(false));
+    });
+    const star = page.locator('.trade-row', {hasText: '物1'}).locator('button.trade-star'), on = () => star.getAttribute('aria-pressed'); assert.equal(await page.locator('button.trade-star').count(), 2);
+    const size = await star.boundingBox(); assert.ok(size.width >= 44 && size.height >= 44); assert.equal(await key.innerText(), '賣出 3 種');
+    await star.click(); assert.deepEqual([await on(), await key.innerText()], ['true', '賣出 2 種']); await star.click(); assert.deepEqual(await page.evaluate(() => window.locks), [[1, true]], 'one at a time');
+    await page.evaluate(() => window.answer('背包剛更新')); await page.locator('.trade-note', {hasText: '背包剛更新'}).waitFor(); assert.equal(await on(), 'false');
+    await star.click(); await page.evaluate(() => { window.answer(''); window.list.setLines(window.bag(true)); }); assert.equal(await on(), 'true'); assert.ok(await page.locator('.trade-row', {hasText: '物1'}).locator('.trade-hit').isDisabled());
+    await star.click(); assert.equal(await on(), 'false'); assert.deepEqual(await page.evaluate(() => window.locks.at(-1)), [1, false]);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 });

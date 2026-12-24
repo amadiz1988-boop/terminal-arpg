@@ -299,6 +299,7 @@ const browserFiles = [
   "idle-splash.css",
   "idle-splash.js",
   "index.html",
+  "item-lock.mjs",
   "item-name.mjs",
   "item-optimistic.js",
   "job-change-contract.mjs",

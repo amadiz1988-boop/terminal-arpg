@@ -53,10 +53,10 @@ test('merchant snapshot: the lock travels on the sell row, the identity stays ho
   assert.match(readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8'), /windowReaders\(charId, 'MERCHANT'\);[\s\S]{0,260}readers\.readModel\(charId, true\)/);
 });
 
-function rig({fail = 0, lose = 0} = {}) {
+function rig({fail = 0, lose = 0, most} = {}) {
   const sent = [], controller = {state: 'IDLE', detail: null, busy: false, pending: null, stateLoading: false, categoryLoading: false, snapshot: {inventoryGeneration: 1}};
   const queue = createTradeQueue({controller, rowOf: line => (line.gone ? null : {...line, inventoryGeneration: controller.snapshot.inventoryGeneration}),
-    submit: async line => { sent.push(line.itemId); controller.state = 'SUBMITTING'; controller.busy = true; return true; }});
+    most, submit: async picks => { sent.push(...picks.map(pick => pick.row.itemId)); controller.state = 'SUBMITTING'; controller.busy = true; return true; }});
   const tick = () => new Promise(resolve => setImmediate(resolve));
   const settle = async (state = sent.length === fail ? 'REJECTED' : sent.length === lose ? 'UNCERTAIN' : 'CONFIRMED', detail = null) => {
     controller.state = state; controller.detail = detail; controller.busy = false; controller.snapshot = {inventoryGeneration: controller.snapshot.inventoryGeneration + 1}; queue.step(); await tick(); };
@@ -81,7 +81,7 @@ test('queue: an English code is never shown; no answer, a changed price or a gon
 });
 test('queue: waits for the pushed bag before the next one', async () => {
   const sent = [], controller = {state: 'IDLE', snapshot: {inventoryGeneration: 2}}; let generation = 2;
-  const queue = createTradeQueue({controller, rowOf: line => ({...line, inventoryGeneration: generation}), submit: async line => { sent.push(line.itemId); }});
+  const queue = createTradeQueue({controller, rowOf: line => ({...line, inventoryGeneration: generation}), submit: async ([pick]) => { sent.push(pick.row.itemId); }});
   queue.start(lines(2)); await new Promise(setImmediate); controller.state = 'CONFIRMED'; controller.snapshot = {inventoryGeneration: 3}; queue.step(); await new Promise(setImmediate);
   assert.equal(sent.length, 1); generation = 3; queue.step(); await new Promise(setImmediate); assert.equal(sent.length, 2);
 });
@@ -108,4 +108,20 @@ test('the list keeps nothing in storage, and both keys end at the World Tree ser
   for (const source of [tidy, queue, list]) assert.doesNotMatch(source, /(local|session)Storage|setInterval|fetch\(/);
   for (const source of [tidy, queue]) assert.doesNotMatch(source, /setTimeout/); // the list's one timer is the long press
   assert.match(tidy, /done: home\}/); assert.match(tidy, /back\.addEventListener\('click', home\)/); assert.match(tidy, /data-tab="quests"/);
+});
+
+test('queue: a server that takes several rows gets them in batches of its size', async () => {
+  const r = rig({most: () => 5}); r.queue.start(lines(12)); await r.tick(); assert.equal(r.sent.length, 5); r.queue.step(); await r.tick(); assert.equal(r.sent.length, 5, 'nothing before the result');
+  await r.settle('CONFIRMED'); assert.deepEqual([r.sent.length, r.queue.done, r.queue.left], [10, 5, 7]); await r.settle('CONFIRMED'); await r.settle('CONFIRMED');
+  assert.deepEqual(r.sent, lines(12).map(l => l.itemId)); assert.deepEqual([r.queue.done, r.queue.left, r.queue.running, r.queue.reason], [12, 0, false, '']);
+});
+test('queue: a batch that stopped on the way counts what moved and names the row', async () => {
+  const r = rig({most: () => 50}), list = lines(6).map(l => ({...l, item: {name: `物${l.itemId}`}})); r.queue.start(list); await r.tick();
+  r.controller.stoppedAt = {index: 2, itemId: 3, reason: '倉庫滿了'}; await r.settle('CONFIRMED');
+  assert.deepEqual([r.queue.done, r.queue.left, r.queue.running, r.queue.reason, r.queue.doneLines.map(l => l.itemId), r.sent.length], [2, 4, false, '「物3」倉庫滿了', [1, 2], 6]);
+});
+test('queue: a refused sale of several moved nothing and names the row; leaving mid-way says how many are open', async () => {
+  const list = lines(4).map(l => ({...l, item: {name: `物${l.itemId}`}})), r = rig({most: () => 50}); r.queue.start(list); await r.tick();
+  r.controller.stoppedAt = {inventoryIndex: 3, itemId: 4, reason: 'ITEM_LOCKED'}; await r.settle('REJECTED', '這個道具上鎖了'); assert.deepEqual([r.queue.done, r.queue.left, r.queue.reason], [0, 4, '「物4」這個道具上鎖了']);
+  const away = rig({most: () => 50}); away.queue.start(list); await away.tick(); away.queue.stop('連線中斷'); assert.match(away.queue.reason, /送出中的那 4 種以背包為準/); await away.settle('CONFIRMED'); assert.equal(away.sent.length, 4);
 });

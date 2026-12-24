@@ -70,18 +70,22 @@ export function merchantSnapshot({ charId, accountId, state, live, model, catalo
     available: catalog.available,
     consistent: true,
     truncated: catalog.truncated === true,
+    ...(integer(catalog.batchMax, 2) ? { batchMax: catalog.batchMax } : {}), // service_shop_sell takes this many `inputs`; absent: one row per command
     reason: catalog.available ? null : 'MERCHANT_CATALOG_UNAVAILABLE',
   };
 }
 
+const sellLine = line => Array.isArray(line) && line.length === 4 && integer(line[0]) && line.slice(1).every(part => integer(part, 1)); // [slot, item, quantity, unit price]
 export function parseMerchantReceipt(value) {
   if (!value || typeof value !== 'object' || value.status !== 'CONFIRMED' ||
       !/^[0-9a-f-]{36}$/i.test(String(value.commandId ?? '')) ||
       !['BUY', 'SELL'].includes(value.operation) ||
       typeof value.npcName !== 'string' || typeof value.targetMap !== 'string' ||
-      !integer(value.itemId, 1) || !integer(value.quantity, 1) ||
-      !integer(value.inventoryIndex, value.operation === 'BUY' ? -1 : 0) ||
-      !integer(value.unitPrice) || !integer(value.totalAmount) ||
+      (value.lines === undefined
+        ? !integer(value.itemId, 1) || !integer(value.quantity, 1) || !integer(value.unitPrice) ||
+          !integer(value.inventoryIndex, value.operation === 'BUY' ? -1 : 0)
+        : value.operation !== 'SELL' || !Array.isArray(value.lines) || !value.lines.length || !value.lines.every(sellLine)) ||
+      !integer(value.totalAmount) ||
       !integer(value.zenyBefore) || !integer(value.zenyAfter) ||
       !integer(value.inventoryGenerationBefore, 1) ||
       !integer(value.inventoryGenerationAfter, 1) ||
@@ -127,4 +131,22 @@ export function merchantCommandPayload(snapshot, shop, row, operation, quantity,
     payload.inventoryGeneration = row.inventoryGeneration;
   }
   return payload;
+}
+
+// Several rows in one sale (Native sells all of them or none): picks = [{row, quantity}], rows of shop.sell. Every row passes the single sale's own checks.
+export function merchantSellPayload(snapshot, shop, picks, commandId) {
+  if (!integer(snapshot?.batchMax, 2) || picks.length < 2 || picks.length > snapshot.batchMax ||
+      new Set(picks.map(pick => pick.row.inventoryIndex)).size !== picks.length) throw new Error('MERCHANT_INTENT_INVALID');
+  for (const { row, quantity } of picks) merchantCommandPayload(snapshot, shop, row, 'SELL', quantity, commandId);
+  return { action: 'service_shop_sell', commandId, expectedRevision: snapshot.revision, npcName: shop.npcName, targetMap: shop.targetMap,
+    inventoryGeneration: snapshot.inventoryGeneration, inputs: picks.map(({ row, quantity }) => ({ inventoryIndex: row.inventoryIndex, itemId: row.itemId, quantity })) };
+}
+// The server's side of it: the command payload rebuilt from its own snapshot, or a throw.
+export function merchantSellInputs(snapshot, body, expectedRevision) {
+  const shop = snapshot?.shops?.find(entry => entry.npcName === body.npcName && entry.targetMap === body.targetMap && entry.targetMap === snapshot.map);
+  const picks = (Array.isArray(body.inputs) ? body.inputs : []).map(input => ({ quantity: input?.quantity,
+    row: shop?.sell.find(row => row.inventoryIndex === input?.inventoryIndex && row.itemId === input.itemId) }));
+  if (snapshot?.revision !== expectedRevision || snapshot.inventoryGeneration !== body.inventoryGeneration || picks.some(pick => !pick.row)) throw new Error('MERCHANT_SELECTION_STALE');
+  const { inputs } = merchantSellPayload(snapshot, shop, picks, body.commandId);
+  return { npcName: shop.npcName, targetMap: shop.targetMap, inventoryGeneration: snapshot.inventoryGeneration, inputs };
 }

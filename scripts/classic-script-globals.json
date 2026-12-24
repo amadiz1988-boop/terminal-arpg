@@ -165,7 +165,7 @@
     },
     {
       "name": "api",
-      "files": ["ops/ro-stack/dashboard/chat-emotes.mjs", "ops/ro-stack/dashboard/chat-room.mjs"],
+      "files": ["ops/ro-stack/dashboard/chat-emotes.mjs", "ops/ro-stack/dashboard/chat-room.mjs", "ops/ro-stack/dashboard/item-lock.mjs"],
       "mode": "readonly",
       "definedIn": "ops/ro-stack/dashboard/app.js"
     },
@@ -189,13 +189,13 @@
     },
     {
       "name": "lastState",
-      "files": ["ops/ro-stack/dashboard/chat-emotes.mjs", "ops/ro-stack/dashboard/chat-room.mjs"],
+      "files": ["ops/ro-stack/dashboard/chat-emotes.mjs", "ops/ro-stack/dashboard/chat-room.mjs", "ops/ro-stack/dashboard/item-lock.mjs"],
       "mode": "readonly",
       "definedIn": "ops/ro-stack/dashboard/app.js"
     },
     {
       "name": "appCommandScope",
-      "files": ["ops/ro-stack/dashboard/chat-emotes.mjs", "ops/ro-stack/dashboard/chat-room.mjs"],
+      "files": ["ops/ro-stack/dashboard/chat-emotes.mjs", "ops/ro-stack/dashboard/chat-room.mjs", "ops/ro-stack/dashboard/item-lock.mjs"],
       "mode": "readonly",
       "definedIn": "ops/ro-stack/dashboard/app.js"
     },
@@ -1980,6 +1980,24 @@
       "files": ["ops/ro-stack/dashboard/app.js"],
       "mode": "readonly",
       "definedIn": "ops/ro-stack/dashboard/player-minimap.js"
+    },
+    {
+      "name": "characterCommandMeta",
+      "files": ["ops/ro-stack/dashboard/item-lock.mjs"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "deliverAppCommand",
+      "files": ["ops/ro-stack/dashboard/item-lock.mjs"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "rejectAppCommand",
+      "files": ["ops/ro-stack/dashboard/item-lock.mjs"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
     }
   ]
 }

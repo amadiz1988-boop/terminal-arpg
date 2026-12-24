@@ -59,7 +59,7 @@ import { awaitLiveRevision as awaitLiveRevisionOnRelay } from './persistent-agen
 const notifyPersistentAgentCommand = createCommandWakeNotifier({ relay: () => stateSseBroker.relay }), persistentAgentResultWake = createCommandResultWakeReceiver();
 const moveDirect = createMoveDirect({ relay: () => stateSseBroker.relay }); // G8L-211 move direct W1: explore_move over the hub, 0 SQL
 if (!notifyPersistentAgentCommand.enabled) console.warn('COMMAND_WAKE_DISABLED');
-import { merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
+import { merchantSellInputs, merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
 import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
 import { kafraSnapshot, kafraItemStorable, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
 import {parseRefineReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
@@ -2966,6 +2966,11 @@ async function queueOwnershipCommand(
       targetInventoryIndex,
       inventoryGeneration,
     };
+  } else if (action === 'item_lock') {
+    const { itemId, inventoryIndex, locked } = body;
+    if (!Number.isSafeInteger(itemId) || itemId <= 0 || !Number.isSafeInteger(inventoryIndex) || inventoryIndex < 0 || inventoryIndex >= 100 || typeof locked !== 'boolean')
+      throw new HttpError(422, 'invalid_item_identity', 0, '', 'refused');
+    payloadObject = { itemId, inventoryIndex, locked };
   } else if (action === 'talk_to_npc') {
     const npcName = String(body.npcName ?? '');
     const targetMap = String(body.targetMap ?? '');
@@ -3025,6 +3030,9 @@ async function queueOwnershipCommand(
     } catch { throw new HttpError(409, 'CARD_SYNTHESIS_SELECTION_STALE', 0, '', 'refused'); }
   } else if (worldTree.ownsAction(action)) {
     payloadObject = await worldTree.payloadFor(account, body);
+  } else if (action === 'service_shop_sell' && body.inputs !== undefined) {
+    try { payloadObject = merchantSellInputs(await readMerchantSnapshot(account), body, expectedRevision); }
+    catch { throw new HttpError(409, 'MERCHANT_SELECTION_STALE', 0, '', 'refused'); }
   } else if (action.startsWith('service_')) {
     // Generic service actions carry an explicit NPC identity from the browser.
     const npcName = String(body.npcName ?? '');
@@ -4669,6 +4677,13 @@ async function queueItemAction(account, input) {
         account.characterId,
       ),
     );
+  }
+  if (action === 'lock') {
+    // G8L-211 上鎖: the slot, the item seen in it and the state wanted (Native item_lock; a resend changes nothing).
+    if (!serverAgent || !Number.isInteger(item.inventoryIndex) || Number(item.itemId) !== Number(input.itemId))
+      throw new HttpError(409, '道具已變動，請重新選擇', 0, 'INVENTORY_IDENTITY_MISMATCH', 'refused');
+    return await queueOwnershipCommand(account, Number(account.characterId), { action: 'item_lock', expectedRevision: STATE_REVISION,
+      commandId: input.commandId, itemId: Number(item.itemId), inventoryIndex: item.inventoryIndex, locked: input.locked });
   }
   if (!serverAgent && action === 'use' && !item.usable)
     throw new HttpError(400, '此道具無法使用', 0, '', 'refused');

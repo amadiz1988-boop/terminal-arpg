@@ -22,10 +22,10 @@ export function kafraLines(snapshot,operation,display=displayItem){
   if(deposit)return snapshot.inventory.filter(row=>!row.itemIdentity.equip&&!row.itemIdentity.equipSwitch).map(row=>line(row));
   return [...snapshot.storage.map(row=>line(row)),...(snapshot.extensions??[]).flatMap(ext=>ext.storage.map(row=>line(row,ext)))];
 }
-// The same item in the snapshot of now.
-export function kafraRow(snapshot,line,operation){
+// The same item in the snapshot of now; `taken`: rows another line of the same command has.
+export function kafraRow(snapshot,line,operation,taken=new Set()){
   const rows=operation==='DEPOSIT'?snapshot?.inventory:line.storId?snapshot?.extensions?.find(ext=>ext.storId===line.storId)?.storage:snapshot?.storage;
-  const same=(rows??[]).filter(row=>identityKey(row)===identityKey(line.row)),index=operation==='DEPOSIT'?'inventoryIndex':'storageIndex';
+  const same=(rows??[]).filter(row=>!taken.has(row)&&identityKey(row)===identityKey(line.row)),index=operation==='DEPOSIT'?'inventoryIndex':'storageIndex';
   return same.find(row=>row[index]===line.row[index])??same[0]??null;
 }
 const readPreference=readCell,savePreference=saveCell; // the same cell the World Tree home reads (kafra-themes.mjs peekKafra)
@@ -72,9 +72,9 @@ export function kafraSurface(controller,manifest){
     const used=storages().reduce((n,s)=>n+s.usedSlots,0),max=storages().reduce((n,s)=>n+s.capacity,0);return {text:`倉庫 ${used} / ${max} 格`,used,max};
   };
   const parts=Object.fromEntries([['DEPOSIT','存入'],['WITHDRAW','取出']].map(([operation,verb])=>{
-    let list;const queue=createTradeQueue({controller,say:kafraReasonMessage,rowOf:line=>kafraRow(controller.snapshot,line,operation),
+    let list;const queue=createTradeQueue({controller,say:kafraReasonMessage,rowOf:(line,taken)=>kafraRow(controller.snapshot,line,operation,taken),most:()=>controller.snapshot?.service?.batchMax,
       // The original row goes out, with its full identity and exact index; the controller owns generations, idempotency, receipt and readback.
-      submit:(line,row)=>controller.submit(row,operation,Math.min(line.quantity,row.amount)),
+      submit:picks=>picks.length>1?controller.submit(picks,operation):controller.submit(picks[0].row,operation,picks[0].quantity),
       changed:now=>{if(active)list.progress(now);if(!now.running&&now.done)film?.kafraShock();}});
     list=createTradeList({verb,start:lines=>queue.start(lines),stop:()=>queue.stop('你按了停止'),done:()=>document.querySelector('#game .tabs > button[data-tab="quests"]')?.click(),meter});
     const key=create('button','',verb);key.type='button';key.dataset.operation=operation;key.setAttribute('role','tab');
