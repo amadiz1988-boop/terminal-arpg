@@ -2952,6 +2952,26 @@
     "kind": "前端需要"
   },
   {
+    "path": "bag-junk.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "bag-tidy.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "bag-junk-items.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "trade-queue.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "trade-list.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "world-tree-return.mjs",
     "kind": "前端需要"
   },

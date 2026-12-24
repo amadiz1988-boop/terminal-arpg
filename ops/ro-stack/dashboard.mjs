@@ -1924,7 +1924,7 @@ async function readMerchantSnapshot(account) {
   // PK-N5 1b: the snapshot pushed when the window opened, else the export as before.
   const readers = windowReaders(charId, 'MERCHANT');
   if (readers.snapshot) {
-    const [state, liveRow, model] = await Promise.all([readers.readState(charId), readers.readLive(charId), readers.readModel(charId)]);
+    const [state, liveRow, model] = await Promise.all([readers.readState(charId), readers.readLive(charId), readers.readModel(charId, true)]);
     const live = { ...createLiveStatusView(liveRow, { maxAgeMs: LIVE_STATUS_MAX_AGE_MS }), accountId: liveRow.accountId };
     return merchantSnapshot({ charId, accountId, state, live, model, catalogRow: snapshotMerchantRow(readers.snapshot) });
   }

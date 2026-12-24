@@ -12,6 +12,7 @@ import {snapshot, commandId} from './kafra-test-data.mjs';
 import {createCommandResultPush, commandViewSql} from '../ops/ro-stack/command-result-push.mjs';
 import {createCommandGate} from '../ops/ro-stack/command-gate.mjs';
 import {activeRequestIntent, requestIntent, withRequestIntent} from '../ops/ro-stack/command-request-intent.mjs';
+import {mountKafraSurface, nodesOf, textOf} from './lib/kafra-surface-fixture.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 
 const context = {setTimeout, clearTimeout}; context.globalThis = context;
@@ -62,7 +63,7 @@ test('m2 late REJECTED after UNCERTAIN is terminal without another projection re
   assert.equal(h.c.snapshot, unavailable); assert.equal(h.calls.length, 2);
   const visibleText = node => [node.textContent, ...node.children.map(visibleText)].join('\n');
   assert.doesNotMatch(visibleText(ui.scene), /讀取中|道具 0 種/);
-  assert.ok(ui.elements.some(e => e.tag === 'button' && e.textContent === '核對' && !e.disabled)); h.c.detach();
+  assert.ok(nodesOf(ui.scene).some(e => e.tag === 'button' && e.textContent === '核對' && !e.disabled)); h.c.detach();
 });
 test('m2 resumed intent without any snapshot still closes on rejection without GET', async () => {
   const h = harness();
@@ -83,28 +84,7 @@ test('m1 HTTP admission refusal uses the shared Chinese reason and retains rows'
 });
 
 // Execute the full production surface function (including paint and click handlers), not a parallel view model.
-const surfaceSource = readFileSync(new URL('../ops/ro-stack/dashboard/kafra-surface.mjs', import.meta.url), 'utf8');
-class Element {
-  constructor(tag, className = '', text = '') { Object.assign(this, {tag, className, textContent: text, children: [], dataset: {}, handlers: {}, style: {}, classList: {add() {}}}); }
-  append(...nodes) { this.children.push(...nodes); }
-  replaceChildren(...nodes) { this.children = nodes; }
-  setAttribute() {}
-  addEventListener(name, fn) { this.handlers[name] = fn; }
-}
-function surface(c) {
-  const elements = [], create = (...args) => { const e = new Element(...args); elements.push(e); return e; };
-  const start = surfaceSource.indexOf('export function kafraSurface'), end = surfaceSource.indexOf('export function mountKafra');
-  const categories = surfaceSource.slice(surfaceSource.indexOf('const categories='), surfaceSource.indexOf('const readPreference='));
-  const mount = runInNewContext(categories + surfaceSource.slice(start, end).replace('export ', '') + '\nkafraSurface', {
-    ...kafra, create, roWindow: () => create('section'), resizeKafraBag: () => () => {},
-    resolveKafraTheme: () => null, readPreference: () => null, savePreference() {},
-    KAFRA_ROTATION_STORAGE_KEY: 'fixture', isKafraFilmTheme: () => false, takeKafraImage: () => null,
-    window: {roAssetResolver: {resolveItemAsset: () => ({type: 'Healing'})}}, requestAnimationFrame() {},
-    displayItem: row => row, itemIcon: () => create('img'),
-  });
-  const scene = mount(c, {}); c.update = (...args) => scene.render(...args);
-  return {scene, elements, notice: elements.find(e => e.id === 'kafraStatus')};
-}
+const surface = c => mountKafraSurface(c);
 
 test('m1 real surface uses Chinese for shared/unknown/prototype reasons in every message exit', () => {
   const h = harness(); h.c.state = 'REJECTED'; const ui = surface(h.c);
@@ -122,15 +102,14 @@ test('m2 real surface preserves both lists and counts immediately after rejected
   const h = harness(), ui = surface(h.c);
   const submitted = h.c.submit(h.before.inventory[1], 'DEPOSIT'); await flush(); await h.push(); await submitted;
   assert.equal(ui.scene.dataset.state, 'REJECTED');
-  assert.equal(ui.elements.find(e => e.className === 'town-service-storage-list').children.length, 2);
-  assert.equal(ui.elements.find(e => e.className === 'town-service-bag-grid').children.length, 2);
-  assert.equal(ui.elements.filter(e => e.textContent === '數量 2 / 600').length, 1);
+  assert.equal(ui.rows('WITHDRAW').length, 2);
+  assert.equal(ui.rows('DEPOSIT').length, 2);
+  assert.equal(ui.meter(), '倉庫 2 / 600 格');
   assert.equal(ui.notice.textContent, `交易遭拒絕：${serviceEntryMessage('STORAGE_SCRIPT_NOT_READY')}`);
   assert.equal(h.calls.length, 1); h.c.detach();
 });
-const mountedNodes = node => [node, ...node.children.flatMap(mountedNodes)];
-const mountedText = node => mountedNodes(node).map(e => e.textContent).join('\n');
-const transfers = ui => mountedNodes(ui.scene).filter(e => e.dataset.operation);
+const mountedNodes = nodesOf, mountedText = textOf;
+const transfers = ui => ui.rows();
 const manualCheck = ui => mountedNodes(ui.scene).find(e => e.tag === 'button' && e.textContent === '核對');
 function assertNeedsCheck(ui) {
   assert.doesNotMatch(mountedText(ui.scene), /讀取中|道具 0 種|STALE_[A-Z_]+/);
@@ -185,7 +164,7 @@ for (const reason of ['STALE_INVENTORY_GENERATION', 'STALE_STORAGE_GENERATION'])
         assert.equal(h.c.state, 'REJECTED'); assert.equal(h.c.busy, false); assert.equal(h.c.pending, null); assert.equal(h.store.size, 0);
         assert.equal(transfers(ui).length, 4); assert.ok(transfers(ui).every(e => e.disabled), 'obsolete rows cannot authorize another transfer');
         assert.deepEqual(h.c.snapshot.inventory, original.inventory); assert.deepEqual(h.c.snapshot.storage, original.storage);
-        assert.match(mountedText(ui.scene), /數量 2 \/ 600/); assert.match(ui.notice.textContent, /核對/);
+        assert.match(mountedText(ui.scene), /倉庫 2 \/ 600 格/); assert.match(ui.notice.textContent, /核對/);
         assertNeedsCheck(ui);
         assert.equal(await h.c.submit(row, operation), false, 'controller also refuses stale selection without POST');
         assert.deepEqual(h.calls.map(([, method]) => method), ['POST'], 'rejection never reads or resends');
@@ -280,12 +259,11 @@ function assertMountedSnapshot(ui, view, disabled = true) {
   assert.equal(rows.length, view.inventory.length + view.storage.length);
   assert.ok(rows.every(row => row.disabled === disabled));
   for (const row of rows) {
-    const inventory = row.dataset.operation === 'DEPOSIT';
-    const expected = (inventory ? view.inventory : view.storage).find(item =>
-      String(item[inventory ? 'inventoryIndex' : 'storageIndex']) === row.dataset.index);
-    assert.equal(row.children.find(child => child.tag === 'b').textContent, String(expected.amount));
+    const inventory = row.operation === 'DEPOSIT';
+    const expected = (inventory ? view.inventory : view.storage).find(item => item[inventory ? 'inventoryIndex' : 'storageIndex'] === row.index);
+    assert.equal(row.amount, expected.amount);
   }
-  assert.match(mountedText(ui.scene), new RegExp(`數量 ${view.usedSlots} / ${view.capacity}`));
+  assert.match(mountedText(ui.scene), new RegExp(`倉庫 ${view.usedSlots} / ${view.capacity} 格`));
 }
 for (const operation of ['DEPOSIT', 'WITHDRAW']) {
   for (const changed of ['inventory', 'storage', 'revision', 'identity']) {
@@ -483,9 +461,9 @@ for (const mode of ['live-not-fresh', 'read-error']) {
 test('m2 no snapshot: no endless loading or fake empty inventory; 核對 is one manual GET, never POST', async () => {
   for (const missing of [null, {consistent: false, available: false, reason: 'KAFRA_READBACK_STALE'}]) {
     const h = harness(); h.c.snapshot = missing; h.c.state = 'REJECTED'; h.c.detail = 'STORAGE_SCRIPT_NOT_READY';
-    const ui = surface(h.c), texts = () => ui.elements.map(e => e.textContent).join('\n');
+    const ui = surface(h.c), texts = () => nodesOf(ui.scene).map(e => e.textContent).join('\n');
     assert.doesNotMatch(texts(), /讀取中|道具 0 種|STORAGE_SCRIPT_NOT_READY/);
-    const check = ui.elements.find(e => e.tag === 'button' && e.textContent === '核對');
+    const check = nodesOf(ui.scene).find(e => e.tag === 'button' && e.textContent === '核對');
     assert.ok(check, 'manual snapshot check must be visible'); assert.notEqual(check.hidden, true); assert.equal(check.disabled, false);
     assert.deepEqual(h.calls, [], 'render performs no reads');
     await check.handlers.click(); await flush();
