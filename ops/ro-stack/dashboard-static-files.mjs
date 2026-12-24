@@ -387,6 +387,8 @@ const browserFiles = [
   "odin-gfx-stage.mjs",
   "odin-gfx-thunder.mjs",
   "odin-gfx-weather.mjs",
+  "odin-gfx-world-glsl.mjs",
+  "odin-gfx-world.mjs",
   "odin-gfx.mjs",
   "odin-glass-glsl.mjs",
   "odin-glass-splat-body.mjs",

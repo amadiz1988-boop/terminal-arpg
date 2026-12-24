@@ -45,8 +45,9 @@ export async function serviceMedia(modules = () => Promise.all([import('./krm-fr
 export const gfxEnhanceOn = () => { try { const v = JSON.parse(globalThis.localStorage?.getItem('ro-audio') || '{}').gfxEnhance; return v !== false && v !== 'off'; } catch { return true; } };
 export async function bakeMedia(map, { fetch = globalThis.fetch, enabled = gfxEnhanceOn, module = () => import('./odin-gfx-glsl.mjs') } = {}) {
   if (!enabled()) return [];
-  const { BAKE_MANIFEST: manifestUrl, bakeImageUrl } = await module();
+  const { BAKE_MANIFEST: manifestUrl, bakeImageUrl, worldOf, worldOn, worldUrl, WORLD_PACK } = await module();
   const response = await fetch(manifestUrl, { priority: 'low', cache: 'force-cache' }), entry = response.ok ? (await response.json())?.maps?.[map] : null;
+  const own = worldOn() ? worldOf(entry) : null; if (own) return [{ url: manifestUrl, bytes: null }, ...WORLD_PACK.files.map(k => ({ url: worldUrl(own[k]), bytes: own[k].bytes }))]; // 世界光影包開著：舞台抓的是這四個檔，不抓舊的那張
   return entry && typeof entry.file === 'string' && Number.isSafeInteger(entry.bytes) ? [{ url: manifestUrl, bytes: null }, { url: bakeImageUrl(entry), bytes: entry.bytes }] : [];
 }
 
