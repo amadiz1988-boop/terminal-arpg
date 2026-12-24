@@ -199,7 +199,7 @@ const PAGE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content
 <section class="window combat-window odin-eye-full" id="win" style="position:relative;width:${VW}px;height:${VH}px;margin:0">
 <canvas style="position:absolute;left:${CX}px;top:${CY}px;width:${PW}px;height:${PH}px;pointer-events:none"></canvas>
 <div class="console" id="log" style="position:absolute;inset:0"></div>
-<style>html.odin-fs #log { touch-action: none; }</style><button id="npc" type="button" style="position:absolute;left:250px;top:150px;width:40px;height:40px">NPC</button></section><script type="module">
+<style>html.odin-fs #log { touch-action: none; }</style><button id="npc" type="button" style="position:absolute;left:250px;top:70px;width:40px;height:40px">NPC</button></section><script type="module">
 const out = window.__out = { ready: false };
 try {
   const { installGlass } = await import('/odin-glass.mjs');
@@ -278,7 +278,7 @@ async function stroke(page, touch, pts) {
   for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 12)); for (let k = 1; k <= n; k++) { await touch('touchMove', [[a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]]); await page.clock.runFor(16); } }
   await touch('touchEnd', []); await page.clock.runFor(300);
 }
-const FOG_EDGE = [CX + 6, 330], CLEAN = [CX + PW / 2 + 40, CY + PH / 2 - 60], STICK = [70, 700], TAP = [200, 250]; // CLEAN：主角旁的淡霧區（R2：起手轉鏡頭）；TAP：整片霧上（純點一下照原本）
+const FOG_EDGE = [CX + 6, 330], CLEAN = [CX + PW / 2 + 40, CY + PH / 2 - 60], STICK = [70, 700], TAP = [200, 85]; // CLEAN：主角旁的淡霧區（R2：起手轉鏡頭）；TAP、#npc：上緣的霧上（中間 12/24 起沒有霧；純點一下照原本）
 // 同一套手勢，玻璃開／關各跑一次：送出的移動指令、轉鏡頭、縮放、點 UI、一般視窗捲動、擦痕
 async function gestures(page, touch, on) {
   await page.evaluate(v => { window.scrollTo(0, 0); window.glassOn = v; window.glass.force({ weather: 'fog', ms: Date.parse('2026-12-10T12:00:00+08:00') }); window.frame(); window.frame(); window.x.update({ allowed: true, dir: null, near: [] }); }, on);
