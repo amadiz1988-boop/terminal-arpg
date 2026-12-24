@@ -653,7 +653,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
           leave(true);
         },
         diagnostics: () => ({ map, failed: failed ? String(failed) : null, ...packets.diagnostics(), tw: gate.counts(), guard: guard.counts(), crowd: crowd.counts() }), room: kind => crowd.room(kind), hit: ids => crowd.hit(ids),
-        evict: id => { gate.pass({ e: 'out', id }); EntityManager.remove(id); }, restore: event => { if (own === feed && !failed) packets.feed(event); }, // 會生活的城鎮：收掉、還原伺服器送來的那一位（當下就放回去，不重新排隊）
+        evict: id => { gate.pass({ e: 'out', id }); EntityManager.remove(id); }, restore: event => { if (own === feed && !failed) give(event); }, // 會生活的城鎮：收掉、還原伺服器送來的那一位（當下就放回去，不重新排隊）
         local: event => own === feed && !failed && map !== null && !parked && !queue && give(event), // a picture-only event (odin-tw-chatter)
         admit: now => { if (own === feed && !failed && map !== null && !parked && !queue) try { for (const one of crowd.admit()) for (const event of gate.pass(one)) yieldTo(event); for (const event of gate.admit(now)) give(event); } catch (error) { fail(error); } }, twWaiting: () => gate.waiting(), // in minimapFrame
       };

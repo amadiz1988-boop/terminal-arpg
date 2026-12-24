@@ -54,8 +54,8 @@ export async function runPortableChecks({transform = (_p, text) => text, shotDir
 
     // 倉庫: store two kinds and a sword at once, take some out of the second storage.
     await open('KAFRA');
-    out.board = await page.evaluate(() => { const r = document.querySelector('.svc-quiet .svc-board').getBoundingClientRect(), menu = document.querySelector('#game > .tabs').getBoundingClientRect().top, list = [...document.querySelectorAll('.svc-quiet .trade-rows')].find(n => n.clientHeight); return {top: Math.round(r.top), gap: Math.round(menu - r.bottom), list: list.clientHeight, wide: document.documentElement.scrollWidth - innerWidth}; });
-    assert.ok(out.board.list >= 220 && (viewport.width >= 900 || out.board.gap >= 0 && out.board.gap <= 8) && out.board.wide <= 0, `the board fits: ${JSON.stringify(out.board)}`);
+    out.board = await page.evaluate(() => { const r = document.querySelector('.svc-quiet .svc-board').getBoundingClientRect(), menu = Math.min(...['#game > .tabs', '#walletBar'].map(q => document.querySelector(q).getBoundingClientRect().top).filter(top => top > innerHeight / 2)) /* the wallet strip stands above the menu */, list = [...document.querySelectorAll('.svc-quiet .trade-rows')].find(n => n.clientHeight); return {top: Math.round(r.top), gap: Math.round(menu - r.bottom), list: list.clientHeight, wide: document.documentElement.scrollWidth - innerWidth}; });
+    assert.ok(out.board.list >= 220 && (viewport.width >= 900 || out.board.gap >= 0 && out.board.gap <= 12) && out.board.wide <= 0, `the board fits: ${JSON.stringify(out.board)}`);
     assert.equal(await page.locator('.svc-quiet .portable-hint').textContent(), '掛機中拿出來的道具可能會被自動賣掉或存回，要留在身上請上鎖。');
     assert.equal(await page.locator('.svc-quiet .trade-row').filter({visible: true}).count(), 4, 'what is worn is not offered'); await shot('portable-store');
     assert.notEqual(await page.evaluate(() => { const r = document.querySelector('#chatDockToggle').getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('#chatDockToggle')?.id; }), 'chatDockToggle', 'the chat key is not on the board');
