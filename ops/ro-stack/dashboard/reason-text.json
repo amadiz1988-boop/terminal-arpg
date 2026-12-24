@@ -405,6 +405,7 @@
   "REFINE_SCHEMA_UNAVAILABLE": "精煉資料尚未就緒，服務暫時無法使用",
   "REFINE_SERVICE_INVALID": "精煉服務內容無效，請重新開啟精煉服務",
   "REFINE_TEN_COOLDOWN": "全身 +10 剛做過，請等 30 秒再按",
+  "JOB_FULL_RESET_DISABLED": "技能已全部學滿，不需要重置",
   "REFINE_TEN_NOTHING": "身上的裝備已經全部 +10 以上",
   "REFINE_UNSUPPORTED": "目前不支援這項精煉操作",
   "RELEASE_CAS_FAILED": "角色控制權的釋放狀態未能保存，請先核對目前控制狀態",

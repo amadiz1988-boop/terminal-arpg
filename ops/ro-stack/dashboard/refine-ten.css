@@ -33,7 +33,7 @@
 .refine-scene .forge-stage[data-phase='ten'] .forge-slot-item { visibility: hidden; }
 /* 原廠 bs_refinesuccess.str（EF_REFINEOK）的收尾（劍立起、光環）預先畫成 8 格連環圖：0.6 秒，不開畫布。 */
 .refine-scene .forge-result { top: calc(var(--forge-y) - 82px); }
-.refine-burst { position: absolute; left: 50%; top: calc(var(--forge-y) + 26px); width: 336px; height: 240px; translate: -50% -47%; pointer-events: none; opacity: 0; }
+.refine-burst { position: absolute; left: 50%; top: calc(var(--forge-y) - 10px); width: 336px; height: 240px; translate: -50% -47%; transform-origin: 50% 92%; pointer-events: none; opacity: 0; }
 .refine-burst.big { scale: 1.45; }
 .refine-burst.on { background: url('/assets/ui-themes/forge-brothers/refine-ok.31972f794c162b85.webp') 0 0 / 2688px 240px no-repeat, radial-gradient(closest-side, rgb(8 12 30 / 24%), rgb(8 12 30 / 52%) 60%, transparent) 0 0 / 100% 100% no-repeat; animation: refine-burst .6s steps(8) forwards; }
 @keyframes refine-burst { 0% { opacity: 1; background-position-x: 0px, 0px; } 99.9% { opacity: 1; background-position-x: -2688px, 0px; } 100% { opacity: 0; background-position-x: -2688px, 0px; } }
