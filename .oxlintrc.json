@@ -74,6 +74,7 @@
         "RainbowWorldMap": "readonly",
         "RainbowWorldMapConfig": "readonly",
         "StateDelta": "readonly",
+        "aimRainbowYou": "readonly",
         "applyChatFilter": "readonly",
         "applyChatReadiness": "readonly",
         "applyWebExperienceTelemetry": "readonly",
@@ -142,6 +143,7 @@
         "minimapMotionRumSnapshot": "readonly",
         "minimapTelemetryLastAt": "writable",
         "minimapTelemetryLastPosition": "writable",
+        "mountRainbowBridge": "readonly",
         "musicAudible": "readonly",
         "musicContext": "writable",
         "musicFailures": "writable",
@@ -167,7 +169,9 @@
         "prefetchMapInfo": "readonly",
         "preloadCharacterShowcase": "readonly",
         "prepareCharacterSelectionCore": "readonly",
+        "prepareRainbowBridge": "readonly",
         "presentCombatEvent": "readonly",
+        "rainbowMapDetail": "readonly",
         "rankingJobIds": "readonly",
         "rankingState": "readonly",
         "renderCharacterSelectionSummary": "readonly",
@@ -439,6 +443,22 @@
     },
     {
       "files": [
+        "ops/ro-stack/dashboard/player-rainbow-bridge.js"
+      ],
+      "globals": {
+        "$": "readonly",
+        "RainbowWorldMap": "readonly",
+        "RainbowWorldMapConfig": "readonly",
+        "characterShowcase": "readonly",
+        "farmMapAvailabilityData": "readonly",
+        "localizedItemDisplayName": "readonly",
+        "selectTownWorldMap": "readonly",
+        "selectWorldMap": "readonly",
+        "worldMapZoom": "readonly"
+      }
+    },
+    {
+      "files": [
         "ops/ro-stack/dashboard/player-ranking.js"
       ],
       "globals": {
@@ -528,6 +548,7 @@
         "ops/ro-stack/dashboard/player-audio.js",
         "ops/ro-stack/dashboard/player-combat-log.js",
         "ops/ro-stack/dashboard/player-minimap.js",
+        "ops/ro-stack/dashboard/player-rainbow-bridge.js",
         "ops/ro-stack/dashboard/app.js"
       ],
       "rules": {
