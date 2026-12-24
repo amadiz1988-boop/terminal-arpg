@@ -652,7 +652,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
           drain = () => {};
           leave(true);
         },
-        diagnostics: () => ({ map, failed: failed ? String(failed) : null, ...packets.diagnostics(), tw: gate.counts(), guard: guard.counts(), crowd: crowd.counts() }), room: kind => crowd.room(kind),
+        diagnostics: () => ({ map, failed: failed ? String(failed) : null, ...packets.diagnostics(), tw: gate.counts(), guard: guard.counts(), crowd: crowd.counts() }), room: kind => crowd.room(kind), hit: ids => crowd.hit(ids),
         local: event => own === feed && !failed && map !== null && !parked && !queue && give(event), // a picture-only event (odin-tw-chatter)
         admit: now => { if (own === feed && !failed && map !== null && !parked && !queue) try { for (const one of crowd.admit()) for (const event of gate.pass(one)) yieldTo(event); for (const event of gate.admit(now)) give(event); } catch (error) { fail(error); } }, twWaiting: () => gate.waiting(), // in minimapFrame
       };
@@ -668,6 +668,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     },
     // True while Legacy's map is the eye's scene (entered or loading).
     active: () => map !== null && !parked, room: kind => feed?.room(kind) ?? CROWD.people[0], // room()：自己要加的路人現在最多可以有幾位（room('mob')：怪、小東西；odin-crowd-gate.mjs）
+    strikeHit: ids => feed?.hit(ids), // 斷界的收據到了：打到的都要畫出來（odin-crowd-gate.mjs hit）
     // G8L-211 odin-smooth B: a session is open and its first frame may still come (no base yet, or its map is loading): the eye holds its shatter for it.
     waiting: () => feed !== null && (awaited || (map !== null && !(ready && drawn > 0 && !Background.behind))), // r9: and through a reveal's hold behind the eye's loading page (Background behind)
     loadPercent: () => (ready ? 100 : Background.percent),

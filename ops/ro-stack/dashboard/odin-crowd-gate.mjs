@@ -18,6 +18,7 @@ export const CROWD = Object.freeze({
   fadeMs: 250, // 讓位的人幾毫秒淡掉。原廠是一秒，淡出每格透明度都在變、每格都要重疊一次：200 人的人潮裡一半以上的疊圖花在這裡
   kin: 7, // 同公會的當作近 7 格
   hotMs: 5000, calmMs: 5000, // hotMs：和主角交過手的幾秒內一定在；calmMs：沒人在等了幾秒後，外圈的影子才全部還原
+  strikeMs: 12000, // 斷界打到的怪這麼久內一定在（出招到最後一批倒下最久 8.35＋1 秒，Native odin_strike.cpp）：不然打死了看不到牠倒下
 });
 const NONE = Object.freeze([]), DIR = [3, 4, 5, 2, null, 6, 1, 0, 7]; // 走的方向 → 面向（rAthena path.hpp：0 北、逆時針）
 
@@ -90,6 +91,8 @@ export function createCrowdGate({ self, hero, level = () => 0, elite = () => fal
       if (e === 'out') { known.delete(id); if (!r.shown) { waiting--; return []; } count(r, -1); dim.delete(id); return [event]; }
       follow(r, event, t); return r.shown ? [event] : [];
     },
+    // 斷界打到的那幾隻（伺服器收據的名單）：還在排隊的補進來，讓位的是最外圍的。換畫的規則平常不變
+    hit(ids) { const t = now(); for (const id of ids) { const r = known.get(id); if (r) r.hot = Math.max(r.hot, t + CROWD.strikeMs); } },
     // 每格一次：輪到的放進來、太遠的讓位
     admit() {
       crush = false; const t = now(), c = cap(); if (!waiting && size.all <= c.all && size.pc <= c.pc) { if (dim.size && t - calm > CROWD.calmMs) for (const id of dim) shade(known.get(id), false); return NONE; }
