@@ -1,9 +1,7 @@
-// G8L-211 U3/U4 (12/05): merchant quick trade on the real merchant surface (merchant-frozen-ui.mjs + krm-frozen-shared.mjs)
-// in a browser. Legacy NpcStore.js:1022 moves a single or non-stackable item without the quantity box; Store.js sends the whole
-// list. Native sells one row per command, so a multi-sell goes out one confirmed trade after another.
-// U3: a single (non-stackable) bag item double-clicked in Sell opens the sale confirm window; a stack keeps the quantity box;
-//     the bag's multi-select sells the picked rows after one confirm window listing them and the total; a refusal stops the rest.
-// U4: a non-stackable offer double-clicked in Buy opens the purchase confirm window (quantity 1); a stackable offer does not.
+// G8L-211: the merchant in the shared service frame (merchant-frozen-ui.mjs), in a browser.
+// 販賣 (user, 12/24) is the list shared with the storage: it replaced the bag window, its quantity box and its 多選. Native without batchMax takes one row per
+//     command, so the ticked rows go out one confirmed trade after another; a refusal stops the rest and is told in the list.
+// 購買: a non-stackable offer double-clicked opens the purchase question (quantity 1); a stackable offer keeps the quantity flow.
 // The controller is a fake (records submissions, confirms, then pushes the bag); no Native, DB or Production transport.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,15 +16,15 @@ const shots = process.env.MERCHANT_QT_SHOTS || '';
 const TYPES = {'.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json'};
 
 const PAGE = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/ro-ui-kit.css"><link rel="stylesheet" href="/ui-theme.css"><link rel="stylesheet" href="/krm-frozen.css">
-</head><body><div class="window map-window"><div class="titlebar">即時小地圖</div><div class="minimap-wrap town-service-open"><div class="town-service-surface"></div></div></div>
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/ro-ui-kit.css"><link rel="stylesheet" href="/ui-theme.css"><link rel="stylesheet" href="/krm-frozen.css"><link rel="stylesheet" href="/world-tree-portal.css"><link rel="stylesheet" href="/liquid-glass.css">
+<style>:root { --bottom-bar-h: 64px; --bottom-edge: 0px; }</style></head><body><div id="game"><div class="place"></div></div>
 <script type="module">
 const STACK = {2609: false, 1505: false, 1201: false, 501: true, 502: true};
-window.roAssetResolver = {resolveItemAsset: q => ({stackable: STACK[Number(q?.itemId ?? q)]}), resolveItemIcon: () => null};
+window.roAssetResolver = {resolveItemAsset: q => ({stackable: STACK[Number(q?.itemId ?? q)], category: STACK[Number(q?.itemId ?? q)] ? 'consumable' : 'equipment'}), resolveItemIcon: () => null};
 window.audioPrefs = {soundEnabled: false, muted: true, soundVolume: 0};
 const {merchantSurface} = await import('/merchant-frozen-ui.mjs');
 window.mount = ({rejectSecond = false} = {}) => {
-  document.querySelector('.town-service-surface').replaceChildren();
+  document.querySelector('.place').replaceChildren();
   const bag = [{inventoryIndex: 3, itemId: 2609, name: '骷髏戒指', amount: 1, unitPrice: 3750},
     {inventoryIndex: 4, itemId: 1505, name: '鐵錘', amount: 1, unitPrice: 600},
     {inventoryIndex: 5, itemId: 1201, name: '短劍', amount: 1, unitPrice: 25},
@@ -38,7 +36,7 @@ window.mount = ({rejectSecond = false} = {}) => {
       {itemId: 501, name: '紅色藥水', unitPrice: 50, maxQuantityPerCommand: 99}],
       sell: bag.map(i => ({...i, inventoryGeneration: gen}))}]});
   window.submissions = [];
-  const c = {state: 'IDLE', snapshot: snap(10), detail: null, busy: false, pending: null, stateLoading: false, categoryLoading: false,
+  const c = {state: 'IDLE', snapshot: snap(10), detail: null, stoppedAt: null, busy: false, pending: null, stateLoading: false, categoryLoading: false,
     categoryError: null, category: 'popular', scopeKey: null, selectCategory: async () => {}, refresh: async () => {}, applyInventory() {},
     async submit(shop, row, operation, quantity) {
       if (this.busy || this.pending) return false;
@@ -59,7 +57,7 @@ window.mount = ({rejectSecond = false} = {}) => {
       return true;
     }};
   const scene = merchantSurface(c); window.controller = c;
-  document.querySelector('.town-service-surface').append(scene);
+  document.querySelector('.place').append(scene);
 };
 window.ready = true;
 </script></body></html>`;
@@ -89,58 +87,31 @@ async function open(viewport, options = {}) {
   await page.evaluate(o => window.mount(o), options);
   return {page, context, errors};
 }
-const slot = (page, name) => page.locator(`.town-service-slot[aria-label^="背包 ${name} "]`);
+const row = (page, name) => page.locator('.trade-row', {hasText: name}), main = page => page.locator('.trade-keys .lg-key').last();
+const sell = async (page, names) => {
+  await page.getByRole('tab', {name: '販賣', exact: true}).click(); await page.getByRole('tab', {name: /^全部/}).last().click();
+  for (const name of names) await row(page, name).locator('.trade-hit').click();
+};
 const shot = async (page, name) => { if (shots) await page.screenshot({path: path.join(shots, `${name}.png`)}); };
 const submissions = page => page.evaluate(() => window.submissions);
 
 for (const viewport of VIEWPORTS) {
-  test(`U3 ${viewport.name}: a single item double-clicked in Sell opens the sale confirm; a stack keeps the quantity box`, {timeout: 60_000}, async () => {
+  test(`sell ${viewport.name}: the ticked rows go out one confirmed trade after another; equipment is asked about first`, {timeout: 60_000}, async () => {
     const {page, context, errors} = await open(viewport);
-    await page.getByRole('tab', {name: '販賣', exact: true}).click();
-    await slot(page, '骷髏戒指').dblclick();
-    const dialog = page.getByRole('dialog', {name: '確認販賣'});
-    await dialog.waitFor();
-    assert.match(await dialog.textContent(), /骷髏戒指 ×1/);
-    assert.match(await dialog.textContent(), /合計 3,750 Zeny/);
-    await shot(page, `u3-${viewport.name}-single-confirm`);
-    await dialog.getByRole('button', {name: '確定販賣'}).click();
-    await page.waitForFunction(() => window.submissions.length === 1);
-    assert.deepEqual((await submissions(page)).map(({gen, ...s}) => s), [{operation: 'SELL', itemId: 2609, inventoryIndex: 3, quantity: 1}]);
-    await page.waitForFunction(() => window.controller.state === 'CONFIRMED' && window.controller.snapshot.inventory.length === 4);
-    await slot(page, '紅色藥水').dblclick();
-    assert.equal(await page.getByRole('dialog', {name: '確認販賣'}).count(), 0, 'a stack does not skip the quantity box');
-    assert.equal(await page.locator('.town-service-quantity input[aria-label="數量"]').count(), 1, 'the stack opens the quantity box');
-    assert.equal((await submissions(page)).length, 1);
-    await page.locator('.town-service-quantity button', {hasText: '取消'}).click();
-    // Legacy NpcStore.js:1022 also skips the box for a stack of one (item.count === 1).
-    await slot(page, '橙色藥水').dblclick();
-    assert.match(await page.getByRole('dialog', {name: '確認販賣'}).textContent(), /橙色藥水 ×1/);
-    assert.deepEqual(errors, []);
-    await context.close();
-  });
-
-  test(`U3 ${viewport.name}: multi-select sells the picked rows one confirmed trade after another, after one confirm window`, {timeout: 60_000}, async () => {
-    const {page, context, errors} = await open(viewport);
-    await page.getByRole('tab', {name: '販賣', exact: true}).click();
-    await page.getByRole('button', {name: '多選', exact: true}).click();
-    await slot(page, '骷髏戒指').click();
-    await slot(page, '鐵錘').click();
-    await slot(page, '紅色藥水').click();
-    assert.equal(await slot(page, '鐵錘').getAttribute('aria-pressed'), 'true');
-    assert.equal((await submissions(page)).length, 0, 'picking sends nothing');
-    await page.getByRole('button', {name: '賣出所選（3）'}).click();
-    const dialog = page.getByRole('dialog', {name: '確認販賣'});
-    await dialog.waitFor();
-    const text = await dialog.textContent();
-    for (const line of ['骷髏戒指 ×1', '鐵錘 ×1', '紅色藥水 ×12']) assert.ok(text.includes(line), line);
-    assert.match(text, /合計 4,650 Zeny/); // 3750 + 600 + 12 x 25
-    await shot(page, `u3-${viewport.name}-multi-confirm`);
-    await dialog.getByRole('button', {name: '確定販賣'}).click();
+    await sell(page, ['骷髏戒指', '鐵錘', '紅色藥水']);
+    assert.equal(await page.locator('.svc-foot').isVisible(), false, 'the purchase line belongs to 購買');
+    assert.equal(await main(page).innerText(), '賣出 3 種'); assert.match(await page.locator('.trade-sum').innerText(), /合計 4,650 Z/); // 3750 + 600 + 12 x 25
+    assert.equal((await submissions(page)).length, 0, 'ticking sends nothing');
+    await main(page).click();
+    const ask = page.locator('.trade-confirm'); for (const name of ['骷髏戒指', '鐵錘']) assert.match(await ask.innerText(), new RegExp(name));
+    assert.equal((await submissions(page)).length, 0, 'nothing before the answer'); await shot(page, `sell-${viewport.name}-ask`);
+    await ask.locator('.lg-key').click();
     await page.waitForFunction(() => window.submissions.length === 3 && window.controller.state === 'CONFIRMED' && !window.controller.busy);
-    assert.deepEqual(await submissions(page), [
-      {operation: 'SELL', itemId: 2609, inventoryIndex: 3, quantity: 1, gen: 10},
-      {operation: 'SELL', itemId: 1505, inventoryIndex: 4, quantity: 1, gen: 11},
-      {operation: 'SELL', itemId: 501, inventoryIndex: 6, quantity: 12, gen: 12}], 'each trade after the previous one was confirmed and pushed');
+    assert.deepEqual((await submissions(page)).sort((a, b) => a.gen - b.gen).map(s => s.gen), [10, 11, 12], 'each trade after the previous one was confirmed and pushed');
+    assert.deepEqual((await submissions(page)).map(({gen, ...s}) => s).sort((a, b) => a.inventoryIndex - b.inventoryIndex), [
+      {operation: 'SELL', itemId: 2609, inventoryIndex: 3, quantity: 1}, {operation: 'SELL', itemId: 1505, inventoryIndex: 4, quantity: 1},
+      {operation: 'SELL', itemId: 501, inventoryIndex: 6, quantity: 12}]);
+    await page.locator('.trade-note', {hasText: '已賣'}).waitFor();
     assert.deepEqual(errors, []);
     await context.close();
   });
@@ -153,7 +124,7 @@ for (const viewport of VIEWPORTS) {
     const dialog = page.getByRole('dialog', {name: '確認購買'});
     await dialog.waitFor();
     assert.match(await dialog.textContent(), /骷髏戒指 ×1/);
-    assert.match(await dialog.textContent(), /合計 7,500 Zeny/);
+    assert.match(await dialog.textContent(), /7,500 Zeny/);
     await shot(page, `u4-${viewport.name}-buy-confirm`);
     await dialog.getByRole('button', {name: '確定購買'}).click();
     await page.waitForFunction(() => window.submissions.length === 1);
@@ -163,17 +134,12 @@ for (const viewport of VIEWPORTS) {
   });
 }
 
-test('U3: a refused trade in a multi-sell stops the rest', {timeout: 60_000}, async () => {
+test('sell: a refused trade stops the rest and says so in the list', {timeout: 60_000}, async () => {
   const {page, context, errors} = await open(VIEWPORTS[0], {rejectSecond: true});
-  await page.getByRole('tab', {name: '販賣', exact: true}).click();
-  await page.getByRole('button', {name: '多選', exact: true}).click();
-  for (const name of ['骷髏戒指', '鐵錘', '短劍']) await slot(page, name).click();
-  await page.getByRole('button', {name: '賣出所選（3）'}).click();
-  await page.getByRole('dialog', {name: '確認販賣'}).getByRole('button', {name: '確定販賣'}).click();
-  await page.waitForFunction(() => window.controller.state === 'REJECTED');
-  await page.waitForTimeout(200);
-  assert.deepEqual((await submissions(page)).map(s => s.itemId), [2609, 1505]);
-  assert.match(await page.locator('#merchantStatus').textContent(), /其餘 1 項未賣出/);
+  await sell(page, ['骷髏戒指', '鐵錘', '短劍']); await main(page).click(); await page.locator('.trade-confirm .lg-key').click();
+  await page.waitForFunction(() => window.controller.state === 'REJECTED'); await page.waitForTimeout(200);
+  assert.equal((await submissions(page)).length, 2);
+  assert.match(await page.locator('.trade-note').innerText(), /已賣 1 種，剩 2 種/);
   assert.deepEqual(errors, []);
   await context.close();
 });

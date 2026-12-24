@@ -14,11 +14,14 @@ const require = createRequire(import.meta.url), playwright = require(process.env
 const repo = path.resolve(import.meta.dirname, '../..');
 const read = r => fs.readFileSync(path.join(repo, r), 'utf8');
 // Independent source: READY「UI-3 精煉頁手機版」(user report 2026-10-28, iPhone portrait): the 可精煉裝備 list was cut
-// off; it must reach down to the top edge of the bottom menu (±2px) and scroll to its last item.
+// off; every item must be reachable and the list uses all the room there is. Since the shared service frame (使用者 12/24「統一 UI」)
+// the 精煉 key sits under the list, so the list ends at the key and the board ends above the menu (before: at the menu itself).
 export const TOLERANCE_PX = 2;
+export const KEY_GAP_PX = 12; // list to key: one gap of the frame, no lost room
+export const MENU_GAP_PX = 8; // board to menu, the same for the seven services (the chat bubble moved above the name plate)
 export const ITEM_COUNT = 14; // more rows than any phone can show at once, so the list must scroll
 export const FEW_ROWS_VIEWPORT = 'iphone-393x852';
-export const MIN_ROWS_PX = 64; // two 32px rows stay in view even on a short screen
+export const MIN_ROWS_PX = 92; // two 46px rows stay in view even on a short screen
 export const VIEWPORTS = [
   {name: 'iphone-375x812', width: 375, height: 812, insets: {top: 59, bottom: 34, left: 0, right: 0}},
   {name: 'iphone-393x852', width: 393, height: 852, insets: {top: 59, bottom: 34, left: 0, right: 0}},
@@ -58,7 +61,7 @@ export async function openPhonePage({browser, engine, vp, transform = (_p, text)
   const close = async () => { await context?.close(); await new Promise(resolve => fixture.server.close(resolve)); };
   try {
     context = await browser.newContext({viewport: {width: vp.width, height: vp.height}, ...(engine === 'chromium' ? {isMobile: true} : {}),
-      hasTouch: true, userAgent: IPHONE_UA, reducedMotion: 'reduce'});
+      hasTouch: true, userAgent: IPHONE_UA, reducedMotion: 'reduce', serviceWorkers: 'block'});
     if (vp.standalone) await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'standalone', {get: () => true}));
     const viaCss = engine === 'chromium' ? text => text : cssInsets(vp.insets);
     await context.route(url => url.pathname === '/' || /\.(css|html)$/.test(url.pathname), async route => {
@@ -88,7 +91,7 @@ export async function openPhonePage({browser, engine, vp, transform = (_p, text)
     const enter = async id => {
       await page.locator('#game .tabs > button[data-tab="quests"]').click();
       await page.locator(`.world-tree-portal [data-tab="${id}"]`).click();
-      await page.locator(`#${id}.active .service-entry-host .town-service-scene`).waitFor();
+      await page.locator(`#${id}.active .service-entry-host .svc`).waitFor();
     };
     return {page, fixture, errors, enter, close};
   } catch (error) { await close(); throw error; }
@@ -97,7 +100,7 @@ export async function openPhonePage({browser, engine, vp, transform = (_p, text)
 // Everything the player sees of the list against the bottom menu, in CSS px of the visible viewport.
 export const measureRefine = page => page.evaluate(() => {
   const box = el => { const r = el.getBoundingClientRect(); return {top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height}; };
-  const list = document.querySelector('#refine .forge-list'), rows = document.querySelector('#refine .forge-list-rows');
+  const list = document.querySelector('#refine .forge-list-rows'), rows = list, key = document.querySelector('#refine .refine-button');
   const all = [...rows.querySelectorAll('.forge-list-row')], last = all.at(-1);
   // The menu's top edge is the top of its keys: on a phone the bar is a transparent strip and the keys float (mobile-nav.js).
   const keys = [...document.querySelectorAll('#game .tabs > button')].filter(b => b.getClientRects().length);
@@ -110,11 +113,12 @@ export const measureRefine = page => page.evaluate(() => {
   const x = (box(list).left + box(list).right) / 2;
   let visibleBottom = null;
   for (let y = Math.max(0, Math.floor(box(list).top)); y < innerHeight; y += 1) if (list.contains(document.elementFromPoint(x, y + 0.5))) visibleBottom = y + 1;
-  return {innerHeight, scrollY, navTop, visibleBottom, list: box(list), rows: box(rows), window: box(document.querySelector('#refine .forge-window')),
+  return {innerHeight, scrollY, navTop, visibleBottom, list: box(list), rows: box(rows), board: box(document.querySelector('#refine .svc-board')), key: box(key),
+    keyHit: key.contains(document.elementFromPoint((box(key).left + box(key).right) / 2, (box(key).top + box(key).bottom) / 2)),
     host: box(document.querySelector('#refine .service-entry-host')), stage: box(document.querySelector('#refine .forge-stage')),
     rowCount: all.length, rowsScrollTop: rows.scrollTop, rowsScrollHeight: rows.scrollHeight, rowsClientHeight: rows.clientHeight,
     last: lastBox, lastHit: Boolean(hit && last && (hit === last || last.contains(hit))),
-    gap: visibleBottom === null ? null : navTop - visibleBottom};
+    gap: visibleBottom === null ? null : box(list).bottom - visibleBottom};
 });
 
 // Retrying assertion (the web-first pattern): the late service mount and mobile-nav's follow-up alignment finish on their
@@ -142,7 +146,16 @@ export async function stamp(page, text) {
   }, text);
 }
 
-// The behaviour under test, on every phone viewport: the list ends at the menu's top edge and its last row can be reached.
+// Nothing cuts or covers the list, it ends right above the key, and the key and the board end above the menu.
+function placed(m, where) {
+  assert.ok(m.gap !== null && Math.abs(m.gap) <= TOLERANCE_PX, where + `the list is seen down to its own bottom ${m.list.bottom} (seen to ${m.visibleBottom})`);
+  const toKey = m.key.top - m.list.bottom, toMenu = m.navTop - m.board.bottom;
+  assert.ok(toKey >= 0 && toKey <= KEY_GAP_PX, where + `the list ends right above the key (${toKey}px)`);
+  assert.ok(m.keyHit && m.key.bottom <= m.board.bottom, where + 'the key is whole and on top');
+  assert.ok(toMenu >= 0 && toMenu <= MENU_GAP_PX, where + `the board ends just above the menu (${toMenu}px)`);
+}
+
+// The behaviour under test, on every phone viewport: the whole list is usable and its last row can be reached.
 export async function runRefineMobileListChecks({engine = 'chromium', transform, shotDir = null, label = '', cpuRate = 1, viewports = VIEWPORTS} = {}) {
   const browser = await playwright[engine].launch();
   const results = [];
@@ -161,11 +174,9 @@ export async function runRefineMobileListChecks({engine = 'chromium', transform,
         const open = await eventually(page, async () => {
           const m = await measureRefine(page);
           assert.equal(m.rowCount, ITEM_COUNT, where + 'every refinable item has a row');
-          assert.ok(m.gap !== null && Math.abs(m.gap) <= TOLERANCE_PX, where + `visible list bottom ${m.visibleBottom} must meet the menu top ${m.navTop} within ${TOLERANCE_PX}px (gap ${m.gap})`);
-          assert.ok(Math.abs(m.window.bottom - m.navTop) <= 0.5, where + `forge window bottom ${m.window.bottom} sits on the menu top ${m.navTop}`);
+          placed(m, where);
           assert.ok(m.rowsScrollHeight > m.rowsClientHeight + 1, where + `the rows scroll inside the list (${m.rowsScrollHeight} in ${m.rowsClientHeight})`);
           assert.ok(m.rowsClientHeight >= MIN_ROWS_PX, where + `at least two rows fit in the list (${m.rowsClientHeight}px)`);
-          assert.ok(Math.abs(m.list.bottom - m.rows.bottom) <= TOLERANCE_PX, where + `rows ${m.rows.bottom} fill the list down to its bottom edge ${m.list.bottom}`);
           return m;
         });
         await shot('refine');
@@ -174,8 +185,8 @@ export async function runRefineMobileListChecks({engine = 'chromium', transform,
         const end = await eventually(page, async () => {
           const m = await measureRefine(page);
           assert.equal(m.scrollY, open.scrollY, where + 'reaching the last row does not scroll the page');
-          assert.ok(m.gap !== null && Math.abs(m.gap) <= TOLERANCE_PX, where + `visible list bottom still meets the menu top at the end of the list (gap ${m.gap})`);
-          assert.ok(m.last.bottom <= m.navTop + TOLERANCE_PX && m.last.top >= m.list.top, where + `last row ${m.last.top}-${m.last.bottom} is above the menu top ${m.navTop}`);
+          placed(m, where);
+          assert.ok(m.last.bottom <= m.list.bottom + TOLERANCE_PX && m.last.top >= m.list.top, where + `last row ${m.last.top}-${m.last.bottom} is inside the list ${m.list.top}-${m.list.bottom}`);
           assert.ok(m.lastHit, where + 'last row is the topmost element at its centre (visible and tappable)');
           return m;
         });
@@ -195,7 +206,7 @@ export async function runRefineMobileListChecks({engine = 'chromium', transform,
         const few = await eventually(session.page, async () => {
           const m = await measureRefine(session.page);
           assert.equal(m.rowCount, 2, where + 'both items have a row');
-          assert.ok(m.gap !== null && Math.abs(m.gap) <= TOLERANCE_PX, where + `a short list still reaches the menu top ${m.navTop} (visible bottom ${m.visibleBottom}, gap ${m.gap})`);
+          placed(m, where + 'a short list: ');
           assert.ok(m.lastHit, where + 'last row is visible and tappable');
           return m;
         });

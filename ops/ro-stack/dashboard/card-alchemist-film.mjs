@@ -36,7 +36,7 @@ export function cardAlchemistStage(scene, {music: withMusic = true, shockPolicy}
   scene.prepend(video, lines); scene.classList.add('card-alchemist-scene');
   let mode = 'shock', hitDone = false, greeted = false, frameId = 0, disposed = false, timers = [], greetIndex = 0, shockStarted = 0;
   const music = withMusic ? serviceMusic(scene, {src: CARD_ALCHEMIST_BGM.src, className: 'card-alchemist-bgm'}) : null;
-  const mixBgm = () => music?.setLevel(scene.querySelector('.csr-stage') ? CARD_ALCHEMIST_BGM.duck : 1);
+  const mixBgm = () => music?.setLevel((scene.closest?.('.svc') ?? scene).querySelector('.csr-stage') ? CARD_ALCHEMIST_BGM.duck : 1);
   const clearTimers = () => { for (const id of timers) clearTimeout(id); timers = []; };
   // Map a point of the cover-fitted film to scene pixels.
   // Uses the video's own box, so the phone film strip and the desktop full-scene film both map correctly.

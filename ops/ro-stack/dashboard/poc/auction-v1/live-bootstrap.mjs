@@ -1,8 +1,28 @@
 import { createAuctionClient, auctionProjection, auctionResultLines } from '../../auction-client.mjs';
-import { connectServicePush } from '../../service-push.mjs';
-import {stateFetch} from '../../state-write.mjs';
 import {ReasonText} from '../../reason-text.generated.mjs';
-import {readResponseJson, requestResponseJson} from '../../http-read.mjs';
+import {createServiceShell, mountScope, connectPagePush} from '../../service-shell.mjs';
+import {auctionPage} from './app.js';
+
+// 世界樹拍賣場：遊戲頁裡的服務面板（auction-shell.mjs 掛上）。關掉就整份收掉，再開重新掛。
+export function mountAuction(root, {query = '', onClose = () => {}, connectServicePush = connectPagePush} = {}) {
+  let page = null;
+  const shell = createServiceShell({title: '拍賣場', tabs: [['market', '市場'], ['sell', '寄售'], ['orders', '收購'], ['mail', '郵件']].map(([id, label]) => ({id, label})),
+    onTab: id => page?.showTab(id), onClose});
+  shell.root.dataset.service = 'auction'; shell.aside.id = 'zenyText'; shell.body.id = 'panel';
+  const make = (tag, props) => Object.assign(document.createElement(tag), props);
+  shell.nav.lastChild.append(make('i', {id: 'mailBadge', className: 'svc-dot', hidden: true}));
+  shell.body.before(make('p', {className: 'svc-note preview-note', textContent: '正在讀取伺服器資料…'}));
+  const sheet = make('div', {id: 'sheet', className: 'sheet', hidden: true});
+  sheet.innerHTML = '<div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><header><b id="sheetTitle"></b>' +
+    '<button class="svc-round svc-x lg-rim" id="sheetClose" type="button" aria-label="關閉"></button></header><div id="sheetBody" class="sheet-body"></div></div>';
+  shell.root.append(sheet, make('div', {id: 'toast', className: 'toast', role: 'status', hidden: true}));
+  root.append(shell.root);
+  const scope = mountScope(shell.root);
+  const life = auctionLife({...scope, connectServicePush, showPage: live => { page = auctionPage({...scope, shell, query, LIVE: live}); }});
+  return {dispose() { life.dispose(); page?.dispose(); scope.dispose(); shell.dispose(); }};
+}
+// The page's data: opening read, live push, results. document and window are this mount's own.
+export function auctionLife({document, window, showPage, connectServicePush}) {
 // G8L-211 J-D3 S4: a trade completes from Native's pushed values and this page's live push (no automatic readback);
 // a result still missing at its deadline stays checking (Q1); the player's 重新整理 reads it once.
 const client = createAuctionClient({update: showResult, characterLive: true});
@@ -20,23 +40,14 @@ const messages = {
   AUCTION_SAVE_PENDING: '角色資料存檔中，結果稍後確認；請重新整理查詢，勿重送。',
 };
 const message = (code) => messages[code] || ReasonText.display(code);
-// G8L-171: dashboard app.js reopens the World Tree page for ?return=world-tree (plain / showed character select).
-let opening = false, closed = false, retryButton = null, push = null, mounted = false, saveTimer;
-let lifetime = globalThis.CommandTracking.scope(), taken = false, resumeOnPageshow = false;
+let opening = false, closed = false, retryButton = null, push = null, live = null;
+let lifetime = globalThis.CommandTracking.scope();
 const current = () => !closed && !lifetime.signal.aborted;
-function suspend(reason = 'closed') { resumeOnPageshow = reason === 'pagehide' && !closed && !taken; closed = true; lifetime.abort(); client.detach(); push?.stop(); push = null; clearTimeout(saveTimer); }
-const close = () => { suspend(); location.assign('/?return=world-tree'); };
-window.addEventListener('pagehide', () => suspend('pagehide'));
-window.addEventListener('g211-command-scope-end', () => suspend('scope-end'));
-window.addEventListener('pageshow', event => {
-  if (!event.persisted || !closed || !resumeOnPageshow || taken) return;
-  resumeOnPageshow = false;
-  closed = false; opening = false; lifetime = globalThis.CommandTracking.scope(); void open();
-});
+function dispose() { closed = true; lifetime.abort(); client.detach(); push?.stop(); push = null; }
 function showResult(result) {
   if (!current()) return;
   if (result.cells?.some(cell => cell === 'mailMeta' || cell === 'watchMeta')) {
-    window.AUCTION_LIVE?.applyMetadata?.(result);
+    live?.applyMetadata?.(result);
     return;
   }
   const states = { CONFIRMED: '交易已確認', REJECTED: '交易已拒絕', UNCERTAIN: '交易結果未定，持續確認中，請勿重送', CHECKING: '結果確認中', PENDING: '交易仍待確認', AWAITING_READBACK: '交易收據已收到，等待角色資料同步', AWAITING_RECORD_READBACK: '等待原單與退款紀錄確認', CLOSED: '交易已結案' };
@@ -60,71 +71,38 @@ async function open() {
     onMail: data => {if (owns() && client.acceptMailEvent(data)) window.dispatchEvent(new Event('auction:native-update'));},
     onService: data => {if (owns() && data.snapshot && client.acceptPush(data.snapshot)) window.dispatchEvent(new Event('auction:native-update'));},
     onState: state => {if (owns()) client.acceptLive(state);},
-    onTimeout: () => {if (owns()) {suspend('disconnected'); location.assign('/?disconnected=1');}},
-    onTaken: () => { taken = true; suspend('taken'); document.querySelector('#auction').inert = true; },
-    onLock: ({locked}) => {if (owns()) document.querySelector('#auction').inert = locked;}});
+    onReenter: () => {if (!closed && lifetime === origin && origin.signal.aborted) {opening = false; lifetime = globalThis.CommandTracking.scope(); void open();}}}); // back after another device had the character
   // The service connection installs the writer after the opening read. Rebind
   // the metadata observer to that writer before C8 can deliver a saved receipt.
   client.detach(); client.acceptPush(client.raw);
-  let saved = {};
-  try { saved = JSON.parse(localStorage.getItem('ro-audio') || '{}'); } catch {}
-  try {
-    const {response, data} = await readResponseJson(fetch, '/api/preferences', {signal: origin.signal, isCurrent: owns});
-    if (response.ok && owns()) saved = { ...saved, ...data.preferences, ...(typeof saved.muted === 'boolean' ? { muted: saved.muted } : {}) };
-  } catch {}
-  if (!owns()) return;
-  let audio = { volume: saved.musicVolume ?? 40, muted: !!saved.muted || saved.musicEnabled === false };
-  function saveAudio(value) {
-    if (!owns()) return;
-    if (audio.volume === value.volume && audio.muted === value.muted) return;
-    const patch = { musicVolume: value.volume, musicEnabled: !value.muted, muted: value.muted };
-    saved = { ...saved, ...patch }; audio = { ...value };
-    try { localStorage.setItem('ro-audio', JSON.stringify(saved)); } catch {}
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      if (!owns()) return;
-      void requestResponseJson(stateFetch, '/api/preferences', {method: 'POST', keepalive: true,
-        signal: origin.signal, isCurrent: owns, decode: null,
-        headers: {'Content-Type': 'application/json'}, body: JSON.stringify(patch)}).catch(() => {});
-    }, 250);
-  }
-  Object.assign(window.AUCTION_LIVE ??= {}, {
-    client, initial: auctionProjection(client.raw), project: () => auctionProjection(client.raw), close, message, showResult,
+  const first = !live;
+  Object.assign(live ??= {}, {
+    client, initial: auctionProjection(client.raw), project: () => auctionProjection(client.raw), message, showResult,
     isCurrent: current, scope: () => globalThis.CommandTracking.scope(lifetime.signal),
-    audio: { get: () => ({ ...audio }), set: saveAudio },
     claimAdmission(atts) {
       const s = client.raw;
       let reason = !s.consistent ? '角色資料尚未同步' : s.map !== 'g8l_hub' ? '領取附件需位於世界樹' : client.pending ? '上一筆指令待確認' :
         atts.length > 20 ? '每次最多 20 個附件，請逐封領取' : atts.some((a) => a.frozen || a.state !== 'UNCLAIMED') ? '附件正在處理或已受保護' : null;
       const zeny = atts.reduce((sum, a) => sum + (a.zeny || 0), 0);
       if (!reason && zeny + s.zeny > 2147483647) reason = '領取後 Zeny 超過上限';
-      const itemAtts = atts.filter((a) => a.item);
-      if (!reason && itemAtts.every((a) => Number.isFinite(s.items[a.item]?.weight)) &&
-        itemAtts.reduce((sum, a) => sum + s.items[a.item].weight * a.amount, s.weight) > s.maxWeight) reason = '負重不足';
       // Full identity-sensitive stack/capacity admission stays Native. Do not
       // pretend matching item IDs alone imply compatible stacks.
       return { ok: !reason, reason };
     },
   });
-  if (!mounted) {
-    const script = document.createElement('script'); script.src = './app.js';
-    script.onload = () => { if (owns() && client.pending) void client.reconcile().then(r => {if (r && owns() && !r.cells?.some(cell => cell === 'mailMeta' || cell === 'watchMeta')) showResult(r);}); };
-    document.body.append(script); mounted = true;
-  } else {
-    window.dispatchEvent(new Event('auction:native-update'));
-    if (client.pending && !client.following) void client.reconcile().then(r => {if (r && owns() && !r.cells?.some(cell => cell === 'mailMeta' || cell === 'watchMeta')) showResult(r);});
-  }
+  if (first) showPage(live); else window.dispatchEvent(new Event('auction:native-update'));
+  if (client.pending && !client.following) void client.reconcile().then(r => {if (r && owns() && !r.cells?.some(cell => cell === 'mailMeta' || cell === 'watchMeta')) showResult(r);});
   } catch (error) {
     if (!owns()) return;
     document.querySelector('.preview-note').textContent = message(error.message);
     const panel = document.querySelector('#panel'); panel.replaceChildren();
     panel.textContent = '服務未就緒。此頁沒有示範商品或模擬扣款。';
-    document.querySelector('#closeBtn').onclick = close;
     if (error.code === 'READ_TIMEOUT') {
       retryButton = document.createElement('button'); retryButton.type = 'button';
-      retryButton.className = 'pill'; retryButton.textContent = '重新讀取';
+      retryButton.className = 'svc-plain'; retryButton.textContent = '重新讀取';
       retryButton.onclick = () => open(); panel.append(retryButton);
     }
   } finally { if (lifetime === origin) opening = false; }
 }
-await open();
+return {opened: open(), dispose, get live() { return live; }};
+}

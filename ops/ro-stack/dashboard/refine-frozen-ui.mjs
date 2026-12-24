@@ -2,27 +2,29 @@ import {registerServiceEntry} from './service-entry.mjs';
 import {RefineController} from './refine-session.mjs';
 import {refineRisk} from './refine-contract.mjs';
 import {refineAssets} from './refine-assets.mjs';
-import {create,openSurface,closeSurface,roWindow,forgeFilm,forgeSoundToggle,forgeQuake,forgeSparks,forgeSoundAllowed,forgeVolume,itemIcon,displayItem,FORGE_REACTION,REFINE_UI,REFINE_SOUND} from './krm-frozen-shared.mjs';
+import {audioControl} from './service-audio.mjs';
+import {createServiceShell,serviceDialog} from './service-shell.mjs';
+import {create,openSurface,closeSurface,forgeFilm,forgeQuake,forgeSparks,forgeSoundAllowed,forgeVolume,itemIcon,displayItem,FORGE_REACTION,REFINE_SOUND} from './krm-frozen-shared.mjs';
 const asset=src=>refineAssets[src]||src;
 
 export function refineSurface(controller){
-  const scene=create('div','town-service-scene refine-scene');
-  const frame=roWindow('精煉','Sindri and Brok');frame.classList.add('forge-window');
-  const stage=create('div','forge-stage'),video=forgeFilm(stage),reaction=create('img','forge-reaction');reaction.alt='';
-  const flash=create('span','forge-flash'),plate=create('span','forge-plate'),risk=create('span','forge-risk');
-  const riskIcon=create('img');riskIcon.src=asset(`${REFINE_UI}/ico_notice.png`);riskIcon.alt='';
-  risk.append(riskIcon,create('span','',''));
+  const stage=create('div','forge-stage'),reaction=create('img','forge-reaction');reaction.alt='';
+  let video;
+  const shell=createServiceShell({title:'精煉',onClose:()=>window.ServiceEntryContext?.close(),stage:film=>{video=forgeFilm(stage);film.append(stage,audioControl({media:video}).node);}});
+  shell.setPlate('Sindri and Brok');
+  const scene=shell.root,body=shell.body;scene.classList.add('refine-scene');
+  const flash=create('span','forge-flash');
   const slot=create('span','forge-slot forge-slot-item');slot.title='精煉中的裝備';
   const material=create('span','forge-slot forge-slot-material'),blessing=create('span','forge-slot forge-slot-blessing');blessing.title='鐵匠的祝福';
-  const result=create('span','forge-result'),actions=create('div','forge-actions'),button=create('button','refine-button');button.type='button';button.setAttribute('aria-label','精煉');
-  const cost=create('span','refine-cost');button.append(cost);
-  const again=create('button','forge-result-button forge-again','再次精煉'),back=create('button','forge-result-button forge-return','返回');again.type=back.type='button';actions.append(button,again,back);
-  const listPanel=create('div','forge-list'),listToggle=create('button','forge-list-toggle','可精煉裝備');listToggle.type='button';listToggle.setAttribute('aria-expanded','true');
-  const list=create('div','forge-list-rows');listPanel.append(listToggle,list);
-  const notice=create('p','town-service-notice');notice.id='refineStatus';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
-  stage.append(video,reaction,flash,plate,risk,material,blessing,slot,result,forgeSoundToggle(video));
-  const body=create('div','forge-refine');body.append(stage,actions,listPanel);frame.append(body,notice);scene.append(frame);
-  const setPhase=phase=>{stage.dataset.phase=phase;body.dataset.phase=phase;};setPhase('wait');
+  const result=create('span','forge-result'),actions=create('div','forge-actions'),button=create('button','svc-key refine-button','精煉');button.type='button';
+  const cost=create('small','refine-cost');button.append(cost);
+  const again=create('button','svc-key forge-result-button forge-again','再次精煉'),back=create('button','svc-plain forge-result-button forge-return','返回');again.type=back.type='button';actions.append(button,back,again);
+  const heading=create('h3','svc-title','可精煉裝備'),count=create('small');heading.append(count);
+  const list=create('div','svc-list lg-rim forge-list-rows');
+  const notice=create('p','svc-note town-service-notice');notice.id='refineStatus';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
+  stage.append(video,reaction,flash,material,blessing,slot,result);
+  body.append(heading,list);shell.foot.append(notice,actions);
+  const setPhase=phase=>{stage.dataset.phase=phase;shell.foot.dataset.phase=phase;};setPhase('wait');
   let selectedIndex=controller.pending?.inventoryIndex??null,option=null,service=null,selectionProblem='',active=true,lastReceipt=controller.state==='CONFIRMED'?controller.detail?.commandId:null,animationUntil=0,startedCommand=null;
   const timers=new Set(),audio=new Set();
   const later=(fn,ms)=>{const id=setTimeout(()=>{timers.delete(id);if(active)fn();},ms);timers.add(id);return id;};
@@ -39,17 +41,23 @@ export function refineSurface(controller){
   };
   const optionsDialog=()=>{
     if(locked()||!selected()||!service)return;
-    scene.querySelector('.town-service-quantity')?.remove();
-    const snapshot=controller.snapshot,item=selected(),overlay=create('div','town-service-quantity');
-    const form=create('form','window town-service-quantity-window'),body=create('div','town-service-quantity-body refine-options-body');
-    form.setAttribute('role','dialog');form.setAttribute('aria-modal','true');form.setAttribute('aria-label','精煉方式');
-    form.append(create('div','titlebar','精煉方式'));
+    const snapshot=controller.snapshot,item=selected();
+    const stale=()=>{dialog.close();controller.selection=null;option=null;notice.textContent='精煉資料已更新，請重新選擇裝備。';paint();};
+    const dialog=serviceDialog(scene,{title:'精煉方式',okText:'確定精煉',onCancel:()=>button.focus(),onSubmit:()=>{
+      if(locked())return false;
+      if(controller.snapshot!==snapshot||selected()!==item){stale();return;}
+      update();if(confirm.disabled)return false;
+      try{
+        const risk=refineRisk(option,useBlessing.checked);
+        if(controller.select(item,option,useBlessing.checked,service)===false)return false;
+        dialog.close();void controller.submit({riskConfirmed:risk.mayBreak===true||risk.mayDowngrade===true});
+      }catch(error){warning.textContent=error.message;confirm.disabled=true;return false;}
+    }}),{body,ok:confirm}=dialog;confirm.disabled=true;
     body.append(create('strong','',`+${item.currentRefine} ${displayItem(item).name}`));
     const options=create('div','refine-option-rows');options.setAttribute('role','radiogroup');options.setAttribute('aria-label','精煉選項');
     const useBlessing=create('input');useBlessing.type='checkbox';useBlessing.id='refineUseBlessing';
     const blessingLabel=create('label','refine-blessing-choice'),blessingText=create('span');blessingLabel.append(useBlessing,blessingText);
     const warning=create('p','refine-option-warning');warning.setAttribute('role','status');
-    const actions=create('div','town-service-quantity-actions'),cancel=create('button','','返回'),confirm=create('button','primary','確定精煉');cancel.type='button';confirm.type='submit';confirm.disabled=true;
     const update=()=>{
       useBlessing.disabled=!option?.blessingAllowed||!option?.blessingEligible;
       if(useBlessing.disabled)useBlessing.checked=false;
@@ -63,43 +71,29 @@ export function refineSurface(controller){
     };
     for(const candidate of item.options){
       const label=create('label','refine-option-row'),radio=create('input');radio.type='radio';radio.name='refineOption';radio.value=String(candidate.costType);radio.checked=candidate===option;
-      radio.addEventListener('change',()=>{if(controller.snapshot!==snapshot||selected()!==item){overlay.remove();controller.selection=null;option=null;notice.textContent='精煉資料已更新，請重新選擇裝備。';paint();return;}option=candidate;useBlessing.checked=false;update();});
-      label.append(radio,create('span','',`${displayItem({itemId:candidate.materialItemId}).name} × ${candidate.materialAmount} · ${Number(candidate.zeny).toLocaleString('en-US')} Zeny · costType ${candidate.costType}${candidate.eligible?'':`（${candidate.reason||'目前不可用'}）`}`));options.append(label);
+      radio.addEventListener('change',()=>{if(controller.snapshot!==snapshot||selected()!==item){stale();return;}option=candidate;useBlessing.checked=false;update();});
+      label.append(radio,create('span','',`${displayItem({itemId:candidate.materialItemId}).name} × ${candidate.materialAmount} · ${Number(candidate.zeny).toLocaleString('en-US')} Zeny${candidate.eligible?'':`（${candidate.reason||'目前不可用'}）`}`));options.append(label);
     }
     useBlessing.addEventListener('change',update);
-    cancel.addEventListener('click',()=>{overlay.remove();button.focus();});
-    form.addEventListener('submit',event=>{
-      event.preventDefault();if(locked())return;
-      if(controller.snapshot!==snapshot||selected()!==item){overlay.remove();controller.selection=null;option=null;notice.textContent='精煉資料已更新，請重新選擇裝備。';paint();return;}
-      update();if(confirm.disabled)return;
-      try{
-        const risk=refineRisk(option,useBlessing.checked);
-        if(controller.select(item,option,useBlessing.checked,service)===false)return;
-        overlay.remove();void controller.submit({riskConfirmed:risk.mayBreak===true||risk.mayDowngrade===true});
-      }catch(error){warning.textContent=error.message;confirm.disabled=true;}
-    });
-    form.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();cancel.click();}});
-    actions.append(cancel,confirm);body.append(options,blessingLabel,warning);form.append(body,actions);overlay.append(form);scene.append(overlay);update();
+    body.append(options,blessingLabel,warning);update();
     options.querySelector('input')?.focus();
   };
   const paint=()=>{
     const item=selected(),view=item&&displayItem(item),phase=stage.dataset.phase;
     const busy=locked()||phase==='process'||phase.startsWith('result');
-    plate.textContent=view?`+${view.refine} ${view.name}`:'請選擇要精煉的裝備';plate.classList.toggle('empty',!view);
     slot.replaceChildren(...(view?[itemIcon(view)]:[]));
     const mat=option&&displayItem({itemId:option.materialItemId});
     material.replaceChildren(...(mat?[itemIcon(mat)]:[]));material.title=mat?`精煉材料：${mat.name}`:'精煉材料';material.classList.toggle('filled',Boolean(mat));
-    // No client safe-refine table: absent authoritative risk metadata stays unknown.
-    risk.hidden=true;
     button.disabled=!item||!service||busy||Boolean(selectionProblem);button.dataset.state=button.disabled?'disable':'normal';
-    cost.textContent=option?Number(option.zeny).toLocaleString('en-US'):'';
+    cost.textContent=option?Number(option.zeny).toLocaleString('en-US')+' Z':'';
     again.disabled=locked()||!controller.snapshot?.items?.some(i=>i.inventoryIndex===selectedIndex);
     list.replaceChildren(...(controller.snapshot?.items??[]).filter(i=>i.options.length).map(item=>{
-      const view=displayItem(item),row=create('button','forge-list-row');row.type='button';row.disabled=busy;row.dataset.index=String(item.inventoryIndex);
+      const view=displayItem(item),row=create('button','svc-row forge-list-row');row.type='button';row.disabled=busy;row.dataset.index=String(item.inventoryIndex);
       row.classList.toggle('selected',item.inventoryIndex===selectedIndex);row.append(itemIcon(view),create('span','',`+${view.refine} ${view.name}`));
       row.addEventListener('click',()=>{selectedIndex=item.inventoryIndex;controller.selection=null;notice.textContent='';setPhase('ready');choose();paint();if(selectionProblem)notice.textContent=selectionProblem;});return row;
     }));
-    if(!list.children.length)list.append(create('span','town-service-empty','沒有可精煉的裝備'));
+    count.textContent=list.children.length?`${list.children.length} 件`:'';
+    if(!list.children.length)list.append(create('p','svc-note town-service-empty','沒有可精煉的裝備'));
   };
   const startAnimation=()=>{
     const id=controller.pending?.commandId;if(!id||id===startedCommand)return;startedCommand=id;animationUntil=Date.now()+1400;setPhase('process');
@@ -133,9 +127,8 @@ export function refineSurface(controller){
   for(const type of ['pointerup','pointerleave'])button.addEventListener(type,()=>{if(!button.disabled)button.dataset.state='normal';});
   button.addEventListener('click',()=>{if(!button.disabled)optionsDialog();});
   again.addEventListener('click',()=>{reset();if(selected())button.click();});back.addEventListener('click',reset);
-  listToggle.addEventListener('click',()=>{const collapsed=listPanel.classList.toggle('collapsed');listToggle.setAttribute('aria-expanded',String(!collapsed));});
   notice.tabIndex=0;const check=()=>{if(controller.pending)void controller.checkResult();};notice.addEventListener('click',check);notice.addEventListener('keydown',e=>{if(e.key==='Enter')check();});
-  scene.dispose=()=>{active=false;timers.forEach(clearTimeout);for(const a of audio){a.pause();a.removeAttribute('src');a.load();}video.pause();};
+  scene.dispose=()=>{active=false;timers.forEach(clearTimeout);for(const a of audio){a.pause();a.removeAttribute('src');a.load();}video.pause();shell.dispose();};
   scene.render(controller.state,controller.snapshot,controller.detail);return scene;
 }
 export function mountRefine(){

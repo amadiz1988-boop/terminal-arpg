@@ -15,8 +15,8 @@ const mutations = {
   'fresh-readback': ['service-entry-session.mjs', "if ((!settled || serviceKind === 'AUCTION') && serviceKind !== 'JOB_CHANGE') {", "if (false && (!settled || serviceKind === 'AUCTION') && serviceKind !== 'JOB_CHANGE') {"],
   'list-consistency': ['service-entry-contract.mjs', '!snapshot?.available', '!snapshot?.consistent || !snapshot.available'],
   'entry-map': ['service-entry-contract.mjs', ' || snapshot.map !== r.targetMap) return false;', ') return false;'],
-  'ui-retry': ['service-entry.mjs', "view.retry.hidden = !['ERROR','CLOSED','CHECKING'].includes(state)", "view.retry.hidden = !['ERROR','CLOSED'].includes(state)"],
-  'ui-back': ['service-entry.mjs', "view.back.hidden = !['ERROR','CLOSED','CHECKING'].includes(state)", "view.back.hidden = !['ERROR','CLOSED'].includes(state)"],
+  'ui-retry': ['service-entry.mjs', "view.retry.hidden = !['ERROR','CHECKING'].includes(state)", "view.retry.hidden = !['ERROR'].includes(state)"],
+  'ui-back': ['service-entry.mjs', "view.back.hidden = !['ERROR','CHECKING'].includes(state)", "view.back.hidden = !['ERROR'].includes(state)"],
   'ui-original-id': ['service-entry.mjs', "Boolean(identityFailure) || view.restoring || view.panel.dataset.serviceState==='CHECKING'", 'Boolean(identityFailure)'],
   'ui-error-reopen': ['service-entry.mjs', 'view.restoring=restoring;', 'view.restoring=false;'],
   'ready-entry-handoff': ['service-entry.mjs', 'entry={charId:view.charId,receipt:detail.receipt}', 'entry={charId:view.charId}'],
@@ -230,8 +230,8 @@ class EntryElement extends EventTarget {
     if (selector.includes(',')) return selector.split(',').some(s => this.matches(s));
     if (selector.startsWith('#')) return this.id === selector.slice(1);
     if (selector.startsWith('.')) return this.classList.contains(selector.slice(1));
-    const tab = /^\[data-tab="(.*)"\]$/.exec(selector);
-    return tab ? this.dataset.tab === tab[1] : this.tag === selector;
+    const tab = /^\[data-(tab|view)="(.*)"\]$/.exec(selector);
+    return tab ? this.dataset[tab[1]] === tab[2] : this.tag === selector;
   }
   querySelectorAll(selector) { return this.children.flatMap(c => [...(c.matches(selector) ? [c] : []), ...c.querySelectorAll(selector)]); }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
@@ -319,7 +319,7 @@ test('UI CHECKING: 重試沿用 ready key 單次重開，返回恢復原頁而�
     await uiTurn(); checkWaiting(); assert.equal(reads(), 4);
     const beforeBack = requests.length;
     button('back').click(); await uiTurn();
-    assert.equal(panels.quests.classList.contains('active'), true, 'return to the saved source tab');
+    assert.equal(panels.quests.classList.contains('active'), true, 'return to the World Tree');
     assert.equal(document.querySelector('#hunt'), panels.hunt, 'restore the retained Farm DOM');
     assert.equal(storage.getItem('service-entry-view-7'), null, 'explicit return must not auto-restore the view');
     assert.equal(requests.length, beforeBack, 'back does not read or send a command');
@@ -365,9 +365,12 @@ class ConsumerElement extends EntryElement {
   getContext() { return null; } // No decoded art or animation frames in this entry-only fixture.
   scrollIntoView() {} focus() {}
 }
+// The auction's own program needs a real page; a stand-in reports each mount. The entry that decides whether to mount it is the real one.
+registerHooks({load: (url, context, next) => /\/poc\/auction-v1\/live-bootstrap\.mjs/.test(url)
+  ? {format: 'module', shortCircuit: true, source: 'export const mountAuction = (host, options) => { auctionMounts.push(options.query); return {dispose() {}}; };'} : next(url, context)});
 function consumerFixture(kind = 'AUCTION', {crossMap = false, status = 'CONFIRMED'} = {}) {
   const document = new ConsumerElement('document'), window = new EventTarget(), storage = store(), requests = [], navigations = [];
-  document.body = document; document.hidden = true;
+  document.body = document; document.hidden = true; document.head = {append: link => link.onload()}; globalThis.auctionMounts = navigations;
   document.createElement = tag => new ConsumerElement(tag); document.createComment = () => new ConsumerElement('comment');
   window.matchMedia = () => ({matches: false, addEventListener() {}, removeEventListener() {}});
   Object.assign(globalThis, {requestAnimationFrame: () => 1, cancelAnimationFrame() {},
@@ -407,7 +410,9 @@ function consumerFixture(kind = 'AUCTION', {crossMap = false, status = 'CONFIRME
       else throw Error(`unexpected consumer request ${path}`);
       return new Response(JSON.stringify(data), {status: 200, headers: {'Content-Type': 'application/json'}});
     }});
-  return {document, window, storage, requests, navigations, bus, panel: panels[tabName], tab: tabs[tabName],
+  // 12/24: a closed service is the World Tree page, with nothing of the service left.
+  const atHome = why => { assert.equal(panels.quests.classList.contains('active'), true, why); assert.equal(panels[tabName].dataset.serviceState, undefined, why); };
+  return {document, window, storage, requests, navigations, bus, atHome, panel: panels[tabName], tab: tabs[tabName],
     posts: () => requests.filter(r => r.method === 'POST'),
     settle: async () => { await uiTurn(); await uiTurn(); }, close: () => window.dispatchEvent(new Event('pagehide'))};
 }
@@ -439,7 +444,7 @@ consumerCase('AUCTION healthy navigation', async () => {
   try {
     await import('../ops/ro-stack/dashboard/auction-shell.mjs');
     f.tab.click(); await f.settle();
-    assert.deepEqual(f.navigations, ['/poc/auction-v1/live.html?tab=market'], 'healthy CONFIRMED auction must navigate once');
+    assert.deepEqual(f.navigations, ['tab=market'], 'healthy CONFIRMED auction must navigate once');
     assert.equal(f.posts().length, 1);
     assert.equal(f.requests.filter(r => r.path === '/api/auction').length, 0, 'entry metadata already arrived in the receipt');
   } finally { f.close(); }
@@ -457,7 +462,7 @@ for (const [kind, [module, mount]] of Object.entries(consumerModules)) {
       f.tab.click(); await f.settle();
       assert.equal(f.panel.classList.contains('active'), true, 'navigate to the real service panel');
       assert.equal(f.panel.dataset.serviceState, 'READY', f.panel.dataset.serviceError);
-      assert.ok(f.panel.querySelector('.town-service-surface'), 'real mount must append its surface');
+      assert.ok(f.panel.querySelector('.svc'), 'real mount must append its surface');
       assert.equal(f.panel.querySelector('.service-entry-host').inert, false, 'confirmed surface is interactive');
       assert.equal(f.posts().length, 1);
       const reads = f.requests.filter(r => servicePath(r.path));
@@ -472,7 +477,7 @@ consumerCase('AUCTION cross-map navigation', async () => {
     await import('../ops/ro-stack/dashboard/auction-shell.mjs'); f.tab.click(); await f.settle();
     assert.deepEqual(f.navigations, [], 'navigation waits for the actual media ended event');
     f.document.querySelector('.service-entry-film').dispatchEvent(new Event('ended')); await f.settle();
-    assert.deepEqual(f.navigations, ['/poc/auction-v1/live.html?tab=market']);
+    assert.deepEqual(f.navigations, ['tab=market']);
     assert.equal(f.posts().length, 1); assert.equal(f.requests.filter(r => servicePath(r.path)).length, 0);
   } finally { f.close(); }
 });
@@ -510,7 +515,7 @@ for (const status of ['REJECTED', 'UNKNOWN_CLOSED']) {
       assert.equal(f.posts().length, 2, 'a definitive refusal is not an opening failure');
       assert.notEqual(f.posts()[0].body.commandId, f.posts()[1].body.commandId);
       assert.equal(f.requests.filter(r => r.path.includes('/commands/')).length, 0);
-      assert.equal(f.panel.querySelector('.town-service-surface'), null);
+      assert.equal(f.panel.querySelector('.svc'), null);
     } finally { f.close(); }
   });
 }
@@ -519,18 +524,18 @@ consumerCase('KAFRA CLOSED new intent', async () => {
   try {
     const {mountKafra} = await import('../ops/ro-stack/dashboard/kafra-surface.mjs'); mountKafra();
     f.tab.click(); await f.settle(); assert.equal(f.panel.dataset.serviceState, 'READY');
-    f.window.ServiceEntryContext.close(); assert.equal(f.panel.dataset.serviceState, 'CLOSED');
+    f.window.ServiceEntryContext.close(); f.atHome();
     assert.equal(f.storage.getItem('service-entry-ready-7'), null);
-    f.document.querySelector('.service-entry-retry').click(); await f.settle();
+    f.tab.click(); await f.settle();
     assert.equal(f.posts().length, 2); assert.notEqual(f.posts()[0].body.commandId, f.posts()[1].body.commandId);
-    assert.equal(f.panel.dataset.serviceState, 'READY'); assert.ok(f.panel.querySelector('.town-service-surface'));
+    assert.equal(f.panel.dataset.serviceState, 'READY'); assert.ok(f.panel.querySelector('.svc'));
   } finally { f.close(); }
 });
 consumerCase('JOB_CHANGE failed opening same ID then reload CLOSED', async () => {
   const f = consumerFixture('JOB_CHANGE');
-  const scroll = ConsumerElement.prototype.scrollIntoView;
+  const setAttribute = ConsumerElement.prototype.setAttribute;
   let failed = false;
-  ConsumerElement.prototype.scrollIntoView = function () { if (!failed) { failed = true; throw Error('presentation unavailable'); } };
+  ConsumerElement.prototype.setAttribute = function (name, value) { if (!failed && value === 'radiogroup') { failed = true; throw Error('presentation unavailable'); } setAttribute.call(this, name, value); };
   try {
     await import('../ops/ro-stack/dashboard/job-change-ui.mjs');
     f.tab.click(); await f.settle(); assert.equal(f.panel.dataset.serviceState, 'ERROR');
@@ -544,12 +549,12 @@ consumerCase('JOB_CHANGE failed opening same ID then reload CLOSED', async () =>
     assert.equal(f.panel.dataset.serviceState, 'READY');
     assert.ok(f.panel.querySelectorAll('button').some(b => b.textContent?.includes('刺客')));
     f.close(); const show = new Event('pageshow'); show.persisted = true; f.window.dispatchEvent(show); await f.settle();
-    assert.equal(f.panel.dataset.serviceState, 'CLOSED', 'reload cannot resurrect the settled job catalog');
-    assert.equal(f.posts().length, 1); assert.equal(f.panel.querySelector('.town-service-surface'), null);
-    f.document.querySelector('.service-entry-retry').click(); await f.settle();
+    f.atHome('reload cannot resurrect the settled job catalog: it goes back to the World Tree');
+    assert.equal(f.posts().length, 1); assert.equal(f.panel.querySelector('.svc'), null);
+    f.tab.click(); await f.settle();
     assert.equal(f.posts().length, 2); assert.notEqual(f.posts()[1].body.commandId, firstId);
     assert.equal(f.panel.dataset.serviceState, 'READY');
-  } finally { ConsumerElement.prototype.scrollIntoView = scroll; f.close(); }
+  } finally { ConsumerElement.prototype.setAttribute = setAttribute; f.close(); }
 });
 
 for (const change of ['identity', 'live', 'pagehide']) {
@@ -572,12 +577,12 @@ for (const change of ['CLOSED', 'identity', 'live']) consumerCase(`KAFRA ${chang
   try {
     const {mountKafra} = await import('../ops/ro-stack/dashboard/kafra-surface.mjs'); mountKafra();
     f.tab.click(); await f.settle(); assert.equal(f.panel.dataset.serviceState, 'READY');
-    if (change === 'CLOSED') { f.window.ServiceEntryContext.close(); assert.equal(f.panel.dataset.serviceState, 'CLOSED'); }
+    if (change === 'CLOSED') { f.window.ServiceEntryContext.close(); f.atHome(); }
     if (change === 'identity') f.window.getServiceEntryIdentity = () => 8;
     if (change === 'live') f.bus.observe(7, 'delta', {rev: 22, map: 'prontera', mode: 'AUTO_FARM'});
     metadata.resolve(new Response(JSON.stringify({themes: []}))); await f.settle();
-    assert.equal(Boolean(f.panel.querySelector('.town-service-surface')), false, 'stale context must invalidate the pending real mount');
-    if (change === 'CLOSED') assert.equal(f.panel.dataset.serviceState, 'CLOSED');
+    assert.equal(Boolean(f.panel.querySelector('.svc')), false, 'stale context must invalidate the pending real mount');
+    if (change === 'CLOSED') f.atHome();
     assert.equal(f.posts().length, 1);
     assert.equal(f.requests.filter(r => r.path === '/api/kafra').length, 0, 'late mount cannot read the stale list');
   } finally { f.close(); }
@@ -585,17 +590,18 @@ for (const change of ['CLOSED', 'identity', 'live']) consumerCase(`KAFRA ${chang
 
 for (const outcome of ['reject', 'reopen']) consumerCase(`KAFRA late metadata ${outcome} preserves generation`, async () => {
   const f = consumerFixture('KAFRA'), transport = globalThis.fetch, metadata = deferred();
-  globalThis.fetch = (path, options) => path === '/kafra-themes-manifest.json' ? metadata.promise : transport(path, options);
+  globalThis.fetch = (path, options) => path === '/kafra-themes-manifest.json' ? metadata.promise.then(r => r.clone()) : transport(path, options);
   try {
     const {mountKafra} = await import('../ops/ro-stack/dashboard/kafra-surface.mjs'); mountKafra();
     f.tab.click(); await f.settle(); assert.equal(f.panel.dataset.serviceState, 'READY');
     f.window.ServiceEntryContext.close();
-    if (outcome === 'reopen') { f.document.querySelector('.service-entry-retry').click(); await f.settle(); }
+    if (outcome === 'reopen') { f.tab.click(); await f.settle(); }
     metadata.resolve(new Response(JSON.stringify({themes: []}), {status: outcome === 'reject' ? 503 : 200})); await f.settle();
-    assert.equal(f.panel.dataset.serviceState, outcome === 'reject' ? 'CLOSED' : 'READY', 'old completion cannot overwrite the current generation');
+    if (outcome === 'reject') f.atHome('old completion cannot bring the closed service back');
+    else assert.equal(f.panel.dataset.serviceState, 'READY', 'old completion cannot overwrite the current generation');
     assert.equal(f.posts().length, outcome === 'reject' ? 1 : 2);
     assert.equal(f.requests.filter(r => r.path === '/api/kafra').length, outcome === 'reject' ? 0 : 1, 'only the current mount may read');
-    assert.equal(Boolean(f.panel.querySelector('.town-service-surface')), outcome === 'reopen');
+    assert.equal(Boolean(f.panel.querySelector('.svc')), outcome === 'reopen');
   } finally { f.close(); }
 });
 
@@ -658,7 +664,7 @@ for (const failures of [['service', 'service'], ['lookup', 'service'], ['service
       console.log(`R2-F1 ${failures.join('-')}: ${before}->${f.requests.length}, POST=${f.posts().length}`);
       assert.equal(f.requests.length, before, 'third failure blocks fourth lookup/service GET/mount');
       assert.deepEqual(retryVisibility, [false, true], 'each run consumes exactly one failure, not zero or two');
-      assert.equal(f.panel.querySelector('.town-service-surface'), null);
+      assert.equal(f.panel.querySelector('.svc'), null);
       assert.equal(f.storage.getItem('service-entry-ready-7'), ready);
       f.document.querySelector('.service-entry-back').click(); f.tab.click(); await f.settle();
       assert.equal(f.requests.length, before, 'navigation cannot wash away the failure budget');

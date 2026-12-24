@@ -635,6 +635,16 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-service-shell-exit-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-service-shell-exit-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-refine-mobile-list-browser.mjs"
   ],
   [

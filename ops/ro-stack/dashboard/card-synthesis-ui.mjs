@@ -3,8 +3,9 @@ import {CardSynthesisController} from './card-synthesis-session.mjs';
 import {CardSynthesisReveal, warmArt, cardIcon as itemIcon} from './card-synthesis-reveal.mjs';
 import {primeCardSynthesisSound, prepareCardSynthesisEffects} from './card-synthesis-effects.mjs';
 import {MAX_BATCH_GROUPS, MAX_LINES, tier1BulkSelection} from './card-synthesis-contract.mjs';
-import {create, openSurface, closeSurface, roWindow, displayItem} from './krm-frozen-shared.mjs';
-import {cardAlchemistStage} from './card-alchemist-film.mjs';
+import {createServiceShell, serviceDialog} from './service-shell.mjs';
+import {create, openSurface, closeSurface, displayItem} from './krm-frozen-shared.mjs';
+import {cardAlchemistStage, CARD_ALCHEMIST_NAME} from './card-alchemist-film.mjs';
 import {mountParticlePreview as mountReelParticles} from './card-synthesis-particle-preview.mjs';
 import {serviceEntryMessage} from './service-entry-messages.mjs';
 const reasonText = serviceEntryMessage;
@@ -19,16 +20,19 @@ const SHORT = Object.freeze({NORMAL: '普通', BOSS: 'Boss', MVP: 'MVP'});
 
 export function cardSynthesisSurface(controller) {
   void prepareCardSynthesisEffects().catch(() => {});
-  const scene = create('div', 'town-service-scene card-synthesis-scene');
-  const frame = roWindow('卡片合成', '五疼遊戲'); frame.classList.add('card-synthesis-window');
-  const tabs = create('div', 'card-synthesis-pools'); tabs.setAttribute('role', 'tablist');
-  const list = create('div', 'card-synthesis-holdings');
+  const shell = createServiceShell({title: '卡片合成', onClose: () => window.ServiceEntryContext?.close(), stage: box => cardAlchemistStage(box)});
+  const scene = shell.root, film = shell.stage; scene.classList.add('card-synthesis-scene');
+  shell.setPlate(CARD_ALCHEMIST_NAME);
+  scene.append(shell.film.querySelector('.card-alchemist-lines')); // his words fly out over the board, not cut at the film's edge
+  const tabs = shell.nav; tabs.hidden = false; tabs.classList.add('card-synthesis-pools');
+  const list = create('div', 'svc-list lg-rim card-synthesis-holdings');
   const footer = create('div', 'card-synthesis-footer');
   const batchBox = create('div', 'card-synthesis-batch'), batchMinus = create('button', 'card-synthesis-step', '−'), batchValue = create('span', 'card-synthesis-batch-value'), batchPlus = create('button', 'card-synthesis-step', '＋');
-  const autofill = create('button', 'card-synthesis-autofill', '自動放入');
+  const autofill = create('button', 'svc-plain lg-rim card-synthesis-autofill', '自動放入');
   batchMinus.type = batchPlus.type = autofill.type = 'button'; batchMinus.setAttribute('aria-label', '減少合成次數'); batchPlus.setAttribute('aria-label', '增加合成次數');
-  const most = create('button', 'card-synthesis-most', '最多'); most.type = 'button'; most.setAttribute('aria-label', '以可用卡片設定最多次數並放入');
-  batchBox.append(create('span', 'card-synthesis-label', '次數'), batchMinus, batchValue, batchPlus);
+  const most = create('button', 'svc-plain lg-rim card-synthesis-most', '最多'); most.type = 'button'; most.setAttribute('aria-label', '以可用卡片設定最多次數並放入');
+  const batchStep = create('div', 'card-synthesis-stepper'); batchStep.append(batchMinus, batchValue, batchPlus);
+  batchBox.append(create('span', 'card-synthesis-label', '次數'), batchStep);
   const fillBox = create('div', 'card-synthesis-fill'); fillBox.append(most, autofill);
   const rowA = create('div', 'card-synthesis-foot-row'); rowA.append(batchBox, fillBox);
   const counter = create('div', 'card-synthesis-count');
@@ -36,13 +40,13 @@ export function cardSynthesisSurface(controller) {
   // ro-ui-primitive keeps this small round badge out of the generic glass button skin.
   const info = create('button', 'card-synthesis-info ro-ui-primitive', '!'); info.type = 'button'; info.setAttribute('aria-label', '查看升階機率'); info.setAttribute('aria-expanded', 'false');
   upgradeRow.append(upgradeLabel, info);
-  const submit = create('button', 'primary card-synthesis-submit ro-ui-primitive', '合成'); submit.type = 'button';
-  const rowB = create('div', 'card-synthesis-foot-row'); rowB.append(upgradeRow, submit);
+  const submit = create('button', 'svc-key primary card-synthesis-submit ro-ui-primitive', '合成'); submit.type = 'button';
+  const tally = create('div', 'card-synthesis-tally'); tally.append(counter, upgradeRow);
+  const rowB = create('div', 'card-synthesis-foot-row'); rowB.append(tally, submit);
   const infoPanel = create('div', 'card-synthesis-info-panel'); infoPanel.hidden = true; infoPanel.setAttribute('role', 'note');
-  const notice = create('p', 'card-synthesis-notice'); notice.setAttribute('role', 'status'); notice.setAttribute('aria-live', 'polite'); notice.tabIndex = 0;
-  footer.append(rowA, counter, rowB, notice, infoPanel);
-  frame.append(tabs, list, footer); scene.append(frame);
-  const film = cardAlchemistStage(scene);
+  const notice = create('p', 'svc-note card-synthesis-notice'); notice.setAttribute('role', 'status'); notice.setAttribute('aria-live', 'polite'); notice.tabIndex = 0;
+  footer.append(rowA, rowB, notice, infoPanel);
+  shell.body.append(list); shell.foot.append(footer);
   const stopParticles = mountReelParticles(scene);
   let poolName = controller.pending?.pool || 'NORMAL', chosen = new Map(), active = true, batch = 1, reveal = null, revealed = null, loading = null;
   let identity = null, materialGeneration = controller.snapshot?.inventoryGeneration;
@@ -66,7 +70,7 @@ export function cardSynthesisSurface(controller) {
     panel.append(create('div', 'csr-title', batch > 1 ? `${p.label}　合成 ×${batch}` : `${p.label}　合成中`),
       create('p', 'csr-status'), create('div', 'csr-actions'));
     panel.querySelector('.csr-status').setAttribute('aria-live', 'polite');
-    loading.append(panel); loading.tabIndex = -1; scene.append(loading); loading.focus({preventScroll: true});
+    loading.append(panel); loading.tabIndex = -1; scene.append(loading); shell.cover(loading); loading.focus({preventScroll: true});
   };
   const paintLoading = state => {
     if (!loading) return;
@@ -99,11 +103,12 @@ export function cardSynthesisSurface(controller) {
   });
   const confirmDialog = () => {
     const p = pool(), snapshot = controller.snapshot; if (!p || locked()) return;
-    scene.querySelector('.town-service-quantity')?.remove();
-    const overlay = create('div', 'town-service-quantity'), form = create('form', 'window town-service-quantity-window'), body = create('div', 'town-service-quantity-body card-synthesis-confirm-body');
-    form.setAttribute('role', 'dialog'); form.setAttribute('aria-modal', 'true'); form.setAttribute('aria-label', '確認合成');
-    form.dataset.tier = String(p.tier);
-    form.append(create('div', 'titlebar', '確認合成'));
+    const dialog = serviceDialog(scene, {title: '確認合成', okText: '確定合成', onCancel: () => submit.focus(), onSubmit: () => {
+      if (locked()) return false;
+      if (controller.snapshot !== snapshot) { dialog.close(); notice.textContent = '資料已更新，請重新選擇卡片。'; paint(); return; }
+      try { if (controller.select(poolName, lines(), snapshot.services[0], batch) === false) return false; primeCardSynthesisSound(); dialog.close(); void controller.submit(); }
+      catch (error) { warn.textContent = reasonText(error.message); ok.disabled = true; return false; }
+    }}), {body, ok} = dialog;
     body.append(create('strong', '', `${p.label}：${p.inputCount * batch} 張換 ${batch} 張`));
     const consumed = create('ul', 'card-synthesis-consumed');
     for (const l of lines()) { const view = displayItem({itemId: l.itemId}); const li = create('li'); li.append(itemIcon(view), create('span', '', `${view.name} × ${l.quantity}`)); consumed.append(li); }
@@ -111,16 +116,7 @@ export function cardSynthesisSurface(controller) {
     body.append(consumed,
       create('p', 'card-synthesis-confirm-note', o.target ? `產出本池卡片，每張 ${pct(o.upgrade)} 機率升階為${o.target.label.replace('卡池', '卡片')}` : '產出本池卡片'));
     const warn = create('p', 'refine-option-warning'); warn.setAttribute('role', 'status');
-    const actions = create('div', 'town-service-quantity-actions'), cancel = create('button', '', '返回'), ok = create('button', 'primary', '確定合成'); cancel.type = 'button'; ok.type = 'submit';
-    cancel.addEventListener('click', () => { overlay.remove(); submit.focus(); });
-    form.addEventListener('submit', event => {
-      event.preventDefault(); if (locked()) return;
-      if (controller.snapshot !== snapshot) { overlay.remove(); notice.textContent = '資料已更新，請重新選擇卡片。'; paint(); return; }
-      try { if (controller.select(poolName, lines(), snapshot.services[0], batch) === false) return; primeCardSynthesisSound(); overlay.remove(); void controller.submit(); }
-      catch (error) { warn.textContent = reasonText(error.message); ok.disabled = true; }
-    });
-    form.addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); cancel.click(); } });
-    actions.append(cancel, ok); body.append(warn); form.append(body, actions); overlay.append(form); scene.append(overlay); ok.focus();
+    body.append(warn); ok.focus();
   };
   const infoText = () => {
     const snapshot = controller.snapshot; if (!snapshot?.pools) return;
@@ -164,10 +160,10 @@ export function cardSynthesisSurface(controller) {
       b.setAttribute('aria-selected', String(entry.name === poolName)); b.disabled = busy; b.dataset.pool = entry.name;
       b.addEventListener('click', () => { if (locked()) return; poolName = entry.name; batch = 1; chosen = new Map(); notice.textContent = ''; paint(); }); return b;
     }));
-    frame.dataset.pool = poolName;
+    shell.board.dataset.pool = poolName;
     const own = (snapshot?.holdings ?? []).filter(h => h.pool === poolName && h.synthesisEligible);
     list.replaceChildren(...own.map(h => {
-      const view = displayItem({itemId: h.itemId}), row = create('div', 'card-synthesis-row'), q = chosen.get(h.inventoryIndex) ?? 0;
+      const view = displayItem({itemId: h.itemId}), row = create('div', 'svc-row card-synthesis-row'), q = chosen.get(h.inventoryIndex) ?? 0;
       if (h.protected) row.dataset.protected = 'true';
       const minus = create('button', 'card-synthesis-step', '−'), plus = create('button', 'card-synthesis-step', '＋'), amount = create('span', 'card-synthesis-qty', `${q} / ${h.amount}`);
       minus.type = plus.type = 'button'; minus.setAttribute('aria-label', `減少 ${view.name}`); plus.setAttribute('aria-label', `增加 ${view.name}`);
@@ -176,9 +172,10 @@ export function cardSynthesisSurface(controller) {
       plus.addEventListener('click', () => { chosen.set(h.inventoryIndex, q + 1); paint(); });
       const name = create('span', 'card-synthesis-name', h.protected ? `${view.name}（最愛）` : view.name);
       if (q > 0) row.classList.add('card-synthesis-picked');
-      row.append(itemIcon(view), name, minus, amount, plus); return row;
+      const step = create('div', 'card-synthesis-stepper'); step.append(minus, amount, plus);
+      row.append(itemIcon(view), name, step); return row;
     }));
-    if (!own.length) list.append(create('span', 'town-service-empty', snapshot?.consistent ? '背包中沒有此卡池可用的卡片' : '等待卡片資料'));
+    if (!own.length) list.append(create('p', 'svc-note town-service-empty', snapshot?.consistent ? '背包中沒有此卡池可用的卡片' : '等待卡片資料'));
     counter.replaceChildren(create('span', '', p ? `已選 ${total()} / ${need()}${p.batch ? '' : '｜每次手動確認'}` : ''));
     rowA.hidden = !p?.batch;
     batchValue.textContent = String(batch); batchMinus.disabled = busy || batch <= 1; batchPlus.disabled = busy || batch >= maxBatch(); autofill.disabled = most.disabled = busy || !p?.batch;
@@ -209,7 +206,7 @@ export function cardSynthesisSurface(controller) {
         revealed = detail.commandId;
         reveal = new CardSynthesisReveal({host: scene, catalog: catalogOf(snapshot), sourcePool: detail.pool,
           lanes: detail.batchCount, onClose: () => { reveal = null; if (active && currentCharacter()) { paint(); submit.focus(); film.shock(); } }});
-        closeLoading();
+        shell.cover(reveal.stage); closeLoading();
         reveal.land(detail.results);
       }
     } else if (state === 'REJECTED') { chosen = new Map(); closeLoading(); notice.textContent = `合成未完成：${reasonText(detail)}。`; reveal?.fail(`${reasonText(detail)}。`); }
@@ -228,7 +225,7 @@ export function cardSynthesisSurface(controller) {
   const check = () => { if (controller.pending) void controller.checkResult(); else void controller.checkInventory().catch(() => { if (active) { notice.textContent = '背包核對失敗，請再點此核對。'; paint(); } }); };
   notice.addEventListener('click', check); notice.addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
   submit.addEventListener('click', () => { if (!submit.disabled) confirmDialog(); });
-  scene.dispose = () => { active = false; window.removeEventListener?.('inventory-state', inventoryChanged); closeLoading(); reveal?.close(); stopParticles(); film.dispose(); };
+  scene.dispose = () => { active = false; window.removeEventListener?.('inventory-state', inventoryChanged); closeLoading(); reveal?.close(); stopParticles(); film.dispose(); shell.dispose(); };
   scene.render(controller.state, controller.snapshot, controller.detail); return scene;
 }
 export function mountCardSynthesis() {

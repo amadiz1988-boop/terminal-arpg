@@ -149,7 +149,9 @@ test('preview resolves complete real app ESM dependency graph to the matching ph
       queue.push({url: new URL(match[1], url), expected: new URL(match[1], expected)});
     }
   }
-  for (const filename of ['service-push.mjs', 'state-delta.js', 'state-delta-commands.js', 'command-tracking.js', 'skill-family.js'])
+  // 12/24: the panel has no stream of its own any more (service-push.mjs and state-delta left its graph); it hears the game page's.
+  for (const filename of ['service-push.mjs', 'state-delta.js']) assert.ok(![...visited].some(url => new URL(url).pathname === '/' + filename), `no second stream: ${filename}`);
+  for (const filename of ['service-shell.mjs', 'service-audio.mjs', 'command-tracking.js'])
     assert.ok([...visited].some(url => new URL(url).pathname === '/' + filename), `graph includes ${filename}`);
   const [, denied] = resolve('/dashboard.mjs');
   assert.ok(!existsSync(denied), 'unrelated server module remains outside whitelist');

@@ -314,11 +314,6 @@ body:has(#game:not(.hidden)) {
 #game .town-service-window .town-service-foot strong { color: #1f5fbf; }
 #game .town-service-window [class*='price'],
 #game .town-service-window [class*='zeny'] { color: #9a5a00 !important; }
-#game .town-service-storage-tabs { background: rgb(255 255 255 / 25%) !important; border-radius: 8px; }
-#game .town-service-storage-row,
-#game .town-service-slot,
-#game .forge-list-row,
-#game .forge-list-toggle { border-radius: 10px !important; }
 #game .town-service-window .town-service-foot button,
 #game .town-service-window button.primary {
   border: 0 !important;
@@ -332,21 +327,6 @@ body:has(#game:not(.hidden)) {
   border-radius: 50% !important;
   background: rgb(255 255 255 / 55%) !important;
   color: #263954 !important;
-}
-#game .forge-window .forge-stage { border-radius: 0 0 10px 10px; }
-#game .forge-list {
-  border: 1px solid rgb(255 255 255 / 45%) !important;
-  border-radius: 12px !important;
-  background: rgb(255 255 255 / 22%) !important;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-}
-#game .forge-window .refine-button {
-  border: 0 !important;
-  border-radius: 16px !important;
-  background: var(--glass-blue) !important;
-  color: #fff !important;
-  font: 700 18px var(--glass-font);
 }
 
 /* Status and equipment windows drop the client bitmaps for the glass skin. */
@@ -399,19 +379,13 @@ body:has(#game:not(.hidden)) {
 }
 #game .window.folded .window-fold-button::after,
 #game .window-fold-button[aria-expanded='false']::after { transform: translateY(-2px) rotate(225deg); }
-
-
 /* Service windows were tuned for a dark stage; switch their text to the glass ink. */
-#game .town-service-window :is(.town-service-trade-row, .town-service-trade-row *, .town-service-preview-tag, .town-service-total, .town-service-notice, .forge-list-row, .forge-list-toggle, .forge-list .town-service-empty):not(input) {
+#game .town-service-window :is(.town-service-total, .town-service-notice) {
   color: var(--glass-ink) !important;
   text-shadow: none !important;
 }
-#game .town-service-window .town-service-trade-row small { color: #5a6a7c !important; }
 #game .town-service-window .town-service-total b,
 #game .town-service-window .town-service-price { color: #b36b00 !important; }
-#game .town-service-window .town-service-trade-row { border-bottom-color: rgb(255 255 255 / 45%) !important; }
-#game .town-service-slot b { color: #1c2a3a !important; text-shadow: 0 0 2px #fff, 0 0 2px #fff !important; }
-#game .forge-list-row.selected { background: rgb(111 154 214 / 45%) !important; border-color: #6f9ad6 !important; }
 
 /* 能力: rebuild the pixel-placed status sheet as glass rows. */
 #game .ro-status-scale-shell { height: auto !important; overflow: visible !important; }

@@ -81,12 +81,12 @@ try{
   assert.equal(await page.locator('#bgm').evaluate(e=>e.muted),true);
   await page.locator('.service-audio-button').click();await page.waitForFunction(()=>document.querySelector('.valkyrie-bgm').muted);
   await page.locator('.service-audio-button').click();await page.waitForFunction(()=>!document.querySelector('.valkyrie-bgm').muted);
-  const win=page.locator('.job-change-service-window');await win.getByRole('button',{name:'縮小',exact:true}).click();assert.match(await win.getAttribute('class'),/town-service-minimized/);await win.getByRole('button',{name:'展開',exact:true}).click();
+  const win=page.locator('#job_change .svc');await win.getByRole('button',{name:'收合',exact:true}).click();assert.match(await win.getAttribute('class'),/svc-folded/);await win.getByRole('button',{name:'展開',exact:true}).click();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.screenshot({path:path.join(output,`${viewport.width}-job.png`)});
   await page.locator('.job-change-choice').first().click();await page.locator('.job-change-confirm').click();await page.getByRole('button',{name:'確認轉職',exact:true}).click();await page.locator('.job-change-success').waitFor();
   step('Job real app entry, film decode, theme, audio 40%, mute, minimize, synthetic confirmed readback',{width:viewport.width});
-  await page.locator('.job-change-service-window .town-service-close').click();assert.equal(await page.locator('#bgm').evaluate(e=>e.muted),false);
+  await page.locator('#job_change .svc-x').click();assert.equal(await page.locator('#bgm').evaluate(e=>e.muted),false);
   await page.reload();await page.locator('#selectEnter').click();await page.waitForFunction(()=>window.roAudio?.get().masterVolume===40);
   fixture.state.job={classId:0,baseLevel:10,jobLevel:10,skillPoint:0};await page.locator('#game > nav.tabs > [data-tab="quests"]').click();
   await page.waitForFunction(()=>document.querySelector('.valkyrie-film')||[...document.querySelectorAll('.world-tree-portal [data-tab="job_change"]')].some(e=>!e.disabled&&e.getClientRects().length));
@@ -97,7 +97,7 @@ try{
   if(scope==='all'||scope==='shared'){
   await page.goto(origin+'/component');await page.waitForFunction(()=>window.componentReady);
   for(const kind of ['merchant','kafra','refine']){
-    await page.evaluate(k=>window.openComponent(k),kind);const scene=page.locator('.town-service-scene');await scene.locator('.service-audio-button').click();await page.getByRole('slider',{name:'遊戲音量'}).fill('30');
+    await page.evaluate(k=>window.openComponent(k),kind);const scene=page.locator('.town-service-scene, .svc');await scene.locator('.service-audio-button').click();await page.getByRole('slider',{name:'遊戲音量'}).fill('30');
     assert.equal(await page.evaluate(()=>window.roAudio.get().masterVolume),30);
     if(kind!=='kafra'){
       await page.evaluate(()=>window.roAudio.set({soundEnabled:false}));
@@ -109,7 +109,7 @@ try{
       await page.getByRole('slider',{name:'遊戲音量'}).fill('30');
       await page.waitForFunction(()=>Math.abs(window.audioGains[0]?.gain.value-.21)<.01);
     }
-    const frame=scene.locator('.town-service-window').first();await frame.getByRole('button',{name:'縮小',exact:true}).click();assert.match(await frame.getAttribute('class'),/town-service-minimized/);await frame.getByRole('button',{name:'展開',exact:true}).click();
+    const shell=kind==='refine',frame=shell?scene:scene.locator('.town-service-window').first();await frame.getByRole('button',{name:shell?'收合':'縮小',exact:true}).click();assert.match(await frame.getAttribute('class'),shell?/svc-folded/:/town-service-minimized/);await frame.getByRole('button',{name:'展開',exact:true}).click();
     if(kind==='merchant'){
       const bag=scene.locator('.town-service-bag-window'),tabs=bag.getByRole('tab');assert.equal(await tabs.count(),5);
       const counts=[];for(const label of ['全部','消耗品','裝備','卡片','其他']){await bag.getByRole('tab',{name:label,exact:true}).click();counts.push(await bag.locator('.town-service-slot').count());}
