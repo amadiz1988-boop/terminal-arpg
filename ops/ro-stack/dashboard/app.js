@@ -229,10 +229,8 @@ let authenticated = false,
   characterSheetOpen = false,
   skillTreeData = null,
   skillTreeLayouts = null,
-  skillUiAssets = null,
   lastSkillTreeSignature = '',
-  skillControlsOpen = false,
-  openSkillDescriptions = new Set(),
+  shownSkill = null, // the handle whose text is open under the grid
   openMapMonsters = new Set(),
   openMapDrops = new Set(),
   minimapLive = null,
@@ -2162,6 +2160,36 @@ function expProgressDetail(current, required, maxed = false) {
   const remaining = Math.max(0, required - current);
   return `${current.toLocaleString()} / ${required.toLocaleString()} EXP · ${progress.toFixed(2)}% · 尚差 ${remaining.toLocaleString()}`;
 }
+// 能力: six rows, made once and only refilled after that, so a held key stays under the finger while its number climbs. The numbers are the server's
+// plus the plan (statPlanFor); nothing here is sent before 套用. Legacy WinStats: a bonus of 0 is not shown, a negative one is.
+function drawStatRows(list, state, bonuses, plan, valid) {
+  if (!list.childElementCount) list.replaceChildren(...Object.entries(statNames).map(([key, name]) => {
+    const row = document.createElement('div');
+    row.dataset.statRow = key;
+    row.innerHTML = `<span>${name} <small>${key.toUpperCase()}</small></span><u><i></i></u><b><output></output><s></s></b><span class="cs-step">` +
+      `<button type="button" data-stat-less="${key}" aria-label="${name}減 1">−</button><button type="button" data-stat="${key}" aria-label="${name}加 1">＋</button></span><small></small>`;
+    return row;
+  }));
+  for (const row of list.children) {
+    const key = row.dataset.statRow, base = finiteNumber(state[key]) && Number(state[key]) >= 1 ? Number(state[key]) : null,
+      planned = plan.count[key] ?? 0, value = base === null ? null : base + planned, cost = value === null ? null : statCost(value),
+      bonus = finiteNumber(bonuses[key]) ? Number(bonuses[key]) : 0, [less, more] = row.querySelectorAll('button');
+    row.classList.toggle('is-planned', planned > 0);
+    row.querySelector('i').style.width = `${Math.min(100, ((value ?? 0) / statCap) * 100)}%`;
+    row.querySelector('output').textContent = value ?? '—';
+    row.querySelector('s').textContent = !bonus ? '' : bonus > 0 ? `+${bonus}` : `−${-bonus}`;
+    row.lastElementChild.textContent = cost === null ? '未同步' : value >= statCap ? '已滿' : `需 ${cost} 點`;
+    less.disabled = plan.busy || !planned;
+    more.disabled = !valid || plan.busy || cost === null || value >= statCap || !(plan.left >= cost);
+  }
+  $('#statusPointValue').textContent = plan.left ?? '—';
+  $('#points').textContent = plan.used ? `（原本 ${state.statusPoint}）` : '';
+  const small = document.createElement('small');
+  small.textContent = plan.busy ? '正在套用' : plan.used ? `共用 ${plan.used} 點，還沒生效` : '按「套用」才生效，長按可連續加。';
+  $('#statPlanText').replaceChildren(plan.rows.length ? statPlanWords(plan.rows) : '按 ＋ 先排好', small);
+  $('#statPlanClear').disabled = $('#statPlanApply').disabled = plan.busy || !plan.rows.length;
+}
+
 function setCharacter(c, derived) {
   if (!c) return;
   derived = statDisplayDerived(c, derived);
@@ -2177,114 +2205,60 @@ function setCharacter(c, derived) {
       ? Number(rawStatusPoints)
       : null;
   if (globalThis.hallOwed?.('character', () => setCharacter(c, derived))) return;
-  $('#points').textContent = `Status Point ${availableStatusPoints ?? '—'}`;
-  $('#statusPointValue').textContent = `${availableStatusPoints ?? '—'}`;
-  const labels = {
-      str: 'Str',
-      agi: 'Agi',
-      vit: 'Vit',
-      int: 'Int',
-      dex: 'Dex',
-      luk: 'Luk',
-    },
-    bonuses = {
-      str: derived?.strBonus,
-      agi: derived?.agiBonus,
-      vit: derived?.vitBonus,
-      int: derived?.intBonus,
-      dex: derived?.dexBonus,
-      luk: derived?.lukBonus,
-    };
+  const statState = { ...Object.fromEntries(characterBaseStatKeys.map(key => [key, derived?.[key] ?? c[key]])), statusPoint: availableStatusPoints },
+    plan = statPlanFor(statState),
+    bonuses = Object.fromEntries(characterBaseStatKeys.map(key => [key, derived?.[`${key}Bonus`]]));
   // g211-fps-main: the rows are built again only when a number on them changed (a push comes about three times a second while farming).
-  const statList = $('#stats'), statRows = JSON.stringify([payloadValid, availableStatusPoints, bonuses, Object.keys(labels).map(key => derived?.[key] ?? c[key])]);
-  if (statList.rowsDrawn !== statRows) statList.replaceChildren(
-    ...Object.entries(labels).map(([key, label]) => {
-      const rawBaseValue = derived?.[key] ?? c[key],
-        baseValue =
-          finiteNumber(rawBaseValue) && Number(rawBaseValue) >= 1
-            ? Number(rawBaseValue)
-            : null,
-        cost = baseValue === null ? null : statCost(baseValue),
-        bonus = finiteNumber(bonuses[key]) ? Number(bonuses[key]) : null,
-        row = document.createElement('div');
-      row.dataset.statRow = key;
-      const name = document.createElement('span');
-      name.className = 'ro-status-label';
-      name.textContent = label;
-      const value = document.createElement('b');
-      value.className = 'ro-status-value';
-      value.textContent = baseValue === null ? '—' : String(baseValue);
-      const bonusValue = document.createElement('span');
-      bonusValue.className = 'ro-status-bonus';
-      bonusValue.textContent = bonus ? `+${bonus}` : '';
-      const requirement = document.createElement('small');
-      requirement.className = 'ro-status-cost';
-      requirement.textContent = cost === null ? '資料未同步' : `需要 ${cost}`;
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.dataset.stat = key;
-      button.dataset.roPrimitive = 'RoIconButton';
-      button.dataset.roSourceState = 'SOURCE_VERIFIED';
-      button.className = 'ro-status-increase';
-      button.setAttribute('aria-label', `增加 ${label}`);
-      button.title = cost === null ? '資料未同步' : `增加 ${label}，需要 ${cost} 點`;
-      button.disabled =
-        !payloadValid ||
-        availableStatusPoints === null ||
-        cost === null ||
-        availableStatusPoints < cost;
-      button.textContent = '增加';
-      row.title = button.title;
-      row.append(name, value, bonusValue, requirement, button);
-      return row;
-    }),
-  );
+  const statList = $('#stats'), statRows = JSON.stringify([payloadValid, statState, bonuses, plan]);
+  if (statList.rowsDrawn !== statRows) drawStatRows(statList, statState, bonuses, plan, payloadValid);
   statList.rowsDrawn = statRows;
   const statNumber = (field) =>
       finiteNumber(derived?.[field]) ? Number(derived[field]) : null,
-    pair = (left, right, separator = ' + ') =>
-      left === null || right === null ? '—' : `${left}${separator}${right}`,
+    pair = (left, right) =>
+      left === null || right === null ? '—' : !right ? left : [left, right > 0 ? `+${right}` : `−${-right}`],
     details = derived
       ? [
-          ['attack', 'Atk', pair(statNumber('attack'), statNumber('attackBonus'))],
-          ['def', 'Def', pair(statNumber('def'), statNumber('defBonus'))],
-          ['matk', 'Matk', pair(statNumber('matkMin'), statNumber('matkMax'), ' ~ ')],
-          ['mdef', 'Mdef', pair(statNumber('mdef'), statNumber('mdefBonus'))],
-          ['hit', 'Hit', statNumber('hit') ?? '—'],
-          ['flee', 'Flee', pair(statNumber('flee'), statNumber('fleeBonus'))],
-          ['critical', 'Critical', statNumber('critical') ?? '—'],
-          ['aspd', 'Aspd', statNumber('aspd') ?? '—'],
+          ['attack', '攻擊', pair(statNumber('attack'), statNumber('attackBonus'))],
+          ['def', '防禦', pair(statNumber('def'), statNumber('defBonus'))],
+          ['matk', '魔攻', statNumber('matkMin') === null || statNumber('matkMax') === null ? '—' : `${statNumber('matkMin')}~${statNumber('matkMax')}`],
+          ['mdef', '魔防', pair(statNumber('mdef'), statNumber('mdefBonus'))],
+          ['hit', '命中', statNumber('hit') ?? '—'],
+          ['flee', '迴避', pair(statNumber('flee'), statNumber('fleeBonus'))],
+          ['critical', '爆擊', statNumber('critical') ?? '—'],
+          ['aspd', '攻速', statNumber('aspd') ?? '—'],
         ]
       : null;
   const derivedList = $('#derivedStats'), derivedRows = JSON.stringify(details);
   if (derivedList.rowsDrawn !== derivedRows) derivedList.replaceChildren(
     ...(
       details ?? [
-        ['attack', 'Atk', '同步中'],
-        ['def', 'Def', '同步中'],
-        ['matk', 'Matk', '同步中'],
-        ['mdef', 'Mdef', '同步中'],
-        ['hit', 'Hit', '同步中'],
-        ['flee', 'Flee', '同步中'],
-        ['critical', 'Critical', '同步中'],
-        ['aspd', 'Aspd', '同步中'],
+        ['attack', '攻擊', '同步中'],
+        ['def', '防禦', '同步中'],
+        ['matk', '魔攻', '同步中'],
+        ['mdef', '魔防', '同步中'],
+        ['hit', '命中', '同步中'],
+        ['flee', '迴避', '同步中'],
+        ['critical', '爆擊', '同步中'],
+        ['aspd', '攻速', '同步中'],
       ]
     ).map(([key, label, value]) => {
       const row = document.createElement('div');
       row.dataset.derivedRow = key;
       const name = document.createElement('span');
-      name.className = 'ro-derived-label';
       name.textContent = label;
       const amount = document.createElement('b');
-      amount.className = 'ro-derived-value';
-      amount.textContent = value;
+      if (Array.isArray(value)) {
+        const bonus = document.createElement('s');
+        bonus.textContent = value[1];
+        amount.append(`${value[0]} `, bonus);
+      } else amount.textContent = value;
       row.append(name, amount);
       return row;
     }),
   );
   derivedList.rowsDrawn = derivedRows;
   $('#skillPoints').textContent =
-    `Skill Point ${derived?.skillPoint ?? c.skillPoint ?? '—'}`;
+    `剩餘技能點 ${derived?.skillPoint ?? c.skillPoint ?? '—'}`;
   renderSkillTree(c, derived);
   renderJobChange(c, derived);
 }
@@ -2392,33 +2366,52 @@ function skillLayoutSections(classId) {
   ];
   return [];
 }
-function fillSkillDetail(target, skill, level, liveSkills, derived) {
-  const heading = document.createElement('strong');
-  heading.className = 'skill-detail-heading';
-  heading.textContent = `${skill.name}${skill.englishName ? ` (${skill.englishName})` : ''}`;
-  const maximum = document.createElement('span');
-  maximum.textContent = `目前 Lv.${level} / MAX Lv.${skill.maxLevel}`;
-  const requirements = document.createElement('div');
-  requirements.className = 'skill-detail-requirements';
-  if (skill.requires?.length) {
-    const label = document.createElement('b');
-    label.textContent = '前置技能';
-    requirements.append(label);
-    for (const required of skill.requires) {
-      const metadata = Object.values(skillTreeData.jobs).flatMap(job => job.skills).find(row => row.handle === required.handle);
-      const owned = Number(liveSkills.get(Number(metadata?.id))?.level ?? 0);
-      const line = document.createElement('span');
-      line.className = owned >= required.level ? 'met' : 'unmet';
-      line.textContent = `${required.name} Lv.${required.level}（目前 Lv.${owned}）`;
-      requirements.append(line);
-    }
-  } else {
-    requirements.textContent = '無前置技能';
+// The client's skill text taken apart, every line kept: 系列／類型／對象 are the tags, "[Lv n] : ..." the ranks (a line without a mark goes on with the rank above).
+// 習得條件 is left out: the server's own requirement table is shown instead.
+function skillText(skill) {
+  const tags = [], body = [], ranks = [], lines = String(skill.description ?? '').split('\n').map(line => line.trim()).filter(line => line && line !== '_');
+  if (lines[0]?.startsWith(skill.name) || lines[0]?.includes(`(${skill.englishName})`)) lines.shift();
+  for (const line of lines) {
+    const rank = /^\[Lv\s*(\d+)\]\s*[:：]?\s*(.*)$/.exec(line), tag = /^(?:系列|類型|對象)\s*[:：]\s*(.+)$/.exec(line);
+    if (rank) ranks.push([Number(rank[1]), rank[2]]);
+    else if (tag) tags.push(tag[1]);
+    else if (/^(?:MAX\s*Lv|\d*習得條件)/i.test(line)) continue;
+    else if (ranks.length) ranks.at(-1)[1] += `\n${line}`;
+    else body.push(line.replace(/^內容\s*[:：]\s*/, ''));
   }
-  const description = document.createElement('p');
-  description.className = 'skill-detail-description';
-  description.textContent = skill.description || '目前沒有此技能說明。';
-  target.replaceChildren(heading, maximum, requirements, description);
+  // Ranks that all list the same number of figures line up in columns; any other wording stays whole.
+  const cells = ranks.map(([, text]) => text.split('、')), even = cells.every(row => row.length === cells[0].length && row.every(cell => /\d/.test(cell) && !cell.includes('\n')));
+  return { tags, body: body.join('\n'), ranks: ranks.map(([rank, text], i) => [rank, (even ? cells[i] : [text]).map(cell => cell.replace(/\s*[:：]\s*/g, ' ').trim())]) };
+}
+function fillSkillDetail(target, skill, level, liveSkills, canAdd) {
+  const make = (tag, text, name = '') => Object.assign(document.createElement(tag), { textContent: text, className: name });
+  const { tags, body, ranks } = skillText(skill), full = level >= Number(skill.maxLevel);
+  const heading = make('h3', skill.name);
+  heading.append(make('small', full ? `${level} 級（已滿）` : `${level} 級／最高 ${skill.maxLevel} 級`));
+  if (!full) {
+    const add = Object.assign(make('button', '升 1 級', 'lg-key'), { type: 'button', id: 'skillDetailAdd', disabled: !canAdd, title: canAdd ? `提升${skill.name}` : '目前無法提升' });
+    add.dataset.skillId = skill.id;
+    heading.append(add);
+  }
+  target.replaceChildren(heading);
+  if (level > 0 && skill.targetType === 'Passive') tags.push('學會後一直有效');
+  if (level > 0 && skill.quest) tags.push('轉職自動取得');
+  if (tags.length) target.append(make('small', tags.join('・')));
+  for (const required of skill.requires ?? []) {
+    const metadata = Object.values(skillTreeData.jobs).flatMap(job => job.skills).find(row => row.handle === required.handle);
+    const owned = Number(liveSkills.get(Number(metadata?.id))?.level ?? 0);
+    target.append(make('small', `要先學 ${required.name} ${required.level} 級（現在 ${owned} 級）`, owned >= required.level ? 'met' : 'unmet'));
+  }
+  target.append(make('p', body || (ranks.length ? '' : '目前沒有此技能說明。')));
+  if (ranks.length) {
+    const table = make('table', '');
+    for (const [rank, cells] of ranks) {
+      const row = make('tr', '', rank === level ? 'is-now' : '');
+      row.append(make('th', `${rank} 級`), ...cells.map(cell => make('td', cell)));
+      table.append(row);
+    }
+    target.append(table);
+  }
 }
 
 function canRequestSkillPoint(skill, live, level, availablePoints, derived) {
@@ -2430,7 +2423,7 @@ function canRequestSkillPoint(skill, live, level, availablePoints, derived) {
 }
 
 function renderSkillTree(character, derived) {
-  if (!skillUiAssets) return; // Native rows may arrive before this lazy UI's assets.
+  if (!skillTreeData) return; // Native rows may arrive before this lazy UI's assets.
   // The live character packet is authoritative after a job change. The SQL-backed
   // character snapshot can trail it briefly and must not render the old tree.
   const classId = Number(derived?.jobId ?? character?.classId ?? 0);
@@ -2472,145 +2465,27 @@ function renderSkillTree(character, derived) {
   });
   if (signature === lastSkillTreeSignature) return;
   lastSkillTreeSignature = signature;
-  const oldDialog = $('#skillDetailDialog');
-  if (oldDialog?.open) oldDialog.close();
-  const controlEntries = job.skills.map((skill) => {
-      const live = liveSkills.get(Number(skill.id)),
-        level = Number(live?.level ?? 0),
-        entry = document.createElement('div');
-      entry.className = 'skill-entry';
-      const information = document.createElement('div');
-      const resolvedSkill = window.roAssetResolver?.resolveSkillAsset({
-        skillId: skill.id,
-        internalName: skill.handle,
-      });
-      if (resolvedSkill?.asset?.webPath) {
-        const icon = document.createElement('img');
-        icon.className = 'skill-icon';
-        icon.src = resolvedSkill.asset.webPath;
-        icon.alt = '';
-        icon.title = roAssetTooltip(resolvedSkill, skill);
-        icon.dataset.assetStatus = resolvedSkill.assetStatus;
-        icon.onerror = () => {
-          icon.dataset.assetStatus = 'load-error';
-          icon.remove();
-          console.debug('MISSING_RO_ASSET', { kind: 'skill', skillId: skill.id });
-        };
-        information.append(icon);
-      }
-      const name = document.createElement('b');
-      name.textContent = resolvedSkill?.name ?? skill.name;
-      const meta = document.createElement('small');
-      const requirements = skill.requires
-        .map((requirement) => `${requirement.name} Lv.${requirement.level}`)
-        .join('、');
-      meta.textContent = `${roAssetDebug ? `${skill.handle} · ` : ''}最高 Lv.${skill.maxLevel}${requirements ? ` · 前置 ${requirements}` : ''}`;
-      const description = document.createElement('details');
-      description.className = 'skill-description';
-      description.open = openSkillDescriptions.has(skill.handle);
-      description.addEventListener('toggle', () => {
-        if (description.open) openSkillDescriptions.add(skill.handle);
-        else openSkillDescriptions.delete(skill.handle);
-      });
-      const summary = document.createElement('summary');
-      summary.textContent = '技能說明';
-      const text = document.createElement('p');
-      text.textContent = skill.description || '目前沒有此技能說明。';
-      description.append(summary, text);
-      information.append(name, meta, description);
-      if (skill.targetType === 'Passive' && level > 0) {
-        const passive = document.createElement('span');
-        passive.className = 'skill-passive-state';
-        passive.textContent =
-          skill.handle === 'TF_DOUBLE'
-            ? '被動技能 · 觸發時會在戰鬥 Log 顯示'
-            : '被動技能 · 常駐生效';
-        information.append(passive);
-      }
-      const current = document.createElement('strong');
-      current.textContent = `Lv.${level}`;
-      current.dataset.skillLevel = skill.id;
-      if (skill.handle === 'NV_BASIC') current.id = 'basicSkillLevel';
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.dataset.skillId = skill.id;
-      button.disabled = !canRequestSkillPoint(skill, live, level, availablePoints, derived);
-      button.textContent = '＋';
-      button.title = button.disabled ? '目前無法提升' : `提升${skill.name}`;
-      if (skill.handle === 'NV_BASIC') button.id = 'addBasicSkill';
-      entry.append(information, current, button);
-      if (skill.quest && level > 0) {
-        const granted = document.createElement('span');
-        granted.className = 'skill-quest-granted';
-        granted.textContent = '轉職自動取得';
-        information.append(granted);
-      }
-      return entry;
-    });
-
+  const list = $('#skillList'), scrolled = list.firstElementChild?.scrollTop ?? 0, read = list.lastElementChild?.scrollTop ?? 0;
   const tree = document.createElement('div');
   tree.className = 'skill-tree-sections';
   tree.dataset.layoutSource = skillTreeLayouts?.sourceSha256 ?? 'unavailable';
-  const tooltip = document.createElement('div');
-  tooltip.className = 'skill-tree-tooltip';
-  tooltip.id = 'skillTreeTooltip';
-  tooltip.role = 'tooltip';
-  tooltip.hidden = true;
-  tooltip.addEventListener('pointerleave', () => {
-    tooltip.hidden = true;
-    clearSkillHighlight();
-  });
-  const dialog = document.createElement('dialog');
-  dialog.id = 'skillDetailDialog';
-  dialog.className = 'skill-detail-dialog';
-  dialog.setAttribute('aria-label', '技能詳細說明');
-  const dialogBody = document.createElement('div');
-  dialogBody.className = 'skill-detail-body';
-  const dialogActions = document.createElement('div');
-  dialogActions.className = 'skill-detail-actions';
-  const detailAdd = document.createElement('button');
-  detailAdd.type = 'button';
-  detailAdd.id = 'skillDetailAdd';
-  detailAdd.className = 'skill-detail-add';
-  detailAdd.textContent = '提升技能 1 點';
-  const detailClose = document.createElement('button');
-  detailClose.type = 'button';
-  detailClose.className = 'official-skin-button official-cancel';
-  detailClose.setAttribute('aria-label', '關閉技能說明');
-  detailClose.addEventListener('click', () => dialog.close());
-  dialogActions.append(detailAdd, detailClose);
-  dialog.append(dialogBody, dialogActions);
-  dialog.addEventListener('click', (event) => {
-    if (event.target === dialog) dialog.close();
-  });
+  const detail = document.createElement('section');
+  detail.className = 'cs-detail lg-field';
+  detail.setAttribute('aria-label', '技能說明');
   const skillByHandle = new Map(job.skills.map((skill) => [skill.handle, skill]));
   const nodesByHandle = new Map();
   const placed = new Set();
-  function clearSkillHighlight() {
-    for (const node of nodesByHandle.values()) {
-      node.classList.remove('is-selected', 'is-prerequisite');
+  // One tap: the text opens under the grid, the skill is lit and so are the ones it needs (Legacy SkillList lights the needed ones too).
+  function showSkill(skill) {
+    const live = liveSkills.get(Number(skill.id)), level = Number(live?.level ?? 0);
+    shownSkill = skill.handle;
+    for (const [handle, node] of nodesByHandle) {
+      node.classList.toggle('is-selected', handle === skill.handle);
+      node.classList.toggle('is-prerequisite', (skill.requires ?? []).some(required => required.handle === handle));
     }
-  }
-  dialog.addEventListener('close', clearSkillHighlight);
-  function highlightSkill(skill) {
-    clearSkillHighlight();
-    nodesByHandle.get(skill.handle)?.classList.add('is-selected');
-    for (const required of skill.requires ?? []) {
-      nodesByHandle.get(required.handle)?.classList.add('is-prerequisite');
-    }
-  }
-  function showTooltip(trigger, skill, level) {
-    if (dialog.open) return;
-    highlightSkill(skill);
-    fillSkillDetail(tooltip, skill, level, liveSkills, derived);
-    tooltip.hidden = false;
-    const bounds = trigger.getBoundingClientRect();
-    const width = tooltip.getBoundingClientRect().width;
-    const height = tooltip.getBoundingClientRect().height;
-    const left = bounds.right + width <= window.innerWidth - 8
-      ? bounds.right : Math.max(8, bounds.left - width);
-    tooltip.style.left = `${left}px`;
-    tooltip.style.top = `${Math.max(8, Math.min(bounds.top, window.innerHeight - height - 8))}px`;
+    fillSkillDetail(detail, skill, level, liveSkills, canRequestSkillPoint(skill, live, level, availablePoints, derived));
+    detail.hidden = false; detail.scrollTop = 0;
+    if ($('#skillNotice').textContent.startsWith('點一下')) $('#skillNotice').textContent = ''; // the hint has done its work
   }
   function createNode(skill) {
     const live = liveSkills.get(Number(skill.id));
@@ -2620,7 +2495,7 @@ function renderSkillTree(character, derived) {
       skillId: skill.id, internalName: skill.handle,
     });
     const tile = document.createElement('div');
-    tile.className = 'skill-tree-node';
+    tile.className = `skill-tree-node${level ? '' : ' is-unlearned'}`;
     tile.dataset.skillHandle = skill.handle;
     nodesByHandle.set(skill.handle, tile);
     const name = document.createElement('span');
@@ -2630,7 +2505,6 @@ function renderSkillTree(character, derived) {
     iconButton.type = 'button';
     iconButton.className = 'skill-tree-icon-button';
     iconButton.setAttribute('aria-label', `查看${name.textContent}技能說明`);
-    iconButton.setAttribute('aria-describedby', tooltip.id);
     if (resolved?.asset?.webPath) {
       const icon = document.createElement('img');
       icon.src = resolved.asset.webPath;
@@ -2645,40 +2519,22 @@ function renderSkillTree(character, derived) {
       iconButton.textContent = '缺圖';
       iconButton.dataset.assetStatus = 'missing';
     }
-    iconButton.addEventListener('pointerenter', (event) => {
-      if (event.pointerType === 'mouse') showTooltip(iconButton, skill, level);
-    });
-    iconButton.addEventListener('pointerleave', (event) => {
-      if (event.relatedTarget === tooltip || tooltip.contains(event.relatedTarget)) return;
-      tooltip.hidden = true;
-      if (!dialog.open) clearSkillHighlight();
-    });
-    iconButton.addEventListener('focus', () => showTooltip(iconButton, skill, level));
-    iconButton.addEventListener('blur', () => {
-      tooltip.hidden = true;
-      if (!dialog.open) clearSkillHighlight();
-    });
-    iconButton.addEventListener('click', () => {
-      tooltip.hidden = true;
-      highlightSkill(skill);
-      fillSkillDetail(dialogBody, skill, level, liveSkills, derived);
-      detailAdd.dataset.skillId = skill.id;
-      detailAdd.disabled = !canAdd;
-      detailAdd.title = canAdd ? `提升${skill.name}` : '目前無法提升';
-      dialog.showModal();
-      detailClose.focus();
-    });
+    tile.addEventListener('click', event => { if (!event.target.closest('[data-skill-id]')) showSkill(skill); });
     const current = document.createElement('strong');
     current.className = 'skill-tree-level';
     current.textContent = String(level);
+    const rank = document.createElement('span');
+    rank.className = 'skill-tree-rank';
+    rank.append(current, `／${skill.maxLevel}`);
     const add = document.createElement('button');
     add.type = 'button';
     add.className = 'skill-tree-add';
     add.dataset.skillId = skill.id;
     add.disabled = !canAdd;
+    add.textContent = '＋';
     add.setAttribute('aria-label', `提升${skill.name}`);
     add.title = canAdd ? `提升${skill.name}` : '目前無法提升';
-    tile.append(name, iconButton, current, add);
+    tile.append(iconButton, rank, name, add);
     return tile;
   }
   function appendSection(label, positions) {
@@ -2686,26 +2542,11 @@ function renderSkillTree(character, derived) {
     const section = document.createElement('section');
     section.className = 'skill-tree-section';
     const heading = document.createElement('h3');
-    heading.textContent = `${label} · 技能樹`;
+    heading.textContent = label;
     const grid = document.createElement('div');
     grid.className = 'skill-tree-grid';
-    const byPosition = new Map(positions.map(([position, skill]) => [Number(position), skill]));
-    const last = Math.max(...byPosition.keys());
-    const count = Math.ceil((last + 1) / 7) * 7;
-    for (let position = 0; position < count; position++) {
-      const skill = byPosition.get(position);
-      if (skill) grid.append(createNode(skill));
-      else {
-        const blank = document.createElement('span');
-        blank.className = 'skill-tree-empty';
-        blank.setAttribute('aria-hidden', 'true');
-        const image = document.createElement('img');
-        image.src = skillUiAssets.emptySlot.dataUrl;
-        image.alt = '';
-        blank.append(image);
-        grid.append(blank);
-      }
-    }
+    // Five in a row, in the order of the client's own places (left to right, top to bottom); its empty places are left out.
+    grid.append(...positions.sort(([a], [b]) => a - b).map(([, skill]) => createNode(skill)));
     section.append(heading, grid);
     tree.append(section);
   }
@@ -2720,27 +2561,19 @@ function renderSkillTree(character, derived) {
   }
   const extras = job.skills.filter((skill) => !placed.has(skill.handle));
   if (extras.length) {
-    appendSection('特殊技能（原廠座標未收錄）', extras.map((skill, index) => [index, skill]));
+    appendSection('其他', extras.map((skill, index) => [index, skill]));
   }
-  const controls = document.createElement('details');
-  controls.className = 'skill-tree-controls';
-  controls.open = skillControlsOpen;
-  controls.addEventListener('toggle', () => { skillControlsOpen = controls.open; });
-  const controlsLabel = document.createElement('summary');
-  controlsLabel.textContent = '技能清單與說明';
-  const controlsList = document.createElement('div');
-  controlsList.className = 'skill-control-list';
-  controlsList.append(...controlEntries);
-  controls.append(controlsLabel, controlsList);
-  $('#skillList').replaceChildren(tree, controls, tooltip, dialog);
+  detail.hidden = true;
+  list.replaceChildren(tree, detail);
+  tree.scrollTop = scrolled;
+  if (skillByHandle.has(shownSkill)) { showSkill(skillByHandle.get(shownSkill)); detail.scrollTop = read; }
 }
 
 async function loadSkillTrees() {
-  if (!skillTreeData || !skillTreeLayouts || !skillUiAssets) {
-    [skillTreeData, skillTreeLayouts, skillUiAssets] = await Promise.all([
+  if (!skillTreeData || !skillTreeLayouts) {
+    [skillTreeData, skillTreeLayouts] = await Promise.all([
       readClassicAsset('/ro/data/skill-trees.json'),
       readClassicAsset('/skill-tree-layouts.json'),
-      readClassicAsset('/skill-ui-assets.json'),
     ]);
     lastSkillTreeSignature = '';
   }
@@ -5901,6 +5734,7 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
 window.addEventListener('top-bar:character', async ({ detail }) => {
   const changed = detail.open !== characterSheetOpen;
   characterSheetOpen = detail.open;
+  if (!detail.open || detail.subtab !== 'stats') dropStatPlan(); // leaving 能力 gives up what was not applied
   if (detail.open && detail.subtab === 'skills')
     void loadSkillTrees().catch((error) => {
       $('#skillNotice').textContent = error.message;
@@ -6173,9 +6007,9 @@ function reconcilePendingStatCommands() {
     } else if (command.status === 'CONFIRMED') {
       const receipt = allocationReceipt(command, 'stat', intent.stat);
       if (!receipt) continue;
-      settleStatIntent(intent, { accepted: true, commandId: intent.commandId, applied: receipt.applied });
+      settleStatIntent(intent, { accepted: true, commandId: intent.commandId, applied: receipt.applied, value: receipt.value, points: receipt.points });
     } else if (!intent.closed && globalThis.StateDelta.commands.outcome(command) === 'UNKNOWN_CLOSED') {
-      intent.closed = true; intent.resolve({ accepted: false, reason: command.reasonCode });
+      intent.closed = true; intent.resolve({ accepted: false, unknown: true, reason: command.reasonCode });
       retireClosedStatIntent(intent);
       $('#statNotice').textContent = globalThis.StateDelta.COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED;
     }
@@ -6326,20 +6160,74 @@ function addStatusPoint(stat, amount) {
   void processStatCommandQueue(intent);
   return completion;
 }
-let statInputBatch = null, statInputTimer = null;
-function flushStatInput() {
-  clearTimeout(statInputTimer); statInputTimer = null;
-  const batch = statInputBatch; statInputBatch = null;
-  if (batch?.scope.isCurrent()) void addStatusPoint(batch.stat, batch.amount);
+const statNames = Object.freeze({ str: '力量', agi: '敏捷', vit: '體質', int: '智力', dex: '靈巧', luk: '幸運' }), statCap = 130;
+const statPlanWords = (rows) => rows.map(([stat, amount]) => `${statNames[stat]} +${amount}`).join('、');
+// 能力: ＋ and − only change this plan (every press, in order); 套用 sends it, one stat after another, and leaving the page drops it (Legacy SkillList:
+// onApply / onResetChoice). The server's numbers stay the truth: a confirmed stat leaves the plan (done) when its new value arrives.
+let statPlan = { charId: null, presses: [], done: {}, busy: false };
+function takeStatPresses(plan, stat, amount) {
+  for (let i = plan.presses.length - 1; i >= 0 && amount > 0; i--) if (plan.presses[i] === stat) { plan.presses.splice(i, 1); amount--; }
 }
-function collectStatPoint(stat) {
-  const charId = Number(lastState?.character?.charId ?? lastState?.character?.characterId);
-  if (!Number.isSafeInteger(charId)) return;
-  clearTimeout(statInputTimer); statInputTimer = null;
-  if (statInputBatch && (statInputBatch.stat !== stat || !statInputBatch.scope.isCurrent())) flushStatInput();
-  statInputBatch ??= { stat, amount: 0, scope: appCommandScope(charId) };
-  statInputBatch.amount = Math.min(100, statInputBatch.amount + 1);
-  $('#statNotice').textContent = `準備配點（${statInputBatch.amount}）`;
+function statPlanState() { // the numbers on the page: the pushed fields, the character row for what was not pushed yet (as setCharacter)
+  const character = lastState?.character, derived = statDisplayDerived(character, lastState?.derived);
+  return Object.fromEntries([...Object.keys(statNames), 'statusPoint'].map(key => [key, Number(derived?.[key] ?? character?.[key] ?? 0)]));
+}
+function statPlanFor(state) {
+  if (statPlan.charId !== statCharacterId) statPlan = { charId: statCharacterId, presses: [], done: {}, busy: false };
+  const plan = statPlan, points = state.statusPoint;
+  for (const [stat, { value, taken }] of Object.entries(plan.done)) if (Number(state[stat]) >= value) { delete plan.done[stat]; takeStatPresses(plan, stat, taken); }
+  const settled = !plan.busy && !Object.keys(plan.done).length;
+  for (;;) {
+    const count = {}; let used = 0, over = false;
+    for (const stat of plan.presses) { const value = Number(state[stat]) + (count[stat] ?? 0); used += statCost(value); over ||= value >= statCap; count[stat] = (count[stat] ?? 0) + 1; }
+    if (settled && plan.presses.length && points !== null && (over || used > points)) { plan.presses.pop(); continue; } // the server's numbers moved: the last presses no longer fit
+    const rows = Object.entries(count).map(([stat, amount]) => [stat, amount - (plan.done[stat]?.taken ?? 0)]).filter(([, amount]) => amount > 0);
+    return { count, rows, used, left: points === null ? null : points - used, busy: plan.busy };
+  }
+}
+function planStatPoint(stat, step) {
+  if (statPlan.busy || !lastState?.character) return stopStatHold();
+  const state = statPlanState(), plan = statPlanFor(state), value = state[stat] + (plan.count[stat] ?? 0);
+  if (step < 0 ? !plan.count[stat] : value >= statCap || !(plan.left >= statCost(value))) return stopStatHold();
+  if (step < 0) takeStatPresses(statPlan, stat, 1); else statPlan.presses.push(stat);
+  $('#statNotice').textContent = '';
+  renderStatQueueProjection();
+}
+function dropStatPlan() {
+  stopStatHold();
+  if (!statPlan.busy && !statPlan.presses.length && !$('#statNotice').textContent) return;
+  statPlan = { charId: null, presses: [], done: {}, busy: false }; // applyStatPlan sees another plan and sends nothing more
+  $('#statNotice').textContent = '';
+  renderStatQueueProjection();
+}
+async function applyStatPlan() {
+  const plan = statPlan, added = new Map(), order = [...new Set(plan.presses)];
+  if (plan.busy || !order.length || plan.charId !== Number(lastState?.character?.charId ?? lastState?.character?.characterId)) return;
+  let why = '', unknown = '', points = null;
+  plan.busy = true; stopStatHold(); $('#statNotice').textContent = ''; renderStatQueueProjection();
+  for (const stat of order) {
+    let want = plan.presses.filter(press => press === stat).length;
+    while (want > 0 && !why && !unknown) {
+      const amount = Math.min(100, want); // one command carries at most 100 (Native process_allocate_stat_point)
+      let timer;
+      const result = await Promise.race([addStatusPoint(stat, amount), new Promise(resolve => { timer = setTimeout(() => resolve({ unknown: true }), 15_000); })]);
+      clearTimeout(timer);
+      if (plan !== statPlan) return;
+      if (result.accepted) {
+        points = result.points; want -= amount;
+        added.set(stat, (added.get(stat) ?? 0) + result.applied);
+        plan.done[stat] = { value: result.value, taken: (plan.done[stat]?.taken ?? 0) + result.applied };
+        if (result.applied < amount) why = globalThis.ReasonText.text('insufficient_status_points', 'base');
+      } else if (result.unknown) { unknown = `${statNames[stat]} +${amount}`; takeStatPresses(plan, stat, amount); } // never sent again by itself
+      else why = globalThis.ReasonText.known(result.reason, 'any') ?? globalThis.ReasonText.text(result.reason === 'insufficient_points' ? 'insufficient_status_points' : result.reason, 'base');
+      renderStatQueueProjection();
+    }
+  }
+  const missed = statPlanWords(statPlanFor(statPlanState()).rows), done = statPlanWords([...added]);
+  plan.busy = false;
+  renderStatQueueProjection();
+  $('#statNotice').textContent = [done && `已加：${done}。`, unknown && `${unknown} 的結果還在確認，請以上面的數字為準，先不要重複加。`,
+    why && `沒加：${missed}（${why}）。`, unknown && missed && `還沒送出：${missed}。`, `剩 ${points ?? statPlanState().statusPoint} 點。`].filter(Boolean).join('');
 }
 function stopStatHold() {
   statHoldToken += 1;
@@ -6356,7 +6244,6 @@ function stopStatHold() {
   }
   statHoldPointerId = null;
   statHoldButton = null;
-  if (statInputBatch) { clearTimeout(statInputTimer); statInputTimer = setTimeout(flushStatInput, 250); }
 }
 function statHoldInterval(elapsedMs) {
   return Math.max(
@@ -6364,23 +6251,22 @@ function statHoldInterval(elapsedMs) {
     statHoldTiming.initialIntervalMs - elapsedMs * statHoldTiming.accelerationPerMs,
   );
 }
-async function continueStatHold(stat, token) {
+function continueStatHold(stat, step, token) {
   if (token !== statHoldToken) return;
-  if (!statInputBatch?.scope.isCurrent()) { stopStatHold(); return; }
-  collectStatPoint(stat);
+  planStatPoint(stat, step);
   if (token !== statHoldToken) return;
   statHoldTimer = setTimeout(
-    () => continueStatHold(stat, token),
+    () => continueStatHold(stat, step, token),
     statHoldInterval(performance.now() - statHoldStartedAt),
   );
 }
 $('#stats').addEventListener('pointerdown', (event) => {
-  const button = event.target.closest('[data-stat]');
+  const button = event.target.closest('[data-stat], [data-stat-less]');
   if (!button || button.disabled || (event.button !== undefined && event.button !== 0))
     return;
   event.preventDefault();
   stopStatHold();
-  const stat = button.dataset.stat;
+  const stat = button.dataset.stat ?? button.dataset.statLess, step = button.dataset.stat ? 1 : -1;
   const token = statHoldToken;
   statHoldPointerId = event.pointerId;
   statHoldButton = button;
@@ -6388,10 +6274,11 @@ $('#stats').addEventListener('pointerdown', (event) => {
   try {
     button.setPointerCapture?.(event.pointerId);
   } catch {}
-  collectStatPoint(stat);
+  planStatPoint(stat, step);
+  if (token !== statHoldToken) return;
   statHoldDelay = setTimeout(() => {
     statHoldStartedAt = performance.now();
-    continueStatHold(stat, token);
+    continueStatHold(stat, step, token);
   }, statHoldTiming.initialDelayMs);
 });
 for (const type of ['pointerup', 'pointercancel'])
@@ -6401,8 +6288,14 @@ for (const type of ['pointerup', 'pointercancel'])
   });
 window.addEventListener('blur', stopStatHold);
 $('#stats').addEventListener('contextmenu', (event) => {
-  if (event.target.closest('[data-stat]')) event.preventDefault();
+  if (event.target.closest('[data-stat], [data-stat-less]')) event.preventDefault();
 });
+$('#stats').addEventListener('click', (event) => { // the keyboard (Enter, Space): a press has no pointer
+  const button = event.detail === 0 && event.target.closest('[data-stat], [data-stat-less]');
+  if (button) planStatPoint(button.dataset.stat ?? button.dataset.statLess, button.dataset.stat ? 1 : -1);
+});
+$('#statPlanClear').onclick = dropStatPlan;
+$('#statPlanApply').onclick = () => void applyStatPlan();
 let characterResetInfo = null;
 let characterResetFetchedAt = 0;
 let characterResetCharId = 0;

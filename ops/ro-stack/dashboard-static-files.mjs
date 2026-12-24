@@ -233,6 +233,7 @@ const browserFiles = [
   "card-synthesis-ui.css",
   "card-synthesis-ui.mjs",
   "character-create-glass.css",
+  "character-sheet.css",
   "chat-channels.js",
   "chat-dock.css",
   "chat-dock.mjs",

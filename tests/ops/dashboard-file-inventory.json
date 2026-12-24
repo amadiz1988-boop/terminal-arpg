@@ -260,6 +260,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "character-sheet.css",
+    "kind": "前端需要"
+  },
+  {
     "path": "chat-channels.js",
     "kind": "前端需要"
   },
