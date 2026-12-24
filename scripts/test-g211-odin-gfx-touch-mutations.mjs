@@ -43,6 +43,8 @@ const MUTANTS = [
   ['子畫面的鏡頭也改到主畫面的光', PRINTS, 'if (main) { main = false; lampOf(view, sun, aim); }', 'lampOf(view, sun, aim);', '大招: 真的 WebGL2'],
   ['每一格都重印', PRINTS, 'for (const [x, z, r, kind, turn] of b.jobs.splice(0))', 'for (const [x, z, r, kind, turn] of b.jobs)', '大招: 真的 WebGL2'],
   ['印完沒把畫布還回去', PRINTS, 'gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(...view);', '', '大招: 真的 WebGL2'],
+  ['填平後貼圖不還', PRINTS, 'if (b.tex && prints.left(b) <= 0.01) drop(b);', ';', '大招: 真的 WebGL2'],
+  ['換圖不還腳印的緩衝', PRINTS, 'gl.deleteVertexArray(vao); gl.deleteBuffer(buf);', 'gl.deleteVertexArray(vao);', '大招: 真的 WebGL2'],
   // 大招：塵
   ['塵的片數沒有上限', TOUCH, 'if (sum <= PART.billow) break; a[o + 6]', 'break; a[o + 6]', '大招的塵: 貼地滾的'],
   ['怪一倒地就把大招的塵擠掉', TOUCH, 'if (on.wave && !under) ring(', 'if (on.wave) ring(', '大招的塵: 貼地滾的'],

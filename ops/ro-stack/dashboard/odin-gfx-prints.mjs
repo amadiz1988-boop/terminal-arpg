@@ -201,7 +201,8 @@ export function installPrints({ gl, glState, WebGL, height, sandy }) {
   }
   // 清畫面之前叫（PostProcess.prepare，和角色影子的遮罩同一個時機：不會把畫到一半的畫面存出去再讀回來）：把這一格新打出來的坑印上去，亮暗過時的重算
   function bake(on = true) { // on＝false：平衡器整組關，不重算亮暗（回來那一格再算）
-    main = true; let due = null; if (on) for (const b of prints.blasts) { const k = prints.left(b); if (b.jobs.length || b.tex && k > 0.01 && (Math.abs(k - b.lit) > 0.02 || aim[0] * b.lamp[0] + aim[1] * b.lamp[1] < 0.99)) (due ??= []).push([b, k]); }
+    main = true; for (const b of prints.blasts) if (b.tex && prints.left(b) <= 0.01) drop(b); // 填平了：兩張圖當場還（7 格的一塊 1.4 MB）
+    let due = null; if (on) for (const b of prints.blasts) { const k = prints.left(b); if (b.jobs.length || b.tex && k > 0.01 && (Math.abs(k - b.lit) > 0.02 || aim[0] * b.lamp[0] + aim[1] * b.lamp[1] < 0.99)) (due ??= []).push([b, k]); }
     if (prints.dirty && vao) send(); if (!due && (pit || !art)) return 0; if (!pit && !art) { load(); return 0; } const { fb, program } = glState, view = [...glState.viewport], func = [...glState.blend], blend = gl.isEnabled(gl.BLEND), depth = gl.isEnabled(gl.DEPTH_TEST); let n = 0;
     gl.activeTexture(gl.TEXTURE11); if (!pit) { pit = tools(); art = null; asked = false; } gl.bindVertexArray(pit.vao); gl.disable(gl.DEPTH_TEST); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     for (const [b, k] of due ?? []) {
