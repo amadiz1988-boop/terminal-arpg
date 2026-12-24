@@ -8,6 +8,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
+import { inspect, isDeepStrictEqual } from 'node:util';
+import { Worker } from 'node:worker_threads';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { BAKE_ROOT, TEX_PACK, texLimit, texOn, worldUrl } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { texOf } from '../ops/ro-stack/dashboard/odin-map-textures.mjs';
@@ -17,6 +19,10 @@ import { sheetsOf, writePack } from './lib/odin-map-textures-pack.mjs';
 
 const DASH = join(import.meta.dirname, '..', 'ops/ro-stack/dashboard'), read = f => readFileSync(join(DASH, f), 'utf8'), home = pathToFileURL(DASH).href, T = 'data\\texture\\';
 const SRC = { tex: read('odin-map-textures.mjs'), stacks: read('odin-map-stacks.mjs'), loads: read('odin-rbl-worker-loads.mjs'), preload: read('opening-preload.mjs') };
+// 不用 assert.deepEqual：比不過時它會逐個元素畫差異表，記憶體隨長度平方長（8 KB 的 Uint8Array 就 560 MB；12/24 這支因此吃到 31 GB，拖倒整台機器）。這裡只說對不對、印一小段
+const same = (got, want, why = '不一樣') => assert.ok(isDeepStrictEqual(got, want), `${why}：拿到 ${inspect(got, { depth: 3, maxArrayLength: 12, maxStringLength: 80, breakLength: Infinity }).slice(0, 500)}`);
+// 保險：整支超過 2 GB 就自己結束。另開一條執行緒看，主執行緒卡在同步運算時也攔得到（--max-old-space-size 管不到 Buffer）
+new Worker("const { writeSync } = require('node:fs'); setInterval(() => { const mb = process.memoryUsage().rss / 1048576; if (mb > 2048) { writeSync(2, `記憶體 ${Math.round(mb)} MB，超過 2 GB，結束\\n`); process.kill(process.pid, 'SIGKILL'); } }, 100);", { eval: true }).unref();
 let seq = 0; const dataUrl = code => `data:text/javascript;base64,${Buffer.from(`${code}\n// ${seq++}`).toString('base64')}`, tick = () => new Promise(ok => setTimeout(ok, 0));
 
 // ---- 樣品包：一個縮小版的一塊 16 bytes 全填同一個號碼，號碼＝(第幾張, 第幾個縮小版)，上傳時看得出是哪一段。大小自己手算：8×8 一塊
@@ -47,31 +53,31 @@ const good = () => ({ 'm.g.bin': groundPack(), 'm.m.bin': modelPack() });
 
 async function workerRules(src = SRC) {
   const warn = console.warn; console.warn = () => {}; try {
-    let w = await worker(src, { files: good() }), r = await w.open('m.rsw').end; assert.ok(r.done, '載完'); assert.deepEqual(w.textures(), [], '包裡有的一張都不抓'); assert.equal(w.asked.filter(n => /water\d+\.jpg$/.test(n)).length, 32, '水面照舊');
-    assert.deepEqual(w.fetched, ['manifest', '/ro/client/gfx-bake/m.g.bin?v=aaaaaaaaaaaa', '/ro/client/gfx-bake/m.m.bin?v=bbbbbbbbbbbb'].map((x, i, all) => (i === 1 ? all[1] : x)).toSorted((a, b) => w.fetched.indexOf(a) - w.fetched.indexOf(b)), '清單一次、兩個檔各一次');
-    const G = r.MAP_GROUND, M = r.MAP_MODELS; assert.deepEqual(G.textures, GROUND, '幾張地面貼圖照舊（純黑地磚照張數算位置）'); assert.ok(Array.isArray(G.g211Void)); assert.deepEqual([G.g8lAtlas.sheets[0].w, G.g8lAtlas.sheets[0].h, G.g8lAtlas.sheets[0].n], [1032, 516, 1]);
-    assert.ok(M.infos.every(i => i.texture.g8lTex === M.infos[0].texture.g8lTex), '同一包只送一份'); for (const i of M.infos) { const s = i.texture.g8lTex.sheets[i.texture.sheet], want = MODELS.find(m => T + m.name === i.filename); assert.deepEqual([s.w, s.h, s.solid[i.texture.layer]], [want.w, want.h, want.solid ? 1 : 0], i.filename); }
+    let w = await worker(src, { files: good() }), r = await w.open('m.rsw').end; assert.ok(r.done, '載完'); same(w.textures(), [], '包裡有的一張都不抓'); assert.equal(w.asked.filter(n => /water\d+\.jpg$/.test(n)).length, 32, '水面照舊');
+    same(w.fetched, ['manifest', '/ro/client/gfx-bake/m.g.bin?v=aaaaaaaaaaaa', '/ro/client/gfx-bake/m.m.bin?v=bbbbbbbbbbbb'].map((x, i, all) => (i === 1 ? all[1] : x)).toSorted((a, b) => w.fetched.indexOf(a) - w.fetched.indexOf(b)), '清單一次、兩個檔各一次');
+    const G = r.MAP_GROUND, M = r.MAP_MODELS; same(G.textures, GROUND, '幾張地面貼圖照舊（純黑地磚照張數算位置）'); assert.ok(Array.isArray(G.g211Void)); same([G.g8lAtlas.sheets[0].w, G.g8lAtlas.sheets[0].h, G.g8lAtlas.sheets[0].n], [1032, 516, 1]);
+    assert.ok(M.infos.every(i => i.texture.g8lTex === M.infos[0].texture.g8lTex), '同一包只送一份'); for (const i of M.infos) { const s = i.texture.g8lTex.sheets[i.texture.sheet], want = MODELS.find(m => T + m.name === i.filename); same([s.w, s.h, s.solid[i.texture.layer]], [want.w, want.h, want.solid ? 1 : 0], i.filename); }
     for (const [type, d] of [['MAP_GROUND', G], ['MAP_MODELS', M]]) assert.ok(w.ownedBuffers({ type, data: d }).includes((d.g8lAtlas ?? d.infos[0].texture.g8lTex).bytes.buffer), `${type}：移轉不複製`); assert.ok(!JSON.stringify([G.g8lAtlas, M.infos[0].texture.g8lTex]).includes('bmp'), '名單不送');
     await w.open('m.rsw').end; assert.equal(w.fetched.filter(u => u === 'manifest').length, 1, '清單整頁只問一次');
     // 任何一種缺：缺的那一半照舊抓原本的圖，另一半照用
     const whole = gunzipSync(good()['m.m.bin']), bad = { 少檔: undefined, 斷線: new Error('net'), 壞檔: Buffer.concat([good()['m.m.bin'].subarray(0, 60), Buffer.from('zz'), good()['m.m.bin'].subarray(62)]), 短一截: gzipSync(whole.subarray(0, -16)), 版本不對: gzipSync(Buffer.from(whole.toString('latin1').replace('"v":1', '"v":2'), 'latin1')), 壓法不認得: writePack(5, sheets(MODELS.map((m, i) => layer(m.name, i + 1, m.w, m.h, m.levels, m.solid, 5)))) };
     for (const [why, file] of Object.entries(bad)) {
-      w = await worker(src, { files: { ...good(), 'm.m.bin': file } }); r = await w.open('m.rsw').end; assert.deepEqual(w.textures().toSorted(), MODELS.map(m => m.name).toSorted(), `模型${why}：每張各抓一次原本的`); assert.ok(r.MAP_MODELS.infos.every(i => i.texture === `blob:${i.filename}`) && r.MAP_GROUND.g8lAtlas, why);
+      w = await worker(src, { files: { ...good(), 'm.m.bin': file } }); r = await w.open('m.rsw').end; same(w.textures().toSorted(), MODELS.map(m => m.name).toSorted(), `模型${why}：每張各抓一次原本的`); assert.ok(r.MAP_MODELS.infos.every(i => i.texture === `blob:${i.filename}`) && r.MAP_GROUND.g8lAtlas, why);
     }
-    w = await worker(src, { files: { ...good(), 'm.g.bin': undefined } }); r = await w.open('m.rsw').end; assert.deepEqual(w.textures(), GROUND, '地面少檔：抓原本的'); assert.deepEqual([r.MAP_GROUND.textures, !r.MAP_GROUND.g8lAtlas], [GROUND.map(n => `blob:${T}${n}`), true]); assert.ok(r.MAP_MODELS.infos.every(i => i.texture.g8lTex));
-    for (const names of [GROUND.toReversed(), GROUND.slice(1), [...GROUND, 'x.bmp']]) { w = await worker(src, { files: { ...good(), 'm.g.bin': groundPack(names) } }); r = await w.open('m.rsw').end; assert.deepEqual([w.textures(), !r.MAP_GROUND.g8lAtlas], [GROUND, true], '地面名單對不上（換過客戶端檔）：不用'); }
-    w = await worker(src, { files: good(), on: 512 }); r = await w.open('m.rsw').end; assert.deepEqual([w.textures(), !r.MAP_GROUND.g8lAtlas], [GROUND, true], '這張顯示卡放不下那麼大的圖集'); assert.ok(r.MAP_MODELS.infos.every(i => i.texture.g8lTex), '模型放得下就照用');
+    w = await worker(src, { files: { ...good(), 'm.g.bin': undefined } }); r = await w.open('m.rsw').end; same(w.textures(), GROUND, '地面少檔：抓原本的'); same([r.MAP_GROUND.textures, !r.MAP_GROUND.g8lAtlas], [GROUND.map(n => `blob:${T}${n}`), true]); assert.ok(r.MAP_MODELS.infos.every(i => i.texture.g8lTex));
+    for (const names of [GROUND.toReversed(), GROUND.slice(1), [...GROUND, 'x.bmp']]) { w = await worker(src, { files: { ...good(), 'm.g.bin': groundPack(names) } }); r = await w.open('m.rsw').end; same([w.textures(), !r.MAP_GROUND.g8lAtlas], [GROUND, true], '地面名單對不上（換過客戶端檔）：不用'); }
+    w = await worker(src, { files: good(), on: 512 }); r = await w.open('m.rsw').end; same([w.textures(), !r.MAP_GROUND.g8lAtlas], [GROUND, true], '這張顯示卡放不下那麼大的圖集'); assert.ok(r.MAP_MODELS.infos.every(i => i.texture.g8lTex), '模型放得下就照用');
     // 包裡少一張、同名的地面也有：各自拿得到
     w = await worker(src, { files: { ...good(), 'm.m.bin': modelPack([...MODELS.slice(1), layer(GROUND[0], 11, 64, 64, 4)]), 'm.g.bin': undefined } }); r = await w.open('m.rsw', [...MODELS.map(m => m.name), GROUND[0]]).end;
-    assert.deepEqual(w.textures(), [...GROUND, MODELS[0].name], '只抓包裡沒有的'); assert.deepEqual(r.MAP_GROUND.textures, GROUND.map(n => `blob:${T}${n}`), '地面要的是原本的圖，不是模型包的'); assert.deepEqual(r.MAP_MODELS.infos.filter(i => !i.texture.g8lTex).map(i => i.texture), [`blob:${T}${MODELS[0].name}`]);
+    same(w.textures(), [...GROUND, MODELS[0].name], '只抓包裡沒有的'); same(r.MAP_GROUND.textures, GROUND.map(n => `blob:${T}${n}`), '地面要的是原本的圖，不是模型包的'); same(r.MAP_MODELS.infos.filter(i => !i.texture.g8lTex).map(i => i.texture), [`blob:${T}${MODELS[0].name}`]);
     // 沒開、沒有這張圖的包、清單抓不到：和以前一樣（先要的也照樣先抓）
     for (const [why, o, name] of [['沒開', { on: 0 }, 'm.rsw'], ['這張圖沒有包', {}, 'other.rsw'], ['清單抓不到', { manifest: null }, 'm.rsw']]) {
-      w = await worker(src, { files: good(), ...o }); r = await w.open(name).end; assert.deepEqual(w.textures().toSorted(), [...GROUND, ...MODELS.map(m => m.name)].toSorted(), why); assert.ok(w.asked.indexOf(T + GROUND[0]) < w.asked.findIndex(n => /water\d+\.jpg$/.test(n)), `${why}：地面貼圖照樣先抓`); assert.equal(w.fetched.length, why === '沒開' ? 0 : 1); assert.ok(!r.MAP_GROUND.g8lAtlas && r.MAP_MODELS.infos.every(i => typeof i.texture === 'string'));
+      w = await worker(src, { files: good(), ...o }); r = await w.open(name).end; same(w.textures().toSorted(), [...GROUND, ...MODELS.map(m => m.name)].toSorted(), why); assert.ok(w.asked.indexOf(T + GROUND[0]) < w.asked.findIndex(n => /water\d+\.jpg$/.test(n)), `${why}：地面貼圖照樣先抓`); assert.equal(w.fetched.length, why === '沒開' ? 0 : 1); assert.ok(!r.MAP_GROUND.g8lAtlas && r.MAP_MODELS.infos.every(i => typeof i.texture === 'string'));
     }
     // 清單這次抓不到，下一張圖再問；包抓到一半換圖：前一張停掉（不補抓原本的圖、不送），後一張完整
     const o = { files: good(), manifest: null }; w = await worker(src, o); await w.open('m.rsw').end; o.manifest = MANIFEST; r = await w.open('m.rsw').end; assert.ok(r.MAP_GROUND.g8lAtlas, '清單補問到了');
-    const said = []; console.warn = (...a) => said.push(a); w = await worker(src, { files: good() }); const a = w.open('m.rsw'); let first = null; void a.end.then(x => { first = x; }); for (let i = 0; i < 50 && !w.fetched.some(u => u.includes('m.g.bin')); i++) await tick(); r = await w.open('m.rsw').end; await tick(); assert.deepEqual(w.signals.filter(Boolean).map(x => x.aborted), [true, true, false, false], '前一張抓到一半的停掉');
-    assert.ok(r.done && r.MAP_GROUND.g8lAtlas && r.MAP_MODELS.infos.every(i => i.texture.g8lTex)); assert.deepEqual([first, w.textures(), said], [null, [], []], '前一張不再送、不報錯');
+    const said = []; console.warn = (...a) => said.push(a); w = await worker(src, { files: good() }); const a = w.open('m.rsw'); let first = null; void a.end.then(x => { first = x; }); for (let i = 0; i < 50 && !w.fetched.some(u => u.includes('m.g.bin')); i++) await tick(); r = await w.open('m.rsw').end; await tick(); same(w.signals.filter(Boolean).map(x => x.aborted), [true, true, false, false], '前一張抓到一半的停掉');
+    assert.ok(r.done && r.MAP_GROUND.g8lAtlas && r.MAP_MODELS.infos.every(i => i.texture.g8lTex)); same([first, w.textures(), said], [null, [], []], '前一張不再送、不報錯');
   } finally { console.warn = warn; }
 }
 
@@ -94,20 +100,20 @@ async function uploadRules(src = SRC) {
   const { readPack } = await import(dataUrl(src.tex)), raw = b => { const u = gunzipSync(b); return u.buffer.slice(u.byteOffset, u.byteOffset + u.length); };
   // 地面
   const gl = fakeGl(), Ground = await renderer('Ground', src), seen = globalThis.__g8lTexGl, G = () => ({ quads: 1, index: 1, uv: [], lightmap: new Uint8Array(4), lightmapSize: 1, tileColor: new Uint8Array(4), width: 1, height: 1, textures: ['u1', 'u2'] });
-  const data = { ...G(), g8lAtlas: readPack(raw(groundPack())).pack }; Ground.init(gl, data); const atlas = [...gl.live].find(o => o.ups?.some(u => u.kind === 'store')); assert.deepEqual(seen.loaded, [], '圖集有了就不抓'); assert.equal(data.g8lAtlas, null, '傳完不留');
-  assert.deepEqual(atlas.ups[0].a, [3, 0x93b7, 1032, 516], '縮小版幾個、格式、長寬'); assert.deepEqual(puts(atlas).map(u => [u.a, u.data.length, new Set(u.data).size, u.data[0]]), [[[0, 0, 0, 1032, 516, 0x93b7], 129 * 65 * 16, 1, 72], [[1, 0, 0, 516, 258, 0x93b7], 65 * 33 * 16, 1, 73], [[2, 0, 0, 258, 129, 0x93b7], 33 * 17 * 16, 1, 74]]);
-  assert.deepEqual(atlas.set, { TEXTURE_MIN_FILTER: 'LINEAR_MIPMAP_LINEAR', TEXTURE_MAG_FILTER: 'LINEAR', TEXTURE_WRAP_S: 'CLAMP_TO_EDGE', TEXTURE_WRAP_T: 'CLAMP_TO_EDGE' }); assert.ok(gl.calls.some(c => c[0] === 'getExtension' && c[1] === 'WEBGL_compressed_texture_astc'), '沒說要用，瀏覽器不收');
-  Ground.free(gl); assert.equal(gl.live.size, 0, '離圖：全部還'); Ground.init(gl, G()); assert.deepEqual(seen.loaded, ['u1', 'u2'], '沒有包：照舊抓、照舊拼'); assert.ok(![...gl.live].some(o => o.ups?.some(u => u.kind !== 'image'))); Ground.free(gl);
+  const data = { ...G(), g8lAtlas: readPack(raw(groundPack())).pack }; Ground.init(gl, data); const atlas = [...gl.live].find(o => o.ups?.some(u => u.kind === 'store')); same(seen.loaded, [], '圖集有了就不抓'); same(data.g8lAtlas, null, '傳完不留');
+  same(atlas.ups[0].a, [3, 0x93b7, 1032, 516], '縮小版幾個、格式、長寬'); same(puts(atlas).map(u => [u.a, u.data.length, new Set(u.data).size, u.data[0]]), [[[0, 0, 0, 1032, 516, 0x93b7], 129 * 65 * 16, 1, 72], [[1, 0, 0, 516, 258, 0x93b7], 65 * 33 * 16, 1, 73], [[2, 0, 0, 258, 129, 0x93b7], 33 * 17 * 16, 1, 74]]);
+  same(atlas.set, { TEXTURE_MIN_FILTER: 'LINEAR_MIPMAP_LINEAR', TEXTURE_MAG_FILTER: 'LINEAR', TEXTURE_WRAP_S: 'CLAMP_TO_EDGE', TEXTURE_WRAP_T: 'CLAMP_TO_EDGE' }); assert.ok(gl.calls.some(c => c[0] === 'getExtension' && c[1] === 'WEBGL_compressed_texture_astc'), '沒說要用，瀏覽器不收');
+  Ground.free(gl); assert.equal(gl.live.size, 0, '離圖：全部還'); Ground.init(gl, G()); same(seen.loaded, ['u1', 'u2'], '沒有包：照舊抓、照舊拼'); assert.ok(![...gl.live].some(o => o.ups?.some(u => u.kind !== 'image'))); Ground.free(gl);
   // 模型：一疊一次、每一層、每個縮小版都是自己那一段；包裡沒有的照舊載圖
   const infosOf = (list, extra = []) => { const got = readPack(raw(modelPack(list))), at = new Map(got.names.flatMap((n, sheet) => n.map((name, i) => [name, { g8lTex: got.pack, sheet, layer: i }]))); return { pack: got.pack, infos: [...list.map(m => ({ filename: T + m.name, vertCount: 3, vertOffset: 0, texture: at.get(m.name) })), ...extra.map(texture => ({ filename: texture, vertCount: 3, vertOffset: 0, texture }))] }; };
   const Models = await renderer('Models', src), shuffled = [5, 0, 3, 6, 1, 2, 4].map(i => MODELS[i]), one = infosOf(shuffled, ['old']), g2 = fakeGl(), was = one.pack.bytes; Models.init(g2, { vertices: 1, index: 1, chunks: {}, infos: one.infos });
-  assert.deepEqual(globalThis.__g8lTexGl.loaded, ['old'], '只載包裡沒有的'); assert.deepEqual([one.pack.bytes, one.infos.slice(0, 7).map(i => i.texture)], [null, Array(7).fill(null)], '傳完不留（名單還有人留著）'); assert.equal(g2.unit, 0, '貼圖格還回第 0 格');
-  const table = [...g2.live].find(o => o.ups?.some(u => u.a[1] === 'RG8')).ups.at(-1).data; shuffled.forEach((m, b) => { const t = g2.bound[`${18 + table[b * 2] - 1}TEXTURE_2D_ARRAY`], i = table[b * 2 + 1], id = MODELS.indexOf(m) + 1, n = m.w === 64 ? 5 : 2; assert.deepEqual(t.ups[0].a, [m.levels, 0x93b7, m.w, m.h, n], m.name); assert.equal(puts(t).length, m.levels);
-    puts(t).forEach((u, l) => { const size = blocks(m.w, m.h, l, 8) * 16; assert.deepEqual(u.a, [l, 0, 0, 0, m.w >> l, m.h >> l, n, 0x93b7]); assert.equal(u.data.length, size * n); assert.ok(u.data.subarray(i * size, (i + 1) * size).every(x => x === id * 8 + l), `${m.name} 縮小版 ${l} 拿到別張的`); }); assert.equal(t.set.TEXTURE_MIN_FILTER, 'LINEAR_MIPMAP_LINEAR'); });
-  assert.equal(table[14], 0, '包裡沒有的不在疊裡'); assert.deepEqual(globalThis.__g8lRank, [...shuffled.map(m => Number(m.solid)), 0], '哪幾張完全沒洞'); assert.equal(was.length, was.buffer.byteLength); Models.free(g2); assert.equal(g2.live.size, 0, '離圖：全部還');
+  same(globalThis.__g8lTexGl.loaded, ['old'], '只載包裡沒有的'); same([one.pack.bytes, one.infos.slice(0, 7).map(i => i.texture)], [null, Array(7).fill(null)], '傳完不留（名單還有人留著）'); assert.equal(g2.unit, 0, '貼圖格還回第 0 格');
+  const table = [...g2.live].find(o => o.ups?.some(u => u.a[1] === 'RG8')).ups.at(-1).data; shuffled.forEach((m, b) => { const t = g2.bound[`${18 + table[b * 2] - 1}TEXTURE_2D_ARRAY`], i = table[b * 2 + 1], id = MODELS.indexOf(m) + 1, n = m.w === 64 ? 5 : 2; same(t.ups[0].a, [m.levels, 0x93b7, m.w, m.h, n], m.name); assert.equal(puts(t).length, m.levels);
+    puts(t).forEach((u, l) => { const size = blocks(m.w, m.h, l, 8) * 16; same(u.a, [l, 0, 0, 0, m.w >> l, m.h >> l, n, 0x93b7]); assert.equal(u.data.length, size * n); assert.ok(u.data.subarray(i * size, (i + 1) * size).every(x => x === id * 8 + l), `${m.name} 縮小版 ${l} 拿到別張的`); }); assert.equal(t.set.TEXTURE_MIN_FILTER, 'LINEAR_MIPMAP_LINEAR'); });
+  assert.equal(table[14], 0, '包裡沒有的不在疊裡'); same(globalThis.__g8lRank, [...shuffled.map(m => Number(m.solid)), 0], '哪幾張完全沒洞'); assert.equal(was.length, was.buffer.byteLength); Models.free(g2); assert.equal(g2.live.size, 0, '離圖：全部還');
   // 十二種大小：前 10 疊整疊上，剩兩種各自一張，一張都不少
   const many = Array.from({ length: 12 }, (_, k) => Array.from({ length: 13 - k }, (_, i) => layer(`k${k}_${i}`, k < 10 ? k + 1 : k * 4 + i - 30, 8 * (k + 1), 8, 1, i === 0))).flat(), big = infosOf(many), g3 = fakeGl(); Models.init(g3, { vertices: 1, index: 1, chunks: {}, infos: big.infos });
-  const kinds = [...g3.live].filter(o => o.ups?.[0].kind === 'store'); assert.deepEqual([kinds.filter(o => o.ups[0].a.length === 5).length, kinds.filter(o => o.ups[0].a.length === 4).length], [10, 2 + 3 - 0], '10 疊＋放不下的 3＋2 張'); const singles = kinds.filter(o => o.ups[0].a.length === 4); assert.deepEqual(singles.map(t => puts(t)[0].data[0]).toSorted((a, b) => a - b), [80, 88, 96, 112, 120]); assert.ok(singles.every(t => puts(t)[0].data.length === blocks(t.ups[0].a[2], 8, 0, 8) * 16));
+  const kinds = [...g3.live].filter(o => o.ups?.[0].kind === 'store'); same([kinds.filter(o => o.ups[0].a.length === 5).length, kinds.filter(o => o.ups[0].a.length === 4).length], [10, 2 + 3 - 0], '10 疊＋放不下的 3＋2 張'); const singles = kinds.filter(o => o.ups[0].a.length === 4); same(singles.map(t => puts(t)[0].data[0]).toSorted((a, b) => a - b), [80, 88, 96, 112, 120]); assert.ok(singles.every(t => puts(t)[0].data.length === blocks(t.ups[0].a[2], 8, 0, 8) * 16));
   assert.equal(globalThis.__g8lRank.filter(Boolean).length, 12, '自己一張的也知道有沒有洞'); Models.free(g3); assert.equal(g3.live.size, 0);
   // 切塊或著色器沒換過（沒有疊）：全部各自一張
   const g4 = fakeGl(), four = infosOf(MODELS); Models.init(g4, { vertices: 1, index: 1, chunks: null, infos: four.infos }); assert.equal([...g4.live].filter(o => o.ups?.[0].kind === 'store' && o.ups[0].a.length === 4).length, 7); Models.free(g4); assert.equal(g4.live.size, 0);
@@ -116,7 +122,7 @@ async function uploadRules(src = SRC) {
 // ---- 開關與預載
 function switchRules() {
   const box = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; }, s = box();
-  assert.equal(TEX_PACK.on, false, '預設關'); assert.deepEqual([texOn('', s), texOn('?tex=1', s), texOn('?tex=new', s), texOn('', s), texOn('?tex=old', s), texOn('', s)], [false, false, true, true, false, false], '打開會記得、關掉也會記得'); assert.equal(texOn('?tex=new', { getItem() { throw new Error('無痕'); }, setItem() { throw new Error('無痕'); } }), true);
+  assert.equal(TEX_PACK.on, false, '預設關'); same([texOn('', s), texOn('?tex=1', s), texOn('?tex=new', s), texOn('', s), texOn('?tex=old', s), texOn('', s)], [false, false, true, true, false, false], '打開會記得、關掉也會記得'); assert.equal(texOn('?tex=new', { getItem() { throw new Error('無痕'); }, setItem() { throw new Error('無痕'); } }), true);
   assert.equal(texLimit({ getExtension: () => null, getParameter: () => 4096 }), 0, '不收 ASTC'); assert.equal(texLimit({ getExtension: n => n === 'WEBGL_compressed_texture_astc' && {}, getParameter: k => k, MAX_TEXTURE_SIZE: 8192 }), 8192); assert.equal(texLimit(null), 0);
   assert.equal(texOf(entry), entry.tex); for (const x of [undefined, {}, { tex: { ...entry.tex, v: 2 } }, { tex: { v: 1, ground: entry.tex.ground } }, { tex: { ...entry.tex, models: { file: 'a' } } }]) assert.equal(texOf(x), null);
 }
@@ -124,8 +130,8 @@ async function preloadRules(src = SRC) {
   const m = src === SRC ? { openingPreloadList, texMedia } : await import(dataUrl(src.preload.replaceAll(/(from |import\()'\.\//g, `$1'${home}/`))), rows = [['data/texture/%C2%BF%C3%B6/water300.jpg', 5], ['data/texture/a.bmp', 7], ['data/m.gnd', 3], ['data/m.rsw', 2]], asked = [];
   const fetch = async url => { asked.push(url); return url.includes('/prefetch/') ? Response.json({ schema: 'odin-rbl-prefetch/2', files: rows }) : Response.json(MANIFEST); }, glsl = on => async () => ({ BAKE_MANIFEST: 'manifest', texLimit, texOn: () => on, worldUrl });
   const list = async (map, on, able) => (await m.openingPreloadList({ map, lobby: null, services: null, bake: null, fetch, tex: (name, o) => m.texMedia(name, { ...o, module: glsl(on), able: () => able }) })).map(i => [i.url.split('/').pop().split('?')[0], i.bytes]);
-  const old = [['m.rsw', 2], ['m.gnd', 3], ['water300.jpg', 5], ['a.bmp', 7]]; assert.deepEqual(await list('m', false, true), old, '沒開'); assert.ok(!asked.includes('manifest'), '沒開就什麼都不問'); assert.deepEqual(await list('m', true, false), old, '不收 ASTC'); assert.deepEqual(await list('other', true, true), old, '這張圖沒有包');
-  assert.deepEqual(await list('m', true, true), [['m.rsw', 2], ['m.gnd', 3], ['water300.jpg', 5], ['m.g.bin', 10], ['m.m.bin', 20]], '地面貼圖換成包，水面照舊');
+  const old = [['m.rsw', 2], ['m.gnd', 3], ['water300.jpg', 5], ['a.bmp', 7]]; same(await list('m', false, true), old, '沒開'); assert.ok(!asked.includes('manifest'), '沒開就什麼都不問'); same(await list('m', true, false), old, '不收 ASTC'); same(await list('other', true, true), old, '這張圖沒有包');
+  same(await list('m', true, true), [['m.rsw', 2], ['m.gnd', 3], ['water300.jpg', 5], ['m.g.bin', 10], ['m.m.bin', 20]], '地面貼圖換成包，水面照舊');
 }
 
 const MUTANTS = [ // [哪個檔, 原本, 改壞]
@@ -144,5 +150,5 @@ test('變異 0 存活', async () => {
   const kept = process.listeners('unhandledRejection'); process.removeAllListeners('unhandledRejection'); process.on('unhandledRejection', () => {}); // 改壞的那一份丟在半路的錯不算這裡的
   const alive = []; for (const [file, from, to] of MUTANTS) { assert.equal(SRC[file].split(from).length, 2, `變異的錨點：${from}`); const src = { ...SRC, [file]: SRC[file].replace(from, () => to) }; let red = false; for (const rule of [workerRules, uploadRules, preloadRules]) { try { await Promise.race([rule(src), new Promise((_, no) => setTimeout(() => no(new Error('卡住')), 4000))]); } catch { red = true; break; } } if (!red) alive.push(`${file}「${from}」→「${to}」`); }
   await tick(); process.removeAllListeners('unhandledRejection'); for (const f of kept) process.on('unhandledRejection', f);
-  assert.deepEqual(alive, [], '活下來的');
+  same(alive, [], '活下來的');
 });
