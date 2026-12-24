@@ -20,7 +20,7 @@ const MUTANTS = [
   ['pet bubble goes back to the old 94px', '/styles.css', '    right: 6px;\n    bottom: var(--bottom-reserve);', '    right: 6px;\n    bottom: calc(94px + env(safe-area-inset-bottom));', PHONE],
   ['status bar colour is the old green again', '/styles.css', '  background: #1e1238;\n}', '  background: #2d4926;\n}', PHONE],
   ['desktop card gap shrinks too', '/game-glass.css', '  --card-gap: 8px;\n  --card-radius: 10px;', '  --card-gap: 4px;\n  --card-radius: 10px;', DESKTOP],
-  ['desktop card radius shrinks too', '/game-glass.css', '  --card-gap: 8px;\n  --card-radius: 10px;', '  --card-gap: 8px;\n  --card-radius: 8px;', DESKTOP],
+  ['the three glass pages lose their 28px radius on a desktop too', '/pages-glass.css', '  border-radius: var(--lg-r-panel);\n  background: var(--lg-smoke) !important;', '  border-radius: 9px;\n  background: var(--lg-smoke) !important;', DESKTOP],
 ];
 
 for (const [name, pathname, from, to, only] of MUTANTS) {
