@@ -52,8 +52,10 @@
 #worldMapOverlay .rainbow-cell.here:not(.picked) > span { background: #fff; color: #7a2500; box-shadow: 0 0 0 2.5px #ff6a13, 0 4px 14px rgb(0 0 0 / 50%); }
 #worldMapOverlay .rainbow-you { position: absolute; left: 50%; bottom: calc(50% + 15px); width: 0; height: 0; font-style: normal; pointer-events: none; }
 #worldMapOverlay .rainbow-cell.capital .rainbow-you { bottom: calc(50% + 18px); }
+#worldMapOverlay .rainbow-you.afloat { z-index: 2; left: 12px; bottom: 38px; width: auto; height: auto; }
 #worldMapOverlay .rainbow-you-hop { position: absolute; bottom: 0; left: -60px; display: grid; justify-items: center; width: 120px; transform-origin: 50% 100%; will-change: transform;
   animation: rainbow-you-drop .95s both, rainbow-you-hop 1.2s .95s infinite; }
+#worldMapOverlay .afloat .rainbow-you-hop { position: static; width: auto; }
 #worldMapOverlay .rainbow-you b { position: relative; margin-bottom: 9px; padding: 6px 9px 5px; border: 2px solid #fff; border-radius: 9px; background: #ff6a13; color: #fff; font: 900 14px/1 var(--glass-font); text-shadow: 0 1px 2px rgb(110 30 0 / 80%); box-shadow: 0 3px 8px rgb(0 0 0 / 45%); }
 #worldMapOverlay .rainbow-you b::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 11px; height: 11px; margin-left: -7px; border: solid #fff; border-width: 0 2px 2px 0; background: linear-gradient(135deg, transparent 48%, #ff6a13 48%); rotate: 45deg; }
 #worldMapOverlay .rainbow-you-figure :is(canvas, svg) { display: block; width: auto; height: 62px; }
@@ -194,6 +196,7 @@
   #worldMapOverlay { --side: clamp(340px, 34vw, 440px); }
   #worldMapOverlay .world-map-stage { inset: 0 var(--side) 0 0; height: auto; padding-bottom: 0; }
   #worldMapOverlay .world-map-header { right: var(--side); }
+  #worldMapOverlay .rainbow-you.afloat { bottom: 8px; }
   #worldMapOverlay .world-map-shell { background: var(--sheet); }
   #worldMapOverlay :is(.world-map-destinations, .world-map-destinations.searching), #worldMapDetail { inset: 0 0 0 auto; width: var(--side); padding-top: calc(env(safe-area-inset-top, 0px) + 14px); border-radius: 0; background: var(--sheet); box-shadow: inset 1px 0 0 rgb(255 255 255 / 24%), -8px 0 26px rgb(10 12 30 / 34%); }
   #worldMapOverlay .searching .world-map-region-index-list { padding-bottom: 12px; }

@@ -73,7 +73,8 @@ function page(options = {}, { stored = null, index = dropIndex, phone = PHONES[0
   El.prototype.box = function box() {
     if (!this.classes.has('rainbow-cell')) return undefined;
     const at = context.RainbowWorldMapConfig.placements[this.dataset.family], font = at.city === 2 ? 17 : at.city ? 14 : 13, half = ([...at.name].length * font + 18) / 2;
-    const x = zoom.state.x + at.x / 1402 * 760, y = zoom.state.y + at.y / 1122 * HEIGHT; return { left: x - half, right: x + half, top: y - 14, bottom: y + 14 };
+    const [dx, dy] = (this.style.translate ?? '0 0').split(' ').map(parseFloat);
+    const x = zoom.state.x + at.x / 1402 * 760 + dx, y = zoom.state.y + at.y / 1122 * HEIGHT + dy; return { left: x - half, right: x + half, top: y - 14, bottom: y + 14 };
   };
   context.mountRainbowBridge(data);
   const list = $('#worldMapRegionIndex'), input = $('#worldMapRegionSearch');
@@ -122,6 +123,12 @@ test('wherever the character is, the map opens with its pin in sight and no pin 
     // 「你在這裡」 with its hop: 42 px to each side of the pin's middle, 126 above it.
     const middle = [(own.left + own.right) / 2, (own.top + own.bottom) / 2], mark = { left: middle[0] - 42, right: middle[0] + 42, top: middle[1] - 126, bottom: middle[1] };
     if (covers.some(c => touch(mark, c)) || mark.left < 0 || mark.right > width || mark.top < covers[1].top) wrong.push([width, family[0], '你在這裡']);
+    // No name is cut by the mark, and the pins that stepped aside touch nothing.
+    const figure = { left: middle[0] - 20, right: middle[0] + 20, top: middle[1] - 90, bottom: middle[1] - 14 }, badge = { ...mark, bottom: middle[1] - 78 };
+    const others = pins.filter(e => !e.classes.has('here'));
+    for (const e of others) if (touch(e.box(), figure) || touch(e.box(), badge)) wrong.push([width, family[0], 'cut', e.textContent]);
+    for (const e of pins) for (const o of pins) if (e !== o && touch(e.box(), o.box())) wrong.push([width, family[0], 'on', e.children[0].textContent, o.children[0].textContent]);
+    for (const e of others) if (e.style.translate && Math.hypot(...e.style.translate.split(' ').map(parseFloat)) > 96) wrong.push([width, family[0], 'far', e.textContent, e.style.translate]);
     if (p.$('#worldMapNodes').cls('tucked').length > (width === 320 ? 3 : 1)) wrong.push([width, family[0], 'too many hidden']);
     if (under.length || own.left < 0 || own.right > width || own.top < 0 || own.bottom > height - 28) wrong.push([width, family[0], ...under]);
   }
@@ -140,8 +147,14 @@ test('「你在這裡」 stands on the character\'s own region only, keeps its w
   assert.ok(x >= 22 && x < 60 && y > 115 + 22 && y < 309 - 22, `${x},${y}`); // at the left edge, clear of the title and the list
   p.context.matchMedia = () => ({ matches: true }); p.context.worldMapZoom.reset = () => { model.reset(); p.context.aimRainbowYou(model); };
   aim.onclick(); assert.deepEqual({ ...model.state }, home); assert.ok(aim.classes.has('hidden'));
-  // No region of the map: no mark, no arrow.
-  const hub = page({ current: 'g8l_hub' }); assert.equal(hub.$('#worldMapNodes').cls('rainbow-you').length, 0);
+  // 世界樹 is on no region: the mark floats at the lower left without a ring, no name under it, and no arrow ever.
+  for (const phone of PHONES) {
+    const at = page({ current: 'g8l_hub' }, { phone }), stage = at.$('#worldMapOverlay .world-map-stage'), pins = at.$('#worldMapNodes').cls('rainbow-cell').filter(e => !e.classes.has('tucked'));
+    assert.equal(stage.cls('afloat')[0].textContent, '你在世界樹'); assert.equal(stage.cls('rainbow-you-ring').length, 0); assert.equal(at.$('#worldMapNodes').cls('rainbow-you').length, 0);
+    const low = phone[1] - 38; assert.deepEqual(pins.filter(e => { const b = e.box(); return b.right > 0 && b.left < 104 && b.bottom > low - 124 && b.top < low; }).map(e => e.textContent), []);
+    const capital = at.pin('prontera').box(); assert.ok(capital.left > 104 && capital.right < phone[0] && capital.bottom < phone[1] - 30, JSON.stringify(capital)); assert.ok(34 - pins.length <= 3, `${34 - pins.length}`);
+  }
+  const hub = page({ current: 'g8l_hub' });
   hub.context.worldMapZoom.model.panBy(-400, 0); hub.context.aimRainbowYou(hub.context.worldMapZoom.model); assert.ok(hub.$('#worldMapAim').classes.has('hidden'));
 });
 

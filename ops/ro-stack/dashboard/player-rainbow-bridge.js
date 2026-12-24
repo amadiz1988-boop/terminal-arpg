@@ -88,13 +88,16 @@ function prepareRainbowBridge() {
   document.querySelector('.rainbow-you')?.remove();
   void loadRainbowFigure();
 }
-function placeRainbowYou(pin) {
-  const you = rainbowNode('i', 'rainbow-you'), hop = rainbowNode('i', 'rainbow-you-hop'), figure = rainbowNode('i', 'rainbow-you-figure');
+// On the pin of a region, or afloat over the map's lower left corner for a place that is on no region (世界樹).
+function placeRainbowYou(parent, words, afloat = false) {
+  document.querySelector('.rainbow-you')?.remove();
+  const you = rainbowNode('i', afloat ? 'rainbow-you afloat' : 'rainbow-you'), hop = rainbowNode('i', 'rainbow-you-hop'), figure = rainbowNode('i', 'rainbow-you-figure');
   you.setAttribute('aria-hidden', 'true');
   figure.innerHTML = '<svg viewBox="0 0 44 60"><path d="M22 58C10 40 3 32 3 21a19 19 0 0 1 38 0c0 11-7 19-19 37z" /><circle cx="22" cy="21" r="7.5" /></svg>';
-  hop.append(rainbowNode('b', '', '你在這裡'), figure);
-  you.append(rainbowNode('i', 'rainbow-you-ring'), hop);
-  pin.append(you);
+  hop.append(rainbowNode('b', '', words), figure);
+  if (!afloat) you.append(rainbowNode('i', 'rainbow-you-ring'));
+  you.append(hop);
+  parent.append(you);
   void loadRainbowFigure().then((canvas) => { if (canvas && you.isConnected) figure.replaceChildren(canvas); });
 }
 // The mark went off the map's window: a small arrow at the edge points to it, a tap slides back. Runs when the map moves, never by itself.
@@ -123,6 +126,22 @@ function returnToRainbowYou() {
 // What the mark takes around the middle of its pin, the top of its hop included.
 const RAINBOW_YOU = { side: 42, up: 126, down: 16 };
 const RAINBOW_STEPS = Array.from({ length: 25 * 85 }, (_, at) => [(at % 85 - 42) * 4, (Math.floor(at / 85) - 12) * 4]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+const rainbowTouch = (a, b, gap = 0) => a.left - gap < b.right && b.left - gap < a.right && a.top - gap < b.bottom && b.top - gap < a.bottom;
+// A name under the mark is never cut in two: its pin steps aside, the shortest way that is free of the mark and of every other pin.
+function clearRainbowYou(words, pins, own) {
+  const x = (own.left + own.right) / 2, y = (own.top + own.bottom) / 2, { up, side } = RAINBOW_YOU;
+  const mark = [{ left: x - side, right: x + side, top: y - up, bottom: y - 76 }, { left: x - 24, right: x + 24, top: y - 90, bottom: y }];
+  const move = (pin, [dx, dy]) => ({ left: pin.left + dx, right: pin.right + dx, top: pin.top + dy, bottom: pin.bottom + dy });
+  pins.forEach((pin, at) => {
+    if (pin === own || !mark.some((part) => rainbowTouch(pin, part))) return;
+    const step = RAINBOW_STEPS.find((aside) => {
+      const next = move(pin, aside);
+      return !mark.some((part) => rainbowTouch(next, part, 2)) && !pins.some((other, n) => n !== at && rainbowTouch(next, other, 4));
+    });
+    pins[at] = move(pin, step);
+    words[at].parentElement.style.translate = `${step[0]}px ${step[1]}px`;
+  });
+}
 // Called once per opening, with the availability just loaded.
 function mountRainbowBridge(data) {
   const { cells } = RainbowWorldMap.grid(data.worldMap, RainbowWorldMapConfig), current = data.player?.currentMap ?? '';
@@ -144,7 +163,9 @@ function mountRainbowBridge(data) {
   // The map opens on the region the character is in, their mark a little above the middle, else on 普隆德拉.
   const { width, height } = RainbowWorldMapConfig.map;
   const here = cells.find((cell) => cell.name && cell.mapIds.includes(current)), home = here ?? RainbowWorldMapConfig.placements.prontera;
-  if (here) placeRainbowYou(document.querySelectorAll('#worldMapNodes .here')[0]);
+  const elsewhere = here ? '' : data.worldMap.maps[current]?.name ?? '', afloat = elsewhere ? `你在${elsewhere}` : '';
+  if (here) placeRainbowYou(document.querySelectorAll('#worldMapNodes .here')[0], '你在這裡');
+  else if (afloat) placeRainbowYou($('#worldMapOverlay .world-map-stage'), afloat, true);
   if (!worldMapZoom) return;
   if (here) rainbowBridge.you = [home.x / width, home.y / height];
   $('#worldMapAim').onclick = returnToRainbowYou;
@@ -158,7 +179,13 @@ function mountRainbowBridge(data) {
   const { up, down, side } = RAINBOW_YOU, view = model.window, low = here ? (up - down) / 2 : 0; // the pin lower, so that the mark stands in the middle
   const place = ([x, y]) => [home.x / width - x / start.width, home.y / height - (y + low) / start.height,
     here ? Math.max(0, up + covers[1].top - view.top - home.y / height * start.height) : 0]; // a region at the map's top edge needs room for its mark
-  const under = (p, x, y) => covers.some((c) => p.left + x < c.right && c.left < p.right + x && p.top + y < c.bottom && c.top < p.bottom + y);
+  const under = (p, x, y) => covers.some((c) => rainbowTouch({ left: p.left + x, right: p.right + x, top: p.top + y, bottom: p.bottom + y }, c));
+  const own = pins[words.findIndex((node) => node.parentElement.dataset.family === (here?.family ?? 'prontera'))];
+  if (here) clearRainbowYou(words, pins, own);
+  if (afloat) { // rainbow-bridge.css .afloat: 12px from the left, 8px over the list
+    const bottom = view.height - view.bottom - 8;
+    covers.push({ left: 0, right: 12 + Math.max(64, afloat.length * 14 + 22) + 4, top: bottom - up - 4, bottom });
+  }
   let best = { step: [0, 0], hidden: words, cost: Infinity };
   for (const step of RAINBOW_STEPS) {
     if (Math.hypot(...step) >= best.cost) break;
@@ -166,6 +193,7 @@ function mountRainbowBridge(data) {
     const { x, y } = model.state, px = x + home.x / width * start.width, py = y + home.y / height * start.height; // what the map's edges leave of it
     if (here && (px < side || px > view.width - side || py + down > view.height - view.bottom || py - up < covers[1].top ||
       under({ left: px - side, right: px + side, top: py - up, bottom: py }, 0, 0))) continue;
+    if (!here && own && (under(own, x - start.x, y - start.y) || own.left + x - start.x < 0 || own.right + x - start.x > view.width)) continue;
     const hidden = words.filter((_, at) => under(pins[at], x - start.x, y - start.y));
     const cost = hidden.length * 1000 + Math.max(0, y) + Math.hypot(...step);
     if (cost < best.cost) best = { step, hidden, cost };
