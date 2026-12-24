@@ -31,7 +31,6 @@ const lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 export function ambient(sky, sun, warm = WORLD.warm) { const m = sky.map((c, i) => c + sun[i] * warm), k = lum(sky) / Math.max(lum(m), 1e-6); return m.map(c => c * k); }
 export const SUN_TRIM = Object.freeze([0.97, 1.03, 1.2]); // 正午太陽色從 (1.06, .86, .58) 收成約 (1.03, .89, .70)
 const at = (list, taus, tau) => { const n = taus.length - 1, x = Math.min(n, Math.max(0, (tau - taus[0]) / (taus[n] - taus[0]) * n)), i = Math.min(n - 1, Math.floor(x)); return { i, f: x - i, v: list ? list[i] * (1 - x + i) + list[i + 1] * (x - i) : 0 }; };
-// 陰雨天天光剩幾成：合成時量好「太陽剩 0.55（下雨）」時要剩 q，總亮度才和現在的畫法一樣（太陽低的時候天光有補亮，不一起壓的話普隆德拉傍晚下雨會亮 1.6 倍）；別種天氣照太陽剩多少內插
 // 太陽低的時候正面打在牆上：直射加天光最亮收在 WORLD.wall 倍（不然整面牆爆成一片黃、紋理不見）；最多收掉一半直射，正午本來就不到，不動
 export const wallCap = (sun, sky) => Math.min(1, ...sun.map((c, i) => Math.max(0.5, (WORLD.wall - sky[i]) / Math.max(c, 1e-6))));
 // 地面的明暗：曝光只管平均亮度，直射與天光的比例、顏色另外拉回原版的樣子。實測（普隆德拉白石地，下午同方向）影子裡紅綠藍各剩曬到處的 23／32／60%（偏藍、輪廓清楚）；沒拉之前正午剩 53%、傍晚 75%，又偏灰，看起來像沒有影子。
@@ -40,6 +39,7 @@ export const PUNCH = Object.freeze({ low: Object.freeze([1.85, 1.92, 1.6, 0.57, 
 export function punch(up, day, rest = WORLD.warm) { const t = smooth((up - 0.15) / 0.45), [r, g, b, sky, warm, wall] = PUNCH.low.map((x, i) => [1, 1, 1, 1, rest, 1][i] * (1 - day) + (x + (PUNCH.high[i] - x) * t) * day); return { sun: [r, g, b], sky, warm, wall }; }
 // 落地影多濃（0～1）＝這一刻直射陽光有多強，連續算，不寫「雨天就關」：太陽全亮＝1，剩六成以下（陰天、下雨、濃霧、下雪）＝被雲蓋住，沒有影子；沙塵、薄雲、天氣轉換的那幾分鐘在中間。dim＝天氣表的 sunDim（odin-gfx-sky.mjs WEATHER）
 export const shadowOf = dim => smooth((dim - 0.6) / 0.4);
+// 陰雨天天光剩幾成：合成時量好「太陽剩 0.55（下雨）」時要剩 q，總亮度才和現在的畫法一樣（太陽低的時候天光有補亮，不一起壓的話普隆德拉傍晚下雨會亮 1.6 倍）；別種天氣照太陽剩多少內插
 export const overcast = (dim, q) => 1 - (1 - q) * Math.min(1, (1 - dim) / 0.45);
 // 角色腳下的底光（亮度）：和地面同一條算式（COMPOSE_FS）：天光（含最暗下限）× 倍率＋反彈光（相鄰兩個時刻混）＋整天亮的燈。D＝cpu 那份縮小的圖（load）；now.kb、kg：這一刻反彈與燈的強度（已乘亮度係數）
 const texel = (u, v, size, ox, oy) => ((oy + Math.floor(v * size)) * WORLD.cpu + ox + Math.floor(u * size)) * 4, square = (D, k) => (D[k] / 255) ** 2, slotTile = (u, v, i) => texel(u, v, 64, (i % 4) * 64, WORLD.cpu * 4 + (i >> 2) * 64);
