@@ -7,6 +7,8 @@
 // 5 小圖和舊合成是同一份算式原文（不會各改各的）。
 // 6 一趟版（工作單 R7，12/24；預設不開）：場景畫完直接在畫面上一趟畫完（合成＋水珠），中間不換畫布、不上傳；縮圖、模糊、光暈圖、乾玻璃的光圖用上一格的，
 //   等這一格全部畫完（傷害數字也畫完）才更新；鏡頭硬切、還沒有圖的那一格當格先畫。每格上傳的水滴資料提到開始畫畫面那一趟之前。算式不動＝畫面靜止時和舊玻璃逐點相同。
+// 7 疊上去版（工作單 R7b～R7f、中控 12/24 08:0x 定的那一版；預設不開）：玻璃不讀全尺寸的當下畫面。上傳、1/4 的疊合圖都在場景開始畫之前做；場景畫完只剩一筆（場景×留下幾成＋加的光）、
+//   細水珠、不折射的水滴。水珠要看的小圖：主程式送來就用它（完全不讀畫面）；沒送就自己每 1/8 秒抄一次縮圖，排在全部畫完之後。direct＝不佔後製那一張，場景已經在畫布上，用混色疊。
 // node：原文、假 GL 數每一格畫了哪幾筆；瀏覽器：真 Chromium（SwiftShader WebGL2）＋出貨的 odin-glass.mjs，同一份玻璃同一刻切新舊。每條下面都有變異。
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -14,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
-import { GAME_DAY, GAME_EPOCH } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { GAME_DAY, GAME_EPOCH, environment } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import * as GLSL from '../ops/ro-stack/dashboard/odin-glass-glsl.mjs';
 import * as WATER_GL from '../ops/ro-stack/dashboard/odin-glass-water-gl.mjs';
 
@@ -46,30 +48,36 @@ void test('省力玻璃（原文）：小圖和舊合成同一份算式、不讀
   { const dust = COMP_FS.slice(COMP_FS.indexOf('col += (1.0 - exp(-air'), COMP_FS.indexOf(';', COMP_FS.indexOf('col += (1.0 - exp(-air')) + 1); assert.ok(dust.length > 100 && MOTE_FS.includes(dust), '浮塵加亮的那一句就是舊合成的原文'); assert.ok(MOTE_FS.includes(LITE_FS.all.slice(LITE_FS.all.indexOf('vec3 c; if (L.a > 0.0)'), LITE_FS.all.indexOf('c = sqrt('))), '浮塵的底色和精簡合成讀同一個場景'); }
   for (const part of ['if (vDust > 0.0) air = vec3(3.0, 2.2, 1.3) * texture(uHaze, vUv).a * (1.0 - t1);', 'if (vDust > 0.0) air += 0.5 * sqrt(min(texture(uGlow, vUv).rgb * uGlowOn * m, 1.0));', 'air += (add - bare) * mix(0.3, 1.0, edge) * uK;']) assert.ok(COMP_FS.includes(part) && LAYER_FS.includes(part), `浮塵要的光暈強度：${part}`);
   assert.match(COMP_FS, /if \(uWipeOn > 0\.5\)/); assert.match(COMP_FS, /if \(uSand > 0\.001\)/); // 手擦、沙還在舊的那支
+  { const o = GLSL.OVER_FS, lines = o.split(String.fromCharCode(10)); assert.ok(o.includes('if (uWipeOn > 0.5) {') && !o.includes('clamp(0.0, 0.0, 0.92)') && !o.includes('slope * c1 + 0.0;') && !lines.some(l => l.trim() === ''), 'OVER_FS: every piece it takes from COMP_FS was found (a missing one would silently become 0 or an empty line)'); }
+  { const stage = readFileSync(new URL('../ops/ro-stack/dashboard/odin-glass-stage.mjs', import.meta.url), 'utf8'); assert.ok(stage.includes('plan = planChoice(), lean = leanChoice()') && stage.includes('lean: () => lean, plan: () => plan,'), 'the stage hands the ?glass=over / ?glass=wet choice to the pane, and reads it before the lean choice'); }
+  // ↑ 疊合圖（疊上去版，規則 7）的著色器是從 COMP_FS 原文取段落拼的：COMP_FS 之後被改到、取不到時要在這裡紅
 });
 
 // ---- 假 GL：這一格畫了哪幾筆 ----
-const NAMES = new Map([[GLSL.COMP_FS, 'comp'], [GLSL.DIRT_FS, 'dirt'], [GLSL.LAYER_FS, 'layer'], [GLSL.LITE_FS.wet, 'wet'], [GLSL.LITE_FS.dry, 'dry'], [GLSL.LITE_FS.all, 'all'], [GLSL.MOTE_FS, 'mote'], [WATER_GL.SMALL_FS, 'small'], [WATER_GL.BEAD_FS, 'bead'], [WATER_GL.DROP_FS, 'drop'], [WATER_GL.SHADE_FS, 'shade'], [WATER_GL.GLOW_FS, 'glow'], [WATER_GL.HAZE_FS, 'haze']]);
-function rig(mod, { at, weather, wet = 0, map = 'prontera', lean, fine, plan, air, blind = false, hits = false } = {}) { // blind：沒有鏡頭；hits：每格有傷害數字要畫
-  let yaw = 120, east = 0, t = 1000, id = 0, list = [], cur = null, calls = [], textures = 0, target = 'screen', tossed = [], reds = 0, bound = null, ups = [], port = null; const on = new Set(['BLEND']); const uni = {}, redBy = new Map(); // redBy：單色上傳按大小分（路徑圖、擦痕圖大小不同） // uni：每支程式每個參數最後送到的值（「程式名.參數名」）
+const NAMES = new Map([[GLSL.COMP_FS, 'comp'], [GLSL.DIRT_FS, 'dirt'], [GLSL.LAYER_FS, 'layer'], [GLSL.LITE_FS.wet, 'wet'], [GLSL.LITE_FS.dry, 'dry'], [GLSL.LITE_FS.all, 'all'], [GLSL.MOTE_FS, 'mote'], [WATER_GL.SMALL_FS, 'small'], [WATER_GL.BEAD_FS, 'bead'], [WATER_GL.DROP_FS, 'drop'], [WATER_GL.SHADE_FS, 'shade'], [WATER_GL.GLOW_FS, 'glow'], [WATER_GL.HAZE_FS, 'haze'], [GLSL.OVER_FS, 'over'], [GLSL.OVER_OUT_FS, 'overOut'], [GLSL.OVER_MIX_FS, 'overMix'], [GLSL.OVER_MOTE_FS, 'overMote']]);
+{ const [df, gf, hf] = WATER_GL.forScenery(WATER_GL.DROP_FS, WATER_GL.GLOW_FS, WATER_GL.HAZE_FS, WATER_GL.BEAD_VS, WATER_GL.DROP_VS, WATER_GL.SHADE_VS); NAMES.set(df, 'drop'); NAMES.set(gf, 'glow'); NAMES.set(hf, 'haze'); } // 讀小圖的那一組
+function rig(mod, { at, weather, wet = 0, map = 'prontera', lean, fine, plan, air, blind = false, hits = false, yaw = 120 } = {}) { // blind：沒有鏡頭；hits：每格有傷害數字要畫
+  let east = 0, t = 1000, id = 0, list = [], cur = null, calls = [], textures = 0, target = 'screen', tossed = [], reds = 0, bound = null, ups = [], port = null; const on = new Set(['BLEND']); const uni = {}, redBy = new Map(); // redBy：單色上傳按大小分（路徑圖、擦痕圖大小不同） // uni：每支程式每個參數最後送到的值（「程式名.參數名」）
   const base = { drawingBufferWidth: 390, drawingBufferHeight: 844, canvas: { width: 390, height: 844, getBoundingClientRect: () => ({ left: 0, top: 0, right: 390, bottom: 844, width: 390, height: 844 }) },
     useProgram(p) { cur = p; }, uniform1f(at2, v) { uni[`${cur?.name}.${at2}`] = v; }, bindFramebuffer(_t, f) { target = f ? `fb${f.id}` : 'screen'; }, isEnabled: k => on.has(k), enable(k) { on.add(k); }, disable(k) { on.delete(k); }, viewport(...v) { port = v; }, bindTexture(_t, x) { bound = x; }, getExtension: () => null, getParameter: () => null, invalidateFramebuffer(_t, list2) { tossed.push([target, list2.length]); },
     drawArrays(_m, first, n) { calls.push([cur?.name ?? '?', first, n, target]); }, texSubImage2D(...a) { ups.push([a[6], bound?.id ?? 0, calls.length]); if (a[6] === 'RED') { reds++; redBy.set(`${a[4]}x${a[5]}`, (redBy.get(`${a[4]}x${a[5]}`) ?? 0) + 1); } }, drawArraysInstanced(_m, first, n, k) { calls.push([cur?.name ?? '?', first, n * k, target]); }, createTexture: () => ({ id: ++textures }) };
   const gl = new Proxy(base, { get: (o, k) => (k in o ? o[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : () => ({ id: ++id })) });
-  const Post = { register(m) { list.push(m); m.init(); }, clean() { list = []; }, beforeRenderPass(g, out) { g.bindFramebuffer('FRAMEBUFFER', out?.framebuffer ?? null); }, afterRenderPass(g) { g.bindFramebuffer('FRAMEBUFFER', null); }, render(g) { for (const m of list) if (m.isActive()) m.render(g, 'scene', null); } };
-  const program = (_g, _vs, fs) => { assert.ok(NAMES.has(fs), '認得這支程式'); return { name: NAMES.get(fs), attribute: { aPosition: 0 }, uniform: new Proxy({}, { get: (_, k) => k }) }; };
+  const Post = { register(m) { list.push(m); m.init(); }, clean() { list = []; }, beforeRenderPass(g, out) { g.bindFramebuffer('FRAMEBUFFER', out?.framebuffer ?? null); }, afterRenderPass(g) { g.bindFramebuffer('FRAMEBUFFER', null); }, render(g) { for (const m of list) if (m.isActive()) { took++; m.render(g, 'scene', null); } } };
+  let took = 0; const program = (_g, _vs, fs) => { assert.ok(NAMES.has(fs), '認得這支程式'); return { name: NAMES.get(fs), attribute: { aPosition: 0 }, uniform: new Proxy({}, { get: (_, k) => k }) }; };
   const Dmg = { render() { calls.push(['damage', 0, 0, target]); } };
   const g = mod.installGlass({ gl, PostProcess: Post, Damage: Dmg, createProgram: program, map: () => map, now: () => t, clock: () => T(at), camera: () => (blind ? null : cam(yaw, 0, [200 + east, -8, 200])), projection: () => PROJ, ...(lean ? { lean } : {}), ...(fine ? { fine } : {}), ...(plan ? { plan } : {}), ...(air ? { air } : {}) });
   g.force({ ms: T(at), weather, wet });
   const frame = (dt = 40, turn = 0, step = 0) => { t += dt; yaw += turn; east += step; calls = []; ups = []; if (hits) Dmg.render(); Post.render(gl); return calls; }; // turn：這一格鏡頭轉幾度；step：往東移幾格
   for (let i = 0; i < 5; i++) frame();
-  return { g, frame, ups: () => ups, state: () => ({ target, blend: on.has('BLEND'), depth: on.has('DEPTH_TEST'), port }), textures: () => textures, tossed: () => tossed.splice(0), uni, reds: () => { const r = reds; reds = 0; return r; }, redBy: () => { const m = new Map(redBy); redBy.clear(); return m; } };
+  return { g, frame, took: () => { const n = took; took = 0; return n; }, ups: () => ups, state: () => ({ target, blend: on.has('BLEND'), depth: on.has('DEPTH_TEST'), port }), textures: () => textures, tossed: () => tossed.splice(0), uni, reds: () => { const r = reds; reds = 0; return r; }, redBy: () => { const m = new Map(redBy); redBy.clear(); return m; } };
 }
 const names = calls => calls.map(c => c[0]);
 function nodeChecks(mod) {
   const bad = [], ok = (v, m) => { if (!v) bad.push(m); };
+  const SUNNY = environment('prontera', T('17:30')).sun.az; // 面向太陽：晴天的光圖只有這時候才畫（使用者 12/24：太陽不在附近時玻璃乾淨）
+  { const c = names(rig(mod, { at: '17:30', weather: 'clear', yaw: SUNNY + 180 }).frame()); ok(JSON.stringify(c) === JSON.stringify(['layer', 'dry']), `clear, the sun behind: no light map, no dust (${JSON.stringify(c)})`); }
   { // 乾玻璃：光圖 → 小圖 → 精簡合成 → 浮塵（同一張畫布、從第 6 個頂點起）
-    const R = rig(mod, { at: '12:00', weather: 'clear' }), c = R.frame(), D = R.g.diagnostics(), n0 = R.textures(); R.frame(); R.frame();
+    const R = rig(mod, { at: '17:30', weather: 'clear', yaw: SUNNY }), c = R.frame(), D = R.g.diagnostics(), n0 = R.textures(); R.frame(); R.frame();
     ok(D.lean === 'dry' && D.motes > 0, `dry: ${JSON.stringify([D.lean, D.motes])}`);
     ok(JSON.stringify(names(c)) === JSON.stringify(['dirt', 'layer', 'dry', 'mote']) && c[3][1] === 6 && c[3][2] === 3 * D.motes && c[2][1] === 0 && c[2][2] === 6 && c[2][3] === 'screen' && c[3][3] === 'screen' && c[1][3] !== 'screen' && c[1][3] !== c[0][3], `dry: the draws are ${JSON.stringify(c)}`);
     ok(R.textures() === n0, `dry: the three small maps are made once, not every frame (${n0} → ${R.textures()})`);
@@ -86,7 +94,7 @@ function nodeChecks(mod) {
   }
   for (const weather of ['clear', 'cloudy']) { const R = rig(mod, { at: '12:00', weather, wet: 0.5 }); R.frame(); ok(R.g.diagnostics().lean === 'all', `half dry, ${weather}: ${R.g.diagnostics().lean}`); } // 乾濕交接：霧和反光都有（陰天沒有光暈圖，也要走「都有」那支）
   { // 退回舊玻璃：和以前同一組繪製（光圖、合成連浮塵一筆），不建小圖
-    let on = false; const R = rig(mod, { at: '12:00', weather: 'clear', lean: () => on }), c = R.frame(), D = R.g.diagnostics();
+    let on = false; const R = rig(mod, { at: '17:30', weather: 'clear', yaw: SUNNY, lean: () => on }), c = R.frame(), D = R.g.diagnostics();
     ok(D.lean === null && JSON.stringify(c.map(x => x.slice(0, 3))) === JSON.stringify([['dirt', 0, 6], ['comp', 0, 6 + 3 * D.motes]]), `old: ${JSON.stringify(c)}`);
     on = true; const c2 = R.frame(); ok(names(c2).includes('layer') && R.g.diagnostics().lean === 'dry', `back to lean on the next frame: ${JSON.stringify(names(c2))}`);
     const was = R.g.lean(), off = R.g.lean(false), c3 = R.frame(), back = R.g.lean(true), c4 = R.frame(); // 執行中切換
@@ -155,7 +163,7 @@ function nodeChecks(mod) {
       const R = rig(mod, { ...wet, lean: old, plan: () => 'one', air: () => 0 }); let n = 0; for (let i = 0; i < 20; i++) if (names(R.frame(16, 0.5)).includes('small')) n++; ok(n === 10, `one, thin air: the small map every other frame as on the old pane (${n} of 20)`);
     }
     { // 乾：光圖也晚一格；硬切當格
-      const R = rig(mod, { at: '12:00', weather: 'clear', lean: old, plan: () => 'one' }), a = shape(R.frame(16, 0.5)), b = shape(R.frame(16, 40));
+      const R = rig(mod, { at: '17:30', weather: 'clear', yaw: SUNNY - 20, lean: old, plan: () => 'one' }), a = shape(R.frame(16, 0.5)), b = shape(R.frame(16, 40));
       ok(JSON.stringify(a.n.slice(0, 2)) === JSON.stringify(['comp', 'dirt']) && a.before.length === 0 && JSON.stringify(b.n.slice(0, 2)) === JSON.stringify(['dirt', 'comp']), `one, dry: the light map after the screen pass, first on a hard cut (${JSON.stringify([a.n, b.n])})`);
     }
     { // 太陽在前面的濕玻璃：光暈圖也在最後
@@ -164,6 +172,49 @@ function nodeChecks(mod) {
       ok(yaw >= 0 && s.before.length === 0 && s.after.includes('glow') && s.after.includes('small') && s.n.filter(x => x === 'glow').length === 1, `one, sun in front: the halo map is drawn once, after the screen pass (yaw ${yaw}: ${JSON.stringify(s)})`);
     }
     { const R = rig(mod, { ...wet, lean: old, plan: () => 'one', blind: true }), s = shape(R.frame(16)); ok(s.before.includes('small') && s.after.length === 0, `one, no camera: the old order, nothing breaks (${JSON.stringify(s)})`); }
+  }
+  { // 7 疊上去版
+    const wet = { at: '12:00', weather: 'rain', wet: 1 }, old = () => false, E = () => new Uint8Array(32 * 64 * 4).fill(120), shape = c => { const n = names(c), a = c.findIndex(x => x[3] === 'screen'), z = c.map(x => x[3]).lastIndexOf('screen'); return { n, before: a < 0 ? n : n.slice(0, a), on: a < 0 ? [] : n.slice(a, z + 1), after: a < 0 ? [] : n.slice(z + 1) }; };
+    { // 主程式沒送小圖：第一格照舊（還沒有縮圖），之後每格＝（隔一格）疊合圖 → 畫面上一筆疊合＋細水珠＋水滴（折射照舊，讀的是手上那張小圖）；縮圖每 1/8 秒抄一次、排在最後；上傳都在最前面；舊的合成一次都不畫
+      const R = rig(mod, { ...wet, lean: old, plan: () => 'over', hits: true }), seen = [], bad2 = []; let layers = 0, smalls = 0;
+      for (let i = 0; i < 32; i++) { const c = R.frame(16, 0.5), s = shape(c), u = R.ups(); seen.push(s); if (s.before.includes('over')) layers++; if (s.after.includes('small')) smalls++;
+        if (!(s.before.every(x => x === 'over') && s.before.length <= 1 && JSON.stringify(s.on.filter(x => x !== 'overMote')) === JSON.stringify(['overOut', 'bead', 'drop', 'damage']) && (s.after.length === 0 || JSON.stringify(s.after) === JSON.stringify(['small', 'haze'])) && u.length >= 1 && u.every(x => x[2] === 0))) bad2.push(i); }
+      ok(bad2.length === 0 && R.g.diagnostics().over === true && R.g.diagnostics().plan === 'over', `over: every frame is uploads → (the 1/4 mix map) → one screen draw, beads, drops, damage numbers → (the small copy) (frames off: ${bad2.join()}; ${JSON.stringify(seen[bad2[0] ?? 31])})`);
+      ok(layers === 16 && smalls >= 3 && smalls <= 5 && !seen.some(s => s.n.includes('comp') || s.n.includes('layer')), `over: the mix map every other frame (${layers} of 32), the small copy about 8 times a second (${smalls} in 0.5 s), never the old composite`);
+      const S = R.state(); ok(S.target === 'screen' && S.blend && !S.depth, `over: blending and the screen binding are back after the frame (${JSON.stringify(S)})`);
+      R.g.rub(1, 100, 400); R.g.rub(1, 140, 400); R.g.rub(1, 180, 420); let every = 0; for (let i = 0; i < 6; i++) { R.g.rub(1, 190 + i * 6, 420); if (shape(R.frame(16, 0.5)).before.includes('over')) every++; } R.g.rub(1, null);
+      ok(every === 6 && R.g.diagnostics().wipe, `over: while a finger wipes the mix map is redrawn every frame (${every} of 6)`);
+      R.g.lean(false); const off = shape(R.frame(16, 0.5)); R.g.lean(true); ok(off.n.includes('comp') && off.before.includes('small') && R.g.diagnostics().over === false, `over: lean(false) at run time is the old pane (${JSON.stringify(off.n)})`);
+    }
+    { // 主程式送小圖：完全不抄畫面（一次縮圖都不畫）；霧光跟著小圖更新。小圖 0.19 秒才來一次（比「自己抄」的 1/8 秒久）也不能去抄畫面
+      const R = rig(mod, { ...wet, lean: old, plan: () => 'over' }); R.g.scenery(E(), 32, 64); R.frame(16, 0.5); let smalls = 0, hazes = 0, good = 0; for (let i = 0; i < 24; i++) { if (i % 12 === 0) R.g.scenery(E(), 32, 64); const s = shape(R.frame(16, 0.5)); if (s.n.includes('small')) smalls++; if (s.n.includes('haze')) hazes++; if (s.on[0] === 'overOut' && s.on.includes('drop')) good++; }
+      ok(smalls === 0 && hazes === 2 && good === 24, `over with a scenery map from the page: the screen is never copied (small ${smalls}), the haze follows the map (${hazes} of 2 uploads), every frame is the overlay (${good} of 24)`);
+      R.g.lean(false); const off = shape(R.frame(16, 0.5)); R.g.lean(true); ok(off.n.includes('comp') && off.n.includes('small') && R.g.diagnostics().over === false, `over with a scenery map: lean(false) at run time is still the old pane (${JSON.stringify(off.n)})`);
+    }
+    { // 乾玻璃：不需要縮圖，一開始就疊；有浮塵（中午有光暈）才每 1/8 秒抄一次給浮塵看後面暗不暗，沒有浮塵（夜裡）一次都不抄
+      const count = (R, n) => { let small = 0, lay = 0; for (let i = 0; i < n; i++) { const s = shape(R.frame(16, 0.5)); if (s.n.includes('small')) small++; if (s.on[0] === 'overOut' && !s.n.includes('comp')) lay++; } return [small, lay, R.g.diagnostics().motes]; };
+      const noon = count(rig(mod, { at: '12:00', weather: 'clear', lean: old, plan: () => 'over' }), 24), night = count(rig(mod, { at: '23:00', weather: 'clear', lean: old, plan: () => 'over' }), 24);
+      ok(noon[1] === 24 && noon[2] > 0 && noon[0] >= 2 && noon[0] <= 4 && night[1] === 24 && night[2] === 0 && night[0] === 0, `over, dry: overlay from the first frame; the small copy only while there are motes (noon ${noon.join()}, night ${night.join()})`);
+    }
+    { // direct：不算後製（主程式不必先把場景畫到別張）；場景畫完用混色疊一筆。主程式沒送小圖就照舊
+      const R = rig(mod, { ...wet, lean: old, plan: () => 'direct' }), none = shape(R.frame(16, 0.5)); ok(none.n.includes('comp') && R.g.diagnostics().over === false, `direct with no scenery map: the old pane (${JSON.stringify(none.n)})`);
+      R.g.scenery(E(), 32, 64); R.frame(16, 0.5); R.took(); const a = shape(R.frame(16, 0.5)), b = shape(R.frame(16, 0.5)), asked = R.took(), on = [a.on, b.on].find(x => x.length) ?? [];
+      ok([a, b].every(s => !s.n.includes('overOut') && !s.n.includes('small') && !s.n.includes('comp') && s.n.includes('overMix') && s.n.indexOf('overMix') < s.n.indexOf('bead') && s.n.includes('drop')) && R.g.diagnostics().over === true, `direct: one blended draw over the screen, then beads and drops (${JSON.stringify([a.n, b.n, on])})`);
+      ok(asked === 0, `direct: the pane does not take the post-process buffer (${asked} of 2 frames asked for it)`);
+    }
+  }
+  { // 8 給手機一鍵表與網址用的開關（R112）：'wet'＝只在濕或有霧時疊上去；use()＝執行中換畫法
+    const wetScene = { at: '12:00', weather: 'rain', wet: 1 }, dryScene = { at: '23:00', weather: 'clear' }, last = (R, n = 6) => { let c = []; for (let i = 0; i < n; i++) c = names(R.frame(16, 0.5)); return c; }, old = () => false;
+    const D = rig(mod, { ...dryScene, lean: old, plan: () => 'wet' }), d = last(D), W = rig(mod, { ...wetScene, lean: old, plan: () => 'wet' }), w = last(W);
+    ok(d.includes('comp') && !d.includes('overOut') && D.g.diagnostics().over === false && D.g.diagnostics().plan === null, `plan 'wet' on dry glass is the old pane (${JSON.stringify(d)})`);
+    ok(w.includes('overOut') && !w.includes('comp') && W.g.diagnostics().over === true && W.g.diagnostics().plan === 'over', `plan 'wet' on wet glass is the overlay (${JSON.stringify(w)})`);
+    const U = rig(mod, { ...wetScene, lean: old }), seen = {}; for (const k of ['old', 'new', 'over', 'wet', 'old', null]) { const r = U.g.use(k), c = last(U), g = U.g.diagnostics(); seen[String(k)] = [r, c.includes('comp'), c.includes('layer'), c.includes('overOut'), g.over, g.lean !== null]; }
+    ok(JSON.stringify(seen) === JSON.stringify({ old: ['old', true, false, false, false, false], new: ['new', false, true, false, false, true], over: ['over', false, false, true, true, false], wet: ['wet', false, false, true, true, false], null: [null, true, false, false, false, false] }), `use(): old, lean, overlay, wet-only, back to the installed choice (${JSON.stringify(seen)})`);
+    const V = rig(mod, { ...dryScene, lean: old }); V.g.use('wet'); const v = last(V); V.g.lean(false); V.g.use('over'); const v2 = last(V); ok(v.includes('comp') && !v.includes('overOut') && v2.includes('overOut'), `use('wet') on dry glass stays old; use() clears an earlier lean(false) (${JSON.stringify([v, v2])})`);
+    const st = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, x) => { m.set(k, x); } }; }, s2 = st(), none = { getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); } };
+    ok(mod.planChoice('', st()) === null && mod.planChoice('?glass=over', s2) === 'over' && mod.planChoice('', s2) === 'over' && mod.leanChoice('', s2) === false && mod.planChoice('?glass=wet', s2) === 'wet' && mod.planChoice('', s2) === 'wet', 'planChoice: default off, ?glass=over and ?glass=wet stick, the lean choice stays off');
+    ok(mod.leanChoice('?glass=new', s2) === true && mod.planChoice('?glass=new', s2) === null && mod.planChoice('', s2) === null && mod.planChoice('?glass=over', s2) === 'over' && mod.planChoice('?glass=old', s2) === null && mod.leanChoice('?glass=old', s2) === false && mod.planChoice('', s2) === null, 'planChoice: ?glass=new or ?glass=old clears it');
+    ok(mod.planChoice('?glass=over', none) === 'over' && mod.planChoice('', none) === null && mod.planChoice('?glass=maybe', st()) === null, 'planChoice: no storage follows the address only');
   }
   // 開關：沒說＝舊玻璃；網址 ?glass=new 記在裝置上；?glass=old 取消；存不了就只照網址
   const store = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v); } }; }, s = store(), broken = { getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); } };
@@ -176,12 +227,12 @@ void test('省力玻璃（node）：乾＝光圖→小圖→精簡合成→浮�
 });
 const NODE_MUTANTS = {
   '浮塵在省力玻璃不畫了': ['g.uniform4f(m.uAir, ...float4); g.drawArrays(g.TRIANGLES, 6, 3 * motes);', 'g.uniform4f(m.uAir, ...float4);'],
-  '手擦中還走省力的': ['lite = !lean() || leanOff || mask || p.sand > 0.001 ? null', 'lite = !lean() || leanOff || p.sand > 0.001 ? null'],
-  '沙天還走省力的': ['lite = !lean() || leanOff || mask || p.sand > 0.001 ? null', 'lite = !lean() || leanOff || mask ? null'],
-  '退回開關沒作用': ['lite = !lean() || leanOff || mask || p.sand > 0.001 ? null', 'lite = leanOff || mask || p.sand > 0.001 ? null'],
-  '執行中切換沒作用': ['lite = !lean() || leanOff || mask || p.sand > 0.001 ? null', 'lite = !lean() || mask || p.sand > 0.001 ? null'],
+  '手擦中還走省力的': ['lite = !leanNow() || leanOff || mask || p.sand > 0.001 ? null', 'lite = !leanNow() || leanOff || p.sand > 0.001 ? null'],
+  '沙天還走省力的': ['lite = !leanNow() || leanOff || mask || p.sand > 0.001 ? null', 'lite = !leanNow() || leanOff || mask ? null'],
+  '退回開關沒作用': ['lite = !leanNow() || leanOff || mask || p.sand > 0.001 ? null', 'lite = leanOff || mask || p.sand > 0.001 ? null'],
+  '執行中切換沒作用': ['lite = !leanNow() || leanOff || mask || p.sand > 0.001 ? null', 'lite = !leanNow() || mask || p.sand > 0.001 ? null'],
   '乾濕交接當成只有霧': ["glow || dry || p.flare * (1 - p.wet) > 0 ? 'all' : 'wet'", "glow ? 'all' : 'wet'"],
-  '省力玻璃的浮塵還是整支舊合成': ['g.useProgram(P.mote); g.uniform1i(m.uScene, 0);', 'g.useProgram(P.comp); g.uniform1i(m.uScene, 0);'],
+  '省力玻璃的浮塵還是整支舊合成': ['g.useProgram(P.mote); tm.uniform1i(m.uScene, 0);', 'g.useProgram(P.comp); tm.uniform1i(m.uScene, 0);'],
   '縮圖每格都做': ["keep = part('skip') ? (frames % 2 === 1 && t - smallAt < 50) || (still && t - smallAt < GLASS.slowMs) :", "keep = part('skip') ? false :"],
   '畫面很慢也隔格': ['(frames % 2 === 1 && t - smallAt < 50)', '(frames % 2 === 1)'],
   '鏡頭不動也隔格做': [' || (still && t - smallAt < GLASS.slowMs) :', ' :'],
@@ -193,14 +244,14 @@ const NODE_MUTANTS = {
   '畫面很慢也隔格傳': ['frames % 2 === 0 && t - pathAt < 50, path', 'frames % 2 === 0, path'],
   '路徑圖和縮圖擠在同一格': ['frames % 2 === 0 && t - pathAt < 50, path', 'frames % 2 === 1 && t - pathAt < 50, path'],
   '手擦中也隔格傳': ["part('coarse') && !mask && !beads && frames", "part('coarse') && frames"],
-  '執行中退回舊玻璃還照新的規則隔格': ['const L = !leanOff && lean(); return L === true', 'const L = lean(); return L === true'],
+  '執行中退回舊玻璃還照新的規則隔格': ['const L = !leanOff && leanNow(); return L === true', 'const L = lean(); return L === true'],
   '個別關不掉': ['(Boolean(L) && L[k] !== false)', 'Boolean(L)'],
   '切換新舊不重送': ['if (thrift !== thriftWas) { sent.clear(); thriftWas = thrift; }', 'thriftWas = thrift;'],
   '值沒變也重送': ['if (s[0] !== a) { s[0] = a; t.g.uniform1f(at, a); }', '{ s[0] = a; t.g.uniform1f(at, a); }'],
   '小圖每格重建': ['if (Lt && (Lt.w !== w || Lt.h !== h)) freeLayer();', 'freeLayer();'],
   '一趟版的小圖永遠不更新': ['if (lag && small && !keep) late.push(', 'if (false) late.push('],
   '一趟版在平衡器收掉薄霧時還是每格縮': ['if (lag && small && !keep) late.push(', 'if (lag && small) late.push('],
-  '一趟版硬切也用上一格的': ['hold = one && !cameraLeap(view0, viewWas);', 'hold = one;'],
+  '一趟版硬切也用上一格的': ['hold = one && !cameraLeap(view0, viewWas),', 'hold = one,'],
   '一趟版還是先縮圖': ['p.bokeh, keep || hold) : null', 'p.bokeh, keep) : null'],
   '剛好沒有圖的那一格縮兩次': ['const lag = hold && !(small && drops.fresh()),', 'const lag = hold,'],
   '轉很多不算硬切': ['view[10] * was[10] < 0.97 ||', 'view[10] * was[10] < -2 ||'],
@@ -211,18 +262,36 @@ const NODE_MUTANTS = {
   '晚畫的那幾張畫完混色沒開回來': ['g.viewport(0, 0, W, H); if (b) g.enable(g.BLEND);', 'g.viewport(0, 0, W, H);'],
   '晚畫的那幾張畫完深度被打開': ['if (b) g.enable(g.BLEND); if (d) g.enable(g.DEPTH_TEST); } : null;', 'if (b) g.enable(g.BLEND); g.enable(g.DEPTH_TEST); } : null;'],
   '乾玻璃的光圖沒有晚一格': ['if (lag && !anew) late.push(paint); else paint();', 'paint();'],
-  '光暈圖沒有晚一格': ['max: GLOW_MAX }, lag) : null;', 'max: GLOW_MAX }, false) : null;'],
+  '光暈圖沒有晚一格': ['max: GLOW_MAX }, lag || (ovm && !layerNow)) : null;', 'max: GLOW_MAX }, ovm && !layerNow) : null;'],
   '水滴資料沒有提早傳': ['if (first) drops.put(g);', ''],
   '提早傳了又傳一次': ['const wetOn = { loaded: first,', 'const wetOn = { loaded: false,'],
-  '舊玻璃也變成一趟版': ['const mode = () => (leanOff ? null : plan()),', "const mode = () => 'one',"],
-  '執行中退不回舊玻璃（一趟版）': ['const mode = () => (leanOff ? null : plan()),', 'const mode = () => plan(),'],
-  '只有上傳那一樣也當成一趟版': ["const one = mode() === 'one', first = early(),", 'const first = early(), one = first,'],
+  '舊玻璃也變成一趟版': ["const mode = () => { const m = leanOff ? null : pick === null ? plan() : pick === 'over' || pick === 'wet' ? pick : null;", "const mode = () => { const m = 'one';"],
+  '執行中退不回舊玻璃（一趟版）': ['const m = leanOff ? null : pick === null ? plan()', 'const m = pick === null ? plan()'],
+  '只在濕時疊上去的選項乾的也疊': ["return m === 'wet' ? (dampNow ? 'over' : null) : m;", "return m === 'wet' ? 'over' : m;"],
+  '濕不濕沒有每格更新': ['dampNow = wetish;', ''],
+  '執行中換成省力玻璃沒作用': ["const leanNow = () => (pick === null ? lean() : pick === 'new');", 'const leanNow = () => lean();'],
+  '執行中換成疊上去沒作用': ["pick === null ? plan() : pick === 'over' || pick === 'wet' ? pick : null;", 'plan();'],
+  '執行中換回安裝時的選擇沒作用': ['use(kind = null) { pick = kind; leanOff = false; return pick; }', "use(kind = null) { pick = kind ?? pick; leanOff = false; return pick; }"],
+  '只有上傳那一樣也當成一趟版': ["const one = mode() === 'one', first = early() || ovm,", 'const first = early() || ovm, one = early(),'],
+  '疊上去版還是每格抄縮圖': ['if (ovm && !drops.scene() && t - smallAt >= 125 && (damp || motes)) late.push(', 'if (ovm && !drops.scene() && (damp || motes)) late.push('],
+  '疊上去版的縮圖永遠不更新': ['if (ovm && !drops.scene() && t - smallAt >= 125 && (damp || motes)) late.push(', 'if (false) late.push('],
+  '主程式送了小圖還抄畫面': ['if (ovm && !drops.scene() && t - smallAt >= 125 && (damp || motes)) late.push(', 'if (ovm && t - smallAt >= 125 && (damp || motes)) late.push('],
+  '乾玻璃沒有浮塵也抄縮圖': ['if (ovm && !drops.scene() && t - smallAt >= 125 && (damp || motes)) late.push(', 'if (ovm && !drops.scene() && t - smallAt >= 125) late.push('],
+  '乾玻璃進不了疊上去版': ['(scn || drops.held() || !wetish) &&', '(scn || drops.held()) &&'],
+  '疊合圖每格都畫': ['layerNow = ovm && (frames % 2 === 0 || Boolean(mask) || !Ot);', 'layerNow = ovm;'],
+  '手擦中疊合圖也隔格': ['layerNow = ovm && (frames % 2 === 0 || Boolean(mask) || !Ot);', 'layerNow = ovm && (frames % 2 === 0 || !Ot);'],
+  '疊上去版還畫舊的合成': ['    if (ovm) { // 疊上去：', '    if (false) { // 疊上去：'],
+  'direct 還是佔後製那一張': ["pass(gl, null, null, params, true); if (mode() === 'direct') return false;", 'pass(gl, null, null, params, true);'],
+  'direct 沒有小圖也硬疊': ["&& (mode() === 'over' || scn || drops.scene())) {", ') {'],
+  '疊上去版執行中退不回舊玻璃': ['const overPlan = () => { const m = mode();', 'const overPlan = () => { const m = plan();'],
+  '疊上去版畫完混色沒開回來': ['if (bl) g.enable(g.BLEND); if (dp) g.enable(g.DEPTH_TEST);', 'if (dp) g.enable(g.DEPTH_TEST);'],
+  '霧光沒有跟著小圖更新': ['(lag || (ovm && !drops.fresh()) ? drops.mist(g, lampC, true)', '(lag || ovm ? drops.mist(g, lampC, true)'],
   '網址的 old 不記': ["if (q === 'old' || q === 'new') store.setItem('g8l-glass', q); else", 'if (false) store.setItem(0, q); else'],
 };
 void test('省力玻璃（node）：每個變異都讓某一條變紅', async () => {
   { const gl2 = 'odin-glass-water-gl.mjs', bad = nodeChecks(await load('odin-glass.mjs', read('odin-glass.mjs'), { [gl2]: swap(gl2, 'if (wait && trail) return trail;', 'if (wait) return trail;') })); assert.notDeepEqual(bad, [], '還沒有路徑圖也先不傳'); assert.deepEqual(nodeChecks(await load('odin-glass.mjs', read('odin-glass.mjs'), { [gl2]: read(gl2) })), [], '從旁邊載沒改過的那一份照樣全過');
     for (const [name, from, to] of [['光暈圖不沿用上一張', 'if (keep && glow) return glow.tex;', ''], ['已經先傳了還再傳一次', 'if (!o.loaded) put(g);', 'put(g);']]) assert.notDeepEqual(nodeChecks(await load('odin-glass.mjs', read('odin-glass.mjs'), { [gl2]: swap(gl2, from, to) })), [], name); }
-  for (const [name, [from, to]] of Object.entries(NODE_MUTANTS)) { let bad; try { bad = nodeChecks(await load('odin-glass.mjs', swap('odin-glass.mjs', from, to))); } catch (e) { bad = [`threw: ${e.message}`]; } assert.notDeepEqual(bad, [], name); } // 改壞後直接丟錯也算擋住
+  for (const [name, [from, to]] of Object.entries(NODE_MUTANTS)) { const source = swap('odin-glass.mjs', from, to); let bad; try { bad = nodeChecks(await load('odin-glass.mjs', source)); } catch (e) { bad = [`threw: ${e.message}`]; } assert.notDeepEqual(bad, [], name); } // 改壞後直接丟錯也算擋住；接點找不到（swap 丟錯）不算，要先修接點
 });
 
 // ---- 2、3 瀏覽器：同一份玻璃、同一刻，舊的畫一次、新的畫一次 ----
@@ -253,7 +322,8 @@ async function measure(served = {}, cases = Object.keys(CASES)) {
       tex = gl.createTexture(); const fb = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, CW, CH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.bindTexture(gl.TEXTURE_2D, null);
-      const frame = (dt = 0) => { S.t += dt; gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, CW, CH); gl.disable(gl.BLEND); gl.useProgram(scene); gl.uniform1f(scene.uniform.uNight, S.night); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(scene.attribute.aPosition); gl.vertexAttribPointer(scene.attribute.aPosition, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 6); Post.render(gl); };
+      const frame = (dt = 0, onCanvas = false) => { S.t += dt; gl.bindFramebuffer(gl.FRAMEBUFFER, onCanvas ? null : fb); // onCanvas：場景直接畫在畫布上（疊上去版 direct）
+         gl.viewport(0, 0, CW, CH); gl.disable(gl.BLEND); gl.useProgram(scene); gl.uniform1f(scene.uniform.uNight, S.night); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(scene.attribute.aPosition); gl.vertexAttribPointer(scene.attribute.aPosition, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 6); Post.render(gl); };
       const px = () => { const a = new Uint8Array(CW * CH * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, CW, CH, gl.RGBA, gl.UNSIGNED_BYTE, a); return a; };
       const out = {};
       for (const name of cases) {
@@ -268,7 +338,14 @@ async function measure(served = {}, cases = Object.keys(CASES)) {
         const differ = (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n / a.length * 100; }, was2 = S.night;
         S.plan = 'one'; frame(0); frame(0); const C = px(), ran = glass.diagnostics().plan; S.night = was2 * 0.5; frame(0); const C1 = px(); frame(0); const C2 = px(); S.plan = null; frame(0); const A3 = px(); S.night = was2;
         const one = { ran, still: differ(A2, C), lagged: differ(A3, C1), caught: differ(A3, C2) };
-        out[name] = { one, mean: sum / (CW * CH * 3), top, over: over.map(n => n / (CW * CH) * 100), lean: [was, D.lean], again: again / A.length * 100, motes: D.motes, water: D.water?.n ?? 0, wipe: Boolean(D.wipe), err: gl.getError() };
+        // 疊上去版（規則 7）：和舊玻璃同一刻比平均差（不會逐點相同：霧拉成直線、最外圈不折射、疊合圖 1/4 大）；direct（場景已在畫布上、用混色疊）和 over（讀場景貼圖）給同一張小圖時應該幾乎一樣
+        const far = (a, b) => { let s = 0, n = 0, si = 0, ni = 0; for (let i = 0; i < a.length; i += 4) { const x = (i / 4 % CW + 0.5) / CW, y = (Math.floor(i / 4 / CW) + 0.5) / CH, e = Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); s += e; if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) >= 16) n++;
+          if (Math.abs(x - 0.5) > 0.08 && x > 0.1 && x < 0.9 && y > 0.1 && y < 0.92) { si += e; ni++; } } return [s / (a.length / 4 * 3), n / (a.length / 4) * 100, si / (ni * 3)]; }; // [整張平均差, ≥16 階 %, 中間（不含最外圈與那幾條 2 px 棋盤格）的平均差]
+        S.plan = 'over'; for (let i = 0; i < 12; i++) frame(16); const V = px(), vran = glass.diagnostics().over; S.plan = null; frame(0); const A4 = px();
+        const E = new Uint8Array(32 * 64 * 4); for (let i = 0; i < E.length; i += 4) { const up = i / 4 / 32 / 64 > 0.62; E[i] = up ? 180 : 70; E[i + 1] = up ? 200 : 64; E[i + 2] = up ? 235 : 42; }
+        glass.scenery(E, 32, 64); S.plan = 'over'; frame(0); frame(0); const V2 = px(); S.plan = 'direct'; frame(0, true); frame(0, true); const V3 = px(), dran = glass.diagnostics().over === true && glass.diagnostics().plan === 'direct'; S.plan = null; glass.scenery(null); frame(0);
+        const lay = { ran: vran, old: far(A4, V), direct: far(V2, V3), dran, err: gl.getError() };
+        out[name] = { one, lay, mean: sum / (CW * CH * 3), top, over: over.map(n => n / (CW * CH) * 100), lean: [was, D.lean], again: again / A.length * 100, motes: D.motes, water: D.water?.n ?? 0, wipe: Boolean(D.wipe), err: gl.getError() };
       }
       return out;
     }, { CW, CH, PROJ, VIEWS: [cam(120, 25), cam(250, 8)], MS: { noon: T('12:00'), dusk: T('17:30'), night: T('23:00'), morning: T('07:00') }, LAMPS: [[203, 0, 204, 8, 2.6, 1.6, 0.6], [196, 0, 207, 8, 2.2, 1.4, 0.5]], CASES, cases });
@@ -283,29 +360,35 @@ function browserChecks({ out, errors }) {
   const bad = errors.map(e => `page: ${e}`), ok = (v, m) => { if (!v) bad.push(m); };
   for (const [name, r] of Object.entries(out)) {
     ok(r.one.ran === 'one' && r.one.still < 0.06 && r.one.caught < 0.06 && (!/雨|霧|交接/.test(name) || r.one.lagged > 1), `${name}: the one-pass pane against the old one at the same moment differs on ${r.one.still.toFixed(4)}% of the values when nothing moves, ${r.one.lagged.toFixed(2)}% on the first frame after the scene changes, ${r.one.caught.toFixed(4)}% on the second`);
+    // 疊上去版（規則 7）。12/24 實測：中間（不含最外圈與 2 px 棋盤格）乾 0.01～0.21 階、濕 0.44～0.96 階；整張 1.4～9.0 階（最外圈不折射＋棋盤格上的霧是直線近似）；direct 對 over 0.001 階（SwiftShader）；真顯示卡（Intel Arc，12/24）0.07～0.18 階、差 ≥16 階的點 0%——混色在顯示卡上的進位差，所以門檻放 0.5；混色寫錯時是 51
+    { const L = r.lay, lim = /雨|霧|交接|手擦/.test(name) ? 1.6 : 0.6; ok(L.ran === true && L.err === 0 && L.old[2] < lim && L.old[0] < 12, `${name}: the overlay pane against the old one at the same moment: mean ${L.old[0].toFixed(2)} levels over the picture (limit 12), ${L.old[2].toFixed(2)} in the middle (limit ${lim}); ran ${L.ran}, GL ${L.err}`);
+      ok(L.dran && L.direct[0] < 0.5 && L.direct[1] < 0.01, `${name}: direct (blended over a scene already on the canvas) against over with the same scenery map: mean ${L.direct[0].toFixed(3)}, ≥16 on ${L.direct[1].toFixed(3)}% (ran ${L.dran})`); }
     ok(r.err === 0 && r.again < 0.02 && r.lean[0] === null, `${name}: GL error ${r.err}, the old pane drawn twice differs on ${r.again.toFixed(4)}% of the values, the old pane ran ${r.lean[0]}`);
     if (name === '沙天' || name === '手擦') { ok(r.lean[1] === null && r.mean < 0.001 && r.over[0] < 0.01, `${name}: the old shader on both sides, the same picture (${JSON.stringify(r)})`); if (name === '手擦') ok(r.wipe && r.water > 20, `${name}: there is a wipe and water (${JSON.stringify(r)})`); continue; }
     const L = LIMIT[name]; ok(WANT[name] === null ? r.lean[1] === 'wet' || r.lean[1] === 'all' : r.lean[1] === WANT[name], `${name}: ran ${r.lean[1]}`);
     ok(r.mean > 0 && r.mean < L[0] && r.over[0] < L[1] && r.over[2] < L[2] && r.over[3] < L[3], `${name}: mean ${r.mean.toFixed(4)}, ≥2 ${r.over[0].toFixed(3)}%, ≥8 ${r.over[2].toFixed(3)}%, ≥16 ${r.over[3].toFixed(3)}%, top ${r.top} (limits ${L})`);
     if (/雨|霧|交接/.test(name)) ok(r.water > 20, `${name}: there is water on the pane (${r.water})`);
   }
-  ok(out.乾中午 === undefined || out.乾中午.motes > 0, 'dry noon has dust motes in the halo');
+  ok(out.乾黃昏迎光 === undefined || out.乾黃昏迎光.motes > 0, 'dry dusk, facing the sun: dust motes in the halo'); ok(out.乾中午 === undefined || out.乾中午.motes === 0, 'dry noon, looking down: no halo, no dust');
   return bad;
 }
 void test('省力玻璃（真 WebGL）：同一刻新舊逐點比——乾、濕、夜雨、霧、雨後迎光、乾濕交接幾乎一樣；沙天、手擦中逐點相同', { timeout: 900000 }, async () => {
-  const r = await measure(); console.log(Object.entries(r.out).map(([k, v]) => `${k}｜一趟版對舊玻璃：靜止 ${v.one.still.toFixed(4)}%、場景變了的第一格 ${v.one.lagged.toFixed(2)}%、第二格 ${v.one.caught.toFixed(4)}% 的值不同`).join('\n')); console.log(Object.entries(r.out).map(([k, v]) => `${k}｜${v.lean[1] ?? '舊'}｜平均 ${v.mean.toFixed(4)}｜≥2 ${v.over[0].toFixed(3)}%｜≥8 ${v.over[2].toFixed(3)}%｜≥16 ${v.over[3].toFixed(3)}%｜最大 ${v.top}｜水滴 ${v.water}｜浮塵 ${v.motes}`).join('\n'));
+  const r = await measure(); console.log(Object.entries(r.out).map(([k, v]) => `${k}｜一趟版對舊玻璃：靜止 ${v.one.still.toFixed(4)}%、場景變了的第一格 ${v.one.lagged.toFixed(2)}%、第二格 ${v.one.caught.toFixed(4)}% 的值不同｜疊上去版對舊玻璃：平均 ${v.lay.old[0].toFixed(2)} 階（中間 ${v.lay.old[2].toFixed(2)}）、≥16 階 ${v.lay.old[1].toFixed(2)}%；direct 對 over（同一張小圖）：平均 ${v.lay.direct[0].toFixed(3)} 階、≥16 階 ${v.lay.direct[1].toFixed(3)}%（${v.lay.ran}／${v.lay.dran}／GL ${v.lay.err}）`).join('\n')); console.log(Object.entries(r.out).map(([k, v]) => `${k}｜${v.lean[1] ?? '舊'}｜平均 ${v.mean.toFixed(4)}｜≥2 ${v.over[0].toFixed(3)}%｜≥8 ${v.over[2].toFixed(3)}%｜≥16 ${v.over[3].toFixed(3)}%｜最大 ${v.top}｜水滴 ${v.water}｜浮塵 ${v.motes}`).join('\n'));
   assert.deepEqual(browserChecks(r), []);
 });
 const GL = 'odin-glass-glsl.mjs';
 const BROWSER_MUTANTS = { // [檔, 原文, 換成, 用哪幾種天氣量]
   '小圖漏了散過來的光': [GL, 'O = texture(uHaze, vUv).rgb * (1.0 - t1);', 'O = vec3(0.0);', ['白天下雨']],
   '小圖的霧不管水滴滑過的路': [GL, "].join(NL).replaceAll('uTrailOn', 'uPathOn');", "].join(NL).replaceAll('uTrailOn', 'uPathOn').replace('dry = 1.0 - max(fogGone, path)', 'dry = 1.0');", ['白天下雨']],
-  '乾玻璃的反光加太多': [GL, "const LITE_ADD = 'c += A * (1.0 - 0.5 * clamp(c, 0.0, 1.0));'", "const LITE_ADD = 'c += A;'", ['乾中午']],
+  '乾玻璃的反光加太多': [GL, "const LITE_ADD = 'c += A * (1.0 - 0.5 * clamp(c, 0.0, 1.0));'", "const LITE_ADD = 'c += A;'", ['乾黃昏迎光']],
   '浮塵的底色和旁邊不一樣': [GL, "' if (uFogOn > 0.5) c = sqrt(c * c * L.rgb + texture(uO, vUv).rgb); vec3 A = texture(uA, vUv).rgb; ' + LITE_ADD,", "' vec3 A = texture(uA, vUv).rgb; ' + LITE_ADD,", ['雨後迎光', '夜雨有燈', '乾濕交接']],
   '最外圈不折射': [GL, " * 0.014; c = vec3(texture(uScene, vUv + bo * 1.2).r,", " * 0.0; c = vec3(texture(uScene, vUv + bo * 1.2).r,", ['乾中午']],
   '光暈沒有扣掉直射光': [GL, "O = 1.0 - G + O * V * G; M *= V * G; '", "O = 1.0 - G + O * V * G; '", ['雨後迎光']],
   '都有的那支少了反光': ['odin-glass.mjs', "? 'all' : 'wet';", "? 'wet' : 'wet';", ['乾濕交接']],
   '一趟版的小圖一直是舊的': ['odin-glass.mjs', 'if (lag && small && !keep) late.push(', 'if (false) late.push(', ['白天下雨']],
+  '疊上去版的乾玻璃多了舊版沒有的光暈': ['odin-glass.mjs', 'small = ovm ? (damp ? held : null) :', 'small = ovm ? held :', ['乾黃昏迎光']],
+  'direct 的混色寫成一般的半透明': ['odin-glass.mjs', 'g.blendFunc(g.ONE, g.SRC_ALPHA); };', 'g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA); };', ['白天下雨']],
+  '疊合圖漏了霧裡散過來的光': [GL, 'O = H - H * t1; ', 'O = vec3(0.0); ', ['霧', '夜雨有燈']],
   '一趟版沒有慢一格（先畫小圖）': ['odin-glass.mjs', 'p.bokeh, keep || hold) : null', 'p.bokeh, keep) : null', ['白天下雨']],
 };
 void test('省力玻璃（真 WebGL）：每個變異都讓某一條變紅', { timeout: 900000 }, async () => {

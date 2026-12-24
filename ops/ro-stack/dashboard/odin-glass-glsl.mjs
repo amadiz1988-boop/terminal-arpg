@@ -82,7 +82,7 @@ export const COMP_VS = [
 ].join(NL);
 
 // 全解析度合成（一次）：玻璃上的霧、光、髒污、擦痕。水珠不在這裡（odin-glass-water-gl.mjs 在合成之後只畫有水的地方）。
-// uDirt 髒污貼圖、uHero 主角 uv、uK 整體強度（關 0／淡 0.5／標準 1）；uFog 邊緣起霧、uFogCol 沙霧底色；uSun 太陽在畫面的位置、uSunCol 光色、uFlare 光暈（太陽那側的亮霧）、uDirtK 髒污底亮；
+// uDirt 髒污貼圖、uHero 主角 uv、uK 整體強度（關 0／淡 0.5／標準 1）；uFog 邊緣起霧、uFogCol 沙霧底色；uSun 太陽在畫面的位置、uSunCol 光色、uFlare 光暈（太陽那側的亮霧；uHalo＝往外多快淡掉、中心多亮）、uDirtK 髒污底亮；
 // uLight 光圖（環境倒影＋光源附近的髒污，uSheen 還原亮度、0＝沒有這張圖）、uPane 乾玻璃（最外圈折射）。
 // R7 霧與亮度在線性光裡算（平方＝線性、開根號＝螢幕）：霧＝薄薄一層散射，直接看過去的光變少（exp(-厚度)），換成四周散過來的光（uHaze：1/8 大小先算好，HAZE_FS）；沒有光源的地方只變糊、不變灰不變亮。
 // uFilm 濕玻璃整片的薄霧、uMist 霧天整片起霧；uTrail 水滴剛滑過的路徑（那裡沒有霧，再慢慢長回來）；uGlow 光在濕玻璃與霧上往前散的光暈（uGlowOn 還原亮度、0＝沒有）。
@@ -91,7 +91,7 @@ export const COMP_VS = [
 // 兩邊不會各寫各的；COMP_FS 接起來和拆之前逐字相同（scripts/test-g211-odin-glass-lean.mjs 驗）。
 const C_UNI = [
   'uniform sampler2D uScene, uHaze, uDirt, uWipe, uTrail, uLight, uGlow; uniform vec2 uHero, uSun; uniform vec3 uFogCol, uSunCol;',
-  'uniform float uAspect, uK, uFog, uFilm, uFlare, uDirtK, uSheen, uPane, uWipeOn, uSand, uMist, uTrailOn, uGlowOn, uSoak, uBack, uVeil;',
+  'uniform vec2 uHalo; uniform float uAspect, uK, uFog, uFilm, uFlare, uDirtK, uSheen, uPane, uWipeOn, uSand, uMist, uTrailOn, uGlowOn, uSoak, uBack, uVeil;',
 ];
 const S_HEAD = '  vec4 dirt = texture(uDirt, vUv); float wv = 0.0, rim = 0.0; vec3 air = vec3(0.0); vec2 asp = vec2(uAspect, 1.0), q = vUv * asp;';
 const S_GONE = '  float fogGone = smoothstep(0.02, 0.3, wv - 0.05 * dirt.g) * smoothstep(dirt.b * 0.7, dirt.b * 0.7 + 0.3, uBack);'; // uBack：雨天最後一筆後 1.2～3.8 秒 1→0，濕玻璃的水氣一塊塊咬回（4 秒內和周圍分不出來，使用者 12/17 R5）；霧天、沙天一直是 1，照擦痕圖 8～12 秒長回
@@ -111,7 +111,7 @@ const S_LIGHT = [
   '  if (uSheen > 0.0) { vec4 L = texture(uLight, vUv); sunlit = L.a; add = L.rgb * uSheen * edge; }',
   '  else if (uFlare > 0.0) { float sf = max(0.0, 1.0 - sd * sd * 3.2); add = uSunCol * sf * sf * sf * (uFlare + uDirtK * 5.0) * dirt.r * 0.42; }',
   '  vec3 bare = add;',
-  '  if (uFlare > 0.001) add += uSunCol * exp(-sd * 2.2) * uFlare * 0.55 * sunlit;',
+  '  if (uFlare > 0.001) add += uSunCol * exp(-sd * uHalo.x) * uHalo.y * sunlit;',
 ];
 export const COMP_FS = [
   '#version 300 es',
@@ -185,3 +185,34 @@ export const LITE_FS = Object.freeze({
 export const MOTE_FS = ['#version 300 es', 'precision highp float; in vec2 vUv, vQ; flat in float vDust; out vec4 o; ' + LITE_HEAD + ' uniform sampler2D uAirMap; uniform float uFogOn;',
   'void main() { vec4 L = texture(uM, vUv); ' + liteScene('L.a') + ' if (uFogOn > 0.5) c = sqrt(c * c * L.rgb + texture(uO, vUv).rgb); vec3 A = texture(uA, vUv).rgb; ' + LITE_ADD,
   '  vec3 col = c, air = texture(uAirMap, vUv).rgb * 4.0; ' + DUST + ' c = col; ' + LITE_OUT + ' }'].join(NL);
+
+// ---- 疊上去版（FPS-L1 R7b～R7e，12/24；預設不啟用，先給樣品頁在手機上量）：玻璃完全不讀當下畫面。
+// 全畫面那一趟只剩「畫面 × 留下幾成 ＋ 加上去的光」：一次讀圖；畫面已經在畫布上時用混色疊上去（一筆、不必先把場景畫到別張再搬）。
+// 留下幾成、加多少光先在 1/4 大小算成一張小圖（OVER_FS）。和 COMP_FS 同一條算式，差在霧那一段：原式是 開根號（畫面² × M ＋ O），這裡在「這一點的景大概什麼顏色」（uScene＝不讀畫面拼出來的小圖 c0）
+// 和「全白」兩點之間拉成直線（d＝開根號（c1² × M ＋ O））——景剛好是那個顏色、或全白時和原式相同，中間最多高估約 0.02，比 c0 暗的會偏暗一點；c0 快到全白時兩點太近，退回切線（斜率 c1×M÷d）；最外圈折射、擦開的地方去格紋（都要讀畫面）不做。
+// 留下幾成只能存一個數（混色的限制）：三色的平均；各色和平均的差用 c0 補在「加上去的光」裡。第二張 oAir＝浮塵要的光暈強度 ÷ 4。
+const compAt = key => { const l = COMP_FS.split(NL), i = l.findIndex(x => x.includes(key)); return [l[i] ?? '', l[i + 1] ?? '']; }, between = (l, a, b) => { const i = l.indexOf(a), j = l.indexOf(b, i + a.length); return i < 0 || j < 0 ? '0.0' : l.slice(i + a.length, j); };
+const SAND_M = between(lineOf('float sandM = '), 'float sandM = ', ';'), SOAK = between(lineOf('col = sqrt(lin) + '), 'col = sqrt(lin) + ', '; }'), SCREEN = 'pow(texture(uScene, vUv).rgb, vec3(0.4545))'; // SCREEN：小圖存的是線性光，換回螢幕色
+export const OVER_FS = [
+  '#version 300 es',
+  'precision highp float; in vec2 vUv; layout(location = 0) out vec4 oMix; layout(location = 1) out vec4 oAir; const float vDust = 1.0;',
+  ...C_UNI,
+  'void main() {',
+  S_HEAD, ...compAt('if (uWipeOn > 0.5) {'), S_GONE, S_EDGE,
+  '  ' + S_ED + ' vec3 c0 = max(' + SCREEN + ', vec3(0.1)), keep = vec3(1.0), plus = vec3(0.0);',
+  '  if (uSand > 0.001) { float sandM = clamp(' + SAND_M + ', 0.0, 0.92); keep = vec3(1.0 - 0.38 * sandM); plus = (0.38 * vec3(0.8, 0.68, 0.5) * (uFogCol.r + uFogCol.g + uFogCol.b) / 2.54 + (dirt.g - 0.5) * 0.05) * sandM; }',
+  ...S_FOG,
+  '    float t1 = exp(-tau); vec3 M = vec3(t1), H = texture(uHaze, vUv).rgb, O = H - H * t1; ' + AIR_FOG,
+  S_GLOW + ' vec3 gl1 = exp(-texture(uGlow, vUv).rgb * uGlowOn * m), vg = gl1 * exp(-uVeil * m); O = O * vg + 1.0 - gl1; M *= vg; ' + AIR_GLOW + ' }',
+  '    vec3 c1 = c0 * keep + plus, d = sqrt(max(c1 * c1 * M + O, vec3(1e-5))), w1 = keep + plus, far = w1 - c1, slope = mix(c1 * M / d, (sqrt(w1 * w1 * M + O) - d) / max(far, vec3(0.04)), smoothstep(0.04, 0.12, far));',
+  '    plus = plus * slope + d - slope * c1 + ' + SOAK + '; keep *= slope; }',
+  ...S_LIGHT,
+  '  vec3 A = min(add * uK * mix(0.3, 1.0, edge), vec3(1.0)); keep *= 1.0 - 0.5 * A; plus = plus * (1.0 - 0.5 * A) + A;',
+  '  ' + AIR_ADD + ' float one = (keep.r + keep.g + keep.b) / 3.0; oMix = vec4(max(plus + (keep - one) * c0, vec3(0.0)), one); oAir = vec4(air * 0.25, 1.0); }',
+].join(NL).replace(/uTrailOn/g, 'uPathOn'); // 寫法故意和 LAYER_FS 那一句不同：那一句是測試變異的接點，要只出現一次
+const OVER_HEAD = ['#version 300 es', 'precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uScene, uOver;'];
+export const OVER_OUT_FS = [...OVER_HEAD, 'void main() { vec4 L = texture(uOver, vUv); o = vec4(min(texture(uScene, vUv).rgb * L.a + L.rgb, vec3(1.0)), 1.0); }'].join(NL); // 場景在貼圖裡（遊戲現在的手機畫法）：讀場景＋小圖，直接出結果
+export const OVER_MIX_FS = [...OVER_HEAD, 'void main() { o = texture(uOver, vUv); }'].join(NL); // 場景已經在畫布上：混色（來源 × 1 ＋ 畫布 × 來源的透明度）疊上去，只讀小圖
+// 浮塵（配 COMP_VS 第 6 個頂點以後）：COMP_FS 那一句加亮原文照用；「後面的景夠不夠暗」改看拼出來的小圖（uScene 綁小圖）。混色同上
+export const OVER_MOTE_FS = ['#version 300 es', 'precision highp float; in vec2 vUv, vQ; flat in float vDust; out vec4 o; uniform sampler2D uScene, uAirMap;',
+  'void main() { vec3 col = vec3(0.0), air = texture(uAirMap, vUv).rgb * 4.0; ' + DUST.replace('texture(uScene, vUv).rgb', SCREEN) + ' o = vec4(col, 1.0 - 0.5 * (col.r + col.g + col.b) / 3.0); }'].join(NL);
