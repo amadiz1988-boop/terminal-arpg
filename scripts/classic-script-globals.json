@@ -1508,6 +1508,12 @@
       "definedIn": "ops/ro-stack/dashboard/app.js"
     },
     {
+      "name": "logRows",
+      "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
       "name": "shouldFollowLog",
       "files": ["ops/ro-stack/dashboard/player-combat-log.js"],
       "mode": "readonly",

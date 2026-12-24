@@ -254,6 +254,7 @@ function updateMinimapTargets(live, options = {}) {
   minimapLive = live;
   if (lastLiveHp !== null && live.hp < lastLiveHp) damageFlashUntil = now + 180;
   lastLiveHp = live.hp;
+  if (globalThis.hallOwed?.('map', () => updateMinimapTargets(minimapLive, options))) return; // the words and the canvas, on the way out
   $('#mapMonsterCount').textContent = String(
     Number.isFinite(mapMonsterCount) ? mapMonsterCount : 0,
   );
