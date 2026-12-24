@@ -22,13 +22,13 @@ function shapes({ shrink, inBox }) {
   const cut = inBox(quads[2], [600, 0, 700, H]); assert.ok(cut.every(p => p[0] >= 600 - 1e-9 && p[0] <= 700 + 1e-9) && cut.length >= 4); assert.deepEqual(inBox(quads[2], [0, 0, 100, 100]).length > 2, false);
 }
 
-function rig({ installUnseen }) {
+function rig({ installUnseen }, start = true) {
   const calls = [], on = { DEPTH_TEST: false, CULL_FACE: true }, state = { program: 'legacy', buffer: 'legacyBuffer', vao: 'legacyVao', depthMask: false }; let mask = [true, true, true, true];
   const make = kind => () => ({ kind }), gl = new Proxy({ TRIANGLES: 'TRIANGLES' }, { get: (t, k) => ({ createProgram: make('program'), createShader: make('shader'), createBuffer: make('buffer'), createVertexArray: make('vao'), isEnabled: c => on[c], enable: c => { on[c] = true; }, disable: c => { on[c] = false; }, colorMask: (...m) => { mask = m; }, depthMask: m => { state.depthMask = m; },
     useProgram: p => { state.program = p; }, bindBuffer: (_, b) => { state.buffer = b; }, bindVertexArray: v => { state.vao = v; }, bufferData: (_, d) => calls.push(['upload', d.length]), drawArrays: (_m, first, n) => calls.push(['draw', first, n, on.DEPTH_TEST, on.CULL_FACE, state.depthMask, [...mask]]) }[k] ?? (typeof k === 'string' && /^[A-Z_]+$/.test(k) ? k : () => {})) });
   let modules = []; const PostProcess = { register(m) { modules.push(m); }, prepare() { modules.filter(m => m.isActive()); return 'out'; }, clean() { modules = []; } };
-  const unseen = installUnseen({ PostProcess, track: () => state }), look = () => JSON.stringify([state, on, mask]);
-  return { unseen, PostProcess, calls, gl, look, frame() { calls.length = 0; assert.equal(PostProcess.prepare(gl), 'out'); return calls.filter(c => c[0] === 'draw'); }, module: (active, reach) => { const m = { on: active, isActive() { return this.on; } }; if (reach) m.reach = reach; PostProcess.register(m); return m; } };
+  const unseen = installUnseen({ PostProcess, track: () => state, start }), look = () => JSON.stringify([state, on, mask]);
+  return { unseen, PostProcess, calls, gl, look, modules: () => modules, frame() { calls.length = 0; assert.equal(PostProcess.prepare(gl), 'out'); return calls.filter(c => c[0] === 'draw'); }, module: (active, reach) => { const m = { on: active, isActive() { return this.on; } }; if (reach) m.reach = reach; PostProcess.register(m); return m; } };
 }
 function gate(mod) {
   const r = rig(mod), { MARGIN } = mod, sq = [{ poly: [[0, 0], [100, 0], [100, 50], [0, 50]], box: [0, 0, 200, 100] }], before = r.look();
@@ -70,35 +70,49 @@ function panes({ createPanes }) { // 小格：半透明的、沒有貼圖的、�
   const p = createPanes(), full = [[0, 1000], [1000, 1000], [1000, 2000], [0, 2000]]; p.show('a', full); assert.deepEqual(p.covers(), [], '還沒有貼圖');
   p.take(gl, 'a', [0, 0, 500, 500], [0, 500, 500, 250], [500, 1000], [0, 0, 1000, 2000]); assert.deepEqual(p.covers(), [], '沒說貼在哪'); p.show('a', full); // 舊畫布 500×1000 → 主畫布 1000×2000：畫過的是 y 1000～1500
   assert.deepEqual(p.covers(), [{ poly: full, box: [0, 1000, 1000, 1500] }], '框＝真的畫過的那一段（框外會透出主畫面）');
-  p.fade('a', 0.99); assert.deepEqual(p.covers(), [], '淡入淡出：看得到後面'); p.fade('a', 1); assert.equal(p.covers().length, 1); p.show('a', null); assert.deepEqual(p.covers(), [], '這一格不貼');
+  assert.deepEqual(p.covers('a'), [], '這一幀不會再貼的那一格'); p.fade('a', 0.99); assert.deepEqual(p.covers(), [], '淡入淡出：看得到後面'); p.fade('a', 1); assert.equal(p.covers().length, 1); p.show('a', null); assert.deepEqual(p.covers(), [], '這一格不貼');
 }
 
 test('蓋住的形狀：每一條看得到的邊往內縮，貼著畫布邊的不縮', () => shapes(shipped));
 test('開不開：讀得遠的、沒說讀多遠的後製在跑就整張照畫；GL 狀態原樣還；只上傳一次', () => gate(shipped));
 test('半開眼：走完才給、一動就當下收回；離露出來的每一片都夠遠', () => half());
+// 預設關：每格做的事和沒有這個功能時一模一樣
+function off(mod) {
+  const plain = { prepare() {}, clean() {}, register() {} }, was = { ...plain }, unseen = mod.installUnseen({ PostProcess: plain, track() { assert.fail('關著不該問狀態'); } }); assert.equal(unseen.on, false, '沒有網址參數＝關'); assert.equal(plain.prepare, was.prepare, 'prepare 是原來那一個'); assert.equal(plain.clean, was.clean);
+  const pass = { isActive() { return true; } }, ask = pass.isActive; plain.register(pass, null); assert.equal(pass.isActive, ask, '後製模組沒被包'); unseen.warm({ createProgram() { assert.fail('關著不該編'); } });
+  const r = rig(mod, false), sq = [{ poly: [[0, 0], [100, 0], [100, 50], [0, 50]], box: [0, 0, 200, 100] }], m = r.module(true, () => 0), own = m.isActive, { prepare } = r.PostProcess; r.unseen.keep(new Float32Array(6)); r.unseen.next(sq, 200, 100); assert.deepEqual([r.frame(), r.calls], [[], []], '一個 GL 指令都沒有');
+  r.unseen.turn(true); assert.equal(r.frame().length, 1, '打開：之前登記過的後製也認得'); m.reach = undefined; assert.equal(r.frame().length, 0); r.unseen.turn(false); assert.equal(r.PostProcess.prepare, prepare, '再關：還回原來那一個'); assert.equal(m.isActive, own); assert.deepEqual(r.frame(), []);
+}
+test('預設關：prepare、後製模組、GL 指令和沒有這個功能時相同；開了再關也還原', () => off(shipped));
+test('預設關：半開的眼睛連算都不算', () => {
+  let asked = 0; const spy = POST.replace('function hiddenTriangles(gap) {', 'function hiddenTriangles(gap) { globalThis.__asked();'); assert.notEqual(spy, POST); globalThis.__asked = () => { asked++; };
+  vm.runInThisContext(spy, { filename: 'odin-eye-post.js' }); vm.runInThisContext(EYE, { filename: 'odin-eye.js' }); const p = fixtureModule.exports.fixture(); Object.assign(globalThis, p.globals);
+  const e = globalThis.roOdinEye.mount({ ...p.options, legacyScene: () => stage }), stage = { canvas: p.element('canvas'), active: () => true, ready: () => true, size() {}, syncVolume() {}, music() {}, away() {} }; e.open(true); for (let i = 0; i < 260; i++) { p.step(); p.calls.length = 0; } assert.equal(e.state().level, 'half'); assert.equal(asked, 0); delete globalThis.__asked;
+});
 test('小格：只算不透明、真的貼滿的那一塊', async () => panes(await panesOf(PANES)));
 const EYES = [
-  ['動畫中就給', 'eye', 'hideFrom(was && !st.full', 'hideFrom(!st.full'], ['往全開沒收回', 'eye', '      hideFrom(null); const t = now(); motionValue', '      const t = now(); motionValue'], ['換尺寸沒收回', 'eye', 'st.settled = st.still = false; hideFrom(null);', 'st.settled = st.still = false;'], ['關眼、切走沒收回', 'eye', '      hideFrom(null);\n', ''],
+  ['動畫中就給', 'eye', 'hideFrom(rbl.unseen && was && !st.full', 'hideFrom(rbl.unseen && !st.full'], ['往全開沒收回', 'eye', '      hideFrom(null); const t = now(); motionValue', '      const t = now(); motionValue'], ['換尺寸沒收回', 'eye', 'st.settled = st.still = false; hideFrom(null);', 'st.settled = st.still = false;'], ['關眼、切走沒收回', 'eye', '      hideFrom(null);\n', ''],
   ['沒有留邊', 'post', 'const clear = (p, q) => p.every(', 'const clear = (p, q) => true || p.every('], ['換尺寸沿用舊的', 'post', 'if (hiddenOf === f && hiddenGap === gap)', 'if (hiddenOf)'],
 ];
 const swap = (text, from, to) => { assert.equal(text.split(from).length, 2, `錨點要剛好一處：${from}`); return text.replace(from, () => to); }, red = { code: 'ERR_ASSERTION' };
 for (const [what, file, from, to] of EYES) test(`故意改壞必須紅：${what}`, () => { const text = swap(file === 'eye' ? EYE : POST, from, to); assert.throws(() => half({ [file]: text }), red); });
 for (const [what, check, from, to] of [['邊緣不縮', shapes, '(rim(p, q) ? 0 : by)', '0'], ['畫布邊也縮', shapes, '(rim(p, q) ? 0 : by)', 'by'], ['沒看框', gate, 'shrink(inBox(poly, box), MARGIN', 'shrink(poly, MARGIN'], ['順逆時針弄反', shapes, 'const side = Math.sign(area)', 'const side = 1'], ['讀得遠也開', gate, '!(pass.reach?.() <= MARGIN)', 'false'], ['沒說讀多遠也開', gate, 'pass.reach?.() <= MARGIN)) return false', '(pass.reach?.() ?? 0) <= MARGIN)) return false'],
-  ['顏色也寫', gate, 'gl.colorMask(false, false, false, false);', ''], ['深度遮罩沒還', gate, 'gl.depthMask(was.mask);', ''], ['顏色遮罩沒還', gate, 'gl.colorMask(true, true, true, true);', ''], ['一格的留到下一格', gate, '    frame = null;\n', ''], ['每格重傳', gate, 'if (sent.of !== list)', 'if (true)'], ['換圖沒清', gate, 'for (const pass of active.keys()) active.set(pass, false);', '']])
+  ['顏色也寫', gate, 'gl.colorMask(false, false, false, false);', ''], ['深度遮罩沒還', gate, 'gl.depthMask(was.mask);', ''], ['顏色遮罩沒還', gate, 'gl.colorMask(true, true, true, true);', ''], ['一格的留到下一格', gate, '    frame = null;\n', ''], ['每格重傳', gate, 'if (sent.of !== list)', 'if (true)'], ['換圖沒清', gate, 'for (const pass of active.keys()) active.set(pass, false);', ''],
+  ['預設開', off, "get('covered') === '1'", "get('covered') !== '1'"], ['關著也包模組', off, 'if (on) listen(pass);', 'listen(pass);'], ['關著也編', off, 'if (on) build(gl);', 'build(gl);'], ['關了沒還原', off, 'Object.assign(PostProcess, { prepare, clean });', '']])
   test(`故意改壞必須紅：${what}`, async () => { const mod = await load(swap(UNSEEN, from, to)); assert.throws(() => check(mod), red); });
 for (const [what, from, to] of [['半透明也算', '(p.alpha ?? 1) >= 1', 'true'], ['沒畫過的也算', 'box: drawnBox(p)', 'box: [0, 0, 1e4, 1e4]']]) test(`故意改壞必須紅：${what}`, async () => { const mod = await panesOf(swap(PANES, from, to)); assert.throws(() => panes(mod), red); });
 
 test('接線：主畫面之前給這一格的小格，退場的小視窗先丟掉；舞台、眼睛、換環境都接上', () => {
   const HUNT = read('odin-hunt-stage.mjs'), STAGE = read('odin-rbl-stage.mjs');
-  assert.match(HUNT, /if \(!pipShown\) panes\.drop\(gl, pip\);[^\n]*\n\s*unseen\?\.next\(panes\.covers\(\), gl\.drawingBufferWidth, gl\.drawingBufferHeight\);[^\n]*\n\s*const out = legacy\(tick, gl\)/); assert.match(HUNT, /panes\.lost\(\); unseen\?\.contextRestored\(\);/);
-  assert.match(STAGE, /const lazyPost = installLazyPost\([^;]*\); import \{ installUnseen \} from '\.\/odin-unseen\.mjs';[^;]*;? ?const unseen = installUnseen\(/, '包在緩衝池外面：清完、綁好畫面之後才寫'); assert.match(STAGE, /unseen: list => unseen\.keep\(list\)/); assert.match(STAGE, /scene: gl => lazyPost\.scene\(gl\), unseen \}/);
+  assert.match(HUNT, /\n    if \(unseen\?\.on\) unseen\.next\(panes\.covers\(pipShown \? null : pip\), gl\.drawingBufferWidth, gl\.drawingBufferHeight\);[^\n]*\n    const out = legacy\(tick, gl\)/); assert.match(HUNT, /panes\.lost\(\); unseen\?\.contextRestored\(\);/);
+  assert.match(STAGE, /const lazyPost = installLazyPost\([^;]*\); import \{ installUnseen \} from '\.\/odin-unseen\.mjs';[^;]*;? ?const unseen = installUnseen\(/, '包在緩衝池外面：清完、綁好畫面之後才寫'); assert.match(STAGE, /\.\.\.\(unseen\.on \? \{ unseen: list => unseen\.keep\(list\) \} : \{\}\)/); assert.match(STAGE, /scene: gl => lazyPost\.scene\(gl\), unseen, /);
 });
 test('真的顯示程式：蓋住的一點都沒畫，其餘逐點相同', { timeout: 120000 }, async () => {
   const { chromium } = await import('playwright'), browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     const page = await browser.newPage(), out = await page.evaluate(async text => {
       const { installUnseen } = await import(URL.createObjectURL(new Blob([text], { type: 'text/javascript' }))), W = 200, H = 100, gl = Object.assign(document.createElement('canvas'), { width: W, height: H }).getContext('webgl2', { depth: true, antialias: false });
-      const PostProcess = { register() {}, clean() {}, prepare(g) { g.clearColor(0, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); } }, track = g => ({ program: g.getParameter(g.CURRENT_PROGRAM), buffer: g.getParameter(g.ARRAY_BUFFER_BINDING), vao: g.getParameter(g.VERTEX_ARRAY_BINDING), depthMask: g.getParameter(g.DEPTH_WRITEMASK) }), unseen = installUnseen({ PostProcess, track });
+      const PostProcess = { register() {}, clean() {}, prepare(g) { g.clearColor(0, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); } }, track = g => ({ program: g.getParameter(g.CURRENT_PROGRAM), buffer: g.getParameter(g.ARRAY_BUFFER_BINDING), vao: g.getParameter(g.VERTEX_ARRAY_BINDING), depthMask: g.getParameter(g.DEPTH_WRITEMASK) }), unseen = installUnseen({ PostProcess, track, start: true });
       const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; }, P = gl.createProgram(); gl.attachShader(P, sh(gl.VERTEX_SHADER, '#version 300 es\nout vec2 v; uniform float z; void main() { vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0); v = p; gl_Position = vec4(p, z, 1.0); }')); gl.attachShader(P, sh(gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float; in vec2 v; out vec4 o; void main() { o = vec4(fract(v * 7.0), 0.5, 0.6); }')); gl.linkProgram(P);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
       const draw = () => { PostProcess.prepare(gl); gl.useProgram(P); for (const [z, mix] of [[0.9, false], [0.2, true], [-0.99, true]]) { gl.uniform1f(gl.getUniformLocation(P, 'z'), z); mix ? gl.enable(gl.BLEND) : gl.disable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.TRIANGLES, 0, 3); } const px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };

@@ -19,7 +19,7 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: 21.5, herd: 1
   // 主畫面被小格、小視窗蓋住的那塊不畫（odin-unseen.mjs，預設關）：晴天、玻璃是乾的才有得省。鏡頭與格子固定，人物照動
   coveredquad: { scene: { map: FIELD, weather: 'clear', hour: 15, herd: 8, calm: true, pose: 'quad' }, use: fresh => unseen(fresh) }, coveredpip: { scene: { map: FIELD, weather: 'clear', hour: 15, herd: 8, calm: true, pose: 'pip' }, use: fresh => unseen(fresh) },
 }, AB_ORDER = [false, true, true, false, false, true], GROUP_ORDER = [false, true, true, false];
-const unseen = fresh => { const u = P.parts().unseen; if (u.on && !u.diagnostics().shown) throw Error('蓋住的沒有生效，這次不算'); u.use(fresh); };
+let covered = 0; const unseen = fresh => { const u = P.parts().unseen, { shown } = u.diagnostics(); if (u.on && shown === covered) throw Error('蓋住的沒有生效，這次不算'); covered = shown; u.turn(fresh); }; // covered：上次切換時擋過幾格，新的那一段沒增加＝沒生效
 // 固定的擺法：主鏡頭、三個小格（或小視窗）各看主角的一邊。show＝導演這一格（只取地面高度）
 const POSES = { quad: polys => (show, cam) => ({ ...show, pip: null, comic: { id: 'p4a', panels: polys.map((x, i) => ({ role: x.role, poly: x.poly, place: x.place, view: i ? cam(i) : undefined })) }, main: cam(0) }), pip: () => (show, cam) => ({ ...show, comic: null, pip: cam(2), pipAlpha: 1, pipBig: 0, main: cam(0) }) };
 async function posed(name) {

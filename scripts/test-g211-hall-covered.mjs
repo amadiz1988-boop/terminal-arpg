@@ -81,7 +81,7 @@ async function opened(transformAsset, act) {
   const s = await openSightPage({ viewport: { width: 390, height: 844 }, transformAsset });
   try {
     await s.page.addInitScript(SHOT); await s.page.addInitScript(() => localStorage.setItem('ghostIsland.odinEye.open', '2')); // 眼睛記住全開：進頁就是全開
-    s.page.setDefaultTimeout(120000); await s.enter(); await s.until('開眼請求', () => s.posts.length > 0, 60000); await s.grant(s.posts.at(-1)); // 伺服器答應開眼：不答應的話眼睛等久了會自己收掉
+    s.page.setDefaultTimeout(120000); await s.enter(); await s.until('開眼請求', () => s.posts.length > 0, 60000); await s.until('開眼', async () => { if (await s.isOpen()) return true; s.receipt(s.posts.at(-1)); s.eye(true); s.base(0); await s.settled(); return s.isOpen(); }, 120000); // 伺服器答應開眼（機器很慢時頁面會重問，就再答一次）：不答應的話眼睛等久了會自己收掉
     await s.until('眼睛全開', () => s.evaluate(() => odinDamageView?.state().level === 'full'), 60000);
     const got = await act(s); assert.deepEqual(s.errors, []); return got;
   } finally { await s.close(); }
@@ -102,7 +102,7 @@ const windowed = transform => opened(transform, s => s.evaluate(async () => {
   await hp(90); document.documentElement.classList.add('odin-fs'); pageCovered(); await wait(); await hp(80); const box = document.createElement('div'); box.setAttribute('role', 'dialog'); box.textContent = '視窗'; box.style.cssText = 'position:fixed;inset:0;z-index:50'; document.querySelector('#game').append(box); await wait(); await hp(70); box.remove(); await wait(); await hp(60);
   return words;
 }));
-const once = new Map(), open = change => once.get(change) ?? once.set(change, run(false, change)).get(change); // 沒蓋住過的那一次，正式版只跑一次
+const once = new Map(), open = change => once.get(change) ?? once.set(change, run(false, change).catch(error => { once.delete(change); throw error; })).get(change); // 沒蓋住過的那一次，正式版只跑一次
 function sameHall(a, b) { // 哪一行不同就說哪一行，不倒整頁
   const x = a.split('\n'), y = b.split('\n'), i = x.findIndex((line, k) => line !== y[k]);
   assert.ok(i < 0 && x.length === y.length, `第 ${i} 行：從沒蓋住「${x.slice(Math.max(0, i - 3), i + 2).join(' ')}」，蓋住過「${y.slice(Math.max(0, i - 3), i + 2).join(' ')}」`);

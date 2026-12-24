@@ -67,7 +67,7 @@ export function installUnseen({ PostProcess, track, start = asked() }) {
     gl.bindVertexArray(was.vao ?? null); gl.bindBuffer(gl.ARRAY_BUFFER, was.buffer ?? null); gl.useProgram(was.prog);
     shown++;
   }
-  function use(want) {
+  function turn(want) {
     if (Boolean(want) === on) return;
     on = Boolean(want); frame = null;
     if (!on) { Object.assign(PostProcess, { prepare, clean }); for (const pass of active.keys()) pass.isActive = pass.isActive.was; active.clear(); return; }
@@ -81,9 +81,9 @@ export function installUnseen({ PostProcess, track, start = asked() }) {
       return out;
     };
   }
-  use(start);
+  turn(start);
   return {
-    get on() { return on; }, use,
+    get on() { return on; }, turn, // turn：測試頁交替比時開關
     warm: gl => { if (on) build(gl); }, // logo 期間先編好，第一次分格不當場編
     contextRestored() { made = null; }, // 換了新的 WebGL 環境：下一次重建
     // 這一格主畫面會被這些蓋住：凸多邊形 poly ∩ 框 box（畫布點、上到下）
