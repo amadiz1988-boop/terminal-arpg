@@ -43,7 +43,7 @@ const FRAGMENT = [ // one string per line (joined by NL)
   '  if (neb.x < 0.5) return texture(s, vec2(atan(d.x, d.z) * 0.15915494 + off, 1.0 - asin(h) * 0.63661977)).rgb * gain; // azimuth, elevation (0 at the horizon)',
   '  float a = off * 6.2831853; vec2 p = mat2(cos(a), sin(a), -sin(a), cos(a)) * d.xz / (1.0 + h);',
   '  vec2 q = (p * mix(1.0, 0.62, lo) + lo * mix(vec2(0.17, -0.12), neb.yz, uDeep) - neb.yz) / neb.w * 0.5; // under the horizon (lo 1): another part of the picture',
-  '  float edge = smoothstep(0.5, 0.42, length(q)) * smoothstep(1.0, 0.72, length(p));',
+  '  float edge = (1.0 - smoothstep(0.42, 0.5, length(q))) * (1.0 - smoothstep(0.72, 1.0, length(p)));',
   '  return base + texture(s, q + 0.5).rgb * edge * gain;',
   '}',
   // FPS-4 c（12/23 不白算）：權重 0 的那張照片不讀不算（平常只有一張，以前兩張都讀）；照片蓋滿時看不到的漸層、太陽、月亮、星星也不算（星雲疊在漸層上，要算）。乘 0 的項不加，畫面一樣。
@@ -55,7 +55,7 @@ const FRAGMENT = [ // one string per line (joined by NL)
   '  float sun = max(dot(d, sunDir), 0.0), moon = max(dot(d, -sunDir), 0.0);',
   '  base += uGlow * pow(sun, 4.0) * (1.0 - uLook.x * 0.7); // dusk glow around the sun',
   '  base += vec3(1.0, 0.92, 0.74) * (pow(sun, 90.0) * 0.7 + pow(sun, 7.0) * 0.16) * uLook.z * (1.0 - uLook.x * 0.85);',
-  '  vec3 sd = d / max(h, 0.05); vec2 cell = floor(sd.xz * 90.0); float star = step(0.9965, hash(cell)) * smoothstep(0.35, 0.0, length(fract(sd.xz * 90.0) - 0.5));',
+  '  vec3 sd = d / max(h, 0.05); vec2 cell = floor(sd.xz * 90.0); float star = step(0.9965, hash(cell)) * (1.0 - smoothstep(0.0, 0.35, length(fract(sd.xz * 90.0) - 0.5)));',
   '  base += vec3(0.9, 0.93, 1.0) * star * uLook.y * (1.0 - uLook.x) * smoothstep(0.05, 0.3, h); // stars on a clear night',
   '  base += vec3(0.86, 0.9, 1.0) * (smoothstep(0.9993, 0.9996, moon) * 0.9 + pow(moon, 60.0) * 0.12) * uLook.y * (1.0 - uLook.x * 0.8); // the moon: opposite the sun (odin-gfx.mjs sunL at night)',
   '  }',
@@ -71,7 +71,7 @@ const FRAGMENT = [ // one string per line (joined by NL)
   '  if (uBelow > 0.0) { vec2 r = mat2(-0.737, 0.675, -0.675, -0.737) * d.xz; color = vec4(sky(normalize(vec3(r.x, -d.y, r.y)), min(-h, 1.0), 1.0), 1.0); return; } // a cave: the sky below, turned 137.5°',
   '  if (uAir.a > 0.0) { color = vec4(uAir.rgb, 1.0); return; } // past the map: the same air the far ground ends in',
   '  vec3 f = normalize(vec3(d.x, 0.0, d.z) + vec3(0.0, 0.0, 1e-6)); // the same azimuth on the horizon: the land starts from the sky colour there',
-  '  color = vec4(mix(sky(f, 0.0, 0.0), uHaze * (1.0 - 0.7 * uLook.y), smoothstep(0.0, -0.22, h)), 1.0); // the haze darkens at night',
+  '  color = vec4(mix(sky(f, 0.0, 0.0), uHaze * (1.0 - 0.7 * uLook.y), (1.0 - smoothstep(-0.22, 0.0, h))), 1.0); // the haze darkens at night',
   '}',
 ].join(NL);
 export const SKY_SHADERS = Object.freeze({ vertex: VERTEX, fragment: FRAGMENT }); // G8L-211 天氣補齊 R2: the tests compile and draw them in a real WebGL2

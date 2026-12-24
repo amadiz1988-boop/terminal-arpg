@@ -59,13 +59,13 @@ precision highp float; in vec2 vP, vB; flat in vec4 vG, vK; out vec4 o; uniform 
 const vec3 LUM = vec3(.3, .59, .11);
 float vn(vec2 p) { vec2 i = floor(p), f = p - i; return textureLod(uGrain, (i + f * f * (3. - 2. * f) + .5) / ${GRAIN}., 0.).r; } // 平滑的亂數：四個角的值在 grain 那張小圖，顯示卡自己內插
 vec3 vivid(vec3 c, float k) { c = max(mix(vec3(dot(c, LUM)), c, k), 0.); return c / max(1., max(max(c.r, c.g), c.b)); } // 加飽和，不超過滿格
-vec3 gas(vec2 uv, float lod, out float dens, out float dust) { vec3 n = textureLod(uNeb, uv, lod).rgb; float avg = dot(textureLod(uNeb, uv, 5.).rgb, LUM), k = dot(n, LUM) / (avg + .06); dens = smoothstep(.55, 1.6, k); dust = smoothstep(.85, .4, k); return vivid(n * mix(1.5, .8, smoothstep(.25, .6, avg)), 1.7); } // 星雲圖的一點：比附近亮多少＝雲氣多濃、比附近暗多少＝塵埃；淺色的圖不再加亮
+vec3 gas(vec2 uv, float lod, out float dens, out float dust) { vec3 n = textureLod(uNeb, uv, lod).rgb; float avg = dot(textureLod(uNeb, uv, 5.).rgb, LUM), k = dot(n, LUM) / (avg + .06); dens = smoothstep(.55, 1.6, k); dust = (1.0 - smoothstep(.4, .85, k)); return vivid(n * mix(1.5, .8, smoothstep(.25, .6, avg)), 1.7); } // 星雲圖的一點：比附近亮多少＝雲氣多濃、比附近暗多少＝塵埃；淺色的圖不再加亮
 void main() { float dens, dust; vec3 em; float ab;
   if (uKind > 2.5) { float r2 = dot(vP, vP); if (r2 > 1.) { o = vec4(0.); return; } vec2 uv = vG.xy + vec2(vP.x * 1.15 - vG.z * 30., vP.y * .72) * vG.w; float fine = mix(9., 38., uFew.x); uv += (vec2(vn(uv * fine + uTime * .05), vn(uv * fine + 31. - uTime * .04)) - .5) * mix(.07, .034, uFew.x); vec3 n = gas(uv, vK.z > .5 ? 2.2 : 1.3, dens, dust); // 一團雲自己的樣子。取樣座標慢慢扭＝雲氣翻捲；近鏡頭放大十幾倍，扭得細一點，看不出貼圖的格子
     float wisp = vn(vP * vec2(1.9, 3.4) + vK.y * 40. + uTime * .06) * .62 + vn(vP * vec2(4.1, 8.3) * mix(1., 2.3, uFew.x) - vK.y * 17.) * .38, f = pow(1. - r2, vK.z > .5 ? 2.1 : 1.6) * smoothstep(.26, .74, wisp) * vK.x, head = 1. - smoothstep(0., .55, vK.w);
     o = sqrt(min(vec4(n * (dens * 1.15 + .16) * (1. - .55 * dust), dens * .5 + .13 + dust * mix(.32, .6, head)) * f / ${RANGE}, 1.)); return; } // 開根號存：暗的地方才不會一階一階
   if (uKind < .5) { float c = cos(uTurn), s = sin(uTurn), r = length(vP); vec3 n = gas(mat2(c, s, -s, c) * vP * .5 + .5, 0., dens, dust); // 腳下
-    float w = vn(vP * 3.1 + 7.) * .5 + vn(vP * 7.3) * .25, e = smoothstep(1., .35, r + (w - .37) * .7) * smoothstep(1., .9, r), top = max(max(n.r, n.g), max(n.b, .02)); // 邊緣是一縷縷散掉，不是圓
+    float w = vn(vP * 3.1 + 7.) * .5 + vn(vP * 7.3) * .25, e = (1.0 - smoothstep(.35, 1., r + (w - .37) * .7)) * (1.0 - smoothstep(.9, 1., r)), top = max(max(n.r, n.g), max(n.b, .02)); // 邊緣是一縷縷散掉，不是圓
     em = (n * (.42 + .42 * dens) + n / top * .11 * (1. - dens)) * e; ab = clamp(.52 + .24 * dens + .16 * dust, 0., .82) * e; } // 深色的地方補一點乾淨的本色：疊在黃綠的草地上才不會變濁
   else { vec4 c; if (uKind > 1.5) c = vec4(mix(vec3(1.), vivid(uTone, 1.5), .45), 1.) * max(exp(-dot(vP, vP) * 7.) - .001, 0.); else { c = textureLod(uNeb, vP, 0.); c *= c; } // 星點；雲團＝小圖裡它那一格（這時 uNeb 綁的是小圖）
     em = c.rgb * vK.x; ab = c.a * vK.y; vec2 q = vec2(abs(vB.x), vB.y);
