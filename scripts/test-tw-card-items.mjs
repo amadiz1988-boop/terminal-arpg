@@ -67,7 +67,8 @@ test('盲盒: 14 boxes, usable, each says whose five cards are in it; every hero
   assert.deepEqual(boxes.map(row => row.itemId), Array.from({length: 14}, (_, i) => 60101 + i)); assert.deepEqual([boxes[0].zhHantName, boxes[13].zhHantName], ['路西安盲盒', '貝雅盲盒']);
   const catalog = auctionCatalog(boxes.map(row => resolveItemAsset(row.itemId)));
   for (const {itemId, zhHantName} of boxes) {
-    const hero = zhHantName.slice(0, -2), [first, ...cards] = getItemDescriptions([itemId]).descriptions[itemId]; named.push(...cards);
+    const hero = zhHantName.slice(0, -2), [first, ...cards] = getItemDescriptions([itemId]).descriptions[itemId], from = cards.pop(); named.push(...cards);
+    assert.equal(from, `野外掛機時偶爾會遇到${hero}，打倒後有機會掉落。`, 'where it comes from: the hero is on no map');
     assert.equal(getItemNames([itemId]).names[itemId], zhHantName); assert.equal(first, `打開後隨機得到${hero}的一張卡片：`); assert.equal(cards.length, 5); assert.ok(cards.every(name => name.startsWith(`${hero}．`)), zhHantName);
     const slot = globalThis.StateDelta.nativeSlot({i: 1, id: itemId, n: 3}, 1, resolveItemAsset(itemId)); assert.deepEqual([slot.category, slot.usable, slot.equippable, slot.mergeable], ['consumable', true, false, false], '道具頁 shows 使用道具');
     assert.deepEqual([catalog[itemId].kind, catalog[itemId].sub, catalog[itemId].stack], ['box', 'random', true], '拍賣: 隨機箱, for sale and for buying orders');

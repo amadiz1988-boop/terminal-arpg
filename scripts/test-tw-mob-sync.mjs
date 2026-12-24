@@ -4,7 +4,7 @@
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { build } from './sync-tw-mobs.mjs';
+import { HEROES, build } from './sync-tw-mobs.mjs';
 
 const tmp = mkdtempSync(join(tmpdir(), 'sync-tw-mobs-'));
 const put = (rel, text) => { mkdirSync(join(tmp, rel, '..'), { recursive: true }); writeFileSync(join(tmp, rel), text); };
@@ -18,6 +18,11 @@ put('r/docs/project-control/odin-rbl-tw-npc.json', JSON.stringify({ npc: {}, mob
 put('r/docs/ro-asset-index/monsters.json', JSON.stringify({ entries: [entry(1002, 0, '波利'), entry(3001, 2100001, '甲'), entry(3002, 2100002, '乙'), entry(3003, 2100003, '丁')] }));
 put('r/x', '');
 const out = build(join(tmp, 'n'), join(tmp, 'r'));
+// the heroes: the 14 of their own file, in the order of their boxes; a second run changes nothing
+put('n/db/import/mob_db_tw_heroes.yml', HEROES.map((_, i) => `  - Id: ${22280 + i}\n    AegisName: TW_HERO_${i}\n    Name: TW H${i}\n`).join(''));
+const withHeroes = build(join(tmp, 'n'), join(tmp, 'r'));
+for (const [rel, text] of Object.entries(withHeroes)) put(`r/${rel}`, text.replaceAll(/"verifiedAt": "[^"]+"/g, '"verifiedAt": "2000-01-01"'));
+const again = build(join(tmp, 'n'), join(tmp, 'r'));
 rmSync(tmp, { recursive: true, force: true });
 const mob = JSON.parse(out['docs/project-control/odin-rbl-tw-npc.json']).mob;
 const ent = JSON.parse(out['docs/ro-asset-index/monsters.json']).entries;
@@ -29,6 +34,10 @@ eq('kept name', ent[1].zhHantName, '甲');
 eq('re-skinned name (RO clash -> TW prefix)', [ent[2].zhHantName, ent[2].canonicalZhHant], ['TW波利', 'TW波利']);
 eq('re-skinned source', /enemyCharacter 2100009 /.test(ent[2].provenance[0].sourcePath), true);
 eq('new name', ent[3].zhHantName, '丙');
+const heroMob = JSON.parse(withHeroes['docs/project-control/odin-rbl-tw-npc.json']).mob, heroEnt = JSON.parse(withHeroes['docs/ro-asset-index/monsters.json']).entries.slice(4);
+eq('heroes: looks', [heroMob[22280], heroMob[22284], heroMob[22293], heroMob[3001], Object.keys(heroMob).length], ['tw_2000000', 'tw_2000007', 'tw_2000013', 'tw_a', 17]);
+eq('heroes: names', heroEnt.map((e) => [e.mobId, e.zhHantName]), HEROES.map(([, zh], i) => [22280 + i, zh]));
+eq('heroes: kept as they are', JSON.parse(again['docs/ro-asset-index/monsters.json']).entries.at(-1).provenance[0].verifiedAt, '2000-01-01');
 for (const f of fails) console.log('FAIL', f);
 console.log('test-tw-mob-sync:', fails.length ? 'FAIL' : 'PASS');
 process.exit(fails.length ? 1 : 0);

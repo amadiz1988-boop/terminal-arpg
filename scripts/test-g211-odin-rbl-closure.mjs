@@ -290,11 +290,11 @@ void test('TW monsters: every mob row is a monster id Legacy draws from data/spr
   const { readTwMobs, readTwNpcs, TW_DIR } = await import('./lib/odin-rbl-tw.mjs');
   const rows = readTwMobs(repo), npcs = readTwNpcs(repo);
   const ids = Object.keys(rows).map(Number);
-  // 12/17 batch 1: +16; batch 2 (R5, ids from 20021): +34; R6 batch 3 (field) + batch 4 (cave): +676 → 731 (count from the Native mob_db_tw.yml); G8L-211 tw-fill (12/18, all 522 TW species): 957
+  // 12/17 batch 1: +16; batch 2 (R5, ids from 20021): +34; R6 batch 3 (field) + batch 4 (cave): +676 → 731 (count from the Native mob_db_tw.yml); G8L-211 tw-fill (12/18, all 522 TW species): 957; +14 heroes 22280-22293 (12/25): 971
   for (const id of [3686, 3687, 3688, 3776, 3777, 3778, 3779, 3780, 3781, 3782, 3783, 3831, 3832, 3833, 3890, 3891, 3931, 3932, 3933, 3934, 3935,
     20695, 20736, 20738, 20739, 20740, 20741, 20742, 20751, 20752, 20754, 20755, 20757, 20758, 20759, 20760, 20785, 20786, 20791, 20792, 20793, 20794, 20795,
     20829, 20832, 20878, 20879, 20881, 20882, 20883, 20884, 20885, 20886, 20887, 20888]) assert.ok(ids.includes(id), `${id} still a TW monster`);
-  assert.equal(ids.length, 957);
+  assert.equal(ids.length, 971);
   assert.deepEqual(ids, [...ids].sort((a, b) => a - b));
   const vendored = new Set(Object.keys(tables.MonsterTable).map(Number));
   const names = new Map(JSON.parse(readFileSync(join(repo, 'docs/ro-asset-index/monsters.json'), 'utf8')).entries.map(e => [e.mobId, e]));
