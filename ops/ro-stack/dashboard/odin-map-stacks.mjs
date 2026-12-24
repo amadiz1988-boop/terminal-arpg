@@ -19,6 +19,8 @@ export const STACK_VS = 'vG8lTex = vec2(0.0); vAlpha = aAlpha; if (aAlpha >= 256
 const branch = (a, b) => (b - a === 1 ? (a === 0 ? 'return texture(uDiffuse, uv);' : `return texture(uG8lStack[${a - 1}], p);`) : `if (s < ${(a + b) >> 1}) { ${branch(a, (a + b) >> 1)} } ${branch((a + b) >> 1, b)}`);
 export const STACK_FS = `in vec2 vG8lTex; uniform lowp sampler2DArray uG8lStack[${STACK.most}]; vec4 g8lTexture(vec2 uv) { int s = int(vG8lTex.x + 0.5); vec3 p = vec3(uv, floor(vG8lTex.y + 0.5)); ${branch(0, STACK.most + 1)} }`;
 
+// 城鎮質感（odin-gfx-look.mjs depth）：遠處的房屋貼圖讀縮小的那幾層，疊的時候順便做（多三成記憶體）。舞台裝好、載圖之前說一次
+let levels = 1; export const setMips = n => { levels = n; };
 // 主執行緒（接在 Map/Models.js）。count：幾張貼圖。著色器沒換過（測試、別的版本）就回 null，照舊一張一筆
 export function createStacks(gl, program, count) {
   const at = program.uniform, table = new Uint8Array(count * 2); // 每張貼圖 [第幾疊（1 起，0＝沒疊）, 第幾層]
@@ -43,9 +45,10 @@ export function createStacks(gl, program, count) {
       plan ??= arrange(objects); const list = plan.shift(); if (!list) return;
       const [w, h] = objects[list[0]].texture.g8lSize, k = stacks.length, t = gl.createTexture(), was = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING);
       stacks.push(t); frame ??= gl.createFramebuffer();
-      gl.activeTexture(gl.TEXTURE0 + STACK.unit + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, w, h, list.length); plain(gl.TEXTURE_2D_ARRAY, gl.LINEAR);
+      gl.activeTexture(gl.TEXTURE0 + STACK.unit + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.min(levels, 1 + Math.floor(Math.log2(Math.min(w, h)))), gl.RGBA8, w, h, list.length); plain(gl.TEXTURE_2D_ARRAY, gl.LINEAR);
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, frame);
       list.forEach((b, i) => { gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, objects[b].texture, 0); gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 0, 0, w, h); table[b * 2] = k + 1; table[b * 2 + 1] = i; });
+      if (levels > 1) { gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
       gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, was);
       for (const b of list) { gl.deleteTexture(objects[b].texture); objects[b].texture = null; }
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); send(); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.activeTexture(gl.TEXTURE0);

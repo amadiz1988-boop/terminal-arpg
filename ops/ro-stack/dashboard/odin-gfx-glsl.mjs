@@ -18,9 +18,16 @@ export const bakeImageUrl = entry => `${BAKE_ROOT}${entry.file}?v=${String(entry
 export const WORLD_PACK = Object.freeze({ on: false, wide: 4, files: Object.freeze(['sun', 'ind', 'atlas', 'verts']) });
 // 這支裝置要不要用：網址加 ?bake=new 打開、?bake=old 關掉（記住，之後不用再加；做法同 odin-glass.mjs leanChoice）；沒選過就照 WORLD_PACK.on
 export function worldOn(search = globalThis.location?.search ?? '', store = null) {
-  let q = null; try { q = new URLSearchParams(search).get('bake'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
+  let q = null, own = null; try { own = q = new URLSearchParams(search).get('bake'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
   try { if (q === 'old' || q === 'new') store.setItem('g8l-bake', q); else q = store.getItem('g8l-bake'); } catch { /* 存不了：只照網址 */ }
-  return q === 'new' || (q !== 'old' && WORLD_PACK.on);
+  return q === 'new' || (own !== 'old' && lookOf(search, store).on) || (q !== 'old' && WORLD_PACK.on); // 城鎮質感疊在光影包上：開它就一起開
+}
+// 城鎮質感（odin-gfx-look.mjs）：網址 ?look=town 全開、?look=off 關、?look=sun,stone 只開幾件（記住，同 worldOn）。放在這裡：開場預載也要知道會用到光影包
+export const PARTS = Object.freeze(['sun', 'tone', 'stone', 'depth', 'skill', 'lamp']), NONE = Object.freeze({ on: false });
+export function lookOf(search = globalThis.location?.search ?? '', store = null) {
+  let q = null; try { q = new URLSearchParams(search).get('look'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
+  try { if (q !== null) store.setItem('g8l-look', q); else q = store.getItem('g8l-look'); } catch { /* 存不了：只照網址 */ }
+  const some = q === 'town' ? PARTS : String(q ?? '').split(',').filter(k => PARTS.includes(k)); return some.length ? Object.freeze({ on: true, ...Object.fromEntries(some.map(k => [k, true])) }) : NONE;
 }
 export const worldOf = entry => { const w = entry?.world; return w?.v === 4 && WORLD_PACK.files.every(k => typeof w[k]?.file === 'string' && w[k].sha256) ? w : null; };
 export const worldUrl = f => `${BAKE_ROOT}${f.file}?v=${String(f.sha256).slice(0, 12)}`; // 同 bakeImageUrl：內容換了網址就換

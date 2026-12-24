@@ -6,6 +6,7 @@
 //     牆和角色擋不擋得住，看場景的深度：等比縮成 1/4 搬過來（blitFramebuffer，NEAREST）；深度本來畫完就丟，更新光場的那一格多留到這裡。
 //     舊的「之前」那張快照有透明度、場景沒有，所以 .str 疊加的層（目的因子 DST_ALPHA，官方 3,288 個檔有 3,025 個）在快照上會把底下乘淡、相減多出一份光：那就是現在看到的長相（復活、光榮、尊榮曲…），照樣算。
 // 原廠對照：Legacy 沒有這層；它的後製模組（Renderer/Effects/PostProcess.js:27）就是場景畫完之後才跑，新的那種照它的時機。
+import { softSpill } from './odin-gfx-look.mjs';
 import { BLUR_FS, EMIT_FS, EMIT_LATE_FS, QUAD_VS, SPILL_FS } from './odin-gfx-glsl.mjs';
 
 // 這個特效會不會畫出疊加混色（目的因子 ONE＝發光）的筆。原廠每一類的混色是寫死的（Renderer/Effects/*.js 的 blendFunc）：圓柱、2D、3D、QuadHorn 看特效表的 blendMode（2＝ONE），
@@ -20,8 +21,8 @@ export function lateChoice(search = globalThis.location?.search ?? '', store = n
 }
 
 // amount()：畫質平衡器給幾成（odin-balance.mjs glow），0 就整段不做。gain：{ spill 照亮, glow 泛光 }
-export function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, SpriteRenderer = null, gain, active, amount, late = lateChoice() }) {
-  const [emitP, lateP, blurP, spillP] = [EMIT_FS, EMIT_LATE_FS, BLUR_FS, SPILL_FS].map(fs => WebGL.createShaderProgram.call(WebGL, gl, QUAD_VS, fs)); // 裝的時候（logo 期間）編一次；以前每次重新登記（換圖、斷線重連、切背景回來）的第一格重編（FPS-1）
+export function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, SpriteRenderer = null, gain, active, amount, soft = false, late = lateChoice() }) { // soft：亮的地方少加一點（城鎮質感）
+  const [emitP, lateP, blurP, spillP] = [EMIT_FS, EMIT_LATE_FS, BLUR_FS, soft ? softSpill(SPILL_FS) : SPILL_FS].map(fs => WebGL.createShaderProgram.call(WebGL, gl, QUAD_VS, fs)); // 裝的時候（logo 期間）編一次；以前每次重新登記（換圖、斷線重連、切背景回來）的第一格重編（FPS-1）
   const mode = { late }; let now = late; // now：這一格用哪一種，一格開始時才換（兩種的小圖不一樣）
   let quad = null, targets = null, on = false, frameFx = -1, frames = 0;
   // FPS-4 b（12/23）：沒有會發光的特效活著就整段不做（以前最後一個特效加進來之後還跑 4 秒，每格多一整張合成；煙囪一直冒煙的地圖從來不停）。alive：角色之後那層還沒演完的特效。
