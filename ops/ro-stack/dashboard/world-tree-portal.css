@@ -98,7 +98,14 @@
 .trade-row.locked :is(.trade-tick, .trade-icon) { opacity: .45; }
 .trade-row.locked .trade-value { grid-column: 4; }
 .trade-star { grid-column: 5; width: 22px; height: 22px; background: var(--lg-ink); clip-path: polygon(50% 4%, 62% 36%, 96% 38%, 69% 59%, 79% 93%, 50% 73%, 21% 93%, 31% 59%, 4% 38%, 38% 36%); }
-.trade-row:not(.locked) .trade-star { display: none; }
+.trade-row:not(.locked) > i.trade-star { display: none; }
+/* A server that can lock: the star is a key. */
+.trade-row:has(> button.trade-star) { padding-right: 4px; }
+.trade-list:not(#x.x) button.trade-star { grid-column: 5; width: 44px; min-height: 44px; padding: 0; background: none; clip-path: none; pointer-events: auto; font-size: 0; }
+button.trade-star::before { content: ''; display: block; width: 24px; height: 24px; margin: auto; background: currentcolor; opacity: .5; mask: var(--trade-star) center / contain no-repeat; --trade-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m12 3 2.7 5.9 6.4.7-4.8 4.3 1.4 6.3L12 17l-5.7 3.2 1.4-6.3-4.8-4.3 6.4-.7z' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+button.trade-star[aria-pressed='true']::before { background: var(--lg-ink); opacity: 1; mask: none; clip-path: polygon(50% 4%, 62% 36%, 96% 38%, 69% 59%, 79% 93%, 50% 73%, 21% 93%, 31% 59%, 4% 38%, 38% 36%); }
+.trade-list:not(#x.x) .trade-rows[data-group='卡片'] > .trade-row:not(:has(.trade-amount)) button.trade-star { position: absolute; z-index: 1; top: -3px; right: -3px; left: auto; background: radial-gradient(rgb(8 14 32 / 72%) 12px, transparent 13px); }
+.trade-rows[data-group='卡片'] > .trade-row:not(:has(.trade-amount)) button.trade-star::before { width: 18px; height: 18px; opacity: 1; }
 .trade-row.sent .trade-value { text-decoration: line-through; }
 .trade-sum { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; padding: 0 8px; }
 .trade-meter { flex: 0 0 100%; height: 4px; margin-top: 4px; border-radius: 4px; background: linear-gradient(rgb(120 170 255) 0 0) 0 / var(--used, 0) 100% no-repeat, rgb(255 255 255 / 22%); }
@@ -148,3 +155,6 @@
 @media (max-width: 420px) {
   #game .hunt-toolbar .hunt-actions .hunt-action { padding: 0 7px !important; font-size: 12px; }
 }
+/* 道具說明: the lock key (item-lock.mjs), the window's own glass. */
+#game .card-art-preview #cardArtPreviewLock { min-height: 44px; margin: 10px 14px 14px; border: 1px solid rgb(255 255 255 / 45%); border-radius: 22px; background: rgb(12 20 42 / 78%); color: #fff; font: 700 15px/1.3 system-ui, sans-serif; }
+#game .card-art-preview #cardArtPreviewLock.hidden { display: none; }

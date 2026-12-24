@@ -312,7 +312,7 @@
       return STAT_KEYS.includes(target.stat) ? [`stat:${target.stat}`, 'statusPoint'] : [];
     if (action === 'reset_character_stat') return [...allStatCells];
     if (action === 'allocate_skill_point' || action === 'reset_character_skill') return ['skills'];
-    if (['use_item', 'equip_item', 'unequip_item', 'card_insert'].includes(action)) {
+    if (['use_item', 'equip_item', 'unequip_item', 'card_insert', 'item_lock'].includes(action)) {
       const indexes = [target.inventoryIndex, target.cardInventoryIndex, target.targetInventoryIndex].flat()
         .filter(index => index !== null && index !== undefined && index !== '' && Number.isInteger(Number(index)));
       const cells = [...new Set(indexes.map(index => `inv:${Number(index)}`))];

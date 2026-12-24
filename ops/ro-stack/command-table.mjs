@@ -107,6 +107,7 @@ export const COMMAND_TABLE = Object.freeze([
   row('item.equip', 'POST', '/api/item-action', { action: 'equip' }, 'native', 'equip_item', 'F031', 'J1', '2027-01-31', [G, N], { cells: ['inv', 'equip', 'derivedStats'], registryFlow: 'F030' }),
   row('item.unequip', 'POST', '/api/item-action', { action: 'unequip' }, 'native', 'unequip_item', 'F032', 'J1', '2027-01-31', [G, N], { cells: ['inv', 'equip', 'derivedStats'], registryFlow: 'F030' }),
   row('item.card', 'POST', '/api/item-action', { action: 'card' }, 'native', 'card_insert', 'F033', 'J1', '2027-01-31', [G, N], { cells: ['inv', 'equip'], registryFlow: 'F030' }),
+  row('item.lock', 'POST', '/api/item-action', { action: 'lock' }, 'native', 'item_lock', 'F030', 'J1', '2027-01-31', [G, N], { cells: ['inv'] }),
   row('social.chat', 'POST', '/api/social', { action: 'chat' }, 'native', CHAT, 'F061', 'J3', '2027-01-31', [G]),
   row('social.emotion', 'POST', '/api/social', { action: 'emotion' }, 'native', EMOTE, 'F063', 'J3', '2027-01-31', [G], { registryFlow: 'F061' }),
   row('social.chatroom', 'POST', '/api/social', { action: 'chatroom' }, 'native', CHATROOM, 'F068', 'J3', '2027-01-31', [G], { registryFlow: 'F061' }),
@@ -186,7 +187,7 @@ export function ownershipActionsFrom({ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTI
     'abandon', // Web transport terminal; queueOwnershipCommand handles it before Native admission.
     'claim_agent', 'release_agent', 'start_farm', 'start_navigation', 'prepare_farm_switch', 'configure_supply_policy',
     'resume_paid_farm_switch', 'world_map_teleport', 'equip_item', 'unequip_item', 'allocate_stat_point',
-    'allocate_skill_point', 'reset_character_stat', 'reset_character_skill', 'use_item', 'card_insert', 'talk_to_npc',
+    'allocate_skill_point', 'reset_character_stat', 'reset_character_skill', 'use_item', 'card_insert', 'item_lock', 'talk_to_npc',
     'dialog_next', 'dialog_select', 'dialog_input', 'dialog_close', 'service_enter', 'service_shop_buy', 'service_shop_sell',
     'service_refine_item', 'service_card_synthesis', 'service_job_change', 'service_storage_deposit', 'service_storage_withdraw', 'run_server_command', 'cancel_task',
     'stop', 'stop_farm', 'odin_eye', 'odin_strike', 'explore_move', 'explore_enter',

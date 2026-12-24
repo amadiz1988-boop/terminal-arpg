@@ -3,6 +3,8 @@
 import {junkRows, sellLines} from './bag-junk.mjs';
 import {createTradeQueue, stopWhenAway} from './trade-queue.mjs';
 import {createTradeList} from './trade-list.mjs';
+import {setItemLock, withLock} from './item-lock.mjs';
+import {ReasonText} from './reason-text.generated.mjs';
 import {create, itemIcon, displayItem} from './krm-frozen-shared.mjs';
 
 // What the player asked for on the home, kept until the service it opened is ready. Opening any service another way forgets it.
@@ -33,14 +35,15 @@ export function mountTidyCard(card) {
 export function openSellList(controller) {
   const shop = () => (controller.snapshot?.available && controller.snapshot.shops?.length === 1 ? controller.snapshot.shops[0] : null);
   const layer = create('div', 'bag-tidy-layer'), sheet = create('section', 'bag-tidy-sheet lg-panel lg-rim lg-over'), head = create('header'), back = create('button', 'lg-rim', '返回');
-  const queue = createTradeQueue({controller, changed: state => list.progress(state),
+  const queue = createTradeQueue({controller, changed: state => list.progress(state), say: code => ReasonText.display(code, 'serviceEntry', ''),
     rowOf: line => shop()?.sell.find(row => row.inventoryIndex === line.inventoryIndex && row.itemId === line.itemId),
-    submit: (line, row) => controller.submit(shop(), row, 'SELL', Math.min(line.quantity, row.amount))});
+    most: () => controller.snapshot?.batchMax,
+    submit: picks => (picks.length > 1 ? controller.submit(shop(), picks, 'SELL') : controller.submit(shop(), picks[0].row, 'SELL', picks[0].quantity))});
   const unwatch = stopWhenAway(queue), close = () => { queue.stop('已停止'); unwatch(); layer.remove(); document.body.classList.remove('bag-tidy-open'); };
   // Any service closes to the World Tree services (user, 12/24): the 世界樹 tab, as its own key does it. Leaving closes this list too.
   const home = () => { close(); document.querySelector('#game .tabs > button[data-tab="quests"]')?.click(); };
-  const list = createTradeList({verb: '賣出', first: '雜物', start: lines => queue.start(lines), stop: () => queue.stop('你按了停止'), done: home});
-  const update = () => { queue.step(); if (!queue.running && shop()) list.setLines(sellLines((controller.snapshot.inventory ?? []).map(displayItem), shop().sell)); };
+  const list = createTradeList({verb: '賣出', first: '雜物', lock: setItemLock, start: lines => queue.start(lines), stop: () => queue.stop('你按了停止'), done: home});
+  const update = () => { queue.step(); if (!queue.running && shop()) list.setLines(sellLines((controller.snapshot.inventory ?? []).map(row => withLock(displayItem(row))), shop().sell)); };
   back.type = 'button'; back.addEventListener('click', home);
   sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', '賣東西');
   layer.addEventListener('keydown', event => { if (event.key === 'Escape' && !queue.running) home(); });

@@ -1,4 +1,4 @@
-import { applyKafraValues, kafraCommandPayload, kafraReadbackReady, parseKafraReceipt } from './kafra-contract.mjs';
+import { applyKafraValues, kafraBatchPayload, kafraCommandPayload, kafraReadbackReady, parseKafraReceipt } from './kafra-contract.mjs';
 import { followCommand, waitPastDeadline, commandResults, commandOutcome } from './command-wait.mjs';
 import { COMMAND_OUTCOME_TEXT, isNotDelivered } from './command-outcome.mjs';
 import { itemNameOf } from './item-name.mjs';
@@ -93,9 +93,11 @@ export class KafraController {
       void this.readback().catch(() => {}).then(() => { if (generation === this.generation && owner()) this.emit(this.state, this.detail); });
     }
   }
+  // row: a row of the snapshot, or [{row, quantity}, ...] of one storage sent as one command.
   async submit(row, operation, quantity = 1) {
     if (this.busy || this.pending || this.staleSnapshot || this.state === 'UNCERTAIN') return false;
-    const intent = kafraCommandPayload(this.snapshot, row, operation, quantity, this.newId());
+    const intent = Array.isArray(row) ? kafraBatchPayload(this.snapshot, row, operation, this.newId()) : kafraCommandPayload(this.snapshot, row, operation, quantity, this.newId());
+    this.stoppedAt = null;
     const owner = captureOwner(), generation = this.generation, frame = globalThis.CommandTracking.scope(this.waitAbort.signal), current = () => generation === this.generation && owner() && !frame.signal.aborted;
     this.busy = true; this.pending = intent;
     try {
@@ -171,6 +173,7 @@ export class KafraController {
     if (outcome === 'PENDING') { this.emit('WAITING_CONFIRMATION'); return 'wait'; }
     if (['CONFIRMED', 'REJECTED', 'UNKNOWN_CLOSED'].includes(outcome)) onTerminal();
     // A refusal changes no items. Keep the last authoritative rows, even when the read model is unavailable.
+    this.stoppedAt = command.receipt?.stoppedAt ?? null; // several rows: {index, itemId, reason} of the first that was not moved
     if (outcome === 'REJECTED') { this.reject(command.reasonCode || parseKafraReceipt(command.receipt)?.reason); return 'stop'; }
     // PK-W2 (W-C-15): a CONFIRMED result with its changed slots is applied as pushed; without them (older Native, rt:1,
     // values over the cap) the window reads once, as an opening read.

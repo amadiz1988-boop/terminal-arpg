@@ -372,6 +372,7 @@ const COMMAND_CASES = [
   ['equip_item (bag row + worn slot)', {action: 'equip_item'}, {inventoryIndex: 2, slot: 'rightHand'}, ['inv:2', 'equip:rightHand']],
   ['unequip_item', {action: 'unequip_item'}, {inventoryIndex: 3, slot: 'armor'}, ['inv:3', 'equip:armor']],
   ['card_insert (card + target rows)', {action: 'card_insert'}, {cardInventoryIndex: 4, targetInventoryIndex: 2}, ['inv:4', 'inv:2']],
+  ['item_lock', {action: 'item_lock'}, {inventoryIndex: 4}, ['inv:4']],
   ['service command (its own window)', {action: 'service_kafra_storage'}, {inventoryIndex: 1}, []],
 ];
 

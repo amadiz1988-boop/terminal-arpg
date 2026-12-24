@@ -2972,6 +2972,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "item-lock.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "world-tree-return.mjs",
     "kind": "前端需要"
   },

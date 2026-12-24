@@ -317,6 +317,7 @@
     "idle-splash.js",
     "index.html",
     "item-name.mjs",
+    "item-lock.mjs",
     "item-optimistic.js",
     "job-change-contract.mjs",
     "job-change-session.mjs",
