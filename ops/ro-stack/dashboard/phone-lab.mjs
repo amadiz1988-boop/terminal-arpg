@@ -112,7 +112,7 @@ async function start() {
   $('go').disabled = true; $('result').hidden = true; const awake = await navigator.wakeLock?.request('screen').catch(() => null); // 量的時候沒人碰，手機會自己暗掉鎖住
   try {
     if (!stage) { say('載入中，約 10～30 秒'); await open(); }
-    const version = new URL(import.meta.resolve('./odin-rbl-bundle/odin-rbl-stage.js')).searchParams.get('v')?.slice(0, 8) ?? 'dev', { width, height } = stage.canvas; let takes = await measure();
+    const version = new URL(import.meta.resolve('./odin-rbl-bundle/odin-rbl-stage.js')).searchParams.get('v')?.slice(0, 8) ?? 'dev'; let takes = await measure(); const { width, height } = stage.canvas; // 畫布大小量完才讀：載到地圖才會定下來
     if (PAIR?.reload) {
       if (Boolean(stage.diagnostics().gfx?.bake?.world) !== TURNS[so.length]) throw Error('新光影沒有載到，這次不算'); // 包沒載到會悄悄用舊的畫
       const list = [...so, note(Object.values(takes)[0])]; if (list.length < TURNS.length) { say(`量完 ${list.length}／${TURNS.length} 次，網頁會自己重新整理，手先不要碰`); return turn(list); } takes = back(list);
