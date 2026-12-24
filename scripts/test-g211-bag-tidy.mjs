@@ -117,7 +117,7 @@ test('the list keeps nothing in storage, and both keys end at the World Tree ser
   for (const source of [tidy, queue, list]) assert.doesNotMatch(source, /(local|session)Storage|setInterval|fetch\(/);
   for (const source of [tidy, queue]) assert.doesNotMatch(source, /setTimeout/); // the list's one timer is the long press
   const kafra = readFileSync(new URL(D + 'kafra-surface.mjs', import.meta.url), 'utf8');
-  for (const source of [tidy, kafra]) assert.match(source, /done: ?\(\) ?=> ?window\.ServiceEntryContext\?\.close\(\)/); // the same way out as × of the shared frame
+  for (const source of [tidy, kafra]) assert.match(source, /leave ?= ?\(\) ?=> ?window\.ServiceEntryContext\?\.close\(\)[^]*done: ?leave/); // the same way out as × of the shared frame
 });
 
 test('queue: a server that takes several rows gets them in batches of its size', async () => {

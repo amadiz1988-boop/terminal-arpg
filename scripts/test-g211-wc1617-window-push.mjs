@@ -124,7 +124,8 @@ test('the frame: lost, damaged, inconsistent, another character or another kind 
   lost(snapEvent({ ...m.body, revision: 21 }), 'the catalog is of another revision: inconsistent');
   lost(snapEvent({ ...m.body, character: undefined }), 'a body without the character part');
   lost(snapEvent({ ...m.body, status: { ...m.body.status, controlOwner: 'CLIENT' } }), 'not the server agent');
-  assert.equal(serviceWindowEvent(snapEvent({ ...m.body, serviceKind: 'MERCHANT' }), MAX), null, 'other kinds stay server-only');
+  assert.equal(serviceWindowEvent(snapEvent({ ...m.body, serviceKind: 'AUCTION' }), MAX), null, 'other kinds stay server-only');
+  assert.equal(serviceWindowEvent(snapEvent({ ...m.body, serviceKind: 'MERCHANT' }), MAX).window, undefined, 'the shop and the storage: a notice without the content (test-portable-service.mjs)');
   assert.equal(serviceWindowEvent({ type: 'delta', cid: CID }, MAX), null);
 });
 

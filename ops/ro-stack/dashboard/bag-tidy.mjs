@@ -33,7 +33,7 @@ export function mountTidyCard(card) {
 }
 
 // 販賣 in the merchant's frame (merchant-frozen-ui.mjs): the shared list over Native's sell rows, junk ticked. update() on every update of the controller; close() with the service.
-export function createSellPart(controller) {
+export function createSellPart(controller, leave = () => window.ServiceEntryContext?.close()) {
   const shop = () => (controller.snapshot?.available && controller.snapshot.shops?.length === 1 ? controller.snapshot.shops[0] : null);
   const part = {onDone() {}, close() { queue.stop('已停止'); unwatch(); }, get running() { return queue.running; }};
   const queue = createTradeQueue({controller, changed: state => { list.progress(state); if (!state.running && state.done) part.onDone(); }, say: code => ReasonText.display(code, 'serviceEntry', ''),
@@ -41,7 +41,7 @@ export function createSellPart(controller) {
     most: () => controller.snapshot?.batchMax,
     submit: picks => (picks.length > 1 ? controller.submit(shop(), picks, 'SELL') : controller.submit(shop(), picks[0].row, 'SELL', picks[0].quantity))});
   const unwatch = stopWhenAway(queue);
-  const list = createTradeList({verb: '賣出', first: '雜物', lock: setItemLock, start: lines => queue.start(lines), stop: () => queue.stop('你按了停止'), done: () => window.ServiceEntryContext?.close()});
+  const list = createTradeList({verb: '賣出', first: '雜物', lock: setItemLock, start: lines => queue.start(lines), stop: () => queue.stop('你按了停止'), done: leave});
   part.element = list.element;
   const show = () => {
     if (queue.running || !shop()) return;

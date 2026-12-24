@@ -68,6 +68,7 @@ import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {attachServiceWindowPush} from './persistent-agent/service-window-push.mjs';
+import {portablePayload, portableWindow} from './persistent-agent/portable-window.mjs';
 import {createServiceSnapshots, mirrorConfirms, serviceReaders, snapshotMerchantRow, kafraSnapshotRows, gachaSnapshotRow} from './persistent-agent/service-snapshots.mjs';
 import {createAdminLive} from './persistent-agent/admin-live.mjs';
 import {readSocialFeed} from './persistent-agent/system-message-read-model.mjs';
@@ -946,6 +947,8 @@ const rolloutGatedActions = new Set([
   'service_job_change',
   'service_storage_deposit',
   'service_storage_withdraw',
+  'portable_open',
+  'portable_transact',
   'run_server_command',
 ]);
 // CI-824-TW World Tree generated services (ops/ro-stack/world-tree-services). Only OPEN
@@ -2004,6 +2007,19 @@ async function readKafraSnapshot(account) {
   }
 }
 
+// The portable storage / shop (portable-window.mjs): the content Native pushed last, names added; the shop one category at a time, as /api/merchant.
+function readPortableWindow(account, params, sessionScope) {
+  const charId = Number(account.characterId), accountId = Number(account.accountId), kind = params.get('kind');
+  if (kind !== 'KAFRA' && kind !== 'MERCHANT') throw new HttpError(422, 'invalid_payload');
+  const window = portableWindow(serviceSnapshots.latest(charId, kind), { charId, accountId });
+  if (!window.consistent) return window;
+  for (const row of [...window.inventory, ...(window.storage ?? []), ...(window.extensions ?? []).flatMap(e => e.storage)])
+    row.name = catalogEntry(row.itemId)?.name || `物品 #${row.itemId}`;
+  if (kind === 'KAFRA') return window;
+  try { return projectMerchantCategory(window, { accountId, sessionScope, params, resolveMetadata: resolveItemAsset }); }
+  catch (error) { throw error.status ? new HttpError(error.status, error.message) : error; }
+}
+
 async function readPersistedRelocation(accountId) {
   try {
     const value = JSON.parse(
@@ -2826,6 +2842,7 @@ async function queueOwnershipCommand(
   }
   const allocation = action === 'allocate_stat_point' || action === 'allocate_skill_point';
   const strike = action === 'odin_strike';
+  const portable = action === 'portable_open' || action === 'portable_transact';
   const viewSwitch = action === 'odin_eye' || strike; // Native never compares a revision here (persistent_agent_state_begin_player_view_command).
   if (allocation) {
     const capability = sessionCapabilities.read(account);
@@ -2834,9 +2851,9 @@ async function queueOwnershipCommand(
       throw new HttpError(409, 'SERVER_AGENT_REQUIRED', 0, '', 'refused');
   }
   // Native allocation uses domain admission; expected_revision is audit only, not a world CAS.
-  const stateRevision = !allocation && !viewSwitch && body.expectedRevision === STATE_REVISION;
+  const stateRevision = !allocation && !viewSwitch && !portable && body.expectedRevision === STATE_REVISION;
   const mirror = stateRevision && stateSseBroker.relay?.healthy ? stateSseBroker.live.mirror(charId) : null;
-  const expectedRevision = allocation || viewSwitch ? 0 : stateRevision ? Number(mirror?.f?.rev) : Number(body.expectedRevision);
+  const expectedRevision = allocation || viewSwitch ? 0 : stateRevision ? Number(mirror?.f?.rev) : portable ? 0 : Number(body.expectedRevision);
   // Nothing is written yet and the answer depends on memory state only: a refusal (command-admission-mark.mjs).
   if (stateRevision && (!mirror || mirror.f?.rev == null))
     throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');
@@ -2854,6 +2871,10 @@ async function queueOwnershipCommand(
     if ((strike ? !['std', 'slow', 'short'].includes(body.tempo) : typeof body.on !== 'boolean') || typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128)
       throw new HttpError(422, 'invalid_payload');
     payloadObject = strike ? { viewerToken: body.viewerToken, tempo: body.tempo } : { on: body.on, viewerToken: body.viewerToken };
+  } else if (portable) {
+    // No revision and no bag generation: a hunting character's change with every kill. Native checks each slot named.
+    payloadObject = portablePayload(action, body);
+    if (!payloadObject) throw new HttpError(422, 'invalid_payload', 0, '', 'refused');
   } else if (isGachaAction(action)) payloadObject = prepareGachaIntent(action, body).payload;
   else if (action === 'explore_move' || action === 'explore_enter') {
     // G8L-211 town explore: Native's strict payloads (persistent_agent_commands.json explore_move / explore_enter); like odin_eye no revision is compared.
@@ -6781,6 +6802,10 @@ async function handleDashboardRequest(request, response) {
     if (url.pathname === '/api/kafra' && request.method === 'GET') {
       if (!account) throw new HttpError(401, 'login_required');
       return json(response, 200, await readKafraSnapshot(account));
+    }
+    if (url.pathname === '/api/portable' && request.method === 'GET') {
+      if (!account) throw new HttpError(401, 'login_required');
+      return json(response, 200, readPortableWindow(account, url.searchParams, merchantSessionScope(cookie(request, 'ro_session'))));
     }
     if (url.pathname === '/api/refine' && request.method === 'GET') {
       if (!account) throw new HttpError(401, 'login_required');

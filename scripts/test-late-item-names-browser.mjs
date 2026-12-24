@@ -14,7 +14,9 @@ const mount = async ([kind, NAMED, NAMELESS, CARD, NO_CARD]) => {
   document.querySelector('#lateNames')?.remove();
   const host = document.createElement('div'); host.id = 'lateNames'; host.className = 'service-entry-host'; document.querySelector('.panel.active').append(host);
   const {openSurface} = await import('/krm-frozen-shared.mjs'), off = {busy: false, pending: null, state: 'READY', detail: null, submit() {}, applyInventory() {}, open() {}};
-  const own = (id, i) => ({inventoryIndex: 10 + i, itemId: id, amount: 1, category: 'equipment', itemIdentity: {itemId: id, favorite: 0}});
+  const quiet = {quiet: /^portable/.test(kind), leave() {}}; // 隨身倉庫、隨身商店 (portable-service.mjs): the same two pages without the film
+  // The server writes 「道具 #編號」 or 「物品 #編號」 where it knows no name (dashboard.mjs).
+  const own = (id, i) => ({inventoryIndex: 10 + i, itemId: id, name: `${/afra/.test(kind) ? '物品' : '道具'} #${id}`, amount: 1, category: 'equipment', itemIdentity: {itemId: id, favorite: 0}});
   if (kind === 'exchange') {
     const ui = await import('/world-tree/handlers/item_exchange-ui.mjs');
     for (const id of [NAMED, NAMELESS]) {
@@ -26,19 +28,20 @@ const mount = async ([kind, NAMED, NAMELESS, CARD, NO_CARD]) => {
     openSurface(cardSynthesisSurface({...off, snapshot: {consistent: true, available: true, expiresInMs: 60000, charId: 9, accountId: 3, inventoryGeneration: 1, services: [{}],
       pools: [{name: 'NORMAL', label: '普通卡池', inputCount: 3, poolSize: 2, cards: [CARD, NO_CARD]}],
       holdings: [CARD, NO_CARD].map((itemId, i) => ({inventoryIndex: 20 + i, itemId, amount: 3, pool: 'NORMAL', synthesisEligible: true}))}}), host);
-  } else if (kind === 'kafra') {
+  } else if (kind === 'kafra' || kind === 'portableKafra') {
     const {kafraSurface, kafraManifest} = await import('/kafra-surface.mjs');
-    openSurface(kafraSurface({...off, snapshot: {consistent: true, available: true, inventory: [NAMED, NAMELESS].map(own), storage: [], usedSlots: 0, capacity: 600, service: {batchMax: 20}}}, await kafraManifest()), host);
+    openSurface(kafraSurface({...off, snapshot: {consistent: true, available: true, inventory: [NAMED, NAMELESS].map(own), storage: [], usedSlots: 0, capacity: 600, service: {batchMax: 20}}}, kind === 'kafra' ? await kafraManifest() : null, quiet), host);
   } else {
     const {merchantSurface} = await import('/merchant-frozen-ui.mjs');
     openSurface(merchantSurface({...off, snapshot: {consistent: true, available: true, zeny: 1000, inventory: [NAMED, NAMELESS].map(own), batchMax: 20, shops: [{displayName: '測試商店',
-      buy: [NAMED, NAMELESS].map(itemId => ({itemId, unitPrice: 10, maxQuantityPerCommand: 100})), sell: [NAMED, NAMELESS].map((itemId, i) => ({inventoryIndex: 10 + i, itemId, amount: 1, unitPrice: 5, locked: false, plain: true}))}]}}), host);
-    if (kind === 'sell') host.querySelector('.svc-seg [data-view="sell"]').click();
+      buy: [NAMED, NAMELESS].map(itemId => ({itemId, unitPrice: 10, maxQuantityPerCommand: 100})), sell: [NAMED, NAMELESS].map((itemId, i) => ({inventoryIndex: 10 + i, itemId, amount: 1, unitPrice: 5, locked: false, plain: true}))}]}}, quiet), host);
+    if (/sell/i.test(kind)) host.querySelector('.svc-seg [data-view="sell"]').click();
   }
 };
-const PAGES = {buy: {word: '道具', name: NAMES[NAMED]}, sell: {word: '裝備', name: NAMES[NAMED]}, kafra: {word: '裝備', name: NAMES[NAMED]}, card: {word: '卡片', name: NAMES[CARD]}, exchange: {word: '道具', name: NAMES[NAMED]}};
+const PAGES = {buy: {word: '道具', name: NAMES[NAMED]}, sell: {word: '裝備', name: NAMES[NAMED]}, kafra: {word: '裝備', name: NAMES[NAMED]}, card: {word: '卡片', name: NAMES[CARD]}, exchange: {word: '道具', name: NAMES[NAMED]},
+  portableKafra: {word: '裝備', name: NAMES[NAMED]}, portableBuy: {word: '道具', name: NAMES[NAMED]}, portableSell: {word: '裝備', name: NAMES[NAMED]}};
 
-for (const engine of ['chromium', 'webkit']) await test(`${engine}: names that arrive late are filled in, and no page shows an item number`, {timeout: 240000}, async () => {
+for (const engine of ['chromium', 'webkit']) await test(`${engine}: names that arrive late are filled in, and no page shows an item number`, {timeout: 300000}, async () => {
   const browser = await playwright[engine].launch();
   try {
     for (const [kind, {word, name}] of Object.entries(PAGES)) {
@@ -55,13 +58,13 @@ for (const engine of ['chromium', 'webkit']) await test(`${engine}: names that a
         await eventually(page, async () => assert.ok((await seen()).includes(word), `${kind}: before the answer it is called ${word}: ${await seen()}`));
         assert.doesNotMatch(await seen(), /#\s?\d/, `${kind}: no number while waiting`);
         const amount = page.locator('#lateNames input[type="number"]').first();
-        if (kind === 'buy') { await amount.focus(); await amount.fill('7'); }
+        if (/buy/i.test(kind)) { await amount.focus(); await amount.fill('7'); }
         release();
         await eventually(page, async () => assert.ok((await seen()).includes(name), `${kind}: the name fills itself in: ${await seen()}`));
         const after = await seen();
         assert.ok(after.replaceAll(name, '').includes(word), `${kind}: the one without a Chinese name stays ${word}: ${after}`);
         assert.doesNotMatch(after, /#\s?\d|24(03|04)|400[12]/, `${kind}: no number afterwards`);
-        if (kind === 'buy') assert.deepEqual([await amount.inputValue(), await amount.evaluate(e => e === document.activeElement)], ['7', true], 'the amount being typed is left alone');
+        if (/buy/i.test(kind)) assert.deepEqual([await amount.inputValue(), await amount.evaluate(e => e === document.activeElement)], ['7', true], 'the amount being typed is left alone');
         if (process.env.LATE_NAMES_SHOT_DIR) await page.screenshot({path: path.join(process.env.LATE_NAMES_SHOT_DIR, `n-${engine}-${kind}.png`)});
         assert.deepEqual(errors, [], `${kind}: no page errors`);
       } finally { await close(); }

@@ -51,7 +51,12 @@ export function createServiceSnapshots({ relay, live, clock = Date.now, limit = 
     metrics[ok ? 'served' : 'missed'] += 1;
     return ok ? { body, ageMs: 0 } : null;
   }
-  return { accept, current, metrics, size: () => entries.size };
+  // The last content pushed for a window, of the connection of now, whatever changed since (portable-window.mjs); null = nothing came or it was lost.
+  function latest(characterId, kind) {
+    const cid = Number(characterId), entry = entries.get(cid)?.get(kind);
+    return entry?.body && relay?.position(cid)?.epoch === entry.epoch ? entry.body : null;
+  }
+  return { accept, current, latest, metrics, size: () => entries.size };
 }
 
 // dashboard.mjs parsePersistentAgentLiveStatusRow's shape. targetRules: the state row's at the same revision (the export's subquery).
