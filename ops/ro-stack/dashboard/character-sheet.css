@@ -5,6 +5,7 @@
   --cs-line: rgb(255 255 255 / 16%);
   --cs-green: #a4f5c2;
   --cs-max: calc(100dvh - var(--top-bar-group-h) - var(--top-edge) - 4px - max(8px, env(safe-area-inset-bottom)));
+  max-height: var(--cs-max);
   gap: 8px;
   padding: 10px;
   border: 0;
@@ -116,13 +117,14 @@
   & #derivedStats > div { display: flex; justify-content: space-between; color: var(--lg-ink-soft); line-height: 24px; }
   & #derivedStats b { color: var(--lg-ink); font: 700 15px/24px system-ui; font-variant-numeric: tabular-nums; }
 
-  /* 技能: the grid and the text under it scroll by themselves, so the text never leaves the screen however many skills a job has */
+  /* 技能: the grid has the page to itself; a tapped skill's text takes the room it needs under it, and the grid scrolls */
   & #skills { display: flex; flex-direction: column; max-height: calc(var(--cs-max) - 72px); }
   & #skills[hidden] { display: none; }
   & #skills > * { flex: none; }
   & #skillList { display: flex; flex: 0 1 auto; flex-direction: column; gap: 8px; min-height: 0; }
-  & .skill-tree-sections { flex: none; max-height: calc(var(--cs-max) * 0.36); padding: 2px 0; overflow-y: auto; overscroll-behavior: contain; }
+  & .skill-tree-sections { flex: 0 1 auto; min-height: 74px; margin: 0 -8px; padding: 4px 8px 2px; overflow-y: auto; overscroll-behavior: contain; }
   & .skill-tree-section h3 { margin: 0 0 6px; padding: 0 8px; font-size: 13px; font-weight: 600; color: var(--lg-ink-soft); }
+  & #skills.is-complete :is(.cs-top, .cs-reset) { display: none; }
   & .skill-tree-section + .skill-tree-section { margin-top: 10px; }
   & .skill-tree-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 2px; }
   & .skill-tree-node { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; font-size: 12px; line-height: 14px; text-align: center; cursor: pointer; }
@@ -135,22 +137,23 @@
   & .skill-tree-name { max-width: 100%; overflow-wrap: anywhere; }
   & .skill-tree-add { position: absolute; top: -2px; left: calc(50% + 12px); width: 22px; height: 22px; background: var(--lg-key) !important; font-size: 14px; }
   & .skill-tree-add:disabled { display: none; }
-  & .cs-detail { flex: 0 1 auto; min-height: 150px; padding: 10px 14px 12px; border-radius: 20px; overflow-y: auto; overscroll-behavior: contain; }
+  & .cs-detail { display: flex; flex: none; flex-direction: column; padding: 10px 14px 12px; border-radius: 20px; }
+  & .cs-read { min-height: 0; margin: 0 -8px; padding: 0 8px; overflow-y: auto; overscroll-behavior: contain; }
   & .cs-detail[hidden] { display: none; }
-  & .cs-detail > h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; line-height: 26px; }
+  & .cs-detail > h3 { display: flex; flex: none; align-items: center; gap: 8px; margin: 0; font-size: 18px; line-height: 26px; }
   & .cs-detail > h3 > small { margin-left: auto; color: var(--lg-ink); font-weight: 600; white-space: nowrap; }
   & .cs-detail .lg-key { flex: none; height: 44px; padding: 0 18px; font-size: 15px; }
-  & .cs-detail > small { display: block; }
-  & .cs-detail > .met { color: var(--cs-green); }
-  & .cs-detail > .unmet { color: var(--lg-ink-alert); }
-  & .cs-detail > p { margin: 2px 0 6px; white-space: pre-line; }
-  & .cs-detail > table { width: calc(100% + 16px); margin: 0 -8px; border-collapse: collapse; color: var(--lg-ink-soft); font-size: 13px; line-height: 20px; }
-  & .cs-detail :is(th, td) { padding: 0 6px; text-align: left; white-space: pre-line; vertical-align: top; }
-  & .cs-detail th { width: 42px; padding-left: 8px; font-weight: 500; white-space: nowrap; }
-  & .cs-detail tr.is-now { background: rgb(58 124 240 / 70%); color: #fff; font-weight: 700; }
-  & .cs-detail tr.is-now > th { border-radius: 10px 0 0 10px; font-weight: 700; }
-  & .cs-detail tr.is-now > :last-child { border-radius: 0 10px 10px 0; }
+  & .cs-read > small { display: block; }
+  & .cs-read > .unmet { color: var(--lg-ink-alert); }
+  & .cs-read > p { display: -webkit-box; margin: 2px 0 4px; overflow: hidden; white-space: pre-line; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+  & .cs-read > p:empty { display: none; }
+  & .cs-detail.is-whole { max-height: calc(var(--cs-max) * 0.5); }
+  & .is-whole .cs-read > p { display: block; }
+  & .cs-read > strong { display: block; font-weight: 700; }
+  & .cs-more { height: 44px; margin: -8px 0; color: var(--lg-ink-soft) !important; font-size: 13px; text-decoration: underline; }
 }
+/* On a phone the sheet stops 8px above the bottom keys (their box: mobile-nav.css .tabs). */
+body.nav-float #game #topBar #topBarCharacter { --cs-max: calc(100dvh - var(--top-bar-group-h) - var(--top-edge) - 4px - var(--bottom-bar-h) - var(--bottom-edge) - 8px); }
 /* A finger spends a point only on the wide key in the text; on the grid the mark just says which skills can go up. */
 @media (hover: none) { #game #topBar #topBarCharacter .skill-tree-add { pointer-events: none; } }
 @media (max-width: 374px) {
@@ -158,8 +161,8 @@
   #game #topBar #topBarCharacter #stats u { display: none; }
   #game #topBar #topBarCharacter .lg-key { padding: 0 20px; }
 }
-@media (max-height: 640px) { /* too short for two scrollers: the sheet itself scrolls */
-  #game #topBar #topBarCharacter #skills { max-height: none; }
-  #game #topBar #topBarCharacter .skill-tree-sections { max-height: 212px; }
+@media (max-height: 640px) { /* an open text needs the room more than the points and the reset */
+  #game #topBar #topBarCharacter #skills:has(.cs-detail:not([hidden])) > :is(.cs-top, .cs-reset) { display: none; }
+  #game #topBar #topBarCharacter .cs-read > p { -webkit-line-clamp: 2; }
 }
 @media (prefers-reduced-motion: reduce) { #game #topBar #topBarCharacter > .ro-subtabs::before { transition: none; } }

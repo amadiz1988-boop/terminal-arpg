@@ -231,6 +231,7 @@ let authenticated = false,
   skillTreeLayouts = null,
   lastSkillTreeSignature = '',
   shownSkill = null, // the handle whose text is open under the grid
+  skillTextWhole = false, // 看全文 was tapped on it
   openMapMonsters = new Set(),
   openMapDrops = new Set(),
   minimapLive = null,
@@ -2379,39 +2380,50 @@ function skillText(skill) {
     else if (ranks.length) ranks.at(-1)[1] += `\n${line}`;
     else body.push(line.replace(/^內容\s*[:：]\s*/, ''));
   }
-  // Ranks that all list the same number of figures line up in columns; any other wording stays whole.
-  const cells = ranks.map(([, text]) => text.split('、')), even = cells.every(row => row.length === cells[0].length && row.every(cell => /\d/.test(cell) && !cell.includes('\n')));
-  return { tags, body: body.join('\n'), ranks: ranks.map(([rank, text], i) => [rank, (even ? cells[i] : [text]).map(cell => cell.replace(/\s*[:：]\s*/g, ' ').trim())]) };
+  return { tags, body: body.join('\n'), ranks };
 }
+// The figures of one rank on one line (ATK 400%・命中 +50%・消耗 SP 15); '' when that rank only names what it unlocks.
+function skillEffect(ranks, level) {
+  const text = ranks.filter(([rank]) => rank <= level).at(-1)?.[1] ?? '';
+  if (!/\d/.test(text.split('\n')[0])) return '';
+  return text.split(/[、，\n]|,(?!\d)/).map(part => part.trim().replace(/SP消耗\s*[:：]\s*/, '消耗 SP ').replace(/命中補正\s*[:：]\s*(?=\d)/, '命中 +')
+    .replace(/ATK(?=\d)/, 'ATK ').replace(/\s*[:：]\s*/g, ' ')).filter(Boolean).join('・');
+}
+// 轉職 will give every skill at its top level (12/24). Nothing here waits for that: a skill at its top shows no level and no key, and once every skill
+// is (skillsComplete) the points left and the reset go away too.
+const skillFull = (skill, level) => Number.isFinite(Number(skill.maxLevel)) ? level >= Number(skill.maxLevel) : level > 0;
+const skillsComplete = (skills, liveSkills) => skills.length > 0 && skills.every(skill => skillFull(skill, Number(liveSkills.get(Number(skill.id))?.level ?? 0)));
 function fillSkillDetail(target, skill, level, liveSkills, canAdd) {
   const make = (tag, text, name = '') => Object.assign(document.createElement(tag), { textContent: text, className: name });
-  const { tags, body, ranks } = skillText(skill), full = level >= Number(skill.maxLevel);
+  const { tags, body, ranks } = skillText(skill), effect = skillEffect(ranks, level || Infinity);
   const heading = make('h3', skill.name);
-  heading.append(make('small', full ? `${level} 級（已滿）` : `${level} 級／最高 ${skill.maxLevel} 級`));
-  if (!full) {
+  if (!skillFull(skill, level)) {
     const add = Object.assign(make('button', '升 1 級', 'lg-key'), { type: 'button', id: 'skillDetailAdd', disabled: !canAdd, title: canAdd ? `提升${skill.name}` : '目前無法提升' });
     add.dataset.skillId = skill.id;
-    heading.append(add);
+    heading.append(make('small', `${level}／${skill.maxLevel}`), add);
   }
-  target.replaceChildren(heading);
+  const read = make('div', '', 'cs-read');
+  target.replaceChildren(heading, read);
   if (level > 0 && skill.targetType === 'Passive') tags.push('學會後一直有效');
   if (level > 0 && skill.quest) tags.push('轉職自動取得');
-  if (tags.length) target.append(make('small', tags.join('・')));
-  for (const required of skill.requires ?? []) {
+  if (tags.length) read.append(make('small', tags.join('・')));
+  read.append(make('p', body || (effect ? '' : '目前沒有此技能說明。')));
+  if (effect) read.append(make('strong', `${level ? '效果' : '滿級效果'}　${effect}`));
+  for (const required of unmetSkills(skill, liveSkills)) read.append(make('small', `要先學 ${required.name} ${required.level} 級（現在 ${required.owned} 級）`, 'unmet'));
+}
+function unmetSkills(skill, liveSkills) { // what still keeps it from being learned; nothing once it is
+  if (Number(liveSkills.get(Number(skill.id))?.level ?? 0) > 0) return [];
+  return (skill.requires ?? []).map(required => {
     const metadata = Object.values(skillTreeData.jobs).flatMap(job => job.skills).find(row => row.handle === required.handle);
-    const owned = Number(liveSkills.get(Number(metadata?.id))?.level ?? 0);
-    target.append(make('small', `要先學 ${required.name} ${required.level} 級（現在 ${owned} 級）`, owned >= required.level ? 'met' : 'unmet'));
-  }
-  target.append(make('p', body || (ranks.length ? '' : '目前沒有此技能說明。')));
-  if (ranks.length) {
-    const table = make('table', '');
-    for (const [rank, cells] of ranks) {
-      const row = make('tr', '', rank === level ? 'is-now' : '');
-      row.append(make('th', `${rank} 級`), ...cells.map(cell => make('td', cell)));
-      table.append(row);
-    }
-    target.append(table);
-  }
+    return { ...required, owned: Number(liveSkills.get(Number(metadata?.id))?.level ?? 0) };
+  }).filter(required => required.owned < required.level);
+}
+function closeSkillDetail() {
+  shownSkill = null;
+  skillTextWhole = false;
+  const detail = $('#skillList .cs-detail');
+  if (detail) detail.hidden = true;
+  for (const node of document.querySelectorAll('#skillList :is(.is-selected, .is-prerequisite)')) node.classList.remove('is-selected', 'is-prerequisite');
 }
 
 function canRequestSkillPoint(skill, live, level, availablePoints, derived) {
@@ -2465,7 +2477,8 @@ function renderSkillTree(character, derived) {
   });
   if (signature === lastSkillTreeSignature) return;
   lastSkillTreeSignature = signature;
-  const list = $('#skillList'), scrolled = list.firstElementChild?.scrollTop ?? 0, read = list.lastElementChild?.scrollTop ?? 0;
+  const list = $('#skillList'), scrolled = list.firstElementChild?.scrollTop ?? 0;
+  $('#skills').classList.toggle('is-complete', skillsComplete(job.skills, liveSkills));
   const tree = document.createElement('div');
   tree.className = 'skill-tree-sections';
   tree.dataset.layoutSource = skillTreeLayouts?.sourceSha256 ?? 'unavailable';
@@ -2475,16 +2488,25 @@ function renderSkillTree(character, derived) {
   const skillByHandle = new Map(job.skills.map((skill) => [skill.handle, skill]));
   const nodesByHandle = new Map();
   const placed = new Set();
-  // One tap: the text opens under the grid, the skill is lit and so are the ones it needs (Legacy SkillList lights the needed ones too).
+  // One tap opens the text under the grid, a second one (or one beside the skills) closes it. The skill is lit and so are the ones it still needs
+  // (Legacy SkillList lights the needed ones too).
   function showSkill(skill) {
     const live = liveSkills.get(Number(skill.id)), level = Number(live?.level ?? 0);
     shownSkill = skill.handle;
+    const unmet = unmetSkills(skill, liveSkills);
     for (const [handle, node] of nodesByHandle) {
       node.classList.toggle('is-selected', handle === skill.handle);
-      node.classList.toggle('is-prerequisite', (skill.requires ?? []).some(required => required.handle === handle));
+      node.classList.toggle('is-prerequisite', unmet.some(required => required.handle === handle));
     }
     fillSkillDetail(detail, skill, level, liveSkills, canRequestSkillPoint(skill, live, level, availablePoints, derived));
-    detail.hidden = false; detail.scrollTop = 0;
+    detail.hidden = false;
+    detail.classList.toggle('is-whole', skillTextWhole);
+    const text = detail.querySelector('p');
+    if (!skillTextWhole && text.scrollHeight > text.clientHeight + 1) {
+      const more = Object.assign(document.createElement('button'), { type: 'button', className: 'cs-more', textContent: '看全文' });
+      more.addEventListener('click', () => { skillTextWhole = true; detail.classList.add('is-whole'); more.remove(); });
+      text.after(more);
+    }
     if ($('#skillNotice').textContent.startsWith('點一下')) $('#skillNotice').textContent = ''; // the hint has done its work
   }
   function createNode(skill) {
@@ -2519,7 +2541,14 @@ function renderSkillTree(character, derived) {
       iconButton.textContent = '缺圖';
       iconButton.dataset.assetStatus = 'missing';
     }
-    tile.addEventListener('click', event => { if (!event.target.closest('[data-skill-id]')) showSkill(skill); });
+    tile.addEventListener('click', event => { 
+      if (event.target.closest('[data-skill-id]')) return;
+      const again = shownSkill === skill.handle;
+      closeSkillDetail();
+      if (again) return;
+      showSkill(skill);
+      tile.scrollIntoView({ block: 'nearest' }); // the text took room from the grid
+    });
     const current = document.createElement('strong');
     current.className = 'skill-tree-level';
     current.textContent = String(level);
@@ -2534,7 +2563,7 @@ function renderSkillTree(character, derived) {
     add.textContent = '＋';
     add.setAttribute('aria-label', `提升${skill.name}`);
     add.title = canAdd ? `提升${skill.name}` : '目前無法提升';
-    tile.append(iconButton, rank, name, add);
+    tile.append(iconButton, ...(skillFull(skill, level) ? [] : [rank]), name, add);
     return tile;
   }
   function appendSection(label, positions) {
@@ -2566,7 +2595,7 @@ function renderSkillTree(character, derived) {
   detail.hidden = true;
   list.replaceChildren(tree, detail);
   tree.scrollTop = scrolled;
-  if (skillByHandle.has(shownSkill)) { showSkill(skillByHandle.get(shownSkill)); detail.scrollTop = read; }
+  if (skillByHandle.has(shownSkill)) showSkill(skillByHandle.get(shownSkill));
 }
 
 async function loadSkillTrees() {
@@ -5734,6 +5763,7 @@ document.querySelectorAll('[data-tab]').forEach((button) =>
 window.addEventListener('top-bar:character', async ({ detail }) => {
   const changed = detail.open !== characterSheetOpen;
   characterSheetOpen = detail.open;
+  if (!detail.open || detail.subtab !== 'skills') closeSkillDetail();
   if (!detail.open || detail.subtab !== 'stats') dropStatPlan(); // leaving 能力 gives up what was not applied
   if (detail.open && detail.subtab === 'skills')
     void loadSkillTrees().catch((error) => {
@@ -6458,6 +6488,7 @@ async function submitCharacterReset(type) {
   }
 }
 $('#resetStats').onclick = () => void submitCharacterReset('stat');
+$('#skills').addEventListener('click', event => { if (!event.target.closest('.skill-tree-node, .cs-detail, button')) closeSkillDetail(); });
 $('#resetSkills').onclick = () => void submitCharacterReset('skill');
 setInterval(() => {
   const charId = Number(lastState?.character?.charId ?? 0);
