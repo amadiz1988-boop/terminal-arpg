@@ -71,6 +71,7 @@ function mountRainbowBridge(data) {
   const home = cells.find((cell) => cell.name && cell.mapIds.includes(current)) ?? RainbowWorldMapConfig.placements.prontera;
   if (!worldMapZoom) return;
   worldMapZoom.home(home.x / width, home.y / height);
+  if (!worldMapZoom.model.state.width) return; // drawn once more when an arrival has closed the bridge
   // The shortest step aside that takes every pin out from under the title and ×. Measured once per opening; trying a step is arithmetic.
   const box = (node) => node.getBoundingClientRect(), covers = [$('#worldMapOverlay .world-map-header h2'), $('#closeWorldMap')].map(box);
   const pins = [...document.querySelectorAll('#worldMapNodes .rainbow-cell > span')].map(box), { model } = worldMapZoom, start = model.state;

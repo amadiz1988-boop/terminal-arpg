@@ -48,7 +48,7 @@ function answer({ level = 62, current = 'gef_fild10', state = () => 'AVAILABLE' 
 const PHONES = [[393, 339, 115], [375, 318, 103], [320, 220, 56]];
 const HEIGHT = 760 * 1122 / 1402;
 function page(options = {}, { stored = null, index = dropIndex, phone = PHONES[0] } = {}) {
-  const zoom = MapZoom.createModel(), [width, height, top] = phone; zoom.setSize(760, HEIGHT, { width, height, top, bottom: 30 });
+  const zoom = MapZoom.createModel(), [width, height, top] = phone ?? [0, 0, 0]; zoom.setSize(phone && 760, phone && HEIGHT, { width, height, top, bottom: 30 });
   const nodes = new Map(), calls = [], store = new Map(stored === null ? [] : [['rainbowBridgeRecent', stored]]);
   const $ = id => { if (!nodes.has(id)) nodes.set(id, new El('div')); return nodes.get(id); };
   const context = { console, calls, $, setTimeout, clearTimeout, document: { createElement: tag => new El(tag), querySelectorAll: selector => $('#worldMapNodes').cls('rainbow-cell').flatMap(e => selector.endsWith('> span') ? e.children : [e]) },
@@ -121,6 +121,8 @@ test('wherever the character is, the map opens with its pin in sight and no pin 
     if (under.length || own.left < 0 || own.right > width || own.top < 0 || own.bottom > height - 28) wrong.push([width, family[0], ...under]);
   }
   assert.deepEqual(wrong, []);
+  // app.js draws the bridge once more right after an arrival has closed it: nothing has a size then.
+  const shut = page({}, { phone: null }); assert.ok(shut.calls.length); assert.ok(shut.calls.flat().filter(v => typeof v === 'number').every(Number.isFinite), JSON.stringify(shut.calls));
 });
 
 test('one name per map everywhere: shared names take their number, code names a Chinese one, twice changes nothing', () => {
