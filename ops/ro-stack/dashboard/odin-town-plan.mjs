@@ -110,12 +110,13 @@ function createDay({ data, N, cast, home, linked, base, crews, slotsOf, path, ma
     return n <= PLAN.crowd;
   }
   const into = (map, key, v, most) => { const list = map.get(key); if (!list) map.set(key, [v]); else { list.push(v); if (list.length > most) list.shift(); } };
-  const mute = (a, b, which) => { for (let k = page(a); k <= page(b); k++) if (book.has(k)) book.set(k, book.get(k).filter(s => s.egg || s.t <= a || s.t > b || !which(s))); }; // a 到 b 之間排好但還沒說的不說了
-  function say(t, who, emo, egg) { // egg：彩蛋的台詞，不受同一人 20 秒一次限制
+  const mute = (a, b, which) => { for (const [k, L] of book) if (k >= page(a) && k <= page(b)) book.set(k, L.filter(s => s.egg || s.t <= a || s.t > b || !which(s))); }; // a 到 b 之間排好但還沒說的不說了
+  const about = who => s => s.who === who || s.to === who; // 他說的、和他說的
+  function say(t, who, emo, egg, to) { // egg：彩蛋的台詞，不受同一人 20 秒一次限制；to：在和誰說
     const { on, x, y } = place(who, t);
     if (!on || t >= GAME_DAY || (!egg && !quiet(who, t)) || !room(t, x, y)) return false;
-    if (egg) mute(t, t + PLAN.quiet, s => s.who === who);
-    into(own, who, t, 80); into(book, page(t), { t, who, emo, x, y, egg }, 99);
+    if (egg) mute(t, t + PLAN.quiet, about(who));
+    into(own, who, t, 80); into(book, page(t), { t, who, emo, x, y, egg, to }, 99);
     return true;
   }
   function lookAt(who, t, x, y, ms = 0, rest = 3000) { // 站著的人轉過去看一下，再轉回來（ms 不寫＝就這樣看著）。離上次轉頭 rest 毫秒內就不轉（不會一直轉來轉去）
@@ -129,7 +130,7 @@ function createDay({ data, N, cast, home, linked, base, crews, slotsOf, path, ma
     const [first, replies] = TALKS[topic], key = `${a}.${b}.${topic}`, later = t + among(r, 800, 1800), pa = place(a, t), ax = pa.x, ay = pa.y, seenA = pa.on, pb = place(b, later), bx = pb.x, by = pb.y;
     if (!seenA || !pb.on || t - (told.get(key) ?? -Infinity) < every || !quiet(a, t) || !quiet(b, later) || !room(t, ax, ay) || !room(later, bx, by, 2)) return false;
     told.set(key, t);
-    say(t, a, first); say(later, b, pick(r, replies));
+    say(t, a, first, false, b); say(later, b, pick(r, replies), false, a);
     lookAt(a, t, bx, by, 2600); lookAt(b, later - 250, ax, ay, 2600);
     return true;
   }
@@ -336,7 +337,7 @@ function createDay({ data, N, cast, home, linked, base, crews, slotsOf, path, ma
   }
   function cut(p, t) { // 站到這一刻就走：之後排好的轉頭、表情都不算
     const g = p.segs.at(-1);
-    mute(t, g.t1, s => s.who === p.i); g.t1 = t; unturn(g, t);
+    mute(t, GAME_DAY, about(p.i)); g.t1 = t; unturn(g, t); // 別人先排好要和他說的話也取消，才不會對著空氣說
   }
   // 真的出門：排進行程、換位子、記下路線
   function go(p, plan, { to, slot, key, style, enters = false }, ms, mate, egg) {

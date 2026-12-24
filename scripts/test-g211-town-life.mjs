@@ -96,8 +96,10 @@ void test('結伴：兩人先後起步，一起走的那段真的走在旁邊（
   assert.ok(pairs >= DAYS * 4, `${DAYS} 天 ${pairs} 對`);
 });
 
-void test('說話：同一人 20 秒一次、附近同時最多 3 個；回答晚 0.8～1.8 秒；同一對人同一組問答不連著來', () => {
+void test('說話：同一人 20 秒一次、附近同時最多 3 個；回答晚 0.8～1.8 秒；同一對人同一組問答不連著來；說話的對象真的在旁邊', () => {
+  const at = (day, who, t) => (who < STILL ? pose(day.people[who].segs.findLast(g => g.t0 <= t), t, {}) : { on: true, x: data.still[who - STILL][1], y: data.still[who - STILL][2] });
   for (const day of days) {
+    for (const s of said(day)) if (s.to !== undefined) { const a = at(day, s.who, s.t), b = at(day, s.to, s.t); assert.ok(a.on && b.on && far(a.x, a.y, b.x, b.y) < 10, `第 ${day.day} 天 ${s.t} ${s.who} 對著空氣說話`); }
     const S = said(day).filter(s => s.emo !== undefined), last = new Map();
     for (const [k, s] of S.entries()) {
       assert.ok(s.egg || s.t - (last.get(s.who) ?? -Infinity) >= PLAN.quiet, `${s.who} ${s.t} 表情連發`); last.set(s.who, s.t); // 彩蛋的台詞例外
