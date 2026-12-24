@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { GAME_DAY } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { HUB_NPCS } from '../ops/ro-stack/dashboard/odin-hub-npcs.mjs';
+import { lifeUrl } from '../ops/ro-stack/dashboard/odin-town-life.mjs';
 import { WALK, far, gone, lasts, pose, spin } from '../ops/ro-stack/dashboard/odin-town-path.mjs';
 import { HOUR, KINDS, PLAN, STILL, createTown } from '../ops/ro-stack/dashboard/odin-town-plan.mjs';
 import { TOWN, canWalk, readAct, readCells } from './gen-town-life.mjs';
@@ -120,6 +121,10 @@ void test('沒有真正走路圖的不准走：每個方向至少 3 張不同的
   assert.equal(judge([[0], [1, 2, 1, 2]]), false, '只有兩張輪流');
   assert.equal(judge([[0, 1, 2]]), false, '沒有第 1 段');
   assert.equal(canWalk(null), false, '沒有圖');
+});
+
+void test('資料檔的網址帶內容雜湊：換資料就換網址，不會有的手機還拿著舊的（兩支手機走法不同）', () => {
+  assert.equal(new URL(lifeUrl('g8l_hub'), 'http://x').searchParams.get('v'), createHash('sha256').update(readFileSync(FILE)).digest('hex').slice(0, 12), '重跑 gen-town-life.mjs --write');
 });
 
 void test('名單與資料對得上：NPC 原位沒搬過、每位有走路圖的資料、每班人數與上限都有寫、換成 99 位也排得動', { timeout: 60000 }, () => {

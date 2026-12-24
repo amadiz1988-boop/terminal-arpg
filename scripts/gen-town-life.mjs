@@ -4,6 +4,7 @@
 //   node scripts/gen-town-life.mjs --check                                        專案裡的資料是不是現在算出來的（不需要圖檔）
 // 可走格：public/ro/data/odin-map-cells（Native map_cache）；站著的人：odin-hub-npcs.mjs（Native npc/custom）。兩樣都在專案裡，CI 能重算。
 // 使用者硬規則（12/24）：沒有真正走路圖的 NPC 一律不准走。不靠手寫名單，看圖檔自動判定（canWalk）；不合格就剔除並報錯。
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { HUB_NPCS } from '../ops/ro-stack/dashboard/odin-hub-npcs.mjs';
@@ -15,7 +16,7 @@ globalThis.self ??= globalThis; // 原廠讀檔程式是給瀏覽器用的（Uti
 const { default: Action } = await import('../ops/ro-stack/dashboard/vendor/rbl/Loaders/Action.js');
 const repo = join(import.meta.dirname, '..');
 export const OUT = join(repo, 'public/ro/data/town-life/g8l_hub.json');
-const LOOKS = 'docs/project-control/odin-rbl-tw-npc.json';
+const LOOKS = 'docs/project-control/odin-rbl-tw-npc.json', LIFE = join(repo, 'ops/ro-stack/dashboard/odin-town-life.mjs');
 
 // ---- 這座城的設定（換地圖、加人只改這裡）
 export const TOWN = {
@@ -211,8 +212,8 @@ if (process.argv[1] && import.meta.filename === process.argv[1]) {
     if (!was) throw Error('第一次要給 --looks');
     looks = { walk: Object.fromEntries(was.cast.map(({ id, ms, look, spr, act_, gait, beat, act }) => [id, { ms, look, spr, act_, gait, beat, act }])), dirs: Object.fromEntries(was.cast.map(c => [c.id, [4, 3, 2, 1, 0, 7, 6, 5][c.d]])) };
   }
-  const made = text(build({ looks }));
-  if (process.argv.includes('--write')) { mkdirSync(dirname(OUT), { recursive: true }); writeFileSync(OUT, made); }
-  else if (!was || readFileSync(OUT, 'utf8') !== made) { console.error(`${OUT} 過期了：用 --write 重產`); process.exit(1); }
+  const made = text(build({ looks })), v = createHash('sha256').update(made).digest('hex').slice(0, 12), code = readFileSync(LIFE, 'utf8'), next = code.replace(new RegExp(`(${TOWN.map}: ')[0-9a-f]*'`), `$1${v}'`); // 網址上的版本
+  if (process.argv.includes('--write')) { mkdirSync(dirname(OUT), { recursive: true }); writeFileSync(OUT, made); if (next !== code) writeFileSync(LIFE, next); }
+  else if (!was || readFileSync(OUT, 'utf8') !== made || next !== code) { console.error(`${OUT} 過期了：用 --write 重產`); process.exit(1); }
   const d = JSON.parse(made); console.log(JSON.stringify({ nodes: d.nodes.length, pairs: Object.keys(d.edges).length, lanes: Object.values(d.edges).reduce((n, v) => n + v.split('|').length, 0), bytes: made.length, cast: d.cast.length }));
 }

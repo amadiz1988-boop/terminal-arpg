@@ -880,6 +880,8 @@
     "scripts/test-g211-supply-switch-removal.mjs",
     "scripts/test-g211-t0-protocol-parity.mjs",
     "scripts/test-g211-telemetry-413.mjs",
+    "scripts/test-g211-town-life-stage.mjs",
+    "scripts/test-g211-town-life.mjs",
     "scripts/test-g211-tt-base-ref.mjs",
     "scripts/test-g211-tw-damage.mjs",
     "scripts/test-g211-tw-mob-sound.mjs",
