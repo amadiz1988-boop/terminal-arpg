@@ -121,9 +121,10 @@ void test('兩支手機一起看：進場時間不同、裝置時鐘快 3 分鐘
     const off = k > 1000 && k < 1400; a.frame(50); if (off) { b.ms += 50; b.server += 50; } else b.frame(50); if (k < 80 || off) { a.log.length = b.log.length = 0; continue; }
     const P = a.life.diagnostics().people, Q = b.life.diagnostics().people;
     for (const [i, p] of P.entries()) { if (p.on && Q[i].on) worst = Math.max(worst, Math.hypot(p.x - Q[i].x, p.y - Q[i].y)); for (const [n, v] of [[0, p], [1, Q[i]]]) { const s = door[n] ??= [], was = s[i] ??= { on: v.on, at: [] }; if (was.on !== v.on && Math.max(Math.abs(v.x - 200), Math.abs(v.y - 180)) < LIFE.near - 2) was.at.push(k); was.on = v.on; } } // 在眼前出現、不見＝進出門
-    for (const [n, v] of [[0, a], [1, b]]) for (const e of v.log.splice(0)) if (e.e === 'emo') say[n].push([k, e.id, e.emo]);
+    for (const [n, v] of [[0, a], [1, b]]) for (const e of v.log.splice(0)) if (e.e === 'emo') { const at = v.ents.get(e.id).position; say[n].push([k, e.id, e.emo, Math.max(Math.abs(at[0] - v.me[0]), Math.abs(at[1] - v.me[1])) <= 12]); }
   }
-  assert.ok(worst <= 0.5, `最多差 ${worst.toFixed(2)} 格`); const heard = say[1].filter(([k]) => k > 1500); assert.ok(heard.length > 8, `${heard.length} 句`);
+  assert.ok(worst <= 0.5, `最多差 ${worst.toFixed(2)} 格`); const heard = say[1].filter(([k, , , seen]) => k > 1500 && seen); // 直式手機看得到的 12 格內
+   assert.ok(heard.length > 8, `${heard.length} 句`);
   for (const [k, id, emo] of heard) assert.ok(say[0].some(s => s[1] === id && s[2] === emo && Math.abs(s[0] - k) <= 6), '同一句話 0.3 秒內'); let gates = 0; for (const [i, v] of door[1].entries()) for (const k of v.at) if (k > 1500) { gates++; assert.ok(door[0][i].at.some(q => Math.abs(q - k) <= 6), `${P0[i].id} 進出門 0.3 秒內`); } assert.ok(gates > 0, '這段時間有人進出門');
 });
 

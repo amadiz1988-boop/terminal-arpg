@@ -69,13 +69,13 @@ export function createTown(data) {
   const base = cast.map((c, i) => N.map((n, k) => (k === home[i] || n.k === 'home' ? 0 : KINDS[c.kind].want[n.k] * (n.w ?? 1) * (c.fav?.includes(n.n) ? 3 : 1))));
   const crewOf = n => (n.k === 'group' ? n.crew ?? n.n : null), names = [...new Set(N.map(crewOf).filter(Boolean))];
   const crews = names.map(name => ({ still: N.filter(n => crewOf(n) === name).reduce((v, n) => v + n.m.length, 0), who: cast.map((_, i) => i).filter(i => crewOf(N[home[i]]) === name) })); // 聊天團本來的人：不會動的幾位、會動的是誰
-  const town = { data, N, cast, free, index, home, linked, base, crews, lanesOf, slotsOf, spot, path, pub: index.get(data.pub) };
+  const town = { data, N, cast, free, index, home, linked, base, crews, lanesOf, slotsOf, spot, path, may, pub: index.get(data.pub) };
   return { ...town, day: (d, options) => createDay(town, d, options) };
 }
 
 // 一天的行程。rain(當天第幾毫秒)：那一刻有沒有下雨；keep：整天都留著（測試、統計用），不然只留最近兩分鐘的
 // show：今天放煙火的時段 [開始, 結束]（當天第幾毫秒），沒有就 null
-function createDay({ data, N, cast, home, linked, base, crews, slotsOf, path, pub }, day, { rain = () => false, show = null, keep = false } = {}) {
+function createDay({ data, N, cast, home, linked, base, crews, slotsOf, path, may, pub }, day, { rain = () => false, show = null, keep = false } = {}) {
   const people = cast.map((c, i) => ({ i, node: home[i], slot: -1, x: c.at[0], y: c.at[1], d: c.d, next: 0, since: 0, trips: 0, routes: [], segs: [] }));
   const order = cast.map((_, i) => i).toSorted((a, b) => hash32('order', day, a) - hash32('order', day, b)); // 今天輪班的順序
   const used = new Set(), doors = new Map(), starts = [], told = new Map(), trips = [], A = {}, B = {};
@@ -110,19 +110,19 @@ function createDay({ data, N, cast, home, linked, base, crews, slotsOf, path, pu
     return n <= PLAN.crowd;
   }
   const into = (map, key, v, most) => { const list = map.get(key); if (!list) map.set(key, [v]); else { list.push(v); if (list.length > most) list.shift(); } };
-  const mute = (who, a, b) => { for (let k = page(a); k <= page(b); k++) if (book.has(k)) book.set(k, book.get(k).filter(s => s.who !== who || s.egg || s.t <= a || s.t > b)); }; // 排好但還沒說的不說了
+  const mute = (a, b, which) => { for (let k = page(a); k <= page(b); k++) if (book.has(k)) book.set(k, book.get(k).filter(s => s.egg || s.t <= a || s.t > b || !which(s))); }; // a 到 b 之間排好但還沒說的不說了
   function say(t, who, emo, egg) { // egg：彩蛋的台詞，不受同一人 20 秒一次限制
     const { on, x, y } = place(who, t);
     if (!on || t >= GAME_DAY || (!egg && !quiet(who, t)) || !room(t, x, y)) return false;
-    if (egg) mute(who, t, t + PLAN.quiet);
+    if (egg) mute(t, t + PLAN.quiet, s => s.who === who);
     into(own, who, t, 80); into(book, page(t), { t, who, emo, x, y, egg }, 99);
     return true;
   }
-  function lookAt(who, t, x, y, ms) { // 站著的人轉過去看一下，再轉回來
+  function lookAt(who, t, x, y, ms = 0, rest = 3000) { // 站著的人轉過去看一下，再轉回來（ms 不寫＝就這樣看著）。離上次轉頭 rest 毫秒內就不轉（不會一直轉來轉去）
     const g = who < STILL ? segAt(people[who], t) : null, L = g?.looks;
-    if (g?.k !== 0 || g.t1 < t + ms + 400 || L.length && L[L.length - 2] > t - 200) return;
+    if (g?.k !== 0 || g.t1 < t + ms + 400 || L.length && L[L.length - 2] > t - rest) return;
     const back = L.length ? L[L.length - 1] : g.d, d = heading(x - g.x, y - g.y);
-    if (d !== back) L.push(t, d, t + ms, back);
+    if (d !== back) L.push(t, d, ...(ms ? [t + ms, back] : []));
   }
   // 一問一答：回答晚 0.8～1.8 秒，回答前先轉頭。同一對人同一組問答，隔 every 才會再來一次
   function talk(r, t, a, b, topic, every = GAME_DAY) {
@@ -162,6 +162,7 @@ function createDay({ data, N, cast, home, linked, base, crews, slotsOf, path, pu
   let curtain = 0; // 上一個演到什麼時候
   const cue = (p, t) => acts.find(e => !e.done && e.who.includes(p.i) && t >= e.at && t < e.end && (e.sequel || t >= curtain) && (!e.rain || rain(t)));
   const unturn = (g, t) => { while (g.looks?.length && g.looks[g.looks.length - 2] > t) g.looks.splice(-2); };
+  const calm = (p, t) => (segAt(p, t).looks?.at(-2) ?? 0) < t - 5000; // 這幾秒沒在轉頭
   const hold = (p, until) => { const g = p.segs.at(-1); if (g.k === 0 && p.next < until) p.next = g.t1 = until; }; // 再站一會
   function perform(p, t, e) {
     const r = seeded('egg', e.id, t), done = e.split ? quarrel(p, t, r, e) : e.with === undefined ? leave(p, t, false, e) : visit(p, people[e.with], t, r, e);
@@ -175,10 +176,11 @@ function createDay({ data, N, cast, home, linked, base, crews, slotsOf, path, pu
   }
   function visit(p, q, t, r, e) { // 走到另一位那裡（本來就在一起就不用走），面對面說幾句
     const k = q.node;
-    if (q.since > t || segAt(q, t).k !== 0 || (N[k].k !== 'group' && N[k].k !== 'view') || (p.node !== k && !leave(p, t, false, { ...e, to: [k] }))) return false;
+    if (q.since > t || segAt(q, t).k !== 0 || (N[k].k !== 'group' && N[k].k !== 'view') || (p.node === k ? !calm(p, t) || !calm(q, t) : !leave(p, t, false, { ...e, to: [k] }))) return false;
     const t0 = Math.max(t, p.since) + 900, x = r() % 3, y = (x + 1 + (r() % 2)) % 3, won = (x - y + 3) % 3 === 1; // 剪刀、石頭、布
     hold(p, t0 + 9000); hold(q, t0 + 9000 + among(r, 500, 6000));
-    unturn(q.segs.at(-1), t0 - 900); lookAt(p.i, t0 - 400, q.x, q.y, 8000); lookAt(q.i, t0 - 700, p.x, p.y, 8000);
+    mute(Math.max(t, t0 - PLAN.show), t0 + 6000, s => s.emo !== undefined && far(s.x, s.y, q.x, q.y) < PLAN.hear); // 旁邊的人先安靜，這幾句才輪得到
+    unturn(q.segs.at(-1), Math.max(t, t0 - 5000)); lookAt(p.i, t0 - 400, q.x, q.y, 8000, 200); lookAt(q.i, t0 - 700, p.x, p.y, 8000, 200);
     const lines = e.duel ? [[0, p, 10 + x], [150, q, 10 + y], [3300, won ? p : q, 29], [3900, won ? q : p, 4]] : [[0, p, e.lines[0]], [1500, q, e.lines[1]]];
     for (const [wait, who, emo] of lines) say(t0 + wait, who.i, emo, true);
     return true;
@@ -186,18 +188,18 @@ function createDay({ data, N, cast, home, linked, base, crews, slotsOf, path, pu
   function quarrel(p, t, r, e) { // 站在一起的兩人鬧翻，各走一邊；過一會先走的那位去找對方
     const q = people.find(o => o !== p && o.node === p.node && cast[o.i].kind !== 'cat' && o.since < t - 4000 && segAt(o, t).k === 0), at = [p.x, p.y];
     const views = N.map((_, k) => k).filter(k => N[k].k === 'view' && linked[p.node][k] && far(...at, ...N[k].c) > 8 && far(...at, ...N[k].c) < 34 && spares(k).length > 1);
-    if (!q || N[p.node].k !== 'group' || views.length < 2 || walking(t) + 2 > byHour(data.cap, hourAt(t)) || !mayLeave([p.i, q.i], t)) return false;
+    if (!q || !calm(p, t) || !calm(q, t) || N[p.node].k !== 'group' || views.length < 2 || walking(t) + 2 > byHour(data.cap, hourAt(t)) || !mayLeave([p.i, q.i], t)) return false;
     const a = pick(r, views), side = k => ((N[k].c[0] - at[0]) * (N[a].c[0] - at[0]) + (N[k].c[1] - at[1]) * (N[a].c[1] - at[1])) / far(...at, ...N[k].c), b = views.reduce((m, k) => (side(k) < side(m) ? k : m)); // 對方往最反方向走
     if (!leave(p, t + 3600, false, { id: e.id, to: [a], stay: [15, 30] })) return false;
     say(t + 400, p.i, 7, true); say(t + 1500, q.i, 7, true);
-    unturn(q.segs.at(-1), t); lookAt(p.i, t + 100, q.x, q.y, 2800); lookAt(q.i, t + 300, ...at, 2800);
+    unturn(q.segs.at(-1), t); lookAt(p.i, t + 100, q.x, q.y, 0, 200); lookAt(q.i, t + 300, ...at, 0, 200);
     leave(q, t + 4800, false, { id: e.id, to: [b], stay: [110, 150] });
     acts.push({ id: e.id, sequel: true, who: [p.i], with: q.i, lines: e.lines, stay: [14, 24], at: p.next, end: q.next - 3000 });
     curtain = q.next;
     return true;
   }
   function watch(p, r, g, t0, t1) { // 放煙火：站著的人一個個轉過去看，放完再轉回來
-    const back = g.looks.at(-1) ?? g.d, a = Math.max(t0, gaze[0]) + among(r, 400, 3000), b = gaze[1] + among(r, 500, 4000);
+    const back = g.looks.at(-1) ?? g.d, a = Math.max(t0, gaze[0], (g.looks.at(-2) ?? 0) + 3000) + among(r, 400, 3000), b = gaze[1] + among(r, 3000, 7000);
     g.looks.push(a, 4); if (t1 > b) g.looks.push(b, back);
     if (chance(r, 70)) say(a + among(r, 300, 6000), p.i, pick(r, [23, 2, 3, 0]), true);
   }
@@ -258,7 +260,8 @@ function createDay({ data, N, cast, home, linked, base, crews, slotsOf, path, pu
     if (leaves || other < 0) return null;
     const out = path(p.i, from, p.slot, other, forgot ? slot : pick(r, spares(other)), l1, side), then = out && path(p.i, from, p.slot, to, slot, lane, side);
     if (!then || out.len < 6) return null;
-    const u = 25 + (r() % 4) * 10, b = Math.max(2.5, Math.min(12, out.len * u / 100)), back = retrace(out, b);
+    const u = 25 + (r() % 4) * 10, b = Math.max(2.5, Math.min(12, out.len * u / 100)), back = retrace(may, out, b);
+    if (!back) return null;
     return { to, slot, key: `${from}>${other}.${l1}@${u}|${from}>${to}.${lane}`, style: forgot ? 3 : 4, enters,
       legs: [{ p: out, a: 0, b, wait: among(r, 1400, 3600), cue: cues?.[0] ?? (forgot ? 5 : 9) },
         { p: back, a: 0, b: back.len, wait: forgot ? among(r, 3000, 8000) : among(r, 700, 1600), look: facing(from, p.x, p.y, p.d), cue: cues?.[1] ?? (forgot && chance(r, 50) ? 4 : undefined) },
@@ -327,7 +330,7 @@ function createDay({ data, N, cast, home, linked, base, crews, slotsOf, path, pu
   }
   function cut(p, t) { // 站到這一刻就走：之後排好的轉頭、表情都不算
     const g = p.segs.at(-1);
-    mute(p.i, t, g.t1); g.t1 = t; unturn(g, t);
+    mute(t, g.t1, s => s.who === p.i); g.t1 = t; unturn(g, t);
   }
   // 真的出門：排進行程、換位子、記下路線
   function go(p, plan, { to, slot, key, style, enters = false }, ms, mate, egg) {
@@ -362,7 +365,7 @@ function createDay({ data, N, cast, home, linked, base, crews, slotsOf, path, pu
   function remarks(p, r, plan, met, leftDoor, egg) {
     for (const { t, leg } of plan.pauses) { if (leg.ask !== undefined) talk(r, t + 500, p.i, leg.ask, pick(r, ['ask', 'money']), HOUR); else if (leg.cue !== undefined) say(t + 300, p.i, leg.cue, egg); }
     if (leftDoor && chance(r, 35)) say(plan.t0 + 900, p.i, pick(r, [8, 2]));
-    for (const [t, q] of met) {
+    if (!egg) for (const [t, q] of met) {
       const topic = chance(r, 70) ? 'hello' : pick(r, ['ask', 'look', 'oops']);
       if (chance(r, KINDS[cast[p.i].kind].greet)) talk(r, t, p.i, q, topic); else if (chance(r, KINDS[cast[q].kind].greet)) talk(r, t, q, p.i, topic);
     }

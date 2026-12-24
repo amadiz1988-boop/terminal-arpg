@@ -49,6 +49,7 @@ void test('走過的地方全部站得住：每條小路、每個位子、來回
     for (let q = 0; q < p.n; q++) { points++; if (!ok(p.x[q], p.y[q]) && !doorway(N[a], p.x[q], p.y[q]) && !doorway(N[b], p.x[q], p.y[q])) assert.fail(`${N[a].n} → ${N[b].n} 第 ${lane} 條進牆或撞到人：${p.x[q].toFixed(2)},${p.y[q].toFixed(2)}`); }
   }
   assert.ok(paths > 4000 && points > 200000, `${paths} 條、${points} 點`);
+  for (const day of days) for (const t of day.trips) for (const g of t.segs) if (g.k === 1) for (let q = 0; q < g.p.n; q++) if (!ok(g.p.x[q], g.p.y[q]) && !N.some(n => doorway(n, g.p.x[q], g.p.y[q]))) assert.fail(`第 ${day.day} 天 ${C[t.i].id} 真的走的路擦到牆：${g.p.x[q].toFixed(2)},${g.p.y[q].toFixed(2)}（走法 ${t.style}）`); // 結伴的左右位置、忘了東西折返也算
 });
 
 void test('30 天的規則：不重複、不同時起步、同門隔 4 秒、不超過上限、團裡至少 2 位本來的人、午夜都在家', () => {
@@ -80,6 +81,7 @@ void test('任何一刻：兩人不貼在一起、一個位子一個人、聊天
     assert.ok(new Set(Array.from({ length: 11 }, (_, q) => C.map((_, i) => day.onDuty(i, (q * data.shift + 0.5) * HOUR)).join())).size > 5, '每一班輪到的人不同');
   }
   assert.ok(closest >= 0.7, `兩人最近 ${closest.toFixed(2)} 格`);
+  for (const day of days) for (const p of day.people) for (const g of p.segs) if (g.k === 0) for (let q = 4; q < g.looks.length; q += 2) assert.ok(g.looks[q] - g.looks[q - 4] >= 5000, `${C[p.i].id} 站著 5 秒內轉頭 3 次`);
 });
 
 void test('結伴：兩人先後起步，一起走的那段真的走在旁邊（一半以上的路在 2.2 格內），一天有好幾對', () => {
@@ -162,7 +164,7 @@ void test('彩蛋：照抽中的日子演、同時只演一個、守得住同一
     }
     spans.sort((a, b) => a[0] - b[0]); for (let k = 1; k < spans.length; k++) assert.ok(spans[k][0] >= spans[k - 1][1], '同時只演一個');
     if (d % 4 === 0) { // 煙火
-      const mid = SHOW[0] + 25000, out = day.people.map(p => pose(p.segs.findLast(g => g.t0 <= mid), mid, {})).filter(o => o.on && !o.go), up = out.filter(o => o.d === 4).length; assert.ok(up / out.length > 0.9, `${up}／${out.length} 位在看`); assert.ok(day.trips.every(t => t.t < SHOW[0] || t.t > SHOW[1] || N[t.from].k === 'door'), '看完才走'); assert.ok(S.filter(s => s.t > SHOW[0] && s.t < SHOW[1]).length > 8); add(good, 25);
+      const mid = SHOW[0] + 25000, out = day.people.map(p => p.segs.findLast(g => g.t0 <= mid)).filter(g => g.k === 0 && g.t0 < mid - 4000 && g.t1 > mid + 4000).map(g => pose(g, mid, {})), /* 走路的、剛到不滿 4 秒的不算 */ up = out.filter(o => o.d === 4).length; assert.ok(up / out.length > 0.9, `${up}／${out.length} 位在看`); assert.ok(day.trips.every(t => t.t < SHOW[0] || t.t > SHOW[1] || N[t.from].k === 'door'), '看完才走'); assert.ok(S.filter(s => s.t > SHOW[0] && s.t < SHOW[1]).length > 8); add(good, 25);
     }
   }
   for (const e of data.eggs) if (e.hours) { const n = count.get(e.id) ?? 0; assert.ok(n >= 1 && n <= (e.week ? e.week * full / 7 : full * Math.min(1, e.daily / 100 * 1.7)), `#${e.id} 演了 ${n} 天`); assert.ok((good.get(e.id) ?? 0) >= n * 0.6, `#${e.id} 完整的只有 ${good.get(e.id)}／${n}`); }

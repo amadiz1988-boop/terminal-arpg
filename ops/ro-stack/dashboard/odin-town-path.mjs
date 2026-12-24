@@ -124,10 +124,10 @@ function shift(X, Y, side) {
   for (let k = 0; k < n; k++) { X[k] += move[k * 2]; Y[k] += move[k * 2 + 1]; }
 }
 // 走到第 b 格想回頭：照原路走回起點
-export function retrace(p, b) {
+export function retrace(free, p, b) {
   const at = along(p, b, {}), c = [at.x, at.y];
-  for (let k = p.n - 1; k > 0; k--) if (p.s[k] < b && k % 3 === 0) c.push(p.x[k], p.y[k]);
-  return trace(() => true, [...c, p.x[0], p.y[0]], 0);
+  for (let k = p.n - 1; k > 0; k--) if (p.s[k] < b) c.push(p.x[k], p.y[k]);
+  return trace(free, [...c, p.x[0], p.y[0]], 0);
 }
 // 走到第 s 格的位置與面向，寫進 out。k：上次在哪一段，每格往前找一點就到
 export function along(p, s, out) {
