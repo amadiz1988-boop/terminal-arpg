@@ -2841,7 +2841,8 @@ async function queueOwnershipCommand(
   }
   const allocation = action === 'allocate_stat_point' || action === 'allocate_skill_point';
   const strike = action === 'odin_strike';
-  const viewSwitch = action === 'odin_eye' || strike, portable = action === 'portable_open' || action === 'portable_transact'; // Native never compares a revision here (persistent_agent_state_begin_player_view_command).
+  const portable = action === 'portable_open' || action === 'portable_transact';
+  const viewSwitch = action === 'odin_eye' || strike; // Native never compares a revision here (persistent_agent_state_begin_player_view_command).
   if (allocation) {
     const capability = sessionCapabilities.read(account);
     if (!capability) throw new HttpError(503, 'PLAYER_STATE_UNAVAILABLE', 0, '', 'refused');
@@ -2851,7 +2852,7 @@ async function queueOwnershipCommand(
   // Native allocation uses domain admission; expected_revision is audit only, not a world CAS.
   const stateRevision = !allocation && !viewSwitch && !portable && body.expectedRevision === STATE_REVISION;
   const mirror = stateRevision && stateSseBroker.relay?.healthy ? stateSseBroker.live.mirror(charId) : null;
-  const expectedRevision = allocation || viewSwitch || portable ? 0 : stateRevision ? Number(mirror?.f?.rev) : Number(body.expectedRevision);
+  const expectedRevision = allocation || viewSwitch ? 0 : stateRevision ? Number(mirror?.f?.rev) : portable ? 0 : Number(body.expectedRevision);
   // Nothing is written yet and the answer depends on memory state only: a refusal (command-admission-mark.mjs).
   if (stateRevision && (!mirror || mirror.f?.rev == null))
     throw new HttpError(503, '系統狀態暫時無法讀取，已停止操作以保護角色', 0, '', 'refused');

@@ -143,7 +143,7 @@ export const COMMAND_TABLE = Object.freeze([
   // The portable storage and shop (Native process_portable_open / process_portable_transact): admitted like the view commands (0 world read, one INSERT, no revision
   // compared), wherever the character is and without stopping the hunt; the content comes as the window's snapshot.
   ...['portable_open', 'portable_transact'].map(action => Object.freeze({id: action.replace('_', '.'), method: 'POST', path: OWNERSHIP, match: Object.freeze({action}), kind: 'native', native: action,
-    entry: Object.freeze({gate: true}), stopFarm: false, cells: Object.freeze(action === 'portable_open' ? [] : ['inv', 'zeny']), replaces: Object.freeze([]), routeSet: false,
+    entry: Object.freeze({gate: true}), stopFarm: false, cells: Object.freeze([]), replaces: Object.freeze([]), routeSet: false,
     reasons: Object.freeze(['invalid_payload', 'invalid_transition', 'not_found', 'ownership_conflict', 'storage_error']),
     flow: 'F105', owner: 'W-RESULT', status: 'wired', film: null, filmFollow: null})),
   // Sight view switch (Native process_odin_eye): 0 world read, one INSERT, the result and the eye value are pushed.
