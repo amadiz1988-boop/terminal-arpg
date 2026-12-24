@@ -622,7 +622,9 @@ export function installStrike(env) {
     if (S !== ice) { thaw(ice); live(tick, g); return; }
     const t = now(), ms = t - S.t0; if (S.last) pace(t - S.last); S.last = t; if (gl.drawingBufferWidth !== S.w || gl.drawingBufferHeight !== S.h) { finish(); live(tick, g); return; } // 畫布換了大小：留著的那一幀沒了
     if (ms >= sealAt(S.T) || call(env.danger)) { if (ms < sealAt(S.T)) S.t0 = t - sealAt(S.T); thaw(); live(tick, g); return; } // 角色有危險：立刻合上
-    guard(() => { beats(strikeFrame(ms, S.T)); if (S.T.word && !S.inked && ms >= cutAt(S.T)) ink(); chores(ms >= cutAt(S.T)); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, S.w, S.h); paint(S.scene, ms); wake(); restore(); S.frames++; });
+    guard(() => { const f = strikeFrame(ms, S.T), held = f.beat !== 'hold' ? 0 : f.invert ? 2 : 1; beats(f); if (S.T.word && !S.inked && ms >= cutAt(S.T)) ink(); chores(ms >= cutAt(S.T));
+      if (!held || held !== S.held) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, S.w, S.h); paint(S.scene, ms); wake(); S.held = held; } // 全部凍住（hold）：每一層都釘在同一個值、命中的光（最長 0.7 秒）也早散完了，只有最後黑白反轉換一次，所以同一張只畫一次。畫布這一格沒人動，瀏覽器就留著上一張
+      restore(); S.frames++; });
   }
   // 每幀場景開始前：暖機、收尾、這一幀先藏主角（主角另外畫）
   function before() {
