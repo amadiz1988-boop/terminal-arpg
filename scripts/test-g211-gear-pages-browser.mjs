@@ -72,7 +72,9 @@ async function checks(transform) {
     // A tap opens 道具說明 also for an item with no picture (the tiles carry no names); the next tile can be tapped beside it; its button says the wear word.
     const detail = () => J(() => { const w = document.getElementById('cardArtPreview'); return w.classList.contains('hidden') ? null : [document.getElementById('itemDetailName').textContent, document.getElementById('cardArtPreviewAction').textContent.trim()]; });
     const tap = async i => { await page.click(`#inventoryList [data-inventory-index="${i}"]`); await page.waitForFunction(n => document.querySelector('#inventoryList .is-compared')?.dataset.inventoryIndex === String(n), i, {timeout: 3000}).catch(() => {}); return detail(); };
-    assert.deepEqual(await tap(5), ['劍', '穿上']); assert.deepEqual(await tap(3), ['厚衣', '換上'], 'the next tile, with the window open'); assert.deepEqual(await tap(7), ['甲衣', '卸下']);
+    assert.deepEqual(await tap(5), ['劍', '穿上']); assert.deepEqual(await tap(3), ['厚衣', '換上'], 'the next tile, with the window open');
+    const listed = () => J(() => [...document.querySelectorAll('#itemDetailStats > li')].map(row => row.firstChild.textContent)); // a figure stands once: in the comparison, or in the list when there is none
+    assert.ok(!(await listed()).includes('防禦'), 'compared: not listed as well'); assert.deepEqual(await tap(7), ['甲衣', '卸下']); assert.ok((await listed()).includes('防禦'), 'nothing to compare: listed');
     await page.keyboard.press('Escape'); assert.equal(await detail(), null);
 
     // 裝備: the same tiles by kind, and 服飾 on its own page.
@@ -97,7 +99,8 @@ async function checks(transform) {
   } finally { await fixture.close(); }
 }
 
-test('裝備 and 道具 pages', {timeout: 120000}, () => checks());
+const only = process.env.GEAR_PAGES_ONLY; // part of a mutant's name: run that one
+test('裝備 and 道具 pages', {timeout: 120000, skip: Boolean(only)}, () => checks());
 
 const MUTANTS = [
   ['worn equipment jumps to the front', 'gear-bag.js', 'a.place - b.place ||', 'a.place - b.place || Number(b.item.equipped) - Number(a.item.equipped) ||'],
@@ -109,14 +112,15 @@ const MUTANTS = [
   ['the card place is gone', 'player-items.js', "if (place) icon.append(mark('em', place[1]));", ''],
   ['倉庫 shows before the server can', 'gear-bag.js', 'lastState?.derived?.portableService === true && globalThis', 'globalThis'],
   ['倉庫 shows with no window to open', 'gear-bag.js', 'portableService === true && globalThis.openPortableService)', 'portableService === true)'],
-  ['four across', 'gear-page.css', 'grid-template-columns: repeat(5, minmax(0, 1fr));', 'grid-template-columns: repeat(4, minmax(0, 1fr));'],
+  ['four across', 'gear-page.css', 'flex: 1 0 66px; grid-template-columns: repeat(5,', 'flex: 1 0 66px; grid-template-columns: repeat(4,'],
   ['the plate runs under the keys', 'gear-page.css', '  & .gear-bag { display: grid; flex: 1 0 66px;', '  & .gear-bag { display: grid; flex: 1 0 900px;'],
   ['a free accessory side says 換上', 'gear-bag.js', 'compared.target === 136 &&', 'false &&'],
   ['a missing figure is compared as 0', 'gear-bag.js', "mine !== null && have !== null && (mine || have)", 'true'],
   ['the eye keeps the page canvas', 'liquid-page.mjs', '|| eye?.dataset.odinEye', ''],
-  ['a left page keeps its canvas', 'liquid-page.mjs', "!host.classList.contains('active') ||", 'false ||'],
+  ['a left page keeps its canvas', 'liquid-page.mjs', '!host.getClientRects().length ||', 'false ||'],
+  ['a figure stands in the list and in the comparison', 'gear-bag.js', "'卡片洞'))) row.remove();", "'卡片洞'))) row.isConnected;"],
 ];
-for (const [name, file, from, to] of process.env.GEAR_PAGES_CLEAN ? [] : MUTANTS) test(`mutant killed: ${name}`, {timeout: 120000}, async () => {
+for (const [name, file, from, to] of process.env.GEAR_PAGES_CLEAN ? [] : MUTANTS.filter(([name]) => !only || new RegExp(only).test(name))) test(`mutant killed: ${name}`, {timeout: 120000}, async () => {
   let hits = 0;
   await assert.rejects(() => checks((served, body) => { if (served !== file) return body; hits += body.split(from).length - 1; return body.replace(from, () => to); }), error => {
     assert.ok(hits >= 1, `mutation anchor not found in ${file}: ${from}`);

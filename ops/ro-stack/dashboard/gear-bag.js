@@ -44,6 +44,9 @@ function renderWornComparison(item, resolved) {
   if (compared.worn.some(({ rows }) => rows.some(row => row.label === '精煉') && rows.some(row => row.label === '防禦' || row.label === '攻擊')))
     nodes.push(Object.assign(document.createElement('small'), { textContent: '攻擊、防禦是裝備本身的數字，不含精煉和卡片。' }));
   box.replaceChildren(...nodes);
+  // One figure, one place: a field the comparison shows is not listed above it as well. The window writes the list anew each time it opens an item.
+  const shown = new Set(compared.worn.flatMap(({ rows }) => rows.map(({ label }) => label)));
+  for (const row of document.querySelectorAll('#itemDetailStats > li')) if (shown.has(row.firstChild.textContent.replace('插槽', '卡片洞'))) row.remove();
   return compared.full;
 }
 // The item window calls this when it opens an item, and with nothing when it closes: the comparison, a frame round what is being looked at (and round what it

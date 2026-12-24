@@ -11,7 +11,7 @@ export function mountLiquidPage(host, pieces) {
   const dressed = new Set();
 
   function wanted() {
-    if (refused || !host.classList.contains('active') || page.dataset.liquidGlass !== 'on' || still.matches || eye?.dataset.odinEye
+    if (refused || page.dataset.liquidGlass !== 'on' || still.matches || eye?.dataset.odinEye
       || !host.getClientRects().length || plate.scrollHeight > plate.clientHeight + 1) return '';
     return /url\("?([^")]+)"?\)/.exec(getComputedStyle(document.body).backgroundImage)?.[1] ?? '';
   }
