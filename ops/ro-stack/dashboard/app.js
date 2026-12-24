@@ -2271,7 +2271,7 @@ function drawEquipmentStats(stats, bonuses, details, derived) {
   ]);
   if (list.rowsDrawn === rows) return;
   list.rowsDrawn = rows;
-  $('#gearStatsToggle > b').textContent = lead.map(([label, value]) => `${label} ${[value].flat().join('')}`).join('　');
+  $('#gearStatsToggle > b').textContent = lead.map(([label, value]) => `${label}\u00a0${[value].flat().join('')}`).join('　');
   list.replaceChildren(...JSON.parse(rows).map(([label, value]) => {
     const row = document.createElement('div'), amount = document.createElement('b'), [number, bonus] = [value].flat();
     amount.textContent = number;

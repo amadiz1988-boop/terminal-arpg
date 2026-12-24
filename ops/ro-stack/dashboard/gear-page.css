@@ -129,7 +129,7 @@
   & #gearStatsToggle { display: flex; flex: 1; align-items: center; gap: 8px; height: 38px; padding: 0 4px; overflow: hidden; font-size: 13px; white-space: nowrap; }
   & #gearStatsToggle > span::after { content: '▾'; display: inline-block; margin-left: 4px; transition: rotate 200ms ease; }
   & #gearStatsToggle.is-open > span::after { rotate: 180deg; }
-  & #gearStatsToggle > b { overflow: hidden; color: var(--lg-ink); font: 700 13px/18px var(--glass-font); font-variant-numeric: tabular-nums; text-overflow: ellipsis; }
+  & #gearStatsToggle > b { flex: 1; height: 18px; overflow: hidden; color: var(--lg-ink); font: 700 13px/18px var(--glass-font); font-variant-numeric: tabular-nums; text-align: left; white-space: normal; word-break: keep-all; } /* no room: a whole figure goes, never half of one */
   & #gearStatsToggle.is-open > b { visibility: hidden; }
   & .gear-stats[hidden] { display: none; }
   & .gear-stats { position: relative; display: grid; grid-template-rows: repeat(6, 17px); grid-auto-flow: column; justify-content: space-between; column-gap: 12px; padding: 7px 12px; }
