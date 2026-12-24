@@ -84,7 +84,7 @@ export function createTownLife({ map = 'g8l_hub', clock, hero, camera = () => 0,
   }
   function take(e) { // 伺服器事件先經過這裡。true＝收著，不給 Legacy。路線檔還沒到也記，到了才知道誰已經站在那裡
     if (e.e === 'in' && e.kd === 'npc') { sent.set(e.id, e); return town !== null && meet(e)?.own === true; }
-    const p = classes.get(sent.get(e.id)?.cls), mine = p?.server === e.id;
+    const p = classes.get(sent.get(e.id)?.cls), mine = p !== undefined && p.server === e.id; // 打鬥的事件只有 s、t，沒有 id：不能讓 undefined 等於 undefined
     if (e.e === 'out') { sent.delete(e.id); if (mine) p.server = null; }
     return mine && p.own;
   }

@@ -531,7 +531,7 @@ const STAGE_BAD = {
   notReadyKept: [stageMutant('const teleport = ready && map === frame.map;', 'const teleport = map === frame.map;'), sameMapTeleport],
   immersiveFades: [stageMutant('    Background.cut = immersive.on();', '    Background.cut = false;'), immersiveTeleport], // R20
   godViewCuts: [stageMutant('    Background.cut = immersive.on();', '    Background.cut = true;'), sameMapTeleport],
-  settledUnset: [stageMutant(' Background.settled = () => !feed?.twWaiting?.() && !texturesLoading() && (!Background.behind || (!looks && !gfx?.baking?.()));', ''), arrivalVeil], // r5 (D31 r9: anchor text only)
+  settledUnset: [stageMutant(' Background.settled = () => !life?.waiting() && !feed?.twWaiting?.() && !texturesLoading() && (!Background.behind || (!looks && !gfx?.baking?.()));', ''), arrivalVeil], // r5 (D31 r9: anchor text only)
   texturesUnwaited: [stageMutant(' && !texturesLoading() && (', ' && ('), arrivalTextures], // r8 (D31 r9: anchor text only)
   readyBehind: [stageMutant('    ready: () => map !== null && ready && drawn > 0 && !Background.behind,', '    ready: () => map !== null && ready && drawn > 0,'), loadingPage], // r9
   waitingBehind: [stageMutant('!(ready && drawn > 0 && !Background.behind))), //', '!(ready && drawn > 0))), //'), loadingPage], // r9: the page stops waiting (no picture, no bar) while the hold runs

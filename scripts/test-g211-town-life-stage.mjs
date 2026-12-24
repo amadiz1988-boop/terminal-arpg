@@ -50,6 +50,13 @@ void test('開關：沒寫＝開；?life=old 關、記在裝置上；?life=new �
   const locked = { getItem() { throw new Error('無痕'); }, setItem() { throw new Error('無痕'); } }; assert.equal(lifeChoice('', locked), true); assert.equal(lifeChoice('?life=old', locked), false);
 });
 
+void test('不是名單上的事件（打鬥只有 s、t，沒有 id；怪、玩家）一律放過，資料到了沒都一樣', async () => {
+  for (const load of [undefined, () => Promise.reject(new Error('404'))]) {
+    const w = world(load ? { load } : {}); for (const e of [{ e: 'act', s: 150000, t: 7, dmg: 5 }, { e: 'mv', id: 7 }, { e: 'out', id: 7 }]) assert.equal(w.life.take(e), false, JSON.stringify(e));
+    await settle(); for (const map of ['prt_fild08', 'g8l_hub']) { w.life.enter(map); assert.equal(w.life.take({ e: 'act', s: 150000, t: 7, dmg: 5 }), false, map); }
+  }
+});
+
 void test('剛進地圖：資料先到。畫面出來時人就在該在的位置，伺服器送的那幾位收著不畫；一路走動、進屋出屋都恰好一個', async () => {
   const w = world(); await settle(); w.base(); assert.equal(w.life.waiting(), true, '載入畫面等人到齊'); for (let k = 0; k < 40; k++) { w.frame(); w.one(); }
   assert.equal(w.life.waiting(), false); w.one(true); assert.ok(w.walkers() >= 6, `畫面上 ${w.walkers()} 位`); assert.equal(w.loads, 1);
