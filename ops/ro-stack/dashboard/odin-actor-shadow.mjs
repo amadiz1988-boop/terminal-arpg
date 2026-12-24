@@ -181,7 +181,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
     gl.activeTexture(gl.TEXTURE0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
   }
-  function forget() { people = new WeakMap(); layTex.length = layShape.length = textures.length = frames.length = data.length = own.length = drawn.length = 0; tiles = 0; fresh = false; printed.own.length = 0; }
+  function forget() { people = new WeakMap(); layTex.length = layShape.length = textures.length = pics.length = data.length = own.length = drawn.length = 0; tiles = 0; fresh = false; printed.own.length = 0; }
   function drop() { if (tex) { gl.deleteTexture(tex); gl.deleteFramebuffer(fb); } tex = fb = null; forget(); }
 
   // 模型做的地板（橋、樓梯、高台）：走路格比地面網格高出一截，其他地方兩邊一樣高。烘焙檔記的是地面網格的光，橋底下整片在橋的影子裡，拿來算橋面影子就不見了 → 那幾格當沒被擋住的陽光算
@@ -195,7 +195,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
 
   // ---- 角色那一輪：記下每個人這一幀畫了哪些圖（SpriteBatch.js:36-48 一筆 24 個 float 的格式）
   let opened = false, recording = false, cur = null, original = null, n = 0, fresh = false;
-  const data = [], at = [], textures = [], frames = [], lay = new Float32Array(A.layers * 12), layTex = [], layShape = [], box = [0, 0, 0, 0], cast = []; // cast＝上一輪畫出來的人，照畫的順序：下一幀算影子只看他們，不再把全場（特效、掉落物也在裡面）翻一遍
+  const data = [], at = [], textures = [], pics = [], lay = new Float32Array(A.layers * 12), layTex = [], layShape = [], box = [0, 0, 0, 0], cast = []; // cast＝上一輪畫出來的人，照畫的順序：下一幀算影子只看他們，不再把全場（特效、掉落物也在裡面）翻一遍
   let lays = 0, round = 0, people = new WeakMap(); // 實體 → 牠的剪影與影子（round＝哪一輪畫的；沒畫到的那一輪就沒有影子）
   // FPS-4 f（12/23 畫面沒變就不重畫）：printed＝上一次真的畫進遮罩的那批（人物站著不動、太陽每秒才走一點點，就一直沿用）。
   // parts、redone：玩家的合成圖是同一張貼圖原地換內容（EntityComposer.js:150-205），看貼圖看不出換了沒，所以記它是哪些圖層拼的。
@@ -203,7 +203,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
   const record = SpriteBatch.record;
   SpriteBatch.record = function (queue, texture, palette, w, h, one, depthTest, depthMask, flat) {
     const d = record.call(this, queue, texture, palette, w, h, one, depthTest, depthMask, flat);
-    if (cur && queue === SpriteBatch.MAIN) { data[n] = d; at[n] = SpriteBatch.offset; frames[n] = texture ? null : SpriteRenderer.image?.frame; textures[n++] = texture; } // 值是呼叫端接著才寫（SpriteRenderer.js:177-199），等這個人畫完再讀
+    if (cur && queue === SpriteBatch.MAIN) { data[n] = d; at[n] = SpriteBatch.offset; pics[n] = texture ? null : SpriteRenderer.image?.frame; textures[n++] = texture; } // 值是呼叫端接著才寫（SpriteRenderer.js:177-199），等這個人畫完再讀
     return d;
   };
   // 玩家的圖層先合成一張（EntityComposer.js:39 capture），那張有補到 2 的次方的空白：外框照各層原本的大小量
@@ -227,7 +227,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
       lay[j] = d[o + 4]; lay[j + 1] = -(d[o + 5] + 0.5); lay[j + 2] = d[o + 6]; lay[j + 3] = d[o + 7]; // 中心（y 往上）、寬高（SpriteBatch.vs：position.y -= aOffsetSize.y + 0.5）
       for (let k = 4; k < 8; k++) lay[j + k] = d[o + 8 + k];
       lay[j + 8] = d[o + 20] || (d[o + 22] === -1 ? 0 : 3); lay[j + 9] = d[o + 21]; lay[j + 10] = d[o + 16];
-      layShape[lays] = shapeOf(frames[i]); layTex[lays++] = textures[i];
+      layShape[lays] = shapeOf(pics[i]); layTex[lays++] = textures[i];
     }
     n = 0;
     const l = whole ? box[0] : q.x1, r = whole ? box[1] : q.x2, b = whole ? box[2] : q.y2, t = whole ? box[3] : q.y1;
