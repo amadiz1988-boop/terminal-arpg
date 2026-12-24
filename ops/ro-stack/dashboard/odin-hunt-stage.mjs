@@ -29,7 +29,7 @@ import glMatrix from './vendor/rbl/Utils/gl-matrix.js';
 import WebGL from './vendor/rbl/Utils/WebGL.js';
 import DB from './vendor/rbl/DB/DBManager.js';
 import GraphicsSettings from './vendor/rbl/Preferences/Graphics.js';
-import { installCinema, reducedMotion } from './odin-cinema-stage.mjs';
+import { installCinema } from './odin-cinema-stage.mjs';
 import { isCave, setSkyCave } from './odin-gfx-sky.mjs';
 import { createHuntDirector, enclosed, createPipPacer, legacyCamera, pipRect, eyeProjection, spriteSize, bring, SIZE } from './odin-hunt-director.mjs';
 import { LAYOUTS, inset, bbox, createComicGuard } from './odin-hunt-comic.mjs';
@@ -297,7 +297,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     size: () => [Altitude.width || 400, Altitude.height || 400],
     steady: () => reel.steady(), // 諸神黃昏斷界的圈正在縮：不換鏡、不離場（看不到主角、出事回主機照樣切；手指按下之後只剩出事會切）
     aspect: () => Renderer.width / Math.max(1, Renderer.height),
-    reduced: reducedMotion, indoor: () => DB.isIndoor(Camera.currentMap), cave: () => cave, hpLow: cinema.hooks.hpLow, hide: cinema.hooks.hide,
+    indoor: () => DB.isIndoor(Camera.currentMap), cave: () => cave, hpLow: cinema.hooks.hpLow, hide: cinema.hooks.hide,
     blocked: () => OccluderFade.getStrength() >= 0.5, // 原廠的遮擋查詢（OccluderFade.js:150-160）：連續 75 ms 以上有地物在鏡頭與注視點之間
     pip: () => !reel.busy() && !tilt.on(), pov: () => !reel.busy() && !tilt.on(), // 霧出現後不離場、不進怪物視角：主角要在畫面裡；鏡頭正從玩家手上接回來也先不要
     panels: () => (!reel.busy() && !tilt.on() && guard.allowed(Renderer.tick) ? [0, 5, 3][pacer.level()] : 0), tops, body: id => bodies.get(id === 'hero' ? Session.Entity : EntityManager.get(id))?.size ?? null, // 漫畫分格的格數上限：順的 5 格、幀率低的 3 格（真的卡死由 guard 收回）

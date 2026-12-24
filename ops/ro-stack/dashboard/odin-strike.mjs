@@ -20,13 +20,13 @@ import { nebulaBag } from './odin-strike-nebulae.mjs';
 import { ATLAS, NUM, badDamage, loadNumbers, numberQuads, planNumbers } from './odin-strike-numbers.mjs';
 
 // ★秒數全部在這張表（ms）：still 靜、word 招式名稱六個字砸下、hold 全部凍住（最後 WORD.invert 毫秒黑白反轉）、cut 斷、shatter 碎（後面約四成是懸浮）、join 倒吸、roll 合上＋傷害數字、heal 癒合。靜～倒吸之間世界定格，合上（sealAt）才恢復。
-// sum 中文總傷害（R30；沒有總傷害就跳過這一拍）。std 標準約 12.4 秒、slow 更慢約 15 秒、short 短版約 6 秒（不演名稱；只給減少動態與試玩頁用，正式出招每一刀都是 std：使用者 12/23）。撞擊類的瞬間（線衝出 60、字與字 170／85、錯開 120、掠過鏡頭 280）都是固定毫秒。
+// sum 中文總傷害（R30；沒有總傷害就跳過這一拍）。std 標準約 12.4 秒、slow 更慢約 15 秒、short 短版約 6 秒（不演名稱；只給試玩頁用，正式出招每一刀都是 std：使用者 12/23）。撞擊類的瞬間（線衝出 60、字與字 170／85、錯開 120、掠過鏡頭 280）都是固定毫秒。
 export const TEMPO = Object.freeze({
   std: Object.freeze({ still: 400, word: 1350, hold: 670, cut: 1400, shatter: 2400, join: 700, roll: 1600, sum: 2000, heal: 1900 }),
   slow: Object.freeze({ still: 500, word: 1500, hold: 800, cut: 1750, shatter: 3000, join: 800, roll: 1900, sum: 2300, heal: 2450 }),
   short: Object.freeze({ still: 350, word: 0, hold: 0, cut: 600, shatter: 850, join: 350, roll: 1000, sum: 1950, heal: 850 }),
 });
-// 減少動態（或換不了定格）：不定格、不位移，只有金色斷痕、數字、總傷害。合上的時刻和 T 一樣（伺服器照那一刻扣血）
+// 換不了定格（場景的回呼被別人換走）：不定格、不位移，只有金色斷痕、數字、總傷害。合上的時刻和 T 一樣（伺服器照那一刻扣血）
 export const calmed = T => ({ still: sealAt(T) - 3, word: 0, hold: 0, cut: 1, shatter: 1, join: 1, roll: 850, sum: 1000, heal: 1 });
 // 字圖還沒載到：照沒有名稱的演，不等。省下的時間分給斷和碎，合上的時刻不變
 export const wordless = T => { if (!T.word) return T; const spare = T.word + T.hold - T.still; return { ...T, still: T.still * 2, word: 0, hold: 0, cut: T.cut + Math.round(spare * 0.25), shatter: T.shatter + spare - Math.round(spare * 0.25) }; };
@@ -320,7 +320,7 @@ export function installStrike(env) {
   const nextUp = () => (!notes ? null : used ? (nextLook ??= call(env.style)?.look ?? drawLook(style?.look)) : style?.look ?? null), dressed = (look = style?.look) => Boolean(look && warmed.has(look) && notes?.ready(look));
   const bare = () => { const look = nextUp(); return look && !dressed(look) ? look : null; }, dress = () => { const look = bare(); if (look && !notes.ready(look)) void prep.turn().then(() => notes?.prepare(gl, look)); }; // bare：抽到了、還沒備好的那一種
   function soak(look) { // 第一次畫驅動程式才真的編：在暫存的小畫布先畫一次（五種手勢同一支程式）。編不過＝不用新外觀，遊戲照跑
-    try { warmUp(null, () => notes.ring({ gl, q: { goal: 78, goalA: 1, band: 0, edge: 90, edgeA: 1, hot: 0, lamp: -1, ghost: 0, ghostA: 0, tint: null, burst: -1, side: -1, dark: 0 }, at: { x: 196, y: 400, over: 0 }, kind: 'disc', box: { w: 393, h: 852 }, t: 0, look })); warmed.add(look); } catch (error) { console.error('[odin-strike] notes', error); notes.destroy(); notes = null; }
+    try { warmUp(null, () => notes.ring({ gl, q: { goal: 78, goalA: 1, band: 0, edge: 90, edgeA: 1, hot: 0, ghost: 0, ghostA: 0, tint: null, burst: -1, side: -1, dark: 0 }, at: { x: 196, y: 400, over: 0 }, kind: 'disc', box: { w: 393, h: 852 }, t: 0, look })); warmed.add(look); } catch (error) { console.error('[odin-strike] notes', error); notes.destroy(); notes = null; }
   }
   let S = null, level = 0, seedNext = null, idle = null, tier = 0, lowered = 0, fullAt = Infinity, warm = [], loadingNeb = null, spent = 0; const slow = [], prep = createPrep(); // lowered：上次降級的時刻；fullAt：神力滿的那一刻；warm：送去編、還沒畫過一次的程式 { ok, run }
   const call = (fn, ...a) => { try { return fn?.(...a); } catch (error) { console.warn('[odin-strike]', error); return undefined; } };
@@ -397,10 +397,10 @@ export function installStrike(env) {
   // ---- 一刀 ----
   const box = env.view ?? env.size, std = () => (call(env.quality) === 'eco' ? 1 : 0), lod = () => TIERS[Math.min(2, Math.max(std(), tier))];
   const local = (pts, b = env.size()) => pts.map(p => ({ x: p.x - b.left, y: p.y - b.top, t: p.t }));
-  function begin(pts) { ensure(); prep.finish(); hud.prepare(call(env.hud) ?? []); call(env.onTouch); S = { mode: 'draw', pts: local(pts), t0: now(), reduced: Boolean(call(env.reduced)), moved: now() }; call(env.sound, 'draw'); heart.touch(now()); hint.hide(); }
+  function begin(pts) { ensure(); prep.finish(); hud.prepare(call(env.hud) ?? []); call(env.onTouch); S = { mode: 'draw', pts: local(pts), t0: now(), moved: now() }; call(env.sound, 'draw'); heart.touch(now()); hint.hide(); }
   function release(pts, lay = null) { // lay：哪一種手勢排在哪（odin-strike-gesture.mjs layout）；收圈、鍵盤沒有
-    ensure(); prep.finish(); const b = env.size(), seed = (seedNext ?? (view.crypto?.getRandomValues?.(new Uint32Array(1))[0] ?? Date.now())) >>> 0; seedNext = null; const calm = Boolean(call(env.reduced)), plan = calm ? TEMPO.short : TEMPO[call(env.tempo)] ?? TEMPO.std, T = calm ? calmed(plan) : R.words ? plan : wordless(plan), rnd = rng(seed), L = strikeLine(local(pts, b), b.w, b.h, rnd), h = call(env.hero), hero = h ? [h.x, h.y - h.h * 0.45] : [b.w / 2, b.h / 2], q = lod(), D = PIECES;
-    S = { mode: 'run', t0: now(), T, L, seed, hero, reduced: calm, pts: local(pts, b), said: {}, streaks: [], frames: 0, rows: 0 }; level = 0; grace = 0; held = false; heart.reset(); hint.hide(); holdTip.hide(); open = false; used = true; call(env.ready, false);
+    ensure(); prep.finish(); const b = env.size(), seed = (seedNext ?? (view.crypto?.getRandomValues?.(new Uint32Array(1))[0] ?? Date.now())) >>> 0; seedNext = null; const plan = TEMPO[call(env.tempo)] ?? TEMPO.std, T = R.words ? plan : wordless(plan), rnd = rng(seed), L = strikeLine(local(pts, b), b.w, b.h, rnd), h = call(env.hero), hero = h ? [h.x, h.y - h.h * 0.45] : [b.w / 2, b.h / 2], q = lod(), D = PIECES;
+    S = { mode: 'run', t0: now(), T, L, seed, hero, reduced: false, pts: local(pts, b), said: {}, streaks: [], frames: 0, rows: 0 }; level = 0; grace = 0; held = false; heart.reset(); hint.hide(); holdTip.hide(); open = false; used = true; call(env.ready, false);
     // 本體只劈得了一條線：折返的第二刀、轉盤其餘的一整圈交給同一支 ribbon（paint），同一格落下、一樣亮
     const two = lay?.cross ? strikeLine(lay.cross.map(([x, y], i) => ({ x, y, t: i * 12 })), b.w, b.h, rng(seed + 1)) : null, hoop = lay?.kind === 'spin' ? { c: lay.c, R: lay.R } : null, arc = S.pts.map(p => [p.x, p.y]);
     S.more = (w, reach) => (two ? [bladePoints(two, w, reach)] : hoop ? loopCut(hoop, arc, w * L.S + 0.33, reach) : []); S.wide = two && !two.path ? 150 : 54;
@@ -577,7 +577,7 @@ export function installStrike(env) {
   const strokes = more => ({ gl, box: box(), t: now(), eco: call(env.quality) === 'eco', over: middle().over, look: style?.look, mask: masked && { tex: mask.tex, box: masked.box, span: masked.span }, word: pop.box(), ...more });
   const wake = () => { rings(heart.ring(now())); const hit = gesture.scene(now())?.hit; if (hit) notes?.paint(strokes({ scene: { kind: hit.lay.kind, lay: hit.lay, hit, live: false } })); };
   // 抓節奏的環（q：odin-strike-ready.mjs ring）→ 著色器要的數字；有負片的格子併在 pulse 那一趟畫
-  const runeH = (q, u) => 15 * u * clamp(Math.sqrt(q.edge / (q.goal || 1)), 0.9, 2), ringU = (q, g) => (q && !dressed() && R?.runes ? { uRing: 1, uGoal: [q.goal, q.band, q.goalA, q.hot], uShrink: [q.edge, q.edgeA, runeH(q, g.short / 430), 0], uGhost: [q.ghost, q.ghostA, 0, 0], uTint: q.tint ?? [1, 1, 1], uSide: q.side, uDark: q.dark, uOver: g.over, uSpin: now() / 90000 % 1, uLamp: q.lamp, uBurst: q.burst, uRunes: { unit: 2, tex: R.runes } } : { uRing: 0 });
+  const runeH = (q, u) => 15 * u * clamp(Math.sqrt(q.edge / (q.goal || 1)), 0.9, 2), ringU = (q, g) => (q && !dressed() && R?.runes ? { uRing: 1, uGoal: [q.goal, q.band, q.goalA, q.hot], uShrink: [q.edge, q.edgeA, runeH(q, g.short / 430), 0], uGhost: [q.ghost, q.ghostA, 0, 0], uTint: q.tint ?? [1, 1, 1], uSide: q.side, uDark: q.dark, uOver: g.over, uSpin: now() / 90000 % 1, uBurst: q.burst, uRunes: { unit: 2, tex: R.runes } } : { uRing: 0 });
   function rings(q) { // 只有環的格子（空拍、省電、丙）：只畫環附近那一塊，不用留畫面的副本
     if (q && dressed()) { notes.ring(strokes({ q, at: middle(), kind: style.kind })); return; } if (!q || !prog.ring || !R?.runes) return; const b = box(), g = middle(), u = g.short / 430, h = runeH(q, u), far = Math.max(q.goalA || q.hot ? q.goal + q.band + 40 * u : 0, q.edgeA ? q.edge + h + 14 * u : 0, q.ghostA ? q.ghost + 14 * u : 0, q.burst >= 0 ? q.goal + 170 * u : 0); if (!(far > 0)) return; const m = S?.mode === 'run' ? null : masked;
     shade(prog.ring, { uRes: [b.w, b.h], uC: [g.x, g.y], uFar: far, uUnit: u, ...ringU(q, g), uHero: { unit: 1, tex: m ? mask.tex : null }, uBox: m?.box ?? [0, 0, 0, 0], uSpan: m?.span ?? [1, 1] });
@@ -589,7 +589,7 @@ export function installStrike(env) {
   function guide(show) {
     const over = (text, lit = false, key = text) => holdTip.at(fixed(key, () => { const c = middle(), h = call(env.hero), b = box(); return [c.x, tipTop(c, h, pop.slot(h ?? { x: b.w / 2, y: b.h / 2, h: 0 }, c.y - c.r - 24))]; }), text, 0, lit);
     if (S?.mode !== 'run' && !(S?.fade && !grace) && heart.mode() === 'touch') { note = null; over(ask, true, pin?.key.startsWith('ring') ? pin.key : 'ring'); return; } if (note && S?.mode !== 'run' && now() < note.until && !call(env.hidden)) { over(note.text); return; } note = null; const lay = show?.live ? show.lay : null;
-    if (waiting()) { const p = heart.phase(now()); over(wounded > 2 ? TIPS.slash : call(env.reduced) ? TIPS.calm : TIPS.ring, p?.turn >= 0 && Math.abs(p.dt) <= RHYTHM.great, `ring${p?.turn}`); return; }
+    if (waiting()) { const p = heart.phase(now()); over(wounded > 2 ? TIPS.slash : TIPS.ring, p?.turn >= 0 && Math.abs(p.dt) <= RHYTHM.great, `ring${p?.turn}`); return; }
     if (lay?.spots) { const n = show.deadAt === null ? show.dts.length : 0, text = TIPS.tap[n], at = lay.spots[n]; if (!text) { holdTip.at(null); return; } // 連點：跟著現在該點的那一個走
       holdTip.at(at, text, fixed(text, () => tapGap(lay, n, call(env.hero), box().w, box().h))); return; }
     pin = null; if (lay?.c) holdTip.at(show.ghost || (show.u === null && show.open) ? pressAt(lay) : null); else holdTip.at(null);
@@ -658,7 +658,7 @@ export function installStrike(env) {
 
   // 身上的星雲（odin-strike-aura.mjs）：什麼時候畫、畫在場景的哪一層由接線端決定（odin-strike-stage.mjs）；負片的遮罩與定格時的主角那一張也一起畫，所以跟主角一樣一直是彩色
   // 這一刀演完之前身上先沒有：這招打倒的怪會馬上算進下一輪，舊的那張不要在跳數字時又長回來；演完換下一張才從頭長
-  let mood = 'full', rough = false; // 省電、出招時一直慢（降到最低那級）＝只留腳下；減少動態＝不轉；rough 開始吃力（自己降了一級、或平衡器降到第二級以下）＝雲的小圖先減半。跟著 look() 隔一陣子看一次，不每格問
+  let mood = 'full', rough = false; // 省電、出招時一直慢（降到最低那級）＝只留腳下；rough 開始吃力（自己降了一級、或平衡器降到第二級以下）＝雲的小圖先減半。跟著 look() 隔一陣子看一次，不每格問
   const aura = createAura({ gl, now, bitmap, texture, turn: () => prep.turn(), ground: env.ground, level: () => (S?.mode === 'run' ? 0 : level), art: () => pick, program: () => (prog.aura?.checked ? prog.aura : null),
     look: () => mood, main: () => main, rough: () => rough, lit() { const c = heart.shown(); return c ? Math.max(c.glow ?? 0, c.full ? 0.7 : 0.4) : 0; } });
 
@@ -669,14 +669,14 @@ export function installStrike(env) {
     aside: () => Boolean(call(env.side)) || (level >= 1 && gate.on()) || Boolean(call(env.hidden)) }); // 小跳先等著：主畫面是離場空拍、漫畫分格；滿了而且怪夠多（節拍優先）；收起來
   // 負片、等級字立刻沒有、音樂回來（不收放）：演完、換圖、關眼、切走、出錯都走這裡，下一格就是彩色
   const settle = again => { heart.reset(); hint.hide(); holdTip.hide(); note = pin = null; grace = 0; held = false; pop.hide(); view.clearTimeout(pardoned); if (ducked || again) { ducked = 0; call(env.duck, 0); } }, cancel = () => { finish(); settle(); gesture.reset(); };
-  // 收圈以外的四種手勢（odin-strike-gesture.mjs）。外觀沒備好、圈畫不出來、減少動態＝一律收圈
-  const playing = () => (dressed() && wounded <= 2 && !call(env.reduced) ? style.gesture : 'ring');
+  // 收圈以外的四種手勢（odin-strike-gesture.mjs）。外觀沒備好、圈畫不出來＝一律收圈
+  const playing = () => (dressed() && wounded <= 2 ? style.gesture : 'ring');
   const gesture = createGesture({ now, env: { size: () => env.size(), view: box, goal: () => (call(env.hero) ? middle() : null), mobs: () => call(env.mobs) ?? [], shown: env.shown ?? shownStore(), land: r => api.land(r), redraw() { style = { ...style, gesture: drawGesture(prior, Math.random, g => g !== 'tap') }; tell(); },
     beat(name, i, ahead) { call(env.sound, name, i, ahead); buzz(name === 'lub' ? 22 : 10, ahead); } } });
   const lot = () => { prior = style?.gesture ?? null; row = drawStyle(row); const look = nextUp(); nextLook = null; return { ...row, gesture: drawGesture(prior, Math.random, gesture.can), look }; }; // 每次集滿抽一次：玩法、收圈的樣式、外觀各抽各的
   let open = false, ducked = 0; // open：現在可以出招（滿了、備好了、怪夠多、主畫面是主角那一幕、沒有收起來）；休息中也算（碰一下就從頭開始數）
   function tell() {
-    const full = level >= 1 && prepared() && gate.on() && !call(env.hidden); call(env.ready, full); open = full && !call(env.side) && S?.mode !== 'run'; if (open && style.look && !dressed()) style = { ...style, gesture: 'ring', look: null }; /* 等到期限還沒備好：這一輪就用舊的環，途中才到也不換 */ const kind = playing(); heart.set(open && kind === 'ring', now(), Boolean(call(env.reduced)), call(env.quality) === 'eco'); gesture.set(open, kind); if (!open) hint.hide();
+    const full = level >= 1 && prepared() && gate.on() && !call(env.hidden); call(env.ready, full); open = full && !call(env.side) && S?.mode !== 'run'; if (open && style.look && !dressed()) style = { ...style, gesture: 'ring', look: null }; /* 等到期限還沒備好：這一輪就用舊的環，途中才到也不換 */ const kind = playing(); heart.set(open && kind === 'ring', now(), call(env.quality) === 'eco'); gesture.set(open, kind); if (!open) hint.hide();
   }
   // 按中之後放開、劃太短：節奏已經中了，負片與等級照留，graceMs 內再落指劃一刀照樣出招（使用者 12/25：點一下就放開，什麼都沒發生）。從第一次放開算，真的劃過（太短）才重新算
   let grace = 0, held = false; const linger = (text, again) => { held = false; ask = text; if (!grace || again) grace = now() + TIPS.graceMs; };
@@ -686,7 +686,7 @@ export function installStrike(env) {
   const prey = () => { if (env.crowd) return call(env.crowd) ?? 0; const b = box(); return (call(env.mobs) ?? []).filter(m => m.prey !== false && m.x > 0 && m.x < b.w && m.y > 0 && m.y < b.h).length; }; // 打得到的一般怪（王、別人正在打的、死的不算）
   function look() { // 有神力時隔一陣子看一次要不要收起；蓄到七成起才數怪
     if (!S && tier && call(env.rested) && now() - lowered > STRIKE.easeMs) { tier = 0; slow.length = 0; } // 忙完了：分級回到玩家選的。演到一半不變樣；要在算 mood 之前，身上的星雲才同一次就回到完整
-    first(); mood = call(env.quality) === 'eco' || tier > 1 ? 'feet' : call(env.reduced) ? 'still' : 'full'; rough = tier > 0 || call(env.rested) === false; if (level >= STRIKE.preload && !gesture.engaged()) gate.update(prey(), now()); if (!S) tell();
+    first(); mood = call(env.quality) === 'eco' || tier > 1 ? 'feet' : 'full'; rough = tier > 0 || call(env.rested) === false; if (level >= STRIKE.preload && !gesture.engaged()) gate.update(prey(), now()); if (!S) tell();
   }
   const watchOn = () => { if (watcher !== null) return; const beat = () => { watcher = null; if (!level) return; look(); watcher = view.setTimeout(beat, level < STRIKE.preload ? 1000 : STRIKE.crowd.everyMs); }; beat(); };
   const back = () => { S = { mode: 'draw', pts: [], fade: now(), gone: 1 }; heart.fill(middle().full); heart.drop(now()); level = 1; tell(); watchOn(); }; // 伺服器拒絕：退回就緒的樣子

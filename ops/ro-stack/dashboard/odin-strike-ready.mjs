@@ -52,15 +52,15 @@ export function beatAt(ms, { outMs, holdMs, inMs }) {
 // beat(name, i, 還要等幾毫秒)：該打鼓了：step 小跳、step2 收回、count 預告、lub 斬那一下；hint()：該示範劃法了；aside()：現在不要小跳，先記著，可以了再跳最新的那一關
 // style()：這一次集滿抽到的 { kind, pace }。kind＝'disc' 甲（負片是環裡面那一塊，往主角縮）、'iris' 乙（負片在環外面，從四周合攏）、'ring' 丙（只有環，重疊那一下負片才從主角張開）
 export function createHeart({ beat = () => {}, hint = () => {}, aside = () => false, style = () => STYLES[0] } = {}) {
-  let mode = 'off', t0 = 0, last = -Infinity, index = 0, from = { r: 0, k: 1 }, calm = false, eco = false, queued = null, shown = null; const said = new Set(); // last 上一次負片的起點；queued 太密、或主畫面不是主角時的小跳：先記著
+  let mode = 'off', t0 = 0, last = -Infinity, index = 0, from = { r: 0, k: 1 }, eco = false, queued = null, shown = null; const said = new Set(); // last 上一次負片的起點；queued 太密、或主畫面不是主角時的小跳：先記著
   let tune = null, lap = null, goal = 0, hit = null, miss = null, drum = -1, seen = null, wasMs = null, jam = null, touched = 0, asleep = false, until = 0; // 這一輪的速度與樣式、第幾圈、目標環多大、命中在哪、這一圈 MISS 在哪、打到第幾拍、上一格畫的環、上一格的時刻、哪一圈畫面卡過、哪一圈有人碰、休息中、這一圈的判定窗到幾點
   const say = (key, call) => { if (!said.has(key)) { said.add(key); call(); } }; // 每一下只叫一次
-  const enter = (next, t) => { from = shown ? { r: shown.r, k: shown.k, flip: shown.flip, core: shown.core } : { r: 0, k: calm ? 0 : 1 }; mode = next; t0 = t; drum = -1; lap = wasMs = jam = null; touched = until = 0; said.clear(); };
+  const enter = (next, t) => { from = shown ? { r: shown.r, k: shown.k, flip: shown.flip, core: shown.core } : { r: 0, k: 1 }; mode = next; t0 = t; drum = -1; lap = wasMs = jam = null; touched = until = 0; said.clear(); };
   const begin = t => { const { kind, pace } = style(); tune = { kind, ...PACE[pace] }; enter('beat', Math.max(t, last + HEART.gapMs) + RHYTHM.lead); }; // 環提早 lead 畫：第一圈也從頭開始，兩次負片的起點才真的隔 3 秒
   const drums = (p, tag, first, second, i) => { say(`${tag}a`, () => beat(first, i)); if (p.phase === 'in' || p.phase === 'glow') say(`${tag}b`, () => beat(second, i)); }; // 畫面卡一格跳過了某一段：該打的照樣打
   // 抓節奏的這一刻。flip 負片在環外面、core 環裡那一塊變負片幾成、wave 邊緣多霧（越靠近目標越乾淨，才看得準）。
-  // ring：goal 目標環半徑、band 帶子半寬＝Perfect 的範圍、edge 縮圈半徑、*A 亮度、hot 重疊那一下多亮、lamp 亮幾段（−1＝不是這種）、ghost 你按在哪、tint 哪一級的顏色、burst 碎了幾成（−1＝沒有）、side 符文在縮圈的外側還是內側、dark 目標環襯暗底（背後是彩色的世界時）
-  const blank = () => ({ goal, goalA: 0, band: 0, edge: 0, edgeA: 0, hot: 0, lamp: -1, ghost: 0, ghostA: 0, tint: null, burst: -1, side: tune.kind === 'iris' ? 1 : -1, dark: tune.kind === 'disc' && !eco && !calm ? 0 : 1 });
+  // ring：goal 目標環半徑、band 帶子半寬＝Perfect 的範圍、edge 縮圈半徑、*A 亮度、hot 重疊那一下多亮、ghost 你按在哪、tint 哪一級的顏色、burst 碎了幾成（−1＝沒有）、side 符文在縮圈的外側還是內側、dark 目標環襯暗底（背後是彩色的世界時）
+  const blank = () => ({ goal, goalA: 0, band: 0, edge: 0, edgeA: 0, hot: 0, ghost: 0, ghostA: 0, tint: null, burst: -1, side: tune.kind === 'iris' ? 1 : -1, dark: tune.kind === 'disc' && !eco ? 0 : 1 });
   function chase(ms, g) {
     const R = RHYTHM, { step, loop, kind } = tune, n = Math.floor((ms + R.ahead) / step), b = n % loop, { turn, u, dt, lead } = rhythmAt(ms + R.lead, tune); // 畫的是「看到的那一刻」
     if (wasMs !== null && ms - wasMs > step) jam = turn; wasMs = ms; // 畫面卡住超過一拍：這一圈看不到怎麼縮的，作廢，按偏了也不算 MISS
@@ -68,11 +68,10 @@ export function createHeart({ beat = () => {}, hint = () => {}, aside = () => fa
     if (!asleep && n > drum) { drum = n; if (b <= R.counts && Math.floor(n / loop) - touched < R.patience) beat(b < R.counts ? 'count' : 'lub', b < R.counts ? b : n < loop ? 0 : 1, Math.max(0, n * step - ms)); } // 提早排進聲音時鐘：不受一格畫面多長影響
     if (asleep || turn < 0) { if (lap === null) goal = g.goal; lap = turn; return { r: 0, k: 0, glow: 0, zoom: 1, duck: 0, full: false, ring: { ...blank(), goalA: R.idle } }; } // 休息中、或還沒開始數（兩次負片要隔 3 秒）：只有金環
     if (turn !== lap) { lap = turn; goal = g.goal; miss = null; last = Math.max(last, t0 + turn * loop * step); } // 環多大一輪只定一次：途中鏡頭推拉，目標不跟著變
-    if (!calm && !miss) { if (dt >= 0 && dt < R.great) say(`m${turn}`, hint); else if (u >= R.hintMs && dt < 0) say(`d${turn}`, hint); }
+    if (!miss) { if (dt >= 0 && dt < R.great) say(`m${turn}`, hint); else if (u >= R.hintMs && dt < 0) say(`d${turn}`, hint); }
     until = t0 + ms + lead + R.good - u; const near = Math.max(0, 1 - (R.from - 1) * dt / lead), edge = goal * near, tail = dt - R.great, q = blank(), c = { r: 0, k: 0, glow: 0, zoom: 1, duck: R.duck * clamp(u / 300) * (1 - clamp(tail / 300)), full: false, flip: 0, core: 0, wave: 0.35 * clamp((near - 1.5) / 2.5), ring: q };
     q.band = goal * (R.from - 1) / lead * R.perfect; q.goalA = tail < 0 ? mix(R.idle, 1, clamp(u / 200)) : mix(1, R.idle, clamp(tail / 440)); q.hot = dt >= 0 && dt < 500 ? Math.exp(-dt / 90) : 0;
     if (miss) { q.ghost = miss.r; q.tint = GRADES.miss.tint; q.ghostA = 1 - clamp((t0 + ms - miss.t) / R.ghostMs); } // MISS：你按在這裡
-    if (calm) { q.lamp = tail < 0 ? Math.min(R.counts + 1, Math.floor(u / step) + 1) : 0; return c; } // 減少動態：什麼都不動，四段燈一段一段亮，第四段＝斬
     if (tail < 0) { q.edge = edge; q.edgeA = clamp(u / 250) * (dt > 0 ? 1 - dt / R.great : 1) * (miss ? 0.4 : 1); } // MISS 之後環照樣走完，看得出本來該什麼時候按
     if (eco) return c; // 省電：只有環與鼓，按下去才有負片
     const put = (r, more) => Object.assign(c, { r, k: 1 }, more), back = (from, x) => (x < 1 ? put(from * (1 - x ** 2.2)) : null); // back：被吸回主角，先慢後快（同心跳）
@@ -93,19 +92,19 @@ export function createHeart({ beat = () => {}, hint = () => {}, aside = () => fa
     const ms = t - t0; if (mode === 'off') return null;
     if (mode === 'step') { const p = beatAt(ms, STEP); if (!p) { mode = 'off'; return null; } drums(p, 's', 'step', 'step2', index); return { r: p.r * STEP.reach[index] * size().short, k: 1, glow: p.glow * 0.6, zoom: 1, duck: 0, full: false }; }
     if (mode === 'beat') return chase(ms, size());
-    const { full } = size(); if (mode === 'touch') { if (ms >= RHYTHM.hintMs) say(`h${Math.floor((ms - RHYTHM.hintMs) / RHYTHM.hintEvery)}`, hint); const x = clamp(ms / HEART.touchMs), e = 1 - (1 - x) ** 3, shut = from.flip && !calm && x < 1; return { r: calm ? full : shut ? from.r * (1 - e) : mix(from.r, full, e), k: mix(from.k, 1, e), glow: 0, zoom: 1, duck: HEART.duck * e, full: calm || x >= 1, flip: shut ? 1 : 0, core: shut ? from.core : 0, ring: after(t) }; } // 負片在環外面的（乙）：往裡合攏，不是再張開一次
+    const { full } = size(); if (mode === 'touch') { if (ms >= RHYTHM.hintMs) say(`h${Math.floor((ms - RHYTHM.hintMs) / RHYTHM.hintEvery)}`, hint); const x = clamp(ms / HEART.touchMs), e = 1 - (1 - x) ** 3, shut = from.flip && x < 1; return { r: shut ? from.r * (1 - e) : mix(from.r, full, e), k: mix(from.k, 1, e), glow: 0, zoom: 1, duck: HEART.duck * e, full: x >= 1, flip: shut ? 1 : 0, core: shut ? from.core : 0, ring: after(t) }; } // 負片在環外面的（乙）：往裡合攏，不是再張開一次
     const x = ms / HEART.backMs; if (x >= 1) { mode = 'off'; return null; } // drop
-    return calm ? { r: full, k: from.k * (1 - x), glow: 0, zoom: 1, duck: 0, full: true } : { r: Math.min(from.r, full) * (1 - x ** 2.2), k: from.k, glow: 0, zoom: 1, duck: 0, full: false };
+    return { r: Math.min(from.r, full) * (1 - x ** 2.2), k: from.k, glow: 0, zoom: 1, duck: 0, full: false };
   }
   return {
     mode: () => mode,
-    // 可不可以斬；quiet 減少動態；thrifty 省電
-    set(on, t, quiet = false, thrifty = false) {
-      const changed = quiet !== calm; calm = quiet; eco = thrifty; if (mode === 'touch') return; if (!on) { if (mode === 'beat') { if (shown) enter('drop', t); else mode = 'off'; } return; }
-      queued = null; if (changed && mode === 'beat' && shown) { enter('drop', t); return; } if (mode === 'off') begin(t); // 小跳、收回演完再開始
+    // 可不可以斬；thrifty 省電
+    set(on, t, thrifty = false) {
+      eco = thrifty; if (mode === 'touch') return; if (!on) { if (mode === 'beat') { if (shown) enter('drop', t); else mode = 'off'; } return; }
+      queued = null; if (mode === 'off') begin(t); // 小跳、收回演完再開始
     },
     // 神力過了第 i 關：小跳一次；離上一次太近就等一下、只跳最新的那一關
-    step(i, t) { if (calm || eco || (mode !== 'off' && mode !== 'step')) return; queued = { i }; this.tick(t); },
+    step(i, t) { if (eco || (mode !== 'off' && mode !== 'step')) return; queued = { i }; this.tick(t); },
     tick(t) { if (queued && mode === 'off' && t >= last + HEART.gapMs && !aside()) { index = queued.i; queued = null; last = t; enter('step', t); } },
     skip() { queued = null; }, // 神力變少了：記著的那一關不算了
     // 手指按下的那一刻就判定 → { grade 哪一級, dt 差幾毫秒（負＝早；−∞＝還沒開始數） }；null＝這一下不算（休息中被叫醒、這一圈已經 MISS 過、畫面卡住的那一圈按偏了）。
@@ -160,7 +159,7 @@ export function createPop({ doc, box, mount, art }) {
 }
 
 // 引導的短句（使用者 12/25：「維持用劃的 但要有引導字眼 不然玩家永遠不知道要幹嘛」）：字和大小都照「按住」那一個。意思照判定寫：手指落下的那一刻算節奏，圈合上時直接劃＝一個動作完成；連點太早點＝MISS
-export const TIPS = Object.freeze({ hold: '按住', ring: '圈合上時，往怪身上劃一刀！', calm: '燈全亮時，往怪身上劃一刀！', slash: '往怪身上劃一刀！', short: '劃長一點', late: '劃一刀才會出招', tap: Object.freeze(['圈合上時點這裡', '再點這裡', '最後點這裡']), none: '附近沒有能打的怪', ms: 2000, graceMs: 2000 }); // calm 減少動態沒有圈在縮；ms 沒出招的原因停多久；graceMs 按中之後放開（或劃太短），多久內再劃都算數
+export const TIPS = Object.freeze({ hold: '按住', ring: '圈合上時，往怪身上劃一刀！', slash: '往怪身上劃一刀！', short: '劃長一點', late: '劃一刀才會出招', tap: Object.freeze(['圈合上時點這裡', '再點這裡', '最後點這裡']), none: '附近沒有能打的怪', ms: 2000, graceMs: 2000 }); // calm 減少動態沒有圈在縮；ms 沒出招的原因停多久；graceMs 按中之後放開（或劃太短），多久內再劃都算數
 // 收圈的字放哪（上緣）：環的上面，手指擋不到；不蓋臉、不蓋等級字（pop＝它的框）。上面放不下就放下巴、等級字的下面
 export function tipTop({ x, y, r }, hero, pop, tall = 26) {
   const top = Math.min(y - r - 24, hero?.h ? hero.y - hero.h * BODY.hat : Infinity) - tall - 6, clash = pop && Math.abs(pop.x - x) < pop.w / 2 + 96 && top < pop.y + pop.h / 2 && top + tall > pop.y - pop.h / 2, up = clash ? pop.y - pop.h / 2 - tall - 4 : top;

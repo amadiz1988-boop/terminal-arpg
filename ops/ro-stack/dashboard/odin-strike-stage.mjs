@@ -45,7 +45,7 @@ export function installStageStrike(L, options) {
   const seen = (p, b) => p.front && p.x > 0 && p.x < b.w && p.y > 0 && p.y < b.h;
   const strike = installStrike({
     gl, PostProcess, size, view, sound, preload: only => audio.preload(only), unload: () => audio.unload(), spare: () => lazyPost.used(), hud: () => options.hud?.() ?? [], mount: options.mount,
-    assets: { nebulae: options.nebulae, words: options.words, digits: options.digits, grades: options.grades, notes: options.notes }, tempo: options.tempo, style: options.style, shown: options.shown, tilt: options.tilt, ground: L.Altitude ? (x, y) => L.Altitude.getCellHeight(x, y) : null, quality: options.quality ?? (() => 'std'), rested: L.rested, reduced: options.reduced, now: options.now,
+    assets: { nebulae: options.nebulae, words: options.words, digits: options.digits, grades: options.grades, notes: options.notes }, tempo: options.tempo, style: options.style, shown: options.shown, tilt: options.tilt, ground: L.Altitude ? (x, y) => L.Altitude.getCellHeight(x, y) : null, quality: options.quality ?? (() => 'std'), rested: L.rested, now: options.now,
     onHit: options.onHit, onCast: options.onCast, onNumber(q, k) { if (!q.miss) void audio.hit(q.crit, k); options.onNumber?.(q, k, hitFile()); },
     onTouch() { reel.stop(); }, onEnd() { reel.go(); const heard = audio.end(); if (heard) options.onHeard?.(heard); options.onEnd?.(); }, // 鏡頭：手指按下就慢慢停、整招演完才慢慢走（odin-strike-camera.mjs）：斷痕、數字、總傷害都貼在畫面上，途中鏡頭一動就對不上
     ready(on) { reel.ready(on); options.onReady?.(on); }, side: () => reel.away() || flying(), hidden: options.hidden, onPlay: options.onPlay, asleep: options.asleep, duck: options.duck,

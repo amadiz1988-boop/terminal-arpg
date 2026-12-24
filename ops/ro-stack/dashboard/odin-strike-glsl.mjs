@@ -252,10 +252,10 @@ void main() { float a = abs(vV) * uHalf, w = vW, on = smoothstep(0.15, 1.2, w), 
 // 累積與可以斬了（R43～R48）：負片從主角身上擴開、再收回去；同一種負片（negOf 的色調與輪廓線），主角自己（uHero：主角的遮罩，被樹和房子擋住的地方已經扣掉）保持原色，貼著主角的地方不畫輪廓線＝沒有白邊。
 // uC 圓心（主角）、uR 半徑 px、uAll 1＝已經蓋滿（不用算邊）、uK 濃度、uZoom 停的那一拍推近一點、uGlow 收到底主角身上亮一下。邊緣不是完美的圓：用雜訊推進推出，帶一道很細的亮邊。圈外不畫（discard）：原本的畫面留著
 // 抓節奏的兩個環：目標環（金；帶子寬＝Perfect 的範圍）、縮圈（白；貼著一圈盧恩，越近越密）、你按在這裡、碎成符文。主角在最前面（uHero 的遮罩）；近鏡頭人把環整個擋住時 uOver 變 1，環畫到身上。
-// 線自己發亮、兩旁壓一圈暗邊 → 白天草地、夜裡、怪很多都看得清楚。回傳已乘透明度。uGoal（半徑, 帶子半寬, 亮度, 重疊那一下）、uShrink（半徑, 亮度, 符文多高, 0）、uGhost（半徑, 亮度, 0, 0）、uLamp 減少動態時亮到第幾段（−1＝整圈）、uBurst 碎了幾成（−1＝沒有）
+// 線自己發亮、兩旁壓一圈暗邊 → 白天草地、夜裡、怪很多都看得清楚。回傳已乘透明度。uGoal（半徑, 帶子半寬, 亮度, 重疊那一下）、uShrink（半徑, 亮度, 符文多高, 0）、uGhost（半徑, 亮度, 0, 0）、uBurst 碎了幾成（−1＝沒有）
 // 有負片的格子併在 PULSE_FS 同一趟畫（不多一次繪製）；沒有負片時（空拍、省電、丙）RING_FS 只畫環附近那一小塊，不讀畫面
 const RING = `
-uniform sampler2D uRunes; uniform vec4 uGoal, uShrink, uGhost; uniform vec3 uTint; uniform float uSide, uSpin, uLamp, uBurst, uDark, uOver;
+uniform sampler2D uRunes; uniform vec4 uGoal, uShrink, uGhost; uniform vec3 uTint; uniform float uSide, uSpin, uBurst, uDark, uOver;
 const float TAU = 6.28319, SLOTS = 24.0; const vec3 GOLD = vec3(1.0, 0.79, 0.32), WHITE = vec3(0.96, 0.97, 1.0);
 vec4 lay(vec4 a, vec4 b) { return vec4(b.rgb + a.rgb * (1.0 - b.a), b.a + a.a * (1.0 - b.a)); } // b 疊在 a 上（都已乘透明度）
 vec4 wire(float d, float w, vec3 c, float k) { float x = abs(d), core = (1.0 - smoothstep(w - 0.4, w + 0.6, x)), dark = (1.0 - smoothstep(w + 0.4, w + 4.6 * uUnit, x)) * 0.55, haze = exp(-max(x - w, 0.0) / (5.0 * uUnit)) * 0.34; return vec4(c * (core + haze * (1.0 - core)), max(core, dark)) * k; }
@@ -263,7 +263,7 @@ float rune(float i, vec2 v) { if (max(abs(v.x), abs(v.y)) > 0.5) return 0.0; flo
 vec3 gilt(float g) { return GOLD * smoothstep(0.0, 0.75, g) * 0.95 + vec3(0.35, 0.40, 0.55) * smoothstep(0.60, 0.98, g); }
 vec4 ringsAt(vec2 p) {
   vec2 d = p - uC; float r = length(d), a = fract(atan(d.y, d.x) / TAU + 1.0), q = fract(a + uSpin) * SLOTS, i = floor(q), f = fract(q) - 0.5; vec4 s = vec4(0.0);
-  if (uGoal.z > 0.0) { float x = r - uGoal.x, lit = uGoal.z; if (uLamp > -0.5) { float w = fract(a + 0.25) * 4.0; lit *= mix(0.25, 1.0, step(floor(w) + 0.5, uLamp)) * smoothstep(0.0, 0.06, 0.5 - abs(fract(w) - 0.5)); } // 減少動態：四段燈，從正上方順時針一段一段亮
+  if (uGoal.z > 0.0) { float x = r - uGoal.x, lit = uGoal.z;
     s = lay(mix(vec4(GOLD * 0.21, 0.17), vec4(GOLD * 0.07, 0.50), uDark) * (1.0 - smoothstep(uGoal.y - 0.7, uGoal.y + 0.7, abs(x))) * lit, wire(x, (1.15 + 0.35 * uDark) * uUnit, GOLD, lit)); }
   s.rgb += GOLD * exp(-abs(r - uGoal.x) / (13.0 * uUnit)) * uGoal.w * 0.85;
   if (uGhost.y > 0.0) s = lay(s, wire(r - uGhost.x, 1.3 * uUnit, uTint, uGhost.y));
