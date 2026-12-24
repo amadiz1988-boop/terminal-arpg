@@ -145,7 +145,7 @@ export function createTradeList({verb = '賣出', first = '全部', start, stop,
     setLines(fresh) {
       const text = JSON.stringify(fresh.map(line => [line.key, line.quantity, line.unitPrice, line.locked, line.unsure, line.item.fv]));
       if (text === shown) return paint(); shown = text; next = fresh;
-      if (phase === 'list' || phase === 'result') { apply(fresh); draw(); }
+      if (phase === 'list' || phase === 'result') { const top = list.scrollTop; apply(fresh); draw(); list.scrollTop = top; }
     },
     progress(state) {
       const began = phase === 'running'; queue = state; phase = state.running ? 'running' : 'result';

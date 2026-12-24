@@ -280,6 +280,14 @@
     },
     {
       "files": [
+        "ops/ro-stack/dashboard/portable-service.mjs"
+      ],
+      "globals": {
+        "lastState": "readonly"
+      }
+    },
+    {
+      "files": [
         "ops/ro-stack/dashboard/item-lock.mjs"
       ],
       "globals": {

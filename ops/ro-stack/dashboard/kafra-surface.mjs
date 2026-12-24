@@ -33,14 +33,15 @@ const readPreference=readCell,savePreference=saveCell; // the same cell the Worl
 // The presentation manifest, loaded once by mountKafra; the World Tree home reads the next costume from it.
 let manifestLoad=null;
 export const kafraManifest=()=>manifestLoad??Promise.reject(Error('卡普拉素材清單尚未讀取'));
-export function kafraSurface(controller,manifest){
+// quiet: the portable storage (portable-service.mjs), no film. leave: where × and 完成 go; say: the words of a refusal.
+export function kafraSurface(controller,manifest,{title='倉庫',quiet=false,leave=()=>window.ServiceEntryContext?.close(),say=kafraReasonMessage}={}){
   // One Storage presentation for everyone (the manifest default); no theme picker.
-  const theme=resolveKafraTheme(manifest,null);
+  const theme=quiet?null:resolveKafraTheme(manifest,null);
   let rotation;try{rotation=JSON.parse(readPreference(KAFRA_ROTATION_STORAGE_KEY));}catch{rotation=null;}
   let film=null,shownImage='',active=true,side='DEPOSIT',lastReceipt=controller.state==='CONFIRMED'?controller.detail?.commandId:null;
   // One board: 存入 / 取出 over the shared list. The list, the ticks and the queue of each side stay while the other is shown.
-  const shell=createServiceShell({title:'倉庫',tabs:[{id:'DEPOSIT',label:'存入'},{id:'WITHDRAW',label:'取出'}],onTab:id=>{if(parts[side].queue.running)return;side=id;paint();},
-    onClose:()=>window.ServiceEntryContext?.close(),stage:stage=>{
+  const shell=createServiceShell({title,quiet,tabs:[{id:'DEPOSIT',label:'存入'},{id:'WITHDRAW',label:'取出'}],onTab:id=>{if(parts[side].queue.running)return;side=id;paint();},
+    onClose:leave,stage:quiet?null:stage=>{
       let pick;
       if(isKafraFilmTheme(manifest,theme)){
         // A different costume on every open; the shock segment plays on entry.
@@ -64,11 +65,11 @@ export function kafraSurface(controller,manifest){
     const used=storages().reduce((n,s)=>n+s.usedSlots,0),max=storages().reduce((n,s)=>n+s.capacity,0);return {text:`倉庫 ${used} / ${max} 格`,used,max};
   };
   const parts=Object.fromEntries([['DEPOSIT','存入'],['WITHDRAW','取出']].map(([operation,verb])=>{
-    let list;const queue=createTradeQueue({controller,say:kafraReasonMessage,rowOf:(line,taken)=>kafraRow(controller.snapshot,line,operation,taken),most:()=>controller.snapshot?.service?.batchMax,
+    let list;const queue=createTradeQueue({controller,say,rowOf:(line,taken)=>kafraRow(controller.snapshot,line,operation,taken),most:()=>controller.snapshot?.service?.batchMax,
       // The original row goes out, with its full identity and exact index; the controller owns generations, idempotency, receipt and readback.
       submit:picks=>picks.length>1?controller.submit(picks,operation):controller.submit(picks[0].row,operation,picks[0].quantity),
       changed:now=>{if(active)list.progress(now);if(!now.running&&now.done)film?.kafraShock();}});
-    list=createTradeList({verb,start:lines=>queue.start(lines),stop:()=>queue.stop('你按了停止'),done:()=>window.ServiceEntryContext?.close(),meter});
+    list=createTradeList({verb,start:lines=>queue.start(lines),stop:()=>queue.stop('你按了停止'),done:leave,meter});
     return [operation,{list,queue,key:shell.nav.querySelector(`[data-view="${operation}"]`),unwatch:stopWhenAway(queue)}];
   }));
   shell.body.append(bar,breakdown,parts.DEPOSIT.list.element,parts.WITHDRAW.list.element);
@@ -94,7 +95,7 @@ export function kafraSurface(controller,manifest){
     }
     parts[side].queue.step();paint();
     // The list tells a batch's progress and why it stopped; this line is for the rest.
-    notice.hidden=!notice.textContent||parts[side].queue.running||state==='REJECTED'&&Boolean(parts[side].queue.reason);
+    notice.hidden=!notice.textContent||parts[side].queue.running&&!(state==='WAITING_CONFIRMATION'&&detail)||state==='REJECTED'&&Boolean(parts[side].queue.reason);
   };
   refresh.addEventListener('click',()=>void controller.open());check.addEventListener('click',()=>void controller.check());
   scene.dispose=()=>{active=false;for(const {queue,unwatch} of Object.values(parts)){queue.stop('已停止');unwatch();}shell.dispose();};scene.render(controller.state,controller.snapshot,controller.detail);return scene;

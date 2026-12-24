@@ -514,6 +514,8 @@ const browserFiles = [
   "poc/supply-weight-v1/index.html",
   "poc/supply-weight-v1/mock-adapter.mjs",
   "poc/supply-weight-v1/preview.mjs",
+  "portable-service.mjs",
+  "portable-session.mjs",
   "privacy.html",
   "public-chat-contract.mjs",
   "rainbow-item-search.js",

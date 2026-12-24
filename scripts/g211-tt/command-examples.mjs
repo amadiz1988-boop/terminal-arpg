@@ -56,6 +56,9 @@ export const COMMAND_EXAMPLES = Object.freeze({
     push: Object.freeze({confirmed: Object.freeze({receipt: Object.freeze({explore: {dir: 0}}), f: Object.freeze({explore: {allowed: true, dir: 0, near: []}})})})}),
   'explore.enter': Object.freeze({...example({ action: 'explore_enter', warpId: 12, viewerToken: 'page.a', expectedRevision: 0 }),
     push: Object.freeze({confirmed: Object.freeze({receipt: Object.freeze({explore: {enter: 12, map: 'prt_in'}}), f: Object.freeze({explore: {allowed: true, dir: null, near: []}})})})}),
+  // The portable storage and shop (persistent_agent_service.cpp process_portable_open / process_portable_transact); the content comes as the window's snapshot.
+  'portable.open': example({ action: 'portable_open', serviceKind: 'KAFRA' }),
+  'portable.transact': example({ action: 'portable_transact', operation: 'BUY', itemId: 501, quantity: 2 }),
   'svc.enter': example({ action: 'service_enter', expectedRevision: 20, serviceKind: 'MERCHANT' }),
   'shop.buy': example({ action: 'service_shop_buy', ...SERVICE, itemId: 501, quantity: 1 }),
   'shop.sell': example({ action: 'service_shop_sell', ...SERVICE, itemId: 501, quantity: 1 }),

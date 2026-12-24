@@ -970,6 +970,8 @@
     "vendor/rbl/__stubs__/npm/granny-ro-js/granny-ro.wasm.esm.js",
     "vendor/rbl/__stubs__/npm/granny-ro-js/wasm.js",
     "service-shell.mjs",
+    "portable-session.mjs",
+    "portable-service.mjs",
     "service-back.mjs",
     "service-link.mjs",
     "poc/live-redirect.js",
