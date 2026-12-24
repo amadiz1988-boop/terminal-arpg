@@ -1,4 +1,4 @@
-{"schema":1,"nativeSha":"61a9a14f409d70c012e553d7ef07352bc4bc18e5","manifestSha":"83da96002e9a143018a69a422cf5dcae8978067ddf77c4105c7b6af131e535ca","iteminfo":["0c70abe66e6978c55886b9e4acf8a491028f3c439abc1324cef183577a3e2f19","7ee27db4ca2dc3486362dd409a99d9b477469c6297dbe52bda0c35640393a41b"],"stats":{"native":29357,"nativeWithIcon":24347,"pool":2767,"poolMissing":0,"custom":509,"namesTw":23795,"namesTwExtra":5091,"namesCatalog":782,"namesKrPending":0,"namesMissing":5171,"objects":16974,"bytes":18434416},
+{"schema":1,"nativeSha":"61a9a14f409d70c012e553d7ef07352bc4bc18e5","manifestSha":"83da96002e9a143018a69a422cf5dcae8978067ddf77c4105c7b6af131e535ca","iteminfo":["0c70abe66e6978c55886b9e4acf8a491028f3c439abc1324cef183577a3e2f19","7ee27db4ca2dc3486362dd409a99d9b477469c6297dbe52bda0c35640393a41b"],"stats":{"native":29357,"nativeWithIcon":24347,"pool":2767,"poolMissing":0,"custom":509,"namesTw":23796,"namesTwExtra":5091,"namesCatalog":782,"namesKrPending":0,"namesMissing":5171,"objects":16974,"bytes":18434416},
 "entries":[
 {"itemId":500,"key":"data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/item/±Ý±¤¼®.bmp","name":"巧克力米果","nameSource":"tw","nameFrom":"tw-extra"},
 {"itemId":501,"key":"data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/item/»¡°£Æ÷¼Ç.bmp","name":"紅色藥水","nameSource":"tw"},
@@ -29747,7 +29747,8 @@
 {"itemId":61389,"key":"tw-card-none","name":"精英翼魔卡片","nameSource":"tw"},
 {"itemId":61390,"key":"tw-card-none","name":"斐博洛伍卡片（精英）","nameSource":"tw"},
 {"itemId":61391,"key":"tw-card-none","name":"燃燒魂卡片","nameSource":"tw"},
-{"itemId":61392,"key":"tw-card-none","name":"幽靈影子卡片","nameSource":"tw"}
+{"itemId":61392,"key":"tw-card-none","name":"幽靈影子卡片","nameSource":"tw"},
+{"itemId":60001,"key":"tw-card-token","name":"TW代幣","nameSource":"tw"}
 ],
 "assets":[
 ["data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/item/±Ý±¤¼®.bmp",{"path":"data\\texture\\유저인터페이스\\item\\금광석.bmp","source":"data.grf","bmpSha":"d36b99702caec6eaa76f4b4ac7a52171b6fcf2c3364c478ccba4603dfea8fa15","png":{"derivedFrom":"data/texture/À¯ÀúÀÎÅÍÆäÀÌ½º/item/±Ý±¤¼®.bmp","sha256":"71506be756d3246d5a80142d0e1a753fad5c37f8a728467d875160b19cdcb76c"}}],
@@ -39130,5 +39131,6 @@
 ["tw-card-active",{"png":{"sha256":"b3f1a13b7b7c4f88b6e191f34ebb4f860f25b3ab7e1ea86327d6bb2a63776a72"}}],
 ["tw-card-support",{"png":{"sha256":"1b9421156ff35a353bde346c6b55bfc36c30c7e61552796a20ea840f325f686b"}}],
 ["tw-card-passive",{"png":{"sha256":"34c5acc3bb0197067aba1c9cedd698cd425905c01475fda03448a22781937187"}}],
-["tw-card-none",{"png":{"sha256":"dc06f23292c1b3cdf6380a80aaefe591a3f4c699a69c42d1778fdc3c2d07c285"}}]
+["tw-card-none",{"png":{"sha256":"dc06f23292c1b3cdf6380a80aaefe591a3f4c699a69c42d1778fdc3c2d07c285"}}],
+["tw-card-token",{"png":{"sha256":"062b03188062b106d8485dd7de7e9de569169a01c57a4f029c8feef18479bd0e"}}]
 ]}

@@ -7,7 +7,7 @@ import '../ops/ro-stack/dashboard/state-delta.js';
 import {auctionCatalog} from '../ops/ro-stack/auction-service.mjs';
 import {combatEventLine} from '../ops/ro-stack/dashboard/combat-log-push.mjs';
 import {getItemDescriptions, getItemNames, resolveItemAsset, resolveItemIcon} from '../ops/ro-stack/ro-asset-resolver.mjs';
-import {replaceTwIcons, replaceTwRows, replaceTwTexts, twCardRow} from './build-tw-card-index.mjs';
+import {replaceTwIcons, replaceTwRows, replaceTwTexts, TW_TOKEN, twCardRow} from './build-tw-card-index.mjs';
 
 const read = file => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), docs = 'docs/ro-asset-index/';
 const files = {items: read(`${docs}items.json`), icons: read(`${docs}item-icons.json`), texts: read(`${docs}item-descriptions.json`)};
@@ -29,17 +29,23 @@ test('391 cards, each with its name, its pictures, its text and an icon', () => 
 
 // 主動＝紅、輔助＝藍銀、被動＝綠, said in words as well (user, 12/25: 「小圖示要看得出是主動、輔助還是被動」).
 test('主動技／輔助／被動: the icon and the first line of the text', () => {
-  const art = {big: 'C001.0123456789abcdef.webp', tile: 'tile/C001.0123456789abcdef.webp'}, sha = Object.fromEntries(['active', 'support', 'passive', 'none'].map((type, i) => [type, String(i + 1).repeat(64)]));
+  const art = {big: 'C001.0123456789abcdef.webp', tile: 'tile/C001.0123456789abcdef.webp'}, sha = Object.fromEntries(['active', 'support', 'passive', 'none', 'token'].map((type, i) => [type, String(i + 1).repeat(64)]));
   const rows = ['active', 'support', 'passive', null].map((type, i) => twCardRow({card: `C00${i + 1}`, name: '測試卡片'}, ['測試怪'], art, type));
   assert.deepEqual(rows.map(row => row.description.split('\n')[0]), ['主動技', '輔助', '被動', '天翼之鍊的怪物卡片。']);
   const icons = JSON.parse(replaceTwIcons(files.icons, rows, sha)), byKey = new Map(icons.assets), iconOf = id => byKey.get(icons.entries.find(row => row.itemId === id).key).png.sha256;
-  assert.deepEqual(rows.map(row => iconOf(row.itemId)), Object.values(sha), 'four colours'); assert.equal(icons.assets.length, JSON.parse(files.icons).assets.length, 'the four old ones are gone');
+  assert.deepEqual(rows.map(row => iconOf(row.itemId)), Object.values(sha).slice(0, 4), 'four colours'); assert.equal(icons.assets.length, JSON.parse(files.icons).assets.length, 'the old ones are gone');
   const lines = JSON.parse(replaceTwTexts(files.texts, rows)).entries.filter(([id]) => isTw(id)), first = lines.filter(([id]) => id < 61005).map(([, text]) => text[0]);
   assert.match(first[0], /^\^[0-9a-f]{6}主動技\^000000$/u); assert.equal(new Set(first.slice(0, 3).map(text => text.slice(1, 7))).size, 3, 'each in its own colour'); assert.equal(first[3], '天翼之鍊的怪物卡片。');
   assert.throws(() => twCardRow({card: 'C001', name: '測試卡片'}, ['測試怪'], art, '主動'), /TYPE_INVALID/u); assert.throws(() => twCardRow({card: 'C001', name: 'Test 卡片'}, ['測試怪'], art), /ROW_INVALID/u);
   // Built again from the same rows nothing moves, and nothing but these rows is ever touched.
-  for (const [build, text] of [[(t, r) => replaceTwRows(t, r), files.items], [(t, r) => replaceTwTexts(t, r), files.texts]]) { assert.equal(build(text, cards), text); assert.notEqual(build(text, rows), text); }
+  for (const [build, text] of [[(t, r) => replaceTwRows(t, r), files.items], [(t, r) => replaceTwTexts(t, r), files.texts]]) { assert.equal(build(text, text === files.texts ? [...cards, TW_TOKEN] : cards), text); assert.notEqual(build(text, rows), text); }
   const kept = replaceTwIcons(files.icons, rows, sha).split('\n').filter(line => !/tw-card-|^\]/u.test(line)).map(line => line.replace(/,$/u, '')); assert.deepEqual(kept, files.icons.split('\n').filter(line => !/tw-card-|^\]/u.test(line)).map(line => line.replace(/,$/u, '')));
+});
+
+test('TW代幣: its own icon, name and text; no card, no way to get one', () => {
+  const id = TW_TOKEN.itemId; assert.equal(id, 60001); assert.equal(getItemNames([id]).names[id], 'TW代幣'); assert.deepEqual(getItemDescriptions([id]).descriptions[id], ['天翼之鍊的代幣。', '用途之後開放。']);
+  assert.match(resolveItemIcon(id), /^\/ro\/client\/rbl\/item\/[0-9a-f]{64}\.png$/u); assert.notEqual(resolveItemIcon(id), resolveItemIcon(61001));
+  assert.ok(!JSON.parse(read('public/ro/data/rainbow-item-drops.json')).items.some(item => item.id === id), 'no monster drops it');
 });
 
 test('a card that goes into no gear, no mixing pot and no coin machine; 拍賣 has a page for it', () => {

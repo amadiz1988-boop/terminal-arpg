@@ -6,7 +6,7 @@
 //   cardType: what the card will be (--types, the skill card table's 主動／輔助／被動): the colour of its icon and the first line of its text, in words (red and green alone do not tell). No row in the table, or no table yet: none.
 // The text is in item-descriptions.json too, the first line in the icon's colour (^RRGGBB, the client's own mark; ro-ui-kit.js lightens it for the dark window).
 // The small icon is the RO card's in four colours and goes the RO cards' way: item-icons.json rows (after build-ro-item-icons.mjs, which knows only the client's items) that name the PNG.
-// The pictures are private and never in Git: --art is the list of the staged files (card → big 600x800, tile 240x320, named by content hash; the four icons' sha256).
+// The pictures are private and never in Git: --art is the list of the staged files (card → big 600x800, tile 240x320, named by content hash; the five icons' sha256).
 // Usage: RO_RATHENA_ROOT=<Native checkout> node scripts/build-tw-card-index.mjs --art <art.json> [--types <card-types.json>]
 import {readFileSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
@@ -14,6 +14,9 @@ import {fileURLToPath} from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), INDEX = 'docs/ro-asset-index/items.json', ICONS = 'docs/ro-asset-index/item-icons.json', TEXTS = 'docs/ro-asset-index/item-descriptions.json';
 const PUBLIC = '/ro/client/items/tw-card/', HASHED = /^[\w/-]+\.[0-9a-f]{16}\.webp$/u, mark = '"cardSet":"tw"', ICON_KEY = 'tw-card-', TYPES = {active: '主動技', support: '輔助', passive: '被動'}, INK = {active: 'e46056', support: '689ade', passive: '60be84'};
+
+// TW代幣 (Native item 60001, no source and no use yet): its name, icon and text go with the cards'; it is no card, so it has no row in items.json.
+export const TW_TOKEN = Object.freeze({itemId: 60001, zhHantName: 'TW代幣', iconKind: 'token', description: '天翼之鍊的代幣。\n用途之後開放。'});
 
 export function twCardRow({card, name}, mobNames, art, type = null) {
   const id = 61000 + Number(card.slice(1)), aegis = `TW_Card_${card}`;
@@ -40,8 +43,8 @@ export function replaceTwIcons(source, rows, icons) {
   const ids = new Set(rows.map(row => row.itemId)), line = value => `${JSON.stringify(value)}`;
   const own = text => { try { const row = JSON.parse(text.trim().replace(/,$/u, '')); return ids.has(row.itemId) || row[0]?.startsWith?.(ICON_KEY); } catch { return false; } };
   const kept = source.split('\n').filter(text => !own(text)).join('\n').replace(/,\n\](,\n"assets"|\})/gu, '\n]$1'), [entries, assets, rest] = kept.split(/\n\](?=,\n"assets"|\})/u);
-  if (rest === undefined || !['none', ...Object.keys(TYPES)].every(type => /^[0-9a-f]{64}$/u.test(icons[type]))) throw Error('ITEM_ICONS_SHAPE_CHANGED');
-  const text = `${entries},\n${rows.map(row => line({itemId: row.itemId, key: ICON_KEY + (row.cardType ?? 'none'), name: row.zhHantName, nameSource: 'tw'})).join(',\n')}\n]${assets},\n${Object.entries(icons).map(([type, sha256]) => line([ICON_KEY + type, {png: {sha256}}])).join(',\n')}\n]${rest}`;
+  if (rest === undefined || !['none', 'token', ...Object.keys(TYPES)].every(type => /^[0-9a-f]{64}$/u.test(icons[type]))) throw Error('ITEM_ICONS_SHAPE_CHANGED');
+  const text = `${entries},\n${rows.map(row => line({itemId: row.itemId, key: ICON_KEY + (row.iconKind ?? row.cardType ?? 'none'), name: row.zhHantName, nameSource: 'tw'})).join(',\n')}\n]${assets},\n${Object.entries(icons).map(([type, sha256]) => line([ICON_KEY + type, {png: {sha256}}])).join(',\n')}\n]${rest}`;
   return text.replace(/"namesTw":\d+/u, `"namesTw":${JSON.parse(text).entries.filter(row => row.nameSource === 'tw').length}`); // the count at its head
 }
 // item-descriptions.json: one item a line, ours at the end.
@@ -63,8 +66,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     return twCardRow({card, name}, ids.split('、').map(id => mobs.get(Number(id))?.replace(/^TW/u, '天翼')), art.cards[card], types[card]);
   });
   const file = join(root, INDEX), text = replaceTwRows(readFileSync(file, 'utf8'), rows);
-  const iconFile = join(root, ICONS), icons = replaceTwIcons(readFileSync(iconFile, 'utf8'), rows, art.icons);
-  const textFile = join(root, TEXTS), texts = replaceTwTexts(readFileSync(textFile, 'utf8'), rows);
+  const iconFile = join(root, ICONS), icons = replaceTwIcons(readFileSync(iconFile, 'utf8'), [...rows, TW_TOKEN], art.icons);
+  const textFile = join(root, TEXTS), texts = replaceTwTexts(readFileSync(textFile, 'utf8'), [...rows, TW_TOKEN]);
   JSON.parse(text); JSON.parse(icons); JSON.parse(texts); writeFileSync(file, text); writeFileSync(iconFile, icons); writeFileSync(textFile, texts);
   console.log(JSON.stringify({cards: rows.length, typed: rows.filter(row => row.cardType).length}));
 }
