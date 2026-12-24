@@ -1,0 +1,102 @@
+#!/usr/bin/env node
+// World Tree home (user, 12/24): the character on a service card is the one inside. Real modules, a fake localStorage shared by "tabs".
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {test, beforeEach} from 'node:test';
+
+const D = '../ops/ro-stack/dashboard/', read = file => readFileSync(new URL(D + file, import.meta.url), 'utf8');
+const fakeStorage = () => { const map = new Map(); return {map, getItem: k => map.get(k) ?? null, setItem: (k, v) => { map.set(k, String(v)); }, removeItem: k => map.delete(k)}; };
+const broken = {getItem() { throw Error('SecurityError'); }, setItem() { throw Error('SecurityError'); }};
+const full = store => ({getItem: store.getItem, setItem() { throw Error('QuotaExceededError'); }});
+const use = storage => Object.defineProperty(globalThis, 'localStorage', {value: storage, configurable: true, writable: true});
+globalThis.document = {hidden: false, querySelector: () => null, addEventListener() {}, createElement: () => ({style: {}, classList: {add() {}}, append() {}, setAttribute() {}, addEventListener() {}})};
+globalThis.window = globalThis; Object.defineProperty(globalThis, 'sessionStorage', {value: fakeStorage(), configurable: true});
+globalThis.addEventListener ??= () => {}; globalThis.removeEventListener ??= () => {};
+use(fakeStorage());
+const cell = await import(D + 'service-rotation.mjs'), tabB = await import(D + 'service-rotation.mjs?tab=b');
+const kafra = await import(D + 'kafra-themes.mjs'), {valkyrieDuty, VALKYRIE_FILMS} = await import(D + 'valkyrie-film.mjs');
+const {thumbOf, SERVICE_THUMBS} = await import(D + 'service-thumbs.mjs');
+const manifest = JSON.parse(read('kafra-themes-manifest.json'));
+const KEY = kafra.KAFRA_ROTATION_STORAGE_KEY;
+// Entering storage exactly as kafra-surface.mjs does.
+const enterKafra = (m = manifest) => { const theme = kafra.resolveKafraTheme(m, null), pick = kafra.takeKafraFilm(m, theme, kafra.readKafraRotation()); kafra.saveKafraRotation(pick.rotation); return pick; };
+beforeEach(() => use(fakeStorage()));
+
+const services = {
+  job_change: {peek: () => valkyrieDuty.peek().id, enter: () => valkyrieDuty.take().id, size: VALKYRIE_FILMS.length},
+  gacha: {peek: () => cell.gachaDuty.peek().id, enter: () => cell.gachaDuty.take().id, size: 7},
+  kafra: {peek: () => kafra.peekKafra(manifest).id, enter: () => enterKafra().film.id, size: manifest.themes[0].films.length},
+};
+for (const [name, service] of Object.entries(services)) {
+  for (const [label, storage] of [['stored', fakeStorage], ['storage refused', () => broken], ['storage full', () => full(fakeStorage())]])
+    test(`${name}: 300 visits, outside = inside, never twice in a row, everyone gets a turn (${label})`, () => {
+      use(storage()); const seen = new Set(); let last = null;
+      for (let i = 0; i < 300; i++) {
+        const outside = service.peek(); assert.equal(service.peek(), outside, 'looking twice changes nothing');
+        const inside = service.enter(); assert.equal(inside, outside); assert.notEqual(inside, last); seen.add(last = inside);
+      }
+      assert.equal(seen.size, service.size);
+    });
+  test(`${name}: entered without ever seeing the home, still no repeat`, () => {
+    let last = null; for (let i = 0; i < 60; i++) { const id = service.enter(); assert.notEqual(id, last); last = id; }
+  });
+}
+test('two tabs share one cell: after tab B enters, tab A repaints to the new character and enters that one', () => {
+  for (let i = 0; i < 50; i++) {
+    const shown = cell.gachaDuty.peek().id; assert.equal(tabB.gachaDuty.take().id, shown);
+    const repainted = cell.gachaDuty.peek().id; assert.notEqual(repainted, shown); assert.equal(cell.gachaDuty.take().id, repainted);
+  }
+});
+test('a retired or unknown character in the cell is drawn again and both sides agree', () => {
+  localStorage.setItem('valkyrie-film-next', 'v99'); const id = valkyrieDuty.peek().id; assert.ok(VALKYRIE_FILMS.some(f => f.id === id)); assert.equal(valkyrieDuty.take().id, id);
+  localStorage.setItem(KEY, JSON.stringify({theme: manifest.themes[0].id, last: 3, nextId: 'gone'})); assert.equal(kafra.peekKafra(manifest).id, enterKafra().film.id);
+  localStorage.setItem(KEY, '{not json'); assert.equal(kafra.peekKafra(manifest).id, enterKafra().film.id);
+});
+test('a new storage manifest between looking and entering: same costume while it exists, another valid one when it is gone', () => {
+  const shown = kafra.peekKafra(manifest).id, shuffled = structuredClone(manifest); shuffled.themes[0].films.reverse();
+  assert.equal(enterKafra(shuffled).film.id, shown);
+  const next = kafra.peekKafra(manifest).id, cut = structuredClone(manifest); cut.themes[0].films = cut.themes[0].films.filter(f => f.id !== next);
+  const picked = enterKafra(cut).film.id; assert.notEqual(picked, next); assert.ok(cut.themes[0].films.some(f => f.id === picked));
+});
+test('the previous version of the page reads the same storage state (rollback)', () => {
+  enterKafra(); const state = JSON.parse(localStorage.getItem(KEY)); assert.ok(Number.isInteger(state.last)); assert.equal(state.theme, manifest.themes[0].id);
+  valkyrieDuty.take(); assert.match(localStorage.getItem('valkyrie-film-last'), /^v[1-5]$/);
+});
+test('auction: the sin of the Taipei weekday; a home left open over midnight opens the sin it showed', () => {
+  const sunday = new Date('2026-12-27T15:59:00Z'), monday = new Date('2026-12-27T16:01:00Z'); // 23:59 and 00:01 in Taipei
+  assert.equal(cell.auctionQuery(monday), '', 'nothing shown yet');
+  assert.equal(cell.auctionDuty(sunday).id, 'sin-7'); assert.equal(cell.auctionQuery(sunday), ''); assert.equal(cell.auctionQuery(monday), '&day=7');
+  assert.equal(cell.auctionDuty(monday).id, 'sin-1'); assert.equal(cell.auctionQuery(monday), '');
+  assert.match(read('poc/auction-v1/app.js'), /const day = Number\(params\.get\('day'\)\) \|\| taipeiWeekday\(\);/);
+});
+test('gacha: the card click opens the machine of the god shown', async () => {
+  const opened = []; let click; const note = {textContent: '精鍊材料・有 3 枚'};
+  const button = {querySelector: () => note, setAttribute() {}, removeAttribute() {}, addEventListener: (_t, fn) => { click = fn; }};
+  const before = {document: globalThis.document, location: globalThis.location, fetch: globalThis.fetch};
+  globalThis.document = {...before.document, querySelector: s => (s === '[data-world-tree-service="gacha"]' ? button : null), querySelectorAll: () => []};
+  Object.defineProperty(globalThis, 'location', {value: {assign: url => opened.push(url)}, configurable: true, writable: true});
+  globalThis.fetch = async () => ({ok: true, json: async () => ({onHub: true})});
+  try {
+    await import(D + 'gacha-shell.mjs');
+    for (let i = 0; i < 20; i++) { const shown = cell.gachaDuty.peek(); await click(); assert.equal(opened.at(-1), '/poc/gacha-v1/live.html?machine=' + shown.machine); }
+  } finally { globalThis.document = before.document; globalThis.fetch = before.fetch; Object.defineProperty(globalThis, 'location', {value: before.location, configurable: true, writable: true}); }
+  assert.match(read('poc/gacha-v1/app.js'), /machineIndex = Math\.max\(0, Math\.min\(6, \(Number\(params\.get\('machine'\)\) \|\| 1\) - 1\)\);/);
+});
+test('every service poster has a small picture in the public list, at most 25 KB; private pictures are only in the private record', () => {
+  const media = new Map(JSON.parse(read('service-media-manifest.json')).assets.map(row => [row.file, row]));
+  const record = new Map(JSON.parse(readFileSync(new URL('../docs/project-control/world-tree-gacha-v1-private-assets.json', import.meta.url), 'utf8')).files.map(row => [row.path, row]));
+  const posters = [...manifest.themes[0].films.map(f => f.poster), ...VALKYRIE_FILMS.map(f => f.poster)];
+  for (const poster of posters) assert.ok(SERVICE_THUMBS[poster.split('/').pop()], 'no thumb for ' + poster);
+  for (const poster of Object.keys(SERVICE_THUMBS)) { const row = media.get(thumbOf(poster).slice(1)); assert.ok(row && row.bytes <= 25 * 1024, poster); }
+  for (let i = 1; i <= 7; i++) for (const kind of ['god-', 'sin-']) { const file = `hub/${kind}${i}.webp`; assert.ok(record.get(file)?.bytes <= 25 * 1024, file); }
+  assert.ok(![...media.keys()].some(file => /god-|sin-/.test(file)));
+  assert.equal(thumbOf('/x/new-poster.jpg'), '/x/new-poster.jpg', 'a poster without a small picture shows itself');
+});
+test('card lines come from the pushed bag only; without it the general text stays', async () => {
+  const {cardLines} = await import(D + 'world-tree-home.mjs'), {parsePools} = await import(D + 'card-synthesis-contract.mjs');
+  const pools = parsePools(JSON.parse(read('card-synthesis-pools.json')));
+  assert.deepEqual(cardLines(undefined, {pools, gachaLabel: '頭中'}), {gacha: '頭中', card_synthesis: null});
+  const bag = [{itemId: 60000, amount: 120}, {itemId: 4001, amount: 4}, {itemId: 4002, amount: 3}, {itemId: 4003, amount: 9, b: 1}, {itemId: 501, amount: 50}];
+  assert.deepEqual(cardLines(bag, {pools, gachaLabel: '頭中'}), {gacha: '頭中・有 120 枚', card_synthesis: '7 張卡・可合成 1 次'});
+  assert.equal(cardLines([], {pools}).card_synthesis, '0 張卡・還不夠合成');
+});

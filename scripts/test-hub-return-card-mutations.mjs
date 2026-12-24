@@ -12,7 +12,7 @@ const MUTANTS = [
   ['the toolbar slot is 回世界樹 again', '/', TOOLBAR, '<button id="returnWorldTree" type="button" class="hunt-action">回世界樹</button>'],
   ['the toolbar 地圖情報 button does not switch page', '/', TOOLBAR, TOOLBAR.replace(' data-tab="mapInfo"', '')],
   ['the 回世界樹 card does nothing when pressed', '/world-tree-return.mjs', "button?.addEventListener('click', press);", ''],
-  ['the 回世界樹 card is last, not first', '/', CARD, CARD.replace('id="hubReturnService"', 'id="hubReturnService" style="order:99"')],
+  ['the 回世界樹 key is last, not at the top', '/', CARD, CARD.replace('id="hubReturnService"', 'id="hubReturnService" style="order:99"')],
 ];
 
 for (const [name, pathname, from, to] of MUTANTS) {

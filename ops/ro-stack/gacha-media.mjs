@@ -80,7 +80,7 @@ export async function serveGachaMedia(request, response, relative, root = defaul
     return;
   }
   if (!range) { response.writeHead(416, { ...headers, 'Content-Range': 'bytes */' + bytes.length }); response.end(); return; }
-  const mime = { '.mp4': 'video/mp4', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json; charset=utf-8' };
+  const mime = { '.mp4': 'video/mp4', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json; charset=utf-8' };
   headers['Content-Type'] = mime[path.extname(relative).toLowerCase()] || 'application/octet-stream';
   headers['Content-Length'] = range.end - range.start + 1;
   if (range.status === 206) headers['Content-Range'] = 'bytes ' + range.start + '-' + range.end + '/' + bytes.length;

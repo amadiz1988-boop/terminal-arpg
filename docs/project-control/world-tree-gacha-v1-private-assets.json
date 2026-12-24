@@ -1,8 +1,8 @@
 {
  "schema": "world-tree-gacha-private-assets/1",
  "source": "User-approved private assets (AI-generated films/frames, RO Client icons). Not for public Git.",
- "fileCount": 2938,
- "totalBytes": 30454225,
+ "fileCount": 2952,
+ "totalBytes": 30805805,
  "files": [
   {
    "path": "exchange/films/exchange-zerofuku-papiyas-poster.jpg",
@@ -14693,6 +14693,76 @@
    "path": "gods/pools.json",
    "bytes": 142476,
    "sha256": "1ac2f29a7f11470a20114f07d1ad29148ff71a552adeaea93a4e8c22682fb722"
+  },
+  {
+   "path": "hub/god-1.webp",
+   "bytes": 25492,
+   "sha256": "587ae5ba7dd92ae06fbf4a6737effbb364035e2368c26da52ec62ed1428b407c"
+  },
+  {
+   "path": "hub/god-2.webp",
+   "bytes": 25018,
+   "sha256": "c9009fce1e526da3c18697d3f70e7acd6306e946879c228e5df78cd6de1c40f1"
+  },
+  {
+   "path": "hub/god-3.webp",
+   "bytes": 24724,
+   "sha256": "b7e9896de91c34ccdde73b4a139c48155207893ad7eba4de28ef2256936f0b5f"
+  },
+  {
+   "path": "hub/god-4.webp",
+   "bytes": 25386,
+   "sha256": "733dbb5df00bf41bd48f8c095e7492894582b7ecbcc539082a8837e3051ccd61"
+  },
+  {
+   "path": "hub/god-5.webp",
+   "bytes": 24876,
+   "sha256": "f25d99e49e117d508389427ab4a51e1dbf47418c11c8c5d518ef63febe887d4c"
+  },
+  {
+   "path": "hub/god-6.webp",
+   "bytes": 24656,
+   "sha256": "0f91eafe68aa752ea222f09443d77dc20a0a264144b7604a184f8d4a21c4cfe1"
+  },
+  {
+   "path": "hub/god-7.webp",
+   "bytes": 25250,
+   "sha256": "1ab1c2997ebe720735e7ef372f0fe0826bd49a9df6bc65ebf1445abb2353bb4a"
+  },
+  {
+   "path": "hub/sin-1.webp",
+   "bytes": 25232,
+   "sha256": "e32eb81527dea1d330d24feda5342e835b3b0dc9f5bb2b1691cd8070ecede861"
+  },
+  {
+   "path": "hub/sin-2.webp",
+   "bytes": 25338,
+   "sha256": "7e9590edd2ff02c3d113a1c7f4830f1e036c616811bb28d236961b6db35cd098"
+  },
+  {
+   "path": "hub/sin-3.webp",
+   "bytes": 25406,
+   "sha256": "cf0c98b3d239758ece18ea2a9e8f90374e7c3680193b9a840b172a1ea74f71f2"
+  },
+  {
+   "path": "hub/sin-4.webp",
+   "bytes": 25180,
+   "sha256": "12ba399f369b167cf9eba708ae55573ed41d0fae5efa71f33e77233a8b503598"
+  },
+  {
+   "path": "hub/sin-5.webp",
+   "bytes": 25402,
+   "sha256": "984a3990d437301d2fdcdf41ddc4110fc7b3d20aeeff71a7336bb4ac76dc197c"
+  },
+  {
+   "path": "hub/sin-6.webp",
+   "bytes": 24800,
+   "sha256": "9985b68f4bd25ca1f375f8c9868c405d98659291945ea6c1b1ab4da302c69674"
+  },
+  {
+   "path": "hub/sin-7.webp",
+   "bytes": 25056,
+   "sha256": "a891fe2b099097e6d9b0795fe48c1363923c67d7cc6589eb2e12bc03030bde92"
   }
  ]
 }

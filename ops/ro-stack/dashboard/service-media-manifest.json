@@ -435,6 +435,186 @@
       "hashed": true
     },
     {
+      "file": "assets/ui-themes/service-thumbs/forge.c08e648eb76188f0.webp",
+      "service": "service-thumbs",
+      "sha256": "c08e648eb76188f04916570a9eb328d317212a1504e263bbfc2555f290d7fd3c",
+      "bytes": 25200,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/service-thumbs/kafra-k01.61158b0e2437744b.webp",
+      "service": "service-thumbs",
+      "sha256": "61158b0e2437744b2b20c6935ed5e72a68b18689f1df1f49846ffc274dd10078",
+      "bytes": 22496,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/service-thumbs/kafra-k02.cf6aba2b1c562503.webp",
+      "service": "service-thumbs",
+      "sha256": "cf6aba2b1c5625036fa40be21159d1d7e25b226face7f10f1aec39be430d3774",
+      "bytes": 21296,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/service-thumbs/kafra-k03.4a05ef5b74915f78.webp",
+      "service": "service-thumbs",
+      "sha256": "4a05ef5b74915f7866f85a3ba7a269a4bf4facd596bb3478aabc823ab5f13998",
+      "bytes": 20356,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/service-thumbs/kafra-k04.46c69a5c0b108f80.webp",
+      "service": "service-thumbs",
+      "sha256": "46c69a5c0b108f802cc7ec0c814ad86794fae64a259c694558ab3d55d2f37198",
+      "bytes": 20820,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/service-thumbs/kafra-k05.73fa4f0a50537cf2.webp",
+      "service": "service-thumbs",
+      "sha256": "73fa4f0a50537cf292236391a99372c91360b4fb9a222f65509ee2e6fed29200",
+      "bytes": 21748,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/service-thumbs/kafra-k06.a6780b4791e80dd4.webp",
+      "service": "service-thumbs",
+      "sha256": "a6780b4791e80dd479cfac78dd4ce0f2c8a243bb3bf8fe20c1196a6c423e46ec",
+      "bytes": 20598,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/service-thumbs/kafra-k07.d8eb678f70c3561b.webp",
+      "service": "service-thumbs",
+      "sha256": "d8eb678f70c3561b7911485a3b8cc2c6f40d1c1fa2e0cf76d35ec1b342a2a5cf",
+      "bytes": 23230,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/service-thumbs/kafra-k08.601dfb54d1d34196.webp",
+      "service": "service-thumbs",
+      "sha256": "601dfb54d1d34196835a47dcbb9b3d2cb4f71597588c5618de15a4244997777d",
+      "bytes": 24214,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/service-thumbs/kafra-k09.98cd591a9e4a2fc2.webp",
+      "service": "service-thumbs",
+      "sha256": "98cd591a9e4a2fc29cd398aef3af59230b404aea93ab409e5f8131a37fa78892",
+      "bytes": 21160,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/service-thumbs/kafra-kdo.2257b1e149e74766.webp",
+      "service": "service-thumbs",
+      "sha256": "2257b1e149e747662695998b1d1b08d11f7cfbd0de74173876154a254702b740",
+      "bytes": 24728,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/service-thumbs/kafra-z01.c301d90f7d0b6774.webp",
+      "service": "service-thumbs",
+      "sha256": "c301d90f7d0b6774fd9e91de400983ae0a16c4ca0f4619d0e3ed96f6585fdcbb",
+      "bytes": 23490,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/service-thumbs/kafra-zdo.3f4b429182d81e15.webp",
+      "service": "service-thumbs",
+      "sha256": "3f4b429182d81e155b6814699d6f769d4804bbca1c57fe40abd866652941c048",
+      "bytes": 22380,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/service-thumbs/merchant.ddb6942d5ed35bc3.webp",
+      "service": "service-thumbs",
+      "sha256": "ddb6942d5ed35bc3af84af35ec5c90fa398e4fa318416a80f679ef6e25b9fab1",
+      "bytes": 25494,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/service-thumbs/valkyrie-v1.07c86d41e58bd82f.webp",
+      "service": "service-thumbs",
+      "sha256": "07c86d41e58bd82fec217ba4be7317991753aaab1d6d2e47a8aadf554145b78d",
+      "bytes": 25478,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/service-thumbs/valkyrie-v2.d0118051ed64febc.webp",
+      "service": "service-thumbs",
+      "sha256": "d0118051ed64febc344aa909b5038c7fad0f22b8e2ab875d3351d2a8b8e14ac6",
+      "bytes": 25226,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/service-thumbs/valkyrie-v3.485a54c4de2caa25.webp",
+      "service": "service-thumbs",
+      "sha256": "485a54c4de2caa253d31118d30cdd156129ecb75449a298862f6003ea2ce3f91",
+      "bytes": 25144,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/service-thumbs/valkyrie-v4.96bc2e8f823a603d.webp",
+      "service": "service-thumbs",
+      "sha256": "96bc2e8f823a603d14d6df3cf93fc969438a538a1c1781699f4d198378d04e39",
+      "bytes": 23312,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/service-thumbs/valkyrie-v5.25301d879230afff.webp",
+      "service": "service-thumbs",
+      "sha256": "25301d879230afff1f21033a59e27de2e99ede509f4fbb6d68eaf35a242463e9",
+      "bytes": 25024,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
+      "file": "assets/ui-themes/service-thumbs/wuteng.28902ea4d13cce02.webp",
+      "service": "service-thumbs",
+      "sha256": "28902ea4d13cce029083c23d5c62c129bf0450c3a80b91d73ddcf1b3712a8dda",
+      "bytes": 23758,
+      "type": "image/webp",
+      "cache": "public-immutable",
+      "hashed": true
+    },
+    {
       "file": "assets/ui-themes/valkyrie/valkyrie-bgm.b35ca8c0a385d5f5.mp3",
       "service": "valkyrie",
       "sha256": "b35ca8c0a385d5f57daefd33b7bd7cd3159cf8d81e35a40fb286bcf69b41ed05",

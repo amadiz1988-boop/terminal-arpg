@@ -118,7 +118,7 @@ test('the public inventory keeps seven services and no private-cache rows', () =
   const manifest = JSON.parse(readFileSync(join(root, SERVICE_MEDIA_MANIFEST), 'utf8'));
   assert.deepEqual([...new Set(manifest.assets.map(row => row.service))].sort(),
     ['card-alchemist', 'forge', 'heimdall', 'idle-splash', 'kafra', 'merchant', 'valkyrie']);
-  assert.equal(manifest.assets.length, 59);
+  assert.equal(manifest.assets.length, 79);
   assert.equal(manifest.assets.filter(row => row.service === 'valkyrie').length, 11);
   assert.ok(manifest.assets.every(row => row.cache === 'public-immutable'));
   const publication = JSON.parse(readFileSync(new URL('./dashboard-static-files.json', import.meta.url), 'utf8'));

@@ -5,6 +5,7 @@
 // matching the Kafra rotation. Shock plays on open and after a confirmed job change.
 // Presentation only: never reads or changes job change state. Playback lives in film-stage.mjs.
 import {filmStage} from './film-stage.mjs';
+import {rotation} from './service-rotation.mjs';
 const ROOT = '/assets/ui-themes/valkyrie/';
 // SHA256 prefix of the private bytes (not in Git). The HTTP handler refuses the
 // immutable cache unless the file's digest still starts with this prefix.
@@ -27,17 +28,10 @@ export const VALKYRIE_TIMING = Object.freeze({loopEnd: 4.92, shockAt: 5.0, hitAt
 // Background music: user-supplied 轉職BGM, looped while the service is open. A 2 s fade-in runs
 // once in script (not baked into the file) so later loops restart at full level.
 export const VALKYRIE_BGM = Object.freeze({src: ROOT + 'valkyrie-bgm.' + VALKYRIE_HASH.bgm + '.mp3', fadeMs: 2000});
-const LAST_KEY = 'valkyrie-film-last';
+// Keys valkyrie-film-last / valkyrie-film-next; the World Tree home shows valkyrieDuty.peek().
+export const valkyrieDuty = rotation('valkyrie-film', VALKYRIE_FILMS);
 
-export function pickValkyrie(storage = globalThis.localStorage, random = Math.random) {
-  let last = null; try { last = storage?.getItem(LAST_KEY); } catch { /* storage unavailable */ }
-  const pool = VALKYRIE_FILMS.filter(f => f.id !== last);
-  const pick = pool[Math.floor(random() * pool.length) % pool.length];
-  try { storage?.setItem(LAST_KEY, pick.id); } catch { /* storage unavailable */ }
-  return pick;
-}
-
-export function valkyrieStage(scene, {pick = pickValkyrie(), music = true, shockPolicy} = {}) {
+export function valkyrieStage(scene, {pick = valkyrieDuty.take(), music = true, shockPolicy} = {}) {
   return filmStage(scene, {
     film: pick, timing: VALKYRIE_TIMING, bgm: VALKYRIE_BGM, music, shockPolicy, className: 'valkyrie',
     banner: [{tag: 'span', cls: 'role', text: '轉職導師'}, {tag: 'strong', cls: 'name', text: '女武神'}, {tag: 'span', cls: 'style', text: pick.label}],
