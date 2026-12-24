@@ -19,9 +19,10 @@ import { STACK } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
 import { bakeMedia } from '../ops/ro-stack/dashboard/opening-preload.mjs';
 import { sharedVertices, transferOwned } from '../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs';
 
-const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard'), vendor = async p => (await import(`../ops/ro-stack/dashboard/vendor/rbl/Renderer/${p}`)).default;
+const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard');
+// 讀原文再當成模組載入：原廠檔只給瀏覽器用，Node 直接 import 會有副作用（test-g211-rbl-vendor.mjs 守著）。fill＝打包時替換過的內容
+const bundled = async (file, fill = src => src) => { const out = fill(readFileSync(join(DASH, 'vendor/rbl/Renderer', file), 'utf8')); return (await import(`data:text/javascript;base64,${Buffer.from(out).toString('base64')}`)).default; }, vendor = file => bundled(file);
 const [gVs, gFs, mVs, mFs, aVs, aFs] = await Promise.all(['Map/Ground.vs.raw.js', 'Map/Ground.fs.raw.js', 'Effects/Shaders/GLSL/Models.vs.raw.js', 'Effects/Shaders/GLSL/Models.fs.raw.js', 'Map/AnimatedModels.vs.raw.js', 'Map/AnimatedModels.fs.raw.js'].map(vendor));
-const bundled = async (file, fill) => { const src = readFileSync(join(DASH, 'vendor/rbl/Renderer', file), 'utf8'), out = fill(src); return (await import(`data:text/javascript;base64,${Buffer.from(out).toString('base64')}`)).default; };
 
 void test('開關預設關；關著時整段畫面（白天、夜晚、省電、關、標準）的每一個 GL 呼叫都和完全沒有這個模組時相同', () => {
   assert.equal(WORLD_PACK.on, false);
