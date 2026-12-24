@@ -1,5 +1,5 @@
 // G8L-211 P1-A: top bar (the RO BasicInfo "mini" row: name, HP/SP, Lv+EXP, Zeny, gacha tokens). It only shows what the Native push
-// already put into setCharacterHeader / writeAfkStatus: no fetch, no timer, no state of its own beyond the last zeny.
+// already put into setCharacterHeader / writeAfkStatus: no fetch, no timer, no state of its own beyond the last zeny and tokens.
 const STATUS_LABELS = Object.freeze(['掛機中', '補給中', '待機中']); // the only words a player sees (LESSONS E)
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 
@@ -39,6 +39,15 @@ export function createTopBar(doc) {
   let zeny = null, zenyFull = false;
   const paintZeny = () => set('topBarZeny', zeny === null ? '—' : zenyFull ? zeny.toLocaleString('en-US') : formatZeny(zeny));
   $('topBarZeny').addEventListener('click', () => { zenyFull = !zenyFull; $('topBarZeny').setAttribute('aria-expanded', String(zenyFull)); paintZeny(); });
+  // 轉蛋代幣 and TW代幣: always on screen, a dash until the server has said a number. A tap shows the name and the full number, one at a time.
+  const tokens = [['topBarTokens', 'topBarTokenCount', '轉蛋代幣'], ['topBarTw', 'topBarTwCount', 'TW代幣']].map(([id, count, name]) => ({el: $(id), count, name, value: null, full: false}));
+  let owner = null;
+  const paintTokens = () => { for (const {el, count, name, value, full} of tokens) {
+    const words = value === null ? '—' : value.toLocaleString('en-US');
+    set(count, full || value === null ? words : formatZeny(value));
+    el.setAttribute('aria-expanded', String(full)); el.setAttribute('aria-label', value === null ? name : `${name} ${words}`);
+  } };
+  for (const token of tokens) token.el.addEventListener('click', () => { const full = !token.full; for (const each of tokens) each.full = each === token && full; paintTokens(); });
   // One overlay at a time (RO BasicInfo opens one window): 更多 and 角色 are both a panel under the bar with a trigger button, and a tap on the other's trigger is a tap outside. A tap outside (or Esc,
   // focus back on the trigger) closes it. composedPath() is read at dispatch, so a tap on a list that re-renders under the finger is still inside.
   const sheets = [];
@@ -100,9 +109,11 @@ export function createTopBar(doc) {
       $('topBarExp').setAttribute('aria-label', `等級與經驗 ${$('topBarBaseLabel').textContent} ${$('topBarBaseExp').textContent}`);
       zeny = finite(m.zeny) ? m.zeny : null;
       paintZeny();
-      // Gacha tokens: a chip like Zeny, but only while the push carries a number (nothing yet -> no chip, never a "0").
-      $('topBarTokens').hidden = !finite(m.gachaTokens);
-      if (finite(m.gachaTokens)) set('topBarTokenCount', formatZeny(m.gachaTokens));
+      // The entry read carries no tokens (only the push does): the same character keeps the last number, another one starts from the dash.
+      // Both amounts come from the same bag count, so once the gacha number is here a push without TW代幣 means 0.
+      if (owner !== m.name) { owner = m.name; for (const token of tokens) token.value = null; }
+      if (finite(m.gachaTokens)) { tokens[0].value = m.gachaTokens; tokens[1].value = finite(m.twTokens) ? m.twTokens : 0; }
+      paintTokens();
     },
     setStatus(label) {
       const el = $('topBarStatus'), known = STATUS_LABELS.includes(label);

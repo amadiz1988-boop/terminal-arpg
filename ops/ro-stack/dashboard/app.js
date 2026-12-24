@@ -2132,7 +2132,7 @@ function setCharacterHeader(c, derived) {
   $('#baseBar').style.width = derived?.baseLevelMaxed === true ? '100%' : pct(baseExp ?? 0, baseExpMax ?? 0);
   write('#zeny', zeny === null ? '—' : zeny.toLocaleString());
   write('#location', `${mapDisplayName(map) ?? '—'} (${x ?? '—'}, ${y ?? '—'})`);
-  globalThis.TopBar?.render({ name: c.name, baseLevel, hp, maxHp, sp, maxSp, zeny, baseExp, baseExpMax, gachaTokens: derived?.wallet, baseMaxed: derived?.baseLevelMaxed === true });
+  globalThis.TopBar?.render({ name: c.name, baseLevel, hp, maxHp, sp, maxSp, zeny, baseExp, baseExpMax, gachaTokens: derived?.wallet, twTokens: derived?.walletTw, baseMaxed: derived?.baseLevelMaxed === true });
 }
 function expProgressText(current, required, maxed = false) {
   if (!finiteNumber(current)) return '—';

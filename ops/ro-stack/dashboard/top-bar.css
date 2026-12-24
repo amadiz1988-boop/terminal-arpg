@@ -93,10 +93,10 @@
   white-space: nowrap;
 }
 #topBar .top-bar-status[hidden] { display: none; }
-/* Two rows of capsules beside the avatar: HP/SP + Zeny + gacha tokens, then Lv/JLv + EXP. Every capsule is the same chip
+/* Two rows of capsules beside the avatar: Zeny + HP/SP, then Lv + EXP and the two tokens (user 12/25). Every capsule is the same chip
  * (.top-bar-chip: 24px tall; the glass itself is .glass-pane, the same as the side rail, no glass values in this file). */
-#topBar .top-bar-chips { display: flex; flex: 0 1 256px; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; gap: 2px 5px; min-width: 0; margin: 6px -5px 0 0; } /* -5px: the capsules may use the 5px gap before the buttons (the last capsule ends flush against the button box, as before) */
-#topBar .top-bar-row { display: contents; } /* the capsules flow in one wrapping line, so a capsule that does not fit beside the buttons drops to the next line instead of sliding under them */
+#topBar .top-bar-chips { display: grid; flex: 0 1 256px; align-content: start; gap: 2px; min-width: 0; margin: 6px -5px 0 0; } /* -5px: the capsules may use the 5px gap before the buttons (the last capsule ends flush against the button box, as before) */
+#topBar .top-bar-row { display: flex; gap: 5px; min-width: 0; }
 #game #topBar .top-bar-chip {
   --glass-pane-fill: var(--glass-chip-fill);
   display: flex;
@@ -118,16 +118,33 @@
 #game #topBar .top-bar-sp { color: var(--top-bar-sp); }
 #game #topBar .top-bar-chip b { font: inherit; } /* #game b would otherwise set its own size */
 #game #topBar .top-bar-zeny { cursor: pointer; }
-/* Under 360px HP/SP does not fit beside Zeny: Zeny and the level share line one, HP/SP takes line two. Only a token capsule needs a third line. */
-@media (max-width: 359px) {
-  #game:has(#topBarTokens:not([hidden])), #game:has(#topBarTokens:not([hidden])) > #topBar.top-bar { --top-bar-group-h: 84px; }
-  #game #topBar .top-bar-exp .top-bar-pct { display: none; } /* 999.9M and Lv 175 99.9% would not share the line; the bar still shows it, the number is on the 角色 page */
-  #topBar .top-bar-vitals { order: 1; }
-  #topBar .top-bar-tokens { order: 2; }
+#game #topBar .top-bar-token { gap: 4px; padding-left: 4px !important; cursor: pointer; }
+/* The currency picture (private media, the login check of the gacha page) in front of the number; a failed load leaves no broken-image box. Smooth scaling on purpose: pixelated would alias at 14px. */
+#topBar .top-bar-token::before { content: ''; flex: none; width: 14px; height: 14px; background: url('/api/gacha/assets/gods/item-icons/gacha-currency.png') center / contain no-repeat; }
+#topBar .top-bar-token-tw::before { background-image: url('/api/gacha/assets/gods/item-icons/tw-currency.png'); }
+#topBar .top-bar-token b { min-width: 7px; text-align: center; }
+#topBar .top-bar-token:not([aria-expanded='true']) > .top-bar-token-name { display: none; }
+/* A phone: two rows, never a third. What is tapped open takes the room of its neighbours until the next tap. */
+@media (max-width: 480px) {
+  #topBar .top-bar-row:has(.top-bar-token[aria-expanded='true']) :is(.top-bar-pct, .top-bar-token:not([aria-expanded='true']) > b) { display: none !important; }
 }
-#game #topBar .top-bar-tokens[hidden] { display: none; } /* #game: the chip's own display: flex would win, and an empty capsule showed "—" */
-#game #topBar .top-bar-tokens { padding-left: 4px !important; } /* the 14px picture takes the room the old 10px dot plus 4px of padding used, so the capsule is no wider than before */
-#topBar .top-bar-tokens::before { content: ''; flex: none; width: 14px; height: 14px; margin-right: -4px; background: url('/api/gacha/assets/gods/item-icons/gacha-currency.png') center / contain no-repeat; } /* the gacha currency picture (the file the gacha page serves) instead of a word: the row is narrow; a failed load leaves no broken-image box. Smooth scaling on purpose: the 1254px art is shrunk ~90x, where pixelated would alias */
+@media (max-width: 400px) { /* 99.9K twice beside Lv 175 99.9% ends 6px short of the sound button */
+  #topBar .top-bar-row { gap: 3px; }
+  #game #topBar .top-bar-token { padding-right: 5px !important; }
+}
+@media (max-width: 389px) {
+  #topBar .top-bar-row { gap: 2px; }
+  #game #topBar .top-bar-row > .top-bar-chip { gap: 5px; padding-inline: 5px !important; font-size: 10px; }
+  #game #topBar .top-bar-row > .top-bar-token { gap: 2px; padding-inline: 3px 4px !important; }
+  #game #topBar .top-bar-exp .top-bar-seg { gap: 2px; }
+}
+@media (max-width: 359px) {
+  #game #topBar .top-bar-row > .top-bar-chip { gap: 3px; padding-inline: 4px !important; font-size: 9.5px; }
+  #game #topBar .top-bar-row > .top-bar-token { padding-inline: 3px 2px !important; }
+  #game #topBar .top-bar-exp .top-bar-pct { display: none; } /* the bar still shows it, the number is on the 角色 page */
+  #topBar .top-bar-row:has(> .top-bar-zeny[aria-expanded='true']) > .top-bar-vitals,
+  #topBar .top-bar-row:has(> .top-bar-token[aria-expanded='true']) > .top-bar-exp { display: none !important; }
+}
 #topBar .top-bar-actions { position: relative; display: flex; flex: none; align-items: center; margin-left: auto; }
 #game #topBar .top-bar-icon,
 #game #topBar .quick-audio {
