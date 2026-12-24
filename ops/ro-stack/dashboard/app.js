@@ -1352,7 +1352,7 @@ let odinEyeMaintFlag = false;
 // the fallback. One load for both callers; a load that gave no stage is asked again by the next open intent.
 let odinRblLoad = null;
 function loadOdinRblStage() {
-  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=b9bfe8499f19')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
+  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=885873aa540b')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
     : Promise.all([Promise.resolve(globalThis.roOpeningPreload?.stage()).then(() => import('./odin-rbl-bundle/odin-rbl-stage.js')).catch(() => import('./odin-rbl-stage.mjs')), import('./lobby-stage.mjs')]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => (index.guardians ? lobby.currentGuardian() : null) ?? null, exploring: () => odinExploreField?.allowed === true,
       audioContext: pageAudioContext, volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
@@ -1893,6 +1893,8 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       const data = seen('heartbeat', event);
       if (!data) return;
       stateDeltaClient?.handle('heartbeat', data);
+      const was = globalThis.roServerTime, at = performance.now(); // G8L-211 會生活的城鎮：推送在路上、頁面忙，都只會讓伺服器時刻看起來比較晚；心跳算出來比較早到就換它，兩支手機看到的同一位 NPC 才不會差半步
+      if (was && data.timestamp > was.serverMs + at - was.localMs) globalThis.roServerTime = { serverMs: data.timestamp, localMs: at };
       globalThis.roOdinSight?.maintenanceFlag?.(data.eyeMaint === 1); // 12/15: the server-wide 奧丁之眼維護 switch rides the heartbeat
       if (Number.isFinite(data.timestamp) && data.epoch === undefined && data.seq === undefined) {
         stateStreamSession.degrade?.(); stateStreamWaiting.start(stream);

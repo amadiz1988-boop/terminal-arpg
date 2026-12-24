@@ -7,7 +7,9 @@ export const AB = Object.freeze({ actorlight: '角色受光（夜裡 10 隻怪�
 export const GLASS3 = Object.freeze({ scenes: { wet: '濕玻璃（夜雨抬頭）', dry: '乾玻璃（晴天 30 隻怪）' }, kinds: { old: '現在的', new: '省力三刀', over: '疊上去版' } });
 // ?ab=名字 一次比好幾個場景的：結果一張表，每個場景兩列
 export const GROUPS = Object.freeze({ covered: Object.freeze(['coveredquad', 'coveredpip']) });
-export const NAMES = Object.freeze({ ...SCENES, ...Object.fromEntries(Object.entries(AB).flatMap(([id, say]) => [[`${id}-old`, `${say}：舊`], [`${id}-new`, `${say}：新`]])),
+// ?ab=life：會生活的城鎮，畫面上一直是同樣 20 位天翼 NPC，其中幾位在走
+export const WALKERS = Object.freeze([0, 3, 6, 12, 20]);
+export const NAMES = Object.freeze({ ...SCENES, ...Object.fromEntries(WALKERS.map(n => [`life-${n}`, `世界樹 20 位天翼 NPC，${n} 位在走`])), ...Object.fromEntries(Object.entries(AB).flatMap(([id, say]) => [[`${id}-old`, `${say}：舊`], [`${id}-new`, `${say}：新`]])),
   ...Object.fromEntries(Object.entries(GLASS3.scenes).flatMap(([s, say]) => Object.entries(GLASS3.kinds).map(([k, kind]) => [`glass${s}-${k}`, `${say}：${kind}`]))) });
 // cool：手機 2 分鐘內會因熱降到 54% 速度（12/23 耐熱實測 20.7 → 38.1），所以一開始要 9 毫秒以內，熱了才守得住 60 格；frame：60 格的一格；hot：同一段頭尾差這麼多＝手機變熱
 export const LIMIT = Object.freeze({ cool: 9, frame: 16.7, hot: 1.1 });
@@ -18,7 +20,7 @@ export const mid = list => { const s = [...list].sort((a, b) => a - b), n = s.le
 const fastest = (list, k) => { const n = list[0][k].length; let sum = 0; for (let i = 0; i < n; i++) sum += Math.min(...list.map(x => x[k][i])); return sum / n; };
 // heat：夜雨開頭量幾輪、最後再量同樣幾輪，橫跨整趟；後半是前半的幾倍。新舊交替的看舊的那幾輪
 export function judge(takes) {
-  const same = takes.rain ?? takes[Object.keys(takes).find(id => id.endsWith('-old'))], rows = Object.keys(NAMES).filter(id => takes[id]?.length).map(id => ({ id, ms: round(fastest(takes[id], 'ms')), main: round(fastest(takes[id], 'main')) })), half = same.length / 2;
+  const same = takes.rain ?? takes['life-0'] ?? takes[Object.keys(takes).find(id => id.endsWith('-old'))], rows = Object.keys(NAMES).filter(id => takes[id]?.length).map(id => ({ id, ms: round(fastest(takes[id], 'ms')), main: round(fastest(takes[id], 'main')) })), half = same.length / 2;
   return { rows, heat: round(fastest(same.slice(half), 'ms') / Math.max(0.01, fastest(same.slice(0, half), 'ms')), 100) };
 }
 export const worst = r => r.rows.reduce((a, b) => (b.ms > a.ms ? b : a));
@@ -33,6 +35,7 @@ export function sentence(r) {
   if (r.rows.some(x => x.id.startsWith('glasswet-') || x.id.startsWith('glassdry-'))) return trio(r);
   if (r.rows.length > 2 && r.rows.every(x => /-(old|new)$/.test(x.id))) return r.rows.filter(x => x.id.endsWith('-old')).map(x => sentence({ ...r, rows: [x, r.rows.find(y => y.id === `${x.id.slice(0, -4)}-new`)] })).join('。');
   const ab = abOf(r), [o, n] = r.rows; if (ab) return `${AB[ab]}：換成新的，每格${change(o.ms, n.ms)}（${o.ms} → ${n.ms}），其中主程式${change(o.main, n.main)}（${o.main} → ${n.main}）`;
+  const still = r.rows.find(x => x.id === 'life-0'), all = r.rows.at(-1); if (still) return `走動的人：20 位全在走比全站著，每格${change(still.ms, all.ms)}（${still.ms} → ${all.ms}），其中主程式${change(still.main, all.main)}（${still.main} → ${all.main}）`;
   const w = worst(r), why = { 順: '手機變熱也守得住一秒 60 格', 勉強: '剛開始順，手機變熱就會掉格', 不順: '一開始就到不了一秒 60 格' }[word(r)];
   return `${word(r)}：最重的是「${SCENES[w.id]}」，每格 ${w.ms} 毫秒，${why}`;
 }
