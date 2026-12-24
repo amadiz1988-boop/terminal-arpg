@@ -19,6 +19,7 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: 21.5, herd: 1
   crowd: { scene: { map: HUB, weather: 'clear', hour: 11, crowd: true }, use: fresh => crowdTo(fresh ? 200 : 40) }, // 畫面人數天花板（odin-crowd-gate.mjs）：40 人在上限內，200 人超過；每格差不多＝撐得住
   // 主畫面被小格、小視窗蓋住的那塊不畫（odin-unseen.mjs，預設關）：晴天、玻璃是乾的才有得省。鏡頭與格子固定，人物照動
   coveredquad: { scene: { map: FIELD, weather: 'clear', hour: 15, herd: 8, calm: true, pose: 'quad' }, use: fresh => unseen(fresh) }, coveredpip: { scene: { map: FIELD, weather: 'clear', hour: 15, herd: 8, calm: true, pose: 'pip' }, use: fresh => unseen(fresh) },
+  strike: { scene: { ...SETUP.mobs, power: true }, use: fresh => { blade.lean = fresh; } }, // 斷界神力滿、不出招（掛機會停在這裡幾小時）：odin-strike.mjs outline
 }, AB_ORDER = [false, true, true, false, false, true], GROUP_ORDER = [false, true, true, false];
 let covered = 0; const unseen = fresh => { const u = P.parts().unseen, { shown } = u.diagnostics(); if (u.on && shown === covered) throw Error('蓋住的沒有生效，這次不算'); covered = shown; u.turn(fresh); }; // covered：上次切換時擋過幾格，新的那一段沒增加＝沒生效
 // 固定的擺法：主鏡頭、三個小格（或小視窗）各看主角的一邊。show＝導演這一格（只取地面高度）
@@ -77,6 +78,13 @@ function crowdTo(n) { // 玩家擠在主角四周（視野 14 格內），打扮
   for (let k = crowd.length; k < n; k++) { const r = 1.5 + Math.sqrt(k) * 0.85, at = [Math.round(x + r * Math.cos(k * 2.399)), Math.round(y + r * Math.sin(k * 2.399))], job = JOBS[k % 16]; crowd.push(at); feed.feed({ e: 'in', at: Date.now(), id: FOLK + k, kd: 'pc', cls: job, x: at[0], y: at[1], dir: k % 8, st: 0, spd: 150, opt: 0, lv: 90, nm: '', src: 'sight', look: [job, 1 + k % 20, [1, 2, 4, 6, 8, 10, 11, 0][k % 8], k % 3, [0, 8, 14, 22][k % 4], [0, 5, 16, 18, 20][k % 5], [0, 4, 12][k % 3], k % 9, k % 4, 0, k % 2, 0] }); }
 }
 const strolls = i => { if (i % 4) return; const k = (i / 4 * 7) % crowd.length, [x, y] = crowd[k], tx = x + (i % 3) - 1, ty = y + (i % 5 > 2 ? 1 : -1); crowd[k] = [tx, ty]; feed.feed({ e: 'mv', at: Date.now(), id: FOLK + k, fx: x, fy: y, tx, ty, t0: Date.now(), spd: 150 }); }; // 每秒 15 個人各走一步
+// 斷界（另外一支檔，遊戲裡收到神力才載）：神力滿、怪夠多就等出招。快轉到沒人理、只剩金環的休息：掛機的人看到的就是這樣
+let blade = null;
+async function charge(on) {
+  if (!on) { blade?.charge(0); return; }
+  if (!blade) { const [{ installStageStrike }, { STRIKE_ART }] = await Promise.all([import('./odin-strike-stage.mjs'), import('./odin-strike-nebulae.mjs')]); blade = stage.strike(parts => installStageStrike(parts, { ...STRIKE_ART, style: () => ({ gesture: 'ring', kind: 'ring', pace: 'mid', set: 'word' }) })); }
+  blade.charge(1); for (const end = now() + 60000; !blade.diagnostics().ready.resting;) { if (now() > end) throw Error('斷界一分鐘還沒備好'); await steps(10); if (blade.diagnostics().ready.beat === 'beat') { t += 40000; await steps(4); } }
+}
 const hits = i => { if (i % 9 === 0) for (let k = 0; k < 3; k++) P.local({ e: 'act', s: SELF, t: HERD + (i / 3 + k) % herd, ty: 0, at: Date.now(), amo: 400, dmo: 300, dmg: 317 + (i * 37 + k * 211) % 1900, div: 1, dmg2: 0 }); };
 const bolts = i => { if (i % 60 === 0) P.local({ e: 'skl', s: SELF, t: HERD, sk: 19, lv: 10, at: Date.now(), amo: 300, dmo: 200, dmg: 3000, div: 10, ty: 8 }); }; // 一秒一次火箭術，照伺服器送的（rathena skill_db MG_FIREBOLT：10 級十發、Multi_Hit＝8）：前一次還沒落完，所以每格都有技能光
 function hold(on) { // 鏡頭釘在這一刻：原廠每格更新完，換回來
@@ -99,7 +107,7 @@ async function setup(s) { // 擺好一個場景。同一串亂數、同一個出
   stage.cameraReset(); gfx.forceTime(ms); gfx.forceWeather(s.weather); glass.force({ ms, weather: s.weather, wet: s.weather === 'rain' ? 1 : 0 }); herdTo(s.herd ?? 0); await steps(36); // 半秒內再按一次鏡頭，原廠會回正
   if (s.look) { stage.cameraLook(w / 2, h * 0.8); for (let i = 1; i <= 20; i++) { await steps(1); stage.cameraLook(w / 2, h * (0.8 - 0.27 * i / 20)); } stage.cameraLook(null); }
   if ((s.fly || s.pose) && !flown) { flown = true; stage.immersive(true); await steps(120); await settle(); stage.cameraReset(); } // 第一次進場先走一遍，天空照片才不會量到一半才載
-  await steps(60); await settle(); if (s.pose) { await posed(s.pose); stage.immersive(true); await steps(30); } else if (!s.fly) hold(true); s.use?.(); if (s.crowd) { await steps(240); await settle(); } seed = 7; swing = 0; swinging = s.cast ? bolts : s.crowd ? strolls : s.herd && !s.calm ? hits : false; if (s.fly) { stage.immersive(true); flight(); } await steps(60);
+  await steps(60); await settle(); if (s.pose) { await posed(s.pose); stage.immersive(true); await steps(30); } else if (!s.fly) hold(true); await charge(s.power === true); s.use?.(); if (s.crowd) { await steps(240); await settle(); } seed = 7; swing = 0; swinging = s.cast ? bolts : s.crowd ? strolls : s.herd && !s.calm ? hits : false; if (s.fly) { stage.immersive(true); flight(); } await steps(60);
 }
 const here = async () => { await beat(); if (document.hidden) throw Error('中途切走了，請再按一次'); };
 const parts = async one => { const out = []; for (let i = 0; i < PARTS; i++) out.push(await one()); return out; };
