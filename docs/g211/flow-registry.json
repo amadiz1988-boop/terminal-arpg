@@ -923,6 +923,7 @@
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/player-ranking.js","key":"raf::$('[data-tab=\"rankings\"]').addEventListener('click', () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(animate); });","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/player-showcase.js","key":"raf::requestAnimationFrame(animate);","n":2,"flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"raf::requestAnimationFrame(layoutDamageFloatPreview);","flow":"UI"},
+  {"kind":"client-timer","file":"ops/ro-stack/dashboard/odin-rain-audio.mjs","key":"timeout::const nextSlice = run => { setTimeout(() => run(), SLICE_GAP_MS); };","flow":"UI","note":"g211-fps-covered：雨聲與雷聲的噪音切成 35 片、每 50 毫秒算一片，算完就停；不讀狀態、不發請求。"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"raf::requestAnimationFrame(drawOwedHall);","flow":"UI","note":"g211-fps-covered：離開眼睛全螢幕時，把蓋住期間欠的大廳畫面分三格畫完就停；只動畫面，不讀狀態、不發請求。"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/player-audio.js","key":"raf::requestAnimationFrame(layoutDamageFloatPreview);","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/player-items.js","key":"timeout::cardArtPreviewHideTimer = setTimeout(","flow":"UI"},

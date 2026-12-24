@@ -841,6 +841,8 @@
     "scripts/test-g211-phone-lab.mjs",
     "scripts/test-g211-hall-quiet.mjs",
     "scripts/test-g211-hall-covered.mjs",
+    "scripts/test-g211-eye-quiet.mjs",
+    "scripts/test-g211-rain-noise.mjs",
     "scripts/test-g211-odin-gfx-slow.mjs",
     "scripts/test-g211-frame-waste.mjs",
     "scripts/test-g211-sprite-uploads.mjs",
