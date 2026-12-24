@@ -339,11 +339,13 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
     walkArm();
   }
   function eyeChanged() {
-    full = win?.classList.contains('odin-eye-full') === true && win.dataset.odinEye === 'open';
+    full = win?.classList.contains('odin-eye-full') === true && win.dataset.odinEye === 'open' && (!panel || panel.classList.contains('active'));
     render();
   }
+  const panel = win?.closest?.('.panel') ?? null; // the page the eye is on: on another page (裝備, 道具) no stick, no hint, no keys and no page lock
   const observer = win ? new view.MutationObserver(eyeChanged) : null;
   observer?.observe(win, { attributes: true, attributeFilter: ['class', 'data-odin-eye'] });
+  if (panel) observer.observe(panel, { attributes: true, attributeFilter: ['class'] });
 
   help.addEventListener('click', () => doc.dispatchEvent(new CustomEvent('odin-drone-tour')));
   // A finger down for the stick (the resting ring, or the picture's lower left): it holds its capture and becomes the stick once it drags.
