@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { STACK_FS, STACK_VS } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
+import { CUT_FS } from '../ops/ro-stack/dashboard/odin-map-textures.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
 export const DASH = join(repo, 'ops/ro-stack/dashboard');
@@ -92,7 +93,7 @@ export const MODEL_SWAPS = Object.freeze([
   [/\t\/\/ Enable all attributes\n/, VAO_OPEN], [new RegExp(`\\tconst attribute = _program\\.attribute;\\n\\n${VAO_DONE.source}`), '\tgl.bindVertexArray(null);\n'],
   [/gl\.vertexAttribPointer\(attribute\.aAlpha, 1, gl\.FLOAT, false, 9 \* 4, 8 \* 4\);/, 'gl.vertexAttribPointer(attribute.aAlpha, 1, gl.FLOAT, false, 9 * 4, 8 * 4);\n\t}'],
   // FPS-8：同地面，每格只送鏡頭裡的；整張貼圖都在鏡頭外的那一批連貼圖都不綁。遮擋詢問只送「眼睛到主角」那條線旁邊的
-  [/gl\.bufferData\(gl\.ARRAY_BUFFER, data\.buffer, gl\.STATIC_DRAW\);/, 'gl.bufferData(gl.ARRAY_BUFFER, data.vertices, gl.STATIC_DRAW);\n\t_g8lChunks = g8lCreateChunks(data.chunks);\n\t_g8lStacks = _g8lChunks && g8lCreateStacks(gl, _program, count); // 一樣大的貼圖疊成一疊，連著的併成一筆\n\tconst g8lOwn = g8lTakeTextures(gl, data.infos, _g8lStacks); // 場景貼圖包\n\tif (!_g8lChunks) {\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex = gl.createBuffer());\n\t\tgl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.index, gl.STATIC_DRAW);\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);\n\t}\n\tdata.index = data.chunks = null;'],
+  [/gl\.bufferData\(gl\.ARRAY_BUFFER, data\.buffer, gl\.STATIC_DRAW\);/, 'gl.bufferData(gl.ARRAY_BUFFER, data.vertices, gl.STATIC_DRAW);\n\t_g8lChunks = g8lCreateChunks(data.chunks);\n\t_g8lStacks = _g8lChunks && g8lCreateStacks(gl, _program, count); // 一樣大的貼圖疊成一疊，連著的併成一筆\n\tconst g8lOwn = g8lTakeTextures(gl, data.infos, _g8lStacks, _program); // 場景貼圖包\n\tif (!_g8lChunks) {\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex = gl.createBuffer());\n\t\tgl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.index, gl.STATIC_DRAW);\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);\n\t}\n\tdata.index = data.chunks = null;'],
   [/function drawMeshes\(gl\) \{\n/, 'function drawMeshes(gl, g8lSeen, g8lPart) {\n\tif (_g8lChunks) {\n\t\t_g8lChunks.draw(gl, g8lSeen, g8lTexture, _g8lStacks, g8lPart);\n\t\treturn;\n\t}\n\n'],
   [/_program = WebGL\.createShaderProgram\(gl, _vertexShader, OccluderFade\.injectShader\(_fragmentShader\)\);/, '_program = WebGL.createShaderProgram(gl, _vertexShader, OccluderFade.injectShader(_fragmentShader));\n\t\t_program.g8lMake = () => WebGL.createShaderProgram(gl, _vertexShader, OccluderFade.injectShader(_fragmentShader), true);'],
   [/gl\.deleteProgram\(_program\);/, 'gl.deleteProgram(_program.g8lPlain ?? null);\n\t\tgl.deleteProgram(_program);\n\t\t_g8lWarm = false;'],
@@ -115,7 +116,7 @@ export const modelUpload = swapPlugin('g8l-models', 'Renderer/Map/Models.js', mo
 // FPS-8 第二段：模型著色器從貼圖疊裡讀（odin-map-stacks.mjs）。畫面增強的注入錨點（odin-gfx-glsl.mjs injectModels、injectModelsVs）都沒動
 export const MODEL_GLSL_SWAPS = Object.freeze({
   'Renderer/Effects/Shaders/GLSL/Models.vs.raw.js': [[/out float vAlpha;/, 'out float vAlpha; out vec2 vG8lTex; uniform highp sampler2D uG8lTable;'], [/vAlpha          = aAlpha;/, STACK_VS]],
-  'Renderer/Effects/Shaders/GLSL/Models.fs.raw.js': [[/uniform sampler2D uDiffuse;/, `uniform sampler2D uDiffuse; ${STACK_FS}`], [/texture\( uDiffuse,  vTextureCoord\.st \)/, 'g8lTexture(vTextureCoord.st)']],
+  'Renderer/Effects/Shaders/GLSL/Models.fs.raw.js': [[/uniform sampler2D uDiffuse;/, `uniform sampler2D uDiffuse; ${STACK_FS} ${CUT_FS}`], [/texture\( uDiffuse,  vTextureCoord\.st \)/, 'g8lCut(g8lTexture(vTextureCoord.st))']],
 });
 export const modelGlslFill = (file, code) => swapped(file, MODEL_GLSL_SWAPS[file], code);
 export const modelShaders = { name: 'g8l-model-glsl', transform(code, id) {

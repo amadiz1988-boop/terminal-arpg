@@ -55,8 +55,11 @@ export function putSheet(gl, pack, sheet, layer = -1) { // layer < 0：整疊（
   return t;
 }
 // 模型：放得下的整疊交給貼圖疊，其他各自一張。回傳 Map：第幾批 → 自己那張（null＝在疊裡）；不在裡面的照舊載圖
-export function takeTextures(gl, infos, stacks) {
-  const own = new Map(), pack = infos.find(i => i.texture?.g8lTex)?.texture.g8lTex; if (!pack) return own;
+// 用包的那張圖，去背一刀切：過半才畫、畫就全畫。原廠只丟掉完全透明的點（Models.fs「a == 0.0」），半透明的邊會和「還沒畫到牆」的天空混在一起、又佔住深度，變成葉子邊的白線；縮小版的半透明點更多，不切的話遠處會露出一片片天空。
+//   舊貼圖不動（uG8lCut 0）。RO 的去背本來就只有有、沒有兩種，縮小版離線時已把看得見的面積調成和原尺寸一樣（遠處的樹不會變稀）。
+export const CUT_FS = 'uniform float uG8lCut; vec4 g8lCut(vec4 c) { if (uG8lCut > 0.5) c.a = step(0.5, c.a); return c; }';
+export function takeTextures(gl, infos, stacks, program) {
+  const own = new Map(), pack = infos.find(i => i.texture?.g8lTex)?.texture.g8lTex; gl.useProgram(program); gl.uniform1f(program.uniform.uG8lCut ?? null, pack ? 1 : 0); if (!pack) return own; // 著色器整頁共用一份：每張圖都說一次
   stacks?.adopt(infos.map(i => i.texture), pack.sheets.map((_, sheet) => () => putSheet(gl, pack, sheet)));
   infos.forEach((info, b) => { const at = info.texture; if (!at?.g8lTex) return; let t = null; if (!stacks?.has(b)) { t = putSheet(gl, pack, at.sheet, at.layer); t.g8lSolid = pack.sheets[at.sheet].solid[at.layer] === 1; } own.set(b, t); info.texture = null; });
   pack.bytes = null; return own; // 名單還有人留著（odin-gfx.mjs modelsData），資料不留
