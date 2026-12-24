@@ -97,6 +97,6 @@ test('card lines come from the pushed bag only; without it the general text stay
   const pools = parsePools(JSON.parse(read('card-synthesis-pools.json')));
   assert.deepEqual(cardLines(undefined, {pools, gachaLabel: '頭中'}), {gacha: '頭中', card_synthesis: null});
   const bag = [{itemId: 60000, amount: 120}, {itemId: 4001, amount: 4}, {itemId: 4002, amount: 3}, {itemId: 4003, amount: 9, b: 1}, {itemId: 501, amount: 50}];
-  assert.deepEqual(cardLines(bag, {pools, gachaLabel: '頭中'}), {gacha: '頭中・有 120 枚', card_synthesis: '7 張卡・可合成 1 次'});
+  assert.deepEqual(cardLines(bag, {pools, gachaLabel: '頭中'}), {gacha: '頭中・有 120 枚轉蛋幣', card_synthesis: '7 張卡・可合成 1 次'});
   assert.equal(cardLines([], {pools}).card_synthesis, '0 張卡・還不夠合成');
 });

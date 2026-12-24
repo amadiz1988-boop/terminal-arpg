@@ -9,11 +9,11 @@
 #game .world-tree-portal > #hubReturnService { flex-direction: row; justify-self: end; align-items: center; justify-content: center; gap: 0; min-height: 44px; height: 44px; padding: 0 16px; border-radius: 99px; background: rgb(255 255 255 / 12%); font-size: 14px; }
 .world-tree-portal { grid-template-rows: 48px; }
 .world-tree-portal > button b { font-size: 17px; font-weight: 700; }
-.world-tree-portal > button small { font-size: 13px; font-weight: 600; color: #dbe7fb; overflow-wrap: anywhere; }
+.world-tree-portal > button small { word-break: keep-all; overflow-wrap: anywhere; font-size: 13px; font-weight: 600; color: #f1f6ff; overflow-wrap: anywhere; }
 #hubReturnService :is(b, small) { font-size: 14px !important; font-weight: 600; color: #fff; }
-.world-tree-service-text { position: relative; z-index: 1; display: grid; gap: 2px; min-width: 0; }
-.world-tree-service-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 30%; }
-.world-tree-portal > button:has(.world-tree-service-art)::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, rgb(12 20 42 / 90%) 14%, rgb(12 20 42 / 58%) 52%, rgb(12 20 42 / 0%) 84%); }
+.world-tree-service-text { text-shadow: 0 1px 3px rgb(0 0 0 / 85%); position: relative; z-index: 1; display: grid; gap: 2px; min-width: 0; }
+.world-tree-service-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 0; }
+.world-tree-portal > button:has(.world-tree-service-art)::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(0deg, rgb(10 16 34 / 82%), rgb(10 16 34 / 0%) 68%), linear-gradient(90deg, rgb(12 20 42 / 88%) 10%, rgb(12 20 42 / 45%) 50%, rgb(12 20 42 / 0%) 80%); }
 .world-tree-service-badge { position: absolute; z-index: 1; top: 8px; right: 8px; padding: 2px 9px; border-radius: 99px; background: #2f8f5e; color: #fff; font: 700 12px/18px system-ui, sans-serif; }
 .world-tree-portal > button[disabled] { opacity: .6; }
 .world-tree-portal > [data-world-tree-service='auction'] { grid-column: span 2; }

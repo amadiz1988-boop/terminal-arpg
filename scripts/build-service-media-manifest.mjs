@@ -83,7 +83,7 @@ const SOURCES = [
 
 export function serviceMediaSources() {
   return [...SOURCES.map(([file, service, source]) => ({file, service, source})),
-    ...Object.entries(SERVICE_THUMBS).map(([poster, name]) => ({file: thumbOf(poster).slice(1), service: 'service-thumbs', source: 'service-thumbs/public/' + name}))]; // scripts/gen-service-thumbs.mjs
+    ...Object.entries(SERVICE_THUMBS).map(([poster, name]) => ({file: thumbOf(poster).slice(1), service: 'service-thumbs', source: 'service-thumbs/r2/public/' + name}))]; // scripts/gen-service-thumbs.mjs
 }
 
 function contentAddress(file) {

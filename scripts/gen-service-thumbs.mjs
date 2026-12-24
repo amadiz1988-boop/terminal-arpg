@@ -19,15 +19,15 @@ const FACES = {k01: [.67, .2], k02: [.65, .2], k06: [.73, .2], k07: [.69, .16], 
   v1: [.73, .2], v2: [.73, .15], v3: [.75, .2], v4: [.73, .22], v5: [.76, .22], merchant: [.69, .14], forge: [.73, .3], wuteng: [.78, .28],
   'god-1': [.5, .27], 'god-2': [.69, .2], 'god-3': [.62, .27], 'god-4': [.62, .35], 'god-5': [.72, .28], 'god-6': [.65, .25], 'god-7': [.78, .28],
   'sin-1': [.7, .15], 'sin-2': [.61, .15], 'sin-3': [.58, .28], 'sin-4': [.66, .22], 'sin-5': [.64, .22], 'sin-6': [.64, .2], 'sin-7': [.62, .28]};
-// Card art is shown at about 180 CSS px (the auction card is the full row): 3x and 2x of that, the face at 70 % / 34 % of the crop, clear of the text on the left.
-const CARD = {crop: [860, 516], out: [540, 324]}, WIDE = {crop: [1280, 426], out: [780, 260]};
+// Card art is shown at about 180 CSS px (the auction card is the full row): 3x and 2x of that, the face at 70 % / 42 % of the crop: clear of the text on the left, room above the head. The card shows the crop from its top edge.
+const CARD = {crop: [920, 460], out: [540, 270]}, WIDE = {crop: [1280, 340], out: [780, 207]};
 
 async function thumb(file, key, shape) {
   const {default: sharp} = await import('sharp');
   const [fx, fy] = FACES[key] ?? DEFAULT, meta = await sharp(file).metadata(), k = meta.width / 1280;
   const width = Math.round(shape.crop[0] * k), height = Math.round(shape.crop[1] * k);
   const at = (centre, size, whole, place) => Math.round(Math.max(0, Math.min(whole - size, centre * whole - place * size)));
-  const cut = sharp(file).extract({left: at(fx, width, meta.width, .7), top: at(fy, height, meta.height, .34), width, height});
+  const cut = sharp(file).extract({left: at(fx, width, meta.width, .7), top: at(fy, height, meta.height, .42), width, height});
   for (const scale of [1, .85, .72]) for (let quality = 74; quality >= 46; quality -= 4) { // busy art gets fewer pixels before it gets blocky
     const bytes = await cut.clone().resize(...shape.out.map(n => Math.round(n * scale))).webp({quality, effort: 6}).toBuffer();
     if (bytes.length <= MAX_BYTES) return bytes;

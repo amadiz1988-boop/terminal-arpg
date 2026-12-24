@@ -31,9 +31,9 @@ export function rotation(name, list) {
   return {peek, take, keys: [LAST, NEXT]};
 }
 
-// The gods of the seven gacha machines in page order (poc/gacha-v1/app.js opens ?machine=N). Pictures are private: /api/gacha/assets/ answers a signed-in player only.
+// The gods of the seven gacha machines in page order (poc/gacha-v1/app.js opens ?machine=N; machineName there says the same words). Pictures are private: /api/gacha/assets/ answers a signed-in player only.
 const PRIVATE = '/api/gacha/assets/hub/';
-export const gachaDuty = rotation('gacha-god', ['精鍊材料', '頭上(A)', '頭上(B)', '頭中', '頭下', '多部位', '披風'].map((label, i) =>
+export const gachaDuty = rotation('gacha-god', ['精鍊材料', '頭上(A)時裝', '頭上(B)時裝', '頭中時裝', '頭下時裝', '多部位時裝', '披風時裝'].map((label, i) =>
   Object.freeze({id: 'god-' + (i + 1), machine: i + 1, label, thumb: PRIVATE + 'god-' + (i + 1) + '.webp'})));
 export const taipeiWeekday = (now = new Date()) =>
   ({Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7})[new Intl.DateTimeFormat('en-US', {timeZone: 'Asia/Taipei', weekday: 'short'}).format(now)];

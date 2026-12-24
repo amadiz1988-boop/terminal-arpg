@@ -12,7 +12,7 @@ const stage = arg('--stage'), execute = args.includes('--execute');
 const out = path.resolve('docs/project-control/world-tree-gacha-v1-private-assets.json');
 assertDeployablePath(source); if(stage)assertDeployablePath(path.resolve(stage));
 if (stage && /ghost-island-production/i.test(path.resolve(stage))) throw Error('PRODUCTION_STAGE_FORBIDDEN');
-const roots = { gods: path.join(source, 'gacha-lucky-gods'), exchange: path.join(source, 'hunt-exchange-zerofuku'), hub: path.join(source, 'service-thumbs', 'hub') };
+const roots = { gods: path.join(source, 'gacha-lucky-gods'), exchange: path.join(source, 'hunt-exchange-zerofuku'), hub: path.join(source, 'service-thumbs', 'r2', 'hub') };
 const pick = [];
 const add = (prefix, dir, rel) => pick.push({ path: prefix + '/' + rel.replaceAll('\\', '/'), file: path.join(dir, rel) });
 for (const f of ['manifest.json', 'manifest-r2.json', 'pools.json']) add('gods', roots.gods, f);
