@@ -1154,3 +1154,6 @@ html.odin-fs #game .combat-window > .odin-minimap { top: calc(8px + env(safe-are
 #game #cardArtPreview.mobile #cardArtPreviewClose::before { content: ''; width: 44px; height: 5px; border-radius: 5px; background: rgb(255 255 255 / 62%); }
 @keyframes item-sheet-in { from { transform: translateY(60%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #game #cardArtPreview.mobile #cardArtPreviewPanel { animation: none; } }
+/* 服務裡的道具圖示：點圖示看說明，手指按得到的範圍放大，不改版面。 */
+#game .svc :is(.town-service-item-icon, .ico)[data-detail-item]:not(button *, [data-no-detail] *) { position: relative; pointer-events: auto; cursor: help; }
+#game .svc :is(.town-service-item-icon, .ico)[data-detail-item]:not(button *, [data-no-detail] *)::after { content: ''; position: absolute; inset: -8px; }

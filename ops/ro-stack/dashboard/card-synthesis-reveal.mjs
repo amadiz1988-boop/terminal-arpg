@@ -122,7 +122,7 @@ function paintIcon(img, view) {
   else img.hidden = true;
 }
 export function cardIcon(item) {
-  const holder = el('span', 'town-service-item-icon'), img = el('img'); img.alt = '';
+  const holder = el('span', 'town-service-item-icon'), img = el('img'); img.alt = ''; holder.dataset.detailItem = item.itemId; // a tap opens its description (player-items.js)
   img.onerror = () => { holder.dataset.iconStatus = 'missing'; img.remove(); };
   holder.append(img); paintIcon(img, cardArt(item.itemId)); return holder;
 }

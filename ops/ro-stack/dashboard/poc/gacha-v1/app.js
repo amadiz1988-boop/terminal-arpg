@@ -489,7 +489,7 @@ function renderGacha() {
   if (showNotice && key === 'refine') {
     const n = el('div', 'notice'); n.append(el('b', '', '內容物與機率'));
     const list = el('ul', 'prize-list');
-    for (const p of m.prizes) { const li = el('li'); li.append(itemImage(p.id), el('span', '', p.n + (p.qty > 1 ? ' ×' + p.qty : '')), el('b', '', p.pct + '%')); list.append(li); }
+    for (const p of m.prizes) { const li = el('li'); Object.assign(li.dataset, {detailItem: p.id, detailName: p.n}); li.append(itemImage(p.id), el('span', '', p.n + (p.qty > 1 ? ' ×' + p.qty : '')), el('b', '', p.pct + '%')); list.append(li); }
     n.append(list); n.onclick = () => { showNotice = false; renderGacha(); }; box.append(n);
   }
   if (showNotice && key !== 'refine') {

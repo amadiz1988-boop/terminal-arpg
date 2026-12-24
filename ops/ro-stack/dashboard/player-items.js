@@ -86,6 +86,9 @@ function attachCardArtPreviewData(node, item, resolved) {
   return art;
 }
 function attachItemDetailData(node, item, resolved) {
+  // An item the catalog does not know still has its icon and its description by ID.
+  const icon = !descriptionArtOf(resolved) && window.roAssetResolver?.resolveItemIcon?.(item.itemId);
+  if (icon) resolved = { ...resolved, asset: { webPath: icon } };
   const art = descriptionArtOf(resolved);
   if (!art) return null;
   const asset = art.asset;
@@ -107,6 +110,18 @@ function attachItemDetailData(node, item, resolved) {
         : item.usable ? 'use' : '';
   node.__roItemDetail = { item, resolved };
   return asset;
+}
+
+// Any item icon in a service: data-detail-item="ID", or the whole row in __detailItem. Looked up only when it is pointed at or tapped.
+// An icon inside a button belongs to that button (picking a cell); [data-no-detail] keeps a whole area out.
+function armDetailItem(target) {
+  const node = target.closest?.('[data-detail-item]');
+  if (!node || node.closest('button, [data-no-detail]')) return null;
+  if (node.__roItemDetail) return node;
+  const itemId = Number(node.dataset.detailItem), item = node.__detailItem ?? { itemId };
+  if (!attachItemDetailData(node, { ...item, name: item.name ?? node.dataset.detailName ?? localizedItemDisplayName({ itemId }) }, window.roAssetResolver?.resolveItemAsset(item))) return null;
+  node.dataset.itemAction = '';
+  return node;
 }
 
 function cardArtTouchMode() {
@@ -251,6 +266,15 @@ function setupCardArtPreview() {
       openCardArtPreview(source, true);
     }, 240);
   };
+  // Before the row it sits in: the icon explains, the rest of the row buys, picks or opens.
+  document.addEventListener('pointerover', (event) => armDetailItem(event.target), true);
+  document.addEventListener('click', (event) => {
+    const node = armDetailItem(event.target);
+    if (!node) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openCardArtPreview(node, cardArtTouchMode());
+  }, true);
   document.addEventListener('pointerover', (event) => {
     if (cardArtTouchMode() || $('#cardArtPreview')?.classList.contains('mobile')) return;
     const source = cardArtPreviewSourceNode(event.target);

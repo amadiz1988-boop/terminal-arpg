@@ -234,6 +234,7 @@ function roWindowFrame(title, subtitle) {
 
 function itemIcon(item) {
   const holder = create('span', 'town-service-item-icon');
+  holder.dataset.detailItem = item.itemId; holder.__detailItem = item; // a tap opens its description (player-items.js)
   // Legacy NpcStore.js:805 draws the selected item's resource, not a URL supplied by the row.
   const source = window.roAssetResolver?.resolveItemIcon?.(item.itemId);
   if (!source) return holder;

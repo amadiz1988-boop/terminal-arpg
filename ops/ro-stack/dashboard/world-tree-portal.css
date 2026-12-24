@@ -119,10 +119,11 @@ button.trade-star[aria-pressed='true']::before { background: var(--lg-ink); opac
   .trade-box { display: grid; grid-template: auto auto minmax(0, 1fr) auto auto / auto 1fr; column-gap: 8px; }
   .trade-box > :is(.trade-tabs, .trade-note, .trade-rows, .trade-sum) { grid-column: 1 / -1; }
   .trade-tabs { grid-row: 1; } .trade-note { grid-row: 2; } .trade-rows { grid-row: 3; } .trade-sum { grid-row: 4; }
-  .trade-box { gap: 5px; }
-  .trade-row { min-height: 44px; margin-bottom: 4px; padding-block: 3px; } /* 五列一屏 */
+  .trade-box { gap: 3px; }
+  .trade-list:not(#x.x) .trade-tabs button { min-height: 40px; }
+  .trade-row { min-height: 44px; margin-bottom: 3px; padding-block: 3px; } /* 五列一屏：375x812 起 */
   .trade-list:not(#x.x) button.trade-star { margin-block: -3px; }
-  .trade-name { line-height: 1.2; }
+  .trade-name { font-size: 14px; line-height: 1.2; }
   .trade-sum b { font-size: 15px; line-height: 20px; }
   .trade-sum { line-height: 20px; } .trade-meter { margin-top: 2px; }
   .trade-bar { display: contents; }
