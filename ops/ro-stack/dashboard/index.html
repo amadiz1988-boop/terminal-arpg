@@ -1353,7 +1353,7 @@
       >
         <section
           id="cardArtPreviewPanel"
-          class="card-art-preview-panel ro-item-detail-panel"
+          class="card-art-preview-panel ro-item-detail-panel lg-over"
           data-ro-primitive="RoWindow"
           data-ro-item-detail=""
         >
@@ -1374,12 +1374,15 @@
             </div>
             <p id="itemDetailName" class="ro-item-detail-name"></p>
             <ul id="itemDetailStats" class="ro-item-detail-stats"></ul>
+            <div id="itemDetailCompare" class="ro-item-detail-compare" hidden></div>
             <p id="cardArtPreviewDescription" class="item-detail-description ro-item-detail-description"></p>
             <ul id="itemDetailRequirements" class="ro-item-detail-requirements"></ul>
           </div>
           <small id="cardArtPreviewMeta" class="ro-item-detail-meta"></small>
-          <button id="cardArtPreviewLock" class="hidden" type="button"></button>
-          <button id="cardArtPreviewAction" class="official-skin-button official-use hidden" type="button"></button>
+          <div class="card-art-preview-keys">
+            <button id="cardArtPreviewAction" class="hidden" type="button"></button>
+            <button id="cardArtPreviewLock" class="hidden" type="button"></button>
+          </div>
         </section>
       </div>
       <section

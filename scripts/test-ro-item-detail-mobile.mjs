@@ -189,7 +189,7 @@ try {
       failures.push(`${itemId}: icon path equals collection path`);
     if (!row.natural || row.natural.width <= 48 || row.natural.height <= 48)
       failures.push(`${itemId}: collection art did not render at real size`);
-    if (row.renderedSrc !== row.artSource)
+    if (![row.artSource, row.artSource?.replace('/collection/', '/collection-cut/').replace(/\.png$/, '.webp')].includes(row.renderedSrc))
       failures.push(`${itemId}: rendered img src mismatch`);
     if (!row.badgeHidden || String(row.badge ?? '') !== '')
       failures.push(`${itemId}: internal provenance badge leaked into the player view (${row.badge})`);

@@ -185,7 +185,7 @@ async function measure(app, label) {
   const app = playerPageSource();
   const open = blockAfter(app, 'function openCardArtPreview(');
   assert.match(open, /actionButton\.textContent = actionLabel;/);
-  for (const label of ['插入卡片', '穿上裝備', '卸下裝備', '使用道具']) assert.ok(open.includes(`'${label}'`));
+  for (const label of ['插入卡片', '穿上', '卸下', '使用道具']) assert.ok(open.includes(`'${label}'`));
   const css = read('ops/ro-stack/dashboard/styles.css');
   const rule = blockAfter(css, '.card-art-preview.mobile #cardArtPreviewAction {');
   assert.match(rule, /color: #[0-9a-f]{6} !important/);

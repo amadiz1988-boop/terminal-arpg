@@ -438,7 +438,10 @@ check('MISSING: player name never falls back to the internal id', nameless.name 
 // ─── 5. DOM render + rapid switch (same root, no stale art) ──────────────────
 const { root: detailRoot, nodes } = makeDetailRoot(fakeDocument);
 uiKit.RoItemDetail.render(detailRoot, sword);
-check('RENDER COLLECTION: collection art image', nodes['#cardArtPreviewImage'].src === sword.dedicatedArt.source);
+const cutOf = (source) => source.replace('/collection/', '/collection-cut/').replace(/\.png$/, '.webp');
+check('RENDER COLLECTION: the cut-out copy, on the glow', nodes['#cardArtPreviewImage'].src === cutOf(sword.dedicatedArt.source) && cutOf(sword.dedicatedArt.source) !== sword.dedicatedArt.source && nodes['#itemDetailArt'].classList.contains('ro-item-detail-art--cut'));
+nodes['#cardArtPreviewImage'].onerror();
+check('RENDER COLLECTION: no cut-out copy, back to the original art', nodes['#cardArtPreviewImage'].src === sword.dedicatedArt.source && !nodes['#itemDetailArt'].classList.contains('ro-item-detail-art--cut') && nodes['#cardArtPreviewImage'].onerror === null);
 check(
   'RENDER COLLECTION: dedicated state, provenance hidden from player view',
   nodes['#itemDetailArt'].classList.contains('ro-item-detail-art--dedicated') &&

@@ -180,7 +180,7 @@ try {
     const started = Date.now();
     for (const slot of ['costumeHeadTop','costumeHeadMid','costumeHeadLow','costumeGarment']) {
       await click(`[data-slot="${slot}"]`,mobile);
-      assert.equal(await evaluate("document.querySelector('#cardArtPreviewAction').textContent"),'卸下裝備');
+      assert.equal(await evaluate("document.querySelector('#cardArtPreviewAction').textContent"),'卸下');
       if (slot === 'costumeGarment') {
         await waitFor(() => evaluate("document.querySelector('#cardArtPreviewImage').naturalWidth > 0"));
         const popup = await evaluate(`(() => { const n=document.querySelector('#cardArtPreviewPanel'), r=n.getBoundingClientRect(); return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,name:document.querySelector('#itemDetailName').textContent,description:document.querySelector('#cardArtPreviewDescription').textContent,image:document.querySelector('#cardArtPreviewImage').getAttribute('src'),buttonHeight:document.querySelector('#cardArtPreviewAction').getBoundingClientRect().height}; })()`);
@@ -196,7 +196,7 @@ try {
     assert.equal(await evaluate('fixtureActions.length'),0);
     await click('#cardArtPreviewAction',mobile,false);
     await click('.inventory-item[data-card-art-item-id="20516"]',mobile);
-    assert.equal(await evaluate("document.querySelector('#cardArtPreviewAction').textContent"),'穿上裝備');
+    assert.equal(await evaluate("document.querySelector('#cardArtPreviewAction').textContent"),'穿上');
     await click('#cardArtPreviewAction',mobile,false);
     const actions = await evaluate('fixtureActions');
     layout.events = await evaluate('fixtureEvents');
