@@ -30,6 +30,7 @@ class Element extends EventTarget {
 const tick=()=>new Promise(r=>setImmediate(r));
 const source=readFileSync(process.env.SERVICE_ENTRY_CONTEXT_SOURCE??new URL('../ops/ro-stack/dashboard/service-entry.mjs',import.meta.url),'utf8')
   .replace(/^import .*;\r?\n/gm,'').replace('export function registerServiceEntry','function registerServiceEntry');
+const backSource=readFileSync(new URL('../ops/ro-stack/dashboard/service-back.mjs',import.meta.url),'utf8').replace(/^export /gm,'');
 const prtController={charId:7,available:true,controller:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:21,liveStatus:{fresh:true,resident:true,revision:21,map:'prt_in',x:126,y:76}};
 function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,clearTimeout},requestOverride=null,data=new Map(),push=null,controllerHint=null,channel=true}={}){
   const document=new Element('document'),window=new EventTarget(),posts=[];
@@ -83,7 +84,7 @@ function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,
       throw Error(`unexpected read ${p}: the push model never polls`);
     }});}
   }
-  const register=runInNewContext(`${source}\nregisterServiceEntry`,{document,window,sessionStorage:storage,ServiceEntrySession:Session,createServiceMedia,serviceEntryMessage,COMMAND_OUTCOME_TEXT,teleportLock,queueMicrotask,Number,Promise,Map,Error,Object,...timers,WORLD_TREE_SERVICES,WORLD_TREE_ENTRY_KINDS});
+  const register=runInNewContext(`${backSource}\n${source}\nregisterServiceEntry`,{document,window,sessionStorage:storage,ServiceEntrySession:Session,createServiceMedia,serviceEntryMessage,COMMAND_OUTCOME_TEXT,teleportLock,queueMicrotask,Number,Promise,Map,Error,Object,...timers,WORLD_TREE_SERVICES,WORLD_TREE_ENTRY_KINDS});
   let mounts=0,closed=0;
   register('MERCHANT',{close:()=>closed++,mount:({host,isCurrent})=>{assert.equal(isCurrent(),true);const scene=new Element('scene');host.append(scene);mounts++;}});
   return {document,window,farm,log,panels,tabs,storage,posts,bus,confirmed,register,setIdentity:id=>{identity=id;},get mounts(){return mounts;},get closed(){return closed;}};
@@ -145,7 +146,7 @@ test(`G8L-227 Medium: reload discards legacy sessionStorage lock ${error} and re
   assert.equal(f.posts.length,1);
   f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();
   assert.equal(f.mounts,1);assert.equal(f.storage.getItem('service-entry-failures-7-MERCHANT'),null);
-  f.window.ServiceEntryContext.close();f.document.querySelector('.service-entry-back').click();
+  f.window.ServiceEntryContext.close();
   assert.equal(f.panels.quests.classList.contains('active'),true);
 });
 
@@ -198,7 +199,7 @@ test('G8L-227 F2: back-out after each failure preserves the partial budget acros
     f.tabs[origin].click();f.tabs.merchant.click();await tick();
     assert.equal(calls,i+1);assert.equal(f.document.querySelector('.service-entry-retry').hidden,i===2);
     f.document.querySelector('.service-entry-back').click();
-    assert.equal(f.panels[origin].classList.contains('active'),true);
+    assert.equal(f.panels.quests.classList.contains('active'),true);
   }
   f.tabs.merchant.click();await tick();assert.equal(calls,3);
 });
@@ -275,27 +276,27 @@ for(const phase of ['mount','activate'])test(`G8L-227 R1 F2: local preview ${pha
   assert.equal(requests.length,reads);assert.equal(mounts,3);assert.equal(f.posts.length,1);
 });
 
-for(const origin of ['quests','hunt'])test(`G8L-227 F3: error back restores ${origin} and the retained Farm DOM`,async()=>{
+for(const origin of ['quests','hunt'])test(`12/24 開服務失敗：從 ${origin} 進來也一律回世界樹，掛機畫面放回原位`,async()=>{
   const f=setup({requestOverride:path=>path.endsWith('/ownership')?{ownership:{charId:7,owner:'CLIENT'}}:undefined});
   f.tabs[origin].click();f.tabs.merchant.click();await tick();
   assert.equal(f.panels.merchant.dataset.serviceState,'ERROR');
   f.document.querySelector('.service-entry-back').click();
-  assert.equal(f.panels[origin].classList.contains('active'),true);
+  assert.equal(f.panels.quests.classList.contains('active'),true);
   assert.equal(f.document.querySelector('#hunt'),f.farm);
   assert.equal(f.storage.getItem('service-entry-view-7'),null);
 });
 
-for(const origin of ['quests','hunt'])test(`G8L-227 R2 F3: reload preserves the error return to ${origin}`,async()=>{
+for(const origin of ['quests','hunt'])test(`12/24 開服務失敗後重新載入：從 ${origin} 進來也一律回世界樹`,async()=>{
   const data=new Map(),requestOverride=path=>path.endsWith('/ownership')?{ownership:{charId:7,owner:'CLIENT'}}:undefined;
   const original=setup({data,requestOverride});
   original.tabs[origin].click();original.tabs.merchant.click();await tick();
-  assert.deepEqual(JSON.parse(original.storage.getItem('service-entry-view-7')),{kind:'MERCHANT',sourceTab:origin});
+  assert.deepEqual(JSON.parse(original.storage.getItem('service-entry-view-7')),{kind:'MERCHANT'});
   original.window.dispatchEvent(new Event('pagehide'));
   const restored=setup({data,requestOverride});await tick();
   assert.equal(restored.panels.merchant.dataset.serviceState,'ERROR');
-  assert.equal(restored.document.querySelector('.service-entry-back').textContent,origin==='quests'?'返回世界樹':'返回上一頁');
+  assert.equal(restored.document.querySelector('.service-entry-back').textContent,'返回世界樹');
   restored.document.querySelector('.service-entry-back').click();
-  assert.equal(restored.panels[origin].classList.contains('active'),true);
+  assert.equal(restored.panels.quests.classList.contains('active'),true);
   assert.equal(restored.storage.getItem('service-entry-view-7'),null);
 });
 
@@ -313,18 +314,18 @@ for(const recovery of ['reload','bfcache','identity-timeout'])test(`G8L-227 R2 F
   if(recovery==='identity-timeout')assert.equal(restored.panels.merchant.dataset.serviceError,'SERVICE_IDENTITY_WAIT_TIMEOUT');
   else{assert.equal(restored.panels.merchant.dataset.serviceState,'READY');restored.window.ServiceEntryContext.close();}
   assert.equal(restored.posts.length,recovery==='bfcache'?1:0);
-  restored.document.querySelector('.service-entry-back').click();
+  restored.document.querySelector('.service-entry-back')?.click(); // the error page's own key; a READY service was closed above
   assert.equal(restored.panels.quests.classList.contains('active'),true);
   assert.equal(restored.storage.getItem('service-entry-view-7'),null);
 });
 
-test('G8L-227 F3: switching services retains the immediately previous service screen',async()=>{
+test('12/24 換過服務再返回：回世界樹，不是前一個服務',async()=>{
   const f=setup({requestOverride:path=>path.endsWith('/ownership')?{ownership:{charId:7,owner:'CLIENT'}}:undefined});
   f.register('KAFRA',{mount:()=>{throw Error('unexpected mount');}});
   f.tabs.quests.click();f.tabs.merchant.click();await tick();f.tabs.kafra.click();await tick();
   f.document.querySelector('.service-entry-back').click();await tick();
-  assert.equal(f.panels.merchant.classList.contains('active'),true);
-  assert.equal(f.panels.quests.classList.contains('active'),false);
+  assert.equal(f.panels.merchant.classList.contains('active'),false);
+  assert.equal(f.panels.quests.classList.contains('active'),true);
 });
 
 for(const reason of ['SERVICE_ENTRY_DUEL_RESTRICTED','SERVICE_ENTRY_PK_RESTRICTED'])test(`G8L-227 F3: ${reason} keeps a working return to World Tree`,async()=>{
@@ -424,10 +425,10 @@ test('closing a ready service leaves the character context and reopens with a ne
   const f=setup();f.tabs.merchant.click();await tick();
   f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();
   assert.equal(f.mounts,1);f.window.ServiceEntryContext.close();
-  assert.equal(f.panels.merchant.dataset.serviceState,'CLOSED');
-  assert.equal(f.document.querySelector('#hunt'),null);assert.equal(f.posts.length,1);
+  // 12/24 (user): X goes back to the World Tree's seven cards at once; no closed page in between.
+  assert.equal(f.panels.quests.classList.contains('active'),true);assert.equal(f.panels.merchant.children.length,0);
+  assert.equal(f.document.querySelector('#hunt'),f.farm);assert.equal(f.posts.length,1);
   assert.equal(f.storage.getItem('service-entry-pending-7'),null);
-  assert.match(f.document.querySelector('.service-entry-status').textContent,/角色保留/);
   f.tabs.merchant.click();await tick();assert.equal(f.posts.length,2);
   f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();
   assert.equal(f.mounts,2);
