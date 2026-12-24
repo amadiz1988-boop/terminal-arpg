@@ -8,7 +8,7 @@ import {PHONE, openPage} from './lib/top-bar-browser-checks.mjs';
 const slot = (i, category, name, more = {}) => ({itemId: 90000 + i, inventoryIndex: i, inventoryGeneration: 1, category, name, amount: 1, refine: 0, cardIds: [], equipped: false, equipMask: 0, equipTarget: 0, usable: category === 'consumable', ...more});
 const gear = (i, name, place, more = {}) => slot(i, 'equipment', name, {equipTarget: place, canEquip: true, ...more});
 const BAG = [
-  slot(2, 'etc', '礦石', {amount: 1234, fv: 1}), gear(3, '乙衣', 16, {refine: 4, fv: 0}), slot(4, 'consumable', '藥水', {amount: 86}), gear(5, '劍', 2),
+  slot(2, 'etc', '礦石', {amount: 1234, fv: 1}), gear(3, '厚衣', 16, {refine: 4, fv: 0}), slot(4, 'consumable', '藥水', {amount: 86}), gear(5, '劍', 2),
   slot(6, 'card', '波利卡', {equipLocations: ['Armor']}), gear(7, '甲衣', 16, {equipped: true, equipMask: 16}), gear(8, '戒指一', 136, {equipped: true, equipMask: 8}), gear(9, '戒指二', 136), gear(10, '鞋', 64),
   ...Array.from({length: 60}, (_, i) => slot(20 + i, 'etc', `材料${i}`, {amount: 2})),
 ];
@@ -72,6 +72,8 @@ async function checks(transform) {
     // 裝備: the same tiles by kind, and 服飾 on its own page.
     await show('equipment');
     assert.deepEqual(await order('#equipmentInventoryList'), [5, 3, 7, 10, 8, 9]); await page.click('[data-gear-kind="card"]'); assert.deepEqual(await order('#equipmentInventoryList'), [6]); assert.equal(await tile(6, 'em', '#equipmentInventoryList'), '鎧甲');
+    await page.click('[data-gear-kind="equipment"]'); assert.equal(await J(() => getComputedStyle(document.getElementById('equipmentInventoryList')).gridTemplateColumns.split(' ').length), 6, 'six across in the shorter bag');
+    assert.notEqual(await J(() => getComputedStyle(document.querySelector('#equipment .gear-drop')).backgroundColor), 'rgba(0, 0, 0, 0)', 'without liquid glass the chosen page still has its drop');
     const seen = q => J(s => Boolean(document.querySelector(s)?.getClientRects().length), q);
     assert.deepEqual([await seen('#costumeEquipment'), await seen('#equipment [data-slot="armor"]')], [false, true]); await page.click('[data-gear-tab="costume"]');
     assert.deepEqual([await seen('#costumeEquipment'), await seen('#equipment [data-slot="armor"]')], [true, false], '服飾 is a page of its own'); await page.click('[data-gear-tab="gear"]');

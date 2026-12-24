@@ -158,22 +158,21 @@
   & .gear-foot > button::after { content: ''; position: absolute; inset: -3px 0; } /* 44px for a finger */
   & .gear-foot > button[aria-pressed='true'] { background: rgb(48 108 224); }
 }
-}
 #game :is(#equipment, #inventory):not([data-lg='on']) .gear-drop { background: rgb(255 255 255 / 20%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%), inset 0 1px 0 rgb(255 255 255 / 50%), 0 2px 8px rgb(8 16 40 / 26%); }
 @media (max-width: 374px) {
   #game :is(#equipment, #inventory) .gear-plate { padding: 10px 8px 12px; }
   #game #inventory .gear-plate .gear-seg > button { gap: 2px; font-size: 13px; }
   #game #inventory .gear-plate .gear-foot { gap: 6px; font-size: 12px; }
   #game #inventory .gear-plate .gear-foot > button { min-width: 48px; padding: 0 8px; }
-  #game #equipment .gear-head { gap: 6px; }
-  #game #equipment .gear-head > .gear-seg { width: 124px; }
-  #game #equipment .gear-seg img { display: none; }
-  #game #equipment .gear-stats { column-gap: 6px; padding: 7px 8px; }
-  #game #equipment .gear-stats :is(div, b) { gap: 4px; font-size: 12px; }
+  #game #equipment .gear-plate .gear-head { gap: 6px; }
+  #game #equipment .gear-plate .gear-head > .gear-seg { width: 124px; }
+  #game #equipment .gear-plate .gear-seg img { display: none; }
+  #game #equipment .gear-plate .gear-stats { column-gap: 6px; padding: 7px 8px; }
+  #game #equipment .gear-plate .gear-stats :is(div, b) { gap: 4px; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { #game :is(#equipment, #inventory) :is(.gear-drop, input) { transition: none; } }
 
-#game #equipment .gear-bag { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; }
+#game #equipment .gear-plate .gear-bag { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; }
 
 /* 服飾 (costumeEquipment): goes away as one block when the 時裝圖鑑 takes it over; the rules above do not use it. */
 #game #equipment {
