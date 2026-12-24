@@ -795,6 +795,7 @@
     "scripts/test-g211-odin-fullscreen-ios.mjs",
     "scripts/test-g211-crash-report-browser.mjs",
     "scripts/test-g211-odin-fullscreen.mjs",
+    "scripts/test-g211-odin-gfx-light.mjs",
     "scripts/test-g211-odin-gfx-rain.mjs",
     "scripts/test-g211-odin-gfx-sky.mjs",
     "scripts/test-g211-odin-gfx.mjs",

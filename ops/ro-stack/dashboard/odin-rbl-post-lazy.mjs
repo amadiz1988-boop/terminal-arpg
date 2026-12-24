@@ -102,7 +102,7 @@ export function installLazyPost({ PostProcess, keep = () => false }) {
   });
   wrap('render', function (f, args) {
     const gl = args[0], first = pool[0];
-    if (gl && flat(gl) && first?.taken && (first.real.rbo || !PostProcess.depthRead?.())) { gl.bindFramebuffer(gl.FRAMEBUFFER, first.real.framebuffer); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); } // 場景畫完：深度不必寫回記憶體（畫布自己的深度本來就這樣）。沉浸時深度是貼圖，景深這一格真的要讀（odin-dof.mjs）才留（FPS-4 e）
+    if (gl && flat(gl) && first?.taken && !PostProcess.depthReaders?.some(f => f())) { gl.bindFramebuffer(gl.FRAMEBUFFER, first.real.framebuffer); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); } // 場景畫完：深度不必寫回記憶體（畫布自己的深度本來就這樣）。這一格有人要讀才留（FPS-4 e、FPS-10）：景深（odin-dof.mjs，沉浸時深度是貼圖）、技能光（odin-gfx-light.mjs）
     const out = f.apply(this, args), real = plain?.slot?.real;
     plain = null;
     if (real) {
@@ -112,6 +112,7 @@ export function installLazyPost({ PostProcess, keep = () => false }) {
     }
     return out;
   });
+  PostProcess.depthFormat = fb => { const r = pool.find(x => x.real.framebuffer === fb); return r && (!r.real.rbo || r.deep === r.real.rbo) ? 0x81A6 : 0x81A5; }; // 場景那張的深度格式：DEPTH_COMPONENT16（原廠）或 24（fit 換過的、景深的貼圖）
   state.scene = gl => { // 主畫面之前：上一幀借的先還，拿到的才是第一張（有深度的那張）
     const p = gl && flat(gl) ? proxies.values().next().value : null;
     if (!p) return null;
