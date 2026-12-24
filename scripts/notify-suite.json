@@ -806,6 +806,7 @@
     "scripts/test-g211-odin-gfx-light.mjs",
     "scripts/test-g211-odin-gfx-rain.mjs",
     "scripts/test-g211-odin-gfx-touch.mjs",
+    "scripts/test-g211-odin-gfx-touch-mutations.mjs",
     "scripts/test-g211-odin-gfx-sky.mjs",
     "scripts/test-g211-odin-gfx.mjs",
     "scripts/test-g211-odin-glass.mjs",

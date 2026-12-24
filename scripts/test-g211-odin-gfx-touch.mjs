@@ -6,8 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CROWN_LIFE, LOOK, MAX, PART, TOUCH_FS, TOUCH_VS } from '../ops/ro-stack/dashboard/odin-gfx-touch-glsl.mjs';
 import { TOUCH, createTouch, crownChance, frameOf, installTouch, outline, soleOf, touchChoice } from '../ops/ro-stack/dashboard/odin-gfx-touch.mjs';
-import { KIND, PRINTS, createPrints, mould } from '../ops/ro-stack/dashboard/odin-gfx-prints.mjs';
-import { CRATER } from '../ops/ro-stack/dashboard/odin-sand-craters.mjs';
+import { KIND, PRINTS, createPrints, lampOf } from '../ops/ro-stack/dashboard/odin-gfx-prints.mjs';
 import { groundKinds, kindOf } from '../ops/ro-stack/dashboard/odin-ground-kinds.mjs';
 import { areaIds, areaOf } from '../ops/ro-stack/dashboard/odin-skill-areas.mjs';
 import { fakeGl, gfxCallLog } from './lib/odin-gfx-test-rig.mjs';
@@ -128,11 +127,15 @@ void test('大招: 一套規則、大小不同——小的一個坑、中的 3�
   const old = createPrints(() => 0); for (let k = 0; k < 3; k++) for (let i = 0; i < 4; i++) old.blast(k * 40, 0, 7.5); const [first] = old.blasts; assert.ok(first.hurry && old.blasts.slice(1, 3).every(b => !b.hurry), 'the oldest makes room'); assert.equal(old.live().filter(r => r[0] >= PRINTS.max).length, 3, 'still there, filling in'); old.step(PRINTS.rush * 0.5, 0); assert.ok(first.late > PRINTS.life * 0.4 && old.live().length === 3); old.step(PRINTS.rush * 0.6, 0); assert.equal(old.live().length, 2, 'filled in within two seconds or so');
 });
 
-void test('大招: 坑的小圖——平的就是平的、坡度照高低差、挖下去的地方整個蓋過去；蓋住的幾成夠不夠都不會讓坡度被截掉', () => {
-  const S = CRATER.size, W = S * 2, flat = mould(new Uint8Array(W * S * 3).fill(128)), at = (a, w, x, y) => Array.from(a.subarray((y * w + x) * 4, (y * w + x) * 4 + 4)); assert.deepEqual(at(flat.pits, W, 3, 3), [128, 128, 128, 0], 'the corner of a flat one: nothing'); assert.deepEqual(at(flat.sand, S, 9, 9), [128, 128, 128, 255]);
-  const bowl = new Uint8Array(W * S * 3).fill(128); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const q = Math.hypot(x + 0.5 - S / 2, y + 0.5 - S / 2) / (S / 2 * CRATER.edge); if (q < 1) bowl[y * W + x] = Math.round(128 - CRATER.scale * (1 - q)); if (Math.hypot(x - 100, y - 100) < 3) bowl[y * W + x] = 150; }
-  const { pits } = mould(bowl), mid = S / 2, wall = Math.round(S / 4 * CRATER.edge); assert.equal(at(pits, W, mid, mid)[3], 255, 'the pit covers what was there'); near((at(pits, W, mid + wall, mid)[0] - 128) / 127, CRATER.deep, 0.03, 'the ground rises to the right of the middle: 1 deep over 1 radius'); near((at(pits, W, mid, mid - wall)[1] - 128) / 127, -CRATER.deep, 0.03, 'and falls towards it from above');
-  for (let i = 0; i < pits.length; i += 4) { const [x, z, h, a] = pits.subarray(i, i + 4), s = Math.hypot(x - 128, z - 128) / 127; assert.ok(s < 0.03 || a / 255 >= Math.min(1, s) - 0.01, `slope ${s} under cover ${a}`); assert.ok(h !== 150 || a > 0, 'a lump lying outside is kept'); }
+void test('大招: 打在沙地和草地的交界——坑只長在沙那一邊，到邊上慢慢沒了；整片都不是沙的格子不畫', () => {
+  const p = createPrints(() => 0, x => x < 10); for (let i = 0; i < 4; i++) p.blast(10, 10, 7.5, [[13, 10], [6, 9]]); const [b] = p.blasts; assert.ok(b.pits.length >= 8 && b.pits.every(([x]) => x < 0), 'every pit on the sand side'); assert.ok(b.pits.some(([x, z]) => Math.hypot(x + 4, z + 1) < 1e-6) && !b.pits.some(([x]) => x > 0), 'under the one standing on sand, not under the one on the grass');
+  const first = PRINTS.max * 54, corners = Array.from({ length: b.n * 6 }, (_, i) => [p.data[first + i * 9], p.data[first + i * 9 + 2], p.data[first + i * 9 + 7]]); for (const [x,, ink] of corners) assert.ok(x < 10 ? ink !== 0 : ink <= 0, `ink ${ink} at ${x}`);
+  const quads = Array.from({ length: b.n }, (_, i) => corners.slice(i * 6, i * 6 + 6)); assert.ok(quads.some(q => q.some(c => c[2] === 1) && q.some(c => c[2] === 0)), 'it fades out across the border'); assert.ok(quads.filter(q => q.every(c => c[0] >= 10)).every(q => q.every(c => c[2] === -1)), 'and is not drawn beyond it'); const far = quads.filter(q => q.every(c => c[0] < 10 && Math.hypot(c[0] - 10, c[1] - 10) > 8.3)); assert.ok(far.length > 0 && far.every(q => q.every(c => c[2] === -1)), 'nor past the circle');
+});
+
+void test('大招: 光——左右照真的太陽，上下一定從畫面上方來（從下面來的話人眼會把坑看成土堆）；長度 1、鏡頭轉了跟著轉', () => {
+  for (const turn of [0, 0.7, 2.4]) { const c = Math.cos(turn), n = Math.sin(turn), view = [c, 0, n, 0, 0, 1, 0, 0, -n, 0, c, 0, 0, 0, -40, 1], right = [c, -n], up = [-n, -c]; // 畫面往右、往上在地上是哪邊
+    for (const [side, away] of [[1, -1], [-1, -1], [0.2, -1], [1, 1], [-1, 0.1]]) { const k = Math.hypot(side, away), [x, z, lean] = lampOf(view, [(side * right[0] + away * up[0]) / k, (side * right[1] + away * up[1]) / k, 1.1]), s = x * right[0] + z * right[1], u = x * up[0] + z * up[1]; near(Math.hypot(x, z), 1, 1e-6, 'a direction'); assert.ok(u > 0.3, `from above: ${u}`); assert.ok(s * side > 0, 'the same side as the sun'); assert.equal(lean, 1.1); } }
 });
 
 void test('技能範圍: 照伺服器技能資料（暴風雪 5、隕石 3、箭雨 1～2、狂擊 2，裝備給的更高級另計）；一般單體招沒有；沒聽過的沒有', () => {
@@ -165,7 +168,7 @@ void test('雨: 腳邊的水花和水圈一起、同一個人隔 0.7 秒才一�
 });
 
 void test('雨: 頭肩水花從圖的邊緣那一點彈出來（≤3 點）、往外、0.15 秒就沒了；只在頭和肩；不超過上限；雨停就沒有', () => {
-  const me = someone(10, 10, { objecttype: 0 }), crowd = Array.from({ length: 40 }, (_, i) => someone(8 + (i % 7), 8 + Math.floor(i / 7))), { logic, run } = world([me, ...crowd], { wet: true }), E = box(), born = new Map(); let most = 0;
+  const me = someone(10, 10, { objecttype: 0 }), crowd = Array.from({ length: 40 }, (_, i) => someone(8 + (i % 7), 8 + Math.floor(i / 7))), E = { ...box(0.9), edge: Float32Array.from({ length: 72 }, (_, i) => { const x = -0.9 + 1.8 * Math.floor(i / 2) / 35; return i % 2 ? (Math.abs(x) > 0.5 ? 0.35 : 1.8 - 1.2 * Math.abs(x)) : x; }) }, /* 兩側低垂的部分（下襬、尾巴）不算肩膀 */ { logic, run } = world([me, ...crowd], { wet: true, shape: () => E }), born = new Map(); let most = 0;
   run(0, 400); run(400, 4000, () => { most = Math.max(most, logic.crowns.length); for (const c of logic.crowns) born.set(c, c.p); }); assert.ok(born.size > 200 && most <= MAX.crowns, `${born.size} splashes, ${most} at once`);
   const px = 127; for (const [c, p] of born) { // 畫面上一格 127 點（手機預設鏡頭）
     let d = Infinity; for (let i = 0; i < E.edge.length; i += 2) d = Math.min(d, Math.hypot(E.edge[i] - c.x, E.edge[i + 1] - c.y) * px); assert.ok(d <= 3, `born ${d.toFixed(1)} px off the edge`); assert.ok(c.y >= E.top * TOUCH.shoulder - 1e-6, 'off the head or the shoulders'); assert.ok(logic.people.includes(p));
@@ -278,7 +281,7 @@ void test('著色器: 真的 WebGL2 編得過；鞋印只暗在鞋印裡、迎�
 });
 
 void test('大招: 真的 WebGL2 印坑、貼地——靠光的坡亮、背光的坡暗，太陽換邊就反過來；範圍外一點不變；只在打到的那一格印；填平後不畫；GL 狀態還原', async () => {
-  const { chromium } = await import('playwright'), { readFile } = await import('node:fs/promises'), src = f => readFile(new URL(`../ops/ro-stack/dashboard/${f}`, import.meta.url), 'utf8'), url = s => 'data:text/javascript;base64,' + Buffer.from(s).toString('base64');
+  const { chromium } = await import('playwright'), { readFile } = await import('node:fs/promises'), bad = JSON.parse(process.env.TOUCH_MUTANT ?? 'null') /* 變異測試故意改壞的那一處 */, src = async f => { const text = await readFile(new URL(`../ops/ro-stack/dashboard/${f}`, import.meta.url), 'utf8'); return bad?.file === f ? text.replace(bad.from, () => bad.to) : text; }, url = s => 'data:text/javascript;base64,' + Buffer.from(s).toString('base64');
   const module_ = url((await src('odin-gfx-prints.mjs')).replace(`'./odin-sand-craters.mjs'`, `'${url(await src('odin-sand-craters.mjs'))}'`)), browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     const page = await browser.newPage(), out = await page.evaluate(async from => {
@@ -288,12 +291,13 @@ void test('大招: 真的 WebGL2 印坑、貼地——靠光的坡亮、背光�
       const shot = sun => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, N, N); gl.clearColor(0.5, 0.5, 0.5, 1); gl.clear(gl.COLOR_BUFFER_BIT); P.draw(I, top, sun, [1e6, 2e6], false); const b = new Uint8Array(N * N * 4); gl.readPixels(0, 0, N, N, gl.RGBA, gl.UNSIGNED_BYTE, b); return Array.from({ length: N * N }, (_, i) => b[i * 4]); };
       const res = { idle: P.bake() }; P.prints.blast(0, 0, 2.5, []); P.load(); for (let i = 0; i < 200 && !(res.baked = P.bake()); i++) await new Promise(r => setTimeout(r, 25)); res.again = P.bake();
       res.state = [gl.getParameter(gl.FRAMEBUFFER_BINDING) === null, [...gl.getParameter(gl.VIEWPORT)].join(), gl.isEnabled(gl.BLEND), gl.getParameter(gl.VERTEX_ARRAY_BINDING) === null, gl.getParameter(gl.ACTIVE_TEXTURE) === gl.TEXTURE0].join('|');
-      const see = sun => { shot(sun); P.bake(); return shot(sun); }; res.left = see([-1, 0, 1]); res.right = see([1, 0, 1]); P.prints.step(M.PRINTS.life * 0.6, 0); res.old = see([-1, 0, 1]); P.prints.step(M.PRINTS.life, 0); res.gone = shot([-1, 0, 1]); res.drawn = P.drawn; res.err = gl.getError(); P.free(); return res;
+      const see = sun => { shot(sun); P.bake(); return shot(sun); }; res.left = see([-1, 0, 1]); res.right = see([1, 0, 1]); P.prints.step(M.PRINTS.life * 0.6, 0); res.old = see([-1, 0, 1]); P.prints.step(M.PRINTS.life, 0); res.gone = shot([-1, 0, 1]); res.drawn = P.drawn; for (let i = 0; i < 4; i++) P.prints.blast(0, 0, 7.5); P.bake(); res.big = see([-1, 0, 1]); P.prints.blast(0, 0, 7.5); P.bake(); const turned = [0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1], before = see([-1, 0, 1]); P.bake(); shot([-1, 0, 1]); P.draw(turned, top, [-1, 0, 1], [1e6, 2e6], false); P.bake(); res.steady = shot([-1, 0, 1]).every((v, i) => v === before[i]); res.err = gl.getError(); P.free(); return res;
     }, module_);
-    assert.equal(out.err, 0); assert.equal(out.idle, 0); assert.ok(out.baked >= 3 && out.baked <= 5, `one small skill: one pit and what rolled out of it: ${out.baked}`); assert.equal(out.again, 0, 'printed once, read afterwards'); assert.equal(out.state, 'true|0,0,240,240|false|true|true');
+    assert.equal(out.err, 0); assert.equal(out.idle, 0); assert.ok(out.baked >= 3 && out.baked <= 5, `one small skill: one pit and what rolled out of it: ${out.baked}`); assert.equal(out.again, 0, 'printed once, read afterwards'); assert.equal(out.state, 'true|0,0,240,240|false|true|true'); assert.ok(out.steady, 'another pane with its own camera does not turn the light of the main picture');
     const N = 240, plain = out.left[0], half = (img, side) => { let s = 0, n = 0; for (let z = -0.7; z <= 0.7; z += 0.05) for (let x = 0.35; x <= 1.0; x += 0.05) { s += img[Math.round((z / 9 + 0.5) * N) * N + Math.round((side * x / 9 + 0.5) * N)]; n++; } return s / n; };
     assert.ok(half(out.left, 1) > plain + 6 && half(out.left, -1) < plain - 12, `sun on the left: the far wall is lit (${half(out.left, 1).toFixed(1)}), the near one dark (${half(out.left, -1).toFixed(1)}), ground ${plain}`); assert.ok(half(out.right, -1) > plain + 6 && half(out.right, 1) < plain - 12, 'and the other way round');
     for (let i = 0; i < N * N; i++) { const x = (i % N + 0.5) / N * 9 - 4.5, z = (Math.floor(i / N) + 0.5) / N * 9 - 4.5; if (Math.hypot(x, z) > 3.9) assert.equal(out.left[i], plain, 'nothing outside its range'); }
     const rough = img => img.reduce((s, v) => s + Math.abs(v - plain), 0) / img.length; assert.ok(rough(out.old) < rough(out.left) * 0.7 && rough(out.old) > 0.5, `the wind is filling it: ${rough(out.left).toFixed(2)} → ${rough(out.old).toFixed(2)}`); assert.ok(out.gone.every(v => v === plain) && out.drawn === 0, 'filled in: not drawn');
+    const bumpy = out.big.filter(v => Math.abs(v - plain) > 6).length / out.big.length; assert.ok(bumpy > 0.55, `a big one turns the whole ground over: ${bumpy.toFixed(2)}`); const mean = out.big.reduce((a, b) => a + b) / out.big.length; assert.ok(mean > plain * 0.85 && mean < plain * 1.05, `without darkening it: ${mean.toFixed(1)} vs ${plain}`);
   } finally { await browser.close(); }
 });

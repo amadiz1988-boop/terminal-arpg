@@ -43,7 +43,7 @@ void (async () => { for (;;) { await beat(); if (!held) step(); } })(); // 載�
 
 let stage = null, feed = null, P = null, map = null, herd = 0, swing = 0, swinging = false, update = null, flown = false;
 async function open() {
-  if (/^touch/.test(new URLSearchParams(location.search).get('ab') ?? '')) memory.set('g8l-touch', 'new');
+  if ((new URLSearchParams(location.search).get('ab') ?? '').startsWith('touch')) memory.set('g8l-touch', 'new');
   const read = url => fetch(url).then(r => (r.ok ? r.json() : null)), index = (await read('/ro/client/rbl/scope.json')) ?? (await read('/ro/client/rbl/index.json')); if (!index?.scope) throw Error('素材表讀不到');
   const { createRblStage } = await import('./odin-rbl-bundle/odin-rbl-stage.js'), [w, h, dpr] = VIEW;
   stage = createRblStage({ scope: index.scope, tables: index.tables, mapAlias: index.mapAlias, mapShift: index.mapShift, selfLook: () => ({ sex: 1, hair: 2 }), rebase: () => {}, onDead: () => fail(Error('手機把畫面收走了')), enhance: () => 'std', glassStrength: () => 'std' });
@@ -65,7 +65,8 @@ function herdTo(n) {
   for (; herd < n; herd++) { const r = 2.5 + (herd % 5) * 1.1, q = herd * 2.399; P.local({ e: 'in', id: HERD + herd, kd: 'mob', cls: [1002, 1063, 1113, 1031, 1049][herd % 5], x: Math.round(x + r * Math.cos(q)), y: Math.round(y + r * Math.sin(q)), dir: herd % 8, st: 0, spd: 200, opt: 0, lv: 10, hp: 50, mhp: 50, nm: '' }); }
 }
 const hits = i => { if (i % 9 === 0) for (let k = 0; k < 3; k++) P.local({ e: 'act', s: SELF, t: HERD + (i / 3 + k) % herd, ty: 0, at: Date.now(), amo: 400, dmo: 300, dmg: 317 + (i * 37 + k * 211) % 1900, div: 1, dmg2: 0 }); };
-const march = i => { hits(i); if (i % 60 === 0) for (let k = 0; k < 6; k++) { const q = k * 1.05, [x, y] = AT[map], far = i % 120 ? 4 : 1; P.local({ e: 'mv', id: HERD + k, fx: Math.round(x + (5 - far) * Math.cos(q)), fy: Math.round(y + (5 - far) * Math.sin(q)), tx: Math.round(x + far * Math.cos(q)), ty: Math.round(y + far * Math.sin(q)), t0: Date.now() }); } }; // 六隻來回走，八隻輪流被打
+const march = i => { hits(i); if (i % 60 === 0) for (let k = 0; k < 6; k++) { const q = k * 1.05, [x, y] = AT[map], far = i % 120 ? 4 : 1; P.local({ e: 'mv', id: HERD + k, fx: Math.round(x + (5 - far) * Math.cos(q)), fy: Math.round(y + (5 - far) * Math.sin(q)), tx: Math.round(x + far * Math.cos(q)), ty: Math.round(y + far * Math.sin(q)), t0: Date.now() }); }
+  if (map === SAND && i < 72 && i % 36 === 0) for (let k = 0; k < 5; k++) P.local({ e: 'skl', s: SELF, t: HERD + k, sk: 85, lv: 10, at: Date.now(), amo: 0, dmo: 200, dmg: 900, div: 1, ty: 5 }); }; // 六隻來回走，八隻輪流被打；沙地再加兩波雷鳴術（7 格）：量的時候坑在、塵也在
 const bolts = i => { if (i % 60 === 0) P.local({ e: 'skl', s: SELF, t: HERD, sk: 19, lv: 10, at: Date.now(), amo: 300, dmo: 200, dmg: 3000, div: 10, ty: 8 }); }; // 一秒一次火箭術，照伺服器送的（rathena skill_db MG_FIREBOLT：10 級十發、Multi_Hit＝8）：前一次還沒落完，所以每格都有技能光
 function hold(on) { // 鏡頭釘在這一刻：原廠每格更新完，換回來
   const C = P.parts().camera; C.update = update; if (!on) return;

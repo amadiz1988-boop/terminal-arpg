@@ -18,7 +18,6 @@ export const PRINTS = Object.freeze({
 export const KIND = Object.freeze({ shoe: 0, paw: 1, claw: 2, dots: 3, round: 4, crawl: 5, pit: 6, drag: 7, blast: 8 }); // 鞋印、獸掌、鳥爪、小點、圓印（波利）、爬行的拖痕、倒地的坑、被擊退的拖痕、大招
 const SPAN = [[0.15, 0.27], [0.2, 0.2], [0.2, 0.24], [0.26, 0.2], [0.42, 0.42], null, [1.25, 1.25], [0.22, 0.62]]; // 一步一個的：大小 1 時的半寬、半長（格）；著色器裡的形狀同一個單位
 const RES = 30, WIDE = 384, TALL = 0.8, HALO = 0.45; // 大招那一塊的高低圖：一格幾點、最多幾點見方、存得下的最高（格）、坑四周濺出去的沙蓋住原本地面的幾成
-const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const FLAT = [128 / 255, 128 / 255, 128 / 255, 0]; // 平的地
 const FLOATS = 9, QUAD = FLOATS * 6, WAY = [0, 1, 2, 0, 2, 3], ROOM = PRINTS.max + PRINTS.blasts * PRINTS.patch ** 2; // WAY：四個角（左後、右後、右前、左前）怎麼排成兩個三角形
 
@@ -86,39 +85,31 @@ export function createPrints(height, sandy = () => true) {
   };
 }
 
-// 灰階小圖（odin-sand-craters.mjs，解開後一點一個位元組）→ 顯示卡要的四格 [坡度 x, 坡度 z, 高低, 蓋住原本地面的幾成]：三款坑＋散落的沙塊一張、翻亂的沙一張。坡度 1＝45 度，和坑多大無關（坑越大越深）
-export function mould(gray) {
-  const S = CRATER.size, W = 2 * S, E = CRATER.edge, pits = new Uint8Array(W * W * 4), sand = new Uint8Array(S * S * 4), code = v => 128 + Math.round(Math.min(1, Math.max(-1, v)) * 127), at = (x, y) => (gray[y * W + x] - 128) / CRATER.scale;
-  const kp = CRATER.deep * E * S / 4, kl = CRATER.lump * S / 4, ks = CRATER.tall * S / CRATER.cells / 2;
-  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
-    const i = x % S, j = y % S, lump = x >= S && y >= S, k = lump ? kl : kp, v = at(x, y), gx = (at(Math.min(x + 1, x - i + S - 1), y) - at(Math.max(x - 1, x - i), y)) * k, gz = (at(x, Math.min(y + 1, y - j + S - 1)) - at(x, Math.max(y - 1, y - j))) * k, q = Math.hypot((i + 0.5) / S * 2 - 1, (j + 0.5) / S * 2 - 1), o = (y * W + x) * 4;
-    pits[o] = code(gx); pits[o + 1] = code(gz); pits[o + 2] = gray[y * W + x]; pits[o + 3] = Math.round(255 * Math.min(1, Math.max(Math.hypot(gx, gz) * 1.1, Math.abs(v), lump ? smooth(0.04, 0.3, v) : Math.max(smooth(0.02, 0.14, -v), HALO * (1 - smooth(E * 1.1, 0.96, q))))));
-  }
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const o = (y * S + x) * 4, Y = 2 * S; sand[o] = code((at((x + 1) % S, Y + y) - at((x + S - 1) % S, Y + y)) * ks); sand[o + 1] = code((at(x, Y + (y + 1) % S) - at(x, Y + (y + S - 1) % S)) * ks); sand[o + 2] = gray[(Y + y) * W + x]; sand[o + 3] = 255; }
-  return { pits, sand };
-}
-
-// 把一個坑（或整片翻亂的沙）印到那一塊地的圖上：只在打到的那一格畫，之後每格只讀印好的。蓋住幾成就把原本的留下幾成，所以後打的蓋住先打的、濺出去的沙只加一層
+// 把一個坑（或整片翻亂的沙）印到那一塊地的高低圖上（四格：坡度 x, 坡度 z, 高低, 翻出來的沙）：只在打到的那一格畫，之後每格只讀印好的。坑的小圖只存高低，坡度在這裡用隔壁點的差算；坡度 1＝45 度，和坑多大無關（坑越大越深）。
+// 蓋住幾成就把原本的留下幾成，所以後打的蓋住先打的、濺出去的沙只加一層；蓋住的幾成至少要有坡度那麼多，不然負的坡度存不下（顏色不能小於 0）
 export const PIT_VS = [
   '#version 300 es',
   '// g8l pit vs',
   'precision highp float; uniform vec4 uAt; uniform vec4 uTurn; out vec2 vA; out vec2 vP; // uAt：中心 x, z、半寬（都除以這一塊的半徑）、第幾款（3＝散落的沙塊、-1＝翻亂的沙）；uTurn：cos, sin, 這一塊的半徑, 多深（翻亂的沙：亂數）',
   'void main() { vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0, p = uAt.xy + uAt.z * vec2(c.x * uTurn.x - c.y * uTurn.y, c.x * uTurn.y + c.y * uTurn.x); vA = c; vP = p * uTurn.z; gl_Position = vec4(p, 0.0, 1.0); }',
 ].join(NL);
+const S = CRATER.size, per = n => n.toFixed(5);
 export const PIT_FS = [
   '#version 300 es',
   '// g8l pit fs',
   'precision highp float; uniform sampler2D uArt; uniform vec4 uAt; uniform vec4 uTurn; in vec2 vA; in vec2 vP; out vec4 o;',
-  'vec4 un(vec4 t) { return vec4((t.rg * 255.0 - 128.0) / 127.0, (t.b * 255.0 - 128.0) / ' + CRATER.scale.toFixed(1) + ', t.a); }',
+  'float tall(vec2 p) { return (texture(uArt, p).r * 255.0 - 128.0) / ' + per(CRATER.scale) + '; }',
+  'vec3 rise(vec2 p, float d) { return vec3(tall(p + vec2(d, 0.0)) - tall(p - vec2(d, 0.0)), tall(p + vec2(0.0, d)) - tall(p - vec2(0.0, d)), tall(p)); } // (往右、往上兩點之間升多少, 這一點多高)',
   'void main() {',
-  '  vec4 t; if (uAt.w >= 0.0) { if (dot(vA, vA) > 0.98) discard; t = un(texture(uArt, (vA * 0.5 + 0.5 + vec2(mod(uAt.w, 2.0), floor(uAt.w * 0.5))) * 0.5)); t = vec4(t.x * uTurn.x - t.y * uTurn.y, t.x * uTurn.y + t.y * uTurn.x, t.z * uTurn.w, t.w); }',
-  '  else { // 翻亂的沙：同一張圖兩種大小、兩個方向，照大塊的起伏換著用，看不出重複；外緣不規則地沒掉',
-  '    float s = uTurn.w, a = atan(vP.y, vP.x), far = length(vP) / uTurn.z + 0.07 * sin(a * 3.0 + s) + 0.05 * sin(a * 7.0 - s * 2.0) + 0.03 * sin(a * 13.0 + s); vec2 p = vP / ' + CRATER.cells.toFixed(1) + ' + s; vec4 A = un(texture(uArt, p)), B = un(texture(uArt, vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) * 0.77)); B.xy = vec2(B.x * 0.8 + B.y * 0.6, B.y * 0.8 - B.x * 0.6);',
-  '    float n = texture(uArt, p * 0.31).b * 2.55 - 1.28, bite = clamp(un(texture(uArt, p * 1.7 + 0.37)).z * 0.55 + 0.5, 0.0, 1.0); t = mix(A, B, smoothstep(-0.1, 0.1, n)); t.z *= ' + (CRATER.tall / TALL).toFixed(4) + '; // bite：外圈被一塊一塊咬掉，越外面剩越少',
-  '    float body = 1.0 - smoothstep(0.42, 0.96, far); t.w = smoothstep(bite * 0.72, bite * 0.72 + 0.28, body) * (1.0 - smoothstep(0.88, 1.0, length(vP) / uTurn.z));',
-  '    t.xyz *= t.w * 0.55; o = vec4(t.w * 128.0 / 255.0 + t.xyz * 127.0 / 255.0, t.w); return;',
+  '  vec4 t; if (uAt.w >= 0.0) {',
+  '    float q = length(vA); if (q > 0.99) discard; bool lump = uAt.w > 2.5; vec3 v = rise((vA * 0.5 + 0.5 + vec2(mod(uAt.w, 2.0), floor(uAt.w * 0.5))) * 0.5, ' + per(0.5 / S) + '); vec2 g = v.xy * (lump ? ' + per(CRATER.lump * S / 4) + ' : ' + per(CRATER.deep * CRATER.edge * S / 4) + ');',
+  '    t = vec4(g.x * uTurn.x - g.y * uTurn.y, g.x * uTurn.y + g.y * uTurn.x, v.z * uTurn.w, min(1.0, max(max(length(g) * 1.1, abs(v.z)), lump ? smoothstep(0.04, 0.3, v.z) : max(smoothstep(0.02, 0.14, -v.z), ' + per(HALO) + ' * (1.0 - smoothstep(' + per(CRATER.edge * 1.1) + ', 0.96, q))))));',
+  '  } else { // 翻亂的沙：同一張圖兩種大小、兩個方向，照大塊的起伏換著用，看不出重複；外緣被一塊一塊咬掉（bite），越外面剩越少',
+  '    float s = uTurn.w, a = atan(vP.y, vP.x), far = length(vP) / uTurn.z + 0.07 * sin(a * 3.0 + s) + 0.05 * sin(a * 7.0 - s * 2.0) + 0.03 * sin(a * 13.0 + s), d = ' + per(1 / S) + '; vec2 p = vP / ' + per(CRATER.cells) + ' + s; vec3 A = rise(p, d), B = rise(vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) * 0.77, d); B.xy = vec2(B.x * 0.8 + B.y * 0.6, B.y * 0.8 - B.x * 0.6);',
+  '    vec3 v = mix(A, B, smoothstep(-0.1, 0.1, tall(p * 0.31))); float bite = clamp(tall(p * 1.7 + 0.37) * 0.55 + 0.5, 0.0, 1.0), w = smoothstep(bite * 0.72, bite * 0.72 + 0.28, 1.0 - smoothstep(0.42, 0.96, far)) * (1.0 - smoothstep(0.88, 1.0, length(vP) / uTurn.z));',
+  '    t = vec4(vec3(v.xy * ' + per(CRATER.tall * S / CRATER.cells / 2) + ', v.z * ' + per(CRATER.tall / TALL) + ') * w * 0.55, w);',
   '  }',
-  '  o = vec4(clamp(t.w * 128.0 / 255.0 + t.xyz * 127.0 / 255.0, 0.0, 1.0), t.w);',
+  '  t.xyz = clamp(t.xyz, -1.0, 1.0); o = vec4(clamp(t.w * 128.0 / 255.0 + t.xyz * 127.0 / 255.0, 0.0, 1.0), t.w);',
   '}',
 ].join(NL);
 
@@ -176,47 +167,45 @@ export const LIT_FS = [
 ].join(NL);
 
 // 大招的光：左右照真的太陽，上下固定當成從畫面上方來。台灣的太陽整年大半在南邊＝畫面下方，照實打的話坑會看成土堆（人眼預設光從上面來；12/24 盲測真的看反）
-export function lampOf(view, sun) {
+export function lampOf(view, sun, out = [0, 0, 0]) {
   const n = Math.hypot(view[2], view[10]) || 1, fx = -view[2] / n, fz = -view[10] / n, away = sun[0] * fx + sun[1] * fz, side = sun[0] * -fz + sun[1] * fx, up = Math.max(Math.abs(away), 0.35), k = Math.hypot(side, up); // (fx, fz)＝畫面往上那個方向在地上是哪邊
-  return [(side * -fz + up * fx) / k, (side * fx + up * fz) / k, sun[2]];
+  out[0] = (side * -fz + up * fx) / k; out[1] = (side * fx + up * fz) / k; out[2] = sun[2]; return out;
 }
-// 解開坑的小圖（WebP）成一點一個位元組
-async function openArt() {
-  const img = await createImageBitmap(new Blob([Uint8Array.from(atob(CRATER_ART), c => c.charCodeAt(0))], { type: 'image/webp' })), c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
-  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0); img.close(); const d = x.getImageData(0, 0, c.width, c.height).data, out = new Uint8Array(d.length / 4); for (let i = 0; i < out.length; i++) out[i] = d[i * 4]; return out;
-}
-export function installPrints({ gl, glState, WebGL, height, sandy, art: read = openArt }) {
-  const T = PRINTS, prints = createPrints(height, sandy), prog = WebGL.createShaderProgram.call(WebGL, gl, PRINT_VS, PRINT_FS), loc = {}; let vao = null, buf = null, art = null, asked = false, pit = null, eye = null, sky = null; // art：mould 好的坑；pit：印坑、算亮暗用的程式、貼圖、空的頂點設定（第一次打到才建）；eye、sky：上一格的鏡頭與太陽
+// 坑的小圖（WebP）：解圖在瀏覽器的背景做，回兩張 [三款坑＋散落的沙塊, 翻亂的沙]
+async function openArt() { const n = CRATER.size, all = await createImageBitmap(new Blob([Uint8Array.from(atob(CRATER_ART), c => c.charCodeAt(0))], { type: 'image/webp' })), two = await Promise.all([createImageBitmap(all, 0, 0, 2 * n, 2 * n), createImageBitmap(all, 0, 2 * n, n, n)]); all.close(); return two; }
+export function installPrints({ gl, glState, WebGL, height, sandy }) {
+  const T = PRINTS, prints = createPrints(height, sandy), prog = WebGL.createShaderProgram.call(WebGL, gl, PRINT_VS, PRINT_FS), loc = {}; let vao = null, buf = null, art = null, asked = false, pit = null, main = true; const aim = [0, 1, 1]; // art：解好的坑圖；pit：印坑、算亮暗用的程式、貼圖、空的頂點設定（進沙地的圖就備好，不等第一次打到才編）；aim：主畫面這一刻大招的光（沉浸的子畫面鏡頭不同，不跟著換）
   for (const k of ['uMV', 'uP', 'uNow', 'uSun', 'uShade', 'uField']) loc[k] = gl.getUniformLocation(prog, k);
   function build() {
     vao = gl.createVertexArray(); buf = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, prints.data.byteLength, gl.DYNAMIC_DRAW); prints.resend();
     for (const [i, n, off] of [[0, 3, 0], [1, 4, 12], [2, 2, 28]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, FLOATS * 4, off); }
     gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
   }
-  const sheet = (n, levels, wrap, px = null) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, levels, gl.RGBA8, n, n); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap]]) gl.texParameteri(gl.TEXTURE_2D, k, v); if (px) { gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, n, n, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.generateMipmap(gl.TEXTURE_2D); } return t; };
+  function send() { gl.bindBuffer(gl.ARRAY_BUFFER, buf); for (const [i, n] of prints.take()) gl.bufferSubData(gl.ARRAY_BUFFER, i * QUAD * 4, prints.data, i * QUAD, n * QUAD); gl.bindBuffer(gl.ARRAY_BUFFER, null); } // 新踩的那幾片：場景開畫之前送
+  const sheet = (n, levels, wrap, from = null) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, levels, from ? gl.R8 : gl.RGBA8, n, n); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap]]) gl.texParameteri(gl.TEXTURE_2D, k, v); if (from) { gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RED, gl.UNSIGNED_BYTE, from); gl.generateMipmap(gl.TEXTURE_2D); from.close?.(); } return t; };
   const drop = b => { if (b.tex) { for (const t of [b.tex, b.skin]) gl.deleteTexture(t); for (const f of [b.fb, b.skinFb]) gl.deleteFramebuffer(f); } b.tex = b.fb = b.skin = b.skinFb = null; }; // tex：高低圖；skin：算好的「乘多少」
   const target = t => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return f; };
   function tools() {
     const make = (fs, names) => { const p = WebGL.createShaderProgram.call(WebGL, gl, PIT_VS, fs); return Object.fromEntries([['p', p], ...names.map(n => [n, gl.getUniformLocation(p, n)])]); };
-    return { dig: make(PIT_FS, ['uAt', 'uTurn', 'uArt']), lit: make(LIT_FS, ['uAt', 'uTurn', 'uField', 'uLamp', 'uHow']), vao: gl.createVertexArray(), pits: sheet(2 * CRATER.size, 4, gl.CLAMP_TO_EDGE, art.pits), sand: sheet(CRATER.size, 6, gl.REPEAT, art.sand) };
+    return { dig: make(PIT_FS, ['uAt', 'uTurn', 'uArt']), lit: make(LIT_FS, ['uAt', 'uTurn', 'uField', 'uLamp', 'uHow']), vao: gl.createVertexArray(), pits: sheet(2 * S, 4, gl.CLAMP_TO_EDGE, art[0]), sand: sheet(S, 6, gl.REPEAT, art[1]) };
   }
   // 清畫面之前叫（PostProcess.prepare，和角色影子的遮罩同一個時機：不會把畫到一半的畫面存出去再讀回來）：把這一格新打出來的坑印上去，亮暗過時的重算
   function bake() {
-    let lamp = null; const due = []; for (const b of prints.blasts) { const k = prints.left(b); if (b.jobs.length) due.push([b, k]); else if (b.tex && k > 0.01) { lamp ??= eye ? lampOf(eye, sky) : [0, 1, 1]; if (Math.abs(k - b.lit) > 0.02 || lamp[0] * b.lamp[0] + lamp[1] * b.lamp[1] < 0.99) due.push([b, k]); } }
-    if (!due.length) return 0; if (!art) { load(); return 0; } lamp ??= eye ? lampOf(eye, sky) : [0, 1, 1]; const { fb, program } = glState, view = [...glState.viewport], func = [...glState.blend], blend = gl.isEnabled(gl.BLEND), depth = gl.isEnabled(gl.DEPTH_TEST); let n = 0;
-    gl.activeTexture(gl.TEXTURE11); pit ??= tools(); gl.bindVertexArray(pit.vao); gl.disable(gl.DEPTH_TEST); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    for (const [b, k] of due) {
+    main = true; let due = null; for (const b of prints.blasts) { const k = prints.left(b); if (b.jobs.length || b.tex && k > 0.01 && (Math.abs(k - b.lit) > 0.02 || aim[0] * b.lamp[0] + aim[1] * b.lamp[1] < 0.99)) (due ??= []).push([b, k]); }
+    if (prints.dirty && vao) send(); if (!due && (pit || !art)) return 0; if (!pit && !art) { load(); return 0; } const { fb, program } = glState, view = [...glState.viewport], func = [...glState.blend], blend = gl.isEnabled(gl.BLEND), depth = gl.isEnabled(gl.DEPTH_TEST); let n = 0;
+    gl.activeTexture(gl.TEXTURE11); if (!pit) { pit = tools(); art = null; asked = false; } gl.bindVertexArray(pit.vao); gl.disable(gl.DEPTH_TEST); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    for (const [b, k] of due ?? []) {
       const size = Math.min(WIDE, Math.ceil(2 * b.F * RES / 16) * 16); if (b.size !== size) drop(b); if (!b.tex) { b.size = size; b.tex = sheet(size, 4, gl.CLAMP_TO_EDGE); b.fb = target(b.tex); b.skin = sheet(size, 1, gl.CLAMP_TO_EDGE); b.skinFb = target(b.skin); b.fresh = true; }
       gl.viewport(0, 0, size, size); if (b.jobs.length) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, b.fb); if (b.fresh) { b.fresh = false; gl.clearBufferfv(gl.COLOR, 0, FLAT); } const { dig } = pit; gl.useProgram(dig.p); gl.uniform1i(dig.uArt, 11); gl.enable(gl.BLEND);
         for (const [x, z, r, kind, turn] of b.jobs.splice(0)) { gl.bindTexture(gl.TEXTURE_2D, kind < 0 ? pit.sand : pit.pits); gl.uniform4f(dig.uAt, x / b.F, z / b.F, (kind < 0 || kind === 3 ? r : r / CRATER.edge) / b.F, kind); if (kind < 0) gl.uniform4f(dig.uTurn, 1, 0, b.F, turn); else gl.uniform4f(dig.uTurn, Math.cos(turn), Math.sin(turn), b.F, (kind === 3 ? CRATER.lump : CRATER.deep) * r / TALL); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); n++; }
         gl.bindTexture(gl.TEXTURE_2D, b.tex); gl.generateMipmap(gl.TEXTURE_2D);
       }
-      const { lit } = pit; b.lit = k; b.lamp = lamp; gl.useProgram(lit.p); gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, b.skinFb); gl.bindTexture(gl.TEXTURE_2D, b.tex); gl.uniform1i(lit.uField, 11); gl.uniform4f(lit.uAt, 0, 0, 1, 0); gl.uniform4f(lit.uTurn, 1, 0, b.F, 0); gl.uniform3f(lit.uLamp, ...lamp); gl.uniform2f(lit.uHow, k, b.F); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      const { lit } = pit; b.lit = k; b.lamp = [...aim]; gl.useProgram(lit.p); gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, b.skinFb); gl.bindTexture(gl.TEXTURE_2D, b.tex); gl.uniform1i(lit.uField, 11); gl.uniform4f(lit.uAt, 0, 0, 1, 0); gl.uniform4f(lit.uTurn, 1, 0, b.F, 0); gl.uniform3f(lit.uLamp, ...aim); gl.uniform2f(lit.uHow, k, b.F); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(...view); gl.blendFuncSeparate(...func); gl.useProgram(program); if (blend) gl.enable(gl.BLEND); else gl.disable(gl.BLEND); if (depth) gl.enable(gl.DEPTH_TEST); return n;
   }
-  function load() { if (asked) return; asked = true; read().then(g => { art = mould(g); }).catch(e => { console.warn('[touch] craters', e); }); } // 解不開就沒有坑，腳印照舊
+  function load() { if (asked || pit || typeof createImageBitmap !== 'function') return; asked = true; openArt().then(two => { art = two; }).catch(e => { console.warn('[touch] craters', e); }); } // 解不開就沒有坑，腳印照舊
   let drawn = 0;
   return {
     prints, bake, load, get drawn() { return drawn; },
@@ -224,9 +213,9 @@ export function installPrints({ gl, glState, WebGL, height, sandy, art: read = o
     lost() { vao = buf = pit = null; for (const b of prints.blasts) { b.tex = b.fb = b.skin = b.skinFb = null; b.born = -Infinity; b.jobs = []; } }, // 換新的 WebGL 環境：印好的圖沒了，那幾塊就不畫
     // 地面畫完之後叫。sun：光從哪邊來 [世界 x, z（合起來長 1）, 多斜]；fog：[起, 迄]；snow：雪地
     draw(view, proj, sun, fog, snow) {
-      eye = view; sky = sun; drawn = 0; const live = prints.live(); if (!live.length) return; if (!vao) build();
+      if (main) { main = false; lampOf(view, sun, aim); } drawn = 0; const live = prints.live(); if (!live.length) return; if (!vao) build();
       const blend = gl.isEnabled(gl.BLEND), depth = gl.isEnabled(gl.DEPTH_TEST), func = [...glState.blend], prev = glState.program, mask = glState.depthMask;
-      gl.bindVertexArray(vao); if (prints.dirty) { gl.bindBuffer(gl.ARRAY_BUFFER, buf); for (const [i, n] of prints.take()) gl.bufferSubData(gl.ARRAY_BUFFER, i * QUAD * 4, prints.data, i * QUAD, n * QUAD); gl.bindBuffer(gl.ARRAY_BUFFER, null); }
+      if (prints.dirty) send(); gl.bindVertexArray(vao);
       gl.useProgram(prog); gl.uniformMatrix4fv(loc.uMV, false, view); gl.uniformMatrix4fv(loc.uP, false, proj); gl.uniform3f(loc.uSun, sun[0], sun[1], sun[2]); gl.uniform4f(loc.uNow, prints.clock, T.life, fog[0], fog[1]); gl.uniform1i(loc.uField, 11);
       if (snow) gl.uniform3f(loc.uShade, 1.15, 1, 0.72); else gl.uniform3f(loc.uShade, 0.88, 1, 1.12);
       gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.DST_COLOR, gl.SRC_COLOR, gl.ZERO, gl.ONE);

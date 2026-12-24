@@ -146,7 +146,7 @@ export function createTouch(world, on = { ...TOUCH.on }) {
     }
   }
   // 命中：damage、at（performance.now 毫秒，可以是未來）、crit、from（出手的人，可能不知道）
-  function strike(list, t) { // 同一瞬間的一批
+  function strike(list) { // 同一瞬間的一批
     const targets = [...new Set(list.map(x => x.p))], first = list[0], A = first.skill && soft(first.p.x + 0.5, first.p.z + 0.5) ? world.area(first.skill, first.from) : null, many = A !== null || targets.length >= T.together; // 查技能範圍先只做沙地雪地（中控 12/24：先用簡單的方式做）
     if (many) { // 大範圍技能：以落點為中心（地上的落點；沒有就看出手的人在不在範圍裡，在＝他自己周圍，不在＝被打的那幾隻中間），範圍照技能真正的格數；不在表上而同時打中三隻以上的，照打到多遠
       let cx = 0, cz = 0; for (const p of targets) { cx += p.x / targets.length; cz += p.z / targets.length; } const f = first.from?.position, close = f && Math.hypot(f[0] - cx, f[1] - cz) < (A ? A.r + 0.5 : 3);
@@ -193,7 +193,7 @@ export function createTouch(world, on = { ...TOUCH.on }) {
       for (let i = 0; i < people.length; i++) { const p = people[i]; at[i * 4] = p.x + 0.5; at[i * 4 + 1] = p.e.position[2]; at[i * 4 + 2] = p.z + 0.5; at[i * 4 + 3] = p.w; }
       for (let i = crowns.length - 1; i >= 0; i--) if (t - crowns[i].t >= CROWN_LIFE * 1000 || !people.includes(crowns[i].p)) crowns.splice(i, 1);
       if (chance > 0) splash(t, dt, chance, few); for (let i = 0; i < crowns.length; i++) { const c = crowns[i], o = i * 4; crown[o] = c.x; crown[o + 1] = c.y; crown[o + 2] = sec(c.t); crown[o + 3] = people.indexOf(c.p) + 32 * c.way; }
-      while (queue.length) { const h = queue.find(x => x.t - t <= 50); if (!h) break; const list = queue.filter(x => Math.abs(x.t - h.t) <= T.togetherMs && x.from === h.from); for (const x of list) queue.splice(queue.indexOf(x), 1); strike(list, t); }
+      while (queue.length) { const h = queue.find(x => x.t - t <= 50); if (!h) break; const list = queue.filter(x => Math.abs(x.t - h.t) <= T.togetherMs && x.from === h.from); for (const x of list) queue.splice(queue.indexOf(x), 1); strike(list); }
       for (let i = later.length - 1; i >= 0; i--) if (t >= later[i][0]) later.splice(i, 1)[0][1]();
       if (steps.n) expire(steps, t); if (hits.n) expire(hits, t); if (waves.n) expire(waves, t);
     },
@@ -222,7 +222,7 @@ export function installTouch({ gl, glState, WebGL, EntityManager, EffectManager,
     let shape = s.book.get(code); if (shape === undefined) { if (scans >= T.scans) return null; scans++; shape = outline(s.parts, a, turn, frames); if (shape) s.book.set(code, shape); } return shape;
   }
   const seen = (x, up, z) => { const m = clip, w = m[3] * x - m[7] * up + m[11] * z + m[15]; if (w < 0.5) return false; const cx = (m[0] * x - m[4] * up + m[8] * z + m[12]) / w, cy = (m[1] * x - m[5] * up + m[9] * z + m[13]) / w; return Math.abs(cx) < 1.15 && cy > -1.4 && cy < 1.15; }; // 腳在畫面下緣外、身體在畫面裡的也算
-  const logic = createTouch({ each: fn => EntityManager.forEach(fn), hero, get: id => (id ? EntityManager.get(id) : null), seen, body: e => shapeOf(e, false), edge: e => shapeOf(e, true), light, look, pool, wet: () => isWet, stamp: prints.prints.stamp, strip: prints.prints.strip, blast: prints.prints.blast, clock: () => prints.prints.clock, area }), on = logic.on;
+  const logic = createTouch({ each: fn => EntityManager.forEach(fn), hero, get: id => (id ? EntityManager.get(id) : null), seen, body: e => shapeOf(e, false), edge: e => shapeOf(e, true), light, look, pool, wet: () => isWet, stamp: (...a) => prints.prints.stamp(...a), strip: (...a) => prints.prints.strip(...a), blast: (...a) => prints.prints.blast(...a), clock: () => prints.prints.clock, area }), on = logic.on;
   // 誰放了哪一招、幾級、落在哪：Legacy 收到封包時叫的三支（MapEngine/Entity.js:1683、1729，MapEngine/Skill.js:142），包一層記下來、原函式照呼叫
   const casts = new Map(), note = (from, id) => { const key = from + '|' + id; let c = casts.get(key); if (!c) { if (casts.size > 200) casts.clear(); casts.set(key, c = { level: 0, at: -Infinity, x: 0, z: 0 }); } return c; };
   function area(id, from) { const c = note(from?.GID, id), r = areaOf(id, c.level); return !r ? null : now() - c.at < 15000 ? { r, x: c.x, z: c.z } : { r }; } // 地面技能：十五秒內那一次的落點

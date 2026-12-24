@@ -66,11 +66,11 @@ def crater(seed):
     turn, squash = rng.random() * np.pi, 0.84 + 0.14 * rng.random()
     u, v = x * np.cos(turn) + y * np.sin(turn), (y * np.cos(turn) - x * np.sin(turn)) / squash
     r, th = np.hypot(u, v), np.arctan2(v, u)
-    a = EDGE * (1 + 0.20 * ring(rng, th, 5) + 0.14 * ring(rng, th, 11) + 0.08 * ring(rng, th, 27))
-    q = r / a
+    a = EDGE * (1 + 0.20 * ring(rng, th, 5) + 0.07 * ring(rng, th, 11))
+    q = r / a * (1 + 0.16 * lattice(rng, n, 9) + 0.11 * lattice(rng, n, 19) + 0.05 * lattice(rng, n, 41))  # 小的不規則用平面上的亂數：照角度算會變成一道一道放射的紋
     bowl = -np.clip(1 - q ** 2.0, 0, 1)   # 碗形：坑底只有中間一小塊平
     # 沙堤：靠坑那邊陡、往外慢慢低下去；高低差很多，有缺口
-    height = np.clip(0.20 + 0.62 * ring(rng, th, 4) + 0.46 * ring(rng, th, 9) + 0.26 * ring(rng, th, 21), 0.0, 1.0) * 0.70
+    height = np.clip(0.22 + 0.62 * ring(rng, th, 4) + 0.40 * ring(rng, th, 9) + 0.45 * lattice(rng, n, 13), 0.0, 1.0) * 0.70
     crest = 1.15 + 0.13 * ring(rng, th, 7)
     bank = height * np.where(q < crest, np.exp(-((q - crest) / 0.18) ** 2), np.exp(-(q - crest) / 0.34))
     lumps = lattice(rng, n, 11) * 0.45 + lattice(rng, n, 23) * 0.35 + lattice(rng, n, 58) * 0.30
