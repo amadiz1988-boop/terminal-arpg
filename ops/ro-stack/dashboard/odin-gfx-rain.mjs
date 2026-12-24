@@ -243,7 +243,7 @@ export function installRain({ gl, glState, WebGL, Altitude, noise, now = () => p
   return {
     onMap() { free(); models = null; amount = 0; last = null; }, // Ground.init：新地圖
     onModels(data) { models = data; start(); }, // Models.init：模型頂點（只留到建完）
-    amount: () => amount,
+    amount: () => amount, surface: () => (grid ? { tex: surf, grid } : null), // surface：頭上最高面（odin-gfx-touch.mjs 也用這張：地高、有沒有屋頂）
     // plan＝null 不畫（雨量照樣往 0 走）。plan：{ tier, target, view, proj, center: [x, z], wind: [x, z], burst, tint, puddle, lat, zoom }
     frame(plan) {
       const t = now(), dt = last === null ? 0 : (t - last) / 1000; last = t;

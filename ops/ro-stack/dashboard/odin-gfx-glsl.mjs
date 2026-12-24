@@ -120,7 +120,7 @@ export function voidCells(list, count) {
   const cols = Math.round(Math.sqrt(count)), w = 1 / cols, h = 1 / Math.ceil(Math.sqrt(count));
   return [0, 1].flatMap(k => { const i = list?.[k] ?? -1, u = i % cols, v = Math.floor(i / cols); return i < 0 ? [2, 2, 2, 2] : [u * w, v * h, (u + 1) * w, (v + 1) * h]; });
 }
-export function injectGround(vs, fs) {
+export function injectGround(vs, fs, trail = null) { // trail：沙地雪地的痕跡（odin-gfx-trail.mjs TRAIL_GLSL；?touch=new 才給）
   const v = chain(vs, [
     ['out float vLightWeighting;', `out float vLightWeighting;${NL}out vec3 vG211Pos;`],
     ['vTextureCoord   = aTextureCoord;', `vTextureCoord   = aTextureCoord;${NL}    vG211Pos = aPosition;`],
@@ -128,9 +128,10 @@ export function injectGround(vs, fs) {
   ]);
   const f = chain(fs, [
     ['in vec2 vTextureCoord;', 'centroid in vec2 vTextureCoord;'],
-    ['vec3 posterize(vec3 c) {', `${GRADE}${NL}${LIGHT}${NL}${POINT}${NL}${PUDDLE_SHADE}${NL}${GROUND_SHADE}${NL}${AIR_EDGE}${NL}vec3 posterize(vec3 c) {`],
+    ['vec3 posterize(vec3 c) {', `${GRADE}${NL}${LIGHT}${NL}${POINT}${NL}${PUDDLE_SHADE}${NL}${GROUND_SHADE}${NL}${AIR_EDGE}${NL}${trail ?? ''}${NL}vec3 posterize(vec3 c) {`],
     ['textureSample.rgb *= lightmap.a;', `textureSample.rgb *= g211Shade(lightmap.a);${NL}    textureSample.rgb = g211Knee(textureSample.rgb);${NL}    textureSample.rgb += g211Sheen;`],
     ['textureSample    *= texture( uTileColor, vTileColorCoord.st);', 'g211Tile = texture( uTileColor, vTileColorCoord.st); textureSample *= g211Tile;'],
+    ...(trail ? [['    fragColor = textureSample;', `    textureSample.rgb = g211Trail(textureSample.rgb, vG211Pos.xz);${NL}    fragColor = textureSample;`]] : []),
     ['fragColor = textureSample;', `fragColor = textureSample;${NL}    if (max(fragColor.r, max(fragColor.g, fragColor.b)) < 0.07 * uG211Deep) discard;${NL}    if (uG211Air > 0.5) fragColor = vec4(fragColor.rgb / max(fragColor.a, 0.1), 1.0); // 見 AIR_EDGE${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
     ['float fogFactor = smoothstep( uFogNear, uFogFar, depth );', `float fogFactor = smoothstep( uFogNear, uFogFar, depth );${NL}        if (uG211Air > 0.5) fogFactor = max(fogFactor, (g211Blank(vTextureCoord.st) ? 1.0 : vTileColorCoord.st == vec2(0.0) ? 0.0 : g211Paint(g211Tile.rgb)) * smoothstep(12.0, 60.0, depth));`], // 格色座標 (0, 0)＝側牆，沒有格色（原文同一個判斷）
   ]);
@@ -274,16 +275,18 @@ const SPRITE_ACTOR = [
   '  o.z = n.z / n.w * o.w; return o;',
   '}',
 ].join(NL);
-export function injectSpriteBatch(vs, fs) {
+// 衣服變濕、小腿沾沙（odin-gfx-touch.mjs；?touch=new 才有）：濕＝顏色往自己的平方靠（深色更深、亮色幾乎不動，臉和衣服認得出來），沙＝離腳底一格以內偏沙色。uG211Wear＝(濕, 沙, 0, 0)
+const SPRITE_WEAR = ['in float vG211Up; uniform vec4 uG211Wear;', 'vec3 g211Wear(vec3 c) { if (vG211Up > 50.0) return c; c = mix(c, c * c, 0.3 * uG211Wear.x); return mix(c, vec3(0.95, 0.8, 0.56) * (0.3 + 0.8 * dot(c, vec3(0.2126, 0.7152, 0.0722))), uG211Wear.y * (1.0 - smoothstep(0.05, 0.95, vG211Up))); }'].join(NL);
+export function injectSpriteBatch(vs, fs, wear = false) {
   const v = chain(vs, [
     ['flat out float vShadow;', ''],
-    ['void main(void) {', `${SPRITE_ACTOR}${NL}void main(void) {`],
-    ['vShadow = aAngleDepthShadowCap.z;', `vShadow = g211Tone(aAngleDepthShadowCap.z); g211Rim(vec3(aPositionZIndex.x + 0.5, -aPositionZIndex.z - 1.0, aPositionZIndex.y + 0.5));${NL}    if (aPositionZIndex.w == -1.0) { vG211Rim = vec4(0.0); if (uG211Look.y > 0.0) { gl_Position = g211Lay(position.xy); vColor.a *= uG211Look.y; vG211Rim.w = -uG211RimLamp.z; } }`],
+    ['void main(void) {', `${SPRITE_ACTOR}${NL}${wear ? 'out float vG211Up;' : ''}${NL}void main(void) {`],
+    ['vShadow = aAngleDepthShadowCap.z;', `${wear ? `vG211Up = aPositionZIndex.w == -1.0 ? 99.0 : position.y + 0.2;${NL}    ` : ''}vShadow = g211Tone(aAngleDepthShadowCap.z); g211Rim(vec3(aPositionZIndex.x + 0.5, -aPositionZIndex.z - 1.0, aPositionZIndex.y + 0.5));${NL}    if (aPositionZIndex.w == -1.0) { vG211Rim = vec4(0.0); if (uG211Look.y > 0.0) { gl_Position = g211Lay(position.xy); vColor.a *= uG211Look.y; vG211Rim.w = -uG211RimLamp.z; } }`],
   ]);
   const f = chain(fs, [
     ['flat in float vShadow;', 'flat in vec3 vShadow;'],
-    ['void main(void) {', `${GRADE}${NL}${SPRITE_LIGHT}${NL}void main(void) {${NL}    vec2 g211Duv = dFdx(vTextureCoord) * vG211Rim.x + dFdy(vTextureCoord) * vG211Rim.y;`],
-    ['textureSample.rgb   *= vShadow;', `textureSample = g211Sprite(textureSample, vTextureCoord, g211Duv);${NL}    textureSample.rgb   *= vShadow;`],
+    ['void main(void) {', `${GRADE}${NL}${SPRITE_LIGHT}${NL}${wear ? SPRITE_WEAR : ''}${NL}void main(void) {${NL}    vec2 g211Duv = dFdx(vTextureCoord) * vG211Rim.x + dFdy(vTextureCoord) * vG211Rim.y;`],
+    ['textureSample.rgb   *= vShadow;', `textureSample = g211Sprite(textureSample, vTextureCoord, g211Duv);${NL}    ${wear ? `textureSample.rgb = g211Wear(textureSample.rgb);${NL}    ` : ''}textureSample.rgb   *= vShadow;`],
     ['fragColor   = textureSample * vColor;', `fragColor   = textureSample * vColor;${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
   ]);
   return v && f ? { vs: v, fs: f } : null;

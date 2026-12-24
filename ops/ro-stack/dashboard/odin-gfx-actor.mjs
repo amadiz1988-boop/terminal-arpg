@@ -33,7 +33,7 @@ const FLARES = [[/fire|flame|meteor|magma|explo|bomb|burn/, [1.5, 0.75, 0.25]], 
   [/holy|cross|magnus|sanct|gloria|angel/, [1.4, 1.2, 0.7]], [/poison|venom/, [0.7, 1.2, 0.5]]];
 export const flareColor = name => FLARES.find(([re]) => re.test(String(name ?? '').toLowerCase().split('/').pop()))?.[1] ?? null;
 
-export function createActorLook({ Damage = null, now }) {
+export function createActorLook({ Damage = null, now, also = null }) { // also：同一下也告訴 odin-gfx-touch.mjs（水花、沙塵；它自己限量，怪群時照收）
   const A = ACTOR, on = { ...A.on }, lit = [0, 0, 0], hue = [0, 0], air = { sunW: 0, skyW: 1, shade: 0, leafy: 0.7, tod: null, lamp: lit, base: 1 };
   let quiet = 1, calm = false, tick = 0, hits = [], burst = -Infinity, hooked = !Damage, flares = [];
   const when = at => now() + (Math.min(2000, Math.max(0, at - tick)) || 0); // Legacy 的 tick → 我們的時鐘
@@ -49,7 +49,7 @@ export function createActorLook({ Damage = null, now }) {
     step(dt, asIs, plain) { // plain：平常打怪（不是怪群、不在斷界、平衡器沒在收）才亮受擊
       calm = plain; if (!calm && hits.length) hits = [];
       quiet = Math.min(1, Math.max(0, quiet + (asIs ? -dt : dt) * 1000 / A.quietMs));
-      if (!hooked) { hooked = true; const add = Damage.add; Damage.add = function (...a) { hit(a[0], a[1], a[2], a[4]); return add.apply(this, a); }; } // 第一格才包：台版數字（odin-tw-damage.mjs）比畫面增強晚裝，要包在它外面
+      if (!hooked) { hooked = true; const add = Damage.add; Damage.add = function (...a) { hit(a[0], a[1], a[2], a[4]); also?.(a[0], a[1], a[2], a[4]); return add.apply(this, a); }; } // 第一格才包：台版數字（odin-tw-damage.mjs）比畫面增強晚裝，要包在它外面
     },
     tick(v) { tick = v; },
     // f：燈火以外的亮度；回要寫進那一格的數字。tinted＝false：照原樣（只有亮度）

@@ -10,12 +10,14 @@ import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
 import { airFog, airOn, deep, setSkyAir, setSkyLook } from './odin-sky.mjs';
 import { BAKE_LIGHT, BAKE_MANIFEST, CLASS, MAX_LIGHTS, PARTICLE, PARTICLE_FS, PARTICLE_VS, SHADOW_FS, SHADOW_VS, bakeImageUrl, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, voidCells } from './odin-gfx-glsl.mjs';
 import { WEATHER, environment, gust, leavesNow, nightOf, nightSeed, skyCaveOf, rainSwell, sunVector, windowsLit } from './odin-gfx-sky.mjs';
-import { gustBurst, installRain, rainDrops, rainTier, RAIN } from './odin-gfx-rain.mjs';
+import { gustBurst, installRain, puddleMask, rainDrops, rainTier, RAIN } from './odin-gfx-rain.mjs';
 import { createRainAudio } from './odin-rain-audio.mjs';
 import { installThunder } from './odin-gfx-thunder.mjs';
 import { installSmoke, smokeLook } from './odin-gfx-smoke.mjs';
 import { installLightPass } from './odin-gfx-light.mjs';
 import { createActorLook, litAt } from './odin-gfx-actor.mjs'; // 人物融進場景（12/23）
+import { installTouch, touchChoice } from './odin-gfx-touch.mjs';
+import { TRAIL_GLSL } from './odin-gfx-trail.mjs'; // 雨、風沙、腳下的地碰得到人（12/24，預設關：?touch=new 才裝）
 
 export const GFX = Object.freeze({
   cloud: 0.62, cloudScale: 1 / 512, wind: Object.freeze([0.005, 0.0024]), // 雲影：一朵雲遮掉太陽光的比例、每格幾張表（一張鋪 512 格）、每秒飄幾張表（約 2.8 格）
@@ -288,7 +290,7 @@ export function trackGlState(gl, full = false) {
 // modelsFs, spriteFs } }; enabled(): the setting; standDown(): a Legacy pass after ours is active (as odin-dof); hero(): Session.Entity; now(): ms clock.
 // R6：Models（Legacy Map/Models.js，包 init 拿頂點）、sources.modelsVs、serverNow()＝伺服器時刻 ms（沒有就 null，先用 Date.now()）。
 // 雨 R2：sound＝Legacy Preferences/Audio.js 的 Sound（雨聲音量、開關；沒給就不出聲）；AudioCtx＝Web Audio 建構子（不給用瀏覽器的）。
-export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models = null, Camera = null, ThreeDEffect = null, Damage = null, smokeSprite = null, sources,
+export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models = null, Camera = null, ThreeDEffect = null, Damage = null, Client = null, touching = touchChoice(), smokeSprite = null, sources,
   serverNow = () => null, vendorWeather = () => false, sound = null, AudioCtx, enabled = () => true, standDown = () => false, balance = { level: 0, shows: [], pinned: false }, hero = () => null, amount = () => 1, now = () => performance.now(), fetchJson = url => fetch(url).then(r => (r.ok ? r.json() : null)), fetchBlob = (url, init) => fetch(url, init).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r; }) }) {
   const programs = {}, loc = new Map(), table = cloudTable(), shade = 1 - cloudMean(table, 1), glState = trackGlState(gl);
   const uni = (p, name) => { let m = loc.get(p); if (!m) loc.set(p, m = new Map()); if (!m.has(name)) m.set(name, gl.getUniformLocation(p, name)); return m.get(name); };
@@ -297,10 +299,10 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   const create = WebGL.createShaderProgram;
   WebGL.createShaderProgram = function (g, vs, fs, plain = false) { // plain：不會丟點的那一份（odin-map-chunks.mjs plainOf 掛在原本那支的 g8lPlain）
     let kind = null, v = vs, f = fs;
-    if (vs === sources.groundVs && fs === sources.groundFs) { const x = injectGround(vs, fs); if (x) { kind = 'ground'; v = x.vs; f = x.fs; } }
+    if (vs === sources.groundVs && fs === sources.groundFs) { const x = injectGround(vs, fs, touching ? TRAIL_GLSL : null); if (x) { kind = 'ground'; v = x.vs; f = x.fs; } }
     else if (fs === sources.modelsFs) { const x = injectModels(fs), y = vs === sources.modelsVs ? injectModelsVs(vs) : null; if (x && y) { kind = 'models'; f = x; v = y; } } // 兩支一起換（片段著色器要頂點著色器的分類）
     else if (sources.animFs && fs === sources.animFs) { const x = injectAnimated(fs); if (x) { kind = 'anim'; f = x; } } // R6 動畫模型：時段色
-    else if (vs === sources.spriteVs && fs === sources.spriteFs) { const x = injectSpriteBatch(vs, fs); if (x) { kind = 'sprite'; v = x.vs; f = x.fs; } }
+    else if (vs === sources.spriteVs && fs === sources.spriteFs) { const x = injectSpriteBatch(vs, fs, touching); if (x) { kind = 'sprite'; v = x.vs; f = x.fs; } }
     let p; if (plain) f = opaqueOnly(f) ?? '';
     try { p = create.call(this, g, v, f); } catch (error) { if (!kind || plain) throw error; kind = null; p = create.call(this, g, vs, fs); } // 注入版編不過：用原文
     if (kind && !plain) programs[kind] = p;
@@ -321,7 +323,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     const r = init.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
     mapName = String(MapRenderer.currentMap || '').replace(/\.(gat|rsw)$/i, '');
     if (bake?.texture) g.deleteTexture(bake.texture);
-    bake = null; scene = null; fogBase = null; freeVtx(); rain.onMap(); actor.onMap(); meshCache = new WeakMap(); voids = voidCells(_data?.g211Void, _data?.textures?.length || 1);
+    bake = null; scene = null; fogBase = null; freeVtx(); rain.onMap(); actor.onMap(); touch?.onMap(); meshCache = new WeakMap(); voids = voidCells(_data?.g211Void, _data?.textures?.length || 1);
     void loadBake(mapName);
     return r;
   };
@@ -385,7 +387,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   const add = EffectManager.add;
   EffectManager.add = function () { lastEffect = now(); if (state.light) actor.effect(arguments[1]); return add.apply(this, arguments); }; // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
   // 角色明暗：原廠用光照圖平均（Ground.getShadowFactor，EntityRender.js:301）；有烘焙檔時換成同一點的新光照（含雲）
-  const shadowFactor = Ground.getShadowFactor, actor = createActorLook({ Damage, now }), air = actor.air;
+  let touch = null; const shadowFactor = Ground.getShadowFactor, actor = createActorLook({ Damage, now, also: (...a) => touch?.hit(...a, Damage.TYPE) }), air = actor.air;
   Ground.getShadowFactor = function (x, y) {
     let f;
     if (!bake || slow?.bake !== bake || !slow.has) { f = shadowFactor.call(this, x, y); air.shade = Math.min(1, Math.max(0, (1 - f) * 2.5)); air.sunW = 1 - air.shade; air.skyW = 1; }
@@ -535,6 +537,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
       const p = Ground.g8lUse?.(gl, MAP.plain && opaque && !deep) ?? programs.ground, fresh = due(p), fall = rain.amount(); gl.useProgram(p); lightUniforms(p, fresh); pointUniforms(p);
       if (fresh) { put(p, 'uG211Grade', gl.uniform1f, grade); put(p, 'uG211Wet', gl.uniform1f, sky ? env.weather.wet : 0); put(p, 'uG211Gray', gl.uniform1f, slow.gray); gl.uniform4fv(uni(p, 'uG211Blank'), voids); } // R10：雨夜地面一樣濕（不再夜裡打折）
       put(p, 'uG211Air', gl.uniform1f, airOn ? 1 : 0); put(p, 'uG211Deep', gl.uniform1f, deep);
+      if (touch) { const T = state.sky ? touch.ground() : null, on_ = T ? 1 : 0; if (on_ || p.g211Trail !== 0) { p.g211Trail = on_; const S = sunL ?? L, n = Math.hypot(S[0], S[2]) || 1; gl.uniform4f(uni(p, 'uG211Tr'), T?.[0] ?? 0, T?.[1] ?? 0, on_, T?.[2] ?? 0); gl.uniform4f(uni(p, 'uG211TrC'), T?.[3] ?? 0, T?.[4] ?? 0, S[0] / n, S[2] / n); put(p, 'uG211Trail', gl.uniform1i, 12); } } // 沙地雪地的痕跡
       put(p, 'uG211Pud', gl.uniform4f, slow.puddle, fall, fall > 0.01 ? (t / 1000) % 3600 : 0, 0); // 秒只給雨滴的圈用（odin-gfx-glsl g211PudShade：雨量 0.01 以下不畫圈）
       const m = modelView, eye = i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]); put(p, 'uG211Eye', gl.uniform3f, eye(0), eye(1), eye(2)); // 雨 R4 水窪 Fresnel：modelView 反推眼睛位置
     }
@@ -551,7 +554,8 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     if (programs.anim && due(programs.anim)) { const p = programs.anim; gl.useProgram(p); put(p, 'uG211Grade', gl.uniform1f, grade); put(p, 'uG211TintD', gl.uniform3f, ...slow.tintM); put(p, 'uG211Gray', gl.uniform1f, slow.gray); }
     if (programs.sprite) {
       const S = sunL, p = programs.sprite, m = modelView, v = [m[0] * S[0] + m[4] * S[1] + m[8] * S[2], m[1] * S[0] + m[5] * S[1] + m[9] * S[2]], n = Math.hypot(...v) || 1, k = slow.rim, lamps = state.light ? actor.lights(lightsNow) : [];
-      gl.useProgram(p); put(p, 'uG211Rim', gl.uniform4f, v[0] / n, v[1] / n, state.light ? GFX.rim * k : 0, state.light ? GFX.side * k : 0); put(p, 'uG211Look', gl.uniform4f, actor.on.tone && state.sky ? actor.quiet : 0, feet, actor.quiet, slow.own);
+      const soak = touch?.wear() ?? null, wet = soak?.[0] ?? 0, rx = v[0] / n * (1 - 0.8 * wet), ry = v[1] / n * (1 - 0.8 * wet) + 0.8 * wet, rn = Math.hypot(rx, ry) || 1; // 淋濕：亮邊轉到上緣、偏冷白（雨打在頭肩上反光）
+      gl.useProgram(p); put(p, 'uG211Rim', gl.uniform4f, rx / rn, ry / rn, state.light ? GFX.rim * (k + 0.5 * wet) : 0, state.light ? GFX.side * k : 0); if (soak && (p.g211Wear !== soak.join())) { p.g211Wear = soak.join(); gl.uniform4f(uni(p, 'uG211Wear'), soak[0], soak[1], 0, 0); } put(p, 'uG211Look', gl.uniform4f, actor.on.tone && state.sky ? actor.quiet : 0, feet, actor.quiet, slow.own);
       packLamps(lamps, rp, rc); pointUniforms(p, lamps.length, rp, rc); // 角色用完整那份：腳在畫面外、身體在畫面裡的也要算到
       if (due(p)) { put(p, 'uG211Grade', gl.uniform1f, grade); put(p, 'uG211TintD', gl.uniform3f, ...(sky ? tintD(env.tod.sprite) : [0, 0, 0])); put(p, 'uG211Gray', gl.uniform1f, slow.gray * 0.5); put(p, 'uG211RimColor', gl.uniform3f, ...(sky ? env.tod.rim : GFX.rimColor)); put(p, 'uG211RimLamp', gl.uniform4f, GFX.rim, GFX.side, state.sky ? 1 : 0, 0); } // 畫面增強關＝原廠的硬邊圓影，只是不被地面切掉
     }
@@ -611,7 +615,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     if (!state.sky || !env || env.indoor) return []; // 12/16：沙塵是天氣，省電（第 3 級）照下（舊：跟 wind 在第 3 級就停）
     const w = env.weather, P = GFX.particles, out = [];
     const _vendor = vendorWeather(); // R7（B3）：伺服器送了原廠 EF_RAIN／EF_SNOW（地圖旗標）時照原廠 RainWeather／SnowWeather 畫，我們不疊雨雪粒子
-    if (w.sand > 0.02) out.push([PARTICLE.sand, P.sand * w.sand, w.sand]);
+    if (w.sand > 0.02 && !touch?.on.sand) out.push([PARTICLE.sand, P.sand * w.sand, w.sand]); // 沙搬進世界座標（odin-gfx-touch.mjs）：這一層貼在螢幕上的就不畫
     return out.filter(([, n]) => n >= 1);
   }
   const rainList = () => { const p = rainPlan(); return p ? [[PARTICLE.rain, rainDrops(p.tier, p.target)]] : []; }; // 診斷：我們這一刻要畫的雨（滴數）
@@ -671,20 +675,26 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     const t = now();
     if (t - lookAt >= 1000) { lookAt = t; setSkyLook(state.sky && env ? skyLookOf(env, sunL ?? [0.55, -0.42, 0.62], { map: mapName, cave: skyCaveOf(mapName), night: nightOf(clockMs()) }) : null); } // 天空每秒換一次（時段、雲量）
   }
+  // 雨、風沙、腳下的地碰得到人（odin-gfx-touch.mjs；?touch=new 才裝）：角色、雨、沙之後畫一次，沒有東西就不畫
+  touch = touching && Client ? installTouch({ gl, glState, WebGL, EntityManager, EffectManager, Client, Camera, hero, noise, now, surface: rain.surface, light: (x, up, z) => (lightsNow.length ? lightAt(lightsNow, x, -up, z) : 0), look: () => (env?.climate === 'desert' ? 1 : -1), pool: (x, z) => puddleMask(sampleRepeat(pudT, 256, x * RAIN.puddleScale, z * RAIN.puddleScale), env?.weather.puddle ?? 0) }) : null;
+  function drawTouch(tick) {
+    if (!touch || !state.sky || !env || env.indoor || !viewNow || level >= LEVEL.LEGACY) return; const S = sunL ?? [0, -1, 0], m = viewNow, x = m[0] * S[0] + m[4] * S[1] + m[8] * S[2], y = m[1] * S[0] + m[5] * S[1] + m[9] * S[2], n = Math.hypot(x, y) || 1, w = env.weather, v = windNow * 4.2;
+    touch.frame({ tick, view: viewNow, proj: projNow, rain: rain.amount(), wet: w.wet, sand: w.sand, wind: [w.windDir[0] * v, w.windDir[1] * v], gust: Math.min(1, Math.max(0, windNow)), tint: env.tod.tint, sun: [x / n, y / n], share: amount('touch'), zoom: Camera?.zoom ?? 125 });
+  }
   const weatherList = () => { const p = weatherPlan(); return p ? [['snow', PARTICLE.snow], ['petal', PARTICLE.petal], ['leaf', PARTICLE.leaf]].filter(([k]) => p.target[k] > 0.02).map(([k, id]) => [id, p.target[k] * 100]) : []; }; // 診斷：我們這一刻要畫的雪／花／葉
   const fxWeather = EffectManager.render;
   EffectManager.render = function (...args) { const r = fxWeather.apply(this, args); if (!args[5]) drawWeather(); return r; }; // 角色之後那一次（args[5]＝beforeEntities）
   const fxOuter = EffectManager.render;
-  EffectManager.render = function (...args) { const r = fxOuter.apply(this, args); if (!args[5]) { actor.tick(args[4]); drawRain(args[4]); drawParticles(); } return r; }; // args[4]＝tick、args[5]＝beforeEntities（EffectManager.js:484）
+  EffectManager.render = function (...args) { const r = fxOuter.apply(this, args); if (!args[5]) { actor.tick(args[4]); drawRain(args[4]); drawParticles(); drawTouch(args[4]); } return r; }; // args[4]＝tick、args[5]＝beforeEntities（EffectManager.js:484）
   return {
-    actor: actor.on, light: post.mode, level: () => level, lamps: () => lightsNow.slice(lampFrom), layered: () => post.layered(), baking: () => baking > 0, prefetchBake,
+    actor: actor.on, touch: touch?.on ?? null, light: post.mode, level: () => level, lamps: () => lightsNow.slice(lampFrom), layered: () => post.layered(), baking: () => baking > 0, prefetchBake,
     // F-1（odin-actor-shadow.mjs）：這一刻照在角色身上的光；uniforms(p)＝和地面同一組光照值（太陽、天空、烘焙、雲、點光源）
     shadowLight: { take(on) { shadowTaken = on; }, get on() { return state.newShadow; }, get sun() { return sunL ?? light; }, get lamps() { return lightsNow; }, get env() { return state.sky ? env : null; },
       uniforms(p) { lightUniforms(p, due(p)); bindLight(); pointUniforms(p); } },
-    contextRestored() { slow = null; thunder.contextRestored(); glState.reread(); }, // G8L-211 resume-freeze（odin-rbl-context.mjs）：重放的新程式沒有我們送過的 uniform 值（取樣單元等），全部重送
+    contextRestored() { slow = null; thunder.contextRestored(); touch?.contextRestored(); glState.reread(); }, // G8L-211 resume-freeze（odin-rbl-context.mjs）：重放的新程式沒有我們送過的 uniform 值（取樣單元等），全部重送
     diagnostics: () => ({ on: state.bake, level, air: airOn, deep, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame,
       env: env ? { ms: clockMs(), server: serverNow() !== null, climate: env.climate, elev: +env.sun.elev.toFixed(1), az: +env.sun.az.toFixed(1), night: +env.tod.night.toFixed(2), weather: env.weather.kind, wet: +env.weather.wet.toFixed(2), fog: +env.weather.fog.toFixed(2), wind: +windNow.toFixed(2) } : null,
-      bakeError, heroRect: hero()?.boundingRect ? { ...hero().boundingRect } : null, lights: lightsNow.length, lightsSeen: lightsSeen.length, lightList: lightsNow.map(l => l.map(v => Math.round(v * 100) / 100)), sceneLights: scene?.lights?.length ?? 0, vtx: vtx ? { ms: vtx.ms, verts: vtx.verts, windows: vtx.windows } : null, particles: [...particleList(), ...rainList(), ...weatherList()].map(([k, n]) => [k, Math.round(n)]), rain: rain.diagnostics(), thunder: thunder.diagnostics(), smoke: smoke.diagnostics(), puddle: env ? +(env.weather.puddle ?? 0).toFixed(3) : 0, weather: { ...weather.diagnostics(), show: show ? { start: show.show.start, end: show.show.end, bursts: show.bursts.length } : null } }),
+      bakeError, heroRect: hero()?.boundingRect ? { ...hero().boundingRect } : null, lights: lightsNow.length, lightsSeen: lightsSeen.length, lightList: lightsNow.map(l => l.map(v => Math.round(v * 100) / 100)), sceneLights: scene?.lights?.length ?? 0, vtx: vtx ? { ms: vtx.ms, verts: vtx.verts, windows: vtx.windows } : null, particles: [...particleList(), ...rainList(), ...weatherList()].map(([k, n]) => [k, Math.round(n)]), rain: rain.diagnostics(), thunder: thunder.diagnostics(), touch: touch?.diagnostics() ?? null, smoke: smoke.diagnostics(), puddle: env ? +(env.weather.puddle ?? 0).toFixed(3) : 0, weather: { ...weather.diagnostics(), show: show ? { start: show.show.start, end: show.show.end, bursts: show.bursts.length } : null } }),
     map: MAP, forceLevel(n) { level = n; }, // map：地圖三刀的開關（odin-map-chunks.mjs MAP），執行中可改； 診斷／驗收用；從第 4 級拉回來時下一幀補載烘焙圖（step）
     forceThunder() { thunder.force(); }, // 驗收影片用：下一幀就打雷（之後照原廠 6～25 秒）
     forceWind(v) { forcedWind = Number.isFinite(v) ? v : null; }, // 驗收影片用：固定底風（0 無風～1 強風，陣風照算）
