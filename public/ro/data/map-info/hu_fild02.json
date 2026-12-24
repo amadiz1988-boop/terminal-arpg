@@ -420,18 +420,6 @@
           "description": "大型單手矛,長槍再加上鐮刀,可做多樣性攻擊的全方面武器。\nSTR+1。\nINT+2。\nDEX+1。\n系列: 矛    攻擊: 160\n重量: 380\n武器等級: 3\n要求等級: 71\n裝載: 劍士系列"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 93,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4163,
           "aegisName": "Gryphon_Card",
           "name": "獅鷲獸卡片",
@@ -460,6 +448,10 @@
         {
           "amount": 10,
           "ratePerTenThousand": 250
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 93
         },
         {
           "amount": 1500,
@@ -525,18 +517,6 @@
       ],
       "drops": [
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 3,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 4385,
           "aegisName": "Dragon_Egg_Card",
           "name": "龍蛋卡片",
@@ -550,6 +530,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 550,
+          "ratePerTenThousand": 3
+        },
         {
           "amount": 84,
           "ratePerTenThousand": 50

@@ -63,18 +63,6 @@
       ],
       "drops": [
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 13,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4035,
           "aegisName": "Hydra_Card",
           "name": "海葵卡片",
@@ -88,6 +76,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 13
+        },
         {
           "amount": 35,
           "ratePerTenThousand": 2750
@@ -317,18 +309,6 @@
           "description": "有象徵海盜骷髏頭的圖案,會賦予佩帶此頭巾的人勇猛的力量。\nSTR+1。\n系列: 頭具  防禦: 3\n位置: 上  重量: 10\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 22,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4073,
           "aegisName": "Pirate_Skel_Card",
           "name": "邪骸海盜卡片",
@@ -357,6 +337,10 @@
         {
           "amount": 750,
           "ratePerTenThousand": 125
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 22
         },
         {
           "amount": 5000,

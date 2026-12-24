@@ -704,18 +704,6 @@
       ],
       "drops": [
         {
-          "itemId": 1010,
-          "aegisName": "Phracon",
-          "name": "強化武器金屬-級數一",
-          "ratePerTenThousand": 600,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化等級一的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 2102,
           "aegisName": "Guard_",
           "name": "鐵盾",
@@ -741,6 +729,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 100,
+          "ratePerTenThousand": 600
+        },
         {
           "amount": 4,
           "ratePerTenThousand": 7000
@@ -1048,18 +1040,6 @@
           "description": "非常傳神且做的不錯的刀。\n系列: 雙手刀  攻擊: 60\n重量: 100\n武器等級: 1\n要求等級: 4\n裝備: 劍士系列"
         },
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4037,
           "aegisName": "Snake_Card",
           "name": "青蛇卡片",
@@ -1080,6 +1060,10 @@
         {
           "amount": 9,
           "ratePerTenThousand": 800
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 100
         },
         {
           "amount": 74,
@@ -1121,30 +1105,6 @@
       ],
       "drops": [
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 13,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4039,
           "aegisName": "Stainer_Card",
           "name": "瓢蟲卡片",
@@ -1163,12 +1123,20 @@
           "ratePerTenThousand": 35
         },
         {
+          "amount": 500,
+          "ratePerTenThousand": 15
+        },
+        {
           "amount": 45,
           "ratePerTenThousand": 4500
         },
         {
           "amount": 15,
           "ratePerTenThousand": 1050
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 13
         },
         {
           "amount": 125,
@@ -1513,18 +1481,6 @@
           "description": "動物的屎或大便等的,說起來會比較不文雅, 因此統稱糞便。\n受到玩家人類型、人類型的攻擊時, 傷害-10%\n不可精煉。\n系列: 頭具  防禦: 0\n位置: 上  重量: 70\n裝備: 全職業"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 22,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4074,
           "aegisName": "BigFoot_Card",
           "name": "大腳熊卡片",
@@ -1557,6 +1513,10 @@
         {
           "amount": 250,
           "ratePerTenThousand": 225
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 22
         }
       ]
     },
@@ -1687,18 +1647,6 @@
       ],
       "drops": [
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 18,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 1452,
           "aegisName": "Guisarme_",
           "name": "彎刃長矛",
@@ -1727,6 +1675,10 @@
         {
           "amount": 500,
           "ratePerTenThousand": 40
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 18
         },
         {
           "amount": 58,
@@ -1804,18 +1756,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 12,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4051,
           "aegisName": "Yoyo_Card",
           "name": "溜溜猴卡片",
@@ -1848,6 +1788,10 @@
         {
           "amount": 3000,
           "ratePerTenThousand": 5
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 12
         },
         {
           "amount": 100,
@@ -2163,18 +2107,6 @@
       ],
       "drops": [
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 10,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 2308,
           "aegisName": "Mantle_",
           "name": "大衣",
@@ -2200,6 +2132,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 10
+        },
         {
           "amount": 29,
           "ratePerTenThousand": 4500
@@ -2248,18 +2184,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 31,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 10017,
           "aegisName": "Bark_Shorts",
           "name": "樹皮褲",
@@ -2296,6 +2220,10 @@
         {
           "amount": 215,
           "ratePerTenThousand": 250
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 31
         },
         {
           "amount": 5,
@@ -2402,18 +2330,6 @@
       ],
       "drops": [
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 27,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 4285,
           "aegisName": "Choco_Card",
           "name": "巧克猴卡片",
@@ -2434,6 +2350,10 @@
         {
           "amount": 57,
           "ratePerTenThousand": 3500
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 27
         },
         {
           "amount": 7,
@@ -2491,18 +2411,6 @@
           "description": "外觀上有睜大眼睛模樣的眼鏡。\n系列: 頭具  防禦: 2\n位置: 中  重量: 10\n裝備: 全職業"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 35,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4078,
           "aegisName": "Savage_Card",
           "name": "野豬卡片",
@@ -2531,6 +2439,10 @@
         {
           "amount": 50,
           "ratePerTenThousand": 25
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 35
         },
         {
           "amount": 3500,
@@ -2576,18 +2488,6 @@
           "description": "外觀上有睜大眼睛模樣的眼鏡。\n系列: 頭具  防禦: 2\n位置: 中  重量: 10\n裝備: 全職業"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 175,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4078,
           "aegisName": "Savage_Card",
           "name": "野豬卡片",
@@ -2616,6 +2516,10 @@
         {
           "amount": 50,
           "ratePerTenThousand": 125
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 175
         },
         {
           "amount": 3500,
@@ -2722,18 +2626,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 65,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 2259,
           "aegisName": "Mini_Propeller",
           "name": "竹蜻蜓髮圈",
@@ -2786,6 +2678,10 @@
         {
           "amount": 180,
           "ratePerTenThousand": 650
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 65
         }
       ]
     },
@@ -2815,18 +2711,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 35,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4079,
           "aegisName": "Mantis_Card",
           "name": "螳螂卡片",
@@ -2851,6 +2735,10 @@
         {
           "amount": 60,
           "ratePerTenThousand": 700
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 35
         },
         {
           "amount": 224,
@@ -2892,18 +2780,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 67,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 1120,
           "aegisName": "Tsurugi_",
           "name": "日本刀",
@@ -2936,6 +2812,10 @@
         {
           "amount": 180,
           "ratePerTenThousand": 700
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 67
         },
         {
           "amount": 74,
@@ -2977,18 +2857,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 88,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 2406,
           "aegisName": "Boots_",
           "name": "戰士長靴",
@@ -3021,6 +2889,10 @@
         {
           "amount": 180,
           "ratePerTenThousand": 600
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 88
         },
         {
           "amount": 5,

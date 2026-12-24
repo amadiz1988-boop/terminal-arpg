@@ -25,7 +25,7 @@ const LINK = text => [['const strike = stage.strike(parts => installStageStrike(
 // 機器手指（在頁面裡跑）：照玩法的時間軸，把「該按的那一刻」寫在事件上（產品本來就看手指碰到的時刻，不看畫格）。頁面卡住 0.25 秒以上＝這一輪放掉（取消不算 MISS），下一輪再來：測的是接線，不是機器快慢
 const HAND = async how => {
   const G = await import('/odin-strike-gesture.mjs'), g = window.__strike.gesture, n = window.__taps?.length ?? 0, begun = performance.now(), got = () => (window.__taps?.length ?? 0) > n; let from = null, down = false, at = null, seen = begun, ghost = false, skip = true, was = Infinity;
-  const fire = (type, t) => { const e = new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 77, pointerType: 'touch', isPrimary: true, button: 0, buttons: 1, clientX: at.x, clientY: at.y }); Object.defineProperty(e, 'timeStamp', { value: t }); (document.elementFromPoint(at.x, at.y) ?? document.body).dispatchEvent(Object.assign(e, { odinTest: true })); }, capture = Element.prototype.setPointerCapture; Element.prototype.setPointerCapture = () => {}; // 假的手指沒有真的觸點，瀏覽器不給抓；全螢幕：畫布的左上角就是 0,0
+  const fire = (type, t) => { const e = new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 77, pointerType: how.type ?? 'touch', isPrimary: true, button: 0, buttons: 1, clientX: at.x, clientY: at.y }); Object.defineProperty(e, 'timeStamp', { value: t }); (document.elementFromPoint(at.x, at.y) ?? document.body).dispatchEvent(Object.assign(e, { odinTest: true })); }, capture = Element.prototype.setPointerCapture; Element.prototype.setPointerCapture = () => {}; // 假的手指沒有真的觸點，瀏覽器不給抓；全螢幕：畫布的左上角就是 0,0
   try { while (!got()) {
     const now = performance.now(), s = g.scene(now), free = s?.plan?.free, u = s?.u ?? null, stuck = now - seen > 250; if (now - begun > 90000) throw new Error(`等不到結果 ${JSON.stringify([s && [s.kind, s.live, u, s.open, Boolean(s.ghost)], window.__strike.style(), window.__strike.diagnostics().ready])}`); ghost ||= Boolean(s?.ghost);
     if (s?.live && !s.ghost) {
@@ -37,11 +37,11 @@ const HAND = async how => {
   } if (down) fire('pointerup', performance.now()); return { tap: window.__taps[n], ghost }; } finally { Element.prototype.setPointerCapture = capture; }
 };
 
-async function open({ strike, leak = false } = {}) {
+async function open({ strike, leak = false, viewport = { width: 320, height: 568 }, motion = 'no-preference' } = {}) {
   // 畫質平衡器固定在玩家選的畫質：這裡用軟體繪圖、一格上百毫秒，不固定就會一路降級，關掉泛光後電腦版沒有後製、負片拿不到深度，測到什麼全看機器快慢
-  const s = await openSightPage({ viewport: { width: 320, height: 568 }, transformAsset: (p, text) => (p === '/odin-rbl-bundle/odin-rbl-stage.js' ? "throw new Error('test: 用原始碼樹');" : p === '/odin-rbl-stage.mjs' ? `import '/__patch.mjs';\n${text}\nbalance.frame = () => 0; window.__balance = balance;` : p === '/odin-strike-stage.mjs' ? text.replace('const strike = installStrike({', 'const strike = installStrike(window.__env = {') : p === '/odin-strike-link.mjs' ? LINK(text) : text) });
+  const s = await openSightPage({ viewport, transformAsset: (p, text) => (p === '/odin-rbl-bundle/odin-rbl-stage.js' ? "throw new Error('test: 用原始碼樹');" : p === '/odin-rbl-stage.mjs' ? `import '/__patch.mjs';\n${text}\nbalance.frame = () => 0; window.__balance = balance;` : p === '/odin-strike-stage.mjs' ? text.replace('const strike = installStrike({', 'const strike = installStrike(window.__env = {') : p === '/odin-strike-link.mjs' ? LINK(text) : text) });
   const { page } = s, asked = [], sent = []; let ss = 0, seq = 0, answer = null;
-  if (leak) await page.addInitScript(leakProbe);
+  await page.emulateMedia({ reducedMotion: motion }); if (leak) await page.addInitScript(leakProbe);
   page.on('request', r => { const p = new URL(r.url()).pathname; if (/strike/.test(p) && p !== '/odin-strike-camera.mjs') asked.push(p); }); // odin-strike-camera.mjs 是舞台打包檔的一部分（鏡頭接法），不是斷界開了才載的那幾支
   await page.route(u => u.pathname === '/', async route => { const r = await route.fetch(); await route.fulfill({ response: r, headers: { ...r.headers(), 'content-security-policy': CSP } }); });
   await page.addInitScript(() => { const P = WebGL2RenderingContext.prototype, ask = P.getFramebufferAttachmentParameter; window.__asked = 0; P.getFramebufferAttachmentParameter = function (...a) { window.__asked++; return ask.apply(this, a); }; window.__csp = []; addEventListener('securitypolicyviolation', e => window.__csp.push(`${e.violatedDirective} ${e.blockedURI} ${e.sourceFile}:${e.lineNumber}`)); });
@@ -188,7 +188,7 @@ test('同一頁連著試：手勢、收起來、伺服器拒絕、沉浸模式�
   } finally { await s.bye(); }
 });
 
-test('四種節奏手勢在真的頁面上：第一次先示範、MISS 之後同一個位置再來、命中馬上出招而且伺服器只收到一次指令；第二根手指落下＝取消、轉鏡頭；沉浸裡從按下到收掉導演一鏡都不換；減少動態一律收圈', { timeout: 300000 }, async () => {
+test('四種節奏手勢在真的頁面上：第一次先示範、MISS 之後同一個位置再來、命中馬上出招而且伺服器只收到一次指令；第二根手指落下＝取消、轉鏡頭；沉浸裡從按下到收掉導演一鏡都不換', { timeout: 300000 }, async () => {
   const s = await open({ strike: { n: 10, full: 80 } });
   try {
     await s.evaluate(() => localStorage.setItem('roOdinStrikeShown', '["slide","back","spin-hold","hold"]')); await s.full(); let from = 6000; const where = () => s.evaluate(() => { const c = window.__strike.gesture.scene(performance.now()); return c && JSON.stringify(c.lay.ids ?? c.lay.track ?? c.kind); });
@@ -208,7 +208,24 @@ test('四種節奏手勢在真的頁面上：第一次先示範、MISS 之後同
       const el = document.querySelector('.combat-window #log'), C = window.__rbl.Camera, capture = Element.prototype.setPointerCapture, fire = (type, id, x, y) => (document.elementFromPoint(x, y) ?? el).dispatchEvent(Object.assign(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, pointerType: 'touch', button: 0, buttons: 1, clientX: x, clientY: y }), { odinTest: true })), rest = () => new Promise(ok => { requestAnimationFrame(() => ok()); }); Element.prototype.setPointerCapture = () => {}; const was = C.angleFinal[1];
       fire('pointerdown', 71, 90, 300); await rest(); const held = window.__strike.steady(); fire('pointerdown', 72, 230, 380); for (let i = 1; i <= 10; i++) { fire('pointermove', 71, 90 + i * 9, 300); fire('pointermove', 72, 230 + i * 9, 380); await rest(); } fire('pointerup', 72, 320, 380); fire('pointerup', 71, 180, 300); Element.prototype.setPointerCapture = capture; return [held, C.angleFinal[1] !== was]; });
     assert.deepEqual(turned, ['held', true], '單指歸轉盤；兩指＝轉鏡頭'); await wait(2600); assert.deepEqual([await s.evaluate(() => window.__taps.length), s.sent.length], [taps, n], '兩指是取消，不是 MISS，也不出招');
-    await s.page.emulateMedia({ reducedMotion: 'reduce' }); await s.until('換成收圈', async () => { const r = (await s.diag()).ready; return r.beat === 'beat' && r.style.startsWith('ring-'); }); assert.equal(await s.evaluate(() => window.__strike.gesture.active()), false); assert.deepEqual(s.errors, []); assert.deepEqual((await s.evaluate(() => window.__csp)).filter(v => v.includes('strike')), [], '正式機的 CSP 底下沒有東西被擋');
+    assert.deepEqual(s.errors, []); assert.deepEqual((await s.evaluate(() => window.__csp)).filter(v => v.includes('strike')), [], '正式機的 CSP 底下沒有東西被擋');
+  } finally { await s.bye(); }
+});
+
+// 使用者 12/25：電腦關了動畫效果，打很久都沒有負片、沒有招式名稱、手勢全變收圈 → 「整套都顯示，無論系統動畫有沒有關」
+for (const [name, viewport, type] of [['桌機滑鼠', { width: 960, height: 600 }, 'mouse'], ['手機', { width: 320, height: 568 }, 'touch']]) test(`系統關了動畫（減少動態）照樣整套演，${name}：收圈有負片、定格、中文招式名稱、傷害數字、中文總傷害；連點、滑條、轉盤、蓄力都玩得到`, { timeout: 240000 }, async () => {
+  const s = await open({ strike: { n: 10, full: 80 }, viewport, motion: 'reduce' });
+  try {
+    await s.evaluate(() => localStorage.setItem('roOdinStrikeShown', '["tap","slide","back","spin-hold","hold"]')); await s.full(); assert.equal(await s.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), true, '前提'); let from = 6000;
+    for (const gesture of ['ring', 'tap', 'slide', 'spin', 'hold']) {
+      await s.evaluate(v => { window.__style = v; }, { gesture, look: 'forge', kind: 'disc', pace: 'slow' }); from += 100; s.herd(7, from, { y: 204 }); s.herd(7, from + 10, { y: 192 }); s.herd(6, from + 20, { x: 189, y: 198 }); s.power({ n: 80, full: 80 }); await s.ready(); await s.until(`真的是 ${gesture}`, async () => (await s.diag()).ready.style.startsWith(gesture)); const n = s.sent.length;
+      if (gesture === 'ring') { await s.until('圈在縮、負片張開', async () => (await s.diag()).ready.r > 20); await s.evaluate(() => { const seen = window.__seen = { beats: [], live: 0, total: '' }, tick = () => { const d = odinStrike.diagnostics(); if (d.mode === 'run' && seen.beats.at(-1) !== d.beat) seen.beats.push(d.beat); seen.live = Math.max(seen.live, d.numbers.live); seen.total ||= d.total; requestAnimationFrame(tick); }; tick(); }); await s.drag(); } // eslint-disable-line no-undef
+      else assert.notEqual((await s.evaluate(HAND, { type })).tap[1], 'miss');
+      await s.until('送出指令', () => s.sent.length > n); await s.until('定格', async () => (await s.diag()).frozen); assert.equal(s.sent.at(-1).tempo, 'std', gesture);
+      if (gesture === 'ring') { assert.equal((await s.diag()).words, true, '招式名稱的字圖'); s.confirm(s.sent.at(-1), [from, from + 1]); s.power({ n: 5, full: 80 }); await s.done(); const seen = await s.evaluate(() => window.__seen); for (const beat of ['word', 'cut', 'shatter', 'join', 'roll', 'sum', 'heal']) assert.ok(seen.beats.includes(beat), `${beat}：${seen.beats}`); assert.ok(seen.live > 0 && seen.total.length > 0, `數字 ${seen.live}、總傷害 ${seen.total}`); }
+      s.power({ n: 5, full: 80 }); await s.until('歸零', async () => (await s.diag()).ready.level < 1); s.base(); await s.until('收掉', async () => (await s.diag()).mode === 'idle');
+    }
+    assert.deepEqual(s.errors, []);
   } finally { await s.bye(); }
 });
 

@@ -148,18 +148,6 @@
           "description": "外觀上有睜大眼睛模樣的眼鏡。\n系列: 頭具  防禦: 2\n位置: 中  重量: 10\n裝備: 全職業"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 35,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4078,
           "aegisName": "Savage_Card",
           "name": "野豬卡片",
@@ -188,6 +176,10 @@
         {
           "amount": 50,
           "ratePerTenThousand": 25
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 35
         },
         {
           "amount": 3500,
@@ -220,18 +212,6 @@
         "npc/re/mobs/fields/brasilis.txt"
       ],
       "drops": [
-        {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 75,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
         {
           "itemId": 1517,
           "aegisName": "Sword_Mace_",
@@ -287,6 +267,10 @@
           "ratePerTenThousand": 4500
         },
         {
+          "amount": 325,
+          "ratePerTenThousand": 75
+        },
+        {
           "amount": 75000,
           "ratePerTenThousand": 1
         },
@@ -322,30 +306,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 125,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 1505,
           "aegisName": "Mace_",
           "name": "鐵錘",
@@ -374,6 +334,14 @@
         {
           "amount": 25,
           "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 125
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 5
         },
         {
           "amount": 149,
@@ -529,18 +497,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 20,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 1839,
           "aegisName": "Scarlet_Knuckle",
           "name": "緋紅色拳套",
@@ -577,6 +533,10 @@
         {
           "amount": 13,
           "ratePerTenThousand": 500
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 20
         }
       ]
     },

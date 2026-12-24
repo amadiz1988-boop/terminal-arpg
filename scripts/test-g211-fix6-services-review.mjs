@@ -44,7 +44,7 @@ for(const [file,start,fn,kind]of [
  const services=[{kind:'TEST',handlerId:'test'}],handlers={test:{HANDLER:{status:'READY'}}};
  const context={RefineController:Controller,CardSynthesisController:Controller,WorldTreeServiceController:Controller,
   registerServiceEntry:(k,b)=>binding=b,availability:()=> 'OPEN',WORLD_TREE_SERVICES:services,WORLD_TREE_HANDLERS:handlers,
-  loadWorldTreeUi:async()=>({}),refineSurface:()=>({render(){}}),cardSynthesisSurface:()=>({render(){}}),serviceSurface:()=>({render(){}}),openSurface(){},closeSurface(){}};
+  loadWorldTreeUi:async()=>({}),refineSurface:()=>({render(){}}),cardSynthesisSurface:()=>({render(){}}),serviceSurface:()=>({render(){}}),openSurface(){},closeSurface(){},loadStyle(){}};
  let text=src(file).slice(src(file).indexOf(start)).replaceAll('export function','function').replaceAll('export async function','async function').replace(/import\.meta\.url/g,JSON.stringify('file:///loader.mjs')).replace(/if \(typeof document[^\n]+\);/g,'');
  if(kind==='TEST')text+=`;globalThis.mounted=${fn}({loadUi:async()=>({})});`;else text+=`;${fn}();`;
  runInNewContext(text,context);if(context.mounted)await context.mounted;

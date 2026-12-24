@@ -126,18 +126,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 17,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4432,
           "aegisName": "Magmaring_Card",
           "name": "岩漿波利卡片",
@@ -154,6 +142,10 @@
         {
           "amount": 462,
           "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 17
         }
       ]
     },

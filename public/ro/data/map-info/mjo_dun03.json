@@ -313,18 +313,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 45,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 5009,
           "aegisName": "Safety_Helmet",
           "name": "安全帽",
@@ -357,6 +345,10 @@
         {
           "amount": 125,
           "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 45
         },
         {
           "amount": 500,
@@ -398,18 +390,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 225,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 5009,
           "aegisName": "Safety_Helmet",
           "name": "安全帽",
@@ -442,6 +422,10 @@
         {
           "amount": 125,
           "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 225
         },
         {
           "amount": 500,
@@ -539,18 +523,6 @@
           "description": "對喜歡耍酷的人 所攜帶的華麗假髮,突兀的三色假髮,很能吸引他人的視線。\n種類: 可愛寵物裝備\n裝載: 土人"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 33,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 2601,
           "aegisName": "Ring",
           "name": "力量戒指",
@@ -579,6 +551,10 @@
         {
           "amount": 30,
           "ratePerTenThousand": 400
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 33
         },
         {
           "amount": 125,
@@ -616,18 +592,6 @@
       ],
       "drops": [
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 48,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4296,
           "aegisName": "Cramp_Card",
           "name": "藍鼠卡片",
@@ -664,6 +628,10 @@
         {
           "amount": 30,
           "ratePerTenThousand": 35
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 48
         }
       ]
     }

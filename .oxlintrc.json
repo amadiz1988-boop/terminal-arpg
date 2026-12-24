@@ -74,11 +74,13 @@
         "RainbowWorldMap": "readonly",
         "RainbowWorldMapConfig": "readonly",
         "StateDelta": "readonly",
+        "aimRainbowYou": "readonly",
         "applyChatFilter": "readonly",
         "applyChatReadiness": "readonly",
         "applyWebExperienceTelemetry": "readonly",
         "attachCardArtPreviewData": "readonly",
         "attachItemDetailData": "readonly",
+        "bagSorted": "writable",
         "beginExperienceTrace": "readonly",
         "beginLatencyInteraction": "readonly",
         "bindItemName": "readonly",
@@ -116,6 +118,8 @@
         "eventClass": "readonly",
         "firstJobs": "readonly",
         "flushWebExperienceTelemetry": "readonly",
+        "gearKind": "writable",
+        "gearMarks": "readonly",
         "gfxSetting": "readonly",
         "gfxShown": "writable",
         "gfxStepped": "writable",
@@ -142,6 +146,7 @@
         "minimapMotionRumSnapshot": "readonly",
         "minimapTelemetryLastAt": "writable",
         "minimapTelemetryLastPosition": "writable",
+        "mountRainbowBridge": "readonly",
         "musicAudible": "readonly",
         "musicContext": "writable",
         "musicFailures": "writable",
@@ -167,13 +172,16 @@
         "prefetchMapInfo": "readonly",
         "preloadCharacterShowcase": "readonly",
         "prepareCharacterSelectionCore": "readonly",
+        "prepareRainbowBridge": "readonly",
         "presentCombatEvent": "readonly",
+        "rainbowMapDetail": "readonly",
         "rankingJobIds": "readonly",
         "rankingState": "readonly",
         "renderCharacterSelectionSummary": "readonly",
         "renderCharacterShowcase": "readonly",
         "renderChatChannelSettings": "readonly",
         "renderEventDelta": "readonly",
+        "renderGearBag": "readonly",
         "renderInventory": "readonly",
         "renderRanking": "readonly",
         "renderSocialDelta": "readonly",
@@ -280,6 +288,19 @@
     },
     {
       "files": [
+        "ops/ro-stack/dashboard/gear-bag.js"
+      ],
+      "globals": {
+        "$": "readonly",
+        "inventoryItems": "readonly",
+        "inventoryLoading": "readonly",
+        "lastState": "readonly",
+        "localizedItemDisplayName": "readonly",
+        "renderInventoryList": "readonly"
+      }
+    },
+    {
+      "files": [
         "ops/ro-stack/dashboard/item-lock.mjs"
       ],
       "globals": {
@@ -372,11 +393,13 @@
       ],
       "globals": {
         "$": "readonly",
+        "bagRows": "readonly",
         "bindItemName": "readonly",
         "cardArtPreviewAnchor": "writable",
         "cardArtPreviewHideTimer": "writable",
         "cardArtPreviewReturnFocus": "writable",
         "cardMergeReturnFocus": "writable",
+        "cardPlaces": "readonly",
         "characterShowcase": "readonly",
         "equipmentTooltip": "readonly",
         "inventoryCategory": "readonly",
@@ -388,6 +411,7 @@
         "optimisticItemActions": "readonly",
         "pendingItemCommands": "readonly",
         "pushedStateWaiters": "readonly",
+        "renderGearBag": "readonly",
         "roAssetTooltip": "readonly",
         "selectedCardBinId": "writable",
         "selectedCardInventoryIndex": "writable",
@@ -435,6 +459,22 @@
         "stateStreamSeenStream": "readonly",
         "stateStreamWaiting": "readonly",
         "webExperienceTelemetry": "readonly"
+      }
+    },
+    {
+      "files": [
+        "ops/ro-stack/dashboard/player-rainbow-bridge.js"
+      ],
+      "globals": {
+        "$": "readonly",
+        "RainbowWorldMap": "readonly",
+        "RainbowWorldMapConfig": "readonly",
+        "characterShowcase": "readonly",
+        "farmMapAvailabilityData": "readonly",
+        "localizedItemDisplayName": "readonly",
+        "selectTownWorldMap": "readonly",
+        "selectWorldMap": "readonly",
+        "worldMapZoom": "readonly"
       }
     },
     {
@@ -523,11 +563,13 @@
         "ops/ro-stack/dashboard/player-tables.js",
         "ops/ro-stack/dashboard/player-telemetry.js",
         "ops/ro-stack/dashboard/player-items.js",
+        "ops/ro-stack/dashboard/gear-bag.js",
         "ops/ro-stack/dashboard/player-showcase.js",
         "ops/ro-stack/dashboard/player-ranking.js",
         "ops/ro-stack/dashboard/player-audio.js",
         "ops/ro-stack/dashboard/player-combat-log.js",
         "ops/ro-stack/dashboard/player-minimap.js",
+        "ops/ro-stack/dashboard/player-rainbow-bridge.js",
         "ops/ro-stack/dashboard/app.js"
       ],
       "rules": {

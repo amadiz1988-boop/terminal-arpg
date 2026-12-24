@@ -29,7 +29,7 @@ export const SPLAT_FS = [
   '  vec3 c = mix(pale(col, 0.42), col, smoothstep(0.05, 0.7, h)); c = mix(c, c * (0.62 + 0.75 * bg), 0.42) * uLit;',
   '  c += pale(col, 0.55) * (pow(max(-up, 0.0), 2.0) * 0.34 + pow(1.0 - h, 3.0) * 0.12) * uLit; return mix(c, col * mix(vec3(0.80), col, 0.35), 0.30 * pow(max(up, 0.0), 1.5) * smoothstep(0.0, 0.3, h)); }',
   // 大高光：左上一道豆子形、旁邊一小點（卡通果凍的招牌）
-  'float shine(vec2 n) { vec2 m = n - vec2(-0.40, 0.49); m = vec2(m.x * 0.80 + m.y * 0.60, m.y * 0.80 - m.x * 0.60); return smoothstep(1.0, 0.68, length(m / vec2(0.31, 0.145))) * 0.95 + smoothstep(0.10, 0.055, length(n - vec2(-0.68, 0.10))) * 0.85; }',
+  'float shine(vec2 n) { vec2 m = n - vec2(-0.40, 0.49); m = vec2(m.x * 0.80 + m.y * 0.60, m.y * 0.80 - m.x * 0.60); return (1.0 - smoothstep(0.68, 1.0, length(m / vec2(0.31, 0.145)))) * 0.95 + (1.0 - smoothstep(0.055, 0.10, length(n - vec2(-0.68, 0.10)))) * 0.85; }',
   'float star(vec2 d, float r) { d = abs(d) / r; return pow(max(0.0, 1.0 - d.x - 6.0 * d.y), 1.5) + pow(max(0.0, 1.0 - d.y - 6.0 * d.x), 1.5) + exp(-dot(d, d) * 26.0); }', // 四芒小亮點
   'void main() {',
   '  o = vec4(0.0); int k = vI * 10, sd = int(uS[k + 4].x * 9973.0) + 7; vec4 A = uS[k], C = uS[k + 1], D = uS[k + 2], T = uS[k + 3], E = uS[k + 4], M = uS[k + 5], N = uS[k + 6], G = uS[k + 7], F = uS[k + 8], J = uS[k + 9];',
@@ -41,13 +41,13 @@ export const SPLAT_FS = [
   '    float mid = T.x + 0.010 * (sin(14.0 * down + seed) - sin(seed)) + 0.004 * (sin(37.0 * down + E.x * 40.0) - sin(E.x * 40.0)) + F.w * smoothstep(0.25, 1.0, s), dx = q.x - mid;',
   '    float w = T.z * mix(0.32, 1.05, smoothstep(0.0, 0.9, s)) * (0.45 + 0.65 * vn(vec2(q.y * 19.0, 3.0), sd) + 0.35 * vn(vec2(q.y * 52.0, 7.0), sd)); w *= sqrt(max(0.0, 1.0 - pow(max(0.0, q.y - J.w) / T.z, 2.0)));',
   '    float run = E.y > 0.01 ? vn(vec2(dx * 160.0, q.y * 9.0 + uTime * 1.6), sd + 5) : 0.5, thin = T.w * mix(0.45, 1.0, s), lump = vn(vec2(dx * 46.0, q.y * 17.0), sd + 9), streak = vn(vec2(dx * 260.0, q.y * 6.0), sd + 3), hole = smoothstep(0.0, 0.8, thin * 2.2 - 0.6 * lump - E.y * 0.55 * run) * smoothstep(-0.01, 0.8 * T.z, q.y - A.y);',
-  '    float in1 = smoothstep(1.0, 0.15, abs(dx) / max(w, 1e-4)) * hole * (1.0 - wiped) * (0.42 + 0.40 * streak + 0.36 * lump);',
+  '    float in1 = (1.0 - smoothstep(0.15, 1.0, abs(dx) / max(w, 1e-4))) * hole * (1.0 - wiped) * (0.42 + 0.40 * streak + 0.36 * lump);',
   '    if (in1 > 0.003) { glaze(pale(col, 0.20) * uLit, in1 * 0.34 * (0.35 + 0.65 * min(1.0, thin * 1.6)), 1.4); lay(vec3(1.0), in1 * smoothstep(0.72, 0.95, streak) * smoothstep(0.5, 0.8, lump) * 0.45 * thin); }',
-  '    float cell = floor(down / 0.030), bx = (h2(int(cell), sd) - 0.5) * T.z * 1.2, by = T.y - (cell + 0.5 + 0.5 * (h2(int(cell), sd + 1) - 0.5)) * 0.030, br = T.z * mix(0.10, 0.27, h2(int(cell), sd + 2)) * step(0.55, h2(int(cell), sd + 3)) * smoothstep(0.0, 0.25, T.w) * smoothstep(0.02, 0.10, by - A.y) * smoothstep(J.w + 0.02, J.w - 0.02, by);',
+  '    float cell = floor(down / 0.030), bx = (h2(int(cell), sd) - 0.5) * T.z * 1.2, by = T.y - (cell + 0.5 + 0.5 * (h2(int(cell), sd + 1) - 0.5)) * 0.030, br = T.z * mix(0.10, 0.27, h2(int(cell), sd + 2)) * step(0.55, h2(int(cell), sd + 3)) * smoothstep(0.0, 0.25, T.w) * smoothstep(0.02, 0.10, by - A.y) * (1.0 - smoothstep(J.w - 0.02, J.w + 0.02, by));',
   '    if (br > 0.0008) { vec2 bd = (q - vec2(mid + bx, by)) / br; float r2 = dot(bd, bd); if (r2 < 1.3) { float ins = clamp((1.0 - sqrt(r2)) * br / aa + 0.5, 0.0, 1.0) * (1.0 - wiped); lay(gel(bd * min(1.0, inversesqrt(max(r2, 1e-4))), sqrt(max(0.0, 1.0 - r2)), col, br), ins * 0.92); lay(vec3(1.0), ins * shine(bd)); } } }',
   // 手指抹開的那一筆：順著手指方向一絲絲、很快淡掉
   '  if (F.x > 0.01) { vec2 u = G.zw - G.xy, p = q - G.xy; float L = max(length(u), 1e-4), h = clamp(dot(p, u) / (L * L), 0.0, 1.0), off = dot(p, vec2(-u.y, u.x)) / L, ds = length(p - u * h), r = F.y * mix(1.0, 0.55, h);',
-  '    float a = smoothstep(r, r * 0.55, ds) * F.x * mix(0.75, 0.30, h) * (0.45 + 0.75 * vn(vec2(off * 420.0, h * 3.0), sd + 17)); lay(pale(col, 0.24) * uLit, a * 0.75); }',
+  '    float a = (1.0 - smoothstep(r * 0.55, r, ds)) * F.x * mix(0.75, 0.30, h) * (0.45 + 0.75 * vn(vec2(off * 420.0, h * 3.0), sd + 17)); lay(pale(col, 0.24) * uLit, a * 0.75); }',
   '  } else {',
   // 場：f 總和（1＝邊）、g 梯度、rl 附近那顆圓多大
   '  float f = 0.0, rl = 0.0; vec2 g = vec2(0.0);',
@@ -58,8 +58,8 @@ export const SPLAT_FS = [
   // 果凍
   '  if (f > 0.6) { float in1 = clamp(sdf / aa + 0.5, 0.0, 1.0); if (in1 > 0.003) { float v = 1.0 / max(f, 1.0), h = sqrt(max(0.0, 1.0 - v)); vec2 n = away * min(1.0, gl / (max(f, 1.0) * max(f, 1.0)) * rl); vec3 c = gel(n, h, col, rl);',
   '    vec2 p = d0 / (A.z * D.xy); for (int j = 0; j < 4; j++) { vec2 bc = (vec2(h2(j, sd), h2(j + 9, sd)) - 0.5) * vec2(1.05, 0.95) + vec2(0.0, 0.07 * sin(uTime * 1.4 + float(j) * 2.1)); float br = mix(0.07, 0.15, h2(j + 21, sd)), bd = length(p - bc) / br; if (bd > 1.1 || A.w > 0.5) continue;', // 裡面的小氣泡：下緣亮、左上一點白
-  '      vec2 bn = (p - bc) / br; c = mix(c, pale(col, 0.62), (smoothstep(1.0, 0.86, bd) - 0.72 * smoothstep(0.90, 0.55, bd)) * (0.55 + 0.45 * dot(bn, vec2(0.4, -0.7)))); c += 0.9 * smoothstep(0.30, 0.12, length(bn - vec2(-0.34, 0.38))); }',
-  '    float flat1 = smoothstep(0.42, 0.34, v) * smoothstep(0.004, 0.016, rl), lipn = smoothstep(0.045, 0.0, abs(v - 0.38)) * smoothstep(0.004, 0.016, rl); c = mix(c, c * 1.04 + 0.03, flat1 * 0.7) + 0.12 * lipn * max(0.0, dot(away, vec2(-0.6, 0.8))) - 0.03 * lipn * max(0.0, dot(away, vec2(0.6, -0.8)));', // 貼在玻璃上的那一面是平的：一圈淡淡的接觸邊
+  '      vec2 bn = (p - bc) / br; c = mix(c, pale(col, 0.62), ((1.0 - smoothstep(0.86, 1.0, bd)) - 0.72 * (1.0 - smoothstep(0.55, 0.90, bd))) * (0.55 + 0.45 * dot(bn, vec2(0.4, -0.7)))); c += 0.9 * (1.0 - smoothstep(0.12, 0.30, length(bn - vec2(-0.34, 0.38)))); }',
+  '    float flat1 = (1.0 - smoothstep(0.34, 0.42, v)) * smoothstep(0.004, 0.016, rl), lipn = (1.0 - smoothstep(0.0, 0.045, abs(v - 0.38))) * smoothstep(0.004, 0.016, rl); c = mix(c, c * 1.04 + 0.03, flat1 * 0.7) + 0.12 * lipn * max(0.0, dot(away, vec2(-0.6, 0.8))) - 0.03 * lipn * max(0.0, dot(away, vec2(0.6, -0.8)));', // 貼在玻璃上的那一面是平的：一圈淡淡的接觸邊
   '    glaze(mix(c, pale(c, 0.30), E.y), in1 * mix(0.93, 0.50, E.y), mix(1.0, 1.5, E.y)); float big = A.w < 0.5 ? smoothstep(0.55, 0.75, rl / A.z) : 0.0, sh = mix(shine(n), shine(p * 0.98 + vec2(-0.04, 0.02)), big); lay(vec3(1.0), in1 * sh * smoothstep(0.0015, 0.004, rl) * mix(1.0, 0.75, E.y)); } }',
   // 暈眩星星（原版 status-stun 那顆），繞著頭頂轉
   '  if (N.z > 0.01) { vec2 c = A.xy + vec2(0.0, N.y * D.y * 0.98 + 0.012); float rx = min(N.x * D.x * 0.75, 0.055), sz = min(0.0125, N.x * 0.17); for (int j = 0; j < 3; j++) { float a = uTime * 5.2 + float(j) * 2.0944 + seed, z = sin(a); vec2 p = (q - c - vec2(cos(a) * rx, z * -0.012)) / (sz * (1.0 - 0.18 * z)); if (max(abs(p.x), abs(p.y)) < 1.0) { vec4 s = textureLod(uAtlas, uStar.xy + (p * vec2(0.5, -0.5) + 0.5) * uStar.zw, 1.0); float a1 = clamp(s.a * 2.0, 0.0, 1.0); lay(s.rgb / max(a1, 1e-3), a1 * N.z); } } }',

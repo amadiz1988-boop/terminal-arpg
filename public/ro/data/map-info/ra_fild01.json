@@ -63,18 +63,6 @@
       ],
       "drops": [
         {
-          "itemId": 1010,
-          "aegisName": "Phracon",
-          "name": "強化武器金屬-級數一",
-          "ratePerTenThousand": 43,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化等級一的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 2306,
           "aegisName": "Adventurere's_Suit_",
           "name": "冒險衣",
@@ -112,6 +100,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 100,
+          "ratePerTenThousand": 43
+        },
         {
           "amount": 13,
           "ratePerTenThousand": 2750
@@ -156,18 +148,6 @@
       ],
       "drops": [
         {
-          "itemId": 1010,
-          "aegisName": "Phracon",
-          "name": "強化武器金屬-級數一",
-          "ratePerTenThousand": 215,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化等級一的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 13011,
           "aegisName": "Asura_",
           "name": "匕首",
@@ -193,6 +173,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 100,
+          "ratePerTenThousand": 215
+        },
         {
           "amount": 13,
           "ratePerTenThousand": 10000
@@ -475,18 +459,6 @@
           "description": "優於高速突刺攻擊之用的拳刃。\n系列: 拳刃 攻擊: 190\n重量: 120\n武器等級: 3\n要求等級: 100\n裝備: 十字斬首者"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 27,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 28705,
           "aegisName": "Scarlet_Dagger",
           "name": "緋紅色大駒短劍",
@@ -519,6 +491,10 @@
         {
           "amount": 50,
           "ratePerTenThousand": 5
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 27
         }
       ]
     },

@@ -2,7 +2,7 @@
 // 這支是三種外觀共用的編排：時間軸狀態 → 線、燈、進度、「現在」的信號各在哪、多亮。材質（鐵、墨、玻璃）由外觀那一支畫：-forge 鍛環、-ink 墨斬、-rift 裂界。
 // 輸入＝時間軸狀態（收圈：odin-strike-ready.mjs 的 ring；其他四種：odin-strike-gesture.mjs 的 scene），輸出＝一份頂點。全部是純函式（node 可測），一格只畫一次（drawArrays）。
 // 共用的規則（學會一種外觀，另外兩種不用重學）：
-//   判定線＝一條乾淨的正圓細線，裝飾只長在線外；「現在」＝整圈燒成金色＋四個斜角十字光＋四顆燈全亮；四顆燈跟著鼓一顆顆亮，第四顆＝現在（減少動態只剩這四顆）；
+//   判定線＝一條乾淨的正圓細線，裝飾只長在線外；「現在」＝整圈燒成金色＋四個斜角十字光＋四顆燈全亮；四顆燈跟著鼓一顆顆亮，第四顆＝現在；
 //   金色只留給這一刻與正在做對的事；月白＝會動的東西、星藍＝路與進度、淡玫瑰＝失手。
 // 原廠對照：roBrowserLegacy Renderer/Effects/LockOnTarget.js:81-98 的鎖定圈＝一張預先畫好的圖、等速縮小；照做（預先畫好的圖＋小方塊＋等速縮），差別只在圖存起伏不存顏色：同一張要有「還沒、現在、失手」三種樣子。
 import { KIND, NOTE_MS, NOTE_TINT, RECT, TAU, TOP, arc, at, bump, clamp, corner, follow, heatAt, in2, mix, out3, pen, rand, wrap } from './odin-strike-notes-pen.mjs';
@@ -90,7 +90,7 @@ function burst(P, c, ms, { into = null, count = 24, tint = gold, strong = 1, big
 function paintRing(P, t, { q, x, y, kind = 'disc', into = null }) {
   const r = q.goal, c = { x, y, r }, near = q.edge / (r || 1);
   if (q.burst >= 0) { burst(P, c, q.burst * 700, { into }); return; }
-  const count = 4 - near + 0.02, lamps = q.lamp >= 0 ? q.lamp : q.edgeA > 0 ? Math.min(4, Math.floor(count) + 1) : 0, heat = q.lamp >= 4 ? 1 : clamp(q.hot * 2.4), beat = q.lamp >= 0 || q.edgeA <= 0 ? 0 : Math.exp(-wrap(count, 1) * 7);
+  const count = 4 - near + 0.02, lamps = q.edgeA > 0 ? Math.min(4, Math.floor(count) + 1) : 0, heat = clamp(q.hot * 2.4), beat = q.edgeA <= 0 ? 0 : Math.exp(-wrap(count, 1) * 7);
   if (q.edgeA > 0) approach(P, c, near, { kind, alpha: q.edgeA, t, heat, back: 0.4, plates: true });
   if (q.goalA > 0) target(P, c, { alpha: clamp(q.goalA) ** 0.7, heat, lamps: q.goalA > 0.5 ? lamps : 0, beat, lift: q.dark ? 0 : 1, flash: clamp((q.hot - 0.72) * 3.2) });
   if (!(q.ghostA > 0)) return;

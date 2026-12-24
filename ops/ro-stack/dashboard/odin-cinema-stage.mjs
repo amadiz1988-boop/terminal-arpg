@@ -27,7 +27,6 @@ const GUN_NAMES = { [WeaponType.GUN_HANDGUN]: 'handgun', [WeaponType.GUN_RIFLE]:
 const gunOf = () => GUN_NAMES[DB.getWeaponType(Session.Entity?.weapon, true)] ?? null;
 export const kitOf = () => { const type = DB.getWeaponType(Session.Entity?.weapon, true); return DB.isBow(type) ? 'bow' : type >= WeaponType.GUN_HANDGUN && type <= WeaponType.GUN_GRANADE ? 'gun' : type === WeaponType.ROD || type === WeaponType.TWOHANDROD ? 'magic' : 'melee'; };
 const stored = (key, fallback) => { try { return globalThis.localStorage?.getItem(key) ?? fallback; } catch { return fallback; } };
-export const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
 // director(): the stage's odin-immersive director. lens(fov): the stage's projection at that vFov.
 // Returns the director's 包 1 lookups (spread into createImmersive), frame(tick) after each director frame, set(on), diagnostics().
@@ -45,7 +44,7 @@ export function installCinema({ director, lens, film: filmed = true, amount = ()
   };
   // 包 1 the overlay (odin-film.mjs): a transparent 2D canvas over Legacy's, drawn after each Legacy frame while 沉浸模式 is on. The recoil's kick is
   // off with a stored 'odin.immersive.shake' = 'off'.
-  const film = filmed ? createFilm({ source: Renderer.canvas, reduced: reducedMotion, shake: () => stored('odin.immersive.shake', 'on') !== 'off' }) : null;
+  const film = filmed ? createFilm({ source: Renderer.canvas, shake: () => stored('odin.immersive.shake', 'on') !== 'off' }) : null;
   const who = id => (id === Session.AID || id === 'hero' ? Session.Entity : EntityManager.get(id));
   // Where an entity is on the screen, in the canvas's pixels: Legacy's sprite placement (SpriteRenderer.vs Project: x + 0.5, -z, y + 0.5) through
   // the camera's modelView and projection (Camera.js:536-546), lift map units up the screen (a sprite is a billboard).

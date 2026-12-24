@@ -21,7 +21,7 @@ export const PLAN = Object.freeze({
 export const judge = (dt, T = TIMING) => { const d = Math.abs(dt); return d <= T.perfect ? 'perfect' : d <= T.great ? 'great' : d <= T.good ? 'good' : 'miss'; };
 const enough = (v, T) => (v >= T.perfect ? 'perfect' : v >= T.great ? 'great' : v >= T.good ? 'good' : 'miss');
 
-// ---- 抽籤：收圈、連點、蓄力轉盤、機會一樣、不連續兩次同一種（使用者 12/24 拿掉滑條：弱怪死得快，沿著軌跡走太花時間；程式留著，加回這張表就會再出）。can(哪一種)：現在排不排得出來（連點要畫面上有三隻怪）。減少動態只出收圈（接線端決定）----
+// ---- 抽籤：收圈、連點、蓄力轉盤、機會一樣、不連續兩次同一種（使用者 12/24 拿掉滑條：弱怪死得快，沿著軌跡走太花時間；程式留著，加回這張表就會再出）。can(哪一種)：現在排不排得出來（連點要畫面上有三隻怪）----
 export const GESTURES = Object.freeze(['ring', 'tap', 'spin', 'hold']);
 export function drawGesture(last = null, rnd = Math.random, can = () => true) { const list = GESTURES.filter(g => g !== last && can(g)); return list[Math.floor(rnd() * list.length)] ?? 'ring'; }
 

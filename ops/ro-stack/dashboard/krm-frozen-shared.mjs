@@ -1,10 +1,9 @@
 // Visual helpers extracted from the frozen Merchant/Refine handoff.
-import {audioControl, minimizeButton, audioPrefs as readAudioPrefs} from './service-audio.mjs';
+import {audioControl, minimizeButton, playServiceSound, primeServiceSounds, audioPrefs as readAudioPrefs} from './service-audio.mjs';
 // Provenance and exact source hashes: docs/project-control/ci824-krm-ui-restoration-v1.md.
 import {itemNameOf} from './item-name.mjs';
 import {refineAssets} from './refine-assets.mjs';
 export const create=(tag,className='',text)=>{const node=document.createElement(tag);if(className)node.className=className;if(text!==undefined)node.textContent=text;return node;};
-const $=(selector,root=document)=>root.querySelector(selector);
 export const zeny=value=>`${Number(value).toLocaleString('en-US')} Zeny`;
 let activeSurface=null;
 export function closeSurface(){
@@ -143,6 +142,8 @@ function playMerchantVoice(video) {
   void voice.play().catch(() => {});
 }
 
+export const primeMerchantSounds = () => primeServiceSounds(MERCHANT_COIN); // inside a tap: iOS
+
 function merchantFilm({ music = true, shockPolicy } = {}) {
   const video = create('video', 'merchant-film');
   Object.assign(video, { loop: true, playsInline: true, preload: 'auto', poster: MERCHANT_FILM.poster });
@@ -198,8 +199,6 @@ function merchantFilm({ music = true, shockPolicy } = {}) {
     video.removeEventListener('volumechange', syncSound);
     video.removeEventListener('playing', syncSound);
     if (video.voice) { video.voice.pause(); video.voice.removeAttribute('src'); video.voice.load(); }
-    for (const sound of video.merchantEffects ?? []) { sound.pause(); sound.removeAttribute('src'); sound.load(); }
-    video.merchantEffects?.clear();
   };
   return video;
 }
@@ -209,13 +208,7 @@ function merchantCheer(video) {
   video.currentTime = MERCHANT_FILM.shoutAt - 0.2;
   void video.play().catch(() => {});
   playMerchantVoice(video);
-  if (video.muted || !forgeSoundAllowed()) return;
-  const coin = new Audio(MERCHANT_COIN);
-  video.merchantEffects ??= new Set();
-  video.merchantEffects.add(coin);
-  coin.addEventListener('ended', () => video.merchantEffects.delete(coin), { once: true });
-  coin.volume = Math.min(1, forgeVolume() / 0.7);
-  void coin.play().catch(() => {});
+  if (video.voice) playServiceSound(MERCHANT_COIN); // a film without its voice (the lobby) is silent by design
 }
 
 function roWindowFrame(title, subtitle) {

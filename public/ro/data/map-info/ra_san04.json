@@ -174,18 +174,6 @@
       ],
       "drops": [
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 10,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 1375,
           "aegisName": "Berdysz",
           "name": "肉搏斧",
@@ -218,6 +206,10 @@
         {
           "amount": 367,
           "ratePerTenThousand": 500
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 10
         },
         {
           "amount": 242,

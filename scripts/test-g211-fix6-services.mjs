@@ -131,7 +131,7 @@ for(const [file,start,fn,kind] of [
 ])test(`${kind}: actual launcher close calls detach`,()=>{
  let binding,detached=0;class Controller{detach(){detached++;}listenWindows(){}}
  const ctx={registerServiceEntry:(k,b)=>{assert.equal(k,kind);binding=b;},RefineController:Controller,CardSynthesisController:Controller,JobChangeSession:Controller,KafraController:Controller,MerchantController:Controller,
- serviceRequest:async()=>{},closeSurface:()=>{},AbortController,setTimeout,clearTimeout,document:{querySelector:()=>({})},window:{addEventListener:()=>{}},fetch:()=>Promise.resolve({ok:true,json:()=>({})})};
+ serviceRequest:async()=>{},closeSurface:()=>{},loadStyle:()=>{},AbortController,setTimeout,clearTimeout,document:{querySelector:()=>({})},window:{addEventListener:()=>{}},fetch:()=>Promise.resolve({ok:true,json:()=>({})})};
  let text=source(file).slice(source(file).indexOf(start)).replace('export function','function');
  text=text.replace(/if \(typeof document[^\n]+/g,'');runInNewContext(source('command-tracking.js')+text+`;${fn}();`,ctx);binding.close();assert.equal(detached,1);
 });

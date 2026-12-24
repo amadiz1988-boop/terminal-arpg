@@ -75,18 +75,6 @@
           "description": "本地化說明資料未收錄。"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 20,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4069,
           "aegisName": "Drainliar_Card",
           "name": "紅蝙蝠卡片",
@@ -119,6 +107,10 @@
         {
           "amount": 125,
           "ratePerTenThousand": 500
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 20
         }
       ]
     },
@@ -160,18 +152,6 @@
           "description": "配戴在黑狐頸部的鍊子,據說黑狐快速的能力和這鍊子有關。\nAGI+1。\n系列: 飾品\n防禦: 1  重量: 10\n要求等級: 35\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4097,
           "aegisName": "Matyr_Card",
           "name": "黑狐卡片",
@@ -192,6 +172,10 @@
         {
           "amount": 13,
           "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 50
         },
         {
           "amount": 100,
@@ -257,18 +241,6 @@
       ],
       "drops": [
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 28,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 2265,
           "aegisName": "Ganster_Mask",
           "name": "侍衛口罩",
@@ -306,6 +278,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 28
+        },
         {
           "amount": 50,
           "ratePerTenThousand": 95

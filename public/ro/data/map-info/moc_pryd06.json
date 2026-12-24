@@ -238,18 +238,6 @@
           "description": "古代的念珠\nLUK+1 , MDEF+3。\n系列: 飾品\n防禦: 0      重量: 20\n要求等級: 90\n裝載: 初學者以外的全職業"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 135,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4205,
           "aegisName": "Mimic_Card",
           "name": "邪惡箱卡片",
@@ -270,6 +258,10 @@
         {
           "amount": 750,
           "ratePerTenThousand": 500
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 135
         }
       ]
     },
@@ -335,18 +327,6 @@
           "description": "古代的念珠\nLUK+1 , MDEF+3。\n系列: 飾品\n防禦: 0      重量: 20\n要求等級: 90\n裝載: 初學者以外的全職業"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 675,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4205,
           "aegisName": "Mimic_Card",
           "name": "邪惡箱卡片",
@@ -367,6 +347,10 @@
         {
           "amount": 750,
           "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 675
         }
       ]
     },
@@ -489,30 +473,6 @@
           "description": "銀製的戒指。\n系列: 飾品\n防禦: 0  重量: 10\n裝備: 全職業"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 75,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4248,
           "aegisName": "Ancient_Mummy_Card",
           "name": "狂暴木乃伊卡片",
@@ -537,6 +497,14 @@
         {
           "amount": 1,
           "ratePerTenThousand": 5
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 75
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 50
         }
       ]
     }
