@@ -234,7 +234,7 @@ test('shared detail attachment carries costume image, facts and unequip action',
 test('actual equipment renderer fills every occupied costume slot and clears stale details', () => {
   const slots = new Map(Object.values(costumeLocations).map(([, name]) => [name, {
     dataset: {}, classList: { add() {}, remove() {} }, label: {},
-    querySelector(selector) { return selector === 'b' ? this.label : null; },
+    querySelector(selector) { return selector === 'b' ? this.label : null; }, querySelectorAll: () => [],
     removeAttribute() {}, prepend(icon) { this.icon = icon; },
   }]));
   const labels = new Map();

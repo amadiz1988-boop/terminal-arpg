@@ -1,0 +1,207 @@
+/* G8L-211 裝備 and 道具 (12/24 user: glass-equip.png, 道具頁規格-1224): one plate the height of the screen between the top bar and the bottom keys, with the
+ * same bag of pictures on both. Liquid while it fits (liquid-page.mjs), frosted otherwise (.lg-panel, liquid-glass.css). */
+:is(#equipment, #inventory).active {
+  position: fixed;
+  top: calc(var(--top-bar-group-h) + var(--nav-strip-h) + var(--top-edge) + 4px);
+  right: max(8px, env(safe-area-inset-right));
+  bottom: calc(var(--bottom-reserve) + var(--chat-dock-lane, 0px));
+  left: max(8px, env(safe-area-inset-left));
+  display: block;
+  isolation: isolate;
+  color: var(--lg-ink);
+  font: 500 14px/1.35 var(--glass-font);
+}
+#game :is(#equipment, #inventory) .gear-plate {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  box-sizing: border-box;
+  max-width: 480px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 10px 12px 12px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+
+  & > * { flex: none; box-sizing: border-box; }
+  & small { color: var(--lg-ink-soft); font-size: 13px; }
+  & s { margin-left: 3px; color: #a4f5c2; text-decoration: none; }
+  & button {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--lg-r-key);
+    background: none;
+    box-shadow: none;
+    color: var(--lg-ink-soft);
+    font: 600 14px/1 var(--glass-font);
+    text-shadow: none;
+    cursor: pointer;
+  }
+  & button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+
+  /* The two segmented controls: the drop slides to the chosen button (2nd child is the first button). */
+  & .gear-seg { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; height: 38px; padding: 3px; border-radius: var(--lg-r-key); }
+  & .gear-seg > button { display: flex; align-items: center; justify-content: center; gap: 4px; }
+  & .gear-seg:focus-within { --lg-lit: 0; outline: none; } /* the chosen button itself says it */
+  & .gear-seg > button::after { content: ''; position: absolute; inset: -6px 0; } /* 44px for a finger */
+  & .gear-seg > button.active { color: var(--lg-ink); font-weight: 700; }
+  & .gear-seg img { width: 19px; height: 19px; object-fit: contain; image-rendering: pixelated; }
+  & .gear-drop { --n: 2; position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--n)); border-radius: var(--lg-r-key); transition: transform 440ms var(--gm-pop); }
+  & .gear-kinds > .gear-drop { --n: 4; }
+  & .gear-kinds:has([data-inventory]) > .gear-drop { --n: 5; }
+  & .gear-seg small { font: 600 12px/1 system-ui; font-variant-numeric: tabular-nums; }
+  & .gear-seg:has(> :nth-child(3).active) > .gear-drop { transform: translateX(100%); }
+  & .gear-seg:has(> :nth-child(4).active) > .gear-drop { transform: translateX(200%); }
+  & .gear-seg:has(> :nth-child(5).active) > .gear-drop { transform: translateX(300%); }
+  & .gear-seg:has(> :nth-child(6).active) > .gear-drop { transform: translateX(400%); }
+
+  & .gear-head { display: flex; align-items: center; gap: 10px; }
+  & .gear-head > .gear-seg { width: 172px; }
+  & .gear-head > small { margin-left: auto; white-space: nowrap; }
+  & .paperdoll-equipment-toggle { display: flex; align-items: center; gap: 6px; min-height: 38px; margin: 0; color: var(--lg-ink-soft); font-size: 13px; cursor: pointer; }
+  /* an iOS switch */
+  & .paperdoll-equipment-toggle > input {
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    flex: none;
+    width: 40px !important;
+    height: 24px !important;
+    margin: 0;
+    border-radius: var(--lg-r-key);
+    background: radial-gradient(circle, #fff 9.5px, transparent 10px) 0 / 24px 24px no-repeat rgb(255 255 255 / 20%) !important;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%);
+    cursor: pointer;
+    transition: background-position 200ms ease, background-color 200ms ease;
+  }
+  & .paperdoll-equipment-toggle > input:checked { background-color: rgb(58 124 240) !important; background-position: 16px !important; }
+
+  /* A place: its picture box, its name under it. The item's own name is for screen readers; a tap shows everything. */
+  & .gear-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: 59px; gap: 1px 6px; }
+  & .equip-slot { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; font-size: 12px; line-height: 14px; }
+  & .equip-slot > span { color: var(--lg-ink-soft); white-space: nowrap; }
+  & .equip-slot > b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  & .equip-slot[data-action='unequip'] { cursor: pointer; }
+  & .equip-slot:focus-visible { outline: none; }
+  & .equip-slot:is(:focus-visible, .is-compared) > .gear-box { outline: 2.5px solid rgb(96 156 255); outline-offset: -2px; }
+  & .gear-box { position: relative; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 14px; font-style: normal; }
+  & .gear-box > img { width: 30px; height: 30px; object-fit: contain; image-rendering: pixelated; }
+  & .equip-slot:not(.equipped) > .gear-box { background: rgb(255 255 255 / 6%); box-shadow: inset 0 1.5px 4px rgb(8 16 40 / 34%), inset 0 -1px 0 rgb(255 255 255 / 14%); }
+  & .equip-slot:not(.equipped) > .gear-box::after { content: none; }
+  & .gear-box > :is(em, strong) { position: absolute; padding: 0 5px; border-radius: var(--lg-r-key); background: rgb(12 20 42 / 90%); box-shadow: inset 0 0 0 0.75px rgb(255 255 255 / 46%); color: #fff; font: 700 11px/15px system-ui; }
+  & .gear-box > em { top: -2px; left: -6px; }
+  & .gear-box > strong { right: -5px; bottom: -3px; }
+  & .gear-box > u { position: absolute; right: 0; bottom: 3px; left: 0; display: flex; justify-content: center; gap: 3px; text-decoration: none; }
+  & .gear-box > u > i { width: 5px; height: 5px; border-radius: 50%; background: rgb(12 20 42 / 60%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 80%); }
+  & .gear-box > u > i.is-full { background: #fff; }
+
+  & .equip-slot[data-slot='headTop'] { grid-area: 1 / 1; }
+  & .equip-slot[data-slot='headMid'] { grid-area: 2 / 1; }
+  & .equip-slot[data-slot='headLow'] { grid-area: 3 / 1; }
+  & .equip-slot[data-slot='armor'] { grid-area: 1 / 5; }
+  & .equip-slot[data-slot='garment'] { grid-area: 2 / 5; }
+  & .equip-slot[data-slot='shoes'] { grid-area: 3 / 5; }
+  /* Four in the middle of five columns: half a column (and half a gap) to the right. 坐騎 joins them when it can be called. */
+  & .equip-slot:is([data-slot='rightHand'], [data-slot='leftHand'], [data-slot='accessoryLeft'], [data-slot='accessoryRight']) { position: relative; left: calc(50% + 3px); grid-row: 4; }
+  & .equip-slot[data-slot='rightHand'] { grid-column: 1; }
+  & .equip-slot[data-slot='leftHand'] { grid-column: 2; }
+  & .equip-slot[data-slot='accessoryLeft'] { grid-column: 3; }
+  & .equip-slot[data-slot='accessoryRight'] { grid-column: 4; }
+
+  & #paperdollStage { position: relative; grid-area: 1 / 2 / 4 / 5; min-height: 0; border: 0; background: none; touch-action: pan-y; }
+  & #paperdollStage:focus-visible { outline: 2px solid #fff; outline-offset: -4px; border-radius: 16px; }
+  & .paperdoll-viewport { width: 100%; height: 100%; }
+  & .paperdoll-sprite { left: calc(50% - 48px); top: calc(82% - 92px); transform-origin: 50% 0; }
+  & .paperdoll-shadow { position: absolute; border-radius: 50%; background: radial-gradient(closest-side, rgb(8 16 40 / 45%), transparent); pointer-events: none; }
+  & .showcase-fallback .paperdoll-shadow { display: none; }
+  & .paperdoll-fallback:is(:not([src]), [src='']) { display: none; }
+  & .paperdoll-actions[hidden] { display: none; }
+  & .paperdoll-rotation-controls { position: absolute; inset: auto 0 0; display: flex; justify-content: space-between; width: auto; pointer-events: none; }
+  & .paperdoll-rotation-controls > button { width: 44px; height: 44px; color: var(--lg-ink); font-size: 20px; pointer-events: auto; }
+  & .paperdoll-rotation-controls > button::before { content: ''; position: absolute; inset: 6px; z-index: -1; border-radius: 50%; background: rgb(5 11 26 / 36%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 26%); }
+
+  & .gear-stats { position: relative; display: grid; grid-template-rows: repeat(6, 17px); grid-auto-flow: column; justify-content: space-between; column-gap: 12px; padding: 7px 12px; }
+  & .gear-stats > div { display: flex; justify-content: space-between; gap: 8px; color: var(--lg-ink-soft); font-size: 13px; line-height: 17px; white-space: nowrap; }
+  & .gear-stats b { color: var(--lg-ink); font: 700 13px/17px system-ui; font-variant-numeric: tabular-nums; }
+
+  /* The bag: five across (six in the shorter one of 裝備). A tile off screen is not laid out or painted, and its picture not loaded. */
+  & .gear-bag { display: grid; flex: 1 0 66px; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 9px; min-height: 0; margin: 0 -4px; padding: 4px; overflow: hidden auto; overscroll-behavior: contain; border: 0; background: none; }
+  & .gear-bag.is-under-sheet { padding-bottom: 46dvh; scroll-padding-bottom: 46dvh; } /* the last tiles can come up above the sheet */
+  & .gear-bag > :is(p, .inventory-empty) { grid-column: 1 / -1; margin: 0; padding: 14px 0; border: 0; background: none; color: var(--lg-ink-soft); font-size: 14px; text-align: center; }
+  & .inventory-item { position: relative; display: block; min-width: 0; min-height: 0; aspect-ratio: 1; padding: 0; border: 0; background: none; color: var(--lg-ink); cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto 62px; }
+  & .inventory-item .gear-box { width: 100%; height: 100%; background: rgb(5 11 26 / 36%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 26%); color: var(--lg-ink-soft); line-height: 1; }
+  & .inventory-item .gear-box > img { position: static; width: 56%; height: 56%; background: none; }
+  & .inventory-item .gear-box:has(> img) { font-size: 0; } /* the "?" stands only for a missing picture */
+  & .inventory-item .gear-card > img { width: 100%; height: 100%; max-width: none; max-height: none; border-radius: inherit; object-fit: cover; image-rendering: auto; }
+  & .inventory-item > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  & .inventory-item .gear-box > em { top: 3px; left: 3px; }
+  & .inventory-item .gear-box > strong { right: 3px; bottom: 3px; }
+  & .inventory-item .gear-box > q { position: absolute; top: 3px; right: 4px; color: #fff; font: 700 13px/15px system-ui; text-shadow: 0 0 3px rgb(8 16 40), 0 0 3px rgb(8 16 40); quotes: none; }
+  & .inventory-item .gear-box > s { position: absolute; bottom: 3px; left: 3px; margin: 0; padding: 0 5px; border-radius: var(--lg-r-key); background: rgb(48 108 224); color: #fff; font: 700 11px/15px var(--glass-font); }
+  & .inventory-item .gear-box > s ~ u, & .inventory-item .gear-box:has(> s) > u { left: 26px; }
+  & .inventory-item.is-blocked .gear-box > img { opacity: 0.45; }
+  & .inventory-item:is(.card-selected, .is-compared) .gear-box { outline: 2.5px solid rgb(96 156 255); outline-offset: -2.5px; } /* inside: a tile clips what it paints */
+  & .inventory-item.pending { opacity: 0.55; }
+  & .card-art-trigger { display: block; width: 100%; height: 100%; border-radius: 14px; }
+
+  & .notice:empty { display: none; }
+  & .notice { margin: 0; padding: 0 4px; border: 0; background: none; color: var(--lg-ink-soft); font-size: 13px; line-height: 17px; }
+  & .gear-foot { display: flex; align-items: center; gap: 8px; padding: 0 4px; color: var(--lg-ink-soft); font-size: 13px; line-height: 16px; white-space: nowrap; }
+  & .gear-foot > span { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; }
+  & .gear-foot > span::after { content: ''; display: block; height: 4px; margin-top: 4px; border-radius: 9px; background: linear-gradient(#fff 0 0) 0 / var(--full, 0%) 100% no-repeat rgb(255 255 255 / 20%); }
+  & .gear-foot > button { min-width: 64px; height: 38px; padding: 0 14px; background: var(--lg-chip); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 28%); color: var(--lg-ink); }
+  & .gear-foot > button[hidden] { display: none; }
+  & .gear-foot > button::after { content: ''; position: absolute; inset: -3px 0; } /* 44px for a finger */
+  & .gear-foot > button[aria-pressed='true'] { background: rgb(48 108 224); }
+}
+}
+#game :is(#equipment, #inventory):not([data-lg='on']) .gear-drop { background: rgb(255 255 255 / 20%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%), inset 0 1px 0 rgb(255 255 255 / 50%), 0 2px 8px rgb(8 16 40 / 26%); }
+@media (max-width: 374px) {
+  #game :is(#equipment, #inventory) .gear-plate { padding: 10px 8px 12px; }
+  #game #inventory .gear-plate .gear-seg > button { gap: 2px; font-size: 13px; }
+  #game #inventory .gear-plate .gear-foot { gap: 6px; font-size: 12px; }
+  #game #inventory .gear-plate .gear-foot > button { min-width: 48px; padding: 0 8px; }
+  #game #equipment .gear-head { gap: 6px; }
+  #game #equipment .gear-head > .gear-seg { width: 124px; }
+  #game #equipment .gear-seg img { display: none; }
+  #game #equipment .gear-stats { column-gap: 6px; padding: 7px 8px; }
+  #game #equipment .gear-stats :is(div, b) { gap: 4px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { #game :is(#equipment, #inventory) :is(.gear-drop, input) { transition: none; } }
+
+#game #equipment .gear-bag { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; }
+
+/* 服飾 (costumeEquipment): goes away as one block when the 時裝圖鑑 takes it over; the rules above do not use it. */
+#game #equipment {
+  & .gear-costume { display: none; }
+  & [data-gear-page='costume'] .equip-slot { display: none; }
+  & [data-gear-page='costume'] .gear-costume { display: contents; }
+  & [data-gear-page='costume'] .gear-costume > .equip-slot { display: flex; }
+  & .equip-slot[data-slot='costumeHeadTop'] { grid-area: 1 / 1; }
+  & .equip-slot[data-slot='costumeHeadMid'] { grid-area: 2 / 1; }
+  & .equip-slot[data-slot='costumeHeadLow'] { grid-area: 3 / 1; }
+  & .equip-slot[data-slot='costumeGarment'] { grid-area: 1 / 5; }
+  & .gear-costume > p { grid-area: 4 / 1 / 5 / 6; display: grid; grid-template-columns: auto 1fr; align-content: center; gap: 2px 10px; margin: 0; padding: 0 6px; }
+  & .gear-costume strong { font-size: 15px; line-height: 20px; }
+  & .gear-costume small { line-height: 20px; }
+  & .gear-costume #paperdollHint { grid-column: 1 / -1; }
+}
+
+/* 和身上的比 inside 道具說明 (the window itself is game-glass.css). */
+#itemDetailCompare { margin: 6px 0; font-size: 13px; }
+#itemDetailCompare[hidden] { display: none; }
+#itemDetailCompare > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+#itemDetailCompare s { margin-left: 8px; text-decoration: none; }
+#game #cardArtPreview.mobile #itemDetailCompare:not([hidden]) {
+  margin: 0; padding: 4px 14px; border-radius: var(--lg-r-field); background: rgb(5 11 26 / 36%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 24%); color: var(--lg-ink); font-size: 14px;
+
+  & > div { align-items: center; min-height: 30px; }
+  & > * + * { border-top: 1px solid rgb(255 255 255 / 16%); }
+  & b { font-size: 15px; }
+  & s.is-up { color: #a4f5c2; }
+  & small { display: block; padding: 6px 0; color: var(--lg-ink-soft); font: 500 13px/1.4 var(--glass-font); }
+}

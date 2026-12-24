@@ -196,7 +196,7 @@ async function saveGrindTarget(account, requestedMapId) {
   if (
     snapshot.grindHubTransition?.active
   )
-    throw new HttpError(409, '任務執行中，暫時不能更換掛機地圖');
+    throw new HttpError(409, '現在還不能更換掛機地圖，請稍後再試');
   const hp = Number(snapshot.hp ?? 0),
     maxHp = Number(snapshot.maxHp ?? 0);
   if (maxHp > 0 && hp * 100 < maxHp * 60)

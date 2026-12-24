@@ -3451,7 +3451,7 @@ function publicErrorMessage(error) {
     '角色識別已更新',
     'commandId 格式不符',
     'expectedRevision 格式不符',
-    '任務執行中，暫時不能更換掛機地圖',
+    '現在還不能更換掛機地圖，請稍後再試',
     'HP 低於 60%',
     '紅色藥水不足',
     '角色背包狀態無法確認',

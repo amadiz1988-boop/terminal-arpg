@@ -24,6 +24,7 @@ const fn = (name) => {
   assert.ok(match, name);
   return match[0];
 };
+const gearPages = app.match(/^document\.querySelector\('\.gear-plate'\)\?\.addEventListener\([^]*?^\}\);/m)[0]; // the page's own 裝備｜服飾 switch
 const slotBits = app.match(/^const equipmentSlotBits = \[[^]*?^\];/m)[0];
 const slotLabels = app.match(/^const equipmentSlotLabels = Object.freeze\({[^]*?^}\);/m)[0];
 const equipment = html.match(/<section id="equipment"[^]*?<\/section>(?=\s*<section id="inventory")/)[0]
@@ -40,7 +41,7 @@ const fixture = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>G8L-171 本機 Fixture</title>
 <link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/ro-ui-kit.css">
-<link rel="stylesheet" href="/game-glass.css"></head><body>
+<link rel="stylesheet" href="/game-glass.css"><link rel="stylesheet" href="/liquid-glass.css"><link rel="stylesheet" href="/gear-page.css"></head><body>
 <main id="game" class="desktop"><header class="brand">本機 Fixture · 服飾裝備</header>${equipment}${preview}</main>
 <script src="/ro-ui-kit.js"></script><script>
 const $ = (s) => document.querySelector(s);
@@ -73,6 +74,7 @@ document.addEventListener('dblclick', event => {
   if (node) fixtureActions.push({action:node.dataset.action, ...nodeInventoryIdentity(node)});
 });
 setupCardArtPreview();
+${gearPages}
 </script></body></html>`;
 
 const mime = { '.css':'text/css', '.js':'text/javascript', '.png':'image/png', '.webp':'image/webp' };
@@ -164,15 +166,19 @@ try {
     await send('Emulation.setDeviceMetricsOverride', {width,height,deviceScaleFactor:mobile ? 3 : 1,mobile});
     await send('Emulation.setTouchEmulationEnabled', {enabled:mobile});
     await send('Page.navigate', {url:origin});
-    await waitFor(() => evaluate("document.readyState === 'complete' && document.querySelectorAll('.equip-costume-grid .equipped img').length === 4"));
-    await waitFor(() => evaluate("[...document.querySelectorAll('.equip-costume-grid img')].every(i=>i.complete && i.naturalWidth>0)"));
+    await waitFor(() => evaluate("document.readyState === 'complete' && document.querySelectorAll('#costumeEquipment .equipped img').length === 4"));
+    await waitFor(() => evaluate("[...document.querySelectorAll('#costumeEquipment img')].every(i=>i.complete && i.naturalWidth>0)"));
+    // The worn costumes are the 服飾 page of the plate; the 裝備 page shows none of them, and the button swaps the two.
+    const shown = () => evaluate("[...document.querySelectorAll('#equipment .equip-slot')].filter(n => n.getClientRects().length).map(n => n.dataset.slot.startsWith('costume'))");
+    assert.deepEqual(await shown(), Array(10).fill(false), '裝備 page: the ten places, no costume');
+    await click('[data-gear-tab="costume"]', mobile, false);
+    assert.deepEqual(await shown(), Array(4).fill(true), '服飾 page: the four costume places');
     const layout = await evaluate(`(() => {
-      const slots=[...document.querySelectorAll('.equip-costume-grid .equip-slot')];
+      const slots=[...document.querySelectorAll('#costumeEquipment .equip-slot')];
       return {width:innerWidth,dpr:devicePixelRatio,scrollWidth:document.documentElement.scrollWidth,
-        columns:getComputedStyle(document.querySelector('.equip-costume-grid')).gridTemplateColumns.split(' ').length,
         slots:slots.map(n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,height:r.height,overflow:n.scrollWidth>n.clientWidth};}),
         navigationMs:performance.getEntriesByType('navigation')[0].duration}; })()`);
-    assert.equal(layout.width,width); assert.equal(layout.columns,mobile ? 2 : 4);
+    assert.equal(layout.width,width);
     assert.ok(layout.scrollWidth <= width, 'page overflows');
     for (const slot of layout.slots) assert.ok(slot.left >= 0 && slot.right <= width && slot.height >= 44 && !slot.overflow, JSON.stringify(slot));
     await evaluate('scrollTo(0,0)');
@@ -215,7 +221,7 @@ try {
   if (!browserExited()) { chrome.kill(); await once(chrome,'exit'); }
   server.closeAllConnections();
   await new Promise(done => server.close(done));
-  if (profile) { assert.ok(resolve(profile).startsWith(resolve(tmpdir()) + sep + 'g171-chrome-')); rmSync(profile,{recursive:true,force:true}); }
+  if (profile) { assert.ok(resolve(profile).startsWith(resolve(tmpdir()) + sep + 'g171-chrome-')); rmSync(profile,{recursive:true,force:true,maxRetries:20,retryDelay:250}); }
   results.cleanup = {browserPid:chrome?.pid, browserStopped:browserExited(), browserExitCode:chrome?.exitCode,
     browserSignalCode:chrome?.signalCode, serverStopped:!server.listening, profileRemoved:!profile || !existsSync(profile)};
   if (evidence) writeFileSync(join(evidence,'browser-result.json'),JSON.stringify(results,null,2)+'\n');
