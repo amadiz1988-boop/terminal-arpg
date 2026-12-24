@@ -2,7 +2,7 @@ import {registerServiceEntry} from './service-entry.mjs';
 import {MerchantController} from './merchant-ui.mjs';
 import {createSellPart,takeWish} from './bag-tidy.mjs';
 import {createServiceShell,serviceDialog} from './service-shell.mjs';
-import {create,zeny,openSurface,closeSurface,merchantFilm,merchantCheer,primeMerchantSounds,forgeSoundToggle,itemIcon,bindDoubleActivate,displayItem} from './krm-frozen-shared.mjs';
+import {create,zeny,openSurface,closeSurface,merchantFilm,merchantCheer,primeMerchantSounds,forgeSoundToggle,itemIcon,bindDoubleActivate,displayItem,lateNames} from './krm-frozen-shared.mjs';
 
 // 商人: 購買 is the shop's own list, 販賣 the shared one (trade-list.mjs through bag-tidy.mjs). The frame is the shared service shell.
 export function merchantSurface(controller,{mode:first='buy'}={}) {
@@ -25,10 +25,12 @@ export function merchantSurface(controller,{mode:first='buy'}={}) {
     const dialog=serviceDialog(scene,{title:'確認購買',okText:'確定購買',cancelText:'取消',onSubmit:()=>submit(row,1)}),line=create('div','svc-row');
     line.append(itemIcon(item),create('span','town-service-trade-name',`${item.name} ×1`),create('b','town-service-price',zeny(row.unitPrice)));dialog.body.append(line);dialog.ok.focus();
   };
+  const askNames=lateNames(()=>{for(const line of list.children)line.rename?.();}); // in place: the player may be typing an amount
   const paintRows=()=>{
     const owned=new Map();for(const row of lastSnapshot?.inventory??[])owned.set(row.itemId,(owned.get(row.itemId)??0)+row.amount);
     list.replaceChildren(...rows().map(row=>{
       const item={...displayItem(row),...(row.icon?{icon:row.icon}:{})},line=create('label','svc-row town-service-trade-row'),name=create('span','town-service-trade-name',item.name),qty=create('input');
+      line.rename=()=>{item.name=name.firstChild.data=displayItem(row).name;qty.setAttribute('aria-label',`${item.name} 數量`);};
       qty.type='number';qty.dataset.itemId=String(row.itemId);qty.dataset.index=String(row.inventoryIndex??'');
       qty.min='0';qty.max=String(row.maxQuantityPerCommand);qty.value=String(quantities.get(row)||0);qty.inputMode='numeric';qty.disabled=pending()||loading();
       qty.setAttribute('aria-label',`${item.name} 數量`);
@@ -44,7 +46,7 @@ export function merchantSurface(controller,{mode:first='buy'}={}) {
       }
       line.append(itemIcon(item),name,create('span','town-service-price',zeny(row.unitPrice)),qty);
       return line;
-    }));updateTotal();
+    }));updateTotal();askNames(rows());
   };
   const categories=create('div','svc-chips town-service-tabs');categories.setAttribute('role','tablist');categories.setAttribute('aria-label','商品分類');
   const retry=create('button','svc-plain','重試分類');retry.type='button';retry.hidden=true;

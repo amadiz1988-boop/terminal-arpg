@@ -5,7 +5,7 @@ import {createTradeQueue, stopWhenAway} from './trade-queue.mjs';
 import {createTradeList} from './trade-list.mjs';
 import {setItemLock, withLock} from './item-lock.mjs';
 import {ReasonText} from './reason-text.generated.mjs';
-import {itemIcon, displayItem} from './krm-frozen-shared.mjs';
+import {itemIcon, displayItem, lateNames} from './krm-frozen-shared.mjs';
 
 // What the player asked for on the home, kept until the service it opened is ready. Opening any service another way forgets it.
 let wish = null;
@@ -21,6 +21,7 @@ export function mountTidyCard(card) {
   if (!store) return () => {}; // a page from before this card
   document.addEventListener('click', event => { if (event.target.closest?.('[data-tab]')) wish = null; }, true);
   sell.addEventListener('click', () => ask('MERCHANT')); store.addEventListener('click', () => ask('KAFRA'));
+  icons.dataset.noDetail = ''; // a glance, not a list: no item window from the home
   let shown = '';
   return state => {
     const rows = junkRows(state?.inventory), used = state?.derived?.inventorySlots, max = state?.derived?.inventoryMaxSlots, known = Array.isArray(state?.inventory);
@@ -42,6 +43,12 @@ export function createSellPart(controller) {
   const unwatch = stopWhenAway(queue);
   const list = createTradeList({verb: '賣出', first: '雜物', lock: setItemLock, start: lines => queue.start(lines), stop: () => queue.stop('你按了停止'), done: () => window.ServiceEntryContext?.close()});
   part.element = list.element;
-  part.update = () => { queue.step(); if (!queue.running && shop()) list.setLines(sellLines((controller.snapshot.inventory ?? []).map(row => withLock(displayItem(row))), shop().sell)); };
+  const show = () => {
+    if (queue.running || !shop()) return;
+    const lines = sellLines((controller.snapshot.inventory ?? []).map(row => withLock(displayItem(row))), shop().sell);
+    list.setLines(lines); askNames(lines);
+  };
+  const askNames = lateNames(show);
+  part.update = () => { queue.step(); show(); };
   return part;
 }

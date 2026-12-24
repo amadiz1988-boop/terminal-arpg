@@ -650,6 +650,11 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-late-item-names-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-refine-mobile-list-mutations.mjs"
   ],
   [

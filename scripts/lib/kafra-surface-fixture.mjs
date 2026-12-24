@@ -31,7 +31,7 @@ export function mountKafraSurface(controller, {typeOf = () => 'Healing', nameOf 
     createTradeList: options => { const element = create('div', 'trade-list'); Object.defineProperty(element, 'textContent', {get: () => options.meter().text});
       const list = {options, element, lines: [], ready: true, progress: [], setLines(lines) { list.lines = lines; }, setReady(value) { list.ready = value; }}; const log = []; list.log = log; list.progress = now => log.push({...now}); lists.push(list); return list; },
     resolveKafraTheme: () => null, readPreference: () => null, savePreference() {}, KAFRA_ROTATION_STORAGE_KEY: 'fixture', isKafraFilmTheme: () => false, takeKafraImage: () => null, document: {querySelector: () => null},
-    window: {roAssetResolver: {resolveItemAsset: row => ({type: typeOf(row)})}}, displayItem: row => ({...row, name: nameOf(row)})});
+    window: {roAssetResolver: {resolveItemAsset: row => ({type: typeOf(row)})}}, displayItem: row => ({...row, name: nameOf(row)}), lateNames: () => () => {}});
   const scene = mount(controller, {}), all = nodesOf(scene); controller.update = (...args) => scene.render(...args);
   const side = operation => { all.find(e => e.dataset.view === operation).handlers.click(); return lists[operation === 'DEPOSIT' ? 0 : 1]; };
   // Every row of both sides as the player finds it; `disabled`: it cannot be sent now.

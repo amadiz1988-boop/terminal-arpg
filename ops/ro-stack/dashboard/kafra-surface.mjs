@@ -4,7 +4,7 @@ import {createTradeList} from './trade-list.mjs';
 import {createTradeQueue,stopWhenAway} from './trade-queue.mjs';
 import {JUNK_ITEMS} from './bag-junk-items.mjs';
 import {createServiceShell} from './service-shell.mjs';
-import {create,openSurface,closeSurface,displayItem,forgeSoundToggle} from './krm-frozen-shared.mjs';
+import {create,openSurface,closeSurface,displayItem,lateNames,forgeSoundToggle} from './krm-frozen-shared.mjs';
 import {KAFRA_ROTATION_STORAGE_KEY,resolveKafraTheme,takeKafraImage,takeKafraFilm,isKafraFilmTheme} from './kafra-themes.mjs';
 import {kafraFilm} from './kafra-film.mjs';
 import {readCell,saveCell} from './service-rotation.mjs';
@@ -72,10 +72,11 @@ export function kafraSurface(controller,manifest){
     return [operation,{list,queue,key:shell.nav.querySelector(`[data-view="${operation}"]`),unwatch:stopWhenAway(queue)}];
   }));
   shell.body.append(bar,breakdown,parts.DEPOSIT.list.element,parts.WITHDRAW.list.element);
+  const askNames=lateNames(()=>{if(active)paint();});
   const paint=()=>{
     const snapshot=controller.snapshot,running=parts[side].queue.running,needsCheck=!snapshot?.consistent||Boolean(controller.staleSnapshot);
     for(const [operation,{list,key}] of Object.entries(parts)){key.disabled=running&&operation!==side;list.element.hidden=operation!==side;}
-    shell.selectTab(side);parts[side].list.setReady(!blocked());if(!running)parts[side].list.setLines(kafraLines(snapshot,side));
+    shell.selectTab(side);parts[side].list.setReady(!blocked());if(!running){const lines=kafraLines(snapshot,side);parts[side].list.setLines(lines);askNames(lines.map(line=>line.row));}
     breakdown.hidden=side!=='WITHDRAW'||!snapshot?.consistent||!snapshot.extensions?.length;
     breakdown.textContent=breakdown.hidden?'':[`主倉 ${snapshot.usedSlots}/${snapshot.capacity}`,...snapshot.extensions.map(e=>`擴充倉 ${e.storId} ${e.usedSlots}/${e.capacity}`)].join('・');
     refresh.hidden=!needsCheck;refresh.disabled=controller.busy||Boolean(controller.pending);check.hidden=!controller.pending||controller.busy;check.disabled=controller.busy;
