@@ -16,7 +16,7 @@ import test from 'node:test';
 import { ACTOR_LEAN_SWAPS, ACTOR_STILL_SWAPS, ACTOR_VIEW_SWAPS, actorLean, actorLeanFill, actorStill, actorStillFill, actorView, actorViewFill } from './gen-odin-rbl-bundle.mjs';
 
 const DASH = resolve(import.meta.dirname, '../ops/ro-stack/dashboard'), read = f => readFileSync(join(DASH, f), 'utf8').replaceAll('\r\n', '\n');
-const VIEW = read('odin-actor-view.mjs'), STILL = read('odin-actor-still.mjs'), RENDER = read('vendor/rbl/Renderer/Entity/EntityRender.js'), MANAGER = read('vendor/rbl/Renderer/EntityManager.js'), SOUND = read('vendor/rbl/Renderer/Entity/EntitySound.js');
+const NO_LIGHT = { reliefOf: () => 0 }, VIEW = read('odin-actor-view.mjs'), STILL = read('odin-actor-still.mjs'), RENDER = read('vendor/rbl/Renderer/Entity/EntityRender.js'), MANAGER = read('vendor/rbl/Renderer/EntityManager.js'), SOUND = read('vendor/rbl/Renderer/Entity/EntitySound.js');
 const TYPE = Object.fromEntries([...read('vendor/rbl/Renderer/Entity/Entity.js').matchAll(/static (TYPE_[A-Z]+) = (-?\d+);/g)].map(m => [m[1], Number(m[2])]));
 const VIRTUE = [...read('vendor/rbl/Renderer/Entity/EntityState.js').matchAll(/^_stateToVirtue\[StatusConst\.Status\.(\w+)\] = StatusConst\.OPT3\.(\w+);/gm)], LEAN = 'Renderer/Entity/EntityRender.js';
 const HEADS = ['life', 'emblem', 'display', 'dialog', 'cast', 'room'], PARTS = ['shield', 'robe', 'weapon', 'weapon_effect', 'weapon_trail', 'head', 'accessory', 'accessory2', 'accessory3'];
@@ -58,7 +58,7 @@ const hill = (x, y) => 1.5 + 1.5 * Math.sin(x / 7) * Math.cos(y / 9); // 地面�
 // ---- 一份世界。view：odin-actor-view.mjs 的原文（null＝純原廠）
 let clock = 0;
 async function world({ view, still = STILL, patch = c => c, files, late = () => false, reach = null, blob = false, mouse = false, light = () => 1, fresh = false }) { // fresh：剛進場的先量遠近（遠的先畫，EntityManager.js:304，進場那一格也算）；拿原廠當對照時用
-  const W = { quads: [], sounds: [], dom: [], attached: [], missing: [], asked: new Map(), factor: 0, binds: 0, again: 0, now: null, reach, mouse }, notes = view === null ? null : await load(still, {}), mod = view === null ? null : { ...notes, ...await load(view, notes) };
+  const W = { quads: [], sounds: [], dom: [], attached: [], missing: [], asked: new Map(), factor: 0, binds: 0, again: 0, now: null, reach, mouse }, notes = view === null ? null : await load(still, NO_LIGHT), mod = view === null ? null : { ...notes, ...await load(view, notes) };
   class Entity {
     get virtue() { return this._virtue; } // 真的是每隻自己帶一份的存取器（EntityState.js:597）
     set virtue(v) { this._virtue = v; }
@@ -189,7 +189,7 @@ async function edge({ view, still }) {
   assert.ok(tried > 100, `只試了 ${tried} 個方向`);
 }
 async function kept({ view, still }) { // 畫不到的玩家：檔案不能被當成沒人用；袍子自己帶聲音的照樣出聲
-  const files = library(random(5)), w = await world({ view, still, files }), { KEEP } = await load(view, await load(still ?? STILL, {})); clock = 2e6; w.Session.Entity = {};
+  const files = library(random(5)), w = await world({ view, still, files }), { KEEP } = await load(view, await load(still ?? STILL, NO_LIGHT)); clock = 2e6; w.Session.Entity = {};
   const e = new w.Entity({ at: [500, 500, 0], dir: 0, body: 'body0', set: { GID: 9, objecttype: TYPE.TYPE_PC, weapon: 1 } }); for (const p of PARTS) Object.assign(e.files[p], { spr: `${p}0.spr`, act: `${p}0.act` }); w.EM.add(e);
   const cam = camera({ focus: [0, 0, 0], dist: 30, tilt: 0.8, yaw: 0, fov: 0.5, aspect: 0.6 }); for (let i = 0; i < KEEP * 2 + 5; i++) { clock += 16; w.frame(cam); }
   assert.equal(w.quads.length, 0, '真的在畫面外'); for (const p of ['body', ...PARTS]) for (const f of ['spr', 'act']) assert.ok(clock - w.asked.get(e.files[p][f]) <= KEEP * 16, `${p}.${f} 太久沒摸`); assert.ok(KEEP * 1000 / 30 < 25000, 'KEEP 格在每秒 30 格時不到 25 秒');
@@ -285,7 +285,7 @@ void test('變異：每一條改壞都抓得到', { timeout: 300000 }, async t =
     ['主畫面', '時間到要換的動作沒換', 'if (a.save) s.until = ', 'if (false) s.until = '],
     ['主畫面', '畫不到時的那張沿用到畫得到', 's.until = 0; s.rows = null;', 's.until = 0;'],
     ['主畫面', '抄錯範圍', 'base = s.from * ROW', 'base = 0'],
-    ['主畫面', '身形沒還回去', '{ bodyOf(e, s); L.SpriteRenderer', '{ L.SpriteRenderer'],
+    ['主畫面', '身形沒還回去', '{ bodyOf(e, s); if', '{ if'],
     ['主畫面', '從來不照抄（等於沒做）', 's.layer = e.renderLayer; s.rows = s.store;', 's.layer = e.renderLayer;'],
     ['狀態光', '有狀態光的也照抄', 'e._virtue || ', ''], ['狀態光', '開了光暈的也照抄', 'e._enableHalo || ', ''], ['狀態光', '開了殘影的也照抄', 'e._enableTrail || ', ''], ['狀態光', '快跑殘影的也照抄', 'e._fastMoveTrail || ', ''],
     ['亮度', '亮度全擠在同一格問', '1 + (s.slot + shift) % ASK', 'ASK'], ['亮度', '亮度問一次就不再問', 'beat >= s.ask || ', ''], ['亮度', '主角的亮度也隔幾格', 'e === L.Session.Entity || Math', 'Math'], ['亮度', '挨打的沒有馬上亮', '|| flash ', ''], ['亮度', '亮完還一直每格問', 's.hit = 0;', ''], ['亮度', '多段只記最後一下', 'Math.min(s.hit, a[2])', 'a[2]'], ['亮度', '多段只亮第一下', 'Math.max(s.last, a[2])', 's.last'],

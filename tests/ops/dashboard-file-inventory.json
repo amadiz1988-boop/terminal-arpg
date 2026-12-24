@@ -828,6 +828,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-actor-relief.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-relief-bake.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-actor-same.mjs",
     "kind": "前端需要"
   },
@@ -1085,6 +1093,10 @@
   },
   {
     "path": "paperdoll-fit.js",
+    "kind": "前端需要"
+  },
+  {
+    "path": "pages-glass.css",
     "kind": "前端需要"
   },
   {
@@ -3249,6 +3261,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-unseen.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-rbl-ground-free.mjs",
     "kind": "前端需要"
   },
@@ -3272,5 +3288,8 @@
   { "path": "service-back.mjs", "kind": "前端需要" },
   { "path": "service-link.mjs", "kind": "前端需要" },
   { "path": "poc/live-redirect.js", "kind": "前端需要" },
-  { "path": "poc/gacha-v1/preview.mjs", "kind": "前端需要" }
+  { "path": "poc/gacha-v1/preview.mjs", "kind": "前端需要" },
+  { "path": "portable-session.mjs", "kind": "前端需要" },
+  { "path": "portable-service.mjs", "kind": "前端需要" },
+  { "path": "no-storage-items.mjs", "kind": "前端需要" }
 ]

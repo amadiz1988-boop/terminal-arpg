@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { injectBatch } from '../ops/ro-stack/dashboard/odin-rbl-sprite-smooth.mjs';
-import { ACTOR_STILL_SWAPS, actorLeanFill, actorStillFill, actorViewFill, spriteElse, spriteElseFill } from './gen-odin-rbl-bundle.mjs';
+import { ACTOR_STILL_SWAPS, actorLeanFill, actorReliefFill, actorStillFill, actorViewFill, spriteElse, spriteElseFill } from './gen-odin-rbl-bundle.mjs';
 
 const read = f => readFileSync(new URL(`../ops/ro-stack/dashboard/${f}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n'), V = f => read(`vendor/rbl/${f}`), STILL = read('odin-actor-still.mjs'), SMOOTH = read('odin-rbl-sprite-smooth.mjs');
 const [RENDER, SPRITE, BATCH] = ['Renderer/Entity/EntityRender.js', 'Renderer/SpriteRenderer.js', 'Renderer/SpriteBatch.js'];
@@ -34,12 +34,12 @@ function library(R) { // 每隻怪：索引色與全彩的圖都有；第四隻�
   for (let k = 0; k < 3; k++) files.set(`dye${k}.pal`, { palette: palette(), texture: {} }); return files;
 }
 let clock = 0; const real = Date.now;
-async function world({ still = null, patch = (f, c) => c, files, late }) {
-  const W = { log: [], again: 0, list: [] }, now = still !== null, notes = now ? await load(still) : {}, code = f => (now ? patch(f, actorStillFill(f, f === RENDER ? actorLeanFill(f, actorViewFill(V(f))) : V(f))) : V(f));
+async function world({ still = null, patch = (f, c) => c, files, late, lit = null }) {
+  const W = { log: [], again: 0, list: [] }, now = still !== null, notes = now ? await load(still, { reliefOf: lit ?? (() => 0) }) : {}, code = f => (now ? patch(f, (f === SPRITE && lit ? c => actorReliefFill(f, c) : c => c)(actorStillFill(f, f === RENDER ? actorLeanFill(f, actorViewFill(V(f))) : V(f)))) : V(f));
   const gl = new Proxy({ getParameter: k => ({ MAX_TEXTURE_SIZE: 2048, MAX_ARRAY_TEXTURE_LAYERS: 64 })[k] ?? null, createTexture: () => ({}), createBuffer: () => ({}), createVertexArray: () => ({}), createFramebuffer: () => ({}), bindBuffer(_, b) { gl.b = b; }, bindTexture(_, t) { gl.t = t; },
     bufferData(_, d, use, from, n) { if (n) W.log.push(['上傳', ...d.subarray(0, n)].map((v, i) => (i > 0 && i % 24 === 0 ? 0 : v))); }, drawArraysInstanced(m, a, b, n) { W.log.push(['畫', n, gl.mask, gl.blend, gl.t?.k ?? '圖集']); }, depthMask(v) { gl.mask = v; }, blendFunc(a, b) { gl.blend = b; } }, { get: (o, k) => (k in o ? o[k] : typeof k === 'string' && k === k.toUpperCase() ? k : () => {}) }); // 第 24 格原廠不寫，留著上一次的
   const table = () => new Proxy({}, { get: (_, k) => k, has: () => true }), WebGL = { createShaderProgram: () => ({ attribute: table(), uniform: table() }) }, Camera = { zoom: 1, direction: 0, getLatitude: () => 0 }, Client = { loadFile: name => (late(name) ? null : files.get(name) ?? null) };
-  const deps = { WebGL, glMatrix, StatusConst, Camera, Client, Configs: { get: (_, d) => d }, GraphicsSettings: {}, _vertexShader: '', _fragmentShader: '', Ground: { getShadowFactor: () => 0.75 }, Altitude: { getCellHeight: () => 0 }, Session: { Entity: null }, DB: {}, GR2ModelRenderer: {}, SoundManager: { playPosition() {} }, EntityComposer: { active: false, capture: () => false, suspend: f => f() }, Damage: { add() {} }, ...notes, away: () => false, bare: () => true, first: () => true };
+  const deps = { WebGL, glMatrix, StatusConst, Camera, Client, Configs: { get: (_, d) => d }, GraphicsSettings: {}, _vertexShader: '', _fragmentShader: '', Ground: { getShadowFactor: () => 0.75 }, Altitude: { getCellHeight: () => 0 }, Session: { Entity: null }, DB: {}, GR2ModelRenderer: {}, SoundManager: { playPosition() {} }, EntityComposer: { active: false, capture: () => false, suspend: f => f() }, Damage: { add() {} }, reliefOf: lit, ...notes, away: () => false, bare: () => true, first: () => true };
   deps.SpriteAtlas = (await load(V('Renderer/SpriteAtlas.js'), deps)).default; deps.SpriteBatch = (await load(code(BATCH), deps)).default; const S = deps.SpriteRenderer = (await load(code(SPRITE), deps)).default;
   (await load(SMOOTH)).installSpriteSmooth({ api: WebGL, Batch: deps.SpriteBatch, Renderer: S }); S.init(gl);
   const { default: initSound } = await load(V('Renderer/Entity/EntitySound.js'), deps), { default: initRender } = await load(code(RENDER), deps);
@@ -60,10 +60,10 @@ async function world({ still = null, patch = (f, c) => c, files, late }) {
   const pass = dir => { Camera.direction = dir; S.depth = dir / 100; S.bind3DContext(gl, new Float32Array(16), new Float32Array(16), { color: [0, 0, 0] }); S.beginBatch(gl); const m = new Float32Array(16); for (const e of W.list) e.render(m, m); S.endBatch(); };
   return Object.assign(W, { Entity, files, S, B: deps.SpriteBatch, A: deps.SpriteAtlas, gl, frame(dir, pane) { W.log = []; notes.nextBeat?.(); if (pane >= 0) { notes.aside?.(true); pass(pane); notes.aside?.(false); } const n = W.again; pass(dir); return [W.log, W.again - n]; } });
 }
-async function story({ still, patch, seed, frames = 260 }) {
-  const R = random(seed), start = clock = 4e6, hidden = new Set(['m1.act', 'dye1.pal']), files = [library(random(seed)), library(random(seed))], late = name => hidden.has(name) && clock < start + 700, old = await world({ files: files[0], late }), now = await world({ still, patch, files: files[1], late }), both = f => { f(old); f(now); };
+async function story({ still, patch, seed, frames = 260, lit }) {
+  const R = random(seed), start = clock = 4e6, hidden = new Set(['m1.act', 'dye1.pal']), files = [library(random(seed)), library(random(seed))], late = name => hidden.has(name) && clock < start + 700, old = await world({ files: files[0], late }), now = await world({ still, patch, files: files[1], late, lit }), both = f => { f(old); f(now); };
   for (let i = 0; i < 16; i++) { const o = { at: [R() * 10, R() * 10, 1], dir: i % 8, type: [5, 5, 2, 6][i % 4], kind: i === 15 ? 5 : i % MOBS, dye: i % 5 === 1 ? `dye${i % 3}.pal` : null, flat: i % 3 > 0 }; both(w => w.list.push(new w.Entity(o))); }
-  let dir = 0, again = 0, body = 0;
+  let dir = 0, again = 0, body = 0, lamps = 0;
   for (let i = 0; i < frames; i++) {
     clock += 12 + Math.floor(R() * 9); const n = Math.floor(R() * 16), k = R(), d = Math.floor(R() * 8), a = R(), one = f => both(w => f(w.list[n], w));
     if (k < 0.1) one(e => e.setAction({ action: ACTION.WALK, repeat: true })); else if (k < 0.2) one(e => e.setAction({ action: a < 0.5 ? ACTION.ATTACK : ACTION.HURT, next: { action: 0, repeat: true }, speed: a < 0.2 ? 70 : false }));
@@ -73,13 +73,16 @@ async function story({ still, patch, seed, frames = 260 }) {
     if (i % 40 === 5) both(w => { const e = w.list[i % 16]; e.setAction({ action: ACTION.SIT, play: false }); e.remove_tick = clock - 200; }); if (i % 40 === 9) both(w => { w.list[(i - 4) % 16].remove_tick = 0; }); // 淡出到一半又回來，動作圖沒換
     if (i === 90 || i === 200) both(w => { w.A.contextRestored(); w.A.init(w.gl); const fake = { frames: [{ type: 0, width: 40 + i, height: 60, data: new Uint8Array((40 + i) * 60) }] }; w.B.atlasFor(fake, fake.frames[0]); for (const f of w.files.values()) if (f.frames?.[0]) w.B.atlasFor(f, f.frames[0]); }); // 圖集重建，大家換位置（兩邊照同一個順序排，位置才比得出來）
     if (i === 130) both(w => { for (let q = 0; q < 600; q++) w.B.paletteRow({}, new Uint8Array(1024)); }); // 色盤表滿了，下一格從頭來
-    const pane = i % 7 === 3 ? (dir + 2) % 8 : -1, [x] = old.frame(dir, pane), [y, m] = now.frame(dir, pane); assert.deepEqual(y, x, `第 ${i} 格`); again += m; body += now.list.length;
+    const pane = i % 7 === 3 ? (dir + 2) % 8 : -1, [x] = old.frame(dir, pane), [y, m] = now.frame(dir, pane); if (lit) y.forEach(l => { if (l[0] === '上傳') for (let q = 22; q < l.length; q += 24) { const f = l[q] % 1; if (f > 0) { assert.equal(f, lit()); lamps++; } l[q] -= f; } }); assert.deepEqual(y, x, `第 ${i} 格`); again += m; body += now.list.length;
   }
-  assert.ok(again > body * 0.4, `大半要是照抄的：${again}／${body}`);
+  assert.ok(again > body * 0.4, `大半要是照抄的：${again}／${body}`); if (lit) assert.ok(lamps > body * 0.3, `照抄的也要帶「方向圖備好幾成」：${lamps}/${again}/${body}`);
 }
 const rules = async o => { Date.now = () => clock; try { for (const seed of [2, 7, 19]) await story({ ...o, seed }); } finally { Date.now = real; } };
 
 void test('送進顯示卡的每個數字、分段、混色、深度都和原廠一樣；大半是照抄的', { timeout: 240000 }, () => rules({ still: STILL }));
+void test('角色受光：方向圖備好幾成一直在變，照抄的那幾筆也跟著變；其他數字不動', { timeout: 240000 }, async () => {
+  const lit = () => [0, 0.25, 0.375][(clock >> 8) % 3]; await rules({ still: STILL, lit }); await assert.rejects(rules({ still: STILL.replace('if (reliefOf(s.sheet) !== s.lit) relight(s);', ''), lit }), { name: 'AssertionError' });
+});
 // iPhone 的 discard 不會停：丟掉之後的算式都要在 else 裡。看的是最後送去編的樣子（原廠＋柔化＋亮邊染色都注入完）
 const SHADER = 'Renderer/SpriteBatch.fs.raw.js', text = async code => (await load(code)).default;
 async function guarded(code) {

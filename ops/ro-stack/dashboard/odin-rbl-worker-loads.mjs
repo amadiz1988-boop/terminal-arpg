@@ -28,8 +28,8 @@ export function indexedLooks(FileManager) {
   FileManager.load = function loadIndexed(filename, callback, args) {
     if (!args?.to_rgba || typeof filename !== 'string' || !/\.spr\s*$/i.test(filename) || !SMOOTH_PATH.test(filename.trim())) return load.call(this, filename, callback, args);
     return load.call(this, filename, (result, error) => {
-      if (result?.frames && hasMagenta(result.palette)) return load.call(this, filename, callback, args); // 照 Legacy 轉 RGBA
-      if (result?.frames) result.g211Smooth = true;
+      if (result?.frames && hasMagenta(result.palette)) return load.call(this, filename, (full, wrong) => { if (full?.frames) full.g8lLook = true; return callback(full, wrong); }, args); // 照 Legacy 轉 RGBA
+      if (result?.frames) result.g211Smooth = result.g8lLook = true; // g8lLook：怪與 NPC 的身體圖，兩種都算（odin-actor-relief.mjs）
       return callback(result, error);
     }, { ...args, to_rgba: false });
   };

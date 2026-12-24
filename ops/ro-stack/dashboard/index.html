@@ -44,6 +44,7 @@
     <link rel="stylesheet" href="/odin-eye.css" />
     <link rel="stylesheet" href="/liquid-glass.css" />
     <link rel="stylesheet" href="/character-sheet.css" />
+    <link rel="stylesheet" href="/pages-glass.css" />
     <link rel="stylesheet" href="/gear-page.css" />
     <link rel="stylesheet" href="/rainbow-bridge.css" />
     <link rel="stylesheet" href="/glass-motion.css" />
@@ -293,21 +294,15 @@
           <button id="topBarAvatar" class="top-bar-avatar glass-pane" type="button" aria-label="角色" title="角色" aria-haspopup="dialog" aria-expanded="false" aria-controls="topBarCharacter"></button>
           <span class="top-bar-who"><b id="topBarName" class="top-bar-name glass-pane">讀取中</b></span>
         </div>
-        <div class="top-bar-chips">
-          <div class="top-bar-row">
-            <button id="topBarZeny" class="top-bar-chip top-bar-zeny glass-pane" type="button" data-gm-flow aria-expanded="false" title="Zeny（點一下看完整數字）">—</button>
-            <p id="topBarVitals" class="top-bar-chip top-bar-vitals glass-pane" aria-label="角色數值">
-              <span class="top-bar-hp">HP <b id="topBarHp" data-gm-flow data-gm-hp>—</b></span>
-              <span class="top-bar-sp">SP <b id="topBarSp" data-gm-flow>—</b></span>
-            </p>
-            <span id="topBarTokens" class="top-bar-chip top-bar-tokens glass-pane" title="轉蛋代幣" aria-label="轉蛋代幣" hidden><b id="topBarTokenCount" data-gm-flow>—</b></span>
-          </div>
-          <p id="topBarExp" class="top-bar-chip top-bar-exp glass-pane" aria-label="等級與經驗">
-            <span class="top-bar-lv"><span class="top-bar-seg"><span id="topBarBaseLabel" data-gm-flow>Lv —</span> <b id="topBarBaseExp" class="top-bar-pct" data-gm-flow>—</b></span><i class="top-bar-bar"><u id="topBarBaseBar" data-gm-bar="glow"></u></i></span>
+        <div class="top-bar-plate">
+          <p id="topBarExp" class="top-bar-stat top-bar-exp" aria-label="等級與經驗"><span class="top-bar-seg"><span id="topBarBaseLabel" data-gm-flow>Lv —</span> <b id="topBarBaseExp" class="top-bar-pct" data-gm-flow>—</b></span><i class="top-bar-bar"><u id="topBarBaseBar" data-gm-bar="glow"></u></i></p>
+          <p id="topBarVitals" class="top-bar-vitals" aria-label="角色數值">
+            <span class="top-bar-stat top-bar-hp"><span class="top-bar-seg"><span class="top-bar-word">HP</span> <b id="topBarHp" data-gm-flow data-gm-hp>—</b></span><i class="top-bar-bar"><u id="topBarHpBar"></u></i></span>
+            <span class="top-bar-stat top-bar-sp"><span class="top-bar-seg"><span class="top-bar-word">SP</span> <b id="topBarSp" data-gm-flow>—</b></span><i class="top-bar-bar"><u id="topBarSpBar"></u></i></span>
           </p>
+          <span id="topBarStatus" class="top-bar-status" hidden></span>
         </div>
         <div class="top-bar-actions">
-          <span id="topBarStatus" class="top-bar-status" hidden></span>
           <button
             id="quickAudio"
             class="quick-audio"
@@ -448,8 +443,6 @@
           </section>
         </div>
         <div id="topBarMenu" class="top-bar-menu glass-pane" role="dialog" aria-label="系統選單" hidden>
-          <span id="worldLamp" class="lamp">連線確認中</span>
-          <button id="logout" class="logout">登出</button>
       <section id="system" class="system-menu-page">
         <div class="ro-subtabs" role="tablist" aria-label="系統設定" data-subtabs="system">
           <button type="button" role="tab" class="active" data-subtab="sound">聲音</button
@@ -460,7 +453,7 @@
           ><button type="button" role="tab" data-subtab="server">伺服器</button>
         </div>
         <div class="window" id="accountSettings" data-subtab-group="account" hidden>
-          <div class="titlebar"><span>帳號設定</span><span>登入方式</span></div>
+          <div class="titlebar"><span>登入方式</span></div>
           <div class="discord-account-settings" aria-live="polite">
             <strong>Discord</strong>
             <div id="discordIdentitySummary">未綁定</div>
@@ -482,8 +475,8 @@
           <small id="characterAutonomyNotice" class="character-autonomy-notice">同時綁定 Google 與 Discord，才能使用未來開放的角色自主。</small>
         </div>
         <div class="window" data-subtab-group="sound">
-          <div class="titlebar"><span>聲音設定</span><span>帳號共用</span></div>
-          <div class="audio-settings">
+          <div class="titlebar"><span>聲音</span><span>帳號共用</span></div>
+          <div class="audio-settings pg-field">
             <label
               >背景音樂
               <input
@@ -514,82 +507,9 @@
         <div class="window" data-subtab-group="combat-display" hidden>
           <div class="titlebar"><span>戰鬥顯示</span><span>帳號共用</span></div>
           <div class="audio-settings combat-visual-settings">
-            <label
-              >傷害大小
-              <input
-                id="damageFloatScale"
-                type="range"
-                min="10"
-                max="1000"
-                step="10"
-                value="500"
-              /><output id="damageFloatScaleValue">500%</output></label
-            ><label
-              >透明度
-              <input
-                id="damageFloatOpacity"
-                type="range"
-                min="10"
-                max="100"
-                step="5"
-                value="100"
-              /><output id="damageFloatOpacityValue">100%</output></label
-            ><label class="visual-select"
-              >字體粗細
-              <select id="damageFloatWeight">
-                <option value="400">一般</option>
-                <option value="500">中等</option>
-                <option value="600">半粗</option>
-                <option value="700">粗體</option>
-                <option value="800" selected>特粗</option>
-                <option value="900">最粗</option>
-              </select></label
-            ><label class="visual-select"
-              >傷害字體
-              <select id="damageFloatFont">
-                <option value="classic" selected>
-                  RO 原廠 Sprite（備援：Tahoma）
-                </option>
-                <option value="traditional">繁體黑體</option>
-                <option value="arial">Arial</option>
-                <option value="consolas">Consolas</option>
-                <option value="system">系統字體</option>
-              </select></label
-            ><label
-              >水平位置
-              <input
-                id="damageFloatPositionX"
-                type="range"
-                min="0"
-                max="100"
-                step="1"
-                value="72"
-              /><output id="damageFloatPositionXValue">72%</output></label
-            ><label
-              >垂直位置
-              <input
-                id="damageFloatPositionY"
-                type="range"
-                min="0"
-                max="100"
-                step="1"
-                value="72"
-              /><output id="damageFloatPositionYValue">72%</output></label
-            ><label
-              >跳動範圍
-              <input
-                id="damageFloatArc"
-                type="range"
-                min="0"
-                max="200"
-                step="5"
-                value="100"
-              /><output id="damageFloatArcValue">100%</output></label
-            ><label class="audio-check"
-              ><input id="damageFloatToggle" type="checkbox" checked />
-              <span>顯示傷害跳字</span></label
-            >
-            <fieldset id="gfxEnhanceMode" class="ro-create-segment gfx-segment">
+            <section class="pg-group">
+              <h4>畫面</h4>
+              <fieldset id="gfxEnhanceMode" class="ro-create-segment gfx-segment">
               <legend>畫面增強</legend>
               <label><input type="radio" name="gfxEnhance" value="off" /><span>關</span></label>
               <label><input type="radio" name="gfxEnhance" value="save" /><span>省電</span></label>
@@ -602,6 +522,94 @@
               <label><input type="radio" name="glassStrength" value="light" /><span>淡</span></label>
               <label><input type="radio" name="glassStrength" value="std" checked /><span>標準</span></label>
             </fieldset>
+            </section>
+            <section class="pg-group">
+              <h4>傷害數字</h4>
+              <label class="audio-check"
+              ><input id="damageFloatToggle" type="checkbox" checked />
+              <span>顯示傷害跳字</span></label
+            >
+              <label
+              >傷害大小
+              <input
+                id="damageFloatScale"
+                type="range"
+                min="10"
+                max="1000"
+                step="10"
+                value="500"
+              /><output id="damageFloatScaleValue">500%</output></label
+            >
+              <label
+              >透明度
+              <input
+                id="damageFloatOpacity"
+                type="range"
+                min="10"
+                max="100"
+                step="5"
+                value="100"
+              /><output id="damageFloatOpacityValue">100%</output></label
+            >
+              <label class="visual-select"
+              >字體粗細
+              <select id="damageFloatWeight">
+                <option value="400">一般</option>
+                <option value="500">中等</option>
+                <option value="600">半粗</option>
+                <option value="700">粗體</option>
+                <option value="800" selected>特粗</option>
+                <option value="900">最粗</option>
+              </select></label
+            >
+              <label class="visual-select"
+              >傷害字體
+              <select id="damageFloatFont">
+                <option value="classic" selected>
+                  RO 原廠數字
+                </option>
+                <option value="traditional">繁體黑體</option>
+                <option value="arial">細黑體</option>
+                <option value="consolas">等寬字</option>
+                <option value="system">系統字體</option>
+              </select></label
+            >
+            </section>
+            <section class="pg-group">
+              <h4>數字位置</h4>
+              <label
+              >水平位置
+              <input
+                id="damageFloatPositionX"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                value="72"
+              /><output id="damageFloatPositionXValue">72%</output></label
+            >
+              <label
+              >垂直位置
+              <input
+                id="damageFloatPositionY"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                value="72"
+              /><output id="damageFloatPositionYValue">72%</output></label
+            >
+              <label
+              >跳動範圍
+              <input
+                id="damageFloatArc"
+                type="range"
+                min="0"
+                max="200"
+                step="5"
+                value="100"
+              /><output id="damageFloatArcValue">100%</output></label
+            >
             <div
               id="damageFloatPreview"
               class="damage-float-preview"
@@ -649,13 +657,14 @@
               <span class="damage-preview critical">99</span>
             </div>
             <p>
-              小黑窗為傷害數字的預覽範圍；拖曳灰色數字可改變位置，拖曳右下角把手可改變大小，滑軌會同步更新。圓點依序標示起點、最高點與終點。暴擊時會顯示底圖與白色放射特效。<span id="damageAssetStatus">正在準備傷害特效</span>
+              拖曳灰色數字改變位置，拖曳右下角的圓點改變大小。圓點依序標示起點、最高點與終點。暴擊時會顯示底圖與白色放射特效。<span id="damageAssetStatus">正在準備傷害特效</span>
             </p>
+            </section>
           </div>
         </div>
         <div class="window" data-subtab-group="pet" data-pet-feature hidden>
           <div class="titlebar"><span>桌面寵物</span><span>帳號共用</span></div>
-          <div class="audio-settings pet-settings">
+          <div class="audio-settings pet-settings pg-field">
             <label class="audio-check pet-setting-toggle"
               ><input id="petCompanionToggle" type="checkbox" checked />
               <span>顯示桌面寵物</span></label
@@ -718,14 +727,14 @@
           </div>
         </div>
         <div class="window" data-subtab-group="interface" hidden>
-          <div class="titlebar"><span>UI 主題</span><span>此裝置</span></div>
+          <div class="titlebar"><span>主題</span><span>此裝置</span></div>
           <div class="ui-theme-settings">
-            <div id="uiTheme" class="ui-theme-options" role="radiogroup" aria-label="UI 主題"></div>
+            <div id="uiTheme" class="ui-theme-options" role="radiogroup" aria-label="主題"></div>
             <small id="uiThemeStatus" class="ui-theme-status" aria-live="polite" hidden></small>
           </div>
         </div>
         <div class="window" data-subtab-group="interface" hidden>
-          <div class="titlebar"><span>背景設定</span><span>此裝置</span></div>
+          <div class="titlebar"><span>遊戲背景</span><span>此裝置</span></div>
           <div class="game-background-settings" aria-label="遊戲背景"></div>
         </div>
         <div class="window" data-subtab-group="interface" hidden>
@@ -737,12 +746,14 @@
         </div>
         <div class="window" data-subtab-group="server" hidden>
           <div class="titlebar">
-            <span>伺服器狀態</span><span id="onlinePlayers">0 人在線</span>
+            <span>伺服器</span><span id="onlinePlayers">0 人在線</span>
           </div>
           <div class="service-grid" id="services"></div>
         </div>
-        <p id="skyCredits" class="sky-credits"><small>夜空星雲影像（NASA 公開影像）：三裂星雲 NASA, ESA, STScI; Image Processing: Joseph DePasquale (STScI)／貓頭星雲 NASA, ESA, CSA, STScI; Image Processing: Joseph DePasquale (STScI)／船底座宇宙懸崖 NASA, ESA, CSA, STScI／蜘蛛星雲 NASA, ESA, CSA, STScI, Webb ERO Production Team／創生之柱 NASA, ESA, CSA, STScI; Image Processing: Joseph DePasquale, Anton Koekemoer, Alyssa Pagan (STScI)／年輕恆星天體 NASA, ESA, K. Stapelfeldt (Jet Propulsion Laboratory) and D. Watson (University of Rochester); Processing: Gladys Kober (NASA/Catholic University of America)／獅子星雲 NASA, ESA, CSA, STScI; Image Processing: Alyssa Pagan (STScI)</small></p>
+        <details class="sky-credits-fold"><summary>圖片來源</summary><p id="skyCredits" class="sky-credits"><small>夜空星雲影像（NASA 公開影像）：三裂星雲 NASA, ESA, STScI; Image Processing: Joseph DePasquale (STScI)／貓頭星雲 NASA, ESA, CSA, STScI; Image Processing: Joseph DePasquale (STScI)／船底座宇宙懸崖 NASA, ESA, CSA, STScI／蜘蛛星雲 NASA, ESA, CSA, STScI, Webb ERO Production Team／創生之柱 NASA, ESA, CSA, STScI; Image Processing: Joseph DePasquale, Anton Koekemoer, Alyssa Pagan (STScI)／年輕恆星天體 NASA, ESA, K. Stapelfeldt (Jet Propulsion Laboratory) and D. Watson (University of Rochester); Processing: Gladys Kober (NASA/Catholic University of America)／獅子星雲 NASA, ESA, CSA, STScI; Image Processing: Alyssa Pagan (STScI)</small></p></details>
       </section>
+          <span id="worldLamp" class="lamp">連線確認中</span>
+          <button id="logout" class="logout">登出</button>
         </div>
       </header>
       <div id="supportDebugBanner" class="support-debug-banner hidden" role="status" aria-live="polite">
@@ -903,6 +914,18 @@
         <span class="chat-dock-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></span>
         <span id="chatDockDot" class="chat-dock-dot" role="status" aria-label="有未讀密語" hidden></span>
       </button>
+      <button id="walletBar" class="wallet-bar" type="button" aria-label="錢包" title="錢包（點一下看完整數字）" aria-haspopup="dialog" aria-expanded="false" aria-controls="walletSheet">
+        <span class="wallet-coin"><b id="topBarZeny" data-gm-flow>—</b></span>
+        <span class="wallet-coin wallet-gacha"><b id="topBarTokenCount" data-gm-flow>—</b></span>
+        <span class="wallet-coin wallet-tw"><b id="topBarTwCount" data-gm-flow>—</b></span>
+        <span class="wallet-coin wallet-enchant"><b id="topBarEnchantCount" data-gm-flow>—</b></span>
+      </button>
+      <section id="walletSheet" class="wallet-sheet" role="dialog" aria-label="錢包" hidden>
+        <p class="wallet-coin">Zeny <b id="walletZeny">—</b></p>
+        <p class="wallet-coin wallet-gacha">轉蛋代幣 <b id="walletTokens">—</b></p>
+        <p class="wallet-coin wallet-tw">TW代幣 <b id="walletTw">—</b></p>
+        <p class="wallet-coin wallet-enchant">附魔石 <b id="walletEnchant">—</b></p>
+      </section>
       <nav class="tabs">
         <button data-tab="hunt">冒險</button
         ><button data-tab="quests">世界樹</button
@@ -1132,12 +1155,13 @@
       <section id="rankings" class="panel" data-pet-anchor="rankings">
         <div class="window ranking-window">
           <div class="titlebar">
-            <span>職業排行榜</span><span id="rankingUpdated">尚未載入</span>
+            <span>等級排行榜</span><span id="rankingUpdated">尚未載入</span>
           </div>
+          <div class="ranking-scroll">
           <div class="ranking-controls">
             <label for="rankingJob">職業</label>
             <select id="rankingJob" aria-label="選擇排行榜職業"></select>
-            <button id="rankingRefresh" type="button">重新整理</button>
+            <button id="rankingRefresh" class="ranking-refresh" type="button">重新整理</button>
           </div>
           <p id="rankingStatus" class="notice">
             開啟排行榜後才會讀取資料，每個職業最多顯示100名。
@@ -1157,18 +1181,19 @@
                   <th>名次</th>
                   <th>角色名稱</th>
                   <th>職業</th>
-                  <th>人物等級</th>
+                  <th>等級</th>
                 </tr>
               </thead>
               <tbody id="rankingRows"></tbody>
             </table>
           </div>
           <p class="notice">
-            排名依人物等級與隱藏經驗進度計算；不公開裝備、能力、技能與所在地圖。
+            排名依等級與隱藏經驗進度計算；不公開裝備、能力、技能與所在地圖。
           </p>
+          </div>
         </div>
       </section>
-      <section id="mail" class="panel"><div class="window"><div class="titlebar">郵件</div><div id="mailPanel" class="mail-panel" aria-live="polite"></div></div></section>
+      <section id="mail" class="panel"><div class="window"><div class="titlebar"><span>郵件</span></div><div id="mailPanel" class="mail-panel" aria-live="polite"></div></div></section>
       <section
         id="worldMapOverlay"
         class="world-map-overlay hidden"
@@ -1304,8 +1329,8 @@
             <span id="resetConfirmCooldown"></span>
           </div>
           <div class="character-reset-confirm-actions">
-            <button id="resetConfirmOk" class="official-skin-button official-ok" type="button" aria-label="確定重置" data-ro-primitive="RoButton" data-ro-source-state="SOURCE_VERIFIED"></button>
-            <button id="resetConfirmCancel" class="official-skin-button official-cancel" type="button" aria-label="取消重置" data-ro-primitive="RoButton" data-ro-source-state="SOURCE_VERIFIED"></button>
+            <button id="resetConfirmOk" class="official-skin-button official-ok" type="button" aria-label="確定重置" data-ro-primitive="RoButton" data-ro-source-state="SOURCE_VERIFIED">確定</button>
+            <button id="resetConfirmCancel" class="official-skin-button official-cancel" type="button" aria-label="取消重置" data-ro-primitive="RoButton" data-ro-source-state="SOURCE_VERIFIED">取消</button>
           </div>
         </div>
       </section>
@@ -1420,6 +1445,7 @@
     <script type="module" src="/job-change-ui.mjs"></script>
     <!-- world-tree:scripts:begin @generated world-tree-service-gen@1 inputs=58220b899be0614d body=e3b0c44298fc1c14 --><!-- world-tree:scripts:end -->
     <script type="module" src="/kafra-ui.mjs"></script>
+    <script type="module" src="/portable-service.mjs"></script>
     <script type="module" src="/world-tree-return.mjs"></script>
     <script type="module" src="/teleport-reason-messages.mjs"></script>
     <script type="module" src="/gacha-shell.mjs"></script>

@@ -1352,7 +1352,7 @@ let odinEyeMaintFlag = false;
 // the fallback. One load for both callers; a load that gave no stage is asked again by the next open intent.
 let odinRblLoad = null;
 function loadOdinRblStage() {
-  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=b9bfe8499f19')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
+  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=885873aa540b')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
     : Promise.all([Promise.resolve(globalThis.roOpeningPreload?.stage()).then(() => import('./odin-rbl-bundle/odin-rbl-stage.js')).catch(() => import('./odin-rbl-stage.mjs')), import('./lobby-stage.mjs')]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => (index.guardians ? lobby.currentGuardian() : null) ?? null, exploring: () => odinExploreField?.allowed === true,
       audioContext: pageAudioContext, volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
@@ -1893,6 +1893,8 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
       const data = seen('heartbeat', event);
       if (!data) return;
       stateDeltaClient?.handle('heartbeat', data);
+      const was = globalThis.roServerTime, at = performance.now(); // G8L-211 會生活的城鎮：推送在路上、頁面忙，都只會讓伺服器時刻看起來比較晚；心跳算出來比較早到就換它，兩支手機看到的同一位 NPC 才不會差半步
+      if (was && data.timestamp > was.serverMs + at - was.localMs) globalThis.roServerTime = { serverMs: data.timestamp, localMs: at };
       globalThis.roOdinSight?.maintenanceFlag?.(data.eyeMaint === 1); // 12/15: the server-wide 奧丁之眼維護 switch rides the heartbeat
       if (Number.isFinite(data.timestamp) && data.epoch === undefined && data.seq === undefined) {
         stateStreamSession.degrade?.(); stateStreamWaiting.start(stream);
@@ -2135,7 +2137,7 @@ function setCharacterHeader(c, derived) {
   $('#baseBar').style.width = derived?.baseLevelMaxed === true ? '100%' : pct(baseExp ?? 0, baseExpMax ?? 0);
   write('#zeny', zeny === null ? '—' : zeny.toLocaleString());
   write('#location', `${mapDisplayName(map) ?? '—'} (${x ?? '—'}, ${y ?? '—'})`);
-  globalThis.TopBar?.render({ name: c.name, baseLevel, hp, maxHp, sp, maxSp, zeny, baseExp, baseExpMax, gachaTokens: derived?.wallet, baseMaxed: derived?.baseLevelMaxed === true });
+  globalThis.TopBar?.render({ name: c.name, baseLevel, hp, maxHp, sp, maxSp, zeny, baseExp, baseExpMax, gachaTokens: derived?.wallet, twTokens: derived?.walletTw, enchantStones: derived?.walletEnchant, baseMaxed: derived?.baseLevelMaxed === true });
 }
 function expProgressText(current, required, maxed = false) {
   if (!finiteNumber(current)) return '—';
@@ -3065,19 +3067,20 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
       const name = document.createElement('b');
       name.textContent = resolvedMonster?.name ?? monster.name;
       const level = document.createElement('small');
-      level.textContent = `Lv.${monster.level}`;
+      level.textContent = `等級 ${monster.level}`;
       const count = document.createElement('span');
       count.textContent = `${monster.count} 隻`;
-      summary.append(name, level, count);
+      name.append(level);
+      summary.append(name, count);
       const stats = document.createElement('div');
       stats.className = 'monster-stats';
       for (const [label, value] of [
         ['HP', monster.hp.toLocaleString()],
         ['屬性', monster.element],
         ['體型', monster.size],
-        ['種族', monster.race],
-        ['人物 EXP', monster.baseExp.toLocaleString()],
-        ['ATK', `${monster.attackMin}～${monster.attackMax}`],
+        ['種族', monster.race === 'Demihuman' ? '人形' : monster.race], // the data file keeps this one key in English (build-ro-map-info.mjs:141 expects DemiHuman)
+        ['人物經驗', monster.baseExp.toLocaleString()],
+        ['攻擊力', `${monster.attackMin}～${monster.attackMax}`],
         [
           '重生',
           monster.respawnMinMs === monster.respawnMaxMs
@@ -3086,7 +3089,9 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
         ],
       ]) {
         const cell = document.createElement('span');
-        cell.textContent = `${label}：${value}`;
+        const figure = document.createElement('b');
+        figure.textContent = value;
+        cell.append(label, figure);
         stats.append(cell);
       }
       const drops = document.createElement('div');
@@ -3132,24 +3137,38 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
         const copy = document.createElement('p');
         copy.textContent = drop.description;
         const meta = document.createElement('small');
-        meta.textContent = `${drop.type}${drop.attack ? `　ATK ${drop.attack}` : ''}${drop.defense ? `　DEF ${drop.defense}` : ''}${drop.slots ? `　插槽 ${drop.slots}` : ''}`;
+        meta.textContent = `${drop.type === 'Petarmor' ? '寵物裝備' : drop.type}${drop.attack ? `　攻擊力 ${drop.attack}` : ''}${drop.defense ? `　防禦力 ${drop.defense}` : ''}${drop.slots ? `　插槽 ${drop.slots}` : ''}`;
         description.append(copy, meta);
         dropDetails.append(dropSummary, description);
         drops.append(dropDetails);
       }
-      // G8L-211 R8: every monster's Zeny rows (map-info zeny, scripts/build-ro-map-info.mjs) follow its items, highest rate first;
-      // equal rows stay separate, like the server rolls them.
-      for (const row of [...(monster.zeny ?? [])].sort((a, b) => b.ratePerTenThousand - a.ratePerTenThousand)) {
+      // G8L-211 R8: every monster's Zeny rows (map-info zeny, scripts/build-ro-map-info.mjs) follow its items as one line: the largest amount,
+      // opened for every row with its rate (the server rolls each row by itself).
+      const zeny = [...(monster.zeny ?? [])].sort((a, b) => b.ratePerTenThousand - a.ratePerTenThousand);
+      if (zeny.length) {
         const zenyEntry = document.createElement('details');
         zenyEntry.className = 'drop-entry drop-zeny';
+        const zenyDisclosureKey = `${monsterDisclosureKey}:zeny`;
+        zenyEntry.open = openMapDrops.has(zenyDisclosureKey);
+        zenyEntry.addEventListener('toggle', () => {
+          if (zenyEntry.open) openMapDrops.add(zenyDisclosureKey);
+          else openMapDrops.delete(zenyDisclosureKey);
+        });
         const zenySummary = document.createElement('summary');
         const zenyName = document.createElement('b');
-        zenyName.textContent = `${row.amount.toLocaleString()} Zeny`;
-        const rate = document.createElement('span');
-        rate.className = 'drop-rate';
-        rate.textContent = percentage(row.ratePerTenThousand);
-        zenySummary.append(document.createElement('span'), zenyName, rate);
-        zenyEntry.append(zenySummary);
+        zenyName.textContent = `掉 Zeny：最多 ${Math.max(...zeny.map((row) => row.amount)).toLocaleString()}`;
+        zenySummary.append(document.createElement('span'), zenyName);
+        const rows = document.createElement('div');
+        rows.className = 'drop-description';
+        for (const row of zeny) {
+          const line = document.createElement('p');
+          const rate = document.createElement('span');
+          rate.className = 'drop-rate';
+          rate.textContent = percentage(row.ratePerTenThousand);
+          line.append(`${row.amount.toLocaleString()} Zeny`, rate);
+          rows.append(line);
+        }
+        zenyEntry.append(zenySummary, rows);
         drops.append(zenyEntry);
       }
       details.append(summary, stats, drops);
@@ -3176,10 +3195,11 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
       const name = document.createElement('b');
       name.textContent = npc.name;
       const kind = document.createElement('small');
-      kind.textContent = 'NPC';
+      kind.textContent = '服務人員';
       const role = document.createElement('span');
       role.textContent = npc.function ?? '地圖服務角色';
-      summary.append(portraitSlot, name, kind, role);
+      name.append(kind);
+      summary.append(portraitSlot, name, role);
       const information = document.createElement('div');
       information.className = 'monster-stats';
       information.textContent = `${mapDisplayName(npc.map, '未命名地圖')} (${npc.position?.x ?? '?'}, ${npc.position?.y ?? '?'})`;

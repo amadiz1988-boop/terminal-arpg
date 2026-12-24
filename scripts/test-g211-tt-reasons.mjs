@@ -75,7 +75,7 @@ test('C4: Native UNCERTAIN / PROGRESS = actual module exports = actual generated
     webOnly: WEB_ONLY_UNCERTAIN,
   };
   assert.equal(nativeKinds.uncertain.length, 18);
-  assert.equal(nativeKinds.progress.length, 4);
+  assert.equal(nativeKinds.progress.length, 5);
   const failures = checkC4(sets, { knownGaps });
   assert.deepEqual(failures, [], failures.join('\n'));
   for (const code of WEB_ONLY_UNCERTAIN)

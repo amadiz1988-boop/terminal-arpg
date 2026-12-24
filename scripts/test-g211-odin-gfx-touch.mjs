@@ -11,6 +11,9 @@ import { groundKinds, kindOf } from '../ops/ro-stack/dashboard/odin-ground-kinds
 import { areaIds, areaOf } from '../ops/ro-stack/dashboard/odin-skill-areas.mjs';
 import { fakeGl, gfxCallLog } from './lib/odin-gfx-test-rig.mjs';
 import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import spriteFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.fs.raw.js';
+import spriteVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.vs.raw.js';
 
 const ACTION = { IDLE: 0, WALK: 1, SIT: 2, DIE: 8 };
 const box = (half = 0.5, low = -0.2, top = 1.8) => ({ lo: -half, hi: half, low, top, edge: Float32Array.from({ length: 40 }, (_, i) => (i % 2 ? top - 0.6 * Math.abs(i / 20 - 1) : -half + half * i / 20)) }); // outline 回的那一份：左緣、右緣、下緣、最高、一行一點的上緣（中間高、兩肩低）
@@ -272,15 +275,16 @@ void test('關著: ?touch 沒開時，白天、夜裡、省電、關四種設定
   assert.deepEqual(off.log, none.log); assert.equal(off.gfx.touch, null); assert.ok(on.gfx.touch, 'and the switch does install it'); assert.notDeepEqual(on.log, off.log);
 });
 
-void test('著色器: 真的 WebGL2 編得過；鞋印只暗在鞋印裡、迎光那側亮一點、旁邊一點不變；拖痕中間暗；頭上的水花從給的那一點出來、0.15 秒後什麼都沒有；大招揚起來的塵撐得比白光久、之後就沒了，暗面沙偏暖、雪偏藍', async () => {
+void test('著色器: 真的 WebGL2 編得過（人物那支：濕衣服單獨開、和角色受光一起開都要過，編不過人就不見了）；鞋印只暗在鞋印裡、迎光那側亮一點、旁邊一點不變；拖痕中間暗；頭上的水花從給的那一點出來、0.15 秒後什麼都沒有；大招揚起來的塵撐得比白光久、之後就沒了，暗面沙偏暖、雪偏藍', async () => {
   const { chromium } = await import('playwright'), { PRINT_FS, PRINT_VS } = await import('../ops/ro-stack/dashboard/odin-gfx-prints.mjs'), foot = createPrints(() => 0), track = createPrints(() => 0);
   foot.stamp(KIND.shoe, 0, 0, 0, 1); const at0 = { x: 0, z: -0.45, nx: 0.15, nz: 0, v: 0, t: 0 }; track.strip(at0, { ...at0, z: 0.45, v: 0.9 }, 1, false);
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
-    const page = await browser.newPage(), out = await page.evaluate(({ PRINT_VS, PRINT_FS, TOUCH_VS, TOUCH_FS, foot, track, crown, billow, last, LOOK }) => {
+    const page = await browser.newPage(), out = await page.evaluate(({ people, PRINT_VS, PRINT_FS, TOUCH_VS, TOUCH_FS, foot, track, crown, billow, last, LOOK }) => {
       const c = document.createElement('canvas'); c.width = c.height = 200; const gl = c.getContext('webgl2', { alpha: false }), make = (v, f) => { const p = gl.createProgram(); for (const [k, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const o = gl.createShader(k); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p)); return p; };
       const read = () => { const b = new Uint8Array(200 * 200 * 4); gl.readPixels(0, 0, 200, 200, gl.RGBA, gl.UNSIGNED_BYTE, b); return Array.from({ length: 40000 }, (_, i) => b[i * 4]); }, I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
       const tex = (unit, f, a, b, w, d) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, a, w, w, 0, b, f, d); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); }; let k = 5; tex(10, gl.FLOAT, gl.RG32F, gl.RG, 1, new Float32Array([0, 0])); tex(11, gl.UNSIGNED_BYTE, gl.RG8, gl.RG, 64, Uint8Array.from({ length: 64 * 64 * 2 }, () => (k = (k * 1103515245 + 12345) >>> 0) >>> 24));
+      for (const { vs, fs } of people) make(vs, fs);
       // 正上方往下看 1 格見方：螢幕右＝世界 x、上＝世界 z
       const top = [2, 0, 0, 0, 0, 0, 0.1, 0, 0, 2, 0, 0, 0, 0, 0.5, 1], pr = make(PRINT_VS, PRINT_FS); gl.useProgram(pr); const u = n => gl.getUniformLocation(pr, n); gl.uniformMatrix4fv(u('uMV'), false, I); gl.uniformMatrix4fv(u('uP'), false, top); gl.uniform4f(u('uNow'), 0, 28, 1e6, 2e6); gl.uniform3f(u('uSun'), -1, 0, 1); gl.uniform3f(u('uShade'), 1, 1, 1); gl.uniform1i(u('uField'), 11);
       const lay = data => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW); for (const [i, n, o] of [[0, 3, 0], [1, 4, 12], [2, 2, 28]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 36, o); } gl.clearColor(0.5, 0.5, 0.5, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFunc(gl.DST_COLOR, gl.SRC_COLOR); gl.drawArrays(gl.TRIANGLES, 0, data.length / 9); return read(); };
@@ -292,7 +296,7 @@ void test('著色器: 真的 WebGL2 編得過；鞋印只暗在鞋印裡、迎�
       // 一波 2.5 格的大招落在原點，過了 t 秒：畫到幾個點、平均多偏紅。塵是人物之前那一次（uV.w＝-1）
       gl.uniform3i(w('uN'), 0, 0, 0); gl.uniform4f(w('uV'), 200, 200, 125, -1); gl.disable(gl.DEPTH_TEST); const wave = (look, t) => { gl.uniform4f(w('uT'), 100 + t, 0, 0, 1); gl.uniform4fv(w('uWave'), [0, 0, 0, 100, 9, 2.5, 0, last[look], look, 0.7, 0, 7]); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, billow * 6); const b = new Uint8Array(200 * 200 * 4); gl.readPixels(0, 0, 200, 200, gl.RGBA, gl.UNSIGNED_BYTE, b); let n = 0, warm = 0; for (let i = 0; i < b.length; i += 4) if (b[i] + b[i + 1] + b[i + 2] > 60) { n++; warm += b[i] - b[i + 2]; } return [n, warm / Math.max(1, n)]; };
       res.dust = Object.fromEntries(['sand', 'snow'].map(k => [k, [0.8, 1.3, last[LOOK[k]] + 0.25].map(t => wave(LOOK[k], t))])); res.err = gl.getError(); return res;
-    }, { PRINT_VS, PRINT_FS, TOUCH_VS, TOUCH_FS, foot: Array.from(foot.data.subarray(0, 54)), track: Array.from(track.data.subarray(0, 54)), crown: PART.crown, billow: PART.billow, last: TOUCH.last, LOOK });
+    }, { people: [injectSpriteBatch(spriteVs, spriteFs, false, true), injectSpriteBatch(spriteVs, spriteFs, true, true)], PRINT_VS, PRINT_FS, TOUCH_VS, TOUCH_FS, foot: Array.from(foot.data.subarray(0, 54)), track: Array.from(track.data.subarray(0, 54)), crown: PART.crown, billow: PART.billow, last: TOUCH.last, LOOK });
     assert.equal(out.err, 0); const at = (img, x, z) => img[Math.round((z + 0.5) * 200) * 200 + Math.round((x + 0.5) * 200)], plain = at(out.foot, 0.4, 0.4);
     assert.ok(at(out.foot, 0.01, 0.08) < plain - 15, 'the ball of the foot is darker'); assert.ok(at(out.foot, 0, -0.13) < plain - 15, 'and the heel'); assert.ok(at(out.foot, 0.01, 0.08) > plain * 0.6, 'but only a shallow dent'); assert.equal(at(out.foot, 0.3, 0), plain); assert.equal(at(out.foot, 0, -0.35), plain, 'the sand around it is untouched');
     const lit = Math.max(...out.foot); assert.ok(lit > plain + 4 && lit < plain + 45, `one side catches the light: ${plain} → ${lit}`); assert.ok(out.foot.indexOf(lit) % 200 > 100, 'the wall that faces the sun (the sun is at −x)');

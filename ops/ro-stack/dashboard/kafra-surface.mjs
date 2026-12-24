@@ -3,8 +3,9 @@ import {KafraController,kafraReasonMessage} from './kafra-ui.mjs';
 import {createTradeList} from './trade-list.mjs';
 import {createTradeQueue,stopWhenAway} from './trade-queue.mjs';
 import {JUNK_ITEMS} from './bag-junk-items.mjs';
+import {NO_STORAGE_ITEMS} from './no-storage-items.mjs';
 import {createServiceShell} from './service-shell.mjs';
-import {create,openSurface,closeSurface,displayItem,forgeSoundToggle} from './krm-frozen-shared.mjs';
+import {create,openSurface,closeSurface,displayItem,lateNames,forgeSoundToggle} from './krm-frozen-shared.mjs';
 import {KAFRA_ROTATION_STORAGE_KEY,resolveKafraTheme,takeKafraImage,takeKafraFilm,isKafraFilmTheme} from './kafra-themes.mjs';
 import {kafraFilm} from './kafra-film.mjs';
 import {readCell,saveCell} from './service-rotation.mjs';
@@ -12,13 +13,15 @@ import {readCell,saveCell} from './service-rotation.mjs';
 const categories={Healing:'消耗',Usable:'消耗',DelayConsume:'消耗',Cash:'消耗',Weapon:'裝備',Armor:'裝備',Card:'卡片'};
 // The rows of the shared list (trade-list.mjs). A key is the item itself, not its slot: Native sorts the storage between two trades. `row` stays the snapshot's own object.
 const identityKey=row=>{const {internalId,equip,equipSwitch,favorite,...own}=row.itemIdentity;return JSON.stringify([row.itemId,own]);};
+// rAthena storage_additem: the item, or a card in one of its slots, is NoStorage, or it is bound to more than the account (BOUND_ACCOUNT 1).
+const unstorable=(row,asset)=>NO_STORAGE_ITEMS.has(row.itemId)||Number(row.itemIdentity.bound)>1||(row.itemIdentity.cards??[]).slice(0,asset?.slots??0).some(card=>NO_STORAGE_ITEMS.has(card));
 export function kafraLines(snapshot,operation,display=displayItem){
   if(!snapshot?.consistent)return [];
   const deposit=operation==='DEPOSIT',seen=new Map(),line=(row,storage)=>{
     const item=display(row),storId=storage?.storId??0,key=`${storId}:${identityKey(row)}`,nth=(seen.get(key)??0)+1;seen.set(key,nth);
-    const asset=window.roAssetResolver?.resolveItemAsset?.(row),locked=deposit&&Number(row.fv??row.itemIdentity.favorite)>0;
+    const asset=window.roAssetResolver?.resolveItemAsset?.(row),locked=deposit&&Number(row.fv??row.itemIdentity.favorite)>0,kept=deposit&&unstorable(row,asset);
     return {key:`${key}:${nth}`,item,row,storId,quantity:row.amount,group:JUNK_ITEMS.has(row.itemId)?'雜物':asset?.category==='costume'?'裝備':categories[asset?.type]??'其他',
-      locked,fixed:Boolean(storage&&!storage.available),unsure:false,valuable:false,ticked:false,tag:storId?`擴充倉 ${storId}`:''};
+      locked,fixed:kept||Boolean(storage&&!storage.available),unsure:false,valuable:false,ticked:false,tag:kept?'不能存倉':storId?`擴充倉 ${storId}`:''};
   };
   if(deposit)return snapshot.inventory.filter(row=>!row.itemIdentity.equip&&!row.itemIdentity.equipSwitch).map(row=>line(row));
   return [...snapshot.storage.map(row=>line(row)),...(snapshot.extensions??[]).flatMap(ext=>ext.storage.map(row=>line(row,ext)))];
@@ -33,14 +36,15 @@ const readPreference=readCell,savePreference=saveCell; // the same cell the Worl
 // The presentation manifest, loaded once by mountKafra; the World Tree home reads the next costume from it.
 let manifestLoad=null;
 export const kafraManifest=()=>manifestLoad??Promise.reject(Error('卡普拉素材清單尚未讀取'));
-export function kafraSurface(controller,manifest){
+// quiet: the portable storage (portable-service.mjs), no film. leave: where × and 完成 go; say: the words of a refusal.
+export function kafraSurface(controller,manifest,{title='倉庫',quiet=false,leave=()=>window.ServiceEntryContext?.close(),say=kafraReasonMessage}={}){
   // One Storage presentation for everyone (the manifest default); no theme picker.
-  const theme=resolveKafraTheme(manifest,null);
+  const theme=quiet?null:resolveKafraTheme(manifest,null);
   let rotation;try{rotation=JSON.parse(readPreference(KAFRA_ROTATION_STORAGE_KEY));}catch{rotation=null;}
   let film=null,shownImage='',active=true,side='DEPOSIT',lastReceipt=controller.state==='CONFIRMED'?controller.detail?.commandId:null;
   // One board: 存入 / 取出 over the shared list. The list, the ticks and the queue of each side stay while the other is shown.
-  const shell=createServiceShell({title:'倉庫',tabs:[{id:'DEPOSIT',label:'存入'},{id:'WITHDRAW',label:'取出'}],onTab:id=>{if(parts[side].queue.running)return;side=id;paint();},
-    onClose:()=>window.ServiceEntryContext?.close(),stage:stage=>{
+  const shell=createServiceShell({title,quiet,tabs:[{id:'DEPOSIT',label:'存入'},{id:'WITHDRAW',label:'取出'}],onTab:id=>{if(parts[side].queue.running)return;side=id;paint();},
+    onClose:leave,stage:quiet?null:stage=>{
       let pick;
       if(isKafraFilmTheme(manifest,theme)){
         // A different costume on every open; the shock segment plays on entry.
@@ -64,18 +68,19 @@ export function kafraSurface(controller,manifest){
     const used=storages().reduce((n,s)=>n+s.usedSlots,0),max=storages().reduce((n,s)=>n+s.capacity,0);return {text:`倉庫 ${used} / ${max} 格`,used,max};
   };
   const parts=Object.fromEntries([['DEPOSIT','存入'],['WITHDRAW','取出']].map(([operation,verb])=>{
-    let list;const queue=createTradeQueue({controller,say:kafraReasonMessage,rowOf:(line,taken)=>kafraRow(controller.snapshot,line,operation,taken),most:()=>controller.snapshot?.service?.batchMax,
+    let list;const queue=createTradeQueue({controller,say,inOrder:true,rowOf:(line,taken)=>kafraRow(controller.snapshot,line,operation,taken),most:()=>controller.snapshot?.service?.batchMax,
       // The original row goes out, with its full identity and exact index; the controller owns generations, idempotency, receipt and readback.
       submit:picks=>picks.length>1?controller.submit(picks,operation):controller.submit(picks[0].row,operation,picks[0].quantity),
       changed:now=>{if(active)list.progress(now);if(!now.running&&now.done)film?.kafraShock();}});
-    list=createTradeList({verb,start:lines=>queue.start(lines),stop:()=>queue.stop('你按了停止'),done:()=>window.ServiceEntryContext?.close(),meter});
+    list=createTradeList({verb,start:lines=>queue.start(lines),stop:()=>queue.stop('你按了停止'),done:leave,meter});
     return [operation,{list,queue,key:shell.nav.querySelector(`[data-view="${operation}"]`),unwatch:stopWhenAway(queue)}];
   }));
   shell.body.append(bar,breakdown,parts.DEPOSIT.list.element,parts.WITHDRAW.list.element);
+  const askNames=lateNames(()=>{if(active)paint();});
   const paint=()=>{
     const snapshot=controller.snapshot,running=parts[side].queue.running,needsCheck=!snapshot?.consistent||Boolean(controller.staleSnapshot);
     for(const [operation,{list,key}] of Object.entries(parts)){key.disabled=running&&operation!==side;list.element.hidden=operation!==side;}
-    shell.selectTab(side);parts[side].list.setReady(!blocked());if(!running)parts[side].list.setLines(kafraLines(snapshot,side));
+    shell.selectTab(side);parts[side].list.setReady(!blocked());if(!running){const lines=kafraLines(snapshot,side);parts[side].list.setLines(lines);askNames(lines.map(line=>line.row));}
     breakdown.hidden=side!=='WITHDRAW'||!snapshot?.consistent||!snapshot.extensions?.length;
     breakdown.textContent=breakdown.hidden?'':[`主倉 ${snapshot.usedSlots}/${snapshot.capacity}`,...snapshot.extensions.map(e=>`擴充倉 ${e.storId} ${e.usedSlots}/${e.capacity}`)].join('・');
     refresh.hidden=!needsCheck;refresh.disabled=controller.busy||Boolean(controller.pending);check.hidden=!controller.pending||controller.busy;check.disabled=controller.busy;
@@ -94,7 +99,7 @@ export function kafraSurface(controller,manifest){
     }
     parts[side].queue.step();paint();
     // The list tells a batch's progress and why it stopped; this line is for the rest.
-    notice.hidden=!notice.textContent||parts[side].queue.running||state==='REJECTED'&&Boolean(parts[side].queue.reason);
+    notice.hidden=!notice.textContent||parts[side].queue.running&&!(state==='WAITING_CONFIRMATION'&&detail)||state==='REJECTED'&&Boolean(parts[side].queue.reason);
   };
   refresh.addEventListener('click',()=>void controller.open());check.addEventListener('click',()=>void controller.check());
   scene.dispose=()=>{active=false;for(const {queue,unwatch} of Object.values(parts)){queue.stop('已停止');unwatch();}shell.dispose();};scene.render(controller.state,controller.snapshot,controller.detail);return scene;

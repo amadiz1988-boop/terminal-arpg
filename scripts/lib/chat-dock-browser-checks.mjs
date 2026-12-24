@@ -65,6 +65,7 @@ export async function chatDockChecks({transform} = {}) {
 
     // r3e §9: the chat uses the SAME shared glass surface, dark header, light tabs and blue active/send.
     // Expectations come from r3d-pending.md:15, not the product implementation.
+    // 12/24: the shared surface is the dark one of every page now (liquid-glass.css --lg-smoke), so the ink is white and the blue is the one key colour.
     {
       const page = await open(PHONE);
       assert.equal(await dockState(page), 'closed', 'first visit is collapsed');
@@ -72,8 +73,7 @@ export async function chatDockChecks({transform} = {}) {
       await page.click('#chatDockToggle');
       const skin = await page.evaluate(() => {
         const dock = document.getElementById('chatDock');
-        const probe = document.createElement('div'); probe.className = 'glass-pane';
-        probe.style.setProperty('--glass-pane-fill', getComputedStyle(dock).getPropertyValue('--glass-pane-fill'));
+        const probe = document.createElement('div'); probe.style.cssText = 'background: var(--lg-smoke); backdrop-filter: var(--lg-smoke-blur)';
         dock.parentElement.append(probe);
         const style = el => { const s = getComputedStyle(el); return {background: s.backgroundColor, image: s.backgroundImage, blur: s.backdropFilter, color: s.color, radius: s.borderRadius}; };
         const result = {glass: dock.classList.contains('glass-pane'), dock: style(dock), shared: style(probe),
@@ -86,11 +86,11 @@ export async function chatDockChecks({transform} = {}) {
       assert.equal(skin.glass, true, 'chat shares glass-pane');
       assert.deepEqual([skin.dock.background, skin.dock.blur], [skin.shared.background, skin.shared.blur], 'chat renders shared glass, not a second surface');
       assert.equal(skin.title.image, 'none', 'no dark blue title gradient');
-      assert.equal(skin.title.color, 'rgb(28, 42, 58)', 'dark readable title');
-      assert.equal(skin.tab.radius, '18px', 'light capsule channel tabs');
+      assert.equal(skin.title.color, 'rgb(255, 255, 255)', 'white readable title');
+      assert.equal(skin.tab.radius, '20px', 'capsule channel tabs (40px high)');
       assert.equal(skin.active.color, 'rgb(255, 255, 255)', 'active channel white text');
-      assert.equal(skin.active.background, 'rgb(31, 84, 143)', 'active channel blue fill');
-      assert.equal(skin.send.background, 'rgb(31, 84, 143)', 'send shares the accessible blue fill');
+      assert.equal(skin.active.background, 'rgb(30, 82, 200)', 'active channel blue fill');
+      assert.equal(skin.send.background, 'rgb(30, 82, 200)', 'send shares the accessible blue fill');
       assert.equal(skin.minimize, '▾', 'round glass minimise chevron');
       assert.equal(skin.iconHidden, true, 'expanded chat hides collapsed icon');
       // Contrast follow-up: the full-width colon after a sender name is body text, so it takes the message's own colour

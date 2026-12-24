@@ -7,14 +7,15 @@ const button = (className, label) => { const b = make('button', className); b.ty
 
 // tabs: [{id, label}]；onClose：×。回傳的節點由服務自己填。
 // stage(film)：影片有自己演出的服務（精煉、合成、轉職）自己把影片放進 film，它放進去的音量鈕會移到板子上方的固定位置。
+// quiet：沒有影片也沒有聲音鈕，只有板子（隨身倉庫、隨身商店：掛機中開，不下載影片、不換音樂）。
 // play：上方大半是可以拖曳的整頁畫面（附魔的機關），板子縮到內容高。那一塊的手勢都歸它，瀏覽器不捲動也不縮放；只有板子上的 − 和 × 會收合、關閉。
-export function createServiceShell({title, tabs = [], onTab = () => {}, onClose = () => {}, canFold = () => true, stage = null, play = false} = {}) {
-  const root = make('div', play ? 'svc svc-short svc-play' : 'svc'), film = make('div', 'svc-film'), video = stage ? null : make('video');
+export function createServiceShell({title, tabs = [], onTab = () => {}, onClose = () => {}, canFold = () => true, stage = null, play = false, quiet = false} = {}) {
+  const root = make('div', play ? 'svc svc-short svc-play' : quiet ? 'svc svc-quiet' : 'svc'), film = make('div', 'svc-film'), video = stage || quiet ? null : make('video');
   if (video) { Object.assign(video, {muted: true, loop: true, playsInline: true, preload: 'auto'}); film.append(video); }
   const own = stage?.(film);
   const cap = make('div', 'svc-cap'), plate = make('div', 'svc-plate lg-rim'), song = make('small', 'svc-song');
   plate.hidden = true;
-  const ownSound = film.querySelector('.service-audio'), sound = ownSound ? {node: ownSound, dispose() {}} : audioControl();
+  const ownSound = film.querySelector('.service-audio'), sound = ownSound || quiet ? {node: ownSound ?? make('span'), dispose() {}} : audioControl();
   sound.node.classList.add('svc-sound');
   cap.append(plate, song, sound.node);
   const board = make('section', 'svc-board lg-panel'); board.setAttribute('aria-label', title);
@@ -28,7 +29,7 @@ export function createServiceShell({title, tabs = [], onTab = () => {}, onClose 
     b.onclick = () => onTab(id); nav.append(b);
   }
   board.append(head, nav, body, foot);
-  root.append(film, cap, board);
+  root.append(...(quiet ? [] : [film, cap]), board);
   // 手機擋自動播放時，第一次點畫面要補播音樂；film 本身點不到，由外殼轉過去。
   if (stage && !play) root.addEventListener('pointerdown', () => film.dispatchEvent(new Event('pointerdown')));
   fold.onclick = () => {

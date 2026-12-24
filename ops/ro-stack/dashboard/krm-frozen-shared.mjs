@@ -25,9 +25,21 @@ export function openSurface(scene, host){
   if(!shell)surface.scrollIntoView({block:'nearest'});
   return surface;
 }
-export function displayItem(row){
- window.roAssetResolver?.resolveItemAsset(row);
- return {...row,name:itemNameOf(row),refine:row.currentRefine??row.refine??row.itemIdentity?.refine??0};
+// Most gear names are asked by ID after a page opens (ro-asset-resolver.js). Until then, or when there is no Chinese name, a plain word stands in: never the number.
+const KIND={Weapon:'裝備',Armor:'裝備',Card:'卡片',equipment:'裝備',card:'卡片'};
+export function displayItem(row,word){
+ const asset=window.roAssetResolver?.resolveItemAsset(row),name=itemNameOf(row),unnamed=name.startsWith('道具 #');
+ return {...row,name:unnamed?word??KIND[asset?.type]??KIND[row.category]??'道具':name,unnamed,refine:row.currentRefine??row.refine??row.itemIdentity?.refine??0};
+}
+// One per page: call what it returns with the rows on screen after each paint; `redraw` runs when the names they lacked are in.
+export function lateNames(redraw){
+ const asked=new Set();
+ return rows=>{
+  const ids=rows.filter(row=>!asked.has(row.itemId)&&displayItem(row).unnamed).map(row=>row.itemId);
+  if(!ids.length)return;
+  for(const id of ids)asked.add(id);
+  void window.roAssetResolver?.ensureItemNames?.(ids).then(()=>redraw());
+ };
 }
 const FORGE_FILM = Object.freeze({
   src: refineAssets.forgeLoop,
@@ -227,6 +239,7 @@ function roWindowFrame(title, subtitle) {
 
 function itemIcon(item) {
   const holder = create('span', 'town-service-item-icon');
+  holder.dataset.detailItem = item.itemId; holder.__detailItem = item; // a tap opens its description (player-items.js)
   // Legacy NpcStore.js:805 draws the selected item's resource, not a URL supplied by the row.
   const source = window.roAssetResolver?.resolveItemIcon?.(item.itemId);
   if (!source) return holder;

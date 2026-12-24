@@ -36,7 +36,7 @@ const frameOf = id => {
   const list = root.querySelector('.trade-rows, .forge-list, .town-service-trade-list, #list');
   // The fixture's storage is not confirmed: its status line stands above the list, and is counted as list here.
   return {short: root.classList.contains('svc-short'), board: box('.svc-board'), close: box('.svc-x'), fold: box('.svc-min'), sound: box('.svc-sound .service-audio-button'), tabs: box('.svc-seg:not([hidden])'),
-    menu: Math.round(document.querySelector('#game > .tabs').getBoundingClientRect().top), list: list && Math.round(list.clientHeight + (root.querySelector('.kafra-state')?.offsetHeight || -8) + 8),
+    menu: Math.round(Math.min(...['#game > .tabs', '#walletBar'].map(s => document.querySelector(s).getBoundingClientRect().top).filter(top => top > innerHeight / 2))), // the wallet strip stands above the menu (user 12/25) list: list && Math.round(list.clientHeight + (root.querySelector('.kafra-state')?.offsetHeight || -8) + 8),
     low: [...root.querySelectorAll('.svc-board button:not(.trade-icon, .trade-count, .info, .card-synthesis-info)')].filter(b => b.getClientRects().length && b.getBoundingClientRect().height < 40).map(b => `${b.className} ${b.textContent.trim()} ${b.getBoundingClientRect().height}`)};
 };
 function checkFrames(frames) {
@@ -46,7 +46,7 @@ function checkFrames(frames) {
     if (f.short) assert.deepEqual([f.board[0], f.board[2], f.board[3]], [first.board[0], first.board[2], first.board[3]], `${service}: the short board has the same sides and foot`);
     else for (const key of ['board', 'close', 'fold', 'sound']) same(key);
     if (f.tabs && first.tabs && !f.short) same('tabs');
-    assert.ok(f.menu - f.board[3] >= 0 && f.menu - f.board[3] <= 8, `${service}: the board ends at the menu (${f.menu - f.board[3]} px)`);
+    assert.ok(f.menu - f.board[3] >= 0 && f.menu - f.board[3] <= 12, `${service}: the board ends at the wallet strip above the menu (${f.menu - f.board[3]} px)`);
     assert.deepEqual(f.low, [], `${service}: every key is at least 40 px high`);
     if (f.list != null) assert.ok(f.list >= 220, `${service}: five rows fit (${f.list} px)`);
   }

@@ -398,7 +398,7 @@ const MUTANTS = {
   'hunt stage: the camera is not written': [mutate(HUNT, '      write(show.main);\n      if (rect || shifted)', '      if (rect || shifted)'), formalCamera],
   'hunt stage: Legacy is left to ease the angle': [mutate(HUNT, 'Camera.angle[0] = Camera.angleFinal[0] = c.pitch;', 'Camera.angleFinal[0] = c.pitch;'), formalCamera],
   'hunt stage: the old overlay is built': [mutate(HUNT, 'lens, film: false, layered,', 'lens, layered,'), formalCamera],
-  'stage: the optics never get a frame (no focus)': [mutate(STAGE, '    immersive.frame(tick);\n', ''), theFocus],
+  'stage: the optics never get a frame (no focus)': [mutate(STAGE, '    immersive.frame(tick);', '   '), theFocus],
   'stage: the director never hears a map entry': [mutate(STAGE, '.then(() => immersive.map(Renderer.tick, teleport));', ';'), formalCamera],
   'stage: a teleport is told as another map': [mutate(STAGE, 'immersive.map(Renderer.tick, teleport));', 'immersive.map(Renderer.tick, false));'), formalCamera],
   'stage: the director never hears an event': [mutate(STAGE, 'guard.give(event, one => immersive.event(one, Renderer.tick), false); ', ''), formalCamera],

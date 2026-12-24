@@ -17,7 +17,7 @@ const MUTANTS = [
   ['keyboard follow removed', 'chat-dock.mjs', "view.addEventListener(type, followKeyboard);", "view.addEventListener(type, () => {});", /Timeout/],
   ['keyboard max-height ignores top bar', 'chat-dock.css', 'calc(var(--chat-dock-view-height, 100dvh) - 6px - var(--chat-dock-top, 0px) - max(0px, env(safe-area-inset-bottom) - var(--chat-dock-kb, 0px)))', 'calc(var(--chat-dock-view-height, 100dvh) - 6px - max(0px, env(safe-area-inset-bottom) - var(--chat-dock-kb, 0px)))', /keyboard max-height clears actual top bar/],
   ['chat loses shared glass', 'chat-dock.mjs', "dock.classList.add('glass-pane', 'ro-ui-primitive');", "dock.classList.add('ro-ui-primitive');", /chat shares glass-pane/],
-  ['chat restores dark title', 'chat-dock.css', '  background: transparent;\n  color: var(--chat-ink);\n  text-shadow: none;', '  background: linear-gradient(blue, navy);\n  color: var(--chat-ink);\n  text-shadow: none;', /no dark blue title gradient/],
+  ['chat restores dark title', 'pages-glass.css', '  & > .titlebar { background: none !important; }', '  & > .titlebar { background: linear-gradient(blue, navy) !important; }', /no dark blue title gradient/],
   ['persistence is never written', 'chat-dock.mjs', "try { storage?.setItem(KEY, JSON.stringify({ open })); } catch { /* storage unavailable */ }", '', /null/],
   ['remembered key renamed', 'chat-dock.mjs', "'ghost-island.chat-dock.v1'", "'ghost-island.chat-dock.v2'", /null/],
   ['first visit opens the chat', 'chat-dock.mjs', 'open === true', 'open !== false', /first visit is collapsed|collapsed chat icon/],

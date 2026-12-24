@@ -92,9 +92,9 @@ function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = fals
   const known = { getParameter: () => null, isEnabled: k => on.has(k), createTexture: () => { const t = { kind: 'tex' }; live.add(t); return t; }, createFramebuffer: () => { const f = { kind: 'fb' }; live.add(f); return f; }, deleteTexture: t => live.delete(t), deleteFramebuffer: f => live.delete(f),
     enable: k => on.add(k), disable: k => on.delete(k), activeTexture: u => { unit = u; }, bindTexture: (t, x) => { bound[unit] = x; }, bufferData: (t, d, u, from, len) => say('data', Array.from(d.subarray(from, from + len))), drawArraysInstanced: (mode, first, count, inst) => say('draw', count, inst, bound[17 + 100]), clearBufferfv: () => say('clear'), uniform1f: (at, v) => { if (at === 'uK') faded = v; } };
   const gl = new Proxy({ TEXTURE0: 100 }, { get: (o, k) => (k in o ? o[k] : k in known ? known[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : (...a) => { if (/^(blend|bindFramebuffer|depthMask)/.test(String(k))) say(String(k), ...a); return String(k).startsWith('create') ? {} : undefined; }) });
-  const w = { calls, live, on, list: [], taken: null, active: true, t: 1000, ground: () => 0, faded: () => faded, gl };
+  const w = { calls, live, on, list: [], taken: null, active: true, t: 1000, ground: () => 0, faded: () => faded, gl, get composer() { return EntityComposer; } };
   const SpriteBatch = { MAIN: 1, SHADOW: 0, offset: 0, count: 0, data: new Float32Array(24 * 400), record() { SpriteBatch.offset = SpriteBatch.count++ * 24; return SpriteBatch.data; } };
-  const SpriteRenderer = { size: [0, 0], angle: 0, color: [1, 1, 1, 1] }, EntityComposer = { on: false, capture() { return EntityComposer.on; } };
+  const SpriteRenderer = { size: [0, 0], angle: 0, color: [1, 1, 1, 1] }, EntityComposer = { on: false, capture() { return EntityComposer.on; }, remove(e) { say('remove', e.tex); } };
   w.put = (texture, { z = 150, x = 0, y = 0, width = 35, height = 70, source = 1, row = 0, angle = 0, queue = 1, frame } = {}) => { SpriteRenderer.image = { frame }; const d = SpriteBatch.record(queue, texture, null, 0, 0, false, true, true, false), o = SpriteBatch.offset; d.set([0, 0, 0, z, x / 35, y / 35 - 0.5, width / 35, height / 35, 1, 1, 1, 1, 0.1, 0.2, 0.3, 0.4, angle, 0, 1, 0, source, 3, row], o); };
   const EntityManager = { forEach: cb => { for (const e of w.list) if (cb(e) === false) return; }, render(g, mv, pj, fog, effects) { SpriteBatch.count = 0; say('entities', Boolean(effects)); if (!effects) for (const e of w.list) e.renderEntity(); } };
   const PostProcess = { prepare: () => { say('prepare'); } }, EffectManager = { render(g, mv, pj, fog, tick, before) { say('effects', before); } }, Ground = { init() { say('init'); }, free() { say('free'); } };
@@ -318,6 +318,15 @@ void test('總開關關著＝和現在一樣：安裝那段整個在開關裡；
   const count = l => l.log.reduce((m, c) => { const k = c.split('(')[0]; m[k] = (m[k] ?? 0) + 1; return m; }, {}), a = count(now), b = count(given);
   for (const k of Object.keys(b)) assert.ok(b[k] <= a[k], `讓位後多了 ${k}：${a[k]} → ${b[k]}`);
   assert.deepEqual([a.bufferSubData, b.bufferSubData, a.ground, b.ground, a.effects, b.effects], [draws(now), undefined, 20, 20, 40, 40], '少的就是每幀上傳並畫拉長影子那一段，其他照跑');
+});
+
+// 原廠收掉一個人（離場、重進同一張圖）時當場刪他的合成圖（EntityManager.js:184、:228、:489 叫 EntityComposer.remove）。影子看的是上一輪畫出來的人，要等下一輪畫人才重排名單：
+// 不當場拿掉，下一格的遮罩會綁到剛刪掉的貼圖（主控台印 attempt to use a deleted object，那個位置的影子花一格）。
+void test('收掉的人當場離開影子名單：下一格的遮罩不綁他剛刪掉的貼圖，其他人照舊', () => {
+  const w = world(), gone = w.player({ position: [101, 100, 0] }), stay = w.player({ tex: { name: 'q' } }), used = f => f.filter(c => c[0] === 'draw' && c[3]?.name).map(c => c[3]); w.frame();
+  assert.deepEqual(used(w.frame()), [gone.tex, stay.tex], '兩個玩家各用自己的合成圖');
+  w.list.splice(0, 1); w.composer.remove(gone); assert.deepEqual(w.calls.at(-1), ['remove', gone.tex], '原廠照樣刪'); assert.deepEqual(used(w.frame()), [stay.tex], '下一格就沒有他'); assert.deepEqual(used(w.frame()), [stay.tex]);
+  w.composer.remove({ tex: 'x' }); assert.deepEqual(used(w.frame()), [stay.tex], '沒有影子的人被收掉：名單不動');
 });
 
 // ---- FPS-4 f（使用者 12/23：手機穩 60 格、不發燙）：人物沒動、太陽轉不到 0.2 度，遮罩就沿用上一張，不重畫 ----
