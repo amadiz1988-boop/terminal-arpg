@@ -28,6 +28,8 @@ export function createServiceShell({title, tabs = [], onTab = () => {}, onClose 
   }
   board.append(head, nav, body, foot);
   root.append(film, cap, board);
+  // 手機擋自動播放時，第一次點畫面要補播音樂；film 本身點不到，由外殼轉過去。
+  if (stage) root.addEventListener('pointerdown', () => film.dispatchEvent(new Event('pointerdown')));
   fold.onclick = () => {
     if (!canFold()) return;
     const folded = root.classList.toggle('svc-folded');

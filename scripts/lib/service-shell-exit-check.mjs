@@ -78,6 +78,9 @@ await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.ro
     for (const service of services) {
       await card(service); await opened(service);
       if (shotDir) await page.screenshot({path: path.join(shotDir, `exit-${service}.png`)});
+      // A phone may refuse the first play(): the service music starts again on the first tap anywhere on the board (service-audio.mjs listens on its film).
+      if (['card_synthesis', 'job_change'].includes(service)) assert.equal(await page.evaluate(id => { let heard = false; document.querySelector(`#${id} .svc-film`).addEventListener('pointerdown', () => { heard = true; }, {once: true});
+        document.querySelector(`#${id} .svc-board`).dispatchEvent(new Event('pointerdown', {bubbles: true})); return heard; }, service), true, `${service}: a tap on the board restarts blocked music`);
       await cross(service); await atHome(`${service} ×`);
       await card(service); await opened(service); await page.evaluate(() => history.back()); await atHome(`${service} 上一頁`);
       await card(service); await opened(service); await bar('hunt');

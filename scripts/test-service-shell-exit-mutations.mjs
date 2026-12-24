@@ -12,6 +12,7 @@ const MUTANTS = [
   ['the × on a draw result only ends the draw', '/service-shell.mjs', 'x.onclick = () => close.click();', 'x.onclick = () => over.remove();', ['gacha']],
   ['the × on a synthesis result only ends the draw', '/service-shell.mjs', 'x.onclick = () => close.click();', 'x.onclick = () => over.remove();', ['card_synthesis']],
   ['a synthesis result has no ×', '/card-synthesis-ui.mjs', 'shell.cover(reveal.stage);', '', ['card_synthesis']],
+  ['music blocked by the phone stays silent', '/service-shell.mjs', "film.dispatchEvent(new Event('pointerdown'))", 'undefined', ['job_change']],
   ['結果確認中 cannot be left', '/service-entry.mjs', "session.busy && session.state!=='CHECKING'", 'session.busy', ['kafra']],
   ['a closed sheet still covers the ×', '/liquid-glass.css', '#game .svc [hidden] { display: none !important; }', '', ['auction']],
   ['the auction keeps its page after the ×', '/auction-shell.mjs', 'close() { mounted?.dispose(); mounted = null;', 'close() { mounted = null; return;', ['auction']],

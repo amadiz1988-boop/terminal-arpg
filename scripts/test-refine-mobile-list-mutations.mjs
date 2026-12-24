@@ -1,35 +1,24 @@
 // G8L-211 UI-3: mutation check for the phone 精煉 list layout. Each mutant is applied in memory to the bytes the test
 // server sends (nothing is written to the product directory) and the browser checks must fail for the named reason.
-// One mutant per declaration of the fix in service-entry.css, plus the whole fix removed.
+// One mutant per declaration of the shared frame (liquid-glass.css) the list depends on.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {runRefineMobileListChecks} from './lib/refine-mobile-list-check.mjs';
 
-const FILE = 'service-entry.css';
-const GAME = 'body.nav-float #game:has(> #refine.active) { height: 100dvh; padding-bottom: calc(var(--bottom-bar-h) + var(--bottom-edge) - 2px) !important; }';
-const HOST = '#refine.active > .service-entry-host[data-service-kind="REFINE"] { height: auto; border-bottom-width: 0; }';
-const FRAME = '.service-entry-host[data-service-kind="REFINE"] .refine-scene .town-service-window.forge-window { height: calc(100% - 8px); max-height: none; }';
-const BODY = '  .service-entry-host[data-service-kind="REFINE"] .forge-refine { display: flex; flex-direction: column; }\n';
-const LIST = '.service-entry-host[data-service-kind="REFINE"] .forge-list:not(.collapsed) { flex: 1 1 0; min-height: 132px; }';
-const ROWS = '  .service-entry-host[data-service-kind="REFINE"] .forge-list-rows { max-height: none; }\n';
-const edit = (rule, from, to) => [rule, rule.replace(from, to)];
+const FILE = 'liquid-glass.css';
 const source = readFileSync(new URL(`../ops/ro-stack/dashboard/${FILE}`, import.meta.url), 'utf8');
-const FIX_START = source.indexOf('/* G8L-211 UI-3 phone 精煉');
-assert.ok(FIX_START > 0, 'the fix block is in service-entry.css');
+const BOARD = '#game .svc-board { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; height: calc(100dvh - var(--svc-top) - var(--svc-bottom));';
+const BODY = '#game .svc-body { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }';
+const LIST = '#game .svc-list { position: relative; flex: 1; min-height: 0; padding: 0 12px; overflow: hidden auto;';
+const edit = (rule, from, to) => [rule, rule.replace(from, to)];
 
 const MUTANTS = [
-  ['the whole fix is removed (main before this change)', source.slice(FIX_START), '', /must meet the menu top/],
-  ['page is not one screen high', ...edit(GAME, ' height: 100dvh;', ''), /Timeout/],
-  ['page keeps the full bottom reserve under the host', ...edit(GAME, ' padding-bottom: calc(var(--bottom-bar-h) + var(--bottom-edge) - 2px) !important;', ''), /must meet the menu top|sits on the menu top/],
-  ['host keeps its fixed 520px', ...edit(HOST, ' height: auto;', ''), /must meet the menu top/],
-  ['host keeps its bottom border under the window', ...edit(HOST, ' border-bottom-width: 0;', ''), /sits on the menu top/],
-  ['window keeps the 8px bottom margin', ...edit(FRAME, ' height: calc(100% - 8px);', ''), /must meet the menu top/],
-  ['window keeps its old max-height', ...edit(FRAME, ' max-height: none;', ''), /must meet the menu top/],
-  ['forge body is not a column that hands the rest to the list', BODY, '', /rows scroll inside the list/],
-  ['list does not take the remaining height', ...edit(LIST, ' flex: 1 1 0;', ''), /a short list still reaches the menu top/],
-  ['list has no floor on a short screen', ...edit(LIST, ' min-height: 132px;', ''), /at least two rows fit/],
-  ['rows keep the old 170px cap', ROWS, '', /fill the list down to its bottom edge/],
+  ['the board grows with its content', ...edit(BOARD, ' height: calc(100dvh - var(--svc-top) - var(--svc-bottom));', ''), /list|board|key/],
+  ['the board runs under the menu', ...edit(BOARD, ' - var(--svc-bottom)', ''), /board ends just above the menu|key is whole/],
+  ['the body does not hand its height to the list', ...edit(BODY, ' flex: 1; min-height: 0;', ''), /list|board|key/],
+  ['the list does not take the remaining height', ...edit(LIST, ' flex: 1; min-height: 0;', ' max-height: 170px;'), /ends right above the key/],
+  ['the list does not scroll', ...edit(LIST, ' overflow: hidden auto;', ' overflow: clip;'), /last row/],
 ];
 
 for (const [name, from, to, expected] of MUTANTS)
