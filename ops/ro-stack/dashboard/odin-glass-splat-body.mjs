@@ -22,8 +22,8 @@ export function meshOf({ bytes, box, turned }) {
   return { nx, ny, n, U, V, D, used, shown, faces: Uint16Array.from(faces), links: Uint16Array.from(links) };
 }
 
-// 怎麼收場（每塊抽一種）：slide 滑很遠才掉、hang 上面一小片黏著、下面先鬆開吊著晃、drop 沒黏多久就整塊掉、still 不動（減少動態）。hold 幾秒後第一次忽然鬆開；peel、span：從哪裡開始鬆、鬆多久（life 的幾成）；slips 每次滑多遠
-export const FATES = Object.freeze({ slide: { hold: 0.50, peel: 0.56, span: 0.30, slips: 1 }, hang: { hold: 0.60, peel: 0.24, span: 0.60, slips: 0.55 }, drop: { hold: 0.35, peel: 0.24, span: 0.12, slips: 0.4 }, still: { hold: 1e6, peel: 1e6, span: 1, slips: 0 } });
+// 怎麼收場（每塊抽一種）：slide 滑很遠才掉、hang 上面一小片黏著、下面先鬆開吊著晃、drop 沒黏多久就整塊掉。hold 幾秒後第一次忽然鬆開；peel、span：從哪裡開始鬆、鬆多久（life 的幾成）；slips 每次滑多遠
+export const FATES = Object.freeze({ slide: { hold: 0.50, peel: 0.56, span: 0.30, slips: 1 }, hang: { hold: 0.60, peel: 0.24, span: 0.60, slips: 0.55 }, drop: { hold: 0.35, peel: 0.24, span: 0.12, slips: 0.4 } });
 // mesh：meshOf；hw、hh：半寬半高（畫布高＝1）；x、y：落點；turn：撞上那一刻轉到哪個角度；flow：飛來的方向（玻璃平面上，畫布高／秒）；heavy：0 輕～1 重；fate：FATES 的一種；life：幾秒內要全部離開玻璃
 export function createBody(mesh, { hw, hh, x, y, turn, flow, rnd, heavy = 0.5, fate = 'slide', life = 6 }) {
   const { n, nx, ny, U, V, D, used, links } = mesh, F = () => new Float32Array(n), X = F(), Y = F(), PX = F(), PY = F(), Z = F(), C = F(), Q = F(), QV = F(), NX = F(), NY = F(), RX = F(), RY = F(), AX = F(), AY = F(), HI = F(), WHEN = F(), LET = F(), GRIP = F(), SOFT = F(), LIFT = F(), LAG = F(), PUFF = F(), WT = F(), stuck = new Uint8Array(n), hit = new Uint8Array(n), kick = new Uint8Array(n);
@@ -38,7 +38,7 @@ export function createBody(mesh, { hw, hh, x, y, turn, flow, rnd, heavy = 0.5, f
   const m = links.length / 2, L0 = new Float32Array(m), WIDE = new Float32Array(m), K = new Float32Array(m); for (let l = 0; l < m; l++) { const a = links[l * 2], b = links[l * 2 + 1], ex = RX[b] - RX[a], ey = RY[b] - RY[a], d = Math.hypot(ex, ey) || 1e-6; L0[l] = d; WIDE[l] = 0.15 * (0.55 + 1.25 * ((ex * fx + ey * fy) / d) ** 2); K[l] = mix(0.10, 0.46, Math.sqrt((D[a] + D[b]) / 2)) / (WT[a] + WT[b]); }
   // 收場的節奏：peel 開始鬆、end 最後一片放手（t 是撞上後幾秒，clock 多加了被雨泡軟的時間）
   const how = FATES[fate], hold = how.hold * mix(1.2, 0.8, heavy), peel = Math.max(hold + 0.35, life * how.peel); let end = Math.max(peel, Math.min(life - 0.9, peel + life * how.span)), t = 0, soak = 0, set = -1, px = x, py = y, cx = x, cy = y, mx = x, my = y, down0 = 0, side0 = 0, turn0 = 0, left = 0, rubbed = 0, any = 1;
-  const slips = [], sway = rnd.sign() * rnd.in(0.25, 0.5) * Math.min(1, reach / 0.12), crawl = fate === 'still' ? 0 : mix(0.012, 0.024, heavy) * rnd.in(0.8, 1.25), beat = mix(25, 17, heavy) * rnd.in(0.92, 1.08);
+  const slips = [], sway = rnd.sign() * rnd.in(0.25, 0.5) * Math.min(1, reach / 0.12), crawl = mix(0.012, 0.024, heavy) * rnd.in(0.8, 1.25), beat = mix(25, 17, heavy) * rnd.in(0.92, 1.08);
   // 全部拍上之後：記下每個點黏在哪、離最黏的那一片多遠、什麼時候鬆開；排好每一次「拉長 → 忽然鬆開」
   function settle() {
     set = t; let y0 = 9, y1 = -9, mass = 0, best = -9; mx = my = 0; for (const i of ids) { y0 = Math.min(y0, Y[i]); y1 = Math.max(y1, Y[i]); const w = 0.05 + D[i]; mx += X[i] * w; my += Y[i] * w; mass += w; } mx /= mass; my /= mass; px = mx; py = my;

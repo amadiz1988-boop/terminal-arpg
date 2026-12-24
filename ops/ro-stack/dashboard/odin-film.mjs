@@ -53,7 +53,7 @@ export function barPolys(shape, p, { flip = false, shut = 0 } = {}) {
   return [[[0, -0.02], [1, -0.02], [1, 0.13 * e], [0, 0.13 * e]], [[0, 1.02], [1, 1.02], [1, 1 - 0.1 * e], [0, 1 - 0.1 * e]], [[0, 0], [0.09 * e, 0], [0, 1]], [[1, 0], [1 - 0.09 * e, 0], [1, 1]]]; // trap: a window narrower at the top
 }
 
-// source: Legacy's canvas. now(): ms. shake(): the recoil's kick is wanted. reduced(): prefers-reduced-motion.
+// source: Legacy's canvas. now(): ms. shake(): the recoil's kick is wanted. reduced(): 簡化版（現在沒有人傳，一律完整演；使用者 12/25）.
 export function createFilm({ source, doc = globalThis.document, now = () => globalThis.performance.now(), shake = () => true, reduced = () => false }) {
   const canvas = doc.createElement('canvas'), ctx = canvas.getContext('2d');
   canvas.className = 'odin-film';
