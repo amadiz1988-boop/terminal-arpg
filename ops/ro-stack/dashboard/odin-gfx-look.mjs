@@ -14,14 +14,14 @@ export const LOOK = Object.freeze({
   // 太陽弧線（odin-gfx-world.mjs ARC）：正午過後走得快一點，下午影子就拉長；最高點不變（日照表照它算的）
   arc: Object.freeze({ turn: 0.25, snap: 0.08, rest: 0.3 }),
   // [直射, 天光] 幾倍；天光的顏色。day：太陽高於 25 度；dusk：貼著地平線；night：月光。中間連續內插
-  day: Object.freeze({ sun: Object.freeze([1.12, 0.96, 0.7]), sky: Object.freeze([0.82, 0.9, 1.04]) }),
-  dusk: Object.freeze({ sun: Object.freeze([1.3, 0.76, 0.44]), sky: Object.freeze([0.98, 0.76, 0.7]) }),
+  day: Object.freeze({ sun: Object.freeze([1.1, 0.95, 0.68]), sky: Object.freeze([0.86, 0.94, 1.08]) }),
+  dusk: Object.freeze({ sun: Object.freeze([1.2, 0.94, 0.52]), sky: Object.freeze([0.94, 0.86, 0.84]) }),
   night: Object.freeze({ sun: Object.freeze([0.8, 0.95, 1.1]), sky: Object.freeze([0.64, 0.74, 0.86]) }),
   model: 0.5, // 房屋吃到幾成（牆的明暗原本就夠，全吃會太黑）
   actor: Object.freeze({ air: 0.85, most: 0.14, floor: 0.72 }), // 角色吃到的環境色（odin-gfx-actor.mjs ACTOR 原本 0.6、0.07）；floor：最暗幾成（原本 0.6；地面明暗拉開了，影子裡、夜裡的角色和怪要看得清楚）
   stone: Object.freeze({ bump: 0.85, pit: 0.35, near: 16, far: 60, unit: 18, scale: 2 }), // 凹凸、縫的暗、多遠開始淡、多遠就不讀；放第幾格（odin-map-stacks.mjs 那一格是疊圖用的，一般貼圖那一面空著）；圖集縮幾倍
   depth: Object.freeze({ mips: 3, clear: 14, blur: 45, low: 10, near: 24, far: 330, day: Object.freeze([0.5, 0.64, 0.92]), dusk: Object.freeze([0.86, 0.5, 0.42]), night: Object.freeze([0.1, 0.15, 0.34]) }),
-  skill: Object.freeze({ radius: 11, day: 0.4, night: 0.42, spill: 0.75 }),
+  skill: Object.freeze({ radius: 11, day: 0.22, night: 0.42, spill: 0.75 }),
   lamp: Object.freeze({ ground: 1.6, color: Object.freeze([1.25, 0.88, 0.46]), halo: 1.5 }),
 });
 
@@ -40,12 +40,12 @@ export function lookLight(now, look, { elev, night, clear = 1 }) {
 // 遠處淡進去的顏色與距離（原廠霧）：back＝鏡頭拉遠多少格
 export const farAir = (h, back) => ({ near: LOOK.depth.near + back, far: LOOK.depth.far + back, rgb: blend(LOOK.depth, h) });
 
-// ---- 地面凹凸：圖集亮度當高低。每張地磚佔 258 點（邊 1 點），取樣不跨出自己那一格。rg＝往 u、v 哪邊高，b＝比四周低多少（石縫）
+// ---- 地面凹凸：圖集亮度當高低。每張地磚佔 258 點（邊 1 點；高清貼圖包放大一倍，uCell 說一格幾點），取樣不跨出自己那一格。rg＝往 u、v 哪邊高，b＝比四周低多少（石縫）
 const NL = JSON.parse('"\\n"'); // 同 odin-gfx-glsl.mjs
-export const STONE_BAKE_FS = ['#version 300 es', 'precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uSrc; uniform vec2 uSize; // 圖集幾點',
-  'float h(vec2 p, vec2 cell) { return dot(textureLod(uSrc, clamp(p, cell + 1.5, cell + 256.5) / uSize, 0.0).rgb, vec3(0.3, 0.5, 0.2)); }',
-  'void main() { vec2 p = vUv * uSize, cell = floor(p / 258.0) * 258.0, g = vec2(0.0); float mean = 0.0, own = h(p, cell);',
-  '  for (int i = 0; i < 16; i++) { float a = float(i) * 0.7853982 + (i > 7 ? 0.3926991 : 0.0), r = i > 7 ? 5.0 : 2.0; vec2 d = vec2(cos(a), sin(a)); float v = h(p + d * r, cell); g += d * v; mean += v; }',
+export const STONE_BAKE_FS = ['#version 300 es', 'precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uSrc; uniform vec2 uSize; uniform float uCell; // 圖集幾點、一格幾點',
+  'float h(vec2 p, vec2 cell) { return dot(textureLod(uSrc, clamp(p, cell + 1.5 * uCell / 258.0, cell + 256.5 * uCell / 258.0) / uSize, 0.0).rgb, vec3(0.3, 0.5, 0.2)); }',
+  'void main() { vec2 p = vUv * uSize, cell = floor(p / uCell) * uCell, g = vec2(0.0); float mean = 0.0, own = h(p, cell);',
+  '  for (int i = 0; i < 16; i++) { float a = float(i) * 0.7853982 + (i > 7 ? 0.3926991 : 0.0), r = (i > 7 ? 5.0 : 2.0) * uCell / 258.0; vec2 d = vec2(cos(a), sin(a)); float v = h(p + d * r, cell); g += d * v; mean += v; }',
   '  o = vec4(clamp(g * 0.9, -1.0, 1.0) * 0.5 + 0.5, clamp((mean / 16.0 - own) * 5.0, 0.0, 1.0), 1.0); }'].join(NL);
 // 地面片段（光影包那一版 worldGround 之後再加工；錨點不見回 null＝照原本的）。貼圖怎麼轉都對：用螢幕上相鄰兩點推出貼圖和世界的關係
 const STONE = [
@@ -74,12 +74,12 @@ export function createStone({ gl, WebGL, glState, vs }) {
   return {
     get tex() { return tex; },
     ready(atlas) {
-      if (!atlas || atlas === of) return tex; of = atlas; const w = Math.ceil(atlas.w / LOOK.stone.scale), h = Math.ceil(atlas.h / LOOK.stone.scale); p ??= WebGL.createShaderProgram.call(WebGL, gl, vs, STONE_BAKE_FS);
+      if (!atlas || atlas === of) return tex; of = atlas; const k = LOOK.stone.scale * atlas.cell / 258, w = Math.ceil(atlas.w / k), h = Math.ceil(atlas.h / k); p ??= WebGL.createShaderProgram.call(WebGL, gl, vs, STONE_BAKE_FS);
       if (tex) gl.deleteTexture(tex); tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + LOOK.stone.unit); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       const fb = gl.createFramebuffer(), was = { fb: glState.fb, vp: [...glState.viewport], p: glState.program, b: glState.buffer, blend: gl.isEnabled(gl.BLEND), depth: gl.isEnabled(gl.DEPTH_TEST) };
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
-      gl.useProgram(p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlas.tex); gl.uniform1i(p.uniform.uSrc, 0); gl.uniform2f(p.uniform.uSize, atlas.w, atlas.h);
+      gl.useProgram(p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlas.tex); gl.uniform1i(p.uniform.uSrc, 0); gl.uniform2f(p.uniform.uSize, atlas.w, atlas.h); gl.uniform1f(p.uniform.uCell, atlas.cell);
       const v = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(p.attribute.aPosition); gl.vertexAttribPointer(p.attribute.aPosition, 2, gl.FLOAT, false, 0, 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); gl.deleteVertexArray(v); gl.deleteBuffer(b);
       gl.bindFramebuffer(gl.FRAMEBUFFER, was.fb); gl.deleteFramebuffer(fb); gl.viewport(...was.vp); if (was.blend) gl.enable(gl.BLEND); if (was.depth) gl.enable(gl.DEPTH_TEST); gl.bindBuffer(gl.ARRAY_BUFFER, was.b); gl.useProgram(was.p); return tex;

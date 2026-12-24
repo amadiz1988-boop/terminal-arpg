@@ -12,7 +12,7 @@ export const BAKE_LIGHT = Object.freeze({ sun: Object.freeze([1.06, 0.86, 0.58])
 export const BAKE_FLOOR = 0.7;
 // 烘焙檔的網址：執行時載入（odin-gfx.mjs loadBake）和開場／彩虹橋預載（opening-preload.mjs）用同一個，才會命中瀏覽器快取。
 export const BAKE_ROOT = '/ro/client/gfx-bake/';
-export const BAKE_MANIFEST = `${BAKE_ROOT}manifest.json?v=8463152d55ad`; // 內容 sha256 前 12 碼（test-g211-odin-gfx.mjs 比對）：不帶版本會一直拿到邊緣與瀏覽器快取的舊清單
+export const BAKE_MANIFEST = `${BAKE_ROOT}manifest.json?v=a28d6a1d6cc0`; // 內容 sha256 前 12 碼（test-g211-odin-gfx.mjs 比對）：不帶版本會一直拿到邊緣與瀏覽器快取的舊清單
 export const bakeImageUrl = entry => `${BAKE_ROOT}${entry.file}?v=${String(entry.sha256).slice(0, 12)}`;
 // 世界光影包（odin-gfx-world.mjs；樣品，預設關）。放在這裡：背景載圖（odin-rbl-worker-loads.mjs）、開場預載（opening-preload.mjs）、舞台要用同一份開關與網址。wide：長邊超過幾格的大面不合併頂點
 export const WORLD_PACK = Object.freeze({ on: false, wide: 4, files: Object.freeze(['sun', 'ind', 'atlas', 'verts']) });
@@ -31,6 +31,14 @@ export function lookOf(search = globalThis.location?.search ?? '', store = null)
 }
 export const worldOf = entry => { const w = entry?.world; return w?.v === 4 && WORLD_PACK.files.every(k => typeof w[k]?.file === 'string' && w[k].sha256) ? w : null; };
 export const worldUrl = f => `${BAKE_ROOT}${f.file}?v=${String(f.sha256).slice(0, 12)}`; // 同 bakeImageUrl：內容換了網址就換
+// 場景貼圖包（odin-map-textures.mjs；樣品，預設關）。同上：?tex=new 打開、?tex=old 關掉，記在這支裝置上
+export const TEX_PACK = Object.freeze({ on: false });
+export function texOn(search = globalThis.location?.search ?? '', store = null) {
+  let q = null; try { q = new URLSearchParams(search).get('tex'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
+  try { if (q === 'old' || q === 'new') store.setItem('g8l-tex', q); else q = store.getItem('g8l-tex'); } catch { /* 存不了：只照網址 */ }
+  return q === 'new' || (q !== 'old' && TEX_PACK.on);
+}
+export const texLimit = gl => (gl?.getExtension('WEBGL_compressed_texture_astc') ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 0); // 收不收 ASTC；收的話一張最大多大
 
 // 錨點換一次；不是恰好一處就回 null。
 export function replaceOnce(source, anchor, replacement) {
