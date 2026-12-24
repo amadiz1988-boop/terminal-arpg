@@ -81,18 +81,6 @@
           "description": "有著'漂流者'意義的, 電動迴轉式的多連發火器\n系列:  格林機槍\n攻擊: 50\n重量: 230\n武器等級: 2\n要求等級: 55\n裝備: 神槍手"
         },
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 4369,
           "aegisName": "Venatu_Card",
           "name": "紅凡娜圖卡片",
@@ -121,6 +109,10 @@
         {
           "amount": 672,
           "ratePerTenThousand": 150
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 5
         },
         {
           "amount": 1000,
@@ -166,18 +158,6 @@
           "description": "拉長槍身而提高精確度的來福槍。\n爆擊+20%, 攻擊速度-3%。\n攻擊時低幾率觸發5級百步穿楊。\n系列: 來福槍\n攻擊: 150\n重量: 100\n武器等級: 3\n要求等級: 70\n裝備: 神槍手"
         },
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 4369,
           "aegisName": "Venatu_Card",
           "name": "紅凡娜圖卡片",
@@ -206,6 +186,10 @@
         {
           "amount": 672,
           "ratePerTenThousand": 150
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 5
         },
         {
           "amount": 1000,
@@ -251,18 +235,6 @@
           "description": "在普通的鎧甲上賦予強烈的防禦力,是神秘古代的人造物品,只是每當防禦力+時身體會變的笨拙是缺點。\nMHP+50\n和鐵製鎧甲一起裝備時DEF+5,MHP+150。\n系列: 飾品\n防禦: 1      重量: 100\n裝備: 劍士系列/商人系列/盜賊系列 可以裝備"
         },
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 4369,
           "aegisName": "Venatu_Card",
           "name": "紅凡娜圖卡片",
@@ -291,6 +263,10 @@
         {
           "amount": 672,
           "ratePerTenThousand": 150
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 5
         },
         {
           "amount": 1000,
@@ -336,18 +312,6 @@
           "description": "在普通的鎧甲上賦予強烈的防禦力,是神秘古代的人造物品,只是每當防禦力+時身體會變的笨拙是缺點。\nMHP+50\n和鐵製鎧甲一起裝備時DEF+5,MHP+150。\n系列: 飾品\n防禦: 1      重量: 100\n裝備: 劍士系列/商人系列/盜賊系列 可以裝備"
         },
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 4369,
           "aegisName": "Venatu_Card",
           "name": "紅凡娜圖卡片",
@@ -376,6 +340,10 @@
         {
           "amount": 672,
           "ratePerTenThousand": 150
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 5
         },
         {
           "amount": 500,
@@ -421,18 +389,6 @@
           "description": "有著'漂流者'意義的, 電動迴轉式的多連發火器\n系列:  格林機槍\n攻擊: 50\n重量: 230\n武器等級: 2\n要求等級: 55\n裝備: 神槍手"
         },
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 4369,
           "aegisName": "Venatu_Card",
           "name": "紅凡娜圖卡片",
@@ -461,6 +417,10 @@
         {
           "amount": 672,
           "ratePerTenThousand": 750
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 25
         },
         {
           "amount": 1000,
@@ -506,18 +466,6 @@
           "description": "把之前來福槍的攻擊力飛躍式的強化, 名稱的意義是給予敵人 \"人生黃昏的\" 意思\nHit+10, 必殺攻擊+10%。\n系列: 來福槍\n攻擊: 150\n重量: 75\n武器等級: 2\n要求等級: 56\n裝備: 神槍手"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4370,
           "aegisName": "Dimik_Card",
           "name": "迪靡克卡片",
@@ -546,6 +494,10 @@
         {
           "amount": 672,
           "ratePerTenThousand": 150
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 5
         },
         {
           "amount": 2500,
@@ -591,18 +543,6 @@
           "description": "手槍型獵槍, 截斷槍的前身部分, 命中率下跌,但攻擊速度快.\n射擊打擊. HIT -5, 攻擊速度提高提高20%.\n系列: 霰彈槍\n攻擊: 80\n重量: 70\n武器等級: 3\n要求等級: 70\n裝備: 神槍手"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4370,
           "aegisName": "Dimik_Card",
           "name": "迪靡克卡片",
@@ -631,6 +571,10 @@
         {
           "amount": 672,
           "ratePerTenThousand": 150
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 5
         },
         {
           "amount": 2500,
@@ -676,18 +620,6 @@
           "description": "在普通的鎧甲上賦予強烈的防禦力,是神秘古代的人造物品,只是每當防禦力+時身體會變的笨拙是缺點。\nMHP+50\n和鐵製鎧甲一起裝備時DEF+5,MHP+150。\n系列: 飾品\n防禦: 1      重量: 100\n裝備: 劍士系列/商人系列/盜賊系列 可以裝備"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4370,
           "aegisName": "Dimik_Card",
           "name": "迪靡克卡片",
@@ -716,6 +648,10 @@
         {
           "amount": 672,
           "ratePerTenThousand": 150
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 5
         },
         {
           "amount": 2500,
@@ -761,18 +697,6 @@
           "description": "在普通的鎧甲上賦予強烈的防禦力,是神秘古代的人造物品,只是每當防禦力+時身體會變的笨拙是缺點。\nMHP+50\n和鐵製鎧甲一起裝備時DEF+5,MHP+150。\n系列: 飾品\n防禦: 1      重量: 100\n裝備: 劍士系列/商人系列/盜賊系列 可以裝備"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4370,
           "aegisName": "Dimik_Card",
           "name": "迪靡克卡片",
@@ -801,6 +725,10 @@
         {
           "amount": 672,
           "ratePerTenThousand": 150
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 5
         },
         {
           "amount": 500,

@@ -400,18 +400,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 22,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 2297,
           "aegisName": "Goblini_Mask",
           "name": "哥布靈面具",
@@ -468,6 +456,10 @@
         {
           "amount": 60,
           "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 22
         },
         {
           "amount": 9,
@@ -570,18 +562,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 110,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 2297,
           "aegisName": "Goblini_Mask",
           "name": "哥布靈面具",
@@ -638,6 +618,10 @@
         {
           "amount": 60,
           "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 110
         },
         {
           "amount": 9,
@@ -1183,18 +1167,6 @@
           "description": "以訂單方式製作的稍微稀有的手槍, 據說真品上刻有製作人的姓名\nHit -10\n系列: 手槍\n攻擊: 70\n重量: 50\n武器等級: 2\n要求等級: 55\n裝備: 神槍手"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 62,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4156,
           "aegisName": "Steam_Goblin_Card",
           "name": "噴射哥布靈卡片",
@@ -1227,6 +1199,10 @@
         {
           "amount": 250,
           "ratePerTenThousand": 160
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 62
         }
       ]
     }

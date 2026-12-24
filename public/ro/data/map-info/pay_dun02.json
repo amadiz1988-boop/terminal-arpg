@@ -446,18 +446,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 30,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 1214,
           "aegisName": "Dagger_",
           "name": "大駒短劍",
@@ -500,6 +488,10 @@
           "ratePerTenThousand": 2750
         },
         {
+          "amount": 275,
+          "ratePerTenThousand": 30
+        },
+        {
           "amount": 9,
           "ratePerTenThousand": 350
         },
@@ -539,18 +531,6 @@
       ],
       "drops": [
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 13,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4035,
           "aegisName": "Hydra_Card",
           "name": "海葵卡片",
@@ -564,6 +544,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 13
+        },
         {
           "amount": 35,
           "ratePerTenThousand": 2750
@@ -616,18 +600,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 1214,
           "aegisName": "Dagger_",
           "name": "大駒短劍",
@@ -668,6 +640,10 @@
         {
           "amount": 116,
           "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 150
         },
         {
           "amount": 9,
@@ -773,18 +749,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 35,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 2285,
           "aegisName": "Apple_Of_Archer",
           "name": "蘋果頭飾",
@@ -837,6 +801,10 @@
         {
           "amount": 116,
           "ratePerTenThousand": 2250
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 35
         },
         {
           "amount": 9,
@@ -1160,18 +1128,6 @@
           "description": "會散發出神秘藍色光芒的舊箱子,打開的話好像有什麼東西會跑出來似的。\n\n重量: 20"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4159,
           "aegisName": "Nine_Tail_Card",
           "name": "九尾狐卡片",
@@ -1204,6 +1160,10 @@
         {
           "amount": 250,
           "ratePerTenThousand": 175
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 50
         }
       ]
     }

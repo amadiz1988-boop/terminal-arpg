@@ -69,18 +69,6 @@
           "description": "在地面上滾動的石頭\n重量: 3"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 19,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4153,
           "aegisName": "Crab_Card",
           "name": "卡拉蟹卡片",
@@ -109,6 +97,10 @@
         {
           "amount": 125,
           "ratePerTenThousand": 500
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 19
         }
       ]
     },
@@ -182,18 +174,6 @@
           "description": "皮革製成的防風眼鏡。\n系列: 頭具\n位置: 頭中上\n防禦: 5  重量: 30\n裝備: 劍士系列/弓箭手系列/商人系列/盜賊系列"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 16,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4186,
           "aegisName": "Raggler_Card",
           "name": "奈吉鳥卡片",
@@ -226,6 +206,10 @@
         {
           "amount": 500,
           "ratePerTenThousand": 45
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 16
         }
       ]
     },
@@ -267,18 +251,6 @@
           "description": "皮革製成的防風眼鏡。\n系列: 頭具\n位置: 頭中上\n防禦: 5  重量: 30\n裝備: 劍士系列/弓箭手系列/商人系列/盜賊系列"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 80,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4186,
           "aegisName": "Raggler_Card",
           "name": "奈吉鳥卡片",
@@ -311,6 +283,10 @@
         {
           "amount": 500,
           "ratePerTenThousand": 225
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 80
         }
       ]
     },
@@ -384,18 +360,6 @@
           "description": "在地面上滾動的石頭\n重量: 3"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 9,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4273,
           "aegisName": "Shellfish_Card",
           "name": "貝殼魔靈卡片",
@@ -428,6 +392,10 @@
         {
           "amount": 125,
           "ratePerTenThousand": 500
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 9
         }
       ]
     },

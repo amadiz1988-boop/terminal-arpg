@@ -527,6 +527,7 @@ const browserFiles = [
   "refine-contract.mjs",
   "refine-frozen-ui.mjs",
   "refine-session.mjs",
+  "refine-ten.css",
   "refine-ui.css",
   "refine-ui.mjs",
   "rift-viewer/rift-core.js",

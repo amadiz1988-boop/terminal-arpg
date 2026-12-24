@@ -199,18 +199,6 @@
       ],
       "drops": [
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 13,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 1408,
           "aegisName": "Pike_",
           "name": "步兵長矛",
@@ -251,6 +239,10 @@
         {
           "amount": 500,
           "ratePerTenThousand": 30
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 13
         },
         {
           "amount": 34,
@@ -405,18 +397,6 @@
           "description": "非常傳神且做的不錯的刀。\n系列: 雙手刀  攻擊: 60\n重量: 100\n武器等級: 1\n要求等級: 4\n裝備: 劍士系列"
         },
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4037,
           "aegisName": "Snake_Card",
           "name": "青蛇卡片",
@@ -437,6 +417,10 @@
         {
           "amount": 9,
           "ratePerTenThousand": 800
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 100
         },
         {
           "amount": 74,
@@ -478,18 +462,6 @@
       ],
       "drops": [
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 500,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4037,
           "aegisName": "Snake_Card",
           "name": "青蛇卡片",
@@ -514,6 +486,10 @@
         {
           "amount": 9,
           "ratePerTenThousand": 4000
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 500
         },
         {
           "amount": 74,

@@ -479,18 +479,6 @@
           "description": "神聖的聖職者所戴的帽子。\nMDEF+3。\n系列: 頭具  防禦: 10\n位置: 上  重量: 10\n裝備: 服事系列"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 44,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4297,
           "aegisName": "Cruiser_Card",
           "name": "玩具士兵卡片",
@@ -523,6 +511,10 @@
         {
           "amount": 1500,
           "ratePerTenThousand": 3
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 44
         }
       ]
     },

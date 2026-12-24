@@ -341,18 +341,6 @@
           "description": "把手用木頭所做成的跳繩,被那個把手不小心打到頭部的話會留淚的.\n增加必殺攻擊20%。\n系列: 鞭子  攻擊: 120\n重量: 40\n武器等級: 3\n要求等級: 30\n裝備: 舞孃"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 58,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 1443,
           "aegisName": "Scarlet_Spear",
           "name": "緋紅色長矛",
@@ -385,6 +373,10 @@
         {
           "amount": 60,
           "ratePerTenThousand": 900
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 58
         },
         {
           "amount": 1500,
@@ -434,18 +426,6 @@
           "description": "把手用木頭所做成的跳繩,被那個把手不小心打到頭部的話會留淚的.\n增加必殺攻擊20%。\n系列: 鞭子  攻擊: 120\n重量: 40\n武器等級: 3\n要求等級: 30\n裝備: 舞孃"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 290,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4224,
           "aegisName": "Stem_Worm_Card",
           "name": "灰森靈卡片",
@@ -466,6 +446,10 @@
         {
           "amount": 60,
           "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 290
         },
         {
           "amount": 1500,

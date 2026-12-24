@@ -81,18 +81,6 @@
           "description": "亡者前往天國時頭上出現的光環,配帶時並不會有隱匿的效果。\n對聖屬性的攻擊,可-15% 的傷害度。\n系列: 頭具  防禦: 0\n位置: 上  重量: 10\n裝備: 全職業"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4193,
           "aegisName": "Lude_Card",
           "name": "南瓜魂卡片",
@@ -117,6 +105,10 @@
         {
           "amount": 153,
           "ratePerTenThousand": 500
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 5
         },
         {
           "amount": 1000,
@@ -186,18 +178,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 5113,
           "aegisName": "Angry_Mouth",
           "name": "憤怒的嘴",
@@ -242,6 +222,10 @@
         {
           "amount": 161,
           "ratePerTenThousand": 150
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 5
         }
       ]
     },
@@ -525,18 +509,6 @@
       ],
       "drops": [
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 2718,
           "aegisName": "Lunatic_Brooch",
           "name": "瘋兔別針",
@@ -587,6 +559,10 @@
           "ratePerTenThousand": 2522
         },
         {
+          "amount": 550,
+          "ratePerTenThousand": 50
+        },
+        {
           "amount": 10,
           "ratePerTenThousand": 1
         }
@@ -617,18 +593,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
         {
           "itemId": 2718,
           "aegisName": "Lunatic_Brooch",
@@ -680,6 +644,10 @@
           "ratePerTenThousand": 10000
         },
         {
+          "amount": 550,
+          "ratePerTenThousand": 250
+        },
+        {
           "amount": 10,
           "ratePerTenThousand": 5
         }
@@ -721,18 +689,6 @@
           "defense": 1,
           "slots": 0,
           "description": "模樣很怪異的假面。看起來相當可怕,用途在於捉弄整人。\n系列: 頭具  防禦: 1\n位置: 中,下\n重量: 10\n裝備: 初學者以外的全職業"
-        },
-        {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
         },
         {
           "itemId": 1229,
@@ -783,6 +739,10 @@
         {
           "amount": 890,
           "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 50
         }
       ]
     }

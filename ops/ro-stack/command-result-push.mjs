@@ -25,7 +25,7 @@ export const RECEIPT_OMIT_KEYS = Object.freeze({ service_storage_deposit: STORAG
 // odin_strike: a page back from a cut line within the seconds before it lands still learns what was struck.
 export const STATIC_RECEIPT_ACTIONS = Object.freeze(['allocate_stat_point', 'allocate_skill_point', 'odin_strike',
   'service_job_change', 'service_shop_buy', 'service_shop_sell',
-  'service_refine_item', 'service_card_synthesis', 'service_enter', ...Object.keys(RECEIPT_OMIT_KEYS), ...GACHA_ACTIONS,
+  'service_refine_item', 'refine_ten', 'service_card_synthesis', 'service_enter', ...Object.keys(RECEIPT_OMIT_KEYS), ...GACHA_ACTIONS,
   ...Object.keys(AUCTION_ACTIONS), ...WEB_OWN_ACTIONS]);
 // G8L-211 W-HUNT-a (P-ASYNC-5 §2.3, §6; control ruling 2): the go-farm route receipt. Key = action + kind + version: `hunt`, and
 // `world_map_teleport` intentVersion 2 kind 'farm' (v1 and town keep NULL: their result_json holds the TP fence marker). Only these

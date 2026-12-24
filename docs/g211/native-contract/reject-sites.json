@@ -78,8 +78,8 @@
   },
   {
    "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_audit_unavailable#3",
-   "rule": "U",
-   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+   "rule": "R0",
+   "why": "fixture_learn_skill: the pending audit row could not be written, before the player mutation begins and before pc_skill; nothing executed"
   },
   {
    "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::atcommand_execution_failed#2",
@@ -89,7 +89,17 @@
   {
    "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_audit_unavailable#4",
    "rule": "R0",
-   "why": "fixture_learn_skill: the pending audit row could not be written, before the player mutation begins and before pc_skill; nothing executed"
+   "why": "fixture_strike: the pending audit row could not be written, before the admission, the group and the power; nothing executed"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::atcommand_execution_failed#3",
+   "rule": "R0",
+   "why": "fixture_strike: no monster of the group found room, so none came and the power is as it was (mob_swarm_call returned 0)"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::test_fixture_audit_unavailable#5",
+   "rule": "U",
+   "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
   },
   {
    "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command_reason::outcome == AtCommandExecutionResult::PERMISSION_DENIED ? \"atcommand_permission_denied\" : \"atcommand_execution_failed\"",
@@ -145,6 +155,11 @@
    "key": "src/map/persistent_agent_fixture.cpp::process_prepare_m1_acceptance_fixture::reject_command_reason::m1_fixture_audit_unavailable",
    "rule": "U",
    "why": "GM test-fixture path (is_test only, never a player command); mutation/audit ordering not audited in N3a-Q"
+  },
+  {
+   "key": "src/map/persistent_agent_fixture.cpp::process_test_fixture_atcommand::reject_command::result",
+   "rule": "R0",
+   "why": "the admission itself failed (view admission for fixture_battleconf, revision admission for every other command): the row is still QUEUED, nothing executed"
   },
   {
    "key": "src/map/persistent_agent_journey.cpp::m1_settle_cancelled_farm::persistent_agent_state_cancel_service_command::SERVICE_CANCELLED",
@@ -210,6 +225,11 @@
    "key": "src/map/persistent_agent_player.cpp::process_explore::reject_command::PersistentOwnershipResult::STORAGE_ERROR",
    "rule": "R0",
    "why": "G8L-211 explore N2: failed durable terminal confirmation precedes explore_go (odin_eye shape); fallback rejects only the command row, with the walk, PCBLOCK and the explore field unchanged."
+  },
+  {
+   "key": "src/map/persistent_agent_player.cpp::process_item_lock::reject_command::PersistentOwnershipResult::STORAGE_ERROR",
+   "rule": "R0",
+   "why": "item_lock: failed durable terminal confirmation precedes the favorite change (odin_eye shape); fallback rejects only the command row, with the slot unchanged."
   },
   {
    "key": "src/map/persistent_agent_service.cpp::restore_service_entry_interrupted::fail_service::SERVICE_ENTRY_RESTART_INTERRUPTED",
@@ -577,6 +597,22 @@
     "CARD_SYNTHESIS_INPUT_DELETE_FAILED": {
      "rule": "R1:PARTIAL_KNOWN",
      "why": "card synthesis: a failed pc_delitem stops before any pc_additem; earlier input lines may already be consumed. No reward, refund, or automatic retry; expose the explicit failure and reconcile inventory."
+    },
+    "ITEM_LOCKED": {
+     "rule": "R0",
+     "why": "the player's lock (item_lock): checked on every sold / synthesis / refine material slot before the first mutation"
+    },
+    "STORAGE_FULL": {
+     "rule": "R1:PARTIAL_KNOWN",
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor zero fee, no storage ticket consumed): no item moved and opening charges no resources; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+    },
+    "STORAGE_STACK_FULL": {
+     "rule": "R1:PARTIAL_KNOWN",
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor zero fee, no storage ticket consumed): no item moved and opening charges no resources; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
+    },
+    "STORAGE_ITEM_REJECTED": {
+     "rule": "R1:PARTIAL_KNOWN",
+     "why": "storage after \"Use Storage\" (npc/custom/g8l_service_hub.txt F_KafStor zero fee, no storage ticket consumed): no item moved and opening charges no resources; clean_reject writes the receipt with zenyBefore/zenyAfter and storageTicketsBefore/After (the same code before the claim is R0)"
     }
    }
   },
@@ -644,6 +680,11 @@
    "key": "src/map/persistent_agent_service_job.cpp::process_service_job_change::persistent_agent_state_fail_service::failure",
    "rule": "R0",
    "why": "job snapshot after == before and not JOB_CHANGE_RESULT_UNKNOWN (otherwise UNCERTAIN + quarantine)"
+  },
+  {
+   "key": "src/map/persistent_agent_service_refine.cpp::process_refine_ten::reject_command::PersistentOwnershipResult::STORAGE_ERROR",
+   "rule": "R0",
+   "why": "refine_ten: the failed cooldown write or terminal confirmation precedes pc_refine_worn (odin_eye shape); fallback rejects only the command row, with every worn item unchanged."
   },
   {
    "key": "src/map/persistent_agent_store_command.cpp::persistent_agent_state_teleport_char_lost::sql::WORLD_MAP_TELEPORT_PREPARE_LOST",

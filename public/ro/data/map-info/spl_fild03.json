@@ -102,18 +102,6 @@
           "description": "戴著時可讓你全力衝刺的戒指, 不過會有相當程度的反作用力；\n技能的變動詠唱時間-10%, 不過技能後延遲+5%。\n系列: 飾品\n防禦: 0      重量: 10\n裝備: 進階2轉"
         },
         {
-          "itemId": 6224,
-          "aegisName": "Bradium",
-          "name": "鈽鐳礦石",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在灰暗的塵世所發現的堅硬金屬之一, 雖硬度過高不易精練, 但經過不斷的研究後最近可用於武器強化上。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
-        },
-        {
           "itemId": 15043,
           "aegisName": "Black_Wing_Suits",
           "name": "惡魔羽翼戰袍",
@@ -139,6 +127,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 1
+        },
         {
           "amount": 250,
           "ratePerTenThousand": 150
@@ -195,18 +187,6 @@
           "description": "戴著時可讓你全力衝刺的戒指, 不過會有相當程度的反作用力；\n技能的變動詠唱時間-10%, 不過技能後延遲+5%。\n系列: 飾品\n防禦: 0      重量: 10\n裝備: 進階2轉"
         },
         {
-          "itemId": 6224,
-          "aegisName": "Bradium",
-          "name": "鈽鐳礦石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在灰暗的塵世所發現的堅硬金屬之一, 雖硬度過高不易精練, 但經過不斷的研究後最近可用於武器強化上。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
-        },
-        {
           "itemId": 15043,
           "aegisName": "Black_Wing_Suits",
           "name": "惡魔羽翼戰袍",
@@ -232,6 +212,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 5
+        },
         {
           "amount": 250,
           "ratePerTenThousand": 750
@@ -344,18 +328,6 @@
           "description": "通常稱之謂三叉戟的雙手矛, 即輕便又實用\n系列: 矛 攻擊: 112\n重量: 70\n武器等級: 2\n要求等級: 50\n裝備: 進階劍士系列"
         },
         {
-          "itemId": 6224,
-          "aegisName": "Bradium",
-          "name": "鈽鐳礦石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在灰暗的塵世所發現的堅硬金屬之一, 雖硬度過高不易精練, 但經過不斷的研究後最近可用於武器強化上。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
-        },
-        {
           "itemId": 2862,
           "aegisName": "Forest_Orb",
           "name": "叢林王靈球",
@@ -393,6 +365,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 5
+        },
         {
           "amount": 233,
           "ratePerTenThousand": 1750
@@ -481,18 +457,6 @@
           "description": "具有神聖意涵之戒指, 會受特定能量感應而更強化其能力,\nINT+2、 DEX+1；\n使用治癒術、藥水投擲、光耀之堂技能後, 有有機率觸發了戒指的能力時, 有3秒鐘治癒術、藥水投擲、光耀之堂技能的HP恢復效果+20%；MDEF+2。\n系列: 飾品\n防禦: 0      重量: 10\n要求等級: 70\n裝備: 進階2轉"
         },
         {
-          "itemId": 6224,
-          "aegisName": "Bradium",
-          "name": "鈽鐳礦石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在灰暗的塵世所發現的堅硬金屬之一, 雖硬度過高不易精練, 但經過不斷的研究後最近可用於武器強化上。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
-        },
-        {
           "itemId": 2257,
           "aegisName": "Snowy_Horn",
           "name": "獸角頭飾",
@@ -537,6 +501,10 @@
         {
           "amount": 140,
           "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 5
         }
       ]
     },
@@ -622,18 +590,6 @@
           "description": "擁有可減低敵人精神力之手杖；\nMATK+170, INT+3, Dex+2, SP恢復力+8%；\n魔法攻擊時, 有機率以自己為中心點, 對半徑 11*11格子內的所有敵人可減少 SP20%；\n精煉值為 10以上時, 對19*19格子內的所有敵人可減少 SP60%。\n系列: 手杖  攻擊: 80\n重量: 50\n武器等級: 4\n要求等級: 70\n裝備: 進階魔法師/服事系列"
         },
         {
-          "itemId": 6224,
-          "aegisName": "Bradium",
-          "name": "鈽鐳礦石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在灰暗的塵世所發現的堅硬金屬之一, 雖硬度過高不易精練, 但經過不斷的研究後最近可用於武器強化上。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
-        },
-        {
           "itemId": 4463,
           "aegisName": "Tendrilion_Card",
           "name": "三角狂獅獸卡片",
@@ -654,6 +610,10 @@
         {
           "amount": 250,
           "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 5
         },
         {
           "amount": 250,

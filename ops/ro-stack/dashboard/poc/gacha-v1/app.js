@@ -104,7 +104,7 @@ function playFilm(next, base, plate) {
 }
 
 // ---------- demo draws ----------
-const machineKeys = () => Object.keys(pools.machines);
+const machineKeys = () => Object.keys(pools.machines).filter((k) => k !== 'refine'); // the material machine is off sale (user 2026-12-24); Native refuses it
 const weighted = (list, w) => { let r = Math.random() * list.reduce((s, x) => s + w(x), 0); for (const x of list) { r -= w(x); if (r <= 0) return x; } return list[list.length - 1]; };
 const itemImage = id => id === 'gacha-currency' ? Object.assign(el('img'), {src: COIN, alt: ''}) : window.roAssetResolver.createItemIconImage(id);
 function refineCost(n) { return previewGachaCost('refine', 1, n); }
