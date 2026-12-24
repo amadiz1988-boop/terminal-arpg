@@ -28,13 +28,14 @@ const MUTANTS = [
   ['第一波就全部挖出來', PRINTS, 'b.wave === 1 ? (big ? 4 : mid ? 3 : 1) : big ? 3 : 1', '99', '大招: 一套規則'],
   ['不先落在怪腳下', PRINTS, '? near.shift() : [0, 0]', '? null : [0, 0]', '大招: 一套規則'],
   ['坑的總數沒有上限', PRINTS, '> T.pits && rush());', '> 1e9 && rush());', '大招: 一套規則'],
+  ['畫的面積沒有上限', PRINTS, '> T.area && rush());', '> 1e9 && rush());', '大招: 一套規則'],
   ['名額滿了新的就挖不出來', PRINTS, 'let add = Math.min(most - b.pits.length,', 'let add = Math.min(T.pits - blasts.reduce((n, q) => n + (held(q) ? q.pits.length : 0), 0), most - b.pits.length,', '大招: 一套規則'],
   ['讓出名額的那塊不填平', PRINTS, 'if (b.hurry) b.late +=', 'if (false) b.late +=', '大招: 一套規則'],
   ['沙塊撒到圖外面被切一刀', PRINTS, 'Math.max(0, F - half * 0.85)', '9', '大招: 一套規則'],
   ['雪地也打出坑', TOUCH, 'if (world.look(x, z) === LOOK.sand) world.blast(', 'if (soft(x, z)) world.blast(', '大招: 照範圍'],
   ['坑長到草地上', PRINTS, 'if (gap > far && sandy(q[0] + x, q[1] + z))', 'if (gap > far)', '大招: 打在沙地和草地'],
   ['草地那一邊也畫', PRINTS, 'only ? Number(only(X, Z)) : ink', 'ink', '大招: 打在沙地和草地'],
-  ['圓圈外也畫', PRINTS, '1 - 2 * (b + 1) / n)) > 1))', '1 - 2 * (b + 1) / n)) > 9))', '大招: 打在沙地和草地'],
+  ['什麼都沒有的格子也畫', PRINTS, '(xa, xb, za, zb) => !b.marks.some(', '(xa, xb, za, zb) => false && !b.marks.some(', '大招: 一套規則'],
   ['光照實從畫面下方來（坑看成土堆）', PRINTS, 'up = Math.max(Math.abs(away), 0.35)', 'up = away', '大招: 光'],
   // 真的 WebGL2 印坑、貼地（那一條自己讀檔案，所以改壞的那一處用環境變數帶過去）
   ['不看太陽，沒有亮面暗面', PRINTS, 'uLamp.z * dot(g, uLamp.xy)', '0.0 * dot(g, uLamp.xy)', '大招: 真的 WebGL2'],
@@ -45,8 +46,17 @@ const MUTANTS = [
   // 大招：塵
   ['塵的片數沒有上限', TOUCH, 'if (sum <= PART.billow) break; a[o + 6]', 'break; a[o + 6]', '大招的塵: 貼地滾的'],
   ['怪一倒地就把大招的塵擠掉', TOUCH, 'if (on.wave && !under) ring(', 'if (on.wave) ring(', '大招的塵: 貼地滾的'],
-  ['草地、石板的反應也換掉', TOUCH, 'const d = dusty(look); put(waves,', 'const d = true; put(waves,', '大招的塵: 貼地滾的'],
-  ['平衡器減量時塵還在', TOUCH, 'if (!any || given < 1 || w.dirty) return;', 'if (!any || w.dirty) return;', '大招的塵: 畫在人物之前'],
+  ['草地、石板的反應也換掉', TOUCH, 'const d = dusty(look), secs', 'const d = true, secs', '大招的塵: 貼地滾的'],
+  ['草地、石板的反應被白光蓋完就沒了', TOUCH, 'last: Object.freeze([0.55, 2.3, 2.4, 2.3, 1.6, 2.3])', 'last: Object.freeze([0.55, 2.3, 0.7, 2.3, 0.7, 2.3])', '大招的塵: 貼地滾的'],
+  ['平衡器減量時塵還在', TOUCH, 'if (!any || given <= 0.5 || w.dirty) return;', 'if (!any || w.dirty) return;', '大招的塵: 畫在人物之前'],
+  // 平衡器第 2 級起整組關
+  ['整組關時人物之後還在畫', TOUCH, 'if (!(few > 0)) { if (logic.people.length) logic.clear(); return 0; }', '', '平衡器: 給 0 成'],
+  ['整組關時地上的還在畫', TOUCH, 'if (!(given > 0)) return; if (on.print) {', 'if (on.print) {', '平衡器: 給 0 成'],
+  ['關著時打中的回來才補', TOUCH, 'if (!(given > 0) || (type && ', 'if ((type && ', '平衡器: 給 0 成'],
+  ['關著時腳印不會老', TOUCH, 'prints.prints.step(dt, plan.gust); if (few > 0) logic.step(', 'if (few > 0) prints.prints.step(dt, plan.gust); if (few > 0) logic.step(', '平衡器: 給 0 成'],
+  // 幾個人同時放大招
+  ['疊在一起的大招每塊都整塊畫', PRINTS, 'if (big) bury(b, R * 0.9);', '', '大招: 大的整片翻過去'],
+  ['小招也把大的挖掉', PRINTS, 'if (big) bury(b, R * 0.9);', 'bury(b, R * 0.9);', '大招: 大的整片翻過去'],
   // 雨與命中
   ['雨天每一步都濺', TOUCH, 'if (t - p.ringAt < T.ringMs) return;', '', '雨: 腳邊'],
   ['水花從腳邊也冒', TOUCH, 'if (y < E.top * T.shoulder) continue;', '', '雨: 頭肩'],

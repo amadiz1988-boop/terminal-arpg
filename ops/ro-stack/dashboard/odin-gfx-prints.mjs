@@ -13,7 +13,7 @@ const NL = JSON.parse('"\\n"'); // a line break the stage bundler does not fold 
 export const PRINTS = Object.freeze({
   max: 448, life: 28, gust: 1.3, // 腳印與拖痕最多幾片（滿了蓋掉最舊的）、幾秒被風填平、陣風最大時快幾倍（1＋這個）
   near: 0.26, worn: 0.35, // 新的踩在舊的上面（中心差這麼近）：舊的只剩幾成。同一塊地來回走不會越疊越深
-  blasts: 5, patch: 9, pits: 24, rush: 2.2, brim: 0.7, // 大招痕跡最多幾塊、一塊最多切成幾片見方（貼著起伏的地）、全部加起來最多幾個坑；滿了就讓最舊的那塊先填平（幾秒內），新的照樣打得出來；沙塊可以滾到範圍外幾格。打在差不多同一個地方＝同一塊繼續打，不另外疊一層
+  blasts: 5, patch: 9, pits: 24, area: 300, rush: 2.2, brim: 0.7, // 大招痕跡最多幾塊、一塊最多切成幾片見方（貼著起伏的地）、全部加起來最多幾個坑、幾平方格（7 格的大招一塊約 256＝手機一整個畫面，所以占滿畫面的同時只留一塊）；滿了就讓最舊的那塊先填平（幾秒內），新的照樣打得出來；沙塊可以滾到範圍外幾格。打在差不多同一個地方＝同一塊繼續打，不另外疊一層
 });
 export const KIND = Object.freeze({ shoe: 0, paw: 1, claw: 2, dots: 3, round: 4, crawl: 5, pit: 6, drag: 7, blast: 8 }); // 鞋印、獸掌、鳥爪、小點、圓印（波利）、爬行的拖痕、倒地的坑、被擊退的拖痕、大招
 const SPAN = [[0.15, 0.27], [0.2, 0.2], [0.2, 0.24], [0.26, 0.2], [0.42, 0.42], null, [1.25, 1.25], [0.22, 0.62]]; // 一步一個的：大小 1 時的半寬、半長（格）；著色器裡的形狀同一個單位
@@ -23,7 +23,7 @@ const FLOATS = 9, QUAD = FLOATS * 6, WAY = [0, 1, 2, 0, 2, 3], ROOM = PRINTS.max
 
 // 痕跡表（沒有 WebGL，node 直接測）。height(x, z)＝那一點地面多高（往上為正）；sandy(x, z)＝那一點是不是沙（坑只在沙地，到草地、石板的邊上就慢慢沒了）
 export function createPrints(height, sandy = () => true) {
-  const T = PRINTS, data = new Float32Array(ROOM * QUAD), born = new Float64Array(ROOM).fill(-Infinity), at = new Float32Array(ROOM * 2), kinds = new Uint8Array(ROOM), blasts = Array.from({ length: T.blasts }, () => ({ x: 0, z: 0, R: 0, n: 0, born: -Infinity, late: 0, hurry: false, pits: [], jobs: [], fresh: false, lit: -1 })), dirty = [];
+  const T = PRINTS, data = new Float32Array(ROOM * QUAD), born = new Float64Array(ROOM).fill(-Infinity), at = new Float32Array(ROOM * 2), kinds = new Uint8Array(ROOM), blasts = Array.from({ length: T.blasts }, () => ({ x: 0, z: 0, R: 0, n: 0, born: -Infinity, late: 0, hurry: false, area: 0, pits: [], marks: [], jobs: [], fresh: false, lit: -1 })), dirty = [];
   let head = 0, clock = 0, dice = 11; const roll = () => { dice = (Math.imul(dice, 1664525) + 1013904223) >>> 0; return dice / 4294967296; };
   const touched = i => { let r = dirty.find(d => i >= d[0] - 8 && i <= d[1] + 8); if (!r) { if (dirty.length < 8) { dirty.push([i, i]); return; } r = dirty.at(-1); } r[0] = Math.min(r[0], i); r[1] = Math.max(r[1], i); }; // 要重傳的幾段 [從, 到]，最多 8 段
   // 第 i 片：四個角 [世界 x, z, 形狀座標 u, v, 什麼時候留下的]、種類（＋0.5＝左腳／有腳的爬行）、多深、往前的角度
@@ -33,14 +33,22 @@ export function createPrints(height, sandy = () => true) {
     touched(i);
   }
   const next = () => { const i = head; head = (head + 1) % T.max; return i; }, fade = (i, k) => { for (let o = i * QUAD + 7, c = 0; c < 6; c++, o += FLOATS) data[o] *= k; touched(i); };
-  // 一塊方的切成 n×n 片：中心、往前的方向、半寬半長（世界）、形狀座標的半寬半長。only：四個角各自照那裡是不是沙（四角都不是的、整片在圓圈外的寫 -1＝不畫）
-  function patches(n, slot, x, z, fx, fz, w, l, hw, hl, kind, ink, angle, only = null) {
+  // 一塊方的切成 n×n 片：中心、往前的方向、半寬半長（世界）、形狀座標的半寬半長。大招用的兩樣：only 四個角各自照那裡是不是沙、bare 這一片（中心量起的 x0～x1、z0～z1）是不是什麼都沒有；四角都不是沙的、什麼都沒有的寫 -1＝不畫
+  function patches(n, slot, x, z, fx, fz, w, l, hw, hl, kind, ink, angle, only = null, bare = null) {
     const corner = (a, b) => { const u = 2 * a / n - 1, v = 2 * b / n - 1, X = x + v * l * fx - u * w * fz, Z = z + v * l * fz + u * w * fx; return [X, Z, u * hw, v * hl, clock, only ? Number(only(X, Z)) : ink]; }; // 右手邊＝(−fz, fx)
-    for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const q = [corner(a, b), corner(a + 1, b), corner(a + 1, b + 1), corner(a, b + 1)]; if (only && (q.every(c => !c[5]) || Math.hypot(Math.max(0, 2 * a / n - 1, 1 - 2 * (a + 1) / n), Math.max(0, 2 * b / n - 1, 1 - 2 * (b + 1) / n)) > 1)) for (const c of q) c[5] = -1; quad(slot(b * n + a), q, kind, ink, angle); }
+    for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const q = [corner(a, b), corner(a + 1, b), corner(a + 1, b + 1), corner(a, b + 1)]; if (only && (q.every(c => !c[5]) || bare((2 * b / n - 1) * l, (2 * (b + 1) / n - 1) * l, (2 * a / n - 1) * w, (2 * (a + 1) / n - 1) * w))) for (const c of q) c[5] = -1; quad(slot(b * n + a), q, kind, ink, angle); }
   }
   const age = b => clock - b.born + b.late, held = b => !b.hurry && age(b) < T.life; // late：趕著填平的那幾塊多老了幾秒；held：還佔著名額的
   const left = b => { const u = Math.min(1, Math.max(0, (age(b) / T.life - 0.15) / 0.75)); return 1 - u * u * (3 - 2 * u); }; // 還剩幾成：前 4 秒不變、約 25 秒填平
   const oldest = not => blasts.filter(b => b !== not && held(b)).sort((a, b) => a.born - b.born)[0];
+  const covers = (b, k = blasts.indexOf(b) * T.patch ** 2 + T.max) => { let on = 0; for (let i = k; i < k + b.n; i++) if (data[i * QUAD + 7] >= 0) on++; return on * (2 * b.F / b.side) ** 2; }; // 這一塊真的要畫幾平方格
+  // 大招把整片翻過去：別塊落在 (x, z) 半徑 r 裡的那幾格不再畫（邊上那一圈淡過去）。幾個人同時放，同一塊地也只畫一層
+  function bury(b, r) {
+    for (const [k, o] of blasts.entries()) if (o !== b && left(o) > 0.01) {
+      const first = T.max + k * T.patch ** 2; for (let i = first; i < first + o.n; i++) { let hit = false, on = false; for (let c = 0, q = i * QUAD; c < 6; c++, q += FLOATS) { if (data[q + 7] > 0 && Math.hypot(data[q] - b.x, data[q + 2] - b.z) < r) { data[q + 7] = 0; hit = true; } on ||= data[q + 7] > 0; } if (hit) { if (!on) for (let c = 0, q = i * QUAD + 7; c < 6; c++, q += FLOATS) data[q] = -1; touched(i); } }
+      o.area = covers(o);
+    }
+  }
   return {
     data, left, get clock() { return clock; }, get dirty() { return dirty.length > 0; },
     // 走一格：風大填得快
@@ -58,19 +66,21 @@ export function createPrints(height, sandy = () => true) {
     blast(x, z, R, spots = []) {
       for (let i = 0; i < T.max; i++) if (clock - born[i] < T.life) { const d = Math.hypot(at[i * 2] - x, at[i * 2 + 1] - z); if (d < R) fade(i, d < R * 0.8 ? 0 : 0.35); }
       let k = blasts.findIndex(b => held(b) && Math.hypot(b.x - x, b.z - z) < 0.5 * b.R && R < b.R + 0.6); const again = k >= 0; if (!again) { k = 0; blasts.forEach((b, i) => { if (age(b) > age(blasts[k])) k = i; }); }
-      const b = blasts[k], first = T.max + k * T.patch ** 2, F = again ? b.F : R + T.brim; if (!again) { const n = Math.min(T.patch, Math.max(3, Math.ceil(2 * F / 1.2))); Object.assign(b, { x, z, R, F, n: n * n, wave: 0, late: 0, hurry: false, turned: false, pits: [], jobs: [], fresh: true, lit: -1 }); patches(n, i => first + i, x, z, 1, 0, F, F, 1, 1, KIND.blast + Math.min(F, 15) / 16, 1, 0, sandy); }
-      b.born = clock; b.wave++; for (let i = first; i < first + b.n; i++) { born[i] = clock; for (let c = 0, o = i * QUAD + 6; c < 6; c++, o += FLOATS) data[o] = clock; touched(i); }
+      const b = blasts[k], first = T.max + k * T.patch ** 2, F = again ? b.F : R + T.brim; if (!again) { const n = Math.min(T.patch, Math.max(3, Math.ceil(2 * F / 1.2))); Object.assign(b, { x, z, R, F, side: n, n: n * n, wave: 0, late: 0, hurry: false, turned: false, pits: [], marks: [], jobs: [], fresh: true, lit: -1 }); }
+      b.born = clock; b.wave++; const put = (cx, cz, r, kind, turn) => { b.jobs.push([cx, cz, r, kind, turn]); b.marks.push([cx, cz, kind < 0 ? r : kind === 3 ? r * 0.9 : r / CRATER.edge * 0.92]); }; // marks：印過的東西在哪、多大（那幾格才畫）
       // 小（1～2 格）一個坑；中（3～5 格）錯開幾個；大（6 格以上，或同一個地方打到第三波）整片翻亂再落 8～12 個。一波一波來，不是一次全出現；沙塊撒在每個坑邊，大的外圈再散一些
-      const strew = (cx, cz, half) => { const c = Math.min(1, Math.max(0, F - half * 0.85) / Math.max(1e-6, Math.hypot(cx, cz))); b.jobs.push([cx * c, cz * c, half, 3, roll() * 6.2832]); };
-      const big = R >= 6 || b.wave >= 3, mid = R >= 3, most = big ? 12 : mid ? 5 : 3; if (big && !b.turned) { b.turned = true; b.jobs.push([0, 0, F, -1, roll() * 9]); for (let i = 0; i < 9; i++) { const a = (i + roll()) / 9 * 6.2832, d = R * (0.72 + 0.3 * roll()); strew(Math.cos(a) * d, Math.sin(a) * d, 0.8 + 0.7 * roll()); } }
+      const strew = (cx, cz, half) => { const c = Math.min(1, Math.max(0, F - half * 0.85) / Math.max(1e-6, Math.hypot(cx, cz))); put(cx * c, cz * c, half, 3, roll() * 6.2832); };
+      const big = R >= 6 || b.wave >= 3, mid = R >= 3, most = big ? 12 : mid ? 5 : 3; if (big && !b.turned) { b.turned = true; put(0, 0, F, -1, roll() * 9); for (let i = 0; i < 9; i++) { const a = (i + roll()) / 9 * 6.2832, d = R * (0.72 + 0.3 * roll()); strew(Math.cos(a) * d, Math.sin(a) * d, 0.8 + 0.7 * roll()); } }
       const near = spots.map(([a, c]) => [a - x, c - z]).filter(([a, c]) => Math.hypot(a, c) < R * 0.8 && sandy(a + x, c + z)); let add = Math.min(most - b.pits.length, b.wave === 1 ? (big ? 4 : mid ? 3 : 1) : big ? 3 : 1);
       const rush = () => { const o = oldest(b); if (o) o.hurry = true; return o; }; while (blasts.reduce((n, q) => n + (q === b || held(q) ? q.pits.length : 0), add) > T.pits && rush()); if (blasts.filter(q => held(q)).length >= T.blasts) rush(); // 名額滿了、或下一塊沒地方放：最舊的先填平
       for (; add > 0; add--) {
         const r = big ? Math.min(1.9, Math.max(0.6, R * (0.09 + 0.16 * roll() ** 1.3))) : mid ? R * (0.17 + 0.15 * roll() ** 1.3) : R * (b.pits.length ? 0.28 : 0.5); let to = b.pits.length || mid || big ? near.shift() : [0, 0];
         if (!to) { let far = -1; for (let go = 0; go < 6; go++) { const a = roll() * 6.2832, d = Math.sqrt(roll()) * (R - r * 1.5), q = [Math.cos(a) * d, Math.sin(a) * d], gap = Math.min(9, ...b.pits.map(o => Math.hypot(o[0] - q[0], o[1] - q[1]) - o[2])); if (gap > far && sandy(q[0] + x, q[1] + z)) { far = gap; to = q; } } } // 沒有怪的地方：挑離別的坑最遠的
-        if (!to) continue; const d = Math.hypot(...to), lim = Math.max(0, R - r * 1.5); if (d > lim) to = [to[0] * lim / d, to[1] * lim / d]; b.pits.push([...to, r]); b.jobs.push([to[0], to[1], r, Math.floor(roll() * 3), roll() * 6.2832]);
+        if (!to) continue; const d = Math.hypot(...to), lim = Math.max(0, R - r * 1.5); if (d > lim) to = [to[0] * lim / d, to[1] * lim / d]; b.pits.push([...to, r]); put(to[0], to[1], r, Math.floor(roll() * 3), roll() * 6.2832);
         for (let i = r > 0.9 ? 3 : 2; i > 0; i--) { const a = roll() * 6.2832, e = r * (1.0 + 0.7 * roll()); strew(to[0] + Math.cos(a) * e, to[1] + Math.sin(a) * e, 0.7 + 0.6 * roll()); }
       }
+      patches(b.side, i => first + i, b.x, b.z, 1, 0, F, F, 1, 1, KIND.blast + Math.min(F, 15) / 16, 1, 0, sandy, (xa, xb, za, zb) => !b.marks.some(([mx, mz, r]) => Math.hypot(Math.max(xa - mx, 0, mx - xb), Math.max(za - mz, 0, mz - zb)) < r));
+      if (big) bury(b, R * 0.9); b.area = covers(b); while (blasts.reduce((n, q) => n + (q === b || held(q) ? q.area : 0), 0) > T.area && rush()); // 畫得到的面積也有上限
     },
     blasts, // jobs：還沒印到圖上的 [中心 x, z, 半徑, 第幾款（0～2 坑、3 散落的沙塊、-1 整片翻亂）, 轉幾度]，installPrints 的 bake 拿去印
     // 還看得見的在哪幾段：[第一片, 幾片]
@@ -117,10 +127,10 @@ export const PRINT_VS = [
   '#version 300 es',
   '// g8l print vs',
   'precision highp float; layout(location = 0) in vec3 aPos; layout(location = 1) in vec4 aMark; layout(location = 2) in vec2 aInk; // 位置｜(形狀座標 u, v, 種類＋0.5, 留下的時刻)｜(多深, 往前的角度)',
-  'uniform mat4 uMV; uniform mat4 uP; uniform vec4 uNow; uniform vec3 uSun; // (現在, 幾秒填平, 霧起, 霧迄)｜光從哪邊來（世界 x, z）、多斜（水平是垂直的幾倍）',
+  'uniform mat4 uMV; uniform mat4 uP; uniform vec4 uNow; uniform vec3 uSun; // (現在, 幾秒填平, 霧起, 霧迄)｜光從哪邊來（世界 x, z）、平衡器給幾成（收掉時淡出，不是啪一下不見）',
   'out vec4 vP; out vec4 vK;',
   'void main() {',
-  '  float age = (uNow.x - aMark.w) / uNow.y, u = clamp((age - 0.15) / 0.75, 0.0, 1.0), k = aInk.x * (aMark.z > 7.5 ? 1.0 : 1.0 - u * u * (3.0 - 2.0 * u)); vec4 e = uMV * vec4(aPos, 1.0); float far = length(e.xyz), kind = floor(aMark.z); // 前 4 秒不變，後半段淡得快，約 25 秒看不見',
+  '  float age = (uNow.x - aMark.w) / uNow.y, u = clamp((age - 0.15) / 0.75, 0.0, 1.0), k = aInk.x * uSun.z * (aMark.z > 7.5 ? 1.0 : 1.0 - u * u * (3.0 - 2.0 * u)); vec4 e = uMV * vec4(aPos, 1.0); float far = length(e.xyz), kind = floor(aMark.z); // 前 4 秒不變，後半段淡得快，約 25 秒看不見',
   '  k *= 1.0 - smoothstep(uNow.z, uNow.w, far); vec4 p = uP * e, q = uP * vec4(e.xyz * (1.0 - (kind > 7.5 ? 0.6 : 0.3) / far), 1.0); p.z = q.z / q.w * p.w; gl_Position = aInk.x > (kind > 7.5 ? -0.5 : 0.0) ? p : vec4(2.0, 2.0, 2.0, 1.0); // 往鏡頭靠一點：不會和地面搶',
   '  vec2 f = kind > 7.5 ? vec2(1.0, 0.0) : vec2(cos(aInk.y), sin(aInk.y)); vP = vec4(aMark.xy, dot(uSun.xy, vec2(-f.y, f.x)), dot(uSun.xy, f)); vK = vec4(kind, k, kind > 7.5 ? fract(aMark.z) * 16.0 : fract(aMark.z) > 0.25 ? -1.0 : 1.0, kind == 5.0 ? 0.0 : kind > 7.5 ? aInk.y : fract(aMark.w * 0.731 + aInk.y) * 6.2832);',
   '}',
@@ -190,8 +200,8 @@ export function installPrints({ gl, glState, WebGL, height, sandy }) {
     return { dig: make(PIT_FS, ['uAt', 'uTurn', 'uArt']), lit: make(LIT_FS, ['uAt', 'uTurn', 'uField', 'uLamp', 'uHow']), vao: gl.createVertexArray(), pits: sheet(2 * S, 4, gl.CLAMP_TO_EDGE, art[0]), sand: sheet(S, 6, gl.REPEAT, art[1]) };
   }
   // 清畫面之前叫（PostProcess.prepare，和角色影子的遮罩同一個時機：不會把畫到一半的畫面存出去再讀回來）：把這一格新打出來的坑印上去，亮暗過時的重算
-  function bake() {
-    main = true; let due = null; for (const b of prints.blasts) { const k = prints.left(b); if (b.jobs.length || b.tex && k > 0.01 && (Math.abs(k - b.lit) > 0.02 || aim[0] * b.lamp[0] + aim[1] * b.lamp[1] < 0.99)) (due ??= []).push([b, k]); }
+  function bake(on = true) { // on＝false：平衡器整組關，不重算亮暗（回來那一格再算）
+    main = true; let due = null; if (on) for (const b of prints.blasts) { const k = prints.left(b); if (b.jobs.length || b.tex && k > 0.01 && (Math.abs(k - b.lit) > 0.02 || aim[0] * b.lamp[0] + aim[1] * b.lamp[1] < 0.99)) (due ??= []).push([b, k]); }
     if (prints.dirty && vao) send(); if (!due && (pit || !art)) return 0; if (!pit && !art) { load(); return 0; } const { fb, program } = glState, view = [...glState.viewport], func = [...glState.blend], blend = gl.isEnabled(gl.BLEND), depth = gl.isEnabled(gl.DEPTH_TEST); let n = 0;
     gl.activeTexture(gl.TEXTURE11); if (!pit) { pit = tools(); art = null; asked = false; } gl.bindVertexArray(pit.vao); gl.disable(gl.DEPTH_TEST); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     for (const [b, k] of due ?? []) {
@@ -211,12 +221,12 @@ export function installPrints({ gl, glState, WebGL, height, sandy }) {
     prints, bake, load, get drawn() { return drawn; },
     free() { for (const b of prints.blasts) drop(b); prints.clear(); if (vao) { gl.deleteVertexArray(vao); gl.deleteBuffer(buf); } vao = buf = null; }, // 換圖：下一次踩到沙地再建
     lost() { vao = buf = pit = null; for (const b of prints.blasts) { b.tex = b.fb = b.skin = b.skinFb = null; b.born = -Infinity; b.jobs = []; } }, // 換新的 WebGL 環境：印好的圖沒了，那幾塊就不畫
-    // 地面畫完之後叫。sun：光從哪邊來 [世界 x, z（合起來長 1）, 多斜]；fog：[起, 迄]；snow：雪地
-    draw(view, proj, sun, fog, snow) {
+    // 地面畫完之後叫。sun：光從哪邊來 [世界 x, z（合起來長 1）, 多斜]；fog：[起, 迄]；snow：雪地；ink：幾成（1＝照原樣）
+    draw(view, proj, sun, fog, snow, ink = 1) {
       if (main) { main = false; lampOf(view, sun, aim); } drawn = 0; const live = prints.live(); if (!live.length) return; if (!vao) build();
       const blend = gl.isEnabled(gl.BLEND), depth = gl.isEnabled(gl.DEPTH_TEST), func = [...glState.blend], prev = glState.program, mask = glState.depthMask;
       if (prints.dirty) send(); gl.bindVertexArray(vao);
-      gl.useProgram(prog); gl.uniformMatrix4fv(loc.uMV, false, view); gl.uniformMatrix4fv(loc.uP, false, proj); gl.uniform3f(loc.uSun, sun[0], sun[1], sun[2]); gl.uniform4f(loc.uNow, prints.clock, T.life, fog[0], fog[1]); gl.uniform1i(loc.uField, 11);
+      gl.useProgram(prog); gl.uniformMatrix4fv(loc.uMV, false, view); gl.uniformMatrix4fv(loc.uP, false, proj); gl.uniform3f(loc.uSun, sun[0], sun[1], ink); gl.uniform4f(loc.uNow, prints.clock, T.life, fog[0], fog[1]); gl.uniform1i(loc.uField, 11);
       if (snow) gl.uniform3f(loc.uShade, 1.15, 1, 0.72); else gl.uniform3f(loc.uShade, 0.88, 1, 1.12);
       gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.DST_COLOR, gl.SRC_COLOR, gl.ZERO, gl.ONE);
       for (const [first, n] of live) {

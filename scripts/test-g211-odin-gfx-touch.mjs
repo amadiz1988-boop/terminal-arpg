@@ -120,11 +120,24 @@ void test('大招: 一套規則、大小不同——小的一個坑、中的 3�
   assert.ok(big.many.every((n, i) => !i || n > big.many[i - 1] || n === 12) && big.many[0] < 8 && big.many[3] >= 8 && big.many[3] <= 12, `${big.many}`); assert.deepEqual(waves(7.5, 9).many.at(-1), 12, 'and never more');
   const turned = b => b.jobs.filter(j => j[3] < 0).length; assert.deepEqual([small.b, mid.b, big.b].map(turned), [0, 0, 1], 'only the big one turns the whole ground over, once'); assert.equal(big.b.jobs[0][3], -1, 'and before its pits'); assert.equal(turned(waves(2.5, 3).b), 1, 'a small one that keeps hitting the same spot does too');
   for (const { b } of [small, mid, big]) for (const [x, z, r] of b.pits) assert.ok(Math.hypot(x, z) + r <= b.R + 1e-6 && r > 0.3, 'inside the range'); for (const { b } of [small, mid, big]) for (const [x, z, half, kind] of b.jobs) assert.ok(kind < 0 || Math.hypot(x, z) + (kind === 3 ? half * 0.85 : 0) <= b.F + 1e-6, 'nothing printed past the edge of its sheet'); const sizes = big.b.pits.map(q => q[2]); assert.ok(Math.max(...sizes) > 1.5 * Math.min(...sizes), 'not all alike');
+  for (const [say, { b }, most] of [['small', small, 0.95], ['mid', mid, 0.8]]) { // 只畫有東西的那幾格
+    const p = createPrints(() => 0); p.blast(10, 10, b.R); const q = p.blasts[0], first = PRINTS.max * 54, cell = 2 * q.F / q.side; let on = 0; for (let i = 0; i < q.n; i++) { const xs = [0, 1, 2, 3, 4, 5].map(k => p.data[first + i * 54 + k * 9] - 10), zs = [0, 1, 2, 3, 4, 5].map(k => p.data[first + i * 54 + k * 9 + 2] - 10), ink = p.data[first + i * 54 + 7], gap = Math.min(...q.marks.map(([x, z, r]) => Math.hypot(Math.max(Math.min(...xs) - x, 0, x - Math.max(...xs)), Math.max(Math.min(...zs) - z, 0, z - Math.max(...zs))) - r)); if (ink >= 0) on++; assert.equal(ink >= 0, gap < 0, `${say}: patch ${i} is drawn only when something reaches it (${gap.toFixed(2)})`); }
+    assert.ok(on > 0 && on * cell * cell < most * (2 * q.F) ** 2, `${say}: ${on} of ${q.n}`); }
   const foes = [[12, 11], [8.5, 9]], hit = waves(3.5, 1, [...foes, [30, 30]]).b.pits; for (const [i, [x, z]] of foes.entries()) near(Math.hypot(hit[i][0] + 10 - x, hit[i][1] + 10 - z), 0, 1e-6, 'under the ones it hit'); assert.ok(hit.every(([x, z]) => Math.hypot(x, z) < 3.5), 'not under one far outside');
   // 一直放大招：新的每次都打得出坑，占著名額的最多 24 個；滿了讓最舊的那塊先填平（2.2 秒內），不是新的沒有、也不是舊的「啪」一下不見
   const p = createPrints(() => 0), held = () => p.blasts.filter(b => !b.hurry && p.clock - b.born + b.late < PRINTS.life), sum = () => held().reduce((n, b) => n + b.pits.length, 0); let most = 0;
-  for (let k = 0; k < 9; k++) { for (let i = 0; i < 4; i++) { p.blast(k * 40, 0, 7.5); most = Math.max(most, sum()); p.step(0.6, 0); } const mine = p.blasts.find(b => b.x === k * 40); assert.equal(mine.pits.length, 12, `blast ${k} still digs its pits`); assert.ok(!mine.hurry); } assert.ok(most <= PRINTS.pits && most > 12, `${most} at most`);
-  const old = createPrints(() => 0); for (let k = 0; k < 3; k++) for (let i = 0; i < 4; i++) old.blast(k * 40, 0, 7.5); const [first] = old.blasts; assert.ok(first.hurry && old.blasts.slice(1, 3).every(b => !b.hurry), 'the oldest makes room'); assert.equal(old.live().filter(r => r[0] >= PRINTS.max).length, 3, 'still there, filling in'); old.step(PRINTS.rush * 0.5, 0); assert.ok(first.late > PRINTS.life * 0.4 && old.live().length === 3); old.step(PRINTS.rush * 0.6, 0); assert.equal(old.live().length, 2, 'filled in within two seconds or so');
+  for (let k = 0; k < 12; k++) { for (let i = 0; i < 2; i++) { p.blast(k * 40, 0, 4.5); most = Math.max(most, sum()); p.step(0.6, 0); } const mine = p.blasts.find(b => b.x === k * 40); assert.ok(mine.pits.length >= 4, `blast ${k} still digs its pits`); assert.ok(!mine.hurry); } assert.ok(most <= PRINTS.pits && most > 12, `${most} at most`);
+  // 占滿畫面的大招同時只留一塊：坑那一層最多大約畫一整個畫面
+  const old = createPrints(() => 0), area = () => old.blasts.reduce((n, b) => n + (!b.hurry && old.clock - b.born + b.late < PRINTS.life ? b.area : 0), 0); for (let i = 0; i < 4; i++) old.blast(0, 0, 7.5); const [first] = old.blasts; assert.ok(first.area > 200 && first.area < PRINTS.area && !first.hurry, `${first.area} cells`); for (let k = 0; k < 2; k++) old.blast(60 + k * 20, 0, 2.5); assert.ok(first.hurry && old.blasts.slice(1, 3).every(b => !b.hurry && b.area < 45), 'the oldest makes room'); assert.ok(area() <= PRINTS.area);
+  assert.equal(old.live().filter(r => r[0] >= PRINTS.max).length, 3, 'still there, filling in'); old.step(PRINTS.rush * 0.5, 0); assert.ok(first.late > PRINTS.life * 0.4 && old.live().length === 3); old.step(PRINTS.rush * 0.6, 0); assert.equal(old.live().length, 2, 'filled in within two seconds or so'); for (let k = 0; k < 8; k++) { old.blast(200 + k * 40, 0, 7.5); assert.ok(area() <= PRINTS.area, `${area()}`); assert.equal(old.blasts.filter(b => !b.hurry && b.area > 150 && old.clock - b.born < 1).length, 1, 'one that fills the screen at a time'); }
+});
+
+void test('大招: 大的整片翻過去，底下別塊的那幾格就不畫——三個人同時放大招，坑也只疊一層；小的落在大的上面不會挖掉它', () => {
+  const p = createPrints(() => 0), boxes = () => p.blasts.flatMap((b, k) => (p.left(b) > 0.01 ? Array.from({ length: b.n }, (_, i) => (PRINTS.max + k * PRINTS.patch ** 2 + i) * 54).filter(o => p.data[o + 7] >= 0).map(o => { const v = d => Array.from({ length: 6 }, (_, c) => p.data[o + c * 9 + d]); return [Math.min(...v(0)), Math.max(...v(0)), Math.min(...v(2)), Math.max(...v(2))]; }) : []));
+  const layers = (cx, cz, r) => { const all = boxes(); let n = 0, sum = 0, most = 0; for (let x = -r; x <= r; x += 0.31) for (let z = -r; z <= r; z += 0.31) if (Math.hypot(x, z) < r) { const k = all.filter(q => cx + x > q[0] && cx + x < q[1] && cz + z > q[2] && cz + z < q[3]).length; n++; sum += k; most = Math.max(most, k); } return [sum / n, most]; };
+  for (const [x, z] of [[0, 0], [5, 0], [2.5, 4.6]]) p.blast(x, z, 7.5); assert.equal(p.blasts.filter(b => p.left(b) > 0.01).length, 3, 'three separate ones'); assert.equal(layers(2.5, 4.6, 4)[1], 1, 'one layer under the newest'); const [mean] = layers(2.5, 4.6, 7.5); assert.ok(mean < 1.4, `${mean.toFixed(2)} layers over its whole range`);
+  const shrunk = p.blasts.find(b => b.x === 0); let on = 0; for (let i = 0; i < shrunk.n; i++) if (p.data[(PRINTS.max + p.blasts.indexOf(shrunk) * PRINTS.patch ** 2 + i) * 54 + 7] >= 0) on++; near(shrunk.area, on * (2 * shrunk.F / shrunk.side) ** 2, 1e-6, 'and it counts for less'); assert.ok(p.take().length <= 8);
+  const q = createPrints(() => 0); for (let i = 0; i < 4; i++) q.blast(0, 0, 7.5); const [big] = q.blasts, before = big.area; q.blast(5, 0, 2.5); assert.equal(big.area, before, 'a small one lands on top of it');
 });
 
 void test('大招: 打在沙地和草地的交界——坑只長在沙那一邊，到邊上慢慢沒了；整片都不是沙的格子不畫', () => {
@@ -153,13 +166,20 @@ void test('大招: 照範圍掀開沙——以落點為中心、大小跟著技�
   for (const id of areaIds()) for (const level of [1, 5, 11]) { const r = cast(id, level); for (const b of r.blasts) assert.ok(b.slice(0, 3).every(Number.isFinite) && b[2] <= TOUCH.widest + 0.5 && b[3].flat().every(Number.isFinite), `skill ${id}`); assert.ok(!r.dust || r.dust[5] <= TOUCH.dust); }
 });
 
-void test('大招的塵: 貼地滾的全場最多 24 片，新的一波拿到完整的份、舊的 0.2 秒內讓掉；怪同時倒地不會把它擠掉；草地、石板照舊', () => {
+void test('大招的塵: 貼地滾的全場最多 16 片，新的一波拿到完整的份、舊的 0.2 秒內讓掉；怪同時倒地不會把它擠掉；草地、石板沒有這層塵，但也撐得比白光久', () => {
   const me = someone(10, 10, { objecttype: 0 }), foes = Array.from({ length: 5 }, (_, i) => someone(8 + i, 12)), w = world([me, ...foes], { area: () => ({ r: 7, x: 10, z: 10 }) }), dust = () => rows(w.logic.waves, 3).filter(r => r[4] > 0 && !r[6]);
   let t = w.run(0, 600); const cast = (list = foes) => { for (const f of list) { w.logic.cast(f.GID, me.GID, 85); w.logic.hit(900, f, t + 10); } };
   for (let k = 0; k < 6; k++) { cast(); t = w.run(t, 100); const now = dust(); assert.ok(now.reduce((n, r) => n + r[4], 0) <= PART.billow, `wave ${k}: ${now.map(r => r[4])}`); assert.equal(now.at(-1)[4], PART.billow - 2, 'the newest has all of its dust'); const old = rows(w.logic.waves, 3).filter(r => r[6]); assert.ok(old.every(r => r[6] <= now.at(-1)[3] + 0.001 && r[6] > r[3]), 'the ones before it give way from that moment'); t = w.run(t, 500); }
   for (const f of foes) f.action = ACTION.DIE; t = w.run(t, 400); assert.equal(dust().length, 1, 'five bodies falling into it raise no rings of their own'); assert.equal(dust()[0][5], TOUCH.dust); assert.ok(w.logic.waves.n <= MAX.waves);
-  const alone = world([me, someone(11, 10)]); let u = alone.run(0, 600); alone.logic.people[1].e.action = ACTION.DIE; u = alone.run(u, 400); const [small] = rows(alone.logic.waves, 3); assert.equal(small[4], 4, 'one body: a small puff'); alone.run(u, TOUCH.dustS * 1000 + 300); assert.equal(alone.logic.waves.n, 0, 'settled');
-  for (const soil of [LOOK.grass, LOOK.stone]) { const three = [11, 12, 9].map(x => someone(x, 11)), g = world([me, ...three], { soil }); const v = g.run(0, 600); for (const f of three) { g.logic.cast(f.GID, me.GID, 83); g.logic.hit(900, f, v + 10); } g.run(v, 100); const [r] = rows(g.logic.waves, 3); near(r[4], 0.3, 1e-6, 'a ring from near the middle, as before'); near(r[7], 0.7, 1e-6, 'and as short as before'); }
+  const alone = world([me, someone(11, 10)]); let u = alone.run(0, 600); alone.logic.people[1].e.action = ACTION.DIE; u = alone.run(u, 400); const [small] = rows(alone.logic.waves, 3); assert.equal(small[4], 4, 'one body: a small puff'); alone.run(u, TOUCH.last[LOOK.sand] * 1000 + 300); assert.equal(alone.logic.waves.n, 0, 'settled');
+  for (const soil of [LOOK.grass, LOOK.stone]) { const three = [11, 12, 9].map(x => someone(x, 11)), g = world([me, ...three], { soil }); const v = g.run(0, 600); for (const f of three) { g.logic.cast(f.GID, me.GID, 83); g.logic.hit(900, f, v + 10); } g.run(v, 100); const [r] = rows(g.logic.waves, 3); near(r[4], 0.3, 1e-6, 'no rolling dust'); assert.ok(r[7] >= 1.5, 'still falling when the flash of the skill (about a second) is over'); }
+});
+
+void test('平衡器: 給 0 成（第 2 級起）＝整組關：印坑、地面、人物之後三個入口一個指令都不送，關著時打中的不記、回來不補；回來時腳印還照時間填平；衣服照樣慢慢乾', () => {
+  const me = someone(10, 10, { objecttype: 0 }), foe = someone(11, 10), s = stage({ soil: LOOK.sand, list: [me, foe] }), TYPE = { HEAL: 1, SP: 2, MISS: 4, CRIT: 8 }, swing = () => { s.touch.logic.cast(foe.GID, me.GID, 85); s.touch.hit(900, foe, s.now(), 0, TYPE); }; for (let i = 0; i < 40; i++) s.frame({ rain: 1, wet: 1 });
+  me.position[0] += 1.3; s.frame(); swing(); for (let i = 0; i < 12; i++) s.frame(); assert.ok(s.ground().length > 1 && s.frame({ breeze: 1 }).drawn > 0, 'on: prints, dust, spray'); const soaked = s.touch.wear()[0];
+  s.frame({ share: 0 }); const from = s.calls.length; for (let i = 0; i < 90; i++) { if (i % 20 === 0) swing(); s.touch.bake(); assert.deepEqual(s.ground(), []); assert.equal(s.frame({ share: 0, rain: 1.6, breeze: 1, wet: 1 }).drawn, 0); } assert.equal(s.calls.length, from, 'off: not one command'); assert.deepEqual([s.touch.logic.people.length, s.touch.logic.waves.n], [0, 0]); assert.ok(s.touch.wear()[0] > soaked, 'clothes keep getting wet: it is one number, not a pass');
+  for (let i = 0; i < 20; i++) s.frame(); assert.equal(s.touch.logic.waves.n + s.touch.logic.hits.n, 0, 'what landed meanwhile is not thrown up late'); assert.ok(s.ground().length > 0, 'the prints are still there'); for (let i = 0; i < 120; i++) s.frame({ share: 0 }, 250); s.frame(); assert.deepEqual(s.ground(), [], 'and were filling in all along');
 });
 
 void test('雨: 腳邊的水花和水圈一起、同一個人隔 0.7 秒才一次；濕的石板、沙地也濺水', () => {
@@ -228,10 +248,10 @@ void test('成本: 沒下雨、沒颳沙、沒人動＝一個 GL 指令都不送
   for (let i = 0; i < 10; i++) full.frame({ rain: 0 }); assert.equal(full.frame({ rain: 0 }).drawn, 0, 'the rain stopped: the last splash is over in 0.15 s');
 });
 
-void test('成本: 草屑只有一陣風來的時候才有；城裡石板幾乎沒有；沙地、雨天沒有；平衡器減量就少一半', () => {
+void test('成本: 草屑只有一陣風來的時候才有；城裡石板幾乎沒有；沙地、雨天沒有；平衡器減量就少一些、收掉就沒有', () => {
   const blown = (soil, more) => { const s = stage({ soil }); for (let i = 0; i < 5; i++) s.frame(more); return s.frame(more).drawn; };
   assert.equal(blown(LOOK.grass, {}), 0, 'still air'); const grass = blown(LOOK.grass, { breeze: 1 }), stone = blown(LOOK.stone, { breeze: 1 }); assert.ok(grass > 30 && stone > 0 && stone < grass * 0.1, `grass ${grass} stone ${stone}`);
-  assert.equal(blown(LOOK.sand, { breeze: 1, sand: 1 }), 0); assert.equal(blown(LOOK.grass, { breeze: 1, rain: 1 }), 0); assert.ok(grass <= MAX.drift); assert.ok(blown(LOOK.grass, { breeze: 1, share: 0 }) <= grass / 2 + 1);
+  assert.equal(blown(LOOK.sand, { breeze: 1, sand: 1 }), 0); assert.equal(blown(LOOK.grass, { breeze: 1, rain: 1 }), 0); assert.ok(grass <= MAX.drift); assert.ok(blown(LOOK.grass, { breeze: 1, share: 0.5 }) <= grass * 0.75 + 1); assert.equal(blown(LOOK.grass, { breeze: 1, share: 0 }), 0);
 });
 
 void test('大招的塵: 畫在人物之前（地面那一次）；平衡器一減量就先收它，坑留著；沒有塵就不畫', () => {

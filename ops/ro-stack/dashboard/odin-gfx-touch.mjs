@@ -18,7 +18,7 @@ export const TOUCH = Object.freeze({
   pace: 1.18, // 鞋印隔幾格：原廠走路動畫 8 張走完 4.7 格（EntityRender.js:49 WALK_DIST_TO_MOTION 170.2 ÷ 每張 100），取四分之一輪
   hover: 0.1, // 圖的下緣離地超過幾格＝會飛的，沒有腳印（1,825 種怪量過：走地的最高 0.06、會飛的最低 0.14）
   sameMs: 300, windowMs: 340, burst: 4, togetherMs: 120, together: 3, waveMs: 500, fallMs: 250, queue: 64, // 同一隻 0.3 秒內只濺一次、全場 0.34 秒最多 4 次；0.12 秒內打中 3 隻以上也算大範圍；同一個地方 0.5 秒才再揚一次
-  widest: 8, dust: 5.5, dustS: 2.3, // 大範圍：再大（全螢幕技）也只算幾格＝手機畫面看得到的、塵最多撒到幾格（粒子數固定，不隨半徑加）、沙塵幾秒落下
+  widest: 8, dust: 5.5, last: Object.freeze([0.55, 2.3, 2.4, 2.3, 1.6, 2.3]), // 大範圍：再大（全螢幕技）也只算幾格＝手機畫面看得到的、塵最多撒到幾格（粒子數固定，不隨半徑加）、幾秒結束（照 LOOK：水、沙、草、泥、石、雪；大招的白光會蓋住將近一秒，地上的東西要撐得比它久）
   rope: 0.35, joint: 0.35, // 爬行的：尾巴離身體幾格（被拉著走，所以轉彎是圓的）、每幾格接一段拖痕
   wetS: 12, dryS: 45, // 衣服幾秒濕透、幾秒乾（沾沙同一組）
   live: Object.freeze({ step: 1.2, hit: 1.4 }), // 腳步、命中最久幾秒（最長的長相）
@@ -110,10 +110,10 @@ export function createTouch(world, on = { ...TOUCH.on }) {
   const lookAt = (x, z) => (world.wet() ? LOOK.water : world.look(x, z));
   // 貼地滾的塵：全場加起來最多 PART.billow 片。新的一波拿到完整的份，最舊的那幾圈從這一刻起 0.2 秒內讓掉（記在第 6 格：什麼時候開始讓）
   const billows = (R, at0) => {
-    const want = R < 2 ? 4 : Math.min(PART.billow - 2, Math.round(6 + 3 * R)), w = waves.width, a = waves.a, live = []; for (let i = 0; i < waves.n; i++) if (dusty(a[i * w + 8]) && a[i * w + 4] > 0 && !a[i * w + 6]) live.push(i * w);
+    const want = R < 2 ? 4 : Math.min(PART.billow - 2, Math.round(5 + 1.6 * R)), w = waves.width, a = waves.a, live = []; for (let i = 0; i < waves.n; i++) if (dusty(a[i * w + 8]) && a[i * w + 4] > 0 && !a[i * w + 6]) live.push(i * w);
     let sum = want; for (const o of live) sum += a[o + 4]; for (const o of live) { if (sum <= PART.billow) break; a[o + 6] = sec(at0) || 1e-3; sum -= a[o + 4]; } return want;
   };
-  const ring = (at0, x, h, z, R, wide, secs, look, ink, light) => { const d = dusty(look); put(waves, at0 + (d ? (T.dustS + 0.25) * 1000 : secs * 1000 + 50), x, h, z, sec(at0), d ? billows(R, at0) : 0.3, R, d ? 0 : wide, d ? T.dustS : secs, look, ink, light, seed++ % 997); };
+  const ring = (at0, x, h, z, R, wide, look, ink, light) => { const d = dusty(look), secs = T.last[look]; put(waves, at0 + secs * 1000 + (d ? 250 : 50), x, h, z, sec(at0), d ? billows(R, at0) : 0.3, R, d ? 0 : wide, secs, look, ink, light, seed++ % 997); };
   // 爬行的：身體後面拖著的那一點被拉著走，隔 joint 格接一段；兩段共用接頭，所以是連著的一條、轉彎順
   function crawl(p, s, x, z) {
     const q = p.tail ??= { x, z, a: null, v: 0 }, dx = x - q.x, dz = z - q.z, d = Math.hypot(dx, dz); if (d <= T.rope) return; q.x += dx * (1 - T.rope / d); q.z += dz * (1 - T.rope / d);
@@ -153,7 +153,7 @@ export function createTouch(world, on = { ...TOUCH.on }) {
       const [px, pz] = A?.x !== undefined ? [A.x, A.z] : close ? f : [cx, cz], R = A ? Math.min(A.r, T.widest) + 0.5 : clamp(0.6 + Math.max(...targets.map(p => Math.hypot(p.x - px, p.z - pz))), 1.5, 3.2), x = px + 0.5, z = pz + 0.5, h = targets[0].e.position[2], look = lookAt(x, z);
       waved = waved.filter(w => first.t - w.t < T.waveMs); if (!waved.some(w => Math.hypot(w.x - x, w.z - z) < R)) {
         waved.push({ t: first.t, x, z }); const spots = targets.map(p => [p.x + 0.5, p.z + 0.5]);
-        if (on.wave && look >= 0) ring(first.t, x, h, z, Math.min(R, T.dust), look ? 0.42 : 0.3, look ? 0.7 : 0.55, look, look ? 0.7 : 0.95, world.light(x, h + 0.5, z));
+        if (on.wave && look >= 0) ring(first.t, x, h, z, Math.min(R, T.dust), look ? 0.42 : 0.3, look, look ? 0.7 : 0.95, world.light(x, h + 0.5, z));
         if (on.print) later.push([first.t + 60, () => { if (world.look(x, z) === LOOK.sand) world.blast(x, z, R, spots); }]); // 坑只在沙地；塵揚起來的那一刻才挖，看不到地面「啪」一下換掉
       }
     }
@@ -170,7 +170,7 @@ export function createTouch(world, on = { ...TOUCH.on }) {
     if (on.print && p.sole && soft(x, z)) later.push([s, () => world.stamp(KIND.pit, x, z, 1, 0, clamp(w * 0.85, 0.45, 1.3), 0.6, 1)]); if (look < 0) return;
     if (on.hit) put(hits, s + T.live.hit * 1000, x, up, z, sec(s), 0, 0, Math.min(1.5, 0.7 + w * 0.6), look + 0.5, 0.1, w, p.light, seed++ % 997);
     let under = false; for (let i = 0; i < waves.n; i++) { const o = i * waves.width, a = waves.a; under ||= a[o + 5] > 2 && Math.hypot(a[o] - x, a[o + 2] - z) < a[o + 5] + 1; } // 大招的塵還在：不另外揚一圈（疊了反而把大的擠掉）
-    if (on.wave && !under) ring(s, x, up, z, Math.min(1.7, 0.5 + w), look ? 0.3 : 0.2, 0.5, look, look ? 0.55 : 0.8, p.light);
+    if (on.wave && !under) ring(s, x, up, z, Math.min(1.7, 0.5 + w), look ? 0.3 : 0.2, look, look ? 0.55 : 0.8, p.light);
   }
   return {
     on, people, at, crown, crowns, steps, hits, waves,
@@ -232,13 +232,13 @@ export function installTouch({ gl, glState, WebGL, EntityManager, EffectManager,
   const send = (l, s) => { if (s.dirty && s.n) gl.uniform4fv(l, s.a, 0, s.n * s.width); }, wide = p => clamp((p?.half ?? 0.5) * 0.87, 0.35, 1);
   return {
     on, logic, wear: () => worn,
-    hit(damage, e, at, type, TYPE) { if (type && type & (TYPE.HEAL | TYPE.SP | TYPE.MISS)) return; logic.hit(damage, e, now() + (Math.min(3000, Math.max(0, at - tickAt)) || 0), Boolean(type & TYPE.CRIT)); },
+    hit(damage, e, at, type, TYPE) { if (!(given > 0) || (type && type & (TYPE.HEAL | TYPE.SP | TYPE.MISS))) return; logic.hit(damage, e, now() + (Math.min(3000, Math.max(0, at - tickAt)) || 0), Boolean(type & TYPE.CRIT)); },
     onMap(ground) { logic.clear(); worn[0] = worn[1] = 0; prints.free(); last = null; tick = null; soil = ground?.kinds ? { kinds: ground.kinds, width: ground.width, height: ground.height } : null; soilAt = -Infinity; if (on.print && soil?.kinds.includes(LOOK.sand)) prints.load(); }, // ground：Legacy 的地面資料（kinds 由背景執行緒查好，odin-ground-kinds.mjs）
     contextRestored() { was.fill(NaN); logic.resend(); prints.lost(); },
-    bake: prints.bake, // 清畫面之前：這一格新打出來的坑
+    bake: () => prints.bake(given > 0), // 清畫面之前：這一格新打出來的坑
     // 地面畫完之後：沙地、雪地的腳印（人物之前，人才會踩在上面）
     ground(view, proj, sun, fog) {
-      if (on.print) { const n = Math.hypot(sun[0], sun[2]) || 1; prints.draw(view, proj, [sun[0] / n, sun[2] / n, clamp(n / Math.max(0.05, -sun[1]), 0.85, 1.15)], fog?.exist && fog.use ? [fog.near, fog.far] : [1e6, 2e6], snowy()); }
+      if (!(given > 0)) return; if (on.print) { const n = Math.hypot(sun[0], sun[2]) || 1; prints.draw(view, proj, [sun[0] / n, sun[2] / n, clamp(n / Math.max(0.05, -sun[1]), 0.85, 1.15)], fog?.exist && fog.use ? [fog.near, fog.far] : [1e6, 2e6], snowy(), Math.min(1, given * 2)); }
       rolling(view, proj);
     },
     // plan：{ tick, view, proj, rain, wet（地面多濕）, sand（沙塵天多濃：小腿沾沙）, wind: [x, z] 格/秒, gust 0～1, breeze（這一刻有沒有一陣風 0～1）, leaf（落葉佔幾成）, tint, sun: [x, y] 畫面上, share 平衡器給幾成, zoom }
@@ -248,8 +248,9 @@ export function installTouch({ gl, glState, WebGL, EntityManager, EffectManager,
         tick = tickAt = plan.tick; scans = 0; const dt = last === null ? 0 : Math.min(0.25, (t - last) / 1000); last = t; isWet = plan.rain > 0.02 || plan.wet > 0.3;
         const soak = on.wet ? Math.min(1, plan.rain) : 0, dust = on.wet ? 0.45 * Math.min(1, plan.sand) : 0; worn[0] = soak > worn[0] ? Math.min(soak, worn[0] + dt / T.wetS) : Math.max(soak, worn[0] - dt / T.dryS); worn[1] = dust > worn[1] ? Math.min(dust, worn[1] + dt * 0.45 / T.wetS) : Math.max(dust, worn[1] - dt * 0.45 / T.dryS);
         for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) clip[c * 4 + r] = P[r] * V[c * 4] + P[4 + r] * V[c * 4 + 1] + P[8 + r] * V[c * 4 + 2] + P[12 + r] * V[c * 4 + 3];
-        prints.prints.step(dt, plan.gust); logic.step(t, dt, on.crown ? crownChance(plan.rain) : 0, few); flowX = (flowX + plan.wind[0] * dt) % 720; flowZ = (flowZ + plan.wind[1] * dt) % 720; if (t - soilAt >= 1000) { soilAt = t; around(me.position[0] + 0.5, me.position[1] + 0.5); }
+        prints.prints.step(dt, plan.gust); if (few > 0) logic.step(t, dt, on.crown ? crownChance(plan.rain) : 0, few); flowX = (flowX + plan.wind[0] * dt) % 720; flowZ = (flowZ + plan.wind[1] * dt) % 720; if (t - soilAt >= 1000) { soilAt = t; around(me.position[0] + 0.5, me.position[1] + 0.5); }
       }
+      if (!(few > 0)) { if (logic.people.length) logic.clear(); return 0; } // 平衡器第 2 級起整組關：一個指令都不送，關著時打中的也不補
       // 風帶過的草屑、落葉：只在一陣風來的時候；草地多、泥地少、城裡石板幾乎沒有、沙地雪地與雨天沒有
       const n = logic.people.length, breeze = on.wind && plan.rain <= 0.02 ? plan.breeze : 0, blow = breeze > 0.02 ? Math.round(MAX.drift * Math.min(1, share[LOOK.grass] + 0.35 * share[LOOK.dirt] + 0.06 * share[LOOK.stone]) * (0.5 + 0.5 * few)) : 0; let q = 0;
       ends[0] = q += logic.crowns.length * PART.crown; ends[1] = q += logic.steps.n * PART.step; ends[2] = q += logic.hits.n * PART.hit; ends[3] = q += logic.waves.n * PART.wave; q += blow; if (!q) return 0;
@@ -269,9 +270,9 @@ export function installTouch({ gl, glState, WebGL, EntityManager, EffectManager,
     },
     diagnostics: () => ({ people: logic.people.length, crowns: logic.crowns.length, steps: logic.steps.n, hits: logic.hits.n, waves: logic.waves.n, quads: drawn, prints: prints.drawn, outlines: [...books.values()].reduce((n, b) => n + b.size, 0) }),
   };
-  // 貼地往外滾的塵：地面畫完、人物之前，所以蓋不到人和怪。參數（時段色、落點那幾圈）上一格的 frame 已經送過；平衡器一減量就先收它，坑留著
+  // 貼地往外滾的塵：地面畫完、人物之前，所以蓋不到人和怪。參數（時段色、落點那幾圈）上一格的 frame 已經送過；平衡器一減量就先淡掉它（給到一半時已經沒了），坑留著
   function rolling(V, P) {
-    const { waves: w } = logic; let any = false; for (let i = 0; i < w.n; i++) any ||= dusty(w.a[i * w.width + 8]) && w.a[i * w.width + 4] > 0; if (!any || given < 1 || w.dirty) return;
+    const { waves: w } = logic; let any = false; for (let i = 0; i < w.n; i++) any ||= dusty(w.a[i * w.width + 8]) && w.a[i * w.width + 4] > 0; if (!any || given <= 0.5 || w.dirty) return;
     const blend = gl.isEnabled(gl.BLEND), depth = gl.isEnabled(gl.DEPTH_TEST), func = [...glState.blend], prev = glState.program, mask = glState.depthMask;
     gl.useProgram(prog); gl.bindVertexArray(vao); gl.uniformMatrix4fv(loc.uMV, false, V); gl.uniformMatrix4fv(loc.uP, false, P); gl.uniform4f(loc.uV, gl.canvas.width, gl.canvas.height, Camera?.zoom ?? 125, -1); gl.uniform4i(loc.uN, 0, 0, 0, w.n * PART.wave);
     gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, surface().tex); gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, noise); gl.activeTexture(gl.TEXTURE0);
