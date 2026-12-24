@@ -12,7 +12,8 @@ import { groundVsFill, modelGlslFill } from './gen-odin-rbl-bundle.mjs';
 import { gfxCallLog } from './lib/odin-gfx-test-rig.mjs';
 import { BAKE_LIGHT, BAKE_MANIFEST, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, SHADOW_FS, SHADOW_VS, WORLD_PACK, worldOf, worldOn, worldUrl } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
-import { PLANES, WORLD, createWorld, leafy, lidOf, overcast, crcOf, facing, nearArea, shadowArea, skyLight, softAt, sunMatrices, topDown, unpackVerts, visAt, wallCap, wireWorld, wrapOf } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
+import { GAME_DAY, gameSun, sunVector } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { ARC, PLANES, PUNCH, WORLD, createWorld, leafy, overcast, punch, crcOf, facing, nearArea, shadowArea, skyLight, softAt, sunMatrices, topDown, unpackVerts, visAt, wallCap, wireWorld, wrapOf } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
 import { worldAnimated, worldGround, worldModels, worldRead } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
 import { STACK } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
 import { bakeMedia } from '../ops/ro-stack/dashboard/opening-preload.mjs';
@@ -51,7 +52,7 @@ function rig({ mesh = true } = {}) {
 const COUNT = 5, bytes = Uint8Array.from({ length: COUNT * PLANES }, (_, i) => (i * 37 + 11) & 255), W = { v: 4, crc: 7, count: COUNT, gain: 1, bounce: 2, bounceScale: 0.5, lamp: 1, glow: 1, modelSky: 1, taus: [0, 1], sunK: [1, 2], skyK: [2, 1], basis: [[1, 0], [0, 1], [0, 0]], lo: [0, 0, 0], hi: [1, 1, 1], halos: [], ...Object.fromEntries(['sun', 'ind', 'atlas', 'verts'].map(k => [k, { file: `${k}.x`, sha256: 'a'.repeat(64), bytes: 1 }])) };
 const files = () => ({ 'sun.x': 'sun', 'ind.x': 'ind', 'atlas.x': 'atlas', 'verts.x': new Blob([gzipSync(bytes)]) });
 const shut = []; globalThis.createImageBitmap = async src => ({ src, width: 8, height: 24, close: () => shut.push(src) }); globalThis.OffscreenCanvas = class { getContext() { return { drawImage() {}, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(128) }) }; } };
-const NOW = { tau: 0.5, sun: [1, 1, 1], sky: [1, 1, 1], lamp: [0, 0, 0], glow: [0, 0, 0], dir: [0, -1, 0, 0], veil: 0 }, view = Float32Array.from([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1, 0, 0, 0, -5, 1]), proj = Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -1, 0]);
+const NOW = { tau: 0.5, sun: [1, 1, 1], sky: [1, 1, 1], bounce: [1, 1, 1], lamp: [0, 0, 0], glow: [0, 0, 0], dir: [0, -1, 0, 0], veil: 0 }, view = Float32Array.from([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1, 0, 0, 0, -5, 1]), proj = Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -1, 0]);
 
 // 一段著色器真的會讀幾張貼圖：從 main 走得到的函式裡用到的取樣器（陣列照長度算）。和瀏覽器裡連結好的程式（ACTIVE_UNIFORMS）比過，數字相同（12/24）
 function samplers(source) {
@@ -165,8 +166,21 @@ void test('接線：關著全部是空的；開著時光沒換就不再送，換
   const room = [1, 1, 1], step = () => { sent.length = 0; lit.shade(view, proj, null, null, { env: room }); lit.models(p); return sent.includes('uG211MSun'); }; for (let i = 0; i < 9; i++) step(); const was = asked; for (let i = 0; i < 9; i++) assert.equal(step(), false, '每格：沒變就不送'); assert.equal(asked, was, '每格不去要主檔的狀態（那會新建物件）'); room[0] = 0.5; assert.equal(step(), true, '原廠原地改環境色（入夜特效）也要看得到'); assert.equal(step(), false);
   assert.equal(await lit.load({ ...entry, world: { ...W, crc: 1 } }, () => true), null, '指紋不對'); lit.leave(); assert.equal(lit.now, null); assert.equal(lit.atlas, null); assert.deepEqual(lit.at(1, 1, [0, -1, 0]), [0, 1, 1]);
 });
-void test('正午的地面收一點光（白石地的石縫才不會曬淡）；黃昏、陰雨天、夜裡一點都不動', () => {
-  assert.ok(Math.abs(lidOf(0.9, 0, 0) - (1 - WORLD.lid)) < 1e-9); for (const [up, veil, night] of [[0.4, 0, 0], [0.9, 1, 0], [0.9, 0, 1]]) assert.equal(lidOf(up, veil, night), 1); const mid = lidOf(0.6, 0, 0); assert.ok(mid < 1 && mid > 1 - WORLD.lid, '中間慢慢來，不跳');
+void test('影子用的太陽：最高 50 度、最低 23 度；早上在東南、下午在西南，大半天影子都落在旁邊（正南時影子全藏在東西背後）；平常慢慢走；東升西落、亮暗照真的', () => {
+  const start = Math.floor(1798001730000 / GAME_DAY) * GAME_DAY, deg = x => x * 180 / Math.PI; let was = null, day = 0, behind = 0, slow = 0, n = 0;
+  for (let t = 0; t < GAME_DAY; t += 10e3) {
+    const s = gameSun(start + t), v = sunVector(s.elev, s.az), l = skyLight(v, ARC), real = skyLight(v); assert.ok(Math.abs(Math.hypot(...l.dir) - 1) < 1e-9, '長度剛好 1：短一點點，影子圖會以為太陽一直在動，每 3 格重畫一次'); assert.equal(l.power, real.power); assert.ok(Math.abs(l.real - Math.abs(v[1])) < 1e-12);
+    if (l.power === 0) { was = null; continue; } const up = deg(Math.asin(l.up)); assert.ok(up > 22 && up < 50.01, `${up}`); const side = d => deg(Math.atan2(d[0], -d[2])); assert.ok(Math.abs(side(l.dir) - side(real.dir)) < 22, '和天上看到的太陽、月亮同一側（方位差不到 22 度）'); n++;
+    if (v[1] < 0) { day++; if (Math.abs(deg(Math.atan2(l.dir[0], -l.dir[2]))) < 30) behind++; } if (was) { const turn = deg(Math.acos(Math.min(1, l.dir.reduce((a, x, i) => a + x * was[i], 0)))) / 10; assert.ok(turn < 0.16, `每秒 ${turn} 度`); if (turn < 0.05) slow++; } was = l.dir;
+  }
+  assert.ok(day > 250 && behind / day < 0.15, `白天影子藏在背後 ${behind}／${day}`); assert.ok(slow / n > 0.75, '大半天每秒轉不到 0.05 度（影子圖三秒以上才重畫一次）');
+  const pm = skyLight(sunVector(gameSun(1798002330000).elev, gameSun(1798002330000).az), ARC).dir, old = [-0.5, -0.7071, -0.5]; assert.ok(deg(Math.acos(pm.reduce((a, x, i) => a + x * old[i], 0))) < 8, '下午和原版固定的方向差不到 8 度');
+});
+void test('地面的明暗：晴天白天影子裡剩曬到處的三到四成、偏藍，曬到的地方偏暖；陰雨天、夜裡、洞穴一點都不動', () => {
+  assert.deepEqual(punch(0.9, 0), { sun: [1, 1, 1], sky: 1, warm: WORLD.warm, wall: 1 }); assert.deepEqual(punch(0.1, 0), punch(0.9, 0));
+  for (const [up, share] of [[0.9, 0.66], [0.6, 0.6], [0.15, 0.47]]) { const p = punch(up, 1), m = BAKE_LIGHT.sky.map((c, i) => c + BAKE_LIGHT.sun[i] * p.warm), lit = BAKE_LIGHT.sun.map((c, i) => c * p.sun[i] * share + m[i] * p.sky), left = m.map((c, i) => c * p.sky / lit[i]); assert.ok(left[0] < left[1] && left[1] < left[2], `影子偏藍 ${left}`); assert.ok(left[1] > 0.2 && left[1] < 0.5, `${left}`); }
+  const mid = punch(0.35, 1); for (const i of [0, 1, 2]) assert.ok(mid.sun[i] <= Math.max(PUNCH.low[i], PUNCH.high[i]) && mid.sun[i] >= Math.min(PUNCH.low[i], PUNCH.high[i]), '中間慢慢來，不跳');
+  assert.match(readFileSync(join(DASH, 'odin-gfx.mjs'), 'utf8'), /drawShadows\([^;]*lit\.now\?\.dir \?\? sunL/, '人物影子和地面影子用同一個太陽');
 });
 void test('傍晚正對太陽的牆：直射加天光最亮剛好是上限；正午不動；最多收掉一半', () => {
   const sun = [1.24, 0.9, 0.55], sky = [0.5, 0.47, 0.5], k = wallCap(sun, sky); assert.ok(Math.abs(Math.max(...sun.map((c, i) => c * k + sky[i])) - WORLD.wall) < 1e-9); assert.equal(wallCap([0.8, 0.7, 0.5], [0.45, 0.4, 0.4]), 1, '正午'); assert.equal(wallCap([9, 9, 9], sky), 0.5); assert.equal(wallCap([0, 0, 0], sky), 1, '夜裡、洞穴沒有直射');

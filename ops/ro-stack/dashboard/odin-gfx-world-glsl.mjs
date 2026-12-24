@@ -5,6 +5,8 @@
 import { replaceOnce } from './odin-gfx-glsl.mjs';
 
 const NL = JSON.parse('"\\n"'); // 同 odin-gfx-glsl.mjs
+// 地面向光幾成（n：法線、d：太陽方向＋補光）。斜坡、崖壁正對太陽最亮只到平地的 1.25 倍：直射拉高、太陽壓低之後，不收的話斐揚的岩壁會亮成一片黃
+const FACE = 'float g211Face(vec3 n, vec4 d) { return clamp(dot(n, d.xyz) + d.w, 0.0, 1.25 * (d.w - d.y)) / (1.0 + d.w); }';
 const chain = (source, steps) => steps.reduce((s, [a, r]) => (s === null || s === undefined ? null : replaceOnce(s, a, r)), source);
 // 影子圖：太陽視角的深度，兩層。第 0 層蓋整個畫面；第 1 層只在平視時有，蓋鏡頭前面一小塊（房屋貼著看才不會一格一格）。uG211ShM 已含往太陽推 lift 格（面不會自己遮自己）；uG211ShK＝(取樣半徑 uv, 陰天程度, 有沒有影子圖)。陰天、下雨沒有直射影子：不查，看那塊地方開不開闊（far）。範圍外也用 far
 const SHADOW = [
@@ -35,8 +37,8 @@ export const worldRead = fs => replaceOnce(fs, READ, READ_WORLD) ?? fs;
 // 地面：鏡頭附近那張小圖（uG211Near：√(間接光÷4)、向光 × 影子；uG211NearW＝左上角 x、z、1／寬、1／深）裡一次讀完；圖外（很遠）讀間接光、影子用開闊程度估。原廠光照圖、雲影圖、舊烘焙圖都不用讀
 export function worldGround({ vs, fs }) {
   const v = chain(vs, [
-    ['uniform vec3 uLightDirection;', `uniform vec3 uLightDirection;${NL}uniform vec4 uG211SunD, uG211Cloud; uniform sampler2D uG211Noise; uniform bool uFogUse; uniform float uFogNear, uFogFar; out vec2 vG211Nl; out float vG211Fog;`], // 向光、雲；霧。原廠這一行後面可能還有字（打包時加的），插進去的字結尾不能是註解
-    ['vG211Pos = aPosition;', `vG211Pos = aPosition; vG211Nl = vec2(max(0.0, (dot(normalize(aVertexNormal.y > 0.0 ? -aVertexNormal : aVertexNormal), uG211SunD.xyz) + uG211SunD.w) / (1.0 + uG211SunD.w)), 1.0 - uG211Cloud.x * textureLod(uG211Noise, aPosition.xz * uG211Cloud.y + uG211Cloud.zw, 0.0).r); ${FOG}`],
+    ['uniform vec3 uLightDirection;', `uniform vec3 uLightDirection;${NL}uniform vec4 uG211SunD, uG211Cloud; uniform sampler2D uG211Noise; uniform bool uFogUse; uniform float uFogNear, uFogFar; out vec2 vG211Nl; out float vG211Fog;${NL}${FACE}`], // 向光、雲；霧。原廠這一行後面可能還有字（打包時加的），插進去的字結尾不能是註解
+    ['vG211Pos = aPosition;', `vG211Pos = aPosition; vG211Nl = vec2(g211Face(normalize(aVertexNormal.y > 0.0 ? -aVertexNormal : aVertexNormal), uG211SunD), 1.0 - uG211Cloud.x * textureLod(uG211Noise, aPosition.xz * uG211Cloud.y + uG211Cloud.zw, 0.0).r); ${FOG}`],
   ]);
   const f = chain(replaceOnce(fs, READ, READ_WORLD.replace('uniform float uG211World; ', '')), [
     ['uniform float uG211Grade;', `uniform float uG211World; in vec3 vG211Pos; in vec2 vG211Nl; in float vG211Fog; uniform sampler2D uG211Near; uniform vec4 uG211NearW;${NL}uniform float uG211Grade;`], ['in vec3 vG211Pos; uniform vec4 uG211Pud;', 'uniform vec4 uG211Pud;'],
@@ -51,7 +53,7 @@ export function worldGround({ vs, fs }) {
 // 房屋、樹：每個頂點 128 位元（uG211Vw，gl_VertexID 取）。字 0＝小面：天光 8｜夜燈 8｜整天亮的燈 8；大面：光影圖座標 12＋12；位元 24 燈頭、25 大面、26～30 反彈色 r。
 // 字 1＝反彈光三個係數 8×3、反彈色 g 4、b 4；字 2＝平滑法線（八面體 10＋10；原廠圓頂是一片片平面，強光下稜面很明顯）、這附近燈光的色相 4×3；字 3＝風、窗、燈的分類（odin-gfx.mjs vertexTable，載入時併進來）
 const MODEL_READ = 'vec4 f = texelFetch(uG211Vtx, ivec2(gl_VertexID % uG211VtxW, gl_VertexID / uG211VtxW), 0) * 255.0;';
-const SPREAD = '0.0018'; // 柔邊寬度：四個點相距 1.4 點（影子圖 1536）
+const SPREAD = '0.0010'; // 柔邊寬度：四個點相距 0.8 點（影子圖 1536）；再開，平滑的水面上會看到一粒一粒的點
 const MODEL_VS = [
   'uniform vec2 uG211AtlasPx; uniform vec4 uG211SunD, uG211Bk, uG211Cloud; uniform vec3 uG211MSun, uG211MSky, uG211LampK, uG211GlowK, uG211ShK; uniform highp mat4x3 uG211ShM, uG211ShN; uniform sampler2D uG211Noise, uG211Atlas; uniform bool uFogUse; uniform float uFogNear, uFogFar;',
   'centroid out vec2 vG211A; out vec4 vG211B; out vec3 vG211H, vG211S, vG211N; out float vG211Fog; // 光影圖座標（小面＝負）；直射以外的光全部加好、直射要乘影子的那一份；燈的色相（大面才用）；影子圖座標：遠層、近層；霧',
@@ -114,11 +116,11 @@ export const COMPOSE_FS = [HEAD, 'in vec2 vUv; out vec4 o; uniform sampler2D uOp
 // 三張灰階疊在一起的檔 → 一張 16 位元的光影圖（載入時跑一次）
 export const MERGE_FS = [HEAD, 'in vec2 vUv; out vec4 o; uniform sampler2D uSrc;', DITHER, 'void main() { vec2 u = vec2(vUv.x, vUv.y / 3.0); float d = dither() - 0.5; o = vec4(texture(uSrc, u).r + d / 31.0, texture(uSrc, u + vec2(0.0, 1.0 / 3.0)).r + d / 63.0, texture(uSrc, u + vec2(0.0, 2.0 / 3.0)).r + d / 31.0, 1.0); }'].join(NL);
 // 影子圖或間接光換了 → 重算鏡頭附近地面的光：先看擋光的東西離多遠，越遠邊緣越軟（8 點找、16 點模糊）
-export const RESOLVE_VS = ['#version 300 es', 'layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNrm; uniform vec4 uWin, uSunD; out vec3 vP; out float vN;',
-  'void main() { vP = aPos; vec3 n = normalize(aNrm) * (aNrm.y > 0.0 ? -1.0 : 1.0); vN = max(0.0, (dot(n, uSunD.xyz) + uSunD.w) / (1.0 + uSunD.w)); gl_Position = vec4((aPos.xz - uWin.xy) * uWin.zw * 2.0 - 1.0, 0.0, 1.0); }'].join(NL);
+export const RESOLVE_VS = ['#version 300 es', 'layout(location = 0) in vec3 aPos; layout(location = 1) in vec3 aNrm; uniform vec4 uWin, uSunD; out vec3 vP; out float vN;', FACE,
+  'void main() { vP = aPos; vN = g211Face(normalize(aNrm) * (aNrm.y > 0.0 ? -1.0 : 1.0), uSunD); gl_Position = vec4((aPos.xz - uWin.xy) * uWin.zw * 2.0 - 1.0, 0.0, 1.0); }'].join(NL);
 export const RESOLVE_FS = [HEAD, 'in vec3 vP; in float vN; out vec4 o; uniform sampler2DArrayShadow uSh; uniform sampler2DArray uRaw; uniform sampler2D uLow; uniform highp mat4x3 uM; uniform vec3 uK; uniform vec4 uRect; uniform vec2 uVeil; // uK：(一點的 uv, 一格＝多少 uv, 深度 0～1＝幾格)；uVeil：(陰天程度, 4÷天光亮度)', DITHER,
   'float soft(vec3 p, float a) { vec3 s = uM * vec4(p, 1.0); float b = 0.0, n = 0.0; for (int i = 0; i < 8; i++) { float r = sqrt((float(i) + 0.5) / 8.0) * 1.6 * uK.y, t = a + float(i) * 2.3999632, d = texture(uRaw, vec3(s.xy + vec2(cos(t), sin(t)) * r, 0.0)).r; if (d < s.z) { b += d; n += 1.0; } }',
-  '  if (n < 0.5) return 1.0; float w = max(clamp((s.z - b / n) * uK.z * 0.035, 0.07, 1.6) * uK.y, 1.2 * uK.x), v = 0.0; for (int i = 0; i < 16; i++) { float r = sqrt((float(i) + 0.5) / 16.0) * w, t = a + float(i) * 2.3999632; v += texture(uSh, vec4(s.xy + vec2(cos(t), sin(t)) * r, 0.0, s.z)); } return v / 16.0; }',
+  '  if (n < 0.5) return 1.0; float w = max(clamp((s.z - b / n) * uK.z * 0.02, 0.05, 1.0) * uK.y, 1.2 * uK.x), v = 0.0; for (int i = 0; i < 16; i++) { float r = sqrt((float(i) + 0.5) / 16.0) * w, t = a + float(i) * 2.3999632; v += texture(uSh, vec4(s.xy + vec2(cos(t), sin(t)) * r, 0.0, s.z)); } return v / 16.0; }',
   'void main() { float a = dither(), q = (a - 0.5) / 255.0, s = vN > 0.0 && uVeil.x < 1.0 ? soft(vP, 6.2831853 * a) : 0.0; vec3 i = texture(uLow, (vP.xz - uRect.xy) / uRect.zw).rgb;',
   '  o = vec4(i + q, vN * mix(s, smoothstep(0.3, 0.8, dot(i * i, vec3(0.2126, 0.7152, 0.0722)) * uVeil.y), uVeil.x) + q); }'].join(NL);
 // 燈的光暈：夜裡每盞燈一個往外淡掉的亮點（點精靈，一次畫完），看起來是燈在發光、不是牆自己亮。aLamp：xyz、大小（格）；uK：(畫面高的一半, 亮度)
