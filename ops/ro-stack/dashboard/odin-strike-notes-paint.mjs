@@ -5,6 +5,7 @@
 // 混色 ONE, ONE_MINUS_SRC_ALPHA；用貼圖單元 0（共用圖集）、1（主角遮罩）、2（這種外觀自己的圖）；不動深度緩衝、不動 framebuffer，畫完由呼叫端還原 Legacy 的狀態（odin-strike.mjs restore）。
 import { NOTE_CAP, NOTE_FLOATS, NOTE_LAYOUT, NOTE_SKINS, noteMesh } from './odin-strike-notes.mjs';
 import { NOTE_VS, noteFS } from './odin-strike-notes-glsl.mjs';
+import { pressAt } from './odin-strike-gesture.mjs';
 
 const LEAD = 25; // 圈提早多少畫（＝odin-strike-ready.mjs RHYTHM.lead：螢幕要晚一兩格才真的亮起來）；收圈的 ring 自己已經提早過，不再加
 const TRAIL = 280; // 引路的光拖多久的尾巴（毫秒）
@@ -74,7 +75,7 @@ export function createNotePaint({ urls, load = fetchBitmap }) {
     const { lay, hit } = scene, play = scene.live !== false, hoop = hit?.lay.kind === 'spin';
     return draw(gl, look, box, {
       t, eco, over, act: play ? { ...scene, u: scene.u === null ? null : scene.u + LEAD } : null, spin: play && lay.kind === 'spin' ? turning(scene, t) : null, guide: guiding(play ? scene.ghost : null, t),
-      press: lay.kind === 'hold' ? { x: lay.c[0] - lay.goal * 1.15, y: lay.c[1] + lay.goal * 1.35 } : null, // 蓄力建議按的地方（同 bot）
+      press: lay.c ? { x: pressAt(lay)[0], y: pressAt(lay)[1] } : null, // 轉盤、蓄力建議按的地方（同示範的手指）
       hit: hit && hit.grade !== 'miss' ? { ms: t - hit.t, grade: hit.grade, lay: hit.lay, line: hoop ? null : hit.line, hoop: hoop ? [...hit.lay.c, hit.lay.R] : null } : null,
     }, mask, word);
   }

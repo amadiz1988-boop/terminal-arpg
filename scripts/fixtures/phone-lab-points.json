@@ -7,7 +7,7 @@
    "ms": 17.9,
    "main": 10.4,
    "from": "細測連畫、快測主程式",
-   "shaded": 10399244,
+   "shaded": 9279500,
    "webkit": 3.25
   },
   {
@@ -15,7 +15,7 @@
    "scene": "oldMobsCalm",
    "ms": 9.5,
    "from": "快測連畫",
-   "shaded": 5952658,
+   "shaded": 5915959,
    "webkit": 2.71
   },
   {
@@ -23,7 +23,7 @@
    "scene": "oldMobs",
    "main": 10.3,
    "from": "快測主程式",
-   "shaded": 9407289,
+   "shaded": 9370415,
    "webkit": 3.55
   },
   {
@@ -32,7 +32,7 @@
    "ms": 10.7,
    "main": 8.8,
    "from": "快測",
-   "shaded": 7167985,
+   "shaded": 6425647,
    "webkit": 2.02
   }
  ]

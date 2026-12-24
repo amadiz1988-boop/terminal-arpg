@@ -1,6 +1,6 @@
 // G8L-211 leak-guard：已知壞樣本必須讓守門測試紅。scripts/lib/leak-guard-mutants.mjs 的 MUTANTS 每一個帶 LEAK_GUARD_MUTANT=<名> 跑該段測試，
 // 退出碼不是 0、而且紅在「漏／建立數上限」的斷言上才算殺掉。用法：node scripts/g211-leak-guard-mutants.mjs [名稱片段]
-// 每個約 20～40 秒（A 段要播完整張特效表），不進 CI；改到 odin-rbl-effect-free.mjs／odin-rbl-textures.mjs／odin-gfx.mjs／odin-tw-damage.mjs 時跑。
+// 每個約 20～40 秒（A 段要播完整張特效表），不進 CI；改到 odin-rbl-effect-free.mjs／odin-rbl-textures.mjs／odin-gfx-light.mjs／odin-tw-damage.mjs 時跑。
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { MUTANTS } from './lib/leak-guard-mutants.mjs';

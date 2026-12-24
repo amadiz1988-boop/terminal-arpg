@@ -784,6 +784,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-gfx-light.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-gfx-stage.mjs",
     "kind": "前端需要"
   },

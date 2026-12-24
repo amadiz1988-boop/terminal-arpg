@@ -10,7 +10,6 @@ import { slowSites } from './lib/webkit-slow-paths.mjs';
 const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard');
 // 檔案 → 這個檔裡可以有的（做什麼：什麼時候跑）
 export const ONCE = Object.freeze({
-  'odin-gfx.mjs': { 重新定義gl上的名字: '技能光補畫完還原：boot 後 gl 自己身上本來就有這三個方法，只是改值', 刪掉gl上的名字: '同一行的另一條路：gl 自己身上沒有才會刪，boot 後不會走到（odin-rbl-context.mjs endBoot）' },
   'odin-rbl-ground-free.mjs': { 重新定義gl上的名字: '載入地圖、地面貼圖回來時', 刪掉gl上的名字: '載入地圖、地面貼圖回來時' },
   'odin-rbl-stage.mjs': { 重新定義全域物件上的名字: '舞台開機一次（視窗大小讀成畫布大小）' },
   'service-push.mjs': { 刪掉全域物件上的名字: '服務頁收掉時一次' },

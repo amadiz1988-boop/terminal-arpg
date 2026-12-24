@@ -29,6 +29,19 @@ export function createDeathHold({ holding, feed }) {
     size: () => held.size,
   };
 }
+// 怪太多、伺服器來不及逐筆送時會整批重送同一張圖的視野（base why REBASE）：Legacy 把它當同圖瞬移、整個場景重進，演到一半的斷界就被吃掉（正式機 12/24：重送後 0.4 秒動畫不見）。
+// 正在演、手指正在比：先收著，演完照順序補；再來一次就只留最新的；換圖、瞬移、斷線不等。busy()：正在演或在比；pass(event, frame)：照平常那條路走
+export function createRebaseHold({ busy, pass }) {
+  const kept = [];
+  const flush = () => { if (kept.length && !busy()) for (const [event, frame] of kept.splice(0)) pass(event, frame); };
+  return {
+    take(event, frame) {
+      if (event === undefined) { kept.length = 0; if (frame?.why !== 'REBASE' || !busy()) return false; } else { flush(); if (!kept.length) return false; }
+      kept.push([event, frame]); return true;
+    },
+    flush, drop() { kept.length = 0; }, size: () => kept.length,
+  };
+}
 // 這隻怪算誰的（Native persistent_agent_farm.cpp farm_monster_owned_by_other）：正在打我的＝我的；否則第一個打到牠的人。別人的不算進「打得到幾隻」。self()：主角的編號
 export function createOwners(self) {
   const first = new Map(), people = new Set(), gone = new Set(); // gone：剛死掉、是別人打的（怪倒下那一刻還會問；最多 64 隻）
@@ -48,7 +61,7 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
   const view = doc.defaultView, html = doc.documentElement, log = win.querySelector('#log');
   let calm = null, power = null, inner = null, cast = null, awake = false; // cast：這一刀的 commandId；awake：上次看的時候畫面是開著的
   let quiet = 1, music = null, played = '', taps = []; // 音樂剩幾成；大廳音樂原本的音量；這一刀演哪一版、上一刀之後按了哪幾下（日記用）
-  const owners = createOwners(selfId), hold = createDeathHold({ holding: id => strike.holding(id), feed: event => inner?.feed(event) });
+  const owners = createOwners(selfId), hold = createDeathHold({ holding: id => strike.holding(id), feed: event => inner?.feed(event) }), late = createRebaseHold({ busy: () => strike.busy() || strike.gesture.engaged(), pass });
 
   // ---- 什麼時候可以用 ----
   const watching = () => win.classList.contains('odin-eye-full') && win.dataset.odinEye === 'open' && !doc.hidden && stage.active() && stage.ready();
@@ -64,7 +77,7 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
     ...STRIKE_ART, hud, hidden, quality, audioContext, prey: entity => owners.mine(entity.GID),
     reduced: () => (calm ??= view.matchMedia('(prefers-reduced-motion: reduce)')).matches, // 查詢物件留著，讀到的一直是現在的設定
     onReady: grip, asleep() { if (!awake && power && watching()) sync(); }, // 地圖剛畫出來（舞台沒有通知）：神力與怪可能在載入時就先到了
-    onCast: send, onPlay() { hold.sweep(); }, onNumber(q) { if (q.last && q.dead) hold.release(q.id); }, onEnd() { hold.letGo(); cast = null; }, onTap({ grade, dt, gesture, kind, pace, set, look }) { taps.push(`${grade}${Number.isFinite(dt) ? Math.round(dt) : ''}`); taps.style = [gesture, kind, pace, set, look].filter(Boolean).join('-'); if (taps.length > 16) taps.shift(); },
+    onCast: send, onPlay() { hold.sweep(); }, onNumber(q) { if (q.last && q.dead) { hold.release(q.id); if (late.size()) inner?.feed({ e: 'out', id: q.id, why: DEAD }); } /* 牠的死亡在收著的那一批裡：照樣在第 10 段倒 */ }, onEnd() { hold.letGo(); cast = null; if (late.size()) queueMicrotask(late.flush); /* 這時還在畫這一格：畫完再換場景 */ }, onTap({ grade, dt, gesture, kind, pace, set, look }) { taps.push(`${grade}${Number.isFinite(dt) ? Math.round(dt) : ''}`); taps.style = [gesture, kind, pace, set, look].filter(Boolean).join('-'); if (taps.length > 16) taps.shift(); },
     onHeard(snd) { noteDiary('strike', { snd: `${played} ${snd}`.slice(0, 400), tap: `${taps.style ?? ''}:${taps.join(' ')}` }); taps = []; }, // 真機日記一筆：演哪一版、有沒有演名稱（play:std-word｜std-bare），每一聲有沒有響、沒響的原因。400：那一欄的上限
     duck(k) { // Legacy 的音樂每幀照設定重設（odin-rbl-stage.mjs syncVolume）→ 乘 hush()；大廳音樂直接調。留千分之一：歸零會被當成關掉音樂、之後從頭播
       quiet = Math.max(0.001, 1 - k); const a = bgm(); if (!a) return;
@@ -92,6 +105,13 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
   const typing = target => target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? '');
   const onKey = event => { if (event.code === 'KeyF' && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey && !typing(event.target)) strike.auto(); };
   const onHide = () => { if (doc.hidden) stop(); sync(); };
+  function pass(event, frame) {
+    if (event === undefined) { stop(); owners.clear(); const entered = inner.feed(event, frame); sync(); return entered; } // 新的 base：換圖、瞬移、重新進場
+    owners.note(event);
+    if (event.e === 'in') hold.release(event.id); // 同一個編號又出生了：舊的先倒
+    if (event.e === 'out' && event.id === selfId() && event.why === DEAD) hold.letGo(); else if (hold.take(event)) return true;
+    return inner.feed(event, frame);
+  }
   let off = null;
   function on() {
     if (off) return;
@@ -106,15 +126,8 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
     // Native 的神力欄位：{ n, full }；null＝總開關關掉＝全部拆掉
     state(field) { power = field && field.full > 0 ? field : null; if (power) { on(); sync(); } else { stop(); off?.(); strike.destroy(); splat?.destroy?.(); grip(false); } },
     // 這一段視野的事件先過這裡再進舞台（app.js odinStrikeFeed）
-    feed(target, event, frame) {
-      inner = target;
-      if (event === undefined) { stop(); owners.clear(); const entered = target.feed(event, frame); sync(); return entered; } // 新的 base：換圖、瞬移、重新進場
-      owners.note(event);
-      if (event.e === 'in') hold.release(event.id); // 同一個編號又出生了：舊的先倒
-      if (event.e === 'out' && event.id === selfId() && event.why === DEAD) hold.letGo(); else if (hold.take(event)) return true;
-      return target.feed(event, frame);
-    },
-    closed() { stop(); owners.clear(); inner = null; strike.charge(0); awake = false; }, // 關眼、斷線：這一段視野結束（呼叫的人接著關 feed）
+    feed(target, event, frame) { inner = target; return late.take(event, frame) ? event !== undefined : pass(event, frame); },
+    closed() { late.drop(); stop(); owners.clear(); inner = null; strike.charge(0); awake = false; }, // 關眼、斷線：這一段視野結束（呼叫的人接著關 feed）
     hush: () => quiet,
     diagnostics: () => ({ power, awake, cast, held: hold.size(), bound: off !== null, hidden: hidden(), ...strike.diagnostics() }),
   };

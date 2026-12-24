@@ -57,7 +57,7 @@ async function open({ strike, leak = false } = {}) {
   const until = (name, fn, ms = 40000) => poll(name, fn, ms).catch(async error => { throw new Error(`${error.message}：${JSON.stringify(await s.evaluate(() => (window.__taps ?? []).slice(-8)).catch(() => null))} ${JSON.stringify(await diag().catch(() => null))}`); }); // 逾時時附上最後幾下的判定、當下的狀態
   const say = (data, status, extra = {}) => s.raw('command', JSON.stringify({ characterId: 9, command: { commandId: data.commandId, charId: 9, seq: ++seq, action: 'odin_strike', status, reasonCode: null, ...extra } }));
   const t = Object.assign(s, { asked, sent, diag, refuse: fn => { answer = fn; }, power: f => s.delta({ strike: f }), until,
-    base(map = MAP, at = [200, 200]) { ss = 0; s.sight({ k: 'base', ss: 0, why: 'MAP', map, self: { id: SELF, kd: 'pc', cls: 0, x: at[0], y: at[1], dir: 4, st: 0, spd: 150, opt: 0, lv: 50, look: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0], src: 'sight' } }); },
+    base(map = MAP, at = [200, 200], why = 'MAP') { ss = 0; s.sight({ k: 'base', ss: 0, why, map, self: { id: SELF, kd: 'pc', cls: 0, x: at[0], y: at[1], dir: 4, st: 0, spd: 150, opt: 0, lv: 50, look: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0], src: 'sight' } }); },
     send: (...ev) => s.ev(++ss, ...ev.map(e => ({ at: Date.now(), ...e }))),
     herd(n, from = 5000, { cls = 1002, x = 197, y = 196 } = {}) { const ids = Array.from({ length: n }, (_, i) => from + i); t.send(...ids.map((id, i) => ({ e: 'in', id, kd: 'mob', cls, x: x + i % 7, y: y + Math.floor(i / 7), dir: 0, st: 0, spd: 400, opt: 0, lv: 1, src: 'sight' }))); return ids; },
     dead: ids => t.send(...ids.map(id => ({ e: 'out', id, why: 1 }))),
@@ -191,11 +191,11 @@ test('同一頁連著試：手勢、收起來、伺服器拒絕、沉浸模式�
 test('四種節奏手勢在真的頁面上：第一次先示範、MISS 之後同一個位置再來、命中馬上出招而且伺服器只收到一次指令；第二根手指落下＝取消、轉鏡頭；沉浸裡從按下到收掉導演一鏡都不換；減少動態一律收圈', { timeout: 300000 }, async () => {
   const s = await open({ strike: { n: 10, full: 80 } });
   try {
-    await s.evaluate(() => localStorage.setItem('roOdinStrikeShown', '["slide","back","spin","hold"]')); await s.full(); let from = 6000; const where = () => s.evaluate(() => { const c = window.__strike.gesture.scene(performance.now()); return c && JSON.stringify(c.lay.ids ?? c.lay.track ?? c.kind); });
+    await s.evaluate(() => localStorage.setItem('roOdinStrikeShown', '["slide","back","spin-hold","hold"]')); await s.full(); let from = 6000; const where = () => s.evaluate(() => { const c = window.__strike.gesture.scene(performance.now()); return c && JSON.stringify(c.lay.ids ?? c.lay.track ?? c.kind); });
     const crowd = () => { from += 100; s.herd(7, from, { y: 204 }); s.herd(7, from + 10, { y: 192 }); s.herd(6, from + 20, { x: 189, y: 198 }); }; // 上、下、左各一群：連點要三隻彼此隔開的怪
     const draw = async (gesture, look) => { await s.evaluate(v => { window.__style = v; }, { gesture, look }); crowd(); s.power({ n: 80, full: 80 }); await s.until(`${gesture} 出現`, () => s.evaluate(g => { const c = window.__strike.gesture.scene(performance.now()); return c?.live === true && window.__strike.style().gesture === g; }, gesture), 90000); };
     const clear = async () => { s.power({ n: 5, full: 80 }); await s.until('歸零', async () => (await s.diag()).ready.level < 1); s.base(); await s.until('收掉', async () => (await s.diag()).mode === 'idle'); }; // 瞬移：這一刀收掉，不用等演完。神力先歸零，不然一收掉就馬上抽下一組
-    for (const [gesture, look, miss, hit, grade] of [['tap', 'forge', { dt: -620 }, { dt: -180 }, 'great'], ['slide', 'ink', { cover: 0.3 }, { cover: 0.62 }, 'good'], ['spin', 'forge', { turns: 0.8 }, { turns: 3, dt: 400 }, 'perfect'], ['hold', 'ink', { dt: -620 }, { dt: -125 }, 'great']]) {
+    for (const [gesture, look, miss, hit, grade] of [['tap', 'forge', { dt: -620 }, { dt: -180 }, 'great'], ['slide', 'ink', { cover: 0.3 }, { cover: 0.62 }, 'good'], ['spin', 'forge', { dt: -800 }, { dt: 400 }, 'perfect'], ['hold', 'ink', { dt: -620 }, { dt: -125 }, 'great']]) {
       if (gesture === 'spin') { await s.page.locator('.odin-fs-immersive').click(); await s.until('導演接手', () => s.evaluate(() => odinRblStage.diagnostics().immersive.on)); } // eslint-disable-line no-undef
       await draw(gesture, look); const spot = await where(), n = s.sent.length, first = await s.evaluate(HAND, miss); assert.deepEqual([first.tap, first.ghost], [[gesture, 'miss', look], gesture === 'tap'], `${gesture}：第一次遇到才示範`); await wait(300); assert.equal(s.sent.length, n, 'MISS 不送指令'); assert.equal((await s.diag()).ready.level, 1, '神力還在');
       if (gesture === 'spin') await s.evaluate(() => { window.__cuts = []; const tick = () => { const d = odinRblStage.diagnostics().immersive; window.__cuts.push([window.__strike.steady(), d.cuts]); window.__cutsOn = requestAnimationFrame(tick); }; tick(); }); // eslint-disable-line no-undef
@@ -203,7 +203,7 @@ test('四種節奏手勢在真的頁面上：第一次先示範、MISS 之後同
       if (gesture === 'spin') { const cuts = await s.evaluate(() => { cancelAnimationFrame(window.__cutsOn); return window.__cuts; }); const busy = cuts.filter(v => v[0]).length, bad = cuts.filter((v, i) => i && v[0] && cuts[i - 1][0] && v[1] !== cuts[i - 1][1]); assert.ok(busy > 5 && bad.length === 0, `從按下轉盤到收掉，一鏡都不換：${busy} 格裡換了 ${bad.length} 次`); } // 還沒按的時候照常換鏡
       await clear();
     }
-    assert.deepEqual(await s.evaluate(() => JSON.parse(localStorage.getItem('roOdinStrikeShown')).sort((a, b) => (a < b ? -1 : 1))), ['back', 'hold', 'slide', 'spin', 'tap'], '示範過的記在手機裡');
+    assert.deepEqual(await s.evaluate(() => JSON.parse(localStorage.getItem('roOdinStrikeShown')).sort((a, b) => (a < b ? -1 : 1))), ['back', 'hold', 'slide', 'spin-hold', 'tap'], '示範過的記在手機裡');
     await draw('spin', 'forge'); await s.until('可以按', () => s.evaluate(() => window.__strike.gesture.scene(performance.now())?.open === true)); const taps = await s.evaluate(() => window.__taps.length), n = s.sent.length, turned = await s.evaluate(async () => { // 兩指：第一根按著轉盤，第二根落下
       const el = document.querySelector('.combat-window #log'), C = window.__rbl.Camera, capture = Element.prototype.setPointerCapture, fire = (type, id, x, y) => (document.elementFromPoint(x, y) ?? el).dispatchEvent(Object.assign(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, pointerType: 'touch', button: 0, buttons: 1, clientX: x, clientY: y }), { odinTest: true })), rest = () => new Promise(ok => { requestAnimationFrame(() => ok()); }); Element.prototype.setPointerCapture = () => {}; const was = C.angleFinal[1];
       fire('pointerdown', 71, 90, 300); await rest(); const held = window.__strike.steady(); fire('pointerdown', 72, 230, 380); for (let i = 1; i <= 10; i++) { fire('pointermove', 71, 90 + i * 9, 300); fire('pointermove', 72, 230 + i * 9, 380); await rest(); } fire('pointerup', 72, 320, 380); fire('pointerup', 71, 180, 300); Element.prototype.setPointerCapture = capture; return [held, C.angleFinal[1] !== was]; });
@@ -248,6 +248,19 @@ test('中途出事：換圖、斷線、關眼、切背景、主角倒地——�
       assert.equal((await s.diag()).mode, 'idle');
     });
     assert.deepEqual(s.errors, []);
+  } finally { await s.bye(); }
+});
+
+test('怪太多、演到一半整批重送同一張圖（REBASE）：動畫照樣演完、怪照樣倒，演完才換場景，換完可以再出招（正式機 12/24：神準之後整個動畫不見）', { timeout: 240000 }, async () => {
+  const s = await open({ strike: { n: 80, full: 80 } });
+  try {
+    await s.full(); const ids = s.herd(20, 5000); await s.cast(ids); const n = s.sent.length;
+    await s.evaluate(() => { const M = window.__rbl.MapRenderer, set = M.setMap; window.__sets = []; M.setMap = function (...a) { window.__sets.push(odinStrike.diagnostics().mode); return set.apply(this, a); }; }); // eslint-disable-line no-undef
+    s.base(MAP, [200, 200], 'REBASE'); const later = s.herd(20, 7000); s.dead(ids); await wait(600);
+    assert.deepEqual([(await s.diag()).mode, (await s.diag()).frozen, await s.evaluate(() => window.__sets)], ['run', true, []], '還在演、場景沒有重進');
+    await s.until('怪照樣倒', async () => (await s.mobs(ids)).includes('dying')); assert.deepEqual([(await s.diag()).mode, await s.evaluate(() => window.__sets)], ['run', []], '倒的時候還在演');
+    await s.done(); await s.until('補上重送的場景', async () => (await s.evaluate(() => window.__sets.length)) === 1); await s.arrived(); await s.until('新的一批怪都在', async () => !(await s.mobs(later)).includes('dying')); assert.deepEqual(await s.evaluate(ids => ids.filter(id => window.__rbl.EntityManager.get(id)), ids), [], '死掉的沒有留下');
+    s.power({ n: 80, full: 80 }); await s.ready(); await s.drag(); await s.until('再出一刀', () => s.sent.length > n); assert.deepEqual(s.errors, []);
   } finally { await s.bye(); }
 });
 
