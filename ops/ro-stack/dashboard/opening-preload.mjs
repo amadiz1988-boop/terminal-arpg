@@ -51,6 +51,15 @@ export async function bakeMedia(map, { fetch = globalThis.fetch, enabled = gfxEn
   return entry && typeof entry.file === 'string' && Number.isSafeInteger(entry.bytes) ? [{ url: manifestUrl, bytes: null }, { url: bakeImageUrl(entry), bytes: entry.bytes }] : [];
 }
 
+// 場景貼圖包（odin-map-textures.mjs；?tex=new，預設關）：這張圖有包、裝置收 ASTC → 預載包的兩個檔，清單裡的地面貼圖就不抓（在包裡；水面照舊），不會新舊各抓一次。沒開就什麼都不問。
+const takesAstc = limit => { const gl = new OffscreenCanvas(1, 1).getContext('webgl2'), ok = limit(gl) > 0; gl?.getExtension('WEBGL_lose_context')?.loseContext(); return ok; }, PACKED = /^data\/texture\/(?!.*\/water\d+\.jpg$)/i;
+export async function texMedia(map, { fetch = globalThis.fetch, module = () => import('./odin-gfx-glsl.mjs'), able = takesAstc } = {}) {
+  const { BAKE_MANIFEST: manifestUrl, texLimit, texOn, worldUrl } = await module(); if (!texOn() || !able(texLimit)) return [];
+  const { texOf } = await import('./odin-map-textures.mjs');
+  const response = await fetch(manifestUrl, { priority: 'low', cache: 'force-cache' }), tex = response.ok ? texOf((await response.json())?.maps?.[map]) : null;
+  return tex ? [tex.ground, tex.models].map(f => ({ url: worldUrl(f), bytes: f.bytes })) : [];
+}
+
 // ②a R7 (user 12/08 19:40-19:45): every NPC standing on the World Tree (odin-hub-npcs.mjs, Native's placement), nearest the bridge's arrival first,
 // .act then .spr as Legacy's EntityView asks them (Renderer/Entity/EntityView.js:387-388), by the URL its FileManager builds (the names are ASCII).
 // Listed in the logo's run only (a player who can enter, ①), whatever map the character is on: every player comes back to the World Tree (user 12/08
@@ -83,18 +92,19 @@ export const pageList = options => openingPreloadList({ stage: stageMedia, ...op
 // not logged in has none) ② the map the character stands on: prefetch/<map>.json of the Legacy tree (scripts/generate-odin-rbl-prefetch.mjs:
 // its three files and ground textures, each with its size) ②a the World Tree's NPCs (npcMedia) ②b the bake ③ the service NPCs' films (serviceMedia above; R2f: after the map, which saves more per
 // eye opening than a film per hub visit). A part that cannot be listed is left out, never guessed.
-export async function openingPreloadList({ map = null, lobby = lobbyMedia, services = serviceMedia, bake = bakeMedia, stage = null, npcs = null, fetch = globalThis.fetch } = {}) {
+export async function openingPreloadList({ map = null, lobby = lobbyMedia, services = serviceMedia, bake = bakeMedia, tex = texMedia, stage = null, npcs = null, fetch = globalThis.fetch } = {}) {
   const items = [], add = (url, bytes = null, part = 'map') => { if (typeof url === 'string' && url && !items.some(item => item.url === url)) items.push({ url, bytes, part }); };
   let entered = false; // ③ rides with ①: a player who can enter the lobby (logged in) can walk to the world tree
   if (lobby) try { for (const url of await lobby()) add(url, null, 'lobby'); entered = true; } catch { /* not logged in, or the lobby's tree is not there */ }
   // (a) the stage goes ahead of everything (the first eye needs it before the lobby's films), and only for a player who can enter
   if (entered && stage) try { items.unshift(...(await stage()).filter(item => !items.some(have => have.url === item.url)).map(item => ({ url: item.url, bytes: item.bytes, part: 'stage' }))); } catch { /* no stage listed: it loads when the first eye opens */ }
   if (map) try {
-    const response = await fetch(`${RBL}prefetch/${encodeURIComponent(map)}.json`);
+    const pack = await tex(map, { fetch }).catch(() => []), response = await fetch(`${RBL}prefetch/${encodeURIComponent(map)}.json`);
     // Legacy's own order: the three map files before anything else (Loaders/MapLoader.js:229 rsw, :175 gat, :188 gnd), the rest as listed.
     const rank = path => ['.rsw', '.gat', '.gnd'].findIndex(ext => path.toLowerCase().endsWith(ext)) >>> 0;
-    const listed = response.ok ? await response.json() : null;
+    const listed = response.ok ? await response.json() : null; if (pack.length && listed?.files) listed.files = listed.files.filter(([path]) => !PACKED.test(path));
     if (listed?.schema === LIST_SCHEMA) for (const [path, bytes] of listed.files.toSorted((a, b) => rank(a[0]) - rank(b[0]))) if (Number.isSafeInteger(bytes) && bytes >= 0) add(RBL + path, bytes);
+    for (const file of pack) add(file.url, file.bytes);
   } catch { /* a tree deployed before the lists: the first open loads the map, as before */ }
   if (entered && npcs) try { for (const item of await npcs()) add(item.url, item.bytes, 'npc'); } catch { /* not loaded: the NPCs load as they come into sight */ }
   if (map && bake) try { for (const item of await bake(map, { fetch })) add(item.url, item.bytes, 'bake'); } catch { /* no bake deployed: the stage draws Legacy's own light */ }

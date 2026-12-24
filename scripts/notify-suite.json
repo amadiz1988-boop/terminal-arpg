@@ -38,6 +38,7 @@
     "scripts/test-g211-composer-canvas.mjs",
     "scripts/test-g211-map-free.mjs",
     "scripts/test-g211-map-chunks.mjs",
+    "scripts/test-g211-map-textures.mjs",
     "scripts/test-g211-combat-audio.mjs",
     "scripts/test-g211-damage-cues.mjs",
     "scripts/test-g211-damage-eye.mjs",

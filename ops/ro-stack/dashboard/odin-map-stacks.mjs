@@ -23,7 +23,7 @@ export const STACK_FS = `in vec2 vG8lTex; uniform lowp sampler2DArray uG8lStack[
 export function createStacks(gl, program, count) {
   const at = program.uniform, table = new Uint8Array(count * 2); // 每張貼圖 [第幾疊（1 起，0＝沒疊）, 第幾層]
   if (!at.uG8lTable || !at['uG8lStack[0]'] || !(count > 0)) return null;
-  const last = STACK.unit + STACK.most, map = gl.createTexture(), stacks = []; let plan = null, frame = null;
+  const last = STACK.unit + STACK.most, map = gl.createTexture(), stacks = [], solid = new Set(); let plan = null, frame = null;
   const tell = p => { gl.useProgram(p); gl.uniform1i(p.uniform.uG8lTable, last); gl.uniform1iv(p.uniform['uG8lStack[0]'], Array.from({ length: STACK.most }, (_, i) => STACK.unit + i)); }; tell(program); program.g8lTell = tell; // g8lTell：不會丟點的那一份編好時也要說一次（odin-map-chunks.mjs plainOf）
   const send = () => { gl.activeTexture(gl.TEXTURE0 + last); gl.bindTexture(gl.TEXTURE_2D, map); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, count, 1, 0, gl.RG, gl.UNSIGNED_BYTE, table); };
   const plain = (target, filter) => { for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(target, k, v); }; // 同 Utils/WebGL.js:209-219
@@ -37,6 +37,14 @@ export function createStacks(gl, program, count) {
   }
   return {
     has: b => table[b * 2] > 0,
+    solid: b => solid.has(b), // 疊裡的這一張完全沒洞（只有壓縮包知道；搬進來的看貼圖自己的 g8lSolid）
+    // 壓縮包（odin-map-textures.mjs）離線就疊好了，載圖時整疊直接上傳。at：每張貼圖 { g8lTex, sheet, layer }；sheets：第幾疊怎麼上傳（裝最多張的先，放不下的不收）；包裡沒有的幾張就一張一張畫，不再另外搬疊
+    adopt(at, sheets) {
+      plan = [];
+      sheets.forEach((put, k) => { if (k >= STACK.most) return; gl.activeTexture(gl.TEXTURE0 + STACK.unit + k); stacks.push(put()); });
+      at.forEach((a, b) => { if (!a?.g8lTex || a.sheet >= STACK.most) return; table[b * 2] = a.sheet + 1; table[b * 2 + 1] = a.layer; if (a.g8lTex.sheets[a.sheet].solid[a.layer] === 1) solid.add(b); });
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); send(); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.activeTexture(gl.TEXTURE0);
+    },
     map, // 畫疊好的那幾筆時第 0 格也要有一張正常的圖（著色器裡還有原本那個讀法，不能剛好是正在畫的那張畫布）
     // 貼圖全載好之後，每格搬一疊，搬完就沒事；objects：Models.js 的 { texture, complete }
     step(objects) {
