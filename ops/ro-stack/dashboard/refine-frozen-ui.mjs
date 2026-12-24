@@ -20,6 +20,9 @@ const bigArt=view=>{
   image.src=cut;return image;
 };
 const said=value=>ReasonText.display(value);
+// Most gear names are asked by ID after the page opens (ro-asset-resolver.js). Until then, or when there is no Chinese name, a plain word stands in: never the number.
+const unnamed=view=>view.name.startsWith('道具 #');
+const named=(row,word='裝備')=>{const view=displayItem(row);return unnamed(view)?{...view,name:word}:view;};
 
 // 精煉（使用者 12/24）：最上面「全身 +10」免費；+10 以上一件一件衝，只收 Zeny，失敗退一級、不會壞。數字全部由伺服器給，這裡不算機率。
 export function refineSurface(controller){
@@ -89,9 +92,15 @@ export function refineSurface(controller){
     if(info.count&&wait>0)tenTimer=later(paintTen,1000);
   };
   const fact=(label,value,alert=false)=>{const row=create('div',alert?'alert':'');row.append(create('dt','',label),create('dd','',value));return row;};
+  let asked='';
+  const askNames=()=>{
+    const ids=items().filter(i=>unnamed(displayItem(i))).map(i=>i.itemId),key=ids.join();
+    if(!key||key===asked)return;asked=key;
+    void window.roAssetResolver?.ensureItemNames?.(ids).then(()=>{if(active)paint();});
+  };
   const paint=()=>{
     if(!picked&&controller.snapshot?.consistent&&!selected()){const first=items().find(i=>i.options.length&&worn(i))??items().find(i=>i.options.length);if(first)selectedIndex=first.inventoryIndex;picked=true;}
-    const item=selected(),view=item&&displayItem(item),option=optionOf(item),snapshot=controller.snapshot,busy=locked(),low=item&&!item.options.length&&view.refine<LEVEL;
+    const item=selected(),view=item&&named(item),option=optionOf(item),snapshot=controller.snapshot,busy=locked(),low=item&&!item.options.length&&view.refine<LEVEL;
     const showing=view?`${view.inventoryIndex}:${view.itemId}`:'';if(showing!==shown){shown=showing;slot.replaceChildren(...(view?[bigArt(view)]:[]));}
     name.textContent=view?view.name:'選一件裝備';
     step.replaceChildren(...(!view?[]:low?[`+${view.refine}`]:!option?[`+${view.refine}　已經最高`]:[`+${view.refine}`,create('i','','→'),`+${view.refine+1}`]));
@@ -100,18 +109,18 @@ export function refineSurface(controller){
     facts.replaceChildren(...(low?[create('div','',worn(item)?`先按上面的「全身一鍵 +${LEVEL}」`:`先穿上，再按「全身一鍵 +${LEVEL}」`),create('div','',`升到 +${LEVEL} 之後就能在這裡強化`)]:!option?[]:[
       ...(option.chance===undefined?[]:[fact('成功率',`${option.chance/100}%`)]),
       fact('失敗',mayBreak?'裝備可能損毀':risk?.mayDowngrade===false?`不退級，還是 +${view.refine}（不會壞）`:`退 ${option.downgradeAmount??''} 級（裝備和卡片都不會壞）`.replace('  ',' '),mayBreak),
-      fact('每次',`${option.materialItemId?`${displayItem({itemId:option.materialItemId}).name} × ${option.materialAmount}、`:''}${zeny(option.zeny)}（手上 ${Number(snapshot.zeny).toLocaleString('en-US')}）`,snapshot.zeny<option.zeny)]));
+      fact('每次',`${option.materialItemId?`${named({itemId:option.materialItemId},'材料').name} × ${option.materialAmount}、`:''}${zeny(option.zeny)}（手上 ${Number(snapshot.zeny).toLocaleString('en-US')}）`,snapshot.zeny<option.zeny)]));
     button.disabled=busy||!option?.eligible||!service()||risk?.riskKnown!==true;button.dataset.state=button.disabled?'disable':'normal';
     button.textContent=armed===item&&mayBreak?'裝備可能損毀，再按一次確定':'強化';
     const at=list.scrollLeft;
     list.replaceChildren(...items().sort((a,b)=>worn(b)-worn(a)).map(entry=>{
-      const v=displayItem(entry),cell=create('button','refine-cell forge-list-row');cell.type='button';cell.disabled=busy;cell.dataset.index=String(entry.inventoryIndex);cell.setAttribute('role','option');cell.setAttribute('aria-label',`+${v.refine} ${v.name}${worn(entry)?'，穿著':''}`);
+      const v=named(entry),cell=create('button','refine-cell forge-list-row');cell.type='button';cell.disabled=busy;cell.dataset.index=String(entry.inventoryIndex);cell.setAttribute('role','option');cell.setAttribute('aria-label',`+${v.refine} ${v.name}${worn(entry)?'，穿著':''}`);
       cell.classList.toggle('selected',entry===item);cell.setAttribute('aria-selected',String(entry===item));cell.classList.toggle('low',!entry.options.length);cell.append(itemIcon(v),create('b','',`+${v.refine}`),...(worn(entry)?[create('small','','穿著')]:[]));
       cell.addEventListener('click',()=>{selectedIndex=entry.inventoryIndex;armed=null;controller.selection=null;notice.textContent='';clearShow();paint();});return cell;
     }));
     list.scrollLeft=at;
     if(!list.children.length)list.append(create('p','svc-note town-service-empty','沒有可以精煉的裝備'));
-    paintTen();
+    paintTen();askNames();
   };
   scene.render=(state,snapshot,detail)=>{
     if(!active)return;scene.dataset.state=state;

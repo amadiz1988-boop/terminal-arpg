@@ -76,6 +76,12 @@ export async function openPhonePage({browser, engine, vp, transform = (_p, text)
     });
     await context.route(url => url.pathname === '/api/refine', route => route.fulfill({status: 200, contentType: 'application/json',
       headers: {'cache-control': 'no-store'}, body: JSON.stringify(refineBody(fixture.state, items))}));
+    // Names by ID come late, as on a phone; the last piece has no Chinese name anywhere.
+    await context.route(url => url.pathname === '/api/ro-item-names', async route => {
+      const ids = new URL(route.request().url()).searchParams.get('ids').split(',').map(Number);
+      await new Promise(resolve => setTimeout(resolve, 400));
+      await route.fulfill({json: {names: Object.fromEntries(ids.filter(id => id !== 1200 + ITEM_COUNT).map(id => [id, `測試裝備${id}`]))}});
+    });
     const page = await context.newPage();
     page.setDefaultTimeout(30000);
     const errors = [];
@@ -186,6 +192,13 @@ export async function runRefineMobileListChecks({engine = 'chromium', transform,
           assert.ok(m.rowsScrollWidth > m.rowsClientWidth + 1, where + `the gear scrolls inside the strip (${m.rowsScrollWidth} in ${m.rowsClientWidth})`);
           assert.ok(m.rowsClientHeight >= MIN_STRIP_PX, where + `a whole piece fits in the strip (${m.rowsClientHeight}px)`);
           return m;
+        });
+        await eventually(page, async () => {
+          const labels = await page.locator('#refine .refine-cell').evaluateAll(cells => cells.map(c => c.getAttribute('aria-label')));
+          assert.ok(labels.some(l => l.includes('測試裝備')), where + 'a name that arrives late is shown without a tap');
+          assert.match(labels.at(-1), /^\+20 裝備$/, where + 'gear without a Chinese name is called 裝備');
+          assert.match(await page.locator('#refine .refine-name').innerText(), /^測試裝備\d+$/, where + 'the chosen piece too');
+          assert.doesNotMatch(labels.join() + await page.locator('#refine').innerText(), /#\d/, where + 'no item number');
         });
         await shot('refine');
         // The player brings the last row into view. scrollIntoView moves whatever has to move; the checks below say what may.
