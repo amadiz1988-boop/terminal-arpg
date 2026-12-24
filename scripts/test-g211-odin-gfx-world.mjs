@@ -10,9 +10,9 @@ import test from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { groundVsFill, modelGlslFill } from './gen-odin-rbl-bundle.mjs';
 import { gfxCallLog } from './lib/odin-gfx-test-rig.mjs';
-import { BAKE_LIGHT, BAKE_MANIFEST, injectAnimated, injectGround, injectModels, injectModelsVs, SHADOW_FS, WORLD_PACK, worldOf, worldOn, worldUrl } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { BAKE_LIGHT, BAKE_MANIFEST, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, SHADOW_FS, SHADOW_VS, WORLD_PACK, worldOf, worldOn, worldUrl } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
-import { PLANES, WORLD, actorSky, createWorld, leafy, lidOf, overcast, crcOf, facing, nearArea, shadowArea, skyLight, sunMatrices, topDown, unpackVerts, visAt, wallCap, wireWorld, wrapOf } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
+import { PLANES, WORLD, createWorld, leafy, lidOf, overcast, crcOf, facing, nearArea, shadowArea, skyLight, softAt, sunMatrices, topDown, unpackVerts, visAt, wallCap, wireWorld, wrapOf } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
 import { worldAnimated, worldGround, worldModels, worldRead } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
 import { STACK } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
 import { bakeMedia } from '../ops/ro-stack/dashboard/opening-preload.mjs';
@@ -53,6 +53,21 @@ const files = () => ({ 'sun.x': 'sun', 'ind.x': 'ind', 'atlas.x': 'atlas', 'vert
 const shut = []; globalThis.createImageBitmap = async src => ({ src, width: 8, height: 24, close: () => shut.push(src) }); globalThis.OffscreenCanvas = class { getContext() { return { drawImage() {}, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(128) }) }; } };
 const NOW = { tau: 0.5, sun: [1, 1, 1], sky: [1, 1, 1], lamp: [0, 0, 0], glow: [0, 0, 0], dir: [0, -1, 0, 0], veil: 0 }, view = Float32Array.from([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1, 0, 0, 0, -5, 1]), proj = Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -1, 0]);
 
+// 一段著色器真的會讀幾張貼圖：從 main 走得到的函式裡用到的取樣器（陣列照長度算）。和瀏覽器裡連結好的程式（ACTIVE_UNIFORMS）比過，數字相同（12/24）
+function samplers(source) {
+  const s = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, ''), size = new Map(), body = new Map(), words = t => new Set(t.split(/[^A-Za-z0-9_]+/)), seen = new Set(), go = ['main']; let text = '';
+  for (const m of s.matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?[iu]?sampler\w+\s+([^;]+);/g)) for (const n of m[1].split(',')) { const [, name, k] = /(\w+)\s*(?:\[\s*(\d+)\s*\])?/.exec(n.trim()); size.set(name, k ? Number(k) : 1); }
+  for (const m of s.matchAll(/\b\w+\s+(\w+)\s*\([^(){};]*\)\s*\{/g)) { let d = 1, i = m.index + m[0].length; for (; d && i < s.length; i++) d += s[i] === '{' ? 1 : s[i] === '}' ? -1 : 0; body.set(m[1], (body.get(m[1]) ?? '') + s.slice(m.index + m[0].length, i)); }
+  while (go.length) { const f = go.pop(); if (seen.has(f)) continue; seen.add(f); const b = body.get(f) ?? '', w = words(b); text += b; for (const n of body.keys()) if (w.has(n)) go.push(n); }
+  const w = words(text); return [...size].reduce((n, [name, k]) => n + (w.has(name) ? k : 0), 0);
+}
+void test('貼圖張數：手機一段著色器最多讀 16 張；五支程式、開著與關著、頂點與片段分開數都不能超過', async () => {
+  const [sVs, sFs] = await Promise.all(['SpriteBatch.vs.raw.js', 'SpriteBatch.fs.raw.js'].map(vendor)), mv = await bundled('Effects/Shaders/GLSL/Models.vs.raw.js', s => modelGlslFill('Renderer/Effects/Shaders/GLSL/Models.vs.raw.js', s)), mf = await bundled('Effects/Shaders/GLSL/Models.fs.raw.js', s => modelGlslFill('Renderer/Effects/Shaders/GLSL/Models.fs.raw.js', s));
+  const off = { ground: injectGround(await bundled('Map/Ground.vs.raw.js', groundVsFill), gFs), models: { vs: injectModelsVs(mv), fs: injectModels(mf) }, anim: { vs: aVs, fs: injectAnimated(aFs) }, sprite: injectSpriteBatch(sVs, sFs), shadow: { vs: SHADOW_VS, fs: SHADOW_FS } }, on = { ground: worldGround(off.ground), models: worldModels(off.models), anim: worldAnimated(off.anim), sprite: { ...off.sprite, fs: worldRead(off.sprite.fs) }, shadow: { ...off.shadow, fs: worldRead(off.shadow.fs) } };
+  const count = set => Object.fromEntries(Object.entries(set).map(([k, p]) => [k, [samplers(p.fs), samplers(p.vs)]])); assert.deepEqual(count(off), { ground: [5, 0], models: [13, 2], anim: [1, 1], sprite: [5, 0], shadow: [2, 0] }); assert.deepEqual(count(on), { ground: [7, 1], models: [15, 5], anim: [1, 3], sprite: [5, 0], shadow: [3, 0] }, '房屋片段只剩一格：要再加貼圖得先拿掉一張');
+  for (const set of [off, on]) for (const [k, p] of Object.entries(set)) for (const stage of ['fs', 'vs']) assert.ok(samplers(p[stage]) <= 16, `${k} ${stage}`);
+  const more = on.models.fs.replace('void main', 'uniform sampler2D uX[2]; vec4 extra() { return texture(uX[0], vec2(0.0)); }\nvoid main'); assert.equal(samplers(more), 15, '沒叫到的函式不算'); assert.equal(samplers(more.replace(/(void main[^{]*\{)/, '$1 vec4 q = extra();')), 17, '真的用到就要數到（會紅）');
+});
 void test('載入：四個檔到齊、指紋與點數都對才算有；壞一個就整包不用；下載時換了圖不能蓋掉新圖的包；分類表先到後到都併得進去', async () => {
   const r = rig(), w = r.make(files()), tags = Uint8Array.from({ length: COUNT * 4 }, (_, i) => i + 1); w.tag(tags); await w.load(W, 7); assert.ok(w.pack); assert.equal(w.pack.table, null, '分類先到：載入時就併好');
   const late = rig().make(files()); await late.load(W, 7); assert.ok(late.pack.table, '分類還沒到：表先留著'); late.tag(tags); assert.equal(late.pack.table, null);
@@ -78,6 +93,14 @@ void test('開關：預設關；網址 ?bake=new／old 記在這支裝置；背�
 void test('清單那一欄：版本、四個檔都要對', () => {
   assert.equal(worldOf({ world: W }), W); assert.equal(worldOf(undefined), null); assert.equal(worldOf({}), null); assert.equal(worldOf({ world: { ...W, v: 3 } }), null);
   for (const k of ['sun', 'ind', 'atlas', 'verts']) assert.equal(worldOf({ world: { ...W, [k]: { file: 'x' } } }), null, k);
+});
+void test('載入一件一件做：做到一半換了圖，做好的貼圖都刪掉、不留半套；分類剛好在中間到也併得進去', async () => {
+  for (const until of [2, 4, 7]) { const r = rig(), w = r.make(files()); let n = 0; const base = r.calls.length; await assert.rejects(w.load(W, 7, () => ++n <= until), /left the map/); assert.equal(w.pack, null); const now = r.calls.slice(base), count = k => now.filter(c => c[0] === k).length; assert.equal(count('createTexture'), count('deleteTexture'), `第 ${until} 步換圖`); }
+  for (const at of [3, 7, 8]) { const r = rig(), w = r.make(files()); let n = 0; const tags = new Uint8Array(COUNT * 4).fill(9); await w.load(W, 7, () => { if (++n === at) w.tag(tags); return true; }); assert.equal(n, 8); assert.equal(w.pack.table, null, '分類已經併進去'); const up = r.calls.filter(c => c[0] === 'texImage2D' && c[3] === 'RGBA32UI').at(-1).at(-1); assert.equal(up[3], 0x09090909, `第 ${at} 步才到`); }
+});
+void test('不留到玩的時候才編：四支小著色器在建立時就編好；光暈白天只畫第一次（暖管線），之後入夜才畫', async () => {
+  const r = rig(), made = [], w = createWorld({ gl: r.gl, WebGL: { createShaderProgram: () => { made.push(1); return { uniform: {}, attribute: { aPosition: 0, aLamp: 0, aColor: 1 } }; } }, glState: { ...r.state, viewport: [0, 0, 8, 8], blend: [1, 0, 1, 0] }, floorMesh: () => r.floor, fetchBlob: async url => ({ blob: async () => files()[url.split('/').pop().split('?')[0]] }) }); assert.equal(made.length, 4);
+  const lamps = { ...W, halos: [[0, 0, 0, 1, 1, 1, 1]] }, drawn = () => r.calls.filter(c => c[0] === 'drawArrays' && c[1] === 'POINTS').length; await w.load(lamps, 7); w.compose(NOW); w.shade({ dir: [0, -1, 0], power: 1, up: 1 }, view, proj, 0, () => {}); w.resolve(NOW, [0, 0, 400, 400]); assert.equal(made.length, 4, '載入、混光、影子、算進地面都沒有再編'); w.halos(view, proj, 0); w.halos(view, proj, 0); assert.equal(drawn(), 1); w.halos(view, proj, 0.5); assert.equal(drawn(), 2);
 });
 void test('洞穴、室內沒有太陽：不配置影子圖和近地光圖（省 13 MB），也不會去畫', async () => {
   const size = async w => { const r = rig(), m = r.make(files()); await m.load(w, 7); m.compose(NOW); m.shade({ dir: [0, -1, 0], power: w.indoor ? 0 : 1, up: 1 }, view, proj, 0, () => {}); m.resolve(NOW, [0, 0, 400, 400]); return [r.calls.find(c => c[0] === 'texStorage3D')[4], r.calls.filter(c => c[0] === 'texStorage2D').some(c => c[3] === 'RGBA8' && c[4] === WORLD.near), m.stats.drawn + m.stats.resolved]; };
@@ -123,8 +146,10 @@ void test('會搖的樹葉：檔名是韓文位元組照 latin1 讀，樹、草�
   for (const [k, b] of Object.entries(ko)) assert.equal(leafy({ filename: `data/model/${bytes(b)}.rsm`, textures: ['a.bmp'] }), ['대나무', '벗꽃', '풀'].includes(k), k); assert.equal(leafy({ filename: 'x.rsm', textures: ['b/myo-leaf1.bmp'] }), true);
   const { vs } = worldAnimated({ vs: aVs, fs: injectAnimated(aFs) }); assert.ok(vs.includes('vAlpha = aAlpha > 1.5 ? aAlpha - 2.0 : aAlpha;') && vs.includes('(aAlpha > 1.5 ? 0.85 : 1.0)'));
 });
-void test('角色明暗：主檔會乘天空色的亮度；洞穴的底光是白光，空曠處的角色不能因此變暗', () => {
-  const [r, g, b] = BAKE_LIGHT.sky, dim = 0.2126 * r + 0.7152 * g + 0.0722 * b; assert.ok(Math.abs(actorSky(1, 1, 1, true) * dim - 1) < 1e-9, '洞穴空曠處＝原本的亮度'); assert.ok(dim < 0.6, '沒除掉就會掉到最暗那一階（0.6）'); assert.equal(actorSky(0.5, 2, 1.5, undefined), 1.5, '戶外不動');
+void test('角色腳下的底光和地面同一條算式：天光含最暗下限 × 倍率、反彈在兩個時刻之間混、整天亮的燈；洞穴空曠處＝原本的亮度', () => {
+  const n = WORLD.cpu, D = new Uint8ClampedArray(n * n * 5 * 4), fill = (x, y, w, h, v) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) D.fill(v, (j * n + i) * 4, (j * n + i) * 4 + 4); }, now = { ks: 0.4, kb: [0.1, 0.2, 0.3], kg: [0.5, 0.6, 0.7], slot: { i: 5, f: 0.25 } }, sq = v => (v / 255) ** 2;
+  fill(0, n * 2, n, n, 51); fill(0, n * 3, n, n, 102); fill(64, n * 4 + 64, 64, 64, 200); fill(128, n * 4 + 64, 64, 64, 100); fill(0, n * 4 + 128, 128, 128, 80); const open = 0.2, want = 0.4 * (open + 0.28 * 0.8 ** 8) + 0.6 * (sq(200) * 0.75 + sq(100) * 0.25) + 1.8 * sq(80);
+  for (const [u, v] of [[0, 0], [0.5, 0.3], [0.9999, 0.9999]]) assert.ok(Math.abs(softAt(D, u, v, now) - want) < 1e-6); D.fill(0); fill(0, n * 2, n, n, 255); fill(0, n * 3, n, n, 102); assert.ok(Math.abs(softAt(D, 0.5, 0.5, { ...now, ks: 1 }) - 1) < 1e-6, '洞穴');
 });
 
 void test('貼圖格：自己用的三格不和切塊的貼圖疊、人影、天空照片撞，也不超過手機的 32 格', () => {
@@ -135,7 +160,7 @@ void test('接線：關著全部是空的；開著時光沒換就不再送，換
   const r = rig(), sent = [], env = { sun: { elev: 60, az: 180 }, tod: { sun: [1, 1, 1], sky: [1, 1, 1], tint: [1, 1, 1], night: 0 }, weather: { sunDim: 1 }, indoor: false }, state = { bake: true, sky: true, lamps: true }; let bake = null, asked = 0; const G = { render() {}, g8lMesh: r.floor };
   const lit = wireWorld({ on: true, gl: r.gl, WebGL: { createShaderProgram: () => ({ uniform: new Proxy({}, { get: (_, k) => k }), attribute: {} }) }, glState: r.state, programs: {}, put: (p, n) => sent.push(n), uni: (p, n) => n, hero: () => null, Altitude: {}, GraphicsSettings: {}, EffectManager: { render() {} }, Ground: G, Models: { render() {} }, AnimatedModels: null, fetchBlob: async url => { const f = files()[url.split('/').pop().split('?')[0]]; if (!f) throw new Error('404'); return { blob: async () => f }; }, frame: () => { asked++; return { state, env, bake, light: [0, -1, 0], comp: 1 }; } }), p = {};
   lit.ground(p); assert.ok(sent.includes('uG211World') && !sent.includes('uG211Sun'), '還沒有包：只送「沒有」'); sent.length = 0; lit.ground(p); assert.equal(sent.length, 0);
-  const verts = new Float32Array(9 * COUNT), entry = { rect: [0, 0, 9, 9], world: { ...W, crc: crcOf(verts) } }; assert.equal(lit.wants(entry), true); assert.equal(lit.scene(entry), undefined); const only = { rect: [0, 0, 9, 9], world: { ...entry.world, scene: { sway: ['a'] } } }; assert.deepEqual(lit.scene(only), { ...only, scene: { sway: ['a'] } }, '只有光影包的地圖：植物、燈的清單從 world 拿'); assert.equal(lit.scene({ ...only, scene: { sway: [] } }), undefined, '原本就有清單的不換'); const going = lit.load(entry, () => true); lit.arrive(verts); bake = await going; assert.ok(bake?.texture, '模型晚到：等到了才載'); const got = lit.step(1, () => [0, -1, 0]); assert.ok(lit.now); assert.deepEqual(got, { sun: lit.now.sun, sky: lit.now.sky }, '太陽、天空交給主檔送');
+  const verts = new Float32Array(9 * COUNT), entry = { rect: [0, 0, 9, 9], world: { ...W, crc: crcOf(verts) } }; assert.equal(lit.wants(entry), true); assert.equal(lit.scene(entry), undefined); const only = { rect: [0, 0, 9, 9], world: { ...entry.world, scene: { sway: ['a'] } } }; assert.deepEqual(lit.scene(only), { ...only, scene: { sway: ['a'] } }, '只有光影包的地圖：植物、燈的清單從 world 拿'); assert.equal(lit.scene({ ...only, scene: { sway: [] } }), undefined, '原本就有清單的不換'); const going = lit.load(entry, () => true); lit.arrive(verts); bake = await going; assert.ok(bake?.texture, '模型晚到：等到了才載'); const got = lit.step(1, () => [0, -1, 0]); assert.ok(lit.now); assert.deepEqual(got, { sun: lit.now.sun, sky: lit.now.sky, sunLum: 1, skyLum: 1 }, '太陽、天空交給主檔送；角色亮度 at() 已經乘好'); assert.equal(lit.at(4, 4).length, 3); assert.ok(lit.at(4, 4).every(Number.isFinite));
   lit.ground(p); assert.ok(sent.includes('uG211SunD')); sent.length = 0; lit.ground(p); assert.equal(sent.length, 0, '沒換就不再送'); lit.step(1, () => [0, -1, 0]); lit.ground(p); assert.equal(sent.filter(n => n === 'uG211SunD').length, 1);
   const room = [1, 1, 1], step = () => { sent.length = 0; lit.shade(view, proj, null, null, { env: room }); lit.models(p); return sent.includes('uG211MSun'); }; for (let i = 0; i < 9; i++) step(); const was = asked; for (let i = 0; i < 9; i++) assert.equal(step(), false, '每格：沒變就不送'); assert.equal(asked, was, '每格不去要主檔的狀態（那會新建物件）'); room[0] = 0.5; assert.equal(step(), true, '原廠原地改環境色（入夜特效）也要看得到'); assert.equal(step(), false);
   assert.equal(await lit.load({ ...entry, world: { ...W, crc: 1 } }, () => true), null, '指紋不對'); lit.leave(); assert.equal(lit.now, null); assert.equal(lit.atlas, null); assert.deepEqual(lit.at(1, 1, [0, -1, 0]), [0, 1, 1]);
@@ -156,7 +181,7 @@ const MODULE = readFileSync(join(DASH, 'odin-gfx-world.mjs'), 'utf8').replaceAll
 void test('變異：指紋不比、點數不比、換圖不看、一格做兩件、法線放錯位、拆檔放錯位，都要紅', async () => {
   const make = (m, f = files()) => { const r = rig(); return m.createWorld({ gl: r.gl, WebGL: { createShaderProgram: () => ({ uniform: {}, attribute: { aPosition: 0 } }) }, glState: r.state, floorMesh: () => r.floor, fetchBlob: async url => ({ blob: async () => f[url.split('/').pop().split('?')[0]] }) }); };
   const loads = async (from, to, crc, still, f) => { const w = make(await mutant(from, to), f); await w.load(W, crc, still).catch(() => {}); return Boolean(w.pack); };
-  assert.equal(await loads('crc !== w.crc || ', '', 8, () => true), true, '指紋不比：錯的包也載進來（正常版上面已證明會擋）'); assert.equal(await loads('!still() || ', '', 7, () => false), true, '換圖不看');
+  assert.equal(await loads('crc !== w.crc || ', '', 8, () => true), true, '指紋不比：錯的包也載進來（正常版上面已證明會擋）'); let asked = 0; assert.equal(await loads('if (still()) return; for', 'return; for', 7, () => ++asked <= 1), true, '做到一半換圖不看');
   const both = make(await mutant('if (!cut && turn !== 1) return;', '')); await both.load(W, 7); let most = 0; for (let i = 0; i < 8; i++) { const was = both.stats.composed + both.stats.drawn + both.stats.resolved, now = { ...NOW, tau: 0.5 + i * 0.02, dir: [0.1 * i, -0.8, 0, 0] }, walk = Float32Array.from(view); walk[12] -= 2 * i; both.compose(now); both.shade({ dir: now.dir.slice(0, 3), power: 1, up: 1 }, walk, proj, 0, () => {}); both.resolve(now, [0, 0, 400, 400]); if (i > 0) most = Math.max(most, both.stats.composed + both.stats.drawn + both.stats.resolved - was); } assert.ok(most > 1, '不輪流：同一格做好幾件');
   const wrong = await mutant('hb[i] << 28', 'hb[i] << 24'); assert.notEqual(wrong.unpackVerts(Uint8Array.from({ length: PLANES }, () => 7), 1, null, 1)[2], unpackVerts(Uint8Array.from({ length: PLANES }, () => 7), 1, null, 1)[2]);
 });

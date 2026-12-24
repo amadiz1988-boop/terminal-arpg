@@ -379,7 +379,7 @@ export function installGfx({ gl, WebGL, Ground, EffectManager, EntityManager, En
     else {
       const s = bakeAt(x + 0.5, y + 0.5), cl = cloudAt(table, x + 0.5, y + 0.5, cloudOffset, cloudAmount);
       air.sunW = slow.sunLum * s[0] * cl; air.skyW = slow.skyLum * s[1]; air.shade = 1 - Math.min(1, s[0] * cl * 1.6);
-      f = Math.min(1, Math.max(0.6, (air.sunW + air.skyW) * s[2])); // 不比原廠最暗處更暗（樹下的角色還要看得清楚）
+      f = Math.min(1, Math.max(0.6, (air.sunW + air.skyW) * s[2])); if (lit.now) lit.tone(air); // 不比原廠最暗處更暗（樹下的角色還要看得清楚）
     }
     if (env?.indoor) air.shade = 0;
     return actor.shade(f, lightsNow, x, lightsNow.length ? -Altitude.getCellHeight(x, y) - 1 : 0, y, actor.on.tone && state.sky && Boolean(programs.sprite)); // 燈火、染色、受擊
