@@ -1,6 +1,6 @@
 {
  "_comment": "Pinned copies of Native tools/pa-command-contract/*.json and conf/persistent_agent_commands.json. Written by scripts/g211-tt/sync-native-contract.mjs; never edit by hand.",
- "nativeSha": "4ef3aa1208480e1d4aaec09809770858d6c4e7d5",
+ "nativeSha": "de58f29ec14d7a71aefdb8410fe466db3569549d",
  "files": {
   "command-actions.json": "f664552efffd1f2f778638ef35d2087a58189eccfe8fb9fac2896ad05f35ffff",
   "notify-events.json": "49ffa95909bf895c2234459846bf436498f620236fb72824c66e0667ef2dc753",
