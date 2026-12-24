@@ -61,7 +61,7 @@ after(async () => { await browser?.close(); });
 // The real header, hunt toolbar and LOG title bar out of index.html (not hand-written), plus module-shaped scenes.
 const html = read('index.html');
 const slice = (from, to) => { const a = html.indexOf(from), b = html.indexOf(to, a); assert.ok(a >= 0 && b > a, `index.html anchor moved: ${from}`); return html.slice(a, b); };
-const TOP = slice('<header id="topBar"', '<section id="system"') + '</div></header>';
+const TOP = slice('<header id="topBar"', '<section id="system"') + '</div></header>' + slice('<button id="walletBar"', '<nav class="tabs"');
 const HUNT = slice('<div class="hunt-toolbar">', '<div class="console" id="log">') + '</section>';
 const SCENES = `<div class="service-entry-host" style="position:relative;height:768px"><div class="svc shop-scene" data-state="READY"><section class="svc-board lg-panel">
 <div class="svc-foot"><div class="town-service-foot"><span>持有</span><span class="town-service-total">合計</span><button type="button" class="svc-key primary" id="shopKey">確定</button></div></div></section></div></div>
@@ -231,7 +231,7 @@ test('number flow: the written text stays the text, each digit wheel stops on it
       assert.equal(got.text, value, 'textContent is the written value');
       assert.deepEqual(got.wheels.map(w => w.d).join(''), value.replace(/\D/g, ''));
       for (const w of got.wheels) { assert.equal(w.step, Number(w.d), `wheel stops on ${w.d}`); assert.ok(w.alt, 'the wheel has empty alt text'); }
-      assert.match(await page.locator('#topBarZeny').ariaSnapshot(), new RegExp(`button "${value.replace(/[.]/g, '\\.')}"`));
+      assert.match(await page.locator('#topBarZeny').ariaSnapshot(), new RegExp(`(^|[^\\d.,])${value.replace(/[.]/g, '\\.')}($|[^\\d.,])`));
     }
     // the wheel turns from the digit that stood in the same place (units under units) to the new one; a new leading digit grows in
     // write and read in one task (the observer is a microtask): no frame can pass between them, so the wheel is read where it starts

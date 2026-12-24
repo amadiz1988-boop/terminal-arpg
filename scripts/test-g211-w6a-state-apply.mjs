@@ -279,6 +279,7 @@ const NATIVE_CASES = [
   ['wallet (gacha balance, not zeny)', {wallet: 1234}, ['wallet']],
   ['wallet zero', {wallet: 0}, ['wallet']],
   ['walletTw (TW代幣 balance)', {walletTw: 7}, ['wallet']],
+  ['walletEnchant (附魔石 balance)', {walletEnchant: 7}, ['wallet']],
   ['map', {map: 'geffen'}, ['location', 'minimap', 'music', 'jobRoute']],
   ['x', {x: 151}, ['location', 'minimap']],
   ['y', {y: 181}, ['location', 'minimap']],

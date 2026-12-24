@@ -1,8 +1,8 @@
 {
  "schema": "world-tree-gacha-private-assets/1",
  "source": "User-approved private assets (AI-generated films/frames, RO Client icons). Not for public Git.",
- "fileCount": 2953,
- "totalBytes": 30820687,
+ "fileCount": 2954,
+ "totalBytes": 30841412,
  "files": [
   {
    "path": "exchange/films/exchange-zerofuku-papiyas-poster.jpg",
@@ -14673,6 +14673,11 @@
    "path": "gods/item-icons/7620.png",
    "bytes": 429,
    "sha256": "363ac03c4f16c9342308b6b0e546f405def38e968f5701cbd06600650074ab0b"
+  },
+  {
+   "path": "gods/item-icons/enchant-stone.png",
+   "bytes": 20725,
+   "sha256": "9f122ca62d9ca2694784eadaac1a7283ace9b1e0784efcf660c914c977500d69"
   },
   {
    "path": "gods/item-icons/gacha-currency.png",

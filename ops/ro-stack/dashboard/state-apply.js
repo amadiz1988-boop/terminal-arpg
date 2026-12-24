@@ -68,7 +68,7 @@
     'derived.weight': {cells: ['weight']}, 'derived.maxWeight': {cells: ['weight']},
     'derived.inventorySlots': {cells: []}, 'derived.inventoryMaxSlots': {cells: []}, // shown by bag-tidy.mjs ('inventory-state'), no cell
     'character.zeny': {cells: ['zeny', 'skills']}, 'derived.zeny': {cells: ['zeny', 'skills']},
-    'derived.wallet': {cells: ['wallet']}, 'derived.walletTw': {cells: ['wallet']},
+    'derived.wallet': {cells: ['wallet']}, 'derived.walletTw': {cells: ['wallet']}, 'derived.walletEnchant': {cells: ['wallet']},
     'character.map': {cells: ['location', 'minimap', 'music', 'jobRoute']},
     'derived.map': {cells: ['location', 'minimap', 'music', 'jobRoute']},
     'character.x': {cells: ['location', 'minimap']}, 'character.y': {cells: ['location', 'minimap']},
@@ -139,6 +139,7 @@
     zeny: ['character.zeny', 'derived.zeny'],
     wallet: ['derived.wallet'],
     walletTw: ['derived.walletTw'],
+    walletEnchant: ['derived.walletEnchant'],
     weight: ['derived.weight', 'derived.maxWeight'],
     slots: ['derived.inventorySlots', 'derived.inventoryMaxSlots'],
     supply: ['derived.supplyCycle', 'derived.supplyPhase', 'derived.supplyItemId', 'derived.supplyItemAmount', 'running'],

@@ -293,24 +293,15 @@
           <button id="topBarAvatar" class="top-bar-avatar glass-pane" type="button" aria-label="角色" title="角色" aria-haspopup="dialog" aria-expanded="false" aria-controls="topBarCharacter"></button>
           <span class="top-bar-who"><b id="topBarName" class="top-bar-name glass-pane">讀取中</b></span>
         </div>
-        <div class="top-bar-chips">
-          <div class="top-bar-row">
-            <button id="topBarZeny" class="top-bar-chip top-bar-zeny glass-pane" type="button" data-gm-flow aria-expanded="false" title="Zeny（點一下看完整數字）">—</button>
-            <p id="topBarVitals" class="top-bar-chip top-bar-vitals glass-pane" aria-label="角色數值">
-              <span class="top-bar-hp">HP <b id="topBarHp" data-gm-flow data-gm-hp>—</b></span>
-              <span class="top-bar-sp">SP <b id="topBarSp" data-gm-flow>—</b></span>
-            </p>
-          </div>
-          <div class="top-bar-row">
-            <p id="topBarExp" class="top-bar-chip top-bar-exp glass-pane" aria-label="等級與經驗">
-              <span class="top-bar-lv"><span class="top-bar-seg"><span id="topBarBaseLabel" data-gm-flow>Lv —</span> <b id="topBarBaseExp" class="top-bar-pct" data-gm-flow>—</b></span><i class="top-bar-bar"><u id="topBarBaseBar" data-gm-bar="glow"></u></i></span>
-            </p>
-            <button id="topBarTokens" class="top-bar-chip top-bar-token glass-pane" type="button" aria-expanded="false" aria-label="轉蛋代幣" title="轉蛋代幣（點一下看完整數字）"><span class="top-bar-token-name">轉蛋代幣</span><b id="topBarTokenCount" data-gm-flow>—</b></button>
-            <button id="topBarTw" class="top-bar-chip top-bar-token top-bar-token-tw glass-pane" type="button" aria-expanded="false" aria-label="TW代幣" title="TW代幣（點一下看完整數字）"><span class="top-bar-token-name">TW代幣</span><b id="topBarTwCount" data-gm-flow>—</b></button>
-          </div>
+        <div class="top-bar-plate">
+          <p id="topBarExp" class="top-bar-stat top-bar-exp" aria-label="等級與經驗"><span class="top-bar-seg"><span id="topBarBaseLabel" data-gm-flow>Lv —</span> <b id="topBarBaseExp" class="top-bar-pct" data-gm-flow>—</b></span><i class="top-bar-bar"><u id="topBarBaseBar" data-gm-bar="glow"></u></i></p>
+          <p id="topBarVitals" class="top-bar-vitals" aria-label="角色數值">
+            <span class="top-bar-stat top-bar-hp"><span class="top-bar-seg"><span class="top-bar-word">HP</span> <b id="topBarHp" data-gm-flow data-gm-hp>—</b></span><i class="top-bar-bar"><u id="topBarHpBar"></u></i></span>
+            <span class="top-bar-stat top-bar-sp"><span class="top-bar-seg"><span class="top-bar-word">SP</span> <b id="topBarSp" data-gm-flow>—</b></span><i class="top-bar-bar"><u id="topBarSpBar"></u></i></span>
+          </p>
+          <span id="topBarStatus" class="top-bar-status" hidden></span>
         </div>
         <div class="top-bar-actions">
-          <span id="topBarStatus" class="top-bar-status" hidden></span>
           <button
             id="quickAudio"
             class="quick-audio"
@@ -922,6 +913,18 @@
         <span class="chat-dock-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></span>
         <span id="chatDockDot" class="chat-dock-dot" role="status" aria-label="有未讀密語" hidden></span>
       </button>
+      <button id="walletBar" class="wallet-bar" type="button" aria-label="錢包" title="錢包（點一下看完整數字）" aria-haspopup="dialog" aria-expanded="false" aria-controls="walletSheet">
+        <span class="wallet-coin"><b id="topBarZeny" data-gm-flow>—</b></span>
+        <span class="wallet-coin wallet-gacha"><b id="topBarTokenCount" data-gm-flow>—</b></span>
+        <span class="wallet-coin wallet-tw"><b id="topBarTwCount" data-gm-flow>—</b></span>
+        <span class="wallet-coin wallet-enchant"><b id="topBarEnchantCount" data-gm-flow>—</b></span>
+      </button>
+      <section id="walletSheet" class="wallet-sheet" role="dialog" aria-label="錢包" hidden>
+        <p class="wallet-coin">Zeny <b id="walletZeny">—</b></p>
+        <p class="wallet-coin wallet-gacha">轉蛋代幣 <b id="walletTokens">—</b></p>
+        <p class="wallet-coin wallet-tw">TW代幣 <b id="walletTw">—</b></p>
+        <p class="wallet-coin wallet-enchant">附魔石 <b id="walletEnchant">—</b></p>
+      </section>
       <nav class="tabs">
         <button data-tab="hunt">冒險</button
         ><button data-tab="quests">世界樹</button

@@ -18,7 +18,7 @@ const read = r => fs.readFileSync(path.join(repo, r), 'utf8');
 // the 精煉 key sits under the list, so the list ends at the key and the board ends above the menu (before: at the menu itself).
 export const TOLERANCE_PX = 2;
 export const KEY_GAP_PX = 12; // list to key: one gap of the frame, no lost room
-export const MENU_GAP_PX = 8; // board to menu, the same for the seven services (the chat bubble moved above the name plate)
+export const MENU_GAP_PX = 12; // board to the wallet strip above the menu (user 12/25), the same for the seven services (the chat bubble moved above the name plate)
 export const ITEM_COUNT = 14; // more rows than any phone can show at once, so the list must scroll
 export const FEW_ROWS_VIEWPORT = 'iphone-393x852';
 export const MIN_ROWS_PX = 92; // two 46px rows stay in view even on a short screen
@@ -104,7 +104,8 @@ export const measureRefine = page => page.evaluate(() => {
   const all = [...rows.querySelectorAll('.forge-list-row')], last = all.at(-1);
   // The menu's top edge is the top of its keys: on a phone the bar is a transparent strip and the keys float (mobile-nav.js).
   const keys = [...document.querySelectorAll('#game .tabs > button')].filter(b => b.getClientRects().length);
-  const navTop = Math.min(...keys.map(b => b.getBoundingClientRect().top));
+  const strip = document.getElementById('walletBar').getBoundingClientRect(); // on a phone it stands right above the keys, from 721px it is in the top bar
+  const navTop = Math.min(...keys.map(b => b.getBoundingClientRect().top), strip.top > innerHeight / 2 ? strip.top : Infinity);
   const lastBox = last ? box(last) : null;
   // The topmost element at the last row's centre: the row itself (or its content) when the player can really see and tap it.
   const hit = lastBox ? document.elementFromPoint((lastBox.left + lastBox.right) / 2, (lastBox.top + lastBox.bottom) / 2) : null;
@@ -152,7 +153,7 @@ function placed(m, where) {
   const toKey = m.key.top - m.list.bottom, toMenu = m.navTop - m.board.bottom;
   assert.ok(toKey >= 0 && toKey <= KEY_GAP_PX, where + `the list ends right above the key (${toKey}px)`);
   assert.ok(m.keyHit && m.key.bottom <= m.board.bottom, where + 'the key is whole and on top');
-  assert.ok(toMenu >= 0 && toMenu <= MENU_GAP_PX, where + `the board ends just above the menu (${toMenu}px)`);
+  assert.ok(toMenu >= 0 && toMenu <= MENU_GAP_PX, where + `the board ends just above the menu and the wallet strip (${toMenu}px)`);
 }
 
 // The behaviour under test, on every phone viewport: the whole list is usable and its last row can be reached.

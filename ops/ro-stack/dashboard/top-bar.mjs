@@ -36,18 +36,15 @@ export function createTopBar(doc) {
   const bar = $('topBar');
   if (!bar) return null;
   const set = (id, value) => { const el = $(id); if (el && el.textContent !== value) el.textContent = value; };
-  let zeny = null, zenyFull = false;
-  const paintZeny = () => set('topBarZeny', zeny === null ? '—' : zenyFull ? zeny.toLocaleString('en-US') : formatZeny(zeny));
-  $('topBarZeny').addEventListener('click', () => { zenyFull = !zenyFull; $('topBarZeny').setAttribute('aria-expanded', String(zenyFull)); paintZeny(); });
-  // 轉蛋代幣 and TW代幣: always on screen, a dash until the server has said a number. A tap shows the name and the full number, one at a time.
-  const tokens = [['topBarTokens', 'topBarTokenCount', '轉蛋代幣'], ['topBarTw', 'topBarTwCount', 'TW代幣']].map(([id, count, name]) => ({el: $(id), count, name, value: null, full: false}));
+  // The wallet strip above the bottom keys (user 12/25): four amounts, short on the strip, name and full number in the sheet a tap opens. Always on screen, a dash until the server has said a number.
+  const wallet = [['topBarZeny', 'walletZeny', 'Zeny'], ['topBarTokenCount', 'walletTokens', '轉蛋代幣'], ['topBarTwCount', 'walletTw', 'TW代幣'], ['topBarEnchantCount', 'walletEnchant', '附魔石']].map(([short, full, name]) => ({short, full, name, value: null}));
+  const [zeny, ...tokens] = wallet;
   let owner = null;
-  const paintTokens = () => { for (const {el, count, name, value, full} of tokens) {
-    const words = value === null ? '—' : value.toLocaleString('en-US');
-    set(count, full || value === null ? words : formatZeny(value));
-    el.setAttribute('aria-expanded', String(full)); el.setAttribute('aria-label', value === null ? name : `${name} ${words}`);
-  } };
-  for (const token of tokens) token.el.addEventListener('click', () => { const full = !token.full; for (const each of tokens) each.full = each === token && full; paintTokens(); });
+  const paintWallet = () => {
+    const words = value => value === null ? '—' : value.toLocaleString('en-US');
+    for (const {short, full, value} of wallet) { set(short, formatZeny(value)); set(full, words(value)); }
+    $('walletBar').setAttribute('aria-label', `錢包 ${wallet.map(({name, value}) => `${name} ${words(value)}`).join('、')}`);
+  };
   // One overlay at a time (RO BasicInfo opens one window): 更多 and 角色 are both a panel under the bar with a trigger button, and a tap on the other's trigger is a tap outside. A tap outside (or Esc,
   // focus back on the trigger) closes it. composedPath() is read at dispatch, so a tap on a list that re-renders under the finger is still inside.
   const sheets = [];
@@ -73,7 +70,8 @@ export function createTopBar(doc) {
     if (event.key !== 'Tab') return;
     for (const {panel} of open) { // Tab wraps inside an open sheet
       const items = focusable(panel), first = items[0], last = items.at(-1);
-      if (!first || !panel.contains(doc.activeElement)) { event.preventDefault(); first?.focus(); }
+      if (!first) continue; // the wallet sheet is text only
+      if (!panel.contains(doc.activeElement)) { event.preventDefault(); first.focus(); }
       else if (event.shiftKey && doc.activeElement === first) { event.preventDefault(); last.focus(); }
       else if (!event.shiftKey && doc.activeElement === last) { event.preventDefault(); first.focus(); }
     }
@@ -88,6 +86,7 @@ export function createTopBar(doc) {
   const announce = subtab => doc.defaultView.dispatchEvent(new CustomEvent('top-bar:character', {detail: {open: !characterPanel.hidden, subtab}}));
   sheet(characterPanel, $('topBarAvatar'), {onChange: () => announce(subtabs.dataset.activeSubtab), focusOnOpen: () => subtabs.querySelector('[role=tab].active')});
   subtabs.addEventListener('click', event => { const tab = event.target.closest('[data-subtab]'); if (tab) announce(tab.dataset.subtab); });
+  sheet($('walletSheet'), $('walletBar'));
   doc.defaultView.addEventListener('auction:mail-summary', ({detail}) => {
     const text = mailDot(detail);
     if (text === null) return;
@@ -107,13 +106,14 @@ export function createTopBar(doc) {
       set('topBarBaseExp', expPercent(m.baseExp, m.baseExpMax, m.baseMaxed));
       $('topBarBaseBar').style.width = expRatio(m.baseExp, m.baseExpMax, m.baseMaxed) + '%';
       $('topBarExp').setAttribute('aria-label', `等級與經驗 ${$('topBarBaseLabel').textContent} ${$('topBarBaseExp').textContent}`);
-      zeny = finite(m.zeny) ? m.zeny : null;
-      paintZeny();
+      for (const [id, now, max] of [['topBarHpBar', m.hp, m.maxHp], ['topBarSpBar', m.sp, m.maxSp]]) $(id).style.width = expRatio(now, max) + '%';
+      $('topBarVitals').setAttribute('aria-label', `角色數值 HP ${$('topBarHp').textContent} SP ${$('topBarSp').textContent}`); // a narrow phone shows the two numbers by colour only
+      zeny.value = finite(m.zeny) ? m.zeny : null;
       // The entry read carries no tokens (only the push does): the same character keeps the last number, another one starts from the dash.
-      // Both amounts come from the same bag count, so once the gacha number is here a push without TW代幣 means 0.
+      // The three amounts come from the same bag count, so once the gacha number is here a push without the other two means 0.
       if (owner !== m.name) { owner = m.name; for (const token of tokens) token.value = null; }
-      if (finite(m.gachaTokens)) { tokens[0].value = m.gachaTokens; tokens[1].value = finite(m.twTokens) ? m.twTokens : 0; }
-      paintTokens();
+      if (finite(m.gachaTokens)) { tokens[0].value = m.gachaTokens; tokens[1].value = finite(m.twTokens) ? m.twTokens : 0; tokens[2].value = finite(m.enchantStones) ? m.enchantStones : 0; }
+      paintWallet();
     },
     setStatus(label) {
       const el = $('topBarStatus'), known = STATUS_LABELS.includes(label);
