@@ -73,13 +73,12 @@ void test('視野整批重送、關眼再開、斷線重連、離開再回來、
   const mine = new Set(HUB_NPCS.npcs.flatMap(([cls], i) => (data.cast.some(c => c.id === cls) ? [SERVER0 + i] : []))); assert.equal(w.log.filter(e => mine.has(e.id)).length, 0, '收著的那幾位，伺服器的事件一件都沒漏給畫面');
 });
 
-void test('退回：資料抓不到、時鐘沒校正、半路出錯、圖還沒放上去、手動關掉再打開——都變回站在原位的樣子，一個不多一個不少', async () => {
+void test('退回：資料抓不到、時鐘沒校正、半路出錯、圖還沒放上去——都變回站在原位的樣子，一個不多一個不少', async () => {
   const none = world({ load: () => { throw new Error('404'); } }); none.base(); await settle(); await settle(); none.run(3); none.one(true); assert.equal(none.walkers(), 0); assert.equal(none.warned.length, 1);
   const bad = world({ load: () => ({ ...file(), nodes: null }) }); await settle(); await settle(); bad.base(); bad.run(3); bad.one(true); assert.equal(bad.walkers(), 0);
   const early = world({ clock: false }); await settle(); early.base(); early.run(3); early.one(true); assert.equal(early.walkers(), 0, '時鐘還沒校正：照舊站著'); early.clock = true; for (let k = 0; k < 40; k++) { early.run(2); early.one(true); }
   const crash = world({ broken: 'get' }); await settle(); crash.base(); crash.run(2); assert.ok(crash.walkers() > 3); crash.run(3, false); assert.equal(crash.life.diagnostics().broken, true); assert.deepEqual([...crash.ents.keys()].toSorted((a, b) => a - b), [...crash.seen].toSorted((a, b) => a - b), '照行程走的全收掉，伺服器視野裡的每一位都在'); assert.equal(crash.warned.length, 1);
   const blank = world({ hour: 9, decodeMs: 0 }); blank.ready.add = () => blank.ready; await settle(); blank.base(); blank.run(20); blank.one(true); assert.equal(blank.walkers(), 0, '走路圖還沒放上去：全部照舊站著');
-  const w = world({ hour: 15 }); await settle(); w.base(); w.run(4); assert.ok(w.walkers() > 3); w.life.turn(false); w.one(true); assert.equal(w.walkers(), 0); assert.equal(w.ents.size, w.seen.size); w.run(3); w.life.turn(true); for (let k = 0; k < 60; k++) { w.run(2); w.one(true); }
 });
 
 void test('沒人看就不做：關眼、切到背景、離開世界樹——逐格計算、計時器、下載都是 0；回來直接在當下的位置，不從頭播', async t => {

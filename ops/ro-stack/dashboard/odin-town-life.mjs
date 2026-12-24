@@ -82,7 +82,7 @@ export function createTownLife({ map = 'g8l_hub', clock, hero, camera = () => 0,
     for (const [k, [cls, x, y]] of town.data.still.entries()) if (e.cls === cls && e.x === x && e.y === y) still.set(STILL + k, e.id);
     return p?.server === e.id ? p : null;
   }
-  function take(e) { // 伺服器事件先經過這裡。true＝收著，不給 Legacy。關著的時候也記，打開時才知道誰已經站在那裡
+  function take(e) { // 伺服器事件先經過這裡。true＝收著，不給 Legacy。路線檔還沒到也記，到了才知道誰已經站在那裡
     if (e.e === 'in' && e.kd === 'npc') { sent.set(e.id, e); return town !== null && meet(e)?.own === true; }
     const p = classes.get(sent.get(e.id)?.cls), mine = p?.server === e.id;
     if (e.e === 'out') { sent.delete(e.id); if (mine) p.server = null; }
@@ -217,7 +217,6 @@ export function createTownLife({ map = 'g8l_hub', clock, hero, camera = () => 0,
       entered = now(); due = -Infinity; last = null; trail = followed = null; line = [];
     },
     clear() { for (const p of people) away(p); on = false; line = []; }, // 離開這張圖
-    turn(open) { if (broken || open === on) return; if (open) { on = true; due = -Infinity; last = null; return; } handBack(people); on = false; }, // 進場後才開關（測試頁用）
     frame() { if (!on) return; try { step(); } catch (error) { giveUp(error); } },
     loud, heard() { chats.push(now() + LIFE.show); },
     owns: entity => entity.GID >= GID && entity.GID < GID + STILL,
