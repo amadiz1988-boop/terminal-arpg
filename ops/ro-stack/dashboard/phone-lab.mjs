@@ -16,8 +16,8 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: 21.5, herd: 1
   first: { scene: SETUP.rain, use: fresh => knives(fresh, false, false) }, plain: { scene: SETUP.rain, use: fresh => knives(true, fresh, false) },
   maprain: { scene: SETUP.rain, use: fresh => knives(fresh, fresh, fresh) }, maptop: { scene: SETUP.mobs, use: fresh => knives(fresh, fresh, fresh) },
   glassoff: { scene: SETUP.rain, use: fresh => { P.strength(() => (fresh ? 'off' : 'std')); } },
-  // 雨、風沙、腳下的地碰得到人（odin-gfx-touch.mjs）：八隻怪一直走、一直被打＝最忙的時候。開頁就要裝好（localStorage g8l-touch），舊＝每一項都關
-  touch: { scene: { map: FIELD, weather: 'storm', hour: 21.5, herd: 8, march: true }, use: fresh => reach(fresh) }, touchsand: { scene: { map: SAND, weather: 'sand', hour: 13, herd: 8, march: true }, use: fresh => reach(fresh) }, touchsun: { scene: { map: FIELD, weather: 'clear', hour: 11, herd: 8, march: true }, use: fresh => reach(fresh) },
+  // 雨、沙、雪碰得到人（odin-gfx-touch.mjs）：八隻怪一直走、一直被打＝最忙的時候。開頁就要裝好（localStorage g8l-touch），舊＝每一項都關
+  touch: { scene: { map: FIELD, weather: 'storm', hour: 21.5, herd: 8, march: true }, use: fresh => reach(fresh) }, touchsand: { scene: { map: SAND, weather: 'sand', hour: 13, herd: 8, march: true }, use: fresh => reach(fresh) },
   crowd: { scene: { map: HUB, weather: 'clear', hour: 11, crowd: true }, use: fresh => crowdTo(fresh ? 200 : 40) }, // 畫面人數天花板（odin-crowd-gate.mjs）：40 人在上限內，200 人超過；每格差不多＝撐得住
 }, AB_ORDER = [false, true, true, false, false, true];
 const reach = fresh => { const T = P.parts().gfx.touch; for (const k of Object.keys(T)) T[k] = fresh ? 1 : 0; };

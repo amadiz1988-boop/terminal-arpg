@@ -1,4 +1,4 @@
-"""G8L-211 踩到的是什麼地：掃全部戶外地圖的地面貼圖，照貼圖名（看不出來的照平均色）分成 沙、草、泥、石、雪，
+"""G8L-211 踩到的是什麼地：掃全部戶外地圖的地面貼圖，照貼圖名（看不出來的照平均色）找出 沙、雪，
 寫成 ops/ro-stack/dashboard/odin-ground-kinds.mjs 的查表（貼圖名的 24 位元雜湊）。開圖時背景執行緒查一次，遊戲中只讀一格。
 
 用法：python scripts/gen-odin-ground-kinds.py [--write | --check | --sheet 圖檔]   （--check：和 repo 裡的一樣嗎；--sheet：每一類最常用的貼圖拼成一張，給人看分得對不對）
@@ -10,9 +10,9 @@ from PIL import Image, ImageDraw
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.environ.get('RO_CLIENT_FULL_ROOT', 'E:/codex-task-data/ro-client-full')
 OUT = os.path.join(HERE, 'ops/ro-stack/dashboard/odin-ground-kinds.mjs')
-NONE, SAND, GRASS, DIRT, STONE, SNOW = range(6)
-NAMES = ['沒反應', '沙', '草', '泥', '石', '雪']
-LEAST = 24  # 全部戶外地圖加起來不到這麼多塊的貼圖不列（查不到就當石頭）
+NONE, SAND, SNOW = range(3)  # 草地、泥土、石板沒有反應（使用者 12/25 看過樣片：「看起來不如不要」），和水、岩漿一樣算 NONE
+NAMES = ['沒反應', '沙', '雪']
+LEAST = 24  # 全部戶外地圖加起來不到這麼多塊的貼圖不列（查不到就沒有反應）
 
 
 def low(s):  # 只把英文字母變小寫：韓文是原始位元組，不能動（odin-ground-kinds.mjs kindOf 同一個規則）
@@ -82,10 +82,10 @@ def average(file):
 KEYS = [
     (NONE, ('물', '바다', '용암', 'water', 'lava', '하늘', 'backside', 'black')),
     (SNOW, ('눈바닥', '눈길', 'snow', '얼음', '빙판')),
-    (STONE, ('절벽', '도시', '돌', '바위', '벽', '계단', '타일', '보도', '블럭', '블록', '대리석', '도로', 'stone', 'rock', 'brick', 'tile', 'block', 'stair', 'road', 'wall', 'prt_y_bot', 'prt_ch_', 'pryd', 'bath')),
-    (GRASS, ('초원', '잔디', '풀', '숲', 'grass')),
+    (NONE, ('절벽', '도시', '돌', '바위', '벽', '계단', '타일', '보도', '블럭', '블록', '대리석', '도로', 'stone', 'rock', 'brick', 'tile', 'block', 'stair', 'road', 'wall', 'prt_y_bot', 'prt_ch_', 'pryd', 'bath')),
+    (NONE, ('초원', '잔디', '풀', '숲', 'grass')),
     (SAND, ('모래', '사막', '해변', 'sand', 'desert')),
-    (DIRT, ('흙', '진흙', '밭', 'mud', 'dirt', 'soil')),
+    (NONE, ('흙', '진흙', '밭', 'mud', 'dirt', 'soil')),
 ]
 
 
@@ -100,23 +100,15 @@ def kind(name, rgb, climates):
     green = g >= r - 2 and g > b * 1.16 and g - b > 13
     sandy = r > g > b and r - b >= 26 and light > (95 if desert else 150) and (desert or r - b >= 60)
     for k, words in KEYS:
-        if k == STONE and '사막도시' in leaf:  # 沙漠城鎮的地是沙
+        if '도시' in words and '사막도시' in leaf:  # 沙漠城鎮的地是沙
             continue
         if any(w in leaf for w in words):
-            if k in (STONE, SAND) and green and max(rgb) - min(rgb) > 24:  # 山丘、崖邊整張是綠的：草
-                return GRASS
-            if k == GRASS and not green and g < b * 1.35:  # 名字有草、圖是褐土（尤諾、艾因布洛克的野外）
-                return DIRT
-            return k
+            return NONE if k == SAND and green and max(rgb) - min(rgb) > 24 else k  # 山丘、崖邊整張是綠的：草
     if light < 22 or rgb is None:
         return NONE
     if light > 185 and b >= r + 8:
         return SNOW
-    if green:
-        return GRASS
-    if r >= g > b and r - b >= 18:
-        return SAND if sandy else DIRT
-    return STONE
+    return SAND if sandy and not green else NONE
 
 
 def scan():
@@ -150,22 +142,22 @@ def module(found):
         assert codes.get(h, k) == k, f'雜湊撞在一起而且種類不同：{t!r}'
         codes[h] = k
     rows = []
-    for k in (NONE, SAND, GRASS, DIRT, STONE, SNOW):
-        rows.append(f"  '', // {NAMES[k]}：不列" if k == STONE else "  '" + base64.b64encode(b''.join(h.to_bytes(3, 'big') for h in sorted(h for h, v in codes.items() if v == k))).decode() + f"', // {NAMES[k]}")
-    return TEMPLATE.replace('@@ROWS@@', '\n'.join(rows)).replace('@@COUNT@@', f'{len(codes):,}')
+    for k in (SAND, SNOW):
+        rows.append("  '" + base64.b64encode(b''.join(h.to_bytes(3, 'big') for h in sorted(h for h, v in codes.items() if v == k))).decode() + f"', // {NAMES[k]}")
+    return TEMPLATE.replace('@@ROWS@@', '\n'.join(rows)).replace('@@COUNT@@', f'{len(codes):,}').replace('@@SAND@@', str(sum(v == SAND for v in codes.values()))).replace('@@SNOW@@', str(sum(v == SNOW for v in codes.values())))
 
 
-TEMPLATE = '''// G8L-211 踩到的是什麼地（odin-gfx-touch.mjs、odin-gfx-prints.mjs）：由 scripts/gen-odin-ground-kinds.py 產生，不要手改。@@COUNT@@ 張戶外地面貼圖照貼圖名分好類（名字看不出來的照平均色）；石頭不列，查不到就是石頭。
+TEMPLATE = '''// G8L-211 踩到的是什麼地（odin-gfx-touch.mjs、odin-gfx-prints.mjs）：由 scripts/gen-odin-ground-kinds.py 產生，不要手改。@@COUNT@@ 張戶外地面貼圖照貼圖名（看不出來的照平均色）找出沙 @@SAND@@ 張、雪 @@SNOW@@ 張；其他（草地、泥土、石板、水）沒有反應，不列。
 // 開圖時背景執行緒（odin-rbl-worker-loads.mjs packGround）查一次，每塊地一個位元組；遊戲中只讀那一格，不看貼圖、不算顏色。
-// 種類編號同 odin-gfx-touch-glsl.mjs LOOK：0 沒有反應（水、岩漿、看不見的地）、1 沙、2 草、3 泥、4 石、5 雪。每一列：貼圖名雜湊（FNV-1a 折成 24 位元），3 個位元組一個。
+// 種類編號同 odin-gfx-touch-glsl.mjs LOOK：0 沒有反應、1 沙、2 雪。每一列：貼圖名雜湊（FNV-1a 折成 24 位元），3 個位元組一個。
 const TABLE = [
 @@ROWS@@
 ];
 let codes = null;
 export function kindOf(name) {
-  if (!codes) { codes = new Map(); TABLE.forEach((row, kind) => { const b = atob(row); for (let i = 0; i < b.length; i += 3) codes.set(b.charCodeAt(i) << 16 | b.charCodeAt(i + 1) << 8 | b.charCodeAt(i + 2), kind); }); }
+  if (!codes) { codes = new Map(); TABLE.forEach((row, k) => { const b = atob(row); for (let i = 0; i < b.length; i += 3) codes.set(b.charCodeAt(i) << 16 | b.charCodeAt(i + 1) << 8 | b.charCodeAt(i + 2), k + 1); }); }
   let h = 2166136261; for (const c of String(name).trim()) { const v = c === '/' ? 92 : c.charCodeAt(0); h = Math.imul(h ^ (v > 64 && v < 91 ? v + 32 : v), 16777619) >>> 0; } // 只把英文變小寫：韓文是原始位元組
-  return codes.get((h ^ (h >>> 24)) & 0xffffff) ?? 4;
+  return codes.get((h ^ (h >>> 24)) & 0xffffff) ?? 0;
 }
 // 整張圖每塊地（2×2 走路格）是什麼：ground＝Legacy Loaders/Ground.js 讀好的那一份（測試給的假地面沒有 surfaces：回 null）
 export function groundKinds({ width, height, textures, tiles, surfaces }) {
@@ -179,7 +171,7 @@ export function groundKinds({ width, height, textures, tiles, surfaces }) {
 
 def sheet(found, file):
     size, cols, rows = 96, 16, []
-    for k in range(6):
+    for k in range(3):
         rows += [[x for x in found if x[2] == k][i * cols:(i + 1) * cols] for i in range(4 if k else 2)]
     im = Image.new('RGB', (cols * (size + 4), len(rows) * (size + 18)), (40, 40, 40))
     d = ImageDraw.Draw(im)
@@ -196,7 +188,7 @@ def sheet(found, file):
 if __name__ == '__main__':
     found = scan()
     text = module(found)
-    for k in range(6):
+    for k in range(3):
         print(NAMES[k], sum(1 for x in found if x[2] == k), '張', sum(x[1] for x in found if x[2] == k), '塊')
     if '--list' in sys.argv:
         for x in found[:int(sys.argv[sys.argv.index('--list') + 1])]:

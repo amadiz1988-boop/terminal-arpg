@@ -1,4 +1,4 @@
-// G8L-211 雨、風沙、腳下的地碰得到人：每條規則故意改壞一次，test-g211-odin-gfx-touch.mjs（與雨的 R4 那條）對應的測試必須紅。
+// G8L-211 雨、沙、雪碰得到人：每條規則故意改壞一次，test-g211-odin-gfx-touch.mjs（與雨的 R4 那條）對應的測試必須紅。
 // 改壞的那份只在記憶體（另開一個程序，registerHooks 換掉載進來的原文），不寫產品檔。錨點不是恰好一處＝工具錯誤，直接紅。
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
-const ROOT = resolve(import.meta.dirname, '..'), TOUCH = 'odin-gfx-touch.mjs', PRINTS = 'odin-gfx-prints.mjs', GLSL = 'odin-gfx-touch-glsl.mjs', RAIN = 'odin-gfx-rain.mjs', ANCHOR = 97;
+const ROOT = resolve(import.meta.dirname, '..'), TOUCH = 'odin-gfx-touch.mjs', PRINTS = 'odin-gfx-prints.mjs', GLSL = 'odin-gfx-touch-glsl.mjs', RAIN = 'odin-gfx-rain.mjs', GROUND = 'odin-ground-kinds.mjs', ANCHOR = 97;
 const SELF = 'scripts/test-g211-odin-gfx-touch.mjs', RAINY = 'scripts/test-g211-odin-gfx-rain.mjs';
 // [改壞什麼, 檔, 原文, 換成, 必須紅的測試（名字開頭）, 測試檔]
 const MUTANTS = [
@@ -14,6 +14,9 @@ const MUTANTS = [
   ['沒帶網址參數也開', TOUCH, "return q === 'new';", "return q !== 'old';", 'touch: 預設關'],
   ['鏡頭外的人也算', TOUCH, '|| !inView(e)) return;', ') return;', 'touch: 名單最多'],
   ['會飛的也有腳印', TOUCH, 'if (shape.low > TOUCH.hover) return null; ', '', 'touch: 腳印的種類'],
+  // 晴天的草地、泥土、石板什麼都沒有（使用者 12/25）
+  ['沒列到的地也有反應', GROUND, '& 0xffffff) ?? 0;', '& 0xffffff) ?? 1;', '地面種類'],
+  ['草地、泥土、石板又有反應', TOUCH, 'return !k || wade(x, z) ? -1 : k; };', 'return wade(x, z) ? -1 : k || LOOK.sand; };', '晴天的草地'],
   // 腳印
   ['草地、石板也蓋腳印', TOUCH, 'if (soft(cx, cz)) world.stamp(', 'world.stamp(', '腳印: 只在沙地'],
   ['瞬間移動也一路蓋過去', TOUCH, 'if (d > T.jump) {', 'if (false) {', '腳印: 只在沙地'],
@@ -48,8 +51,8 @@ const MUTANTS = [
   // 大招：塵
   ['塵的片數沒有上限', TOUCH, 'if (sum <= PART.billow) break; a[o + 6]', 'break; a[o + 6]', '大招的塵: 貼地滾的'],
   ['怪一倒地就把大招的塵擠掉', TOUCH, 'if (on.wave && !under) ring(', 'if (on.wave) ring(', '大招的塵: 貼地滾的'],
-  ['草地、石板的反應也換掉', TOUCH, 'const d = dusty(look), secs', 'const d = true, secs', '大招的塵: 貼地滾的'],
-  ['草地、石板的反應被白光蓋完就沒了', TOUCH, 'last: Object.freeze([0.55, 2.3, 2.4, 2.3, 1.6, 2.3])', 'last: Object.freeze([0.55, 2.3, 0.7, 2.3, 0.7, 2.3])', '大招的塵: 貼地滾的'],
+  ['下雨的水圈也換成塵', TOUCH, 'const d = dusty(look), secs', 'const d = true, secs', '大招的塵: 貼地滾的'],
+  ['大招的塵被白光蓋完就沒了', TOUCH, 'last: Object.freeze([0.55, 2.3, 2.3])', 'last: Object.freeze([0.55, 0.7, 0.7])', '著色器'],
   ['平衡器減量時塵還在', TOUCH, 'if (!any || given <= 0.5 || w.dirty) return;', 'if (!any || w.dirty) return;', '大招的塵: 畫在人物之前'],
   // 平衡器第 2 級起整組關
   ['整組關時人物之後還在畫', TOUCH, 'if (!(few > 0)) { if (logic.people.length) logic.clear(); return 0; }', '', '平衡器: 給 0 成'],
@@ -60,15 +63,13 @@ const MUTANTS = [
   ['疊在一起的大招每塊都整塊畫', PRINTS, 'if (big) bury(b, R * 0.9);', '', '大招: 大的整片翻過去'],
   ['小招也把大的挖掉', PRINTS, 'if (big) bury(b, R * 0.9);', 'bury(b, R * 0.9);', '大招: 大的整片翻過去'],
   // 長相（真的畫出來看，用這個檔自己的瀏覽器測試）
-  ['草屑被白光蓋完就沒了', GLSL, 'a, 1.7 + 0.7 * j3, s,', 'a, 0.4 + 0.2 * j3, s,', '著色器'],
-  ['石屑被白光蓋完就沒了', GLSL, "'    if (a >= 1.6 || float(k) >= 44.0", "'    if (a >= 0.6 || float(k) >= 44.0", '著色器'],
-  ['雪地揚起來的塵是褐色', GLSL, 'look == 5 ? -u : u,', 'u,', '著色器'],
+  ['雪地揚起來的塵是褐色', GLSL, 'look == 2 ? -u : u,', 'u,', '著色器'],
   // 雨與命中
   ['雨天每一步都濺', TOUCH, 'if (t - p.ringAt < T.ringMs) return;', '', '雨: 腳邊'],
   ['水花從腳邊也冒', TOUCH, 'if (y < E.top * T.shoulder) continue;', '', '雨: 頭肩'],
   ['沒打中也濺', TOUCH, 'if (!(damage > 0) || !e ||', 'if (!e ||', '命中'],
   ['同一隻連著濺', TOUCH, '< T.sameMs) continue;', '< 0) continue;', '命中'],
-  ['沒有東西也送指令', TOUCH, 'q += blow; if (!q) return 0;', 'q += blow;', '成本: 沒下雨'],
+  ['沒有東西也送指令', TOUCH, 'q += logic.waves.n * PART.wave; if (!q) return 0;', 'q += logic.waves.n * PART.wave;', '成本: 沒下雨'],
   // R4
   ['不會下雨的圖每格又補建一次落點圖', RAIN, '&& (plan.target > 0 || needed())) start();', ') start();', 'odin-gfx-rain install: 不會下雨', RAINY],
   ['進圖就建', RAIN, 'if (!needed()) return; ', '', 'odin-gfx-rain install: 不會下雨', RAINY],
