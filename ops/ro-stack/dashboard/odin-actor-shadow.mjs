@@ -16,9 +16,10 @@ export const ACTOR_SHADOW = Object.freeze({
   cells: 40, res: 960, // 遮罩蓋主角周圍幾格（看得到的人最遠 14 格＋傍晚的影子約 5 格）、邊長幾像素（每格要是整數）；RG8＝1.8 MB
   actors: 96, layers: 320, // 一幀最多幾個人（同 GFX.maxShadows）、幾張圖層
   reach: 2.2, least: 0.45, most: 11, // 影子長度是身高的幾倍：最長（來源 2.5）、最短（正午也看得出是人）；再高大的怪也不超過幾格
-  dark: 0.9, lamp: 0.8, contact: 0.6, under: 0.35, // 被擋住的那一份光扣掉幾成：太陽月亮（同 GFX.shadow）、燈；腳下貼地那一小圈的濃度、它再擋掉幾成天空光
+  dark: 0.9, lamp: 0.8, contact: 0.6, grip: 0.85, under: 0.35, // 被擋住的那一份光扣掉幾成：太陽月亮（同 GFX.shadow）、燈；腳下那一小圈的濃度：離地的、踩在地上的、它再擋掉幾成天空光
   fadeMs: 200, followMs: 55, hold: 1.2, // 換一盞光：淡出＋淡入多久；同一盞光多快跟上；目前那一盞多幾成優先（來源 1.1；火把會閃，放寬）
   sole: 0.15, sink: 0.35, // 圖常把近的那隻腳畫得比站的位置低：影子從那裡開始。鞋底本來就在站的位置下面 0.15 格內（EntityRender.js:402 又把人抬高 0.2），再低才往下找，最多幾格
+  lift: 0.2, mid: 0.24, round: 0.62, grazing: 0.25, fallMs: 100, riseMs: 1500, // 接地（使用者 12/24「角色好像浮在空中」）：原廠把人抬高幾格；兩腳中間比最低的鞋底高、腳下那一圈在畫面上多扁（都是半徑的幾倍，圖是照俯視 50 度畫的，鏡頭放低也不變）；鏡頭多貼地就不再拉長（最多 1/0.25＝4 倍；再貼、或地面背對鏡頭，反而縮回原本大小）；鞋底高低跟著最近最低的那一下：往下多快、往上多慢（呼吸、跳一下的那幾格，影子不跟著抖）；換動作、換面向＝換一張圖，直接到位
   own: 0.75, // 水平多近的燈不替這個人投影（自己手上的火把離身 0.62 格，會跟著轉身亂甩）
   cave: 0.08, caveDim: 0.7, caveBase: 0.6, caveLamp: 0.45, // 洞穴、室內沒有太陽：地圖自己那道光只在火把照不到時用，而且淡一點；地面底光約幾成亮（算火把那一份占多少）；火把的影子至少這麼濃（光圈小，不然離火把近的反而比遠的淡）
   bias: 0.3, // 貼地：深度往鏡頭拉幾格（只改深度、位置不動：斜坡和橋面不會被地面切掉，階梯每一階的前緣也不露縫）
@@ -233,11 +234,11 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
     const l = whole ? box[0] : q.x1, r = whole ? box[1] : q.x2, b = whole ? box[2] : q.y2, t = whole ? box[3] : q.y1;
     if (lays === from || !(r > l && t > b)) { lays = from; return; } // 圖還沒到
     let w = people.get(e);
-    if (!w) people.set(e, w = { round: 0, from: 0, to: 0, l: 0, r: 0, b: 0, t: 0, foot: 0, cast: null, x: 0, z: 0, dx: 0, dz: 0, ax: 0, az: 0, base: 0, lamp: false, gain: 0, narrow: 1, fade: 1, solid: 1 });
+    if (!w) people.set(e, w = { round: 0, from: 0, to: 0, l: 0, r: 0, b: 0, t: 0, foot: 0, rest: 0, pose: 0, was: NaN, cast: null, x: 0, z: 0, dx: 0, dz: 0, ax: 0, az: 0, base: 0, lamp: false, gain: 0, narrow: 1, fade: 1, solid: 1, deep: 0.55 });
     if (whole && !(w.parts?.length === parts.length && parts.every((v, i) => v === w.parts[i]))) { w.parts = parts.slice(); redone = true; }
     w.round = round; w.from = from; w.to = lays; w.l = l * kx; w.r = r * kx; w.b = b * ky; w.t = t * ky;
     w.foot = whole ? 0.5 * e.xSize / 5 : Math.min(Math.max((w.r - w.l) * 0.36, 0.2), 1); // 腳下那一小圈的半徑（左右）；玩家的外框含武器和帽子，不照它算
-    w.e = e; cast.push(w);
+    w.pose = e.action * 8 + ((Camera.direction + e.direction) & 7); w.e = e; cast.push(w); // pose：畫的是哪個動作、哪一面（和外框同一刻記）
   }
   const watched = function () {
     if (!recording || !castsShadow(this)) return original.call(this);
@@ -254,7 +255,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
 
   // ---- 每幀清畫面之前：上一幀的剪影 → 這一刻的光 → 遮罩＋要貼的地面格
   let forced = null, last = 0, rows = 0, shared = 0, tiles = 0, sentTiles = false, stamp = 0, x0 = 0, z0 = 0;
-  const own = [], drawn = [], front = [0, 1], blob = new Float32Array(8).fill(1, 6), active = () => forced !== false && light.on && amount() > 0;
+  const own = [], drawn = [], blob = new Float32Array(8).fill(1, 6), active = () => forced !== false && light.on && amount() > 0;
   function row(w, src, j, kind, layer, angle, turn, gain, narrow, ax, az, dx, dz) {
     if (rows >= A.layers) return;
     const o = rows++ * ROW;
@@ -283,8 +284,8 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
     const q = dx * dx + dz * dz; if (i < Math.floor(x + Math.min(l * ax, r * ax) + Math.min(b * dx, t * dx)) || i > Math.floor(x + Math.max(l * ax, r * ax) + Math.max(b * dx, t * dx)) || j < Math.floor(z + Math.min(l * az, r * az) + Math.min(b * dz, t * dz)) || j > Math.floor(z + Math.max(l * az, r * az) + Math.max(b * dz, t * dz))) return false;
     return touches(i, j, x, z, ax, az, dx / q, dz / q, l, r, b, t, 0, 0) > 0;
   };
-  const framed = (w, i, j) => Boolean(w.cast) && inBox(i, j, w.x, w.z, w.ax, w.az, w.dx, w.dz, w.l - 0.1, w.r + 0.1, -0.1, w.t - w.base + 0.1)
-    || inBox(i, j, w.x, w.z, right[0], right[1], -right[1], right[0], Math.min(w.cast ? w.l : 0, -w.foot) - 0.1, Math.max(w.cast ? w.r : 0, w.foot) + 0.1, -0.6, 0.6);
+  const framed = (w, i, j, near = Math.max(0.6, w.deep * w.foot + 0.05)) => Boolean(w.cast) && inBox(i, j, w.x, w.z, w.ax, w.az, w.dx, w.dz, w.l - 0.1, w.r + 0.1, -0.1, w.t - w.base + 0.1)
+    || inBox(i, j, w.x, w.z, right[0], right[1], -right[1], right[0], Math.min(w.cast ? w.l : 0, -w.foot) - 0.1, Math.max(w.cast ? w.r : 0, w.foot) + 0.1, -near, near);
   function tile(i, j, side) {
     const a = i - x0, c = j - z0, k = c * S + a;
     if (a < 1 || c < 1 || a >= S - 1 || c >= S - 1 || i < 0 || j < 0 || i >= Altitude.width || j >= Altitude.height || !side) return;
@@ -307,8 +308,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
     const me = hero()?.position, t = now(), ms = t - last, env = light.env, lamps = light.lamps, m = Camera.modelView;
     last = t; fresh = false; rows = tiles = own.length = drawn.length = 0; sentTiles = false; stamp++;
     if (!me) return;
-    const s2 = Math.max(0.25, m[1] * m[1] + m[9] * m[9]); front[0] = -m[1] / s2; front[1] = -m[9] / s2; // 鏡頭的「上」在地上的分量；俯角很低時封頂
-    const rl = Math.hypot(m[0], m[8]) || 1, rx = right[0] = m[0] / rl, rz = right[1] = m[8] / rl; // 畫面的右邊
+    const rl = Math.hypot(m[0], m[8]) || 1, rx = right[0] = m[0] / rl, rz = right[1] = m[8] / rl, tilt = m[9] * rx - m[1] * rz, level = -m[5]; // 畫面的右邊；(-rz, rx)＝往遠處。往遠處走 1 格：畫面往上 tilt（抬頭看是負的）、離鏡頭遠 level
     x0 = Math.floor(me[0] + 0.5) - S / 2; z0 = Math.floor(me[1] + 0.5) - S / 2; // 對齊整格：主角走動時遮罩的像素格不滑動，影子邊緣不閃
     const sun = { dir: light.sun, power: env?.indoor ? A.cave : 0.6 * (env ? lum(...env.tod.sun) * env.weather.sunDim : 1) }, tick = Date.now(); // 0.6：烘焙的太陽光（BAKE_LIGHT.sun 亮度 0.88 × 仰角）
     const day = lamps.length ? null : pickCast([0, 0, 0], sun, lamps); // 沒有燈：每個人背的都是同一個太陽（月亮），一格算一次
@@ -321,13 +321,16 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
       const side = (-dz * rx + dx * rz) / size; // 剪影的右邊朝畫面右邊（來源固定一邊，光從鏡頭後面來時人形左右相反）；快要正側面時沿用上一次，不來回翻
       if (c) c.flip = Math.abs(side) < 0.1 && was?.flip ? was.flip : side < 0 ? -1 : 1;
       const flip = c?.flip ?? 1, wide = w.foot; w.narrow = Math.max(0.3, Math.abs(side));
-      const base = w.base = w.b > 0 ? w.b : Math.max(Math.min(0, w.b + A.sole), -A.sink), down = Math.max(0, -base); // 飛行怪、跳起來的那幾格（最低點比站的位置高）：照舊貼在腳下那一格，不跟著離地高度飄走
-      w.x = x + front[0] * down; w.z = z + front[1] * down; w.dx = dx; w.dz = dz; w.ax = -dz / size * flip; w.az = dx / size * flip;
+      const base = w.base = w.b > 0 ? w.b : Math.max(Math.min(0, w.b + A.sole), -A.sink), rest = w.rest = w.pose !== w.was || ms > 300 ? w.b : w.rest + (w.b - w.rest) * (1 - Math.exp(-ms / (w.b < w.rest ? A.fallMs : A.riseMs))), land = Math.min(Math.max(1 - rest / A.lift, 0), 1); w.was = w.pose; // 飛行怪、跳起來的那幾格（最低點比站的位置高）：照舊貼在腳下那一格，不跟著離地高度飄走
+      // 影子從「畫面上兩腳中間」正後面的那一點地面長出去：那一點比站的位置高 up 格（鏡頭座標），順著視線落在地上＝往遠處 up × long 格（long＝1／dip，貼地時封頂）。鏡頭高低、抬頭低頭同一條算式
+      const hill = Math.min(Math.max(Altitude.getCellHeight(p[0] + rz / 2, p[1] - rx / 2) - Altitude.getCellHeight(p[0] - rz / 2, p[1] + rx / 2), -1), 1); // 往遠處走 1 格，地面降多少（y 往下是正；懸崖邊封頂）：山坡上的圈才不會拉過頭
+      const far = -(m[2] * x + m[6] * y + m[10] * z + m[14]), sight = (m[1] * x + m[5] * y + m[9] * z + m[13]) / far, up = land * (A.lift * (level - m[6] * sight) + Math.max(rest, -A.sink - A.sole) + A.mid * wide), dip = tilt + m[5] * hill - (level - m[6] * hill) * (sight + up / far), long = dip > 0 ? Math.min(1 / dip, dip / (A.grazing * A.grazing)) : 0, away = up * long, deep = 0.55 + Math.max(0, A.round * long - 0.55) * land; // 離地的那一圈維持原樣（地上 0.55 倍扁）
+      w.x = x - rz * away; w.z = z + rx * away; w.dx = dx; w.dz = dz; w.ax = -dz / size * flip; w.az = dx / size * flip;
       w.lamp = Boolean(c?.id); w.gain = c ? c.o * (w.lamp || !env?.indoor ? 1 : A.caveDim) : 0;
       w.fade = e.remove_tick ? Math.max(0, 1 - (tick - e.remove_tick) / e.remove_delay) || 0 : 1; w.solid = 1 / Math.max(0.05, e.effectColor?.[3] ?? 1);
-      drawn.push(w); w.px = x; w.py = y; w.pz = z;
+      drawn.push(w); w.px = x; w.py = y; w.pz = z; w.deep = deep;
       blob[1] = base; blob[2] = blob[3] = wide * 2; // 腳下貼地那一小圈（舊影子 SHADOW_FS core）：兩種光都擋；沒有能投影的光時只剩它
-      row(w, blob, 0, 4, 0, 0, 0, A.contact * w.fade, 1, rx, rz, -rz * 0.55, rx * 0.55);
+      row(w, blob, 0, 4, 0, 0, 0, (A.contact + (A.grip - A.contact) * land) * w.fade, 1, rx, rz, -rz * deep, rx * deep);
       if (c) for (let i = w.from; i < w.to; i++) if (!layTex[i]) layer(w, i, w.fade);
     }
     shared = rows;
@@ -335,7 +338,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
     if (tex && laid && same()) { tiles = was; sentTiles = true; own.length = 0; return; } // 遮罩和已經送上去的地面格都沿用
     for (const w of drawn) { // 貼哪幾格：遮罩要重畫才算，沒變的沿用上面那批
       who = w; if (w.cast) silhouette(w);
-      const wide = w.foot; shadowCells(w.x, w.z, rx, rz, -rz * 0.55, rx * 0.55, -wide - edge, wide + edge, -wide - edge / 0.55, wide + edge / 0.55, paste); // 腳下那一小圈：左右 wide、前後 0.55 倍（上面 row 那一筆）
+      const wide = w.foot, far = edge / w.deep; for (const k of [1, 0.72]) shadowCells(w.x, w.z, rx, rz, -rz * w.deep, rx * w.deep, -wide * k - edge, wide * k + edge, -wide * (1.72 - k) - far, wide * (1.72 - k) + far, paste); // 腳下那一小圈：左右 wide、前後 deep 倍（上面 row 那一筆）；橫一塊、直一塊疊成十字，圓都在裡面（0.72 > √½），四個空角不貼
     }
     redone = false; paints++; Object.assign(printed, { rows, shared, x0, z0, index: SpriteAtlas.textures.index, rgba: SpriteAtlas.textures.rgba }); printed.inst.set(inst.subarray(0, rows * ROW)); printed.own.length = 0; printed.own.push(...own);
     if (!tex) make(); else gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
