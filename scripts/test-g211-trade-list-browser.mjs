@@ -12,6 +12,7 @@ test('locked stays, valuables are asked about, 全選 keeps to its group, a stop
     await page.route('**/*', async route => {
       const path = new URL(route.request().url()).pathname.slice(1);
       if (!path) return route.fulfill({contentType: type.html, body: '<meta charset=utf-8><link rel=stylesheet href=/liquid-glass.css><link rel=stylesheet href=/world-tree-portal.css><body style="margin:0"><div class=place style="display:flex;flex-direction:column;box-sizing:border-box;height:436px;padding:10px 10px 12px">'});
+      if (path.startsWith('art-')) return route.fulfill({contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="3" height="4"/>'}); // a picture that fails gives way to the icon
       try { await route.fulfill({contentType: type[path.split('.').pop()] ?? 'image/png', body: await readFile(new URL(path, root))}); } catch { await route.fulfill({status: 404, body: ''}); }
     });
     await page.goto('http://trade-list.test/');
@@ -25,8 +26,10 @@ test('locked stays, valuables are asked about, 全選 keeps to its group, a stop
     const main = page.locator('.trade-keys .lg-key').last(), tab = name => page.locator('[role=tab]', {hasText: name}).click(), all = page.locator('.trade-bar button'), started = () => page.evaluate(() => window.started);
     assert.equal(await main.innerText(), '賣出 2 種'); assert.equal(await page.locator('.trade-row').last().getAttribute('class'), 'trade-row locked');
     assert.ok(await page.locator('.trade-row.locked .trade-hit').isDisabled(), 'locked cannot be ticked');
-    await tab('全部'); const box = await page.evaluate(() => { const rows = document.querySelector('.trade-rows'), end = document.querySelector('.trade-keys').getBoundingClientRect(); return {scrolls: rows.scrollHeight > rows.clientHeight, rows: rows.clientHeight, end: end.bottom}; });
-    assert.ok(box.scrolls && box.rows >= 52 && box.end <= 436, `436 high: only the rows scroll, the key stays (${JSON.stringify(box)})`); await tab('雜物');
+    await tab('全部'); const box = height => page.evaluate(height => { document.querySelector('.place').style.height = height + 'px'; const rows = document.querySelector('.trade-rows'), end = document.querySelector('.trade-keys').getBoundingClientRect(); return {scrolls: rows.scrollHeight > rows.clientHeight, rows: rows.clientHeight, end: end.bottom}; }, height);
+    const five = await box(436), short = await box(340); // the board of a phone, and one of a short screen
+    assert.ok(!five.scrolls && five.end <= 436, `436 high: five rows without scrolling (${JSON.stringify(five)})`);
+    assert.ok(short.scrolls && short.rows >= 52 && short.end <= 340, `340 high: only the rows scroll, the key stays (${JSON.stringify(short)})`); await box(436); await tab('雜物');
 
     await page.locator('.trade-count', {hasText: '×145'}).click(); const input = page.locator('.trade-amount input'); await input.fill('100'); await input.press('Enter');
     assert.match(await page.locator('.trade-sum').innerText(), /合計 430 Z/); await input.fill('999'); await input.press('Enter'); assert.equal(await input.inputValue(), '145', 'never more than there is'); await input.fill('100'); await input.press('Enter');

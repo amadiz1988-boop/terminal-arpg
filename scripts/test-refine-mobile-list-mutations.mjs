@@ -11,11 +11,12 @@ const source = readFileSync(new URL(`../ops/ro-stack/dashboard/${FILE}`, import.
 const BOARD = '#game .svc-board { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 8px; height: calc(100dvh - var(--svc-top) - var(--svc-bottom));';
 const BODY = '#game .svc-body { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; }';
 const LIST = '#game .svc-list { position: relative; flex: 1; min-height: 0; padding: 0 12px; overflow: hidden auto;';
+const FRAME = ' box-sizing: border-box; padding: 0 8px var(--svc-bottom);';
 const edit = (rule, from, to) => [rule, rule.replace(from, to)];
 
 const MUTANTS = [
   ['the board grows with its content', ...edit(BOARD, ' height: calc(100dvh - var(--svc-top) - var(--svc-bottom));', ''), /list|board|key/],
-  ['the board runs under the menu', ...edit(BOARD, ' - var(--svc-bottom)', ''), /board ends just above the menu|key is whole/],
+  ['the board runs under the menu', ...edit(FRAME, ' var(--svc-bottom)', ''), /board ends just above the menu|key is whole/],
   ['the body does not hand its height to the list', ...edit(BODY, ' flex: 1; min-height: 0;', ''), /list|board|key/],
   ['the list does not take the remaining height', ...edit(LIST, ' flex: 1; min-height: 0;', ' max-height: 170px;'), /ends right above the key/],
   ['the list does not scroll', ...edit(LIST, ' overflow: hidden auto;', ' overflow: clip;'), /last row/],

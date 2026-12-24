@@ -17,7 +17,7 @@ const TYPES = {'.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript', '
 
 const PAGE = `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/ro-ui-kit.css"><link rel="stylesheet" href="/ui-theme.css"><link rel="stylesheet" href="/krm-frozen.css"><link rel="stylesheet" href="/world-tree-portal.css"><link rel="stylesheet" href="/liquid-glass.css">
-</head><body><div id="game"><div class="place"></div></div>
+<style>:root { --bottom-bar-h: 64px; --bottom-edge: 0px; }</style></head><body><div id="game"><div class="place"></div></div>
 <script type="module">
 const STACK = {2609: false, 1505: false, 1201: false, 501: true, 502: true};
 window.roAssetResolver = {resolveItemAsset: q => ({stackable: STACK[Number(q?.itemId ?? q)], category: STACK[Number(q?.itemId ?? q)] ? 'consumable' : 'equipment'}), resolveItemIcon: () => null};

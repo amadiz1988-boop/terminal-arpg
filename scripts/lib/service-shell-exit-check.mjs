@@ -55,8 +55,9 @@ function checkFrames(frames) {
 const homeOf = more => {
   const grid = document.querySelector('.world-tree-portal'), cards = () => [...grid.querySelectorAll(':scope > [data-world-tree-service]:not(#hubReturnService)')], added = [];
   for (let i = 0; i < more; i++) { const b = cards()[0].cloneNode(true); b.removeAttribute('data-tab'); b.dataset.worldTreeService = 'more-' + i; cards()[3].before(b); added.push(b); }
-  const inside = grid.getBoundingClientRect(), last = cards().at(-1).getBoundingClientRect(), first = cards()[0].getBoundingClientRect();
-  const out = {count: cards().length, left: Math.round(first.left - inside.left), right: Math.round(inside.right - last.right), wide: document.documentElement.scrollWidth - innerWidth,
+  const inside = grid.getBoundingClientRect(), boxes = cards().map(c => c.getBoundingClientRect()), first = boxes[0];
+  const rowEnds = [...new Set(boxes.map(b => b.top))].map(top => Math.max(...boxes.filter(b => b.top === top).map(b => b.right))); // every row, not only the last one
+  const out = {count: cards().length, left: Math.round(first.left - inside.left), right: Math.round(inside.right - Math.min(...rowEnds)), wide: document.documentElement.scrollWidth - innerWidth,
     cut: cards().filter(c => { const r = c.getBoundingClientRect(), t = c.querySelector('.world-tree-service-text').getBoundingClientRect(); return t.top < r.top || t.bottom > r.bottom || t.right > r.right; }).length};
   added.forEach(b => b.remove()); return out;
 };
@@ -140,7 +141,12 @@ await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.ro
     }
     await atHome('連續開關');
     // … and the one opened in that same moment is still left by 上一頁.
-    await card(services[0]); await opened(services[0]); await cross(services[0]); await card(services[0]); await opened(services[0]);
+    await card(services[0]); await opened(services[0]);
+    await page.evaluate(id => { // a phone that reports the retired entry late: after the next card is already open
+      const back = history.back.bind(history); history.back = () => { delete history.back; setTimeout(back, 1500); };
+      window.addEventListener('popstate', () => { window.lateBack = true; }, {once: true});
+      document.querySelector(`#${id}.active button[aria-label="關閉"]`).click(); document.querySelector(`.world-tree-portal [data-world-tree-service="${id}"]`).click(); }, services[0]);
+    await opened(services[0]); await page.waitForFunction(() => window.lateBack); await opened(services[0]);
     await page.waitForFunction(() => history.state?.service); await page.evaluate(() => history.back()); await atHome(`${services[0]} × 後馬上再開，上一頁`);
     // Opened while another page is up (信件、大廳、裝備): × still ends on the World Tree, not on that page.
     for (const from of ['mail', 'lobby', 'equipment'])

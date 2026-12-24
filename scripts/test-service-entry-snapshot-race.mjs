@@ -230,8 +230,8 @@ class EntryElement extends EventTarget {
     if (selector.includes(',')) return selector.split(',').some(s => this.matches(s));
     if (selector.startsWith('#')) return this.id === selector.slice(1);
     if (selector.startsWith('.')) return this.classList.contains(selector.slice(1));
-    const tab = /^\[data-tab="(.*)"\]$/.exec(selector);
-    return tab ? this.dataset.tab === tab[1] : this.tag === selector;
+    const tab = /^\[data-(tab|view)="(.*)"\]$/.exec(selector);
+    return tab ? this.dataset[tab[1]] === tab[2] : this.tag === selector;
   }
   querySelectorAll(selector) { return this.children.flatMap(c => [...(c.matches(selector) ? [c] : []), ...c.querySelectorAll(selector)]); }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
@@ -462,7 +462,7 @@ for (const [kind, [module, mount]] of Object.entries(consumerModules)) {
       f.tab.click(); await f.settle();
       assert.equal(f.panel.classList.contains('active'), true, 'navigate to the real service panel');
       assert.equal(f.panel.dataset.serviceState, 'READY', f.panel.dataset.serviceError);
-      assert.ok(f.panel.querySelector('.town-service-surface'), 'real mount must append its surface');
+      assert.ok(f.panel.querySelector('.svc'), 'real mount must append its surface');
       assert.equal(f.panel.querySelector('.service-entry-host').inert, false, 'confirmed surface is interactive');
       assert.equal(f.posts().length, 1);
       const reads = f.requests.filter(r => servicePath(r.path));
@@ -515,7 +515,7 @@ for (const status of ['REJECTED', 'UNKNOWN_CLOSED']) {
       assert.equal(f.posts().length, 2, 'a definitive refusal is not an opening failure');
       assert.notEqual(f.posts()[0].body.commandId, f.posts()[1].body.commandId);
       assert.equal(f.requests.filter(r => r.path.includes('/commands/')).length, 0);
-      assert.equal(f.panel.querySelector('.town-service-surface'), null);
+      assert.equal(f.panel.querySelector('.svc'), null);
     } finally { f.close(); }
   });
 }
@@ -528,14 +528,14 @@ consumerCase('KAFRA CLOSED new intent', async () => {
     assert.equal(f.storage.getItem('service-entry-ready-7'), null);
     f.tab.click(); await f.settle();
     assert.equal(f.posts().length, 2); assert.notEqual(f.posts()[0].body.commandId, f.posts()[1].body.commandId);
-    assert.equal(f.panel.dataset.serviceState, 'READY'); assert.ok(f.panel.querySelector('.town-service-surface'));
+    assert.equal(f.panel.dataset.serviceState, 'READY'); assert.ok(f.panel.querySelector('.svc'));
   } finally { f.close(); }
 });
 consumerCase('JOB_CHANGE failed opening same ID then reload CLOSED', async () => {
   const f = consumerFixture('JOB_CHANGE');
-  const scroll = ConsumerElement.prototype.scrollIntoView;
+  const setAttribute = ConsumerElement.prototype.setAttribute;
   let failed = false;
-  ConsumerElement.prototype.scrollIntoView = function () { if (!failed) { failed = true; throw Error('presentation unavailable'); } };
+  ConsumerElement.prototype.setAttribute = function (name, value) { if (!failed && value === 'radiogroup') { failed = true; throw Error('presentation unavailable'); } setAttribute.call(this, name, value); };
   try {
     await import('../ops/ro-stack/dashboard/job-change-ui.mjs');
     f.tab.click(); await f.settle(); assert.equal(f.panel.dataset.serviceState, 'ERROR');
@@ -550,11 +550,11 @@ consumerCase('JOB_CHANGE failed opening same ID then reload CLOSED', async () =>
     assert.ok(f.panel.querySelectorAll('button').some(b => b.textContent?.includes('刺客')));
     f.close(); const show = new Event('pageshow'); show.persisted = true; f.window.dispatchEvent(show); await f.settle();
     f.atHome('reload cannot resurrect the settled job catalog: it goes back to the World Tree');
-    assert.equal(f.posts().length, 1); assert.equal(f.panel.querySelector('.town-service-surface'), null);
+    assert.equal(f.posts().length, 1); assert.equal(f.panel.querySelector('.svc'), null);
     f.tab.click(); await f.settle();
     assert.equal(f.posts().length, 2); assert.notEqual(f.posts()[1].body.commandId, firstId);
     assert.equal(f.panel.dataset.serviceState, 'READY');
-  } finally { ConsumerElement.prototype.scrollIntoView = scroll; f.close(); }
+  } finally { ConsumerElement.prototype.setAttribute = setAttribute; f.close(); }
 });
 
 for (const change of ['identity', 'live', 'pagehide']) {
@@ -581,7 +581,7 @@ for (const change of ['CLOSED', 'identity', 'live']) consumerCase(`KAFRA ${chang
     if (change === 'identity') f.window.getServiceEntryIdentity = () => 8;
     if (change === 'live') f.bus.observe(7, 'delta', {rev: 22, map: 'prontera', mode: 'AUTO_FARM'});
     metadata.resolve(new Response(JSON.stringify({themes: []}))); await f.settle();
-    assert.equal(Boolean(f.panel.querySelector('.town-service-surface')), false, 'stale context must invalidate the pending real mount');
+    assert.equal(Boolean(f.panel.querySelector('.svc')), false, 'stale context must invalidate the pending real mount');
     if (change === 'CLOSED') f.atHome();
     assert.equal(f.posts().length, 1);
     assert.equal(f.requests.filter(r => r.path === '/api/kafra').length, 0, 'late mount cannot read the stale list');
@@ -601,7 +601,7 @@ for (const outcome of ['reject', 'reopen']) consumerCase(`KAFRA late metadata ${
     else assert.equal(f.panel.dataset.serviceState, 'READY', 'old completion cannot overwrite the current generation');
     assert.equal(f.posts().length, outcome === 'reject' ? 1 : 2);
     assert.equal(f.requests.filter(r => r.path === '/api/kafra').length, outcome === 'reject' ? 0 : 1, 'only the current mount may read');
-    assert.equal(Boolean(f.panel.querySelector('.town-service-surface')), outcome === 'reopen');
+    assert.equal(Boolean(f.panel.querySelector('.svc')), outcome === 'reopen');
   } finally { f.close(); }
 });
 
@@ -664,7 +664,7 @@ for (const failures of [['service', 'service'], ['lookup', 'service'], ['service
       console.log(`R2-F1 ${failures.join('-')}: ${before}->${f.requests.length}, POST=${f.posts().length}`);
       assert.equal(f.requests.length, before, 'third failure blocks fourth lookup/service GET/mount');
       assert.deepEqual(retryVisibility, [false, true], 'each run consumes exactly one failure, not zero or two');
-      assert.equal(f.panel.querySelector('.town-service-surface'), null);
+      assert.equal(f.panel.querySelector('.svc'), null);
       assert.equal(f.storage.getItem('service-entry-ready-7'), ready);
       f.document.querySelector('.service-entry-back').click(); f.tab.click(); await f.settle();
       assert.equal(f.requests.length, before, 'navigation cannot wash away the failure budget');
