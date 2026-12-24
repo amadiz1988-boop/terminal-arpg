@@ -98,7 +98,7 @@ export function lightOnGlass(F, dir, proj) {
 
 // 這一刻玻璃要畫什麼（PLAN §3 天氣 × 時段表；外觀數字＝r2 靜態樣張「標準」那一欄）：
 // rain 雨量（0～1）、wet 留在玻璃上的水、k 強度、on 要不要跑後製（沒東西＝成本 0）；
-// fog 邊緣起霧（霧天最厚，使用者 12/10 降到原來的 0.7；mist 霧天整片起霧（R2 ①，主角那一圈淡）；陰雨薄；清晨一點晨霧；玻璃濕的時候一點；冷／濕的地圖夜裡一點），fogCol 霧色（白天灰白、夜裡偏藍，清晨被晨光染暖）；
+// fog 邊緣起霧（霧天最厚，使用者 12/10 降到原來的 0.7；mist 霧天整片起霧（R2 ①，主角那一圈淡）；陰雨薄；清晨一點晨霧、冷／濕的地圖夜裡一點：晴天都沒有（gloom：使用者 12/24、12/25「大晴天，擋風玻璃四周卻有霧氣」）；玻璃濕的時候一點），fogCol 霧色（白天灰白、夜裡偏藍，清晨被晨光染暖）；
 // flare 太陽那側的亮霧＝太陽在地平線上（仰角 −3°～2° 淡入）×雲少（sunDim）×太陽在鏡頭前方（鏡頭朝向和太陽方位的夾角），晨昏最強、正午剩 55%（使用者 ②正午也要一點）；
 // dirt 髒污底亮（白天，正午最明顯）；sheen 反光多亮（白天，正午最明顯；key 用它）；bokeh 夜晚散景；
 // sun 太陽在畫面的位置（uv，R5：真的方向投影到畫面，lightOnGlass；在背後＝靠太陽那個畫面邊的外面）；sunCol 光色＝第二段的邊緣光色（tod.rim，R9 晨光色會跟著變）；
@@ -117,8 +117,8 @@ export function glassParams(env, wet, { vendor = false, strength = STRENGTH[DEFA
   const glare = calm > 0 ? sunUp * mix(1, 0.55, noon) * clearSky * mix(GLASS.behind * (1 - calm), 1, spot.front) * mix(1, seen?.k ?? 1, calm) : flare;
   let sunCol = mix3(tod.rim, [1, 0.97, 0.9], noon);
   if (pm) sunCol = mix3(sunCol, [sunCol[0], sunCol[1] * 0.85, sunCol[2] * 0.75], 1 - noon); // 黃昏更紅
-  const cold = env.climate === 'snow' || env.climate === 'tropic' ? 1 : 0;
-  const fog = clamp01(Math.max(0.7 * W.fog * (1 - W.sand), 0.2 * smooth(0.6, 0.75, W.cloud), 0.3 * dawn, 0.3 * w, 0.25 * night * cold) * (FOG_CLIMATE[env.climate] ?? 1));
+  const cold = env.climate === 'snow' || env.climate === 'tropic' ? 1 : 0, gloom = 1 - clearSky * (1 - W.sand); // gloom：天多陰（晴 0；陰、雨、霧、雪、沙 1）
+  const fog = clamp01(Math.max(0.7 * W.fog * (1 - W.sand), 0.2 * smooth(0.6, 0.75, W.cloud), 0.3 * dawn * gloom, 0.3 * w, 0.25 * night * cold * gloom) * (FOG_CLIMATE[env.climate] ?? 1));
   const sx = right[0] * W.windDir[0] + right[1] * W.windDir[1];
   const slant = rain > 0 ? sx * W.wind * 0.5 : 0; // 風力：雨 0.6、雷雨 1（第二段 WEATHER）＝雷雨斜得多
   const out = {

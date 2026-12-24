@@ -81,18 +81,6 @@
           "description": "用神秘金屬混和鋼鐵做成的鎧甲。\n系列: 鎧甲  防禦: 70\n重量: 450\n要求等級: 40\n裝備: 劍士系列"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 102,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4199,
           "aegisName": "Merman_Card",
           "name": "人魚士兵卡片",
@@ -125,6 +113,10 @@
         {
           "amount": 25500,
           "ratePerTenThousand": 2
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 102
         }
       ]
     },
@@ -153,18 +145,6 @@
         "npc/re/mobs/dungeons/beach_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 58,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
         {
           "itemId": 4315,
           "aegisName": "Pest_Card",
@@ -198,6 +178,10 @@
         {
           "amount": 225,
           "ratePerTenThousand": 125
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 58
         }
       ]
     },
@@ -271,30 +255,6 @@
           "description": "不會融化因魔法處理過的銳利的冰角,所縫紉成的鞭子\n系列: 鞭子  攻擊: 110\n重量: 70 屬性 :水\n武器等級: 3\n要求等級: 30\n裝備: 舞孃"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 90,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 19,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 4167,
           "aegisName": "Neraid_Card",
           "name": "奈利蟲卡片",
@@ -323,6 +283,14 @@
         {
           "amount": 100,
           "ratePerTenThousand": 125
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 90
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 19
         }
       ]
     },

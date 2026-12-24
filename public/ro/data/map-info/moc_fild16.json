@@ -57,18 +57,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 45,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 1690,
           "aegisName": "Amazing_Foxtail",
           "name": "神秘狐尾草手杖",
@@ -109,6 +97,10 @@
         {
           "amount": 125,
           "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 45
         },
         {
           "amount": 70,
@@ -182,18 +174,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 59,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 1257,
           "aegisName": "Katar_Of_Thornbush",
           "name": "刺藤拳刃",
@@ -240,6 +220,10 @@
           "ratePerTenThousand": 2668
         },
         {
+          "amount": 325,
+          "ratePerTenThousand": 59
+        },
+        {
           "amount": 50,
           "ratePerTenThousand": 175
         },
@@ -274,18 +258,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 295,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
         {
           "itemId": 1257,
           "aegisName": "Katar_Of_Thornbush",
@@ -331,6 +303,10 @@
         {
           "amount": 153,
           "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 295
         },
         {
           "amount": 50,
@@ -400,18 +376,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 40,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 1147,
           "aegisName": "Town_Sword_",
           "name": "湯恩劍",
@@ -444,6 +408,10 @@
         {
           "amount": 98,
           "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 40
         },
         {
           "amount": 35,

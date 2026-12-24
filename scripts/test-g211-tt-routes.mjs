@@ -470,7 +470,7 @@ test('M1 actions (synthetic): a generic-route action the route does not accept, 
 
 test('M1 actions (real code): the discriminators the handlers accept are read from the code - item-action, automation, social, auction mail/meta', () => {
   const found = Object.fromEntries(Object.keys(DISCRIMINATOR_SOURCES).map(path => [path, [...discriminatorsOf(path, sources)].sort()]));
-  assert.deepEqual(found, { '/api/item-action': ['card', 'equip', 'unequip', 'use'], '/api/automation': ['start', 'stop'], '/api/social': ['chat', 'chatroom', 'emotion'], '/api/auction/mail/meta': ['delete', 'read', 'star'] });
+  assert.deepEqual(found, { '/api/item-action': ['card', 'equip', 'lock', 'unequip', 'use'], '/api/automation': ['start', 'stop'], '/api/social': ['chat', 'chatroom', 'emotion'], '/api/auction/mail/meta': ['delete', 'read', 'star'] });
 });
 
 test('M1 actions (real table): ownership rows carry accepted actions; every dispatched value of the multi-row routes has exactly one row', () => {

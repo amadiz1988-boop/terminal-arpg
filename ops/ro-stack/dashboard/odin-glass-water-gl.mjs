@@ -16,11 +16,11 @@ export const LENS = [ // 水滴、水珠共用
   'vec3 dirOf(vec2 uv) { return normalize(vec3((uv - 0.5) * uSize * 0.3 / FOC, 1.0)); }', // 0.3：畫面邊緣的水滴少斜一點，黑邊才不會整個擠到同一側
   'vec2 atOf(vec3 d, vec2 uv) { return 0.5 + (uv - 0.5) * 0.7 + d.xy / max(d.z, 0.08) * FOC / uSize; }',
   'vec4 see(vec2 u, float l) { return textureLod(uS, vec2(u.x, u.y > 1.0 ? 1.0 - min(0.12, (u.y - 1.0) * 0.25) : u.y), l + 3.5 * smoothstep(0.97, 1.12, u.y)); }', // 比畫面還高的地方：停在最上面那一條（不要鏡射回來看到地面），而且只取糊的：那一條被拉長，雨絲、草地會變成一條條直紋
-  'vec3 V; vec3 beyond(vec3 c, vec3 d, vec2 u) { c = mix(c, uSky, (1.0 - uSkyIn) * smoothstep(1.0, 1.4, u.y) * smoothstep(-0.8, 0.05, dot(d, uUp))) * (1.0 - 0.5 * smoothstep(0.0, -0.5, u.y)); return max(c, uSky * 0.62 * (1.0 - uSkyIn) * smoothstep(0.02, 0.27, d.y - V.y)); }', // V 看過去的方向（main 先設）。畫面外：往上是天、往下是暗的地面。最後一項：俯視鏡頭畫面裡沒有天，水滴的下緣（光往上偏的地方）仍接得到一點天光，在畫面哪裡都一樣（少了它就像一顆顆黑殼、南瓜子）
+  'vec3 V; vec3 beyond(vec3 c, vec3 d, vec2 u) { c = mix(c, uSky, (1.0 - uSkyIn) * smoothstep(1.0, 1.4, u.y) * smoothstep(-0.8, 0.05, dot(d, uUp))) * (1.0 - 0.5 * (1.0 - smoothstep(-0.5, 0.0, u.y))); return max(c, uSky * 0.62 * (1.0 - uSkyIn) * smoothstep(0.02, 0.27, d.y - V.y)); }', // V 看過去的方向（main 先設）。畫面外：往上是天、往下是暗的地面。最後一項：俯視鏡頭畫面裡沒有天，水滴的下緣（光往上偏的地方）仍接得到一點天光，在畫面哪裡都一樣（少了它就像一顆顆黑殼、南瓜子）
   'float clearSun() { return uSunC.r <= 0.0 || uSd.z < 0.05 || uSunAt.x < 0.0 || uSunAt.x > 1.0 || uSunAt.y < 0.0 || uSunAt.y > 1.0 ? 1.0 : smoothstep(0.20, 0.55, textureLod(uS, uSunAt, 2.5).r); }', // 光源被房子、樹、山擋住＝那一點不亮
   // 光在水滴上的亮點落在哪裡：光在前面＝穿過水滴折射（偏 41° 以內才看得到），光在背後＝水面反射；都在「光的反方向」那一側的邊緣（正對著太陽的也推到邊上：水滴中央要透明，不是珍珠）。回 (位置 xy, 多亮)
   'vec3 glint(vec3 V) { float off = acos(clamp(dot(V, uSd), -1.0, 1.0)) / 0.7225; vec2 to = uSd.xy - V.xy * dot(V, uSd); to /= max(length(to), 1e-4); float nz = sqrt(max(0.5 - 0.5 * uSd.z, 0.0)), back = sqrt(max(1.0 - nz * nz, 0.0)) / 0.8;',
-  '  return vec3(-to * max(0.70, min(0.88, off < 1.0 ? 0.92 * (1.0 - pow(max(1.0 - off, 0.0), 3.2)) : back)), off < 1.0 ? mix(1.0, 0.25, off) : 0.45 * smoothstep(1.02, 0.85, back)); }',
+  '  return vec3(-to * max(0.70, min(0.88, off < 1.0 ? 0.92 * (1.0 - pow(max(1.0 - off, 0.0), 3.2)) : back)), off < 1.0 ? mix(1.0, 0.25, off) : 0.45 * (1.0 - smoothstep(0.85, 1.02, back))); }',
   // 玻璃內側那層水氣在水珠前面：太陽在前面時，水珠也跟著染上它的光（同 COMP_FS 那一段；m 主角周圍少一點）
   'vec3 haze(vec3 c, vec2 uv, float m) { return uGlowOn > 0.0 ? 1.0 - (1.0 - min(c, 1.0) * exp(-uVeil * m)) * exp(-textureLod(uGlow, uv, 0.0).rgb * uGlowOn * m) : c; }',
   'vec3 enc(vec3 c) { return max(1.055 * pow(max(c, 1e-5), vec3(0.4166667)) - 0.055, 0.0); }', // 線性光 → 螢幕
@@ -29,7 +29,7 @@ export const LENS = [ // 水滴、水珠共用
 // 縮圖：4 個雙線性取樣＝4×4 平均；寫進 sRGB 貼圖（要給線性光）。a＝這一塊有多少是亮著的燈（夜裡，uLamp）：燈火實際比畫面最亮的白還亮很多，8 位元存不下，另外記面積，用的時候再把亮度加回來
 export const SMALL_FS = ['#version 300 es', 'precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform vec2 uStep; uniform float uLamp;',
   'vec3 dec(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }',
-  'float lit(vec3 c) { return smoothstep(0.56, 0.72, max(c.r, c.g)) * smoothstep(0.11, 0.17, 0.5 * (c.r + c.g) - c.b) * max(smoothstep(0.15, 0.09, c.r - c.g), smoothstep(0.45, 0.30, c.b / max(c.r, 0.01))); }', // 燈本身：亮、偏黃（紅綠差不多），或火焰那種很飽和的橘；被燈照亮的地板一樣亮，但是淡橘，不算
+  'float lit(vec3 c) { return smoothstep(0.56, 0.72, max(c.r, c.g)) * smoothstep(0.11, 0.17, 0.5 * (c.r + c.g) - c.b) * max((1.0 - smoothstep(0.09, 0.15, c.r - c.g)), (1.0 - smoothstep(0.30, 0.45, c.b / max(c.r, 0.01)))); }', // 燈本身：亮、偏黃（紅綠差不多），或火焰那種很飽和的橘；被燈照亮的地板一樣亮，但是淡橘，不算
   'void main() { vec3 a = texture(uTex, vUv + uStep).rgb, b = texture(uTex, vUv - uStep).rgb, c = texture(uTex, vUv + vec2(uStep.x, -uStep.y)).rgb, d = texture(uTex, vUv + vec2(-uStep.x, uStep.y)).rgb;',
   '  o = vec4((dec(a) + dec(b) + dec(c) + dec(d)) * 0.25, uLamp * 0.25 * (lit(a) + lit(b) + lit(c) + lit(d))); }'].join(NL);
 
@@ -65,8 +65,8 @@ export const BEAD_VS = [LENS,
   '  float wet = 1.0 - uWind * (1.0 - g211Rim(uv * 2.0 - 1.0)); if (wet <= 0.0) return;', // 迎面風：中間沒有水（odin-glass-water.mjs rim）
   '  float gone = smoothstep(0.15, 0.5, texture(uTrail, uv).r), wv = 0.0; if (uWiped > 0.5) { wv = texture(uWipe, uv).r; gone = max(gone, smoothstep(0.25, 0.55, wv) * smoothstep(late * 0.7, late * 0.7 + 0.3, uLife)); }',
   '  float hero = 1.0 - smoothstep(0.12, 0.34, length((uv - uHero.xy) * uSize * vec2(1.0, 1.1)));',
-  '  r *= sqrt(smoothstep(0.0, 0.012, f) * smoothstep(1.0, 0.985, f) * smoothstep(late * 0.55, late * 0.55 + 0.4, 1.0 - gone)) * smoothstep(0.0, 0.12, uBead.y * 1.12 - h1(i, g + 7U)) * step(h1(i, g + 8U), wet * uBead.z * mix(1.0, uHero.z, hero) * mix(0.30, 1.35, patchy(uv * uSize * 7.0)));',
-  '  if (uWiped > 0.5 && uBead.w > 0.0) { float h = 14.0 * uPx * 3.0 / uSize.y, side = texture(uWipe, uv + vec2(0.0, h)).r - texture(uWipe, uv - vec2(0.0, h)).r; r *= 1.0 + uBead.w * smoothstep(0.03, 0.25, abs(side) + wv) * smoothstep(0.62, 0.3, wv) * mix(0.1, 0.6, smoothstep(-0.15, 0.25, side)); }', // 手推到兩側的水：擦痕邊的細水珠比較大顆，下緣多一點（重力）
+  '  r *= sqrt(smoothstep(0.0, 0.012, f) * (1.0 - smoothstep(0.985, 1.0, f)) * smoothstep(late * 0.55, late * 0.55 + 0.4, 1.0 - gone)) * smoothstep(0.0, 0.12, uBead.y * 1.12 - h1(i, g + 7U)) * step(h1(i, g + 8U), wet * uBead.z * mix(1.0, uHero.z, hero) * mix(0.30, 1.35, patchy(uv * uSize * 7.0)));',
+  '  if (uWiped > 0.5 && uBead.w > 0.0) { float h = 14.0 * uPx * 3.0 / uSize.y, side = texture(uWipe, uv + vec2(0.0, h)).r - texture(uWipe, uv - vec2(0.0, h)).r; r *= 1.0 + uBead.w * smoothstep(0.03, 0.25, abs(side) + wv) * (1.0 - smoothstep(0.3, 0.62, wv)) * mix(0.1, 0.6, smoothstep(-0.15, 0.25, side)); }', // 手推到兩側的水：擦痕邊的細水珠比較大顆，下緣多一點（重力）
   '  if (r < max(0.0004, 0.35 * uPx)) return;',
   // 一顆一個三角形（剛好包住圓）；裡面看到什麼（flat）只在最後一個頂點算：GLES 3.0 規定 flat 取三角形最後那個頂點的值。不用 instancing：一個 instance 才三個頂點，很多顯示卡反而慢（軟體顯示卡慢十倍）
   '  float pad = 1.0 + 1.0 * uPx / r; p = (corner == 0 ? vec2(0.0, 2.0) : vec2(corner == 1 ? -1.7320508 : 1.7320508, -1.0)) * pad; vec2 oval = vec2(1.0, 0.86 + 0.34 * h1(i, g + 9U));',
@@ -82,13 +82,13 @@ export const BEAD_FS = ['#version 300 es', 'precision highp float; in vec2 p; fl
   '  if (a <= 0.0) { o = vec4(0.0); return; }', // 三角形在水珠外面的那幾角：完全透明，混色後本來就什麼都不留，後面不用算（FPS-L1 R4）
   '  float y = p.y + 0.10 - 0.25 * p.x * p.x; vec3 c = y > 0.0 ? mix(cM, cT, smoothstep(0.12, 0.75, y) * vR.y) : mix(cM, cB, smoothstep(0.05, 0.6, -y));',
   '  c *= 1.0 - smoothstep(0.60, 1.0, d) * max(0.0, 0.20 + 0.56 * p.y) * vR.y;', // 全反射的暗邊：上緣最深、下緣被天光照亮
-  '  c = 1.0 - (1.0 - c) * exp(-vL * vG.w * 2.4 * smoothstep(vG.z, vG.z * 0.25, length(p - vG.xy)));',
+  '  c = 1.0 - (1.0 - c) * exp(-vL * vG.w * 2.4 * (1.0 - smoothstep(vG.z * 0.25, vG.z, length(p - vG.xy))));',
   '  o = vec4(c, a); }'].join(NL);
 
 // 一顆顆真的水滴：uData 每顆三格＝(x, y, 半徑, 拉長)、(亂數, 濃度, 斜, 速度)、(剛併過的長軸)。大顆的上窄下寬、滑動的往上拖出尾巴；剛併過的還是長條，慢慢收圓；水往下墜所以下半比較鼓
 const DROP_AT = ['uniform highp sampler2D uData; uniform vec3 uHero; uniform vec2 uGrow;', // highp：位置是 32 位元浮點，取樣器預設低精度，手機會照低精度讀（水滴抖動）；uGrow＝(四邊形比水滴大幾倍, 只畫半徑大於這個的)
   'vec4 A, B; vec2 K; float R; vec2 corner() { A = texelFetch(uData, ivec2(gl_InstanceID, 0), 0); B = texelFetch(uData, ivec2(gl_InstanceID, 1), 0); K = texelFetch(uData, ivec2(gl_InstanceID, 2), 0).xy;',
-  '  float hero = 1.0 - smoothstep(0.12, 0.34, length((A.xy / uSize - uHero.xy) * uSize * vec2(1.0, 1.1))); R = mix(A.z, min(A.z, 0.0072) * smoothstep(uHero.z, uHero.z - 0.08, B.x), hero);', // 主角周圍：大顆的縮小、只留幾成
+  '  float hero = 1.0 - smoothstep(0.12, 0.34, length((A.xy / uSize - uHero.xy) * uSize * vec2(1.0, 1.1))); R = mix(A.z, min(A.z, 0.0072) * (1.0 - smoothstep(uHero.z - 0.08, uHero.z, B.x)), hero);', // 主角周圍：大顆的縮小、只留幾成
   '  return (vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0) * (uGrow.x + uPx / max(R, 1e-6)); }',
   'vec4 place(vec2 q, vec2 shift) { vec2 e = vec2(q.x * R, q.y * R * (1.0 + A.w) + R * A.w * 0.55); float l = length(K); if (l > 0.01) { vec2 u = K / l; e += u * dot(e, u) * l * 0.9 - (e - u * dot(e, u)) * l * 0.30; } e.x += B.z * e.y; return vec4((A.xy + e + shift) / uSize * 2.0 - 1.0, 0.0, 1.0); }',
   // 不圓的邊：角度 2、3、5 倍頻，大小看這一顆的亂數
@@ -107,7 +107,7 @@ export const DROP_FS = [LENS, 'in vec2 p, vUv; flat in vec4 k; flat in vec3 dk, 
   '  vec3 col = env(m); if (uFine > 0.01 && k.x > 0.0058) { col.r = env(refract(V, -N, 1.333 - 0.009 * uFine)).r; col.b = env(refract(V, -N, 1.333 + 0.012 * uFine)).b; }', // 色散：大顆才看得出來
   '  float pass = 1.0 - pow(1.0 - out1, 4.0); col = col * pass + dk * (1.0 - pass);', // 越斜出去越少，全反射＝看不到外面＝暗
   // 太陽：反方向那一側的邊緣一道小而銳利的亮點（沿著邊拉長一點），那一側的邊也被照亮（黃昏＝暖色亮邊）
-  '  vec2 side = normalize(gp.xy + 1e-5), rel = c * e - gp.xy; float spot = length(vec2(dot(rel, side), 0.5 * dot(rel, vec2(-side.y, side.x)))); vec3 g = sc * gp.z * (30.0 * smoothstep(0.135, 0.015, spot) * smoothstep(0.135, 0.06, spot) + 1.1 * smoothstep(0.62, 1.0, e) * pow(max(dot(c, side), 0.0), 2.0));',
+  '  vec2 side = normalize(gp.xy + 1e-5), rel = c * e - gp.xy; float spot = length(vec2(dot(rel, side), 0.5 * dot(rel, vec2(-side.y, side.x)))); vec3 g = sc * gp.z * (30.0 * (1.0 - smoothstep(0.015, 0.135, spot)) * (1.0 - smoothstep(0.06, 0.135, spot)) + 1.1 * smoothstep(0.62, 1.0, e) * pow(max(dot(c, side), 0.0), 2.0));',
   '  o = vec4(enc(haze(1.0 - (1.0 - min(col, 1.0)) * exp(-g), vUv, hm)), a); }'].join(NL);
 
 // 光穿過大水滴落在玻璃內側（薄薄一層灰、呼氣）：一塊影子、中間聚光、背光側一道亮弧，往光的反方向偏。輸出＝(加上去的光, 影子遮掉幾成)
@@ -116,7 +116,7 @@ export const SHADE_VS = [LENS, DROP_AT[0], ...DROP_AT.slice(1, 5), 'uniform vec2
   'void main() { p = corner(); vec3 V = dirOf(A.xy / uSize); float ct = dot(V, uSd), f = (0.16 * hg(ct, 0.72) + 0.34 * hg(ct, 0.25)) * smoothstep(0.05, 0.4, uSd.z); vec2 s = (uSd.xy / max(uSd.z, 0.2) - V.xy / V.z) * uCast.x; float l = length(s); s = s / max(l, 1e-4) * clamp(l, R * 1.45, 0.06);', // 至少偏出水滴外面：聚光要落在旁邊的玻璃上，疊在水滴中央就像一顆珍珠
   '  gl_Position = R > uGrow.y ? place(p, -s) : vec4(2.0, 2.0, 2.0, 1.0); k = vec4(normalize(s + 1e-5), B.x, B.y); kl = uSunC * clearSun() * f * uCast.y; vec3 bg = textureLod(uS, A.xy / uSize - s / uSize, 2.5).rgb; dim = max(kl.r, max(kl.g, kl.b)) / (max(bg.r, max(bg.g, bg.b)) + max(kl.r, max(kl.g, kl.b)) + 0.02); }'].join(NL);
 export const SHADE_FS = ['#version 300 es', 'precision highp float; in vec2 p; flat in vec4 k; flat in vec3 kl; flat in float dim; uniform float uK; out vec4 o;', DROP_AT[5],
-  'void main() { vec2 c; float d = round1(p, k.z, c); vec2 f = p + k.xy * 0.19; vec3 foc = 1.5 * exp(-dot(f, f) / vec3(0.085, 0.105, 0.130)); float sh = smoothstep(1.35, 0.72, d), arc = smoothstep(0.30, 0.0, abs(d - 1.12)) * smoothstep(-0.2, 1.0, -dot(c, k.xy));', // 三色的聚光大小差一點＝邊緣一點點彩
+  'void main() { vec2 c; float d = round1(p, k.z, c); vec2 f = p + k.xy * 0.19; vec3 foc = 1.5 * exp(-dot(f, f) / vec3(0.085, 0.105, 0.130)); float sh = (1.0 - smoothstep(0.72, 1.35, d)), arc = (1.0 - smoothstep(0.0, 0.30, abs(d - 1.12))) * smoothstep(-0.2, 1.0, -dot(c, k.xy));', // 三色的聚光大小差一點＝邊緣一點點彩
   '  o = vec4(kl * (foc * sh + 0.4 * arc) * dim, 0.26 * sh * dim * dim) * k.w * uK; }'].join(NL);
 
 // 疊上去版（FPS-L1 R7b～R7e）：水珠不讀當下畫面，改讀一張不到 100 點寬的小圖（scenery；主程式照地面色、天空色、角色色點拼出來的）。

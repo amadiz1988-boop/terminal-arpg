@@ -217,18 +217,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 30,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 1214,
           "aegisName": "Dagger_",
           "name": "大駒短劍",
@@ -271,6 +259,10 @@
           "ratePerTenThousand": 2750
         },
         {
+          "amount": 275,
+          "ratePerTenThousand": 30
+        },
+        {
           "amount": 9,
           "ratePerTenThousand": 350
         },
@@ -309,18 +301,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 150,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
         {
           "itemId": 1214,
           "aegisName": "Dagger_",
@@ -362,6 +342,10 @@
         {
           "amount": 116,
           "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 150
         },
         {
           "amount": 9,
@@ -479,18 +463,6 @@
           "description": "本地化說明資料未收錄。"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 20,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4069,
           "aegisName": "Drainliar_Card",
           "name": "紅蝙蝠卡片",
@@ -523,6 +495,10 @@
         {
           "amount": 125,
           "ratePerTenThousand": 500
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 20
         }
       ]
     },
@@ -551,18 +527,6 @@
         "npc/re/mobs/dungeons/pay_dun.txt"
       ],
       "drops": [
-        {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 35,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
         {
           "itemId": 2285,
           "aegisName": "Apple_Of_Archer",
@@ -616,6 +580,10 @@
         {
           "amount": 116,
           "ratePerTenThousand": 2250
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 35
         },
         {
           "amount": 9,
@@ -697,18 +665,6 @@
           "description": "戴在頭上裝飾用的蛋殼,相當堅硬。\n系列: 頭具  防禦: 6\n位置: 上  重量: 20\n裝備: 全職業"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 29,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4070,
           "aegisName": "Eggyra_Card",
           "name": "轉轉蛋卡片",
@@ -741,6 +697,10 @@
         {
           "amount": 600,
           "ratePerTenThousand": 125
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 29
         }
       ]
     }

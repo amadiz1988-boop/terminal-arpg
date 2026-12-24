@@ -416,18 +416,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 13,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 1220,
           "aegisName": "Gladius_",
           "name": "長柄短劍",
@@ -488,6 +476,10 @@
         {
           "amount": 180,
           "ratePerTenThousand": 350
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 13
         }
       ]
     },
@@ -585,18 +577,6 @@
           "description": "優點為擁有快速連射和較高的破壞力為優點,為十字造型的弓。\n系列: 弓  攻擊: 65\n重量: 90\n武器等級: 2\n要求等級: 18\n裝備: 弓箭手系列/盜賊/流氓"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 40,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4292,
           "aegisName": "Kobold_Archer_Card",
           "name": "犬妖弓箭手卡片",
@@ -621,6 +601,10 @@
         {
           "amount": 171,
           "ratePerTenThousand": 2425
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 40
         }
       ]
     },
@@ -674,18 +658,6 @@
           "description": "優點為擁有快速連射和較高的破壞力為優點,為十字造型的弓。\n系列: 弓  攻擊: 65\n重量: 90\n武器等級: 2\n要求等級: 18\n裝備: 弓箭手系列/盜賊/流氓"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 200,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4292,
           "aegisName": "Kobold_Archer_Card",
           "name": "犬妖弓箭手卡片",
@@ -714,6 +686,10 @@
         {
           "amount": 10,
           "ratePerTenThousand": 125
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 200
         }
       ]
     },

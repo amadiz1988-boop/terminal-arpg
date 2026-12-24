@@ -311,18 +311,6 @@
           "description": "愛乾淨的喵族所喜愛的輕裝。\nMHP+500, MSP+100.\n精煉值每3 DEX+1, INT+1。\n搭配喵族專屬外套, 喵族專屬鞋子, 喵族專屬斗篷時, \nMHP+2000, 詠唱不會中斷\n固定詠唱 -15%。(依外套, 鞋子, 斗篷的精煉值總和固定詠唱會再增加)\n系列: 鎧甲 防禦: 80\n重量: 70\n要求等級: 100\n裝備: 喵族"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4062,
           "aegisName": "Anacondaq_Card",
           "name": "黃蛇卡片",
@@ -351,6 +339,10 @@
         {
           "amount": 233,
           "ratePerTenThousand": 100
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 25
         }
       ]
     },

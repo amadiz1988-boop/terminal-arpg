@@ -75,18 +75,6 @@
       ],
       "drops": [
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 13,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4035,
           "aegisName": "Hydra_Card",
           "name": "海葵卡片",
@@ -100,6 +88,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 13
+        },
         {
           "amount": 35,
           "ratePerTenThousand": 2750
@@ -293,18 +285,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 13,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4077,
           "aegisName": "Phen_Card",
           "name": "劍魚卡片",
@@ -339,6 +319,10 @@
           "ratePerTenThousand": 250
         },
         {
+          "amount": 275,
+          "ratePerTenThousand": 13
+        },
+        {
           "amount": 10,
           "ratePerTenThousand": 500
         }
@@ -369,18 +353,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 65,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
         {
           "itemId": 4077,
           "aegisName": "Phen_Card",
@@ -414,6 +386,10 @@
         {
           "amount": 206,
           "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 65
         }
       ]
     },
@@ -475,18 +451,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 48,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4105,
           "aegisName": "Marc_Card",
           "name": "馬克卡片",
@@ -507,6 +471,10 @@
         {
           "amount": 171,
           "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 48
         },
         {
           "amount": 206,
@@ -580,18 +548,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 17,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 2257,
           "aegisName": "Snowy_Horn",
           "name": "獸角頭飾",
@@ -602,18 +558,6 @@
           "defense": 4,
           "slots": 0,
           "description": "純白色的角,尾端不但不尖銳,還相當的圓滑。\n系列: 頭具  防禦: 4\n位置: 上  重量: 10\n裝備: 全職業"
-        },
-        {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
         },
         {
           "itemId": 1117,
@@ -648,6 +592,14 @@
         {
           "amount": 125,
           "ratePerTenThousand": 4500
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 17
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 25
         },
         {
           "amount": 171,
@@ -725,18 +677,6 @@
           "description": "用神秘金屬混和鋼鐵做成的鎧甲。\n系列: 鎧甲  防禦: 70\n重量: 450\n要求等級: 40\n裝備: 劍士系列"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 102,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4199,
           "aegisName": "Merman_Card",
           "name": "人魚士兵卡片",
@@ -769,6 +709,10 @@
         {
           "amount": 25500,
           "ratePerTenThousand": 2
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 102
         }
       ]
     },

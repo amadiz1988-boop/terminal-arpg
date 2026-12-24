@@ -241,24 +241,15 @@
       "sourceFiles": [
         "npc/re/mobs/verus.txt"
       ],
-      "drops": [
-        {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 1,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        }
-      ],
+      "drops": [],
       "zeny": [
         {
           "amount": 50,
           "ratePerTenThousand": 5000
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 1
         },
         {
           "amount": 500,

@@ -131,7 +131,7 @@ const app = await playerPageSource();
 const html = await readFile(join(root, 'ops/ro-stack/dashboard/index.html'), 'utf8');
 assert.match(app, /town\.buttonState !== 'AVAILABLE'/);
 assert.match(app, /selectTownWorldMap\(row\.map\)/);
-assert.match(app, /renderWorldMapDestinationList\(\)/);
+assert.match(app, /mountRainbowBridge\(data\)/);
 assert.doesNotMatch(app, /world-map-town-label|worldMapTownLabels/);
 assert.doesNotMatch(html, /id="worldMapTownLabels"|id="worldMapTowns"/);
 assert.match(html, /id="worldMapNotice"/);

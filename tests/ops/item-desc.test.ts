@@ -43,6 +43,7 @@ type ItemDetail = {
   buildModel(item: unknown, view: unknown): { description: string };
   loadIndexedDescription(root: FakeEl | null, model: unknown, load: () => Promise<string[] | null>, current: () => boolean): Promise<boolean>;
   renderDescription(root: FakeEl, lines: string[]): void;
+  dropShownFields(lines: string[], item: unknown): string[];
 };
 function kit() {
   const make = (tag: string): FakeEl => ({ tag, children: [] as FakeNode[], style: {} as Record<string, string>, textContent: '',

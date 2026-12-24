@@ -293,18 +293,6 @@
           "description": "長的很像熊貓的帽子,裝載的同時, 好像可以發現自己正在啃食竹葉,非常可愛很受女性們的歡迎\n系列: 頭具 防禦: 6\n位置: 頭上 重量: 80\n要求等級: 40\n裝載: 除了初學者之外, 全職業"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 45,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4216,
           "aegisName": "Sasquatch_Card",
           "name": "雪熊卡片",
@@ -337,6 +325,10 @@
         {
           "amount": 3000,
           "ratePerTenThousand": 15
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 45
         }
       ]
     },

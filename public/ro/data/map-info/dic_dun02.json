@@ -55,20 +55,7 @@
       "sourceFiles": [
         "npc/re/mobs/dungeons/dic_dun.txt"
       ],
-      "drops": [
-        {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        }
-      ],
+      "drops": [],
       "zeny": [
         {
           "amount": 84,
@@ -77,6 +64,10 @@
         {
           "amount": 250,
           "ratePerTenThousand": 50
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 5
         }
       ]
     },
@@ -136,20 +127,7 @@
       "sourceFiles": [
         "npc/re/mobs/dungeons/dic_dun.txt"
       ],
-      "drops": [
-        {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        }
-      ],
+      "drops": [],
       "zeny": [
         {
           "amount": 84,
@@ -158,6 +136,10 @@
         {
           "amount": 250,
           "ratePerTenThousand": 50
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 5
         },
         {
           "amount": 10,

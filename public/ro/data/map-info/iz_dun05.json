@@ -327,18 +327,6 @@
           "description": "\"※注意:背包中保管的道具超過3萬個時，道具有可能會消失。\"\n\n裝有水靈箭矢500支。\n\n重量 : 25"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4522,
           "aegisName": "Sropho_Card",
           "name": "深海電鰻卡片",
@@ -355,6 +343,10 @@
         {
           "amount": 206,
           "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 50
         },
         {
           "amount": 750,

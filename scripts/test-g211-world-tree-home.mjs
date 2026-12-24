@@ -25,7 +25,7 @@ beforeEach(() => use(fakeStorage()));
 
 const services = {
   job_change: {peek: () => valkyrieDuty.peek().id, enter: () => valkyrieDuty.take().id, size: VALKYRIE_FILMS.length},
-  gacha: {peek: () => cell.gachaDuty.peek().id, enter: () => cell.gachaDuty.take().id, size: 7},
+  gacha: {peek: () => cell.gachaDuty.peek().id, enter: () => cell.gachaDuty.take().id, size: 6},
   kafra: {peek: () => kafra.peekKafra(manifest).id, enter: () => enterKafra().film.id, size: manifest.themes[0].films.length},
 };
 for (const [name, service] of Object.entries(services)) {
@@ -71,7 +71,7 @@ test('auction: the sin of the Taipei weekday; a home left open over midnight ope
   assert.match(read('poc/auction-v1/app.js'), /const day = Number\(params\.get\('day'\)\) \|\| taipeiWeekday\(\);/);
 });
 test('gacha: the card click opens the machine of the god shown, in the game page', async () => {
-  const opened = []; let click; const note = {textContent: '精鍊材料・有 3 枚'};
+  const opened = []; let click; const note = {textContent: '頭中時裝・有 3 枚'};
   const button = {querySelector: () => note, setAttribute() {}, removeAttribute() {}, addEventListener: (_t, fn) => { click = fn; }};
   const node = () => ({classList: {add() {}, remove() {}, contains: () => true}, after() {}});
   const before = {document: globalThis.document, window: globalThis.window, fetch: globalThis.fetch, MutationObserver: globalThis.MutationObserver};
@@ -85,7 +85,7 @@ test('gacha: the card click opens the machine of the god shown, in the game page
   try {
     await import(D + 'gacha-shell.mjs');
     for (let i = 0; i < 20; i++) { const shown = cell.gachaDuty.peek(); await click(); assert.equal(opened.at(-1), 'machine=' + shown.machine); }
-    assert.equal(opened.length, 20);
+    assert.equal(opened.length, 20); assert.ok(!opened.includes('machine=1'), 'the retired material machine never opens');
   } finally { hooks.deregister(); Object.assign(globalThis, before); delete globalThis.openedGacha; }
   // The page picks the machine by the god's own key, so a machine taken off sale moves no other god to the wrong machine.
   const {gachaMachineIndex: at} = await import(D + 'poc/gacha-v1/gacha-client.mjs'), gods = ['refine', 'a', 'b', 'c'].map(machine => ({machine}));

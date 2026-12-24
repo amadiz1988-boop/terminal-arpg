@@ -98,7 +98,7 @@ test('canceled exchange read must not become a failure in a departed generation'
 function data(url) {
   if (url === '/api/gacha') return entry;
   if (url === '/api/kafra') return {consistent: true, charId: 7, accountId: 8, inventory: [], storage: []};
-  if (url === '/gods/pools.json' || url.endsWith('/gods/pools.json')) return {machines: {refine: {label: '精鍊', prizes: []}}, shared: []};
+  if (url === '/gods/pools.json' || url.endsWith('/gods/pools.json')) return {machines: {multi: {label: '綜合', prizes: []}}, shared: []};
   if (url.endsWith('/gods/manifest-r2.json')) return {machines: [{name: '轉蛋', idleFocus: [0.5,0.5]}], timeline: {}};
   if (url.endsWith('/exchange/manifest.json')) return {scene: {name: '兌換', idleFocus: [0.5,0.5]}};
   return {};
