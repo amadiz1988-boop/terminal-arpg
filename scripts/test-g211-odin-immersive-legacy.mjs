@@ -401,7 +401,7 @@ const MUTANTS = {
   'stage: the optics never get a frame (no focus)': [mutate(STAGE, '    immersive.frame(tick);\n', ''), theFocus],
   'stage: the director never hears a map entry': [mutate(STAGE, '.then(() => immersive.map(Renderer.tick, teleport));', ';'), formalCamera],
   'stage: a teleport is told as another map': [mutate(STAGE, 'immersive.map(Renderer.tick, teleport));', 'immersive.map(Renderer.tick, false));'), formalCamera],
-  'stage: the director never hears an event': [mutate(STAGE, 'immersive.event(event, Renderer.tick); ', ''), formalCamera],
+  'stage: the director never hears an event': [mutate(STAGE, 'guard.give(event, one => immersive.event(one, Renderer.tick), false); ', ''), formalCamera],
   'hunt stage: any entity is a monster to lock': [mutate(HUNT, 'e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE', 'e.action !== e.ACTION.DIE'), theLock],
   'hunt stage: a dying monster is locked': [mutate(HUNT, 'e.objecttype === Entity.TYPE_MOB && e.action !== e.ACTION.DIE && e.GID > 0', 'e.objecttype === Entity.TYPE_MOB'), theLock],
   'stage: a drag does not hold the director': [{ ...mutate(STAGE, '      immersive.hold(Renderer.tick); // the player\'s finger: the director lets go\n', ''), ...mutate(HUNT, 'if (tilt.finger() && director.on()) director.hold(tick);', '') }, theFinger], // 12/23 look-sky: the hunt stage holds it too while the finger is down (odin-hunt-stage.mjs huntRender), so both go

@@ -358,6 +358,7 @@
     "odin-immersive.mjs",
     "odin-cinema-stage.mjs",
     "odin-dof.mjs",
+    "odin-event-guard.mjs",
     "odin-gfx-glsl.mjs",
     "odin-gfx-light.mjs",
     "odin-gfx-stage.mjs",
