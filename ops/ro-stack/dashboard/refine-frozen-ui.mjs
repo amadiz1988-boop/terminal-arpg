@@ -2,137 +2,132 @@ import {registerServiceEntry} from './service-entry.mjs';
 import {RefineController} from './refine-session.mjs';
 import {refineRisk} from './refine-contract.mjs';
 import {refineAssets} from './refine-assets.mjs';
-import {audioControl} from './service-audio.mjs';
-import {createServiceShell,serviceDialog} from './service-shell.mjs';
-import {create,openSurface,closeSurface,forgeFilm,forgeQuake,forgeSparks,forgeSoundAllowed,forgeVolume,itemIcon,displayItem,FORGE_REACTION,REFINE_SOUND} from './krm-frozen-shared.mjs';
-const asset=src=>refineAssets[src]||src;
+import {audioControl,playServiceSound,primeServiceSounds,stopServiceSounds} from './service-audio.mjs';
+import {createServiceShell,loadStyle} from './service-shell.mjs';
+import {ReasonText} from './reason-text.generated.mjs';
+import {create,zeny,openSurface,closeSurface,forgeFilm,forgeQuake,forgeSparks,itemIcon,displayItem,REFINE_SOUND} from './krm-frozen-shared.mjs';
+const SOUND={strike:refineAssets[REFINE_SOUND.strike[0]],success:refineAssets[REFINE_SOUND.success],fail:refineAssets[REFINE_SOUND.fail]};
+const LEVEL=10,SHOW_MS=1000,TEN_MS=1500;
+const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const said=value=>ReasonText.display(value);
 
+// 精煉（使用者 12/24）：最上面「全身 +10」免費；+10 以上一件一件衝，只收 Zeny，失敗退一級、不會壞。數字全部由伺服器給，這裡不算機率。
 export function refineSurface(controller){
-  const stage=create('div','forge-stage'),reaction=create('img','forge-reaction');reaction.alt='';
+  const stage=create('div','forge-stage');
   let video;
   const shell=createServiceShell({title:'精煉',onClose:()=>window.ServiceEntryContext?.close(),stage:film=>{video=forgeFilm(stage);film.append(stage,audioControl({media:video}).node);}});
   shell.setPlate('Sindri and Brok');
-  const scene=shell.root,body=shell.body;scene.classList.add('refine-scene');
-  const flash=create('span','forge-flash');
-  const slot=create('span','forge-slot forge-slot-item');slot.title='精煉中的裝備';
-  const material=create('span','forge-slot forge-slot-material'),blessing=create('span','forge-slot forge-slot-blessing');blessing.title='鐵匠的祝福';
-  const result=create('span','forge-result'),actions=create('div','forge-actions'),button=create('button','svc-key refine-button','精煉');button.type='button';
-  const cost=create('small','refine-cost');button.append(cost);
-  const again=create('button','svc-key forge-result-button forge-again','再次精煉'),back=create('button','svc-plain forge-result-button forge-return','返回');again.type=back.type='button';actions.append(button,back,again);
-  const heading=create('h3','svc-title','可精煉裝備'),count=create('small');heading.append(count);
-  const list=create('div','svc-list lg-rim forge-list-rows');
+  const scene=shell.root;scene.classList.add('refine-scene');
+  const flash=create('span','forge-flash'),slot=create('span','forge-slot forge-slot-item'),burst=create('span','refine-burst'),result=create('span','forge-result'),tenShow=create('div','refine-ten-show');
+  stage.append(video,flash,slot,burst,result,tenShow);
+  const ten=create('button','svc-key refine-ten');ten.type='button';
+  const card=create('div','refine-card lg-rim'),name=create('b','refine-name'),step=create('strong','refine-step'),facts=create('dl','refine-facts');card.append(name,step,facts);
+  const list=create('div','refine-strip lg-rim');list.setAttribute('role','listbox');list.setAttribute('aria-label','裝備');
   const notice=create('p','svc-note town-service-notice');notice.id='refineStatus';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
-  stage.append(video,reaction,flash,material,blessing,slot,result);
-  body.append(heading,list);shell.foot.append(notice,actions);
-  const setPhase=phase=>{stage.dataset.phase=phase;shell.foot.dataset.phase=phase;};setPhase('wait');
-  let selectedIndex=controller.pending?.inventoryIndex??null,option=null,service=null,selectionProblem='',active=true,lastReceipt=controller.state==='CONFIRMED'?controller.detail?.commandId:null,animationUntil=0,startedCommand=null;
-  const timers=new Set(),audio=new Set();
+  const actions=create('div','forge-actions'),button=create('button','svc-key refine-button','強化');button.type='button';actions.append(button);
+  shell.body.append(ten,card,list);shell.foot.append(notice,actions);
+  const setPhase=phase=>{stage.dataset.phase=phase;};setPhase('wait');
+  let selectedIndex=controller.pending?.inventoryIndex??null,active=true,lastReceipt=controller.state==='CONFIRMED'?controller.detail?.commandId:null,started=null,armed=null,tenAt=0,tenFrom=null,picked=false;
+  const timers=new Set();
   const later=(fn,ms)=>{const id=setTimeout(()=>{timers.delete(id);if(active)fn();},ms);timers.add(id);return id;};
-  const selected=()=>controller.snapshot?.items?.find(i=>i.inventoryIndex===selectedIndex);
-  const locked=()=>controller.busy||controller.checking||Boolean(controller.pending)||Date.now()<animationUntil;
-  const sound=src=>{if(video.muted||!forgeSoundAllowed()||!active)return;const a=new Audio(asset(src));a.volume=Math.min(1,forgeVolume()/0.7);audio.add(a);a.addEventListener('ended',()=>audio.delete(a),{once:true});void a.play().catch(()=>{});};
-  const choose=()=>{
-    const item=selected(),snapshot=controller.snapshot;option=null;service=null;selectionProblem='';
-    if(!item)return;
-    if(snapshot.services.length!==1){selectionProblem='精煉服務入口尚未唯一確認。';return;}
-    service=snapshot.services[0];
-    // A sole option can be previewed. Multiple options require an explicit choice.
-    option=item.options.length===1?item.options[0]:null;
+  const stop=id=>{clearTimeout(id);timers.delete(id);};
+  const items=()=>(controller.snapshot?.items??[]).filter(i=>i.options.length||i.reason==='REFINE_TEN_ONLY'||i.inventoryIndex===selectedIndex);
+  const worn=item=>Boolean(controller.snapshot?.inventory?.find(r=>r.inventoryIndex===item.inventoryIndex)?.equipped);
+  const selected=()=>items().find(i=>i.inventoryIndex===selectedIndex);
+  // The server still sending materials (not switched over yet): its first payable way, never the blessing.
+  const optionOf=item=>item&&(item.options.find(o=>o.eligible)??item.options[0]);
+  const locked=()=>controller.busy||controller.checking||Boolean(controller.pending);
+  const service=()=>controller.snapshot?.services?.length===1?controller.snapshot.services[0]:null;
+
+  let showTimer=0,tenTimers=[];
+  const clearShow=()=>{ // the next tap takes the last result away at once
+    stop(showTimer);tenTimers.forEach(stop);tenTimers=[];tenShow.replaceChildren();stage.querySelector('.forge-sparks')?.remove();result.textContent='';burst.classList.remove('on');stage.classList.remove('forge-quake','forge-quake-strong');setPhase(selected()?'ready':'wait');
   };
-  const optionsDialog=()=>{
-    if(locked()||!selected()||!service)return;
-    const snapshot=controller.snapshot,item=selected();
-    const stale=()=>{dialog.close();controller.selection=null;option=null;notice.textContent='精煉資料已更新，請重新選擇裝備。';paint();};
-    const dialog=serviceDialog(scene,{title:'精煉方式',okText:'確定精煉',onCancel:()=>button.focus(),onSubmit:()=>{
-      if(locked())return false;
-      if(controller.snapshot!==snapshot||selected()!==item){stale();return;}
-      update();if(confirm.disabled)return false;
-      try{
-        const risk=refineRisk(option,useBlessing.checked);
-        if(controller.select(item,option,useBlessing.checked,service)===false)return false;
-        dialog.close();void controller.submit({riskConfirmed:risk.mayBreak===true||risk.mayDowngrade===true});
-      }catch(error){warning.textContent=error.message;confirm.disabled=true;return false;}
-    }}),{body,ok:confirm}=dialog;confirm.disabled=true;
-    body.append(create('strong','',`+${item.currentRefine} ${displayItem(item).name}`));
-    const options=create('div','refine-option-rows');options.setAttribute('role','radiogroup');options.setAttribute('aria-label','精煉選項');
-    const useBlessing=create('input');useBlessing.type='checkbox';useBlessing.id='refineUseBlessing';
-    const blessingLabel=create('label','refine-blessing-choice'),blessingText=create('span');blessingLabel.append(useBlessing,blessingText);
-    const warning=create('p','refine-option-warning');warning.setAttribute('role','status');
-    const update=()=>{
-      useBlessing.disabled=!option?.blessingAllowed||!option?.blessingEligible;
-      if(useBlessing.disabled)useBlessing.checked=false;
-      blessingText.textContent=option?`鐵匠的祝福：${option.blessingAllowed?`${displayItem({itemId:option.blessingItemId}).name} × ${option.blessingAmount}${option.blessingEligible?'（可用）':`（${option.blessingReason||'目前不可用'}）`}`:'此方式不支援'}`:'請先選擇精煉方式';
-      const risk=refineRisk(option,useBlessing.checked);
-      const risks=[...(risk.mayBreak===true?['裝備可能損毀']:[]),...(risk.mayDowngrade===true?['精煉等級可能降低']:[])];
-      warning.textContent=!option?'請選擇精煉方式。':!risk.riskKnown?'目前精煉風險無法由伺服器確認，暫時無法提交精煉。':risks.length?`${risks.join('；')}。請確認接受上述風險後再精煉。`:'';
-      confirm.textContent=risk.riskKnown&&risks.length?'確認風險並精煉':'確定精煉';
-      confirm.disabled=!risk.riskKnown||locked()||!(useBlessing.checked?option?.blessingAllowed&&option?.blessingEligible:option?.eligible);
-      paint();
-    };
-    for(const candidate of item.options){
-      const label=create('label','refine-option-row'),radio=create('input');radio.type='radio';radio.name='refineOption';radio.value=String(candidate.costType);radio.checked=candidate===option;
-      radio.addEventListener('change',()=>{if(controller.snapshot!==snapshot||selected()!==item){stale();return;}option=candidate;useBlessing.checked=false;update();});
-      label.append(radio,create('span','',`${displayItem({itemId:candidate.materialItemId}).name} × ${candidate.materialAmount} · ${Number(candidate.zeny).toLocaleString('en-US')} Zeny${candidate.eligible?'':`（${candidate.reason||'目前不可用'}）`}`));options.append(label);
-    }
-    useBlessing.addEventListener('change',update);
-    body.append(options,blessingLabel,warning);update();
-    options.querySelector('input')?.focus();
-  };
-  const paint=()=>{
-    const item=selected(),view=item&&displayItem(item),phase=stage.dataset.phase;
-    const busy=locked()||phase==='process'||phase.startsWith('result');
-    slot.replaceChildren(...(view?[itemIcon(view)]:[]));
-    const mat=option&&displayItem({itemId:option.materialItemId});
-    material.replaceChildren(...(mat?[itemIcon(mat)]:[]));material.title=mat?`精煉材料：${mat.name}`:'精煉材料';material.classList.toggle('filled',Boolean(mat));
-    button.disabled=!item||!service||busy||Boolean(selectionProblem);button.dataset.state=button.disabled?'disable':'normal';
-    cost.textContent=option?Number(option.zeny).toLocaleString('en-US')+' Z':'';
-    again.disabled=locked()||!controller.snapshot?.items?.some(i=>i.inventoryIndex===selectedIndex);
-    list.replaceChildren(...(controller.snapshot?.items??[]).filter(i=>i.options.length).map(item=>{
-      const view=displayItem(item),row=create('button','svc-row forge-list-row');row.type='button';row.disabled=busy;row.dataset.index=String(item.inventoryIndex);
-      row.classList.toggle('selected',item.inventoryIndex===selectedIndex);row.append(itemIcon(view),create('span','',`+${view.refine} ${view.name}`));
-      row.addEventListener('click',()=>{selectedIndex=item.inventoryIndex;controller.selection=null;notice.textContent='';setPhase('ready');choose();paint();if(selectionProblem)notice.textContent=selectionProblem;});return row;
-    }));
-    count.textContent=list.children.length?`${list.children.length} 件`:'';
-    if(!list.children.length)list.append(create('p','svc-note town-service-empty','沒有可精煉的裝備'));
-  };
-  const startAnimation=()=>{
-    const id=controller.pending?.commandId;if(!id||id===startedCommand)return;startedCommand=id;animationUntil=Date.now()+1400;setPhase('process');
-    [0,420,840].forEach((at,index)=>later(()=>{forgeQuake(stage,index===2);sound(REFINE_SOUND.strike[index]);},at));
-    later(()=>{animationUntil=0;scene.render(controller.state,controller.snapshot,controller.detail);},1400);
-  };
+  const sparkle=()=>{burst.classList.remove('on');if(!calm()){void burst.offsetWidth;burst.classList.add('on');stage.append(forgeSparks(18));}};
   const showResult=receipt=>{
-    if(lastReceipt===receipt.commandId)return;lastReceipt=receipt.commandId;
-    const success=receipt.outcome==='SUCCESS',item=displayItem({itemId:receipt.itemId});
-    setPhase(success?'result-success':'result-fail');video.pause();reaction.src=asset(FORGE_REACTION[success?'success':'fail']);stage.querySelector('.forge-sparks')?.remove();
-    if(success){stage.append(forgeSparks(28));result.textContent=`精煉成功！ +${receipt.refineLevelAfter} ${item.name}`;}
-    else if(receipt.outcome==='BREAK'){result.textContent=`精煉失敗… +${receipt.refineLevelBefore} ${item.name} 已損毀`;selectedIndex=null;}
-    else result.textContent=`精煉失敗… ${receipt.outcome==='DOWNGRADE'?'裝備降級':receipt.outcome==='PRESERVED'?'裝備受到保護':'裝備保留'} +${receipt.refineLevelAfter} ${item.name}`;
-    forgeQuake(stage,!success);sound(REFINE_SOUND[success?'success':'fail']);
+    if(lastReceipt===receipt.commandId)return;lastReceipt=receipt.commandId;clearShow();
+    if(receipt.operation==='REFINE_TEN'){showTen(receipt.items);return;}
+    const success=receipt.outcome==='SUCCESS',after=receipt.refineLevelAfter,broken=receipt.outcome==='BREAK';
+    setPhase(success?'result-success':'result-fail');
+    result.textContent=success?`成功！ +${after}`:broken?'失敗，裝備損毀':after<receipt.refineLevelBefore?`失敗，退回 +${after}`:`失敗，還是 +${after}`;
+    if(broken)selectedIndex=null;
+    if(success)sparkle();else forgeQuake(stage,true);
+    playServiceSound(success?SOUND.success:SOUND.fail);
+    showTimer=later(clearShow,SHOW_MS);
+  };
+  const showTen=raised=>{
+    setPhase('ten');playServiceSound(SOUND.success);sparkle();
+    const lit=raised.map(([,itemId,before,after])=>{
+      const cell=create('span','refine-ten-cell'),level=create('b','',`+${before}`);cell.append(itemIcon({itemId}),level);tenShow.append(cell);
+      return ()=>{level.textContent=`+${after}`;cell.classList.add('lit');};
+    });
+    const all=()=>{tenTimers.forEach(stop);tenTimers=[];lit.forEach(run=>run());};
+    if(calm())all();else tenTimers=lit.map((run,i)=>later(run,(i+1)*TEN_MS/(lit.length+1)));
+    tenShow.onclick=()=>tenTimers.length?all():clearShow();
+    result.textContent=`${raised.length} 件升到 +${LEVEL}`;showTimer=later(clearShow,TEN_MS+2500);
+  };
+
+  let tenTimer=0;
+  const paintTen=()=>{
+    const info=controller.snapshot?.refineTen;stop(tenTimer);
+    ten.hidden=!info;if(!info)return; // an older server has no such command
+    if(tenFrom!==info){tenFrom=info;tenAt=performance.now()+info.waitMs;}
+    const wait=Math.ceil((tenAt-performance.now())/1000);
+    ten.disabled=locked()||!info.count||wait>0||!service();
+    ten.replaceChildren('全身一鍵 +10',create('small','',!info.count?'已經全部 +10':wait>0?`${wait} 秒後可以再按`:`免費，${info.count} 件`));
+    if(info.count&&wait>0)tenTimer=later(paintTen,1000);
+  };
+  const fact=(label,value,alert=false)=>{const row=create('div',alert?'alert':'');row.append(create('dt','',label),create('dd','',value));return row;};
+  const paint=()=>{
+    if(!picked&&controller.snapshot?.consistent&&!selected()){const first=items().find(i=>i.options.length&&worn(i))??items().find(i=>i.options.length);if(first)selectedIndex=first.inventoryIndex;picked=true;}
+    const item=selected(),view=item&&displayItem(item),option=optionOf(item),snapshot=controller.snapshot,busy=locked(),low=item&&!item.options.length&&view.refine<LEVEL;
+    slot.replaceChildren(...(view?[itemIcon(view)]:[]));
+    name.textContent=view?view.name:'選一件裝備';
+    step.replaceChildren(...(!view?[]:low?[`+${view.refine}`]:!option?[`+${view.refine}　已經最高`]:[`+${view.refine}`,create('i','','→'),`+${view.refine+1}`]));
+    const risk=option&&refineRisk(option,false),mayBreak=risk?.mayBreak===true;
+    facts.replaceChildren(...(low?[fact('提示',worn(item)?`按上面的「全身一鍵 +${LEVEL}」就會升上來`:`穿上之後按「全身一鍵 +${LEVEL}」就會升上來`)]:!option?[]:[
+      ...(option.chance===undefined?[]:[fact('成功率',`${option.chance/100}%`)]),
+      fact('失敗',mayBreak?'裝備可能損毀':risk?.mayDowngrade===false?`不退級，還是 +${view.refine}（不會壞）`:`退 ${option.downgradeAmount??''} 級（裝備和卡片都不會壞）`.replace('  ',' '),mayBreak),
+      fact('每次',`${option.materialItemId?`${displayItem({itemId:option.materialItemId}).name} × ${option.materialAmount}、`:''}${zeny(option.zeny)}（手上 ${Number(snapshot.zeny).toLocaleString('en-US')}）`,snapshot.zeny<option.zeny)]));
+    button.disabled=busy||!option?.eligible||!service()||risk?.riskKnown!==true;button.dataset.state=button.disabled?'disable':'normal';
+    button.textContent=armed===item&&mayBreak?'裝備可能損毀，再按一次確定':'強化';
+    const at=list.scrollLeft;
+    list.replaceChildren(...items().sort((a,b)=>worn(b)-worn(a)).map(entry=>{
+      const v=displayItem(entry),cell=create('button','refine-cell forge-list-row');cell.type='button';cell.disabled=busy;cell.dataset.index=String(entry.inventoryIndex);cell.setAttribute('role','option');cell.setAttribute('aria-label',`+${v.refine} ${v.name}${worn(entry)?'，穿著':''}`);
+      cell.classList.toggle('selected',entry===item);cell.setAttribute('aria-selected',String(entry===item));cell.classList.toggle('low',!entry.options.length);cell.append(itemIcon(v),create('b','',`+${v.refine}`),...(worn(entry)?[create('small','','穿著')]:[]));
+      cell.addEventListener('click',()=>{selectedIndex=entry.inventoryIndex;armed=null;controller.selection=null;notice.textContent='';clearShow();paint();});return cell;
+    }));
+    list.scrollLeft=at;
+    if(!list.children.length)list.append(create('p','svc-note town-service-empty','沒有可以精煉的裝備'));
+    paintTen();
   };
   scene.render=(state,snapshot,detail)=>{
     if(!active)return;scene.dataset.state=state;
-    if(state==='SUBMITTING')startAnimation();
-    if(state==='CONFIRMED'&&detail&&Date.now()>=animationUntil)showResult(detail);
-    if(['REJECTED','UNCERTAIN','CHECKING','RECONCILING','WAITING_CONFIRMATION','CLOSED'].includes(state)){
-      notice.textContent=state==='REJECTED'&&detail==='讀取逾時，請手動重新讀取'?detail:state==='CLOSED'?String(detail||''):state==='CHECKING'?'結果確認中':state==='REJECTED'?`精煉遭拒絕：${/[一-鿿]/.test(String(detail||''))?detail:'請重新選擇後再試'}`:state==='UNCERTAIN'?'結果待確認，點此核對原交易；也可關閉後重新開啟。':'等待伺服器確認與資料核對';
-      if(state==='REJECTED'||state==='CLOSED')setPhase(selected()?'ready':'wait');
-    }else notice.textContent=state==='CONFIRMED'?'伺服器已確認精煉結果，背包與 Zeny 資料已核對。':selectionProblem||(!snapshot?.consistent?'等待精煉資料':'');
+    const id=controller.pending?.commandId;
+    if(state==='SUBMITTING'&&id&&id!==started){started=id;clearShow();setPhase('process');}
+    if(state==='CONFIRMED'&&detail)showResult(detail);
+    if(state==='REJECTED'||state==='CLOSED')clearShow();
+    notice.textContent=state==='REJECTED'||state==='CLOSED'?said(detail):state==='CHECKING'?'結果確認中':state==='UNCERTAIN'?'結果待確認，點這裡再查一次':state==='RECONCILING'?'等待資料更新，點這裡再查一次':
+      !snapshot?.consistent?'正在讀取裝備':snapshot.services?.length!==1?'鐵匠不在，請重新打開':'';
     paint();
   };
-  const reset=()=>{
-    if(locked())return;stage.querySelector('.forge-sparks')?.remove();result.textContent='';setPhase(selected()?'ready':'wait');controller.selection=null;choose();
-    void video.play().catch(()=>{video.muted=true;return video.play();}).catch(()=>{});paint();
-  };
-  button.addEventListener('pointerdown',()=>{if(!button.disabled)button.dataset.state='press';});
-  for(const type of ['pointerup','pointerleave'])button.addEventListener(type,()=>{if(!button.disabled)button.dataset.state='normal';});
-  button.addEventListener('click',()=>{if(!button.disabled)optionsDialog();});
-  again.addEventListener('click',()=>{reset();if(selected())button.click();});back.addEventListener('click',reset);
+  const press=()=>{primeServiceSounds(SOUND.success,SOUND.fail);clearShow();playServiceSound(SOUND.strike);forgeQuake(stage);}; // inside the tap, so iOS lets the result sound play later
+  button.addEventListener('click',()=>{
+    const item=selected(),option=optionOf(item);if(button.disabled||locked()||!option)return;
+    // Only a server without the new table can still break an item: ask once more there.
+    if(refineRisk(option,false).mayBreak&&armed!==item){armed=item;paint();return;}
+    armed=null;
+    try{if(controller.select(item,option,false,service())===false)return;}catch(error){notice.textContent=said(error.message);return;}
+    press();void controller.submit({riskConfirmed:true});
+  });
+  ten.addEventListener('click',()=>{if(ten.disabled||locked())return;press();void controller.raiseAll();});
   notice.tabIndex=0;const check=()=>{if(controller.pending)void controller.checkResult();};notice.addEventListener('click',check);notice.addEventListener('keydown',e=>{if(e.key==='Enter')check();});
-  scene.dispose=()=>{active=false;timers.forEach(clearTimeout);for(const a of audio){a.pause();a.removeAttribute('src');a.load();}video.pause();shell.dispose();};
+  scene.dispose=()=>{active=false;timers.forEach(clearTimeout);timers.clear();stopServiceSounds();video.pause();shell.dispose();};
   scene.render(controller.state,controller.snapshot,controller.detail);return scene;
 }
 export function mountRefine(){
   let scene;
+  void loadStyle('/refine-ten.css');
   const controller=new RefineController({update:(state,snapshot,detail)=>{if(scene?.isConnected)scene.render(state,snapshot,detail);}});
   controller.listenWindows(); // W-C-16/17: the window Native pushes after each refine
   registerServiceEntry('REFINE', {preview:true,close:()=>{controller.detach();closeSurface();scene=null;}, mount:({host,snapshot,isCurrent,pending=false})=>{

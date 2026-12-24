@@ -1,11 +1,11 @@
 import {registerServiceEntry} from './service-entry.mjs';
 import {MerchantController} from './merchant-ui.mjs';
-import {create,zeny,openSurface,closeSurface,merchantFilm,merchantCheer,forgeSoundToggle,roWindow,itemIcon,tabs,previewBagWindow,quantityDialog,tradeConfirmDialog,bindDoubleActivate,displayItem} from './krm-frozen-shared.mjs';
+import {create,zeny,openSurface,closeSurface,merchantFilm,merchantCheer,primeMerchantSounds,forgeSoundToggle,roWindow,itemIcon,tabs,previewBagWindow,quantityDialog,tradeConfirmDialog,bindDoubleActivate,displayItem} from './krm-frozen-shared.mjs';
 
 // Preserve the existing shop, film and bag composition; G8L90 adds category controls.
 export function merchantSurface(controller) {
   const scene=create('div','town-service-scene shop-scene');
-  const film=merchantFilm();scene.append(film,film.voice,forgeSoundToggle(film,'商人聲'));
+  scene.addEventListener('click',primeMerchantSounds);const film=merchantFilm();scene.append(film,film.voice,forgeSoundToggle(film,'商人聲'));
   const frame=roWindow('商店','');
   const list=create('div','town-service-trade-list'),total=create('b'),notice=create('p','town-service-notice');
   notice.id='merchantStatus';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');

@@ -481,7 +481,7 @@ function renderGacha() {
   playFilm(god, SRC.gods, god.name);
   const root = $('#page'); root.replaceChildren();
   const tabs = el('div', 'svc-chips svc-chips-4');
-  keys.forEach((k, i) => { const b = el('button', 'lg-rim', pools.machines[k].label); b.type = 'button'; b.setAttribute('aria-pressed', String(i === machineIndex)); b.onclick = () => { if (busy) return; machineIndex = i; showNotice = false; renderGacha(); }; tabs.append(b); });
+  keys.forEach((k, i) => { if (k === 'refine') return; /* retired: Native refuses it */ const b = el('button', 'lg-rim', pools.machines[k].label); b.type = 'button'; b.setAttribute('aria-pressed', String(i === machineIndex)); b.onclick = () => { if (busy) return; machineIndex = i; showNotice = false; renderGacha(); }; tabs.append(b); });
   const box = el('div', 'machine svc-list lg-rim'), h = el('h3', '', machineName(key));
   const info = el('button', 'info', '!'); info.type = 'button'; info.setAttribute('aria-label', '機率說明'); info.setAttribute('aria-expanded', String(showNotice));
   info.onclick = () => { showNotice = !showNotice; renderGacha(); }; h.append(info);
@@ -723,7 +723,7 @@ function loadGachaPage() {
     .map(u => readJson(fetch, u, {signal: scope.signal}))).then(async ([p, g, x]) => {
     if (!currentLiveScope(scope)) return false;
     pools = p; gods = g; exchange = x; timeline = g.timeline;
-    machineIndex = Math.max(0, Math.min(6, (Number(params.get('machine')) || 1) - 1));
+    machineIndex = Math.max(1, Math.min(6, (Number(params.get('machine')) || 2) - 1)); // 1: the retired material machine
     renderPages();
     if (LIVE) {
       // Optional asset-name preparation must not hold entry/command recovery hostage.

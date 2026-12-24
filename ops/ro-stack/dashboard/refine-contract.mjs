@@ -18,16 +18,19 @@ export function parseRefineCatalog(v) {
         !Array.isArray(item.options)) return null;
     slots.add(item.inventoryIndex); const keys=new Set();
     for (const o of item.options) {
-      if (!o || !int(o.costType) || keys.has(o.costType) || !int(o.materialItemId,1) ||
-          !int(o.materialAmount,1) || !int(o.zeny) || !int(o.blessingItemId,1) || !int(o.blessingAmount) ||
+      if (!o || !int(o.costType) || keys.has(o.costType) || !int(o.materialItemId) ||
+          !int(o.materialAmount,o.materialItemId ? 1 : 0) || (!o.materialItemId && o.materialAmount) || // 0 = zeny only
+          !['chance','breakingRate','downgradeAmount'].every(k=>o[k]===undefined || int(o[k])) || !int(o.zeny) || !int(o.blessingItemId,1) || !int(o.blessingAmount) ||
           !['eligible','blessingAllowed','blessingEligible'].every(k=>typeof o[k]==='boolean') ||
           typeof o.reason!=='string' || typeof o.blessingReason!=='string') return null;
       keys.add(o.costType);
     }
   }
+  // 全身 +10: how many worn items it would raise now, when it may run again (epoch s, 0 = now). An older Native has no such field.
+  if (v.refineTen!==undefined && !(int(v.refineTen?.count) && int(v.refineTen.readyAt))) return null;
   return v;
 }
-export function refineSnapshot({charId,accountId,state,live,model,row,maxAgeMs,services=[]}) {
+export function refineSnapshot({charId,accountId,state,live,model,row,maxAgeMs,services=[],now=Date.now()}) {
   const no=reason=>({charId,accountId,consistent:false,available:false,reason});
   if (!state || state.charId!==charId || state.accountId!==accountId || !state.agentEnabled ||
       state.controlOwner!=='SERVER_AGENT' || state.ownershipState!=='SERVER_AGENT') return no('REFINE_OWNER_UNAVAILABLE');
@@ -46,6 +49,7 @@ export function refineSnapshot({charId,accountId,state,live,model,row,maxAgeMs,s
     return no('REFINE_SNAPSHOT_STALE');
   return {charId,accountId,revision,inventoryGeneration:generation,zeny:live.zeny,map:live.map,
     consistent:true,available:c.available,items:c.items,inventory:model.inventory,
+    ...(c.refineTen?{refineTen:{count:c.refineTen.count,waitMs:Math.max(0,c.refineTen.readyAt*1000-now)}}:{}),
     services:services.filter(s=>s.targetMap===live.map),expiresInMs:Math.min(maxAgeMs-row.ageMs,maxAgeMs-live.ageMs)};
 }
 export function refinePayload(snapshot, item, option, useBlessing, service, commandId) {
@@ -104,9 +108,14 @@ export function parseRefineReceipt(v) {
       typeof v.itemPresentAfter!=='boolean' ||
       !['inventoryIndex','costType','refineLevelBefore','zenyCost','zenyBefore','zenyAfter',
         'materialAmountBefore','materialAmountAfter','blessingAmountBefore','blessingAmountAfter'].every(k=>int(v[k])) ||
-      !['itemId','materialItemId','inventoryGenerationBefore','inventoryGenerationAfter','resultingRevision'].every(k=>int(v[k],1)) ||
+      !int(v.materialItemId) || !['itemId','inventoryGenerationBefore','inventoryGenerationAfter','resultingRevision'].every(k=>int(v[k],1)) ||
       (v.outcome==='BREAK' ? v.itemPresentAfter || v.refineLevelAfter!==null : !v.itemPresentAfter || !int(v.refineLevelAfter))) return null;
   return v;
+}
+// refine_ten: [[inventoryIndex, itemId, before, 10], ...] of what it raised.
+export function parseRefineTenReceipt(v) {
+  return v?.operation==='REFINE_TEN' && v.status==='CONFIRMED' && int(v.readyAt) && Array.isArray(v.items) && v.items.length>0 &&
+    v.items.every(i=>Array.isArray(i) && i.length===4 && i.every(n=>int(n)) && i[1]>0 && i[2]<i[3]) ? v : null;
 }
 export function receiptMatches(receipt,pending) {
   return !!parseRefineReceipt(receipt) && ['commandId','inventoryIndex','itemId','materialItemId','costType',
