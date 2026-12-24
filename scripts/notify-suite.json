@@ -101,6 +101,7 @@
     "scripts/test-g211-number-queue.mjs",
     "scripts/test-g211-actor-same.mjs",
     "scripts/test-g211-actor-still.mjs",
+    "scripts/test-g211-crowd-gate.mjs",
     "scripts/test-g211-odin-audio-timeline-mutations.mjs",
     "scripts/test-g211-odin-audio-w4-wiring.mjs",
     "scripts/test-g211-odin-cinema-pack1.mjs",
