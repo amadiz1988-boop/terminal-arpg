@@ -4675,6 +4675,13 @@ async function enterGameUnguarded(latencyTrace = null, intent = captureClassicAc
         window.PetCompanionSettings?.hydrateFromApi(accountPreferences);
     })
     .catch((error) => console.error('DEFERRED_GAME_MODULE_LOAD_FAILED', error));
+  // The bag can be drawn before the picture index is here, and a character standing still gets no later push that would draw it again
+  // (setInventory, player-items.js): every icon stayed a question mark. Draw once more when the index is in.
+  void loadRoAssetResolver().then(() => {
+    if (!intent.isCurrent() || !lastState?.character) return;
+    if (!inventoryLoading) setInventory(lastState.inventory ?? []);
+    setEquipment(lastState.character, optimisticItemActions.size ? equippedItemEntries() : lastState.equipment ?? []);
+  }).catch(() => {}); // loadGameplayModules says why
   void loadOfficialDamageAssets();
   applyChatReadiness(false, '正在同步對話紀錄');
   selectChatChannel(currentChatChannel);

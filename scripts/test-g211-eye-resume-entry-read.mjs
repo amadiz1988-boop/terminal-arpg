@@ -210,7 +210,7 @@ async function gameShowsAfterResolver(app = APP, fail = false) {
   const shown = [], script = deferred(), $ = selector => ({ id: selector.replace('#', ''), classList: { contains: () => false } });
   const c = vm.createContext({ console: { ...console, warn() {} }, $, show: (el, on = true) => shown.push([el.id, on]),
     gameEntryBootstrap: { character: { charId: 7 } }, accountPreferences: null, ObservationInterest: { COMBAT_PAGE: 'COMBAT_PAGE' }, GAME_ENTRY_TIMEOUT_MS: 8000,
-    loadDeferredScript: () => script.promise, loadGameplayModules: () => Promise.resolve(), reportWebPresence: async () => {}, loadGameEntryLeanState: async () => {},
+    loadDeferredScript: () => script.promise, loadGameplayModules: () => Promise.resolve(), loadRoAssetResolver: () => new Promise(() => {}), reportWebPresence: async () => {}, loadGameEntryLeanState: async () => {},
     refreshCharacterResetInfo: async () => {}, hydrateGameEntryBackground: async () => {}, clearInterval() {} });
   for (const name of ['resetNativeLog', 'applyGameEntryBootstrap', 'activateDeferredGameImages', 'loadOfficialDamageAssets', 'applyChatReadiness', 'selectChatChannel',
     'selectChatSendChannel', 'closeCombatStream', 'restartStatePolling', 'loadSocialOnce', 'restartCombatDelivery', 'scheduleWorldMapWarmup', 'scheduleOdinRblWarmup']) c[name] = () => {};
@@ -225,6 +225,27 @@ async function gameShowsAfterResolver(app = APP, fail = false) {
 }
 test('R2: the game shows only once the item resolver script is there', () => gameShowsAfterResolver());
 test('R2: a resolver script that fails to load still enters the game', () => gameShowsAfterResolver(APP, true));
+// 12/25 (live): a character standing still kept a question mark for every icon. The bag was drawn before /api/ro-assets answered and no push came to draw it again.
+async function iconsAfterIndex(app = APP, current = true) {
+  const index = deferred(), drawn = [], state = { character: { charId: 7 }, inventory: ['bag'], equipment: ['worn'] };
+  const c = vm.createContext({ console, $: () => ({ classList: { contains: () => false } }), show() {}, gameEntryBootstrap: { character: { charId: 7 } }, accountPreferences: null,
+    ObservationInterest: {}, GAME_ENTRY_TIMEOUT_MS: 8000, loadDeferredScript: async () => {}, loadGameplayModules: () => Promise.resolve(), loadRoAssetResolver: () => index.promise,
+    reportWebPresence: async () => {}, loadGameEntryLeanState: async () => {}, refreshCharacterResetInfo: async () => {}, hydrateGameEntryBackground: async () => {}, clearInterval() {},
+    lastState: state, inventoryLoading: false, optimisticItemActions: new Map(), equippedItemEntries: () => [], intent: { on: true },
+    setInventory: items => drawn.push(items), setEquipment: (who, items) => drawn.push(items) });
+  for (const name of ['resetNativeLog', 'applyGameEntryBootstrap', 'activateDeferredGameImages', 'loadOfficialDamageAssets', 'applyChatReadiness', 'selectChatChannel',
+    'selectChatSendChannel', 'closeCombatStream', 'restartStatePolling', 'loadSocialOnce', 'restartCombatDelivery', 'scheduleWorldMapWarmup', 'scheduleOdinRblWarmup']) c[name] = () => {};
+  vm.runInContext('var currentChatChannel, currentChatSendChannel, streamWatchdog, characterResetCharId, eventCursor, gameplayLogCursor, gameplayStatusKey, socialCursor, eventPollFailures;', c);
+  vm.runInContext(slice(app, 'function entryCharacterId()', 'async function act('), c);
+  assert.equal((await settle(vm.runInContext('enterGameUnguarded(null, {isCurrent: () => intent.on})', c))).ok, true);
+  assert.deepEqual(drawn, [], 'nothing to draw again before the index is in');
+  c.intent.on = current; index.resolve(); await flush();
+  assert.deepEqual(drawn, current ? [['bag'], ['worn']] : [], current ? 'the bag and the worn items are drawn again with their pictures' : 'another entry has taken over');
+}
+test('the bag is drawn again when the picture index arrives, without a push', async () => { await iconsAfterIndex(); await iconsAfterIndex(APP, false); });
+test('mutant the bag waits for a push -> red', async () => {
+  await assert.rejects(() => iconsAfterIndex(mutant("    if (!inventoryLoading) setInventory(lastState.inventory ?? []);", '')), assert.AssertionError);
+});
 test('mutant resolver not awaited before the game shows -> red', async () => {
   const app = mutant("  await loadDeferredScript('/ro-asset-resolver.js?v=r008-g211-look-l0').catch(", "  void loadDeferredScript('/ro-asset-resolver.js?v=r008-g211-look-l0').catch(");
   await assert.rejects(() => gameShowsAfterResolver(app), assert.AssertionError);

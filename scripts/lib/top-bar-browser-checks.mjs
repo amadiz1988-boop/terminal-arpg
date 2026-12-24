@@ -373,7 +373,7 @@ export async function topBarTokenChecks({transform} = {}) {
   const fixture = await createDashboardFixture(transform), {server, browser} = fixture;
   // The dashboard fixture has no gacha backend: answer the currency pictures with a tiny PNG. The route has to exist before the page loads (the stylesheet asks for the picture while the page loads), so every new context gets it first.
   const newContext = browser.newContext.bind(browser);
-  browser.newContext = async options => { const context = await newContext(options); await context.route('**/api/gacha/assets/gods/item-icons/*.png', route => route.fulfill({status: 200, contentType: 'image/png', body: Buffer.from(TINY_PNG, 'base64')})); return context; };
+  browser.newContext = async options => { const context = await newContext(options); await context.route('**/api/gacha/assets/gods/item-icons/*', route => route.fulfill({status: 200, contentType: 'image/png', body: Buffer.from(TINY_PNG, 'base64')})); return context; };
   try {
     for (const width of TOKEN_WIDTHS) {
       const mobile = width < 900;
@@ -395,7 +395,7 @@ export async function topBarTokenChecks({transform} = {}) {
             const loaded = await new Promise(done => { const img = new Image(); img.onload = () => done(img.naturalWidth > 0); img.onerror = () => done(false); img.src = url; });
             out.push({picture: url.startsWith('data:') ? 'zeny' : new URL(url, location.href).pathname, loaded, width: parseFloat(cs.width), text: b.innerText.trim(), left: r.left, right: r.right}); }
           return {out, over: bar.scrollWidth - bar.clientWidth}; });
-        assert.deepEqual(coins.out.map(c => c.picture), ['zeny', ...['gacha-currency', 'tw-currency', 'enchant-stone'].map(n => `/api/gacha/assets/gods/item-icons/${n}.png`)], `${where}: four coins, each its own picture`);
+        assert.deepEqual(coins.out.map(c => c.picture), ['zeny', ...['gacha-currency', 'tw-currency', 'enchant-stone'].map(n => `/api/gacha/assets/gods/item-icons/${n}-72.webp`)], `${where}: four coins, each its own picture`);
         assert.ok(coins.out.every(c => c.loaded && c.width === 16 && c.text), `${where}: the pictures load at 16px beside a number (${JSON.stringify(coins.out)})`);
         assert.ok(coins.over <= 0 && coins.out.every((c, i) => c.left >= strip.left && c.right <= (coins.out[i + 1]?.left ?? strip.right) - 4), `${where}: every number is whole and apart from the next (${JSON.stringify(coins.out)})`);
         await page.click('#walletBar');

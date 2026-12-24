@@ -59,9 +59,9 @@ const MUTANTS = [ // [name, file, from, to, checks]; checks defaults to the top 
   ['the plate runs under the buttons on a narrow phone', 'top-bar.css', '@media (max-width: 389px)', '@media (max-width: 1px)', topBarTokenChecks],
   ['the plate pushes the buttons off a 360px screen', 'top-bar.css', '@media (max-width: 374px)', '@media (max-width: 1px)', topBarTokenChecks],
   ['the plate runs under the buttons at 320px', 'top-bar.css', '@media (max-width: 359px) { #topBar .top-bar-word', '@media (max-width: 1px) { #topBar .top-bar-word', topBarTokenChecks],
-  ['two coins wear the same picture', 'top-bar.css', 'item-icons/tw-currency.png', 'item-icons/gacha-currency.png', topBarTokenChecks],
-  ['a coin loses its picture', 'top-bar.css', "#game .wallet-enchant::before { background-image: url('/api/gacha/assets/gods/item-icons/enchant-stone.png'); }", '', topBarTokenChecks],
-  ['token coin points at the wrong picture', 'top-bar.css', 'item-icons/gacha-currency.png', 'item-icons/gacha-coin.png', topBarTokenChecks],
+  ['two coins wear the same picture', 'top-bar.css', 'item-icons/tw-currency-72.webp', 'item-icons/gacha-currency-72.webp', topBarTokenChecks],
+  ['a coin loses its picture', 'top-bar.css', "#game .wallet-enchant::before { background-image: url('/api/gacha/assets/gods/item-icons/enchant-stone-72.webp'); }", '', topBarTokenChecks],
+  ['token coin points at the wrong picture', 'top-bar.css', 'item-icons/gacha-currency-72.webp', 'item-icons/gacha-coin-72.webp', topBarTokenChecks],
   // G8L-211 P1-B:更多 -> system menu
   ['Esc no longer closes the menu', 'top-bar.mjs', "{ for (const item of open) item.set(false, true); return; }", '{ return; }', systemMenuChecks],
   ['Esc closes but focus is lost', 'top-bar.mjs', 'item.set(false, true); return;', 'item.set(false); return;', systemMenuChecks],
