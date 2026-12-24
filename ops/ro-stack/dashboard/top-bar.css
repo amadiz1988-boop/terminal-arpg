@@ -354,8 +354,10 @@
   #game > #walletBar { top: calc(var(--top-edge) + 5px); gap: 12px; }
   #game > #walletSheet { top: calc(var(--top-edge) + 46px); }
 }
-/* It leaves when its place belongs to something else: an open chat or chat room, a field being typed in (the keyboard), and the battle view (exploring with the stick, or full screen). */
+/* It leaves when its place belongs to something else: an open chat or chat room, a field being typed in (the keyboard), and the battle view (exploring with the stick, or full screen).
+ * A phone on its side goes full screen by itself and html keeps .odin-fs on the other pages, where the battle is not on show: the strip stays there. */
 #game:has(> .social-window[data-dock='open']) > :is(#walletBar, #walletSheet),
 #game:has(:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='button']), textarea):focus) > :is(#walletBar, #walletSheet),
 body:is(.chat-room-open, :has(.odin-explore:not([hidden]))) #game > :is(#walletBar, #walletSheet),
-html:is(.odin-fs, .odin-explore-lock) #game > :is(#walletBar, #walletSheet) { display: none; }
+html.odin-explore-lock #game > :is(#walletBar, #walletSheet),
+html.odin-fs #game:has(> #hunt.active) > :is(#walletBar, #walletSheet) { display: none; }

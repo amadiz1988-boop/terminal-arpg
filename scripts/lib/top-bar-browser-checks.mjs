@@ -117,11 +117,12 @@ export async function topBarChecks({transform} = {}) {
     // It leaves when its place belongs to something else.
     const strip = () => phone.evaluate(() => document.getElementById('walletBar').getClientRects().length > 0);
     for (const [what, on, off] of [
-      ['full screen battle', () => document.documentElement.classList.add('odin-fs'), () => document.documentElement.classList.remove('odin-fs')],
+      ['full screen battle', () => { document.documentElement.classList.add('odin-fs'); document.querySelector('#game .tabs [data-tab="hunt"]').click(); }, () => document.querySelector('#game .tabs [data-tab="quests"]').click()], // off = another page, .odin-fs still on (a phone on its side)
       ['exploring with the stick', () => document.body.insertAdjacentHTML('beforeend', '<div class="odin-explore" id="stick"></div>'), () => document.getElementById('stick').remove()],
       ['an open chat', () => document.getElementById('chatDockToggle').click(), () => document.getElementById('chatDockMinimize').click()],
       ['a field being typed in', () => { document.querySelector('#game > .panel.active').insertAdjacentHTML('beforeend', '<input id="typing">'); document.getElementById('typing').focus(); }, () => document.getElementById('typing').remove()],
     ]) { await phone.evaluate(on); assert.equal(await strip(), false, `the strip leaves for ${what}`); await phone.evaluate(off); assert.equal(await strip(), true, `and comes back after ${what}`); }
+    await phone.evaluate(() => { document.documentElement.classList.remove('odin-fs'); document.querySelector('#game .tabs [data-tab="hunt"]').click(); });
 
     // 3. Status: only the three player labels ever appear; internal strings never reach the bar.
     const status = () => phone.evaluate(() => { const el = document.getElementById('topBarStatus'); return {text: el.textContent.trim(), hidden: el.hidden || getComputedStyle(el).display === 'none'}; });
