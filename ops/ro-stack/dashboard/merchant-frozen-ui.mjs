@@ -2,14 +2,15 @@ import {registerServiceEntry} from './service-entry.mjs';
 import {MerchantController} from './merchant-ui.mjs';
 import {createSellPart,takeWish} from './bag-tidy.mjs';
 import {createServiceShell,serviceDialog} from './service-shell.mjs';
-import {create,zeny,openSurface,closeSurface,merchantFilm,merchantCheer,forgeSoundToggle,itemIcon,bindDoubleActivate,displayItem} from './krm-frozen-shared.mjs';
+import {create,zeny,openSurface,closeSurface,merchantFilm,merchantCheer,primeMerchantSounds,forgeSoundToggle,itemIcon,bindDoubleActivate,displayItem,lateNames} from './krm-frozen-shared.mjs';
 
 // 商人: 購買 is the shop's own list, 販賣 the shared one (trade-list.mjs through bag-tidy.mjs). The frame is the shared service shell.
-export function merchantSurface(controller,{mode:first='buy'}={}) {
-  let film,mode=first,shop=null,lastSnapshot=null,lastReceipt=controller.state==='CONFIRMED'?controller.detail?.commandId:null;
-  const shell=createServiceShell({title:'商人',tabs:[{id:'buy',label:'購買'},{id:'sell',label:'販賣'}],onTab:id=>show(id),onClose:()=>window.ServiceEntryContext?.close(),
-    stage:node=>{film=merchantFilm();node.append(film,film.voice,forgeSoundToggle(film));}});
-  const scene=shell.root;scene.classList.add('shop-scene');
+// quiet: the portable shop (portable-service.mjs), no film. leave: where × and 完成 go.
+export function merchantSurface(controller,{mode:first='buy',title='商人',quiet=false,leave=()=>window.ServiceEntryContext?.close()}={}) {
+  let film,mode=first,shop=null,lastSnapshot=null,lastOffers=null,lastReceipt=controller.state==='CONFIRMED'?controller.detail?.commandId:null;
+  const shell=createServiceShell({title,quiet,tabs:[{id:'buy',label:'購買'},{id:'sell',label:'販賣'}],onTab:id=>show(id),onClose:leave,
+    stage:quiet?null:node=>{film=merchantFilm();node.append(film,film.voice,forgeSoundToggle(film));}});
+  const scene=shell.root;scene.classList.add('shop-scene');if(!quiet)scene.addEventListener('click',primeMerchantSounds);
   const list=create('div','svc-list lg-rim town-service-trade-list'),total=create('b'),notice=create('p','svc-note town-service-notice');
   notice.id='merchantStatus';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
   const quantities=new Map();
@@ -25,10 +26,12 @@ export function merchantSurface(controller,{mode:first='buy'}={}) {
     const dialog=serviceDialog(scene,{title:'確認購買',okText:'確定購買',cancelText:'取消',onSubmit:()=>submit(row,1)}),line=create('div','svc-row');
     line.append(itemIcon(item),create('span','town-service-trade-name',`${item.name} ×1`),create('b','town-service-price',zeny(row.unitPrice)));dialog.body.append(line);dialog.ok.focus();
   };
+  const askNames=lateNames(()=>{for(const line of list.children)line.rename?.();}); // in place: the player may be typing an amount
   const paintRows=()=>{
     const owned=new Map();for(const row of lastSnapshot?.inventory??[])owned.set(row.itemId,(owned.get(row.itemId)??0)+row.amount);
     list.replaceChildren(...rows().map(row=>{
       const item={...displayItem(row),...(row.icon?{icon:row.icon}:{})},line=create('label','svc-row town-service-trade-row'),name=create('span','town-service-trade-name',item.name),qty=create('input');
+      line.rename=()=>{item.name=name.firstChild.data=displayItem(row).name;qty.setAttribute('aria-label',`${item.name} 數量`);};
       qty.type='number';qty.dataset.itemId=String(row.itemId);qty.dataset.index=String(row.inventoryIndex??'');
       qty.min='0';qty.max=String(row.maxQuantityPerCommand);qty.value=String(quantities.get(row)||0);qty.inputMode='numeric';qty.disabled=pending()||loading();
       qty.setAttribute('aria-label',`${item.name} 數量`);
@@ -44,22 +47,25 @@ export function merchantSurface(controller,{mode:first='buy'}={}) {
       }
       line.append(itemIcon(item),name,create('span','town-service-price',zeny(row.unitPrice)),qty);
       return line;
-    }));updateTotal();
+    }));updateTotal();askNames(rows());
   };
   const categories=create('div','svc-chips town-service-tabs');categories.setAttribute('role','tablist');categories.setAttribute('aria-label','商品分類');
   const retry=create('button','svc-plain','重試分類');retry.type='button';retry.hidden=true;
   retry.addEventListener('click',()=>void (controller.scopeKey?controller.selectCategory(controller.category):controller.refresh()).catch(()=>{}));
-  const sale=createSellPart(controller);
+  const sale=createSellPart(controller,leave);
   shell.body.append(categories,list,sale.element,notice,retry);shell.foot.append(foot);
   function show(id){
     if(sale.running)return;
-    mode=id;shell.selectTab(id);quantities.clear();paintParts();paintRows();
+    mode=id;shell.selectTab(id);quantities.clear();paintParts();paintRows();if(id==='sell'&&controller.state==='CONFIRMED')notice.hidden=true;
   }
   const paintParts=()=>{const buying=mode==='buy';categories.hidden=list.hidden=shell.foot.hidden=!buying;sale.element.hidden=buying||!shop;};
   const labels={SUBMITTING:'送出中',WAITING_CONFIRMATION:'等待伺服器確認',CONFIRMED:'伺服器已確認交易',REJECTED:'交易遭拒絕',UNCERTAIN:'結果待確認，請關閉後重新開啟以核對原交易',CHECKING:'結果確認中',CLOSED:'結果未定（已結案），請以目前的背包、倉庫與金錢為準'};
   scene.render=(state,snapshot,detail)=>{
     scene.dataset.state=state;
-    if(snapshot!==lastSnapshot){lastSnapshot=snapshot;quantities.clear();}
+    // The bag changes with every kill while hunting: the amount typed stays as long as the offers are the same.
+    const offers=quiet?snapshot?.shops?.[0]?.buy:snapshot;
+    if(offers!==lastOffers||quiet&&state==='CONFIRMED'&&lastReceipt!==detail?.commandId){lastOffers=offers;quantities.clear();}
+    lastSnapshot=snapshot;
     // Frozen UI has one shop. Do not invent a shop picker or silently choose one.
     shop=snapshot?.available&&snapshot?.shops?.length===1?snapshot.shops[0]:null;
     shell.setPlate(shop?.displayName??shop?.npcName??'');
@@ -80,7 +86,7 @@ export function merchantSurface(controller,{mode:first='buy'}={}) {
       button.addEventListener('click',()=>{quantities.clear();updateTotal();void controller.selectCategory(category.id);});
       return button;
     }));
-    if(state==='CONFIRMED'&&detail?.commandId&&lastReceipt!==detail.commandId){lastReceipt=detail.commandId;if(!sale.running)merchantCheer(film);}
+    if(state==='CONFIRMED'&&detail?.commandId&&lastReceipt!==detail.commandId){lastReceipt=detail.commandId;if(film&&!sale.running)merchantCheer(film);}
     paintParts();paintRows();sale.update();
     // The list tells a sale's progress and result itself.
     notice.hidden=mode==='sell'&&(sale.running||state==='CONFIRMED');
@@ -96,7 +102,7 @@ export function merchantSurface(controller,{mode:first='buy'}={}) {
     if(selected.length!==1){notice.textContent='每次請選擇一項商品；數量可調整。';return;}
     submit(selected[0],quantities.get(selected[0]));
   });
-  sale.onDone=()=>merchantCheer(film);
+  if(film)sale.onDone=()=>merchantCheer(film);
   const inventoryChanged=event=>controller.applyInventory(event.detail);
   window.addEventListener?.('inventory-state',inventoryChanged);
   scene.dispose=()=>{sale.close();window.removeEventListener?.('inventory-state',inventoryChanged);shell.dispose();};

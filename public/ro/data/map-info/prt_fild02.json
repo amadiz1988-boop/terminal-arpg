@@ -139,30 +139,6 @@
       ],
       "drops": [
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 13,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4039,
           "aegisName": "Stainer_Card",
           "name": "瓢蟲卡片",
@@ -181,12 +157,20 @@
           "ratePerTenThousand": 35
         },
         {
+          "amount": 500,
+          "ratePerTenThousand": 15
+        },
+        {
           "amount": 45,
           "ratePerTenThousand": 4500
         },
         {
           "amount": 15,
           "ratePerTenThousand": 1050
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 13
         },
         {
           "amount": 125,
@@ -224,30 +208,6 @@
       ],
       "drops": [
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 75,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 65,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4039,
           "aegisName": "Stainer_Card",
           "name": "瓢蟲卡片",
@@ -266,12 +226,20 @@
           "ratePerTenThousand": 175
         },
         {
+          "amount": 500,
+          "ratePerTenThousand": 75
+        },
+        {
           "amount": 45,
           "ratePerTenThousand": 10000
         },
         {
           "amount": 15,
           "ratePerTenThousand": 5250
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 65
         },
         {
           "amount": 125,

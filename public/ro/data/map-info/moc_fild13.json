@@ -199,18 +199,6 @@
       ],
       "drops": [
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 10,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 2308,
           "aegisName": "Mantle_",
           "name": "大衣",
@@ -236,6 +224,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 10
+        },
         {
           "amount": 29,
           "ratePerTenThousand": 4500
@@ -316,18 +308,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 31,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 10017,
           "aegisName": "Bark_Shorts",
           "name": "樹皮褲",
@@ -364,6 +344,10 @@
         {
           "amount": 215,
           "ratePerTenThousand": 250
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 31
         },
         {
           "amount": 5,

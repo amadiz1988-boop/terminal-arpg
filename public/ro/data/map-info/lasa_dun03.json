@@ -69,30 +69,6 @@
           "description": "會散發出神秘藍色光芒的舊箱子,打開的話好像有什麼東西會跑出來似的。\n\n重量: 20"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
-          "itemId": 6224,
-          "aegisName": "Bradium",
-          "name": "鈽鐳礦石",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 15,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "在灰暗的塵世所發現的堅硬金屬之一, 雖硬度過高不易精練, 但經過不斷的研究後最近可用於武器強化上。\n精煉失敗時, 精煉度降低或是裝備損壞。\n重量: 15"
-        },
-        {
           "itemId": 1697,
           "aegisName": "Ex_Y_Model_Foxtail",
           "name": "精工黃色狐尾草模型",
@@ -133,6 +109,14 @@
         {
           "amount": 2500,
           "ratePerTenThousand": 80
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 100
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 100
         },
         {
           "amount": 5,

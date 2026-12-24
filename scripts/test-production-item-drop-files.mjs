@@ -40,7 +40,8 @@ async function responseFor(pathname, request = {}) {
   return response;
 }
 
-const MAIN_SERVED = new Set(['/index.html', '/app.js', '/game-glass.css']);
+const DROP_INDEX = ['/ro/data/rainbow-item-drops.json', '/ro/data/rainbow-item-drops.json.gz'];
+const MAIN_SERVED = new Set(['/index.html', '/app.js', '/game-glass.css', ...DROP_INDEX]);
 test('item-drop responses equal the pinned production bytes; cache queries use the same files', async () => {
   for (const file of manifest.files) {
     const url = urlFor(file.path);
@@ -67,6 +68,12 @@ test('G8L-257: /, index.html, app.js and game-glass.css serve main dashboard/ fi
   }
   assert.doesNotMatch(source, /productionItemDropFile\(root, '\/app\.js'\)/);
   assert.match(source, /\['dashboard\/app\.js', fileURLToPath\(new URL\('\.\/dashboard\/app\.js', import\.meta\.url\)\)\]/);
+});
+
+test('G8L-211: the item search index is the one built from the current mob_db, not the frozen archive', async () => {
+  for (const url of DROP_INDEX) assert.deepEqual((await responseFor(`${url}?v=1`)).content, readFileSync(join(root, 'public', url)), url);
+  const items = JSON.parse((await responseFor(DROP_INDEX[0])).content).items.map(item => item.id);
+  for (const id of [756, 757, 984, 985, 1010, 1011, 6223, 6224, 909]) assert.ok(!items.includes(id), `${id} no longer drops`);
 });
 
 test('admin root and access boundary precede the payload; unrelated files keep their current source', async () => {

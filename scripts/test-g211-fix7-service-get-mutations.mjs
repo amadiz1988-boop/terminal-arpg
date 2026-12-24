@@ -52,7 +52,7 @@ if (chosen) {
   add('kafra-ui.mjs', 'submit-automatic-timeout-fallback', "else this.emit('UNCERTAIN', error.message);", "else { await this.readback(); this.emit('UNCERTAIN', error.message); }");
   add('kafra-ui.mjs', 'check-automatic-timeout-fallback', "if (!['READ_TIMEOUT', 'REQUEST_TIMEOUT', 'CANCELLED'].includes(error.code)) await this.readback().catch(() => {});", 'await this.readback().catch(() => {});');
   add('merchant-ui.mjs', 'legacy-json-envelope-lost', 'response.json().catch(() => ({}))', 'response.json()', 0);
-  add('refine-frozen-ui.mjs', 'preflight-native-rejection-label', "detail==='讀取逾時，請手動重新讀取'", 'false');
+  add('refine-frozen-ui.mjs', 'preflight-native-rejection-label', "notice.textContent=state==='REJECTED'||state==='CLOSED'?said(detail):", "notice.textContent=state==='REJECTED'||state==='CLOSED'?`精煉遭拒絕：${said(detail)}`:");
   add('world-tree/ui.mjs', 'preflight-native-rejection-label', "detail === '讀取逾時，請手動重新讀取'", 'false');
   const rows = [];
   for (const mutation of mutations) {

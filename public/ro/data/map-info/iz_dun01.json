@@ -142,18 +142,6 @@
       ],
       "drops": [
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 13,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4035,
           "aegisName": "Hydra_Card",
           "name": "海葵卡片",
@@ -167,6 +155,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 13
+        },
         {
           "amount": 35,
           "ratePerTenThousand": 2750
@@ -562,18 +554,6 @@
           "description": "用堅硬的金屬做成的鎧甲。\n系列: 鎧甲  防禦: 35\n重量: 280\n裝備: 劍士系列/商人系列/盜賊系列"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 20,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4049,
           "aegisName": "Vadon_Card",
           "name": "螃蟹卡片",
@@ -602,6 +582,10 @@
         {
           "amount": 224,
           "ratePerTenThousand": 50
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 20
         },
         {
           "amount": 125,
@@ -647,18 +631,6 @@
           "description": "用堅硬的金屬做成的鎧甲。\n系列: 鎧甲  防禦: 35\n重量: 280\n裝備: 劍士系列/商人系列/盜賊系列"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 100,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4049,
           "aegisName": "Vadon_Card",
           "name": "螃蟹卡片",
@@ -687,6 +659,10 @@
         {
           "amount": 224,
           "ratePerTenThousand": 250
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 100
         },
         {
           "amount": 125,
@@ -752,18 +728,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 27,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 2106,
           "aegisName": "Shield_",
           "name": "鋼盾",
@@ -800,6 +764,10 @@
         {
           "amount": 60,
           "ratePerTenThousand": 400
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 27
         },
         {
           "amount": 224,

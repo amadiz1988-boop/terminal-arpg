@@ -107,7 +107,7 @@ export const COMMAND_TABLE = Object.freeze([
   row('item.equip', 'POST', '/api/item-action', { action: 'equip' }, 'native', 'equip_item', 'F031', 'J1', '2027-01-31', [G, N], { cells: ['inv', 'equip', 'derivedStats'], registryFlow: 'F030' }),
   row('item.unequip', 'POST', '/api/item-action', { action: 'unequip' }, 'native', 'unequip_item', 'F032', 'J1', '2027-01-31', [G, N], { cells: ['inv', 'equip', 'derivedStats'], registryFlow: 'F030' }),
   row('item.card', 'POST', '/api/item-action', { action: 'card' }, 'native', 'card_insert', 'F033', 'J1', '2027-01-31', [G, N], { cells: ['inv', 'equip'], registryFlow: 'F030' }),
-  row('item.lock', 'POST', '/api/item-action', { action: 'lock' }, 'native', 'item_lock', 'F030', 'J1', '2027-01-31', [G, N], { cells: ['inv'] }),
+  row('item.lock', 'POST', '/api/item-action', { action: 'lock' }, 'native', 'item_lock', 'F030', 'J1', '2027-01-31', [G], { cells: ['inv'] }),
   row('social.chat', 'POST', '/api/social', { action: 'chat' }, 'native', CHAT, 'F061', 'J3', '2027-01-31', [G]),
   row('social.emotion', 'POST', '/api/social', { action: 'emotion' }, 'native', EMOTE, 'F063', 'J3', '2027-01-31', [G], { registryFlow: 'F061' }),
   row('social.chatroom', 'POST', '/api/social', { action: 'chatroom' }, 'native', CHATROOM, 'F068', 'J3', '2027-01-31', [G], { registryFlow: 'F061' }),
@@ -131,6 +131,11 @@ export const COMMAND_TABLE = Object.freeze([
   row('storage.deposit', 'POST', OWNERSHIP, { action: 'service_storage_deposit' }, 'native', 'service_storage_deposit', 'F083', 'J2', '2027-01-31', [G], { routeSet: false, cells: ['inv', 'weight'], registryFlow: 'F105' }),
   row('storage.withdraw', 'POST', OWNERSHIP, { action: 'service_storage_withdraw' }, 'native', 'service_storage_withdraw', 'F083', 'J2', '2027-01-31', [G], { routeSet: false, cells: ['inv', 'weight'], registryFlow: 'F105' }),
   row('refine.item', 'POST', OWNERSHIP, { action: 'service_refine_item' }, 'native', 'service_refine_item', 'F085', 'J2', '2027-01-31', [G], { routeSet: false, cells: ['inv', 'equip'], registryFlow: 'F105' }),
+  // 全身 +10 (Native process_refine_ten): admitted as a view command (0 world read, one INSERT, no revision compared); the receipt lists what it raised.
+  Object.freeze({id: 'refine.ten', method: 'POST', path: OWNERSHIP, match: Object.freeze({action: 'refine_ten'}), kind: 'native', native: 'refine_ten',
+    entry: Object.freeze({gate: true}), stopFarm: false, cells: Object.freeze([]), replaces: Object.freeze([]), routeSet: false,
+    reasons: Object.freeze(['REFINE_SERVICE_INVALID', 'REFINE_TEN_COOLDOWN', 'REFINE_TEN_NOTHING', 'invalid_payload', 'invalid_transition', 'not_found', 'ownership_conflict', 'storage_error']),
+    flow: 'F105', owner: 'W-RESULT', status: 'wired', film: null, filmFollow: null}),
   row('card.synth', 'POST', OWNERSHIP, { action: 'service_card_synthesis' }, 'native', 'service_card_synthesis', 'F087', 'J2', '2027-01-31', [G], { routeSet: false, cells: ['inv'], registryFlow: 'F105' }),
   row('job.second', 'POST', OWNERSHIP, { action: 'service_job_change' }, 'native', 'service_job_change', 'F089', 'J2', '2027-01-31', [G], { routeSet: false, cells: ['identity', 'level', 'skillPoints'], registryFlow: 'F105' }),
   row('auction.list', 'POST', OWNERSHIP, { action: 'service_auction_list' }, 'native', 'service_auction_list', 'F076', 'J2', '2027-01-31', [G], { routeSet: false, registryFlow: 'F105' }),
@@ -140,6 +145,12 @@ export const COMMAND_TABLE = Object.freeze([
   row('auction.cancel', 'POST', OWNERSHIP, { action: 'auction_cancel' }, 'native', 'auction_cancel', 'F076', 'J2', '2027-01-31', [G], { routeSet: false, registryFlow: 'F105' }),
   row('auction.orderCancel', 'POST', OWNERSHIP, { action: 'auction_order_cancel' }, 'native', 'auction_order_cancel', 'F076', 'J2', '2027-01-31', [G], { routeSet: false, registryFlow: 'F105' }),
   row('mail.claim', 'POST', OWNERSHIP, { action: 'service_mail_claim' }, 'native', 'service_mail_claim', 'F073', 'J2', '2027-01-31', [G], { routeSet: false, cells: ['inv', 'zeny'], registryFlow: 'F105' }),
+  // The portable storage and shop (Native process_portable_open / process_portable_transact): admitted like the view commands (0 world read, one INSERT, no revision
+  // compared), wherever the character is and without stopping the hunt; the content comes as the window's snapshot.
+  ...['portable_open', 'portable_transact'].map(action => Object.freeze({id: action.replace('_', '.'), method: 'POST', path: OWNERSHIP, match: Object.freeze({action}), kind: 'native', native: action,
+    entry: Object.freeze({gate: true}), stopFarm: false, cells: Object.freeze([]), replaces: Object.freeze([]), routeSet: false,
+    reasons: Object.freeze(['invalid_payload', 'invalid_transition', 'not_found', 'ownership_conflict', 'storage_error']),
+    flow: 'F105', owner: 'W-RESULT', status: 'wired', film: null, filmFollow: null})),
   // Sight view switch (Native process_odin_eye): 0 world read, one INSERT, the result and the eye value are pushed.
   // 諸神黃昏斷界 (Native process_odin_strike) is admitted the same way: its receipt holds every hit and when they land, the power left is the strike field.
   ...['odin_eye', 'odin_strike'].map(action => Object.freeze({id: `sight.${action.slice(5)}`, method: 'POST', path: OWNERSHIP, match: Object.freeze({action}), kind: 'native', native: action,
@@ -189,8 +200,8 @@ export function ownershipActionsFrom({ AUCTION_ACTIONS, CHAT_ACTIONS, VOICE_ACTI
     'resume_paid_farm_switch', 'world_map_teleport', 'equip_item', 'unequip_item', 'allocate_stat_point',
     'allocate_skill_point', 'reset_character_stat', 'reset_character_skill', 'use_item', 'card_insert', 'item_lock', 'talk_to_npc',
     'dialog_next', 'dialog_select', 'dialog_input', 'dialog_close', 'service_enter', 'service_shop_buy', 'service_shop_sell',
-    'service_refine_item', 'service_card_synthesis', 'service_job_change', 'service_storage_deposit', 'service_storage_withdraw', 'run_server_command', 'cancel_task',
-    'stop', 'stop_farm', 'odin_eye', 'odin_strike', 'explore_move', 'explore_enter',
+    'service_refine_item', 'refine_ten', 'service_card_synthesis', 'service_job_change', 'service_storage_deposit', 'service_storage_withdraw', 'run_server_command', 'cancel_task',
+    'stop', 'stop_farm', 'odin_eye', 'odin_strike', 'explore_move', 'explore_enter', 'portable_open', 'portable_transact',
     // G8L-71 / G8L-239 / G8L-240 / G8L-241 / G8L-251: server-constructed only; see submitPublicChat.
     ...CHAT_ACTIONS,
     VOICE_ACTION, // G8L-244

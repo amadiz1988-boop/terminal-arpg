@@ -5,6 +5,6 @@
   {"id": "enchant", "tab": false, "title": "附魔", "note": "為裝備附加能力", "open": false},
   {"id": "card_synthesis", "tab": true, "title": "卡片合成", "note": "以卡換卡", "open": true},
   {"id": "job_change", "tab": true, "title": "轉職", "note": "查看條件、選下一職業", "open": true},
-  {"id": "gacha", "tab": false, "title": "轉蛋", "note": "精鍊材料與時裝", "open": true},
+  {"id": "gacha", "tab": false, "title": "轉蛋", "note": "抽時裝", "open": true},
   {"id": "auction", "tab": true, "title": "拍賣場", "note": "寄售、收購、交易郵件", "badge": true, "open": true}
 ]

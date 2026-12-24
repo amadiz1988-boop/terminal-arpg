@@ -104,7 +104,7 @@ function playFilm(next, base, plate) {
 }
 
 // ---------- demo draws ----------
-const machineKeys = () => Object.keys(pools.machines);
+const machineKeys = () => Object.keys(pools.machines).filter((k) => k !== 'refine'); // the material machine is off sale (user 2026-12-24); Native refuses it
 const weighted = (list, w) => { let r = Math.random() * list.reduce((s, x) => s + w(x), 0); for (const x of list) { r -= w(x); if (r <= 0) return x; } return list[list.length - 1]; };
 const itemImage = id => id === 'gacha-currency' ? Object.assign(el('img'), {src: COIN, alt: ''}) : window.roAssetResolver.createItemIconImage(id);
 function refineCost(n) { return previewGachaCost('refine', 1, n); }
@@ -489,7 +489,7 @@ function renderGacha() {
   if (showNotice && key === 'refine') {
     const n = el('div', 'notice'); n.append(el('b', '', '內容物與機率'));
     const list = el('ul', 'prize-list');
-    for (const p of m.prizes) { const li = el('li'); li.append(itemImage(p.id), el('span', '', p.n + (p.qty > 1 ? ' ×' + p.qty : '')), el('b', '', p.pct + '%')); list.append(li); }
+    for (const p of m.prizes) { const li = el('li'); Object.assign(li.dataset, {detailItem: p.id, detailName: p.n}); li.append(itemImage(p.id), el('span', '', p.n + (p.qty > 1 ? ' ×' + p.qty : '')), el('b', '', p.pct + '%')); list.append(li); }
     n.append(list); n.onclick = () => { showNotice = false; renderGacha(); }; box.append(n);
   }
   if (showNotice && key !== 'refine') {

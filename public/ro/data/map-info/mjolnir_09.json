@@ -346,18 +346,6 @@
           "description": "簡單的使用方法,方便任何人使用的斧。\n系列: 斧  攻擊: 38\n重量: 80\n武器等級: 1\n要求等級: 3\n裝備: 初學者/劍士系列/商人系列/刺客"
         },
         {
-          "itemId": 1010,
-          "aegisName": "Phracon",
-          "name": "強化武器金屬-級數一",
-          "ratePerTenThousand": 40,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化等級一的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4017,
           "aegisName": "Savage_Babe_Card",
           "name": "小野豬卡片",
@@ -386,6 +374,10 @@
         {
           "amount": 10,
           "ratePerTenThousand": 425
+        },
+        {
+          "amount": 100,
+          "ratePerTenThousand": 40
         },
         {
           "amount": 3500,
@@ -419,18 +411,6 @@
       ],
       "drops": [
         {
-          "itemId": 1010,
-          "aegisName": "Phracon",
-          "name": "強化武器金屬-級數一",
-          "ratePerTenThousand": 200,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化等級一的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4017,
           "aegisName": "Savage_Babe_Card",
           "name": "小野豬卡片",
@@ -463,6 +443,10 @@
         {
           "amount": 10,
           "ratePerTenThousand": 2125
+        },
+        {
+          "amount": 100,
+          "ratePerTenThousand": 200
         },
         {
           "amount": 3500,

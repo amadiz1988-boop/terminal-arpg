@@ -1,6 +1,6 @@
 // Service music and the shared speaker control used by every World Tree service (tap: volume bar;
 // tap again: mute). All values live in the Dashboard's single ro-audio preference set.
-import {audioPrefs, setAudioPrefs, onAudioPrefs, masterGain, SERVICE_MUSIC_GAIN as MUSIC_GAIN} from './audio-prefs.mjs';
+import {audioPrefs, setAudioPrefs, onAudioPrefs, masterGain, applySoundVolume, SERVICE_MUSIC_GAIN as MUSIC_GAIN} from './audio-prefs.mjs';
 export {audioPrefs, setAudioPrefs, onAudioPrefs, applySoundVolume} from './audio-prefs.mjs';
 const make = (tag, className, text) => { const n = document.createElement(tag); if (className) n.className = className; if (text !== undefined) n.textContent = text; return n; };
 // Line speaker icon (readable on light glass); the muted state adds a slash instead of sound waves.
@@ -36,6 +36,31 @@ export function serviceMusic(scene, {src, fadeMs = 0, className = 'service-bgm'}
     window.setServiceMusicActive?.(false);
   }};
 }
+
+// The one way to play a service's short sounds. Only the player's own sound settings decide (a film the browser muted for lack of a tap
+// does not). iOS plays nothing outside a tap unless that element was once started by a tap: name them all in primeServiceSounds() there.
+// Media elements on purpose, not WebAudio: the iPhone's ring switch keeps treating them as it did.
+const shots = new Map();
+function shot(src) {
+  if (!shots.has(src)) shots.set(src, Object.assign(new Audio(src), {preload: 'auto'}));
+  return shots.get(src);
+}
+export function primeServiceSounds(...sources) {
+  for (const src of sources) {
+    const audio = shot(src);
+    if (audio.primed !== undefined) continue;
+    audio.primed = false; audio.muted = true;
+    void audio.play().then(() => { if (!audio.primed) { audio.pause(); audio.currentTime = 0; } audio.primed = true; }, () => { delete audio.primed; });
+  }
+}
+export function playServiceSound(src, base = 0.35) {
+  const audio = shot(src);
+  audio.primed = true; applySoundVolume(audio, base);
+  if (audio.muted) return;
+  audio.currentTime = 0;
+  void audio.play().catch(() => {});
+}
+export function stopServiceSounds() { for (const audio of shots.values()) audio.pause(); }
 
 // One speaker button for the whole game's volume. First tap slides out the master volume bar; with the
 // bar open, tapping the speaker toggles the global mute; tapping elsewhere closes it. A film or voice

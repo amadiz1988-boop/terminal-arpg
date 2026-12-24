@@ -470,3 +470,15 @@ test('m2 no snapshot: no endless loading or fake empty inventory; 核對 is one 
     assert.deepEqual(h.calls, [['/api/kafra', 'GET']]); h.c.detach();
   }
 });
+test('a batch at the World Tree: the kind refused (nothing moved, no row named) is left out and the rest sent again', async () => {
+  const bus = context.StateDelta.createCommandBus(), posts = []; let ids = 0;
+  const c = new kafra.KafraController({results: bus, newId: () => commandId.slice(0, -1) + ++ids, storage: {getItem: () => null, setItem() {}, removeItem() {}},
+    request: async (path, options) => { assert.equal(options?.method, 'POST'); posts.push(JSON.parse(options.body)); return {}; }});
+  c.snapshot = snapshot(); c.snapshot.service.batchMax = 50; c.snapshot.inventory.push({...c.snapshot.inventory[0], inventoryIndex: 6, itemId: 502, itemIdentity: {...c.snapshot.inventory[0].itemIdentity, itemId: 502}}); c.state = 'READY';
+  const ui = mountKafraSurface(c), list = ui.side('DEPOSIT'); list.options.start(list.lines); await flush();
+  assert.deepEqual(posts[0].inputs.map(line => line.inventoryIndex), [0, 4, 6]);
+  bus.deliver({command: {commandId: posts[0].commandId, charId: 7, action: c.pending.action, status: 'REJECTED', reasonCode: 'STORAGE_ITEM_REJECTED'}}); await flush(); await flush();
+  assert.equal(posts.length, 2); assert.deepEqual(posts[1].inputs.map(line => line.inventoryIndex), [4, 6]);
+  bus.deliver({command: {commandId: posts[1].commandId, charId: 7, action: c.pending.action, status: 'REJECTED', reasonCode: 'STORAGE_FULL'}}); await flush(); await flush();
+  const end = list.log.at(-1); assert.deepEqual([posts.length, end.running, end.done, end.left, end.skipped.length], [2, false, 0, 2, 1]); c.detach();
+});

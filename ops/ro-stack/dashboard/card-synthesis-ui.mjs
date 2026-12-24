@@ -4,7 +4,7 @@ import {CardSynthesisReveal, warmArt, cardIcon as itemIcon} from './card-synthes
 import {primeCardSynthesisSound, prepareCardSynthesisEffects} from './card-synthesis-effects.mjs';
 import {MAX_BATCH_GROUPS, MAX_LINES, tier1BulkSelection} from './card-synthesis-contract.mjs';
 import {createServiceShell, serviceDialog} from './service-shell.mjs';
-import {create, openSurface, closeSurface, displayItem} from './krm-frozen-shared.mjs';
+import {create, openSurface, closeSurface, displayItem, lateNames} from './krm-frozen-shared.mjs';
 import {cardAlchemistStage, CARD_ALCHEMIST_NAME} from './card-alchemist-film.mjs';
 import {mountParticlePreview as mountReelParticles} from './card-synthesis-particle-preview.mjs';
 import {serviceEntryMessage} from './service-entry-messages.mjs';
@@ -111,7 +111,7 @@ export function cardSynthesisSurface(controller) {
     }}), {body, ok} = dialog;
     body.append(create('strong', '', `${p.label}：${p.inputCount * batch} 張換 ${batch} 張`));
     const consumed = create('ul', 'card-synthesis-consumed');
-    for (const l of lines()) { const view = displayItem({itemId: l.itemId}); const li = create('li'); li.append(itemIcon(view), create('span', '', `${view.name} × ${l.quantity}`)); consumed.append(li); }
+    for (const l of lines()) { const view = displayItem({itemId: l.itemId}, '卡片'); const li = create('li'); li.append(itemIcon(view), create('span', '', `${view.name} × ${l.quantity}`)); consumed.append(li); }
     const o = oddsOf(snapshot, p);
     body.append(consumed,
       create('p', 'card-synthesis-confirm-note', o.target ? `產出本池卡片，每張 ${pct(o.upgrade)} 機率升階為${o.target.label.replace('卡池', '卡片')}` : '產出本池卡片'));
@@ -150,6 +150,7 @@ export function cardSynthesisSurface(controller) {
   const setBatch = n => { if (locked()) return; batch = Math.max(1, Math.min(maxBatch(), n)); if (total() > need()) chosen = new Map(); paint(); };
   batchMinus.addEventListener('click', () => setBatch(batch - 1));
   batchPlus.addEventListener('click', () => setBatch(batch + 1));
+  const askNames = lateNames(() => { if (active) paint(); });
   const paint = () => {
     const snapshot = controller.snapshot, p = pool(), busy = locked();
     warmPool(p);
@@ -163,7 +164,7 @@ export function cardSynthesisSurface(controller) {
     shell.board.dataset.pool = poolName;
     const own = (snapshot?.holdings ?? []).filter(h => h.pool === poolName && h.synthesisEligible);
     list.replaceChildren(...own.map(h => {
-      const view = displayItem({itemId: h.itemId}), row = create('div', 'svc-row card-synthesis-row'), q = chosen.get(h.inventoryIndex) ?? 0;
+      const view = displayItem({itemId: h.itemId}, '卡片'), row = create('div', 'svc-row card-synthesis-row'), q = chosen.get(h.inventoryIndex) ?? 0;
       if (h.protected) row.dataset.protected = 'true';
       const minus = create('button', 'card-synthesis-step', '−'), plus = create('button', 'card-synthesis-step', '＋'), amount = create('span', 'card-synthesis-qty', `${q} / ${h.amount}`);
       minus.type = plus.type = 'button'; minus.setAttribute('aria-label', `減少 ${view.name}`); plus.setAttribute('aria-label', `增加 ${view.name}`);
@@ -183,7 +184,7 @@ export function cardSynthesisSurface(controller) {
     upgradeLabel.textContent = p ? (o.target ? `升階 ${pct(o.upgrade)}` : '無升階') : '';
     submit.textContent = batch > 1 ? `合成 ×${batch}` : '合成';
     submit.disabled = busy || !p || !snapshot?.available || total() !== need();
-    notice.hidden = !notice.textContent;
+    notice.hidden = !notice.textContent; askNames(own);
   };
   scene.render = (state, snapshot, detail) => {
     if (!active) return; scene.dataset.state = state;

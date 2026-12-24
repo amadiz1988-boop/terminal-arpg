@@ -24,9 +24,9 @@ vi.mock('../../ops/ro-stack/dashboard/krm-frozen-shared.mjs', () => {
   }
   const create = (tag: string, className = '', text = '') => Object.assign(new Element(tag), {className, textContent: text});
   return {create, zeny: (value: number) => `${value} Zeny`, openSurface: vi.fn(), closeSurface: vi.fn(),
-    merchantFilm: () => Object.assign(create('video'), {voice: create('audio')}), merchantCheer: vi.fn(),
+    merchantFilm: () => Object.assign(create('video'), {voice: create('audio')}), merchantCheer: vi.fn(), primeMerchantSounds: vi.fn(),
     forgeSoundToggle: () => create('button'), itemIcon: () => create('img'), bindDoubleActivate: vi.fn(),
-    displayItem: (item: unknown) => item};
+    displayItem: (item: unknown) => item, lateNames: () => () => {}};
 });
 // The shared frame and the shared sell list have their own tests; here only their places in the page.
 vi.mock('../../ops/ro-stack/dashboard/service-shell.mjs', async () => {
