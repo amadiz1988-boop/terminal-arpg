@@ -2058,6 +2058,24 @@
       "files": ["ops/ro-stack/dashboard/app.js"],
       "mode": "readonly",
       "definedIn": "ops/ro-stack/dashboard/player-rainbow-bridge.js"
+    },
+    {
+      "name": "characterShowcase",
+      "files": ["ops/ro-stack/dashboard/player-rainbow-bridge.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "prepareRainbowBridge",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-rainbow-bridge.js"
+    },
+    {
+      "name": "aimRainbowYou",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-rainbow-bridge.js"
     }
   ]
 }

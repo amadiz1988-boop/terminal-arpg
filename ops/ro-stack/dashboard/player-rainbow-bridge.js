@@ -47,7 +47,82 @@ function rainbowRecent(current, rows) {
   try { localStorage.setItem(RAINBOW_RECENT_KEY, JSON.stringify(stored)); } catch { /* the list only lives in this window */ }
   return stored.filter((map) => map !== current).map((map) => rows.find((row) => row.map === map)).filter(Boolean).slice(0, 5);
 }
-const RAINBOW_STEPS = Array.from({ length: 13 * 37 }, (_, at) => [(at % 37 - 18) * 8, (Math.floor(at / 37) - 6) * 8]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+// 「你在這裡」 (12/24): the player's own character stands on the pin of the region they are in, under a badge, and hops; the motion is CSS
+// (rainbow-bridge.css). The picture is drawn once per look, with the page's own paperdoll, and kept.
+let rainbowFigure = { key: '', ready: null };
+async function drawRainbowFigure(look) {
+  await window.RoAppearanceReady;
+  if (!window.RoAppearanceModule || !window.RoAppearanceLookApi) return null;
+  const SCALE = 2, EDGE = 6, sheet = document.createElement('canvas');
+  // The sheet takes the size of the body itself, so the feet stand on its lower edge.
+  const fit = { fitLayout: (body) => {
+    sheet.width = Math.ceil((body.right - body.left) * SCALE) + EDGE * 2; sheet.height = Math.ceil((body.bottom - body.top) * SCALE) + EDGE * 2;
+    return { left: EDGE - body.left * SCALE, top: EDGE - body.top * SCALE, scale: SCALE };
+  } };
+  const doll = window.RoAppearanceModule.createBrowserAppearancePaperdoll({ lookApi: window.RoAppearanceLookApi, canvas: sheet, fit, ownRaf: false });
+  try {
+    await doll.update({ look });
+    await doll.setVisible(true);
+    if (doll.status !== 'ready') return null;
+    doll.draw(0);
+    // A white edge lifts the sprite off the map: its silhouette laid down around it, then the sprite.
+    const [white, figure] = [0, 1].map(() => Object.assign(document.createElement('canvas'), { width: sheet.width, height: sheet.height }));
+    const ink = white.getContext('2d'), paint = figure.getContext('2d');
+    ink.drawImage(sheet, 0, 0); ink.globalCompositeOperation = 'source-in'; ink.fillStyle = '#fff'; ink.fillRect(0, 0, white.width, white.height);
+    for (let at = 0; at < 16; at += 1) paint.drawImage(white, Math.cos(at * Math.PI / 8) * (EDGE - 1), Math.sin(at * Math.PI / 8) * (EDGE - 1));
+    paint.drawImage(sheet, 0, 0);
+    return figure;
+  } finally { doll.destroy(); }
+}
+function loadRainbowFigure() {
+  const look = window.RoAppearanceEnabled ? characterShowcase.character?.look : null, key = JSON.stringify(look ?? '');
+  if (!look) return Promise.resolve(null);
+  if (rainbowFigure.key !== key) rainbowFigure = { key, ready: drawRainbowFigure(look).catch(() => null).then((figure) => {
+    if (!figure && rainbowFigure.key === key) rainbowFigure.key = ''; // try again at the next opening
+    return figure;
+  }) };
+  return rainbowFigure.ready;
+}
+// Before the bridge shows: last time's mark goes, so it falls in once, and the picture starts loading.
+function prepareRainbowBridge() {
+  document.querySelector('.rainbow-you')?.remove();
+  void loadRainbowFigure();
+}
+function placeRainbowYou(pin) {
+  const you = rainbowNode('i', 'rainbow-you'), hop = rainbowNode('i', 'rainbow-you-hop'), figure = rainbowNode('i', 'rainbow-you-figure');
+  you.setAttribute('aria-hidden', 'true');
+  figure.innerHTML = '<svg viewBox="0 0 44 60"><path d="M22 58C10 40 3 32 3 21a19 19 0 0 1 38 0c0 11-7 19-19 37z" /><circle cx="22" cy="21" r="7.5" /></svg>';
+  hop.append(rainbowNode('b', '', '你在這裡'), figure);
+  you.append(rainbowNode('i', 'rainbow-you-ring'), hop);
+  pin.append(you);
+  void loadRainbowFigure().then((canvas) => { if (canvas && you.isConnected) figure.replaceChildren(canvas); });
+}
+// The mark went off the map's window: a small arrow at the edge points to it, a tap slides back. Runs when the map moves, never by itself.
+function aimRainbowYou(model) {
+  const { tucked } = rainbowBridge;
+  if (tucked && (model.state.x !== tucked.x || model.state.y !== tucked.y)) {
+    for (const node of tucked.words) node.parentElement.classList.remove('tucked');
+    rainbowBridge.tucked = null;
+  }
+  const { you } = rainbowBridge, view = model.window, aim = $('#worldMapAim');
+  if (!you || !view) return void aim.classList.add('hidden');
+  const { x, y, scale, width, height } = model.state, middle = [view.width / 2, (view.top + view.height - view.bottom) / 2];
+  const to = [x + you[0] * width * scale - middle[0], y + (you[1] * height - RAINBOW_YOU.up / 2) * scale - middle[1]];
+  const half = [middle[0], (view.height - view.bottom - view.top) / 2], away = Math.abs(to[0]) > half[0] || Math.abs(to[1]) > half[1] + 24;
+  aim.classList.toggle('hidden', !away);
+  if (!away) return;
+  const reach = Math.min((half[0] - 30) / Math.abs(to[0]), (half[1] - 26) / Math.abs(to[1]));
+  aim.style.transform = `translate(${middle[0] + to[0] * reach}px, ${middle[1] + to[1] * reach}px) rotate(${Math.atan2(to[1], to[0])}rad)`;
+}
+function returnToRainbowYou() {
+  const canvas = $('#worldMapCanvas'), from = canvas.style.transform || 'none';
+  worldMapZoom.reset();
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    canvas.animate([{ transform: from }, { transform: canvas.style.transform || 'none' }], { duration: 420, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+}
+// What the mark takes around the middle of its pin, the top of its hop included.
+const RAINBOW_YOU = { side: 42, up: 126, down: 16 };
+const RAINBOW_STEPS = Array.from({ length: 25 * 85 }, (_, at) => [(at % 85 - 42) * 4, (Math.floor(at / 85) - 12) * 4]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
 // Called once per opening, with the availability just loaded.
 function mountRainbowBridge(data) {
   const { cells } = RainbowWorldMap.grid(data.worldMap, RainbowWorldMapConfig), current = data.player?.currentMap ?? '';
@@ -66,22 +141,38 @@ function mountRainbowBridge(data) {
     drawRainbowBridge();
   };
   drawRainbowBridge();
-  // The map opens on the region the character is in, else on 普隆德拉.
+  // The map opens on the region the character is in, their mark a little above the middle, else on 普隆德拉.
   const { width, height } = RainbowWorldMapConfig.map;
-  const home = cells.find((cell) => cell.name && cell.mapIds.includes(current)) ?? RainbowWorldMapConfig.placements.prontera;
+  const here = cells.find((cell) => cell.name && cell.mapIds.includes(current)), home = here ?? RainbowWorldMapConfig.placements.prontera;
+  if (here) placeRainbowYou(document.querySelectorAll('#worldMapNodes .here')[0]);
   if (!worldMapZoom) return;
+  if (here) rainbowBridge.you = [home.x / width, home.y / height];
+  $('#worldMapAim').onclick = returnToRainbowYou;
   worldMapZoom.home(home.x / width, home.y / height);
   if (!worldMapZoom.model.state.width) return; // drawn once more when an arrival has closed the bridge
-  // The shortest step aside that takes every pin out from under the title and ×. Measured once per opening; trying a step is arithmetic.
+  // The shortest step aside that keeps the whole mark in sight and every pin out from under the title and ×. Where a small phone has no
+  // such place the fewest pins are under them, and those stay hidden until the map moves. The less of the strip above the map shows the
+  // better. Measured once per opening; a step is arithmetic.
   const box = (node) => node.getBoundingClientRect(), covers = [$('#worldMapOverlay .world-map-header h2'), $('#closeWorldMap')].map(box);
-  const pins = [...document.querySelectorAll('#worldMapNodes .rainbow-cell > span')].map(box), { model } = worldMapZoom, start = model.state;
-  const place = ([x, y]) => [home.x / width - x / start.width, home.y / height - y / start.height];
-  const step = RAINBOW_STEPS.find((aside) => {
-    model.setHome(...place(aside));
-    const x = model.state.x - start.x, y = model.state.y - start.y; // what the map's edges leave of it
-    return !pins.some((p) => covers.some((c) => p.left + x < c.right && c.left < p.right + x && p.top + y < c.bottom && c.top < p.bottom + y));
-  });
-  worldMapZoom.home(...place(step ?? [0, 0]));
+  const words = [...document.querySelectorAll('#worldMapNodes .rainbow-cell > span')], pins = words.map(box), { model } = worldMapZoom, start = model.state;
+  const { up, down, side } = RAINBOW_YOU, view = model.window, low = here ? (up - down) / 2 : 0; // the pin lower, so that the mark stands in the middle
+  const place = ([x, y]) => [home.x / width - x / start.width, home.y / height - (y + low) / start.height,
+    here ? Math.max(0, up + covers[1].top - view.top - home.y / height * start.height) : 0]; // a region at the map's top edge needs room for its mark
+  const under = (p, x, y) => covers.some((c) => p.left + x < c.right && c.left < p.right + x && p.top + y < c.bottom && c.top < p.bottom + y);
+  let best = { step: [0, 0], hidden: words, cost: Infinity };
+  for (const step of RAINBOW_STEPS) {
+    if (Math.hypot(...step) >= best.cost) break;
+    model.setHome(...place(step));
+    const { x, y } = model.state, px = x + home.x / width * start.width, py = y + home.y / height * start.height; // what the map's edges leave of it
+    if (here && (px < side || px > view.width - side || py + down > view.height - view.bottom || py - up < covers[1].top ||
+      under({ left: px - side, right: px + side, top: py - up, bottom: py }, 0, 0))) continue;
+    const hidden = words.filter((_, at) => under(pins[at], x - start.x, y - start.y));
+    const cost = hidden.length * 1000 + Math.max(0, y) + Math.hypot(...step);
+    if (cost < best.cost) best = { step, hidden, cost };
+  }
+  worldMapZoom.home(...place(best.step));
+  for (const node of best.hidden) node.parentElement.classList.add('tucked');
+  rainbowBridge.tucked = { words: best.hidden, x: model.state.x, y: model.state.y };
 }
 function loadRainbowItems() {
   const search = globalThis.RainbowItemSearch;

@@ -196,10 +196,15 @@ describe('map zoom controller', () => {
     const viewport = new FakeElement(doc), content = new FakeElement(doc);
     Object.assign(viewport, { clientWidth: 200, clientHeight: 280, offsetWidth: 200, offsetHeight: 280 });
     viewport.append(content);
-    const zoom = MapZoom.attach({ viewport, content, cover: true });
+    const onMove = vi.fn();
+    const zoom = MapZoom.attach({ viewport, content, cover: true, onMove });
     zoom.home(0.5, 0.5);
-    vi.unstubAllGlobals();
     expect(content.style.transform).toBe('translate(-100px, 0px) scale(1)');
+    expect(onMove).toHaveBeenLastCalledWith(zoom.model);
+    // The content's top may come 40 px lower than the free part's when a home asks for it.
+    zoom.home(0.5, 0, 40);
+    vi.unstubAllGlobals();
+    expect(content.style.transform).toBe('translate(-100px, 90px) scale(1)');
   });
 
   it('wheel zooms, drag stays bounded, hide and reopen returns to fit', () => {

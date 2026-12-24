@@ -3603,6 +3603,7 @@ async function openWorldMap() {
   $('#worldMapNotice').classList.add('hidden');
   RainbowWorldMap.cancelPendingTap();
   closeWorldMapDetail({ restoreFocus: false });
+  prepareRainbowBridge();
   $('#worldMapOverlay').classList.remove('hidden');
   worldMapZoom?.reset();
   document.body.classList.add('world-map-open');
@@ -6427,6 +6428,7 @@ const worldMapZoom = globalThis.MapZoom?.attach({
   label: '彩虹橋地圖',
   cover: true,
   onGesture: () => RainbowWorldMap.cancelPendingTap(),
+  onMove: (model) => aimRainbowYou(model),
 });
 $('#openWorldMap').onclick = () =>
   void openWorldMap().catch((error) => {

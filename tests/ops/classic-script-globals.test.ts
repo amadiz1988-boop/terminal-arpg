@@ -51,7 +51,7 @@ const consumers = [
       'renderSocialDelta', 'loadSocialOnce', 'parseFld2',
       'ensureMap', 'paintMinimap', 'syncMinimapCanvas', 'ensureOriginalMinimapManager',
       'updateMinimapTargets', 'sampleMinimapTrack',
-      'mountRainbowBridge', 'rainbowMapDetail'],
+      'mountRainbowBridge', 'rainbowMapDetail', 'prepareRainbowBridge', 'aimRainbowYou'],
     writable: ['musicResting', 'musicPlaylistKey', 'musicFailures', 'gfxShown', 'gfxStepped',
       'combatAudioContext', 'musicRetryTimer', 'musicPlaylistIndex', 'musicContext',
       'minimapTelemetryLastAt', 'minimapFreshnessTelemetryLastAt', 'minimapTelemetryLastPosition',

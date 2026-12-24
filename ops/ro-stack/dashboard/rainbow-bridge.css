@@ -31,8 +31,10 @@
 
 /* ---- the map: the window's padding is what the title and the sheet's edge cover (map-zoom.js reads it), so every pin can be pulled clear of them ---- */
 #worldMapOverlay .world-map-stage { position: absolute; inset: 0 0 auto; height: calc(var(--sheet-top) + 28px); box-sizing: border-box; padding: var(--head) 0 30px; overflow: hidden; container-type: size;
-  background: linear-gradient(#6d8fb0, #54c2d8 30%); }
+  background: linear-gradient(#6d8fb0, #54c2d8 30%); user-select: none; -webkit-user-select: none; }
 #worldMapOverlay .world-map-canvas { position: absolute; left: 0; top: 0; width: max(var(--map-min, 760px), 100cqw, 125cqh); aspect-ratio: 1402 / 1122; }
+/* A region at the very top needs room above it: there the picture goes on as its own reflection. */
+#worldMapOverlay .world-map-canvas::before { content: ''; position: absolute; left: 0; bottom: 100%; width: 100%; height: 30%; background: url('/ro/client/world-map/rainbow-world-map-1402.webp') top / 100% auto no-repeat; transform: scaleY(-1); }
 #worldMapOverlay .world-map-image { display: block; width: 100%; height: 100%; pointer-events: none; user-select: none; }
 #worldMapOverlay .world-map-regions { position: absolute; inset: 0; }
 #worldMapOverlay .rainbow-cell { position: absolute; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0; transform: translate(-50%, -50%); font: 700 13px/1 var(--glass-font); white-space: nowrap; }
@@ -40,10 +42,51 @@
 #worldMapOverlay .rainbow-cell.city { font-size: 14px; }
 #worldMapOverlay .rainbow-cell.fits > span { background: rgb(32 98 226 / 96%); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 80%), 0 3px 10px rgb(0 0 0 / 40%); }
 #worldMapOverlay .rainbow-cell.capital { font-size: 17px; }
-#worldMapOverlay .rainbow-cell.capital > span { padding: 9px 10px 8px; box-shadow: inset 0 0 0 2px #ffe2a0, 0 3px 12px rgb(0 0 0 / 50%); }
+#worldMapOverlay .rainbow-cell.capital > span { padding: 9px 10px 8px; box-shadow: inset 0 0 0 1.5px rgb(255 226 160 / 62%), 0 3px 12px rgb(0 0 0 / 50%); }
 #worldMapOverlay .rainbow-cell:is(.picked, .selected) { z-index: 1; }
 #worldMapOverlay .rainbow-cell:is(.picked, .selected) > span { background: #fff; color: #1b2550; box-shadow: 0 0 0 3px #3a7cf0, 0 4px 14px rgb(0 0 0 / 50%); }
-#worldMapOverlay .rainbow-cell.here::after { content: '你'; position: absolute; top: -1px; right: -3px; width: 18px; height: 18px; border-radius: 50%; background: #ffe2a0; color: #3b2a00; font: 700 12px/18px var(--glass-font); }
+#worldMapOverlay .rainbow-cell.tucked { visibility: hidden; }
+/* 「你在這裡」: the player's character on the pin of its region, over every other pin, its words left free. White and bright orange are the mark's own
+ * colours here. It falls in once when the bridge opens, then hops; only transform and opacity move, and a hidden or left page runs none of it. */
+#worldMapOverlay .rainbow-cell.here { z-index: 2; }
+#worldMapOverlay .rainbow-cell.here:not(.picked) > span { background: #fff; color: #7a2500; box-shadow: 0 0 0 2.5px #ff6a13, 0 4px 14px rgb(0 0 0 / 50%); }
+#worldMapOverlay .rainbow-you { position: absolute; left: 50%; bottom: calc(50% + 15px); width: 0; height: 0; font-style: normal; pointer-events: none; }
+#worldMapOverlay .rainbow-cell.capital .rainbow-you { bottom: calc(50% + 18px); }
+#worldMapOverlay .rainbow-you-hop { position: absolute; bottom: 0; left: -60px; display: grid; justify-items: center; width: 120px; transform-origin: 50% 100%; will-change: transform;
+  animation: rainbow-you-drop .95s both, rainbow-you-hop 1.2s .95s infinite; }
+#worldMapOverlay .rainbow-you b { position: relative; margin-bottom: 9px; padding: 6px 9px 5px; border: 2px solid #fff; border-radius: 9px; background: #ff6a13; color: #fff; font: 900 14px/1 var(--glass-font); text-shadow: 0 1px 2px rgb(110 30 0 / 80%); box-shadow: 0 3px 8px rgb(0 0 0 / 45%); }
+#worldMapOverlay .rainbow-you b::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 11px; height: 11px; margin-left: -7px; border: solid #fff; border-width: 0 2px 2px 0; background: linear-gradient(135deg, transparent 48%, #ff6a13 48%); rotate: 45deg; }
+#worldMapOverlay .rainbow-you-figure :is(canvas, svg) { display: block; width: auto; height: 62px; }
+#worldMapOverlay .rainbow-you-figure svg { fill: #ff6a13; stroke: #fff; stroke-width: 3; }
+#worldMapOverlay .rainbow-you-figure circle { fill: #fff; stroke: none; }
+#worldMapOverlay .rainbow-you-ring { position: absolute; z-index: -1; left: -52px; top: -21px; box-sizing: border-box; width: 104px; height: 42px; border: 5px solid #ff6a13; border-radius: 50%; box-shadow: 0 0 0 2px #fff, inset 0 0 0 2px #fff; opacity: 0; will-change: transform, opacity;
+  animation: rainbow-you-land 1.2s .38s, rainbow-you-ring 1.2s 1.67s infinite; }
+@keyframes rainbow-you-drop {
+  0% { transform: translateY(-190px); opacity: 0; animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  12% { opacity: 1; }
+  40% { transform: none; animation-timing-function: ease-out; }
+  48% { transform: scale(1.14, .82); }
+  66% { transform: translateY(-9px) scale(.97, 1.04); animation-timing-function: ease-in; }
+  82% { transform: scale(1.05, .94); }
+  100% { transform: none; }
+}
+@keyframes rainbow-you-hop { /* touches the ground at 60%: the ring's delay is the hop's plus .72s */
+  0% { transform: none; animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  30% { transform: translateY(-13px) scale(.98, 1.03); animation-timing-function: cubic-bezier(.6, 0, .8, .3); }
+  60% { transform: none; animation-timing-function: ease-out; }
+  68% { transform: scale(1.09, .88); }
+  80% { transform: translateY(-2px) scale(.99, 1.02); }
+  90%, 100% { transform: none; }
+}
+@keyframes rainbow-you-land { from { transform: scale(.4); opacity: 1; } 45% { opacity: .85; } to { transform: scale(2.1); opacity: 0; } }
+@keyframes rainbow-you-ring { from { transform: scale(.4); opacity: 1; } 40% { opacity: .85; } 80%, to { transform: scale(1.65); opacity: 0; } }
+#worldMapOverlay .rainbow-aim { position: absolute; z-index: 2; left: -22px; top: -22px; width: 44px; height: 44px; padding: 0; }
+#worldMapOverlay .rainbow-aim i { display: block; width: 34px; height: 34px; margin: 5px; box-sizing: border-box; border: 2.5px solid #fff; border-radius: 50%; background: #ff6a13; box-shadow: 0 3px 10px rgb(0 0 0 / 50%); }
+#worldMapOverlay .rainbow-aim i::after { content: ''; display: block; width: 0; height: 0; margin: 7.5px 0 0 10px; border: solid transparent; border-width: 7px 0 7px 12px; border-left-color: #fff; }
+@media (prefers-reduced-motion: reduce) {
+  #worldMapOverlay .rainbow-you-hop { animation: none; }
+  #worldMapOverlay .rainbow-you-ring { animation: none; opacity: .9; }
+}
 #worldMapOverlay .map-zoom-controls { display: none; }
 
 /* ---- the sheet ---- */

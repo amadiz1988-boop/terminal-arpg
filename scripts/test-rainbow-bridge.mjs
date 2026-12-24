@@ -51,12 +51,13 @@ function page(options = {}, { stored = null, index = dropIndex, phone = PHONES[0
   const zoom = MapZoom.createModel(), [width, height, top] = phone ?? [0, 0, 0]; zoom.setSize(phone && 760, phone && HEIGHT, { width, height, top, bottom: 30 });
   const nodes = new Map(), calls = [], store = new Map(stored === null ? [] : [['rainbowBridgeRecent', stored]]);
   const $ = id => { if (!nodes.has(id)) nodes.set(id, new El('div')); return nodes.get(id); };
-  const context = { console, calls, $, setTimeout, clearTimeout, document: { createElement: tag => new El(tag), querySelectorAll: selector => $('#worldMapNodes').cls('rainbow-cell').flatMap(e => selector.endsWith('> span') ? e.children : [e]) },
+  const context = { console, calls, $, setTimeout, clearTimeout, document: { createElement: tag => new El(tag), querySelector: () => null,
+      querySelectorAll: selector => selector.endsWith('.here') ? $('#worldMapNodes').cls('here') : $('#worldMapNodes').cls('rainbow-cell').flatMap(e => selector.endsWith('> span') ? e.children.filter(c => c.tagName === 'SPAN') : [e]) },
     localStorage: { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) },
     CommandTracking: { boundedAsset: run => run({ throwIfAborted() {} }) }, fetch: async () => ({ ok: true, json: async () => index }),
     localizedItemDisplayName: ({ itemId, name }) => name ?? `道具${itemId}`,
     // The real zoom model in a 393x852 window; `at` is where the map stands on the screen.
-    worldMapZoom: { model: zoom, home: (x, y) => { zoom.setHome(x, y); calls.push(['home', x, y]); } },
+    worldMapZoom: { model: zoom, home: (x, y, over) => { zoom.setHome(x, y, over); calls.push(['home', x, y]); } },
     selectWorldMap: (map, { from = null } = {}) => calls.push(['farm', map, Boolean(from)]), selectTownWorldMap: map => calls.push(['town', map]) };
   context.globalThis = context.window = context;
   context.roAssetResolver = { resolveMonsterAsset: ({ mobId }) => mobId === 1023 ? null : { asset: { webPath: `/mob/${mobId}.png` } }, resolveItemIcon: id => id === 4001 ? null : `/item/${id}.png` };
@@ -85,7 +86,7 @@ const config = page().context.RainbowWorldMapConfig;
 test('every region with an open map has its own named pin, and no two pins touch at the narrowest map', () => {
   const p = page(), families = new Set(p.context.RainbowWorldMap.grid(p.data.worldMap, config).cells.map(c => c.family)), pins = p.$('#worldMapNodes').cls('rainbow-cell');
   assert.equal(pins.length, 34); assert.deepEqual(new Set(pins.map(e => e.dataset.family)), families);
-  const names = pins.map(e => e.textContent);
+  const names = pins.map(e => e.children[0].textContent);
   assert.equal(new Set(names).size, 34); for (const name of names) assert.match(name, /^[\u4e00-\u9fff]{2,6}$/);
   // The box a finger may press: 44 px high, at least 44 wide; the words are 13 px (14 a main city, 17 the capital) in a 20 px wider pill (rainbow-bridge.css).
   assert.equal(config.map.minWidth, 760);
@@ -101,7 +102,7 @@ test('every region with an open map has its own named pin, and no two pins touch
 });
 
 test('the nine main cities stand out, 普隆德拉 most and right under the red-roofed castle; blue pins are the fits; the map opens on the character', () => {
-  const p = page(), marked = cls => p.$('#worldMapNodes').cls(cls).map(e => e.textContent);
+  const p = page(), marked = cls => p.$('#worldMapNodes').cls(cls).map(e => e.children[0].textContent);
   assert.deepEqual(marked('capital'), ['普隆德拉']);
   assert.deepEqual(new Set(marked('city')), new Set(['夢羅克', '吉芬', '斐揚', '艾爾貝塔', '依斯魯得', '艾爾帕蘭', '朱諾', '克魔島']));
   const { x, y } = config.placements.prontera; // the castle stands on x 590..665, y 255..340 of the picture
@@ -115,14 +116,33 @@ test('the nine main cities stand out, 普隆德拉 most and right under the red-
 
 test('wherever the character is, the map opens with its pin in sight and no pin under the title or ×', () => {
   const touch = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, wrong = [];
-  for (const phone of PHONES) for (const family of page().$('#worldMapNodes').cls('rainbow-cell').map(e => [e.textContent, e.dataset.mapIds.split(' ')[0]])) {
+  for (const phone of PHONES) for (const family of page().$('#worldMapNodes').cls('rainbow-cell').map(e => [e.children[0].textContent, e.dataset.mapIds.split(' ')[0]])) {
     const p = page({ current: family[1] }, { phone }), covers = [p.$('#worldMapOverlay .world-map-header h2'), p.$('#closeWorldMap')].map(e => e.box()), [width, height] = phone;
-    const pins = p.$('#worldMapNodes').cls('rainbow-cell'), under = pins.filter(e => covers.some(c => touch(e.box(), c))).map(e => e.textContent), own = p.$('#worldMapNodes').cls('here')[0].box();
+    const pins = p.$('#worldMapNodes').cls('rainbow-cell'), under = pins.filter(e => !e.classes.has('tucked') && covers.some(c => touch(e.box(), c))).map(e => e.children[0].textContent), own = p.$('#worldMapNodes').cls('here')[0].box();
+    // 「你在這裡」 with its hop: 42 px to each side of the pin's middle, 126 above it.
+    const middle = [(own.left + own.right) / 2, (own.top + own.bottom) / 2], mark = { left: middle[0] - 42, right: middle[0] + 42, top: middle[1] - 126, bottom: middle[1] };
+    if (covers.some(c => touch(mark, c)) || mark.left < 0 || mark.right > width || mark.top < covers[1].top) wrong.push([width, family[0], '你在這裡']);
+    if (p.$('#worldMapNodes').cls('tucked').length > (width === 320 ? 3 : 1)) wrong.push([width, family[0], 'too many hidden']);
     if (under.length || own.left < 0 || own.right > width || own.top < 0 || own.bottom > height - 28) wrong.push([width, family[0], ...under]);
   }
   assert.deepEqual(wrong, []);
   // app.js draws the bridge once more right after an arrival has closed it: nothing has a size then.
   const shut = page({}, { phone: null }); assert.ok(shut.calls.length); assert.ok(shut.calls.flat().filter(v => typeof v === 'number').every(Number.isFinite), JSON.stringify(shut.calls));
+});
+
+test('「你在這裡」 stands on the character\'s own region only, keeps its words free, and an arrow at the edge leads back to it', async () => {
+  const p = page(), mark = () => p.$('#worldMapNodes').cls('rainbow-you'), aim = p.$('#worldMapAim'), { model } = p.context.worldMapZoom, move = (x, y) => { model.panBy(x, y); p.context.aimRainbowYou(model); };
+  assert.equal(mark().length, 1); assert.ok(mark()[0].parentElement.classes.has('here')); assert.equal(mark()[0].textContent, '你在這裡');
+  p.context.aimRainbowYou(model); assert.ok(aim.classes.has('hidden'), 'in sight: no arrow');
+  const home = { ...model.state };
+  move(-400, 0); assert.ok(!aim.classes.has('hidden'));
+  const [, x, y] = /translate\((.+)px, (.+)px\)/.exec(aim.style.transform).map(Number);
+  assert.ok(x >= 22 && x < 60 && y > 115 + 22 && y < 309 - 22, `${x},${y}`); // at the left edge, clear of the title and the list
+  p.context.matchMedia = () => ({ matches: true }); p.context.worldMapZoom.reset = () => { model.reset(); p.context.aimRainbowYou(model); };
+  aim.onclick(); assert.deepEqual({ ...model.state }, home); assert.ok(aim.classes.has('hidden'));
+  // No region of the map: no mark, no arrow.
+  const hub = page({ current: 'g8l_hub' }); assert.equal(hub.$('#worldMapNodes').cls('rainbow-you').length, 0);
+  hub.context.worldMapZoom.model.panBy(-400, 0); hub.context.aimRainbowYou(hub.context.worldMapZoom.model); assert.ok(hub.$('#worldMapAim').classes.has('hidden'));
 });
 
 test('one name per map everywhere: shared names take their number, code names a Chinese one, twice changes nothing', () => {
