@@ -86,17 +86,15 @@ function attachCardArtPreviewData(node, item, resolved) {
   return art;
 }
 function attachItemDetailData(node, item, resolved) {
-  const art = descriptionArtOf(resolved);
-  if (!art) return null;
-  const asset = art.asset;
-  node.dataset.cardArtSource = asset.webPath;
+  const art = descriptionArtOf(resolved), asset = art?.asset; // no picture: the window still opens, for the bag shows no names
+  node.dataset.cardArtSource = asset?.webPath ?? '';
   node.dataset.cardArtName = localizedItemDisplayName(item);
-  node.dataset.cardArtItemId = String(resolved.itemId ?? item.itemId ?? '');
-  node.dataset.cardArtWidth = String(Number(asset.sourceWidth) || 32);
-  node.dataset.cardArtHeight = String(Number(asset.sourceHeight) || 32);
-  node.dataset.itemAssetRole = art.role;
-  node.dataset.itemDescription = resolved.description ?? item.description ?? '';
-  node.dataset.itemCategory = item.category ?? resolved.category ?? '';
+  node.dataset.cardArtItemId = String(resolved?.itemId ?? item.itemId ?? '');
+  node.dataset.cardArtWidth = String(Number(asset?.sourceWidth) || 32);
+  node.dataset.cardArtHeight = String(Number(asset?.sourceHeight) || 32);
+  node.dataset.itemAssetRole = art?.role ?? '';
+  node.dataset.itemDescription = resolved?.description ?? item.description ?? '';
+  node.dataset.itemCategory = item.category ?? resolved?.category ?? '';
   node.dataset.itemBinId = item.binId ?? '';
   node.dataset.itemKey = item.itemKey ?? '';
   node.dataset.itemAction =
@@ -106,7 +104,7 @@ function attachItemDetailData(node, item, resolved) {
         ? item.equipped ? 'unequip' : item.canEquip === false ? '' : 'equip'
         : item.usable ? 'use' : '';
   node.__roItemDetail = { item, resolved };
-  return asset;
+  return asset ?? null;
 }
 
 function cardArtTouchMode() {
@@ -179,6 +177,7 @@ function openCardArtPreview(anchor, forceMobile = cardArtTouchMode()) {
   if (model && window.roAssetResolver)
     void roItemDetail.loadIndexedDescription(preview, model, (id) => window.roAssetResolver.loadItemDescription(id),
       () => cardArtPreviewAnchor === sourceNode && !preview.classList.contains('hidden'));
+  globalThis.showWornComparison?.(detail, sourceNode, forceMobile); // against what is worn, further down this file; no arguments: put away
   const actionButton = $('#cardArtPreviewAction');
   const fallbackAction = sourceNode.dataset.blockedReason
     ? ''
@@ -188,11 +187,9 @@ function openCardArtPreview(anchor, forceMobile = cardArtTouchMode()) {
   actionButton.dataset.itemAction = action;
   const actionLabel = action === 'card'
     ? '插入卡片'
-    : action === 'equip'
-      ? '穿上裝備'
-      : action === 'unequip'
-        ? '卸下裝備'
-        : '使用道具';
+    : action === 'equip' || action === 'unequip'
+      ? globalThis.wearWord?.(detail.item) ?? (action === 'equip' ? '穿上' : '卸下')
+      : '使用道具';
   actionButton.textContent = actionLabel;
   actionButton.setAttribute('aria-label', actionLabel);
   actionButton.title = actionLabel;
@@ -204,11 +201,10 @@ function openCardArtPreview(anchor, forceMobile = cardArtTouchMode()) {
   preview.classList.remove('hidden');
   preview.setAttribute('role', forceMobile || action ? 'dialog' : 'tooltip');
   if (forceMobile) {
-    preview.setAttribute('aria-modal', 'true');
-    cardArtPreviewReturnFocus = document.activeElement;
+    // A sheet from below, not a modal: the list above it stays usable, the next item changes what it shows.
+    if (document.activeElement !== $('#cardArtPreviewClose')) cardArtPreviewReturnFocus = document.activeElement;
     $('#cardArtPreviewClose')?.focus({ preventScroll: true });
   } else {
-    preview.removeAttribute('aria-modal');
     positionCardArtPreview(sourceNode.closest('.inventory-item') ?? sourceNode);
   }
 }
@@ -220,6 +216,7 @@ function closeCardArtPreview({ restoreFocus = true } = {}) {
   preview.classList.add('hidden');
   preview.classList.remove('mobile', 'anchored');
   $('#cardArtPreviewImage').removeAttribute('src');
+  globalThis.showWornComparison?.();
   cardArtPreviewAnchor = null;
   if (wasMobile && restoreFocus && cardArtPreviewReturnFocus instanceof HTMLElement)
     cardArtPreviewReturnFocus.focus({ preventScroll: true });
@@ -296,10 +293,12 @@ function setupCardArtPreview() {
     }
     if (
       event.target.closest?.('[data-card-preview-close]') ||
-      event.target === $('#cardArtPreview')
+      ($('#cardArtPreview')?.classList.contains('mobile') && !event.target.closest?.('#cardArtPreviewPanel'))
     )
       closeCardArtPreview();
   });
+  // The handle: a drag down that ends anywhere still counts as its click.
+  $('#cardArtPreviewClose')?.addEventListener('pointerdown', (event) => event.currentTarget.setPointerCapture(event.pointerId));
   $('#cardArtPreviewAction')?.addEventListener('click', () => {
     if (inventoryLoading) return;
     const source = cardArtPreviewAnchor?.closest('.inventory-item') ?? cardArtPreviewAnchor;
@@ -550,6 +549,19 @@ function currentShowcaseLayers() {
     characterShowcase.equipment,
   );
 }
+// Marks on an equipment picture: the refine capsule, and one dot per card slot (full = a card in it). Cards 254 / 255 are a maker's signature, not cards.
+function gearMarks(item, resolved) {
+  const marks = [], refine = Number(item.refine ?? 0), slots = Math.min(4, Number(resolved?.slots ?? item.slots ?? 0) || 0);
+  if (refine > 0) marks.push(Object.assign(document.createElement('em'), { textContent: `+${refine}` }));
+  if (slots > 0) {
+    const cards = [254, 255].includes(Number(item.cardIds?.[0])) ? 0 : (item.cardIds ?? []).filter(id => Number(id) > 0).length, dots = document.createElement('u');
+    dots.title = `卡片洞 ${slots}，已插 ${Math.min(cards, slots)}`;
+    dots.append(...Array.from({ length: slots }, (_, i) => Object.assign(document.createElement('i'), { className: i < cards ? 'is-full' : '' })));
+    marks.push(dots);
+  }
+  return marks;
+}
+// The bag of the 道具 and 裝備 pages: a picture per item; count, refine, place, lock and 穿 are marks on it, the name is for screen readers (a tap shows it).
 function renderInventoryList(target, category) {
   if (inventoryLoading) {
     const loading = document.createElement('p');
@@ -559,7 +571,7 @@ function renderInventoryList(target, category) {
     target.replaceChildren(loading);
     return;
   }
-  const filtered = inventoryItems.filter((item) => item.category === category);
+  const filtered = bagRows(category);
   target.replaceChildren(
     ...(filtered.length
       ? filtered
@@ -617,6 +629,17 @@ function renderInventoryList(target, category) {
               ? '點一下看說明'
               : '此物品不可使用';
       const icon = createItemIcon(item, resolvedItem);
+      const mark = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+      if (cardArt) icon.replaceChildren(Object.assign(document.createElement('img'), { src: cardArt.source, alt: '', loading: 'lazy', decoding: 'async' }));
+      icon.classList.toggle('gear-card', Boolean(cardArt));
+      icon.classList.add('gear-box');
+      if (item.category === 'equipment') icon.append(...gearMarks(item, resolvedItem));
+      const place = item.category === 'card' && cardPlaces.find(([location]) => (resolvedItem?.equipLocations ?? item.equipLocations ?? []).includes(location));
+      if (place) icon.append(mark('em', place[1]));
+      if (Number(item.fv) === 1) icon.append(Object.assign(mark('q', '★'), { title: '已上鎖' }));
+      if (item.equipped) icon.append(mark('s', '穿'));
+      if (Number(item.amount) > 1) icon.append(mark('strong', Number(item.amount).toLocaleString('en-US')));
+      node.classList.toggle('is-blocked', Boolean(item.equipRestriction));
       if (cardArt) {
         const trigger = document.createElement('button');
         trigger.type = 'button';
@@ -645,7 +668,7 @@ function renderInventoryList(target, category) {
 }
 function renderInventory() {
   renderInventoryList($('#inventoryList'), inventoryCategory);
-  renderInventoryList($('#equipmentInventoryList'), 'equipment');
+  renderGearBag();
 }
 function equippedItemEntries() {
   return inventoryItems.filter((item) => item.category === 'equipment' && item.equipped).map(itemEquipmentEntry);
@@ -677,7 +700,6 @@ function setInventory(items = [], pushed = false) {
   inventoryItems = inventoryLoading ? [] : globalThis.GhostIslandItemOptimistic?.project(items, optimisticItemActions.values()) ?? items;
   if (globalThis.hallOwed?.('bag', () => setInventory(items, pushed))) return; // others read inventoryItems at once
   setInventory.drawn = plain ? { items, at: Date.now() } : null;
-  $('#inventoryTotal').textContent = inventoryLoading ? '載入中' : `${inventoryItems.length} 種`;
   renderInventory();
 }
 function taskInProgress() {

@@ -85,7 +85,7 @@ test('accepted READY mount resumes verified state and ignores stale callbacks',a
     MerchantController:Controller,window:{addEventListener:(key,fn)=>listeners.set(key,fn)},
     registerServiceEntry:(kind,entry)=>{assert.equal(kind,'MERCHANT');registered=entry;},
     merchantSurface:()=>({isConnected:true,render(){},querySelector:()=>({})}),
-    openSurface:()=>opened++,closeSurface:()=>closed++,
+    openSurface:()=>opened++,closeSurface:()=>closed++,takeWish:()=>false,
   });
   assert.equal(registered.preview,true); // G8L-197 main keeps the preview mount
   const fresh={charId:7,consistent:true};current=false;

@@ -112,7 +112,7 @@ const CHECKS = {
   async leave(transform) {
     const [never, covered] = [await open(false), await run(true, false, transform)];
     assert.deepEqual(covered.now, never.now, '蓋住期間：資料、去重編號、音效、擊殺特效、地圖樣本都是當下');
-    assert.ok(never.now.sound >= 2 && never.now.kicked, '這一串真的有音效、有擊殺');
+    assert.ok(never.now.sound >= 2 && never.now.kicked, `這一串真的有音效、有擊殺：${JSON.stringify(never.now)}`);
     assert.deepEqual(covered.touched, [], '蓋住時大廳一個字都沒動'); assert.equal(covered.rowsOnPage, 0, '紀錄列不在頁面上');
     assert.equal(covered.rows, 220); assert.equal(covered.bottom, true); assert.equal(covered.owing, 0, '欠的都還了');
     assert.deepEqual(covered.battle, never.battle, '戰鬥訊息窗是同一頁'); assert.equal(covered.battle.length, 40);

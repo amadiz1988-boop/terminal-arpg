@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import * as http from '../ops/ro-stack/dashboard/http-read.mjs';
 import {ReasonText} from '../ops/ro-stack/dashboard/reason-text.generated.mjs';
+import {auctionLifeExpression} from './lib/service-page-source.mjs';
 import {dashboardModuleScriptUrl, dashboardModuleUrl, readDashboardTestFile} from './lib/dashboard-asset-version-test.mjs';
 
 const root = process.env.AUCTION_ENTRY_TEST_ROOT || fileURLToPath(new URL('../ops/ro-stack',import.meta.url));
@@ -36,7 +37,7 @@ test('auction card has no auction-only click pre-gate',()=>{
  assert.ok(!/ownership|getControllerState|controller\.liveStatus/.test(shell));
 });
 test('auction registration has a close callback that clears its surface',()=>{
- assert.match(shell,/registerServiceEntry\('AUCTION', \{preview:true, close\(\) \{ if \(auctionHost\) auctionHost\.textContent = '';/);
+ assert.match(shell,/registerServiceEntry\('AUCTION', \{preview:true, close\(\) \{ mounted\?\.dispose\(\); mounted = null; if \(auctionHost\) auctionHost\.textContent = '';/);
 });
 test('auction registers through the shared service entry with the g8l_hub AUCTION mount check',()=>{
  assert.match(shell,/import \{registerServiceEntry\} from '\.\/service-entry\.mjs'/);
@@ -46,13 +47,10 @@ test('auction registers through the shared service entry with the g8l_hub AUCTIO
 test('fixture shape unchanged',()=>{assert.equal(fixture().controller.liveStatus.phase,'IDLE');});
 
 async function live(raw, pending=null) {
- const client={raw,pending,refresh:async()=>{},detach(){},acceptPush(value){this.raw=value;return true;}};
- const context={...http,ReasonText,createAuctionClient:()=>client,auctionProjection:value=>value,
- CommandTracking:globalThis.CommandTracking,connectServicePush:()=>({stop(){}}),
- localStorage:{getItem:()=>null},fetch:async()=>({ok:false,json:async()=>({})}),location:{assign(){}},window:new EventTarget(),
- document:{createElement:()=>({}),body:{append(){}},querySelector(){throw Error('unexpected error branch');}},setTimeout,clearTimeout};
- await vm.runInNewContext('(async()=>{'+bootstrap.replace(/^\uFEFF?import [^\r\n]*\r?\n/gm,'')+'})()',context);
- return context.window.AUCTION_LIVE;
+ const client={raw,pending,refresh:async()=>{},reconcile:async()=>null,detach(){},acceptPush(value){this.raw=value;return true;}};
+ const life=vm.runInNewContext(auctionLifeExpression(bootstrap),{ReasonText,createAuctionClient:()=>client,auctionProjection:value=>value,CommandTracking:globalThis.CommandTracking})({
+  document:{querySelector(){throw Error('unexpected error branch');}},window:new EventTarget(),connectServicePush:()=>({stop(){}}),showPage(){}});
+ await life.opened;return life.live;
 }
 const raw=()=>({consistent:true,map:'g8l_hub',zeny:100,weight:0,maxWeight:1000,items:{}});
 const att={id:1,state:'UNCLAIMED',zeny:10};
@@ -68,20 +66,16 @@ function note(raw,pending=null) {
  const element={};vm.runInNewContext(noteLine,{LIVE:{client:{raw,pending}},document:{querySelector:()=>element}});return element.textContent;
 }
 test('existing UI removes world-tree trading lock text when gate snapshot is ready',()=>{
- assert.equal(note(raw()),'交易以伺服器收據為準');assert.match(note({...raw(),map:'prontera'}),/需位於世界樹/);
+ assert.equal(note(raw()),'');assert.match(note({...raw(),map:'prontera'}),/需位於世界樹/);
  assert.match(note({...raw(),consistent:false}),/暫停交易/);assert.match(note(raw(),{}),/待確認/);
 });
-test('live HTML loads live bootstrap and contains no permanent trading lock',()=>{
- const html=read('dashboard/poc/auction-v1/live.html');
- // PR326: module src and the queryless import-map alias must both match the actual content hash.
- const entry=dashboardModuleScriptUrl(html,'poc/auction-v1/live-bootstrap.mjs','/poc/auction-v1/live.html');
- assert.equal(dashboardModuleUrl('./live-bootstrap.mjs',html,'/poc/auction-v1/live.html'),entry);
- const stale=html.replace(/(src="\.\/live-bootstrap\.mjs\?v=)[a-f0-9]{16}/,'$10000000000000000');
- assert.notEqual(stale,html,'the actual module entry must be content-versioned');
- assert.throws(()=>dashboardModuleScriptUrl(stale,'poc/auction-v1/live-bootstrap.mjs','/poc/auction-v1/live.html'),/content URL/);
- const unmapped=html.replace(/<script type="importmap"[^>]*>[\s\S]*?<\/script>/,'');
- assert.throws(()=>dashboardModuleScriptUrl(unmapped,'poc/auction-v1/live-bootstrap.mjs','/poc/auction-v1/live.html'),/import map/);
- assert.ok(!html.includes('傳送入口尚未接妥'));
+test('the game page opens the auction module by its content version; the old address only forwards',()=>{
+ const html=read('dashboard/index.html');
+ // PR326: the module the shell imports must match the actual content hash.
+ const entry=dashboardModuleUrl('./poc/auction-v1/live-bootstrap.mjs',html,'/auction-shell.mjs');
+ assert.match(entry,/live-bootstrap\.mjs\?v=[a-f0-9]{16}$/);assert.match(shell,/import\('\.\/poc\/auction-v1\/live-bootstrap\.mjs'\)/);
+ const old=read('dashboard/poc/auction-v1/live.html');assert.match(old,/<script src="\/poc\/live-redirect\.js/);assert.ok(!/<script(?![^>]*src=)/.test(old),'CSP: no inline script');
+ assert.ok(!app.includes('傳送入口尚未接妥'));
 });
 for(const [name,change,expected,postCount] of [
  ['World Tree consistent',()=>{},/NATIVE_TEST_REJECT/,1],

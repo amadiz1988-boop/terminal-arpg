@@ -8,6 +8,7 @@ vi.mock('../../ops/ro-stack/dashboard/krm-frozen-shared.mjs', () => {
     dataset: Record<string, string> = {};
     style = {};
     className = '';
+    classList = {add: (name: string) => {this.className += ` ${name}`;}};
     textContent = '';
     constructor(public tagName = 'div') {super();}
     append(...nodes: Element[]) {this.children.push(...nodes);}
@@ -24,11 +25,21 @@ vi.mock('../../ops/ro-stack/dashboard/krm-frozen-shared.mjs', () => {
   const create = (tag: string, className = '', text = '') => Object.assign(new Element(tag), {className, textContent: text});
   return {create, zeny: (value: number) => `${value} Zeny`, openSurface: vi.fn(), closeSurface: vi.fn(),
     merchantFilm: () => Object.assign(create('video'), {voice: create('audio')}), merchantCheer: vi.fn(),
-    forgeSoundToggle: () => create('button'), roWindow: () => {
-      const frame = create('div'); frame.append(create('span', 'town-service-preview-tag')); return frame;
-    }, itemIcon: () => create('img'), tabs: () => create('div'),
-    previewBagWindow: () => ({frame: create('div'), render() {}}), quantityDialog: vi.fn(), tradeConfirmDialog: vi.fn(), bindDoubleActivate: vi.fn(),
+    forgeSoundToggle: () => create('button'), itemIcon: () => create('img'), bindDoubleActivate: vi.fn(),
     displayItem: (item: unknown) => item};
+});
+// The shared frame and the shared sell list have their own tests; here only their places in the page.
+vi.mock('../../ops/ro-stack/dashboard/service-shell.mjs', async () => {
+  const {create} = await import('../../ops/ro-stack/dashboard/krm-frozen-shared.mjs');
+  return {serviceDialog: vi.fn(), createServiceShell: ({stage}: {stage: (film: unknown) => void}) => {
+    const root = create('div'), film = create('div'), nav = create('nav'), body = create('div'), foot = create('div');
+    stage(film); root.append(film, nav, body, foot);
+    return {root, nav, body, foot, setPlate() {}, selectTab() {}, dispose: vi.fn()};
+  }};
+});
+vi.mock('../../ops/ro-stack/dashboard/bag-tidy.mjs', async () => {
+  const {create} = await import('../../ops/ro-stack/dashboard/krm-frozen-shared.mjs');
+  return {takeWish: () => false, createSellPart: () => ({element: create('div'), running: false, update() {}, close: vi.fn()})};
 });
 
 import {merchantSurface, mountMerchant} from '../../ops/ro-stack/dashboard/merchant-frozen-ui.mjs';

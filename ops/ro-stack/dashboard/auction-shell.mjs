@@ -1,12 +1,14 @@
 import {registerServiceEntry} from './service-entry.mjs';
 import {mailHintSummary} from './auction-client.mjs';
 import {auctionQuery} from './service-rotation.mjs';
+import {toWorldTree} from './service-back.mjs';
+import {takeLink} from './service-link.mjs';
+import {loadStyle} from './service-shell.mjs';
 
 // G8L-112: the World Tree auction card uses the same shared service entry as Merchant/Refine/Kafra/
 // Card Synthesis (registerServiceEntry below -> ServiceEntrySession.enter -> Native service_enter, which stops
 // idling and moves the character, with the Heimdall travel film). No auction-only pre-gate intercepts the click.
 
-// Full-page same-origin navigation preserves Dashboard's DENY frame policy.
 async function refreshBadge() {
   if (document.hidden || document.querySelector('#game')?.classList.contains('hidden')) return;
   try {
@@ -32,17 +34,16 @@ function applyMailEvent(detail) {
 }
 window.addEventListener('native:mail', ({detail}) => applyMailEvent(detail));
 window.addEventListener('auction:mail-loaded', ({detail}) => applyMailSummary(detail));
-export function openAuction(tab = 'market') {
-  location.assign('/poc/auction-v1/live.html?tab=' + (tab === 'mail' ? 'mail' : 'market') + auctionQuery());
-}
 // G8L-112: the main-screen Mail tab is the standalone mail panel (mail-panel.mjs); it never opens the auction page.
 // ServiceEntrySession owns receipt, pushed-live and complete-media gates.
 // A same-Hub pending mount remains inert until its activation callback is called.
-let auctionHost = null;
+let auctionHost = null, mounted = null;
 // Same close contract as the sibling services: clear the inert pending surface when the session leaves.
-registerServiceEntry('AUCTION', {preview:true, close() { if (auctionHost) auctionHost.textContent = ''; auctionHost = null; }, mount({host, snapshot, entry, pending, isCurrent}) {
+registerServiceEntry('AUCTION', {preview:true, close() { mounted?.dispose(); mounted = null; if (auctionHost) auctionHost.textContent = ''; auctionHost = null; }, mount({host, snapshot, entry, pending, isCurrent}) {
   auctionHost = host;
-  const activate = (_snapshot, confirmedEntry = entry) => {
+  const program = Promise.all([import('./poc/auction-v1/live-bootstrap.mjs'), loadStyle('/poc/auction-v1/styles.css')]);
+  void program.catch(() => {}); // activate reports it
+  const activate = async (_snapshot, confirmedEntry = entry) => {
     if (!isCurrent()) return;
     const s = confirmedEntry?.receipt;
     // Like ZC_AUCTION_WINDOWS, arrival opens the window; the market owns its separate list read.
@@ -50,9 +51,10 @@ registerServiceEntry('AUCTION', {preview:true, close() { if (auctionHost) auctio
         s?.operation !== 'SERVICE_ENTER' || s.status !== 'CONFIRMED' || s.ready !== true ||
         !(s.serviceKind === 'AUCTION' && s.npcName === 'G8L_HubAuction' && s.targetMap === 'g8l_hub'))
       throw Error('AUCTION_ENTRY_NOT_READY');
-    // Clear the settled service view so closing the full-page auction returns home.
-    if (window.ServiceEntryContext.navigate('quests') === false) throw Error('AUCTION_ENTRY_BUSY');
-    openAuction('market');
+    const [{mountAuction}] = await program;
+    if (!isCurrent()) return;
+    mounted?.dispose(); host.textContent = '';
+    mounted = mountAuction(host, {query: takeLink('auction') ?? 'tab=market' + auctionQuery(), onClose: toWorldTree});
   };
   if (pending) { host.textContent = '正在確認拍賣場入口'; return activate; }
   return activate(snapshot);

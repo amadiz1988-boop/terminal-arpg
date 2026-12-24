@@ -43,6 +43,8 @@ function measurePage(panelId) {
     // Covered = the bottom bar is what a tap at the card's lower edge hits (transient toasts are not layout).
     tailHit: !!hit && !bar.contains(hit), hitBy: hit ? hit.tagName + '.' + String(hit.className).slice(0, 40) : null, probe: tr ? [tr.left + tr.width / 2, probeY] : null,
     scrollable: document.documentElement.scrollHeight > innerHeight + 1,
+    // The row kept free for the chat key above the bar (0 when there is none): a plate as high as the screen ends above it.
+    chatLane: (() => { const probe = Object.assign(document.createElement('i'), { style: 'position:absolute;height:var(--chat-dock-lane, 0px)' }); panel.append(probe); const h = probe.getBoundingClientRect().height; probe.remove(); return h; })(),
   };
 }
 

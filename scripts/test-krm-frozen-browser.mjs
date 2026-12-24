@@ -70,7 +70,9 @@ try{
   const context=await browser.newContext({viewport,reducedMotion:'reduce'});
   const pages=[],errors=[];
   for(const mode of ['reference','restored']){const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(`http://127.0.0.1:18940/${mode}`);await page.waitForFunction(()=>window.comparisonReady);pages.push(page);}
-  for(const service of ['merchant','refine']){
+  // 精煉 left this comparison on 12/24: it wears the shared service frame now (user: 「統一 UI」), so the frozen look is no longer its reference.
+  // Its behaviour (risk, cancel, one POST, 返回, 再次精煉) stays in test-krm-release-browser.mjs, its layout in test-refine-mobile-list-browser.mjs.
+  for(const service of ['merchant']){
    const metrics=[];
    for(let i=0;i<pages.length;i++){
     const page=pages[i];await page.evaluate(type=>window.renderService(type),service);
@@ -104,42 +106,8 @@ try{
     await restored.locator('.forge-sound').click();await restored.waitForFunction(()=>!document.querySelector('.merchant-film').voice.paused);
     await restored.evaluate(()=>{const v=document.querySelector('.merchant-film');window.savedVoice=v.voice;v.merchantCleanup();});
     assert.equal(await restored.evaluate(()=>savedVoice.paused&&!savedVoice.getAttribute('src')),true);
-   }else{
-    await restored.locator('.forge-list-toggle').click();assert.equal(await restored.locator('.forge-list').evaluate(e=>e.classList.contains('collapsed')),true);
-    await restored.locator('.forge-list-toggle').click();await restored.locator('.forge-list-row').first().click();assert.equal(await restored.locator('.refine-button').isEnabled(),true);
-    await pages[0].locator('.forge-list-row').first().click();
-    for(const page of pages)assert.equal(await page.locator('.forge-stage').getAttribute('data-phase'),'ready');
-    const controls=async page=>page.evaluate(()=>Object.fromEntries(['.forge-slot-item','.forge-slot-material','.forge-plate','.refine-button','.forge-list','.forge-again','.forge-return'].map(s=>{
-      const el=document.querySelector(s),r=el.getBoundingClientRect(),origin=document.querySelector('.forge-window').getBoundingClientRect();return [s,{rect:[r.x-origin.x,r.y-origin.y,r.width,r.height].map(v=>Math.round(v*100)/100),font:getComputedStyle(el).font}];
-    })));
-    assert.deepEqual(await controls(pages[0]),await controls(restored),'selected controls differ');
-    for(let i=0;i<pages.length;i++)await pages[i].locator('.town-service-surface').screenshot({path:path.join(output,`${viewport.width}-refine-selected-${i?'restored':'reference'}.png`)});
-    // Animation geometry is driven directly by a synthetic receipt controller.
-    // This never proves risk confirmation or product submission is available.
-    await pages[0].locator('.refine-button').click();
-    const visualSubmit=()=>{const c=window.controller;c.select(c.snapshot.items[0],c.snapshot.items[0].options[0],false,c.snapshot.services[0]);return c.submit();};
-    await restored.evaluate(visualSubmit);
-    for(const page of pages)assert.equal(await page.locator('.forge-stage').getAttribute('data-phase'),'process');
-    for(const page of pages)await page.waitForFunction(()=>document.querySelector('.forge-stage').dataset.phase==='result-success');
-    await restored.waitForTimeout(700);
-    assert.deepEqual(await controls(pages[0]),await controls(restored),'result controls differ');
-    for(let i=0;i<pages.length;i++)await pages[i].locator('.town-service-surface').screenshot({path:path.join(output,`${viewport.width}-refine-success-${i?'restored':'reference'}.png`)});
-    const submitted=await restored.evaluate(()=>window.submissions);await restored.locator('.forge-return').click();assert.equal(await restored.evaluate(()=>window.submissions),submitted);
-    await restored.evaluate(visualSubmit);await restored.waitForFunction(()=>document.querySelector('.forge-stage').dataset.phase==='result-success');
-    await restored.locator('.forge-again').click();await restored.getByRole('dialog',{name:'精煉方式'}).waitFor();
-    assert.equal(await restored.evaluate(()=>window.submissions),submitted+1);
-    assert.equal(await restored.getByRole('button',{name:'確定精煉',exact:true}).isEnabled(),true);
-    await restored.getByRole('dialog').getByRole('button',{name:'返回'}).click();
-    await restored.evaluate(()=>{window.controller.snapshot.items[0].options.push({...window.controller.snapshot.items[0].options[0],costType:1});});
-    await restored.locator('.forge-list-row').first().click();await restored.locator('.refine-button').click();
-    assert.equal(await restored.getByRole('dialog').getByRole('radio').count(),2);
-    await restored.getByRole('dialog').getByRole('radio').nth(1).check();
-    assert.equal(await restored.getByRole('button',{name:'確定精煉',exact:true}).isEnabled(),true);
-    await restored.getByRole('button',{name:'確定精煉',exact:true}).click();await restored.waitForFunction(()=>document.querySelector('.forge-stage').dataset.phase==='result-success');
-    assert.equal(await restored.evaluate(()=>window.submissions),submitted+2);
-
    }
-   evidence.push({viewport,service,geometryEqual:differences.length===0,differences,controls:service==='refine'?['selected','process','success','back-no-submit','again-dialog-before-submit','multi-option-dialog','synthetic-result-animation-only']:['buy-sell','camera-boundaries','sound-toggle','voice-cleanup'],reference:metrics[0],restored:metrics[1]});
+   evidence.push({viewport,service,geometryEqual:differences.length===0,differences,controls:['buy-sell','camera-boundaries','sound-toggle','voice-cleanup'],reference:metrics[0],restored:metrics[1]});
   }
   assert.deepEqual(errors,[]);
   await context.close();

@@ -496,7 +496,7 @@ function noticeHarness(entry, machineIndex = 0) {
     let selectedRedeem = 'storage:3', redeemAmount = 1;
     const gachaHub = { onHub: () => liveEntry ? liveEntry.onHub === true : null, recovery: () => null };
     ${part('const closedReason =', 'const save =')}
-    ${part('function renderGacha()', "document.querySelectorAll('#pages button')").replace('function renderExchangeIOS(', 'function realRenderExchangeIOS(')}
+    ${part('const machineName =', 'function showPage(').replace('function renderExchangeIOS(', 'function realRenderExchangeIOS(')}
     return { renderGacha, renderExchange, setEntry: value => { liveEntry = value; },
       setMessage: value => { transactionMessage = value; } };
   })()`, { LIVE: true, entry, client, machineIndex, el: node, $: () => root, playFilm() {}, pendingControls() {},
@@ -509,7 +509,7 @@ function noticeHarness(entry, machineIndex = 0) {
     window: { roAssetResolver: { resolveItemAsset: () => ({ name: '卡片' }) } } });
   const all = (n = root) => typeof n === 'object' ? [n, ...n.children.flatMap(c => all(c))] : [];
   return { ...page, client, hints: () => all().filter(n => n.className === 'hint').map(n => n.textContent),
-    buttons: () => all().filter(n => n.tag === 'button' && n.className === 'pull') };
+    buttons: () => all().filter(n => n.tag === 'button' && /\bpull\b/.test(n.className)) };
 }
 async function noticeEntry(draw = true, redeem = true) {
   return readGachaEntry(account, async () => ({ fresh: true, map: 'g8l_hub' }), { enabled: true,
@@ -662,7 +662,7 @@ function batchHarness({ snapshots, outcomes }) {
   const a = appSource.indexOf('async function settleLive('), b = appSource.indexOf('function renderPages()', a);
   const sent = [], reveals = [];
   let snapIdx = 0;
-  const ctx = { LIVE: true, liveEntry: { available: true, accountId: 1, charId: 2, native: { admission: { service_gacha_redeem: true } } },
+  const ctx = { LIVE: true, machineKeys: () => ['head_top_a'], liveEntry: { available: true, accountId: 1, charId: 2, native: { admission: { service_gacha_redeem: true } } },
     client: { pending: null }, redeemSnapshot: null, cardCatalog: {}, Object, JSON, Number, setTimeout, sent, reveals, outcomes, gachaHub: { onHub: () => true, recovery: () => null }, page: 'exchange', AbortController, addEventListener() {},
     refreshEntry: async () => { ctx.redeemSnapshot = snapshots[Math.min(snapIdx++, snapshots.length - 1)]; return true; },
     gachaRedeemChoices: (snap) => snap.rows.map(row => ({ source: row.source, tier: 'NORMAL', row: Object.assign(row, { [row.source === 'storage' ? 'storageIndex' : 'inventoryIndex']: row.idx }) })),

@@ -27,7 +27,7 @@ const mutants = [
   ['opening-busy-not-visible', bootstrap, 'if (retryButton) retryButton.disabled = true;', 'if (retryButton) retryButton.disabled = false;'],
   ['opening-timeout-keeps-busy', bootstrap, '} finally { if (lifetime === origin) opening = false; }', '} finally { if (lifetime === origin) opening = true; }'],
   ['opening-cancel-redraws-error', bootstrap, 'catch (error) {\n    if (!owns()) return;', 'catch (error) {'],
-  ['opening-close-can-reenter', bootstrap, "const close = () => { suspend();", 'const close = () => {'],
+  ['opening-close-can-reenter', bootstrap, 'closed = true; lifetime.abort(); client.detach();', 'client.detach();'],
   ['opening-timeout-code-leaks', bootstrap, "READ_TIMEOUT: '讀取逾時，請按「重新整理」手動再讀一次。',", "READ_TIMEOUT: 'READ_TIMEOUT',"],
 ];
 const hook = join(directory, 'hook.mjs');

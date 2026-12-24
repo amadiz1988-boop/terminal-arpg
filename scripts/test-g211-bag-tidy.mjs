@@ -39,6 +39,15 @@ test('sell lines: everything with a price, dearest first; only plain unlocked ju
   for (const [over, group, valuable] of [[{itemId: 999999, category: 'card'}, '卡片', true], [{itemId: 1201, category: 'equipment', refine: 4}, '裝備', true], [{itemId: 501, category: 'consumable'}, '消耗', false], [{itemId: 984}, '其他', false]])
     { const l = one(over); assert.deepEqual([l.group, l.valuable, l.ticked], [group, valuable, false]); assert.ok(GROUPS.includes(l.group)); }
 });
+test('a shop just opened: a row without its kind takes it from the page\'s own bag; with no word at all it is asked about', async () => {
+  const {withLock} = await import('../ops/ro-stack/dashboard/item-lock.mjs'), bare = {inventoryIndex: 4, itemId: 1505, amount: 1}, before = globalThis.lastState;
+  try {
+    globalThis.lastState = {inventory: [{inventoryIndex: 4, itemId: 1505, category: 'equipment', fv: 1}, {inventoryIndex: 5, itemId: 1505, category: 'card'}]};
+    assert.deepEqual(withLock(bare), {...bare, category: 'equipment', fv: 1}); assert.equal(withLock({...bare, fv: 0}).fv, 0, 'a pushed lock is not overwritten');
+    globalThis.lastState = undefined; const row = withLock(bare); assert.deepEqual(row, bare);
+    const [line] = sellLines([row], [{inventoryIndex: 4, itemId: 1505, amount: 1, unitPrice: 9, locked: false, plain: true}]); assert.deepEqual([line.valuable, line.ticked], [true, false]);
+  } finally { globalThis.lastState = before; }
+});
 test('merchant snapshot: the lock travels on the sell row, the identity stays home', () => {
   const inv = (inventoryIndex, id) => ({inventoryIndex, inventoryGeneration: 7, itemId: 914, amount: 1, ...(id ? {itemIdentity: {itemId: 914, favorite: 0, bound: 0, expireTime: 0, ...id}} : {})});
   const sell = i => ({inventoryIndex: i, inventoryGeneration: 7, itemId: 914, amount: 1, unitPrice: 4});
@@ -107,7 +116,8 @@ test('the list keeps nothing in storage, and both keys end at the World Tree ser
   const list = readFileSync(new URL(D + 'trade-list.mjs', import.meta.url), 'utf8');
   for (const source of [tidy, queue, list]) assert.doesNotMatch(source, /(local|session)Storage|setInterval|fetch\(/);
   for (const source of [tidy, queue]) assert.doesNotMatch(source, /setTimeout/); // the list's one timer is the long press
-  assert.match(tidy, /done: home\}/); assert.match(tidy, /back\.addEventListener\('click', home\)/); assert.match(tidy, /data-tab="quests"/);
+  const kafra = readFileSync(new URL(D + 'kafra-surface.mjs', import.meta.url), 'utf8');
+  for (const source of [tidy, kafra]) assert.match(source, /done: ?\(\) ?=> ?window\.ServiceEntryContext\?\.close\(\)/); // the same way out as × of the shared frame
 });
 
 test('queue: a server that takes several rows gets them in batches of its size', async () => {

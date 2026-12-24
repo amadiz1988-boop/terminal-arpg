@@ -408,7 +408,7 @@ test('every page write transport outside app.js api() sends the stream token', (
   const rawGets = {}; // Preferences now uses the bounded GET helper; no direct fetch exemption remains.
   for (const file of ['service-entry-session.mjs', 'kafra-ui.mjs', 'merchant-ui.mjs', 'refine-session.mjs',
     'card-synthesis-session.mjs', 'world-tree/core.mjs', 'supply-weight-api.mjs', 'voice-message-ui.mjs',
-    'auction-client.mjs', 'poc/gacha-v1/gacha-client.mjs', 'poc/auction-v1/live-bootstrap.mjs']) {
+    'auction-client.mjs', 'poc/gacha-v1/gacha-client.mjs']) {
     const text = read(file);
     assert.match(text, /^import \{stateFetch\} from '(?:\.\/|(?:\.\.\/)+)state-write\.mjs';$/m, file);
     const raw = [...text.matchAll(/(?<![\w.])fetch\(/g)].map(m => text.slice(m.index, text.indexOf(')', m.index) + 1));
