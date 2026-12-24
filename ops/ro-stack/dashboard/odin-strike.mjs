@@ -10,7 +10,7 @@ import * as GLSL from './odin-strike-glsl.mjs';
 import { INK, UNIT, WORD, wordPose, wordShake } from './odin-strike-words.mjs';
 import { ELBOW, TABLE, blur, elbow, layPath, lineTable, onPath, pathFrame, pathLength, resample, shapePath } from './odin-strike-path.mjs';
 import { createPrep, strips } from './odin-strike-prep.mjs';
-import { GRADES, RHYTHM, STEP, TIPS, aimStroke, createHeart, createHint, createPop, createPress, drawStyle, goalAt, restAt, tapGap, tipTop } from './odin-strike-ready.mjs';
+import { GRADES, RHYTHM, STEP, TIPS, aimStroke, createHeart, createHint, createPop, createPress, drawStyle, goalAt, tapGap, tipTop } from './odin-strike-ready.mjs';
 import { createGesture, drawGesture, pressAt, shownStore } from './odin-strike-gesture.mjs';
 import { drawLook, loopCut, wordSet } from './odin-strike-notes.mjs';
 import { createNotePaint } from './odin-strike-notes-paint.mjs';
@@ -234,7 +234,7 @@ export function slashGate(o = STRIKE) {
 }
 // 接到頁面：在 window 的捕獲階段先看（只有 armed() 時）。開始劃＝對底下補一個 pointercancel（鏡頭、點地、擦玻璃都收手），之後這根手指歸斬；
 // 第二根手指落下＝取消這一刀、兩指轉鏡頭（look 兩指中點、zoom 兩指距離變化）；來電、切走、失去焦點＝取消。滑鼠同一條；觸控事件（擦玻璃聽的是 touchmove）一起扣。
-// 抓節奏：press(按下的時刻, x, y) → 命中了嗎。沒命中＝這根手指後面怎麼拖都不算（也不會變成轉鏡頭），放開才能再試；lift(放開的嗎)：命中後沒劃就放開（false＝被打斷：第二根手指、來電、切走）；end 的第三個也是；pardon()：第二根手指落下＝兩指轉鏡頭，剛才那一下不算按偏
+// 抓節奏：press(按下的時刻) → 命中了嗎。沒命中＝這根手指後面怎麼拖都不算（也不會變成轉鏡頭），放開才能再試；lift(放開的嗎)：命中後沒劃就放開＝還能再落指劃（false＝被打斷：第二根手指、來電、切走，立刻收）；end 的第三個也是；pardon()：第二根手指落下＝兩指轉鏡頭，剛才那一下不算按偏
 // gesture（可以不給＝都是收圈）：別的玩法 { active(), down(x, y, 時刻), move(x, y, 時刻), up(時刻), cancel() }。active() 為真時這根手指整段交給它，底下收不到；第二根手指落下、來電、切走＝cancel()，不算 MISS
 export function bindSlash({ view = globalThis, armed, takes, start, draw, end, look, zoom, press, lift, pardon, gesture = null, now = () => performance.now() }) {
   const gate = slashGate(), at = { capture: true, passive: true }, two = new Map(); let id = null, target = null, quiet = false, dud = false, theirs = false, spot = null, gap = 0; const off = []; // dud 按偏了、theirs 歸別的玩法、spot 這根手指現在在哪
@@ -242,11 +242,11 @@ export function bindSlash({ view = globalThis, armed, takes, start, draw, end, l
   const on = (type, fn, where = view) => { where.addEventListener(type, fn, at); off.push(() => where.removeEventListener(type, fn, at)); }, held = () => id !== null && (gate.state() === 'watch' || gate.state() === 'slash') || quiet || two.size > 0;
   const real = e => e.isTrusted || e.odinTest, letGo = e => target?.dispatchEvent(new view.PointerEvent('pointercancel', { pointerId: id, pointerType: e?.pointerType ?? 'touch', bubbles: true })), drop = () => { id = null; target = null; dud = theirs = false; gate.reset(); };
   const middle = () => { const [a, b] = [...two.values()]; return [(a.x + b.x) / 2, (a.y + b.y) / 2, Math.hypot(a.x - b.x, a.y - b.y)]; };
-  const cancel = e => { if (id === null) return; if (theirs) gesture.cancel(); else if (gate.state() === 'slash') end('fizzle', gate.points(), false); else { letGo(e); if (dud) pardon(); else lift(false); } drop(); };
+  const cancel = e => { if (id === null) { lift?.(false); return; } if (theirs) gesture.cancel(); else if (gate.state() === 'slash') end('fizzle', gate.points(), false); else { letGo(e); if (dud) pardon(); else lift(false); } drop(); };
   on('pointerdown', e => {
     if (!real(e)) return; if (two.size || quiet) { e.stopPropagation(); return; }
     if (id !== null) { if (e.pointerId === id) return; two.set(id, spot); two.set(e.pointerId, { x: e.clientX, y: e.clientY }); cancel(e); e.stopPropagation(); const [x, y, g] = middle(); gap = g; look?.(x, y); return; }
-    if (e.button > 0 || !armed() || !takes(e)) return; spot = { x: e.clientX, y: e.clientY }; theirs = Boolean(gesture?.active()); dud = !theirs && !press(stamp(e), e.clientX, e.clientY); if (theirs) gesture.down(e.clientX, e.clientY, stamp(e)); if (theirs || dud) e.stopPropagation(); id = e.pointerId; target = e.target; gate.down(e.clientX, e.clientY, now()); });
+    if (e.button > 0 || !armed() || !takes(e)) return; spot = { x: e.clientX, y: e.clientY }; theirs = Boolean(gesture?.active()); dud = !theirs && !press(stamp(e)); if (theirs) gesture.down(e.clientX, e.clientY, stamp(e)); if (theirs || dud) e.stopPropagation(); id = e.pointerId; target = e.target; gate.down(e.clientX, e.clientY, now()); });
   on('pointermove', e => {
     if (two.has(e.pointerId)) { e.stopPropagation(); two.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (two.size === 2) { const [x, y, g] = middle(); look?.(x, y); if (Math.abs(g - gap) > 2) { zoom?.(g - gap); gap = g; } } return; }
     if (e.pointerId !== id) return; spot = { x: e.clientX, y: e.clientY }; const was = gate.state(), t = now(), list = e.getCoalescedEvents?.() ?? []; let s = was; e.stopPropagation(); // 沒動過就放手才是點一下：動了就不給底下
@@ -400,7 +400,7 @@ export function installStrike(env) {
   function begin(pts) { ensure(); prep.finish(); hud.prepare(call(env.hud) ?? []); call(env.onTouch); S = { mode: 'draw', pts: local(pts), t0: now(), reduced: Boolean(call(env.reduced)), moved: now() }; call(env.sound, 'draw'); heart.touch(now()); hint.hide(); }
   function release(pts, lay = null) { // lay：哪一種手勢排在哪（odin-strike-gesture.mjs layout）；收圈、鍵盤沒有
     ensure(); prep.finish(); const b = env.size(), seed = (seedNext ?? (view.crypto?.getRandomValues?.(new Uint32Array(1))[0] ?? Date.now())) >>> 0; seedNext = null; const calm = Boolean(call(env.reduced)), plan = calm ? TEMPO.short : TEMPO[call(env.tempo)] ?? TEMPO.std, T = calm ? calmed(plan) : R.words ? plan : wordless(plan), rnd = rng(seed), L = strikeLine(local(pts, b), b.w, b.h, rnd), h = call(env.hero), hero = h ? [h.x, h.y - h.h * 0.45] : [b.w / 2, b.h / 2], q = lod(), D = PIECES;
-    S = { mode: 'run', t0: now(), T, L, seed, hero, reduced: calm, pts: local(pts, b), said: {}, streaks: [], frames: 0, rows: 0 }; level = 0; heart.reset(); hint.hide(); holdTip.hide(); open = false; used = true; call(env.ready, false);
+    S = { mode: 'run', t0: now(), T, L, seed, hero, reduced: calm, pts: local(pts, b), said: {}, streaks: [], frames: 0, rows: 0 }; level = 0; grace = 0; held = false; heart.reset(); hint.hide(); holdTip.hide(); open = false; used = true; call(env.ready, false);
     // 本體只劈得了一條線：折返的第二刀、轉盤其餘的一整圈交給同一支 ribbon（paint），同一格落下、一樣亮
     const two = lay?.cross ? strikeLine(lay.cross.map(([x, y], i) => ({ x, y, t: i * 12 })), b.w, b.h, rng(seed + 1)) : null, hoop = lay?.kind === 'spin' ? { c: lay.c, R: lay.R } : null, arc = S.pts.map(p => [p.x, p.y]);
     S.more = (w, reach) => (two ? [bladePoints(two, w, reach)] : hoop ? loopCut(hoop, arc, w * L.S + 0.33, reach) : []); S.wide = two && !two.path ? 150 : 54;
@@ -579,21 +579,22 @@ export function installStrike(env) {
   // 抓節奏的環（q：odin-strike-ready.mjs ring）→ 著色器要的數字；有負片的格子併在 pulse 那一趟畫
   const runeH = (q, u) => 15 * u * clamp(Math.sqrt(q.edge / (q.goal || 1)), 0.9, 2), ringU = (q, g) => (q && !dressed() && R?.runes ? { uRing: 1, uGoal: [q.goal, q.band, q.goalA, q.hot], uShrink: [q.edge, q.edgeA, runeH(q, g.short / 430), 0], uGhost: [q.ghost, q.ghostA, 0, 0], uTint: q.tint ?? [1, 1, 1], uSide: q.side, uDark: q.dark, uOver: g.over, uSpin: now() / 90000 % 1, uLamp: q.lamp, uBurst: q.burst, uRunes: { unit: 2, tex: R.runes } } : { uRing: 0 });
   function rings(q) { // 只有環的格子（空拍、省電、丙）：只畫環附近那一塊，不用留畫面的副本
-    if (q && dressed()) { const at = middle(), p = waiting() ? restAt(at, box().w, box().h) : null; notes.ring(strokes({ q, at, kind: style.kind, press: p && { x: p[0], y: p[1] } })); return; } if (!q || !prog.ring || !R?.runes) return; const b = box(), g = middle(), u = g.short / 430, h = runeH(q, u), far = Math.max(q.goalA || q.hot ? q.goal + q.band + 40 * u : 0, q.edgeA ? q.edge + h + 14 * u : 0, q.ghostA ? q.ghost + 14 * u : 0, q.burst >= 0 ? q.goal + 170 * u : 0); if (!(far > 0)) return; const m = S?.mode === 'run' ? null : masked;
+    if (q && dressed()) { notes.ring(strokes({ q, at: middle(), kind: style.kind })); return; } if (!q || !prog.ring || !R?.runes) return; const b = box(), g = middle(), u = g.short / 430, h = runeH(q, u), far = Math.max(q.goalA || q.hot ? q.goal + q.band + 40 * u : 0, q.edgeA ? q.edge + h + 14 * u : 0, q.ghostA ? q.ghost + 14 * u : 0, q.burst >= 0 ? q.goal + 170 * u : 0); if (!(far > 0)) return; const m = S?.mode === 'run' ? null : masked;
     shade(prog.ring, { uRes: [b.w, b.h], uC: [g.x, g.y], uFar: far, uUnit: u, ...ringU(q, g), uHero: { unit: 1, tex: m ? mask.tex : null }, uBox: m?.box ?? [0, 0, 0, 0], uSpan: m?.span ?? [1, 1] });
     gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
-  // 引導的短句：現在該做什麼、貼在哪。還沒按＝貼在該按的地方；手指按著、沒出招的原因＝環的上面，手指擋不到（一句只算一次位置，等級字收掉時不跟著跳）
-  let note = null, pin = null, finger = null; // note 為什麼沒出招 { text, until }；pin 這一句固定的位置 { text, v }；finger 收圈那一下按在畫面哪裡
-  const waiting = () => !S && open && heart.mode() === 'beat' && !heart.resting(), why = text => { note = { text, until: now() + TIPS.ms }; }, fixed = (text, make) => (pin?.text === text ? pin : pin = { text, v: make() }).v;
+  // 引導的短句：現在該做什麼、貼在哪。收圈的字在環和等級字的上面，手指擋不到；一句（一圈）只算一次位置
+  let note = null, pin = null, ask = TIPS.slash; // note 為什麼沒出招 { text, until }；pin 這一句固定的位置 { key, v }；ask 按中之後叫他做什麼
+  const waiting = () => !S && open && heart.mode() === 'beat' && !heart.resting(), why = text => { note = { text, until: now() + TIPS.ms }; }, fixed = (key, make) => (pin?.key === key ? pin : pin = { key, v: make() }).v;
   function guide(show) {
-    const over = text => holdTip.at(fixed(text, () => { const c = middle(); return [c.x, tipTop(c, call(env.hero), pop.box())]; }), text, 0);
-    if (S?.mode !== 'run' && !S?.fade && heart.mode() === 'touch') { note = null; over(TIPS.slash); return; } if (note && S?.mode !== 'run' && now() < note.until && !call(env.hidden)) { over(note.text); return; } note = null; const lay = show?.live ? show.lay : null;
+    const over = (text, lit = false, key = text) => holdTip.at(fixed(key, () => { const c = middle(), h = call(env.hero), b = box(); return [c.x, tipTop(c, h, pop.slot(h ?? { x: b.w / 2, y: b.h / 2, h: 0 }, c.y - c.r - 24))]; }), text, 0, lit);
+    if (S?.mode !== 'run' && !(S?.fade && !grace) && heart.mode() === 'touch') { note = null; over(ask, true, pin?.key.startsWith('ring') ? pin.key : 'ring'); return; } if (note && S?.mode !== 'run' && now() < note.until && !call(env.hidden)) { over(note.text); return; } note = null; const lay = show?.live ? show.lay : null;
+    if (waiting()) { const p = heart.phase(now()); over(wounded > 2 ? TIPS.slash : call(env.reduced) ? TIPS.calm : TIPS.ring, p?.turn >= 0 && Math.abs(p.dt) <= RHYTHM.great, `ring${p?.turn}`); return; }
     if (lay?.spots) { const n = show.deadAt === null ? show.dts.length : 0, text = TIPS.tap[n], at = lay.spots[n]; if (!text) { holdTip.at(null); return; } // 連點：跟著現在該點的那一個走
       holdTip.at(at, text, fixed(text, () => tapGap(lay, n, call(env.hero), box().w, box().h))); return; }
-    pin = null; if (lay?.c) holdTip.at(show.ghost || (show.u === null && show.open) ? pressAt(lay) : null); else if (waiting()) holdTip.at(restAt(middle(), box().w, box().h), wounded > 2 ? TIPS.slash : call(env.reduced) ? TIPS.calm : TIPS.ring); else holdTip.at(null);
+    pin = null; if (lay?.c) holdTip.at(show.ghost || (show.u === null && show.open) ? pressAt(lay) : null); else holdTip.at(null);
   }
-  const aim = () => { const b = box(); return finger && aimStroke(finger, (call(env.mobs) ?? []).filter(m => m.prey !== false && m.x > 0 && m.x < b.w && m.y > 0 && m.y < b.h), b.w, b.h); };
+  const aim = () => { const b = box(), c = middle(); return aimStroke([c.x, c.y], (call(env.mobs) ?? []).filter(m => m.prey !== false && m.x > 0 && m.x < b.w && m.y > 0 && m.y < b.h), b.w, b.h); };
   // 沒有任何後製在跑（玻璃、增強都關）時沒有緩衝可借：自己一張縮小的，跳完就刪
   let own = null; function ownScene() { const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, k = Math.min(1, Math.sqrt(OWN_PX / (W * H))), w = Math.round(W * k), h = Math.round(H * k); if (own && (own.w !== w || own.h !== h)) { gl.deleteTexture(own.tex); own = null; } if (!own) { own = { tex: gl.createTexture(), w, h }; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, own.tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); setTex(gl.LINEAR); } return own; }
   function restore() { for (let i = 4; i >= 0; i--) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } gl.useProgram(null); gl.bindBuffer(gl.ARRAY_BUFFER, null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.DEPTH_TEST); }
@@ -613,10 +614,11 @@ export function installStrike(env) {
   }
   // 每幀場景開始前：暖機、收尾、這一幀先藏主角（主角另外畫）
   function before() {
+    if (grace && !held && now() >= grace) { letGo(); why(TIPS.late); } // 按中了一直沒劃
     gesture.tick(now()); call(aura.brew);
     if (!level) call(env.asleep); // 神力 0 或還沒醒：接線端看一眼畫面好了沒
     if (S || !prep.step()) { const look = level >= STRIKE.preload ? bare() : null, i = warm.findIndex(p => p.ok()); if (look && notes.ready(look)) soak(look); else if (i >= 0) call(warm.splice(i, 1)[0].run); } // 沒在出招時一格備一件；都備完了才一支支畫第一次（驅動程式第一次畫才真的編）。外觀插隊：排在十幾支後面，開頁就滿神力的慢手機會等過期限、那一輪變舊環
-    if (!S) return; if (S.mode === 'draw') { if (!S.fade && now() - S.moved > STRIKE.holdMs) letGo(); if (S.fade && now() - S.fade > (S.gone ? 270 : 170)) { S = null; call(env.onEnd); tell(); } return; }
+    if (!S) return; if (S.mode === 'draw') { if (!S.fade && now() - S.moved > STRIKE.holdMs) letGo(); if (S.fade && now() - S.fade > (S.gone ? 270 : 170)) { S = null; if (!grace) call(env.onEnd); tell(); } return; }
     const ms = now() - S.t0; if (ms >= totalOf(S.T)) { finish(); return; } if (!S.reduced && !S.scene && ms < sealAt(S.T) && !S.tried) { S.hidden = true; call(env.heroHide, true); }
   }
   // 畫面 → 貼圖（同大小直接複製，不同大小用縮放）
@@ -666,7 +668,7 @@ export function installStrike(env) {
   const hint = createHint({ doc, box: () => env.size(), mount: env.mount }), holdTip = createPress({ doc, box: () => env.size(), view: box, mount: env.mount }), pop = createPop({ doc, box: () => env.size(), mount: env.mount, art: env.assets?.grades }), heart = createHeart({ beat(name, i, ahead = 0) { call(env.sound, name, i, ahead); buzz(name === 'lub' ? 22 : 10, ahead); }, hint: () => { if (!S) hint.show(aim()); }, style: () => style,
     aside: () => Boolean(call(env.side)) || (level >= 1 && gate.on()) || Boolean(call(env.hidden)) }); // 小跳先等著：主畫面是離場空拍、漫畫分格；滿了而且怪夠多（節拍優先）；收起來
   // 負片、等級字立刻沒有、音樂回來（不收放）：演完、換圖、關眼、切走、出錯都走這裡，下一格就是彩色
-  const settle = again => { heart.reset(); hint.hide(); holdTip.hide(); note = pin = null; pop.hide(); view.clearTimeout(pardoned); if (ducked || again) { ducked = 0; call(env.duck, 0); } }, cancel = () => { finish(); settle(); gesture.reset(); };
+  const settle = again => { heart.reset(); hint.hide(); holdTip.hide(); note = pin = null; grace = 0; held = false; pop.hide(); view.clearTimeout(pardoned); if (ducked || again) { ducked = 0; call(env.duck, 0); } }, cancel = () => { finish(); settle(); gesture.reset(); };
   // 收圈以外的四種手勢（odin-strike-gesture.mjs）。外觀沒備好、圈畫不出來、減少動態＝一律收圈
   const playing = () => (dressed() && wounded <= 2 && !call(env.reduced) ? style.gesture : 'ring');
   const gesture = createGesture({ now, env: { size: () => env.size(), view: box, goal: () => (call(env.hero) ? middle() : null), mobs: () => call(env.mobs) ?? [], shown: env.shown ?? shownStore(), land: r => api.land(r), redraw() { style = { ...style, gesture: drawGesture(prior, Math.random, g => g !== 'tap') }; tell(); },
@@ -676,7 +678,9 @@ export function installStrike(env) {
   function tell() {
     const full = level >= 1 && prepared() && gate.on() && !call(env.hidden); call(env.ready, full); open = full && !call(env.side) && S?.mode !== 'run'; if (open && style.look && !dressed()) style = { ...style, gesture: 'ring', look: null }; /* 等到期限還沒備好：這一輪就用舊的環，途中才到也不換 */ const kind = playing(); heart.set(open && kind === 'ring', now(), Boolean(call(env.reduced)), call(env.quality) === 'eco'); gesture.set(open, kind); if (!open) hint.hide();
   }
-  const letGo = () => { heart.drop(now()); if (S) S.fade = now(); else call(env.onEnd); }; // 沒出招就放開：光縫縮回去、負片收回主角、鏡頭接著走
+  // 按中之後放開、劃太短：節奏已經中了，負片與等級照留，graceMs 內再落指劃一刀照樣出招（使用者 12/25：點一下就放開，什麼都沒發生）。從第一次放開算，真的劃過（太短）才重新算
+  let grace = 0, held = false; const linger = (text, again) => { held = false; ask = text; if (!grace || again) grace = now() + TIPS.graceMs; };
+  const letGo = () => { grace = 0; held = false; hint.hide(); heart.drop(now()); if (S) S.fade = now(); else call(env.onEnd); }; // 沒出招就放開：光縫縮回去、負片收回主角、鏡頭接著走
   const cast = (pts, lay) => { if (S?.mode === 'run') return null; /* 還在演就再出一刀＝定格的還原弄丟，畫面回不來 */ if (prey() < STRIKE.crowd.least) { letGo(); why(TIPS.none); return null; } const r = release(pts, lay); call(env.onCast, r); return r; }; // 出招、送指令；怪不夠多＝不出招、神力還在
   const gate = crowdGate(); let watcher = null, pardoned = null;
   const prey = () => { if (env.crowd) return call(env.crowd) ?? 0; const b = box(); return (call(env.mobs) ?? []).filter(m => m.prey !== false && m.x > 0 && m.x < b.w && m.y > 0 && m.y < b.h).length; }; // 打得到的一般怪（王、別人正在打的、死的不算）
@@ -691,7 +695,7 @@ export function installStrike(env) {
       const was = level; level = clamp(Number(v) || 0); if (level < 1) fullAt = Infinity; else if (was < 1) fullAt = now(); if (level >= 1 && used) { style = { ...lot(), ...call(env.style) }; used = false; pop.ready(style.look ? wordSet(style.look, style.set) : style.set); } if (level > 0) { first(); watchOn(); } if (level >= STRIKE.preload) ensure(); else { gate.reset(); if (R || !level) rest(); } tell();
       const i = quiet || S || level <= was || level >= 1 ? -1 : STEP.at.findLastIndex(k => was < k && level >= k); if (level < was) heart.skip(); else if (i >= 0 && prog.pulse?.checked && !call(env.hidden)) heart.step(i, now());
     },
-    armed: () => open && level >= 1 && !S && !call(env.side), busy: () => S !== null, begin, draw(pts) { if (S?.mode === 'draw') { S.pts = local(pts); S.moved = now(); } }, end(kind, pts, mine = true) { if (S?.mode !== 'draw') return null; if (kind === 'strike') return cast(pts); letGo(); if (mine) why(TIPS.short); return null; }, // 太短、取消：縮回去、不送指令、神力還在
+    armed: () => level >= 1 && !call(env.side) && (grace ? !S || Boolean(S.fade) : open && !S), busy: () => S !== null, begin, draw(pts) { if (S?.mode === 'draw') { S.pts = local(pts); S.moved = now(); } }, end(kind, pts, mine = false) { if (S?.mode !== 'draw') return null; if (kind === 'strike') return cast(pts); if (mine && !S.fade && heart.mode() === 'touch') { S.fade = now(); linger(TIPS.short, true); } else letGo(); return null; }, // 太短：光縫縮回去、還能再劃；取消：整個收掉。都不送指令、神力還在
     // 伺服器不准這一刀：畫面平順收回、神力還在、不演傷害。還沒劈開＝顏色退回來；已經劈開＝直接倒吸合上
     result(data) { if (S?.mode !== 'run' || S.refused || S.data !== undefined) return; S.data = data; if (S.hit && !S.played) play(data); }, // 伺服器算好的結果（strikeReceipt 解碼後）：什麼時候到都可以，合上時才演
     holding(id) { const m = S?.mode === 'run' && !S.refused && !(S.played && !S.numbers) ? (S.data ?? null)?.mobs?.find(q => q.id === id) : null; return Boolean(m?.dead) && !(S.numbers && S.numbers.list.findLastIndex(q => q.id === id) < S.next); }, // 這隻的第 10 段還沒落下：死亡封包先到也先別讓牠倒
@@ -707,13 +711,13 @@ export function installStrike(env) {
       pardoned = view.setTimeout(show, 70); return false; // MISS 晚 70 毫秒才跳：第二根手指跟著落下＝要轉鏡頭，不是按偏
     },
     // 收圈：手指按下那一刻就判定。true＝命中：世界停在負片等玩家畫；false＝這根手指不算（MISS、或這一圈已經 MISS 過），神力還在、節拍照走
-    press(t = now(), x = null, y = null) {
-      if (x === null) finger = null; else { const b = env.size(); finger = [x - b.left, y - b.top]; }
-      if (wounded > 2) { heart.touch(t); call(env.onTouch); return true; } // 圈畫不出來了（負片連錯三次）：不考節奏，照樣可以斬
-      const p = heart.press(t); return p !== null && api.land(p);
+    press(t = now()) {
+      if (grace && heart.mode() === 'touch') { held = true; if (S?.fade) S = null; return true; } // 已經按中、還在等他劃：不重判
+      if (wounded > 2) { heart.touch(t); call(env.onTouch); } else { const p = heart.press(t); if (p === null || !api.land(p)) return false; } // 圈畫不出來了（負片連錯三次）：不考節奏，照樣可以斬
+      held = true; ask = TIPS.slash; return true;
     },
     pardon() { view.clearTimeout(pardoned); heart.forgive(); },
-    lift(mine = true) { if (!S && heart.mode() === 'touch') { letGo(); if (mine) why(TIPS.lift); } }, // 命中之後沒有劃就放開：負片收回，神力還在
+    lift(mine = false) { if (heart.mode() !== 'touch' || (S && !S.fade)) return; if (mine) linger(grace ? ask : TIPS.slash); else letGo(); }, // 命中之後沒有劃就放開：留著等他劃；被打斷：負片收回，神力還在
     aura, keep, gesture, steady: () => S !== null || heart.steady(now()) || gesture.steady(now()), phase: heart.phase, style: () => style, seed(v) { seedNext = v; }, tier(v) { if (v !== undefined) tier = v; return tier; }, cancel, free, loading: () => loadingNeb,
     contextRestored() { if (S) { S.unfreeze?.(); S.unfreeze = null; S.showHud?.(); S = null; call(env.onEnd); } R = null; for (const k of Object.keys(prog)) delete prog[k]; forget(); mask = masked = own = edge = null; aura.lost(); notes?.lost(); warmed.clear(); wounded = 0; settle(1); if (level > 0) first(); if (level >= STRIKE.preload) ensure(); tell(); }, // 舊環境的東西都沒了：神力還在就重新備
     diagnostics() { const g = R ? Object.values(R.geo).reduce((s, x) => s + x.bytes, 0) : 0, d = L => L && ({ a: L.a, b: L.b, arc: L.arc, power: L.power, speed: L.speed }); return { mode: S?.mode ?? 'idle', armed: api.armed(), beat: S?.mode === 'run' ? strikeFrame(now() - S.t0, S.T).beat : null, frozen: Boolean(S?.unfreeze), reduced: S?.reduced ?? false, tier, loaded: R !== null, nebula: R?.name ?? '', recent: [...recent], frame: S?.neb ? { dark: S.neb.dark, lit: S.neb.lit, ok: S.neb.ok, tries: S.neb.tries } : null, mesh: S?.mesh ?? null, line: d(S?.L), warm: warm.length, prep: prep.left(), prepared: prepared(), ready: { level, open, beat: heart.mode(), r: Math.round(heart.shown()?.r ?? 0), full: heart.shown()?.full ?? false, hint: hint.shown(), resting: heart.resting(), style: style && [playing(), style.kind, style.pace, style.set, style.look].filter(Boolean).join('-'), dt: heart.phase(now())?.dt ?? null, crowd: gate.on(), prey: level >= STRIKE.preload ? prey() : null }, numbers: { live: S?.live ?? 0, most, left: S?.numbers ? S.numbers.list.length - S.next : 0, ready: Boolean(R?.numbers) }, words: Boolean(R?.words), digits: Boolean(R?.digits), aura: aura.state(), total: S?.text ?? '',

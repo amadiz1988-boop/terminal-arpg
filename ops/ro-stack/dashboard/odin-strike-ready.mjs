@@ -16,7 +16,7 @@ export const READY = Object.freeze({ z: 42 }); // 示範的光疊在哪一層（
 export const PACE = Object.freeze({ slow: Object.freeze({ step: 600, loop: 5 }), mid: Object.freeze({ step: 500, loop: 6 }), fast: Object.freeze({ step: 400, loop: 8 }) });
 // ★ perfect ±80（osu 最寬的 Great，OsuHitWindows.cs:12；Phigros 的 Perfect 也是 ±80）、great ±160、good ±500（使用者 12/23 放寬）。counts 幾下預告；from 從目標環的幾倍開始；ahead 鼓提早幾毫秒交給聲音時鐘；
 // openMs 甲：負片張開到環要多久；shutMs 乙：重疊後環裡那一塊幾毫秒也變負片、holdMs 全負片停到第幾毫秒；missMs MISS 之後負片退多快；ghostMs「你按在這裡」留多久；burstMs 碎成符文多久；idle 空拍時目標環多淡；duck 縮的時候音樂壓低幾成；
-// patience 連續幾圈沒人碰就休息（只留金環，鼓和負片都停；碰一下畫面從頭開始，那一下不判定）；hintMs 按中之後手指停多久就示範怎麼劃（一刀就劃掉的人看不到）、hintEvery 多久示範一次
+// patience 連續幾圈沒人碰就休息（只留金環，鼓和負片都停；碰一下畫面從頭開始，那一下不判定）；hintMs 按中之後手指停多久就示範怎麼劃、hintEvery 多久示範一次；圈還在縮的時候每圈示範兩次：hintMs 一次、圈合上那一刻一次（看得出那時候劃）
 // ★ 延遲補償（毫秒）：lead 環提早多少畫（螢幕要晚一兩格才真的亮起來；鼓不動），lag 判定中心移多少：−40＝早 40 毫秒算正中（使用者 iPhone 實測 26 次平均早 52；人跟著鼓點按本來就會略早。中控 12/23 裁定，全體玩家一樣，之後看日記再調）。試玩頁（g211-strike-timing）用的是同一份
 export const RHYTHM = Object.freeze({ lead: 25, lag: -40, counts: 3, from: 4, perfect: 80, great: 160, good: 500, ahead: 120, openMs: 150, shutMs: 90, holdMs: 280, missMs: 240, ghostMs: 520, burstMs: 700, idle: 0.45, duck: 0.35, patience: 10, hintMs: 250, hintEvery: 1400 });
 // ★ 四級。hit 命中（全部演長版）；ink 水墨字、word 英文字；tint 顏色（字、「你按在這裡」的環）；buzz 手機震動（iPhone 的瀏覽器不支援）
@@ -68,6 +68,7 @@ export function createHeart({ beat = () => {}, hint = () => {}, aside = () => fa
     if (!asleep && n > drum) { drum = n; if (b <= R.counts && Math.floor(n / loop) - touched < R.patience) beat(b < R.counts ? 'count' : 'lub', b < R.counts ? b : n < loop ? 0 : 1, Math.max(0, n * step - ms)); } // 提早排進聲音時鐘：不受一格畫面多長影響
     if (asleep || turn < 0) { if (lap === null) goal = g.goal; lap = turn; return { r: 0, k: 0, glow: 0, zoom: 1, duck: 0, full: false, ring: { ...blank(), goalA: R.idle } }; } // 休息中、或還沒開始數（兩次負片要隔 3 秒）：只有金環
     if (turn !== lap) { lap = turn; goal = g.goal; miss = null; last = Math.max(last, t0 + turn * loop * step); } // 環多大一輪只定一次：途中鏡頭推拉，目標不跟著變
+    if (!calm && !miss) { if (dt >= 0 && dt < R.great) say(`m${turn}`, hint); else if (u >= R.hintMs && dt < 0) say(`d${turn}`, hint); }
     until = t0 + ms + lead + R.good - u; const near = Math.max(0, 1 - (R.from - 1) * dt / lead), edge = goal * near, tail = dt - R.great, q = blank(), c = { r: 0, k: 0, glow: 0, zoom: 1, duck: R.duck * clamp(u / 300) * (1 - clamp(tail / 300)), full: false, flip: 0, core: 0, wave: 0.35 * clamp((near - 1.5) / 2.5), ring: q };
     q.band = goal * (R.from - 1) / lead * R.perfect; q.goalA = tail < 0 ? mix(R.idle, 1, clamp(u / 200)) : mix(1, R.idle, clamp(tail / 440)); q.hot = dt >= 0 && dt < 500 ? Math.exp(-dt / 90) : 0;
     if (miss) { q.ghost = miss.r; q.tint = GRADES.miss.tint; q.ghostA = 1 - clamp((t0 + ms - miss.t) / R.ghostMs); } // MISS：你按在這裡
@@ -149,7 +150,7 @@ export function popAt({ x, y, h }, w, tall, W, H, top = 100, lid = Infinity) {
 export function createPop({ doc, box, mount, art }) {
   const view = doc.defaultView; let root = null, timer = null, set = '', pics = {}, spot = null; const hide = () => { view.clearTimeout(timer); timer = null; root?.remove(); root = spot = null; }; // spot：現在這個字的框
   const plain = (grade, w) => { const e = doc.createElement('div'), c = GRADES[grade].tint.map(v => Math.round(v * 255)).join(' '); e.textContent = set.endsWith('ink') ? GRADES[grade].ink : GRADES[grade].word; e.style.cssText = `font:italic 900 ${w / 3.4}px/1.2 "Arial Black",Impact,"PingFang TC","Microsoft JhengHei",sans-serif;text-align:center;color:rgb(${c});text-shadow:0 0 6px #000,0 2px 0 #000;white-space:nowrap`; return e; };
-  return { hide, shown: () => root !== null, box: () => spot, free() { hide(); set = ''; pics = {}; }, // box { x, y 中心, w, h }；沒有字＝null。圈的光碰到這一塊就淡掉（odin-strike-notes-paint.mjs word）
+  return { hide, shown: () => root !== null, box: () => spot, slot(hero, lid) { const b = box(), w = POP.perfect.wide * Math.min(b.w, b.h), tall = w * (pics.perfect?.ratio ?? 0.36), at = popAt(hero, w, tall, b.w, b.h, undefined, lid); return { x: at.x, y: at.y + tall * at.k / 2, w: w * at.k, h: tall * at.k }; }, /* 最大的字會放在哪：引導的短句先讓開，跳字時不用搬 */ free() { hide(); set = ''; pics = {}; }, // box { x, y 中心, w, h }；沒有字＝null。圈的光碰到這一塊就淡掉（odin-strike-notes-paint.mjs word）
     ready(next) { if (next === set) return; set = next; pics = Object.fromEntries(Object.entries(art?.[set] ?? {}).map(([grade, { url, ratio }]) => { const img = new view.Image(); img.alt = GRADES[grade].word; img.src = url; return [grade, { img, ratio }]; })); },
     show(grade, hero, lid) { // 新的一個字直接換掉舊的（連按時不會疊成一團）
       hide(); const b = box(), P = POP[grade], pic = pics[grade], real = Boolean(pic?.img.complete && pic.img.naturalWidth), w = P.wide * Math.min(b.w, b.h), tall = w * (real ? pic.ratio : 0.36), at = popAt(hero, w, tall, b.w, b.h, undefined, lid), e = real ? pic.img : plain(grade, w * at.k); root = doc.createElement('div'); root.className = 'odin-strike-pop'; root.setAttribute('aria-live', 'polite'); root.style.cssText = `position:fixed;left:${b.left}px;top:${b.top}px;width:${b.w}px;height:${b.h}px;overflow:hidden;pointer-events:none;z-index:${READY.z + 1}`; (mount?.() ?? doc.body).append(root); spot = { x: at.x, y: at.y + tall * at.k / 2, w: w * at.k, h: tall * at.k };
@@ -158,11 +159,9 @@ export function createPop({ doc, box, mount, art }) {
     } };
 }
 
-// 引導的短句（使用者 12/25：「維持用劃的 但要有引導字眼 不然玩家永遠不知道要幹嘛」「像按住的 就很清楚」：全部照「按住」那一個的字和大小，貼在該按的地方）。意思照判定寫：圈合上前後 0.5 秒內都算，太早點、太早按＝MISS
-export const TIPS = Object.freeze({ hold: '按住', ring: '圈合上時按住', calm: '四燈全亮時按住', slash: '往怪身上劃一刀！', lift: '要按住，再劃一刀', short: '劃長一點才會出招', tap: Object.freeze(['圈合上時點這裡', '再點這裡', '最後點這裡']), none: '附近沒有怪', ms: 2000 }); // calm 減少動態沒有圈在縮；ms 沒出招的原因停多久
-// 收圈建議按哪：按哪裡都算，指印放目標環左下角（同蓄力 pressAt）；橫拿時底下放不下，改放旁邊。c 目標環 { x, y, r }
-export function restAt({ x, y, r }, W, H) { const k = Math.min(W, H) / 430, low = H - 34 - 60 * k, side = 58 * k, want = y + r * 1.35; if (want <= low) return [clamp(x - r * 1.15, side, W - side), want]; const left = x - r - 64 * k; return [left >= side ? left : x + r + 64 * k, low]; }
-// 手指按著的時候字放哪（上緣）：環的上面，手指擋不到；不蓋臉、不蓋等級字（pop＝它的框）。上面放不下就放下巴、等級字的下面
+// 引導的短句（使用者 12/25：「維持用劃的 但要有引導字眼 不然玩家永遠不知道要幹嘛」）：字和大小都照「按住」那一個。意思照判定寫：手指落下的那一刻算節奏，圈合上時直接劃＝一個動作完成；連點太早點＝MISS
+export const TIPS = Object.freeze({ hold: '按住', ring: '圈合上時，往怪身上劃一刀！', calm: '燈全亮時，往怪身上劃一刀！', slash: '往怪身上劃一刀！', short: '劃長一點', late: '劃一刀才會出招', tap: Object.freeze(['圈合上時點這裡', '再點這裡', '最後點這裡']), none: '附近沒有能打的怪', ms: 2000, graceMs: 2000 }); // calm 減少動態沒有圈在縮；ms 沒出招的原因停多久；graceMs 按中之後放開（或劃太短），多久內再劃都算數
+// 收圈的字放哪（上緣）：環的上面，手指擋不到；不蓋臉、不蓋等級字（pop＝它的框）。上面放不下就放下巴、等級字的下面
 export function tipTop({ x, y, r }, hero, pop, tall = 26) {
   const top = Math.min(y - r - 24, hero?.h ? hero.y - hero.h * BODY.hat : Infinity) - tall - 6, clash = pop && Math.abs(pop.x - x) < pop.w / 2 + 96 && top < pop.y + pop.h / 2 && top + tall > pop.y - pop.h / 2, up = clash ? pop.y - pop.h / 2 - tall - 4 : top;
   return up >= 48 ? up : Math.max(pop ? pop.y + pop.h / 2 : 0, hero?.h ? hero.y - hero.h * BODY.chin : 0) + 8;
@@ -172,12 +171,14 @@ export function tapGap({ spots, r }, n, hero, W, H, wide = TIPS.tap[n].length * 
   const [x0, y] = spots[n], x = clamp(x0, wide, W - wide), over = (top, a, b, c, d) => Math.max(0, Math.min(x + wide, b) - Math.max(x - wide, a)) * Math.max(0, Math.min(top + tall, d) - Math.max(top, c)), face = hero?.h ? [hero.x - hero.h * BODY.head, hero.x + hero.h * BODY.head, hero.y - hero.h * BODY.hat, hero.y - hero.h * BODY.chin] : null;
   const cost = gap => { const top = y + gap; return (top < 48 || top > H - 34 ? 1e6 : 0) + (face && over(top, ...face) ? 1e5 : 0) + spots.reduce((s, q, i) => s + (i === n ? 0 : (i < n ? 0.2 : 1) * over(top, q[0] - r, q[0] + r, q[1] - r, q[1] + r)), 0); }, below = r + 12, above = -r - 12 - tall; return cost(above) < cost(below) ? above : below;
 }
-// at(貼在哪, 哪一句, 往下讓開多少)，null＝收掉。換句才重寫、才量寬度；只換位置就只移動；都沒變就不碰畫面
+// at(貼在哪, 哪一句, 往下讓開多少, 就是現在)，null＝收掉。換句才重寫、才量寬度；只換位置就只移動；都沒變就不碰畫面
+const GLOW = ['0 0 6px #000,0 1px 3px #000,0 0 14px rgb(170 150 255 / 80%)', '0 0 6px #000,0 1px 3px #000,0 0 16px rgb(255 176 40 / 95%),0 0 5px rgb(255 190 60 / 90%)']; // 平常、就是現在
 export function createPress({ doc, box, view = box, mount }) {
-  let root = null, was = '', said = '', half = 0, b = null; const hide = () => { root?.remove(); root = b = null; was = said = ''; };
-  return { hide, text: () => said, at(p, text = TIPS.hold, gap = null) {
+  let root = null, was = '', said = '', half = 0, b = null, bright = false; const hide = () => { root?.remove(); root = b = null; was = said = ''; bright = false; };
+  return { hide, text: () => said, at(p, text = TIPS.hold, gap = null, lit = false) {
     if (!p) { if (root) hide(); return; } const v = view(), fresh = text !== said || v.w !== b?.w || v.h !== b?.h; if (fresh) b = box(); const k = Math.min(b.w, b.h) / 430;
-    if (!root) { root = doc.createElement('div'); root.className = 'odin-strike-press'; root.setAttribute('role', 'status'); root.style.cssText = `position:fixed;left:0;top:0;will-change:transform;pointer-events:none;z-index:${READY.z};font:900 20px/1.3 "PingFang TC","Microsoft JhengHei",sans-serif;letter-spacing:.12em;color:#fff;text-shadow:0 0 6px #000,0 1px 3px #000,0 0 14px rgb(170 150 255 / 80%);white-space:nowrap`; (mount?.() ?? doc.body).append(root); }
+    if (!root) { root = doc.createElement('div'); root.className = 'odin-strike-press'; root.setAttribute('role', 'status'); root.style.cssText = `position:fixed;left:0;top:0;will-change:transform;pointer-events:none;z-index:${READY.z};font:900 20px/1.3 "PingFang TC","Microsoft JhengHei",sans-serif;letter-spacing:.12em;color:#fff;text-shadow:${GLOW[0]};white-space:nowrap`; (mount?.() ?? doc.body).append(root); }
+    if (lit !== bright) { bright = lit; root.style.color = lit ? '#ffe9a0' : '#fff'; root.style.textShadow = GLOW[Number(lit)]; }
     if (fresh) { said = root.textContent = text; half = root.offsetWidth / 2 + 6; } const x = Math.round(b.left + Math.max(half, Math.min(p[0], b.w - half))), y = Math.round(b.top + Math.min(p[1] + (gap ?? 60 * k), b.h - 34)), key = `${x},${y}`; if (key === was) return; was = key;
     root.style.transform = `translate(${x}px,${y}px) translateX(-50%)`;
   } };
@@ -185,10 +186,11 @@ export function createPress({ doc, box, view = box, mount }) {
 
 // 示範的一刀：每次換位置、換方向，不出畫面 → { x, y, angle, length }
 export function hintStroke(rnd, W, H) { const m = Math.min(W, H), length = m * (0.52 + 0.2 * rnd()), angle = rnd() * Math.PI * 2, hx = Math.abs(Math.cos(angle)) * length / 2 + 40, hy = Math.abs(Math.sin(angle)) * length / 2 + 60; return { x: mix(Math.min(hx, W / 2), Math.max(W - hx, W / 2), rnd()), y: mix(Math.min(hy, H / 2), Math.max(H - hy, H / 2), rnd()), angle, length }; }
-// 從按住的手指往怪群劃過去的那一刀（使用者 12/25：按中了不知道要劃）：from 手指、mobs 打得到的怪；怪就在手指底下＝往右上劃
+// 從主角往怪最多的那一邊劃過去的一刀：from 主角身上、mobs 打得到的怪。一隻都沒有＝往右上
 export function aimStroke([x, y], mobs, W, H) {
-  const n = mobs.length, cx = n ? mobs.reduce((s, m) => s + m.x, 0) / n : W / 2, cy = n ? mobs.reduce((s, m) => s + m.y, 0) / n : H / 2, far = Math.hypot(cx - x, cy - y), [dx, dy] = far < 40 ? [Math.SQRT1_2, -Math.SQRT1_2] : [(cx - x) / far, (cy - y) / far], want = Math.min(W, H) * 0.62;
-  const ex = clamp(x + dx * want, 24, W - 24), ey = clamp(y + dy * want, 60, H - 60); return { x: (x + ex) / 2, y: (y + ey) / 2, angle: Math.atan2(ey - y, ex - x), length: Math.hypot(ex - x, ey - y) };
+  const want = Math.min(W, H) * 0.62, way = mobs.map(m => [m.x - x, m.y - y, Math.hypot(m.x - x, m.y - y)]).filter(v => v[2] > 24).map(([a, b, d]) => [a / d, b / d]), hits = ([a, b]) => mobs.filter(m => { const u = (m.x - x) * a + (m.y - y) * b; return u > 0 && u < want && Math.abs((m.x - x) * b - (m.y - y) * a) < 45; }).length;
+  let best = [Math.SQRT1_2, -Math.SQRT1_2], most = 0; for (const v of way) { const n = hits(v); if (n > most) [best, most] = [v, n]; }
+  const ex = clamp(x + best[0] * want, 24, W - 24), ey = clamp(y + best[1] * want, 60, H - 60); return { x: (x + ex) / 2, y: (y + ey) / 2, angle: Math.atan2(ey - y, ex - x), length: Math.hypot(ex - x, ey - y) };
 }
 // 一道光示範劃法：尖尾、頭亮，從一頭滑到另一頭；疊在最上面、不擋點擊（pointer-events: none），滑完就拿掉
 export function createHint({ doc, box, mount, rnd = Math.random }) {
