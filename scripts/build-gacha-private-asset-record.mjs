@@ -12,7 +12,7 @@ const stage = arg('--stage'), execute = args.includes('--execute');
 const out = path.resolve('docs/project-control/world-tree-gacha-v1-private-assets.json');
 assertDeployablePath(source); if(stage)assertDeployablePath(path.resolve(stage));
 if (stage && /ghost-island-production/i.test(path.resolve(stage))) throw Error('PRODUCTION_STAGE_FORBIDDEN');
-const roots = { gods: path.join(source, 'gacha-lucky-gods'), exchange: path.join(source, 'hunt-exchange-zerofuku') };
+const roots = { gods: path.join(source, 'gacha-lucky-gods'), exchange: path.join(source, 'hunt-exchange-zerofuku'), hub: path.join(source, 'service-thumbs', 'r2', 'hub') };
 const pick = [];
 const add = (prefix, dir, rel) => pick.push({ path: prefix + '/' + rel.replaceAll('\\', '/'), file: path.join(dir, rel) });
 for (const f of ['manifest.json', 'manifest-r2.json', 'pools.json']) add('gods', roots.gods, f);
@@ -20,6 +20,7 @@ for (const f of fs.readdirSync(path.join(roots.gods, 'films'))) if (/^god-\d-[a-
 for (const f of fs.readdirSync(path.join(roots.gods, 'item-icons'))) if (/\.png$/i.test(f)) add('gods', roots.gods, 'item-icons/' + f);
 add('exchange', roots.exchange, 'manifest.json');
 for (const f of fs.readdirSync(path.join(roots.exchange, 'films'))) if (/^exchange-.*(-poster\.jpg|\.mp4)$/.test(f)) add('exchange', roots.exchange, 'films/' + f);
+for (const f of fs.readdirSync(roots.hub)) if (/^(god|sin)-[1-7]\.webp$/.test(f)) add('hub', roots.hub, f); // World Tree home cards (scripts/gen-service-thumbs.mjs)
 const files = pick.sort((a, b) => a.path.localeCompare(b.path)).map(({ path: p, file }) => {
   const bytes = fs.readFileSync(file);
   return { path: p, bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') };

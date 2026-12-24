@@ -10,7 +10,6 @@
     "game/ro/world/simulation.ts": 864,
     "ops/ro-stack/dashboard.mjs": 13397,
     "ops/ro-stack/dashboard/app.js": 11811,
-    "ops/ro-stack/dashboard/odin-rbl-bundle/odin-rbl-stage.js": 3516,
     "ops/ro-stack/dashboard/state-delta.js": 803,
     "ops/ro-stack/krm-executor-contract.mjs": 2337,
     "ops/ro-stack/krm-release-executor.mjs": 1703,

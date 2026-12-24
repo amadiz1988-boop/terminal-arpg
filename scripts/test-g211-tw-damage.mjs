@@ -232,6 +232,6 @@ void test('the atlas: the private-asset record names it with its sha256, the pag
 
 void test('the stage installs it before the cinema (so a close view and the glass wrap it) and hooks it after Legacy registered its handlers', () => {
   const src = readFileSync(new URL('ops/ro-stack/dashboard/odin-rbl-stage.mjs', repo), 'utf8');
-  assert.ok(src.indexOf('twDamage = installTwDamage(') < src.indexOf('const immersive = installHunt('));
+  assert.ok(src.indexOf('twDamage = installTwDamage(') < src.indexOf('immersive = (hunt = installHunt('));
   assert.ok(src.indexOf('SkillEngine();') < src.indexOf('twDamage?.hook(hooks, PACKET)'));
 });
