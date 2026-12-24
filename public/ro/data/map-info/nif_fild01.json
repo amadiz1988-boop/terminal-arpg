@@ -69,18 +69,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4294,
           "aegisName": "Quve_Card",
           "name": "萬聖魔卡片",
@@ -105,6 +93,10 @@
         {
           "amount": 80,
           "ratePerTenThousand": 50
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 5
         },
         {
           "amount": 50,
@@ -202,18 +194,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 5113,
           "aegisName": "Angry_Mouth",
           "name": "憤怒的嘴",
@@ -258,6 +238,10 @@
         {
           "amount": 161,
           "ratePerTenThousand": 150
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 5
         }
       ]
     },

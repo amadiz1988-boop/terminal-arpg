@@ -69,18 +69,6 @@
       ],
       "drops": [
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 48,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4296,
           "aegisName": "Cramp_Card",
           "name": "藍鼠卡片",
@@ -117,6 +105,10 @@
         {
           "amount": 30,
           "ratePerTenThousand": 35
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 48
         }
       ]
     },
@@ -214,18 +206,6 @@
           "description": "有塗抹可讓嘴巴僵硬的毒箭矢，有機率讓目標陷入沉默。\n系列 : 箭矢    攻擊 : 1\n重量 : 0.1      屬性 : 無"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 119,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4149,
           "aegisName": "Gargoyle_Card",
           "name": "蝙蝠弓箭手卡片",
@@ -246,6 +226,10 @@
         {
           "amount": 1000,
           "ratePerTenThousand": 250
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 119
         }
       ]
     },
@@ -311,18 +295,6 @@
           "description": "有塗抹可讓嘴巴僵硬的毒箭矢，有機率讓目標陷入沉默。\n系列 : 箭矢    攻擊 : 1\n重量 : 0.1      屬性 : 無"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 595,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4149,
           "aegisName": "Gargoyle_Card",
           "name": "蝙蝠弓箭手卡片",
@@ -343,6 +315,10 @@
         {
           "amount": 1000,
           "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 595
         }
       ]
     },

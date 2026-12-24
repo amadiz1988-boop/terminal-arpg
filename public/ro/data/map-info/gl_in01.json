@@ -681,18 +681,6 @@
           "description": "草葉,含在嘴裡時, 會隨著風飄蕩,有到處流浪的感覺。\n受到植物型敵人的攻擊時, 可-3%的傷害度。\n系列: 頭具  防禦: 0\n位置: 下  重量: 10\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 109,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 1164,
           "aegisName": "Muramasa",
           "name": "名刀 不知火",
@@ -725,6 +713,10 @@
         {
           "amount": 5000,
           "ratePerTenThousand": 1
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 109
         }
       ]
     }

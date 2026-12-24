@@ -201,30 +201,6 @@
       ],
       "drops": [
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 30,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4667,
           "aegisName": "Hunter_Wolf_Card",
           "name": "狩獵沙漠之狼卡片",
@@ -239,8 +215,16 @@
       ],
       "zeny": [
         {
+          "amount": 500,
+          "ratePerTenThousand": 50
+        },
+        {
           "amount": 13,
           "ratePerTenThousand": 2750
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 30
         },
         {
           "amount": 125,
@@ -278,30 +262,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 15,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 30,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4660,
           "aegisName": "Basilisk1_Card",
           "name": "偵查巴西利斯克卡片",
@@ -315,6 +275,14 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 275,
+          "ratePerTenThousand": 15
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 30
+        },
         {
           "amount": 10,
           "ratePerTenThousand": 100

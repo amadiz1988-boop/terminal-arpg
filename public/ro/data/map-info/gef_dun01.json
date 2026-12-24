@@ -363,18 +363,6 @@
           "description": "本地化說明資料未收錄。"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 20,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4069,
           "aegisName": "Drainliar_Card",
           "name": "紅蝙蝠卡片",
@@ -407,6 +395,10 @@
         {
           "amount": 125,
           "ratePerTenThousand": 500
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 20
         }
       ]
     },
@@ -436,18 +428,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 55,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 1260,
           "aegisName": "Ghoul_Leg",
           "name": "骸靈拳刃",
@@ -476,6 +456,10 @@
         {
           "amount": 195,
           "ratePerTenThousand": 3000
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 55
         },
         {
           "amount": 60,
@@ -521,18 +505,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 275,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 1260,
           "aegisName": "Ghoul_Leg",
           "name": "骸靈拳刃",
@@ -561,6 +533,10 @@
         {
           "amount": 195,
           "ratePerTenThousand": 10000
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 275
         },
         {
           "amount": 60,
@@ -670,18 +646,6 @@
       ],
       "drops": [
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 16,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 2331,
           "aegisName": "Tights_",
           "name": "緊身便衣",
@@ -714,6 +678,10 @@
         {
           "amount": 180,
           "ratePerTenThousand": 450
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 16
         },
         {
           "amount": 1,
@@ -779,18 +747,6 @@
           "description": "專門尋找敵人的弱點的拳刃,為了暗殺所做出來的武器\n增加對玩家人類型、人類型怪50%傷害\nDEF+3。\n完全迴避+2。\n迴避+5。\n系列: 拳刃 攻擊: 140\n重量: 150 屬性: 無\n武器等級: 4\n要求等級: 75\n裝載: 刺客"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 30,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4127,
           "aegisName": "Nightmare_Card",
           "name": "夢魘卡片",
@@ -819,6 +775,10 @@
         {
           "amount": 2500,
           "ratePerTenThousand": 50
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 30
         }
       ]
     },

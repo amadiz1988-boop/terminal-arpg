@@ -316,18 +316,6 @@
           "description": "有塗抹可讓嘴巴僵硬的毒箭矢，有機率讓目標陷入沉默。\n系列 : 箭矢    攻擊 : 1\n重量 : 0.1      屬性 : 無"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 119,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4149,
           "aegisName": "Gargoyle_Card",
           "name": "蝙蝠弓箭手卡片",
@@ -348,6 +336,10 @@
         {
           "amount": 1000,
           "ratePerTenThousand": 250
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 119
         }
       ]
     },
@@ -413,18 +405,6 @@
           "description": "有塗抹可讓嘴巴僵硬的毒箭矢，有機率讓目標陷入沉默。\n系列 : 箭矢    攻擊 : 1\n重量 : 0.1      屬性 : 無"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 595,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4149,
           "aegisName": "Gargoyle_Card",
           "name": "蝙蝠弓箭手卡片",
@@ -445,6 +425,10 @@
         {
           "amount": 1000,
           "ratePerTenThousand": 1250
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 595
         }
       ]
     },
@@ -574,18 +558,6 @@
           "description": "劍身上散發著紅光的雙手劍\nATK增加至(精煉值*精煉值) (精煉上限為+15)\nMATK增加至(精煉值*精煉值)/2 (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 雙手劍 攻擊: 170\n重量: 170\n武器等級: 3\n要求等級: 70\n裝備: 劍士系列"
         },
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 185,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 15014,
           "aegisName": "Ebone_Armor",
           "name": "鋁合金鎧甲",
@@ -618,6 +590,10 @@
         {
           "amount": 6000,
           "ratePerTenThousand": 3
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 185
         }
       ]
     }

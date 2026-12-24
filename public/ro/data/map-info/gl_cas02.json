@@ -177,18 +177,6 @@
           "description": "古代的念珠\nLUK+1 , MDEF+3。\n系列: 飾品\n防禦: 0      重量: 20\n要求等級: 90\n裝載: 初學者以外的全職業"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 135,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4205,
           "aegisName": "Mimic_Card",
           "name": "邪惡箱卡片",
@@ -209,6 +197,10 @@
         {
           "amount": 750,
           "ratePerTenThousand": 500
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 135
         }
       ]
     },
@@ -262,18 +254,6 @@
           "description": "有相當大的鋒刃,會讓敵人看到時心存畏懼巨大雙手斧。\n暈眩+15%。\n使用[金錢攻擊]時, 敵人會退後5格。\n系列: 斧  攻擊: 187\n重量: 180\n武器等級: 4\n要求等級: 44\n裝備: 劍士系列/商人系列"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 80,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4300,
           "aegisName": "Chimera_Card",
           "name": "凱美拉卡片",
@@ -302,6 +282,10 @@
         {
           "amount": 1500,
           "ratePerTenThousand": 750
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 80
         }
       ]
     },
@@ -613,18 +597,6 @@
           "description": "提升命中率和傷害的弓。\nDex+2。\n系列: 弓  攻擊: 90\n重量: 100\n武器等級: 3\n要求等級: 33\n裝備: 弓箭手系列/盜賊/流氓"
         },
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 53,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 4187,
           "aegisName": "Raydric_Archer_Card",
           "name": "幽靈弓箭手卡片",
@@ -641,6 +613,10 @@
         {
           "amount": 373,
           "ratePerTenThousand": 2328
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 53
         }
       ]
     },
@@ -819,18 +795,6 @@
           "description": "劍身上散發著紅光的單手劍\nATK增加至(精煉值*精煉值) (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 劍 攻擊: 85\n重量: 85\n武器等級: 3\n要求等級: 70\n裝備: 初學者系列/劍士系列/商人系列/盜賊系列"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 95,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4254,
           "aegisName": "Tirfing_Card",
           "name": "獸牙怪卡片",
@@ -859,6 +823,10 @@
         {
           "amount": 500,
           "ratePerTenThousand": 60
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 95
         }
       ]
     },
@@ -887,18 +855,6 @@
         "npc/re/mobs/dungeons/glastheim.txt"
       ],
       "drops": [
-        {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 53,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
         {
           "itemId": 2266,
           "aegisName": "Iron_Cane",
@@ -961,6 +917,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 550,
+          "ratePerTenThousand": 53
+        },
         {
           "amount": 1,
           "ratePerTenThousand": 5
@@ -1029,18 +989,6 @@
       ],
       "drops": [
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 96,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 5017,
           "aegisName": "Bone_Helm",
           "name": "骨製頭盔",
@@ -1105,6 +1053,10 @@
         {
           "amount": 116,
           "ratePerTenThousand": 4000
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 96
         },
         {
           "amount": 1,
@@ -1194,18 +1146,6 @@
           "description": "草葉,含在嘴裡時, 會隨著風飄蕩,有到處流浪的感覺。\n受到植物型敵人的攻擊時, 可-3%的傷害度。\n系列: 頭具  防禦: 0\n位置: 下  重量: 10\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 109,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 1164,
           "aegisName": "Muramasa",
           "name": "名刀 不知火",
@@ -1238,6 +1178,10 @@
         {
           "amount": 5000,
           "ratePerTenThousand": 1
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 109
         }
       ]
     },
@@ -1291,18 +1235,6 @@
           "description": "草葉,含在嘴裡時, 會隨著風飄蕩,有到處流浪的感覺。\n受到植物型敵人的攻擊時, 可-3%的傷害度。\n系列: 頭具  防禦: 0\n位置: 下  重量: 10\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 545,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 1164,
           "aegisName": "Muramasa",
           "name": "名刀 不知火",
@@ -1335,6 +1267,10 @@
         {
           "amount": 5000,
           "ratePerTenThousand": 5
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 545
         }
       ]
     },
@@ -1464,18 +1400,6 @@
           "description": "劍身上散發著紅光的雙手劍\nATK增加至(精煉值*精煉值) (精煉上限為+15)\nMATK增加至(精煉值*精煉值)/2 (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 雙手劍 攻擊: 170\n重量: 170\n武器等級: 3\n要求等級: 70\n裝備: 劍士系列"
         },
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 185,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 15014,
           "aegisName": "Ebone_Armor",
           "name": "鋁合金鎧甲",
@@ -1508,6 +1432,10 @@
         {
           "amount": 6000,
           "ratePerTenThousand": 3
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 185
         }
       ]
     },
@@ -1605,18 +1533,6 @@
           "description": "劍身上散發著紅光的雙手劍\nATK增加至(精煉值*精煉值) (精煉上限為+15)\nMATK增加至(精煉值*精煉值)/2 (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 雙手劍 攻擊: 170\n重量: 170\n武器等級: 3\n要求等級: 70\n裝備: 劍士系列"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 122,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4207,
           "aegisName": "Mysteltainn_Card",
           "name": "弒神者卡片",
@@ -1641,6 +1557,10 @@
         {
           "amount": 1,
           "ratePerTenThousand": 150
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 122
         }
       ]
     },

@@ -119,18 +119,6 @@
           "description": "提升命中率和傷害的弓。\nDex+2。\n系列: 弓  攻擊: 90\n重量: 100\n武器等級: 3\n要求等級: 33\n裝備: 弓箭手系列/盜賊/流氓"
         },
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 53,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 4187,
           "aegisName": "Raydric_Archer_Card",
           "name": "幽靈弓箭手卡片",
@@ -147,6 +135,10 @@
         {
           "amount": 373,
           "ratePerTenThousand": 2328
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 53
         }
       ]
     },
@@ -301,18 +293,6 @@
       ],
       "drops": [
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 53,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 2266,
           "aegisName": "Iron_Cane",
           "name": "金屬口罩",
@@ -375,6 +355,10 @@
       ],
       "zeny": [
         {
+          "amount": 550,
+          "ratePerTenThousand": 53
+        },
+        {
           "amount": 1,
           "ratePerTenThousand": 5
         },
@@ -409,18 +393,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 265,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
         {
           "itemId": 2266,
           "aegisName": "Iron_Cane",
@@ -483,6 +455,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 550,
+          "ratePerTenThousand": 265
+        },
         {
           "amount": 1,
           "ratePerTenThousand": 25
@@ -668,18 +644,6 @@
       ],
       "drops": [
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 96,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 5017,
           "aegisName": "Bone_Helm",
           "name": "骨製頭盔",
@@ -744,6 +708,10 @@
         {
           "amount": 116,
           "ratePerTenThousand": 4000
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 96
         },
         {
           "amount": 1,
@@ -877,18 +845,6 @@
           "description": "劍身上散發著紅光的雙手劍\nATK增加至(精煉值*精煉值) (精煉上限為+15)\nMATK增加至(精煉值*精煉值)/2 (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 雙手劍 攻擊: 170\n重量: 170\n武器等級: 3\n要求等級: 70\n裝備: 劍士系列"
         },
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 185,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 15014,
           "aegisName": "Ebone_Armor",
           "name": "鋁合金鎧甲",
@@ -921,6 +877,10 @@
         {
           "amount": 6000,
           "ratePerTenThousand": 3
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 185
         }
       ]
     },
@@ -1018,18 +978,6 @@
           "description": "劍身上散發著紅光的雙手劍\nATK增加至(精煉值*精煉值) (精煉上限為+15)\nMATK增加至(精煉值*精煉值)/2 (精煉上限為+15)\n角色等級70以上: BaseLv每上升10時ATK+5。\n系列: 雙手劍 攻擊: 170\n重量: 170\n武器等級: 3\n要求等級: 70\n裝備: 劍士系列"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 122,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4207,
           "aegisName": "Mysteltainn_Card",
           "name": "弒神者卡片",
@@ -1054,6 +1002,10 @@
         {
           "amount": 1,
           "ratePerTenThousand": 150
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 122
         }
       ]
     }

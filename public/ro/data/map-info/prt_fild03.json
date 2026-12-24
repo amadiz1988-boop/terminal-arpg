@@ -309,18 +309,6 @@
       ],
       "drops": [
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 18,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 1452,
           "aegisName": "Guisarme_",
           "name": "彎刃長矛",
@@ -349,6 +337,10 @@
         {
           "amount": 500,
           "ratePerTenThousand": 40
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 18
         },
         {
           "amount": 58,
@@ -426,18 +418,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 12,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4051,
           "aegisName": "Yoyo_Card",
           "name": "溜溜猴卡片",
@@ -472,6 +452,10 @@
           "ratePerTenThousand": 5
         },
         {
+          "amount": 275,
+          "ratePerTenThousand": 12
+        },
+        {
           "amount": 100,
           "ratePerTenThousand": 500
         }
@@ -502,18 +486,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 60,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
         {
           "itemId": 4051,
           "aegisName": "Yoyo_Card",
@@ -547,6 +519,10 @@
         {
           "amount": 3000,
           "ratePerTenThousand": 25
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 60
         },
         {
           "amount": 100,
@@ -644,18 +620,6 @@
       ],
       "drops": [
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 27,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 4285,
           "aegisName": "Choco_Card",
           "name": "巧克猴卡片",
@@ -676,6 +640,10 @@
         {
           "amount": 57,
           "ratePerTenThousand": 3500
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 27
         },
         {
           "amount": 7,

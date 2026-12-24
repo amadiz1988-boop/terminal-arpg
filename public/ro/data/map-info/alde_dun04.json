@@ -340,18 +340,6 @@
           "description": "以風晶所做成的風屬性拳刃,有機率,使敵人陷入睡眠狀態\n系列: 拳刃  攻擊: 105\n重量: 120  屬性: 風\n武器等級: 3\n要求等級: 55\n裝載: 刺客"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4139,
           "aegisName": "Joker_Card",
           "name": "裘卡卡片",
@@ -380,6 +368,10 @@
         {
           "amount": 20,
           "ratePerTenThousand": 500
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 50
         },
         {
           "amount": 1000,
