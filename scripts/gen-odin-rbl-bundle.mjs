@@ -277,6 +277,99 @@ export function entityPotFill(code) {
 export const entityPot = { name: 'g8l-entity-pot', transform(code, id) {
   return id.replaceAll('\\', '/').endsWith('/vendor/rbl/Renderer/Entity/EntityRender.js') ? entityPotFill(code) : null;
 } };
+// G8L-211 每格白工第 3、4 條（g211-fps-actors）：EntityRender.js render 裡插三個呼叫，做法與原廠對照在 odin-actor-view.mjs。
+//   走路、動作一格只推進一次（小視窗、分格先畫過的那一格，主畫面沿用）；畫不到的只走路、推進動作、出聲；頭上沒有字和血條的（和小視窗那一遍）不算那幾個位置。沒裝就是原廠。vendor 檔不動。
+export const ACTOR_VIEW_SWAPS = Object.freeze([
+  [/this\.animations\.process\(\);/, 'if (g8lFirst(this)) {\n\tthis.animations.process();'],
+  [/this\.entitiesWalkProcess\(\); \/\/ falcon\/wug/, 'this.entitiesWalkProcess(); // falcon/wug\n\t}\n\tif (g8lAway(this, modelView, projection, calcAnimation)) return;'],
+  [/\trenderGUI\(this, modelView, projection\);/, '\tif (!g8lBare(this, modelView, projection)) renderGUI(this, modelView, projection);'],
+]);
+export const actorViewFill = code => `import { away as g8lAway, bare as g8lBare, first as g8lFirst } from '../../../../odin-actor-view.mjs';\n${swapped('Renderer/Entity/EntityRender.js', ACTOR_VIEW_SWAPS, code)}`;
+export const actorView = swapPlugin('g8l-actor-view', 'Renderer/Entity/EntityRender.js', actorViewFill);
+// 看得到的人每格少配物件（g211-fps-actors；照上游 roBrowserLegacy #1649 的做法，GPL-3）：renderElement 每個部位每格都問八次狀態光、配一個暫時函式和一個選項物件去叫 renderSecondBody，
+//   沒有光暈也沒有殘影時它一進去就返回。getOpt3 只看 virtue，所以它是 0、特效也沒開光暈殘影的，整段不進（讀本體 _virtue：virtue 是每隻自己帶一份的存取器，iPhone Safari 的引擎讀一次很慢）；有的照原文走。附掛圖那一步沒有東西時也不再配函式。
+//   白工第 15 條：EntityManager.render 每格叫兩次，第二次只畫特效類的實體（MapRenderer.js:404）；一個都沒有就不綁程式、不送矩陣與霧、不開關批次。排序照舊每叫一次數一次，先後不變。
+export const ACTOR_LEAN_SWAPS = Object.freeze({
+  'Renderer/Entity/EntityRender.js': [
+    [/\t\t\/\/ Check if special body effect and enable the correct blend mode\n/, '\t\tif (entity._virtue || entity._enableHalo || entity._enableTrail || entity._fastMoveTrail) {\n'],
+    [/\t\t\trenderSecondary\(\);\n\t\t\}\n/, '\t\t\trenderSecondary();\n\t\t}\n\t\t}\n'],
+  ],
+  'Renderer/Entity/EntityAttachments.js': [[/if \(!this\.list\.some\(/, 'if (!this.list.length || !this.list.some(']],
+  'Renderer/EntityManager.js': [[/\t\/\/ Use program\n/, '\tif (renderEffects && !_list.some(e => e.objecttype == e.constructor.TYPE_EFFECT)) {\n\t\treturn;\n\t}\n\n\t// Use program\n']],
+  // 一隻怪進場，原廠換三次身體（UpdateBody），每次都把兩張坐騎表 179 筆從頭掃完，看「這個職業是不是其實是坐騎圖」；怪永遠不是。同一支檔本來就有坐騎圖的編號清單，不在裡面就不掃（g211-fps-main 在正式頁取樣抓到）。
+  'Renderer/Entity/EntityView.js': ['MountTable', 'AllMountTable'].map(t => [new RegExp(`for \\(baseJob in ${t}\\) \\{`), `for (baseJob in MOUNTED_SPRITE_JOBS.has(job) ? ${t} : null) {`]),
+});
+export const actorLeanFill = (file, code) => swapped(file, ACTOR_LEAN_SWAPS[file], code);
+export const actorLean = { name: 'g8l-actor-lean', transform(code, id) { const file = Object.keys(ACTOR_LEAN_SWAPS).find(f => id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${f}`)); return file ? actorLeanFill(file, code) : null; } };
+// 玩家的圖層沒變就不重抓（g211-fps-actors）：抓圖層之前先問一次，一樣就直接畫上次那張合成圖；小視窗各記自己的一張。做法與原廠對照在 odin-actor-same.mjs。沒裝就是原廠。
+export const ACTOR_SAME_SWAPS = Object.freeze({
+  'Renderer/Entity/EntityRender.js': [
+    [/\t\t\t\t\tEntityComposer\.begin\(self\);\n/, '\t\t\t\t\tif (g8lSame(self, calcAnimation)) {\n\t\t\t\t\t\treturn;\n\t\t\t\t\t}\n\t\t\t\t\tEntityComposer.begin(g8lSeat(self));\n'],
+    [/\t\t\t\t\tEntityComposer\.end\(\);\n/, '\t\t\t\t\tEntityComposer.end();\n\t\t\t\t\tg8lNote(self);\n'],
+    [/\t\t\/\/ Not loaded yet\n\t\tif \(!spr \|\| !act\) \{\n/, '\t\t// Not loaded yet\n\t\tif (!spr || !act) {\n\t\t\tg8lMissing();\n'],
+    [/\t\tconst layers = animation\.layers;\n/, '\t\tconst layers = animation.layers;\n\t\tif (EntityComposer.active) {\n\t\t\tg8lPart(type, action, animation_id, animation.sound > -1 ? act.sounds[animation.sound] : null, files.pal && pal === spr);\n\t\t}\n'],
+  ],
+  'Renderer/Entity/EntityComposer.js': [
+    [/let cacheGL = null;\n/, 'let cacheGL = null;\nlet g8lUsed = null; // 這一輪用的那張（沒有圖層＝null）\n'],
+    [/function useEntry\(entry\) \{\n/, 'function useEntry(entry) {\n\tg8lUsed = entry;\n'],
+    [/\tstatic begin\(entity\) \{\n/, '\tstatic get g8lUsed() {\n\t\treturn g8lUsed;\n\t}\n\n\t// 這張還在不在、內容換了沒\n\tstatic g8lKept(owner, entry, key) {\n\t\treturn cache.get(owner) === entry && entry.key === key && cacheGL === SpriteRenderer.gl;\n\t}\n\n\t// 不看圖層，把這張再畫一次（同 end 裡鑰匙一樣的那一路）\n\tstatic g8lAgain(owner, entry) {\n\t\tactive = null;\n\t\tentry.lastUsed = Date.now();\n\t\tcache.delete(owner);\n\t\tcache.set(owner, entry);\n\t\tuseEntry(entry);\n\t}\n\n\tstatic begin(entity) {\n\t\tg8lUsed = null;\n'],
+  ],
+});
+export const actorSameFill = (file, code) => (file.endsWith('EntityRender.js') ? "import { missing as g8lMissing, note as g8lNote, part as g8lPart, same as g8lSame, seat as g8lSeat } from '../../../../odin-actor-same.mjs';\n" : '') + swapped(file, ACTOR_SAME_SWAPS[file], code);
+export const actorSame = { name: 'g8l-actor-same', transform(code, id) { const file = Object.keys(ACTOR_SAME_SWAPS).find(f => id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${f}`)); return file ? actorSameFill(file, code) : null; } };
+// 動作圖沒換就沿用、亮度與環境色隔幾格問（g211-fps-actors；使用者 12/24 第一原則）：做法與原廠對照在 odin-actor-still.mjs。沒裝就是原廠。
+export const ACTOR_STILL_SWAPS = Object.freeze({
+  'Renderer/Entity/EntityRender.js': [
+    [/SpriteRenderer\.shadow = Ground\.getShadowFactor\(this\.position\[0\], this\.position\[1\]\);/, 'SpriteRenderer.shadow = g8lShade(this, Ground);'],
+    [/\t\tdelay = animation\.speed;\n\t\}\n/, '\t\tdelay = animation.speed;\n\t}\n\tg8lPace(delay);\n'],
+    [/(\t\t\t\tSpriteRenderer\.ignoreDepthMinCap = true;\n\t\t\t\tSpriteRenderer\.zIndex = 150;\n)(\t\t\t\tSpriteRenderer\.runWithDepth\(true, true, false, function \(\) \{\n\t\t\t\t\trenderElement\(self, self\.files\.body, 'body', _position, true\);\n\t\t\t\t\}\);\n)/, '$1\t\t\t\tif (!g8lAgain(self, true)) {\n$2\t\t\t\t\tg8lKeep(self);\n\t\t\t\t}\n'],
+    [/(\t\t\t\tSpriteRenderer\.runWithDepth\(true, false, false, function \(\) \{\n\t\t\t\t\trenderElement\(self, self\.files\.body, 'body', _position, true\);\n\t\t\t\t\}\);\n)/, '\t\t\t\tif (!g8lAgain(self, false)) {\n$1\t\t\t\t\tg8lKeep(self);\n\t\t\t\t}\n'],
+  ],
+  'Renderer/SpriteRenderer.js': [[/\tstatic render = null;\n/, `\tstatic render = null;
+
+	// 照抄上次寫進批次的那幾筆，只換這一格的位置、先後、遠近、亮度（rows：一筆 24 個數，SpriteBatch.js FLOATS）
+	static g8lAgain(rows, depthMask) {
+		for (let i = 0; i < rows.length; i += 24) {
+			_blendOne = false;
+			const data = SpriteBatch.record(SpriteBatch.MAIN, null, null, 1, 1, false, true, depthMask, false);
+			const o = SpriteBatch.offset;
+			for (let k = 4; k < 23; ++k) {
+				data[o + k] = rows[i + k];
+			}
+			data[o] = this.position[0];
+			data[o + 1] = this.position[1];
+			data[o + 2] = this.position[2];
+			data[o + 3] = this.zIndex++;
+			data[o + 17] = this.depth;
+			data[o + 18] = this.shadow;
+		}
+	}
+`]],
+  'Renderer/SpriteBatch.js': [[/\tstatic enabled = true;\n/, '\tstatic enabled = true;\n\n\t// 本體那一條佇列（odin-actor-still.mjs 抄剛寫進去的那幾筆）\n\tstatic get g8lMain() {\n\t\treturn _queues[QUEUE_MAIN];\n\t}\n']],
+});
+const swappedMore = (file, swaps, code) => { for (const [anchor] of swaps) if (code.match(new RegExp(anchor.source, 'g'))?.length !== 1) throw new Error(`${file}: anchor moved ${anchor}`); return swaps.reduce((c, [a, b]) => c.replace(a, b), code); }; // 同 swapped，換上去的字可以用 $1、$2 留住原文
+export const actorStillFill = (file, code) => (file.endsWith('EntityRender.js') ? "import { again as g8lAgain, keep as g8lKeep, pace as g8lPace, shade as g8lShade } from '../../../../odin-actor-still.mjs';\n" : '') + swappedMore(file, ACTOR_STILL_SWAPS[file], code);
+export const actorStill = { name: 'g8l-actor-still', transform(code, id) { const file = Object.keys(ACTOR_STILL_SWAPS).find(f => id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${f}`)); return file ? actorStillFill(file, code) : null; } };
+// iPhone 的 Metal 裡 discard 只是做記號，後面的算式照跑（WebKit 的 ANGLE 只輸出 discard_fragment()，g211-fps-chunks 查引擎原始碼）。人物成批畫的片段著色器丟掉透明的點之後，還多取四次樣算亮邊、染色、調色、算霧。
+//   把後面整段包進 else：畫出來一樣（那幾張貼圖都只有一層，不看縮圖層級）。注入用的錨點（odin-gfx-glsl.mjs、odin-rbl-sprite-smooth.mjs）都不動。
+export const SPRITE_ELSE_SWAPS = Object.freeze([
+  [/if \(vColor\.a == 0\.0\) \{\\n {8}discard;\\n {4}\}\\n/, 'if (vColor.a == 0.0) {\\n        discard;\\n    } else {\\n'],
+  [/if \( textureSample\.a == 0\.0 \)\\n {8}discard;\\n/, 'if ( textureSample.a == 0.0 ) {\\n        discard;\\n    } else {\\n'],
+  [/fogFactor \);\\n {4}\}\\n\}/, 'fogFactor );\\n    }\\n    }\\n    }\\n}'],
+]);
+export const spriteElseFill = code => swapped('Renderer/SpriteBatch.fs.raw.js', SPRITE_ELSE_SWAPS, code);
+export const spriteElse = swapPlugin('g8l-sprite-else', 'Renderer/SpriteBatch.fs.raw.js', spriteElseFill);
+// G8L-211 每格白工第 16 條（g211-fps-actors；照上游 b40696b EntityLife.js:58-79 等五檔的做法，GPL-3）：每個人、怪、掉落物一出生就建五張 2D 畫布（血條、名字、詠唱條、公會徽章、對話框），
+//   大多數一輩子用不到。改成第一次用到才建；沒建過的，移除與剔除（EntityManager.js setCulled）都不碰，不然一碰又全建出來。
+const LAZY_CANVAS = /\t\tthis\.canvas = document\.createElement\('canvas'\);\n(\t\tthis\.canvas\.className = '[\w-]+';\n)\t\tthis\.ctx = this\.canvas\.getContext\('2d'\);\n((?:\t\tthis\.canvas\.[\w.]+ = [^\n]+;\n)+)/g;
+export const LAZY_CANVAS_FILES = Object.freeze(['Life', 'Display', 'Cast', 'Emblem', 'Dialog'].map(name => `Renderer/Entity/Entity${name}.js`));
+export function lazyCanvasFill(file, code) {
+  const once = (c, anchor, to) => { if (c.match(anchor)?.length !== 1) throw new Error(`${file}: anchor moved ${anchor}`); return c.replace(anchor, to); };
+  if (file === 'Renderer/EntityManager.js') { const out = code.replace(/\tentity\.(\w+)\.canvas\.style\.display = display;\n/g, '\tif (entity.$1._canvas) {\n\t\tentity.$1._canvas.style.display = display;\n\t}\n'); if (out.split('._canvas.style.display = display').length !== 6) throw new Error(`${file}: anchor moved setCulled`); return out; }
+  let body = ''; const bare = once(code, LAZY_CANVAS, (_, name, rest) => { body = (name + rest).replaceAll('\t\tthis.canvas.', '\t\t\tcanvas.'); return '\t\tthis._canvas = null;\n'; });
+  return once(once(bare, /\t\tthis\.canvas\.remove\(\);\n/g, '\t\tthis._canvas?.remove();\n'), /^class \w+ \{\n/gm, head => `${head}\tget canvas() {\n\t\tif (!this._canvas) {\n\t\t\tconst canvas = (this._canvas = document.createElement('canvas'));\n${body}\t\t}\n\t\treturn this._canvas;\n\t}\n\n\tget ctx() {\n\t\treturn this.canvas.getContext('2d');\n\t}\n\n`);
+}
+export const lazyCanvas = { name: 'g8l-lazy-canvas', transform(code, id) { const file = [...LAZY_CANVAS_FILES, 'Renderer/EntityManager.js'].find(f => id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${f}`)); return file ? lazyCanvasFill(file, code) : null; } };
 // G8L-211 每格白工第 11 條（g211-vendor-waste/REPORT.md）：傷害數字與訊息圖（MISS、爆擊底…）的畫布寬高原本乘上 devicePixelRatio（Damage.js:199-200、:232-233、:443-444），
 // 字卻照原尺寸貼在正中間；畫的時候又拿整個框當大小（:476-477）。手機（3 倍）每個數字的四邊形是 9 倍面積的透明邊，上傳的位元組也是 9 倍。
 // 不乘之後字在畫面上的大小與位置照公式不變（框縮 3 倍、字占框的比例放大 3 倍；框與字的寬高差的奇偶不變，置中的半點位移也一樣）。
@@ -300,6 +393,18 @@ export const DAMAGE_NUMBER_SWAPS = Object.freeze([
 ]);
 export const damageNumberFill = code => `import { digitDots as g8lDigitDots, numberTexture as g8lNumberTexture, releaseNumber as g8lReleaseNumber } from '../../../../odin-rbl-uploads.mjs';\n${swapped('Renderer/Effects/Damage.js', DAMAGE_NUMBER_SWAPS, code)}`;
 export const damageNumber = swapPlugin('g8l-damage-number', 'Renderer/Effects/Damage.js', damageNumberFill);
+// 尖峰攤平（g211-fps-actors）：上面那張貼圖不在收到封包那一格建，記著，之後照出現的先後每格建幾張（理由與規則在 odin-number-queue.mjs）；還沒建好的那一格先不畫。接在 damageNumber 後面。
+//   白工第 34 條順手做：MISS 0.8 秒就飄完，卻留到 1.5 秒，後面透明度是負的照樣送畫；夾在 0，原廠 RenderCanvas3D 開頭就返回。
+export const NUMBER_QUEUE_SWAPS = Object.freeze([
+  [/\t\tconst texture = g8lNumberTexture\(/, '\t\tconst texture = g8lLaterNumber(obj, () => g8lNumberTexture('],
+  [/mips: Configs\.get\('enableMipmap'\) \}\);/, "mips: Configs.get('enableMipmap') }));"],
+  [/\t\t\/\/ Init program\n/, '\t\tg8lReadyNumbers(tick, G8lSession.Entity);\n\n\t\t// Init program\n'],
+  [/\t\t\tSpriteRenderer\.size\[0\] = damage\.width \* size;\n/, '\t\t\tif (!damage.texture) {\n\t\t\t\tcontinue;\n\t\t\t}\n\t\t\tSpriteRenderer.size[0] = damage.width * size;\n'],
+  [/damage\.color\[3\] = 1\.0 - perc;/, 'damage.color[3] = Math.max(0, 1.0 - perc);'],
+  [/\t\t_list\.length = 0;\n/, '\t\t_list.length = 0;\n\t\tg8lForgetNumbers();\n'],
+]);
+export const numberQueueFill = code => `import G8lSession from '../../Engine/SessionStorage.js';\nimport { forgetNumbers as g8lForgetNumbers, laterNumber as g8lLaterNumber, readyNumbers as g8lReadyNumbers } from '../../../../odin-number-queue.mjs';\n${swapped('Renderer/Effects/Damage.js', NUMBER_QUEUE_SWAPS, code)}`;
+export const numberQueue = swapPlugin('g8l-number-queue', 'Renderer/Effects/Damage.js', numberQueueFill);
 // 每格白工第 12 條（特效兩趟裡「這一趟一個都沒有」的類別整類跳過準備與收尾）試過、不做：原廠畫人物時自己不設精靈的深度（SpriteRenderer.depth，Entity/EntityRender.js 沒有這一行），
 // 靠的就是人物之前那一趟裡 ThreeDEffect／TwoDEffect 的準備動作順手歸零（ThreeDEffect.js:938、TwoDEffect.js:748）；省掉後它停在上一格最後一個傷害數字留下的值（Damage.js:670），
 // 人物整個往鏡頭前跳、技能特效蓋不到（真舞台同格對照 2～10% 的點不同，g211-fps-layers REPORT）。而且手機實測每格少幾十個指令量不出差（逐筆多送 430 個指令才 +0.13 毫秒）。
@@ -323,7 +428,7 @@ const preloadOf = (source, dir) => {
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, damageNumber, idleClean, workerPair, effectPicture, crashGuard],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, damageNumber, numberQueue, idleClean, workerPair, effectPicture, actorView, actorLean, actorSame, actorStill, spriteElse, lazyCanvas, crashGuard],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)

@@ -339,6 +339,7 @@
         "eventNode": "readonly",
         "followLogBottom": "readonly",
         "lastEventAt": "writable",
+        "logRows": "readonly",
         "mapInfoData": "writable",
         "mapNames": "readonly",
         "monsterDisplayName": "readonly",
