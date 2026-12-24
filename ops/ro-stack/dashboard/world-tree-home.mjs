@@ -10,7 +10,7 @@ export function cardLines(inventory, {pools = null, gachaLabel = ''} = {}) {
   const lines = {gacha: gachaLabel || null, card_synthesis: null};
   if (!Array.isArray(inventory)) return lines;
   const total = rows => rows.reduce((n, row) => n + (Number(row.amount) || 0), 0);
-  lines.gacha = `${gachaLabel ? gachaLabel + '・' : ''}有 ${total(inventory.filter(row => Number(row.itemId) === GACHA_COIN)).toLocaleString('en-US')} 枚轉蛋幣`;
+  lines.gacha = `${gachaLabel ? gachaLabel + '・' : ''}有\u00a0${total(inventory.filter(row => Number(row.itemId) === GACHA_COIN)).toLocaleString('en-US')}\u00a0枚轉蛋幣`; // one unit when the line wraps
   if (!pools) return lines;
   const free = inventory.filter(row => pools.poolOf.has(Number(row.itemId)) && !Number(row.equipMask) && !Number(row.b) && !Number(row.itemIdentity?.bound) && !Number(row.itemIdentity?.expireTime));
   const times = Object.values(pools.pools).reduce((n, pool) => n + Math.floor(total(free.filter(row => pools.poolOf.get(Number(row.itemId)) === pool.name)) / pool.inputCount), 0);

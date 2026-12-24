@@ -97,6 +97,15 @@ test('card lines come from the pushed bag only; without it the general text stay
   const pools = parsePools(JSON.parse(read('card-synthesis-pools.json')));
   assert.deepEqual(cardLines(undefined, {pools, gachaLabel: '頭中'}), {gacha: '頭中', card_synthesis: null});
   const bag = [{itemId: 60000, amount: 120}, {itemId: 4001, amount: 4}, {itemId: 4002, amount: 3}, {itemId: 4003, amount: 9, b: 1}, {itemId: 501, amount: 50}];
-  assert.deepEqual(cardLines(bag, {pools, gachaLabel: '頭中'}), {gacha: '頭中・有 120 枚轉蛋幣', card_synthesis: '7 張卡・可合成 1 次'});
+  assert.deepEqual(cardLines(bag, {pools, gachaLabel: '頭中'}), {gacha: '頭中・有\u00a0120\u00a0枚轉蛋幣', card_synthesis: '7 張卡・可合成 1 次'});
   assert.equal(cardLines([], {pools}).card_synthesis, '0 張卡・還不夠合成');
+});
+
+test('the home is one sheet of the shared glass: one blur, rims from the shared rule, no solid dark sheet', () => {
+  const css = fs.readFileSync(new URL('../ops/ro-stack/dashboard/world-tree-portal.css', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../ops/ro-stack/dashboard/index.html', import.meta.url), 'utf8');
+  const home = html.slice(html.indexOf('world-tree-window'), html.indexOf('<section id="equipment"'));
+  assert.match(home, /^world-tree-window lg-panel"/);
+  assert.equal(home.match(/lg-rim/g).length, 8); // seven cards and the home key
+  assert.doesNotMatch(css, /backdrop-filter/);
 });

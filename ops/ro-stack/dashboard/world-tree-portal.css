@@ -1,20 +1,23 @@
 /* G8L-108 World Tree portal: replaces the player-facing Quest page in the same nav slot. */
 .legacy-retired, .legacy-retired[hidden] { display: none !important; }
-/* World Tree home (12/24): one dark sheet without blur; each service card shows the character on duty (world-tree-home.mjs), the text on its dark left side. */
-.world-tree-window { color: #f4f8ff; border-radius: 24px; background: linear-gradient(rgb(16 26 52 / 88%), rgb(12 20 42 / 92%)); box-shadow: inset 0 0 0 1px rgb(190 220 255 / 34%); }
+/* World Tree home (12/24): one sheet of the shared glass (liquid-glass.css .lg-panel), the only blur on the page. On it, each service card (the field fill and .lg-rim, no blur of its own)
+ * shows the character on duty (world-tree-home.mjs); only the corner under the text is darkened. */
+.world-tree-window { position: relative; }
 .world-tree-portal { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(84px, auto); gap: 8px; padding: 12px; }
 .world-tree-portal > h2 { margin: 0; align-self: center; padding-left: 4px; color: #fff; font-size: 20px; }
 #game .world-tree-portal > button { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; min-height: 84px; overflow: hidden; margin: 0; padding: 10px 12px;
-  border: 0; border-radius: 18px; background: linear-gradient(120deg, #131e3d, #2a3d69); box-shadow: inset 0 0 0 1px rgb(200 225 255 / 24%); color: #fff; text-align: left; text-shadow: none; }
-#game .world-tree-portal > #hubReturnService { flex-direction: row; justify-self: end; align-items: center; justify-content: center; gap: 0; min-height: 44px; height: 44px; padding: 0 16px; border-radius: 99px; background: rgb(255 255 255 / 12%); font-size: 14px; }
+  border: 0; border-radius: var(--lg-r-field); background: var(--lg-field); box-shadow: none; color: var(--lg-ink); text-align: left; text-shadow: none; }
+#game .world-tree-portal > #hubReturnService { flex-direction: row; justify-self: end; align-items: center; justify-content: center; gap: 0; min-height: 44px; height: 44px; padding: 0 16px; border-radius: var(--lg-r-key); font-size: 14px; }
 .world-tree-portal { grid-template-rows: 48px; }
 .world-tree-portal > button b { font-size: 17px; font-weight: 700; }
-.world-tree-portal > button small { word-break: keep-all; overflow-wrap: anywhere; font-size: 13px; font-weight: 600; color: #f1f6ff; overflow-wrap: anywhere; }
+.world-tree-portal > button small { word-break: keep-all; overflow-wrap: anywhere; font-size: 13px; font-weight: 600; color: var(--lg-ink-soft); }
 #hubReturnService :is(b, small) { font-size: 14px !important; font-weight: 600; color: #fff; }
-.world-tree-service-text { text-shadow: 0 1px 3px rgb(0 0 0 / 85%); position: relative; z-index: 1; display: grid; gap: 2px; min-width: 0; }
+/* No position here: the rim (::after) is the whole card's. z-index works on a flex item without one. */
+#hubReturnService > .lg-rim { border-radius: var(--lg-r-key); }
+.world-tree-service-text { text-shadow: 0 1px 3px rgb(0 0 0 / 85%); border-radius: var(--lg-r-field); z-index: 1; display: grid; gap: 2px; min-width: 0; }
 .world-tree-service-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 0; }
-.world-tree-portal > button:has(.world-tree-service-art)::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(0deg, rgb(10 16 34 / 82%), rgb(10 16 34 / 0%) 68%), linear-gradient(90deg, rgb(12 20 42 / 88%) 10%, rgb(12 20 42 / 45%) 50%, rgb(12 20 42 / 0%) 80%); }
-.world-tree-service-badge { position: absolute; z-index: 1; top: 8px; right: 8px; padding: 2px 9px; border-radius: 99px; background: #2f8f5e; color: #fff; font: 700 12px/18px system-ui, sans-serif; }
+.world-tree-portal > button:has(.world-tree-service-art)::before { content: ''; position: absolute; inset: 0; z-index: 1; background: radial-gradient(150% 122% at 0 100%, rgb(9 15 32 / 82%) 30%, rgb(9 15 32 / 56%) 62%, rgb(9 15 32 / 0%)); }
+.world-tree-service-badge { position: absolute; z-index: 1; top: 8px; right: 8px; padding: 2px 9px; border-radius: 99px; background: rgb(30 82 200); color: #fff; font: 700 12px/18px system-ui, sans-serif; }
 .world-tree-portal > button[disabled] { opacity: .6; }
 .world-tree-portal > [data-world-tree-service='auction'] { grid-column: span 2; }
 @media (min-width: 721px) {
