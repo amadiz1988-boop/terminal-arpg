@@ -64,9 +64,9 @@ check(layouts.columns === 7 && Object.keys(layouts.jobs).length === 79,
   'original skill-tree layout contract');
 check(Boolean(skillAssets.emptySlot?.dataUrl?.startsWith('data:image/png;base64,')),
   'original empty skill slot asset');
-for (const path of ['/ro/data/skill-trees.json', '/skill-tree-layouts.json', '/skill-ui-assets.json'])
+for (const path of ['/ro/data/skill-trees.json', '/skill-tree-layouts.json'])
   check(app.includes(`fetch('${path}'`), `skill loader missing ${path}`);
-for (const marker of ['skill-tree-sections', 'skill-tree-node', 'skill-tree-controls', 'skillDetailDialog'])
+for (const marker of ['skill-tree-sections', 'skill-tree-node', 'skill-tree-rank', 'skillDetailAdd'])
   check(app.includes(marker), `skill control missing ${marker}`);
 check(server.includes("const base = isPublic ? publicRoot : webRoot"),
   'dashboard serves Web JSON from its source directory');

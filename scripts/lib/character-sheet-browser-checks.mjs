@@ -70,7 +70,7 @@ export async function characterSheetChecks({transform, shots} = {}) {
     assert.equal(await phone.evaluate(() => ['character', 'skills'].every(id => document.getElementById('topBarCharacter').contains(document.getElementById(id)))), true, '#character and #skills DOM live inside the overlay');
     if (shots) await phone.screenshot({path: path.join(shots, 'phone-393x852-info.png')});
 
-    // 4. 能力: the original stat handler (pointerdown on [data-stat]) still posts a status-point command.
+    // 4. 能力 (12/24): ＋ only plans, 套用 starts the original stat command.
     await phone.click('#topBarCharacter [data-subtab="stats"]');
     assert.deepEqual(await groups(), {info: false, stats: true, skills: false}, '能力 page');
     assert.equal(seen.tree, 0, 'still no skill request on the 能力 page');
@@ -82,12 +82,16 @@ export async function characterSheetChecks({transform, shots} = {}) {
     assert.ok(hit.reset >= 44, `重置能力值 is >= 44px tall (${hit.reset})`);
     assert.equal(await q(plus, 'e => e.disabled'), false, 'Str + is enabled with 10 points');
     // The command layer needs a live session, which a static page has none of: the original handler is seen through what it writes synchronously
-    // (the notice line), not through a POST. Before the tap the notice reads 點擊增加 1 點.
+    // (the notice line), not through a POST. Before 套用 the notice line is empty.
     await phone.evaluate(() => { window.__notices = []; for (const id of ['statNotice', 'skillNotice']) new MutationObserver(() => window.__notices.push(document.getElementById(id).textContent)).observe(document.getElementById(id), {childList: true, characterData: true, subtree: true}); });
     await phone.hover(plus); await phone.mouse.down(); await phone.mouse.up();
+    assert.match(await q('#statPlanText', 'e => e.textContent'), /^力量 \+1共用 \d+ 點，還沒生效$/, 'a press is only planned');
+    await phone.click('#topBarCharacter [data-subtab="info"]'); await phone.click('#topBarCharacter [data-subtab="stats"]');
+    assert.equal(await q('#statusPointValue', 'e => e.textContent'), '10', 'leaving 能力 gives the plan up');
+    await phone.hover(plus); await phone.mouse.down(); await phone.mouse.up(); await phone.click('#statPlanApply');
     const notices = () => phone.evaluate(() => window.__notices);
     await phone.waitForFunction(() => window.__notices.some(n => n.startsWith('能力配點確認中')), null, {timeout: 20000});
-    assert.ok((await notices()).includes('能力配點確認中（1）'), `the + button reached the original stat handler: ${JSON.stringify(await notices())}`);
+    assert.ok((await notices()).includes('能力配點確認中（1）'), `套用 reached the original stat handler: ${JSON.stringify(await notices())}`);
     assert.equal(await sheet(), true, 'tapping + does not close the overlay (the list re-renders under the pointer)');
     if (shots) await phone.screenshot({path: path.join(shots, 'phone-393x852-stats.png')});
 
@@ -137,6 +141,7 @@ export async function characterSheetChecks({transform, shots} = {}) {
 
     // 8. Phone geometry (DESIGN 6.4): flush left/right, every tap target >= 44px, on screen under the bar, long pages scroll inside.
     await open();
+    await phone.evaluate(() => Promise.all(document.getElementById('topBarCharacter').getAnimations().map(a => a.finished.catch(() => null)))); // the sheet grows out of the avatar; measure it at rest
     const geo = await phone.evaluate(() => {
       const s = document.getElementById('topBarCharacter'), r = s.getBoundingClientRect(), cs = getComputedStyle(s);
       const targets = [...s.querySelectorAll('[data-subtabs] [data-subtab]')].map(b => { const t = b.getBoundingClientRect(); return [t.width, t.height]; });
@@ -150,6 +155,47 @@ export async function characterSheetChecks({transform, shots} = {}) {
     await (await phone.context().newCDPSession(phone)).send('Emulation.setSafeAreaInsetsOverride', {insets: {top: 0, bottom: 0, left: 20, right: 30}});
     const side = await phone.evaluate(() => { const r = document.getElementById('topBarCharacter').getBoundingClientRect(); return {left: r.left, right: innerWidth - r.right}; });
     assert.ok(side.left >= 20 - 0.5 && side.right >= 30 - 0.5, `side insets respected: ${JSON.stringify(side)}`);
+
+    // 8b. 技能 (12/24): the grid alone until a skill is tapped; the text closes again on the same skill or beside it; no table of levels; a long job
+    // (騎士) never lies on the bottom keys; what is at its top level says no level, and once all are, points, reset and keys are gone.
+    const knight = JSON.parse(fs.readFileSync(skillTrees)).jobs, rows = [0, 1, 7].flatMap(id => knight[id]?.skills ?? []), all = [...new Map([...rows, ...knight[7].skills].map(row => [row.id, row])).values()];
+    const skillsPage = (level, points) => phone.evaluate(({c, d}) => { lastState = {character: c, derived: d}; setCharacter(c, d); }, {c: {...CHAR, classId: 7, skillPoint: points},
+      d: {...DERIVED, jobId: 7, skillPoint: points, skills: all.map(row => ({id: row.id, level: level(row), up: points > 0 && level(row) < row.maxLevel}))}});
+    const tap = handle => phone.click(`#skillList [data-skill-handle="${handle}"] .skill-tree-icon-button`), card = () => shown('#skillList .cs-detail'), cardText = () => q('#skillList .cs-detail', 'e => e.innerText');
+    const partly = row => ({SM_BASH: 6, SM_PROVOKE: 3, SM_ENDURE: 0, SM_MAGNUM: 0})[row.handle] ?? row.maxLevel;
+    await skillsPage(partly, 2);
+    await phone.click('#topBarCharacter [data-subtab="skills"]');
+    assert.equal(await card(), false, 'no text before a skill is tapped');
+    await tap('SM_BASH');
+    assert.match(await cardText(), /效果　ATK 280%・命中 \+30%・消耗 SP 15/, 'the figures of the level the character has');
+    assert.match(await cardText(), /6／10/); assert.doesNotMatch(await cardText(), /ATK 1[36]0%|要先學/, 'no other level, no requirement that is met');
+    assert.equal(await q('#skillDetailAdd', 'e => e.disabled'), false, 'a skill that can go up has its key');
+    await tap('SM_BASH');
+    assert.equal(await card(), false, 'the same skill again closes it');
+    await tap('SM_ENDURE');
+    assert.match(await cardText(), /滿級效果　持續時間37秒・MDEF\+10[^]*要先學 挑釁 5 級（現在 3 級）/, 'not learned yet: the top level, and what is missing');
+    await tap('SM_MAGNUM');
+    assert.doesNotMatch(await cardText(), /要先學/, 'what it needs is there (狂擊 5 級): not mentioned');
+    await phone.click('#skillPoints');
+    assert.equal(await card(), false, 'a tap beside the skills closes it');
+    await tap('KN_TWOHANDQUICKEN');
+    assert.doesNotMatch(await cardText(), /／|升 1 級/, 'at its top level: no level, no key');
+    for (const [width, height] of [[393, 852], [375, 667], [320, 568]]) {
+      await phone.setViewportSize({width, height});
+      if (await card()) await phone.click('#skillList .skill-tree-section > h3');
+      const gap = () => phone.evaluate(() => document.querySelector('#game > .tabs').getBoundingClientRect().top - document.getElementById('topBarCharacter').getBoundingClientRect().bottom);
+      assert.ok(await gap() >= 7.5, `${width}x${height}: the sheet stops above the bottom keys (${await gap()})`);
+      await tap('KN_BRANDISHSPEAR');
+      const seen = await phone.evaluate(() => { const box = s => document.querySelector(s).getBoundingClientRect(), grid = box('#skillList .skill-tree-sections'), node = box('#skillList .is-selected .skill-tree-icon-button'), card = box('#skillList .cs-detail'), sheet = box('#topBarCharacter');
+        return {node: node.top >= grid.top - 1 && node.bottom <= grid.bottom + 1, card: card.bottom <= sheet.bottom && card.top >= grid.bottom - 1, lines: document.querySelector('.cs-read > p').clientHeight / parseFloat(getComputedStyle(document.querySelector('.cs-read > p')).lineHeight)}; });
+      assert.ok(await gap() >= 7.5 && seen.node && seen.card && seen.lines <= 4.1, `${width}x${height}: skill and text both in sight, four lines (${JSON.stringify(seen)})`);
+    }
+    await phone.click('#skillList .cs-more');
+    assert.deepEqual([await q('.cs-read > p', 'e => e.scrollHeight <= e.clientHeight + 1'), await shown('.cs-more')], [true, null], '看全文 shows all of it');
+    await skillsPage(row => row.maxLevel, 4);
+    assert.deepEqual([await shown('#skillPoints'), await shown('#resetSkills'), await shown('#skillResetState'), await shown('#skillDetailAdd'), await phone.evaluate(() => [...document.querySelectorAll('#skillList .skill-tree-rank, #skillList .skill-tree-add:not(:disabled)')].length)],
+      [false, false, false, null, 0], 'every skill at its top: nothing about points, reset or levels');
+    await phone.setViewportSize({width: 393, height: 852});
     await phone.keyboard.press('Escape');
     assert.deepEqual(phone.errors, [], 'no page errors on the phone');
     await phone.close();
@@ -198,7 +244,7 @@ export async function characterSheetChecks({transform, shots} = {}) {
     });
     assert.deepEqual(fieldClick.pushed, {notice: '技能配點確認中', applied: 'applied', disconnected: true, failed: false}, 'the original skill handler precedes a synchronous Native field-first redraw');
     assert.equal(fieldClick.bubbledDisconnected, true, 'the original click reaches the document after its target was removed');
-    assert.deepEqual([fieldClick.level, fieldClick.points], ['1', 'Skill Point 2'], 'Native fields alone supply the new skill level and remaining points');
+    assert.deepEqual([fieldClick.level, fieldClick.points], ['1', '剩餘技能點 2'], 'Native fields alone supply the new skill level and remaining points');
     assert.equal(fieldClick.open, true, 'Native field-first rerender removes the click target but the overlay stays open');
     assert.deepEqual(fieldFirst.errors, [], 'no page errors in the Native field-first case');
     await fieldFirst.close();

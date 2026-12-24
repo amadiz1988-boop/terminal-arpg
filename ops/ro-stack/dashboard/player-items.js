@@ -602,18 +602,18 @@ function renderInventoryList(target, category) {
       const cardArt = attachCardArtPreviewData(node, item, resolvedItem);
       attachItemDetailData(node, item, resolvedItem);
       node.title = item.category === 'equipment'
-        ? `${equipmentTooltip(resolvedItem, item)}\n\n${item.equipped ? '雙擊卸下' : item.canEquip === false ? item.equipRestriction || '此裝備目前無法穿上' : '雙擊裝備'}`
+        ? `${equipmentTooltip(resolvedItem, item)}\n\n${item.equipped ? '點一下看說明' : item.canEquip === false ? item.equipRestriction || '此裝備目前無法穿上' : '點一下看說明'}`
         :
         item.binId === null && !Number.isInteger(item.inventoryIndex)
           ? '等待角色資料同步'
           : item.category === 'equipment'
             ? item.equipped
-              ? '雙擊卸下'
+              ? '點一下看說明'
               : item.canEquip === false
                 ? item.equipRestriction || '此裝備目前無法穿上'
-                : '雙擊裝備'
+                : '點一下看說明'
             : item.usable
-              ? '雙擊使用'
+              ? '點一下看說明'
               : '此物品不可使用';
       const icon = createItemIcon(item, resolvedItem);
       if (cardArt) {

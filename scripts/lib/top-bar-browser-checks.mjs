@@ -11,7 +11,7 @@ export const DESKTOP = {width: 1440, height: 900, mobile: false, insets: null};
 export const startServer = startDashboardServer;
 
 export async function openPage(browser, server, {width, height, mobile, insets}) {
-  const page = await browser.newPage({viewport: {width, height}, isMobile: mobile, hasTouch: mobile});
+  const page = await browser.newPage({viewport: {width, height}, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce'}); // boxes are read at rest, not while a sheet or a bar is still moving (glass-motion.css)
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/`, {waitUntil: 'load'});
@@ -30,7 +30,7 @@ const text = (page, sel) => page.evaluate(s => document.querySelector(s)?.textCo
 const box = (page, sel) => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return {top: r.top, left: r.left, right: r.right, bottom: r.bottom, width: r.width, height: r.height}; }, sel);
 
 export const PUSH_LONG = {c: {name: 'Aaaaaaaaaabbbbbbbbbbcccc', classId: 0}, derived: PUSH_A.derived}; // 24 characters
-export const PUSH_BIG = {c: {name: 'Aria', classId: 0}, derived: {...PUSH_A.derived, baseLevel: 175, jobLevel: 120, baseExp: 99900, jobExp: 999, gachaTokens: 1234}};
+export const PUSH_BIG = {c: {name: 'Aria', classId: 0}, derived: {...PUSH_A.derived, baseLevel: 175, jobLevel: 120, baseExp: 99900, jobExp: 999, wallet: 1234}};
 
 // WCAG 2.x contrast, computed here from the resolved CSS colors (the standard formula, not read from the code under test).
 const lum = ([r, g, b]) => { const f = v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
@@ -109,13 +109,13 @@ export async function topBarChecks({transform} = {}) {
     assert.equal(await text(phone, '#topBarZeny'), '2.3M', 'tap again shortens');
 
     // 2b. Gacha tokens (reserved chip): hidden while the push has no number, shown with the number once it has one (a real 0 is a number).
-    const tokens = () => phone.evaluate(() => { const el = document.getElementById('topBarTokens'); return {shown: !el.hidden && el.getClientRects().length > 0, text: el.innerText.replace(/\s+/g, ' ').trim()}; });
-    assert.equal((await tokens()).shown, false, 'no gachaTokens in the push: no chip');
-    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, gachaTokens: 0}});
+    const tokens = () => phone.evaluate(() => { const el = document.getElementById('topBarTokens'); return {shown: el.getClientRects().length > 0, text: el.innerText.replace(/\s+/g, ' ').trim()}; });
+    assert.equal((await tokens()).shown, false, 'no wallet in the push: no chip');
+    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, wallet: 0}});
     assert.deepEqual(await tokens(), {shown: true, text: '0'}, 'a real 0 from the push is shown (only a missing value hides the chip)');
-    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, gachaTokens: 12}});
-    assert.deepEqual(await tokens(), {shown: true, text: '12'}, 'gachaTokens 12 shows the chip');
-    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, gachaTokens: '12'}});
+    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, wallet: 12}});
+    assert.deepEqual(await tokens(), {shown: true, text: '12'}, 'wallet 12 shows the chip');
+    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, wallet: '12'}});
     assert.equal((await tokens()).shown, false, 'a non-number is not shown');
     await push(phone, PUSH_A);
     assert.equal((await tokens()).shown, false, 'the next push without a number hides it again');
@@ -194,7 +194,7 @@ export async function topBarChecks({transform} = {}) {
 
     // 7b. The HP/SP and EXP capsules are the Zeny capsule's twins (user r4): same height, radius, glass, font. r5: the glass is the shared .glass-pane (the
     // side rail's material). r3 (user 10/31): the text capsules carry the shared dark fill (--glass-chip-fill) and light inks, because dark inks on light glass fell below 4.5:1 over dark art.
-    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, gachaTokens: 12}});
+    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, wallet: 12}});
     const look = await phone.evaluate(() => ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].map(id => { const e = document.getElementById(id), cs = getComputedStyle(e);
       return {h: e.getBoundingClientRect().height, radius: cs.borderTopLeftRadius, glass: cs.backdropFilter, fill: cs.backgroundColor, size: cs.fontSize, weight: cs.fontWeight, ink: cs.color}; }));
     for (const [i, id] of ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].entries()) assert.deepEqual(id === 'topBarExp' ? {...look[i], fill: look[2].fill, ink: look[2].ink} : look[i], look[2], `${id} capsule looks like the zeny capsule (the level capsule only differs in the dark fill and the light ink, r3d)`);
@@ -355,9 +355,9 @@ const TINY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8
 export const TOKEN_WIDTHS = [320, 360, 390, 430, 1440];
 const TOKEN_DERIVED = {baseLevel: 99, jobLevel: 50, jobId: 0, hp: 1000, maxHp: 1000, sp: 120, maxSp: 120, zeny: 436312, baseExp: 12345, baseExpMax: 100000, jobExp: 500, jobExpMax: 1000};
 export const TOKEN_CASES = [ // [name, derived overrides]
-  ['the reported case: 436.3K zeny, 128 tokens', {gachaTokens: 128}],
-  ['five-digit tokens, 100% vitals, three-digit levels', {gachaTokens: 99999, baseLevel: 175, jobLevel: 120, zeny: 99900000}],
-  ['empty purse', {gachaTokens: 0, zeny: 12, baseLevel: 1, jobLevel: 1}],
+  ['the reported case: 436.3K zeny, 128 tokens', {wallet: 128}],
+  ['five-digit tokens, 100% vitals, three-digit levels', {wallet: 99999, baseLevel: 175, jobLevel: 120, zeny: 99900000}],
+  ['empty purse', {wallet: 0, zeny: 12, baseLevel: 1, jobLevel: 1}],
 ];
 const overlaps = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
 
