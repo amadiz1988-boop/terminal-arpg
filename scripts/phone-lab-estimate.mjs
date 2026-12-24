@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // G8L-211 本機推估表：不用手機，先估某一版在 iPhone 上每格幾毫秒。場景與擺法就是免登入測試頁（ops/ro-stack/dashboard/phone-lab.mjs）那三個。
 //   node scripts/phone-lab-estimate.mjs [版本 …]        版本＝工作樹資料夾，或 git 認得的名字（origin/main、92de5f7b3…）；不寫＝origin/main（線上版就是它）。可寫 名字=版本，例 R105=92de5f7b3
-//   node scripts/phone-lab-estimate.mjs --page 2 [版本]  電腦上把測試頁從頭到尾跑兩次（驗流程與兩次差幾成），截圖存在結果資料夾
+//   node scripts/phone-lab-estimate.mjs --page 2 [--ab 名字] [版本]  電腦上把測試頁從頭到尾跑兩次（驗流程與兩次差幾成），截圖存在結果資料夾；--ab＝跑新舊交替量的那一種（網址的 ?ab=，例 --ab glass）
 //   node scripts/phone-lab-estimate.mjs --phone R105 "L2|…"  把手機量到的那一行記下來當校正點
 // 其他：--out <資料夾>（預設 PHONE_LAB_OUT 或 E:/codex-task-data/g211-iphone-lab/estimate）、--calib 重量校正點（名字要和校正檔的版本一樣：--calib R99=739ee3b81）。
 // 數量（筆數、指令、頂點、三角形、點數、讀圖）在 Chrome 裡數，電腦忙也準；主程式毫秒把繪圖指令換成空的再量，只剩程式自己。
@@ -139,12 +139,12 @@ async function measure(version, calib, out) {
   } finally { meter?.close(); await open?.close(); await srv.close(); }
   return { rows, missing: [...srv.missing].filter(x => !/favicon|BGM|loading-manifest/.test(x)) }; // 音樂與載入圖和每格無關
 }
-async function runPage(version, times, out) { // 測試頁整個流程，照使用者的走法
+async function runPage(version, times, out, ab = null) { // 測試頁整個流程，照使用者的走法；ab：網址的 ?ab=
   const srv = await serve(version.dir), open = await browser('chromium');
   const shot = (pg, name) => pg.screenshot({ path: join(out, name) }).catch(error => console.log(`  ${name} 沒拍到（顯示卡太忙時會這樣）：${error.message.split(':')[1]?.trim()}`));
   try {
     for (let i = 1; i <= times; i++) {
-      const p = await page(open.b, srv.url), t = Date.now(); await shot(p.pg, `page-${i}-開始.png`); await p.pg.click('#go');
+      const p = await page(open.b, srv.url + (ab ? `?ab=${encodeURIComponent(ab)}` : '')), t = Date.now(); await shot(p.pg, `page-${i}-開始.png`); await p.pg.click('#go');
       await p.pg.waitForFunction(() => globalThis.phoneLab.done || globalThis.phoneLab.error, null, { timeout: 600000 }); const r = await p.pg.evaluate(() => ({ ...phoneLab.done, error: phoneLab.error, say: document.getElementById('say').textContent })); await shot(p.pg, `page-${i}-結果.png`);
       console.log(`第 ${i} 次（${Math.round((Date.now() - t) / 1000)} 秒）：${r.error ?? `${r.line}\n  ${r.say}`}`); if (r.takes) console.log(Object.entries(r.takes).map(([id, l]) => `  ${id} ${l.map(x => `${x.ms.map(v => v.toFixed(1)).join(',')}／${x.main.map(v => v.toFixed(1)).join(',')}`).join('  ')}`).join('\n')); if (p.errors.length) console.log('  頁面錯誤', [...new Set(p.errors)].slice(0, 5)); await p.close(); if (r.error) process.exitCode = 1;
     }
@@ -155,7 +155,7 @@ async function runPage(version, times, out) { // 測試頁整個流程，照使�
 const COLUMNS = [['draws', '筆數', 0], ['commands', 'GL指令', 0], ['vertices', '頂點', 0], ['triangles', '三角形', 0], ['shaded', '著色點數（估）', 0], ['taps', '讀圖上限（估）', 0], ['webkit', '主程式 WebKit', 2], ['chrome', '主程式 Chrome', 2]];
 async function main(argv) {
   const take = name => { const i = argv.indexOf(name); return i < 0 ? null : argv.splice(i, 2)[1]; }, flag = name => { const i = argv.indexOf(name); return i >= 0 && Boolean(argv.splice(i, 1)); };
-  const out = resolve(take('--out') ?? process.env.PHONE_LAB_OUT ?? 'E:/codex-task-data/g211-iphone-lab/estimate'), pages = take('--page'), phone = take('--phone'), calib = flag('--calib'), points = JSON.parse(readFileSync(POINTS, 'utf8')); mkdirSync(out, { recursive: true });
+  const out = resolve(take('--out') ?? process.env.PHONE_LAB_OUT ?? 'E:/codex-task-data/g211-iphone-lab/estimate'), pages = take('--page'), ab = take('--ab'), phone = take('--phone'), calib = flag('--calib'), points = JSON.parse(readFileSync(POINTS, 'utf8')); mkdirSync(out, { recursive: true });
   const store = join(out, 'counts.json'), known = existsSync(store) ? JSON.parse(readFileSync(store, 'utf8')) : {}, basisOf = r => ({ shaded: Math.round(r.shaded), webkit: Math.round(r.webkit * 100) / 100 }), save = () => writeFileSync(POINTS, `${JSON.stringify(points, null, 1)}\n`);
   if (phone) {
     const r = decode(argv[0]); if (!r) throw Error('後面要接測試頁那一行（L2| 開頭）'); if (r.old) throw Error('這一行是舊量法（L| 開頭），整格偏高，請用新的測試頁重量一次'); if (r.heat > LIMIT.hot) throw Error('這一行是手機變熱時量的，不能拿來校正');
@@ -166,7 +166,7 @@ async function main(argv) {
   for (const spec of argv.length ? argv : ['origin/main']) {
     const v = tree(spec, out), from = Date.now(), before = Object.keys(known).filter(k => k.endsWith('|rain') && k !== `${v.label}|rain`).at(-1)?.split('|')[0];
     try {
-      if (pages) { await runPage(v, Number(pages), out); continue; }
+      if (pages) { await runPage(v, Number(pages), out, ab); continue; }
       const { rows, missing } = await measure(v, calib, out);
       for (const [id, r] of Object.entries(rows)) known[`${v.label}|${id}`] = { ...r, sha: v.sha }; writeFileSync(store, JSON.stringify(known, null, 1));
       if (calib) { for (const p of points.points) if (p.version === v.label && !p.page && rows[p.scene]) Object.assign(p, basisOf(rows[p.scene])); save(); } const c = calibrate(points.points);
