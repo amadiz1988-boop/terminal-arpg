@@ -378,7 +378,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     // 縮圖（水珠裡的倒影、霧裡散過來的光都讀它）：舊玻璃只有平衡器收掉薄霧之後才隔一格縮。省力玻璃（FPS-L1 R4）隔一格才縮（上一張要還在 50 毫秒內：畫面本來就慢的時候每格都縮），鏡頭沒動時每 GLASS.slowMs 才縮一次——水珠裡的倒影、糊掉的霧光慢一格看不出來
     const view0 = camera(), still = Boolean(view0) && viewWas[15] !== 0 && !viewWas.some((v, i) => Math.abs((view0[i] ?? 0) - v) > 1e-4), keep = part('skip') ? (frames % 2 === 1 && t - smallAt < 50) || (still && t - smallAt < GLASS.slowMs) : !(soft > 0) && frames % 2 === 1;
     const one = mode() === 'one', first = early() || ovm, hold = one && !cameraLeap(view0, viewWas), layerNow = ovm && (frames % 2 === 0 || Boolean(mask) || !Ot); // layerNow：這一格重畫疊合圖（隔一格；手擦中每格）
-    const small = ovm ? drops.held() : water || fog > 0.02 || p.mist > 0.02 ? drops.shrink(g, input, W, H, p.bokeh, keep || hold) : null, h = hero(); if (small && drops.fresh()) smallAt = t;
+    const damp = water || fog > 0.02 || p.mist > 0.02, held = ovm ? drops.held() : null, small = ovm ? (damp ? held : null) : damp ? drops.shrink(g, input, W, H, p.bokeh, keep || hold) : null, h = hero(); if (small && drops.fresh()) smallAt = t; // small：濕或有霧才有（光暈、霧光看它；舊的乾玻璃沒有，疊上去版要一樣）；held：疊上去版手上那張縮圖（乾玻璃為了浮塵也留著）
     const lag = hold && !(small && drops.fresh()), late = one || ovm ? [] : null; // lag：這一格的小圖用上一格的（剛好沒有圖、所以當格畫了的那一格不算）；late：畫完才更新的
     slant += (p.slant - slant) * Math.min(1, Math.max(0, t - slantAt) / GLASS.slantMs); slantAt = t; // 風向／鏡頭轉了：斜度慢慢跟上，水滴不會整片跳
     let n = 0;
@@ -412,7 +412,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     // 光在濕玻璃、霧上往前散的光暈：太陽或月亮（真的位置）（燈火直接用縮圖裡真的亮著的那幾塊，COMP_FS）
     const F = cameraFrame(view), sun = lightOnGlass(F, p.key.dir, null), lampC = LAMP.map(v => v * 1.5 * p.bokeh);
     let sunny = null; const lit = Math.max(...p.beam) * p.key.front > 0.004, haze = small && fog + film + p.mist > 0.001 ? (lag || (ovm && !drops.fresh()) ? drops.mist(g, lampC, true) : drops.mist(g, lampC, part('skip') && !drops.fresh())) : null, glow = small && lit && soft > 0 ? drops.halo(g, sunny = { at: p.key.at, col: p.beam, k: p.key.front * soft, size, film: (0.35 + 0.45 * p.dew) * p.low, spread: mix(4.6, 3.0, (p.low - 1) / 0.6), mist: Math.min(1, p.mist * 1.2 + fog * 0.3), max: GLOW_MAX }, lag || (ovm && !layerNow)) : null;
-    if (ovm && !drops.scene() && t - smallAt >= 125 && (small || motes)) late.push(() => { if (!input) return; drops.shrink(g, input, W, H, p.bokeh, false); smallAt = t; if (haze) drops.mist(g, lampC, false); }); // 疊上去版、主程式沒送小圖：每 1/8 秒抄一次縮圖（連縮圖鏈、模糊），排在這一格全部畫完之後；場景不在貼圖裡（direct）就沒得抄
+    if (ovm && !drops.scene() && t - smallAt >= 125 && (damp || motes)) late.push(() => { if (!input) return; drops.shrink(g, input, W, H, p.bokeh, false); smallAt = t; if (haze) drops.mist(g, lampC, false); }); // 疊上去版、主程式沒送小圖：每 1/8 秒抄一次縮圖（連縮圖鏈、模糊），排在這一格全部畫完之後；場景不在貼圖裡（direct）就沒得抄
     if (lag && small && !keep) late.push(() => { drops.shrink(g, input, W, H, p.bokeh, false); smallAt = t; if (haze) drops.mist(g, lampC, false); if (glow) drops.halo(g, sunny, false); });
     const veil = glow ? 1.1 * (p.low - 0.6) * p.dew * Math.max(...p.beam) * p.key.front * soft : 0; // 水氣把直射光散掉多少：太陽越低、玻璃越濕越多（逆光時景物變成剪影）
     const half = Math.atan(1 / (projection()?.[5] ?? 2.4)), top = F.back[1] * Math.cos(half) + Math.sqrt(Math.max(0, 1 - F.back[1] ** 2)) * Math.sin(half); // 畫面上緣那條視線的仰角（sin）：大於 0 看得到天
@@ -440,14 +440,14 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     if (motes) { g.uniform2f(c.uDust, t / 1000 % 3600, 1 / H); g.uniform4f(c.uAir, ...float4); } };
     // 省力玻璃（FPS-L1 R4）：和場景顏色無關的先在 1/4 大小算成小圖（LAYER_FS），全畫面那一趟只讀場景＋小圖（LITE_FS）。依這一格有什麼挑最短的那一支：
     // dry＝沒有霧（乾玻璃：反光、光暈、最外圈）；wet＝只有霧（濕玻璃、霧天，沒有光暈圖、反光、最外圈）；all＝都有（乾濕交接、太陽在前面的濕玻璃）。手擦中、沙天＝舊的那一支照舊
-    if (layerNow) { const L = overFor(g, W, H); feed(overProg().over); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, small); g.bindFramebuffer(g.FRAMEBUFFER, L.fb); g.viewport(0, 0, L.w, L.h); draw(P.over); } // 疊合圖：uScene 那一格綁的是小圖（這一點的景大概什麼顏色）
+    if (layerNow) { const L = overFor(g, W, H); feed(overProg().over); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, held); g.bindFramebuffer(g.FRAMEBUFFER, L.fb); g.viewport(0, 0, L.w, L.h); draw(P.over); } // 疊合圖：uScene 那一格綁的是小圖（這一點的景大概什麼顏色）
     const tail = (i2, o2) => { input = i2; out = o2; let bl = blend, dp = depth; if (ovm) { bl = g.isEnabled(g.BLEND); dp = g.isEnabled(g.DEPTH_TEST); g.disable(g.BLEND); g.disable(g.DEPTH_TEST); }
     const fogOn = fog + film + p.mist + (glow ? GLOW_MAX : 0) > 0.001, lite = !lean() || leanOff || mask || p.sand > 0.001 ? null : !fogOn ? 'dry' : glow || dry || p.flare * (1 - p.wet) > 0 ? 'all' : 'wet';
     if (ovm) { // 疊上去：場景在貼圖裡（input）＝讀場景＋疊合圖直接出結果；場景已經在畫布上＝混色疊上去（一筆、只讀疊合圖）。浮塵那幾個小三角形也用混色
       liteWas = null; ovWas = true; const mixOn = () => { g.enable(g.BLEND); g.blendFunc(g.ONE, g.SRC_ALPHA); }; g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, Ot.tex[0]);
       if (input) { const u = P.overOut.uniform; PostProcess.beforeRenderPass(g, out); g.useProgram(P.overOut); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, input); g.uniform1i(u.uScene, 0); g.uniform1i(u.uOver, 1); draw(P.overOut); }
-      else { mixOn(); g.useProgram(P.overMix); g.uniform1i(P.overMix.uniform.uOver, 1); draw(P.overMix); }
-      if (motes) { const m = P.overMote.uniform; mixOn(); g.useProgram(P.overMote); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, small); g.uniform1i(m.uScene, 0); g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, Ot.tex[1]); g.uniform1i(m.uAirMap, 2);
+      else { g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, g.drawingBufferWidth, g.drawingBufferHeight); mixOn(); g.useProgram(P.overMix); g.uniform1i(P.overMix.uniform.uOver, 1); draw(P.overMix); }
+      if (motes) { const m = P.overMote.uniform; mixOn(); g.useProgram(P.overMote); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, held); g.uniform1i(m.uScene, 0); g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, Ot.tex[1]); g.uniform1i(m.uAirMap, 2);
         g.uniform1f(m.uAspect, asp); g.uniform2f(m.uDust, t / 1000 % 3600, 1 / H); g.uniform4f(m.uAir, ...float4); g.bindBuffer(g.ARRAY_BUFFER, quad); g.drawArrays(g.TRIANGLES, 6, 3 * motes); }
       g.disable(g.BLEND);
     } else if (lite) {
