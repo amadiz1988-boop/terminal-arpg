@@ -38,15 +38,15 @@ export function createSplatSound({ context, volume, get = url => fetch(url).then
   };
 }
 
-// options：enabled() 另可單獨關；calm() 減少動態（只淡入一隻或兩小團再淡出）；few() 省電（一塊＋幾滴）；avoid() 要避開的按鈕框（client px）；slash()：玩家這一刀手指走過的點 [[clientX, clientY]…]（沒有＝斜角隨機）；mine(entity) 是不是我在打的；audioContext()；seed 亂數
-export function installStageSplat(L, { enabled = () => SPLAT.on, calm = () => false, few = () => false, avoid = () => [], slash = () => [], mine = () => true, audioContext = null, seed = Date.now(), now = () => performance.now() } = {}) {
+// options：enabled() 另可單獨關；few() 省電（一塊＋幾滴）；avoid() 要避開的按鈕框（client px）；slash()：玩家這一刀手指走過的點 [[clientX, clientY]…]（沒有＝斜角隨機）；mine(entity) 是不是我在打的；audioContext()；seed 亂數
+export function installStageSplat(L, { enabled = () => SPLAT.on, few = () => false, avoid = () => [], slash = () => [], mine = () => true, audioContext = null, seed = Date.now(), now = () => performance.now() } = {}) {
   const { Renderer, Camera, Entity, EntityManager, Session, Client, SoundManager, AudioPreferences, glass, reel } = L, gl = Renderer.gl, rnd = rng(seed), looks = new Map(), fallen = [];
   let last = null, eye = null, armed = -Infinity, broken = false, strikes = 0, hunts = 0, jumps = 0; const turn = createHuntTurn(rnd), heard = { rub: -Infinity, squeak: -Infinity };
   const sound = createSplatSound({ context: audioContext, volume: () => (AudioPreferences.Sound.play ? SoundManager.volume : 0), now });
   const splats = createSplats({ rnd, on: {
     hit(s) { // 小團音高一點；震動極輕：原廠預設 1、0.2、0.24
       const mob = s.kind === 'mob'; if (mob) sound.play('mob'); else sound.play('jelly', Math.min(1, 0.45 + 12 * s.R), 1 + Math.max(0, 0.03 - s.R) * 14);
-      if (!calm()) Camera.setQuake(Renderer.tick, mob ? 170 : 90, mob ? 0.16 : 0.05, mob ? 0.05 : 0.015, 0.02);
+      Camera.setQuake(Renderer.tick, mob ? 170 : 90, mob ? 0.16 : 0.05, mob ? 0.05 : 0.015, 0.02);
     },
     slide(s) { const kind = s.kind === 'mob' ? 'squeak' : 'rub', t = now(); if (t - heard[kind] < (kind === 'rub' ? 500 : 1100)) return; heard[kind] = t; sound.play(kind); },
     fall() { sound.play('fall'); },
@@ -97,7 +97,7 @@ export function installStageSplat(L, { enabled = () => SPLAT.on, calm = () => fa
   // 起飛時看起來多大（跟撞上時比）：圖的一個像素在那裡有多高＝格高 ÷ 35（Legacy 精靈 35 像素一格）
   const start = (v, q) => ({ x: v.x, y: v.y + (v.seen ? v.cell * 0.5 : 0), k: Math.min(0.8, Math.max(0.06, v.cell / 35 * v.h / (2 * (q.hh ?? q.R)))) });
   function launch(list, asp, here = false) { // here：只屬於這個鏡頭（狩獵近景），從現在的位置飛
-    splats.calm(calm()); if (calm()) list = list.slice(0, list[0]?.kind === 'mob' ? 1 : 2).map(q => ({ ...q, at: 0 }));
+    
     for (const q of list) { const v = q.victim, from = () => start({ ...where(v.p), h: v.h }, q), s = splats.add(q, { from: here ? from() : from, col: v.col, gel: v.gel, asp }); if (!s || q.kind !== 'mob') continue; if (q.star) stars(); layer.dress(s, cellSteps(q.piece.pic, q.piece, v.col, rnd)); s.body = v.entity; }
   }
   function stars() { // 暈眩星星：用到才跟客戶端要；這次還沒載到就沒有星星
@@ -115,7 +115,7 @@ export function installStageSplat(L, { enabled = () => SPLAT.on, calm = () => fa
   // 狩獵沉浸：近景擊殺那一下。人物約 2.4 格高（Legacy 精靈 35 像素一格）；主角擺著施法的姿勢（物理技能用攻擊姿勢，Engine/MapEngine/Entity.js:1790 SkillInfo.ActionType）＝法術打死的，牠保持完整。
   // 擊殺那一格只記下來，看清楚是什麼怪、切開、找位置留給後面幾格；等的時候鏡頭切走就算了
   function hunted(entity) {
-    if (splats.live() || !reel.directing() || reel.busy() || reel.away() || calm() || !turn.ready(now() / 1000) || !mine(entity)) return; const hero = Session.Entity, h = at(hero.position), p = [...entity.position], m = where(p); if (!closeKill({ hero: { ...h, size: h.cell * 2.4 }, mob: m, face: (Camera.direction + hero.direction + 8) % 8 })) return;
+    if (splats.live() || !reel.directing() || reel.busy() || reel.away() || !turn.ready(now() / 1000) || !mine(entity)) return; const hero = Session.Entity, h = at(hero.position), p = [...entity.position], m = where(p); if (!closeKill({ hero: { ...h, size: h.cell * 2.4 }, mob: m, face: (Camera.direction + hero.direction + 8) % 8 })) return;
     const shot = jumps, v = view(), whole = hero.action === hero.ACTION.SKILL; sound.load(); // 飛過來要 0.3 秒，聲音來得及
     layer.later((function* () {
       yield* lookSteps(entity); const l = looks.get(entity._job), t = now() / 1000; if (!l || shot !== jumps || !turn.ready(t)) return; const flat = l.flat(), kind = turn.next(t, flat); hunts++; yield;
@@ -146,14 +146,12 @@ export function installStageSplat(L, { enabled = () => SPLAT.on, calm = () => fa
 }
 
 // 斷界的入口：回傳接在 installStageStrike 選項裡的 onSound，和總開關關掉時叫的 destroy。draw 手指開始劃：上一次的先淡掉、開始備料；still 定格：全清、開始記誰倒下；heal 總傷害演完：噴。
-// 減少動態沒有定格與癒合那兩拍（odin-strike.mjs S.reduced）：從合上（seal）開始記，數字與總傷害演完（calmed：850＋1000 毫秒）再淡入一隻。
 export function splatAfterStrike(L, { win, quality = () => 'std', audioContext = null, mine = () => true }) {
-  const doc = win.ownerDocument, view = doc.defaultView, calm = () => view.matchMedia('(prefers-reduced-motion: reduce)').matches; let timer = null;
+  const doc = win.ownerDocument, view = doc.defaultView;
   const avoid = () => [...win.querySelectorAll('.odin-minimap, .odin-fs-bar, .log-titlebar'), doc.getElementById('chatDockToggle')].filter(Boolean).map(el => el.getBoundingClientRect()).filter(r => r.width > 0);
   let path = []; const trail = e => { if (path.length < 400) path.push([e.clientX, e.clientY]); }, done = () => { for (const [type, fn] of ears) view.removeEventListener(type, fn, true); }, ears = [['pointermove', trail], ['pointerup', done], ['pointercancel', done]]; // 玩家這一刀怎麼劃：開始劃到放手之間才聽
-  let splat; try { splat = installStageSplat(L, { calm, few: () => quality() === 'eco', avoid, slash: () => path, mine, audioContext }); } catch (error) { console.warn('[odin-glass-splat]', error); return {}; } // 裝不起來也不能擋住斷界：斷界照常，只是不噴
-  return { destroy() { view.clearTimeout(timer); done(); splat.destroy(); }, onSound(name) {
-    if (name === 'draw') { view.clearTimeout(timer); path = []; for (const [type, fn] of ears) view.addEventListener(type, fn, true); splat.fade(); splat.ready(); } else if (name === 'still') splat.arm(); else if (name === 'heal') splat.finale();
-    else if (name === 'seal' && calm()) { splat.arm(); timer = view.setTimeout(splat.finale, 2000); }
+  let splat; try { splat = installStageSplat(L, { few: () => quality() === 'eco', avoid, slash: () => path, mine, audioContext }); } catch (error) { console.warn('[odin-glass-splat]', error); return {}; } // 裝不起來也不能擋住斷界：斷界照常，只是不噴
+  return { destroy() { done(); splat.destroy(); }, onSound(name) {
+    if (name === 'draw') { path = []; for (const [type, fn] of ears) view.addEventListener(type, fn, true); splat.fade(); splat.ready(); } else if (name === 'still') splat.arm(); else if (name === 'heal') splat.finale();
   } };
 }

@@ -117,7 +117,7 @@ export function createPipPacer() {
 }
 
 // hooks：hero()／entity(id)：Legacy 實體（{ position }）；selfId()；mobs()：畫面上活著的怪 [{ id, position }]；ground(x, y)／walkable(x, y)／
-// size()：Legacy Altitude 的地面高度、可走格、地圖大小；aspect()：畫面寬÷高；reduced()：減少動態；indoor()；
+// size()：Legacy Altitude 的地面高度、可走格、地圖大小；aspect()：畫面寬÷高；reduced()：減少動態（現在沒有人傳，一律完整演；使用者 12/25）；indoor()；
 // hpLow()：主角低血；pip()：准不准離場（子畫面一定畫；測試用來關掉離場）；pov()：准不准進怪物視角（諸神黃昏斷界演出前後不准，主角要在畫面裡）；hide(id, on)：POV 隱藏那隻怪自己（Legacy hideEntity）。
 // blocked()：鏡頭到主角之間現在有沒有地物擋著——原廠遮蔽物淡化的 GPU 遮擋查詢（Renderer/Map/OccluderFade.js:150-160，眼睛到主角胸口的視線膠囊；舞台把 Camera.focus 換成他），
 // 對的是模型真正的外形；「入框＝真的看得見」以它為準（機位選好之前只能用可走格估，播出後由它驗，擋住就換機）。

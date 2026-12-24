@@ -68,7 +68,7 @@ export async function npcMedia(module = () => import('./odin-hub-npcs.mjs')) {
 // by the very URLs the page asks (the import's through the import map, the worker's with its own content hash: gen-odin-rbl-bundle.mjs pinWorkers), so the first eye finds them in the HTTP cache.
 // bytes = the file as stored (the stream here counts decoded bytes, and a compressed answer has no Content-Length, so a HEAD cannot size it);
 // gen-odin-rbl-bundle.mjs --write rewrites this line with the bundle; scripts/test-g211-first-visit.mjs compares it with the files, so a rebuilt bundle cannot leave it stale.
-export const STAGE_FILES = Object.freeze([['odin-rbl-bundle/odin-rbl-stage.js', 3313808], ['odin-rbl-bundle/ThreadEventHandler.js?v=2152f09f8036ed20', 433664]]);
+export const STAGE_FILES = Object.freeze([['odin-rbl-bundle/odin-rbl-stage.js', 3313673], ['odin-rbl-bundle/ThreadEventHandler.js?v=2152f09f8036ed20', 433664]]);
 // The page's import goes through the import map (static-content stamps `?v=` on the stage), so ask the URL the import resolves to, or the stage is fetched
 // twice (R41 R2c netlog: 3.02 MB with and without `?v=`). Outside a page (Node, no import map) it stays the bare path.
 const pageUrl = file => { try { const u = new URL(import.meta.resolve(`./${file}`)); if (/^https?:$/.test(u.protocol)) return u.pathname + u.search; } catch {} return `/${file}`; };
