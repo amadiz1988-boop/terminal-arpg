@@ -109,6 +109,7 @@ export class PortableFlow {
       this.settle('CONFIRMED', {...row.receipt, commandId: row.commandId}); return true;
     }
     if (outcome === 'UNKNOWN_CLOSED' || MOVED.has(reason)) this.stale(await this.renew());
+    if (outcome === 'REJECTED') view.stoppedAt = {...row.receipt?.stoppedAt, reason}; // the code: a batch goes on without an item the server does not take
     if (!this.closed) this.settle(outcome === 'REJECTED' ? 'REJECTED' : 'CLOSED', say(reason));
     return true;
   }

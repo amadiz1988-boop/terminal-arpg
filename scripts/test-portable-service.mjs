@@ -1,6 +1,7 @@
 // G8L-211 the portable storage and shop: Native's strict payloads (CONTRACT.md P1/P2), the window built from the pushed content while the character hunts, the notice instead
 // of the content in the page's stream, and the page's controllers (portable-session.mjs) against Native's own answers.
 import test from 'node:test';
+import {createTradeQueue} from '../ops/ro-stack/dashboard/trade-queue.mjs';
 import assert from 'node:assert/strict';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 import {portableWorld, CID, AID} from './lib/portable-service-data.mjs';
@@ -8,7 +9,7 @@ import {portablePayload, portableWindow} from '../ops/ro-stack/persistent-agent/
 import {serviceWindowEvent} from '../ops/ro-stack/persistent-agent/service-window-push.mjs';
 import {createServiceSnapshots} from '../ops/ro-stack/persistent-agent/service-snapshots.mjs';
 import {projectMerchantCategory} from '../ops/ro-stack/merchant-category-projection.mjs';
-import {PortableStorage, PortableShop, liveBag} from '../ops/ro-stack/dashboard/portable-session.mjs';
+import {PortableStorage, PortableShop, liveBag, say} from '../ops/ro-stack/dashboard/portable-session.mjs';
 import {ReasonText} from '../ops/ro-stack/dashboard/reason-text.generated.mjs';
 
 const context = {setTimeout, clearTimeout}; context.globalThis = context;
@@ -132,6 +133,20 @@ test('the content may come before the result; a refusal and an unknown result wa
   assert.deepEqual([view.state, view.busy, Boolean(view.staleSnapshot)], ['CLOSED', false, true]); assert.match(view.detail, /結果無法確認/);
 });
 
+test('a batch over the real window: a kind the server does not take is skipped, each other one moves once', async () => {
+  const run = async (view, lines, options) => { let queue; const step = () => queue?.step(); const update = view.update; view.update = (...args) => { update(...args); step(); };
+    queue = createTradeQueue({controller: view, say, most: () => 50, ...options}); queue.start(lines); for (let i = 0; i < 400 && queue.running; i++) await flush(); assert.equal(queue.running, false); return queue; };
+  for (const at of [0, 2]) { // refused as the first of the command, and on the way
+    const {view, seen, w} = rig('KAFRA'); await view.open(); const rows = view.snapshot.inventory.filter(row => !row.itemIdentity.equip), bad = rows[at]; w.bag.find(row => row.inventoryIndex === bad.inventoryIndex).full = true; const before = w.bag.length;
+    const lines = rows.map(row => ({row, quantity: row.amount, storId: 0, item: {name: `物${row.itemId}`}}));
+    const queue = await run(view, lines, {inOrder: true, rowOf: line => view.snapshot.inventory.find(row => row.inventoryIndex === line.row.inventoryIndex) ?? null, submit: picks => view.submit(picks, 'DEPOSIT')});
+    assert.deepEqual([queue.done, queue.left, queue.reason, queue.skipped.map(s => [s.line.row.itemId, s.reason])], [rows.length - 1, 0, '', [[bad.itemId, '這種道具在倉庫已經疊到上限']]]);
+    assert.deepEqual([w.bag.length, seen.posts.filter(p => p.operation).length], [before - rows.length + 1, 2]);
+  }
+  const {view, seen, w} = rig('MERCHANT'); await view.open(); const sell = () => view.snapshot.shops[0].sell, bad = sell()[1].inventoryIndex; w.bag.find(row => row.inventoryIndex === bad).unsellable = true; const count = sell().filter(row => !row.locked).length;
+  const queue = await run(view, sell().filter(row => !row.locked).map(row => ({inventoryIndex: row.inventoryIndex, quantity: row.amount, item: {name: 'x'}})), {rowOf: line => sell().find(row => row.inventoryIndex === line.inventoryIndex) ?? null, submit: picks => view.submit(view.snapshot.shops[0], picks, 'SELL')});
+  assert.deepEqual([queue.done, queue.left, queue.reason, queue.skipped.map(s => s.line.inventoryIndex)], [count - 1, 0, '', [bad]]); assert.ok(w.bag.some(row => row.inventoryIndex === bad)); assert.ok(seen.posts.length <= 6);
+});
 test('a refused open says why and shows no rows', async () => {
   const {view} = rig('KAFRA'); const post = view.flow.request; view.flow.request = async (path, init) => { if (init?.body) throw Object.assign(Error('x'), {code: 'PORTABLE_SERVICE_OFF', data: {admission: 'refused'}}); return post(path, init); };
   await view.open(); assert.deepEqual([view.state, view.detail, view.snapshot], ['REJECTED', '隨身倉庫和商店目前沒有開放', null]);

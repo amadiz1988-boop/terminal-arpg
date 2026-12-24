@@ -21,7 +21,7 @@ export async function runPortableChecks({transform = (_p, text) => text, shotDir
     const context = await browser.newContext({viewport, isMobile: viewport.width < 600, hasTouch: true}), page = await context.newPage(); page.setDefaultTimeout(8000);
     const json = (route, body, status = 200) => route.fulfill({status, contentType: 'application/json', body: JSON.stringify(body)});
     await context.route('**/api/ro-assets', route => json(route, getRoAssetPublicSnapshot()));
-    await context.route(/\/(portable-(service|session)|service-(back|shell)|merchant-frozen-ui|kafra-surface|bag-tidy|trade-list|liquid-glass)\.(mjs|css)/, async route => {
+    await context.route(/\/(portable-(service|session)|service-(back|shell)|merchant-frozen-ui|kafra-surface|bag-tidy|trade-(list|queue)|liquid-glass)\.(mjs|css)/, async route => {
       const response = await route.fetch(); await route.fulfill({response, body: transform(new URL(route.request().url()).pathname, await response.text())}); });
     page.on('pageerror', error => errors.push(error.message));
     page.on('request', request => { const url = new URL(request.url()); sent.push(`${request.method()} ${url.pathname}`); });
@@ -81,6 +81,12 @@ export async function runPortableChecks({transform = (_p, text) => text, shotDir
     await hit('.trade-keys .lg-key'); await page.waitForTimeout(100); if (await page.locator('.svc-quiet .trade-confirm').count()) await hit('.trade-confirm .lg-key');
     await main('完成'); assert.equal(posts.at(-1).payload.operation, 'SELL'); assert.ok(posts.at(-1).payload.inputs.some(line => line.inventoryIndex === 12), 'the stack that came since is sold too'); await shot('portable-sold');
     await hit('.svc-x'); await away('×');
+    // What the server lets nobody store cannot be ticked; a kind it refuses all the same is named at the end and the rest are stored.
+    w.loot({inventoryIndex: 30, itemId: 602, amount: 1}); w.loot({inventoryIndex: 31, itemId: 909, amount: 5, full: true}); w.loot({inventoryIndex: 32, itemId: 938, amount: 2}); mirror(); await open('KAFRA');
+    const wing = page.locator('.svc-quiet .trade-list:not([hidden]) .trade-row', {hasText: resolveItemAsset(602).name}); await wing.waitFor(); assert.match(await wing.innerText(), /不能存倉/); assert.ok(await wing.locator('.trade-hit').isDisabled());
+    await hit('.trade-list:not([hidden]) .trade-bar button', '全選'); await shot('portable-no-storage'); await hit('.trade-list:not([hidden]) .trade-keys .lg-key'); await main('完成');
+    assert.ok(posts.every(p => !p.payload.inputs?.some(line => line.itemId === 602)), '全選 leaves it out'); assert.ok(!w.bag.some(row => row.inventoryIndex === 32) && w.bag.some(row => row.inventoryIndex === 31), 'the rest are stored');
+    assert.ok((await page.locator('.svc-quiet .trade-list:not([hidden]) .trade-note').innerText()).includes(`沒存進去：「${resolveItemAsset(909).name}」`)); await shot('portable-skipped'); await hit('.svc-x'); await away('× after a skip');
     // The other ways out.
     await open('KAFRA'); await page.evaluate(() => history.back()); await away('上一頁');
     await open('KAFRA'); await bar('hunt'); await page.waitForFunction(() => !document.querySelector('.svc-quiet')); assert.equal(await page.evaluate(() => document.querySelector('.panel.active')?.id), 'hunt'); await bar('inventory');

@@ -3225,5 +3225,6 @@
   { "path": "poc/live-redirect.js", "kind": "前端需要" },
   { "path": "poc/gacha-v1/preview.mjs", "kind": "前端需要" },
   { "path": "portable-session.mjs", "kind": "前端需要" },
-  { "path": "portable-service.mjs", "kind": "前端需要" }
+  { "path": "portable-service.mjs", "kind": "前端需要" },
+  { "path": "no-storage-items.mjs", "kind": "前端需要" }
 ]

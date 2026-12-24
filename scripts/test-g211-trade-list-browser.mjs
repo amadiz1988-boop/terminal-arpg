@@ -50,12 +50,13 @@ test('locked stays, valuables are asked about, 全選 keeps to its group, a stop
       window.verifiedCardArt = resolved => (resolved.category === 'card' ? {source: `/art-${resolved.itemId}.png`} : null); window.attachItemDetailData = () => true;
       window.list = createTradeList({verb: '存入', start() {}, stop() {}, done() {}, meter: () => ({text: '倉庫 300 / 600 格', used: 300, max: 600})});
       const line = (id, group, over) => ({key: `${id}`, item: {itemId: id, name: `物${id}`}, quantity: 2, group, ...over});
-      document.querySelector('.place').append(window.list.element); window.list.setLines([line(1, '雜物'), line(2, '雜物', {locked: true}), ...[4001, 4002, 4003, 4004, 4005, 4006].map(id => line(id, '卡片'))]);
+      document.querySelector('.place').append(window.list.element); window.kept = line(602, '雜物', {fixed: true, tag: '不能存倉'}); window.list.setLines([window.kept, line(1, '雜物'), line(2, '雜物', {locked: true}), ...[4001, 4002, 4003, 4004, 4005, 4006].map(id => line(id, '卡片'))]);
     });
     const key = page.locator('.trade-keys .lg-key').last(), same = await page.evaluate(() => [document.querySelector('.trade-bar button'), document.querySelector('.trade-keys .lg-key:last-child')].map(e => Math.round(e.getBoundingClientRect().y)));
     assert.equal(same[0], same[1]); assert.match(await page.locator('.trade-sum').innerText(), /倉庫 300 \/ 600 格/); assert.equal(await page.locator('.trade-art').count(), 0);
     await page.locator('.trade-bar button').click(); assert.equal(await key.innerText(), '存入 7 種'); assert.ok(await page.locator('.trade-note').isHidden());
     await page.locator('.trade-row.locked .trade-hit').click(); assert.equal(await key.innerText(), '存入 8 種'); assert.match(await page.locator('.trade-note').innerText(), /星星會不見/);
+    const kept = page.locator('.trade-row', {hasText: '物602'}); assert.match(await kept.innerText(), /不能存倉/); assert.ok(await kept.locator('.trade-hit').isDisabled()); assert.ok((await kept.boundingBox()).y > (await page.locator('.trade-row', {hasText: '物1'}).first().boundingBox()).y, 'after what can be stored');
     await tab('卡片'); assert.equal(await page.locator('.trade-art[loading=lazy]').count(), 6); assert.match(await page.locator('.trade-part').first().innerText(), /鞋子/);
     const cards = await page.evaluate(() => [...document.querySelectorAll('.trade-row')].map(e => e.getBoundingClientRect())); assert.equal(cards[0].y, cards[1].y);
     assert.ok(cards.find(box => box.y > cards[0].y).y >= cards[0].y + cards[0].height, 'the second line of cards is below the first');
