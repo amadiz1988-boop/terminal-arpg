@@ -19,9 +19,12 @@ try {
   const GL = await get('/Utils/WebGL.js'), compile = GL.createShaderProgram, plains = new Set(); GL.createShaderProgram = (g, vs, fs, plain) => { const p = compile(g, vs, plain ? C.opaqueOnly(fs) : fs); if (plain) plains.add(p); return p; }; // 同 odin-gfx.mjs：第四個參數＝不會丟點的那一份
   Prefs.smoothlight = 1; const S = 224, FRONT = location.search === '?front', light = { direction: new Float32Array([0.3, -0.8, 0.5]), opacity: 1, ambient: new Float32Array([0.35, 0.35, 0.4]), diffuse: new Float32Array([0.8, 0.75, 0.7]), env: new Float32Array([1, 1, 1]) }, fog = { use: false, exist: false, near: 1, far: 2, color: new Float32Array(3) }, normal = M.mat3.create();
   const paint = (t, w = 64, h = 64, whole = false) => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = w; c.height = h; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = !whole && (x + y * 3 + t) % 7 === 0 ? 'rgb(255,0,255)' : 'rgb(' + [x * 32 + t * 40, y * 32 + t * 70, (x ^ y) * 32 + t * 20].map(v => v % (whole ? 200 : 256)) + ')'; g.fillRect(x * w / 8, y * h / 8, w / 8, h / 8); } return c.toDataURL(); }; // 洋紅＝洞：邊緣內插出半透明，先後畫錯顏色就不一樣。whole＝沒有洞：顏色不超過 200，不會剛好落在去背的範圍
+  // ?bed：地面全紅。左邊一張有洞的海報和「後面才畫的牆」同一平面（牆在名單裡，照原本先後）；右邊草地（沒洞）上 0.004 格放有洞的花——普隆德拉噴水池旁的花圃：花原本先畫，邊緣半透明那一圈會混到底下的地面
+  const BED = location.search === '?bed', tint = (color, holed = false) => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 64; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = holed && (x + y * 3) % 5 === 0 ? 'rgb(255,0,255)' : color; g.fillRect(x * 8, y * 8, 8, 8); } return c.toDataURL(); };
+  const bed = () => { const flat = (x0, z0, x1, z1, y) => [[x0, z0, 0, 0], [x1, z0, 1, 0], [x1, z1, 1, 1], [x1, z1, 1, 1], [x0, z1, 0, 1], [x0, z0, 0, 0]].flatMap(([x, z, u, v]) => [x, y, z, 0, -1, 0, u, v, 1]), parts = [flat(58, 38, 70, 50, -9), flat(58, 38, 70, 50, -9), flat(60, 60, 68, 68, -9.004), flat(58, 58, 70, 70, -9)]; return { buffer: new Float32Array(parts.flat()), infos: ['poster.bmp', 'GLST-cstle7_1.bmp', 'flower.bmp', 'soil.bmp'].map((n, i) => ({ filename: 'data/texture/'.replaceAll('/', String.fromCharCode(92)) + n, vertOffset: i * 6, vertCount: 6 })) }; };
   if (location.search !== '?off') Object.assign(C.MAP, { first: true, plain: true, top: true }); // 三刀的開關（odin-map-chunks.mjs MAP），上線預設都關
   Client.loadFile = (path, ok) => ok(paint(path.endsWith('a.bmp') ? 11 : 12)); // 會動的模型自己要貼圖
-  const fresh = () => { const G = { ...L.packGround(L.clientCut(T.ground()), { textures: ['a', 'b'], lightmap: { count: 4 }, width: T.W / 2, height: T.H / 2 }), width: T.W / 2, height: T.H / 2, textures: [paint(1, 64, 64, FRONT), paint(2, 64, 64, FRONT)], lightmap: new Uint8Array(16 * 16 * 4).map((_, i) => (i % 4 === 3 ? 120 + (i * 7) % 130 : (i * 3) % 40)), lightmapSize: 4, tileColor: new Uint8Array(T.W * T.H).map((_, i) => (FRONT && i % 4 === 3 ? 255 : 200 + (i * 13) % 56)), shadowMap: null, waterMesh: T.water() }, m = T.models(); G.meshVertCount = G.index.length; G.waterVertCount = G.waterMesh.length / 5; m.infos.forEach((x, i) => { x.texture = paint(i, T.SHEETS[i][1], T.SHEETS[i][2], FRONT && (i < 5 || i === 7)); }); /* 第 7 批：貼圖沒洞、但是半透明的 */ return { G, m }; };
+  const fresh = () => { const G = { ...L.packGround(L.clientCut(T.ground()), { textures: ['a', 'b'], lightmap: { count: 4 }, width: T.W / 2, height: T.H / 2 }), width: T.W / 2, height: T.H / 2, textures: [paint(1, 64, 64, FRONT), paint(2, 64, 64, FRONT)], lightmap: new Uint8Array(16 * 16 * 4).map((_, i) => (i % 4 === 3 ? 120 + (i * 7) % 130 : (i * 3) % 40)), lightmapSize: 4, tileColor: new Uint8Array(T.W * T.H).map((_, i) => (FRONT && i % 4 === 3 ? 255 : 200 + (i * 13) % 56)), shadowMap: null, waterMesh: T.water() }, m = BED ? bed() : T.models(); if (BED) G.textures = [tint('rgb(220,0,0)'), tint('rgb(220,0,0)')]; G.meshVertCount = G.index.length; G.waterVertCount = G.waterMesh.length / 5; m.infos.forEach((x, i) => { x.texture = BED ? tint(['rgb(240,240,240)', 'rgb(40,60,220)', 'rgb(240,240,240)', 'rgb(0,170,0)'][i], i % 2 === 0) : paint(i, T.SHEETS[i][1], T.SHEETS[i][2], FRONT && (i < 5 || i === 7)); }); /* 第 7 批：貼圖沒洞、但是半透明的 */ return { G, m }; };
   async function world(tag, cut) { // 一個版本：自己的畫布、自己的模組
     const [Ground, Models, Anim, Water] = await Promise.all([get('/Renderer/Map/Ground.js', '?cut' + (cut ? '' : '&whole')), get('/Renderer/Map/Models.js', tag), get('/Renderer/Map/AnimatedModels.js', tag), get('/Renderer/Map/Water.js', tag)]);
     const canvas = Object.assign(document.createElement('canvas'), { width: S, height: S }), gl = canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true }), live = new Set(), n = { draws: 0, points: 0, ups: 0, asked: 0, says: 0, first: 0, plain: 0, clear: 0, stuck: 0 }; let ask = false, plain = 0; // plain：接下來幾筆關混色畫（改前沒洞的那五張）
@@ -32,14 +35,19 @@ try {
     const { G, m } = fresh(), water = { mesh: G.waterMesh, vertCount: G.waterVertCount, waveHeight: T.WAVE, waveSpeed: 2, level: T.LEVEL, animSpeed: 3, wavePitch: 50, type: 0, images: Array.from({ length: 32 }, () => paint(5)) };
     if (cut) { Object.assign(m, L.sharedVertices(m)); for (const [type, data] of [['MAP_ALTITUDE', T.altitude()], ['MAP_WORLD', { water }], ['MAP_GROUND', G], ['MAP_MODELS', m]]) C.cutPosted({ type, data }); water.g8lChunks = G.waterChunks; if (!G.chunks || !m.chunks || !G.waterChunks) throw new Error('沒有切塊資料'); }
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.viewport(0, 0, S, S); gl.clearColor(0.1, 0.1, 0.1, 1);
-    Ground.init(gl, G); Models.init(gl, m); for (const d of T.animated(M)) Anim.add(gl, d); Water.init(gl, water); for (let i = 0; i < 400 && (await import('/odin-rbl-textures.mjs')).texturesLoading(); i++) await new Promise(ok => setTimeout(ok, 5));
+    Ground.init(gl, G); Models.init(gl, m); if (!BED) for (const d of T.animated(M)) Anim.add(gl, d); Water.init(gl, water); for (let i = 0; i < 400 && (await import('/odin-rbl-textures.mjs')).texturesLoading(); i++) await new Promise(ok => setTimeout(ok, 5));
     const dome = gl.createProgram(); for (const [t, code] of [[gl.VERTEX_SHADER, '#version 300 es\\nvoid main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 1.0, 1.0); }'], [gl.FRAGMENT_SHADER, '#version 300 es\\nprecision highp float; out vec4 o; void main() { o = vec4(gl_FragCoord.xy / 224.0, 0.9, 1.0); }']]) { const x = gl.createShader(t); gl.shaderSource(x, code); gl.compileShader(x); gl.attachShader(dome, x); } gl.linkProgram(dome);
     const sky = () => { gl.useProgram(dome); gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true); };
     const frame = (c, tick, front = FRONT) => { gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); Camera.focus.set(c.focus); const loose = () => { if (gl.getParameter(gl.VERTEX_ARRAY_BINDING) !== null) n.stuck++; }; if (front && cut && Models.g8lSolids(gl, c.view, c.proj, normal, fog, light)) n.first++; if (cut) { Ground.g8lUse(gl, true); n.clear += Number(Ground.g8lClear(gl, c.view, c.proj)); } if (front) { gl.disable(gl.BLEND); gl.depthFunc(gl.LESS); } /* 沉浸時正式的地面也不混色、更近才畫（odin-gfx.mjs）；兩邊都這樣，比的是房子、地面、天空、樹葉的先後 */ const args = [gl, c.view, c.proj, normal, fog, light], ground = () => Ground.render(...args); if (cut && !front) C.groundPass(gl, false, ground, { Ground, Models }, args); else ground(); loose(); gl.enable(gl.BLEND); gl.depthFunc(gl.LEQUAL); if (front) sky(); plain = front && !cut ? 5 : 0; Models.render(gl, c.view, c.proj, normal, fog, light); loose(); Anim.render(gl, c.view, c.proj, normal, fog, light, tick); Water.render(gl, c.view, c.proj, fog, light, tick); const px = new Uint8Array(S * S * 4); gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; };
     const head = frame(T.camera(M, { at: [64, 0, 56] }), 0, false); for (let i = 1; i < 12; i++) frame(T.camera(M, { at: [64, 0, 56] }), i * 16); // 貼圖疊每格搬一疊，先搬完。head：第一格（照平常的先後，順便暖機）的畫面
     const warm = n.plain; /* 前 12 格裡換到不會丟點的那一份幾次：不抬頭時＝編好時跟它說貼圖疊在哪一次、在畫面外暖一次 */ return { gl, n, live, frame, warm, head, chunks: Ground.g8lMesh, free() { Ground.free(gl); Models.free(gl); Anim.free(gl); Water.free(gl); } };
   }
-  Graphics.occluderFade = 'off'; const A = await world('', false), B = await world('?cut', true), rows = [];
+  Graphics.occluderFade = 'off'; if (BED) {
+    const w = await world('?cut', true), see = (z, front) => w.frame(T.camera(M, { at: [64, -9, z], pitch: 230, dist: 20, fov: 40, aspect: 1 }), 0, front).slice(), count = ok => { let n = 0; for (let y = 70; y < 154; y++) for (let x = 70; x < 154; x++) if (ok((y * S + x) * 4)) n++; return n; }, red = px => count(i => px[i] > px[i + 1] + 50 && px[i] > px[i + 2] + 50); /* 只看畫面中央：牆、草地蓋滿那一塊（外面的天空兩種畫法不同） */ w.n.first = 0;
+    const [a, b, c, d] = [see(44, false), see(44, true), see(64, false), see(64, true)]; const off = count(i => Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 0), white = count(i => a[i] > 120 && a[i + 1] > 120), blue = count(i => a[i + 2] > a[i] + 40);
+    Object.assign(out, { bed: { tie: off, poster: white, wall: blue, first: w.n.first, leak: [red(c), red(d)], error: w.gl.getError() } }); w.free();
+  } else {
+  const A = await world('', false), B = await world('?cut', true), rows = [];
   const differ = (a, b) => { let off = 0, tiny = 0, lit = 0; for (let i = 0; i < a.length; i += 4) { const d = Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])); if (d > (FRONT ? 1 : 0)) off++; else if (d) tiny++; if (a[i] !== 26 || a[i + 1] !== 26) lit++; } return { off, tiny, lit }; };
   const same = (name, c, tick) => { for (const w of [A, B]) Object.assign(w.n, { draws: 0, points: 0, ups: 0, says: 0, first: 0, plain: 0, clear: 0 }); const px = differ(A.frame(c, tick), B.frame(c, tick)); rows.push({ name, ...px, a: { ...A.n }, b: { ...B.n } }); };
   const spot = (kind, yaw, x = 60, z = 52) => T.camera(M, { at: [x, T.hill(x, z) - 1.5, z], yaw, aspect: 1, ...{ down: { pitch: 230, dist: 45, fov: 22 }, level: { pitch: 184, dist: 9, fov: 60 }, up: { pitch: 152, dist: 6, fov: 80 } }[kind] });
@@ -55,6 +63,7 @@ try {
   let faded = null; if (FRONT) { const was = Fade.opaqueMode; Fade.opaqueMode = () => Fade.MODE.DITHER; B.n.plain = 0; B.frame(spot('level', 9), 4000); faded = B.n.plain; Fade.opaqueMode = was; } // 正在淡化（要丟點）的那一格
   const left = [A, B].map(w => ({ element: w.gl.getParameter(w.gl.ELEMENT_ARRAY_BUFFER_BINDING) !== null || w.gl.getParameter(w.gl.VERTEX_ARRAY_BINDING) !== null, unit: w.gl.getParameter(w.gl.ACTIVE_TEXTURE) - w.gl.TEXTURE0, error: w.gl.getError(), mesh: Boolean(w.chunks?.chunks?.pick && w.chunks.vertices && w.chunks.stride === 36) })); A.free(); B.free();
   Object.assign(out, { plains: plains.size, warm: [A.warm, B.warm], head: differ(A.head, B.head), faded, stuck: A.n.stuck + B.n.stuck, rows, asks, left, live: [A.live.size, B.live.size], after: Boolean((await get('/Renderer/Map/Ground.js', '?cut')).g8lMesh) });
+  }
 } catch (e) { out.error = String(e?.stack || e); }
 out.done = true;
 </script>`;
@@ -83,6 +92,11 @@ before(async () => {
 });
 after(async () => { await browser?.close(); await new Promise(resolve => server?.close(resolve)); });
 
+async function bedRules() {
+  const page = await browser.newPage(); let r; try { await page.goto(`${base}?bed`); await page.waitForFunction(() => window.__out?.done, null, { timeout: 120000 }); r = await page.evaluate(() => window.__out); } finally { await page.close(); }
+  if (r.error) throw new Error(r.error); const { tie, poster, wall, first, leak, error } = r.bed; assert.deepEqual([first, error], [2, 0], '草地真的先畫了');
+  assert.deepEqual([tie, poster, wall], [0, 0, 84 * 84], '同一平面：牆照原本的先後後畫，把海報整張蓋掉，一個像素都不變'); assert.ok(leak[0] > 100, `對照：照舊的先後，花的邊緣會混到底下的紅地（${leak[0]} 點）`); assert.equal(leak[1], 0, `沒洞的先畫：花的邊緣混到的是草地，不漏紅（${leak[1]} 點）`); return leak;
+}
 async function rules(kind = '') { // kind：''＝三刀都開；front＝都開、照沉浸的先後畫；off＝都關（上線預設）
   const front = kind === 'front', on = kind !== 'off';
   const page = await browser.newPage(); let r;
@@ -108,6 +122,8 @@ test('FPS-8 切塊＋貼圖疊：每一格和原廠逐像素相同，送的點�
 test('FPS-9：沒洞的房子先畫、再畫地面與天空、最後才是有洞的，畫面一樣', { timeout: 150_000 }, async () => { await rules('front'); });
 test('三刀都關（上線預設）：每一格和原廠逐像素相同，不多編程式', { timeout: 150_000 }, async () => { await rules('off'); });
 
+test('沒洞的先畫：同一平面的照原本先後；花圃（花在草地上 0.004 格）邊緣混到草地、不漏出底下的地面', { timeout: 150_000 }, async () => { const [was, now] = await bedRules(); console.log(`花圃邊緣漏出地面的點：${was} → ${now}`); });
+
 const swap = (at, from, to) => (path, text) => { if (path !== at) return null; assert.equal(text.split(from).length, 2, `變異錨點：${from}`); return text.replace(from, () => to); };
 const CH = '/odin-map-chunks.mjs', ST = '/odin-map-stacks.mjs', MAP = n => `/vendor/rbl/Renderer/Map/${n}.js?cut`, SH = k => `/vendor/rbl/${GLSL}.${k}.raw.js?cut`;
 const MUTANTS = [
@@ -132,4 +148,7 @@ const MUTANTS = [
 ];
 for (const [name, fn, front] of MUTANTS) test(`變異 ${name} 必須紅`, { timeout: 150_000 }, async () => {
   mutate = fn; try { await assert.rejects(rules(front ? 'front' : ''), error => { assert.equal(error.code, 'ERR_ASSERTION', error.message); console.log(`  ${name} → ${error.message.match(/.*/)[0].slice(0, 60)}`); return true; }); } finally { mutate = null; }
+});
+for (const [name, fn] of [['名單沒用到（同平面的也提前）', swap(CH, 'if (TIED.has(', 'if (!TIED.size && TIED.has(')], ['沒洞的沒先畫', swap(CH, 's.split ? [1, 0] : [0]', '[0, 1]')]]) test(`變異 ${name} 必須紅`, { timeout: 150_000 }, async () => {
+  mutate = fn; try { await assert.rejects(bedRules(), error => { assert.equal(error.code, 'ERR_ASSERTION', error.message); return true; }); } finally { mutate = null; }
 });

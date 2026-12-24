@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { COMPOSER_STACK_SWAPS, DAMAGE_NUMBER_SWAPS, composerCanvas, composerStack, composerStackFill, damageBoxFill, damageNumber, damageNumberFill } from './gen-odin-rbl-bundle.mjs';
+import { tightSide } from '../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs'; // 數字框的算式（damageBox 換進去的那一行會叫它）
 
 const read = file => readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 const OLD = damageBoxFill(read('vendor/rbl/Renderer/Effects/Damage.js')), NEW = damageNumberFill(OLD), UPLOADS = read('odin-rbl-uploads.mjs');
@@ -33,7 +34,7 @@ function fakeGl() {
 const browser = vendor => Object.defineProperty(globalThis, 'navigator', { value: { vendor }, configurable: true }); browser('Apple Computer, Inc.'); // 模組載入時看一次是哪一種瀏覽器
 let seq = 0; const module_ = code => { assert.doesNotMatch(code, /^import /m, '這個檔不匯入別人'); return import(`data:text/javascript;base64,${Buffer.from(`${code}\n// ${seq++}`).toString('base64')}`); };
 // 原廠 Damage.add 算框到把貼圖掛上數字物件的那一段
-const add = (code, env) => { const a = code.indexOf('// Calculate canvas width and height'), b = code.indexOf('let hitSound;', a); assert.ok(a > 0 && b > a); return new Function(...Object.keys(env), 'numbers', `const obj = {}, PADDING = 2; let i, count, frame, width = 0, height = 0;\n${code.slice(a, b)}\nreturn obj;`).bind(null, ...Object.values(env)); };
+const add = (code, env) => { const a = code.indexOf('// Calculate canvas width and height'), b = code.indexOf('let hitSound;', a); assert.ok(a > 0 && b > a); return new Function('g8lTight', ...Object.keys(env), 'numbers', `const obj = {}, PADDING = 2; let i, count, frame, width = 0, height = 0;\n${code.slice(a, b)}\nreturn obj;`).bind(null, tightSide, ...Object.values(env)); };
 const LIST = [0, 1, 7, 10, 11, 39, 111, 317, 999, 1000, 1234, 9999, 10203, 88888, 123456, 7654321, 99999999].map(n => String(n).split('')).concat([[...'1234', 10], [...'100', 11]]);
 
 async function numberRules(code = UPLOADS, mips = false) {

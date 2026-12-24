@@ -375,13 +375,14 @@ export const lazyCanvas = { name: 'g8l-lazy-canvas', transform(code, id) { const
 // 不乘之後字在畫面上的大小與位置照公式不變（框縮 3 倍、字占框的比例放大 3 倍；框與字的寬高差的奇偶不變，置中的半點位移也一樣）。
 // 「＋2」：四邊至少留 1 點透明。原圖剛好是 2 的次方時（msg.spr 第 0、1、5 張高 16、16、8；數字寬度加起來也會剛好 8、16…）不留的話，字會貼到框邊，
 // 內插到框外的那半點柔邊就不見了（訊息圖有鎖邊會變硬、數字圖沒鎖邊會從對邊滲色）。上游最新版（b40696b Damage.js:571-572）也還是乘 dpr，這是本專案自己的修法。vendor 檔不動。
+// R-trim（12/24，總表 C17）：也不補到 2 的次方（WebGL 2 不需要；補出來的空白約占四成，iPhone 每一點都要讀一次圖才知道是空的）。每邊留幾點和怪物圖同一條算式（tightSide），字離框中央的位置不變。
 export const DAMAGE_BOX_SWAPS = Object.freeze([
-  [/WebGL\.toPowerOfTwo\(source\.width\) \* dpr/g, 2, 'WebGL.toPowerOfTwo(source.width + 2)'],
-  [/WebGL\.toPowerOfTwo\(source\.height\) \* dpr/g, 2, 'WebGL.toPowerOfTwo(source.height + 2)'],
-  [/WebGL\.toPowerOfTwo\(width\) \* dpr/g, 1, 'WebGL.toPowerOfTwo(width + 2)'],
-  [/WebGL\.toPowerOfTwo\(height\) \* dpr/g, 1, 'WebGL.toPowerOfTwo(height + 2)'],
+  [/WebGL\.toPowerOfTwo\(source\.width\) \* dpr/g, 2, 'g8lTight(source.width, WebGL.toPowerOfTwo(source.width + 2))'],
+  [/WebGL\.toPowerOfTwo\(source\.height\) \* dpr/g, 2, 'g8lTight(source.height, WebGL.toPowerOfTwo(source.height + 2))'],
+  [/WebGL\.toPowerOfTwo\(width\) \* dpr/g, 1, 'g8lTight(width, WebGL.toPowerOfTwo(width + 2))'],
+  [/WebGL\.toPowerOfTwo\(height\) \* dpr/g, 1, 'g8lTight(height, WebGL.toPowerOfTwo(height + 2))'],
 ]);
-export const damageBoxFill = code => DAMAGE_BOX_SWAPS.reduce((c, [anchor, times, to]) => { if (c.match(anchor)?.length !== times) throw new Error(`Damage.js: anchor moved ${anchor}`); return c.replace(anchor, to); }, code);
+export const damageBoxFill = code => `import { tightSide as g8lTight } from '../../../../odin-rbl-worker-loads.mjs';\n` + DAMAGE_BOX_SWAPS.reduce((c, [anchor, times, to]) => { if (c.match(anchor)?.length !== times) throw new Error(`Damage.js: anchor moved ${anchor}`); return c.replace(anchor, to); }, code);
 export const damageBox = swapPlugin('g8l-damage-box', 'Renderer/Effects/Damage.js', damageBoxFill);
 // G8L-211 g211-fps-main（12/24）：每個傷害數字不再各畫一張 2D 畫布，理由與做法在 odin-rbl-uploads.mjs numberTexture。0～9 的點陣在載入時就讀好，打怪途中不讀。接在 damageBox 後面（框的寬高照它的）。vendor 檔不動。
 export const DAMAGE_NUMBER_SWAPS = Object.freeze([
