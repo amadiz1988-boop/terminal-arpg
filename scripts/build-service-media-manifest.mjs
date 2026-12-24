@@ -10,6 +10,7 @@ import {createHash} from 'node:crypto';
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {SERVICE_THUMBS, thumbOf} from '../ops/ro-stack/dashboard/service-thumbs.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '..');
@@ -81,7 +82,8 @@ const SOURCES = [
 ];
 
 export function serviceMediaSources() {
-  return SOURCES.map(([file, service, source]) => ({file, service, source}));
+  return [...SOURCES.map(([file, service, source]) => ({file, service, source})),
+    ...Object.entries(SERVICE_THUMBS).map(([poster, name]) => ({file: thumbOf(poster).slice(1), service: 'service-thumbs', source: 'service-thumbs/r2/public/' + name}))]; // scripts/gen-service-thumbs.mjs
 }
 
 function contentAddress(file) {

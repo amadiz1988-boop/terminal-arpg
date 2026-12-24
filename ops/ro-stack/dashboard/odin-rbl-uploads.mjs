@@ -27,24 +27,24 @@ export function numberTexture(gl, digits, frames, { width, height, x, y, tall, g
 export function releaseNumber(gl, t) { const u = users.get(t); if (u && --u.n > 0) return; if (u) { users.delete(t); u.of.delete(u.kind); } gl.deleteTexture(t); }
 
 // ---- 玩家疊好的圖（Renderer/Entity/EntityComposer.js end：身體、頭、頭飾、武器先疊成一張，動作每換一格就重疊、重傳）
-// 正式站兩分鐘的打怪記錄：重疊 995 次，955 次每一層都是整數位移、沒旋轉、沒縮放。這種直接在陣列裡疊好上傳，不碰畫布；有一層不符合（刀光放大、轉向的那幾格）就回 null，整張照原廠用畫布疊（下面 keptStack）。
+// 正式站兩分鐘的打怪記錄：重疊 995 次，955 次每一層都是整數位移、沒旋轉、沒縮放：照抄就好（copy 那一段）。其他的自己取樣（下面 sample）。都在陣列裡疊好上傳，不碰畫布。
 // 同一次重疊兩種做法緊接著各做一次（24 種職業混戰，電腦 92% 忙）：WebKit 畫布中位 2.0、九成 47 毫秒（停下來等另一個程序），陣列平均 0.09；Chrome 0.36 對 0.12。
 // 顏色照原廠 fillImageData 的算式；不透明的點蓋上去，半透明的（刀光、淡出中的人）照畫布的算法：先乘透明度、四捨五入到整數再疊，最後除回來。貼圖讀回來逐點比：Chrome 2,600 萬點差 0；
 // WebKit 沒有半透明圖層的差 0，刀光疊過的點最多差 2／255。
 // 原廠對照：roBrowser 最新版（src/Renderer/Entity/EntityComposer.js shouldCompose）在成批畫圖時乾脆不疊，一層一層直接畫，但要連它的深度與半透明排序一起搬，而且我們的亮邊會在頭和身體的接縫畫出線，
 // 所以照舊疊成一張，只換疊的地方。
-// layers、minX、minY、width、height：EntityComposer.end 算好的。回傳的陣列是共用的，下一次就會被蓋掉。
+// key、layers、minX、minY、width、height：EntityComposer.end 算好的。回傳的陣列是共用的，下一次就會被蓋掉。
 let stack = new Uint32Array(0), inks = null; const ink = new Uint32Array(256); // stack：疊的地方；ink：現在這個調色盤換成一點四個位元組的樣子（inks：哪一個調色盤，染過色的不留）
 const over = (a, b) => Math.round(a * b / 255), pack = (r, g, b, a) => (a << 24) | (b << 16) | (g << 8) | r;
-export function stackLayers(layers, minX, minY, width, height) {
-  for (const { frame: f, palette, angle, width: w, height: h, x, y } of layers) {
-    if (angle || Math.abs(w) !== f.width || Math.abs(h) !== f.height || (f.type !== 1 && !palette)) return null;
-    if (!Number.isInteger(x - minX - f.width / 2) || !Number.isInteger(y - minY - f.height / 2)) return null;
-  }
+const fits = ({ frame: f, angle, width: w, height: h, x, y }, minX, minY) => !angle && Math.abs(w) === f.width && Math.abs(h) === f.height && Number.isInteger(x - minX - f.width / 2) && Number.isInteger(y - minY - f.height / 2); // 照抄就好的一層
+export function stackLayers(key, layers, minX, minY, width, height) {
+  if (layers.some(l => l.frame.type !== 1 && !l.palette)) return null; // 沒有調色盤的：照原廠用畫布
+  const plainly = layers.every(l => fits(l, minX, minY)), name = plainly ? '' : named(key), had = kept.get(name); if (had) { kept.delete(name); kept.set(name, had); return had; } // 剛用過的排到最後
   const size = width * height; if (stack.length < size) stack = new Uint32Array(size); else stack.fill(0, 0, size);
-  for (const { frame: f, palette, color: c, width: w, height: h, x, y } of layers) {
-    const left = x - minX - f.width / 2, top = y - minY - f.height / 2, step = w < 0 ? -1 : 1, data = f.data, flat = f.type !== 1, plain = c[0] === 1 && c[1] === 1 && c[2] === 1 && c[3] === 1;
+  for (const l of layers) {
+    const { frame: f, palette, color: c, width: w, height: h, x, y } = l, left = x - minX - f.width / 2, top = y - minY - f.height / 2, step = w < 0 ? -1 : 1, data = f.data, flat = f.type !== 1, plain = c[0] === 1 && c[1] === 1 && c[2] === 1 && c[3] === 1;
     if (flat && !(plain && inks === palette)) { inks = plain ? palette : null; for (let i = 1; i < 256; i++) ink[i] = pack(palette[i * 4] * c[0], palette[i * 4 + 1] * c[1], palette[i * 4 + 2] * c[2], 255 * c[3]); } // 0 號＝透明
+    if (!plainly && !fits(l, minX, minY)) { sample(l, x - minX, y - minY, width, height); continue; }
     for (let r = 0; r < f.height; r++) {
       let from = (h < 0 ? f.height - 1 - r : r) * f.width + (w < 0 ? f.width - 1 : 0), to = (top + r) * width + left;
       if (flat && plain) { for (let n = f.width; n > 0; n--, from += step, to++) if (data[from]) stack[to] = ink[data[from]]; continue; }
@@ -58,18 +58,30 @@ export function stackLayers(layers, minX, minY, width, height) {
       }
     }
   }
-  return new Uint8Array(stack.buffer, 0, size * 4);
+  const px = new Uint8Array(stack.buffer, 0, size * 4); return plainly ? px : keep(name, px.slice());
 }
 
-// 陣列疊不了的那幾次（刀光放大 1.1 倍、轉 4 度，整張都落在小數位置）：照原廠用畫布疊。iPhone 的引擎（WebKit）再把點陣讀回來留著，同一組圖層再出現就直接上傳，不再碰畫布。
-// 同一份兩分鐘記錄 40 次只有 8 種（主角刀光那兩格一直重複）：留著就剩 8 次。同一次重疊各做一次（WebKit、24 種職業混戰 1,284 次）：畫布直接上傳平均 4.24 毫秒，讀回來再上傳 5.09，之後拿留著的上傳 0.019；讀回來的和直接上傳的最多差 1／255（半透明的點）。
-// Chrome 照原廠：它直接上傳只要 0.3 毫秒，讀回來要等 18～28；把畫布放主記憶體（willReadFrequently）讀得快，但取樣和顯示卡不同，角色邊緣差半格。
-// 記憶體：主角一張約 35 KB，坐騎職業大一點；全部加起來最多 KEPT（1 MB，主角約 30 張，夠一把武器八個方向），滿了先丟最久沒用的。圖和調色盤用編號當鑰匙，不會抓住圖檔不放。
-export const readsBack = globalThis.navigator?.vendor === 'Apple Computer, Inc.'; // iPhone 上的每一種瀏覽器都是
+// 身上有一層要縮放、旋轉，或因此落在小數位置（刀光、挨打、披風、戴聖誕帽的女生每一步）：照畫布的算法自己取樣，相鄰四點照距離混（先乘透明度），圖的外面當透明。cx、cy：這一層的中心在整張圖的哪裡。
+// g211-fps-actors 12/24：以前這幾次照原廠用畫布疊，iPhone 的引擎再讀回來留著；只留得下 30 張，旁邊有二十幾個玩家就一直重來，每次停下來等另一個程序。25 個玩家走路，同一頁兩種做法輪流：
+// WebKit 每格平均 4.13 → 2.00 毫秒、p95 15 → 5；Chrome 7.34 → 2.01、p95 35.5 → 5.9。和畫布逐點比 963 張：差超過 1 階的點 WebKit 0.024%（最多 10）、Chrome 0.11%（只有一點大的圖層邊緣算法不同）。
+function sample({ frame: f, color: c, angle, width: w, height: h }, cx, cy, width, height) {
+  const { data, width: fw, height: fh } = f, flat = f.type !== 1, t = angle / 180 * Math.PI, cos = Math.cos(t), sin = Math.sin(t), kx = fw / w, ky = fh / h; // w、h 是負的＝翻面
+  const dot = (i, j) => { if (i < 0 || j < 0 || i >= fw || j >= fh) return 0; const o = j * fw + i, q = o * 4; return flat ? ink[data[o]] : pack(data[q] * c[0], data[q + 1] * c[1], data[q + 2] * c[2], data[q + 3] * c[3]); };
+  const bx = (Math.abs(w * cos) + Math.abs(h * sin)) / 2 + 1, by = (Math.abs(w * sin) + Math.abs(h * cos)) / 2 + 1, x1 = Math.min(width, Math.ceil(cx + bx)), y1 = Math.min(height, Math.ceil(cy + by));
+  for (let j = Math.max(0, Math.floor(cy - by)); j < y1; j++) for (let i = Math.max(0, Math.floor(cx - bx)); i < x1; i++) {
+    const dx = i + 0.5 - cx, dy = j + 0.5 - cy, u = (dx * cos + dy * sin) * kx + fw / 2 - 0.5, v = (dy * cos - dx * sin) * ky + fh / 2 - 0.5, p = Math.floor(u), q = Math.floor(v); if (p < -1 || q < -1 || p >= fw || q >= fh) continue;
+    const a = dot(p, q), b = dot(p + 1, q), d = dot(p, q + 1), e = dot(p + 1, q + 1); if (!((a | b | d | e) >>> 24)) continue;
+    const fu = u - p, fv = v - q, wa = (1 - fu) * (1 - fv) * (a >>> 24), wb = fu * (1 - fv) * (b >>> 24), wd = (1 - fu) * fv * (d >>> 24), we = fu * fv * (e >>> 24), mine = wa + wb + wd + we; if (mine < 0.5) continue;
+    const o = j * width + i, under = stack[o], rest = (under >>> 24) * (1 - mine / 255), all = mine + rest; let mix = Math.round(all) << 24;
+    for (let k = 0; k < 24; k += 8) mix |= Math.min(255, Math.round((wa * ((a >>> k) & 255) + wb * ((b >>> k) & 255) + wd * ((d >>> k) & 255) + we * ((e >>> k) & 255) + rest * ((under >>> k) & 255)) / all)) << k;
+    stack[o] = mix;
+  }
+}
+// 自己取樣的留著，同一組圖層再出現就直接上傳：主角刀光那兩格一直重複，兩分鐘 40 次只有 8 種。主角一張約 35 KB，坐騎職業大一點；全部加起來最多 KEPT（1 MB，主角約 30 張，夠一把武器八個方向），滿了先丟最久沒用的。
+// 圖和調色盤用編號當鑰匙，不會抓住圖檔不放。
 export const KEPT = 1 << 20; const kept = new Map(), ids = new WeakMap(); let last = 0, held = 0;
 const named = key => key.map(v => { if (v === null || typeof v !== 'object') return v; let n = ids.get(v); if (!n) ids.set(v, n = ++last); return `#${n}`; }).join(); // key：EntityComposer makeKey 那一串
-export function keptStack(key) { const name = named(key), px = kept.get(name); if (!px) return null; kept.delete(name); kept.set(name, px); return px; } // 剛用過的排到最後
-export function keepStack(key, { data }) { const px = new Uint8Array(data.buffer); held += px.length; for (const [k, old] of kept) { if (held <= KEPT) break; kept.delete(k); held -= old.length; } kept.set(named(key), px); return px; }
+function keep(name, px) { held += px.length; for (const [k, old] of kept) { if (held <= KEPT) break; kept.delete(k); held -= old.length; } kept.set(name, px); return px; }
 // TURNS.on：換動作時兩張貼圖輪流（gen-odin-rbl-bundle.mjs COMPOSER_STACK_SWAPS）。平常一直開著；手機一鍵量（phone-lab）關掉它，量「改同一張」多花多少。
 export const TURNS = { on: true };
 

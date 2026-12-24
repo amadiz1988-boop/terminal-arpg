@@ -7,14 +7,15 @@ import { ACTOR_SHADOW as A } from '../ops/ro-stack/dashboard/odin-actor-shadow.m
 
 const DASH = new URL('../ops/ro-stack/dashboard/', import.meta.url), N = 240, X0 = 94, CELLS = 12, PX = N / CELLS, FEET = 100.5, BASE = [200, 180, 160];
 
-async function rig({ cases, N, X0, CELLS }) {
-  const { installActorShadow } = await import('/odin-actor-shadow.mjs'), WebGL = await import('/vendor/rbl/Utils/WebGL.js');
+async function rig({ cases, N, X0, CELLS, version = '' }) {
+  const { installActorShadow } = await import('/odin-actor-shadow.mjs' + version), WebGL = await import('/vendor/rbl/Utils/WebGL.js');
   const cv = document.createElement('canvas'); cv.width = cv.height = N;
   const gl = cv.getContext('webgl2', { alpha: true, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: true }), errors = [];
   // 人形 16×32（第 0 列在最上面，同 SpriteBatch.vs 的 aUV）：身體 3～10 欄；手 11～15 欄、4～9 列。圖集裡放在 (8, 8)；自己帶的圖就是整張
   const ink = (u, v) => u >= 3 && u < 11 || u >= 11 && v >= 4 && v < 10, S = 64, idx = new Uint8Array(S * S), rgba = new Uint8Array(S * S * 4), idxOwn = new Uint8Array(S * S), rgbaOwn = new Uint8Array(S * S * 4);
   for (let v = 0; v < 32; v++) for (let u = 0; u < 16; u++) if (ink(u, v)) { const k = (v + 8) * S + u + 8; idx[k] = 5; rgba[k * 4 + 3] = 255; }
   for (let k = 0; k < S * S; k++) if (ink(Math.floor(k % S / 4), Math.floor(k / S / 2))) { idxOwn[k] = 5; rgbaOwn[k * 4 + 3] = 255; }
+  const FRAMES = [1, 2].map(k => { const px = k === 2 ? 4 : 1, data = new Uint8Array(16 * 32 * px); for (let v = 0; v < 32; v++) for (let u = 0; u < 16; u++) if (ink(u, v)) data[(v * 16 + u + 1) * px - 1] = 255; return { type: k - 1, width: 16, height: 32, data }; }); // 圖集裡那兩種的原圖：影子模組看得到圖的形狀（R-trim）
   const texture = (target, unit, format, inner, data) => {
     const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target, t);
     if (target === gl.TEXTURE_2D) gl.texImage2D(target, 0, inner, S, S, 0, format, gl.UNSIGNED_BYTE, data); else gl.texImage3D(target, 0, inner, S, S, 1, 0, format, gl.UNSIGNED_BYTE, data);
@@ -35,10 +36,10 @@ async function rig({ cases, N, X0, CELLS }) {
   console.error = (...a) => errors.push(a.join(' '));
   for (const o of cases) {
     const height = GROUND[o.ground ?? 'flat'], corner = (i, j, a, b) => height(o.steps ? i + 0.5 : i + a, o.steps ? j + 0.5 : j + b); // steps：一格一階（格子之間有落差）
-    let t = 1000, n = 0;
+    let t = 1000, n = 0; const SpriteRenderer = { size: [0, 0], angle: 0 };
     const SpriteBatch = { MAIN: 1, offset: 0, data: new Float32Array(24 * 64), record() { SpriteBatch.offset = n++ * 24; return SpriteBatch.data; } }, cell = new Float32Array(5), mv = view(o.tilt ?? 90);
     const draw = function () { // 所有人共用同一支（EntityRender.js:1167）
-      const p = this.p, k = p.kind ?? 1, d = SpriteBatch.record(1, own[k] ?? null, null, 0, 0, false, true, true, false); d.set([0, 0, 0, 150, 0, (p.drop ?? 0) - 1.5, 1, 2, 1, 1, 1, 1, ...(own[k] ? [0, 0, 1, 1] : UV), 0, 0, 1, 0, k === 3 ? 0 : k, 0, k === 0 ? -1 : 0], SpriteBatch.offset);
+      const p = this.p, k = p.kind ?? 1; SpriteRenderer.image = { frame: own[k] ? null : FRAMES[k - 1] }; const d = SpriteBatch.record(1, own[k] ?? null, null, 0, 0, false, true, true, false); d.set([0, 0, 0, 150, 0, (p.drop ?? 0) - 1.5, p.flip ?? 1, 2, 1, 1, 1, 1, ...(own[k] ? [0, 0, 1, 1] : UV), 0, 0, 1, 0, k === 3 ? 0 : k, 0, k === 0 ? -1 : 0], SpriteBatch.offset);
       if (p.body) { const x = p.x + 0.5, z = p.z + 0.5, y = -20; mesh([x - 0.4, y, z, x + 0.4, y, z, x + 0.4, y, z + 1.5, x + 0.4, y, z + 1.5, x - 0.4, y, z + 1.5, x - 0.4, y, z], mv, pj, [1, 0, 0, 1]); }
     };
     const list = o.who.map(p => ({ p, renderEntity: draw, objecttype: 5, action: 0, job: 1002, ACTION: { SIT: 2, DIE: 8 }, xSize: 5, ySize: 5, position: [p.x, p.z, 0], effectColor: [1, 1, 1, 1], boundingRect: { x1: -17.5, x2: 17.5, y1: 70 - 35 * (p.drop ?? 0), y2: -35 * (p.drop ?? 0) } }));
@@ -51,7 +52,7 @@ async function rig({ cases, N, X0, CELLS }) {
       const lp = new Float32Array(48), lc = new Float32Array(48); lamps.forEach((l, i) => { lp.set(l.slice(0, 4), i * 4); lc.set(l.slice(4), i * 4); }); gl.uniform4fv(u['uG211Lp[0]'], lp); gl.uniform4fv(u['uG211Lc[0]'], lc); gl.uniform1i(u.uG211Ln, lamps.length); gl.uniform3f(u.uG211TintD, 0, 0, 0); } };
     if (L.bake) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(FLAT, bakeTex); gl.texImage2D(FLAT, 0, gl.RGBA8, S, S, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(S * S * 4).map((_, k) => [...L.bake, 1][k % 4] * 255)); }
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(FLAT, cloudy); gl.activeTexture(gl.TEXTURE0);
-    const shadow = installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManager, EntityManager, EntityComposer: { capture: () => false }, SpriteBatch, SpriteAtlas: { textures: atlas }, SpriteRenderer: { size: [0, 0], angle: 0 }, Altitude, Camera: { modelView: mv }, hero: () => (o.hero ? { position: o.hero } : list[0]), light, now: () => t });
+    const shadow = installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManager, EntityManager, EntityComposer: { capture: () => false }, SpriteBatch, SpriteAtlas: { textures: atlas }, SpriteRenderer, Altitude, Camera: { modelView: mv }, hero: () => (o.hero ? { position: o.hero } : list[0]), light, now: () => t });
     if (!shadow) { out.push({ failed: true }); continue; }
     if (o.gnd !== undefined) { const m = []; for (let z = 0; z < 100; z++) for (let x = 0; x < 100; x++) for (const [a, b] of [[0, 0], [2, 0], [2, 2], [2, 2], [0, 2], [0, 0]]) m.push(x * 2 + a, o.gnd, z * 2 + b, 0, 1, 0, 0, 0, 0, 0, 0, 0); Ground.init(gl, { mesh: new Float32Array(m), width: 100, height: 100 }); }
     const land = []; for (let j = X0 - 8; j < X0 + CELLS + 8; j++) for (let i = X0 - 8; i < X0 + CELLS + 8; i++) for (const [a, b] of [[0, 0], [1, 0], [1, 1], [1, 1], [0, 1], [0, 0]]) land.push(i + a, corner(i, j, a, b), j + b); // 真的地面：影子要正好貼在它上面
@@ -61,7 +62,7 @@ async function rig({ cases, N, X0, CELLS }) {
       EffectManager.render(gl, mv, pj, o.fog ?? null, 0, true); EntityManager.render(gl, mv, pj, null, false); EffectManager.render(gl, mv, pj, null, 0, false);
     }
     const px = new Uint8Array(N * N * 4); gl.readPixels(0, 0, N, N, gl.RGBA, gl.UNSIGNED_BYTE, px); let s = ''; for (let k = 0; k < px.length; k += 8192) s += String.fromCharCode(...px.subarray(k, k + 8192));
-    out.push({ px: btoa(s), error: gl.getError() }); Ground.free(gl);
+    out.push({ px: btoa(s), error: gl.getError(), tiles: shadow.diagnostics().tiles }); Ground.free(gl);
   }
   return { out, errors };
 }
@@ -84,18 +85,23 @@ const CASES = {
   cloud: { who: [me], sun: sunAt(0, -1), light: { cloud: 0.6 } }, fog: { who: [me], sun: sunAt(0, -1), fog: { use: true, exist: true, near: 0, far: 0.1 } }, fogOff: { who: [me], sun: sunAt(0, -1), fog: { use: false, exist: true, near: 0, far: 0.1 } },
   far: { who: [{ x: 96, z: 100 }], hero: [82, 100], sun: sunAt(-1, 0, 9) },
 };
-let shots = null;
-const shot = async () => (shots ??= (async () => {
+// 亂數場景：幾個人擠在一起、太陽各種方向、火把、各種地面，鏡頭正上方或斜的（R-trim 用）
+let seed = 3; const roll = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+for (let i = 0; i < 40; i++) CASES[`mix${i}`] = { who: Array.from({ length: 1 + i % 5 }, () => ({ x: 98 + roll() * 4, z: 98 + roll() * 4, kind: roll() < 0.7 ? 1 : 2, flip: roll() < 0.5 ? -1 : 1, drop: roll() < 0.2 ? 0.5 : 0 })), sun: [(roll() - 0.5) * 4, -1, (roll() - 0.5) * 4], tilt: i % 2 ? 50 : 90, ground: ['flat', 'slope', 'side', 'bumps', 'stairs'][i % 5], steps: i % 5 === 4, light: i % 4 === 3 ? { lamps: [[99 + roll() * 3, -2, 97 + roll() * 3, 6, 0.9, 0.6, 0.3]], bake: [0.5, 0.8, 0.5], sun: [0.4, 0.3, 0.2], sky: [0.2, 0.25, 0.4] } : { bake: [1, 1, 0.5], sun: [1, 0.8, 0.5], sky: [0.3, 0.4, 0.6], cloud: 0.4 } };
+let shots = null; const tiles = {};
+const shot = async (version = '') => (shots ??= (async () => {
   const { chromium } = await import('playwright'), browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     const page = await browser.newPage();
-    await page.route('http://actor-shadow.test/**', route => { const { pathname } = new URL(route.request().url()); return pathname === '/' ? route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }) : route.fulfill({ contentType: 'text/javascript', body: readFileSync(new URL(`.${pathname}`, DASH)) }); });
+    await page.route('http://actor-shadow.test/**', route => { const { pathname } = new URL(route.request().url()); return pathname === '/' ? route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }) : route.fulfill({ contentType: 'text/javascript', body: served(pathname, route.request().url()) }); });
     await page.goto('http://actor-shadow.test/');
-    const { out, errors } = await page.evaluate(rig, { cases: Object.values(CASES), N, X0, CELLS });
-    assert.deepEqual(errors, []);
+    const run = async v => { const { out, errors } = await page.evaluate(rig, { cases: Object.values(CASES), N, X0, CELLS, version: v }); assert.deepEqual(errors, []); return out; }, out = await run(version), whole = await run('?whole');
+    tiles.now = out.reduce((a, o) => a + (o.tiles ?? 0), 0); tiles.was = whole.reduce((a, o) => a + (o.tiles ?? 0), 0); tiles.whole = Object.fromEntries(Object.keys(CASES).map((k, i) => [k, Buffer.from(whole[i].px, 'base64')]));
     return Object.fromEntries(Object.keys(CASES).map((k, i) => { assert.ok(!out[i].failed, `${k} 著色器編不過`); assert.equal(out[i].error, 0, `${k} GL 錯誤`); return [k, Buffer.from(out[i].px, 'base64')]; }));
   } finally { await browser.close(); }
 })());
+// ?whole＝原本的做法：照外框和腳底那一排，碰到就整格貼（同一份檔，只換這一步）
+const served = (path, url) => { const code = readFileSync(new URL(`.${path}`, DASH), 'utf8'), from = 'who = w; if (w.cast) silhouette(w);', to = 'who = w; const all = (i, j) => tile(i, j, 3); if (w.cast) shadowCells(w.x, w.z, w.ax, w.az, w.dx, w.dz, w.l - 0.1, w.r + 0.1, -0.1, w.t - w.base + 0.1, all); shadowCells(w.x, w.z, rx, rz, -rz, rx, Math.min(w.cast ? w.l : 0, -w.foot) - 0.1, Math.max(w.cast ? w.r : 0, w.foot) + 0.1, -0.6, 0.6, all);'; if (!url.includes('?whole')) return code; assert.equal(code.split(from).length, 2, '對照版的錨點'); return code.replace(from, () => to); };
 // (x, z) 那一點暗了幾成（正上方看）；c＝哪個顏色
 const dark = (px, x, z, c = 0) => 1 - px[(Math.floor((z - X0) * PX) * N + Math.floor((x - X0) * PX)) * 4 + c] / BASE[c];
 const each = fn => { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) fn(X0 + (i + 0.5) / PX, X0 + (j + 0.5) / PX, (j * N + i) * 4); };
@@ -178,3 +184,8 @@ void test('洞穴：火把很弱也看得出影子（外面就淡掉）；沒有
 });
 
 void test('最遠看得到的人（離主角 14 格）傍晚的長影也完整，不會被遮罩邊緣切掉', T, async () => { const s = await shot(); let far = 0; each((x, z) => { if (dark(s.far, x, z) > 0.15) far = Math.max(far, x - 96.5); }); assert.ok(Math.abs(far - 4.4) < 0.2, String(far)); });
+
+void test('R-trim：只貼真的有影子的半格，畫出來和整格都貼的每一個像素都一樣；貼的格子變少', T, async () => {
+  const s = await shot(); for (const [k, px] of Object.entries(s)) { let off = 0; for (let i = 0; i < px.length; i++) if (px[i] !== tiles.whole[k][i]) off++; assert.equal(off, 0, `${k}：${off} 個數字不同`); }
+  assert.ok(Object.keys(s).length >= 70 && tiles.now < tiles.was * 0.8, `貼的格子 ${tiles.was} → ${tiles.now}`); console.log(`貼的格子 ${tiles.was} → ${tiles.now}（${Object.keys(s).length} 個場景逐像素相同）`);
+});
