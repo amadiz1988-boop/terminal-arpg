@@ -13,7 +13,7 @@ const VALKYRIE_HASH = Object.freeze({
   v2: '5f992c7df7b25923', v2Poster: 'c30691b8cd34d126',
   v3: '35c66aab8895db11', v3Poster: '718ce485b6998f6a',
   v4: '79c51e7954c2ff84', v4Poster: 'fa1470c5cffda27e',
-  v5: '7a7932bedf0ccf2d', v5Poster: '733bfedd10108054',
+  v5: 'd77117fbe948d8d7', v5Poster: '733bfedd10108054',
   bgm: 'b35ca8c0a385d5f5',
 });
 // Four Symbols plus Qilin; each carries its own accent for the glass window and banner.

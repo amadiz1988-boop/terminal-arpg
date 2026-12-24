@@ -201,7 +201,9 @@ async function loadFilm() {
   if (!sin) return;
   setFocus(sin.idleFocus);
   video.poster = (LIVE ? '/api/auction/assets/' : '/sin-assets/') + '' + sin.poster;
-  video.src = blur.src = (LIVE ? '/api/auction/assets/' : '/sin-assets/') + '' + sin.video;
+  // 瘦身版檔名（同大廳的 layout.films）；讀不到就播原檔。
+  const slim = LIVE ? await fetch('/lobby-showcase-layout.json').then((r) => r.json()).then((l) => l.films[sin.video]).catch(() => null) : null;
+  video.src = blur.src = (LIVE ? '/api/auction/assets/' : '/sin-assets/') + (slim ? sin.video.replace(/\.mp4$/, `.${slim}.mp4`) : sin.video);
   shockScale();
   const seek = Number(params.get('seek'));
   if (seek > 0) video.addEventListener('loadedmetadata', () => { video.currentTime = blur.currentTime = seek; }, { once: true });

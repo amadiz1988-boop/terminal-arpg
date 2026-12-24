@@ -12,10 +12,10 @@
       "hashed": true
     },
     {
-      "file": "assets/ui-themes/card-alchemist/wuteng-loop.8b855411de3b20dd.mp4",
+      "file": "assets/ui-themes/card-alchemist/wuteng-loop.e764849ae4aa787d.mp4",
       "service": "card-alchemist",
-      "sha256": "8b855411de3b20dd0a83a3bd7674f4c0db0b80b4a1ab6a88945fa9ed5da3c00e",
-      "bytes": 1984328,
+      "sha256": "e764849ae4aa787d402e65bf63c4a20c39983ac8d2dd8c59a61b501763bfd45a",
+      "bytes": 1433158,
       "type": "video/mp4",
       "cache": "public-immutable",
       "hashed": true
@@ -525,10 +525,10 @@
       "hashed": true
     },
     {
-      "file": "assets/ui-themes/valkyrie/valkyrie-v5.7a7932bedf0ccf2d.mp4",
+      "file": "assets/ui-themes/valkyrie/valkyrie-v5.d77117fbe948d8d7.mp4",
       "service": "valkyrie",
-      "sha256": "7a7932bedf0ccf2dc3477d5214f0b2844bdded51216a7718031543ba0ace0c51",
-      "bytes": 1994558,
+      "sha256": "d77117fbe948d8d7dc5eee4d377603325abbab0df2739f586b5f2e2c449b1488",
+      "bytes": 1388102,
       "type": "video/mp4",
       "cache": "public-immutable",
       "hashed": true
