@@ -673,8 +673,9 @@ function setInventoryLoading(loading) {
 function setInventory(items = [], pushed = false) {
   const plain = !inventoryLoading && !optimisticItemActions.size, drawn = setInventory.drawn;
   if (pushed && plain && drawn?.items === items && Date.now() - drawn.at < 5000) return;
-  setInventory.drawn = plain ? { items, at: Date.now() } : null;
   inventoryItems = inventoryLoading ? [] : globalThis.GhostIslandItemOptimistic?.project(items, optimisticItemActions.values()) ?? items;
+  if (globalThis.hallOwed?.('bag', () => setInventory(items, pushed))) return; // others read inventoryItems at once
+  setInventory.drawn = plain ? { items, at: Date.now() } : null;
   $('#inventoryTotal').textContent = inventoryLoading ? '載入中' : `${inventoryItems.length} 種`;
   renderInventory();
 }

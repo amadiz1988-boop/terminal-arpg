@@ -12,6 +12,22 @@
     // Under the eye's full screen nobody sees the list and its rows take no layout (odin-eye.css): asking for its scroll would lay the whole page out for each batch of rows.
     // app.js pageUncovered goes to the end on the way out.
     const covered = () => deps.document?.documentElement?.classList?.contains('odin-fs') === true;
+    // g211-fps-covered: and the rows are kept in a list that is not on the page (the ChatBox.js:1338 buffer, one step earlier), by the same code; the first look after the full
+    // screen puts them back. Not while a beam still holds letters of a row (odin-eye-text.js): the eye gives those back in its first covered frame.
+    let parked = null;
+    function logRows() {
+      const log = deps.$('#log');
+      if (!covered()) {
+        if (parked) { log.append(...parked.childNodes); parked = null; }
+        return log;
+      }
+      if (!parked && !log.querySelector('.odin-eye-taken')) {
+        parked = deps.document.createElement('div');
+        parked.append(...log.childNodes);
+        deps.logParked?.(parked);
+      }
+      return parked ?? log;
+    }
     function formatLogTime(sourceAt) {
       if (sourceAt === undefined) return clock.format(new Date());
       if (/Z$/.test(String(sourceAt))) {
@@ -46,7 +62,7 @@
     function updateNativeLogMap(map) {
       if (!map || map === state.nativeLogMap) return;
       if (state.nativeLogMap) {
-        const log = deps.$('#log');
+        const log = logRows();
         const follow = shouldFollowLog(log);
         log.append(deps.eventNode('位置切換：' + deps.mapDisplayName(map)));
         followLogBottom(log, follow);
@@ -57,7 +73,7 @@
     // 12/06 R-版面2 (user): the age of the last combat frame is not the link's health - idle on 待機中 it only grows (1115 秒前 read as a lost
     // link). A live link says 已同步; a broken one 重新連線中; the tooltip keeps the latest combat row's time.
     function renderNativeLogFreshness() {
-      if (!state.nativeLogSyncedAt) return;
+      if (!state.nativeLogSyncedAt || covered()) return;
       const label = deps.$('#logLatency'), text = state.eventPollFailures ? '重新連線中' : '已同步'; // g211-fps-main: each second; the same words are not written again
       if (label.textContent !== text) label.textContent = text;
       if (state.eventPollFailures) return;
@@ -78,7 +94,7 @@
         state.nativeLogGroup = '';
         deps.renderEventDelta([], true);
       }
-      const log = deps.$('#log');
+      const log = logRows();
       const follow = shouldFollowLog(log);
       let appended = false;
       for (const entry of entries) {
@@ -170,7 +186,7 @@
     function followLogBottom(log, follow) {
       if (follow && !covered()) log.scrollTop = log.scrollHeight;
     }
-    return { formatLogTime, eventNode, resetNativeLog, updateNativeLogMap,
+    return { formatLogTime, eventNode, logRows, resetNativeLog, updateNativeLogMap,
       renderNativeLogFreshness, renderNativeCombatDelta, renderNativeCombatBatch,
       shouldFollowLog, followLogBottom };
   }
