@@ -298,8 +298,8 @@ export function paintShadow(ctx,box) {
 }
 
 /** Only paperdoll owns this controller. Hidden starts with no pin, fetch, or RAF. */
-export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThis.RoPaperdollFit,document:documentRef = globalThis.document,onStatusChange = () => {},
-  fine = false,turn = false,shadow = false,requestFrame = cb => globalThis.requestAnimationFrame(cb),cancelFrame = id => globalThis.cancelAnimationFrame(id),ownRaf = true} = {}) {
+export function createAppearancePaperdoll({loader,lookApi,canvas,fit = globalThis.RoPaperdollFit,document:documentRef = globalThis.document,onStatusChange = () => {},turn = false,
+  fine = false,shadow = false,requestFrame = cb => globalThis.requestAnimationFrame(cb),cancelFrame = id => globalThis.cancelAnimationFrame(id),ownRaf = true} = {}) {
   let visible = false, destroyed = false, generation = 0, raf = null, state = {}, signature = '', plan = [], profile, bounds, startedAt = null, painted = false, pending = false;
   const ctx = canvas.getContext('2d');
   let status = 'hidden';
