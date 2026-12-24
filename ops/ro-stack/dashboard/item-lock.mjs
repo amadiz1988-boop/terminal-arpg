@@ -11,10 +11,10 @@ export async function setItemLock(item, locked) {
   return rejected ? bus.itemRefusalText(rejected) : '';
 }
 
-// The merchant's snapshot rows have no fv until the first pushed bag: the page's own bag has it.
+// The merchant's snapshot rows have no fv and no category until the first pushed bag: the page's own bag has them.
 export function withLock(row) {
-  const own = row.fv === undefined && typeof lastState !== 'undefined' && lastState?.inventory?.find(item => item.inventoryIndex === row.inventoryIndex && item.itemId === row.itemId);
-  return own && own.fv !== undefined ? {...row, fv: own.fv} : row;
+  const own = (row.fv === undefined || row.category === undefined) && typeof lastState !== 'undefined' && lastState?.inventory?.find(item => item.inventoryIndex === row.inventoryIndex && item.itemId === row.itemId);
+  return own ? {...row, fv: row.fv ?? own.fv, category: row.category ?? own.category} : row;
 }
 
 // The same key in 道具說明 (player-items.js openCardArtPreview).

@@ -125,3 +125,13 @@ test('queue: a refused sale of several moved nothing and names the row; leaving 
   r.controller.stoppedAt = {inventoryIndex: 3, itemId: 4, reason: 'ITEM_LOCKED'}; await r.settle('REJECTED', '這個道具上鎖了'); assert.deepEqual([r.queue.done, r.queue.left, r.queue.reason], [0, 4, '「物4」這個道具上鎖了']);
   const away = rig({most: () => 50}); away.queue.start(list); await away.tick(); away.queue.stop('連線中斷'); assert.match(away.queue.reason, /送出中的那 4 種以背包為準/); await away.settle('CONFIRMED'); assert.equal(away.sent.length, 4);
 });
+test('the first list: snapshot rows have no category, the page\'s own bag gives it; still unknown = asked about', async () => {
+  const {withLock} = await import(D + 'item-lock.mjs'), bare = ({category, ...item}) => item;
+  const own = [row({fv: 0}), row({inventoryIndex: 8, itemId: 4006, category: 'card', fv: 0}), row({inventoryIndex: 9, itemId: 1201, amount: 1, category: 'equipment', fv: 1})];
+  const sell = own.map(item => ({inventoryIndex: item.inventoryIndex, itemId: item.itemId, amount: item.amount, unitPrice: 5, locked: false, plain: true}));
+  const seen = bag => Object.fromEntries(sellLines(bag.map(withLock), sell).map(line => [line.itemId, [line.group, line.valuable, line.ticked, line.locked]]));
+  globalThis.lastState = {inventory: own};
+  try { assert.deepEqual(seen(own.map(bare)), {914: ['雜物', false, true, false], 4006: ['卡片', true, false, false], 1201: ['裝備', true, false, true]}); }
+  finally { delete globalThis.lastState; }
+  assert.deepEqual(seen([bare(own[1])].map(({fv, ...item}) => item)), {4006: ['其他', true, false, false]}, 'no bag yet: the sale still asks');
+});
