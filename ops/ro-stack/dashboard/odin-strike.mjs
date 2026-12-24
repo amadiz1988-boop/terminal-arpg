@@ -575,6 +575,7 @@ export function installStrike(env) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, kept.fb); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, q.from); gl.disable(gl.SCISSOR_TEST); gl.blitFramebuffer(...kept.at, 0, 0, w, t, gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, q.from);
   }
   function outline(c) {
+    if (mask && (!c || heart.resting())) mask = scrap(mask); // 負片用的大遮罩（沉浸時約 45 MB）：休息中、節奏手勢都沒有負片，掛機會停在這裡幾小時，先還；真的要用時 room 再建
     masked = null; const q = middle().over < 1 ? region() : null; if (!q) return; const { from, W, H, kx, ky } = q;
     call(env.heroDraw, gl, c ? 'mask' : 'hero', ([l, t, r, b]) => { // 主角的圖記好了、還沒畫：這時才知道有多大
       const x0 = Math.max(q.x0, Math.floor(l * kx) - 2), x1 = Math.min(q.x1, Math.ceil(r * kx) + 2), y0 = Math.max(q.y0, Math.floor(t * ky) - 2), y1 = Math.min(q.y1, Math.ceil(b * ky) + 2), low = H - y1, w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0); toss(); thin = sheet(thin, w, h, kept?.kind ?? gl.DEPTH_COMPONENT16); wipe(thin.fb);
