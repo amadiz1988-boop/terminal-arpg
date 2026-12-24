@@ -24,6 +24,14 @@ export function worldOn(search = globalThis.location?.search ?? '', store = null
 }
 export const worldOf = entry => { const w = entry?.world; return w?.v === 4 && WORLD_PACK.files.every(k => typeof w[k]?.file === 'string' && w[k].sha256) ? w : null; };
 export const worldUrl = f => `${BAKE_ROOT}${f.file}?v=${String(f.sha256).slice(0, 12)}`; // 同 bakeImageUrl：內容換了網址就換
+// 場景貼圖包（odin-map-textures.mjs；樣品，預設關）。同上：?tex=new 打開、?tex=old 關掉，記在這支裝置上
+export const TEX_PACK = Object.freeze({ on: false });
+export function texOn(search = globalThis.location?.search ?? '', store = null) {
+  let q = null; try { q = new URLSearchParams(search).get('tex'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
+  try { if (q === 'old' || q === 'new') store.setItem('g8l-tex', q); else q = store.getItem('g8l-tex'); } catch { /* 存不了：只照網址 */ }
+  return q === 'new' || (q !== 'old' && TEX_PACK.on);
+}
+export const texLimit = gl => (gl?.getExtension('WEBGL_compressed_texture_astc') ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 0); // 收不收 ASTC；收的話一張最大多大
 
 // 錨點換一次；不是恰好一處就回 null。
 export function replaceOnce(source, anchor, replacement) {
