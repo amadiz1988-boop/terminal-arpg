@@ -20,6 +20,11 @@ const q = (at, o = {}) => ({ goal: 78.6, goalA: 1, band: 0, edge: 78.6 * at, edg
 // 四顆燈：六個頂點一塊、整塊落在圖集的燈那一格。回傳 { 幾顆, 亮著幾顆 }
 const lampsOf = l => { let all = 0, lit = 0; for (let i = 0; i + 5 < l.length; i++) if (l.slice(i, i + 6).every(gem) && l[i][2] < l[i + 1][2] - 0.1) { all++; if (l[i][9] > 1) lit++; i += 5; } return { all, lit }; };
 
+test('收圈的指印：放在指定的地方、和蓄力同一個大小，環本身一個頂點都不變；圈合上那一刻變金色；減少動態時不動、四燈全亮才變金色；不超過頂點上限（使用者 12/25）', () => {
+  each(() => { const at = { x: 106, y: 516 }, add = (size, o, t = 500) => { const base = ring('disc', size, o), plain = mesh({ ...base, t }), list = mesh({ ...base, t, ring: { ...base.ring, press: at } }); assert.deepEqual(list.slice(0, plain.length), plain, '環不變'); assert.ok(list.length < NOTE_CAP); return list.slice(plain.length); };
+    const wait = add(1.6), hit = add(1.02, { hot: 1 }); assert.ok(wait.length > 100); for (const v of wait) assert.ok(Math.hypot(v[0] - at.x, v[1] - at.y) < 100, '都在指印附近'); assert.ok(!wait.some(golden), '還沒到不亮金色'); assert.ok(hit.some(golden), '合上變金色');
+    assert.deepEqual(add(1, { edgeA: 0, lamp: 2 }, 500), add(1, { edgeA: 0, lamp: 2 }, 900), '減少動態：不動'); assert.ok(!add(1, { edgeA: 0, lamp: 3 }).some(golden)); assert.ok(add(1, { edgeA: 0, lamp: 4 }).some(golden)); });
+});
 test('抽外觀：機會一樣、不連續兩次同一種', () => {
   const rnd = rng(5), seen = {}; let last = null; for (let i = 0; i < 3000; i++) { const k = drawLook(last, rnd); if (LOOKS.length > 1) assert.notEqual(k, last); seen[k] = (seen[k] ?? 0) + 1; last = k; } for (const k of LOOKS) assert.ok(Math.abs(seen[k] / 3000 - 1 / LOOKS.length) < 0.05, `${k} ${seen[k]}`);
 });
