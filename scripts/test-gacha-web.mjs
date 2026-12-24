@@ -21,7 +21,7 @@ ok('menu button and shell script');
 
 // 2. Shell only navigates when the server says the character is on g8l_hub.
 const shell = read('ops/ro-stack/dashboard/gacha-shell.mjs');
-assert.ok(/if \(entry\?\.onHub\) \{ location\.assign\('\/poc\/gacha-v1\/live\.html'\)/.test(shell));
+assert.ok(/if \(entry\?\.onHub\) \{ openGacha\(\); return; \}/.test(shell));
 ok('shell navigation gate');
 
 // 3. Live page: controls require LIVE + Native admission; preview balances never decide LIVE.
@@ -71,9 +71,9 @@ const route = contract.slice(contract.indexOf("if (['/api/gacha/draw'"), contrac
 assert.ok(route.includes("if (!account) throw new HttpError(401, 'login_required')"));
 assert.ok(route.includes('submitGachaRoute')); assert.ok(route.includes('queueOwnershipCommand'));
 assert.ok(server.includes('await admitGachaIntent'));
-assert.ok(server.includes('existingHash !== payloadHash')); assert.ok(server.includes('return getOwnershipCommand(account, charId, commandId)'));
+assert.ok(server.includes('existingHash !== payloadHash')); assert.ok(server.includes('return getOwnershipCommandView(account, charId, commandId)'));
 assert.ok(contract.includes("process.env.GACHA_TRANSACTIONS_ENABLED === 'true'"));
-assert.ok(contract.includes("fail(503, 'GACHA_DISABLED')"));
+assert.ok(contract.includes("fail(503, 'GACHA_DISABLED', 'refused')"));
 assert.ok(contract.includes("if (!account) fail(401, 'login_required')"));
 ok('dashboard routes');
 console.log(JSON.stringify({ result: 'PASS', passed }));

@@ -40,7 +40,7 @@ const RULES = {
 };
 for (const [name, rule] of Object.entries(RULES)) void test({ 平常: '沒丟錯：照原廠的回傳，什麼都不記', 跳過: '一招有洞：只少那一招，同一種錯只記一筆', 不留殘影: '進場、離場做到一半：整個拿掉，不留殘影', 退出: '真的壞掉照舊退出：主角自己的進出場與位置、五秒內二十個' }[name], () => rule(GUARD));
 void test('舞台接上了：伺服器的事件、排隊進場的、本地事件、導演都經過守衛；進圖不經過（丟錯照舊退出）', () => {
-  for (const want of ['give = one => guard.give(one, packets.feed)', 'guard.give(event, one => immersive.event(one, Renderer.tick), false)', 'out.map(give).some(Boolean)', '&& !queue && give(event), //', 'for (const event of gate.admit(now)) give(event);', "noteDiary('skip', { msg, map })", 'EntityManager.remove(id); EffectManager.remove(null, id, null);', 'enter(frame); return false; }', 'guard: guard.counts()']) assert.equal(STAGE.split(want).length, 2, want);
+  for (const want of ['draw = event => packets.feed(event), give = one => guard.give(one, draw)', 'guard.give(event, one => immersive.event(one, Renderer.tick), false)', 'out.map(give).some(Boolean)', '&& !queue && give(event), //', 'for (const event of gate.admit(now)) give(event);', "noteDiary('skip', { msg, map })", 'EntityManager.remove(id); EffectManager.remove(null, id, null);', 'enter(frame); return false; }', 'guard: guard.counts()']) assert.equal(STAGE.split(want).length, 2, want);
   assert.equal(STAGE.split('packets.feed').length, 2, '沒有別的地方繞過守衛');
 });
 void test('記下的那一筆：正常離開也送、有自己的位子（不會被水位擠掉）；中控 --skip 查得到，不混進當機報表', () => {
