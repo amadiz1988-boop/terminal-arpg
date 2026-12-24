@@ -4,7 +4,7 @@
 body.nav-sheet-mode #game .tabs > button:not(.nav-primary) { display: none !important; }
 
 @media (max-width: 720px) {
-  body.nav-sheet-mode #game { padding-bottom: var(--bottom-reserve) !important; }
+  body.nav-sheet-mode #game { padding-bottom: calc(var(--bottom-reserve) + var(--chat-dock-lane, 0px)) !important; } /* the row of the chat key and the wallet strip */
   /* G8L-243: the bar would cover the chat input above the on-screen keyboard. */
   body.nav-sheet-mode.chat-typing #game .tabs { display: none !important; }
 }

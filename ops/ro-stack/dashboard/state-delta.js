@@ -104,6 +104,8 @@
     pair(f.slots, 'inventorySlots', 'inventoryMaxSlots', derived); // 整理背包 (bag-tidy.mjs)
     if (f.zeny !== undefined) { character.zeny = f.zeny; derived.zeny = f.zeny; }
     if (f.wallet !== undefined) derived.wallet = f.wallet;
+    if (f.walletTw !== undefined) derived.walletTw = f.walletTw; // TW代幣 (item 60001)
+    if (f.walletEnchant !== undefined) derived.walletEnchant = f.walletEnchant; // 附魔石 (no item id yet: 0 until the server pushes it)
     if (Number.isSafeInteger(f.tpAt)) derived.teleportAvailableAt = f.tpAt; // PK-N6: Native's teleport cooldown deadline (server epoch s, 0 = none)
     if (f.map !== undefined) character.map = f.map;
     if (f.x !== undefined) { character.x = f.x; derived.playerX = f.x; }

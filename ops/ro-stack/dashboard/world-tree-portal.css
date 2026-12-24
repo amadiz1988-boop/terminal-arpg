@@ -2,7 +2,8 @@
 .legacy-retired, .legacy-retired[hidden] { display: none !important; }
 /* World Tree home (12/24): one sheet of the shared glass (liquid-glass.css .lg-panel), the only blur on the page. On it, each service card (the field fill and .lg-rim, no blur of its own)
  * shows the character on duty (world-tree-home.mjs); only the corner under the text is darkened. */
-.world-tree-window { position: relative; margin-bottom: 52px; } /* scrolled to the end, the chat key is below the last card */
+.world-tree-window { position: relative; }
+@media (min-width: 721px) { .world-tree-window { margin-bottom: 52px; } } /* scrolled to the end, the chat key is below the last card; on a phone every page leaves that row (mobile-nav.css) */
 .world-tree-portal { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(84px, auto); gap: 8px; padding: 12px; }
 .world-tree-portal > h2 { margin: 0; align-self: center; padding-left: 4px; color: #fff; font-size: 20px; }
 #game .world-tree-portal > button { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; min-height: 84px; overflow: hidden; margin: 0; padding: 10px 12px;

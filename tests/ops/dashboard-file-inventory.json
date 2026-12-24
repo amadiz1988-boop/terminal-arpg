@@ -1088,6 +1088,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "pages-glass.css",
+    "kind": "前端需要"
+  },
+  {
     "path": "pet-companion-settings.js",
     "kind": "前端需要"
   },

@@ -321,7 +321,7 @@ function rankingCard(entry) {
   const name = document.createElement('strong');
   name.textContent = entry.name;
   const levels = document.createElement('small');
-  levels.textContent = `${jobNames[entry.classId] ?? `職業 ${entry.classId}`}　Base ${entry.baseLevel}`;
+  levels.textContent = `${jobNames[entry.classId] ?? `職業 ${entry.classId}`}・等級 ${entry.baseLevel}`;
   card.append(medal, viewport, name, levels);
   setupRankingCardRotation(viewport, card, entry);
   attachRankingPaperdoll(card, entry);
@@ -341,7 +341,7 @@ function renderRanking() {
       entry.rank,
       entry.name,
       jobNames[entry.classId] ?? `職業 ${entry.classId}`,
-      `Lv. ${entry.baseLevel}`,
+      entry.baseLevel,
     ]) {
       const cell = document.createElement('td');
       cell.textContent = String(value);
