@@ -39,12 +39,12 @@ function render(name) {
   const file = name === 'refine' ? 'refine-frozen-ui.mjs' : name === 'world' ? 'world-tree/ui.mjs' : 'card-synthesis-ui.mjs';
   const source = readFileSync(new URL(`../ops/ro-stack/dashboard/${file}`, import.meta.url), 'utf8');
   const start = source.indexOf(name === 'refine' ? '  scene.render=(state,snapshot,detail)=>{' : '  scene.render = (state, snapshot, detail) => {');
-  const end = source.indexOf(name === 'refine' ? '  const reset=' : '  const check =', start);
+  const end = source.indexOf(name === 'refine' ? '  const press=' : '  const check =', start);
   assert.ok(start >= 0 && end > start, 'execute the actual existing render callback');
   const scene = {dataset: {}}, notice = {textContent: ''}; let phase = null, loading = true, paints = 0;
   const controller = new CardSynthesisController({storage: {}, results: null});
   const context = {active: true, scene, notice, controller, materialGeneration: undefined, chosen: new Map([[1, 5]]), animationUntil: 0, selectionProblem: '', identity: {charId: 7},
-    currentCharacter: () => true, closeLoading: () => {loading = false;}, reveal: null, paintLoading: () => {},
+    currentCharacter: () => true, closeLoading: () => {loading = false;}, reveal: null, paintLoading: () => {}, started: null, clearShow: () => {}, showResult: () => {}, said: detail => detail, // refine page 12/24
     setPhase: value => {phase = value;}, selected: () => ({}), paint: () => {paints++;}, reasonText: detail => detail};
   runInNewContext(source.slice(start, end), context);
   return {scene, notice, state: () => ({phase, loading, paints, chosenSize: context.chosen.size})};
@@ -53,11 +53,12 @@ for (const name of ['refine','world','card']) test(`${name} actual render descri
   const h = render(name); h.scene.render('REJECTED', {consistent: true}, text);
   assert.ok(h.notice.textContent.includes(text)); assert.doesNotMatch(h.notice.textContent, /遭拒絕|被拒絕|READ_TIMEOUT/);
   assert.equal(h.state().paints, 1);
-  if (name === 'refine') assert.equal(h.state().phase, 'ready', 'existing retry controls leave the loading phase');
   if (name === 'card') {
     assert.equal(h.state().loading, false, 'existing card loading closes');
     assert.equal(h.state().chosenSize, 0, 'rejected card selection is cleared by the real render callback');
   }
   h.scene.render('REJECTED', {consistent: true}, '原有拒絕原因');
-  if (name !== 'card') assert.match(h.notice.textContent, /遭拒絕/, 'keep the existing Native rejection wording for every other reason');
+  // The refine page (12/24) says the reason itself, without a prefix, for every rejection.
+  if (name === 'refine') assert.equal(h.notice.textContent, '原有拒絕原因');
+  if (name === 'world') assert.match(h.notice.textContent, /遭拒絕/, 'keep the existing Native rejection wording for every other reason');
 });

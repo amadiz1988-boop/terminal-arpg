@@ -92,18 +92,6 @@
           "description": "擁有神的旨意,從神的傳令那裡神直接賜給他,具有象徵性的盾牌\nINT+2, VIT+3, MDEF+3, 不可破壞。\n系列: 盾牌 防禦: 120\n重量: 140\n要求等級: 83\n裝備: 十字軍"
         },
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 80,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 2537,
           "aegisName": "Diabolus_Manteau",
           "name": "魔王的斗篷",
@@ -136,6 +124,10 @@
         {
           "amount": 250,
           "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 80
         },
         {
           "amount": 373,
@@ -181,18 +173,6 @@
           "description": "被惡魔語言下了詛咒的魔王表皮, 可當作披肩使用\nMDEF+2, MHP+200, FLEE+10。\n系列: 披肩 防禦: 7\n重量: 25\n要求等級: 60\n裝備: 除了初學者系列外全職業"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 80,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 2130,
           "aegisName": "Cross_Shield",
           "name": "十字鋼盾",
@@ -213,6 +193,10 @@
         {
           "amount": 250,
           "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 80
         },
         {
           "amount": 386,
@@ -258,18 +242,6 @@
           "description": "擁有神的旨意,從神的傳令那裡神直接賜給他,具有象徵性的盾牌\nINT+2, VIT+3, MDEF+3, 不可破壞。\n系列: 盾牌 防禦: 120\n重量: 140\n要求等級: 83\n裝備: 十字軍"
         },
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 400,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 2537,
           "aegisName": "Diabolus_Manteau",
           "name": "魔王的斗篷",
@@ -302,6 +274,10 @@
         {
           "amount": 250,
           "ratePerTenThousand": 7500
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 400
         },
         {
           "amount": 373,
@@ -347,18 +323,6 @@
           "description": "對魔法有優秀的防禦力斗篷。\n不可破壞, MDEF+10。\n系列: 披挂用  防禦: 4\n重量: 50\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 80,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 2728,
           "aegisName": "Cursed_Hand",
           "name": "巫蠱之手",
@@ -391,6 +355,10 @@
         {
           "amount": 250,
           "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 80
         },
         {
           "amount": 373,
@@ -436,18 +404,6 @@
           "description": "刻有神祕文字的戒指, 美麗到足以蠱惑人心\nMHP+100, MSP+100, 治癒術技能的效果+5%。\n對魔王夢羅克的物理傷害+10%。\n系列: 飾品 防禦: 0\n重量: 5\n裝備: 2進階職業以上才"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 80,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 2129,
           "aegisName": "Exorcism_Bible",
           "name": "驅魔寶典",
@@ -468,6 +424,10 @@
         {
           "amount": 250,
           "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 80
         },
         {
           "amount": 386,

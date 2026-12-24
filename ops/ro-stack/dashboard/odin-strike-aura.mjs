@@ -10,10 +10,10 @@
 // 每格最多五次小繪製、不配置任何東西；眼睛關了舞台不畫，這裡也就不跑。
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
 // ★ 數值。at 神力幾成換下一個樣子（同小跳 STEP.at，跟鼓對上）；foot 腳下半徑（格）、solid 腳下多濃、swirl 繞身多濃、tall 繞身多高（1＝到胸口）；creep 兩關之間先長到下一關的幾成；growMs 長大的快慢；
-// load 神力幾成開始載圖；turnMs 腳下轉一圈多久、orbitMs 繞身轉一圈多久、calmMs 減少動態時繞一圈多久；beat 心跳時亮幾成；pull 往鏡頭拉近幾格（腳下、背後、前面）；steep 地面高低最多跟幾格（懸崖邊不垂下去）；
+// load 神力幾成開始載圖；turnMs 腳下轉一圈多久、orbitMs 繞身轉一圈多久；beat 心跳時亮幾成；pull 往鏡頭拉近幾格（腳下、背後、前面）；steep 地面高低最多跟幾格（懸崖邊不垂下去）；
 // hero 主角算幾格高。主角在畫面上越大（沉浸的近鏡頭），few 佔幾成開始減團數、幾成減到剩 KEEP 第一個數（濃度約剩一半，臉前面再淡一點）；less 再近一點減到第二個數（畫素量不比正常距離多）；near 幾成開始收、幾成完全不畫，只留腳下
 export const AURA = Object.freeze({ at: Object.freeze([0.2, 0.4, 0.6, 0.8]), foot: Object.freeze([0.75, 1.25, 1.7, 2.07]), solid: Object.freeze([0.5, 0.85, 0.95, 1]), swirl: Object.freeze([0, 0, 0.5, 1]), tall: Object.freeze([0.6, 0.6, 0.62, 1]),
-  creep: 0.35, growMs: 230, load: 0.1, turnMs: 56000, orbitMs: 8500, calmMs: 20000, beat: 0.5, pull: Object.freeze([0.35, 2, 2.2]), steep: 1.2, retryMs: 30000, hero: 2.9, few: Object.freeze([0.3, 0.42]), less: Object.freeze([0.45, 0.62]), near: Object.freeze([0.75, 0.9]), cell: Object.freeze([128, 64]), brewMs: Object.freeze([48, 100]) }); // cell 一團雲的小圖最多幾點見方、brewMs 多久重畫一次（平常、撐不住時）
+  creep: 0.35, growMs: 230, load: 0.1, turnMs: 56000, orbitMs: 7000, beat: 0.5, pull: Object.freeze([0.35, 2, 2.2]), steep: 1.2, retryMs: 30000, hero: 2.9, few: Object.freeze([0.3, 0.42]), less: Object.freeze([0.45, 0.62]), near: Object.freeze([0.75, 0.9]), cell: Object.freeze([128, 64]), brewMs: Object.freeze([48, 100]) }); // cell 一團雲的小圖最多幾點見方、brewMs 多久重畫一次（平常、撐不住時）
 const PUFFS = 36, KEEP = [13, 8], STARS = 24, SEG = 8, GRID = 6, GRAIN = 128, UNIT = 18, RANGE = 2.2; // 幾團雲、近鏡頭剩幾團（近、很近）、幾顆星、一團切成幾段（雲絲要彎）；小圖一排幾格、亂數小圖邊長、它綁在第幾個貼圖單元（0～17 都有人用：odin-actor-shadow.mjs UNIT）、小圖存到多亮
 const KEYS = ['foot', 'solid', 'swirl', 'tall'];
 // 神力 → 現在該長成什麼樣子，寫進 out。過一關（和那一聲鼓同時）明顯長大一截，兩關之間慢慢長
@@ -59,13 +59,13 @@ precision highp float; in vec2 vP, vB; flat in vec4 vG, vK; out vec4 o; uniform 
 const vec3 LUM = vec3(.3, .59, .11);
 float vn(vec2 p) { vec2 i = floor(p), f = p - i; return textureLod(uGrain, (i + f * f * (3. - 2. * f) + .5) / ${GRAIN}., 0.).r; } // 平滑的亂數：四個角的值在 grain 那張小圖，顯示卡自己內插
 vec3 vivid(vec3 c, float k) { c = max(mix(vec3(dot(c, LUM)), c, k), 0.); return c / max(1., max(max(c.r, c.g), c.b)); } // 加飽和，不超過滿格
-vec3 gas(vec2 uv, float lod, out float dens, out float dust) { vec3 n = textureLod(uNeb, uv, lod).rgb; float avg = dot(textureLod(uNeb, uv, 5.).rgb, LUM), k = dot(n, LUM) / (avg + .06); dens = smoothstep(.55, 1.6, k); dust = smoothstep(.85, .4, k); return vivid(n * mix(1.5, .8, smoothstep(.25, .6, avg)), 1.7); } // 星雲圖的一點：比附近亮多少＝雲氣多濃、比附近暗多少＝塵埃；淺色的圖不再加亮
+vec3 gas(vec2 uv, float lod, out float dens, out float dust) { vec3 n = textureLod(uNeb, uv, lod).rgb; float avg = dot(textureLod(uNeb, uv, 5.).rgb, LUM), k = dot(n, LUM) / (avg + .06); dens = smoothstep(.55, 1.6, k); dust = (1.0 - smoothstep(.4, .85, k)); return vivid(n * mix(1.5, .8, smoothstep(.25, .6, avg)), 1.7); } // 星雲圖的一點：比附近亮多少＝雲氣多濃、比附近暗多少＝塵埃；淺色的圖不再加亮
 void main() { float dens, dust; vec3 em; float ab;
   if (uKind > 2.5) { float r2 = dot(vP, vP); if (r2 > 1.) { o = vec4(0.); return; } vec2 uv = vG.xy + vec2(vP.x * 1.15 - vG.z * 30., vP.y * .72) * vG.w; float fine = mix(9., 38., uFew.x); uv += (vec2(vn(uv * fine + uTime * .05), vn(uv * fine + 31. - uTime * .04)) - .5) * mix(.07, .034, uFew.x); vec3 n = gas(uv, vK.z > .5 ? 2.2 : 1.3, dens, dust); // 一團雲自己的樣子。取樣座標慢慢扭＝雲氣翻捲；近鏡頭放大十幾倍，扭得細一點，看不出貼圖的格子
     float wisp = vn(vP * vec2(1.9, 3.4) + vK.y * 40. + uTime * .06) * .62 + vn(vP * vec2(4.1, 8.3) * mix(1., 2.3, uFew.x) - vK.y * 17.) * .38, f = pow(1. - r2, vK.z > .5 ? 2.1 : 1.6) * smoothstep(.26, .74, wisp) * vK.x, head = 1. - smoothstep(0., .55, vK.w);
     o = sqrt(min(vec4(n * (dens * 1.15 + .16) * (1. - .55 * dust), dens * .5 + .13 + dust * mix(.32, .6, head)) * f / ${RANGE}, 1.)); return; } // 開根號存：暗的地方才不會一階一階
   if (uKind < .5) { float c = cos(uTurn), s = sin(uTurn), r = length(vP); vec3 n = gas(mat2(c, s, -s, c) * vP * .5 + .5, 0., dens, dust); // 腳下
-    float w = vn(vP * 3.1 + 7.) * .5 + vn(vP * 7.3) * .25, e = smoothstep(1., .35, r + (w - .37) * .7) * smoothstep(1., .9, r), top = max(max(n.r, n.g), max(n.b, .02)); // 邊緣是一縷縷散掉，不是圓
+    float w = vn(vP * 3.1 + 7.) * .5 + vn(vP * 7.3) * .25, e = (1.0 - smoothstep(.35, 1., r + (w - .37) * .7)) * (1.0 - smoothstep(.9, 1., r)), top = max(max(n.r, n.g), max(n.b, .02)); // 邊緣是一縷縷散掉，不是圓
     em = (n * (.42 + .42 * dens) + n / top * .11 * (1. - dens)) * e; ab = clamp(.52 + .24 * dens + .16 * dust, 0., .82) * e; } // 深色的地方補一點乾淨的本色：疊在黃綠的草地上才不會變濁
   else { vec4 c; if (uKind > 1.5) c = vec4(mix(vec3(1.), vivid(uTone, 1.5), .45), 1.) * max(exp(-dot(vP, vP) * 7.) - .001, 0.); else { c = textureLod(uNeb, vP, 0.); c *= c; } // 星點；雲團＝小圖裡它那一格（這時 uNeb 綁的是小圖）
     em = c.rgb * vK.x; ab = c.a * vK.y; vec2 q = vec2(abs(vB.x), vB.y);
@@ -74,7 +74,7 @@ void main() { float dens, dust; vec3 em; float ab;
   o = vec4(min(em * uLight, .85), min(ab, .8)) * uA; }`, // 空的地方是 0＝不動；不用 discard，手機的晶片才能先比深度
 };
 
-// level() 神力 0～1；art() 這一輪的星雲 { name, aura 小圖的網址, tone }；look() 'full'｜'still' 轉得很慢（減少動態）｜'feet' 只留腳下、不轉（省電、畫質降級）；lit() 心跳現在多亮 0～1；
+// level() 神力 0～1；art() 這一輪的星雲 { name, aura 小圖的網址, tone }；look() 'full'｜'feet' 只留腳下、不轉（省電、畫質降級）；lit() 心跳現在多亮 0～1；
 // ground(x, y) 那個位置的地面高度，座標同角色的 position（沒有＝當平的）；program() 編好的程式（還沒好＝null）；bitmap(url)、texture(圖, 選項)：odin-strike.mjs 共用的載圖；turn()：輪到了才上傳（出招中不插隊）
 // main()：現在畫的是主畫面（子畫面、漫畫小格、定格的主角共用主畫面的小圖）；rough()：撐不住了，小圖先降一半
 export function createAura({ gl, program, bitmap, texture, turn, level, art, ground = null, look = () => 'full', lit = () => 0, main = () => true, rough = () => false, now }) {
@@ -124,7 +124,7 @@ export function createAura({ gl, program, bitmap, texture, turn, level, art, gro
       if (a && v >= AURA.load && a.name !== name) void load(a); if (a?.name !== name) want.solid = want.swirl = 0;
       if (!v && show.solid <= 0.004 && show.swirl <= 0.004) { show.solid = show.swirl = glow = 0; show.foot = want.foot; show.tall = want.tall; return; }
       const k = 1 - Math.exp(-dt / AURA.growMs); show.foot += (want.foot - show.foot) * k; show.solid += (want.solid - show.solid) * k; show.swirl += (want.swirl - show.swirl) * k; show.tall += (want.tall - show.tall) * k;
-      const b = lit(); glow = b > glow ? b : glow + (b - glow) * k; if (kind === 'feet') return; const slow = kind === 'full' ? 1 : AURA.orbitMs / AURA.calmMs; spin = (spin + dt * slow / AURA.turnMs) % 1; orbit = (orbit + dt * slow / AURA.orbitMs) % 1; time = (time + dt * slow / 1000) % 3600;
+      const b = lit(); glow = b > glow ? b : glow + (b - glow) * k; if (kind === 'feet') return; spin = (spin + dt / AURA.turnMs) % 1; orbit = (orbit + dt / AURA.orbitMs) % 1; time = (time + dt / 1000) % 3600;
     },
     // 主角底下的：腳下那塊、繞到背後的雲（會被主角擋住）。alpha 主角自己的不透明度（躲藏時一起淡）。混色畫完還原成 Legacy 平常那一種
     under(mv, pr, pos, alpha = 1) { laid = false; if (!seen() || !(alpha > 0)) return; const share = shareAt(mv, pr, pos), far = farOf(share); if (main()) near = share; if (!open(mv, pr, pos, share)) return; gl.bindTexture(gl.TEXTURE_2D, neb); drape(pos, show.foot); gl.uniform1fv(loc.uH, H); gl.uniform1f(loc.uKind, 0); gl.uniform1f(loc.uA, show.solid * alpha); gl.uniform4f(loc.uSize, show.foot, 0, 0, AURA.pull[0]); gl.drawArrays(gl.TRIANGLES, 0, 216); if (show.swirl * far > 0.004) cloud(-1, show.swirl * alpha * far, AURA.pull[1]); close(); laid = true; },

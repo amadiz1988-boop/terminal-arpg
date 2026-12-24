@@ -7,7 +7,7 @@
 // - 擦／轉（使用者 12/09 ①）：odin-explore 的 wipe(x, y) 回 true 時那根手指不轉鏡頭，false 時照原廠（Mobile.js:349，超過 10 px 才轉）。
 // G2（PLAN §3、§5；使用者 12/09 ②④、12/10 想改點 2）：
 // - 雨後（陰天）的水點在亮的石板路上也看得出：亮底上，邊緣區「看得出的點」比例要夠；
-// - 起霧：邊緣變、主角那一圈明顯較淡；清晨光暈：太陽那側（鏡頭朝北＝右邊）變亮、主角那一圈的變化比邊緣小很多；
+// - 起霧：邊緣變、主角那一圈明顯較淡；清晨晴天：面向太陽四周有亮光、太陽在背後兩側乾淨（12/25），主角那一圈的變化比邊緣小很多；
 // - 傷害數字在清晨光暈下也不被改到。
 // R7 真實水珠（2026-12-23 使用者；規格 ADD-R2.txt R2-1～4、STUDY.md，中控 12/23 看樣張的兩輪意見）：
 // - 每顆是真的透鏡：裡面的風景上下顛倒（下半是上面的天、上半是下面的地），顏色取自當下的天空（中控：「不可混中性灰」）；上緣全反射＝暗、下緣亮；大顆邊緣一點點色散（省電級沒有）；
@@ -167,8 +167,8 @@ function checkGlass(r, bad) {
   if (!(fc < fe * 0.25)) bad.push(`fog: the hero's circle is not clearly lighter than the edge (${fc.toFixed(2)} of ${fe.toFixed(2)})`);
   const nearHero = (x, y) => Math.hypot((x / CW - 0.1) * (CW / CH), (y / CH - 0.5) * 1.25) < 0.08, fl = diff(r.fogLeft.px, r.offLeft.px, nearHero);
   if (!(fl < fe * 0.25)) bad.push(`fog: the hero at the left edge is not clearly lighter than the edge (${fl.toFixed(2)} of ${fe.toFixed(2)}; R6 實量 11%)`);
-  const side = f => (x, y) => (f > 0 ? x > CW * 0.85 : x < CW * 0.15) && y > CH * 0.3 && y < CH * 0.95, add1 = f => lum(r.dawn.px, side(f)) - lum(r.off.px, side(f)); // R5：預設鏡頭朝北，清晨的太陽在東邊、鏡頭背後＝右側一道淡淡斜光
-  if (!(add1(1) > 6 && add1(1) > add1(-1) + 3)) bad.push(`dawn: the light does not come in from the sun's side (right +${add1(1).toFixed(1)}, left +${add1(-1).toFixed(1)})`);
+  const side = f => (x, y) => (f > 0 ? x > CW * 0.85 : x < CW * 0.15) && y > CH * 0.3 && y < CH * 0.95, add1 = f => lum(r.dawn.px, side(f)) - lum(r.off.px, side(f)); // 清晨晴天、鏡頭朝北（太陽在背後）：四周乾淨（使用者 12/25「大晴天，擋風玻璃四周卻有霧氣」；原本這裡量到的右側變亮就是那層霧）。面向太陽的光暈看下面 facing
+  if (!(Math.abs(add1(1)) < 1 && Math.abs(add1(-1)) < 1)) bad.push(`clear dawn, the sun behind: the sides are misted (right ${add1(1).toFixed(1)}, left ${add1(-1).toFixed(1)})`);
   const de = diff(r.dawn.px, r.off.px, edge), dc = diff(r.dawn.px, r.off.px, (x, y) => centre(x, y) && !inBox(x, y));
   if (!(dc < de * 0.5)) bad.push(`dawn: the hero's circle is not spared (centre ${dc.toFixed(2)} edge ${de.toFixed(2)})`);
   if (!r.dawn.active) bad.push('dawn: the glass is not active');
@@ -210,7 +210,7 @@ function checkDrop(r, bad) {
     if (!(a[0] > a[2] * 1.3 && L3(a) > 1.8 * L3(f))) bad.push(`night: the lamp has no warm halo in the mist (${a.map(Math.round)}; a lit floor ${f.map(Math.round)})`); r.said.lamp = [a.map(Math.round), f.map(Math.round)]; }
 }
 
-void test('odin-glass G1＋G2＋R7：真 WebGL 上編得過；水滴裡上下顛倒、顏色取自天空、上暗下亮、色散、亮點在反側邊緣、影子只在暗處；主角周圍清楚且跟著走；暗部不變灰；燈火暖色光暈；霧在邊緣；清晨斜光在太陽側；傷害數字不被改；wipe 時不轉鏡頭', { timeout: 180000 }, async t => {
+void test('odin-glass G1＋G2＋R7：真 WebGL 上編得過；水滴裡上下顛倒、顏色取自天空、上暗下亮、色散、亮點在反側邊緣、影子只在暗處；主角周圍清楚且跟著走；暗部不變灰；燈火暖色光暈；霧在邊緣；清晨晴天四周乾淨、面向太陽有光暈；傷害數字不被改；wipe 時不轉鏡頭', { timeout: 180000 }, async t => {
   const r = await measure();
   t.diagnostic(`edge ${diff(r.rain.px, r.off.px, edge).toFixed(2)} centre ${diff(r.rain.px, r.off.px, centre).toFixed(2)} looks free ${r.turnFree.length} wipe ${r.turnWipe.length}`);
   t.diagnostic(`after(bright) marks ${stillDrops(r).toFixed(4)} fog rim ${diff(r.fog.px, r.off.px, rim).toFixed(2)} fog centre ${diff(r.fog.px, r.off.px, centre).toFixed(2)} fog hero-left ${diff(r.fogLeft.px, r.offLeft.px, (x, y) => Math.hypot((x / CW - 0.1) * (CW / CH), (y / CH - 0.5) * 1.25) < 0.08).toFixed(2)} dawn edge ${diff(r.dawn.px, r.off.px, edge).toFixed(2)} dawn centre ${diff(r.dawn.px, r.off.px, centre).toFixed(2)} dawn sun side ${(lum(r.dawn.px, (x, y) => x > CW * 0.7 && y > CH * 0.85) - lum(r.off.px, (x, y) => x > CW * 0.7 && y > CH * 0.85)).toFixed(2)}`);
@@ -220,6 +220,7 @@ void test('odin-glass G1＋G2＋R7：真 WebGL 上編得過；水滴裡上下顛
 // 每個變異：FILES 裡一段原文換掉（原文必須剛好出現一次），要讓上面某一條變紅。最後的 'drop'＝只量單獨一顆水滴那一半。
 const MUTANTS = {
   damageNotDeferred: ['glass', 'if (active && registered) { deferred = args; return undefined; }', ''],
+  mistOnClearDawn: ['glass', '0.3 * dawn * gloom', '0.3 * dawn'],
   paneOff: ['glass', 'const dry = p.pane > 0.001,', 'const dry = false,'], // 12/22：斜帶改成環境倒影（光圖），下面兩條同步換錨點
   paneOnHero: ['glsl', 'add = L.rgb * uSheen * edge; }', 'add = L.rgb * uSheen; }'],
   paneNotSent: ['glass', 'g.uniform1f(m.uPane, K.pane);', 'g.uniform1f(m.uPane, 0);'],
@@ -247,11 +248,11 @@ const MUTANTS = {
   noCast: ['watergl', '&& o.cast > 0)', '&& false)', 'drop'],
   castUnderDrop: ['watergl', 'clamp(l, R * 1.45, 0.06)', '0.0', 'drop'],
   castDirtiesSky: ['watergl', '0.26 * sh * dim * dim)', '0.5 * sh)', 'drop'],
-  dropsOnHero: ['watergl', 'R = mix(A.z, min(A.z, 0.0072) * smoothstep(uHero.z, uHero.z - 0.08, B.x), hero);', 'R = A.z;'],
+  dropsOnHero: ['watergl', 'R = mix(A.z, min(A.z, 0.0072) * (1.0 - smoothstep(uHero.z - 0.08, uHero.z, B.x)), hero);', 'R = A.z;'],
   heroPlaceFixed: ['glass', 'hero: h, spare: GLASS.spare,', 'hero: [0.5, 0.5], spare: GLASS.spare,'],
   darkLifted: ['glsl', 'lin = lin * t1 + texture(uHaze, vUv).rgb * (1.0 - t1);', 'lin = lin * t1 + (texture(uHaze, vUv).rgb + 0.04) * (1.0 - t1);'],
   lampsNoHalo: ['watergl', 'if (uLampC.r > 0.0) f +=', 'if (false) f +=', 'drop'],
-  floorIsLamp: ['watergl', ' * max(smoothstep(0.15, 0.09, c.r - c.g), smoothstep(0.45, 0.30, c.b / max(c.r, 0.01)));', ';', 'drop'],
+  floorIsLamp: ['watergl', ' * max((1.0 - smoothstep(0.09, 0.15, c.r - c.g)), (1.0 - smoothstep(0.30, 0.45, c.b / max(c.r, 0.01))));', ';', 'drop'],
 };
 // 省力玻璃（12/24 FPS-L1，預設）全畫面不走 COMP_FS：只改到舊合成那幾行的變異在新玻璃上不會紅，退回舊玻璃（lean＝false）再驗一次。新舊畫面一樣由 test-g211-odin-glass-lean.mjs 逐點比
 const oldPane = served => { const f = 'odin-glass.mjs', k = 'lean = () => true })', s = served[f] ?? read(f); assert.equal(s.split(k).length, 2, 'the lean switch is in odin-glass.mjs once'); return { ...served, [f]: s.replace(k, 'lean = () => false })') }; };

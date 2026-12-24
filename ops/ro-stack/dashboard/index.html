@@ -45,6 +45,7 @@
     <link rel="stylesheet" href="/liquid-glass.css" />
     <link rel="stylesheet" href="/character-sheet.css" />
     <link rel="stylesheet" href="/gear-page.css" />
+    <link rel="stylesheet" href="/rainbow-bridge.css" />
     <link rel="stylesheet" href="/glass-motion.css" />
   </head>
   <body>
@@ -1014,7 +1015,7 @@
             <button type="button" class="world-tree-service" data-tab="refine" data-world-tree-service="refine"><span class="world-tree-service-text lg-rim"><b>精煉</b><small>強化武器與防具</small></span></button>
             <button type="button" class="world-tree-service" data-tab="card_synthesis" data-world-tree-service="card_synthesis"><span class="world-tree-service-text lg-rim"><b>卡片合成</b><small>以卡換卡</small></span></button>
             <button type="button" class="world-tree-service" data-tab="job_change" data-world-tree-service="job_change"><span class="world-tree-service-text lg-rim"><b>轉職</b><small>查看條件、選下一職業</small></span></button>
-            <button type="button" class="world-tree-service" data-world-tree-service="gacha"><span class="world-tree-service-text lg-rim"><b>轉蛋</b><small>精鍊材料與時裝</small></span></button>
+            <button type="button" class="world-tree-service" data-world-tree-service="gacha"><span class="world-tree-service-text lg-rim"><b>轉蛋</b><small>抽時裝</small></span></button>
             <button type="button" class="world-tree-service" data-tab="auction" data-world-tree-service="auction"><span class="world-tree-service-text lg-rim"><b>拍賣場</b><small>寄售、收購、交易郵件</small></span><i class="world-tree-service-badge" hidden></i></button>
             <!-- world-tree:cards:end -->
             <!-- world-tree:tabs:begin @generated world-tree-service-gen@1 inputs=58220b899be0614d body=e3b0c44298fc1c14 --><!-- world-tree:tabs:end -->
@@ -1178,7 +1179,7 @@
         <div class="world-map-shell">
           <header class="world-map-header">
             <h2 id="worldMapHeading">彩虹橋</h2>
-            <button id="closeWorldMap" type="button" aria-label="關閉世界地圖">關閉</button>
+            <button id="closeWorldMap" type="button" aria-label="關閉世界地圖">✕</button>
           </header>
           <p id="worldMapStatus" class="sr-only" aria-live="polite"></p>
           <p id="worldMapNotice" class="world-map-notice hidden" role="alert"></p>
@@ -1188,42 +1189,42 @@
                 <img
                   id="worldMapImage"
                   class="world-map-image"
-                  data-game-src="/ro/client/world-map/rainbow-world-map.png"
-                  alt="彩虹橋可愛版世界大地圖"
-                  width="1280"
-                  height="1024"
+                  data-game-src="/ro/client/world-map/rainbow-world-map-1402.webp"
+                  onerror="this.onerror = null; this.src = '/ro/client/world-map/rainbow-world-map.png'"
+                  alt="彩虹橋世界地圖"
+                  width="1402"
+                  height="1122"
                   draggable="false"
                 />
                 <div id="worldMapNodes" class="world-map-regions"></div>
               </div>
+              <button id="worldMapAim" class="rainbow-aim hidden" type="button" aria-label="回到你的位置"><i aria-hidden="true"></i></button>
             </div>
-            <div id="worldMapDetailBackdrop" class="world-map-detail-backdrop hidden" aria-hidden="true"></div>
-            <aside id="worldMapDetail" class="world-map-detail hidden" role="dialog" aria-modal="true" aria-labelledby="worldMapDetailTitle"></aside>
-            <section class="world-map-destinations" aria-labelledby="worldMapListHeading">
-              <div class="world-map-list-heading">
-                <h3 id="worldMapListHeading">地圖清單</h3>
-              </div>
+            <section class="world-map-destinations" aria-labelledby="worldMapHeading">
+              <label class="lg-field rainbow-find">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21" /></svg>
+                <input id="worldMapRegionSearch" type="search" placeholder="找地圖、怪物、道具" aria-label="找地圖、怪物、道具" autocomplete="off" enterkeyhint="search" />
+                <button id="worldMapSearchClear" class="hidden" type="button" aria-label="清除搜尋">✕</button>
+              </label>
+              <div id="worldMapRecent" class="rainbow-recent hidden" role="group" aria-label="最近去過"></div>
+              <div id="worldMapRegionHead" class="rainbow-head hidden"></div>
               <div id="worldMapCategoryTabs" class="world-map-category-tabs" role="tablist" aria-label="地圖分類"></div>
-              <input id="worldMapRegionSearch" type="search" placeholder="搜尋道具：中文、英文或編號" aria-label="搜尋怪物掉落道具" enterkeyhint="search" />
               <div id="worldMapRegionIndex" class="world-map-region-index-list" role="tabpanel"></div>
               <p id="worldMapSavedTown" class="sr-only"></p>
               <p id="worldMapSavedTownHint" class="sr-only hidden"></p>
             </section>
+            <div id="worldMapDetailBackdrop" class="world-map-detail-backdrop hidden" aria-hidden="true"></div>
+            <aside id="worldMapDetail" class="world-map-detail hidden" role="dialog" aria-modal="true" aria-labelledby="worldMapDetailTitle"></aside>
           </div>
         </div>
       </section>
       <div id="worldMapConfirm" class="world-map-confirm hidden" role="dialog" aria-modal="true" aria-labelledby="worldMapConfirmTitle">
-        <section class="window world-map-confirm-card">
-          <div class="titlebar"><span>傳送確認</span></div>
-          <div class="world-map-confirm-body">
-            <p id="worldMapConfirmTitle" class="world-map-confirm-question">傳送確認</p>
-            <p id="worldMapConfirmCost">傳送費用：免費</p>
-          </div>
+        <section class="world-map-confirm-card">
+          <p id="worldMapConfirmTitle" class="world-map-confirm-question">傳送確認</p>
+          <p id="worldMapConfirmCost">傳送費用：免費</p>
           <div class="world-map-confirm-actions">
-            <button id="worldMapConfirmSubmit" type="button"
-              class="primary official-skin-button official-ok" aria-label="確定">確定傳送</button>
-            <button id="worldMapConfirmCancel" type="button"
-              class="official-skin-button official-cancel" aria-label="取消">取消</button>
+            <button id="worldMapConfirmCancel" type="button">取消</button>
+            <button id="worldMapConfirmSubmit" type="button" class="lg-key">確認前往</button>
           </div>
         </section>
       </div>
@@ -1401,6 +1402,7 @@
     <script src="/player-audio.js" defer fetchpriority="high"></script>
     <script src="/player-combat-log.js" defer fetchpriority="high"></script>
     <script src="/player-minimap.js" defer fetchpriority="high"></script>
+    <script src="/player-rainbow-bridge.js" defer></script>
     <script
       src="/app.js"
       defer

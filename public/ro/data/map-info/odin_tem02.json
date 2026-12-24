@@ -269,18 +269,6 @@
           "description": "提煉費歐茲之盧恩而製作的印鑑。\nATK+20, MSP+20。\n系列: 飾品 防禦: 3\n重量: 20\n要求等級: 100\n裝備: 盧恩騎士"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 1271,
           "aegisName": "Blood_Tears",
           "name": "血淚拳刃",
@@ -321,6 +309,10 @@
         {
           "amount": 5000,
           "ratePerTenThousand": 50
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 250
         }
       ]
     },
@@ -394,18 +386,6 @@
           "description": "提煉費歐茲之盧恩而製作的印鑑。\nATK+20, MSP+20。\n系列: 飾品 防禦: 3\n重量: 20\n要求等級: 100\n裝備: 盧恩騎士"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 1250,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 1271,
           "aegisName": "Blood_Tears",
           "name": "血淚拳刃",
@@ -446,6 +426,10 @@
         {
           "amount": 5000,
           "ratePerTenThousand": 250
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 1250
         }
       ]
     },
@@ -575,18 +559,6 @@
           "description": "沒有腰身的長大衣。\n系列: 鎧甲  防禦: 37\n重量: 60\n裝備: 初學者以外的全職業"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 250,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4405,
           "aegisName": "Frus_Card",
           "name": "彩色皮影魔卡片",
@@ -607,6 +579,10 @@
         {
           "amount": 225,
           "ratePerTenThousand": 500
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 250
         }
       ]
     },

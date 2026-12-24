@@ -286,18 +286,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 7049,
           "aegisName": "Stone",
           "name": "石頭",
@@ -338,6 +326,10 @@
         {
           "amount": 30,
           "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 50
         }
       ]
     },
@@ -835,18 +827,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 55,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 2270,
           "aegisName": "Centimental_Leaf",
           "name": "草葉",
@@ -879,6 +859,10 @@
         {
           "amount": 280,
           "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 55
         },
         {
           "amount": 25,

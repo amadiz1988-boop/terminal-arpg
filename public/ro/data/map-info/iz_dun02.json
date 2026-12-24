@@ -148,18 +148,6 @@
       ],
       "drops": [
         {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 13,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 4035,
           "aegisName": "Hydra_Card",
           "name": "海葵卡片",
@@ -173,6 +161,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 500,
+          "ratePerTenThousand": 13
+        },
         {
           "amount": 35,
           "ratePerTenThousand": 2750
@@ -358,18 +350,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 27,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 2106,
           "aegisName": "Shield_",
           "name": "鋼盾",
@@ -408,6 +388,10 @@
           "ratePerTenThousand": 400
         },
         {
+          "amount": 325,
+          "ratePerTenThousand": 27
+        },
+        {
           "amount": 224,
           "ratePerTenThousand": 500
         },
@@ -442,18 +426,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 135,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
         {
           "itemId": 2106,
           "aegisName": "Shield_",
@@ -491,6 +463,10 @@
         {
           "amount": 60,
           "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 135
         },
         {
           "amount": 224,
@@ -689,18 +665,6 @@
           "description": "用神秘金屬混和鋼鐵做成的鎧甲。\n系列: 鎧甲  防禦: 70\n重量: 450\n要求等級: 40\n裝備: 劍士系列"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 102,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4199,
           "aegisName": "Merman_Card",
           "name": "人魚士兵卡片",
@@ -733,6 +697,10 @@
         {
           "amount": 25500,
           "ratePerTenThousand": 2
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 102
         }
       ]
     }

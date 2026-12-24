@@ -310,18 +310,6 @@
           "description": "用手指撥拉絃彈奏的絃樂器。\n系列: 樂器  攻擊: 142\n重量: 90\n武器等級: 3\n要求等級: 27\n裝備: 吟遊詩人"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 75,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4262,
           "aegisName": "Evil_Cloud_Hermit_Card",
           "name": "惡雲仙人卡片",
@@ -346,6 +334,10 @@
         {
           "amount": 5,
           "ratePerTenThousand": 2250
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 75
         },
         {
           "amount": 1000,
@@ -411,18 +403,6 @@
       ],
       "drops": [
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 5,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 1939,
           "aegisName": "Scarlet_Viollin",
           "name": "緋紅色小提琴",
@@ -481,6 +461,10 @@
           "ratePerTenThousand": 690
         },
         {
+          "amount": 550,
+          "ratePerTenThousand": 5
+        },
+        {
           "amount": 1000,
           "ratePerTenThousand": 50
         }
@@ -511,18 +495,6 @@
         "npc/re/mobs/championmobs.txt"
       ],
       "drops": [
-        {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 25,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
         {
           "itemId": 1918,
           "aegisName": "Oriental_Lute",
@@ -556,6 +528,10 @@
         {
           "amount": 600,
           "ratePerTenThousand": 3450
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 25
         },
         {
           "amount": 10,

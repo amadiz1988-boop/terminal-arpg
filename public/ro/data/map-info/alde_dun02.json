@@ -75,18 +75,6 @@
       ],
       "drops": [
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 110,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4213,
           "aegisName": "Brilight_Card",
           "name": "伊特瓢蟲卡片",
@@ -115,6 +103,10 @@
         {
           "amount": 750,
           "ratePerTenThousand": 50
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 110
         },
         {
           "amount": 60,
@@ -357,18 +349,6 @@
           "description": "獸人使用的斧。\n系列: 斧  攻擊: 75\n重量: 150\n武器等級: 3\n要求等級: 3\n裝備: 初學者/劍士系列/商人系列/刺客"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 98,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4322,
           "aegisName": "High_Orc_Card",
           "name": "獸人戰士長卡片",
@@ -397,6 +377,10 @@
         {
           "amount": 180,
           "ratePerTenThousand": 650
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 98
         },
         {
           "amount": 20,
@@ -442,18 +426,6 @@
           "description": "獸人使用的斧。\n系列: 斧  攻擊: 75\n重量: 150\n武器等級: 3\n要求等級: 3\n裝備: 初學者/劍士系列/商人系列/刺客"
         },
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 490,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 4322,
           "aegisName": "High_Orc_Card",
           "name": "獸人戰士長卡片",
@@ -482,6 +454,10 @@
         {
           "amount": 180,
           "ratePerTenThousand": 3250
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 490
         },
         {
           "amount": 20,

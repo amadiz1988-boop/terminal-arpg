@@ -190,7 +190,7 @@ const BROWSER_MUTANTS = { // 第一格：只量這一項
   nightAsBright: ['still', 'odin-glass.mjs', '0.4 * moon), soft:', '0.8 * moon), soft:'],
   nightHardEdges: ['still', 'odin-glass.mjs', 'soft: day ? 0 : 1,', 'soft: 0,'],
   coversTheHero: ['still', 'odin-glass-glsl.mjs', 'add = L.rgb * uSheen * edge; }', 'add = L.rgb * uSheen; }'],
-  oldStripes: ['still', 'odin-glass-glsl.mjs', 'add = L.rgb * uSheen * edge; }', 'add = L.rgb * uSheen * edge; float st = q.x * 0.82 + q.y * 0.57; add += vec3(0.7, 0.8, 1.0) * smoothstep(0.62, 0.70, st) * smoothstep(0.86, 0.74, st) * uPane * 0.11 * edge; }'],
+  oldStripes: ['still', 'odin-glass-glsl.mjs', 'add = L.rgb * uSheen * edge; }', 'add = L.rgb * uSheen * edge; float st = q.x * 0.82 + q.y * 0.57; add += vec3(0.7, 0.8, 1.0) * smoothstep(0.62, 0.70, st) * (1.0 - smoothstep(0.74, 0.86, st)) * uPane * 0.11 * edge; }'],
   dirtEverywhere: ['lamp', 'odin-glass-glsl.mjs', 'uLamp[i].z * a * a * a * (', 'uLamp[i].z * ('],
   redrawnTooSeldom: ['flick', 'odin-glass.mjs', 'lightMs: 30,', 'lightMs: 500,'],
   seam: ['tile', 'odin-glass-glsl.mjs', 'const vec2 TILE = vec2(8.0, 14.0);', 'const vec2 TILE = vec2(8.0, 14.5);'],

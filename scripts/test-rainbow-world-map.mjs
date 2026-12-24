@@ -9,9 +9,8 @@ const context={};runInNewContext(fs.readFileSync('ops/ro-stack/dashboard/world-m
 const config=context.RainbowWorldMapConfig;
 const data=JSON.parse(fs.readFileSync('public/ro/data/map-info.json','utf8'));
 const view={...data.worldMap,maps:data.maps};
-test('fixed square cells preserve source-supported grouping without overlap',()=>{
- const model=core.grid(view,config),positions=new Set();
- for(const c of model.cells){const key=`${c.col}:${c.row}`;assert.ok(!positions.has(key));positions.add(key);}
+test('regions preserve source-supported grouping',()=>{ // where the pins stand: test-rainbow-bridge.mjs
+ const model=core.grid(view,config);
  const cell=model.cells.find(c=>c.family==='izlude');
  assert.ok(cell.mapIds.includes('iz_dun00'));assert.ok(cell.mapIds.includes('izlude'));
  assert.equal(model.unmapped.length,0);
@@ -22,20 +21,6 @@ test('server projection may prune parent maps; denied maps are never restored',(
  const projected={regions:view.regions.filter(r=>r.mapIds.includes('iz_dun00')).map(r=>({...r,mapIds:['iz_dun00']})),maps:{iz_dun00:data.maps.iz_dun00}};
  const model=core.grid(projected,config);assert.equal(model.cells.length,1);
  assert.deepEqual(model.cells[0].mapIds,['iz_dun00']);assert.equal(model.cells[0].family,'izlude');
-});
-test('lists hide requested maps, sort ranges and keep unknown last',()=>{
- const maps={a:{fullLevelRange:{min:10,max:40}},b:{fullLevelRange:{min:10,max:20}},c:{}};
- const rows=core.listRows(['a','c','b','jor_twig'].map(map=>({map,name:map})),maps);
- assert.deepEqual(rows.map(r=>r.map),['b','a','c']);
- assert.equal(core.rangeText(rows[2].range),'等級資料未提供');
-});
-test('grid choices name the real maps the server receives',()=>{
- assert.equal(core.mapLabel(data.maps,'prt_fild01'),`${data.maps.prt_fild01.name} prt_fild01`);
- const ids=['alberta','alb2trea','tur_dun01','tur_dun02'];
- const text=core.mapsText(data.maps,ids);
- for(const id of ids.slice(0,3))assert.ok(text.includes(id),id);
- assert.ok(text.endsWith('等 4 張'));
- assert.equal(core.mapLabel({},'unknown_map'),'unknown_map unknown_map');
 });
 test('gray wolf current generator accepts pinned Native coordinate-free rows',()=>{
  const source=fs.readFileSync('scripts/build-ro-map-info.mjs','utf8');

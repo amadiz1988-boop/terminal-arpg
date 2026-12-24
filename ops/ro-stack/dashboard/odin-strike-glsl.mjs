@@ -37,7 +37,7 @@ vec3 look(vec2 p, float neg) { vec3 c = raw(p); if (neg <= 0.003) return mix(NEG
 // 出圓就淡成黑。nebAt：任意 uv → 圓內接正方形（來回折）。key：亮的更亮、最暗的地方壓成黑（同 strike.mjs frameNebula 的算式）；不動顏色；uTint 這一刀的曝光。
 const SPACE_FN = `
 uniform sampler2D uNeb; uniform mat2 uNebM; uniform vec2 uNebO; uniform vec3 uTint; // 顏色保持原樣（R36）：只調曝光、把暗部壓成黑
-vec3 nebQ(vec2 q) { vec2 c = uNebM * q + uNebO; return textureLod(uNeb, c + 0.5, 0.0).rgb * smoothstep(0.492, 0.44, length(c)); }
+vec3 nebQ(vec2 q) { vec2 c = uNebM * q + uNebO; return textureLod(uNeb, c + 0.5, 0.0).rgb * (1.0 - smoothstep(0.44, 0.492, length(c))); }
 vec3 nebAt(vec2 u) { u = abs(u); u = 1.0 - abs(1.0 - mod(u, 2.0)); return textureLod(uNeb, 0.5 + (u - 0.5) * 0.66, 0.0).rgb; }
 vec3 key(vec3 c) { c *= uTint; float m = dot(c, vec3(0.3333)); return c * clamp(0.80 + m, 0.8, 1.6) * clamp((m - 0.05) * 3.0, 0.06, 1.0); }
 vec3 sky(vec2 u) { return key(nebAt(u)); }`;
@@ -68,7 +68,7 @@ void main() {
   float band = exp(-dl * dl / (w * w)) * (0.62 + 0.38 * sin(u * 5.1 + 0.6) * sin(u * 11.0 + 2.0));
   vec3 col = vec3(0.004, 0.005, 0.014) + key(nebQ(q * (1.0 - 0.05 * uZ) + uPar * 6.0)) * (0.36 + 1.25 * band);
   col += stars(q * (1.0 - 0.10 * uZ) + uPar * 10.0, 16.0, 0.30, 0.6, 0.0) * 0.8;
-  if (uLayers > 1.5) { vec3 c = nebAt((rot(-0.7) * q * (0.46 - 0.09 * uZ) + uPar * 26.0) * k + vec2(0.31, 0.62)); float dust = smoothstep(0.26, 0.07, dot(c, vec3(0.34)));
+  if (uLayers > 1.5) { vec3 c = nebAt((rot(-0.7) * q * (0.46 - 0.09 * uZ) + uPar * 26.0) * k + vec2(0.31, 0.62)); float dust = (1.0 - smoothstep(0.07, 0.26, dot(c, vec3(0.34))));
     col *= 1.0 - 0.88 * dust; col += stars(q * (1.0 - 0.24 * uZ) + uPar * 30.0 + 91.0, 50.0, 0.40, 1.0, 0.7); }
   if (uLayers > 2.5) { vec3 c = nebAt((rot(0.9) * q * (0.27 - 0.10 * uZ) + uPar * 60.0) * k + vec2(0.72, 0.36));
     col += max(c - 0.44, 0.0) * vec3(0.95, 0.74, 1.15) * band * 0.9; col += stars(q * (1.0 - 0.46 * uZ) + uPar * 74.0 + 37.0, 164.0, 0.34, 2.0, 1.0) * 1.1; }
@@ -85,7 +85,7 @@ float tearAt(float u, float side) { return textureLod(uTear, vec2((u + 0.3) / 1.
 // dd 離撕裂邊多遠、d／u 刀線座標：負片留多少
 float negAt(float dd, float d, float u) { float n = exp(-max(dd - 11.0, 0.0) / uNegR), nz = 0.42 * streak(d, u, 3.9, 0.55, 1.0 + uSeed) + 0.78 * streak(d, u, 9.4, 0.95, 5.0 + uSeed) + 0.55 * streak(d, u, 25.0, 1.7, 9.0 + uSeed); return clamp((n * 1.5 - 0.50 + nz * 0.30) * 7.0, 0.0, 1.0); }
 vec3 rimAt(float dd, float mx, float side) { float b = (mx - 0.5) / 0.3; vec3 c = exp(-b * b) * step(4.0, dd) * vec3(0.33, 0.34, 0.54) * step(uNegR, 900.0) + exp(-max(dd, 0.0) / 0.9) * 1.15 + exp(-max(dd, 0.0) / 6.6) * uTone * 0.32;
-  float f = smoothstep(2.6, 0.6, dd); return c + (side > 0.0 ? vec3(0.30, 0.0, 0.0) : vec3(0.0, 0.0, 0.36)) * f; }`; // 燒痕邊的亮、撕裂邊的白熱線與冷紫暈、極細色散
+  float f = (1.0 - smoothstep(0.6, 2.6, dd)); return c + (side > 0.0 ? vec3(0.30, 0.0, 0.0) : vec3(0.0, 0.0, 0.36)) * f; }`; // 燒痕邊的亮、撕裂邊的白熱線與冷紫暈、極細色散
 
 export const HALF_VS = `${LINE}
 uniform vec2 uC; uniform mat3 uR; uniform vec3 uTr; uniform float uF, uZoom; out vec2 vQ;
@@ -130,8 +130,8 @@ void main() {
   if (vChip < 0.5) col += rimAt(rim, neg, side) * (1.0 - 0.75 * on);
   col *= mix(1.0, 0.38 + 0.80 * li, on); vec3 space = sky(vS / uRes + n.xy * 0.45 + vL.w);
   col += space * min(0.60, tilt * 1.7) * on * 1.3; col = mix(col, space * 1.5 + 0.03, vL.y); // 翻轉映出星雲；一部分晶屑整片映星雲
-  float w = abs(dot(vec2(-vOut.y, vOut.x), vec2(0.55, -0.83))), px = fwidth(vRim) + 1e-4, wide = mix(0.55, 1.05, step(0.8, w)), line = smoothstep(wide + px, wide, vRim) * (0.12 + 0.88 * w * w * w) * on; // 依光向有的邊亮、有的邊暗
-  col += vec3(0.80, 0.84, 0.95) * line * (1.0 + vNear) * vGo; float f = smoothstep(2.6, 0.8, vRim) * on * 0.30; col += (vOut.x < 0.0 ? vec3(0.75, 0.15, 0.10) : vec3(0.12, 0.25, 0.95)) * f * (1.0 - vNear);
+  float w = abs(dot(vec2(-vOut.y, vOut.x), vec2(0.55, -0.83))), px = fwidth(vRim) + 1e-4, wide = mix(0.55, 1.05, step(0.8, w)), line = (1.0 - smoothstep(wide, wide + px, vRim)) * (0.12 + 0.88 * w * w * w) * on; // 依光向有的邊亮、有的邊暗
+  col += vec3(0.80, 0.84, 0.95) * line * (1.0 + vNear) * vGo; float f = (1.0 - smoothstep(0.8, 2.6, vRim)) * on * 0.30; col += (vOut.x < 0.0 ? vec3(0.75, 0.15, 0.10) : vec3(0.12, 0.25, 0.95)) * f * (1.0 - vNear);
   o = vec4(min(col * uLit, 1.0), a * mix(1.0, 0.9, vNear)); }`;
 
 // 世界在動的時候（劃、合、癒合），疊在畫好的畫面上。uMix 1＝有畫面的副本（衝擊波推開、畫面彈一下）；0＝沒有副本，只疊光與壓暗（混色 ONE, ONE_MINUS_SRC_ALPHA：rgb 加上去、alpha 壓暗）。
@@ -141,8 +141,8 @@ in vec2 vP; out vec4 o; uniform sampler2D uScene; uniform float uMix, uShockR, u
 vec3 raw(vec2 p) { return textureLod(uScene, vec2(p.x / uRes.x, 1.0 - p.y / uRes.y), 0.0).rgb; }
 void main() {
   vec2 P = 0.5 * uRes + (vP - uShift - 0.5 * uRes) / uZoom; vec4 at = lineAt(P); vec2 N = at.zw; float u = at.x, dl = at.y, ad = abs(dl), side = dl < 0.0 ? -1.0 : 1.0, x = (ad - uShockR) / 38.0, w = uShockA * exp(-x * x);
-  float on = smoothstep(uFrom - 0.02, uFrom + 0.05, u) * smoothstep(uTo + 0.02, uTo - 0.05, u) * uGold, crease = on * smoothstep(9.0, 1.0, ad), keep = (1.0 - 0.20 * uDim) * (1.0 - exp(-ad / 52.0) * 0.42 * on);
-  vec3 add = vec3(0.62, 0.74, 1.0) * w * (0.16 + 0.50 * smoothstep(-0.2, 0.9, x) * smoothstep(1.7, 0.9, x));
+  float on = smoothstep(uFrom - 0.02, uFrom + 0.05, u) * (1.0 - smoothstep(uTo - 0.05, uTo + 0.02, u)) * uGold, crease = on * (1.0 - smoothstep(1.0, 9.0, ad)), keep = (1.0 - 0.20 * uDim) * (1.0 - exp(-ad / 52.0) * 0.42 * on);
+  vec3 add = vec3(0.62, 0.74, 1.0) * w * (0.16 + 0.50 * smoothstep(-0.2, 0.9, x) * (1.0 - smoothstep(0.9, 1.7, x)));
   add += (exp(-ad * ad / 0.7) * 1.69 * vec3(1.0, 0.93, 0.72) + exp(-ad / 5.0) * 0.43 * vec3(1.0, 0.70, 0.28) + exp(-ad / 34.0) * 0.157 * vec3(1.0, 0.62, 0.25)) * on;
   add += (exp(-dl * dl / 5.0) * 2.4 + exp(-ad / 9.0) * vec3(0.62, 0.66, 1.0) * 0.8) * uSeam + vec3(0.95, 0.95, 1.0) * uFlash * (0.30 + 0.70 * exp(-ad / 190.0));
   if (uMix < 0.5) { o = vec4(min(add, 1.0), 1.0 - keep); return; }
@@ -158,13 +158,13 @@ precision highp float; in float vV, vW; out vec4 o; uniform float uK, uHalf; uni
 void main() { float a = abs(vV) * uHalf, w = max(vW, 0.02), on = smoothstep(0.30, 1.1, w);
   vec3 c = exp(-a * a / (w * w)) * vec3(2.43) + exp(-a / (w * 3.0 + 2.7)) * vec3(0.365, 0.34, 0.62) + exp(-a / 60.0) * vec3(0.069, 0.076, 0.165);
   float s = 0.5 + 0.5 * sin(dot(gl_FragCoord.xy, uFlow.xy) - uFlow.z); s = s * s * s; c *= 0.90 + 0.42 * s * s; // 一道道亮段順著刀向流
-  o = vec4(c * uK * on * smoothstep(1.0, 0.75, abs(vV)), 1.0); }`;
+  o = vec4(c * uK * on * (1.0 - smoothstep(0.75, 1.0, abs(vV))), 1.0); }`;
 // 速度線：細長菱形，芯＋一點冷紫暈
 export const STREAK_VS = `#version 300 es
 precision highp float; in vec2 aPos; in vec4 aK; uniform vec2 uRes; out vec4 vK; void main() { vK = aK; gl_Position = vec4(aPos.x / uRes.x * 2.0 - 1.0, 1.0 - aPos.y / uRes.y * 2.0, 0.0, 1.0); }`;
 export const STREAK_FS = `#version 300 es
 precision highp float; in vec4 vK; out vec4 o; // vK：(沿線 −1～1, 橫向 px, 半寬 px, 亮度)
-void main() { float t = 1.0 - abs(vK.x), a = abs(vK.y), w = vK.z * t; o = vec4((smoothstep(w + 0.35, w - 0.15, a) * vec3(0.90, 0.90, 0.95) + exp(-a / 3.0) * t * vec3(0.16, 0.145, 0.30)) * vK.w, 1.0); }`;
+void main() { float t = 1.0 - abs(vK.x), a = abs(vK.y), w = vK.z * t; o = vec4(((1.0 - smoothstep(w - 0.15, w + 0.35, a)) * vec3(0.90, 0.90, 0.95) + exp(-a / 3.0) * t * vec3(0.16, 0.145, 0.30)) * vK.w, 1.0); }`;
 
 // 一張貼圖貼在 css px 的框裡（介面貼進整張畫面、主角疊回最前面）。uFlip 1＝貼圖是畫布緩衝（v 向上）；貼圖已乘 alpha；uNeg 負片（同 negOf 的色調，輪廓由貼圖自己算）
 export const SPRITE_VS = `#version 300 es
@@ -199,7 +199,7 @@ float h2(vec2 p) { vec3 a = fract(vec3(p.xyx) * 0.1031); a += dot(a, a.yzx + 33.
 float brush(vec2 p) { vec2 q = vec2(dot(p, uT) / 62.0, dot(p, vec2(-uT.y, uT.x)) / 2.6) / uUnit, i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + 1.0), f.x), f.y) * 3.4 - 1.7; } // 乾筆的飛白：順著刀向拉長的絲
 float halo(float d, float s) { float x = max(d, 0.0) / s; return 0.5 * exp(-0.8 * x - 0.35 * x * x); } // 約等於糊開 s px 的亮度
 void main() { if (uFill.a > 0.0) { o = vec4(uFill.rgb * uFill.a, uFill.a); return; } float k = sqrt(uPose.z * uPose.w), t = texture(uTex, vUv).r * (uSheet.w + 10.0) - 10.0, d = t * k / uUnit, w = max(fwidth(d) * 0.8, 0.01) + uSoft;
-  float ink = smoothstep(w, -w, d), edge = smoothstep(3.4, 1.5, d); vec3 g = (halo(d, 9.0 + 16.0 * uHot) * (0.73 + 0.62 * uHot) * vec3(0.93, 0.95, 1.08) + halo(d, 30.0) * (0.24 + 0.30 * uHot) * vec3(0.75, 0.80, 1.10)) * smoothstep(uSheet.w, uSheet.w * 0.59, t) * uGlow;
+  float ink = (1.0 - smoothstep(-w, w, d)), edge = (1.0 - smoothstep(1.5, 3.4, d)); vec3 g = (halo(d, 9.0 + 16.0 * uHot) * (0.73 + 0.62 * uHot) * vec3(0.93, 0.95, 1.08) + halo(d, 30.0) * (0.24 + 0.30 * uHot) * vec3(0.75, 0.80, 1.10)) * (1.0 - smoothstep(uSheet.w * 0.59, uSheet.w, t)) * uGlow;
   if (uWipe.x > 0.0) { float left = clamp(((dot(vP, uT) - uWipe.y) * uWipe.z + brush(vP) * 0.16 + 0.42 - uWipe.x * 1.75) * 5.0, 0.0, 1.0); ink *= left; edge *= left; g *= 1.0 - uWipe.x; } // 退場：沿刀的方向掃掉
   if (uInv > 0.0) { o = vec4(vec3(mix(edge * 0.05, 0.98, ink)), 1.0 - (1.0 - edge) * (1.0 - ink) * (1.0 - min(dot(g, vec3(0.3, 0.59, 0.11)), 1.0))); return; }
   if (uPass > 1.5) { edge = 0.0; g = vec3(0.0); } else if (uPass > 0.5) ink = 0.0;
@@ -219,12 +219,12 @@ const vec3 LUM = vec3(0.3, 0.59, 0.11);
 vec3 vivid(vec3 c, float k) { return max(mix(vec3(dot(c, LUM)), c, k), 0.0); }
 void main() {
   vec2 p = vP; float gone = 1.0;
-  if (uWipe.x > 0.0) { float s = max(uWipe.x * 1.5 - 0.25 - (dot(p, uT) - uWipe.y) * uWipe.z, 0.0); p += uT * s * 0.62 / uWipe.z; vec2 e = abs(vP - uAt.xy) / uAt.zw; gone = exp(-s * s * 9.0) * (1.0 - 0.55 * uWipe.x) * smoothstep(1.6, 1.1, max(e.x, e.y)); } // 退場：順刀的方向帶走、拉成絲；拖到這一塊的邊界前先淡掉，不會切出直邊
+  if (uWipe.x > 0.0) { float s = max(uWipe.x * 1.5 - 0.25 - (dot(p, uT) - uWipe.y) * uWipe.z, 0.0); p += uT * s * 0.62 / uWipe.z; vec2 e = abs(vP - uAt.xy) / uAt.zw; gone = exp(-s * s * 9.0) * (1.0 - 0.55 * uWipe.x) * (1.0 - smoothstep(1.1, 1.6, max(e.x, e.y))); } // 退場：順刀的方向帶走、拉成絲；拖到這一塊的邊界前先淡掉，不會切出直邊
   vec2 q = (p - uAt.xy) / uAt.zw; if (q.y > 0.0) q.y *= 1.16; if (dot(q, q) > 2.6) discard; float age = uGo.y, thin = 1.0, sum = 0.02; vec2 off = vec2(0.0);
   for (int i = 0; i < 9; i++) { vec2 v = (q - uPuff[i].xy) * uPuff[i].z; float w = exp(-dot(v, v) * 1.5); thin *= 1.0 - 0.82 * w; sum += w; off += w * (fract(float(i) * vec2(0.618, 0.414) + 0.3) - 0.5); }
   vec2 n = q * vec2(uAt.z / uAt.w, 1.0) * 1.35 + uGo.w * 9.0, away = q / (length(q) + 0.25), d = vec2(fbm(n * 1.5 - away * age * 0.22), fbm(n * 1.5 + 5.2 - away * age * 0.22)) - 0.5; // 紋路順著往外的方向慢慢翻
   float f = fbm(n * 2.2 + d * 2.3 - away * age * 0.3) + (vn(n * 11.0 + d * 7.0) - 0.5) * 0.18, wisp = smoothstep(0.34, 0.7, f), body = 1.0 - thin, dens = smoothstep(0.06, 0.95, body * (0.46 + 1.14 * f) - (1.0 - body) * (1.0 - f) * 0.65) * (1.0 - 0.5 * smoothstep(0.5, 1.05, q.y)); // 越外圈被雜訊咬得越深：邊緣是翻捲的雲絲，不是圓。字下面是主角：淡一半
-  vec3 c = textureLod(uNeb, uNebO + 0.5 + uNebM * ((p - uAt.xy) * 0.82 / (0.45 + 0.55 * uGo.x) + (d * 44.0 + off / sum * 130.0) * uUnit), 0.0).rgb * 1.15; float l = dot(c, LUM), k = l / (l + 0.05), gas = smoothstep(0.5, 1.6, k), dust = smoothstep(0.85, 0.4, k);
+  vec3 c = textureLod(uNeb, uNebO + 0.5 + uNebM * ((p - uAt.xy) * 0.82 / (0.45 + 0.55 * uGo.x) + (d * 44.0 + off / sum * 130.0) * uUnit), 0.0).rgb * 1.15; float l = dot(c, LUM), k = l / (l + 0.05), gas = smoothstep(0.5, 1.6, k), dust = (1.0 - smoothstep(0.4, 0.85, k));
   vec3 tint = vivid(c, 1.9) * (0.3 / (l + 0.12)); c = vivid(c * mix(1.5, 0.7, smoothstep(0.25, 0.65, l)), 1.55 + 0.9 * smoothstep(0.4, 0.75, l)); // 圖裡暗的地方補它自己的底色：整團是一片雲，不是黑影
   vec3 em = (c * (0.5 + 1.15 * gas * (0.45 + 0.75 * wisp)) + tint * (0.5 + 0.45 * wisp) * (1.0 - 0.6 * gas)) * (1.0 - 0.5 * dust) * (1.0 + 0.5 * exp(-age * 7.0)) * 1.22 * dens;
   float ab = dens * (0.56 + 0.16 * wisp + 0.14 * dust), top = max(em.r, max(em.g, em.b)); em *= min(1.0, 0.76 / max(top, 1e-3)); // 封頂：不會洗成一片白，黑字白邊一直最清楚
@@ -245,32 +245,32 @@ precision highp float; in vec2 aPos; in float aV, aW; uniform vec2 uRes; out flo
 void main() { vV = aV; vW = aW; vP = aPos; gl_Position = vec4(aPos.x / uRes.x * 2.0 - 1.0, 1.0 - aPos.y / uRes.y * 2.0, 0.0, 1.0); }`;
 export const SEAM_FS = `#version 300 es
 precision highp float; in float vV, vW; in vec2 vP; out vec4 o; uniform float uK, uHalf, uTime; uniform vec2 uRes; uniform vec3 uTone; uniform sampler2D uNeb;
-void main() { float a = abs(vV) * uHalf, w = vW, on = smoothstep(0.15, 1.2, w), px = fwidth(a) + 1e-3, in_ = smoothstep(w + px, w - px, a) * on, d = max(a - w, 0.0); vec2 q = (vP - 0.5 * uRes) / max(uRes.x, uRes.y) * 0.66 + vec2(sin(uTime * 0.9), cos(uTime * 0.7)) * 0.03;
+void main() { float a = abs(vV) * uHalf, w = vW, on = smoothstep(0.15, 1.2, w), px = fwidth(a) + 1e-3, in_ = (1.0 - smoothstep(w - px, w + px, a)) * on, d = max(a - w, 0.0); vec2 q = (vP - 0.5 * uRes) / max(uRes.x, uRes.y) * 0.66 + vec2(sin(uTime * 0.9), cos(uTime * 0.7)) * 0.03;
   vec3 neb = min(textureLod(uNeb, q + 0.5, 0.0).rgb * 1.6 + uTone * 0.09, 1.0), core = vec3(1.0) * exp(-a * a / (0.05 * w * w + 0.35)) * 0.95, rim = vec3(0.92, 0.90, 1.0) * exp(-pow((a - w - 0.6) / 1.0, 2.0));
-  vec3 glow = uTone * 0.92 * (exp(-d / 4.5) * 0.62 + exp(-d / 13.0) * 0.30) * (0.9 + 0.1 * sin(uTime * 19.0)) * smoothstep(1.0, 0.7, abs(vV)) * smoothstep(0.0, 2.2, w); // 光暈（起筆端跟著收尖）
+  vec3 glow = uTone * 0.92 * (exp(-d / 4.5) * 0.62 + exp(-d / 13.0) * 0.30) * (0.9 + 0.1 * sin(uTime * 19.0)) * (1.0 - smoothstep(0.7, 1.0, abs(vV))) * smoothstep(0.0, 2.2, w); // 光暈（起筆端跟著收尖）
   o = vec4(mix(glow, neb + core, in_) + rim * on, in_) * uK; }`;
 // 累積與可以斬了（R43～R48）：負片從主角身上擴開、再收回去；同一種負片（negOf 的色調與輪廓線），主角自己（uHero：主角的遮罩，被樹和房子擋住的地方已經扣掉）保持原色，貼著主角的地方不畫輪廓線＝沒有白邊。
 // uC 圓心（主角）、uR 半徑 px、uAll 1＝已經蓋滿（不用算邊）、uK 濃度、uZoom 停的那一拍推近一點、uGlow 收到底主角身上亮一下。邊緣不是完美的圓：用雜訊推進推出，帶一道很細的亮邊。圈外不畫（discard）：原本的畫面留著
 // 抓節奏的兩個環：目標環（金；帶子寬＝Perfect 的範圍）、縮圈（白；貼著一圈盧恩，越近越密）、你按在這裡、碎成符文。主角在最前面（uHero 的遮罩）；近鏡頭人把環整個擋住時 uOver 變 1，環畫到身上。
-// 線自己發亮、兩旁壓一圈暗邊 → 白天草地、夜裡、怪很多都看得清楚。回傳已乘透明度。uGoal（半徑, 帶子半寬, 亮度, 重疊那一下）、uShrink（半徑, 亮度, 符文多高, 0）、uGhost（半徑, 亮度, 0, 0）、uLamp 減少動態時亮到第幾段（−1＝整圈）、uBurst 碎了幾成（−1＝沒有）
+// 線自己發亮、兩旁壓一圈暗邊 → 白天草地、夜裡、怪很多都看得清楚。回傳已乘透明度。uGoal（半徑, 帶子半寬, 亮度, 重疊那一下）、uShrink（半徑, 亮度, 符文多高, 0）、uGhost（半徑, 亮度, 0, 0）、uBurst 碎了幾成（−1＝沒有）
 // 有負片的格子併在 PULSE_FS 同一趟畫（不多一次繪製）；沒有負片時（空拍、省電、丙）RING_FS 只畫環附近那一小塊，不讀畫面
 const RING = `
-uniform sampler2D uRunes; uniform vec4 uGoal, uShrink, uGhost; uniform vec3 uTint; uniform float uSide, uSpin, uLamp, uBurst, uDark, uOver;
+uniform sampler2D uRunes; uniform vec4 uGoal, uShrink, uGhost; uniform vec3 uTint; uniform float uSide, uSpin, uBurst, uDark, uOver;
 const float TAU = 6.28319, SLOTS = 24.0; const vec3 GOLD = vec3(1.0, 0.79, 0.32), WHITE = vec3(0.96, 0.97, 1.0);
 vec4 lay(vec4 a, vec4 b) { return vec4(b.rgb + a.rgb * (1.0 - b.a), b.a + a.a * (1.0 - b.a)); } // b 疊在 a 上（都已乘透明度）
-vec4 wire(float d, float w, vec3 c, float k) { float x = abs(d), core = smoothstep(w + 0.6, w - 0.4, x), dark = smoothstep(w + 4.6 * uUnit, w + 0.4, x) * 0.55, haze = exp(-max(x - w, 0.0) / (5.0 * uUnit)) * 0.34; return vec4(c * (core + haze * (1.0 - core)), max(core, dark)) * k; }
+vec4 wire(float d, float w, vec3 c, float k) { float x = abs(d), core = (1.0 - smoothstep(w - 0.4, w + 0.6, x)), dark = (1.0 - smoothstep(w + 0.4, w + 4.6 * uUnit, x)) * 0.55, haze = exp(-max(x - w, 0.0) / (5.0 * uUnit)) * 0.34; return vec4(c * (core + haze * (1.0 - core)), max(core, dark)) * k; }
 float rune(float i, vec2 v) { if (max(abs(v.x), abs(v.y)) > 0.5) return 0.0; float g = mod(i * 7.0 + 3.0, 24.0); return textureLod(uRunes, (vec2(mod(g, 5.0), floor(g / 5.0)) + 0.5 + v * 0.62) / 5.0, 0.7).r; } // 盧恩圖集一格一字（同 RUNE_FS）；字頭朝外
 vec3 gilt(float g) { return GOLD * smoothstep(0.0, 0.75, g) * 0.95 + vec3(0.35, 0.40, 0.55) * smoothstep(0.60, 0.98, g); }
 vec4 ringsAt(vec2 p) {
   vec2 d = p - uC; float r = length(d), a = fract(atan(d.y, d.x) / TAU + 1.0), q = fract(a + uSpin) * SLOTS, i = floor(q), f = fract(q) - 0.5; vec4 s = vec4(0.0);
-  if (uGoal.z > 0.0) { float x = r - uGoal.x, lit = uGoal.z; if (uLamp > -0.5) { float w = fract(a + 0.25) * 4.0; lit *= mix(0.25, 1.0, step(floor(w) + 0.5, uLamp)) * smoothstep(0.0, 0.06, 0.5 - abs(fract(w) - 0.5)); } // 減少動態：四段燈，從正上方順時針一段一段亮
-    s = lay(mix(vec4(GOLD * 0.21, 0.17), vec4(GOLD * 0.07, 0.50), uDark) * smoothstep(uGoal.y + 0.7, uGoal.y - 0.7, abs(x)) * lit, wire(x, (1.15 + 0.35 * uDark) * uUnit, GOLD, lit)); }
+  if (uGoal.z > 0.0) { float x = r - uGoal.x, lit = uGoal.z;
+    s = lay(mix(vec4(GOLD * 0.21, 0.17), vec4(GOLD * 0.07, 0.50), uDark) * (1.0 - smoothstep(uGoal.y - 0.7, uGoal.y + 0.7, abs(x))) * lit, wire(x, (1.15 + 0.35 * uDark) * uUnit, GOLD, lit)); }
   s.rgb += GOLD * exp(-abs(r - uGoal.x) / (13.0 * uUnit)) * uGoal.w * 0.85;
   if (uGhost.y > 0.0) s = lay(s, wire(r - uGhost.x, 1.3 * uUnit, uTint, uGhost.y));
   if (uShrink.y > 0.0) { s = lay(s, wire(r - uShrink.x, 1.45 * uUnit, WHITE, uShrink.y)); float g = rune(i, vec2(f * TAU * r / SLOTS, uShrink.x + uSide * (uShrink.z * 0.5 + 5.0 * uUnit) - r) / uShrink.z); s = lay(s, vec4(gilt(g), smoothstep(0.1, 0.7, g) * 0.6) * uShrink.y); }
   if (uBurst >= 0.0) { float e = 1.0 - pow(1.0 - uBurst, 3.0), z = h11(i + 1.7), c = cos((z - 0.5) * 2.6 * e), w = sin((z - 0.5) * 2.6 * e), left = pow(1.0 - uBurst, 1.3); // 環碎掉：一段段往外散，每一塊變成一個字，快慢不一（不是一個往外擴的圓）
     vec2 v = mat2(c, -w, w, c) * vec2(f * TAU * r / SLOTS, uGoal.x + uUnit * (8.0 + (30.0 + 100.0 * z) * e) - r) / (uUnit * (18.0 + 12.0 * h11(i + 9.1)) * (1.0 - 0.3 * uBurst)); float g = rune(i, v);
-    s = lay(s, wire(r - uGoal.x - uUnit * 52.0 * h11(i + 4.3) * e, 1.3 * uUnit, GOLD, smoothstep(0.5, 0.36, abs(f)) * left * left)); s = lay(s, vec4(gilt(g) * 1.15, smoothstep(0.1, 0.7, g) * 0.6) * left); }
+    s = lay(s, wire(r - uGoal.x - uUnit * 52.0 * h11(i + 4.3) * e, 1.3 * uUnit, GOLD, (1.0 - smoothstep(0.36, 0.5, abs(f))) * left * left)); s = lay(s, vec4(gilt(g) * 1.15, smoothstep(0.1, 0.7, g) * 0.6) * left); }
   vec2 b = (p - uBox.xy) / max(uBox.zw, 1.0); if (uBox.z > 0.0 && min(b.x, b.y) > 0.0 && max(b.x, b.y) < 1.0) s *= 1.0 - (1.0 - uOver) * textureLod(uHero, vec2(b.x, 1.0 - b.y) * uSpan, 0.0).r;
   return min(s, 1.0); }`;
 export const PULSE_FS = `#version 300 es
@@ -284,7 +284,7 @@ void main() {
   vec2 d = vP - uC; float r = length(d), m = uK, rim = 0.0, glow = uGlow * exp(-r * r / (uUnit * uUnit * 1500.0));
   if (uAll < 0.5) { // 邊緣只看方向（不會有孤島）：大起伏慢慢推進推出；再用細雜訊把交界暈成霧
     vec2 w = d / max(r, 1.0); float e = n1(w * 2.1 + uSeed) * 0.55 + n1(w * 4.7 + uSeed * 1.7) * 0.30 + n1(w * 9.0 + uSeed * 2.3) * 0.15 - 0.5, edge = uR * (1.0 + 0.30 * e * uWave), soft = mix(uUnit * 0.9, uUnit * 7.0 + uR * 0.03, uWave), haze = n1(vP / (uUnit * 13.0) + uSeed) * 0.6 + n1(vP / (uUnit * 5.0) - uSeed) * 0.4 - 0.5;
-    float on = smoothstep(soft, -soft, r - edge + haze * soft * 1.6 * uWave); m *= uFlip > 0.5 ? 1.0 - on * (1.0 - uCore) : on; rim = uWave * exp(-pow((r - edge) / (uUnit * 1.2), 2.0)) * (0.45 + 0.55 * n1(w * 6.0 - uSeed)) * smoothstep(0.0, uUnit * 40.0, uR) * uK; if (m < 0.004 && rim < 0.01 && glow < 0.004 && s.a + s.r < 0.004) discard; }
+    float on = (1.0 - smoothstep(-soft, soft, r - edge + haze * soft * 1.6 * uWave)); m *= uFlip > 0.5 ? 1.0 - on * (1.0 - uCore) : on; rim = uWave * exp(-pow((r - edge) / (uUnit * 1.2), 2.0)) * (0.45 + 0.55 * n1(w * 6.0 - uSeed)) * smoothstep(0.0, uUnit * 40.0, uR) * uK; if (m < 0.004 && rim < 0.01 && glow < 0.004 && s.a + s.r < 0.004) discard; }
   vec2 p = uC + d / uZoom, h = vec2(2.6, 0.0) * uUnit; float mine = own(p), near = max(mine, max(max(own(p + h), own(p - h)), max(own(p + h.yx), own(p - h.yx)))); vec3 c = raw(p), n = dot(c, LUM) * NEG_TONE;
   if (m > 0.0 && mine < 0.996 && near < 0.99) n += lineOf(vP) * (1.0 - near) * vec3(0.165, 0.188, 0.235);
   o = vec4(min(mix(c, n, m * (1.0 - mine)) + rim * (1.0 - mine) * vec3(0.42, 0.46, 0.60) + glow * vec3(0.80, 0.84, 1.0), 1.0), 1.0);

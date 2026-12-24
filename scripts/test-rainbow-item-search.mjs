@@ -172,11 +172,12 @@ test('one row per open map, every dropper with its rate, maps ascending by lowes
     const [a, b] = [hit.rows[i - 1], hit.rows[i]];
     assert.ok(a.level < b.level || (a.level === b.level && a.mapName.localeCompare(b.mapName, 'zh-Hant') <= 0));
   }
-  // Carnium on thor_v03: four monsters drop it, Ifrit (MVP) gives it as MVP 獎勵; one row. (R8, D31: Evil Horn's Baphomet Jr. drop
-  // has been Zeny since G8L-105, so it now has no dropper next to its MVP reward.)
-  const [horn] = search.search(index, '6223', {allowedMaps: new Set(['thor_v03'])});
+  // Old Purple Box on abyss_03: two monsters drop it, Detardeurus (MVP) gives it as MVP 獎勵; one row. (Was Carnium on thor_v03
+  // until refine materials stopped dropping, user 2026-12-24.)
+  const [horn] = search.search(index, '617', {allowedMaps: new Set(['abyss_03'])});
   assert.deepEqual(horn.rows[0].droppers.map((d) => [d.mobId, d.mvp, d.mvpReward, d.rateText]),
-    [[1830, false, false, '會掉'], [1829, false, false, '會掉'], [1831, false, false, '會掉'], [2675, false, false, '會掉'], [1832, true, true, 'MVP 獎勵']]);
+    [[1191, false, false, '會掉'], [1699, false, false, '會掉'], [1719, true, true, 'MVP 獎勵']]);
+  for (const id of [756, 757, 984, 985, 1010, 1011, 6223, 6224]) assert.ok(!index.items.some((item) => item.id === id), 'refine material ' + id);
   // An item only an MVP reward gives still lists its map.
   const [doll] = search.search(index, '750');
   assert.deepEqual(doll.rows.map((row) => [row.map, row.droppers.map((d) => d.rateText)]), [['prt_maze03', ['MVP 獎勵']]]);
@@ -184,7 +185,7 @@ test('one row per open map, every dropper with its rate, maps ascending by lowes
   const both = {maps: {m: 'M'}, mobs: {1: ['Boss', 9, 1]}, items: [{id: 1, en: 'X', card: true, drops: [['m', 1, 500, 1]],
     mvpDrops: [['m', 1, 500, 2]]}]};
   assert.deepEqual(search.search(both, '1')[0].rows[0].droppers.map((d) => d.rateText), ['5.00%', 'MVP 獎勵 5.00%']);
-  assert.equal(horn.rows[0].level, index.mobs[1830][1]);
+  assert.equal(horn.rows[0].level, index.mobs[1191][1]);
   // Equal lowest level falls back to the map name, then the map ID.
   const tie = {maps: {b_map: '乙', a_map: '乙', c_map: '甲'}, mobs: {1: ['A', 10], 2: ['B', 10], 3: ['C', 5]},
     items: [{id: 1, en: 'X', drops: [['b_map', 1, 100], ['a_map', 2, 100], ['c_map', 1, 100], ['c_map', 3, 50]]}]};

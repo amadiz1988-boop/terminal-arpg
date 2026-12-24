@@ -214,18 +214,6 @@
       ],
       "drops": [
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 27,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 4285,
           "aegisName": "Choco_Card",
           "name": "巧克猴卡片",
@@ -246,6 +234,10 @@
         {
           "amount": 57,
           "ratePerTenThousand": 3500
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 27
         },
         {
           "amount": 7,
@@ -323,18 +315,6 @@
       ],
       "drops": [
         {
-          "itemId": 756,
-          "aegisName": "Oridecon_Stone",
-          "name": "神之金屬原石",
-          "ratePerTenThousand": 50,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "是被稱為神之金屬的礦石。相當稀少,且得來不易,可以說是相當珍貴的物品。\n\n重量: 20"
-        },
-        {
           "itemId": 7049,
           "aegisName": "Stone",
           "name": "石頭",
@@ -375,6 +355,10 @@
         {
           "amount": 30,
           "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 275,
+          "ratePerTenThousand": 50
         }
       ]
     },

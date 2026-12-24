@@ -99,18 +99,6 @@
           "description": "古代的念珠\nLUK+1 , MDEF+3。\n系列: 飾品\n防禦: 0      重量: 20\n要求等級: 90\n裝載: 初學者以外的全職業"
         },
         {
-          "itemId": 757,
-          "aegisName": "Elunium_Stone",
-          "name": "鋁原石",
-          "ratePerTenThousand": 135,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "可以拿來煉鋁的礦石,拿來提煉作成盔甲。\n\n重量: 20"
-        },
-        {
           "itemId": 4205,
           "aegisName": "Mimic_Card",
           "name": "邪惡箱卡片",
@@ -131,6 +119,10 @@
         {
           "amount": 750,
           "ratePerTenThousand": 500
+        },
+        {
+          "amount": 325,
+          "ratePerTenThousand": 135
         }
       ]
     },
@@ -415,18 +407,6 @@
       ],
       "drops": [
         {
-          "itemId": 985,
-          "aegisName": "Elunium",
-          "name": "鋁",
-          "ratePerTenThousand": 3,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "很輕且沒有毒性的金屬。常被拿來作成盔甲,以此製成的所有防具將變成更強。\n\n重量: 20"
-        },
-        {
           "itemId": 4385,
           "aegisName": "Dragon_Egg_Card",
           "name": "龍蛋卡片",
@@ -440,6 +420,10 @@
         }
       ],
       "zeny": [
+        {
+          "amount": 550,
+          "ratePerTenThousand": 3
+        },
         {
           "amount": 84,
           "ratePerTenThousand": 50

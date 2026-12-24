@@ -381,30 +381,6 @@
           "description": "可以打造鍺金石的原石, 可以提煉用於製作各類武器的鍺金石。\n\n重量 : 1"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 40,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 400,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 300004,
           "aegisName": "Neo_Mineral_Card",
           "name": "霓虹礦石魔卡片",
@@ -421,6 +397,14 @@
         {
           "amount": 276,
           "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 40
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 400
         },
         {
           "amount": 75000,
@@ -490,30 +474,6 @@
           "description": "可以打造鍺金石的原石, 可以提煉用於製作各類武器的鍺金石。\n\n重量 : 1"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 40,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 400,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 300004,
           "aegisName": "Neo_Mineral_Card",
           "name": "霓虹礦石魔卡片",
@@ -530,6 +490,14 @@
         {
           "amount": 276,
           "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 40
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 400
         },
         {
           "amount": 75000,
@@ -599,30 +567,6 @@
           "description": "可以打造鍺金石的原石, 可以提煉用於製作各類武器的鍺金石。\n\n重量 : 1"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 40,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 400,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 300004,
           "aegisName": "Neo_Mineral_Card",
           "name": "霓虹礦石魔卡片",
@@ -639,6 +583,14 @@
         {
           "amount": 276,
           "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 40
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 400
         },
         {
           "amount": 75000,
@@ -708,30 +660,6 @@
           "description": "可以打造鍺金石的原石, 可以提煉用於製作各類武器的鍺金石。\n\n重量 : 1"
         },
         {
-          "itemId": 984,
-          "aegisName": "Oridecon",
-          "name": "神之金屬",
-          "ratePerTenThousand": 40,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "被稱為神之金屬的神秘金屬,比什麼東西都堅硬,用它來製造武器可以得到相當強大的破壞力,可以強化等級三和等級四的武器。\n\n重量: 20"
-        },
-        {
-          "itemId": 1011,
-          "aegisName": "Emveretarcon",
-          "name": "強化武器金屬-級數二",
-          "ratePerTenThousand": 400,
-          "type": "其他",
-          "weight": 20,
-          "attack": 0,
-          "defense": 0,
-          "slots": 0,
-          "description": "用來強化武器在製作武器所使用的金屬,可以強化級數二的武器。\n\n重量: 20"
-        },
-        {
           "itemId": 300004,
           "aegisName": "Neo_Mineral_Card",
           "name": "霓虹礦石魔卡片",
@@ -748,6 +676,14 @@
         {
           "amount": 276,
           "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 550,
+          "ratePerTenThousand": 40
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 400
         },
         {
           "amount": 75000,

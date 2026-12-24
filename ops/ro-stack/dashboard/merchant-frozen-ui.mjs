@@ -2,14 +2,14 @@ import {registerServiceEntry} from './service-entry.mjs';
 import {MerchantController} from './merchant-ui.mjs';
 import {createSellPart,takeWish} from './bag-tidy.mjs';
 import {createServiceShell,serviceDialog} from './service-shell.mjs';
-import {create,zeny,openSurface,closeSurface,merchantFilm,merchantCheer,forgeSoundToggle,itemIcon,bindDoubleActivate,displayItem} from './krm-frozen-shared.mjs';
+import {create,zeny,openSurface,closeSurface,merchantFilm,merchantCheer,primeMerchantSounds,forgeSoundToggle,itemIcon,bindDoubleActivate,displayItem} from './krm-frozen-shared.mjs';
 
 // 商人: 購買 is the shop's own list, 販賣 the shared one (trade-list.mjs through bag-tidy.mjs). The frame is the shared service shell.
 export function merchantSurface(controller,{mode:first='buy'}={}) {
   let film,mode=first,shop=null,lastSnapshot=null,lastReceipt=controller.state==='CONFIRMED'?controller.detail?.commandId:null;
   const shell=createServiceShell({title:'商人',tabs:[{id:'buy',label:'購買'},{id:'sell',label:'販賣'}],onTab:id=>show(id),onClose:()=>window.ServiceEntryContext?.close(),
     stage:node=>{film=merchantFilm();node.append(film,film.voice,forgeSoundToggle(film));}});
-  const scene=shell.root;scene.classList.add('shop-scene');
+  const scene=shell.root;scene.classList.add('shop-scene');scene.addEventListener('click',primeMerchantSounds);
   const list=create('div','svc-list lg-rim town-service-trade-list'),total=create('b'),notice=create('p','svc-note town-service-notice');
   notice.id='merchantStatus';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
   const quantities=new Map();

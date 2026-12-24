@@ -1,0 +1,208 @@
+/* G8L-211 彩虹橋, layout 丙 (12/24 user's pick): the world map on top with a pin for every region, the list under it in a glass sheet; on a wide screen
+ * the map is on the left and the list on the right. Glass, keys and fields are liquid-glass.css. No backdrop blur here: the sheet hardly lies on the
+ * map, so its smoke is a plain fill and a phone pays nothing for it. The film and the 已抵達 toast's motion are elsewhere (styles.css, glass-motion.css). */
+#worldMapOverlay {
+  --head: calc(env(safe-area-inset-top, 0px) + 56px);
+  --sheet-top: calc(var(--head) + clamp(136px, 23dvh, 220px));
+  --sheet: radial-gradient(120% 60% at 20% 0%, rgb(104 78 110 / 62%), transparent 70%), linear-gradient(rgb(52 46 74), rgb(32 32 56));
+  --rim: inset 0 1.5px 0 rgb(255 255 255 / 52%), inset 0 0 0 1px rgb(255 255 255 / 20%);
+  --hair: rgb(255 255 255 / 14%);
+  --well: rgb(9 12 28 / 44%);
+  --fits: #a4f5c2;
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  background: #54c2d8;
+  color: var(--lg-ink);
+  font: 500 15px/1.35 var(--glass-font);
+}
+#worldMapOverlay .hidden { display: none; }
+#worldMapOverlay button { min-width: 0; margin: 0; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; text-shadow: none; cursor: pointer; touch-action: manipulation; }
+#worldMapOverlay :is(button, input):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#worldMapOverlay :is(h2, h3, p, ul) { margin: 0; }
+#worldMapOverlay .world-map-shell, #worldMapOverlay .world-map-layout { position: absolute; inset: 0; }
+/* The title and × float on the map; the shade under them keeps them readable on snow and lets taps through. */
+#worldMapOverlay .world-map-header { position: absolute; z-index: 2; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: calc(var(--head) + 14px);
+  padding: env(safe-area-inset-top, 0px) 12px 14px 18px; background: linear-gradient(rgb(14 18 42 / 82%), rgb(14 18 42 / 52%) 62%, transparent); pointer-events: none; }
+#worldMapOverlay .world-map-header h2 { font-size: 20px; font-weight: 700; letter-spacing: 0.04em; text-shadow: 0 1px 5px rgb(8 10 28 / 90%); }
+#closeWorldMap { width: 44px; height: 44px; border-radius: 50%; background: rgb(34 36 62 / 78%) !important; box-shadow: var(--rim) !important; font-size: 18px !important; line-height: 1; pointer-events: auto; }
+#worldMapOverlay .world-map-notice { position: absolute; z-index: 6; top: calc(var(--head) + 6px); left: 12px; right: 12px; width: fit-content; max-width: 420px; margin: 0 auto; padding: 11px 18px;
+  border-radius: 18px; background: rgb(40 24 40 / 94%); box-shadow: var(--rim), 0 8px 24px rgb(0 0 0 / 40%); color: var(--lg-ink-alert); font-weight: 600; pointer-events: none; }
+
+/* ---- the map: the window's padding is what the title and the sheet's edge cover (map-zoom.js reads it), so every pin can be pulled clear of them ---- */
+#worldMapOverlay .world-map-stage { position: absolute; inset: 0 0 auto; height: calc(var(--sheet-top) + 28px); box-sizing: border-box; padding: var(--head) 0 30px; overflow: hidden; container-type: size;
+  background: linear-gradient(#6d8fb0, #54c2d8 30%); user-select: none; -webkit-user-select: none; }
+#worldMapOverlay .world-map-canvas { position: absolute; left: 0; top: 0; width: max(var(--map-min, 760px), 100cqw, 125cqh); aspect-ratio: 1402 / 1122; }
+/* A region at the very top needs room above it: there the picture goes on as its own reflection. */
+#worldMapOverlay .world-map-canvas::before { content: ''; position: absolute; left: 0; bottom: 100%; width: 100%; height: 30%; background: url('/ro/client/world-map/rainbow-world-map-1402.webp') top / 100% auto no-repeat; transform: scaleY(-1); }
+#worldMapOverlay .world-map-image { display: block; width: 100%; height: 100%; pointer-events: none; user-select: none; }
+#worldMapOverlay .world-map-regions { position: absolute; inset: 0; }
+#worldMapOverlay .rainbow-cell { position: absolute; display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0; transform: translate(-50%, -50%); font: 700 13px/1 var(--glass-font); white-space: nowrap; }
+#worldMapOverlay .rainbow-cell > span { display: block; padding: 7px 9px 6px; border-radius: 99px; background: rgb(24 26 48 / 80%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%), 0 2px 6px rgb(0 0 0 / 36%); }
+#worldMapOverlay .rainbow-cell.city { font-size: 14px; }
+#worldMapOverlay .rainbow-cell.fits > span { background: rgb(32 98 226 / 96%); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 80%), 0 3px 10px rgb(0 0 0 / 40%); }
+#worldMapOverlay .rainbow-cell.capital { font-size: 17px; }
+#worldMapOverlay .rainbow-cell.capital > span { padding: 9px 10px 8px; box-shadow: inset 0 0 0 1.5px rgb(255 226 160 / 62%), 0 3px 12px rgb(0 0 0 / 50%); }
+#worldMapOverlay .rainbow-cell:is(.picked, .selected) { z-index: 1; }
+#worldMapOverlay .rainbow-cell:is(.picked, .selected) > span { background: #fff; color: #1b2550; box-shadow: 0 0 0 3px #3a7cf0, 0 4px 14px rgb(0 0 0 / 50%); }
+#worldMapOverlay .rainbow-cell.tucked { visibility: hidden; }
+/* 「你在這裡」: the player's character on the pin of its region, over every other pin, its words left free. White and bright orange are the mark's own
+ * colours here. It falls in once when the bridge opens, then hops; only transform and opacity move, and a hidden or left page runs none of it. */
+#worldMapOverlay .rainbow-cell.here { z-index: 2; }
+#worldMapOverlay .rainbow-cell.here:not(.picked) > span { background: #fff; color: #7a2500; box-shadow: 0 0 0 2.5px #ff6a13, 0 4px 14px rgb(0 0 0 / 50%); }
+#worldMapOverlay .rainbow-you { position: absolute; left: 50%; bottom: calc(50% + 15px); width: 0; height: 0; font-style: normal; pointer-events: none; }
+#worldMapOverlay .rainbow-cell.capital .rainbow-you { bottom: calc(50% + 18px); }
+#worldMapOverlay .rainbow-you.afloat { z-index: 2; left: 12px; bottom: 38px; width: auto; height: auto; }
+#worldMapOverlay .rainbow-you-hop { position: absolute; bottom: 0; left: -60px; display: grid; justify-items: center; width: 120px; transform-origin: 50% 100%; will-change: transform;
+  animation: rainbow-you-drop .95s both, rainbow-you-hop 1.2s .95s infinite; }
+#worldMapOverlay .afloat .rainbow-you-hop { position: static; width: auto; }
+#worldMapOverlay .rainbow-you b { position: relative; margin-bottom: 9px; padding: 6px 9px 5px; border: 2px solid #fff; border-radius: 9px; background: #ff6a13; color: #fff; font: 900 14px/1 var(--glass-font); text-shadow: 0 1px 2px rgb(110 30 0 / 80%); box-shadow: 0 3px 8px rgb(0 0 0 / 45%); }
+#worldMapOverlay .rainbow-you b::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 11px; height: 11px; margin-left: -7px; border: solid #fff; border-width: 0 2px 2px 0; background: linear-gradient(135deg, transparent 48%, #ff6a13 48%); rotate: 45deg; }
+#worldMapOverlay .rainbow-you-figure :is(canvas, svg) { display: block; width: auto; height: 62px; }
+#worldMapOverlay .rainbow-you-figure svg { fill: #ff6a13; stroke: #fff; stroke-width: 3; }
+#worldMapOverlay .rainbow-you-figure circle { fill: #fff; stroke: none; }
+#worldMapOverlay .rainbow-you-ring { position: absolute; z-index: -1; left: -52px; top: -21px; box-sizing: border-box; width: 104px; height: 42px; border: 5px solid #ff6a13; border-radius: 50%; box-shadow: 0 0 0 2px #fff, inset 0 0 0 2px #fff; opacity: 0; will-change: transform, opacity;
+  animation: rainbow-you-land 1.2s .38s, rainbow-you-ring 1.2s 1.67s infinite; }
+@keyframes rainbow-you-drop {
+  0% { transform: translateY(-190px); opacity: 0; animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  12% { opacity: 1; }
+  40% { transform: none; animation-timing-function: ease-out; }
+  48% { transform: scale(1.14, .82); }
+  66% { transform: translateY(-9px) scale(.97, 1.04); animation-timing-function: ease-in; }
+  82% { transform: scale(1.05, .94); }
+  100% { transform: none; }
+}
+@keyframes rainbow-you-hop { /* touches the ground at 60%: the ring's delay is the hop's plus .72s */
+  0% { transform: none; animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  30% { transform: translateY(-13px) scale(.98, 1.03); animation-timing-function: cubic-bezier(.6, 0, .8, .3); }
+  60% { transform: none; animation-timing-function: ease-out; }
+  68% { transform: scale(1.09, .88); }
+  80% { transform: translateY(-2px) scale(.99, 1.02); }
+  90%, 100% { transform: none; }
+}
+@keyframes rainbow-you-land { from { transform: scale(.4); opacity: 1; } 45% { opacity: .85; } to { transform: scale(2.1); opacity: 0; } }
+@keyframes rainbow-you-ring { from { transform: scale(.4); opacity: 1; } 40% { opacity: .85; } 80%, to { transform: scale(1.65); opacity: 0; } }
+#worldMapOverlay .rainbow-aim { position: absolute; z-index: 2; left: -22px; top: -22px; width: 44px; height: 44px; padding: 0; }
+#worldMapOverlay .rainbow-aim i { display: block; width: 34px; height: 34px; margin: 5px; box-sizing: border-box; border: 2.5px solid #fff; border-radius: 50%; background: #ff6a13; box-shadow: 0 3px 10px rgb(0 0 0 / 50%); }
+#worldMapOverlay .rainbow-aim i::after { content: ''; display: block; width: 0; height: 0; margin: 7.5px 0 0 10px; border: solid transparent; border-width: 7px 0 7px 12px; border-left-color: #fff; }
+@media (prefers-reduced-motion: reduce) {
+  #worldMapOverlay .rainbow-you-hop { animation: none; }
+  #worldMapOverlay .rainbow-you-ring { animation: none; opacity: .9; }
+}
+#worldMapOverlay .map-zoom-controls { display: none; }
+
+/* ---- the sheet ---- */
+#worldMapOverlay .world-map-destinations, #worldMapDetail { position: absolute; z-index: 1; inset: var(--sheet-top) 0 0; display: flex; flex-direction: column; box-sizing: border-box; padding-top: 12px;
+  border-radius: var(--lg-r-panel) var(--lg-r-panel) 0 0; background: var(--sheet); box-shadow: var(--rim), 0 -10px 30px rgb(10 12 30 / 42%); overflow: hidden; }
+#worldMapOverlay .world-map-destinations.searching { top: var(--head); }
+#worldMapOverlay .rainbow-find { position: relative; display: flex; flex: none; align-items: center; gap: 8px; height: 48px; margin: 0 12px; padding-left: 14px; }
+#worldMapOverlay .rainbow-find > svg { flex: none; width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; }
+#worldMapOverlay .rainbow-find > input { flex: 1; min-width: 0; width: auto; height: 100%; margin: 0; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; font: 500 16px/1.3 var(--glass-font); appearance: none; }
+#worldMapOverlay .rainbow-find > input::placeholder { color: #d5dbef; opacity: 1; }
+#worldMapOverlay .rainbow-find > input::-webkit-search-cancel-button { display: none; }
+#worldMapSearchClear { flex: none; width: 44px; height: 44px; font-size: 15px !important; }
+#worldMapOverlay :is(.rainbow-recent, .world-map-category-tabs) { display: flex; flex: none; align-items: center; gap: 6px; padding: 8px 12px 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+#worldMapOverlay :is(.rainbow-recent, .world-map-category-tabs)::-webkit-scrollbar { display: none; }
+#worldMapOverlay :is(.rainbow-recent, .world-map-category-tabs).hidden { display: none; }
+#worldMapOverlay .rainbow-recent > small { flex: none; color: var(--lg-ink-soft); font-size: 13px; }
+#worldMapOverlay .rainbow-recent > button { flex: none; height: 44px; padding: 0 12px; border-radius: var(--lg-r-field); background: rgb(58 124 240 / 34%); box-shadow: inset 0 0 0 1px rgb(168 208 255 / 55%); font-size: 14px; font-weight: 700; white-space: nowrap; }
+#worldMapOverlay .world-map-category-tabs > button { flex: none; height: 44px; padding: 0 13px; border-radius: 99px; background: var(--well); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 20%); font-weight: 600; white-space: nowrap; }
+#worldMapOverlay .world-map-category-tabs > button[aria-selected='true'] { background: rgb(255 255 255 / 24%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), inset 0 0 0 1px rgb(255 255 255 / 42%); font-weight: 700; }
+#worldMapOverlay .world-map-category-tabs small { margin-left: 4px; font-size: 13px; }
+#worldMapOverlay :is(.rainbow-head, .world-map-detail-heading) { display: flex; flex: none; align-items: center; min-height: 48px; padding: 4px 18px 0 4px; }
+#worldMapOverlay .rainbow-head.hidden { display: none; }
+#worldMapOverlay :is(.rainbow-head, .world-map-detail-heading) h3 { flex: 1; min-width: 0; font-size: 20px; font-weight: 700; line-height: 1.25; }
+#worldMapOverlay .rainbow-head > small { color: var(--lg-ink-soft); font-size: 14px; }
+#worldMapOverlay .rainbow-back { flex: none; width: 44px; height: 44px; font-size: 28px; line-height: 40px; }
+#worldMapOverlay .world-map-region-index-list { flex: 1; min-height: 0; margin-top: 4px; padding: 0 12px calc(env(safe-area-inset-bottom, 0px) + 12px); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 30%) transparent; }
+#worldMapOverlay .searching .world-map-region-index-list { padding-bottom: 45dvh; } /* the phone keyboard lies on the lower part */
+#worldMapOverlay :is(.world-map-destination, .rainbow-hit) { display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 100%; min-height: 62px; padding: 6px 0 6px 6px; border-bottom: 1px solid var(--hair); content-visibility: auto; contain-intrinsic-size: auto 62px; }
+/* The name takes the room it needs; the pictures that do not fit beside it wrap out of sight. */
+#worldMapOverlay .rainbow-open { flex: 1 1 auto; min-height: 48px; padding: 0; text-align: left; }
+#worldMapOverlay .rainbow-open small { width: 0; min-width: 100%; }
+#worldMapOverlay :is(.rainbow-open, .rainbow-hit) b { display: block; overflow: hidden; font-size: 16px; font-weight: 700; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+#worldMapOverlay :is(.rainbow-open, .rainbow-hit) small { display: block; overflow: hidden; color: var(--lg-ink-soft); font-size: 14px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+#worldMapOverlay .fits:is(small, b) { color: var(--fits); }
+#worldMapOverlay .rainbow-mobs { display: flex; flex: 0 9999 auto; flex-wrap: wrap; justify-content: flex-end; min-width: 35px; height: 38px; overflow: hidden; }
+#worldMapOverlay .rainbow-mobs:empty { display: none; }
+#worldMapOverlay .world-map-destination img { width: 34px; height: 38px; margin-left: 1px; object-fit: contain; image-rendering: pixelated; }
+#worldMapOverlay .world-map-destination.closed :is(.rainbow-open, .rainbow-mobs) { opacity: 0.72; }
+#worldMapOverlay .rainbow-go { flex: none; min-width: 62px; height: 44px; padding: 0 12px; font-size: 15px; font-weight: 700; }
+#worldMapOverlay .lg-key { position: relative; border-radius: var(--lg-r-key); background: var(--lg-key); box-shadow: 0 4px 12px rgb(8 24 70 / 34%); }
+#worldMapOverlay .rainbow-go.quiet { padding: 0 6px; color: var(--lg-ink-soft); font-size: 14px; font-weight: 500; }
+#worldMapOverlay .rainbow-section { padding: 10px 6px 4px; font-size: 16px; font-weight: 700; }
+#worldMapOverlay .rainbow-section small { margin-left: 8px; color: var(--lg-ink-soft); font-size: 13px; font-weight: 500; }
+#worldMapOverlay .rainbow-hit { gap: 10px; padding-right: 4px; text-align: left; }
+#worldMapOverlay .rainbow-hit > img { flex: none; width: 40px; height: 42px; object-fit: contain; image-rendering: pixelated; }
+#worldMapOverlay .rainbow-hit > span:not(.rainbow-item) { flex: 1; min-width: 0; }
+#worldMapOverlay .rainbow-hit em { flex: none; color: #cfe0ff; font-size: 14px; font-style: normal; font-weight: 600; }
+#worldMapOverlay .rainbow-more { width: 100%; min-height: 44px; color: #cfe0ff; font-weight: 600; }
+#worldMapOverlay .rainbow-note { padding: 14px 6px; color: var(--lg-ink-soft); }
+#worldMapOverlay .rainbow-item { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: rgb(255 255 255 / 90%); }
+#worldMapOverlay .rainbow-item img { width: 26px; height: 26px; object-fit: contain; image-rendering: pixelated; }
+#worldMapOverlay .rainbow-item.card { box-shadow: 0 0 0 2px #ffc78a; }
+#worldMapOverlay .rainbow-item.words { color: #1b2550; font-size: 12px; font-weight: 700; }
+
+/* ---- one map's page, over the list ---- */
+#worldMapOverlay .world-map-detail-backdrop { position: absolute; inset: 0; }
+#worldMapDetail { z-index: 3; }
+#worldMapDetail .world-map-teleport-info { display: flex; flex: none; flex-wrap: wrap; gap: 2px 12px; padding: 0 18px 8px; color: var(--lg-ink-soft); }
+#worldMapDetail .world-map-floor-buttons { display: flex; flex: none; gap: 6px; padding: 4px 14px 10px; overflow-x: auto; scrollbar-width: none; }
+#worldMapDetail .world-map-floor-buttons:empty { display: none; }
+#worldMapDetail .world-map-floor-button { flex: 1 0 auto; min-width: 58px; min-height: 48px; padding: 4px 8px; border-radius: 14px; background: var(--well); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 20%); font-weight: 700; line-height: 1.25; }
+#worldMapDetail .world-map-floor-button:not(.selected) { opacity: 0.86; }
+#worldMapDetail .world-map-floor-button small { display: block; color: var(--lg-ink-soft); font-size: 12px; font-weight: 500; }
+#worldMapDetail .world-map-floor-button.selected { background: rgb(255 255 255 / 24%); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 62%); }
+#worldMapDetail .rainbow-monsters { flex: 1; min-height: 0; padding: 0 14px; overflow: hidden auto; overscroll-behavior: contain; list-style: none; }
+#worldMapDetail .rainbow-monsters li { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 5px 4px; border-bottom: 1px solid var(--hair); }
+#worldMapDetail .rainbow-monsters li > :is(img, i) { flex: none; width: 46px; height: 48px; object-fit: contain; image-rendering: pixelated; }
+#worldMapDetail .rainbow-monsters li > span:not(.rainbow-drops) { flex: 1; min-width: 0; }
+#worldMapDetail .rainbow-monsters b { display: block; font-size: 16px; font-weight: 700; line-height: 1.25; }
+#worldMapDetail .rainbow-monsters li > span > small { white-space: nowrap; }
+#worldMapDetail .rainbow-monsters small { color: var(--lg-ink-soft); font-size: 13px; }
+#worldMapDetail .rainbow-drops { display: flex; flex: none; align-items: center; gap: 5px; }
+#worldMapDetail .controls { flex: none; padding: 10px 16px calc(env(safe-area-inset-bottom, 0px) + 14px); }
+#worldMapDetail .controls > button { width: 100%; min-height: 54px; font-size: 18px; font-weight: 700; }
+#worldMapDetail .controls > button:disabled { background: var(--well); color: var(--lg-ink-soft); font-size: 16px; opacity: 1; cursor: default; }
+
+/* ---- 前往？ The whole picture of 海姆達爾 stays; the words are on their own glass at the bottom. ---- */
+.world-map-confirm { position: fixed; z-index: 1200; inset: 0; display: grid; align-items: end; justify-items: center; box-sizing: border-box; padding: 12px 12px calc(env(safe-area-inset-bottom, 0px) + 22px);
+  background: linear-gradient(transparent 50%, rgb(20 18 40 / 84%)), url('/assets/ui-themes/rainbow-bridge/heim-musk-dall-idle.49fd488c8954.webp') center 20% / cover no-repeat #2a2338; color: var(--lg-ink); font: 500 15px/1.45 var(--glass-font); }
+.world-map-confirm.hidden { display: none; }
+.world-map-confirm-card { box-sizing: border-box; width: 100%; max-width: 420px; padding: 20px 18px 18px; border-radius: var(--lg-r-panel); background: rgb(38 36 62 / 92%); box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 52%), inset 0 0 0 1px rgb(255 255 255 / 20%), 0 16px 40px rgb(0 0 0 / 46%); }
+.world-map-confirm-card p { margin: 0; color: var(--lg-ink-soft); white-space: pre-line; }
+.world-map-confirm-card .world-map-confirm-question { margin-bottom: 6px; color: var(--lg-ink); font-size: 20px; font-weight: 700; line-height: 1.3; }
+.world-map-confirm-actions { display: flex; gap: 10px; margin-top: 16px; }
+.world-map-confirm-actions > button { flex: 1; min-height: 54px; border: 0; border-radius: var(--lg-r-key); font: 700 18px/1.2 var(--glass-font); cursor: pointer; touch-action: manipulation; }
+#worldMapConfirmCancel { background: rgb(9 12 28 / 50%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 24%); color: var(--lg-ink); }
+#worldMapConfirmSubmit { flex: 1.6; background: var(--lg-key); color: var(--lg-ink); }
+.world-map-confirm-actions > button:disabled { opacity: 0.6; cursor: default; }
+#worldMapArrivalToast { border: 0; border-radius: 99px; padding: 11px 20px; background: rgb(38 36 62 / 94%); box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 52%), inset 0 0 0 1px rgb(255 255 255 / 20%), 0 8px 24px rgb(0 0 0 / 40%); color: var(--lg-ink); font: 700 15px/1.3 var(--glass-font); }
+
+/* Waiting for the server with the page given back (styles.css puts the box in the corner): only the title, × and the notice. */
+#worldMapOverlay[data-travel-waiting='true'] { top: auto; border-radius: var(--lg-r-panel); }
+#worldMapOverlay[data-travel-waiting='true'] :is(.world-map-shell, .world-map-header, .world-map-notice) { position: static; }
+#worldMapOverlay[data-travel-waiting='true'] .world-map-shell { border-radius: var(--lg-r-panel); background: var(--sheet); box-shadow: var(--rim), 0 10px 30px rgb(10 12 30 / 42%); overflow: hidden; }
+#worldMapOverlay[data-travel-waiting='true'] .world-map-header { height: 52px; padding: 4px 8px 0 18px; background: none; }
+#worldMapOverlay[data-travel-waiting='true'] .world-map-notice { margin: 0 12px 14px; }
+
+@media (max-width: 360px) {
+  #worldMapOverlay .rainbow-open b { font-size: 15px; }
+  #worldMapDetail .rainbow-monsters .rainbow-item:nth-child(n + 4) { display: none; }
+  #worldMapOverlay .world-map-category-tabs > button { padding: 0 11px; }
+}
+/* Wide: the map on the left, the list on the right. */
+@media (min-width: 701px) {
+  #worldMapOverlay { --side: clamp(340px, 34vw, 440px); }
+  #worldMapOverlay .world-map-stage { inset: 0 var(--side) 0 0; height: auto; padding-bottom: 0; }
+  #worldMapOverlay .world-map-header { right: var(--side); }
+  #worldMapOverlay .rainbow-you.afloat { bottom: 8px; }
+  #worldMapOverlay .world-map-shell { background: var(--sheet); }
+  #worldMapOverlay :is(.world-map-destinations, .world-map-destinations.searching), #worldMapDetail { inset: 0 0 0 auto; width: var(--side); padding-top: calc(env(safe-area-inset-top, 0px) + 14px); border-radius: 0; background: var(--sheet); box-shadow: inset 1px 0 0 rgb(255 255 255 / 24%), -8px 0 26px rgb(10 12 30 / 34%); }
+  #worldMapOverlay .searching .world-map-region-index-list { padding-bottom: 12px; }
+}
+@media (min-width: 701px) and (hover: hover) {
+  #worldMapOverlay .map-zoom-controls { display: flex; top: auto; bottom: 16px; right: 16px; }
+  #worldMapOverlay .map-zoom-controls button { width: 40px; height: 40px; border-radius: 50%; background: rgb(24 26 48 / 80%); box-shadow: var(--rim); font-size: 18px; }
+  #worldMapOverlay .rainbow-cell:hover > span { filter: brightness(1.2); }
+}
