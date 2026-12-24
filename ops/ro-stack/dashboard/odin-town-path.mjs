@@ -1,11 +1,11 @@
 // G8L-211 會生活的城鎮：路怎麼走、人在哪裡（只有幾何，沒有畫面）。產生器（scripts/gen-town-life.mjs）離線驗每一條路，頁面用同一份算式走，兩邊不會不一樣。
-// 原廠對照：Legacy 走路是一格一格直線、面向八方位（Renderer/Entity/EntityWalk.js:671-840）。小路也只用八方位的直線，圖和走的方向才對得上；只把轉角切圓、靠右走，看起來像人不像棋子。
+// 原廠對照：Legacy 走路是一格一格直線、面向八方位（Renderer/Entity/EntityWalk.js:671-840）。小路也只用八方位的直線，圖和走的方向才對得上；只把彎道拉順、靠右走，看起來像人不像棋子。
 // 面向：0 南、順時針（EntityRender.js:796-800）。位置：整數＝格子中心，和 entity.position 相同。
 export const WALK = Object.freeze({
-  side: 0.35, round: 1.8, // 靠右幾格、轉角從幾格前開始彎
+  side: 0.35, ease: 30, // 靠右幾格、彎道拉順幾遍（30 遍＝90 度的彎攤在約 4 格裡）
   ramp: 400, // 起步、停步各用多久加減速（毫秒）
   spin: 70, // 原地每轉 45 度用多久
-  into: 1.3, fade: 600, // 進門多走幾格、淡出淡入多久
+  fade: 600, // 進出門淡出淡入多久
 });
 export const STEP = Object.freeze([[0, -1], [-1, -1], [-1, 0], [-1, 1], [0, 1], [1, 1], [1, 0], [1, -1]]);
 const EIGHTH = Math.PI / 4, TAU = Math.PI * 2;
@@ -69,46 +69,50 @@ function joint(open, lane, x, y) {
   }
   return best;
 }
+// 走過頭又折回來的剪掉：後面有一格就在旁邊（跨得過去），中間那一圈不走
+function straighten(free, corner) {
+  const p = [], out = [];
+  for (let k = 0; k < corner.length; k += 2) {
+    const x = corner[k], y = corner[k + 1];
+    if (!k) { p.push([x, y]); continue; }
+    while (p.at(-1)[0] !== x || p.at(-1)[1] !== y) { const [u, v] = p.at(-1); p.push([u + Math.sign(x - u), v + Math.sign(y - v)]); }
+  }
+  const beside = ([x, y], [u, v]) => Math.abs(x - u) <= 1 && Math.abs(y - v) <= 1 && free(x, v) && free(u, y);
+  for (let i = 0; i < p.length;) {
+    out.push(...p[i]);
+    let j = p.length - 1; while (j > i + 1 && !beside(p[i], p[j])) j--;
+    i = i === p.length - 1 ? p.length : Math.max(j, i + 1);
+  }
+  return out;
+}
 // 位子 a → 小路 → 位子 b，兩頭各自抄近路接上（小路本身從 a 走到 b，所以一定接得上）。open(x, y, 自己的 x, y)：近路能不能經過這裡。回折點
-export function join(open, lane, a, b) {
-  const on = joint(open, lane, a[0], a[1]), back = flip([on[0], on[1], ...lane.slice(on[2])]), off = joint(open, back, b[0], b[1]);
+export function join(free, open, way, a, b) {
+  const lane = straighten(free, way), on = joint(open, lane, a[0], a[1]), back = flip([on[0], on[1], ...lane.slice(on[2])]), off = joint(open, back, b[0], b[1]);
   return [a[0], a[1], ...flip([b[0], b[1], off[0], off[1], ...back.slice(off[2])])];
 }
 
-// 折點 → 真的走的線：轉角切圓、靠右（side 可以是負的＝靠左；頭尾兩格內慢慢移過去）、每半格一點，一路有一點站不住就回 null。
-// before、after：進出門時屋裡那一點，不檢查站不站得住。turns：走到第幾格換成哪個面向（差超過 30 度才換，不會左右抖）
-export function trace(free, corner, side = WALK.side, before = null, after = null) {
-  const X = [corner[0]], Y = [corner[1]], last = corner.length - 2;
-  const put = (x, y) => { if (far(X[X.length - 1], Y[Y.length - 1], x, y) > 0.02) { X.push(x); Y.push(y); } };
-  const line = (x, y) => { const k = X.length - 1, ax = X[k], ay = Y[k], n = Math.ceil(far(ax, ay, x, y) * 2); for (let i = 1; i <= n; i++) put(ax + (x - ax) * i / n, ay + (y - ay) * i / n); };
-  for (let k = 2; k < last; k += 2) {
-    const bx = corner[k], by = corner[k + 1], ax = corner[k - 2] - bx, ay = corner[k - 1] - by, cx = corner[k + 2] - bx, cy = corner[k + 3] - by, la = far(0, 0, ax, ay), lc = far(0, 0, cx, cy);
-    if (la < 0.05 || lc < 0.05) continue;
-    let arc = null;
-    for (let r = Math.min(WALK.round, la / 2, lc / 2); r > 0.15 && !arc; r /= 2) {
-      arc = [];
-      for (let i = 0; i <= 6 && arc; i++) {
-        const u = i / 6, a = (1 - u) * (1 - u) * r / la, c = u * u * r / lc, x = bx + ax * a + cx * c, y = by + ay * a + cy * c;
-        if (free(x, y)) arc.push(x, y); else arc = null;
-      }
-    }
-    if (!arc) { line(bx, by); continue; }
-    line(arc[0], arc[1]);
-    for (let i = 2; i < arc.length; i += 2) put(arc[i], arc[i + 1]);
+// 折點 → 真的走的線：每半格一點、彎道拉順、靠右（side 可以是負的＝靠左；頭尾兩格內慢慢移過去），一路有一點站不住就回 null。
+// turns：走到第幾格換成哪個面向（差超過 30 度才換，不會左右抖）
+export function trace(free, corner, side = WALK.side) {
+  const X = [corner[0]], Y = [corner[1]];
+  for (let k = 2; k < corner.length; k += 2) {
+    const ax = corner[k - 2], ay = corner[k - 1], dx = corner[k] - ax, dy = corner[k + 1] - ay, n = Math.ceil(far(0, 0, dx, dy) * 2);
+    for (let i = 1; i <= n; i++) { X.push(ax + dx * i / n); Y.push(ay + dy * i / n); }
   }
-  line(corner[last], corner[last + 1]);
   if (X.length < 2) return null;
+  for (let i = 0; i < WALK.ease; i++) for (let k = 1; k < X.length - 1; k++) { // 拉順：每一點往前後兩點的中間靠，彎就慢慢張開；靠過去會站不住的點不動
+    const x = X[k] / 2 + (X[k - 1] + X[k + 1]) / 4, y = Y[k] / 2 + (Y[k - 1] + Y[k + 1]) / 4;
+    if (free(x, y)) { X[k] = x; Y[k] = y; }
+  }
   if (side) shift(X, Y, side);
   for (let k = 0; k < X.length; k++) if (!free(X[k], Y[k])) return null;
-  if (before) { X.unshift(before[0]); Y.unshift(before[1]); }
-  if (after) { X.push(after[0]); Y.push(after[1]); }
   const n = X.length, s = new Float32Array(n), turns = [];
-  for (let k = 1, d = -1; k < n; k++) {
-    const dx = X[k] - X[k - 1], dy = Y[k] - Y[k - 1];
-    s[k] = s[k - 1] + far(0, 0, dx, dy);
-    if (d >= 0 && bent(Math.atan2(dy, dx), Math.atan2(STEP[d][1], STEP[d][0])) <= Math.PI / 6) continue;
+  for (let k = 1, d = -1, at = -1; k < n; k++) {
+    s[k] = s[k - 1] + far(X[k - 1], Y[k - 1], X[k], Y[k]);
+    const e = Math.min(n - 1, k + 1), dx = X[e] - X[k - 1], dy = Y[e] - Y[k - 1]; // 看前後約一格的走向
+    if (d >= 0 && (s[k - 1] - at < 0.4 || bent(Math.atan2(dy, dx), Math.atan2(STEP[d][1], STEP[d][0])) <= Math.PI / 6)) continue;
     const to = heading(dx, dy);
-    if (to !== d) turns.push(s[k - 1], d = to);
+    if (to !== d) { turns.push(s[k - 1], to); d = to; at = s[k - 1]; }
   }
   return { x: Float32Array.from(X), y: Float32Array.from(Y), s, n, len: s[n - 1], turns, k: 1 };
 }
@@ -152,17 +156,22 @@ export function gone(cells, ms, u) {
   return (u - r / 2) / ms;
 }
 
+// 貓是整隻跳著走：一跳 hop 格，只有騰空那四成時間在前進，落地時不動（不然整隻貼地滑）
+function leap(s, hop) {
+  const n = Math.floor(s / hop), u = Math.min(1, Math.max(0, (s / hop - n - 0.3) / 0.4));
+  return (n + u * u * (3 - 2 * u)) * hop;
+}
 // 行程的一段：
 //   站：{ k: 0, t0, t1, x, y, d 面向, was 前一刻的面向, looks: [時刻, 改看哪, …] }
-//   走：{ k: 1, t0, t1, p 哪條線, a → b 第幾格, ms 每格毫秒, fit 腳步倍率（停下時剛好併腿）, out 從門出來, in 走進門 }
+//   走：{ k: 1, t0, t1, p 哪條線, a → b 第幾格, ms 每格毫秒, fit 腳步倍率（停下時剛好併腿）, hop 一跳幾格, out 從門出來, in 走進門 }
 //   在屋裡：{ k: 2, t0, t1 }
 // 那一刻的樣子寫進 out：on 看不看得到、a 透明度、go 正在走、x、y、d、s 腳步走了幾格
 export function pose(seg, t, out) {
   out.on = seg.k !== 2; out.a = 1; out.go = seg.k === 1; out.s = 0;
   if (seg.k === 1) {
-    const s = seg.a + gone(seg.b - seg.a, seg.ms, t - seg.t0);
-    along(seg.p, s, out);
-    out.s = (s - seg.a) * seg.fit;
+    const s = gone(seg.b - seg.a, seg.ms, t - seg.t0);
+    along(seg.p, seg.a + (seg.hop ? leap(s, seg.hop) : s), out);
+    out.s = s * seg.fit;
     if (seg.in) out.a = Math.min(1, Math.max(0, (seg.t1 - t) / WALK.fade));
     if (seg.out) out.a = Math.min(out.a, Math.max(0, (t - seg.t0) / WALK.fade));
     return out;

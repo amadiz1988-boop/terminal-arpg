@@ -42,6 +42,7 @@ import { contextOptions, sameUniforms, shellGl, watchContext } from './odin-rbl-
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { eyeProjection } from './odin-hunt-director.mjs';
 import { createTwChatter, createTwGate, aheadLooks, freeLook, keepLooks, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js'; import { installSpriteSmooth } from './odin-rbl-sprite-smooth.mjs'; installSpriteSmooth({ api: WebGL, Batch: SpriteBatch, Renderer: SpriteRenderer }); import { installLazyPost } from './odin-rbl-post-lazy.mjs'; const lazyPost = installLazyPost({ PostProcess, keep: () => !balance.idle }); import { installGroundFree } from './odin-rbl-ground-free.mjs'; installGroundFree({ Ground, Texture }); // G8L-211 mem-budget B：怪物／NPC 索引圖的 LINEAR 著色器（在 odin-gfx 注入之前裝）；C：後製緩衝用到才建；E：地面拼圖畫布上傳後放掉
+import { createTownLife, lifeChoice } from './odin-town-life.mjs'; import { serverNow } from './odin-gfx-sky.mjs'; // G8L-211 會生活的城鎮（先關著，?life=new）
 import OccluderFade from './vendor/rbl/Renderer/Map/OccluderFade.js'; import { installOccluderAsk } from './odin-occluder-ask.mjs'; const occluderAsk = installOccluderAsk({ OccluderFade, Camera, loading: texturesLoading }); // FPS-4 a（12/23）：主角有沒有被擋住，少問幾次
 import { installHunt } from './odin-hunt-stage.mjs'; import { countGl, live } from './odin-hunt-diary.mjs'; import { installStageGfx, installStageWeather } from './odin-gfx-stage.mjs'; import { createBalance } from './odin-balance.mjs'; import { noteLevel } from './odin-balance-feed.mjs'; import { installStageGlass } from './odin-glass-stage.mjs'; // G8L-211 畫面增強（第三段：鏡頭玻璃層）
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
@@ -392,10 +393,14 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // frame; the sky, the numbers, the depth of field, the lens are odin-cinema-stage.mjs's). The first version (odin-immersive.mjs, odin-film.mjs) is kept, sealed, not called.
   if (!twSound) { const twMobs = twMobIds(tables?.npc); twSound = installTwMobSound({ EntityManager, Client, each: cb => EntityManager.forEach(cb), isTw: entity => entity?.objecttype === Entity.TYPE_MOB && twMobs.has(entity._job) }); } // G8L-211 R5 天翼怪受擊音效進場就備好（odin-tw-mob-sound.mjs）
   if (!twDamage) { const twMobs = twMobIds(tables?.npc); twDamage = installTwDamage({ Damage, SpriteRenderer, EntityManager, Sound: SoundManager, DB, isTw: entity => entity?.objecttype === Entity.TYPE_MOB && twMobs.has(entity._job), load: () => loadTwDamage(), upload: uploadTwDamage }); } if (!mobHpBar) mobHpBar = installMobHpBar({ EntityManager, Entity, load: name => globalThis.CommandTracking.readClassicAsset('/ro/data/map-info/' + encodeURIComponent(name) + '.json', {cache: 'default'}) }); if (!mobSwarm) { mobSwarm = installMobSwarm({ Damage, EffectManager, Entity, cap: () => balance.effects(), self: () => Session.AID }); installEffectKeep({ EffectManager }); } /* G8L-211 海量怪 P2（R3：特效類別演完先留 10 秒不重編）：怪身上的傷害數字／戰鬥特效上限＋低幀降級（odin-mob-swarm.mjs；在天翼數字之外包，兩種數字一起算） */ /* G8L-211 海量怪 P1（D-MOB-HPBAR）：一般怪血條只在畫面內怪少時顯示，精英照舊；精英名單＝該圖 map-info，換圖讀一次（odin-mob-hpbar.mjs） */ const immersive = (hunt = installHunt({ balance, layered: () => gfx.layered() || glass.on(), storm: () => glass?.storm() === true, cast: () => strike?.busy() === true, loading: () => loading(), busy: () => busy, away: () => away, lens: fov => lens(fov), panel: () => fitted, exploring, where: () => ({ map, gfx: gfx?.diagnostics?.().level }), scene: gl => lazyPost.scene(gl) })); // 城鎮導覽只在探索（待機）時播（DESIGN-CINEMA §5.1 第一列）. G8L-211 TW numbers (odin-tw-damage.mjs) once per page, before the cinema's and the glass's wraps of Damage.render: a close view scales them, the glass defers them
-  const chatter = createTwChatter({ each: cb => EntityManager.forEach(cb), hero: () => Session.Entity, emit: event => feed?.local(event), release: job => freeLook(Renderer.getContext(), ['.spr', '.act'].map(ext => DB.getBodyPath(job, 0) + ext), MemoryManager), hold: (job, on) => { for (const ext of ['.spr', '.act']) unwornLooks[on ? 'add' : 'delete'](DB.getBodyPath(job, 0) + ext); } }); // G8L-211 R4/R6 odin-tw-chatter.mjs
+  // G8L-211 會生活的城鎮：名單上的天翼 NPC 照當天的行程走（odin-town-life.mjs）。關著＝null，下面每一處都和以前一樣。走動的人不參加站著的人的隨機表情（那一段動作對他們是走路）
+  const lookPath = cls => DB.getBodyPath(cls, 0), life = lifeChoice() ? createTownLife({ map: HUB_NPCS.map, clock: () => serverNow(), hero: () => Session.Entity, camera: () => Camera.direction, get: id => EntityManager.get(id), drop: id => EntityManager.remove(id), emit: event => feed?.local(event), evict: id => feed?.evict(id), restore: event => feed?.restore(event),
+    height: (x, y) => Altitude.getCellHeight(x, y), path: lookPath, loaded: cls => lookDecoded(MemoryManager, lookPath(cls)), decode: (cls, done) => lookIdle(() => preloadLooks({ rows: [[cls, 0, 0, lookPath(cls)]], at: [0, 0], client: Client, pack: packLook, idle: lookIdle, done })), seats: () => feed?.room?.() ?? Infinity, idle: lookIdle, warn: (...a) => globalThis.console?.warn?.(...a) }) : null;
+  const hubRows = (name, at) => (name !== HUB_NPCS.map ? [] : life?.rows(HUB_NPCS.npcs, at) ?? HUB_NPCS.npcs);
+  const chatter = createTwChatter({ each: cb => EntityManager.forEach(life ? one => { cb(life.owns(one) ? { GID: one.GID, job: one.job } : one); } : cb), hero: () => (life?.loud() ? null : Session.Entity), emit: event => { life?.heard(); return feed?.local(event); }, release: job => freeLook(Renderer.getContext(), ['.spr', '.act'].map(ext => DB.getBodyPath(job, 0) + ext), MemoryManager), hold: (job, on) => { for (const ext of ['.spr', '.act']) unwornLooks[on ? 'add' : 'delete'](DB.getBodyPath(job, 0) + ext); } }); // G8L-211 R4/R6 odin-tw-chatter.mjs
   let shown = -1; // 上一格的 drawn：這一格場景沒畫（諸神黃昏斷界定格約 7 秒，odin-strike-stage.mjs freeze），回來那格的長間隔不是卡，平衡器不算它（導演鏡頭同一件事：reel.froze）
   function minimapFrame(tick) {
-    immersive.frame(tick);
+    immersive.frame(tick); life?.frame();
     chatter.frame(tick); twSound.frame(tick); feed?.admit(tick); // TW emotions / feature actions, then the next waiting TW NPC (odin-tw-chatter createTwGate)
     if (drawn === shown) balance.hold(1, performance.now()); shown = drawn;
     const pos = Session.Entity?.position;
@@ -468,7 +473,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   }
   Background.host = () => Renderer.canvas;
   loading = () => texturesLoading() || looks !== null || gfx?.baking?.() === true; // 畫質平衡器：這段的長格是在載圖，不是畫質太重
-  Background.shown = () => want; Background.settled = () => !feed?.twWaiting?.() && !texturesLoading() && (!Background.behind || (!looks && !gfx?.baking?.())); // r5: a map just entered stays black till its decoded TW NPCs are in (Background hold); r8: and its textures; r9: behind the eye's loading page, the looks in sight decoded (preloadLooks) and the bake on the GPU too
+  Background.shown = () => want; Background.settled = () => !life?.waiting() && !feed?.twWaiting?.() && !texturesLoading() && (!Background.behind || (!looks && !gfx?.baking?.())); // r5: a map just entered stays black till its decoded TW NPCs are in (Background hold); r8: and its textures; r9: behind the eye's loading page, the looks in sight decoded (preloadLooks) and the bake on the GPU too
   Object.assign(Guild, { EntityManager, Texture });
   // The eye's idle mouse point: NaN, inside no rectangle. Its Mouse is the Controls shell (point 0, 0), and Legacy's hover pick (MapRenderer.js:418-421,
   // turned on again by every teleport and map load, :254, :658) found any sprite over the canvas's corner and threw out the rest of each frame (R18 實掛).
@@ -507,7 +512,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // Leave the map as Legacy leaves it (Engine/MapEngine.js:864-866, :169); the canvas stays where the eye put it.
   function leave(keep = false) {
     if (map === null) return;
-    marked = null; // the walk's marker belongs to the map it was on
+    marked = null; life?.clear(); // the walk's marker belongs to the map it was on
     onLoading?.(false); // a load given up (closed, failed, 地圖準備中) gives the stick back
     if (occluderWas !== null) { GraphicsSettings.occluderFade = occluderWas; occluderWas = null; } // give back the player's own setting
     follower = null;
@@ -561,7 +566,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     Session.Entity.set({ objecttype: Entity.TYPE_PC, GID: at.id, ...appearance, PosDir: [at.x, at.y, at.dir], speed: at.spd, clevel: at.lv, state: at.st });
     dressHero(Session.Entity, tuple);
     MapRenderer.onLoad = () => {
-      ready = true; if (!teleport) drawn = 0; looks ??= preloadLooks({ rows: map === HUB_NPCS.map ? HUB_NPCS.npcs : [], at: [self.x, self.y], client: Client, pack: packLook, idle: lookIdle, done: () => { looks = null; } }); // MapRenderer.js:607 has just asked BGM.play for this map. R7: a base that loaded the map itself decodes the looks in sight too (prime)
+      ready = true; if (!teleport) drawn = 0; looks ??= preloadLooks({ rows: hubRows(map, [self.x, self.y]), at: [self.x, self.y], client: Client, pack: packLook, idle: lookIdle, done: () => { looks = null; } }); // MapRenderer.js:607 has just asked BGM.play for this map. R7: a base that loaded the map itself decodes the looks in sight too (prime)
       musicPlayback();
       Session.Entity.set({ PosDir: [self.x, self.y, self.dir], GID: Session.AID });
       EntityManager.add(Session.Entity);
@@ -581,7 +586,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // A new base of the map already entered is Legacy's own same-map teleport (MapRenderer.setMap: EntityManager.free, then onLoad).
     // bridge-hold: a map still loading is this base's (a primed destination: its onLoad is now this one) or is let go, as setMap ignores a call while loading (:151).
     if (MapRenderer.loading && map !== frame.map) MapRenderer.cancelLoad();
-    map = frame.map; mobHpBar.map(map);
+    map = frame.map; mobHpBar.map(map); life?.enter(map);
     queue = []; if (Background.reveal && !opening) Background.cover(); // r6: another map (not the eye opening, its own wait screen): black from its load on, lifted by its reveal
     // setMap's loading step takes the canvas off document.body (Renderer.remove); the eye's layer is not body, so it steps aside meanwhile.
     // An earlier map's reveal may still be fading, its veil the canvas's next sibling: setLoading takes the veil away (Background.js), so it goes first.
@@ -601,7 +606,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     played = false; armPark(); looks?.(); looks = null; chatter.flush(); map = name; ready = false; parked = true; drawn = 0; // ready() stays false: nothing of it is drawn until a base enters it
     Session.Entity ??= new Entity(); // Sky.setUpCloudData lays the clouds around the hero (Sky.js:112-128); enter makes the real one
     MapRenderer.onLoad = () => { // a base entering meanwhile has put its own onLoad in place of this one
-      ready = true; looks = preloadLooks({ rows: name === HUB_NPCS.map ? HUB_NPCS.npcs : [], at: HUB_NPCS.arrival, client: Client, pack: packLook, idle: lookIdle, done: () => { looks = null; } }); // R7: then the looks of the NPCs in sight of the arrival (odin-tw-chatter); mapState stays 'loading' meanwhile
+      ready = true; looks = preloadLooks({ rows: hubRows(name, HUB_NPCS.arrival), at: HUB_NPCS.arrival, client: Client, pack: packLook, idle: lookIdle, done: () => { looks = null; } }); // R7: then the looks of the NPCs in sight of the arrival (odin-tw-chatter); mapState stays 'loading' meanwhile
       // onMapComplete starts the frame loop right after this (MapRenderer.js:646-647): stopped again as leave(true) stops a kept map. r7: its reveal (:650) is no one's yet: the cover stays.
       queueMicrotask(() => { Renderer.stop(); BGM.stop(); SoundManager.stop(); armPark(); if (covered) Background.cover(); });
     };
@@ -624,7 +629,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
         globalThis.console?.warn?.('Odin Legacy stage failed', error);
         try { leave(); } catch { map = null; }
       };
-      const apply = event => { Session.serverTick = event.at; immersive.event(event, Renderer.tick); const out = gate.pass(event); return out.length ? out.map(one => packets.feed(one)).some(Boolean) : true; }; // a waiting TW entry is taken, not drawn yet
+      const apply = event => { Session.serverTick = event.at; immersive.event(event, Renderer.tick); if (life?.take(event)) return true; const out = gate.pass(event); return out.length ? out.map(one => packets.feed(one)).some(Boolean) : true; }; // a waiting TW entry is taken, not drawn yet
       const own = {
         // Runs inside the lane's apply step (rift-core listen): a failure here leaves Legacy's map for the session (the eye shows 地圖準備中
         // instead) and never reaches the lane.
@@ -648,6 +653,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
           leave(true);
         },
         diagnostics: () => ({ map, failed: failed ? String(failed) : null, ...packets.diagnostics(), tw: gate.counts() }),
+        evict: id => { gate.pass({ e: 'out', id }); EntityManager.remove(id); }, restore: event => { if (own === feed && !failed) for (const one of gate.pass(event)) packets.feed(one); }, // 會生活的城鎮：收掉、還原伺服器送來的那一位
         local: event => own === feed && !failed && map !== null && !parked && !queue && packets.feed(event), // a picture-only event (odin-tw-chatter)
         admit: now => { if (own === feed && !failed && map !== null && !parked && !queue) try { for (const event of gate.admit(now)) packets.feed(event); } catch (error) { fail(error); } }, twWaiting: () => gate.waiting(), // in minimapFrame
       };
@@ -670,7 +676,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     // picture goes (Renderer/MapRenderer.js:193-232, :630-650). The destination is loaded so while the film plays and kept as a closed eye keeps its map
     // (one map); the base that follows enters it as the same map (enter: no reload). mapState(name): 'ready', 'loading', or null (not this map: failed, replaced).
     mapState: name => (map !== name ? null : ready && !looks ? 'ready' : 'loading'), prime,
-    primeLooks(name) { if (!ahead && name === HUB_NPCS.map && scope?.maps?.includes(name) && map !== name) { boot(mapAlias); ahead = aheadLooks(keptLooks, { rows: HUB_NPCS.npcs, at: HUB_NPCS.arrival, client: Client, pack: packLook, idle: lookIdle }); } }, // r4 (user 12/09 「利用這個畫面去載該載的東西」): a hero elsewhere at login (prime covers one on the tree) gets the World Tree's looks decoded behind the logo all the same (odin-tw-chatter aheadLooks). Once a page.
+    primeLooks(name) { if (!ahead && name === HUB_NPCS.map && scope?.maps?.includes(name) && map !== name) { boot(mapAlias); ahead = aheadLooks(keptLooks, { rows: hubRows(name, HUB_NPCS.arrival), at: HUB_NPCS.arrival, client: Client, pack: packLook, idle: lookIdle }); } }, // r4 (user 12/09 「利用這個畫面去載該載的東西」): a hero elsewhere at login (prime covers one on the tree) gets the World Tree's looks decoded behind the logo all the same (odin-tw-chatter aheadLooks). Once a page.
     looksAhead: () => ahead?.() ?? null, // { loaded, total } bytes while primeLooks runs (the logo's bar and hold), else null
     loading: () => MapRenderer.loading === true, // R5: Legacy's map requests are under way (the opening preload waits: opening-preload.mjs busy)
     loadingImage: () => Background.picture(), // a loading picture for the eye's wait screen once the hold has run out (odin-eye.js preparing)
