@@ -1157,7 +1157,12 @@ html.odin-fs #game .combat-window > .odin-minimap { top: calc(8px + env(safe-are
 #game #cardArtPreview #itemDetailArt:not([hidden]) { grid-area: 1 / 1 / span 4; align-self: start; }
 #game #cardArtPreview #itemDetailArt:not([hidden]) ~ :is(#itemDetailName, #itemDetailStats) { grid-column: 2; }
 #game #cardArtPreview .ro-item-detail-image { max-height: 140px; border-radius: 14px; }
-#game #cardArtPreview .ro-item-detail-art--cut { background: radial-gradient(closest-side, rgb(214 226 255 / 36%), transparent); }
+#game #cardArtPreview :is(.ro-item-detail-art--cut, .ro-item-detail-art:has(> [src*='/client/collection/'])) { background: radial-gradient(closest-side, rgb(214 226 255 / 36%), transparent); }
+/* No cut-out copy: the white paper melts into the same light, no hard edge. */
+#game #cardArtPreview .ro-item-detail-image[src*='/client/collection/'] {
+  mask: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent), linear-gradient(transparent, #000 12%, #000 88%, transparent);
+  mask-composite: intersect;
+}
 #game #cardArtPreview .ro-item-detail-art--cut .ro-item-detail-image { border-radius: 0; background: none; }
 #game #cardArtPreview .ro-item-detail-art--fallback .ro-item-detail-image { background: rgb(214 224 244 / 34%); }
 #game #cardArtPreview .ro-item-detail-name { color: var(--lg-ink); font: 700 18px/1.3 system-ui, sans-serif; }
