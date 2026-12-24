@@ -56,7 +56,12 @@ export const GROUND_UPLOAD_SWAPS = Object.freeze([
   [/const atlasWidth = WebGL\.toPowerOfTwo\(textureCols \* 258\);/, 'const atlasWidth = textureCols * 258;'],
   [/const atlasHeight = WebGL\.toPowerOfTwo\(Math\.ceil\(Math\.sqrt\(count\)\) \* 258\);/, 'const atlasHeight = Math.ceil(Math.sqrt(count)) * 258;'],
   // phone-std A2：一個面 4 點、每點 36 位元組＋編號（odin-rbl-worker-loads.mjs packGround）
-  [/let _buffer = null;/, 'let _buffer = null, _g8lIndex = null, _g8lUv = null, _g8lChunks = null, _g8lVao = null;'],
+  [/let _buffer = null;/, 'let _buffer = null, _g8lIndex = null, _g8lUv = null, _g8lChunks = null, _g8lVao = null, _g8lWhole = false, _g8lUse = null;'],
+  // C8：地面貼圖全都沒洞（_g8lWhole，去背時順便看過，odin-rbl-textures.mjs）、沉浸時，換成不會丟點的那一份程式畫（odin-map-chunks.mjs plainOf）；用哪一份由 odin-gfx.mjs 每格說（g8lUse）
+  [/_program = WebGL\.createShaderProgram\(gl, _vertexShader, _fragmentShader\);/, '_program = WebGL.createShaderProgram(gl, _vertexShader, _fragmentShader);\n\t\t_program.g8lMake = () => WebGL.createShaderProgram(gl, _vertexShader, _fragmentShader, true);'],
+  [/const uniform = _program\.uniform;\n\tconst attribute = _program\.attribute;\n\n\tgl\.useProgram\(_program\);/, 'const { uniform, attribute } = (_g8lUse ??= _program);\n\n\tgl.useProgram(_g8lUse);'],
+  [/let loaded = 0;\n/, 'let loaded = 0, g8lWhole = true;\n\t_g8lWhole = false;\n'],
+  [/if \(\+\+loaded === count\) \{\n/, 'g8lWhole &&= success && this.g8lWhole === true;\n\t\tif (++loaded === count) {\n\t\t\t_g8lWhole = g8lWhole;\n'],
   [/\t\/\/ Enable all attributes\n/, VAO_OPEN], [VAO_DONE, '\tgl.bindVertexArray(null);\n'],
   // FPS-8：背景切好塊的（odin-map-chunks.mjs）每格照鏡頭挑、只送看得到的；沒有切塊資料才整份編號傳一次、每格整張畫
   [/gl\.bufferData\(gl\.ARRAY_BUFFER, data\.mesh, gl\.STATIC_DRAW\);/, 'gl.bufferData(gl.ARRAY_BUFFER, data.quads, gl.STATIC_DRAW);\n\t_g8lChunks = g8lCreateChunks(data.chunks);\n\tif (!_g8lChunks) {\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex = gl.createBuffer());\n\t\tgl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.index, gl.STATIC_DRAW);\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);\n\t}\n\t_g8lUv = data.uv;\n\tdata.quads = data.index = data.chunks = null;'],
@@ -67,9 +72,9 @@ export const GROUND_UPLOAD_SWAPS = Object.freeze([
   [/gl\.vertexAttribPointer\(attribute\.aTileColorCoord, 2, gl\.FLOAT, false, 12 \* 4, 10 \* 4\);/, 'gl.vertexAttribPointer(attribute.aTileColorCoord, 2, gl.UNSIGNED_SHORT, true, 36, 32);\n\t}\n\tgl.uniform4f(uniform.uG8lUv, _g8lUv[0], _g8lUv[1], _g8lUv[2], _g8lUv[3]);\n\tgl.uniform2f(uniform.uG8lTile, _g8lUv[4], _g8lUv[5]);'],
   [/gl\.drawArrays\(gl\.TRIANGLES, 0, _vertCount\);/, 'if (_g8lChunks) {\n\t\t_g8lChunks.draw(gl, _g8lChunks.pick(gl, modelView, projection));\n\t} else {\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex);\n\t\tgl.drawElements(gl.TRIANGLES, _vertCount, gl.UNSIGNED_INT, 0);\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);\n\t}'],
   [/gl\.deleteBuffer\(_buffer\);\n\t\t_buffer = null;/, 'gl.deleteBuffer(_buffer);\n\t\tgl.deleteBuffer(_g8lIndex);\n\t\tgl.deleteVertexArray(_g8lVao);\n\t\t_g8lChunks?.free(gl);\n\t\t_buffer = _g8lIndex = _g8lChunks = _g8lVao = null;'],
-  [/getShadowFactor: getShadowFactor\n\};/, 'getShadowFactor: getShadowFactor,\n\t// 這張圖的地面切塊與頂點（介面見 odin-map-chunks.mjs 檔頭）：別的著色器要畫地面用\n\tget g8lMesh() {\n\t\treturn _g8lChunks && { chunks: _g8lChunks, vertices: _buffer, stride: 36 };\n\t}\n};'],
+  [/getShadowFactor: getShadowFactor\n\};/, 'getShadowFactor: getShadowFactor,\n\tg8lUse: (gl, plain) => (_g8lUse = (plain && _g8lWhole && g8lPlainOf(gl, _program)) || _program),\n\tg8lClear: (gl, modelView, projection) => _g8lWhole && _g8lChunks?.pick(gl, modelView, projection).clear === true, // 俯視：鏡頭裡的地面全都不透明（貼圖沒洞、格色也不透明）\n\t// 這張圖的地面切塊與頂點（介面見 odin-map-chunks.mjs 檔頭）：別的著色器要畫地面用\n\tget g8lMesh() {\n\t\treturn _g8lChunks && { chunks: _g8lChunks, vertices: _buffer, stride: 36 };\n\t}\n};'],
 ]);
-const chunksImport = `import { createChunks as g8lCreateChunks } from '../../../../odin-map-chunks.mjs';\n`;
+const chunksImport = `import { createChunks as g8lCreateChunks, plainOf as g8lPlainOf } from '../../../../odin-map-chunks.mjs';\n`;
 // 頂點著色器把整數換回 0～1 的貼圖座標。原本那行留著：畫面增強的注入（odin-gfx-glsl.mjs injectGround）拿它當錨點。
 export const GROUND_VS_SWAPS = Object.freeze([
   [/uniform vec3 uLightDirection;/, 'uniform vec3 uLightDirection; uniform vec4 uG8lUv; uniform vec2 uG8lTile;'],
@@ -81,13 +86,20 @@ export const groundUploadFill = code => chunksImport + swapped('Renderer/Map/Gro
 export const groundUpload = swapPlugin('g8l-ground-upload', 'Renderer/Map/Ground.js', groundUploadFill);
 // phone-std A2：模型用「去重後的點＋編號」畫（背景載入那一端 odin-rbl-worker-loads.mjs sharedVertices 做好）。
 export const MODEL_SWAPS = Object.freeze([
-  [/let _buffer = null;/, 'let _buffer = null, _g8lIndex = null, _g8lChunks = null, _g8lStacks = null, _g8lVao = null;'],
+  [/let _buffer = null;/, 'let _buffer = null, _g8lIndex = null, _g8lChunks = null, _g8lStacks = null, _g8lVao = null, _g8lAhead = false, _g8lWarm = false; // _g8lAhead：這一遍沒洞的已經先畫了（g8lSolids）；_g8lWarm：沉浸那套畫過、或在畫面外暖過了（groundPass）'],
   [/\t\/\/ Enable all attributes\n/, VAO_OPEN], [new RegExp(`\\tconst attribute = _program\\.attribute;\\n\\n${VAO_DONE.source}`), '\tgl.bindVertexArray(null);\n'],
   [/gl\.vertexAttribPointer\(attribute\.aAlpha, 1, gl\.FLOAT, false, 9 \* 4, 8 \* 4\);/, 'gl.vertexAttribPointer(attribute.aAlpha, 1, gl.FLOAT, false, 9 * 4, 8 * 4);\n\t}'],
   // FPS-8：同地面，每格只送鏡頭裡的；整張貼圖都在鏡頭外的那一批連貼圖都不綁。遮擋詢問只送「眼睛到主角」那條線旁邊的
   [/gl\.bufferData\(gl\.ARRAY_BUFFER, data\.buffer, gl\.STATIC_DRAW\);/, 'gl.bufferData(gl.ARRAY_BUFFER, data.vertices, gl.STATIC_DRAW);\n\t_g8lChunks = g8lCreateChunks(data.chunks);\n\t_g8lStacks = _g8lChunks && g8lCreateStacks(gl, _program, count); // 一樣大的貼圖疊成一疊，連著的併成一筆\n\tif (!_g8lChunks) {\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex = gl.createBuffer());\n\t\tgl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.index, gl.STATIC_DRAW);\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);\n\t}\n\tdata.index = data.chunks = null;'],
-  [/function drawMeshes\(gl\) \{\n/, 'function drawMeshes(gl, g8lSeen) {\n\tif (_g8lChunks) {\n\t\t_g8lChunks.draw(gl, g8lSeen, g8lTexture, _g8lStacks);\n\t\treturn;\n\t}\n\n'],
-  [/OccluderFade\.renderOpaque\(gl, _program\.uniform, \(\) => drawMeshes\(gl\)\);/, 'if (_batchesReady) {\n\t\t_g8lStacks?.step(_objects);\n\t}\n\tconst g8lSeen = _g8lChunks?.pick(gl, modelView, projection);\n\tlet g8lSight = null; // 遮擋詢問：眼睛到主角那條線旁邊的幾段（問之前先算；一段都沒有就不問顯示卡，odin-occluder-ask.mjs）\n\tconst g8lNear = () => (g8lSight ??= _g8lChunks.near(gl, modelView, G8lCamera.focus));\n\tOccluderFade.renderOpaque(gl, _program.uniform, () => drawMeshes(gl, g8lSeen));'],
+  [/function drawMeshes\(gl\) \{\n/, 'function drawMeshes(gl, g8lSeen, g8lPart) {\n\tif (_g8lChunks) {\n\t\t_g8lChunks.draw(gl, g8lSeen, g8lTexture, _g8lStacks, g8lPart);\n\t\treturn;\n\t}\n\n'],
+  [/_program = WebGL\.createShaderProgram\(gl, _vertexShader, OccluderFade\.injectShader\(_fragmentShader\)\);/, '_program = WebGL.createShaderProgram(gl, _vertexShader, OccluderFade.injectShader(_fragmentShader));\n\t\t_program.g8lMake = () => WebGL.createShaderProgram(gl, _vertexShader, OccluderFade.injectShader(_fragmentShader), true);'],
+  [/gl\.deleteProgram\(_program\);/, 'gl.deleteProgram(_program.g8lPlain ?? null);\n\t\tgl.deleteProgram(_program);\n\t\t_g8lWarm = false;'],
+  // FPS-9：貼圖都載好才知道哪幾張完全沒洞。g8lSolids：沉浸、抬頭時由 odin-gfx.mjs 在地面之前叫，先畫它們（不混色：輸出一定不透明）；其他的照舊在天空之後
+  [/_objects\[i\]\.complete = false;/, '_objects[i].complete = false;\n\t\t_objects[i].thin = data.infos[i].thin;'],
+  [/_batchesReady = true;/, '_batchesReady = true;\n\t_g8lChunks?.rank(_objects.map(o => Number(!o.thin && o.texture?.g8lSolid === true)));'],
+  [/\/\*\*\n \* Clean textures\/buffer from memory/, 'function g8lSolids(gl, modelView, projection, normalMat, fog, light, warm = false) {\n\tconst seen = _batchesReady && _g8lChunks ? _g8lChunks.pick(gl, modelView, projection, !warm) : null;\n\tif (!warm && !seen?.ahead) {\n\t\treturn false;\n\t}\n\n\tconst main = _program; // 沒有要淡化時用不會丟點的那一份（C8）\n\tif (OccluderFade.opaqueMode() === OccluderFade.MODE.OFF) {\n\t\t_program = g8lPlainOf(gl, main) ?? main;\n\t}\n\tbind(gl, modelView, projection, fog, light);\n\tgl.disable(gl.BLEND);\n\tOccluderFade.renderOpaque(gl, _program.uniform, () => drawMeshes(gl, seen, warm ? 0 : 1));\n\tgl.enable(gl.BLEND);\n\tunbind(gl);\n\t_program = main;\n\t_g8lAhead = !warm;\n\t_g8lWarm = true;\n\treturn true;\n}\n\n/**\n * Clean textures/buffer from memory'],
+  [/\trenderFaded: renderFaded,/, '\trenderFaded: renderFaded,\n\tg8lSolids: g8lSolids,\n\tg8lPlain: gl => g8lPlainOf(gl, _program),\n\tg8lCold: (gl, modelView, projection) => !_g8lWarm && _batchesReady && _g8lChunks?.pick(gl, modelView, projection).batches.length > 0,'],
+  [/OccluderFade\.renderOpaque\(gl, _program\.uniform, \(\) => drawMeshes\(gl\)\);/, 'if (_batchesReady) {\n\t\t_g8lStacks?.step(_objects);\n\t}\n\tconst g8lPart = _g8lAhead ? 2 : 0;\n\tconst g8lSeen = _g8lChunks?.pick(gl, modelView, projection, _g8lAhead);\n\t_g8lAhead = false;\n\tlet g8lSight = null; // 遮擋詢問：眼睛到主角那條線旁邊的幾段（問之前先算；一段都沒有就不問顯示卡，odin-occluder-ask.mjs）\n\tconst g8lNear = () => (g8lSight ??= _g8lChunks.near(gl, modelView, G8lCamera.focus));\n\tOccluderFade.renderOpaque(gl, _program.uniform, () => drawMeshes(gl, g8lSeen, g8lPart));'],
   [/\(\) => drawMeshes\(gl\), OccluderFade\.QUERY\.MODELS\);/, '() => drawMeshes(gl, _g8lChunks && g8lNear()), OccluderFade.QUERY.MODELS, _g8lChunks && (() => g8lNear().batches.length > 0));'],
   [/OccluderFade\.renderBlend\(gl, _program\.uniform, \(\) => drawMeshes\(gl\)\);/, 'OccluderFade.renderBlend(gl, _program.uniform, () => drawMeshes(gl, _g8lChunks?.pick(gl, modelView, projection)));'],
   [/gl\.drawArrays\(gl\.TRIANGLES, _batches\[i\]\.vertOffset, _batches\[i\]\.vertCount\);/, 'gl.drawElements(gl.TRIANGLES, _batches[i].vertCount, gl.UNSIGNED_INT, _batches[i].vertOffset * 4);'],
@@ -129,7 +141,9 @@ export const CHUNK_SWAPS = Object.freeze({
     [/gl\.drawArrays\(gl\.TRIANGLES, 0, _vertCount\);/, 'if (g8lSeen) {\n\t\t\t_g8lChunks.draw(gl, g8lSeen);\n\t\t} else {\n\t\t\tgl.drawArrays(gl.TRIANGLES, 0, _vertCount);\n\t\t}'],
     [/gl\.deleteBuffer\(_buffer\);\n\t\t_buffer = null;/, 'gl.deleteBuffer(_buffer);\n\t\t_g8lChunks?.free(gl);\n\t\t_buffer = _g8lChunks = null;'],
   ]],
-  'Renderer/MapRenderer.js': ['', [[/this\.water\.mesh = data\.waterMesh;/, 'this.water.mesh = data.waterMesh;\n\tthis.water.g8lChunks = data.waterChunks;']]],
+  // FPS-9：遮蔽淡化這一格的強度要在房子之前算好（房子現在可能在地面之前就畫）
+  'Renderer/MapRenderer.js': ['', [[/this\.water\.mesh = data\.waterMesh;/, 'this.water.mesh = data.waterMesh;\n\tthis.water.g8lChunks = data.waterChunks;'],
+    [/\t\tOccluderFade\.beginFrame\(gl, modelView, tick\);\n/, ''], [/\t\t\/\/ Render Ground\n/, '\t\tOccluderFade.beginFrame(gl, modelView, tick);\n\n\t\t// Render Ground\n']]],
 });
 export const chunkFill = (file, code) => CHUNK_SWAPS[file][0] + swapped(file, CHUNK_SWAPS[file][1], code);
 export const mapChunks = { name: 'g8l-map-chunks', transform(code, id) {
@@ -156,8 +170,11 @@ export const spriteAtlas = swapPlugin('g8l-sprite-atlas', 'Renderer/SpriteAtlas.
 export const IDLE_CLEAN_SWAPS = Object.freeze([
   [/requestIdleCallback\(function cleanChunk\(deadline\) \{/, 'g8lIdle(function cleanChunk(deadline) {'],
   [/requestIdleCallback\(cleanChunk\);/, 'g8lIdle(cleanChunk);'],
+  // g211-fps-main（12/24）：最近放過的 .str 特效留著（貼圖加起來最多 4 MB），不是 30 秒沒放就丟：odin-rbl-uploads.mjs keptEffects
+  [/\t\tconst tick = now - _rememberTime;\n/, '\t\tconst tick = now - _rememberTime;\n\t\tconst g8lKept = g8lKeptEffects(_memory, tick);\n'],
+  [/if \(item\.complete && item\.lastTimeUsed < tick\) \{/, 'if (item.complete && item.lastTimeUsed < tick && !g8lKept.has(keys[i])) {'],
 ]);
-export const idleCleanFill = code => `const g8lIdle = callback => (globalThis.requestIdleCallback ?? (run => setTimeout(() => run({ didTimeout: true, timeRemaining: () => 1 }), 1)))(callback);\n${swapped('Core/MemoryManager.js', IDLE_CLEAN_SWAPS, code)}`;
+export const idleCleanFill = code => `import { keptEffects as g8lKeptEffects } from '../../../odin-rbl-uploads.mjs';\nconst g8lIdle = callback => (globalThis.requestIdleCallback ?? (run => setTimeout(() => run({ didTimeout: true, timeRemaining: () => 1 }), 1)))(callback);\n${swapped('Core/MemoryManager.js', IDLE_CLEAN_SWAPS, code)}`;
 export const idleClean = swapPlugin('g8l-idle-clean', 'Core/MemoryManager.js', idleCleanFill);
 // 舞台和背景檔要同一份（odin-rbl-worker-loads.mjs pairWorker）：兩邊各寫一個 BUILD，打包完換成背景檔的內容雜湊（下面 pinWorkers）。
 const BUILD = 'g8l-worker-build';
@@ -166,12 +183,19 @@ export const threadFill = code => `import { pairWorker as g8lPairWorker } from '
 ], code)}`;
 export const readyFill = code => swapped('Core/ThreadEventHandler.js', [[/postMessage\(\{ type: 'THREAD_READY' \}\);/, `postMessage({ type: 'THREAD_READY', data: '${BUILD}' });`]], code);
 export const workerPair = swapPlugin('g8l-worker-pair', 'Core/Thread.js', threadFill);
+// G8L-211 g211-fps-main（12/24）：特效圖在背景檔就解好了（odin-rbl-worker-loads.mjs effectPictures）。.bmp 收到的不是網址就直接存起來，不再請瀏覽器解碼、壓成 PNG 文字；.str 裡同一張圖共用一張貼圖（odin-rbl-textures.mjs g8lShared）。vendor 檔不動。
+export const EFFECT_PICTURE_SWAPS = Object.freeze([
+  [/\t\t\tcase 'bmp':\n/, "\t\t\tcase 'bmp':\n\t\t\t\tif (typeof data !== 'string') {\n\t\t\t\t\tMemory.set(input.filename, data, error);\n\t\t\t\t\treturn;\n\t\t\t\t}\n"],
+  [/WebGL\.texture\(gl, loadedUrl, function \(loadedTexture\) \{/, 'WebGL.g8lShared(gl, loadedUrl, function (loadedTexture) {'],
+]);
+export const effectPictureFill = code => swapped('Core/Client.js', EFFECT_PICTURE_SWAPS, code);
+export const effectPicture = swapPlugin('g8l-effect-picture', 'Core/Client.js', effectPictureFill);
 const workerLoads = { name: 'g8l-worker-loads', transform(code, id) {
   const file = id.replaceAll('\\', '/');
   if (file.endsWith('/vendor/rbl/Loaders/Ground.js')) return groundFill(code);
   if (!file.endsWith('/vendor/rbl/Core/ThreadEventHandler.js')) return null;
-  // G8L-211 mem-budget B：怪物與 NPC 圖保留索引（indexedLooks）；M08：地圖資料移轉不複製（transferOwned）；M44：怪物與 NPC 圖裁掉多餘空白（trimLooks）；camera-polish：刀光越暗越透明（softTrails）、記下純黑地磚（markVoid）；FPS-8：地面與模型切塊（cutPosted）
-  return `import G8lMapLoader from '../Loaders/MapLoader.js';\nimport G8lFileManager from './FileManager.js';\nimport { oneLoadAtATime, indexedLooks, transferOwned, trimLooks, softTrails, markVoid } from '../../../odin-rbl-worker-loads.mjs';\nimport { cutPosted } from '../../../odin-map-chunks.mjs';\noneLoadAtATime(G8lMapLoader);\nindexedLooks(G8lFileManager);\ntrimLooks(G8lFileManager);\nsoftTrails(G8lFileManager);\nmarkVoid(G8lMapLoader);\ntransferOwned(self, cutPosted);\n${readyFill(code)}`;
+  // G8L-211 mem-budget B：怪物與 NPC 圖保留索引（indexedLooks）；M08：地圖資料移轉不複製（transferOwned）；M44：怪物與 NPC 圖裁掉多餘空白（trimLooks）；camera-polish：刀光越暗越透明（softTrails）、記下純黑地磚（markVoid）；g211-fps-main：特效圖先解好（effectPictures）；FPS-8：地面與模型切塊（cutPosted）
+  return `import G8lMapLoader from '../Loaders/MapLoader.js';\nimport G8lTarga from '../Loaders/Targa.js';\nimport G8lFileManager from './FileManager.js';\nimport { oneLoadAtATime, indexedLooks, transferOwned, trimLooks, softTrails, markVoid, effectPictures } from '../../../odin-rbl-worker-loads.mjs';\nimport { cutPosted } from '../../../odin-map-chunks.mjs';\noneLoadAtATime(G8lMapLoader);\nindexedLooks(G8lFileManager);\ntrimLooks(G8lFileManager);\nsoftTrails(G8lFileManager);\nmarkVoid(G8lMapLoader);\neffectPictures(G8lFileManager, G8lTarga);\ntransferOwned(self, cutPosted);\n${readyFill(code)}`;
 } };
 
 // G8L-211 記憶體第三批 5：EntityComposer.end 每個實體各建一張合成畫布（EntityComposer.js:187-191），GL 路徑上傳後只剩貼圖在用
@@ -182,13 +206,18 @@ export const composerCanvas = { name: 'g8l-composer-canvas', transform(code, id)
   if (code.split(anchor).length !== 2) throw new Error('EntityComposer.js: composite canvas anchor moved');
   return `let g8lComposeCanvas = null;\n${code.replace(anchor, "canvas: gl ? (g8lComposeCanvas ??= document.createElement('canvas')) : document.createElement('canvas'),")}`;
 } };
-// G8L-211 g211-fps-main（12/24）：玩家換動作時能精確疊的就在陣列裡疊好上傳，不碰 2D 畫布，理由與做法在 odin-rbl-uploads.mjs stackLayers；不能的照原廠用畫布。接在 composerCanvas 後面。vendor 檔不動。
+// G8L-211 g211-fps-main（12/24）：玩家換動作時能精確疊的就在陣列裡疊好上傳，不碰 2D 畫布，理由與做法在 odin-rbl-uploads.mjs stackLayers；不能的照原廠用畫布疊，iPhone 的引擎再讀回來留著（keptStack）。接在 composerCanvas 後面。vendor 檔不動。
 export const COMPOSER_STACK_SWAPS = Object.freeze([
-  [/\t\tif \(entry\.canvas\.width !== width \|\| entry\.canvas\.height !== height\) \{/, '\t\tconst g8lPixels = gl && g8lStackLayers(work.layers, minX, minY, width, height);\n\t\tif (!g8lPixels && (entry.canvas.width !== width || entry.canvas.height !== height)) {'],
+  [/\t\tif \(entry\.canvas\.width !== width \|\| entry\.canvas\.height !== height\) \{/, '\t\tconst g8lPixels = gl && (g8lStackLayers(work.layers, minX, minY, width, height) ?? g8lKeptStack(key));\n\t\tif (!g8lPixels && (entry.canvas.width !== width || entry.canvas.height !== height)) {'],
   [/\t\tentry\.ctx\.clearRect\(0, 0, width, height\);\n\t\tfor \(const layer of work\.layers\) \{/, '\t\tif (!g8lPixels) entry.ctx.clearRect(0, 0, width, height);\n\t\tfor (const layer of g8lPixels ? [] : work.layers) {'],
-  [/\t\t\tgl\.texImage2D\(gl\.TEXTURE_2D, 0, gl\.RGBA, gl\.RGBA, gl\.UNSIGNED_BYTE, entry\.canvas\);/, '\t\t\tif (g8lPixels) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, g8lPixels);\n\t\t\telse gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, entry.canvas);'],
+  [/\t\t\tgl\.texImage2D\(gl\.TEXTURE_2D, 0, gl\.RGBA, gl\.RGBA, gl\.UNSIGNED_BYTE, entry\.canvas\);/, '\t\t\tif (g8lPixels || g8lReadsBack) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, g8lPixels || g8lKeepStack(key, entry.ctx.getImageData(0, 0, width, height)));\n\t\t\telse gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, entry.canvas);'],
+  // 換動作時兩張輪流，不改這一格已經畫過的那張：人物影子一開格就先用上一格疊好的那張畫剪影（odin-actor-shadow.mjs paint），場景畫到一半再改同一張，iPhone 的 ANGLE Metal
+  // 只好把場景那一趟切斷，整張顏色和深度存出去再讀回來（TextureMtl.mm GetBlitCommandEncoderForResources）。以前 24 人混戰每格切斷 0.9 次、只有主角 0.3 次。每個玩家多一張約 35 KB，和原本那張一起放掉。
+  [/\t\t\} else \{\n\t\t\tentry\.lastUsed = now;\n\t\t\}/, '\t\t} else {\n\t\t\tentry.lastUsed = now;\n\t\t\tif (gl && g8lTurns.on) [entry.texture, entry.g8lOther] = [entry.g8lOther ?? gl.createTexture(), entry.texture];\n\t\t}'],
+  [/\t\tctx\.deleteTexture\(entry\.texture\);/, '\t\tctx.deleteTexture(entry.texture);\n\t\tif (entry.g8lOther) ctx.deleteTexture(entry.g8lOther);'],
+  [/for \(const cached of cache\.values\(\)\) cacheGL\.deleteTexture\(cached\.texture\);/, 'for (const cached of cache.values()) for (const t of [cached.texture, cached.g8lOther]) if (t) cacheGL.deleteTexture(t);'],
 ]);
-export const composerStackFill = code => `import { stackLayers as g8lStackLayers } from '../../../../odin-rbl-uploads.mjs';\n${swapped('Renderer/Entity/EntityComposer.js', COMPOSER_STACK_SWAPS, code)}`;
+export const composerStackFill = code => `import { keepStack as g8lKeepStack, keptStack as g8lKeptStack, readsBack as g8lReadsBack, stackLayers as g8lStackLayers, TURNS as g8lTurns } from '../../../../odin-rbl-uploads.mjs';\n${swapped('Renderer/Entity/EntityComposer.js', COMPOSER_STACK_SWAPS, code)}`;
 export const composerStack = swapPlugin('g8l-composer-stack', 'Renderer/Entity/EntityComposer.js', composerStackFill);
 // G8L-211 記憶體第三批 6：Damage.init 兩色各六張訊息畫布上傳成貼圖後（Damage.js:195-255），讀者只讀 .canvas.width／height（:383-428）。
 // 上傳後只留寬高，畫布放掉；數字幀（skinData.numbers，:437、:460 仍取用）不動。vendor 檔不動。
@@ -271,7 +300,7 @@ const preloadOf = (source, dir) => {
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, damageNumber, idleClean, workerPair],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, damageNumber, idleClean, workerPair, effectPicture],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)

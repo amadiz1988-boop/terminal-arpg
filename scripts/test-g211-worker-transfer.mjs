@@ -92,8 +92,8 @@ async function transferRules(loads = LOADS) {
   });
   await done; // 載入走完：Worker 送出後沒有再讀被移走的陣列
   const byType = Object.fromEntries(got.map((g, i) => [g.msg.type, { ...g, copy: copies[i] }]));
-  const cut = ['rel', 'runs', 'box', 'ends'].map(k => `chunks.${k}`), at = (data, path) => path.split('.').reduce((o, k) => o[k], data); // FPS-8：切好塊就不用再送整份編號（index 是 null），改送切塊表；水面沒有編號，所以沒有 rel
-  const want = { MAP_ALTITUDE: ['cells'], MAP_GROUND: ['mesh', 'quads', ...cut, 'waterChunks.runs', 'waterChunks.box', 'waterChunks.ends', 'waterMesh', 'lightmap', 'tileColor', 'shadowMap'], MAP_MODELS: ['buffer', 'vertices', ...cut] };
+  const cut = ['rel', 'runs', 'box', 'ends'].map(k => `chunks.${k}`), at = (data, path) => path.split('.').reduce((o, k) => o[k], data); // FPS-8：切好塊就不用再送整份編號（index 是 null），改送切塊表；水面沒有編號，所以沒有 rel；clear＝地面每一段是不是完全不透明（俯視不混色用）
+  const want = { MAP_ALTITUDE: ['cells'], MAP_GROUND: ['mesh', 'quads', ...cut, 'chunks.clear', 'waterChunks.runs', 'waterChunks.box', 'waterChunks.ends', 'waterMesh', 'lightmap', 'tileColor', 'shadowMap'], MAP_MODELS: ['buffer', 'vertices', ...cut] };
   for (const [type, keys] of Object.entries(want)) {
     const { msg, copy, transfer } = byType[type];
     assert.equal(transfer.length, keys.length, `M08 ${type}: moves ${keys.join(',')}`);
