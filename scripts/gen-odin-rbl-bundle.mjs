@@ -298,6 +298,15 @@ export const ACTOR_STILL_SWAPS = Object.freeze({
 const swappedMore = (file, swaps, code) => { for (const [anchor] of swaps) if (code.match(new RegExp(anchor.source, 'g'))?.length !== 1) throw new Error(`${file}: anchor moved ${anchor}`); return swaps.reduce((c, [a, b]) => c.replace(a, b), code); }; // 同 swapped，換上去的字可以用 $1、$2 留住原文
 export const actorStillFill = (file, code) => (file.endsWith('EntityRender.js') ? "import { again as g8lAgain, keep as g8lKeep, pace as g8lPace, shade as g8lShade } from '../../../../odin-actor-still.mjs';\n" : '') + swappedMore(file, ACTOR_STILL_SWAPS[file], code);
 export const actorStill = { name: 'g8l-actor-still', transform(code, id) { const file = Object.keys(ACTOR_STILL_SWAPS).find(f => id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${f}`)); return file ? actorStillFill(file, code) : null; } };
+// iPhone 的 Metal 裡 discard 只是做記號，後面的算式照跑（WebKit 的 ANGLE 只輸出 discard_fragment()，g211-fps-chunks 查引擎原始碼）。人物成批畫的片段著色器丟掉透明的點之後，還多取四次樣算亮邊、染色、調色、算霧。
+//   把後面整段包進 else：畫出來一樣（那幾張貼圖都只有一層，不看縮圖層級）。注入用的錨點（odin-gfx-glsl.mjs、odin-rbl-sprite-smooth.mjs）都不動。
+export const SPRITE_ELSE_SWAPS = Object.freeze([
+  [/if \(vColor\.a == 0\.0\) \{\\n {8}discard;\\n {4}\}\\n/, 'if (vColor.a == 0.0) {\\n        discard;\\n    } else {\\n'],
+  [/if \( textureSample\.a == 0\.0 \)\\n {8}discard;\\n/, 'if ( textureSample.a == 0.0 ) {\\n        discard;\\n    } else {\\n'],
+  [/fogFactor \);\\n {4}\}\\n\}/, 'fogFactor );\\n    }\\n    }\\n    }\\n}'],
+]);
+export const spriteElseFill = code => swapped('Renderer/SpriteBatch.fs.raw.js', SPRITE_ELSE_SWAPS, code);
+export const spriteElse = swapPlugin('g8l-sprite-else', 'Renderer/SpriteBatch.fs.raw.js', spriteElseFill);
 // G8L-211 每格白工第 16 條（g211-fps-actors；照上游 b40696b EntityLife.js:58-79 等五檔的做法，GPL-3）：每個人、怪、掉落物一出生就建五張 2D 畫布（血條、名字、詠唱條、公會徽章、對話框），
 //   大多數一輩子用不到。改成第一次用到才建；沒建過的，移除與剔除（EntityManager.js setCulled）都不碰，不然一碰又全建出來。
 const LAZY_CANVAS = /\t\tthis\.canvas = document\.createElement\('canvas'\);\n(\t\tthis\.canvas\.className = '[\w-]+';\n)\t\tthis\.ctx = this\.canvas\.getContext\('2d'\);\n((?:\t\tthis\.canvas\.[\w.]+ = [^\n]+;\n)+)/g;
@@ -367,7 +376,7 @@ const preloadOf = (source, dir) => {
 export async function bundle(outDir) {
   const { build } = await import('vite');
   await build({
-    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, damageNumber, numberQueue, idleClean, workerPair, actorView, actorLean, actorSame, actorStill, lazyCanvas],
+    configFile: false, root: DASH, base: './', logLevel: 'warn', publicDir: false, plugins: [composerCanvas, composerStack, damageMsgCanvas, spriteRestore, entityPot, groundUpload, groundShader, modelUpload, modelShaders, mapChunks, spriteAtlas, damageBox, damageNumber, numberQueue, idleClean, workerPair, actorView, actorLean, actorSame, actorStill, spriteElse, lazyCanvas],
     worker: { format: 'es', plugins: () => [workerLoads], rollupOptions: { output: { entryFileNames: '[name].js' } } },
     build: {
       outDir, emptyOutDir: true, assetsInlineLimit: 0, modulePreload: false, reportCompressedSize: false, copyPublicDir: false, minify: true, chunkSizeWarningLimit: 4096, // one file on purpose (codeSplitting: false)

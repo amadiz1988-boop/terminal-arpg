@@ -6,7 +6,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { ACTOR_STILL_SWAPS, actorLeanFill, actorStillFill, actorViewFill } from './gen-odin-rbl-bundle.mjs';
+import { injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { injectBatch } from '../ops/ro-stack/dashboard/odin-rbl-sprite-smooth.mjs';
+import { ACTOR_STILL_SWAPS, actorLeanFill, actorStillFill, actorViewFill, spriteElse, spriteElseFill } from './gen-odin-rbl-bundle.mjs';
 
 const read = f => readFileSync(new URL(`../ops/ro-stack/dashboard/${f}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n'), V = f => read(`vendor/rbl/${f}`), STILL = read('odin-actor-still.mjs'), SMOOTH = read('odin-rbl-sprite-smooth.mjs');
 const [RENDER, SPRITE, BATCH] = ['Renderer/Entity/EntityRender.js', 'Renderer/SpriteRenderer.js', 'Renderer/SpriteBatch.js'];
@@ -78,6 +80,17 @@ async function story({ still, patch, seed, frames = 260 }) {
 const rules = async o => { Date.now = () => clock; try { for (const seed of [2, 7, 19]) await story({ ...o, seed }); } finally { Date.now = real; } };
 
 void test('送進顯示卡的每個數字、分段、混色、深度都和原廠一樣；大半是照抄的', { timeout: 240000 }, () => rules({ still: STILL }));
+// iPhone 的 discard 不會停：丟掉之後的算式都要在 else 裡。看的是最後送去編的樣子（原廠＋柔化＋亮邊染色都注入完）
+const SHADER = 'Renderer/SpriteBatch.fs.raw.js', text = async code => (await load(code)).default;
+async function guarded(code) {
+  const { fs } = injectSpriteBatch(await text(V('Renderer/SpriteBatch.vs.raw.js')), injectBatch(await text(code))), main = fs.slice(fs.lastIndexOf('void main(void)')); let n = 0; assert.match(main, /g211Sprite\(/); assert.match(main, /g211Linear\(/);
+  for (let i = main.indexOf('discard;'); i >= 0; i = main.indexOf('discard;', i + 1)) { n++; const rest = main.slice(i + 8), open = /^\s*\}\s*else\s*\{/.exec(rest); assert.ok(open, `丟掉之後不是接 else：${rest.slice(0, 60)}`); let deep = 1, k = open[0].length; for (; k < rest.length && deep; k++) deep += rest[k] === '{' ? 1 : rest[k] === '}' ? -1 : 0; assert.match(rest.slice(k), /^[\s}]*$/, `else 外面還有東西：${rest.slice(k, k + 80)}`); }
+  assert.equal(n, 2, '兩處 discard'); assert.equal(main.split('{').length, main.split('}').length, '括號成對'); const bare = s => s.replace(/\s|\{|\}|else/g, ''); assert.equal(bare(await text(code)), bare(await text(V(SHADER))), '除了 else 與括號，一個字都沒動');
+}
+void test('人物的片段著色器：丟掉的點，後面整套都在 else 裡；改壞三種都抓得到', async () => {
+  const good = spriteElseFill(V(SHADER)); await guarded(good); await assert.rejects(guarded(V(SHADER)), { name: 'AssertionError' }); for (const [from, to] of [['} else {\\n\\n    // Calculate', '} {\\n\\n    // Calculate'], ['fogFactor );\\n    }\\n    }\\n    }\\n}', 'fogFactor );\\n    }\\n    }\\n    }\\n fragColor.a *= 1.0; }']]) { const bad = good.replace(from, to); assert.notEqual(bad, good, from); await assert.rejects(guarded(bad), { name: 'AssertionError' }, from); }
+  assert.notEqual(spriteElse.transform(V(SHADER), `E:/x/vendor/rbl/${SHADER}`), V(SHADER)); assert.equal(spriteElse.transform('x', 'E:/x/vendor/rbl/Renderer/SpriteRenderer.fs.raw.js'), null); assert.throws(() => spriteElseFill(good), /anchor moved/);
+});
 void test('變異：每一條改壞都抓得到', { timeout: 600000 }, async t => {
   const swap = (text, from, to) => { assert.equal(text.split(from).length, 2, `錨點不是剛好一次：${from}`); return text.replace(from, () => to); }, caught = async (name, o) => assert.rejects(rules(o), e => { assert.equal(e.name, 'AssertionError', `${name}：${e.stack}`); t.diagnostic(`${name} → ${e.message.split('\n')[0]}`); return true; }, `沒抓到：${name}`);
   for (const [name, from, to] of [
