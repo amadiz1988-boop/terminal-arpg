@@ -37,7 +37,7 @@ const MUTATIONS = {
   'bag-cancels-deadline': ['app.js', ['onStatus: (status) => {', 'onStatus: (status) => { if ((lastState?.inventory?.[0]?.inventoryGeneration ?? 0) > 17) return;']],
   'touch-detail-at-once': ['app.js', ['const slot = source.closest(', "if (cardArtTouchMode()) return openCardArtPreview(source, true); const slot = source.closest("]],
   'no-tap-pair': ['app.js', ['if (cardArtTouchMode() && inventoryTapSlot === slot) {', 'if (false) {']],
-  'no-sending-notice': ['app.js', ["setItemActionNotice('正在送出操作');", '']],
+  'no-sending-notice': ['app.js', ["setItemActionNotice('正在送出操作', true);", '']],
   'no-native-dedupe': ['app.js', ["event.target.closest?.('.inventory-item, .equip-slot.equipped'))\n      event.stopImmediatePropagation();", "false) void 0;"]],
   'ignore-result': ['state-delta-commands.js', ['deadlineMs: limitMs, signal, isCurrent, until: bus.isTerminal,', 'deadlineMs: limitMs, signal, isCurrent, until: () => false,']],
   'any-command-settles': ['state-delta-commands.js', ['const command = await followResult(commandId, {bus, charId,',
