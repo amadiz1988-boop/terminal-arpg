@@ -103,7 +103,7 @@ function additionFixture(){
 test('WEB_PRIVATE_ADD admits exactly 2952 gacha additions and preserves the complete predecessor',()=>{
   const f=additionFixture(),d=validateReleaseData(f.d),m=validatePrivateAdditionPackage(d,f.manifestBytes,f.packageBytes);
   assert.equal(d.kind,'WEB_PRIVATE_ADD');assert.equal(privateAdditionProfile(d).rows.length,2952);
-  assert.equal(d.changes.filter(r=>r.path.startsWith(prefix)).length,2952);assert.equal(m.asset_count,2939);
+  assert.equal(d.changes.filter(r=>r.path.startsWith(prefix)).length,2952);assert.equal(m.asset_count,2953);
   assert.deepEqual(d.inventory.find(r=>r.path===f.p.files[0].path),f.p.files[0]);
   assert.equal(d.sources.native.sha,f.p.product.native_sha);assert.deepEqual(d.cutover.mutation_scope,['WEB','ASSETS']);
   assert.equal(d.database.policy,'RETAIN');

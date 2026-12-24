@@ -12,6 +12,9 @@ function category(row){
   return ({Healing:'item',Usable:'item',DelayConsume:'item',Cash:'cash',Weapon:'weapon',Armor:'armor',Ammo:'throwable',Card:'card'})[item?.type]||'etc';
 }
 const readPreference=readCell,savePreference=saveCell; // the same cell the World Tree home reads (kafra-themes.mjs peekKafra)
+// The presentation manifest, loaded once by mountKafra; the World Tree home reads the next costume from it.
+let manifestLoad=null;
+export const kafraManifest=()=>manifestLoad??Promise.reject(Error('卡普拉素材清單尚未讀取'));
 export function resizeKafraBag(scene, frame) {
   const grip=create('div','kafra-bag-resize');
   grip.tabIndex=0;grip.setAttribute('role','separator');grip.setAttribute('aria-orientation','horizontal');
@@ -167,9 +170,6 @@ export function kafraSurface(controller,manifest){
   scene.dispose=()=>{active=false;disposeResize();};scene.render(controller.state,controller.snapshot,controller.detail);return scene;
 }
 
-// The presentation manifest, loaded once by mountKafra; the World Tree home reads the next costume from it.
-let manifestLoad=null;
-export const kafraManifest=()=>manifestLoad??Promise.reject(Error('卡普拉素材清單尚未讀取'));
 export function mountKafra(){
   const tab=document.querySelector('[data-tab="kafra"]');if(!tab)return;let scene;
   const controller=new KafraController({update:(state,snapshot,detail)=>{if(scene?.isConnected)scene.render(state,snapshot,detail);}});
