@@ -2,7 +2,7 @@
 // Presentation only. LIVE mode never decides balances, draws or exchanges: until the Native gacha admission is available
 // every transaction control stays disabled (fail-closed). PREVIEW mode (preview.mjs, served only by preview-server.mjs on
 // 127.0.0.1) uses local demo data in localStorage.
-import { createGachaClient, createGachaHub, createWalletView, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate } from './gacha-client.mjs?v=g211-gacha-push';
+import { createGachaClient, createGachaHub, createWalletView, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate, gachaMachineIndex } from './gacha-client.mjs?v=g211-gacha-push';
 import { readJson } from '../../http-read.mjs';
 import { itemNameOf } from '../../item-name.mjs';
 import { commandAdmissionRefused } from '../../command-post.mjs';
@@ -104,7 +104,7 @@ function playFilm(next, base, plate) {
 }
 
 // ---------- demo draws ----------
-const machineKeys = () => Object.keys(pools.machines);
+const machineKeys = () => Object.keys(pools.machines).filter((k) => k !== 'refine'); // the material machine is off sale (user 2026-12-24); Native refuses it
 const weighted = (list, w) => { let r = Math.random() * list.reduce((s, x) => s + w(x), 0); for (const x of list) { r -= w(x); if (r <= 0) return x; } return list[list.length - 1]; };
 const itemImage = id => id === 'gacha-currency' ? Object.assign(el('img'), {src: COIN, alt: ''}) : window.roAssetResolver.createItemIconImage(id);
 function refineCost(n) { return previewGachaCost('refine', 1, n); }
@@ -332,12 +332,12 @@ async function settleLive(command, {scope = captureLiveScope(), late = false} = 
   if (late) return '抽卡完成，請以目前背包與餘額為準';
   const r = command.receipt, key = r.request.machineId;
   const results = r.rewards.map(v => {
-    const metadata = key === 'refine' ? pools.machines[key].prizes.find(p => p.id === v.itemId)
-      : [...pools.shared, ...(pools.machines[key].D || []), ...(pools.machines[key].E || [])].find(p => p.id === v.itemId);
+    const metadata = key === 'refine' ? pools.machines[key]?.prizes.find(p => p.id === v.itemId)
+      : [...pools.shared, ...(pools.machines[key]?.D || []), ...(pools.machines[key]?.E || [])].find(p => p.id === v.itemId);
     return { id: v.itemId, qty: v.amount, tier: v.tier, name: metadata?.n || itemNameOf({ itemId: v.itemId }), effect: metadata?.e };
   });
   revealOpen = true;
-  new GachaReveal({title: pools.machines[key].label + (results.length > 1 ? '　×' + results.length : ''), machine: key, results,
+  new GachaReveal({title: (pools.machines[key]?.label ?? '轉蛋') + (results.length > 1 ? '　×' + results.length : ''), machine: pools.machines[key] ? key : machineKeys()[0], results,
     onClose: () => { revealOpen = false; busy = false; renderPages(); }});
   return '抽卡完成，轉蛋貨幣 -' + r.currencySpent;
 }
@@ -426,7 +426,7 @@ async function redeemBatch(picks) {
     : '已完成 ' + done + '／' + picks.length + ' 筆（轉蛋貨幣 +' + coins + '），已停止：' + stopped;
   if (coins > 0 && !expired) {
     revealOpen = true; busy = true;
-    new GachaReveal({title: '卡片兌換', machine: 'refine', results: [{id: 'gacha-currency', name: '轉蛋貨幣', qty: coins, tier: 'X'}], blankCloses: true,
+    new GachaReveal({title: '卡片兌換', machine: machineKeys()[0], results: [{id: 'gacha-currency', name: '轉蛋貨幣', qty: coins, tier: 'X'}], blankCloses: true,
       onClose: () => { revealOpen = false; busy = false; renderPages(); }}).show(0);
   }
   renderPages();
@@ -477,11 +477,11 @@ function renderPages() {
 // The machine's full name, the same words as the World Tree card (dashboard/service-rotation.mjs gachaDuty): on the title and on each draw key, because a draw has no second step.
 const machineName = key => pools.machines[key].label + (key === 'refine' ? '' : '時裝');
 function renderGacha() {
-  const keys = machineKeys(), key = keys[machineIndex], m = pools.machines[key], god = gods.machines[machineIndex];
+  const keys = machineKeys(), key = keys[machineIndex], m = pools.machines[key], god = gods.machines.find(g => g.machine === key) ?? gods.machines[machineIndex];
   playFilm(god, SRC.gods, god.name);
   const root = $('#page'); root.replaceChildren();
   const tabs = el('div', 'svc-chips svc-chips-4');
-  keys.forEach((k, i) => { if (k === 'refine') return; /* retired: Native refuses it */ const b = el('button', 'lg-rim', pools.machines[k].label); b.type = 'button'; b.setAttribute('aria-pressed', String(i === machineIndex)); b.onclick = () => { if (busy) return; machineIndex = i; showNotice = false; renderGacha(); }; tabs.append(b); });
+  keys.forEach((k, i) => { const b = el('button', 'lg-rim', pools.machines[k].label); b.type = 'button'; b.setAttribute('aria-pressed', String(i === machineIndex)); b.onclick = () => { if (busy) return; machineIndex = i; showNotice = false; renderGacha(); }; tabs.append(b); });
   const box = el('div', 'machine svc-list lg-rim'), h = el('h3', '', machineName(key));
   const info = el('button', 'info', '!'); info.type = 'button'; info.setAttribute('aria-label', '機率說明'); info.setAttribute('aria-expanded', String(showNotice));
   info.onclick = () => { showNotice = !showNotice; renderGacha(); }; h.append(info);
@@ -699,7 +699,7 @@ function renderExchange() {
       for (const {item, amount} of picks) state.cards[item.key] -= amount;
       for (const k in sel) sel[k] = 0;
       state.coins += total; save(); wallet();
-      new GachaReveal({title: '卡片兌換', machine: 'refine', results: [{id: 'gacha-currency', name: '轉蛋貨幣', qty: total, tier: 'X'}], blankCloses: true, onClose: () => { busy = false; renderExchange(); }}).show(0);
+      new GachaReveal({title: '卡片兌換', machine: machineKeys()[0], results: [{id: 'gacha-currency', name: '轉蛋貨幣', qty: total, tier: 'X'}], blankCloses: true, onClose: () => { busy = false; renderExchange(); }}).show(0);
     }});
 }
 function showPage(next) {
@@ -723,7 +723,7 @@ function loadGachaPage() {
     .map(u => readJson(fetch, u, {signal: scope.signal}))).then(async ([p, g, x]) => {
     if (!currentLiveScope(scope)) return false;
     pools = p; gods = g; exchange = x; timeline = g.timeline;
-    machineIndex = Math.max(1, Math.min(6, (Number(params.get('machine')) || 2) - 1)); // 1: the retired material machine
+    machineIndex = gachaMachineIndex(machineKeys(), gods.machines, params.get('machine'));
     renderPages();
     if (LIVE) {
       // Optional asset-name preparation must not hold entry/command recovery hostage.

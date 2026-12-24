@@ -150,9 +150,12 @@ async function loadFilm() {
   sin = manifest?.sins?.find((s) => s.weekday === day) ?? null;
   shell.setPlate(sin ? sin.name : '');
   if (!sin) return;
+  // 瘦身版檔名（同大廳的 layout.films）；讀不到就播原檔。
+  const slim = LIVE ? await fetch('/lobby-showcase-layout.json').then((r) => r.json()).then((l) => l.films[sin.video]).catch(() => null) : null;
+  if (disposed) return;
   const seek = Number(params.get('seek'));
   if (seek > 0) shell.video.addEventListener('loadedmetadata', () => { shell.video.currentTime = seek; }, { once: true });
-  shell.setFilm({ src: MEDIA + sin.video, poster: MEDIA + sin.poster, focus: sin.idleFocus,
+  shell.setFilm({ src: MEDIA + (slim ? sin.video.replace(/\.mp4$/, `.${slim}.mp4`) : sin.video), poster: MEDIA + sin.poster, focus: sin.idleFocus,
     shock: { at: manifest.timeline.shockAt, until: manifest.timeline.returnAt, focus: sin.shockFaceFocus || sin.shockFocus || sin.idleFocus } });
   if (manifest.bgm && sin.playOrder) { playlist = sin.playOrder.slice(); playTrack(0); } // today's track first, then the fixed cycle
 }

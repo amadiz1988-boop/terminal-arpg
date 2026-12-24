@@ -1,5 +1,6 @@
 import {registerServiceEntry} from './service-entry.mjs';
 import {MerchantController} from './merchant-ui.mjs';
+import {openSellList,takeWish} from './bag-tidy.mjs';
 import {create,zeny,openSurface,closeSurface,merchantFilm,merchantCheer,primeMerchantSounds,forgeSoundToggle,roWindow,itemIcon,tabs,previewBagWindow,quantityDialog,tradeConfirmDialog,bindDoubleActivate,displayItem} from './krm-frozen-shared.mjs';
 
 // Preserve the existing shop, film and bag composition; G8L90 adds category controls.
@@ -151,10 +152,13 @@ export function merchantSurface(controller) {
 }
 
 export function mountMerchant(){
-  let scene=null;
-  const controller=new MerchantController({update:(state,snapshot,detail)=>{if(scene?.isConnected)scene.render(state,snapshot,detail);}});
-  window.addEventListener('merchant-scope-reset',()=>controller.reset());
-  registerServiceEntry('MERCHANT', {preview:true,close:()=>{controller.detach();closeSurface();scene=null;}, mount:({host,snapshot,isCurrent,pending=false})=>{
+  let scene=null,sale=null;
+  // 整理背包: the home asked to sell junk, so its list opens once this visit has its prices (bag-tidy.mjs).
+  const tidy=()=>{if(sale)sale.update();else if(scene?.isConnected&&controller.snapshot?.available&&!controller.busy&&!controller.pending&&!controller.stateLoading&&!controller.categoryLoading&&takeWish('MERCHANT'))sale=openSellList(controller);};
+  const controller=new MerchantController({update:(state,snapshot,detail)=>{if(scene?.isConnected)scene.render(state,snapshot,detail);tidy();}});
+  window.addEventListener('merchant-scope-reset',()=>{endSale();controller.reset();});
+  const endSale=()=>{sale?.close();sale=null;};
+  registerServiceEntry('MERCHANT', {preview:true,close:()=>{endSale();controller.detach();closeSurface();scene=null;}, mount:({host,snapshot,isCurrent,pending=false})=>{
     if(!isCurrent())return;
     controller.snapshot=snapshot; scene=merchantSurface(controller);
     try{openSurface(scene,host);}catch(error){scene.dispose();scene=null;throw error;}

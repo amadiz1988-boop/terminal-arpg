@@ -457,244 +457,6 @@
   }
 }
 
-.ro-status-window {
-  width: min(100%, 560px);
-  max-width: 100%;
-  margin-inline: auto;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.ro-status-window > .titlebar {
-  width: 100%;
-  max-width: 100%;
-}
-
-.ro-status-scale-content {
-  width: 280px;
-  height: 163px;
-}
-
-.ro-status-scale-shell {
-  width: 100%;
-  overflow: hidden;
-}
-
-.ro-status-scale-content {
-  transform-origin: left top;
-}
-
-.ro-status-window .status-layout {
-  position: relative;
-  display: block;
-  width: 280px;
-  height: 103px;
-  max-width: 100%;
-  overflow: hidden;
-  background: transparent url('/ro/client/ui/original/status/statwin_bg.png') 0 0 / 280px 103px no-repeat;
-  image-rendering: pixelated;
-}
-
-.ro-status-window .base-stats,
-.ro-status-window .derived-stats {
-  position: absolute;
-  inset: 0;
-  display: block;
-  background: transparent;
-}
-
-.ro-status-window .derived-stats,
-.ro-status-window .ro-status-point-value {
-  pointer-events: none;
-}
-
-.ro-status-window .base-stats > [data-stat-row],
-.ro-status-window .derived-stats > [data-derived-row] {
-  position: absolute;
-  display: block;
-  min-height: 0;
-  padding: 0;
-  background: transparent;
-}
-
-.ro-status-window .base-stats > [data-stat-row] {
-  left: 36px;
-  width: 67px;
-  height: 16px;
-}
-
-.ro-status-window [data-stat-row='str'] { top: 3px; }
-.ro-status-window [data-stat-row='agi'] { top: 19px; }
-.ro-status-window [data-stat-row='vit'] { top: 35px; }
-.ro-status-window [data-stat-row='int'] { top: 51px; }
-.ro-status-window [data-stat-row='dex'] { top: 67px; }
-.ro-status-window [data-stat-row='luk'] { top: 83px; }
-
-.ro-status-window .ro-status-label,
-.ro-status-window .ro-derived-label,
-.ro-status-window .ro-status-cost {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-.ro-status-window .ro-status-value {
-  position: absolute;
-  left: 1px;
-  top: 1px;
-  width: 39px;
-  height: 13px;
-  overflow: hidden;
-  color: #142847;
-  font: 10px/13px Tahoma, sans-serif;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.ro-status-window .ro-status-bonus {
-  position: absolute;
-  left: 41px;
-  top: 1px;
-  width: 11px;
-  height: 13px;
-  overflow: hidden;
-  color: #24538a;
-  font: 8px/13px Tahoma, sans-serif;
-  text-align: center;
-  white-space: nowrap;
-}
-
-.ro-status-window .ro-status-increase {
-  position: absolute;
-  left: 54px;
-  top: 1px;
-  width: 11px;
-  height: 11px;
-  min-width: 11px;
-  padding: 0;
-  border: 0;
-  background: transparent url('/ro/client/ui/original/status/arw_up.png') center / 11px 11px no-repeat;
-  color: transparent;
-  image-rendering: pixelated;
-  cursor: pointer;
-}
-
-.ro-status-window .ro-status-increase:disabled {
-  background-image: none;
-  cursor: default;
-}
-
-.ro-status-window .ro-status-increase:focus-visible {
-  outline: 1px dotted #243d5c;
-  outline-offset: 1px;
-}
-
-.ro-status-window .derived-stats > [data-derived-row] {
-  width: 44px;
-  height: 16px;
-}
-
-.ro-status-window [data-derived-row='attack'],
-.ro-status-window [data-derived-row='matk'],
-.ro-status-window [data-derived-row='hit'],
-.ro-status-window [data-derived-row='critical'] {
-  left: 150px;
-}
-
-.ro-status-window [data-derived-row='def'],
-.ro-status-window [data-derived-row='mdef'],
-.ro-status-window [data-derived-row='flee'],
-.ro-status-window [data-derived-row='aspd'] {
-  left: 232px;
-  width: 42px;
-}
-
-.ro-status-window [data-derived-row='attack'],
-.ro-status-window [data-derived-row='def'] { top: 3px; }
-.ro-status-window [data-derived-row='matk'],
-.ro-status-window [data-derived-row='mdef'] { top: 19px; }
-.ro-status-window [data-derived-row='hit'],
-.ro-status-window [data-derived-row='flee'] { top: 35px; }
-.ro-status-window [data-derived-row='critical'],
-.ro-status-window [data-derived-row='aspd'] { top: 51px; }
-
-.ro-status-window .ro-derived-value {
-  display: block;
-  width: 100%;
-  height: 13px;
-  overflow: hidden;
-  color: #142847;
-  font: 10px/13px Tahoma, sans-serif;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.ro-status-point-value {
-  position: absolute;
-  left: 198px;
-  top: 68px;
-  width: 76px;
-  height: 13px;
-  overflow: hidden;
-  color: #142847;
-  font: 10px/13px Tahoma, sans-serif;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.ro-status-window .stat-actions {
-  width: 280px;
-  min-height: 76px;
-  padding: 0;
-  display: grid;
-  grid-template-columns: 119px 1fr;
-  align-items: center;
-  gap: 6px;
-  background: #f4f5f2;
-}
-
-.ro-status-window #resetStats {
-  width: 119px;
-  height: 60px;
-  min-height: 60px;
-  padding: 0;
-  border: 0;
-  background: transparent url('/ro/client/ui/original/status/reset-a.png') 0 0 / 119px 60px no-repeat;
-  color: transparent;
-  image-rendering: pixelated;
-  cursor: pointer;
-}
-
-.ro-status-window #resetStats:active {
-  background-image: url('/ro/client/ui/original/status/reset-b.png');
-}
-
-.ro-status-window #resetStats:disabled {
-  background-image: url('/ro/client/ui/original/status/reset-c.png');
-  cursor: default;
-}
-
-.ro-status-window .reset-copy {
-  display: grid;
-  gap: 2px;
-  font: 10px/1.3 Tahoma, 'Microsoft JhengHei', sans-serif;
-}
-
-.ro-status-window .reset-copy output { font-weight: bold; }
-
-.ro-status-window .stat-actions .notice {
-  padding: 3px 5px 3px 0;
-  color: #465260;
-  font: 10px/1.35 Tahoma, 'Microsoft JhengHei', sans-serif;
-}
-
 /* Equipment restoration pilot. Geometry is keyed to the verified 280x157
  * equipwin_bg2.bmp client asset. Behaviour-only Web adaptations remain scoped
  * to this panel and do not alter equipment commands or character state. */
@@ -921,9 +683,6 @@
 }
 
 @media (min-width: 1200px) {
-  .ro-status-window {
-    width: min(100%, 840px);
-  }
 
   .ro-equipment-window {
     width: min(100%, 840px);
@@ -931,26 +690,6 @@
 }
 
 @media (max-width: 650px) {
-  .ro-status-window {
-    width: 100%;
-    max-width: 380px;
-  }
-
-  .ro-status-window > .titlebar,
-  .ro-status-scale-shell {
-    width: 100%;
-    max-width: none;
-  }
-
-  .ro-status-window .ro-status-increase {
-    left: -36px;
-    top: 0;
-    width: 103px;
-    height: 16px;
-    min-width: 103px;
-    touch-action: none;
-    background-position: right 2px center;
-  }
 
   .ro-equipment-window {
     width: 100%;
@@ -1542,7 +1281,7 @@
 .ro-character-select-card .ro-select-character-map { grid-column: 2; grid-row: 7; }
 
 .ro-character-select-card .ro-select-character-name::before { content: 'Name'; }
-.ro-character-select-card .ro-select-character-meta::before { content: 'Job'; }
+.ro-character-select-card .ro-select-character-meta::before { content: '職業'; }
 .ro-character-select-card .ro-select-character-level::before { content: 'Lv.'; }
 .ro-character-select-card .ro-select-character-exp::before { content: 'EXP'; }
 .ro-character-select-card .ro-select-character-hp::before { content: 'HP'; }
@@ -1574,7 +1313,7 @@
 .ro-character-select-card .ro-select-character-name > *,
 .ro-character-select-card .ro-select-character-value > * { min-width: 0; }
 
-/* Job EXP / weight / Zeny line */
+/* Zeny line */
 .ro-character-select-card .ro-select-character-supplement {
   grid-column: 1 / -1;
   grid-row: 8;

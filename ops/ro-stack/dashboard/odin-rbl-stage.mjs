@@ -466,6 +466,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
     if (!sounds()) { BGM.stop(); holdLobby(false); return; }
     if (ready && BGM.filename) BGM.play(BGM.filename); // already playing it: BGM.js:99 returns
   }
+  Renderer.show = () => {}; // 畫布放哪裡由眼睛決定（下面自己掛回去）。原廠在地圖載完時，看畫布沒掛著就掛到 body：記得開眼的人登入後馬上切到別頁，頁面底下就留一塊 300×150 的黑框（正式機 12/24）
   Background.host = () => Renderer.canvas;
   loading = () => texturesLoading() || looks !== null || gfx?.baking?.() === true; // 畫質平衡器：這段的長格是在載圖，不是畫質太重
   Background.shown = () => want; Background.settled = () => !feed?.twWaiting?.() && !texturesLoading() && (!Background.behind || (!looks && !gfx?.baking?.())); // r5: a map just entered stays black till its decoded TW NPCs are in (Background hold); r8: and its textures; r9: behind the eye's loading page, the looks in sight decoded (preloadLooks) and the bake on the GPU too

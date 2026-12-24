@@ -39,5 +39,5 @@
 /* 服務外殼裡：影片填滿影片框；他的話飛在板子上面，不被影片框切掉。 */
 #game .svc .card-alchemist-film { position: absolute; inset: 0; height: 100%; object-position: 72% 24%; }
 #game .svc > .card-alchemist-lines { inset: 40px 0 auto; height: 400px; overflow: visible; }
-@media (max-height: 700px) { #game .svc > .card-alchemist-lines { top: 0; } }
+@media (max-height: 700px) { #game .svc > .card-alchemist-lines { top: 40px; height: 130px; } }
 @media (min-width: 900px) { #game .svc > .card-alchemist-lines { inset: 144px var(--svc-left) 24px; height: auto; } }

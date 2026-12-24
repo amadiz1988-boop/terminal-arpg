@@ -250,10 +250,10 @@ test('batch 2 keeps every key in place: marked numbers and bars measure the same
   const rects = async withMotion => {
     const { ctx, page } = await open({ withMotion });
     try {
-      for (const [id, v] of [['topBarZeny', '12,345'], ['topBarHp', '87%'], ['topBarSp', '100%'], ['topBarBaseLabel', 'Lv 31'], ['topBarJobLabel', 'Job 11']]) await write(page, id, v);
+      for (const [id, v] of [['topBarZeny', '12,345'], ['topBarHp', '87%'], ['topBarSp', '100%'], ['topBarBaseLabel', 'Lv 31']]) await write(page, id, v);
       await page.evaluate(() => { document.getElementById('topBarBaseBar').style.width = '42%'; });
       await settle(page);
-      return await page.evaluate(() => Object.fromEntries(['#topBarZeny', '#topBarHp', '#topBarSp', '#topBarBaseLabel', '#topBarJobLabel', '#topBarExp', '#topBarBaseBar', '#topBarMore', '#refineKey', '#holoCard']
+      return await page.evaluate(() => Object.fromEntries(['#topBarZeny', '#topBarHp', '#topBarSp', '#topBarBaseLabel', '#topBarExp', '#topBarBaseBar', '#topBarMore', '#refineKey', '#holoCard']
         .map(q => { const r = document.querySelector(q).getBoundingClientRect(); return [q, [r.x, r.y, r.width, r.height].map(Math.round)]; })));
     } finally { await ctx.close(); }
   };
@@ -285,9 +285,9 @@ test('level-up island: only [升級] rows, one at a time, a bounded queue, each 
   const { ctx, page } = await open({ clock: true });
   try {
     const islands = () => page.evaluate(() => [...document.querySelectorAll('.gm-island')].map(e => e.textContent));
-    await page.evaluate(() => { for (const t of ['[掉落] 紅色藥水 × 2', '[經驗] 人物 +5，職業 +3', '[公告] 人物等級 99 慶祝活動']) globalThis.glassMotion.levelUp(t); });
+    await page.evaluate(() => { for (const t of ['[掉落] 紅色藥水 × 2', '[經驗] 人物 +5', '[升級] 職業等級 12', '[公告] 人物等級 99 慶祝活動']) globalThis.glassMotion.levelUp(t); });
     assert.deepEqual(await islands(), [], 'other rows raise nothing');
-    await page.evaluate(() => { for (let n = 31; n <= 36; n++) globalThis.glassMotion.levelUp(`[升級] 人物等級 ${n}`); globalThis.glassMotion.levelUp('[升級] 職業等級 12'); });
+    await page.evaluate(() => { for (let n = 31; n <= 36; n++) globalThis.glassMotion.levelUp(`[升級] 人物等級 ${n}`); globalThis.glassMotion.levelUp('[升級] 人物等級 37'); });
     assert.deepEqual(await islands(), ['升級！人物等級 31'], 'one capsule at a time');
     assert.equal(await page.evaluate(() => globalThis.glassMotion.dropped), 3, '7 raised, 1 shown, 3 waiting: the 3 oldest waiting are dropped and counted');
     const seen = [];
@@ -296,7 +296,7 @@ test('level-up island: only [升級] rows, one at a time, a bounded queue, each 
       await page.waitForFunction(() => !document.querySelector('.gm-island.gm-out'), null, { polling: 50 });
       seen.push(...await islands());
     }
-    assert.deepEqual(seen, ['升級！人物等級 35', '升級！人物等級 36', '升級！職業等級 12']);
+    assert.deepEqual(seen, ['升級！人物等級 35', '升級！人物等級 36', '升級！人物等級 37']);
     await page.clock.runFor(2700); await settle(page);
     assert.deepEqual(await islands(), []);
 

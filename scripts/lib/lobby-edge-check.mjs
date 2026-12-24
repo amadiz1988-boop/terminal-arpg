@@ -22,7 +22,7 @@ export async function runEdgeChecks({transform, shotDir = null, only = null} = {
       if (vp.mobile) {
         assert.ok(m.left <= 2.5 && m.right <= 2.5, label(id) + `page edge is 2px (left ${m.left}, right ${m.right})`);
         assert.ok(m.gaps.every(gap => gap <= 4.5), label(id) + `card gap is 4px (${m.gaps})`);
-        assert.ok(m.radii.every(rad => rad <= 8), label(id) + `card radius is 8px (${m.radii})`);
+        assert.ok(m.radii.every(rad => id === 'hunt' ? rad === 18 : rad <= 8), label(id) + `card radius is 8px, 18px on the hunt page (${m.radii})`); // 12/24: the hunt windows take the sign-in glass, radius 18
         assert.ok(m.tailHit, label(id) + `the last card is not covered by the bottom bar (hit ${m.hitBy} at ${m.probe}, card bottom ${m.lastBottom}, bar top ${m.barTop})`);
         // Pages that scroll end with the last card just above the bar: bar border + card gap (R5: reserve 60+5+8 vs a 67px bar = 6px, +0.5 sub-pixel), not the old 96px reserve.
         if (m.scrollable) assert.ok(m.bottomGap >= 5.5 && m.bottomGap <= 6.5, label(id) + `last card ends right above the bar (gap ${m.bottomGap})`);
@@ -30,7 +30,7 @@ export async function runEdgeChecks({transform, shotDir = null, only = null} = {
         const want = id === 'hunt' ? DESKTOP_BEFORE.hunt : DESKTOP_BEFORE.left;
         assert.ok(want.includes(m.left) && want.includes(m.right), label(id) + `desktop side margins unchanged (${m.left}/${m.right})`);
         assert.ok(m.gaps.every(gap => gap === 8), label(id) + `desktop card gap stays 8px (${m.gaps})`);
-        assert.ok(m.radii.every(rad => rad === 10 || rad === 12), label(id) + `desktop card radius unchanged (${m.radii})`);
+        assert.ok(m.radii.every(rad => id === 'hunt' ? rad === 18 : rad === 10 || rad === 12), label(id) + `desktop card radius unchanged (${m.radii})`);
       }
     }
     // The pet rules are <=650px (styles.css); there the pet floor and bubble are lifted by the bottom bar height plus the 4px card gap.

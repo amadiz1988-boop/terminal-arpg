@@ -1,5 +1,5 @@
 /* 轉職（job-change-ui.mjs）：外殼在 liquid-glass.css，這裡只有自己的內容。 */
-.job-change-stats { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: none; margin: 0; border-radius: 16px; background: var(--lg-field); }
+.job-change-stats { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); flex: none; margin: 0; border-radius: 16px; background: var(--lg-field); }
 .job-change-stat { display: grid; align-content: center; min-width: 0; min-height: 58px; padding: 6px 4px; text-align: center; }
 .job-change-stat + .job-change-stat { border-left: 1px solid var(--svc-hair); }
 .job-change-stat dt { font-size: 12px; color: var(--lg-ink-soft); }
@@ -17,3 +17,5 @@
 #game .svc .job-change-choice[aria-checked="true"] { background: linear-gradient(rgb(48 108 220 / 62%), rgb(48 108 220 / 62%)), var(--lg-field); box-shadow: inset 0 0 0 2px rgb(255 255 255 / 80%); }
 .job-change-footer[hidden] { display: none; }
 #game .svc .job-change-confirm { width: 100%; padding-left: 46px; }
+/* 按鈕右邊的小條只在送出中出現，和世界樹服務卡同一個規則；平常七個服務的主按鈕長得一樣。 */
+#game .svc:not([data-state='SUBMITTING'], [data-state='WAITING_CONFIRMATION'], [data-state='PENDING_VERIFICATION'], [data-state='CHECKING']) .job-change-confirm::after { opacity: 0; }

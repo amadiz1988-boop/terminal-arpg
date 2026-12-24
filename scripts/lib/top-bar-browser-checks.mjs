@@ -11,7 +11,7 @@ export const DESKTOP = {width: 1440, height: 900, mobile: false, insets: null};
 export const startServer = startDashboardServer;
 
 export async function openPage(browser, server, {width, height, mobile, insets}) {
-  const page = await browser.newPage({viewport: {width, height}, isMobile: mobile, hasTouch: mobile});
+  const page = await browser.newPage({viewport: {width, height}, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce'}); // boxes are read at rest, not while a sheet or a bar is still moving (glass-motion.css)
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/`, {waitUntil: 'load'});
@@ -30,7 +30,7 @@ const text = (page, sel) => page.evaluate(s => document.querySelector(s)?.textCo
 const box = (page, sel) => page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return {top: r.top, left: r.left, right: r.right, bottom: r.bottom, width: r.width, height: r.height}; }, sel);
 
 export const PUSH_LONG = {c: {name: 'Aaaaaaaaaabbbbbbbbbbcccc', classId: 0}, derived: PUSH_A.derived}; // 24 characters
-export const PUSH_BIG = {c: {name: 'Aria', classId: 0}, derived: {...PUSH_A.derived, baseLevel: 175, jobLevel: 120, baseExp: 99900, jobExp: 999, gachaTokens: 1234}};
+export const PUSH_BIG = {c: {name: 'Aria', classId: 0}, derived: {...PUSH_A.derived, baseLevel: 175, jobLevel: 120, baseExp: 99900, jobExp: 999, wallet: 1234}};
 
 // WCAG 2.x contrast, computed here from the resolved CSS colors (the standard formula, not read from the code under test).
 const lum = ([r, g, b]) => { const f = v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
@@ -55,49 +55,32 @@ export async function topBarChecks({transform} = {}) {
   try {
     const phone = await openPage(browser, server, PHONE);
 
-    // 1. Native push drives name / Lv+EXP / JLv+JEXP / vitals / zeny; a second push replaces them. The level word replaces the EXP / JOB label.
+    // 1. Native push drives name / Lv+EXP / vitals / zeny; a second push replaces them. The level word replaces the EXP / JOB label.
     await push(phone, PUSH_A);
     assert.equal(await text(phone, '#topBarName'), 'Aria', 'name follows the push');
     assert.equal(await text(phone, '#topBarBaseLabel'), 'Lv 99', 'EXP row label is the base level');
-    assert.equal(await text(phone, '#topBarJobLabel'), 'Job 50', 'JOB row label is the job level (r3d: the word Job)');
     assert.equal(await phone.evaluate(() => document.getElementById('topBarLevel')), null, 'no separate Lv / JLv spot any more');
     assert.equal(await text(phone, '#topBarHp'), '85%', 'HP 850/1000');
     assert.equal(await text(phone, '#topBarSp'), '25%', 'SP 30/120');
     assert.equal(await text(phone, '#topBarBaseExp'), '12.3%', 'base EXP 12345/100000 truncated to 0.1');
-    assert.equal(await text(phone, '#topBarJobExp'), '50.0%', 'job EXP 500/1000');
     assert.equal(await text(phone, '#topBarZeny'), '1.2M', 'zeny 1234567 abbreviated');
     const words = () => phone.evaluate(() => document.getElementById('topBar').innerText);
     const chip = id => phone.evaluate(i => document.getElementById(i)?.innerText.replace(/\s+/g, ' ').trim(), id);
     assert.equal(await chip('topBarVitals'), 'HP 85% SP 25%', 'capsule 1 holds HP and SP');
-    // r3d (user 10/30, mock4): the level capsule is folded by default: Lv and Job only, the percentages stay out of sight (but in the DOM and the accessible name);
-    // a tap unfolds them, a tap anywhere else folds it again.
-    assert.equal(await phone.evaluate(() => document.getElementById('topBarExp').tagName), 'BUTTON', 'the level capsule is a button');
-    assert.equal(await phone.evaluate(() => document.getElementById('topBarExp').getAttribute('aria-expanded')), 'false', 'folded by default');
-    assert.equal(await chip('topBarExp'), 'Lv 99 Job 50', 'folded: capsule 2 shows Lv and Job only, no percentage');
-    assert.match(await phone.evaluate(() => document.getElementById('topBarExp').getAttribute('aria-label')), /Lv 99 12\.3%.*Job 50 50\.0%/, 'the percentages are in the accessible name while folded');
-    await phone.locator('#topBarExp').click();
-    assert.equal(await phone.evaluate(() => document.getElementById('topBarExp').getAttribute('aria-expanded')), 'true', 'a tap unfolds the capsule');
-    assert.equal(await chip('topBarExp'), 'Lv 99 12.3% Job 50 50.0%', 'unfolded: capsule 2 holds Lv + EXP and Job + JEXP');
-    const bars = await phone.evaluate(() => ['topBarBaseBar', 'topBarJobBar'].map(id => { const bar = document.getElementById(id); return Math.round(bar.getBoundingClientRect().width / bar.parentElement.getBoundingClientRect().width * 1000) / 10; }));
-    assert.deepEqual(bars, [12.3, 50], 'each bar is as full as its EXP ratio (12345/100000, 500/1000)');
-    await phone.locator('#topBarName').click({force: true});
-    assert.equal(await phone.evaluate(() => document.getElementById('topBarExp').getAttribute('aria-expanded')), 'false', 'a tap anywhere else folds it again');
-    await phone.locator('#topBarExp').click(); await phone.mouse.click(200, 400);
-    assert.equal(await phone.evaluate(() => document.getElementById('topBarExp').getAttribute('aria-expanded')), 'false', 'a tap on the page folds it too');
-    assert.equal(await chip('topBarExp'), 'Lv 99 Job 50', 'folded again: percentages gone');
-    assert.doesNotMatch(await words(), /EXP|JOB/, 'the old EXP / JOB label words are gone');
+    // 12/24: job level is not shown to players, so the capsule holds the base level and its percentage and has nothing to fold.
+    assert.equal(await chip('topBarExp'), 'Lv 99 12.3%', 'the level capsule holds Lv + EXP only');
+    assert.match(await phone.evaluate(() => document.getElementById('topBarExp').getAttribute('aria-label')), /Lv 99 12\.3%$/, 'the accessible name says the same');
+    assert.equal(await phone.evaluate(() => { const bar = document.getElementById('topBarBaseBar'); return Math.round(bar.getBoundingClientRect().width / bar.parentElement.getBoundingClientRect().width * 1000) / 10; }), 12.3, 'the bar is as full as the EXP ratio (12345/100000)');
+    assert.doesNotMatch(await words(), /EXP|Job|50/i, 'no job level (50), no job word, no EXP word anywhere in the bar');
     await push(phone, PUSH_B);
     assert.equal(await text(phone, '#topBarName'), 'Bram', 'name replaced by the next push');
     assert.equal(await text(phone, '#topBarBaseLabel'), 'Lv 12', 'label follows a level change');
-    assert.equal(await text(phone, '#topBarJobLabel'), 'Job 7', 'label follows a job level change');
     assert.equal(await text(phone, '#topBarHp'), '0%', 'dead HP shows 0%');
     assert.equal(await text(phone, '#topBarSp'), '100%');
     assert.equal(await text(phone, '#topBarBaseExp'), 'MAX', 'max level shows MAX, not a percent');
-    assert.equal(await text(phone, '#topBarJobExp'), '—', 'unknown exp requirement shows a dash');
     assert.equal(await text(phone, '#topBarZeny'), '999');
     await push(phone, PUSH_BIG);
     assert.equal(await text(phone, '#topBarBaseLabel'), 'Lv 175', 'three-digit base level');
-    assert.equal(await text(phone, '#topBarJobLabel'), 'Job 120', 'three-digit job level');
 
     // 2. Zeny: tap shows the full number, tap again shortens.
     await push(phone, PUSH_A);
@@ -109,13 +92,13 @@ export async function topBarChecks({transform} = {}) {
     assert.equal(await text(phone, '#topBarZeny'), '2.3M', 'tap again shortens');
 
     // 2b. Gacha tokens (reserved chip): hidden while the push has no number, shown with the number once it has one (a real 0 is a number).
-    const tokens = () => phone.evaluate(() => { const el = document.getElementById('topBarTokens'); return {shown: !el.hidden && el.getClientRects().length > 0, text: el.innerText.replace(/\s+/g, ' ').trim()}; });
-    assert.equal((await tokens()).shown, false, 'no gachaTokens in the push: no chip');
-    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, gachaTokens: 0}});
+    const tokens = () => phone.evaluate(() => { const el = document.getElementById('topBarTokens'); return {shown: el.getClientRects().length > 0, text: el.innerText.replace(/\s+/g, ' ').trim()}; });
+    assert.equal((await tokens()).shown, false, 'no wallet in the push: no chip');
+    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, wallet: 0}});
     assert.deepEqual(await tokens(), {shown: true, text: '0'}, 'a real 0 from the push is shown (only a missing value hides the chip)');
-    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, gachaTokens: 12}});
-    assert.deepEqual(await tokens(), {shown: true, text: '12'}, 'gachaTokens 12 shows the chip');
-    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, gachaTokens: '12'}});
+    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, wallet: 12}});
+    assert.deepEqual(await tokens(), {shown: true, text: '12'}, 'wallet 12 shows the chip');
+    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, wallet: '12'}});
     assert.equal((await tokens()).shown, false, 'a non-number is not shown');
     await push(phone, PUSH_A);
     assert.equal((await tokens()).shown, false, 'the next push without a number hides it again');
@@ -194,7 +177,7 @@ export async function topBarChecks({transform} = {}) {
 
     // 7b. The HP/SP and EXP capsules are the Zeny capsule's twins (user r4): same height, radius, glass, font. r5: the glass is the shared .glass-pane (the
     // side rail's material). r3 (user 10/31): the text capsules carry the shared dark fill (--glass-chip-fill) and light inks, because dark inks on light glass fell below 4.5:1 over dark art.
-    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, gachaTokens: 12}});
+    await push(phone, {c: PUSH_A.c, derived: {...PUSH_A.derived, wallet: 12}});
     const look = await phone.evaluate(() => ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].map(id => { const e = document.getElementById(id), cs = getComputedStyle(e);
       return {h: e.getBoundingClientRect().height, radius: cs.borderTopLeftRadius, glass: cs.backdropFilter, fill: cs.backgroundColor, size: cs.fontSize, weight: cs.fontWeight, ink: cs.color}; }));
     for (const [i, id] of ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens'].entries()) assert.deepEqual(id === 'topBarExp' ? {...look[i], fill: look[2].fill, ink: look[2].ink} : look[i], look[2], `${id} capsule looks like the zeny capsule (the level capsule only differs in the dark fill and the light ink, r3d)`);
@@ -212,18 +195,18 @@ export async function topBarChecks({transform} = {}) {
     }
     assert.ok(rgba(pane.fill)[3] <= 0.6 && rgba(pane.fill).slice(0, 3).every(v => v >= 200), 'a bare .glass-pane stays the light translucent one (only the top bar text capsules take the dark fill)');
     const colored = await phone.evaluate(o => Object.fromEntries(Object.entries(o).map(([k, s]) => [k, getComputedStyle(document.querySelector(s)).color])),
-      {hp: '#topBarHp', sp: '#topBarSp', lv: '#topBarBaseLabel', jlv: '#topBarJobLabel'});
+      {hp: '#topBarHp', sp: '#topBarSp', lv: '#topBarBaseLabel'});
     const fillOnWhite = (([r, g, b, a]) => [r, g, b].map(c => c * a + 255 * (1 - a)))(rgba(look[1].fill)); // the dark capsule over the lightest stage (white): its lightest possible look, the floor every ink must clear
-    const hue = {hp: ([r, g, b]) => r > 200 && r > g + 60 && r > b + 60, sp: ([r, g, b]) => b > 200 && b > r + 60 && b > g + 30, lv: ([r, g, b]) => g > 200 && g > r + 40 && g > b + 30, jlv: ([r, g, b]) => r > 230 && g > 190 && b < 170 && r > b + 80};
-    const names = {hp: 'red', sp: 'blue', lv: 'light green', jlv: 'light gold'}, contrasts = {};
+    const hue = {hp: ([r, g, b]) => r > 200 && r > g + 60 && r > b + 60, sp: ([r, g, b]) => b > 200 && b > r + 60 && b > g + 30, lv: ([r, g, b]) => g > 200 && g > r + 40 && g > b + 30};
+    const names = {hp: 'red', sp: 'blue', lv: 'light green'}, contrasts = {};
     for (const [k, css] of Object.entries(colored)) {
       const rgb = rgba(css).slice(0, 3);
       assert.ok(hue[k](rgb), `${k} text is ${names[k]}: ${css}`);
       contrasts[k] = +contrast(rgb, fillOnWhite).toFixed(2);
       assert.ok(contrasts[k] >= 4.5, `${k} contrast ${contrasts[k]} >= 4.5 on its glass over the lightest stage`);
     }
-    const vars = await phone.evaluate(() => ['--top-bar-hp', '--top-bar-sp', '--top-bar-exp-lv', '--top-bar-exp-job'].map(v => getComputedStyle(document.getElementById('topBar')).getPropertyValue(v).trim()));
-    assert.ok(vars.every(v => /^#[0-9a-f]{6}$/i.test(v)), `the four colors live in CSS variables: ${vars}`);
+    const vars = await phone.evaluate(() => ['--top-bar-hp', '--top-bar-sp', '--top-bar-exp-lv'].map(v => getComputedStyle(document.getElementById('topBar')).getPropertyValue(v).trim()));
+    assert.ok(vars.every(v => /^#[0-9a-f]{6}$/i.test(v)), `the three colors live in CSS variables: ${vars}`);
     const plain = +contrast(rgba(look[2].ink).slice(0, 3), fillOnWhite).toFixed(2);
     assert.ok(plain >= 4.5, `zeny / token text contrast ${plain}`);
     console.log('CONTRAST', JSON.stringify({...contrasts, plainInk: plain, worstCaseFill: fillOnWhite.map(Math.round)}));
@@ -256,7 +239,7 @@ export async function topBarChecks({transform} = {}) {
     await push(phone, PUSH_BIG); await phone.evaluate(() => window.writeAfkStatus('補給中'));
     const big = await measure(phone);
     assert.ok(big.topBarZeny.right <= big.topBarVitals.left && big.topBarVitals.right <= big.topBarTokens.left && big.topBarTokens.right <= big.actions.left && big.actions.right <= big.vw, `three-digit levels and a token chip fit without overlap (${JSON.stringify([big.topBarZeny.right, big.topBarVitals.left, big.topBarVitals.right, big.topBarTokens.left, big.topBarTokens.right, big.actions.left])})`);
-    assert.ok(big.topBarExp.right <= big.actions.left, 'the exp capsule with Lv 175 / JLv 120 stays left of the buttons');
+    assert.ok(big.topBarExp.right <= big.actions.left, 'the exp capsule with Lv 175 stays left of the buttons');
     for (const id of ['topBarVitals', 'topBarExp', 'topBarZeny', 'topBarTokens']) assert.equal(await phone.evaluate(i => { const b = document.getElementById(i); return b.scrollWidth - b.clientWidth; }, id), 0, `${id} does not overflow itself`);
     // No two pieces overlap in the most crowded state: long name + three-digit levels + token chip + the longest status.
     await push(phone, {c: PUSH_LONG.c, derived: PUSH_BIG.derived});
@@ -326,6 +309,9 @@ export async function topBarChecks({transform} = {}) {
         assert.ok(r.bottom <= 316 - 34, `${sheet}: clears Home inset on a short PWA viewport (${r.bottom} <= 282, inset ${inset})`);
         const maxHeight = await pwa.locator(sheet).evaluate(e => parseFloat(getComputedStyle(e).maxHeight));
         assert.ok(r.top + maxHeight <= 316 - 34, `${sheet}: its full scroll budget clears Home inset (${r.top} + ${maxHeight} <= 282, inset ${inset})`);
+        const keys = await box(pwa, '#game > .tabs'); // the budget ends 8px (and the bar's own edge) above the bottom keys: a wrong top edge moves it while the Home inset is still clear
+        const gap = keys.top - r.top - maxHeight;
+        assert.ok(gap >= 7.5 && gap <= 11, `${sheet}: its full scroll budget ends just above the bottom keys (${r.top} + ${maxHeight} vs ${keys.top}, inset ${inset})`);
         await pwa.locator(trigger).click();
       }
     }
@@ -355,9 +341,9 @@ const TINY_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8
 export const TOKEN_WIDTHS = [320, 360, 390, 430, 1440];
 const TOKEN_DERIVED = {baseLevel: 99, jobLevel: 50, jobId: 0, hp: 1000, maxHp: 1000, sp: 120, maxSp: 120, zeny: 436312, baseExp: 12345, baseExpMax: 100000, jobExp: 500, jobExpMax: 1000};
 export const TOKEN_CASES = [ // [name, derived overrides]
-  ['the reported case: 436.3K zeny, 128 tokens', {gachaTokens: 128}],
-  ['five-digit tokens, 100% vitals, three-digit levels', {gachaTokens: 99999, baseLevel: 175, jobLevel: 120, zeny: 99900000}],
-  ['empty purse', {gachaTokens: 0, zeny: 12, baseLevel: 1, jobLevel: 1}],
+  ['the reported case: 436.3K zeny, 128 tokens', {wallet: 128}],
+  ['five-digit tokens, 100% vitals, three-digit levels', {wallet: 99999, baseLevel: 175, jobLevel: 120, zeny: 99900000}],
+  ['empty purse', {wallet: 0, zeny: 12, baseLevel: 1, jobLevel: 1}],
 ];
 const overlaps = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
 

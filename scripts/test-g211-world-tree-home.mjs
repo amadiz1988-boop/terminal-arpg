@@ -87,7 +87,11 @@ test('gacha: the card click opens the machine of the god shown, in the game page
     for (let i = 0; i < 20; i++) { const shown = cell.gachaDuty.peek(); await click(); assert.equal(opened.at(-1), 'machine=' + shown.machine); }
     assert.equal(opened.length, 20); assert.ok(!opened.includes('machine=1'), 'the retired material machine never opens');
   } finally { hooks.deregister(); Object.assign(globalThis, before); delete globalThis.openedGacha; }
-  assert.match(read('poc/gacha-v1/app.js'), /machineIndex = Math\.max\(1, Math\.min\(6, \(Number\(params\.get\('machine'\)\) \|\| 2\) - 1\)\);/);
+  // The page picks the machine by the god's own key, so a machine taken off sale moves no other god to the wrong machine.
+  const {gachaMachineIndex: at} = await import(D + 'poc/gacha-v1/gacha-client.mjs'), gods = ['refine', 'a', 'b', 'c'].map(machine => ({machine}));
+  assert.deepEqual(['1', '2', '4', null, 'x', '9'].map(n => at(['refine', 'a', 'b', 'c'], gods, n)), [0, 1, 3, 0, 0, 0]);
+  assert.deepEqual(['1', '2', '3', '4', null].map(n => at(['a', 'b', 'c'], gods, n)), [0, 0, 1, 2, 0], 'refine off sale: its old link opens the first, the others keep their god');
+  assert.match(read('poc/gacha-v1/app.js'), /machineIndex = gachaMachineIndex\(machineKeys\(\), gods\.machines, params\.get\('machine'\)\);/);
 });
 test('every service poster has a small picture in the public list, at most 25 KB; private pictures are only in the private record', () => {
   const media = new Map(JSON.parse(read('service-media-manifest.json')).assets.map(row => [row.file, row]));
@@ -113,6 +117,6 @@ test('the home is one sheet of the shared glass: one blur, rims from the shared 
   const html = read('index.html');
   const home = html.slice(html.indexOf('world-tree-window'), html.indexOf('<section id="equipment"'));
   assert.match(home, /^world-tree-window lg-panel"/);
-  assert.equal(home.match(/lg-rim/g).length, 8); // seven cards and the home key
+  assert.equal(home.match(/lg-rim/g).length, 9); // seven cards, the home key and 存進倉庫
   assert.doesNotMatch(css, /backdrop-filter/);
 });

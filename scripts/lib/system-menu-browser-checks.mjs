@@ -10,7 +10,7 @@ const SUBTABS = ['聲音', '戰鬥顯示', '介面／主題', '寵物', '帳號'
 const TAP = 44;
 const state = page => page.evaluate(() => {
   const m = document.getElementById('topBarMenu'), more = document.getElementById('topBarMore'), r = m.getBoundingClientRect();
-  return {hidden: m.hidden, shown: m.getClientRects().length > 0, expanded: more.getAttribute('aria-expanded'), inMenu: m.contains(document.activeElement), onMore: document.activeElement === more,
+  return {hidden: m.hidden, shown: !m.hidden && m.getClientRects().length > 0, /* closed at once; its box fades for 180 ms more */ expanded: more.getAttribute('aria-expanded'), inMenu: m.contains(document.activeElement), onMore: document.activeElement === more,
     left: r.left, right: r.right, top: r.top, bottom: r.bottom, vw: innerWidth, vh: innerHeight};
 });
 const open = async page => { await page.click('#topBarMore'); assert.equal((await state(page)).shown, true, '更多 opens the menu'); };
@@ -48,6 +48,28 @@ export async function systemMenuChecks({transform} = {}) {
     const side = await state(phone);
     assert.ok(side.left >= 20 - 0.5 && side.right <= side.vw - 30 + 0.5, `menu respects side insets: ${side.left} ${side.right}`);
     await (await phone.context().newCDPSession(phone)).send('Emulation.setSafeAreaInsetsOverride', {insets: PHONE.insets});
+
+    // 2b. (user 12/23) While the settings are open on a phone: they stop above the bottom keys, and nothing floats over them or shows under them
+    // (the walking stick, the chat key, the page below); closing brings it all back.
+    const around = () => phone.evaluate(() => { const see = el => getComputedStyle(el).visibility, nav = document.querySelector('#game .tabs').getBoundingClientRect();
+      return {gap: nav.top - document.getElementById('topBarMenu').getBoundingClientRect().bottom, stick: see(document.querySelector('.odin-explore-zone')), chat: see(document.getElementById('chatDockToggle')), page: see(document.querySelector('#hunt > .window'))}; });
+    await phone.keyboard.press('Escape');
+    await phone.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<div class="odin-explore"><div class="odin-explore-zone"></div></div>'); document.querySelector('.tabs [data-tab=hunt]').click(); });
+    const {gap: _closed, ...back} = await around();
+    assert.deepEqual(back, {stick: 'visible', chat: 'visible', page: 'visible'}, 'the menu closed: the stick, the chat key and the page are there');
+    await open(phone);
+    await phone.click('#system [data-subtab=combat-display]'); // the longest page
+    await phone.waitForTimeout(700);
+    const {gap, ...over} = await around();
+    assert.ok(gap >= 7.5, `the menu stops above the bottom keys: ${gap}`);
+    assert.deepEqual(over, {stick: 'hidden', chat: 'hidden', page: 'hidden'}, 'the menu open: nothing floats over it or shows under it');
+    await phone.keyboard.press('Escape');
+    await phone.waitForTimeout(500);
+    const {gap: _again, ...after} = await around();
+    assert.deepEqual(after, back, 'closing the menu brings them back');
+    await phone.evaluate(() => { document.querySelector('.odin-explore').remove(); document.querySelector('.tabs [data-tab=lobby]').click(); });
+    await open(phone);
+    await phone.click('#system [data-subtab=sound]');
 
     // 3. Server status rides the existing push: setServices (what the stream calls) updates the lamp and the 伺服器 page inside the menu.
     await phone.evaluate(() => setServices({online: true, onlinePlayers: 7}));

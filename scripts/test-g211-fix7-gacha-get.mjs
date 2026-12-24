@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {existsSync, readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {createGachaClient, createGachaHub} from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
+import {createGachaClient, createGachaHub, gachaMachineIndex} from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 const dashboard = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const helperUrl = new URL('http-read.mjs', dashboard);
 const transport = existsSync(helperUrl) ? await import(helperUrl) : {};
@@ -24,7 +24,7 @@ const slice = (from, to) => {const start = app.indexOf(from); assert.ok(start >=
 function rig({page = 'gacha', onHub = false, request} = {}) {
   const timer = clock(), requests = [], listeners = new Map(), buttons = [], renderings = [];
   const entry = {charId: 7, accountId: 8, onHub, available: true, native: {admission: {service_gacha_redeem: true}}};
-  const ctx = {AbortController, LIVE: true, liveEntry: entry, page, busy: false, revealOpen: false, servicePush: null,
+  const ctx = {AbortController, gachaMachineIndex, machineKeys: () => [], LIVE: true, liveEntry: entry, page, busy: false, revealOpen: false, servicePush: null,
     pools: {}, cardCatalog: null, redeemSnapshot: null, transactionMessage: '', client: createGachaClient({storage: memory(), request: (...args) => ctx.fetch(...args)}),
     fetch: (url, options) => {requests.push({url, options}); return request ? request(url, options) : Promise.resolve(reply({...entry, onHub: true}));},
     // The current product has no helper. This fallback is its existing unbounded GET, so pre-fail is an assertion, not import failure.
