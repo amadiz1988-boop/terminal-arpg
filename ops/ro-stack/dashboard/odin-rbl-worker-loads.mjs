@@ -159,11 +159,13 @@ export function sharedVertices({ buffer, infos }) {
 // 這裡：怪物與 NPC 資料夾的圖（同 B 的 SMOOTH_PATH；玩家走合成畫布 EntityComposer，不動）編譯後裁掉多餘空白，只留：原本有空白的那一側 1 px
 // （LINEAR 平滑在邊緣照樣混到透明）＋奇數時原本多出來的那 1 px 留在原本那側（右／下）。四邊形中心、每個 texel 的位置與取樣都和原本一樣。
 // 原本的 2 的次方尺寸記在 g211PotWidth／g211PotHeight：施法光暈比例、bodyHeight（名牌／表情高度）、合成與 2D 路徑用它（gen-odin-rbl-bundle entityPot）。
+// 一邊裁完剩幾點：w＝圖本身、W＝補到 2 的次方的。傷害數字的框也照這一條（gen-odin-rbl-bundle damageBox）
+export const tightSide = (w, W) => w + 2 * Math.min((W - w) >> 1, 1) + ((W - w) & 1);
 export function trimFrame(f) {
   const W = f?.width, H = f?.height, w = f?.originalWidth, h = f?.originalHeight;
   if (!f?.data || f.g211PotWidth || !(w > 0 && h > 0) || !(W >= w && H >= h)) return f;
   const L = (W - w) >> 1, T = (H - h) >> 1, l = Math.min(L, 1), t = Math.min(T, 1);
-  const nw = w + l + l + (W - w - L - L), nh = h + t + t + (H - h - T - T), px = f.data.length / (W * H);
+  const nw = tightSide(w, W), nh = tightSide(h, H), px = f.data.length / (W * H);
   f.g211PotWidth = W; f.g211PotHeight = H;
   if (nw === W && nh === H) return f;
   const out = new f.data.constructor(nw * nh * px), x0 = L - l, y0 = T - t;
