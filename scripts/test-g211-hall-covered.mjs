@@ -51,7 +51,7 @@ async function play([cover, change]) {
   renderNativeCombatBatch([{ kind: 'missing', cursor: '6', replay: false, unexplained: false, mergeKey: 'm', count: 3, why: ['SLOW_VIEWER'], line: '略過 3 筆' }, hit(8)]);
   renderNativeCombatBatch([{ kind: 'missing', replay: false, unexplained: false, mergeKey: 'm', count: 2, why: ['SLOW_VIEWER'], line: '略過 2 筆' }]); renderNativeCombatBatch([{ kind: 'missing', replay: false, unexplained: false, mergeKey: 'm', count: 4, why: ['SLOW_VIEWER'], line: '略過 4 筆' }]);
   renderEventDelta(['Base Level Up!'], false); await frames(2);
-  push({ derived: { map: 'prontera', playerX: 150, playerY: 150 }, character: { map: 'prontera' } }); renderEventDelta(['Job Level Up!'], false); await frames(2); // 換地圖：換圖那一列、之後的列屬於新地圖
+  push({ derived: { map: 'prontera', playerX: 150, playerY: 150 }, character: { map: 'prontera' } }); renderEventDelta(['Base Level Up!'], false); await frames(2); // 換地圖：換圖那一列、之後的列屬於新地圖
   renderNativeCombatBatch([hit(9)]); await frames(1);
   const sound = sounds.length, kicked = odinDamageView.field().beams.some((b, i) => b.kick !== beams[i]);
   out.now = { hp: lastState.derived.hp, bag: inventoryItems.find(x => x.itemKey === 'k2').amount, map: nativeLogMap, live: [minimapLive.map, minimapLive.playerX], ids: nativeCombatEventIds.size, cursor: nativeCombatEventId, sound, kicked };
