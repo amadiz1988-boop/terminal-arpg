@@ -233,7 +233,7 @@ export function createSky({ load, small = () => false } = {}) {
       if (primed || !ready(gl)) return;
       primed = true;
       const view = gl.getParameter(gl.VIEWPORT);
-      gl.viewport(-2, -2, 1, 1); gl.useProgram(program); gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); gl.viewport(...view);
+      gl.viewport(-2, -2, 1, 1); gl.disable(gl.BLEND); gl.useProgram(program); gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); gl.enable(gl.BLEND); gl.viewport(...view); // 混色也關著：和真的畫天空同一套狀態（手機的繪圖管線連混色一起編）
     },
     // Inside MapRenderer.onRender, where Legacy draws its sky. Legacy's state (Renderer.js:179-182: depth test LEQUAL, blending) is left as found.
     draw(gl, modelView, projection, tick, haze = DEFAULT_HAZE) {
@@ -260,11 +260,11 @@ export function createSky({ load, small = () => false } = {}) {
       gl.activeTexture(gl.TEXTURE0 + PHOTO.units[0]); gl.bindTexture(gl.TEXTURE_2D, a?.tex ?? null); gl.uniform1i(uniforms.uPhotoA, PHOTO.units[0]);
       gl.activeTexture(gl.TEXTURE0 + PHOTO.units[1]); gl.bindTexture(gl.TEXTURE_2D, b?.tex ?? null); gl.uniform1i(uniforms.uPhotoB, PHOTO.units[1]);
       gl.activeTexture(gl.TEXTURE0);
-      gl.depthMask(false);
+      gl.depthMask(false); gl.disable(gl.BLEND); // FPS-9：每一條輸出的透明度都是 1，不用混
       gl.bindVertexArray(vao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.bindVertexArray(null);
-      gl.depthMask(true);
+      gl.depthMask(true); gl.enable(gl.BLEND);
     },
     cancelUpload() {
       loading = null;

@@ -9,7 +9,8 @@
 //   切好的表 cut＝{ rel, runs, box, ends }：第 i 段＝runs[i * 2]～runs[i * 2 + 2] 這些角（起訖），編號＝rel[角] ＋ runs[i * 2 + 1]；box[i * 6]～[i * 6 + 5]＝這一段的範圍 [最小 x, y, z, 最大 x, y, z]（世界座標，y 往下為正，
 //     樹擺到最遠、浪最高最低都在裡面）；ends[b]＝第 b 張貼圖到第幾段為止。背景執行緒切好放在 MAP_GROUND、MAP_MODELS 那包的 chunks（水面 waterChunks）。
 //   const c = createChunks(cut)；const s = c.pick(gl, view, proj)＝這個鏡頭看得到的：s.ids＝第幾段（由小到大）、s.buffer＝接好的 32 位元編號、s.batches＝[[第幾張貼圖, 從第幾個編號起, 幾個], …]。
-//     c.draw(gl, s, texture) 照著畫（頂點屬性、著色器自己先綁好）；c.free(gl) 離圖時還。view、proj 用畫的那兩個矩陣；正交投影（太陽看下來）也可以，用自己單獨一份、不放寬。
+//     c.draw(gl, s, texture) 照著畫（頂點屬性、著色器自己先綁好）；c.free(gl) 離圖時還。c.rank([每張貼圖 1＝完全沒洞]) 之後，pick 最後一個參數 true＝沒洞的排前面：draw 最後一個參數 1＝只畫沒洞的、2＝只畫其他的（中間可以插別的東西）；不給就照原本的先後。view、proj 用畫的那兩個矩陣；正交投影（太陽看下來）也可以，用自己單獨一份、不放寬。
+//   seesBall(view, proj)＝(x, y, z, 半徑) → 這顆球碰不碰得到畫面（夜燈用）。
 //   地面的那一份在 Ground.g8lMesh＝{ chunks, vertices, stride }（頂點緩衝、每點幾個位元組；位置 3 個 float 在 0、法線在 12），沒有切塊資料是 null。
 import { codeTexture } from './odin-map-stacks.mjs';
 
@@ -43,6 +44,17 @@ export function cutMap(pos, stride, index, ends, face, size) {
   if (rel) for (let r = 0; r + 2 < runs.length; r += 2) for (let j = runs[r]; j < runs[r + 2]; j++) rel[j] = index[j] - runs[r + 1];
   return { rel, runs: Uint32Array.from(runs), box: Float32Array.from(box), ends: Uint32Array.from(last) };
 }
+// 地面的每一段是不是整段不透明（俯視也能不混色，見 groundPass）：格色取樣會摸到自己和右邊、下面那一格（Loaders/Ground.js:483-544），多看一圈，透明度都要是 255；牆沒有格色（座標 0, 0），一定不透明
+export function clearRuns({ mesh, tileColor, width, height }, runs) {
+  const solid = (x, y) => tileColor[(Math.min(width - 1, Math.max(0, x)) + Math.min(height - 1, Math.max(0, y)) * width) * 4 + 3] === 255;
+  return Uint8Array.from({ length: runs.length / 2 - 1 }, (_, r) => {
+    for (let v = runs[r * 2]; v < runs[r * 2 + 2]; v += 6) {
+      let u = Infinity, w = Infinity; for (let k = v * 12; k < v * 12 + 72; k += 12) { u = Math.min(u, mesh[k + 10]); w = Math.min(w, mesh[k + 11]); }
+      if (u + w > 0) for (let x = Math.round(u * width - 0.5), y = Math.round(w * height - 0.5), k = 0; k < 16; k++) if (!solid(x - 1 + k % 4, y - 1 + (k >> 2))) return 0;
+    }
+    return 1;
+  });
+}
 // 樹最多擺多遠（格）：h＝離地幾格。同 odin-gfx-glsl.mjs MODEL_VS g211Sway 的 bend × sway 上限
 export const swayMost = h => ((h * h) / (h + 6)) * 0.05 * CHUNK.wind * (0.55 + 0.45 + 0.18);
 // 地面最低處（每 8 格一塊，y 往下為正）：頂點離地多高＝這個減掉頂點的 y，只會高估
@@ -70,7 +82,7 @@ export function cutPosted(msg) {
   if (msg?.type === 'MAP_ALTITUDE') low = lowestGround(d);
   else if (msg?.type === 'MAP_WORLD') wave = Math.abs(d.water?.waveHeight || 0);
   else if (msg?.type === 'MAP_GROUND') {
-    if (d.index?.length) { d.chunks = cutMap(d.mesh, 12, d.index, [d.index.length], 6, CHUNK.ground); d.index = null; }
+    if (d.index?.length) { d.chunks = cutMap(d.mesh, 12, d.index, [d.index.length], 6, CHUNK.ground); if (d.tileColor) d.chunks.clear = clearRuns(d, d.chunks.runs); d.index = null; }
     if (d.waterVertCount) { d.waterChunks = cutMap(d.waterMesh, 5, null, [d.waterVertCount], 6, CHUNK.ground); const { box } = d.waterChunks; for (let o = 0; o < box.length; o += 6) { box[o + 1] -= wave; box[o + 4] += wave; } } // 浪：Water.vs 上下最多一個浪高
   } else if (msg?.type === 'MAP_MODELS' && d.index?.length) { d.chunks = cutMap(d.buffer, 9, d.index, d.infos.map(i => i.vertOffset + i.vertCount), 3, CHUNK.model); swayBoxes(d.chunks.box, low); codeTexture(d.vertices, d.infos); d.index = null; }
 }
@@ -121,6 +133,55 @@ function widen(m, p, [wide, slack, turn]) {
     side[s * 4 + 3] += slack * Math.hypot(side[s * 4], side[s * 4 + 1], side[s * 4 + 2]);
   }
 }
+// 一顆球（夜燈、火把照得到的範圍）碰不碰得到這個鏡頭的畫面：同上面那四個側面，多留 0.1 格
+export function seesBall(view, proj) {
+  widen(view, proj, CHUNK.exact); const p = side.slice(), n = [0, 4, 8, 12].map(s => Math.hypot(p[s], p[s + 1], p[s + 2]));
+  return (x, y, z, r) => n.every((k, i) => p[i * 4] * x + p[i * 4 + 1] * y + p[i * 4 + 2] * z + p[i * 4 + 3] + (r + 0.1) * k >= 0);
+}
+// FPS-9（12/23 手機實測「地面天空不混色」約省一成）：沉浸時地面輸出的透明度一定是 1（odin-gfx-glsl.mjs AIR_EDGE），混色只是白讀一次畫面，畫的時候關掉；一般俯視的地圖邊是半透明的，照原廠。
+// 第二步：完全沒洞的房子先畫（Models.g8lSolids，gen-odin-rbl-bundle MODEL_SWAPS），被它擋住的地面、天空就不用算。地面改成「更近才畫」：和房子剛好同一個深度的地方還是房子贏，同原本地面先、房子後的 LEQUAL（Renderer.js:180）
+export function groundOpaque(gl, draw, Models, args) {
+  const first = Models?.g8lSolids?.(...args) === true; if (first) gl.depthFunc(gl.LESS);
+  gl.disable(gl.BLEND); const r = draw(); gl.enable(gl.BLEND); if (first) gl.depthFunc(gl.LEQUAL); return r;
+}
+// 地圖的三刀，各自能開關（中控 12/24 新規矩：會影響畫圖順序的刀要能單獨開關、在手機上分開量；省力玻璃電腦上變快、手機反而慢 0.9～4.6 毫秒）：
+//   first＝完全沒洞的房子先畫，再畫地面與天空；plain＝沒洞的房子、地面換成不會丟點的那一份著色器；top＝俯視時鏡頭裡的地面全都不透明，也照沉浸那一套畫（房子先畫、不會丟點在俯視要一起開才有）
+// 三刀都先關著，等手機量過再開（改這裡的預設：q 沒有值時當成 'new'）。網址 ?map=new 全開、?map=old 全關、?map=first,plain 只開這幾刀，記在這支裝置上，之後不用再加（同 odin-glass.mjs leanChoice）；執行中也能直接改（gfx.map，不必重開頁），下一格就換過去
+const KNIVES = ['first', 'plain', 'top'];
+export function mapChoice(search = globalThis.location?.search ?? '', store = null) {
+  let q = null; const on = v => (v === 'new' ? KNIVES : (v ?? '').split(',').filter(k => KNIVES.includes(k)));
+  try { q = new URLSearchParams(search).get('map'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
+  try { if (q === 'old' || on(q).length) store.setItem('g8l-map', q); else q = store.getItem('g8l-map'); } catch { /* 存不了：只照網址 */ }
+  return Object.fromEntries(KNIVES.map(k => [k, on(q).includes(k)]));
+}
+export const MAP = mapChoice();
+// 一格的地面（odin-gfx.mjs 每格叫）。opaque：沉浸，或俯視但鏡頭裡的地面全都不透明（Ground.g8lClear；主要地圖九成以上的地方都是，只有地圖最外圈不是）→ 照上面那套；其他照原廠混色。
+// 沒用到的那一套先在畫面外畫一次：手機的繪圖管線連「混不混色」、哪一份程式一起編，留到第一次抬頭、第一次走到地圖邊才編會頓一下（同 odin-sky.mjs warm）。視埠放在畫面外，一個點都不會動到。
+// 地面的程式整個遊戲只編一次，兩套各暖一次就好（drawn）；先畫的房子要等模型貼圖都到了、鏡頭裡有模型（Models.g8lCold），每張圖一次
+const drawn = new Set(), aside = (gl, paint) => { const view = gl.getParameter(gl.VIEWPORT); if (!view) return; /* 環境被收走時問不到 */ gl.viewport(-2, -2, 1, 1); paint(); gl.viewport(...view); };
+export function groundPass(gl, opaque, draw, { Ground, Models }, args) {
+  const first = MAP.first ? Models : null, r = opaque ? groundOpaque(gl, draw, first, args) : draw(), cold = !opaque && first?.g8lCold?.(...args); drawn.add(opaque);
+  if (cold || !drawn.has(!opaque)) aside(gl, () => {
+    if (cold) first.g8lSolids(...args, true); Ground.g8lUse?.(gl, !opaque && MAP.plain); if (!opaque) gl.disable(gl.BLEND); draw(); gl.enable(gl.BLEND); Ground.g8lUse?.(gl, false);
+  });
+  drawn.add(!opaque); return r;
+}
+// C8（12/24）：同一支程式另外編一份「不會丟點」的，畫沒洞的房子與地面用。iPhone 的顯示晶片會先挑出最前面的點才上色，但著色器裡只要有 discard 就不行
+// （Apple WWDC20 10632「feedback fragments」：先畫不透明的、再畫會丟點的），一排排的房子每一層都算。貼圖完全沒洞、沒有要淡化、不在洞穴俯瞰的時候，那幾句 discard 本來就不會成立，拿掉畫面一樣。
+export function opaqueOnly(fs) { // 有一句拿不掉就回 null：不做這一份，照舊
+  const out = fs.replace(/if \((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*(?:\{\s*discard;\s*\}|discard;)/g, ''); return /\bdiscard\s*;/.test(out) ? null : out;
+}
+// main.g8lMake()：編那一份（WebGL.createShaderProgram 第四個參數 true，odin-gfx.mjs 接）。要用到（MAP.plain）才編，關著不多花載圖的時間。兩份共用同一個頂點排法（VAO），屬性位置排得不一樣就不用；編不出來也不用
+export function plainOf(gl, main) {
+  if (!MAP.plain || !main?.g8lMake) return null; if (main.g8lPlain !== undefined) return main.g8lPlain;
+  main.g8lPlain = null; try { const p = main.g8lMake(); if (Object.entries(main.attribute).every(([name, at]) => p.attribute[name] === at)) { main.g8lTell?.(p); main.g8lPlain = p; } else gl.deleteProgram(p); } catch { /* 沒有這一份就照舊 */ }
+  return main.g8lPlain;
+}
+// 有原廠雲的圖（朱諾、昆侖…；Renderer/Effects/Sky.js:55 同一個判斷）照原本的順序畫，沒洞的房子不先畫：雲疊在天空上、再被房子蓋掉
+export function cloudsKeepOrder(Sky, Models, skies) {
+  const { init } = Sky, { g8lSolids } = Models; let clouds = false;
+  Sky.init = (gl, map) => { clouds = Boolean(skies[map]); return init(gl, map); }; Models.g8lSolids = (...a) => (!clouds || a[6] === true) && g8lSolids(...a); // a[6]：暖機那一次（groundPass，畫在畫面外），不擋，不然每格都以為還沒暖過
+}
 // 現在的鏡頭還整個在上次放寬的範圍裡嗎
 function holds(w) {
   for (let s = 0; s < 16; s += 4) {
@@ -133,23 +194,30 @@ function holds(w) {
 // cut＝切好的 { rel, runs, box, ends }；沒有就回 null，呼叫端照舊整張送
 export function createChunks(cut) {
   if (!cut?.box?.length) return null;
-  const { rel, runs, box, ends } = cut, count = box.length / 6;
-  const slot = () => ({ buffer: null, side: new Float64Array(16).fill(NaN), used: -Infinity, made: 0, lens: NaN, loose: false, ids: null, batches: [] }); // used、made：最近一次用、挑是第幾次；lens：哪個鏡片（投影的長寬與中心）；ids：挑中哪幾段；batches：[第幾張貼圖, 從第幾個編號起, 幾個]
+  const { rel, runs, box, ends, clear } = cut, count = box.length / 6;
+  const slot = () => ({ buffer: null, side: new Float64Array(16).fill(NaN), used: -Infinity, made: 0, lens: NaN, loose: false, split: false, ids: null, batches: [], ahead: 0, clear: false }); // used、made：最近一次用、挑是第幾次；lens：哪個鏡片（投影的長寬與中心）；ids：挑中哪幾段；batches：[第幾張貼圖, 從第幾個編號起, 幾個]；split：沒洞的排前面，前 ahead 批就是
+  let front = null; // 每張貼圖是不是完全沒洞（rank）
   const views = Array.from({ length: CHUNK.eyes }, slot), sight = slot(), sun = slot(); let clock = 0, made = -Infinity; // views：每個鏡頭一份（主畫面、小窗、漫畫的小格），用到才開緩衝；sight：遮擋詢問；sun：正交投影（畫影子圖）；made：最近一次重挑（哪個鏡頭都算）
   function fill(gl, s, n) { // 把挑中的 n 段照原本的順序接起來送上去；和上次挑中的一樣就不用再送
     let same = s.ids?.length === n; for (let i = 0; same && i < n; i++) same = s.ids[i] === seen[i];
     if (same) return;
-    s.ids = seen.slice(0, n); s.batches.length = 0;
-    let total = 0, at = 0, b = 0, open = null;
+    s.ids = seen.slice(0, n); s.batches.length = s.ahead = 0; s.clear = Boolean(clear) && s.ids.every(r => clear[r] === 1); // clear：這個鏡頭裡的地面全都不透明
+    let total = 0, at = 0;
     for (let i = 0; i < n; i++) total += runs[seen[i] * 2 + 2] - runs[seen[i] * 2];
     if (!total) return;
     const step = total > 16384 ? 16384 : 2048, size = Math.ceil(total / step) * step; // 大小只用固定幾種：iPhone 的顯示層照「一樣大」回收舊的，每次都差一點就會一直堆（ANGLE mtl_buffer_manager）
     if (list.length < size) list = new Uint32Array(size);
-    for (let i = 0; i < n; i++) {
-      const r = seen[i], base = runs[r * 2 + 1], end = runs[r * 2 + 2];
-      if (!open || r >= ends[b]) { while (r >= ends[b]) b++; s.batches.push(open = [b, at, 0]); }
-      if (rel) for (let j = runs[r * 2]; j < end; j++) list[at++] = rel[j] + base; else for (let j = runs[r * 2]; j < end; j++) list[at++] = j;
-      open[2] = at - open[1];
+    for (const part of s.split ? [1, 0] : [0]) { // 沒洞的先、其他的後；各自照原本的順序
+      let b = 0, open = null;
+      for (let i = 0; i < n; i++) {
+        const r = seen[i], base = runs[r * 2 + 1], end = runs[r * 2 + 2];
+        if (r >= ends[b]) { while (r >= ends[b]) b++; open = null; }
+        if (s.split && front[b] !== part) continue;
+        if (!open) s.batches.push(open = [b, at, 0]);
+        if (rel) for (let j = runs[r * 2]; j < end; j++) list[at++] = rel[j] + base; else for (let j = runs[r * 2]; j < end; j++) list[at++] = j;
+        open[2] = at - open[1];
+      }
+      if (part) s.ahead = s.batches.length;
     }
     s.buffer ??= gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, s.buffer);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, list, gl.DYNAMIC_DRAW, 0, size); // 整塊重給，不用 bufferSubData：還在畫的那份不能動，後者會逼手機中途收尾重來
@@ -170,12 +238,12 @@ export function createChunks(cut) {
   }
   return {
     // 這個鏡頭看得到的：還在哪一份的範圍裡就沿用；都不在就重挑：先放回同一個鏡片那一份（同一個鏡頭在動；小窗、小格的長寬與位置都不同），再找沒人在用的（12 次內沒用到；漫畫一輪是 8 次），全都在用就換掉最久沒用的
-    pick(gl, view, proj) {
+    pick(gl, view, proj, ahead = false) {
       if (proj[15] === 1) { fill(gl, sun, choose(view, proj, CHUNK.exact)); return sun; } // 正交：每次照當下的範圍挑，不擠掉畫面用的那兩份
-      look(view, proj); let s = views.find(v => holds(v.side));
+      const split = ahead && front !== null; look(view, proj); let s = views.find(v => v.split === split && holds(v.side));
       clock++;
       if (!s || (s.loose && clock - s.made > 90)) {
-        const lens = proj[0] + proj[8]; s ??= views.find(v => v.lens === lens) ?? views.find(v => v.used < clock - 12) ?? views.reduce((a, b) => (b.used < a.used ? b : a)); s.lens = lens; s.loose = clock - made < 20; made = s.made = clock;
+        const lens = proj[0] + proj[8]; s ??= views.find(v => v.lens === lens) ?? views.find(v => v.used < clock - 12) ?? views.reduce((a, b) => (b.used < a.used ? b : a)); s.lens = lens; if (s.split !== split) { s.split = split; s.ids = null; } s.loose = clock - made < 20; made = s.made = clock;
         fill(gl, s, choose(view, proj, s.loose ? CHUNK.loose : CHUNK.tight)); s.side.set(side);
       }
       s.used = clock; return s;
@@ -199,11 +267,12 @@ export function createChunks(cut) {
     },
     // 照挑好的畫。texture(第幾張貼圖)：那一張的貼圖，還沒載好回 null＝先不畫（同原廠載入中的畫法）；地面、水面只有一批、貼圖外面綁好了，不給。
     // stacks：疊好的貼圖（odin-map-stacks.mjs），連著的幾批併成一筆
-    draw(gl, s, texture, stacks) {
-      if (!s.batches.length) return;
+    draw(gl, s, texture, stacks, part = 0) {
+      const i0 = part === 2 ? s.ahead : 0, i1 = part === 1 ? s.ahead : s.batches.length; if (i0 >= i1) return;
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, s.buffer); if (stacks) gl.bindTexture(gl.TEXTURE_2D, stacks.map);
       let first = 0, more = 0; // 併到一半的那一筆：從第幾個編號起、幾個
-      for (const [b, from, n] of s.batches) {
+      for (let i = i0; i < i1; i++) {
+        const [b, from, n] = s.batches[i];
         if (stacks?.has(b)) { if (!more) first = from; more += n; continue; }
         if (more) { gl.drawElements(gl.TRIANGLES, more, gl.UNSIGNED_INT, first * 4); more = 0; }
         if (texture) { const t = texture(b); if (!t) continue; gl.bindTexture(gl.TEXTURE_2D, t); }
@@ -212,6 +281,7 @@ export function createChunks(cut) {
       if (more) gl.drawElements(gl.TRIANGLES, more, gl.UNSIGNED_INT, first * 4);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
     },
+    rank(list) { front = list; }, // 貼圖都載好才知道哪幾張沒洞
     free(gl) { for (const s of [...views, sight, sun]) if (s.buffer) gl.deleteBuffer(s.buffer); list = new Uint32Array(0); seen = new Uint32Array(0); },
   };
 }

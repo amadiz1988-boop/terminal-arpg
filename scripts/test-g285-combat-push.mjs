@@ -5,7 +5,8 @@ import { EventEmitter } from 'node:events';
 import vm from 'node:vm';
 import { PaNotifyRelay, TcpHubTransport } from '../ops/ro-stack/pa-notify-relay.mjs';
 import { StateSseBroker } from '../ops/ro-stack/state-sse.mjs';
-import { createCombatLog, combatEventLine } from '../ops/ro-stack/dashboard/combat-log-push.mjs';
+import { KEPT_EVENTS, createCombatLog, combatEventLine } from '../ops/ro-stack/dashboard/combat-log-push.mjs';
+import { COMBAT_FRAME_LIMITS } from '../ops/ro-stack/dashboard/combat-frame.mjs';
 import { FakeTransport, full } from './g211-notify-fixtures.mjs';
 import { base, events, item, gap, epoch, atMs } from './fixtures/g285-combat-frame.mjs';
 import { playerPageSource } from './lib/player-page-source.mjs';
@@ -296,6 +297,17 @@ test('unknown base aid adopts the known account through projection while conflic
   assert.equal(log.handle(base({ aid: 2000002 }), ctx), 'awaiting-base');
   assert.equal(rows.length, 1);
   assert.equal(requested, 0);
+});
+
+// g211-fps-main (12/24): every frame rebuilds the ID set of all kept events and sorts them, so what is kept decides what a frame costs. It was 5000: a
+// frame at the end of a long hunt cost 16 times the first ones. Kept only for a replay, which is at most 64 events (COMBAT_FRAME_LIMITS.replay).
+test('a long hunt: the kept events stay few, and the largest replay on the same page still shows nothing twice', () => {
+  const rows = [], log = createCombatLog({ renderEvent: row => rows.push(row.eventId), renderMarker() {} }), ctx = { characterId: 150001, generation: 1 }, batch = (from, to, make) => { for (let cs = from; cs <= to; cs += 8) assert.equal(log.handle(events(Array.from({ length: 8 }, (_, i) => make(cs + i))), ctx), 'ev'); };
+  const again = (first, cs) => item(cs, { replay: true, cursor: String(first + cs), producerSequence: String(first + cs), eventId: `${epoch}:${first + cs}` }); // the server's own numbers of a row, sent again under a new cs
+  log.handle(base(), ctx); batch(1, 1600, cs => item(cs)); assert.equal(rows.length, 1600);
+  log.handle(base({ replay: 64 }), ctx); batch(1, 64, cs => again(1536, cs)); assert.equal(rows.length, 1600, 'the last 64 again: nothing twice');
+  assert.ok(KEPT_EVENTS >= 4 * COMBAT_FRAME_LIMITS.replay && KEPT_EVENTS <= 1024); log.handle(base({ replay: 8 }), ctx); batch(1, 8, cs => again(100, cs)); assert.equal(rows.length, 1608, 'far older than any replay: not kept any more');
+  log.handle(events([item(9, { cursor: '1601', producerSequence: '1601', eventId: `${epoch}:1601` })]), ctx); assert.equal(rows.at(-1), `${epoch}:1601`); assert.equal(rows.length, 1609, 'the next live one shows');
 });
 
 test('gap reasons merge only within a segment; base, applied duplicate and unexplained loss split actual LOG rows', async () => {

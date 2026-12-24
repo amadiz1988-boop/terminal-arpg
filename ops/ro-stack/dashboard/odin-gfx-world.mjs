@@ -214,7 +214,7 @@ export function wireWorld({ on = WORLD_PACK.on, gl, WebGL, glState, programs, pu
       mat = normalMat; air = fog; legacy = mapLight; world.compose(now); const far = world.shadow, near = world.close; let fresh = false;
       for (let i = 0; i < 3; i++) { const c = Math.min(1, Math.max(0, mapLight.env[i])); if (c !== tone[i]) { tone[i] = c; fresh = true; } } // 比數值：原廠的入夜特效會原地改這個陣列（ScreenEffectManager.js:266）
       world.shade(sun, view, proj, floorY(), cast); world.resolve(now, rect); world.bind(); if (world.shadow === far && world.close === near && world.window === winSeen && !fresh) return; winSeen = world.window; stamp++; const prev = glState.program; // 重畫了：這一格就要用新的矩陣
-      for (const [k, send] of [['ground', toGround], ['models', toModels], ['anim', toModels]]) if (programs[k]) { gl.useProgram(programs[k]); send(programs[k]); } gl.useProgram(prev);
+      for (const [k, send] of [['ground', toGround], ['models', toModels], ['anim', toModels]]) for (const p of [programs[k], programs[k]?.g8lPlain]) if (p) { gl.useProgram(p); send(p); } gl.useProgram(prev); // g8lPlain：不會丟點的那一份（odin-map-chunks.mjs plainOf）
     },
     // 角色明暗用（主檔 bakeAt）：這一格這一刻的 [直射, 天光, 1]；L＝原廠光的方向
     at(x, z, L) {

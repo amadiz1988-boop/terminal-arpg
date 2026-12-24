@@ -41,7 +41,6 @@ export function worldGround({ vs, fs }) {
   const f = chain(replaceOnce(fs, READ, READ_WORLD.replace('uniform float uG211World; ', '')), [
     ['uniform float uG211Grade;', `uniform float uG211World; in vec3 vG211Pos; in vec2 vG211Nl; in float vG211Fog; uniform sampler2D uG211Near; uniform vec4 uG211NearW;${NL}uniform float uG211Grade;`], ['in vec3 vG211Pos; uniform vec4 uG211Pud;', 'uniform vec4 uG211Pud;'],
     ['  g211L = g211Lights(vG211Pos);', '  if (uG211Ln > 0) g211L = g211Lights(vG211Pos);'],
-    ['  float pud = g211Pud(texture(uG211Noise,', '  float pud = uG211Pud.x <= 0.0 ? 0.0 : g211Pud(texture(uG211Noise,'], // 乾的時候少讀一次
     ['  float cl = g211Cloud(vG211Pos.xz), wet =', '  float cl = uG211World > 0.5 ? 1.0 : g211Cloud(vG211Pos.xz), wet ='],
     ['  vec3 s = g211Bake(vG211Pos.xz);', `  if (uG211World > 0.5) { vec2 k = (vG211Pos.xz - uG211NearW.xy) * uG211NearW.zw, e = abs(k - 0.5); vec3 i; float nl; if (max(e.x, e.y) < 0.495) { vec4 t = texture(uG211Near, k); i = t.rgb * t.rgb * 4.0; nl = t.a; } else { i = g211Indirect(vG211Pos.xz); nl = vG211Nl.x * smoothstep(0.3, 0.8, g211Open(i)); } return (uG211Sun * (nl * vG211Nl.y) + i) * wet + g211L; }${NL}  vec3 s = g211Bake(vG211Pos.xz);`],
     ['vec4 lightmap = texture( uLightmap, vLightmapCoord.st);', 'vec4 lightmap = uG211World > 0.5 ? vec4(0.0, 0.0, 0.0, 1.0) : texture( uLightmap, vLightmapCoord.st);'], GRADE, FOG_IN, GRADED,

@@ -52,8 +52,11 @@ export function runAmbient(readyState = 'loading', scene = '07', portrait = fals
 
 test('actual static handler permits short player script caching and conditional GET', async () => {
   const serve = loadStatic(), first = response();
-  assert.equal(await serve('/game-background.js', first, { method: 'GET', headers: {} }), true);
+  assert.equal(await serve('/game-background.js', first, { method: 'GET', url: '/game-background.js?v=0123456789abcdef', headers: {} }), true);
   assert.equal(first.headers['cache-control'], 'public, max-age=300, must-revalidate');
+  for (const url of ['/game-background.js', '/game-background.js?v=', '/game-background.js?v=old']) { // no version (a worker and its imports): validated on reuse, never the last release's
+    const bare = response(); await serve('/game-background.js', bare, { method: 'GET', url, headers: {} }); assert.equal(bare.headers['cache-control'], 'public, max-age=0, must-revalidate', url); assert.equal(bare.headers.etag, first.headers.etag);
+  }
   assert.match(first.headers.etag, /^W\/"[a-f0-9]{64}"$/);
   const warm = response();
   await serve('/game-background.js', warm, { method: 'GET', headers: { 'if-none-match': first.headers.etag } });

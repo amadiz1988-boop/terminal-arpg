@@ -29,7 +29,7 @@ import WebGL, { getContext } from './vendor/rbl/Utils/WebGL.js';
 import { hooks } from './vendor/rbl/__stubs__/Network/NetworkManager.js';
 import Background from './vendor/rbl/__stubs__/UI/Background.js';
 import Guild from './vendor/rbl/__stubs__/Engine/MapEngine/Guild.js'; // G8L-211 guild emblem (odin-rbl-env/Guild.js)
-import Texture from './vendor/rbl/Utils/Texture.js'; import { texturesLoading, texturesReset } from './odin-rbl-textures.mjs';
+import Texture from './vendor/rbl/Utils/Texture.js'; import { releaseTexture, texturesLoading, texturesReset } from './odin-rbl-textures.mjs'; import { TURNS } from './odin-rbl-uploads.mjs';
 import PACKET from './vendor/rbl/__stubs__/Network/PacketStructure.js';
 import Damage from './vendor/rbl/Renderer/Effects/Damage.js'; import SpriteRenderer from './vendor/rbl/Renderer/SpriteRenderer.js'; import { installTwDamage, loadTwDamage, uploadTwDamage, twMobIds } from './odin-tw-damage.mjs'; import { installMobHpBar } from './odin-mob-hpbar.mjs'; import { installEffectKeep, installMobSwarm } from './odin-mob-swarm.mjs'; import { installTwMobSound } from './odin-tw-mob-sound.mjs'; // G8L-211 TW damage numbers
 import EffectManager from './vendor/rbl/Renderer/EffectManager.js'; import { installEffectFree, keepPrograms, warmEffects } from './odin-rbl-effect-free.mjs'; // G8L-211 mem-growth: an effect's own texture goes when it ends
@@ -221,7 +221,7 @@ EffectManager.spamEffect = function (Params, ...rest) {
 // G8L-211 R2: iOS Safari has no requestIdleCallback, which MemoryManager.clean needs: the bundler gives that call its own fallback (scripts/gen-odin-rbl-bundle.mjs idleClean).
 
 // web-perf-bisect r3: Legacy's remove() asks gl.isTexture() per texture (Core/MemoryManager.js:228-233, a GPU round trip; its cleanChunk too): textures go first.
-MemoryManager.remove = removeWithoutQuery(MemoryManager.remove, MemoryManager); const keptLooks = keepLooks(MemoryManager), unwornLooks = keepLooks(MemoryManager); // r4: looks decoded ahead (primeLooks) wait for the hero (enter)
+MemoryManager.remove = removeWithoutQuery(MemoryManager.remove, MemoryManager, releaseTexture); const keptLooks = keepLooks(MemoryManager), unwornLooks = keepLooks(MemoryManager); // r4: looks decoded ahead (primeLooks) wait for the hero (enter)
 // r3: a look decoded ahead (preloadLooks) is packed into the sprite atlas then, not on its first draw, as SpriteBatch does on first use (open :250 init,
 // atlasFor :289 frame -> pack); batching off or no instancing: nothing. lookIdle: an idle moment (Legacy's cleanChunk; its timeout fallback, NetworkManager.js:92-97).
 function packLook(spr) {
@@ -747,7 +747,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
         rested: () => balance.level <= 1 }); // 現在不吃力：斷界自己降的分級可以回來了。用 ≤1：怪群在的時候手機固定讓在第 1 級，要 12 隻以上才能出招，等 0 就永遠等不到
       return strike;
     },
-    probe(install) { return install({ stage: this, balance, parts: () => ({ gfx, glass, gl: Renderer.gl, renderer: Renderer, settings: GraphicsSettings, camera: Camera, ask: occluderAsk }), strength: fn => { const was = glassOn; glassOn = fn; return was; }, local: event => feed?.local(event), hero: () => ({ id: Session.AID, x: Session.Entity?.position[0] ?? 0, y: Session.Entity?.position[1] ?? 0 }), counts: () => ({ prog: live.prog, tex: live.tex, bytes: live.texBytes, load: loading() }) }); }, // 手機一鍵實測（odin-fxprobe.mjs；網址帶 ?fxprobe=1，app.js 才載）
+    probe(install) { return install({ stage: this, balance, parts: () => ({ gfx, glass, gl: Renderer.gl, renderer: Renderer, settings: GraphicsSettings, camera: Camera, ask: occluderAsk, turns: TURNS }), strength: fn => { const was = glassOn; glassOn = fn; return was; }, local: event => feed?.local(event), hero: () => ({ id: Session.AID, x: Session.Entity?.position[0] ?? 0, y: Session.Entity?.position[1] ?? 0 }), counts: () => ({ prog: live.prog, tex: live.tex, bytes: live.texBytes, load: loading() }) }); }, // 手機一鍵實測（odin-fxprobe.mjs；網址帶 ?fxprobe=1，app.js 才載）
     // G8L-211 camera drag: a finger at (x, y) turns Legacy's camera as its right-button drag does (Controls/MapControl.js:200-202, Core/Mobile.js:336-351
     // fill Mouse.screen and call Camera.rotate; Camera.js:384 turns 720 deg a screen width, :322-346 a second press within 500 ms back to straight);
     // null lets go (:317-319). The eye has no click-to-walk: while held the floor ray and the hover pick are off (MapRenderer.js:338, :418), and

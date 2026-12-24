@@ -50,6 +50,7 @@ export function transferOwned(scope, ready = () => {}) { // ready(msg)：送出�
   let wide; scope.addEventListener?.('message', event => { if (event.data?.type === 'G8L_BAKE') wide = event.data.data; }); // 光影包開著：舞台開機時先說大面的界線（odin-rbl-stage.mjs）
   scope.postMessage = function postOwned(msg, transfer) {
     if (transfer !== undefined) return send.call(scope, msg, transfer);
+    const one = msg?.arguments?.[0]; if (one?.type === 1 && whole(one.data)) return send.call(scope, msg, [one.data.buffer]); // 解好的特效圖（effectPicture），送出後這邊不再用
     if (msg?.type === 'MAP_MODELS') Object.assign(msg.data, sharedVertices(msg.data, wide));
     ready(msg);
     const owned = ownedBuffers(msg);
@@ -231,6 +232,53 @@ export function softTrails(FileManager) {
   const load = FileManager.load;
   FileManager.load = function loadSoft(filename, callback, args) {
     return load.call(this, filename, isTrail(filename) ? (result, error) => callback(softTrail(result), error) : callback, args);
+  };
+}
+
+// G8L-211 g211-fps-main（12/24）：特效圖（data/texture/effect 的 .bmp、.tga）在這裡就解成能直接上傳的點陣：洋紅底色變透明、長寬放大到 2 的次方。主執行緒只剩上傳（odin-rbl-textures.mjs）。
+// 為什麼：原廠主執行緒收到 .bmp 的網址，請瀏覽器解碼、畫進畫布、讀回來去底色、壓成 PNG 文字存著（Core/Client.js:284-288）；要用時再解一次碼、再去一次底色、放大、從畫布上傳（Utils/WebGL.js:187-224）。
+// 正式頁打怪（WebKit，和 iPhone Safari 同一個引擎）：一個 .str 特效第一次播，兩三秒裡主執行緒卡掉 320 毫秒、一次最久 59；30 秒沒放就清掉，下次再來一遍。本機同樣十招第一次播：4,817 → 26 毫秒，一次最久 145 → 1。
+// 每一點照走畫布的算法：先乘透明度、四捨五入到整數，上傳時除回來；放大用同一種雙線性（中心對中心、邊緣重複）。真素材 300 張和原廠那條路逐點比（WebKit、Chrome 各 700 萬點）最多差 2／255。
+// 原廠對照：原版客戶端讀進來就是點陣，載入時去底色；網頁請瀏覽器解碼要繞另一個程序，所以自己讀。認得沒壓縮的 24／8 位元 BMP（素材 16,453 張裡 16,436 張）和 Targa.js 讀得懂的，別種照原廠走。
+// zz、idun_apple、heart_2 不轉：Renderer/Effects/Tiles.js:23 把原尺寸畫進 64×64 的畫布，先放大會差一點。
+const EFFECT_IMAGE = /^\s*data[\\/]texture[\\/]effect[\\/](?!(?:zz|idun_apple|heart_2)\.bmp).*\.(bmp|tga)\s*$/i, size2 = n => 2 ** Math.ceil(Math.log2(n));
+function bmpImage(buffer) {
+  if (buffer.byteLength < 54) return null; const v = new DataView(buffer), at = v.getUint32(10, true), head = v.getUint32(14, true), w = v.getInt32(18, true), tall = v.getInt32(22, true), h = Math.abs(tall), bits = v.getUint16(28, true), row = (w * bits + 31 >> 5) * 4;
+  if (v.getUint16(0) !== 0x424D || head < 40 || v.getUint32(30, true) !== 0 || (bits !== 24 && bits !== 8) || !(w > 0 && w <= 4096 && h > 0 && h <= 4096) || at + row * h > buffer.byteLength) return null;
+  const src = new Uint8Array(buffer), data = new Uint8ClampedArray(w * h * 4), pal = new Uint8Array(1024); if (bits === 8) pal.set(src.subarray(14 + head, Math.min(at, 14 + head + (v.getUint32(46, true) || 256) * 4, 14 + head + 1024))); // 調色盤沒給到的顏色＝黑
+  const from = bits === 24 ? src : pal;
+  for (let y = 0, to = 0; y < h; y++) for (let x = 0, p = at + row * (tall > 0 ? h - 1 - y : y); x < w; x++, to += 4, p += bits >> 3) { // 高度是正的＝從最下面一列開始存
+    const q = bits === 24 ? p : src[p] * 4, b = from[q], g = from[q + 1], r = from[q + 2]; if (r > 230 && g < 20 && b > 230) continue; // 底色（Utils/Texture.js:172 同一條）：四個值都留 0
+    data[to] = r; data[to + 1] = g; data[to + 2] = b; data[to + 3] = 255;
+  }
+  return { width: w, height: h, data };
+}
+// kind：bmp 或 tga；Targa：Loaders/Targa.js。回 { type: 1, width, height, data }，和一格 RGBA 精靈圖同一種樣子（Core/Client.js:318-338 照它上傳）；不認得的 BMP 回 null。
+export function effectPicture(kind, buffer, Targa) {
+  let image; if (kind.toLowerCase() === 'bmp') image = bmpImage(buffer); else { const tga = new Targa(); tga.load(new Uint8Array(buffer)); image = tga.getImageData(); }
+  if (!image) return null;
+  const { width: w, height: h, data: src } = image, W = size2(w), H = size2(h); let px = src;
+  for (let i = 0; i < src.length; i += 4) { const a = src[i + 3]; if (a !== 255) for (let k = i; k < i + 3; k++) src[k] = Math.round(src[k] * a / 255); }
+  if (W !== w || H !== h) {
+    px = new Uint8ClampedArray(W * H * 4); const at = new Int32Array(W * 2), part = new Float32Array(W); for (let x = 0; x < W; x++) { const u = (x + 0.5) * w / W - 0.5, i = Math.floor(u); part[x] = u - i; at[x * 2] = Math.max(0, i) * 4; at[x * 2 + 1] = Math.min(w - 1, i + 1) * 4; }
+    for (let y = 0, to = 0; y < H; y++) {
+      const v = (y + 0.5) * h / H - 0.5, j = Math.floor(v), f = v - j, up = Math.max(0, j) * w * 4, low = Math.min(h - 1, j + 1) * w * 4;
+      for (let x = 0; x < W; x++) { const l = at[x * 2], r = at[x * 2 + 1], g = part[x]; for (let k = 0; k < 4; k++) { const a = src[up + l + k], b = src[up + r + k], c = src[low + l + k], d = src[low + r + k], top = a + (b - a) * g; px[to++] = top + (c + (d - c) * g - top) * f; } }
+    }
+  }
+  for (let i = 0; i < px.length; i += 4) { const a = px[i + 3]; if (a && a !== 255) for (let k = i; k < i + 3; k++) px[k] = Math.round(px[k] * 255 / a); }
+  return { type: 1, width: W, height: H, data: new Uint8Array(px.buffer) };
+}
+export function effectPictures(FileManager, Targa) {
+  const load = FileManager.load;
+  FileManager.load = function loadPicture(filename, callback, args) {
+    const kind = typeof filename === 'string' && EFFECT_IMAGE.exec(filename)?.[1];
+    if (!kind) return load.call(this, filename, callback, args);
+    return FileManager.get(filename, (buffer, error) => {
+      if (!buffer?.byteLength) { callback(null, error); return; } // 同 Core/FileManager.js:398
+      let picture = null; try { picture = effectPicture(kind, buffer, Targa); } catch { /* 壞檔：照原廠走一遍，由它報錯 */ }
+      if (picture) callback(picture, null); else load.call(this, filename, callback, args);
+    });
   };
 }
 
