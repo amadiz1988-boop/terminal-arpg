@@ -119,6 +119,12 @@ export const SHADE_FS = ['#version 300 es', 'precision highp float; in vec2 p; f
   'void main() { vec2 c; float d = round1(p, k.z, c); vec2 f = p + k.xy * 0.19; vec3 foc = 1.5 * exp(-dot(f, f) / vec3(0.085, 0.105, 0.130)); float sh = smoothstep(1.35, 0.72, d), arc = smoothstep(0.30, 0.0, abs(d - 1.12)) * smoothstep(-0.2, 1.0, -dot(c, k.xy));', // 三色的聚光大小差一點＝邊緣一點點彩
   '  o = vec4(kl * (foc * sh + 0.4 * arc) * dim, 0.26 * sh * dim * dim) * k.w * uK; }'].join(NL);
 
+// 疊上去版（FPS-L1 R7b～R7e）：水珠不讀當下畫面，改讀一張不到 100 點寬的小圖（scenery；主程式照地面色、天空色、角色色點拼出來的）。
+// 那張圖約等於原本 1/4 縮圖再往下 3 層，所以每一處讀圖的層數少 3 左右；算式其餘照舊。每一組 [原文, 換成]，原文對不上就丟錯（著色器改了這裡要跟著改）
+export const FOR_SCENERY = [['l + 3.5 * smoothstep(0.97, 1.12, u.y)', 'max(l - 3.2, 0.0) + 2.0 * smoothstep(0.97, 1.12, u.y)'], ['textureLod(uS, uSunAt, 2.5)', 'textureLod(uS, uSunAt, 0.0)'],
+  ['max(textureLod(uS, uL.xy, 2.0).r, textureLod(uS, uL.xy, 3.5).r)', 'max(textureLod(uS, uL.xy, 0.0).r, textureLod(uS, uL.xy, 0.5).r)'], ['textureLod(uS, A.xy / uSize, 6.0)', 'textureLod(uS, A.xy / uSize, 2.8)'],
+  ['textureLod(uS, A.xy / uSize - s / uSize, 2.5)', 'textureLod(uS, A.xy / uSize - s / uSize, 0.0)'], ['soft(vUv, 3), b = soft(vUv, 5)', 'soft(vUv, 0), b = soft(vUv, 2)'], ['soft(vUv, 6)', 'soft(vUv, 3)']];
+export const forScenery = (...texts) => { const out = texts.map(t => FOR_SCENERY.reduce((x, [a, b]) => x.replaceAll(a, b), t)); for (const [a] of FOR_SCENERY) if (!texts.some(t => t.includes(a))) throw new Error(`scenery shader: no "${a}"`); return out; };
 // gl；createProgram：Legacy 的（回 program.uniform）；draw(程式)：畫滿一張（odin-glass 的四邊形）
 export function createWaterLayer({ gl, createProgram, fill, toss = () => {}, send = g => g }) { // toss(g)：現在綁著的畫布馬上要整張重畫（省力玻璃先把舊內容丟掉）；send(g)：用誰設參數（省力玻璃給一個「值沒變就不重送」的）
   const P = { small: createProgram(gl, GLASS_VS, SMALL_FS), bead: createProgram(gl, BEAD_VS, BEAD_FS), drop: createProgram(gl, DROP_VS, DROP_FS), shade: createProgram(gl, SHADE_VS, SHADE_FS), glow: createProgram(gl, GLASS_VS, GLOW_FS), haze: createProgram(gl, GLASS_VS, HAZE_FS) };
@@ -129,6 +135,7 @@ export function createWaterLayer({ gl, createProgram, fill, toss = () => {}, sen
     if (!data) data = make(1, g.RGBA32F, cap, 3, g.CLAMP_TO_EDGE, g.NEAREST); else g.bindTexture(g.TEXTURE_2D, data);
     g.pixelStorei(g.UNPACK_ALIGNMENT, 4); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, cap, 3, g.RGBA, g.FLOAT, D); };
   const make = (levels, format, w, h, wrap, min) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, levels, format, w, h); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, min === gl.NEAREST ? gl.NEAREST : gl.LINEAR], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
+  let PS = null; const prog = () => { if (!small?.env) return P; if (!PS) { const [bv, dv, df, sv, gf, hf] = forScenery(BEAD_VS, DROP_VS, DROP_FS, SHADE_VS, GLOW_FS, HAZE_FS); PS = { bead: createProgram(gl, bv, BEAD_FS), drop: createProgram(gl, dv, df), shade: createProgram(gl, sv, SHADE_FS), glow: createProgram(gl, GLASS_VS, gf), haze: createProgram(gl, GLASS_VS, hf) }; } return PS; }; // 讀小圖的那一組程式：用到才編（疊上去版預設不啟用）
   const dropSmall = () => { for (const t of [small, glow, haze]) if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); } small = glow = haze = null; };
   const board = (g, levels, w, h, wrap, min) => { const tex = make(levels, g.SRGB8_ALPHA8, w, h, wrap, min), fb = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, fb); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, tex, 0); return { tex, fb, w, h }; };
   const eighth = g => board(g, 1, Math.max(1, Math.round(small.w / 2)), Math.max(1, Math.round(small.h / 2)), g.CLAMP_TO_EDGE, g.LINEAR), onto = (g, t, p) => { g.useProgram(p); g.bindFramebuffer(g.FRAMEBUFFER, t.fb); toss(g); g.viewport(0, 0, t.w, t.h); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, small.tex); };
@@ -142,13 +149,19 @@ export function createWaterLayer({ gl, createProgram, fill, toss = () => {}, sen
       g.useProgram(P.small); g.bindFramebuffer(g.FRAMEBUFFER, small.fb); toss(g); g.viewport(0, 0, w, h); g.bindTexture(g.TEXTURE_2D, input); g.uniform1i(P.small.uniform.uTex, 0); g.uniform2f(P.small.uniform.uStep, 1 / W, 1 / H); g.uniform1f(P.small.uniform.uLamp, lamp); fill(P.small);
       g.bindTexture(g.TEXTURE_2D, small.tex); g.generateMipmap(g.TEXTURE_2D); return small.tex;
     },
+    // 疊上去版：水珠與霧光要讀的景換成這張小圖（px：w×h×4 位元組，螢幕色，第 0 列＝畫面最下面；a＝那一點有幾成是亮著的燈）。連縮圖鏈；之後 mist／halo／draw 都讀它，直到下一次 shrink
+    scenery(g, px, w, h) {
+      g.activeTexture(g.TEXTURE0); if (!small?.env || small.w !== w || small.h !== h) { dropSmall(); small = { tex: make(1 + Math.floor(Math.log2(Math.max(w, h))), g.SRGB8_ALPHA8, w, h, g.MIRRORED_REPEAT, g.LINEAR_MIPMAP_LINEAR), fb: null, w, h, env: true }; } else g.bindTexture(g.TEXTURE_2D, small.tex);
+      g.pixelStorei(g.UNPACK_ALIGNMENT, 4); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, px); g.generateMipmap(g.TEXTURE_2D); fresh = true; return small.tex;
+    },
+    scene: () => (small?.env ? small.tex : null), held: () => small?.tex ?? null, stale() { fresh = false; }, // held：手上那張（不管是真的縮圖還是主程式送的小圖） // scene：現在有沒有那張小圖；stale：這一格沒有換新的
     // 霧裡散過來的光；lampC 夜裡燈火補回來的亮度。都要先有縮圖。回傳貼圖
     fresh: () => fresh,
-    mist(g, lampC, keep = false) { if (keep && haze) return haze.tex; haze ??= eighth(g); const u = P.haze.uniform; onto(g, haze, P.haze); g.uniform1i(u.uS, 0); g.uniform3f(u.uLampC, ...lampC); fill(P.haze); return haze.tex; },
+    mist(g, lampC, keep = false) { if (keep && haze) return haze.tex; haze ??= eighth(g); const Q = prog().haze, u = Q.uniform; onto(g, haze, Q); g.uniform1i(u.uS, 0); g.uniform3f(u.uLampC, ...lampC); fill(Q); return haze.tex; },
     // 光暈圖：at 光源在畫面的位置、col 線性光色、k 在前面幾分、spread 亮霧散得多開（太陽越低散得越開）
     halo(g, { at, col, k, size, film, mist, max, spread }, keep = false) { // keep：沿用上一張（有的話）
-      if (keep && glow) return glow.tex; glow ??= eighth(g); const u = P.glow.uniform; onto(g, glow, P.glow); g.uniform1i(u.uS, 0); g.uniform2f(u.uSize, ...size); g.uniform3f(u.uL, at[0], at[1], k); g.uniform3f(u.uLc, ...col);
-      g.uniform1f(u.uFilm, film); g.uniform1f(u.uMist, mist); g.uniform1f(u.uMax, max); g.uniform1f(u.uSpread, spread); fill(P.glow); return glow.tex;
+      if (keep && glow) return glow.tex; glow ??= eighth(g); const Q = prog().glow, u = Q.uniform; onto(g, glow, Q); g.uniform1i(u.uS, 0); g.uniform2f(u.uSize, ...size); g.uniform3f(u.uL, at[0], at[1], k); g.uniform3f(u.uLc, ...col);
+      g.uniform1f(u.uFilm, film); g.uniform1f(u.uMist, mist); g.uniform1f(u.uMax, max); g.uniform1f(u.uSpread, spread); fill(Q); return glow.tex;
     },
     // 滑過的路徑圖：有變才上傳
     path(g, water, wait = false) { // wait：這一格先不傳，沿用上一格那張（還沒有圖就照傳）
@@ -161,11 +174,11 @@ export function createWaterLayer({ gl, createProgram, fill, toss = () => {}, sen
       const { n, beads = 0, share = 1, field = false, wipe = null } = o; g.activeTexture(g.TEXTURE0); if (!o.loaded) put(g); // loaded：這一格的水滴資料已經先傳了（put）
       for (const [i, t] of [[0, small?.tex ?? null], [1, data], [2, trail], [3, wipe], [4, o.glow ?? null]]) { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); }
       const V = { uS: 0, uData: 1, uTrail: 2, uWipe: 3, uGlow: 4 }, W = { uSize: o.size, uUp: o.up, uSd: o.sun, uSunC: o.sunCol, uSky: o.sky, uSunAt: o.sunAt, uLampC: o.lamp, uPx: o.px, uSkyIn: o.skyIn, uFine: o.fine, uHero: [o.hero[0], o.hero[1], o.spare], uField: field ? 1 : 0, uK: o.k, uGlowOn: o.glow ? o.glowMax : 0, uVeil: o.veil };
-      const set = p => { const u = p.uniform, s = send(g, p); g.useProgram(p); for (const k in V) if (u[k]) s.uniform1i(u[k], V[k]); for (const k in W) if (u[k]) { const v = W[k]; if (typeof v === 'number') (k === 'uK' ? g : s).uniform1f(u[k], v); else if (v.length === 2) s.uniform2f(u[k], v[0], v[1]); else s.uniform3f(u[k], v[0], v[1], v[2]); } return u; }; // 只設這支程式用得到的
+      const Q = prog(), set = p => { const u = p.uniform, s = send(g, p); g.useProgram(p); for (const k in V) if (u[k]) s.uniform1i(u[k], V[k]); for (const k in W) if (u[k]) { const v = W[k]; if (typeof v === 'number') (k === 'uK' ? g : s).uniform1f(u[k], v); else if (v.length === 2) s.uniform2f(u[k], v[0], v[1]); else s.uniform3f(u[k], v[0], v[1], v[2]); } return u; }; // 只設這支程式用得到的
       g.enable(g.BLEND); if (field) { g.blendEquation(g.MAX); } else g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ZERO, g.ONE);
-      if (n > 0 && !field && o.cast > 0) { const u = set(P.shade); g.blendFuncSeparate(g.ONE, g.ONE_MINUS_SRC_ALPHA, g.ZERO, g.ONE); g.uniform2f(u.uGrow, 1.55, 0.0052); g.uniform2f(u.uCast, 0.045, o.cast); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, n); g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ZERO, g.ONE); } // 先畫影子：水珠蓋在上面才乾淨
-      if (beads > 0) { const u = set(P.bead), cols = Math.max(1, Math.round(Math.sqrt(beads * o.size[0] / o.size[1]))), rows = Math.ceil(beads / cols); g.uniform4f(u.uBead, o.time, o.wet, o.dense, o.pushed); g.uniform2f(u.uGrid, cols, rows); g.uniform1f(u.uWiped, wipe ? 1 : 0); g.uniform1f(u.uLife, o.life); g.uniform1f(u.uWind, o.wind ?? 0); g.drawArrays(g.TRIANGLES, 0, 3 * Math.round(cols * rows * Math.min(1, share))); }
-      if (n > 0) { const u = set(P.drop); g.uniform2f(u.uGrow, 1.18, 0.0006); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, n); }
+      if (n > 0 && !field && o.cast > 0) { const u = set(Q.shade); g.blendFuncSeparate(g.ONE, g.ONE_MINUS_SRC_ALPHA, g.ZERO, g.ONE); g.uniform2f(u.uGrow, 1.55, 0.0052); g.uniform2f(u.uCast, 0.045, o.cast); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, n); g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ZERO, g.ONE); } // 先畫影子：水珠蓋在上面才乾淨
+      if (beads > 0) { const u = set(Q.bead), cols = Math.max(1, Math.round(Math.sqrt(beads * o.size[0] / o.size[1]))), rows = Math.ceil(beads / cols); g.uniform4f(u.uBead, o.time, o.wet, o.dense, o.pushed); g.uniform2f(u.uGrid, cols, rows); g.uniform1f(u.uWiped, wipe ? 1 : 0); g.uniform1f(u.uLife, o.life); g.uniform1f(u.uWind, o.wind ?? 0); g.drawArrays(g.TRIANGLES, 0, 3 * Math.round(cols * rows * Math.min(1, share))); }
+      if (n > 0) { const u = set(Q.drop); g.uniform2f(u.uGrow, 1.18, 0.0006); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, n); }
       if (field) g.blendEquation(g.FUNC_ADD); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA); g.disable(g.BLEND);
       for (const i of [4, 3, 2, 1, 0]) { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, null); }
     },
