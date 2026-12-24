@@ -100,9 +100,11 @@ export function installLazyPost({ PostProcess, keep = () => false }) {
     }
     return out;
   });
+  // 場景畫完：深度不必寫回記憶體（畫布自己的深度本來就這樣）。這一格有人要讀才留（FPS-4 e、FPS-10）：景深（odin-dof.mjs，沉浸時深度是貼圖）、技能光（odin-gfx-light.mjs）。
+  // 要在後製開始前先畫別的（斷界的剪影，odin-strike.mjs outline）自己先叫一次：不然一換畫布，深度就整張存出去了
+  PostProcess.dropDepth = gl => { const first = pool[0]; if (gl && flat(gl) && first?.taken && !PostProcess.depthReaders?.some(f => f())) { gl.bindFramebuffer(gl.FRAMEBUFFER, first.real.framebuffer); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); } };
   wrap('render', function (f, args) {
-    const gl = args[0], first = pool[0];
-    if (gl && flat(gl) && first?.taken && !PostProcess.depthReaders?.some(f => f())) { gl.bindFramebuffer(gl.FRAMEBUFFER, first.real.framebuffer); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); } // 場景畫完：深度不必寫回記憶體（畫布自己的深度本來就這樣）。這一格有人要讀才留（FPS-4 e、FPS-10）：景深（odin-dof.mjs，沉浸時深度是貼圖）、技能光（odin-gfx-light.mjs）
+    const gl = args[0]; PostProcess.dropDepth(gl);
     const out = f.apply(this, args), real = plain?.slot?.real;
     plain = null;
     if (real) {

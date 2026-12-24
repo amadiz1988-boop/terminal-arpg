@@ -12,6 +12,12 @@ import { strikeReceipt } from './odin-strike-numbers.mjs';
 import { installStageStrike } from './odin-strike-stage.mjs';
 import { splatAfterStrike } from './odin-glass-splat-stage.mjs';
 
+// 等出招的省的做法（odin-strike.mjs outline）先關著，手機量贏了才把預設換過來（同 odin-gfx-light.mjs lateChoice）：網址加 ?strike=new 打開、?strike=old 取消，記在這支裝置上。回 true＝用省的
+export function leanChoice(search = globalThis.location?.search ?? '', store = null) {
+  let q = null; try { q = new URLSearchParams(search).get('strike'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
+  try { if (q === 'old' || q === 'new') store.setItem('g8l-strike', q); else q = store.getItem('g8l-strike'); } catch { /* 存不了：只照網址 */ }
+  return q === 'new';
+}
 const DEAD = 1; // 視野 out.why＝rAthena clr_type：1 是死亡（docs/g211/sight-contract.md）
 const defaultPost = (charId, body) => requestCommandJson(stateFetch, commandPath(charId), { method: 'POST', charId, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
@@ -61,7 +67,7 @@ export function createStrikeLink({ doc = globalThis.document, win, stage, charId
 
   let splat = null; const strike = stage.strike(parts => installStageStrike(parts, {
     ...(splat = splatAfterStrike(parts, { win, quality, audioContext, mine: entity => !owners.theirs(entity.GID) })), // 演完：倒下的怪噴到擋風玻璃上（只聽 onSound 說的每一拍）；沉浸狩獵的近景擊殺也是它
-    ...STRIKE_ART, hud, hidden, quality, audioContext, prey: entity => owners.mine(entity.GID),
+    ...STRIKE_ART, lean: leanChoice(), hud, hidden, quality, audioContext, prey: entity => owners.mine(entity.GID),
     reduced: () => (calm ??= view.matchMedia('(prefers-reduced-motion: reduce)')).matches, // 查詢物件留著，讀到的一直是現在的設定
     onReady: grip, asleep() { if (!awake && power && watching()) sync(); }, // 地圖剛畫出來（舞台沒有通知）：神力與怪可能在載入時就先到了
     onCast: send, onPlay() { hold.sweep(); }, onNumber(q) { if (q.last && q.dead) hold.release(q.id); }, onEnd() { hold.letGo(); cast = null; }, onTap({ grade, dt, gesture, kind, pace, set, look }) { taps.push(`${grade}${Number.isFinite(dt) ? Math.round(dt) : ''}`); taps.style = [gesture, kind, pace, set, look].filter(Boolean).join('-'); if (taps.length > 16) taps.shift(); },

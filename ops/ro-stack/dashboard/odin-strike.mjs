@@ -539,29 +539,39 @@ export function installStrike(env) {
   // 主角的遮罩：場景剛畫完、後製還沒開始時，把主角（和擋在前面的怪、身上的星雲）再畫一次進一張小貼圖。深度用「還沒畫任何人之前」的那份（keep）：被樹和房子擋住的地方照樣擋住；
   // 不能用畫完之後的，怪的圖是像素圖，深度的邊是一格一格的，主角會被切出鋸齒（正式機 12/23）。場景直接畫在畫面上時（沒有後製）拿不到深度，就不判斷遮擋
   let mask = null, masked = null; // mask { tex, fb, rb, w, h, kind }；masked：這一格的 { box: css px, span }
-  function dropMask() { if (mask) { gl.deleteTexture(mask.tex); gl.deleteFramebuffer(mask.fb); gl.deleteRenderbuffer(mask.rb); mask = null; } masked = null; if (own) { gl.deleteTexture(own.tex); own = null; } dropEdge(); }
+  let lean = Boolean(env.lean), sketch = null; // lean：等玩家出招時用省的做法（outline）；sketch：上一次畫的剪影 { t, x, y, h, box, span }
+  function dropMask() { if (mask) { gl.deleteTexture(mask.tex); gl.deleteFramebuffer(mask.fb); gl.deleteRenderbuffer(mask.rb); mask = null; } masked = sketch = null; if (own) { gl.deleteTexture(own.tex); own = null; } dropEdge(); }
   function depthKind(fb) { // 深度只能搬到同一種格式，直接問幾位元：Legacy 的緩衝 16（PostProcess.js:283）、景深的貼圖 24（odin-dof.mjs）、手機沒有後製的格也是 24（odin-rbl-post-lazy.mjs：頂替畫布的深度）。每格問也不用等：odin-gfx.mjs trackGlState 記著答案，深度真的換過才去問瀏覽器
     return fb && gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.FRAMEBUFFER_ATTACHMENT_DEPTH_SIZE) === 24 ? gl.DEPTH_COMPONENT24 : gl.DEPTH_COMPONENT16; }
-  function room() { // 算這一格的框、備好貼圖、把深度搬進來
-    masked = null; const h = call(env.hero), b = box(); if (!h || !env.heroDraw) return; const from = gl.getParameter(gl.FRAMEBUFFER_BINDING), [W, H] = from ? call(env.postSize) ?? [gl.drawingBufferWidth, gl.drawingBufferHeight] : [gl.drawingBufferWidth, gl.drawingBufferHeight], kx = W / b.w, ky = H / b.h;
-    const x0 = clamp(Math.floor((h.x - h.h * 0.95) * kx), 0, W), x1 = clamp(Math.ceil((h.x + h.h * 0.95) * kx), 0, W), y0 = clamp(Math.floor((h.y - h.h * 1.4) * ky), 0, H), y1 = clamp(Math.ceil((h.y + h.h * AURA_DOWN) * ky), 0, H), w = x1 - x0, t = y1 - y0; if (w < 4 || t < 4) return;
+  function room(deep = true) { // 算這一格的框、備好貼圖、把深度搬進來（deep）
+    masked = sketch = null; const h = call(env.hero), b = box(); if (!h || !env.heroDraw) return; const from = gl.getParameter(gl.FRAMEBUFFER_BINDING), [W, H] = from ? call(env.postSize) ?? [gl.drawingBufferWidth, gl.drawingBufferHeight] : [gl.drawingBufferWidth, gl.drawingBufferHeight], kx = W / b.w, ky = H / b.h;
+    const x0 = clamp(Math.floor((h.x - h.h * 0.95) * kx), 0, W), x1 = clamp(Math.ceil((h.x + h.h * 0.95) * kx), 0, W), y0 = clamp(Math.floor((h.y - h.h * 1.4) * ky), 0, H), y1 = clamp(Math.ceil((h.y + h.h * AURA_DOWN) * ky), 0, H), w = x1 - x0, t = y1 - y0; if (!(w >= 4 && t >= 4)) return; // 反過來寫：畫布藏起來的時候版面是 0×0，算出來是 NaN（12/24 壓測頁），一樣不做
     const kind = depthKind(from); if (!mask || mask.w < w || mask.h < t || mask.kind !== kind) { // 大小取 64 的倍數：鏡頭慢慢拉近時不用每格重建
       if (mask) { gl.deleteTexture(mask.tex); gl.deleteFramebuffer(mask.fb); gl.deleteRenderbuffer(mask.rb); } const mw = Math.ceil(w / 64) * 64, mh = Math.ceil(t / 64) * 64; /* 左右兩半各 mw 寬 */ mask = { tex: gl.createTexture(), fb: gl.createFramebuffer(), rb: gl.createRenderbuffer(), w: mw, h: mh, kind };
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mask.tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, mw * 2, mh); setTex(gl.LINEAR); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindRenderbuffer(gl.RENDERBUFFER, mask.rb); gl.renderbufferStorage(gl.RENDERBUFFER, kind, mw * 2, mh); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
       gl.bindFramebuffer(gl.FRAMEBUFFER, mask.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, mask.tex, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, mask.rb);
     }
     const low = H - y1; gl.bindFramebuffer(gl.FRAMEBUFFER, mask.fb); gl.disable(gl.SCISSOR_TEST); gl.depthMask(true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    if (from) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from); for (const x of [0, mask.w]) gl.blitFramebuffer(x0, low, x0 + w, low + t, x, 0, x + w, t, gl.DEPTH_BUFFER_BIT, gl.NEAREST); }
+    if (from && deep) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from); for (const x of [0, mask.w]) gl.blitFramebuffer(x0, low, x0 + w, low + t, x, 0, x + w, t, gl.DEPTH_BUFFER_BIT, gl.NEAREST); }
     gl.bindFramebuffer(gl.FRAMEBUFFER, from); gl.viewport(0, 0, W, H); masked = { box: [x0 / kx, y0 / ky, w / kx, t / ky], span: [w / mask.w / 2, t / mask.h], at: [x0, low, w, t, W, H] };
   }
   function maskHero(neg) { // neg 這一格有負片：前面的怪、身上的星雲也要；四種手勢沒有負片，只要主角的輪廓
     if (!masked) return; const [x0, low, w, t, W, H] = masked.at, from = gl.getParameter(gl.FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.FRAMEBUFFER, mask.fb); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.enable(gl.SCISSOR_TEST);
     for (const [part, x] of neg ? [['mask', 0], ['cloud', mask.w]] : [['hero', 0]]) { gl.scissor(x, 0, w, t); gl.viewport(x - x0, -low, W, H); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); call(env.heroDraw, gl, part); }
-    gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, from); gl.viewport(0, 0, W, H); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.disable(gl.SCISSOR_TEST); if (lean) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); gl.bindFramebuffer(gl.FRAMEBUFFER, from); gl.viewport(0, 0, W, H); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  }
+  // 等玩家出招（R-once，12/24；使用者：算一次、大家共用、隔一陣子才更新）：掛機會在這裡停幾小時。沒有負片的格，剪影只用來讓圈躲到主角後面，舊的做法卻每格在場景中途換兩次畫布留深度（手機的分塊顯示卡每次要把整張顏色和深度存出去、再讀回來），還把前面的怪和整團星雲再畫一遍。
+  // 省的做法（先關著：網址 ?strike=new，或執行中 strike.lean = true）：場景一口氣畫完、深度先丟掉，才把主角單獨畫一次；一秒 12 次，中間幾格跟著他在畫面上的位置挪、跟著鏡頭遠近縮放。近鏡頭環直接畫在身上（over），剪影沒有用就不畫。真的有負片的格照舊每格算。
+  // 看得出來的只有一種：主角被樹或牆擋住的地方不再扣掉，圈那裡會缺一塊人形
+  const strong = c => Boolean(c && (c.k > 0 || c.glow > 0)), SKETCH_MS = 80; // 比 60 格的五格少一點點：一秒剛好 12 次
+  function outline() {
+    masked = null; const h = call(env.hero), t = now(); if (!h || middle().over >= 1) return;
+    if (!sketch || !mask || t - sketch.t >= SKETCH_MS || t < sketch.t) { PostProcess.dropDepth?.(gl); room(false); maskHero(null); if (masked) sketch = { ...h, t, box: masked.box, span: masked.span }; return; }
+    const k = h.h / sketch.h, [x, y, w, v] = sketch.box; masked = { box: [h.x + (x - sketch.x) * k, h.y + (y - sketch.y) * k, w * k, v * k], span: sketch.span };
   }
   // 這一格有沒有負片。場景畫到「還沒畫任何人」時接線端先叫 keep()：有負片才留深度；沒叫（或沒留到）就在後製前才留
   // main：現在畫的是主畫面。沉浸的子畫面、漫畫小格是同一格多畫一次（odin-hunt-stage.mjs second，跳過 PostProcess 的 prepare／render）：那一次不能留深度、不能換畫布範圍，不然小格裡的人會放大、跑位
-  let ahead, main = false; const beatNow = () => (S?.mode === 'run' || wounded > 2 || !heart.busy() ? null : heart.at(now(), middle)), noting = () => S?.mode !== 'run' && gesture.scene(now()) !== null, keep = () => { if (!main) return; ahead = beatNow(); if (S?.mode !== 'run') masked = null; if (ahead || noting()) guard(room); }; // noting：有手勢在畫面上（圈從主角腳下、身上長出來，要躲到他後面）；定格時留著上一格的剪影
+  let ahead, main = false; const beatNow = () => (S?.mode === 'run' || wounded > 2 || !heart.busy() ? null : heart.at(now(), middle)), noting = () => S?.mode !== 'run' && gesture.scene(now()) !== null, keep = () => { if (!main) return; ahead = beatNow(); if (S?.mode !== 'run') masked = null; if (lean ? strong(ahead) : ahead || noting()) guard(room); }; // noting：有手勢在畫面上（圈從主角腳下、身上長出來，要躲到他後面）；定格時留著上一格的剪影
   let edge = null; const EDGE = { unit: 4 }; // 負片輪廓線的小圖 { tex, fb, w, h }；單元 4 每幀都有人重綁（odin-gfx.mjs bindLight），借用完解綁就好
   function dropEdge() { if (edge) { gl.deleteTexture(edge.tex); gl.deleteFramebuffer(edge.fb); edge = EDGE.tex = null; } }
   function edges(scene, at = [0, 0], zoom = 1, most = 1.5) { // 每點讀畫面 12 次的那一步只在這裡做。會動的畫面每格一次；定格的畫面整刀兩次（留住那一幀、大字寫進去）。一個版面像素至少算 1.5 點，再粗就看得出差別：手機 3 倍的畫面減半＝四分之一的點。電腦 1 倍的：定格會慢慢推近，算 1.5 倍細；心跳照推近後的位置算（at、zoom），一點對一點就夠
@@ -640,7 +650,7 @@ export function installStrike(env) {
   // 掛點：Legacy 每幀 PostProcess.prepare（MapRenderer.js:312 場景開始）與 render（:427 最後一步）前後；不登記成後製模組（多一個效果就多一張全畫面緩衝，odin-rbl-post-lazy.mjs）。
   const { prepare, render, clean } = PostProcess; // oxlint-disable-line typescript/unbound-method -- 存著原本的，用 .apply(this) 呼叫
   PostProcess.prepare = function (...a) { main = true; before(); return prepare.apply(this, a); };
-  PostProcess.render = function (...a) { main = false; const early = ahead !== undefined, c = early ? ahead : beatNow(); ahead = undefined; if (c || noting()) guard(() => { if (!early) room(); maskHero(c); }); const r = render.apply(this, a); after(c); return r; };
+  PostProcess.render = function (...a) { main = false; const early = ahead !== undefined, c = early ? ahead : beatNow(); ahead = undefined; if (c || noting()) guard(() => { if (lean && !strong(c)) { outline(); return; } if (!early) room(); maskHero(c); }); const r = render.apply(this, a); after(c); return r; };
   PostProcess.clean = function (...a) { cancel(); return clean.apply(this, a); }; // 換圖
 
   // 身上的星雲（odin-strike-aura.mjs）：什麼時候畫、畫在場景的哪一層由接線端決定（odin-strike-stage.mjs）；負片的遮罩與定格時的主角那一張也一起畫，所以跟主角一樣一直是彩色
@@ -702,8 +712,9 @@ export function installStrike(env) {
     },
     pardon() { view.clearTimeout(pardoned); heart.forgive(); },
     lift() { if (!S && heart.mode() === 'touch') letGo(); }, // 命中之後沒有劃就放開：負片收回，神力還在
+    get lean() { return lean; }, set lean(v) { lean = v; sketch = null; }, // 省的做法開不開：執行中可以切（手機測試頁 ?ab=strike 交替比）
     aura, keep, gesture, steady: () => S !== null || heart.steady(now()) || gesture.steady(now()), phase: heart.phase, style: () => style, seed(v) { seedNext = v; }, tier(v) { if (v !== undefined) tier = v; return tier; }, cancel, free, loading: () => loadingNeb,
-    contextRestored() { if (S) { S.unfreeze?.(); S.unfreeze = null; S.showHud?.(); S = null; call(env.onEnd); } R = null; for (const k of Object.keys(prog)) delete prog[k]; forget(); mask = masked = own = edge = null; aura.lost(); notes?.lost(); warmed.clear(); wounded = 0; settle(1); if (level > 0) first(); if (level >= STRIKE.preload) ensure(); tell(); }, // 舊環境的東西都沒了：神力還在就重新備
+    contextRestored() { if (S) { S.unfreeze?.(); S.unfreeze = null; S.showHud?.(); S = null; call(env.onEnd); } R = null; for (const k of Object.keys(prog)) delete prog[k]; forget(); mask = masked = sketch = own = edge = null; aura.lost(); notes?.lost(); warmed.clear(); wounded = 0; settle(1); if (level > 0) first(); if (level >= STRIKE.preload) ensure(); tell(); }, // 舊環境的東西都沒了：神力還在就重新備
     diagnostics() { const g = R ? Object.values(R.geo).reduce((s, x) => s + x.bytes, 0) : 0, d = L => L && ({ a: L.a, b: L.b, arc: L.arc, power: L.power, speed: L.speed }); return { mode: S?.mode ?? 'idle', armed: api.armed(), beat: S?.mode === 'run' ? strikeFrame(now() - S.t0, S.T).beat : null, frozen: Boolean(S?.unfreeze), reduced: S?.reduced ?? false, tier, loaded: R !== null, nebula: R?.name ?? '', recent: [...recent], frame: S?.neb ? { dark: S.neb.dark, lit: S.neb.lit, ok: S.neb.ok, tries: S.neb.tries } : null, mesh: S?.mesh ?? null, line: d(S?.L), warm: warm.length, prep: prep.left(), prepared: prepared(), ready: { level, open, beat: heart.mode(), r: Math.round(heart.shown()?.r ?? 0), full: heart.shown()?.full ?? false, hint: hint.shown(), resting: heart.resting(), style: style && [playing(), style.kind, style.pace, style.set, style.look].filter(Boolean).join('-'), dt: heart.phase(now())?.dt ?? null, crowd: gate.on(), prey: level >= STRIKE.preload ? prey() : null }, numbers: { live: S?.live ?? 0, most, left: S?.numbers ? S.numbers.list.length - S.next : 0, ready: Boolean(R?.numbers) }, words: Boolean(R?.words), digits: Boolean(R?.digits), aura: aura.state(), total: S?.text ?? '',
       bytes: R ? { nebula: R.nebPx * 4, runes: R.runes ? Math.round(512 * 512 * 4 / 3) : 0, numbers: R.numbers ? ATLAS.w * ATLAS.h * 4 : 0, words: R.words ? INK.w * INK.h : 0, digits: R.digits ? DIGIT_SHEET.w * DIGIT_SHEET.h : 0, hero: R.hero?.bytes ?? 0, own: S?.ownBytes ?? 0, geometry: g, tear: 2048, notes: notes?.bytes() ?? 0 } : null }; },
     destroy() { level = 0; cancel(); free(); view.clearTimeout(watcher); watcher = null; forget(); for (const [k, { p }] of Object.entries(prog)) { gl.getAttachedShaders(p)?.forEach(s => gl.deleteShader(s)); gl.deleteProgram(p); delete prog[k]; } notes?.destroy(); }, // 總開關關掉：連程式也還

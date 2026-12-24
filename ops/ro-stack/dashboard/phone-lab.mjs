@@ -16,6 +16,7 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: 21.5, herd: 1
   first: { scene: SETUP.rain, use: fresh => knives(fresh, false, false) }, plain: { scene: SETUP.rain, use: fresh => knives(true, fresh, false) },
   maprain: { scene: SETUP.rain, use: fresh => knives(fresh, fresh, fresh) }, maptop: { scene: SETUP.mobs, use: fresh => knives(fresh, fresh, fresh) },
   glass: { scene: SETUP.rain, use: fresh => { P.strength(() => (fresh ? 'off' : 'std')); } },
+  strike: { scene: { ...SETUP.mobs, power: true }, use: fresh => { blade.lean = fresh; } }, // 斷界神力滿、不出招（掛機會停在這裡幾小時）：odin-strike.mjs outline
 }, AB_ORDER = [false, true, true, false, false, true];
 const knives = (first, plain, top) => Object.assign(P.parts().gfx.map, { first, plain, top });
 const PARTS = 4, CHUNK = 15, /* 60 格＝運鏡走一趟 */ SELF = 10, HERD = 1900000000, F = 1000 / 60;
@@ -57,6 +58,13 @@ function herdTo(n) {
   if (!P) return; const { x, y } = P.hero(); while (herd > n) P.local({ e: 'out', id: HERD + --herd, why: 0 });
   for (; herd < n; herd++) { const r = 2.5 + (herd % 5) * 1.1, q = herd * 2.399; P.local({ e: 'in', id: HERD + herd, kd: 'mob', cls: [1002, 1063, 1113, 1031, 1049][herd % 5], x: Math.round(x + r * Math.cos(q)), y: Math.round(y + r * Math.sin(q)), dir: herd % 8, st: 0, spd: 200, opt: 0, lv: 10, hp: 50, mhp: 50, nm: '' }); }
 }
+// 斷界（另外一支檔，遊戲裡收到神力才載）：神力滿、怪夠多就等出招。快轉到沒人理、只剩金環的休息：掛機的人看到的就是這樣
+let blade = null;
+async function charge(on) {
+  if (!on) { blade?.charge(0); return; }
+  if (!blade) { const [{ installStageStrike }, { STRIKE_ART }] = await Promise.all([import('./odin-strike-stage.mjs'), import('./odin-strike-nebulae.mjs')]); blade = stage.strike(parts => installStageStrike(parts, { ...STRIKE_ART, style: () => ({ gesture: 'ring', kind: 'ring', pace: 'mid', set: 'word' }) })); }
+  blade.charge(1); for (const end = now() + 60000; !blade.diagnostics().ready.resting;) { if (now() > end) throw Error('斷界一分鐘還沒備好'); await steps(10); if (blade.diagnostics().ready.beat === 'beat') { t += 40000; await steps(4); } }
+}
 const hits = i => { if (i % 9 === 0) for (let k = 0; k < 3; k++) P.local({ e: 'act', s: SELF, t: HERD + (i / 3 + k) % herd, ty: 0, at: Date.now(), amo: 400, dmo: 300, dmg: 317 + (i * 37 + k * 211) % 1900, div: 1, dmg2: 0 }); };
 const bolts = i => { if (i % 60 === 0) P.local({ e: 'skl', s: SELF, t: HERD, sk: 19, lv: 10, at: Date.now(), amo: 300, dmo: 200, dmg: 3000, div: 10, ty: 8 }); }; // 一秒一次火箭術，照伺服器送的（rathena skill_db MG_FIREBOLT：10 級十發、Multi_Hit＝8）：前一次還沒落完，所以每格都有技能光
 function hold(on) { // 鏡頭釘在這一刻：原廠每格更新完，換回來
@@ -79,7 +87,7 @@ async function setup(s) { // 擺好一個場景。同一串亂數、同一個出
   stage.cameraReset(); gfx.forceTime(ms); gfx.forceWeather(s.weather); glass.force({ ms, weather: s.weather, wet: s.weather === 'rain' ? 1 : 0 }); herdTo(s.herd ?? 0); await steps(36); // 半秒內再按一次鏡頭，原廠會回正
   if (s.look) { stage.cameraLook(w / 2, h * 0.8); for (let i = 1; i <= 20; i++) { await steps(1); stage.cameraLook(w / 2, h * (0.8 - 0.27 * i / 20)); } stage.cameraLook(null); }
   if (s.fly && !flown) { flown = true; stage.immersive(true); await steps(120); await settle(); stage.cameraReset(); } // 第一次進場先走一遍，天空照片才不會量到一半才載
-  await steps(60); await settle(); if (!s.fly) hold(true); s.use?.(); seed = 7; swing = 0; swinging = s.cast ? bolts : s.herd && !s.calm ? hits : false; if (s.fly) { stage.immersive(true); flight(); } await steps(60);
+  await steps(60); await settle(); if (!s.fly) hold(true); await charge(s.power === true); s.use?.(); seed = 7; swing = 0; swinging = s.cast ? bolts : s.herd && !s.calm ? hits : false; if (s.fly) { stage.immersive(true); flight(); } await steps(60);
 }
 const here = async () => { await beat(); if (document.hidden) throw Error('中途切走了，請再按一次'); };
 const parts = async one => { const out = []; for (let i = 0; i < PARTS; i++) out.push(await one()); return out; };

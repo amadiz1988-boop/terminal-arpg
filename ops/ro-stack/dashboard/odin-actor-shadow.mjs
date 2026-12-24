@@ -195,6 +195,9 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
     }
     return took;
   };
+  // 原廠收掉一個人時當場刪他的合成圖（EntityManager.js:184、:228、:489），名單卻要等下一輪畫人才重排：當場拿掉，下一格的遮罩才不會綁到剛刪掉的貼圖
+  const { remove } = EntityComposer; // oxlint-disable-line typescript/unbound-method -- 存著原本的，用 .apply(this) 呼叫
+  EntityComposer.remove = function (entity) { const i = cast.findIndex(w => w.e === entity); if (i >= 0) cast.splice(i, 1); return remove?.apply(this, arguments); }; // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
   function keep(e) {
     const from = lays, kx = e.xSize / 175, ky = e.ySize / 175, q = e.boundingRect, whole = box[1] > box[0]; // whole：玩家的合成圖。boundingRect 這時還是圖的像素（y 往上，EntityRender.js:1104-1111），畫名牌時才換成螢幕座標
     for (let i = 0; i < n && lays < A.layers; i++) {

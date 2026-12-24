@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import * as hunting from '../ops/ro-stack/dashboard/odin-hunt-director.mjs';
 import { installLazyPost } from '../ops/ro-stack/dashboard/odin-rbl-post-lazy.mjs';
 import { REEL, createReel } from '../ops/ro-stack/dashboard/odin-strike-camera.mjs';
-import { createDeathHold, createOwners } from '../ops/ro-stack/dashboard/odin-strike-link.mjs';
+import { createDeathHold, createOwners, leanChoice } from '../ops/ro-stack/dashboard/odin-strike-link.mjs';
 import { GRADE_FILES, INK_FILES, NEBULAE, NOTE_FILES, STRIKE_ART } from '../ops/ro-stack/dashboard/odin-strike-nebulae.mjs';
 import { GRADES, POP } from '../ops/ro-stack/dashboard/odin-strike-ready.mjs';
 import { STRIPS, createPrep, strips } from '../ops/ro-stack/dashboard/odin-strike-prep.mjs';
@@ -106,4 +106,8 @@ test('28 個檔都登記了雜湊與大小、網址帶雜湊、放在天空照�
   const rows = [...NEBULAE.map(n => [n.name, n]), ...NEBULAE.map(n => [`${n.name}-a`, n.aura]), ...Object.entries(INK_FILES)]; assert.equal(new Set(rows.map(([, f]) => f.sha256)).size, 28); for (const [, f] of rows) { assert.match(f.sha256, /^[0-9a-f]{64}$/); assert.ok(f.bytes > 5000 && f.bytes < 120000); } assert.ok(rows.reduce((s, [, f]) => s + f.bytes, 0) < 1.2e6); for (const n of NEBULAE) assert.ok(n.aura.bytes < 25000, n.name);
   for (const n of STRIKE_ART.nebulae) assert.equal(n.url, `/ro/client/sky/strike-${n.name}.webp?v=${n.sha256.slice(0, 12)}`); for (const n of STRIKE_ART.nebulae) assert.equal(n.aura, `/ro/client/sky/strike-${n.name}-a.webp?v=${NEBULAE.find(q => q.name === n.name).aura.sha256.slice(0, 12)}`); assert.equal(STRIKE_ART.words, `/ro/client/sky/strike-name.webp?v=${INK_FILES.name.sha256.slice(0, 12)}`); assert.equal(STRIKE_ART.digits, `/ro/client/sky/strike-digits.webp?v=${INK_FILES.digits.sha256.slice(0, 12)}`);
   const line = readFileSync(new URL('../ops/ro-stack/dashboard/index.html', import.meta.url), 'utf8').match(/<p id="skyCredits"[^>]*><small>([^<]+)</)[1], zh = { cathead: '貓頭星雲', cliffs: '宇宙懸崖', tarantula: '蜘蛛星雲', pillars: '創生之柱', lion: '獅子', trifid: '三裂星雲', yso: '年輕恆星' }; for (const from of new Set(NEBULAE.map(n => n.from))) assert.ok(line.includes(zh[from]), `${from} 沒署名：${line}`);
+});
+test('等出招的省的做法先關著：網址 ?strike=new／old 換、記在這支裝置上；不給存的時候照網址（R-once）', () => {
+  const memory = new Map(), store = { getItem: k => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); } }, broken = { getItem() { throw new Error('無痕'); }, setItem() { throw new Error('無痕'); } };
+  assert.deepEqual(['', '?strike=new', '', '?strike=abc', '?strike=old', ''].map(q => leanChoice(q, store)), [false, true, true, true, false, false]); assert.deepEqual([leanChoice('?strike=new', broken), leanChoice('', broken)], [true, false]);
 });
