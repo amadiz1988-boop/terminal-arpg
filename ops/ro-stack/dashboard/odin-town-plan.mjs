@@ -1,0 +1,367 @@
+// G8L-211 會生活的城鎮（使用者 12/24「讓這個城市有一點煙火氣」）：誰、幾點、去哪、停多久、說什麼。只有算式，不碰畫面、不連伺服器。
+// 同一個遊戲日＋同一份資料，每支手機算出同一天（天氣、煙火早就這樣做，odin-gfx-sky.mjs），所以大家同一刻看到同一位在同一處，伺服器一個封包都不用多送。
+// 原廠對照：rAthena 的 NPC 走路由伺服器一格一格算、一步一步送（unit.cpp unit_walktoxy → clif_move），沒人看也照算、照送；這裡要 0 封包，位置只能是時刻的函式。
+// 借鏡假人系統（Population-Engine）三條規則，沒有抄程式：固定聚集點、走一段停一下、同一人十幾秒才說一次話（傍晚熱鬧、深夜安靜）。
+import { GAME_DAY, hash32 } from './odin-gfx-sky.mjs';
+import { WALK, along, far, flip, heading, join, lasts, pose, readGrid, readLane, retrace, trace } from './odin-town-path.mjs';
+
+export const HOUR = GAME_DAY / 24, STILL = 1000; // STILL＋第幾個：站著不動的人（資料 still）
+export const PLAN = Object.freeze({
+  turn: 300, // 起步前先轉身
+  apart: 0.85, brush: 0.72, meet: 3, // 兩人最近幾格（再近就重抽；抽了很多次還不行就放寬到 brush）、幾格內算遇到
+  quiet: 20000, show: 3000, crowd: 3, hear: 20, // 同一人多久才能再冒一次、表情亮多久、附近幾格內同時最多幾個
+  gate: 4000, start: 250, // 同一扇門前後兩人、任何兩人起步，至少差多久
+  memory: 20, tries: 12, // 最近幾趟的路線不重走、最多重抽幾次
+  home: 22, spare: 5000, // 遊戲時刻幾點起只准回家、一天結束前多久一定要到家
+  together: 40, abreast: 0.6, // 有伴時幾成一起走、兩人各離中線幾格
+});
+// 個性：停多久（秒）、想去哪一類地方的比重、遇到人幾成會打招呼
+export const KINDS = Object.freeze({
+  shy: { stay: [55, 140], want: { group: 18, view: 30, door: 24, shop: 14 }, greet: 15 },
+  quick: { stay: [15, 45], want: { group: 30, view: 14, door: 26, shop: 40 }, greet: 25 },
+  chatty: { stay: [30, 90], want: { group: 60, view: 12, door: 22, shop: 30 }, greet: 70 },
+  stroll: { stay: [15, 45], want: { group: 25, view: 40, door: 20, shop: 24 }, greet: 40 },
+  cat: { stay: [20, 80], want: { group: 40, view: 40, door: 0, shop: 0 }, greet: 0 },
+});
+// 走法與機率：直走、走走停停、繞去看東西、忘了東西折返、走到一半改主意
+export const STYLES = Object.freeze([['straight', 34], ['pauses', 24], ['detour', 26], ['forgot', 7], ['changed', 9]]);
+// 先說 → 可能的回答（編號：Legacy DB/Emotions.js）：問事、打招呼、出糗、看到怪事、談錢、道別
+export const TALKS = Object.freeze({ ask: [1, [0, 5, 9]], hello: [2, [18, 33]], oops: [4, [29, 41]], look: [0, [22, 23]], money: [8, [25, 33]], bye: [15, [18, 40]] });
+const CHAT = ['ask', 'hello', 'oops', 'look', 'money', 'hello'], ALONE = [2, 9, 5, 18, 2]; // 聚在一起聊什麼、一個人冒什麼
+
+const dice = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return (t ^ (t >>> 14)) >>> 0; }; // mulberry32：整數，每支手機一樣
+const among = (r, a, b) => a + (r() % (b - a + 1)), pick = (r, list) => list[r() % list.length], chance = (r, percent) => r() % 100 < percent;
+const byHour = (rows, h) => { let v = rows[0][1]; for (const [from, n] of rows) if (h >= from) v = n; return v; };
+
+// 資料（public/ro/data/town-life/<地圖>.json，scripts/gen-town-life.mjs 產生）→ 這座城
+export function createTown(data) {
+  const { nodes: N, cast } = data, free = readGrid(data.grid), index = new Map(N.map((n, i) => [n.n, i])), home = cast.map(c => index.get(c.home)), lanes = new Map();
+  const edge = (a, b) => (a < b ? `${a}-${b}` : `${b}-${a}`), linked = N.map((_, a) => N.map((__, b) => a !== b && Object.hasOwn(data.edges, edge(a, b))));
+  const lanesOf = (a, b) => { // 兩個地點之間的小路，從 a 往 b；用到才解開
+    const key = a * STILL + b;
+    if (!lanes.has(key)) lanes.set(key, (data.edges[edge(a, b)] ?? '').split('|').filter(Boolean).map(t => (a < b ? readLane(t, N[a].c) : flip(readLane(t, N[b].c)))));
+    return lanes.get(key);
+  };
+  const slotsOf = k => N[k].s ?? [N[k].c];
+  const spot = (i, k, j) => (N[k].k === 'door' ? N[k].c : j < 0 ? cast[i].at : slotsOf(k)[j]); // 第 i 位在第 k 個地點的第 j 個位子（-1＝自己的原位）
+  const inside = k => (N[k].k === 'door' ? [N[k].c[0] + N[k].in[0] * WALK.into, N[k].c[1] + N[k].in[1] * WALK.into] : null);
+  // 抄近路時離別人站的位子遠一點（自己站的那格附近不算），不然那裡有人站著就過不去
+  const near = new Set(), cell = (x, y) => Math.floor(y + 0.5) * STILL + Math.floor(x + 0.5);
+  for (const [x, y] of [...cast.map(c => c.at), ...N.flatMap(n => n.s ?? (n.k === 'shop' ? [n.c] : []))]) for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) near.add(cell(x + a, y + b));
+  const open = (x, y, mx, my) => free(x, y) && (!near.has(cell(x, y)) || far(x, y, mx, my) < 1.3);
+  // 位子 → 小路起點的那一小段（繞過聊天的人）：聊天團另一側的位子看不到小路，有這段就一定接得上
+  const tail = (i, k, j) => readLane((N[k].k === 'door' ? '' : j < 0 ? cast[i].t : N[k].t?.[j]) ?? '', spot(i, k, j));
+  function path(i, a, ja, b, jb, lane, side = WALK.side) {
+    const L = lanesOf(a, b);
+    if (!L.length) return null;
+    const whole = [...tail(i, a, ja), ...L[lane % L.length].slice(2), ...flip(tail(i, b, jb)).slice(2)], c = join(open, whole, spot(i, a, ja), spot(i, b, jb));
+    return trace(free, c, side, inside(a), inside(b)) ?? trace(free, c, 0, inside(a), inside(b)); // 靠右會擦到牆就走中間
+  }
+  // 每人想去每個地點的底分：個性 × 地點熱鬧程度 × 常去的 3 倍。自己的原位不在這裡抽
+  const base = cast.map((c, i) => N.map((n, k) => (k === home[i] || n.k === 'home' ? 0 : KINDS[c.kind].want[n.k] * (n.w ?? 1) * (c.fav?.includes(n.n) ? 3 : 1))));
+  const crewOf = n => (n.k === 'group' ? n.crew ?? n.n : null), names = [...new Set(N.map(crewOf).filter(Boolean))];
+  const crews = names.map(name => ({ still: N.filter(n => crewOf(n) === name).reduce((v, n) => v + n.m.length, 0), who: cast.map((_, i) => i).filter(i => crewOf(N[home[i]]) === name) })); // 聊天團本來的人：不會動的幾位、會動的是誰
+  const town = { data, N, cast, free, index, home, linked, base, crews, lanesOf, slotsOf, spot, path, pub: index.get(data.pub) };
+  return { ...town, day: (d, options) => createDay(town, d, options) };
+}
+
+// 一天的行程。rain(當天第幾毫秒)：那一刻有沒有下雨；keep：整天的趟次都留著（測試、統計用）
+function createDay({ data, N, cast, home, linked, base, crews, slotsOf, path, pub }, day, { rain = () => false, keep = false } = {}) {
+  const people = cast.map((c, i) => ({ i, node: home[i], slot: -1, x: c.at[0], y: c.at[1], d: c.d, next: 0, since: 0, trips: 0, routes: [], segs: [] }));
+  const order = cast.map((_, i) => i).toSorted((a, b) => hash32('order', day, a) - hash32('order', day, b)); // 今天輪班的順序
+  const used = new Set(), doors = new Map(), starts = [], told = new Map(), says = [], acts = [], trips = [], A = {}, B = {};
+  let done = 0;
+  const seeded = (...k) => dice(hash32('town', day, ...k)), hourAt = t => Math.min(23.999, t / HOUR);
+
+  // ---- 誰在哪
+  const segAt = (p, t) => { let k = p.segs.length - 1; while (k > 0 && p.segs[k].t0 > t) k--; return p.segs[k]; };
+  const where = (p, t, out) => pose(segAt(p, t), t, out);
+  const atHome = p => p.node === home[p.i] && p.slot < 0;
+  const facing = (k, x, y, d) => (N[k].f ? heading(N[k].f[0] - x, N[k].f[1] - y) : N[k].d ?? d);
+  // 這個時段輪到誰出門：一班一班往下輪，其他人在原位站著聊天
+  function onDuty(i, t) {
+    const h = hourAt(t), n = Math.min(cast.length, byHour(data.duty, h)), turn = (order.indexOf(i) - Math.floor(h / data.shift) * n) % cast.length;
+    return h < PLAN.home && (turn + cast.length) % cast.length < n;
+  }
+  // 聊天團走了之後至少還有 2 位本來的人（來作客的不算），不會剩一個人對著空氣
+  function mayLeave(who, t) {
+    return crews.every(crew => {
+      const out = who.filter(i => crew.who.includes(i) && atHome(people[i]));
+      return !out.length || crew.still + crew.who.filter(i => atHome(people[i]) && people[i].since <= t).length - out.length >= 2;
+    });
+  }
+
+  // ---- 說話。who：第幾位，或 STILL＋第幾個站著不動的人
+  const place = (who, t) => { if (who < STILL) return where(people[who], t, B); [, B.x, B.y] = data.still[who - STILL]; B.on = true; return B; };
+  const own = new Map(), lit = new Map(), slot3 = t => Math.floor(t / PLAN.show); // 每人說過的時刻、每三秒一格的表情：查的時候只看旁邊幾筆
+  const quiet = (who, t) => !(own.get(who) ?? []).some(v => Math.abs(v - t) < PLAN.quiet);
+  function room(t, x, y, more = 1) {
+    let n = more;
+    for (let k = slot3(t) - 1; k <= slot3(t) + 1; k++) for (const s of lit.get(k) ?? []) if (Math.abs(s.t - t) < PLAN.show && far(s.x, s.y, x, y) < PLAN.hear) n++;
+    return n <= PLAN.crowd;
+  }
+  const into = (map, key, v, most) => { const list = map.get(key); if (!list) map.set(key, [v]); else { list.push(v); if (list.length > most) list.shift(); } };
+  function say(t, who, emo) {
+    const { on, x, y } = place(who, t);
+    if (!on || t >= GAME_DAY || !quiet(who, t) || !room(t, x, y)) return false;
+    const one = { t, who, emo, x, y };
+    says.push(one); into(own, who, t, 8); into(lit, slot3(t), one, 99);
+    return true;
+  }
+  function lookAt(who, t, x, y, ms) { // 站著的人轉過去看一下，再轉回來
+    const g = who < STILL ? segAt(people[who], t) : null, L = g?.looks;
+    if (g?.k !== 0 || g.t1 < t + ms + 400 || L.length && L[L.length - 2] > t - 200) return;
+    const back = L.length ? L[L.length - 1] : g.d, d = heading(x - g.x, y - g.y);
+    if (d !== back) L.push(t, d, t + ms, back);
+  }
+  // 一問一答：回答晚 0.8～1.8 秒，回答前先轉頭。同一對人同一組問答，隔 every 才會再來一次
+  function talk(r, t, a, b, topic, every = GAME_DAY) {
+    const [first, replies] = TALKS[topic], key = `${a}.${b}.${topic}`, later = t + among(r, 800, 1800), pa = place(a, t), ax = pa.x, ay = pa.y, seenA = pa.on, pb = place(b, later), bx = pb.x, by = pb.y;
+    if (!seenA || !pb.on || t - (told.get(key) ?? -Infinity) < every || !quiet(a, t) || !quiet(b, later) || !room(t, ax, ay) || !room(later, bx, by, 2)) return false;
+    told.set(key, t);
+    say(t, a, first); say(later, b, pick(r, replies));
+    lookAt(a, t, bx, by, 2600); lookAt(b, later - 250, ax, ay, 2600);
+    return true;
+  }
+  const act = (p, t) => { const g = segAt(p, t); if (g.k === 0 && g.t1 > t + cast[p.i].act + 300) acts.push({ t, who: p.i }); }; // 招牌動作：演得完才演
+  const mates = (k, t, but) => [...(N[k].m ?? []), ...people.filter(q => q.i !== but && q.node === k && q.since <= t && segAt(q, t).k === 0).map(q => q.i)];
+  // 停在一個地方的這段時間做什麼：聚在一起就聊天，看風景就換個方向看，找店家就問一句
+  function dwell(p, t0, t1) {
+    const n = N[p.node], r = seeded(p.i, 'dwell', t0), g = segAt(p, t0);
+    if (g.k !== 0) return;
+    if (n.k === 'shop') { if (talk(r, t0 + among(r, 500, 1100), p.i, n.m[0], pick(r, ['ask', 'money']), HOUR) && t1 - t0 > 9000) say(t1 - 1500, n.m[0], 15); return; }
+    if (n.k === 'view' && p.slot >= 0) {
+      const t = t0 + Math.floor((t1 - t0) * (0.35 + (r() % 30) / 100));
+      if (t1 - t0 > 9000) g.looks.push(t, n.e);
+      if (t1 - t0 > 22000) g.looks.push(t + Math.floor((t1 - t0) * 0.3), n.d);
+      if (chance(r, 60)) act(p, t0 + among(r, 2500, 5000));
+      if (chance(r, 70)) say(t0 + among(r, 1500, 6000), p.i, pick(r, ALONE));
+      return;
+    }
+    for (let t = t0 + among(r, 1200, 2400); t < t1 - 4000; t += among(r, 14000, 34000)) {
+      const m = mates(p.node, t, p.i), said = m.length > 0 && chance(r, 75) && talk(r, t, p.i, pick(r, m), pick(r, CHAT), 3 * HOUR);
+      if (chance(r, said ? 50 : 40)) act(p, t);
+    }
+  }
+
+  // ---- 一趟路
+  const doorFree = (k, t) => N[k].k !== 'door' || !(doors.get(k) ?? []).some(v => Math.abs(v - t) < PLAN.gate);
+  const through = (k, t) => { if (N[k].k === 'door') doors.set(k, [...(doors.get(k) ?? []).slice(-8), t]); };
+  const apartStart = t => !starts.some(v => Math.abs(v - t) < PLAN.start);
+  const spares = k => slotsOf(k).map((_, j) => j).filter(j => !used.has(`${k}.${j}`));
+  const pace = (p, r, t) => Math.round(cast[p.i].ms * (0.92 + (r() % 161) / 1000) * (rain(t) ? 0.8 : 1)); // 每趟快慢差 8%，下雨快 25%
+  // 抽一個地方去：個性 × 時段 × 下雨，滿了的不去。via：只是路過看一下（不進屋）
+  function draw(p, r, t, from, via, not = -1) {
+    const h = hourAt(t), night = h < 5 || h >= 21, meal = (h >= 11 && h < 13) || (h >= 18 && h < 21), wet = rain(t);
+    const w = base[p.i].map((v, k) => {
+      if (!v || k === not || !linked[from][k] || (N[k].k === 'door' ? via : !spares(k).length)) return 0;
+      if (N[k].k === 'door') return v * (night ? 6 : 1) * (meal && k === pub ? 12 : 1) * (wet ? 4 : 1);
+      return v * (N[k].k === 'shop' && night ? 0.4 : N[k].k === 'view' && wet ? 0.3 : 1);
+    });
+    const sum = w.reduce((a, b) => a + b, 0);
+    if (sum <= 0) return -1;
+    let x = (r() % 1e6) / 1e6 * sum;
+    return w.findIndex(v => (x -= v) < 0);
+  }
+  // 抽一趟怎麼走，回 { to, slot, key 路線, legs: [{ p, a, b, wait 停多久, look, looks, cue 停下時冒什麼 }] }；這次抽的不行就回 null
+  function propose(p, t, r, goHome, side) {
+    const from = p.node, to = goHome ? home[p.i] : draw(p, r, t, from, false);
+    if (to < 0 || !linked[from][to]) return null;
+    const own = to === home[p.i], slot = own ? -1 : N[to].k === 'door' ? 0 : pick(r, spares(to)), lane = r() % 3;
+    let x = r() % 100, style = 0;
+    while ((x -= STYLES[style][1]) >= 0) style++;
+    const name = goHome && style > 1 ? 'straight' : STYLES[style][0], leaves = N[from].k === 'door', enters = N[to].k === 'door';
+    if (name === 'detour') return detour(p, t, r, { from, to, slot, lane, side, leaves, enters });
+    if (name === 'forgot' || name === 'changed') return turnBack(p, t, r, name, { from, to, slot, lane, side, leaves, enters });
+    const q = path(p.i, from, p.slot, to, slot, lane, side);
+    if (!q) return null;
+    const legs = [], key = [`${from}>${to}.${lane}`], stops = name === 'pauses' && q.len > 9 ? 1 + (r() % Math.min(3, Math.floor(q.len / 8))) : 0;
+    let s = 0;
+    for (let k = 0; k < stops; k++) {
+      const b = q.len * (k + 1) / (stops + 1) + ((r() % 100) - 50) / 100 * Math.min(3, q.len / 10), ahead = along(q, b, A).d, side = (ahead + pick(r, [2, 6])) % 8, wait = among(r, 2000, 7000);
+      legs.push({ p: q, a: s, b, out: leaves && !k, wait, look: ahead, looks: wait > 3200 ? [0.25, side, 0.7, ahead] : [0.3, side], cue: chance(r, 30) ? pick(r, ALONE) : undefined });
+      s = b; key.push(Math.round(b * 2));
+    }
+    legs.push({ p: q, a: s, b: q.len, out: leaves && !stops, in: enters });
+    return { to, slot, legs, key: key.join('|'), style, enters };
+  }
+  function detour(p, t, r, { from, to, slot, lane, side, leaves, enters }) { // 先繞去看個東西、問個店家
+    const via = draw(p, r, t, from, true, to), l2 = r() % 3;
+    if (via < 0 || !linked[via][to]) return null;
+    const s = pick(r, spares(via)), p1 = path(p.i, from, p.slot, via, s, lane, side), p2 = p1 && path(p.i, via, s, to, slot, l2, side), shop = N[via].k === 'shop';
+    if (!p2) return null;
+    const wait = shop ? among(r, 6000, 12000) : among(r, 3000, 9000);
+    return { to, slot, key: `${from}>${via}.${lane}|${via}>${to}.${l2}`, style: 2, enters, via: `${via}.${s}`,
+      legs: [{ p: p1, a: 0, b: p1.len, out: leaves, wait, look: facing(via, ...slotsOf(via)[s], 0), ask: shop ? N[via].m[0] : undefined }, { p: p2, a: 0, b: p2.len, in: enters }] };
+  }
+  function turnBack(p, t, r, name, { from, to, slot, lane, side, leaves, enters }) { // 走到一半想起忘了東西，或改主意：回到原地，再出門
+    const forgot = name === 'forgot', other = forgot ? to : draw(p, r, t, from, true, to), l1 = r() % 3;
+    if (leaves || other < 0) return null;
+    const out = path(p.i, from, p.slot, other, forgot ? slot : pick(r, spares(other)), l1, side), then = out && path(p.i, from, p.slot, to, slot, lane, side);
+    if (!then || out.len < 6) return null;
+    const u = 25 + (r() % 4) * 10, b = Math.max(2.5, Math.min(12, out.len * u / 100)), back = retrace(out, b);
+    return { to, slot, key: `${from}>${other}.${l1}@${u}|${from}>${to}.${lane}`, style: forgot ? 3 : 4, enters,
+      legs: [{ p: out, a: 0, b, wait: among(r, 1400, 3600), cue: forgot ? 5 : 9 },
+        { p: back, a: 0, b: back.len, wait: forgot ? among(r, 3000, 8000) : among(r, 700, 1600), look: facing(from, p.x, p.y, p.d), cue: forgot && chance(r, 50) ? 4 : undefined },
+        { p: then, a: 0, b: then.len, in: enters }] };
+  }
+  // legs → 一段一段排進時間：先轉身再起步，走完該停就停
+  function layout(p, t, legs, ms) {
+    const segs = [], pauses = [];
+    let now = t, { x, y } = p, d = where(p, t, A).d;
+    for (const leg of legs) {
+      const first = along(leg.p, leg.a, A).d;
+      if (!leg.out) { segs.push({ k: 0, t0: now, t1: now + PLAN.turn, x, y, d: first, was: d, looks: [] }); now += PLAN.turn; }
+      const cells = leg.b - leg.a, steps = cells * cast[p.i].gait / cast[p.i].beat, walk = { k: 1, t0: now, t1: now + Math.round(lasts(cells, ms)), p: leg.p, a: leg.a, b: leg.b, ms, fit: steps > 1.5 ? Math.round(steps) / steps : 1, out: leg.out === true, in: leg.in === true };
+      segs.push(walk); now = walk.t1;
+      ({ x, y, d } = along(leg.p, leg.b, A));
+      if (!leg.wait) continue;
+      const t0 = now, stop = { k: 0, t0, t1: t0 + leg.wait, x, y, d: leg.look ?? d, was: d, looks: (leg.looks ?? []).map((v, k) => (k % 2 ? v : t0 + Math.round(v * leg.wait))) };
+      segs.push(stop); pauses.push({ t: t0, leg }); now = stop.t1; d = stop.looks.at(-1) ?? stop.d;
+    }
+    return { segs, pauses, t0: t, t1: now, x, y, d };
+  }
+  // 這趟會不會和誰太近（回 null）；不會就回路上遇到誰 [[時刻, 誰], …]。到了之後也要看：別人可能還在往這裡走
+  function passing(plan, i, but = -1, apart = PLAN.apart) {
+    const met = [], steps = [], end = Math.max(plan.t1, ...people.map(q => (q.i === i || q.i === but ? 0 : q.since)));
+    let left = Infinity, right = -Infinity, low = Infinity, high = -Infinity;
+    for (let t = plan.t0, k = 0; t <= end; t += 250) {
+      while (k < plan.segs.length - 1 && plan.segs[k].t1 <= t) k++;
+      pose(plan.segs[k], t, A);
+      if (A.a <= 0.3) continue; // 門口淡出淡入
+      steps.push(t, A.x, A.y);
+      left = Math.min(left, A.x); right = Math.max(right, A.x); low = Math.min(low, A.y); high = Math.max(high, A.y);
+    }
+    for (const q of people) {
+      if (q.i === i || q.i === but) continue;
+      const g = segAt(q, plan.t0);
+      if (q.since <= plan.t0 && (g.k === 2 || g.x < left - PLAN.meet || g.x > right + PLAN.meet || g.y < low - PLAN.meet || g.y > high + PLAN.meet)) continue; // 在屋裡、站在這條路碰不到的地方
+      for (let k = 0, near = true; k < steps.length; k += 3) {
+        const { on, a, x, y } = where(q, steps[k], B), d = on && a > 0.3 ? far(steps[k + 1], steps[k + 2], x, y) : PLAN.meet;
+        if (d < apart) return null;
+        if (d < PLAN.meet && !near) met.push([steps[k], q.i]);
+        near = d < PLAN.meet;
+        if (d > PLAN.meet + 3) k += 3 * Math.floor((d - PLAN.meet) / 2); // 還很遠：兩人每 0.25 秒最多靠近不到 2 格，中間不用看
+      }
+    }
+    return met;
+  }
+  const cut = (p, t) => { const g = p.segs.at(-1); g.t1 = t; while (g.looks?.length && g.looks[g.looks.length - 2] > t) g.looks.splice(-2); }; // 站到這一刻就走
+  // 真的出門：排進行程、換位子、記下路線
+  function go(p, plan, { to, slot, key, style, enters = false }, ms, mate) {
+    const from = p.node;
+    cut(p, plan.t0);
+    p.segs.push(...plan.segs);
+    if (p.slot >= 0) used.delete(`${from}.${p.slot}`);
+    if (slot >= 0 && !enters) used.add(`${to}.${slot}`);
+    through(from, plan.t0); if (enters) through(to, plan.t1);
+    starts.push(plan.t0); if (starts.length > 12) starts.shift();
+    p.routes.push(key); if (p.routes.length > PLAN.memory) p.routes.shift();
+    if (keep) trips.push({ i: p.i, t: plan.t0, e: plan.t1, from, to, slot, key, style, ms, segs: plan.segs, mate });
+    Object.assign(p, { node: to, slot, x: plan.x, y: plan.y, d: plan.d, since: plan.t1, trips: p.trips + 1 });
+  }
+  function leave(p, t, goHome) { // 抽到能走的為止；都不行回 false，晚點再試
+    for (let n = 0; n < PLAN.tries; n++) {
+      const r = seeded(p.i, p.trips, n), c = propose(p, t, r, goHome, n % 3 === 2 ? 0 : WALK.side); // 靠右會擠到人，就試試走中間
+      if (!c || (n < PLAN.tries - 3 && p.routes.includes(c.key))) continue;
+      const ms = pace(p, r, t);
+      let t0 = t; while (!apartStart(t0)) t0 += PLAN.start;
+      const plan = layout(p, t0, c.legs, ms), met = plan.t1 < GAME_DAY - PLAN.spare && doorFree(p.node, t0) && (!c.enters || doorFree(c.to, plan.t1)) ? passing(plan, p.i, -1, n < PLAN.tries - 4 ? PLAN.apart : PLAN.brush) : null;
+      if (!met) continue;
+      const from = p.node;
+      go(p, plan, c, ms);
+      remarks(p, r, plan, met, N[from].k === 'door');
+      arrive(p, seeded(p.i, p.trips, 'stay'));
+      return true;
+    }
+    return false;
+  }
+  // 路上：停下來想事情、問店家、剛出門時冒一下、遇到人打招呼（路過只冒表情，不停下）
+  function remarks(p, r, plan, met, leftDoor) {
+    for (const { t, leg } of plan.pauses) { if (leg.ask !== undefined) talk(r, t + 500, p.i, leg.ask, pick(r, ['ask', 'money']), HOUR); else if (leg.cue !== undefined) say(t + 300, p.i, leg.cue); }
+    if (leftDoor && chance(r, 35)) say(plan.t0 + 900, p.i, pick(r, [8, 2]));
+    for (const [t, q] of met) {
+      const topic = chance(r, 70) ? 'hello' : pick(r, ['ask', 'look', 'oops']);
+      if (chance(r, KINDS[cast[p.i].kind].greet)) talk(r, t, p.i, q, topic); else if (chance(r, KINDS[cast[q].kind].greet)) talk(r, t, q, p.i, topic);
+    }
+  }
+  // 結伴：同一處另一位一起去同一個地方，慢的那位定速，並肩走
+  function together(p, t) {
+    const r = seeded(p.i, p.trips, 'pair'), able = q => cast[q.i].kind !== 'cat' && N[q.node].k !== 'door' && N[q.node].k !== 'shop';
+    const list = people.filter(q => q !== p && q.node === p.node && q.since < t - 6000 && q.next > t + 3000 && segAt(q, t).k === 0 && onDuty(q.i, t) && able(q) && mayLeave([p.i, q.i], t));
+    if (!list.length || !able(p) || !chance(r, PLAN.together)) return false;
+    const q = pick(r, list);
+    for (let n = 0; n < 6; n++) {
+      const to = draw(p, r, t, p.node, true, home[q.i]), open = to < 0 || N[to].k === 'shop' ? [] : spares(to), lane = r() % 3;
+      if (open.length < 2) continue;
+      const ms = Math.max(pace(p, r, t), pace(q, r, t)), right = n % 2 ? -PLAN.abreast : PLAN.abreast, p1 = path(p.i, p.node, p.slot, to, open[0], lane, WALK.side + right), p2 = p1 && path(q.i, q.node, q.slot, to, open[1], lane, WALK.side - right);
+      if (!p2 || p1.len < 9) continue;
+      const lead = (p1.len - p2.len) / 2 * ms + 0.3 * ms, gap = Math.round(Math.max(300, Math.min(2500, Math.abs(lead)))), t1 = lead < 0 ? t + gap : t, t2 = lead < 0 ? t : t + gap; // 半路上剛好並肩：路長的先走
+      if (!apartStart(t1) || !apartStart(t2)) continue;
+      const one = layout(p, t1, [{ p: p1, a: 0, b: p1.len }], ms), two = layout(q, t2, [{ p: p2, a: 0, b: p2.len }], ms), met = Math.max(one.t1, two.t1) < GAME_DAY - PLAN.spare && close(one, two) ? passing(one, p.i, q.i) : null;
+      if (!met || !passing(two, q.i, p.i)) continue;
+      const key = `${p.node}>${to}.${lane}&`;
+      go(p, one, { to, slot: open[0], key, style: 5 }, ms, q.i); go(q, two, { to, slot: open[1], key, style: 5 }, ms, p.i);
+      talk(r, Math.max(t1, t2) + Math.round(Math.min(p1.len, p2.len) * ms * (0.3 + (r() % 30) / 100)), p.i, q.i, pick(r, CHAT));
+      arrive(p, seeded(p.i, p.trips, 'stay')); arrive(q, seeded(q.i, q.trips, 'stay'));
+      return true;
+    }
+    return false;
+  }
+  const during = (plan, t, out) => pose(plan.segs[t < plan.segs[0].t1 ? 0 : 1], t, out);
+  function close(one, two) { // 並肩的兩人從頭到尾都不能疊在一起
+    for (let t = Math.min(one.t0, two.t0); t < Math.max(one.t1, two.t1); t += 200) {
+      during(one, t, A); during(two, t, B);
+      if (far(A.x, A.y, B.x, B.y) < PLAN.apart) return false;
+    }
+    return true;
+  }
+  // 到了：站多久
+  function arrive(p, r) {
+    const n = N[p.node], h = hourAt(p.since), [lo, hi] = KINDS[cast[p.i].kind].stay, late = PLAN.home * HOUR + among(r, 0, 60000);
+    let ms = n.k === 'shop' ? among(r, 6000, 13000) : among(r, lo * 1000, hi * 1000);
+    if (n.k === 'door') ms *= h < 5 || h >= 21 ? 3 : 1.5; else if (h < 5) ms *= 2;
+    p.next = Math.round(Math.min(p.since + ms, Math.max(p.since + PLAN.gate, late))); // 22 點過後陸續散場
+    if (n.k === 'door') { p.segs.push({ k: 2, t0: p.since, t1: p.next }); return; }
+    stay(p, p.since, p.next, p.slot < 0 ? cast[p.i].d : facing(p.node, p.x, p.y, p.d));
+  }
+  function stay(p, t0, t1, d) { p.segs.push({ k: 0, t0, t1, x: p.x, y: p.y, d, was: p.d, looks: [] }); p.d = d; dwell(p, t0, t1); }
+  function linger(p, t, until) { // 還不能走（別人在走、團裡人太少、還沒輪到）：多待一會
+    const to = Math.min(GAME_DAY, Math.round(until)), g = p.segs.at(-1);
+    p.next = g.t1 = to;
+    if (g.k === 0 && to - t > 6000) dwell(p, t, to);
+  }
+  const walking = t => people.filter(p => p.since > t).length;
+  function decide(p, t) {
+    const r = seeded(p.i, 'next', t), h = hourAt(t), cap = byHour(data.cap, h), on = onDuty(p.i, t), here = atHome(p);
+    if (here && !on) return linger(p, t, h >= PLAN.home ? GAME_DAY : (Math.floor(h / data.shift) + 1) * data.shift * HOUR + among(r, 2000, 60000));
+    if (walking(t) >= cap || (here && !mayLeave([p.i], t))) return linger(p, t, t + among(r, 5000, 17000));
+    if (on && h < PLAN.home - 0.3 && walking(t) + 2 <= cap && together(p, t)) return undefined;
+    if (!leave(p, t, !on || (!here && chance(r, 22)))) linger(p, t, t + among(r, 3000, 9000));
+    return undefined;
+  }
+
+  // 一天從各自的原位開始，不會一起動
+  for (const p of people) { p.next = among(seeded(p.i, 'dawn'), 3000, 90000); p.segs.push({ k: 0, t0: 0, t1: p.next, x: p.x, y: p.y, d: p.d, was: p.d, looks: [] }); }
+  for (const p of people) dwell(p, 0, p.next);
+
+  return {
+    day, people, says, acts, trips, where, onDuty: (i, t) => onDuty(i, t),
+    get done() { return done; }, // 排到當天第幾毫秒
+    // 往前排到 until；more() 回 false 就先停，下次接著排。回傳排完了沒
+    run(until, more = () => true) {
+      const end = Math.min(until, GAME_DAY);
+      while (more()) {
+        let p = people[0]; for (const q of people) if (q.next < p.next) p = q;
+        if (p.next >= end) { done = end; return true; }
+        done = p.next; decide(p, p.next);
+      }
+      return false;
+    },
+    forget(t) { // 過去的丟掉，只留用得到的
+      for (const p of people) { let k = 0; while (k < p.segs.length - 1 && p.segs[k].t1 <= t) k++; if (k > 6) p.segs.splice(0, k); }
+      for (const k of lit.keys()) if (k < slot3(t) - 9) lit.delete(k);
+      for (const [list, ms] of [[says, PLAN.quiet * 2], [acts, 60000]]) { let k = 0; while (k < list.length && list[k].t < t - ms) k++; if (k > 40) list.splice(0, k); }
+    },
+  };
+}
