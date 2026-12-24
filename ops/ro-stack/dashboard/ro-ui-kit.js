@@ -54,30 +54,6 @@
     });
   }
 
-  function fitEquipmentPanel(shell) {
-    const content = shell.querySelector('.ro-equipment-scale-content');
-    if (!content) return;
-    const mobile = global.matchMedia('(max-width: 650px)').matches;
-    const wideDesktop = global.matchMedia('(min-width: 1200px)').matches;
-    const maximumScale = mobile ? 1.5 : wideDesktop ? 3 : 2;
-    const scale = Math.min(maximumScale, shell.clientWidth / 280);
-    content.style.transform = `scale(${scale})`;
-    shell.style.height = `${Math.ceil(157 * scale)}px`;
-    shell.dataset.equipmentScale = scale.toFixed(4);
-  }
-
-  function installResponsiveEquipmentPanels() {
-    const shells = [...document.querySelectorAll('.ro-equipment-scale-shell')];
-    const update = () => shells.forEach(fitEquipmentPanel);
-    update();
-    if ('ResizeObserver' in global) {
-      const observer = new ResizeObserver(update);
-      shells.forEach((shell) => observer.observe(shell));
-    } else {
-      global.addEventListener('resize', update);
-    }
-  }
-
   const RoUiSound = Object.freeze({
     sourceState: 'SEMANTIC_GATE_ENFORCED',
     status(eventName) {
@@ -184,9 +160,9 @@
     const category = source.category ?? runtime.category ?? '';
     addStat('類型', itemCategoryLabels[category] ?? (category || null));
     const attack = itemDetailNumber(source.attack ?? runtime.attack);
-    if (attack !== null && attack > 0) addStat('ATK', attack);
+    if (attack !== null && attack > 0) addStat('攻擊', attack);
     const defense = itemDetailNumber(source.defense ?? runtime.defense);
-    if (defense !== null && defense > 0) addStat('DEF', defense);
+    if (defense !== null && defense > 0) addStat('防禦', defense);
     const slots = itemDetailNumber(source.slots ?? runtime.slots);
     if (slots !== null && slots >= 0) addStat('插槽', slots);
     const slotLabel = itemSlotLabels[source.equipSlot ?? runtime.slot];
@@ -254,12 +230,33 @@
       for (const { text, color } of parseDescriptionLine(line)) {
         if (!color) { nodes.push(document.createTextNode(text)); continue; }
         const span = document.createElement('span');
-        span.style.color = color;
+        span.style.color = `color-mix(in oklab, ${color} 42%, white)`; // RO's colours are for white paper, the window is dark glass
         span.textContent = text;
         nodes.push(span);
       }
     });
     element.replaceChildren(...nodes);
+  }
+
+  // The client's text repeats fields the window already lists ("系列 : 鎧甲  防禦 : 20"). Only a field shown above with the same value goes, and
+  // "裝備 : 全職業" (no restriction); a field that is not shown, or says something else, stays. A line of nothing but "_" is the client's divider.
+  const SPEC_FIELD = '(?:系列|位置|裝備部位|裝備|攻擊|防禦|要求等級|需求等級)\\s*[:：]';
+  function dropShownFields(lines, model) {
+    const plain = (text) => text.replace(/\^[0-9a-f]{6}/giu, '').trim();
+    const stat = (label) => model.stats?.find((entry) => entry.label === label)?.value;
+    const shown = (label, value) => {
+      if (label === '裝備') return value === '全職業';
+      if (label === '攻擊' || label === '防禦') return value === stat(label);
+      if (label.endsWith('等級')) return Boolean(model.requirements?.includes(`需求等級：${value}`));
+      // 系列 only repeats the slot on armour ("披挂用" under 披肩); on a weapon it is the kind (短劍), and 服飾／影子 is a different sort of gear.
+      const slot = stat('裝備部位');
+      if (label === '系列' && slot && !['右手', '左手', '彈藥'].includes(slot) && !/服飾|影子/u.test(value)) return true;
+      return value === slot || value === stat('類型');
+    };
+    return lines.map((line) => String(line ?? '').split(new RegExp(`\\s+(?=${SPEC_FIELD})`, 'u')).filter((field) => {
+      const spec = new RegExp(`^${SPEC_FIELD}`, 'u').exec(field);
+      return !spec || !shown(spec[0].replace(/\s*[:：]$/u, ''), plain(field.slice(spec[0].length)));
+    }).join('  ')).filter((line, index) => (line || !lines[index]) && !/^_[\s_]*$/u.test(plain(line)));
   }
 
   // One description source for every popup: the iteminfo-backed zh-Hant lines win; with none (null) the catalog/runtime text or the
@@ -269,11 +266,17 @@
     if (!root || !(id > 0)) return Promise.resolve(false);
     // While the request is out the old catalog text is not shown (it can carry the retired weight line); it comes back only if no zh-Hant text exists.
     const element = root.querySelector('#cardArtPreviewDescription'), prior = element?.textContent;
-    if (element) element.textContent = '載入中…';
+    if (element) { element.textContent = '載入中…'; element.hidden = false; }
     return Promise.resolve(loader(id)).catch(() => null).then((lines) => {
       if (!stillOpen()) return false;
-      if (!Array.isArray(lines) || !lines.length) { if (element) element.textContent = prior; return false; }
-      renderDescription(element, lines);
+      if (!Array.isArray(lines) || !lines.length) {
+        const rest = dropShownFields(String(prior ?? '').split('\n'), model).join('\n');
+        if (element) { element.textContent = rest; element.hidden = !rest; }
+        return false;
+      }
+      const rest = dropShownFields(lines, model);
+      renderDescription(element, rest);
+      if (element) element.hidden = !rest.length;
       return true;
     });
   }
@@ -301,7 +304,16 @@
     }
     if (image) {
       if (artSource?.source) {
-        image.src = artSource.source;
+        // The client's collection art sits on white paper; the cut-out copy (same name, WebP) floats on the glass. No copy: the original on its card.
+        const cut = artSource.source.replace(/\/ro\/client\/collection\/([^/?]+)\.png/, '/ro/client/collection-cut/$1.webp');
+        const isCut = cut !== artSource.source;
+        art?.classList.toggle('ro-item-detail-art--cut', isCut);
+        image.onerror = isCut ? () => {
+          image.onerror = null;
+          art?.classList.remove('ro-item-detail-art--cut');
+          image.src = artSource.source;
+        } : null;
+        image.src = cut;
         image.alt = `${model.name}${model.dedicatedArt ? '' : '道具圖示'}`;
       } else {
         image.removeAttribute('src');
@@ -359,6 +371,7 @@
     buildModel: buildItemDetailModel,
     render: renderItemDetail,
     renderDescription,
+    dropShownFields,
     loadIndexedDescription,
     parseDescriptionLine,
   });
@@ -387,6 +400,5 @@
     document.querySelectorAll('[data-ro-primitive]').forEach((element) =>
       enhance(element, element.dataset.roPrimitive),
     );
-    installResponsiveEquipmentPanels();
   });
 })(window);

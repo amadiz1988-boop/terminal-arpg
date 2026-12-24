@@ -2584,67 +2584,6 @@ body.world-map-open {
   max-height: 60px;
   image-rendering: pixelated;
 }
-.equipment-window {
-  background: #eceee9;
-}
-.paperdoll-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 190px minmax(0, 1fr);
-  gap: 8px;
-  padding: 12px;
-}
-.equip-column {
-  display: grid;
-  gap: 5px;
-  align-content: start;
-}
-.equip-slot {
-  position: relative;
-  min-height: 49px;
-  padding: 6px 7px 6px 48px;
-  border: 1px solid #a8b0b3;
-  background: linear-gradient(#fff, #dfe3df);
-  box-shadow: inset 1px 1px #fff;
-}
-.equip-slot::before {
-  content: attr(data-icon-fallback);
-  position: absolute;
-  left: 6px;
-  top: 6px;
-  width: 34px;
-  height: 34px;
-  border: 1px solid #b6bcb8;
-  background: #d4d9d5;
-  color: #667078;
-  font-size: 16px;
-  line-height: 34px;
-  text-align: center;
-}
-.equip-slot img {
-  position: absolute;
-  left: 7px;
-  top: 7px;
-  width: 32px;
-  height: 32px;
-  z-index: 1;
-  image-rendering: pixelated;
-}
-.equip-slot span,
-.equip-slot b {
-  display: block;
-}
-.equip-slot span {
-  font-size: 11px;
-  color: #6b7478;
-}
-.equip-slot b {
-  font-size: 13px;
-  line-height: 1.35;
-}
-.equip-slot.equipped {
-  border-color: #7187a0;
-  background: linear-gradient(#fff, #d8e4ee);
-}
 .paperdoll-stage {
   position: relative;
   min-height: 300px;
@@ -2783,11 +2722,6 @@ body.world-map-open {
   font-size: 10px;
 }
 @media (max-width: 650px) {
-  .paperdoll-layout {
-    grid-template-columns: 1fr 126px 1fr;
-    padding: 6px;
-    gap: 4px;
-  }
   .paperdoll-stage {
     min-height: 265px;
   }
@@ -2807,25 +2741,6 @@ body.world-map-open {
     min-width: 27px;
     padding-inline: 2px;
     font-size: 9px;
-  }
-  .equip-slot {
-    min-height: 51px;
-    padding: 5px 4px 5px 38px;
-  }
-  .equip-slot::before {
-    left: 3px;
-    top: 8px;
-    width: 30px;
-    height: 30px;
-  }
-  .equip-slot img {
-    left: 4px;
-    top: 9px;
-    width: 28px;
-    height: 28px;
-  }
-  .equip-slot b {
-    font-size: 12px;
   }
 }
 .window {

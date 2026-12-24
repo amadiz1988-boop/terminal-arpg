@@ -3,9 +3,9 @@
   "schemaVersion": 1,
   "publicGitTracked": false,
   "manifestSha256": "83efbf99ca436e9753f80fd2dae12167efd624f1ddb293d02e269efbc11e31d7",
-  "fileCount": 439,
-  "totalBytes": 722418421,
-  "assetTreeSha256": "75d10f5e74f55fd365145a28045e005456b802563110ddf734e6f31f826782b3",
+  "fileCount": 486,
+  "totalBytes": 818669781,
+  "assetTreeSha256": "49cddeb772ace2cdffca0db550bbefd48c9472ff76749f26a6610611fa87f8b4",
   "verification": "FILE_EXISTENCE_SIZE_SHA256_AND_WEEKDAY_PLAYLIST_ONLY",
   "mediaDecode": "NOT_MEASURED",
   "redistributionLicense": {
@@ -175,6 +175,13 @@
       "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
     },
     {
+      "path": "films/sin-1-pride.195f8da510ed3340.mp4",
+      "role": "video",
+      "bytes": 1487219,
+      "sha256": "195f8da510ed3340da4d8421b7fd1ceb30802c5cd640b057c39ee5aa9cb94430",
+      "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
+    },
+    {
       "path": "films/sin-1-pride.mp4",
       "role": "video",
       "bytes": 2102063,
@@ -186,6 +193,13 @@
       "role": "poster",
       "bytes": 243913,
       "sha256": "c71ee558d058731739108c9984748607b1a2b9240a9ec16407e71d075fc1ccf9",
+      "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
+    },
+    {
+      "path": "films/sin-2-wrath.696f90c2d13f4843.mp4",
+      "role": "video",
+      "bytes": 1744268,
+      "sha256": "696f90c2d13f48437e3e9b36e1bd01e00f141c76fb0a25d798b6cfa0e9de925a",
       "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
     },
     {
@@ -203,6 +217,13 @@
       "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
     },
     {
+      "path": "films/sin-3-envy.84138477795e3871.mp4",
+      "role": "video",
+      "bytes": 1872755,
+      "sha256": "84138477795e38716001d075ab8c27d062edda8d6e9f9b7c0a5f24412115b4c7",
+      "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
+    },
+    {
       "path": "films/sin-3-envy.mp4",
       "role": "video",
       "bytes": 2664828,
@@ -214,6 +235,13 @@
       "role": "poster",
       "bytes": 264397,
       "sha256": "d4893c1321bb861d58d3ba7713a3d964e16444bd0f72d767406c73047f8790a4",
+      "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
+    },
+    {
+      "path": "films/sin-4-greed.cac590fed481ddbc.mp4",
+      "role": "video",
+      "bytes": 1797721,
+      "sha256": "cac590fed481ddbc9f73e11ccb81a8329f86b049d2bd2bade0280feda7123828",
       "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
     },
     {
@@ -231,6 +259,13 @@
       "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
     },
     {
+      "path": "films/sin-5-lust.2ce62e080a8b4754.mp4",
+      "role": "video",
+      "bytes": 1638685,
+      "sha256": "2ce62e080a8b475452763f078629ac8f789991045780788490a4bd8289da454a",
+      "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
+    },
+    {
       "path": "films/sin-5-lust.mp4",
       "role": "video",
       "bytes": 2325310,
@@ -242,6 +277,13 @@
       "role": "poster",
       "bytes": 249271,
       "sha256": "aa6a55ceb193141d224a5c0ca0116b311cedc8c52637d9411cad8671c81e03a5",
+      "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
+    },
+    {
+      "path": "films/sin-6-gluttony.044291480e46f681.mp4",
+      "role": "video",
+      "bytes": 1552990,
+      "sha256": "044291480e46f68130553f0e1a4e61839a564a1e1a52d396ff0b4f3699b97f2f",
       "sourceKind": "USER_PROVIDED_GENERATED_VISUAL"
     },
     {
@@ -504,6 +546,13 @@
       "sourceKind": "USER_PROVIDED_MANIFEST"
     },
     {
+      "path": "npcs/amaterasu/anim.df565ebcac429f43.mp4",
+      "bytes": 1946514,
+      "sha256": "df565ebcac429f43506cc9921f3f3b444a830348e76302965488c31f7465a8cd",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/amaterasu/anim.mp4",
       "bytes": 2430054,
       "sha256": "fdb0e22b066be7e593f19443e4fccf864cc322ab9f4a983526f4105f5906080d",
@@ -630,6 +679,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/benzaiten/anim.b53c148d1e682c46.mp4",
+      "bytes": 1947290,
+      "sha256": "b53c148d1e682c4650a91465c8a09e5c8f0fd3e8dd4d25947c2aac072307363f",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/benzaiten/anim.mp4",
       "bytes": 2425315,
       "sha256": "77024d800f643c79cfdff1a3d443b0911e494557ec29b57c5b8a43208f094260",
@@ -672,6 +728,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/blueberry/anim.d299b067492e03e6.mp4",
+      "bytes": 4793381,
+      "sha256": "d299b067492e03e6b6e3ee195ae12c20fd6f2a245c75ed451ece9f190750bda5",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/blueberry/anim.mp4",
       "bytes": 10703437,
       "sha256": "bf787e37296fb26c0cafe097268eaadf70f5deb65fdfb8a5361b11e957585df3",
@@ -696,6 +759,13 @@
       "path": "npcs/blueberry/react-hip.mp4",
       "bytes": 185737,
       "sha256": "565d7501a1aeade1db8935613bf68d556c36acddcd92350dc072da7949ea4515",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/change/anim.4663eccf857e5a57.mp4",
+      "bytes": 1763031,
+      "sha256": "4663eccf857e5a57705d071961a49a1bb8020fd55aa238696102ae128832f7a2",
       "role": "video",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -739,6 +809,13 @@
       "bytes": 343353,
       "sha256": "b53982f2a0af2e05fc4cdef0332654c3c44cf4107698a743faaee10570624311",
       "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/dracolina/anim.3c86600ab7c6f1cb.mp4",
+      "bytes": 1535482,
+      "sha256": "3c86600ab7c6f1cbab34991d1ec905111d6c4f9201b6dd2f5e2464eb6143f531",
+      "role": "film",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
@@ -833,6 +910,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/envy/v2/anim.49222234968fca06.mp4",
+      "bytes": 1910924,
+      "sha256": "49222234968fca069560fb74eff6b83fe46c98bf7b62a4ff7acc9c183bfd8475",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/envy/v2/anim.mp4",
       "bytes": 2388122,
       "sha256": "ad5358c2a723d0d58b70103c96fe6f4b92a0194b8aa4c08234952df5758b711f",
@@ -857,6 +941,13 @@
       "path": "npcs/envy/v2/wobble-bust-shy.mp4",
       "bytes": 267009,
       "sha256": "5456ea869f897225d1fe79a25ecdd9481a58fa29498b50b80e19d99cbf131e2c",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/freyja/anim.1a174188b5d8f8eb.mp4",
+      "bytes": 2001832,
+      "sha256": "1a174188b5d8f8eb871819940c5d5603ed43a67a5938e49e435586303743966e",
       "role": "video",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -899,6 +990,13 @@
       "path": "npcs/freyja/wobble-bust-shy.mp4",
       "bytes": 397840,
       "sha256": "0f22c5e220212a1c4484071ffd74bc7b49e1bfda3829e013b0b43e7dd3f1f2ec",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/gilgamesh/anim.1b6a2311ed0e211b.mp4",
+      "bytes": 1728537,
+      "sha256": "1b6a2311ed0e211b730211795b397322c1d59e6c9dd2f5355d70698cb3467d82",
       "role": "video",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -1001,6 +1099,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/grape/anim.6fb296a742c61f22.mp4",
+      "bytes": 4761030,
+      "sha256": "6fb296a742c61f22434c9270e7dced952b264965458465e99b17cb0b1a03ee9b",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/grape/anim.mp4",
       "bytes": 20216405,
       "sha256": "9b0a9e73f339e71df8b34e6497905372258eee11f670d5486d91d47616c5e994",
@@ -1057,6 +1162,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/greed/v2/anim.977e647c4812ed49.mp4",
+      "bytes": 1678864,
+      "sha256": "977e647c4812ed494e2ad0cba688ec8c3c03b051ac43a887ca7ef90a93268b2b",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/greed/v2/anim.mp4",
       "bytes": 2094155,
       "sha256": "ffad23bf2e057615291e68116f6cd46bcbb01687f42a71e8d514d792faa245db",
@@ -1074,6 +1186,13 @@
       "path": "npcs/greed/v2/wobble-bust-shy.mp4",
       "bytes": 292792,
       "sha256": "25ffd9c364f4ec91395a637a72c731f5229a81cd44abfbfe56dd1da0660945cd",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/guifei/anim.ff61f56df6bf4a93.mp4",
+      "bytes": 3939040,
+      "sha256": "ff61f56df6bf4a93686163b5103d9b46b27a1ab73db475cbcc510de99643a494",
       "role": "video",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -1102,6 +1221,13 @@
       "path": "npcs/guifei/react-hip.mp4",
       "bytes": 288477,
       "sha256": "855f4454b67e9e2caa56c452d0976942243a3a4d5d3213bd44436d371ceb8509",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/hathor/anim.7a347c1df1d5f024.mp4",
+      "bytes": 2132870,
+      "sha256": "7a347c1df1d5f024b480ecaa8f000ca351b94d5651210628ff3118f0ff94a9d4",
       "role": "video",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -1190,6 +1316,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/hero_kojiro/anim.338ffdb069793705.mp4",
+      "bytes": 2151439,
+      "sha256": "338ffdb069793705df516cff74c46bc9d4848081f8ae64e901311721bd55c97e",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/hero_kojiro/anim.mp4",
       "bytes": 2662799,
       "sha256": "d6e3b0df32f3f64e5c5322111432080cc676ceef8b495778b4e2d59d1cbaf204",
@@ -1225,6 +1358,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/hero_odin/anim.08ddd38c9f2a4207.mp4",
+      "bytes": 1803549,
+      "sha256": "08ddd38c9f2a42078c7cb229537606c5eaecc6cbb1a5c97fcefd9683f69c631b",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/hero_odin/anim.mp4",
       "bytes": 2201632,
       "sha256": "8013f6d9b2eefcf5fb4b563b0fb0f5b63031e9572c7e835fceda5e2c312ff91a",
@@ -1256,6 +1396,13 @@
       "path": "npcs/hero_odin/wobble-bust-shy.mp4",
       "bytes": 385137,
       "sha256": "f3f5e3080abe904f94b165304332323082db147420fe335b51cc14f7019769a8",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/hero_qinshihuang/anim.39dee06b3df317a3.mp4",
+      "bytes": 1922731,
+      "sha256": "39dee06b3df317a3106f7372fa846a91b95f23b1f2cdd8616147769ba2d4dc5e",
       "role": "video",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -1330,6 +1477,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/hero_shakya/anim.d144d67ab08a6ed5.mp4",
+      "bytes": 1671451,
+      "sha256": "d144d67ab08a6ed572a6a13ee7607b78caaec152e06e7eb9eb7df5342f5850e8",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/hero_shakya/anim.mp4",
       "bytes": 2057837,
       "sha256": "392502e1badd7a00583806f63f29371c023faf929a1d9cd03eeca800353e9044",
@@ -1365,6 +1519,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/hero_tesla/anim.77c8eda79b2ec987.mp4",
+      "bytes": 1788117,
+      "sha256": "77c8eda79b2ec9878804e66ffbb1b95eeb7dc199767f5bca222ce2edcc341096",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/hero_tesla/anim.mp4",
       "bytes": 2158114,
       "sha256": "69c23f8218b0b1dab7ed6e4febc7113f2374e30bb83c30056251808b901fd13e",
@@ -1396,6 +1557,13 @@
       "path": "npcs/hero_tesla/wobble-bust-shy.mp4",
       "bytes": 307854,
       "sha256": "67db48e3bd24ba2c3592ebd6ca65a6cdd8c1ca322b2eb60d4d05b5a0aa80749c",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/honda/anim.2733913fe4e8b69e.mp4",
+      "bytes": 2270858,
+      "sha256": "2733913fe4e8b69e1fd654b069e6843a7d87509d4c15fc18a43f1d93a87ae7e8",
       "role": "video",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -1442,6 +1610,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/horus/anim.c184b33734859d6b.mp4",
+      "bytes": 1764176,
+      "sha256": "c184b33734859d6be0a958910859c0cf549735f1873deef3a650d1cf2f98f2e2",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/horus/anim.mp4",
       "bytes": 2214211,
       "sha256": "299e3a6f52fc31cf974e670710853d9197b733d8aae968b17f957471953df63d",
@@ -1480,6 +1655,13 @@
       "path": "npcs/horus/wobble-bust-shy.mp4",
       "bytes": 356166,
       "sha256": "f0f3b863c5ea885813d95658748e8d6513bbdc6bccf6ac5f036a5538ab7c82ef",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/idunn/anim.5bc1924b85694521.mp4",
+      "bytes": 1891482,
+      "sha256": "5bc1924b8569452120fa0fc4ee6cebbd730034bdb2b1bed72a246d88658bca43",
       "role": "video",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -1526,6 +1708,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/isis/anim.f78bc8f8ffdc8dd1.mp4",
+      "bytes": 1576467,
+      "sha256": "f78bc8f8ffdc8dd16fde307ae0b105c7b4142861cbdbe0d494f073376a2d3dea",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/isis/anim.mp4",
       "bytes": 1999892,
       "sha256": "4fe982082fda50a9cbad709c84d756c8a4c06385ce64f30d3d92e33dfd84c062",
@@ -1568,6 +1757,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/lg_benzaiten/anim.2c3dbce2be433562.mp4",
+      "bytes": 1964674,
+      "sha256": "2c3dbce2be433562e8e96fcf0bf98a2e7010b12db148b7e6fec6788d5b6121d5",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/lg_benzaiten/anim.mp4",
       "bytes": 2547775,
       "sha256": "33c7df4c94b463a4b09b323fb48630f807912a704e8ae3e79e0dfa1f47864816",
@@ -1599,6 +1795,13 @@
       "path": "npcs/lg_benzaiten/wobble-bust-shy.mp4",
       "bytes": 453225,
       "sha256": "459f7afc8269aacc2ca2819cee3d4f983b402d746d9f9c403aad3201be90692c",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/lg_bishamonten/anim.edfb6dd931abc220.mp4",
+      "bytes": 2093405,
+      "sha256": "edfb6dd931abc2206d633b4973030c7c6e44765e09ba78530d8b0f58ffc43fb4",
       "role": "video",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -1638,6 +1841,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/lg_daikokuten/anim.bbb70616780762fe.mp4",
+      "bytes": 1842753,
+      "sha256": "bbb70616780762fef35074275bbbdf89bc0d1cef768854357580f9bcdcef6f99",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/lg_daikokuten/anim.mp4",
       "bytes": 2348827,
       "sha256": "58aea1b697c0c37345d4b8fcb6716ba5e840e25c0776027ab2ce1ca5d9817c91",
@@ -1669,6 +1879,13 @@
       "path": "npcs/lg_daikokuten/wobble-bust-shy.mp4",
       "bytes": 379000,
       "sha256": "750ee3acd7cd5acdb6f870f8c917e5950779d28632bf263977007a7e96fd036f",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/lg_ebisu/anim.83e00a42b83f2dde.mp4",
+      "bytes": 2215124,
+      "sha256": "83e00a42b83f2ddea84ad58aa6a631819cb8bf93b1b3ad141055de2ec7b19131",
       "role": "video",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -1785,6 +2002,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/lg_jurojin/anim.cb60024dc7161503.mp4",
+      "bytes": 1837071,
+      "sha256": "cb60024dc71615030475b8ae0485d4aedad322a5f1b6fc37d18bc16575aa695e",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/lg_jurojin/anim.mp4",
       "bytes": 2339102,
       "sha256": "e4e68a9a25e095dbc2e3d160d5d4872f13de500bd4602d895f5fd588e1f9aace",
@@ -1816,6 +2040,13 @@
       "path": "npcs/lg_jurojin/wobble-bust-shy.mp4",
       "bytes": 398004,
       "sha256": "ec3bc16265577702db48e01baf3ed526edfc225cea008556e45d3759d5ddbbcc",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/lg_zerofuku/anim.297ddc7039ae1c6b.mp4",
+      "bytes": 1925389,
+      "sha256": "297ddc7039ae1c6b69172cc0eefc87f632b1b37e70c9118abdb4f19fef2709ed",
       "role": "video",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -1911,6 +2142,13 @@
       "sourceKind": "PROJECT_AUTHORED_NPC_MANIFEST"
     },
     {
+      "path": "npcs/lubu/anim.df48b20b76deb4cb.mp4",
+      "bytes": 1901967,
+      "sha256": "df48b20b76deb4cb394f534c1d54e26ca128a0d17b9465db767371f4fba7a7ca",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/lubu/anim.mp4",
       "bytes": 2375694,
       "sha256": "fb47a06eb0b9046e0982db67551fc4bccd0b0ee37990b1cee5e02b9ecf458709",
@@ -1949,6 +2187,13 @@
       "path": "npcs/lubu/wobble-bust-shy.mp4",
       "bytes": 375815,
       "sha256": "a88a8cdc009ac40cdd0a2ff2bb7a70878352a736aa177ad7ce5a53b61a2a3a09",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/lucifer_angel/anim-r2.433897f7b31839a0.mp4",
+      "bytes": 1682224,
+      "sha256": "433897f7b31839a05a755dca8065210ed84bbd8dfad42ca7b14fea70aaac3d55",
       "role": "video",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -2012,6 +2257,13 @@
       "path": "npcs/lucifer_angel/wobble-bust-shy.mp4",
       "bytes": 357894,
       "sha256": "a8980c520f59ca559a8f9f31d700f17300f7b5c72b76e7c1ed8bbc0b5cd78e8e",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/lucifer_demon/anim.ddfbfabd2ef44607.mp4",
+      "bytes": 1628815,
+      "sha256": "ddfbfabd2ef44607bf7fa06c836fb70a6d6a4da17079257234776c5635a8cab1",
       "role": "video",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -2191,6 +2443,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/makeup-v2/glam.60923f051be1686f.mp4",
+      "bytes": 1553485,
+      "sha256": "60923f051be1686f0706a3372c34b55e3ffaa5167495d8f8b53c6ca9650ff0d8",
+      "role": "film",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/makeup-v2/glam.mp4",
       "bytes": 2178979,
       "sha256": "411d6d2218d58abc9f752af0f7d4d7cf3197acefea2ae5d2790577b8d1e7e914",
@@ -2219,6 +2478,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/makeup-v3/draconia.b21dbf37d84984e9.mp4",
+      "bytes": 1484648,
+      "sha256": "b21dbf37d84984e92d2b0bc7c3e8d43d55a94db64049c6354a602a5ad5c3330c",
+      "role": "film",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/makeup-v3/draconia.mp4",
       "bytes": 2117406,
       "sha256": "d97f291e28de4adee7c217e41f9e89f21d1875169595c1e4ca0723391d0a3a98",
@@ -2243,6 +2509,13 @@
       "path": "npcs/makeup-v3/wobble-bust-shy.mp4",
       "bytes": 878096,
       "sha256": "a84ae28b2f0ae3fb63c023f9997459f64f0a0a2e471b564d79a8abeab9248668",
+      "role": "film",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/makeup-v4/anim.96e56e56b2b213b2.mp4",
+      "bytes": 1493020,
+      "sha256": "96e56e56b2b213b201db927aa508e249497198f74268a28758c3a490e06b9306",
       "role": "film",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -2331,6 +2604,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/nobunaga/anim.14d0bf9575c818de.mp4",
+      "bytes": 1881475,
+      "sha256": "14d0bf9575c818dea1ae8249c01c3499518f292514905d92b1932a669963f1d0",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/nobunaga/anim.mp4",
       "bytes": 2388477,
       "sha256": "71a0904bb14af99fc273501a687a1eb3a8de6921c6b80186daf230c9644540d1",
@@ -2373,6 +2653,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/pandora/anim.9239ce3c4ad56570.mp4",
+      "bytes": 1667300,
+      "sha256": "9239ce3c4ad565704943425b5ed636809e79c477f46decb376368b72d19a265c",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/pandora/anim.mp4",
       "bytes": 2068780,
       "sha256": "1b604ff51a543c095a4c0c30e60e0d01ea606d2feacd539df6257b4e0de58459",
@@ -2411,6 +2698,13 @@
       "path": "npcs/pandora/wobble-bust-shy.mp4",
       "bytes": 319212,
       "sha256": "d1b59bfda32bb4aa4a43b497602ac9c913ace9dfa6cfbb5d00a2213a7af0f191",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/pandora_dark/anim.a784d17a69c683ba.mp4",
+      "bytes": 1850928,
+      "sha256": "a784d17a69c683ba6e68bbfa3a978b1e4fa968f0a37ace48be6426bf3fdadaef",
       "role": "video",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -2555,6 +2849,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/skadi/anim.1060536eed9512f4.mp4",
+      "bytes": 1747813,
+      "sha256": "1060536eed9512f4d43b5fc8f86d7ec6cb24e0a8bb0061f24144532adbbce59a",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/skadi/anim.mp4",
       "bytes": 2134908,
       "sha256": "74bfe1257222f733f88170557197115ed7a3f7618cfeecdc77fc2095a8554b3c",
@@ -2649,6 +2950,13 @@
       "path": "npcs/sloth/v2/wobble-bust-shy.mp4",
       "bytes": 240122,
       "sha256": "ff165bb79b28daa4f1b2d0b42773e3a1c3b780f9d0f76a16cfeb8e4bc907c8dc",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/strawberry/anim.bd29e8f30eb0348d.mp4",
+      "bytes": 5133876,
+      "sha256": "bd29e8f30eb0348d6c905c89b33f1a2f97d4f38f7aeff6f89f8d209ce10fb988",
       "role": "video",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -3087,6 +3395,13 @@
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
     {
+      "path": "npcs/wrath/v2/anim.90cb34ff95bbcc9a.mp4",
+      "bytes": 1650641,
+      "sha256": "90cb34ff95bbcc9a425ec6cd9be2de7f3f0a4d2a5c223371c70d030a16bfd98b",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
       "path": "npcs/wrath/v2/anim.mp4",
       "bytes": 2087878,
       "sha256": "3afb51bc45b1a3efd52e24fe3bc4e5dd03f380bcba236c0d1a9d75a62361517c",
@@ -3104,6 +3419,13 @@
       "path": "npcs/wrath/v2/wobble-bust-shy.mp4",
       "bytes": 284481,
       "sha256": "f37201050282ea49c980ddcf60d9c24c7a70b5ef981360b8eeed2a819575ab0a",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/zhinu/anim.fd6e5b6a837edfb2.mp4",
+      "bytes": 1856494,
+      "sha256": "fd6e5b6a837edfb210a3907d763ac056f040eaf7a4aa161e30e16262d79a69ee",
       "role": "video",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },
@@ -3146,6 +3468,13 @@
       "path": "npcs/zhinu/wobble-bust-shy.mp4",
       "bytes": 398493,
       "sha256": "b8b15d8b47955d09f8c588f9af390ee9e8d90a5c70186505d716669e199028d3",
+      "role": "video",
+      "sourceKind": "USER_PROVIDED_NPC_MEDIA"
+    },
+    {
+      "path": "npcs/zhuge/anim.cbd3fab4940b4043.mp4",
+      "bytes": 1767555,
+      "sha256": "cbd3fab4940b4043c4e0dbabb43f9da3e6550ac62c24c338f9a2e1f08fa55229",
       "role": "video",
       "sourceKind": "USER_PROVIDED_NPC_MEDIA"
     },

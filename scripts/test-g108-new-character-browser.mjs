@@ -133,9 +133,9 @@ try {
       await shot('first-job-choices');
       await page.locator('.job-change-choice', {hasText: '劍士'}).click();
       await page.locator('.job-change-confirm').click();
-      await page.locator('.town-service-quantity-window', {hasText: '初心者 → 劍士'}).waitFor();
+      await page.locator('.svc-sheet', {hasText: '初心者 → 劍士'}).waitFor();
       await shot('first-job-confirm');
-      await page.locator('.town-service-quantity-window button.primary').dblclick();
+      await page.locator('.svc-sheet button.primary').dblclick();
       await page.locator('.job-change-success', {hasText: '轉職成功：劍士'}).waitFor();
       assert.equal(fixture.metrics.jobPosts.length, 1); assert.equal(fixture.metrics.jobPosts[0].nextJob, 1);
       assert.equal(fixture.state.job.classId, 1);

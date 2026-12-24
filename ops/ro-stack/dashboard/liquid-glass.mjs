@@ -21,6 +21,7 @@ export const LOOKS = Object.freeze({
   field: { bevel: 9, bend: 10, frost: 1, tint: [0.03, 0.06, 0.14], mix: 0.22, top: 0.085, glow: 0.12, zoom: 0 },
   key: { bevel: 18, bend: 20, frost: 0.6, tint: [0.16, 0.47, 0.98], mix: 0.66, top: 0.168, glow: 0.42, zoom: 0 },
   chip: { bevel: 12, bend: 13, frost: 0.6, tint: [0.06, 0.11, 0.22], mix: 0.16, top: 0.16, glow: 0.5, zoom: 0 },
+  seg: { bevel: 12, bend: 11, frost: 1, tint: [0.66, 0.84, 1], mix: 0.2, top: 0.14, glow: 0.32, zoom: 0.1 }, // the sliding drop of a segmented control: white text lies on it
   drop: { bevel: 12, bend: 11, frost: 0.35, tint: [0.66, 0.84, 1], mix: 0.2, top: 0.3, glow: 0.8, zoom: 0.1 },
 });
 const FLOATS = 16; // per piece
@@ -217,7 +218,7 @@ export function createLiquidGlass({ host, before = null, paint, onReady = () => 
   function invalidate() { rest = 0; if (!raf) raf = requestAnimationFrame(tick); }
   const lost = () => fail('context lost');
   const sized = new ResizeObserver(invalidate);
-  const EVENTS = ['scroll', 'transitionstart', 'animationstart', 'focusin', 'focusout'];
+  const EVENTS = ['scroll', 'transitionstart', 'transitionend', 'animationstart', 'focusin', 'focusout']; // end: on a busy frame a move starts later than the looks last
 
   function add(el, name) { pieces.set(el, { look: LOOKS[name], style: getComputedStyle(el), lit: 0 }); sized.observe(el); } // the observer tells the first size too: that is the first look
   function remove(el) { pieces.delete(el); sized.unobserve(el); invalidate(); }

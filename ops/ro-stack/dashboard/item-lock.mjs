@@ -11,10 +11,13 @@ export async function setItemLock(item, locked) {
   return rejected ? bus.itemRefusalText(rejected) : '';
 }
 
-// The merchant's snapshot rows have no fv until the first pushed bag: the page's own bag has it.
+// The merchant's snapshot rows have no fv and no category until the first pushed bag: the page's own bag has both. Without either word on the category the row stays without one,
+// and is asked about before a sale (bag-junk.mjs isValuable).
 export function withLock(row) {
-  const own = row.fv === undefined && typeof lastState !== 'undefined' && lastState?.inventory?.find(item => item.inventoryIndex === row.inventoryIndex && item.itemId === row.itemId);
-  return own && own.fv !== undefined ? {...row, fv: own.fv} : row;
+  if (row.fv !== undefined && row.category) return row;
+  const own = typeof lastState !== 'undefined' && lastState?.inventory?.find(item => item.inventoryIndex === row.inventoryIndex && item.itemId === row.itemId), fv = row.fv ?? (own || {}).fv;
+  const category = row.category ?? (own || {}).category ?? globalThis.roAssetResolver?.resolveItemAsset?.(row)?.category;
+  return {...row, ...(fv === undefined ? {} : {fv}), ...(category ? {category} : {})};
 }
 
 // The same key in 道具說明 (player-items.js openCardArtPreview).

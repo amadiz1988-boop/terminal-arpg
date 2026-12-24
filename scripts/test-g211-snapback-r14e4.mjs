@@ -19,7 +19,7 @@ const slice = (from, to) => {
 };
 function element(tagName = 'DIV') {
   const classes = new Set();
-  return {tagName, dataset: {}, attrs: {}, children: [], textContent: '', inert: false, style: {},
+  return {tagName, dataset: {}, attrs: {}, children: [], textContent: '', inert: false, style: {setProperty() {}},
     classList: {add: (...xs) => xs.forEach(x => classes.add(x)), remove: (...xs) => xs.forEach(x => classes.delete(x)),
       contains: x => classes.has(x), toggle: (x, on) => on ? classes.add(x) : classes.delete(x)},
     setAttribute(k, v) {this.attrs[k] = v;}, removeAttribute(k) {delete this.attrs[k];},
@@ -55,6 +55,8 @@ function fixture() {
     attachCardArtPreviewData() {}, attachItemDetailData() {}, createItemIcon: () => element('IMG'),
     selectedCardIdentity: () => ({}), inventoryMatchesIdentity: () => false,
     equipmentTooltip: () => '', itemEquipmentEntry: x => x,
+    bagRows: category => c.inventoryItems.filter(item => item.category === category), renderGearBag: () => c.renderInventoryList($('#equipmentInventoryList'), 'equipment'), gearMarks: () => [],
+    bindItemName: (node, item, text) => { node.textContent = text(item.name); },
     setEquipment: (character, items) => {c.shownEquipment = items;},
     api: async (url, options) => {reads.push(url); if (options?.method === 'POST') requests.push(url); return {};},
     settlePushedStateWaiters() {},

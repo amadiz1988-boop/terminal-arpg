@@ -13,8 +13,9 @@ vi.mock('../../ops/ro-stack/dashboard/film-stage.mjs', () => ({filmStage: (...ar
 const DASHBOARD = new URL('../../ops/ro-stack/dashboard/', import.meta.url).href;
 const ROOT = '/api/auction/assets/', NPC_URL = ROOT + 'npcs/draconia-manifest.json', R4_URL = ROOT + 'npcs/draconia-manifest-r4.json', BATCH_URL = ROOT + 'npcs/lobby-batch25-manifest-r2.json', BATCH2_URL = ROOT + 'npcs/lobby-batch2-manifest.json', LUCKY_URL = ROOT + 'npcs/lobby-lucky-gods-manifest.json', HEROES_URL = ROOT + 'npcs/lobby-heroes-manifest.json', XIAN_URL = ROOT + 'npcs/lobby-xian-manifest-r2.json', GUIFEI_URL = ROOT + 'npcs/lobby-guifei-manifest.json', SINS_URL = ROOT + 'manifest.json', LAYOUT_URL = '/lobby-showcase-layout.json';
 type Reaction = {region: number[]; startAt: number};
-type Layout = {npcs: Record<string, {reactions?: Reaction[]; idle: {face: number[]}; shock: {face: number[]}}>; defaultShowcase?: string};
-const REAL_LAYOUT = JSON.parse(readFileSync(new URL('lobby-showcase-layout.json', DASHBOARD), 'utf8')) as Layout;
+type Layout = {npcs: Record<string, {reactions?: Reaction[]; idle: {face: number[]}; shock: {face: number[]}}>; defaultShowcase?: string; films?: Record<string, string>};
+// films (the re-encoded names) is left out here so the cases below see the manifest's own paths; it has its own cases.
+const REAL_LAYOUT = {...JSON.parse(readFileSync(new URL('lobby-showcase-layout.json', DASHBOARD), 'utf8')), films: {}} as Layout;
 type Show = {id: string; kind: string; label: string; poster?: string; mount: (scene: unknown) => Promise<Record<string, unknown> | null>};
 type Group = {id: string; label: string; tag?: string; versions: Array<{id: string; label: string; poster?: string}>};
 type Registry = {pick: (id: string) => Promise<Show | null>; listGroups: (list?: Array<{id: string; versions?: string[]}>) => Promise<Group[]>};
@@ -69,6 +70,8 @@ const CASES: Case[] = [
   ['a clip that climbs out of the asset root is dropped', m => { m.npcs[1].reactions![0].clip = '../secret.mp4'; }, []],
   ['an absolute clip url is dropped', m => { m.npcs[1].reactions![0].clip = 'https://evil.example/x.mp4'; }, []],
   ['a manifest that names no clip is dropped', m => { delete m.npcs[1].reactions![0].clip; }, []],
+  ['layout.films names the re-encoded clip beside the original', (_m, l) => { l.films = {[CLIP('makeup-v3')]: '0123456789abcdef'}; }, [{region: v3Region, clip: {src: ROOT + 'npcs/makeup-v3/wobble-bust-shy.0123456789abcdef.mp4'}, startAt: 0.4}]],
+  ['a malformed layout.films entry plays the original', (_m, l) => { l.films = {[CLIP('makeup-v3')]: '../x'}; }, FULL],
   ['one bad reaction does not take the good one with it', (m, l) => { m.npcs[1].reactions!.push({clip: CLIP('makeup-v3')}); l.npcs['draconia:v3'].reactions!.push({region: [2, 2, 3, 3], startAt: 0.4}); }, FULL],
 ];
 const oracle = async (reg: Registry, [, patch, want]: Case) => {

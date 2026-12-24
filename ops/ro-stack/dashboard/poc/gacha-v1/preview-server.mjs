@@ -19,15 +19,11 @@ const roots = {
 // Card synthesis reel effect (private BBOnline payload, same env as scripts/card-synthesis-browser-fixture.mjs).
 // Without it the preview draws run without the effect and its sounds.
 if (process.env.BB_CARD_SYNTHESIS_ROOT) roots['/ro/client/effects/bbonline-card-synthesis/'] = path.resolve(process.env.BB_CARD_SYNTHESIS_ROOT);
-// World Tree (g8l_hub) playlist, same order as dashboard app.js mapMusicPlaylists; original bytes, read-only.
-const BGM = ['Let It Out_320k.mp3', 'HIORIYITAI.mp3', 'LiSA - 炎 _ THE FIRST TAKE_320k.mp3', 'Superfly 『愛をこめて花束を』Music Video_320k.mp3', 'Superfly『Beautiful』Music Video_320k.mp3'];
 const types = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.mp4': 'video/mp4', '.jpg': 'image/jpeg', '.png': 'image/png', '.mp3': 'audio/mpeg', '.wav': 'audio/wav'};
 function resolve(urlPath) {
-  if (['/ro-asset-resolver.js', '/kafra-contract.mjs', '/card-synthesis-effects.mjs', '/audio-prefs.mjs', '/service-push.mjs', '/skill-family.js', '/state-delta.js', '/command-tracking.js', '/state-delta-commands.js', '/state-write.mjs', '/command-outcome.mjs', '/reason-text.generated.mjs', '/command-wait.mjs', '/http-read.mjs', '/command-post.mjs', '/item-name.mjs'].includes(urlPath))
+  if (['/service-shell.mjs', '/service-audio.mjs', '/service-audio.css', '/liquid-glass.css', '/ro-asset-resolver.js', '/kafra-contract.mjs', '/card-synthesis-effects.mjs', '/audio-prefs.mjs', '/skill-family.js', '/state-delta.js', '/command-tracking.js', '/state-delta-commands.js', '/state-write.mjs', '/command-outcome.mjs', '/reason-text.generated.mjs', '/command-wait.mjs', '/http-read.mjs', '/command-post.mjs', '/item-name.mjs'].includes(urlPath))
     return [path.resolve(here, '../..'), path.resolve(here, '../..', urlPath.slice(1))];
-  const bgm = /^\/bgm\/(\d)\.mp3$/.exec(urlPath);
-  if (bgm && BGM[Number(bgm[1])]) return [assetRoot, path.join(assetRoot, BGM[Number(bgm[1])])];
   for (const [prefix, root] of Object.entries(roots)) if (urlPath.startsWith(prefix)) return [root, path.join(root, urlPath.slice(prefix.length))];
   const file = urlPath === '/' ? 'index.html' : urlPath.slice(1);
   return [here, path.join(here, file)];

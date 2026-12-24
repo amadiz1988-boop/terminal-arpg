@@ -8,7 +8,7 @@ import {serviceMusic} from './service-audio.mjs';
 const ROOT = '/assets/ui-themes/card-alchemist/';
 // SHA256 prefix of the private bytes (not in Git). Same 16-hex filename rule as Valkyrie.
 const WUTENG_HASH = Object.freeze({
-  loop: '8b855411de3b20dd', poster: '23e0ff8b215e87a1', bgm: 'de88b1122115df44',
+  loop: 'e764849ae4aa787d', poster: '23e0ff8b215e87a1', bgm: 'de88b1122115df44',
 });
 export const CARD_ALCHEMIST_FILM = Object.freeze({
   src: ROOT + 'wuteng-loop.' + WUTENG_HASH.loop + '.mp4',
@@ -36,7 +36,7 @@ export function cardAlchemistStage(scene, {music: withMusic = true, shockPolicy}
   scene.prepend(video, lines); scene.classList.add('card-alchemist-scene');
   let mode = 'shock', hitDone = false, greeted = false, frameId = 0, disposed = false, timers = [], greetIndex = 0, shockStarted = 0;
   const music = withMusic ? serviceMusic(scene, {src: CARD_ALCHEMIST_BGM.src, className: 'card-alchemist-bgm'}) : null;
-  const mixBgm = () => music?.setLevel(scene.querySelector('.csr-stage') ? CARD_ALCHEMIST_BGM.duck : 1);
+  const mixBgm = () => music?.setLevel((scene.closest?.('.svc') ?? scene).querySelector('.csr-stage') ? CARD_ALCHEMIST_BGM.duck : 1);
   const clearTimers = () => { for (const id of timers) clearTimeout(id); timers = []; };
   // Map a point of the cover-fitted film to scene pixels.
   // Uses the video's own box, so the phone film strip and the desktop full-scene film both map correctly.

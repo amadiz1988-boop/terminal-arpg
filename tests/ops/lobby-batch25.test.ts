@@ -18,6 +18,8 @@ type Rect = number[];
 type Layout = {lobbyGroups: Array<{id: string; label: string; members: string[]}>; npcManifestBatch25Sha256: string; npcs: Record<string, {shockCutout: string; idle: {face: Rect; box: Rect; sourceSha256: string}; shock: {face: Rect; box: Rect; sourceSha256: string}; reactions: Array<{region: Rect; startAt: number}>}>};
 type ManifestNpc = {id: string; name: string; video: string; poster: string; timeline: Record<string, number>; reactions: Array<{clip: string; region?: Rect}>} & Record<string, unknown>;
 const layoutFile = JSON.parse(readFileSync(new URL('lobby-showcase-layout.json', DASHBOARD), 'utf8')) as Layout;
+// The film a page plays: the manifest's own name, or its slimmed copy <name>.<16 hex>.mp4 when layout.films lists it.
+const played = (path: string) => { const hash = (layoutFile as {films?: Record<string, string>}).films?.[path]; return hash ? path.replace(/\.mp4$/, `.${hash}.mp4`) : path; };
 const manifestBytes = readFileSync(join(tree, 'npcs/lobby-batch25-manifest-r2.json'));
 const manifestFile = JSON.parse(String(manifestBytes)) as {npcs: ManifestNpc[]};
 
@@ -104,7 +106,7 @@ describe('the list', () => {
 describe.each(ROWS)('$name ($id, $group)', ({name, showId, sourceId, sourceShowId}) => {
   it('loads with its name, thumbnail, timing, framing taken from the measured face and the breakout cutout', async () => {
     const options = await mountOptions(showId) as {film: {id: string; src: string; poster: string}; timing: Record<string, number>; cutout?: {src: string}; subject: {idle: {point: number[]}; shock: {point: number[]}}; focusMode: string};
-    expect(options.film).toEqual({id: showId, src: ROOT + `npcs/${sourceId}/${animOf(sourceId)}`, poster: ROOT + `npcs/${sourceId}/${posterOf(sourceId)}`});
+    expect(options.film).toEqual({id: showId, src: ROOT + played(`npcs/${sourceId}/${animOf(sourceId)}`), poster: ROOT + `npcs/${sourceId}/${posterOf(sourceId)}`});
     expect(options.timing).toEqual({shockAt: 5, hitAt: 5.18, shockEnd: 7.35});
     expect(options.focusMode).toBe('subject');
     const entry = layoutFile.npcs[showId], centre = (face: Rect) => [(face[0] + face[2]) / 2, (face[1] + face[3]) / 2];
@@ -136,7 +138,7 @@ describe.each(ROWS)('$name ($id, $group)', ({name, showId, sourceId, sourceShowI
   it('has exactly one reaction: the chest-tap clip with the delivery region and startAt, and nothing else moves', async () => {
     const options = await mountOptions(showId) as {reactions: Array<{region: Rect; clip: {src: string}; startAt: number}>};
     const entry = layoutFile.npcs[showId];
-    expect(options.reactions).toEqual([{region: entry.reactions[0].region, clip: {src: ROOT + `npcs/${sourceId}/${wobbleOf(sourceId)}`}, startAt: entry.reactions[0].startAt}]);
+    expect(options.reactions).toEqual([{region: entry.reactions[0].region, clip: {src: ROOT + played(`npcs/${sourceId}/${wobbleOf(sourceId)}`)}, startAt: entry.reactions[0].startAt}]);
     const item = manifestFile.npcs.find(npc => npc.id === sourceShowId)!;
     expect(item.reactions).toEqual([{clip: `npcs/${sourceId}/${wobbleOf(sourceId)}`}]); // the manifest names only the clip: no other motion, no region of its own
     const [x0, y0, x1, y1] = entry.reactions[0].region;

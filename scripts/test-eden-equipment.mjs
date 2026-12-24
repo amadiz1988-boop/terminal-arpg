@@ -138,7 +138,7 @@ assert.doesNotMatch(
 for (const token of [
   'pendingTaskEvents',
   'taskCommandPendingUntil',
-  '目前正在執行任務，完成後會自動恢復掛機。',
+  '目前正在忙，完成後會自動恢復掛機。',
 ])
   assert.ok(client.includes(token), `Eden task feedback missing: ${token}`);
 assert.match(

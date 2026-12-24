@@ -44,6 +44,10 @@ function gachaCardTiers(catalog) {
   }
   return tiers;
 }
+// ?machine=N counts the gods in the manifest's order. The machines on sale are pools.json's own list, however many: one that was taken off gives way to the first there is.
+export function gachaMachineIndex(onSale, gods, number) {
+  return Math.max(0, onSale.indexOf(gods?.[(Number(number) || 1) - 1]?.machine));
+}
 export function gachaRedeemRate(catalog, itemId) {
   const tier = gachaCardTiers(catalog)?.get(itemId);
   return tier ? GACHA_POLICY.rates[tier] : null;

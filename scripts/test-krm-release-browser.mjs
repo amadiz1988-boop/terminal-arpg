@@ -71,7 +71,7 @@ try{
   const openRefine=async mode=>{
     await refineFixture('SUCCESS');await refineFixture('risk-'+mode);
     await page.locator('[data-tab=refine]').click();await page.locator('.forge-list-row').first().waitFor();
-    await page.locator('.forge-list-row').first().click();await page.getByRole('button',{name:'精煉',exact:true}).last().click();
+    await page.locator('.forge-list-row').first().click();await page.locator('.refine-button').click();
     const dialog=page.getByRole('dialog',{name:'精煉方式'});assert.equal(await dialog.getByRole('radio').count(),2);
     await dialog.getByRole('radio').first().check();return dialog;
   };
@@ -96,7 +96,7 @@ try{
     if(mode==='both')await page.screenshot({path:path.join(output,viewport.width+'-refine-risk.png')});
     // Cancel once without a command; reopen and explicitly confirm once.
     await dialog.getByRole('button',{name:'返回'}).click();assert.equal((await refineMetrics()).postCount,0);
-    await page.getByRole('button',{name:'精煉',exact:true}).last().click();dialog=page.getByRole('dialog',{name:'精煉方式'});
+    await page.locator('.refine-button').click();dialog=page.getByRole('dialog',{name:'精煉方式'});
     if(mode==='blessing')await dialog.getByRole('checkbox').check();
     await dialog.getByRole('button',{name:label,exact:true}).evaluate(b=>{b.click();b.click();});
     await page.waitForFunction(()=>document.querySelector('.refine-scene').dataset.state==='CONFIRMED'&&document.querySelector('.forge-stage').dataset.phase==='result-success');

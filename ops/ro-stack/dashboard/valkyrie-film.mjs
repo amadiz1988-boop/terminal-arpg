@@ -14,7 +14,7 @@ const VALKYRIE_HASH = Object.freeze({
   v2: '5f992c7df7b25923', v2Poster: 'c30691b8cd34d126',
   v3: '35c66aab8895db11', v3Poster: '718ce485b6998f6a',
   v4: '79c51e7954c2ff84', v4Poster: 'fa1470c5cffda27e',
-  v5: '7a7932bedf0ccf2d', v5Poster: '733bfedd10108054',
+  v5: 'd77117fbe948d8d7', v5Poster: '733bfedd10108054',
   bgm: 'b35ca8c0a385d5f5',
 });
 // Four Symbols plus Qilin; each carries its own accent for the glass window and banner.
@@ -31,9 +31,9 @@ export const VALKYRIE_BGM = Object.freeze({src: ROOT + 'valkyrie-bgm.' + VALKYRI
 // Keys valkyrie-film-last / valkyrie-film-next; the World Tree home shows valkyrieDuty.peek().
 export const valkyrieDuty = rotation('valkyrie-film', VALKYRIE_FILMS);
 
-export function valkyrieStage(scene, {pick = valkyrieDuty.take(), music = true, shockPolicy} = {}) {
+export function valkyrieStage(scene, {pick = valkyrieDuty.take(), music = true, shockPolicy, banner = true} = {}) {
   return filmStage(scene, {
     film: pick, timing: VALKYRIE_TIMING, bgm: VALKYRIE_BGM, music, shockPolicy, className: 'valkyrie',
-    banner: [{tag: 'span', cls: 'role', text: '轉職導師'}, {tag: 'strong', cls: 'name', text: '女武神'}, {tag: 'span', cls: 'style', text: pick.label}],
+    banner: banner && [{tag: 'span', cls: 'role', text: '轉職導師'}, {tag: 'strong', cls: 'name', text: '女武神'}, {tag: 'span', cls: 'style', text: pick.label}],
   });
 }

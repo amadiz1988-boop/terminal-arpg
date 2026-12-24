@@ -1,28 +1,37 @@
-// World Tree Gacha V1.
-// Presentation only. LIVE (Dashboard) mode never decides balances, draws or exchanges: until the Native
-// gacha admission is available every transaction control stays disabled (fail-closed). PREVIEW mode uses local
-// demo data in localStorage and is served only by preview-server.mjs on 127.0.0.1.
-const LIVE = /\/live\.html$/.test(location.pathname); // Dashboard CSP forbids inline scripts
-import { createGachaClient, createGachaHub, createWalletView, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate } from './gacha-client.mjs?v=g211-gacha-push';
+// 世界樹轉蛋：遊戲頁裡的服務面板（gacha-shell.mjs 掛上）。關掉就整份收掉，再開重新掛。
+// Presentation only. LIVE mode never decides balances, draws or exchanges: until the Native gacha admission is available
+// every transaction control stays disabled (fail-closed). PREVIEW mode (preview.mjs, served only by preview-server.mjs on
+// 127.0.0.1) uses local demo data in localStorage.
+import { createGachaClient, createGachaHub, createWalletView, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate, gachaMachineIndex } from './gacha-client.mjs?v=g211-gacha-push';
 import { readJson } from '../../http-read.mjs';
 import { itemNameOf } from '../../item-name.mjs';
 import { commandAdmissionRefused } from '../../command-post.mjs';
-import { connectServicePush } from '../../service-push.mjs';
+import { createServiceShell, mountScope, connectPagePush } from '../../service-shell.mjs';
 import { commandResults, waitPastDeadline } from '../../command-wait.mjs';
 import { commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT } from '../../command-outcome.mjs';
 // Card synthesis reel sound (EFF32 per crossing, EFF33 on landing) and its BBOnline light effect, shared as is.
 import { BBCardEffects, primeCardSynthesisSound } from '../../card-synthesis-effects.mjs?v=g171-v2';
-import '../../ro-asset-resolver.js';
+
+// The page: a shell in root, and this panel's program inside it. dispose() stops the push, the timers, the reveal and the film.
+export function mountGacha(root, {query = '', live = true, connectServicePush = connectPagePush, onClose = () => {}} = {}) {
+  let page;
+  const shell = createServiceShell({title: '轉蛋', tabs: [{id: 'gacha', label: '轉蛋'}, {id: 'exchange', label: '卡片兌換'}],
+    onTab: id => page.showPage(id), onClose, canFold: () => !page.busy()});
+  shell.root.dataset.service = 'gacha';
+  shell.board.id = 'win'; shell.aside.id = 'wallet'; shell.aside.title = '轉蛋貨幣'; shell.aside.setAttribute('aria-live', 'polite'); shell.body.id = 'page';
+  const stage = document.createElement('div'); stage.id = 'stageHost'; stage.className = 'stage-host'; shell.root.append(stage);
+  root.append(shell.root);
+  const scope = mountScope(shell.root);
+  page = gachaPage({...scope, addEventListener: scope.window.addEventListener, shell, query, LIVE: live, connectServicePush, onClose});
+  return {dispose() { page.dispose(); scope.dispose(); shell.dispose(); }};
+}
+// document, window and addEventListener are this mount's own (service-shell.mjs mountScope): nothing here outlives dispose().
+function gachaPage({document, window, addEventListener, shell, query, LIVE, connectServicePush, onClose}) {
 const client = LIVE ? createGachaClient({redeemRate: itemId => gachaRedeemRate(cardCatalog, itemId)}) : null;
-// World Tree playlist. Keep identical to mapMusicPlaylists.g8l_hub in dashboard/app.js (checked by
-// scripts/test-gacha-web.mjs).
-export const WORLD_TREE_BGM = ['/ro/client/bgm/g121-let-it-out.mp3', '/ro/client/bgm/g121-hioriyitai.mp3', '/ro/client/bgm/g121-homura.mp3', '/ro/client/bgm/g121-ai-wo-komete-hanataba-wo.mp3', '/ro/client/bgm/g121-beautiful.mp3'];
-const SRC = LIVE
-  ? {gods: '/api/gacha/assets/gods/', exchange: '/api/gacha/assets/exchange/', bgm: (i) => WORLD_TREE_BGM[i]}
-  : {gods: '/gods/', exchange: '/exchange/', bgm: (i) => '/bgm/' + i + '.mp3'};
+const SRC = LIVE ? {gods: '/api/gacha/assets/gods/', exchange: '/api/gacha/assets/exchange/'} : {gods: '/gods/', exchange: '/exchange/'};
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls = '', text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
-const params = new URLSearchParams(location.search);
+const params = new URLSearchParams(query);
 const KEY = 'ghost-island.gacha-v1.preview';
 const TIER_RGB = {A: '255 92 92', B: '255 176 64', C: '120 200 255', D: '196 140 255', E: '225 225 225', X: '255 200 90'};
 const COIN = SRC.gods + 'item-icons/gacha-currency.png';
@@ -83,45 +92,16 @@ const gachaHub = createGachaHub({read: ({fresh} = {}) => refreshEntry(captureLiv
 let revealOpen = false;
 const sel = {};
 
-// ---------- background film (same camera rules as the auction / Seven Lucky Gods preview) ----------
+// ---------- the god of the machine, above the board ----------
 let film = null, timeline = null;
-const video = $('#bg'), blur = $('#bgBlur');
-function shockScale() {
-  if (!film) return;
-  const W = 1280, H = 720, vw = innerWidth, vh = innerHeight, [cx, cy] = film.idleFocus;
-  const k = Math.max(vw / W, vh / H), fw = W * k, fh = H * k, portrait = vw < vh;
-  const ax = portrait ? vw * 0.5 : cx * vw, ay = portrait ? vh * 0.3 : cy * vh;
-  const c = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-  const left = c(ax - cx * fw, vw - fw, 0), top = c(ay - cy * fh, vh - fh, 0), st = document.documentElement.style;
-  st.setProperty('--fw', fw + 'px'); st.setProperty('--fh', fh + 'px'); st.setProperty('--fl', left + 'px'); st.setProperty('--ft', top + 'px');
-  const r = $('#win').getBoundingClientRect();
-  let scale = 1, nl = left, nt = top;
-  const minimized = $('#win').classList.contains('minimized');
-  if (portrait && minimized) {
-    // Phone with the window folded to the bottom: no zoom-out; centre the shock frame on the faces
-    // (manifest shockFaceFocus, two faces for the exchange scene; otherwise shockFocus).
-    const [sx] = film.shockFaceFocus || film.shockFocus || film.idleFocus;
-    nl = c(vw / 2 - sx * fw, vw - fw, 0);
-  } else if (portrait) { const band = Math.max(vh * 0.25, r.top); scale = Math.min(1, Math.max(band / fh, vw / fw)); const w = fw * scale; nl = c(vw / 2 - cx * w, vw - w, 0); nt = 0; }
-  else { const free = Math.min(vw * 0.6, r.right + 8), charX = left + cx * fw; nl = left + c((free + vw) / 2 - charX, 0, free); }
-  st.setProperty('--shock-scale', scale.toFixed(3)); st.setProperty('--shock-dx', (nl - left) + 'px'); st.setProperty('--shock-dy', (nt - top) + 'px');
-}
-function tick() {
-  if (film && timeline && !video.paused) {
-    const t = video.currentTime, s = t >= timeline.shockAt - 0.2 && t < timeline.returnAt;
-    if (s !== document.body.classList.contains('shock')) { if (s) shockScale(); document.body.classList.toggle('shock', s); if (s && Math.abs(blur.currentTime - t) > 0.25) blur.currentTime = t; }
-  }
-  requestAnimationFrame(tick);
-}
-function playFilm(next, base, badge) {
+function playFilm(next, base, plate) {
   if (film === next) return;
-  film = next; $('#badge').textContent = badge; $('#badge').hidden = !badge;
-  video.poster = base + next.poster; video.src = blur.src = base + next.video; shockScale();
+  film = next; shell.setPlate(plate);
+  shell.setFilm({src: base + next.video, poster: base + next.poster, focus: next.idleFocus,
+    shock: {at: timeline?.shockAt, until: timeline?.returnAt, focus: next.shockFaceFocus || next.shockFocus || next.idleFocus}});
   const seek = Number(params.get('seek'));
-  if (seek > 0) video.addEventListener('loadedmetadata', () => { video.currentTime = blur.currentTime = seek; }, {once: true});
-  video.play().catch(() => {}); blur.play().catch(() => {});
+  if (seek > 0) shell.video.addEventListener('loadedmetadata', () => { shell.video.currentTime = seek; }, {once: true});
 }
-addEventListener('resize', shockScale);
 
 // ---------- demo draws ----------
 const machineKeys = () => Object.keys(pools.machines);
@@ -163,6 +143,7 @@ const ENDINGS = [
   () => [[0.62, jitter(0.8, 0.1)], [0.74, -0.5], [0.84, -0.5], [0.93, -0.2], [1, 0]],
   () => [[0.62, jitter(1.4, 0.15)], [0.77, 0.6], [0.89, 0.22], [0.96, 0.04], [1, 0]],
 ];
+let reveal = null; // the draw on screen now
 const landingProfile = () => [...RUN, ...ENDINGS[Math.floor(Math.random() * ENDINGS.length)]()];
 function itemNode(it, target = false) {
   const n = el('div', 'gr-item' + (target ? ' gr-target' : '')); n.style.setProperty('--t', TIER_RGB[it.tier] || TIER_RGB.E);
@@ -173,13 +154,15 @@ function itemNode(it, target = false) {
 }
 class GachaReveal {
   constructor({title, machine, results, onClose, blankCloses = true}) {
-    Object.assign(this, {machine, results, onClose, blankCloses, state: 'LANDING', landed: 0, animations: [], timers: []});
+    reveal = this; Object.assign(this, {machine, results, onClose, blankCloses, state: 'LANDING', landed: 0, animations: [], timers: []});
     const lanes = Math.min(results.length, MAX_LANES);
     this.stage = el('div', 'gr-stage'); this.stage.tabIndex = -1;
     this.panel = el('div', 'gr-panel'); this.flash = el('div', 'gr-flash');
     this.box = el('div', 'gr-lanes' + (lanes > 4 ? ' grid' : ''));
     this.status = el('p', 'gr-status', '點擊畫面可跳過'); this.status.setAttribute('aria-live', 'polite');
     this.panel.append(el('div', 'gr-title', title), this.box, this.status); this.stage.append(this.panel, this.flash);
+    // The result covers the board, so it carries its own X, in the place of the board's.
+    shell.cover(this.stage);
     this.stage.addEventListener('click', (e) => { if (!e.target.closest('button')) this.skip(); });
     this.stage.addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === ' ') { e.preventDefault(); this.skip(); } });
     $('#stageHost').append(this.stage); this.stage.focus({preventScroll: true});
@@ -258,7 +241,7 @@ class GachaReveal {
     this.flash.classList.remove('gr-flash-on'); void this.flash.offsetWidth; this.flash.classList.add('gr-flash-on');
     this.showBox = box; this.stage.append(box);
   }
-  close() { this.state = 'CLOSED'; this.effects.dispose(); for (const t of this.timers) clearTimeout(t); for (const a of this.animations) a.cancel(); this.stage.remove(); this.onClose?.(); }
+  close() { this.state = 'CLOSED'; this.effects.dispose(); for (const t of this.timers) clearTimeout(t); for (const a of this.animations) a.cancel(); this.stage.remove(); reveal = null; this.onClose?.(); }
 }
 const lanes = (r) => r.lanes?.length || 1;
 
@@ -299,13 +282,11 @@ async function refreshEntry(scope = captureLiveScope(), {fresh = false} = {}) {
     if (!olderEntry(next)) liveEntry = next;
     gachaHub.adopt(liveEntry);
     if (!servicePush) servicePush = connectServicePush({characterId: liveEntry.charId, accountId: liveEntry.accountId,
-      onLock: ({locked}) => {$('#win').inert = locked;},
-      onTimeout: () => {abortLiveScope(); servicePush?.stop(); location.assign('/?disconnected=1');},
-      onTaken: () => abortLiveScope(),
       onPosition: ({map}) => gachaHub.pushed(map),
       onState: pushed => walletView.apply(pushed),
       // Native hint (no snapshot) or a re-entered push (reconnect, new epoch, a hint dropped for this slow reader): one entry read.
       onReenter: () => gachaHub.hinted(),
+      onTaken: () => abortLiveScope(true), // another device took the character: the draw in flight no longer reveals here; 繼續 goes on with a new scope
       onService: data => {
         if (data.serviceKind === 'GACHA' && data.snapshot == null) { gachaHub.hinted(); return; }
         if (data.serviceKind !== 'GACHA' || data.snapshot?.charId !== liveEntry?.charId || olderEntry(data.snapshot)) return;
@@ -351,12 +332,12 @@ async function settleLive(command, {scope = captureLiveScope(), late = false} = 
   if (late) return '抽卡完成，請以目前背包與餘額為準';
   const r = command.receipt, key = r.request.machineId;
   const results = r.rewards.map(v => {
-    const metadata = key === 'refine' ? pools.machines[key].prizes.find(p => p.id === v.itemId)
-      : [...pools.shared, ...(pools.machines[key].D || []), ...(pools.machines[key].E || [])].find(p => p.id === v.itemId);
+    const metadata = key === 'refine' ? pools.machines[key]?.prizes.find(p => p.id === v.itemId)
+      : [...pools.shared, ...(pools.machines[key]?.D || []), ...(pools.machines[key]?.E || [])].find(p => p.id === v.itemId);
     return { id: v.itemId, qty: v.amount, tier: v.tier, name: metadata?.n || itemNameOf({ itemId: v.itemId }), effect: metadata?.e };
   });
   revealOpen = true;
-  new GachaReveal({title: pools.machines[key].label + (results.length > 1 ? '　×' + results.length : ''), machine: key, results,
+  new GachaReveal({title: (pools.machines[key]?.label ?? '轉蛋') + (results.length > 1 ? '　×' + results.length : ''), machine: pools.machines[key] ? key : machineKeys()[0], results,
     onClose: () => { revealOpen = false; busy = false; renderPages(); }});
   return '抽卡完成，轉蛋貨幣 -' + r.currencySpent;
 }
@@ -445,7 +426,7 @@ async function redeemBatch(picks) {
     : '已完成 ' + done + '／' + picks.length + ' 筆（轉蛋貨幣 +' + coins + '），已停止：' + stopped;
   if (coins > 0 && !expired) {
     revealOpen = true; busy = true;
-    new GachaReveal({title: '卡片兌換', machine: 'refine', results: [{id: 'gacha-currency', name: '轉蛋貨幣', qty: coins, tier: 'X'}], blankCloses: true,
+    new GachaReveal({title: '卡片兌換', machine: machineKeys()[0], results: [{id: 'gacha-currency', name: '轉蛋貨幣', qty: coins, tier: 'X'}], blankCloses: true,
       onClose: () => { revealOpen = false; busy = false; renderPages(); }}).show(0);
   }
   renderPages();
@@ -490,19 +471,18 @@ function pendingControls(root) {
 }
 function renderPages() {
   if (!pools || !gods || !exchange) { unavailablePage(); return; }
-  document.querySelectorAll('#pages button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.page === page)));
-  document.body.classList.toggle('page-exchange', page === 'exchange'); shockScale();
+  shell.selectTab(page);
   wallet(); page === 'exchange' ? renderExchange() : renderGacha();
 }
 // The machine's full name, the same words as the World Tree card (dashboard/service-rotation.mjs gachaDuty): on the title and on each draw key, because a draw has no second step.
 const machineName = key => pools.machines[key].label + (key === 'refine' ? '' : '時裝');
 function renderGacha() {
-  const keys = machineKeys(), key = keys[machineIndex], m = pools.machines[key], god = gods.machines[machineIndex];
+  const keys = machineKeys(), key = keys[machineIndex], m = pools.machines[key], god = gods.machines.find(g => g.machine === key) ?? gods.machines[machineIndex];
   playFilm(god, SRC.gods, god.name);
   const root = $('#page'); root.replaceChildren();
-  const tabs = el('div', 'tabs');
-  keys.forEach((k, i) => { const b = el('button', '', pools.machines[k].label); b.type = 'button'; b.setAttribute('aria-pressed', String(i === machineIndex)); b.onclick = () => { if (busy) return; machineIndex = i; showNotice = false; renderGacha(); }; tabs.append(b); });
-  const box = el('div', 'machine'), h = el('h2', '', machineName(key));
+  const tabs = el('div', 'svc-chips svc-chips-4');
+  keys.forEach((k, i) => { const b = el('button', 'lg-rim', pools.machines[k].label); b.type = 'button'; b.setAttribute('aria-pressed', String(i === machineIndex)); b.onclick = () => { if (busy) return; machineIndex = i; showNotice = false; renderGacha(); }; tabs.append(b); });
+  const box = el('div', 'machine svc-list lg-rim'), h = el('h3', '', machineName(key));
   const info = el('button', 'info', '!'); info.type = 'button'; info.setAttribute('aria-label', '機率說明'); info.setAttribute('aria-expanded', String(showNotice));
   info.onclick = () => { showNotice = !showNotice; renderGacha(); }; h.append(info);
   box.append(h);
@@ -522,23 +502,22 @@ function renderGacha() {
   const quote = liveEntry?.native?.machines?.[key];
   const unit = LIVE ? quote?.prices?.['1'] : key === 'refine' ? refineCost(state.refineWeek) : m.cost;
   cost.append('每次');
-  if (!LIVE) cost.append(Object.assign(el('img', 'coin'), {src: COIN, alt: ''}));
+  cost.append(Object.assign(el('img', 'coin'), {src: COIN, alt: ''}));
   cost.append(el('b', '', Number.isSafeInteger(unit) ? String(unit) : '待同步'));
   box.append(cost);
   if (key === 'refine') box.append(el('div', 'week', (LIVE ? '本週已抽 ' + (liveEntry?.native?.weeklyCount ?? '待同步') + ' 次' : '本週已抽 ' + state.refineWeek + ' 次・第 1～70 次 5 個、第 71～140 次 10 個、之後 20 個') + '・' + GACHA_POLICY.weeklyReset + '・無每週上限'));
-  box.append(el('div', 'spacer'));
   const pulls = el('div', 'pulls'), hint = el('div', 'hint');
   for (const n of [1, 10]) {
-    const c = LIVE ? quote?.prices?.[String(n)] : costFor(key, n), b = el('button', 'pull'); b.type = 'button';
+    const c = LIVE ? quote?.prices?.[String(n)] : costFor(key, n), b = el('button', 'pull lg-key'); b.type = 'button';
     b.disabled = busy || (LIVE ? !canTransact('draw') || quote?.admission?.[String(n)] !== true : state.coins < c);
     const small = el('small');
-    if (!LIVE) small.append(Object.assign(el('img'), {src: COIN, alt: ''}));
+    small.append(Object.assign(el('img'), {src: COIN, alt: ''}));
     small.append(Number.isSafeInteger(c) ? String(c) : '待同步');
     b.append(el('span', 'pull-machine', machineName(key)), '抽 ' + n + ' 次', small); b.onclick = () => pull(key, n); pulls.append(b);
     if (LIVE) hint.textContent = closedReason('draw', key);
     else if (state.coins < c && n === 1) hint.textContent = '轉蛋貨幣不足，可到「卡片兌換」用卡片換取。';
   }
-  box.append(pulls, hint); root.append(tabs, box); pendingControls(root);
+  root.append(tabs, box, pulls, hint); pendingControls(root);
 }
 function pull(key, n) {
   primeCardSynthesisSound(); // inside the tap, so iOS/Android allow the reveal sounds later
@@ -714,19 +693,19 @@ function renderExchange() {
   const items = CARDS.filter(c => state.cards[c.key] > 0).map(c => ({key: c.key, name: c.name, tier: c.pool,
     source: PREVIEW_STORAGE.has(c.key) ? 'storage' : 'inventory', amount: state.cards[c.key], itemId: c.id}));
   const ex = el('div', 'iosx-host'); root.append(ex);
-  window.__gachaExchange = renderExchangeIOS(ex, {variant: 'c', items, rates: pools.exchange.rates, coinSrc: COIN, selection: sel, disabled: busy,
+  renderExchangeIOS(ex, {variant: 'c', items, rates: pools.exchange.rates, coinSrc: COIN, selection: sel, disabled: busy,
     onConfirm: (picks, total) => {
       if (busy) return; busy = true;
       for (const {item, amount} of picks) state.cards[item.key] -= amount;
       for (const k in sel) sel[k] = 0;
       state.coins += total; save(); wallet();
-      new GachaReveal({title: '卡片兌換', machine: 'refine', results: [{id: 'gacha-currency', name: '轉蛋貨幣', qty: total, tier: 'X'}], blankCloses: true, onClose: () => { busy = false; renderExchange(); }}).show(0);
+      new GachaReveal({title: '卡片兌換', machine: machineKeys()[0], results: [{id: 'gacha-currency', name: '轉蛋貨幣', qty: total, tier: 'X'}], blankCloses: true, onClose: () => { busy = false; renderExchange(); }}).show(0);
     }});
 }
-document.querySelectorAll('#pages button').forEach((b) => (b.onclick = () => {
-  if (busy) return; abortLiveScope(true); page = b.dataset.page; renderPages();
+function showPage(next) {
+  if (busy) return; abortLiveScope(true); page = next; renderPages();
   if (LIVE && (!cardCatalog || !liveEntry || (page === 'exchange' && liveEntry.onHub && !redeemSnapshot))) void (cardCatalog ? refreshEntry() : loadGachaPage()).then(ready => { if (ready) renderPages(); }).catch(() => {}); // PK-W3 (W-C-52): read once, then the push; a page switch reads only what is lacking
-}));
+}
 
 // LIVE reads /api/gacha once (refreshEntry, which also opens this page's push); later World Tree changes come from the push.
 const unavailablePage = () => {
@@ -734,7 +713,7 @@ const unavailablePage = () => {
   retry.onclick = () => loadGachaPage();
   $('#page').replaceChildren(el('p', 'hint', '轉蛋資料讀取失敗，請按「重新讀取轉蛋狀態」'), retry);
 };
-let bootstrapRead = null, filmTickStarted = false;
+let bootstrapRead = null;
 function loadGachaPage() {
   const scope = captureLiveScope();
   if (!currentLiveScope(scope)) return Promise.resolve(false);
@@ -744,8 +723,8 @@ function loadGachaPage() {
     .map(u => readJson(fetch, u, {signal: scope.signal}))).then(async ([p, g, x]) => {
     if (!currentLiveScope(scope)) return false;
     pools = p; gods = g; exchange = x; timeline = g.timeline;
-    machineIndex = Math.max(0, Math.min(6, (Number(params.get('machine')) || 1) - 1));
-    renderPages(); if (!filmTickStarted) { filmTickStarted = true; tick(); }
+    machineIndex = gachaMachineIndex(machineKeys(), gods.machines, params.get('machine'));
+    renderPages();
     if (LIVE) {
       // Optional asset-name preparation must not hold entry/command recovery hostage.
       void window.roAssetResolver.load().catch(() => null);
@@ -763,38 +742,9 @@ function loadGachaPage() {
 }
 void loadGachaPage();
 
-// ---------- World Tree music + shared speaker (behaviour of dashboard service-audio.mjs audioControl) ----------
-// First tap opens the volume bar; with the bar open, tapping the speaker toggles mute; tapping elsewhere closes it.
-const SPEAKER_ON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9.2a4 4 0 0 1 0 5.6M18.6 6.6a7.6 7.6 0 0 1 0 10.8" fill="none"/></svg>';
-const SPEAKER_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none"/></svg>';
-const AUDIO_KEY = 'ghost-island.audio-prefs.preview';
-const audio = (() => { try { return {volume: 60, muted: false, ...JSON.parse(localStorage.getItem(AUDIO_KEY) || '{}')}; } catch { return {volume: 60, muted: false}; } })();
-// Shared sound effects (audio-prefs.mjs) read window.roAudio: here the gacha speaker is the master volume and mute,
-// as the Dashboard speaker is (service-audio.mjs).
-window.roAudio = {get: () => ({masterVolume: audio.volume, muted: audio.muted}),
-  set: (patch) => { if ('masterVolume' in patch) audio.volume = patch.masterVolume; if ('muted' in patch) audio.muted = patch.muted; applyVolume(); }};
-const bgm = new Audio(); bgm.preload = 'auto'; let track = 0; const TRACK_COUNT = LIVE ? WORLD_TREE_BGM.length : 5;
-function applyVolume() {
-  bgm.muted = audio.muted; bgm.volume = Math.max(0, Math.min(1, audio.volume / 100 * 0.6));
-  const off = audio.muted || audio.volume === 0, btn = $('#audioBtn');
-  btn.innerHTML = off ? SPEAKER_OFF : SPEAKER_ON; btn.dataset.audioState = off ? 'off' : 'on';
-  btn.setAttribute('aria-label', off ? '音量：靜音' : '音量 ' + audio.volume + '%');
-  $('#volume').value = audio.volume; $('#volume').style.setProperty('--fill', audio.volume + '%');
-  $('#volumeText').textContent = audio.muted ? '靜音' : audio.volume + '%';
-  $('#audio').classList.toggle('service-audio-muted', audio.muted);
-  localStorage.setItem(AUDIO_KEY, JSON.stringify(audio));
+return {showPage, busy: () => busy, dispose() {
+  abortLiveScope(); servicePush?.stop(); servicePush = null;
+  if (reveal) { reveal.onClose = null; reveal.close(); }
+  iosxStopHold(); iosxStopPress();
+}};
 }
-function playTrack(i) { track = i % TRACK_COUNT; bgm.src = SRC.bgm(track); applyVolume(); bgm.play().catch(() => {}); }
-bgm.addEventListener('ended', () => playTrack(track + 1));
-document.addEventListener('pointerdown', () => { if (!bgm.src) playTrack(0); else if (bgm.paused && !$('#win').hidden) bgm.play().catch(() => {}); });
-playTrack(0);
-const setOpen = (open) => { $('#audioBar').hidden = !open; $('#audio').classList.toggle('service-audio-open', open); };
-$('#audioBtn').onclick = (e) => { e.stopPropagation(); if ($('#audioBar').hidden) setOpen(true); else { audio.muted = !audio.muted; applyVolume(); } };
-$('#volume').oninput = (e) => { audio.volume = Number(e.target.value); if (audio.volume > 0) audio.muted = false; applyVolume(); };
-document.addEventListener('pointerdown', (e) => { if (!$('#audioBar').hidden && !$('#audio').contains(e.target)) setOpen(false); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
-applyVolume();
-// ---------- minimize / close (World Tree service window titlebar behaviour) ----------
-$('#minBtn').onclick = () => { if (busy) return; const w = $('#win'), m = !w.classList.contains('minimized'); w.classList.toggle('minimized', m); $('#minBtn').setAttribute('aria-label', m ? '還原' : '最小化'); shockScale(); };
-// In the Dashboard this returns to the World Tree page (dashboard app.js handles ?return=world-tree).
-$('#closeBtn').onclick = () => { abortLiveScope(); if (LIVE) { servicePush?.stop(); bgm.pause(); location.assign('/?return=world-tree'); return; } $('#win').hidden = true; $('#audio').hidden = true; $('#badge').hidden = true; bgm.pause(); video.pause(); blur.pause(); document.querySelector('.bg').hidden = true; };
