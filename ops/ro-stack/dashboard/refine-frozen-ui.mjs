@@ -15,7 +15,7 @@ const bigArt=view=>{
   const art=window.roAssetResolver?.resolveItemAsset(view)?.collectionArt,icon=()=>{const node=itemIcon(view);node.classList.add('refine-art-icon');return node;};
   if(art?.verified!==true||!art.webPath)return icon();
   const image=create('img','refine-art'),cut=art.webPath.replace(/\/ro\/client\/collection\/([^/?]+)\.png/,'/ro/client/collection-cut/$1.webp');
-  image.alt='';image.decoding='async';
+  image.alt='';image.decoding='async';image.dataset.detailItem=String(view.itemId);image.__detailItem=view; // the shared item window (item-window-services) reads these
   image.onerror=()=>{if(cut!==art.webPath&&!image.classList.contains('paper')){image.classList.add('paper');image.src=art.webPath;}else image.replaceWith(icon());};
   image.src=cut;return image;
 };
@@ -29,6 +29,7 @@ export function refineSurface(controller){
   shell.setPlate('Sindri and Brok');
   const scene=shell.root;scene.classList.add('refine-scene');
   const flash=create('span','forge-flash'),slot=create('span','forge-slot forge-slot-item'),burst=create('span','refine-burst'),result=create('span','forge-result'),tenShow=create('div','refine-ten-show');
+  tenShow.dataset.noDetail=''; // a tap here skips the show; it never opens an item window
   stage.append(video,flash,slot,burst,result,tenShow);
   const ten=create('button','svc-key refine-ten');ten.type='button';
   const card=create('div','refine-card lg-rim'),name=create('b','refine-name'),step=create('strong','refine-step'),facts=create('dl','refine-facts');card.append(name,step,facts);
