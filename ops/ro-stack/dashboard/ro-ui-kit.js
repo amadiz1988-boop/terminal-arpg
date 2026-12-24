@@ -239,22 +239,24 @@
   }
 
   // The client's text repeats fields the window already lists ("系列 : 鎧甲  防禦 : 20"). Only a field shown above with the same value goes, and
-  // "裝備 : 全職業" (no restriction); a field that is not shown, or says something else, stays.
+  // "裝備 : 全職業" (no restriction); a field that is not shown, or says something else, stays. A line of nothing but "_" is the client's divider.
   const SPEC_FIELD = '(?:系列|位置|裝備部位|裝備|攻擊|防禦|要求等級|需求等級)\\s*[:：]';
   function dropShownFields(lines, model) {
     const plain = (text) => text.replace(/\^[0-9a-f]{6}/giu, '').trim();
     const stat = (label) => model.stats?.find((entry) => entry.label === label)?.value;
     const shown = (label, value) => {
       if (label === '裝備') return value === '全職業';
-      if (label === '攻擊') return value === stat('ATK');
-      if (label === '防禦') return value === stat('DEF');
+      if (label === '攻擊' || label === '防禦') return value === stat(label);
       if (label.endsWith('等級')) return Boolean(model.requirements?.includes(`需求等級：${value}`));
-      return value === stat('裝備部位') || value === stat('類型');
+      // 系列 only repeats the slot on armour ("披挂用" under 披肩); on a weapon it is the kind (短劍), and 服飾／影子 is a different sort of gear.
+      const slot = stat('裝備部位');
+      if (label === '系列' && slot && !['右手', '左手', '彈藥'].includes(slot) && !/服飾|影子/u.test(value)) return true;
+      return value === slot || value === stat('類型');
     };
     return lines.map((line) => String(line ?? '').split(new RegExp(`\\s+(?=${SPEC_FIELD})`, 'u')).filter((field) => {
       const spec = new RegExp(`^${SPEC_FIELD}`, 'u').exec(field);
       return !spec || !shown(spec[0].replace(/\s*[:：]$/u, ''), plain(field.slice(spec[0].length)));
-    }).join('  ')).filter((line, index) => line || !lines[index]);
+    }).join('  ')).filter((line, index) => (line || !lines[index]) && !/^_[\s_]*$/u.test(plain(line)));
   }
 
   // One description source for every popup: the iteminfo-backed zh-Hant lines win; with none (null) the catalog/runtime text or the

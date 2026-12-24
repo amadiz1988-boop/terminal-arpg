@@ -336,7 +336,7 @@ check(
   sword.stats.some((s) => s.label === '類型' && s.value === '裝備') &&
     !sword.stats.some((s) => s.value === 'Weapon' || s.label === '分類'),
 );
-check('WEAPON: stats only from supplied data', sword.stats.some((s) => s.label === 'ATK' && s.value === '25') && sword.stats.some((s) => s.label === '插槽' && s.value === '4'));
+check('WEAPON: stats only from supplied data', sword.stats.some((s) => s.label === '攻擊' && s.value === '25') && sword.stats.some((s) => s.label === '插槽' && s.value === '4'));
 
 const iconOnlyItem = build(
   { usable: true, description: '恢復 HP' },
