@@ -38,6 +38,8 @@
 /* The bar leaves the flow, so the page starts below the pieces. */
 @media (max-width: 720px) {
   #game.desktop { padding-top: calc(var(--top-bar-group-h, 58px) + var(--top-edge) + var(--card-gap)); }
+  /* A service that opens scrolls itself into view (krm-frozen-shared.mjs openSurface, block nearest): its title stops below the bar, not under it. */
+  .town-service-surface { scroll-margin-top: calc(var(--top-bar-group-h, 58px) + var(--top-edge) + var(--card-gap)); }
 }
 /* 掛機頁（G8L-211 12/01 使用者紅圈）：按鈕列與 LOG 窗往上貼齊頂列膠囊底緣（膠囊底＝群組高 -1px），不再留卡片間距；只套掛機頁。 */
 @media (max-width: 720px) {
@@ -126,7 +128,7 @@
   #topBar .top-bar-vitals { order: 1; }
   #topBar .top-bar-exp { order: 2; }
 }
-#topBar .top-bar-tokens[hidden] { display: none; }
+#game #topBar .top-bar-tokens[hidden] { display: none; } /* #game: the chip's own display: flex would win, and an empty capsule showed "—" */
 #game #topBar .top-bar-tokens { padding-left: 4px !important; } /* the 14px picture takes the room the old 10px dot plus 4px of padding used, so the capsule is no wider than before */
 #topBar .top-bar-tokens::before { content: ''; flex: none; width: 14px; height: 14px; margin-right: -4px; background: url('/api/gacha/assets/gods/item-icons/gacha-currency.png') center / contain no-repeat; } /* the gacha currency picture (the file the gacha page serves) instead of a word: the row is narrow; a failed load leaves no broken-image box. Smooth scaling on purpose: the 1254px art is shrunk ~90x, where pixelated would alias */
 #topBar .top-bar-actions { position: relative; display: flex; flex: none; align-items: center; margin-left: auto; }
@@ -216,6 +218,12 @@
 @media (min-width: 721px) {
   #topBar .top-bar-menu { left: auto; right: max(var(--menu-edge-r), calc((100% - 980px) / 2)); width: min(568px, calc(100% - 8px)); }
 }
+/* A phone (user 12/23): the settings sheet fills the page down to 8px above the bottom keys, like the 角色 sheet (character-sheet.css), and the page
+ * it covers goes once it has opened, so no half line of it shows between the keys. The lobby stays: it is a picture, not text. */
+@media (max-width: 720px) {
+  body.nav-float #topBar .top-bar-menu { max-height: calc(100dvh - var(--top-bar-group-h) - var(--top-edge) - 4px - var(--bottom-bar-h) - var(--bottom-edge) - 8px); }
+  body.nav-float:has(#topBarMenu:not([hidden])) #game > .panel:not(#lobby) { visibility: hidden; transition: visibility 0s 200ms; }
+}
 #topBar .top-bar-menu > * { min-width: 0; }
 #topBar .top-bar-menu #worldLamp { flex: 1 1 auto; }
 #topBar .top-bar-menu #system { flex: 1 0 100%; display: grid; gap: 6px; color: #1b2a41; }
@@ -286,10 +294,6 @@
 #topBar .top-bar-sheet > * { min-width: 0; }
 #topBar .top-bar-sheet .ro-subtabs > button { flex: 1 1 0; min-height: 44px; }
 #game #topBar .top-bar-sheet :is(#resetStats, #resetSkills) { min-height: 44px !important; }
-/* The 28px + keeps its look; its tap area grows to 44px around it (rows are 44px tall so neighbours never overlap). */
-#game #topBar .top-bar-sheet .base-stats > [data-stat-row] { min-height: 44px; }
-#game #topBar .top-bar-sheet .ro-status-increase { position: relative !important; }
-#game #topBar .top-bar-sheet .ro-status-increase::after { content: ''; position: absolute; inset: -9px; }
 /* header.brand carries a blanket glass rule for its buttons (game-glass.css, "#game .brand button"), which also lands on the sub page tabs; the shared active look wins again here. */
 #game #topBar .top-bar-sheet .ro-subtabs > button.active,
 #game #topBar .top-bar-sheet .ro-subtabs > button[aria-selected='true'] {

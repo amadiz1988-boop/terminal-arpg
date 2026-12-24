@@ -43,6 +43,7 @@
     <link rel="stylesheet" href="/chat-room.css" />
     <link rel="stylesheet" href="/odin-eye.css" />
     <link rel="stylesheet" href="/liquid-glass.css" />
+    <link rel="stylesheet" href="/character-sheet.css" />
     <link rel="stylesheet" href="/glass-motion.css" />
   </head>
   <body>
@@ -183,8 +184,8 @@
       >
         <div class="ro-character-select-stage">
           <div class="character-slots" role="listbox" aria-label="角色選擇，帳號限一個角色">
-            <button id="emptyCharacterSlot" class="ro-character-empty-slot" type="button" aria-label="空白欄位，雙擊建立角色" hidden>
-              <b>空白欄位</b><small>雙擊建立角色</small>
+            <button id="emptyCharacterSlot" class="ro-character-empty-slot" type="button" aria-label="空白欄位，按「創造角色」建立" hidden>
+              <b>空白欄位</b><small>按「創造角色」建立</small>
             </button>
             <label class="character-slot selected ro-character-single-slot">
               <input type="radio" name="characterSlot" value="0" checked />
@@ -347,110 +348,43 @@
             <button type="button" role="tab" data-subtab="stats">能力</button>
             <button type="button" role="tab" data-subtab="skills">技能</button>
           </div>
-          <section class="window" data-subtab-group="info" data-pet-anchor="character-summary">
-            <div class="titlebar"><span>基本訊息</span><span>●</span></div>
-            <div class="basic">
-              <div class="identity">
-                <b id="name">讀取中</b><span id="jobName">初心者</span
-                ><small id="location">位置讀取中</small>
-              </div>
-              <div class="vitals">
-                <label>HP <span id="hpText">0 / 0</span></label>
-                <div class="bar"><i id="hpBar" class="hp" data-gm-bar="ember"></i></div>
-                <label>SP <span id="spText">0 / 0</span></label>
-                <div class="bar"><i id="spBar" class="sp" data-gm-bar="electric"></i></div>
-                <label>Base Lv. <span id="base">0</span></label>
-                <div class="bar exp-bar">
-                  <i id="baseBar" class="level" data-gm-bar="glow"></i
-                  ><span id="baseExp">0 / 0 EXP</span>
-                </div>
-                <label>Job Lv. <span id="jobLevel">0</span></label>
-                <div class="bar exp-bar">
-                  <i id="jobBar" class="level" data-gm-bar="glow"></i
-                  ><span id="jobExp">0 / 0 EXP</span>
-                </div>
-              </div>
-              <div class="money">
-                Zeny：<b id="zeny" data-gm-flow>0</b>
-              </div>
+          <section class="cs-page" data-subtab-group="info" data-pet-anchor="character-summary">
+            <div class="cs-who"><b id="name">讀取中</b><span id="jobName">初心者</span><small id="location">位置讀取中</small></div>
+            <div class="cs-bars lg-field">
+              <label>HP <span id="hpText">0 / 0</span></label>
+              <div class="bar"><i id="hpBar" class="hp" data-gm-bar="ember"></i></div>
+              <label>SP <span id="spText">0 / 0</span></label>
+              <div class="bar"><i id="spBar" class="sp" data-gm-bar="electric"></i></div>
+              <label>Base Lv. <span id="base">0</span><span id="baseExp">0 / 0 EXP</span></label>
+              <div class="bar"><i id="baseBar" class="level" data-gm-bar="glow"></i></div>
+              <label>Job Lv. <span id="jobLevel">0</span><span id="jobExp">0 / 0 EXP</span></label>
+              <div class="bar"><i id="jobBar" class="level" data-gm-bar="glow"></i></div>
             </div>
+            <p class="cs-zeny">Zeny <b id="zeny" data-gm-flow>0</b></p>
           </section>
-          <section id="character" data-subtab-group="stats" data-pet-anchor="status">
-            <div
-              class="window ro-status-window"
-              data-ro-primitive="RoWindow"
-              data-ro-source-state="SOURCE_VERIFIED"
-            >
-              <div class="titlebar" data-ro-primitive="RoTitleBar">
-                <span>人物能力屬性狀態欄</span
-                ><span id="points" aria-hidden="true">Status Point 0</span>
-              </div>
-              <div class="ro-status-scale-shell">
-                <div class="ro-status-scale-content">
-                  <div
-                    class="status-layout"
-                    role="group"
-                    aria-label="人物能力與衍生能力"
-                  >
-                    <div class="base-stats" id="stats"></div>
-                    <div class="derived-stats" id="derivedStats">
-                      <div data-derived-row="attack"><span>Atk</span><b>同步中</b></div>
-                      <div data-derived-row="def"><span>Def</span><b>同步中</b></div>
-                      <div data-derived-row="matk"><span>Matk</span><b>同步中</b></div>
-                      <div data-derived-row="mdef"><span>Mdef</span><b>同步中</b></div>
-                      <div data-derived-row="hit"><span>Hit</span><b>同步中</b></div>
-                      <div data-derived-row="flee"><span>Flee</span><b>同步中</b></div>
-                      <div data-derived-row="critical"><span>Critical</span><b>同步中</b></div>
-                      <div data-derived-row="aspd"><span>Aspd</span><b>同步中</b></div>
-                    </div>
-                    <output
-                      id="statusPointValue"
-                      class="ro-status-point-value"
-                      aria-label="剩餘能力點數"
-                    >0</output>
-                  </div>
-                  <div class="stat-actions">
-                    <button
-                      id="resetStats"
-                      type="button"
-                      aria-label="重置能力值"
-                      data-ro-primitive="RoButton"
-                      data-ro-source-state="SOURCE_VERIFIED"
-                      disabled
-                    >重置能力值</button>
-                    <div class="reset-copy">
-                      <small>重置能力值 · 免費 · 冷卻：8 小時</small>
-                      <output id="statResetState">狀態讀取中</output>
-                      <p id="statNotice" class="notice">
-                        點擊增加 1 點，長按可連續配點。
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
+          <section id="character" class="cs-page" data-subtab-group="stats" data-pet-anchor="status">
+            <div class="cs-top">
+              <span>剩餘能力點</span><output id="statusPointValue" aria-label="剩餘能力點數">0</output><small id="points"></small>
+              <button id="resetStats" class="cs-chip" type="button" disabled>重置能力值</button>
             </div>
+            <div id="stats" class="lg-field" role="group" aria-label="六項能力"></div>
+            <div class="cs-apply">
+              <div id="statPlanText"></div>
+              <button id="statPlanClear" class="cs-chip" type="button" disabled>重來</button>
+              <button id="statPlanApply" class="lg-key" type="button" disabled>套用</button>
+            </div>
+            <p id="statNotice" class="cs-notice" aria-live="polite"></p>
+            <div id="derivedStats" class="lg-field" role="group" aria-label="戰鬥數值"></div>
+            <small class="cs-reset">重置能力值免費，每 8 小時一次。<output id="statResetState">狀態讀取中</output></small>
           </section>
-          <section id="skills" data-subtab-group="skills" data-pet-anchor="skills">
-            <div class="window">
-              <div class="titlebar">
-                <span>技能欄</span><span id="skillPoints">Skill Point 0</span>
-              </div>
-              <div id="skillList" class="skill-list"></div>
-              <div class="skill-reset-action">
-                <button
-                  id="resetSkills"
-                  type="button"
-                  data-ro-primitive="RoButton"
-                  data-ro-source-state="SOURCE_VERIFIED"
-                  disabled
-                >重置技能點</button>
-                <span>重置技能點 · 免費 · 冷卻：8 小時</span>
-                <output id="skillResetState">狀態讀取中</output>
-              </div>
-              <p id="skillNotice" class="notice">
-                技能樹、前置條件、說明、等級與可加點狀態均由遊戲伺服器同步。
-              </p>
+          <section id="skills" class="cs-page" data-subtab-group="skills" data-pet-anchor="skills">
+            <div class="cs-top">
+              <span id="skillPoints">剩餘技能點 0</span>
+              <button id="resetSkills" class="cs-chip" type="button" disabled>重置技能點</button>
             </div>
+            <div id="skillList"></div>
+            <p id="skillNotice" class="cs-notice" aria-live="polite">點一下技能看說明。</p>
+            <small class="cs-reset">重置技能點免費，每 8 小時一次。<output id="skillResetState">狀態讀取中</output></small>
             <div class="window job-change-window legacy-retired" hidden aria-hidden="true">
               <div class="titlebar">
                 <span>Criatura Academy 新生訓練</span
@@ -906,7 +840,7 @@
           />
         </label>
         <small id="chatStatus" class="chat-status"
-          >文字由遊戲伺服器回送後顯示；語音最長 15 秒。</small
+          >語音最長 15 秒。</small
         >
         <form id="chatForm" class="chat-compose">
           <label class="chat-send-channel" for="chatSendChannel">
@@ -1187,17 +1121,16 @@
               顯示裝備外觀
             </label>
           </div>
-          <p class="notice">人物基底與裝備狀態由遊戲伺服器即時同步。</p>
         </div>
         <div class="window equipment-bag">
           <div class="titlebar">
-            <span>可穿戴裝備</span><span>雙擊穿上</span>
+            <span>可穿戴裝備</span><span>點一下看說明</span>
           </div>
           <div id="equipmentInventoryList" class="inventory-list">
             <p>讀取裝備中</p>
           </div>
           <p id="equipmentItemNotice" class="notice">
-            雙擊上方已穿戴裝備可卸下；雙擊此處裝備可穿上。
+            點一下裝備看說明，再按按鈕穿上或卸下。
           </p>
         </div>
       </section>
@@ -1214,7 +1147,7 @@
           </div>
           <div id="inventoryList" class="inventory-list"><p>讀取道具中</p></div>
           <p id="itemNotice" class="notice">
-            雙擊消耗品使用；雙擊裝備穿上或卸下。
+            點一下道具看說明，再按按鈕使用、穿上或卸下。
           </p>
         </div>
       </section>

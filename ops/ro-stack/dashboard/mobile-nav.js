@@ -3,7 +3,7 @@
   const tabs = game?.querySelector('.tabs');
   if (!tabs || tabs.id === 'gameNavigation') return;
   // G8L-108: a selected function page rests directly above the nav bar, so the player can tap it
-  // at once while the chat above stays visible. A page taller than the room keeps its title in view.
+  // at once while the chat above stays visible. A page taller than the room keeps its title in view, below the top bar, which floats over the page.
   // Late-mounting service windows are re-aligned until the player scrolls on their own.
   const GAP = 8;
   let follow = null;
@@ -11,8 +11,9 @@
   const align = (panel, smooth) => {
     if (!panel.classList.contains('active')) return;
     const navTop = mobile.matches ? tabs.getBoundingClientRect().top : innerHeight;
+    const roof = Math.max(0, document.getElementById('topBar')?.getBoundingClientRect().bottom ?? 0) + GAP;
     const r = panel.getBoundingClientRect();
-    const delta = r.height <= navTop - GAP * 2 ? r.bottom - (navTop - GAP) : r.top - GAP;
+    const delta = r.height <= navTop - GAP - roof ? r.bottom - (navTop - GAP) : r.top - roof;
     if (Math.abs(delta) < 2) return;
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     scrollBy({ top: delta, behavior: smooth && !reduce ? 'smooth' : 'auto' });
