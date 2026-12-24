@@ -924,6 +924,7 @@
     "odin-actor-view.mjs",
     "odin-actor-same.mjs",
     "odin-actor-still.mjs",
+    "odin-crowd-gate.mjs",
     "odin-number-queue.mjs",
     "odin-gfx-rain.mjs",
     "odin-gfx-sky.mjs",

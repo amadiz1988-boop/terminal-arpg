@@ -41,7 +41,7 @@ import { countMissing, missing, watchMissing } from './odin-rbl-missing.mjs';
 import { contextOptions, sameUniforms, shellGl, watchContext } from './odin-rbl-context.mjs'; // G8L-211 resume-freeze: a WebGL context the phone took back is replaced (odin-rbl-context.mjs)
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { eyeProjection } from './odin-hunt-director.mjs';
-import { createTwChatter, createTwGate, aheadLooks, freeLook, keepLooks, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js'; import { installSpriteSmooth } from './odin-rbl-sprite-smooth.mjs'; installSpriteSmooth({ api: WebGL, Batch: SpriteBatch, Renderer: SpriteRenderer }); import { installLazyPost } from './odin-rbl-post-lazy.mjs'; const lazyPost = installLazyPost({ PostProcess, keep: () => !balance.idle }); import { installGroundFree } from './odin-rbl-ground-free.mjs'; installGroundFree({ Ground, Texture }); // G8L-211 mem-budget B：怪物／NPC 索引圖的 LINEAR 著色器（在 odin-gfx 注入之前裝）；C：後製緩衝用到才建；E：地面拼圖畫布上傳後放掉
+import { CROWD, createCrowdGate } from './odin-crowd-gate.mjs'; import { createTwChatter, createTwGate, aheadLooks, freeLook, keepLooks, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js'; import { installSpriteSmooth } from './odin-rbl-sprite-smooth.mjs'; installSpriteSmooth({ api: WebGL, Batch: SpriteBatch, Renderer: SpriteRenderer }); import { installLazyPost } from './odin-rbl-post-lazy.mjs'; const lazyPost = installLazyPost({ PostProcess, keep: () => !balance.idle }); import { installGroundFree } from './odin-rbl-ground-free.mjs'; installGroundFree({ Ground, Texture }); // G8L-211 mem-budget B：怪物／NPC 索引圖的 LINEAR 著色器（在 odin-gfx 注入之前裝）；C：後製緩衝用到才建；E：地面拼圖畫布上傳後放掉
 import OccluderFade from './vendor/rbl/Renderer/Map/OccluderFade.js'; import { installOccluderAsk } from './odin-occluder-ask.mjs'; const occluderAsk = installOccluderAsk({ OccluderFade, Camera, loading: texturesLoading }); // FPS-4 a（12/23）：主角有沒有被擋住，少問幾次
 import { installHunt } from './odin-hunt-stage.mjs'; import { countGl, live, noteDiary } from './odin-hunt-diary.mjs'; import { createEventGuard } from './odin-event-guard.mjs'; import { installStageGfx, installStageWeather } from './odin-gfx-stage.mjs'; import { createBalance } from './odin-balance.mjs'; import { noteLevel } from './odin-balance-feed.mjs'; import { installStageGlass } from './odin-glass-stage.mjs'; // G8L-211 畫面增強（第三段：鏡頭玻璃層）
 import HatTable from './vendor/rbl/DB/Items/HatTable.js';
@@ -619,21 +619,24 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       feed?.close();
       awaited = true;
       const packets = createRblFeed({ hooks, PACKET, selfId: () => Session.AID, hasEntity: id => Boolean(EntityManager.get(id)) });
-      const twGate = () => createTwGate({ hero: () => Session.Entity, loaded: event => lookDecoded(MemoryManager, DB.getBodyPath(event.cls, 0)), decode: (event, done, path = DB.getBodyPath(event.cls, 0)) => (path ? lookIdle(() => preloadLooks({ rows: [[event.cls, event.x, event.y, path]], at: [event.x, event.y], client: Client, pack: packLook, idle: lookIdle, done })) : done()) }); let failed = null, gate = twGate(); // R6: TW NPCs enter Legacy one at a time, at most TW_CAP at once. r9: one coming into sight is decoded at an idle moment first
+      const twGate = () => createTwGate({ hero: () => Session.Entity, loaded: event => lookDecoded(MemoryManager, DB.getBodyPath(event.cls, 0)), decode: (event, done, path = DB.getBodyPath(event.cls, 0)) => (path ? lookIdle(() => preloadLooks({ rows: [[event.cls, event.x, event.y, path]], at: [event.x, event.y], client: Client, pack: packLook, idle: lookIdle, done })) : done()) }); let failed = null, gate = twGate(), crowd = null; // R6: TW NPCs enter Legacy one at a time, at most TW_CAP at once. r9: one coming into sight is decoded at an idle moment first
+      // 畫面人數天花板（odin-crowd-gate.mjs）：沒超過上限時事件原封不動；外圈的收掉影子（Legacy 自己的開關）與等級光環
+      const crowdGate = () => createCrowdGate({ self: () => Session.AID, hero: () => Session.Entity?.position, level: () => balance.level, elite: job => mobHpBar.elite(job), guild: () => self?.gu,
+        plain(id, on) { const e = EntityManager.get(id); if (!e) return; if (on) { e.hideShadow = true; e.aura.remove(EffectManager); } else { delete e.hideShadow; e.aura.load(EffectManager); } } }); crowd = crowdGate(); const yieldTo = event => { const e = event.soon ? EntityManager.get(event.id) : null; give(event); if (e?.remove_tick) e.remove_delay = CROWD.fadeMs; }; // 讓位的人快點淡掉；離場之後他的編號就變成 -1，要先抓住
       const fail = error => {
         failed = error;
         globalThis.console?.warn?.('Odin Legacy stage failed', error);
         try { leave(); } catch { map = null; }
       };
       const guard = createEventGuard({ self: () => Session.AID, forget: id => { EntityManager.remove(id); EffectManager.remove(null, id, null); }, note: msg => noteDiary('skip', { msg, map }) }), draw = event => packets.feed(event), give = one => guard.give(one, draw); // 一個事件丟錯只跳過那一個（odin-event-guard.mjs）
-      const apply = event => { Session.serverTick = event.at; guard.give(event, one => immersive.event(one, Renderer.tick), false); const out = gate.pass(event); return out.length ? out.map(give).some(Boolean) : true; }; // a waiting TW entry is taken, not drawn yet
+      const apply = event => { Session.serverTick = event.at; guard.give(event, one => immersive.event(one, Renderer.tick), false); const out = crowd.pass(event).flatMap(one => gate.pass(one)); return out.length ? out.map(give).some(Boolean) : true; }; // a waiting TW entry is taken, not drawn yet
       const own = {
         // Runs inside the lane's apply step (rift-core listen): a failure here leaves Legacy's map for the session (the eye shows 地圖準備中
         // instead) and never reaches the lane.
         feed(event, frame) {
           if (own !== feed || failed) return false;
           try {
-            if (event === undefined) { gate = twGate(); enter(frame); return false; }
+            if (event === undefined) { gate = twGate(); crowd = crowdGate(); enter(frame); return false; }
             if (map === null || parked) return false; // a kept or primed map is not this session's scene until a base enters it
             if (queue) { queue.push(event); return true; }
             return apply(event);
@@ -649,22 +652,22 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
           drain = () => {};
           leave(true);
         },
-        diagnostics: () => ({ map, failed: failed ? String(failed) : null, ...packets.diagnostics(), tw: gate.counts(), guard: guard.counts() }),
+        diagnostics: () => ({ map, failed: failed ? String(failed) : null, ...packets.diagnostics(), tw: gate.counts(), guard: guard.counts(), crowd: crowd.counts() }), room: kind => crowd.room(kind),
         local: event => own === feed && !failed && map !== null && !parked && !queue && give(event), // a picture-only event (odin-tw-chatter)
-        admit: now => { if (own === feed && !failed && map !== null && !parked && !queue) try { for (const event of gate.admit(now)) give(event); } catch (error) { fail(error); } }, twWaiting: () => gate.waiting(), // in minimapFrame
+        admit: now => { if (own === feed && !failed && map !== null && !parked && !queue) try { for (const one of crowd.admit()) for (const event of gate.pass(one)) yieldTo(event); for (const event of gate.admit(now)) give(event); } catch (error) { fail(error); } }, twWaiting: () => gate.waiting(), // in minimapFrame
       };
       // Runs at the end of MapRenderer.onLoad, outside the lane's apply step: its failure leaves the map the same way.
       drain = () => {
         const events = queue;
         queue = null;
         if (own !== feed || failed || !events) return;
-        try { for (const event of events) apply(event); } catch (error) { fail(error); }
+        try { crowd.expect(events); for (const event of events) apply(event); } catch (error) { fail(error); }
       };
       feed = own;
       return own;
     },
     // True while Legacy's map is the eye's scene (entered or loading).
-    active: () => map !== null && !parked,
+    active: () => map !== null && !parked, room: kind => feed?.room(kind) ?? CROWD.people[0], // room()：自己要加的路人現在最多可以有幾位（room('mob')：怪、小東西；odin-crowd-gate.mjs）
     // G8L-211 odin-smooth B: a session is open and its first frame may still come (no base yet, or its map is loading): the eye holds its shatter for it.
     waiting: () => feed !== null && (awaited || (map !== null && !(ready && drawn > 0 && !Background.behind))), // r9: and through a reveal's hold behind the eye's loading page (Background behind)
     loadPercent: () => (ready ? 100 : Background.percent),
