@@ -32,7 +32,8 @@ export function same(e, calcAnimation) {
   C.g8lAgain(owner, k.entry); return true;
 }
 // renderElement 裡：這個部位這一刻用了哪一張；late：檔還沒到，或調色盤還沒到先用了圖自己的
-export function part(type, action, id, sound, pending) { parts.push({ type, action, id, sound }); if (pending) late = true; }
+export let kind = ''; // 正在抓哪個部位（odin-actor-relief.mjs）
+export function part(type, action, id, sound, pending) { kind = type; parts.push({ type, action, id, sound }); if (pending) late = true; }
 export function missing() { late = true; }
 // 合成圖畫好之後（EntityComposer.end 後面）：記下這次的樣子
 export function note(e) {

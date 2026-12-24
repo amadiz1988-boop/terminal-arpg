@@ -56,7 +56,7 @@ test('K4: a Native UNCERTAIN code is no longer an unregistered PENDING row (no C
 
 test('K4: the PROGRESS codes are the Native PROGRESS kind in all three places and stay PENDING', () => {
   const expected = kindOf('PROGRESS').sort();
-  assert.deepEqual(expected, ['AUCTION_SAVE_PENDING', 'GACHA_EXECUTING', 'STORAGE_EXECUTING', 'STORAGE_SAVE_PENDING']);
+  assert.deepEqual(expected, ['AUCTION_SAVE_PENDING', 'GACHA_EXECUTING', 'STORAGE_EXECUTING', 'STORAGE_LOADING', 'STORAGE_SAVE_PENDING']);
   assert.deepEqual([...ModuleReasonText.PROGRESS].sort(), expected);
   assert.deepEqual([...PageReasonText.PROGRESS].sort(), expected);
   assert.deepEqual([...outcome.PROGRESS_REASONS].sort(), expected);

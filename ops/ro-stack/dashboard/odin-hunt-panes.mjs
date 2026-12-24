@@ -25,6 +25,8 @@ const union = (a, b) => { const x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1
 const ENABLES = ['BLEND', 'DEPTH_TEST', 'CULL_FACE', 'SCISSOR_TEST', 'STENCIL_TEST'];
 
 // track(g)：odin-gfx trackGlState（iphone-hang 18:00：每幀每格不再 getParameter／isEnabled 等 GPU 同步，讀它記下的值；0 號單元沒記過就查一次記進去）；沒給就照舊查。
+// 這一格從哪裡到哪裡真的有畫（舊 2D 畫布上畫過的 V，換成主畫布的點）：框外沒畫過，會透出主畫面
+const drawnBox = ({ R, L, V }) => [R[0] + V[0] / L[0] * R[2], R[1] + V[1] / L[1] * R[3], R[0] + (V[0] + V[2]) / L[0] * R[2], R[1] + (V[1] + V[3]) / L[1] * R[3]];
 export function createPanes({ track = null } = {}) {
   let prog = null, vao = null, buf = null, fbo = null, fboRead = null, scratch = null, sw = 0, sh = 0, u = null;
   const panes = new Map(); // key -> { tex, w, h, O, V, L, R, poly, round }；O：貼圖蓋住舊 2D 畫布的哪一塊；V：其中真的畫過的
@@ -122,6 +124,9 @@ export function createPanes({ track = null } = {}) {
     show(key, poly, round = null, z = 0) { const p = panes.get(key); if (p) { p.poly = poly; p.round = round; p.z = z; } },
     // 這一格貼回時的不透明度（子畫面淡入淡出，g211-hunt-rail）；沒設＝1。
     fade(key, alpha) { const p = panes.get(key); if (p) p.alpha = alpha; },
+    // gone：這一幀不會再貼的那一格（收起來的子畫面）。
+    // 這一幀會蓋在主畫面上的每一格（主畫布的點、上到下）：poly 四邊形、box 真的畫過的框（odin-unseen.mjs next）。半透明的（子畫面淡入淡出）不算；圓角在它縮的邊以內。
+    covers: gone => [...panes].filter(([key, p]) => key !== gone && p.ready && p.poly && (p.alpha ?? 1) >= 1).map(([, p]) => p).map(p => ({ poly: p.poly, box: drawnBox(p) })),
     // 主畫面畫完之後：每一格貼回畫布（預設緩衝）。
     draw(g) {
       const list = [...panes.values()].filter(p => p.ready && p.poly).sort((a, b) => a.z - b.z);

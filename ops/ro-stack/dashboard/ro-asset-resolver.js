@@ -332,7 +332,8 @@
   function lookupItemName(item, aliases) {
     const object = item !== null && typeof item === 'object';
     const id = idKey(object ? item.itemId : item);
-    const runtime = object ? String(item.name ?? '').trim() : id === null ? String(item ?? '').trim() : '';
+    // The server's stand-in for a name it lacks (「道具 #2403」, 「物品 #2403」) is no name: it is asked by ID like the rest.
+    const runtime = object ? String(item.name ?? '').trim().replace(/^(道具|物品) #\d+$/u, '') : id === null ? String(item ?? '').trim() : '';
     const resolved = id !== null || runtime ? resolveItem(object ? item : id ?? runtime) : null;
     if (resolved?.name && hasLetters(resolved.name)) return { name: resolved.name, final: true };
     if (runtime && hasLetters(runtime)) return { name: runtime, final: true };

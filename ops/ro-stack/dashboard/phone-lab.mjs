@@ -2,7 +2,8 @@
 // 只在量完送一筆結果到手機一鍵實測同一個收件入口（要登入才收；沒登入就請使用者複製那一行）。?auto=1 自動開始。
 // 場景的擺法（天氣、時刻、抬頭、30 隻怪、出手節奏、釘住鏡頭）照 odin-fxprobe.mjs，那邊量出來的手機數字才能拿來對。
 // 每格的遊戲時間固定走 1/60 秒、亂數固定：手機快慢不影響每格要做的事，同一版量兩次才會一樣。
-import { NAMES, encode, isHot, judge, sentence } from './phone-lab-result.mjs';
+import { GROUPS, NAMES, WALKERS, encode, isHot, judge, sentence } from './phone-lab-result.mjs';
+import { heading } from './odin-town-path.mjs';
 import { deviceOf } from './odin-hunt-diary.mjs';
 
 const VIEW = [390, 699, 3]; // 使用者 iPhone 全螢幕實測時的畫布 1170×2097；寫死，網址列收不收都一樣大
@@ -12,15 +13,38 @@ const SETUP = { rain: { map: HUB, weather: 'rain', hour: 21.5, look: true }, mob
 const ORDER = ['rain', 'rain', 'mobs', 'fly', 'fly', 'mobs', 'mobs', 'fly', 'fly', 'mobs', 'rain', 'rain'];
 // ?ab=名字：一項改動新舊交替量，順序舊新新舊舊新（手機慢慢變熱時兩邊都分到）。要比別的就加一列：用哪個場景、怎麼換（true＝新的）；中文名字寫在 phone-lab-result.mjs AB
 const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: 21.5, herd: 1, cast: true }, use: fresh => { P.parts().gfx.light.late = fresh; } },
+  actorlight: { scene: { map: FIELD, weather: 'clear', hour: 21.5, herd: 10, cast: true }, use: fresh => { P.parts().gfx.relief.on = fresh; } }, // 角色受光（odin-actor-relief.mjs）
   // 地圖三刀（odin-map-chunks.mjs MAP）：各自量；glass 量的是玻璃整塊值多少（新＝關掉，不是要關）
   first: { scene: SETUP.rain, use: fresh => knives(fresh, false, false) }, plain: { scene: SETUP.rain, use: fresh => knives(true, fresh, false) },
   maprain: { scene: SETUP.rain, use: fresh => knives(fresh, fresh, fresh) }, maptop: { scene: SETUP.mobs, use: fresh => knives(fresh, fresh, fresh) },
   glassoff: { scene: SETUP.rain, use: fresh => { P.strength(() => (fresh ? 'off' : 'std')); } },
   crowd: { scene: { map: HUB, weather: 'clear', hour: 11, crowd: true }, use: fresh => crowdTo(fresh ? 200 : 40) }, // 畫面人數天花板（odin-crowd-gate.mjs）：40 人在上限內，200 人超過；每格差不多＝撐得住
-}, AB_ORDER = [false, true, true, false, false, true];
+  // 主畫面被小格、小視窗蓋住的那塊不畫（odin-unseen.mjs，預設關）：晴天、玻璃是乾的才有得省。鏡頭與格子固定，人物照動
+  coveredquad: { scene: { map: FIELD, weather: 'clear', hour: 15, herd: 8, calm: true, pose: 'quad' }, use: fresh => unseen(fresh) }, coveredpip: { scene: { map: FIELD, weather: 'clear', hour: 15, herd: 8, calm: true, pose: 'pip' }, use: fresh => unseen(fresh) },
+  strike: { scene: { ...SETUP.mobs, power: true }, use: fresh => { blade.lean = fresh; } }, // 斷界神力滿、不出招（掛機會停在這裡幾小時）：odin-strike.mjs outline
+}, AB_ORDER = [false, true, true, false, false, true], GROUP_ORDER = [false, true, true, false];
+let covered = 0; const unseen = fresh => { const u = P.parts().unseen, { shown } = u.diagnostics(); if (u.on && shown === covered) throw Error('蓋住的沒有生效，這次不算'); covered = shown; u.turn(fresh); }; // covered：上次切換時擋過幾格，新的那一段沒增加＝沒生效
+// 固定的擺法：主鏡頭、三個小格（或小視窗）各看主角的一邊。show＝導演這一格（只取地面高度）
+const POSES = { quad: polys => (show, cam) => ({ ...show, pip: null, comic: { id: 'p4a', panels: polys.map((x, i) => ({ role: x.role, poly: x.poly, place: x.place, view: i ? cam(i) : undefined })) }, main: cam(0) }), pip: () => (show, cam) => ({ ...show, comic: null, pip: cam(2), pipAlpha: 1, pipBig: 0, main: cam(0) }) };
+async function posed(name) {
+  const { LAYOUTS } = await import('./odin-hunt-comic.mjs'), draw = POSES[name](LAYOUTS.p4a.panels), [hx, hy] = AT[FIELD]; let z = null;
+  const cam = i => { const a = 0.9 + 1.3 * i, d = i ? 6 : 11; return { eye: [hx + 0.5 + Math.sin(a) * d, hy + 0.5 + Math.cos(a) * d, z + (i ? 1 : 3)], aim: [hx + 0.5, hy + 0.5, z], fov: i ? 26 : 40 }; };
+  P.parts().pose(show => { z ??= show.main.aim[2]; return draw(show, cam); });
+}
 // ?ab=glass（FPS-L1 第九階段）：擋風玻璃三種畫法輪流比——現在的、省力三刀、疊上去版；濕、乾各一段。場景每段只擺一次，換畫法（glass.use）後先走 30 格再量；順序兩頭對稱，手機慢慢變熱時三種分到的一樣
 const TRIO = ['old', 'new', 'over', 'over', 'new', 'old'], TRIO_SCENES = { wet: SETUP.rain, dry: SETUP.mobs };
 async function pane(kind) { const { glass } = P.parts(); glass.use(kind); await steps(30); const d = glass.diagnostics(), ran = d.over ? 'over' : d.lean ? 'new' : 'old'; if (ran !== kind) throw Error(`玻璃沒有換成要量的畫法（要 ${kind}、實際 ${ran}）`); } // 真的走到才量
+// ?ab=life：會生活的城鎮（odin-town-life.mjs）。世界樹抵達點，畫面上一直是同樣 20 位天翼 NPC（走路版的圖），其中 0／3／6／12／20 位在走：差的只有「在走」這件事。
+// 走法和正式的一樣：每格直接寫位置、面向、走了幾格；原地繞小圈，才會一直留在畫面裡
+const STROLL = { ...SETUP.rain, weather: 'clear', hour: 15, look: false }, CROWD = 1970000000;
+const spot = i => [200 + (i % 4 - 1.5) * 2.2, 170 + (Math.floor(i / 4) - 2) * 3.4]; let crowded = false;
+function residents(on) { // 站好 20 位；走路版的圖還沒上架就不量
+  if (!on && !crowded) return; crowded = on; const { DB } = stage.strike(x => x); if (on && !DB.getBodyPath(19370, 0).endsWith('_walk')) throw Error('走路圖還沒上架');
+  for (let i = 0; i < 20; i++) { const [x, y] = spot(i); P.local(on ? { e: 'in', at: Date.now(), id: CROWD + i, kd: 'npc', cls: 19370 + i % 15, x: Math.round(x), y: Math.round(y), dir: i % 8, st: 0, spd: 200, opt: 0, lv: 1, nm: '' } : { e: 'out', id: CROWD + i, why: 0 }); }
+}
+const stroll = n => { const { EntityManager, Altitude } = stage.strike(x => x), r = 0.9; return i => { for (let k = 0; k < n; k++) { // 每格 450 毫秒走一格；起點錯開
+  const e = EntityManager.get(CROWD + k); if (!e) continue; const d = i * F / 450, a = d / r + k, [x, y] = spot(k), px = x + r * Math.cos(a), py = y + r * Math.sin(a);
+  if (e.action !== 1) e.setAction({ action: 1, frame: 0, repeat: true, play: true }); e.position[0] = px; e.position[1] = py; e.position[2] = Altitude.getCellHeight(px, py); e.direction = heading(-Math.sin(a), Math.cos(a)); e.walk.dist = d; } }; };
 const knives = (first, plain, top) => Object.assign(P.parts().gfx.map, { first, plain, top });
 const PARTS = 4, CHUNK = 15, /* 60 格＝運鏡走一趟 */ SELF = 10, HERD = 1900000000, F = 1000 / 60;
 const $ = id => document.getElementById(id), now = performance.now.bind(performance), raf = requestAnimationFrame.bind(window), clock = Date.now.bind(Date), beat = () => new Promise(ok => raf(ok));
@@ -47,7 +71,7 @@ async function open() {
   document.documentElement.classList.add('odin-fs'); $('stage').append(stage.canvas); Object.assign(stage.canvas.style, { width: `${w}px`, height: `${h}px` }); stage.size(w, h, dpr, w / 2, h * 0.55); feed = stage.open();
 }
 async function go(name) { // 換圖（和伺服器送的那一包同一種），等素材都到
-  if (map === name) return; herdTo(0); map = name; const [x, y] = AT[name];
+  if (map === name) return; if (P) residents(false); herdTo(0); map = name; const [x, y] = AT[name];
   feed.feed(undefined, { k: 'base', map: name, self: { id: SELF, kd: 'pc', cls: 4002, x, y, dir: 4, st: 0, spd: 150, opt: 0, lv: 99, nm: '', look: [4002, 2, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0] } });
   if (name === HUB) { const { HUB_NPCS } = await import('./odin-hub-npcs.mjs'); HUB_NPCS.npcs.filter(n => Math.abs(n[1] - x) <= 14 && Math.abs(n[2] - y) <= 14).forEach(([cls, nx, ny], i) => feed.feed({ e: 'in', at: Date.now(), id: 1000 + i, kd: 'npc', cls, x: nx, y: ny, dir: 4, st: 0, spd: 200, opt: 0, lv: 1, nm: '', src: 'sight' })); }
   await steps(5); await settle();
@@ -67,6 +91,13 @@ function crowdTo(n) { // 玩家擠在主角四周（視野 14 格內），打扮
   for (let k = crowd.length; k < n; k++) { const r = 1.5 + Math.sqrt(k) * 0.85, at = [Math.round(x + r * Math.cos(k * 2.399)), Math.round(y + r * Math.sin(k * 2.399))], job = JOBS[k % 16]; crowd.push(at); feed.feed({ e: 'in', at: Date.now(), id: FOLK + k, kd: 'pc', cls: job, x: at[0], y: at[1], dir: k % 8, st: 0, spd: 150, opt: 0, lv: 90, nm: '', src: 'sight', look: [job, 1 + k % 20, [1, 2, 4, 6, 8, 10, 11, 0][k % 8], k % 3, [0, 8, 14, 22][k % 4], [0, 5, 16, 18, 20][k % 5], [0, 4, 12][k % 3], k % 9, k % 4, 0, k % 2, 0] }); }
 }
 const strolls = i => { if (i % 4) return; const k = (i / 4 * 7) % crowd.length, [x, y] = crowd[k], tx = x + (i % 3) - 1, ty = y + (i % 5 > 2 ? 1 : -1); crowd[k] = [tx, ty]; feed.feed({ e: 'mv', at: Date.now(), id: FOLK + k, fx: x, fy: y, tx, ty, t0: Date.now(), spd: 150 }); }; // 每秒 15 個人各走一步
+// 斷界（另外一支檔，遊戲裡收到神力才載）：神力滿、怪夠多就等出招。快轉到沒人理、只剩金環的休息：掛機的人看到的就是這樣
+let blade = null;
+async function charge(on) {
+  if (!on) { blade?.charge(0); return; }
+  if (!blade) { const [{ installStageStrike }, { STRIKE_ART }] = await Promise.all([import('./odin-strike-stage.mjs'), import('./odin-strike-nebulae.mjs')]); blade = stage.strike(parts => installStageStrike(parts, { ...STRIKE_ART, style: () => ({ gesture: 'ring', kind: 'ring', pace: 'mid', set: 'word' }) })); }
+  blade.charge(1); for (const end = now() + 60000; !blade.diagnostics().ready.resting;) { if (now() > end) throw Error('斷界一分鐘還沒備好'); await steps(10); if (blade.diagnostics().ready.beat === 'beat') { t += 40000; await steps(4); } }
+}
 const hits = i => { if (i % 9 === 0) for (let k = 0; k < 3; k++) P.local({ e: 'act', s: SELF, t: HERD + (i / 3 + k) % herd, ty: 0, at: Date.now(), amo: 400, dmo: 300, dmg: 317 + (i * 37 + k * 211) % 1900, div: 1, dmg2: 0 }); };
 const bolts = i => { if (i % 60 === 0) P.local({ e: 'skl', s: SELF, t: HERD, sk: 19, lv: 10, at: Date.now(), amo: 300, dmo: 200, dmg: 3000, div: 10, ty: 8 }); }; // 一秒一次火箭術，照伺服器送的（rathena skill_db MG_FIREBOLT：10 級十發、Multi_Hit＝8）：前一次還沒落完，所以每格都有技能光
 function hold(on) { // 鏡頭釘在這一刻：原廠每格更新完，換回來
@@ -84,12 +115,12 @@ function track60(C, from) {
 }
 function flight() { const C = P.parts().camera, from = t; C.update = function (...a) { update.apply(this, a); track60(C, from); }; }
 async function setup(s) { // 擺好一個場景。同一串亂數、同一個出手順序，每次擺都一樣
-  held = true; swinging = false; if (P) { hold(false); stage.cameraReset(); } await go(s.map);
+  held = true; swinging = false; if (P) { hold(false); P.parts().pose?.(null); stage.cameraReset(); } await go(s.map); residents(false); if (s.walk !== undefined) residents(true);
   const { gfx, glass } = P.parts(), [w, h] = VIEW, ms = Date.UTC(2027, 0, 5) + (s.hour - 8) * 3600000;
   stage.cameraReset(); gfx.forceTime(ms); gfx.forceWeather(s.weather); glass.force({ ms, weather: s.weather, wet: s.weather === 'rain' ? 1 : 0 }); herdTo(s.herd ?? 0); await steps(36); // 半秒內再按一次鏡頭，原廠會回正
   if (s.look) { stage.cameraLook(w / 2, h * 0.8); for (let i = 1; i <= 20; i++) { await steps(1); stage.cameraLook(w / 2, h * (0.8 - 0.27 * i / 20)); } stage.cameraLook(null); }
-  if (s.fly && !flown) { flown = true; stage.immersive(true); await steps(120); await settle(); stage.cameraReset(); } // 第一次進場先走一遍，天空照片才不會量到一半才載
-  await steps(60); await settle(); if (!s.fly) hold(true); s.use?.(); if (s.crowd) { await steps(240); await settle(); } seed = 7; swing = 0; swinging = s.cast ? bolts : s.crowd ? strolls : s.herd && !s.calm ? hits : false; if (s.fly) { stage.immersive(true); flight(); } await steps(60);
+  if ((s.fly || s.pose) && !flown) { flown = true; stage.immersive(true); await steps(120); await settle(); stage.cameraReset(); } // 第一次進場先走一遍，天空照片才不會量到一半才載
+  await steps(60); await settle(); if (s.pose) { await posed(s.pose); stage.immersive(true); await steps(30); } else if (!s.fly) hold(true); await charge(s.power === true); s.use?.(); if (s.crowd) { await steps(240); await settle(); } seed = 7; swing = 0; swinging = s.walk !== undefined ? stroll(s.walk) : s.cast ? bolts : s.crowd ? strolls : s.herd && !s.calm ? hits : false; if (s.fly) { stage.immersive(true); flight(); } await steps(60);
 }
 const here = async () => { await beat(); if (document.hidden) throw Error('中途切走了，請再按一次'); };
 const parts = async one => { const out = []; for (let i = 0; i < PARTS; i++) out.push(await one()); return out; };
@@ -107,9 +138,10 @@ const send = async fx => { try { const r = await fetch('/api/web-experience/tele
 async function measure() {
   const takes = {}, name = new URLSearchParams(location.search).get('ab'), pair = Object.hasOwn(AB, name ?? '') ? AB[name] : null; let last = null;
   const trio = name === 'glass' ? Object.entries(TRIO_SCENES).flatMap(([w, scene]) => TRIO.map((kind, i) => [`glass${w}-${kind}`, { ...scene, kind, first: i === 0 }])) : null;
-  const plan = trio ?? (pair ? AB_ORDER.map(fresh => [`${name}-${fresh ? 'new' : 'old'}`, { ...pair.scene, use: () => pair.use(fresh) }]) : ORDER.map(id => [id, SETUP[id]]));
-  for (const [i, [id, scene]] of plan.entries()) { say(`量測中 ${i + 1}／${plan.length}：${NAMES[id]}，手先不要碰`); if (trio ? scene.first : pair || id !== last || scene.fly) await setup(scene); if (trio) await pane(scene.kind); last = id; const main = await live(); (takes[id] ??= []).push({ main, ms: await burst() }); }
-  if (trio) P.parts().glass.use(null); held = false; return takes;
+  const group = Object.hasOwn(GROUPS, name ?? '') ? GROUPS[name] : null, side = fresh => (fresh ? 'new' : 'old'); // 一組：每個場景只擺一次，舊新新舊只換開關（兩個場景 40 秒內）
+  const plan = trio ?? (group ? group.flatMap(id => GROUP_ORDER.map((fresh, i) => [`${id}-${side(fresh)}`, { ...AB[id].scene, use: () => AB[id].use(fresh) }, i > 0])) : name === 'life' ? [...WALKERS, ...WALKERS.toReversed()].map(n => [`life-${n}`, { ...STROLL, walk: n }]) : pair ? AB_ORDER.map(fresh => [`${name}-${fresh ? 'new' : 'old'}`, { ...pair.scene, use: () => pair.use(fresh) }]) : ORDER.map(id => [id, SETUP[id]]));
+  for (const [i, [id, scene, again]] of plan.entries()) { say(`量測中 ${i + 1}／${plan.length}：${NAMES[id]}，手先不要碰`); if (again) { scene.use(); seed = 7; swing = 0; await steps(12); } else if (trio ? scene.first : pair || group || id !== last || scene.fly || scene.walk !== undefined) await setup(scene); if (trio) await pane(scene.kind); last = id; const main = await live(); (takes[id] ??= []).push({ main, ms: await burst() }); }
+  if (trio) P.parts().glass.use(null); if (group) { unseen(false); P.parts().pose(null); } held = false; return takes;
 }
 async function start() {
   $('go').disabled = true; $('result').hidden = true; const awake = await navigator.wakeLock?.request('screen').catch(() => null); // 量的時候沒人碰，手機會自己暗掉鎖住

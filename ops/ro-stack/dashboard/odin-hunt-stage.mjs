@@ -78,7 +78,7 @@ WebGL.createShaderProgram = function (gl, vs, fs, ...rest) {
 
 // lens(fov)：舞台的鏡片（Legacy vFov，只重算投影）。panel()：舞台的畫面 { width, height, dpr, cx, cy, scaleH }。
 // exploring()：城鎮、Native 推 explore.allowed（可探索，有搖桿）。這時沉浸鈕開的是空拍機（g211-drone-cam PLAN §5.2），否則是狩獵導演。
-export function installHunt({ lens, panel, exploring = () => false, where = () => ({}), scene = () => null, balance = null, storm = () => false, cast = () => false, layered = () => false, loading = () => false, busy = () => 0, away = () => false, light = () => null }) { // busy()：上一格主程式花幾毫秒；away()：沒人看得到這個畫面；light()：人形影子這一刻的光（都在 odin-rbl-stage.mjs）
+export function installHunt({ lens, panel, exploring = () => false, where = () => ({}), scene = () => null, balance = null, storm = () => false, cast = () => false, layered = () => false, loading = () => false, busy = () => 0, away = () => false, light = () => null, unseen = null }) { // busy()：上一格主程式花幾毫秒；away()：沒人看得到這個畫面；light()：人形影子這一刻的光（都在 odin-rbl-stage.mjs）
   let director = null, wanted = false;
   // 空拍機只借 cinema 的天空穹頂（抬頭看得到地平線以上，Legacy 那裡是清屏黑）；不呼叫 cinema.set，所以不裝景深管線＝全清楚（FOCUS-RULES 第 42 列）。
   const flyer = { on: () => true, optics: () => drone.optics() }, gazer = { on: () => true, optics: () => ({ fov: Renderer.vFov, dof: tilt.focus(director.optics().dof), damage: Math.min(1, Math.max(0.3, (Camera.zoom * Math.tan((Renderer.vFov * Math.PI) / 360)) / 16.5)) }) }; // gazer：玩家抬頭看（odin-look-stage.mjs），全清楚；近鏡頭傷害數字縮小：照畫面框住幾格高和原廠俯視（125 × tan 7.5°＝16.5 格）的比例，最小同導演的 0.3
@@ -332,7 +332,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     cap: (x, y) => { const k = cell(Math.round(x), Math.round(y)); return k < 0 ? 0 : col?.cover ? col.cover.cap[k] / 4 : tops(Math.round(x), Math.round(y)); }, gap: (x, y) => { const k = cell(Math.round(x), Math.round(y)); return k < 0 || !col?.cover ? 99 : col.cover.gap[k] / 4; } };
   const tilt = installLook({ project: fov => project(fov), world: () => (Altitude.width > 0 ? around : null), solo: on => setVoid(on) });
   const directing = reel.directing; reel.directing = () => directing() || tilt.on(); // 斷界數怪（odin-strike-stage.mjs crowd）：鏡頭壓低時和導演在拍一樣，身邊的都算，不看在不在畫面裡——抬著頭也能斬
-  const legacy = MapRenderer.onRender.bind(MapRenderer);
+  const legacy = MapRenderer.onRender.bind(MapRenderer); let directed = null;
   // 每格白工第 3、4 條（g211-fps-actors）：畫不到的人和怪只走路、推進動作、出聲；小視窗、分格那一遍只畫看得到的。picking：滑鼠在畫面上、或人形影子沒裝成（舊影子照外框的高度拉長）才要每人的外框
   // 人形影子這一刻最長伸身高的幾倍：沒有燈時大家背的都是同一個太陽（月亮），照它的仰角；有燈時每個人背的不一樣，用上限。平衡器收掉、省電、關著就沒有
   function casting() { const l = light(), lamps = l?.lamps.length; if (!l?.on || !((balance?.amount('shadow') ?? 1) > 0)) return null; const c = lamps ? null : pickCast([0, 0, 0], { dir: l.sun, power: 1 }, []); return { reach: lamps ? ACTOR_SHADOW.reach : c ? Math.hypot(c.dx, c.dz) : 0, most: ACTOR_SHADOW.most }; }
@@ -482,6 +482,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     } else { if (pip && pipShown) { pipShown = false; pip.hidden = true; } comicHide(); if (shifted) project(Renderer.vFov); }
     gaze = Boolean(show) && !show.flying; if (!flown && !show) warmUp(tick);
     lastTick = tick;
+    if (unseen?.on) unseen.next(panes.covers(pipShown ? null : pip), gl.drawingBufferWidth, gl.drawingBufferHeight); // 小格、小視窗等一下整個蓋掉的地方，主畫面不畫（odin-unseen.mjs；預設關）
     const out = legacy(tick, gl); tilt.end();
     if (!pipShown) panes.drop(gl, pip); // 子畫面收起：刪它的貼圖
     panes.draw(gl); // R4：主畫面整幀（含後製）畫完，子畫面與小格貼回同一張畫布
@@ -491,9 +492,10 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   };
   return {
     on: () => wanted, reel,
+    pose(fn) { directed ??= director.frame; director.frame = fn ? function (...a) { const show = directed.apply(this, a); return show && fn(show); } : directed; }, // 測試頁（phone-lab ?ab=covered）：導演的每一格換成固定的擺法；null＝照導演的。平常不叫
     drawn(fn) { shots.push(fn); }, // 下一格畫完的當下叫一次（畫布這時有整張畫面）
-    warm: gl => cinema.warmSky(gl), // 舞台 boot（logo 期間）叫一次
-    contextRestored() { pulse?.load(); panes.lost(); cinema.contextRestored(); }, // G8L-211 iphone-hang（接 #911 換新 WebGL 環境，odin-rbl-stage parts）：分格 handle 作廢、景深與天空重建
+    warm: gl => { cinema.warmSky(gl); unseen?.warm(gl); }, // 舞台 boot（logo 期間）叫一次
+    contextRestored() { pulse?.load(); panes.lost(); unseen?.contextRestored(); cinema.contextRestored(); }, // G8L-211 iphone-hang（接 #911 換新 WebGL 環境，odin-rbl-stage parts）：分格 handle 作廢、景深與天空重建
     flying: () => drone.on(),
     landed: () => { const was = landed; landed = false; return was; },
     // 沉浸鈕（PLAN §5.2）：城鎮＋可探索 → 空拍機；否則 → 狩獵導演（現狀）。關：兩者都結束。

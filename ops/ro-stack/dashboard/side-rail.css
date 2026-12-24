@@ -20,7 +20,7 @@
   position: fixed;
   z-index: 16;
   left: 50%;
-  bottom: calc(var(--bottom-bar-h) + var(--bottom-edge) + 16px);
+  bottom: calc(var(--bottom-bar-h) + var(--bottom-edge) + 56px); /* above the wallet strip */
   transform: translateX(-50%);
   margin: 0;
   padding: 8px 18px;

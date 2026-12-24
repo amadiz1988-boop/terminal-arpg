@@ -8,7 +8,7 @@ import {measureEdges, VIEWPORTS} from './lobby-edge-measure.mjs';
 const DESKTOP_BEFORE = {left: [240], right: [240], hunt: [240]};
 // 12/24 (user-approved glass-equip.png / bag-page.png): 裝備 and 道具 are one floating plate, 8px from the phone's edge, radius 28, at most 480px wide.
 const PLATE = new Set(['equipment', 'inventory']);
-const radiusOf = id => ({hunt: 18, quests: 28, equipment: 28, inventory: 28})[id];
+const radiusOf = id => ({hunt: 18, quests: 28, equipment: 28, inventory: 28, mapInfo: 28, rankings: 28, mail: 28})[id];
 const channels = css => css.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number);
 
 // `only` narrows the run to named viewports (the mutation test needs just the viewport its mutant lives in).
@@ -26,11 +26,12 @@ export async function runEdgeChecks({transform, shotDir = null, only = null} = {
         if (PLATE.has(id)) assert.ok(m.left === m.right && (m.left === 8 || vp.width - m.left * 2 === 480), label(id) + `plate is 8px from the edge or 480px wide and centred (left ${m.left}, right ${m.right})`);
         else assert.ok(m.left <= 2.5 && m.right <= 2.5, label(id) + `page edge is 2px (left ${m.left}, right ${m.right})`);
         assert.ok(m.gaps.every(gap => gap <= 4.5), label(id) + `card gap is 4px (${m.gaps})`);
-        assert.ok(m.radii.every(rad => radiusOf(id) ? rad === radiusOf(id) : rad <= 8), label(id) + `card radius is 8px, 18px on the hunt page, 28px on the world-tree home and the two gear plates (${m.radii})`); // 12/24: the hunt windows take the sign-in glass, radius 18; the R112 home cards are 28
+        assert.ok(m.radii.every(rad => radiusOf(id) ? rad === radiusOf(id) : rad <= 8), label(id) + `card radius is 8px, 18px on the hunt page, 28px on the world-tree home, the two gear plates and the three glass pages (${m.radii})`); // 12/24: the hunt windows take the sign-in glass, radius 18; the R112 home cards are 28
         assert.ok(m.tailHit, label(id) + `the last card is not covered by the bottom bar (hit ${m.hitBy} at ${m.probe}, card bottom ${m.lastBottom}, bar top ${m.barTop})`);
         // Pages that scroll end with the last card just above the bar: bar border + card gap (R5: reserve 60+5+8 vs a 67px bar = 6px, +0.5 sub-pixel), not the old 96px reserve.
         if (PLATE.has(id)) { const gap = m.bottomGap - m.chatLane; assert.ok(gap >= 5.5 && gap <= 6.5, label(id) + `the plate ends right above the bar and the chat key (gap ${gap})`); }
-        if (m.scrollable) assert.ok(m.bottomGap >= 5.5 && m.bottomGap <= 6.5, label(id) + `last card ends right above the bar (gap ${m.bottomGap})`);
+        { const gap = m.pagePad - (m.innerHeight - m.barTop) - m.chatLane; assert.ok(gap >= 5.5 && gap <= 6.5, label(id) + `the page leaves the bar and the row of the chat key, no more (gap ${gap})`); }
+        if (m.scrollable) { const gap = m.bottomGap - m.chatLane; assert.ok(gap >= 5.5 && gap <= 6.5, label(id) + `last card ends right above the row of the chat key and the wallet strip (gap ${gap})`); }
       } else {
         const want = id === 'hunt' ? DESKTOP_BEFORE.hunt : DESKTOP_BEFORE.left;
         assert.ok(PLATE.has(id) ? m.left === m.right && vp.width - m.left * 2 === 480 : want.includes(m.left) && want.includes(m.right), label(id) + `desktop side margins unchanged (${m.left}/${m.right})`);

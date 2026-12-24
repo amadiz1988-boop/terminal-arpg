@@ -4,6 +4,7 @@
 //   改前：旁邊帶獵鷹的人放閃電衝擊、獵鷹突擊，帶狼的人放狼襲、狼咬，對象不在 → 原廠直接讀對象的位置丟錯 → 舞台退出，玩家看到「地圖準備中」。
 //     大地尖刺（巫師常用，很多怪也會放）打中畫面上任何一個目標就丟錯；傭兵的怒爆槍、風車突進、深淵之中（詩人＋舞孃）有人放就丟錯；十個狀態沒帶秒數時丟錯。
 //   改後：每一種事件 × 誰在誰不在 × 全部技能編號都不丟錯；只少了寵物飛撲那一段，傷害、技能、特效和沒帶寵物的人放的一模一樣；對象在的時候和原廠一模一樣。
+// 12/25 另加一條收尾：陷阱那類 3D 模型還沒載好就被收掉，之後載好的緩衝區與貼圖沒有人刪，要等瀏覽器回收才還（不會一直漲，但手機晚還）；貼圖晚到的那一刻還會丟錯。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -82,6 +83,18 @@ void test('特效：改前四個會丟錯（大地尖刺、地面瞄準圈、風
 });
 void test('技能表：改前傭兵的怒爆槍是空的一列（詠唱、施放都會丟錯）；改後沒有空的列，它和騎士的怒爆槍同一列', async () => {
   const rows = async code => (await load(SKILL, code, { SK: SkillId })).default, was = await rows(read(SKILL)), now = await rows(crashFill(SKILL, read(SKILL))), empty = T => Object.keys(T).filter(k => !T[k]); assert.deepEqual(empty(was), [String(SkillId.ML_BRANDISH)]); assert.deepEqual(empty(now), []); assert.equal(now[SkillId.ML_BRANDISH], now[SkillId.KN_BRANDISHSPEAR]); assert.deepEqual(Object.keys(now), Object.keys(was));
+});
+// ---- 3D 模型的地面技能（陷阱那類，Renderer/Effects/RsmEffect.js 整支檔真的跑）：模型檔、兩張貼圖幾時到由這裡決定。回：到齊了幾件之後收掉（gone；不給＝不收），最後還留著幾個緩衝區、幾張貼圖
+async function model(code, gone = Infinity) {
+  const wait = [], live = { buf: 0, tex: 0 }, later = f => wait.push(f), gl = { createBuffer: () => { live.buf++; return {}; }, deleteBuffer: b => { live.buf -= b ? 1 : 0; }, deleteTexture: t => { live.tex -= t ? 1 : 0; }, bindBuffer() {}, bufferData() {} };
+  const Model = function () { return { nodes: [loose(), loose()], instances: [loose()], textures: ['a', 'b'], animLen: 0, frameRatePerSecond: 30, createInstance() {} }; }; assert.equal(code.split('compileNodeLocal(self._scratch, nodes[ni])').length, 2);
+  const { default: Rsm } = await load(RSM, code.replace('compileNodeLocal(self._scratch, nodes[ni])', '({ [ni]: new Float32Array(18) })'), { Model, Client: { getFile: (_, done) => later(() => done({})), loadFile: (_, done) => later(() => done({})) }, WebGL: { texture: (_, data, done) => later(() => { live.tex++; done({ data }); }) } });
+  const it = new Rsm({ Inst: { position: [1, 2, 3], startTick: 0 }, effect: { file: 'trap' } }); it.init(gl, 0); let n = 0; const errors = []; for (; wait.length; n++) { if (n === gone) it.free(gl); try { wait.shift()(); } catch (e) { errors.push(e.message); } } if (gone >= n && gone < Infinity) it.free(gl); return { n, ready: Boolean(it.ready), errors, ...live };
+}
+const RSM = 'Renderer/Effects/RsmEffect.js', leaky = async code => { const { n } = await model(code), bad = []; for (let k = 0; k <= n; k++) { const r = await model(code, k); if (r.buf || r.tex || r.ready || r.errors.length) bad.push(k); } return bad; };
+void test('3D 模型的地面技能：還沒載好就收掉，之後到的不留東西、不丟錯；改前兩樣都有。沒收掉的照原廠', async () => {
+  const raw = read(RSM), now = crashFill(RSM, raw), whole = await model(raw); assert.deepEqual(whole, { n: 5, ready: true, errors: [], buf: 1, tex: 2 }, '模型、兩個貼圖檔、兩張貼圖'); assert.deepEqual(await model(now), whole); assert.deepEqual(await model(raw, 0), { n: 5, ready: true, errors: [], buf: 1, tex: 2 }, '改前：收掉之後才載好，全部留著'); assert.deepEqual((await model(raw, 3)).errors, Array(2).fill("Cannot set properties of undefined (setting 'texture')"), '改前：模型建好、貼圖還在路上時收掉，貼圖到了就丟錯');
+  assert.deepEqual(await leaky(raw), [0, 1, 2, 3, 4], '改前：只有全部載好才收得乾淨'); assert.deepEqual(await leaky(now), []); for (const [anchor, to] of CRASH_SWAPS[RSM]) assert.ok((await leaky(now.replace(to, raw.match(anchor)[0]))).length > 0, `少了 ${to.trim()} 沒有紅`);
 });
 void test('只換這幾行，對不上就停下來；少換任何一行都會紅', async () => {
   for (const f of Object.keys(CRASH_SWAPS)) { const raw = read(f); assert.notEqual(crashGuard.transform(raw, `E:/x/vendor/rbl/${f}`), raw); for (const [anchor] of CRASH_SWAPS[f]) assert.throws(() => crashFill(f, raw.replace(anchor, 'X')), /anchor moved/); } assert.equal(crashGuard.transform('x', 'E:/x/vendor/rbl/Engine/MapEngine/Skill.js'), null);

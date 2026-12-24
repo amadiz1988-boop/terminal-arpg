@@ -5,7 +5,7 @@ import {createTradeQueue, stopWhenAway} from './trade-queue.mjs';
 import {createTradeList} from './trade-list.mjs';
 import {setItemLock, withLock} from './item-lock.mjs';
 import {ReasonText} from './reason-text.generated.mjs';
-import {itemIcon, displayItem} from './krm-frozen-shared.mjs';
+import {itemIcon, displayItem, lateNames} from './krm-frozen-shared.mjs';
 
 // What the player asked for on the home, kept until the service it opened is ready. Opening any service another way forgets it.
 let wish = null;
@@ -21,6 +21,7 @@ export function mountTidyCard(card) {
   if (!store) return () => {}; // a page from before this card
   document.addEventListener('click', event => { if (event.target.closest?.('[data-tab]')) wish = null; }, true);
   sell.addEventListener('click', () => ask('MERCHANT')); store.addEventListener('click', () => ask('KAFRA'));
+  icons.dataset.noDetail = ''; // a glance, not a list: no item window from the home
   let shown = '';
   return state => {
     const rows = junkRows(state?.inventory), used = state?.derived?.inventorySlots, max = state?.derived?.inventoryMaxSlots, known = Array.isArray(state?.inventory);
@@ -32,7 +33,7 @@ export function mountTidyCard(card) {
 }
 
 // 販賣 in the merchant's frame (merchant-frozen-ui.mjs): the shared list over Native's sell rows, junk ticked. update() on every update of the controller; close() with the service.
-export function createSellPart(controller) {
+export function createSellPart(controller, leave = () => window.ServiceEntryContext?.close()) {
   const shop = () => (controller.snapshot?.available && controller.snapshot.shops?.length === 1 ? controller.snapshot.shops[0] : null);
   const part = {onDone() {}, close() { queue.stop('已停止'); unwatch(); }, get running() { return queue.running; }};
   const queue = createTradeQueue({controller, changed: state => { list.progress(state); if (!state.running && state.done) part.onDone(); }, say: code => ReasonText.display(code, 'serviceEntry', ''),
@@ -40,8 +41,14 @@ export function createSellPart(controller) {
     most: () => controller.snapshot?.batchMax,
     submit: picks => (picks.length > 1 ? controller.submit(shop(), picks, 'SELL') : controller.submit(shop(), picks[0].row, 'SELL', picks[0].quantity))});
   const unwatch = stopWhenAway(queue);
-  const list = createTradeList({verb: '賣出', first: '雜物', lock: setItemLock, start: lines => queue.start(lines), stop: () => queue.stop('你按了停止'), done: () => window.ServiceEntryContext?.close()});
+  const list = createTradeList({verb: '賣出', first: '雜物', lock: setItemLock, start: lines => queue.start(lines), stop: () => queue.stop('你按了停止'), done: leave});
   part.element = list.element;
-  part.update = () => { queue.step(); if (!queue.running && shop()) list.setLines(sellLines((controller.snapshot.inventory ?? []).map(row => withLock(displayItem(row))), shop().sell)); };
+  const show = () => {
+    if (queue.running || !shop()) return;
+    const lines = sellLines((controller.snapshot.inventory ?? []).map(row => withLock(displayItem(row))), shop().sell);
+    list.setLines(lines); askNames(lines);
+  };
+  const askNames = lateNames(show);
+  part.update = () => { queue.step(); show(); };
   return part;
 }

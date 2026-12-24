@@ -232,6 +232,11 @@
    "why": "item_lock: failed durable terminal confirmation precedes the favorite change (odin_eye shape); fallback rejects only the command row, with the slot unchanged."
   },
   {
+   "key": "src/map/persistent_agent_runtime.cpp::portable_load_drop::persistent_agent_state_cancel_service_command::reason",
+   "rule": "R0",
+   "why": "portable_transact still waits for its extension storage (STORAGE_LOADING); nothing has moved"
+  },
+  {
    "key": "src/map/persistent_agent_service.cpp::restore_service_entry_interrupted::fail_service::SERVICE_ENTRY_RESTART_INTERRUPTED",
    "rule": "R1:MOVE",
    "why": "contract §3.7 E2: service_enter has only teleport/walk; a restart never repeats the warp"
@@ -625,6 +630,11 @@
    "key": "src/map/persistent_agent_service.cpp::process_service_enter::persistent_agent_state_cancel_service_command::SERVICE_CANCEL_COMMAND_UPDATE_FAILED",
    "rule": "R0",
    "why": "N3a-Q Q2 G7: task_phase just written approach; nothing moved"
+  },
+  {
+   "key": "src/map/persistent_agent_service.cpp::portable_execute::persistent_agent_state_cancel_service_command::failure",
+   "rule": "R0",
+   "why": "refused before the first item or Zeny moved; an unverified result takes the UNKNOWN close instead"
   },
   {
    "key": "src/map/persistent_agent_service.cpp::tick_service_entry::persistent_agent_state_cancel_service_command::SERVICE_EXECUTING_CAS_FAILED",

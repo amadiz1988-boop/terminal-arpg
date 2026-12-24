@@ -592,7 +592,7 @@ const BAD = {
   primeNoHero: [mutant(STAGE, '    Session.Entity ??= new Entity();', '    void 0;'), null, primeFresh], // D31 r9: anchor text only (stale since #838)
   primeKeepsDrawn: [mutant(STAGE, 'parked = true; drawn = 0; // ready()', 'parked = true; // ready()'), null, primeThenBase],
   primeNotParked: [mutant(STAGE, 'map = name; ready = false; parked = true;', 'map = name; ready = false; parked = false;'), null, primeFresh],
-  primeNeverReady: [mutant(STAGE, '      ready = true; looks = preloadLooks({ rows: name', '      looks = preloadLooks({ rows: name'), null, primeThenBase], // D31 r9: anchor text only (stale since #838)
+  primeNeverReady: [mutant(STAGE, '      ready = true; looks = preloadLooks({ rows: hubRows(name', '      looks = preloadLooks({ rows: hubRows(name'), null, primeThenBase], // D31 r9: anchor text only (stale since #838)
   primeFadesToBlack: [mutant(STAGE, '    Background.reveal = true; // nothing', '    Background.reveal = false; // nothing'), null, primeThenBase], // D31 r9: anchor text only (stale since #838)
   otherLoadKept: [mutant(STAGE, '    if (MapRenderer.loading && map !== frame.map) MapRenderer.cancelLoad();\n', ''), null, otherBaseWhilePriming],
   stateIgnoresMap: [mutant(STAGE, "mapState: name => (map !== name ? null :", 'mapState: name => (false ? null :'), null, primeUnknown],

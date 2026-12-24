@@ -134,7 +134,7 @@
     const source = { live: options.live ?? (() => null), selfId: options.selfId ?? (() => null), observed: options.observed ?? (() => true), position: options.position ?? (() => null), sight: options.sight ?? (() => null) };
     const reduceMotion = () => { try { return Boolean(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches); } catch { return false; } };
     const st = { opened: false, wanted: false, destroyed: false, sightAt: null, t0: -1e9, closeAt: null, field: null, tex: null, frame: null, under: null, over: null, fx: null, rbl: null, rblShown: false, rblSize: '', damage: null, damageSize: '', post: null, observer: null, resize: null, taken: [], flyers: [], dust: newDustPool(), dustLive: 0, dustAt: 0, debris: [], runes: [], lastR: 0, lastKill: -1e9, size: '', dpr: 1, frames: 0, hold: null, hint: null, hintTimer: null, waitPct: -1, mask: '', maskOp: '', full: false, view: { x: 0, y: 0, minX: 0, minY: 0, maxX: 0, maxY: 0 }, clip: null, halfClip: '', cwRev: '', cwRevOf: null, battle: null, layout: { w: 0, h: 0, left: 0, top: 0 },
-      settled: false, still: false, sized: { size: null }, heard: [], heardAt: -Infinity }; // g211-fps-covered：過場走完的那一格起，沒變就不做（frame）；舞台收過的大小與音量（showLegacy）
+      settled: false, still: false, sized: { size: null }, heard: [], heardAt: -Infinity, unseen: null }; // g211-fps-covered：過場走完的那一格起，沒變就不做（frame）；舞台收過的大小與音量（showLegacy）
     let damageActive = false, damageIdentity = null;
     function resetDamageWindow() { damageActive = false; safe(options.clearDamage); }
     function syncDamageWindow() {
@@ -223,7 +223,7 @@
       if (!st.field || st.size !== key) { st.field = buildField(m.w, m.h); st.tex = buildTextures(st.field, makeCanvas); st.size = key; }
     }
     function prepare() {
-      st.settled = st.still = false;
+      st.settled = st.still = false; hideFrom(null);
       const m = measure();
       if (!(m.w > 40 && m.h > 40)) return false;
       warm(m);
@@ -371,7 +371,11 @@
       for (let i = 0; i < asks.length; i++) { const now = asks[i](); if (now !== st.heard[i]) { st.heard[i] = now; changed = true; } }
       return changed;
     }
+    // 半開走完：LOG 蓋著的那六成，舞台不畫（stage.unseen，odin-unseen.mjs）。一要動（往全開、關眼、換尺寸、藏起來）就先還回去，舞台下一格就是整張。
+    const HIDDEN_GAP = 34; // 裝置點：odin-unseen.mjs 的 MARGIN 32＋畫布取整
+    function hideFrom(list) { if (st.unseen === list) return; st.unseen = list; safe(() => st.rblStage?.unseen?.(list)); }
     function hideLegacy() {
+      hideFrom(null);
       st.sized.size = null; st.heardAt = -Infinity; // 下次露出來一定重說
       if (st.rbl) st.rbl.hidden = true;
       st.rblSize = ''; win.classList.remove('odin-eye-bleed'); // U1: the titlebar glass comes back with the hidden scene
@@ -508,7 +512,7 @@
     const { postStart, postFrame, postEnd } = root.roOdinEyePost.create({
       root, doc, win, log, makeCanvas, reduceMotion, st, duration: DUR,
     });
-    const { syncView, revealClip, fullClip, debrisOf, showBattle, battleRows, hideBattle, shownRatio, FULL_GONE } = root.roOdinEyePost.full({ doc, log, win, st, sm, // 全開的視角／裁切／碎片／戰鬥訊息窗；時間軸仍是這裡的 progress
+    const { syncView, revealClip, fullClip, hiddenTriangles, debrisOf, showBattle, battleRows, hideBattle, shownRatio, FULL_GONE } = root.roOdinEyePost.full({ doc, log, win, st, sm, // 全開的視角／裁切／碎片／戰鬥訊息窗；時間軸仍是這裡的 progress
       statsOf: () => options.stats ?? doc.querySelector?.('.hunt-stats-window'), fullK: (t) => fullK(t), at: () => st.t0 + progress(now()), breakT: (s) => breakT(s) });
 
     // The eye outlives anything FX does while reporting a fault.
@@ -562,7 +566,7 @@
       if (!was || (th !== st.buttonTheme && !doc.documentElement?.classList?.contains('odin-fs'))) paintButton(th);
       if (!was) applyMask(t);
       const rbl = legacy();
-      if (rbl) showLegacy(rbl, t); else { hideLegacy(); const stage = st.opened ? safe(options.legacyScene) : null; if (stage?.active?.() === true) stage.size(st.layout.w, st.layout.h, st.sceneDpr, st.view.x, st.view.y); } // D: a loading map gets the panel (projection) unseen
+      if (rbl) { showLegacy(rbl, t); hideFrom(rbl.unseen && was && !st.full && st.clip === st.halfClip ? hiddenTriangles(HIDDEN_GAP / st.sceneDpr) : null); } else { hideLegacy(); const stage = st.opened ? safe(options.legacyScene) : null; if (stage?.active?.() === true) stage.size(st.layout.w, st.layout.h, st.sceneDpr, st.view.x, st.view.y); } // D: a loading map gets the panel (projection) unseen
       drawUnder(t);
       if (!was || !st.still) { drawOver(t, th); captureText(t); } // still：走完了、上層是空的（只有全開會）、沒有亮著的光束也沒有抓著的字——這時光束與抓字只會被這兩支自己點起來
       postFrame(t, th);
@@ -639,7 +643,7 @@
     }
     function full() {
       if (st.destroyed || !st.opened || st.full || st.closeAt !== null) return;
-      const t = now(); motionValue = progress(t); motionAt = t; motionRate = 1; st.full = true; remember(2); // 從半開目前位置接續、時間軸終點延長：同一個 rAF 把前沿推到整窗
+      hideFrom(null); const t = now(); motionValue = progress(t); motionAt = t; motionRate = 1; st.full = true; remember(2); // 從半開目前位置接續、時間軸終點延長：同一個 rAF 把前沿推到整窗
       for (const s of st.field.shards) if (!s.rev) st.debris.push(debrisOf(s));
       win.classList.add('odin-eye-full'); showBattle(); schedule(); paintButton(null);
     }

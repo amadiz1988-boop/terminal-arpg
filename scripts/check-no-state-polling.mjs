@@ -194,6 +194,8 @@ export const PANEL_FETCH_BASELINE = Object.freeze({
   // 上鎖星號：玩家按一次送一次 POST /api/item-action（和 app.js 使用／穿脫同一支），不讀狀態、沒有計時器。
   "ops/ro-stack/dashboard/item-lock.mjs": 1,
   "ops/ro-stack/dashboard/kafra-ui.mjs": 3,
+  // 隨身倉庫／商店：開窗或交易送一次指令；收到伺服器「有新內容」的通知才讀一次 GET /api/portable（商人換分類再讀一次）。沒有計時器重讀。
+  "ops/ro-stack/dashboard/portable-session.mjs": 6,
   // +1 G8L-211 #537 眾神殿：貢獻鈕的代幣圖 img src（靜態素材，同 top-bar.css 那張），不是狀態讀取、沒有計時器。
   "ops/ro-stack/dashboard/lobby-stage.mjs": 1,
   // #760 奧丁之眼全開的延遲 ms：照原廠 NetworkManager.js:639-644 每 10 秒 CZ_REQUEST_TIME 量往返，改用 0 DB 的 GET /api/probe；

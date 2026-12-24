@@ -27,7 +27,10 @@ const loadVersions = (source = VERSIONS) => import(`data:text/javascript;base64,
   .replace("'./rbl-client-static.mjs'", `'${pathToFileURL(path.join(DASH, 'rbl-client-static.mjs')).href}'`)).toString('base64')}`);
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-const settle = async () => { for (let i = 0; i < 30; i++) await new Promise(resolve => setImmediate(resolve)); };
+// sweep() 在背景跑、每個檔算一次雜湊（執行緒池，機器忙時會慢）：還有雜湊在算就重數，30 輪都沒有才算停了。
+let digesting = 0;
+const countedCrypto = { subtle: { digest: async (...args) => { digesting += 1; try { return await webcrypto.subtle.digest(...args); } finally { digesting -= 1; } } } };
+const settle = async () => { for (let idle = 0; idle < 30; idle = digesting ? 0 : idle + 1) await new Promise(resolve => setImmediate(resolve)); };
 
 // 假的 http response：記下 writeHead／setHeader／end。
 function fakeResponse() {
@@ -173,7 +176,7 @@ function swWorld(net, source = SW, hold = null) {
     return answer instanceof Response ? answer : new Response(null, { status: 404 });
   };
   const self = { addEventListener: (type, fn) => { handlers[type] = fn; }, location: { origin: ORIGIN }, skipWaiting() {}, clients: { claim: async () => {} } };
-  runInNewContext(source, { self, caches, fetch, crypto: webcrypto, TextEncoder, Response, Request, Headers, URL, Uint8Array, JSON, Object, Map, Set, Promise, String, Number, Math, Error, decodeURIComponent, console });
+  runInNewContext(source, { self, caches, fetch, crypto: countedCrypto, TextEncoder, Response, Request, Headers, URL, Uint8Array, JSON, Object, Map, Set, Promise, String, Number, Math, Error, decodeURIComponent, console });
   const waits = [];
   async function request(pathname, { mode = 'cors', method = 'GET', range = null } = {}) {
     const headers = new Headers(range ? { range } : {});
@@ -392,7 +395,7 @@ async function warmRules(source = SW) {
 
 // SW 與伺服器的 key 一致（同一張表才查得到）。
 async function keyParity(mod, source = SW) {
-  const context = { self: { addEventListener() {}, location: { origin: ORIGIN } }, caches: fakeCaches(), crypto: webcrypto, TextEncoder, URL, decodeURIComponent, String };
+  const context = { self: { addEventListener() {}, location: { origin: ORIGIN } }, caches: fakeCaches(), crypto: countedCrypto, TextEncoder, URL, decodeURIComponent, String };
   runInNewContext(`${source}\n;globalThis.__key = assetKey; globalThis.__shard = shardOf;`, context);
   for (const pathname of ['/ro/client/npcs/a b/x.png', '/ro/client/npcs/a%20b/x.png', `/ro/client/rbl/data/Texture/${encodeURIComponent('±â')}/A.BMP`, '/ro/client/rbl/BGM/01.MP3',
     `/ro/client/sfx/${encodeURIComponent('_hit_권총.wav')}`, '/ro/client/fx/%2541.wav', '/ro/client/bad/%E0%A4%A.png', '/assets/ui-themes/X.PNG', '/ro/client/rbl/data/a%5Cb.spr']) {
