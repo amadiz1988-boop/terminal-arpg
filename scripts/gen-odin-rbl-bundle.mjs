@@ -229,18 +229,18 @@ export const composerCanvas = { name: 'g8l-composer-canvas', transform(code, id)
   if (code.split(anchor).length !== 2) throw new Error('EntityComposer.js: composite canvas anchor moved');
   return `let g8lComposeCanvas = null;\n${code.replace(anchor, "canvas: gl ? (g8lComposeCanvas ??= document.createElement('canvas')) : document.createElement('canvas'),")}`;
 } };
-// G8L-211 g211-fps-main（12/24）：玩家換動作時能精確疊的就在陣列裡疊好上傳，不碰 2D 畫布，理由與做法在 odin-rbl-uploads.mjs stackLayers；不能的照原廠用畫布疊，iPhone 的引擎再讀回來留著（keptStack）。接在 composerCanvas 後面。vendor 檔不動。
+// G8L-211 g211-fps-main、g211-fps-actors（12/24）：玩家換動作時在陣列裡疊好上傳，不碰 2D 畫布，理由與做法在 odin-rbl-uploads.mjs stackLayers；只有沒帶調色盤的照原廠用畫布疊。接在 composerCanvas 後面。vendor 檔不動。
 export const COMPOSER_STACK_SWAPS = Object.freeze([
-  [/\t\tif \(entry\.canvas\.width !== width \|\| entry\.canvas\.height !== height\) \{/, '\t\tconst g8lPixels = gl && (g8lStackLayers(work.layers, minX, minY, width, height) ?? g8lKeptStack(key));\n\t\tif (!g8lPixels && (entry.canvas.width !== width || entry.canvas.height !== height)) {'],
+  [/\t\tif \(entry\.canvas\.width !== width \|\| entry\.canvas\.height !== height\) \{/, '\t\tconst g8lPixels = gl && g8lStackLayers(key, work.layers, minX, minY, width, height);\n\t\tif (!g8lPixels && (entry.canvas.width !== width || entry.canvas.height !== height)) {'],
   [/\t\tentry\.ctx\.clearRect\(0, 0, width, height\);\n\t\tfor \(const layer of work\.layers\) \{/, '\t\tif (!g8lPixels) entry.ctx.clearRect(0, 0, width, height);\n\t\tfor (const layer of g8lPixels ? [] : work.layers) {'],
-  [/\t\t\tgl\.texImage2D\(gl\.TEXTURE_2D, 0, gl\.RGBA, gl\.RGBA, gl\.UNSIGNED_BYTE, entry\.canvas\);/, '\t\t\tif (g8lPixels || g8lReadsBack) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, g8lPixels || g8lKeepStack(key, entry.ctx.getImageData(0, 0, width, height)));\n\t\t\telse gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, entry.canvas);'],
+  [/\t\t\tgl\.texImage2D\(gl\.TEXTURE_2D, 0, gl\.RGBA, gl\.RGBA, gl\.UNSIGNED_BYTE, entry\.canvas\);/, '\t\t\tif (g8lPixels) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, g8lPixels);\n\t\t\telse gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, entry.canvas);'],
   // 換動作時兩張輪流，不改這一格已經畫過的那張：人物影子一開格就先用上一格疊好的那張畫剪影（odin-actor-shadow.mjs paint），場景畫到一半再改同一張，iPhone 的 ANGLE Metal
   // 只好把場景那一趟切斷，整張顏色和深度存出去再讀回來（TextureMtl.mm GetBlitCommandEncoderForResources）。以前 24 人混戰每格切斷 0.9 次、只有主角 0.3 次。每個玩家多一張約 35 KB，和原本那張一起放掉。
   [/\t\t\} else \{\n\t\t\tentry\.lastUsed = now;\n\t\t\}/, '\t\t} else {\n\t\t\tentry.lastUsed = now;\n\t\t\tif (gl && g8lTurns.on) [entry.texture, entry.g8lOther] = [entry.g8lOther ?? gl.createTexture(), entry.texture];\n\t\t}'],
   [/\t\tctx\.deleteTexture\(entry\.texture\);/, '\t\tctx.deleteTexture(entry.texture);\n\t\tif (entry.g8lOther) ctx.deleteTexture(entry.g8lOther);'],
   [/for \(const cached of cache\.values\(\)\) cacheGL\.deleteTexture\(cached\.texture\);/, 'for (const cached of cache.values()) for (const t of [cached.texture, cached.g8lOther]) if (t) cacheGL.deleteTexture(t);'],
 ]);
-export const composerStackFill = code => `import { keepStack as g8lKeepStack, keptStack as g8lKeptStack, readsBack as g8lReadsBack, stackLayers as g8lStackLayers, TURNS as g8lTurns } from '../../../../odin-rbl-uploads.mjs';\n${swapped('Renderer/Entity/EntityComposer.js', COMPOSER_STACK_SWAPS, code)}`;
+export const composerStackFill = code => `import { stackLayers as g8lStackLayers, TURNS as g8lTurns } from '../../../../odin-rbl-uploads.mjs';\n${swapped('Renderer/Entity/EntityComposer.js', COMPOSER_STACK_SWAPS, code)}`;
 export const composerStack = swapPlugin('g8l-composer-stack', 'Renderer/Entity/EntityComposer.js', composerStackFill);
 // G8L-211 記憶體第三批 6：Damage.init 兩色各六張訊息畫布上傳成貼圖後（Damage.js:195-255），讀者只讀 .canvas.width／height（:383-428）。
 // 上傳後只留寬高，畫布放掉；數字幀（skinData.numbers，:437、:460 仍取用）不動。vendor 檔不動。
