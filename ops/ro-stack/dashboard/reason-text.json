@@ -380,6 +380,9 @@
   "NPC_SELECT_CONFIRM_FAILED": "尚未能確認對話選項的結果，請先核對對話內容，勿重送",
   "NPC_SELECT_FAILED": "對話選項未能送交處理，請先核對目前對話選項",
   "PARTY_MEMBERSHIP_OR_NATIVE_REJECT": "尚未加入隊伍，或伺服器目前不允許傳送隊伍訊息",
+  "PORTABLE_BUSY": "角色正在補給或使用其他服務，請稍後再試",
+  "PORTABLE_MAP_CHANGING": "角色正在換地圖，請稍後再試",
+  "PORTABLE_SERVICE_OFF": "隨身倉庫和商店目前沒有開放",
   "PRIVATE_TARGET_UNAVAILABLE_OR_REJECTED": "私人訊息的對象目前無法接收，或伺服器拒絕傳送",
   "QUARANTINE_IDLE_RECOVERY_CONFIRM_FAILED": "尚未能確認角色已復原為待機中，請先核對角色狀態",
   "QUARANTINE_IDLE_RECOVERY_VALIDATION_FAILED": "角色尚未通過安全復原檢查，暫時無法回到待機中",
@@ -751,10 +754,7 @@
  },
  "scopes": {
   "portable": {
-   "PORTABLE_SERVICE_OFF": "隨身倉庫和商店目前沒有開放",
    "SERVICE_CHARACTER_DEAD": "角色倒下了，復活後再試",
-   "PORTABLE_MAP_CHANGING": "角色正在換地圖，請稍後再試",
-   "PORTABLE_BUSY": "角色正在補給或使用其他服務，請稍後再試",
    "STORAGE_NOT_READY": "倉庫還在存檔，請稍後再試",
    "STORAGE_OPEN_REJECTED": "倉庫沒有打開，東西沒有動，請再試一次",
    "STORAGE_FULL": "倉庫沒有空格了",

@@ -49,7 +49,7 @@ test('the last content pushed is the window, though the hunting character has mo
 
 test('every code Native can answer has its sentence, without a word about weight', () => {
   for (const [code, text] of Object.entries(ReasonText.scope('portable'))) { assert.match(text, /[一-鿿]/); assert.doesNotMatch(text, /負重|[A-Z]{3,}/, code); }
-  for (const code of ['PORTABLE_SERVICE_OFF', 'PORTABLE_BUSY', 'STORAGE_NOT_READY', 'INVENTORY_CAPACITY_REJECTED', 'BUY_ITEM_OR_CAPACITY_REJECTED', 'ITEM_LOCKED', 'STORAGE_RESULT_UNKNOWN', 'STORAGE_LOADING']) assert.ok(ReasonText.scope('portable')[code], code);
+  for (const code of ['PORTABLE_SERVICE_OFF', 'PORTABLE_BUSY', 'STORAGE_NOT_READY', 'INVENTORY_CAPACITY_REJECTED', 'BUY_ITEM_OR_CAPACITY_REJECTED', 'ITEM_LOCKED', 'STORAGE_RESULT_UNKNOWN', 'STORAGE_LOADING']) assert.match(ReasonText.known(code, 'portable') ?? '', /[一-鿿]/, code);
 });
 
 // The page: what it sends goes through the server's own check, the answer comes as a pushed row, the content as a notice and one read.
