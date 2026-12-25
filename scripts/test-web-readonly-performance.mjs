@@ -30,7 +30,7 @@ function tracking(fetch) {
   vm.runInContext(text, c);
   return c;
 }
-const catalogs = ['/ro/client/showcase/manifest.json', '/ro/data/skill-trees.json', '/ro/data/map-info.json', '/skill-tree-layouts.json', '/skill-ui-assets.json'];
+const catalogs = ['/ro/client/showcase/manifest.json', '/ro/data/skill-trees.json', '/ro/data/map-info.json', '/skill-tree-layouts.json', '/skill-ui-assets.json', '/ro/data/town-faces.json', '/ro/data/town-locals/geffen.json'];
 
 for (const url of catalogs) test(`readonly ${url} supports ETag validation without immutable stale data`, () => {
   const send = (body, tag, method = 'GET') => {
