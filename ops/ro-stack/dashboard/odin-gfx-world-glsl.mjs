@@ -55,7 +55,7 @@ export function worldGround({ vs, fs }) {
 const MODEL_READ = 'vec4 f = texelFetch(uG211Vtx, ivec2(gl_VertexID % uG211VtxW, gl_VertexID / uG211VtxW), 0) * 255.0;';
 const SPREAD = '0.0010'; // 柔邊寬度：四個點相距 0.8 點（影子圖 1536）；再開，平滑的水面上會看到一粒一粒的點
 const MODEL_VS = [
-  'uniform vec2 uG211AtlasPx; uniform vec4 uG211SunD, uG211Bk, uG211Cloud; uniform vec3 uG211MSun, uG211MSky, uG211LampK, uG211GlowK, uG211ShK; uniform highp mat4x3 uG211ShM, uG211ShN; uniform sampler2D uG211Noise, uG211Atlas; uniform bool uFogUse; uniform float uFogNear, uFogFar;',
+  'uniform vec2 uG211AtlasPx; uniform vec4 uG211SunD, uG211Bk, uG211Cloud; uniform vec3 uG211MSun, uG211MSky, uG211LampK, uG211GlowK, uG211ShK; uniform vec2 uG211Even; uniform highp mat4x3 uG211ShM, uG211ShN; uniform sampler2D uG211Noise, uG211Atlas; uniform bool uFogUse; uniform float uFogNear, uFogFar;',
   'centroid out vec2 vG211A; out vec4 vG211B; out vec3 vG211H, vG211S, vG211N; out float vG211Fog; // 光影圖座標（小面＝負）；直射以外的光全部加好、直射要乘影子的那一份；燈的色相（大面才用）；影子圖座標：遠層、近層；霧',
   'void g211WorldVs() { vG211A = vec2(-1.0); vG211B = vec4(0.0); vG211H = vG211S = vG211N = vec3(0.0); if (uG211World < 0.5) return;',
   '  uvec4 e = g211E; if (vG211Cls.x > 2.5 && vG211Cls.z < 0.5 && (e.x & 16777216u) == 0u) vG211Cls.x = 0.0; // 燈柱不發光，只有燈頭；清單認得的燈罩玻璃（vG211Cls.z）一律亮',
@@ -65,13 +65,16 @@ const MODEL_VS = [
   '  float nl = max(0.0, (dot(n, uG211SunD.xyz) + uG211SunD.w) / (1.0 + uG211SunD.w)) * (1.0 - uG211Cloud.x * textureLod(uG211Noise, aPosition.xz * uG211Cloud.y + uG211Cloud.zw, 0.0).r), sky, own = 0.0;',
   '  if ((e.x & 33554432u) != 0u) { vG211A = (vec2(float(e.x & 4095u), float((e.x >> 12) & 4095u)) + 0.5) * uG211AtlasPx; vG211H = hue; sky = textureLod(uG211Atlas, vG211A, 0.0).r; } // 大面：天光、燈光由片段讀光影圖再加',
   '  else { vec3 q = vec3(float(e.x & 255u), float((e.x >> 8) & 255u), float((e.x >> 16) & 255u)) / 255.0; sky = own = q.x; lamp = hue * (uG211LampK * (q.y * q.y) + uG211GlowK * (q.z * q.z)); if (sky <= 0.0) nl = 0.0; }',
-  '  L += uG211MSky * (0.36 + 0.64 * own + (vG211A.x < 0.0 && vG211Cls.x > 0.5 && vG211Cls.x < 1.5 ? 0.1 * (1.0 - own) : 0.0)); // 0.36：最暗的角落也留一點，貼圖看得見；植物再多一點：葉子會透光，光線追蹤當它不透光，樹冠裡面會太黑',
+  '  L += uG211MSky * (0.36 + 0.64 * own + uG211Even.x * (1.0 - sky) + (vG211A.x < 0.0 && vG211Cls.x > 0.5 && vG211Cls.x < 1.5 ? 0.1 * (1.0 - own) : 0.0)); // 0.36：最暗的角落也留一點，貼圖看得見；植物再多一點：葉子會透光，光線追蹤當它不透光，樹冠裡面會太黑',
   '  vG211S = uG211ShM * vec4(aPosition, 1.0); vG211N = uG211ShN * vec4(aPosition, 1.0); vec2 b = abs(vG211S.xy - 0.5); float v = uG211ShK.z < 0.5 ? 1.0 : max(uG211ShK.y, smoothstep(0.44, 0.49, max(b.x, b.y))); // v：幾成不看影子圖（陰雨天、範圍外、還沒有圖）→ 用這裡開不開闊代替',
-  '  vG211B = vec4(L + uG211MSun * (nl * v * smoothstep(0.1, 0.5, sky)) + lamp, nl * (1.0 - v)); }',
+  '  vec3 a = L + uG211MSun * (nl * v * smoothstep(0.1, 0.5, sky)), c = a + uG211MSun * (nl * (1.0 - v)); // 這一面在影子裡、曬到太陽，各吃到幾倍的光；大面的天光片段才加：影子照這個角落、曬到的照最開闊的地方算',
+  '  vec2 m = vec2(max(a.r, max(a.g, a.b)), max(c.r, max(c.g, c.b))); if (vG211A.x >= 0.0) m += 0.64 * uG211MSky.g * vec2(sky, 1.0);',
+  '  vec2 t = m - uG211Even.y * max(m - vec2(0.92, 1.02), 0.0); // 影子裡超過 0.92 倍、曬到的超過 1.02 倍的部分收掉幾成：帳篷布、淺色牆乘完不截成白，落影還是看得到；整面乘同一個數，貼圖的明暗對比不變',
+  '  vG211B = vec4(a * (t.x / max(m.x, 1e-4)) + lamp, nl * (1.0 - v) * (m.y > m.x + 1e-4 ? (t.y - t.x) / (m.y - m.x) : 1.0)); }',
 ].join(NL);
 const MODEL_FS = [
-  'uniform highp sampler2DArrayShadow uG211Sh; uniform sampler2D uG211Atlas; uniform vec3 uG211MSun, uG211MSky, uG211LampK, uG211GlowK; in float vG211Fog; centroid in vec2 vG211A; in vec4 vG211B; in vec3 vG211H, vG211S, vG211N;',
-  'vec3 g211World() { vec3 L = vG211B.rgb; if (vG211A.x >= 0.0) { vec3 q = textureLod(uG211Atlas, vG211A, 0.0).rgb; L += uG211MSky * (0.64 * q.x) + vG211H * (uG211LampK * (q.y * q.y) + uG211GlowK * (q.z * q.z)); }',
+  'uniform highp sampler2DArrayShadow uG211Sh; uniform sampler2D uG211Atlas; uniform vec3 uG211MSun, uG211MSkyB, uG211LampK, uG211GlowK; in float vG211Fog; centroid in vec2 vG211A; in vec4 vG211B; in vec3 vG211H, vG211S, vG211N;',
+  'vec3 g211World() { vec3 L = vG211B.rgb; if (vG211A.x >= 0.0) { vec3 q = textureLod(uG211Atlas, vG211A, 0.0).rgb; L += uG211MSkyB * (0.64 * q.x) + vG211H * (uG211LampK * (q.y * q.y) + uG211GlowK * (q.z * q.z)); }',
   `  if (vG211B.a > 0.0) { vec2 e = abs(vG211N.xy - 0.5); vec4 s = max(e.x, e.y) < 0.49 ? vec4(vG211N.xy, 1.0, vG211N.z) : vec4(vG211S.xy, 0.0, vG211S.z); s.xy += fract(gl_FragCoord.xy * 0.5) * ${SPREAD} - ${SPREAD} * 0.5; L += uG211MSun * (vG211B.a * texture(uG211Sh, s)); } return L; }`, // 近層有就用近層，一樣只查一次；相鄰 2×2 點各偏一點，合起來像查四次的柔邊
 ].join(NL);
 const LAMP_LIT = 'return lit + lamp * inv * smoothstep(0.5, 0.78, l) * uG211Night.w;', LAMP_WORLD = 'if (uG211World > 0.5) return lit + mix(vec3(1.0, 0.5, 0.16), vec3(1.0, 0.9, 0.62), smoothstep(0.3, 0.8, l)) * inv * (0.12 + 1.15 * smoothstep(0.12, 0.75, l)) * uG211Night.w;';
@@ -108,9 +111,9 @@ export function worldAnimated({ vs, fs }) {
 // ---- 不是每格跑的幾支 ----
 const HEAD = ['#version 300 es', 'precision highp float; precision highp sampler2DArrayShadow; precision highp sampler2DArray;'].join(NL), DITHER = 'float dither() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); } // 抖動：大片平滑的明暗不出現色階';
 // 間接光混成一張（光變了才跑）：天光、倍率、8 個時刻的反彈色（相鄰兩格混）、夜燈、整天亮的燈。uTiles：4×3 格 256²（0～7 反彈色、8 夜燈色相、9 整天亮的燈、10 倍率）
-export const COMPOSE_FS = [HEAD, 'in vec2 vUv; out vec4 o; uniform sampler2D uOpen, uLampI, uTiles; uniform vec3 uSky, uSun, uLamp, uGlow, uSlot; // uSlot：(前一個時刻, 後一個時刻, 比例)', DITHER,
+export const COMPOSE_FS = [HEAD, 'in vec2 vUv; out vec4 o; uniform sampler2D uOpen, uLampI, uTiles; uniform vec3 uSky, uSun, uLamp, uGlow, uSlot; uniform float uFill; // uFill：被擋住的地方多補幾成天光；uSlot：(前一個時刻, 後一個時刻, 比例)', DITHER,
   'vec3 tile(float k) { vec2 u = clamp(vUv, 0.002, 0.998); return texture(uTiles, vec2((mod(k + 0.5, 4.0) - 0.5 + u.x) * 0.25, (floor((k + 0.5) * 0.25) + u.y) / 3.0)).rgb; }',
-  'void main() { float s = texture(uOpen, vUv).r, d = (1.0 - s) * (1.0 - s), l = texture(uLampI, vUv).r; s += 0.28 * d * d * d * d; // 最暗的下限：東西貼地的地方不會全黑（s 大於 0.4 幾乎不變）'
+  'void main() { float s = texture(uOpen, vUv).r, d = (1.0 - s) * (1.0 - s), l = texture(uLampI, vUv).r; s += 0.28 * d * d * d * d + uFill * (1.0 - s); // 最暗的下限：東西貼地的地方不會全黑（s 大於 0.4 幾乎不變）'
   + NL + ' vec3 p = tile(uSlot.x), q = tile(uSlot.y), g = tile(9.0);',
   '  vec3 L = uSky * s * tile(10.0).r * 2.5 + uSun * mix(p * p, q * q, uSlot.z) + uLamp * tile(8.0) * l * l + uGlow * g * g; o = vec4(sqrt(L * 0.25) + (dither() - 0.5) / 1023.0, 1.0); }'].join(NL); // 存 √(光÷4)：暗處才夠細，最亮到 4（夜燈先除掉時段色）
 // 三張灰階疊在一起的檔 → 一張 16 位元的光影圖（載入時跑一次）

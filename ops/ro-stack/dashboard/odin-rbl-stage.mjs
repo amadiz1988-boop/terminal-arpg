@@ -327,10 +327,10 @@ function boot(aliases) {
   // R3: a map that is another map's copy (data/resnametable.txt; DBManager.js:591-597 loadTable -> DB.mapalias) reads that map's files: Legacy
   // hands its alias table to the thread at start (GameEngine.js:98 Thread.send('CLIENT_FILES_ALIAS', DB.mapalias)) and MapLoader.js:292-296 asks
   // data/<alias>. The stage runs no DB.init, so it hands the tree's scope.json rows (generator: mapAliases, the same parse) the same way.
-  Thread.send('CLIENT_FILES_ALIAS', aliases ?? {}); if (worldOn()) Thread.send('G8L_BAKE', WORLD_PACK.wide); // 世界光影包開著才說：頂點怎麼合併要和離線算的一樣（odin-rbl-worker-loads.mjs sharedVertices）
+  Thread.send('CLIENT_FILES_ALIAS', aliases ?? {}); const baked = worldOn(); if (baked) Thread.send('G8L_BAKE', { wide: WORLD_PACK.wide, maps: baked }); // 世界光影包開著才說：頂點怎麼合併要和離線算的一樣（odin-rbl-worker-loads.mjs sharedVertices）
   Renderer.gl = shellGl(getContext(Renderer.canvas, contextOptions())); countGl(Renderer.gl); sameUniforms(Renderer.gl); // G8L-211 crash-report: live textures / buffers (odin-hunt-diary.mjs), from the context's first object
   if (!Renderer.gl) throw new Error('WebGL is not available');
-  const most = texOn() ? texLimit(Renderer.gl) : 0; if (most) Thread.send('G8L_TEX', { limit: most, index: BAKE_INDEX, root: BAKE_ROOT }); // 場景貼圖包（odin-map-textures.mjs）：開著、顯示卡收 ASTC 才說
+  const drawn = texOn(), most = drawn ? texLimit(Renderer.gl) : 0; if (most) Thread.send('G8L_TEX', { limit: most, maps: drawn, index: BAKE_INDEX, root: BAKE_ROOT }); // 場景貼圖包（odin-map-textures.mjs）：開著、顯示卡收 ASTC 才說
   keepPrograms(Renderer.gl); // FPS-1（12/23）：同一支著色器一頁只編一次
   const draw = Renderer._render; // oxlint-disable-line typescript/unbound-method -- 存著原本的，用 .apply(this) 呼叫
   Renderer._render = function (...args) { const tick = this.tick, from = performance.now(); try { return draw.apply(this, args); } finally { if (this.tick !== tick) { busy = performance.now() - from; work += (busy - work) * 0.05; } } }; // 沒畫的那幾次（高更新率螢幕照 60 格限速）不算

@@ -11,7 +11,7 @@ import test from 'node:test';
 import { inspect, isDeepStrictEqual } from 'node:util';
 import { Worker } from 'node:worker_threads';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { BAKE_ROOT, TEX_PACK, texLimit, texOn, worldUrl } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { BAKE_ROOT, covers, TEX_PACK, texLimit, texOn, worldUrl } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { texOf } from '../ops/ro-stack/dashboard/odin-map-textures.mjs';
 import { openingPreloadList, texMedia } from '../ops/ro-stack/dashboard/opening-preload.mjs';
 import { CHUNK_SWAPS, groundUploadFill, modelFill } from './gen-odin-rbl-bundle.mjs';
@@ -36,7 +36,7 @@ const entry = { tex: { v: 1, ground: { file: 'm.g.bin', sha256: 'a'.repeat(64), 
 
 // ---- 背景執行緒：真的 MapLoader，跑完一張圖
 async function worker(src = SRC, o = {}) {
-  const { files, on = 4096 } = o, sheet = () => ('manifest' in o ? o.manifest : MANIFEST);
+  const { files, on = 4096, maps } = o, sheet = () => ('manifest' in o ? o.manifest : MANIFEST);
   const asked = [], fetched = [], signals = [], said = [], scope = { listeners: [], addEventListener(_, f) { this.listeners.push(f); }, postMessage(msg, moved = []) { said.push({ msg, moved }); } };
   globalThis.__g8lTexFiles = { filesAlias: {}, load(name, done) { asked.push(name); queueMicrotask(() => done(answer(name))); } };
   const answer = name => (name.endsWith('.rsw') ? { files: { gnd: 'm.gnd', gat: 'm.gat' }, models: [], water: { type: 0, level: 0, waveHeight: 0 }, compile: () => ({}) } : name.endsWith('.gat') ? { compile: () => ({}) }
@@ -45,7 +45,7 @@ async function worker(src = SRC, o = {}) {
   const { markVoid, oneLoadAtATime, ownedBuffers } = await import(dataUrl(src.loads)), tex = await import(dataUrl(src.tex));
   const fetch = async (url, { signal } = {}) => { fetched.push(url); signals.push(signal); await tick(); signal?.throwIfAborted(); if (url === 'index') return sheet() ? Response.json({ maps: Object.fromEntries(Object.keys(sheet().maps).map(m => [m, `${m}.1`])) }) : new Response('', { status: 500 }); if (url.startsWith(`${BAKE_ROOT}m/`)) { if (o.lost) return new Response('', { status: 404 }); return Response.json(sheet().maps[/m\/(.+)\.1\.json$/.exec(url)[1]]); } const b = files[url.split('/').pop().split('?')[0]]; if (b instanceof Error) throw b; return b ? new Response(b) : new Response('', { status: 404 }); };
   oneLoadAtATime(MapLoader); tex.packedTextures(scope, MapLoader, fetch); markVoid(MapLoader); // 同 Worker 入口的先後
-  if (on) for (const f of scope.listeners) f({ data: { type: 'G8L_TEX', data: { limit: on, index: 'index', root: BAKE_ROOT } } });
+  if (on) for (const f of scope.listeners) f({ data: { type: 'G8L_TEX', data: { limit: on, maps, index: 'index', root: BAKE_ROOT } } });
   const open = (name, want = MODELS.map(m => m.name)) => { const map = new MapLoader(), got = {}; map.onprogress = () => {}; map.ondata = (type, d) => { if (type === 'MAP_ANIMATED_MODEL') (got.moving ??= []).push(d); else got[type] = d; }; map._animatedModels = (o.moving ?? []).map(textures => ({ filename: 'a.rsm', textures, instances: [], nodes: [], box: { center: [], max: [], min: [], offset: [], range: [] } })); map.loadModels = () => map.mergeMeshes(want.map(n => ({ texture: T + n, mesh: new Float32Array(27) })), want.length * 27);
     const end = new Promise(ok => { map.onload = done => ok({ done, ...got }); }); map.load(name); return { map, end }; };
   return { tex, asked, fetched, signals, open, ownedBuffers, textures: () => asked.filter(n => n.startsWith(T) && !/water\d+\.jpg$/.test(n)).map(n => n.slice(T.length)) };
@@ -80,6 +80,8 @@ async function workerRules(src = SRC) {
     for (const [why, o, name] of [['沒開', { on: 0 }, 'm.rsw'], ['這張圖沒有包', {}, 'other.rsw'], ['清單抓不到', { manifest: null }, 'm.rsw'], ['自己那一筆抓不到', { lost: true }, 'm.rsw']]) {
       w = await worker(src, { files: good(), ...o }); r = await w.open(name).end; same(w.textures().toSorted(), [...GROUND, ...MODELS.map(m => m.name)].toSorted(), why); assert.ok(w.asked.indexOf(T + GROUND[0]) < w.asked.findIndex(n => /water\d+\.jpg$/.test(n)), `${why}：地面貼圖照樣先抓`); assert.equal(w.fetched.length, { 沒開: 0, 清單抓不到: 1 }[why] ?? 2); assert.ok(!r.MAP_GROUND.g8lAtlas && r.MAP_MODELS.infos.every(i => typeof i.texture === 'string'));
     }
+    // 只給幾張圖用（城鎮質感）：名單上的照用，別的圖連清單都不抓
+    w = await worker(src, { files: good(), maps: ['m'] }); r = await w.open('m.rsw').end; assert.ok(r.MAP_GROUND.g8lAtlas, '名單上的'); w = await worker(src, { files: good(), maps: ['other'] }); r = await w.open('m.rsw').end; assert.ok(!r.MAP_GROUND.g8lAtlas, '不在名單上'); assert.equal(w.fetched.length, 0);
     // 清單這次抓不到，下一張圖再問；包抓到一半換圖：前一張停掉（不補抓原本的圖、不送），後一張完整
     const o = { files: good(), manifest: null }; w = await worker(src, o); await w.open('m.rsw').end; o.manifest = MANIFEST; r = await w.open('m.rsw').end; assert.ok(r.MAP_GROUND.g8lAtlas, '清單補問到了');
     const said = []; console.warn = (...a) => said.push(a); w = await worker(src, { files: good() }); const a = w.open('m.rsw'); let first = null; void a.end.then(x => { first = x; }); for (let i = 0; i < 50 && !w.fetched.some(u => u.includes('m.g.bin')); i++) await tick(); r = await w.open('m.rsw').end; await tick(); same(w.signals.filter(Boolean).map(x => x.aborted), [true, true, true, true, false, false, false, false], '前一張抓到一半的停掉（自己那一筆＋三個檔）');
@@ -147,7 +149,7 @@ function switchRules() {
 }
 async function preloadRules(src = SRC) {
   const m = src === SRC ? { openingPreloadList, texMedia } : await import(dataUrl(src.preload.replaceAll(/(from |import\()'\.\//g, `$1'${home}/`))), rows = [['data/texture/%C2%BF%C3%B6/water300.jpg', 5], ['data/texture/a.bmp', 7], ['data/m.gnd', 3], ['data/m.rsw', 2]], asked = [];
-  const fetch = async url => { asked.push(url); return url.includes('/prefetch/') ? Response.json({ schema: 'odin-rbl-prefetch/2', files: rows }) : Response.json(url === 'index' ? { maps: { m: 'm', other: 'other' } } : MANIFEST.maps[url]); }, glsl = on => async () => ({ BAKE_INDEX: 'index', bakeEntryUrl: (index, map) => index?.maps?.[map] ?? null, texLimit, texOn: () => on, worldUrl });
+  const fetch = async url => { asked.push(url); return url.includes('/prefetch/') ? Response.json({ schema: 'odin-rbl-prefetch/2', files: rows }) : Response.json(url === 'index' ? { maps: { m: 'm', other: 'other' } } : MANIFEST.maps[url]); }, glsl = on => async () => ({ BAKE_INDEX: 'index', bakeEntryUrl: (index, map) => index?.maps?.[map] ?? null, covers, texLimit, texOn: () => on, worldUrl });
   const list = async (map, on, able) => (await m.openingPreloadList({ map, lobby: null, services: null, bake: null, fetch, tex: (name, o) => m.texMedia(name, { ...o, module: glsl(on), able: () => able }) })).map(i => [i.url.split('/').pop().split('?')[0], i.bytes]);
   const old = [['m.rsw', 2], ['m.gnd', 3], ['water300.jpg', 5], ['a.bmp', 7]]; same(await list('m', false, true), old, '沒開'); assert.ok(!asked.includes('index'), '沒開就什麼都不問'); same(await list('m', true, false), old, '不收 ASTC'); same(await list('other', true, true), old, '這張圖沒有包');
   same(await list('m', true, true), [['m.rsw', 2], ['m.gnd', 3], ['water300.jpg', 5], ['m.g.bin', 10], ['m.m.bin', 20], ['m.a.bin', 5]], '地面貼圖換成包，水面照舊');
@@ -155,11 +157,11 @@ async function preloadRules(src = SRC) {
 
 const MUTANTS = [ // [哪個檔, 原本, 改壞]
   ['tex', 'head.v !== TEX.v || ', ''], ['tex', ' || !TEX.formats[head.block]', ''], ['tex', 'if (at !== buffer.byteLength)', 'if (false)'], ['tex', 's.w <= limit && s.h <= limit', 'true'], ['tex', 'catch (error) { if (!signal', 'catch (error) { throw error; if (!signal'],
-  ['tex', 'if (!limit) return r;', ''], ['tex', 'stop?.abort(); stop = null;', ''], ['tex', 'entry.then(e => (e ? null : request.call(q, file)))', 'request.call(q, file)'], ['tex', 'entry.then(e => (e ? null : request.call(q, file)))', 'Promise.resolve(null)'], ['tex', 'at.get(file) ?? take.call(q, file)', 'at.get(file) ?? null'],
+  ['tex', 'if (!limit || !(maps === true || maps.includes(map))) return r;', ''], ['tex', ' || !(maps === true || maps.includes(map))', ''], ['tex', 'stop?.abort(); stop = null;', ''], ['tex', 'entry.then(e => (e ? null : request.call(q, file)))', 'request.call(q, file)'], ['tex', 'entry.then(e => (e ? null : request.call(q, file)))', 'Promise.resolve(null)'], ['tex', 'at.get(file) ?? take.call(q, file)', 'at.get(file) ?? null'],
   ['tex', "got?.names[0].join('|') === ground.textures.join('|')", 'Boolean(got)'], ['tex', 'textures: []', 'textures: ground.textures'], ['tex', 'own ? ground.textures : textures', 'textures'], ['tex', 'tex.models(); callback', 'callback'], ['tex', 'ground: open(entry', "ground: (queueMicrotask(() => this.g8lTex.models()), 0) || open(entry"],
   ['tex', 'list ??= fetch(home.index)', 'list = fetch(home.index)'], ['tex', 'at += one * s.n;', 'at += one;'], ['tex', 'at + one * layer, at + one * (layer + 1)', 'at, at + one'], ['tex', "gl.getExtension('WEBGL_compressed_texture_astc');", ''], ['tex', 'gl.LINEAR_MIPMAP_LINEAR', 'gl.LINEAR'], ['tex', 'info.texture = null;', ''], ['tex', 'pack ? 1 : 0', '0'], ['tex', 'pack ? 1 : 0', '1'], ['tex', 'pack.bytes = null; return own;', 'return own;'], ['tex', 't.g8lSolid = pack', 't.g8lOther = pack'], ['tex', 'if (!stacks?.has(b))', 'if (!stacks)'],
   ['stacks', 'a.sheet >= STACK.most', 'false'], ['stacks', 'a.sheet + 1;', 'a.sheet;'], ['stacks', '= a.layer;', '= 0;'], ['stacks', 'solid[a.layer] === 1) solid.add(b)', 'solid[0] === 1) solid.add(b)'], ['stacks', 'stacks.push(put())', 'put()'], ['stacks', 'send(); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.activeTexture(gl.TEXTURE0);\n    },\n    map', 'gl.activeTexture(gl.TEXTURE0);\n    },\n    map'],
-  ['loads', 'd.g8lAtlas?.bytes, ', 'undefined, '], ['loads', ", d.infos?.find(i => i.texture?.g8lTex)?.texture.g8lTex.bytes", ''], ['preload', '!PACKED.test(path)', 'true'], ['preload', 'pack.length && listed', 'listed'], ['preload', '(?!.*\\/water\\d+\\.jpg$)', ''], ['preload', '!texOn() || ', ''], ['preload', ' || !able(texLimit)', ''], ['preload', ', tex.anim]', ']'],
+  ['loads', 'd.g8lAtlas?.bytes, ', 'undefined, '], ['loads', ", d.infos?.find(i => i.texture?.g8lTex)?.texture.g8lTex.bytes", ''], ['preload', '!PACKED.test(path)', 'true'], ['preload', 'pack.length && listed', 'listed'], ['preload', '(?!.*\\/water\\d+\\.jpg$)', ''], ['preload', '!covers(texOn(), map) || ', ''], ['preload', ' || !able(texLimit)', ''], ['preload', ', tex.anim]', ']'],
   ['tex', 'Promise.all([tex.ground, tex.anim])', 'Promise.all([tex.ground, null])'], ['tex', 'at.has(name) ? ', ''], ['tex', 'pack.bytes.slice(s.at, s.at + n)', 'pack.bytes.subarray(s.at, s.at + n)'], ['tex', '{ ...s, at: 0 }', 's'], ['tex', 'data.g8lTex = null; return own;', 'return own;'], ['loads', 'pack => pack?.bytes', '() => null'],
 ];
 test('背景：有包就用、缺什麼都照舊抓原本的圖', () => workerRules());

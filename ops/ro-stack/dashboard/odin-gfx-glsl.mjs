@@ -17,12 +17,23 @@ export const bakeEntryUrl = (index, map) => (typeof index?.maps?.[map] === 'stri
 export const bakeImageUrl = entry => `${BAKE_ROOT}${entry.file}?v=${String(entry.sha256).slice(0, 12)}`;
 // 世界光影包（odin-gfx-world.mjs；使用者 12/25 在 iPhone 看過說沒問題，改成預設開）。放在這裡：背景載圖（odin-rbl-worker-loads.mjs）、開場預載（opening-preload.mjs）、舞台要用同一份開關與網址。wide：長邊超過幾格的大面不合併頂點
 export const WORLD_PACK = Object.freeze({ on: true, wide: 4, files: Object.freeze(['sun', 'ind', 'atlas', 'verts']) });
+// 這張圖用不用：where＝false 都不用、true 每張都用、名單＝只有這幾張
+export const covers = (where, map) => where === true || (Array.isArray(where) && where.includes(map));
 // 這支裝置要不要用：網址加 ?bake=old 退回、?bake=new 再打開（記住，之後不用再加；做法同 odin-glass.mjs leanChoice）；沒選過就照 WORLD_PACK.on。
 // 名稱尾巴的 2：預設關那一版（g8l-bake）記的選擇一律不算，不會有手機一直停在舊的（中控 12/25）
 export function worldOn(search = globalThis.location?.search ?? '', store = null) {
   let q = null; try { q = new URLSearchParams(search).get('bake'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
   try { if (q === 'old' || q === 'new') store.setItem('g8l-bake2', q); else q = store.getItem('g8l-bake2'); } catch { /* 存不了：只照網址 */ }
   return q === 'new' || (q !== 'old' && WORLD_PACK.on);
+}
+// 城鎮質感（odin-gfx-look.mjs；使用者 12/25 看過對照圖：「新的很好，用新的就好了」）：預設開，只在 maps 這幾張生效——原廠標成城鎮的（rAthena npc/mapflag/town.txt）裡面有光影包的。世界樹也標了城鎮，但使用者還沒看過它的新樣子，先不放。
+// 網址 ?look=old 整套退回舊畫面、?look=new 再打開、?look=sun,stone 只開幾件（記住，同 worldOn）。放在這裡：開場預載也要知道會用到光影包
+export const LOOK_PACK = Object.freeze({ on: true, maps: Object.freeze(['prontera', 'izlude', 'geffen', 'payon', 'pay_arche']) });
+export const PARTS = Object.freeze(['sun', 'tone', 'stone', 'depth', 'skill', 'lamp']), NONE = Object.freeze({ on: false });
+export function lookOf(search = globalThis.location?.search ?? '', store = null) {
+  let q = null; try { q = new URLSearchParams(search).get('look'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
+  try { if (q !== null) store.setItem('g8l-look', q); else q = store.getItem('g8l-look'); } catch { /* 存不了：只照網址 */ }
+  const some = q === 'town' || q === 'new' || (q === null && LOOK_PACK.on) ? PARTS : String(q ?? '').split(',').filter(k => PARTS.includes(k)); return some.length ? Object.freeze({ on: true, ...Object.fromEntries(some.map(k => [k, true])) }) : NONE;
 }
 export const worldOf = entry => { const w = entry?.world; return w?.v === 4 && WORLD_PACK.files.every(k => typeof w[k]?.file === 'string' && w[k].sha256) ? w : null; };
 export const worldUrl = f => `${BAKE_ROOT}${f.file}?v=${String(f.sha256).slice(0, 12)}`; // 同 bakeImageUrl：內容換了網址就換

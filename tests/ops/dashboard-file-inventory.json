@@ -3061,6 +3061,14 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-gfx-look.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-map-textures.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-gfx-world.mjs",
     "kind": "前端需要"
   },

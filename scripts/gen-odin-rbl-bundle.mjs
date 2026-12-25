@@ -57,9 +57,10 @@ export const GROUND_UPLOAD_SWAPS = Object.freeze([
   [/const atlasWidth = WebGL\.toPowerOfTwo\(textureCols \* 258\);/, 'const atlasWidth = textureCols * 258;'],
   [/const atlasHeight = WebGL\.toPowerOfTwo\(Math\.ceil\(Math\.sqrt\(count\)\) \* 258\);/, 'const atlasHeight = Math.ceil(Math.sqrt(count)) * 258;'],
   // phone-std A2：一個面 4 點、每點 36 位元組＋編號（odin-rbl-worker-loads.mjs packGround）
-  [/let _buffer = null;/, 'let _buffer = null, _g8lIndex = null, _g8lUv = null, _g8lChunks = null, _g8lVao = null, _g8lWhole = false, _g8lUse = null;'],
+  [/let _buffer = null;/, 'let _buffer = null, _g8lIndex = null, _g8lUv = null, _g8lChunks = null, _g8lVao = null, _g8lWhole = false, _g8lUse = null, _g8lAtlas = null;'],
   // C8：地面貼圖全都沒洞（_g8lWhole，去背時順便看過，odin-rbl-textures.mjs）、沉浸時，換成不會丟點的那一份程式畫（odin-map-chunks.mjs plainOf）；用哪一份由 odin-gfx.mjs 每格說（g8lUse）
-  [/_program = WebGL\.createShaderProgram\(gl, _vertexShader, _fragmentShader\);/, '_program = WebGL.createShaderProgram(gl, _vertexShader, _fragmentShader);\n\t\t_program.g8lMake = () => WebGL.createShaderProgram(gl, _vertexShader, _fragmentShader, true);'],
+  [/if \(!_program\) \{/, 'if (!_program || _program.g8lStale?.()) { // 光影包那幾張圖和別的圖各一份（odin-gfx.mjs）'],
+  [/_program = WebGL\.createShaderProgram\(gl, _vertexShader, _fragmentShader\);/, '_g8lUse = null;\n\t\t_program = WebGL.createShaderProgram(gl, _vertexShader, _fragmentShader);\n\t\t_program.g8lMake = () => WebGL.createShaderProgram(gl, _vertexShader, _fragmentShader, true);'],
   [/const uniform = _program\.uniform;\n\tconst attribute = _program\.attribute;\n\n\tgl\.useProgram\(_program\);/, 'const { uniform, attribute } = (_g8lUse ??= _program);\n\n\tgl.useProgram(_g8lUse);'],
   [/let loaded = 0;\n/, 'let loaded = 0, g8lWhole = true;\n\t_g8lWhole = false;\n'],
   [/if \(\+\+loaded === count\) \{\n/, 'g8lWhole &&= success && this.g8lWhole === true;\n\t\tif (++loaded === count) {\n\t\t\t_g8lWhole = g8lWhole;\n'],
@@ -73,10 +74,11 @@ export const GROUND_UPLOAD_SWAPS = Object.freeze([
   [/gl\.vertexAttribPointer\(attribute\.aTileColorCoord, 2, gl\.FLOAT, false, 12 \* 4, 10 \* 4\);/, 'gl.vertexAttribPointer(attribute.aTileColorCoord, 2, gl.UNSIGNED_SHORT, true, 36, 32);\n\t}\n\tgl.uniform4f(uniform.uG8lUv, _g8lUv[0], _g8lUv[1], _g8lUv[2], _g8lUv[3]);\n\tgl.uniform2f(uniform.uG8lTile, _g8lUv[4], _g8lUv[5]);'],
   [/gl\.drawArrays\(gl\.TRIANGLES, 0, _vertCount\);/, 'if (_g8lChunks) {\n\t\t_g8lChunks.draw(gl, _g8lChunks.pick(gl, modelView, projection));\n\t} else {\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex);\n\t\tgl.drawElements(gl.TRIANGLES, _vertCount, gl.UNSIGNED_INT, 0);\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);\n\t}'],
   [/gl\.deleteBuffer\(_buffer\);\n\t\t_buffer = null;/, 'gl.deleteBuffer(_buffer);\n\t\tgl.deleteBuffer(_g8lIndex);\n\t\tgl.deleteVertexArray(_g8lVao);\n\t\t_g8lChunks?.free(gl);\n\t\t_buffer = _g8lIndex = _g8lChunks = _g8lVao = null;'],
-  [/getShadowFactor: getShadowFactor\n\};/, 'getShadowFactor: getShadowFactor,\n\tg8lUse: (gl, plain) => (_g8lUse = (plain && _g8lWhole && g8lPlainOf(gl, _program)) || _program),\n\tg8lClear: (gl, modelView, projection) => _g8lWhole && _g8lChunks?.pick(gl, modelView, projection).clear === true, // 俯視：鏡頭裡的地面全都不透明（貼圖沒洞、格色也不透明）\n\t// 這張圖的地面切塊與頂點（介面見 odin-map-chunks.mjs 檔頭）：別的著色器要畫地面用\n\tget g8lMesh() {\n\t\treturn _g8lChunks && { chunks: _g8lChunks, vertices: _buffer, stride: 36 };\n\t}\n};'],
+  [/gl\.bindTexture\(gl\.TEXTURE_2D, _textureAtlas\);\n\tgl\.texImage2D\(/, 'gl.bindTexture(gl.TEXTURE_2D, _textureAtlas);\n\t_g8lAtlas = { tex: _textureAtlas, w: atlas.width, h: atlas.height, cell: 258 }; // 每次上傳都是新的物件：城鎮質感拿它算地面凹凸（odin-gfx-look.mjs）\n\tgl.texImage2D('],
+  [/getShadowFactor: getShadowFactor\n\};/, 'getShadowFactor: getShadowFactor,\n\tget g8lAtlas() {\n\t\treturn _g8lAtlas;\n\t},\n\tg8lUse: (gl, plain) => (_g8lUse = (plain && _g8lWhole && g8lPlainOf(gl, _program)) || _program),\n\tg8lClear: (gl, modelView, projection) => _g8lWhole && _g8lChunks?.pick(gl, modelView, projection).clear === true, // 俯視：鏡頭裡的地面全都不透明（貼圖沒洞、格色也不透明）\n\t// 這張圖的地面切塊與頂點（介面見 odin-map-chunks.mjs 檔頭）：別的著色器要畫地面用\n\tget g8lMesh() {\n\t\treturn _g8lChunks && { chunks: _g8lChunks, vertices: _buffer, stride: 36 };\n\t}\n};'],
 ]);
 // 場景貼圖包：地面整張圖集離線拼好（格子排法同原廠），直接上傳
-const ATLAS = [/\tinitTextures\(gl, data\.textures\);/, '\tif (data.g8lAtlas) {\n\t\tgl.deleteTexture(_textureAtlas);\n\t\t_textureAtlas = g8lPutSheet(gl, data.g8lAtlas, 0, 0);\n\t\t_g8lWhole = data.g8lAtlas.sheets[0].solid[0] === 1;\n\t\tdata.g8lAtlas = null;\n\t} else {\n\t\tinitTextures(gl, data.textures);\n\t}'];
+const ATLAS = [/\tinitTextures\(gl, data\.textures\);/, '\tif (data.g8lAtlas) {\n\t\tgl.deleteTexture(_textureAtlas);\n\t\t_textureAtlas = g8lPutSheet(gl, data.g8lAtlas, 0, 0);\n\t\t_g8lWhole = data.g8lAtlas.sheets[0].solid[0] === 1;\n\t\t_g8lAtlas = { tex: _textureAtlas, w: data.g8lAtlas.sheets[0].w, h: data.g8lAtlas.sheets[0].h, cell: 516 }; // 包裡一格放大一倍\n\t\tdata.g8lAtlas = null;\n\t} else {\n\t\tinitTextures(gl, data.textures);\n\t}'];
 const chunksImport = `import { createChunks as g8lCreateChunks, plainOf as g8lPlainOf } from '../../../../odin-map-chunks.mjs';\n`;
 // 頂點著色器把整數換回 0～1 的貼圖座標。原本那行留著：畫面增強的注入（odin-gfx-glsl.mjs injectGround）拿它當錨點。
 export const GROUND_VS_SWAPS = Object.freeze([
@@ -133,6 +135,7 @@ export const CHUNK_SWAPS = Object.freeze({
     [/\t\tloadTexture\(gl, animModel, texturePath, t\);\n/, '\t\tif (g8lOwn[t]) {\n\t\t\tanimModel.textureObjects[t] = g8lOwn[t];\n\t\t\tcontinue;\n\t\t}\n\t\tloadTexture(gl, animModel, texturePath, t);\n'],
     [/\t\tuFogUse: gl\.getUniformLocation/, "\t\tuG8lCut: gl.getUniformLocation(_program, 'uG8lCut'),\n\t\tuFogUse: gl.getUniformLocation"],
     [/\t\/\/ Load textures\n/, '\tconst g8lOwn = g8lTakeMoving(gl, modelData);\n\tanimModel.g8lCut = g8lOwn.some(Boolean) ? 1 : 0;\n\t// Load textures\n'],
+    [/if \(!_program\) \{(?=\n\t\tinit\(gl\);\n\t\}\n\n\t\/\/ Deserialize)/, 'if (!_program || _program.g8lStale?.()) { // 同 Ground.js'],
     [/function drawModels\(gl\) \{/, 'function drawModels(gl, g8lPick) {'],
     // 審查第 21 條：原廠每個動畫刻（每秒 26 次）把每一座的矩陣全部重算、整張重傳（普隆德拉 1,838 個、118 KB），看不看得到都一樣。改成先記下是哪個時間點，真的要畫（或詢問）到它才算；算的是同一個時間點，畫面一模一樣
     [/\tmodel\.lastFrame = frame;\n/, '\tmodel.lastFrame = frame;\n\tmodel.g8lDue = true;\n\tif (force) {\n\t\tg8lPose(gl, model);\n\t}\n}\n\nfunction g8lPose(gl, model) {\n\tif (!model.g8lDue) {\n\t\treturn;\n\t}\n\n\tmodel.g8lDue = false;\n\tconst frame = model.lastFrame;\n'],
