@@ -14,9 +14,9 @@ export const FRESH = Object.freeze({ prt_fild08: 'river', prt_fild05: 'river', g
 // body 水自己的顏色、clear 看得多深（格，剩三成七）；shelf 離岸每格看起來再深幾格、最多幾格（原廠的河床多半是平的，只有半格深）；sky 正上方往下看映出幾成天光；bank 岸邊倒影幾成；ring 雨圈多明顯；gale 風大時細碎處再多斜多少；net 晴天陽光照進水裡的光網多明顯；flow 有水流
 export const KINDS = Object.freeze({
   river: Object.freeze({ tile: [7, 2.7], long: 1.8, speed: [1.4, 1.1], pace: 1, swell: 4, rough: [0.028, 0.085], patch: [0.9, 46, 15, 0], calm: 1, body: [0.018, 0.108, 0.114], clear: 1.5, shelf: [0.12, 2.2], sky: 0.045, bank: 0.95, ring: 2.2, gale: 0.01, net: 1, flow: true }),
-  lake: Object.freeze({ tile: [6, 2.1], long: 1, speed: [0.35, 0.28], pace: 0.62, swell: 5, rough: [0.013, 0.036], patch: [1, 60, 34, 0.45], calm: 4, body: [0.016, 0.088, 0.120], clear: 1.5, shelf: [0.14, 4], sky: 0.045, bank: 0.88, ring: 2.6, gale: 0.030, net: 0.5, flow: false }),
-  pond: Object.freeze({ tile: [5, 1.9], long: 1, speed: [0.10, 0.08], pace: 0.5, swell: 5, rough: [0.005, 0.014], patch: [0.6, 30, 20, 0.15], calm: 3, body: [0.018, 0.066, 0.042], clear: 0.9, shelf: [0.1, 2], sky: 0.045, bank: 1, ring: 3, gale: 0.008, net: 0.4, flow: false }),
-  canal: Object.freeze({ tile: [6, 2.3], long: 1.6, speed: [0.12, 0.10], pace: 0.55, swell: 5, rough: [0.006, 0.020], patch: [0.8, 40, 18, 0.12], calm: 1, body: [0.015, 0.062, 0.054], clear: 0.9, shelf: [0.1, 2], sky: 0.060, bank: 1, ring: 2.6, gale: 0.010, net: 0.5, flow: false }),
+  lake: Object.freeze({ tile: [6, 2.1], long: 1, speed: [0.35, 0.28], pace: 0.62, swell: 5, rough: [0.013, 0.036], patch: [1, 60, 34, 0.45], calm: 4, body: [0.016, 0.088, 0.120], clear: 1.5, shelf: [0.14, 4], sky: 0.080, bank: 0.88, ring: 2.6, gale: 0.030, net: 0.5, flow: false }),
+  pond: Object.freeze({ tile: [5, 1.9], long: 1, speed: [0.10, 0.08], pace: 0.5, swell: 5, rough: [0.005, 0.014], patch: [0.6, 30, 20, 0.15], calm: 3, body: [0.018, 0.066, 0.042], clear: 0.9, shelf: [0.1, 2], sky: 0.075, bank: 1, ring: 3, gale: 0.008, net: 0.4, flow: false }),
+  canal: Object.freeze({ tile: [6, 2.3], long: 1.6, speed: [0.12, 0.10], pace: 0.55, swell: 5, rough: [0.006, 0.020], patch: [0.8, 40, 18, 0.12], calm: 1, body: [0.015, 0.062, 0.054], clear: 0.9, shelf: [0.1, 2], sky: 0.080, bank: 1, ring: 2.6, gale: 0.010, net: 0.5, flow: false }),
 });
 const WIND = [0.8, 0.6], DEEP = 3.3; // 沒有水流的水，花紋順著這個方向走；深到「看得多深」的幾倍就完全看不到底
 const hard = look => SEA_SEE / (DEEP * look.clear), flat = ([x, z, w, h]) => new Float32Array([2 / w, 0, 0, 0, 0, 0, 1e-4, 0, 0, 2 / h, 0, 0, -2 * x / w - 1, -2 * z / h - 1, 0, 1]); // flat：從正上方看這一塊（odin-gfx-world.mjs topDown 的鏡頭乘上投影）
@@ -62,10 +62,10 @@ export function createFresh({ gl, glState, land, Models, fetch, link, canvas, as
   }
   // 水底（原廠地面剛畫完，第 0 格還是它的拼圖）。shot：海面那一套剛補拍了一張照片（鏡頭附近 128 格見方的地面，1.5 秒一次）的範圍，沒拍＝null。拍了 → 把日光關掉再拍一張（只剩光照圖疊上去的色光），扣掉它、除掉貼圖的顏色，剩下的就是光
   function floor(m, U, shot, cold = null) { // cold：暖機，只畫那一支
-    const f = m.still, { bed, glow } = m.seas, { program } = glState, blend = glState.on[gl.BLEND], cull = glState.on[gl.CULL_FACE], use = (e, at) => { gl.useProgram(e.p); gl.uniform4fv(e.u.U, U); if (e.u.uF) gl.uniform4fv(e.u.uF, F); gl.uniform4fv(e.u.uK, K); gl.uniformMatrix4fv(e.u.uAt, false, at); gl.bindVertexArray(f.vao); }; put(K, 1, m.shot.x || 0, m.shot.z || 0, 1 / PHOTO, REFR);
-    if (cold === glow) return void aside(f.lampFb, PHOTO, 0, () => { use(glow, flat([0, 0, 1, 1])); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); });
-    if (shot) { aside(f.plusFb, PHOTO, m.shot.n > 3 ? 0.35 : 0, () => land(...topDown(shot), f.normal, { ...f.fog, use: false }, { ...f.light, ambient: DARK, diffuse: DARK })); gl.activeTexture(gl.TEXTURE0 + 28); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0); aside(f.lampFb, PHOTO, 0, () => { gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]); use(glow, flat(shot)); gl.drawArrays(gl.TRIANGLES, 0, f.count); }); gl.activeTexture(gl.TEXTURE0 + 26); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0); }
-    if (blend) gl.disable(gl.BLEND); if (cull) gl.disable(gl.CULL_FACE); use(bed, U.subarray(0, 16)); if (cold) gl.drawArrays(gl.TRIANGLES, 0, 3); else if (f.chunks) f.chunks.draw(gl, f.chunks.pick(gl, m.view, m.proj)); else gl.drawArrays(gl.TRIANGLES, 0, f.count); gl.bindVertexArray(null); gl.useProgram(program); if (blend) gl.enable(gl.BLEND); if (cull) gl.enable(gl.CULL_FACE);
+    const f = m.still, { bed, glow } = m.seas, { program } = glState, blend = glState.on[gl.BLEND], cull = glState.on[gl.CULL_FACE], arm = (e, at) => { gl.useProgram(e.p); gl.uniform4fv(e.u.U, U); if (e.u.uF) gl.uniform4fv(e.u.uF, F); gl.uniform4fv(e.u.uK, K); gl.uniformMatrix4fv(e.u.uAt, false, at); gl.bindVertexArray(f.vao); }; put(K, 1, m.shot.x || 0, m.shot.z || 0, 1 / PHOTO, REFR);
+    if (cold === glow) return void aside(f.lampFb, PHOTO, 0, () => { arm(glow, flat([0, 0, 1, 1])); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); });
+    if (shot) { aside(f.plusFb, PHOTO, m.shot.n > 3 ? 0.35 : 0, () => land(...topDown(shot), f.normal, { ...f.fog, use: false }, { ...f.light, ambient: DARK, diffuse: DARK })); gl.activeTexture(gl.TEXTURE0 + 28); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0); aside(f.lampFb, PHOTO, 0, () => { gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]); arm(glow, flat(shot)); gl.drawArrays(gl.TRIANGLES, 0, f.count); }); gl.activeTexture(gl.TEXTURE0 + 26); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0); }
+    if (blend) gl.disable(gl.BLEND); if (cull) gl.disable(gl.CULL_FACE); arm(bed, U.subarray(0, 16)); if (cold) gl.drawArrays(gl.TRIANGLES, 0, 3); else if (f.chunks) f.chunks.draw(gl, f.chunks.pick(gl, m.view, m.proj)); else gl.drawArrays(gl.TRIANGLES, 0, f.count); gl.bindVertexArray(null); gl.useProgram(program); if (blend) gl.enable(gl.BLEND); if (cull) gl.enable(gl.CULL_FACE);
   }
   function paint(m, e, U, deep, over, done) { // 和原廠水面同一份切塊；寫深度：站在水裡的人、景深都照水面算
     if (e === m.seas.land || e === m.seas.bank) return mirror(m, U); if (e === m.seas.bed || e === m.seas.glow) return floor(m, U, null, e); // 暖機：黑幕後面先把岸上拍好
@@ -75,6 +75,6 @@ export function createFresh({ gl, glState, land, Models, fetch, link, canvas, as
   return { grab, load, keep, build, mirror, frame, floor, paint,
     pick: (m, wet) => { const { seas } = m, e = wet ? seas.wet : seas.dry; return e?.u ? e : wet ? seas.dry : seas.wet; },
     lit(m, normal, fog, light) { const f = m.still; if (f) { f.normal = normal; f.fog = fog; f.light = light; } }, // 地面這一格怎麼打光：拍岸上那張圖要用
-    balls(box, size, level) { const out = []; for (let i = 0; i < box.length; i += 6) out.push([(box[i] + box[i + 3]) / 2, -level, (box[i + 2] + box[i + 5]) / 2, Math.hypot(box[i + 3] - box[i], box[i + 5] - box[i + 2]) / 2]); return out; },
+    balls(box, level) { const out = []; for (let i = 0; i < box.length; i += 6) out.push([(box[i] + box[i + 3]) / 2, -level, (box[i + 2] + box[i + 5]) / 2, Math.hypot(box[i + 3] - box[i], box[i + 5] - box[i + 2]) / 2]); return out; },
     free(m) { m.still?.chunks?.free(gl); } };
 }

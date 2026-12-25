@@ -45,7 +45,7 @@ const FRAGMENT = [
   '  float D = vF.x, crest = 0.0; if (D < 34.0) { vec2 k = ringOf(vP.xy * 0.869565, 1.0) * smoothstep(34.0, 20.0, D); if (D < 20.0) k += back(ringOf(turn(vP.xy) * 1.25, 0.8)) * smoothstep(20.0, 11.0, D); k *= min(0.45 + 0.55 * uFx.x, 1.0); s += k * uF[0].z; crest = dot(k, V.xz) * inversesqrt(max(dot(V.xz, V.xz), 1e-8)); }',
   '#endif',
   // 菲涅爾、反射方向：同海面，坡度都很小，省掉單位化。(t2 × s ＋ V.xz) 是反射方向的反方向
-  '  float tip = dot(s, V.xz), face = max(V.y - tip, 0.03), f1 = 1.0 - face, f2 = f1 * f1, F = uF[9].z + f1 * f2 * f2 * vA.x, t2 = 2.0 * face, up = max(t2 - V.y, 1e-3); vec3 refl = textureLod(uSkyR, 0.5 - (t2 * s + V.xz) * (0.4762 / (1.0 + up)), vA.y).rgb; refl *= refl;',
+  '  float tip = dot(s, V.xz), face = max(V.y - tip, 0.03), f1 = 1.0 - face, f2 = f1 * f1, F = uF[9].z + f2 * f2 * vA.x, t2 = 2.0 * face, up = max(t2 - V.y, 1e-3); vec3 refl = textureLod(uSkyR, 0.5 - (t2 * s + V.xz) * (0.4762 / (1.0 + up)), vA.y).rgb; refl *= refl;',
   // 岸邊倒影：反射線往鏡頭左右偏多少、往上多陡 → 查表（表就是一張朝前方的平面照片，所以兩次除法就好）。表裡存的是開根號、乘過份量的顏色。越靠岸，波紋能把倒影推開的距離越短。
   `  if (V.y < ${BANK.steep}) { vec2 q = V.xz + vP.w * t2 * s; float h = V.y + vP.w * (up - V.y), f = max(-dot(q, uF[5].xy), 0.05); vec4 k = textureLod(uBank, vec2(0.5 + 0.5 * uF[5].z * dot(q, vec2(uF[5].y, -uF[5].x)) / f, h / (h + ${BANK.bend} * f)), 0.0) * (uF[5].w * min(${(8 * BANK.steep).toFixed(2)} - 8.0 * V.y, 1.0)); refl = refl * (1.0 - k.a) + k.rgb * k.rgb; }`,
   // 看得多深：水邊照真的水深（vW.z）慢慢變薄，不會像刀切（從上面看收得更慢：原廠的岸是一階一階的）；泡在水裡的底比乾的暗兩成；深到看不見底的地方真的一點都不透（底下那幾片地面不畫了）
