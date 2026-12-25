@@ -9,6 +9,7 @@ import { oldRain } from './odin-gfx-rain-old.mjs';
 
 const VIEW = [390, 699, 3]; // 使用者 iPhone 全螢幕實測時的畫布 1170×2097；寫死，網址列收不收都一樣大
 const HUB = 'g8l_hub', FIELD = 'prt_fild08', SAND = 'moc_fild12', TOWN = 'prontera', DEEP = 'iz_dun04', AT = { [DEEP]: [45, 217], [HUB]: [200, 170], [FIELD]: [170, 200], [SAND]: [160, 197], [TOWN]: [156, 180] };
+const SEA = 'alberta', SHORE = 'cmd_fild04'; AT[SEA] = [213, 195]; AT[SHORE] = [177, 84]; // 碼頭上、沙灘上
 // hour 是台灣時刻；遊戲一天＝2 小時（odin-gfx-sky.mjs GAME_DAY），遊戲幾點＝除以 2 的餘數 × 12：11、13、15 點都是遊戲中午、17.42 是遊戲 17 點。12/25 前夜裡寫 21.5＝遊戲 18 點（黃昏），改成遊戲 22 點；那之前量的夜雨數字不能直接比
 const NIGHT = 20 + 22 / 12;
 const SETUP = { rain: { map: HUB, weather: 'rain', hour: NIGHT, look: true }, mobs: { map: FIELD, weather: 'clear', hour: 15, herd: 30 }, fly: { map: FIELD, weather: 'clear', hour: 11, herd: 8, fly: true } };
@@ -20,7 +21,8 @@ const ORDER = ['rain', 'rain', 'mobs', 'fly', 'fly', 'mobs', 'mobs', 'fly', 'fly
 const BAKE = { key: 'bake', values: ['old', 'new'], ran: () => Boolean(stage.diagnostics().gfx?.bake?.world), say: '新光影沒有載到' }, DRY = { key: 'glass', values: ['old', 'dry'], ran: () => P.parts().glass.diagnostics().over, say: '玻璃沒有換成要量的畫法' },
   LIFE = { key: 'life', values: ['old', 'new'], ran: () => { let n = 0; stage.strike(x => x).EntityManager.forEach(e => { if (Math.floor(e.GID / 100000) === 19600) n++; }); return n > 0; }, say: '走動的人沒有載到' },
   DEEPS = { key: 'undersea', values: ['old', 'new'], ran: () => Boolean(stage.diagnostics().gfx?.water?.live), say: '海底畫面沒有載對' },
-  LOOK = { key: 'look', values: ['old', 'new'], ran: () => { const b = stage.diagnostics().gfx?.bake; return b?.world ? b.town : null; }, say: '新光影沒有載到' }; // 舊的那次也要有光影包，兩邊才只差城鎮質感
+  LOOK = { key: 'look', values: ['old', 'new'], ran: () => { const b = stage.diagnostics().gfx?.bake; return b?.world ? b.town : null; }, say: '新光影沒有載到' }, // 舊的那次也要有光影包，兩邊才只差城鎮質感
+  WATER = { key: 'sea', values: ['old', 'new'], ran: () => { const w = stage.diagnostics().gfx?.water; return Boolean(w?.live) && (NAME !== 'storm' || w.S > 0.95); }, say: '海面沒有載對' };
 const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 1, cast: true }, use: fresh => { P.parts().gfx.light.late = fresh; } },
   actorlight: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 10, cast: true }, use: fresh => { P.parts().gfx.relief.on = fresh; } }, // 角色受光（odin-actor-relief.mjs）
   // 地圖三刀（odin-map-chunks.mjs MAP）：各自量；glass 量的是玻璃整塊值多少（新＝關掉，不是要關）
@@ -42,13 +44,19 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 
   // 會生活的城鎮整套新舊（odin-town-life.mjs）：進場就決定用哪一套，所以也是重新載入。舊＝?life=old 大家站著；新＝照劇本走。伺服器時刻固定，每次載到的是同一刻、同一批人
   town: { scene: { map: HUB, weather: 'clear', hour: 15 }, reload: LIFE, spot: [200, 182], at: Date.UTC(2026, 11, 25, 8, 46) },
   undersea: { scene: { map: DEEP, weather: 'clear', hour: 13, herd: 30, cast: true }, reload: DEEPS }, // 海底洞窟五樓（odin-undersea.mjs）：30 隻怪＋一直放技能＝最忙的時候；舊＝原廠樣子
+  // 海面（odin-sea.mjs）：站在碼頭平視外海，身邊 30 隻怪、一直放技能＝最忙的時候；舊＝原廠的水。swell：浪直接到位，不用等風慢慢長（null＝照天氣、1＝颱風級）
+  sea: { scene: { map: SEA, weather: 'clear', hour: 13, herd: 30, cast: true, pose: 'sea' }, reload: WATER, use: () => swell(null) }, storm: { scene: { map: SEA, weather: 'storm', hour: 13, herd: 30, cast: true, pose: 'sea' }, reload: WATER, use: () => swell(1) },
+  beach: { scene: { map: SHORE, weather: 'clear', hour: 13, herd: 30, cast: true, pose: 'beach' }, reload: WATER, use: () => swell(null) }, // 只量，沙灘還沒上線
   // 雨鋪滿整個畫面（odin-gfx-rain.mjs）：同一段往上飛，以前的雨／現在的雨，再比有雨／沒雨——分得出多少是雨、多少是城本身。?ab=rainfill 一次比完
   rainswap: { scene: RISE, use: fresh => rainAs(fresh ? 'now' : 'old') }, rainnone: { scene: RISE, use: fresh => rainAs(fresh ? 'none' : 'now') },
 }, AB_ORDER = [false, true, true, false, false, true], GROUP_ORDER = [false, true, true, false];
 const TURNS = [false, true, true, false]; const ask = new URLSearchParams(location.search), NAME = ask.get('ab') ?? '', PAIR = Object.hasOwn(AB, NAME) ? AB[NAME] : null, so = (ask.get('so') ?? '').split(';').filter(Boolean).slice(0, TURNS.length - 1), side = fresh => (fresh ? 'new' : 'old');
 let covered = 0; const unseen = fresh => { const u = P.parts().unseen, { shown } = u.diagnostics(); if (u.on && shown === covered) throw Error('蓋住的沒有生效，這次不算'); covered = shown; u.turn(fresh); }; // covered：上次切換時擋過幾格，新的那一段沒增加＝沒生效
 // 固定的擺法：主鏡頭、三個小格（或小視窗）各看主角的一邊。show＝導演這一格（只取地面高度）
-const POSES = { quad: polys => (show, cam) => ({ ...show, pip: null, comic: { id: 'p4a', panels: polys.map((x, i) => ({ role: x.role, poly: x.poly, place: x.place, view: i ? cam(i) : undefined })) }, main: cam(0) }), pip: () => (show, cam) => ({ ...show, comic: null, pip: cam(2), pipAlpha: 1, pipBig: 0, main: cam(0) }) };
+const POSES = { quad: polys => (show, cam) => ({ ...show, pip: null, comic: { id: 'p4a', panels: polys.map((x, i) => ({ role: x.role, poly: x.poly, place: x.place, view: i ? cam(i) : undefined })) }, main: cam(0) }), pip: () => (show, cam) => ({ ...show, comic: null, pip: cam(2), pipAlpha: 1, pipBig: 0, main: cam(0) }),
+  sea: () => still([207, 196.15, -1.4], [217, 195.8, -2.3]), beach: () => still([177.3, 83.6, 1.9], [167.5, 82.1, 0.5]) }; // 眼睛離地兩格多，朝外海微微往下看（碼頭面高 -4、沙灘高 -0.3）
+const still = (eye, aim) => show => ({ ...show, comic: null, pip: null, main: { eye, aim, fov: 55 } });
+const swell = S => P.parts().gfx.water?.now?.force?.(S);
 async function posed(name) {
   const { LAYOUTS } = await import('./odin-hunt-comic.mjs'), draw = POSES[name](LAYOUTS.p4a.panels), [hx, hy] = AT[FIELD]; let z = null;
   const cam = i => { const a = 0.9 + 1.3 * i, d = i ? 6 : 11; return { eye: [hx + 0.5 + Math.sin(a) * d, hy + 0.5 + Math.cos(a) * d, z + (i ? 1 : 3)], aim: [hx + 0.5, hy + 0.5, z], fov: i ? 26 : 40 }; };

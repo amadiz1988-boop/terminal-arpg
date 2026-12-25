@@ -54,12 +54,22 @@ export function packedTextures(scope, MapLoader, fetch = (...a) => globalThis.fe
 export const WATERS = Object.freeze({ 0: ['821fe1885d17', 239340], 1: ['c34cd2f61518', 233646], 2: ['d78731d92052', 243105], 3: ['e9c6ca06103c', 239574], 4: ['2cfb5890b87c', 915136], 5: ['be37d3040806', 153658], 8: ['ea44c97697d5', 157581] }); // 水種（RSW 的 water.type）：[檔案 sha256 前 12 碼, 位元組]
 export const waterFile = (type, root) => (WATERS[type] ? { url: `${root}water-v${type}.bin?v=${WATERS[type][0]}`, bytes: WATERS[type][1] } : null);
 export function packedWater(scope, MapLoader, fetch = (...a) => globalThis.fetch(...a)) { // 接在 packedTextures 之前（要包在它裡面：它把圖集記在原本那份地面上，這裡往下傳的是抄一份的）
-  let root = null; const NONE = [], { loadGroundTextures } = MapLoader.prototype; scope.addEventListener?.('message', event => { if (event.data?.type === 'G8L_TEX') ({ root } = event.data.data); });
+  let root = null, seas = null, owed = null; const NONE = [], name = file => String(file).replace(/\.(rsw|gat)$/i, ''), { load, loadGroundTextures } = MapLoader.prototype;
+  scope.addEventListener?.('message', ({ data: m }) => {
+    if (m?.type === 'G8L_TEX') ({ root } = m.data); else if (m?.type === 'G8L_SEA') seas = m.data;
+    else if (m?.type === 'G8L_WATER') void (owed?.map === m.data ? owed.get() : Promise.resolve(null)).then(images => scope.postMessage({ uid: m.uid, arguments: [images] }, images?.bytes ? [images.bytes.buffer] : [])); // 要退回原廠水了（odin-sea.mjs lacking）
+  });
   const get = async ({ url }) => { try { return readPack(await new Response((await fetch(url)).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()).pack; } catch (error) { console.warn('[odin] water pack:', error); return null; } };
+  const jpgs = (loader, type, done) => loadGroundTextures.call(loader, { water: { type } }, { textures: NONE, waterVertCount: 1 }, done); // 只抓那 32 張
+  const later = (map, type, file, Files) => ({ map, get: async () => (file && await get(file)) || new Promise(done => { jpgs(Object.assign(new MapLoader(), { requests: new Files(6) }), type, done); }) }); // 那時候這張圖的要檔佇列早關了，開一份新的。自己一個函式：留著的只有這四個值，不會把整張圖的地形資料一起留住
+  MapLoader.prototype.load = function loadSea(...args) { const map = name(args[0]); this.g8lSea = seas && Object.hasOwn(seas, map) ? map : null; return load.apply(this, args); };
   MapLoader.prototype.loadGroundTextures = function loadWater(world, ground, callback) {
-    const file = root && ground.waterVertCount ? waterFile(world.water.type, root) : null; if (!file) return loadGroundTextures.call(this, world, ground, callback);
+    if (!ground.waterVertCount) return loadGroundTextures.call(this, world, ground, callback);
+    const { type } = world.water, file = root ? waterFile(type, root) : null, others = { ...ground, waterVertCount: 0 };
+    if (this.g8lSea) { owed = later(this.g8lSea, type, file, this.requests.constructor); return loadGroundTextures.call(this, world, others, (_, textures) => callback({ later: true }, textures)); } // 海面接手的圖（odin-sea.mjs）：先不抓，真的要退回時才來要
+    if (!file) return loadGroundTextures.call(this, world, ground, callback);
     const water = get(file); // 和地面貼圖同時抓
-    loadGroundTextures.call(this, world, { ...ground, waterVertCount: 0 }, (_, textures) => { void water.then(pack => (pack ? callback(pack, textures) : loadGroundTextures.call(this, world, { ...ground, textures: NONE }, images => callback(images, textures)))); });
+    loadGroundTextures.call(this, world, others, (_, textures) => { void water.then(pack => (pack ? callback(pack, textures) : jpgs(this, type, images => callback(images, textures)))); });
   };
 }
 
