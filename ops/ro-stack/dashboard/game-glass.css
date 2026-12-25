@@ -1004,12 +1004,12 @@ html.odin-fs #game .combat-window.odin-eye-full > #log { user-select: none; -web
   border: 1px solid rgb(255 255 255 / 55%); background: rgb(255 255 255 / 6%); transition: transform 180ms ease; }
 .odin-explore-stick.is-active .odin-explore-knob { transition: none; }
 /* G8L-211 NPC 主動打招呼（odin-greet-bar.mjs）：五個表情，在搖桿上方正中間；橫放時和搖桿同高。不用毛玻璃模糊：底下的畫面每格都在動，模糊每格要重算（PERF-RULES） */
-.odin-greet { position: absolute; left: 50%; bottom: calc(var(--bottom-reserve, 0px) + 164px); transform: translateX(-50%); display: flex; gap: 6px; padding: 8px; pointer-events: auto; touch-action: manipulation;
+.odin-greet { position: absolute; left: 50%; bottom: calc(var(--bottom-reserve, 0px) + 164px); transform: translateX(-50%); display: flex; box-sizing: border-box; width: max-content; max-width: calc(100vw - 12px); gap: min(6px, 1.2vw); padding: 8px; pointer-events: auto; touch-action: manipulation; /* 放得下六顆：320 寬時每顆縮到 44 以上 */
   border: 1px solid rgb(255 255 255 / 38%); border-radius: 22px; background: rgb(15 24 46 / 46%); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 1px 0 rgb(255 255 255 / 34%), 0 8px 22px rgb(10 20 40 / 28%); animation: odin-greet-in 220ms ease-out; }
 .odin-greet[hidden] { display: none; }
-.odin-greet button { width: 52px; height: 52px; min-width: 0; padding: 0; border: 0; border-radius: 16px; background: rgb(255 255 255 / 10%); color: #fff; font-size: 12px; }
+.odin-greet button { flex: 0 1 52px; height: 52px; min-width: 44px; padding: 0; border: 0; border-radius: 16px; background: rgb(255 255 255 / 10%); color: #fff; font-size: 12px; }
 .odin-greet button:active { background: rgb(255 255 255 / 30%); transform: scale(0.94); }
-.odin-greet canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.odin-greet canvas { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 @keyframes odin-greet-in { from { opacity: 0; transform: translate(-50%, 10px); } }
 @media (orientation: landscape) and (max-height: 560px) { .odin-greet { bottom: calc(var(--bottom-reserve, 0px) + 20px); } }
 @media (prefers-reduced-motion: reduce) { .odin-greet { animation: none; } }

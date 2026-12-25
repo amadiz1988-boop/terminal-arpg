@@ -55,7 +55,14 @@ void test('★玩家走開就算沒理；他跑來時玩家換地方，他跟著
 });
 void test('★不穿過別人、不踩到玩家；停下來的那一格，等的時候不會有人走過', () => {
   const crowd = t => [[104, 100], [102, 98 + (t / 400) % 5], [103, 101]], s = stage({ others: crowd }); // 正前方站著一位、另一位在玩家旁邊來回走
-  s.until('come'); let n = 0; for (const end = s.t() + 14000; s.t() < end;) s.run(FRAME, (p, t) => { if (!p) return; n++; for (const o of crowd(t)) assert.ok(Math.max(Math.abs(o[0] - p.x), Math.abs(o[1] - p.y)) >= 0.45, `碰到 ${o} 他在 ${p.x},${p.y}`); assert.ok(far(p, s.hero) >= 0.99); }); assert.ok(n > 200);
+  s.until('come'); let n = 0; for (const end = s.t() + 14000; s.t() < end;) s.run(FRAME, (p, t) => { if (!p) return; n++; for (const o of crowd(t)) assert.ok(Math.max(Math.abs(o[0] - p.x), Math.abs(o[1] - p.y)) >= 0.45, `碰到 ${o.join()} 他在 ${p.x},${p.y}`); assert.ok(far(p, s.hero) >= 0.99); }); assert.ok(n > 200);
+});
+void test('★聊天時可以一直續：開著頁面、點旁邊都不走；說可以走了或玩家走開才回去，不算沒理他；有人要走過來會讓開', () => {
+  const a = stage(); assert.equal(a.g.hold(60000), false); a.until('wait'); for (let k = 0; k < 6; k++) { assert.equal(a.g.hold(15000), true); a.run(10000); } a.allowed = false; a.g.dismiss(); a.run(4000); assert.equal(a.g.diagnostics().name, 'wait'); assert.equal(a.pos.d, 2);
+  a.g.hold(0); a.run(FRAME); assert.notEqual(a.g.diagnostics().name, 'wait'); assert.equal(a.open, false); assert.equal(a.g.diagnostics().ignored, 0); a.allowed = true; a.run(40000); assert.equal(a.actors[0].guest, null);
+  const b = stage(); b.until('wait'); b.g.hold(60000); b.hero = [100, 108]; b.run(FRAME * 2); assert.notEqual(b.g.diagnostics().name, 'wait'); assert.equal(b.g.diagnostics().ignored, 0);
+  let from = Infinity; const pass = t => [[102, 100 + (t - from) / 400 || 999]], c = stage({ others: pass }); c.until('wait'); from = c.t() + 26000; c.g.hold(60000); let near = 99, most = 0; const at = [c.pos.x, c.pos.y];
+  c.run(40000, (p, t) => { for (const o of pass(t)) near = Math.min(near, Math.max(Math.abs(o[0] - p.x), Math.abs(o[1] - p.y))); most = Math.max(most, Math.hypot(p.x - at[0], p.y - at[1])); }); assert.ok(near >= 0.45, `被穿過 ${near}`); assert.ok(most >= 0.9 && far(c.pos, c.hero) <= 3); assert.equal(c.pos.d, Math.round(c.pos.d));
 });
 void test('離開這座城、他被收掉：馬上結束，互動列也收掉', () => {
   const a = stage(); a.until('wait'); a.g.leave(); assert.equal(a.open, false); assert.equal(a.actors[0].guest, null); a.run(600000); assert.equal(a.g.diagnostics().asked, 1);

@@ -23,6 +23,7 @@ export function mountGreetBar({ attach, allowed, send, layer = () => document.qu
   const view = {
     prepare() { if (!bar) build(); }, // 快要有人來了：先把圖備好
     open() { if (!bar) build(); const home = layer(); if (!home) return; if (bar.parentNode !== home) home.append(bar); bar.hidden = false; doc.addEventListener('pointerdown', outside, true); },
+    hold: ms => greeter?.hold(ms) ?? false, // 他在等的時候，再留幾毫秒（可以一直續；0＝可以走了）
     close() { if (!bar || bar.hidden) return; bar.hidden = true; doc.removeEventListener('pointerdown', outside, true); },
   };
   let seenAt = -Infinity, seen = false; // 選單、聊天開著時整層會隱藏（chat-dock.css）；量樣式要花時間，每 250 毫秒看一次

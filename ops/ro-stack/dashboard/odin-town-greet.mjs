@@ -96,6 +96,13 @@ export function createGreeter({ lines, allowed, bar, walkable, people, busy, nex
       for (const far of act === 'flee' ? [7, 5, 4] : [3]) if ((visit.way = walk([visit.x, visit.y], (x, y) => Math.max(0, Math.ceil(far - 0.5 - len(x - me[0], y - me[1]))), act === 'flee' ? rules.flee : 220, act === 'flee' ? 14 : 3, (x, y, t) => quiet(x, y, t, rules.act)))) break;
     }
   }
+  // 外面（聊天）要他多留一會兒：時間到或玩家走開就回去，不算沒理；開著頁面也留著。有人要從他站的地方走過，先讓到旁邊
+  function keep(v, t, me) {
+    if (t >= v.held || len(me[0] - v.x, me[1] - v.y) > rules.leash) { bar.close(); ignored = 0; later(); home(); return; }
+    if (v.way) { if (t - v.at >= v.way.at(-1)[2]) { [v.x, v.y] = v.way.at(-1); enter('wait'); } return; }
+    if (t < (v.check ?? 0)) return; if (memo.size > 300) memo.clear(); if (!warm(8000)) return; v.check = t + 500; if (quiet(v.x, v.y, 0, 3000)) return;
+    const way = walk([v.x, v.y], (x, y) => Math.max(0, cells(x, y, me) - 3), rules.walk, 6, (x, y, k) => quiet(x, y, k, 5000)); if (way) enter('wait', { way });
+  }
   // 每格一次。沒有人來的時候只比時間
   function frame() {
     const t = now(); if (!visit && t < due) return;
@@ -112,7 +119,7 @@ export function createGreeter({ lines, allowed, bar, walkable, people, busy, nex
       if (!allowed()) { enter('leave'); home(); later(); return; }
       if (len(me[0] - v.goal[0], me[1] - v.goal[1]) > 1.5) { const way = v.chase < rules.chase ? toHero([v.x, v.y]) : null; if (!way) { home(); later(); return; } enter('come', { way, goal: me.slice(), chase: v.chase + 1 }); return; }
       if (dt >= v.way.at(-1)[2]) { [v.x, v.y] = v.way.at(-1); enter('wait'); emo(v.q, 2); say(v.q, pick(v.line.hi)); bar.open(v.q.p.c.id); }
-    } else if (v.name === 'wait') { if (dt > rules.wait || !allowed() || len(me[0] - v.x, me[1] - v.y) > rules.leash) ignore(); }
+    } else if (v.name === 'wait') { if (v.held !== undefined) keep(v, t, me); else if (dt > rules.wait || !allowed() || len(me[0] - v.x, me[1] - v.y) > rules.leash) ignore(); }
     else if (v.name === 'think') { if (dt > rules.answer) react(); else warm(8000); }
     else if (v.name === 'act') { if (dt > rules.act) home(v.act === 'flee' ? rules.run : rules.walk); else warm(25000); }
     else if (v.name === 'bye') { if (dt > rules.bye) home(); else warm(25000); }
@@ -132,7 +139,8 @@ export function createGreeter({ lines, allowed, bar, walkable, people, busy, nex
   }
   return {
     frame, pose, answer,
-    dismiss() { if (visit?.name === 'wait') ignore(); }, // 點旁邊
+    dismiss() { if (visit?.name === 'wait' && visit.held === undefined) ignore(); }, // 點旁邊
+    hold(ms) { if (visit?.name !== 'wait') return false; visit.held = now() + ms; return true; }, // 再留幾毫秒（從現在算，可以一直續）；0＝可以走了。結束時會呼叫 bar.close()
     enter() { visit = list = null; ignored = 0; spot = null; due = now() + between(rules.first); }, // 進城
     leave() { if (visit) { visit.q.guest = null; bar.close(); } visit = list = null; due = Infinity; },
     drop(q) { if (visit?.q === q) { bar.close(); q.guest = null; visit = null; later(); } }, // 他被收掉了（傳送、重連）
