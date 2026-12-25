@@ -8,6 +8,7 @@ import { traditional } from './npc-chat.mjs';
 
 const HOUR = 3600e3, KEEP = 14, REST = 30, MEAN = [[0.2, 5], [5, 11], [11, 18]]; // 三件事各發生在 05:00 之後幾小時內
 const NEWS = 'https://vote.g8land.com/api/news', TELL = { facts: 6, people: 6, each: 2, hours: [0.2, 2] }; // 時事優先但不過度：一天最多幾則、幾個人講、同一則幾個人；05:00 之後幾小時內就能說
+const GUESTS = 4; // 一般居民（人物表 short）每天輪流幾位有見聞
 const VIEW = ['很好奇，想問清楚', '聽不太懂，和自己原本的世界搞混', '不以為然，有自己的一套看法']; // 同一則兩個人講，看法不同
 const HARD = /選舉|總統|立委|市長|議員|政黨|政府|外交|戰爭|飛彈|軍|兇殺|命案|殺|死|亡|傷者|逮捕|詐騙|毒|槍|性侵|地震|颱風|火災|車禍|墜|洪水|海嘯/; // 時事一律不聊的
 const PRICE = /[\d一二三四五六七八九十百千萬億]\s*(?:元|塊錢|美元|折(?!騰))|折扣|折價|折數|特價|優惠|售價|定價|價格|票價|加盟金|規格|快充|點數|集點/; // 時事不聊商品和價錢
@@ -19,6 +20,11 @@ export const dayStart = day => Date.parse(`${day}T00:00:00Z`) - 3 * HOUR;
 const pickAt = (seed, n) => createHash('sha1').update(seed).digest().readUInt32BE() % n;
 export function skyAt(map, ms) { const w = weatherAt(map, ms), h = gameHour(ms); return w.rain > 0.02 ? '雨' : h < 5 || h >= 19 ? '夜' : '晴'; }
 
+// 今天有見聞的人：主要的每天都有；一般居民（有底稿、不是動物）每天輪流 GUESTS 位，輪完一圈再重來
+export function rosterOf(day, people, data) {
+  const pool = people.filter(p => p.short && !p.only && data.people[p.id]).toSorted((a, b) => pickAt(`turn:${a.id}`, 1e9) - pickAt(`turn:${b.id}`, 1e9)), from = Date.parse(day) / (24 * HOUR) * GUESTS;
+  return [...people.filter(p => !p.short), ...pool.filter((_, k) => (((k - from) % pool.length) + pool.length) % pool.length < GUESTS)];
+}
 // 今天誰和誰一起、各抽到什麼題目。where(編號, 時刻) → 在哪座城（null＝在路上）；used：編號 → { 題目: 上次哪天 }
 export function planDay({ day, people, data, where, used = {}, news = [] }) {
   const from = dayStart(day), order = people.toSorted((a, b) => pickAt(`${day}:${a.id}`, 1e9) - pickAt(`${day}:${b.id}`, 1e9)), groups = [], taken = new Set(), old = new Date(Date.parse(day) - REST * 24 * HOUR).toISOString().slice(0, 10);
@@ -94,7 +100,7 @@ export async function createNpcLore({ dir, people, data, ask, check, on, where =
   }
   async function make(day) {
     const names = (await readdir(files)).filter(n => /^\d{4}-\d\d-\d\d\.json$/.test(n)).toSorted(), before = names.filter(n => n < `${day}.json`).slice(-KEEP), past = new Set(); for (const n of before) for (const v of Object.values((await read(n))?.people ?? {})) for (const s of [v.hi, v.bye, ...(v.re ?? []), ...v.days.map(d => d.text)]) if (s) past.add(s);
-    const used = await read('used.json') ?? {}, news = await heard(now(), (await read(before.at(-1) ?? ''))?.told ?? []), groups = planDay({ day, people, data, where, used, news }), done = []; for (const g of groups) done.push(await write(g, past, data.festivals.find(f => f[0] === day || f[0] === day.slice(5))?.[1]));
+    const used = await read('used.json') ?? {}, news = await heard(now(), (await read(before.at(-1) ?? ''))?.told ?? []), groups = planDay({ day, people: rosterOf(day, people, data), data, where: (id, ms) => data.people[id]?.city ?? where(id, ms), used, news }), done = []; for (const g of groups) done.push(await write(g, past, data.festivals.find(f => f[0] === day || f[0] === day.slice(5))?.[1]));
     const v = { day, made: new Date(now()).toISOString(), news, told: ids, events: done.map(d => d.event).filter(Boolean), people: Object.fromEntries(done.flatMap(d => d.people)) }; await save(`${day}.json`, v);
     const old = new Date(Date.parse(day) - REST * 24 * HOUR).toISOString().slice(0, 10); for (const g of groups) for (const { p, items } of g.rows) { const u = used[p.id] = Object.fromEntries(Object.entries(used[p.id] ?? {}).filter(([, d]) => d >= old)); for (const i of items) if (!i.heard && !i.fest) u[i.topic] = day; } await save('used.json', used);
     for (const n of names.slice(0, Math.max(0, names.length + (names.includes(`${day}.json`) ? 0 : 1) - KEEP))) await rm(join(files, n), { force: true }); return v;

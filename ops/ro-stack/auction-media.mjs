@@ -2,7 +2,7 @@ import { open, readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { etagMatches } from './dashboard/service-entry-media-http.mjs';
-import { runtimeDocUrl } from './gacha-media.mjs';
+import { privateCacheHeaders, runtimeDocUrl } from './gacha-media.mjs';
 
 export const AUCTION_ASSET_PATH = '/api/auction/assets/';
 export function auctionAssetHtml(content) {
@@ -17,6 +17,12 @@ export function mediaRange(header, length) {
   const end = match[1] && match[2] ? Math.min(Number(match[2]), length - 1) : length - 1;
   return [start, end].every(Number.isSafeInteger) && start >= 0 && start <= end && start < length ? { start, end, status: 206 } : null;
 }
+
+// G8L-211 C18: [URL path, first 16 hex of its sha256] of the private media, for the version table asset-sw.js reads (asset-versions.mjs `recorded`): the lobby, the
+// auction and the gacha ask by plain name and the worker adds ?v=. The numbered item icons stay out (2,900 rows, 35 KB): the item route points at each with its ?v= (rbl-client-static.mjs).
+const recorded = async (url, root) => JSON.parse(await readFile(url, 'utf8')).files.map((file) => [root + file.path, file.sha256.slice(0, 16)]);
+export const privateMediaVersions = async () => [...await recorded(runtimeDocUrl('auctionRecord'), AUCTION_ASSET_PATH),
+  ...(await recorded(runtimeDocUrl('gachaRecord'), '/api/gacha/assets/')).filter(([path]) => !/item-icons\/\d/.test(path))];
 
 // Same idiom as the service media list in dashboard/service-entry-media-http.mjs: a file's bytes are
 // hashed against the record once, and the verified result is remembered by exact file. Here the memory
@@ -41,8 +47,8 @@ const driftError = () => Object.assign(new Error('AUCTION_PRIVATE_ASSET_DRIFT'),
 // no fallback to a user directory or public copy. A file whose stat is unchanged since its size and
 // SHA-256 last matched the record is served without hashing; a changed stat (or a changed record)
 // is verified again, and a drifted file fails closed with 503 and sends no ETag.
-// The ETag is the record sha256 of the bytes verified for that stat. Logged-in only:
-// private, no-cache, so a shared cache never stores the bytes and every reuse revalidates.
+// The ETag is the record sha256 of the bytes verified for that stat. Logged-in only: private, so a
+// shared cache never stores the bytes; how long the player's own browser keeps them: privateCacheHeaders.
 export async function handleAuctionAssetRequest(request, response, account, relative, root = process.env.G8L_AUCTION_ASSET_ROOT) {
   if (!account) throw Object.assign(new Error('login_required'), { status: 401 });
   return serveAuctionMedia(request, response, relative, root);
@@ -72,7 +78,7 @@ export async function serveAuctionMedia(request, response, relative, root = proc
 async function respond(request, response, relative, entry, handle, length) {
   const etag = `"${entry.sha256}"`;
   const range = mediaRange(request.headers.range, length);
-  const headers = { 'Cache-Control': 'private, no-cache', ETag: etag, 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' };
+  const headers = { ...privateCacheHeaders(request, entry, range), ETag: etag, 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' };
   if (etagMatches(request.headers['if-none-match'], etag)) {
     delete headers['Content-Length'];
     response.writeHead(304, headers); response.end(); return;

@@ -78,7 +78,7 @@ async function pendingHeroes(transform = (_path: string, text: string) => text, 
       await context.route('**/api/auction/assets/npcs/lobby-heroes-manifest.json', async route => {
         requested = true;
         await held;
-        if (!route.request().frame().page().isClosed()) await route.fallback();
+        if (!context.pages()[0]!.isClosed()) await route.fallback();
       });
     }});
   } finally { release(); }
@@ -101,7 +101,7 @@ it.each(heroes)('slow stored $id stays pending until its own manifest is validat
   }, {...options, saved: {...options.saved, sin: hero.id}, configure: async (context: import('playwright').BrowserContext) => {
     await context.route('**/api/auction/assets/npcs/lobby-heroes-manifest.json', async route => {
       try {
-        const page = route.request().frame().page();
+        const page = context.pages()[0]!;
         const pending = await page.evaluate(`(async () => {
           const {listGroups} = await import('/lobby-npc-registry.mjs');
           const groups = await listGroups(undefined, {deferKafra: true});
@@ -253,7 +253,7 @@ it.each(['switch', 'leave'])('late 英雄 readiness does not overwrite the UI af
     }, {...options, configure: async (context: import('playwright').BrowserContext) => {
       await context.route('**/api/auction/assets/npcs/lobby-heroes-manifest.json', async route => {
         await held;
-        if (!route.request().frame().page().isClosed()) await route.fallback();
+        if (!context.pages()[0]!.isClosed()) await route.fallback();
       });
     }});
   } finally { release(); }
@@ -262,7 +262,7 @@ it.each(['switch', 'leave'])('late 英雄 readiness does not overwrite the UI af
 async function duplicateHero(context: import('playwright').BrowserContext, id: string, held: Promise<void> = Promise.resolve()) {
   await context.route('**/api/auction/assets/npcs/lobby-heroes-manifest.json', async route => {
     await held;
-    const page = route.request().frame().page();
+    const page = context.pages()[0]!;
     if (page.isClosed()) return;
     const duplicate = await page.evaluate(async target => {
       const file = target === 'draconia:v3' ? 'draconia-manifest.json' : target === 'dracolina:v1' ? 'draconia-manifest-r4.json' : 'lobby-batch25-manifest-r2.json';
@@ -374,11 +374,11 @@ async function inflightHeroes(id: string, response = 'normal', transform = (_pat
       await context.route('**/api/auction/assets/npcs/lobby-heroes-manifest.json', async route => {
         requested = true;
         await held;
-        if (route.request().frame().page().isClosed()) return;
+        if (context.pages()[0]!.isClosed()) return;
         if (response !== 'normal') {
           await route.fulfill(response === 'malformed' ? {contentType: 'application/json', body: '{invalid'} : {status: 500, body: ''});
         } else {
-          const duplicate = await route.request().frame().page().evaluate(async target => {
+          const duplicate = await context.pages()[0]!.evaluate(async target => {
             const file = target === 'draconia:v3' ? 'draconia-manifest.json' : target === 'dracolina:v1' ? 'draconia-manifest-r4.json' : 'lobby-batch25-manifest-r2.json';
             const manifest = await (await fetch('/api/auction/assets/npcs/' + file)).json() as {npcs: {id: string}[]};
             return manifest.npcs.find(npc => npc.id === target || target === 'otohime:v1' && npc.id === 'benzaiten:v1');

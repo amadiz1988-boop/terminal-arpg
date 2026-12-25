@@ -34,7 +34,7 @@ const el = (tag, cls = '', text) => { const n = document.createElement(tag); if 
 const params = new URLSearchParams(query);
 const KEY = 'ghost-island.gacha-v1.preview';
 const TIER_RGB = {A: '255 92 92', B: '255 176 64', C: '120 200 255', D: '196 140 255', E: '225 225 225', X: '255 200 90'};
-const COIN = SRC.gods + 'item-icons/gacha-currency.png';
+const COIN = SRC.gods + 'item-icons/gacha-currency-72.webp', COIN_CARD = SRC.gods + 'item-icons/gacha-currency-288.webp'; // drawn at 16 to 24 px; at 96 px on the reveal card (3 pixels to one on a phone)
 const PREVIEW_STORAGE = new Set(['Drops_Card', 'Condor_Card', 'Thief_Bug_Card', 'Angeling_Card', 'Mandragora_Card']);
 const CARDS = [
   {key: 'Fabre_Card', id: 4002, name: '綠棉蟲卡片', pool: 'NORMAL', own: 6}, {key: 'Chonchon_Card', id: 4009, name: '蒼蠅卡片', pool: 'NORMAL', own: 4},
@@ -106,7 +106,7 @@ function playFilm(next, base, plate) {
 // ---------- demo draws ----------
 const machineKeys = () => Object.keys(pools.machines).filter((k) => k !== 'refine'); // the material machine is off sale (user 2026-12-24); Native refuses it
 const weighted = (list, w) => { let r = Math.random() * list.reduce((s, x) => s + w(x), 0); for (const x of list) { r -= w(x); if (r <= 0) return x; } return list[list.length - 1]; };
-const itemImage = id => id === 'gacha-currency' ? Object.assign(el('img'), {src: COIN, alt: ''}) : window.roAssetResolver.createItemIconImage(id);
+const itemImage = id => id === 'gacha-currency' ? Object.assign(el('img'), {src: COIN_CARD, alt: ''}) : window.roAssetResolver.createItemIconImage(id);
 function refineCost(n) { return previewGachaCost('refine', 1, n); }
 function drawOnce(key) {
   const m = pools.machines[key];

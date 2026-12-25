@@ -83,7 +83,7 @@ function makeServer(stageSource) {
     const url = new URL(req.url, 'http://x');
     if (url.pathname === '/') { res.writeHead(200, { 'content-type': 'text/html' }); res.end(PAGE); return; }
     if (url.pathname.startsWith('/ro/client/rbl/')) { res.writeHead(200, { 'content-type': 'audio/wav' }); res.end(WAV); return; }
-    if (url.pathname === '/odin-rbl-stage.mjs' && stageSource !== undefined) { res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(stageSource); return; }
+    if (stageSource !== undefined && url.pathname === `/${stageSource.file}`) { res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(stageSource.text); return; }
     const file = resolve(DASH, `.${decodeURIComponent(url.pathname)}`);
     if (!file.startsWith(DASH) || !TYPES[extname(file)]) { res.writeHead(404); res.end(); return; }
     try { const body = readFileSync(file); res.writeHead(200, { 'content-type': TYPES[extname(file)] }); res.end(body); } catch { res.writeHead(404); res.end(); }
@@ -150,16 +150,15 @@ for (const { name, engine, args } of [{ name: 'chromium', engine: chromium, args
 
 // Mutants: the stage with one line changed must turn its scenario red (anchors are asserted so a renamed line fails loudly).
 const MUTANTS = {
-  stageOwnContext: ['  if (audioContext) shareAudioContext(audioContext);', '  if (false) shareAudioContext(audioContext);', 'fake'], // back to Legacy's own context
+  stageOwnContext: ['  if (audioContext) shareAudioContext(SoundManager, audioContext);', '  if (false) shareAudioContext(SoundManager, audioContext);', 'fake', 'odin-rbl-stage.mjs'], // back to Legacy's own context
   noRestore: ['finally { globalThis.AudioContext = was; }', 'finally { }', 'fake'],
   noNullGuard: ['    if (!context) return Reflect.apply(play, this, args);', '', 'nullprovider'],
   providerIgnored: ['const context = sharedContext?.();', 'const context = null;', 'fake'],
 };
 void test('mutants: each line of the glue is needed', { timeout: 900000 }, async () => {
-  const source = readFileSync(join(DASH, 'odin-rbl-stage.mjs'), 'utf8');
-  for (const [name, [from, to, mode]] of Object.entries(MUTANTS)) {
+  for (const [name, [from, to, mode, file = 'odin-rbl-sound-guard.mjs']] of Object.entries(MUTANTS)) { const source = readFileSync(join(DASH, file), 'utf8');
     assert.equal(source.split(from).length, 2, `mutation anchor ${name}`);
-    const r = await run(chromium, mode, source.replace(from, () => to), FAKE_ARGS);
+    const r = await run(chromium, mode, { file, text: source.replace(from, () => to) }, FAKE_ARGS);
     assert.throws(() => SCENARIOS[mode](r.out, r.errors), `mutant ${name} must fail`);
   }
 });
