@@ -159,13 +159,14 @@ const own = {
     const cut = own.cut && !screen && !reveal;
     own.reveal = own.cut = false;
     if (cut) { own.cancel(); cb?.(); return; } // 沉浸模式: a hard cut (an earlier fade under way goes too)
-    if (reveal) {
+    const behind = own.behind && !reveal; // a same-map teleport while the entered map still waits behind the eye's loading page: that hold was just cancelled, so it starts again here (else ready() never comes and the page stays for good)
+    if (reveal || behind) {
       veil.style.opacity = '1';
       // r9 (user 12/10: what the logo could not load is covered by the eye's loading page till it is all ready): a map entered while the eye shows
       // its loading page, not Legacy (no travel cover), stays behind that page through the hold (`behind`: the stage's ready() waits for it); then
       // the map comes up from black as before.
       const out = () => { own.behind = false; anim = fade(0.01, () => { anim = null; drop(); return true; }); };
-      if (typeof own.settled === 'function') { own.behind = !took && !onScreen(); anim = hold(out); } else out();
+      if (typeof own.settled === 'function') { own.behind = behind || (!took && !onScreen()); anim = hold(out); } else out();
       cb?.(); // upstream's callback only lets the next map in (:657-665); one that starts it cancels this fade
       return;
     }
