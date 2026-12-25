@@ -4,13 +4,17 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { modelGlslFill } from './gen-odin-rbl-bundle.mjs';
+import { RELIEF } from '../ops/ro-stack/dashboard/odin-actor-relief.mjs';
 import { KNOBS } from '../ops/ro-stack/dashboard/odin-balance.mjs';
 import * as G from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { worldModels } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
+import { WORLD } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
 import { SEA_SEE, createChunks, cutPosted, seesBall } from '../ops/ro-stack/dashboard/odin-map-chunks.mjs';
+import { STACK } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
 import { AT, COUNT, bedCode, injectBoats, seaCode, shoreCode, splashCode } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
 import { BOAT, WRAP, bigWave, createBoat, createWaves, ease, heightAt, onBoat, rise, seaState, stormSize } from '../ops/ro-stack/dashboard/odin-sea-swell.mjs';
-import { SEAS, installSea, seaBalls, seaChoice, seaMaps, seaPit } from '../ops/ro-stack/dashboard/odin-sea.mjs';
+import { SEAS, UNIT, installSea, seaBalls, seaChoice, seaMaps, seaPit } from '../ops/ro-stack/dashboard/odin-sea.mjs';
+import { PHOTO } from '../ops/ro-stack/dashboard/odin-sky.mjs';
 import { CAUSTIC, readWater, waterUrl } from '../ops/ro-stack/dashboard/odin-water-pack.mjs';
 
 const store = (v = null) => ({ v, getItem() { return this.v; }, setItem(_, x) { this.v = x; } }), near = (a, b, e, why) => assert.ok(Math.abs(a - b) <= e, `${why ?? ''} ${a} vs ${b}`);
@@ -181,6 +185,11 @@ test('原廠水先不載：海面好好的就永遠不要；要退回（平衡�
   g = game('alberta', { later: true, packs: {}, fetch: () => new Promise(() => {}) }); g.enter(); for (let i = 0; i < 290; i++) g.frame(10); assert.equal(g.asks.length, 0); for (let i = 0; i < 30; i++) g.frame(10); assert.equal(g.asks.length, 1, '三秒還沒好：先備著');
   g = await start(); const source = g.gl.shaderSource; g.gl.shaderSource = (s, t) => source(s, `${t} BROKEN`); g.set.level = 3; for (let i = 0; i < 20; i++) { g.frame(); wet(g); } assert.ok(g.sea.diagnostics().failed, '換省電檔，新的那支編不過'); assert.equal(g.asks.length, 1); assert.ok(g.kinds().length > 50, '還在畫：不放'); g.asks[0].give(); for (let i = 0; i < 200; i++) { g.frame(); wet(g); } assert.deepEqual(wet(g), VENDOR); assert.equal(g.kinds(), '', '換完放掉'); assert.deepEqual(g.sea.diagnostics().spare, 'in');
 });
+test('貼圖格：海面長住的那幾格沒有別人在用（同一格的一般貼圖和疊圖是兩個位子，分開算）', () => {
+  const stacks = Array.from({ length: STACK.most }, (_, i) => STACK.unit + i), { units: world } = WORLD, layered = ['uWave', 'uHigh', 'uChop', 'uCau'], flat = [1, 2, 3, 4, 8, 9, 10, 11, 12, 13, ...PHOTO.units, 16, 17, STACK.unit, STACK.unit + STACK.most, world.near, world.verts], arrays = [5, 6, ...stacks, RELIEF.unit, RELIEF.unit - 1, world.depth]; // 1～4 後製借用；5、6 角色圖集；8～13 地圖與天氣；16、17 人影；18 石板
+  for (const [name, unit] of Object.entries(UNIT)) if (unit) assert.ok(!(layered.includes(name) ? arrays : flat).includes(unit), `${name} ${unit}`); const kept = Object.entries(UNIT).filter(([k, u]) => u && !layered.includes(k)).map(([, u]) => u); assert.equal(new Set(kept).size, kept.length);
+});
+
 // ---- 第二批（?sea=new）：撞牆、浪牆、打玻璃 ----
 const isWall = o => Boolean(o.text?.includes('#define HERO 1') && !o.text.includes('uHow') && !o.text.includes('uLow')), isLay = o => Boolean(o.text?.includes('uLow')); // 有浪牆的那支海面（uHow：水花那一支；uLow：把畫好的一半大貼上去那一支）
 const PIER = { ...PACK, 'sea-alberta': packOf({ came, top: 4.6, size: [280, 280], ships: SHIPS, walls: Array.from({ length: 60 }, (_, i) => [140, 40 + 1.5 * i, 1, 0, 4.6, 0.6, 0]) }, ['shore', 'mirror', 'tone', 'open'].map(n => sheet(n))) };

@@ -31,8 +31,8 @@ export function seaChoice(search = globalThis.location?.search ?? '', store = nu
   return ok(q) ? q : 'old';
 }
 // 貼圖放在第幾格（進圖後一直綁著；別的模組沒用這幾格的這一種貼圖）。圖名是包裡的名字
-const SHEETS = [[SHARED, { waves: 7, height: 8, chop: 9, foam: 21, gust: 22, splash: 26, marble: 5, drop: 25 }], [null, { shore: 20, mirror: 23, tone: 24, open: 27 }], [CAUSTIC, { caustic: CAUSTIC.unit }]], GALES = { sheet: 6, grain: 28, plume: 31 };
-const UNIT = { uWave: 7, uHigh: 8, uChop: 9, uSkyR: 19, uShore: 20, uFoam: 21, uGust: 22, uMir: 23, uTone: 24, uDrop: 25, uSplash: 26, uOpen: 27, uMarble: 5, uSheet: 6, uGrain: 28, uPlume: 31, uCau: CAUSTIC.unit, uBed: 0, uLow: 0 }; // uBed、uLow：每次畫之前才綁（第 0 格人人都用）
+const SHEETS = [[SHARED, { waves: 7, height: 8, chop: 9, foam: 21, gust: 22, splash: 26, marble: 5, drop: 25 }], [null, { shore: 20, mirror: 23, tone: 24, open: 27 }], [CAUSTIC, { caustic: CAUSTIC.unit }]], GALES = { sheet: 6, grain: 0, plume: 31 };
+export const UNIT = { uWave: 7, uHigh: 8, uChop: 9, uSkyR: 19, uShore: 20, uFoam: 21, uGust: 22, uMir: 23, uTone: 24, uDrop: 25, uSplash: 26, uOpen: 27, uMarble: 5, uSheet: 6, uPlume: 31, uCau: CAUSTIC.unit, uGrain: 0, uBed: 0, uLow: 0 }; // uGrain、uBed、uLow：每次畫之前才綁（第 0 格人人都用；長住的格子已經滿了，第 28 格是房子貼圖的對照表 odin-map-stacks.mjs）
 // 太陽／月亮在照片裡的位置（u、仰角）、光色（線性，和天空平均亮度同一把尺）、光源本身多散（黃昏那張太陽已落下，亮的是一整帶）
 const SUNS = { clear: [0.598, 47.1, [2.6, 2.4, 2.05], 0], cloudy: [0.600, 43.1, [0.9, 0.85, 0.75], 0.01], overcast: [0.467, 35, [0.04, 0.04, 0.04], 0.03], dusk: [0.647, 3.6, [0.62, 0.36, 0.14], 0.010], night: [0.600, 14, [0.050, 0.060, 0.085], 0.002] };
 const NONE = new Float32Array(4), FAR = new Float32Array([1]), RAD = Math.PI / 180, TAU = 2 * Math.PI, CALM = 0.06, WET = 0.02, SAVE = 0.4, OUTER = 8, FADE = 2.5, BLOW = 5.5, LATE = [4, 3], UNDER = [2], STIR = 0.22, MIRROR = 128, BED = 128, HULL = BOATS_MAX * 8; // CALM 海況到這裡為止走短的那支；WET 雨量從這裡開始畫水花；SAVE 省電檔最高的海況；OUTER 最外面幾圈（到海平線）；BLOW 風把撞牆的水往岸上吹多快；LATE、UNDER 第二批的哪幾種畫在人物之後、之前；STIR 要起到這麼大的浪才準備第二批；BED 水底的照片幾格見方（一格一點）
@@ -249,7 +249,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     done(was); if (cull) gl.enable(gl.CULL_FACE);
   }
   function burst(m, solid, warmup = false) { // 撞牆炸開的水花：一次撞牆一片，自己一支短的程式。solid：畫海之前先畫實心的白水、寫深度，被它蓋住的海不必算；最後（人物、雨花之後）再補半透明的邊，實心那塊深度一樣、不重畫
-    const was = glState.program, cull = glState.on[gl.CULL_FACE], { p, u } = m.cards, { fury } = m; gl.useProgram(p); gl.uniform4fv(u.U, U); gl.uniform4fv(u.uC, fury.cards); gl.uniform4f(u.uHow, solid ? 0.97 : 0, BLOW * (0.4 + 0.6 * m.S), solid ? 0.4 : 0.012, m.fierce);
+    const was = glState.program, cull = glState.on[gl.CULL_FACE], { p, u } = m.cards, { fury } = m; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, m.sheet.grain); gl.useProgram(p); gl.uniform4fv(u.U, U); gl.uniform4fv(u.uC, fury.cards); gl.uniform4f(u.uHow, solid ? 0.97 : 0, BLOW * (0.4 + 0.6 * m.S), solid ? 0.4 : 0.012, m.fierce);
     over(); gl.depthMask(solid); if (!solid) gl.depthFunc(gl.LESS); if (cull) gl.disable(gl.CULL_FACE); gl.bindVertexArray(m.empty); gl.drawArrays(gl.TRIANGLES, 0, warmup ? 6 : fury.c * CARD_POINTS); gl.depthFunc(gl.LEQUAL); done(was); if (cull) gl.enable(gl.CULL_FACE);
   }
   const pick = m => { if (mad && U[AT.uHero2 + 1] > 0.01 && m.seas.hero?.u) return m.seas.hero; const kind = m.rain >= WET ? '11' : m.S > CALM ? '01' : '00', e = m.seas[m.tier + kind]; return e?.u ? e : m.seas[1 - m.tier + kind]; }; // 剛換檔、新的還在編：先用另一檔的
