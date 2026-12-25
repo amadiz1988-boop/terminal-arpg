@@ -30,16 +30,17 @@ function gnd(color) {
   const count = 5, b = Buffer.alloc(26 + 2 * 80 + 16 + count * 256); b.write('GRGN', 0, 'latin1'); b.writeUInt32LE(4, 6); b.writeUInt32LE(4, 10); b.writeUInt32LE(2, 18); b.writeUInt32LE(80, 22); let at = 186; for (const v of [count, 8, 8, 1]) { b.writeUInt32LE(v, at); at += 4; }
   for (let i = 0; i < count * 256; i++) b[at + i] = i % 256 < 64 ? 40 + (i % 97) : color ? i % 11 : 0; return b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
 }
-const rsw = name => { const b = Buffer.alloc(240); b.write('GRSW', 0, 'latin1'); b.write('x.ini', 7, 'latin1'); b.write(name, 47, 'latin1'); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
+const rsw = (name, major = 2, minor = 1, skip = 0) => { const b = Buffer.alloc(240, 0x7a); b.write('GRSW', 0, 'latin1'); b[4] = major; b[5] = minor; const at = 6 + skip; for (const [i, t] of ['x.ini', name, 'x.gat'].entries()) b.write(`${t}\0`, at + i * 40, 'latin1'); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }; // 欄位後半留著垃圾字（普隆德拉就是這樣）
 
 void test('原廠光照圖：光影包好了就換成一小張；退回舊畫面時重抓、拼出來和進圖那份逐位元組相同；借別張地面的地圖抓對檔', async () => {
   for (const color of [false, true]) {
-    const sent = [], asked = [], file = gnd(color); let map = 'pvp_n_1-2'; const light = createGroundLight({ gl: 'gl', Ground: { g8lLight: (gl, data, n) => sent.push([data, n]) }, root: '/r/', map: () => map, load: async p => { asked.push(p); return p.endsWith('.rsw') ? rsw('pvp_y_1-2.gnd') : file; } });
+    const sent = [], asked = [], file = gnd(color); let map = 'pvp_n_1-2'; const light = createGroundLight({ gl: 'gl', Ground: { g8lLight: (gl, data, n) => sent.push([data, n]) }, root: '/r/', map: () => map, alias: { 'hub.rsw': 'splendide.rsw', 'pvp_y_1-2.gnd': 'pvp.gnd' }, load: async p => { asked.push(p); return p.endsWith('.rsw') ? rsw('pvp_y_1-2.gnd') : file; } });
     await light.restore(); assert.equal(sent.length, 0, '沒還過就不用載'); light.drop(); light.drop(); assert.equal(sent.length, 1); assert.deepEqual([sent[0][0].length, sent[0][0][0], sent[0][1]], [64, 255, 1]);
-    await light.restore(); assert.deepEqual(asked, ['/r/data/pvp_n_1-2.rsw', '/r/data/pvp_y_1-2.gnd']); const lightmap = lightmapOf(file); assert.deepEqual([lightmap.count, lightmap.per_cell], [5, 64]); assert.deepEqual(sent[1], [lightmapImage({ lightmap }), 5]); assert.equal(sent[1][0].length, 2 * 3 * 64 * (color ? 4 : 1));
+    await light.restore(); assert.deepEqual(asked, ['/r/data/pvp_n_1-2.rsw', '/r/data/pvp.gnd']); const lightmap = lightmapOf(file); assert.deepEqual([lightmap.count, lightmap.per_cell], [5, 64]); assert.deepEqual(sent[1], [lightmapImage({ lightmap }), 5]); assert.equal(sent[1][0].length, 2 * 3 * 64 * (color ? 4 : 1));
+    map = 'hub'; light.onMap(); light.drop(); asked.length = 0; await light.restore(); assert.equal(asked[0], '/r/data/splendide.rsw', '大廳走別名'); map = 'pvp_n_1-2'; sent.length = 2;
     light.drop(); const wait = light.restore(); map = 'prontera'; light.onMap(); await wait; assert.equal(sent.length, 3, '抓的時候換了圖：不能蓋掉新圖的');
   }
-  assert.equal(gndName(rsw('prontera.gnd')), 'prontera.gnd'); assert.throws(() => lightmapOf(new ArrayBuffer(64)));
+  assert.deepEqual([gndName(rsw('prontera.gnd')), gndName(rsw('a.gnd', 2, 2, 1)), gndName(rsw('b.gnd', 2, 6, 5)), gndName(rsw('c.gnd', 1, 9))], ['prontera.gnd', 'a.gnd', 'b.gnd', 'c.gnd']); assert.throws(() => lightmapOf(new ArrayBuffer(64)));
 });
 void test('抓不到：留著小張、記成還沒載回，下次還能再試', async () => {
   const sent = [], warn = console.warn; let ok = false; console.warn = () => {}; try { const l = createGroundLight({ gl: 0, Ground: { g8lLight: (...a) => sent.push(a) }, root: '/', map: () => 'm', load: async p => { if (!ok) throw new Error('HTTP 404'); return p.endsWith('.rsw') ? rsw('m.gnd') : gnd(true); } }); l.drop(); await l.restore(); assert.deepEqual([sent.length, l.gone], [1, true]); ok = true; await l.restore(); assert.deepEqual([sent.length, l.gone], [2, false]); } finally { console.warn = warn; }

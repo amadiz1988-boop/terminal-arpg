@@ -964,6 +964,7 @@
     "odin-ground-kinds.mjs",
     "odin-ground-seams.mjs",
     "odin-ground-light.mjs",
+    "odin-rbl-worker-loads.mjs",
     "odin-skill-areas.mjs",
     "odin-sand-craters.mjs",
     "odin-gfx-sky.mjs",

@@ -463,6 +463,7 @@ const browserFiles = [
   "odin-rbl-stage.mjs",
   "odin-rbl-textures.mjs",
   "odin-rbl-uploads.mjs",
+  "odin-rbl-worker-loads.mjs",
   "odin-relief-bake.mjs",
   "odin-sand-craters.mjs",
   "odin-sight-link.mjs",
