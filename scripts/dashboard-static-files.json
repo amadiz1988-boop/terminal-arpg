@@ -389,6 +389,8 @@
     "odin-explore.mjs",
     "opening-preload.mjs",
     "odin-hero-field.mjs",
+    "odin-hero-moves.json",
+    "odin-hero-moves.mjs",
     "odin-hub-npcs.mjs",
     "asset-cache.mjs",
     "asset-sw.js",
