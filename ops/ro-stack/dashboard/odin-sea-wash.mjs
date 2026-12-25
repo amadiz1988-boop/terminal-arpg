@@ -1,5 +1,5 @@
 // G8L-211 海面第二批：大浪打上擋風玻璃。掛在擋風玻璃「黏在外面的那一層」（odin-glass.mjs over）：玻璃合成完接著畫一次全畫面，2.4 秒後自己消失；留下的水珠、水痕交給原本的水滴系統（glass.soak），手指照樣擦得掉。
-// 只動畫面：不影響角色位置和數值。要不要打由海那邊決定（odin-sea-crash.mjs mayHit：離水近、海況大、沒在打、沒在過場、沒開大視窗、沒開「減少動態」、隔夠久）；玻璃關著＝只看得到浪。
+// 只動畫面：不影響角色位置和數值。要不要打由海那邊決定（odin-sea-crash.mjs mayHit：離水近、海況大、沒在打、沒在過場、沒開大視窗、隔夠久）；玻璃關著＝只看得到浪。
 // 原廠對照：roBrowserLegacy 沒有。和怪物噴到玻璃（odin-glass-splat-stage.mjs）共用同一個掛點：wearWash 把兩層疊在一起，那邊不用改。
 // 時間軸（秒，0＝水碰到玻璃）：掃滿 0.12 → 帶白沫的一整片水、看不清 → 0.30 起從上往下變薄 → 0.95 中間已經看得清楚 → 之後只剩一層往下流的薄水膜 → 2.4 沒了
 import { smooth } from './odin-sea-swell.mjs';
@@ -48,11 +48,11 @@ export function createWash({ gl, soak = () => {}, now = () => performance.now() 
 // 海 → 玻璃：海面不認得玻璃，玻璃裝好了才接上；沒接上（玻璃沒裝）＝一律當成蓋著，海就不會起打玩家的浪
 let worn = null;
 // 海要問舞台的三件事（odin-sea-crash.mjs createFury）：主角站哪一格、現在能不能打、水碰到玻璃了
-export function seaManners({ Session, Camera, Renderer, balance, still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') }) {
+export function seaManners({ Session, Camera, Renderer, balance, still }) {
   const spot = [0, 0];
   return {
     me() { const p = Session.Entity?.position; if (!p) return null; spot[0] = p[0] + 0.5; spot[1] = p[1] + 0.5; return spot; },
-    // fight：不是站著、走路、坐著就算在打；cut：平衡器知道的重頭戲（怪群、斷界、進場、載入），暴雨本身不算；calm：系統開了「減少動態」＝永遠不打
+    // fight：不是站著、走路、坐著就算在打；cut：平衡器知道的重頭戲（怪群、斷界、進場、載入），暴雨本身不算；calm：still 說不要動＝不打；系統的「減少動態」不看，奧丁之眼一律整套演（使用者 12/25）
     quiet() { const e = Session.Entity, a = e?.ACTION; return { fight: Boolean(a) && e.action !== a.IDLE && e.action !== a.WALK && e.action !== a.SIT, cut: (balance?.shows ?? []).some(kind => kind !== 'storm'), covered: worn?.covered() ?? true, calm: still?.matches === true }; },
     splash({ from, spray }) { worn?.wash.hit(from, spray); Camera.setQuake(Renderer.tick, 320, 0.10, 0.10, 0.16); }, // 震動給到原廠預設的一到六成（Renderer/Camera.js setQuake：1、0.2、0.24）
   };

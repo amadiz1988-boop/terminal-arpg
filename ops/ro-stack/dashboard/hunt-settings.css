@@ -72,6 +72,11 @@
 .hunt-settings .hs-switch input:checked + span { background: var(--hs-green); }
 .hunt-settings .hs-switch input:checked + span::after { transform: translateX(20px); }
 
+.hunt-settings .hs-left { display: grid; flex-basis: 100%; gap: 6px; font-size: 12px; color: var(--hs-sub); }
+.hunt-settings .hs-left progress { width: 100%; height: 6px; border: 0; border-radius: 3px; background: rgb(255 255 255 / 26%); overflow: hidden; appearance: none; }
+.hunt-settings .hs-left progress::-webkit-progress-bar { background: rgb(255 255 255 / 26%); }
+.hunt-settings .hs-left progress::-webkit-progress-value { background: #d8344f; }
+.hunt-settings .hs-left progress::-moz-progress-bar { background: #d8344f; }
 .hunt-settings .hs-slider { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 180px; }
 .hunt-settings .hs-slider input[type='range'] { flex: 1; height: 28px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; }
 .hunt-settings .hs-slider input[type='range']::-webkit-slider-runnable-track { height: 6px; border-radius: 3px;
