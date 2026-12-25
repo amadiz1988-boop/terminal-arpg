@@ -1,28 +1,28 @@
-// G8L-211 會生活的城鎮：把當天的行程（odin-town-plan.mjs）畫到 Legacy 的畫面上。預設開（使用者 12/25），網址加 ?life=old 關（記在這支裝置上；?life=new 再打開）。
-// 沒有自己的計時器、不對伺服器送任何東西：frame() 掛在 Legacy 每格的回呼裡（odin-rbl-stage.mjs minimapFrame），開著時只多讀一份資料檔和走路圖。
+// G8L-211 會生活的城鎮：把劇本（odin-town-plan.mjs）畫到 Legacy 的畫面上。預設開（使用者 12/25），網址加 ?life=old 關（記在這支裝置上；?life=new 再打開）。
+// 只管鏡頭看得到的地方加外面一圈：其他地方不算、不畫、不下載。劇本照伺服器時刻查，所以站在一起的玩家看到同一位走同一條路，走過去才看到的人也已經走到一半；伺服器 0 封包。
+// 沒有自己的計時器：frame() 掛在 Legacy 每格的回呼裡（odin-rbl-stage.mjs minimapFrame）。
 // 走路不用 Legacy 的走格子：每格直接寫 entity 的位置、面向、走了幾格（walk.total 一直是 0，EntityWalk.js:659 就不插手；腳步動畫照走了幾格推進，EntityRender.js:983-1016，不會滑步）。
-// 做法同守護者與天翼 NPC 的表情（odin-rbl-stage.mjs spawnGuardian、odin-tw-chatter.mjs）：只在畫面上的人。伺服器上的 NPC 一步都沒動，服務照舊。
-// ★同一位任何時刻恰好一個：伺服器送來的那一位（站在原位）和照行程走的這一位二選一，由 own 決定；換手只在「行程也說他正站在原位」或那一位不在畫面上的時候。
-import { GAME_DAY, GAME_EPOCH, WEATHER, fireworksShow, gameDay, segmentAt, weatherOfSegment } from './odin-gfx-sky.mjs';
-import { heading, spin } from './odin-town-path.mjs';
-import { PLAN, STILL, createTown } from './odin-town-plan.mjs';
+// ★伺服器上的那一位（站在原位）和劇本裡的那一位不同時出現：進圖時資料已備好，就只畫劇本的；資料晚到，等他離開鏡頭才換。
+import { fireworksShow, gameDay } from './odin-gfx-sky.mjs';
+import { STEP, heading, spin } from './odin-town-path.mjs';
+import { STILL, createTown } from './odin-town-plan.mjs';
 
 export const LIFE = Object.freeze({
-  near: 17, far: 20, early: 28, // 主角幾格內放進畫面、幾格外收掉、幾格內先把圖解好（直式手機最遠看得到 12 格，轉鏡頭、跑幾步都有餘裕）
-  soon: [0, 10000, 20000, 30000], // 進場前預載：現在到 30 秒內會走進來的人
-  most: 15, // 同時最多畫幾位（共用名額 seats 給得更少就聽它的）
-  check: 250, slow: 4000, closing: 10, // 多久重看一次誰該在畫面上；離得遠的照「最快每秒靠近幾格」算出還要多久才可能走近，那之前不看（最久 slow）
-  ahead: 30000, slice: 4, late: 8, // 行程往前排多久、每格最多花幾毫秒排（剛進來、從背景回來要補排時多一點）
-  pop: 400, veil: 6000, // 在畫面裡出現、收掉的淡入淡出；剛進圖時最多讓載入畫面等多久
+  ring: [4, 6], early: 34, // 鏡頭外幾格就放進畫面、幾格外收掉；離主角幾格內才細看
+  ahead: [0, 4000, 9000], // 先解圖：現在、幾毫秒後會走進來的人
+  most: 24, looks: 24, // 同時最多畫幾位、最多留幾位的走路圖在記憶體（共用名額 seats 給得更少就聽它的）
+  check: 250, slow: 8000, closing: 10, // 多久重看一次誰該在畫面上；離得遠的照「最快每秒靠近幾格」算出多久後才可能走近，那之前不看（最久 slow）
+  pop: 400, bare: 5000, veil: 6000, // 不得已在鏡頭內出現時的淡入、鏡頭內沒人走多久才准；剛進圖時最多讓載入畫面等多久
   jump: 3000, drift: 0.1, // 時鐘差超過這麼多就直接跳，不然每秒最多追 0.1 秒（人不會閃一下）
+  busy: [[20, 16, 0], [8, 6, 0.4]], tired: 0.45, // 附近真人幾位以上（降到幾位以下才恢復）→ NPC 留幾成；手機吃力時留幾成。只在鏡頭外增減
+  body: 0.95, reach: 1.6, sway: 4, // 走路時和真人至少隔幾格、前後幾格開始讓、每秒最多挪幾格（只在自己的畫面上側身，最多差不到一格）
   follow: 5, stick: 5000, lose: 10000, // 玩家在跟誰：幾格內、跟多久才算、離開多久才取消
   glance: 2, look: 1500, // 玩家從幾格內走過，站著的人看過去多久
   notice: [40000, 90000], stare: 2800, // 被跟多久會有反應、看你多久
-  crowd: 3, show: 3000, hear: 10, // 主角幾格內同時最多幾個表情（連站著的人的隨機表情一起算）、亮多久
+  crowd: 3, show: 3000, turn: 3600, // 同時最多幾個表情（連站著的人的隨機表情一起算）、亮多久、說話時看著對方多久
 });
-const GID = 1960000000; // 只在畫面上的人用的編號：離 rAthena 的 NPC 編號（1.1 億起）很遠
+const GID = 1960000000, SPAN = 100000; // 只在畫面上的人用的編號：離 rAthena 的 NPC 編號（1.1 億起）很遠
 const IDLE = Object.freeze({ action: 0, frame: 0, repeat: true, play: true }), WALKING = Object.freeze({ action: 1, frame: 0, repeat: true, play: true }), SHOW = Object.freeze({ action: 2, frame: 0, repeat: false, play: true, next: IDLE });
-
 const FRONT = new Set([0, 1, 2, 6, 7]); // 面向鏡頭的五個方向（EntityRender.js:796-800）：招牌動作只有這幾張圖
 
 export function lifeChoice(search = globalThis.location?.search ?? '', store = null) { // 寫法同 odin-glass.mjs leanChoice，只是沒選過＝開。回 true＝開
@@ -31,26 +31,39 @@ export function lifeChoice(search = globalThis.location?.search ?? '', store = n
   try { if (q === 'old' || q === 'new') store.setItem('g8l-life', q); else q = store.getItem('g8l-life'); } catch { /* 存不了：只照網址 */ }
   return q !== 'old';
 }
-const VERSION = Object.freeze({ g8l_hub: 'bcffba66355f' }); // 資料檔內容的雜湊（gen-town-life.mjs --write 會改）：換資料就換網址，同一版程式的每支手機一定拿到同一份
+// 有劇本的城 → 資料檔內容的雜湊（gen-town-life.mjs --write 會改）：換資料就換網址，同一版程式的每支手機一定拿到同一份
+export const VERSION = Object.freeze({ g8l_hub: 'b5107cb4f2e5' });
 export const lifeUrl = map => `/ro/data/town-life/${map}.json?v=${VERSION[map]}`;
 const read = map => fetch(lifeUrl(map)).then(r => { if (!r.ok) throw new Error(`town life ${r.status}`); return r.json(); });
 const apart = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
 
-// clock()：伺服器時刻，還沒校正回 null；hero()：主角的 entity；get(編號)、drop(編號)：Legacy 的人物；emit(事件)：只給畫面的事件；
-// camera()：Legacy 鏡頭轉到哪個方向；evict(編號)：收掉伺服器送的那一位；restore(事件)：把收著的伺服器事件還給 Legacy；height(x, y)：地面高度；path(外觀)：圖檔路徑；
-// loaded(外觀)、decode(外觀, 完成)：圖解好了沒、去解；seats()：路人還能畫幾位（舞台的共用名額，和怪同一種：單張圖）；idle(fn)：有空時做；warn：出錯時說一聲
-export function createTownLife({ map = 'g8l_hub', clock, hero, camera = () => 0, get, drop, emit, evict, restore, height, path, loaded, decode, seats = () => LIFE.most, idle = () => {}, load = read, now = () => performance.now(), warn = () => {} }) {
-  let town = null, plan = null, day0 = 0, people = [], on = false, broken = false;
-  let entered = 0, due = -Infinity, last = null, // due：下一次要重看誰該在畫面上的時刻
-    told = 0, poses = 0, line = []; // line：現在畫面上的人，逐格只算他們
-  const classes = new Map(), sent = new Map(), still = new Map(), chats = []; // sent：伺服器這次視野裡的 NPC（編號 → 事件）；still：站著不動、會回話的人的編號；chats：站著的人隨機表情亮到什麼時候
-  void Promise.resolve().then(() => load(map)).then(data => {
-    town = createTown(data);
-    people = data.cast.map((c, i) => ({ i, c, gid: GID + i, own: false, server: null, on: false, bad: false, missed: 0, asked: false, fade: 0, leaving: false, look: null, near: Infinity, again: 0, at: {} }));
-    for (const p of people) classes.set(p.c.id, p);
+// 鏡頭：Legacy 的 modelView、projection（Camera.js:536-546），世界座標同 odin-cinema-stage.mjs place()。(x, y) 在鏡頭內，或離鏡頭邊不到 ring 格
+export function inView({ modelView: m, projection: q }, x, y, h, ring = 0) {
+  const X = x + 0.5, Z = y + 0.5, a = m[0] * X - m[4] * h + m[8] * Z + m[12], b = m[1] * X - m[5] * h + m[9] * Z + m[13], c = m[2] * X - m[6] * h + m[10] * Z + m[14];
+  const w = q[3] * a + q[7] * b + q[11] * c + q[15]; if (!(w > 0)) return false;
+  const u = (q[0] * a + q[4] * b + q[8] * c + q[12]) / w, v = (q[1] * a + q[5] * b + q[9] * c + q[13]) / w, cell = Math.abs(q[0]) / w, tall = Math.abs(q[5]) / w; // 一格在畫面上多寬、一單位多高
+  return Math.abs(u) < 1 + cell * (0.8 + ring) && v < 1 + tall * ring && v > -1 - tall * (3 + ring); // 腳在畫面下緣外，頭還看得到
+}
+
+// map：先備好哪一座；clock()：伺服器時刻，還沒校正回 null；hero()：主角的 entity；view()：Legacy 的 Camera；get(編號)、drop(編號)：Legacy 的人物；emit(事件)：只給畫面的事件；
+// evict(編號)：收掉伺服器送的那一位；restore(事件)：把收著的伺服器事件還給 Legacy；others()：附近的真人 [[x, y], …]；height、walkable(x, y)：地面；path(外觀)：圖檔路徑；
+// loaded(外觀)、decode(外觀, 完成)、keep(外觀, 要不要留)、free(外觀)：圖解好了沒、去解、別讓 Legacy 清掉、放掉；seats()：還能畫幾位（舞台的共用名額，和怪同一種：單張圖）；tired()：手機吃力；idle(fn)：有空時做；warn：出錯時說一聲
+export function createTownLife({ map: first, clock, hero, view, get, drop, emit, evict, restore, others = () => [], height, walkable = () => true, path, loaded, decode, keep = () => {}, free = () => {}, seats = () => LIFE.most, tired = () => false, load = read, now = () => performance.now(), warn = () => {} }) {
+  let map = null, town = null, people = [], actors = [], line = [], on = false, broken = false, entered = 0, due = -Infinity, last = null, told = 0, poses = 0, share = 1, crowded = [];
+  const towns = new Map(), classes = new Map(), sent = new Map(), still = new Map(), chats = [], held = new Map(), said = new Map(), queue = []; // sent：伺服器這次視野裡的 NPC；still：站著不動、會說話的人的編號；chats：表情亮到什麼時候；held：走路圖 → 上次用到的時刻；said：每個地點說到第幾輪
+  function open(name) { // 抓那座城的劇本，一頁只抓一次。抓到時人已經在那裡就接上
+    if (!Object.hasOwn(VERSION, name) || towns.has(name)) return;
+    towns.set(name, null);
+    void Promise.resolve().then(() => load(name)).then(data => { towns.set(name, createTown(data)); if (map === name && !broken) adopt(false); }).catch(giveUp);
+  }
+  open(first);
+  function adopt(fresh) { // 換成現在這座城的人。fresh：剛進圖（伺服器的人還沒送來，直接畫劇本的）
+    town = towns.get(map) ?? null; if (!town) return;
+    people = town.data.cast.map(c => ({ c, own: fresh && clock() !== null, server: null, bad: false, missed: 0, asked: false })); classes.clear(); for (const p of people) classes.set(p.c.id, p);
+    actors = town.agents.map((a, i) => ({ a, p: people[a.p], gid: GID + i, on: false, fade: 0, leaving: false, look: null, near: Infinity, again: 0, at: {}, off: 0 }));
     for (const e of sent.values()) meet(e);
-    warm();
-  }).catch(giveUp);
+    due = -Infinity;
+  }
 
   // ---- 時鐘：伺服器時刻。小誤差慢慢追，人不會閃一下；差太多（手機睡著、重連）才直接跳
   let base = null, mark = 0;
@@ -62,173 +75,205 @@ export function createTownLife({ map = 'g8l_hub', clock, hero, camera = () => 0,
     mark = p;
     return base;
   }
-  // 行程排到 t 之後一點；還在補排（剛進來、從背景回來）就多花一點時間。回傳排到了沒
-  function planned(ms) {
-    const day = gameDay(ms);
-    if (plan?.day !== day || ms - day0 < plan.done - PLAN.keep) { // 換日；或時鐘被往回校到留著的行程之前（重連、伺服器換機）：整天重排
-      const from = day0 = GAME_EPOCH + day * GAME_DAY, show = fireworksShow(map, day);
-      plan = town.day(day, { rain: at => WEATHER[weatherOfSegment(map, segmentAt(from + at))].rain > 0.3, show: show && [show.start - from, show.end - from] }); last = null;
-    }
-    const t = ms - day0, end = now() + (plan.done < t ? LIFE.late : LIFE.slice);
-    if (plan.done < Math.min(GAME_DAY, t + LIFE.ahead)) plan.run(t + LIFE.ahead, () => now() < end);
-    return plan.done >= Math.min(GAME_DAY, t);
-  }
-  function warm() { const ms = town && !broken ? time() : null; if (ms !== null && !planned(ms)) idle(warm); } // 載入時先把今天到現在的行程排好
 
   // ---- 和伺服器送來的那一位交接
-  function meet(e) { // 記下名單上的人、會回話的人現在的編號。和資料的原位對不上（Native 搬過家）就不認，照舊站著
+  function meet(e) { // 記下名單上的人、會說話的人現在的編號。和資料的原位對不上（Native 搬過家）就不認，照舊站著
     const p = classes.get(e.cls);
-    if (p && e.x === p.c.at[0] && e.y === p.c.at[1]) p.server = e.id;
+    if (p?.c.at && e.x === p.c.at[0] && e.y === p.c.at[1]) p.server = e.id;
     for (const [k, [cls, x, y]] of town.data.still.entries()) if (e.cls === cls && e.x === x && e.y === y) still.set(STILL + k, e.id);
     return p?.server === e.id ? p : null;
   }
-  function take(e) { // 伺服器事件先經過這裡。true＝收著，不給 Legacy。路線檔還沒到也記，到了才知道誰已經站在那裡
+  function take(e) { // 伺服器事件先經過這裡。true＝收著，不給 Legacy。劇本還沒到也記，到了才知道誰已經站在那裡
     if (e.e === 'in' && e.kd === 'npc') { sent.set(e.id, e); return town !== null && meet(e)?.own === true; }
     const p = classes.get(sent.get(e.id)?.cls), mine = p !== undefined && p.server === e.id; // 打鬥的事件只有 s、t，沒有 id：不能讓 undefined 等於 undefined
     if (e.e === 'out') { sent.delete(e.id); if (mine) p.server = null; }
     return mine && p.own;
   }
-  function handOver(p) { // 站在原位的 → 照行程走的
-    if (p.server !== null && get(p.server)) {
-      const { at, c } = p;
-      if (!at.on || at.go || Math.abs(at.x - c.at[0]) + Math.abs(at.y - c.at[1]) > 0.1 || !ready(p)) return; // 等到行程也說他站在這裡，換過去看不出來
-      evict(p.server); p.own = true; put(p, 1);
-      return;
-    }
-    if (p.server !== null) evict(p.server); // 還在排隊、沒畫出來
+  function handOver(p) { // 站在原位的還在鏡頭內就先不換：走出鏡頭（或根本沒畫出來）才收掉，換成劇本裡的
+    if (p.server !== null && get(p.server) && sees(...p.c.at, 0)) return;
+    if (p.server !== null) evict(p.server);
     p.own = true;
   }
-  function handBack(list) { // 照行程走的 → 站在原位的
-    const mine = list.filter(p => p.own);
-    for (const p of mine) { away(p); p.own = false; }
-    for (const p of mine) if (p.server !== null) restore(sent.get(p.server));
+  function handBack(p) { // 劇本的 → 站在原位的
+    if (!p.own) return;
+    for (const q of actors) if (q.p === p) away(q);
+    p.own = false; if (p.server !== null) restore(sent.get(p.server));
   }
 
-  // ---- 放進畫面、收掉
-  function ready(p) { // 圖解好了沒；沒有就排去解，一次一位。兩次都解不開（圖還沒放上去）就算了，這一位照舊站著
-    if (loaded(p.c.walk)) return true;
-    if (!p.bad && !people.some(q => q.asked)) { p.asked = true; decode(p.c.walk, () => { p.asked = false; due = -Infinity; if (!loaded(p.c.walk) && ++p.missed > 1) { p.bad = true; if (p.own) handBack([p]); } }); }
+  // ---- 走路圖：一次解一位；最多留 LIFE.looks 位，超過就放掉最久沒用的
+  function ready(p, p0) {
+    const w = p.c.walk;
+    if (loaded(w)) { if (!held.has(w)) keep(w, true); held.set(w, p0); if (held.size > LIFE.looks) release(p0); return true; } // 載入畫面先解好的也算在裡面
+    if (p.bad || people.some(q => q.asked)) return false;
+    if (held.size >= LIFE.looks && !release(p0)) return false;
+    p.asked = true; decode(w, () => { p.asked = false; due = -Infinity; if (loaded(w)) { keep(w, true); held.set(w, now()); } else if (++p.missed > 1) { p.bad = true; handBack(p); } }); // 兩次都解不開（圖還沒放上去）就算了，這一位照舊站著
     return false;
   }
-  const stagger = (p, e) => { e.animation.tick -= (p.i * 7919) % 30000; }; // 大家的站姿不要同步晃
-  function put(p, fade) {
-    emit({ e: 'in', at: 0, id: p.gid, kd: 'npc', cls: p.c.walk, x: Math.round(p.at.x), y: Math.round(p.at.y), dir: 0, st: 0, spd: 200, opt: 0, lv: 1, nm: '', src: 'sight' });
-    const e = get(p.gid);
-    p.on = Boolean(e); p.fade = fade; p.leaving = false;
-    if (e) stagger(p, e);
+  function release(p0) {
+    const worn = new Set(line.filter(q => q.on).map(q => q.p.c.walk)); let old = null;
+    for (const [w, t] of held) if (!worn.has(w) && t < p0 - LIFE.check * 5 && (old === null || t < held.get(old))) old = w;
+    if (old !== null) forget(old);
+    return old !== null;
   }
-  function away(p) { if (get(p.gid)) drop(p.gid); p.on = false; p.look = null; p.again = 0; }
-  const whereIs = (p, t, out) => { poses++; return plan.where(plan.people[p.i], t, out); };
+  const forget = w => { held.delete(w); keep(w, false); if (!classes.has(w)) free(w); }; // 走路版就是本人那張（原廠會走的）：站著的那幾位也在用，交給 Legacy 自己清
 
-  // 誰該在畫面上：玩家正在跟的先，再來離主角近的；在屋裡的不算
-  let trail = null, since = 0, followed = null, lost = 0, began = 0, noticed = 0;
-  function choose(t, me, p0) {
-    const veiled = p0 - entered < LIFE.veil / 3; // 還在載入畫面後面：不用淡入，一次多放幾位
-    let best = null;
-    for (const p of people) {
-      if (p.on && !get(p.gid)) { p.on = false; p.again = 0; } // 同一張圖傳送、重連時，Legacy 把所有人都清掉了
-      if (p0 < p.again) continue; // 還遠得很
-      whereIs(p, t, p.at);
-      p.near = p.at.on ? apart([p.at.x, p.at.y], me) : Infinity;
-      // 在屋裡的：出門那一刻剛好再看（不管哪支手機都同一刻出現）；其他人湊在同一格一起看
-      p.again = p.near === Infinity ? p0 + Math.max(1, Math.min(LIFE.slow, plan.until(plan.people[p.i], t) - t)) : Math.ceil((p0 + Math.max(1, Math.min(LIFE.slow, (p.near - LIFE.early) / LIFE.closing * 1000))) / LIFE.check) * LIFE.check;
-      if (!p.own && !p.bad) handOver(p);
-      if (p.own && (p.near <= LIFE.early || (!p.at.on && comesOut(p, t, me)))) ready(p);
-      if (p.on && p.at.go && p.near <= LIFE.follow && p.near < (best?.near ?? Infinity)) best = p;
+  // ---- 放進畫面、收掉
+  const sees = (x, y, ring) => inView(view(), x, y, height(x, y), ring);
+  const stagger = (q, e) => { e.animation.tick -= (q.a.i * 7919) % 30000; }; // 大家的站姿不要同步晃
+  function put(q, fade) {
+    emit({ e: 'in', at: 0, id: q.gid, kd: 'npc', cls: q.p.c.walk, x: Math.round(q.at.x), y: Math.round(q.at.y), dir: 0, st: 0, spd: 200, opt: 0, lv: 1, nm: '', src: 'sight' });
+    const e = get(q.gid);
+    q.on = Boolean(e); q.fade = fade; q.leaving = false; q.off = 0;
+    if (e) stagger(q, e);
+  }
+  function away(q) { if (q.on && get(q.gid)) drop(q.gid); q.on = false; q.look = null; }
+  const whereIs = (q, u, out) => { poses++; return town.where(q.a, u, out); };
+
+  let trail = null, since = 0, followed = null, lost = 0, began = 0, noticed = 0, hx = 0, hy = 0, vx = 0, vy = 0;
+  function choose(ms, u, me, p0, veiled) { // veiled：載入畫面還蓋著、剛從背景回來：直接就定位
+    const fresh = [], soon = [], round = ++rounds, gap = Math.max(0.05, (p0 - since0) / 1000); let best = null, walking = 0;
+    vx = Math.abs(me[0] - hx) < 8 ? (me[0] - hx) / gap : 0; vy = Math.abs(me[1] - hy) < 8 ? (me[1] - hy) / gap : 0; hx = me[0]; hy = me[1]; since0 = p0; // 主角走多快：前面先備好
+    crowded = others(); quota();
+    for (const p of people) if (!p.own && !p.bad) handOver(p);
+    const close = [];
+    for (const q of actors) {
+      if (q.on && !get(q.gid)) q.on = false; // 同一張圖傳送、重連時，Legacy 把所有人都清掉了
+      if (p0 < q.again) continue; // 還遠得很
+      const [d, left] = town.distance(q.a, u, me[0], me[1], LIFE.early);
+      if (d > LIFE.early) { away(q); q.near = Infinity; q.again = p0 + Math.max(1, Math.min(LIFE.slow, left / 1.6, (d - LIFE.early) / LIFE.closing * 1000)); continue; }
+      whereIs(q, u, q.at); close.push(q); q.near = q.at.on ? apart([q.at.x, q.at.y], me) : Infinity;
+      if (q.on) { if (!q.at.on || !sees(q.at.x, q.at.y, LIFE.ring[1])) away(q); else if (q.at.go && sees(q.at.x, q.at.y, 0)) { walking++; if (q.near <= LIFE.follow && q.near < (best?.near ?? Infinity)) best = q; } continue; }
+      if (!q.p.own || q.a.rank >= share * 100) continue;
+      if (q.at.on && sees(q.at.x, q.at.y, LIFE.ring[0])) { fresh.push(q); continue; }
+      if (!veiled && (q.a.i + round) % 4) continue; // 往後看幾秒最花時間：四次輪完一遍（一秒）
+      const seen = {}; for (const [k, t] of LIFE.ahead.entries()) { whereIs(q, (u + t) % town.T, seen); if (seen.on && sees(seen.x - vx * Math.min(2, t / 1000), seen.y - vy * Math.min(2, t / 1000), LIFE.ring[0])) { soon.push([k, q.near, q]); break; } }
+      whereIs(q, u, seen); // 查完未來，接回現在這一趟
     }
     follow(best, p0, me);
-    const want = people.filter(p => p.own && p.near <= (p.on ? LIFE.far : LIFE.near)).toSorted((a, b) => (b === followed) - (a === followed) || a.near - b.near), room = Math.max(0, Math.min(LIFE.most, seats()));
-    let fresh = veiled ? 3 : 1;
-    for (const [k, p] of want.entries()) {
-      p.leaving = k >= room;
-      if (!p.leaving && !p.on && fresh > 0 && ready(p)) { put(p, veiled ? 1 : 0); fresh--; }
+    line = actors.filter(q => q.on);
+    const left = seats(), room = Math.max(0, Math.min(Math.ceil(LIFE.most * share), left)); let many = line.length; // 讓位時總數也少：橫放看得寬，光照比例少放還是很多
+    for (const q of line.toSorted((a, b) => b.near - a.near)) { q.leaving = false; if (many <= room) continue; if (!sees(q.at.x, q.at.y, 0)) { away(q); many--; } else if (left <= 0) { q.leaving = true; many--; } } // 名額變少：先收鏡頭外的，鏡頭內的等他走出去
+    if (walking) busyAt = p0;
+    for (const q of fresh.toSorted((a, b) => a.near - b.near)) {
+      if (!ready(q.p, p0) || many >= room) continue;
+      const hidden = !sees(q.at.x, q.at.y, 0) || q.at.a < 1; if (!hidden && !veiled && p0 - busyAt < LIFE.bare) continue; // 圖來晚了、人已經在鏡頭內：先不放，免得憑空冒出來；鏡頭內空了好幾秒才淡入
+      put(q, hidden || veiled ? 1 : 0); many++; if (q.at.go) busyAt = p0; if (!hidden && !veiled) popped++;
     }
-    for (const p of people) if (p.on && !want.includes(p)) away(p);
-    line = people.filter(p => p.on);
-    due = p0 + LIFE.check; for (const p of people) due = Math.min(due, p.again);
+    for (const [, , q] of soon.toSorted((a, b) => a[0] - b[0] || a[1] - b[1])) ready(q.p, p0);
+    line = actors.filter(q => q.on);
+    talk(ms, close);
+    due = p0 + LIFE.check;
   }
-  const comesOut = (p, t, me) => { const a = whereIs(p, t + LIFE.soon[1], {}); return a.on && apart([a.x, a.y], me) <= LIFE.early; }; // 在屋裡、等一下就從旁邊那扇門出來
-  function follow(p, p0, me) { // 同一位在旁邊走了 5 秒＝玩家在跟他；離開 10 秒才算不跟了
-    if (p !== trail) { trail = p; since = p0; }
-    if (p && p !== followed && p0 - since > LIFE.stick) { followed = p; began = since; noticed = 0; }
+  let since0 = 0, busyAt = 0, popped = 0, rounds = 0;
+  function quota() { // 真人多、手機吃力：少放幾位。門檻上去、下來不一樣，不會忽有忽無
+    const n = crowded.length; let want = 1; for (const [up, down, k] of LIFE.busy) if (n >= up || (share <= k && n >= down)) { want = k; break; }
+    share = tired() ? Math.min(want, LIFE.tired) : want;
+  }
+  function follow(q, p0, me) { // 同一位在旁邊走了 5 秒＝玩家在跟他；離開 10 秒才算不跟了
+    if (q !== trail) { trail = q; since = p0; }
+    if (q && q !== followed && p0 - since > LIFE.stick) { followed = q; began = since; noticed = 0; }
     if (followed?.near <= LIFE.follow + 3) lost = p0;
     if (followed && p0 - lost > LIFE.lose) followed = null;
-    if (!followed || !(p0 - began > LIFE.notice[noticed]) || !followed.on || followed.at.go || followed.near > LIFE.follow || loud()) return;
-    const { gid, c } = followed; // 被跟久了：下次停下來時有反應（彩蛋；只在自己的手機上，不改行程）
+    if (!followed || !(p0 - began > LIFE.notice[noticed]) || !followed.on || followed.at.go || followed.at.left < 1500 || followed.near > LIFE.follow || loud()) return;
+    const { gid, p: { c } } = followed; // 被跟久了：下次停下來時有反應（彩蛋；只在自己的手機上，不改行程）
     glance(followed, me, p0, LIFE.stare);
-    emit({ e: 'emo', id: gid, emo: noticed++ ? { quick: 7, cat: 3 }[c.kind] ?? 4 : 1 }); told++;
+    emit({ e: 'emo', id: gid, emo: noticed++ ? { quick: 7, cat: 3 }[c.kind] ?? 4 : 1 }); told++; heard();
   }
-  function glance(p, me, p0, ms) { p.look = { d: heading(me[0] - p.at.x, me[1] - p.at.y), since: p.look?.since ?? p0, until: p0 + ms }; } // 轉過來看玩家一眼
+  function glance(q, at, p0, ms) { q.look = { d: heading(at[0] - q.at.x, at[1] - q.at.y), since: p0, from: q.shown ?? q.at.d, until: p0 + ms }; } // 轉過去看一眼
 
-  function draw(p, t, ms, me, moved, p0) {
-    const e = get(p.gid), a = whereIs(p, t, p.at);
-    if (!e) { p.on = false; return; }
-    p.fade = Math.min(1, p.fade + (p.leaving ? -ms : ms) / LIFE.pop);
-    if (!a.on || p.fade <= 0) { away(p); return; } // 進屋了、名額讓給別人了
-    e.position[0] = a.x; e.position[1] = a.y; e.position[2] = height(a.x, a.y);
-    e.effectColor[3] = a.a * p.fade;
-    if (a.go) { if (e.action !== 1) e.setAction(WALKING); e.walk.dist = a.s; e.direction = a.d; p.look = null; return; }
-    if (e.action === 1) { e.setAction(IDLE); stagger(p, e); }
-    if (moved && apart([a.x, a.y], me) <= LIFE.glance && far(a, me) > 0.5) glance(p, me, p0, Math.max(LIFE.look, (p.look?.until ?? 0) - p0)); // 只在自己的手機上，不影響行程
-    const L = p.look, over = L ? p0 - L.until : 0;
-    e.direction = L ? (over < 0 ? spin(a.d, L.d, p0 - L.since) : spin(L.d, a.d, over)) : a.d;
-    if (over > 400) p.look = null;
+  function draw(q, u, ms, me, moved, p0) {
+    const e = get(q.gid), a = whereIs(q, u, q.at);
+    if (!e) { q.on = false; return; }
+    q.fade = Math.min(1, q.fade + (q.leaving ? -ms : ms) / LIFE.pop);
+    if (!a.on || q.fade <= 0) { away(q); return; } // 進屋了、名額讓給別人了
+    let x = a.x, y = a.y;
+    if (a.go || q.off) { [x, y] = aside(q, a, me, ms); }
+    e.position[0] = x; e.position[1] = y; e.position[2] = height(x, y);
+    e.effectColor[3] = a.a * q.fade;
+    if (a.go) { if (e.action !== 1) e.setAction(WALKING); e.walk.dist = a.s; e.direction = q.shown = a.d; q.look = null; return; }
+    if (e.action === 1) { e.setAction(IDLE); stagger(q, e); }
+    if (moved && apart([a.x, a.y], me) <= LIFE.glance && Math.abs(a.x - me[0]) + Math.abs(a.y - me[1]) > 0.5 && (!q.look || q.look.until < p0 + 300)) glance(q, me, p0, LIFE.look); // 只在自己的手機上，不影響行程
+    const L = q.look, over = L ? p0 - L.until : 0;
+    e.direction = q.shown = L && a.left > 500 ? (over < 0 ? spin(L.from, L.d, p0 - L.since) : spin(L.d, a.d, over)) : a.d;
+    if (over > 400) q.look = null;
   }
-  const far = (a, b) => Math.abs(a.x - b[0]) + Math.abs(a.y - b[1]);
-
-  // ---- 說話與招牌動作：行程排好的那一刻播；不在畫面上的跳過
-  function speak({ who, emo }) {
-    const p = who < STILL ? people[who] : null, id = p ? p.on && p.gid : still.get(who), e = id ? get(id) : null;
-    if (!e) return;
-    if (emo !== undefined) { emit({ e: 'emo', id, emo }); told++; } else if (p && e.action === 0 && FRONT.has((camera() + e.direction + 8) % 8)) e.setAction(SHOW);
-  }
-  function loud() { // 站著的人的隨機表情（odin-tw-chatter.mjs）現在先不要：加上行程前後 3 秒的，主角附近已經有 3 個
-    const at = hero()?.position, p0 = now();
-    if (!on || !plan || last === null || !at) return false;
-    while (chats.length && chats[0] <= p0) chats.shift();
-    let n = chats.length;
-    plan.between(last - LIFE.show, last + LIFE.show, s => { if (s.emo !== undefined && apart([s.x, s.y], at) <= LIFE.hear) n++; });
-    return n >= LIFE.crowd;
+  // 走到真人面前就側身讓過（真人站哪裡劇本不知道）：只挪畫面，往比較空的那一邊，最多不到一格
+  function aside(q, a, me, ms) {
+    const [i, j] = STEP[a.d], n = Math.sqrt(i * i + j * j), dx = i / n, dy = j / n; let want = 0;
+    if (a.go) for (const [ox, oy] of [me, ...crowded]) {
+      const f = (ox - a.x) * dx + (oy - a.y) * dy, l = (ox - a.x) * dy - (oy - a.y) * dx; // f 在前面幾格、l 在右邊幾格
+      if (Math.abs(f) >= LIFE.reach || Math.abs(l) >= LIFE.body) continue;
+      const c = Math.cos(f / LIFE.reach * Math.PI / 2), side = q.off ? Math.sign(q.off) : l > 0 ? -1 : 1, move = side * (LIFE.body + side * l) * c * c; if (Math.abs(move) > Math.abs(want)) want = Math.max(-LIFE.body, Math.min(LIFE.body, move));
+    }
+    const most = LIFE.sway * ms / 1000; q.off += Math.max(-most, Math.min(most, want - q.off)); if (Math.abs(q.off) < 0.01 && !want) q.off = 0;
+    const x = a.x + dy * q.off, y = a.y - dx * q.off;
+    return q.off && walkable(Math.round(x), Math.round(y)) ? [x, y] : [a.x, a.y];
   }
 
-  let mx = 0, my = 0;
+  // ---- 說話與招牌動作：每個看得到的地點輪流（內容由時刻決定，每支手機同一句）；不在畫面上的跳過
+  function talk(ms, close) {
+    const spots = new Map(); for (const q of close) if (q.at.on && !q.at.go && q.at.seat >= 0) { const n = town.seats[q.at.seat][2]; if (!spots.has(n)) spots.set(n, []); spots.get(n).push(q); }
+    const show = fireworksShow(map, gameDay(ms)), blaze = show !== null && ms >= show.start && ms <= show.end;
+    for (const [n, list] of spots) {
+      const j = town.slot(n, ms), was = said.get(n); if (was === j) continue;
+      said.set(n, j); const t = town.slotAt(n, j), late = ms - t; if (late > 1500) continue;
+      const m = list.filter(q => q.at.since - late >= 1000 && q.at.left + late >= 2500).map(q => [q.a.i, q.at.x, q.at.y, q.a.p, q.at.left + late, q.at.since - late]).toSorted((a, b) => a[0] - b[0]);
+      if (m.length) for (const k of town.nodes[n].m ?? []) m.push([STILL + k, town.data.still[k][1], town.data.still[k][2], -1, 1e9, 1e9]);
+      for (const L of town.chat(n, t, m, town.rains(t), blaze)) queue.push({ t: t + L.wait, ...L });
+    }
+  }
+  function speak(ms, p0) {
+    for (let k = queue.length - 1; k >= 0; k--) {
+      const s = queue[k]; if (s.t > ms) continue; queue.splice(k, 1); if (ms - s.t > 1500) continue;
+      const q = s.who < STILL ? actors[s.who] : null, id = q ? q.on && q.gid : still.get(s.who), e = id ? get(id) : null; if (!e || q?.at.go) continue;
+      if (q && s.look) glance(q, s.look, p0, LIFE.turn);
+      if (s.emo !== undefined) { if (sees(e.position[0], e.position[1], 0) && !loud()) { emit({ e: 'emo', id, emo: s.emo }); told++; heard(); } } else if (s.act && q && e.action === 0 && FRONT.has(((view().direction ?? 0) + e.direction + 8) % 8)) e.setAction(SHOW);
+    }
+  }
+  function loud() { const p0 = now(); while (chats.length && chats[0] <= p0) chats.shift(); return chats.length >= LIFE.crowd; } // 畫面上已經有 3 個表情：站著的人的隨機表情（odin-tw-chatter.mjs）也先不要
+  function heard() { chats.push(now() + LIFE.show); }
+
+  let mx = 0, my = 0, curtain = false;
   function step() {
     const ms = town ? time() : null, me = hero()?.position;
-    if (ms === null || !me || !planned(ms)) return; // 還在補排：停在原處，排完直接到現在該在的位置
-    const t = ms - day0, p0 = now(), gap = last === null ? 0 : t - last, moved = Math.abs(mx - me[0]) + Math.abs(my - me[1]) > 0.01;
+    if (ms === null || !me) return;
+    const u = town.time(ms), p0 = now(), gap = last === null ? 0 : ms - last, moved = Math.abs(mx - me[0]) + Math.abs(my - me[1]) > 0.01, leap = Math.abs(gap) > 1000 || Math.abs(mx - me[0]) + Math.abs(my - me[1]) > 8;
     mx = me[0]; my = me[1];
-    if (Math.abs(gap) > 1000) for (const p of people) p.again = 0; // 從背景回來：直接到現在該在的位置，不從頭播
-    if (p0 >= due || Math.abs(gap) > 1000) choose(t, me, p0);
-    for (const p of line) if (p.on) draw(p, t, Math.max(0, Math.min(100, gap)), me, moved, p0);
-    if (gap > 0 && gap < 2000) plan.between(last, t, speak);
-    last = t;
+    if (leap) for (const q of actors) q.again = 0; // 從背景回來、被傳到別處：直接到現在該在的位置
+    if (p0 >= due || leap) choose(ms, u, me, p0, leap || (curtain && p0 - entered < LIFE.veil));
+    for (const q of line) if (q.on) draw(q, u, Math.max(0, Math.min(100, gap)), me, moved, p0);
+    if (queue.length) speak(ms, p0);
+    last = ms;
   }
   function giveUp(error) { // 資料壞了、任何一格出錯：變回現在站著的樣子，這一頁不再試
     broken = true; on = false;
     warn('Odin town life', error);
-    try { handBack(people); } catch (again) { warn('Odin town life', again); }
+    try { for (const p of people) handBack(p); } catch (again) { warn('Odin town life', again); }
   }
+  function leave() { for (const q of line) away(q); line = []; queue.length = 0; said.clear(); followed = trail = null; last = null; }
 
   return {
     take,
-    enter(name) { // 伺服器送來新的一份視野（進圖、同圖傳送、重連）：從頭來。都備好就一開始照行程；還沒備好的先照舊站著，之後再換手
-      for (const p of people) { away(p); Object.assign(p, { own: name === map && !broken && !p.bad && clock() !== null, server: null, leaving: false, again: 0 }); }
-      on = name === map && !broken; sent.clear(); still.clear(); chats.length = 0;
-      entered = now(); due = -Infinity; last = null; trail = followed = null; line = [];
+    enter(name) { // 伺服器送來新的一份視野（進圖、同圖傳送、重連）：從頭來。劇本備好就一開始照劇本；還沒備好的先照舊站著，之後再換手
+      leave(); if (name !== map) for (const w of held.keys()) forget(w);
+      map = name; sent.clear(); still.clear(); chats.length = 0; town = null; people = []; actors = []; classes.clear();
+      on = Object.hasOwn(VERSION, name) && !broken; entered = now(); due = -Infinity; curtain = on; busyAt = entered; if (!on) return;
+      const bad = new Set(spoiled); open(name); adopt(true); for (const p of people) if (bad.has(p.c.walk)) Object.assign(p, { bad: true, own: false });
     },
-    clear() { for (const p of people) away(p); on = false; line = []; }, // 離開這張圖
-    frame() { if (!on) return; try { step(); } catch (error) { giveUp(error); } },
-    loud, heard() { chats.push(now() + LIFE.show); },
-    owns: entity => entity.GID >= GID && entity.GID < GID + STILL,
-    rows(list, at) { // 進場前先解好的圖：名單上的人改成「現在到 30 秒內會出現在 at 附近的那幾位」的走路圖
-      const ms = town && !broken ? time() : null;
-      if (ms === null) return list;
-      const t = planned(ms) ? ms - day0 : null, seen = {};
-      if (t === null) idle(warm);
-      const near = people.filter(p => (t === null ? apart(p.c.at, at) <= LIFE.near : LIFE.soon.some(v => { whereIs(p, t + v, seen); return seen.on && apart([seen.x, seen.y], at) <= LIFE.near; })));
-      return [...list.filter(r => !classes.has(r[0])), ...near.map(p => [p.c.walk, ...at, path(p.c.walk), p.c.spr, p.c.act_])];
+    clear() { for (const p of people) if (p.bad) spoiled.add(p.c.walk); leave(); on = false; }, // 離開這張圖
+    frame() { if (!on || !town) return; try { step(); } catch (error) { giveUp(error); } },
+    loud, heard,
+    owns: entity => entity.GID >= GID && entity.GID < GID + SPAN,
+    rows(name, list, at) { // 進場前先解好的圖：名單上的人換成「現在到幾秒內會出現在 at 附近的那幾位」的走路圖
+      const ms = broken ? null : time(), next = towns.get(name);
+      if (ms === null || !next) return list;
+      const u = next.time(ms), cast = next.data.cast, out = {}, near = new Map();
+      for (const a of next.agents) if (!near.has(a.p) && next.distance(a, u, ...at, 14)[0] <= 14) { next.where(a, u, out); const d = out.on ? Math.max(Math.abs(out.x - at[0]) * 1.6, Math.abs(out.y - at[1])) : 99; if (d <= 16) near.set(a.p, d); }
+      const picked = [...near].toSorted((a, b) => a[1] - b[1]).slice(0, 12).map(([p]) => cast[p]), mine = new Set(cast.filter(c => c.at).map(c => c.id));
+      return [...picked.map(c => [c.walk, ...at, path(c.walk), c.spr, c.act_]), ...list.filter(r => !mine.has(r[0]))];
     },
-    waiting: () => on && town !== null && clock() !== null && now() - entered < LIFE.veil && (last === null || (line.length < Math.min(LIFE.most, seats()) && people.some(p => p.own && !p.bad && !p.on && p.near <= LIFE.near))),
-    diagnostics: () => ({ on, broken, ready: town !== null, day: plan?.day ?? null, t: last, done: plan?.done ?? 0, shown: people.filter(p => p.on).length, told, poses, followed: followed?.c.id ?? null, noticed: followed ? noticed : 0, people: people.map(p => ({ id: p.c.id, gid: p.gid, own: p.own, on: p.on, server: p.server, x: p.at.x, y: p.at.y, d: p.at.d, go: p.at.go, inside: p.at.on === false })) }),
+    waiting: () => (curtain &&= on && town !== null && clock() !== null && now() - entered < LIFE.veil && (last === null || (line.length < Math.min(LIFE.most, seats()) && actors.some(q => !q.on && q.p.own && !q.p.bad && q.a.rank < share * 100 && q.near < 20 && q.at.on && sees(q.at.x, q.at.y, 0))))),
+    diagnostics: () => ({ on, broken, ready: town !== null, map, t: last, u: town && last !== null ? town.time(last) : null, shown: line.filter(q => q.on).length, walking: line.filter(q => q.on && q.at.go && sees(q.at.x, q.at.y, 0)).length, popped, told, poses, share, looks: held.size, own: people.filter(p => p.own).length, bad: people.filter(p => p.bad).length, followed: followed?.p.c.id ?? null, noticed: followed ? noticed : 0, people: line.filter(q => q.on).map(q => ({ i: q.a.i, id: q.p.c.id, gid: q.gid, x: q.at.x, y: q.at.y, d: q.at.d, go: q.at.go })) }),
   };
 }
+const spoiled = new Set(); // 圖解不開的走路版：這一頁不再試

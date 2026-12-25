@@ -24,8 +24,10 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: 21.5, herd: 1
   strike: { scene: { ...SETUP.mobs, power: true }, use: fresh => { blade.lean = fresh; } }, // 斷界神力滿、不出招（掛機會停在這裡幾小時）：odin-strike.mjs outline
   // 光影包（odin-gfx-glsl.mjs worldOn）：載圖時就決定頂點表長相、哪些面合併，同一頁切不過來。reload：網頁自己重新載入 TURNS 那幾次（?bake=old／new），量到的數字放在網址（so）帶著走
   bakerain: { scene: SETUP.rain, reload: true }, bakedusk: { scene: { map: HUB, weather: 'clear', hour: 17.42, look: true }, reload: true }, bakemobs: { scene: SETUP.mobs, reload: true },
+  // 會生活的城鎮整套新舊（odin-town-life.mjs）：進場就決定用哪一套，所以也是重新載入。舊＝?life=old 大家站著；新＝照劇本走。伺服器時刻固定，每次載到的是同一刻、同一批人
+  town: { scene: { map: HUB, weather: 'clear', hour: 15 }, reload: true, key: 'life', spot: [200, 182], at: Date.UTC(2026, 11, 25, 8, 46), ran: () => { let n = 0; stage.strike(x => x).EntityManager.forEach(e => { if (Math.floor(e.GID / 100000) === 19600) n++; }); return n > 0; } },
 }, AB_ORDER = [false, true, true, false, false, true], GROUP_ORDER = [false, true, true, false];
-const TURNS = [false, true, true, false]; const ask = new URLSearchParams(location.search), NAME = ask.get('ab') ?? '', PAIR = Object.hasOwn(AB, NAME) ? AB[NAME] : null, so = (ask.get('so') ?? '').split(';').filter(Boolean).slice(0, TURNS.length - 1), side = fresh => (fresh ? 'new' : 'old');
+const TURNS = [false, true, true, false], KEY = AB[new URLSearchParams(location.search).get('ab')]?.key ?? 'bake'; const ask = new URLSearchParams(location.search), NAME = ask.get('ab') ?? '', PAIR = Object.hasOwn(AB, NAME) ? AB[NAME] : null, so = (ask.get('so') ?? '').split(';').filter(Boolean).slice(0, TURNS.length - 1), side = fresh => (fresh ? 'new' : 'old');
 let covered = 0; const unseen = fresh => { const u = P.parts().unseen, { shown } = u.diagnostics(); if (u.on && shown === covered) throw Error('蓋住的沒有生效，這次不算'); covered = shown; u.turn(fresh); }; // covered：上次切換時擋過幾格，新的那一段沒增加＝沒生效
 // 固定的擺法：主鏡頭、三個小格（或小視窗）各看主角的一邊。show＝導演這一格（只取地面高度）
 const POSES = { quad: polys => (show, cam) => ({ ...show, pip: null, comic: { id: 'p4a', panels: polys.map((x, i) => ({ role: x.role, poly: x.poly, place: x.place, view: i ? cam(i) : undefined })) }, main: cam(0) }), pip: () => (show, cam) => ({ ...show, comic: null, pip: cam(2), pipAlpha: 1, pipBig: 0, main: cam(0) }) };
@@ -69,6 +71,8 @@ void (async () => { for (;;) { await beat(); if (!held) step(); } })(); // 載�
 let stage = null, feed = null, P = null, map = null, herd = 0, swing = 0, swinging = false, update = null, flown = false;
 async function open() {
   const read = url => fetch(url).then(r => (r.ok ? r.json() : null)), index = (await read('/ro/client/rbl/scope.json')) ?? (await read('/ro/client/rbl/index.json')); if (!index?.scope) throw Error('素材表讀不到');
+  if (PAIR?.spot) AT[HUB] = PAIR.spot; // 玩家聚集的地方，比抵達點人多
+  if (PAIR?.at) globalThis.roServerTime = { serverMs: PAIR.at, localMs: performance.now() };
   const { createRblStage } = await import('./odin-rbl-bundle/odin-rbl-stage.js'), [w, h, dpr] = VIEW;
   stage = createRblStage({ scope: index.scope, tables: index.tables, mapAlias: index.mapAlias, mapShift: index.mapShift, selfLook: () => ({ sex: 1, hair: 2 }), rebase: () => {}, onDead: () => fail(Error('手機把畫面收走了')), enhance: () => 'std', glassStrength: () => 'std' });
   document.documentElement.classList.add('odin-fs'); $('stage').append(stage.canvas); Object.assign(stage.canvas.style, { width: `${w}px`, height: `${h}px` }); stage.size(w, h, dpr, w / 2, h * 0.55); feed = stage.open();
@@ -147,17 +151,17 @@ async function measure() {
   if (trio) P.parts().glass.use(null); if (group) { unseen(false); P.parts().pose(null); } held = false; return takes;
 }
 // 光影包：這一次的兩輪合成一筆（同一小塊取快的）放進網址；四次都有了，拆回 judge 要的樣子
-const turn = list => { location.replace(lab.moved = `?ab=${NAME}&auto=1&bake=${side(TURNS[list.length])}&so=${list.join(';')}`); };
+const turn = list => { location.replace(lab.moved = `?ab=${NAME}&auto=1&${KEY}=${side(TURNS[list.length])}&so=${list.join(';')}`); };
 const note = ([a, b]) => ['main', 'ms'].map(k => a[k].map((v, i) => Math.min(v, b[k][i]).toFixed(2)).join(',')).join('/');
 const back = list => list.reduce((all, x, i) => { const [main, ms] = x.split('/').map(v => v.split(',').map(Number)); (all[`${NAME}-${side(TURNS[i])}`] ??= []).push({ main, ms }); return all; }, {});
 async function start() {
-  if (PAIR?.reload && (lab.done || ask.get('bake') !== side(TURNS[so.length]))) return turn(lab.done ? [] : so); // 還沒載對版本，或整輪再來一次
+  if (PAIR?.reload && (lab.done || ask.get(KEY) !== side(TURNS[so.length]))) return turn(lab.done ? [] : so); // 還沒載對版本，或整輪再來一次
   $('go').disabled = true; $('result').hidden = true; const awake = await navigator.wakeLock?.request('screen').catch(() => null); // 量的時候沒人碰，手機會自己暗掉鎖住
   try {
     if (!stage) { say('載入中，約 10～30 秒'); await open(); }
     const version = new URL(import.meta.resolve('./odin-rbl-bundle/odin-rbl-stage.js')).searchParams.get('v')?.slice(0, 8) ?? 'dev'; let takes = await measure(); const { width, height } = stage.canvas; // 畫布大小量完才讀：載到地圖才會定下來
     if (PAIR?.reload) {
-      if (Boolean(stage.diagnostics().gfx?.bake?.world) !== TURNS[so.length]) throw Error('新光影沒有載到，這次不算'); // 包沒載到會悄悄用舊的畫
+      if (Boolean(PAIR.ran ? PAIR.ran() : stage.diagnostics().gfx?.bake?.world) !== TURNS[so.length]) throw Error(PAIR.ran ? '走動的人沒有載到，這次不算' : '新光影沒有載到，這次不算'); // 包沒載到會悄悄用舊的畫
       const list = [...so, note(Object.values(takes)[0])]; if (list.length < TURNS.length) { say(`量完 ${list.length}／${TURNS.length} 次，網頁會自己重新整理，手先不要碰`); return turn(list); } takes = back(list);
     }
     const r = { version, px: `${width}x${height}`, ...judge(takes) }, line = encode(r), sent = await send(line);

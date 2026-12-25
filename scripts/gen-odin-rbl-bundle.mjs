@@ -163,6 +163,34 @@ export const SPRITE_ATLAS_SWAPS = Object.freeze([
   [/this\.allocate\(Math\.min\(this\.capacity \* 2, this\.maxLayers\)\);/, 'this.allocate(this.capacity + 1);'],
   [/_index = new ArrayAtlas\(gl, false, 2048, 2, 16\);/, '_index = new ArrayAtlas(gl, false, 2048, 1, 16);'],
   [/_rgba = new ArrayAtlas\(gl, true, 1024, 1, 16\);/, '_rgba = new ArrayAtlas(gl, true, 1024, 0, 16);'],
+  // 12/25 會走動的人一直換圖：站著的和走動的混在同一層，一層要整層沒人用才收得回，走一圈世界樹會長到 16 層（64 MB，真的在用的只有 16 MB）。
+  // 舞台放掉一位的圖之後叫一次（兩格之間）：沒有空層、又有一層用不到四成，就把那一層的檔收回來，下次畫到再放（同原廠第一次畫到時），空出來的那層接著用
+  [/let _paletteNext = 0;\n/, 'let _paletteNext = 0;\nconst g8lFiles = new Set();\n'],
+  [/\tspr\._atlasRelease = \(\) => \{\n/, '\tg8lFiles.add(spr);\n\tspr._atlasRelease = () => {\n\t\tg8lFiles.delete(spr);\n'],
+  [/\tstatic recyclePalettes\(\) \{\n/, `\tstatic g8lTidy() {
+\t\tif (!_index || _index.use.includes(0)) {
+\t\t\treturn;
+\t\t}
+\t\tconst area = _index.use.map(() => 0), files = area.map(() => new Set());
+\t\tfor (const spr of g8lFiles) {
+\t\t\tfor (const { _atlas: a, width, height } of spr.frames) {
+\t\t\t\tif (a && !a.rgba) {
+\t\t\t\t\tarea[a.layer] += width * height;
+\t\t\t\t\tfiles[a.layer].add(spr);
+\t\t\t\t}
+\t\t\t}
+\t\t}
+\t\tarea[_index.layer] = Infinity;
+\t\tconst low = area.indexOf(Math.min(...area));
+\t\tif (area[low] < _index.size * _index.size * 0.4) {
+\t\t\tfor (const spr of files[low]) {
+\t\t\t\tspr._atlasRelease();
+\t\t\t}
+\t\t}
+\t}
+
+\tstatic recyclePalettes() {
+`],
 ]);
 export const spriteAtlasFill = code => swapped('Renderer/SpriteAtlas.js', SPRITE_ATLAS_SWAPS, code);
 export const spriteAtlas = swapPlugin('g8l-sprite-atlas', 'Renderer/SpriteAtlas.js', spriteAtlasFill);
