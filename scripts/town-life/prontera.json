@@ -6,6 +6,7 @@
  "most": 12,
  "social": 0.15,
  "even": true,
+ "spread": true,
  "rounds": 0,
  "tries": 60,
  "arrival": [156,191],
