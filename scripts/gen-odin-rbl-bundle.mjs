@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { STACK_FS, STACK_VS } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
-import { CUT_FS } from '../ops/ro-stack/dashboard/odin-map-textures.mjs';
+import { CUT_FS, STACK_CUT_FS } from '../ops/ro-stack/dashboard/odin-map-textures.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
 export const DASH = join(repo, 'ops/ro-stack/dashboard');
@@ -119,7 +119,7 @@ export const modelUpload = swapPlugin('g8l-models', 'Renderer/Map/Models.js', mo
 // FPS-8 第二段：模型著色器從貼圖疊裡讀（odin-map-stacks.mjs）。畫面增強的注入錨點（odin-gfx-glsl.mjs injectModels、injectModelsVs）都沒動
 export const MODEL_GLSL_SWAPS = Object.freeze({
   'Renderer/Effects/Shaders/GLSL/Models.vs.raw.js': [[/out float vAlpha;/, 'out float vAlpha; out vec2 vG8lTex; uniform highp sampler2D uG8lTable;'], [/vAlpha          = aAlpha;/, STACK_VS]],
-  'Renderer/Effects/Shaders/GLSL/Models.fs.raw.js': [[/uniform sampler2D uDiffuse;/, `uniform sampler2D uDiffuse; ${STACK_FS} ${CUT_FS}`], [/texture\( uDiffuse,  vTextureCoord\.st \)/, 'g8lCut(g8lTexture(vTextureCoord.st))']],
+  'Renderer/Effects/Shaders/GLSL/Models.fs.raw.js': [[/uniform sampler2D uDiffuse;/, `uniform sampler2D uDiffuse; ${STACK_FS} ${STACK_CUT_FS}`], [/texture\( uDiffuse,  vTextureCoord\.st \)/, 'g8lCut(g8lTexture(vTextureCoord.st))']],
   'Renderer/Map/AnimatedModels.fs.raw.js': [[/uniform sampler2D uDiffuse;/, `uniform sampler2D uDiffuse; ${CUT_FS}`], [/texture\(uDiffuse, vTextureCoord\.st\)/, 'g8lCut(texture(uDiffuse, vTextureCoord.st))']],
 });
 export const modelGlslFill = (file, code) => swapped(file, MODEL_GLSL_SWAPS[file], code);
@@ -135,7 +135,7 @@ export const CHUNK_SWAPS = Object.freeze({
     // 場景貼圖包：包裡有的直接上傳，沒有的照舊抓；用包的那座去背一刀切（同 Models.js，理由見 odin-map-textures.mjs CUT_FS）
     [/\t\tloadTexture\(gl, animModel, texturePath, t\);\n/, '\t\tif (g8lOwn[t]) {\n\t\t\tanimModel.textureObjects[t] = g8lOwn[t];\n\t\t\tcontinue;\n\t\t}\n\t\tloadTexture(gl, animModel, texturePath, t);\n'],
     [/\t\tuFogUse: gl\.getUniformLocation/, "\t\tuG8lCut: gl.getUniformLocation(_program, 'uG8lCut'),\n\t\tuFogUse: gl.getUniformLocation"],
-    [/\t\/\/ Load textures\n/, '\tconst g8lOwn = g8lTakeMoving(gl, modelData);\n\tanimModel.g8lNames = modelData.textures;\n\tanimModel.g8lCut = g8lOwn.some(Boolean) ? 1 : 0;\n\t// Load textures\n'],
+    [/\t\/\/ Load textures\n/, '\tconst g8lOwn = g8lTakeMoving(gl, modelData);\n\tanimModel.g8lNames = modelData.textures;\n\tanimModel.g8lCut = g8lOwn.g8lCut;\n\t// Load textures\n'],
     [/if \(!_program\) \{(?=\n\t\tinit\(gl\);\n\t\}\n\n\t\/\/ Deserialize)/, 'if (!_program || _program.g8lStale?.()) { // 同 Ground.js'],
     [/function drawModels\(gl\) \{/, 'function drawModels(gl, g8lPick) {'],
     // 審查第 21 條：原廠每個動畫刻（每秒 26 次）把每一座的矩陣全部重算、整張重傳（普隆德拉 1,838 個、118 KB），看不看得到都一樣。改成先記下是哪個時間點，真的要畫（或詢問）到它才算；算的是同一個時間點，畫面一模一樣
@@ -144,7 +144,7 @@ export const CHUNK_SWAPS = Object.freeze({
     [/gl\.bindVertexArray\(model\.vao\);/, 'gl.uniform1f(_program.uniform.uG8lCut, model.g8lCut);\n\t\tgl.bindVertexArray(model.vao);\n\n\t\tif (g8lSeen) {\n\t\t\tmodel.g8lChunks.draw(gl, g8lSeen, model.g8lTexture);\n\t\t\tcontinue;\n\t\t}'],
     [/OccluderFade\.renderOpaque\(gl, _program\.uniform, \(\) => drawModels\(gl\)\);/, 'const g8lPick = chunks => chunks.pick(gl, modelView, projection);\n\tOccluderFade.renderOpaque(gl, _program.uniform, () => drawModels(gl, g8lPick));'],
     [/\(\) => drawModels\(gl\), OccluderFade\.QUERY\.ANIMATED\);/, '() => drawModels(gl, chunks => chunks.near(gl, modelView, G8lCamera.focus)), OccluderFade.QUERY.ANIMATED, () => _animatedModels.some(m => m.buffer && (!m.g8lChunks || m.g8lChunks.near(gl, modelView, G8lCamera.focus).batches.length > 0)));'],
-    [/\thasAnimatedModels: hasAnimatedModels\n/, '\thasAnimatedModels: hasAnimatedModels,\n\tg8lSwap: (gl, pack, made, names) => g8lSwapMoving(gl, made, names, _animatedModels) // 清晰版換上（odin-map-textures-late.mjs）\n'],
+    [/\thasAnimatedModels: hasAnimatedModels\n/, '\thasAnimatedModels: hasAnimatedModels,\n\tg8lSwap: (gl, pack, made, names) => g8lSwapMoving(gl, made, names, _animatedModels, pack.sheets) // 清晰版換上（odin-map-textures-late.mjs）\n'],
     [/OccluderFade\.renderBlend\(gl, _program\.uniform, \(\) => drawModels\(gl\)\);/, 'OccluderFade.renderBlend(gl, _program.uniform, () => drawModels(gl, chunks => chunks.pick(gl, modelView, projection)));'],
     [/\t\tif \(model\.vao\) \{\n/, '\t\tmodel.g8lChunks?.free(gl);\n\t\tif (model.vao) {\n'],
   ]],

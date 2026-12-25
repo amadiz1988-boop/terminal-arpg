@@ -81,9 +81,12 @@ export function readySheet(gl, target, format, s, layers) { // 先佔好位置�
 // 模型：放得下的整疊交給貼圖疊，其他各自一張。回傳 Map：第幾批 → 自己那張（null＝在疊裡）；不在裡面的照舊載圖
 // 用包的那張圖，去背一刀切：過半才畫、畫就全畫。原廠只丟掉完全透明的點（Models.fs「a == 0.0」），半透明的邊會和「還沒畫到牆」的天空混在一起、又佔住深度，變成葉子邊的白線；縮小版的半透明點更多，不切的話遠處會露出一片片天空。
 //   舊貼圖不動（uG8lCut 0）。RO 的去背本來就只有有、沒有兩種，縮小版離線時已把看得見的面積調成和原尺寸一樣（遠處的樹不會變稀）。
-export const CUT_FS = 'uniform float uG8lCut; vec4 g8lCut(vec4 c) { if (uG8lCut > 0.5) c.a = step(0.5, c.a); return c; }';
+// 真的半透明的（玻璃、水、光、薄紗；全遊戲 51 張，表頭 solid 記 2）不切，照原廠混色：疊的那張小表記 +128（odin-map-stacks.mjs SOFT）；會動的模型整座不切
+const cutFs = more => `uniform float uG8lCut; vec4 g8lCut(vec4 c) { if (uG8lCut > 0.5${more}) c.a = step(0.5, c.a); return c; }`;
+export const CUT_FS = cutFs(''), STACK_CUT_FS = cutFs(' && vG8lTex.x < 127.5');
+const cuts = list => (list.some(Boolean) && !list.some(t => t?.g8lSoft) ? 1 : 0); // 一座會動的模型切不切
 // 會動的模型：每張貼圖各自一張（原廠也是）。回傳哪幾張換好了；其他照舊載圖
-export const takeMoving = (gl, data) => { const own = data.g8lTex?.map(pack => pack && putSheet(gl, pack, 0, 0)) ?? []; data.g8lTex = null; return own; };
+export const takeMoving = (gl, data) => { const own = data.g8lTex?.map(pack => pack && Object.assign(putSheet(gl, pack, 0, 0), { g8lSoft: pack.sheets[0].solid[0] === 2 })) ?? []; data.g8lTex = null; own.g8lCut = cuts(own); return own; };
 export const texNow = { on: 0 }; // 這張圖用的是不是新貼圖（觀測用：odin-rbl-stage.mjs where）
 export function takeTextures(gl, infos, stacks, program) {
   const own = new Map(), pack = infos.find(i => i.texture?.g8lTex)?.texture.g8lTex; texNow.on = Number(Boolean(pack)); gl.useProgram(program); gl.uniform1f(program.uniform.uG8lCut ?? null, pack ? 1 : 0); if (!pack) return own; // 著色器整頁共用一份：每張圖都說一次
@@ -100,8 +103,8 @@ export function swapTextures(gl, { pack, made, names }, files, objects, old, cre
   objects.forEach((o, b) => { o.texture = null; if (stacks.has(b)) return; const t = made[at[b].sheet][at[b].layer]; t.g8lSolid = pack.sheets[at[b].sheet].solid[at[b].layer] === 1; o.texture = t; });
   old.free(); for (const t of was) if (t) gl.deleteTexture(t); gl.useProgram(program); gl.uniform1f(program.uniform.uG8lCut ?? null, 1); texNow.on = 1; return stacks;
 }
-export function swapMoving(gl, made, names, models) { // 會動的模型：包裡有的換掉，那一座改成一刀切；沒人用到的還掉
-  const at = new Map(names.map(([name], i) => [name, made[i][0]])), used = new Set(), gone = new Set();
-  for (const m of models) m.g8lNames.forEach((name, t) => { const next = at.get(name); if (!next || !m.textureObjects[t]) return; gone.add(m.textureObjects[t]); m.textureObjects[t] = next; used.add(next); m.g8lCut = 1; });
+export function swapMoving(gl, made, names, models, sheets) { // 會動的模型：包裡有的換掉，那一座改成一刀切；沒人用到的還掉
+  names.forEach((_, i) => { made[i][0].g8lSoft = sheets[i].solid[0] === 2; }); const at = new Map(names.map(([name], i) => [name, made[i][0]])), used = new Set(), gone = new Set();
+  for (const m of models) { let hit = false; m.g8lNames.forEach((name, t) => { const next = at.get(name); if (!next || !m.textureObjects[t]) return; gone.add(m.textureObjects[t]); m.textureObjects[t] = next; used.add(next); hit = true; }); if (hit) m.g8lCut = cuts(Object.values(m.textureObjects)); }
   for (const t of [...gone, ...[...at.values()].filter(x => !used.has(x))]) gl.deleteTexture(t);
 }
