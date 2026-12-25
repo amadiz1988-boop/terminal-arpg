@@ -23,8 +23,11 @@ export const PEOPLE = json(join(DIR, 'cast.json')).people, townOf = map => ({ ma
 export const TOWNS = readdirSync(DIR).filter(f => !['cast.json', 'looks.json', 'travel.json'].includes(f)).map(f => f.slice(0, -5));
 // 玩家聚集的地方：一處 [x, y, 幾格內, 看重幾倍（不寫＝4）]，或好幾處（一條街排成一串）
 export const mainsOf = town => (Array.isArray(town.main[0]) ? town.main : [town.main]);
+// 去得了那座城的人：名單（cast.json）＋那座城自己的原廠路人（設定 locals：[外觀編號, x, y, 個性, 走一輪幾格]，同款站了好幾個也只有這一個會走；各城各有其人，不列進跨城總表）
+export const localsOf = map => (townOf(map).locals ?? []).map(([id, x, y, kind, cells = 1.5]) => ({ id, walk: id, kind, cells, at: [x, y] })), peopleOf = map => [...PEOPLE.filter(p => p.towns.includes(map)), ...localsOf(map)];
+export const isHim = (p, r) => p.id === r[0] && (!p.at || (p.at[0] === r[1] && p.at[1] === r[2])); // 站著的這一位 r 是不是名單上的 p
 // 搬走了的人：Native 還站在這裡，但名單上現在住別座城。手機要把他收起來，不然一個人出現在兩座城
-export const goneFrom = map => npcsOf(map).filter(r => PEOPLE.some(p => p.id === r[0] && !p.towns.includes(map)));
+export const goneFrom = map => npcsOf(map).filter(r => PEOPLE.some(p => p.id === r[0] && p.walk !== p.id && !p.towns.includes(map)));
 // 那座城站著的 NPC：[外觀編號, x, y]
 export const npcsOf = map => (map === HUB_NPCS.map ? HUB_NPCS.npcs.map(r => r.slice(0, 3)) : townOf(map).npcs); // 世界樹的另有一份（舞台也用），其他城寫在自己的設定裡（new-town-life.mjs）
 const TEMPO = { shy: 820, quick: 600, chatty: 720, stroll: 700, march: 820, pet: 640, cat: 700 }; // 左右腳各走一步共幾毫秒（天翼原圖 990）。每格幾毫秒＝這個 ÷ 走一輪幾格（圖檔記的步幅），腳踩在地上不會滑
@@ -53,7 +56,7 @@ const cycleOf = r => r.cycle ?? TRAVEL.cycle, stayed = (r, map) => r.stays.reduc
 
 // ---- 地圖＋設定 → 站的位子、玩家可能站的地方、排劇本要的東西
 export function layout(town, people) {
-  const [X, Y, W, H] = town.box, walkable = readCells(town.map), away = goneFrom(town.map), rows = npcsOf(town.map).filter(r => !away.some(v => v[0] === r[0])), mains = mainsOf(town), movers = new Set(people.map(p => p.id)), still = rows.filter(r => !movers.has(r[0])), R = mulberry(town.seed * 7919), key = (x, y) => y * 1000 + x;
+  const [X, Y, W, H] = town.box, walkable = readCells(town.map), away = goneFrom(town.map), rows = npcsOf(town.map).filter(r => !away.some(v => v[0] === r[0])), mains = mainsOf(town), moves = r => people.some(p => isHim(p, r)), still = rows.filter(r => !moves(r)), R = mulberry(town.seed * 7919), key = (x, y) => y * 1000 + x;
   const shut = new Set(); for (const [, x, y] of still) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) shut.add(key(x + a, y + b)); // 站得住：可走，而且不在站著不動的人周圍一格
   const free = (x, y) => x >= X && y >= Y && x < X + W && y < Y + H && walkable(x, y) && !shut.has(key(x, y));
   const flood = can => { const set = new Set([key(...town.arrival)]), queue = [town.arrival]; while (queue.length) { const [x, y] = queue.pop(); for (const [dx, dy] of STEP) { const k = key(x + dx, y + dy); if (!set.has(k) && can(x + dx, y + dy) && can(x + dx, y) && can(x, y + dy)) { set.add(k); queue.push([x + dx, y + dy]); } } } return set; };
@@ -67,9 +70,9 @@ export function layout(town, people) {
   const services = new Set((town.shops ?? []).map(s => s.slice(0, 3).join())), loose = rows.filter(r => !services.has(r.join()));
   while (loose.length) {
     const team = [loose.shift()]; for (let k = 0; k < team.length; k++) for (let j = loose.length - 1; j >= 0; j--) if (team.length < 5 && far(team[k][1], team[k][2], loose[j][1], loose[j][2]) <= 4.3) team.push(...loose.splice(j, 1));
-    const cx = team.reduce((a, r) => a + r[1], 0) / team.length, cy = team.reduce((a, r) => a + r[2], 0) / team.length, spots = [], m = team.flatMap(r => (movers.has(r[0]) ? [] : [still.indexOf(r)])), n = nodes.length; let made = 0;
+    const cx = team.reduce((a, r) => a + r[1], 0) / team.length, cy = team.reduce((a, r) => a + r[2], 0) / team.length, spots = [], m = team.flatMap(r => (moves(r) ? [] : [still.indexOf(r)])), n = nodes.length; let made = 0;
     nodes.push({ f: [Math.round(cx * 10) / 10, Math.round(cy * 10) / 10], ...(m.length && { m }) });
-    for (const [id, x, y] of team) if (movers.has(id) && reach.has(key(x, y)) && !near(x, y, 1.2)) { put(x, y, n); made++; }
+    for (const r of team) { const [, x, y] = r; if (moves(r) && reach.has(key(x, y)) && !near(x, y, 1.2)) { put(x, y, n); made++; } }
     for (let j = Math.floor(cy) - 5; j <= cy + 5; j++) for (let i = Math.floor(cx) - 5; i <= cx + 5; i++) { const d = Math.min(...team.map(r => far(r[1], r[2], i, j))); if (d >= 1.9 && d <= 3.2) spots.push([d + far(i, j, cx, cy) * 0.3, i, j]); }
     spots.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]); let more = 3; for (const [, i, j] of spots) if (more && fits(i, j)) { put(i, j, n); made++; more--; }
     if (!made) nodes.pop();
@@ -90,12 +93,12 @@ export function layout(town, people) {
   return { seats, nodes, still, ok, cost, spots, box: town.box, reach, stands, walkable };
 }
 export function build(town, looks, log) {
-  const people = PEOPLE.filter(p => p.towns.includes(town.map)), index = id => { const k = people.findIndex(p => p.id === id); if (k < 0) throw Error(`${id} 不在 ${town.map} 的名單上`); return k; };
+  const people = peopleOf(town.map), index = id => { const hits = people.flatMap((p, k) => ((Array.isArray(id) ? isHim(p, id) : p.id === id) ? [k] : [])), [k = -1] = hits; if (hits.length > 1) throw Error(`${id} 在 ${town.map} 有兩位，請寫 [編號, x, y]`); if (k < 0) throw Error(`${id} 不在 ${town.map} 的名單上`); return k; };
   const L = layout(town, people), cast = people.map(p => ({ ...looks[p.id], hop: p.kind === 'cat' })), T = town.minutes * 60000;
   const seatNear = ([x, y], n) => { const [best] = L.seats.map(([a, b, k], s) => [far(a, b, x, y), s, k]).filter(([, s, k]) => !L.nodes[k].in && L.seats.filter(v => v[2] === k).length >= n && s >= 0).toSorted((a, b) => a[0] - b[0]); return L.seats.flatMap(([, , k], s) => (k === best[2] ? [s] : [])).slice(0, n); };
   const rows = npcsOf(town.map), dates = (town.dates ?? []).map(d => ({ who: d.who.map(index), seats: seatNear(d.near, d.who.length), stay: d.stay * 1000 })), homes = []; for (const d of dates) d.who.forEach((k, j) => { homes[k] = d.seats[j]; }); // 有約的從約定的地方算起，其他人住在自己原本站的地方
-  for (const p of people) if (rows.filter(r => r[0] === p.id).length > 1) throw Error(`${p.id} 在 ${town.map} 站了不只一個，不能拿來走：會撞上自己的分身`);
-  const mains = mainsOf(town), native = p => rows.find(r => r[0] === p.id), lives = p => (town.homes?.[p.id] ? [p.id, ...town.homes[p.id]] : native(p)); let guests = 0; // 原本不在這座城的人（搬來的、旅行來的）：輪流住在每一處主場附近
+  for (const p of people) if (rows.filter(r => isHim(p, r)).length > 1) throw Error(`${p.id} 在 ${town.map} 站了不只一個，不能拿來走：會撞上自己的分身`);
+  const mains = mainsOf(town), native = p => rows.find(r => isHim(p, r)), lives = p => (town.homes?.[p.id] ? [p.id, ...town.homes[p.id]] : native(p)); let guests = 0; // 原本不在這座城的人（搬來的、旅行來的）：輪流住在每一處主場附近
   for (const [k, p] of people.entries()) if (homes[k] === undefined) { const [, x, y] = lives(p) ?? [0, ...mains[guests++ % mains.length]]; homes[k] = L.seats.map(([a, b, n], s) => [L.nodes[n].in || homes.includes(s) ? Infinity : far(a, b, x, y), s]).toSorted((a, b) => a[0] - b[0])[0][1]; }
   const roads = travellers(town.map);
   const made = writeScript({ ...L, cast, T, homes, main: mains, full: mains.map(([x, y]) => (town.most ? Math.max(0, Math.round((town.most - L.still.filter(r => inWide(r[1] - x, r[2] - y)).length) * 1.5)) : people.filter(p => lives(p) && inWide(lives(p)[1] - x, lives(p)[2] - y)).length)), seed: town.seed, social: town.social, even: town.even, rounds: town.rounds, tries: town.tries, log, dates, travel: roads.map(r => index(r.id)), rare: new Set(roads.filter(r => stayed(r, town.map) < cycleOf(r) / 2).map(r => index(r.id))) });
@@ -105,13 +108,14 @@ export function build(town, looks, log) {
   const agents = [...made.agents, ...legs].map(a => ({ ...a, who: who.at(a.who), home: seat.at(a.home), trips: a.trips.map(g => ({ ...g, to: seat.at(g.to) })) })), seats = seat.L.map(s => [L.seats[s][0], L.seats[s][1], node.at(L.seats[s][2])]), on = id => who.at(index(id));
   // 誰、哪幾段時間在這座城（每 cycle 分鐘重複）；出城、進城那兩趟是 script 裡最後那幾列，各花幾毫秒
   const travel = roads.length ? { cycle: TRAVEL.cycle, who: roads.map((r, k) => ({ p: on(r.id), ...(r.cycle && { cycle: r.cycle }), stays: r.stays.filter(v => v[0] === town.map).map(v => v.slice(1)), at: made.agents.length + k * 2, ms: [made.legs[k].leave.ms, made.legs[k].arrive.ms] })) } : null;
-  return { made, data: { v: 5, ...(travel && { travel }), ...(goneFrom(town.map).length && { gone: goneFrom(town.map) }), map: town.map, T, nodes: node.L.map(n => ({ ...L.nodes[n], ...(L.nodes[n].m && { m: L.nodes[n].m.map(stay.at) }) })), seats, still: stay.L.map(v => L.still[v]), cast: who.L.map(k => people[k]).map(p => ({ id: p.id, walk: p.walk, ...(native(p) && { at: native(p).slice(1) }), kind: p.kind, ...(p.kind === 'cat' && { hop: 1 }), ...looks[p.id] })),
+  return { made, data: { v: 5, ...(travel && { travel }), ...(goneFrom(town.map).length && { gone: goneFrom(town.map) }), map: town.map, T, nodes: node.L.map(n => ({ ...L.nodes[n], ...(L.nodes[n].m && { m: L.nodes[n].m.map(stay.at) }) })), seats, still: stay.L.map(v => L.still[v]), cast: who.L.map(k => people[k]).map(p => ({ id: p.id, walk: p.walk, ...(native(p) && { at: native(p).slice(1) }), kind: p.kind, ...(p.kind === 'cat' && { hop: 1 }), ...(p.at && { local: 1 }), ...looks[p.id] })),
     eggs: eggs.map(({ near: _, spot, ...e }) => ({ ...e, who: e.who.map(on).filter(k => k !== undefined), ...(e.with && { with: on(e.with) }), ...(spot !== undefined && { at: node.at(spot) }) })), script: Buffer.from(encode(agents, seats)).toString('base64') } };
 }
 // 每位的走路圖：每格幾毫秒（ms）、檔名、大小、走一格動幾張（gait）、幾張一步（beat；貓是整隻跳，一跳算一步）。沒有真正走路圖的丟出來
 export function readLooks(dir) {
   const names = json(join(repo, NAMES)).npc, out = {}, bad = [];
-  for (const p of PEOPLE) {
+  for (const p of [...PEOPLE, ...TOWNS.flatMap(localsOf)]) {
+    if (out[p.id]) continue;
     const look = p.walk === p.id ? MonsterTable[p.id].toLowerCase() : `${names[p.id]}_walk`, base = join(dir, look), act = existsSync(`${base}.act`) ? readAct(readFileSync(`${base}.act`)) : null;
     if (!canWalk(act)) { bad.push(p.id); continue; }
     const step = act.actions[8], cycle = step.animations.length, drawn = 170.2 / step.delay, gait = p.cells ? cycle / p.cells : drawn; // EntityRender.js:48-49 WALK_DIST_TO_MOTION：走一格動幾張＝170.2／這段的 delay（步幅寫在走路圖的 delay）
@@ -121,7 +125,7 @@ export function readLooks(dir) {
 }
 const sha = v => createHash('sha256').update(v).digest('hex').slice(0, 12);
 // 劇本是照這些排出來的：任何一樣變了就要重產
-export const sourceOf = map => { const people = PEOPLE.filter(p => p.towns.includes(map)).map(({ towns: _, ...p }) => p), looks = json(LOOKS); return sha([JSON.stringify([travellers(map), people, people.map(p => looks[p.id]), npcsOf(map), goneFrom(map)]), sha(readFileSync(join(repo, 'public/ro/data/odin-map-cells', `${map}.bin`))), ...[join(DIR, `${map}.json`), join(repo, 'scripts/lib/town-script.mjs'), join(repo, 'ops/ro-stack/dashboard/odin-town-path.mjs')].map(f => readFileSync(f, 'utf8').replaceAll('\r', ''))].join('\n')); }; // 只算去得了這座城的人：別的城加人不必重排這一座
+export const sourceOf = map => { const people = peopleOf(map).map(({ towns: _, ...p }) => p), looks = json(LOOKS); return sha([JSON.stringify([travellers(map), people, people.map(p => looks[p.id]), npcsOf(map), goneFrom(map)]), sha(readFileSync(join(repo, 'public/ro/data/odin-map-cells', `${map}.bin`))), ...[join(DIR, `${map}.json`), join(repo, 'scripts/lib/town-script.mjs'), join(repo, 'ops/ro-stack/dashboard/odin-town-path.mjs')].map(f => readFileSync(f, 'utf8').replaceAll('\r', ''))].join('\n')); }; // 只算去得了這座城的人：別的城加人不必重排這一座
 
 if (process.argv[1] && import.meta.filename === process.argv[1]) {
   const at = process.argv.indexOf('--looks'), write = process.argv.includes('--write'), picked = process.argv.slice(2).filter((v, k) => !v.startsWith('--') && k !== at - 1), maps = picked.length ? picked : TOWNS;

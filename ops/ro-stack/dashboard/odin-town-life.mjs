@@ -34,7 +34,7 @@ export function lifeChoice(search = globalThis.location?.search ?? '', store = n
   return q !== 'old';
 }
 // 有劇本的城 → 資料檔內容的雜湊（gen-town-life.mjs --write 會改）：換資料就換網址，同一版程式的每支手機一定拿到同一份
-export const VERSION = Object.freeze({ g8l_hub: '485537fcff8f', prontera: 'f76cf45c6a98' });
+export const VERSION = Object.freeze({ g8l_hub: '485537fcff8f', prontera: 'f76cf45c6a98', geffen: 'dc29f95bdbb0', payon: '7be19888277a', morocc: 'dda36957b105', izlude: '94dc690ededd', alberta: '255517d42dac', aldebaran: 'd782f403c5d0', yuno: 'f89c37e79423', harboro1: '823644ac25d7' });
 export const lifeUrl = map => `/ro/data/town-life/${map}.json?v=${VERSION[map]}`;
 const read = map => fetch(lifeUrl(map)).then(r => { if (!r.ok) throw new Error(`town life ${r.status}`); return r.json(); });
 const apart = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
@@ -88,15 +88,16 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
   }
 
   // ---- 和伺服器送來的那一位交接
+  const whose = e => e && (people.find(p => p.c.local && p.c.id === e.cls && p.c.at[0] === e.x && p.c.at[1] === e.y) ?? (classes.get(e.cls)?.c.local ? undefined : classes.get(e.cls))); // 原廠路人同款會站好幾個：認位置，不只認款式
   function meet(e) { // 記下名單上的人、會說話的人現在的編號。和資料的原位對不上（Native 搬過家）就不認，照舊站著
-    const p = classes.get(e.cls);
+    const p = whose(e);
     if (p?.c.at && e.x === p.c.at[0] && e.y === p.c.at[1]) p.server = e.id;
     for (const [k, [cls, x, y]] of town.data.still.entries()) if (e.cls === cls && e.x === x && e.y === y) still.set(STILL + k, e.id);
     return p?.server === e.id ? p : null;
   }
   function take(e) { // 伺服器事件先經過這裡。true＝收著，不給 Legacy。劇本還沒到也記，到了才知道誰已經站在那裡
     if (e.e === 'in' && e.kd === 'npc') { sent.set(e.id, e); return town !== null && meet(e)?.own === true; }
-    const p = classes.get(sent.get(e.id)?.cls), mine = p !== undefined && p.server === e.id; // 打鬥的事件只有 s、t，沒有 id：不能讓 undefined 等於 undefined
+    const p = whose(sent.get(e.id)), mine = p !== undefined && p.server === e.id; // 打鬥的事件只有 s、t，沒有 id：不能讓 undefined 等於 undefined
     if (e.e === 'out') { sent.delete(e.id); if (mine) p.server = null; }
     return mine && p.own;
   }
@@ -149,7 +150,7 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
     people: r => line.filter(q => q.on && q.fade >= 1 && !q.leaving && q.p.own && Math.abs(q.off) < 0.05 && q.near <= r && town.now(q.lap, last + LIFE.visit) === q.a).map(q => ({ q, x: q.at.x, y: q.at.y, d: q.near })), // 快要出城的不來
     busy: after => { // after 毫秒後每個人站哪
       const L = crowded.map(p => [p[0], p[1]]), o = {}; for (const q of actors) { const b = q.a.box; if (b[0] < mx + LIFE.about && b[2] > mx - LIFE.about && b[1] < my + LIFE.about && b[3] > my - LIFE.about && ahead(q, after, o).on && apart([o.x, o.y], [mx, my]) < LIFE.about) L.push([o.x, o.y, q]); }
-      for (const e of sent.values()) if (!classes.get(e.cls)?.own && apart([e.x, e.y], [mx, my]) < LIFE.about) L.push([e.x, e.y]); return L;
+      for (const e of sent.values()) if (!whose(e)?.own && apart([e.x, e.y], [mx, my]) < LIFE.about) L.push([e.x, e.y]); return L;
     },
     next: (q, after) => { const o = {}; for (let t = after; t < after + LIFE.visit; t += 500) if (ahead(q, t, o).on && !o.go && o.a >= 1 && o.left >= 1500) return { x: o.x, y: o.y, d: o.d, t }; return null; }, // 劇本下一次讓他站著的位子
     back: (q, x, y) => { const o = ahead(q, 0, {}); return o.on && apart([o.x, o.y], [x, y]) < 0.3; }, // 劇本已經走到他站的地方：可以接手了
@@ -302,8 +303,8 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
       if (ms === null || !next) return list;
       const u = next.time(ms), cast = next.data.cast, out = {}, near = new Map();
       for (const lap of next.agents) { const a = next.now(lap, ms); if (a && !near.has(a.p) && next.distance(a, u, ...at, 14)[0] <= 14) { next.where(a, u, out); const d = out.on ? Math.max(Math.abs(out.x - at[0]) * 1.6, Math.abs(out.y - at[1])) : 99; if (d <= 16) near.set(a.p, d); } }
-      const picked = [...near].toSorted((a, b) => a[1] - b[1]).slice(0, 12).map(([p]) => cast[p]), mine = new Set([...cast.filter(c => c.at).map(c => c.id), ...(next.data.gone ?? []).map(r => r[0])]);
-      return [...picked.map(c => [c.walk, ...at, path(c.walk), c.spr, c.act_]), ...list.filter(r => !mine.has(r[0]))];
+      const picked = [...near].toSorted((a, b) => a[1] - b[1]).slice(0, 12).map(([p]) => cast[p]), mine = new Set([...cast.filter(c => c.at && !c.local).map(c => c.id), ...(next.data.gone ?? []).map(r => r[0])]);
+      return [...picked.map(c => [c.walk, ...at, path(c.walk), c.spr, c.act_]), ...list.filter(r => !mine.has(r[0]) && !cast.some(c => c.local && c.id === r[0] && c.at[0] === r[1] && c.at[1] === r[2]))];
     },
     waiting: () => (curtain &&= on && town !== null && clock() !== null && now() - entered < LIFE.veil && (last === null || (line.length < Math.min(LIFE.most, seats()) && actors.some(q => !q.on && q.p.own && !q.p.bad && q.a.rank < share * 100 && q.near < 20 && q.at.on && sees(q.at.x, q.at.y, 0))))),
     diagnostics: () => ({ on, broken, ready: town !== null, map, t: last, u: town && last !== null ? town.time(last) : null, shown: line.filter(q => q.on).length, walking: line.filter(q => q.on && q.at.go && sees(q.at.x, q.at.y, 0)).length, popped, told, poses, share, looks: held.size, own: people.filter(p => p.own).length, bad: people.filter(p => p.bad).length, followed: followed?.p.c.id ?? null, noticed: followed ? noticed : 0, people: line.filter(q => q.on).map(q => ({ i: q.a.i, id: q.p.c.id, gid: q.gid, x: q.at.x, y: q.at.y, d: q.at.d, go: q.at.go })) }),
