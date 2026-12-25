@@ -112,6 +112,15 @@ void test('★接得上話：開場和招呼不叫模型、停一下才回；固
   const s = w.chat.stats(); assert.equal(s.saved.n, 4); assert.ok(s.saved.twd > 0.005 && s.saved.twd < 0.02); await w.say('掰掰'); assert.equal(w.last().end, true); assert.equal(n(), 3); w.t += 864e5; await w.open(); const [d] = daily(w); assert.equal(d.saved.n, 5); assert.equal(d.cacheHit, 84.6); w.end();
   const lore = await rig({ backup: BACKUP, today: () => ['我今天撿到帽子。'] }); await lore.open(); assert.equal(lore.last().text, '我今天撿到帽子。'); assert.equal(lore.calls.length, 0); lore.end();
 });
+void test('★問名字就要報名字：存好的句子沒寫名字時交給模型；問「你是誰」照舊', async () => {
+  const w = await rig({ backup: BACKUP }); await w.open(); await w.say('你叫什麼名字'); assert.equal(w.calls.length, 1); await w.say('你是誰'); assert.equal(w.last().text, 'who1句'); assert.equal(w.calls.length, 1); w.end();
+});
+void test('★和明星同名的人：問他是不是本人，第一次一定用他存好的「只是同名」；問喜不喜歡明星照舊交給模型', () => {
+  const all = JSON.parse(readFileSync(new URL('../ops/ro-stack/npc-chat-locals.json', import.meta.url), 'utf8')), stars = all.filter(p => p.never.includes('明星')); assert.equal(stars.length, 41);
+  const L = [['calm', '一'], ['calm', '二']], back = createBackup({ v: 1, towns: { '*': Object.fromEntries(NEED.map(k => [k, L])) }, people: Object.fromEntries(all.map(p => [p.id, { hi: L, who: L, doing: L, like: L, huh: L }])) }, all);
+  for (const p of stars) { const chat = { turns: [] }, ask = msg => back.quick(p, chat, { msg, account: 1, sky: 'sun' }), said = p.ex.find(e => e[0].includes('明星'))[1]; assert.match(said, /同名|名字|不是/); assert.equal(ask('你喜歡哪個明星'), null); assert.equal(ask('你是不是那個明星？').text, said); assert.equal(ask('你就是本人吧'), null); }
+  assert.equal(back.quick(all.find(p => !stars.includes(p)), { turns: [] }, { msg: '你是不是那個明星？', account: 1, sky: 'sun' }), null);
+});
 void test('★接話：他問了問題，「嗯／好／哈哈」是在回答；剛說過難過的話；同一題說完了；最後一句 —— 都對', async () => {
   const ask = await rig({ backup: BACKUP, answer: () => ({ reply: '你要一起去嗎？', mood: 'happy' }) }); await ask.open(); await ask.say('我想出去走走'); const n = ask.calls.length; await ask.say('好'); await ask.say('哈哈'); assert.equal(ask.calls.length, n + 2); ask.end();
   const sad = await rig({ backup: BACKUP }); await sad.open(); await sad.say('我不想活了'); await sad.say('謝謝'); assert.equal(sad.calls.length, 1); assert.match(sad.asked()[1].content, /溫和、認真/); await sad.say('掰掰'); assert.equal(sad.calls.length, 1); assert.equal(sad.last().end, true); sad.end();

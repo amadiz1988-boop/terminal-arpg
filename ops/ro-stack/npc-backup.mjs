@@ -65,6 +65,7 @@ const WHAT = '(?:幹嘛|做什麼|幹什麼|幹麻|做啥|忙什麼)', ASKED = [
   ['eaten', '你?吃(?:飽|飯)?了?(?:沒有?|嗎)'], ['why', '你(?:怎麼|為什麼)會?(?:來|在)這裡?|你從哪裡?來'], ['today', '你今天(?:去(?:了)?哪裡?|做了什麼|過得(?:怎樣|怎麼樣|如何|好嗎))了?'], ['joke', '(?:說|講)個?(?:笑話|好玩的事?)'],
 ].map(([k, re]) => [k, new RegExp(`^(?:${re})$`)]);
 const LOVE = /^[❤🧡💛💚💙💜🖤🤍🤎💕💖💗💓💞💘💝😍🥰😘🤩😻👏👍💯✨🙌]+$/u, GRIN = /^[😀😃😄😁😆😅😂🤣😊🙂😋😜😝😹]+$/u;
+const STAR = /是.{0,8}(?:明星|藝人|歌手|演員|本人)/;
 export function quickTopic(text, name = '') {
   const raw = String(text).toLowerCase().replace(/[\ufe0f\u200d\s]/g, ''), bare = raw.replace(/\p{Extended_Pictographic}|[\u{1f3fb}-\u{1f3ff}]/gu, '');
   if (!bare) return LOVE.test(raw) ? 'praise' : GRIN.test(raw) ? 'laugh' : null; // 哭臉、生氣臉交給模型
@@ -109,9 +110,11 @@ export function createBackup(file, people, roll = Math.random, warn = () => {}) 
   // 平常（DeepSeek 正常）時：猜得到的話就用題庫回，回 null ＝交給模型
   function quick(p, chat, c) {
     if (!c.msg) return chat.field ? null : reply(p, chat, { ...c, topic: 'open' });
+    const star = STAR.test(c.msg) && !/喜歡|認識/.test(c.msg) && p.ex.find(e => e[0].includes('明星')); if (star && !chat.care && !memory(chat).said.has(star[1])) { memory(chat).said.add(star[1]); return { mood: star[2], text: star[1] }; } // 和明星同名的人：第一次問就用他自己那句「只是同名」，不讓模型即興
     const at = quickTopic(c.msg, p.name), m = memory(chat), before = chat.turns.findLast(t => t.npc)?.text ?? ''; if (!at) return null;
     if (at === 'bye') return reply(p, chat, { ...c, topic: at }); if (chat.care || (chat.fixed ?? 0) >= 2) return null; // 難過的時候、已經連兩句固定句
     if (['hi', 'am', 'pm'].includes(at) && chat.nth > 2) return null; if (['yes', 'laugh'].includes(at) && /[？?]/.test(before)) return null; // 他剛問了問題，這是在回答
+    if (at === 'who' && /叫|名字|稱呼/.test(c.msg) && !linesOf(p, chat, at).every(l => l[1].includes(p.name))) return null; // 問名字就要報名字：存好的句子沒有就交給模型
     if (chat.field && HOME.has(at)) return null; const key = at === 'weather' ? c.sky : at, today = at === 'today' && (c.today ?? []).some(s => !m.said.has(s));
     return today || (words.get(p.id)[key] && linesOf(p, chat, key).length) ? reply(p, chat, { ...c, topic: at }) : null; // 這題的句子說完了
   }
