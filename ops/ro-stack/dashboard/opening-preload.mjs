@@ -45,16 +45,16 @@ export async function serviceMedia(modules = () => Promise.all([import('./krm-fr
 export const gfxEnhanceOn = () => { try { const v = JSON.parse(globalThis.localStorage?.getItem('ro-audio') || '{}').gfxEnhance; return v !== false && v !== 'off'; } catch { return true; } };
 export async function bakeMedia(map, { fetch = globalThis.fetch, enabled = gfxEnhanceOn, module = () => import('./odin-gfx-glsl.mjs') } = {}) {
   if (!enabled()) return [];
-  const { BAKE_MANIFEST: manifestUrl, bakeImageUrl, worldOf, worldOn, worldUrl, WORLD_PACK } = await module();
+  const { BAKE_MANIFEST: manifestUrl, bakeImageUrl, covers, worldOf, worldOn, worldUrl, WORLD_PACK } = await module();
   const response = await fetch(manifestUrl, { priority: 'low', cache: 'force-cache' }), entry = response.ok ? (await response.json())?.maps?.[map] : null;
-  const own = worldOn() ? worldOf(entry) : null; if (own) return [{ url: manifestUrl, bytes: null }, ...WORLD_PACK.files.map(k => ({ url: worldUrl(own[k]), bytes: own[k].bytes }))]; // 世界光影包開著：舞台抓的是這四個檔，不抓舊的那張
+  const own = covers(worldOn(), map) ? worldOf(entry) : null; if (own) return [{ url: manifestUrl, bytes: null }, ...WORLD_PACK.files.map(k => ({ url: worldUrl(own[k]), bytes: own[k].bytes }))]; // 這張圖用世界光影包：舞台抓的是這四個檔，不抓舊的那張
   return entry && typeof entry.file === 'string' && Number.isSafeInteger(entry.bytes) ? [{ url: manifestUrl, bytes: null }, { url: bakeImageUrl(entry), bytes: entry.bytes }] : [];
 }
 
-// 場景貼圖包（odin-map-textures.mjs；?tex=new，預設關）：這張圖有包、裝置收 ASTC → 預載包的兩個檔，清單裡的地面貼圖就不抓（在包裡；水面照舊），不會新舊各抓一次。沒開就什麼都不問。
+// 場景貼圖包（odin-map-textures.mjs；城鎮質感那幾張圖，或 ?tex=new）：這張圖有包、裝置收 ASTC → 預載包的兩個檔，清單裡的地面貼圖就不抓（在包裡；水面照舊），不會新舊各抓一次。沒開就什麼都不問。
 const takesAstc = limit => { const gl = new OffscreenCanvas(1, 1).getContext('webgl2'), ok = limit(gl) > 0; gl?.getExtension('WEBGL_lose_context')?.loseContext(); return ok; }, PACKED = /^data\/texture\/(?!.*\/water\d+\.jpg$)/i;
 export async function texMedia(map, { fetch = globalThis.fetch, module = () => import('./odin-gfx-glsl.mjs'), able = takesAstc } = {}) {
-  const { BAKE_MANIFEST: manifestUrl, texLimit, texOn, worldUrl } = await module(); if (!texOn() || !able(texLimit)) return [];
+  const { BAKE_MANIFEST: manifestUrl, covers, texLimit, texOn, worldUrl } = await module(); if (!covers(texOn(), map) || !able(texLimit)) return [];
   const { texOf } = await import('./odin-map-textures.mjs');
   const response = await fetch(manifestUrl, { priority: 'low', cache: 'force-cache' }), tex = response.ok ? texOf((await response.json())?.maps?.[map]) : null;
   return tex ? [tex.ground, tex.models].map(f => ({ url: worldUrl(f), bytes: f.bytes })) : [];
