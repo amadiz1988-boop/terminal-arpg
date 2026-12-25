@@ -46,6 +46,8 @@ try {
   add(file(4, 1000, 1000)); step();
   add(file(3, 80, 50, true)); step();
   files.splice(files.indexOf(big), 1); big._atlasRelease(); add(file(2, 900, 600)); step();
+  // 12/25 會走動的人一直換圖：每層都留一點點、沒有空層 → 整理完空出一層，之後放新的不必再長；搬走的下次畫到再放，讀回來仍和原圖一樣
+  if (SpriteAtlas.g8lTidy) { const crowd = []; for (let k = 0; k < 40; k++) { const f = file(3 + k % 4, 480, 480); crowd.push(f); add(f); if (crowd.length > 3) { const old = crowd.splice(k % 3, 1)[0]; files.splice(files.indexOf(old), 1); old._atlasRelease?.(); SpriteAtlas.g8lTidy(); } } const t = SpriteAtlas.textures; out.tidy = { index: size.get(t.index), ...check(), error: gl.getError() }; }
 } catch (e) { out.error = String(e?.stack || e); }
 out.done = true;
 </script>`;
@@ -69,6 +71,7 @@ async function rules(small) {
   const page = await browser.newPage(); await page.goto(base + (small ? '?small' : '')); await page.waitForFunction(() => window.__out?.done, null, { timeout: 60000 });
   const r = await page.evaluate(() => window.__out); await page.close();
   assert.equal(r.error, undefined, r.error); assert.equal(r.steps.length, WANT.length);
+  if (small) { assert.ok(r.tidy.index <= 20 * MB, `換過 40 個檔，索引圖集 ${r.tidy.index / MB} MB`); assert.deepEqual([r.tidy.bad, r.tidy.error], [0, 0], '整理過的每一格讀回來都對'); }
   for (const [i, [name, was, now]] of WANT.entries()) {
     const s = r.steps[i];
     assert.equal(s.bad, 0, `${name}：${s.frames} 格讀回來都和原圖一樣`); assert.equal(s.error, 0, `${name}：0 個 GL 錯誤`);
@@ -83,6 +86,7 @@ const MUTANTS = [
   ['彩色一開始就配', '_rgba = new ArrayAtlas(gl, true, 1024, 0, 16);', '_rgba = new ArrayAtlas(gl, true, 1024, 1, 16);'],
   ['滿了照舊加倍', 'this.allocate(this.capacity + 1);', 'this.allocate(this.capacity * 2);'],
   ['佔位那張沒刪', 'this.gl.deleteTexture(this.texture);\n\t\t\tthis.texture = null;\n\t\t\tthis.capacity = 0;', 'this.texture = null;\n\t\t\tthis.capacity = 0;'],
+  ['不整理', 'if (area[low] < _index.size * _index.size * 0.4) {', 'if (false) {'],
 ];
 for (const [name, from, to] of MUTANTS) test(`變異 ${name} 必須紅`, { timeout: 90000 }, async () => {
   mutate = text => { assert.equal(text.split(from).length, 2, `變異錨點：${from}`); return text.replace(from, () => to); };

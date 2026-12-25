@@ -12,6 +12,8 @@ import { weatherTier } from '../ops/ro-stack/dashboard/odin-gfx-weather.mjs';
 import { STRENGTH, glassSettings, glassStrength } from '../ops/ro-stack/dashboard/odin-glass.mjs';
 import { rig } from './lib/odin-gfx-test-rig.mjs';
 import { playerPageSource } from './lib/player-page-source.mjs';
+import { BAKE_INDEX } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+const bakeJson = maps => async url => (url === BAKE_INDEX ? { maps: Object.fromEntries(Object.keys(maps).map(m => [m, m])) } : maps[/\/m\/(.+)\.json$/.exec(url)[1]]); // 假的光影清單：索引，再來是那張圖自己的一筆
 
 const NOON = Date.parse('2026-12-09T13:00:00+08:00');
 const entry = { file: 'prt_fild08.png', sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400] };
@@ -26,7 +28,7 @@ const settle = async (r = null) => { for (let i = 0; i < 50; i++) await new Prom
 // 下雨的 rig，烘焙圖可載；mode：settings.enabled 的初值（布林或三段字串）
 async function rainy(mode = 'std', extra = {}) {
   const asked = [], deleted = [];
-  const r = rig({ ...extra, io: { hero: () => ({ position: [10, 10, 0] }), fetchJson: async () => ({ maps: { prt_fild08: entry } }), fetchBlob: async url => (asked.push(url), { blob: async () => 'B' }), ...extra.io } });
+  const r = rig({ ...extra, io: { hero: () => ({ position: [10, 10, 0] }), fetchJson: bakeJson({ prt_fild08: entry }), fetchBlob: async url => (asked.push(url), { blob: async () => 'B' }), ...extra.io } });
   r.settings.enabled = mode; r.gl.deleteTexture = t => deleted.push(t);
   r.Ground.init(r.gl, {}); await settle(r);
   r.gfx.forceTime(NOON); r.gfx.forceWeather('drizzle'); // 毛毛雨：不打雷（打雷要 DOM 畫布，odin-gfx-thunder）
@@ -115,7 +117,7 @@ void test('關：預抓也不抓；一開始就是省電／關（安裝時讀設
   fx(); const n = asked.length;
   r.gfx.prefetchBake('prt_fild08'); await settle(r); assert.equal(asked.length, n, 'prefetch skipped while 關');
   const save = rig({ io: { enabled: () => 'save' } }); assert.equal(save.gfx.level(), LEVEL.LEGACY_SHADOW, 'installed in 省電: level 3 before the first frame');
-  const off = rig({ io: { enabled: () => 'off', fetchJson: async () => ({ maps: { prt_fild08: entry } }), fetchBlob: async url => (asked.push(url), { blob: async () => 'B' }) } });
+  const off = rig({ io: { enabled: () => 'off', fetchJson: bakeJson({ prt_fild08: entry }), fetchBlob: async url => (asked.push(url), { blob: async () => 'B' }) } });
   const k = asked.length; off.Ground.init(off.gl, {}); await settle(off); off.frame(); off.frame(); await settle(off);
   assert.equal(asked.length, k, 'installed in 關: no bake'); assert.equal(off.gfx.diagnostics().bake, null);
 }));

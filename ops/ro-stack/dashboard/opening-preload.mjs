@@ -43,21 +43,25 @@ export async function serviceMedia(modules = () => Promise.all([import('./krm-fr
 // (odin-gfx-glsl.mjs bakeImageUrl), so the stage finds them in the cache (each picture about 4.8 MB). None when the player turned 畫面增強 off
 // (app.js audioPrefs, localStorage ro-audio) or the map has no bake. 12/16: 關／省電／標準 (odin-dof gfxMode); only 關 (or the old false) skips it: 省電 keeps the bake.
 export const gfxEnhanceOn = () => { try { const v = JSON.parse(globalThis.localStorage?.getItem('ro-audio') || '{}').gfxEnhance; return v !== false && v !== 'off'; } catch { return true; } };
+// 清單拆成一張地圖一筆（odin-gfx-glsl.mjs BAKE_INDEX）：先看索引，再抓這張圖自己的那一筆，網址和舞台問的一樣
+async function bakeEntry(map, fetch, { BAKE_INDEX, bakeEntryUrl }) {
+  const read = async url => { const r = await fetch(url, { priority: 'low', cache: 'force-cache' }); return r.ok ? r.json() : null; }, url = bakeEntryUrl(await read(BAKE_INDEX), map), entry = url ? await read(url) : null;
+  return { entry, urls: [BAKE_INDEX, url].map(u => ({ url: u, bytes: null })) };
+}
 export async function bakeMedia(map, { fetch = globalThis.fetch, enabled = gfxEnhanceOn, module = () => import('./odin-gfx-glsl.mjs') } = {}) {
   if (!enabled()) return [];
-  const { BAKE_MANIFEST: manifestUrl, bakeImageUrl, covers, worldOf, worldOn, worldUrl, WORLD_PACK } = await module();
-  const response = await fetch(manifestUrl, { priority: 'low', cache: 'force-cache' }), entry = response.ok ? (await response.json())?.maps?.[map] : null;
-  const own = covers(worldOn(), map) ? worldOf(entry) : null; if (own) return [{ url: manifestUrl, bytes: null }, ...WORLD_PACK.files.map(k => ({ url: worldUrl(own[k]), bytes: own[k].bytes }))]; // 這張圖用世界光影包：舞台抓的是這四個檔，不抓舊的那張
-  return entry && typeof entry.file === 'string' && Number.isSafeInteger(entry.bytes) ? [{ url: manifestUrl, bytes: null }, { url: bakeImageUrl(entry), bytes: entry.bytes }] : [];
+  const glsl = await module(), { bakeImageUrl, covers, worldOf, worldOn, worldUrl, WORLD_PACK } = glsl, { entry, urls } = await bakeEntry(map, fetch, glsl);
+  const own = covers(worldOn(), map) ? worldOf(entry) : null; if (own) return [...urls, ...WORLD_PACK.files.map(k => ({ url: worldUrl(own[k]), bytes: own[k].bytes }))]; // 這張圖用世界光影包：舞台抓的是這四個檔，不抓舊的那張
+  return entry && typeof entry.file === 'string' && Number.isSafeInteger(entry.bytes) ? [...urls, { url: bakeImageUrl(entry), bytes: entry.bytes }] : [];
 }
 
-// 場景貼圖包（odin-map-textures.mjs；預設開，?tex=old 退回）：這張圖有包、裝置收 ASTC → 預載包的兩個檔，清單裡的地面貼圖就不抓（在包裡；水面照舊），不會新舊各抓一次。沒開就什麼都不問。
+// 場景貼圖包（odin-map-textures.mjs；預設開，?tex=old 退回）：這張圖有包、裝置收 ASTC → 預載包的檔（有會動的模型是三個），清單裡的地面貼圖就不抓（在包裡；水面照舊），不會新舊各抓一次。沒開就什麼都不問。
 const takesAstc = limit => { const gl = new OffscreenCanvas(1, 1).getContext('webgl2'), ok = limit(gl) > 0; gl?.getExtension('WEBGL_lose_context')?.loseContext(); return ok; }, PACKED = /^data\/texture\/(?!.*\/water\d+\.jpg$)/i;
 export async function texMedia(map, { fetch = globalThis.fetch, module = () => import('./odin-gfx-glsl.mjs'), able = takesAstc } = {}) {
-  const { BAKE_MANIFEST: manifestUrl, covers, texLimit, texOn, worldUrl } = await module(); if (!covers(texOn(), map) || !able(texLimit)) return [];
+  const glsl = await module(), { covers, texLimit, texOn, worldUrl } = glsl; if (!covers(texOn(), map) || !able(texLimit)) return [];
   const { texOf } = await import('./odin-map-textures.mjs');
-  const response = await fetch(manifestUrl, { priority: 'low', cache: 'force-cache' }), tex = response.ok ? texOf((await response.json())?.maps?.[map]) : null;
-  return tex ? [tex.ground, tex.models].map(f => ({ url: worldUrl(f), bytes: f.bytes })) : [];
+  const tex = texOf((await bakeEntry(map, fetch, glsl)).entry);
+  return tex ? [tex.ground, tex.models, tex.anim].filter(Boolean).map(f => ({ url: worldUrl(f), bytes: f.bytes })) : [];
 }
 
 // ②a R7 (user 12/08 19:40-19:45): every NPC standing on the World Tree (odin-hub-npcs.mjs, Native's placement), nearest the bridge's arrival first,
@@ -78,7 +82,7 @@ export async function npcMedia(module = () => import('./odin-hub-npcs.mjs')) {
 // by the very URLs the page asks (the import's through the import map, the worker's with its own content hash: gen-odin-rbl-bundle.mjs pinWorkers), so the first eye finds them in the HTTP cache.
 // bytes = the file as stored (the stream here counts decoded bytes, and a compressed answer has no Content-Length, so a HEAD cannot size it);
 // gen-odin-rbl-bundle.mjs --write rewrites this line with the bundle; scripts/test-g211-first-visit.mjs compares it with the files, so a rebuilt bundle cannot leave it stale.
-export const STAGE_FILES = Object.freeze([['odin-rbl-bundle/odin-rbl-stage.js', 3552795], ['odin-rbl-bundle/ThreadEventHandler.js?v=8c36d8ee1449edfb', 440686]]);
+export const STAGE_FILES = Object.freeze([['odin-rbl-bundle/odin-rbl-stage.js', 3554929], ['odin-rbl-bundle/ThreadEventHandler.js?v=ec2ba399e05e6461', 441380]]);
 // The page's import goes through the import map (static-content stamps `?v=` on the stage), so ask the URL the import resolves to, or the stage is fetched
 // twice (R41 R2c netlog: 3.02 MB with and without `?v=`). Outside a page (Node, no import map) it stays the bare path.
 const pageUrl = file => { try { const u = new URL(import.meta.resolve(`./${file}`)); if (/^https?:$/.test(u.protocol)) return u.pathname + u.search; } catch {} return `/${file}`; };

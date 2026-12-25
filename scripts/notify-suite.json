@@ -64,8 +64,11 @@
     "scripts/test-g211-fix7-auction-bootstrap.mjs",
     "scripts/test-g211-fix7-auction-get.mjs",
     "scripts/test-g211-fix7-gacha-get.mjs",
+    "scripts/test-g211-npc-chat.mjs",
+    "scripts/test-g211-npc-lore.mjs",
     "scripts/test-g211-service-fixes.mjs",
     "scripts/test-g211-bag-tidy.mjs",
+    "scripts/test-portable-big.mjs",
     "scripts/test-portable-service.mjs",
     "scripts/test-tw-card-items.mjs",
     "scripts/test-g211-kafra-list.mjs",
@@ -661,6 +664,11 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-g211-shop-plus.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-tw-card-items-browser.mjs"
   ],
   [
@@ -848,6 +856,7 @@
     "scripts/test-g211-odin-gfx-rain.mjs",
     "scripts/test-g211-odin-water.mjs",
     "scripts/test-g211-odin-undersea.mjs",
+    "scripts/test-g211-entry-stall.mjs",
     "scripts/test-g211-odin-gfx-touch.mjs",
     "scripts/test-g211-odin-gfx-touch-mutations.mjs",
     "scripts/test-g211-odin-gfx-sky.mjs",

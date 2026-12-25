@@ -8,7 +8,7 @@ import { installWeather, skyLookOf, weatherTier } from './odin-gfx-weather.mjs';
 import { MAP, groundPass, opaqueOnly, seesBall } from './odin-map-chunks.mjs';
 import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
 import { AIR, airFog, airOn, deep, setSkyAir, setSkyLook } from './odin-sky.mjs';
-import { BAKE_LIGHT, BAKE_MANIFEST, CLASS, MAX_LIGHTS, NONE, PARTICLE, PARTICLE_FS, PARTICLE_VS, SHADOW_FS, SHADOW_VS, bakeImageUrl, covers, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, voidCells } from './odin-gfx-glsl.mjs';
+import { BAKE_INDEX, BAKE_LIGHT, CLASS, MAX_LIGHTS, NONE, PARTICLE, PARTICLE_FS, PARTICLE_VS, SHADOW_FS, SHADOW_VS, bakeEntryUrl, bakeImageUrl, covers, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, voidCells } from './odin-gfx-glsl.mjs';
 import { WEATHER, canRain, climateOf, environment, gust, leavesNow, nightOf, nightSeed, skyCaveOf, rainSwell, sunVector, windowsLit } from './odin-gfx-sky.mjs';
 import { gustBurst, installRain, puddleMask, rainDrops, rainTier, RAIN } from './odin-gfx-rain.mjs';
 import { createRainAudio } from './odin-rain-audio.mjs';
@@ -319,7 +319,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   const pudT = puddleTable(), rg = new Uint8Array(table.length * 2); for (let i = 0; i < table.length; i++) { rg[2 * i] = table[i]; rg[2 * i + 1] = pudT[i]; }
   const noise = tex2d(256, 256, rg, gl.RG, gl.RG8, gl.REPEAT); // R＝雲（cloudTable）、G＝水窪起伏（puddleTable，雨 R4）
   // 2) 烘焙檔：換圖時（Ground.init）查 manifest，有這張圖就載入；載好之前照原廠
-  let manifest = null, bake = null, mapName = '', scene = null, sceneSet = false, bakeError = null, baking = 0; // baking: loadBake runs under way (web-perf-bisect r9: the reveal waits, odin-rbl-stage settled)
+  let index = null, asked = null, bake = null, mapName = '', scene = null, sceneSet = false, bakeError = null, baking = 0; // baking: loadBake runs under way (web-perf-bisect r9: the reveal waits, odin-rbl-stage settled)
   // 換圖：城鎮質感、光影包、角色受光各自看這張圖用不用。retreat：平衡器收到最低一級還是慢（第 4 級）→ 這張圖退回舊畫面：先抓舊的光（抓到才換，不閃），角色受光淡掉；下次進圖再試
   const enter = name => { gaveUp = false; lit.enter(name); setMips(lit.look.depth ? LOOK.depth.mips : 1); actor.air.mood = lit.look.tone ? LOOK.actor : undefined; if (relief) relief.on = covers(relief.maps, name); };
   let gaveUp = false; const retreat = () => { gaveUp = true; if (relief) relief.on = false; void loadBake(mapName); }, settle = () => { if (gaveUp && lit.kind) { lit.retreat(); actor.air.mood = undefined; bake = null; } }; // settle：舊的光到了（或這張圖本來就沒有），真的換
@@ -328,7 +328,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     mapName = String(MapRenderer.currentMap || '').replace(/\.(gat|rsw)$/i, ''); if (lit.on || relief) enter(mapName); water?.enter(mapName); // 編著色器之前就要知道是哪一張
     const r = init.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
     if (bake?.texture) g.deleteTexture(bake.texture);
-    lit.leave(); bake = null; scene = null; fogBase = null; freeVtx(); rain.onMap(); actor.onMap(); touch?.onMap(_data); relief?.onMap(); meshCache = new WeakMap(); voids = voidCells(_data?.g211Void, _data?.textures?.length || 1);
+    lit.leave(); bake = null; scene = null; sceneSet = false; fogBase = null; freeVtx(); rain.onMap(); actor.onMap(); touch?.onMap(_data); relief?.onMap(); meshCache = new WeakMap(); voids = voidCells(_data?.g211Void, _data?.textures?.length || 1);
     void loadBake(mapName);
     return r;
   };
@@ -342,12 +342,15 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   };
   // R41 R2e G（冷快取 netlog：g8l_hub 烘焙圖在 Ground.init 才開始抓，排在地形與貼圖後面，傳送後 63.7 秒才到、擋住揭露）：目的地一確定（頁面送出傳送：
   // odin-rbl-stage prime；新地圖的畫面到了：enter）就以高優先序先抓，loadBake 拿同一份回應。只留最新一張（換了目的地就丟前一張）。
+  async function entryOf(name) { // 索引整場只抓一次；那張地圖自己的一筆：先抓和載入共用同一次
+    index ??= fetchJson(BAKE_INDEX).catch(() => null); const url = bakeEntryUrl(await index, name); if (!url) return null;
+    if (asked?.url !== url) asked = { url, entry: fetchJson(url).catch(() => { if (asked?.url === url) asked = null; return null; }) }; return asked.entry;
+  }
   let early = null; // { url, res: Promise<Response|null> }
   function prefetchBake(name) {
     if (!name || toLegacy() || (name === mapName && (bake || baking))) return; water?.ahead(name);
     void (async () => {
-      manifest ??= await fetchJson(BAKE_MANIFEST).catch(() => null) ?? { maps: {} };
-      const entry = manifest.maps?.[name]; if (lit.wants(entry, name)) return lit.ahead(entry); if (!entry?.file) return;
+      const entry = await entryOf(name); if (lit.wants(entry, name)) return lit.ahead(entry); if (!entry?.file) return;
       const url = bakeImageUrl(entry); if (early?.url === url) return;
       early = { url, res: fetchBlob(url, { priority: 'high' }).catch(() => null) };
     })();
@@ -355,8 +358,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   async function loadBake(name) {
     baking++;
     try {
-      manifest ??= await fetchJson(BAKE_MANIFEST).catch(() => null) ?? { maps: {} };
-      const found = manifest.maps?.[name], entry = lit.scene(found, name) ?? found ?? (water?.now?.scene ? { scene: water.now.scene } : undefined);
+      const found = await entryOf(name), entry = lit.scene(found, name) ?? found ?? (water?.now?.scene ? { scene: water.now.scene } : undefined);
       if (name === mapName) { scene = entry?.scene ?? null; sceneSet = true; buildVtx(); const tree = 3 * (scene?.sway?.length ?? 0), house = scene?.building?.length ?? 0; actor.air.leafy = tree + house ? tree / (tree + house) : 0.7; } // R6 場景清單（植物／房屋／燈、夜燈位置）
       if (name === mapName && !toLegacy() && !gaveUp && lit.wants(entry, name)) { const own = await lit.load(entry, () => name === mapName); if (own) { bake = own; return; } } if (name === mapName && !entry?.file) settle(); if (!entry?.file || name !== mapName || toLegacy()) return; // 已退回原廠：不載（不佔下載後的解碼、上傳與顯示卡記憶體）
       // R5：瀏覽器背景執行緒解碼（含縮成 CPU 縮圖），主執行緒只上傳；上傳和讀縮圖分兩個工作。R4 的 Image＋texImage2D＋2048² 畫布縮圖

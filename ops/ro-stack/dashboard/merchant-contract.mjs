@@ -71,11 +71,13 @@ export function merchantSnapshot({ charId, accountId, state, live, model, catalo
     consistent: true,
     truncated: catalog.truncated === true,
     ...(integer(catalog.batchMax, 2) ? { batchMax: catalog.batchMax } : {}), // service_shop_sell takes this many `inputs`; absent: one row per command
+    ...(integer(catalog.buyBatchMax, 2) ? { buyBatchMax: catalog.buyBatchMax } : {}), // service_shop_buy likewise
     reason: catalog.available ? null : 'MERCHANT_CATALOG_UNAVAILABLE',
   };
 }
 
 const sellLine = line => Array.isArray(line) && line.length === 4 && integer(line[0]) && line.slice(1).every(part => integer(part, 1)); // [slot, item, quantity, unit price]
+const buyLine = line => Array.isArray(line) && line.length === 3 && integer(line[0], 1) && integer(line[1], 1) && integer(line[2]); // [item, quantity, unit price]
 export function parseMerchantReceipt(value) {
   if (!value || typeof value !== 'object' || value.status !== 'CONFIRMED' ||
       !/^[0-9a-f-]{36}$/i.test(String(value.commandId ?? '')) ||
@@ -84,7 +86,7 @@ export function parseMerchantReceipt(value) {
       (value.lines === undefined
         ? !integer(value.itemId, 1) || !integer(value.quantity, 1) || !integer(value.unitPrice) ||
           !integer(value.inventoryIndex, value.operation === 'BUY' ? -1 : 0)
-        : value.operation !== 'SELL' || !Array.isArray(value.lines) || !value.lines.length || !value.lines.every(sellLine)) ||
+        : !Array.isArray(value.lines) || !value.lines.length || !value.lines.every(value.operation === 'SELL' ? sellLine : buyLine)) ||
       !integer(value.totalAmount) ||
       !integer(value.zenyBefore) || !integer(value.zenyAfter) ||
       !integer(value.inventoryGenerationBefore, 1) ||
@@ -141,7 +143,21 @@ export function merchantSellPayload(snapshot, shop, picks, commandId) {
   return { action: 'service_shop_sell', commandId, expectedRevision: snapshot.revision, npcName: shop.npcName, targetMap: shop.targetMap,
     inventoryGeneration: snapshot.inventoryGeneration, inputs: picks.map(({ row, quantity }) => ({ inventoryIndex: row.inventoryIndex, itemId: row.itemId, quantity })) };
 }
-// The server's side of it: the command payload rebuilt from its own snapshot, or a throw.
+// Several kinds in one purchase, all of them or none. The same item may come more than once (equipment: one piece per line).
+export function merchantBuyPayload(snapshot, shop, picks, commandId) {
+  if (!integer(snapshot?.buyBatchMax, 2) || picks.length < 2 || picks.length > snapshot.buyBatchMax) throw new Error('MERCHANT_INTENT_INVALID');
+  for (const { row, quantity } of picks) merchantCommandPayload(snapshot, shop, row, 'BUY', quantity, commandId);
+  return { action: 'service_shop_buy', commandId, expectedRevision: snapshot.revision, npcName: shop.npcName, targetMap: shop.targetMap,
+    inputs: picks.map(({ row, quantity }) => ({ itemId: row.itemId, quantity })) };
+}
+export function merchantBuyInputs(snapshot, body, expectedRevision) {
+  const shop = snapshot?.shops?.find(entry => entry.npcName === body.npcName && entry.targetMap === body.targetMap && entry.targetMap === snapshot.map);
+  const offers = new Map((shop?.buy ?? []).map(row => [row.itemId, row]));
+  const picks = (Array.isArray(body.inputs) ? body.inputs : []).map(input => ({ quantity: input?.quantity, row: offers.get(input?.itemId) }));
+  if (snapshot?.revision !== expectedRevision || picks.some(pick => !pick.row)) throw new Error('MERCHANT_SELECTION_STALE');
+  return { npcName: shop.npcName, targetMap: shop.targetMap, inputs: merchantBuyPayload(snapshot, shop, picks, body.commandId).inputs };
+}
+// The server's side of a sale: the command payload rebuilt from its own snapshot, or a throw.
 export function merchantSellInputs(snapshot, body, expectedRevision) {
   const shop = snapshot?.shops?.find(entry => entry.npcName === body.npcName && entry.targetMap === body.targetMap && entry.targetMap === snapshot.map);
   const picks = (Array.isArray(body.inputs) ? body.inputs : []).map(input => ({ quantity: input?.quantity,

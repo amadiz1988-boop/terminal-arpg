@@ -110,7 +110,7 @@ void test('sky: 伺服器時刻優先於裝置時鐘；沒收到才回 null', ()
   assert.equal(serverNow(undefined, 800), null);
   assert.equal(serverNow({ serverMs: NaN, localMs: 0 }, 800), null);
   const app = playerPageSource();
-  assert.match(app, /if \(result === 'full' && Number\.isFinite\(data\.ts\)\) globalThis\.roServerTime = \{ serverMs: data\.ts, localMs: performance\.now\(\) \};/);
+  assert.match(app, /if \(result === 'full' \|\| result === 'applied'\) serverClock\(data\.ts\);/);
   const gfx = readFileSync(new URL('../ops/ro-stack/dashboard/odin-gfx.mjs', import.meta.url), 'utf8');
   assert.match(gfx, /const clockMs = \(\) => forcedTime \?\? serverNow\(\) \?\? Date\.now\(\);/);
 });
