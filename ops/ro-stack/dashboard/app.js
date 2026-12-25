@@ -25,6 +25,8 @@ const huntSettingsContext = () => ({
   inventory: lastState?.inventory ?? [],
   grindMap: String(lastState?.derived?.grindMap ?? ''), // Native farm target map: the avoid list shows its monsters
   fieldSupply: lastState?.derived?.fieldSupply === true, // G8L-287 A: Native supply.field; the supply page words the field supply
+  potion: lastState?.derived?.potion ?? null, // G8L-211 the three endless potions; null = switched off
+  zeny: finiteNumber(lastState?.derived?.zeny ?? lastState?.character?.zeny) ? Number(lastState.derived?.zeny ?? lastState.character.zeny) : NaN,
 });
 function mountCharacterConfigEditor(characterId) {
   const root = $('#configEditor');
@@ -2164,6 +2166,7 @@ function setCharacterHeader(c, derived) {
   write('#zeny', zeny === null ? '—' : zeny.toLocaleString());
   write('#location', `${mapDisplayName(map) ?? '—'} (${x ?? '—'}, ${y ?? '—'})`);
   globalThis.TopBar?.render({ name: c.name, baseLevel, hp, maxHp, sp, maxSp, zeny, baseExp, baseExpMax, gachaTokens: derived?.wallet, twTokens: derived?.walletTw, enchantStones: derived?.walletEnchant, baseMaxed: derived?.baseLevelMaxed === true });
+  window.GhostIslandHuntSettings?.potions?.($('#configEditor')); // G8L-211: price, minutes and bottle follow the push
 }
 function expProgressText(current, required, maxed = false) {
   if (!finiteNumber(current)) return '—';
@@ -4588,7 +4591,7 @@ const persistentLifeState = { charId: null, data: null, timelineOpen: false };
 // rAthena applies the travel effect without consuming these project-defined
 // permanent items. Their authoritative success signal is movement, not a
 // quantity decrement.
-const nonConsumableTravelItemIds = new Set([601, 602]);
+const nonConsumableTravelItemIds = new Set([601, 602, 60201, 60202, 60203]);
 
 
 function formatPersistentLifeDuration(session) {

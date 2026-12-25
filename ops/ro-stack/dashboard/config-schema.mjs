@@ -30,10 +30,14 @@ export const validAvoidMobIds = (ids) => Array.isArray(ids) && ids.length <= AVO
 // G8L-287 priority list: huntSafety.priorityMobIds, same shape and limit as avoid; order is rank (OpenKore priority.txt,
 // first = highest). A mob is either avoided or preferred, never both (CONTRACT.md).
 export const validPriorityMobIds = (ids, avoid = []) => validAvoidMobIds(ids) && !ids.some((id) => avoid.includes(id));
+// G8L-211 the three endless potions: huntSafety.potions, sent as it stands. A missing key means the rules stored before them.
+export const validPotions = (value) => Boolean(value) && typeof value === 'object' && Object.keys(value).length === 4 &&
+  ['brave', 'red', 'blue'].every((key) => typeof value[key] === 'boolean') &&
+  Number.isInteger(value.redBelowPercent) && value.redBelowPercent >= 1 && value.redBelowPercent <= 100;
 export function validateHuntSafety(value) {
   const isInt = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
-  const keys = ['butterflyBelowPercent', 'mobbedEscapeCount', 'mvpAvoid', 'deathGuard', 'buffItems', 'avoidMobIds', 'priorityMobIds'];
+  const keys = ['butterflyBelowPercent', 'mobbedEscapeCount', 'mvpAvoid', 'deathGuard', 'buffItems', 'avoidMobIds', 'priorityMobIds', 'potions'];
   if (Object.keys(value).some((key) => !keys.includes(key))) return false;
   if (!(value.butterflyBelowPercent === 0 || isInt(value.butterflyBelowPercent, 5, 50))) return false;
   if (!(value.mobbedEscapeCount === 0 || isInt(value.mobbedEscapeCount, 2, 8))) return false;
@@ -43,6 +47,7 @@ export function validateHuntSafety(value) {
     Object.keys(guard).length === 2)) return false;
   if (Object.hasOwn(value, 'avoidMobIds') && !validAvoidMobIds(value.avoidMobIds)) return false;
   if (Object.hasOwn(value, 'priorityMobIds') && !validPriorityMobIds(value.priorityMobIds, value.avoidMobIds)) return false;
+  if (Object.hasOwn(value, 'potions') && !validPotions(value.potions)) return false;
   const items = value.buffItems;
   return Array.isArray(items) && items.length <= 3 && new Set(items).size === items.length &&
     items.every((id) => HUNT_SAFETY_BUFF_ITEMS.includes(id));

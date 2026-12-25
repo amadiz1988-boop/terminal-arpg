@@ -18,6 +18,16 @@ const PUBLIC = '/ro/client/items/tw-card/', HASHED = /^[\w/-]+\.[0-9a-f]{16}\.(?
 // TW代幣 (Native item 60001, no source and no use yet): its name, icon and text go with the cards'; it is no card, so it has no row in items.json.
 export const TW_TOKEN = Object.freeze({itemId: 60001, zhHantName: 'TW代幣', iconKind: 'token', description: '天翼之鍊的代幣。\n用途之後開放。'});
 
+// G8L-211 the three endless potions (Native items 60201-60203, src/map/potion.hpp): name, icon and text only, like the token. The icons are private too: here is the sha256 of each PNG.
+export const POTIONS = Object.freeze([
+  {itemId: 60201, zhHantName: '勇敢藥水', iconKind: 'brave', description: '移動、施法、攻擊都快 20%，一次 30 分鐘。\n喝不完，不佔背包格，不能丟棄或販賣。\n66 級以下免費，67 級起喝了才扣 Zeny。'},
+  {itemId: 60202, zhHantName: '紅色藥水', iconKind: 'red', description: '喝一口立刻回復生命，體力越高補得越多。\n喝不完，不佔背包格，不能丟棄或販賣。\n66 級以下免費，67 級起喝完一瓶才扣下一瓶的 Zeny。'},
+  {itemId: 60203, zhHantName: '藍色藥水', iconKind: 'blue', description: '魔力自然回復變兩倍，一次 30 分鐘。\n喝不完，不佔背包格，不能丟棄或販賣。\n66 級以下免費，67 級起喝了才扣 Zeny。'},
+]);
+const POTION_ICONS = {brave: '63af4ca4cdec0209934a00f31143873f720858fd849004337ed79e8738af1ac4', red: '5ff750f27f356f430e6627193081b310f8f650fb9c8405c33fb2d0c605435a69', blue: 'c6959fb63994bfc67eb5e3bfe6b872711c87f9ce5d7458f924154360af7cb1ce'};
+export const potionIcons = source => replaceTwIcons(source, POTIONS, POTION_ICONS, 'potion-');
+export const potionTexts = source => replaceTwTexts(source, POTIONS);
+
 function twArt(card, art) {
   if (![art?.big, art?.tile].every(file => HASHED.test(file))) throw Error(`TW_CARD_ART_NAME_INVALID ${card}`);
   const picture = {webPath: PUBLIC + art.big, sourceWidth: 600, sourceHeight: 800, verified: true, assetRole: 'card-art'};
@@ -98,8 +108,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const heroes = lines('hero-cards.csv').map(line => { const [card, name] = line.split(','); return {card, name}; }), rows = [...cards, ...heroes.map(hero => twHeroRow(hero, types[hero.card], art.cards[hero.card]))], boxes = twBoxRows(heroes, art.boxes);
   const file = join(root, INDEX), text = replaceTwRows(replaceTwRows(readFileSync(file, 'utf8'), boxes, BOX_MARK), rows);
   const iconFile = join(root, ICONS), boxIcons = Object.fromEntries(Object.entries(art.boxes).map(([no, {icon}]) => [no, icon]));
-  const icons = replaceTwIcons(replaceTwIcons(readFileSync(iconFile, 'utf8'), boxes, boxIcons, BOX_KEY), [...rows, TW_TOKEN], art.icons);
-  const textFile = join(root, TEXTS), texts = replaceTwTexts(replaceTwTexts(readFileSync(textFile, 'utf8'), boxes), [...rows, TW_TOKEN]);
+  const icons = replaceTwIcons(replaceTwIcons(potionIcons(readFileSync(iconFile, 'utf8')), boxes, boxIcons, BOX_KEY), [...rows, TW_TOKEN], art.icons);
+  const textFile = join(root, TEXTS), texts = replaceTwTexts(replaceTwTexts(potionTexts(readFileSync(textFile, 'utf8')), boxes), [...rows, TW_TOKEN]);
   JSON.parse(text); JSON.parse(icons); JSON.parse(texts); writeFileSync(file, text); writeFileSync(iconFile, icons); writeFileSync(textFile, texts);
   console.log(JSON.stringify({cards: cards.length, typed: cards.filter(row => row.cardType).length, heroes: heroes.length, boxes: boxes.length}));
 }
