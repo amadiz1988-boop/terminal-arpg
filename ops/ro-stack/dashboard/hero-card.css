@@ -23,7 +23,7 @@
 .hc-tag .hc-flash { clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%); z-index: 2; }
 .hc-info { position: relative; z-index: 1; min-width: 0; flex: 1; text-shadow: 0 1px 2px rgb(0 0 0 / 60%); } .hc-info b { display: block; font-size: 14px; font-weight: 800; white-space: nowrap; }
 .hc-hp { display: flex; gap: 2px; margin-top: 4px; } .hc-hp i { flex: 1; height: 8px; border-radius: 1px; background: #fff; transform: skewX(-16deg); transition: opacity 160ms, transform 160ms; } .hc-hp i.off { opacity: 0.24; transform: skewX(-16deg) scaleY(0.6); }
-.hc-last { font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.hc-last { font-size: 14px; font-weight: 700; white-space: nowrap; }
 
 /* 路過版：圓角、柔和，臉從玻璃上緣探出來 */
 .hc-row, .hc-chat { position: absolute; left: 50%; box-sizing: border-box; width: min(420px, calc(100% - 20px)); margin-left: calc(min(420px, 100% - 20px) / -2); will-change: transform, opacity; pointer-events: auto; }
@@ -62,3 +62,8 @@ html .hero-card.hc-low .hc-row { bottom: calc(var(--bottom-reserve, 0px) + 12px)
   .hc-chat, html .hero-card.hc-low .hc-row { left: auto; right: calc(12px + env(safe-area-inset-right)); margin-left: 0; width: min(370px, 44%); } html .hero-card.hc-low .hc-row { top: auto; bottom: 20px; } .hc-chat { max-height: 58dvh; } .hc-chat .odin-chat-log { min-height: 48px; max-height: calc(58dvh - 122px); }
 }
 @media (max-width: 350px) { .hc-row { grid-template-columns: 78px 1fr auto; column-gap: 6px; } .hc-row:has(> .odin-greet:not([hidden])) .hc-text { margin: 0 88px 0 82px; } .hc-text .hc-say { font-size: 14px; } } /* 320 寬：14 個字剛好兩行 */
+
+/* 野外那一層（odin-hero-field.mjs）：只在全螢幕的狩獵沉浸裡，沒有搖桿。斷界演出時整層讓開；手機吃力時按鈕不掃光、不呼吸 */
+.odin-hero-layer { position: fixed; inset: 0; z-index: 40; --bottom-reserve: env(safe-area-inset-bottom); pointer-events: none; font-family: var(--glass-font); transition: opacity 160ms, visibility 160ms; } .odin-hero-layer.is-aside { opacity: 0; visibility: hidden; }
+html:not(.odin-fs) .odin-hero-layer { display: none; }
+.odin-hero-layer.hc-lite :is(.hero-talk, .hero-talk *, .hero-talk::before, .hero-talk::after) { animation: none !important; }

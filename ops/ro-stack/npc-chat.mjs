@@ -4,7 +4,7 @@
 // 人物設定：npc-chat-people.json，加一個人＝加一筆。對話內容與錄音只留在記憶體，不寫檔、不進記錄；用量檔只有帳號編號、次數和金額；每天一行的總結在 daily.jsonl（node scripts/npc-chat-report.mjs 看）。
 import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { gameHour, weatherAt } from './dashboard/odin-gfx-sky.mjs';
+import { climateOf, gameHour, weatherAt } from './dashboard/odin-gfx-sky.mjs';
 
 export const DEFAULTS = Object.freeze({
   enabled: false, turns: 10, // 一次聊幾句
@@ -76,9 +76,12 @@ export function buildSystem(rules, p) {
     he ? rules.toneMale : rules.toneFemale].join('\n\n');
 }
 const WEATHER = w => w.rain > 0.02 ? '下雨' : w.snow > 0.02 ? '下雪' : w.fog > 0.3 ? '起霧' : w.cloud > 0.6 ? '陰天' : '晴天';
-export function nowFacts(ms, map = 'g8l_hub') {
-  const h = gameHour(ms), part = h < 5 || h >= 19 ? '晚上' : h < 8 ? '清晨' : h < 11 ? '早上' : h < 14 ? '中午' : h < 17 ? '下午' : '傍晚';
-  return [`在世界樹底下，現在是${part}，${WEATHER(weatherAt(map, ms))}`];
+const partOf = ms => { const h = gameHour(ms); return h < 5 || h >= 19 ? '晚上' : h < 8 ? '清晨' : h < 11 ? '早上' : h < 14 ? '中午' : h < 17 ? '下午' : '傍晚'; };
+export const nowFacts = (ms, map = 'g8l_hub') => [`在世界樹底下，現在是${partOf(ms)}，${WEATHER(weatherAt(map, ms))}`];
+// 在野外遇到（使用者 12/25）：place＝伺服器自己查到的 { map, name }，查不到是 null；beaten：剛輸給這位玩家。只有固定的字，網頁傳來的文字一個都不進來
+export function fieldFacts(ms, place, beaten) {
+  const sky = place && climateOf(place.map) !== 'indoor' ? `，${WEATHER(weatherAt(place.map, ms))}` : '';
+  return [`${place?.name ? `你現在出門在外，在「${place.name}」` : '你現在出門在外，在野外'}，不在世界樹底下；世界樹是你平常落腳的地方。現在是${partOf(ms)}${sky}`, ...(beaten ? ['你剛才跟這位冒險者打了一場，你輸了'] : [])];
 }
 export function buildUser(p, c) { // c：{ msg, turns, nth, last, care, facts }；msg 空＝他先開口
   const you = p.sex === '男' ? '你' : '妳', prev = c.turns.map(t => `${t.npc ? you : '冒險者'}：${t.text}`).join('\n');
@@ -108,7 +111,7 @@ export function summary(u, balance = null) {
     calls: u.calls, fails: u.fails, outOfBalance: u.outOfBalance, top: Object.entries(u.npcs).toSorted((a, b) => b[1] - a[1]).slice(0, 3).map(([id, k]) => [Number(id), k]), balance };
 }
 
-export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_API_KEY, send, player = () => [], today = () => [], fetch = globalThis.fetch, now = Date.now, roll = Math.random, warn = console.warn }) {
+export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_API_KEY, send, player = () => [], place = () => null, today = () => [], fetch = globalThis.fetch, now = Date.now, roll = Math.random, warn = console.warn }) {
   const byId = new Map(people.map(p => [p.id, p])), chats = new Map(), busy = new Set(), files = { rules: join(dir, 'rules.json'), config: join(dir, 'config.json'), usage: join(dir, 'usage.json'), daily: join(dir, 'daily.jsonl') };
   let config = DEFAULTS, rules = null, guard = null, systems = new Map(), use = null, saving = null, dirty = false, running = 0, settling = Promise.resolve();
   const usage = () => { const day = taiwanDay(now()); if (use?.day !== day) { const old = use; use = fresh(day); if (old) { settle(old, day); save(); } } return use; };
@@ -152,7 +155,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
   const model = (messages, extra, who) => { usage().calls++; return call('/chat/completions', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: MODEL, messages, thinking: { type: 'disabled' }, max_tokens: 200, ...extra }) }, v => costOf(v.usage, now()), who); };
   async function speak(account, p, chat, msg, last) {
     if (!systems.has(p.id)) systems.set(p.id, buildSystem(rules, p));
-    const facts = [...nowFacts(now()), ...player(account), ...today(p.id)];
+    const facts = [...(chat.facts ?? nowFacts(now())), ...player(account), ...today(p.id)];
     const v = await model([{ role: 'system', content: systems.get(p.id) }, { role: 'user', content: buildUser(p, { msg, turns: chat.turns, nth: chat.nth, last, care: chat.care, facts }) }], { temperature: 1.1, response_format: { type: 'json_object' } }, account.accountId);
     const said = parseReply(v?.choices?.[0]?.message?.content); if (said && p.only) said.text = [...said.text].filter(c => p.only.includes(c)).join('').replace(/^[，。]+|[，。]+(?=[，。！？])/g, ''); // 貓只會喵
     const wrong = said ? guard.answer(said.text) : 'fallback';
@@ -160,12 +163,13 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
   }
   const said = (chat, out, extra = {}) => ({ text: out.text, mood: out.mood ?? 'calm', left: Math.max(0, config.turns - chat.nth), ...extra });
 
-  function begin(account, npc) {
+  function begin(account, npc, { where, beaten } = {}) {
     const p = byId.get(npc); if (!p) return { status: 422, error: 'npc_unknown' };
     const u = usage(), used = u.people[account.accountId]?.chats ?? 0;
     if (used >= config.chatsPerDay || !rich()) return { reply: async () => ({ text: pick(p.say.limit), mood: 'calm', left: 0, end: true }) };
     mine(account.accountId).chats++; u.npcs[npc] = (u.npcs[npc] ?? 0) + 1; save();
-    const chat = { npc, turns: [], nth: 0, voices: 0, care: false, at: now() };
+    const chat = { npc, turns: [], nth: 0, voices: 0, care: false, at: now() }, at = where === 'field' ? place(account) : null;
+    if (where === 'field' && at?.map !== 'g8l_hub') { chat.field = true; chat.facts = fieldFacts(now(), at, beaten === true); } // 開口時定下，整場都是這個；人其實在世界樹就照世界樹的
     for (const [k, c] of chats) if (now() - c.at > config.idleMs) chats.delete(k); // 忘記關的順手清掉
     chats.set(account.accountId, chat);
     return { chat, reply: async () => { const out = await speak(account, p, chat, '', false); chat.turns.push({ npc: true, text: out.text }); return said(chat, out); } };
@@ -221,7 +225,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
       return accept(account, body.commandId, body.idle === true && p ? { reply: async () => ({ text: pick(p.say.leave), mood: 'calm', left: 0, end: true }) } : { reply: async () => null });
     }
     if (busy.has(account.accountId)) return fail(429, 'npc_chat_busy');
-    if (body.op === 'open') return accept(account, body.commandId, begin(account, Number(body.npc)));
+    if (body.op === 'open') return accept(account, body.commandId, begin(account, Number(body.npc), body));
     if (body.op !== 'say') return fail(422, 'npc_chat_op');
     const text = cleanText(body.text); if (!text) return fail(422, 'npc_chat_empty'); if (text.length > TEXT_MAX) return fail(422, 'npc_chat_too_long');
     if (!chat || now() - chat.at > config.idleMs) { chats.delete(account.accountId); return fail(409, 'npc_chat_closed'); }

@@ -569,8 +569,8 @@ html.odin-fs body.chat-pad-open #game > .social-window[data-dock='open'] { botto
    the minimap step aside, so the field is always the thing under the finger; closing the chat brings them back. The closed
    chat key stays tappable over the explore layer (its place is unchanged, only its layer).
    An open top bar sheet (更多 = the settings, 角色) is the same case: the explore layer steps aside, and the chat key with it. */
-body:has(#game > .social-window[data-dock='open']) .odin-explore,
-body:has(#topBar > :is(.top-bar-menu, .top-bar-sheet):not([hidden])) :is(.odin-explore, #game > #chatDockToggle),
+body:has(#game > .social-window[data-dock='open']) :is(.odin-explore, .odin-hero-layer),
+body:has(#topBar > :is(.top-bar-menu, .top-bar-sheet):not([hidden])) :is(.odin-explore, .odin-hero-layer, #game > #chatDockToggle),
 body:has(#game > .social-window[data-dock='open']) #game .combat-window > :is(.odin-fs-bar, .odin-minimap) { visibility: hidden !important; }
 body:has(.odin-explore:not([hidden])) #game > #chatDockToggle { z-index: 41; }
 /* R4d: a keyboard up on a wide screen (mobile-nav.js sets body.chat-typing on narrow phones only; a phone held sideways is
