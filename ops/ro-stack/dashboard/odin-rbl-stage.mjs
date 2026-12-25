@@ -50,9 +50,7 @@ import { resolveEntityWeapons } from './vendor/rbl/Engine/MapEngine/OffhandWeapo
 import Inventory from './vendor/rbl/__stubs__/UI/Components/Inventory/Inventory.js';
 import Equipment from './vendor/rbl/__stubs__/UI/Components/Equipment/Equipment.js';
 import MemoryManager from './vendor/rbl/Core/MemoryManager.js';
-import Altitude from './vendor/rbl/Renderer/Map/Altitude.js';
-import Ground from './vendor/rbl/Renderer/Map/Ground.js';
-import GridSelector from './vendor/rbl/Renderer/Map/GridSelector.js';
+import Altitude from './vendor/rbl/Renderer/Map/Altitude.js'; import Ground from './vendor/rbl/Renderer/Map/Ground.js'; import GridSelector from './vendor/rbl/Renderer/Map/GridSelector.js';
 // G8L-211 gap 20 (user 11/04 Q4, DECISIONS 11/04 18:09): the guardian follows the hero as a paperdoll at half the player's size, with walking and directions, on by default
 // (no switch in this version). In Legacy's screen it is a picture only: one more Legacy Entity that nothing sends packets to, that the hero's own walk step drags after it, and that no click or hover can pick.
 //   Legacy does this for its companions in the hero's walk step: Renderer/Entity/EntityWalk.js:849 entitiesWalkProcess (called each frame from
@@ -154,8 +152,7 @@ export function installLookTables({ hat = {}, robe = {}, classNum = {}, hatEffec
   for (const [id, [unidName, unidRes, idName, idRes]] of Object.entries(items)) ItemTable[id] = { ...(typeof ItemTable[id] === 'object' && ItemTable[id]),
     unidentifiedDisplayName: unidName.replace(/_/g, ' '), unidentifiedResourceName: unidRes, identifiedDisplayName: idName.replace(/_/g, ' '),
     identifiedResourceName: idRes, unidentifiedDescriptionName: [], identifiedDescriptionName: [] };
-  // TW monster cards (61000 + card number) are not in the client: on the ground they lie as RO cards do (4001's sprite), under their own name, never as Legacy's
-  // unknown item (an apple, DBManager.js:451).
+  // TW monster cards (61000 + card number) are not in the client: on the ground they lie as RO cards do (4001's sprite), under their own name, never as Legacy's unknown item (an apple, DBManager.js:451).
   if (items[4001]) for (const card of globalThis.roAssetResolver?.twCards?.() ?? []) ItemTable[card.itemId] = { ...ItemTable[4001], unidentifiedDisplayName: card.name, identifiedDisplayName: card.name };
   const getMessage = DB.getMessage; // oxlint-disable-line typescript/unbound-method -- called as getMessage.call(DB); MsgStringTable (:277) is filled by DB.init only; its rows answer getMessage (:3099-3105)
   DB.getMessage = (id, defaultText) => (Object.hasOwn(msg, id) ? msg[id] : getMessage.call(DB, id, defaultText));
