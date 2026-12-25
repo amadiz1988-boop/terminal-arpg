@@ -3739,6 +3739,36 @@ function worldMapFarmRouteText(routed, name) { // a supply journey's next destin
   const key = routed?.routeReason === 'NEXT_DESTINATION_SET' ? 'NEXT_DESTINATION_SET' : route === 'SUPPLY' ? 'SUPPLY' : route === 'START' ? 'START' : 'TRAVEL';
   return words[key].replace('{name}', () => name);
 }
+// D9（使用者定）：傳送冷卻中按出發，伺服器等到冷卻完才走；回條帶著冷卻到幾點（receipt.cooldownUntil，伺服器秒），這段時間告訴玩家還要幾秒。
+// 只用推來的回條與狀態，秒數在本機數（伺服器時鐘）；時間到、換了圖、停止掛機或換了角色就收掉。角色狀態照樣只寫「掛機中」。
+let closeFarmWait = () => {};
+function showFarmWait(row) {
+  const charId = Number(lastState?.character?.charId), receipt = row?.receipt;
+  if (!receipt?.route || Number(row.charId) !== charId) return;
+  closeFarmWait();
+  const until = receipt.route === 'TRAVEL' && globalThis.StateDelta.commands.outcome(row) !== 'REJECTED' ? receipt.cooldownUntil : null;
+  const from = pushedPlayerView().currentMap, home = $('#game .combat-window');
+  if (!Number.isSafeInteger(until) || !home) return;
+  const note = document.createElement('div');
+  note.className = 'farm-wait-note';
+  note.setAttribute('role', 'timer');
+  let farmWaitTimer = null, farming = false;
+  const close = () => { clearInterval(farmWaitTimer); pushedStateWaiters.delete(tick); note.remove(); closeFarmWait = () => {}; };
+  const tick = () => {
+    const { currentMap, phase } = pushedPlayerView();
+    farming ||= phase === 'AUTO_FARM';
+    const left = globalThis.StateDelta.teleportCooldownLeft({ teleportAvailableAt: until }) ?? Math.ceil(until - Date.now() / 1000);
+    if (left <= 0 || currentMap !== from || (farming && phase !== 'AUTO_FARM') || Number(lastState?.character?.charId) !== charId) { close(); return; }
+    const text = `傳送冷卻中\n${left} 秒後自動前往`;
+    if (note.textContent !== text) note.textContent = text;
+    if (!note.isConnected) home.append(note);
+  };
+  closeFarmWait = close;
+  farmWaitTimer = setInterval(tick, 1000);
+  pushedStateWaiters.add(tick);
+  tick();
+}
+globalThis.StateDelta?.commands?.subscribe?.(showFarmWait);
 async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command = null, signal = worldMapTravelLifetime.signal) {
   const charId = Number(command?.charId ?? lastState?.character?.charId), owner = appCommandScope(charId),
     current = () => !signal.aborted && owner.isCurrent();

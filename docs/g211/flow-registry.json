@@ -917,6 +917,7 @@
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"interval::setInterval(() => {","n":2,"flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"interval::streamWatchdog = setInterval(() => {","flow":"F010"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"interval::worldMapCooldownTimer = setInterval(() => void tick(), 1000);","flow":"UI"},
+  {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"interval::farmWaitTimer = setInterval(tick, 1000);","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"loop::void reloadWorldMapAvailability().then(() => selectTownWorldMap(mapId), () => null);","flow":"F104"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/player-minimap.js","key":"raf::if (!minimapFrame) minimapFrame = requestAnimationFrame(paintMinimap);","flow":"UI"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/app.js","key":"raf::clock: { now: () => performance.now(), requestFrame: callback => requestAnimationFrame(callback) } },","flow":"UI"},

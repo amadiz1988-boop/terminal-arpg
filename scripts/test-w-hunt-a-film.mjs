@@ -120,3 +120,24 @@ test('selectWorldMap farm submit: no film or route text from the 202 result; the
   for (const old of ['WORLD_MAP_FARM_START_QUEUED', 'WORLD_MAP_SUPPLY_QUEUED', "result.reason === 'ALREADY_ON_TARGET_MAP'"])
     assert.equal(farm.includes(old), false, old);
 });
+
+test('D9: a go-farm press inside the teleport cooldown counts it down on the page, from the pushed receipt only', () => {
+  const p = page(), { context } = p, HUNT = 'a23e4567-e89b-42d3-a456-000000000009'; let at = 0, every = null, cleared = 0;
+  const box = [], home = { append: node => { node.isConnected = true; box.push(node); } };
+  Object.assign(context, { $: selector => (selector === '#game .combat-window' ? home : null),
+    setInterval: fn => { every = fn; return 5; }, clearInterval: id => { if (id === 5) { every = null; cleared += 1; } },
+    document: { createElement: () => ({ setAttribute() {}, isConnected: false, textContent: '', remove() { this.isConnected = false; box.splice(box.indexOf(this), 1); } }) },
+    performance: { now: () => at }, roServerTime: { serverMs: 1_000_000, localMs: 0 } });
+  let view = { currentMap: 'prontera', phase: 'IDLE' }; context.pushedPlayerView = () => view;
+  vm.runInNewContext(`let closeFarmWait = () => {};\n${slice('showFarmWait')}\nStateDelta.commands.subscribe(showFarmWait);`, context);
+  let n = 0; const press = (receipt, extra = {}) => p.bus.deliver({ command: { commandId: HUNT.slice(0, -1) + (++n), charId: CID, action: 'hunt', status: 'ACCEPTED', reasonCode: null, stage: 'travel', receipt, ...extra } });
+  const words = () => box.map(node => node.textContent), wait = { route: 'TRAVEL', map: 'prt_fild08', cooldownUntil: 1040 }, state = next => { view = next; for (const waiter of [...context.pushedStateWaiters]) waiter(); };
+  press({ route: 'TRAVEL', map: 'prt_fild08' }); press({ route: 'START', map: 'prontera', cooldownUntil: 1040 }); press(wait, { charId: CID + 1 }); press(wait, { status: 'REJECTED' });
+  assert.deepEqual(words(), [], '沒有冷卻、不用傳送、別的角色、被拒絕：不出字'); assert.equal(every, null, '也不留計時');
+  press(wait); assert.deepEqual(words(), ['傳送冷卻中\n40 秒後自動前往']);
+  state({ currentMap: 'prontera', phase: 'AUTO_FARM' }); at = 15_000; every(); assert.deepEqual(words(), ['傳送冷卻中\n25 秒後自動前往'], '用伺服器時鐘在本機數');
+  press(wait); assert.equal(box.length, 1, '再按一次不會疊兩塊');
+  at = 40_000; every(); assert.deepEqual(words(), [], '時間到就收'); assert.equal(every, null); assert.equal(context.pushedStateWaiters.size, 0);
+  at = 0; view = { currentMap: 'prontera', phase: 'AUTO_FARM' }; press(wait); state({ currentMap: 'prt_fild08', phase: 'AUTO_FARM' }); assert.deepEqual(words(), [], '換了圖馬上收，不等下一秒');
+  view = { currentMap: 'prontera', phase: 'AUTO_FARM' }; press(wait); state({ currentMap: 'prontera', phase: 'IDLE' }); assert.deepEqual(words(), [], '停止掛機就收'); assert.equal(every, null); assert.ok(cleared >= 3);
+});

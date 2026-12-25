@@ -239,6 +239,8 @@ html.odin-fs .odin-explore { --bottom-reserve: env(safe-area-inset-bottom); }
 .odin-drone-pad svg { width: 18px; height: 18px; }
 #game .combat-window > .odin-drone-notice { position: absolute; z-index: 3; top: calc(64px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 14px; background: rgb(0 0 0 / 55%); color: #fff; font: 500 14px/1.4 var(--glass-font, sans-serif); pointer-events: none; white-space: nowrap; }
 #game .combat-window > .odin-drone-notice[hidden] { display: none; }
+/* 傳送冷卻中按出發：還要幾秒（app.js showFarmWait）。在小地圖右邊、全螢幕鈕左邊的空位，不蓋到角色；下面是每格都在動的畫面，不加模糊（手機發熱）。 */
+#game .combat-window > .farm-wait-note { position: absolute; z-index: 4; top: calc(48px + env(safe-area-inset-top)); right: calc(56px + env(safe-area-inset-right)); padding: 6px 12px; border-radius: 14px; background: var(--lg-dark); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%); color: var(--lg-ink); font: 600 13px/1.45 var(--glass-font, sans-serif); text-align: center; white-space: pre; pointer-events: none; font-variant-numeric: tabular-nums; }
 /* G8L-211 空拍機第一次使用的線條引導（odin-drone-tour.mjs）：白細線＋深色半透明短字，疊層不吃觸控（只有「略過」可按），動畫只動 transform／opacity。 */
 .odin-tour { position: fixed; inset: 0; z-index: 41; pointer-events: none; font-family: var(--glass-font, system-ui); }
 .odin-tour-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
