@@ -261,7 +261,7 @@
   {"kind":"client-call","file":"ops/ro-stack/dashboard/portable-session.mjs","key":"/api/portable","flow":"F082","note":"隨身倉庫／商店：玩家開窗或交易、或收到伺服器的有新內容通知才讀一次，沒有輪詢；計時器只是等通知的 8 秒上限"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/portable-session.mjs","key":"/api/merchant","flow":"F082","note":"隨身倉庫／商店：玩家開窗或交易、或收到伺服器的有新內容通知才讀一次，沒有輪詢；計時器只是等通知的 8 秒上限"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/portable-session.mjs","key":"timeout::const timer = setTimeout(() => this.wake?.(false), this.noticeMs);","flow":"UI","note":"隨身倉庫／商店：玩家開窗或交易、或收到伺服器的有新內容通知才讀一次，沒有輪詢；計時器只是等通知的 8 秒上限"},
-  {"kind":"client-call","file":"ops/ro-stack/dashboard/portable-session.mjs","key":"request('/api/portable","flow":"F082","note":"隨身倉庫／商店：玩家開窗或交易、或收到伺服器的有新內容通知才讀一次，沒有輪詢；計時器只是等通知的 8 秒上限"},
+  {"kind":"client-call","file":"ops/ro-stack/dashboard/portable-session.mjs","key":"request(`/api/portable","flow":"F082","note":"隨身倉庫／商店：玩家開窗或交易、或收到伺服器的有新內容通知才讀一次，沒有輪詢；計時器只是等通知的 8 秒上限"},
   {"kind":"client-call","file":"ops/ro-stack/dashboard/portable-session.mjs","key":"request(path.replace('/api/merchant","flow":"F082","note":"隨身倉庫／商店：玩家開窗或交易、或收到伺服器的有新內容通知才讀一次，沒有輪詢；計時器只是等通知的 8 秒上限"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/glass-motion.js","key":"trigger::const watched = new MutationObserver(records => {","flow":"UI","note":"G8L-211 液態玻璃動態第二批（glass-motion.js）：只動畫面，0 SQL／0 遊戲狀態讀取／0 請求／0 輪詢。MutationObserver 只在既有模組寫入新值時觸發；通知停留計時與 canvas 粒子迴圈都在動畫結束時停，閒置 0 幀"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/glass-motion.js","key":"timeout::setTimeout(() => {","flow":"UI","note":"G8L-211 液態玻璃動態第二批（glass-motion.js）：只動畫面，0 SQL／0 遊戲狀態讀取／0 請求／0 輪詢。MutationObserver 只在既有模組寫入新值時觸發；通知停留計時與 canvas 粒子迴圈都在動畫結束時停，閒置 0 幀"},
