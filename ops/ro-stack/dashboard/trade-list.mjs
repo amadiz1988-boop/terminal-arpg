@@ -7,6 +7,8 @@ import {GROUPS, totalOf} from './bag-junk.mjs';
 
 const count = value => Number(value).toLocaleString('en-US');
 const button = (className, text) => Object.assign(create('button', className, text), {type: 'button'});
+const rank = line => (line.locked ? 2 : 0) + (line.fixed ? 1 : 0); // what cannot be ticked after what can, locked rows last
+const kindMark = (item, corner) => window.roAssetResolver?.cardKindMark?.(item, corner);
 const nameOf = item => (Number(item.refine) ? `+${item.refine} ` : '') + item.name;
 // What tells two items of one name apart.
 const extraOf = item => {
@@ -14,6 +16,12 @@ const extraOf = item => {
   return [cards && `插 ${cards} 張卡`, id.options?.some(option => option.id) && '附加屬性', id.identify === 0 && '未鑑定', Number(id.bound) && '綁定', Number(id.expireTime) && '有期限'].filter(Boolean).join('・');
 };
 const PART = {Armor: '鎧甲', Right_Hand: '武器', Left_Hand: '盾牌', Garment: '披肩', Shoes: '鞋子', Head_Top: '頭飾', Head_Mid: '頭飾', Head_Low: '頭飾', Both_Accessory: '飾品', Right_Accessory: '飾品', Left_Accessory: '飾品'};
+
+// What the server did not take, by reason: 沒存進去：「蒼蠅翅膀」「蝴蝶翅膀」（這個道具不能存取）。
+function skippedText(skipped, word) {
+  const said = {存: '沒存進去', 取: '沒取出來', 賣: '沒賣掉'}[word];
+  return [...new Set(skipped.map(skip => skip.reason))].map(reason => `${said}：${skipped.filter(skip => skip.reason === reason).map(({line}) => `「${nameOf(line.item)}」`).join('')}（${reason}）。`).join('');
+}
 
 // first: the group shown on entry; meter(): {text, used, max} of the place the items go to or come from.
 export function createTradeList({verb = '賣出', first = '全部', start, stop, done, meter = () => null, lock = null}) {
@@ -54,9 +62,10 @@ export function createTradeList({verb = '賣出', first = '全部', start, stop,
   function detailKey(line) {
     const resolved = window.roAssetResolver?.resolveItemAsset?.(line.item), art = tab === '卡片' && globalThis.verifiedCardArt?.(resolved), icon = create(resolved?.asset ? 'button' : 'span', 'trade-icon');
     if (resolved?.asset && globalThis.attachItemDetailData?.(icon, line.item, resolved)) { icon.type = 'button'; icon.dataset.itemAction = ''; icon.classList.add('card-art-trigger'); icon.setAttribute('aria-label', `${line.item.name}說明`); }
-    if (art) { const image = Object.assign(create('img', 'trade-art'), {loading: 'lazy', decoding: 'async', width: 300, height: 400, alt: ''}); image.addEventListener('error', () => image.replaceWith(itemIcon(line.item)), {once: true}); image.src = art.source; icon.append(image); }
+    if (art) { const image = Object.assign(create('img', 'trade-art'), {loading: 'lazy', decoding: 'async', width: 300, height: 400, alt: ''}); image.addEventListener('error', () => image.replaceWith(itemIcon(line.item)), {once: true}); image.src = art.tile ?? art.source; icon.append(image); }
     else icon.append(itemIcon(line.item));
     const part = tab === '卡片' && PART[resolved?.equipLocations?.[0]]; if (part) icon.append(create('small', 'trade-part', part));
+    const kind = tab === '卡片' && kindMark(line.item, true); if (kind) icon.append(kind); // a cell has the letter, a row (below) the word beside the name
     return icon;
   }
   function longPress(hit, open) {
@@ -79,11 +88,12 @@ export function createTradeList({verb = '賣出', first = '全部', start, stop,
   }
   let rows = new Map();
   function draw() { // the group on screen; a tick only repaints
-    const here = lines.filter(inTab).sort((a, b) => a.locked - b.locked); rows = new Map(); list.replaceChildren(); list.dataset.group = tab;
+    const here = lines.filter(inTab).sort((a, b) => rank(a) - rank(b)); rows = new Map(); list.replaceChildren(); list.dataset.group = tab;
     for (const line of here) {
       if (line.locked && !list.querySelector('.trade-split')) list.append(create('p', 'trade-split', word === '賣' ? '上鎖的不會賣掉' : `上鎖的不跟全選一起${word}`));
       const row = create('div', `trade-row${line.locked ? ' locked' : ''}`), hit = button('trade-hit'), name = create('span', 'trade-name', nameOf(line.item)), value = create('span', 'trade-value');
-      hit.setAttribute('aria-label', nameOf(line.item)); hit.disabled = line.fixed;
+      const kind = kindMark(line.item); if (kind && tab !== '卡片') name.append(kind);
+      hit.setAttribute('aria-label', nameOf(line.item) + (kind ? `，${kind.getAttribute('aria-label')}` : '')); hit.disabled = line.fixed;
       const icon = detailKey(line); if (icon.matches('button')) longPress(hit, () => icon.click());
       hit.addEventListener('click', () => { if (phase === 'result') return resume(); if (phase !== 'list') return; if (!picks.delete(line.key)) picks.add(line.key); paint(); });
       const extra = [line.tag, extraOf(line.item)].filter(Boolean).join('・'); if (extra) name.append(create('small', 'trade-extra', extra));
@@ -116,12 +126,12 @@ export function createTradeList({verb = '賣出', first = '全部', start, stop,
     if (place) gauge.style.setProperty('--used', `${Math.min(100, place.used / place.max * 100)}%`);
     left.textContent = `已選 ${picked.length} 種`; right.textContent = place ? place.text : `合計 ${count(totalOf(picked))} Z`;
     halt.hidden = phase !== 'running'; main.disabled = phase === 'running' || phase === 'list' && !(ready && picked.length);
-    main.textContent = phase === 'running' ? queue.sending > 1 ? `正在${word} ${queue.sending} 種` : `正在${word} ${queue.done + 1}／${queue.total}` : phase === 'result' ? (queue.reason ? '知道了' : '完成') : `${verb} ${picked.length} 種`;
+    main.textContent = phase === 'running' ? queue.sending > 1 ? `正在${word} ${queue.sending} 種` : `正在${word} ${queue.done + (queue.skipped?.length ?? 0) + 1}／${queue.total}` : phase === 'result' ? (queue.reason ? '知道了' : '完成') : `${verb} ${picked.length} 種`;
   }
   // Equipment, cards and refined items: named once, all together. Plain junk is not asked about.
   function confirm(picked) {
     const dear = picked.filter(line => line.valuable), ask = create('div', 'trade-confirm lg-rim'), names = create('div', 'trade-rows'), ends = create('div', 'trade-keys'), back = button('trade-plain lg-rim', '回去改'), go = button('lg-key', '全部賣出');
-    for (const line of dear) { const row = create('div', 'trade-row'), icon = create('span', 'trade-icon'); icon.append(itemIcon(line.item)); row.append(icon, create('span', 'trade-name', nameOf(line.item) + (line.quantity > 1 ? ` ×${line.quantity}` : '')), create('span', 'trade-value', `${count(line.quantity * line.unitPrice)} Z`)); names.append(row); }
+    for (const line of dear) { const row = create('div', 'trade-row'), icon = create('span', 'trade-icon'), name = create('span', 'trade-name', nameOf(line.item) + (line.quantity > 1 ? ` ×${line.quantity}` : '')); name.append(...[kindMark(line.item)].filter(Boolean)); icon.append(itemIcon(line.item)); row.append(icon, name, create('span', 'trade-value', `${count(line.quantity * line.unitPrice)} Z`)); names.append(row); }
     const rest = picked.length - dear.length, close = () => { ask.remove(); phase = 'list'; draw(); };
     back.addEventListener('click', close); go.addEventListener('click', () => { ask.remove(); begin(picked); });
     ask.setAttribute('role', 'alertdialog'); ask.setAttribute('aria-label', '確定要賣嗎'); ends.append(back, go);
@@ -143,15 +153,15 @@ export function createTradeList({verb = '賣出', first = '全部', start, stop,
     setReady(value) { if (ready !== value) { ready = value; paint(); } },
     // The bag changed. Kept for later while a trade runs or the question is on screen; under a result what was traded leaves the list.
     setLines(fresh) {
-      const text = JSON.stringify(fresh.map(line => [line.key, line.quantity, line.unitPrice, line.locked, line.unsure, line.item.fv, line.group, line.valuable]));
+      const text = JSON.stringify(fresh.map(line => [line.key, line.quantity, line.unitPrice, line.locked, line.unsure, line.item.fv, line.group, line.valuable, line.item.name]));
       if (text === shown) return paint(); shown = text; next = fresh;
-      if (phase === 'list' || phase === 'result') { apply(fresh); draw(); }
+      if (phase === 'list' || phase === 'result') { const top = list.scrollTop; apply(fresh); draw(); list.scrollTop = top; }
     },
     progress(state) {
       const began = phase === 'running'; queue = state; phase = state.running ? 'running' : 'result';
-      for (const line of state.doneLines) picks.delete(line.key);
+      for (const line of [...state.doneLines, ...(state.skipped ?? []).map(skip => skip.line)]) picks.delete(line.key);
       const got = word === '賣' ? `，得到 ${count(totalOf(state.doneLines))} Z` : '';
-      message = state.running ? '' : state.reason ? `已${word} ${state.done} 種，剩 ${state.left} 種：${state.reason}。` : `已${word} ${state.done} 種${got}。`;
+      message = state.running ? '' : (state.reason ? `已${word} ${state.done} 種，剩 ${state.left} 種：${state.reason}。` : `已${word} ${state.done} 種${got}。`) + skippedText(state.skipped ?? [], word);
       if (began && state.running) paint(); else draw();
     },
   };

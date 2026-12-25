@@ -213,6 +213,21 @@
       for (let i = 0; i < f.revShards.length; i++) { const p = f.revShards[i].p, k = cwK(p); ctx.moveTo(p[0][0], p[0][1]); ctx.lineTo(p[k][0], p[k][1]); ctx.lineTo(p[3 - k][0], p[3 - k][1]); ctx.closePath(); }
       ctx.clip();
     }
+    // 半開穩定時畫布上沒露出來的地方（stage.unseen）：沒崩的碎片裡，離每一片崩掉的都超過 gap（CSS px）的那些三角形，換成裁切座標（-1～1）。一種尺寸算一次。
+    let hiddenOf = null, hiddenGap = 0, hiddenList = null;
+    function hiddenTriangles(gap) {
+      const f = st.field;
+      if (hiddenOf === f && hiddenGap === gap) return hiddenList;
+      const out = [], reach = (s) => Math.max(...s.p.map((q) => Math.hypot(q[0] - s.cx, q[1] - s.cy))), shown = f.revShards.map((s) => ({ p: s.p, x: s.cx, y: s.cy, r: reach(s) }));
+      const apart = (q, a, b) => { const x = b[0] - a[0], y = b[1] - a[1], k = Math.max(0, Math.min(1, ((q[0] - a[0]) * x + (q[1] - a[1]) * y) / (x * x + y * y || 1))); return Math.hypot(q[0] - a[0] - x * k, q[1] - a[1] - y * k); }; // 點到線段
+      const clear = (p, q) => p.every((v) => q.every((a, i) => apart(v, a, q[(i + 1) % 3]) >= gap)) && q.every((v) => p.every((a, i) => apart(v, a, p[(i + 1) % 3]) >= gap)); // 兩個不相交的三角形，最近的一定有一個是頂點
+      for (const s of f.shards) {
+        if (s.rev) continue;
+        const r = reach(s);
+        if (shown.every((o) => Math.hypot(o.x - s.cx, o.y - s.cy) >= o.r + r + gap || clear(s.p, o.p))) for (const [x, y] of s.p) out.push((x / f.W) * 2 - 1, 1 - (y / f.H) * 2);
+      }
+      hiddenOf = f; hiddenGap = gap; return (hiddenList = out.length ? new Float32Array(out) : null);
+    }
     // 崩落碎片的初速（原半開 seedDebris）：從右上角往外拋。
     function debrisOf(s) {
       const dx = s.cx - st.field.corner.x, dy = s.cy - st.field.corner.y, dl = Math.hypot(dx, dy) || 1, sp = 60 + Math.random() * 90;
@@ -282,7 +297,7 @@
       }
       return all ? shown / all : 0;
     }
-    return { syncView, revealClip, fullClip, debrisOf, showBattle, battleRows, hideBattle, shownRatio, FULL_GONE };
+    return { syncView, revealClip, fullClip, hiddenTriangles, debrisOf, showBattle, battleRows, hideBattle, shownRatio, FULL_GONE };
   }
 
   root.roOdinEyePost = Object.freeze({ create, buildField, full });

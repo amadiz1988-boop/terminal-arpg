@@ -675,6 +675,54 @@
       "statePrecondition": "SERVER_AGENT resident alive; idle or active farm; no competing service/quest/navigation/supply"
     },
     {
+      "action": "portable_open",
+      "category": "service",
+      "dispatcher": "process_portable_open",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "serviceKind": "string"
+        },
+        "optional": {}
+      },
+      "statePrecondition": "resident sd!=nullptr fd=0 (else invalid_transition); serviceKind KAFRA or MERCHANT; pa_field_supply on (PORTABLE_SERVICE_OFF), alive (SERVICE_CHARACTER_DEAD), not changing map (PORTABLE_MAP_CHANGING), no service, NPC or supply journey (PORTABLE_BUSY), KAFRA: no storage being saved or loaded (STORAGE_NOT_READY); any map, also while hunting; view admission leaves revision and active intent untouched; CONFIRMED then pushes the service snapshot of that kind; nothing moves"
+    },
+    {
+      "action": "portable_transact",
+      "category": "service",
+      "dispatcher": "process_portable_transact",
+      "enqueueAdmitted": true,
+      "strictUnknownFields": true,
+      "payload": {
+        "required": {
+          "operation": "string"
+        },
+        "optional": {
+          "storId": "unsigned_integer",
+          "itemId": "unsigned_integer",
+          "quantity": "integer",
+          "inputs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "required": {
+                "itemId": "unsigned_integer",
+                "quantity": "integer"
+              },
+              "optional": {
+                "inventoryIndex": "integer",
+                "storageIndex": "integer",
+                "itemIdentity": "object"
+              }
+            }
+          }
+        }
+      },
+      "statePrecondition": "as portable_open; operation DEPOSIT or WITHDRAW (storId 0-8 and inputs), SELL (inputs) or BUY (itemId and quantity), nothing else (else invalid_payload); inputs: 1-50 different slots, inventoryIndex (WITHDRAW: storageIndex), itemIdentity required for an item that does not stack; no generation is asked: each slot must still hold what the line names; SELL all together or not at all; DEPOSIT and WITHDRAW in order up to the first that cannot (CONFIRMED with lines and stoppedAt, REJECTED when none moved); an extension not in memory is loaded first (ACCEPTED STORAGE_LOADING, nothing moved, REJECTED when it does not come or the character leaves)"
+    },
+    {
       "action": "service_shop_buy",
       "category": "service",
       "dispatcher": "process_service",

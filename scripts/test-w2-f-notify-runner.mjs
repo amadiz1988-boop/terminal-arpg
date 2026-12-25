@@ -191,6 +191,14 @@ test('G8L-211 service shell exit tests have both scheduling and explicit registr
   }
 });
 
+test('G8L-211 portable storage and shop tests have both scheduling and explicit registrations', () => {
+  const registry = readNotifyRegistry();
+  for (const file of ['scripts/test-portable-service.mjs', 'scripts/test-portable-service-browser.mjs', 'scripts/test-portable-service-mutations.mjs']) {
+    assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+    assert.equal(registry.added.filter(arg => arg === file).length, 1);
+  }
+});
+
 test('G8L-211 PK-W2 Kafra values tests have both scheduling and explicit registrations', () => {
   const registry = readNotifyRegistry();
   for (const file of ['scripts/test-g211-pkw2-kafra-values.mjs', 'scripts/test-g211-pkw2-kafra-values-mutations.mjs']) {
@@ -381,4 +389,12 @@ test('G8L-211 resume-freeze test has both scheduling and explicit registration',
   const file = 'scripts/test-g211-odin-resume-freeze.mjs';
   assert.equal(stages.flat().filter(arg => arg === file).length, 1);
   assert.equal(registry.added.filter(arg => arg === file).length, 1);
+});
+
+test('G8L-211 TW monster card tests have both scheduling and explicit registrations', () => {
+  const registry = readNotifyRegistry();
+  for (const file of ['scripts/test-tw-card-items.mjs', 'scripts/test-tw-card-items-browser.mjs']) {
+    assert.equal(stages.flat().filter(arg => arg === file).length, 1);
+    assert.equal(registry.added.filter(arg => arg === file).length, 1);
+  }
 });

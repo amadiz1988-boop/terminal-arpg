@@ -64,7 +64,10 @@
     "scripts/test-g211-fix7-auction-bootstrap.mjs",
     "scripts/test-g211-fix7-auction-get.mjs",
     "scripts/test-g211-fix7-gacha-get.mjs",
+    "scripts/test-g211-service-fixes.mjs",
     "scripts/test-g211-bag-tidy.mjs",
+    "scripts/test-portable-service.mjs",
+    "scripts/test-tw-card-items.mjs",
     "scripts/test-g211-kafra-list.mjs",
     "scripts/test-g211-trade-batch.mjs",
     "scripts/test-refine-ten-web.mjs",
@@ -648,7 +651,27 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-portable-service-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-portable-service-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-tw-card-items-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-refine-mobile-list-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-late-item-names-browser.mjs"
   ],
   [
     "node",
@@ -867,12 +890,14 @@
     "scripts/test-g211-ground-tight.mjs",
     "scripts/test-g211-map-chunks-browser.mjs",
     "scripts/test-g211-ground-cut.mjs",
+    "scripts/test-g211-model-parts.mjs",
     "scripts/test-g211-odin-fxprobe.mjs",
     "scripts/test-g211-phone-lab.mjs",
     "scripts/test-g211-hall-quiet.mjs",
     "scripts/test-g211-hall-covered.mjs",
     "scripts/test-g211-eye-quiet.mjs",
     "scripts/test-g211-rain-noise.mjs",
+    "scripts/test-g211-odin-unseen.mjs",
     "scripts/test-g211-odin-gfx-slow.mjs",
     "scripts/test-g211-frame-waste.mjs",
     "scripts/test-g211-sprite-uploads.mjs",
@@ -912,6 +937,8 @@
     "scripts/test-g211-supply-switch-removal.mjs",
     "scripts/test-g211-t0-protocol-parity.mjs",
     "scripts/test-g211-telemetry-413.mjs",
+    "scripts/test-g211-town-life-stage.mjs",
+    "scripts/test-g211-town-life.mjs",
     "scripts/test-g211-tt-base-ref.mjs",
     "scripts/test-g211-tw-damage.mjs",
     "scripts/test-g211-tw-mob-sound.mjs",
@@ -1325,7 +1352,8 @@
   [
     "node",
     "--max-old-space-size=2048",
-    "scripts/test-g211-gear-pages-browser.mjs"
+    "scripts/test-g211-gear-pages-browser.mjs",
+    "scripts/test-g211-gear-turn.mjs"
   ],
   [
     "node",

@@ -124,6 +124,11 @@ test('chat p1 behaviour', {timeout: 240000}, async () => {
         const lin = c => (c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
         const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
         const over = (top, under) => { const a = top[3]; return [0, 1, 2].map(i => top[i] * a + under[i] * (1 - a)).concat(1); };
+        // 12/24 dark glass: the plate's own backdrop-filter darkens what is behind it (saturate, then brightness), so the backdrop goes through it first.
+        const behind = (el, [r, g, b, a]) => {
+          const f = getComputedStyle(el).backdropFilter, n = k => Number(f.match(new RegExp(`${k}\\(([\\d.]+)\\)`))?.[1] ?? 1), s = n('saturate'), l = 0.213 * r + 0.715 * g + 0.072 * b;
+          return [r, g, b].map(c => Math.min(255, Math.max(0, l + (c - l) * s)) * n('brightness')).concat(a);
+        };
         const out = [];
         for (const dock of [document.getElementById('chatDock'), document.getElementById('chatPad')]) {
         const walker = document.createTreeWalker(dock, NodeFilter.SHOW_TEXT);
@@ -133,7 +138,7 @@ test('chat p1 behaviour', {timeout: 240000}, async () => {
           const chain = [];
           for (let a = el; a; a = a.parentElement) { chain.push(a); if (a === dock) break; }
           for (const backdrop of [[255, 255, 255, 1], [0, 0, 0, 1], [255, 0, 0, 1], [0, 160, 0, 1], [0, 0, 255, 1]]) {
-            let bg = backdrop;
+            let bg = behind(dock, backdrop);
             for (const a of chain.reverse()) bg = over(parse(getComputedStyle(a).backgroundColor), bg);
             chain.reverse();
             const fg = over(parse(getComputedStyle(el).color), bg), [l1, l2] = [lum(fg), lum(bg)];
@@ -189,8 +194,8 @@ test('chat p1 behaviour', {timeout: 240000}, async () => {
       });
       assert.equal(rows[0].below && rows[0].left < 10 && rows[0].right > 60, true, `others: left bubble, text under the name ${JSON.stringify(rows[0])}`);
       assert.equal(rows[2].nameShown || rows[2].timeShown, false, 'system: text only');
-      assert.ok(Math.abs(rows[2].left - rows[2].right) < 2 && rows[2].bg === 'rgba(10, 18, 34, 0.78)', `system: centred dark capsule ${JSON.stringify(rows[2])}`);
-      assert.ok(rows[3].right < 10 && rows[3].left > 60 && rows[3].bg === 'rgb(31, 84, 143)', `mine: right on blue ${JSON.stringify(rows[3])}`);
+      assert.ok(Math.abs(rows[2].left - rows[2].right) < 2 && rows[2].bg === 'rgba(5, 11, 26, 0.4)', `system: centred dark capsule ${JSON.stringify(rows[2])}`);
+      assert.ok(rows[3].right < 10 && rows[3].left > 60 && rows[3].bg === 'rgb(30, 82, 200)', `mine: right on blue ${JSON.stringify(rows[3])}`);
       await page.click('#chatFeed .chat-line.voice .chat-voice-play');
       assert.match(await page.evaluate(() => window.__played), /\/api\/social\/voice\/v-1$/, 'voice: the play key plays the line');
       // Mic while empty, send and the byte count once typed; no emote row any more (R4: one pad key).

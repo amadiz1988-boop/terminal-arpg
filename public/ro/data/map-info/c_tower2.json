@@ -156,7 +156,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61221,
+          "aegisName": "TW_Card_C221",
+          "name": "美因茨卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由美因茨掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 120,
@@ -289,7 +302,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61221,
+          "aegisName": "TW_Card_C221",
+          "name": "美因茨卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由美因茨掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 156,
@@ -459,7 +485,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61221,
+          "aegisName": "TW_Card_C221",
+          "name": "美因茨卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由美因茨掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 170,
@@ -572,7 +611,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61222,
+          "aegisName": "TW_Card_C222",
+          "name": "前奏卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由前奏掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 172,
@@ -604,7 +656,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61221,
+          "aegisName": "TW_Card_C221",
+          "name": "美因茨卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由美因茨掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 172,

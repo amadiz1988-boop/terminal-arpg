@@ -23,7 +23,7 @@ export const SWITCH_COOLDOWN_MS = 1000;
 const icon = name => globalThis.UiIcons?.svg(name) ?? '';
 // 貢獻 (UI frame only, user 11/03): the same gacha coin picture as the gacha page; nothing is spent, sent or saved yet. The level / exp fields are
 // placeholders the guardian system will fill from the server later.
-const COIN_URL = '/api/gacha/assets/gods/item-icons/gacha-currency.png';
+const COIN_URL = '/api/gacha/assets/gods/item-icons/gacha-currency-72.webp';
 export const GUARDIAN_PROGRESS = Object.freeze({ level: 1, exp: 0, expMax: 100 });
 export const CONTRIBUTE_NOTICE = '尚未開放';
 const CONTRIBUTE_DIGITS = 4;

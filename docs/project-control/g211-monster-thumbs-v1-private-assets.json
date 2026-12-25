@@ -3,8 +3,8 @@
   "source": "Authorized RO client (ro-client-full/kr-feb2026/raw) and TW tree (ro-client-full/tw-dec2026) ACT/SPR derivatives; private licensed bytes, not for public Git. Generator: scripts/build-ro-monster-thumbnails.mjs",
   "runtimeDir": "public/ro/client/monsters",
   "publicRoot": "/ro/client/monsters/",
-  "fileCount": 830,
-  "totalBytes": 1159300,
+  "fileCount": 844,
+  "totalBytes": 1181712,
   "files": [
     {
       "path": "abyssman_mj.webp",
@@ -3547,6 +3547,118 @@
       "sha256": "4d95224bb1d29f30a4acfcaa6cf180790605212de08b6811b2aac10393086482",
       "mobIds": [
         1279
+      ]
+    },
+    {
+      "path": "tw_2000000.webp",
+      "bytes": 1596,
+      "sha256": "ca23afdf809c827ed9183d7fd606fa4aba6ae6d1af6cd1daa043314f08f51091",
+      "mobIds": [
+        22280
+      ]
+    },
+    {
+      "path": "tw_2000001.webp",
+      "bytes": 1170,
+      "sha256": "1ac5895b3f44d308ea29adcbaff522306873ee2d56dd80e452ec0e961d3815ed",
+      "mobIds": [
+        22281
+      ]
+    },
+    {
+      "path": "tw_2000002.webp",
+      "bytes": 1616,
+      "sha256": "8fa935d37b2741c2cfa4370fd541af98fd5637e499cfc253cac6c90e728bd036",
+      "mobIds": [
+        22282
+      ]
+    },
+    {
+      "path": "tw_2000003.webp",
+      "bytes": 1364,
+      "sha256": "605d6319569b263e8e5c350cbf0193f2ad36833bebdb799ccac9138e2b057d78",
+      "mobIds": [
+        22283
+      ]
+    },
+    {
+      "path": "tw_2000004.webp",
+      "bytes": 1282,
+      "sha256": "663a2bf770f1d7f45a6ea3dafa055fc807301177cecc1705563dab72f2cdccb9",
+      "mobIds": [
+        22288
+      ]
+    },
+    {
+      "path": "tw_2000005.webp",
+      "bytes": 1884,
+      "sha256": "74ed2ede979126d0c2b3ce377357665497bda0169b61e49d48a57fdcb62c570b",
+      "mobIds": [
+        22289
+      ]
+    },
+    {
+      "path": "tw_2000006.webp",
+      "bytes": 1648,
+      "sha256": "47d43477375eca5d23baa3eebe8853926a45bdcd4922d08a10f09e5fa2c2e1e9",
+      "mobIds": [
+        22290
+      ]
+    },
+    {
+      "path": "tw_2000007.webp",
+      "bytes": 1430,
+      "sha256": "d25beeedba642af8ea518933802f6efdd3ce25dc4dd8c21c84523be9fd47c465",
+      "mobIds": [
+        22284
+      ]
+    },
+    {
+      "path": "tw_2000008.webp",
+      "bytes": 1588,
+      "sha256": "0b91bfedf5ecbf76d96ba5b546ee73a3e9c25feb26e71b6516f0f96e1bdcae69",
+      "mobIds": [
+        22285
+      ]
+    },
+    {
+      "path": "tw_2000009.webp",
+      "bytes": 1138,
+      "sha256": "e59fa81128865bbaf8eb74ca3eec0d311f4f3b637b6d15352344b4ccda96934f",
+      "mobIds": [
+        22286
+      ]
+    },
+    {
+      "path": "tw_2000010.webp",
+      "bytes": 1820,
+      "sha256": "bc48decaf0d743514156332eeaa0d489b43fb658b2969ab786ada1e19828de74",
+      "mobIds": [
+        22287
+      ]
+    },
+    {
+      "path": "tw_2000011.webp",
+      "bytes": 1780,
+      "sha256": "2d2efd068b2a913df6217774b9711be38ee6fa4c518e8d349f79624e84982c1e",
+      "mobIds": [
+        22291
+      ]
+    },
+    {
+      "path": "tw_2000012.webp",
+      "bytes": 2142,
+      "sha256": "68face7ba5198f539b04b480613b25342caeb12c3ce9f74fd9f37aa95a2877a6",
+      "mobIds": [
+        22292
+      ]
+    },
+    {
+      "path": "tw_2000013.webp",
+      "bytes": 1954,
+      "sha256": "31cfd7695d782c3fd8670a63f24ddc58f91be3328d6c1833e636f3dfe94fe310",
+      "mobIds": [
+        22293
       ]
     },
     {

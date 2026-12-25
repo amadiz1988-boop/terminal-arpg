@@ -57,7 +57,7 @@
   const statPaths = Object.fromEntries(STAT_KEYS.flatMap(key => [
     [`character.${key}`, {cells: [`stat:${key}`]}], [`derived.${key}`, {cells: [`stat:${key}`]}],
     [`derived.${key}Bonus`, {cells: [`stat:${key}`]}]]));
-  const derivedStatPaths = Object.fromEntries(['attack', 'attackBonus', 'def', 'defBonus', 'matkMin', 'matkMax', 'mdef',
+  const derivedStatPaths = Object.fromEntries(['attack', 'attackBonus', 'def', 'defBonus', 'matk', 'matkBonus', 'mdef',
     'mdefBonus', 'hit', 'flee', 'fleeBonus', 'critical', 'aspd'].map(key => [`derived.${key}`, {cells: ['derivedStats']}]));
   const allStatCells = [...STAT_KEYS.map(key => `stat:${key}`), 'statusPoint'];
   const MODEL_CELLS = Object.freeze({
@@ -68,7 +68,7 @@
     'derived.weight': {cells: ['weight']}, 'derived.maxWeight': {cells: ['weight']},
     'derived.inventorySlots': {cells: []}, 'derived.inventoryMaxSlots': {cells: []}, // shown by bag-tidy.mjs ('inventory-state'), no cell
     'character.zeny': {cells: ['zeny', 'skills']}, 'derived.zeny': {cells: ['zeny', 'skills']},
-    'derived.wallet': {cells: ['wallet']},
+    'derived.wallet': {cells: ['wallet']}, 'derived.walletTw': {cells: ['wallet']}, 'derived.walletEnchant': {cells: ['wallet']},
     'character.map': {cells: ['location', 'minimap', 'music', 'jobRoute']},
     'derived.map': {cells: ['location', 'minimap', 'music', 'jobRoute']},
     'character.x': {cells: ['location', 'minimap']}, 'character.y': {cells: ['location', 'minimap']},
@@ -138,6 +138,8 @@
     sp: ['character.sp', 'character.maxSp', 'derived.sp', 'derived.maxSp'],
     zeny: ['character.zeny', 'derived.zeny'],
     wallet: ['derived.wallet'],
+    walletTw: ['derived.walletTw'],
+    walletEnchant: ['derived.walletEnchant'],
     weight: ['derived.weight', 'derived.maxWeight'],
     slots: ['derived.inventorySlots', 'derived.inventoryMaxSlots'],
     supply: ['derived.supplyCycle', 'derived.supplyPhase', 'derived.supplyItemId', 'derived.supplyItemAmount', 'running'],

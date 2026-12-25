@@ -162,8 +162,8 @@ test('approved glass theme keeps readable veils and one window-clipped character
 test('UI theme has its own settings window, separate from Lo-fi backgrounds', () => {
   assert.match(html, /<script src="\/ui-theme\.js/);
   assert.match(html, /<link rel="stylesheet" href="\/ui-theme\.css/);
-  const themeWindow = html.indexOf('<span>UI 主題</span>');
-  const floorWindow = html.indexOf('<span>背景設定</span>');
+  const themeWindow = html.indexOf('<span>主題</span>');
+  const floorWindow = html.indexOf('<span>遊戲背景</span>');
   assert.ok(themeWindow > 0 && floorWindow > themeWindow);
   const between = html.slice(themeWindow, floorWindow);
   assert.match(between, /id="uiTheme"[^>]*role="radiogroup"/);

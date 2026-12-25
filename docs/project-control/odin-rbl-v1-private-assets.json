@@ -3966,6 +3966,20 @@
    22277,
    22278,
    22279,
+   22280,
+   22281,
+   22282,
+   22283,
+   22284,
+   22285,
+   22286,
+   22287,
+   22288,
+   22289,
+   22290,
+   22291,
+   22292,
+   22293,
    22551,
    22552,
    22553,
@@ -4320,8 +4334,8 @@
   "mobsAbsent": []
  },
  "client": {
-  "manifestSha256": "2265a49b3e096766a6b155e61bd99e13be7f786add0c95e6d8267d8b54af2708",
-  "manifestRows": 490467
+  "manifestSha256": "4f711edb27e9e74bbafbcdb0191e5624d066ff68a70ea456f034cffede5227a6",
+  "manifestRows": 490525
  },
  "selectionSha256": "6bdf604011fb4b4f9f5b0e151b8ce6c3c981c25b477a473c19c019a54f97c9d6",
  "world": {
@@ -33441,6 +33455,20 @@
    22277,
    22278,
    22279,
+   22280,
+   22281,
+   22282,
+   22283,
+   22284,
+   22285,
+   22286,
+   22287,
+   22288,
+   22289,
+   22290,
+   22291,
+   22292,
+   22293,
    22551,
    22552,
    22553,
@@ -34811,6 +34839,21 @@
    19367,
    19368,
    19369,
+   19370,
+   19371,
+   19372,
+   19373,
+   19374,
+   19375,
+   19376,
+   19377,
+   19378,
+   19379,
+   19380,
+   19381,
+   19382,
+   19383,
+   19384,
    20353,
    20355,
    20357,
@@ -36706,6 +36749,8 @@
    "data/sprite/npc/tw_05718.spr",
    "data/sprite/npc/tw_05879.act",
    "data/sprite/npc/tw_05879.spr",
+   "data/sprite/npc/tw_05879_walk.act",
+   "data/sprite/npc/tw_05879_walk.spr",
    "data/sprite/npc/tw_05882.act",
    "data/sprite/npc/tw_05882.spr",
    "data/sprite/npc/tw_05891.act",
@@ -36798,32 +36843,56 @@
    "data/sprite/npc/tw_12648.spr",
    "data/sprite/npc/tw_13202.act",
    "data/sprite/npc/tw_13202.spr",
+   "data/sprite/npc/tw_13202_walk.act",
+   "data/sprite/npc/tw_13202_walk.spr",
    "data/sprite/npc/tw_2000000.act",
    "data/sprite/npc/tw_2000000.spr",
+   "data/sprite/npc/tw_2000000_walk.act",
+   "data/sprite/npc/tw_2000000_walk.spr",
    "data/sprite/npc/tw_2000001.act",
    "data/sprite/npc/tw_2000001.spr",
+   "data/sprite/npc/tw_2000001_walk.act",
+   "data/sprite/npc/tw_2000001_walk.spr",
    "data/sprite/npc/tw_2000002.act",
    "data/sprite/npc/tw_2000002.spr",
+   "data/sprite/npc/tw_2000002_walk.act",
+   "data/sprite/npc/tw_2000002_walk.spr",
    "data/sprite/npc/tw_2000003.act",
    "data/sprite/npc/tw_2000003.spr",
+   "data/sprite/npc/tw_2000003_walk.act",
+   "data/sprite/npc/tw_2000003_walk.spr",
    "data/sprite/npc/tw_2000004.act",
    "data/sprite/npc/tw_2000004.spr",
    "data/sprite/npc/tw_2000005.act",
    "data/sprite/npc/tw_2000005.spr",
+   "data/sprite/npc/tw_2000005_walk.act",
+   "data/sprite/npc/tw_2000005_walk.spr",
    "data/sprite/npc/tw_2000006.act",
    "data/sprite/npc/tw_2000006.spr",
+   "data/sprite/npc/tw_2000006_walk.act",
+   "data/sprite/npc/tw_2000006_walk.spr",
    "data/sprite/npc/tw_2000007.act",
    "data/sprite/npc/tw_2000007.spr",
+   "data/sprite/npc/tw_2000007_walk.act",
+   "data/sprite/npc/tw_2000007_walk.spr",
    "data/sprite/npc/tw_2000008.act",
    "data/sprite/npc/tw_2000008.spr",
+   "data/sprite/npc/tw_2000008_walk.act",
+   "data/sprite/npc/tw_2000008_walk.spr",
    "data/sprite/npc/tw_2000009.act",
    "data/sprite/npc/tw_2000009.spr",
+   "data/sprite/npc/tw_2000009_walk.act",
+   "data/sprite/npc/tw_2000009_walk.spr",
    "data/sprite/npc/tw_2000010.act",
    "data/sprite/npc/tw_2000010.spr",
+   "data/sprite/npc/tw_2000010_walk.act",
+   "data/sprite/npc/tw_2000010_walk.spr",
    "data/sprite/npc/tw_2000011.act",
    "data/sprite/npc/tw_2000011.spr",
    "data/sprite/npc/tw_2000012.act",
    "data/sprite/npc/tw_2000012.spr",
+   "data/sprite/npc/tw_2000012_walk.act",
+   "data/sprite/npc/tw_2000012_walk.spr",
    "data/sprite/npc/tw_2000013.act",
    "data/sprite/npc/tw_2000013.spr",
    "data/sprite/npc/tw_2000013w.act",
@@ -36838,6 +36907,8 @@
    "data/sprite/npc/tw_2000017.spr",
    "data/sprite/npc/tw_2000018.act",
    "data/sprite/npc/tw_2000018.spr",
+   "data/sprite/npc/tw_2000018_walk.act",
+   "data/sprite/npc/tw_2000018_walk.spr",
    "data/sprite/npc/tw_36211.act",
    "data/sprite/npc/tw_36211.spr",
    "data/sprite/npc/tw_36987.act",
@@ -36848,6 +36919,8 @@
    "data/sprite/npc/tw_36989.spr",
    "data/sprite/npc/tw_36990.act",
    "data/sprite/npc/tw_36990.spr",
+   "data/sprite/npc/tw_36990_walk.act",
+   "data/sprite/npc/tw_36990_walk.spr",
    "data/sprite/npc/tw_37037.act",
    "data/sprite/npc/tw_37037.spr",
    "data/sprite/npc/tw_40774.act",
@@ -38229,6 +38302,34 @@
    "data/sprite/¸ó½ºÅÍ/tristan_3rd.spr",
    "data/sprite/¸ó½ºÅÍ/turtle_general.act",
    "data/sprite/¸ó½ºÅÍ/turtle_general.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2000000.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2000000.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2000001.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2000001.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2000002.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2000002.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2000003.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2000003.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2000004.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2000004.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2000005.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2000005.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2000006.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2000006.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2000007.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2000007.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2000008.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2000008.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2000009.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2000009.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2000010.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2000010.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2000011.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2000011.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2000012.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2000012.spr",
+   "data/sprite/¸ó½ºÅÍ/tw_2000013.act",
+   "data/sprite/¸ó½ºÅÍ/tw_2000013.spr",
    "data/sprite/¸ó½ºÅÍ/tw_2100003.act",
    "data/sprite/¸ó½ºÅÍ/tw_2100003.spr",
    "data/sprite/¸ó½ºÅÍ/tw_2100005.act",
@@ -161873,6 +161974,21 @@
     "19367": "tw_47873",
     "19368": "tw_52782",
     "19369": "tw_60955",
+    "19370": "tw_2000001_walk",
+    "19371": "tw_2000005_walk",
+    "19372": "tw_2000009_walk",
+    "19373": "tw_2000012_walk",
+    "19374": "tw_2000007_walk",
+    "19375": "tw_2000000_walk",
+    "19376": "tw_2000003_walk",
+    "19377": "tw_2000006_walk",
+    "19378": "tw_2000010_walk",
+    "19379": "tw_2000008_walk",
+    "19380": "tw_2000002_walk",
+    "19381": "tw_2000018_walk",
+    "19382": "tw_13202_walk",
+    "19383": "tw_36990_walk",
+    "19384": "tw_05879_walk",
     "20695": "tw_2100044",
     "20736": "tw_2100038",
     "20738": "tw_2100187",
@@ -162806,7 +162922,21 @@
     "22276": "tw_2100092",
     "22277": "tw_2105165",
     "22278": "tw_2105166",
-    "22279": "tw_2100697"
+    "22279": "tw_2100697",
+    "22280": "tw_2000000",
+    "22281": "tw_2000001",
+    "22282": "tw_2000002",
+    "22283": "tw_2000003",
+    "22284": "tw_2000007",
+    "22285": "tw_2000008",
+    "22286": "tw_2000009",
+    "22287": "tw_2000010",
+    "22288": "tw_2000004",
+    "22289": "tw_2000005",
+    "22290": "tw_2000006",
+    "22291": "tw_2000011",
+    "22292": "tw_2000012",
+    "22293": "tw_2000013"
    }
   }
  },
@@ -170665,10 +170795,10 @@
   ]
  },
  "runtimeDir": "public/ro/client/rbl",
- "treeSha256": "808fd4d7046b475813477cdc5033e2d381dca07912791aa72ef817bf069b670d",
- "fileCount": 109196,
- "objectCount": 77645,
- "totalBytes": 10071712556,
+ "treeSha256": "27621e6eb1b55f9639acdf7e8a1eec889ac1581dd600b3fab7614433f337d786",
+ "fileCount": 109254,
+ "objectCount": 77703,
+ "totalBytes": 10084456087,
  "missing": [],
  "files": [
   {
@@ -279146,6 +279276,20 @@
    "sha256": "9f740c697dca16ab4c504080411ebd828ba8b6ec9847361eb2eca6bd0e157129"
   },
   {
+   "key": "data/sprite/npc/tw_05879_walk.act",
+   "path": "data/sprite/npc/tw_05879_walk.act",
+   "source": "tw-dec2026",
+   "bytes": 59284,
+   "sha256": "7ae1390cf90585801f9b96d4851ffe246ac97dc42554e235111f9e0d33cb35de"
+  },
+  {
+   "key": "data/sprite/npc/tw_05879_walk.spr",
+   "path": "data/sprite/npc/tw_05879_walk.spr",
+   "source": "tw-dec2026",
+   "bytes": 80638,
+   "sha256": "509ac445df4ccca67463329c3896e6f79a0d508a25aad5d2c2cf23f8fc986f1e"
+  },
+  {
    "key": "data/sprite/npc/tw_05882.act",
    "path": "data/sprite/npc/tw_05882.act",
    "source": "tw-dec2026",
@@ -279790,6 +279934,20 @@
    "sha256": "9b817f1d5bd6e9d7b834aa969a37efeb86e056d784fef5f983cb8287b88da248"
   },
   {
+   "key": "data/sprite/npc/tw_13202_walk.act",
+   "path": "data/sprite/npc/tw_13202_walk.act",
+   "source": "tw-dec2026",
+   "bytes": 24860,
+   "sha256": "e8bd95b7cda0428a1952de695f0838203ba2f6540c22f76b6434abc3945ff08f"
+  },
+  {
+   "key": "data/sprite/npc/tw_13202_walk.spr",
+   "path": "data/sprite/npc/tw_13202_walk.spr",
+   "source": "tw-dec2026",
+   "bytes": 222895,
+   "sha256": "4d5272a4387713f36181fa73b75054feebb8d0383e4a115d65e15aaf03200334"
+  },
+  {
    "key": "data/sprite/npc/tw_2000000.act",
    "path": "data/sprite/npc/tw_2000000.act",
    "source": "tw-dec2026",
@@ -279802,6 +279960,20 @@
    "source": "tw-dec2026",
    "bytes": 97484,
    "sha256": "997f1eb2f6356a8f878487c9149233e23561c738461195728ebaef43bd91ece3"
+  },
+  {
+   "key": "data/sprite/npc/tw_2000000_walk.act",
+   "path": "data/sprite/npc/tw_2000000_walk.act",
+   "source": "tw-dec2026",
+   "bytes": 30372,
+   "sha256": "b373d402b9c174c0b9f6bad3a8ce906f3a3338c85fd1d6e7f6cb204ee3b846a3"
+  },
+  {
+   "key": "data/sprite/npc/tw_2000000_walk.spr",
+   "path": "data/sprite/npc/tw_2000000_walk.spr",
+   "source": "tw-dec2026",
+   "bytes": 231818,
+   "sha256": "7efcfb52437f9b7d7408c1a84d1cfa99eeebefccdb7a0efb0efcc5dd2aabc7ee"
   },
   {
    "key": "data/sprite/npc/tw_2000001.act",
@@ -279818,6 +279990,20 @@
    "sha256": "2c8670f97d73b2fd8cdbae34c2973059fdcd46642856ed3ce430759fefc0ddba"
   },
   {
+   "key": "data/sprite/npc/tw_2000001_walk.act",
+   "path": "data/sprite/npc/tw_2000001_walk.act",
+   "source": "tw-dec2026",
+   "bytes": 27356,
+   "sha256": "68758d560cf0be31d16d6fb965a80023f4a9493cb0c4027c8d48b7bd5e3909e3"
+  },
+  {
+   "key": "data/sprite/npc/tw_2000001_walk.spr",
+   "path": "data/sprite/npc/tw_2000001_walk.spr",
+   "source": "tw-dec2026",
+   "bytes": 215516,
+   "sha256": "d83ee84b6390767a45aade840707592962065f5ff2b68d6475dc0dbec79ba9da"
+  },
+  {
    "key": "data/sprite/npc/tw_2000002.act",
    "path": "data/sprite/npc/tw_2000002.act",
    "source": "tw-dec2026",
@@ -279832,6 +280018,20 @@
    "sha256": "a5bd3f78e644c6feea1f950ea903f2a162ab4efc711e1306932992e68a27f047"
   },
   {
+   "key": "data/sprite/npc/tw_2000002_walk.act",
+   "path": "data/sprite/npc/tw_2000002_walk.act",
+   "source": "tw-dec2026",
+   "bytes": 26420,
+   "sha256": "a265cea571bfef8157f51c4d9d14d57dc7552e4a5a7ddb4dbf51bf386c3a2d88"
+  },
+  {
+   "key": "data/sprite/npc/tw_2000002_walk.spr",
+   "path": "data/sprite/npc/tw_2000002_walk.spr",
+   "source": "tw-dec2026",
+   "bytes": 210517,
+   "sha256": "0d5628708cc98e28872cfdaaf5d18de4c49800a5eec45736ca1310afc2d9b57e"
+  },
+  {
    "key": "data/sprite/npc/tw_2000003.act",
    "path": "data/sprite/npc/tw_2000003.act",
    "source": "tw-dec2026",
@@ -279844,6 +280044,20 @@
    "source": "tw-dec2026",
    "bytes": 81407,
    "sha256": "94d1bea909df004ea8d5cafeca7324e52ab3211d98f1a0184c3f0c21a4a6b3b2"
+  },
+  {
+   "key": "data/sprite/npc/tw_2000003_walk.act",
+   "path": "data/sprite/npc/tw_2000003_walk.act",
+   "source": "tw-dec2026",
+   "bytes": 38796,
+   "sha256": "4b3ae20ae1ce8cc4806b5ad8d998b9cd6959133baa34308bc42c150b67f67463"
+  },
+  {
+   "key": "data/sprite/npc/tw_2000003_walk.spr",
+   "path": "data/sprite/npc/tw_2000003_walk.spr",
+   "source": "tw-dec2026",
+   "bytes": 201851,
+   "sha256": "e92f329584c4c97bef28f01b473b62ecdcdc09dc7a9a8a490cfb340853b64fa3"
   },
   {
    "key": "data/sprite/npc/tw_2000004.act",
@@ -279874,6 +280088,20 @@
    "sha256": "d85638750f4131341b2dbbcfa4e074cfeb84f8c09676ad986e6cd95341d3cf65"
   },
   {
+   "key": "data/sprite/npc/tw_2000005_walk.act",
+   "path": "data/sprite/npc/tw_2000005_walk.act",
+   "source": "tw-dec2026",
+   "bytes": 40148,
+   "sha256": "4136c9f374a1d4c80482917a13c7371ed400a44a1aff1355558d81f37bf5eb62"
+  },
+  {
+   "key": "data/sprite/npc/tw_2000005_walk.spr",
+   "path": "data/sprite/npc/tw_2000005_walk.spr",
+   "source": "tw-dec2026",
+   "bytes": 195162,
+   "sha256": "78ba50a4f78d4da5e1d12631989966d787a651837f1f1dca65c8a7753cdadcc7"
+  },
+  {
    "key": "data/sprite/npc/tw_2000006.act",
    "path": "data/sprite/npc/tw_2000006.act",
    "source": "tw-dec2026",
@@ -279886,6 +280114,20 @@
    "source": "tw-dec2026",
    "bytes": 127208,
    "sha256": "2dd73ae9052662fca1925c10cb17b7c42e570dccd602c1d36d4236107f6450cb"
+  },
+  {
+   "key": "data/sprite/npc/tw_2000006_walk.act",
+   "path": "data/sprite/npc/tw_2000006_walk.act",
+   "source": "tw-dec2026",
+   "bytes": 25484,
+   "sha256": "48370e482f0c53edd46653e4eae1beed572d4a2eadcdad5b43e3158d78cb80bd"
+  },
+  {
+   "key": "data/sprite/npc/tw_2000006_walk.spr",
+   "path": "data/sprite/npc/tw_2000006_walk.spr",
+   "source": "tw-dec2026",
+   "bytes": 223580,
+   "sha256": "95283a6235da03c5e3c799e802b6a3df266d6c8f52c354a57cc6d1fc4ecfa1e4"
   },
   {
    "key": "data/sprite/npc/tw_2000007.act",
@@ -279902,6 +280144,20 @@
    "sha256": "5f5290d01e8d529206b458510548b4375ebca5c7e9d6cd3fa00b2dca16ba2a17"
   },
   {
+   "key": "data/sprite/npc/tw_2000007_walk.act",
+   "path": "data/sprite/npc/tw_2000007_walk.act",
+   "source": "tw-dec2026",
+   "bytes": 31412,
+   "sha256": "71859d7d278ca7b5a6c1f54108c76aed9372210e3986815e8d7f6034f1c976ae"
+  },
+  {
+   "key": "data/sprite/npc/tw_2000007_walk.spr",
+   "path": "data/sprite/npc/tw_2000007_walk.spr",
+   "source": "tw-dec2026",
+   "bytes": 177978,
+   "sha256": "e56d3fc552b9125d6e79a20ee1b586eb3e8049631b3ccf8a18593c17c52d7b5d"
+  },
+  {
    "key": "data/sprite/npc/tw_2000008.act",
    "path": "data/sprite/npc/tw_2000008.act",
    "source": "tw-dec2026",
@@ -279914,6 +280170,20 @@
    "source": "tw-dec2026",
    "bytes": 120252,
    "sha256": "07d5f72e212304f1e1da724db6349a450c093b8cd5c26d326937fcd546308611"
+  },
+  {
+   "key": "data/sprite/npc/tw_2000008_walk.act",
+   "path": "data/sprite/npc/tw_2000008_walk.act",
+   "source": "tw-dec2026",
+   "bytes": 36508,
+   "sha256": "ed0780ff408b22bfee9c6649694f9897355b4118e931242e1a9a1f7dbb942225"
+  },
+  {
+   "key": "data/sprite/npc/tw_2000008_walk.spr",
+   "path": "data/sprite/npc/tw_2000008_walk.spr",
+   "source": "tw-dec2026",
+   "bytes": 240461,
+   "sha256": "27dd4abd2c46ac98cc9f719ebb544aa204eabb93af73c96512eadc3a70191f04"
   },
   {
    "key": "data/sprite/npc/tw_2000009.act",
@@ -279930,6 +280200,20 @@
    "sha256": "620dae9c432a069fb8bd52aeb04d8ea78dabfd41baa8a0c6c7b2c892e3b7cb3a"
   },
   {
+   "key": "data/sprite/npc/tw_2000009_walk.act",
+   "path": "data/sprite/npc/tw_2000009_walk.act",
+   "source": "tw-dec2026",
+   "bytes": 64588,
+   "sha256": "fa1490343db9e937c2b59783d15145365f167588ca563242f2708c2928ace9c2"
+  },
+  {
+   "key": "data/sprite/npc/tw_2000009_walk.spr",
+   "path": "data/sprite/npc/tw_2000009_walk.spr",
+   "source": "tw-dec2026",
+   "bytes": 291541,
+   "sha256": "ecfc999ca9df455892bd652d7b8b4f79578932220b215e3bdf563e7f6d7f902a"
+  },
+  {
    "key": "data/sprite/npc/tw_2000010.act",
    "path": "data/sprite/npc/tw_2000010.act",
    "source": "tw-dec2026",
@@ -279942,6 +280226,20 @@
    "source": "tw-dec2026",
    "bytes": 60197,
    "sha256": "76a1efa05191ebc68cf6704b476681c1552fa09621c7617604dac18768aca006"
+  },
+  {
+   "key": "data/sprite/npc/tw_2000010_walk.act",
+   "path": "data/sprite/npc/tw_2000010_walk.act",
+   "source": "tw-dec2026",
+   "bytes": 29332,
+   "sha256": "20046257873816258def45079b28cc552a499f1d24b45e18ec9edc3e824c74be"
+  },
+  {
+   "key": "data/sprite/npc/tw_2000010_walk.spr",
+   "path": "data/sprite/npc/tw_2000010_walk.spr",
+   "source": "tw-dec2026",
+   "bytes": 171615,
+   "sha256": "03046fb28e175db09872c8b410fd4fe4f77ad6f17dfa62373bbdd56187fa0645"
   },
   {
    "key": "data/sprite/npc/tw_2000011.act",
@@ -279970,6 +280268,20 @@
    "source": "tw-dec2026",
    "bytes": 237758,
    "sha256": "406edd755c069224e9419004efb154b65a4518b4a76dee1ec8a72613d0ca65fd"
+  },
+  {
+   "key": "data/sprite/npc/tw_2000012_walk.act",
+   "path": "data/sprite/npc/tw_2000012_walk.act",
+   "source": "tw-dec2026",
+   "bytes": 61884,
+   "sha256": "f746a8b16fc2bbce127a0bef12ecc893427f55a3c1fa9d572cb52f09ae4a5e8c"
+  },
+  {
+   "key": "data/sprite/npc/tw_2000012_walk.spr",
+   "path": "data/sprite/npc/tw_2000012_walk.spr",
+   "source": "tw-dec2026",
+   "bytes": 345045,
+   "sha256": "ce3e5905d93b6fd64b3ccb3630059d44946ce0952499fd1fcc5012a086b6b4da"
   },
   {
    "key": "data/sprite/npc/tw_2000013.act",
@@ -280070,6 +280382,20 @@
    "sha256": "abfb06de96f38a34edba6964f8ead25b3587cd6ab5bd589efd0a5982462a6f1c"
   },
   {
+   "key": "data/sprite/npc/tw_2000018_walk.act",
+   "path": "data/sprite/npc/tw_2000018_walk.act",
+   "source": "tw-dec2026",
+   "bytes": 46388,
+   "sha256": "b723ee6088608221e67114d1225584717f00bd621f5b31a51825e934360ac9a1"
+  },
+  {
+   "key": "data/sprite/npc/tw_2000018_walk.spr",
+   "path": "data/sprite/npc/tw_2000018_walk.spr",
+   "source": "tw-dec2026",
+   "bytes": 212125,
+   "sha256": "d3ac0f2cbbff304354c8c249db38c2b40a45b9db15cc1cfbc85d68c315eb3591"
+  },
+  {
    "key": "data/sprite/npc/tw_36211.act",
    "path": "data/sprite/npc/tw_36211.act",
    "source": "tw-dec2026",
@@ -280138,6 +280464,20 @@
    "source": "tw-dec2026",
    "bytes": 30346,
    "sha256": "a1d4e0578a53190baf298f8f5dd8f5014ec06a73f320541cd3ab188135b6dd38"
+  },
+  {
+   "key": "data/sprite/npc/tw_36990_walk.act",
+   "path": "data/sprite/npc/tw_36990_walk.act",
+   "source": "tw-dec2026",
+   "bytes": 10196,
+   "sha256": "5f2e84e28ad7a67404c92389ab38bece95d40f0bbbd8c6d7ade9cdb4308f1945"
+  },
+  {
+   "key": "data/sprite/npc/tw_36990_walk.spr",
+   "path": "data/sprite/npc/tw_36990_walk.spr",
+   "source": "tw-dec2026",
+   "bytes": 160869,
+   "sha256": "346a17c484d93002dc26e23e8f9448ca78cc8e894492944446424153a186e752"
   },
   {
    "key": "data/sprite/npc/tw_37037.act",
@@ -725617,6 +725957,202 @@
    "source": "data0.grf",
    "bytes": 214690,
    "sha256": "7bb045c5cb8b1079ae6cb9915b838a09dcc21b23e5b58703d4efee165f1de979"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000000.act",
+   "path": "data/sprite/몬스터/tw_2000000.act",
+   "source": "tw-dec2026",
+   "bytes": 41220,
+   "sha256": "0a5bc10dbc9d0b0e5c10e1b04610d4fde1e6ef40c6527cdb1bb56a5d7ef61482"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000000.spr",
+   "path": "data/sprite/몬스터/tw_2000000.spr",
+   "source": "tw-dec2026",
+   "bytes": 434257,
+   "sha256": "e3edf066b9bbe4fa0c907fa9f13a367e7f7472083d99001e95ab7a16284a4a34"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000001.act",
+   "path": "data/sprite/몬스터/tw_2000001.act",
+   "source": "tw-dec2026",
+   "bytes": 33108,
+   "sha256": "a8c82c662ee69c10d258f37371c7da8c110c6e379d093edd6e6fa4a165023913"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000001.spr",
+   "path": "data/sprite/몬스터/tw_2000001.spr",
+   "source": "tw-dec2026",
+   "bytes": 541537,
+   "sha256": "e97ed4a9719d15b2df76bc6851316628683a56c545525a0022ba857f28c43d8b"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000002.act",
+   "path": "data/sprite/몬스터/tw_2000002.act",
+   "source": "tw-dec2026",
+   "bytes": 38932,
+   "sha256": "e627755b912a68d5c3d5225bc63bebde516d7001e08c8d2dd2b878a17a9eee8b"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000002.spr",
+   "path": "data/sprite/몬스터/tw_2000002.spr",
+   "source": "tw-dec2026",
+   "bytes": 473198,
+   "sha256": "34a66bf66bc5e616a4639169568569176ffb2a467569d66a78454bebcb9ee88a"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000003.act",
+   "path": "data/sprite/몬스터/tw_2000003.act",
+   "source": "tw-dec2026",
+   "bytes": 35604,
+   "sha256": "2111f7059dccb45be12746bb70d757cc4105b5a83cbea36e444a84a7e5b2ea6e"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000003.spr",
+   "path": "data/sprite/몬스터/tw_2000003.spr",
+   "source": "tw-dec2026",
+   "bytes": 471361,
+   "sha256": "0fed749b3eefd6da9939e0beb62d78ab96bbbc41e7aa5f8b7b33bbd1e6fae691"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000004.act",
+   "path": "data/sprite/몬스터/tw_2000004.act",
+   "source": "tw-dec2026",
+   "bytes": 38100,
+   "sha256": "eb3386137142fef98b01f0204aeb671f61664441cc084c78e514d7d6ce37d08f"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000004.spr",
+   "path": "data/sprite/몬스터/tw_2000004.spr",
+   "source": "tw-dec2026",
+   "bytes": 345305,
+   "sha256": "37422af8efffc8ed76305e245e6dd3f1b31aa7049bb4e60f4f552cab9430018a"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000005.act",
+   "path": "data/sprite/몬스터/tw_2000005.act",
+   "source": "tw-dec2026",
+   "bytes": 56404,
+   "sha256": "2ff80769da77a4c121f5364e9e1885cd755817c102a7cbf14e9d980ecd5e25ba"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000005.spr",
+   "path": "data/sprite/몬스터/tw_2000005.spr",
+   "source": "tw-dec2026",
+   "bytes": 390580,
+   "sha256": "2b580765cfe5b53014adf74d884ed39ae67a6b2e71f1a6ee7416495443bb0376"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000006.act",
+   "path": "data/sprite/몬스터/tw_2000006.act",
+   "source": "tw-dec2026",
+   "bytes": 44756,
+   "sha256": "072a04aa3ae8287d57b162af374f6b777e107e26674c1eccf49dd53100959522"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000006.spr",
+   "path": "data/sprite/몬스터/tw_2000006.spr",
+   "source": "tw-dec2026",
+   "bytes": 388333,
+   "sha256": "7bab97cadddaa6da5ee19d4faa2e046cca06f9cdab6d03353c994a65204f3e89"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000007.act",
+   "path": "data/sprite/몬스터/tw_2000007.act",
+   "source": "tw-dec2026",
+   "bytes": 44756,
+   "sha256": "97fedec906ee9d315ac0554f6a9e60234f5587c18b4dfa0333e4428a3bba7fdf"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000007.spr",
+   "path": "data/sprite/몬스터/tw_2000007.spr",
+   "source": "tw-dec2026",
+   "bytes": 368788,
+   "sha256": "c1582f44e71f876602ef21c4bbbc449530421dce2c42e0f613206e96f234b585"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000008.act",
+   "path": "data/sprite/몬스터/tw_2000008.act",
+   "source": "tw-dec2026",
+   "bytes": 43092,
+   "sha256": "10954399e2940dc1d697a508471c81c2582c2323e032c55fcd7d6801f218f310"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000008.spr",
+   "path": "data/sprite/몬스터/tw_2000008.spr",
+   "source": "tw-dec2026",
+   "bytes": 280531,
+   "sha256": "924c118b153601d9ce6bc066db8b6ec86161e653cb0258d4cdd7f37d9c5c55bc"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000009.act",
+   "path": "data/sprite/몬스터/tw_2000009.act",
+   "source": "tw-dec2026",
+   "bytes": 38100,
+   "sha256": "b5d62b75df654bcbe0e2801e2b2428956ba04322e77747444104ccdf9908e496"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000009.spr",
+   "path": "data/sprite/몬스터/tw_2000009.spr",
+   "source": "tw-dec2026",
+   "bytes": 400046,
+   "sha256": "95142c6881593f66c0555e4a54a1621e7a5d3cb206966ab231364c7cc23690fb"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000010.act",
+   "path": "data/sprite/몬스터/tw_2000010.act",
+   "source": "tw-dec2026",
+   "bytes": 43924,
+   "sha256": "c665254f430899c73f239bfc71a3bda1120a530a1f133fdb13b8496aa104f780"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000010.spr",
+   "path": "data/sprite/몬스터/tw_2000010.spr",
+   "source": "tw-dec2026",
+   "bytes": 465952,
+   "sha256": "6d726ffc760dd5e95d45d5b9ff6dfef9bbc20622169089523f3e9b8bd2078ad5"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000011.act",
+   "path": "data/sprite/몬스터/tw_2000011.act",
+   "source": "tw-dec2026",
+   "bytes": 35604,
+   "sha256": "fcc385389d6c15bc7f3561bc0f32bca6c32c5f44236a0aeb01f986c5f42b2b61"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000011.spr",
+   "path": "data/sprite/몬스터/tw_2000011.spr",
+   "source": "tw-dec2026",
+   "bytes": 815639,
+   "sha256": "5d80889fa7fd9bd401e1678f715a52e121ddbd6efb5b29d2608a3dfd7905e347"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000012.act",
+   "path": "data/sprite/몬스터/tw_2000012.act",
+   "source": "tw-dec2026",
+   "bytes": 47252,
+   "sha256": "814f934b750dfd229a1c91ef290d61893a636ccb91d81bf7eaec1459fb20a9ac"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000012.spr",
+   "path": "data/sprite/몬스터/tw_2000012.spr",
+   "source": "tw-dec2026",
+   "bytes": 418310,
+   "sha256": "1dfd907cb3ff47fddc63d5d8224a29d2d7c4e49c17ffea95b4e02234c5981593"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000013.act",
+   "path": "data/sprite/몬스터/tw_2000013.act",
+   "source": "tw-dec2026",
+   "bytes": 36436,
+   "sha256": "5b8a3229248b08e73a2d7a5b349a889551749fefd3aada955ca30f7a79ed043c"
+  },
+  {
+   "key": "data/sprite/¸ó½ºÅÍ/tw_2000013.spr",
+   "path": "data/sprite/몬스터/tw_2000013.spr",
+   "source": "tw-dec2026",
+   "bytes": 2637767,
+   "sha256": "8224e760aeee048294391e4c7faed5ed33691a4d7509c6df1abc33e4d398ef9c"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2100003.act",

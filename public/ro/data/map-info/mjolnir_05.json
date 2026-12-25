@@ -394,7 +394,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61199,
+          "aegisName": "TW_Card_C199",
+          "name": "多哈龍卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由多哈龍掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 138,
@@ -426,7 +439,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61200,
+          "aegisName": "TW_Card_C200",
+          "name": "特使蜻蜓卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由特使蜻蜓掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 138,
@@ -604,7 +630,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61049,
+          "aegisName": "TW_Card_C049",
+          "name": "懶惰的狸貓卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由懶惰的狸貓掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 158,

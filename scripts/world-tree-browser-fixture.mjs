@@ -166,6 +166,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
       hair: state.hair ?? 1, hairColor: state.hairColor ?? 0, sex: 'M',
       str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, statusPoint: 0},
     derived: {map: state.map, playerX: state.x, playerY: state.y, hp: 100, maxHp: 100, sp: 50, maxSp: 50, players: []},
+    ...(state.hunting ? {inventoryGeneration: state.gen, automationNative: {charId: 9, epoch: 'fixture', revision: state.rev}} : {}), // state-delta.js project(): which push the bag is of
     partial: true, running: false, kills: 0, deaths: 0, baseExpGained: 0, jobExpGained: 0,
     inventory: state.inventory.map(r => ({...r, itemIdentity: withIdentity(r), inventoryGeneration: r.inventoryGeneration ?? state.gen})), equipment: [], items: [], world: [], supplyCycle: null, grindTarget: null,
     // Dashboard projection for a G8L-108 character: onboarding retired and reported complete.

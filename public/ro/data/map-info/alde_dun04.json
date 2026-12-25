@@ -294,7 +294,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61096,
+          "aegisName": "TW_Card_C096",
+          "name": "暗影卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "輔助\n天翼之鍊的怪物卡片。\n由暗影掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 180,
@@ -403,7 +416,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61247,
+          "aegisName": "TW_Card_C247",
+          "name": "光斑卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由光斑掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 188,

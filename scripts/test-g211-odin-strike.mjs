@@ -70,6 +70,12 @@ test('伺服器收據解碼：三位元組傷害、爆擊遮罩、免疫的王�
   const dmg = [[1, 2, 3, 4, 5, 6, 7, 8, 9, 70000], [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]], hits = Buffer.from(dmg.flat().flatMap(v => [v >> 16, v >> 8 & 255, v & 255])).toString('base64'), total = dmg.flat().reduce((a, b) => a + b, 0), d = strikeReceipt({ ms: 6920, total, ids: [11, 12], crit: [0b1000000001, 0], hits, miss: [99] });
   assert.equal(badDamage(d), null); assert.deepEqual(d.mobs[0].hits.map(h => h.dmg), dmg[0]); assert.deepEqual(d.mobs[0].hits.map(h => h.crit), [true, ...Array(8).fill(false), true]); assert.deepEqual(d.mobs[2], { id: 99, dead: false, hits: [{ dmg: 0, crit: false }] }); assert.equal(strikeReceipt({ ids: [1], hits: 'AAAA', crit: [0], total: 0 }), null); assert.equal(strikeReceipt(null), null);
 });
+test('天翼主角在刀下：只跳一個 1、不倒，算進總傷害；多過 1 或倒下的單段收據仍不收', () => {
+  const d = strikeReceipt({ ms: 6920, total: 55, ids: [11], crit: [0], hits: Buffer.from([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].flatMap(v => [0, 0, v])).toString('base64'), miss: [99], one: [77] });
+  assert.equal(badDamage(d), null); assert.equal(d.total, 56); assert.deepEqual(d.mobs.at(-1), { id: 77, dead: false, hits: [{ dmg: 1, crit: false }] }); assert.equal(d.mobs.length, 3);
+  const only = hit => ({ total: hit.dmg, mobs: [{ id: 1, dead: hit.dead, hits: [{ dmg: hit.dmg, crit: false }] }] });
+  assert.equal(badDamage(only({ dmg: 1, dead: false })), null); assert.notEqual(badDamage(only({ dmg: 2, dead: false })), null); assert.notEqual(badDamage(only({ dmg: 1, dead: true })), null);
+});
 test('每隻的每一段都跳、一段不少；沿刀由起筆掃到收筆；先僵直 0.1 秒；全部在中文總傷害出場前跳完（R16-1、R30）', () => {
   for (const [, T] of TEMPOS) for (const n of [1, 12, 60]) { const [d, at] = fakeHit(n), p = planNumbers(d, at, K.rng(4), { roll: T.roll }); assert.equal(p.list.length, n * 10); assert.equal(p.list.reduce((s, q) => s + q.dmg, 0), d.total); assert.equal(p.list.filter(q => q.last && q.dead).length, n);
     assert.ok(p.list[0].at >= 100 && p.list.every((q, i) => !i || q.at >= p.list[i - 1].at)); assert.ok(p.list.at(-1).at <= T.roll, `${p.list.at(-1).at}`); if (n > 1) { const avg = id => { const a = p.list.filter(q => q.id === id); return a.reduce((s, q) => s + q.at, 0) / a.length; }; assert.ok(avg(n - 1) > avg(0) + 0.2 * T.roll * (n - 1) / n - 60); } const last = id => p.list.filter(q => q.id === id && q.last); assert.equal(last(0)[0].at, Math.max(...p.list.filter(q => q.id === 0).map(q => q.at)), 'last 真的是最後一段'); }

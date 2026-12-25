@@ -515,7 +515,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61305,
+          "aegisName": "TW_Card_C305",
+          "name": "殭屍麥克斯明卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由殭屍麥克斯明掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 168,
@@ -644,7 +657,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61139,
+          "aegisName": "TW_Card_C139",
+          "name": "庭園-鐮刀守衛卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由庭園-鐮刀守衛掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 172,
@@ -955,7 +981,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61264,
+          "aegisName": "TW_Card_C264",
+          "name": "廢柴殭屍卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由廢柴殭屍掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 238,
@@ -1088,7 +1127,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61305,
+          "aegisName": "TW_Card_C305",
+          "name": "殭屍麥克斯明卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由殭屍麥克斯明掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 244,
@@ -1298,7 +1350,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61306,
+          "aegisName": "TW_Card_C306",
+          "name": "翼魔卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由翼魔掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 248,
@@ -1330,7 +1395,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61264,
+          "aegisName": "TW_Card_C264",
+          "name": "廢柴殭屍卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由廢柴殭屍掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 248,
@@ -1463,7 +1541,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61264,
+          "aegisName": "TW_Card_C264",
+          "name": "廢柴殭屍卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由廢柴殭屍掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 252,
@@ -1588,7 +1679,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61307,
+          "aegisName": "TW_Card_C307",
+          "name": "精英石巨人卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由精英石巨人掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 268,

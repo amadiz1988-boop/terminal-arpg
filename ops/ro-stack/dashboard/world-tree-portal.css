@@ -2,7 +2,8 @@
 .legacy-retired, .legacy-retired[hidden] { display: none !important; }
 /* World Tree home (12/24): one sheet of the shared glass (liquid-glass.css .lg-panel), the only blur on the page. On it, each service card (the field fill and .lg-rim, no blur of its own)
  * shows the character on duty (world-tree-home.mjs); only the corner under the text is darkened. */
-.world-tree-window { position: relative; margin-bottom: 52px; } /* scrolled to the end, the chat key is below the last card */
+.world-tree-window { position: relative; }
+@media (min-width: 721px) { .world-tree-window { margin-bottom: 52px; } } /* scrolled to the end, the chat key is below the last card; on a phone every page leaves that row (mobile-nav.css) */
 .world-tree-portal { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(84px, auto); gap: 8px; padding: 12px; }
 .world-tree-portal > h2 { margin: 0; align-self: center; padding-left: 4px; color: #fff; font-size: 20px; }
 #game .world-tree-portal > button { position: relative; display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; min-height: 84px; overflow: hidden; margin: 0; padding: 10px 12px;
@@ -81,6 +82,8 @@
 .trade-list:not(#x.x) .trade-part { position: absolute; right: 3px; bottom: 3px; padding: 1px 6px; border-radius: 8px; background: rgb(8 14 32 / 78%); color: #fff; font-size: 12px; }
 .trade-rows[data-group='卡片'] .trade-row:not(:has(.trade-amount)) .trade-name { display: block; margin-top: 4px; font-size: 13px; line-height: 1.25; }
 .trade-list:not(#x.x) .trade-rows[data-group='卡片'] .trade-row:not(:has(.trade-amount)) .trade-count { margin: 0 auto; text-align: center; }
+.trade-icon > .card-kind { position: absolute; z-index: 1; top: -4px; left: -4px; }
+.trade-rows[data-group='卡片'] > .trade-row:not(:has(.trade-amount)) .trade-icon > .card-kind { top: 7px; left: 30px; } /* the tick has the corner */
 .trade-name { overflow-wrap: anywhere; }
 .trade-list:not(#x.x) .trade-count { position: relative; display: block; min-width: 48px; min-height: 18px; border-radius: 0; background: none; color: var(--lg-ink-soft); font-size: 13px; font-weight: 600; text-align: left; text-decoration: underline rgb(255 255 255 / 50%); text-underline-offset: 3px; pointer-events: auto; }
 .trade-count::before { content: ''; position: absolute; inset: -18px -14px -8px -6px; } /* 44 high under the thumb */
@@ -90,7 +93,7 @@
 .trade-list:not(#x.x) .trade-amount button { z-index: 1; font-size: 18px; }
 .trade-amount input { position: relative; z-index: 1; box-sizing: border-box; min-width: 0; width: 100%; height: 44px; border: 1px solid rgb(255 255 255 / 45%); border-radius: 12px; background: var(--lg-field); color: var(--lg-ink); font: 700 18px/1 system-ui, sans-serif; text-align: center; }
 .trade-split { margin: 0; padding: 6px 8px; color: var(--lg-ink-soft); font-size: 13px; }
-.trade-row.locked :is(.trade-tick, .trade-icon) { opacity: .45; }
+:is(.trade-row.locked, .trade-row:has(> .trade-hit:disabled)) :is(.trade-tick, .trade-icon) { opacity: .45; }
 .trade-row.locked .trade-value { grid-column: 4; }
 .trade-star { grid-column: 5; width: 22px; height: 22px; background: var(--lg-ink); clip-path: polygon(50% 4%, 62% 36%, 96% 38%, 69% 59%, 79% 93%, 50% 73%, 21% 93%, 31% 59%, 4% 38%, 38% 36%); }
 .trade-row:not(.locked) > i.trade-star { display: none; }
@@ -119,10 +122,11 @@ button.trade-star[aria-pressed='true']::before { background: var(--lg-ink); opac
   .trade-box { display: grid; grid-template: auto auto minmax(0, 1fr) auto auto / auto 1fr; column-gap: 8px; }
   .trade-box > :is(.trade-tabs, .trade-note, .trade-rows, .trade-sum) { grid-column: 1 / -1; }
   .trade-tabs { grid-row: 1; } .trade-note { grid-row: 2; } .trade-rows { grid-row: 3; } .trade-sum { grid-row: 4; }
-  .trade-box { gap: 5px; }
-  .trade-row { min-height: 44px; margin-bottom: 4px; padding-block: 3px; } /* 五列一屏 */
+  .trade-box { gap: 3px; }
+  .trade-list:not(#x.x) .trade-tabs button { min-height: 40px; }
+  .trade-row { min-height: 44px; margin-bottom: 3px; padding-block: 3px; } /* 五列一屏：375x812 起 */
   .trade-list:not(#x.x) button.trade-star { margin-block: -3px; }
-  .trade-name { line-height: 1.2; }
+  .trade-name { font-size: 14px; line-height: 1.2; }
   .trade-sum b { font-size: 15px; line-height: 20px; }
   .trade-sum { line-height: 20px; } .trade-meter { margin-top: 2px; }
   .trade-bar { display: contents; }

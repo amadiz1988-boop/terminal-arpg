@@ -150,7 +150,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61232,
+          "aegisName": "TW_Card_C232",
+          "name": "殺手娃娃卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由殺手娃娃掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 170,
@@ -336,7 +349,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61233,
+          "aegisName": "TW_Card_C233",
+          "name": "時空守望者卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "輔助\n天翼之鍊的怪物卡片。\n由時空守望者掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 172,
@@ -368,7 +394,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61234,
+          "aegisName": "TW_Card_C234",
+          "name": "腐化的亞玟卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由腐化的亞玟掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 172,
@@ -485,7 +524,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61184,
+          "aegisName": "TW_Card_C184",
+          "name": "怪手卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由怪手掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 178,
@@ -594,7 +646,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61184,
+          "aegisName": "TW_Card_C184",
+          "name": "怪手卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由怪手掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 182,

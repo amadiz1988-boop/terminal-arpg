@@ -50,7 +50,7 @@ it('英雄 contribution shows only Chinese item names', async () => {
     assert.ok(!/[A-Za-z]/.test(await page.locator('.lobby-confirm-text').innerText()));
   }, {...options, configure: async (context: import('playwright').BrowserContext) => {
     // This account fixture has no gacha media route; retain the real product alt/name logic with a decodable icon.
-    await context.route('**/api/gacha/assets/gods/item-icons/gacha-currency.png', route => route.fulfill({contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')}));
+    await context.route('**/api/gacha/assets/gods/item-icons/gacha-currency-72.webp', route => route.fulfill({contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=', 'base64')}));
   }});
 }, 120000);
 

@@ -233,7 +233,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61169,
+          "aegisName": "TW_Card_C169",
+          "name": "虎魚武士卡片（精英）",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由虎魚武士掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 62,
@@ -387,7 +400,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61171,
+          "aegisName": "TW_Card_C171",
+          "name": "鱷魚鳥卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由鱷魚鳥掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 122,
@@ -419,7 +445,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61170,
+          "aegisName": "TW_Card_C170",
+          "name": "史旺蛇卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由史旺蛇掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 122,

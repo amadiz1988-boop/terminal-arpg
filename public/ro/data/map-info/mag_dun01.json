@@ -132,7 +132,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61229,
+          "aegisName": "TW_Card_C229",
+          "name": "嗜血大頭鯊卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由嗜血大頭鯊掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 140,
@@ -233,7 +246,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61274,
+          "aegisName": "TW_Card_C274",
+          "name": "暴怒痞子卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由暴怒痞子掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 204,
@@ -265,7 +291,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61275,
+          "aegisName": "TW_Card_C275",
+          "name": "混沌守衛卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由混沌守衛掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 204,
@@ -419,7 +458,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61083,
+          "aegisName": "TW_Card_C083",
+          "name": "赤血蟻卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由赤血蟻掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 208,
@@ -504,7 +556,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61274,
+          "aegisName": "TW_Card_C274",
+          "name": "暴怒痞子卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由暴怒痞子掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 210,
@@ -629,7 +694,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61276,
+          "aegisName": "TW_Card_C276",
+          "name": "岩漿巨人卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由岩漿巨人掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 214,

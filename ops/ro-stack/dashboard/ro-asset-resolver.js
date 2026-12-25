@@ -263,6 +263,19 @@
     for (const candidate of [...exact, ...loose]) merged.set(candidate.order, candidate);
     return [...merged.values()].sort((a, b) => a.order - b.order).map(({ entry }) => entry);
   }
+  // What a TW monster card is good for (items.json cardType, the first line of its text says it in full): null for an RO card and for one that has no use yet.
+  function cardKind(query) {
+    const row = resolveItem(query);
+    return row?.cardType ? { type: row.cardType, name: row.description.split('\n')[0] } : null;
+  }
+  // The same as a coloured label, 主動 beside a name or 主 in the corner of a cell; a screen reader says 主動技 (game-glass.css .card-kind).
+  function cardKindMark(query, corner = false) {
+    const kind = cardKind(query);
+    if (!kind) return null;
+    const mark = Object.assign(document.createElement('em'), { className: 'card-kind', textContent: kind.name.slice(0, corner ? 1 : 2) });
+    for (const [name, value] of [['data-kind', kind.type], ['role', 'img'], ['aria-label', kind.name]]) mark.setAttribute(name, value);
+    return mark;
+  }
   function resolveItem(query) {
     const runtimeName = typeof query === 'object'
       ? String(query.name ?? '').trim()
@@ -332,7 +345,8 @@
   function lookupItemName(item, aliases) {
     const object = item !== null && typeof item === 'object';
     const id = idKey(object ? item.itemId : item);
-    const runtime = object ? String(item.name ?? '').trim() : id === null ? String(item ?? '').trim() : '';
+    // The server's stand-in for a name it lacks (「道具 #2403」, 「物品 #2403」) is no name: it is asked by ID like the rest.
+    const runtime = object ? String(item.name ?? '').trim().replace(/^(道具|物品) #\d+$/u, '') : id === null ? String(item ?? '').trim() : '';
     const resolved = id !== null || runtime ? resolveItem(object ? item : id ?? runtime) : null;
     if (resolved?.name && hasLetters(resolved.name)) return { name: resolved.name, final: true };
     if (runtime && hasLetters(runtime)) return { name: runtime, final: true };
@@ -509,7 +523,8 @@
     load, reload: () => load(true), version: () => state.version,
     appearanceLookAssets,
     resolveItemIcon, createItemIconImage,
-    resolveItemAsset: resolveItem,
+    twCards: () => [...(state.byItemId?.items.values() ?? [])].filter(entry => entry.cardSet === 'tw').map(entry => ({ itemId: entry.itemId, name: entry.zhHantName })),
+    resolveItemAsset: resolveItem, cardKind, cardKindMark,
     resolveItemName, itemLabel, bindItemName, ensureItemNames, loadItemDescription,
     resolveEquipmentAsset: (query) => resolve('equipment', query),
     resolveSkillAsset: (query) => resolve('skills', query),

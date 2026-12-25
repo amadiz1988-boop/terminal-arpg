@@ -155,7 +155,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61051,
+          "aegisName": "TW_Card_C051",
+          "name": "暴炎蜘蛛卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由暴炎蜘蛛掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 258,
@@ -240,7 +253,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61058,
+          "aegisName": "TW_Card_C058",
+          "name": "閃電蠕蟲卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由閃電蠕蟲掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 260,
@@ -272,7 +298,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61368,
+          "aegisName": "TW_Card_C368",
+          "name": "地獄妖花卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由地獄妖花掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 260,
@@ -357,7 +396,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61083,
+          "aegisName": "TW_Card_C083",
+          "name": "赤血蟻卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由赤血蟻掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 262,
@@ -446,7 +498,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61081,
+          "aegisName": "TW_Card_C081",
+          "name": "拳擊手葛拉斯卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "輔助\n天翼之鍊的怪物卡片。\n由拳擊手葛拉斯掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 264,

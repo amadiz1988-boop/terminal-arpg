@@ -125,8 +125,8 @@ void test('素材：每張 ≤120 KB（效能模式那張 ≤60 KB）、顯示�
 
 void test('署名：設定頁最下方一行小字、七張都在、沒有 NASA 標誌', () => {
   const html = readFileSync(new URL('../ops/ro-stack/dashboard/index.html', import.meta.url), 'utf8');
-  const m = html.match(/<p id="skyCredits" class="sky-credits"><small>([^<]+)<\/small><\/p>\s*<\/section>/);
-  assert.ok(m, '系統設定頁 section 的最後一行');
+  const m = html.match(/<p id="skyCredits" class="sky-credits"><small>([^<]+)<\/small><\/p><\/details>\s*<\/section>/);
+  assert.ok(m, '系統設定頁 section 的最後一行（收在「圖片來源」裡，點開看全文）');
   for (const c of ['NASA, ESA, STScI; Image Processing: Joseph DePasquale (STScI)', 'NASA, ESA, CSA, STScI; Image Processing: Joseph DePasquale (STScI)', 'NASA, ESA, CSA, STScI／',
     'NASA, ESA, CSA, STScI, Webb ERO Production Team', 'NASA, ESA, CSA, STScI; Image Processing: Joseph DePasquale, Anton Koekemoer, Alyssa Pagan (STScI)',
     'NASA, ESA, K. Stapelfeldt (Jet Propulsion Laboratory) and D. Watson (University of Rochester); Processing: Gladys Kober (NASA/Catholic University of America)',

@@ -60,10 +60,11 @@ function createHarness(app, { seed = 7 } = {}) {
       selectedCardBinId = null, selectedCardItemKey = null, selectedCardInventoryIndex = null;
     var stateStreamSession = { isTaken: () => false, generation: () => 1 };
     var pushedStateWaiters = new Set();
-    var nonConsumableTravelItemIds = new Set([601, 602]);
+    var nonConsumableTravelItemIds = new Set([601, 602]), localizedItemDisplayName = item => (item.itemId === 61401 ? '道具61401' : '測試品');
     var $ = () => ({ textContent: '' });
     var listeners = {};
     var document = { addEventListener: (type, fn) => { listeners[type] = fn; } };
+    var roAssetResolver = { resolveItemAsset: ({ itemId }) => (itemId === 60101 ? { boxSet: 'tw' } : {}) };
     var closeCardArtPreview = () => {}, playCombatSound = () => {};
     var openCardMergeDialog = () => {}, setEquipment = () => {};
     var selectedCardIdentity = () => ({ itemKey: '', binId: null, inventoryIndex: null });
@@ -90,7 +91,7 @@ function createHarness(app, { seed = 7 } = {}) {
 
   // outcome: 'confirm' (pushed slot, then its CONFIRMED row), 'confirmRow' (pushed CONFIRMED row, no slot yet), 'refused' (HTTP admission
   // refusal), 'error' (HTTP 500: not a refusal; a later pushed REJECTED row), 'deadline' (7 s passes, then the pushed slot and row).
-  async function run({ action, item, outcome = 'confirm', server = {} }) {
+  async function run({ action, item, outcome = 'confirm', server = {}, receipt = null }) {
     const before = { itemKey: 'k1', category: action === 'use' ? 'consumable' : 'equipment', ...item };
     const other = { itemKey: 'other', category: 'consumable', amount: 3 };
     context.lastState = { ...context.lastState, inventory: [before, other] };
@@ -111,7 +112,7 @@ function createHarness(app, { seed = 7 } = {}) {
       for (const waiter of [...context.pushedStateWaiters]) waiter();
     };
     const pushRow = (commandId, status, reasonCode = null) =>
-      context.StateDelta.commands.deliver({ command: { commandId, charId: 7, action: 'item_action', status, reasonCode } });
+      context.StateDelta.commands.deliver({ command: { commandId, charId: 7, action: 'item_action', status, reasonCode, ...(status === 'CONFIRMED' && receipt ? { receipt } : {}) } });
     context.onRender = (items) => { if (visibleAt === null && changed(items)) visibleAt = performance.now() - t0; };
     context.api = async (url, options = {}) => {
       calls.push(url);
@@ -121,6 +122,7 @@ function createHarness(app, { seed = 7 } = {}) {
       const later = (fn) => setTimeout(fn, between(...(server.applyMs ?? [20, 120])));
       if (outcome === 'refused')
         throw Object.assign(Error('伺服器拒絕操作'), { status: 409, payload: { admission: 'refused', code: 'ITEM_ACTION_REFUSED' } });
+      if (outcome === 'rejected') { later(() => pushRow(commandId, 'REJECTED', 'item_not_usable')); return { command: { commandId, charId: 7, action: 'item_action', status: 'QUEUED', reasonCode: null } }; }
       if (outcome === 'error') {
         later(() => { midway = view(); pushRow(commandId, 'REJECTED', 'item_not_usable'); });
         throw Object.assign(Error('伺服器暫時無法回應'), { status: 500 });
@@ -202,7 +204,7 @@ async function measure(app, label) {
 const current = playerPageSource();
 {
   const harness = createHarness(current, { seed: 11 });
-  const confirmedText = { use: '伺服器已確認使用道具', equip: '伺服器已確認穿上裝備', unequip: '伺服器已確認卸下裝備' };
+  const confirmedText = { use: '已使用 測試品', equip: '已穿上 測試品', unequip: '已卸下 測試品' };
   for (const spec of Object.values(cases)) {
     const ok = await harness.run(spec);
     assert.ok(ok.visibleAt !== null && ok.visibleAt < 30, `${spec.action} optimistic visible ${ok.visibleAt}`);
@@ -240,10 +242,21 @@ const current = playerPageSource();
   assert.equal(late.midway.notice, '結果確認中');
   assert.equal(late.midway.pending, 1, 'deadline is not a rollback');
   assert.equal(late.midway.shown.equipped, true, 'the projection is still shown after the deadline');
-  assert.equal(late.notice, '伺服器已確認穿上裝備');
+  assert.equal(late.notice, '已穿上 測試品');
   assert.equal(late.final.find((entry) => entry.itemKey === 'k1').equipped, true);
   assert.equal(late.pending, 0); assert.equal(late.deadlines, 0);
   assert.deepEqual(late.calls, ['/api/item-action']);
+}
+
+// 3b. A hero box (60101): the notice names the card that came out (Native's receipt); one that stays shut says why and is still there.
+{
+  const harness = createHarness(current, { seed: 5 }), box = { action: 'use', item: { itemId: 60101, amount: 2 } };
+  const opened = await harness.run({ ...box, receipt: { got: [[61401, 1]] } });
+  assert.equal(opened.notice, '獲得 道具61401 × 1'); assert.equal(opened.final.find((entry) => entry.itemKey === 'k1').amount, 1);
+  assert.equal((await harness.run({ ...cases.use, receipt: null })).notice, '已使用 測試品');
+  const shut = await harness.run({ ...box, outcome: 'rejected' });
+  assert.equal(shut.notice, '現在打不開：背包要空出 11 格以上，負重低於九成'); assert.equal(shut.final.find((entry) => entry.itemKey === 'k1').amount, 2);
+  assert.equal((await harness.run({ ...cases.use, outcome: 'rejected' })).notice, '角色目前無法使用這個道具');
 }
 
 // 4. Scripted p50/p95 click->visible measurement (current vs optional baseline).

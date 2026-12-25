@@ -320,7 +320,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61263,
+          "aegisName": "TW_Card_C263",
+          "name": "天翼夢魘卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由天翼夢魘掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 186,
@@ -352,7 +365,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61264,
+          "aegisName": "TW_Card_C264",
+          "name": "廢柴殭屍卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由廢柴殭屍掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 186,
@@ -469,7 +495,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61264,
+          "aegisName": "TW_Card_C264",
+          "name": "廢柴殭屍卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由廢柴殭屍掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 198,
@@ -570,7 +609,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61265,
+          "aegisName": "TW_Card_C265",
+          "name": "冰霜巨人族鐵匠卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由冰霜巨人族鐵匠掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 204,

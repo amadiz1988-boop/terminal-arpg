@@ -12,7 +12,7 @@ export const BAKE_LIGHT = Object.freeze({ sun: Object.freeze([1.06, 0.86, 0.58])
 export const BAKE_FLOOR = 0.7;
 // 烘焙檔的網址：執行時載入（odin-gfx.mjs loadBake）和開場／彩虹橋預載（opening-preload.mjs）用同一個，才會命中瀏覽器快取。
 export const BAKE_ROOT = '/ro/client/gfx-bake/';
-export const BAKE_MANIFEST = `${BAKE_ROOT}manifest.json?v=a28d6a1d6cc0`; // 內容 sha256 前 12 碼（test-g211-odin-gfx.mjs 比對）：不帶版本會一直拿到邊緣與瀏覽器快取的舊清單
+export const BAKE_MANIFEST = `${BAKE_ROOT}manifest.json?v=95252d31fdff`; // 內容 sha256 前 12 碼（test-g211-odin-gfx.mjs 比對）：不帶版本會一直拿到邊緣與瀏覽器快取的舊清單
 export const bakeImageUrl = entry => `${BAKE_ROOT}${entry.file}?v=${String(entry.sha256).slice(0, 12)}`;
 // 世界光影包（odin-gfx-world.mjs；樣品，預設關）。放在這裡：背景載圖（odin-rbl-worker-loads.mjs）、開場預載（opening-preload.mjs）、舞台要用同一份開關與網址。wide：長邊超過幾格的大面不合併頂點
 export const WORLD_PACK = Object.freeze({ on: false, wide: 4, files: Object.freeze(['sun', 'ind', 'atlas', 'verts']) });

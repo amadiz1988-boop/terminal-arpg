@@ -290,11 +290,11 @@ void test('TW monsters: every mob row is a monster id Legacy draws from data/spr
   const { readTwMobs, readTwNpcs, TW_DIR } = await import('./lib/odin-rbl-tw.mjs');
   const rows = readTwMobs(repo), npcs = readTwNpcs(repo);
   const ids = Object.keys(rows).map(Number);
-  // 12/17 batch 1: +16; batch 2 (R5, ids from 20021): +34; R6 batch 3 (field) + batch 4 (cave): +676 → 731 (count from the Native mob_db_tw.yml); G8L-211 tw-fill (12/18, all 522 TW species): 957
+  // 12/17 batch 1: +16; batch 2 (R5, ids from 20021): +34; R6 batch 3 (field) + batch 4 (cave): +676 → 731 (count from the Native mob_db_tw.yml); G8L-211 tw-fill (12/18, all 522 TW species): 957; +14 heroes 22280-22293 (12/25): 971
   for (const id of [3686, 3687, 3688, 3776, 3777, 3778, 3779, 3780, 3781, 3782, 3783, 3831, 3832, 3833, 3890, 3891, 3931, 3932, 3933, 3934, 3935,
     20695, 20736, 20738, 20739, 20740, 20741, 20742, 20751, 20752, 20754, 20755, 20757, 20758, 20759, 20760, 20785, 20786, 20791, 20792, 20793, 20794, 20795,
     20829, 20832, 20878, 20879, 20881, 20882, 20883, 20884, 20885, 20886, 20887, 20888]) assert.ok(ids.includes(id), `${id} still a TW monster`);
-  assert.equal(ids.length, 957);
+  assert.equal(ids.length, 971);
   assert.deepEqual(ids, [...ids].sort((a, b) => a - b));
   const vendored = new Set(Object.keys(tables.MonsterTable).map(Number));
   const names = new Map(JSON.parse(readFileSync(join(repo, 'docs/ro-asset-index/monsters.json'), 'utf8')).entries.map(e => [e.mobId, e]));
@@ -313,12 +313,12 @@ void test('TW monsters: every mob row is a monster id Legacy draws from data/spr
 
 // R7: map-info (scripts/build-ro-map-info.mjs) lists every TW monster by its Chinese name and its only drop, Zeny. The amount is the Native
 // generator's rule (ghost-island-rathena tools/tw-monsters/tw_monsters.json zeny: 8 + 2 × Level, Rate 10000, db/import/mob_db_tw.yml).
-void test('TW monsters: map-info names each in Chinese, lists no item and one Zeny row (8 + 2 × level, 100%); RO monsters list only real Zeny rows', async () => {
+void test('TW monsters: map-info names each in Chinese, lists its own card (5%) at most and one Zeny row (8 + 2 × level, 100%); RO monsters list only real Zeny rows', async () => {
   const { readdirSync } = await import('node:fs');
   const { readTwMobs } = await import('./lib/odin-rbl-tw.mjs');
   const tw = new Set(Object.keys(readTwMobs(repo)).map(Number));
   const dir = join(repo, 'public/ro/data/map-info');
-  const maps = new Set();
+  const maps = new Set(); let cards = 0;
   for (const file of readdirSync(dir).filter(name => name.endsWith('.json'))) {
     for (const mob of JSON.parse(readFileSync(join(dir, file), 'utf8')).monsters) {
       for (const drop of mob.drops) assert.match(drop.name, /\p{Script=Han}/u, `${file} ${mob.id} item ${drop.itemId}: a Chinese name, not an English fallback`);
@@ -326,11 +326,12 @@ void test('TW monsters: map-info names each in Chinese, lists no item and one Ze
       if (!tw.has(mob.id)) { assert.ok(mob.zeny === undefined || mob.zeny.length > 0, `${file} RO ${mob.id}`); continue; }
       maps.add(file);
       assert.match(mob.name, TW_ZH, `${file} ${mob.id}`);
-      assert.deepEqual([mob.drops, mob.zeny], [[], [{ amount: 8 + 2 * mob.level, ratePerTenThousand: 10000 }]], `${file} ${mob.id}`);
+      const card = mob.drops[0]; assert.ok(mob.drops.length <= 1 && (!card || (card.itemId > 61000 && card.itemId < 61400 && card.ratePerTenThousand === 500 && card.name.includes('卡片'))), `${file} ${mob.id} ${card?.name}`); cards += card ? 1 : 0;
+      assert.deepEqual(mob.zeny, [{ amount: 8 + 2 * mob.level, ratePerTenThousand: 10000 }], `${file} ${mob.id}`);
     }
   }
   // 304 maps have TW monsters; 30 of them (ba_*, sp_rudus*, verus01/02, treasure_n1/2 …) have no map-info page at all (build-ro-map-info: 393 maps)
-  assert.equal(maps.size, 274, 'every map-info page of a map with TW monsters');
+  assert.equal(maps.size, 274, 'every map-info page of a map with TW monsters'); assert.equal(cards, 1060, 'rows with a card (12/25)');
 });
 
 // R8 (owner 12/17, Linear G8L-105): map-info shows what the server really drops. For every monster on every page, drops and zeny equal the

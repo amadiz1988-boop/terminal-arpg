@@ -275,7 +275,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch2.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61059,
+          "aegisName": "TW_Card_C059",
+          "name": "馬蜂卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "輔助\n天翼之鍊的怪物卡片。\n由馬蜂掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 50,
@@ -392,7 +405,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch2.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61039,
+          "aegisName": "TW_Card_C039",
+          "name": "墨鏡貓卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由墨鏡貓掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 54,
@@ -493,7 +519,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch2.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61060,
+          "aegisName": "TW_Card_C060",
+          "name": "綠葉毒果凍雞卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由綠葉毒果凍雞掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 68,
@@ -594,7 +633,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch2.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61061,
+          "aegisName": "TW_Card_C061",
+          "name": "虎魚拳擊手卡片（精英）",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由虎魚拳擊手掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 70,

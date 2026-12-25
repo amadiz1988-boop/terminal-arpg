@@ -123,6 +123,8 @@ export function installDof({ gl, PostProcess, standDown = () => false, layered =
   };
   const drawQuad = p => { gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(p.attribute.aPosition); gl.vertexAttribPointer(p.attribute.aPosition, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 6); };
   const Module = {
+    // 最遠讀到幾點外（odin-unseen.mjs）：半解析度、兩輪、每輪 3.23 × 1.6 點，換回全解析度約 21 點，再加放大時的內插；照畫面某一點的深度對焦時，那一點可能在被蓋住的地方＝不能省
+    reach: () => (want.mode === 2 && want.strength > 0 && !(want.dist[0] > 0 && want.dist[1] > 0) ? Infinity : 26),
     program: () => compP,
     isActive: () => (ran = resident && amount() > 0 && !standDown() && (warm > 0 || !layered() || (want.mode === 1 && want.strength > 0))),
     init(g) {

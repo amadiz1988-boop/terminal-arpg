@@ -2,7 +2,7 @@
 // after a confirmed, read-back Native receipt; every target comes from that receipt.
 // Skipping or finishing the animation never changes or decides the transaction.
 import {BBCardEffects} from './card-synthesis-effects.mjs';
-import {itemNameOf} from './item-name.mjs';
+import {displayItem} from './krm-frozen-shared.mjs';
 import {readResponseJson} from './http-read.mjs';
 const el = (tag, cls = '', text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const pick = (list, random = Math.random) => list[Math.floor(random() * list.length)];
@@ -113,7 +113,7 @@ export function cardArt(itemId) {
   const r = window.roAssetResolver?.resolveItemAsset({itemId});
   const art = [r?.cardArt, r?.asset].find(a => a?.assetRole === 'card-art' && a.verified === true && a.webPath);
   // Legacy ItemInfo.js:190-193 keeps the large illustration separate from its item icon.
-  return {name: itemNameOf({itemId}), art: art?.webPath || null,
+  return {name: displayItem({itemId}, '卡片').name, art: art?.webPath || null,
     icon: window.roAssetResolver?.resolveItemIcon?.(itemId) ?? null};
 }
 
@@ -122,7 +122,7 @@ function paintIcon(img, view) {
   else img.hidden = true;
 }
 export function cardIcon(item) {
-  const holder = el('span', 'town-service-item-icon'), img = el('img'); img.alt = '';
+  const holder = el('span', 'town-service-item-icon'), img = el('img'); img.alt = ''; holder.dataset.detailItem = item.itemId; // a tap opens its description (player-items.js)
   img.onerror = () => { holder.dataset.iconStatus = 'missing'; img.remove(); };
   holder.append(img); paintIcon(img, cardArt(item.itemId)); return holder;
 }

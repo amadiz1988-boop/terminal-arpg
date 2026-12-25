@@ -93,6 +93,18 @@ async function lateRules({ createOpeningPreload }) {
 }
 void test('late：logo 不等、不算進度；可操作後閒置時一支一支抓；被急件打斷後補抓', () => load(PRELOAD).then(lateRules));
 
+// g211-fps-covered：logo 收掉後玩家可能還在選角色、正要進場：進了遊戲、頁面資料補齊才抓；海姆達爾影片（operable）照舊不等這個
+async function enteredRules({ createOpeningPreload }) {
+  const game = { dataset: {} }, was = globalThis.document, net = fakeNet(sizes), films = () => net.gets.filter(url => url.endsWith('.mp4')); globalThis.document = { readyState: 'complete', getElementById: id => (id === 'game' ? game : null) };
+  try {
+    const pre = createOpeningPreload({ fetch: net.fetch, list: lister, now: () => false, idle: fn => fn(), saveData: () => false }); let open = false; pre.map('m'); void pre.operable().then(() => { open = true; });
+    for (const state of [undefined, 'bootstrap', 'first-playable']) { game.dataset.hydrationState = state; await new Promise(resolve => setTimeout(resolve, 700)); await drain(); assert.deepEqual(films(), [], `還沒進好（${state}）：服務影片不抓`); }
+    assert.equal(open, true, '別的等可操作的照舊'); game.dataset.hydrationState = 'background-ready'; await new Promise(resolve => setTimeout(resolve, 700)); await drain(); assert.deepEqual(films(), ['/f1.mp4', '/f2.mp4'], '進好了：閒置時一支一支抓');
+  } finally { if (was === undefined) delete globalThis.document; else globalThis.document = was; }
+}
+void test('late：進了遊戲才抓，選角色、進場中不抓', () => load(PRELOAD).then(enteredRules));
+void test('變異 lateBeforeEntering 必須紅', () => { assert.equal(PRELOAD.split('await operable(entered);').length, 2); return assert.rejects(load(PRELOAD.replace('await operable(entered);', 'await operable();')).then(enteredRules), { code: 'ERR_ASSERTION' }); });
+
 async function operableRules({ createOpeningPreload }) {
   let splash = true, order = [];
   const idles = [], pre = createOpeningPreload({ fetch: fakeNet(() => 1).fetch, list: async () => [], now: () => splash, idle: fn => idles.push(fn), saveData: () => false, loaded: () => Promise.resolve() });

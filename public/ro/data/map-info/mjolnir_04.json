@@ -372,7 +372,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61189,
+          "aegisName": "TW_Card_C189",
+          "name": "黑豹卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由飢餓的黑豹、殘暴的獠牙黑豹掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 138,
@@ -404,7 +417,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61103,
+          "aegisName": "TW_Card_C103",
+          "name": "明庫斯卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由明庫斯掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 138,
@@ -436,7 +462,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61188,
+          "aegisName": "TW_Card_C188",
+          "name": "格里芬莫多基卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由格里芬莫多基掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 138,
@@ -545,7 +584,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61189,
+          "aegisName": "TW_Card_C189",
+          "name": "黑豹卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由飢餓的黑豹、殘暴的獠牙黑豹掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 148,
@@ -577,7 +629,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61188,
+          "aegisName": "TW_Card_C188",
+          "name": "格里芬莫多基卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由格里芬莫多基掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 148,

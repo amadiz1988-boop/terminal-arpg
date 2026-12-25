@@ -194,10 +194,12 @@ body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
 #game .svc-short .svc-body { flex: 0 1 auto; }
 #game .svc-foot { display: grid; gap: 8px; flex: none; }
 #game .svc-foot:empty { display: none; }
-/* 聊天圖示平常在選單上緣，板子打開時移到人物名牌的上方，不蓋住板子裡的按鈕。 */
-@media (max-width: 1099px) { #game:has(> .panel.active .svc:not(.svc-folded)) > #chatDockToggle { left: 8px; bottom: calc(35.5dvh + 314px); } }
+/* 手機：板子停在聊天鈕與錢包條那一排的上面（top-bar.css #walletBar），那一排每頁都在同一個位置。 */
+@media (max-width: 720px) { #game .svc { --svc-bottom: calc(var(--bottom-bar-h) + var(--bottom-edge) + var(--chat-dock-lane, 0px) + 3px); } }
+/* 寬螢幕：聊天圖示平常在選單上緣，板子打開時移到人物名牌的上方，不蓋住板子裡的按鈕。 */
+@media (min-width: 721px) and (max-width: 1099px) { #game:has(> .panel.active .svc:not(.svc-folded)) > #chatDockToggle { left: 8px; bottom: calc(35.5dvh + 314px); } }
 /* 矮螢幕：名牌上方就是角色列，聊天鈕改放音樂鈕左邊。 */
-@media (max-width: 899px) and (max-height: 730px) {
+@media (min-width: 721px) and (max-width: 899px) and (max-height: 730px) {
   #game:has(> .panel.active .svc:not(.svc-folded)) > #chatDockToggle { left: auto; right: 56px; bottom: calc(35.5dvh + 271px); }
   #game .svc-song { margin-right: 50px; }
 }
@@ -259,3 +261,7 @@ body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
 #game .svc .town-service-total { margin-left: auto; }
 #game .svc .town-service-total b { font-size: 15px; color: #fff; }
 #game .shop-scene.svc :is(.svc-chips, .svc-list, .svc-foot)[hidden] { display: none; }
+/* 隨身倉庫、隨身商店（portable-service.mjs）：蓋在道具頁上，沒有影片，板子從上方資訊列下面開始。 */
+@media (max-width: 899px) { #game .svc-quiet { --svc-top: calc(var(--top-bar-group-h, 58px) + var(--top-edge) + 6px); } }
+#game:has(> .service-entry-host > .svc-quiet:not(.svc-folded)) > #chatDockToggle { visibility: hidden; } /* 板子上面沒有空位放聊天鈕；收合或關掉就回來 */
+#game .svc .portable-hint { margin: 0; font-size: 13px; }

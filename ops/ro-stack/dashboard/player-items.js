@@ -30,6 +30,7 @@ function createItemIcon(item, preResolved = null) {
   holder.append(image);
   return holder;
 }
+// Cards that go into gear. A TW monster card (cardSet 'tw') fits none: it is looked at, stored, traded and sold like a card, never inserted.
 function verifiedCardArt(resolved) {
   const asset =
     resolved?.asset?.assetRole === 'card-art' ? resolved.asset : resolved?.cardArt;
@@ -38,13 +39,14 @@ function verifiedCardArt(resolved) {
     resolved?.assetStatus !== 'ready' ||
     asset?.verified !== true ||
     asset?.assetRole !== 'card-art' ||
-    Number(asset.sourceWidth) !== 300 ||
-    Number(asset.sourceHeight) !== 400 ||
+    Number(asset.sourceWidth) < 300 ||
+    Number(asset.sourceWidth) * 4 !== Number(asset.sourceHeight) * 3 ||
     !asset.webPath
   )
     return null;
   return {
     source: asset.webPath,
+    tile: resolved.tileArt ?? asset.webPath, // a list cell: a TW card has its own small file, an RO card only the one
     width: Number(asset.sourceWidth) || 300,
     height: Number(asset.sourceHeight) || 400,
   };
@@ -81,12 +83,15 @@ function attachCardArtPreviewData(node, item, resolved) {
   node.dataset.itemCategory = item.category ?? resolved.category ?? 'card';
   node.dataset.itemBinId = item.binId ?? '';
   node.dataset.itemKey = item.itemKey ?? '';
-  node.dataset.itemAction = item.category === 'card' ? 'card' : '';
+  node.dataset.itemAction = item.category === 'card' && item.mergeable !== false ? 'card' : '';
   node.__roItemDetail = { item, resolved };
   return art;
 }
 function attachItemDetailData(node, item, resolved) {
-  const art = descriptionArtOf(resolved), asset = art?.asset; // no picture: the window still opens, for the bag shows no names
+  // An item the catalog does not know still has its icon and its description by ID; with no picture at all the window still opens, for the bag shows no names.
+  const icon = !descriptionArtOf(resolved) && window.roAssetResolver?.resolveItemIcon?.(item.itemId);
+  if (icon) resolved = { ...resolved, asset: { webPath: icon } };
+  const art = descriptionArtOf(resolved), asset = art?.asset;
   node.dataset.cardArtSource = asset?.webPath ?? '';
   node.dataset.cardArtName = localizedItemDisplayName(item);
   node.dataset.cardArtItemId = String(resolved?.itemId ?? item.itemId ?? '');
@@ -98,13 +103,25 @@ function attachItemDetailData(node, item, resolved) {
   node.dataset.itemBinId = item.binId ?? '';
   node.dataset.itemKey = item.itemKey ?? '';
   node.dataset.itemAction =
-    item.category === 'card'
+    item.category === 'card' && item.mergeable !== false
       ? 'card'
       : item.category === 'equipment'
         ? item.equipped ? 'unequip' : item.canEquip === false ? '' : 'equip'
         : item.usable ? 'use' : '';
   node.__roItemDetail = { item, resolved };
   return asset ?? null;
+}
+
+// Any item icon in a service: data-detail-item="ID", or the whole row in __detailItem. Looked up only when it is pointed at or tapped.
+// An icon inside a button belongs to that button (picking a cell); [data-no-detail] keeps a whole area out.
+function armDetailItem(target) {
+  const node = target.closest?.('[data-detail-item]');
+  if (!node || node.closest('button, [data-no-detail]')) return null;
+  if (node.__roItemDetail) return node;
+  const itemId = Number(node.dataset.detailItem), item = node.__detailItem ?? { itemId };
+  if (!attachItemDetailData(node, { ...item, name: item.name ?? node.dataset.detailName ?? localizedItemDisplayName({ itemId }) }, window.roAssetResolver?.resolveItemAsset(item))) return null;
+  node.dataset.itemAction = '';
+  return node;
 }
 
 function cardArtTouchMode() {
@@ -249,6 +266,15 @@ function setupCardArtPreview() {
       openCardArtPreview(source, true);
     }, 240);
   };
+  // Before the row it sits in: the icon explains, the rest of the row buys, picks or opens.
+  document.addEventListener('pointerover', (event) => armDetailItem(event.target), true);
+  document.addEventListener('click', (event) => {
+    const node = armDetailItem(event.target);
+    if (!node) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openCardArtPreview(node, cardArtTouchMode());
+  }, true);
   document.addEventListener('pointerover', (event) => {
     if (cardArtTouchMode() || $('#cardArtPreview')?.classList.contains('mobile')) return;
     const source = cardArtPreviewSourceNode(event.target);
@@ -602,7 +628,7 @@ function renderInventoryList(target, category) {
       node.dataset.blockedReason = item.equipRestriction || '';
       node.dataset.action =
         item.category === 'card'
-          ? 'card'
+          ? item.mergeable !== false ? 'card' : ''
           : item.category === 'equipment'
             ? item.equipped
               ? 'unequip'
@@ -625,17 +651,19 @@ function renderInventoryList(target, category) {
               : item.canEquip === false
                 ? item.equipRestriction || '此裝備目前無法穿上'
                 : '點一下看說明'
-            : item.usable
+            : item.usable || resolvedItem?.cardSet === 'tw'
               ? '點一下看說明'
               : '此物品不可使用';
       const icon = createItemIcon(item, resolvedItem);
       const mark = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
-      if (cardArt) icon.replaceChildren(Object.assign(document.createElement('img'), { src: cardArt.source, alt: '', loading: 'lazy', decoding: 'async' }));
+      if (cardArt) icon.replaceChildren(Object.assign(document.createElement('img'), { src: cardArt.tile, alt: '', loading: 'lazy', decoding: 'async' }));
       icon.classList.toggle('gear-card', Boolean(cardArt));
       icon.classList.add('gear-box');
       if (item.category === 'equipment') icon.append(...gearMarks(item, resolvedItem));
       const place = item.category === 'card' && cardPlaces.find(([location]) => (resolvedItem?.equipLocations ?? item.equipLocations ?? []).includes(location));
       if (place) icon.append(mark('em', place[1]));
+      const kind = window.roAssetResolver?.cardKindMark?.(item, true);
+      if (kind) icon.append(kind);
       if (Number(item.fv) === 1) icon.append(Object.assign(mark('q', '★'), { title: '已上鎖' }));
       if (item.equipped) icon.append(mark('s', '穿'));
       if (Number(item.amount) > 1) icon.append(mark('strong', Number(item.amount).toLocaleString('en-US')));
@@ -646,7 +674,7 @@ function renderInventoryList(target, category) {
         trigger.className = 'card-art-trigger';
         trigger.setAttribute(
           'aria-label',
-          `查看${localizedItemDisplayName(item)}原廠卡片美術`,
+          `查看${localizedItemDisplayName(item)}${resolvedItem?.cardSet === 'tw' ? '' : '原廠'}卡片美術${kind ? `，${kind.getAttribute('aria-label')}` : ''}`,
         );
         trigger.setAttribute('aria-haspopup', 'dialog');
         attachCardArtPreviewData(trigger, item, resolvedItem);

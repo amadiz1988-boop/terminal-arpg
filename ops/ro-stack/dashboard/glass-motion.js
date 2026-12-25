@@ -122,10 +122,10 @@
       el.addEventListener('animationend', event => { if (event.target === el) { el.remove(); next(); } });
     }, HOLD_MS + 600);
   }
-  // The level-up moment app.js already has (the [升級] log row that plays the level-up sound).
+  // The level-up moment app.js already has (the [升級] log row that plays the level-up sound). The job level is not shown to players (user 12/24).
   function levelUp(text) {
     const m = /\[升級\]\s*人物等級\s*(\d+)/.exec(String(text ?? ''));
-    if (m) island({ title: '升級！', text: `人物等級 ${m[1]}`, icon: 'trophy' });
+    if (m) island({ title: '升級！', text: `等級 ${m[1]}`, icon: 'trophy' });
   }
 
   // 8 成就徽章亮起 (demo): several badges light one after another, 120 ms apart (CSS --i).

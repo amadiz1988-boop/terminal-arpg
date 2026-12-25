@@ -23,7 +23,8 @@ export const RECEIPT_OMIT_KEYS = Object.freeze({ service_storage_deposit: STORAG
 // G8L-211 P-ASYNC-Q (鐵律 2): stat and skill allocation are accepted without waiting, so their CONFIRMED result carries the
 // changed cell on the push: N-STAT {stat,value,points,applied}, skill {skillId,level,points,up} (Native result_json).
 // odin_strike: a page back from a cut line within the seconds before it lands still learns what was struck.
-export const STATIC_RECEIPT_ACTIONS = Object.freeze(['allocate_stat_point', 'allocate_skill_point', 'odin_strike',
+// use_item: what a box gave, {got:[[itemId,amount],...]}; every other item has none.
+export const STATIC_RECEIPT_ACTIONS = Object.freeze(['allocate_stat_point', 'allocate_skill_point', 'odin_strike', 'use_item', 'portable_transact',
   'service_job_change', 'service_shop_buy', 'service_shop_sell',
   'service_refine_item', 'refine_ten', 'service_card_synthesis', 'service_enter', ...Object.keys(RECEIPT_OMIT_KEYS), ...GACHA_ACTIONS,
   ...Object.keys(AUCTION_ACTIONS), ...WEB_OWN_ACTIONS]);
