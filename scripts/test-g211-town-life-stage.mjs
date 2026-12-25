@@ -144,7 +144,7 @@ void test('★進城兩分鐘內一定有人來：世界樹擠 56 位、站在�
       while (w.people.length < Math.min(crowd, 40)) { const p = [spot[0] + Math.floor(roll() * 29) - 14, spot[1] + Math.floor(roll() * 29) - 14]; if (LAND(...p) && dist({ x: p[0], y: p[1] }, { x: spot[0], y: spot[1] }) >= 1) w.people.push(p); } // 畫面上的真人最多 40 位（odin-crowd-gate.mjs）
       w.base(); w.life.greet(host => (g = createGreeter({ ...host, lines: LINES, allowed: () => host.ready(), bar: { open() {}, close() {} }, roll }))); let first = false;
       for (let k = 0; k < 4800; k++) {
-        w.frame(50); const d = w.life.diagnostics(), v = g.diagnostics(); w.life.waiting(); if (!first && v.name === 'wait' && k <= 2400) { first = true; came++; if (n % 2) g.answer(n % 5); }
+        w.frame(50); const d = w.life.diagnostics(), v = g.diagnostics(); if (n % 3) w.life.waiting(); /* 同圖傳送、重連、揭幕逾時：沒有人來問 waiting，也要來 */ if (!first && v.name === 'wait' && k <= 2400) { first = true; came++; if (n % 2) g.answer(n % 5); }
         const q = v.who && d.people.find(p => p.id === v.who), e = q && w.ents.get(q.gid); if (!e) { w.seenBy = new Set(d.people.map(p => p.gid)); if (was) { assert.ok(!w.inside(was.x, was.y) || w.ents.has(was.gid), `${name} ${n}：在畫面裡消失`); if (first && !v.who) break; } was = null; continue; }
         const now = { x: e.position[0], y: e.position[1], gid: q.gid }; if (was) assert.ok(dist(was, now) < 0.42, `${name} ${n}：瞬移（${v.name}）`); else assert.ok(w.seenBy?.has(q.gid) || !w.inside(now.x, now.y), `${name} ${n}：憑空出現`); was = now;
         assert.ok(Math.max(Math.abs(now.x - spot[0]), Math.abs(now.y - spot[1])) >= 0.9, '踩到玩家'); assert.ok(!w.people.some(p => Math.max(Math.abs(p[0] - now.x), Math.abs(p[1] - now.y)) < 0.4), `${name} ${n}：穿過真人（${v.name}）`);
