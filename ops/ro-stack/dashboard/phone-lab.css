@@ -13,5 +13,6 @@ th { font-size: 13px; font-weight: 400; text-align: right; opacity: .8; }
 td { padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, .15); text-align: right; font-size: 28px; font-weight: 700; }
 th:first-child, td:first-child { text-align: left; }
 td:first-child { font-size: 15px; font-weight: 400; }
+th + th, td + td { padding-left: 12px; white-space: nowrap; } /* 場景名稱長的時候，兩欄數字不要黏在一起 */
 label { display: block; font-size: 13px; opacity: .8; }
 input { width: 100%; box-sizing: border-box; margin: 0 0 10px; padding: 10px; border: 1px solid rgba(255, 255, 255, .25); border-radius: 10px; background: transparent; color: inherit; font: 13px ui-monospace, monospace; }

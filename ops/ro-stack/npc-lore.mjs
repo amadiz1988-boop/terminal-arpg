@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gameHour, weatherAt } from './dashboard/odin-gfx-sky.mjs';
-import { traditional } from './npc-chat.mjs';
+import { traditional, traditionalAll } from './zh-tw.mjs';
 
 const HOUR = 3600e3, KEEP = 14, REST = 30, MEAN = [[0.2, 5], [5, 11], [11, 18]]; // 三件事各發生在 05:00 之後幾小時內
 const NEWS = 'https://vote.g8land.com/api/news', TELL = { facts: 6, people: 6, each: 2, hours: [0.2, 2] }; // 時事優先但不過度：一天最多幾則、幾個人講、同一則幾個人；05:00 之後幾小時內就能說
@@ -90,7 +90,7 @@ export async function createNpcLore({ dir, people, data, ask, check, on, where =
       const messages = [{ role: 'system', content: SYSTEM }, { role: 'user', content: [group.both ? `共同事件（${team.map(p => p.name).join('、')}，${place(group.both)}，${group.both.sky}）：${group.both.topic}` : '今天沒有共同事件，「共同經過」留空。', `地方：${[...new Set(rows.flatMap(r => r.items.map(i => i.city)))].map(c => `${data.cities[c].name}有${data.cities[c].has}`).join('；')}`,
         ...rows.map(r => `\n## ${r.p.name}（${r.p.sex}）\n個性：${r.p.traits}\n說話：${r.p.style}\n口頭禪（偶爾）：${r.p.tag.join('／')}\n絕不會：${r.p.never}\n${r.items.map((i, k) => `第 ${k + 1} 件：${i.shared ? '共同事件' : i.heard ? `聽冒險者說：${i.topic}（看法：${i.view}）` : i.fest ? i.topic : `${place(i)}，${i.sky}，${i.topic}`}`).join('\n')}\n這個人的 hi 要講第 ${(r.hi ?? 0) + 1} 件（${r.items[r.hi ?? 0].topic}），不是別件`)].join('\n') }];
       for (let turn = 0; turn < 3; turn++) {
-        const text = await ask(messages, { max_tokens: 2000 }); if (!text) break; let v; try { v = JSON.parse(traditional(text)); } catch { v = {}; } const bad = v.people ? [] : ['整份不是正確的 JSON']; event = String(v['共同經過'] ?? '').slice(0, 120);
+        const text = await ask(messages, { max_tokens: 2000 }); if (!text) break; let v; try { v = traditionalAll(JSON.parse(text)); } catch { v = {}; } const bad = v.people ? [] : ['整份不是正確的 JSON']; event = String(v['共同經過'] ?? '').slice(0, 120);
         for (const { p, items } of rows) { const got = v.people?.[p.name], rule = { p, team, all: people, check, past }, hi = wrongIn(got?.hi, { ...rule, most: 14 }) || (people.some(q => got.hi.startsWith(q.name)) ? '這句是對冒險者說的' : ''), days = items.map((i, k) => wrongIn(got?.days?.[k], { ...rule, most: 40 }) || (i.heard && !/聽.{0,6}說/.test(got.days[k]) ? '要說是聽冒險者說的' : !i.heard && !i.fest && (/聽冒險者說/.test(got.days[k]) || (fest && got.days[k].includes(fest))) ? `要寫「${i.topic}」，不是別件` : '')); if (hi) bad.push(`${p.name} hi：${hi}`); days.forEach((d, k) => d && bad.push(`${p.name} 第 ${k + 1} 件：${d}`)); const small = s => (typeof s === 'string' && !wrongIn(s, { ...rule, most: 14 }) ? s : null), re = Array.isArray(got?.re) && got.re.length === 5 ? got.re.map(small) : null; // 這幾句不合就用原本固定的，不為它重寫
           out.set(p.id, { hi: hi ? null : got.hi, bye: small(got?.bye), re, days: days.map((d, k) => (d ? null : got.days[k])) }); }
         if (!bad.length) break; messages.splice(2, 2, { role: 'assistant', content: text }, { role: 'user', content: `這幾處不合規則，改好整份重給：\n${bad.join('\n')}` });
@@ -108,7 +108,7 @@ export async function createNpcLore({ dir, people, data, ask, check, on, where =
   // 開機、設定重讀、有人進遊戲或聊天時叫；今天的有了就直接回，沒有才在背景做一次（約 20 秒，不擋人）。不另外計時，沒人上線的日子就不花錢
   function refresh() {
     if (!on()) return Promise.resolve(null); const day = loreDay(now()); if (today?.day === day) return Promise.resolve(today); if (broke === day) return Promise.resolve(null);
-    return running ??= (async () => { today = await read(`${day}.json`) ?? await make(day); return today; })().catch(error => { broke = day; warn('npc lore not made', error?.name); return null; }).finally(() => { running = null; });
+    return running ??= (async () => { today = traditionalAll(await read(`${day}.json`)) ?? await make(day); return today; })().catch(error => { broke = day; warn('npc lore not made', error?.name); return null; }).finally(() => { running = null; });
   }
   const live = () => { if (on() && today?.day === loreDay(now())) return today; void refresh(); return null; };
   await mkdir(files, { recursive: true });

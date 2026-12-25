@@ -91,7 +91,7 @@ async function lookRules(src = LOADS) {
 }
 
 function bundleRules(bundler = BUNDLER, worker = WORKER, stage = STAGE) {
-  assert.match(bundler, /indexedLooks\(G8lFileManager\);\\ntrimLooks\(G8lFileManager\);/, 'the worker entry installs trimLooks after indexedLooks');
+  assert.match(bundler, /indexedLooks\(G8lFileManager\);\\nsplitLooks\(G8lFileManager\);\\ntrimLooks\(G8lFileManager\);/, 'the worker entry installs trimLooks after indexedLooks');
   assert.match(bundler, /plugins: \[[^\]]*\bentityPot\b/);
   assert.match(worker, /\.g211PotWidth=/, 'regenerate: node scripts/gen-odin-rbl-bundle.mjs --write');
   assert.match(stage, /bodyHeight=\w+\.g211PotHeight\?\w+\.g211PotHeight\*\(\w+\.scale\[1\]\*\w+\):\w+/);
