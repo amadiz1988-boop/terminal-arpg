@@ -101,7 +101,7 @@ function renderGearBag() {
   // 倉庫 / 商店 anywhere: only when the server has them on (supply.portable) and the page has the window to open.
   for (const button of document.querySelectorAll('[data-bag-service]')) button.hidden = !(lastState?.derived?.portableService === true && globalThis.openPortableService);
   if (!inventoryLoading) for (const button of document.querySelectorAll('[data-gear-kind]:not(:has(img))'))
-    button.prepend(window.roAssetResolver?.createItemIconImage({ consumable: 501, equipment: 1108, card: 4001, etc: 909 }[button.dataset.gearKind]) ?? '');
+    button.prepend(window.roAssetResolver?.createItemIconImage({ consumable: lastState?.derived?.potion ? 60202 : 501, equipment: 1108, card: 4001, etc: 909 }[button.dataset.gearKind]) ?? '');
   for (const button of document.querySelectorAll('[data-inventory]')) {
     const kind = button.dataset.inventory, count = inventoryLoading ? 0 : kind === 'all' ? inventoryItems.length : inventoryItems.filter((item) => item.category === kind).length;
     let tag = button.querySelector('small'); if (!tag) button.append(tag = document.createElement('small'));

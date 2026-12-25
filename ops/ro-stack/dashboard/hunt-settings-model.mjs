@@ -43,7 +43,7 @@ export function potionCopy(potion, on, zeny, now = Date.now() / 1000) {
     : [timed.length ? timed.map(({ name }) => name.slice(0, 2)).join('、') + '每小時 <b>' + money(timed.reduce((sum, { key }) => sum + price[key] * 2, 0)) + '</b> Zeny' : '',
       on.red ? '紅色喝多少算多少' : ''].filter(Boolean).join('・');
   const blue = Number(potion?.blue) || 0; // absent from a Native before it follows INT
-  return { blueEffect: blue ? '魔力恢復變 ' + blue / 100 + ' 倍，智力越高越快（最多 3 倍）' : POTIONS[2].effect,
+  return { blueEffect: blue ? '魔力恢復變 ' + blue / 100 + ' 倍，智力越高越快' : POTIONS[2].effect,
     lines: Object.fromEntries(POTIONS.map(({ key }) => [key, line(key)])), summary, left, showLeft: !free,
     note: free ? '67 級起才開始收費，等級越高越貴。' : '錢不夠時藥水先停，掛機不會停；有錢就自動續上。' };
 }
