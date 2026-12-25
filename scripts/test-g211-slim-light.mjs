@@ -51,6 +51,7 @@ void test('清晰版：切到背景，正在抓的停下；回來同一包重抓
   try {
     const l = createLate({ gl: {}, send: x => asked.push(x?.kind ?? x), map: () => 'm', view: () => new Float32Array(16), quiet: () => true, swap: {}, clear: () => false, saves: () => false, now: () => at }); l.frame(); hidden = true; hear(); assert.deepEqual(asked, [], '還沒開始抓就沒事'); hidden = false; at = LATE.wait + 1; l.frame(); assert.deepEqual(asked, ['ground']);
     hidden = true; hear(); assert.deepEqual(asked, ['ground', null]); hidden = false; hear(); l.frame(); assert.deepEqual(asked, ['ground', null, 'ground']); l.frame(); assert.equal(asked.length, 3);
+    hidden = true; hear(); l.got({ map: 'm', kind: 'ground', hold: true }); hidden = false; l.frame(); assert.deepEqual(asked.slice(3), [null], '停之前就已經抓完的：照收，不重抓'); l.reset(); asked.length = 0; at++; l.frame(); at += LATE.wait + 1; l.frame(); assert.deepEqual(asked, ['ground']);
     hidden = true; hear(); l.reset(); hidden = false; l.frame(); assert.equal(asked.at(-1), null, '離圖之後不再抓');
   } finally { globalThis.document = was; }
 });

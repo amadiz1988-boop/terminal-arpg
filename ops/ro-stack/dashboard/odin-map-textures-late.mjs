@@ -41,7 +41,7 @@ export function createLate({ gl, send, map, view, quiet, swap, clear, saves = ()
   return {
     note, // 量測用：做到哪、一格最久花幾毫秒、開始與做完的時間
     reset() { if (step >= 0) send(null); drop(); since = step = -1; away = false; name = ''; note.state = ''; note.longest = 0; }, // 換圖、離圖
-    got(data) { if (step < 0 || data?.map !== name || data.kind !== LATE.kinds[step]) return; if (data.hold) { step = -2; note.state = '下次才用'; note.done = now(); } else if (data.pack) { got = data; job = uploadPack(gl, data.pack, data.kind !== 'models'); } else ask(); }, // 這一種沒有、壞了：照舊用原本的圖
+    got(data) { if (step < 0 || data?.map !== name || data.kind !== LATE.kinds[step]) return; away = false; if (data.hold) { step = -2; note.state = '下次才用'; note.done = now(); } else if (data.pack) { got = data; job = uploadPack(gl, data.pack, data.kind !== 'models'); } else ask(); }, // 這一種沒有、壞了：照舊用原本的圖
     frame() { // 每格叫一次，場景畫完之後
       const at = now(); let moved = 0; const v = view(); for (let i = 0; i < 16; i++) { moved = Math.max(moved, Math.abs(v[i] - last[i])); last[i] = v[i]; }
       if (step === -2) return; if (away) { away = false; send({ map: name, kind: LATE.kinds[step] }); } if (since < 0) { since = at; return; }
