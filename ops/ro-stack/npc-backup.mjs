@@ -65,7 +65,12 @@ const WHAT = '(?:幹嘛|做什麼|幹什麼|幹麻|做啥|忙什麼)', ASKED = [
   ['eaten', '你?吃(?:飽|飯)?了?(?:沒有?|嗎)'], ['why', '你(?:怎麼|為什麼)會?(?:來|在)這裡?|你從哪裡?來'], ['today', '你今天(?:去(?:了)?哪裡?|做了什麼|過得(?:怎樣|怎麼樣|如何|好嗎))了?'], ['joke', '(?:說|講)個?(?:笑話|好玩的事?)'],
 ].map(([k, re]) => [k, new RegExp(`^(?:${re})$`)]);
 const LOVE = /^[❤🧡💛💚💙💜🖤🤍🤎💕💖💗💓💞💘💝😍🥰😘🤩😻👏👍💯✨🙌]+$/u, GRIN = /^[😀😃😄😁😆😅😂🤣😊🙂😋😜😝😹]+$/u;
-const STAR = /是.{0,8}(?:明星|藝人|歌手|演員|本人)/;
+// 名字和明星很像的居民（使用者 12/25：可以幽默一下）：第一次被問裝成本人、再追問硬拗露餡、第三次招認是開玩笑並報上自己的名字。p.star：{ as: 玩家會打的名字, say: [三段，每段幾句] }
+const STAR = /(?:是|像|當|就).{0,8}(?:明星|藝人|歌手|演員|名人|本人)/, PRESS = /真的|假的|騙|裝|少來|證明|證據|不像|不信|不是|到底|確定|認真|本人|明星|哪有|唬|吹牛|最好是/, OTHER = /喜歡|認識|聽過|看過/;
+export function asksStar(p, text, before = '') { // before：他上一句；上一句在裝的時候，「真的假的」「少來」也算追問
+  const t = String(text).replaceAll(p.name, '').replace(/[\s，。！？!?~～]/g, ''); if (!p.star || OTHER.test(t)) return false; const as = p.star.as.find(n => t.includes(n));
+  return STAR.test(t) || Boolean(as) && (/[你妳您].*[是像叫]/.test(t) || t.length <= as.length + 4) || t.length <= 16 && PRESS.test(t) && p.star.say.flat().some(l => before.startsWith(l[1]));
+}
 export function quickTopic(text, name = '') {
   const raw = String(text).toLowerCase().replace(/[\ufe0f\u200d\s]/g, ''), bare = raw.replace(/\p{Extended_Pictographic}|[\u{1f3fb}-\u{1f3ff}]/gu, '');
   if (!bare) return LOVE.test(raw) ? 'praise' : GRIN.test(raw) ? 'laugh' : null; // 哭臉、生氣臉交給模型
@@ -107,10 +112,15 @@ export function createBackup(file, people, roll = Math.random, warn = () => {}) 
     const all = chat.field && !p.town ? ['today', 'habit', 'joke'] : ['doing', 'today', 'habit', 'poring', 'joke', 'tree', ...(p.town ? ['hi'] : [])].filter(k => file.people[p.id][k]?.length), from = Math.min(all.length - 1, Math.floor(roll() * all.length)), keys = [...all.slice(from), ...all.slice(0, from)], old = recent.get(`${account}:${p.id}`) ?? [];
     return take(p, chat, [keys.find(k => words.get(p.id)[k].some(l => !old.includes(l[1]))), ...keys].filter(Boolean), account);
   }
+  function star(p, chat, c) {
+    if (!c.msg || chat.care || !asksStar(p, c.msg, chat.turns?.findLast(t => t.npc)?.text)) return null; const m = memory(chat), key = `${c.account}:${p.id}`, old = recent.get(key) ?? [];
+    const left = p.star.say[Math.min(m.star ?? 0, 2)].filter(l => !m.said.has(l[1])), fresh = left.filter(l => !old.includes(l[1])); if (!left.length) return null; // 都招認完了還問：交給模型
+    const [mood, text] = pick(fresh.length ? fresh : left); m.star = (m.star ?? 0) + 1; m.said.add(text); recent.set(key, [...old.filter(t => t !== text), text].slice(-KEEP)); return { mood, text: c.last ? text + pick(p.bye) : text };
+  }
   // 平常（DeepSeek 正常）時：猜得到的話就用題庫回，回 null ＝交給模型
   function quick(p, chat, c) {
     if (!c.msg) return chat.field ? null : reply(p, chat, { ...c, topic: 'open' });
-    const star = STAR.test(c.msg) && !/喜歡|認識/.test(c.msg) && p.ex.find(e => e[0].includes('明星')); if (star && !chat.care && !memory(chat).said.has(star[1])) { memory(chat).said.add(star[1]); return { mood: star[2], text: star[1] }; } // 和明星同名的人：第一次問就用他自己那句「只是同名」，不讓模型即興
+    const joke = star(p, chat, c); if (joke) return joke;
     const at = quickTopic(c.msg, p.name), m = memory(chat), before = chat.turns.findLast(t => t.npc)?.text ?? ''; if (!at) return null;
     if (at === 'bye') return reply(p, chat, { ...c, topic: at }); if (chat.care || (chat.fixed ?? 0) >= 2) return null; // 難過的時候、已經連兩句固定句
     if (['hi', 'am', 'pm'].includes(at) && chat.nth > 2) return null; if (['yes', 'laugh'].includes(at) && /[？?]/.test(before)) return null; // 他剛問了問題，這是在回答
@@ -124,6 +134,7 @@ export function createBackup(file, people, roll = Math.random, warn = () => {}) 
   }
   // c：{ msg（空＝他先開口）, last, sky: sun｜cloud｜rain｜night, today: 今天的見聞, account }
   function reply(p, chat, c) {
+    const joke = star(p, chat, c); if (joke) return joke;
     const m = memory(chat), at = c.topic ?? (c.msg ? quickTopic(c.msg, p.name) ?? topicOf(c.msg, people) : 'open'), rest = ['huh', 'joke', 'habit', 'like', 'dream', 'today']; (m.asked ??= new Set()).add(at);
     const say = keys => take(p, chat, [...keys, ...rest], c.account) ?? { mood: 'calm', text: pick(p.say.fallback) };
     const story = () => { const key = `${c.account}:${p.id}`, old = recent.get(key) ?? [], left = (c.today ?? []).filter(s => !m.said.has(s)), text = left.find(s => !old.includes(s)) ?? (at === 'today' ? left[0] : null); // 他自己提起時，前幾場講過的就不再講

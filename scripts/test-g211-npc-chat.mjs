@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { HELP, MOODS, REPLY_MAX, buildSystem, buildUser, costOf, createGuard, createNpcChat, nowFacts, parseReply, peak, restore, summary, taiwanDay, wavMs, nudges, paceOf, traditional } from '../ops/ro-stack/npc-chat.mjs';
 import { sysLine } from '../ops/ro-stack/dashboard/odin-npc-sys-lines.mjs';
-import { CORE, LOCAL, NEED, TOPICS, chipFor, createBackup, quickTopic, topicOf } from '../ops/ro-stack/npc-backup.mjs';
+import { CORE, LOCAL, NEED, TOPICS, asksStar, chipFor, createBackup, quickTopic, topicOf } from '../ops/ro-stack/npc-backup.mjs';
 import { CHAT, MOODS as FACES, toWav } from '../ops/ro-stack/dashboard/odin-npc-chat.mjs';
 import LINES from '../ops/ro-stack/dashboard/odin-greet-lines.mjs';
 
@@ -115,11 +115,18 @@ void test('★接得上話：開場和招呼不叫模型、停一下才回；固
 void test('★問名字就要報名字：存好的句子沒寫名字時交給模型；問「你是誰」照舊', async () => {
   const w = await rig({ backup: BACKUP }); await w.open(); await w.say('你叫什麼名字'); assert.equal(w.calls.length, 1); await w.say('你是誰'); assert.equal(w.last().text, 'who1句'); assert.equal(w.calls.length, 1); w.end();
 });
-void test('★和明星同名的人：問他是不是本人，第一次一定用他存好的「只是同名」；問喜不喜歡明星照舊交給模型', () => {
-  const all = JSON.parse(readFileSync(new URL('../ops/ro-stack/npc-chat-locals.json', import.meta.url), 'utf8')), stars = all.filter(p => p.never.includes('明星')); assert.equal(stars.length, 41);
+void test('★名字像明星的居民：第一次問裝成本人、追問硬拗、第三次招認並報名字，不叫模型；沒問就不提；別人不受影響', () => {
+  const all = JSON.parse(readFileSync(new URL('../ops/ro-stack/npc-chat-locals.json', import.meta.url), 'utf8')), stars = all.filter(p => p.star); assert.equal(stars.length, 41);
+  const every = stars.flatMap(p => p.star.say.flat().map(l => l[1])); assert.equal(every.length, 287); assert.equal(new Set(every).size, 287); for (const t of every) assert.ok(t.length <= 44, t);
   const L = [['calm', '一'], ['calm', '二']], back = createBackup({ v: 1, towns: { '*': Object.fromEntries(NEED.map(k => [k, L])) }, people: Object.fromEntries(all.map(p => [p.id, { hi: L, who: L, doing: L, like: L, huh: L }])) }, all);
-  for (const p of stars) { const chat = { turns: [] }, ask = msg => back.quick(p, chat, { msg, account: 1, sky: 'sun' }), said = p.ex.find(e => e[0].includes('明星'))[1]; assert.match(said, /同名|名字|不是/); assert.equal(ask('你喜歡哪個明星'), null); assert.equal(ask('你是不是那個明星？').text, said); assert.equal(ask('你就是本人吧'), null); }
-  assert.equal(back.quick(all.find(p => !stars.includes(p)), { turns: [] }, { msg: '你是不是那個明星？', account: 1, sky: 'sun' }), null);
+  for (const p of stars) {
+    assert.deepEqual(p.star.say.map(g => g.length), [3, 2, 2]); for (const l of p.star.say[2]) assert.ok(l[1].includes(p.name)); assert.ok(p.star.say.flat().every(l => MOODS.includes(l[0]))); assert.ok(!JSON.stringify([p.never, p.ex]).includes('明星'));
+    const chat = { turns: [] }, ask = msg => { const r = back.quick(p, chat, { msg, account: 1, sky: 'sun' }); if (r) chat.turns.push({ npc: false, text: msg }, { npc: true, text: r.text }); return r?.text; }, at = t => p.star.say.findIndex(g => g.some(l => l[1] === t));
+    for (const q of [`你喜歡${p.star.as[0]}嗎`, '你喜歡哪個明星', '真的假的', `你叫${p.name}對吧`]) assert.equal(asksStar(p, q), false, q);
+    assert.equal(at(ask(`你是不是${p.star.as[0]}？`)), 0); assert.equal(at(ask('真的假的')), 1); assert.equal(at(ask('少來，你才不是')), 2); assert.equal(at(ask('你就是本人吧')), 2); assert.equal(ask('你就是本人吧'), undefined); // 都招認完了：交給模型
+    assert.equal(back.quick(p, { turns: [], care: true }, { msg: '你是明星嗎', account: 1, sky: 'sun' }), null); assert.match(buildSystem(RULES, p), /第三次以後：招認是開玩笑/);
+  }
+  const other = all.find(p => !p.star); assert.equal(back.quick(other, { turns: [] }, { msg: '你是不是那個明星？', account: 1, sky: 'sun' }), null); assert.doesNotMatch(buildSystem(RULES, other), /明星/);
 });
 void test('★接話：他問了問題，「嗯／好／哈哈」是在回答；剛說過難過的話；同一題說完了；最後一句 —— 都對', async () => {
   const ask = await rig({ backup: BACKUP, answer: () => ({ reply: '你要一起去嗎？', mood: 'happy' }) }); await ask.open(); await ask.say('我想出去走走'); const n = ask.calls.length; await ask.say('好'); await ask.say('哈哈'); assert.equal(ask.calls.length, n + 2); ask.end();

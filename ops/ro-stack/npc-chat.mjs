@@ -81,6 +81,7 @@ export function buildSystem(rules, p) {
     `【${you}和其他人】\n${p.rel.map(r => `- ${r[0]}：${r[1]}`).join('\n')}`,
     `【${you}在這裡的樣子】\n${list([...p.look, ...p.habit])}`,
     `【${you}都這樣回（只是示範口氣，不要照抄）】\n${p.ex.map(([a, reply, mood]) => `冒險者：${a}\n${you}：${JSON.stringify({ reply, mood })}`).join('\n')}`,
+    ...(p.star ? [`【${you}的名字】\n${you}叫${p.name}，名字剛好和一位明星很像，常被認錯，${you}覺得很好玩：\n- 第一次被問是不是那位明星：照${you}的個性裝成本人，例如「${p.star.say[0][0][1]}」\n- 再被追問：繼續硬拗，但是和${you}真正在做的事打架，越說越露餡，例如「${p.star.say[1][0][1]}」\n- 第三次以後：招認是開玩笑，報上自己的名字「${p.name}」；招認過就不再裝。\n- 笑點都在${you}自己身上。不提那位明星本人的感情、家庭、新聞、爭議、身價，不評論他，不唱他的歌、不引用歌詞和台詞，不替他發言、代言、簽名。冒險者沒提，${you}就不提明星。`] : []),
     he ? rules.toneMale : rules.toneFemale].join('\n\n');
 }
 const WEATHER = w => w.rain > 0.02 ? '下雨' : w.snow > 0.02 ? '下雪' : w.fog > 0.3 ? '起霧' : w.cloud > 0.6 ? '陰天' : '晴天';
