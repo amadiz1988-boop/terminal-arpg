@@ -2,7 +2,7 @@
 // 頁面、scripts/player-crash-report.mjs --fxprobe、scripts/phone-lab-estimate.mjs 共用。
 export const SCENES = Object.freeze({ rain: '世界樹夜雨抬頭', mobs: '普隆德拉野外 30 隻怪', fly: '沉浸運鏡（晴天）' });
 // ?ab=名字：同一個場景，把一項改動的新舊兩種交替量（擺法在 phone-lab.mjs AB），結果兩列：名字-old、名字-new
-export const AB = Object.freeze({ actorlight: '角色受光（夜裡 10 隻怪、旁邊連放火箭術）', light: '技能光（怪旁邊連放火箭術）', first: '地圖・房子先畫（夜雨抬頭）', plain: '地圖・不丟點（夜雨抬頭）', maprain: '地圖三刀一起（夜雨抬頭）', maptop: '地圖三刀一起（30 隻怪）', strike: '斷界神力滿、不出招（30 隻怪）', glassoff: '擋風玻璃（夜雨抬頭，新＝關掉）', glass: '擋風玻璃（夜雨抬頭，新＝關掉）', crowd: '人擠人（舊＝40 人，新＝200 人）', coveredquad: '蓋住的不畫（四格分鏡）', coveredpip: '蓋住的不畫（離場小視窗）', bakerain: '光影包（夜雨抬頭）', bakedusk: '光影包（世界樹黃昏抬頭）', bakemobs: '光影包（30 隻怪）' }); // glass：12/24 中午以前的結果行用這個名字（之後 ?ab=glass 改成下面的三種輪流比），留著才讀得回來
+export const AB = Object.freeze({ actorlight: '角色受光（夜裡 10 隻怪、旁邊連放火箭術）', light: '技能光（怪旁邊連放火箭術）', first: '地圖・房子先畫（夜雨抬頭）', plain: '地圖・不丟點（夜雨抬頭）', maprain: '地圖三刀一起（夜雨抬頭）', maptop: '地圖三刀一起（30 隻怪）', strike: '斷界神力滿、不出招（30 隻怪）', glassoff: '擋風玻璃（夜雨抬頭，新＝關掉）', glass: '擋風玻璃（夜雨抬頭，新＝關掉）', touch: '雨碰得到人（暴雨夜、八隻怪一直走一直打）', touchsand: '沙地腳印、揚沙、大招的坑（沙塵、八隻怪一直走一直打）', crowd: '人擠人（舊＝40 人，新＝200 人）', coveredquad: '蓋住的不畫（四格分鏡）', coveredpip: '蓋住的不畫（離場小視窗）', bakerain: '光影包（夜雨抬頭）', bakedusk: '光影包（世界樹黃昏抬頭）', bakemobs: '光影包（30 隻怪）' }); // glass：12/24 中午以前的結果行用這個名字（之後 ?ab=glass 改成下面的三種輪流比），留著才讀得回來
 // ?ab=glass：擋風玻璃三種畫法輪流比（FPS-L1 第九階段，擺法在 phone-lab.mjs TRIO）。濕、乾各一段，結果六列：glass濕乾-畫法
 export const GLASS3 = Object.freeze({ scenes: { wet: '濕玻璃（夜雨抬頭）', dry: '乾玻璃（晴天 30 隻怪）' }, kinds: { old: '現在的', new: '省力三刀', over: '疊上去版' } });
 // ?ab=名字 一次比好幾個場景的：結果一張表，每個場景兩列
