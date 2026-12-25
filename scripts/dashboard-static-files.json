@@ -956,6 +956,7 @@
     "odin-gfx-touch-glsl.mjs",
     "odin-gfx-prints.mjs",
     "odin-ground-kinds.mjs",
+    "odin-ground-seams.mjs",
     "odin-skill-areas.mjs",
     "odin-sand-craters.mjs",
     "odin-gfx-sky.mjs",
