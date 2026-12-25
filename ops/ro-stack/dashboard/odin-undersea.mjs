@@ -42,6 +42,10 @@ export function placesOf(entry, width, height) {
 export const flowAt = t => [0.07 * t + 0.42 * Math.sin(t * 0.55) + 0.10 * Math.sin(t * 1.31 + 1), 0.035 * t + 0.26 * Math.sin(t * 0.47 + 2), 0.07 + 0.231 * Math.cos(t * 0.55) + 0.131 * Math.cos(t * 1.31 + 1), 0.035 + 0.122 * Math.cos(t * 0.47 + 2)]; // 一股水流：慢慢往東北漂＋十來秒一次的來回晃
 
 const spotOf = p => p[0] * 1e4 + p[2], RAD = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+// 頭頂那隻的影子會不會落在畫面裡：影子是從牠身上斜斜往下的一條柱子，每 3 格看一顆球碰不碰得到鏡頭看到的範圍。碰不到就整段不算（每個點都要算的）
+export function shades(over, i, m, tan, floor, lean) {
+  const r = 0.75 / Math.max(1e-3, Math.hypot(over[i + 2], over[i + 3])) + 3; for (let y = over[i + 4]; y <= floor + 3; y += 3) { const up = y - over[i + 4], p = [over[i] - lean[0] * up, y, over[i + 1] - lean[1] * up], [x, v, z] = [0, 1, 2].map(k => m[k] * p[0] + m[4 + k] * p[1] + m[8 + k] * p[2] + m[12 + k]); if (r - z > 0 && Math.abs(x) + z * tan[0] < r * Math.hypot(1, tan[0]) && Math.abs(v) + z * tan[1] < r * Math.hypot(1, tan[1])) return true; } return false;
+}
 const getPack = (entry, astc) => fetchWater(entry, astc, { signal: AbortSignal.timeout(30000) });
 export function installUndersea({ gl, WebGL, Models, Sky, Water, EffectManager, EntityManager, Damage, Altitude, MapRenderer, hero = () => null, amount = () => 1, night = () => 0, random = Math.random, fetchPack = getPack }) {
   const S = LOOK, glState = trackGlState(gl), ub = new Float32Array(UNDERSEA.bytes / 4), over = ub.subarray(64), bound = new Map();
@@ -62,7 +66,7 @@ export function installUndersea({ gl, WebGL, Models, Sky, Water, EffectManager, 
     const mine = ++here, gone = () => mine !== here; loading = true; error = null; let own = null;
     try {
       const packs = await fetched(); if (gone()) return; const entry = packs[0].data?.[name]; if (!entry) throw new Error(`undersea pack: no ${name}`);
-      own = createDrawer({ gl, glState, WebGL, bind }); if (!await own.make(packs, gone)) { drop(own); return; }
+      own = createDrawer({ gl, glState, WebGL, bind, glass: S.glass, edge: S.edge }); if (!await own.make(packs, gone)) { drop(own); return; }
       depth = entry.depth; places = placesOf(entry, Altitude.width, Altitude.height); rows = places.all.map(l => [...l.p, l.r, ...l.c.map(v => v * (l.rack ? S.racks : S.lamps))]); for (const l of places.all) if (l.rack) racks.add(spotOf(l.p)); life = createLife({ depth, random, roof: (...a) => roof?.(...a) ?? -Infinity }); drawer = own;
     } catch (e) { if (own && own !== drawer) drop(own); if (!gone()) error = String(e?.message ?? e).slice(0, 120); } finally { if (!gone()) loading = false; } // 素材沒有、壞掉：這張圖照原廠
   }
@@ -95,8 +99,9 @@ export function installUndersea({ gl, WebGL, Models, Sky, Water, EffectManager, 
     put(0, w, T, S.caustic * amount('seacast'), S.share); three(4, S.absorb, 1, S.scatter); three(8, S.horizon, lift, S.fog); three(12, S.zenith, lift, sx / sy * S.lean); three(16, S.below, lift, sz / sy * S.lean); put(20, 2 / vp[2], 2 / vp[3], 1 / pr[0], 1 / pr[5]); put(24, -m[4], -m[5], -m[6], eye[1]);
     put(28, ...sprite.map((v, i) => v * (1 + (dark[i] - 1) * dusk)), S.body); put(32, slice % 32, (slice + 1) % 32, c - slice, S.causticScale); three(36, S.lit, 1, S.coral); put(40, ...flowAt(T)); three(44, S.sub, 1, S.subR); put(48, S.silt, S.bump, S.soft, S.murk); put(52, m[0], m[1], m[2], eye[0]); put(56, m[8], m[9], m[10], eye[2]); put(60, S.shadow, 0, S.contact, at(S.snow));
     life.frame(T, h?.position ? [h.position[0] + 0.5, h.position[1] + 0.5] : null, h?.position ? -h.position[2] : 0, over, { over: at(S.over) * dim() * amount('seacast'), most: amount('sealife') > 0.75 ? 2 : amount('sealife') > 0.25 ? 1 : 0 });
-    ub[61] = over[5] || over[21] || over[37] ? 1 : 0; send(); if (t - seeAt >= 100 || t < seeAt) { seeAt = t; drawer.see(glow()); } drawer.textures(); // 小圖：水色 10 次一秒就夠
-    const sk = at(S.sky), specks = at(S.specks); drawer.skyMap([sx, sy, sz, 0], [sk[0], sk[1], sk[2], sk[3] * (1 + (at(S.nightSky)[1] - 1) * dusk)], specks, [...eye, T], specks[0] > 0 ? 2 : 3); // 有會發光的小點時縮一半，沒有就縮三分之一
+    for (let i = 0; i < 48; i += 16) if (over[i + 5] > 0 && !shades(over, i, m, [1 / pr[0], 1 / pr[5]], h?.position ? 6 - h.position[2] : 12, [ub[15], ub[19]])) over[i + 5] = 0;
+    ub[61] = over[5] || over[21] || over[37] ? 1 : 0; send(); const due = t - seeAt >= 100 || t < seeAt; if (due) { seeAt = t; drawer.see(glow()); } drawer.textures(); // 小圖：水色、天空 10 次一秒就夠
+    const sk = at(S.sky), specks = at(S.specks); drawer.skyMap([sx, sy, sz, 0], [sk[0], sk[1], sk[2], sk[3] * (1 + (at(S.nightSky)[1] - 1) * dusk)], specks, [...eye, T], specks[0] > 0 ? 2 : 3, [0, 1, 2].map(i => [m[i], -m[4 + i], m[8 + i]]), [1 / pr[0], 1 / pr[5]], due); // 有會發光的小點時縮一半，沒有就縮三分之一
   }
 
   // ---- 水裡的東西 ----
@@ -128,7 +133,7 @@ export function installUndersea({ gl, WebGL, Models, Sky, Water, EffectManager, 
     if (T > dropAt || T < dropAt - 9) { dropAt = T + 1.1 + random() * 1.6; const s = side(); for (let i = 0, n = 1 + (random() * 2.4 | 0); i < n; i++) blow(s * (0.62 + random() * 0.34), -1.05 - i * 0.05, 5 + 17 * random() ** 2, 0.16 + random() * 0.2); }
     if (kick > 0.9 && burstAt !== kickAt) { burstAt = kickAt; for (let i = 0; i < 4; i++) blow(side() * (0.62 + random() * 0.33), -0.9 + random() * 0.8, 5 + 12 * random(), 0.5 + random() * 0.5); }
     const dt = clamp(T - dropT, 0, 0.1); dropT = T; for (let i = drops.length; i--;) { const b = drops[i]; b.y += b.v * Math.max(0.08, Math.sin(T * 1.7 + b.s * 3) + 0.55) * dt * 1.4; b.x += 0.03 * Math.sin(T * 2.3 + b.s) * dt; if (b.y >= 1.1) drops.splice(i, 1); }
-    drops.forEach((b, i) => seven.set([b.x, b.y, size(b.r), b.s], i * 4)); drawer.glass([...S.glass, kick * kick].map(v => v * mixed), [S.edge[0], S.edge[1], S.edge[2] * mixed, S.edge[3]], seven, Math.round(drops.length * mixed));
+    drops.forEach((b, i) => seven.set([b.x, b.y, size(b.r), b.s], i * 4)); drawer.glass(mixed, seven, Math.round(drops.length * mixed));
   }
 
   // ---- 掛在原廠的入口上（陸地上每一個都只多問一句 live）----
