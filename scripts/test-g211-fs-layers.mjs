@@ -38,5 +38,5 @@ const judge = r => {
   assert.ok(r.out.hall.every(n => n > 0), '離開全螢幕都回來'); assert.notEqual(r.out.log[2], 'rgba(0, 0, 0, 0)');
 };
 test('全螢幕：看不到的疊層不留、畫面逐點相同、按得到、離開就回來', { timeout: 120000 }, async () => judge(await run()));
-for (const [name, ...m] of [['LOG 照舊', EYE, LOG, ''], ['大廳照舊', EYE, HALL, ''], ['藏過頭：LOG 按不到', EYE, LOG, `visibility: hidden; ${LOG}`], ['邊緣光一直在', EDGE, '  visibility: hidden; /*', '  /*'], ['血量低也不亮', EDGE, '  visibility: visible;\n', ''], ['隱藏介面只變透明', EYE, 'pointer-events: none; visibility: hidden;', 'pointer-events: none;']])
+for (const [name, ...m] of [['LOG 照舊', EYE, LOG, ''], ['大廳照舊', EYE, HALL, ''], ['藏過頭：LOG 按不到', EYE, LOG, `visibility: hidden; ${LOG}`], ['邊緣光一直在', EDGE, '  visibility: hidden; /*', '  /*'], ['血量低也不亮', EDGE, '  visibility: visible;\n', ''], ['隱藏介面只變透明', EYE, '{ visibility: hidden; transition: opacity 250ms ease, visibility 0s 250ms; }', '{}']])
   test(`故意改壞要紅：${name}`, { timeout: 120000 }, async () => { const r = await run(m); assert.throws(() => judge(r)); });
