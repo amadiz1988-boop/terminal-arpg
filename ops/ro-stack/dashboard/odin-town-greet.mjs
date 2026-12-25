@@ -18,6 +18,7 @@ export const GREET = Object.freeze({
 });
 export const FACES = Object.freeze([3, 18, 2, 0, 36]); // 愛心、開心、打招呼、驚訝、生氣：RO 原本的表情編號（emotion-contract.mjs）
 
+const TALK = new Set(['come', 'wait', 'think', 'act', 'bye']); // 正在找玩家：跑來到演完，走回去不算
 const len = (dx, dy) => Math.sqrt(dx * dx + dy * dy);
 // 找路（A*）：一步一格，八方向，不切牆角；free(x, y, 第幾毫秒) 要沒有人；left(x, y)：到終點至少還要幾格，0＝在終點，stop(x, y, 第幾毫秒) 再確認能不能停在那裡。回 [[x, y, 到達的毫秒], …]，找不到回 null
 export function findWay(from, left, { walkable, free = () => true, stop = () => true, ms, most = 24 }) {
@@ -52,7 +53,8 @@ export function onWay(way, t, out = {}) {
 // 其餘由 odin-town-life.mjs 給：people(半徑) → 附近可以來的人 [{ q, x, y }]；busy(ms 後) → 那時候每個人站哪 [[x, y, q（真人、站著的沒有）], …]；next(q, 從幾毫秒後) → 他下一次站著的 { x, y, d, t }；hero() → [x, y]；emo(q, 編號)、say(q, 話)、show(q)
 export function createGreeter({ lines, today = () => null, allowed, bar, walkable, people, busy, next, back = () => true, hero, emo, say, show, now = () => performance.now(), roll = Math.random, rules = GREET }) {
   const between = ([a, b]) => a + roll() * (b - a), pick = list => list[Math.min(list.length - 1, Math.floor(roll() * list.length))];
-  let due = Infinity, ignored = 0, visit = null, last = null, spot = null, spotAt = 0, asked = 0, answered = 0; const used = new Map(); // used：人＋表情 → 上次用第幾種反應
+  let due = Infinity, ignored = 0, visit = null, last = null, spot = null, spotAt = 0, asked = 0, answered = 0, spoke = -Infinity; const used = new Map(); // used：人＋表情 → 上次用第幾種反應
+  const facing = () => visit !== null && TALK.has(visit.name);
   const later = () => { due = ignored >= rules.quit ? Infinity : now() + between(rules.every) * rules.slower ** ignored; };
   // 別人接下來各站哪：要查很多次，所以查過的留著，warm 每格只先備幾個時刻，到要走時已經齊了（12 秒內每 250 毫秒一格，再後面 500）
   let memo = new Map(); const slot = t => { const step = t < 12000 ? 250 : 500; return Math.round((now() + t) / step) * step; };
@@ -106,6 +108,7 @@ export function createGreeter({ lines, today = () => null, allowed, bar, walkabl
   // 每格一次。沒有人來的時候只比時間
   function frame() {
     const t = now(); if (!visit && t < due) return;
+    if (facing()) spoke = t;
     const me = hero(); if (!me) return;
     if (list) { start(); return; }
     if (!visit) {
@@ -142,6 +145,7 @@ export function createGreeter({ lines, today = () => null, allowed, bar, walkabl
   }
   return {
     frame, pose, answer,
+    spoke: () => (facing() ? now() : spoke), // 上次找玩家是什麼時候（正在找＝現在）：路過的天翼角色照這個讓開（odin-hero-field.mjs）
     dismiss() { if (visit?.name === 'wait' && visit.held === undefined) ignore(); }, // 點旁邊
     hold(ms) { if (visit?.name !== 'wait') return false; visit.held = now() + ms; return true; }, // 再留幾毫秒（從現在算，可以一直續）；0＝可以走了。結束時會呼叫 bar.close()
     act(face, act, text) { if (visit?.name !== 'wait' || visit.held === undefined) return false; if (face !== null) emo(visit.q, face); if (text) say(visit.q, text); visit.play = { at: now(), act }; return true; }, // 聊天中：冒表情、頭上說一句、動一下

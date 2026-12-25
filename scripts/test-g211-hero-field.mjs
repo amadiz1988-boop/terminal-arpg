@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { FIELD, createHeroField, passAt, passWho } from '../ops/ro-stack/dashboard/odin-hero-field.mjs';
+import { GREET, createGreeter } from '../ops/ro-stack/dashboard/odin-town-greet.mjs';
 import LINES from '../ops/ro-stack/dashboard/odin-greet-lines.mjs';
 import { taiwanDay } from '../ops/ro-stack/npc-chat.mjs';
 
@@ -19,9 +20,9 @@ function stage({ start = DAY, chat = true, list = [], decode = done => done(), s
   const parts = { Camera: w.camera, EntityManager: { get: id => map.get(id), remove: id => map.delete(id), forEach: fn => { w.scans++; map.forEach(fn); } }, Entity, Session: { Entity: hero, AID: SELF }, Altitude: { TYPE: { WALKABLE: 1 }, getCellType: (x, y) => (w.wall(x, y) ? 0 : 1), getCellHeight: () => 0 }, local: event => w.field.draw(event, legacy),
     look: { loaded: c => loaded.has(c), decode: (c, done) => decode(() => { loaded.add(c); done(); }), keep: note('keep') }, clock: () => start + t, place: () => (w.hunting ? w.where : null), npc: { 19001: 'tw_a', 19370: 'tw_a_walk', 19357: 'tw_r', 19388: 'tw_r_walk', 100: 'ro', 19391: 'ro_walk', 19300: 'tw_s' }, striking: () => w.striking, amount: () => w.amount, elite: job => w.elites.has(job) };
   const more = { ...faces, 19357: { name: '回收專員', color: '#888', faces: {} }, 100: { name: '尼歐', color: '#888', faces: {}, town: 'prontera' }, 19300: { name: '威拉', color: '#888', faces: {} } };
-  w.field = createHeroField({ parts, card, layer, faces: more, charId: () => 9, shown: () => w.visible, doc, now: () => t, store: { getItem: k => w.store.get(k) ?? null, setItem: (k, v) => w.store.set(k, v) },
+  w.field = createHeroField({ parts, card, layer, faces: more, charId: () => 9, shown: () => w.visible, residents: () => w.residents?.() ?? -Infinity, doc, now: () => t, store: { getItem: k => w.store.get(k) ?? null, setItem: (k, v) => w.store.set(k, v) },
     chat: chat && { list: () => list, about: id => (id === 19004 ? null : `名${id}`), open: async o => { w.opened.push(o); return { close: note('chat-closed') }; } } });
-  w.say = event => w.field.draw({ at: 0, ...event }, legacy); w.run = (ms, each) => { for (const end = t + ms; t < end; t += FRAME) { w.field.frame(); each?.(map.get(GID), t); } }; w.names = () => log.map(r => r[0]); w.last = name => log.findLast(r => r[0] === name); w.guest = () => map.get(GID);
+  w.say = event => w.field.draw({ at: 0, ...event }, legacy); w.run = (ms, each) => { for (const end = t + ms; t < end; t += FRAME) { w.greeter?.frame(); w.field.frame(); each?.(map.get(GID), t); } }; w.names = () => log.map(r => r[0]); w.last = name => log.findLast(r => r[0] === name); w.guest = () => map.get(GID);
   w.fight = (cls = 22281) => { w.say({ e: 'in', id: 7001, kd: 'mob', cls, x: 106, y: 104 }); }; w.beat = (n = 10) => { for (let k = 0; k < n; k++) w.say({ e: 'act', s: SELF, t: 7001, dmg: 1 }); }; w.kill = () => w.say({ e: 'out', id: 7001, why: 1 }); return w;
 }
 const far = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
@@ -124,7 +125,24 @@ void test('★名單：有人設又會走路的居民也會來，走路外觀照
   for (const id of [...heroIds, ...Object.keys(LINES)]) for (const kind of ['hi', 'bye']) { const L = (LINES[id] ?? faces[id].city)[kind].filter(s => !CASTLE.test(s)); assert.ok(L.length, `${id} ${kind}`); for (const s of L) assert.ok([...s].length <= 14 && !/[A-Za-z]/.test(s), s); }
 });
 void test('接線：舞台分得出城鎮與有居民的城；全開眼睛就載；不用全螢幕也看得到橫幅', async () => {
-  const s = read('odin-rbl-stage.mjs'); assert.match(s, /map === 'prontera' \|\| Object\.hasOwn\(LIVED, map\) \? 'home' : mobHpBar\.town\(\) \? 'town'/); assert.match(read('app.js'), /function loadOdinExplore\(\) \{\n  loadOdinHeroField\(\);/); assert.match(read('hero-card.css'), /:has\(\.odin-explore:not\(\[hidden\]\)\)\) \.odin-hero-layer/);
+  const s = read('odin-rbl-stage.mjs'); assert.match(s, /map === 'g8l_hub' \|\| map === 'prontera' \? 'home' : mobHpBar\.town\(\) \? 'town'/); assert.match(read('app.js'), /residents: \(\) => odinGreetBar\?\.spoke\(\) \?\? -Infinity/); assert.match(read('app.js'), /&& odinHeroField\?\.quiet\(\) !== false/); assert.match(read('odin-greet-bar.mjs'), /spoke: \(\) => greeter\?\.spoke\(\)/); assert.match(read('app.js'), /function loadOdinExplore\(\) \{\n  loadOdinHeroField\(\);/); assert.match(read('hero-card.css'), /:has\(\.odin-explore:not\(\[hidden\]\)\)\) \.odin-hero-layer/);
   const { installMobHpBar } = await import('../ops/ro-stack/dashboard/odin-mob-hpbar.mjs'), info = name => JSON.parse(readFileSync(new URL(`../public/ro/data/map-info/${name}.json`, import.meta.url), 'utf8')), bar = installMobHpBar({ EntityManager: { render() {}, forEach() {} }, Entity: {}, load: info }), at = async name => { bar.map(name); await new Promise(r => setTimeout(r, 5)); return bar.town(); };
   assert.deepEqual([await at('geffen'), await at('prt_fild08'), await at('payon'), await at('沒有這張')], [true, false, true, false]);
+});
+
+// 有居民的城：真的居民打招呼（odin-town-greet.mjs）和真的路過，同一個時鐘，接法同 app.js
+function lived(o = {}) {
+  const w = town(o), actor = { p: { c: { id: 19009 } }, x: 107, y: 100, guest: null }; w.talks = []; w.both = 0; w.bar = false;
+  w.greeter = createGreeter({ lines: LINES, allowed: () => w.field.quiet?.() !== false, bar: { open() { w.bar = true; w.talks.push(['居民', w.now()]); }, close() { w.bar = false; } }, walkable: () => true, now: w.now, roll: () => 0, people: () => (actor.guest ? [] : [{ q: actor, x: 107, y: 100, d: 7 }]), busy: () => [], next: (q, after) => ({ x: 107, y: 100, d: 4, t: after + 9000 }), hero: () => w.hero.position, emo() {}, say() {}, show: () => true });
+  w.residents = () => w.greeter.spoke?.() ?? -Infinity; w.greeter.enter(); w.name = () => w.greeter.diagnostics().name; let was = 0; // 居民進城 30 秒後來、之後最短 2 分鐘
+  w.go = ms => w.run(ms, g => { if (actor.guest) w.greeter.pose(actor.guest, {}); const n = shows(w).length; if (n > was) { was = n; w.talks.push(['路過', w.now()]); } if (g && w.field.state().guest?.phase !== 'leave' && ['come', 'wait', 'think', 'act', 'bye'].includes(w.name())) w.both++; }); return w;
+}
+void test('★有居民的城也來，和居民同時到點：一次只有一個人找玩家；在場、聊天時另一邊等著，兩次之間至少隔居民那套的最短間隔', async () => {
+  const w = lived({ start: passAt(9, slotOf(DAY)) - 29500 }); w.go(20 * 60000); // 居民 30 秒、路過也 30 秒
+  assert.ok(w.talks.some(r => r[0] === '居民') && w.talks.some(r => r[0] === '路過'), JSON.stringify(w.talks)); assert.equal(w.both, 0); for (const [k, r] of w.talks.entries()) if (k) assert.ok(r[1] - w.talks[k - 1][1] >= GREET.every[0], JSON.stringify(w.talks));
+  const a = lived({ start: passAt(9, slotOf(DAY)) - 45000 }); for (let k = 0; k < 800 && !a.bar; k++) a.go(FRAME); assert.ok(a.bar); a.greeter.hold(200000); a.go(199000); assert.equal(shows(a).length, 0); a.go(GREET.every[0] - 5000); assert.equal(shows(a).length, 0); a.go(40000); assert.equal(shows(a).length, 1); // 玩家在和居民聊
+  const b = lived({ start: passAt(9, slotOf(DAY)) + 60000 }); b.go(26000); assert.equal(shows(b).length, 1); b.tap(); await new Promise(r => setTimeout(r, 250)); b.opened[0].stay(300000); b.go(290000); assert.equal(b.talks.length, 1); b.opened[0].done(); b.go(8000); const gone = b.now(); assert.equal(b.guest(), undefined); b.go(GREET.every[0] - 12000); assert.equal(b.talks.length, 1); b.go(60000); assert.equal(b.talks[1]?.[0], '居民', `${gone}`); // 玩家在和路過的聊
+});
+void test('有居民的城：停下來不站在別人身上', () => {
+  for (let n = 0; n < 6; n++) { const w = town({ start: passAt(9, slotOf(DAY) + n) + 60000 }); let id = 500; for (let x = 98; x <= 102; x++) for (let y = 98; y <= 102; y++) if ((x + y) % 2 && !(x === 100 && y === 100)) w.map.set(++id, entity(id, x, y, 6, 45)); w.run(27000); const g = w.guest(); assert.ok(g); const [a, b] = g.position.map(Math.round); assert.ok(![...w.map.values()].some(e => e !== g && e.position[0] === a && e.position[1] === b), `${a},${b}`); }
 });
