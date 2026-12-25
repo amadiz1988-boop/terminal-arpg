@@ -3,7 +3,7 @@
 import { AVOID_MOB_LIMIT, clone } from './config-schema.mjs';
 import { itemNameOf } from './item-name.mjs';
 import { ATTACK_STYLES, BUFF_POTIONS, DEATH_GUARD_WINDOWS, HEAL_POTIONS, LIMITS, ammoForClass, applyViewToConfig,
-  changedSettingCount, defaultHuntView, supplyCopy, viewFromConfig } from './hunt-settings-model.mjs';
+  changedSettingCount, defaultHuntView, POTIONS, potionCopy, supplyCopy, viewFromConfig } from './hunt-settings-model.mjs';
 import { allocate, budgetBp, carriedBpFrom, fitToBudget, migrationSeed, potionWeightsBlock, purchasePlan, toBp, weightsFromConfig } from './supply-weight-alloc.mjs';
 import { createFetchAdapter, supplyFacts } from './supply-weight-api.mjs';
 import { syncWeightDom, weightSection } from './supply-weight-ui.mjs';
@@ -89,6 +89,11 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   const ranked = () => execution?.capabilities?.['combat.huntSafety.priorityMobIds'] === 'SUPPORTED';
   // G8L-211: the weight system is retired (Native MaxWeight 100M); the potion-% sliders are weight based, so the bottle stepper is the only UI.
   const weightsEnabled = () => false;
+  // G8L-211 the three endless potions: shown once Native pushes them; their choice travels in huntSafety.
+  const endless = () => safety() && Boolean(ctx().potion);
+  let painted = '', drawn = ''; // the last push painted; which page render() drew: old, free (level 66 and below) or paid
+  const pageKind = () => !endless() ? 'old' : potionState().showLeft ? 'paid' : 'free';
+  const potionState = () => potionCopy(ctx().potion, view.combat.potions, ctx().zeny);
   const get = (path) => path.split('.').reduce((node, key) => node?.[key], view);
   const set = (path, value) => { const keys = path.split('.'); const last = keys.pop(); keys.reduce((node, key) => node[key], view)[last] = value; };
   const jobSkills = () => {
@@ -149,14 +154,40 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   const card = (title, small, body) => '<section class="hs-card"><div class="hs-card-head"><span>' + title + '</span>' + (small ? '<small>' + small + '</small>' : '') + '</div><div class="hs-card-list">' + body + '</div></section>';
   const advanced = (tab, small, body) => '<details class="hs-card" data-adv="' + tab + '"' + (ui.open[tab] ? ' open' : '') + '><summary class="hs-card-head"><span>進階設定 <small>' + small + '</small></span></summary><div class="hs-card-list">' + body + '</div></details>';
 
+  function potionRows() {
+    const copy = potionState(), c = view.combat;
+    return [group('藥水・永遠帶在身上'), ...POTIONS.map(({ key, id, name, effect }) => row({ icon: itemIconPath(id), title: name,
+      sub: effect + '<br><span data-potion-line="' + key + '">' + copy.lines[key] + '</span>', ctl: sw('combat.potions.' + key),
+      below: key === 'red' && c.potions.red ? slider('combat.potionHp', LIMITS.potionHp, '%') + (copy.showLeft
+        ? '<label class="hs-left"><small>這瓶還剩 <span data-potion-left>' + copy.left + '</span>%，喝完才扣下一瓶</small><progress max="100" value="' + copy.left + '"></progress></label>' : '') : '' })),
+      '<p class="hs-note" data-potion-note>' + copy.note + '</p>'];
+  }
+  // A push while the page is open: only what it says, never the controls the player may be holding.
+  function paintPotions() {
+    if (!current() || !view) return;
+    const key = JSON.stringify([ctx().potion, ctx().zeny]);
+    if (key === painted) return;
+    painted = key;
+    if (pageKind() !== drawn) { render(); return; } // the first push came after the page, or the character passed level 66
+    if (drawn === 'old') return;
+    const copy = potionState(), left = root.querySelector('[data-potion-left]'), bar = root.querySelector('.hs-left progress');
+    for (const node of root.querySelectorAll('[data-potion-line]')) node.textContent = copy.lines[node.dataset.potionLine];
+    const note = root.querySelector('[data-potion-note]'), head = root.querySelector('.hs-summary');
+    if (note) note.textContent = copy.note;
+    if (left) left.textContent = copy.left;
+    if (bar) bar.value = copy.left;
+    if (head) head.innerHTML = summary();
+  }
+
   function combatPanel() {
-    const c = view.combat;
+    const c = view.combat, three = endless();
     const general = [
+      ...(three ? potionRows() : []),
       group('戰鬥方式'),
       row({ sym: '⚔', title: '攻擊方式', sub: c.style === 'MELEE_DAMAGE' ? '只用武器普攻' : '依進階設定的攻擊技能施放', below: seg('combat.style', ATTACK_STYLES) }),
-      group('回復'),
+      ...(three ? [] : [group('回復'),
       row({ icon: itemIconPath(501), title: 'HP 低於時喝藥水', sub: '背包中能喝的回復藥水都會使用', below: slider('combat.potionHp', LIMITS.potionHp, '%') }),
-      row({ sym: '⇅', title: '藥水使用順序', below: seg('combat.potionOrder', [['cheap', '先喝便宜的'], ['strong', '先喝回復多的']]) }),
+      row({ sym: '⇅', title: '藥水使用順序', below: seg('combat.potionOrder', [['cheap', '先喝便宜的'], ['strong', '先喝回復多的']]) })]),
       group('找怪'),
       row({ icon: itemIconPath(601), title: '用蒼蠅翅膀找怪', sub: '附近走一段仍沒怪物才瞬移', ctl: sw('combat.flySearch') }),
       ...(safety() ? [
@@ -176,12 +207,12 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
           sub: c.deathGuard.on ? c.deathGuard.window + ' 分鐘內死亡 ' + c.deathGuard.count + ' 次，留在世界樹待機' : '關閉後會一直回補再出發',
           below: c.deathGuard.on ? stepper('combat.deathGuard.count', LIMITS.deathCount, ' 次') +
             chips('combat.deathGuard.window', DEATH_GUARD_WINDOWS.map((value) => [value, value + ' 分'])) : '' }),
-        group('輔助藥水'),
+        ...(three ? [] : [group('輔助藥水'),
         ...BUFF_POTIONS.map((potion) => row({ icon: itemIconPath(potion.id), title: potion.name,
           sub: view.supply.buy[potion.id] > 0 ? '效果消失時自動補喝' : '補給清單數量為 0，請在補給頁設定購買',
-          ctl: sw('combat.buffs.' + potion.id) })),
+          ctl: sw('combat.buffs.' + potion.id) }))]),
       ] : []),
-      '<p class="hs-note">' + (safety() ? '職業能否使用輔助藥水由伺服器判定。' : '') + '戰利品由全伺服器自動拾取，不需設定。</p>',
+      '<p class="hs-note">' + (safety() && !three ? '職業能否使用輔助藥水由伺服器判定。' : '') + '戰利品由全伺服器自動拾取，不需設定。</p>',
     ].join('');
     const candidates = jobSkills();
     const attackRows = c.attackSkills.map((skill, index) => {
@@ -217,15 +248,17 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     const { classId } = ctx(); const ammo = ammoForClass(classId); const list = [];
     list.push([itemIconPath(601), '蒼蠅翅膀'], [itemIconPath(602), '蝴蝶翅膀']);
     if (ammo) list.push([itemIconPath(ammo.itemId), ammo.name]);
-    for (const potion of HEAL_POTIONS) list.push([itemIconPath(potion.id), potion.name]);
-    if (safety()) for (const potion of BUFF_POTIONS)
+    if (endless()) list.push(...POTIONS.map(({ id, name }) => [itemIconPath(id), name]));
+    else for (const potion of HEAL_POTIONS) list.push([itemIconPath(potion.id), potion.name]);
+    if (safety() && !endless()) for (const potion of BUFF_POTIONS)
       if (view.combat.buffs[potion.id] || view.supply.buy[potion.id] > 0) list.push([itemIconPath(potion.id), potion.name]);
     return list.map(([src, name]) => '<span class="hs-chip is-lock">' + (src ? '<img src="' + src + '" alt="">' : '') + esc(name) + '</span>').join('');
   }
   const inventoryName = (id) => itemNameOf(ctx().inventory?.find((item) => Number(item.itemId) === Number(id)) ?? { itemId: id });
 
   function supplyPanel() {
-    const s = view.supply; const ammo = ammoForClass(ctx().classId); const copy = supplyCopy(ctx().fieldSupply);
+    const s = view.supply; const ammo = ammoForClass(ctx().classId); const three = endless();
+    const copy = { ...supplyCopy(ctx().fieldSupply), ...(three ? { note: '自動存倉只存不賣。要賣東西請自行到商店。' } : {}) };
     const buyRows = weightsEnabled() ? weightSection(weightState(), weightPotions(), { ico, esc })
       : [...HEAL_POTIONS, ...(safety() ? BUFF_POTIONS : [])].map((potion) => row({
         icon: itemIconPath(potion.id), title: potion.name,
@@ -234,14 +267,15 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     const extra = s.keepExtra.map((id) => '<button type="button" class="hs-chip ' + B + '" data-unkeep="' + id + '" aria-pressed="true">' +
       (itemIconPath(id) ? '<img src="' + esc(itemIconPath(id)) + '" alt="">' : '') + esc(inventoryName(id)) + ' ✕</button>').join('');
     const general = [
-      group('何時補給'),
+      ...(three ? [group('固定持有'),
+        row({ icon: itemIconPath(60201), title: '三瓶藥水', sub: '喝不完・不佔背包格・不能丟、賣', cls: 'is-locked', ctl: '持有 ✓' })] : [group('何時補給'),
       row({ icon: itemIconPath(501), title: '回復藥水少於', below: stepper('supply.potionBelow', LIMITS.potionBelow, ' 瓶'),
         sub: safety() ? '紅、橙、黃、白等所有回復藥水合計' : '有購買的回復藥水任一種低於此數量' }),
       group('補給清單 · 瓶數'),
       buyRows,
       '<p class="hs-note">' + '依瓶數補給。' + '</p>',
       safety() ? row({ sym: 'Z', title: 'Zeny 不足時', sub: copy.zenySub, cls: 'is-locked', ctl: copy.zenyCtl }) : '',
-      group('固定持有 · 不需購買'),
+      group('固定持有 · 不需購買')]),
       row({ icon: itemIconPath(601), title: '蒼蠅翅膀', sub: '伺服器配發・不消耗', cls: 'is-locked', ctl: '持有 ✓' }),
       row({ icon: itemIconPath(602), title: '蝴蝶翅膀', sub: '伺服器配發・不消耗', cls: 'is-locked', ctl: '持有 ✓' }),
       ammo ? row({ icon: itemIconPath(ammo.itemId), title: ammo.name, sub: '不消耗・至少持有 1 個並裝備', cls: 'is-locked', ctl: '需裝備' }) : '',
@@ -253,7 +287,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       group('另外不存倉的物品'),
       '<div class="hs-row' + (extra ? ' is-stack' : '') + '"><span class="hs-ico is-sym">＋</span><div class="hs-txt"><b>指定保留</b><small>' + (s.keepExtra.length ? '以下物品留在身上' : '尚未指定') +
         '</small></div><div class="hs-ctl"><button type="button" class="hs-pill ' + B + '" data-sheet="keep">選擇</button></div>' + (extra ? '<div class="hs-below"><div class="hs-chips">' + extra + '</div></div>' : '') + '</div>',
-      group('其他補給條件'),
+      group(three ? '背包' : '其他補給條件'),
       row({ sym: '▦', title: '背包物品格數達到', sub: '背包上限 100 格', ctl: sw('supply.slotOn'), below: s.slotOn ? slider('supply.slots', LIMITS.slots, ' 格') : '' }),
       '<p class="hs-note">' + copy.note + '</p>',
     ].join('');
@@ -261,6 +295,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   }
 
   function summary() {
+    if (endless()) return potionState().summary;
     const c = view.combat; const s = view.supply;
     const parts = ['HP&lt;<b>' + c.potionHp + '%</b> 喝水'];
     parts.push('藥水&lt;<b>' + s.potionBelow + '</b> ' + supplyCopy(ctx().fieldSupply).summaryTail);
@@ -300,7 +335,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       }
     } else {
       title = '選擇不存倉物品';
-      const fixed = new Set([...HEAL_POTIONS.map((potion) => potion.id), 601, 602]);
+      const fixed = new Set([...HEAL_POTIONS, ...POTIONS].map((potion) => potion.id).concat(601, 602));
       const seen = new Map();
       for (const item of ctx().inventory ?? []) {
         const id = Number(item.itemId);
@@ -319,12 +354,13 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   function render() {
     if (!current()) return;
     if (!view) { root.innerHTML = '<div class="hunt-settings"><p class="hs-status ' + tone + '">' + esc(status) + '</p></div>'; return; }
+    drawn = pageKind();
     const dirty = changedSettingCount(saved, view);
     const locked = !editable();
     const alert = tone === 'is-error' || tone === 'is-warn'; // Save errors stay visible while edits are pending.
     root.innerHTML = '<div class="hunt-settings' + (locked ? ' is-readonly' : '') + '">' +
       '<p class="hs-summary">' + summary() + '</p>' +
-      '<div class="hs-seg is-main" role="radiogroup">' + [['combat', '戰鬥'], ['supply', '補給']].map(([key, label]) =>
+      '<div class="hs-seg is-main" role="radiogroup">' + [['combat', '戰鬥'], ['supply', endless() ? '存倉' : '補給']].map(([key, label]) =>
         '<button type="button" class="' + B + '" role="radio" data-tab="' + key + '" aria-checked="' + (ui.tab === key) + '">' + label + '</button>').join('') + '</div>' +
       (ui.tab === 'combat' ? combatPanel() : supplyPanel()) +
       '<div class="hs-savebar"><span class="hs-status ' + (dirty && !alert ? 'is-dirty' : tone) + '">' +
@@ -406,7 +442,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     if (!current() || busy || pendingSave || !config || !editable()) return;
     serial++;
     const scope = requestScope();
-    const { config: next, notices } = applyViewToConfig(config, view, { huntSafety: safety() });
+    const { config: next, notices } = applyViewToConfig(config, view, { huntSafety: safety(), potions: endless() });
     const lists = JSON.stringify(view.combat.priority) === JSON.stringify(saved.combat.priority) ? '避開清單'
       : JSON.stringify(view.combat.avoid) === JSON.stringify(saved.combat.avoid) ? '優先攻擊清單' : '避開與優先攻擊清單';
     // Legacy bottle-count settings stay as stored until the player sets a percentage.
@@ -519,7 +555,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   sheetHost.addEventListener('error', onIconError, {capture: true, signal: lifetime.signal});
   sheetHost.addEventListener('click', onClick, {signal: lifetime.signal});
   if (account.signal?.aborted) dispose();
-  return { load, dispose };
+  return { load, dispose, paintPotions };
 }
 
 async function mount(root, options = {}) {
@@ -531,5 +567,5 @@ async function mount(root, options = {}) {
   await instance.load();
 }
 
-window.GhostIslandHuntSettings = Object.freeze({ mount });
+window.GhostIslandHuntSettings = Object.freeze({ mount, potions: (root) => mounts.get(root)?.paintPotions() });
 window.dispatchEvent(new Event('ghost-island-hunt-settings-ready'));

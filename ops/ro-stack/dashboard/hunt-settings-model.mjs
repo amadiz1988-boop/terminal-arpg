@@ -15,6 +15,36 @@ export const BUFF_POTIONS = Object.freeze([
   Object.freeze({ id: 656, name: '覺醒藥水', icon: 'Awakening_Potion' }),
   Object.freeze({ id: 657, name: '狂暴藥水', icon: 'Berserk_Potion' }),
 ]);
+// G8L-211 the three endless potions (Native potion.hpp). Native pushes `potion` once they are switched on: {price: [brave, red, blue],
+// until: [brave, blue] in epoch seconds, red: % left in the bottle}; null or absent = the old potions and their settings.
+export const POTIONS = Object.freeze([
+  Object.freeze({ key: 'brave', id: 60201, name: '勇敢藥水', effect: '移動、施法、攻擊都快 20%' }),
+  Object.freeze({ key: 'red', id: 60202, name: '紅色藥水', effect: '血低於設定就喝・一口補一成以上' }),
+  Object.freeze({ key: 'blue', id: 60203, name: '藍色藥水', effect: '魔力自然回復變兩倍' }),
+]);
+const money = (value) => Number(value).toLocaleString('en-US');
+// What the page says of them: a line under each, the summary, the note, and whether the red bottle shows what is left.
+export function potionCopy(potion, on, zeny, now = Date.now() / 1000) {
+  const price = Object.fromEntries(POTIONS.map(({ key }, i) => [key, Number(potion?.price?.[i]) || 0]));
+  const until = { brave: Number(potion?.until?.[0]) || 0, blue: Number(potion?.until?.[1]) || 0 };
+  const left = Math.max(0, Math.min(100, Number(potion?.red) || 0)), free = POTIONS.every(({ key }) => price[key] === 0);
+  const short = (key) => zeny < price[key]; // NaN (not known yet) is never short
+  const works = (key) => key === 'red' ? left > 0 : until[key] > now;
+  const line = (key) => {
+    if (free) return key === 'red' ? '免費・喝不完' : '免費';
+    if (on[key] && short(key) && !works(key)) return '已停・差 ' + money(price[key] - zeny) + ' Zeny';
+    if (key === 'red') return '一瓶 ' + money(price.red) + ' Zeny';
+    if (on[key] && short(key)) return '還有 ' + Math.max(1, Math.ceil((until[key] - now) / 60)) + ' 分鐘';
+    return '每 30 分鐘 ' + money(price[key]) + ' Zeny・每小時 ' + money(price[key] * 2);
+  };
+  const used = POTIONS.filter(({ key }) => on[key]), timed = used.filter(({ key }) => key !== 'red');
+  const summary = !used.length ? '藥水都關著' : free ? (used.length === 3 ? '三瓶都開著' : '開著 ' + used.length + ' 瓶') + '・66 級以下<b>免費</b>'
+    : used.some(({ key }) => short(key) && !works(key)) ? '<b>Zeny 不夠</b>・藥水先停，掛機繼續'
+    : [timed.length ? timed.map(({ name }) => name.slice(0, 2)).join('、') + '每小時 <b>' + money(timed.reduce((sum, { key }) => sum + price[key] * 2, 0)) + '</b> Zeny' : '',
+      on.red ? '紅色喝多少算多少' : ''].filter(Boolean).join('・');
+  return { lines: Object.fromEntries(POTIONS.map(({ key }) => [key, line(key)])), summary, left, showLeft: !free,
+    note: free ? '67 級起才開始收費，等級越高越貴。' : '錢不夠時藥水先停，掛機不會停；有錢就自動續上。' };
+}
 export const DEATH_GUARD_WINDOWS = Object.freeze([5, 10, 30]);
 export const ATTACK_STYLES = Object.freeze([
   ['MELEE_DAMAGE', '只用普攻'], ['HYBRID_DAMAGE', '普攻＋技能'], ['SKILL_CAST', '只用技能'],
@@ -39,7 +69,7 @@ export function defaultHuntView() {
     combat: { style: 'MELEE_DAMAGE', potionHp: 50, potionOrder: 'cheap', flySearch: true,
       attackSkills: [], recoverySkills: [],
       butterfly: { on: true, hp: 20 }, flyMob: { on: true, count: 3 }, mvpAvoid: true, avoid: [], priority: [],
-      deathGuard: { on: true, count: 3, window: 10 }, buffs: { 645: false, 656: false, 657: false } },
+      deathGuard: { on: true, count: 3, window: 10 }, buffs: { 645: false, 656: false, 657: false }, potions: { brave: true, red: true, blue: true } },
     supply: { potionBelow: 10, weight: 80,
       buy: { 501: 100, 502: 0, 503: 0, 504: 0, 645: 0, 656: 0, 657: 0 },
       storeLoot: true, keepExtra: [], slotOn: true, slots: 95 },
@@ -93,6 +123,11 @@ export function viewFromConfig(config) {
     const row = buyRows.find((entry) => Number(entry.item) === id);
     view.supply.buy[id] = row ? clamp(row.maxAmount, LIMITS.buy) : 0;
   }
+  // Without a choice of its own (Native persistent_potion_from_old_rules reads old rules the same way): all on, red off for who listed HP potions and bought none.
+  const healRows = (supply.services?.buy?.rules ?? []).filter((row) => HEAL_IDS.includes(Number(row?.item))), weights = supply.potionWeights?.rules;
+  const bought = (row) => row.disabled !== true && Number(row.maxAmount) > 0 && (!weights || weights.some((w) => w.itemId === Number(row.item) && w.weightPercent > 0));
+  const { brave, red, blue } = safety.potions ?? { brave: true, blue: true, red: !healRows.length || healRows.some(bought) };
+  view.combat.potions = { brave, red, blue };
   const minimums = buyRows.filter((row) => HEAL_IDS.includes(Number(row.item)) && Number(row.maxAmount) > 0)
     .map((row) => Number(row.minAmount)).filter(Number.isFinite);
   if (minimums.length) view.supply.potionBelow = clamp(Math.max(...minimums), LIMITS.potionBelow);
@@ -118,7 +153,8 @@ function upsertRows(rows, kind, keyOf, entries, write) {
 // Returns { config, notices }. The caller still runs the canonical validator
 // and the server still applies configWriteAdmission before persisting.
 // huntSafety: the server attests the matching Native; off leaves those paths as stored.
-export function applyViewToConfig(config, view, { huntSafety = false } = {}) {
+// potions: Native has the endless potions switched on; the settings of the old ones stay as stored (and work again when it is switched off).
+export function applyViewToConfig(config, view, { huntSafety = false, potions = false } = {}) {
   const next = clone(config);
   const notices = [];
   const combat = next.combat;
@@ -179,6 +215,8 @@ export function applyViewToConfig(config, view, { huntSafety = false } = {}) {
         windowMinutes: nearest(c.deathGuard.window, DEATH_GUARD_WINDOWS) } : null,
       buffItems: HUNT_SAFETY_BUFF_ITEMS.filter((id) => c.buffs?.[id] === true),
     };
+    if (potions) combat.huntSafety.potions = { brave: c.potions.brave === true, red: c.potions.red === true, blue: c.potions.blue === true, redBelowPercent: hp };
+    else if (config.combat?.huntSafety?.potions) combat.huntSafety.potions = clone(config.combat.huntSafety.potions);
     // Same sanitising as the validator: distinct positive ints, at most AVOID_MOB_LIMIT. Empty leaves the key out.
     const mobIds = (list) => [...new Set((list ?? []).map(Number).filter((id) => Number.isSafeInteger(id) && id >= 1 && id <= 2147483647))]
       .slice(0, AVOID_MOB_LIMIT);

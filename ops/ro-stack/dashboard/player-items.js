@@ -724,7 +724,7 @@ function setInventoryLoading(loading) {
 // the list, and every 5 s anyway: names, pictures and tables can arrive, or fail, after the rows were built (g211-fps-main).
 function setInventory(items = [], pushed = false) {
   const plain = !inventoryLoading && !optimisticItemActions.size, drawn = setInventory.drawn;
-  if (pushed && plain && drawn?.items === items && Date.now() - drawn.at < 5000) return;
+  if (pushed && plain && drawn?.items === items && Date.now() - drawn.at < 5000) return renderBagCount(); // the count can come after its rows
   inventoryItems = inventoryLoading ? [] : globalThis.GhostIslandItemOptimistic?.project(items, optimisticItemActions.values()) ?? items;
   if (globalThis.hallOwed?.('bag', () => setInventory(items, pushed))) return; // others read inventoryItems at once
   setInventory.drawn = plain ? { items, at: Date.now() } : null;

@@ -303,7 +303,7 @@ const supplyRuleActions = new Set([
   'store',
   'keep',
 ]);
-const permanentInventoryItemIds = new Set([601, 602]);
+const permanentInventoryItemIds = new Set([601, 602, 60201, 60202, 60203]);
 function normalizeSupplyCycle(input = {}) {
   const returnWeight = Math.trunc(Number(input.returnWeight)),
     redPotionMin = Math.trunc(Number(input.redPotionMin)),
