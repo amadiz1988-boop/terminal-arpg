@@ -86,7 +86,7 @@ import { createStateRoutes } from './state-route.mjs';
 import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
 import { AUCTION_ACTIONS, auctionCommandRequest, parseAuctionReceipt } from './dashboard/auction-contract.mjs';
 import { createAuctionService, readAuctionCharacter } from './auction-service.mjs';
-import { AUCTION_ASSET_PATH, handleAuctionAssetRequest } from './auction-media.mjs';
+import { AUCTION_ASSET_PATH, handleAuctionAssetRequest, privateMediaVersions } from './auction-media.mjs';
 import {
   createDiscordAccountAuth,
   createDiscordRouteHandler,
@@ -361,7 +361,7 @@ const dashboardStaticTarget = createDashboardStaticTarget(webRoot);
 const publicRoot = join(root, 'public');
 const serveRblClient = createRblClientStatic({ publicRoot, itemIcons: getItemIconFiles }); // Legacy FileManager.js:246-300
 // G8L-211 asset-cache: the asset version table asset-sw.js reads (rbl tree from its index; other client media hashed once in the background).
-const assetVersions = createAssetVersions({ rblIndex: serveRblClient.index, roots: [
+const assetVersions = createAssetVersions({ rblIndex: serveRblClient.index, recorded: privateMediaVersions, roots: [
   { dir: join(publicRoot, 'ro', 'client'), prefix: '/ro/client/', skip: name => name === 'rbl' || name === 'appearance' },
   { dir: join(webRoot, 'assets'), prefix: '/assets/' }] });
 void assetVersions.scan().catch(error => console.warn('ASSET_VERSIONS_SCAN_FAILED ' + String(error?.message).slice(0, 160)));

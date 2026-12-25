@@ -38,9 +38,9 @@ function idKey(value) {
   const text = String(value ?? '').trim();
   return /^\d+$/u.test(text) ? Number(text) : null;
 }
-const itemIconFile = runtimeDocUrl('itemIcons');
+const itemIconFile = runtimeDocUrl('itemIcons'), gachaRecordFile = runtimeDocUrl('gachaRecord');
 function signature() {
-  return [...Object.values(indexFiles), itemIconFile].map((name) => {
+  return [...Object.values(indexFiles), itemIconFile, gachaRecordFile].map((name) => {
     const info = statSync(name);
     return `${name}:${info.size}:${info.mtimeMs}`;
   }).join('|');
@@ -83,11 +83,13 @@ function loadIndexes(force = false) {
     if (fallback) return [[itemId, `/api/gacha/assets/${fallback}`]];
     return png ? [[itemId, `/ro/client/rbl/item/${png.sha256}.png`]] : [];
   }));
+  // G8L-211 C18: the private pictures by URL -> the hash of their bytes (rbl-client-static.mjs points at them with it).
+  const privateVersions = new Map(JSON.parse(readFileSync(gachaRecordFile, 'utf8')).files.map(f => [`/api/gacha/assets/${f.path}`, f.sha256.slice(0, 16)]));
   // Legacy DBManager.js:2895-2900: the display name is the same iteminfo row as the icon, so one ID index serves both.
   const itemNames = new Map(icons.entries.filter(e => e.nameSource === 'tw').map(e => [e.itemId, e.name]));
   const pngShas = new Set(icons.assets.filter(([, asset]) => !asset.png.shared && !asset.png.owner).map(([, asset]) => asset.png.sha256));
   cache = Object.freeze({
-    itemIcons: { paths, assets, pngShas },
+    itemIcons: { paths, assets, pngShas, privateVersions },
     itemNames,
     sourceSignature,
     version: createHash('sha256').update(sourceSignature).digest('hex').slice(0, 16),

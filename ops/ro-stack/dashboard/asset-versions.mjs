@@ -5,6 +5,7 @@
 // 網址帶 ?v=<版本> 且版本＝伺服器上這個檔的內容時，回應改為一年 immutable（g8land-hub public/_headers「網址一定帶 ?v=內容雜湊」同一做法）。
 // 表的來源：rbl 樹（Legacy 的原廠檔名）＝ rbl/index.json 已有的 sha（不重算）；其餘 /ro/client/、/assets/ 底下的素材檔＝啟動後背景算一次，
 // 之後依 size＋mtime 只重算改過的。名字已帶雜湊的檔（name.<16 hex>.ext、rbl/obj）本身就不變，不進表。
+// 登入後才送的私有素材（大廳、拍賣、轉蛋，G8L-211 C18）版本取自它們的紀錄檔（recorded），各自一片（auction／gacha），不混進 256 片：公開頁不必多抓。
 // 表切 256 片（key 的 sha256 第一個位元組）：整份約 1 MB（br），一片約 8 KB；改版只換有改動的片。
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -16,7 +17,8 @@ import { rblKey } from './rbl-client-static.mjs';
 
 export const VERSIONS_PATH = '/ro/asset-versions.json';
 export const IMMUTABLE = 'public, max-age=31536000, immutable';
-const SHARD_PATH = /^\/ro\/asset-versions\/([0-9a-f]{2})\.([0-9a-f]{16})\.json$/;
+const SHARD_PATH = /^\/ro\/asset-versions\/([0-9a-f]{2}|auction|gacha)\.([0-9a-f]{16})\.json$/;
+const PRIVATE = /^\/api\/(auction|gacha)\/assets\//;
 // 只有素材格式進表；程式、清單（.json）、頁面照舊自己驗證。
 export const VERSIONED_EXT = /\.(?:png|jpe?g|webp|gif|bmp|tga|wav|ogg|mp3|m4a|mp4|webm|spr|act|pal|gnd|gat|rsw|rsm|rsx|str|gr2|imf)$/i;
 // 名字帶自己內容雜湊的檔（static-content.mjs hashedClientFile 同一條規則）。
@@ -31,7 +33,7 @@ export function assetKey(pathname) {
   try { decoded = String(pathname).split('/').map(decodeURIComponent).join('/'); } catch { return null; }
   return /^\/ro\/client\/rbl\/(?:data|BGM)\//.test(pathname) ? RBL + rblKey(decoded.slice(RBL.length)) : decoded;
 }
-export const shardOf = key => createHash('sha256').update(key, 'utf8').digest('hex').slice(0, 2);
+export const shardOf = key => PRIVATE.exec(key)?.[1] ?? createHash('sha256').update(key, 'utf8').digest('hex').slice(0, 2);
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const sha16 = text => createHash('sha256').update(text).digest('hex').slice(0, 16);
 
@@ -51,11 +53,12 @@ function plainKey(prefix, parts) {
 
 // rblIndex(): rbl-client-static.mjs 已讀進記憶體的 index（{ files: Map<key, sha> }，null＝沒有部署）。
 // roots: [{ dir, prefix, skip }] 要掃的素材資料夾；skip(第一層名) 為 true 的子資料夾不掃。
+// recorded(): [[key, 版本], ...]，內容由別的路由自己核對的檔（auction-media.mjs privateMediaVersions）；和 scan 同時重讀。
 // G8L-211 PK-W5: scanned at boot and on scan() (POST /api/internal/config-reload after a deploy), never on a TTL. A file replaced
 // since the scan is not pinned immutable (verify() compares its size/mtime), so a deploy without a reload costs caching, never content.
-export function createAssetVersions({ rblIndex, roots } = {}) {
+export function createAssetVersions({ rblIndex, roots, recorded } = {}) {
   const plain = new Map(); // key -> { size, mtimeMs, v, file }
-  let built = null, scanning = null, plainVersion = 0, builtFrom = null;
+  let built = null, scanning = null, plainVersion = 0, builtFrom = null, listed = [];
 
   async function walk(dir, parts, root, seen) {
     let entries;
@@ -80,6 +83,9 @@ export function createAssetVersions({ rblIndex, roots } = {}) {
   function scan() {
     if (scanning) return scanning;
     return (scanning = (async () => {
+      const before = JSON.stringify(listed);
+      listed = await recorded?.() ?? listed;
+      if (JSON.stringify(listed) !== before) plainVersion++;
       const seen = new Set();
       for (const root of roots ?? []) await walk(root.dir, [], root, seen);
       for (const key of plain.keys()) if (!seen.has(key)) { plain.delete(key); plainVersion++; }
@@ -95,6 +101,7 @@ export function createAssetVersions({ rblIndex, roots } = {}) {
     // mp3 是 <audio> 用 Range 要的、共用的轉到擁有者那份（rbl-client-static.mjs）：不進表。
     for (const [key, sha] of index?.files ?? []) if (!key.endsWith('.mp3')) put(RBL + key, sha.slice(0, 16));
     for (const [key, { v }] of plain) put(key, v);
+    for (const [key, v] of listed) if (!HASHED_NAME.test(key)) put(key, v);
     const bodies = new Map(), list = {};
     for (const id of [...shards.keys()].sort(byText)) {
       const body = JSON.stringify(Object.fromEntries(Object.entries(shards.get(id)).sort(([a], [b]) => byText(a, b))));

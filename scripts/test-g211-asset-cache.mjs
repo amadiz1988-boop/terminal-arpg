@@ -176,7 +176,7 @@ function swWorld(net, source = SW, hold = null) {
     return answer instanceof Response ? answer : new Response(null, { status: 404 });
   };
   const self = { addEventListener: (type, fn) => { handlers[type] = fn; }, location: { origin: ORIGIN }, skipWaiting() {}, clients: { claim: async () => {} } };
-  runInNewContext(source, { self, caches, fetch, crypto: countedCrypto, TextEncoder, Response, Request, Headers, URL, Uint8Array, JSON, Object, Map, Set, Promise, String, Number, Math, Error, decodeURIComponent, console });
+  runInNewContext(source, { self, caches, fetch, crypto: countedCrypto, TextEncoder, ReadableStream, Response, Request, Headers, URL, Uint8Array, JSON, Object, Map, Set, Promise, String, Number, Math, Error, decodeURIComponent, console });
   const waits = [];
   async function request(pathname, { mode = 'cors', method = 'GET', range = null } = {}) {
     const headers = new Headers(range ? { range } : {});
@@ -190,7 +190,7 @@ function swWorld(net, source = SW, hold = null) {
   }
   function raw(pathname, range) {
     let responded = null;
-    handlers.fetch({ request: { url: ORIGIN + pathname, method: 'GET', mode: 'no-cors', headers: new Headers({ range }), signal: undefined }, respondWith: p => { responded = p; }, waitUntil: p => waits.push(p) });
+    handlers.fetch({ request: { url: ORIGIN + pathname, method: 'GET', mode: 'no-cors', headers: new Headers(range ? { range } : {}), signal: undefined }, respondWith: p => { responded = p; }, waitUntil: p => waits.push(p) });
     return responded;
   }
   const stored = async () => { await Promise.all(waits.splice(0)); await settle(); };
@@ -456,9 +456,9 @@ async function privateRules(source = SW) {
   const probing = slow.raw(FILM, 'bytes=0-1'); await settle(); push('first-');
   assert.equal(await (await probing).text(), 'fi', 'the first bytes come before the file is whole');
   const all = await slow.raw(FILM, `bytes=0-${text.length - 1}`), middle = await slow.raw(FILM, 'bytes=11-16'), open = await slow.raw(FILM, 'bytes=0-');
-  const listed = slow.raw(FILM, 'none'); push('half|sec'); push('ond-half'); push(null);
+  const listed = slow.raw(FILM, null); push('half|sec'); push('ond-half'); push(null);
   assert.equal(await all.text(), text); assert.equal(await middle.text(), 'second'); assert.equal(await open.text(), text);
-  assert.ok(await listed); await slow.stored();
+  await slow.stored(); assert.equal(await (await listed).text(), text);
   assert.equal(slow.calls.filter(call => call.path.startsWith(FILM)).length, 1, 'every range asked meanwhile shares the one download');
   assert.equal(await store(slow).get(FILM).clone().text(), text, 'stored whole');
   // 開場預載正在抓整檔：影片等它存好，不另抓一份；預載被取消就自己抓。
@@ -471,6 +471,7 @@ async function privateRules(source = SW) {
   await dropped.request('/', { mode: 'navigate' });
   const [, after] = await Promise.all([dropped.request(FILM).catch(() => null), dropped.raw(FILM, 'bytes=0-1')]);
   assert.equal(await after.text(), 'fi', 'a cancelled preload does not stop the film'); await dropped.stored();
+  assert.equal(store(dropped).has(FILM), true, 'and the film keeps its own copy');
   // 沒登入（401）、伺服器沒確認版本、轉址、沒說大小：照舊把伺服器的回答給頁面，不存；下一次重新來。
   for (const [name, bend, status] of [['signed out', () => new Response('{"error":"login"}', { status: 401 }), 401], ['unconfirmed', r => { r.headers.delete('x-asset-v'); return r; }, 206],
     ['redirected', r => Object.defineProperty(r, 'redirected', { value: true }), 206], ['no size', r => { r.headers.delete('content-length'); return r; }, 206]]) {
@@ -482,6 +483,14 @@ async function privateRules(source = SW) {
     assert.equal(await (await odd.request(GACHA + 'gods/films/god.mp4', { range: 'bytes=0-1' })).text(), 'go');
     assert.equal(store(odd).has(GACHA + 'gods/films/god.mp4'), true, `${name}: stored once it is right again`);
   }
+  // 檔名帶雜湊的影片沒有版本可對：沒登入的回答照樣不能存。
+  const NAMED = LOBBY + 'npcs/anim.0123456789abcdef.mp4', out = swWorld(url => (url.pathname === NAMED ? new Response('no', { status: 401, headers: { 'content-length': '2' } }) : plain(url)), source);
+  await out.request('/', { mode: 'navigate' });
+  assert.equal((await out.request(NAMED, { range: 'bytes=0-1' })).status, 401); assert.equal(store(out)?.has(NAMED) ?? false, false, 'a refusal is not stored under a hashed name');
+  // 影片換了內容：下一次的段是新的，不是記憶體裡那份舊的。
+  const GOD = GACHA + 'gods/films/god.mp4'; contents[GOD] = 'NEW-film-bytes';
+  await world.request('/', { mode: 'navigate' }); await settle();
+  assert.equal(await (await world.request(GOD, { range: 'bytes=0-2' })).text(), 'NEW', 'a finished download is let go');
   // 改版：別的片變了，私有的留著；自己的版本變了，那一個檔重抓。
   contents['/ro/client/other.png'] = 'o2';
   await world.request('/', { mode: 'navigate' }); await settle();
@@ -675,12 +684,12 @@ const SW_MUTANTS = [
   ['film does not wait for the preload', 'if (bounded && !live.has(pathname) && filling.has(pathname)) {', 'if (false) {'],
   ['film waits for its own download', 'if (bounded && !live.has(pathname) && filling.has(pathname)) {', 'if (bounded && filling.has(pathname)) {'],
   ['cancelled preload: no answer', 'if (stored) return await ranged(stored, request);', 'return await ranged(stored, request);'],
-  ['live kept without confirmation', "size > 0 && (v ? response.headers.get('x-asset-v') === v : true)", 'size > 0'],
-  ['live kept on any status', 'if (!(response.status === 200 && !response.redirected && size > 0', 'if (!(!response.redirected && size > 0'],
-  ['live kept after a redirect', 'if (!(response.status === 200 && !response.redirected && size > 0', 'if (!(response.status === 200 && size > 0'],
-  ['live without a size', 'size > 0 && (v ?', '(v ?'],
+  ['live kept without confirmation', " || (v && response.headers.get('x-asset-v') !== v)) throw", ') throw'],
+  ['live kept on any status', 'if (response.status !== 200 || response.redirected ||', 'if (response.redirected ||'],
+  ['live kept after a redirect', 'if (response.status !== 200 || response.redirected ||', 'if (response.status !== 200 ||'],
+  ['live without a size', '|| !(size > 0) ', ''],
   ['live without ?v=', "fetch(v ? `${pathname}?v=${v}` : pathname, { credentials: 'same-origin' })", "fetch(pathname, { credentials: 'same-origin' })"],
-  ['a failed download stays', '}, () => { live.delete(pathname); });', '}, () => {});'],
+  ['a failed download stays', '}), () => { live.delete(pathname); });', '}), () => {});'],
   ['a finished download stays', 'film.stored.then(() => { live.delete(pathname); })', 'film.stored'],
   ['whole request does not wait for the live one', '  filling.set(pathname, kept); event.waitUntil(kept);\n  void kept.then(() => { if (filling.get(pathname) === kept) filling.delete(pathname); });\n  return opened;', '  event.waitUntil(kept);\n  return opened;'],
   ['slice start', 'Math.max(0, from - at)', '0'],
@@ -717,12 +726,14 @@ const SERVER_MUTANTS = [
   ['encoded disk name', '(/%[0-9A-Fa-f]{2}/.test(part) ? part : encodeURIComponent(part))', 'encodeURIComponent(part)'],
   ['malformed escape', 'catch { return null; }\n  return /^', 'catch { decoded = pathname; }\n  return /^'],
 ];
+// A mutant that leaves a request unanswered for ever is caught too: eight seconds (the whole file's rules take under three) count as a failed assertion.
+const answered = run => { let timer; return Promise.race([run(), new Promise((_, reject) => { timer = setTimeout(() => reject(new assert.AssertionError({ message: 'a request was never answered' })), 8000); })]).finally(() => clearTimeout(timer)); };
 test('mutants: every decision in asset-sw.js and asset-versions.mjs is held by a test', { timeout: 300_000 }, async () => {
   const survived = [];
   for (const [name, from, to] of SW_MUTANTS) {
     const source = swap(SW, from, to);
     const mod = await import('../ops/ro-stack/dashboard/asset-versions.mjs');
-    try { await swRules(source); await privateRules(source); await warmRules(source); await keyParity(mod, source); survived.push(`sw: ${name}`); } catch (error) { if (!(error instanceof assert.AssertionError) && !(error instanceof TypeError)) survived.push(`sw: ${name} (${error.message})`); }
+    try { await swRules(source); await answered(() => privateRules(source)); await warmRules(source); await keyParity(mod, source); survived.push(`sw: ${name}`); } catch (error) { if (!(error instanceof assert.AssertionError) && !(error instanceof TypeError)) survived.push(`sw: ${name} (${error.message})`); }
   }
   for (const [name, from, to] of SERVER_MUTANTS) {
     let mod;
