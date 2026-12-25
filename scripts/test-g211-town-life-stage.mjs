@@ -222,6 +222,15 @@ void test('畫面內的人隔格才問劇本：每秒 60 格走三分鐘，位�
   assert.ok(n > 5000, `看了 ${n} 次`); assert.ok(far < 0.06, `最多差 ${far.toFixed(3)} 格`); assert.ok(back <= n / 500, `急停、轉彎那一格多走的收回來（手機上不到 2 點）：${back} 次`); const asked = w.life.diagnostics().poses - p0; assert.ok(asked < seen * 1.6, `問 ${asked} 次、人次 ${seen}`);
 });
 
+void test('主角一直在走：四分之一秒才重看一次誰該在場，不是每格都看；畫面內的人每格照劇本站，沒有人憑空出現或消失', async () => {
+  const w = world({ hour: 12 }); await settle(); w.base(); w.run(6); const [X, Y] = w.me, town = createTown(file()), p0 = w.life.diagnostics().poses; let far = 0, seen = 0;
+  for (let k = 0; k < 3600; k++) { // 一分鐘、每秒 4 格，繞 10×10 的方圈
+    const s = k / 15 % 40, f = s % 10; w.me = [[f, 10, 10 - f, 0][s / 10 | 0] + X, [0, f, 10, 10 - f][s / 10 | 0] + Y]; if (k % 15 === 0) w.sight(); w.frame(1000 / 60); const d = w.check();
+    for (const p of d.people) { const a = town.now(town.agents[p.i], w.server), e = w.ents.get(p.gid), o = a && town.where(a, d.u, {}); if (!o?.on || Math.hypot(o.x - w.me[0], o.y - w.me[1]) < 6) continue; seen++; far = Math.max(far, Math.hypot(e.position[0] - o.x, e.position[1] - o.y)); } // 6 格內可能正在側身讓路
+  }
+  const per = (w.life.diagnostics().poses - p0) / 3600; assert.ok(per < 20, `每格問 ${per.toFixed(1)} 次`); assert.ok(seen > 3000 && far < 1e-6, `${seen} 人次，最多差 ${far} 格`); assert.deepEqual([w.popped, w.gone], [0, 0]);
+});
+
 void test('沒人看就不做：關眼、切到背景、離開世界樹——計算、計時器、下載都是 0；回來直接在當下的位置', async t => {
   const timers = ['setTimeout', 'setInterval', 'requestAnimationFrame'].map(k => { const was = globalThis[k]; let n = 0; globalThis[k] = (...a) => { n++; return was?.(...a); }; t.after(() => { globalThis[k] = was; }); return () => n; });
   const w = world({ hour: 12 }); await settle(); w.base(); w.run(6); const quiet = why => { const a = w.life.diagnostics().poses, d = w.decodes.length; for (let k = 0; k < 50; k++) { w.ms += 1000; w.server += 1000; } assert.deepEqual([w.life.diagnostics().poses - a, w.decodes.length - d], [0, 0], why); };

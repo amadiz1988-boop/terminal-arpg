@@ -525,6 +525,7 @@ const rankingClassIds = new Set([
   // job-table:end ranking
 ]);
 const rankingCacheDurationMs = 60000;
+const MAX_INVENTORY = 200; // rAthena mmo.hpp; a bag goes past 100 with the items that take no slot
 const webViewerLeaseMs = OBSERVATION_POLICY.leaseMs;
 const logProjectionLineLimit = 100;
 const logProjectionInitialLines = 100;
@@ -2972,7 +2973,7 @@ async function queueOwnershipCommand(
     const inventoryIndex = Number(body.inventoryIndex);
     const inventoryGeneration = Number(body.inventoryGeneration);
     if (!Number.isSafeInteger(itemId) || itemId <= 0 || itemId > 4294967295 ||
-        !Number.isSafeInteger(inventoryIndex) || inventoryIndex < 0 || inventoryIndex >= 100 ||
+        !Number.isSafeInteger(inventoryIndex) || inventoryIndex < 0 || inventoryIndex >= MAX_INVENTORY ||
         !Number.isSafeInteger(inventoryGeneration) || inventoryGeneration < 0)
       throw new HttpError(422, 'invalid_item_identity');
     payloadObject = { itemId, inventoryIndex, inventoryGeneration };
@@ -2986,8 +2987,8 @@ async function queueOwnershipCommand(
     const inventoryGeneration = Number(body.inventoryGeneration);
     if (!Number.isSafeInteger(cardItemId) || cardItemId <= 0 || cardItemId > 4294967295 ||
         !Number.isSafeInteger(targetItemId) || targetItemId <= 0 || targetItemId > 4294967295 ||
-        !Number.isSafeInteger(cardInventoryIndex) || cardInventoryIndex < 0 || cardInventoryIndex >= 100 ||
-        !Number.isSafeInteger(targetInventoryIndex) || targetInventoryIndex < 0 || targetInventoryIndex >= 100 ||
+        !Number.isSafeInteger(cardInventoryIndex) || cardInventoryIndex < 0 || cardInventoryIndex >= MAX_INVENTORY ||
+        !Number.isSafeInteger(targetInventoryIndex) || targetInventoryIndex < 0 || targetInventoryIndex >= MAX_INVENTORY ||
         cardInventoryIndex === targetInventoryIndex ||
         !Number.isSafeInteger(inventoryGeneration) || inventoryGeneration < 0)
       throw new HttpError(422, 'invalid_item_identity');
@@ -3000,7 +3001,7 @@ async function queueOwnershipCommand(
     };
   } else if (action === 'item_lock') {
     const { itemId, inventoryIndex, locked } = body;
-    if (!Number.isSafeInteger(itemId) || itemId <= 0 || !Number.isSafeInteger(inventoryIndex) || inventoryIndex < 0 || inventoryIndex >= 100 || typeof locked !== 'boolean')
+    if (!Number.isSafeInteger(itemId) || itemId <= 0 || !Number.isSafeInteger(inventoryIndex) || inventoryIndex < 0 || inventoryIndex >= MAX_INVENTORY || typeof locked !== 'boolean')
       throw new HttpError(422, 'invalid_item_identity', 0, '', 'refused');
     payloadObject = { itemId, inventoryIndex, locked };
   } else if (action === 'talk_to_npc') {

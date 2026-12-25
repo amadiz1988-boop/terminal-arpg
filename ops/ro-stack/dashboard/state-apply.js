@@ -5,8 +5,8 @@
 (function (root) {
   const ALL = 'all';
   const STAT_KEYS = Object.freeze(['str', 'agi', 'vit', 'int', 'dex', 'luk']);
-  // dashboard.mjs accepts inventoryIndex 0..99; worn slots: StateDelta equipSlotBits (14) + 'unknown'.
-  const MAX_INVENTORY = 100;
+  // dashboard.mjs accepts inventoryIndex 0..199 (rAthena MAX_INVENTORY; past 100 with items that take no slot); worn slots: StateDelta equipSlotBits (14) + 'unknown'.
+  const MAX_INVENTORY = 200;
   const EQUIP_SLOT_COUNT = 15;
   // rAthena exports every Type: Ammo item as IT_AMMO (10); renderSkillTree reads its amount (app.js skillResourceState).
   const AMMO_ITEM_TYPE = 10;
@@ -67,6 +67,7 @@
     'derived.sp': {cells: ['vitals']}, 'derived.maxSp': {cells: ['vitals']},
     'derived.weight': {cells: ['weight']}, 'derived.maxWeight': {cells: ['weight']},
     'derived.inventorySlots': {cells: []}, 'derived.inventoryMaxSlots': {cells: []}, // shown by bag-tidy.mjs ('inventory-state'), no cell
+    'derived.potion': {cells: []}, // shown by the hunt settings page (hunt-settings.js potions()), no cell
     'character.zeny': {cells: ['zeny', 'skills']}, 'derived.zeny': {cells: ['zeny', 'skills']},
     'derived.wallet': {cells: ['wallet']}, 'derived.walletTw': {cells: ['wallet']}, 'derived.walletEnchant': {cells: ['wallet']},
     'character.map': {cells: ['location', 'minimap', 'music', 'jobRoute']},
@@ -181,6 +182,7 @@
     explore: 'town explore stick and enter card: read by the stream listener (odin-explore.mjs); no drawn cell',
     chatroom: 'chat room the body sits in: read by the stream listener (chat-room.mjs); no drawn cell',
     strike: '諸神黃昏斷界 power {n, full}, null = switched off: read by the stage (odin-strike); no drawn cell',
+    potion: 'three endless potions, null = switched off: state-delta keeps derived.potion for the hunt settings page; no drawn cell',
     tpAt: 'PK-N6 teleport cooldown deadline: state-delta keeps derived.teleportAvailableAt for the world map arrival; no drawn cell',
   });
 

@@ -14,6 +14,7 @@ export function huntSafetyPayload(config, { priority = huntPriorityCommandEnable
     mvpAvoid: value.mvpAvoid, buffItems: [...value.buffItems],
     ...(value.deathGuard ? { deathGuard: { count: value.deathGuard.count,
       windowMs: value.deathGuard.windowMinutes * 60000 } } : {}),
+    ...(value.potions ? { potions: { ...value.potions } } : {}), // a Native without them ignores the key
     // Empty/missing list is today's behaviour, so it is left out (an older Native never sees the key).
     ...(value.avoidMobIds?.length ? { avoidMobIds: [...value.avoidMobIds] } : {}),
     // G8L-287: same rule; also never sent before the Native attests it (CONTRACT.md).
