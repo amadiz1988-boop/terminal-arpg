@@ -34,8 +34,9 @@ export function route(cost, ax, ay, bx, by, pad = 10) {
 export function mulberry(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 // seats：[x, y, 地點]；nodes；cast：[{ ms, kind, same }]；ok(x, y)：站得住（或正在走進門）；cost(x, y)：找路的價錢；spots：玩家可能站的地方 [x, y, 多重要]
-// dates：[{ who: [cast 第幾列], seats: [位子], stay }] 先排的約定；travel：哪幾位會出城（cast 第幾列），路口是 nodes 有 exit 的；even：每個地方一樣看重，不要大家都擠去最冷清的那幾處（人少的城）；social：碰面聊天多重要（人少的城調低，不然大家都站著聊、路上沒人走）；rare：大半時間不在這座城的人（第幾列），看得到幾位在走時不算他們；homes：每一位住哪個位子（一人只有一個，沒有分身）；main：[[x, y, 幾格內], …] 玩家聚集的地方，可以好幾處（一條街就排成一串）；full：每一處中央一個橫放畫面裡，會走的人最多幾位
-export function writeScript({ seats, nodes, cast, ok, cost, spots: places, box, T, dates = [], travel = [], rare = new Set(), social = 1, even = false, homes, main, full = main.map(() => Infinity), seed = 1, width = 24, rounds = 10, tries = 40, log = () => {} }) {
+// tour：住戶不多的城，不靠主場排，改成每位走遍自己的城：{ at 落點, spots 落點畫面裡的位子, places 每一處地標的幾個位子 }。落點八成五的時間有人就夠，其餘時間去的地方越多越好
+// dates：[{ who: [cast 第幾列], seats: [位子], stay }] 先排的約定；travel：哪幾位會出城（cast 第幾列），路口是 nodes 有 exit 的；even：每個地方一樣看重，不要大家都擠去最冷清的那幾處（人少的城）；spread：盡量錯開，同一個畫面不要擠兩位以上（每多一位在畫面裡就多一份負擔）；social：碰面聊天多重要（人少的城調低，不然大家都站著聊、路上沒人走）；rare：大半時間不在這座城的人（第幾列），看得到幾位在走時不算他們；homes：每一位住哪個位子（一人只有一個，沒有分身）；main：[[x, y, 幾格內], …] 玩家聚集的地方，可以好幾處（一條街就排成一串）；full：每一處中央一個橫放畫面裡，會走的人最多幾位
+export function writeScript({ seats, nodes, cast, ok, cost, spots: places, box, T, dates = [], tour = null, travel = [], rare = new Set(), social = 1, even = false, spread = false, homes, main, full = main.map(() => Infinity), seed = 1, width = 24, rounds = 10, tries = 40, log = () => {} }) {
   const R = mulberry(seed), among = (a, b) => a + R() * (b - a), any = L => L[Math.floor(R() * L.length)], [BX, BY, BW, BH] = box, ticks = T / TICK, bins = T / SLOW, spots = places.map(v => [...v]);
   // ---- 誰在哪：每一刻、每 8 格見方一串
   const GW = Math.ceil(BW / 8) + 2, GH = Math.ceil(BH / 8) + 2, heads = new Int32Array(ticks * GW * GH).fill(-1); let size = 1 << 20, px = new Float32Array(size), py = new Float32Array(size), go = new Uint8Array(size), nx = new Int32Array(size), cl = new Int32Array(size), used = 0;
@@ -46,7 +47,7 @@ export function writeScript({ seats, nodes, cast, ok, cost, spots: places, box, 
   // ---- 看得到幾位在走：每個玩家可能站的地方 × 每 1 秒
   const VW = Math.ceil(BW / 3) + 1, VH = Math.ceil(BH / 3) + 1, at = new Int32Array(VW * VH).fill(-1), n = spots.length, seen = new Uint8Array(n * bins); spots.forEach(([x, y], i) => { at[Math.floor((y - BY) / 3) * VW + Math.floor((x - BX) / 3)] = i; });
   const watch = (x, y, fn) => { for (let j = Math.max(0, Math.ceil((y - VIEW.up - 1 - BY) / 3)); j * 3 + 1 + BY <= y + VIEW.down && j < VH; j++) for (let i = Math.max(0, Math.ceil((x - 5.5 - BX) / 3)); i * 3 + 1 + BX <= x + 4.5 && i < VW; i++) if (at[j * VW + i] >= 0 && inPhone(x - i * 3 - 1 - BX, y - j * 3 - 1 - BY)) fn(at[j * VW + i]); };
-  const WORTH = [24, 4, 0, -3, -6, -12]; // 那裡已經有幾位在走 → 再來一位值多少
+  const WORTH = spread ? [24, -12, -120, -300, -500, -700] : [24, 4, 0, -3, -6, -12]; // 那裡已經有幾位在走 → 再來一位值多少
   const CROWD = 1500; // 主場中央滿了還進去，每人每秒扣多少（和 WORTH×看重幾倍同一種單位）
   const dry = new Uint8Array(spots.length * bins), value = v => { const w = WORTH[Math.min(5, seen[v])]; return (w > 0 && dry[v] && !even ? w * 5 : w) * spots[Math.floor(v / bins)][2]; }; // dry：這幾秒曾經空太久，特別需要人
   // ---- 小路：兩個位子之間，用到才找
@@ -154,11 +155,51 @@ export function writeScript({ seats, nodes, cast, ok, cost, spots: places, box, 
   }
   let top = null; // 留最好的一輪：先比空太久的地方少，再比看得到人的時間多
   const tell = why => { const q = cover(); if (!top || q.gaps < top.cover.gaps || (q.gaps === top.cover.gaps && q.some > top.cover.some)) top = { agents: agents.slice(), cover: q }; log(`${why}：${agents.length} 位、看得到人 ${(q.some * 100).toFixed(1)}%、平均 ${q.mean.toFixed(2)} 位、最差 ${(q.worst * 100).toFixed(0)}%、空窗超過 10 秒的地方 ${q.gaps}/${stage.length}、中央 ${main.map((_, m) => (hall.subarray(m * bins, (m + 1) * bins).reduce((a, v) => a + v, 0) / bins).toFixed(1)).join('、')} 位（上限 ${full.join('、')}）`); };
+  // ---- 走遍全城：家 → 地標 → 落點換幾個位子 → …… → 回家休息，剛好一圈
+  const here1 = tour && new Uint8Array(bins), sight = plan => { // 這一圈有哪幾秒在落點的畫面裡
+    const L = new Set(), [ax, ay] = tour.at, mark = (x, y, v) => { if (inPhone(x - ax, y - ay)) L.add(Math.floor(v / SLOW) % bins); };
+    for (const [s, a, b] of plan.stays) if (!door(s)) for (let v = a; v < b; v += SLOW) mark(seats[s][0], seats[s][1], v);
+    for (const g of plan.trips) { const c = cast[g.who], p = g.L.p, seg = { k: 1, t0: g.t, t1: g.t + lasts(p.len, c.ms), p, a: 0, b: p.len, ms: c.ms, fit: 1, hop: 0 }; for (let v = g.t; v < seg.t1; v += SLOW) { pose(seg, v, out); mark(out.x, out.y, v); } }
+    return L;
+  };
+  function roam(who, home, phase) {
+    const c = cast[who], [hx, hy] = seats[home], end = phase + T, groups = [tour.spots, ...tour.places], first = Math.round(among(25000, 50000) / 250) * 250, trips = [], stays = [[home, phase, phase + first]]; if (!waits(who, hx, hy, phase, phase + first, false)) return null;
+    let at = home, t = phase + first, now = -1, left = 0;
+    for (let step = 0; step < 200; step++) {
+      const back = at === home ? 0 : (() => { const L = lane(at, home, 40); return L ? lasts(L.p.len, c.ms) : Infinity; })(); if (back === Infinity) return null;
+      let next = null; if (end - t < back + 4000) return null;
+      if (end - t < back + 60000) { // 該回家了
+        if (at === home) { if (!waits(who, hx, hy, t, end, false)) return null; stays.at(-1)[2] = end; return { trips, stays }; }
+        const L = lane(at, home, 40); for (let late = 0; late < 12000 && !next; late += 500) { if (late && !waits(who, ...seats[at].slice(0, 2), t, t + late, Boolean(door(at)))) break; const m = trip(who, L, t + late); if (m && m.t1 < end && waits(who, hx, hy, m.t1, end, false)) next = { to: home, L, t0: t + late, t1: m.t1, t2: end }; }
+        if (!next) return null; stays.at(-1)[2] = next.t0; trips.push({ who, t: next.t0, from: at, to: home, L: next.L }); stays.push([home, next.t1, end]); return { trips, stays };
+      }
+      for (let k = 0; k < 25 && !next; k++) {
+        const g = left > 0 && k < 12 ? now : R() < 0.45 && now !== 0 ? 0 : R() < 0.12 ? -1 : 1 + Math.floor(R() * tour.places.length), to = g < 0 ? home : any(groups[g]); if (to === at || Math.abs(seats[to][0] - hx) > 235 || Math.abs(seats[to][1] - hy) > 235) continue; // 劇本檔一圈最多記 255 格寬
+        const L = lane(at, to, 40), away = L && lane(to, home, 40); if (!L || (to !== home && !away)) continue;
+        const stay = Math.round((door(to) ? among(8000, 25000) : g < 0 ? among(25000, 60000) : g === 0 ? among(10000, 32000) : among(12000, 45000)) / 250) * 250;
+        for (const late of [0, 1500, 4000]) {
+          if (late && !waits(who, ...seats[at].slice(0, 2), t, t + late, Boolean(door(at)))) break; const m = trip(who, L, t + late); if (!m) continue;
+          const t1 = m.t1, t2 = Math.ceil(t1 / 250) * 250 + stay; if (t2 + (to === home ? 0 : lasts(away.p.len, c.ms)) + 8000 > end || !waits(who, ...seats[to].slice(0, 2), t1, t2, Boolean(door(to)))) continue;
+          next = { to, L, t0: t + late, t1, t2 }; if (g !== now) { now = g; left = g === 0 ? 1 + Math.floor(R() * 4) : 0; } else left--; break;
+        }
+      }
+      if (!next) { if (!waits(who, ...seats[at].slice(0, 2), t, t + 1000, Boolean(door(at)))) return null; t += 1000; stays.at(-1)[2] = t; continue; }
+      stays.at(-1)[2] = next.t0; trips.push({ who, t: next.t0, from: at, to: next.to, L: next.L }); stays.push([next.to, next.t1, next.t2]); at = next.to; t = next.t2;
+    }
+    return null;
+  }
+  if (tour) {
+    const shown = new Map(), gain = (L, plan) => { let had = 0, more = 0, full = 0; for (const v of here1) if (v) had++; for (const b of L) if (!here1[b]) more++; else if (here1[b] > 1) full += here1[b] > 2 ? 40 : 4; return Math.min(had + more, bins * 0.85) * 10 - full + new Set(plan.stays.map(([s]) => seats[s][2])).size * 60; }, tally = (L, k) => { for (const b of L) here1[b] += k; };
+    const settle = (who, keep) => { let best = keep && { ...keep, score: gain(keep.L, keep.plan) + 1 }; for (let k = 0; k < tries; k++) { const phase = Math.floor(R() * T / SLOW) * SLOW, plan = roam(who, homes[who], phase); if (!plan || plan.stays.some(([, a, b], j, { length }) => b - a + (j === length - 1 ? plan.stays[0][2] - plan.stays[0][1] : 0) > 85000)) continue; const L = sight(plan), score = gain(L, plan); if (!best || score > best.score) best = { phase, plan, L, score }; } if (!best) throw Error(`第 ${who} 位排不出走遍全城的一圈`); commit(who, homes[who], best.phase, best.plan); shown.set(who, best); tally(best.L, 1); };
+    for (const who of cast.keys()) settle(who, null);
+    for (let round = 0; round < rounds; round++) for (const who of cast.keys()) { const was = shown.get(who); pull(agents.find(a => a.who === who)); tally(was.L, -1); settle(who, was); }
+    log(`落點有人 ${(here1.reduce((n, v) => n + (v ? 1 : 0), 0) / bins * 100).toFixed(0)}%、最多 ${Math.max(...here1)} 位`);
+  }
   const many = who => (visits(who) && !rare.has(who) ? tries : Math.ceil(tries / 7)), order = cast.map((_, who) => who).filter(who => !agents.some(a => a.who === who)).toSorted((a, b) => many(b) - many(a));
   for (const who of order) better(who, homes[who], many(who) * 3, -Infinity, null); // 走不開的照舊站在原位，不列進劇本
   tell('排');
   // 修：一位一位抽掉重排，比原來好才換（全部排好之後，才知道哪裡缺人）
-  for (let round = 0; round < rounds; round++) {
+  for (let round = 0; round < (tour ? 0 : rounds); round++) {
     reweigh(); for (const a of agents.slice()) if (!promised.has(a)) { pull(a); better(a.who, a.home, many(a.who), worth(a), a); }
     tell(`修 ${round}`);
   }
