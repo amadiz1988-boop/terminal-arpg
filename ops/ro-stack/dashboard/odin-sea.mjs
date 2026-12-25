@@ -22,7 +22,7 @@ export const SEAS = Object.freeze({
   cmd_fild04: Object.freeze({ file: 'sea-cmd_fild04', sha: Object.freeze(['6507dfc9aaaa25d5c96cc5e664b50a4bbf12d36804ea7d4cb99372b75b30c939', '369b7f7592041a2c7cd96a75e692090eb2db0dd55baf460c341c83467f378771']), level: -1, depthK: 2, surf: 1, boat: null }),
 });
 const SHARED = Object.freeze({ file: 'sea', sha: Object.freeze(['23355b3ef5d67b62330a7f4e0538fc7ae4cda8bcee0fe5731c7709fca9b3512d', '135df780de0875a4f1ad00c6e00b69b6deacd6832afc6c9237650dcd00f2ae96']) }); // 每張海圖共用：浪形、泡沫、水圈、水花
-const FURY = Object.freeze({ file: 'sea-spray', sha: Object.freeze(['9de56050ed5d5923cabd04165403009d51b72be297ce48bd872dcf6c8ae670d4', '9e8428991fd55690dd7b1ef6387ea988532cd3bd587eca9dab19f77e26f8c45d']) }); // 第二批：水膜（玻璃上的水、浪頂的霧）、顆粒、撞牆水花的翻頁圖
+const FURY = Object.freeze({ file: 'sea-spray', sha: Object.freeze(['88eb45dbd3be8ac4f136e30f30ca6612ec3d4b14b994907ce42fd0d57822f986', '87ae6c25d79e20ef27f92f6f462540f743ba4da3904353d250f0d932b49f486f']) }); // 第二批：水膜（玻璃上的水、浪頂的霧）、顆粒、撞牆水花的翻頁圖
 export const seaMaps = () => Object.fromEntries(Object.entries(SEAS).map(([k, { level, depthK, surf, boat }]) => [k, { level, depthK, surf, boat }])); // 給背景執行緒（odin-rbl-worker-loads.mjs）：切地圖時把岸邊、海底挑開
 export function seaChoice(search = globalThis.location?.search ?? '', store = null) { // 同 odin-map-chunks.mjs mapChoice
   let q = null; const ok = v => v === 'old' || v === 'mild' || v === 'new';
@@ -104,7 +104,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
   function more(m) { // 做一件；還有能馬上做的回 true
     try {
       if (m.blow && m.data) { for (const [sheet, unit] of Object.entries(GALES)) m.queue.push([m.blow, sheet, unit]); m.blow = null; m.fury = createFury(m.data, { me, quiet, ground: (x, z) => Altitude.getCellHeight(x, z) - m.at.level, splash: (from, few, soon) => soak({ from, few, soon, sheet: m.sheet }) }); m.pending.push(m.crash, m.cards); if (m.data.walls?.length) m.pending.push(m.seas.hero = link(seaCode({ surf: m.at.surf, rain: 1, gale: 1, hero: 1 }))); return true; }
-      const next = m.queue?.shift(); if (next) { const t = putWater(gl, ...next); m.textures.push(t); if (next[1] === 'sheet') m.sheet = t; return true; }
+      const next = m.queue?.shift(); if (next) { const t = putWater(gl, ...next); m.textures.push(t); if (next[1] in GALES) (m.sheet ??= {})[next[1]] = t; return true; }
       if (m.pending.length) { if (!attach(m.pending[0])) return false; const e = m.pending.shift(); if (e !== m.mirror) m.cold.push(e); return true; }
       if (!m.ready && m.queue) { shapes(m); m.ready = true; } if (m.gale === 1 && m.fury && !m.cold.length) m.gale = 2;
     } catch (error) { fail(m, error); } return false;
