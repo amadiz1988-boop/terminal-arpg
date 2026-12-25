@@ -4741,9 +4741,11 @@ async function enterGameUnguarded(latencyTrace = null, intent = captureClassicAc
   applyChatReadiness(false, '正在同步對話紀錄');
   selectChatChannel(currentChatChannel);
   selectChatSendChannel(currentChatSendChannel);
+  // A read that timed out goes out once more: the page's own work (the stage's shaders) can hold the main thread past the limit though the server answered.
+  const twice = read => read().catch(error => { if (!intent.isCurrent() || entryErrorMessage(error) !== LOGIN_DOWN_MESSAGE) throw error; return read(); });
   await Promise.all([
-    reportWebPresence(ObservationInterest.COMBAT_PAGE, false, GAME_ENTRY_TIMEOUT_MS),
-    loadGameEntryLeanState(latencyTrace, intent),
+    twice(() => reportWebPresence(ObservationInterest.COMBAT_PAGE, false, GAME_ENTRY_TIMEOUT_MS)),
+    twice(() => loadGameEntryLeanState(latencyTrace, intent)),
   ]);
   if (!intent.isCurrent()) return;
   // RETIRE: persistent-life has no mounted player window; do not resurrect its automatic HTTP read.
