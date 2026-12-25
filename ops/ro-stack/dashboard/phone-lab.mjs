@@ -9,7 +9,7 @@ import { oldRain } from './odin-gfx-rain-old.mjs';
 
 const VIEW = [390, 699, 3]; // 使用者 iPhone 全螢幕實測時的畫布 1170×2097；寫死，網址列收不收都一樣大
 const HUB = 'g8l_hub', FIELD = 'prt_fild08', SAND = 'moc_fild12', TOWN = 'prontera', AT = { [HUB]: [200, 170], [FIELD]: [170, 200], [SAND]: [160, 197], [TOWN]: [156, 180] };
-const SEA = 'alberta'; AT[SEA] = [213, 195]; // 碼頭上
+const SEA = 'alberta', SHORE = 'cmd_fild04'; AT[SEA] = [213, 195]; AT[SHORE] = [177, 84]; // 碼頭上、沙灘上
 // hour 是台灣時刻；遊戲一天＝2 小時（odin-gfx-sky.mjs GAME_DAY），遊戲幾點＝除以 2 的餘數 × 12：11、13、15 點都是遊戲中午、17.42 是遊戲 17 點。12/25 前夜裡寫 21.5＝遊戲 18 點（黃昏），改成遊戲 22 點；那之前量的夜雨數字不能直接比
 const NIGHT = 20 + 22 / 12;
 const SETUP = { rain: { map: HUB, weather: 'rain', hour: NIGHT, look: true }, mobs: { map: FIELD, weather: 'clear', hour: 15, herd: 30 }, fly: { map: FIELD, weather: 'clear', hour: 11, herd: 8, fly: true } };
@@ -44,6 +44,7 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 
   town: { scene: { map: HUB, weather: 'clear', hour: 15 }, reload: LIFE, spot: [200, 182], at: Date.UTC(2026, 11, 25, 8, 46) },
   // 海面（odin-sea.mjs）：站在碼頭平視外海，身邊 30 隻怪、一直放技能＝最忙的時候；舊＝原廠的水。swell：浪直接到位，不用等風慢慢長（null＝照天氣、1＝颱風級）
   sea: { scene: { map: SEA, weather: 'clear', hour: 13, herd: 30, cast: true, pose: 'sea', use: () => swell(null) }, reload: WATER }, storm: { scene: { map: SEA, weather: 'storm', hour: 13, herd: 30, cast: true, pose: 'sea', use: () => swell(1) }, reload: WATER },
+  beach: { scene: { map: SHORE, weather: 'clear', hour: 13, herd: 30, cast: true, pose: 'beach', use: () => swell(null) }, reload: WATER }, // 只量，沙灘還沒上線
   // 雨鋪滿整個畫面（odin-gfx-rain.mjs）：同一段往上飛，以前的雨／現在的雨，再比有雨／沒雨——分得出多少是雨、多少是城本身。?ab=rainfill 一次比完
   rainswap: { scene: RISE, use: fresh => rainAs(fresh ? 'now' : 'old') }, rainnone: { scene: RISE, use: fresh => rainAs(fresh ? 'none' : 'now') },
 }, AB_ORDER = [false, true, true, false, false, true], GROUP_ORDER = [false, true, true, false];
@@ -51,7 +52,8 @@ const TURNS = [false, true, true, false]; const ask = new URLSearchParams(locati
 let covered = 0; const unseen = fresh => { const u = P.parts().unseen, { shown } = u.diagnostics(); if (u.on && shown === covered) throw Error('蓋住的沒有生效，這次不算'); covered = shown; u.turn(fresh); }; // covered：上次切換時擋過幾格，新的那一段沒增加＝沒生效
 // 固定的擺法：主鏡頭、三個小格（或小視窗）各看主角的一邊。show＝導演這一格（只取地面高度）
 const POSES = { quad: polys => (show, cam) => ({ ...show, pip: null, comic: { id: 'p4a', panels: polys.map((x, i) => ({ role: x.role, poly: x.poly, place: x.place, view: i ? cam(i) : undefined })) }, main: cam(0) }), pip: () => (show, cam) => ({ ...show, comic: null, pip: cam(2), pipAlpha: 1, pipBig: 0, main: cam(0) }),
-  sea: () => show => ({ ...show, comic: null, pip: null, main: { eye: [207, 196.15, -1.4], aim: [217, 195.8, -2.3], fov: 55 } }) }; // sea：碼頭面高 -4，眼睛離地 2.6 格，朝外海微微往下看
+  sea: () => still([207, 196.15, -1.4], [217, 195.8, -2.3]), beach: () => still([177.3, 83.6, 1.9], [167.5, 82.1, 0.5]) }; // 眼睛離地兩格多，朝外海微微往下看（碼頭面高 -4、沙灘高 -0.3）
+const still = (eye, aim) => show => ({ ...show, comic: null, pip: null, main: { eye, aim, fov: 55 } });
 const swell = S => P.parts().gfx.water?.now?.force?.(S);
 async function posed(name) {
   const { LAYOUTS } = await import('./odin-hunt-comic.mjs'), draw = POSES[name](LAYOUTS.p4a.panels), [hx, hy] = AT[FIELD]; let z = null;

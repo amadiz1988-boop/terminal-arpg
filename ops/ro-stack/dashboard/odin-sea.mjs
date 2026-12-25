@@ -57,7 +57,7 @@ export function seaPit(box, [w, h], level) {
   const out = [], y = 12 - level; for (let i = 0; i < box.length; i += 6) { const x0 = box[i] < 10 ? -1300 : box[i] - 1, z0 = box[i + 2] < 10 ? -1300 : box[i + 2] - 1, x1 = box[i + 3] > w - 10 ? w + 1300 : box[i + 3] + 1, z1 = box[i + 5] > h - 10 ? h + 1300 : box[i + 5] + 1; out.push(x0, y, z0, x1, y, z0, x0, y, z1, x0, y, z1, x1, y, z0, x1, y, z1); }
   return new Float32Array(out);
 }
-export function installSea({ gl, Water, EntityManager, EffectManager, PostProcess, Altitude, Ground, amount = () => 1, mode = () => 'std', dark = () => true, rough = false, me, quiet, splash: soak = () => {}, fetch = globalThis.fetch }) { // dark()：畫面現在是黑幕嗎；rough：要不要第二批（me、quiet、splash 見 odin-sea-crash.mjs createFury）
+export function installSea({ gl, Water, EntityManager, EffectManager, PostProcess, Altitude, Ground, amount = () => 1, mode = () => 'std', dark = () => true, rough = false, me, quiet, splash: soak = () => {}, spare = () => {}, fetch = globalThis.fetch }) { // dark()：畫面現在是黑幕嗎；spare(地圖, 拿到了)：跟背景執行緒要原廠水那 32 張小圖；rough：要不要第二批（me、quiet、splash 見 odin-sea-crash.mjs createFury）
   const glState = trackGlState(gl), U = new Float32Array(COUNT * 4), G = new Float32Array(16), L = new Float32Array(48), spots = [0, 0], feet = [], dry = [], inner = EntityManager.render, land = Ground.render; // inner：人物影子裝上去之前的那一支；land：畫面增強裝上去之前的原廠地面
   let M = null, early = null, shown = true, live = false, seen = false, due = false, late = false, wet = false, mad = false, force = null; // M：這張海圖的東西；live：這一格整片由我們畫（原廠水不畫）；seen：看得到海；due、late、wet、mad：海面、疊在原廠水上的海面、水花、第二批等著畫；force：固定海況
   const put = (at, a, b, c, d) => { U[at] = a; U[at + 1] = b; U[at + 2] = c; U[at + 3] = d; };
@@ -110,12 +110,17 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     m.textures = []; m.buffers = []; m.vaos = []; m.fbos = []; m.seas = {}; m.pending = []; m.cold = []; m.queue = m.mirror = m.deep = m.shore = m.drops = m.crash = m.fury = m.spray = m.sky = m.floor = m.pit = null; m.fierce = 0; m.skyAt = -Infinity; m.shot = { x: NaN, z: NaN, t: 0, n: 0 }; m.asked = m.mix = null; m.ready = false; live = seen = due = late = wet = mad = false; sink(m, false);
   }
   const sink = (m, on) => { if (m.sunk !== on) { Ground.g8lMesh?.chunks.dry(on); m.sunk = on; } }; // 海面整片接手：深的海底不照原樣畫
-  function fail(m, error) { if (M !== m || m.failed) return; m.failed = String(error?.message ?? error); drop(m); console.warn(`海面用原廠水：${m.name} ${m.failed}`); }
+  function fail(m, error) { if (M !== m || m.failed) return; m.failed = String(error?.message ?? error); if (!(m.mix > 0)) drop(m); console.warn(`海面用原廠水：${m.name} ${m.failed}`); } // 已經在畫的（換檔時新的那支編不過）：step 慢慢換成原廠水，換完才放掉
+  // 原廠那 32 張水面小圖平常不載（背景執行緒 odin-map-textures.mjs packedWater）：要退回原廠水、或海面三秒還沒好，才去要。回傳還缺不缺：缺的時候海面照畫、原廠水不畫，不會有一格是黑的或沒有水
+  function lacking(m, need) {
+    if (m.spare === true) return false; if (m.got) { gl.activeTexture(gl.TEXTURE0); Water.g8lFill(gl, m.got); m.got = null; } if (Water.g8lFull()) { m.spare = true; return false; }
+    if (need && m.spare === null) { m.spare = performance.now(); spare(m.name, images => { if (M === m) m.got = images; }); } return true;
+  }
   const covers = name => Object.hasOwn(SEAS, name);
   function enter(name) {
     const at = SEAS[name]; M = { name, at, asked: null, ready: false, failed: null, tier: 1, data: null, queue: null, pending: [], cold: [], seas: {}, mirror: null, deep: null, shore: null, drops: null, crash: null, fury: null, spray: null, fierce: 0, eye: [0, 0, 0], sent: false, textures: [], buffers: [], vaos: [], fbos: [], fbo: null, bed: null, bedFb: null, floor: null, pit: null, deeps: 0, spot: [0, 0], shot: { x: NaN, z: NaN, t: 0, n: 0 }, now: 0, view: null, proj: null, grid: null, face: null, empty: null,
       box: null, balls: null, hulls: [], hit: 0, boats: [], hull: Float32Array.from({ length: HULL }, (_, i) => Number(i % 8 === 4)), sailed: true, waves: null, height: null, sunk: false, mix: null, tick: 0, fresh: true, last: 0, lookAt: -Infinity,
-      S: 0, wind: 0.25, rain: 0, mist: 0, storm: { segment: NaN, kind: '', before: 0, after: 0 }, yaw: 0, half: 0.5, points: 0, sky: null, skyAt: -Infinity, mixUntil: -Infinity, kind: undefined, k: 0, sun: [0, 1, 0], color: [0, 0, 0], goal: [0, 0, 0], spread: 0 };
+      spare: true, got: null, since: null, S: 0, wind: 0.25, rain: 0, mist: 0, storm: { segment: NaN, kind: '', before: 0, after: 0 }, yaw: 0, half: 0.5, points: 0, sky: null, skyAt: -Infinity, mixUntil: -Infinity, kind: undefined, k: 0, sun: [0, 1, 0], color: [0, 0, 0], goal: [0, 0, 0], spread: 0 };
     if (mode() !== 'off') load(M); // 畫面增強關著：不下載、不編；進圖後才打開的話 step 會補
   }
   function aside(fb, size, soft, draw) { // 暫時改畫到小圖，畫完全部還原。soft：疊上去幾成（0＝直接換掉）
@@ -200,9 +205,9 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
   const flat = () => 0, moor = (m, main) => { for (let i = 0; i < m.boats.length; i++) { m.boats[i].step(1e6, flat, 0, 0); m.boats[i].pack(m.hull, i * 8); } rock(m, main, false); }; // 船擺回地圖裡原本的樣子
   function step({ modelView: mv, projection: pr, fog, env, state, level, t, programs }) {
     live = seen = due = late = wet = mad = false; const m = M; if (!m) return; const want = shown && Boolean(state.sky && env) && amount('sea') > 0, secs = t / 1000; m.now = t; m.view = mv; m.proj = pr;
-    if (want && !m.asked && !m.failed) load(m); pump(); const goal = want && m.ready ? 1 : 0, was = m.sunk, gap = Math.min(0.1, Math.max(0, secs - m.tick)) / FADE; m.tick = secs;
-    if (m.mix === null) { if (m.ready) m.mix = goal && dark() ? 1 : 0; } else m.mix = !(shown && state.sky && m.ready) ? goal : goal ? Math.min(1, m.mix + gap) : Math.max(0, m.mix - gap); // 關掉畫面增強、量測時切換：馬上換；其他都慢慢淡
-    if (!(m.mix > 0) && !was) { if (m.sailed) moor(m, programs.models); if (m.asked && !m.failed && mode() === 'off') drop(m); return; } // 原廠水；畫面增強關著＝全部放掉
+    if (want && !m.asked && !m.failed) load(m); pump(); const goal = want && m.ready && !m.failed ? 1 : 0, was = m.sunk, gap = Math.min(0.1, Math.max(0, secs - m.tick)) / FADE, bare = lacking(m, !goal && (!want || m.failed || !dark() || secs - (m.since ??= secs) > 3)); m.tick = secs;
+    if (m.mix === null) { if (m.ready) m.mix = goal && dark() ? 1 : 0; } else if (bare) { if (goal) m.mix = 1; } else m.mix = !(shown && state.sky && m.ready) ? goal : goal ? Math.min(1, m.mix + gap) : Math.max(0, m.mix - gap); // 關掉畫面增強、量測時切換：馬上換；其他都慢慢淡
+    if (!(m.mix > 0) && !was) { if (m.sailed) moor(m, programs.models); if (m.asked && (m.failed || mode() === 'off')) drop(m); return; } // 原廠水；畫面增強關著、壞掉了＝全部放掉
     sink(m, m.mix === 1); live = was || m.mix === 1; // 剛要離開：先把海底送回來，下一格才畫原廠水，不會閃一格黑
     const tier = level >= 3 ? 0 : 1, dt = Math.max(0, secs - m.last); if (tier !== m.tier) compile(m, tier); m.balls ??= m.box?.length ? seaBalls(m.box, m.data.size, m.at.level) : [[m.data.size[0] / 2, -m.at.level, m.data.size[1] / 2, 4000]]; // 沒切塊（?chunks 關）：一律當看得到
     const see = seesBall(mv, pr), sea = sees(m.balls, see, m.hit), hull = m.boats.length > 0 && (sea >= 0 || sees(m.hulls, see, 0) >= 0); seen = sea >= 0; if (seen) m.hit = sea;
@@ -236,8 +241,8 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
   const sort = e => { if (!e.culled && e.position) (e.position[2] < M.at.level - 0.05 ? feet : dry).push(e); }, cull = (list, on) => { for (let i = 0; i < list.length; i++) list[i].culled = on; };
   function hook() { // 裝在 installGfx、人物影子之後
     const { init, render } = Water, { render: people } = EntityManager, { render: effects } = EffectManager, { prepare } = PostProcess;
-    Water.init = function (g, data) { if (M) { M.box = data.g8lChunks?.box ?? null; M.balls = null; } return init.apply(this, arguments); }; // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
-    Water.render = function () { if (live) return; render.apply(this, arguments); if (late) { late = false; const use = pick(M); if (use?.u) paint(M, use, false); } }; // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
+    Water.init = function (g, data) { if (M) { M.box = data.g8lChunks?.box ?? null; M.balls = null; M.spare = data.images?.later ? null : true; } return init.apply(this, arguments); }; // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
+    Water.render = function () { if (live) return; if (!M || M.spare === true) render.apply(this, arguments); if (late) { late = false; const use = pick(M); if (use?.u) paint(M, use, false); } }; // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
     EntityManager.render = function (...args) {
       if (!due || args[4]) return people.apply(this, args); due = false; feet.length = dry.length = 0; if (M.at.surf) EntityManager.forEach(sort);
       if (feet.length) { cull(dry, true); glState.veil = true; try { inner.apply(this, args); } finally { glState.veil = false; cull(dry, false); } } const use = pick(M); if (use?.u) paint(M, use); if (mad && M.fury.n) hits(M, UNDER); return people.apply(this, args);
@@ -250,9 +255,9 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     leave() { if (M) drop(M); M = null; }, lost() { early = null; if (M) { const { name, box } = M; drop(M); enter(name); M.box = box; } },
     shaders(kind, v, f) { const x = kind === 'models' && M?.at.boat && !M.failed ? injectBoats(v, M.at.level) : null; return x ? [x, f] : undefined; }, // 只改模型（船）；地面不改
     compiled(p, kind) { const m = M; if (kind !== 'models' || !m?.at.boat || m.failed) return; const was = glState.program; p.g8lBoat = Boolean(loc(p, 'uG211Boat')); if (p.g8lBoat) { gl.useProgram(p); gl.uniform4fv(loc(p, 'uG211Boat'), m.hull); gl.useProgram(was); } },
-    busy() { pump(); return Boolean(M?.asked && !M.failed && (!M.ready || M.mix === null || (M.mix > 0 && M.cold.length))); }, // 備好但還沒決定畫不畫、要畫但還沒暖機：都還在忙
+    busy() { pump(); return Boolean(M?.asked && !M.failed && (!M.ready || M.mix === null || (M.mix > 0 && M.cold.length))) || (typeof M?.spare === 'number' && performance.now() - M.spare < 4000); }, // 備好但還沒決定畫不畫、要畫但還沒暖機、正在等原廠水（最多四秒）：都還在忙
     get scene() { return M?.at.boat && !M.failed ? {} : null; }, // 有船才建頂點小表（odin-gfx.mjs buildVtx）
     get boat() { const m = M; return !m?.at.boat || !m.asked || m.failed ? null : !m.data ? { wait: true } : { cls: 4, is: m.at.boat, at(x, z) { let best = -1, d = 40; m.boats.forEach((b, i) => { const n = Math.hypot(x - b.at[0], z - b.at[1]); if (n < d) { d = n; best = i; } }); return best; } }; },
-    show(on) { shown = on; if (M && M.mix !== null) M.mix = Number(on); }, force(S) { force = Number.isFinite(S) ? S : null; if (M) M.fresh = true; }, strike: () => (M?.fury ? M.fury.force(M.last, M.S, M.eye, M.yaw) : null), // 量測、拍片用：開關、固定海況（null＝照天氣），下一格直接到位；strike：現在就來一道打玩家的浪
-    diagnostics: () => (M ? { map: M.name, live, mix: +(M.mix ?? 0).toFixed(2), seen, ready: M.ready, failed: M.failed, S: +M.S.toFixed(3), wind: +M.wind.toFixed(2), rain: +M.rain.toFixed(2), tier: M.tier, storm: M.storm.after, sky: M.kind, k: +M.k.toFixed(2), points: M.points, fierce: +M.fierce.toFixed(2), fury: M.fury?.diagnostics() ?? null, boats: M.boats.map(b => ({ heave: +b.now.heave.toFixed(2), roll: +b.now.roll.toFixed(1), pitch: +b.now.pitch.toFixed(1), share: +b.share.toFixed(2) })), textures: M.textures.length, waiting: (M.queue?.length ?? 0) + M.pending.length + M.cold.length } : null) };
+    show(on) { shown = on; if (M && M.mix !== null && (on || M.spare === true)) M.mix = Number(on); }, force(S) { force = Number.isFinite(S) ? S : null; if (M) M.fresh = true; }, strike: () => (M?.fury ? M.fury.force(M.last, M.S, M.eye, M.yaw) : null), // 量測、拍片用：開關、固定海況（null＝照天氣），下一格直接到位；strike：現在就來一道打玩家的浪
+    diagnostics: () => (M ? { map: M.name, live, mix: +(M.mix ?? 0).toFixed(2), seen, ready: M.ready, failed: M.failed, spare: M.spare === true ? 'in' : M.spare === null ? 'later' : 'asked', S: +M.S.toFixed(3), wind: +M.wind.toFixed(2), rain: +M.rain.toFixed(2), tier: M.tier, storm: M.storm.after, sky: M.kind, k: +M.k.toFixed(2), points: M.points, fierce: +M.fierce.toFixed(2), fury: M.fury?.diagnostics() ?? null, boats: M.boats.map(b => ({ heave: +b.now.heave.toFixed(2), roll: +b.now.roll.toFixed(1), pitch: +b.now.pitch.toFixed(1), share: +b.share.toFixed(2) })), textures: M.textures.length, waiting: (M.queue?.length ?? 0) + M.pending.length + M.cold.length } : null) };
 }
