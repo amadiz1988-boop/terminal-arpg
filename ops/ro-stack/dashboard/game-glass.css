@@ -1004,12 +1004,48 @@ html.odin-fs #game .combat-window.odin-eye-full > #log { user-select: none; -web
   border: 1px solid rgb(255 255 255 / 55%); background: rgb(255 255 255 / 6%); transition: transform 180ms ease; }
 .odin-explore-stick.is-active .odin-explore-knob { transition: none; }
 /* G8L-211 NPC 主動打招呼（odin-greet-bar.mjs）：五個表情，在搖桿上方正中間；橫放時和搖桿同高。不用毛玻璃模糊：底下的畫面每格都在動，模糊每格要重算（PERF-RULES） */
-.odin-greet { position: absolute; left: 50%; bottom: calc(var(--bottom-reserve, 0px) + 164px); transform: translateX(-50%); display: flex; box-sizing: border-box; width: max-content; max-width: calc(100vw - 12px); gap: min(6px, 1.2vw); padding: 8px; pointer-events: auto; touch-action: manipulation; /* 放得下六顆：320 寬時每顆縮到 44 以上 */
+.odin-greet { position: absolute; left: 50%; bottom: calc(var(--bottom-reserve, 0px) + 164px); transform: translateX(-50%); display: flex; flex-wrap: wrap; box-sizing: border-box; width: min(302px, calc(100vw - 12px)); gap: min(6px, 1.2vw); padding: 8px; pointer-events: auto; touch-action: manipulation; /* 放得下六顆：320 寬時每顆縮到 44 以上 */
   border: 1px solid rgb(255 255 255 / 38%); border-radius: 22px; background: rgb(15 24 46 / 46%); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 1px 0 rgb(255 255 255 / 34%), 0 8px 22px rgb(10 20 40 / 28%); animation: odin-greet-in 220ms ease-out; }
 .odin-greet[hidden] { display: none; }
 .odin-greet button { flex: 0 1 52px; height: 52px; min-width: 44px; padding: 0; border: 0; border-radius: 16px; background: rgb(255 255 255 / 10%); color: #fff; font-size: 12px; }
 .odin-greet button:active { background: rgb(255 255 255 / 30%); transform: scale(0.94); }
 .odin-greet canvas { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+/* 橫幅的主按鈕（hero-talk.mjs）。底色壓深到白字對比 4.5 以上（最淺的主色）。光暈是一層畫好的漸層，只動透明度和縮放；8 秒一輪＝呼吸三次、停一下 */
+button.hero-talk.hero-talk { position: relative; isolation: isolate; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 84px; height: 56px; padding: 0; border: 0; background: none; color: #fff; font: 800 14px/1.1 var(--glass-font); white-space: nowrap; text-shadow: 0 1px 2px rgb(0 0 0 / 35%); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; animation: hero-talk-breathe 8s ease-in-out 900ms infinite; }
+button.hero-talk.hero-talk[hidden] { display: none; }
+.hero-talk::before { content: ''; position: absolute; inset: -12px; z-index: -1; border-radius: 34px; background: radial-gradient(closest-side, color-mix(in srgb, var(--hc-color, #3a7cf0) 40%, #fff) 74%, transparent); opacity: 0.35; animation: hero-talk-glow 8s ease-in-out 900ms infinite; }
+.hero-talk-face { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: 20px; background: color-mix(in srgb, var(--hc-color, #3f86ff) 68%, #000); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 70%), 0 5px 14px rgb(10 14 26 / 34%); }
+.hero-talk-face::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 75%) 50%, transparent 70%); transform: translateX(-110%); animation: hero-talk-shine 700ms ease-out 350ms backwards; }
+button.hero-talk.hero-talk:active { transform: none; } button.hero-talk.hero-talk.is-hit { animation: hero-talk-hit 200ms ease-out; }
+@keyframes hero-talk-breathe { 0%, 25%, 50%, 75%, 100% { transform: none; } 12.5%, 37.5%, 62.5% { transform: scale(1.04); } }
+@keyframes hero-talk-glow { 0%, 25%, 50%, 75%, 100% { opacity: 0.35; transform: none; } 12.5%, 37.5%, 62.5% { opacity: 1; transform: scale(1.06); } }
+@keyframes hero-talk-shine { from { transform: translateX(-110%); } to { transform: translateX(110%); } }
+@keyframes hero-talk-hit { 35% { transform: scale(0.9); } 70% { transform: scale(1.08); } }
+.odin-explore > .odin-greet button.hero-talk { flex: 1 0 100%; order: -1; flex-direction: row; gap: 8px; height: 48px; } /* 沒有橫幅的人：自己一整排，在五個表情上面 */
+@media (prefers-reduced-motion: reduce) { button.hero-talk.hero-talk, button.hero-talk.hero-talk.is-hit, .hero-talk::before, .hero-talk-face::after { animation: none; } .hero-talk::before { opacity: 0.9; } }
+/* G8L-211 和 NPC 聊天的小窗（odin-npc-chat.mjs）：液態玻璃的深色底，不模糊（底下每格都在動，同互動列）；鍵盤出來時往上讓 --kb */
+.odin-chat { position: absolute; left: 50%; bottom: max(calc(var(--bottom-reserve, 0px) + 12px), calc(var(--kb, 0px) + 8px)); z-index: 3; box-sizing: border-box; display: grid; gap: 8px; width: min(420px, calc(100% - 20px)); padding: 12px 14px 14px; transform: translateX(-50%); pointer-events: auto; background: rgb(15 24 46 / 72%); -webkit-backdrop-filter: none; backdrop-filter: none; font-size: 16px; line-height: 1.5; animation: odin-greet-in 180ms ease-out; }
+.odin-chat.in-card { position: static; width: auto; padding: 0; transform: none; background: none; animation: none; }
+.odin-chat header { display: flex; align-items: center; gap: 10px; font-size: 16px; }
+.odin-chat header small { color: var(--lg-ink-soft); font-size: 13px; }
+.odin-chat header button { width: 44px; height: 44px; margin: -8px -8px -8px auto; border: 0; background: none; color: #fff; font-size: 17px; }
+.odin-chat-log { display: grid; align-content: start; gap: 6px; min-height: 76px; max-height: min(30dvh, 210px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.odin-chat-log p { justify-self: start; max-width: 88%; margin: 0; padding: 7px 12px; border-radius: 16px 16px 16px 5px; background: rgb(255 255 255 / 15%); overflow-wrap: anywhere; }
+.odin-chat-log .npc span { animation: odin-chat-char 120ms backwards; } @keyframes odin-chat-char { from { opacity: 0; } }
+.odin-chat-log .me { justify-self: end; border-radius: 16px 16px 5px; background: rgb(58 124 240 / 78%); }
+.odin-chat-log .help { max-width: none; border-radius: 12px; background: #fff; color: #14213d; font-weight: 700; }
+.odin-chat-dots { display: flex; gap: 5px; align-items: center; height: 24px; }
+.odin-chat-dots i { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: odin-chat-dot 1s infinite; }
+.odin-chat-dots i:nth-child(2) { animation-delay: 0.16s; } .odin-chat-dots i:nth-child(3) { animation-delay: 0.32s; }
+@keyframes odin-chat-dot { 0%, 60%, 100% { opacity: 0.35; transform: none; } 30% { opacity: 1; transform: translateY(-4px); } }
+.odin-chat-note { margin: 0; color: var(--lg-ink-soft); font-size: 13px; line-height: 1.4; } .odin-chat-note[hidden] { display: none; }
+.odin-chat form { display: flex; gap: 8px; align-items: center; }
+.odin-chat .lg-field { position: relative; flex: 1; min-width: 0; height: 46px; background: rgb(5 11 26 / 55%); } .odin-chat .lg-field input { box-sizing: border-box; width: 100%; height: 100%; padding: 0 14px; border: 0; outline: 0; background: none; font-size: 16px; }
+.odin-chat .lg-key { flex: none; height: 46px; padding: 0 16px; font-size: 15px; font-weight: 700; } .odin-chat .lg-key:disabled { opacity: 0.45; }
+.odin-chat .odin-chat-mic { display: grid; place-items: center; width: 46px; padding: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.odin-chat-mic[data-on] { background: linear-gradient(#ff6b61, #d63a31); box-shadow: 0 0 0 6px rgb(255 107 97 / 35%); }
+@media (orientation: landscape) and (max-height: 560px) { .odin-chat { left: auto; right: calc(12px + env(safe-area-inset-right)); width: min(380px, 46%); transform: none; animation: none; } .odin-chat-log { min-height: 48px; max-height: 32dvh; } }
+@media (prefers-reduced-motion: reduce) { .odin-chat, .odin-chat-dots i, .odin-chat-log .npc span { animation: none; } }
 @keyframes odin-greet-in { from { opacity: 0; transform: translate(-50%, 10px); } }
 @media (orientation: landscape) and (max-height: 560px) { .odin-greet { bottom: calc(var(--bottom-reserve, 0px) + 20px); } }
 @media (prefers-reduced-motion: reduce) { .odin-greet { animation: none; } }
