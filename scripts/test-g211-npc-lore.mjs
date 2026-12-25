@@ -5,7 +5,7 @@ const J = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8')), pe
 const namesIn = text => people.filter(p => text.includes(`## ${p.name}（`)).map(p => p.name);
 async function rig({ answer, t = NOON, on = true, news = { items: [] }, dir = mkdtempSync(join(tmpdir(), 'lore-')), where } = {}) {
   const w = { dir, t, on, asked: [], fetched: 0, logs: [] }; let n = 0;
-  const good = text => JSON.stringify({ 共同經過: '大家一起搬了箱子。', people: Object.fromEntries(namesIn(text).map(name => [name, { hi: `箱子好重喔${++n}`, bye: `那我先走${++n}`, re: ['謝謝你喔', '笑什麼啦', '你好你好', '昨天嚇到我', '我先走囉'].map((s, k) => `${s}${++n}`), days: Array.from({ length: 3 }, (_, k) => `${text.split(`## ${name}（`)[1].split('\n## ')[0].split(`第 ${k + 1} 件：`)[1].startsWith('聽冒險者說') ? '聽冒險者說' : ''}這裡有一個很重的箱子，第 ${++n} 次了${'啊'.repeat(k)}`) }])) });
+  const good = text => JSON.stringify({ 共同經過: '大家一起搬了箱子。', people: Object.fromEntries(namesIn(text).map(name => [name, { hi: `箱子好重喔${(++n).toString(36)}`, bye: `那我先走${(++n).toString(36)}`, re: ['謝謝你喔', '笑什麼啦', '你好你好', '昨天嚇到我', '我先走囉'].map((s, k) => `${s}${(++n).toString(36)}`), days: Array.from({ length: 3 }, (_, k) => `${text.split(`## ${name}（`)[1].split('\n## ')[0].split(`第 ${k + 1} 件：`)[1].startsWith('聽冒險者說') ? '聽冒險者說' : ''}這裡有一個很重的箱子，第 ${(++n).toString(36)} 次了${'啊'.repeat(k)}`) }])) });
   w.make = async () => { w.lore = await createNpcLore({ dir, people, data, where, check: s => (s.includes('髒話') ? 'fallback' : ''), on: () => w.on, now: () => w.t, warn: (...a) => w.logs.push(a.join(' ')), fetch: async () => { w.fetched++; if (news instanceof Error) throw news; return { ok: true, text: async () => JSON.stringify(news) }; },
     ask: async (messages, extra) => { w.asked.push(messages); const isNews = messages[0].content.includes('短評'); return answer ? answer(messages, isNews, good) : isNews ? '{"facts":[]}' : good(messages[1].content); } }); return w; }; await w.make(); w.end = () => rmSync(dir, { recursive: true, force: true }); return w;
 }
@@ -51,4 +51,11 @@ void test('★存不起來：那天只做一次，有人再聊也不重做、不
   const w = await rig(), block = join(w.dir, 'lore', '2026-12-25.json.tmp'); mkdirSync(block); assert.equal(await w.lore.refresh(), null); const n = w.asked.length; assert.ok(n > 0);
   for (let k = 0; k < 5; k++) { assert.deepEqual(w.lore.facts(19000), []); assert.equal(await w.lore.refresh(), null); } assert.equal(w.asked.length, n); assert.equal(w.logs.length, 1);
   w.t += 24 * 3600e3; assert.equal((await w.lore.refresh()).day, '2026-12-26'); w.end();
+});
+void test('★把自己講成別人：退回重寫；「我是○○」和提到同伴可以', async () => {
+  const p = people.find(v => v.name === '麥克斯明'), q = people.find(v => v.name === '回收專員'), rule = { most: 40, p, team: [p, q], all: people, check: () => '', past: new Set() };
+  for (const s of ['麥克斯明嘴裡唸著麻煩死了，還是跟回收專員一起把長椅搬進屋簷下。', '我是麥克斯明，麥克斯明最怕麻煩']) assert.match(wrongIn(s, rule), /不要叫自己的名字/);
+  for (const s of ['我嘴裡唸著麻煩死了，還是跟回收專員一起搬長椅', '你好你好，我是麥克斯明', '我叫麥克斯明，記住了']) assert.equal(wrongIn(s, rule), '', s);
+  let bad = 0; const w = await rig({ answer: (m, news, good) => { if (news) return null; const v = JSON.parse(good(m[1].content)); if (m.length === 2) for (const [name, r] of Object.entries(v.people)) { bad++; r.days[0] = `${name}今天搬了一個很重的箱子`; } return JSON.stringify(v); } }), v = await w.lore.refresh();
+  assert.ok(bad > 0); assert.match(w.asked.find(m => m.length > 2).at(-1).content, /不要叫自己的名字/); for (const r of Object.values(v.people)) { assert.ok(r.days[0].ai, r.name); assert.ok(!r.days[0].text.includes(r.name)); } w.end();
 });

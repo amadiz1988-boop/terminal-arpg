@@ -41,13 +41,14 @@ export function planDay({ day, people, data, where, used = {}, news = [] }) {
 }
 export function wrongIn(text, { most, p, team, all, check, past }) { // 回傳哪裡不行，'' ＝可以
   const s = String(text ?? ''), n = [...s].length; if (n < 4) return '太短'; if (n > most) return `${n} 字，最多 ${most}`; if (past.has(s)) return '最近說過一樣的';
-  if (WHEN.test(s)) return '不能提今天以外的時間'; if (NUMBER.test(s) || hard(s)) return '提到不該提的'; const other = all.find(q => q !== p && !team.includes(q) && s.includes(q.name)); if (other) return `不能提到${other.name}`; return check(s) ? '不能這樣說' : '';
+  if (WHEN.test(s)) return '不能提今天以外的時間'; if (NUMBER.test(s) || hard(s)) return '提到不該提的'; const other = all.find(q => q !== p && !team.includes(q) && s.includes(q.name)); if (other) return `不能提到${other.name}`;
+  if (s.replace(/我[是叫]/g, '\n').replaceAll(`\n${p.name}`, '').includes(p.name)) return '要用「我」講自己，不要叫自己的名字'; return check(s) // 15 位的人設都沒有用名字自稱的；「我是○○」可以 ? '不能這樣說' : '';
 }
 const SYSTEM = `妳替一個奇幻小鎮的居民寫「今天的見聞」。這些人從各自的世界順著世界樹的樹根走到這裡，對這個世界和冒險者說的外面的事都是外地人，常常聽不太懂。
 規則：
 - 全部用台灣繁體中文、口語、白話、句子通順。每個人只能用自己的口氣，換了名字就該聽得出不是他。
 - 先寫「共同經過」：用一句話把共同事件定下來，寫清楚哪幾個人、誰做了什麼、最後怎樣。
-- days：照給的件數寫，每件 18 到 32 個字（標點也算），第一人稱，有一個具體的小細節，讓人想接話。寫著「共同事件」的那件，誰做了什麼、結果都照共同經過，只有看法不同，要提到另一人的名字。
+- days：照給的件數寫，每件 18 到 32 個字（標點也算），第一人稱（用「我」，不要叫自己的名字），有一個具體的小細節，讓人想接話。寫著「共同事件」的那件，誰做了什麼、結果都照共同經過，只有看法不同，要提到另一人的名字。
 - 寫著「聽冒險者說」的那件，用外地人的誤解或好奇來說，句子裡要有「聽冒險者說」，不補沒給的細節。
 - hi：他主動跑來跟冒險者打招呼時說的一句話，6 到 11 個字（標點也算），講共同事件裡的東西，自然，不要像廣告；是對冒險者說的，不要叫別人的名字。沒有共同事件就講第一件。
 - bye：冒險者沒理他，他自己找台階走開時說的一句，5 到 11 個字，不埋怨。
