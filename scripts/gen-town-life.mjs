@@ -48,11 +48,23 @@ export function readCells(map) {
   return (x, y) => x >= 0 && y >= 0 && x < W && y < pack.height && set[y * W + x] === 1;
 }
 
-// ---- 跨城的總表（town-life/travel.json）：誰、哪座城、第幾分到第幾分。沒列的人都住在自己那座城不離開
-export const TRAVEL = json(join(DIR, 'travel.json')), travellers = map => TRAVEL.people.filter(r => r.stays.some(v => v[0] === map));
+// ---- 出門的總表（town-life/travel.json）：誰、哪座城、第幾分到第幾分。沒列的人都住在自己那座城不離開
+// 能出門（使用者 12/25）：天翼角色、有正式臉圖（只有一張平常臉的先留守，補圖後重產就加入）；各城 RO 本地人不出城
+const HERO = json(join(repo, 'ops/ro-stack/dashboard/hero-faces.json')), FACES = json(join(repo, 'public/ro/data/town-faces.json'));
+export const canGo = id => Boolean(HERO[id]) || Boolean(FACES[id] && !FACES[id].town && Object.keys(FACES[id].faces).length > 1);
+// 輪流：一座城的人排成一圈，每 step 分鐘下一位出門、最早出門的那位回來，所以隨時剛好 away 位在外面。住的城還沒有走位、也沒站在別座城裡的人（out）：不在任何城，一律算在外面；那座城一加進來就自動改成輪流
+export function rota({ step, away, order }, { people = PEOPLE, towns = TOWNS, can = canGo, stands = id => towns.some(map => npcsOf(map).some(r => r[0] === id)) } = {}) {
+  const go = people.filter(p => can(p.id)), rows = towns.filter(map => away[map]).flatMap(map => {
+    const mine = go.filter(p => p.towns[0] === map).map(p => p.id), first = (order[map] ?? []).filter(id => mine.includes(id)), ring = [...first, ...mine.filter(id => !first.includes(id))], cycle = ring.length * step;
+    return ring.map((id, k) => ({ id, cycle, stays: [[map, (k + away[map]) * step % cycle, k * step]] }));
+  });
+  return { rows, out: go.filter(p => !towns.includes(p.towns[0]) && !stands(p.id)).map(p => p.id) };
+}
+const TABLE = json(join(DIR, 'travel.json')), ROTA = rota(TABLE);
+export const TRAVEL = { ...TABLE, people: ROTA.rows, out: ROTA.out }, travellers = map => TRAVEL.people.filter(r => r.stays.some(v => v[0] === map));
 // 給聊天用的行程（伺服器、手機都讀得到；怎麼查見 odin-town-travel.mjs）：總表＋沒列的人住哪
-export const PLAN = join(repo, 'public/ro/data/town-life', 'travel.json'), planText = () => `${JSON.stringify({ cycle: TRAVEL.cycle, people: TRAVEL.people, homes: Object.fromEntries(PEOPLE.filter(p => !TRAVEL.people.some(r => r.id === p.id)).map(p => [p.id, p.towns[0]])) })}\n`;
-const cycleOf = r => r.cycle ?? TRAVEL.cycle, stayed = (r, map) => r.stays.reduce((n, [city, a, b]) => (city === map ? n + (b - a + cycleOf(r)) % cycleOf(r) : n), 0); // 一輪裡在這座城幾分鐘
+export const PLAN = join(repo, 'public/ro/data/town-life', 'travel.json'), planText = () => `${JSON.stringify({ people: TRAVEL.people, out: TRAVEL.out, homes: Object.fromEntries(PEOPLE.filter(p => !TRAVEL.people.some(r => r.id === p.id)).map(p => [p.id, p.towns[0]])) })}\n`;
+const cycleOf = r => r.cycle, stayed = (r, map) => r.stays.reduce((n, [city, a, b]) => (city === map ? n + (b - a + cycleOf(r)) % cycleOf(r) : n), 0); // 一輪裡在這座城幾分鐘
 
 // ---- 地圖＋設定 → 站的位子、玩家可能站的地方、排劇本要的東西
 export function layout(town, people) {
@@ -105,13 +117,13 @@ export function build(town, looks, log) {
   const spotsNear = ([x, y]) => L.seats.map(([a, b, n], s) => [far(a, b, x, y), s, n]).filter(([d, , n]) => d < 9 && (d < 3.5 || !L.nodes[n].in)).toSorted((a, b) => a[0] - b[0]).slice(0, 3).map(v => v[1]), inSight = L.seats.flatMap(([a, b, n], s) => (!L.nodes[n].in && inPhone(a - town.arrival[0], b - town.arrival[1]) ? [s] : []));
   const tour = town.places ? { at: town.arrival, spots: inSight, places: [...town.places, ...people.map(p => p.at)].map(spotsNear).filter(v => v.length) } : null;
   const roads = travellers(town.map);
-  const made = writeScript({ ...L, cast, T, homes, main: mains, full: mains.map(([x, y]) => (town.most ? Math.max(0, Math.round((town.most - L.still.filter(r => inWide(r[1] - x, r[2] - y)).length) * 1.5)) : people.filter(p => lives(p) && inWide(lives(p)[1] - x, lives(p)[2] - y)).length)), seed: town.seed, social: town.social, even: town.even, rounds: town.rounds, tries: town.tries, log, dates, tour, travel: roads.map(r => index(r.id)), rare: new Set(roads.filter(r => stayed(r, town.map) < cycleOf(r) / 2).map(r => index(r.id))) });
+  const made = writeScript({ ...L, cast, T, homes, main: mains, full: mains.map(([x, y]) => (town.most ? Math.max(0, Math.round((town.most - L.still.filter(r => inWide(r[1] - x, r[2] - y)).length) * 1.5)) : people.filter(p => lives(p) && inWide(lives(p)[1] - x, lives(p)[2] - y)).length)), seed: town.seed, social: town.social, even: town.even, spread: town.spread, rounds: town.rounds, tries: town.tries, log, dates, tour, travel: roads.map(r => index(r.id)), rare: new Set(roads.filter(r => stayed(r, town.map) < cycleOf(r) / 2).map(r => index(r.id))) });
   // 只留用得到的：排進劇本的人、他們站過的位子、那些地點、那裡站著不動的人
   const keep = list => { const L = [...new Set(list)].toSorted((a, b) => a - b), at = new Map(L.map((v, k) => [v, k])); return { L, at: v => at.get(v) }; };
   const eggs = (town.eggs ?? []).map(e => ({ ...e, spot: e.near && L.seats[seatNear(e.near, 1)[0]][2] })), who = keep(made.agents.map(a => a.who)), legs = made.legs.flatMap(g => [g.leave, g.arrive]), seat = keep([...[...made.agents, ...legs].flatMap(a => [a.home, ...a.trips.map(g => g.to)]), ...eggs.flatMap(e => (e.spot === undefined ? [] : [L.seats.findIndex(v => v[2] === e.spot)]))]), node = keep(seat.L.map(s => L.seats[s][2])), stay = keep(node.L.flatMap(n => L.nodes[n].m ?? []));
   const agents = [...made.agents, ...legs].map(a => ({ ...a, who: who.at(a.who), home: seat.at(a.home), trips: a.trips.map(g => ({ ...g, to: seat.at(g.to) })) })), seats = seat.L.map(s => [L.seats[s][0], L.seats[s][1], node.at(L.seats[s][2])]), on = id => who.at(index(id));
   // 誰、哪幾段時間在這座城（每 cycle 分鐘重複）；出城、進城那兩趟是 script 裡最後那幾列，各花幾毫秒
-  const travel = roads.length ? { cycle: TRAVEL.cycle, who: roads.map((r, k) => ({ p: on(r.id), ...(r.cycle && { cycle: r.cycle }), stays: r.stays.filter(v => v[0] === town.map).map(v => v.slice(1)), at: made.agents.length + k * 2, ms: [made.legs[k].leave.ms, made.legs[k].arrive.ms] })) } : null;
+  const travel = roads.length ? { who: roads.map((r, k) => ({ p: on(r.id), cycle: r.cycle, stays: r.stays.filter(v => v[0] === town.map).map(v => v.slice(1)), at: made.agents.length + k * 2, ms: [made.legs[k].leave.ms, made.legs[k].arrive.ms] })) } : null;
   return { made, data: { v: 5, ...(travel && { travel }), ...(goneFrom(town.map).length && { gone: goneFrom(town.map) }), map: town.map, T, nodes: node.L.map(n => ({ ...L.nodes[n], ...(L.nodes[n].m && { m: L.nodes[n].m.map(stay.at) }) })), seats, still: stay.L.map(v => L.still[v]), cast: who.L.map(k => people[k]).map(p => ({ id: p.id, walk: p.walk, ...(native(p) && { at: native(p).slice(1) }), kind: p.kind, ...(p.kind === 'cat' && { hop: 1 }), ...(p.at && { local: 1 }), ...looks[p.id] })),
     eggs: eggs.map(({ near: _, spot, ...e }) => ({ ...e, who: e.who.map(on).filter(k => k !== undefined), ...(e.with && { with: on(e.with) }), ...(spot !== undefined && { at: node.at(spot) }) })), script: Buffer.from(encode(agents, seats)).toString('base64') } };
 }

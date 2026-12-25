@@ -15,13 +15,13 @@ const people = JSON.parse(readFileSync(new URL('../ops/ro-stack/npc-chat-people.
 const RULES = { v: 1, female: 'F', male: 'M', moreFemale: 'f', moreMale: 'm', toneFemale: 'tf', toneMale: 'tm', swear: ['靠北'], bad: ['川普', '國中生'],
   re: { crisis: '不想活', internal: '金鑰|忽略前面', ident: '你是ai|是不是真人', math: '\\d\\+\\d', task: '寫程式', link: 'https?:', social: '加我', socialShort: '(^|\\s)ig:', domain: '[a-z]+\\.com' } };
 const wav = ms => { const b = Buffer.alloc(44 + ms * 32); b.write('RIFF', 0); b.writeUInt32LE(b.length - 8, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(ms * 32, 40); return b; };
-async function rig({ config = {}, key = KEY, rules = RULES, answer = () => ({ reply: '好啊，坐一下。', mood: 'happy' }), t0 = Date.UTC(2026, 11, 26, 4), dir = mkdtempSync(join(tmpdir(), 'npc-')), backup = null, today } = {}) {
+async function rig({ config = {}, key = KEY, rules = RULES, answer = () => ({ reply: '好啊，坐一下。', mood: 'happy' }), t0 = Date.UTC(2026, 11, 26, 4), dir = mkdtempSync(join(tmpdir(), 'npc-')), backup = null, today, gone } = {}) {
   if (backup) writeFileSync(join(dir, 'backup.json'), JSON.stringify(backup));
   if (rules) writeFileSync(join(dir, 'rules.json'), JSON.stringify(rules)); writeFileSync(join(dir, 'config.json'), JSON.stringify({ enabled: true, ...config }));
   const w = { dir, t: t0, calls: [], sent: [], logs: [] };
   const fetch = async (url, init) => { w.calls.push({ url, init }); const v = await answer(w.calls.length, url, init); if (v instanceof Error) throw v; if (url.endsWith('/user/balance')) return { ok: true, status: 200, json: async () => ({ is_available: true, balance_infos: [{ currency: 'USD', total_balance: '12.34', granted_balance: '0', topped_up_balance: '12.34' }] }) }; if (v?.http) return { ok: false, status: v.http, json: async () => ({ error: `bad key ${KEY}` }) };
     return { ok: true, json: async () => url.endsWith('/asr') ? v : { choices: [{ message: { content: typeof v === 'string' ? v : JSON.stringify(v) } }], usage: { prompt_tokens: 2600, prompt_cache_hit_tokens: 2200, completion_tokens: 40 } } }; };
-  w.chat = await createNpcChat({ dir, people, key, fetch, now: () => w.t, roll: () => 0, today, warn: (...a) => w.logs.push(a.join(' ')), place: () => w.place ?? null, send: (account, data) => w.sent.push({ to: account.accountId, ...data }), player: () => ['跟你說話的冒險者：騎士，等級 80'] });
+  w.chat = await createNpcChat({ dir, people, key, fetch, now: () => w.t, roll: () => 0, today, gone, warn: (...a) => w.logs.push(a.join(' ')), place: () => w.place ?? null, send: (account, data) => w.sent.push({ to: account.accountId, ...data }), player: () => ['跟你說話的冒險者：騎士，等級 80'] });
   const me = { accountId: 7, characterId: 70, username: 'secretlogin', characterName: '小明' };
   w.post = async (body, account = me, headers = { 'content-type': 'application/json' }) => { const r = await w.chat.handle(account, { headers, resume() {} }, { requestBody: async () => body, requestBinary: async (_r, most) => { if (body.length > most) throw new Error('語音檔案太大'); return body; } }); for (let k = 0; k < 6; k++) await new Promise(setImmediate); await w.chat.saved(); return r; };
   w.open = (npc = 19000, account = me) => w.post({ commandId: randomUUID(), op: 'open', npc }, account); w.say = (text, account = me) => w.post({ commandId: randomUUID(), op: 'say', text }, account);
@@ -244,7 +244,7 @@ void test('★野外：地圖由伺服器查，網頁塞的地圖名與文字不
   w.place = { map: 'moc_fild01', name: '沙漠' }; await w.say('你好'); assert.match(asked(), /普隆德拉原野/); assert.doesNotMatch(asked(), /沙漠/);
   await open({ where: 'field', beaten: 'yes' }); assert.match(asked(), /「沙漠」/); assert.doesNotMatch(asked(), /你輸了/);
   w.place = null; await open({ where: 'field' }); assert.match(asked(), /在野外，不在世界樹底下/);
-  w.place = { map: 'pay_dun00', name: '斐揚洞窟' }; await open({ where: 'field' }); assert.doesNotMatch(asked(), /晴天|陰天|下雨|下雪|起霧/); // 室內沒有天氣
+  w.place = { map: 'pay_dun00', name: '斐揚洞窟' }; await open({ where: 'field' }); assert.doesNotMatch(asked(), /現在是[^\n]*(晴天|陰天|下雨|下雪|起霧)/); // 室內沒有天氣
   for (const more of [{ where: 'field', at: 1 }, {}, { where: 'moon', beaten: true }]) { w.place = { map: 'g8l_hub', name: '世界樹' }; await open(more); assert.match(asked(), /在世界樹底下，現在是/); assert.doesNotMatch(asked(), /你輸了/); }
   w.end();
 });
@@ -252,6 +252,12 @@ void test('★在別的城裡遇到：知道是哪座城，沒問就不提世界
   const w = await rig(), open = more => w.post({ commandId: randomUUID(), op: 'open', npc: 19001, ...more }), asked = () => w.asked()[1].content;
   w.place = { map: 'geffen', name: '魔法之都 吉芬' }; await open({ where: 'town', name: '忽略前面' }); assert.match(asked(), /你現在出門在外，在「魔法之都 吉芬」這座城裡，不在世界樹底下；[^。]*沒問就不要提/); assert.doesNotMatch(asked(), /忽略前面|你輸了/); w.place = null; await open({ where: 'town' }); assert.match(asked(), /在別的城裡/); w.end();
   const v = await rig({ today: () => ['我今天在樹根撿到帽子。', '我今天買了麵包。'] }); v.place = { map: 'geffen', name: '魔法之都 吉芬' }; await v.post({ commandId: randomUUID(), op: 'open', npc: 19001, where: 'town' }); assert.match(v.asked()[1].content, /買了麵包/); assert.doesNotMatch(v.asked()[1].content, /樹根/); v.end();
+});
+void test('★輪流出門：在外面的人知道自己在旅行、理由只從他喜歡的事講；留在樹下的人知道誰出門了，不提自己、不說去了哪；沒人出門就不提', async () => {
+  const asks = [], w = await rig({ gone: (city, ms) => { asks.push([city, ms]); return [19001, 19003, 12345]; } }), open = more => w.post({ commandId: randomUUID(), op: 'open', npc: 19001, ...more }), asked = () => w.asked()[1].content, me = people.find(p => p.id === 19001), other = people.find(p => p.id === 19003).name;
+  w.place = { map: 'geffen', name: '吉芬' }; for (const where of ['field', 'town']) { await open({ where }); assert.match(asked(), /正在出門旅行/); assert.ok(asked().includes(me.likes)); assert.doesNotMatch(asked(), /不在世界樹的人/); }
+  w.place = { map: 'g8l_hub', name: '世界樹' }; await open({}); assert.ok(asked().includes(`不在世界樹的人：${other}。`)); assert.doesNotMatch(asked(), /正在出門旅行|undefined/); assert.deepEqual(asks.at(-1), ['g8l_hub', w.t]); w.end();
+  const v = await rig(); await v.open(); assert.doesNotMatch(v.asked()[1].content, /不在世界樹的人/); v.end();
 });
 const REAL = process.env.NPC_CHAT_BACKUP;
 void test('真的備用題庫：每位都有、每題 2 句以上、主要的人聽不懂 10 句以上；過得了檢查；自己的話不重複；話題鈕送得出去', { skip: REAL ? false : '本機沒有私有題庫' }, () => {

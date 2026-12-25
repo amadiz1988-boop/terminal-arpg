@@ -92,6 +92,9 @@ export function fieldFacts(ms, place, beaten, town = false) {
   const sky = place && climateOf(place.map) !== 'indoor' ? `，${WEATHER(weatherAt(place.map, ms))}` : '';
   return [`${town ? `你現在出門在外，在${place?.name ? `「${place.name}」這座` : '別的'}城裡` : place?.name ? `你現在出門在外，在「${place.name}」` : '你現在出門在外，在野外'}，不在世界樹底下；世界樹是你平常落腳的地方${town ? '，冒險者沒問就不要提' : ''}。現在是${partOf(ms)}${sky}`, ...(beaten ? ['你剛才跟這位冒險者打了一場，你輸了'] : [])];
 }
+// 輪流出門（使用者 12/25）：在外面的人知道自己在旅行；留在樹下的人知道誰出門了。理由只從他自己的人設來
+export const tripFact = p => `你正在出門旅行，過一陣子就回去；問起為什麼出門，只從你自己${p.likes ? `喜歡的事（${p.likes}）` : '的個性'}講，不編新的來歷、任務或同伴`;
+export const goneFacts = (p, names) => { const L = names.filter(n => n && n !== p.name); return L.length ? [`現在出門旅行、不在世界樹的人：${L.join('、')}。只有被問到誰不在、或問到這幾位時才說：他出門了，過一陣子會回來；你不知道他去了哪裡`] : []; };
 // 每一句現算的提醒，免得五個人都講一樣長、一樣的開頭（使用者 12/25：不要讓玩家覺得在跟 AI 說話）
 const PACE = ['很短，3 到 10 個字，像隨口應一聲', '一句話，10 到 20 個字', '可以多說一點，一到兩句，20 到 45 個字'];
 export const paceOf = (p, msg, r) => /長一點|多說|多講|詳細|說說|故事|然後呢|為什麼|難過|好累|心情/.test(msg) ? 2 : p.brief ? (r < 0.6 ? 0 : r < 0.92 ? 1 : 2) : r < 0.3 ? 0 : r < 0.75 ? 1 : 2;
@@ -133,7 +136,7 @@ export function summary(u, balance = null) {
     calls: u.calls, fails: u.fails, outOfBalance: u.outOfBalance, backup: u.backup ?? {}, saved: { n: u.saved?.n ?? 0, twd: money(u.saved?.twd ?? 0) }, cacheHit: u.tokens?.all ? Math.round(u.tokens.hit / u.tokens.all * 1000) / 10 : null, top: Object.entries(u.npcs).toSorted((a, b) => b[1] - a[1]).slice(0, 3).map(([id, k]) => [Number(id), k]), balance };
 }
 
-export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_API_KEY, send, player = () => [], place = () => null, today = () => [], lore = () => null, fetch = globalThis.fetch, now = Date.now, roll = Math.random, warn = console.warn }) {
+export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_API_KEY, send, player = () => [], place = () => null, today = () => [], lore = () => null, gone = () => [], fetch = globalThis.fetch, now = Date.now, roll = Math.random, warn = console.warn }) {
   const byId = new Map(people.map(p => [p.id, p])), chats = new Map(), busy = new Set(), files = { rules: join(dir, 'rules.json'), config: join(dir, 'config.json'), backup: join(dir, 'backup.json'), usage: join(dir, 'usage.json'), daily: join(dir, 'daily.jsonl') };
   const down = { n: 0, at: 0, why: '' }; // 連續失敗幾次、上次試是什麼時候、為什麼
   let config = DEFAULTS, backup = null, rules = null, guard = null, systems = new Map(), use = null, saving = null, dirty = false, running = 0, settling = Promise.resolve();
@@ -194,7 +197,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     if (easy) { chat.fixed = (chat.fixed ?? 0) + 1; const s = usage().saved; s.n++; s.twd += costOf(TYPICAL, now()); save(); return { ...easy, wait: Math.round(600 + roll() * 600), ...(down.n ? { chips: last || easy.end ? [] : backup.chips(p, chat), voice: false } : {}) }; } // 猜得到的話不叫模型；wait：手機等這麼久（毫秒）才顯示，像在想
     chat.fixed = 0;
     if (!systems.has(p.id)) systems.set(p.id, buildSystem(rules, p));
-    const facts = [...(chat.facts ?? nowFacts(now())), ...player(account), ...news(p, chat).map((s, k) => `今天遇到的事（${k ? '聊得起來才說，一次說一件' : '問起今天、或要找話聊時，先說這件'}）：${s}`)];
+    const facts = [...(chat.facts ?? [...nowFacts(now()), ...goneFacts(p, gone('g8l_hub', now()).map(id => byId.get(id)?.name))]), ...player(account), ...news(p, chat).map((s, k) => `今天遇到的事（${k ? '聊得起來才說，一次說一件' : '問起今天、或要找話聊時，先說這件'}）：${s}`)];
     const v = await model([{ role: 'system', content: systems.get(p.id) }, { role: 'user', content: buildUser(p, { msg, turns: chat.turns, nth: chat.nth, last, care: chat.care, facts, pace: paceOf(p, msg, roll()) }) }], { temperature: 1.1, response_format: { type: 'json_object' } }, account.accountId);
     const said = parseReply(v?.choices?.[0]?.message?.content);
     const flaw = said?.text ? guard.answer(said.text) : 'fallback', wrong = !kind && (flaw === 'ident' || flaw === 'task') ? 'fallback' : flaw; // 沒人問卻說到不該說的：換一句普通的，不要拿「你問我是誰」那句來接
@@ -209,7 +212,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     if (used >= config.chatsPerDay || (!spare(p) && !rich())) return { reply: async () => ({ text: pick(p.say.limit), mood: 'calm', left: 0, end: true }) };
     mine(account.accountId).chats++; u.npcs[npc] = (u.npcs[npc] ?? 0) + 1; save();
     const chat = { npc, turns: [], nth: 0, voices: 0, care: false, at: now() }, out = where === 'field' || where === 'town', at = out ? place(account) : null;
-    if (out && at?.map !== 'g8l_hub') { chat.field = true; chat.map = at?.map; chat.facts = fieldFacts(now(), at, beaten === true, where === 'town'); } // 開口時定下，整場都是這個；人其實在世界樹就照世界樹的
+    if (out && at?.map !== 'g8l_hub') { chat.field = true; chat.map = at?.map; chat.facts = [...fieldFacts(now(), at, beaten === true, where === 'town'), tripFact(p)]; } // 開口時定下，整場都是這個；人其實在世界樹就照世界樹的
     if (p.town) { chat.field = false; const at = place(account); chat.map = at?.map ?? p.town; chat.facts = [`在「${at?.name ?? TOWNS[p.town] ?? '這座城'}」城裡，${p.sex === '男' ? '你' : '妳'}的家鄉，現在是${partOf(now())}，${WEATHER(weatherAt(chat.map, now()))}`]; } // RO 本地人：在自己的城裡，不是出門在外
     else if (!out) { const at = place(account); if (at?.map && at.map !== 'g8l_hub') { chat.field = true; chat.map = at.map; chat.facts = fieldFacts(now(), at, false, true); } } // 居民在普隆德拉打招呼：手機沒帶 where，照伺服器查到的地方
     for (const [k, c] of chats) if (now() - c.at > config.idleMs) chats.delete(k); // 忘記關的順手清掉
