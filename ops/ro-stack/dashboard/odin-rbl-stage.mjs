@@ -44,13 +44,13 @@ import { eyeProjection } from './odin-hunt-director.mjs';
 import { CROWD, createCrowdGate } from './odin-crowd-gate.mjs'; import { createTwChatter, createTwGate, aheadLooks, freeLook, keepLooks, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js'; import { installSpriteSmooth } from './odin-rbl-sprite-smooth.mjs'; installSpriteSmooth({ api: WebGL, Batch: SpriteBatch, Renderer: SpriteRenderer }); import { installLazyPost } from './odin-rbl-post-lazy.mjs'; const lazyPost = installLazyPost({ PostProcess, keep: () => !balance.idle }); import { installUnseen } from './odin-unseen.mjs'; import { trackGlState } from './odin-gfx.mjs'; const unseen = installUnseen({ PostProcess, track: trackGlState }); /* 小格、小視窗、沒崩開的 LOG 蓋住的那幾塊不畫 */ import { installGroundFree } from './odin-rbl-ground-free.mjs'; installGroundFree({ Ground, Texture }); // G8L-211 mem-budget B：怪物／NPC 索引圖的 LINEAR 著色器（在 odin-gfx 注入之前裝）；C：後製緩衝用到才建；E：地面拼圖畫布上傳後放掉
 import { createTownLife, lifeChoice } from './odin-town-life.mjs'; import * as townSight from './odin-actor-view.mjs'; import { serverNow } from './odin-gfx-sky.mjs'; // G8L-211 會生活的城鎮（預設開，?life=old 關）
 import OccluderFade from './vendor/rbl/Renderer/Map/OccluderFade.js'; import { installOccluderAsk } from './odin-occluder-ask.mjs'; const occluderAsk = installOccluderAsk({ OccluderFade, Camera, loading: texturesLoading }); // FPS-4 a（12/23）：主角有沒有被擋住，少問幾次
-import { BAKE_INDEX, BAKE_ROOT, WORLD_PACK, texLimit, texOn, worldOn } from './odin-gfx-glsl.mjs'; import { texNow } from './odin-map-textures.mjs'; import { MAP } from './odin-map-chunks.mjs'; import { installHunt } from './odin-hunt-stage.mjs'; import { countGl, live, noteDiary } from './odin-hunt-diary.mjs'; import { createEventGuard } from './odin-event-guard.mjs'; import { installStageGfx, installStageWeather } from './odin-gfx-stage.mjs'; import { createBalance } from './odin-balance.mjs'; import { noteLevel } from './odin-balance-feed.mjs'; import { installStageGlass } from './odin-glass-stage.mjs'; // G8L-211 畫面增強（第三段：鏡頭玻璃層）
+import { BAKE_INDEX, BAKE_ROOT, WORLD_PACK, texLimit, texOn, worldOn } from './odin-gfx-glsl.mjs'; import { texNow } from './odin-map-textures.mjs'; import { createLate } from './odin-map-textures-late.mjs'; import { MAP } from './odin-map-chunks.mjs'; import { installHunt } from './odin-hunt-stage.mjs'; import { countGl, live, noteDiary } from './odin-hunt-diary.mjs'; import { createEventGuard } from './odin-event-guard.mjs'; import { installStageGfx, installStageWeather } from './odin-gfx-stage.mjs'; import { createBalance } from './odin-balance.mjs'; import { noteLevel } from './odin-balance-feed.mjs'; import { installStageGlass } from './odin-glass-stage.mjs'; // G8L-211 畫面增強（第三段：鏡頭玻璃層）
 import HatTable from './vendor/rbl/DB/Items/HatTable.js'; import RobeTable from './vendor/rbl/DB/Items/RobeTable.js'; import ClassTable from './vendor/rbl/DB/Jobs/JobNameTable.js'; import PaletteTable from './vendor/rbl/DB/Jobs/PalNameTable.js'; import ItemTable from './vendor/rbl/DB/Items/ItemTable.js'; import MonsterTable from './vendor/rbl/DB/Monsters/MonsterTable.js';
 import { resolveEntityWeapons } from './vendor/rbl/Engine/MapEngine/OffhandWeapon.js';
 import Inventory from './vendor/rbl/__stubs__/UI/Components/Inventory/Inventory.js';
 import Equipment from './vendor/rbl/__stubs__/UI/Components/Equipment/Equipment.js';
 import MemoryManager from './vendor/rbl/Core/MemoryManager.js';
-import Altitude from './vendor/rbl/Renderer/Map/Altitude.js'; import Ground from './vendor/rbl/Renderer/Map/Ground.js'; import GridSelector from './vendor/rbl/Renderer/Map/GridSelector.js';
+import Altitude from './vendor/rbl/Renderer/Map/Altitude.js'; import Ground from './vendor/rbl/Renderer/Map/Ground.js'; import Models from './vendor/rbl/Renderer/Map/Models.js'; import AnimatedModels from './vendor/rbl/Renderer/Map/AnimatedModels.js'; import GridSelector from './vendor/rbl/Renderer/Map/GridSelector.js';
 // G8L-211 gap 20 (user 11/04 Q4, DECISIONS 11/04 18:09): the guardian follows the hero as a paperdoll at half the player's size, with walking and directions, on by default
 // (no switch in this version). In Legacy's screen it is a picture only: one more Legacy Entity that nothing sends packets to, that the hero's own walk step drags after it, and that no click or hover can pick.
 //   Legacy does this for its companions in the hero's walk step: Renderer/Entity/EntityWalk.js:849 entitiesWalkProcess (called each frame from
@@ -241,13 +241,20 @@ function dressHero(entity, tuple) {
 const balance = createBalance({ phone: globalThis.devicePixelRatio >= 2 && globalThis.matchMedia?.('(pointer: coarse)').matches === true, onLevel: (level, why, now, ms) => { noteLevel(level, why, now, ms, work); gfxLevel(level); } });
 let busy = 0, work = 0; // 主程式自己花幾毫秒：上一格、最近二十格左右的平均（只看自己的時鐘，不問顯示卡）。日記分「畫面太重」還是「主程式忙」用
 let twDamage = null, mobHpBar = null, mobSwarm = null, hunt = null, twSound = null, booted = false, onContext = null, loadFailed = null, gfx = null, gfxOn = () => true, glassOn = () => 'std', glassAway = () => false, gfxLevel = () => {}, loading = () => false, glass = null, heroUv = [0.5, 0.5]; // gfxOn: the page's 畫面增強 setting (createRblStage enhance); heroUv: where the hero stands on the canvas (uv, y up; size)
-let strike = null, heroField = null; // heroField：野外的天翼主角（odin-hero-field.mjs），第一次開狩獵沉浸才載。strike： // 諸神黃昏斷界（odin-strike-stage.mjs）：Native 推了神力欄位，頁面才載、才裝（strike 下面）
+let strike = null, heroField = null, late = null; // late：場景貼圖的清晰版，進圖站穩後才抓、悄悄換上（odin-map-textures-late.mjs）。 heroField：野外的天翼主角（odin-hero-field.mjs），第一次開狩獵沉浸才載。strike： // 諸神黃昏斷界（odin-strike-stage.mjs）：Native 推了神力欄位，頁面才載、才裝（strike 下面）
 // G8L-211 explore touch: the tapped walk's cell (Native's to) gets GridSelector after the ground, as Legacy's hover cell (MapRenderer.js:338-358).
 let marked = null;
 // A map the worker could not load (ThreadEventHandler.js:145-150 onload(false, error)): Legacy shows its error box and stays on the loading
 // screen (MapRenderer.js:600-603); the eye has neither (UIManager is a shell, __stubs__/UI/UIManager.js), so the failure step is not run:
 // the stage leaves Legacy's map and the eye shows 地圖準備中 (R3: a necessary departure, it must not cover the page). A load replaced since (setMap / cancelLoad bump _loadId) says nothing
 // about the current one: Legacy's own rule for its load steps (MapRenderer.js:442-448 loadStep).
+// 清晰版第二段：換圖、離圖（Ground.init、Ground.free）就停；斷界（負片）、換圖黑幕期間不換
+function lateTextures() {
+  late = createLate({ gl: Renderer.gl, send: want => Thread.send('G8L_TEX_LATE', want), map: () => String(MapRenderer.currentMap || '').replace(/\.(gat|rsw)$/i, ''), view: () => Camera.modelView,
+    quiet: () => strike?.busy() !== true && !Background.behind, clear: () => texNow.on === 1 || Ground.g8lAtlas?.cell === 516, swap: { ground: Ground.g8lSwap, models: Models.g8lSwap, anim: AnimatedModels.g8lSwap } });
+  Thread.hook('G8L_TEX_LATE', late.got);
+  for (const k of ['init', 'free']) { const was = Ground[k]; Ground[k] = function (...args) { late.reset(); return was.apply(this, args); }; }
+}
 function watchMapLoad(callback, loadId) {
   return (success, ...rest) => {
     if (success) return callback(success, ...rest);
@@ -325,6 +332,7 @@ function boot(aliases) {
   Thread.send('CLIENT_FILES_ALIAS', aliases ?? {}); const baked = worldOn(); if (baked) Thread.send('G8L_BAKE', { wide: WORLD_PACK.wide, maps: baked }); // 世界光影包開著才說：頂點怎麼合併要和離線算的一樣（odin-rbl-worker-loads.mjs sharedVertices）
   openGl();
   const drawn = texOn(), most = drawn ? texLimit(Renderer.gl) : 0; if (most) Thread.send('G8L_TEX', { limit: most, maps: drawn, index: BAKE_INDEX, root: BAKE_ROOT }); // 場景貼圖包（odin-map-textures.mjs）：開著、顯示卡收 ASTC 才說
+  if (most) lateTextures();
   const draw = Renderer._render; // oxlint-disable-line typescript/unbound-method -- 存著原本的，用 .apply(this) 呼叫
   Renderer._render = function (...args) { const tick = this.tick, from = performance.now(); try { return draw.apply(this, args); } finally { if (this.tick !== tick) { busy = performance.now() - from; work += (busy - work) * 0.05; } } }; // 沒畫的那幾次（高更新率螢幕照 60 格限速）不算
   Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn(), k => balance.amount(k), balance)); glass = installStageGlass(Renderer.gl, () => gfxOn(), () => hunt?.heroUv() ?? heroUv, () => glassOn(), () => glassAway(), () => gfx.lamps(), k => balance.amount(k)); // before the first map: Legacy compiles the ground / model / sprite shaders once; the glass compiles and draws its programs once here (the warm, behind the logo)
@@ -389,7 +397,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   const chatter = createTwChatter({ each: cb => EntityManager.forEach(life ? one => { if (!life.owns(one)) cb(one); } : cb), hero: () => (life?.loud() ? null : Session.Entity), emit: event => { life?.heard(); return feed?.local(event); }, release: dropLook, hold: holdLook }); // G8L-211 R4/R6 odin-tw-chatter.mjs
   let shown = -1; // 上一格的 drawn：這一格場景沒畫（諸神黃昏斷界定格約 7 秒，odin-strike-stage.mjs freeze），回來那格的長間隔不是卡，平衡器不算它（導演鏡頭同一件事：reel.froze）
   function minimapFrame(tick) {
-    immersive.frame(tick); life?.frame(); heroField?.frame();
+    immersive.frame(tick); life?.frame(); heroField?.frame(); late?.frame();
     chatter.frame(tick); twSound.frame(tick); feed?.admit(tick); // TW emotions / feature actions, then the next waiting TW NPC (odin-tw-chatter createTwGate)
     if (drawn === shown) balance.hold(1, performance.now()); shown = drawn;
     const pos = Session.Entity?.position;

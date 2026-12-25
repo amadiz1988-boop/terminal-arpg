@@ -284,7 +284,7 @@ export function createChunks(cut) {
       if (more) gl.drawElements(gl.TRIANGLES, more, gl.UNSIGNED_INT, first * 4);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
     },
-    rank(list) { front = list; }, // 貼圖都載好才知道哪幾張沒洞
+    rank(list) { front = list; for (const v of views) { v.side.fill(NaN); v.ids = null; } }, // 貼圖都載好才知道哪幾張沒洞
     free(gl) { for (const s of [...views, sight, sun]) if (s.buffer) gl.deleteBuffer(s.buffer); list = new Uint32Array(0); seen = new Uint32Array(0); },
   };
 }

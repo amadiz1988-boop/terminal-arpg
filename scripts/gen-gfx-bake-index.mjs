@@ -12,7 +12,8 @@ export function split(manifest, alias = {}) {
   const files = new Map(), maps = {}, add = (map, scene, entry) => { const text = JSON.stringify(entry), name = `${scene}.${sha(text).slice(0, 8)}`; files.set(`${name}.json`, text); maps[map] = name; };
   for (const [map, entry] of Object.entries(manifest.maps)) add(map, map, entry);
   for (const [map, scene] of Object.entries(alias)) { const entry = maps[map] ? null : manifest.maps[scene], own = entry && borrowed(entry); if (own) add(map, scene, own); }
-  return { index: JSON.stringify({ v: 1, maps: Object.fromEntries(Object.entries(maps).toSorted(([a], [b]) => (a < b ? -1 : 1))) }), files };
+  const names = Object.keys(maps).toSorted(), now = names.filter(m => (manifest.maps[m] ?? manifest.maps[alias[m]])?.tex?.v === 1); // now：進場就載清晰貼圖包的地圖；其他有包的站穩後才換（odin-map-textures.mjs texOf）
+  return { index: JSON.stringify({ v: 1, maps: Object.fromEntries(names.map(m => [m, maps[m]])), ...(now.length ? { now } : {}) }), files };
 }
 /** 原廠的別名表（.rsw 和 .gnd 都借同一張才算同一個場景） */
 export const scenesOf = rows => Object.fromEntries(Object.entries(rows).flatMap(([from, to]) => { const m = /^(.+)\.rsw$/i.exec(from), t = /^(.+)\.rsw$/i.exec(to); return m && t && rows[`${m[1]}.gnd`] === `${t[1]}.gnd` ? [[m[1], t[1]]] : []; }));
