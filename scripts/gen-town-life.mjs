@@ -52,11 +52,11 @@ export function readCells(map) {
 // 能出門（使用者 12/25）：天翼角色、有正式臉圖（只有一張平常臉的先留守，補圖後重產就加入）；各城 RO 本地人不出城
 const HERO = json(join(repo, 'ops/ro-stack/dashboard/hero-faces.json')), FACES = json(join(repo, 'public/ro/data/town-faces.json'));
 export const canGo = id => Boolean(HERO[id]) || Boolean(FACES[id] && !FACES[id].town && Object.keys(FACES[id].faces).length > 1);
-// 輪流：一座城的人排成一圈，每 step 分鐘下一位出門、最早出門的那位回來，所以隨時剛好 away 位在外面。住的城還沒有走位、也沒站在別座城裡的人（out）：不在任何城，一律算在外面；那座城一加進來就自動改成輪流
+// 輪流：一座城的人排成一圈，每 step（各城自己的）分鐘下一位出門、最早出門的那位回來，所以隨時剛好 away 位在外面。住的城還沒有走位、也沒站在別座城裡的人（out）：不在任何城，一律算在外面；那座城一加進來就自動改成輪流
 export function rota({ step, away, order }, { people = PEOPLE, towns = TOWNS, can = canGo, stands = id => towns.some(map => npcsOf(map).some(r => r[0] === id)) } = {}) {
   const go = people.filter(p => can(p.id)), rows = towns.filter(map => away[map]).flatMap(map => {
-    const mine = go.filter(p => p.towns[0] === map).map(p => p.id), first = (order[map] ?? []).filter(id => mine.includes(id)), ring = [...first, ...mine.filter(id => !first.includes(id))], cycle = ring.length * step;
-    return ring.map((id, k) => ({ id, cycle, stays: [[map, (k + away[map]) * step % cycle, k * step]] }));
+    const mine = go.filter(p => p.towns[0] === map).map(p => p.id), first = (order[map] ?? []).filter(id => mine.includes(id)), ring = [...first, ...mine.filter(id => !first.includes(id))], every = step[map], cycle = ring.length * every;
+    return ring.map((id, k) => ({ id, cycle, stays: [[map, (k + away[map]) * every % cycle, k * every]] }));
   });
   return { rows, out: go.filter(p => !towns.includes(p.towns[0]) && !stands(p.id)).map(p => p.id) };
 }
