@@ -155,7 +155,7 @@ const MUTANTS = [
   ['電腦也跟著開關', LIGHT, 'if (smooth) return true; ', '', both(IDLE)],
   ['收到 0 就放掉、回來重配', LIGHT, 'if (!want) free(); return on;', 'if (!on) free(); return on;', both(BALANCED)],
   ['特效沒了也不放', LIGHT, 'if (!want) free(); return on;', 'return on;', both(BALANCED)],
-  ['淡的時候照樣全亮', LIGHT, 'T ? gain.spill * amount() : 0, T ? gain.glow * amount() : 0', 'T ? gain.spill : 0, T ? gain.glow : 0', both(BALANCED)],
+  ['淡的時候照樣全亮', LIGHT, 'T ? G.spill * amount() : 0, T ? G.glow * amount() : 0', 'T ? G.spill : 0, T ? G.glow : 0', both(BALANCED)],
 ];
 // 技能光自己一個檔（odin-gfx-light.mjs），由 odin-gfx.mjs 載入：改壞它時，那一份 odin-gfx.mjs 要跟著載改壞的
 registerHooks({ resolve(to, context, next) {

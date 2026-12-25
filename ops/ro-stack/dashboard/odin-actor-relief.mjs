@@ -8,7 +8,7 @@ export const RELIEF = Object.freeze({
   layers: Object.freeze([2, 2]), // 怪的方向圖最多幾層，對到圖集的同一層：索引圖集一層 1024×1024×2＝2 MB（一張地圖通常 1～2 層）、彩色圖集一層 0.5 MB（少數怪，像波利）。超過的那幾種怪照原樣
   hero: 4 << 20, idleMs: 10000, // 玩家各部位的檔加起來最多 4 MB；滿了先丟 10 秒沒人穿的，沒得丟就先不做那個人；主角要用時誰的都可以丟
   batch: 96 << 10, // 一次請背景檔算多少（原圖位元組）。上一批回來、下一格才請下一批，所以一格最多上傳一批：約 50 KB
-  unit: 30, // 30、31； 0～28 都有人用（odin-actor-shadow.mjs UNIT、odin-map-stacks.mjs STACK），手機最多 32 格
+  unit: 30, // 30、29 的疊圖那種（2D_ARRAY）：世界光影包在 29、30 綁的是一般貼圖、31 綁的是疊圖（odin-gfx-world.mjs WORLD.units），兩邊不會互相蓋掉。0～28 都有人用，手機最多 32 格
   head: 90, // 頭、帽子背光時只暗六成五（/255＝放寬幾成）
   low: 35, high: 60, // 太陽仰角：35 度以下側光全開，60 度以上沒有側光
 });
@@ -66,7 +66,7 @@ export function createRelief({ gl, send, hero, atlases, now = () => performance.
   const tex = [null, null], cap = [0, 0]; let busy = false, sent = 0, epoch = 1, bytes = 0, sheet = new Uint8Array(0), stacks = 0;
   const usable = f => f && f.data && f.width > 0 && f.height > 0;
   const make = (s, layers) => { // s：哪一種圖集；0 層＝只放一個點（瀏覽器要求每個取樣器都綁著貼圖）
-    const t = gl.createTexture(), size = layers ? atlases()[s] >> 1 : 1; gl.activeTexture(gl.TEXTURE0 + A.unit + s); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RG8, size, size, Math.max(1, layers));
+    const t = gl.createTexture(), size = layers ? atlases()[s] >> 1 : 1; gl.activeTexture(gl.TEXTURE0 + A.unit - s); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RG8, size, size, Math.max(1, layers));
     for (const [n, v] of [['MIN_FILTER', gl.LINEAR], ['MAG_FILTER', gl.LINEAR], ['WRAP_S', gl.CLAMP_TO_EDGE], ['WRAP_T', gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl[`TEXTURE_${n}`], v);
     if (cap[s]) { // 加一層：原本的搬過來（同 SpriteAtlas.js allocate）
       const fb = gl.createFramebuffer(), was = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb);
@@ -112,7 +112,7 @@ export function createRelief({ gl, send, hero, atlases, now = () => performance.
       const [r, [code, x, y, w, h, at], data] = uploads.shift(), s = code & 1, layer = code >> 1; r.left--;
       if (r.epoch === epoch && r.made === r.spr._atlasGeneration) {
         if (layer >= cap[s]) make(s, layer + 1);
-        gl.activeTexture(gl.TEXTURE0 + A.unit + s); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex[s]); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, x, y, layer, w, h, 1, gl.RG, gl.UNSIGNED_BYTE, data, at); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.activeTexture(gl.TEXTURE0);
+        gl.activeTexture(gl.TEXTURE0 + A.unit - s); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex[s]); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, x, y, layer, w, h, 1, gl.RG, gl.UNSIGNED_BYTE, data, at); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.activeTexture(gl.TEXTURE0);
         if (r.done && !r.left) { r.since = now(); r.list = []; fading.add(r); }
       }
     }
@@ -136,10 +136,10 @@ export function createRelief({ gl, send, hero, atlases, now = () => performance.
       const go = Math.min(1, dt * 1000 / A.fadeMs); want[0] = this.on && mine ? 1 : 0; want[1] = want[2] = this.on && others ? 1 : 0; for (let i = 0; i < 3; i++) k[i] += Math.max(-go, Math.min(go, want[i] - k[i]));
       flush(); pump();
     },
-    bind(p, uni) { gl.uniform1i(uni(p, 'uG211Relief'), A.unit); gl.uniform1i(uni(p, 'uG211Relief4'), A.unit + 1); },
+    bind(p, uni) { gl.uniform1i(uni(p, 'uG211Relief'), A.unit); gl.uniform1i(uni(p, 'uG211Relief4'), A.unit - 1); },
     onMap() { epoch = ++R.epoch; uploads.length = 0; fading.clear(); for (let i = queue.length; i--;) if (!queue[i].pc) queue.splice(i, 1); for (const s of [0, 1]) if (cap[s]) { cap[s] = 0; make(s, 0); } }, // 離開地圖：怪的方向圖放掉；還在圖集裡的下次畫到再算
     contextRestored() { for (const s of [0, 1]) { tex[s] = null; cap[s] = 0; make(s, 0); } this.onMap(); },
-    diagnostics: () => ({ k: k.map(v => +v.toFixed(2)), layers: [...cap], mb: +cap.reduce((n, c, s) => n + c * (atlases()[s] >> 1) ** 2 * 2 / 1048576, 0).toFixed(1), parts: pcs.size, partsMb: +(bytes / 1048576).toFixed(2), sent, stacks, waiting: queue.length + uploads.length + (busy ? 1 : 0) }),
+    diagnostics: () => ({ k: k.map(v => +v.toFixed(2)), layers: [...cap], mb: +cap.reduce((n, c, s) => n + (c && c * (atlases()[s] >> 1) ** 2 * 2 / 1048576), 0).toFixed(1), parts: pcs.size, partsMb: +(bytes / 1048576).toFixed(2), sent, stacks, waiting: queue.length + uploads.length + (busy ? 1 : 0) }),
   };
 }
 export const dropRelief = () => { R = null; }; // 測試用

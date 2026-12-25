@@ -19,10 +19,10 @@ export function litAt(out, lights, x, y, z) {
 }
 // 這個角色這一刻的色相（亮度照 getShadowFactor）：out＝[紅偏幾成, 藍偏幾成]。sunW／skyW：照到的太陽、天空各多少；shade：0 曬得到～1 整個在陰影裡；leafy：這張圖的陰影是樹（1）還是房屋（0）；
 // tod：時段色（正午是白的，所以正午曬太陽的角色和原本一樣）；lamp：照到的燈火 [r, g, b]；base：燈火以外的亮度。
-export function actorTone(out, { sunW, skyW, shade, leafy, tod, lamp, base }) {
-  const A = ACTOR, L = lum(lamp) * 1.1, w = L / (L + base + 1e-6), k = A.air * (1 - w);
+export function actorTone(out, { sunW, skyW, shade, leafy, tod, lamp, base, mood = ACTOR }) { // mood：環境色吃幾成、最多偏多少（城鎮質感開著多一點，odin-gfx-look.mjs LOOK.actor）
+  const A = ACTOR, L = lum(lamp) * 1.1, w = L / (L + base + 1e-6), k = mood.air * (1 - w);
   const part = i => (tod ? tod.sun[i] * sunW + tod.sky[i] * skyW : 1) * (1 + (A.cool[i] + (A.leaf[i] - A.cool[i]) * leafy - 1) * shade);
-  const r = part(0), b = part(2), l = r * 0.2126 + part(1) * 0.7152 + b * 0.0722 || 1, side = (c, i) => Math.min(A.most, Math.max(-A.most, (c / l - 1) * k + (L > 0 ? (lamp[i] * 1.1 / L - 1) * A.lamp * w : 0)));
+  const r = part(0), b = part(2), l = r * 0.2126 + part(1) * 0.7152 + b * 0.0722 || 1, side = (c, i) => Math.min(mood.most, Math.max(-mood.most, (c / l - 1) * k + (L > 0 ? (lamp[i] * 1.1 / L - 1) * A.lamp * w : 0)));
   out[0] = side(r, 0); out[1] = side(b, 2); return out;
 }
 // 亮度＋色相塞進原本那一格 float：亮度 1/256 一階放高位，紅、藍偏移各 7 位元放低位（2 以下的單精度小數有 23 位，存得下）。沒解的著色器讀到的還是亮度，差不到 1/128。解：g211Tone
@@ -37,7 +37,7 @@ export const FLARE_MS = { abyss_flame_cast_bottom: 850, acidified_zone_fire_cast
 const flareName = name => String(name ?? '').toLowerCase().replaceAll('\\', '/').split('/').pop();
 
 export function createActorLook({ Damage = null, now, also = null }) { // also：同一下也告訴 odin-gfx-touch.mjs（水花、沙塵；它自己限量，怪群時照收）
-  const A = ACTOR, on = { ...A.on }, lit = [0, 0, 0], hue = [0, 0], air = { sunW: 0, skyW: 1, shade: 0, leafy: 0.7, tod: null, lamp: lit, base: 1 };
+  const A = ACTOR, on = { ...A.on }, lit = [0, 0, 0], hue = [0, 0], air = { sunW: 0, skyW: 1, shade: 0, leafy: 0.7, tod: null, lamp: lit, base: 1, mood: undefined }; // mood：這張圖的（odin-gfx.mjs enter），沒給＝ACTOR
   let quiet = 1, calm = false, tick = 0, hits = [], burst = -Infinity, hooked = !Damage, flares = [];
   const when = at => now() + (Math.min(2000, Math.max(0, at - tick)) || 0); // Legacy 的 tick → 我們的時鐘
   // 受擊：傷害數字出現的那一刻（Damage.add 的 tick）
@@ -69,6 +69,10 @@ export function createActorLook({ Damage = null, now, also = null }) { // also�
       const from = when(I.startTick), until = from + Math.min(F.mostMs, Math.max(F.holdMs, lasts, I.endTick - I.startTick || 0)), [x, z, h] = I.position;
       const old = flares.find(l => l.c === c && Math.hypot(l.x - x, l.z - z) < F.same); if (old) { old.until = Math.max(old.until, until); return; }
       if (flares.length < F.most) flares.push({ c, x, z, y: -h - F.height, from, until });
+    },
+    // 技能的光照到地面與房屋（城鎮質感）：同一份 flares，範圍大一點。tint：時段色（夜裡整個畫面壓暗，光先除掉它，同 pickLights）。雷光、冰光近乎白色，照在地上會比火光刺眼：亮度收到和火光一樣
+    glows(radius, gain, tint) {
+      const F = A.flare, t = now(); return flares.map(l => { const k = gain / Math.max(1, (l.c[0] * 0.3 + l.c[1] * 0.59 + l.c[2] * 0.11) / 0.6) * Math.max(0, Math.min(1, (t - l.from) / F.riseMs, 1 - (t - l.until) / F.fallMs)); return [l.x + 0.5, l.y, l.z + 0.5, radius, ...l.c.map((c, i) => c * k / tint[i])]; }).filter(l => l[4] > 0.004);
     },
     // 亮邊要看的光：技能＋火把、夜燈，最多 MAX_LIGHTS 盞
     lights(list) {
