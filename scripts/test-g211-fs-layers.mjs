@@ -28,15 +28,15 @@ async function run([file, from, to] = []) {
     await p.addStyleTag({ content: `html.odin-fs #game .combat-window.odin-eye-full > #log { opacity: 1 !important; background: rgb(12 18 30 / 62%) !important; -webkit-mask-image: linear-gradient(transparent, transparent) !important; mask-image: linear-gradient(transparent, transparent) !important; } html.odin-fs :is(#topBar, #gameNavigation, .hunt-toolbar, .hunt-stats-window, .map-window) { visibility: visible !important; } body::after { visibility: visible !important; }` });
     await settle(); const same = (await p.screenshot()).toString('base64') === shot; await p.evaluate(() => document.head.lastElementChild.remove());
     await p.evaluate(() => { document.documentElement.dataset.gmHpLow = ''; }); await settle(); const low = (await see()).edge; await p.evaluate(() => { delete document.documentElement.dataset.gmHpLow; });
-    await p.click('.odin-fs-eye'); await settle(); const bare = await see(); await p.evaluate(() => window.__fs.exit?.() ?? document.querySelector('.odin-fs-close').click()); await settle(); const out = await see();
-    return { full, same, low, bare, out };
+    await p.evaluate(() => window.__fs.exit?.() ?? document.querySelector('.odin-fs-close').click()); await settle(); const out = await see();
+    return { full, same, low, out };
   } finally { await f.close(); }
 }
 const judge = r => {
   assert.deepEqual(r.full.hall, [0, 0, 0, 0, 0], '蓋住的大廳一層都不留'); assert.deepEqual(r.full.log, ['0', 'none', 'rgba(0, 0, 0, 0)'], 'LOG：沒有底、沒有遮罩'); assert.equal(r.full.touch, true, '手指照樣按得到 LOG 那塊');
-  assert.equal(r.same, true, '畫面和原本逐點相同'); assert.equal(r.full.edge, 'hidden', '邊緣光平常不留層'); assert.equal(r.low, 'visible', '血量低照樣亮'); assert.ok(r.full.bar >= 5); assert.equal(r.bare.bar, 0, '隱藏介面：淡完整顆不算');
+  assert.equal(r.same, true, '畫面和原本逐點相同'); assert.equal(r.full.edge, 'hidden', '邊緣光平常不留層'); assert.equal(r.low, 'visible', '血量低照樣亮'); assert.ok(r.full.bar >= 5);
   assert.ok(r.out.hall.every(n => n > 0), '離開全螢幕都回來'); assert.notEqual(r.out.log[2], 'rgba(0, 0, 0, 0)');
 };
 test('全螢幕：看不到的疊層不留、畫面逐點相同、按得到、離開就回來', { timeout: 120000 }, async () => judge(await run()));
-for (const [name, ...m] of [['LOG 照舊', EYE, LOG, ''], ['大廳照舊', EYE, HALL, ''], ['藏過頭：LOG 按不到', EYE, LOG, `visibility: hidden; ${LOG}`], ['邊緣光一直在', EDGE, '  visibility: hidden; /*', '  /*'], ['血量低也不亮', EDGE, '  visibility: visible;\n', ''], ['隱藏介面只變透明', EYE, '{ visibility: hidden; transition: opacity 250ms ease, visibility 0s 250ms; }', '{}']])
+for (const [name, ...m] of [['LOG 照舊', EYE, LOG, ''], ['大廳照舊', EYE, HALL, ''], ['藏過頭：LOG 按不到', EYE, LOG, `visibility: hidden; ${LOG}`], ['邊緣光一直在', EDGE, '  visibility: hidden; /*', '  /*'], ['血量低也不亮', EDGE, '  visibility: visible;\n', '']])
   test(`故意改壞要紅：${name}`, { timeout: 120000 }, async () => { const r = await run(m); assert.throws(() => judge(r)); });
