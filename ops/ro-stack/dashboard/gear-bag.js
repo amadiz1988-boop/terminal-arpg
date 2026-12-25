@@ -82,12 +82,22 @@ function bagRows(category) {
 const cardPlaces = [['Head_Top', '頭部'], ['Head_Mid', '頭部'], ['Head_Low', '頭部'], ['Right_Hand', '武器'], ['Left_Hand', '盾牌'], ['Armor', '鎧甲'], ['Garment', '披肩'], ['Shoes', '鞋子'], ['Right_Accessory', '飾品'], ['Left_Accessory', '飾品'], ['Both_Accessory', '飾品']];
 let gearKind = 'equipment'; // the 裝備 page's bag; the 道具 page's own is inventoryCategory
 const inventoryBaseSlots = 100; // rAthena mmo.hpp INVENTORY_BASE_SIZE; nothing on the web can expand it
+// The slots taken as Native counts them (the endless potions and the wings take none, potion.hpp); the rows of the list until it has said so.
+function bagCount(items, derived) {
+  const max = derived?.inventoryMaxSlots > 0 ? derived.inventoryMaxSlots : inventoryBaseSlots;
+  return { used: Math.min(max, Number.isSafeInteger(derived?.inventorySlots) ? derived.inventorySlots : items.length), max };
+}
+function renderBagCount() {
+  const { used, max } = bagCount(inventoryItems, lastState?.derived), text = inventoryLoading ? '背包讀取中' : `背包 ${used}／${max}`;
+  for (const foot of [$('#equipmentBagCount'), $('#inventoryTotal')]) {
+    if (foot.textContent === text) continue;
+    foot.textContent = text;
+    foot.style.setProperty('--full', `${inventoryLoading ? 0 : used * 100 / max}%`);
+  }
+}
 function renderGearBag() {
   renderInventoryList($('#equipmentInventoryList'), gearKind);
-  for (const foot of [$('#equipmentBagCount'), $('#inventoryTotal')]) {
-    foot.textContent = inventoryLoading ? '背包讀取中' : `背包 ${inventoryItems.length}／${inventoryBaseSlots}`;
-    foot.style.setProperty('--full', `${Math.min(100, inventoryItems.length / inventoryBaseSlots * 100)}%`);
-  }
+  renderBagCount();
   // 倉庫 / 商店 anywhere: only when the server has them on (supply.portable) and the page has the window to open.
   for (const button of document.querySelectorAll('[data-bag-service]')) button.hidden = !(lastState?.derived?.portableService === true && globalThis.openPortableService);
   if (!inventoryLoading) for (const button of document.querySelectorAll('[data-gear-kind]:not(:has(img))'))

@@ -2114,6 +2114,12 @@
       "definedIn": "ops/ro-stack/dashboard/player-items.js"
     },
     {
+      "name": "renderBagCount",
+      "files": ["ops/ro-stack/dashboard/player-items.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/gear-bag.js"
+    },
+    {
       "name": "renderGearBag",
       "files": ["ops/ro-stack/dashboard/app.js", "ops/ro-stack/dashboard/player-items.js"],
       "mode": "readonly",

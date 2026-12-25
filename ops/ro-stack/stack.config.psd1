@@ -81,6 +81,7 @@
   PersistentAgentM1SupplyEnabled = $true
   WebNativeSupplyPolicyEnabled = $true
   WebHuntSafetyEnabled = $true
+  WebPotionEnabled = $false
   WebM1AcceptanceFixtureEnabled = $true
   # G8L-211 net-fixes: Tokyo relay over WireGuard. Dashboard on port 8788 also listens on 10.88.0.2 (replaces netsh portproxy);
   # X-Forwarded-For is trusted only from the relay peer 10.88.0.1. Empty both = loopback only (old behaviour).

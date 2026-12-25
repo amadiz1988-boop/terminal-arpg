@@ -3,19 +3,19 @@
  "source": "TalesWeaver Godot 客戶端（D:/TalesWeaver-windows-full，唯讀 PCK）；授權二進位不進 Git。產生器：ghost-island-rathena tools/tw-monsters/twfx.py（招式表 tw_hero_moves.json）",
  "runtimeDir": "public/ro/client/moves",
  "fileCount": 28,
- "totalBytes": 7387228,
+ "totalBytes": 7425828,
  "files": [
   {
-   "path": "tw_2000000.astc.gz",
-   "bytes": 197626,
-   "sha256": "241474a1216f7eb0f5ec3d12834448ea077479f4fd2ee8f818e29a6cc9b1b0ee",
+   "path": "tw_2000000b.astc.gz",
+   "bytes": 215822,
+   "sha256": "c9015034967cea0b2861f57163bd989dcbc2a9d11bd60380f641755b3fbb1e76",
    "width": 2048,
    "height": 1024
   },
   {
-   "path": "tw_2000000.webp",
-   "bytes": 269250,
-   "sha256": "9403c1b249754d8d7cf412e0d9dd45f48e2e089313b8a94e6cb9c2862cae03df",
+   "path": "tw_2000000b.webp",
+   "bytes": 289654,
+   "sha256": "8bbf9f4c76a94f8b46f22aefdaa56e052d8a174969c06339fb37fcd16b74623c",
    "width": 2048,
    "height": 1024
   },

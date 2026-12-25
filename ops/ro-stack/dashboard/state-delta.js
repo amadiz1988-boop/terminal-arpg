@@ -153,6 +153,7 @@
       derived.fieldSupply = f.supply?.field === true; derived.portableService = f.supply?.portable === true;
       if (f.phase === undefined && derived.supplyPhase && derived.supplyPhase !== 'IDLE') out.running = true;
     }
+    if (f.potion !== undefined) derived.potion = f.potion; // G8L-211 the three endless potions (Native potion_json); null = switched off
     if (f.phase !== undefined) {
       derived.runtimePhase = f.phase;
       const supplyPhase = derived.supplyPhase !== undefined ? derived.supplyPhase : previous?.derived?.supplyPhase;

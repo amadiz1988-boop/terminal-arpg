@@ -16,7 +16,7 @@ export function heroHeight(H, t, x, z) { // 同下面著色器 heroWave
 }
 // ---- 該不該打到玻璃。寧可不打：離水近、海況夠大、鏡頭在岸上而且朝著海、沒在打、沒在過場、離上次夠久
 export const HIT = Object.freeze({ near: 4.5, eye: 15, sea: 0.62, rest: 90, more: 150, blind: 0.9, first: 27, peace: 8 }); // 主角離水幾格內、鏡頭離牆幾格內、海況、至少隔幾秒、再加最多幾秒（roll＝上一次打完那一刻抽一次；每格重抽會永遠是最短的間隔）、玻璃最多幾秒看不清、起大浪後至少等幾秒才有第一道、停手幾秒才算沒在打
-export const mayHit = ({ S, near, eye, front = true, fight = false, cut = false, covered = false, calm = false, last = -Infinity, t, roll = 0.5 }) => S >= HIT.sea && near <= HIT.near && eye >= 0 && eye <= HIT.eye && front && !fight && !cut && !covered && !calm && t - last >= HIT.rest + HIT.more * roll;
+export const mayHit = ({ S, near, eye, front = true, fight = false, cut = false, covered = false, last = -Infinity, t, roll = 0.5 }) => S >= HIT.sea && near <= HIT.near && eye >= 0 && eye <= HIT.eye && front && !fight && !cut && !covered && t - last >= HIT.rest + HIT.more * roll;
 // ---- 撞牆水花的翻頁圖（離線做好：幾百萬顆水從牆邊拋出去，照光算好；產生工具與來源見 PR）。圖存在「拋出去的速度」座標裡：位置除以時間、扣掉往下掉的份量，同一顆水在圖裡不動，所以兩個時刻可以直接混、不會有疊影。
 // 三格並排，每格的 R、G、B＝相鄰三個時刻的厚度，A＝陰影：一點只讀一次圖。at 七個時刻（1 倍大的水花撞上後幾秒）、dark 每個時刻陰影多重、cut 每格存哪一段高度、frame 每格從下到上七排的左右邊（裁掉空的地方：透明的點也要錢）
 export const PLUME = Object.freeze({ up: 22.32, half: [5.336, 5.6], at: [0.1, 0.22, 0.4, 0.64, 0.95, 1.34, 1.85], dark: [0.938, 0.97, 0.976, 0.967, 0.976, 1.0, 1.0], cut: [[0.0, 1.0], [0.13, 1.0], [0.31, 0.97]],
@@ -86,7 +86,7 @@ export function createMist(ships, rand = Math.random) {
     const c = TAU / k / period; list.push({ x, z, y: h, vx: w[0] / k * c * 0.8, vz: w[1] / k * c * 0.8, age: 0, life: MIST.life[0] + (MIST.life[1] - MIST.life[0]) * rand(), size: MIST.size[0] + (MIST.size[1] - MIST.size[0]) * rand(), id: rand() }); return list;
   } };
 }
-// ---- 一張圖的暴風：誰在撞牆、哪裡起霧、要不要來一道打玩家的。me()：主角站哪 [x, z]；quiet()：現在能不能打（{ fight, cut, covered, calm }）；splash(從哪邊, 幾秒後)：水碰到玻璃
+// ---- 一張圖的暴風：誰在撞牆、哪裡起霧、要不要來一道打玩家的。me()：主角站哪 [x, z]；quiet()：現在能不能打（{ fight, cut, covered }）；splash(從哪邊, 幾秒後)：水碰到玻璃
 export function createFury(data, { me = () => null, quiet = () => ({}), splash = () => {}, ground = null, rand = Math.random } = {}) {
   const crash = data.walls?.length ? createCrash(data, ground) : null, mist = createMist(data.ships, rand), rows = new Float32Array(CRASH.most * 8), puffs = new Float32Array(MIST.most * 8), cards = new Float32Array(CARDS * 8); let hero = null, last = null, roll = rand(), lookAt = -Infinity, foughtAt = -Infinity, n = 0, m = 0, c = 0;
   const wall = at => { let best = null, d = Infinity; for (const p of crash.points) { const e = Math.hypot(p.x - at[0], p.z - at[1]); if (e < d) { d = e; best = p; } } return [best, d]; };
@@ -95,7 +95,7 @@ export function createFury(data, { me = () => null, quiet = () => ({}), splash =
     const sk = HERO.skew * Math.PI / 180 * (Math.sign(came[0] * -p.nz + came[1] * p.nx) || 1), side = Math.cos(yaw) * (p.x - eye[0]) - Math.sin(yaw) * (p.z - eye[2]);
     hero = { at: [p.x, p.z], n: [p.nx * Math.cos(sk) - p.nz * Math.sin(sk), p.nz * Math.cos(sk) + p.nx * Math.sin(sk)], hit: t + HERO.lead, amp, wide: HERO.wide, wall: p, from: [-0.5 * Math.sign(side), 0.9], soon: false, wet: false, glass: 0, low: false }; return hero;
   }
-  const okay = (t, S, eye, yaw, p, near, since) => { const q = quiet(); if (q.fight) foughtAt = t; return mayHit({ S, near, eye: inland(p, eye), front: Math.sin(yaw) * p.nx + Math.cos(yaw) * p.nz > 0.25, fight: t - foughtAt < HIT.peace && t >= foughtAt, cut: q.cut, covered: q.covered, calm: q.calm, last: since, t, roll }); };
+  const okay = (t, S, eye, yaw, p, near, since) => { const q = quiet(); if (q.fight) foughtAt = t; return mayHit({ S, near, eye: inland(p, eye), front: Math.sin(yaw) * p.nx + Math.cos(yaw) * p.nz > 0.25, fight: t - foughtAt < HIT.peace && t >= foughtAt, cut: q.cut, covered: q.covered, last: since, t, roll }); };
   const over = () => { if (hero?.glass === 2) crash.veil(false); hero = null; };
   function strike(t, S, eye, yaw) {
     if (hero) {

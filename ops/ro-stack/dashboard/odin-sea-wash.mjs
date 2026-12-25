@@ -1,5 +1,5 @@
 // G8L-211 海面第二批：大浪打上擋風玻璃。掛在擋風玻璃「黏在外面的那一層」（odin-glass.mjs over），不到兩秒就流完；留下的水珠、水痕交給原本的水滴系統（glass.soak），手指照樣擦得掉。
-// 只動畫面：不影響角色位置和數值。要不要打由海那邊決定（odin-sea-crash.mjs mayHit：離水近、海況大、沒在打、沒在過場、沒開大視窗、沒開「減少動態」、隔夠久）；玻璃關著＝只看得到浪。
+// 只動畫面：不影響角色位置和數值。要不要打由海那邊決定（odin-sea-crash.mjs mayHit：離水近、海況大、沒在打、沒在過場、沒開大視窗、隔夠久）；玻璃關著＝只看得到浪。
 // 看起來是透明的海水：後面的景被水舌折彎、厚的地方透青綠、水舌前緣和破口邊上一條亮線，只有泡沫是白的。後面的景先用「浪立起來那一刻」留下的一張小圖（soon），水破開時換成現在的。
 // 省的地方（手機）：水是一張離線算好的圖（斜度、白沫、每一點的水留多久）兩層往下捲，不即時算；畫在長寬各一半的小圖上（場景開畫之前就畫好），最後只疊一筆；小圖快打上來才建、流完就還。
 // 水蓋滿整片玻璃的那一小段（shut）：看到的是那張留下來的小圖，現在的景不必畫：場景開畫前把深度清成最近，地面、模型、人物全被深度測試擋掉，玻璃的合成與水滴也不畫。
@@ -76,12 +76,12 @@ export function createWash({ gl, soak = () => {}, now = () => performance.now() 
 // 海 → 玻璃：海面不認得玻璃，玻璃裝好了才接上；沒接上（玻璃沒裝）＝一律當成蓋著，海就不會起打玩家的浪
 let worn = null;
 // 海要問舞台的三件事（odin-sea-crash.mjs createFury）：主角站哪一格、現在能不能打、水碰到玻璃了
-export function seaManners({ Session, Camera, Renderer, balance, still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') }) {
+export function seaManners({ Session, Camera, Renderer, balance }) {
   const spot = [0, 0];
   return {
     me() { const p = Session.Entity?.position; if (!p) return null; spot[0] = p[0] + 0.5; spot[1] = p[1] + 0.5; return spot; },
-    // fight：不是站著、走路、坐著就算在打；cut：平衡器知道的重頭戲（怪群、斷界、進場、載入），暴雨本身不算；calm：系統開了「減少動態」＝永遠不打。著色器還沒編好也當成蓋著（第一次問就開始編）
-    quiet() { const e = Session.Entity, a = e?.ACTION; return { fight: Boolean(a) && e.action !== a.IDLE && e.action !== a.WALK && e.action !== a.SIT, cut: (balance?.shows ?? []).some(kind => kind !== 'storm'), covered: !worn || worn.covered() || !worn.wash.ready(), calm: still?.matches === true }; },
+    // fight：不是站著、走路、坐著就算在打；cut：平衡器知道的重頭戲（怪群、斷界、進場、載入），暴雨本身不算。著色器還沒編好也當成蓋著（第一次問就開始編）。系統的「減少動態」不看：奧丁之眼一律整套演（使用者 12/25）
+    quiet() { const e = Session.Entity, a = e?.ACTION; return { fight: Boolean(a) && e.action !== a.IDLE && e.action !== a.WALK && e.action !== a.SIT, cut: (balance?.shows ?? []).some(kind => kind !== 'storm'), covered: !worn || worn.covered() || !worn.wash.ready() }; },
     splash({ from, sheet, few = false, soon = false }) { if (few) return void worn?.wash.few(); if (soon) return void worn?.wash.soon(); worn?.wash.hit(from, sheet); Camera.setQuake(Renderer.tick, 320, 0.10, 0.10, 0.16); }, // 震動給到原廠預設的一到六成（Renderer/Camera.js setQuake：1、0.2、0.24）
   };
 }

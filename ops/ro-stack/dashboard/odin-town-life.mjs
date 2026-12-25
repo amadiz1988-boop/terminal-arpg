@@ -296,8 +296,8 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
 
   // 畫面內的人也不用每格問劇本：走著的隔一格照剛才的方向和快慢補一步，站著沒事的四分之一秒問一次。快到轉彎、停下、玩家身邊、正在讓路、淡入淡出、打招呼的照舊每格問
   function coast(q, u, me, moved) { // true＝這一格不用問
-    const { at } = q, d = u - q.u; if (!(d > 0) || q.guest || q.leaving || q.fade < 1 || q.off || q.look || at.a < 1) return false;
-    if (!at.go) return !moved && d < LIFE.check && at.left > 1000;
+    const { at } = q, d = u - q.u; if (!(d > 0) || moved || q.guest || q.leaving || q.fade < 1 || q.off || q.look || at.a < 1) return false;
+    if (!at.go) return d < LIFE.check && at.left > 1000;
     const e = get(q.gid); if (!q.vs || !e || d > 40 || apart([at.x, at.y], me) < LIFE.reach + 1) return false;
     const [x, y] = [at.x + q.vx * d, at.y + q.vy * d]; e.position[0] = x; e.position[1] = y; e.position[2] = height(x, y); e.walk.dist = at.s + q.vs * d; q.vs = 0; return true;
   }
@@ -314,7 +314,7 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
     mx = me[0]; my = me[1];
     if (leap) for (const q of actors) q.again = 0; // 從背景回來、被傳到別處：直接到現在該在的位置
     if (last !== null) greeter?.frame();
-    if (p0 >= due || leap || (moved && p0 >= due - LIFE.check)) { choose(ms, u, me, p0, leap || (curtain && p0 - entered < LIFE.veil)); for (const q of line) { q.u = u; q.vs = 0; } } // 位置剛問過了：補步從現在算起
+    if (p0 >= due || leap || (moved && p0 >= since0 + LIFE.check)) { choose(ms, u, me, p0, leap || (curtain && p0 - entered < LIFE.veil)); for (const q of line) { q.u = u; q.vs = 0; } } // since0：上次看的時候（主角在走也要隔滿 check，不能每格看）。位置剛問過了：補步從現在算起
     unseen?.stir(view()); for (const q of line) if (q.on && !hidden(q, u, leap) && (leap || !coast(q, u, me, moved))) ask(q, u, Math.max(0, Math.min(100, gap)), me, moved, p0);
     if (queue.length) speak(ms, p0);
     last = ms;
