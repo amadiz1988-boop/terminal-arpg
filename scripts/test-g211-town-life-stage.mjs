@@ -7,6 +7,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { GAME_DAY, GAME_EPOCH, serverNow } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { HUB_NPCS } from '../ops/ro-stack/dashboard/odin-hub-npcs.mjs';
+import { createTown } from '../ops/ro-stack/dashboard/odin-town-plan.mjs';
 import { LIFE, createTownLife, inView, lifeChoice } from '../ops/ro-stack/dashboard/odin-town-life.mjs';
 import { createTwGate } from '../ops/ro-stack/dashboard/odin-tw-chatter.mjs';
 import { playerPageSource } from './lib/player-page-source.mjs';
@@ -94,6 +95,17 @@ void test('★兩支手機、不同時間進場、站在同一點：兩分鐘內
     for (const [n, v] of [[0, a], [1, b]]) for (const e of v.log.splice(0)) if (e.e === 'emo') say[n].push([k, e.id, e.emo]);
   }
   assert.ok(seen > 2400 * 3 && worst <= 1, `${seen} 次比對，最多差 ${worst.toFixed(2)} 格`); let both = 0; for (const [k, id, emo] of say[0]) if (say[1].some(s => s[1] === id && s[2] === emo && Math.abs(s[0] - k) <= 8)) both++; assert.ok(say[0].length < 4 || both >= say[0].length * 0.4, `${both}/${say[0].length} 句一樣`); // 同時最多 3 個表情是各自的手機在限，橫放看得多、有些句子輪不到
+});
+
+void test('★有人出城、進城：在旁邊看著的兩支手機（一支早就開著、一支剛打開）看到的人完全相同，沒有人憑空消失', { timeout: 120000 }, async () => {
+  const town = createTown(data), o = {}, turns = []; for (const r of data.travel.who) { const lap = town.agents.find(v => v.p === r.p); let was = town.now(lap, at(10)); for (let t = at(10); t < at(34) && turns.length < 8; t += 1000) { const a = town.now(lap, t); if (a && was && a !== was) { town.where(a, town.time(t), o); turns.push([t, lap.p, [Math.round(o.x), Math.round(o.y)]]); } was = a; } }
+  assert.ok(turns.length >= 4); let both = 0;
+  for (const [t, p, hero] of turns) {
+    const a = world({ hero }), b = world({ hero }); await settle(); a.server = t - 60000; a.base(); a.run(45); b.server = a.server; b.base(); b.run(3); a.run(3);
+    for (let k = 0; k < 1400; k++) { a.frame(50); b.frame(50); if (k % 5) continue; a.check(); const see = v => v.shown().filter(q => v.inside(q.x, q.y)).map(q => [q.id, Math.round(q.x * 50), Math.round(q.y * 50), q.go]).toSorted((x, y) => x[0] - y[0]); assert.deepEqual(see(a), see(b), `換時段前後 ${(a.server - t) / 1000} 秒`); if (a.shown().some(q => q.id === data.cast[p].id)) both++; }
+    assert.equal(a.gone, 0);
+  }
+  assert.ok(both > turns.length * 40, `看到 ${both} 次`);
 });
 
 void test('真人多就讓位：8 位以上少放、20 位以上不放；只在鏡頭外減，門檻附近不會忽有忽無；手機吃力也少放', async () => {
