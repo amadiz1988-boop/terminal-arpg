@@ -7,10 +7,10 @@ export const TIME = Object.freeze({ enter: 900, wait: 3000, hold: 1000, fold: 32
 const EASE = 'cubic-bezier(.16,1,.3,1)', SPRING = 'cubic-bezier(.34,1.56,.64,1)', IN = 'cubic-bezier(.5,0,.9,.4)';
 
 // 編號（外觀 19000 起、野外主角怪 22280 起）＋表情代號 → 圖檔網址；沒有這個人回 null，沒有這個表情給平常。size：'' 小張、'big' 對戰版、'bust' 整張半身（聊天與橫幅）
-// 居民（town-faces.json）寫的是帶雜湊的檔名，換圖只換檔和名單；大張寫在 big（兩種大小共用），沒有就用一般的
+// 居民（town-faces.json）寫的是帶雜湊的檔名，換圖只換檔和名單；大張寫在 big（兩種大小共用），沒有就用一般的；本地人給的是手機上現做的內嵌圖，照用
 export function portraitOf(faces, base = '/ro/client/tw-face/') {
   const key = id => (faces[id] ? String(id) : Object.keys(faces).find(k => faces[k].mob === Number(id)));
-  return (id, mood = 'calm', size = '') => { const k = key(id), F = k && faces[k].faces, B = k && size && faces[k].big, file = F && (B?.[mood] ?? F[mood] ?? B?.calm ?? F.calm); return /\.webp$/.test(file ?? '') ? base + file : k ? `${base}${k}-${faces[k].faces[mood] ? mood : 'calm'}${size && `-${size}`}.webp` : null; };
+  return (id, mood = 'calm', size = '') => { const k = key(id), F = k && faces[k].faces, B = k && size && faces[k].big, file = F && (B?.[mood] ?? F[mood] ?? B?.calm ?? F.calm); return /^(blob|data):/.test(file ?? '') ? file : /\.webp$/.test(file ?? '') ? base + file : k ? `${base}${k}-${faces[k].faces[mood] ? mood : 'calm'}${size && `-${size}`}.webp` : null; };
 }
 
 export function mountHeroCard({ home, faces, base, doc = document, win = window, time = TIME, busy = () => false }) { // busy()：斷界等全螢幕演出中，大橫幅讓路、只出小條
@@ -23,17 +23,17 @@ export function mountHeroCard({ home, faces, base, doc = document, win = window,
 
   // 一格臉：換表情＝新的一張疊上去淡入、彈一下，舊的淡出後拿掉。同一人每張的眼睛已經對在同一點，不會跳
   function window_(size = '') {
-    const box = el('hc-face'); let top = null, want = '';
+    const src = now.src;    const box = el('hc-face'); let top = null, want = '';
     return { box, async set(id, mood) {
       const mine = want = `${id}-${mood}`; if (top?.dataset.key === mine) return true; let img; try { img = await load(src(id, mood, size)).catch(error => { if (size !== 'bust') throw error; return load(src(id, mood)); }); } catch { return false; } // 沒有半身的人用小張
-      if (want !== mine) return true; img.dataset.key = mine; if (size === 'bust') root?.style.setProperty('--hc-r', String(img.naturalWidth / img.naturalHeight || 0.9)); const old = top; top = img; box.append(img);
+      if (want !== mine) return true; img.dataset.key = mine; if (size === 'bust' && root) { root.style.setProperty('--hc-r', String(img.naturalWidth / img.naturalHeight || 0.9)); root.style.setProperty('--hc-px', String(img.naturalHeight)); root.classList.toggle('hc-is-raw', img.naturalHeight < 200); } /* 原始大小的走路圖：整數倍放大 */ const old = top; top = img; box.append(img);
       if (old) { img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: time.swap, fill: 'both' }); old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: time.swap, delay: time.swap / 2, fill: 'both' }); setTimeout(() => old.remove(), time.swap * 2); if (!still()) box.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' }); }
       return true;
     } };
   }
-  function begin(id, kind) { // 換人：前一位直接收掉
-    clear(); const who = about(id); if (!who) return null; const place = typeof home === 'function' ? home() : home; if (!place) return null;
-    turn++; now = { id, who, mood: 'calm', hp: 10, stage: '' }; mode = kind; root = el(`hero-card hc-is-${kind}`, 'section'); root.style.setProperty('--hc-color', who.color); root.setAttribute('aria-label', who.name); place.append(root); return who;
+  function begin(id, kind, given = null) { // 換人：前一位直接收掉
+    clear(); const who = given ?? about(id); if (!who) return null; const place = typeof home === 'function' ? home() : home; if (!place) return null;
+    turn++; now = { id, who, src: given ? portraitOf({ [id]: given }, base) : src, mood: 'calm', hp: 10, stage: '' }; mode = kind; root = el(`hero-card hc-is-${kind}`, 'section'); root.style.setProperty('--hc-color', who.color); root.setAttribute('aria-label', who.name); place.append(root); return who;
   }
   function clear() { turn++; for (const t of timers) clearTimeout(t); timers.clear(); root?.remove(); root = null; mode = ''; now = null; body = null; }
 
@@ -87,8 +87,8 @@ export function mountHeroCard({ home, faces, base, doc = document, win = window,
   function plate() { const p = el('hc-plate'); return p; }
   const card = {
     // 路過版滑入。actions：呼叫的人做好的按鈕列；只有一顆「聊聊」時就是一條小條。載圖要時間：先回 true（這個人有頭像），載不到再自己收掉
-    show({ id, name, text = '', actions = null, mood = 'calm' }) {
-      const who = begin(id, 'pass'); if (!who) return false; const mine = turn, face = window_('bust'), row = el('hc-row'), words = el('hc-text'), say = el('hc-say', 'p', text); words.append(say); row.append(plate(), face.box, el('', 'b', name || who.name), words); if (actions) row.append(actions); root.append(row); root.classList.toggle('hc-is-small', !who.faces.happy); /* 只有一張臉的是點陣小人：放大要保持方格 */ Object.assign(now, { face, row, words, say, text, mood }); root.style.visibility = 'hidden';
+    show({ id, name, text = '', actions = null, mood = 'calm', who: given = null }) { // who：名單裡沒有的人自己帶一列 { name, color, faces, big }
+      const who = begin(id, 'pass', given); if (!who) return false; const mine = turn, face = window_('bust'), row = el('hc-row'), words = el('hc-text'), say = el('hc-say', 'p', text); words.append(say); row.append(plate(), face.box, el('', 'b', name || who.name), words); if (actions) row.append(actions); root.append(row); root.classList.toggle('hc-is-small', !who.faces.happy); /* 只有一張臉的是點陣小人：放大要保持方格 */ Object.assign(now, { face, row, words, say, text, mood }); root.style.visibility = 'hidden';
       void face.set(id, mood).then(ok => { if (mine !== turn) return; if (!ok) face.box.remove(); root.style.visibility = ''; // 圖載不到：名字、話、按鈕照出，只是沒有臉
         move(row, [{ transform: 'translateX(-108%)' }, { transform: 'none' }], 520, 'cubic-bezier(.2,1.15,.35,1)'); if (ok) move(face.box, [{ transform: 'translateX(-60px) rotate(-5deg)' }, { transform: 'none' }], 640, SPRING, 90); move(words, [{ transform: 'translateX(18px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 320, EASE, 240); });
       return true;

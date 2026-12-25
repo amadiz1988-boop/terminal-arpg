@@ -99,6 +99,7 @@ void test('★一般居民的臉：每位能聊的人都有橫幅用的臉；檔
   for (const p of people) { const u = src(p.id, 'calm'); assert.match(u, faces[p.id] ? /tw-face\/\d+-calm\.webp$/ : /tw-face\/\d+-calm\.[0-9a-f]{16}\.webp$/, p.name); assert.equal(all[p.id].name, p.name); assert.match(all[p.id].color, /^#[0-9a-f]{6}$/); assert.equal(all[p.id].town, p.town); }
   assert.equal(Object.keys(town).filter(id => faces[id] || !people.some(p => String(p.id) === id)).length, 0); assert.equal(src(101, 'angry'), src(101, 'calm')); assert.notEqual(src(19164, 'angry'), src(19164, 'calm')); assert.match(src(19000, 'calm', 'big'), /19000-calm-big\.webp$/); assert.match(src(19000, 'calm', 'bust'), /19000-calm-bust\.webp$/); assert.equal(src(12345), null);
   assert.ok(Object.values(town).every(f => !f.mob)); // 一般居民不是野外對手
+  const L = portraitOf({ 'geffen:101:111,48': { faces: { calm: 'blob:x/1' }, big: { calm: 'blob:x/1' } } }); assert.equal(L('geffen:101:111,48', 'happy', 'bust'), 'blob:x/1'); assert.equal(L('geffen:101:111,49'), null); assert.equal(portraitOf({ a: { faces: { calm: 'data:image/png;base64,AA' } } })('a', 'shy', 'bust'), 'data:image/png;base64,AA'); assert.match(read('hero-card.css'), /\.hc-is-raw :is\(\.hc-row, \.hc-chat\) \{ --hc-tall: [^}]*round\(down[^}]*\* var\(--hc-px\) \/ 103\)/, '大家同一倍'); // 本地人：手機上現做的圖，網址照用
   const b = portraitOf({ 1: { faces: { calm: 'a.webp', shy: 'b.webp' }, big: { calm: 'c.webp' } } }, ''); assert.deepEqual([b(1, 'calm', 'bust'), b(1, 'shy', 'bust'), b(1, 'angry', 'big'), b(1, 'calm')], ['c.webp', 'b.webp', 'c.webp', 'a.webp']); // 大張：有就用，沒有就用一般的
 });
 
@@ -155,7 +156,7 @@ void test('有居民的城：停下來不站在別人身上', () => {
 });
 void test('★橫幅與聊天的人像整張露出、全身實心（使用者 12/25）：直放站在框上，框最多蓋掉最底下 5%；橫放站在畫面最左、框在右邊、小地圖先讓開；開鍵盤踩著鍵盤；名牌在人像右邊', () => {
   const css = read('hero-card.css').replace(/\/\*[\s\S]*?\*\//g, ''), rules = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)].map(m => [m[1].trim(), m[2]]), mine = rules.filter(([s]) => /hc-(row|chat)|hc-low|hc-face\.hc-face/.test(s));
-  const dips = mine.flatMap(([, b]) => [...b.matchAll(/--hc-dip:\s*([^;]+)/g)].map(m => m[1].trim())), dip = Number(/^calc\(var\(--hc-h\) \* ([\d.]+)\)$/.exec(dips[0])?.[1]);
+  const dips = mine.flatMap(([, b]) => [...b.matchAll(/--hc-dip:\s*([^;]+)/g)].map(m => m[1].trim())), dip = Number(/^calc\(var\(--hc-tall\) \* ([\d.]+)\)$/.exec(dips[0])?.[1]);
   assert.equal(dips.length, 1, '每一種模樣共用同一個比例'); assert.ok(dip > 0 && dip * 1.5 <= 0.05, '人像底下比平均寬，面積最多是高度比例的 1.5 倍'); // 十五位各九張實際量過，見 tools/exposed.py
   const at = mine.filter(([s, b]) => /\.hc-face$/.test(s) && /bottom|top/.test(b)); assert.deepEqual(at.map(([, b]) => /bottom:\s*([^;]+)/.exec(b)?.[1].trim()), ['calc(100% - var(--hc-dip))', '0', '-12px'], '站在框上緣；開鍵盤踩著鍵盤；橫放踩著畫面下緣');
   for (const [s, b] of mine) if (s.includes('hc-face')) assert.doesNotMatch(b, /clip-path|mask|filter|overflow/, `${s} 不裁、不淡化人像`);

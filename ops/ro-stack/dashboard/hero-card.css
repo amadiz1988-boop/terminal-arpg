@@ -27,11 +27,13 @@
 
 /* 路過版與聊天版（使用者 12/25 選定）：整張半身像站在玻璃框的上緣，框只蓋掉最底下 --hc-dip；人像貼齊框或畫面的左緣、名牌緊貼右緣（原圖自己被切斷的邊藏在那裡）；框照內容長高。
    --hc-h 是人像高（站在框上又不蓋到畫面正中的主角），--hc-r 是那張圖的寬高比。全身實心：不淡出、不用遮罩、不用濾鏡 */
-.hc-row, .hc-chat { --hc-h: min(186px, calc(50dvh - 236px)); --hc-dip: calc(var(--hc-h) * 0.026); --hc-w: calc(var(--hc-h) * var(--hc-r, 0.9)); position: absolute; left: 0; box-sizing: border-box; width: 100%; will-change: transform, opacity; pointer-events: auto; }
+.hc-row, .hc-chat { --hc-h: min(186px, calc(50dvh - 236px)); --hc-tall: var(--hc-h); --hc-dip: calc(var(--hc-tall) * 0.026); --hc-w: calc(var(--hc-tall) * var(--hc-r, 0.9)); position: absolute; left: 0; box-sizing: border-box; width: 100%; will-change: transform, opacity; pointer-events: auto; }
 .hc-plate { position: absolute; inset: 0; border-radius: 24px; background: linear-gradient(100deg, color-mix(in srgb, var(--hc-color) 58%, rgb(46 46 58 / 84%)), rgb(46 47 60 / 86%) 62%, rgb(46 47 60 / 80%)); box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 62%), inset 0 0 0 1px rgb(255 255 255 / 24%), 0 8px 22px rgb(10 14 26 / 26%); }
-:is(.hc-row, .hc-chat) .hc-face { z-index: -1; left: 0; pointer-events: none; bottom: calc(100% - var(--hc-dip)); width: var(--hc-w); height: var(--hc-h); transform-origin: 0 100%; }
+:is(.hc-row, .hc-chat) .hc-face { z-index: -1; left: 0; pointer-events: none; bottom: calc(100% - var(--hc-dip)); width: var(--hc-w); height: var(--hc-tall); transform-origin: 0 100%; }
 :is(.hc-row, .hc-chat) .hc-face img { top: auto; bottom: 0; width: auto; transform-origin: 0 100%; animation: hc-breath 4.2s ease-in-out infinite; } @keyframes hc-breath { 50% { transform: scale(1.006, 1.014); } }
 .hc-is-small .hc-face img { image-rendering: pixelated; }
+.hc-is-raw.hc-is-raw :is(.hc-row, .hc-chat) { --hc-tall: calc(max(var(--hc-step, 103px), round(down, var(--hc-h), var(--hc-step, 103px))) * var(--hc-px) / 103); } /* 本地人的走路圖：最高的那位（103 點）放得下的最大倍數，大家同一倍，小孩才不會和大人一樣高；每個像素都佔整數格螢幕點 */
+@media (min-resolution: 2dppx) { .hc-is-raw { --hc-step: 51.5px; } } @media (min-resolution: 3dppx) { .hc-is-raw { --hc-step: calc(103px / 3); } }
 .hc-row > b, .hc-chat .odin-chat > header b { position: absolute; top: -32px; left: calc(var(--hc-w) - 1px); max-width: calc(100% - var(--hc-w)); box-sizing: border-box; height: 34px; padding: 0 16px; display: flex; align-items: center; border-radius: 4px 17px 17px 4px; font-size: 17px; font-weight: 900; letter-spacing: 1px; white-space: nowrap; text-shadow: 0 1px 2px rgb(0 0 0 / 45%); background: linear-gradient(180deg, color-mix(in srgb, var(--hc-color) 78%, #fff), var(--hc-color) 48%, color-mix(in srgb, var(--hc-color) 82%, #000)); box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 75%), inset 0 0 0 1px rgb(255 255 255 / 28%), 0 4px 10px rgb(10 14 26 / 35%); }
 
 .hc-row { width: calc(100% - 8px); bottom: calc(var(--bottom-reserve, 0px) + 164px); /* 搖桿正上方：放上面會蓋住站在玩家旁邊的人和他頭上的話 */ display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px; min-height: 72px; padding: 10px 12px 10px 18px; } .hc-row .hc-plate { border-radius: 0 24px 24px 0; }
