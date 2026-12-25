@@ -9,6 +9,7 @@ import { assertHandlerNativeWaitAllowed } from './persistent-agent/handler-nativ
 // only after a connection stayed up for stableMs, and re-SUBs after a reconnect through a window of unanswered lines.
 import { createSocket as udpSocket } from 'node:dgram';
 import { connect as netConnect } from 'node:net';
+import { expandServiceBody } from './persistent-agent/svcsnap-rows.mjs';
 
 const MAX_LINE_BYTES = 64 * 1024;
 
@@ -612,7 +613,7 @@ export class PaNotifyRelay {
     this.clearTimer(partial.timer);
     channel.svc.delete(kind);
     let body = null;
-    try { body = JSON.parse(Buffer.from(partial.chunks.join(''), 'base64').toString('utf8')); } catch {}
+    try { body = expandServiceBody(JSON.parse(Buffer.from(partial.chunks.join(''), 'base64').toString('utf8'))); } catch {}
     if (!isObject(body) || body.charId !== channel.cid || body.serviceKind !== kind) { lost(0); return; }
     this.metrics.svcsnaps += 1;
     this.emit({ ...head, body });
