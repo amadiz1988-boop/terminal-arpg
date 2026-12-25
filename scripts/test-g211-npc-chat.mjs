@@ -44,7 +44,7 @@ void test('★表情只有九個，伺服器和手機同一份；不在清單就
 });
 void test('★「媽媽的手藝」「三小時」不是髒話；真的罵人照擋', () => {
   const g = createGuard({ ...RULES, swear: ['媽的', '你媽', '他媽的', '三小', '幹你'] });
-  for (const t of ['媽媽的手藝最好', '我媽的生日快到了', '你媽媽好嗎', '我等了三小時', '跟爸媽的感情很好']) { assert.equal(g.ask(t), '', t); assert.equal(g.answer(t), '', t); }
+  for (const t of ['媽媽的手藝最好', '我媽的生日快到了', '你媽媽好嗎', '我等了三小時', '跟爸媽的感情很好', '當媽的都這樣']) { assert.equal(g.ask(t), '', t); assert.equal(g.answer(t), '', t); }
   for (const t of ['媽的', '他媽的', '你媽咧', '幹你媽媽', '你在說三小', '三 小']) assert.equal(g.ask(t), 'blocked', t);
 });
 void test('★沒登入 401；帳號以外的角色編號一律不理；聊的是這個帳號自己的，別人推不到', async () => {
