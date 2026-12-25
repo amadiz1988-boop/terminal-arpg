@@ -8,7 +8,7 @@ const SOURCES = { dome: [FULL, DOME], mote: [MOTE, DOT], bub: [BUB, BUBF], halo:
 
 export function createDrawer({ gl, glState, WebGL, bind }) {
   const made = {}, tex = {}, none = gl.createVertexArray(), haloVao = gl.createVertexArray(), haloBuf = gl.createBuffer(), HALOS = 40, halos = new Float32Array(HALOS * 8), P = { fb: gl.createFramebuffer(), see: null };
-  const u = (p, k) => p.uniform[k] ?? p.uniform[`${k}[0]`] ?? null, begin = k => { const p = made[k]; gl.useProgram(p); return p; };
+  const u = (p, k) => p.uniform[k] ?? p.uniform[`${k}[0]`] ?? null, pickProg = k => { const p = made[k]; gl.useProgram(p); return p; };
   const texture = (T, unit) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(T, t); return t; };
   const quad = (n = 3) => { gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLES, 0, n); };
   // 畫進小圖：借一下 framebuffer 與畫面大小，畫完還回去
@@ -30,16 +30,16 @@ export function createDrawer({ gl, glState, WebGL, bind }) {
   }
   // 每格地面之前：兩張共用的圖綁好。別人（下雪、打雷）也用這兩格，所以每格重綁
   const textures = () => { gl.activeTexture(gl.TEXTURE0 + UNIT.caustic); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex.caustic); gl.activeTexture(gl.TEXTURE0 + UNIT.see); gl.bindTexture(gl.TEXTURE_2D, P.see); gl.activeTexture(gl.TEXTURE0); };
-  const see = glow => { gl.activeTexture(gl.TEXTURE0 + UNIT.see); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); into(0, 0, ...SKY_PART, () => { const p = begin('see'); for (const k of ['uSun', 'uGa', 'uGs', 'uGp', 'uB', 'uBa']) gl.uniform4fv(u(p, k), glow[k]); }); }; // 正在畫的那張不能同時綁著給人讀
+  const see = glow => { gl.activeTexture(gl.TEXTURE0 + UNIT.see); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); into(0, 0, ...SKY_PART, () => { const p = pickProg('see'); for (const k of ['uSun', 'uGa', 'uGs', 'uGp', 'uB', 'uBa']) gl.uniform4fv(u(p, k), glow[k]); }); }; // 正在畫的那張不能同時綁著給人讀
   function dome(sun, sky, life, eye, part = 1) { // part：淡進淡出時蓋上去幾成
-    const p = begin('dome'), was = glState.tex2d.get(gl.TEXTURE0) ?? null; gl.uniform4fv(u(p, 'uSun'), sun); gl.uniform4fv(u(p, 'uSkyA'), sky); gl.uniform2fv(u(p, 'uSkyC'), life); gl.uniform4fv(u(p, 'uEyeS'), eye); gl.uniform1i(u(p, 'uSkyT'), 0); gl.bindTexture(gl.TEXTURE_2D, tex.slope);
+    const p = pickProg('dome'), was = glState.tex2d.get(gl.TEXTURE0) ?? null; gl.uniform4fv(u(p, 'uSun'), sun); gl.uniform4fv(u(p, 'uSkyA'), sky); gl.uniform2fv(u(p, 'uSkyC'), life); gl.uniform4fv(u(p, 'uEyeS'), eye); gl.uniform1i(u(p, 'uSkyT'), 0); gl.bindTexture(gl.TEXTURE_2D, tex.slope);
     const mask = glState.depthMask, blend = glState.on[gl.BLEND]; const func = [...glState.blend]; gl.depthMask(false); if (part < 1) { gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, part); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); } else gl.disable(gl.BLEND);
     quad(); gl.bindVertexArray(null); gl.depthMask(mask); if (part < 1) gl.blendFuncSeparate(...func); if (blend) gl.enable(gl.BLEND); else gl.disable(gl.BLEND); gl.bindTexture(gl.TEXTURE_2D, was);
   }
   // 水裡的東西一次畫完：生物 → 燈的光暈 → 泥沙 → 微粒 → 氣泡。v＝{ view, proj, eye:[x,y,z] }
   function begin(v) { v.was = { mask: glState.depthMask, cull: glState.on[gl.CULL_FACE], depth: glState.on[gl.DEPTH_TEST], blendOn: glState.on[gl.BLEND], blend: [...glState.blend], tex: glState.tex2d.get(gl.TEXTURE0) ?? null, program: glState.program }; v.px = glState.viewport[3] * v.proj[5] / 2; gl.depthMask(false); gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.disable(gl.CULL_FACE); }
   function end(v) { const w = v.was; gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, w.tex); if (w.cull) gl.enable(gl.CULL_FACE); if (!w.depth) gl.disable(gl.DEPTH_TEST); if (!w.blendOn) gl.disable(gl.BLEND); gl.depthMask(w.mask); gl.blendFuncSeparate(...w.blend); gl.useProgram(w.program); }
-  const camera = (k, v) => { const p = begin(k); gl.uniformMatrix4fv(u(p, 'uView'), false, v.view); gl.uniformMatrix4fv(u(p, 'uProj'), false, v.proj); if (u(p, 'uEye')) gl.uniform4f(u(p, 'uEye'), v.eye[0], v.eye[1], v.eye[2], v.px); return p; };
+  const camera = (k, v) => { const p = pickProg(k); gl.uniformMatrix4fv(u(p, 'uView'), false, v.view); gl.uniformMatrix4fv(u(p, 'uProj'), false, v.proj); if (u(p, 'uEye')) gl.uniform4f(u(p, 'uEye'), v.eye[0], v.eye[1], v.eye[2], v.px); return p; };
   const lights = (p, L, max) => { gl.uniform4fv(u(p, 'uLp'), L.at); gl.uniform4fv(u(p, 'uLc'), L.color); gl.uniform1i(u(p, 'uLn'), Math.min(L.n, max)); };
   const points = n => { gl.bindVertexArray(none); gl.drawArrays(gl.POINTS, 0, n); };
   function creatures(v, crowd) {
@@ -56,8 +56,8 @@ export function createDrawer({ gl, glState, WebGL, bind }) {
   // 玻璃：蓋一層水的顏色＋貼著往上滑的小氣泡。不複製整張畫面（手機最貴的那一步）
   function glass(L, W, drops, n) {
     const { on } = glState, w = glState.viewport[2], h = glState.viewport[3], blend = on[gl.BLEND], depth = on[gl.DEPTH_TEST], func = [...glState.blend], was = glState.tex2d.get(gl.TEXTURE0) ?? null, prog = glState.program; gl.bindTexture(gl.TEXTURE_2D, P.see); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND);
-    let p = begin('lite'); gl.uniform4f(u(p, 'uL'), L[0], w / h, L[1], L[2]); gl.uniform4fv(u(p, 'uW'), W); gl.blendFunc(gl.ONE, gl.SRC_ALPHA); quad();
-    if (n) { p = begin('gbub'); gl.uniform1i(u(p, 'uTex'), 0); gl.uniform2f(u(p, 'uPx'), w, h); gl.uniform2f(u(p, 'uCut'), SKY_PART[0] / SEE_SIZE[0], SKY_PART[1] / SEE_SIZE[1]); gl.uniform4fv(u(p, 'uGb'), drops); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.POINTS, 0, n); }
+    let p = pickProg('lite'); gl.uniform4f(u(p, 'uL'), L[0], w / h, L[1], L[2]); gl.uniform4fv(u(p, 'uW'), W); gl.blendFunc(gl.ONE, gl.SRC_ALPHA); quad();
+    if (n) { p = pickProg('gbub'); gl.uniform1i(u(p, 'uTex'), 0); gl.uniform2f(u(p, 'uPx'), w, h); gl.uniform2f(u(p, 'uCut'), SKY_PART[0] / SEE_SIZE[0], SKY_PART[1] / SEE_SIZE[1]); gl.uniform4fv(u(p, 'uGb'), drops); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.POINTS, 0, n); }
     gl.bindVertexArray(null); gl.blendFuncSeparate(...func); if (!blend) gl.disable(gl.BLEND); if (depth) gl.enable(gl.DEPTH_TEST); gl.bindTexture(gl.TEXTURE_2D, was); gl.useProgram(prog);
   }
   function free() {
