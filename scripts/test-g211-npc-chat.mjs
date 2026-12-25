@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { HELP, MOODS, REPLY_MAX, buildSystem, buildUser, costOf, createGuard, createNpcChat, nowFacts, parseReply, peak, taiwanDay, wavMs } from '../ops/ro-stack/npc-chat.mjs';
+import { HELP, MOODS, REPLY_MAX, buildSystem, buildUser, costOf, createGuard, createNpcChat, nowFacts, parseReply, peak, restore, summary, taiwanDay, wavMs } from '../ops/ro-stack/npc-chat.mjs';
 import { CHAT, MOODS as FACES, NOTICE, toWav } from '../ops/ro-stack/dashboard/odin-npc-chat.mjs';
 import LINES from '../ops/ro-stack/dashboard/odin-greet-lines.mjs';
 
@@ -16,7 +16,7 @@ const wav = ms => { const b = Buffer.alloc(44 + ms * 32); b.write('RIFF', 0); b.
 async function rig({ config = {}, key = KEY, rules = RULES, answer = () => ({ reply: '好啊，坐一下。', mood: 'happy' }), t0 = Date.UTC(2026, 11, 26, 4), dir = mkdtempSync(join(tmpdir(), 'npc-')) } = {}) {
   if (rules) writeFileSync(join(dir, 'rules.json'), JSON.stringify(rules)); writeFileSync(join(dir, 'config.json'), JSON.stringify({ enabled: true, ...config }));
   const w = { dir, t: t0, calls: [], sent: [], logs: [] };
-  const fetch = async (url, init) => { w.calls.push({ url, init }); const v = await answer(w.calls.length, url, init); if (v instanceof Error) throw v; if (v?.http) return { ok: false, status: v.http, json: async () => ({ error: `bad key ${KEY}` }) };
+  const fetch = async (url, init) => { w.calls.push({ url, init }); const v = await answer(w.calls.length, url, init); if (v instanceof Error) throw v; if (url.endsWith('/user/balance')) return { ok: true, status: 200, json: async () => ({ is_available: true, balance_infos: [{ currency: 'USD', total_balance: '12.34', granted_balance: '0', topped_up_balance: '12.34' }] }) }; if (v?.http) return { ok: false, status: v.http, json: async () => ({ error: `bad key ${KEY}` }) };
     return { ok: true, json: async () => url.endsWith('/asr') ? v : { choices: [{ message: { content: typeof v === 'string' ? v : JSON.stringify(v) } }], usage: { prompt_tokens: 2600, prompt_cache_hit_tokens: 2200, completion_tokens: 40 } } }; };
   w.chat = await createNpcChat({ dir, people, key, fetch, now: () => w.t, roll: () => 0, warn: (...a) => w.logs.push(a.join(' ')), send: (account, data) => w.sent.push({ to: account.accountId, ...data }), player: () => ['跟你說話的冒險者：騎士，等級 80'] });
   const me = { accountId: 7, characterId: 70, username: 'secretlogin', characterName: '小明' };
@@ -53,8 +53,25 @@ void test('★完整一場：受理 202、回話用同一個編號推送；十�
 });
 void test('★三層上限：每人每天、全服每天的錢，都用他的口氣婉拒、不再呼叫；隔天重新算；重開伺服器接著算', async () => {
   const w = await rig({ config: { chatsPerDay: 2 } }); await w.open(); await w.open(); const n = w.calls.length; assert.equal((await w.open()).status, 202); assert.equal(w.last().end, true); assert.equal(w.last().text, people[0].say.limit[0]); assert.equal(w.calls.length, n);
-  const again = await rig({ config: { chatsPerDay: 2 }, dir: w.dir }); await again.open(); assert.equal(again.calls.length, 0); again.t += 86400e3; await again.open(); assert.equal(again.calls.length, 1); again.end();
+  const again = await rig({ config: { chatsPerDay: 2 }, dir: w.dir }); await again.open(); assert.equal(again.calls.length, 0); again.t += 86400e3; await again.open(); assert.equal(again.calls.filter(c => c.url.endsWith('/completions')).length, 1); again.end();
   const cap = await rig({ config: { dailyTwd: 0.004 } }); await cap.open(); let k = 0; while (!cap.last().end && k++ < 12) await cap.say('嗨'); assert.ok(cap.calls.length < 4); assert.equal(cap.last().text, people[0].say.limit[0]); cap.end();
+});
+void test('★全服金額：null、0、沒寫都是不限制；寫了數字才擋', async () => {
+  for (const config of [{}, { dailyTwd: null }, { dailyTwd: 0 }]) { const w = await rig({ config }); await w.open(); w.chat.stats(); const file = join(w.dir, 'usage.json'), u = JSON.parse(readFileSync(file, 'utf8')); writeFileSync(file, JSON.stringify({ ...u, twd: 1e9 })); w.end(); const v = await rig({ config }); writeFileSync(join(v.dir, 'usage.json'), JSON.stringify({ ...u, twd: 1e9 })); const x = await rig({ config, dir: v.dir }); assert.equal(x.chat.stats().twd, 1e9); await x.open(); await x.say('嗨'); assert.equal(x.last().text, '好啊，坐一下。'); x.end(); }
+});
+const daily = w => readFileSync(join(w.dir, 'daily.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l));
+void test('★每天一行：次數、句數、語音、金額算到每個人；換日後第一次有人用才結算；沒人用的日子寫 0；不重複；沒有帳號、金鑰和對話', async () => {
+  const w = await rig({ answer: (n, url) => url.endsWith('/asr') ? { text: '好' } : { reply: '嗨', mood: 'calm' } }), b = { accountId: 7654321, characterId: 80 }; await w.open(19009); await w.say('蘋果派'); await w.say('二'); await w.post(wav(2000), w.me, { 'content-type': 'audio/wav', 'x-command-id': randomUUID() }); await w.open(19009, b); await w.open(19000, b);
+  const u = JSON.parse(readFileSync(join(w.dir, 'usage.json'), 'utf8')); assert.deepEqual([u.people[7].chats, u.people[7].lines, u.people[7].voices, u.people[7654321].chats], [1, 2, 1, 2]); assert.ok(Math.abs(u.people[7].twd + u.people[7654321].twd - u.twd) < 1e-9 && u.people[7].twd > u.people[7654321].twd); assert.equal(existsSync(join(w.dir, 'daily.jsonl')), false);
+  w.t += 3 * 864e5; await w.open(); const L = daily(w); assert.deepEqual(L.map(r => [r.day, r.people, r.lines]), [['2026-12-26', 2, 2], ['2026-12-27', 0, 0], ['2026-12-28', 0, 0]]); const [d] = L; assert.deepEqual([d.chats, d.voices, d.avgLines, d.top], [3, 1, 1, [[19009, 2], [19000, 1]]]); assert.ok(d.maxTwd > d.midTwd && Math.abs(d.avgTwd - d.midTwd) < 1e-3 && d.twd > 0);
+  assert.equal(L[0].balance, null); assert.deepEqual(L[2].balance, [['USD', 12.34]]); assert.doesNotMatch(readFileSync(join(w.dir, 'daily.jsonl'), 'utf8'), /7654321|sk-test|蘋果派/); await w.open(); await w.chat.reload(); await w.chat.saved(); assert.equal(daily(w).length, 3); assert.equal(w.calls.filter(c => c.url.endsWith('/user/balance')).length, 1);
+  writeFileSync(join(w.dir, 'usage.json'), JSON.stringify(u)); const again = await rig({ dir: w.dir, t0: w.t }); await again.chat.saved(); assert.equal(daily(again).length, 3); again.t += 864e5; await again.chat.reload(); await again.chat.saved(); assert.equal(daily(again).at(-1).day, '2026-12-29'); assert.equal(daily(again).length, 4); again.end(); // 結算完還沒存用量就斷電：不會寫兩次
+});
+void test('★餘額用完（402）：聊天不中斷，記一筆 outOfBalance；總結的平均、中位、最高', async () => {
+  const w = await rig({ answer: n => n === 1 ? { reply: '嗨', mood: 'calm' } : { http: 402 } }); await w.open(); await w.say('嗨'); assert.equal(w.last().text, people[0].say.fallback[0]); assert.deepEqual([w.chat.stats().outOfBalance, w.chat.stats().fails], [1, 1]); w.end();
+  const p = twd => ({ chats: 1, lines: 4, voices: 0, twd }), s = summary({ day: '2026-12-25', twd: 1.5, calls: 9, fails: 0, outOfBalance: 0, npcs: {}, people: { 1: p(0.1), 2: p(0.2), 3: p(0.3), 4: p(0.8) } }); assert.deepEqual([s.avgTwd, s.midTwd, s.maxTwd, s.avgLines], [0.35, 0.25, 0.8, 4]);
+  assert.deepEqual(restore({ day: '2026-12-25', twd: 1, people: { 7: 3 } }).people[7], { chats: 3, lines: 0, voices: 0, twd: 0 }); assert.equal(restore({ day: 'x', twd: 1, people: {} }), null);
+  const { line } = await import('./npc-chat-report.mjs'); const text = line({ ...s, top: [[19009, 3]], outOfBalance: 2, balance: [['USD', 1.5]] }, new Map([[19009, '伊絲萍']])); assert.match(text, /12-25/); assert.match(text, /伊絲萍/); assert.match(text, /餘額用完 2 次/); assert.match(text, /1\.50 美元/); assert.match(line(summary({ day: '2026-12-26', twd: 0, calls: 0, fails: 0, outOfBalance: 0, npcs: {}, people: {} }), new Map()), /沒有人聊/);
 });
 void test('★輸入檢查：空的、超過 100 字、編號不對都擋；同時只處理一句', async () => {
   const w = await rig(); await w.open(); assert.equal((await w.say('')).status, 422); assert.equal((await w.say('長'.repeat(101))).status, 422); assert.equal((await w.post({ commandId: 'x', op: 'say', text: '嗨' })).status, 422); assert.equal((await w.post({ commandId: randomUUID(), op: 'give' })).status, 422); assert.equal(w.calls.length, 1); w.end();
