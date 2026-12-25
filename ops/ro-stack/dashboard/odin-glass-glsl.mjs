@@ -210,6 +210,9 @@ export const OVER_FS = [
   '  vec3 A = min(add * uK * mix(0.3, 1.0, edge), vec3(1.0)); keep *= 1.0 - 0.5 * A; plus = plus * (1.0 - 0.5 * A) + A;',
   '  ' + AIR_ADD + ' float one = (keep.r + keep.g + keep.b) / 3.0; oMix = vec4(max(plus + (keep - one) * c0, vec3(0.0)), one); oAir = vec4(air * 0.25, 1.0); }',
 ].join(NL).replace(/uTrailOn/g, 'uPathOn'); // 寫法故意和 LAYER_FS 那一句不同：那一句是測試變異的接點，要只出現一次
+// 乾玻璃直接疊在畫布上（plan 'dry'）的最外圈：COMP_FS 那一圈彎折的同一條算式。只畫四條邊，uScene＝剛從畫布抄出來的那四條
+export const RIM_FS = ['#version 300 es', 'precision highp float; in vec2 vUv; out vec4 o;', ...C_UNI, 'void main() {', S_HEAD, S_GONE, S_EDGE, '  ' + S_ED + ' float bev = ' + S_BEV + ';',
+  '  vec2 bo = (0.5 - vUv) * bev * bev * 0.014; o = vec4(texture(uScene, vUv + bo * 1.2).r, texture(uScene, vUv + bo).g, texture(uScene, vUv + bo * 0.8).b, 1.0); }'].join(NL);
 const OVER_HEAD = ['#version 300 es', 'precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uScene, uOver;'];
 export const OVER_OUT_FS = [...OVER_HEAD, 'void main() { vec4 L = texture(uOver, vUv); o = vec4(min(texture(uScene, vUv).rgb * L.a + L.rgb, vec3(1.0)), 1.0); }'].join(NL); // 場景在貼圖裡（遊戲現在的手機畫法）：讀場景＋小圖，直接出結果
 export const OVER_MIX_FS = [...OVER_HEAD, 'void main() { o = texture(uOver, vUv); }'].join(NL); // 場景已經在畫布上：混色（來源 × 1 ＋ 畫布 × 來源的透明度）疊上去，只讀小圖

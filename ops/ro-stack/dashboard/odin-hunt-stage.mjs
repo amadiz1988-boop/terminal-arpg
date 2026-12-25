@@ -390,6 +390,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
       Object.assign(c.style, { left: `${canvas.offsetLeft}px`, top: `${canvas.offsetTop}px`, width: `${p.width}px`, height: `${p.height}px` });
     }
   }
+  (PostProcess.sceneReaders ??= []).push(() => pipShown || comicShown); // 有子畫面的格：主畫面照舊先畫到別張（乾玻璃提早算的那一半讀 Camera，這時還是子畫面的機位，光暈會跑掉）
   function comicHide() { cellPolys = null; if (!comicShown) return; comicShown = false; if (frameLayer) frameLayer.hidden = true; dropCells(); drawnRole.length = 0; lastPolys = ''; }
   const spread = (c, poly, pad = 0) => { const [x0, y0, x1, y1] = bbox(poly); return [x0 * c.width - pad, y0 * c.height - pad, Math.max(1, (x1 - x0) * c.width) + 2 * pad, Math.max(1, (y1 - y0) * c.height) + 2 * pad]; }; // 四邊形的外接框 [x, y, w, h]（小格自己的座標）
   function comicDraw(comic, tick, gl) {

@@ -54,22 +54,22 @@ void test('省力玻璃（原文）：小圖和舊合成同一份算式、不讀
 });
 
 // ---- 假 GL：這一格畫了哪幾筆 ----
-const NAMES = new Map([[GLSL.COMP_FS, 'comp'], [GLSL.DIRT_FS, 'dirt'], [GLSL.LAYER_FS, 'layer'], [GLSL.LITE_FS.wet, 'wet'], [GLSL.LITE_FS.dry, 'dry'], [GLSL.LITE_FS.all, 'all'], [GLSL.MOTE_FS, 'mote'], [WATER_GL.SMALL_FS, 'small'], [WATER_GL.BEAD_FS, 'bead'], [WATER_GL.DROP_FS, 'drop'], [WATER_GL.SHADE_FS, 'shade'], [WATER_GL.GLOW_FS, 'glow'], [WATER_GL.HAZE_FS, 'haze'], [GLSL.OVER_FS, 'over'], [GLSL.OVER_OUT_FS, 'overOut'], [GLSL.OVER_MIX_FS, 'overMix'], [GLSL.OVER_MOTE_FS, 'overMote']]);
+const NAMES = new Map([[GLSL.COMP_FS, 'comp'], [GLSL.DIRT_FS, 'dirt'], [GLSL.LAYER_FS, 'layer'], [GLSL.LITE_FS.wet, 'wet'], [GLSL.LITE_FS.dry, 'dry'], [GLSL.LITE_FS.all, 'all'], [GLSL.MOTE_FS, 'mote'], [WATER_GL.SMALL_FS, 'small'], [WATER_GL.BEAD_FS, 'bead'], [WATER_GL.DROP_FS, 'drop'], [WATER_GL.SHADE_FS, 'shade'], [WATER_GL.GLOW_FS, 'glow'], [WATER_GL.HAZE_FS, 'haze'], [GLSL.OVER_FS, 'over'], [GLSL.OVER_OUT_FS, 'overOut'], [GLSL.OVER_MIX_FS, 'overMix'], [GLSL.OVER_MOTE_FS, 'overMote'], [GLSL.RIM_FS, 'rim']]);
 { const [df, gf, hf] = WATER_GL.forScenery(WATER_GL.DROP_FS, WATER_GL.GLOW_FS, WATER_GL.HAZE_FS, WATER_GL.BEAD_VS, WATER_GL.DROP_VS, WATER_GL.SHADE_VS); NAMES.set(df, 'drop'); NAMES.set(gf, 'glow'); NAMES.set(hf, 'haze'); } // 讀小圖的那一組
-function rig(mod, { at, weather, wet = 0, map = 'prontera', lean, fine, plan, air, blind = false, hits = false, yaw = 120 } = {}) { // blind：沒有鏡頭；hits：每格有傷害數字要畫
-  let east = 0, t = 1000, id = 0, list = [], cur = null, calls = [], textures = 0, target = 'screen', tossed = [], reds = 0, bound = null, ups = [], port = null; const on = new Set(['BLEND']); const uni = {}, redBy = new Map(); // redBy：單色上傳按大小分（路徑圖、擦痕圖大小不同） // uni：每支程式每個參數最後送到的值（「程式名.參數名」）
+function rig(mod, { at, weather, wet = 0, map = 'prontera', lean, fine, plan, air, deep = false, readers = null, blind = false, hits = false, yaw = 120 } = {}) { // blind：沒有鏡頭；hits：每格有傷害數字要畫
+  let east = 0, t = 1000, id = 0, list = [], cur = null, calls = [], textures = 0, target = 'screen', tossed = [], reds = 0, bound = null, ups = [], port = null, func = null; const on = new Set(['BLEND']); const uni = {}, redBy = new Map(); // redBy：單色上傳按大小分（路徑圖、擦痕圖大小不同） // uni：每支程式每個參數最後送到的值（「程式名.參數名」）
   const base = { drawingBufferWidth: 390, drawingBufferHeight: 844, canvas: { width: 390, height: 844, getBoundingClientRect: () => ({ left: 0, top: 0, right: 390, bottom: 844, width: 390, height: 844 }) },
-    useProgram(p) { cur = p; }, uniform1f(at2, v) { uni[`${cur?.name}.${at2}`] = v; }, bindFramebuffer(_t, f) { target = f ? `fb${f.id}` : 'screen'; }, isEnabled: k => on.has(k), enable(k) { on.add(k); }, disable(k) { on.delete(k); }, viewport(...v) { port = v; }, bindTexture(_t, x) { bound = x; }, getExtension: () => null, getParameter: () => null, invalidateFramebuffer(_t, list2) { tossed.push([target, list2.length]); },
+    useProgram(p) { cur = p; }, uniform1f(at2, v) { uni[`${cur?.name}.${at2}`] = v; }, bindFramebuffer(_t, f) { target = f ? `fb${f.id}` : 'screen'; }, isEnabled: k => on.has(k), enable(k) { on.add(k); }, disable(k) { on.delete(k); }, viewport(...v) { port = v; }, bindTexture(_t, x) { bound = x; }, getExtension: () => null, getParameter: () => null, invalidateFramebuffer(_t, list2) { tossed.push([target, list2.length]); }, getContextAttributes: () => ({ depth: deep }), blendFunc(...f) { func = f; },
     drawArrays(_m, first, n) { calls.push([cur?.name ?? '?', first, n, target]); }, texSubImage2D(...a) { ups.push([a[6], bound?.id ?? 0, calls.length]); if (a[6] === 'RED') { reds++; redBy.set(`${a[4]}x${a[5]}`, (redBy.get(`${a[4]}x${a[5]}`) ?? 0) + 1); } }, drawArraysInstanced(_m, first, n, k) { calls.push([cur?.name ?? '?', first, n * k, target]); }, createTexture: () => ({ id: ++textures }) };
   const gl = new Proxy(base, { get: (o, k) => (k in o ? o[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : () => ({ id: ++id })) });
-  const Post = { register(m) { list.push(m); m.init(); }, clean() { list = []; }, beforeRenderPass(g, out) { g.bindFramebuffer('FRAMEBUFFER', out?.framebuffer ?? null); }, afterRenderPass(g) { g.bindFramebuffer('FRAMEBUFFER', null); }, render(g) { for (const m of list) if (m.isActive()) { took++; m.render(g, 'scene', null); } } };
+  const Post = { sceneReaders: readers, register(m) { list.push(m); m.init(); }, clean() { list = []; }, beforeRenderPass(g, out) { g.bindFramebuffer('FRAMEBUFFER', out?.framebuffer ?? null); }, afterRenderPass(g) { g.bindFramebuffer('FRAMEBUFFER', null); }, render(g) { for (const m of list) if (m.isActive()) { took++; m.render(g, 'scene', null); } } };
   let took = 0; const program = (_g, _vs, fs) => { assert.ok(NAMES.has(fs), '認得這支程式'); return { name: NAMES.get(fs), attribute: { aPosition: 0 }, uniform: new Proxy({}, { get: (_, k) => k }) }; };
   const Dmg = { render() { calls.push(['damage', 0, 0, target]); } };
   const g = mod.installGlass({ gl, PostProcess: Post, Damage: Dmg, createProgram: program, map: () => map, now: () => t, clock: () => T(at), camera: () => (blind ? null : cam(yaw, 0, [200 + east, -8, 200])), projection: () => PROJ, ...(lean ? { lean } : {}), ...(fine ? { fine } : {}), ...(plan ? { plan } : {}), ...(air ? { air } : {}) });
   g.force({ ms: T(at), weather, wet });
   const frame = (dt = 40, turn = 0, step = 0) => { t += dt; yaw += turn; east += step; calls = []; ups = []; if (hits) Dmg.render(); Post.render(gl); return calls; }; // turn：這一格鏡頭轉幾度；step：往東移幾格
   for (let i = 0; i < 5; i++) frame();
-  return { g, frame, took: () => { const n = took; took = 0; return n; }, ups: () => ups, state: () => ({ target, blend: on.has('BLEND'), depth: on.has('DEPTH_TEST'), port }), textures: () => textures, tossed: () => tossed.splice(0), uni, reds: () => { const r = reds; reds = 0; return r; }, redBy: () => { const m = new Map(redBy); redBy.clear(); return m; } };
+  return { g, frame, took: () => { const n = took; took = 0; return n; }, ups: () => ups, state: () => ({ target, blend: on.has('BLEND'), depth: on.has('DEPTH_TEST'), port, func }), textures: () => textures, tossed: () => tossed.splice(0), uni, reds: () => { const r = reds; reds = 0; return r; }, redBy: () => { const m = new Map(redBy); redBy.clear(); return m; } };
 }
 const names = calls => calls.map(c => c[0]);
 function nodeChecks(mod) {
@@ -216,6 +216,15 @@ function nodeChecks(mod) {
     ok(mod.leanChoice('?glass=new', s2) === true && mod.planChoice('?glass=new', s2) === null && mod.planChoice('', s2) === null && mod.planChoice('?glass=over', s2) === 'over' && mod.planChoice('?glass=old', s2) === null && mod.leanChoice('?glass=old', s2) === false && mod.planChoice('', s2) === null, 'planChoice: ?glass=new or ?glass=old clears it');
     ok(mod.planChoice('?glass=over', none) === 'over' && mod.planChoice('', none) === null && mod.planChoice('?glass=maybe', st()) === null, 'planChoice: no storage follows the address only');
   }
+  { // 9 ?glass=dry（12/25 手機變熱）：乾玻璃、畫布有深度、這一格沒有人要場景的貼圖＝不佔後製、直接疊；最外圈四條邊先彎；其餘三種情況都照舊玻璃
+    let asks = false; const on = { at: '17:30', weather: 'clear', yaw: SUNNY, lean: () => false, plan: () => 'dry', deep: true, readers: [() => asks] }, R = rig(mod, on); for (let i = 0; i < 12; i++) R.frame(16); R.took();
+    const c = [R.frame(16), R.frame(16)].map(x => x.filter(k => k[3] === 'screen').map(k => k[0])), S = R.state(), D = R.g.diagnostics(), asked = R.took(); ok(asked === 0 && D.plan === 'direct' && D.over && D.motes > 0 && c.every(n => n.slice(0, 5).join() === 'rim,rim,rim,rim,overMix' && n.includes('overMote') && !n.includes('comp')), `dry: four edges bent, one blended draw, the dust, no post-process buffer (${asked}, ${JSON.stringify([D.plan, c])})`);
+    ok(S.blend && String(S.func) === 'SRC_ALPHA,ONE_MINUS_SRC_ALPHA', `dry: Legacy's own blending is back for what comes after (${JSON.stringify(S)})`);
+    asks = true; const a = names(R.frame(16)), d1 = R.g.diagnostics().plan; asks = false; const b = names(R.frame(16)), d2 = R.g.diagnostics().plan; ok(a.includes('comp') && !a.includes('rim') && d1 === null && !b.includes('comp') && d2 === 'direct', `dry: a frame somebody reads the scene is the old pane, the next one is not (${JSON.stringify([a, d1, b, d2])})`);
+    R.g.force({ ms: T('12:00'), weather: 'rain', wet: 1 }); let w = []; for (let i = 0; i < 40; i++) w = names(R.frame(500)); ok(w.includes('comp') && w.includes('bead') && !w.includes('rim') && R.g.diagnostics().plan === null, `dry: wet glass is the old pane (${JSON.stringify(w)})`);
+    const flat = names(rig(mod, { ...on, deep: false }).frame(16)); ok(flat.includes('comp') && !flat.includes('rim'), `dry: a screen without depth cannot take the scene (${JSON.stringify(flat)})`);
+    const m = new Map(), s3 = { getItem: k => m.get(k) ?? null, setItem: (k, x) => { m.set(k, x); } }; ok(mod.planChoice('?glass=dry', s3) === 'dry' && mod.planChoice('', s3) === 'dry' && mod.leanChoice('', s3) === false && mod.planChoice('?glass=old', s3) === null && mod.leanChoice('?glass=old', s3) === false && mod.planChoice('', s3) === null, 'planChoice: ?glass=dry sticks, ?glass=old clears it');
+  }
   // 開關：沒說＝舊玻璃；網址 ?glass=new 記在裝置上；?glass=old 取消；存不了就只照網址
   const store = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v); } }; }, s = store(), broken = { getItem() { throw new Error('no'); }, setItem() { throw new Error('no'); } };
   ok(mod.leanChoice('', store()) === false && mod.leanChoice('?x=1&glass=new', s) === true && mod.leanChoice('', s) === true && mod.leanChoice('?glass=old', s) === false && mod.leanChoice('', s) === false, 'leanChoice: default old, ?glass=new sticks, ?glass=old clears');
@@ -265,12 +274,12 @@ const NODE_MUTANTS = {
   '光暈圖沒有晚一格': ['max: GLOW_MAX }, lag || (ovm && !layerNow)) : null;', 'max: GLOW_MAX }, ovm && !layerNow) : null;'],
   '水滴資料沒有提早傳': ['if (first) drops.put(g);', ''],
   '提早傳了又傳一次': ['const wetOn = { loaded: first,', 'const wetOn = { loaded: false,'],
-  '舊玻璃也變成一趟版': ["const mode = () => { const m = leanOff ? null : pick === null ? plan() : pick === 'over' || pick === 'wet' ? pick : null;", "const mode = () => { const m = 'one';"],
+  '舊玻璃也變成一趟版': ["const mode = () => { const m = leanOff ? null : pick === null ? plan() : PLANS.has(pick) ? pick : null;", "const mode = () => { const m = 'one';"],
   '執行中退不回舊玻璃（一趟版）': ['const m = leanOff ? null : pick === null ? plan()', 'const m = pick === null ? plan()'],
-  '只在濕時疊上去的選項乾的也疊': ["return m === 'wet' ? (dampNow ? 'over' : null) : m;", "return m === 'wet' ? 'over' : m;"],
+  '只在濕時疊上去的選項乾的也疊': ["return m === 'wet' ? (dampNow ? 'over' : null) : m === 'dry'", "return m === 'wet' ? 'over' : m === 'dry'"],
   '濕不濕沒有每格更新': ['dampNow = wetish;', ''],
   '執行中換成省力玻璃沒作用': ["const leanNow = () => (pick === null ? lean() : pick === 'new');", 'const leanNow = () => lean();'],
-  '執行中換成疊上去沒作用': ["pick === null ? plan() : pick === 'over' || pick === 'wet' ? pick : null;", 'plan();'],
+  '執行中換成疊上去沒作用': ["pick === null ? plan() : PLANS.has(pick) ? pick : null;", 'plan();'],
   '執行中換回安裝時的選擇沒作用': ['use(kind = null) { pick = kind; leanOff = false; return pick; }', "use(kind = null) { pick = kind ?? pick; leanOff = false; return pick; }"],
   '只有上傳那一樣也當成一趟版': ["const one = mode() === 'one', first = early() || ovm,", 'const first = early() || ovm, one = early(),'],
   '疊上去版還是每格抄縮圖': ['if (ovm && !drops.scene() && t - smallAt >= 125 && (damp || motes)) late.push(', 'if (ovm && !drops.scene() && (damp || motes)) late.push('],
@@ -282,7 +291,12 @@ const NODE_MUTANTS = {
   '手擦中疊合圖也隔格': ['layerNow = ovm && (frames % 2 === 0 || Boolean(mask) || !Ot);', 'layerNow = ovm && (frames % 2 === 0 || !Ot);'],
   '疊上去版還畫舊的合成': ['    if (ovm) { // 疊上去：', '    if (false) { // 疊上去：'],
   'direct 還是佔後製那一張': ["pass(gl, null, null, params, true); if (mode() === 'direct') return false;", 'pass(gl, null, null, params, true);'],
-  'direct 沒有小圖也硬疊': ["&& (mode() === 'over' || scn || drops.scene())) {", ') {'],
+  'direct 沒有小圖也硬疊': ["&& (mode() === 'over' || scn || drops.scene() || !wetish)) {", ') {'],
+  '乾玻璃不管有沒有人要場景都直接畫': ['direct = deep && !PostProcess.sceneReaders?.some(f => f());', 'direct = deep;'],
+  '畫布沒有深度也直接畫': ['direct = deep && !PostProcess', 'direct = !PostProcess'],
+  '濕玻璃也直接畫': ["(direct && !dampNow ? 'direct' : null)", "(direct ? 'direct' : null)"],
+  '最外圈沒有彎': ["if (p.pane > 0.001 && (pick ?? plan()) === 'dry') bend(g, feed);", ''],
+  '直接畫完混色沒還原': ['g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA); g.disable(g.BLEND);', 'g.disable(g.BLEND);'],
   '疊上去版執行中退不回舊玻璃': ['const overPlan = () => { const m = mode();', 'const overPlan = () => { const m = plan();'],
   '疊上去版畫完混色沒開回來': ['if (bl) g.enable(g.BLEND); if (dp) g.enable(g.DEPTH_TEST);', 'if (dp) g.enable(g.DEPTH_TEST);'],
   '霧光沒有跟著小圖更新': ['(lag || (ovm && !drops.fresh()) ? drops.mist(g, lampC, true)', '(lag || ovm ? drops.mist(g, lampC, true)'],

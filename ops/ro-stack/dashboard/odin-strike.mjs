@@ -567,11 +567,11 @@ export function installStrike(env) {
     gl.disable(gl.SCISSOR_TEST); if (lean) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); gl.bindFramebuffer(gl.FRAMEBUFFER, from); gl.viewport(0, 0, W, H); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   }
   // 等玩家出招（R-once，12/24；使用者：算一次、大家共用、隔一陣子才更新）：掛機會在這裡停幾小時。沒有負片的格，剪影只用來讓圈躲到主角後面，舊的做法卻每格在場景中途換兩次畫布留深度（手機的分塊顯示卡每次要把整張顏色和深度存出去、再讀回來），還把整團星雲再畫一遍、遮罩照星雲的大小開（沉浸時比螢幕還寬）。
-  // 省的做法（先關著：網址 ?strike=new，或執行中 strike.lean = true）：貴的是留深度，一秒 12 次；剪影每格照這一刻的姿勢、位置重畫，但圖只有主角那麼大。真的有負片的格照舊。近鏡頭環直接畫在身上（over），剪影沒有用就不畫。
+  // 省的做法（預設開；關：網址 ?strike=old，或執行中 strike.lean = false）：貴的是留深度，一秒 12 次；剪影每格照這一刻的姿勢、位置重畫，但圖只有主角那麼大。真的有負片的格照舊。近鏡頭環直接畫在身上（over），剪影沒有用就不畫。
   // 深度一定要「還沒畫任何人」那一刻的，和舊的一樣。試過更省的，長相都會變：場景畫完才搬，裡面已經有他自己和怪，剪影缺一塊；原廠說沒擋（OccluderFade）就不看，可是它只看一條線，屋頂蓋住腳、樹葉蓋住頭都說沒擋；剪影也一秒 12 次，揮刀換姿勢的那幾格環會壓到臉上
   const strong = c => Boolean(c && (c.k > 0 || c.glow > 0)), KEEP_MS = 80, due = () => middle().over < 1 && (!kept || now() - kept.t >= KEEP_MS); // 80 比 60 格的五格少一點點：一秒剛好 12 次
-  function stash() { // 留深度。場景直接畫在畫面上時（沒有後製）沒有深度可留
-    const q = region(); if (!q?.from) { kept = scrap(kept); return; } const w = q.x1 - q.x0, t = q.y1 - q.y0, low = q.H - q.y1; kept = Object.assign(sheet(kept, w, t, depthKind(q.from), 0), { t: now(), at: [q.x0, low, q.x1, low + t] });
+  function stash() { // 留深度。場景直接畫在畫面上時（沒有後製）沒有深度可留；上一張還新（玻璃這一格剛好直接畫到畫布，見下面 sceneReaders）就先用著，下一格補
+    const q = region(); if (!q?.from) { if (!q || !(kept && now() - kept.t < 500)) kept = scrap(kept); return; } const w = q.x1 - q.x0, t = q.y1 - q.y0, low = q.H - q.y1; kept = Object.assign(sheet(kept, w, t, depthKind(q.from), 0), { t: now(), at: [q.x0, low, q.x1, low + t] });
     gl.bindFramebuffer(gl.FRAMEBUFFER, kept.fb); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, q.from); gl.disable(gl.SCISSOR_TEST); gl.blitFramebuffer(...kept.at, 0, 0, w, t, gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, q.from);
   }
   function outline(c) {
@@ -587,6 +587,7 @@ export function installStrike(env) {
   // 這一格有沒有負片。場景畫到「還沒畫任何人」時接線端先叫 keep()：有負片才留深度；沒叫（或沒留到）就在後製前才留
   // main：現在畫的是主畫面。沉浸的子畫面、漫畫小格是同一格多畫一次（odin-hunt-stage.mjs second，跳過 PostProcess 的 prepare／render）：那一次不能留深度、不能換畫布範圍，不然小格裡的人會放大、跑位
   let ahead, main = false; const beatNow = () => (S?.mode === 'run' || wounded > 2 || !heart.busy() ? null : heart.at(now(), middle)), noting = () => S?.mode !== 'run' && gesture.scene(now()) !== null, keep = () => { if (!main) return; ahead = beatNow(); if (S?.mode !== 'run') masked = null; if (ahead || noting()) if (!lean || strong(ahead)) guard(room); else if (due()) guard(stash); }; // noting：有手勢在畫面上（圈從主角腳下、身上長出來，要躲到他後面）；定格時留著上一格的剪影
+  (PostProcess.sceneReaders ??= []).push(() => S !== null || noting() || (heart.busy() && (!lean || !heart.resting() || due()))); // 這一格要不要場景留在貼圖裡（拿它的深度、借它放畫面）：不要的話乾玻璃就直接畫到畫布（odin-glass.mjs planChoice 'dry'）
   let edge = null; const EDGE = { unit: 4 }; // 負片輪廓線的小圖 { tex, fb, w, h }；單元 4 每幀都有人重綁（odin-gfx.mjs bindLight），借用完解綁就好
   function dropEdge() { if (edge) { gl.deleteTexture(edge.tex); gl.deleteFramebuffer(edge.fb); edge = EDGE.tex = null; } }
   function edges(scene, at = [0, 0], zoom = 1, most = 1.5) { // 每點讀畫面 12 次的那一步只在這裡做。會動的畫面每格一次；定格的畫面整刀兩次（留住那一幀、大字寫進去）。一個版面像素至少算 1.5 點，再粗就看得出差別：手機 3 倍的畫面減半＝四分之一的點。電腦 1 倍的：定格會慢慢推近，算 1.5 倍細；心跳照推近後的位置算（at、zoom），一點對一點就夠

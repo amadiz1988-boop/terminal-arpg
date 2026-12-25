@@ -162,3 +162,8 @@ void test('認得出要關的那幾支繪圖程式：每個參數名真的在原
   const where = { uTrailOn: 'odin-glass.mjs', uBead: 'odin-glass-water-gl.mjs', uGrow: 'odin-glass-water-gl.mjs', uG211VtxW: 'odin-gfx-glsl.mjs', uMatrixTexture: 'vendor/rbl/Renderer/Map/AnimatedModels.vs.raw.js', uG211Pud: 'odin-gfx-glsl.mjs', uPhotoA: 'odin-sky.mjs', uOrbit: 'odin-strike-aura.mjs', uDisableDepthCorrection: 'vendor/rbl/Renderer/SpriteBatch.vs.raw.js' };
   const marks = [...SOURCE.matchAll(/\['(?:comp|drops|model|ground|sky|aura|sprite)', '(\w+)'\]/g)].map(m => m[1]); assert.deepEqual(new Set(marks), new Set(Object.keys(where))); for (const [name, file] of Object.entries(where)) assert.ok(read(file).includes(name), `${file} 沒有 ${name}`);
 });
+void test('場景寫的遊戲時間就是真的時間（遊戲一天＝2 小時）；夜雨真的是夜裡', async () => {
+  const { gameHour } = await import('../ops/ro-stack/dashboard/odin-gfx-sky.mjs'), { SCENES } = await load();
+  for (const s of Object.values(SCENES)) assert.equal(Math.round(gameHour(Date.UTC(2027, 0, 5) + (s.hour - 8) * 3600000)), Number(/^遊戲 (\d+) 點/.exec(s.name)[1]), s.name);
+  assert.match(SCENES.rain.name, /^遊戲 22 點夜雨/);
+});

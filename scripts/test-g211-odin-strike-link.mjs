@@ -112,7 +112,7 @@ test('28 個檔都登記了雜湊與大小、網址帶雜湊、放在天空照�
   for (const n of STRIKE_ART.nebulae) assert.equal(n.url, `/ro/client/sky/strike-${n.name}.webp?v=${n.sha256.slice(0, 12)}`); for (const n of STRIKE_ART.nebulae) assert.equal(n.aura, `/ro/client/sky/strike-${n.name}-a.webp?v=${NEBULAE.find(q => q.name === n.name).aura.sha256.slice(0, 12)}`); assert.equal(STRIKE_ART.words, `/ro/client/sky/strike-name.webp?v=${INK_FILES.name.sha256.slice(0, 12)}`); assert.equal(STRIKE_ART.digits, `/ro/client/sky/strike-digits.webp?v=${INK_FILES.digits.sha256.slice(0, 12)}`);
   const line = readFileSync(new URL('../ops/ro-stack/dashboard/index.html', import.meta.url), 'utf8').match(/<p id="skyCredits"[^>]*><small>([^<]+)</)[1], zh = { cathead: '貓頭星雲', cliffs: '宇宙懸崖', tarantula: '蜘蛛星雲', pillars: '創生之柱', lion: '獅子', trifid: '三裂星雲', yso: '年輕恆星' }; for (const from of new Set(NEBULAE.map(n => n.from))) assert.ok(line.includes(zh[from]), `${from} 沒署名：${line}`);
 });
-test('等出招的省的做法先關著：網址 ?strike=new／old 換、記在這支裝置上；不給存的時候照網址（R-once）', () => {
+test('等出招的省的做法預設開：網址 ?strike=new／old 換、記在這支裝置上；不給存的時候照網址（R-once）', () => {
   const memory = new Map(), store = { getItem: k => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); } }, broken = { getItem() { throw new Error('無痕'); }, setItem() { throw new Error('無痕'); } };
-  assert.deepEqual(['', '?strike=new', '', '?strike=abc', '?strike=old', ''].map(q => leanChoice(q, store)), [false, true, true, true, false, false]); assert.deepEqual([leanChoice('?strike=new', broken), leanChoice('', broken)], [true, false]);
+  assert.deepEqual(['', '?strike=new', '', '?strike=abc', '?strike=old', ''].map(q => leanChoice(q, store)), [true, true, true, true, false, false]); assert.deepEqual([leanChoice('?strike=new', broken), leanChoice('', broken), leanChoice('?strike=old', broken)], [true, true, false]);
 });
