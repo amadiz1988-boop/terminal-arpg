@@ -119,6 +119,5 @@ void test('★橫幅列：本地人有人像用人像、沒有才用自己的小
   view.open(id, '嗨', () => ({ color: '#123456', url: 'data:x' })); assert.equal(calls[0].name, '甲'); assert.deepEqual(calls[0].who, { name: '甲', color: '#123456', faces: { calm: 'data:x' }, big: { calm: 'data:x' } }); const talk = calls[0].actions.kids.at(-1); assert.equal(talk.hidden, false);
   view.close(); view.open(19009, '嗨', () => assert.fail('有人像的不用小人')); assert.equal('who' in calls[1], false); view.close(); view.open(id, '嗨', () => null); assert.equal('who' in calls[2], false); assert.ok(home.kids.includes(calls[2].actions));
   const row = (name, more) => ({ name, color: '#654321', faces: { calm: `${name}.webp`, happy: `${name}-h.webp` }, big: { calm: `${name}-b.webp` }, ...more }), pick = faces => { view.close(); card.faces = faces; view.open(id, '嗨', () => ({ color: '#123456', url: 'data:x' })); return calls.at(-1).who; };
-  assert.deepEqual(pick({ 101: row('同款') }), { ...row('同款'), name: '甲' }); assert.deepEqual(pick({ 101: row('同款'), [id]: row('自己', { flip: true }) }), { ...row('自己', { flip: true }), name: '甲' }); // 自己的人像 > 同外觀 > 小人圖；名字永遠是他自己的
-  assert.equal(pick({ 101: { faces: { calm: '舊小人.webp' } }, 100: row('別款') }).faces.calm, 'data:x');
+  assert.equal(pick({ 101: row('同款') }).faces.calm, 'data:x'); assert.deepEqual(pick({ 101: row('同款'), [id]: row('自己', { flip: true }) }), { ...row('自己', { flip: true }), name: '甲' }); // 只用自己的人像，不借同外觀別人的臉；名字永遠是他自己的
 });
