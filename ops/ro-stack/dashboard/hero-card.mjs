@@ -1,5 +1,7 @@
 // 天翼主角的橫幅（使用者 12/25）：一個零件三種模樣。對戰版（斜切、十格血，收成貼邊小條）、路過版（圓角、按鈕列）、聊天版（路過版展開在下方）。
 // 只動位移與透明度，不模糊底下的畫面，沒有每格回呼；人物出現才載圖，載不到就回 false、什麼都不畫。樣式在 hero-card.css。
+import { heroTalk } from './hero-talk.mjs'; // 共用的「聊聊」按鈕（g211-npc-chat）
+
 export const MOODS = Object.freeze(['calm', 'happy', 'surprise', 'shy', 'angry', 'sad', 'sleepy', 'effort', 'yield']);
 export const TIME = Object.freeze({ enter: 900, wait: 3000, hold: 1000, fold: 320, swap: 120, grit: 700, bow: 1900, out: 300, load: 2500 }); // 毫秒：滑入、最多等放招多久、放招後停多久、收成小條、換表情、小條上用力多久、認輸停多久、滑出、圖最久等多久
 const EASE = 'cubic-bezier(.16,1,.3,1)', SPRING = 'cubic-bezier(.34,1.56,.64,1)', IN = 'cubic-bezier(.5,0,.9,.4)';
@@ -98,7 +100,7 @@ export function mountHeroCard({ home, faces, base, doc = document, win = window,
     },
     // 聊到一半收成小條，按「繼續聊」再打開；他說的新話會出現在小條上
     fold() {
-      if (mode !== 'chat') return; const { chat, id, who, face } = now, keep = body, row = el('hc-row'), words = el('hc-text'), more = el('hc-talk', 'button', '繼續聊'); more.type = 'button'; now.say = el('hc-say', 'p', [...keep.querySelectorAll('.npc')].at(-1)?.textContent ?? ''); words.append(el('', 'b', who.name), now.say); keep.remove(); chat.remove(); row.append(plate(), el('hc-glow'), face.box, words, more); root.append(row); root.className = 'hero-card hc-is-pass hc-low'; mode = 'pass'; now.row = row; more.addEventListener('click', () => card.expand(keep));
+      if (mode !== 'chat') return; const { chat, id, who, face } = now, keep = body, row = el('hc-row'), words = el('hc-text'), more = heroTalk('繼續聊', () => card.expand(keep), doc); now.say = el('hc-say', 'p', [...keep.querySelectorAll('.npc')].at(-1)?.textContent ?? ''); words.append(el('', 'b', who.name), now.say); keep.remove(); chat.remove(); row.append(plate(), el('hc-glow'), face.box, words, more); root.append(row); root.className = 'hero-card hc-is-pass hc-low'; mode = 'pass'; now.row = row;
       for (const type of ['pointerdown', 'mousedown']) row.addEventListener(type, e => e.stopPropagation()); move(row, [{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 320); void id;
     },
     face(mood) { if (!now?.face || mode === 'fight') return; now.mood = mood; void now.face.set(now.id, MOODS.includes(mood) ? mood : 'calm'); if (mode === 'pass' && body) queueMicrotask(() => { const last = [...body.querySelectorAll('.npc')].at(-1)?.textContent; if (last && now?.say) now.say.textContent = last; }); },
