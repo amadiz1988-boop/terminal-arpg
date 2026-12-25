@@ -75,7 +75,7 @@ test('變異：離圖不刪烘焙貼圖會轉紅', async () => {
 
 // ---- b. water.mesh、Altitude 格表 ----
 async function mapData(code) {
-  const { freeMapData } = await fromSource(code);
+  const { freeMapData } = await fromSource('const HeroMove = {};\n' + code); // import 都拿掉了，載入時就會用到的補一個空的
   const uploads = [], altitude = [];
   const Water = { init(gl, water) { uploads.push(water.mesh?.byteLength ?? null); } };
   const MapRenderer = { freed: 0, free() { this.freed++; } };
@@ -171,7 +171,7 @@ test('M24 變異必須紅', async () => {
     ['不放', '    if (sceneSet && !scene) modelsData = null;', '    if (false) modelsData = null;', o => o.first.after === false && o.later.after === false],
     ['還沒到也放', '    if (sceneSet && !scene) modelsData = null;', '    if (!scene) modelsData = null;', o => o.later.before === true],
     ['換圖不歸零', ' sceneSet = false; fogBase', ' fogBase', o => o.next.after === true],
-    ['清單到了不標記', 'scene = entry?.scene ?? null; sceneSet = true; buildVtx();', 'scene = entry?.scene ?? null; buildVtx();', o => o.first.after === false],
+    ['清單到了不標記', 'scene = entry?.scene ?? null; const own = water?.now?.scene; if (own && scene && scene !== own) scene = { ...scene, sway: [...(scene.sway ?? []), ...own.sway] }; /* 光影包的清單沒有海底那兩張會擺的（珊瑚、水草） */ sceneSet = true; buildVtx();', 'scene = entry?.scene ?? null; const own = water?.now?.scene; if (own && scene && scene !== own) scene = { ...scene, sway: [...(scene.sway ?? []), ...own.sway] }; /* 光影包的清單沒有海底那兩張會擺的（珊瑚、水草） */ buildVtx();', o => o.first.after === false],
   ];
   const alive = [];
   for (const [name, from, to, ok] of MUT) {

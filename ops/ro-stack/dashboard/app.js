@@ -1356,7 +1356,7 @@ let odinEyeMaintFlag = false;
 // the fallback. One load for both callers; a load that gave no stage is asked again by the next open intent.
 let odinRblLoad = null;
 function loadOdinRblStage() {
-  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=b30550cbdbcc')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
+  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=6b63b88fd705')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
     : Promise.all([Promise.resolve(globalThis.roOpeningPreload?.stage()).then(() => import('./odin-rbl-bundle/odin-rbl-stage.js')).catch(() => import('./odin-rbl-stage.mjs')).then(async stage => { await stage.prepareStage?.(gfxSetting(audioPrefs.gfxEnhance)).catch(() => {}); return stage; }), import('./lobby-stage.mjs')]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => (index.guardians ? lobby.currentGuardian() : null) ?? null, exploring: () => odinExploreField?.allowed === true,
       audioContext: pageAudioContext, volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
@@ -1450,15 +1450,16 @@ function pageUncovered() {
 const loadHeroCardFiles = () => Promise.all([import('./hero-card.mjs'), fetch('/hero-faces.json').then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))), import('./service-shell.mjs').then(({ loadStyle }) => loadStyle('/hero-card.css')),
   fetch('/ro/data/town-faces.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}))]) // 一般居民的臉（補圖時只換這個檔和圖，不必重啟）；抓不到就只有主角有橫幅
   .then(([{ mountHeroCard }, faces, , town]) => ({ mountHeroCard, faces: { ...town, ...faces } }));
-const loadHeroCard = () => loadHeroCardFiles().then(({ mountHeroCard, faces }) => mountHeroCard({ faces, home: () => document.querySelector('.odin-explore') })).catch(error => { console.warn('Hero card unavailable', error); return null; });
+const loadHeroCard = () => loadHeroCardFiles().then(({ mountHeroCard, faces }) => Object.assign(mountHeroCard({ faces, home: () => document.querySelector('.odin-explore') }), { faces })).catch(error => { console.warn('Hero card unavailable', error); return null; });
 // G8L-211 野外與城裡的天翼角色（odin-hero-field.mjs）：第一次全開奧丁之眼時才載；之後只在舞台每格的回呼裡看，沒有自己的計時器
 const openNpcTalk = async options => (await import('./odin-npc-chat.mjs')).openNpcChat({ ...options, voiceMs: chatCapabilities?.npcChat?.voiceMs, // G8L-211 和 NPC 聊天
   post: (body, headers) => api('/api/social/npc', { ...appCommandScope(Number(lastState?.character?.charId)), method: 'POST', headers: headers ?? { 'content-type': 'application/json' }, body: headers ? body : JSON.stringify(body) }) });
 const npcTalk = { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, list: () => Object.keys(chatCapabilities?.npcChat?.npcs ?? {}), open: openNpcTalk,
   hi: id => { const lore = chatCapabilities?.npcChat?.lore, v = lore?.hi?.[id], t = Date.now(); return v && t >= v.at && t < lore.until ? v : null; } }; // 今日見聞的招呼
 let odinHeroFieldLoad = null, odinHeroField = null, odinGreetBar = null; // 路過的和居民一次只有一個人找玩家
+const loadTravel = () => Promise.all([import('./odin-town-travel.mjs'), fetch('/ro/data/town-life/travel.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))]).then(([{ createTravel }, data]) => createTravel(data)).catch(error => { console.warn('Travel table unavailable', error); return { away: () => false }; }); // 誰正在外出；抓不到就沒有人路過，主角怪照常
 function loadOdinHeroField() {
-  odinHeroFieldLoad ??= Promise.all([import('./odin-hero-field.mjs'), loadOdinRblStage(), loadHeroCardFiles()]).then(([{ mountHeroField }, stage, files]) => { odinHeroField = mountHeroField({ stage, ...files, chat: npcTalk, residents: () => odinGreetBar?.spoke() ?? -Infinity, charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId) }); })
+  odinHeroFieldLoad ??= Promise.all([import('./odin-hero-field.mjs'), loadOdinRblStage(), loadHeroCardFiles(), loadTravel()]).then(([{ mountHeroField }, stage, files, travel]) => { odinHeroField = mountHeroField({ stage, ...files, away: travel.away, chat: npcTalk, residents: () => odinGreetBar?.spoke() ?? -Infinity, charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId) }); })
     .catch(error => { odinHeroFieldLoad = null; console.warn('Odin hero field unavailable', error); });
 }
 function loadOdinExplore() {

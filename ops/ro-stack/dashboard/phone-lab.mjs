@@ -5,17 +5,21 @@
 import { GROUPS, NAMES, WALKERS, encode, isHot, judge, sentence } from './phone-lab-result.mjs';
 import { heading } from './odin-town-path.mjs';
 import { deviceOf } from './odin-hunt-diary.mjs';
+import { oldRain } from './odin-gfx-rain-old.mjs';
 
 const VIEW = [390, 699, 3]; // 使用者 iPhone 全螢幕實測時的畫布 1170×2097；寫死，網址列收不收都一樣大
-const HUB = 'g8l_hub', FIELD = 'prt_fild08', SAND = 'moc_fild12', TOWN = 'prontera', AT = { [HUB]: [200, 170], [FIELD]: [170, 200], [SAND]: [160, 197], [TOWN]: [156, 180] };
+const HUB = 'g8l_hub', FIELD = 'prt_fild08', SAND = 'moc_fild12', TOWN = 'prontera', DEEP = 'iz_dun04', AT = { [DEEP]: [45, 217], [HUB]: [200, 170], [FIELD]: [170, 200], [SAND]: [160, 197], [TOWN]: [156, 180] };
 // hour 是台灣時刻；遊戲一天＝2 小時（odin-gfx-sky.mjs GAME_DAY），遊戲幾點＝除以 2 的餘數 × 12：11、13、15 點都是遊戲中午、17.42 是遊戲 17 點。12/25 前夜裡寫 21.5＝遊戲 18 點（黃昏），改成遊戲 22 點；那之前量的夜雨數字不能直接比
 const NIGHT = 20 + 22 / 12;
 const SETUP = { rain: { map: HUB, weather: 'rain', hour: NIGHT, look: true }, mobs: { map: FIELD, weather: 'clear', hour: 15, herd: 30 }, fly: { map: FIELD, weather: 'clear', hour: 11, herd: 8, fly: true } };
+// 普隆德拉暴雨、鏡頭從角色旁邊往上飛到 190 格高再下來（城鎮沉浸的空拍；使用者 12/25 在這一段超載）：走法同 PATH
+const RISE = { map: TOWN, weather: 'storm', hour: NIGHT, fly: { pitch: [233, 268], yaw: [0, 34], dist: [17, 190], aim: [1.5, 0] } };
 // 夜雨頭兩輪、尾兩輪，另外兩個交替：手機中途變慢看得出來
 const ORDER = ['rain', 'rain', 'mobs', 'fly', 'fly', 'mobs', 'mobs', 'fly', 'fly', 'mobs', 'rain', 'rain'];
 // ?ab=名字：一項改動新舊交替量，順序舊新新舊舊新（手機慢慢變熱時兩邊都分到）。要比別的就加一列：用哪個場景、怎麼換（true＝新的）；中文名字寫在 phone-lab-result.mjs AB
 const BAKE = { key: 'bake', values: ['old', 'new'], ran: () => Boolean(stage.diagnostics().gfx?.bake?.world), say: '新光影沒有載到' }, DRY = { key: 'glass', values: ['old', 'dry'], ran: () => P.parts().glass.diagnostics().over, say: '玻璃沒有換成要量的畫法' },
   LIFE = { key: 'life', values: ['old', 'new'], ran: () => { let n = 0; stage.strike(x => x).EntityManager.forEach(e => { if (Math.floor(e.GID / 100000) === 19600) n++; }); return n > 0; }, say: '走動的人沒有載到' },
+  DEEPS = { key: 'undersea', values: ['old', 'new'], ran: () => Boolean(stage.diagnostics().gfx?.water?.live), say: '海底畫面沒有載對' },
   LOOK = { key: 'look', values: ['old', 'new'], ran: () => { const b = stage.diagnostics().gfx?.bake; return b?.world ? b.town : null; }, say: '新光影沒有載到' }; // 舊的那次也要有光影包，兩邊才只差城鎮質感
 const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 1, cast: true }, use: fresh => { P.parts().gfx.light.late = fresh; } },
   actorlight: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 10, cast: true }, use: fresh => { P.parts().gfx.relief.on = fresh; } }, // 角色受光（odin-actor-relief.mjs）
@@ -37,6 +41,9 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 
   look: { scene: { map: TOWN, weather: 'clear', hour: 15, herd: 6, cast: true }, reload: LOOK }, // 城鎮質感（odin-gfx-look.mjs）：普隆德拉噴水池，旁邊幾個人、一直放技能；舊＝同一張圖不加城鎮質感（光影包、高清貼圖兩邊都開）
   // 會生活的城鎮整套新舊（odin-town-life.mjs）：進場就決定用哪一套，所以也是重新載入。舊＝?life=old 大家站著；新＝照劇本走。伺服器時刻固定，每次載到的是同一刻、同一批人
   town: { scene: { map: HUB, weather: 'clear', hour: 15 }, reload: LIFE, spot: [200, 182], at: Date.UTC(2026, 11, 25, 8, 46) },
+  undersea: { scene: { map: DEEP, weather: 'clear', hour: 13, herd: 30, cast: true }, reload: DEEPS }, // 海底洞窟五樓（odin-undersea.mjs）：30 隻怪＋一直放技能＝最忙的時候；舊＝原廠樣子
+  // 雨鋪滿整個畫面（odin-gfx-rain.mjs）：同一段往上飛，以前的雨／現在的雨，再比有雨／沒雨——分得出多少是雨、多少是城本身。?ab=rainfill 一次比完
+  rainswap: { scene: RISE, use: fresh => rainAs(fresh ? 'now' : 'old') }, rainnone: { scene: RISE, use: fresh => rainAs(fresh ? 'none' : 'now') },
 }, AB_ORDER = [false, true, true, false, false, true], GROUP_ORDER = [false, true, true, false];
 const TURNS = [false, true, true, false]; const ask = new URLSearchParams(location.search), NAME = ask.get('ab') ?? '', PAIR = Object.hasOwn(AB, NAME) ? AB[NAME] : null, so = (ask.get('so') ?? '').split(';').filter(Boolean).slice(0, TURNS.length - 1), side = fresh => (fresh ? 'new' : 'old');
 let covered = 0; const unseen = fresh => { const u = P.parts().unseen, { shown } = u.diagnostics(); if (u.on && shown === covered) throw Error('蓋住的沒有生效，這次不算'); covered = shown; u.turn(fresh); }; // covered：上次切換時擋過幾格，新的那一段沒增加＝沒生效
@@ -47,6 +54,7 @@ async function posed(name) {
   const cam = i => { const a = 0.9 + 1.3 * i, d = i ? 6 : 11; return { eye: [hx + 0.5 + Math.sin(a) * d, hy + 0.5 + Math.cos(a) * d, z + (i ? 1 : 3)], aim: [hx + 0.5, hy + 0.5, z], fov: i ? 26 : 40 }; };
   P.parts().pose(show => { z ??= show.main.aim[2]; return draw(show, cam); });
 }
+let rains = null; const rainAs = kind => { const { rain } = P.parts().gfx; rains ??= { now: rain.frame, old: oldRain(rain.kit, rain), none: () => 0 }; rain.frame = rains[kind]; };
 const reach = fresh => { const T = P.parts().gfx.touch; for (const k of Object.keys(T)) T[k] = fresh ? 1 : 0; };
 // ?ab=glass（FPS-L1 第九階段）：擋風玻璃三種畫法輪流比——現在的、省力三刀、疊上去版；濕、乾各一段。場景每段只擺一次，換畫法（glass.use）後先走 30 格再量；順序兩頭對稱，手機慢慢變熱時三種分到的一樣
 const TRIO = ['old', 'new', 'over', 'over', 'new', 'old'], TRIO_SCENES = { wet: SETUP.rain, dry: SETUP.mobs };
@@ -130,19 +138,19 @@ function hold(on) { // 鏡頭釘在這一刻：原廠每格更新完，換回來
 // 沉浸運鏡：導演、景深、子畫面照常跑，只有鏡頭走這裡寫死的一段（從俯角繞到貼地抬頭看天，60 格走完再倒著走回來）。導演每次進場會換一種拍法、改版也會變，照他的拍就沒辦法比。
 // 算式同原廠 Renderer/Camera.js:531-551；路線的 pitch、yaw 是度，dist、aim 是格（離主角多遠、看向多高）
 const PATH = { pitch: [215, 168], yaw: [20, 80], dist: [14, 6], aim: [1.5, 4] }, LENS = [4.9239, 0, 0, 0, 0, 2.7475, 0, 0, 0, 0.1, -1.002, -1, 0, 0, -2.002, 0]; // LENS：直向 40 度，導演貼地那一鏡用的
-function track60(C, from) {
-  const u = Math.abs((((t - from) / F / 60 + 1) % 2) - 1), at = k => PATH[k][0] + (PATH[k][1] - PATH[k][0]) * u, [p, y] = [at('pitch'), at('yaw')].map(v => v * Math.PI / 180), [cp, sp, cy, sy] = [Math.cos(p), Math.sin(p), Math.cos(y), Math.sin(y)];
-  const R = [cy, sp * sy, -cp * sy, 0, cp, sp, sy, -sp * cy, cp * cy], [hx, hy] = AT[FIELD], pos = [-hx - 0.5, at('aim'), -hy - 0.5], back = [0, 1, 2].map(k => R[k] * pos[0] + R[k + 3] * pos[1] + R[k + 6] * pos[2]);
+function track60(C, from, path) {
+  const u = Math.abs((((t - from) / F / 60 + 1) % 2) - 1), at = k => path[k][0] + (path[k][1] - path[k][0]) * u, [p, y] = [at('pitch'), at('yaw')].map(v => v * Math.PI / 180), [cp, sp, cy, sy] = [Math.cos(p), Math.sin(p), Math.cos(y), Math.sin(y)];
+  const R = [cy, sp * sy, -cp * sy, 0, cp, sp, sy, -sp * cy, cp * cy], [hx, hy] = AT[map], pos = [-hx - 0.5, at('aim'), -hy - 0.5], back = [0, 1, 2].map(k => R[k] * pos[0] + R[k + 3] * pos[1] + R[k + 6] * pos[2]);
   for (let k = 0; k < 9; k++) { C.modelView[k + Math.floor(k / 3)] = R[k]; C.normalMat[k] = R[k]; } for (let k = 0; k < 3; k++) { C.modelView[k + 12] = back[k] - (k === 2 ? at('dist') : 0); C.focus[k] = -pos[k]; } for (let k = 0; k < 16; k++) C.projection[k] = LENS[k];
 }
-function flight() { const C = P.parts().camera, from = t; C.update = function (...a) { update.apply(this, a); track60(C, from); }; }
+function flight(way) { const C = P.parts().camera, from = t, path = way === true ? PATH : way; C.update = function (...a) { update.apply(this, a); track60(C, from, path); }; }
 async function setup(s) { // 擺好一個場景。同一串亂數、同一個出手順序，每次擺都一樣
   held = true; swinging = false; if (P) { hold(false); P.parts().pose?.(null); stage.cameraReset(); } await go(s.map); residents(false); if (s.walk !== undefined) residents(true);
   const { gfx, glass } = P.parts(), [w, h] = VIEW, ms = Date.UTC(2027, 0, 5) + (s.hour - 8) * 3600000;
   stage.cameraReset(); gfx.forceTime(ms); gfx.forceWeather(s.weather); glass.force({ ms, weather: s.weather, wet: s.weather === 'rain' || s.weather === 'storm' ? 1 : 0 }); herdTo(s.herd ?? 0); await steps(36); // 半秒內再按一次鏡頭，原廠會回正
   if (s.look) { stage.cameraLook(w / 2, h * 0.8); for (let i = 1; i <= 20; i++) { await steps(1); stage.cameraLook(w / 2, h * (0.8 - 0.27 * i / 20)); } stage.cameraLook(null); }
   if ((s.fly || s.pose) && !flown) { flown = true; stage.immersive(true); await steps(120); await settle(); stage.cameraReset(); } // 第一次進場先走一遍，天空照片才不會量到一半才載
-  await steps(60); await settle(); if (s.pose) { await posed(s.pose); stage.immersive(true); await steps(30); } else if (!s.fly) hold(true); await charge(s.power === true); s.use?.(); if (s.crowd) { await steps(240); await settle(); } seed = 7; swing = 0; swinging = s.walk !== undefined ? stroll(s.walk) : s.cast ? bolts : s.march ? march : s.crowd ? strolls : s.herd && !s.calm ? hits : false; if (s.fly) { stage.immersive(true); flight(); } await steps(60);
+  await steps(60); await settle(); if (s.pose) { await posed(s.pose); stage.immersive(true); await steps(30); } else if (!s.fly) hold(true); await charge(s.power === true); s.use?.(); if (s.crowd) { await steps(240); await settle(); } seed = 7; swing = 0; swinging = s.walk !== undefined ? stroll(s.walk) : s.cast ? bolts : s.march ? march : s.crowd ? strolls : s.herd && !s.calm ? hits : false; if (s.fly) { stage.immersive(true); flight(s.fly); } await steps(60);
 }
 const here = async () => { await beat(); if (document.hidden) throw Error('中途切走了，請再按一次'); };
 const parts = async one => { const out = []; for (let i = 0; i < PARTS; i++) out.push(await one()); return out; };
@@ -162,7 +170,7 @@ async function measure() {
   const trio = NAME === 'glass' ? Object.entries(TRIO_SCENES).flatMap(([w, scene]) => TRIO.map((kind, i) => [`glass${w}-${kind}`, { ...scene, kind, first: i === 0 }])) : null;
   const group = Object.hasOwn(GROUPS, NAME) ? GROUPS[NAME] : null; // 一組：每個場景只擺一次，舊新新舊只換開關（兩個場景 40 秒內）
   const plan = trio ?? (group ? group.flatMap(id => GROUP_ORDER.map((fresh, i) => [`${id}-${side(fresh)}`, { ...AB[id].scene, use: () => AB[id].use(fresh) }, i > 0])) : NAME === 'life' ? [...WALKERS, ...WALKERS.toReversed()].map(n => [`life-${n}`, { ...STROLL, walk: n }]) : PAIR?.reload ? [0, 1].map(() => [`${NAME}-${side(TURNS[so.length])}`, { ...PAIR.scene, use: () => PAIR.use?.(TURNS[so.length]) }]) : PAIR ? AB_ORDER.map(fresh => [`${NAME}-${side(fresh)}`, { ...PAIR.scene, use: () => PAIR.use(fresh) }]) : ORDER.map(id => [id, SETUP[id]]));
-  for (const [i, [id, scene, again]] of plan.entries()) { say(`${PAIR?.reload ? `第 ${so.length + 1}／${TURNS.length} 次載入，` : ''}量測中 ${i + 1}／${plan.length}：${NAMES[id]}，手先不要碰`); if (again) { scene.use(); seed = 7; swing = 0; await steps(12); } else if (trio ? scene.first : PAIR || group || id !== last || scene.fly || scene.walk !== undefined) await setup(scene); if (trio) await pane(scene.kind); last = id; const main = await live(); (takes[id] ??= []).push({ main, ms: await burst() }); }
+  for (const [i, [id, scene, again]] of plan.entries()) { say(`${PAIR?.reload ? `第 ${so.length + 1}／${TURNS.length} 次載入，` : ''}量測中 ${i + 1}／${plan.length}：${NAMES[id]}，手先不要碰`); if (again) { scene.use(); seed = 7; swing = 0; if (scene.fly) flight(scene.fly); await steps(scene.fly ? 60 : 12); } else if (trio ? scene.first : PAIR || group || id !== last || scene.fly || scene.walk !== undefined) await setup(scene); if (trio) await pane(scene.kind); last = id; const main = await live(); (takes[id] ??= []).push({ main, ms: await burst() }); }
   if (trio) P.parts().glass.use(null); if (group) { unseen(false); P.parts().pose(null); } held = false; return takes;
 }
 // 要重新載入的：這一次的兩輪合成一筆（同一小塊取快的）放進網址；四次都有了，拆回 judge 要的樣子

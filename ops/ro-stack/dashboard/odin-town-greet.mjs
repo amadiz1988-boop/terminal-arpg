@@ -53,7 +53,7 @@ export function onWay(way, t, out = {}) {
 // lines：編號 → { hi, bye, re }；allowed()：現在可不可以來（眼睛開著、沒開頁面、不在斷界或過場、手機不吃力）；bar：{ prepare(), open(), close() } 頁面的五個表情；walkable(x, y)
 // 其餘由 odin-town-life.mjs 給：people(半徑) → 附近可以來的人 [{ q, x, y }]；busy(ms 後) → 那時候每個人站哪 [[x, y, q（真人、站著的沒有）], …]；next(q, 從幾毫秒後) → 他下一次站著的 { x, y, d, t }；edge() → 鏡頭外一點、走得到玩家的格子 [[x, y], …]；call(可不可以) → 請一位沒在畫面上的（圖還沒解好回 null）；bring(q, x, y) 放到鏡頭外那一格；off(q) 走出鏡頭後收掉；
 // hero() → [x, y]；emo(q, 編號)、say(q, 話)、show(q)
-export function createGreeter({ lines, today = () => null, allowed, bar, walkable, people, busy, next, back = () => true, edge = () => [], call = () => null, bring = () => false, off = () => {}, hero, emo, say, show, now = () => performance.now(), roll = Math.random, rules = GREET }) {
+export function createGreeter({ look = () => null, lines, today = () => null, allowed, bar, walkable, people, busy, next, back = () => true, edge = () => [], call = () => null, bring = () => false, off = () => {}, hero, emo, say, show, now = () => performance.now(), roll = Math.random, rules = GREET }) {
   const between = ([a, b]) => a + roll() * (b - a), pick = list => list[Math.min(list.length - 1, Math.floor(roll() * list.length))];
   let due = Infinity, ignored = 0, visit = null, last = null, spot = null, spotAt = 0, asked = 0, answered = 0, spoke = -Infinity; const used = new Map(); // used：人＋表情 → 上次用第幾種反應
   const facing = () => visit !== null && TALK.has(visit.name);
@@ -76,10 +76,11 @@ export function createGreeter({ lines, today = () => null, allowed, bar, walkabl
   const enter = (name, more = {}) => { Object.assign(visit, { name, at: now(), way: null, ...more }); };
 
   // 找路最花時間（別人接下來十幾秒站哪都要查）：一格畫面只試一條
+  const idOf = q => q.p.who ?? q.p.c.id, lineOf = typeof lines === 'function' ? lines : id => lines[id]; // who：各城的本地人同款外觀站好幾位，用「城:外觀:位置」認人
   let list = null, outs = null; // outs：鏡頭外的格子，這一輪要用到才找
   const ways = () => (outs ??= edge());
   function start() { // 找一位：走得到、不是上次那位
-    const fits = q => Boolean(lines[q.p.c.id]) && q.p.c.id !== last;
+    const fits = q => Boolean(lineOf(idOf(q))) && idOf(q) !== last;
     if (!list) { asked++; memo.clear(); outs = null; const near = people(rules.reach).filter(p => fits(p.q)).toSorted((a, b) => Math.abs(a.d - rules.from) - Math.abs(b.d - rules.from)); list = [...near, ...near.map(p => ({ ...p, slack: rules.slack })), null]; }
     if (!warm(rules.room + 5000)) return;
     const p = list.shift(); if (p === undefined) { list = null; due = now() + rules.retry; return; }
@@ -91,7 +92,7 @@ export function createGreeter({ lines, today = () => null, allowed, bar, walkabl
     visit = { q: p.q }; const way = quiet(p.x, p.y, 0, 750) && quiet(Math.round(p.x), Math.round(p.y), 0, 750) ? toHero([p.x, p.y], p.slack, p.far ? rules.enter : undefined) : null; visit = null; // 起步時旁邊剛好有人經過：先不來
     if (!way || way.length < 3) return;
     if (p.far && !bring(p.q, p.x, p.y)) return;
-    list = null; visit = { q: p.q, line: lines[p.q.p.c.id], goal: hero().slice(), chase: 0, out }; last = p.q.p.c.id; enter('come', { way }); p.q.guest = visit;
+    list = null; visit = { q: p.q, line: lineOf(idOf(p.q)), goal: hero().slice(), chase: 0, out }; last = idOf(p.q); enter('come', { way }); p.q.guest = visit;
   }
   function home(ms = rules.walk) { outs = null; enter('seek', { ms, after: 0, clear: 2, gate: 0 }); } // 走去他下一次站著的位子；走到了等劇本接手
   function seek() {
@@ -113,7 +114,7 @@ export function createGreeter({ lines, today = () => null, allowed, bar, walkabl
     bar.close(); ignored = 0; answered++; later(); enter('think', { k }); return true;
   }
   function react() {
-    const { q, line, k } = visit, key = `${q.p.c.id}:${k}`, n = used.has(key) ? 1 - used.get(key) : Math.floor(roll() * 2) % 2, [face, act, fixed] = line.re[k][n], text = (!used.has(key) && visit.fresh?.re?.[k]) || fixed; used.set(key, n);
+    const { q, line, k } = visit, key = `${idOf(q)}:${k}`, n = used.has(key) ? 1 - used.get(key) : Math.floor(roll() * 2) % 2, [face, act, fixed] = line.re[k][n], text = (!used.has(key) && visit.fresh?.re?.[k]) || fixed; used.set(key, n);
     emo(q, face); say(q, text); enter('act', { act }); if (act === 'show' && !show(q)) visit.act = 'hop'; // 背對鏡頭沒有招牌動作的圖
     if (act === 'flee' || act === 'back') {
       const me = hero(); // 逃 7 格；旁邊擠就逃近一點
@@ -143,7 +144,7 @@ export function createGreeter({ lines, today = () => null, allowed, bar, walkabl
     if (v.name === 'come') {
       if (!allowed()) { home(); soon(); return; }
       if (len(me[0] - v.goal[0], me[1] - v.goal[1]) > 1.5) { const way = v.chase < rules.chase ? toHero([v.x, v.y]) ?? toHero([v.x, v.y], rules.slack) : null; if (!way) { home(); soon(); return; } enter('come', { way, goal: me.slice(), chase: v.chase + 1 }); return; }
-      if (dt >= v.way.at(-1)[2]) { [v.x, v.y] = v.way.at(-1); enter('wait'); const fresh = today(v.q.p.c.id), hi = (v.fresh = fresh && roll() < 0.7 ? fresh : null)?.hi ?? pick(v.line.hi); emo(v.q, 2); say(v.q, hi); bar.open(v.q.p.c.id, hi); }
+      if (dt >= v.way.at(-1)[2]) { [v.x, v.y] = v.way.at(-1); enter('wait'); const fresh = today(idOf(v.q)), hi = (v.fresh = fresh && roll() < 0.7 ? fresh : null)?.hi ?? pick(v.line.hi); emo(v.q, 2); say(v.q, hi); bar.open(idOf(v.q), hi, () => look(v.q)); }
     } else if (v.name === 'wait') { if (v.held !== undefined) keep(v, t, me); else if (dt > rules.wait || !allowed() || len(me[0] - v.x, me[1] - v.y) > rules.leash) ignore(); }
     else if (v.name === 'think') { if (dt > rules.answer) react(); else warm(8000); }
     else if (v.name === 'act') { if (dt > rules.act) home(v.act === 'flee' ? rules.run : rules.walk); else warm(25000); }
@@ -177,6 +178,6 @@ export function createGreeter({ lines, today = () => null, allowed, bar, walkabl
     coming: q => visit?.q === q && visit.name === 'come',
     drop(q) { if (visit?.q === q) { const came = visit.name !== 'come'; bar.close(); q.guest = null; visit = null; if (came) later(); else soon(); } }, // 他被收掉了（傳送、重連）
     forget() { last = null; }, // 測試用
-    diagnostics: () => ({ name: visit?.name ?? null, who: visit?.q.p.c.id ?? null, due, ignored, asked, answered }),
+    diagnostics: () => ({ name: visit?.name ?? null, who: visit ? idOf(visit.q) : null, due, ignored, asked, answered }),
   };
 }
