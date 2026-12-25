@@ -475,8 +475,8 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // The eye's idle mouse point: NaN, inside no rectangle. Its Mouse is the Controls shell (point 0, 0), and Legacy's hover pick (MapRenderer.js:418-421,
   // turned on again by every teleport and map load, :254, :658) found any sprite over the canvas's corner and threw out the rest of each frame (R18 實掛).
   const idleScreen = Mouse.screen = { x: NaN, y: NaN, width: 0, height: 0 }, lookScreen = { x: 0, y: 0, width: 0, height: 0 };
-  // g211-fps-main: NaN hits nothing, yet Legacy walks its floor ray 200 steps and then every entity's box, each frame (MapRenderer.js:338, :418): answered at once.
-  for (const [owner, miss] of [[Altitude, false], [EntityManager, null]]) { const pick = owner.intersect; owner.intersect = function (...args) { return Number.isNaN(Mouse.screen.x) ? miss : pick.apply(this, args); }; }
+  // g211-fps-main: NaN hits nothing, yet Legacy walks its floor ray 200 steps and then every entity's box, each frame (MapRenderer.js:338, :418): answered at once. 手指按著鏡頭時也一樣（lookHeld）：換圖、瞬移會把原廠的選取打開（:254、:658），選到手指下的角色就叫 onMouseOver，眼睛沒裝，之後每一格都出錯、畫面停住
+  for (const [owner, miss] of [[Altitude, false], [EntityManager, null]]) { const pick = owner.intersect; owner.intersect = function (...args) { if (lookHeld) return miss; return Number.isNaN(Mouse.screen.x) ? miss : pick.apply(this, args); }; }
   Object.assign(CameraPreferences, { zoom: 125, indoorZoom: 125 }); let lookHeld = null, zoomHome = null; // zoomHome: the saved zoom before the first pinch (cameraZoom), given back by every cameraReset; a page closed while pinched out in full screen never gave the zoom back: each page starts at Legacy's default
   let canvas = Renderer.canvas, panel = { width: 0, height: 0, dpr: 1, cx: 0, cy: 0, scaleH: 0 }, fitted = { ...panel }; const SIDES = Object.keys(panel);
   // Renderer.resize (Renderer/Renderer.js:291-334) with the eye's panel in place of the window. Legacy's camera looks at the hero from the
