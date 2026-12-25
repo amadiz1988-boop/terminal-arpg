@@ -41,7 +41,7 @@ export function auctionProjection(raw) {
       orders: raw.watchCounts?.orders ?? raw.watches.filter(v => v.kind === 'orders').length},
     watchSnap: Object.fromEntries(raw.watchListings.map((v) => [safeId(v.id), listing(v)])),
     owatchSnap: Object.fromEntries(raw.watchOrders.map((v) => [safeId(v.id), order(v)])),
-    bag: { otherSlots: (raw.slots || 0) - raw.inventory.length, maxSlots: raw.maxSlots || 0, weight: raw.weight || 0, maxWeight: raw.maxWeight || 0 },
+    bag: { otherSlots: Math.max(0, (raw.slots || 0) - raw.inventory.length), /* the items that take no slot are in the list, not in slots */ maxSlots: raw.maxSlots || 0, weight: raw.weight || 0, maxWeight: raw.maxWeight || 0 },
     mails: [], mailUnread: raw.mailSummary?.[0]?.unread, mailTotal: raw.mailSummary?.[0]?.count, refreshedAt: raw.fetchedAt,
   };
   for (const row of [...state.listings, ...state.myListings, ...state.orders, ...state.myOrders, ...state.inventory, ...attachments, ...Object.values(state.watchSnap), ...Object.values(state.owatchSnap)]) {

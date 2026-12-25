@@ -411,6 +411,7 @@
         "optimisticItemActions": "readonly",
         "pendingItemCommands": "readonly",
         "pushedStateWaiters": "readonly",
+        "renderBagCount": "readonly",
         "renderGearBag": "readonly",
         "roAssetTooltip": "readonly",
         "selectedCardBinId": "writable",

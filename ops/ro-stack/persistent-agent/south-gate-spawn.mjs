@@ -13,6 +13,8 @@ export const DIRECT_FARM_GRANT = 'g8l108_direct_autofarm';
 export const DIRECT_FARM_DONE_GRANT = 'g8l108_direct_autofarm_done';
 // G8L-260: item ID, amount, inventory.equip (2 = right hand, 16 = armor, 0 = backpack).
 export const STARTER_ITEMS = Object.freeze([[1201, 1, 2], [2301, 1, 16], [501, 88, 0], [601, 8, 0], [602, 8, 0]]);
+// G8L-211: no red potions once Native has the endless ones (battle config potion): it gives them itself when the character comes online.
+const starterItems = () => STARTER_ITEMS.filter(([item]) => item !== 501 || process.env.PA_POTION_ENABLED !== '1');
 
 const sqlText = value => String(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 // One SQL batch for a new character. No first-job target or onboarding state is written,
@@ -29,7 +31,7 @@ export function newCharacterSql({accountId, name, hair, hairColor, sex, now, sta
     `UPDATE login SET sex='${safeSex}' WHERE account_id=${aid};`,
     `INSERT INTO \`char\` (account_id,char_num,name,class,base_level,job_level,str,agi,vit,\`int\`,dex,luk,max_hp,hp,max_sp,sp,status_point,skill_point,hair,hair_color,last_map,last_x,last_y,save_map,save_x,save_y,sex,zeny)`
       + ` VALUES (${aid},0,'${escape(name)}',0,1,1,1,1,1,1,1,1,40,40,11,11,${points},0,${hairId},${color},'${s.map}',${s.x},${s.y},'${p.map}',${p.x},${p.y},'${safeSex}',8888);`,
-    ...STARTER_ITEMS.map(([item, amount, equip]) =>
+    ...starterItems().map(([item, amount, equip]) =>
       `INSERT INTO inventory (char_id,nameid,amount,equip,identify) SELECT char_id,${item},${amount},${equip},1 ${own};`),
     `INSERT IGNORE INTO web_character_grants (char_id,grant_key,granted_at) SELECT char_id,'renewal_novice_kafra_tickets',${Number(now)} ${own};`,
     `INSERT IGNORE INTO web_character_grants (char_id,grant_key,granted_at) SELECT char_id,'${DIRECT_FARM_GRANT}',${Number(now)} ${own};`,

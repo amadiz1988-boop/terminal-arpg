@@ -32,7 +32,7 @@ const validRows = (rows, index) => Array.isArray(rows) &&
 
 // Deposit hint for admins: Butterfly/Fly Wings, ammo, equipment and healing
 // items stay with the character. Classification comes from the asset index.
-const KEEP_ITEM_IDS = new Set([601, 602]);
+const KEEP_ITEM_IDS = new Set([601, 602, 60201, 60202, 60203]);
 const KEEP_ITEM_TYPES = new Set(['Healing', 'Ammo', 'Weapon', 'Armor']);
 export function kafraItemStorable(row, asset) {
   if (KEEP_ITEM_IDS.has(row?.itemId)) return false;
