@@ -16,11 +16,11 @@ export const TW_NPC_PATH = 'docs/project-control/odin-rbl-tw-npc.json';
 // official ids end at 13002; 19000-19998 is ours (player 19000-19099, npc 19100-19399, idle variants 19400-19998).
 export const TW_ID_MIN = 19000, TW_ID_MAX = 19998;
 
-// The id -> sprite name rows (lower-case ASCII, so the key is the name: rblKey).
+// The id -> sprite name rows (lower-case ASCII, so the key is the name: rblKey). `4_…_w` = 原廠路人的走路版（原檔名加 _w，會生活的城鎮用）
 export function readTwNpcs(repo) {
   const { npc } = JSON.parse(readFileSync(join(repo, TW_NPC_PATH), 'utf8'));
   for (const [id, name] of Object.entries(npc)) {
-    if (!(Number(id) >= TW_ID_MIN && Number(id) <= TW_ID_MAX) || !/^tw_[0-9a-z_]+$/.test(name)) throw new Error(`bad TW NPC row ${id}: ${name}`);
+    if (!(Number(id) >= TW_ID_MIN && Number(id) <= TW_ID_MAX) || !/^(tw_[0-9a-z_]+|\d_[0-9a-z_]+_w)$/.test(name)) throw new Error(`bad TW NPC row ${id}: ${name}`);
   }
   return npc;
 }
