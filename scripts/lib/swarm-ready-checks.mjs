@@ -11,8 +11,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { effectLayer, rig } from './odin-gfx-test-rig.mjs';
 
-// odin-rbl-context.mjs 的原廠模組（瀏覽器才載得動）換成什麼都不做的替身；傷害數字（Damage.js）、設定（Configs.js）、版本樁用真的，它們要的葉子（解碼、畫精靈、檔案）在 LEAF
-const VENDOR = 'data:text/javascript,export default new Proxy(function () {}, { get: () => () => undefined }); export const texturesReset = () => {};', REAL = /\/(Damage|Configs|PacketVerManager)\.js$/;
+// odin-rbl-context.mjs 的原廠模組（瀏覽器才載得動）換成什麼都不做的替身；玻璃畫法的開關（odin-glass.mjs）用真的；傷害數字（Damage.js）、設定（Configs.js）、版本樁用真的，它們要的葉子（解碼、畫精靈、檔案）在 LEAF
+const VENDOR = 'data:text/javascript,export default new Proxy(function () {}, { get: () => () => undefined }); export const texturesReset = () => {};', REAL = /\/(Damage|Configs|PacketVerManager)\.js$|\/odin-glass\.mjs$/;
 const getFiles = (list, done) => { LEAF.files.push(list[0]); done(...list); }, LEAF = globalThis.__swarmReadyLeaf = { files: [], used: null, gl: null,
   'WebGL.js': { toPowerOfTwo: n => n }, 'Client.js': { getFiles }, 'Sprite.js': class { getCanvasFromFrame() { return { width: 8, height: 8 }; } }, 'Action.js': class {},
   'SpriteRenderer.js': { position: [], size: [], offset: [], image: {}, color: { set() {} }, bind3DContext() {}, unbind() {}, runWithDepth: (a, b, c, draw) => draw(), render() { LEAF.used.push(this.image.texture.by); } }, 'Renderer.js': { get gl() { return LEAF.gl; } }, 'Map.js': { miss: true }, 'Graphics.js': {} };
