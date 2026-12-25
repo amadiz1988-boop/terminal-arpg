@@ -38,7 +38,7 @@ import { createRblFeed, entryLook } from './odin-rbl-feed.mjs';
 import DB from './vendor/rbl/DB/DBManager.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
 import { countMissing, missing, watchMissing } from './odin-rbl-missing.mjs';
-import { contextOptions, sameUniforms, shellGl, watchContext } from './odin-rbl-context.mjs'; // G8L-211 resume-freeze: a WebGL context the phone took back is replaced (odin-rbl-context.mjs)
+import { EARLY } from './odin-early-programs.mjs'; import { contextOptions, sameUniforms, shellGl, watchContext } from './odin-rbl-context.mjs'; // G8L-211 resume-freeze: a WebGL context the phone took back is replaced (odin-rbl-context.mjs)
 import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
 import { eyeProjection } from './odin-hunt-director.mjs';
 import { CROWD, createCrowdGate } from './odin-crowd-gate.mjs'; import { createTwChatter, createTwGate, aheadLooks, freeLook, keepLooks, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js'; import { installSpriteSmooth } from './odin-rbl-sprite-smooth.mjs'; installSpriteSmooth({ api: WebGL, Batch: SpriteBatch, Renderer: SpriteRenderer }); import { installLazyPost } from './odin-rbl-post-lazy.mjs'; const lazyPost = installLazyPost({ PostProcess, keep: () => !balance.idle }); import { installUnseen } from './odin-unseen.mjs'; import { trackGlState } from './odin-gfx.mjs'; const unseen = installUnseen({ PostProcess, track: trackGlState }); /* 小格、小視窗、沒崩開的 LOG 蓋住的那幾塊不畫 */ import { installGroundFree } from './odin-rbl-ground-free.mjs'; installGroundFree({ Ground, Texture }); // G8L-211 mem-budget B：怪物／NPC 索引圖的 LINEAR 著色器（在 odin-gfx 注入之前裝）；C：後製緩衝用到才建；E：地面拼圖畫布上傳後放掉
@@ -317,6 +317,21 @@ function shareAudioContext(provide) {
 }
 // Engine/GameEngine.js:137,145. The context is made here, before Renderer.init: Legacy's first init would also hook window resize and
 // contextmenu for a full-window client; the eye is a panel of the page, so the stage sizes the canvas (size below) and the page keeps its menu.
+let programs = null, prepared = null;
+function openGl() {
+  if (programs) return;
+  Renderer.gl = shellGl(getContext(Renderer.canvas, contextOptions())); countGl(Renderer.gl); sameUniforms(Renderer.gl); // G8L-211 crash-report: live textures / buffers (odin-hunt-diary.mjs), from the context's first object
+  if (!Renderer.gl) throw new Error('WebGL is not available');
+  programs = keepPrograms(Renderer.gl); // FPS-1（12/23）：同一支著色器一頁只編一次
+}
+// 開機前先等大支著色器在背景編好（odin-early-programs.mjs），頁面這段時間照常動。最多等 PREPARE_MS，還沒好就照舊開機。frames：畫面增強開著才用得到這些
+const PREPARE_MS = 12000;
+export function prepareStage(frames = true) {
+  return (prepared ??= (async () => {
+    if (booted || !frames) return; openGl(); const done = programs.send(EARLY), from = performance.now(); if (!done) return;
+    while (!done() && performance.now() - from < PREPARE_MS) await new Promise(resolve => setTimeout(resolve, 30));
+  })());
+}
 function boot(aliases) {
   if (booted) return;
   installEffectFree(); installSoundGuard({ prefix: `${ASSET_ROOT}data/wav/` }); // a wav the tree lacks or a browser cannot decode: asked once, no page error
@@ -328,10 +343,8 @@ function boot(aliases) {
   // hands its alias table to the thread at start (GameEngine.js:98 Thread.send('CLIENT_FILES_ALIAS', DB.mapalias)) and MapLoader.js:292-296 asks
   // data/<alias>. The stage runs no DB.init, so it hands the tree's scope.json rows (generator: mapAliases, the same parse) the same way.
   Thread.send('CLIENT_FILES_ALIAS', aliases ?? {}); const baked = worldOn(); if (baked) Thread.send('G8L_BAKE', { wide: WORLD_PACK.wide, maps: baked }); // 世界光影包開著才說：頂點怎麼合併要和離線算的一樣（odin-rbl-worker-loads.mjs sharedVertices）
-  Renderer.gl = shellGl(getContext(Renderer.canvas, contextOptions())); countGl(Renderer.gl); sameUniforms(Renderer.gl); // G8L-211 crash-report: live textures / buffers (odin-hunt-diary.mjs), from the context's first object
-  if (!Renderer.gl) throw new Error('WebGL is not available');
+  openGl();
   const drawn = texOn(), most = drawn ? texLimit(Renderer.gl) : 0; if (most) Thread.send('G8L_TEX', { limit: most, maps: drawn, index: BAKE_INDEX, root: BAKE_ROOT }); // 場景貼圖包（odin-map-textures.mjs）：開著、顯示卡收 ASTC 才說
-  keepPrograms(Renderer.gl); // FPS-1（12/23）：同一支著色器一頁只編一次
   const draw = Renderer._render; // oxlint-disable-line typescript/unbound-method -- 存著原本的，用 .apply(this) 呼叫
   Renderer._render = function (...args) { const tick = this.tick, from = performance.now(); try { return draw.apply(this, args); } finally { if (this.tick !== tick) { busy = performance.now() - from; work += (busy - work) * 0.05; } } }; // 沒畫的那幾次（高更新率螢幕照 60 格限速）不算
   Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn(), k => balance.amount(k), balance)); glass = installStageGlass(Renderer.gl, () => gfxOn(), () => hunt?.heroUv() ?? heroUv, () => glassOn(), () => glassAway(), () => gfx.lamps(), k => balance.amount(k)); // before the first map: Legacy compiles the ground / model / sprite shaders once; the glass compiles and draws its programs once here (the warm, behind the logo)

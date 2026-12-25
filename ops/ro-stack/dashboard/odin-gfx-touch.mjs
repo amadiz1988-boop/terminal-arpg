@@ -207,15 +207,16 @@ export const crownChance = rain => (rain <= 0.02 ? 0 : Math.min(1, rain < 1 ? 0.
 // gl、glState（odin-gfx trackGlState）、WebGL（Legacy Utils/WebGL.js）；EntityManager、Client、Camera、hero：Legacy 的物件；surface()：頭上最高面 { tex, grid }（odin-gfx-rain.mjs）；noise：雲與起伏雜訊；
 // height(x, z)：地面多高（往上為正）；wade(x, z)：那一格是水裡嗎（水裡的地不留腳印、不揚塵）；clock：Legacy 動畫用的時鐘（Date.now）
 // 這支很大：Windows（ANGLE D3D11）編 4～5 秒，照原廠寫法一建好就問「編好沒」會把整頁卡住，進場請求跟著逾時（12/25 量到）。
-// 有 KHR_parallel_shader_compile 就只送出去、每格問一次編好沒（問這一句不會等）；沒有的瀏覽器照原本的寫法
+// 有 KHR_parallel_shader_compile 就只送出去、每格問一次編好沒（問這一句不會等）；沒有的瀏覽器一問就會等，所以進場 LATE_MS 之後、真的要畫時才編
+const LATE_MS = 20000;
 export function buildLater(gl, WebGL, vs, fs) {
-  const ext = gl.getExtension?.('KHR_parallel_shader_compile'); if (!ext) { const prog = WebGL.createShaderProgram.call(WebGL, gl, vs, fs); return { prog, ready: () => true }; }
+  const ext = gl.getExtension?.('KHR_parallel_shader_compile'); if (!ext) { const born = performance.now(); let prog = null; return { get prog() { return prog; }, ready: () => { if (!prog && performance.now() - born >= LATE_MS) prog = WebGL.createShaderProgram.call(WebGL, gl, vs, fs); return Boolean(prog); } }; }
   const prog = gl.createProgram(), parts = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([kind, text]) => { const x = gl.createShader(kind); gl.shaderSource(x, text); gl.compileShader(x); gl.attachShader(prog, x); return x; }); gl.linkProgram(prog); let state = 0; // 0 在編、1 好了、-1 編不過（整組不畫）
   return { prog, ready: () => { if (!state && gl.getProgramParameter(prog, ext.COMPLETION_STATUS_KHR)) { state = gl.getProgramParameter(prog, gl.LINK_STATUS) ? 1 : -1; if (state < 0) console.error('touch shader', gl.getProgramInfoLog(prog), ...parts.map(x => gl.getShaderInfoLog(x))); for (const x of parts) gl.deleteShader(x); } return state > 0; } };
 }
 export function installTouch({ gl, glState, WebGL, EntityManager, EffectManager, Client, Camera, hero, surface, noise, height, wade = () => false, light = () => 0, pool = () => 0, now = () => performance.now(), clock = () => Date.now() }) {
-  const T = TOUCH, { prog, ready } = buildLater(gl, WebGL, TOUCH_VS, TOUCH_FS), vao = gl.createVertexArray(), loc = {}, clip = new Float32Array(16), ends = new Int32Array(3), was = new Float32Array(7).fill(NaN), worn = [0, 0]; // ends：每一段畫到第幾片；was：上一次送的時段色、光的方向、高度圖；worn：衣服多濕、腳上沾多少沙
-  const usable = () => { if (!loc.uMV && ready()) for (const name of ['uMV', 'uP', 'uT', 'uV', 'uGlow', 'uN', 'uAt', 'uCrown', 'uStep', 'uHit', 'uWave', 'uTint', 'uSun', 'uGrid', 'uSurf', 'uNoise']) loc[name] = gl.getUniformLocation(prog, name); return Boolean(loc.uMV); }; // 還在編：這一格先不畫
+  const T = TOUCH, made = buildLater(gl, WebGL, TOUCH_VS, TOUCH_FS), vao = gl.createVertexArray(), loc = {}, clip = new Float32Array(16), ends = new Int32Array(3), was = new Float32Array(7).fill(NaN), worn = [0, 0]; // ends：每一段畫到第幾片；was：上一次送的時段色、光的方向、高度圖；worn：衣服多濕、腳上沾多少沙
+  const usable = () => { if (!loc.uMV && made.ready()) for (const name of ['uMV', 'uP', 'uT', 'uV', 'uGlow', 'uN', 'uAt', 'uCrown', 'uStep', 'uHit', 'uWave', 'uTint', 'uSun', 'uGrid', 'uSurf', 'uNoise']) loc[name] = gl.getUniformLocation(made.prog, name); return Boolean(loc.uMV); }; // 還在編：這一格先不畫
   const prints = installPrints({ gl, glState, WebGL, height, sandy: (x, z) => look(x, z) === LOOK.sand }), books = new Map(), looks = new WeakMap(); let isWet = false, tick = null, tickAt = 0, last = null, drawn = 0, soil = null, scans = 0, given = 1;
   const look = (x, z) => { const k = soil ? soil.kinds[Math.min(soil.height - 1, Math.max(0, z >> 1)) * soil.width + Math.min(soil.width - 1, Math.max(0, x >> 1))] : 0; return !k || wade(x, z) ? -1 : k; }; // 那裡是什麼地（LOOK；-1＝沒有反應）：地圖檔一塊地＝2×2 走路格
   // 輪廓：同一組檔（身體、頭、頭飾）共用一本，一張動作圖只掃一次（COMMON「算一次大家用」：同一種怪共用），一格最多掃 TOUCH.scans 張新的，沒輪到回 null。posed＝false 站著第一張（判斷大小、會不會飛）；true＝現在畫的那一張
@@ -258,7 +259,7 @@ export function installTouch({ gl, glState, WebGL, EntityManager, EffectManager,
       if (!(few > 0)) { if (logic.people.length) logic.clear(); return 0; } // 平衡器第 2 級起整組關：一個指令都不送，關著時打中的也不補
       let q = 0; ends[0] = q += logic.crowns.length * PART.crown; ends[1] = q += logic.steps.n * PART.step; ends[2] = q += logic.hits.n * PART.hit; q += logic.waves.n * PART.wave; if (!q || !usable()) return 0;
       const blend = gl.isEnabled(gl.BLEND), depth = gl.isEnabled(gl.DEPTH_TEST), func = [...glState.blend], prev = glState.program, mask = glState.depthMask;
-      gl.useProgram(prog); gl.bindVertexArray(vao); gl.uniformMatrix4fv(loc.uMV, false, V); gl.uniformMatrix4fv(loc.uP, false, P);
+      gl.useProgram(made.prog); gl.bindVertexArray(vao); gl.uniformMatrix4fv(loc.uMV, false, V); gl.uniformMatrix4fv(loc.uP, false, P);
       gl.uniform4f(loc.uT, (t / 1000) % 3600, plan.wind[0], plan.wind[1], few); gl.uniform4f(loc.uV, gl.canvas.width, gl.canvas.height, plan.zoom, 0); gl.uniform1f(loc.uGlow, logic.people[0]?.light ?? 0); gl.uniform3i(loc.uN, ends[0], ends[1], ends[2]);
       if (ends[0]) { gl.uniform4fv(loc.uAt, logic.at, 0, logic.people.length * 4); gl.uniform4fv(loc.uCrown, logic.crown, 0, logic.crowns.length * 4); }
       send(loc.uStep, logic.steps); send(loc.uHit, logic.hits); send(loc.uWave, logic.waves); logic.sent();
@@ -277,7 +278,7 @@ export function installTouch({ gl, glState, WebGL, EntityManager, EffectManager,
   function rolling(V, P) {
     const { waves: w } = logic; let any = false; for (let i = 0; i < w.n; i++) any ||= dusty(w.a[i * w.width + 8]) && w.a[i * w.width + 4] > 0; if (!any || given <= 0.5 || w.dirty || !usable()) return;
     const blend = gl.isEnabled(gl.BLEND), depth = gl.isEnabled(gl.DEPTH_TEST), func = [...glState.blend], prev = glState.program, mask = glState.depthMask;
-    gl.useProgram(prog); gl.bindVertexArray(vao); gl.uniformMatrix4fv(loc.uMV, false, V); gl.uniformMatrix4fv(loc.uP, false, P); gl.uniform4f(loc.uV, gl.canvas.width, gl.canvas.height, Camera?.zoom ?? 125, -1); gl.uniform3i(loc.uN, 0, 0, 0);
+    gl.useProgram(made.prog); gl.bindVertexArray(vao); gl.uniformMatrix4fv(loc.uMV, false, V); gl.uniformMatrix4fv(loc.uP, false, P); gl.uniform4f(loc.uV, gl.canvas.width, gl.canvas.height, Camera?.zoom ?? 125, -1); gl.uniform3i(loc.uN, 0, 0, 0);
     gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, surface().tex); gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, noise); gl.activeTexture(gl.TEXTURE0);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
     for (let i = 0; i < w.n; i++) if (dusty(w.a[i * w.width + 8]) && w.a[i * w.width + 4] > 0) gl.drawArrays(gl.TRIANGLES, i * PART.wave * 6, w.a[i * w.width + 4] * 6);
