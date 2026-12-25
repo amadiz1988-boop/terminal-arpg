@@ -10,7 +10,6 @@
   "rest": "我坐一下就好！",
   "bye": "那我先去玩囉！",
   "walk": 19375,
-  "beat": 500,
   "faces": {
    "calm": "expr00",
    "happy": "expr01",
@@ -34,7 +33,6 @@
   "rest": "我再待一下。",
   "bye": "……路上小心。",
   "walk": 19370,
-  "beat": 500,
   "faces": {
    "calm": "expr00",
    "happy": "expr02",
@@ -58,7 +56,6 @@
   "rest": "讓我喘口氣。",
   "bye": "省點力氣，走了。",
   "walk": 19380,
-  "beat": 500,
   "faces": {
    "calm": "expr00",
    "happy": "expr01",
@@ -82,7 +79,6 @@
   "rest": "容我歇一會兒。",
   "bye": "那我繼續趕路了。",
   "walk": 19376,
-  "beat": 500,
   "faces": {
    "calm": "expr00",
    "happy": "expr07",
@@ -106,7 +102,6 @@
   "rest": "讓我整理一下。",
   "bye": "那我先走了。",
   "walk": 19371,
-  "beat": 500,
   "faces": {
    "calm": "expr00",
    "happy": "expr06",
@@ -130,7 +125,6 @@
   "rest": "好身手！我歇一下。",
   "bye": "那我去練拳了！",
   "walk": 19377,
-  "beat": 500,
   "faces": {
    "calm": "expr00",
    "happy": "expr01",
@@ -154,7 +148,6 @@
   "rest": "讓姐姐歇會兒。",
   "bye": "好啦，不鬧你。",
   "walk": 19374,
-  "beat": 500,
   "faces": {
    "calm": "expr00",
    "happy": "expr02",
@@ -178,7 +171,6 @@
   "rest": "我休息一下下喔！",
   "bye": "那我再去找爸爸！",
   "walk": 19379,
-  "beat": 500,
   "faces": {
    "calm": "expr00",
    "happy": "expr01",
@@ -202,7 +194,6 @@
   "rest": "哼，我只是休息！",
   "bye": "那下次再聊！",
   "walk": 19372,
-  "beat": 500,
   "faces": {
    "calm": "expr00",
    "happy": "expr01",
@@ -226,7 +217,6 @@
   "rest": "……歇一會。",
   "bye": "……走了。",
   "walk": 19378,
-  "beat": 500,
   "faces": {
    "calm": "expr00",
    "happy": "expr01",
@@ -250,7 +240,6 @@
   "rest": "站那麼遠做什麼。",
   "bye": "哼，不理就算了。",
   "walk": 19373,
-  "beat": 500,
   "faces": {
    "calm": "expr00",
    "happy": "expr06",
@@ -293,7 +282,6 @@
   "rest": "中場休息一下。",
   "bye": "下一幕再見。",
   "walk": 19385,
-  "beat": 500,
   "faces": {
    "calm": "expr00",
    "happy": "expr06",
@@ -317,7 +305,6 @@
   "rest": "讓我坐一下下……",
   "bye": "我、我先走了。",
   "walk": 19386,
-  "beat": 500,
   "faces": {
    "calm": "expr00",
    "happy": "expr01",
@@ -341,7 +328,6 @@
   "rest": "好累，休息一下。",
   "bye": "下次再來找你玩。",
   "walk": 19390,
-  "beat": 500,
   "faces": {
    "calm": "expr00",
    "happy": "expr03",
