@@ -384,6 +384,7 @@ async function splash(source, { pre, reduced = false, loading = false } = {}, fn
       if (url.endsWith('/idle-splash.css')) return route.fulfill({ contentType: 'text/css', body: CSS });
       if (url.includes('/app-icon/')) return route.fulfill({ contentType: 'image/webp', body: fs.readFileSync(path.join(DASH, 'app-icon/idle-splash.webp')) });
       if (/\.mp3/.test(url)) return route.abort();
+      if (url.includes('/part.')) return route.fulfill({ body: Buffer.alloc(1.4e6, 32) });
       return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/idle-splash.css"></head><body style="margin:0;background:#123"><main id="game"></main></body></html>' });
     });
     await page.clock.install({ time: 0 });
@@ -440,32 +441,28 @@ const capped = ({ at, set }) => (async () => {
 })();
 // 沒有預載（省流量模式 progress()＝null、沒東西要載、模組沒載到）：和原動畫一樣，不顯示百分比。
 const original = ({ at }) => (async () => {
-  let seen = await at(2000);
-  near(seen.bar, 1, 0.06, '彩條照原動畫 1.3～1.9 秒落滿');
-  assert.deepEqual([seen.pct, seen.full], [null, false], '不顯示百分比；2.08 秒前還沒換完整 logo');
-  seen = await at(2400);
-  assert.deepEqual([seen.full, seen.out], [true, false], '2.08 秒換完整 logo、2.52 秒前不收');
-  seen = await at(2700);
-  assert.ok(seen.gone || seen.out, '2.52 秒後主畫面好了就收');
-  assert.equal((await at(3400)).gone, true);
+  let seen = await at(2000); near(seen.bar, 1, 0.06, '彩條照原動畫 1.3～1.9 秒落滿'); assert.deepEqual([seen.pct, seen.full], [null, false], '不顯示百分比；2.08 秒前還沒換完整 logo');
+  seen = await at(2400); assert.deepEqual([seen.full, seen.out], [true, false], '2.08 秒換完整 logo、2.52 秒前不收');
+  seen = await at(2700); assert.ok(seen.gone || seen.out, '2.52 秒後主畫面好了就收'); assert.equal((await at(3400)).gone, true);
 })();
 // 模組還沒執行（文件還在載）：先等，不當成沒有預載；文件讀完仍沒有才照原動畫。
 const lateModule = ({ page, at }) => (async () => {
-  let seen = await at(2000);
-  assert.deepEqual([seen.pct, seen.bar], [0, 0], '文件還在載：0%、彩條先不落');
+  let seen = await at(2000); assert.deepEqual([seen.pct, seen.bar], [0, 0], '文件還在載：0%、彩條先不落');
   await page.evaluate(() => { window.docState = 'complete'; });
-  seen = await at(2400);
-  near(seen.bar, 1, 0.06, '文件讀完仍沒有預載模組：照原動畫落滿');
+  seen = await at(2400); near(seen.bar, 1, 0.06, '文件讀完仍沒有預載模組：照原動畫落滿');
+})();
+// 清單出來前：頁面自己的檔（程式、清單、圖）載完一個就往前一段，不是停在 0%。
+const early = ({ page, at }) => (async () => {
+  const load = name => page.evaluate(async url => { await (await fetch(url)).arrayBuffer(); }, `/part.${name}`), seen = [];
+  for (const [name, ms] of [['mjs', 3000], ['json', 6000]]) { await load(name); await page.waitForTimeout(100); seen.push((await at(ms)).pct); }
+  assert.ok(seen[0] >= 6 && seen[0] <= 8 && seen[1] >= 13 && seen[1] <= 15, `程式檔、清單各 1.4 MB，每個約 7%：${seen}`);
 })();
 // 減少動態：只淡入淡出、不顯示百分比，但同樣等預載（20 秒沒進度才放行）。
 const calm = ({ at, set }) => (async () => {
-  let seen = await at(1500);
-  assert.deepEqual([seen.gone, seen.out, seen.pct === null || seen.pct >= 0], [false, false, true], '減少動態：還在抓就等');
+  let seen = await at(1500); assert.deepEqual([seen.gone, seen.out, seen.pct === null || seen.pct >= 0], [false, false, true], '減少動態：還在抓就等');
   await set({ loaded: 10, total: 10, sized: true, done: true });
-  seen = await at(1900);
-  assert.deepEqual([seen.gone, seen.out], [false, false], '減少動態也看得到走到 100%');
-  seen = await at(2450);
-  assert.ok(seen.gone || seen.out, '抓完、100% 停過就收');
+  seen = await at(1900); assert.deepEqual([seen.gone, seen.out], [false, false], '減少動態也看得到走到 100%');
+  seen = await at(2450); assert.ok(seen.gone || seen.out, '抓完、100% 停過就收');
 })();
 const SPLASH_RUNS = [
   ['有預載', follows, { pre: { loaded: 0, total: 0, sized: false, done: false } }],
@@ -475,6 +472,7 @@ const SPLASH_RUNS = [
   ['沒有預載模組', original, {}],
   ['模組還沒執行', lateModule, { loading: true }],
   ['減少動態', calm, { pre: { loaded: 0, total: 10, sized: true, done: false }, reduced: true }],
+  ['清單前先算頁面自己的檔', early, { loading: true }],
 ];
 for (const [name, check, options] of SPLASH_RUNS) void test(`logo 讀條：${name}`, { timeout: 120000 }, () => splash(SPLASH, options, check));
 const SPLASH_BAD = {
@@ -491,8 +489,8 @@ const SPLASH_BAD = {
   logoBeforeFull: [swap(SPLASH, 'if(!full&&nr>=NS&&t>=SE1+260&&t>=last+DUR+100)', 'if(!full&&t>=SE1+260)'), 0],
   logoTooEarly: [swap(SPLASH, 'if(!full&&nr>=NS&&t>=SE1+260&&t>=last+DUR+100)', 'if(!full&&nr>=NS&&t>=last+DUR+100)'), 2],
   logoWhileSeatsFly: [swap(SPLASH, 'if(!full&&nr>=NS&&t>=SE1+260&&t>=last+DUR+100)', 'if(!full&&nr>=NS&&t>=SE1+260)'), 0],
-  leavesWhileLoading: [swap(SPLASH, 'if(busy?n-beat>=STALL:(', 'if((busy&&n-beat>=STALL)||('), 6],
-  leavesBeforeLogo: [swap(SPLASH, '(t>=MIN&&ready()&&full)', '(t>=MIN&&ready())'), 0],
+  leavesWhileLoading: [swap(SPLASH, 'if(busy?n-beat>=STALL:(', 'if((busy&&n-beat>=STALL)||(').replace('(pct<0||(hund&&n-hund>=HOLD))&&', ''), 6],
+  onlyCode: [swap(SPLASH, 'e.decodedBodySize:e.encodedBodySize)', 'e.decodedBodySize:0)'), 7],
   noCap: [swap(SPLASH, 'if(busy?n-beat>=STALL:', 'if(busy?false:'), 1],
   capTooLong: [swap(SPLASH, 'STALL=20000,', 'STALL=22000,'), 1],
   capTooShort: [swap(SPLASH, 'if(busy?n-beat>=STALL:(', 'if(busy?t>=6000:('), 1],

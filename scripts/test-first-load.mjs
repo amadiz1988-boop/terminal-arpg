@@ -8,7 +8,9 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { execFileSync } from 'node:child_process';
 import { performance } from 'node:perf_hooks';
-import { serveStaticContent } from '../ops/ro-stack/dashboard/static-content.mjs';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { inlineSplash, serveStaticContent } from '../ops/ro-stack/dashboard/static-content.mjs';
 
 const dashboard = await readFile(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
 const ambient = await readFile(new URL('../ops/ro-stack/dashboard/login-ambient.js', import.meta.url), 'utf8');
@@ -65,6 +67,17 @@ test('actual static handler permits short player script caching and conditional 
   assert.equal(html.headers['cache-control'], 'no-store'); assert.equal(html.headers.etag, undefined);
   assert.equal(html.headers['x-content-type-options'], 'nosniff');
   assert.equal(await serve('/admin/server-ops.js', response(), { headers: {} }), false);
+});
+test('首頁把開場 logo 直接寫進去：不必再等三個檔，CSP 只放行這兩段的雜湊；缺檔就原樣送', async () => {
+  const dir = new URL('../ops/ro-stack/dashboard/', import.meta.url), html = await readFile(new URL('index.html', dir), 'utf8');
+  const { html: out, allow } = inlineSplash(html, fileURLToPath(dir));
+  assert.doesNotMatch(out, /(?:href|src)="\/(?:app-icon\/)?idle-splash\.|"\/app-icon\/idle-splash/); assert.match(out, /data:image\/webp;base64,/);
+  for (const tag of ['style', 'script']) {
+    const body = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(out)[1];
+    assert.equal(allow[tag], `'sha256-${createHash('sha256').update(body).digest('base64')}'`, tag);
+  }
+  assert.ok(out.indexOf('<script>') < out.indexOf('<link rel="stylesheet"'), 'logo 排在所有樣式檔之前：不等它們就畫');
+  assert.deepEqual(inlineSplash(html, '/no-such-dir'), { html, allow: {} });
 });
 test('actual ambient script waits for load and retains selected scene and orientation', () => {
   for (let id = 1; id <= 10; id++) for (const portrait of [false, true]) {

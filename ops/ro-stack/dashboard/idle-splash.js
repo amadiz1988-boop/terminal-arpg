@@ -41,10 +41,10 @@ for(var j=0;j<NS;j++){var src=P[(rnd()*P.length)|0],ci=j<cut[0]?0:j<cut[1]?1:j<c
 var FLY=1050,ease=function(k){return 1-Math.pow(1-k,3)},DUR=(SE1-SE0)*.3,nr=0,last=0,full=false,pct=-1,WAIT={loaded:0,total:0,sized:false,done:false};
 /* 預載進度：null＝沒有預載（彩條照原動畫）；模組還沒執行（文件還在載）先當作「還不知道要載多少」 */
 function pre(){try{var o=window.roOpeningPreload;return o?o.progress():d.readyState==="complete"?null:WAIT}catch{return null}}
-/* 真實進度 real（0～1）：頁面自己的程式檔（code，載完一個算一個）接著預載清單的位元組，同一條。總量中途變了（清單出來、舞台多了工作、換一輪），
+/* 真實進度 real（0～1）：頁面自己的檔（code：程式、樣式、登入圖、清單，載完一個算一個）接著預載清單的位元組，同一條。總量中途變了（清單出來、舞台多了工作、換一輪），
    已經走過的不倒退，剩下的路按剩下的位元組分。CODE、LIST 是清單出來前的估計，差一點只影響前段走多快。
    畫面上的 shown 追 real：平常每秒最多 RATE；全部載完後 LAST 毫秒內走到底 */
-var CODE=4e6,LIST=14e6,RATE=.6,LAST=450,HOLD=300,SLOW=4000,code=0,real=0,shown=0,was=false,seen=0,at=t0,end=0,rest=0,hund=0,moved=t0,ps=el.querySelector(".sp-pct"),say=el.querySelector(".sp-say");
+var CODE=5.4e6,LIST=14e6,RATE=.6,LAST=450,HOLD=300,SLOW=4000,code=0,real=0,shown=0,was=false,seen=0,at=t0,end=0,rest=0,hund=0,moved=t0,ps=el.querySelector(".sp-pct"),say=el.querySelector(".sp-say");
 function step(now){var pv=pre(),dt=Math.min(100,Math.max(0,now-at))/1000;at=now;
 if(!pv||(pv.done&&!(pv.total>0)&&pct<0)){real=shown=1;pct=-1;ps.textContent="";say.textContent="正在準備";return pv}
 var n=pv.sized?pv.loaded:Math.min(code,CODE),T=pv.sized?pv.total:CODE+LIST;
@@ -98,7 +98,7 @@ el.classList.add("sp-out");setTimeout(function(){el.remove()},calm?260:560)}
    STALL＝20 秒：預載的位元組逐塊計，只有「Legacy 自己一支檔案下載中、其他什麼都沒載完」或建圖（hold）時看不到進度；
    最大一支地圖檔（世界樹 yggdrasil01.gnd 3.4 MB）在約 1.4 Mbps 的手機網路要 20 秒，短於這個會把慢但在動的線路當斷線 */
 var MIN=calm?500:SE1+700,MAX=4200,STALL=20000,beat=t0,sig="",po=null;
-try{po=new PerformanceObserver(function(l){beat=moved=performance.now();l.getEntries().forEach(function(e){if(/\.(?:m?js|css)(?:\?|$)/.test(e.name))code+=e.decodedBodySize||0})});po.observe({type:"resource",buffered:true})}catch{}
+try{po=new PerformanceObserver(function(l){beat=moved=performance.now();l.getEntries().forEach(function(e){code+=(/\.(?:m?js|css)(?:\?|$)/.test(e.name)?e.decodedBodySize:e.encodedBodySize)||0})});po.observe({type:"resource",buffered:true})}catch{}
 var iv=setInterval(function(){var n=performance.now(),t=n-t0,pv=step(n),busy=!!pv&&!pv.done,s=pv?pv.loaded+"/"+pv.total+"/"+pv.sized:"";if(s!==sig||d.readyState!=="complete"){sig=s;beat=n}
 if(busy?n-beat>=STALL:((pct<0||(hund&&n-hund>=HOLD))&&(t>=MAX||(t>=MIN&&ready()&&full)))){clearInterval(iv);try{if(po)po.disconnect()}catch{}out()}},60);
 })()
