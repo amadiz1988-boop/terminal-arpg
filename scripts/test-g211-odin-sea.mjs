@@ -55,10 +55,10 @@ const sandMap = () => { // 40×40 片，往下為正、水面 +1：左邊是陸�
   return { N, msg: () => ({ type: 'MAP_GROUND', data: { width: N, height: N, mesh: new Float32Array(mesh), index: new Uint32Array(index), waterMesh: new Float32Array(0) } }) };
 };
 const cellsOf = ({ mesh: m, chunks: c }, from = () => 0, to = null) => { const out = []; for (let r = 0; r < c.box.length / 6; r++) for (let j = from(r) || c.runs[r * 2], end = to ? to(r) : c.runs[r * 2 + 2]; j < end; j += 6) { let x = Infinity, z = Infinity; for (let i = 0; i < 6; i++) { const v = (c.runs[r * 2 + 1] + c.rel[j + i]) * 12; x = Math.min(x, m[v]); z = Math.min(z, m[v + 2]); } out.push(z / 2 * 40 + x / 2); } return out.sort((p, q) => p - q); };
-test('海邊的地面分四類：一般、岸邊（看得清楚底的淺水，有沙灘再加離水四片內的沙）、便宜的海底、不送；每一面都還在，沒有海的圖不多一份', () => {
+test('海邊的地面分四類：一般、岸邊（水線經過的那一片，有沙灘再加離水四片內的沙）、便宜的海底（整片都在水下）、不送；每一面都還在，沒有海的圖不多一份', () => {
   const { N, msg } = sandMap(), all = [...Array(N * N).keys()], dry = msg(), sand = msg(), rock = msg(), kinds = d => [0, 1, 2, 3].map(k => cellsOf(d, r => (k ? d.chunks.sea[r * 3 + k - 1] : 0), k === 3 ? null : r => d.chunks.sea[r * 3 + k])), at = (a, b) => all.filter(k => k % N >= a && k % N < b);
   cutPosted(dry); cutPosted(sand, { level: -1, depthK: 1, surf: 1, boat: null }); cutPosted(rock, { level: -1, depthK: 1, surf: 0, boat: null }); assert.equal(dry.data.chunks.sea, undefined); assert.deepEqual(cellsOf(dry.data), all); assert.deepEqual(cellsOf(sand.data), all, '只是換了先後');
-  assert.deepEqual(kinds(sand.data), [at(0, 3), at(3, 12), at(12, 16), at(16, N)], '離水四片內的沙＋淺水／看得到一點的（連隔壁那一圈）／深海'); assert.deepEqual(kinds(rock.data), [at(0, 7), at(7, 12), at(12, 16), at(16, N)], '沒有沙灘的圖：陸地都照舊'); assert.ok(SEA_SEE > 3.5, '著色器在 3.5 就全不透明，其餘留給壓縮誤差');
+  assert.deepEqual(kinds(sand.data), [at(0, 3), at(3, 8), at(8, 16), at(16, N)], '離水四片內的沙＋水線那一片／水下看得到一點的（連隔壁那一圈）／深海'); assert.deepEqual(kinds(rock.data), [at(0, 7), at(7, 8), at(8, 16), at(16, N)], '沒有沙灘的圖：陸地都照舊'); assert.ok(SEA_SEE > 3.5, '著色器在 3.5 就全不透明，其餘留給壓縮誤差');
 });
 test('海面整片接手前後：地面一筆畫到哪、岸邊疊哪一截、便宜的海底哪一截；太陽的影子圖永遠整份；換過鏡頭問的是剛剛那一個', () => {
   const { msg } = sandMap(), g = msg(); cutPosted(g, { level: -1, depthK: 1, surf: 1, boat: null }); const { mesh, chunks: cut } = g.data, L = [], sent = []; let bound = null;
@@ -66,8 +66,8 @@ test('海面整片接手前後：地面一筆畫到哪、岸邊疊哪一截、�
   const view = Float32Array.from([1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, -40, 40, -200, 1]), proj = Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -2, 0]), sun = Float32Array.from([1 / 50, 0, 0, 0, 0, 1 / 50, 0, 0, 0, 0, -0.01, 0, 0, 0, 0, 1]);
   const columns = list => [...new Set(Array.from({ length: list.length / 6 }, (_, i) => Math.min(...list.slice(i * 6, i * 6 + 6).map(v => mesh[v * 12])) / 2))].sort((a, b) => a - b), span = (a, b) => Array.from({ length: b - a }, (_, i) => a + i), main = p => { L.length = 0; c.draw(gl, c.pick(gl, view, p)); return columns(L[0]); }, part = k => { L.length = 0; return c.sea(gl, k) ? columns(L[0]) : []; };
   assert.deepEqual(main(proj), span(0, 40), '還在淡進淡出：海底照原樣'); assert.deepEqual(part('shore'), span(3, 16), '看得到一點的海底也要疊水的顏色'); assert.deepEqual(part('bed'), []);
-  c.dry(true); assert.deepEqual(main(proj), span(0, 12)); assert.deepEqual(part('shore'), span(3, 12)); assert.deepEqual(part('bed'), span(12, 16)); L.length = 0; assert.ok(c.sea(gl, 'bed', false) > 0); assert.equal(L.length, 0, '只問有沒有：不畫');
-  assert.deepEqual(main(sun), span(0, 40), '從太陽看、從正上方照小照片：整份'); assert.deepEqual(part('bed'), span(12, 16), '問的還是畫面那一個鏡頭'); c.dry(false); assert.deepEqual(main(proj), span(0, 40)); c.free(gl); assert.equal(sent.length, 2, '畫面一份、正交一份');
+  c.dry(true); assert.deepEqual(main(proj), span(0, 8)); assert.deepEqual(part('shore'), span(3, 8)); assert.deepEqual(part('bed'), span(8, 16)); L.length = 0; assert.ok(c.sea(gl, 'bed', false) > 0); assert.equal(L.length, 0, '只問有沒有：不畫');
+  assert.deepEqual(main(sun), span(0, 40), '從太陽看、從正上方照小照片：整份'); assert.deepEqual(part('bed'), span(8, 16), '問的還是畫面那一個鏡頭'); c.dry(false); assert.deepEqual(main(proj), span(0, 40)); c.free(gl); assert.equal(sent.length, 2, '畫面一份、正交一份');
 });
 
 // ---- 看得到海嗎 ----

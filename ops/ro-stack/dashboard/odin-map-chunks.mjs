@@ -76,9 +76,9 @@ export function swayBoxes(box, ground) {
 }
 
 // 海面開著（odin-sea.mjs）時，每一段裡的面照用途排好（同一類的先後照舊），回傳每一段前三類各到第幾個角：
-//   0 一般；1 岸邊：看得清楚底的淺水，有沙灘的圖再加離水四片以內的沙地（照樣畫，上面再疊水底的顏色、濕沙）；2 只看得到一點的海底（換便宜的一支畫）；3 看不到的：深到海水完全不透明、隔壁八片也都是（不送）
+//   0 一般；1 岸邊：水線經過的那一片，有沙灘的圖再加離水四片以內的沙地（照樣畫，上面再疊水底的顏色、濕沙）；2 整片都在水下、還看得到一點的海底（換便宜的一支畫）；3 看不到的：深到海水完全不透明、隔壁八片也都是（不送）
 // sea＝{ level 水面高度（往上為正）, depthK 深度倍率, surf 有沙灘 }。一片 2 格；y 往下為正 → 水深＝y＋level。牆夾在兩片中間：兩邊都看不到才不送。看不到的那一類和離線量的（tools/shore.py deep）逐片比對過
-export const SEA_SEE = 4.9, SEA_CLEAR = 0.6; // 看不到底：乘上 depthK 之後幾格深（海面著色器的 uDeep.w 用同一個數）；看得清楚底：最淺的角不到幾格深
+export const SEA_SEE = 4.9, SEA_CLEAR = 0.05; // 看不到底：乘上 depthK 之後幾格深（海面著色器的 uDeep.w 用同一個數）；水線經過的那一片：最淺的角不到幾格深（整片都在水下的走便宜海底）
 export function sortSea({ mesh, width, height }, { rel, runs }, { level, depthK, surf }) {
   const n = runs[runs.length - 2] / 6, at = new Int32Array(n * 2), hi = new Float32Array(width * height).fill(Infinity), lo = hi.slice(), kind = new Uint8Array(width * height); // hi、lo：這一片最淺、最深在水下幾格（水上是負的）；沒有頂面的當成很深
   for (let i = 0; i < n; i++) {
