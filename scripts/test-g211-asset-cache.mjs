@@ -188,24 +188,30 @@ function swWorld(net, source = SW, hold = null) {
     await Promise.all(waits.splice(0)); await settle();
     return response;
   }
+  function raw(pathname, range) {
+    let responded = null;
+    handlers.fetch({ request: { url: ORIGIN + pathname, method: 'GET', mode: 'no-cors', headers: new Headers({ range }), signal: undefined }, respondWith: p => { responded = p; }, waitUntil: p => waits.push(p) });
+    return responded;
+  }
+  const stored = async () => { await Promise.all(waits.splice(0)); await settle(); };
   async function message(data) { await handlers.message({ data, waitUntil: p => waits.push(p) }); await Promise.all(waits.splice(0)); await settle(); }
-  return { request, calls, caches, handlers, message };
+  return { request, raw, stored, calls, caches, handlers, message };
 }
 // 一台假的伺服器：table = { key: 內容 }，版本＝內容的 sha 前 16；?v= 對才帶 x-asset-v。
 function fakeServer(contents, { untracked = new Set(), redirected = new Set() } = {}) {
-  const table = () => { const shards = {}; for (const [key, text] of Object.entries(contents)) { if (untracked.has(key)) continue; const id = createHash('sha256').update(key, 'utf8').digest('hex').slice(0, 2); (shards[id] ??= {})[key] = sha(text).slice(0, 16); } return shards; };
+  const table = () => { const shards = {}; for (const [key, text] of Object.entries(contents)) { if (untracked.has(key)) continue; const id = /^\/api\/(auction|gacha)\/assets\//.exec(key)?.[1] ?? createHash('sha256').update(key, 'utf8').digest('hex').slice(0, 2); (shards[id] ??= {})[key] = sha(text).slice(0, 16); } return shards; };
   const shardHash = body => sha(JSON.stringify(body)).slice(0, 16);
   return (url, range) => {
     const shards = table();
     if (url.pathname === '/ro/asset-versions.json') return Response.json({ schema: 'g8-asset-versions/1', shards: Object.fromEntries(Object.entries(shards).map(([id, body]) => [id, shardHash(body)])) });
-    const piece = /^\/ro\/asset-versions\/([0-9a-f]{2})\.([0-9a-f]{16})\.json$/.exec(url.pathname);
+    const piece = /^\/ro\/asset-versions\/([0-9a-f]{2}|auction|gacha)\.([0-9a-f]{16})\.json$/.exec(url.pathname);
     if (piece) return shards[piece[1]] && shardHash(shards[piece[1]]) === piece[2] ? Response.json(shards[piece[1]]) : null;
     const decoded = decodeURIComponent(url.pathname), key = decoded.startsWith('/ro/client/rbl/') ? decoded.toLowerCase() : decoded, text = contents[key];
     if (text === undefined) return null;
     const v = url.searchParams.get('v'), ok = v === sha(text).slice(0, 16);
     if (range) { const [, a, b] = /bytes=(\d+)-(\d*)/.exec(range), part = text.slice(Number(a), b ? Number(b) + 1 : undefined); // 同 asset-versions.mjs:145：?v= 對的 206 也帶 x-asset-v
       return new Response(part, { status: 206, headers: { 'content-range': `bytes ${a}-${Number(a) + part.length - 1}/${text.length}`, ...(ok ? { 'x-asset-v': v } : {}) } }); }
-    const response = new Response(text, { status: 200, headers: { 'content-type': 'application/octet-stream', 'content-encoding': 'br', ...(ok ? { 'x-asset-v': v } : {}) } });
+    const response = new Response(text, { status: 200, headers: { 'content-type': 'application/octet-stream', 'content-encoding': 'br', 'content-length': String(Buffer.byteLength(text)), ...(ok ? { 'x-asset-v': v } : {}) } });
     if (redirected.has(key)) Object.defineProperty(response, 'redirected', { value: true });
     return response;
   };
@@ -398,22 +404,129 @@ async function keyParity(mod, source = SW) {
   const context = { self: { addEventListener() {}, location: { origin: ORIGIN } }, caches: fakeCaches(), crypto: countedCrypto, TextEncoder, URL, decodeURIComponent, String };
   runInNewContext(`${source}\n;globalThis.__key = assetKey; globalThis.__shard = shardOf;`, context);
   for (const pathname of ['/ro/client/npcs/a b/x.png', '/ro/client/npcs/a%20b/x.png', `/ro/client/rbl/data/Texture/${encodeURIComponent('±â')}/A.BMP`, '/ro/client/rbl/BGM/01.MP3',
-    `/ro/client/sfx/${encodeURIComponent('_hit_권총.wav')}`, '/ro/client/fx/%2541.wav', '/ro/client/bad/%E0%A4%A.png', '/assets/ui-themes/X.PNG', '/ro/client/rbl/data/a%5Cb.spr']) {
+    `/ro/client/sfx/${encodeURIComponent('_hit_권총.wav')}`, '/ro/client/fx/%2541.wav', '/ro/client/bad/%E0%A4%A.png', '/assets/ui-themes/X.PNG', '/ro/client/rbl/data/a%5Cb.spr', '/api/auction/assets/My%20Song.mp3', '/api/gacha/assets/hub/god-1.webp', '/api/other/assets/x.png']) {
     const key = mod.assetKey(pathname);
     assert.equal(context.__key(pathname), key, `assetKey ${pathname}`);
     if (key !== null) assert.equal(await context.__shard(key), mod.shardOf(key), `shardOf ${pathname}`);
   }
 }
 
+// G8L-211 C18：大廳、拍賣、轉蛋的私有素材（/api/auction/assets/、/api/gacha/assets/）走同一套：網址由 SW 帶上內容版本，本機有就 0 請求。
+// iPhone 的 <video>／<audio> 先問 bytes=0-1、再問 bytes=0-<結尾>：兩段共用一次整檔下載、邊下邊給，存好後都從本機切。
+const LOBBY = '/api/auction/assets/', GACHA = '/api/gacha/assets/';
+async function privateRules(source = SW) {
+  const contents = { [LOBBY + 'npcs/a.png']: 'cutout', [LOBBY + 'manifest.json']: '{"sins":[]}', [LOBBY + 'My Song_320k.mp3']: 'song-bytes', [GACHA + 'gods/films/god.mp4']: 'god-film-bytes', '/assets/ui-themes/kafra.mp4': 'kafra-film', '/ro/client/other.png': 'o' };
+  const untracked = new Set([GACHA + 'gods/item-icons/5911.png']); contents[GACHA + 'gods/item-icons/5911.png'] = 'icon';
+  const v = key => sha(contents[key]).slice(0, 16), store = world => world.caches.stores.get('g8-assets-1');
+  const world = swWorld(fakeServer(contents, { untracked }), source);
+  await world.request('/', { mode: 'navigate' });
+  // 圖與清單：第一次各抓一次、帶 ?v=；第二次 0 請求。
+  for (const key of [LOBBY + 'npcs/a.png', LOBBY + 'manifest.json']) assert.equal(await (await world.request(key)).text(), contents[key]);
+  assert.deepEqual(assetCalls(world.calls).map(call => call.path), [LOBBY + 'npcs/a.png?v=' + v(LOBBY + 'npcs/a.png'), LOBBY + 'manifest.json?v=' + v(LOBBY + 'manifest.json')], 'each once, by its version');
+  assert.deepEqual(world.calls.filter(call => call.path.startsWith('/ro/asset-versions/')).map(call => call.path.split('/').at(-1).split('.')[0]), ['auction'], 'the private files of one tree are one shard');
+  world.calls.length = 0;
+  await world.request('/', { mode: 'navigate' });
+  for (const key of [LOBBY + 'npcs/a.png', LOBBY + 'manifest.json']) assert.equal(await (await world.request(key)).text(), contents[key]);
+  assert.deepEqual(assetCalls(world.calls), [], 'second time: no private request');
+  // 表裡沒有的（編號道具圖示）與其他 API：照舊。
+  assert.equal(await (await world.request(GACHA + 'gods/item-icons/5911.png')).text(), 'icon');
+  assert.equal(store(world).has(GACHA + 'gods/item-icons/5911.png'), false, 'not in the table: not stored');
+  for (const other of ['/api/auction/snapshot', '/api/gacha', '/api/auction/assetsx/a.png']) assert.equal(await world.request(other), null, `not intercepted: ${other}`);
+  // iPhone 的影音問法：公開、私有、名字有空格的都一樣，一次下載。
+  for (const key of [GACHA + 'gods/films/god.mp4', '/assets/ui-themes/kafra.mp4', LOBBY + 'My Song_320k.mp3']) {
+    const url = encodeURI(key), size = contents[key].length;
+    world.calls.length = 0;
+    const [probe, whole] = await Promise.all([world.raw(url, 'bytes=0-1'), world.raw(url, `bytes=0-${size - 1}`)]);
+    assert.equal(probe.status, 206); assert.equal(await probe.text(), contents[key].slice(0, 2)); assert.equal(probe.headers.get('content-range'), `bytes 0-1/${size}`); assert.equal(probe.headers.get('content-length'), '2');
+    assert.equal(probe.headers.get('content-encoding'), null, `${key}: the body is already decoded`);
+    assert.equal(whole.status, 206); assert.equal(await whole.text(), contents[key]); assert.equal(whole.headers.get('content-range'), `bytes 0-${size - 1}/${size}`);
+    await world.stored();
+    assert.deepEqual(assetCalls(world.calls).map(call => [call.path, call.range]), [[`${url}?v=${v(key)}`, null]], `${key}: one whole download for both`);
+    world.calls.length = 0;
+    assert.equal(await (await world.request(url, { range: 'bytes=0-1' })).text(), contents[key].slice(0, 2));
+    assert.equal(await (await world.request(url, { range: `bytes=0-${size - 1}` })).text(), contents[key]);
+    assert.deepEqual(assetCalls(world.calls), [], `${key}: from the store`);
+  }
+  // 邊下邊給：檔還沒下完，開頭那一段已經到；中途的段接同一份下載；整檔的請求等它存好。
+  const FILM = '/ro/client/npcs/long.mp4', text = 'first-half|second-half'; contents[FILM] = text;
+  let push; const plain = fakeServer(contents);
+  const slow = swWorld((url, range) => { const answer = plain(url, range); if (url.pathname !== FILM || range) return answer;
+    return new Response(new ReadableStream({ start(controller) { push = part => (part === null ? controller.close() : controller.enqueue(new TextEncoder().encode(part))); } }), { headers: answer.headers }); }, source);
+  await slow.request('/', { mode: 'navigate' }); slow.calls.length = 0;
+  const probing = slow.raw(FILM, 'bytes=0-1'); await settle(); push('first-');
+  assert.equal(await (await probing).text(), 'fi', 'the first bytes come before the file is whole');
+  const all = await slow.raw(FILM, `bytes=0-${text.length - 1}`), middle = await slow.raw(FILM, 'bytes=11-16'), open = await slow.raw(FILM, 'bytes=0-');
+  const listed = slow.raw(FILM, 'none'); push('half|sec'); push('ond-half'); push(null);
+  assert.equal(await all.text(), text); assert.equal(await middle.text(), 'second'); assert.equal(await open.text(), text);
+  assert.ok(await listed); await slow.stored();
+  assert.equal(slow.calls.filter(call => call.path.startsWith(FILM)).length, 1, 'every range asked meanwhile shares the one download');
+  assert.equal(await store(slow).get(FILM).clone().text(), text, 'stored whole');
+  // 開場預載正在抓整檔：影片等它存好，不另抓一份；預載被取消就自己抓。
+  const eager = swWorld(plain, source, url => (url.pathname === FILM ? new Promise(resolve => setTimeout(resolve, 30)) : null));
+  await eager.request('/', { mode: 'navigate' }); eager.calls.length = 0;
+  const [preloaded, played] = await Promise.all([eager.request(FILM), eager.raw(FILM, 'bytes=0-1')]);
+  assert.equal(await preloaded.text(), text); assert.equal(await played.text(), 'fi');
+  assert.equal(eager.calls.filter(call => call.path.startsWith(FILM)).length, 1, 'the film waits for the preload\'s copy');
+  let cancelled = true; const dropped = swWorld((url, range) => { if (url.pathname === FILM && cancelled) { cancelled = false; throw new TypeError('aborted'); } return plain(url, range); }, source, url => (url.pathname === FILM ? new Promise(resolve => setTimeout(resolve, 10)) : null));
+  await dropped.request('/', { mode: 'navigate' });
+  const [, after] = await Promise.all([dropped.request(FILM).catch(() => null), dropped.raw(FILM, 'bytes=0-1')]);
+  assert.equal(await after.text(), 'fi', 'a cancelled preload does not stop the film'); await dropped.stored();
+  // 沒登入（401）、伺服器沒確認版本、轉址、沒說大小：照舊把伺服器的回答給頁面，不存；下一次重新來。
+  for (const [name, bend, status] of [['signed out', () => new Response('{"error":"login"}', { status: 401 }), 401], ['unconfirmed', r => { r.headers.delete('x-asset-v'); return r; }, 206],
+    ['redirected', r => Object.defineProperty(r, 'redirected', { value: true }), 206], ['no size', r => { r.headers.delete('content-length'); return r; }, 206]]) {
+    let bad = true; const odd = swWorld((url, range) => { const r = plain(url, range); return bad && r && url.pathname === GACHA + 'gods/films/god.mp4' ? bend(r) : r; }, source);
+    await odd.request('/', { mode: 'navigate' });
+    const answer = await odd.request(GACHA + 'gods/films/god.mp4', { range: 'bytes=0-1' });
+    assert.equal(answer.status, status, name); assert.equal(store(odd)?.has(GACHA + 'gods/films/god.mp4') ?? false, false, `${name}: not stored`);
+    bad = false;
+    assert.equal(await (await odd.request(GACHA + 'gods/films/god.mp4', { range: 'bytes=0-1' })).text(), 'go');
+    assert.equal(store(odd).has(GACHA + 'gods/films/god.mp4'), true, `${name}: stored once it is right again`);
+  }
+  // 改版：別的片變了，私有的留著；自己的版本變了，那一個檔重抓。
+  contents['/ro/client/other.png'] = 'o2';
+  await world.request('/', { mode: 'navigate' }); await settle();
+  assert.equal(store(world).has(LOBBY + 'npcs/a.png'), true, 'another shard moved: private files stay');
+  contents[LOBBY + 'npcs/a.png'] = 'cutout-2';
+  await world.request('/', { mode: 'navigate' }); await settle(); world.calls.length = 0;
+  assert.equal(store(world).has(LOBBY + 'npcs/a.png'), false, 'the replaced file leaves'); assert.equal(store(world).has(LOBBY + 'manifest.json'), true, 'its neighbours stay');
+  assert.equal(await (await world.request(LOBBY + 'npcs/a.png')).text(), 'cutout-2');
+  assert.deepEqual(assetCalls(world.calls).map(call => call.path), [LOBBY + 'npcs/a.png?v=' + v(LOBBY + 'npcs/a.png')], 'new content, new URL');
+}
+
+// 版本表的私有那兩片：來自兩份紀錄（recorded），各自一片；名字帶雜湊的不列；紀錄換了，重掃後跟著換。
+async function recordedRules(mod) {
+  let rows = [[LOBBY + 'npcs/a.png', 'a'.repeat(16)], [LOBBY + 'npcs/anim.0123456789abcdef.mp4', '0123456789abcdef'], [GACHA + 'hub/god-1.webp', 'b'.repeat(16)]];
+  const { t, versions } = await server(mod, tree(), { recorded: async () => rows });
+  const ask = async pathname => { const res = fakeResponse(); return await versions.serve(pathname, res, get(), {}) ? res : null; };
+  const root = JSON.parse((await ask('/ro/asset-versions.json')).body), piece = async (list, id) => JSON.parse((await ask(`/ro/asset-versions/${id}.${list.shards[id]}.json`)).body);
+  assert.deepEqual(await piece(root, 'auction'), { [LOBBY + 'npcs/a.png']: 'a'.repeat(16) }, 'a hash-named file is its own version'); assert.deepEqual(await piece(root, 'gacha'), { [GACHA + 'hub/god-1.webp']: 'b'.repeat(16) });
+  assert.equal(await ask(`/ro/asset-versions/other.${root.shards.auction}.json`), null);
+  rows = [[LOBBY + 'npcs/a.png', 'c'.repeat(16)], rows[2]];
+  await versions.scan();
+  const next = JSON.parse((await ask('/ro/asset-versions.json')).body);
+  assert.deepEqual(await piece(next, 'auction'), { [LOBBY + 'npcs/a.png']: 'c'.repeat(16) }); assert.equal(next.shards.gacha, root.shards.gacha, 'only the changed tree moves');
+  fs.rmSync(t.dir, { recursive: true, force: true });
+}
+
+test('the real records fill the private shards: every plain-named file but the numbered item icons, by its own bytes', { timeout: 30_000 }, async () => {
+  const { privateMediaVersions } = await import('../ops/ro-stack/auction-media.mjs'), rows = new Map(await privateMediaVersions());
+  for (const [file, root] of [['world-tree-auction-v1-private-assets.json', LOBBY], ['world-tree-gacha-v1-private-assets.json', GACHA]])
+    for (const row of JSON.parse(fs.readFileSync(path.resolve(DASH, '../../../docs/project-control', file), 'utf8')).files)
+      assert.equal(rows.get(root + row.path), /item-icons\/\d/.test(row.path) ? undefined : row.sha256.slice(0, 16), row.path);
+});
+
 test('server: ?v= equal to the current content is immutable; the version table follows changes (asset-versions.mjs)', { timeout: 60_000 }, async () => {
   const mod = await import('../ops/ro-stack/dashboard/asset-versions.mjs');
   await serverRules(mod);
+  await recordedRules(mod);
   pinRules(mod);
 });
 
 test('service worker: same version from the store with no request, changed file only, ranges, eviction (asset-sw.js)', { timeout: 60_000 }, async () => {
   await swRules();
 });
+
+test('service worker: the lobby, auction and gacha files, and the way an iPhone asks for a film (asset-sw.js)', { timeout: 60_000 }, async () => { await privateRules(); });
 
 test('service worker: the page-listed files\' version shards are fetched side by side once (warm-versions)', { timeout: 60_000 }, async () => { await warmRules(); });
 test('service worker and server name a URL the same way', { timeout: 30_000 }, async () => {
@@ -554,6 +667,26 @@ const SW_MUTANTS = [
   ['warm serial', 'Array.from({ length: WARM_LANES }', 'Array.from({ length: 1 }'],
   ['warm lanes unbounded', 'Array.from({ length: WARM_LANES }', 'Array.from({ length: 99 }'],
   ['warm key null', 'if (key) ids.add(await shardOf(key));', 'ids.add(await shardOf(key));'],
+  ['private files not taken', '|api\\/(?:auction|gacha)\\/assets\\/)/;', ')/;'],
+  ['private shard', 'if (own) return own[1];', ''],
+  ['iPhone range not kept', 'const bounded = /^bytes=0-\\d+$/.test(range);', 'const bounded = false;'],
+  ['each range its own download', 'live.get(pathname) ?? openLive(', 'openLive('],
+  ['a middle range leaves the live download', 'if (bounded || live.has(pathname)) {', 'if (bounded) {'],
+  ['film does not wait for the preload', 'if (bounded && !live.has(pathname) && filling.has(pathname)) {', 'if (false) {'],
+  ['film waits for its own download', 'if (bounded && !live.has(pathname) && filling.has(pathname)) {', 'if (bounded && filling.has(pathname)) {'],
+  ['cancelled preload: no answer', 'if (stored) return await ranged(stored, request);', 'return await ranged(stored, request);'],
+  ['live kept without confirmation', "size > 0 && (v ? response.headers.get('x-asset-v') === v : true)", 'size > 0'],
+  ['live kept on any status', 'if (!(response.status === 200 && !response.redirected && size > 0', 'if (!(!response.redirected && size > 0'],
+  ['live kept after a redirect', 'if (!(response.status === 200 && !response.redirected && size > 0', 'if (!(response.status === 200 && size > 0'],
+  ['live without a size', 'size > 0 && (v ?', '(v ?'],
+  ['live without ?v=', "fetch(v ? `${pathname}?v=${v}` : pathname, { credentials: 'same-origin' })", "fetch(pathname, { credentials: 'same-origin' })"],
+  ['a failed download stays', '}, () => { live.delete(pathname); });', '}, () => {});'],
+  ['a finished download stays', 'film.stored.then(() => { live.delete(pathname); })', 'film.stored'],
+  ['whole request does not wait for the live one', '  filling.set(pathname, kept); event.waitUntil(kept);\n  void kept.then(() => { if (filling.get(pathname) === kept) filling.delete(pathname); });\n  return opened;', '  event.waitUntil(kept);\n  return opened;'],
+  ['slice start', 'Math.max(0, from - at)', '0'],
+  ['slice end', 'value.subarray(skip, to - at)', 'value.subarray(skip)'],
+  ['slice never ends', 'if (at >= to) {', 'if (false) {'],
+  ['live headers keep the encoding', 'headers: storable(new Response(null, { headers: response.headers })).headers', 'headers: response.headers'],
 ];
 const SERVER_MUTANTS = [
   ['verify ignores value', '?.[key]?.startsWith(v)) return false;', '?.[key]) return false;'],
@@ -561,6 +694,11 @@ const SERVER_MUTANTS = [
   // G8L-211 PK-W5: no TTL rescan, so a file replaced since the scan must not be pinned to its old version
   ['verify ignores a replaced file', 'return info !== null && info.size === entry.size && info.mtimeMs === entry.mtimeMs;', 'return true;'],
   ['hashed names in table', '|| HASHED_NAME.test(name)', ''],
+  ['hashed private names in table', 'if (!HASHED_NAME.test(key)) put(key, v);', 'put(key, v);'],
+  ['private rows not read', 'listed = await recorded?.() ?? listed;', ''],
+  ['private rows never change', 'if (JSON.stringify(listed) !== before) plainVersion++;', ''],
+  ['private shard name', 'PRIVATE.exec(key)?.[1] ?? ', ''],
+  ['private shard path', '([0-9a-f]{2}|auction|gacha)', '([0-9a-f]{2})'],
   ['catalogs in table', 'if (!VERSIONED_EXT.test(name) || ', 'if ('],
   ['mp3 in table', "if (!key.endsWith('.mp3')) put(", 'put('],
   ['unchanged rehash skip wrong', 'if (prev && prev.size === info.size && prev.mtimeMs === info.mtimeMs) continue;', 'if (prev) continue;'],
@@ -584,12 +722,12 @@ test('mutants: every decision in asset-sw.js and asset-versions.mjs is held by a
   for (const [name, from, to] of SW_MUTANTS) {
     const source = swap(SW, from, to);
     const mod = await import('../ops/ro-stack/dashboard/asset-versions.mjs');
-    try { await swRules(source); await warmRules(source); await keyParity(mod, source); survived.push(`sw: ${name}`); } catch (error) { if (!(error instanceof assert.AssertionError) && !(error instanceof TypeError)) survived.push(`sw: ${name} (${error.message})`); }
+    try { await swRules(source); await privateRules(source); await warmRules(source); await keyParity(mod, source); survived.push(`sw: ${name}`); } catch (error) { if (!(error instanceof assert.AssertionError) && !(error instanceof TypeError)) survived.push(`sw: ${name} (${error.message})`); }
   }
   for (const [name, from, to] of SERVER_MUTANTS) {
     let mod;
     try { mod = await loadVersions(swap(VERSIONS, from, to)); } catch (error) { if (error instanceof assert.AssertionError) throw error; continue; }
-    try { await serverRules(mod); pinRules(mod); await keyParity(mod); survived.push(`server: ${name}`); } catch (error) { if (!(error instanceof assert.AssertionError) && !(error instanceof TypeError)) survived.push(`server: ${name} (${error.message})`); }
+    try { await serverRules(mod); await recordedRules(mod); pinRules(mod); await keyParity(mod); survived.push(`server: ${name}`); } catch (error) { if (!(error instanceof assert.AssertionError) && !(error instanceof TypeError)) survived.push(`server: ${name} (${error.message})`); }
   }
   const PRELOAD = read('opening-preload.mjs');
   for (const [name, from, to] of [['preload skip dropped', 'items = unseen.filter((item, at) => !stored[at]);', 'items = unseen;'], ['preload default', 'cached = url => globalThis.roAssetCached?.(url) ?? false,', 'cached = () => false,'], ['preload warm dropped', 'try { void warm(items.map(item => item.url)); }', 'try { }'], ['preload warm all', 'warm(items.map(item => item.url))', 'warm(unseen.map(item => item.url))'], ['preload warm default', 'warm = urls => globalThis.roAssetWarm?.(urls),', 'warm = () => {},']]) {
