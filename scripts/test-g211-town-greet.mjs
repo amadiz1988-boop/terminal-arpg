@@ -74,7 +74,7 @@ void test('離開這座城、他被收掉：馬上結束，互動列也收掉', 
   const a = stage(); a.until('wait'); a.g.leave(); assert.equal(a.open, false); assert.equal(a.actors[0].guest, null); a.run(600000); assert.equal(a.g.diagnostics().asked, 1);
   const b = stage(); b.until('wait'); b.g.drop(b.actors[0]); assert.equal(b.open, false); assert.equal(b.actors[0].guest, null);
 });
-void test('台詞：15 位、每句十幾字以內、每種表情兩種反應、表情編號都是 RO 有的', () => {
-  assert.equal(Object.keys(LINES).length, 15); for (const id of FACES) assert.ok(emotionById(id));
+void test('台詞：64 位、每句十幾字以內、每種表情兩種反應、表情編號都是 RO 有的', () => {
+  assert.equal(Object.keys(LINES).length, 64); for (const id of FACES) assert.ok(emotionById(id));
   for (const [id, L] of Object.entries(LINES)) { assert.equal(L.re.length, 5); for (const text of [...L.hi, ...L.bye, ...L.re.flat().map(r => r[2])]) assert.ok(text.length > 0 && text.length <= 14, `${id} ${text}`); for (const pair of L.re) { assert.equal(pair.length, 2); assert.notDeepEqual(pair[0], pair[1]); for (const [face, act] of pair) assert.ok(emotionById(face) && ['show', 'hop', 'wave', 'spin', 'back', 'flee', 'still'].includes(act)); } }
 });

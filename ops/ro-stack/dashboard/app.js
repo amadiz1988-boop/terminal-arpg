@@ -1355,7 +1355,7 @@ let odinEyeMaintFlag = false;
 let odinRblLoad = null;
 function loadOdinRblStage() {
   return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=b30550cbdbcc')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
-    : Promise.all([Promise.resolve(globalThis.roOpeningPreload?.stage()).then(() => import('./odin-rbl-bundle/odin-rbl-stage.js')).catch(() => import('./odin-rbl-stage.mjs')), import('./lobby-stage.mjs')]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => (index.guardians ? lobby.currentGuardian() : null) ?? null, exploring: () => odinExploreField?.allowed === true,
+    : Promise.all([Promise.resolve(globalThis.roOpeningPreload?.stage()).then(() => import('./odin-rbl-bundle/odin-rbl-stage.js')).catch(() => import('./odin-rbl-stage.mjs')).then(async stage => { await stage.prepareStage?.(gfxSetting(audioPrefs.gfxEnhance)).catch(() => {}); return stage; }), import('./lobby-stage.mjs')]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => (index.guardians ? lobby.currentGuardian() : null) ?? null, exploring: () => odinExploreField?.allowed === true,
       audioContext: pageAudioContext, volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
       music: { audio: () => { odinMusicTaken = true; return odinMusicAudio; },
@@ -1445,24 +1445,26 @@ function pageUncovered() {
   void Promise.resolve(heimdallMedia?.resume()).then(() => window.ServiceEntryContext?.film(true));
 }
 // G8L-211 主角橫幅（hero-card.mjs）：臉、名字、那句話；載不到就回 null，打招呼照樣用小泡泡和按鈕列
-const loadHeroCardFiles = () => Promise.all([import('./hero-card.mjs'), fetch('/hero-faces.json').then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))), import('./service-shell.mjs').then(({ loadStyle }) => loadStyle('/hero-card.css'))])
-  .then(([{ mountHeroCard }, faces]) => ({ mountHeroCard, faces }));
+const loadHeroCardFiles = () => Promise.all([import('./hero-card.mjs'), fetch('/hero-faces.json').then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))), import('./service-shell.mjs').then(({ loadStyle }) => loadStyle('/hero-card.css')),
+  fetch('/ro/data/town-faces.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}))]) // 一般居民的臉（補圖時只換這個檔和圖，不必重啟）；抓不到就只有主角有橫幅
+  .then(([{ mountHeroCard }, faces, , town]) => ({ mountHeroCard, faces: { ...town, ...faces } }));
 const loadHeroCard = () => loadHeroCardFiles().then(({ mountHeroCard, faces }) => mountHeroCard({ faces, home: () => document.querySelector('.odin-explore') })).catch(error => { console.warn('Hero card unavailable', error); return null; });
-// G8L-211 野外的天翼主角（odin-hero-field.mjs）：第一次開沉浸時才載；之後只在舞台每格的回呼裡看，沒有自己的計時器
+// G8L-211 野外與城裡的天翼角色（odin-hero-field.mjs）：第一次全開奧丁之眼時才載；之後只在舞台每格的回呼裡看，沒有自己的計時器
 const openNpcTalk = async options => (await import('./odin-npc-chat.mjs')).openNpcChat({ ...options, voiceMs: chatCapabilities?.npcChat?.voiceMs, // G8L-211 和 NPC 聊天
   post: (body, headers) => api('/api/social/npc', { ...appCommandScope(Number(lastState?.character?.charId)), method: 'POST', headers: headers ?? { 'content-type': 'application/json' }, body: headers ? body : JSON.stringify(body) }) });
-const npcTalk = { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, open: openNpcTalk,
+const npcTalk = { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, list: () => Object.keys(chatCapabilities?.npcChat?.npcs ?? {}), open: openNpcTalk,
   hi: id => { const lore = chatCapabilities?.npcChat?.lore, v = lore?.hi?.[id], t = Date.now(); return v && t >= v.at && t < lore.until ? v : null; } }; // 今日見聞的招呼
-let odinHeroFieldLoad = null;
+let odinHeroFieldLoad = null, odinHeroField = null, odinGreetBar = null; // 路過的和居民一次只有一個人找玩家
 function loadOdinHeroField() {
-  odinHeroFieldLoad ??= Promise.all([import('./odin-hero-field.mjs'), loadOdinRblStage(), loadHeroCardFiles()]).then(([{ mountHeroField }, stage, files]) => mountHeroField({ stage, ...files, chat: npcTalk, charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId) }))
+  odinHeroFieldLoad ??= Promise.all([import('./odin-hero-field.mjs'), loadOdinRblStage(), loadHeroCardFiles()]).then(([{ mountHeroField }, stage, files]) => { odinHeroField = mountHeroField({ stage, ...files, chat: npcTalk, residents: () => odinGreetBar?.spoke() ?? -Infinity, charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId) }); })
     .catch(error => { odinHeroFieldLoad = null; console.warn('Odin hero field unavailable', error); });
 }
 function loadOdinExplore() {
+  loadOdinHeroField();
   // G8L-211 W3 (odin-fullscreen.mjs): the fully open eye's full-screen button, turn buttons, photo and video of Legacy's canvas.
   odinFullscreenLoad ??= import('./odin-fullscreen.mjs').then(({ createOdinFullscreen }) => createOdinFullscreen({ win: $('#log')?.closest('.combat-window'),
     canvas: () => odinRblStage?.canvas ?? null, drawn: fn => odinRblStage.drawn(fn), left: () => { odinRblStage?.cameraReset?.(); setMusicImmersive(false); pageUncovered(); }, entered: pageCovered,
-    immersive: on => { odinRblStage.immersive(on); setMusicImmersive(on); if (on) loadOdinHeroField(); }, sound: pageAudioCopy, drone: () => odinRblStage?.drone?.() ?? null })).catch(error => { odinFullscreenLoad = null; console.warn('Odin full screen unavailable', error); });
+    immersive: on => { odinRblStage.immersive(on); setMusicImmersive(on); }, sound: pageAudioCopy, drone: () => odinRblStage?.drone?.() ?? null })).catch(error => { odinFullscreenLoad = null; console.warn('Odin full screen unavailable', error); });
   odinExploreLoad ??= import('./odin-explore.mjs').then(({ createOdinExplore }) => {
     odinExplore = createOdinExplore({ win: $('#log')?.closest('.combat-window'), charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId),
       viewerToken: () => globalThis.stateWriter?.token() ?? '', mapName: code => mapDisplayName(code), storage: globalThis.localStorage,
@@ -1476,9 +1478,9 @@ function loadOdinExplore() {
     odinExplore.room(odinInRoom, ROOM_STICK_TEXT);
     odinExplore.mapLoading(odinMapLoading);
     // G8L-211 NPC 主動打招呼（odin-greet-bar.mjs）：城裡會生活的 NPC 跑來說一句話，玩家回一個表情；只在這支手機演
-    void Promise.all([import('./odin-greet-bar.mjs'), loadOdinRblStage(), loadHeroCard()]).then(([{ mountGreetBar }, stage, card]) => { if (stage?.greet) mountGreetBar({ card, attach: stage.greet, send: key => void globalThis.ChatEmotes?.picker?.send(key),
+    void Promise.all([import('./odin-greet-bar.mjs'), loadOdinRblStage(), loadHeroCard()]).then(([{ mountGreetBar }, stage, card]) => { if (stage?.greet) odinGreetBar = mountGreetBar({ card, attach: stage.greet, send: key => void globalThis.ChatEmotes?.picker?.send(key),
       chat: npcTalk,
-      allowed: () => odinExploreField?.allowed === true && !odinInRoom && !odinMapLoading && !odinRblStage?.drone?.() }); }).catch(error => console.warn('Odin greeting unavailable', error));
+      allowed: () => odinExploreField?.allowed === true && !odinInRoom && !odinMapLoading && !odinRblStage?.drone?.() && odinHeroField?.quiet() !== false }); }).catch(error => console.warn('Odin greeting unavailable', error));
   }).catch(error => { odinExploreLoad = null; console.warn('Odin explore unavailable', error); });
 }
 // G8L-211 explore minimap (odin-minimap.mjs): Legacy's MiniMap in the eye's top-left corner while fully open, drawn in the stage's frame; the map
@@ -4741,9 +4743,11 @@ async function enterGameUnguarded(latencyTrace = null, intent = captureClassicAc
   applyChatReadiness(false, '正在同步對話紀錄');
   selectChatChannel(currentChatChannel);
   selectChatSendChannel(currentChatSendChannel);
+  // A read that timed out goes out once more: the page's own work (the stage's shaders) can hold the main thread past the limit though the server answered.
+  const twice = read => read().catch(error => { if (!intent.isCurrent() || entryErrorMessage(error) !== LOGIN_DOWN_MESSAGE) throw error; return read(); });
   await Promise.all([
-    reportWebPresence(ObservationInterest.COMBAT_PAGE, false, GAME_ENTRY_TIMEOUT_MS),
-    loadGameEntryLeanState(latencyTrace, intent),
+    twice(() => reportWebPresence(ObservationInterest.COMBAT_PAGE, false, GAME_ENTRY_TIMEOUT_MS)),
+    twice(() => loadGameEntryLeanState(latencyTrace, intent)),
   ]);
   if (!intent.isCurrent()) return;
   // RETIRE: persistent-life has no mounted player window; do not resurrect its automatic HTTP read.

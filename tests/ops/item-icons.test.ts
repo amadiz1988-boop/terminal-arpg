@@ -72,7 +72,10 @@ test('同一索引服務道具編號、原廠鍵與 PNG 雜湊，缺件不冒用
     expect((await request('/ro/client/rbl/item/999999999.png')).handled).toBe(false);
     const custom = [...icons.paths].find(([, path]) => path.startsWith('/api/gacha/assets/'))!;
     const redirect = await request(`/ro/client/rbl/item/${custom[0]}.png`);
-    expect(redirect.response.writeHead).toHaveBeenCalledWith(302, expect.objectContaining({ location: custom[1], 'cache-control': 'private, no-store' }));
+    expect(redirect.response.writeHead).toHaveBeenCalledWith(302, expect.objectContaining({ 'cache-control': 'private, max-age=86400' }));
+    // G8L-211 C18: the private picture is asked by the hash of its bytes (the record's), so the browser keeps it.
+    const row = (JSON.parse(readFileSync(new URL('../../docs/project-control/world-tree-gacha-v1-private-assets.json', import.meta.url), 'utf8')).files as Array<{ path: string; sha256: string }>).find(f => custom[1] === '/api/gacha/assets/' + f.path)!;
+    expect(redirect.response.writeHead.mock.calls[0][1].location).toBe(`${custom[1]}?v=${row.sha256.slice(0, 16)}`);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

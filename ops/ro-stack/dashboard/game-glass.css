@@ -1039,11 +1039,10 @@ button.hero-talk.hero-talk:active { transform: none; } button.hero-talk.hero-tal
 .odin-chat-dots i:nth-child(2) { animation-delay: 0.16s; } .odin-chat-dots i:nth-child(3) { animation-delay: 0.32s; }
 @keyframes odin-chat-dot { 0%, 60%, 100% { opacity: 0.35; transform: none; } 30% { opacity: 1; transform: translateY(-4px); } }
 .odin-chat-note { margin: 0; color: var(--lg-ink-soft); font-size: 13px; line-height: 1.4; } .odin-chat-note[hidden] { display: none; }
-.odin-chat-asks { display: flex; gap: 8px; } .odin-chat-asks[hidden] { display: none; } /* 備用對話的三顆話題鈕；在橫幅裡自成一排，臉往上讓 */
+.odin-chat-asks { display: flex; gap: 8px; } .odin-chat-asks[hidden] { display: none; } /* 備用對話的三顆話題鈕；在橫幅裡自成一排 */
 .odin-chat .odin-chat-asks .lg-key { flex: 1 1 0; min-width: 0; height: 44px; padding: 0 4px; font-size: 13px; line-height: 1.2; white-space: normal; } .odin-chat-asks[data-off="yes"] .lg-key { opacity: 0.5; }
 .odin-chat .odin-chat-mic[hidden] { display: none; }
-.hc-chat .odin-chat > .odin-chat-asks { grid-area: 4 / 1 / auto / 3; margin-top: 8px; } .hc-chat .odin-chat > .odin-chat-asks:not([hidden]) + form { grid-row: 5; }
-.hc-chat:has(.odin-chat-asks:not([hidden])) { max-height: calc(33.3dvh + 52px); } .hc-chat:has(.odin-chat-asks:not([hidden])) .hc-face { bottom: 118px; }
+.hc-chat .odin-chat > .odin-chat-asks { margin-top: 8px; }
 .odin-chat form { display: flex; gap: 8px; align-items: center; }
 .odin-chat .lg-field { position: relative; flex: 1; min-width: 0; height: 46px; background: rgb(5 11 26 / 55%); } .odin-chat .lg-field input { box-sizing: border-box; width: 100%; height: 100%; padding: 0 14px; border: 0; outline: 0; background: none; font-size: 16px; }
 .odin-chat .lg-key { flex: none; height: 46px; padding: 0 16px; font-size: 15px; font-weight: 700; } .odin-chat .lg-key:disabled { opacity: 0.45; }
@@ -1057,6 +1056,8 @@ button.hero-talk.hero-talk:active { transform: none; } button.hero-talk.hero-tal
 .odin-explore-hintrow { position: absolute; left: 0; bottom: 132px; display: flex; align-items: flex-end; gap: 6px; pointer-events: none; } /* R41 整合：提示列不接手指（main #809 浮動搖桿從畫面左下按起），只有「?」鈕接 */
 .odin-explore-hint { box-sizing: border-box; width: max-content; max-width: calc(100vw - 130px - env(safe-area-inset-left) - env(safe-area-inset-right)); /* 右側 64px 留給空拍機按鈕欄（44px 鈕＋10px 邊）：提示字換行，不壓到鈕 */ padding: 4px 10px; border-radius: 12px; background: rgb(0 0 0 / 70%); color: #fff; font-size: 13px; pointer-events: none; }
 .odin-explore-hint[hidden] { display: none; }
+.odin-explore-hint { animation: explore-hint-out .6s 8s forwards; } /* 看 8 秒就淡出；沒動手也不會一直擋著 */
+@keyframes explore-hint-out { to { opacity: 0; visibility: hidden; } }
 .odin-explore-help { pointer-events: auto; flex: none; width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 1px solid rgb(255 255 255 / 55%); background: var(--glass-chip-fill); color: #fff; font: 600 14px/1 var(--glass-font, system-ui); pointer-events: auto; touch-action: manipulation; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .odin-explore-help[hidden] { display: none; }
 /* G8L-211 chat room P1 (mock p1-mock-*-stick): in a room the ring stays as a locked, dashed ring and says why (rAthena pc_cant_act); no knob. */

@@ -17,7 +17,7 @@ const pick = [];
 const add = (prefix, dir, rel) => pick.push({ path: prefix + '/' + rel.replaceAll('\\', '/'), file: path.join(dir, rel) });
 for (const f of ['manifest.json', 'manifest-r2.json', 'pools.json']) add('gods', roots.gods, f);
 for (const f of fs.readdirSync(path.join(roots.gods, 'films'))) if (/^god-\d-[a-z]+(-poster(-r2)?\.jpg|(-r2)?\.mp4)$/.test(f)) add('gods', roots.gods, 'films/' + f);
-for (const f of fs.readdirSync(path.join(roots.gods, 'item-icons'))) if (/(\.png|-72\.webp)$/i.test(f)) add('gods', roots.gods, 'item-icons/' + f);
+for (const f of fs.readdirSync(path.join(roots.gods, 'item-icons'))) if (/(\.png|-(72|288)\.webp)$/i.test(f)) add('gods', roots.gods, 'item-icons/' + f);
 add('exchange', roots.exchange, 'manifest.json');
 for (const f of fs.readdirSync(path.join(roots.exchange, 'films'))) if (/^exchange-.*(-poster\.jpg|\.mp4)$/.test(f)) add('exchange', roots.exchange, 'films/' + f);
 for (const f of fs.readdirSync(roots.hub)) if (/^(god|sin)-[1-7]\.webp$/.test(f)) add('hub', roots.hub, f); // World Tree home cards (scripts/gen-service-thumbs.mjs)
