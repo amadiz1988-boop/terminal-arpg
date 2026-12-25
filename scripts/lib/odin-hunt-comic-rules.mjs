@@ -19,6 +19,20 @@ function comicHunt(mod, ms, o = {}) {
 const runs = frames => { const list = []; let cur = null; for (const f of frames) { if (f.out?.comic) { if (!cur) list.push(cur = []); cur.push(f); } else cur = null; } return list; };
 
 export const COMIC_RULES = [
+  ['分格照身高拍臉（中控 12/25：拍主角會拍到腳）：圖高 1.6 格以上的，拍單隻的小格對準身高四分之三、鏡頭同步抬高；矮怪、過肩、仰看不變；導演給的是那一隻自己的身高', (director, comic) => {
+    const cast = tall => ({ hero: [0, 0, 5], foe: [0, 3, 5], next: [3, 3, 5], by1: [-3, 3, 5], by2: [-3, 0, 5], tall }), old = Object.keys(comic.ROLES).map(r => [r, comic.roleView(r, cast(undefined))]);
+    for (const [role, was] of old) {
+      assert.deepEqual(comic.roleView(role, cast(() => 1.1)), was, `${role} 矮怪不變`); const now = comic.roleView(role, cast(k => (k === comic.ROLES[role].at ? 2.6 : 1.1)));
+      if (!['preyEyes', 'preyFace', 'nextFace', 'by1', 'by2'].includes(role)) { assert.deepEqual(now, was, `${role} 不變`); continue; }
+      assert.ok(Math.abs(now.aim[2] - 5 - 1.95) < 1e-9, `${role} 看的高度 ${now.aim[2] - 5}`); assert.ok(Math.abs((now.eye[2] - now.aim[2]) - (was.eye[2] - was.aim[2])) < 1e-9, `${role} 鏡頭沒有跟著抬`);
+    }
+    const TALL = 2.4, w = comicHunt(director, 240000, { smooth: true, kinds: [2, 1], body: j => (j === 'hero' ? [0.7, 2.6] : j === 1 ? [0.7, TALL] : [0.5, 1]) }), n = { high: 0, low: 0, by: 0 }; // 單號高、雙號矮
+    for (const f of w.frames) for (const p of f.out?.comic?.panels ?? []) {
+      if (!p.view || f.out.comic.beat === 'merge') continue; const z = p.view.aim[2], high = Math.abs(z - TALL * 0.75) < 0.01; // 合回時導演已經換下一隻
+      if (p.role.startsWith('prey')) { n[f.d.foe % 2 ? 'high' : 'low']++; assert.equal(high, f.d.foe % 2 === 1, `${p.role} 第 ${f.d.foe} 隻看 ${z}`); } else if (/^by/.test(p.role) && high) n.by++;
+    }
+    assert.ok(n.high > 20 && n.low > 20 && n.by > 20, JSON.stringify(n));
+  }],
   ['分格版型（使用者 12/08 23:20 不准等大）：直橫各 2～5 格都有；每個版型主角格是第 0 格、最大、≥45%、含左上角；第二大 ≤ 主角格 0.85 倍；格鋪滿整個畫面；角色都有機位', (director, comic) => {
     const L = comic.LAYOUTS;
     for (const land of [false, true]) for (const n of [2, 3, 4, 5]) assert.ok(Object.values(L).some(x => x.land === land && x.n === n), `${land ? '橫' : '直'}式缺 ${n} 格`);
