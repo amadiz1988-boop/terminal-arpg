@@ -455,7 +455,7 @@ export function createHuntDirector({ hero, entity, selfId, mobs = () => [], grou
   function startComic(now) {
     const h = pos('hero'), next = bystander(h), land = aspect() > 1.2;
     const others = mobs().filter(m => m.id !== foe && m.id !== next && flat(h, m.position) <= 12).sort((a, b) => flat(h, a.position) - flat(h, b.position)).slice(0, 2);
-    const ids = { foe, next, by1: others[0]?.id ?? null, by2: others[1]?.id ?? null }, cast = () => ({ hero: pos('hero'), foe: pos(ids.foe), next: pos(ids.next), by1: pos(ids.by1), by2: pos(ids.by2) });
+    const ids = { foe, next, by1: others[0]?.id ?? null, by2: others[1]?.id ?? null }, cast = () => ({ hero: pos('hero'), foe: pos(ids.foe), next: pos(ids.next), by1: pos(ids.by1), by2: pos(ids.by2), tall: k => bulk(ids[k])[1] });
     const c0 = cast(), seen = {};
     // 這一格排得出來：錨點都在、機位不在不可走格上、要看的主體都看得見（入框＝真的看得見）。主格是現在的鏡頭，一定排得出來。
     const can = role => role === 'main' || (seen[role] ??= (() => { const v = roleView(role, c0, side), ok = Boolean(v) && walkable(Math.round(v.eye[0]), Math.round(v.eye[1])) && ROLES[role].subj.every(k => c0[k] && sees(v.eye, up(c0[k], 0.5)));
