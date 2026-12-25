@@ -21,8 +21,8 @@ export function lateChoice(search = globalThis.location?.search ?? '', store = n
 }
 
 // amount()：畫質平衡器給幾成（odin-balance.mjs glow），0 就整段不做。gain：{ spill 照亮, glow 泛光 }
-export function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, SpriteRenderer = null, gain, active, amount, soft = false, late = lateChoice() }) { // soft：亮的地方少加一點（城鎮質感）
-  const [emitP, lateP, blurP, spillP] = [EMIT_FS, EMIT_LATE_FS, BLUR_FS, soft ? softSpill(SPILL_FS) : SPILL_FS].map(fs => WebGL.createShaderProgram.call(WebGL, gl, QUAD_VS, fs)); // 裝的時候（logo 期間）編一次；以前每次重新登記（換圖、斷線重連、切背景回來）的第一格重編（FPS-1）
+export function installLightPass({ gl, glState, WebGL, PostProcess, EffectManager, SpriteRenderer = null, gain, active, amount, soft = null, late = lateChoice() }) { // soft：{ on(), gain }，那幾張圖亮的地方少加一點（城鎮質感），兩支都在裝的時候編好
+  const [emitP, lateP, blurP, hardP, softP] = [EMIT_FS, EMIT_LATE_FS, BLUR_FS, SPILL_FS, ...(soft ? [softSpill(SPILL_FS)] : [])].map(fs => WebGL.createShaderProgram.call(WebGL, gl, QUAD_VS, fs)); // 裝的時候（logo 期間）編一次；以前每次重新登記（換圖、斷線重連、切背景回來）的第一格重編（FPS-1）
   const mode = { late }; let now = late; // now：這一格用哪一種，一格開始時才換（兩種的小圖不一樣）
   let quad = null, targets = null, on = false, frameFx = -1, frames = 0;
   // FPS-4 b（12/23）：沒有會發光的特效活著就整段不做（以前最後一個特效加進來之後還跑 4 秒，每格多一整張合成；煙囪一直冒煙的地圖從來不停）。alive：角色之後那層還沒演完的特效。
@@ -151,7 +151,7 @@ export function installLightPass({ gl, glState, WebGL, PostProcess, EffectManage
     gl.useProgram(lateP); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, input); gl.uniform1i(lateP.uniform.uScene, 1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.light.tex); gl.uniform1i(lateP.uniform.uLight, 0); draw(lateP);
   }
   const Module = {
-    program: () => spillP,
+    program: () => hardP,
     isActive: () => {
       if (shot) settle(); if (mode.late !== now) { now = mode.late; free(); half = true; } // 換算法：這一格就重算，不會閃一格沒有光
       frames++; const want = Boolean(active()); half = on && !half; if (!half) lit = glowing(); on = want && amount() > 0 && lit; if (!want) free(); return on; // 沒有特效了才放掉暫存；平衡器收到 0 的留著，回來那一格不重配
@@ -171,11 +171,11 @@ export function installLightPass({ gl, glState, WebGL, PostProcess, EffectManage
         }
       }
       PostProcess.beforeRenderPass(g, out);
-      g.useProgram(spillP);
+      const mild = soft?.on() === true, spillP = mild ? softP : hardP, G = mild ? soft.gain : gain; g.useProgram(spillP);
       g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, input); g.uniform1i(spillP.uniform.uScene, 0);
       g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, T ? T.wide.tex : input); g.uniform1i(spillP.uniform.uWide, 1);
       g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, T ? T.glow.tex : input); g.uniform1i(spillP.uniform.uGlow, 2);
-      g.uniform2f(spillP.uniform.uGain, T ? gain.spill * amount() : 0, T ? gain.glow * amount() : 0);
+      g.uniform2f(spillP.uniform.uGain, T ? G.spill * amount() : 0, T ? G.glow * amount() : 0);
       draw(spillP);
       g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_2D, null); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, null); g.activeTexture(g.TEXTURE0);
       PostProcess.afterRenderPass(g);

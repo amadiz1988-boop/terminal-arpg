@@ -59,7 +59,8 @@ export const GROUND_UPLOAD_SWAPS = Object.freeze([
   // phone-std A2：一個面 4 點、每點 36 位元組＋編號（odin-rbl-worker-loads.mjs packGround）
   [/let _buffer = null;/, 'let _buffer = null, _g8lIndex = null, _g8lUv = null, _g8lChunks = null, _g8lVao = null, _g8lWhole = false, _g8lUse = null, _g8lAtlas = null;'],
   // C8：地面貼圖全都沒洞（_g8lWhole，去背時順便看過，odin-rbl-textures.mjs）、沉浸時，換成不會丟點的那一份程式畫（odin-map-chunks.mjs plainOf）；用哪一份由 odin-gfx.mjs 每格說（g8lUse）
-  [/_program = WebGL\.createShaderProgram\(gl, _vertexShader, _fragmentShader\);/, '_program = WebGL.createShaderProgram(gl, _vertexShader, _fragmentShader);\n\t\t_program.g8lMake = () => WebGL.createShaderProgram(gl, _vertexShader, _fragmentShader, true);'],
+  [/if \(!_program\) \{/, 'if (!_program || _program.g8lStale?.()) { // 光影包那幾張圖和別的圖各一份（odin-gfx.mjs）'],
+  [/_program = WebGL\.createShaderProgram\(gl, _vertexShader, _fragmentShader\);/, '_g8lUse = null;\n\t\t_program = WebGL.createShaderProgram(gl, _vertexShader, _fragmentShader);\n\t\t_program.g8lMake = () => WebGL.createShaderProgram(gl, _vertexShader, _fragmentShader, true);'],
   [/const uniform = _program\.uniform;\n\tconst attribute = _program\.attribute;\n\n\tgl\.useProgram\(_program\);/, 'const { uniform, attribute } = (_g8lUse ??= _program);\n\n\tgl.useProgram(_g8lUse);'],
   [/let loaded = 0;\n/, 'let loaded = 0, g8lWhole = true;\n\t_g8lWhole = false;\n'],
   [/if \(\+\+loaded === count\) \{\n/, 'g8lWhole &&= success && this.g8lWhole === true;\n\t\tif (++loaded === count) {\n\t\t\t_g8lWhole = g8lWhole;\n'],
@@ -129,6 +130,7 @@ export const modelShaders = { name: 'g8l-model-glsl', transform(code, id) {
 export const CHUNK_SWAPS = Object.freeze({
   'Renderer/Map/AnimatedModels.js': [`import { createChunks as g8lCreateChunks, cutAnimated as g8lCutAnimated } from '../../../../odin-map-chunks.mjs';\nimport G8lCamera from '../Camera.js';\n`, [
     [/\t\/\/ Upload static geometry buffer once with gl\.STATIC_DRAW\n/, '\tanimModel.g8lChunks = g8lCreateChunks(g8lCutAnimated(animModel, Object.values(textureGroups)));\n\tanimModel.g8lTexture = b => animModel.textureObjects[meshInfos[b].textureIdx];\n\n\t// Upload static geometry buffer once with gl.STATIC_DRAW\n'],
+    [/if \(!_program\) \{(?=\n\t\tinit\(gl\);\n\t\}\n\n\t\/\/ Deserialize)/, 'if (!_program || _program.g8lStale?.()) { // 同 Ground.js'],
     [/function drawModels\(gl\) \{/, 'function drawModels(gl, g8lPick) {'],
     // 審查第 21 條：原廠每個動畫刻（每秒 26 次）把每一座的矩陣全部重算、整張重傳（普隆德拉 1,838 個、118 KB），看不看得到都一樣。改成先記下是哪個時間點，真的要畫（或詢問）到它才算；算的是同一個時間點，畫面一模一樣
     [/\tmodel\.lastFrame = frame;\n/, '\tmodel.lastFrame = frame;\n\tmodel.g8lDue = true;\n\tif (force) {\n\t\tg8lPose(gl, model);\n\t}\n}\n\nfunction g8lPose(gl, model) {\n\tif (!model.g8lDue) {\n\t\treturn;\n\t}\n\n\tmodel.g8lDue = false;\n\tconst frame = model.lastFrame;\n'],

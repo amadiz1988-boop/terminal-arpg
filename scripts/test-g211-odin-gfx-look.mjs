@@ -1,5 +1,5 @@
-// G8L-211 城鎮質感（odin-gfx-look.mjs，?look=town，預設關）。
-// 1) 開關：預設全關、網址可單獨開、記在裝置上。2) 關著：畫面增強的每個 GL 呼叫和完全沒說這件事時相同，光、著色器文字、霧原樣。
+// G8L-211 城鎮質感（odin-gfx-look.mjs；使用者 12/25 看過，預設開，只在 LOOK_PACK.maps 那幾張城鎮）。
+// 1) 開關：預設開、?look=old 退回、網址可單獨開、記在裝置上；別的地圖用原本那份著色器。退回舊畫面的順序在 test-g211-odin-gfx-world.mjs。2) 關著：畫面增強的每個 GL 呼叫和完全沒說這件事時相同，光、著色器文字、霧原樣。
 // 3) 著色器錨點都在（拿打包替換後的真原文）：錨點不見會悄悄照舊畫，所以要驗真的換了。4) 陰天不加重明暗；時段權重連續、加起來是 1。5) 凹凸小圖：圖集換了才算、高清貼圖包一格放大一倍時照樣算對格。
 // 不驗畫面與毫秒：對照圖與成本在 g211-town-look/REPORT.md。
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ import { groundVsFill, modelGlslFill } from './gen-odin-rbl-bundle.mjs';
 import { gfxCallLog } from './lib/odin-gfx-test-rig.mjs';
 import { LAY_FS } from '../ops/ro-stack/dashboard/odin-actor-shadow.mjs';
 import { createActorLook } from '../ops/ro-stack/dashboard/odin-gfx-actor.mjs';
-import { injectGround, injectModels, injectModelsVs, SPILL_FS, worldOn } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { covers, injectGround, injectModels, injectModelsVs, LOOK_PACK, SPILL_FS, texOn, worldOn } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { createStone, farAir, heroDepth, hourOf, LOOK, lookGround, lookLight, lookModels, lookOf, lookRead, NONE, PARTS, softSpill } from '../ops/ro-stack/dashboard/odin-gfx-look.mjs';
 import { worldGround, worldModels, worldRead } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
 import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
@@ -20,11 +20,27 @@ const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard'), bundled = a
 const box = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 const TOWN = lookOf('?look=town', box());
 
-void test('開關：預設全關；town 全開；可以單獨開；記在裝置上，off 收掉；開著就連光影包一起開', () => {
-  assert.equal(lookOf('', box()).on, false); assert.deepEqual(PARTS.map(k => Boolean(NONE[k])), PARTS.map(() => false)); assert.deepEqual(PARTS.map(k => TOWN[k]), PARTS.map(() => true));
-  const one = lookOf('?look=stone', box()); assert.deepEqual(PARTS.filter(k => one[k]), ['stone']); assert.equal(one.on, true);
-  const s = box(); lookOf('?look=town', s); assert.equal(lookOf('', s).on, true); assert.equal(worldOn('', s), true); lookOf('?look=off', s); assert.equal(lookOf('', s).on, false); assert.equal(worldOn('', s), false);
-  assert.equal(lookOf('?look=%20亂打', box()).on, false);
+void test('開關：預設開，只有那幾張城鎮；?look=old 整套退回、記在裝置上，new 再打開；可以單獨開；光影包與貼圖包跟著同一份名單', () => {
+  assert.equal(LOOK_PACK.on, true); assert.deepEqual(PARTS.map(k => lookOf('', box())[k]), PARTS.map(() => true)); assert.deepEqual(PARTS.map(k => TOWN[k]), PARTS.map(() => true)); assert.deepEqual(PARTS.map(k => Boolean(NONE[k])), PARTS.map(() => false));
+  const one = lookOf('?look=stone', box()); assert.deepEqual(PARTS.filter(k => one[k]), ['stone']); assert.equal(one.on, true); assert.equal(lookOf('?look=%20亂打', box()).on, false);
+  for (const where of [worldOn, texOn]) {
+    const s = box(); assert.equal(where('', s), LOOK_PACK.maps); assert.equal(where('?look=old', s), false); assert.equal(where('', s), false, '記住了'); assert.equal(lookOf('', s).on, false); assert.equal(where('?look=new', s), LOOK_PACK.maps); assert.equal(where('', s), LOOK_PACK.maps);
+    const key = where === worldOn ? 'bake' : 'tex'; assert.equal(where(`?${key}=old`, box()), false); assert.equal(where(`?${key}=new`, box()), true, '指名要的：每一張都用');
+  }
+  for (const map of ['prontera', 'izlude', 'geffen', 'payon', 'pay_arche']) assert.equal(covers(LOOK_PACK.maps, map), true, map); for (const map of ['g8l_hub', 'prt_fild08', 'prt_fild05', 'pay_dun00', 'prontera2', '', undefined]) assert.equal(covers(LOOK_PACK.maps, map), false, `${map}`);
+  assert.equal(covers(true, 'prt_fild08'), true); assert.equal(covers(false, 'prontera'), false);
+});
+
+// 一頁裡換來換去：Ground.js 的 init 照打包後的寫法（gen-odin-rbl-bundle.mjs：沒有、或不是這張圖要的那一份，才重編）
+void test('只在城鎮：別的地圖用的是原本那份著色器（一個字不差）、角色受光關；進城換新的那份；來回只編一次；設定改舊就整頁都是原本的', () => {
+  const walk = options => {
+    const built = [], view = { currentMap: '' }, relief = { on: true, maps: LOOK_PACK.maps, bind() {}, onMap() {}, step() {}, k: [0, 0, 0] }, seen = []; let WebGL = null, Ground = null, prog = null;
+    gfxCallLog(o => { WebGL = o.WebGL; const make = WebGL.createShaderProgram; WebGL.createShaderProgram = (g, vs, fs) => { built.push(fs); return Object.assign(make(g, vs, fs), { fs }); }; Ground = o.Ground; Ground.init = () => { if (!prog || prog.g8lStale?.()) prog = WebGL.createShaderProgram(null, o.sources.groundVs, o.sources.groundFs); }; const gfx = installGfx({ ...o, MapRenderer: view, relief, ...options }); o.gfx = gfx; return gfx; });
+    for (const map of ['prt_fild08.gat', 'prontera.gat', 'g8l_hub.gat', 'geffen.rsw', 'prt_fild08.gat']) { view.currentMap = map; const n = built.length; Ground.init(null, {}); seen.push({ fs: prog.fs, made: built.length - n, relief: relief.on, prog }); Ground.free?.(null); }
+    return seen;
+  }, on = walk({ packs: LOOK_PACK.maps, look: TOWN }), off = walk({ packs: false, look: NONE });
+  assert.deepEqual(on.map(x => x.fs.includes('uG211Stone')), [false, true, false, true, false]); assert.deepEqual(on.map(x => x.relief), [false, true, false, true, false]); assert.equal(on[0].fs, off[0].fs); assert.ok(off.every(x => x.fs === off[0].fs));
+  assert.deepEqual(on.map(x => x.made), [0, 1, 0, 0, 0], '每一份只編一次（原本那份 gfxCallLog 開頭編過）'); assert.equal(on[1].prog, on[3].prog); assert.equal(on[0].prog, on[4].prog);
 });
 
 void test('關著：每一個 GL 呼叫都和沒說這件事時相同；光、地面著色器原樣', () => {
@@ -38,7 +54,7 @@ void test('著色器的錨點都在：地面、房屋（每一疊都帶縮小的
   const [gVs, gFs, mVs, mFs] = await Promise.all([['Map/Ground.vs.raw.js', groundVsFill], ['Map/Ground.fs.raw.js'], ['Effects/Shaders/GLSL/Models.vs.raw.js', s => modelGlslFill('Renderer/Effects/Shaders/GLSL/Models.vs.raw.js', s)], ['Effects/Shaders/GLSL/Models.fs.raw.js', s => modelGlslFill('Renderer/Effects/Shaders/GLSL/Models.fs.raw.js', s)]].map(([f, fill = s => s]) => bundled(f, fill)));
   const g = worldGround(injectGround(gVs, gFs)).fs, ground = lookGround(g, TOWN); assert.match(ground, /uniform sampler2D uG211Stone;/); assert.match(ground, /vec2 st = g211Stone\(vG211Pos\)/); assert.equal(lookGround(g, NONE), g);
   const m = worldModels({ vs: injectModelsVs(mVs), fs: injectModels(mFs) }).fs, models = lookModels(m); assert.match(models, /uniform vec2 uG211Far;/); assert.equal(models.match(/texture\(uG8lStack\[\d\], p, far\)/g).length, STACK.most); assert.doesNotMatch(models, /uG8lStack\[\d\], p\)/);
-  assert.match(lookRead(worldRead(LAY_FS)), /uG211SunD\.w - uG211SunD\.y\) \/ \(1\.0 \+ uG211SunD\.w\), k, 1\.0\)/); assert.match(lookRead(worldRead(LAY_FS)), /0\.75 \* all/);
+  assert.match(lookRead(worldRead(LAY_FS)), /uG211SunD\.w - uG211SunD\.y\) \/ \(1\.0 \+ uG211SunD\.w\), uG211Flat\), k, 1\.0\)/); assert.match(lookRead(worldRead(LAY_FS)), /0\.75 \* all\), uG211Flat\)/); assert.match(lookRead(worldRead(LAY_FS)), /uniform float uG211Flat;/);
   assert.match(softSpill(SPILL_FS), /top \* top/); assert.equal(lookGround('沒有錨點', TOWN), null); assert.equal(lookModels('沒有錨點'), null); assert.equal(softSpill('沒有錨點'), '沒有錨點'); // 錨點不見：呼叫的地方用回原本那支
 });
 

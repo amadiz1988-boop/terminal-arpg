@@ -16,27 +16,31 @@ export const BAKE_MANIFEST = `${BAKE_ROOT}manifest.json?v=95252d31fdff`; // 內�
 export const bakeImageUrl = entry => `${BAKE_ROOT}${entry.file}?v=${String(entry.sha256).slice(0, 12)}`;
 // 世界光影包（odin-gfx-world.mjs；樣品，預設關）。放在這裡：背景載圖（odin-rbl-worker-loads.mjs）、開場預載（opening-preload.mjs）、舞台要用同一份開關與網址。wide：長邊超過幾格的大面不合併頂點
 export const WORLD_PACK = Object.freeze({ on: false, wide: 4, files: Object.freeze(['sun', 'ind', 'atlas', 'verts']) });
-// 這支裝置要不要用：網址加 ?bake=new 打開、?bake=old 關掉（記住，之後不用再加；做法同 odin-glass.mjs leanChoice）；沒選過就照 WORLD_PACK.on
+// 這張圖用不用：where＝false 都不用、true 每張都用、名單＝只有這幾張
+export const covers = (where, map) => where === true || (Array.isArray(where) && where.includes(map));
+// 這支裝置哪幾張圖要用（covers）：網址加 ?bake=new 每張都用、?bake=old 都不用（記住，之後不用再加；做法同 odin-glass.mjs leanChoice）；沒選過就照 WORLD_PACK.on
 export function worldOn(search = globalThis.location?.search ?? '', store = null) {
   let q = null, own = null; try { own = q = new URLSearchParams(search).get('bake'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
   try { if (q === 'old' || q === 'new') store.setItem('g8l-bake', q); else q = store.getItem('g8l-bake'); } catch { /* 存不了：只照網址 */ }
-  return q === 'new' || (own !== 'old' && lookOf(search, store).on) || (q !== 'old' && WORLD_PACK.on); // 城鎮質感疊在光影包上：開它就一起開
+  return q === 'new' || (q !== 'old' && WORLD_PACK.on) || (own !== 'old' && lookOf(search, store).on && LOOK_PACK.maps); // 城鎮質感疊在光影包上：那幾張圖一起開
 }
-// 城鎮質感（odin-gfx-look.mjs）：網址 ?look=town 全開、?look=off 關、?look=sun,stone 只開幾件（記住，同 worldOn）。放在這裡：開場預載也要知道會用到光影包
+// 城鎮質感（odin-gfx-look.mjs；使用者 12/25 看過對照圖：「新的很好，用新的就好了」）：預設開，只在 maps 這幾張生效——原廠標成城鎮的（rAthena npc/mapflag/town.txt）裡面有光影包的。世界樹也標了城鎮，但使用者還沒看過它的新樣子，先不放。
+// 網址 ?look=old 整套退回舊畫面、?look=new 再打開、?look=sun,stone 只開幾件（記住，同 worldOn）。放在這裡：開場預載也要知道會用到光影包
+export const LOOK_PACK = Object.freeze({ on: true, maps: Object.freeze(['prontera', 'izlude', 'geffen', 'payon', 'pay_arche']) });
 export const PARTS = Object.freeze(['sun', 'tone', 'stone', 'depth', 'skill', 'lamp']), NONE = Object.freeze({ on: false });
 export function lookOf(search = globalThis.location?.search ?? '', store = null) {
   let q = null; try { q = new URLSearchParams(search).get('look'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
   try { if (q !== null) store.setItem('g8l-look', q); else q = store.getItem('g8l-look'); } catch { /* 存不了：只照網址 */ }
-  const some = q === 'town' ? PARTS : String(q ?? '').split(',').filter(k => PARTS.includes(k)); return some.length ? Object.freeze({ on: true, ...Object.fromEntries(some.map(k => [k, true])) }) : NONE;
+  const some = q === 'town' || q === 'new' || (q === null && LOOK_PACK.on) ? PARTS : String(q ?? '').split(',').filter(k => PARTS.includes(k)); return some.length ? Object.freeze({ on: true, ...Object.fromEntries(some.map(k => [k, true])) }) : NONE;
 }
 export const worldOf = entry => { const w = entry?.world; return w?.v === 4 && WORLD_PACK.files.every(k => typeof w[k]?.file === 'string' && w[k].sha256) ? w : null; };
 export const worldUrl = f => `${BAKE_ROOT}${f.file}?v=${String(f.sha256).slice(0, 12)}`; // 同 bakeImageUrl：內容換了網址就換
-// 場景貼圖包（odin-map-textures.mjs；樣品，預設關）。同上：?tex=new 打開、?tex=old 關掉，記在這支裝置上
+// 場景貼圖包（odin-map-textures.mjs；樣品，預設關；城鎮質感的那幾張一起開）。同 worldOn：?tex=new 每張都用、?tex=old 都不用，記在這支裝置上
 export const TEX_PACK = Object.freeze({ on: false });
 export function texOn(search = globalThis.location?.search ?? '', store = null) {
-  let q = null; try { q = new URLSearchParams(search).get('tex'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
+  let q = null, own = null; try { own = q = new URLSearchParams(search).get('tex'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
   try { if (q === 'old' || q === 'new') store.setItem('g8l-tex', q); else q = store.getItem('g8l-tex'); } catch { /* 存不了：只照網址 */ }
-  return q === 'new' || (q !== 'old' && TEX_PACK.on);
+  return q === 'new' || (q !== 'old' && TEX_PACK.on) || (own !== 'old' && lookOf(search, store).on && LOOK_PACK.maps);
 }
 export const texLimit = gl => (gl?.getExtension('WEBGL_compressed_texture_astc') ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 0); // 收不收 ASTC；收的話一張最大多大
 

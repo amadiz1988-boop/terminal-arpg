@@ -1,5 +1,6 @@
-// G8L-211 城鎮質感（使用者 12/25 看了別人重做的普隆德拉：「感覺好多做得比我們好」）。總開關 ?look=town，預設關；關著時一個 GL 呼叫都不多、著色器文字不變。
-// 疊在世界光影包（odin-gfx-world.mjs）上面：開這個就一起開光影包與角色受光。沒有光影包的地圖照原本的畫。
+// G8L-211 城鎮質感（使用者 12/25 看了別人重做的普隆德拉：「感覺好多做得比我們好」；看過對照圖：「新的很好，用新的就好了」）。總開關 lookOf（odin-gfx-glsl.mjs）：預設開、只在 LOOK_PACK.maps 那幾張城鎮；?look=old 退回舊畫面。別的地圖的地面、房屋用的是原本那一份著色器，文字不變。
+// 疊在世界光影包（odin-gfx-world.mjs）上面：那幾張圖一起開光影包、角色受光、高清貼圖包。光影包載不到就照原本的畫。
+// 撐不住時（odin-balance.mjs）：第 1 級收技能的光與別人身上的側光、第 2 級收地面凹凸、第 4 級整張圖退回舊畫面（odin-gfx.mjs retreat），下次進這張圖再試。
 // 六件事，各自可以單獨開（?look=sun,stone 這樣寫）。能在主程式一秒算一次的就不進著色器：
 //   sun   太陽低一點、直射和天光的差距拉開、影子帶藍：只換 uniform，每格 0
 //   tone  同一套色調：天光、直射的顏色依時段偏（白天暖光冷影、黃昏橘紅對紫、夜裡深藍），角色吃到的環境色多一點：只換 uniform，每格 0
@@ -8,7 +9,7 @@
 //   skill 技能的光照到地面與房屋：和角色亮邊同一份光（odin-gfx-actor.mjs flares），沒放技能時 0；泛光碰到亮的地方少加一點，不爆成一片白
 //   lamp  夜燈：地上的光圈更暖更亮、燈頭光暈大一點：只換 uniform，每格 0
 import { replaceOnce } from './odin-gfx-glsl.mjs';
-export { lookOf, NONE, PARTS } from './odin-gfx-glsl.mjs';
+export { covers, LOOK_PACK, lookOf, NONE, PARTS } from './odin-gfx-glsl.mjs';
 
 export const LOOK = Object.freeze({
   // 太陽弧線（odin-gfx-world.mjs ARC）：正午過後走得快一點，下午影子就拉長；最高點不變（日照表照它算的）
@@ -59,8 +60,8 @@ export function lookGround(fs, look) {
   if (!look.stone) return fs; const f = replaceOnce(fs, 'uniform vec4 uG211Pud;', `uniform vec4 uG211Pud;${NL}${STONE}`);
   return f && replaceOnce(f, LIT, 'vec2 st = g211Stone(vG211Pos); return (uG211Sun * (nl * vG211Nl.y * clamp(1.0 + st.x, 0.2, 1.9)) + i * (1.0 + 0.35 * st.x)) * ((1.0 - st.y) * wet) + g211L * (1.0 + 0.5 * st.x - st.y); }');
 }
-// 人物的影子算「太陽占這裡的光幾成」時，把平地當成正對太陽：太陽越低扣得越多，黃昏金色的地上影子會發綠。乘上平地真正吃到幾成（同 g211Face）
-export const lookRead = fs => replaceOnce(fs, 'return vec3(g211Shadow(vG211Pos, smoothstep(0.3, 0.8, k)), k, 1.0);', 'return vec3(g211Shadow(vG211Pos, smoothstep(0.3, 0.8, k)) * max(0.0, uG211SunD.w - uG211SunD.y) / (1.0 + uG211SunD.w), k, 1.0);')?.replace('left = max(left, vec3(0.0));', 'left = clamp(left * max(vec3(1.0), 0.75 * all), 0.0, 1.0); // 曬到的地方已經收到最亮的那一色：影子照收過的算') ?? fs;
+// 人物的影子（uG211Flat 1＝這張圖是新的樣子）：算「太陽占這裡的光幾成」時，把平地當成正對太陽：太陽越低扣得越多，黃昏金色的地上影子會發綠。乘上平地真正吃到幾成（同 g211Face）
+export const lookRead = fs => replaceOnce(fs, 'return vec3(g211Shadow(vG211Pos, smoothstep(0.3, 0.8, k)), k, 1.0);', 'return vec3(g211Shadow(vG211Pos, smoothstep(0.3, 0.8, k)) * mix(1.0, max(0.0, uG211SunD.w - uG211SunD.y) / (1.0 + uG211SunD.w), uG211Flat), k, 1.0);')?.replace('uniform float uG211World;', 'uniform float uG211World; uniform float uG211Flat;').replace('left = max(left, vec3(0.0));', 'left = clamp(left * mix(vec3(1.0), max(vec3(1.0), 0.75 * all), uG211Flat), 0.0, 1.0); // 曬到的地方已經收到最亮的那一色：影子照收過的算') ?? fs;
 // 遠處的房屋、樹：貼圖讀小一點的那幾層＝細節變少，近處照原樣。uG211Far＝(從多遠開始, 1／多長)，跟著主角離鏡頭多遠走，主角站的那一帶一定清楚
 export const lookModels = fs => { const f = replaceOnce(fs, 'vec4 g8lTexture(vec2 uv) { int s =', 'uniform vec2 uG211Far; vec4 g8lTexture(vec2 uv) { float far = 2.4 * clamp((1.0 / gl_FragCoord.w - uG211Far.x) * uG211Far.y, 0.0, 1.0) - 1.0; int s ='); return f && f.replace(/texture\((uG8lStack\[\d\]), p\)/g, 'texture($1, p, far)'); };
 // 主角離鏡頭幾格（沿著看的方向）
@@ -84,6 +85,7 @@ export function createStone({ gl, WebGL, glState, vs }) {
       gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); gl.deleteVertexArray(v); gl.deleteBuffer(b);
       gl.bindFramebuffer(gl.FRAMEBUFFER, was.fb); gl.deleteFramebuffer(fb); gl.viewport(...was.vp); if (was.blend) gl.enable(gl.BLEND); if (was.depth) gl.enable(gl.DEPTH_TEST); gl.bindBuffer(gl.ARRAY_BUFFER, was.b); gl.useProgram(was.p); return tex;
     },
+    leave() { if (tex) gl.deleteTexture(tex); tex = of = null; }, // 離開城鎮：小圖放掉（約 1 MB），編好的留著
     lost() { tex = of = p = null; },
   };
 }

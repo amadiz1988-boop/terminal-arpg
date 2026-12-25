@@ -19,15 +19,16 @@ export function readPack(buffer) { // 解好的檔 → { pack: { block, bytes, s
 }
 // 接在 Worker 入口（gen-odin-rbl-bundle.mjs），要在 markVoid 之前（它記在原本那份地面上）。舞台開機時說一聲才開（G8L_TEX：limit＝這張顯示卡最大能放多大的貼圖；manifest、root＝清單和檔案的網址，由舞台帶過來：在這裡 import odin-gfx-glsl.mjs 會把整包著色器文字帶進背景執行緒那支，沒開的人也要多抓 11 KB）。
 export function packedTextures(scope, MapLoader, fetch = (...a) => globalThis.fetch(...a)) {
-  let limit = 0, stop = null, list = null, home = null; const { load, loadGroundTextures } = MapLoader.prototype;
-  scope.addEventListener?.('message', event => { if (event.data?.type === 'G8L_TEX') ({ limit } = home = event.data.data); });
+  let limit = 0, maps = true, stop = null, list = null, home = null; const { load, loadGroundTextures } = MapLoader.prototype;
+  scope.addEventListener?.('message', event => { if (event.data?.type === 'G8L_TEX') ({ limit, maps = true } = home = event.data.data); // maps：哪幾張圖用（true＝每張；odin-gfx-glsl.mjs covers）
+  });
   const open = async (entry, file, signal) => { // 失敗＝null，照舊抓原本的圖（找不到檔的回應也解不開）
     try { const w = (await entry)?.[file]; if (!w) return null; const got = readPack(await new Response((await fetch(`${home.root}${w.file}?v=${w.sha256.slice(0, 12)}`, { signal })).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); return got.pack.sheets.every(s => s.w <= limit && s.h <= limit) ? got : null; }
     catch (error) { if (!signal.aborted) console.warn('[odin] map texture pack:', error); return null; }
   };
   MapLoader.prototype.load = function loadPacked(...args) {
-    const r = load.apply(this, args); stop?.abort(); stop = null; if (!limit) return r;
-    const { signal } = stop = new AbortController(), entry = (list ??= fetch(home.manifest).then(x => x.json()).catch(() => { list = null; return null; })).then(m => texOf(m?.maps?.[String(args[0]).replace(/\.(rsw|gat)$/i, '')]));
+    const r = load.apply(this, args), map = String(args[0]).replace(/\.(rsw|gat)$/i, ''); stop?.abort(); stop = null; if (!limit || !(maps === true || maps.includes(map))) return r;
+    const { signal } = stop = new AbortController(), entry = (list ??= fetch(home.manifest).then(x => x.json()).catch(() => { list = null; return null; })).then(m => texOf(m?.maps?.[map]));
     const models = open(entry, 'models', signal).then(got => new Map(got?.names.flatMap((all, sheet) => all.map((name, layer) => [HOME + name, { g8lTex: got.pack, sheet, layer }])))), q = this.requests, { request, take } = q;
     q.request = file => (file.startsWith(HOME) ? entry.then(e => (e ? null : request.call(q, file))) : request.call(q, file)); // 先要的貼圖（MapLoader.js:313）：這張圖有包就不先抓，輪到時包裡沒有的才抓
     this.g8lTex = { ground: open(entry, 'ground', signal), models: () => { q.take = file => models.then(at => at.get(file) ?? take.call(q, file)); } };
