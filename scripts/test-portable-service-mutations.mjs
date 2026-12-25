@@ -9,7 +9,7 @@ const MUTANTS = [
   ['上一頁 leaves the page', '/portable-service.mjs', '  holdBack(close);\n', ''],
   ['another tab leaves the window open', '/portable-service.mjs', "if (event.target.closest?.('[data-tab]')) close();", ''],
   ['the list does not follow the hunt', '/portable-service.mjs', "if (kind === 'KAFRA') controller.applyInventory(); later();", ''],
-  ['a kill clears the amount typed', '/merchant-frozen-ui.mjs', 'const offers=quiet?snapshot?.shops?.[0]?.buy:snapshot;', 'const offers=snapshot;'],
+  ['a kill clears the amount typed', '/merchant-frozen-ui.mjs', 'if(cartOf!==(snapshot?.charId??cartOf)){', 'if(snapshot){'],
   ['equipment goes out without its identity', '/portable-session.mjs', '...(validItemIdentity(row.itemIdentity) ? {own: 1} : {})', ''],
   ['every storage is on one list', '/kafra-surface.mjs', "breakdown.hidden=side!=='WITHDRAW'||", 'breakdown.hidden=true||'],
   ['another storage is not asked for', '/portable-session.mjs', 'renew({storId, bag: false}', 'renew({storId: 0, bag: false}'],

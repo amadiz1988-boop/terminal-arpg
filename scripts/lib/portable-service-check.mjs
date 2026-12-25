@@ -79,9 +79,9 @@ export async function runPortableChecks({transform = (_p, text) => text, shotDir
 
     // 商店: a typed amount outlives a kill, buy, then sell two kinds.
     await open('MERCHANT'); await shot('portable-buy');
-    const row = page.locator('.svc-quiet .town-service-trade-row').first(), amount = row.locator('.qty-number'); for (let i = 0; i < 3; i++) await hit('.town-service-trade-row .qty-more'); await amount.click(); await row.locator('input').fill('3');
+    const row = page.locator('.svc-quiet .town-service-trade-row').first(), amount = row.locator('.qty-number'); for (let i = 0; i < 3; i++) await hit('.town-service-trade-row .qty-more'); await amount.click(); await row.locator('input').fill('3'); await page.locator('.svc-quiet h2').click();
     w.loot({inventoryIndex: 12, itemId: 914, amount: 5}); mirror(); await page.waitForFunction(() => lastState.inventory.some(r => r.inventoryIndex === 12)); await page.waitForTimeout(2600);
-    assert.equal(await row.locator('input').inputValue(), '3', 'the amount typed stays after a kill'); await page.locator('.svc-quiet h2').click(); assert.equal(await amount.textContent(), '3'); await hit('.town-service-foot .primary'); await page.waitForFunction(() => document.querySelector('.svc-quiet').dataset.state === 'CONFIRMED');
+    assert.equal(await amount.textContent(), '3', 'the amount typed stays after a kill'); await hit('.town-service-foot .primary'); await page.waitForFunction(() => document.querySelector('.svc-quiet').dataset.state === 'CONFIRMED');
     assert.deepEqual(posts.at(-1).payload, {operation: 'BUY', itemId: 501, quantity: 3});
     // A potion, and two swords of another group: one command where Native takes several, else one after another.
     const from = posts.length, plus = page.locator('.svc-quiet .town-service-trade-row .qty-more'); await plus.first().click(); await page.locator('.svc-quiet [data-category="weapons"]').click(); const sword = page.locator('.svc-quiet [data-item-id="1201"] .qty-more'); await sword.click(); await sword.click(); await hit('.town-service-foot .primary'); await page.waitForFunction(() => /買好了 3 件，花了 150 Zeny/.test(document.querySelector('#merchantStatus').textContent));

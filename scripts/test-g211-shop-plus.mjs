@@ -35,6 +35,6 @@ for (const [name, file, from, to] of MUTANTS) test(`mutant killed: ${name}`, {ti
     const text = raw.replaceAll('\r\n', '\n'); applied++; if (!from) return `${text}\n#game .qty.qty.qty > button { width: 32px; height: 32px; min-height: 0; }`;
     assert.ok(text.includes(from), `mutation anchor not found in ${pathname}: ${from}`); return text.replace(from, () => to);
   };
-  await assert.rejects(runShopPlusChecks({transform}), error => { console.log(`  killed by: ${String(error.message).split('\n')[0].slice(0, 160)}`); return !/mutation anchor not found/.test(error.message); });
+  await assert.rejects(runShopPlusChecks({transform}), error => { console.log(`  killed by: ${String(error.message).split('\n')[0].slice(0, 160)}`); return !/mutation anchor not found|page\.goto/.test(error.message); /* a slow start proves nothing */ });
   assert.ok(applied > 0, 'the mutant was served to the browser');
 });
