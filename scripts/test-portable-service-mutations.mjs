@@ -12,7 +12,7 @@ const MUTANTS = [
   ['a kill clears the amount typed', '/merchant-frozen-ui.mjs', 'const offers=quiet?snapshot?.shops?.[0]?.buy:snapshot;', 'const offers=snapshot;'],
   ['equipment goes out without its identity', '/portable-session.mjs', '...(validItemIdentity(row.itemIdentity) ? {own: 1} : {})', ''],
   ['every storage is on one list', '/kafra-surface.mjs', "breakdown.hidden=side!=='WITHDRAW'||", 'breakdown.hidden=true||'],
-  ['another storage is not asked for', '/portable-session.mjs', 'this.page = storId; this.busy', 'this.busy'],
+  ['another storage is not asked for', '/portable-session.mjs', 'renew({storId, bag: false}', 'renew({storId: 0, bag: false}'],
   ['what cannot be stored can be ticked', '/kafra-surface.mjs', 'fixed:kept||', 'fixed:'],
   ['a refused kind stops the batch', '/trade-queue.mjs', 'if (!REFUSED_ITEM.has(code) || ', 'if (true || '],
   ['the chat key lies on the board', '/liquid-glass.css', '> #chatDockToggle { visibility: hidden; }', '> #chatDockToggle { }'],
