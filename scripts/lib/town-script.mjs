@@ -35,8 +35,8 @@ export function mulberry(seed) { return () => { seed = (seed + 0x6D2B79F5) | 0; 
 
 // seats：[x, y, 地點]；nodes；cast：[{ ms, kind, same }]；ok(x, y)：站得住（或正在走進門）；cost(x, y)：找路的價錢；spots：玩家可能站的地方 [x, y, 多重要]
 // tour：住戶不多的城，不靠主場排，改成每位走遍自己的城：{ at 落點, spots 落點畫面裡的位子, places 每一處地標的幾個位子 }。落點八成五的時間有人就夠，其餘時間去的地方越多越好
-// dates：[{ who: [cast 第幾列], seats: [位子], stay }] 先排的約定；travel：哪幾位會出城（cast 第幾列），路口是 nodes 有 exit 的；even：每個地方一樣看重，不要大家都擠去最冷清的那幾處（人少的城）；social：碰面聊天多重要（人少的城調低，不然大家都站著聊、路上沒人走）；rare：大半時間不在這座城的人（第幾列），看得到幾位在走時不算他們；homes：每一位住哪個位子（一人只有一個，沒有分身）；main：[[x, y, 幾格內], …] 玩家聚集的地方，可以好幾處（一條街就排成一串）；full：每一處中央一個橫放畫面裡，會走的人最多幾位
-export function writeScript({ seats, nodes, cast, ok, cost, spots: places, box, T, dates = [], tour = null, travel = [], rare = new Set(), social = 1, even = false, homes, main, full = main.map(() => Infinity), seed = 1, width = 24, rounds = 10, tries = 40, log = () => {} }) {
+// dates：[{ who: [cast 第幾列], seats: [位子], stay }] 先排的約定；travel：哪幾位會出城（cast 第幾列），路口是 nodes 有 exit 的；even：每個地方一樣看重，不要大家都擠去最冷清的那幾處（人少的城）；spread：盡量錯開，同一個畫面不要擠兩位以上（每多一位在畫面裡就多一份負擔）；social：碰面聊天多重要（人少的城調低，不然大家都站著聊、路上沒人走）；rare：大半時間不在這座城的人（第幾列），看得到幾位在走時不算他們；homes：每一位住哪個位子（一人只有一個，沒有分身）；main：[[x, y, 幾格內], …] 玩家聚集的地方，可以好幾處（一條街就排成一串）；full：每一處中央一個橫放畫面裡，會走的人最多幾位
+export function writeScript({ seats, nodes, cast, ok, cost, spots: places, box, T, dates = [], tour = null, travel = [], rare = new Set(), social = 1, even = false, spread = false, homes, main, full = main.map(() => Infinity), seed = 1, width = 24, rounds = 10, tries = 40, log = () => {} }) {
   const R = mulberry(seed), among = (a, b) => a + R() * (b - a), any = L => L[Math.floor(R() * L.length)], [BX, BY, BW, BH] = box, ticks = T / TICK, bins = T / SLOW, spots = places.map(v => [...v]);
   // ---- 誰在哪：每一刻、每 8 格見方一串
   const GW = Math.ceil(BW / 8) + 2, GH = Math.ceil(BH / 8) + 2, heads = new Int32Array(ticks * GW * GH).fill(-1); let size = 1 << 20, px = new Float32Array(size), py = new Float32Array(size), go = new Uint8Array(size), nx = new Int32Array(size), cl = new Int32Array(size), used = 0;
@@ -47,7 +47,7 @@ export function writeScript({ seats, nodes, cast, ok, cost, spots: places, box, 
   // ---- 看得到幾位在走：每個玩家可能站的地方 × 每 1 秒
   const VW = Math.ceil(BW / 3) + 1, VH = Math.ceil(BH / 3) + 1, at = new Int32Array(VW * VH).fill(-1), n = spots.length, seen = new Uint8Array(n * bins); spots.forEach(([x, y], i) => { at[Math.floor((y - BY) / 3) * VW + Math.floor((x - BX) / 3)] = i; });
   const watch = (x, y, fn) => { for (let j = Math.max(0, Math.ceil((y - VIEW.up - 1 - BY) / 3)); j * 3 + 1 + BY <= y + VIEW.down && j < VH; j++) for (let i = Math.max(0, Math.ceil((x - 5.5 - BX) / 3)); i * 3 + 1 + BX <= x + 4.5 && i < VW; i++) if (at[j * VW + i] >= 0 && inPhone(x - i * 3 - 1 - BX, y - j * 3 - 1 - BY)) fn(at[j * VW + i]); };
-  const WORTH = [24, 4, 0, -3, -6, -12]; // 那裡已經有幾位在走 → 再來一位值多少
+  const WORTH = spread ? [24, -12, -120, -300, -500, -700] : [24, 4, 0, -3, -6, -12]; // 那裡已經有幾位在走 → 再來一位值多少
   const CROWD = 1500; // 主場中央滿了還進去，每人每秒扣多少（和 WORTH×看重幾倍同一種單位）
   const dry = new Uint8Array(spots.length * bins), value = v => { const w = WORTH[Math.min(5, seen[v])]; return (w > 0 && dry[v] && !even ? w * 5 : w) * spots[Math.floor(v / bins)][2]; }; // dry：這幾秒曾經空太久，特別需要人
   // ---- 小路：兩個位子之間，用到才找
