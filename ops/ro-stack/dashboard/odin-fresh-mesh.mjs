@@ -32,7 +32,7 @@ export function freshMesh({ mesh, waterMesh, waterVertCount, width: W, height: H
     const whole = kind[c] === 1 && [c, k & 1 ? c + 1 : c - 1, k >> 1 ? c + W : c - W, (k & 1 ? c + 1 : c - 1) + (k >> 1 ? W : -W)].every(j => !(land[j] ?? 0) || kind[j] > 0); // 這個角旁邊有原廠照舊畫的地面：不折射，接得起來
     I[w] = X + CORNERS * k + MINE * (!land[c] || kind[c] === 2 ? 3 : kind[c] === 1 ? (whole ? 2 : 1) : 0); I[w + 1] = Z; Y[w / 2 + 1] = deep[q]; B[b + 3] = Math.min(127, Math.round(far[x + z * (W + 1)] * 4)); T[w + 8] = Math.round(clamp(pic[q * 2], 0, 1) * 65535); T[w + 9] = Math.round(clamp(pic[q * 2 + 1], 0, 1) * 65535); for (let j = 0; j < 4; j++) B[b + 8 + j] = J[j];
   } }
-  const d = Math.hypot(...main); return { fresh: I, level: -level, size: [W * 2, H * 2], turn, deepest, sheet: [Math.max(1, Math.round(Math.sqrt(textures.length))), Math.max(1, Math.ceil(Math.sqrt(textures.length)))], hide: kind, drift: d > 0 ? main.map(v => v / d) : [...wind] }; // drift：大致往哪邊流（細波順著它走）；deepest：水底最低比水面低幾格；sheet：地面拼圖幾欄幾列（Loaders/Ground.js）；hide：原廠地面不用再送的那幾片（odin-map-chunks.mjs sortSea，用完就丟）
+  const d = Math.hypot(...main); return { fresh: I, level: -level, size: [W * 2, H * 2], turn, deepest, sheet: [Math.max(1, Math.round(Math.sqrt(textures.length))), Math.max(1, Math.ceil(Math.sqrt(textures.length)))], hide: kind, pool: { level, W, H, has, deep, see: clear }, drift: d > 0 ? main.map(v => v / d) : [...wind] }; // drift：大致往哪邊流（細波順著它走）；deepest：水底最低比水面低幾格；sheet：地面拼圖幾欄幾列（Loaders/Ground.js）；hide：原廠地面不用再送的那幾片（odin-map-chunks.mjs sortSea，用完就丟）；pool：找泡在水裡的橋墩、樹幹用（odin-fresh-sunk.mjs，用完就丟）
 }
 
 // 每個角離岸幾格（兩趟倒角距離）。岸＝旁邊有「有地面但沒有水」的片，或這個角本身露出水面

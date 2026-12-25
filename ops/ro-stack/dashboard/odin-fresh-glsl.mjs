@@ -2,16 +2,18 @@
 // 依據：FRESHWATER-REF.md（四類各看 5～7 張真實照片）。靜水像不像真的，看的是岸邊的倒影：岸上的東西從正上方拍一張小圖（顏色＋多高），每格沿鏡頭看得到的方向掃一遍，做成一張很小的倒影表，水面一個點只查一次。
 //   平的水面有個好性質：從眼睛看出去，同一個方向上的倒影都在同一個直立的平面裡，所以「往哪個方向、多陡」就決定映到什麼，不必把場景再畫一遍，也不必讀回畫面。
 import { CORNERS, MINE } from './odin-fresh-mesh.mjs';
+import { STACK, STACK_FS } from './odin-map-stacks.mjs';
 import { DROP, HEAD, NL } from './odin-sea-glsl.mjs';
 export const BANK = Object.freeze({ w: 128, h: 40, steps: 32, high: 48, bend: 0.18, steep: 0.74 }); // 倒影表多大、一條視線最多走幾步、岸上最高記到幾格、表的上下怎麼分（矮的角度分得細）、看得多斜以上就不查（從上面看，倒影只剩百分之幾）
 // 淡水自己的參數：0 (甲層第幾張, 乙層第幾張, 雨圈多明顯, 順流拉長的那一軸坡度打幾折)、1 甲乙兩層漂到哪 (甲 s, n, 乙 s, n)、2 甲乙兩層 1／幾格 (甲 s, n, 乙 s, n)、3 (平滑處多斜, 細碎處多斜, 交替多明顯, 岸邊幾格內變平)、
 //   4 (水自己的顏色, 每格吃掉多少)、5 (倒影表朝哪 x, z, 0.5／左右張多開, 有沒有)、6 (坡度倍率, 深淺濃淡差多少, 平滑與細碎交替的大小 1／幾格 s, n)、7 (交替漂到哪 s, 倒影表的正中央現在在哪, 甲乙兩層一張圖鋪幾格取 log2)、
-//   8 (水底光紋第幾張, 兩張之間, 一張圖鋪幾份, 多明顯)、9 (離岸每格看起來再深幾格, 最多深幾格, 正上方往下看映出幾成天光, 光紋那張圖鋪幾格取 log2)
+//   8 (水底光紋第幾張, 兩張之間, 一張圖鋪幾份, 多明顯)、9 (離岸每格看起來再深幾格, 最多深幾格, 正上方往下看映出幾成天光, 光紋那張圖鋪幾格取 log2)、10 (太陽把水照亮幾倍, 天光把水照亮幾倍, -, -)
 // 頂點算好交給每個點的：vA (菲涅爾的份量, 天空倒影讀多糊, 正上方映幾成天光)、vF (離鏡頭幾格, 光紋讀多糊, 波紋朝哪邊亮 x, z)。往下看時視線的水平方向沒了，靜水改朝太陽那邊亮；河維持朝視線，不然流動的紋路會像鱗片
-export const FRESH_N = 10;
+export const FRESH_N = 11, TORCHES = 8, HOT = 4; // 室內倒影表最多映幾支火把；室內的倒影表存的是四分之一亮（火比牆亮得多）
 const TILT = 'const mat2 TW = mat2(0.9063, 0.4226, -0.4226, 0.9063);'; // 乙層轉 25 度：兩層的紋路不會對齊
 // 頂點怎麼拆：odin-fresh-mesh.mjs FRESH_STRIDE 那一行。at＝(x, 哪個角, 水底誰畫)
 const IN = ['layout(location = 0) in vec2 aP; layout(location = 1) in vec2 aQ; layout(location = 2) in vec4 aF; layout(location = 5) in float aD;', `vec3 unpack() { float k = floor(aP.x / ${MINE}.0), c = floor(aP.x / ${CORNERS}.0) - ${MINE / CORNERS}.0 * k; return vec3(aP.x - ${CORNERS}.0 * c - ${MINE}.0 * k, c, k); }`];
+const GLOW = 'vAmb *= vAmb; vAmb = mix(vec3(dot(vAmb, vec3(0.3, 0.5, 0.2))), vAmb, 0.77); vec3 lit = uSunC.rgb * max(uSunD.y, 0.0); float sun = dot(lit, vec3(0.3, 0.5, 0.2)), amb = dot(vAmb, vec3(0.3, 0.5, 0.2)), dull = 1.0 - min(sun / (amb + 0.001), 1.0); vec3 glow = vAmb * (uF[10].y + 1.1 * dull) + lit * uF[10].x;'; // 水自己被天光、太陽照多亮（vAmb 進來是天空倒影小圖的平均色）
 const VERTEX = [
   ...IN, TILT,
   'out vec4 vP, vQ, vX, vY, vS, vC; out vec3 vV, vW, vA; out vec4 vF; out vec2 vZ; flat out vec3 vAmb, vGl;',
@@ -28,9 +30,9 @@ const VERTEX = [
   '  vP = vec4(p, depth * uF[4].w * (1.61 - 0.21 * V.y), clamp(shore * 0.35 + 0.15, 0.0, 1.0)); vQ = vec4(q * uF[2].xy - uF[1].xy, ((FLOW > 0 ? p : q) * TW) * uF[2].zw - uF[1].zw); vV = V; float down = FLOW > 0 ? 0.0 : smoothstep(0.55, 0.85, V.y); vF = vec4(N, lf - uF[9].w, SWELL * mix(V.xz, -0.8 * uSunD.xz / max(length(uSunD.xz), 0.1), down));',
   '  vec2 f = aF.xy / max(length(aF.xy), 1.0); mat2 R = mat2(uF[0].w * f, -f.y, f.x), Ma = R * (A.x * uF[6].x), Mb = (FLOW > 0 ? TW : R * TW) * (A.y * uF[6].x); vX = vec4(Ma[0].x, Ma[1].x, Mb[0].x, Mb[1].x); vY = vec4(Ma[0].y, Ma[1].y, Mb[0].y, Mb[1].y); vZ = -0.5 * vec2(dot(vX, vec4(1.0)), dot(vY, vec4(1.0)));',
   '  float mood = 1.0 + uF[6].y * (2.0 * pat - 1.0); vA = vec3(0.98 * mix(1.0, mood, 0.5) / (1.0 + sg * (4.6 + 24.0 * sg)), max(clamp(42.0 * sg - 0.2, 0.0, 4.2), 5.0 * smoothstep(0.55, 0.74, V.y)), uF[9].z * mood);', // 後一個：天空倒影讀多糊。從上面看只要天光，不要一塊一塊的雲
-  '  vAmb = textureLod(uSkyR, vec2(0.5), 7.0).rgb; vAmb *= vAmb; vAmb = mix(vec3(dot(vAmb, vec3(0.3, 0.5, 0.2))), vAmb, 0.77); vec3 lit = uSunC.rgb * max(uSunD.y, 0.0); float sun = dot(lit, vec3(0.3, 0.5, 0.2)), amb = dot(vAmb, vec3(0.3, 0.5, 0.2)), dull = 1.0 - min(sun / (amb + 0.001), 1.0); vC.rgb = uF[4].rgb * (1.0 + vec3(0.15, 0.05, -0.05) * (2.0 * g.b - 1.0) + uF[6].y * vec3(0.9, 0.7, 0.45) * (2.0 * g.b - 1.0)) * (vAmb * (1.15 + 1.1 * dull) + lit * 0.35);',
+  `  vAmb = textureLod(uSkyR, vec2(0.5), 7.0).rgb; ${GLOW} vC.rgb = uF[4].rgb * (1.0 + vec3(0.15, 0.05, -0.05) * (2.0 * g.b - 1.0) + uF[6].y * vec3(0.9, 0.7, 0.45) * (2.0 * g.b - 1.0)) * glow;`,
   // 水底光紋多明顯：日光佔幾成、水多深（水邊沒有）、一個像素蓋多大（太糊就看不出來；照畫面大小，俯視的長鏡頭才不會提早收掉）
-  '  vC.a = uF[8].w * sun / (sun + amb + 0.001) * clamp(depth * 3.0, 0.0, 1.0) * (1.0 - smoothstep(2.2, 3.6, lf - uF[9].w));',
+  '  vC.a = uF[8].w * (ROOM > 0 ? 0.22 + 0.78 * exp(-vP.z) : sun / (sun + amb + 0.001)) * clamp(depth * 3.0, 0.0, 1.0) * (1.0 - smoothstep(2.2, 3.6, lf - uF[9].w));',
   '  float mist = clamp((D - uTk.w) * uTl.w, 0.0, 1.0), clean = exp(-D * (1.0 - V.y) * uAir.a) * (1.0 - uSunD.w * mist * mist * (3.0 - 2.0 * mist)); vW = vec3(clean * uFx.y, (1.0 - clean) * uFx.y, aD);',
   // 日月波光：每個點只剩一個高斯（同海面，散得開一點；越往腳下看收得越淡：靜水近處太平滑，太陽會映成一塊死白）；vGl：光的顏色除以亮度
   '  vec3 hv = uSunD.xyz + V; float hh = dot(hv, hv), fh = 1.0 - sqrt(hh) * 0.5, q5 = fh * fh, hy = max(hv.y * hv.y, 1e-4), ls = 2.0 * sg * sg + uFx.w + 0.0030;',
@@ -47,23 +49,24 @@ const FRAGMENT = [
   '  float D = vF.x, crest = 0.0; if (D < 34.0) { vec2 k = ringOf(vP.xy * 1.15, 0.8) * ((1.0 - smoothstep(20.0, 34.0, D)) * min(0.45 + 0.55 * uFx.x, 1.0)); s += k * uF[0].z; crest = dot(k, V.xz) * inversesqrt(max(dot(V.xz, V.xz), 1e-8)); }',
   '#endif',
   // 菲涅爾、反射方向：同海面，坡度都很小，省掉單位化。(t2 × s ＋ V.xz) 是反射方向的反方向
-  '  float tip = dot(s, V.xz), face = max(V.y - tip, 0.03), f1 = 1.0 - face, f2 = f1 * f1, F = vA.z + f2 * f2 * vA.x, t2 = 2.0 * face, up = max(t2 - V.y, 1e-3); vec3 refl = textureLod(uSkyR, 0.5 - (t2 * s + V.xz) * (0.4762 / (1.0 + up)), vA.y).rgb; refl *= refl;',
+  '  float tip = dot(s, V.xz), face = max(V.y - tip, 0.03), f1 = 1.0 - face, f2 = f1 * f1, F = vA.z + f2 * f2 * vA.x, t2 = 2.0 * face, up = max(t2 - V.y, 1e-3);',
+  '#if ROOM', '  float low = max(1.0 - up, 0.0); vec3 refl = vAmb * (0.30 + 1.2 * low * low);', '#else', '  vec3 refl = textureLod(uSkyR, 0.5 - (t2 * s + V.xz) * (0.4762 / (1.0 + up)), vA.y).rgb; refl *= refl;', '#endif',
   // 岸邊倒影：反射線往鏡頭左右偏多少、往上多陡 → 查表（表就是一張朝前方的平面照片，所以兩次除法就好）。表裡存的是開根號、乘過份量的顏色。越靠岸，波紋能把倒影推開的距離越短。
-  `  if (V.y < ${BANK.steep}) { vec2 q = V.xz + vP.w * t2 * s; float h = V.y + vP.w * (up - V.y), f = max(-dot(q, uF[5].xy), 0.05); vec4 k = textureLod(uBank, vec2(uF[7].y + uF[5].z * dot(q, vec2(uF[5].y, -uF[5].x)) / f, h / (h + ${BANK.bend} * f)), 0.0) * (uF[5].w * min(${(8 * BANK.steep).toFixed(2)} - 8.0 * V.y, 1.0)); refl = refl * (1.0 - k.a) + k.rgb * k.rgb; }`,
+  `  if (V.y < ${BANK.steep}) { vec2 q = V.xz + vP.w * t2 * s; float h = V.y + vP.w * (up - V.y), f = max(-dot(q, uF[5].xy), 0.05); vec4 k = textureLod(uBank, vec2(uF[7].y + uF[5].z * dot(q, vec2(uF[5].y, -uF[5].x)) / f, h / (h + ${BANK.bend} * f)), 0.0) * (uF[5].w * min(${BANK.steep} * DROP - DROP * V.y, 1.0)); refl = refl * (1.0 - k.a) + k.rgb * k.rgb * HOT; }`,
   // 看得多深：水邊照真的水深（vW.z）慢慢變薄，不會像刀切（從上面看收得更慢：原廠的岸是一階一階的）；泡在水裡的底比乾的暗兩成；深到看不見底的地方真的一點都不透（底下那幾片地面不畫了）
   '  float edge = clamp((vW.z + 0.7 * s.x) * (3.0 + 9.0 * f1), 0.0, 1.0), Tm = 1.0 - edge * (1.0 - 0.78 * max(exp(-vP.z) * 1.06 - 0.06, 0.0)); F *= edge;',
   '  float net = 1.0;', '#if NET', '  if (vC.a > 0.01) { vec2 c = textureLod(uCau, vec3(vQ.xy * uF[8].z + s * 0.35, uF[8].x), vF.y).ra; net = 1.0 - vC.a * (0.48 - 1.00 * min(mix(c.x, c.y, uF[8].y), 0.66)); Tm *= net; net = 1.35 * net * net; }', '#endif', // 光網也照亮水本身：深一點的地方看不到底，還是有陽光在水裡晃
   ' vec3 lin = mix(vC.rgb * ((1.0 - Tm) * net * clamp(1.0 + dot(s, vF.zw), 0.5, 1.6)), refl, F); float al = 1.0 - (1.0 - F) * Tm;',
   '#if RAIN', '  lin += vAmb * (0.6 * max(crest - 0.03, 0.0));',
-  '#else', '  { vec2 g = vS.xy + s; float e = exp(-dot(g, g) * vS.w) * vS.z * edge; e /= 1.0 + e; lin += vGl * e; al = min(al + e, 1.0); }', '#endif',
+  '#elif !ROOM', '  { vec2 g = vS.xy + s; float e = exp(-dot(g, g) * vS.w) * vS.z * edge; e /= 1.0 + e; lin += vGl * e; al = min(al + e, 1.0); }', '#endif',
   '  color = vec4(sqrt(min(lin, al) * al) * vW.x + uAir.rgb * vW.y, al * vW.x + vW.y);',
   '}'];
-export const freshCode = (look, rain) => { const top = [...HEAD, `uniform vec4 uF[${FRESH_N}]; uniform sampler2D uBank; uniform sampler2DArray uCau;`, `#define RAIN ${rain}`, `#define NET ${Number(look.net > 0 && !rain)}`, `#define FLOW ${Number(look.flow)}`, `#define SWELL ${look.swell.toFixed(1)}`]; return [[...top, ...VERTEX].join(NL), [...top, ...FRAGMENT].join(NL)]; };
+export const freshCode = (look, rain) => { const top = [...HEAD, `#define ROOM ${Number(look.room ?? false)}`, `uniform vec4 uF[${FRESH_N}]; uniform sampler2D uBank; uniform sampler2DArray uCau;`, `#define RAIN ${rain}`, `#define NET ${Number(look.net > 0 && !rain)}`, `#define FLOW ${Number(look.flow)}`, `#define SWELL ${look.swell.toFixed(1)}`, `#define HOT ${(look.room ? HOT : 1).toFixed(1)}`, `#define DROP ${look.room ? '3.0' : '8.0'}`]; return [[...top, ...VERTEX].join(NL), [...top, ...FRAGMENT].join(NL)]; };
 
 // 水底：四個角都在水下的那幾片由這一支畫，原廠地面就不送（原廠地面一個點 280 條上下，這支 30 條）。顏色＝原廠那張地面拼圖×光＋疊光。光從兩張「從正上方拍的地面」來：一張照常拍、一張把日光關掉只剩原廠光照圖加上去的色光（疊光），兩張相減÷拼圖＝光 → 時段、天氣、陰影、新舊光影都自動對上；紋路跟著水面的波晃（折射）
 // glowCode：畫那張光的小圖。和照片同一個鏡頭、同一個大小，兩邊讀到的是拼圖的同一個點，除出來剛好是光
 // uK：0 (拼圖幾欄, 幾列, 1／幾欄, 1／幾列)、1 (照片的左下角 x, z, 1／照片幾格, 折射推多遠)、2 (貼圖每格最多差多少, -, -, -)
-const BED = ['uniform vec4 uF[10], uK[3]; uniform mat4 uAt; uniform sampler2D uBed, uGlow, uPhoto, uPlus;'], BED_V = [...IN, 'layout(location = 3) in vec2 aT; layout(location = 4) in vec4 aJ;'];
+const BED = [`uniform vec4 uF[${FRESH_N}], uK[3]; uniform mat4 uAt; uniform sampler2D uBed, uGlow, uPhoto, uPlus;`], BED_V = [...IN, 'layout(location = 3) in vec2 aT; layout(location = 4) in vec4 aJ;'];
 const PLACE = '  vec3 at = unpack(); vec2 p = vec2(at.x, aP.y); gl_Position = at.z < 0.5 || at.z > 2.5 ? vec4(2.0, 2.0, 2.0, 1.0) : uAt * vec4(p.x + (mod(at.y, 2.0) - 0.5) * 0.008, aD - uLevel.x, p.y + (step(1.5, at.y) - 0.5) * 0.008, 1.0); vT = aT;'; // 原廠照舊畫的、看不到底的：推到畫面外。每片往外多 0.004 格：和原廠畫的那一片疊到，不會漏一條線
 export const bedCode = () => [[...HEAD, ...BED, ...BED_V, 'out vec2 vT, vW; out vec3 vO; out vec4 vJ, vL; flat out vec4 vB;',
   'void main() {', PLACE,
@@ -82,11 +85,35 @@ export const landCode = () => [FULL_VS, ['#version 300 es', 'precision highp flo
   '  for (int i = 0; i < 4; i++) { ivec2 q = p + ivec2(i & 1, i >> 1); float h = max(texelFetch(uShotZ, q, 0).r * uL.x + uL.y - uL.z, 0.0); vec3 c = texelFetch(uShot, q, 0).rgb; sum += vec4(c * c, 1.0) * (0.05 + h); top = max(top, h); }',
   '  color = vec4(sqrt(sum.rgb / sum.a), min(top * uL.w, 1.0));', '}'].join(NL)];
 // 倒影表：像朝正前方拍的一張照片，左右＝偏多少、上下＝多高（t），t 用 t／(t＋bend) 壓過，矮的角度分得細。從水面上那一點沿反射線往外走，走到比視線高的岸就是映出來的東西；步子越走越大，照步子大小讀糊一點的
-export const bankCode = () => [FULL_VS, ['#version 300 es', 'precision highp float;', 'uniform sampler2D uLand; uniform vec4 uB[4]; in vec2 vUv; out vec4 color;', // uB：0 (眼睛 x, z, 比水面高幾格, 左右張多開)、1 (前方 x, z, 1／圖寬, 1／圖深)、2 (照明 rgb, 岸邊倒影幾成)、3 (空氣的顏色 rgb, 1／起霧到看不見幾格)
+export const bankCode = (room = false) => [FULL_VS, ['#version 300 es', 'precision highp float;', ...(room ? [`uniform vec4 uFire[${TORCHES}];`] : []), 'uniform sampler2D uLand; uniform vec4 uB[4]; in vec2 vUv; out vec4 color;', // uB：0 (眼睛 x, z, 比水面高幾格, 左右張多開)、1 (前方 x, z, 1／圖寬, 1／圖深)、2 (照明 rgb, 岸邊倒影幾成)、3 (空氣的顏色 rgb, 1／起霧到看不見幾格)
   'void main() {',
   `  float side = (vUv.x * 2.0 - 1.0) * uB[0].w, n = inversesqrt(1.0 + side * side), T = ${BANK.bend} * n * vUv.y / (1.0 - vUv.y); vec2 d = n * (uB[1].xy + vec2(-uB[1].y, uB[1].x) * side), p = uB[0].xy + d * (uB[0].z / T); vec4 sum = vec4(0.0); float s = 0.4;`,
+  // 室內的火把（x, z, 比水面高幾格, 多亮）：平的水面映出來就在鏡頭看過去的一個點上。挑這一格最亮的那支，走到它之前沒被牆擋住才算
+  ...(room ? [`  float hot = 0.0, reach = 0.0, open = 1.0; for (int i = 0; i < ${TORCHES}; i++) { vec4 l = uFire[i]; vec2 r = l.xy - uB[0].xy; float a = dot(r, uB[1].xy); if (l.w <= 0.0 || a < 0.5) continue; float L = length(r), x = (side - dot(r, vec2(-uB[1].y, uB[1].x)) / a) * a * n / max(0.32, 0.01 * L), y = (T - (l.z + uB[0].z) / L) * L / max(0.45, L * (T + ${BANK.bend}) * (T + ${BANK.bend}) * ${(1 / (BANK.bend * BANK.h)).toFixed(3)}), w = l.w * exp(-x * x - y * y); if (w > hot) { hot = w; reach = L - uB[0].z / T; } }`] : []),
   `  for (int i = 0; i < ${BANK.steps}; i++) { if (sum.a > 0.97 || T * s > ${BANK.high}.0) break;`, // 打到岸、或已經比什麼都高就停
-  `    vec4 h = textureLod(uLand, (p + d * s) * uB[1].zw, max(log2(s * 0.12), 0.0)); float k = clamp((h.a * ${BANK.high}.0 - T * s) / (0.35 + 0.12 * s) + 0.5, 0.0, 1.0) * smoothstep(0.004, 0.012, h.a) * (1.0 - sum.a), far = clamp((s + uB[0].z / T) * uB[3].w, 0.0, 1.0); vec3 c = h.rgb * h.rgb * uB[2].rgb;`,
-  '    sum += vec4(mix(c, uB[3].rgb * uB[3].rgb, far * far), 1.0) * k; s *= 1.2;',
+  `    vec4 h = textureLod(uLand, (p + d * s) * uB[1].zw, max(log2(s * 0.12), 0.0)); float k = clamp((h.a * ${BANK.high}.0 - T * s) / (0.35 + 0.12 * s) + 0.5, 0.0, 1.0) * smoothstep(0.004, 0.012, h.a) * (1.0 - sum.a), far = clamp((s + uB[0].z / T) * uB[3].w, 0.0, 1.0);${room ? ' k *= 1.0 - far * far; far = 0.0;' : ''} vec3 c = h.rgb * h.rgb * uB[2].rgb;`,
+  '    sum += vec4(mix(c, uB[3].rgb * uB[3].rgb, far * far), 1.0) * k;' + (room ? ' if (s < reach) open = 1.0 - sum.a;' : '') + ' s *= 1.2;',
   '  }',
-  '  color = vec4(sqrt(sum.rgb * uB[2].a), sum.a * uB[2].a);', '}'].join(NL)];
+  room ? `  color = vec4(sqrt((sum.rgb / ${HOT}.0 + vec3(1.0, 0.46, 0.13) * hot * open) * uB[2].a), sum.a * uB[2].a);` : '  color = vec4(sqrt(sum.rgb * uB[2].a), sum.a * uB[2].a);', '}'].join(NL)];
+// 室內的「天空」：四周大概多亮、什麼顏色＝水底那張光（日光）照在中灰的石頭上＋原廠疊上去的色光，附近 128 格的平均。整張同一個顏色
+export const roomCode = () => [FULL_VS, ['#version 300 es', 'precision highp float;', 'uniform sampler2D uGlow, uPlus; out vec4 color;', 'void main() { vec4 l = textureLod(uGlow, vec2(0.5), 7.0); color = vec4(max(0.9 * l.rgb / max(l.a, 1e-3) + textureLod(uPlus, vec2(0.5), 7.0).rgb, vec3(0.24, 0.30, 0.34)), 1.0); }'].join(NL)];
+
+// 泡在水裡的橋墩、樹幹、岸壁（頂點 odin-fresh-sunk.mjs）：水面畫完再補一筆，畫在柱子原本的位置（透過清水本來就會露出來的那一份剛好疊在一起，不會變兩個影子），深度換成「看得到它的那一點水面」→ 前面有東西擋著就自動擋住、水線那一圈和水上的柱子接得上。
+// 顏色＝模型自己的貼圖 × 水底那張光；離水面越深越淡、越偏水色，算法和水面看水底同一條（Tm）；邊緣與紋路跟著水波晃（同 bedCode）。背對鏡頭的面不畫，不然前後兩面會疊兩次
+// 燈光圖、天空倒影小圖改放第 5、6 格（海面的大理石紋與撞牆水花，淡水用不到）：第 18～27 格在這一支裡是房子貼圖疊，同一支著色器不能把兩種貼圖指到同一格
+export const LAMP = 5, legsCode = () => [[...HEAD, `uniform vec4 uF[${FRESH_N}], uK[3], uWob; uniform sampler2D uLamp; uniform highp sampler2D uG8lTable; layout(location = 0) in vec3 aP; layout(location = 1) in vec2 aT; layout(location = 2) in vec4 aN; layout(location = 3) in float aB; out vec2 vT, vG8lTex, vW; out vec3 vL, vF, vD, vA; flat out vec3 vH;`, // uWob：(邊緣晃幾格, 兩個相位, 地面拼圖在不在)
+  // vD：在水下幾格、離河床幾格、這個角度每格吃掉多少；vA：看得到幾成、融進水色幾成、紋路晃幾個像素（斜著看的那一面晃小一點，不然石頭會拉成木紋）；vF：那裡的水看起來什麼顏色（水自己的＋映出來的天光）；vH：水把東西染成什麼顏色
+  'void main() {', '  float d = max(aP.y + uLevel.x, 0.0), h = max(uEye.y - uLevel.x, 0.05); vec3 P = aP; P.xz += min(d, 1.5) * uWob.x * vec2(sin(P.z * 1.9 + uWob.y) + sin(P.x * 1.1 + P.y * 2.7 + uWob.z), sin(P.x * 1.7 - uWob.z) + sin(P.z * 1.3 - P.y * 3.1 + uWob.y));',
+  '  vec2 q = mix(uEye.xz, P.xz, h / (h + d)); vec4 at = uVP * vec4(P, 1.0), top = uVP * vec4(q.x, -uLevel.x - 0.012, q.y, 1.0); gl_Position = vec4(at.xy, top.z / max(top.w, 0.01) * at.w, at.w); vT = aT; vG8lTex = aB > 0.5 ? texelFetch(uG8lTable, ivec2(int(aB) - 1, 0), 0).rg * 255.0 : vec2(0.0); vW = q * uF[2].xy - uF[1].xy;',
+  '  vec3 V = vec3(uEye.x - q.x, h, uEye.z - q.y); float D = length(V); V /= D; float f1 = 1.0 - V.y, f4 = f1 * f1 * f1 * f1, mist = clamp((D - uTk.w) * uTl.w, 0.0, 1.0), clean = exp(-D * f1 * uAir.a) * (1.0 - uSunD.w * mist * mist * (3.0 - 2.0 * mist)) * uFx.y; vD = vec3(d, aN.w * 7.94, uF[4].w * (1.61 - 0.21 * V.y));',
+  '  vec3 N = vec3(aN.x, -aN.y, aN.z); clean *= aB > 0.5 ? smoothstep(0.0, 0.1, dot(N, V)) : 1.0; vA = vec3(0.92 * (1.0 - 0.8 * f4 * f1) * (aB < 0.5 ? uWob.w : step(0.5, vG8lTex.x)), 0.85 * (1.0 - f1 * f1 * f1) * step(0.5, aB), uK[1].w * min(d, 3.0) * mix(uF[3].x, uF[3].y, 0.6) * uF[6].x / (D * uEye.w) * (aB > 0.5 ? clamp(dot(N, V) * 1.5 - 0.1, 0.1, 1.0) : 1.0)); vA.xy *= clean;',
+  // 光：這一帶的平均多一點、腳下那一點少一點（橋的影子裡，柱子自己沒有那麼暗）；朝太陽的那一面亮一點
+  '  vec2 g = (aP.xz - uK[1].xy) * uK[1].z; vec4 m = textureLod(uLamp, vec2(0.5), 7.0), l = max(abs(g.x - 0.5), abs(g.y - 0.5)) < 0.49 ? textureLod(uLamp, g, 1.5) : m; vL = mix(m.rgb / max(m.a, 1e-4), l.rgb / max(l.a, 1e-4), step(1e-3, l.a) * 0.4); vL = mix(vL, vec3(dot(vL, vec3(0.3, 0.5, 0.2))), 0.5) * 2.6 * (0.85 + 0.2 * dot(N, uSunD.xyz)); vL = max(vL, vec3(uF[10].z)); vH = sqrt(uF[4].rgb / max(uF[4].r, max(uF[4].g, uF[4].b)));',
+  `  vec3 vAmb = textureLod(uSkyR, vec2(0.5), 7.0).rgb; ${GLOW} vF = sqrt(mix(uF[4].rgb * glow, vAmb, uF[9].z + 0.7 * f4));`,
+  '}'].join(NL), [...HEAD, `uniform vec4 uF[${FRESH_N}]; uniform sampler2D uDiffuse; ${STACK_FS} in vec2 vT, vW; in vec3 vL, vF, vD, vA; flat in vec3 vH; out vec4 color;`,
+  'void main() {', '  vec2 w = texture(uWave, vec3(vW, uF[0].x)).ra - 0.5; vec4 t = g8lTexture(vT + dFdx(vT) * (w.x * vA.z) + dFdy(vT) * (w.y * vA.z)); float T = max(exp(-vD.x * vD.z) * 1.06 - 0.06, 0.0), B = vD.x + max(vD.y, 0.0);',
+  '  float a = vA.x * T * smoothstep(0.0, 0.5, vD.y) * t.a * clamp(1.0 + 3.0 * (w.x + w.y), 0.5, 1.15);',
+  // 深水裡，靠近河床的那一段慢慢融進水色，不會像一塊方方的東西浮在水裡（淺水本來就看得到底，不用）
+  '  float b = (1.0 - a) * vA.y * t.a * clamp(vD.y * 8.0 + 0.8, 0.0, 1.0) * smoothstep(0.35, 1.0, vD.x / (B + 0.01)) * (1.0 - smoothstep(0.32, 0.55, exp(-B * vD.z)));',
+  '  color = vec4(t.rgb * vL * mix(vec3(1.0), vH, 1.0 - T) * a + vF * b, a + b);', '}'].join(NL)];
+export const tellLegs = (gl, { p, u }) => { gl.useProgram(p); gl.uniform1i(u.uLamp, LAMP); gl.uniform1i(u.uSkyR, LAMP + 1); gl.uniform1i(u.uDiffuse, 0); gl.uniform1i(u.uG8lTable, STACK.unit + STACK.most); gl.uniform1iv(u.uG8lStack, Array.from({ length: STACK.most }, (_, i) => STACK.unit + i)); };

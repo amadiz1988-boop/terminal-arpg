@@ -60,7 +60,7 @@ export function seaPit(box, [w, h], level) {
   const out = [], y = 12 - level; for (let i = 0; i < box.length; i += 6) { const x0 = box[i] < 10 ? -1300 : box[i] - 1, z0 = box[i + 2] < 10 ? -1300 : box[i + 2] - 1, x1 = box[i + 3] > w - 10 ? w + 1300 : box[i + 3] + 1, z1 = box[i + 5] > h - 10 ? h + 1300 : box[i + 5] + 1; out.push(x0, y, z0, x1, y, z0, x0, y, z1, x0, y, z1, x1, y, z0, x1, y, z1); }
   return new Float32Array(out);
 }
-export function installSea({ gl, Water, EntityManager, EffectManager, PostProcess, Altitude, Ground, amount = () => 1, mode = () => 'std', dark = () => true, rough = false, salt = true, fresh = false, Models = null, me, quiet, splash: soak = () => {}, spare = () => {}, fetch = globalThis.fetch }) { // dark()：畫面現在是黑幕嗎；spare(地圖, 拿到了)：跟背景執行緒要原廠水那 32 張小圖；rough：要不要第二批（me、quiet、splash 見 odin-sea-crash.mjs createFury）；salt、fresh：海、淡水（odin-fresh.mjs）各自開不開；Models：淡水倒影要映的房子與樹
+export function installSea({ gl, Water, EntityManager, EffectManager, PostProcess, Altitude, Ground, amount = () => 1, mode = () => 'std', dark = () => true, rough = false, salt = true, fresh = false, Models = null, torches, me, quiet, splash: soak = () => {}, spare = () => {}, fetch = globalThis.fetch }) { // dark()：畫面現在是黑幕嗎；spare(地圖, 拿到了)：跟背景執行緒要原廠水那 32 張小圖；rough：要不要第二批（me、quiet、splash 見 odin-sea-crash.mjs createFury）；salt、fresh：海、淡水（odin-fresh.mjs）各自開不開；Models：淡水倒影要映的房子與樹
   const glState = trackGlState(gl), U = new Float32Array(COUNT * 4), G = new Float32Array(16), L = new Float32Array(48), spots = [0, 0], feet = [], dry = [], inner = EntityManager.render, land = Ground.render; // inner：人物影子裝上去之前的那一支；land：畫面增強裝上去之前的原廠地面
   let M = null, early = null, shown = true, live = false, seen = false, due = false, late = false, wet = false, mad = false, force = null; // M：這張海圖的東西；live：這一格整片由我們畫（原廠水不畫）；seen：看得到海；due、late、wet、mad：海面、疊在原廠水上的海面、水花、第二批等著畫；force：固定海況
   const put = (at, a, b, c, d) => { U[at] = a; U[at + 1] = b; U[at + 2] = c; U[at + 3] = d; };
@@ -134,17 +134,17 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     const [sw, sh = sw] = [size].flat(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, sw, sh); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.depthMask(false); if (soft) { gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, soft); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); } else gl.disable(gl.BLEND);
     draw(); gl.bindFramebuffer(gl.FRAMEBUFFER, main); gl.viewport(x, y, w, h); gl.depthMask(true); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); if (blend) gl.enable(gl.BLEND); else gl.disable(gl.BLEND); if (depth) gl.enable(gl.DEPTH_TEST); if (cull) gl.enable(gl.CULL_FACE); gl.useProgram(program);
   }
-  const pool = createFresh({ gl, glState, land: land && ((...a) => land.call(Ground, gl, ...a)), Models, fetch, link, canvas, aside, sheets: SHARED }); // 河、湖、池塘、護城河
+  const pool = createFresh({ gl, glState, land: land && ((...a) => land.call(Ground, gl, ...a)), atlas: () => Ground.g8lAtlas?.tex ?? null, Models, torches, fetch, link, canvas, aside, sheets: SHARED }); // 河、湖、池塘、護城河
   // ---- 天空倒影小圖（清畫面之前更新，不打斷場景那一張）：平常一秒一次；換照片時 3 秒內每 0.12 秒疊一次，不會突然變色
   function reflect(m, t) {
     if (t - m.skyAt < (t < m.mixUntil ? 120 : 1000)) return;
-    const was = glState.program; gl.useProgram(m.mirror.p); const s = skyMirror(gl, m.mirror.u); gl.useProgram(was); if (!s) return;
-    if (m.sky && (s.kind !== m.sky.kind || (s.kind !== null && s.k < 0.999))) m.mixUntil = t + 3000; const soft = m.sky !== null && t - m.skyAt < 5000 && t < m.mixUntil ? 0.35 : 0; m.sky = s; m.skyAt = t; if (s.kind === null) s.k = 1;
+    const was = glState.program; gl.useProgram(m.mirror.p); const indoor = m.at.look?.room, s = indoor ? pool.room(m) : skyMirror(gl, m.mirror.u); gl.useProgram(was); if (!s) return;
+    if (m.sky && (s.kind !== m.sky.kind || (s.kind !== null && s.k < 0.999))) m.mixUntil = t + 3000; const soft = m.sky !== null && t - m.skyAt < 5000 && (indoor || t < m.mixUntil) ? 0.35 : 0; m.sky = s; m.skyAt = t; if (s.kind === null) s.k = 1;
     aside(m.fbo, MIRROR, soft, () => { gl.useProgram(m.mirror.p); gl.bindVertexArray(m.face); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0 + UNIT.uSkyR); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0); });
     if (s.kind === m.kind) aim(m);
   }
-  function aim(m) { // 光源的方向與顏色：照片裡的位置；沒有照片（俯視久了、漸層天空）就用天空自己的太陽，夜裡它就是月亮
-    const row = SUNS[m.kind], d = m.sun;
+  function aim(m) { // 光源的方向與顏色：照片裡的位置；沒有照片（俯視久了、漸層天空）就用天空自己的太陽，夜裡它就是月亮；室內沒有
+    if (m.at.look?.room) return; const row = SUNS[m.kind], d = m.sun;
     if (row) { const az = (row[0] - m.sky.off) * TAU, e = row[1] * RAD; d[0] = Math.sin(az) * Math.cos(e); d[1] = Math.sin(e); d[2] = Math.cos(az) * Math.cos(e); m.goal = row[2]; m.spread = row[3]; return; }
     const { sun, cover, night, sunVisible } = skyLook(), n = Math.hypot(...sun) || 1, day = sunVisible * (1 - 0.85 * cover) * (1 - night), moon = night * (1 - cover); d[0] = sun[0] / n; d[1] = -sun[1] / n; d[2] = sun[2] / n; m.goal = [2.6 * day + 0.05 * moon, 2.4 * day + 0.06 * moon, 2.05 * day + 0.085 * moon]; m.spread = 0.004;
   }
@@ -253,17 +253,18 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
   function hook() { // 裝在 installGfx、人物影子之後
     const { init, render } = Water, { render: people } = EntityManager, { render: effects } = EffectManager, { prepare } = PostProcess;
     Water.init = function (g, data) { if (M) { M.box = data.g8lChunks?.box ?? null; M.balls = null; M.spare = data.images?.later ? null : true; if (M.at.look && !(M.still = pool.keep(M, data.g8lChunks))) fail(M, '背景執行緒沒給頂點'); } return init.apply(this, arguments); }; // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
+    if (Models?.host) { const { host } = Models, { init: build } = host; host.init = function (g, data) { const legs = M?.seas.legs; if (M?.still) { M.still.sunk = data.sunk ?? null; if (legs?.u && !M.cold.includes(legs)) M.cold.push(legs); } return build.apply(this, arguments); }; } // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
     Water.render = function () { if (live) return; if (!M || M.spare === true) render.apply(this, arguments); if (late) { late = false; const use = pick(M); if (use?.u) paint(M, use, false); } }; // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
     EntityManager.render = function (...args) {
       if (!due || args[4]) return people.apply(this, args); due = false; feet.length = dry.length = 0; if (M.at.surf || M.at.look) EntityManager.forEach(sort);
       if (feet.length) { cull(dry, true); glState.veil = true; try { inner.apply(this, args); } finally { glState.veil = false; cull(dry, false); } } const use = pick(M); if (use?.u) paint(M, use); if (mad && M.fury.n) hits(M, UNDER); return people.apply(this, args);
     };
     EffectManager.render = function (...args) { const r = effects.apply(this, args); if (wet && !args[5]) { wet = false; splash(M); } if (mad && !args[5]) { mad = false; hits(M, LATE); } return r; }; // 水幕最後畫，才蓋得住雨打在海上的小水花
-    PostProcess.prepare = function (...args) { if (seen && M?.sky) { reflect(M, performance.now()); if (M.at.look) pool.mirror(M, U, performance.now()); } live = seen = due = late = wet = mad = false; return prepare.apply(this, args); }; // 倒影趁清畫面之前更新，不打斷場景那一張
+    PostProcess.prepare = function (...args) { if (seen && M?.sky) { reflect(M, performance.now()); if (M.at.look) pool.mirror(M, U); } live = seen = due = late = wet = mad = false; return prepare.apply(this, args); }; // 倒影趁清畫面之前更新，不打斷場景那一張
   }
   return { hook, covers, step, enter,
     ahead(name) { if (mode() !== 'off' && early?.name !== name && M?.name !== name) early = { name, got: SEAS[name] ? grab(name) : pool.grab(freshAt(name)?.look) }; }, // 目的地剛確定：先抓素材
-    leave() { if (M) drop(M); M = null; }, lost() { early = null; if (M) { const { name, box, still } = M; drop(M); enter(name); M.box = box; M.still = still && pool.keep(M, still.cut); } },
+    leave() { if (M) drop(M); M = null; }, lost() { early = null; if (M) { const { name, box, still } = M; drop(M); enter(name); M.box = box; M.still = still && pool.keep(M, still.cut, still); } },
     shaders(kind, v, f) { const x = kind === 'models' && M?.at.boat && !M.failed ? injectBoats(v, M.at.level) : null; return x ? [x, f] : undefined; }, // 只改模型（船）；地面不改
     compiled(p, kind) { const m = M; if (kind !== 'models' || !m?.at.boat || m.failed) return; const was = glState.program; p.g8lBoat = Boolean(loc(p, 'uG211Boat')); if (p.g8lBoat) { gl.useProgram(p); gl.uniform4fv(loc(p, 'uG211Boat'), m.hull); gl.useProgram(was); } },
     busy() { pump(); return Boolean(M?.asked && !M.failed && (!M.ready || M.mix === null || (M.mix > 0 && M.cold.length))) || (typeof M?.spare === 'number' && performance.now() - M.spare < 4000); }, // 備好但還沒決定畫不畫、要畫但還沒暖機、正在等原廠水（最多四秒）：都還在忙
