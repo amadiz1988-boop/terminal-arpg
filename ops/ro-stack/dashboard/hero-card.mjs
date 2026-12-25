@@ -46,15 +46,16 @@ export function mountHeroCard({ home, faces, base, doc = document, win = window,
     root.append(big, tag); Object.assign(now, { big, shard, pane, lines, face, words, say, tag, small, bar, flash, hit });
   }
   function fold() { // 大橫幅縮進小條的位置
-    if (now.stage !== 'big') return; now.stage = 'tag'; const { big, tag } = now; tag.hidden = false; void now.small.set(now.id, 'calm');
+    if (now?.stage !== 'big') return; now.stage = 'tag'; const { big, tag } = now; tag.hidden = false; void now.small.set(now.id, 'calm');
     move(big, [{ transform: 'none', opacity: 1 }, { transform: 'translate(-46%, -30%) scale(.42)', opacity: 0 }], time.fold, IN); move(tag, [{ transform: 'translateX(-105%)', opacity: 1 }, { transform: 'none', opacity: 1 }], 420, SPRING, time.fold * 0.5); later(time.fold, () => { big.remove(); });
   }
   const fight = {
+    fold, // 手機吃力：大橫幅提早收成小條
     // id：外觀或怪物編號；text：登場話（不給用 faces.json 的）。載到臉才滑入；回 true／false
     async show({ id, text, hp = 10 }) {
       const who = begin(id, 'fight'); if (!who) return false; const mine = turn; buildFight(who); now.say.textContent = text ?? who.hi ?? ''; root.style.visibility = 'hidden';
       const quiet = busy(); const ok = await (quiet ? now.small : now.face).set(id, 'calm'); if (mine !== turn) return false; if (!ok) { clear(); return false; }
-      root.style.visibility = ''; fight.hp(hp); void load(src(id, 'effort', true)).catch(() => {}); void now.small.set(id, 'calm');
+      root.style.visibility = ''; fight.hp(hp); if (!quiet) void load(src(id, 'effort', true)).catch(() => {}); void now.small.set(id, 'calm');
       if (quiet) { now.stage = 'tag'; now.big.remove(); now.tag.hidden = false; move(now.tag, [{ transform: 'translateX(-105%)' }, { transform: 'none' }], 420, SPRING); return true; }
       now.stage = 'big'; const { shard, pane, lines, face, words } = now;
       move(shard, [{ transform: 'translateX(-105%)' }, { transform: 'none' }], 380); move(pane, [{ transform: 'translateX(-104%)' }, { transform: 'none' }], 460, EASE, 70);

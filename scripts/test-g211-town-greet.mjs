@@ -6,10 +6,10 @@ import { FACES, GREET, createGreeter } from '../ops/ro-stack/dashboard/odin-town
 import { emotionById } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
 
 const FRAME = 50;
-function stage({ allowed = true, npcs = [[19009, 108, 100]], wall = () => false, others = () => [], roll } = {}) {
+function stage({ allowed = true, npcs = [[19009, 108, 100]], wall = () => false, others = () => [], roll, today } = {}) {
   let t = 0, seed = 7; const log = [], w = { hero: [100, 100], allowed, open: false, t: () => t, log, seats: { x: npcs[0]?.[1], y: npcs[0]?.[2], d: 0 }, asks: 0 };
   const actors = npcs.map(([id, x, y]) => ({ p: { c: { id } }, x, y, guest: null }));
-  const g = createGreeter({ lines: LINES, allowed: () => (w.asks++, w.allowed), bar: { open: () => { w.open = true; log.push(['open', t]); }, close: () => { w.open = false; } }, walkable: (x, y) => !wall(x, y), now: () => t, roll: roll ?? (() => (seed = seed * 16807 % 2147483647) / 2147483647),
+  const g = createGreeter({ lines: LINES, today, allowed: () => (w.asks++, w.allowed), bar: { open: () => { w.open = true; log.push(['open', t]); }, close: () => { w.open = false; } }, walkable: (x, y) => !wall(x, y), now: () => t, roll: roll ?? (() => (seed = seed * 16807 % 2147483647) / 2147483647),
     people: r => actors.map(q => ({ q, x: q.x, y: q.y, d: Math.max(Math.abs(q.x - w.hero[0]), Math.abs(q.y - w.hero[1])) })).filter(p => p.d <= r), busy: after => others(t + after), next: (q, after) => ({ x: q.x, y: q.y, d: 4, t: after + 9000 }), hero: () => w.hero,
     emo: (q, id) => log.push(['emo', t, id]), say: (q, text) => log.push(['say', t, text]), show: () => log.push(['show', t]) });
   const run = (ms, each) => { for (const end = t + ms; t < end; t += FRAME) { g.frame(); const q = actors.find(v => v.guest), p = q ? { ...g.pose(q.guest, {}), id: q.p.c.id } : null; w.pos = p; each?.(p, t); } };
@@ -23,6 +23,12 @@ void test('★進城 30～60 秒來一位：跑到前 2 格、面向玩家、冒
   for (let k = 0; k < 40000 / FRAME && !s.open; k++) s.run(FRAME, p => { if (p && last) { const d = Math.hypot(p.x - last.x, p.y - last.y); assert.ok(d <= FRAME / GREET.run + 0.01); moved += d; if (p.go) assert.ok(Math.abs(p.s - moved) < 0.3); } last = p && { ...p }; });
   assert.ok(s.open && s.t() <= 66000); assert.equal(far(s.pos, s.hero), GREET.stop); assert.equal(s.pos.d, 2); // 他在東邊，臉朝西
   assert.deepEqual(s.log.map(v => v[0]), ['emo', 'say', 'open']); assert.ok(LINES[19009].hi.includes(s.log[1][2]));
+});
+void test('今天的見聞：招呼、沒理他、第一次的反應用今天寫的；少哪一句就用固定的', () => {
+  const day = { hi: '今天的招呼', bye: '今天的道別', re: ['今天的謝謝', null, null, null, null] }, words = s => s.log.filter(v => v[0] === 'say').map(v => v[2]), roll = () => 0.3;
+  const s = stage({ today: id => (id === 19009 ? day : null), roll }); s.until('wait'); assert.deepEqual(words(s), ['今天的招呼']); s.g.answer(0); s.run(1000); assert.equal(words(s)[1], '今天的謝謝');
+  const r = stage({ today: () => day, roll }); for (let n = 0; n < 2; n++) { r.until('wait'); r.g.answer(0); r.run(1000); r.until('home'); r.run(30000); r.g.enter(); r.g.forget(); } assert.equal(words(r).filter(v => v === '今天的謝謝').length, 1); // 同一句反應不講兩次
+  const t = stage({ today: () => day, roll }); t.until('wait'); t.g.answer(1); t.run(1000); assert.ok(LINES[19009].re[1].some(r => r[2] === words(t)[1])); const u = stage({ today: () => day, roll }); u.until('wait'); u.run(GREET.wait + 1000); assert.equal(words(u)[1], '今天的道別');
 });
 void test('★五種表情都有各自的回應：約 0.6 秒後才反應；同一種連按兩次，反應不一樣；演完走回自己的位子才交還', () => {
   for (let k = 0; k < 5; k++) {
