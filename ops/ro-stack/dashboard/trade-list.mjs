@@ -4,6 +4,7 @@
 //   line: {key, item, quantity, unitPrice?, group, locked (item.fv: the server can lock), fixed (cannot be ticked), unsure, valuable, ticked, tag?}
 import {create, itemIcon} from './krm-frozen-shared.mjs';
 import {GROUPS, totalOf} from './bag-junk.mjs';
+import {createStepper} from './qty-stepper.mjs';
 
 const count = value => Number(value).toLocaleString('en-US');
 const button = (className, text) => Object.assign(create('button', className, text), {type: 'button'});
@@ -28,7 +29,7 @@ export function createTradeList({verb = '賣出', first = '全部', start, stop,
   const word = verb[0], root = create('div', 'trade-list'), box = create('div', 'trade-box'), tabs = create('div', 'trade-tabs'), bar = create('div', 'trade-bar'), info = create('span'), all = button('lg-rim');
   const note = create('p', 'trade-note'), list = create('div', 'trade-rows'), sum = create('div', 'trade-sum'), left = create('span'), right = create('b'), gauge = create('i', 'trade-meter');
   const keys = create('div', 'trade-keys'), halt = button('trade-plain lg-rim', '停止'), main = button('lg-key');
-  let lines = [], next = null, tab = '', phase = 'list', message = '', opened = '', shown = '', queue = null, ready = true, base = [];
+  let lines = [], next = null, tab = '', phase = 'list', message = '', opened = '', shown = '', queue = null, ready = true, base = [], stepper = null;
   const picks = new Set(), amounts = new Map(), seen = new Set(), asked = new Map(); // asked: a lock on its way, shown at once
   tabs.setAttribute('role', 'tablist'); note.setAttribute('role', 'status');
   const tabKeys = new Map(GROUPS.map(name => {
@@ -48,13 +49,11 @@ export function createTradeList({verb = '賣出', first = '全部', start, stop,
     tab ||= lines.some(line => line.group === first) ? first : '全部';
   }
   function editor(line) {
-    const edit = create('div', 'trade-amount'), less = button('lg-rim', '−'), more = button('lg-rim', '＋'), full = button('lg-rim', '全部'), input = create('input');
-    Object.assign(input, {type: 'text', inputMode: 'numeric', enterKeyHint: 'done', maxLength: 5, value: amountOf(line)}); input.setAttribute('aria-label', `${line.item.name}的數量`);
-    const set = value => { const n = Math.min(line.quantity, Math.max(1, Math.trunc(Number(value)) || 1)); if (n < line.quantity) amounts.set(line.key, n); else amounts.delete(line.key); if (!line.fixed) picks.add(line.key); input.value = n; paint(); };
-    less.setAttribute('aria-label', '少一個'); more.setAttribute('aria-label', '多一個');
-    less.addEventListener('click', () => set(amountOf(line) - 1)); more.addEventListener('click', () => set(amountOf(line) + 1)); full.addEventListener('click', () => set(line.quantity));
-    input.addEventListener('focus', () => input.select()); input.addEventListener('change', () => set(input.value)); input.addEventListener('keydown', event => { if (event.key === 'Enter') input.blur(); });
-    edit.append(less, input, more, full); return edit;
+    const edit = create('div', 'trade-amount'), full = button('lg-rim', '全部');
+    const take = wanted => { const n = Math.min(line.quantity, Math.max(1, wanted)); if (n < line.quantity) amounts.set(line.key, n); else amounts.delete(line.key); if (!line.fixed) picks.add(line.key); paint(); return n; };
+    stepper = createStepper({name: line.item.name, value: amountOf(line), min: 1, change: take, idle: () => { if (next && next !== base) redraw(); }});
+    full.addEventListener('click', () => stepper.set(line.quantity));
+    edit.append(stepper.element, full); return edit;
   }
   // After a trade the result stays on screen; touching the list goes on with it.
   function resume() { if (phase !== 'result') return; phase = 'list'; message = ''; queue = null; apply(next ?? base); draw(); }
@@ -86,6 +85,7 @@ export function createTradeList({verb = '賣出', first = '全部', start, stop,
     });
     return star;
   }
+  const redraw = () => { const top = list.scrollTop; apply(next ?? base); draw(); list.scrollTop = top; };
   let rows = new Map();
   function draw() { // the group on screen; a tick only repaints
     const here = lines.filter(inTab).sort((a, b) => rank(a) - rank(b)); rows = new Map(); list.replaceChildren(); list.dataset.group = tab;
@@ -155,7 +155,8 @@ export function createTradeList({verb = '賣出', first = '全部', start, stop,
     setLines(fresh) {
       const text = JSON.stringify(fresh.map(line => [line.key, line.quantity, line.unitPrice, line.locked, line.unsure, line.item.fv, line.group, line.valuable, line.item.name]));
       if (text === shown) return paint(); shown = text; next = fresh;
-      if (phase === 'list' || phase === 'result') { const top = list.scrollTop; apply(fresh); draw(); list.scrollTop = top; }
+      if (stepper?.busy && stepper.element.isConnected) return; // under a finger that holds ＋, or while a number is typed: idle() draws it
+      if (phase === 'list' || phase === 'result') redraw();
     },
     progress(state) {
       const began = phase === 'running'; queue = state; phase = state.running ? 'running' : 'result';

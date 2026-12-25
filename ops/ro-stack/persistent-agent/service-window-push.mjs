@@ -7,6 +7,7 @@
 // holds at that revision (its status; Native runs only an enabled agent, and complete_service / fail_service write only
 // agent_enabled=1 rows). Anything not a consistent window goes as {lost: true}: the page reads once, as before.
 import {snapshotLiveRow, snapshotReadModel, snapshotRefineRow} from './service-snapshots.mjs';
+import {SVCSNAP_BYTES_MAX} from './svcsnap-rows.mjs';
 import {PORTABLE_KINDS} from './portable-window.mjs';
 import {refineWindow} from './refine-read-model.mjs';
 import {loadCardSynthesisCatalog} from './card-synthesis-read-model.mjs';
@@ -30,7 +31,7 @@ export function serviceWindow(body, maxAgeMs, catalog = loadCardSynthesisCatalog
 export function serviceWindowEvent(event, maxAgeMs) {
   if (event?.type !== 'svcsnap' || !WINDOW_KINDS.includes(event.serviceKind) && !PORTABLE_KINDS.includes(event.serviceKind)) return null;
   const head = {type: 'service', cid: event.cid, epoch: event.epoch, serviceKind: event.serviceKind, sid: event.sid};
-  if (PORTABLE_KINDS.includes(event.serviceKind)) return event.lost === undefined && event.body ? head : {...head, lost: true};
+  if (PORTABLE_KINDS.includes(event.serviceKind)) return event.lost === undefined && event.body ? head : {...head, lost: true, ...(event.lost > SVCSNAP_BYTES_MAX ? {tooLarge: true} : {})};
   let window = null;
   if (event.lost === undefined && event.body?.serviceKind === event.serviceKind && event.body.charId === event.cid)
     try { window = serviceWindow(event.body, maxAgeMs); } catch { window = null; }
@@ -38,9 +39,10 @@ export function serviceWindowEvent(event, maxAgeMs) {
 }
 
 // The relay listener the server registers: inside the svcsnap's own dispatch, only for a character a page watches.
-export function attachServiceWindowPush({relay, broker, maxAgeMs}) {
+export function attachServiceWindowPush({relay, broker, maxAgeMs, log = console.warn}) {
   relay?.onEvent((event) => {
     if (event.type !== 'svcsnap' || !broker.byCharacter.get(event.cid)?.size) return;
+    if (event.lost !== undefined) log(`SERVICE_SNAPSHOT_LOST cid=${event.cid} kind=${event.serviceKind} bytes=${event.lost}`);
     const frame = serviceWindowEvent(event, maxAgeMs);
     if (frame) broker.publish(frame);
   });

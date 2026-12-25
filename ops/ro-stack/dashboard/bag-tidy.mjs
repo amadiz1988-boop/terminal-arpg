@@ -1,5 +1,6 @@
-// 整理背包 (user, 12/24): the card at the top of the World Tree home, and the sell list. The list needs Native's prices, which exist only at the merchant, so the
-// key opens the merchant exactly as his card does (travel, film, hunting stop), on 販賣. Nothing is sold before the player presses 賣出.
+/* eslint-disable no-undef -- lastState 是 app.js 的共用變數（畫面目前的狀態） */
+// 整理背包 (user, 12/24): the card at the top of the World Tree home, and the sell list. Its two keys open the portable shop and storage over the home (user, 12/25):
+// the character stays where it is and hunts on. The big 商人 and 倉庫 cards below still travel. Nothing is sold before the player presses 賣出.
 import {junkRows, sellLines} from './bag-junk.mjs';
 import {createTradeQueue, stopWhenAway} from './trade-queue.mjs';
 import {createTradeList} from './trade-list.mjs';
@@ -7,23 +8,23 @@ import {setItemLock, withLock} from './item-lock.mjs';
 import {ReasonText} from './reason-text.generated.mjs';
 import {itemIcon, displayItem, lateNames} from './krm-frozen-shared.mjs';
 
-// What the player asked for on the home, kept until the service it opened is ready. Opening any service another way forgets it.
-let wish = null;
-export function takeWish(kind) { if (wish !== kind) return false; wish = null; return true; }
-function ask(kind) {
-  const card = document.querySelector(`.world-tree-portal [data-tab="${kind.toLowerCase()}"]`);
-  if (!card || card.disabled) return;
-  card.click(); wish = kind;
-}
+// What the two keys do; other functions will take their place, change it here. Each answers with the reason when it cannot.
+const portable = (kind, mode) => () => {
+  const on = typeof lastState === 'undefined' ? null : lastState?.derived?.portableService;
+  if (on !== true || !globalThis.openPortableService) return on === false ? ReasonText.display('PORTABLE_SERVICE_OFF', 'serviceEntry', '') : '角色資料還在讀取，請稍後再按一次';
+  globalThis.openPortableService(kind, mode); return '';
+};
+const KEYS = [portable('MERCHANT', 'sell'), portable('KAFRA')]; // 賣雜物, 存進倉庫
 
 export function mountTidyCard(card) {
-  const [bag, junk] = card?.querySelectorAll('small') ?? [], icons = card?.querySelector('.world-tree-tidy-icons'), [sell, store] = card?.querySelectorAll('button') ?? [];
-  if (!store) return () => {}; // a page from before this card
-  document.addEventListener('click', event => { if (event.target.closest?.('[data-tab]')) wish = null; }, true);
-  sell.addEventListener('click', () => ask('MERCHANT')); store.addEventListener('click', () => ask('KAFRA'));
+  const [bag, junk] = card?.querySelectorAll('small') ?? [], icons = card?.querySelector('.world-tree-tidy-icons'), keys = card?.querySelectorAll('button') ?? [];
+  if (keys.length < 2) return () => {}; // a page from before this card
+  const why = Object.assign(document.createElement('small'), {className: 'world-tree-tidy-why', hidden: true}); why.setAttribute('role', 'status'); card.append(why);
+  keys.forEach((key, i) => key.addEventListener('click', () => { why.textContent = KEYS[i](); why.hidden = !why.textContent; }));
   icons.dataset.noDetail = ''; // a glance, not a list: no item window from the home
   let shown = '';
   return state => {
+    if (state?.derived?.portableService === true) why.hidden = true;
     const rows = junkRows(state?.inventory), used = state?.derived?.inventorySlots, max = state?.derived?.inventoryMaxSlots, known = Array.isArray(state?.inventory);
     bag.textContent = Number.isSafeInteger(used) ? `背包 ${used}${Number.isSafeInteger(max) ? `／${max}` : ''} 件` : known ? `背包 ${state.inventory.length} 件` : '賣掉雜物、存放道具';
     junk.textContent = !known ? '' : rows.length ? `${rows.length} 種雜物` : '沒有雜物';

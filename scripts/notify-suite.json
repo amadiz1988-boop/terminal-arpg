@@ -68,6 +68,7 @@
     "scripts/test-g211-npc-lore.mjs",
     "scripts/test-g211-service-fixes.mjs",
     "scripts/test-g211-bag-tidy.mjs",
+    "scripts/test-portable-big.mjs",
     "scripts/test-portable-service.mjs",
     "scripts/test-tw-card-items.mjs",
     "scripts/test-g211-kafra-list.mjs",
@@ -659,6 +660,11 @@
     "node",
     "--max-old-space-size=2048",
     "scripts/test-portable-service-mutations.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-g211-shop-plus.mjs"
   ],
   [
     "node",

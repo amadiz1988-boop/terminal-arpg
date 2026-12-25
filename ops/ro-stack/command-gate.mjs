@@ -157,7 +157,7 @@ export function createCommandGate({ mode = () => process.env.G211_GATE_FRONT_DOO
       body = found.kind === 'command' && found.rows.some(row => row.match) ? await readBody(request, 8192) : {};
     } catch (error) {
       const status = [400, 413].includes(error.statusCode) ? error.statusCode : 400;
-      return json(response, status, { error: status === 413 ? '請求內容過大' : 'JSON 格式錯誤' });
+      return json(response, status, status === 413 ? { error: '請求內容過大', code: 'REQUEST_TOO_LARGE', admission: 'refused' } : { error: 'JSON 格式錯誤' });
     }
     const result = await dispatch({ method, path, body }, handler);
     return result?.status === 404 && result.body?.error?.endsWith('_not_registered') ? json(response, result.status, result.body) : result;
