@@ -146,3 +146,13 @@ void test('★有居民的城也來，和居民同時到點：一次只有一個
 void test('有居民的城：停下來不站在別人身上', () => {
   for (let n = 0; n < 6; n++) { const w = town({ start: passAt(9, slotOf(DAY) + n) + 60000 }); let id = 500; for (let x = 98; x <= 102; x++) for (let y = 98; y <= 102; y++) if ((x + y) % 2 && !(x === 100 && y === 100)) w.map.set(++id, entity(id, x, y, 6, 45)); w.run(27000); const g = w.guest(); assert.ok(g); const [a, b] = g.position.map(Math.round); assert.ok(![...w.map.values()].some(e => e !== g && e.position[0] === a && e.position[1] === b), `${a},${b}`); }
 });
+void test('★橫幅與聊天的人像整張站在框上（使用者 12/25）：框最多蓋掉最底下 5%，直放、橫放、收成小條、五個表情都一樣；開鍵盤整張站在打字列上；名牌在人像右邊；框高照最後一句', () => {
+  const css = read('hero-card.css').replace(/\/\*[\s\S]*?\*\//g, ''), rules = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)].map(m => [m[1].trim(), m[2]]), mine = rules.filter(([s]) => /hc-(row|chat)|hc-low|hc-face\.hc-face/.test(s));
+  const dips = mine.flatMap(([, b]) => [...b.matchAll(/--hc-dip:\s*([^;]+)/g)].map(m => m[1].trim())), dip = Number(/^calc\(var\(--hc-h\) \* ([\d.]+)\)$/.exec(dips[0])?.[1]);
+  assert.equal(dips.length, 1, '每一種模樣共用同一個比例'); assert.ok(dip > 0 && dip * 1.5 <= 0.05, '人像底下比平均寬，面積最多是高度比例的 1.5 倍'); // 十五位各九張實際量過，見 tools/exposed.py
+  const at = mine.filter(([s, b]) => /\.hc-face$/.test(s) && /bottom|top/.test(b)); assert.deepEqual(at.map(([, b]) => /bottom:\s*([^;]+)/.exec(b)?.[1].trim()), ['calc(100% - var(--hc-dip))', '56px'], '站在框上緣；開鍵盤站在打字列上');
+  for (const [s, b] of mine) if (s.includes('hc-face')) assert.doesNotMatch(b, /clip-path|mask|filter|overflow/, `${s} 不裁人像，也不每格算遮罩`);
+  assert.match(css, /\.hc-row > b, \.hc-chat \.odin-chat > header b \{[^}]*left: calc\(var\(--hc-w\) \+ 10px\)/, '名牌不壓在人像上');
+  const chat = read('odin-npc-chat.mjs'); assert.match(chat, /log\.style\.height = `\$\{Math\.min\(ROWS, end - top\)\}px`/); assert.match(css, /\.hc-chat \.odin-chat-log \{[^}]*min-height: 44px; max-height: 78px/); assert.match(chat, /ROWS = 78/);
+  const card = read('hero-card.mjs'); assert.match(card, /face = window_\('bust'\)/); assert.match(card, /size !== 'bust'\) throw error; return load\(src\(id, mood\)\)/, '沒有半身圖的人退回小張');
+});

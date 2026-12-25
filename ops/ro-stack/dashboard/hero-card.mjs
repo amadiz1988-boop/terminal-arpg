@@ -6,10 +6,10 @@ export const MOODS = Object.freeze(['calm', 'happy', 'surprise', 'shy', 'angry',
 export const TIME = Object.freeze({ enter: 900, wait: 3000, hold: 1000, fold: 320, swap: 120, grit: 700, bow: 1900, out: 300, load: 2500 }); // 毫秒：滑入、最多等放招多久、放招後停多久、收成小條、換表情、小條上用力多久、認輸停多久、滑出、圖最久等多久
 const EASE = 'cubic-bezier(.16,1,.3,1)', SPRING = 'cubic-bezier(.34,1.56,.64,1)', IN = 'cubic-bezier(.5,0,.9,.4)';
 
-// 編號（外觀 19000 起、野外主角怪 22280 起）＋表情代號 → 圖檔網址；沒有這個人回 null，沒有這個表情給平常
+// 編號（外觀 19000 起、野外主角怪 22280 起）＋表情代號 → 圖檔網址；沒有這個人回 null，沒有這個表情給平常。size：'' 小張、'big' 對戰版、'bust' 整張半身（聊天與橫幅）
 export function portraitOf(faces, base = '/ro/client/tw-face/') {
   const key = id => (faces[id] ? String(id) : Object.keys(faces).find(k => faces[k].mob === Number(id)));
-  return (id, mood = 'calm', big = false) => { const k = key(id); return k ? `${base}${k}-${faces[k].faces[mood] ? mood : 'calm'}${big ? '-big' : ''}.webp` : null; };
+  return (id, mood = 'calm', size = '') => { const k = key(id); return k ? `${base}${k}-${faces[k].faces[mood] ? mood : 'calm'}${size && `-${size}`}.webp` : null; };
 }
 
 export function mountHeroCard({ home, faces, base, doc = document, win = window, time = TIME, busy = () => false }) { // busy()：斷界等全螢幕演出中，大橫幅讓路、只出小條
@@ -21,11 +21,11 @@ export function mountHeroCard({ home, faces, base, doc = document, win = window,
   const load = url => { const img = doc.createElement('img'); img.alt = ''; img.draggable = false; img.src = url; let t; return Promise.race([img.decode().then(() => img), new Promise((_, no) => { t = setTimeout(() => no(Error('太慢')), time.load); })]).finally(() => clearTimeout(t)); };
 
   // 一格臉：換表情＝新的一張疊上去淡入、彈一下，舊的淡出後拿掉。同一人每張的眼睛已經對在同一點，不會跳
-  function window_(big) {
+  function window_(size = '') {
     const box = el('hc-face'); let top = null, want = '';
     return { box, async set(id, mood) {
-      const mine = want = `${id}-${mood}`; if (top?.dataset.key === mine) return true; let img; try { img = await load(src(id, mood, big)); } catch { return false; }
-      if (want !== mine) return true; img.dataset.key = mine; const old = top; top = img; box.append(img);
+      const mine = want = `${id}-${mood}`; if (top?.dataset.key === mine) return true; let img; try { img = await load(src(id, mood, size)).catch(error => { if (size !== 'bust') throw error; return load(src(id, mood)); }); } catch { return false; } // 沒有半身的人用小張
+      if (want !== mine) return true; img.dataset.key = mine; if (size === 'bust') root?.style.setProperty('--hc-r', String(img.naturalWidth / img.naturalHeight || 0.9)); const old = top; top = img; box.append(img);
       if (old) { img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: time.swap, fill: 'both' }); old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: time.swap, delay: time.swap / 2, fill: 'both' }); setTimeout(() => old.remove(), time.swap * 2); if (!still()) box.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.06)', offset: 0.35 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' }); }
       return true;
     } };
@@ -39,10 +39,10 @@ export function mountHeroCard({ home, faces, base, doc = document, win = window,
   // ── 對戰版 ──
   const SHAPE = '0,13 100,0 87,86 0,100';
   function buildFight(who) {
-    const big = el('hc-big'), shard = el('hc-shard'), pane = el('hc-pane'), cut = el('hc-cut'), lines = el('hc-lines'), face = window_(true), flash = el('hc-flash'), words = el('hc-words'), name = el('hc-name', 'b', who.name), say = el('hc-say', 'p');
+    const big = el('hc-big'), shard = el('hc-shard'), pane = el('hc-pane'), cut = el('hc-cut'), lines = el('hc-lines'), face = window_('big'), flash = el('hc-flash'), words = el('hc-words'), name = el('hc-name', 'b', who.name), say = el('hc-say', 'p');
     pane.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="hcFill" x1="0" x2="1" y1="0" y2=".5"><stop offset="0" stop-color="var(--hc-color)" stop-opacity=".72"/><stop offset=".5" stop-color="var(--hc-deep)" stop-opacity=".7"/><stop offset="1" stop-color="var(--hc-deep)" stop-opacity=".34"/></linearGradient><linearGradient id="hcRim" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".45" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity=".85"/></linearGradient></defs><polygon points="${SHAPE}" fill="url(#hcFill)" stroke="url(#hcRim)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
     cut.append(lines, face.box, flash); words.append(name, say); pane.append(cut, words); big.append(shard, pane);
-    const tag = el('hc-tag'), small = window_(false), info = el('hc-info'), bar = el('hc-hp'), hit = el('hc-flash'); for (let k = 0; k < 10; k++) bar.append(el('', 'i')); info.append(el('', 'b', who.name), bar); tag.append(small.box, info, hit); tag.hidden = true;
+    const tag = el('hc-tag'), small = window_(), info = el('hc-info'), bar = el('hc-hp'), hit = el('hc-flash'); for (let k = 0; k < 10; k++) bar.append(el('', 'i')); info.append(el('', 'b', who.name), bar); tag.append(small.box, info, hit); tag.hidden = true;
     root.append(big, tag); Object.assign(now, { big, shard, pane, lines, face, words, say, tag, small, bar, flash, hit });
   }
   function fold() { // 大橫幅縮進小條的位置
@@ -55,7 +55,7 @@ export function mountHeroCard({ home, faces, base, doc = document, win = window,
     async show({ id, text, hp = 10 }) {
       const who = begin(id, 'fight'); if (!who) return false; const mine = turn; buildFight(who); now.say.textContent = text ?? who.hi ?? ''; root.style.visibility = 'hidden';
       const quiet = busy(); const ok = await (quiet ? now.small : now.face).set(id, 'calm'); if (mine !== turn) return false; if (!ok) { clear(); return false; }
-      root.style.visibility = ''; fight.hp(hp); if (!quiet) void load(src(id, 'effort', true)).catch(() => {}); void now.small.set(id, 'calm');
+      root.style.visibility = ''; fight.hp(hp); if (!quiet) void load(src(id, 'effort', 'big')).catch(() => {}); void now.small.set(id, 'calm');
       if (quiet) { now.stage = 'tag'; now.big.remove(); now.tag.hidden = false; move(now.tag, [{ transform: 'translateX(-105%)' }, { transform: 'none' }], 420, SPRING); return true; }
       now.stage = 'big'; const { shard, pane, lines, face, words } = now;
       move(shard, [{ transform: 'translateX(-105%)' }, { transform: 'none' }], 380); move(pane, [{ transform: 'translateX(-104%)' }, { transform: 'none' }], 460, EASE, 70);
@@ -87,7 +87,7 @@ export function mountHeroCard({ home, faces, base, doc = document, win = window,
   const card = {
     // 路過版滑入。actions：呼叫的人做好的按鈕列；只有一顆「聊聊」時就是一條小條。載圖要時間：先回 true（這個人有頭像），載不到再自己收掉
     show({ id, name, text = '', actions = null, mood = 'calm' }) {
-      const who = begin(id, 'pass'); if (!who) return false; const mine = turn, face = window_(false), row = el('hc-row'), words = el('hc-text'), say = el('hc-say', 'p', text); words.append(el('', 'b', name || who.name), say); row.append(plate(), el('hc-glow'), face.box, words); if (actions) row.append(actions); root.append(row); Object.assign(now, { face, row, words, say, text, mood }); root.style.visibility = 'hidden';
+      const who = begin(id, 'pass'); if (!who) return false; const mine = turn, face = window_('bust'), row = el('hc-row'), words = el('hc-text'), say = el('hc-say', 'p', text); words.append(say); row.append(plate(), face.box, el('', 'b', name || who.name), words); if (actions) row.append(actions); root.append(row); root.classList.toggle('hc-is-small', !who.faces.happy); /* 只有一張臉的是點陣小人：放大要保持方格 */ Object.assign(now, { face, row, words, say, text, mood }); root.style.visibility = 'hidden';
       void face.set(id, mood).then(ok => { if (mine !== turn) return; if (!ok) face.box.remove(); root.style.visibility = ''; // 圖載不到：名字、話、按鈕照出，只是沒有臉
         move(row, [{ transform: 'translateX(-108%)' }, { transform: 'none' }], 520, 'cubic-bezier(.2,1.15,.35,1)'); if (ok) move(face.box, [{ transform: 'translateX(-60px) rotate(-5deg)' }, { transform: 'none' }], 640, SPRING, 90); move(words, [{ transform: 'translateX(18px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 320, EASE, 240); });
       return true;
@@ -95,13 +95,13 @@ export function mountHeroCard({ home, faces, base, doc = document, win = window,
     // 展開成聊天版：body 是對話、打字框、按住講話；臉由這裡畫。原地長成下方一整塊
     expand(content) {
       if (!now || mode !== 'pass') return false; body = content; const from = now.row.getBoundingClientRect(), chat = el('hc-chat'), pane = plate(), min = el('hc-min', 'button'); min.type = 'button'; min.setAttribute('aria-label', '收成小條'); min.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></svg>'; min.addEventListener('click', () => card.fold());
-      chat.append(pane, el('hc-glow'), now.face.box, content, min); now.row.remove(); root.append(chat); root.className = 'hero-card hc-is-chat'; mode = 'chat'; now.chat = chat; const to = chat.getBoundingClientRect();
+      chat.append(pane, now.face.box, content, min); now.row.remove(); root.append(chat); root.classList.remove('hc-is-pass', 'hc-low'); root.classList.add('hc-is-chat'); mode = 'chat'; now.chat = chat; const to = chat.getBoundingClientRect();
       for (const type of ['pointerdown', 'mousedown', 'touchstart', 'wheel']) chat.addEventListener(type, e => e.stopPropagation(), { passive: true });
       move(chat, [{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)`, opacity: 0.6 }, { transform: 'none', opacity: 1 }], 420); move(now.face.box, [{ transform: 'scale(.8)' }, { transform: 'none' }], 460, SPRING); return true;
     },
     // 聊到一半收成小條，按「繼續聊」再打開；他說的新話會出現在小條上
     fold() {
-      if (mode !== 'chat') return; const { chat, id, who, face } = now, keep = body, row = el('hc-row'), words = el('hc-text'), more = heroTalk('繼續聊', () => card.expand(keep), doc); now.say = el('hc-say', 'p', [...keep.querySelectorAll('.npc')].at(-1)?.textContent ?? ''); words.append(el('', 'b', who.name), now.say); keep.remove(); chat.remove(); row.append(plate(), el('hc-glow'), face.box, words, more); root.append(row); root.className = 'hero-card hc-is-pass hc-low'; mode = 'pass'; now.row = row;
+      if (mode !== 'chat') return; const { chat, id, who, face } = now, keep = body, row = el('hc-row'), words = el('hc-text'), more = heroTalk('繼續聊', () => card.expand(keep), doc); now.say = el('hc-say', 'p', [...keep.querySelectorAll('.npc')].at(-1)?.textContent ?? ''); words.append(now.say); keep.remove(); chat.remove(); row.append(plate(), face.box, el('', 'b', who.name), words, more); root.append(row); root.classList.remove('hc-is-chat'); root.classList.add('hc-is-pass', 'hc-low'); mode = 'pass'; now.row = row;
       for (const type of ['pointerdown', 'mousedown']) row.addEventListener(type, e => e.stopPropagation()); move(row, [{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 320); void id;
     },
     face(mood) { if (!now?.face || mode === 'fight') return; now.mood = mood; void now.face.set(now.id, MOODS.includes(mood) ? mood : 'calm'); if (mode === 'pass' && body) queueMicrotask(() => { const last = [...body.querySelectorAll('.npc')].at(-1)?.textContent; if (last && now?.say) now.say.textContent = last; }); },
