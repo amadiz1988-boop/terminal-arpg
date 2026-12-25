@@ -20,10 +20,12 @@ export const STILL = 100000; // STILL＋第幾個：站著不動的人（資料 
 
 // 劇本走到第幾毫秒（0～T）。下雨走快、夜裡走慢：一場雨（一段天氣）剛好多走一圈、一個夜晚剛好少走一圈，雨停、天亮就接回同一刻——不用從頭累加，每支手機任何時候算都一樣
 const rains = (map, k) => WEATHER[weatherOfSegment(map, k)].rain > 0.3;
+const spell = { map: null, k: NaN, wet: false, from: 0, to: 0 }; // 這一段天氣：二十分鐘以上才換一次，畫面每格都來問
 export function scriptTime(map, T, ms) {
   let u = ms - GAME_EPOCH;
   const k = segmentAt(ms);
-  if (rains(map, k)) { const a = boundary(k), S = boundary(k + 1) - a; if (T <= S / 2) u += T * (ms - a) / S; }
+  if (spell.k !== k || spell.map !== map) Object.assign(spell, { map, k, wet: rains(map, k), from: boundary(k), to: boundary(k + 1) });
+  if (spell.wet) { const a = spell.from, S = spell.to - a; if (T <= S / 2) u += T * (ms - a) / S; }
   const [from, to] = PLAN.night, h = gameHour(ms), n = h >= from ? h - from : h + 24 - from;
   if (n < to - from) u -= T * n / (to - from);
   return ((u % T) + T) % T;
@@ -65,7 +67,7 @@ export function createTown(data) {
   }
   function now(a, ms) { // 這一刻該照哪一份走：平常那一圈、出城、進城；不在這座城回 null
     const r = trips.get(a); if (!r || (ms >= r.lo && ms < r.hi)) return r ? r.who : a;
-    const C = data.travel.cycle * 60000, n = Math.floor((ms - GAME_EPOCH) / C), L = []; r.lo = -Infinity; r.hi = Infinity; r.who = null;
+    const C = (r.cycle ?? data.travel.cycle) * 60000, n = Math.floor((ms - GAME_EPOCH) / C), L = []; r.lo = -Infinity; r.hi = Infinity; r.who = null;
     for (const m of [n - 1, n, n + 1]) for (const [from, to] of r.stays) {
       const k = m * C + from * 60000; if (!r.known.has(k)) { const o = GAME_EPOCH + k, e = o + ((to - from) * 60000 + C) % C, i = reach(o, r.arrive.phase), q = reach(e, r.leave.phase); r.known.set(k, [[i, r.arrive], [reach(i + 1000, (r.arrive.phase + r.ms[1]) % T), a], [q, r.leave], [reach(q + 1000, (r.leave.phase + r.ms[0]) % T), null]]); }
       L.push(...r.known.get(k));

@@ -35,6 +35,7 @@ export function mountGreetBar({ attach, allowed, send, chat = null, card = null,
   const fold = () => { if (shown) { shown = false; card.close(); } }; // 橫幅縮小滑出
   const hide = () => { bar.hidden = true; doc.removeEventListener('pointerdown', outside, true); };
   const view = {
+    spoke: () => greeter?.spoke() ?? -Infinity,
     prepare() { if (!bar) build(); }, // 快要有人來了：先把圖備好
     open(id, text) { if (!bar) build(); who = id; if (talk) talk.hidden = !chat.about(id); const home = layer(); if (!home) return; bar.hidden = false; shown = card?.show({ id, name: chat?.about(id) ?? '', text, actions: bar }) ?? false; if (shown) for (const type of ['pointerdown', 'mousedown']) bar.parentNode.addEventListener(type, event => event.stopPropagation()); else if (bar.parentNode !== home) home.append(bar); doc.addEventListener('pointerdown', outside, true); },
     hold: ms => greeter?.hold(ms) ?? false, // 他在等的時候，再留幾毫秒（可以一直續；0＝可以走了）
