@@ -9,6 +9,7 @@ import { traditional } from './npc-chat.mjs';
 const HOUR = 3600e3, KEEP = 14, REST = 30, MEAN = [[0.2, 5], [5, 11], [11, 18]]; // 三件事各發生在 05:00 之後幾小時內
 const NEWS = 'https://vote.g8land.com/api/news';
 const HARD = /選舉|總統|立委|市長|議員|政黨|政府|外交|戰爭|飛彈|軍|兇殺|命案|殺|死|亡|傷者|逮捕|詐騙|毒|槍|性侵|地震|颱風|火災|車禍|墜|洪水|海嘯/; // 時事一律不聊的
+const hard = s => HARD.test(s.replace(/殺價|殺到|[煩累笑餓睏]死/g, '')); // 口語不算
 const WHEN = /隔天|隔日|昨[天日晚]|前[天晚]|前幾天|明[天日晚]|後天|上週|下週|上個月|去年|明年底|改天|今晚|今天晚上/; // 只講今天已經發生的
 const NUMBER = /掉落|掉寶|幾趴|%|機率|\d{3,}/;
 export const loreDay = ms => new Date(ms + 3 * HOUR).toISOString().slice(0, 10); // 台灣 05:00 換日
@@ -22,9 +23,13 @@ export function planDay({ day, people, data, where, used = {}, news = [] }) {
   const times = ([a, b]) => { const L = []; for (let t = from + a * HOUR; t < from + b * HOUR; t += HOUR / 6) L.push(t); return L; };
   function draw(ids, seed, span) { // 找一個大家都在同一座城的時刻，抽一題適合這座城、天氣、個性的
     const L = times(span).filter(t => { const c = where(ids[0], t); return c && data.cities[c] && ids.every(id => where(id, t) === c); }); if (!L.length) return null;
-    const at = L[pickAt(seed + 't', L.length)], city = where(ids[0], at), sky = skyAt(city, at), fit = data.topics.filter(([text, where_, w, n, who]) => (n === 2) === ids.length > 1 && !taken.has(text) && (where_ === '*' || where_ === (city === 'prontera' ? 'p' : 'h')) && (w === '*' || w === sky) && (who === '*' || ids.length > 1 || [...data.people[ids[0]].kind].some(k => who.includes(k))));
-    if (!fit.length) return null; const seen = t => ids.map(id => used[id]?.[t[0]] ?? '').toSorted().at(-1), fresh = fit.filter(t => seen(t) < old), pool = fresh.length ? fresh : fit.toSorted((a, b) => (seen(a) < seen(b) ? -1 : 1)).slice(0, 5);
-    const [text] = pool[pickAt(seed, pool.length)]; taken.add(text); return { at, city, sky, topic: text };
+    const seen = t => ids.map(id => used[id]?.[t[0]] ?? '').toSorted().at(-1); let spare = null; const order = L.toSorted((a, b) => pickAt(`${seed}:${a}`, 1e9) - pickAt(`${seed}:${b}`, 1e9));
+    for (const loose of [false, true]) for (const at of order) { // 這個時刻的題目最近都用過，就換一個時刻；再不行就不挑個性；全都用過才拿最久沒用的
+      const city = where(ids[0], at), sky = skyAt(city, at), fit = data.topics.filter(([text, place, w, n, who]) => (ids.length > 1 ? n === 2 || who === '*' : n === 1) && !taken.has(text) && (place === '*' || place === (city === 'prontera' ? 'p' : 'h')) && (w === '*' || w === sky)), fresh = fit.filter(t => seen(t) < old && (loose || ids.length > 1 || t[4] === '*' || [...data.people[ids[0]].kind].some(k => t[4].includes(k))));
+      if (fresh.length) { const [topic] = fresh[pickAt(seed, fresh.length)]; taken.add(topic); return { at, city, sky, topic }; }
+      for (const t of fit) if (!spare || seen(t) < spare.seen) spare = { seen: seen(t), at, city, sky, topic: t[0] };
+    }
+    if (!spare) return null; taken.add(spare.topic); const { seen: _, ...rest } = spare; return rest;
   }
   const left = order.slice(); while (left.length) { const a = left.shift(), size = left.length === 2 || (left.length > 3 && groups.length % 2) ? 2 : 1, mates = []; for (const b of left.slice()) { if (mates.length === size) break; if (times(MEAN[0]).some(t => { const c = where(a.id, t); return c && [...mates, b].every(m => where(m.id, t) === c); })) { mates.push(b); left.splice(left.indexOf(b), 1); } } groups.push([a, ...mates]); }
   const fest = data.festivals.find(f => f[0] === day || f[0] === day.slice(5)); let told = 0, party = 0;
@@ -36,7 +41,7 @@ export function planDay({ day, people, data, where, used = {}, news = [] }) {
 }
 export function wrongIn(text, { most, p, team, all, check, past }) { // 回傳哪裡不行，'' ＝可以
   const s = String(text ?? ''), n = [...s].length; if (n < 4) return '太短'; if (n > most) return `${n} 字，最多 ${most}`; if (past.has(s)) return '最近說過一樣的';
-  if (WHEN.test(s)) return '不能提今天以外的時間'; if (NUMBER.test(s) || HARD.test(s)) return '提到不該提的'; const other = all.find(q => q !== p && !team.includes(q) && s.includes(q.name)); if (other) return `不能提到${other.name}`; return check(s) ? '不能這樣說' : '';
+  if (WHEN.test(s)) return '不能提今天以外的時間'; if (NUMBER.test(s) || hard(s)) return '提到不該提的'; const other = all.find(q => q !== p && !team.includes(q) && s.includes(q.name)); if (other) return `不能提到${other.name}`; return check(s) ? '不能這樣說' : '';
 }
 const SYSTEM = `妳替一個奇幻小鎮的居民寫「今天的見聞」。這些人從各自的世界順著世界樹的樹根走到這裡，對這個世界和冒險者說的外面的事都是外地人，常常聽不太懂。
 規則：
