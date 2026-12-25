@@ -19,11 +19,11 @@ export const HIT = Object.freeze({ near: 4.5, eye: 15, sea: 0.62, rest: 90, more
 export const mayHit = ({ S, near, eye, front = true, fight = false, cut = false, covered = false, calm = false, last = -Infinity, t, roll = 0.5 }) => S >= HIT.sea && near <= HIT.near && eye >= 0 && eye <= HIT.eye && front && !fight && !cut && !covered && !calm && t - last >= HIT.rest + HIT.more * roll;
 // ---- 撞牆水花的翻頁圖（離線做好：幾百萬顆水從牆邊拋出去，照光算好；產生工具與來源見 PR）。圖存在「拋出去的速度」座標裡：位置除以時間、扣掉往下掉的份量，同一顆水在圖裡不動，所以兩個時刻可以直接混、不會有疊影。
 // 三格並排，每格的 R、G、B＝相鄰三個時刻的厚度，A＝陰影：一點只讀一次圖。at 七個時刻（1 倍大的水花撞上後幾秒）、dark 每個時刻陰影多重、cut 每格存哪一段高度、frame 每格從下到上七排的左右邊（裁掉空的地方：透明的點也要錢）
-export const PLUME = Object.freeze({ up: 22.32, half: [5.336, 5.6], at: [0.1, 0.22, 0.4, 0.64, 0.95, 1.34, 1.85], dark: [0.899, 1.0, 0.957, 0.831, 0.68, 0.599, 0.75], cut: [[0.0, 1.0], [0.13, 1.0], [0.31, 0.97]],
-  tops: [0.989, 0.899, 0.864], frame: [
-    [[0.052, 0.98], [0.042, 0.97], [0.078, 0.925], [0.116, 0.874], [0.179, 0.766], [0.289, 0.734], [0.7, 0.726]],
-    [[0.036, 0.955], [0.066, 0.945], [0.084, 0.955], [0.122, 0.842], [0.156, 0.745], [0.246, 0.764], [0.661, 0.764]],
-    [[0.079, 0.961], [0.089, 0.961], [0.118, 0.862], [0.143, 0.778], [0.201, 0.757], [0.211, 0.754], [0.671, 0.764]]] });
+export const PLUME = Object.freeze({ up: 22.32, half: [5.336, 5.6], at: [0.1, 0.22, 0.4, 0.64, 0.95, 1.34, 1.85], dark: [0.938, 0.97, 0.976, 0.967, 0.976, 1.0, 1.0], cut: [[0.0, 1.0], [0.13, 1.0], [0.31, 0.97]],
+  tops: [1.0, 0.905, 0.862], frame: [
+    [[0.076, 1.0], [0.087, 1.0], [0.054, 0.971], [0.044, 0.962], [0.168, 0.937], [0.203, 0.896], [0.371, 0.846]],
+    [[0.068, 1.0], [0.044, 1.0], [0.044, 1.0], [0.065, 0.977], [0.187, 0.94], [0.268, 0.918], [0.369, 0.859]],
+    [[0.051, 1.0], [0.041, 1.0], [0.065, 0.953], [0.151, 0.933], [0.191, 0.914], [0.295, 0.924], [0.311, 0.697]]] });
 export const CARDS = 6, CARD_POINTS = 36; // 同一時間最多幾片（近的優先）、一片幾個頂點
 // ---- 撞牆：牆上每一點自己看浪峰什麼時候到（往前算 0.6 秒的最高點＝撞多大），同一點至少隔 rest 秒
 export const CRASH = Object.freeze({ rest: 5, last: 5.2, far: 75, most: 48 }); // 幾秒內不再撞、一次撞的水多久散完（含退水）、離鏡頭多遠以內才算、最多同時幾點
@@ -33,11 +33,11 @@ export function createCrash({ walls, ships }, ground = null) { // ground(x, z)�
   const flat = p => { let d = 0; while (d < 11 && Math.abs(ground(p.x - p.nx * (d + 0.3), p.z - p.nz * (d + 0.3)) - p.top) < 0.35) d++; return d; }; for (const p of P) p.reach = ground ? flat(p) : 11; // 牆頂往裡面幾格是平的：斜坡、石頭上不鋪沖上來的水
   let newest = null; // 剛在眼前炸開的那一片
   // 水花片：撞上那一刻決定。一片看得到的大約五格寬，旁邊剛放過就不必；滿了就換掉最遠的那片（近的優先）
-  const slots = Array.from({ length: CARDS }, () => ({ p: null, t0: -1e9, big: 1, seed: 0 })), long = s => PLUME.at[6] * Math.sqrt(s.big), busy = (s, t) => s.p !== null && t >= s.t0 && t - s.t0 < long(s), farther = (a, b) => (b.p?.d ?? 0) - (a.p?.d ?? 0);
+  const slots = Array.from({ length: CARDS }, () => ({ p: null, t0: -1e9, big: 1, seed: 0, h: 0 })), long = s => PLUME.at[6] * Math.sqrt(s.big), busy = (s, t) => s.p !== null && t >= s.t0 && t - s.t0 < long(s), farther = (a, b) => (b.p?.d ?? 0) - (a.p?.d ?? 0);
   function card(p, t) {
-    const r = Math.abs(Math.sin(p.i * 12.9898 + t * 7.8233) * 43758.5453) % 1, big = (0.16 + 1.30 * p.k) * (0.68 + 0.64 * r) * (p.tight ? 0.6 : 1), span = Math.max(1, Math.round(2.2 * Math.max(big, 0.55))); let to = null;
+    const r = Math.abs(Math.sin(p.i * 12.9898 + t * 7.8233) * 43758.5453) % 1, big = (0.16 + 1.30 * p.k) * (0.68 + 0.64 * r) * (p.tight ? 0.6 : 1), span = Math.max(2, Math.round(3.4 * Math.max(big, 0.5))); let to = null;
     for (const s of slots) { if (!busy(s, t)) { to = s; continue; } if (s.p.run === p.run && Math.abs(s.p.i - p.i) <= span && t - s.t0 < 1) return; }
-    to ??= slots.reduce((a, b) => (b.p.d > a.p.d ? b : a)); if (busy(to, t) && to.p.d <= p.d) return; to.p = p; to.t0 = t; to.big = big; to.seed = r * 7.31 % 1; if (p.d < 9 && big > 0.35) newest = to;
+    to ??= slots.reduce((a, b) => (b.p.d > a.p.d ? b : a)); if (busy(to, t) && to.p.d <= p.d) return; to.p = p; to.t0 = t; to.big = big; to.seed = r * 7.31 % 1; to.h = 0; if (p.d < 9 && big > 0.35) newest = to;
   }
   const on = p => p?.mark === mark, same = (a, b) => on(a) && on(b) && a.run === b.run && Math.abs(a.t0 - b.t0) < 0.5, row = (q, age, k, link) => { if (n >= CRASH.most) return; const i = n++ * 8; out[i] = q.x; out[i + 1] = q.z; out[i + 2] = age; out[i + 3] = k; out[i + 4] = q.nx; out[i + 5] = q.nz; out[i + 6] = link ? q.top : -q.top; out[i + 7] = q.i * 2 + q.reach / 16; };
   return { points: P, live, spat(t) { if (!newest || t - newest.t0 < 0.55) return null; const { p } = newest; newest = null; return p; }, // 眼前那一片炸開半秒後（水珠飛到鏡頭了）回那一點一次
@@ -58,8 +58,8 @@ export function createCrash({ walls, ships }, ground = null) { // ground(x, z)�
       }
       return live;
     },
-    // 給著色器的水花片（一片 8 個數）：[x, z, 撞上幾秒, 多大]、[牆面朝外 x, z, 牆頂高出水面, 亂數]；遠的先畫。回傳幾片
-    cards(to, t) { let i = 0; slots.sort(farther); for (const s of slots) { if (!busy(s, t) || s.p.d > CRASH.far) continue; const { p } = s; to[i] = p.x; to[i + 1] = p.z; to[i + 2] = t - s.t0; to[i + 3] = s.big; to[i + 4] = p.nx; to[i + 5] = p.nz; to[i + 6] = p.top; to[i + 7] = s.seed; i += 8; } return i / 8; },
+    // 給著色器的水花片（一片 8 個數）：[x, z, 撞上幾秒, 多大]、[牆面朝外 x, z, 牆頂高出水面, 牆腳的水現在多高（×32 取整）＋亂數]；遠的先畫。回傳幾片
+    cards(to, t) { let i = 0; slots.sort(farther); for (const s of slots) { if (!busy(s, t) || s.p.d > CRASH.far) continue; const { p } = s; s.h += (Math.min(Math.max(p.was, 0), 8) - s.h) * 0.25; to[i] = p.x; to[i + 1] = p.z; to[i + 2] = t - s.t0; to[i + 3] = s.big; to[i + 4] = p.nx; to[i + 5] = p.nz; to[i + 6] = p.top; to[i + 7] = Math.floor(s.h * 32) + s.seed; i += 8; } return i / 8; },
     // 給著色器的點（一點 8 個數）：照沿牆的順序，相鄰又差不多同時撞的連成一片，兩端補一個「0」讓水幕收掉。太多就先留離鏡頭近的。回傳幾點
     pack(rows, t) {
       mark++; out = rows; n = 0; order.length = 0; for (const p of live) if (p.reach > 0) order.push(p); order.sort(nearer); let room = CRASH.most;
@@ -117,28 +117,30 @@ export const HERO_GLSL = [`#define H_FRONT ${HERO.front.toFixed(3)}`, `#define H
   '  if (uHero2.y < 0.01) return vec3(0.0); vec2 d = p - uHero.xy; float a = -dot(d, uHero.zw) - uHero2.x, s = dot(d, vec2(-uHero.w, uHero.z)) / uHero2.z, w = a > 0.0 ? H_FRONT : H_BACK, f = a / w, g = (a - 12.0) / 6.0, k = uHero2.y * exp(-s * s) * (1.0 + 0.06 * sin(s * 9.0 + 1.3) + 0.045 * sin(s * 23.0 + 0.4)), x = exp(-f * f), y = H_PULL * exp(-g * g);',
   '  heroD = vec2(a, k); return k * vec3(x - y, (2.0 * f / w * x - 2.0 * g / 6.0 * y) * uHero.zw);', '}'];
 const NL = JSON.parse('"\\n"'), ROWS = 8, BAND = 28, num = x => (Number.isInteger(x) ? `${x}.0` : String(x)), list = (type, v) => `${type}[${v.length}](${v.map(x => (Array.isArray(x) ? `vec2(${x.map(num)})` : num(x)))})`;
-// 炸開的水花：一次撞牆一片，面向鏡頭，照 PLUME 播。裁成水花的外形（七排、水面以下不畫），每點讀三次圖：形狀（三個時刻加陰影）、顆粒粗細兩層（一層的話近看一格一格重複）
-// 顆粒圖存「厚到幾成時這一點有水」：薄的地方是一顆顆水珠，厚的地方自己連成一片；另外四成照厚度平滑，像水霧。顆粒在畫面上大約一個像素多一點，撞上後約一秒換成細一級的（水花越張越大）
+// 炸開的水花：一次撞牆一片，面向鏡頭，照 PLUME 播。裁成水花的外形（七排、水面以下不畫），每點讀三次圖：形狀（三個時刻加陰影）、水絲粗細兩層（一層的話近看一格一格重複）
+// 水絲圖（uGrain）的 R＝「厚到幾成時這一點有水」：厚的地方是實的白水，薄的地方自己撕成水絲、結點、水珠；G＝從上面打光的明暗。大塊的明暗在 PLUME 的 A。撞上後約一秒換成細一級的（水花越張越大）
 // uC：createCrash cards；uHow：(0, 風把水往岸上吹多快, 0, 打折)。at、count：odin-sea-glsl.mjs AT、COUNT（和海面同一份參數）
 export const cardCode = (at, count) => [['#version 300 es', 'precision highp float; precision highp int;', `uniform vec4 U[${count}]; uniform vec4 uC[${2 * CARDS}]; uniform vec4 uHow; uniform sampler2D uSkyR;`, '#define uVP mat4(U[0], U[1], U[2], U[3])', ...['uEye', 'uLevel', 'uPx', 'uAir', 'uStorm', 'uSunC', 'uSunD'].map(n => `#define ${n} U[${at[n] / 4}]`),
   `const float T[7] = ${list('float', PLUME.at)}, DARK[7] = ${list('float', PLUME.dark)}, TOP[3] = ${list('float', PLUME.tops)}; const vec2 CUT[3] = ${list('vec2', PLUME.cut)}, SIDE[21] = ${list('vec2', PLUME.frame.flat())};`,
   'out vec4 vT; out vec4 vK; flat out vec4 vW; flat out vec4 vC;', 'void main() {', '  gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vT = vW = vC = vec4(0.0); vK = vec4(0.0);',
-  `  int v = gl_VertexID % ${CARD_POINTS}, c = gl_VertexID / ${CARD_POINTS}, e = v % 6; vec4 a = uC[2 * c], b = uC[2 * c + 1]; float big = a.w, t = a.z / sqrt(max(big, 0.01)); if (t < 0.03 || t > T[6]) return;`,
+  `  int v = gl_VertexID % ${CARD_POINTS}, c = gl_VertexID / ${CARD_POINTS}, e = v % 6; vec4 a = uC[2 * c], b = uC[2 * c + 1]; float big = a.w, foot = floor(b.w) / 32.0, seed = fract(b.w), t = a.z / sqrt(max(big, 0.01)); if (t < 0.03 || t > T[6]) return;`,
   '  int k = t < T[2] ? 0 : t < T[4] ? 1 : 2, j = 2 * k; float f0 = clamp((t - T[j]) / (T[j + 1] - T[j]), 0.0, 1.0), f1 = clamp((t - T[j + 1]) / (T[j + 2] - T[j + 1]), 0.0, 1.0); vW = vec4(1.0 - f0, f0 - f1, f1, smoothstep(0.95, 1.15, t));',
   `  float lo = 0.25, up = ${num(PLUME.up)} * t * big + max(0.55 * b.z * min(1.0, 0.4 + big) - lo, 0.0), fall = 8.15 * t * t * big; vec2 cut = CUT[k];`, // 根部從水面起、往上頂到牆頂的一半多
   '  float y0 = (fall / up - cut.x) / (cut.y - cut.x), h = max(TOP[k] * float(v / 6 + (e == 2 || e == 3 || e == 5 ? 1 : 0)) / 6.0, y0); if (y0 > TOP[k]) return;', // 已經落到水面以下的不畫
   '  float m = h / TOP[k] * 6.0; int n = min(int(m), 5); vec2 lr = mix(SIDE[7 * k + n], SIDE[7 * k + n + 1], m - float(n)); float x = e == 1 || e == 4 || e == 5 ? lr.y : lr.x, at = mix(cut.x, cut.y, h), y = lo + at * up - fall;',
-  `  vec2 to = uEye.xz - a.xy; float far = max(length(to), 1.5); to /= far; vec2 side = vec2(-to.y, to.x); float wide = (${num(PLUME.half[0])} + ${num(PLUME.half[1])} * t) * max(big, 0.42) * mix(0.75, 1.0, abs(dot(to, b.xy))), s = (b.w > 0.5 ? 1.0 - 2.0 * x : 2.0 * x - 1.0) * wide;`, // 沿著牆看過去，一整片就變窄
+  `  vec2 to = uEye.xz - a.xy; float far = max(length(to), 1.5); to /= far; vec2 side = vec2(-to.y, to.x); float wide = (${num(PLUME.half[0])} + ${num(PLUME.half[1])} * t) * max(big, 0.42) * mix(0.75, 1.0, abs(dot(to, b.xy))), s = (seed > 0.5 ? 1.0 - 2.0 * x : 2.0 * x - 1.0) * wide;`, // 沿著牆看過去，一整片就變窄
   '  vec2 p = side * s - b.xy * uHow.y * 0.10 * (a.z + a.z * a.z) * at; float in1 = -dot(p, b.xy), deep = smoothstep(b.z, b.z + 2.5, y) * 9.0 - 0.35; p = a.xy + p + b.xy * max(in1 - deep, 0.0); in1 = min(in1, deep);', // in1：往岸裡幾格。低於牆頂的貼著牆面外側，不插進牆裡（會被切出一條直線）；高過牆頂的才讓風吹進來
   '  vec3 q = vec3(p.x, uLevel.x + y, p.y), E = uEye.xyz - q; float D = length(E); gl_Position = uVP * vec4(q.x, -q.y, q.z, 1.0); q += E / D * min(3.5 * big * clamp(dot(to, b.xy) * 1.6, 0.0, 1.0), D * 0.4); vec4 near = uVP * vec4(q.x, -q.y, q.z, 1.0); gl_Position.z = near.z / near.w * gl_Position.w;', // 從海那一側看：深度往鏡頭靠幾格，碼頭的轉角、前面的浪頭才不會從水花裡戳出來
 
-  `  float K = exp2(clamp(floor(log2(${num(PLUME.up * 0.64)} * big * uPx.y * uPx.x * 0.5 / far / 200.0) + 0.5), -1.0, 4.0)); vT = vec4((x + float(k)) / 3.0, 1.0 - h, vec2(dot(p - a.xy, side) / wide * 0.625, at) * K + b.w * vec2(7.3, 3.1));`, // 200＝顆粒圖 256 點，一點畫成 0.8 個像素。左右照實際的位置，貼著牆擠扁的地方才不會拉成一條條
-  '  float shore = smoothstep(0.1, 0.9, in1); vK = vec4((y - mix(lo - 0.9, b.z, shore)) / 0.9, smoothstep(T[6], T[6] * 0.72, t) * smoothstep(1.2, 3.2, D) * uHow.w, 1.0 - exp(-D * uAir.a), clamp(big * 0.85, 0.0, 1.0));', // 飄到岸上的那部分，根部在碼頭面上淡掉
+  `  float K = exp2(clamp(floor(log2(${num(PLUME.up * 0.64)} * big * uPx.y * uPx.x * 0.5 / far / 200.0) + 0.5), -1.0, 4.0)); vT = vec4((x + float(k)) / 3.0, 1.0 - h, vec2(dot(p - a.xy, side) / wide * 0.625, at * min(t / 0.35, 1.0)) * K + seed * vec2(7.3, 3.1));`, // 200＝顆粒圖 256 點，一點畫成 0.8 個像素。左右照實際的位置，貼著牆擠扁的地方才不會拉成一條條；剛炸開的一瞬間花紋不跟著壓扁
+  '  float shore = smoothstep(0.1, 0.9, in1); vK = vec4((y - mix(foot - 0.35, b.z, shore)) / 1.1, smoothstep(T[6], T[6] * 0.72, t) * smoothstep(1.2, 3.2, D) * uHow.w, 1.0 - exp(-D * uAir.a), clamp(big * 0.85, 0.0, 1.0));', // 根部在那一刻的水面上淡掉（飄到岸上的那部分：碼頭面上），才不會被水面切出一條直線
   '  vec3 am = textureLod(uSkyR, vec2(0.5), 7.0).rgb; am *= am; am = mix(vec3(dot(am, vec3(0.3, 0.5, 0.2))), am, 0.5); vC = vec4(sqrt((am * (1.25 + 1.55 * uStorm.x) + uSunC.rgb * max(uSunD.y, 0.0) * 0.6) * vec3(0.82, 0.85, 0.85)), dot(vW.xyz, vec3(DARK[j], DARK[j + 1], DARK[j + 2])));', '}'].join(NL),
 ['#version 300 es', 'precision mediump float;', `uniform highp vec4 U[${count}]; uniform sampler2D uPlume, uGrain; in highp vec4 vT; in vec4 vK; flat in vec4 vW; flat in vec4 vC; out vec4 color;`, 'void main() {',
-  '  float g1 = texture(uGrain, vT.zw).r; vec4 P = texture(uPlume, vT.xy + (g1 - 0.5) * vec2(0.014, 0.07)); float p = dot(P.rgb, vW.xyz), n = g1 * 0.70 + texture(uGrain, vT.wz * vec2(0.37, -0.37) + 0.21).r * 0.46 - 0.08; p += vK.w * p * (1.0 - p); if (vW.w > 0.0) n = mix(n, texture(uGrain, vT.zw * 2.0 + 0.37).r * 0.70 + g1 * 0.46 - 0.08, vW.w);',
-  '  float a = clamp((p - n) * 1.47 + 0.5, 0.0, 1.0), g = 0.30 + 0.28 * min(p * 2.5, 1.0); a = mix(min(p * 1.15, 1.0), a * a * (3.0 - 2.0 * a), g) * min(p * 50.0, 1.0) * clamp(vK.x, 0.0, 1.0) * vK.y;',
-  `  color = vec4(mix(min(vC.rgb * (1.13 - 0.55 * vC.a * P.a - 0.16 * n), 1.0), U[${at.uAir / 4}].rgb, vK.z) * a, a);`, '}'].join(NL)];
+  '  vec2 uv = vT.zw, g2 = texture(uGrain, uv * vec2(-0.37, 0.37) + 0.21).ra, dx = dFdx(uv), dy = dFdy(uv); vec4 P = texture(uPlume, vT.xy + (g2.x - 0.5) * vec2(0.010, -0.05)); float p = dot(P.rgb, vW.xyz); if (p < 0.012) discard;', // 空的地方到這裡為止
+  '  vec2 g1 = textureGrad(uGrain, uv, dx, dy).ra; if (vW.w > 0.0) g1 = mix(g1, textureGrad(uGrain, uv * 2.0 + 0.37, dx * 2.0, dy * 2.0).ra, vW.w);',
+  '  p += vK.w * p * (1.0 - p); float d = p * 1.16 - 0.06 - g1.x * 0.42 - g2.x * 0.50, thin = 1.0 - clamp(d * 2.4, 0.0, 1.0), body = smoothstep(0.0, 0.13, d), a = mix(min(p * 1.1, 1.0) * 0.58, 1.0, body) * smoothstep(0.0, 0.05, p) * smoothstep(0.0, 1.0, vK.x + (g2.x - 0.5) * 0.7) * vK.y;',
+  '  float lit = 1.18 - 0.78 * vC.a * P.a + ((g1.y - 0.5) * 0.22 + (g2.y - 0.5) * 0.44) * (0.25 + 0.60 * thin) - 0.08 * thin;',
+  `  color = vec4(mix(min(vC.rgb * lit * mix(vec3(1.0), vec3(0.92, 0.98, 0.98), thin + P.a), 1.0), U[${at.uAir / 4}].rgb, vK.z) * a, a);`, '}'].join(NL)];
 // 其餘三種同一支程式（uHow.x）：2 沖上碼頭再流回海裡的一層水、3 打玩家那一道浪頂端的霧帶、4 外海浪尖被風扯下來的白霧
 // uC：(x, z, 撞上幾秒, 多大)、(牆面朝外 x, z, 牆頂高出水面（負＝不和下一點相連）, 沿牆第幾格（小數 × 16＝往裡面幾格是平的）)；uP：(x, 高, z, 多大)、(過了幾成, 亂數, 0, 0)；uHow：(畫哪一種, 風把水往岸上吹多快, 亂數, 打折)
 export const crashCount = (mode, { n, m }, tall) => (mode === 2 ? (n - 1) * ROWS * 6 : mode === 3 ? (tall > 1 ? BAND * 4 * 6 : 0) : m * 6); // 每種畫法這一格要幾個頂點
@@ -164,8 +166,8 @@ export const crashCode = top => { // top：海面共用的那一段（odin-sea-g
     '  if (uHow.x > 3.5) { float r = dot(vP.xy, vP.xy); if (r > 1.0) discard; float n = texture(uSheet, vec2(vP.y * 0.13 + vT.x * 7.0, vP.x * 0.05 + vT.x * 3.0 - vT.z * 0.12)).a, a = (1.0 - r) * (1.0 - r) * min(1.6 * n * n + 0.25, 1.0) * vR.x; color = vec4(sqrt(clamp(vC * 0.92, 0.0, 1.0)) * a, a); return; }', // 水絲橫著放：順著風
     '  if (uHow.x > 2.5) { vec2 uv = vec2(vT.x * 0.035 + vT.z * 0.05, vT.y * 0.22 - vT.z * 0.03); float n = texture(uSheet, uv).a * 0.55 + texture(uSheet, uv * vec2(2.7, 1.9) + 0.4).a * 0.45, a = vT.w * smoothstep(0.0, 0.32, vT.y) * smoothstep(1.0, 0.25, vT.y + 0.35 * (n - 0.5)) * min(0.62 + 0.62 * n, 1.0) * smoothstep(1.5, 4.0, D) * uHow.w; color = vec4(mix(sqrt(clamp(vC * 0.95, 0.0, 1.0)), uAir.rgb, fog) * a, a); return; }',
     // 碼頭上的水：前緣一道白沫，後面一片薄薄的水反著天光，退的時候泡沫拉成一條條
-    '    float t = vT.z, d = vT.y; if (t < 0.0 || vT.w < 0.04) discard; float run = t < 1.2 ? t * 2.2 : 2.64 - (t - 1.2) * 0.8, m = texture(uMarble, vec2(d * 0.052 - run * 0.07, vT.x * 0.125)).a, l1 = texture(uSheet, vec2(vT.x * 0.17 + m * 0.12, (d - run) * 0.11)).b, l2 = texture(uSheet, vec2(vT.x * 0.43 + 0.3, (d - run * 1.2) * 0.31)).b, lace = l1 * 0.45 + l2 * 0.55;',
+    '    float t = vT.z, d = vT.y; if (t < 0.0 || vT.w < 0.04) discard; float run = t < 1.2 ? t * 2.2 : 2.64 - (t - 1.2) * 0.8; vec2 g = texture(uSheet, vec2(vT.x * 0.17, (d - run) * 0.11)).ba; float l1 = g.x, m = g.y, l2 = texture(uSheet, vec2(vT.x * 0.43 + 0.3 + m * 0.10, (d - run * 1.2) * 0.31)).b, lace = l1 * 0.45 + l2 * 0.55;',
      '    float gap = vP.w * (0.86 + 0.20 * sin(vT.x * 0.61 + 1.7) * sin(vT.x * 0.23 + 0.4)) + (l1 - 0.5) * 1.3 + (l2 - 0.5) * 0.5 - d, back = smoothstep(0.7, 2.0, t), in1 = smoothstep(0.0, mix(0.5, 2.4, back), gap), fade = (1.0 - smoothstep(2.4, 4.3, t)) * smoothstep(0.03, 0.22, vT.w + (l1 - 0.5) * 0.10) * uHow.w, some = in1 * (0.62 * exp(-max(gap, 0.0) * 1.1) * (1.0 - back) + mix(0.60, 0.22, smoothstep(0.2, 2.2, t)) * (0.55 + 0.45 * m));',
-     '    float white = clamp((lace - 0.94 + some) * 2.4, 0.0, 1.0) * (0.55 + 0.45 * lace) * fade * smoothstep(0.0, 0.25, gap); vec3 V = E / D, sky = textureLod(uSkyR, -V.xz / (1.0 + max(V.y, 0.05)) * 0.4762 + 0.5, 3.0).rgb; sky *= sky; float F = 0.04 + 0.80 * pow(1.0 - max(V.y, 0.0), 4.0), a = max(white * 0.86, in1 * fade * (0.22 + 0.55 * F) * smoothstep(0.0, 0.4, t)); vec3 c = mix(sky * F * 1.2, vC * 0.92, clamp(white * 0.86 / max(a, 1e-3), 0.0, 1.0)); color = vec4(sqrt(clamp(c, 0.0, 1.0)) * a, a);', '}'].join(NL);
+     '    float white = clamp((lace - 0.94 + some) * 2.4, 0.0, 1.0) * (0.55 + 0.45 * lace) * fade * smoothstep(0.0, 0.25, gap), F = 0.04 + 0.80 * pow(1.0 - max(E.y / D, 0.0), 4.0), a = max(white * 0.86, in1 * fade * (0.22 + 0.55 * F) * smoothstep(0.0, 0.4, t)); vec3 c = mix(vC * F * 0.5, vC * 0.92, clamp(white * 0.86 / max(a, 1e-3), 0.0, 1.0)); color = vec4(sqrt(clamp(c, 0.0, 1.0)) * a, a);', '}'].join(NL);
   return [vs, fs];
 };
