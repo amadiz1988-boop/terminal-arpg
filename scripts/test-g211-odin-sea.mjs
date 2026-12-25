@@ -181,6 +181,12 @@ test('原廠水先不載：海面好好的就永遠不要；要退回（平衡�
   g = game('alberta', { later: true, packs: {}, fetch: () => new Promise(() => {}) }); g.enter(); for (let i = 0; i < 290; i++) g.frame(10); assert.equal(g.asks.length, 0); for (let i = 0; i < 30; i++) g.frame(10); assert.equal(g.asks.length, 1, '三秒還沒好：先備著');
   g = await start(); const source = g.gl.shaderSource; g.gl.shaderSource = (s, t) => source(s, `${t} BROKEN`); g.set.level = 3; for (let i = 0; i < 20; i++) { g.frame(); wet(g); } assert.ok(g.sea.diagnostics().failed, '換省電檔，新的那支編不過'); assert.equal(g.asks.length, 1); assert.ok(g.kinds().length > 50, '還在畫：不放'); g.asks[0].give(); for (let i = 0; i < 200; i++) { g.frame(); wet(g); } assert.deepEqual(wet(g), VENDOR); assert.equal(g.kinds(), '', '換完放掉'); assert.deepEqual(g.sea.diagnostics().spare, 'in');
 });
+test('玻璃疊上去的那條路（?glass=dry、over）每格把第 1～11 格的一般貼圖解開：起浪的海面畫之前先把泡沫的紋路綁回去；平靜用不到就不綁', async () => {
+  const g = game(), { gl, PostProcess: post } = g, clear = post.prepare; post.prepare = () => { clear(); for (let i = 11; i >= 0; i--) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } }; // odin-glass.mjs pass() ovm
+  const back = () => g.calls.findIndex((c, k) => c[0] === 'bindTexture' && c[2] && g.calls[k - 1][1] === 'TEXTURE05'); g.enter(); await ready(g); g.frame(); assert.equal(back(), -1);
+  g.sea.force(0.4); for (let i = 0; i < 3; i++) { g.frame(); const k = back(); assert.ok(k > 0 && k < g.calls.findIndex(c => /^draw/.test(c[0])) && g.live.has(g.calls[k][2])); assert.deepEqual(g.calls[k + 1].slice(0, 2), ['activeTexture', 'TEXTURE0'], '別人都當成第 0 格'); }
+  g.set.view = UP; g.frame(); assert.equal(back(), -1, '看不到海'); g.sea.leave(); assert.equal(g.kinds(), '');
+});
 // ---- 第二批（?sea=new）：撞牆、浪牆、打玻璃 ----
 const isWall = o => Boolean(o.text?.includes('#define HERO 1') && !o.text.includes('uHow')); // 有浪牆的那支海面（uHow：水花那一支）
 const PIER = { ...PACK, 'sea-alberta': packOf({ came, top: 4.6, size: [280, 280], ships: SHIPS, walls: Array.from({ length: 60 }, (_, i) => [140, 40 + 1.5 * i, 1, 0, 4.6, 0.6, 0]) }, ['shore', 'mirror', 'tone', 'open'].map(n => sheet(n))) };

@@ -99,7 +99,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
   }
   function more(m) { // 做一件；還有能馬上做的回 true
     try {
-      const next = m.queue?.shift(); if (next) { const t = putWater(gl, ...next); m.textures.push(t); if (next[1] === 'spray') m.spray = t; return true; }
+      const next = m.queue?.shift(); if (next) { const t = putWater(gl, ...next); m.textures.push(t); if (next[1] === 'marble') m.marble = t; if (next[1] === 'spray') m.spray = t; return true; }
       if (m.pending.length) { if (!attach(m.pending[0])) return false; const e = m.pending.shift(); if (e !== m.mirror) m.cold.push(e); return true; }
       if (!m.ready && m.queue) { shapes(m); m.ready = true; }
     } catch (error) { fail(m, error); } return false;
@@ -212,7 +212,9 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     const tier = level >= 3 ? 0 : 1, dt = Math.max(0, secs - m.last); if (tier !== m.tier) compile(m, tier); m.balls ??= m.box?.length ? seaBalls(m.box, m.data.size, m.at.level) : [[m.data.size[0] / 2, -m.at.level, m.data.size[1] / 2, 4000]]; // 沒切塊（?chunks 關）：一律當看得到
     const see = seesBall(mv, pr), sea = sees(m.balls, see, m.hit), hull = m.boats.length > 0 && (sea >= 0 || sees(m.hulls, see, 0) >= 0); seen = sea >= 0; if (seen) m.hit = sea;
     if (seen || hull || m.fresh) { m.last = secs; if (env) weather(m, env, Math.min(amount('sea'), tier ? 1 : SAVE), dt); m.waves.step(m.S, secs % WRAP); if (hull) { sail(m, t, dt); rock(m, programs.models, true); } m.fresh = false; }
-    if (seen || m.cold.length) { if (t - m.skyAt > 2500) reflect(m, t); light(m, dt); frame(m, mv, pr, fog, secs); base(m, fog, secs); if (m.fury) rage(m, secs, dt); } due = seen && live; late = seen && !live; wet = seen && m.rain >= WET; if (m.cold.length) warm(m);
+    if (seen || m.cold.length) { if (t - m.skyAt > 2500) reflect(m, t); light(m, dt); frame(m, mv, pr, fog, secs); base(m, fog, secs); if (m.fury) rage(m, secs, dt); } due = seen && live; late = seen && !live; wet = seen && m.rain >= WET;
+    if (wet || (seen && m.S > CALM)) { gl.activeTexture(gl.TEXTURE0 + UNIT.uMarble); gl.bindTexture(gl.TEXTURE_2D, m.marble); gl.activeTexture(gl.TEXTURE0); } // 玻璃疊上去的那條路（odin-glass.mjs ovm）每格把第 1～11 格的一般貼圖解開；只有起浪的那支用到
+    if (m.cold.length) warm(m);
   }
   // ---- 畫
   const over = () => { gl.enable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); }, done = was => { gl.bindVertexArray(null); gl.depthMask(true); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(was); };
