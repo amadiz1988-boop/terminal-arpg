@@ -1,0 +1,205 @@
+{
+ "schema": "odin-tw-hero-moves-private-assets/1",
+ "source": "TalesWeaver Godot 客戶端（D:/TalesWeaver-windows-full，唯讀 PCK）；授權二進位不進 Git。產生器：ghost-island-rathena tools/tw-monsters/twfx.py（招式表 tw_hero_moves.json）",
+ "runtimeDir": "public/ro/client/moves",
+ "fileCount": 28,
+ "totalBytes": 7387228,
+ "files": [
+  {
+   "path": "tw_2000000.astc.gz",
+   "bytes": 197626,
+   "sha256": "241474a1216f7eb0f5ec3d12834448ea077479f4fd2ee8f818e29a6cc9b1b0ee",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000000.webp",
+   "bytes": 269250,
+   "sha256": "9403c1b249754d8d7cf412e0d9dd45f48e2e089313b8a94e6cb9c2862cae03df",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000001.astc.gz",
+   "bytes": 286299,
+   "sha256": "ddfad3aad008c96103a23727c70444acebd2863c462d039f171c780c79677712",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000001.webp",
+   "bytes": 317152,
+   "sha256": "28df6fd3b0aafe51d563115a1ba48f27b768a59c761891a448ce1e27497b778b",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000002.astc.gz",
+   "bytes": 243293,
+   "sha256": "af3edc617cbf031a30cdaf0e4aef053b42dd69939150b713baf7d39161c588d0",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000002.webp",
+   "bytes": 301388,
+   "sha256": "b9c0bc7766ea5c25ddb4b88dc98b55ab55cd6c9de94bb334e1299a8fbb291d8a",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000003.astc.gz",
+   "bytes": 273318,
+   "sha256": "c471ae6f95e067b6ec0f40f03ecd16e0c5242b661423902042f915eefbfc1044",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000003.webp",
+   "bytes": 391640,
+   "sha256": "a8608be660848d20fc322fc02ee4a092401ebc160d5fb2ebfeec77d2fc38fe7d",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000004.astc.gz",
+   "bytes": 238958,
+   "sha256": "b6f91b6288ee74f6155afff59c1954e4f92ebbd53d49f71a413acca81e44bb9b",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000004.webp",
+   "bytes": 207420,
+   "sha256": "861190bce60391c78d353d6d95f4668beb40a81d10a36239cdf14bdc6187c212",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000005.astc.gz",
+   "bytes": 124537,
+   "sha256": "8b6511cd6c10b0448fef4f42b5b1d9fd03f53cc4757985ece82ea2569607494d",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000005.webp",
+   "bytes": 129240,
+   "sha256": "9d1c3cbf3a6ad38d87e4e641b9cd6210bb8151880b8bb44388cc851e55560ee5",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000006.astc.gz",
+   "bytes": 262877,
+   "sha256": "d0ceb0e61bef0eff482946ba03a9674c71e155842cb58f6d6338dc2bafd7a366",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000006.webp",
+   "bytes": 217320,
+   "sha256": "d3994b32d175b5a1854a3f30e79d9622f754239b0c4be61a9a3acc251eee822c",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000007.astc.gz",
+   "bytes": 246301,
+   "sha256": "8260efcf574d8b9162887729c7013ba4f3756c01bbe7591556f2e758d93fb755",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000007.webp",
+   "bytes": 502424,
+   "sha256": "95f4cc25d0c8c26f5e5ec9626462f424568c6868135f9f1dd2c20dad7d652bf7",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000008.astc.gz",
+   "bytes": 223952,
+   "sha256": "3564dbab051126d5d603e050f623a107f2fe9a076a9813e84057d6e405470e0a",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000008.webp",
+   "bytes": 287224,
+   "sha256": "76ad486116376ff83f3613c8f63834833e355777654d6f35a7a3f2645c2db8e8",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000009.astc.gz",
+   "bytes": 213334,
+   "sha256": "121de7e61fcd21bb18179a3d5fa85d3cb1d98e1a901612e6413ec1557b1b9a6d",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000009.webp",
+   "bytes": 273596,
+   "sha256": "50ed37c8702e05eaa54aad4bac4fd6291d356a93e1158ef52d959f6b933d561e",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000010.astc.gz",
+   "bytes": 202134,
+   "sha256": "1ccf3037c09da36ebeab57554da6308a374d3b2b15f77f29ed6288cd61c72c2f",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000010.webp",
+   "bytes": 280618,
+   "sha256": "06c6b132297d24abe9516977ca307b45f544a8d7706b5dad44256d845b2bac12",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000011.astc.gz",
+   "bytes": 274630,
+   "sha256": "b5b0f490fadfbd597f4e16ceffe68c86914c4f2b61c12350255fd05dd2374992",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000011.webp",
+   "bytes": 337646,
+   "sha256": "ba02d70cea78f8d0f291c7aef25d758b0fda625c82f75cfbb13be342da42f995",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000012.astc.gz",
+   "bytes": 276462,
+   "sha256": "77778f6f4868b33a3d78267204a6a925e4885af0415a654bfe449df2e70f30b6",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000012.webp",
+   "bytes": 284898,
+   "sha256": "20853a76ab7b11285fa88526d2faf9cf52aa946d3dac26ff0c9ca932379b7f39",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000013.astc.gz",
+   "bytes": 208035,
+   "sha256": "24c7856eb01bd071434a3a5c911fe0c1c48b2089b56f59dcbc4e96becd4da3f4",
+   "width": 2048,
+   "height": 1024
+  },
+  {
+   "path": "tw_2000013.webp",
+   "bytes": 315656,
+   "sha256": "874252d4b95b0bcaa3e6881cbf43a27b1cf2bac38e1a76815995fc75562212e1",
+   "width": 2048,
+   "height": 1024
+  }
+ ]
+}
