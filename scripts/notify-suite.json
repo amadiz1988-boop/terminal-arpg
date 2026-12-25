@@ -1392,6 +1392,7 @@
     "--test-timeout=150000",
     "scripts/test-service-media-casekey.mjs",
     "scripts/test-private-media-etag.mjs",
+    "scripts/test-publish-gacha-media.mjs",
     "scripts/test-service-media-immutable-route.mjs",
     "scripts/test-service-media-immutable.mjs"
   ],
