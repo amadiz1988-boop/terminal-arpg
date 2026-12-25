@@ -13,6 +13,7 @@ import { readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { causeText, decode, explain } from '../ops/ro-stack/dashboard/odin-fxprobe.mjs';
+import { harmless } from '../ops/ro-stack/dashboard/odin-hunt-diary.mjs';
 import { decode as decodeLab, explain as explainLab } from '../ops/ro-stack/dashboard/phone-lab-result.mjs';
 
 const OS = { ios: 'iOS', android: 'Android', desktop: '桌機' }, MODE = { hunt: '狩獵', immersive: '沉浸', explore: '探索', full: '全開' };
@@ -32,7 +33,7 @@ export const CAUSES = [
     const low = Math.min(...last.map(r => r.fps ?? Infinity)), worst = Math.max(...last.map(r => r.worstMs ?? 0));
     return low < best / 2 && worst >= 1000 ? `幀率 ${best}→${low}、最長一幀 ${worst} ms` : null;
   }],
-  ['程式錯誤', rows => { const e = rows.filter(r => r.kind === 'error').at(-1); return e ? `${e.msg ?? ''}（${e.file || '檔名不明'}）` : null; }],
+  ['程式錯誤', rows => { const e = rows.filter(r => r.kind === 'error' && !harmless(r.msg)).at(-1); return e ? `${e.msg ?? ''}（${e.file || '檔名不明'}）` : null; }],
 ];
 export const causesOf = rows => CAUSES.map(([name, rule]) => [name, rule(rows)]).filter(([, why]) => why);
 const diary = line => line.actionId === 'immersive_hunt_diag' && Array.isArray(line.rows), real = line => diary(line) && line.unclean === true && line.isTest !== true && line.testUa !== true;
@@ -90,10 +91,11 @@ export function main(argv, { print = console.log, now = Date.now() } = {}) {
     const taps = []; each('strike', (r, l) => { if (l.isTest !== true && l.testUa !== true) taps.push(r.tap); return `${r.snd ?? '沒有內容'}${r.tap ? `｜${r.tap}` : ''}`; });
     for (const line of tapReport(taps)) print(line); return 0;
   }
-  if (argv.includes('--level')) return each('level', r => `開頁後 ${r.up ?? '?'} 秒 ${r.map ?? '地圖不明'}（${MODE[r.mode] ?? '模式不明'}${r.full ? '、全螢幕' : ''}${r.look ? '、抬頭' : ''}）第 ${r.was ?? '?'} → ${r.lv ?? '?'} 級：${WHY[r.step] ?? r.step ?? '原因不明'}，平均 ${r.avgMs ?? '?'} 毫秒${r.main ? `（主程式 ${r.main}）` : ''}，${r.load ? '還在載圖' : '沒在載圖'}，怪 ${r.mobs ?? '?'} 隻`);
+  const pack = r => (r.bake === undefined && r.astc === undefined ? '' : `、光影${r.bake ? '新' : '舊'}、貼圖${r.astc ? '新' : '舊'}`); // R120 起才有
+  if (argv.includes('--level')) return each('level', r => `開頁後 ${r.up ?? '?'} 秒 ${r.map ?? '地圖不明'}（${MODE[r.mode] ?? '模式不明'}${r.full ? '、全螢幕' : ''}${r.look ? '、抬頭' : ''}）第 ${r.was ?? '?'} → ${r.lv ?? '?'} 級：${WHY[r.step] ?? r.step ?? '原因不明'}，平均 ${r.avgMs ?? '?'} 毫秒${r.main ? `（主程式 ${r.main}）` : ''}，${r.load ? '還在載圖' : '沒在載圖'}，怪 ${r.mobs ?? '?'} 隻${pack(r)}`);
   if (argv.includes('--fxprobe')) return each('fxprobe', r => { const lab = decodeLab(r.fx); return (lab ? explainLab(lab) : explain(decode(r.fx))).join('\n   '); });
   if (argv.includes('--skip')) return each('skip', r => `${r.map ?? '地圖不明'}：跳過 ${r.msg ?? '內容不明'}`);
-  if (argv.includes('--pace')) return each('pace', r => `${r.map ?? '地圖不明'}（${MODE[r.mode] ?? '模式不明'}${r.full ? '、全螢幕' : ''}${r.look ? '、抬頭' : ''}，怪 ${r.mobs ?? '?'} 隻、第 ${r.lv ?? '?'} 級）${r.n ?? '?'} 格：60 格 ${r.d16 ?? 0}%、30 格 ${r.d33 ?? 0}%、20 格 ${r.d50 ?? 0}%、更慢 ${r.d99 ?? 0}%；平均 ${r.avgMs ?? '?'} 毫秒、主程式 ${r.main ?? '?'}；最慢 ${r.worstMs ?? '?'}（${causeText(r.why)}）`);
+  if (argv.includes('--pace')) return each('pace', r => `${r.map ?? '地圖不明'}（${MODE[r.mode] ?? '模式不明'}${r.full ? '、全螢幕' : ''}${r.look ? '、抬頭' : ''}，怪 ${r.mobs ?? '?'} 隻、第 ${r.lv ?? '?'} 級${pack(r)}）${r.n ?? '?'} 格：60 格 ${r.d16 ?? 0}%、30 格 ${r.d33 ?? 0}%、20 格 ${r.d50 ?? 0}%、更慢 ${r.d99 ?? 0}%；平均 ${r.avgMs ?? '?'} 毫秒、主程式 ${r.main ?? '?'}；最慢 ${r.worstMs ?? '?'}（${causeText(r.why)}${r.wMain === undefined ? '' : `；那格主程式 ${r.wMain}`}）`);
   const recent = crashes.filter(c => timeOf(c) >= now - days * 86400000), lines = report(recent, readRestarts(dir));
   print(lines.length ? `最近 ${days} 天真人疑似當機 ${recent.length} 次：` : `最近 ${days} 天沒有真人疑似當機`);
   for (const line of lines) print(line);
