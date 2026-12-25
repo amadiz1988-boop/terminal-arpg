@@ -73,7 +73,7 @@ const VEIL = { internal: '（他問了一件你聽不懂、也跟這裡無關的
 const TOWNS = { prontera: '普隆德拉' }; // 人物表 town → 城名
 export function buildSystem(rules, p) {
   const he = p.sex === '男', you = he ? '你' : '妳', list = rows => rows.map(r => `- ${Array.isArray(r) ? r[0] : r}`).join('\n');
-  const at = p.town && (TOWNS[p.town] ?? '這座城'), local = !at ? s => s : s => s.replace(/^這裡是世界樹.*?作客的旅人，/, `這裡是${at}。${you}從小就住在這座城，是本地人，`).replace(/【[^】\n]*都在世界樹】[\s\S]*?(?=\n\n【|$)/, `【${you}住的地方】\n- ${you}一輩子都住在${at}，沒有去過別的城，也沒去過世界樹。別的地方都是聽旅人說的，不要說自己去過。\n- 波利和冒險者對${you}來說天天都看得到，很平常。`).replaceAll(`${you}只是來作客聊天的`, `${you}只是住在這裡的人`); // RO 本地人不出城（使用者 12/25）
+  const at = p.town && (p.city ?? TOWNS[p.town] ?? '這座城'), local = !at ? s => s : s => s.replace(/^這裡是世界樹.*?作客的旅人，/, `這裡是${at}。${you}從小就住在這座城，是本地人，`).replace(/【[^】\n]*都在世界樹】[\s\S]*?(?=\n\n【|$)/, `【${you}住的地方】\n- ${you}一輩子都住在${at}，沒有去過別的城，也沒去過世界樹。別的地方都是聽旅人說的，不要說自己去過。\n- 波利和冒險者對${you}來說天天都看得到，很平常。`).replaceAll(`${you}只是來作客聊天的`, `${you}只是住在這裡的人`); // RO 本地人不出城（使用者 12/25）
   return [local(he ? rules.male : rules.female), local(he ? rules.moreMale : rules.moreFemale),
     `【${you}是誰】\n${you}是${p.name}。這些是${you}做過的事：\n${list(p.who)}\n- ${at ? '住在這裡' : '來這裡的原因'}：${p.why[0]}`,
     `【${you}的個性】\n${p.traits}\n喜歡：${p.likes}\n討厭、地雷：${p.hates}`,
@@ -210,7 +210,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     mine(account.accountId).chats++; u.npcs[npc] = (u.npcs[npc] ?? 0) + 1; save();
     const chat = { npc, turns: [], nth: 0, voices: 0, care: false, at: now() }, out = where === 'field' || where === 'town', at = out ? place(account) : null;
     if (out && at?.map !== 'g8l_hub') { chat.field = true; chat.map = at?.map; chat.facts = fieldFacts(now(), at, beaten === true, where === 'town'); } // 開口時定下，整場都是這個；人其實在世界樹就照世界樹的
-    if (p.town) { chat.field = false; const at = place(account); chat.map = at?.map ?? p.town; chat.facts = [`在「${at?.name ?? TOWNS[p.town] ?? '這座城'}」城裡，${p.sex === '男' ? '你' : '妳'}的家鄉，現在是${partOf(now())}，${WEATHER(weatherAt(chat.map, now()))}`]; } // RO 本地人：在自己的城裡，不是出門在外
+    if (p.town) { chat.field = false; const at = place(account); chat.map = at?.map ?? p.town; chat.facts = [`在「${at?.name ?? p.city ?? TOWNS[p.town] ?? '這座城'}」城裡，${p.sex === '男' ? '你' : '妳'}的家鄉，現在是${partOf(now())}，${WEATHER(weatherAt(chat.map, now()))}`]; } // RO 本地人：在自己的城裡，不是出門在外
     else if (!out) { const at = place(account); if (at?.map && at.map !== 'g8l_hub') { chat.field = true; chat.map = at.map; chat.facts = fieldFacts(now(), at, false, true); } } // 居民在普隆德拉打招呼：手機沒帶 where，照伺服器查到的地方
     for (const [k, c] of chats) if (now() - c.at > config.idleMs) chats.delete(k); // 忘記關的順手清掉
     chats.set(account.accountId, chat);
@@ -267,7 +267,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
       return accept(account, body.commandId, body.idle === true && p ? { reply: async () => ({ text: pick(p.say.leave), mood: 'calm', left: 0, end: true }) } : { reply: async () => null });
     }
     if (busy.has(account.accountId)) return fail(429, 'npc_chat_busy');
-    if (body.op === 'open') return accept(account, body.commandId, begin(account, Number(body.npc), body));
+    if (body.op === 'open') return accept(account, body.commandId, begin(account, byId.has(body.npc) ? body.npc : Number(body.npc), body));
     if (body.op !== 'say') return fail(422, 'npc_chat_op');
     const text = cleanText(body.text); if (!text) return fail(422, 'npc_chat_empty'); if (text.length > TEXT_MAX) return fail(422, 'npc_chat_too_long');
     if (!chat || now() - chat.at > config.idleMs) { chats.delete(account.accountId); return fail(409, 'npc_chat_closed'); }
@@ -275,5 +275,5 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
   }
   await mkdir(dir, { recursive: true }); await reload();
   return { handle, reload, enabled: open, ask, check: text => (guard ? guard.answer(text) : 'off'), loreOn: () => { usage(); return open() && config.lore !== false; }, // usage()：05:00 那次順便把前一天結算掉
-    capability: () => open() ? { npcs: Object.fromEntries(people.map(p => [p.id, p.name])), turns: config.turns, voiceMs: config.voiceMs, lore: lore() } : null, stats: () => ({ ...usage(), people: Object.keys(usage().people).length, open: open(), chats: chats.size }), saved: async () => { await settling; await saving; } };
+    capability: () => open() ? { npcs: Object.fromEntries(people.filter(p => typeof p.id === 'number').map(p => [p.id, p.name])), turns: config.turns, voiceMs: config.voiceMs, lore: lore() } : null, stats: () => ({ ...usage(), people: Object.keys(usage().people).length, open: open(), chats: chats.size }), saved: async () => { await settling; await saving; } };
 }

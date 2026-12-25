@@ -90,7 +90,7 @@ export function createBackup(file, people, roll = Math.random, warn = () => {}) 
   if (file?.v !== 1) throw new Error('format');
   const recent = new Map(), pick = L => L[Math.min(L.length - 1, Math.floor(roll() * L.length))]; // 帳號:角色 → 最近講過的話，只在記憶體
   const words = new Map(); // 逐人判斷：題庫缺了誰，只有他沒有備用對話；題庫多出來的人不管。分批上人時題庫和程式不必同時換
-  for (const p of people) { const mine = file.people?.[p.id], own = mine && p.town ? { ...file.towns?.[p.town], ...mine } : mine, miss = (p.short ? CORE : NEED).filter(k => !own?.[k]?.length); if (p.town) miss.push(...LOCAL.filter(k => !mine?.[k]?.length)); if (miss.length) warn('npc backup missing', `${p.id} ${miss.slice(0, 3).join(' ')}`); else words.set(p.id, own); }
+  for (const p of people) { const mine = file.people?.[p.id], own = mine && p.town ? { ...(file.towns?.[p.town] ?? file.towns?.['*']), ...mine } : mine, miss = (p.short ? CORE : NEED).filter(k => !own?.[k]?.length); if (p.town) miss.push(...LOCAL.filter(k => !mine?.[k]?.length)); if (miss.length) warn('npc backup missing', `${p.id} ${miss.slice(0, 3).join(' ')}`); else words.set(p.id, own); }
   if (!words.size) throw new Error('nobody');
   function memory(chat) { return chat.backup ??= { said: new Set(), topics: new Set() }; }
   // 挑一句：這場說過的不再說，最近幾場說過的先避開；這題說完了就換下一題

@@ -1,5 +1,6 @@
 // G8L-211 NPC 主動打招呼（odin-town-greet.mjs）：假時鐘、假的城，照規格一條一條走
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import LINES from '../ops/ro-stack/dashboard/odin-greet-lines.mjs';
 import { FACES, GREET, createGreeter } from '../ops/ro-stack/dashboard/odin-town-greet.mjs';
@@ -77,4 +78,20 @@ void test('離開這座城、他被收掉：馬上結束，互動列也收掉', 
 void test('台詞：64 位、每句十幾字以內、每種表情兩種反應、表情編號都是 RO 有的', () => {
   assert.equal(Object.keys(LINES).length, 64); for (const id of FACES) assert.ok(emotionById(id));
   for (const [id, L] of Object.entries(LINES)) { assert.equal(L.re.length, 5); for (const text of [...L.hi, ...L.bye, ...L.re.flat().map(r => r[2])]) assert.ok(text.length > 0 && text.length <= 14, `${id} ${text}`); for (const pair of L.re) { assert.equal(pair.length, 2); assert.notDeepEqual(pair[0], pair[1]); for (const [face, act] of pair) assert.ok(emotionById(face) && ['show', 'hop', 'wave', 'spin', 'back', 'flee', 'still'].includes(act)); } }
+});
+
+test('各城的本地人：同款外觀站好幾位也各認各的（城:外觀:位置），台詞和名字到了那座城才抓、只抓一次；抓不到先當沒有，一分鐘後再試', async () => {
+  const { townLines } = await import('../ops/ro-stack/dashboard/odin-greet-bar.mjs'); const asked = []; let t = 0, down = false;
+  const find = townLines(async url => { asked.push(url); if (down) throw new Error('斷線'); return { 'geffen:101:111,48': { name: '甲' }, 'geffen:101:196,167': { name: '乙' } }; }, () => t), wait = () => new Promise(r => setTimeout(r, 0));
+  assert.equal(find('geffen:101:111,48'), null); await wait(); assert.equal(find('geffen:101:111,48').name, '甲'); assert.equal(find('geffen:101:196,167').name, '乙'); assert.equal(find('geffen:97:1,1'), null); assert.deepEqual(asked, ['/ro/data/town-locals/geffen.json']);
+  down = true; find('payon:98:1,1'); await wait(); find('payon:98:1,1'); assert.equal(asked.length, 2); t = 61000; down = false; find('payon:98:1,1'); assert.equal(asked.length, 3);
+});
+
+test('各城的本地人：每位的台詞和規格一致，人物表、舞台上的位置、台詞檔三邊對得上', () => {
+  const read = p => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8')), people = read('../ops/ro-stack/npc-chat-locals.json');
+  for (const map of new Set(people.map(p => p.town))) {
+    const lines = read(`../public/ro/data/town-locals/${map}.json`), here = people.filter(p => p.town === map), spots = read(`../public/ro/data/town-life/${map}.json`).cast.filter(c => c.local).map(c => `${map}:${c.id}:${c.at}`);
+    assert.deepEqual(Object.keys(lines).toSorted(), here.map(p => p.id).toSorted()); for (const p of here) { assert.ok(spots.includes(p.id), p.id); assert.equal(lines[p.id].name, p.name); }
+    for (const L of Object.values(lines)) { assert.equal(L.re.length, 5); for (const text of [...L.hi, ...L.bye, ...L.re.flat().map(r => r[2])]) assert.ok(text.length > 0 && text.length <= 14, text); }
+  }
 });
