@@ -1,7 +1,7 @@
 // G8L-211 今日見聞：抽題、檢查、換底稿、時間到才說、每天一次、留 14 天。不連網、不花錢。
 import assert from 'node:assert/strict'; import test from 'node:test'; import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
-import { createNpcLore, dayStart, loreDay, planDay, wrongIn } from '../ops/ro-stack/npc-lore.mjs';
-const J = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8')), people = J('../ops/ro-stack/npc-chat-people.json'), data = J('../ops/ro-stack/npc-lore-data.json'), HOUR = 3600e3, DAY = '2026-12-25', NOON = dayStart(DAY) + 7 * HOUR, hub = () => 'g8l_hub';
+import { createNpcLore, dayStart, loreDay, planDay, rosterOf, wrongIn } from '../ops/ro-stack/npc-lore.mjs';
+const J = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8')), everyone = J('../ops/ro-stack/npc-chat-people.json'), people = everyone.filter(p => !p.short), data = J('../ops/ro-stack/npc-lore-data.json'), HOUR = 3600e3, DAY = '2026-12-25', NOON = dayStart(DAY) + 7 * HOUR, hub = () => 'g8l_hub';
 const namesIn = text => people.filter(p => text.includes(`## ${p.name}（`)).map(p => p.name);
 async function rig({ answer, t = NOON, on = true, news = { items: [] }, dir = mkdtempSync(join(tmpdir(), 'lore-')), where } = {}) {
   const w = { dir, t, on, asked: [], fetched: 0, logs: [] }; let n = 0;
@@ -64,7 +64,7 @@ void test('★時事優先但不過度：最多 6 位、一人一則排第一件
   const run = (news, day = DAY) => { const rows = planDay({ day, people, data, where: hub, news }).flatMap(g => g.rows), told = rows.filter(r => r.items.some(i => i.heard)); return { rows, told, fest: rows.filter(r => r.items.some(i => i.fest)) }; }, news = n => Array.from({ length: n }, (_, k) => `第${k}件大家在聊的事`);
   for (const [n, want] of [[0, 0], [1, 2], [2, 4], [3, 6], [6, 6]]) for (const day of [DAY, '2026-12-28', '2027-01-15']) { const { rows, told, fest } = run(news(n), day); assert.equal(told.length, want, `${day} ${n} 則`); assert.equal(rows.length, people.length); assert.ok(fest.length <= (n ? 2 : 3)); assert.ok(!told.some(r => fest.includes(r) || r.p.only));
     for (const r of told) { assert.equal(r.items.length, 3); assert.deepEqual(r.items.map(i => Boolean(i.heard)), [true, false, false]); assert.ok(r.items[0].at >= dayStart(day) && r.items[0].at < dayStart(day) + 2 * HOUR); }
-    const by = Object.groupBy(told, r => r.items[0].topic); assert.equal(Object.keys(by).length, Math.min(n, 6)); for (const L of Object.values(by)) { assert.ok(L.length <= 2); assert.equal(new Set(L.map(r => r.items[0].view)).size, L.length); } assert.ok(told.filter(r => r.hi === 0).length <= Math.floor(people.length / 3)); }
+    const by = Object.groupBy(told, r => r.items[0].topic); assert.equal(Object.keys(by).length, Math.min(n, 6)); for (const L of Object.values(by)) { assert.ok(L.length <= 2); assert.equal(new Set(L.map(r => r.items[0].view)).size, L.length); } assert.ok(told.filter(r => r.hi === 0).length <= people.length / 3); }
 });
 void test('★時事排第一個說；招呼講哪一件就跟著那一件的時間；昨天看過的新聞今天不再講', async () => {
   const items = ['改編動畫要出囉，慢慢等', '大家都衝去機場看熱鬧'].map((msg, k) => ({ id: k + 1, who: '布袋', msg, t: new Date(NOON - 2 * HOUR).toISOString() }));
@@ -75,4 +75,9 @@ void test('★時事排第一個說；招呼講哪一件就跟著那一件的時
 void test('招呼真的在講時事：跟著時事的時間，一早就能說', async () => {
   const w = await rig({ news: { items: [{ id: 1, who: '布袋', msg: '改編動畫要出囉，慢慢等', t: new Date(NOON - HOUR).toISOString() }] }, answer: (m, news, good) => { if (news) return '{"facts":["有一部改編的動畫快要出了"]}'; const v = JSON.parse(good(m[1].content)); let n = 0; for (const p of Object.values(v.people)) p.hi = `你知道動畫是什麼嗎${'一二三四'[n++]}`; return JSON.stringify(v); } }), v = await w.lore.refresh();
   const told = Object.values(v.people).filter(p => p.days[0].news && p.hi); assert.ok(told.length); for (const p of told) assert.equal(p.hiAt, p.days[0].at); w.end();
+});
+void test('★一般居民輪流有見聞：主要的人每天都有，其他人每天 4 位，一輪之內每位都輪到；動物沒有', () => {
+  const main = everyone.filter(p => !p.short), pool = everyone.filter(p => p.short && !p.only), seen = new Map(), days = Math.ceil(pool.length / 4);
+  for (let d = 0; d < days; d++) { const day = new Date(Date.parse(DAY) + d * 864e5).toISOString().slice(0, 10), L = rosterOf(day, everyone, data), extra = L.filter(p => p.short); assert.equal(L.length, main.length + 4); assert.ok(main.every(p => L.includes(p))); for (const p of extra) { assert.ok(!p.only); seen.set(p.id, (seen.get(p.id) ?? 0) + 1); } }
+  assert.equal(seen.size, pool.length); for (const p of pool) for (const city of ['g8l_hub', 'prontera']) assert.equal(data.people[p.id][city].length, 3);
 });

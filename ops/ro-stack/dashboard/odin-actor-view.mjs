@@ -3,6 +3,7 @@
 // 在不在畫面裡都一樣；小視窗、漫畫分格那一遍（odin-hunt-stage.mjs second）又全部再來一次，連走路、排序都重做。這裡分三種：
 //   畫得到的：照原廠整套做；頭上沒有字也沒有血條的，不算那幾個位置。
 //   畫不到的：只走路、推進動作、出聲（聲音記在動作圖裡）、記遠近與身形（導演挑鏡要用）；不排圖層、不算亮度、不碰名字血條。
+//   城裡的 NPC 畫不到的（使用者 12/25「看不到就不畫」）：整個睡著，走路、動作、面向、影子、圖都不碰，一格只比一個數字。離畫面幾格就睡多久：鏡頭動了幾格（roam）、會走的居民最快走幾格都先扣掉，扣完才再看一次；最久 5 秒看一次。
 //   小視窗、分格那一遍：只畫那顆鏡頭看得到的，遠近照那顆鏡頭排；走路、動作一格只推進一次（先畫的那一遍做，主畫面沿用），不動主畫面的排序。
 // 原廠對照：Legacy 自己的剔除（EntityManager.js:352 getCulling、:407 cull）只在省電模式開，量的是離主角幾格，不看鏡頭；整隻跳過，連位置都停住，再入鏡會瞬移、死亡動畫不收尾
 //   （上游 #1649 之後補了一部分：b40696b EntityManager.js cull 的 culledToProcess）。我們的鏡頭會貼近、會轉，照鏡頭判斷才準；畫不到的照樣走路、照樣推進動作。
@@ -64,15 +65,27 @@ function span(e) {
   wide = Math.abs(b[0] * f.body.size * e.xSize) / 175 + PAD; up = Math.max(0, b[1] * f.body.size * e.ySize) / 175 + PAD; down = Math.max(0, b[2] * f.body.size * e.ySize) / 175 + PAD; return true;
 }
 // 腳底在鏡頭座標的哪裡（ex、ey、ez；同 SpriteBatch.vs Project：x+0.5、−z、y+0.5）、離鏡頭多遠（far；捨入照 EntityRender.js:154-199 depth，排序才會和原廠一樣）
-function place(e, m, P) {
-  const p = e.position, x = f32(p[0] + 0.5), y = -p[2], z = f32(p[1] + 0.5);
+function place(p, m, P) {
+  const x = f32(p[0] + 0.5), y = -p[2], z = f32(p[1] + 0.5);
   ex = f32(m[0] * x + m[4] * y + m[8] * z + m[12]); ey = f32(m[1] * x + m[5] * y + m[9] * z + m[13]); ez = f32(m[2] * x + m[6] * y + m[10] * z + m[14]); far = f32(P[3] * ex + P[7] * ey + P[11] * ez + P[15]);
 }
-// 圖（永遠正對鏡頭的一片）或影子（腳底往外 round 格的球）碰不碰得到畫面
-function touches(round) {
-  let body = true, shade = round > 0;
-  for (let k = 0; k < 20 && (body || shade); k += 4) { const u = planes[k], v = planes[k + 1], d = u * ex + v * ey + planes[k + 2] * ez + planes[k + 3]; if (d + Math.abs(u) * wide + (v > 0 ? v * up : -v * down) + PAD < 0) body = false; if (d + round < 0) shade = false; }
-  return body || shade;
+// 圖（永遠正對鏡頭的一片）和影子（腳底往外 round 格的球）離畫面幾格。> 0＝都碰不到
+function beyond(round) {
+  let body = -1, shade = round > 0 ? -1 : 1e9;
+  for (let k = 0; k < 20; k += 4) { const u = planes[k], v = planes[k + 1], d = u * ex + v * ey + planes[k + 2] * ez + planes[k + 3]; body = Math.max(body, -(d + Math.abs(u) * wide + (v > 0 ? v * up : -v * down) + PAD)); shade = Math.max(shade, -(d + round)); }
+  return Math.min(body, shade);
+}
+// 上面那顆球是「往哪個方向倒都算」，影子長的時候把畫面外 5、6 格的人都當成看得到。城裡的 NPC 改問影子真正往哪倒：從腳到影子尖端那一條（粗 thick 格）碰不碰得到
+function strip(m, c, thick) {
+  const long = Math.min(Math.hypot(c.dx, c.dz) * up, cast.most) / (Math.hypot(c.dx, c.dz) || 1), X = c.dx * long, Z = c.dz * long, tx = m[0] * X + m[8] * Z, ty = m[1] * X + m[9] * Z, tz = m[2] * X + m[10] * Z; let out = -1;
+  for (let k = 0; k < 20; k += 4) { const u = planes[k], v = planes[k + 1], q = planes[k + 2]; out = Math.max(out, -(u * ex + v * ey + q * ez + planes[k + 3] + thick + Math.max(0, u * tx + v * ty + q * tz))); }
+  return out;
+}
+// 這個人（剛 ask、place 過）連影子離畫面幾格。影子照身高往外伸，腳下那一圈最多 1 格（odin-actor-shadow.mjs update）
+function margin(e, p, m) {
+  const out = beyond(Math.max(disk, cast ? Math.hypot(Math.min(cast.reach * up, cast.most), Math.max(wide, 1)) + PAD : 0));
+  if (out > 0 || e.objecttype !== L.Entity.TYPE_NPC || cast?.toward === undefined) return out;
+  let least = beyond(disk); if (least > 0) for (const c of cast.toward(p)) least = Math.min(least, strip(m, c, Math.max(wide, 1) + 2 * PAD)); return least;
 }
 const heads = e => e.life.display || e.emblem.display || e.display.display || e.dialog.display || e.cast.display || e.room.display; // 頭上的 DOM（EntityRender.js:202-218）
 // 主角自己、身上有別的東西的（附掛圖、殘影、光暈、分身、3D 模型、頭上的字與血條）：一律照原廠整套做。大小量不準，跳過也會留下舊的位置
@@ -107,33 +120,60 @@ function pulse(e, s, calcAnimation) {
 }
 
 // ---- 打包時插進 EntityRender.js render 的三個呼叫
-export const first = e => stepped.size === 0 || !stepped.has(e); // 走路、動作這一格還沒推進過
+export const first = e => !(L?.rest && dozing(e, noteOf(e))) && (stepped.size === 0 || !stepped.has(e)); // 走路、動作這一格還沒推進過
 export function step(e) { if (first(e)) { stepped.add(e); e.animations.process(); e.walkProcess(); e.entitiesWalkProcess(); } } // 先走這一格（小視窗、影子都比主畫面的人早畫），等一下畫人就不再走
+let inset = -9; // 上次畫小視窗是第幾格（小視窗的鏡頭不一樣，開著就不睡）
+// ---- 城裡的 NPC 睡著。roam：鏡頭從開始到現在最多動了幾格；s.doze：動到幾格才需要再看他；s.since：什麼時候睡的；s.mine：會走的居民（位置由 odin-town-life.mjs 算，由它叫醒，免得在舊位置閃一下）
+const PACE = 0.004, NEAR = 0.3, REST = 5000, SPAN = 48; // PACE：人每毫秒最多走幾格（下雨快走也不到）；NEAR：離畫面這麼近就先醒（原廠三格才重排一次遠近，先量好）；REST：最久睡幾毫秒（30 秒沒人查的檔會被清掉；太陽也會動）；SPAN：主角四周幾格內的人都算得準（再遠的伺服器不送）
+let roam = 0, clock = 0; const eye = new Float64Array(20), LENS = [0, 5, 8, 9]; // eye：剛才的鏡頭（modelView），最後四個是投影的寬、高、左右偏、上下偏（LENS）
+export function stir({ modelView: m, projection: P }) { // 這一格鏡頭動了多少：主角四周 SPAN 格的四個點，在鏡頭座標裡動最多的那一個（同一格叫幾次都一樣）
+  if (!m || !P) return;
+  const at = L?.Session.Entity?.position, x = (at?.[0] ?? 0) + 0.5, z = (at?.[1] ?? 0) + 0.5, y = -(at?.[2] ?? 0); let most = 0;
+  for (const [i, j] of [[SPAN, 0], [-SPAN, 0], [0, SPAN], [0, -SPAN]]) { let sum = 0; for (let k = 0; k < 3; k++) { const d = (m[k] - eye[k]) * (x + i) + (m[4 + k] - eye[4 + k]) * y + (m[8 + k] - eye[8 + k]) * (z + j) + m[12 + k] - eye[12 + k]; sum += d * d; } most = Math.max(most, sum); }
+  let zoom = 0; for (const [k, i] of LENS.entries()) { zoom += Math.abs(P[i] - eye[16 + k]); eye[16 + k] = P[i]; }
+  roam += Math.sqrt(most) + zoom * SPAN * 2; // 拉近拉遠（投影變了）：畫面邊跟著掃
+  clock = Date.now(); for (let k = 0; k < 16; k++) eye[k] = m[k]; if (zoom) planesOf(P, planes);
+}
+const napping = (e, s) => s.doze > roam + (s.mine ? (clock - s.since) * PACE : 0) && clock - s.since < REST && on && !pane && beat - inset > 2 && e.position[0] === s.px && e.position[1] === s.py; // 被搬走了就不算
+function lull(e, s, out) { // 離畫面 out 格：睡。正在走格子的（伺服器叫牠走）、要收掉的、圖自己帶聲音的不睡
+  s.doze = L.rest && out > NEAR && e.objecttype === L.Entity.TYPE_NPC && !e.walk?.total && !e.remove_tick && !known.get(e.files.body.act)?.loud ? roam + out - NEAR : -1;
+  if (s.doze > 0) { s.px = e.position[0]; s.py = e.position[1]; s.since = clock; return true; }
+  return s.mine = false;
+}
+export function asleep(e) { const s = noteOf(e); if (!(s.doze > 0)) return false; s.mine = true; return napping(e, s); } // 居民：true＝這一格什麼都不用做
+export function outside(e, x, y, z) { // 睡夠了，他現在該在 (x, y, z)：還在畫面外就接著睡（不動他），不然叫醒
+  const s = noteOf(e); if (!s.mine || pane || beat - inset <= 2 || !on) { rouse(e); return false; }
+  const p = [x, y, z]; wide = s.wide; up = s.up; down = s.down; disk = e.hideShadow ? 0 : s.disk; place(p, eye, eye); return lull(e, s, margin(e, p, eye)); // 遠近這裡用不到
+}
+export const rouse = e => { const s = noteOf(e); s.doze = -1; s.mine = false; };
+const dozing = (e, s) => s.doze > 0 && !pane && (s.mine || napping(e, s));
 export function away(e, modelView, projection, calcAnimation) { // true＝畫不到，這一格的事已經做完
+  const s = noteOf(e); if (dozing(e, s)) return true;
   if (!L || !on || pane || extra(e) || !ask(e)) return false;
-  place(e, modelView, projection); if (touches(Math.max(disk, cast ? Math.hypot(Math.min(cast.reach * up, cast.most), Math.max(wide, 1)) + PAD : 0))) return false; // 影子照身高往外伸，腳下那一圈最多 1 格（odin-actor-shadow.mjs update）
-  e.depth = far; pulse(e, noteOf(e), calcAnimation); const b = e.boundingRect; b.x1 = b.x2 = b.y1 = b.y2 = NaN; // 滑鼠點不到畫面外的人（EntityManager.js:560）
+  place(e.position, modelView, projection); const out = margin(e, e.position, modelView); if (out <= 0) { s.doze = -1; return false; }
+  e.depth = far; pulse(e, noteOf(e), calcAnimation); lull(e, s, out); const b = e.boundingRect; b.x1 = b.x2 = b.y1 = b.y2 = NaN; // 滑鼠點不到畫面外的人（EntityManager.js:560）
   return true;
 }
 export function bare(e, modelView, projection) { // true＝頭上的 DOM 與滑鼠外框（EntityRender.js:145 renderGUI）沒事要做，只記遠近。小視窗那一遍連遠近都不寫：主畫面接著會寫
   if (pane) return true;
   if (!L || !on || heads(e) || pick) return false;
-  place(e, modelView, projection); e.depth = far; return true;
+  place(e.position, modelView, projection); e.depth = far; return true;
 }
 
 // Legacy 的物件由 odin-hunt-stage.mjs 給。包在名字血條那層外面（小視窗不用數血條），影子、星雲、疊層定位都包在這外面照舊。
-// shadow()：這一刻人形影子最長伸身高的幾倍、最多幾格 { reach, most }，不投＝null；picking()：有沒有人要用滑鼠外框
+// rest：城裡的 NPC 畫不到就睡著。shadow()：這一刻人形影子最長伸身高的幾倍、最多幾格 { reach, most }，不投＝null；picking()：有沒有人要用滑鼠外框
 export function installActorView(legacy) {
   L = { shadow: () => null, picking: () => true, ...legacy }; const { EntityManager, Entity, SpriteRenderer, EntityComposer } = L, render = EntityManager.render;
   EntityManager.render = function (gl, modelView, projection, fog, effects) {
     planesOf(projection, planes);
     // 剛進場的先量遠近再排序：原廠排序用上一格量的，新來的是 0，那一格被當成最近的、最後才畫 → 前面的（鏡頭貼著、還淡得看不見的那隻也算）早就寫好深度，牠就被切掉一塊、邊緣露出一圈草地
-    if (!pane) { if (!effects) { beat = nextBeat(); cast = L.shadow(); pick = L.picking(); if (on) EntityManager.forEach(e => { if (e?.depth === 0) { place(e, modelView, projection); e.depth = far; } }); } try { return render.call(this, gl, modelView, projection, fog, effects); } finally { if (effects) stepped.clear(); } }
+    if (!pane) { if (!effects) { beat = nextBeat(); if (L.rest) stir({ modelView, projection }); cast = L.shadow(); pick = L.picking(); if (on) EntityManager.forEach(e => { if (e?.depth === 0) { place(e.position, modelView, projection); e.depth = far; } }); } try { return render.call(this, gl, modelView, projection, fog, effects); } finally { if (effects) stepped.clear(); } }
     const near = [], now = Date.now();
     EntityManager.forEach(e => {
       if (!e || e.culled || (e.objecttype === Entity.TYPE_EFFECT) !== Boolean(effects) || (e.remove_tick && e.remove_tick + e.remove_delay < now)) return; // 到期的由主畫面那一遍移除（EntityManager.js:477）
+      if (noteOf(e).mine && noteOf(e).doze > 0) return; // 睡著的居民還在舊位置：小視窗剛打開的這一格不畫，下一格就醒了
       step(e);
-      const all = extra(e) || !ask(e); place(e, modelView, projection); if (all || touches(disk)) near.push([far, e]);
+      const all = extra(e) || !ask(e); place(e.position, modelView, projection); if (all || beyond(disk) <= 0) near.push([far, e]);
     });
     if (!near.length) { EntityComposer.endFrame(gl); return undefined; }
     near.sort((a, b) => b[0] - a[0]); // 遠的先畫（EntityManager.js:304）
@@ -141,5 +181,5 @@ export function installActorView(legacy) {
     try { for (const [, e] of near) e.render(modelView, projection); } finally { SpriteRenderer.endBatch(); EntityComposer.endFrame(gl); }
     SpriteRenderer.unbind(gl); return undefined;
   };
-  return { pane(v) { pane = v; aside(v); }, on(v) { on = v; } }; // pane：odin-hunt-stage.mjs second 畫小視窗、分格的前後；on：對照用
+  return { pane(v) { pane = v; inset = beat; aside(v); }, on(v) { on = v; } }; // pane：odin-hunt-stage.mjs second 畫小視窗、分格的前後；on：對照用
 }

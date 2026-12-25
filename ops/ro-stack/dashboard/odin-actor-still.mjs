@@ -9,7 +9,7 @@ export const ASK = 6, ROW = 24, LONG = 5000; // ASK：外觀隔幾格更新（60
 const FLASH = 150, STEP = 0.25; // FLASH：傷害數字出現後幾毫秒內每格問亮度（受擊亮 80 毫秒，odin-gfx-actor.mjs ACTOR.flash）；STEP：走了幾格就重問
 let L = null, on = true, pane = false, cur = null, gap = 150, beat = 0, turn = 0; // pane：正在畫小視窗、分格（那顆鏡頭的面向不同：對得上就沿用，對不上照原廠、不改筆記）；cur：剛剛問的那個人（同一個人一格要問好幾次，只查一次表）；gap：原廠剛剛用的一張幾毫秒；beat：第幾格；turn：下一個新來的排在哪一格
 const notes = new WeakMap();
-const fresh = e => { const s = { e, slot: turn++ % ASK, next: 0, all: true, wide: 0, up: 0, down: 0, disk: 0, // 多大（odin-actor-view.mjs ask；all＝還量不到，整套照原廠）
+const fresh = e => { const s = { e, doze: -1, since: 0, px: 0, py: 0, mine: false, slot: turn++ % ASK, next: 0, all: true, wide: 0, up: 0, down: 0, disk: 0, // 多大（odin-actor-view.mjs ask；all＝還量不到，整套照原廠）
   at: 0, until: 0, near: 0, far: 0, tick: 0, frame: 0, play: true, save: false, speed: 0, length: 0, repeat: false, action: 0, turn: 0, head: 0, spr: null, act: null, pal: null, size: 0, x1: 0, y1: 0, x2: 0, y2: 0, // 這張動作圖用到什麼時候、當時的樣子、身形
   rows: null, store: new Float32Array(0), from: 0, sheet: null, made: 0, lit: 0, tint: null, row: -1, xs: 0, ys: 0, r: 0, g: 0, b: 0, a: 0, layer: null, // 寫進批次的那幾筆、圖集裡的位置還算不算數
   ask: 0, light: 1, x: 0, y: 0, hit: 0, last: 0 }; notes.set(e, s); return s; }; // 亮度
