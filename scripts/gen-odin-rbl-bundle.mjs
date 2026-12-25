@@ -346,8 +346,10 @@ export const actorView = swapPlugin('g8l-actor-view', 'Renderer/Entity/EntityRen
 // 看得到的人每格少配物件（g211-fps-actors；照上游 roBrowserLegacy #1649 的做法，GPL-3）：renderElement 每個部位每格都問八次狀態光、配一個暫時函式和一個選項物件去叫 renderSecondBody，
 //   沒有光暈也沒有殘影時它一進去就返回。getOpt3 只看 virtue，所以它是 0、特效也沒開光暈殘影的，整段不進（讀本體 _virtue：virtue 是每隻自己帶一份的存取器，iPhone Safari 的引擎讀一次很慢）；有的照原文走。附掛圖那一步沒有東西時也不再配函式。
 //   白工第 15 條：EntityManager.render 每格叫兩次，第二次只畫特效類的實體（MapRenderer.js:404）；一個都沒有就不綁程式、不送矩陣與霧、不開關批次。排序照舊每叫一次數一次，先後不變。
+//   裝置的時鐘往回撥（自動對時、玩家改時間）時，動作的起點在未來，原廠算出負的張數、拿不到圖就丟錯，那一格後面的都不畫，直到時鐘追上：改成從現在重新起算。
 export const ACTOR_LEAN_SWAPS = Object.freeze({
   'Renderer/Entity/EntityRender.js': [
+    [/\t\/\/ To avoid look up\n\tconst ACTION = entity\.ACTION;\n/, '\tif (tick < 0) {\n\t\tentity.animation.tick = Date.now();\n\t\ttick = 0;\n\t}\n\n\t// To avoid look up\n\tconst ACTION = entity.ACTION;\n'],
     [/\t\t\/\/ Check if special body effect and enable the correct blend mode\n/, '\t\tif (entity._virtue || entity._enableHalo || entity._enableTrail || entity._fastMoveTrail) {\n'],
     [/\t\t\trenderSecondary\(\);\n\t\t\}\n/, '\t\t\trenderSecondary();\n\t\t}\n\t\t}\n'],
   ],
