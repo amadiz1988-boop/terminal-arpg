@@ -24,15 +24,16 @@ export async function toWav(bytes, most = 15000, Offline = globalThis.OfflineAud
 // post(內容, 額外標頭)：送出，受理回 { commandId }；npc：{ id, name }；act(表情, 動作)：讓他演；stay(毫秒)：再留他多久，0＝可以走了；done()：窗關了
 export function openNpcChat({ npc, post, act, stay, done = () => {}, voiceMs = 15000, card = null, home = document.querySelector('.odin-explore'), doc = document, win = window, uuid = () => crypto.randomUUID(), storage = win.localStorage, rules = CHAT }) {
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-  const box = el('section', card ? 'odin-chat in-card' : 'odin-chat lg-over'), head = el('header'), left = el('small'), shut = el('button', '', '✕'), log = el('div', 'odin-chat-log'), note = el('p', 'odin-chat-note'), form = el('form'), mic = el('button', 'lg-key odin-chat-mic'), field = el('label', 'lg-field'), input = el('input'), go = el('button', 'lg-key', '送出');
+  const box = el('section', card ? 'odin-chat in-card' : 'odin-chat lg-over'), head = el('header'), left = el('small'), shut = el('button', '', '✕'), log = el('div', 'odin-chat-log'), note = el('p', 'odin-chat-note'), form = el('form'), mic = el('button', 'lg-key odin-chat-mic'), field = el('label', 'lg-field'), input = el('input'), go = el('button', 'lg-key', '送出'), asks = el('div', 'odin-chat-asks'); asks.hidden = true;
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', `和${npc.name}聊天`); log.setAttribute('aria-live', 'polite'); shut.type = mic.type = 'button'; shut.setAttribute('aria-label', '不聊了'); mic.setAttribute('aria-label', '按住說話');
   mic.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM6 11a6 6 0 0 0 12 0M12 17v4"/></svg>';
   Object.assign(input, { type: 'text', maxLength: MAX, placeholder: '說點什麼…', autocomplete: 'off', enterKeyHint: 'send' }); input.setAttribute('aria-label', '要說的話');
-  head.append(el('b', '', npc.name), left, shut); field.append(input); form.append(mic, field, go); box.append(head, log, note, form); if (card) card.expand(box); else home.append(box);
+  head.append(el('b', '', npc.name), left, shut); field.append(input); form.append(mic, field, go); box.append(head, log, note, asks, form); if (card) card.expand(box); else home.append(box);
+  const offer = list => { asks.replaceChildren(...list.slice(0, 3).map(text => { const b = el('button', 'lg-key', text); b.type = 'button'; b.addEventListener('click', () => ask(text)); return b; })); asks.hidden = !list.length; scroll(); }; // 備用對話時的三顆話題鈕
   let open = true, over = false, waiting = null, idle = 0, rec = null; const leave = new AbortController();
   const tip = text => { note.textContent = text; note.hidden = !text; log.scrollTop = log.scrollHeight; }; // 提示佔掉一行，對話要跟著捲到底
   let seen = false; try { seen = storage?.getItem(SEEN) === '1'; storage?.setItem(SEEN, '1'); } catch { /* 不能存就每次都說 */ } tip(seen ? '' : NOTICE);
-  const paint = () => { const off = over || Boolean(waiting); go.disabled = off || !input.value.trim(); mic.disabled = off; box.dataset.wait = waiting ? 'yes' : 'no'; };
+  const paint = () => { const off = over || Boolean(waiting); go.disabled = off || !input.value.trim(); mic.disabled = off; asks.dataset.off = off ? 'yes' : 'no'; box.dataset.wait = waiting ? 'yes' : 'no'; };
   const alive = () => { clearTimeout(idle); if (!over) { stay(rules.idle + rules.answer + 20000); idle = setTimeout(() => { if (!waiting && !rec) void send({ op: 'bye', idle: true }); else alive(); }, rules.idle); } };
   const scroll = () => { log.scrollTop = log.scrollHeight; };
   const line = (who, text) => { const p = el('p', who, text); log.append(p); scroll(); return p; };
@@ -46,10 +47,12 @@ export function openNpcChat({ npc, post, act, stay, done = () => {}, voiceMs = 1
   const bye = () => { if (!over) void post({ commandId: uuid(), op: 'bye' }).catch(() => {}); stay(0); close(); };
   function result(r) { // 伺服器推來的那一句；沒等到就是 null
     const w = waiting; if (!w || !open) return; clearTimeout(w.timer); waiting = null; w.dots?.remove();
+    if (r) mic.hidden = r.voice === false; // 備用對話時不收錄音
     if (r?.heard !== undefined) { if (r.heard) { input.value = r.heard; tip('看一下字對不對，再按送出'); } else tip(MISHEARD); paint(); alive(); return; }
     if (!r && w.op === 'voice') { tip(MISHEARD); paint(); alive(); return; } // 聽寫失敗：留在原地，還是可以打字
     if (!r) { if (w.op === 'say') { input.value = w.text; w.row?.remove(); } if (w.op !== 'say') { tip('他好像有事先走了'); stay(0); close(2500); return; } tip('他沒聽清楚，再送一次看看'); paint(); alive(); return; }
     const [emo, move] = MOODS[r.mood] ?? MOODS.calm; card?.face(MOODS[r.mood] ? r.mood : 'calm'); act(emo, move); say(r.text); // 話在小窗裡，頭上只冒表情
+    offer(r.end ? [] : r.chips ?? []);
     if (r.help) line('help', r.help); // 固定的求助資訊：程式附上，不經過模型
     if (r.notice) tip(NOTICE); else if (w.op !== 'open') tip(''); left.textContent = !r.end && r.left <= 3 ? `還能聊 ${r.left} 句` : '';
     if (r.end) { const read = [...r.text].length * rules.step + rules.keep; stay(read); close(read); } else alive();
@@ -63,7 +66,8 @@ export function openNpcChat({ npc, post, act, stay, done = () => {}, voiceMs = 1
     try { await post(extra ? body.wav : { commandId: id, ...body }, extra ? { ...extra, 'x-command-id': id } : null); }
     catch (error) { if (waiting !== w) return; const code = error?.code ?? error?.message; if (code === 'npc_chat_closed' || code === 'npc_chat_off') { clearTimeout(w.timer); waiting = null; w.dots?.remove(); tip(ERRORS[code]); stay(0); close(2500); return; } result(null); if (ERRORS[code]) tip(ERRORS[code]); }
   }
-  form.addEventListener('submit', event => { event.preventDefault(); const text = input.value.trim(); if (!text || waiting || over) return; input.value = ''; tip(''); alive(); void send({ op: 'say', text }); });
+  function ask(text) { if (!text || waiting || over) return; tip(''); alive(); void send({ op: 'say', text }); }
+  form.addEventListener('submit', event => { event.preventDefault(); const text = input.value.trim(); if (!text || waiting || over) return; input.value = ''; ask(text); });
   input.addEventListener('input', () => { paint(); alive(); }); shut.addEventListener('click', bye);
   for (const type of ['pointerdown', 'mousedown', 'touchstart', 'wheel']) box.addEventListener(type, event => event.stopPropagation(), { passive: true }); // 點窗不轉鏡頭、不走路
 

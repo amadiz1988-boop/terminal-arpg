@@ -95,6 +95,6 @@ export async function createNpcLore({ dir, people, data, ask, check, on, where =
   const live = () => (on() && today?.day === loreDay(now()) ? today : null);
   await mkdir(files, { recursive: true });
   return { refresh,
-    facts: id => (live()?.people[id]?.days ?? []).filter(d => d.at <= now()).map(d => `今天遇到的事（聊得起來才說，一次說一件）：${d.text}`),
+    facts: id => (live()?.people[id]?.days ?? []).filter(d => d.at <= now()).map(d => d.text),
     greetings: () => { const v = live(); return v ? { until: dayStart(v.day) + 24 * HOUR, hi: Object.fromEntries(Object.entries(v.people).filter(([, p]) => p.hi && p.days[0]).map(([id, p]) => [id, [p.hi, p.days[0].at]])) } : null; } };
 }
