@@ -4,13 +4,15 @@
 // iPhone 一支著色器最多讀 16 張圖：房子加上光影包已用 15 張，所以水裡那份不讀雲影（用平均值）與窗戶表（海底沒有窗），剪影也縮小塞進水色小圖。
 const NL = JSON.parse('"\\n"'); // 同 odin-gfx-glsl.mjs：打包器不把換行折進字面值
 export const FULL = ['#version 300 es', 'out vec2 vN; void main() { vN = vec2(float((gl_VertexID & 1) << 2), float((gl_VertexID & 2) << 1)) - 1.0; gl_Position = vec4(vN, 1.0, 1.0); }'].join(NL);
+// 只畫四周、中間挖掉一個八角形（最近的邊離中心 0.6）：玻璃層在那裡面什麼都不加，不要白畫。八片梯形、48 個點
+export const RIM = ['#version 300 es', 'out vec2 vN; void main() { int s = gl_VertexID / 6, k = gl_VertexID % 6; float a = (float(s + (k == 1 || k == 3 || k == 4 ? 1 : 0)) + 0.5) * 0.7853982; vec2 d = vec2(cos(a), sin(a)); vN = d * (k == 2 || k == 4 || k == 5 ? 2.0 : 0.6494); gl_Position = vec4(vN, 1.0, 1.0); }'].join(NL);
 export const COPY = ['#version 300 es', 'precision highp float; uniform sampler2D uT; in vec2 vN; out vec4 o; void main() { o = vec4(texture(uT, vN * 0.5 + 0.5).ra, 0.0, 1.0); }'].join(NL); // 剪影縮一半放進水色小圖的空位，只做一次
 // 每一支著色器共用的一塊參數（一格只送一次，448 位元組）＋水的算法
 export const BLOCK = [
   'layout(std140) uniform UW { highp vec4 uwA, uwK, uwC, uwZ, uwB, uwV, uwU, uwS, uwI, uwG, uwF, uwL, uwQ, uwX, uwY, uwR, uwO[12]; };',
   // uwA＝(水裡幾成：0 原廠、1 水裡、中間＝淡進淡出, 秒, 光紋強度, 人物吃幾成水)；uwK＝(紅, 綠, 藍 每格吸收, 每格散射)；uwC 平視的水色、w＝自己的燈在水裡的霧光；uwZ 往上看；uwB 往下看；uwV＝(2/寬, 2/高, tanX, tanY)
   // uwU、uwX、uwY＝世界的「上、東、北」在眼睛座標；uwS＝人物染色；uwI＝光紋（第幾張, 下一張, 比例, 縮放）；uwG＝地面烘好的燈光改成什麼顏色、w＝珊瑚
-  // uwF＝同一股水流（位移 x, 位移 z, 速度 x, 速度 z）；uwL＝潛水艇自己的燈（顏色, 幾格減半）；uwQ＝(泥沙, 珊瑚厚度, 遠處變糊, 水的濃淡不均)；uwR＝(影子剩幾成, 影子多糊, 貼地那一圈, 越深海雪落得越明顯)
+  // uwF＝同一股水流（位移 x, 位移 z, 速度 x, 速度 z）；uwL＝潛水艇自己的燈（顏色, 幾格減半）；uwQ＝(泥沙, 珊瑚厚度, 遠處變糊, 水的濃淡不均)；uwR＝(影子剩幾成, 頭頂有沒有生物（沒有就整段不算）, 貼地那一圈, 越深海雪落得越明顯)
   // uwU、uwX、uwY 的 w＝眼睛在世界哪裡（y、x、z）；uwZ.w、uwB.w＝影子往哪邊斜（高 1 格偏幾格）
   // uwO＝頭頂的生物，最多三隻，每隻四格，天上那隻和地上的影子讀同一份：(x, z, 頭的方向 cos、sin ÷ 身長)、(世界 y, 影子多濃, 邊多軟, 每高一格再軟多少)、(身體彎多少, 尾巴甩多少, 甩到哪, 哪一種)、(拍翼多大, 拍到哪, ±1/cos(傾斜)，正負＝往哪邊傾, 翅膀從離中線多遠開始)
   // 身體座標：x 頭 +0.5～尾 −0.5，y 左右。下面兩個算式：天上拿來彎身體、地上反過來算，所以影子的拍翼、甩尾、轉向一定和頭上那隻一樣
@@ -24,16 +26,16 @@ export const BLOCK = [
 const FRAG = [
   'uniform highp sampler2D uwSee;', // 每格先畫好的小圖：這個方向的水色（開根號存，暗處才不會一格一格），a＝自己的燈照亮鏡頭前那層水
   'vec3 uwRay() { vec3 r = vec3((gl_FragCoord.xy * uwV.xy - 1.0) * uwV.zw, -1.0); r *= inversesqrt(dot(r, r)); return vec3(dot(r, uwX.xyz), dot(r, uwU.xyz), dot(r, uwY.xyz)); }',
-  'vec3 uwWater(vec3 c, float d, float k) { vec4 w = texture(uwSee, uwSpot(gl_FragCoord.xy * uwV.xy * 0.5)); w *= w; vec3 T = exp(-uwK.rgb * d * mix(uwA.w, 1.0, k)); return c * (1.0 + uwL.rgb * mix(vec3(0.10, 0.30, 0.36), vec3(1.0), k) * T / (1.0 + d * d / (uwL.w * uwL.w))) * T + w.rgb * (1.0 - exp(-uwK.a * d)) + uwL.rgb * vec3(0.10, 0.40, 0.46) * w.a * (1.0 - exp(-0.22 * d)); }', // k：1 地面房子、0 人物（潛水艇的冷白燈只給人物一點點青光，靠近鏡頭才不會變白）
+  'vec3 uwWater(vec3 c, float d, float k) { vec4 w = texture(uwSee, uwSpot(gl_FragCoord.xy * uwV.xy * 0.5)); w *= w; vec4 E = exp(-d * vec4(uwK.rgb * mix(uwA.w, 1.0, k), uwK.a)); vec3 T = E.rgb; return c * (1.0 + uwL.rgb * mix(vec3(0.10, 0.30, 0.36), vec3(1.0), k) * T / (1.0 + d * d / (uwL.w * uwL.w))) * T + w.rgb * (1.0 - E.a) + uwL.rgb * vec3(0.10, 0.40, 0.46) * w.a * (1.0 - exp(-0.22 * d)); }', // k：1 地面房子、0 人物（潛水艇的冷白燈只給人物一點點青光，靠近鏡頭才不會變白）
   'vec3 uwFade(vec3 c, float d) { return c * exp(-uwK.rgb * d); }',
   'vec3 uwHere(float d) { vec3 r = vec3((gl_FragCoord.xy * uwV.xy - 1.0) * uwV.zw, -1.0) * d; return vec3(uwX.w + dot(r, uwX.xyz), uwU.w - dot(r, uwU.xyz), uwY.w + dot(r, uwY.xyz)); }', // 這一點在世界哪裡（人物用）
-  'vec3 uwOver(vec3 p) { float o = 0.0;', // 頭頂游過的生物擋掉多少光：越高越淡、邊越糊；沒有生物時只比三個數字
+  'vec3 uwOver(vec3 p) { if (uwR.y <= 0.0) return vec3(1.0); float o = 0.0;', // 頭頂游過的生物擋掉多少光：越高越淡、邊越糊；沒有生物時不算
   '  for (int i = 0; i < 12; i += 4) { vec4 b = uwO[i + 1]; float up = p.y - b.x; if (b.y <= 0.0 || up <= 0.0) continue; vec4 a = uwO[i], c = uwO[i + 2], e = uwO[i + 3]; vec2 q = p.xz + vec2(uwZ.w, uwB.w) * up - a.xy, l = vec2(dot(q, a.zw), dot(q, vec2(-a.w, a.z)) * abs(e.z)); l.y -= uwTurn(l.x, c); if (max(abs(l.x), abs(l.y)) > 0.5) continue;',
   '    if (e.x > 0.0) { float w0 = max(abs(l.y) - e.w, 0.0), w = w0; vec2 S = uwFlap(w0, e); float k = 0.667 * S.x * S.x; w = w0 + k * w * w * w; w = w0 + k * w * w * w; l += vec2(S.y * w, sign(l.y) * (w - w0)); }',
   '    if (c.w == 5.0 && dot(l, l) > 0.068) continue; vec2 g = clamp(l + 0.5, 0.02, 0.98), h = c.w > 3.5 ? vec2(c.w - 4.0, 1.0) : vec2(c.w, 0.0), j = vec2(mod(h.x, 2.0), floor(h.x * 0.5)); vec2 t = textureLod(uwSee, (vec2(52.0, 0.0) + (j + g) * 64.0) / vec2(180.0, 128.0), 0.0).rg; float f = b.z + b.w * up;',
   '    o = max(o, b.y * smoothstep(0.5 - f, 0.5 + f, mix(t.x, t.y, h.y)) * smoothstep(0.5, 0.42, max(abs(l.x), abs(l.y))) * exp(-0.045 * up)); }',
   '  return 1.0 - o * vec3(1.0, 0.92, 0.86); }',
-  'vec3 uwGleam(vec3 p) { float g = 0.0; for (int i = 0; i < 12; i += 4) { vec4 b = uwO[i + 1]; if (b.y < 0.0) { vec3 q = vec3(p.x - uwO[i].x, p.y - b.x, p.z - uwO[i].y); g -= b.y * exp(-0.22 * dot(q, q)); } } return 1.0 + g * vec3(0.04, 0.28, 0.66); }', // 深海會發光的生物貼近掠過：角色身上帶一點藍（兩三格內才有）；影子濃度是負的＝會發光
+  'vec3 uwGleam(vec3 p) { if (uwR.y <= 0.0) return vec3(1.0); float g = 0.0; for (int i = 0; i < 12; i += 4) { vec4 b = uwO[i + 1]; if (b.y < 0.0) { vec3 q = vec3(p.x - uwO[i].x, p.y - b.x, p.z - uwO[i].y); g -= b.y * exp(-0.22 * dot(q, q)); } } return 1.0 + g * vec3(0.04, 0.28, 0.66); }', // 深海會發光的生物貼近掠過：角色身上帶一點藍（兩三格內才有）；影子濃度是負的＝會發光
 ].join(NL);
 // 人物、怪物：先染成水裡的光色（紅光已經被吃掉一截），再有很淡的水光流過
 const BODY = [
@@ -74,8 +76,14 @@ export const DOME = [
   '  vec4 w = texture(uwSee, uwSpot(at * 0.5 + 0.5)); w *= w; vec3 c = w.rgb * (1.0 + wave * (1.0 - w.g));',
   '  c += (1.0 - c) * vec3(0.62, 0.95, 1.0) * uSkyA.w * exp((dot(k, uSun.xyz) - 1.0) * uSkyC.y);', // 太陽那一團：只是更白一點，沒有邊
   '  if (uSkyC.x > 0.0 && d.y > 0.03) { vec2 q = d.xz / (1.0 + d.y) * 11.0, i = floor(q), z = fract(q) - 0.5; float h = hh(i), a = fract(t * (0.020 + 0.020 * h) + h * 9.0) * 12.0; z -= 0.6 * vec2(hh(i + 3.7) - 0.5, hh(i + 8.1) - 0.5); c += vec3(0.05, 0.42, 0.95) * uSkyC.x * step(0.84, h) * a * exp(1.0 - a) / (1.0 + 2200.0 * dot(z, z)) * smoothstep(0.03, 0.30, d.y); }', // 深處的小生物：很久才亮一次，慢慢亮、慢慢暗
-  '  o = vec4(c + uwL.rgb * vec3(0.10, 0.40, 0.46) * w.a + (hh(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);', // 抖色
+  '  o = vec4(sqrt(max(c + uwL.rgb * vec3(0.10, 0.40, 0.46) * w.a, 0.0)) + (hh(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);', // 存小圖：開根號＋抖色，暗處才不會一格一格
   '}',
+].join(NL);
+// 天空本身很平滑：先畫在縮小的圖裡（DOME），這裡只放大貼上＋抖色
+export const BASE = [
+  '#version 300 es',
+  'precision highp float;',
+  'uniform sampler2D uT; in vec2 vN; out vec4 o; void main() { vec3 c = texture(uT, vN * 0.5 + 0.5).rgb; o = vec4(c * c + (fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584)))) - 0.5) / 255.0, 1.0); }',
 ].join(NL);
 // 往上看那一大團柔光：離太陽幾度→多亮、什麼顏色，三個顏色各自變暗（照真照片量的）。畫在水色小圖裡，天空和建築前面的水用同一份
 const GLOW = [
@@ -145,27 +153,17 @@ export const HALO = [
   BLOCK,
   'uniform mat4 uView, uProj; layout(location = 0) in vec4 aP; layout(location = 1) in vec4 aC; out vec2 vQ; out vec3 vL;', // aP＝(xyz, 半徑)；aC＝(rgb, 核心大小)
   'out vec2 vK;',
-  'void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0; vec4 v = uView * vec4(aP.xyz, 1.0); float d = max(-v.z, 0.05); vQ = q; vK = vec2(aC.w, aP.x * 1.7 + aP.z); vL = aC.rgb * exp(-uwK.rgb * d * 0.8) * smoothstep(0.4, 2.4, d) * (0.96 + 0.04 * sin(uwA.y * 0.45 + aP.x)); v.xy += q * aP.w; v.xyz *= max(0.2, (d - 1.1) / d); gl_Position = uProj * v; }',
+  'void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0; vec4 v = uView * vec4(aP.xyz, 1.0); float d = max(-v.z, 0.05); vQ = q; vK = vec2(aC.w, aP.x * 1.7 + aP.z); vL = aC.rgb * exp(-uwK.rgb * d * 0.8) * smoothstep(0.4, 2.4, d) * (0.96 + 0.04 * sin(uwA.y * 0.45 + aP.x)); ',
+  '  float z = 0.0015 / max(max(vL.r, max(vL.g, vL.b)), 1e-5), m = aC.w > 0.0 ? 0.38 : 0.07, k = sqrt(z / (m + 0.3 * min(1.0, sqrt(z / m)))); q *= max(0.0, 1.0 - k); vQ = q; v.xy += q * aP.w; v.xyz *= max(0.2, (d - 1.1) / d); gl_Position = uProj * v; }', // k：外圍暗到不滿半階（1/510）的那一圈不畫，畫面一樣、少畫一大片
 ].join(NL);
 export const HALOF = [
   '#version 300 es',
   'precision highp float;',
   BLOCK,
   'in vec2 vQ; in vec3 vL; in vec2 vK; out vec4 o;',
-  'void main() { float r = length(vQ); if (r > 1.0) discard; float k = 1.0 - r, own = step(1.0, vK.x), t = uwA.y, n = 1.0 + 0.30 * sin(vQ.x * 5.0 + vK.y + t * 0.21 + 1.6 * sin(vQ.y * 4.0 - t * 0.17)) * sin(vQ.y * 6.0 - t * 0.30 + vK.y);',
-  '  float up = own * smoothstep(-0.15, 0.55, vQ.y) * exp(-pow(vQ.x / (0.16 + 0.42 * max(vQ.y, 0.0)), 2.0));',
-  '  vec3 c = vL * n * (k * k * k * 0.30 + k * k * 0.07 + own * k * k * (0.34 / (1.0 + 34.0 * r * r) + 0.30 * up)) + own * vec3(0.40, 1.05, 0.98) * exp(-r * r * vK.x);',
-  '  o = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0, 0.0); }',
-].join(NL);
-// 剛入水：氣泡簾（完整玻璃看得到泡裡的折射；手機版不複製畫面，泡裡就是後面的畫面）。算的是（蓋上去的顏色, 底圖留幾成）
-const DIVE = [
-  'vec2 hh2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }',
-  'vec4 dive(vec4 k, vec2 u, float p) {', // 氣泡簾：四層大小不同的泡往上衝，下面先散開；後面是攪白的水
-  '  float y = vN.y * 0.5 + 0.5, x = vN.x * uL.y * 0.5, cov = clamp(1.55 - 1.05 * p + (y - 0.5) * (0.5 + 0.7 * p) + 0.22 * sin(x * 9.0 + 1.0 + p * 2.0) * sin(x * 23.0 - p * 3.0), 0.0, 1.0) * smoothstep(2.3, 1.5, p); if (cov <= 0.0) return k;',
-  '  float milk = cov * cov * smoothstep(1.5, 0.1, p) * (0.80 + 0.20 * sin(x * 7.0 + p * 4.0 + 2.0 * sin(y * 5.0 - p * 6.0))); k = mix(k, vec4(mix(vec3(0.05, 0.30, 0.37), vec3(0.42, 0.72, 0.76), y * 0.75) * (1.0 - 0.35 * smoothstep(0.2, 1.3, p)), 0.0), clamp(milk, 0.0, 0.96));',
-  '  for (int i = 0; i < 4; i++) { float f = float(i), S = 34.0 / (1.0 + f * 1.15), w = 0.55 + 0.34 * f; vec2 q = vec2(x + 0.012 * sin(y * 14.0 + p * 7.0 + f), y - w * p) * S + f * 17.3, c = floor(q), h = hh2(c); float on = step(h.x * 0.92 + 0.06 * f, cov * 0.86), R = 0.16 + 0.28 * h.y * h.y; vec2 e = (fract(q) - 0.5 - (h - 0.5) * (0.9 - 2.0 * R)) * vec2(1.0, 1.0 + 0.35 * h.y); float r = length(e) / R; if (on < 0.5 || r > 1.0) continue;',
-  '    vec4 in_ = BACK(clamp(u + e * r * r * 0.35, 0.002, 0.998)) * 0.75 + vec4(vec3(0.06, 0.24, 0.29) * milk, 0.0); float ring = smoothstep(0.55, 0.92, r), up = 0.5 + 0.5 * e.y / R; in_ = mix(in_, vec4(vec3(0.62, 0.92, 0.95) * (0.18 + 0.82 * up), 0.0), ring * 0.85) + vec4(vec3(0.7), 0.0) * smoothstep(0.24, 0.04, length(e / R - vec2(-0.32, 0.40))); k = mix(k, in_, smoothstep(1.0, 0.90, r) * (0.70 + 0.08 * f)); }',
-  '  return k + vec4(vec3(0.02, 0.11, 0.14) * exp(-p * 1.6) * y, 0.0); }', // 頭上剩的天光很快被水吃掉
+  'void main() { float r = length(vQ); if (r > 1.0) discard; float k = 1.0 - r, t = uwA.y, n = 1.0 + 0.30 * sin(vQ.x * 5.0 + vK.y + t * 0.21 + 1.6 * sin(vQ.y * 4.0 - t * 0.17)) * sin(vQ.y * 6.0 - t * 0.30 + vK.y);',
+  '  vec3 c = vL * n * k * k * (k * 0.30 + 0.07); if (vK.x >= 1.0) { float up = smoothstep(-0.15, 0.55, vQ.y) * exp(-pow(vQ.x / (0.16 + 0.42 * max(vQ.y, 0.0)), 2.0)); c += vL * n * k * k * (0.34 / (1.0 + 34.0 * r * r) + 0.30 * up) + vec3(0.40, 1.05, 0.98) * exp(-r * r * vK.x); }', // 火把架才有亮芯
+  '  o = vec4(c + (fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584)))) - 0.5) / 255.0, 0.0); }',
 ].join(NL);
 // 房子：只把石頭原色收掉，不讀光紋（iPhone 一支著色器最多讀 16 張圖，房子本來就用了 15 張）
 const STONE = [
@@ -250,10 +248,8 @@ export const LITE = [
   '#version 300 es',
   'precision highp float; precision highp sampler2DArray;',
   'uniform sampler2DArray uwCau; uniform vec4 uL, uW; in vec2 vN; out vec4 o;', // 混合：蓋上去的顏色＋底圖×a
-  '#define BACK(u) vec4(0.0, 0.0, 0.0, 1.0)',
-  DIVE,
   'void main() { float m = smoothstep(0.78, 1.42, length(vN * vec2(1.0, 0.94)) + 0.10 * sin(vN.x * 3.0 + 1.0) * sin(vN.y * 4.0)) * uW.z; if (m > 0.0) m *= 0.65 + 0.7 * texture(uwCau, vec3(vN * vec2(0.5, 0.9), 1.0), 3.0).r; float rr = length(vN * vec2(0.86, 0.80) - vec2(0.22, -0.30));',
-  '  o = vec4(vec3(0.050, 0.105, 0.125) * m + uW.z * vec3(0.030, 0.050, 0.052) * exp(-pow((rr - 1.12) / 0.035, 2.0)) * smoothstep(0.1, -0.7, vN.x) * (0.5 + 0.5 * vN.y), (1.0 - uL.z * smoothstep(0.55, 1.35, length(vN))) * (1.0 - m)); if (uW.w >= 0.0 && uW.w < 3.0) o = dive(o, vN * 0.5 + 0.5, uW.w); }',
+  '  o = vec4(vec3(0.050, 0.105, 0.125) * m + uW.z * vec3(0.030, 0.050, 0.052) * exp(-pow((rr - 1.12) / 0.035, 2.0)) * smoothstep(0.1, -0.7, vN.x) * (0.5 + 0.5 * vN.y), (1.0 - uL.z * smoothstep(0.55, 1.35, length(vN))) * (1.0 - m)); }',
 ].join(NL);
 // 貼在玻璃外面的小氣泡（位置由主程式給，最多 14 顆）
 export const GBUB = [

@@ -16,9 +16,9 @@ export const UNDERSEA = Object.freeze({ on: false, block: 7, bytes: 448, // bloc
 export const LOOK = Object.freeze({
   absorb: [0.135, 0.036, 0.030], scatter: 0.057, horizon: [0.012, 0.055, 0.088], zenith: [0.004, 0.016, 0.034], below: [0.014, 0.055, 0.072], fog: 0.060, // 每格吸收（紅最快）、散射；平視、往上、往下的水色
   caustic: 0.10, causticScale: 0.075, causticSlow: 0.02, period: 4, coral: 0.62, fadeMs: 2500, body: 0.09, share: 1, lit: [0.14, 0.21, 0.21], // 光紋；lit＝地面原廠光照圖改成的顏色
-  ambient: [0.18, 0.26, 0.29], diffuse: [0.14, 0.20, 0.22], sub: [0.58, 0.60, 0.58], subR: 6, silt: 0.62, bump: 1, soft: 0.16, murk: 0.24, shadow: 0.50, blur: 3.2, contact: 0.70, wind: 0.55,
+  ambient: [0.18, 0.26, 0.29], diffuse: [0.14, 0.20, 0.22], sub: [0.58, 0.60, 0.58], subR: 6, silt: 0.62, bump: 1, soft: 0.16, murk: 0.24, shadow: 0.50, contact: 0.70, wind: 0.55,
   hand: Object.freeze({ radius: 5.2, color: [0.80, 1.0, 0.98], gain: 0.14, height: 1.2, hand: [0.6, 0.15], flickerDepth: 0, others: 3, otherGain: 0.4, otherRadius: 3 }), // 角色自己的冷光（取代火把，不閃）
-  racks: 0.44, lamps: 0.20, lampSlow: 0.03, motes: 900, box: [14, 8, 14], breath: 3.4, haze: 0.17, rackHaze: 0.80, puff: 0.60, glass: [0.0011, 0.22], edge: [0.045, 0.0020, 0.42, -1],
+  racks: 0.44, lamps: 0.20, lampSlow: 0.03, motes: 900, box: [14, 8, 14], breath: 3.4, haze: 0.17, rackHaze: 0.80, puff: 0.60, glass: [0.0011, 0.22], edge: [0.045, 0.0020, 0.42, 0],
   // 抬頭看到什麼：sky＝(水面多高, 推歪多少, 水面自己的明暗, 太陽亮芯)；ga、gs、gp＝那團柔光（正中央多亮＋寬柔光多明顯、幾度變暗、曲線），照 NOAA nur05549、Ifremer 36837、NOAA expn0410 三張實拍量的
   sky: [[34, 0.013, 0.014, 0.35], [70, 0.012, 0.010, 0.12], [90, 0, 0, 0]], ga: [[0.84, 0.92, 0.97, 0.05], [0.15, 0.58, 0.82, 0], [0.008, 0.115, 0.290, 0]], gs: [[12, 31, 36], [11, 28, 38], [40, 50, 58]], gp: [[1.7, 2.7, 3.8], [1.4, 1.4, 1.5], [1.6, 1.6, 1.6]], breathe: [0.010, 0.014, 0.008],
   specks: [[0, 160], [0, 70], [1.3, 9]], snow: [0, 0.03, 0.11], lift: [1.7, 1.45, 1], day: [1.5, 1.2, 1], tilt: [34, 28, 20], yaw: 20, over: [0.95, 0.60, 0], lean: 0.15, // over：頭頂生物的影子多濃；lean：影子往太陽另一邊斜幾成；tilt：太陽在水裡偏離正上方幾度
@@ -93,9 +93,10 @@ export function installUndersea({ gl, WebGL, Models, Sky, Water, EffectManager, 
     for (let i = 0; i < 3; i++) eye[i] = -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]);
     const c = T * S.causticSlow / S.period * 32, slice = Math.floor(c), sprite = at(S.sprite), dark = at(S.nightSprite), put = (o, a, b, d, e) => { ub[o] = a; ub[o + 1] = b; ub[o + 2] = d; ub[o + 3] = e; }, three = (o, v, s, w) => put(o, v[0] * s, v[1] * s, v[2] * s, w);
     put(0, w, T, S.caustic * amount('seacast'), S.share); three(4, S.absorb, 1, S.scatter); three(8, S.horizon, lift, S.fog); three(12, S.zenith, lift, sx / sy * S.lean); three(16, S.below, lift, sz / sy * S.lean); put(20, 2 / vp[2], 2 / vp[3], 1 / pr[0], 1 / pr[5]); put(24, -m[4], -m[5], -m[6], eye[1]);
-    put(28, ...sprite.map((v, i) => v * (1 + (dark[i] - 1) * dusk)), S.body); put(32, slice % 32, (slice + 1) % 32, c - slice, S.causticScale); three(36, S.lit, 1, S.coral); put(40, ...flowAt(T)); three(44, S.sub, 1, S.subR); put(48, S.silt, S.bump, S.soft, S.murk); put(52, m[0], m[1], m[2], eye[0]); put(56, m[8], m[9], m[10], eye[2]); put(60, S.shadow, S.blur, S.contact, at(S.snow));
+    put(28, ...sprite.map((v, i) => v * (1 + (dark[i] - 1) * dusk)), S.body); put(32, slice % 32, (slice + 1) % 32, c - slice, S.causticScale); three(36, S.lit, 1, S.coral); put(40, ...flowAt(T)); three(44, S.sub, 1, S.subR); put(48, S.silt, S.bump, S.soft, S.murk); put(52, m[0], m[1], m[2], eye[0]); put(56, m[8], m[9], m[10], eye[2]); put(60, S.shadow, 0, S.contact, at(S.snow));
     life.frame(T, h?.position ? [h.position[0] + 0.5, h.position[1] + 0.5] : null, h?.position ? -h.position[2] : 0, over, { over: at(S.over) * dim() * amount('seacast'), most: amount('sealife') > 0.75 ? 2 : amount('sealife') > 0.25 ? 1 : 0 });
-    send(); if (t - seeAt >= 100 || t < seeAt) { seeAt = t; drawer.see(glow()); } drawer.textures(); // 小圖：水色 10 次一秒就夠
+    ub[61] = over[5] || over[21] || over[37] ? 1 : 0; send(); if (t - seeAt >= 100 || t < seeAt) { seeAt = t; drawer.see(glow()); } drawer.textures(); // 小圖：水色 10 次一秒就夠
+    const sk = at(S.sky), specks = at(S.specks); drawer.skyMap([sx, sy, sz, 0], [sk[0], sk[1], sk[2], sk[3] * (1 + (at(S.nightSky)[1] - 1) * dusk)], specks, [...eye, T], specks[0] > 0 ? 2 : 3); // 有會發光的小點時縮一半，沒有就縮三分之一
   }
 
   // ---- 水裡的東西 ----
@@ -132,7 +133,7 @@ export function installUndersea({ gl, WebGL, Models, Sky, Water, EffectManager, 
 
   // ---- 掛在原廠的入口上（陸地上每一個都只多問一句 live）----
   const wrap = (o, k, fn) => { const was = o[k]; o[k] = function (...a) { return fn.call(this, was, a); }; };
-  wrap(Sky, 'render', function (was, a) { if (!live) return was.apply(this, a); if (mixed < 1) was.apply(this, a); const sk = at(S.sky), s = sun(); drawer.dome([...s, 0], [sk[0], sk[1], sk[2], sk[3] * (1 + (at(S.nightSky)[1] - 1) * dusk)], at(S.specks), [...eye, T], mixed); });
+  wrap(Sky, 'render', function (was, a) { if (!live) return was.apply(this, a); if (mixed < 1) was.apply(this, a); drawer.dome(mixed); });
   wrap(Water, 'render', function (was, a) { if (!live) return was.apply(this, a); if (mixed < 1) was.apply(this, a); inWater(a[1], a[2], a[5]); });
   wrap(EffectManager, 'spam', function (was, a) { if (map && drawer && a[0]?.effectId === 109) return; return was.apply(this, a); }); // 原廠的果凍殼氣泡換成自己的
   wrap(Damage, 'render', function (was, a) { if (!live) return was.apply(this, a); onGlass(); const b = a.slice(); b[3] = { ...a[3], use: false, exist: false }; return was.apply(this, b); }); // 傷害數字不進水：任何距離都原色
