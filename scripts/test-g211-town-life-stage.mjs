@@ -38,6 +38,7 @@ function world({ hour = 10, load = () => file(), clock = true, seats = () => Inf
   // 每一格：伺服器的那一位和劇本的不同時在；載入畫面拿開之後，畫面裡沒有人憑空出現、消失（進出門會淡入淡出，透明度 0.7 以下不算）
   w.check = () => {
     const d = w.life.diagnostics(), open = !w.life.waiting(), now = new Map(d.people.filter(p => (w.ents.get(p.gid)?.effectColor[3] ?? 0) > 0.7).map(p => [p.gid, p]));
+    assert.ok(w.decodes.length <= 1 && d.looks <= LIFE.looks, `同時解 ${w.decodes.length} 位的圖、留著 ${d.looks} 位`);
     for (const p of d.people) assert.ok(!npcs.some(n => n.cls === p.id && w.ents.has(n.id)), `${p.id} 伺服器的那一位和劇本的同時在`);
     if (w.was && w.open) { for (const [gid, p] of now) if (!w.was.has(gid) && w.inside(p.x, p.y) && !w.near?.has(gid)) w.popped++; for (const [gid, p] of w.was) if (!d.people.some(q => q.gid === gid) && w.inside(p.x, p.y)) w.gone++; }
     w.near = new Set(d.people.map(p => p.gid)); w.was = now; w.open = open; return d;
