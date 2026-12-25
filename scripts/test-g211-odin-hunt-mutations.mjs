@@ -154,6 +154,8 @@ const DIRECTOR_MUTANTS = [
   ['分格（camera-polish 4）：小格排不出來就一直抱著同一鏡', 'comicSoon(tick) && hold < HUNT.maxShotMs ?', 'comicSoon(tick) ?'],
   ['分格（camera-polish 4）：弧在轉、遠景也當主格', "const mainable = t => Boolean(t?.push) && t.key !== 'B5' && !t.pov;", 'const mainable = t => Boolean(t);'],
   ['分格（camera-polish 4）：快裂開時照常換鏡（排不到五格）', 'const comicSoon = now => comicTime(now, true) || comicTime(now);', 'const comicSoon = () => false;'],
+  ['分格：小格不知道對象多高', ', tall: k => bulk(ids[k])[1] });', ' });'],
+  ['分格：拿主角的身高去拍怪', 'tall: k => bulk(ids[k])[1]', "tall: () => bulk('hero')[1]"],
   ['分格：機位不看可走格', 'const v = roleView(role, c0, side), ok = Boolean(v) && walkable(Math.round(v.eye[0]), Math.round(v.eye[1])) &&', 'const v = roleView(role, c0, side), ok = Boolean(v) &&'],
   // ---- 第 2 包：第 1 包三項遺留
   ['遺留 1：高位鏡不看樹冠頂高', 'if (tall && !feet && tops(', 'if (false && tops('],
@@ -224,6 +226,10 @@ const FLIGHT_MUTANTS = [
 
 // ---- 第 2 包：漫畫分格模組（版型、選版型、拍子、機位）
 const COMIC_MUTANTS = [
+  ['拍臉：高的也照矮怪的高度（拍到腳）', 'tall >= TALL ? tall * EYES - r.aim[2] : 0', '0'],
+  ['拍臉：矮怪也抬', 'tall >= TALL ?', 'tall > 0 ?'],
+  ['拍臉：過肩、仰看也抬', 'FACE.has(role) ? cast', 'r.aim ? cast'],
+  ['拍臉：只抬視線、鏡頭不抬', 'base[2] + o[2] + lift];', 'base[2] + o[2] + (o === r.aim ? lift : 0)];'],
   ['選版型：不換另一個 kind', "for (const want of [kind, kind === 'a' ? 'b' : 'a'])", 'for (const want of [kind])'],
   ['選版型：角色排不出也照用', 'if (hit && hit[1].panels.every(p => can(p.role))) return hit[0];', 'if (hit) return hit[0];'],
   ['選版型：不分直橫', 'L.kind === want && L.land === land);', 'L.kind === want);'],
@@ -255,6 +261,6 @@ for (const [name, from, to] of FLIGHT_MUTANTS) void test(`mutant killed: 航線�
 for (const [name, from, to] of COMIC_MUTANTS) void test(`mutant killed: 分格：${name}`, { timeout: 120000 }, async () => {
   assert.equal(COMIC.split(from).length, 2, `anchor must be in odin-hunt-comic.mjs exactly once: ${from}`);
   const mutant = COMIC.replace(from, () => to), mod = await import(url(mutant));
-  const killer = verdict(mod, COMIC_RULES.slice(0, 2), mod) ?? verdict(await loadDirector(DIRECTOR, FLIGHT, mutant), DIRECTOR_RULES, mod);
+  const killer = verdict(mod, COMIC_RULES.slice(1, 3), mod) ?? verdict(await loadDirector(DIRECTOR, FLIGHT, mutant), DIRECTOR_RULES, mod);
   assert.ok(killer, `SURVIVED: ${name}`);
 });

@@ -48,13 +48,15 @@ export const ROLES = Object.freeze({
   by1: { at: 'by1', eye: [2.4, -2.2, 0.5], aim: [0, 0, 0.35], span: 1.3, subj: ['by1'], rig: 'E' },
   by2: { at: 'by2', eye: [-2.2, -2.8, 0.7], aim: [0, 0, 0.5], span: 1.6, subj: ['by2'], rig: 'E' },
 });
-// 這一格的鏡頭。cast：{ hero, foe, next, by1, by2 }（世界座標 [x, y, z]，沒有的是 null）；side：±1（導演的 180° 那一側）。少了錨點回 null。
+const FACE = new Set(['preyEyes', 'preyFace', 'nextFace', 'by1', 'by2']), TALL = 1.6, EYES = 0.75; // 上面那張表的高度是給矮怪的；圖高 1.6 格以上的（主角、人形怪、王）照身高四分之三拍臉（同 heroEyes：1.95／2.6），不然拍到腳
+// 這一格的鏡頭。cast：{ hero, foe, next, by1, by2 }（世界座標 [x, y, z]，沒有的是 null；tall(錨點)＝牠圖高幾格）；side：±1（導演的 180° 那一側）。少了錨點回 null。
 export function roleView(role, cast, side = 1) {
   const r = ROLES[role], a = cast[r.at], h = cast.hero, f = cast.foe;
   if (!a || !h || !f) return null;
   const unit = (dx, dy) => { const l = Math.hypot(dx, dy); return l > 0.01 ? [dx / l, dy / l] : [0, 1]; };
   const u = r.at === 'next' ? unit(h[0] - a[0], h[1] - a[1]) : unit(f[0] - h[0], f[1] - h[1]), p = [-u[1] * side, u[0] * side]; // p：軸線的左手邊；試拍的「南側」＝ −p
-  const at = (o, base) => [base[0] + u[0] * o[0] + p[0] * o[1], base[1] + u[1] * o[0] + p[1] * o[1], base[2] + o[2]];
+  const tall = FACE.has(role) ? cast.tall?.(r.at) ?? 0 : 0, lift = tall >= TALL ? tall * EYES - r.aim[2] : 0;
+  const at = (o, base) => [base[0] + u[0] * o[0] + p[0] * o[1], base[1] + u[1] * o[0] + p[1] * o[1], base[2] + o[2] + lift];
   return { eye: at(r.eye, a), aim: r.aim ? at(r.aim, a) : [h[0], h[1], h[2] + 1.15], span: r.span, spanW: r.spanW };
 }
 // 由「格內要看到的世界大小」反推垂直視野（度）。aspect：這一格外接框的寬÷高。

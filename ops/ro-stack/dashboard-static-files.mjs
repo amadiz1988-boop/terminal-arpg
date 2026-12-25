@@ -417,6 +417,8 @@ const browserFiles = [
   "odin-ground-kinds.mjs",
   "odin-ground-seams.mjs",
   "odin-hero-field.mjs",
+  "odin-hero-moves.json",
+  "odin-hero-moves.mjs",
   "odin-hub-npcs.mjs",
   "odin-hunt-comic.mjs",
   "odin-hunt-diary.mjs",
