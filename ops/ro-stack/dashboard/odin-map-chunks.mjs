@@ -75,19 +75,45 @@ export function swayBoxes(box, ground) {
   return box;
 }
 
+// 海面開著（odin-sea.mjs）時，每一段裡的面照用途排好（同一類的先後照舊），回傳每一段前三類各到第幾個角：
+//   0 一般；1 岸邊：看得清楚底的淺水，有沙灘的圖再加離水四片以內的沙地（照樣畫，上面再疊水底的顏色、濕沙）；2 只看得到一點的海底（換便宜的一支畫）；3 看不到的：深到海水完全不透明、隔壁八片也都是（不送）
+// sea＝{ level 水面高度（往上為正）, depthK 深度倍率, surf 有沙灘 }。一片 2 格；y 往下為正 → 水深＝y＋level。牆夾在兩片中間：兩邊都看不到才不送。看不到的那一類和離線量的（tools/shore.py deep）逐片比對過
+export const SEA_SEE = 4.9, SEA_CLEAR = 0.6; // 看不到底：乘上 depthK 之後幾格深（海面著色器的 uDeep.w 用同一個數）；看得清楚底：最淺的角不到幾格深
+export function sortSea({ mesh, width, height }, { rel, runs }, { level, depthK, surf }) {
+  const n = runs[runs.length - 2] / 6, at = new Int32Array(n * 2), hi = new Float32Array(width * height).fill(Infinity), lo = hi.slice(), kind = new Uint8Array(width * height); // hi、lo：這一片最淺、最深在水下幾格（水上是負的）；沒有頂面的當成很深
+  for (let i = 0; i < n; i++) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let a = i * 72; a < i * 72 + 72; a += 12) { x0 = Math.min(x0, mesh[a]); x1 = Math.max(x1, mesh[a]); y0 = Math.min(y0, mesh[a + 1]); y1 = Math.max(y1, mesh[a + 1]); z0 = Math.min(z0, mesh[a + 2]); z1 = Math.max(z1, mesh[a + 2]); }
+    const a = Math.floor((x0 + 0.01) / 2), b = Math.floor((x1 - 0.01) / 2), c = Math.floor((z0 + 0.01) / 2), d = Math.floor((z1 - 0.01) / 2), p = Math.min(a, b) + Math.min(c, d) * width, q = Math.max(a, b) + Math.max(c, d) * width; at[i * 2] = p; at[i * 2 + 1] = q; // 牆：兩邊各是哪一片
+    if (p === q) { hi[p] = y0 + level; lo[p] = y1 + level; }
+  }
+  const around = (k, r, is) => { const x = k % width, z = (k - x) / width; for (let j = Math.max(0, z - r); j <= Math.min(height - 1, z + r); j++) for (let i = Math.max(0, x - r); i <= Math.min(width - 1, x + r); i++) if (is(i + j * width)) return true; return false; };
+  const wet = k => lo[k] > 0, seen = k => wet(k) && hi[k] * depthK < SEA_SEE;
+  for (let k = 0; k < kind.length; k++) kind[k] = !wet(k) ? Number(Boolean(surf) && lo[k] > -3.5 && around(k, 4, wet)) : hi[k] < SEA_CLEAR ? 1 : around(k, 1, seen) ? 2 : 3;
+  const ends = new Uint32Array((runs.length / 2 - 1) * 3);
+  for (let r = 0; r * 3 < ends.length; r++) {
+    const from = runs[r * 2], old = rel.slice(from, runs[r * 2 + 2]), sorted = [[], [], [], []]; let to = from;
+    for (let j = 0; j < old.length; j += 6) { const p = kind[at[(from + j) / 3]], q = kind[at[(from + j) / 3 + 1]]; sorted[p === 1 || q === 1 ? 1 : p === 0 || q === 0 ? 0 : Math.min(p, q)].push(j); }
+    for (let c = 0; c < 4; c++) { for (const j of sorted[c]) { rel.set(old.subarray(j, j + 6), to); to += 6; } if (c < 3) ends[r * 3 + c] = to; }
+  }
+  return ends;
+}
+const ROCK = 6.2; // 船搖到最遠多幾格（odin-sea-swell.mjs BOAT：升降、左右、前後，算到桅頂）
+const rockBoxes = ({ infos, chunks: { box, ends } }, is) => infos.forEach((o, b) => { if (is.test(o.filename)) for (let q = (b ? ends[b - 1] : 0) * 6; q < ends[b] * 6; q++) box[q] += q % 6 < 3 ? -ROCK : ROCK; });
+
 // 沒洞的房子先畫（MAP.first）時照原本先後的貼圖：和另一張疊在同一平面上（差不到 0.002 格）。深度一樣時後畫的贏，先後一換，贏的那張就不同。
 // 名單是離線把全部地圖組出來找的（scripts/odin-map-ties.mjs，2026-12-24 掃 1,076 張：197 張圖有，共 117 張貼圖），換了客戶端檔要重掃。別的圖用到同一張貼圖也跟著照舊：不會畫錯，只是少省一點。
 export const TIED = new Set('a_railing_02.bmp|abyss_j_05.bmp|alde-inirn01.bmp|alde_we_01.bmp|box2-side.bmp|busi_soja.bmp|c-gibon(side).bmp|ch_b01.bmp|ch_bd01.bmp|cmd_w03.bmp|com_tra3 copy.bmp|cursed_gate04.bmp|des_min210.bmp|dic_a02.bmp|dic_a03.bmp|dic_dgri01.bmp|dic_o02.bmp|gevent_z_07.bmp|glst-cstle7_1.bmp|heroage_y_17.bmp|hyper_s_18.bmp|ia_j_01.bmp|ildesk-side1.bmp|ilus_j_110.bmp|ilus_j_48.bmp|ilus_j_70.bmp|ilus_s_102.bmp|ilus_s_117.bmp|ilus_s_121.bmp|ilus_s_14.bmp|ilus_s_34.bmp|ilus_s_56.bmp|ilus_s_61.bmp|ilus_s_66.bmp|ilus_y_15.bmp|ilus_y_21.bmp|ilus_y_23.bmp|ilus_y_24.bmp|ind_house07.bmp|invasion_s_03.bmp|j_bo2.bmp|j_yatai02.bmp|job4for_j_05.bmp|jt_campob3.bmp|kung_ca_01.bmp|lion ring.bmp|lt_o004.bmp|ma_house016.bmp|ma_house08.bmp|mal_07.bmp|mal_08.bmp|mdesk3.bmp|mo-castle-st1.bmp|mo-fie02.bmp|mo-sang.bmp|mo-tree-block.bmp|ni_mar06.bmp|odin_j_04.bmp|odin_j_05.bmp|one-side1.bmp|pe_kingch_05.bmp|prihouse12.bmp|pron-ctwr4.bmp|pron_kan2_01 copy.bmp|prt_h_13.bmp|prt_h_14.bmp|prt_j_17.bmp|prt_k_11.bmp|prt_k_12.bmp|prt_k_24.bmp|prt_s_16.bmp|prt_s_21.bmp|rachel_arch.bmp|rc_st003.bmp|ridge_j_15.bmp|ridge_s_05.bmp|ridge_s_06.bmp|ridge_s_15.bmp|ridge_s_26.bmp|sage_ta003.bmp|sage_ta005.bmp|st_fieldso02_a.bmp|st_infactory04.bmp|st_ino016.bmp|st_ydoor1 copy.bmp|stone-down.bmp|table-up.bmp|tanaweapon_4nd_02.bmp|te_boway.bmp|te_juwall.bmp|te_juwall02.bmp|tera_s_03.bmp|tera_s_16.bmp|tera_s_19.bmp|tn_ino007.bmp|tor_ob002.bmp|tor_ob003.bmp|tr-side1.bmp|tr3-side1.bmp|uno_centr04.bmp|uno_cup.bmp|uno_table.bmp|ver_h_06.bmp|ver_h_13.bmp|ver_h_14.bmp|ver_h_27.bmp|ver_h_36.bmp|ver_j_03.bmp|ver_j_08.bmp|ver_j_19.bmp|ver_k_38.bmp|ver_k_41.bmp|whi_dunf4 copy.bmp|winebarrel.bmp|xmas_box02.bmp|xmas_bread.bmp|xmas_bread0.bmp'.split('|'));
 // Worker 送出地圖資料的那一刻切（odin-rbl-worker-loads.mjs transferOwned）；切好就不用再送整份編號。送的順序：高度表 → 世界（水的浪高）→ 地面 → 模型（Loaders/MapLoader.js）
 let low = null, wave = 0;
-export function cutPosted(msg) {
+export function cutPosted(msg, sea = null) { // sea：這張圖開著海面（{ level, depthK, surf, boat 船的貼圖名 }），沒有＝null
   const d = msg?.data;
   if (msg?.type === 'MAP_ALTITUDE') low = lowestGround(d);
   else if (msg?.type === 'MAP_WORLD') wave = Math.abs(d.water?.waveHeight || 0);
   else if (msg?.type === 'MAP_GROUND') {
-    if (d.index?.length) { d.chunks = cutMap(d.mesh, 12, d.index, [d.index.length], 6, CHUNK.ground); if (d.tileColor) d.chunks.clear = clearRuns(d, d.chunks.runs); d.index = null; }
+    if (d.index?.length) { d.chunks = cutMap(d.mesh, 12, d.index, [d.index.length], 6, CHUNK.ground); if (d.tileColor) d.chunks.clear = clearRuns(d, d.chunks.runs); if (sea) d.chunks.sea = sortSea(d, d.chunks, sea); d.index = null; }
     if (d.waterVertCount) { d.waterChunks = cutMap(d.waterMesh, 5, null, [d.waterVertCount], 6, CHUNK.ground); const { box } = d.waterChunks; for (let o = 0; o < box.length; o += 6) { box[o + 1] -= wave; box[o + 4] += wave; } } // 浪：Water.vs 上下最多一個浪高
-  } else if (msg?.type === 'MAP_MODELS' && d.index?.length) { d.chunks = cutMap(d.buffer, 9, d.index, d.infos.map(i => i.vertOffset + i.vertCount), 3, CHUNK.model); swayBoxes(d.chunks.box, low); codeTexture(d.vertices, d.infos); for (const i of d.infos) if (TIED.has(String(i.filename).split('\\').pop().toLowerCase())) i.thin = true; d.index = null; }
+  } else if (msg?.type === 'MAP_MODELS' && d.index?.length) { d.chunks = cutMap(d.buffer, 9, d.index, d.infos.map(i => i.vertOffset + i.vertCount), 3, CHUNK.model); swayBoxes(d.chunks.box, low); if (sea?.boat) rockBoxes(d, sea.boat); codeTexture(d.vertices, d.infos); for (const i of d.infos) if (TIED.has(String(i.filename).split('\\').pop().toLowerCase())) i.thin = true; d.index = null; }
 }
 
 // ---- 會動的模型（風車、旗子、會搖的樹）：Map/AnimatedModels.js 一張貼圖一筆，那種模型的每一個實例每格全送。這裡一節（node）一個實例算一段，
@@ -194,23 +220,28 @@ function holds(w) {
   }
   return true;
 }
+const NONE = Object.freeze([0, 0]);
 // cut＝切好的 { rel, runs, box, ends }；沒有就回 null，呼叫端照舊整張送
 export function createChunks(cut) {
   if (!cut?.box?.length) return null;
-  const { rel, runs, box, ends, clear } = cut, count = box.length / 6;
-  const slot = () => ({ buffer: null, side: new Float64Array(16).fill(NaN), used: -Infinity, made: 0, lens: NaN, loose: false, split: false, ids: null, batches: [], ahead: 0, clear: false }); // used、made：最近一次用、挑是第幾次；lens：哪個鏡片（投影的長寬與中心）；ids：挑中哪幾段；batches：[第幾張貼圖, 從第幾個編號起, 幾個]；split：沒洞的排前面，前 ahead 批就是
+  const { rel, runs, box, ends, clear, sea } = cut, count = box.length / 6; let sunk = false, last = null; // sea：每一段四類面的分界（sortSea）；sunk：海面整片接手了，深的海底不用照原樣畫；last：最近挑的那一份
+  const edge = (r, k) => (k === 0 ? runs[r * 2] : k === 4 ? runs[r * 2 + 2] : sea[r * 3 + k - 1]); // 第 r 段的第 k 類從哪開始
+  const slot = () => ({ buffer: null, side: new Float64Array(16).fill(NaN), used: -Infinity, made: 0, lens: NaN, loose: false, split: false, ids: null, batches: [], ahead: 0, clear: false, shore: NONE, bed: NONE }); // used、made：最近一次用、挑是第幾次；lens：哪個鏡片（投影的長寬與中心）；ids：挑中哪幾段；batches：[第幾張貼圖, 從第幾個編號起, 幾個]；split：沒洞的排前面，前 ahead 批就是；shore、bed：岸邊、便宜的海底 [從第幾個編號起, 幾個]
   let front = null; // 每張貼圖是不是完全沒洞（rank）
   const views = Array.from({ length: CHUNK.eyes }, slot), sight = slot(), sun = slot(); let clock = 0, made = -Infinity; // views：每個鏡頭一份（主畫面、小窗、漫畫的小格），用到才開緩衝；sight：遮擋詢問；sun：正交投影（畫影子圖）；made：最近一次重挑（哪個鏡頭都算）
   function fill(gl, s, n) { // 把挑中的 n 段照原本的順序接起來送上去；和上次挑中的一樣就不用再送
     let same = s.ids?.length === n; for (let i = 0; same && i < n; i++) same = s.ids[i] === seen[i];
     if (same) return;
-    s.ids = seen.slice(0, n); s.batches.length = s.ahead = 0; s.clear = Boolean(clear) && s.ids.every(r => clear[r] === 1); // clear：這個鏡頭裡的地面全都不透明
-    let total = 0, at = 0;
-    for (let i = 0; i < n; i++) total += runs[seen[i] * 2 + 2] - runs[seen[i] * 2];
+    s.ids = seen.slice(0, n); s.batches.length = s.ahead = 0; s.shore = s.bed = NONE; s.clear = Boolean(clear) && s.ids.every(r => clear[r] === 1); // clear：這個鏡頭裡的地面全都不透明
+    let total = 0, at = 0; const sorted = sea && s !== sun; // 從正上方畫小圖的（太陽的影子、水底的照片）整份都要
+    for (let i = 0; i < n; i++) total += edge(seen[i], sorted && sunk ? 3 : 4) - runs[seen[i] * 2];
     if (!total) return;
     const step = total > 16384 ? 16384 : 2048, size = Math.ceil(total / step) * step; // 大小只用固定幾種：iPhone 的顯示層照「一樣大」回收舊的，每次都差一點就會一直堆（ANGLE mtl_buffer_manager）
     if (list.length < size) list = new Uint32Array(size);
-    for (const part of s.split ? [1, 0] : [0]) { // 沒洞的先、其他的後；各自照原本的順序
+    if (sorted) { // 地面一筆畫完（一般＋岸邊；海底也要照原樣畫的時候排在兩者中間），岸邊那一截再疊一次。海面還在淡進淡出：看得到一點的海底也算岸邊
+      const put = (a, b) => { const from = at; for (let i = 0; i < n; i++) { const base = runs[seen[i] * 2 + 1]; for (let j = edge(seen[i], a), end = edge(seen[i], b); j < end; j++) list[at++] = rel[j] + base; } return [from, at - from]; };
+      put(0, 1); if (!sunk) put(3, 4); s.shore = put(1, sunk ? 2 : 3); s.batches.push([0, 0, at]); if (sunk) s.bed = put(2, 3);
+    } else for (const part of s.split ? [1, 0] : [0]) { // 沒洞的先、其他的後；各自照原本的順序
       let b = 0, open = null;
       for (let i = 0; i < n; i++) {
         const r = seen[i], base = runs[r * 2 + 1], end = runs[r * 2 + 2];
@@ -240,6 +271,9 @@ export function createChunks(cut) {
     return n;
   }
   return {
+    dry(on) { if (!sea || sunk === on) return; sunk = on; for (const s of [...views, sight]) { s.side.fill(NaN); s.ids = null; } }, // 海面整片接手了嗎：每個鏡頭下一次都重挑
+    // 剛畫完的那個鏡頭（地面畫完馬上叫）：岸邊 'shore'、便宜的海底 'bed' 那一截；回傳幾個編號，draw false 只問有沒有
+    sea(gl, part, draw = true) { const [from, n] = last?.[part] ?? NONE; if (n && draw) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, last.buffer); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, from * 4); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null); } return n; },
     // 這個鏡頭看得到的：還在哪一份的範圍裡就沿用；都不在就重挑：先放回同一個鏡片那一份（同一個鏡頭在動；小窗、小格的長寬與位置都不同），再找沒人在用的（12 次內沒用到；漫畫一輪是 8 次），全都在用就換掉最久沒用的
     pick(gl, view, proj, ahead = false) {
       if (proj[15] === 1) { fill(gl, sun, choose(view, proj, CHUNK.exact)); return sun; } // 正交：每次照當下的範圍挑，不擠掉畫面用的那兩份
@@ -249,7 +283,7 @@ export function createChunks(cut) {
         const lens = proj[0] + proj[8]; s ??= views.find(v => v.lens === lens) ?? views.find(v => v.used < clock - 12) ?? views.reduce((a, b) => (b.used < a.used ? b : a)); s.lens = lens; if (s.split !== split) { s.split = split; s.ids = null; } s.loose = clock - made < 20; made = s.made = clock;
         fill(gl, s, choose(view, proj, s.loose ? CHUNK.loose : CHUNK.tight)); s.side.set(side);
       }
-      s.used = clock; return s;
+      s.used = clock; last = s; return s;
     },
     // 遮擋詢問：只有「眼睛到主角」那條線旁邊的點算數，其他的著色器一律丟掉（OccluderFade.glsl 模式 4），所以外框碰不到那條線的不用送；一段都沒碰到（batches 是空的）＝沒擋，連顯示卡都不用問（odin-occluder-ask.mjs）
     near(gl, view, focus) {

@@ -45,15 +45,18 @@ const cut = d => [d.chunks, d.waterChunks].flatMap(c => Object.values(c ?? {})).
 const OWNED = { MAP_ALTITUDE: d => [d.cells], MAP_GROUND: d => [d.mesh, d.quads, d.index, d.kinds, ...cut(d), d.waterMesh, d.lightmap, d.tileColor, d.shadowMap], MAP_MODELS: d => [d.buffer, d.vertices, d.index, ...cut(d)] };
 const whole = v => ArrayBuffer.isView(v) && v.buffer instanceof ArrayBuffer && v.byteOffset === 0 && v.byteLength === v.buffer.byteLength;
 export const ownedBuffers = msg => { const pick = msg?.data && OWNED[msg.type]; return pick ? [...new Set(pick(msg.data).filter(whole).map(v => v.buffer))] : []; };
-export function transferOwned(scope, ready = () => {}) { // ready(msg)：送出前最後一步（FPS-8 cutPosted）
+export function transferOwned(scope, ready = () => {}) { // ready(msg, sea)：送出前最後一步（FPS-8 cutPosted）
   const send = scope.postMessage; // Worker 對主執行緒的 postMessage（同程序，不是網路流程）
-  let baked = null, wide; // baked：舞台開機時說的 { wide 大面的界線, maps 哪幾張圖用光影包（true＝每張；odin-gfx-glsl.mjs covers） }；wide：正在載的這張圖要不要照它
-  scope.addEventListener?.('message', ({ data: m }) => { if (m?.type === 'G8L_BAKE') baked = m.data; else if (m?.type === 'LOAD_MAP') wide = baked && (baked.maps === true || baked.maps.includes(String(m.data).replace(/\.(rsw|gat)$/i, ''))) ? baked.wide : undefined; });
+  let baked = null, wide, seas = null, sea = null; // seas：舞台說的，海面開著時每張海圖的 { level, depthK, boat }（odin-sea.mjs seaMaps）；sea：正在載的這張。baked：舞台開機時說的 { wide 大面的界線, maps 哪幾張圖用光影包（true＝每張；odin-gfx-glsl.mjs covers） }；wide：正在載的這張圖要不要照它
+  scope.addEventListener?.('message', ({ data: m }) => {
+    if (m?.type === 'G8L_BAKE') baked = m.data; else if (m?.type === 'G8L_SEA') seas = m.data;
+    else if (m?.type === 'LOAD_MAP') { const map = String(m.data).replace(/\.(rsw|gat)$/i, ''); wide = baked && (baked.maps === true || baked.maps.includes(map)) ? baked.wide : undefined; sea = seas?.[map] ?? null; }
+  });
   scope.postMessage = function postOwned(msg, transfer) {
     if (transfer !== undefined) return send.call(scope, msg, transfer);
     const one = msg?.arguments?.[0]; if (one?.type === 1 && whole(one.data)) return send.call(scope, msg, [one.data.buffer]); // 解好的特效圖（effectPicture），送出後這邊不再用
     if (msg?.type === 'MAP_MODELS') Object.assign(msg.data, sharedVertices(msg.data, wide));
-    ready(msg);
+    ready(msg, sea);
     const owned = ownedBuffers(msg);
     return owned.length ? send.call(scope, msg, owned) : send.call(scope, msg);
   };

@@ -3085,6 +3085,30 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-water-pack.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-sea.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-sea-glsl.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-sea-swell.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-sea-crash.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-sea-wash.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-gfx-touch.mjs",
     "kind": "前端需要"
   },
