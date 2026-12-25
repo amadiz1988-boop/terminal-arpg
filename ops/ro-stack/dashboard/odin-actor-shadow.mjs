@@ -241,7 +241,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
     if (!w) people.set(e, w = { round: 0, from: 0, to: 0, l: 0, r: 0, b: 0, t: 0, foot: 0, rest: 0, sole: 0, pose: 0, was: NaN, cast: null, x: 0, z: 0, dx: 0, dz: 0, ax: 0, az: 0, base: 0, lamp: false, gain: 0, narrow: 1, fade: 1, solid: 1, deep: 0.55, sx: NaN, sz: NaN, vx: 0, vz: 0, lag: 0, npc: false, px0: 0, pz0: 0, ex: 0, ey: 0, drawn: 0 });
     if (whole && !(w.parts?.length === parts.length && parts.every((v, i) => v === w.parts[i]))) { w.parts = parts.slice(); redone = true; }
     w.round = round; w.from = from; w.to = lays; w.l = l * kx; w.r = r * kx; w.b = b * ky; w.t = t * ky; w.sole = (q.y2 < Infinity ? Math.max(q.y2, b) : b) * ky; // sole：鞋底只看身體那張圖。官方頭飾背對鏡頭時不是拿掉，是挪到腳底下 240～310 點（口罩、眼鏡、嘴上的花、蝴蝶結，共 144 款會低過腳）；整個外框的底不是腳
-    w.foot = whole ? 0.5 * e.xSize / 5 : Math.min(Math.max((w.r - w.l) * 0.36, 0.2), 1); // 腳下那一小圈的半徑（左右）；玩家的外框含武器和帽子，不照它算
+    w.foot = (whole ? 0.5 * e.xSize / 5 : Math.min(Math.max((w.r - w.l) * 0.36, 0.2), 1)) * (light.flat ? 1.5 : 1); // 腳下那一小圈的半徑（左右）；玩家的外框含武器和帽子，不照它算
     w.pose = e.action * 8 + ((Camera.direction + e.direction) & 7); w.e = e; cast.push(w); // pose：畫的是哪個動作、哪一面（和外框同一刻記）
   }
   const watched = function () {
@@ -337,7 +337,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
       if (drawn.length >= A.actors) break;
       const e = w.e, p = e.position, x = p[0] + 0.5, z = p[1] + 0.5, y = -Altitude.getCellHeight(p[0], p[1]), was = w.cast;
       if (Math.abs(x - x0 - S / 2) > S / 2 - 1 || Math.abs(z - z0 - S / 2) > S / 2 - 1) continue;
-      const c = w.cast = followCast(was, lamps.length ? pickCast([x, y, z], sun, lamps, was) : day, ms);
+      const c = w.cast = light.flat ? null : followCast(was, lamps.length ? pickCast([x, y, z], sun, lamps, was) : day, ms);
       const slant = c ? len(c.dx, c.dz) : 1, k = Math.min(1, A.most / Math.max(1, slant * w.t)), dx = c ? c.dx * k : 0, dz = c ? c.dz * k : 1, size = slant * k;
       const side = (-dz * rx + dx * rz) / size; // 剪影的右邊朝畫面右邊（來源固定一邊，光從鏡頭後面來時人形左右相反）；快要正側面時沿用上一次，不來回翻
       if (c) c.flip = Math.abs(side) < 0.1 && was?.flip ? was.flip : side < 0 ? -1 : 1;
@@ -352,7 +352,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
       w.fade = e.remove_tick ? Math.max(0, 1 - (tick - e.remove_tick) / e.remove_delay) || 0 : 1; w.solid = 1 / Math.max(0.05, e.effectColor?.[3] ?? 1);
       drawn.push(w); w.px = x; w.py = y; w.pz = z; w.deep = deep;
       blob[1] = base; blob[2] = blob[3] = wide * 2; // 腳下貼地那一小圈（舊影子 SHADOW_FS core）：兩種光都擋；沒有能投影的光時只剩它
-      row(w, blob, 0, 4, 0, 0, 0, (A.contact + (A.grip - A.contact) * land) * w.fade, 1, rx, rz, -rz * deep, rx * deep);
+      row(w, blob, 0, 4, 0, 0, 0, (light.flat ? 1 : A.contact + (A.grip - A.contact) * land) * w.fade, 1, rx, rz, -rz * deep, rx * deep);
       if (c) for (let i = w.from; i < w.to; i++) if (!layTex[i]) layer(w, i, w.fade);
     }
     shared = rows; steps = 1;

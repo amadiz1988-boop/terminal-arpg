@@ -108,8 +108,8 @@ void test('★有人出城、進城：在旁邊看著的兩支手機（一支早
   const town = createTown(data), o = {}, turns = []; for (const r of data.travel.who) { const lap = town.agents.find(v => v.p === r.p); let was = town.now(lap, at(10)); for (let t = at(10); t < at(34) && turns.length < 8; t += 1000) { const a = town.now(lap, t); if (a && was && a !== was) { town.where(a, town.time(t), o); turns.push([t, lap.p, [Math.round(o.x), Math.round(o.y)]]); } was = a; } }
   assert.ok(turns.length >= 4); let both = 0;
   for (const [t, p, hero] of turns) {
-    const a = world({ hero }), b = world({ hero }); await settle(); a.server = t - 60000; a.base(); a.run(45); b.server = a.server; b.base(); b.run(3); a.run(3);
-    for (let k = 0; k < 1400; k++) { a.frame(50); b.frame(50); if (k % 5) continue; a.check(); const see = v => v.shown().filter(q => v.inside(q.x, q.y)).map(q => [q.id, Math.round(q.x * 50), Math.round(q.y * 50), q.go]).toSorted((x, y) => x[0] - y[0]); assert.deepEqual(see(a), see(b), `換時段前後 ${(a.server - t) / 1000} 秒`); if (a.shown().some(q => q.id === data.cast[p].id)) both++; }
+    const a = world({ hero }), b = world({ hero }); await settle(); a.server = t - 60000; a.base(); a.run(45); b.server = a.server; b.base(); b.run(3); a.run(3); const miss = a.shown().map(q => q.id).filter(id => !b.shown().some(q => q.id === id)); assert.ok(miss.length <= 2 && !miss.includes(data.cast[p].id), `剛打開就少了 ${miss}`); // 打開時人剛好踏進畫面、圖還沒解好：等他走出去才放，不憑空冒出（odin-town-life.mjs bare）
+    for (let k = 0; k < 1400; k++) { a.frame(50); b.frame(50); if (k % 5) continue; a.check(); const see = v => v.shown().filter(q => v.inside(q.x, q.y) && !miss.includes(q.id)).map(q => [q.id, Math.round(q.x * 50), Math.round(q.y * 50), q.go]).toSorted((x, y) => x[0] - y[0]); assert.deepEqual(see(a), see(b), `換時段前後 ${(a.server - t) / 1000} 秒`); if (a.shown().some(q => q.id === data.cast[p].id)) both++; }
     assert.equal(a.gone, 0);
   }
   assert.ok(both > turns.length * 40, `看到 ${both} 次`);
@@ -134,18 +134,18 @@ void test('★城裡自己的路人：同款站了好幾個，會走的收起來
 });
 
 void test('★主動打招呼接在劇本上：真的世界樹、真的走法，來十趟：不瞬移、不穿人、不碰玩家，走回去時和劇本接得上，另一支手機的那一位照走', { timeout: 120000 }, async () => {
-  let done = 0, met = 0; for (const [n, hour] of [3, 11, 17, 21].entries()) {
+  let done = 0, left = 0, met = 0; /* left：下一站太遠，走出畫面再接回行程 */ for (const [n, hour] of [3, 11, 17, 21].entries()) {
     const w = world({ hero: [[200, 182], [200, 170], [192, 190], [210, 178]][n % 4], hour, side: 5 }), said = []; let g = null, seed = n * 7919 + 11, was = null, hop = 0; await settle(); w.base();
     w.life.greet(host => (assert.equal(host.look({ p: { c: { walk: 19446 }, who: 'geffen:101:1,2' } }), '圖19446/geffen:101:1,2'), g = createGreeter({ ...host, say: (q, text) => said.push(text), lines: LINES, allowed: () => host.ready(), bar: { open() {}, close() {} }, roll: () => (seed = seed * 16807 % 2147483647) / 2147483647 }))); let name = null;
     for (let k = 0; k < 12000; k++) {
-      w.frame(50); const d = w.check(), v = g.diagnostics(); if (v.name === 'wait' && name !== 'wait') { met++; if (met % 3) g.answer(met % 5); } if (name === 'home' && v.name === null) done++; name = v.name;
+      w.frame(50); const d = w.check(), v = g.diagnostics(); if (v.name === 'wait' && name !== 'wait') { met++; if (met % 3) g.answer(met % 5); } if (name === 'home' && v.name === null) done++; if (name === 'exit' && v.name === null) left++; name = v.name;
       const q = d.people.find(p => p.id === (v.who ?? was?.id)), e = q && w.ents.get(q.gid); if (!q || !e) { was = null; continue; } const now = { id: q.id, x: e.position[0], y: e.position[1] };
       if (was?.id === now.id) assert.ok(dist(was, now) < 0.42, `${now.id} 跳了 ${dist(was, now).toFixed(2)} 格（${name}）`); was = now; hop = Math.max(hop, e.position[2]);
       if (v.who) { assert.ok(Math.max(Math.abs(now.x - w.me[0]), Math.abs(now.y - w.me[1])) >= 0.9, '踩到玩家'); for (const p of d.people) if (p.gid !== q.gid) assert.ok(Math.max(Math.abs(p.x - now.x), Math.abs(p.y - now.y)) >= 0.4, `${now.id} 穿過 ${p.id}（${name}）`); }
     }
     assert.equal(w.gone, 0); assert.deepEqual(w.warned, []); assert.ok(said.length >= 2, `${hour} 點沒人來`);
   }
-  assert.ok(met >= 10 && done >= 9, `來了 ${met} 趟、走回去 ${done} 趟`);
+  assert.ok(met >= 10 && done >= 6 && done + left === met, `來了 ${met} 趟、走回去 ${done} 趟、走出畫面 ${left} 趟`);
 });
 
 // R126 上線後世界樹（常駐 56 位）沒有人來打招呼：真人 8 位以上、手機吃力時整個停掉。人多只該少放背景走動的人
