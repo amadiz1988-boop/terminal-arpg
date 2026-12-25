@@ -43,10 +43,10 @@ test('主動技／輔助／被動: the icon and the first line of the text', () 
   const kept = replaceTwIcons(files.icons, rows, sha).split('\n').filter(line => !/tw-card-|^\]/u.test(line)).map(line => line.replace(/,$/u, '')); assert.deepEqual(kept, files.icons.split('\n').filter(line => !/tw-card-|^\]/u.test(line)).map(line => line.replace(/,$/u, '')));
 });
 
-// The advisor signed the first 179 skill cards (12/25): 58 主動, 61 輔助 (17 協戰 with them), 60 被動: 109 on monster cards, 70 on hero cards.
-test('the signed table: 109 monster cards have a kind, 282 wait for the second lot; 70 hero cards exist and nothing drops them', () => {
+// The advisor signed both lots (12/25): 155 主動, 121 輔助 (協戰 with them), 185 被動: 391 on monster cards, 70 on hero cards.
+test('the signed table: every monster card has a kind; 70 hero cards exist and nothing drops them', () => {
   const count = rows => Object.fromEntries(['active', 'support', 'passive', undefined].map(type => [type ?? 'none', rows.filter(row => row.cardType === type).length]));
-  assert.deepEqual(count(cards), {active: 44, support: 33, passive: 32, none: 282}); assert.deepEqual(count(heroes), {active: 14, support: 28, passive: 28, none: 0}); assert.deepEqual(count(all), {active: 58, support: 61, passive: 60, none: 282});
+  assert.deepEqual(count(cards), {active: 141, support: 93, passive: 157, none: 0}); assert.deepEqual(count(heroes), {active: 14, support: 28, passive: 28, none: 0}); assert.deepEqual(count(all), {active: 155, support: 121, passive: 185, none: 0});
   const dropped = new Set(JSON.parse(read('public/ro/data/rainbow-item-drops.json')).items.map(item => item.id));
   for (const row of heroes) {
     const id = row.itemId; assert.ok(!dropped.has(id), `${row.zhHantName}: no source yet`); const number = `T${String(id - 61400).padStart(3, '0')}`;

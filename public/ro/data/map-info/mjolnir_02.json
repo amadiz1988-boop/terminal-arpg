@@ -361,7 +361,7 @@
           "attack": 0,
           "defense": 0,
           "slots": 0,
-          "description": "天翼之鍊的怪物卡片。\n由瓶蓋果凍雞掉落。\n用途之後開放。"
+          "description": "被動\n天翼之鍊的怪物卡片。\n由瓶蓋果凍雞掉落。\n用途之後開放。"
         }
       ],
       "zeny": [
@@ -483,7 +483,7 @@
           "attack": 0,
           "defense": 0,
           "slots": 0,
-          "description": "天翼之鍊的怪物卡片。\n由粉色力塞拉掉落。\n用途之後開放。"
+          "description": "被動\n天翼之鍊的怪物卡片。\n由粉色力塞拉掉落。\n用途之後開放。"
         }
       ],
       "zeny": [
@@ -666,7 +666,7 @@
           "attack": 0,
           "defense": 0,
           "slots": 0,
-          "description": "天翼之鍊的怪物卡片。\n由櫻花山掉落。\n用途之後開放。"
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由櫻花山掉落。\n用途之後開放。"
         }
       ],
       "zeny": [
@@ -780,7 +780,7 @@
           "attack": 0,
           "defense": 0,
           "slots": 0,
-          "description": "天翼之鍊的怪物卡片。\n由紅貓掉落。\n用途之後開放。"
+          "description": "被動\n天翼之鍊的怪物卡片。\n由紅貓掉落。\n用途之後開放。"
         }
       ],
       "zeny": [
@@ -825,7 +825,7 @@
           "attack": 0,
           "defense": 0,
           "slots": 0,
-          "description": "天翼之鍊的怪物卡片。\n由和服貓掉落。\n用途之後開放。"
+          "description": "輔助\n天翼之鍊的怪物卡片。\n由和服貓掉落。\n用途之後開放。"
         }
       ],
       "zeny": [

@@ -1,0 +1,20 @@
+// G8L-211 踩到的是什麼地（odin-gfx-touch.mjs、odin-gfx-prints.mjs）：由 scripts/gen-odin-ground-kinds.py 產生，不要手改。1,571 張戶外地面貼圖照貼圖名（看不出來的照平均色）找出沙 70 張、雪 24 張；其他（草地、泥土、石板、水）沒有反應，不列。
+// 開圖時背景執行緒（odin-rbl-worker-loads.mjs packGround）查一次，每塊地一個位元組；遊戲中只讀那一格，不看貼圖、不算顏色。
+// 種類編號同 odin-gfx-touch-glsl.mjs LOOK：0 沒有反應、1 沙、2 雪。每一列：貼圖名雜湊（FNV-1a 折成 24 位元），3 個位元組一個。
+const TABLE = [
+  'AjIkB9dTC45pD93zEEu9FMp7FlTmFwf1Ga4NIHBrJu4AJynhKB3XKgY0K7vAL2TCL6qMMzSRNT15Nba6Pt/WPuCePxTfQXIUSCZYSkhhUHg6U99PW/mWYAoAZ6gqaPmKanCoazLFbFnBbuHVd+9TerP4fly/fmt9gD4Mgf3yhz40h2i8in9RisAMisgBi98XjEJ2j1IJneH+tNybtq2Uty9nvei0wjY1zOzbztDg0C4K05O32IV1452R5neE58eI7eiV8TNJ9mmt+beA+pOU/YJ3', // 沙
+  'A92JCGM2JrbfKFIxPVriP0J9SKYfUA+ZX4nHc7sBdxDAgTP+h0BMh3d0iQoDi7xUqxulrhNDr2g0wEuS7yS28c099fqF909D', // 雪
+];
+let codes = null;
+export function kindOf(name) {
+  if (!codes) { codes = new Map(); TABLE.forEach((row, k) => { const b = atob(row); for (let i = 0; i < b.length; i += 3) codes.set(b.charCodeAt(i) << 16 | b.charCodeAt(i + 1) << 8 | b.charCodeAt(i + 2), k + 1); }); }
+  let h = 2166136261; for (const c of String(name).trim()) { const v = c === '/' ? 92 : c.charCodeAt(0); h = Math.imul(h ^ (v > 64 && v < 91 ? v + 32 : v), 16777619) >>> 0; } // 只把英文變小寫：韓文是原始位元組
+  return codes.get((h ^ (h >>> 24)) & 0xffffff) ?? 0;
+}
+// 整張圖每塊地（2×2 走路格）是什麼：ground＝Legacy Loaders/Ground.js 讀好的那一份（測試給的假地面沒有 surfaces：回 null）
+export function groundKinds({ width, height, textures, tiles, surfaces }) {
+  if (!tiles || !surfaces) return null;
+  const by = textures.map(kindOf), out = new Uint8Array(width * height);
+  for (let i = 0; i < out.length; i++) { const t = tiles[surfaces[i].tile_up]; out[i] = t ? by[t.texture] : 0; }
+  return out;
+}

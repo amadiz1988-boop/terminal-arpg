@@ -132,6 +132,7 @@ export const WEATHER = Object.freeze({
   smog: W({ cloud: 0.7, sunDim: 0.6, fog: 1, smog: 1, wind: 0.15 }), // R2：霧拉滿（原廠 cloud3 是全畫面 0.78 的灰褐雲，0.7／0.8 在俯視鏡頭看不出來）
 });
 
+export const canRain = map => Object.keys(WEATHER_WEIGHTS[climateOf(map)]).some(kind => WEATHER[kind].rain > 0); // 這張圖會不會下雨（沙漠、雪地、室內不會）
 // 整數雜湊（splitmix32 縮版），種子＝地圖名＋段號：同一張圖、同一段，每個玩家算出同一個數。
 export function hash32(...parts) {
   let h = 0x9e3779b9;

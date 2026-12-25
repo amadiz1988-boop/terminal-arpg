@@ -303,6 +303,8 @@ const SPRITE_ACTOR = [
   '  o.z = n.z / n.w * o.w; return o;',
   '}',
 ].join(NL);
+// 衣服變濕、小腿沾沙（odin-gfx-touch.mjs；?touch=old 沒有）：濕＝顏色往自己的平方靠（深色更深、亮色幾乎不動，臉和衣服認得出來），沙＝離腳底一格以內偏沙色。uG211Wear＝(濕, 沙, 0, 0)
+const SPRITE_WEAR = ['in float vG211Up; uniform vec4 uG211Wear;', 'vec3 g211Wear(vec3 c) { if (vG211Up > 50.0) return c; c = mix(c, c * c, 0.3 * uG211Wear.x); return mix(c, vec3(0.95, 0.8, 0.56) * (0.3 + 0.8 * dot(c, vec3(0.2126, 0.7152, 0.0722))), uG211Wear.y * (1.0 - smoothstep(0.05, 0.95, vG211Up))); }'].join(NL);
 // 角色受光（使用者 12/25）：光從哪一側來，那一側亮、背光那一側暗。方向圖與貼圖怎麼來在 odin-actor-relief.mjs；開關關著就不注入，著色器文字和以前一樣。
 //   頂點：這個角色的光從哪來、多強、什麼顏色，算一次。亮度平方當權重：最強的那盞說了算，走近走遠都連續；兩邊各一盞就互相抵掉，不會亂（和 g211Rim 同一個規矩）。沒有側光＝0，片段照走原本那條路。
 //   片段：每點多讀一次方向圖；原本由輪廓推受光面要讀的兩次省掉。
@@ -331,16 +333,16 @@ const RELIEF_FS = [
   '  return c * (1.0 + min(g, 0.0) * (1.0 - soft) + max(g, 0.0) * min(1.0, 4.0 - 4.0 * soft) * (1.0 - 0.75 * max(c.r, max(c.g, c.b)))); // 越白加得越少：臉、白甲、劍不過曝',
   '}',
 ].join(NL).replace('RELIEF_DARK', '0.36');
-export function injectSpriteBatch(vs, fs, relief = false) {
+export function injectSpriteBatch(vs, fs, relief = false, wear = false) {
   const v = chain(vs, [
     ['flat out float vShadow;', ''],
-    ['void main(void) {', `${SPRITE_ACTOR}${NL}void main(void) {`],
-    ['vShadow = aAngleDepthShadowCap.z;', `vShadow = g211Tone(aAngleDepthShadowCap.z); g211Rim(vec3(aPositionZIndex.x + 0.5, -aPositionZIndex.z - 1.0, aPositionZIndex.y + 0.5));${NL}    if (aPositionZIndex.w == -1.0) { vG211Rim = vec4(0.0); if (uG211Look.y > 0.0) { gl_Position = g211Lay(position.xy); vColor.a *= uG211Look.y; vG211Rim.w = -uG211RimLamp.z; } }`],
+    ['void main(void) {', `${SPRITE_ACTOR}${NL}${wear ? `out float vG211Up;${NL}` : ''}void main(void) {`],
+    ['vShadow = aAngleDepthShadowCap.z;', `${wear ? `vG211Up = aPositionZIndex.w == -1.0 ? 99.0 : position.y + 0.2;${NL}    ` : ''}vShadow = g211Tone(aAngleDepthShadowCap.z); g211Rim(vec3(aPositionZIndex.x + 0.5, -aPositionZIndex.z - 1.0, aPositionZIndex.y + 0.5));${NL}    if (aPositionZIndex.w == -1.0) { vG211Rim = vec4(0.0); if (uG211Look.y > 0.0) { gl_Position = g211Lay(position.xy); vColor.a *= uG211Look.y; vG211Rim.w = -uG211RimLamp.z; } }`],
   ]);
   const f = chain(fs, [
     ['flat in float vShadow;', 'flat in vec3 vShadow;'],
-    ['void main(void) {', `${GRADE}${NL}${SPRITE_LIGHT}${NL}void main(void) {${NL}    vec2 g211Duv = dFdx(vTextureCoord) * vG211Rim.x + dFdy(vTextureCoord) * vG211Rim.y;`],
-    ['textureSample.rgb   *= vShadow;', `textureSample = g211Sprite(textureSample, vTextureCoord, g211Duv);${NL}    textureSample.rgb   *= vShadow;`],
+    ['void main(void) {', `${GRADE}${NL}${SPRITE_LIGHT}${NL}${wear ? `${SPRITE_WEAR}${NL}` : ''}void main(void) {${NL}    vec2 g211Duv = dFdx(vTextureCoord) * vG211Rim.x + dFdy(vTextureCoord) * vG211Rim.y;`],
+    ['textureSample.rgb   *= vShadow;', `textureSample = g211Sprite(textureSample, vTextureCoord, g211Duv);${NL}    ${wear ? `textureSample.rgb = g211Wear(textureSample.rgb);${NL}    ` : ''}textureSample.rgb   *= vShadow;`],
     ['fragColor   = textureSample * vColor;', `fragColor   = textureSample * vColor;${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
   ]);
   return !v || !f ? null : !relief ? { vs: v, fs: f } : { vs: chain(v, [

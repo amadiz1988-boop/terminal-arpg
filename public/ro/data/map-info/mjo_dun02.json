@@ -359,7 +359,7 @@
           "attack": 0,
           "defense": 0,
           "slots": 0,
-          "description": "天翼之鍊的怪物卡片。\n由蝙蝠惡靈掉落。\n用途之後開放。"
+          "description": "輔助\n天翼之鍊的怪物卡片。\n由蝙蝠惡靈掉落。\n用途之後開放。"
         }
       ],
       "zeny": [
@@ -481,7 +481,7 @@
           "attack": 0,
           "defense": 0,
           "slots": 0,
-          "description": "天翼之鍊的怪物卡片。\n由礦坑奴隸掉落。\n用途之後開放。"
+          "description": "被動\n天翼之鍊的怪物卡片。\n由礦坑奴隸掉落。\n用途之後開放。"
         }
       ],
       "zeny": [
@@ -603,7 +603,7 @@
           "attack": 0,
           "defense": 0,
           "slots": 0,
-          "description": "天翼之鍊的怪物卡片。\n由章頭鼠目掉落。\n用途之後開放。"
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由章頭鼠目掉落。\n用途之後開放。"
         }
       ],
       "zeny": [

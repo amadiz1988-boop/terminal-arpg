@@ -36,7 +36,7 @@ export const flareColor = name => FLARES.find(([re]) => re.test(String(name ?? '
 export const FLARE_MS = { abyss_flame_cast_bottom: 850, acidified_zone_fire_cast_bottom: 967, activity_burn: 983, activity_burn_cast_bottom: 967, angel: 1633, angelus: 3883, ardor_flamearmor: 1883, blazing_flame_blast_cast: 1417, blazing_flame_blast_cast_bottom: 1400, colors_of_hyun_rok_fire: 833, cross: 1033, cross_slash: 1033, deadlypoison: 850, enc_ice: 817, 'fire dragon': 817, fire_rain: 900, firedance: 1067, firepillar: 1800, firepillarbomb: 950, 'firewall%d': 900, flametrap_bottom: 983, flametrap_cast: 1950, four_charm_ice: 1717, four_charm_ice_bottom: 1550, freeze: 983, freezed: 983, freezing: 817, gloria: 2083, grenade_fragment_fire: 967, help_angel: 1433, help_angel_bottom: 1300, holy_cross: 983, hunter_poison: 1400, icecrash: 917, imperial_cross: 833, lightning: 2083, lightning_land: 933, lightning_land_bottom: 967, lightning_land_cast_bottom: 967, lord: 3650, magnus: 2867, 'meteor%d': 1467, meteor_storm_buster: 2183, meteor_storm_buster_bottom: 2650, nc_magma_eruption: 1817, new_cross_rain_cast: 983, new_cross_rain_cast_bottom: 983, new_holy_shield_bottom: 933, new_holy_shield_cast: 1150, new_jackfrost_cast: 950, 'new_poisonsmoke_%d': 933, new_potent_venom: 1067, oleumsanctum: 1150, oleumsanctum_bottom: 1283, poison_mist: 1033, sanctuary: 1717, secondflame_bottom: 1017, stormgust: 3833, thirdexorflame: 1983, thirdexorflame_cast: 1617, thirdflamebomb: 1900, thirdflamebomb_bottom: 2217, thunderstorm: 950, venom_swamp_bottom: 967, venom_swamp_cast: 967, venom_swamp_cast_bottom: 967, venomdust: 983, venomsplasher: 1367 };
 const flareName = name => String(name ?? '').toLowerCase().replaceAll('\\', '/').split('/').pop();
 
-export function createActorLook({ Damage = null, now }) {
+export function createActorLook({ Damage = null, now, also = null }) { // also：同一下也告訴 odin-gfx-touch.mjs（水花、沙塵；它自己限量，怪群時照收）
   const A = ACTOR, on = { ...A.on }, lit = [0, 0, 0], hue = [0, 0], air = { sunW: 0, skyW: 1, shade: 0, leafy: 0.7, tod: null, lamp: lit, base: 1, mood: undefined }; // mood：這張圖的（odin-gfx.mjs enter），沒給＝ACTOR
   let quiet = 1, calm = false, tick = 0, hits = [], burst = -Infinity, hooked = !Damage, flares = [];
   const when = at => now() + (Math.min(2000, Math.max(0, at - tick)) || 0); // Legacy 的 tick → 我們的時鐘
@@ -52,7 +52,7 @@ export function createActorLook({ Damage = null, now }) {
     step(dt, asIs, plain) { // plain：平常打怪（不是怪群、不在斷界、平衡器沒在收）才亮受擊
       calm = plain; if (!calm && hits.length) hits = [];
       quiet = Math.min(1, Math.max(0, quiet + (asIs ? -dt : dt) * 1000 / A.quietMs));
-      if (!hooked) { hooked = true; const add = Damage.add; Damage.add = function (...a) { hit(a[0], a[1], a[2], a[4]); return add.apply(this, a); }; } // 第一格才包：台版數字（odin-tw-damage.mjs）比畫面增強晚裝，要包在它外面
+      if (!hooked) { hooked = true; const add = Damage.add; Damage.add = function (...a) { hit(a[0], a[1], a[2], a[4]); also?.(a[0], a[1], a[2], a[4]); return add.apply(this, a); }; } // 第一格才包：台版數字（odin-tw-damage.mjs）比畫面增強晚裝，要包在它外面
     },
     tick(v) { tick = v; },
     // f：燈火以外的亮度；回要寫進那一格的數字。tinted＝false：照原樣（只有亮度）

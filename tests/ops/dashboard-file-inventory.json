@@ -3081,6 +3081,30 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-gfx-touch.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-gfx-touch-glsl.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-gfx-prints.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-ground-kinds.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-skill-areas.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-sand-craters.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-gfx-smoke.mjs",
     "kind": "前端需要"
   },
