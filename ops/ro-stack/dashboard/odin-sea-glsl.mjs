@@ -36,10 +36,10 @@ const SHARED = [
   '  return h;',
   '}',
   '#if HERO', ...HERO_GLSL, '#endif', // 打玩家那一道（第二批，odin-sea-crash.mjs heroHeight）：heroD＝離浪頂幾格、多大
-  // 整片大浪：避風的地方小、陸地裡沒有；牆邊的浪谷不露出牆底、浪頭不淹過碼頭；沙灘前交給拍岸浪
+  // 整片大浪：避風的地方小；牆邊的浪谷不露出牆底、浪頭不淹過碼頭；沙灘前交給拍岸浪。陸地裡沒有，但要退到牆裡一個多網格才開始收：在牆線上收的話，頂點一個在牆外、一個在牆內，水邊會拉出一排尖角
   'vec3 bigSea(vec2 p, float gap, vec4 sh, float op, out vec4 q, out vec4 m) {',
   '  float off = (sh.g - 0.5) * 32.0, d = sh.r * sh.r * 16.0, lo = 0.8 * d + 0.1 + smoothstep(0.93, 1.0, d / uDeep.w) * 0.5 * max(off - 3.0 - gap, 0.0), hi = uStorm.z - 0.4 + max(off - 1.0, 0.0);',
-  '  vec3 h = (swell(p, gap, q, m) + vec3(uStorm.w, 0.0, 0.0)) * (op * smoothstep(-1.5, 0.3, off) * mix(1.0, smoothstep(0.0, 15.0, off), smoothstep(0.1, 0.5, sh.a))); m *= op;',
+  '  vec3 h = (swell(p, gap, q, m) + vec3(uStorm.w, 0.0, 0.0)) * (op * smoothstep(-2.0 - 2.5 * gap, -0.7 - 1.5 * gap, off) * mix(1.0, smoothstep(0.0, 15.0, off), smoothstep(0.1, 0.5, sh.a))); m *= op;',
   '  float e = exp(4.0 * (h.x - hi)); h = vec3(h.x - 0.25 * log(1.0 + e), h.yz / (1.0 + e));',
   '#if HERO', '  h += heroWave(p) * smoothstep(-0.4, 2.4, off);', '#endif', // 平常的浪不淹過碼頭；打玩家那一道整面立在牆外
   '  if (h.x < 0.0) { float k = exp(h.x / lo); h = vec3(-lo * (1.0 - k), h.yz * k); } return h;',
