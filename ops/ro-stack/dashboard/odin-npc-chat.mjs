@@ -58,7 +58,8 @@ export function openNpcChat({ npc, post, act, stay, done = () => {}, voiceMs = 1
     if (r.end) { const read = [...r.text].length * rules.step + rules.keep; stay(read); close(read); } else alive();
     paint();
   }
-  const heard = event => { const r = event.detail?.npcChat; if (r && waiting && r.commandId === waiting.id) result(r); };
+  const heard = event => { const r = event.detail?.npcChat; const w = waiting; if (!r || !w || r.commandId !== w.id || w.held) return; if (!(r.wait > 0)) { result(r); return; } // 伺服器馬上就有答案的話，點點多停一下再說
+    w.held = true; clearTimeout(w.timer); w.timer = setTimeout(() => { if (waiting === w) result(r); }, Math.min(r.wait, 1500)); };
   async function send(body, extra) { // 先記住這一筆再送：推送可能比回應早到
     const id = uuid(), w = waiting = { id, op: body.op ?? 'voice', text: body.text, timer: setTimeout(() => { if (waiting === w) result(null); }, rules.answer) };
     if (w.op === 'say') w.row = line('me', body.text); if (w.op !== 'voice') { w.dots = el('p', 'npc odin-chat-dots'); w.dots.append(el('i'), el('i'), el('i')); w.dots.setAttribute('aria-label', '想一下'); log.append(w.dots); scroll(); } else tip('正在聽寫…');
