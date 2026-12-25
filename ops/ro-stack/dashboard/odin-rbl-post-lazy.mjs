@@ -16,7 +16,7 @@ export function installLazyPost({ PostProcess, keep = () => false }) {
   const state = { made: 0, released: 0, live: 0 };
   if (typeof PostProcess?.createFbo !== 'function') return state;
   let pool = [], proxies = new Set(), size = null, ours = 0, tearing = 0, frame = 0, plain = null, deep = false;
-  const bare = new WeakMap(), flat = gl => { if (!bare.has(gl)) bare.set(gl, gl.getContextAttributes?.()?.depth === false); return bare.get(gl); }; // 畫布沒有深度
+  const bare = new WeakMap(), flat = gl => { if (!bare.has(gl)) bare.set(gl, gl.getContextAttributes?.()?.depth === false); return bare.get(gl); }, thinGl = new WeakMap(), phone = gl => { if (!thinGl.has(gl)) thinGl.set(gl, gl.getContextAttributes?.()?.preserveDrawingBuffer === false); return thinGl.get(gl); }; // flat：畫布沒有深度；phone：手機那組設定（odin-rbl-context.mjs contextOptions）
   state.used = () => pool.find(r => r.taken)?.real.texture ?? null; // 這一幀借出過的那張（電腦沒有效果在跑＝null；手機沒有效果的幀也先畫在這裡，見下面 plain）：後製跑完內容就沒人要了，下一次 prepare 才會再借走（諸神黃昏斷界拿來放定格畫面，不另建全畫面緩衝）
   const drop = (gl, real) => { // PostProcess.js:141-152
     if (gl.isTexture(real.texture)) gl.deleteTexture(real.texture);
@@ -27,7 +27,7 @@ export function installLazyPost({ PostProcess, keep = () => false }) {
   // 場景只畫進池子的第一張；其餘只當後製的目標，不要深度。景深開關會換掉深度緩衝（odin-dof.mjs settle，換回來的是 16 位元），所以每次借都看一眼。
   const fit = (gl, r, p) => {
     const { real } = r;
-    if (!real.rbo || !flat(gl)) return;
+    if (!real.rbo || !phone(gl)) return;
     if (r === pool[0]) {
       if (!deep || r.deep === real.rbo || keep()) return;
       gl.bindRenderbuffer(gl.RENDERBUFFER, r.deep = real.rbo); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, p.width, p.height); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
@@ -102,9 +102,10 @@ export function installLazyPost({ PostProcess, keep = () => false }) {
   });
   wrap('render', function (f, args) {
     const gl = args[0], first = pool[0];
-    if (gl && flat(gl) && first?.taken && !PostProcess.depthReaders?.some(f => f())) { gl.bindFramebuffer(gl.FRAMEBUFFER, first.real.framebuffer); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); } // 場景畫完：深度不必寫回記憶體（畫布自己的深度本來就這樣）。這一格有人要讀才留（FPS-4 e、FPS-10）：景深（odin-dof.mjs，沉浸時深度是貼圖）、技能光（odin-gfx-light.mjs）
+    if (gl && phone(gl) && first?.taken && !PostProcess.depthReaders?.some(f => f())) { gl.bindFramebuffer(gl.FRAMEBUFFER, first.real.framebuffer); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); } // 場景畫完：深度不必寫回記憶體（畫布自己的深度本來就這樣）。這一格有人要讀才留（FPS-4 e、FPS-10）：景深（odin-dof.mjs，沉浸時深度是貼圖）、技能光（odin-gfx-light.mjs）
     const out = f.apply(this, args), real = plain?.slot?.real;
     plain = null;
+    if (gl && phone(gl) && !flat(gl)) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH]); } // 手機的畫布自帶深度時（乾玻璃直接疊上去）：之後畫的都不看深度，不必存
     if (real) {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, real.framebuffer); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
       gl.blitFramebuffer(0, 0, real.width, real.height, 0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.COLOR_BUFFER_BIT, gl.NEAREST); // 同尺寸：逐像素照搬
