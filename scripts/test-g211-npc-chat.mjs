@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { HELP, MOODS, REPLY_MAX, buildSystem, buildUser, costOf, createGuard, createNpcChat, nowFacts, parseReply, peak, restore, summary, taiwanDay, wavMs } from '../ops/ro-stack/npc-chat.mjs';
-import { NEED, TOPICS, chipFor, createBackup, topicOf } from '../ops/ro-stack/npc-backup.mjs';
+import { NEED, TOPICS, chipFor, createBackup, quickTopic, topicOf } from '../ops/ro-stack/npc-backup.mjs';
 import { CHAT, MOODS as FACES, NOTICE, toWav } from '../ops/ro-stack/dashboard/odin-npc-chat.mjs';
 import LINES from '../ops/ro-stack/dashboard/odin-greet-lines.mjs';
 
@@ -17,10 +17,10 @@ const wav = ms => { const b = Buffer.alloc(44 + ms * 32); b.write('RIFF', 0); b.
 async function rig({ config = {}, key = KEY, rules = RULES, answer = () => ({ reply: '好啊，坐一下。', mood: 'happy' }), t0 = Date.UTC(2026, 11, 26, 4), dir = mkdtempSync(join(tmpdir(), 'npc-')), backup = null, today } = {}) {
   if (backup) writeFileSync(join(dir, 'backup.json'), JSON.stringify(backup));
   if (rules) writeFileSync(join(dir, 'rules.json'), JSON.stringify(rules)); writeFileSync(join(dir, 'config.json'), JSON.stringify({ enabled: true, ...config }));
-  const w = { dir, t: t0, calls: [], sent: [], logs: [] };
+  const w = { dir, t: t0, calls: [], sent: [], logs: [], waits: [] };
   const fetch = async (url, init) => { w.calls.push({ url, init }); const v = await answer(w.calls.length, url, init); if (v instanceof Error) throw v; if (url.endsWith('/user/balance')) return { ok: true, status: 200, json: async () => ({ is_available: true, balance_infos: [{ currency: 'USD', total_balance: '12.34', granted_balance: '0', topped_up_balance: '12.34' }] }) }; if (v?.http) return { ok: false, status: v.http, json: async () => ({ error: `bad key ${KEY}` }) };
     return { ok: true, json: async () => url.endsWith('/asr') ? v : { choices: [{ message: { content: typeof v === 'string' ? v : JSON.stringify(v) } }], usage: { prompt_tokens: 2600, prompt_cache_hit_tokens: 2200, completion_tokens: 40 } } }; };
-  w.chat = await createNpcChat({ dir, people, key, fetch, now: () => w.t, roll: () => 0, today, warn: (...a) => w.logs.push(a.join(' ')), send: (account, data) => w.sent.push({ to: account.accountId, ...data }), player: () => ['跟你說話的冒險者：騎士，等級 80'] });
+  w.chat = await createNpcChat({ dir, people, key, fetch, now: () => w.t, roll: () => 0, pause: async ms => { w.waits.push(ms); }, today, warn: (...a) => w.logs.push(a.join(' ')), send: (account, data) => w.sent.push({ to: account.accountId, ...data }), player: () => ['跟你說話的冒險者：騎士，等級 80'] });
   const me = { accountId: 7, characterId: 70, username: 'secretlogin', characterName: '小明' };
   w.post = async (body, account = me, headers = { 'content-type': 'application/json' }) => { const r = await w.chat.handle(account, { headers, resume() {} }, { requestBody: async () => body, requestBinary: async (_r, most) => { if (body.length > most) throw new Error('語音檔案太大'); return body; } }); for (let k = 0; k < 6; k++) await new Promise(setImmediate); await w.chat.saved(); return r; };
   w.open = (npc = 19000, account = me) => w.post({ commandId: randomUUID(), op: 'open', npc }, account); w.say = (text, account = me) => w.post({ commandId: randomUUID(), op: 'say', text }, account);
@@ -77,7 +77,7 @@ void test('★餘額用完（402）：聊天不中斷，記一筆 outOfBalance�
 });
 // ---- 備用對話 ----
 const BACKUP = { v: 1, people: Object.fromEntries(people.map(p => [p.id, { ...Object.fromEntries(NEED.map(k => [k, [1, 2, 3].map(n => ['happy', `${k}${n}句`])])), ...Object.fromEntries(p.rel.map(([name]) => [`@${name}`, [['shy', `說到${name}`]]])) }])) };
-const words = ['你好', '你是誰', '今天好累', '你喜歡什麼', '隨便講講啦', '波里斯人好嗎', '今天天氣怎麼樣', '你好厲害', '我要不要換工作', '說件好玩的事'];
+const words = ['你好', '今天好累', '你是誰呀跟我說', '你喜歡什麼', '隨便講講啦', '波里斯人好嗎', '今天天氣怎麼樣', '你好厲害', '我要不要換工作', '說件好玩的事'];
 void test('話題：每顆話題鈕都找得到自己的話題；常見說法找對；認得名字', () => {
   for (const [key, chip] of TOPICS) if (chip) { assert.equal(topicOf(chip, people), key, chip); assert.ok(chip.length <= 9, chip); } for (const p of people) assert.equal(topicOf(chipFor(p.name), people), '@' + p.name);
   for (const [text, key] of [['你好', 'hi'], ['你好厲害喔', 'praise'], ['今天上班好累', 'tired'], ['我被主管罵了', 'bad'], ['我今天不開心', 'bad'], ['好開心喔', 'good'], ['嗯嗯', 'yes'], ['好', 'yes'], ['不要', 'no'], ['哈哈哈', 'laugh'], ['你討厭什麼', 'hate'], ['晚安', 'bye'], ['先走囉', 'bye'], ['你今天去哪裡', 'today'], ['你平常在幹嘛', 'habit'], ['你在幹嘛', 'doing'], ['娜雅在哪', '@娜雅特蕾依'], ['嗚啦啦', null], ['為什麼來這裡', 'why']]) assert.equal(topicOf(text, people), key, text);
@@ -85,18 +85,35 @@ void test('話題：每顆話題鈕都找得到自己的話題；常見說法找
 void test('★DeepSeek 沒額度、逾時、斷線，各聊完一整場十句：每句都有回、不重複、第十句道別；三顆話題鈕、麥克風收起', async () => {
   for (const [why, fail] of [['balance', { http: 402 }], ['timeout', Object.assign(new Error('x'), { name: 'TimeoutError' })], ['network', new Error('offline')]]) {
     const w = await rig({ backup: BACKUP, answer: () => fail }), said = []; await w.open(); assert.equal(w.last().text, 'doing1句');
-    for (let n = 1; n <= 10; n++) { assert.equal((await w.say(words[n - 1])).status, 202); const r = w.last(); said.push(r.text); assert.equal(r.left, 10 - n); assert.equal(r.end, n === 10 ? true : undefined); assert.equal(r.voice, false); assert.equal(r.chips.length, n === 10 ? 0 : 3); assert.equal(new Set(r.chips).size, r.chips.length); }
-    assert.equal(new Set(said).size, 10); assert.equal(said[0], 'hi1句'); assert.equal(said[5], '說到波里斯'); assert.ok(said[9].endsWith(people[0].bye[0])); assert.equal(w.calls.length, why === 'balance' ? 1 : 3, why); assert.deepEqual(w.chat.stats().backup, { [why]: 11 }); assert.equal((await w.say('還在嗎')).status, 409);
-    w.t += 864e5; await w.open(); assert.deepEqual(daily(w)[0].backup, { [why]: 11 }); w.end(); }
+    for (let n = 1; n <= 10; n++) { assert.equal((await w.say(words[n - 1])).status, 202); const r = w.last(); said.push(r.text); assert.equal(r.left, 10 - n); assert.equal(r.end, n === 10 ? true : undefined); if (n > 1) { assert.equal(r.voice, false, words[n - 1]); assert.equal(r.chips.length, n === 10 ? 0 : 3); assert.equal(new Set(r.chips).size, r.chips.length); } }
+    assert.equal(new Set(said).size, 10); assert.equal(said[0], 'hi1句'); assert.equal(said[5], '說到波里斯'); assert.ok(said[9].endsWith(people[0].bye[0])); assert.equal(w.calls.length, why === 'balance' ? 1 : 3, why); const kept = w.chat.stats().backup; assert.deepEqual(Object.keys(kept), [why]); assert.ok(kept[why] >= 8); assert.equal((await w.say('還在嗎')).status, 409);
+    w.t += 864e5; await w.open(); assert.deepEqual(daily(w)[0].backup, kept); w.end(); }
 });
 void test('★十分鐘才由一位玩家的發話試一次；通了就切回，話題鈕不再出現；中途壞掉這一句馬上接手', async () => {
-  let ok = true; const w = await rig({ backup: BACKUP, answer: () => ok ? { reply: '好啊。', mood: 'happy' } : { http: 500 } }), b = { accountId: 8, characterId: 80 }; await w.open(); assert.equal(w.last().text, '好啊。'); assert.equal(w.last().chips, undefined); ok = false; await w.say('你是誰'); assert.equal(w.last().text, 'who1句'); assert.equal(w.last().mood, 'happy'); await w.say('一'); await w.say('二'); assert.equal(w.calls.length, 4);
-  await w.say('三'); await w.open(19000, b); assert.equal(w.calls.length, 4); ok = true; w.t += 9 * 60e3; w.chat.stats(); await w.open(19000, b); assert.equal(w.calls.length, 4); w.t += 61e3; await Promise.all([w.say('嗨', b), w.open()]); assert.equal(w.calls.length, 5); await w.say('嗨', b); assert.equal(w.last().text, '好啊。'); assert.equal(w.last().voice, undefined); w.end();
+  let ok = true; const w = await rig({ backup: BACKUP, today: () => [], answer: () => ok ? { reply: '好啊。', mood: 'happy' } : { http: 500 } }), b = { accountId: 8, characterId: 80 }, more = '我想問你一件事'; await w.open(); await w.open(19000, b); await w.say(more); assert.equal(w.last().text, '好啊。'); assert.equal(w.last().chips, undefined); ok = false; await w.say('你是誰呀跟我說'); assert.equal(w.last().text, 'who1句'); assert.equal(w.last().mood, 'happy'); await w.say('我喜歡貓'); await w.say('我想去海邊'); assert.equal(w.calls.length, 4);
+  await w.say(more); await w.say(more, b); assert.equal(w.calls.length, 4); await w.open(); await w.open(19000, b); ok = true; w.t += 9 * 60e3 + 50e3; await w.open(); await w.open(19000, b); await w.say(more, b); assert.equal(w.calls.length, 4); w.t += 11e3; await Promise.all([w.say(more, b), w.say(more)]); assert.equal(w.calls.length, 5); await w.say(more); assert.equal(w.last().text, '好啊。'); assert.equal(w.last().voice, undefined); w.end();
+});
+void test('★猜得到的日常話：整句都是那類詞才算；問句、否定、多講別的都交給模型', () => {
+  const yes = { hi: ['嗨', '嗨嗨～', '路西安你好！', '哈囉哈囉', '嘿'], am: ['早安', '早安啊☀️'], pm: ['晚安'], bye: ['掰掰', '先走囉', '我先去忙了', '下次見'], thanks: ['謝謝你', '謝啦', '感謝感謝'], sorry: ['對不起', '抱歉啦'], looks: ['你好可愛', '妳真的好漂亮喔'], praise: ['你好厲害', '太強了吧', '❤️❤️'], laugh: ['哈哈哈', 'XD', '😂😂', '嘿嘿'], yes: ['嗯嗯', '好', '喔', '好喔'],
+    who: ['你是誰？', '你叫什麼名字'], doing: ['你在幹嘛', '在做什麼呢'], weather: ['今天天氣怎樣'], like: ['你喜歡什麼'], age: ['你幾歲'], eaten: ['吃飽沒', '你吃飯了嗎'], habit: ['你平常都在做什麼'], joke: ['講個笑話'] };
+  for (const [k, L] of Object.entries(yes)) for (const text of L) assert.equal(quickTopic(text, '路西安'), k, text);
+  for (const text of ['嗨你昨天說的那個人後來呢', '早上好累', '早安是誰教你的', '晚安是什麼意思', '你先走我殿後', '謝謝你昨天幫我', '我沒有錯', '你不可愛', '你很可愛嗎', '你好奇怪', '你好強喔教我', '我好美', '哈哈那後來呢', '好？', '是喔？', '好累', '不要', '對了', '了', '😭', '😡', '你是誰的弟弟', '你在幹嘛我好無聊', '你喜歡什麼樣的人', '你誰都不怕嗎', '吃飽沒事做', '']) assert.equal(quickTopic(text, '路西安'), null, text);
+});
+void test('★接得上話：開場和招呼不叫模型、停一下才回；固定句最多連兩句；模型看得到前面的固定句；話題鈕不出現', async () => {
+  const w = await rig({ backup: BACKUP }), n = () => w.calls.length; await w.open(); assert.equal(w.last().text, 'doing1句'); await w.say('嗨'); assert.equal(w.last().text, 'hi1句'); assert.equal(n(), 0); assert.equal(w.last().chips, undefined); assert.equal(w.last().voice, undefined); assert.ok(w.waits.length === 2 && w.waits.every(ms => ms >= 600 && ms <= 1200));
+  await w.say('你是誰'); assert.equal(n(), 1); assert.match(w.asked()[1].content, /doing1句[\s\S]*嗨[\s\S]*hi1句/); await w.say('你是誰'); assert.equal(w.last().text, 'who1句'); await w.say('哈哈哈'); assert.equal(n(), 1); await w.say('你好厲害'); assert.equal(n(), 2); await w.say('哈囉'); assert.equal(n(), 3); // 聊開了才說哈囉：交給模型
+  const s = w.chat.stats(); assert.equal(s.saved.n, 4); assert.ok(s.saved.twd > 0.005 && s.saved.twd < 0.02); await w.say('掰掰'); assert.equal(w.last().end, true); assert.equal(n(), 3); w.t += 864e5; await w.open(); const [d] = daily(w); assert.equal(d.saved.n, 5); assert.equal(d.cacheHit, 84.6); w.end();
+  const lore = await rig({ backup: BACKUP, today: () => ['我今天撿到帽子。'] }); await lore.open(); assert.equal(lore.last().text, '我今天撿到帽子。'); assert.equal(lore.calls.length, 0); lore.end();
+});
+void test('★接話：他問了問題，「嗯／好／哈哈」是在回答；剛說過難過的話；同一題說完了；最後一句 —— 都對', async () => {
+  const ask = await rig({ backup: BACKUP, answer: () => ({ reply: '你要一起去嗎？', mood: 'happy' }) }); await ask.open(); await ask.say('我想出去走走'); const n = ask.calls.length; await ask.say('好'); await ask.say('哈哈'); assert.equal(ask.calls.length, n + 2); ask.end();
+  const sad = await rig({ backup: BACKUP }); await sad.open(); await sad.say('我不想活了'); await sad.say('謝謝'); assert.equal(sad.calls.length, 1); assert.match(sad.asked()[1].content, /溫和、認真/); await sad.say('掰掰'); assert.equal(sad.calls.length, 1); assert.equal(sad.last().end, true); sad.end();
+  const same = await rig({ backup: BACKUP }); await same.open(); for (let k = 0; k < 3; k++) { await same.say('隨便聊聊吧朋友'); await same.say('你是誰'); } assert.equal(same.calls.length, 3); await same.say('隨便聊聊吧朋友'); await same.say('你是誰'); assert.equal(same.calls.length, 5); await same.say('隨便聊聊吧朋友'); await same.say('謝謝'); assert.equal(same.last().end, true); assert.equal(same.last().text, 'thanks1句' + people[0].bye[0]); same.end();
 });
 void test('★備用時安全檢查照舊：想不開附 1925、之後不開玩笑；髒話、政治、問是不是 AI 用同一套；語音先不收', async () => {
   const w = await rig({ backup: BACKUP, answer: () => ({ http: 402 }) }); await w.open(); await w.say('我不想活了'); assert.equal(w.last().help, HELP); await w.say('說件好玩的事'); assert.equal(w.last().text, 'bad1句'); await w.say('靠北'); assert.equal(w.last().text, people[0].say.blocked[0]); await w.say('總統選舉投誰'); assert.equal(w.last().text, people[0].say.news[0]); await w.say('你是AI嗎'); assert.equal(w.last().notice, true);
   assert.equal((await w.post(wav(900), w.me, { 'content-type': 'audio/wav', 'x-command-id': randomUUID() })).status, 429); await w.say('先走囉'); assert.equal(w.last().end, true); assert.equal(w.last().text, people[0].bye[0]); w.end();
-  const cap = await rig({ backup: BACKUP, config: { dailyTwd: 0.001 } }); await cap.open(); await cap.say('你是誰'); assert.equal(cap.last().text, 'who1句'); assert.equal(cap.last().end, undefined); assert.equal(cap.calls.length, 1); assert.equal(cap.chat.stats().backup.limit, 1); cap.end();
+  const cap = await rig({ backup: BACKUP, config: { dailyTwd: 0.001 } }); await cap.open(); await cap.say('我想問你一件事'); await cap.say('你怕狗嗎'); assert.equal(cap.last().text, 'fear1句'); assert.equal(cap.last().end, undefined); assert.equal(cap.calls.length, 1); assert.equal(cap.chat.stats().backup.limit, 1); cap.end();
 });
 void test('備用：跨場先避開最近說過的；今天的見聞先講；應一聲就自己接著講；野外不提樹下的事；檔案壞了就退回存好的話', async () => {
   const w = await rig({ backup: BACKUP, answer: () => ({ http: 402 }), today: () => ['我今天撿到帽子。'] }); await w.open(); assert.equal(w.last().text, '我今天撿到帽子。'); await w.say('你是誰'); await w.say('嗯嗯'); assert.equal(w.last().text, 'yes1句joke1句'); await w.open(); await w.say('你是誰'); assert.equal(w.last().text, 'who2句'); w.end();
@@ -206,5 +223,5 @@ const REAL = process.env.NPC_CHAT_BACKUP;
 void test('真的備用題庫：15 位、每題 2 句以上、聽不懂 10 句以上；過得了檢查；自己的話不重複；話題鈕送得出去', { skip: REAL ? false : '本機沒有私有題庫' }, () => {
   const file = JSON.parse(readFileSync(REAL, 'utf8')), rules = JSON.parse(readFileSync(process.env.NPC_CHAT_RULES, 'utf8')), guard = createGuard(rules); createBackup(file, people);
   for (const [, chip] of TOPICS) if (chip) assert.equal(guard.ask(chip), '', chip); for (const p of people) assert.equal(guard.ask(chipFor(p.name)), '', p.name);
-  const wrong = []; for (const p of people) { const f = file.people[p.id]; assert.ok(f.huh.length >= 10, p.name); for (const [name] of p.rel) assert.ok(f['@' + name], `${p.name} ${name}`); const seen = new Set(); for (const [k, L] of Object.entries(f)) { assert.ok(L.length >= 2 || k[0] === '@', `${p.name} ${k}`); for (const [mood, text] of L) { if (!MOODS.includes(mood) || guard.answer(text) || text.length > 45 || /昨天|隔天(?!跟|還)/.test(text) || (p.only ? [...text].some(c => !p.only.includes(c)) : seen.has(text))) wrong.push(`${p.name} ${k} ${text} ${guard.answer(text)}`); seen.add(text); } } } assert.deepEqual(wrong, []);
+  const wrong = []; for (const p of people) { const f = file.people[p.id]; assert.ok(f.huh.length >= 10, p.name); for (const k of ['am', 'pm', 'eaten']) assert.ok(f[k], `${p.name} ${k}`); for (const [name] of p.rel) assert.ok(f['@' + name], `${p.name} ${name}`); const seen = new Set(); for (const [k, L] of Object.entries(f)) { assert.ok(L.length >= 2 || k[0] === '@', `${p.name} ${k}`); for (const [mood, text] of L) { if (!MOODS.includes(mood) || guard.answer(text) || text.length > 45 || /昨天|隔天(?!跟|還)/.test(text) || (p.only ? [...text].some(c => !p.only.includes(c)) : seen.has(text))) wrong.push(`${p.name} ${k} ${text} ${guard.answer(text)}`); seen.add(text); } } } assert.deepEqual(wrong, []);
 });

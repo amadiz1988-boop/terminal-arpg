@@ -41,9 +41,36 @@ export const TOPICS = Object.freeze([
   ['no', '', /^(?:不|沒有|才不|才沒)/],
   ['yes', '', /^(?:嗯|好|對|是|可以|當然|ok|沒錯|真的)/i],
 ].map(Object.freeze));
+const ALSO = { am: 'hi', pm: 'hi', eaten: 'food' }; // 題庫沒有這題就用相近的
 const HOME = new Set(['tree', 'doing', 'weather', 'home']); // 在樹下才說得通的，野外不主動提
 const SKY = ['sun', 'cloud', 'rain', 'night'], SHORT = new Set(['yes', 'no', 'laugh']), CHIPS = TOPICS.filter(t => t[1]), KEEP = 60;
 const ownName = { 娜雅: '娜雅特蕾依', 麥子: '小波麥子', 專員: '回收專員' };
+
+// ---- 猜得到的日常話（做法照 Hub 動態牆：整句都只由那類詞組成才算；有多講別的、問句、否定都不算，交給模型）----
+const FILL = '[啊呀喔哦噢唷耶欸呢啦吧的～~ー、，,。！!？?・.…\\s]', whole = words => new RegExp(`^(?:${words})+$`, 'i');
+const BARE = [
+  ['am', whole('早安|早上好|早|goodmorning|morning|gm')], ['pm', whole('晚安|goodnight|gn')],
+  ['hi', whole('嗨|哈囉|哈嘍|哈摟|你好|大家好|安安|午安|晚上好|嘿(?!嘿)|在嗎|hi|hello|hey|yo')],
+  ['bye', whole('再見|掰|拜拜|bye|88|下次(?:再)?(?:聊|見)|明天見|先這樣|我?(?:先|該|要)+(?:走|閃|忙|去忙|去睡|睡|下線|離開)了?|了|囉')],
+  ['thanks', whole('(?:謝|感謝|多謝|感恩|謝謝你|感謝你|thx|thanks?|thankyou|3q)了?')], ['sorry', whole('對不起|抱歉|不好意思|拍謝|sorry|是?我錯了|我的錯')],
+  ['laugh', whole('哈|呵|嘻|嘿|ㄏ|w+|lo+l+|ha|he|xd+|笑死|笑爛|好好笑|好笑')], ['yes', whole('嗯|好|ok|okay|對|是|沒錯|了解|知道了|可以|行|原來如此')],
+];
+const VERY = '你|真|好|很|太|超|也|是|有夠|實在|今天|怎麼|這麼|那麼|了', LOOK = '漂亮|好看|可愛|帥|美|好正', GOOD = '厲害|棒|讚|強|溫柔|聰明|好人|貼心|勇敢|酷|善良';
+const NICE = [['looks', new RegExp(`^(?=.*(?:${LOOK}))(?:${LOOK}|${VERY})+$`)], ['praise', new RegExp(`^(?=.*(?:${GOOD}))(?:${GOOD}|${VERY})+$`)]];
+const WHAT = '(?:幹嘛|做什麼|幹什麼|幹麻|做啥|忙什麼)', ASKED = [ // 剛好等於這些問法才算
+  ['who', '你是?誰|你叫(?:什麼(?:名字)?|啥)|你的?名字(?:是什麼)?|怎麼稱呼你?|自我介紹(?:一下)?'], ['doing', `你?(?:現在)?在${WHAT}`], ['habit', `你(?:平常|平時)都?在?${WHAT}`], ['weather', '(?:今天|現在)?天氣(?:怎樣|怎麼樣|如何|好嗎)'],
+  ['like', '你最?喜歡什麼'], ['hate', '你最?討厭什麼'], ['food', '你最?(?:喜歡|愛)吃什麼'], ['fear', '你最?怕什麼'], ['skill', '你會(?:些|做)?什麼'], ['dream', '你(?:有什麼|的)夢想(?:是什麼)?|你有夢想嗎'], ['age', '你?(?:今年)?(?:幾歲|多大)了?'],
+  ['eaten', '你?吃(?:飽|飯)?了?(?:沒有?|嗎)'], ['why', '你(?:怎麼|為什麼)會?(?:來|在)這裡?|你從哪裡?來'], ['today', '你今天(?:去(?:了)?哪裡?|做了什麼|過得(?:怎樣|怎麼樣|如何|好嗎))了?'], ['joke', '(?:說|講)個?(?:笑話|好玩的事?)'],
+].map(([k, re]) => [k, new RegExp(`^(?:${re})$`)]);
+const LOVE = /^[❤🧡💛💚💙💜🖤🤍🤎💕💖💗💓💞💘💝😍🥰😘🤩😻👏👍💯✨🙌]+$/u, GRIN = /^[😀😃😄😁😆😅😂🤣😊🙂😋😜😝😹]+$/u;
+export function quickTopic(text, name = '') {
+  const raw = String(text).toLowerCase().replace(/[\ufe0f\u200d\s]/g, ''), bare = raw.replace(/\p{Extended_Pictographic}|[\u{1f3fb}-\u{1f3ff}]/gu, '');
+  if (!bare) return LOVE.test(raw) ? 'praise' : GRIN.test(raw) ? 'laugh' : null; // 哭臉、生氣臉交給模型
+  let s = bare.replace(/[妳您]/g, '你'); if (name) s = s.replaceAll(name, ''); const said = s.replace(new RegExp(FILL, 'g'), '');
+  if (!said) return /[喔哦噢]/.test(s) && !/[？?]/.test(s) ? 'yes' : null; if (said.length > 16) return null;
+  if (/^[了囉]+$/.test(said)) return null; const hit = BARE.find(([, re]) => re.test(said)) ?? NICE.find(([, re]) => re.test(said)) ?? ASKED.find(([, re]) => re.test(said)); if (!hit) return null;
+  return ['yes', 'thanks', 'sorry', 'laugh', 'bye'].includes(hit[0]) && /[？?]/.test(s) ? null : hit[0]; // 「好？」「好笑？」是在問
+}
 
 export function topicOf(text, people) {
   const t = String(text), who = people.find(p => t.includes(p.name)) ?? people.find(p => Object.entries(ownName).some(([k, v]) => v === p.name && t.includes(k)));
@@ -66,25 +93,38 @@ export function createBackup(file, people, roll = Math.random) {
       recent.delete(key); recent.set(key, [...old.filter(t => t !== got[1]), got[1]].slice(-KEEP)); if (recent.size > 2000) recent.delete(recent.keys().next().value); return { mood: got[0], text: got[1] }; }
     return null;
   }
+  function opening(p, chat, account) { // 他先開口：從好幾題裡挑最近沒說過的，免得每次都一樣
+    const all = chat.field ? ['today', 'habit', 'joke'] : ['doing', 'today', 'habit', 'poring', 'joke', 'tree'], from = Math.min(all.length - 1, Math.floor(roll() * all.length)), keys = [...all.slice(from), ...all.slice(0, from)], old = recent.get(`${account}:${p.id}`) ?? [];
+    return take(p, chat, [keys.find(k => file.people[p.id][k].some(l => !old.includes(l[1]))), ...keys].filter(Boolean), account);
+  }
+  // 平常（DeepSeek 正常）時：猜得到的話就用題庫回，回 null ＝交給模型
+  function quick(p, chat, c) {
+    if (!c.msg) return chat.field ? null : reply(p, chat, { ...c, topic: 'open' });
+    const at = quickTopic(c.msg, p.name), m = memory(chat), before = chat.turns.findLast(t => t.npc)?.text ?? ''; if (!at) return null;
+    if (at === 'bye') return reply(p, chat, { ...c, topic: at }); if (chat.care || (chat.fixed ?? 0) >= 2) return null; // 難過的時候、已經連兩句固定句
+    if (['hi', 'am', 'pm'].includes(at) && chat.nth > 2) return null; if (['yes', 'laugh'].includes(at) && /[？?]/.test(before)) return null; // 他剛問了問題，這是在回答
+    if (chat.field && HOME.has(at)) return null; const key = at === 'weather' ? c.sky : at, today = at === 'today' && (c.today ?? []).some(s => !m.said.has(s));
+    return today || (file.people[p.id][key] ?? []).some(l => !m.said.has(l[1])) ? reply(p, chat, { ...c, topic: at }) : null; // 這題的句子說完了
+  }
   function chips(p, chat) { // 三顆還沒聊過的話題；其中一顆問他認識的人
     const m = memory(chat), names = Object.keys(file.people[p.id]).filter(k => k[0] === '@' && !m.topics.has(k)), L = CHIPS.filter(([k]) => !m.topics.has(k) && !m.asked?.has(k) && !(chat.field && HOME.has(k))).map(t => t[1]), out = [];
     if (names.length && roll() < 0.5) out.push(chipFor(pick(names).slice(1))); while (out.length < 3 && L.length) out.push(...L.splice(Math.min(L.length - 1, Math.floor(roll() * L.length)), 1)); return out;
   }
   // c：{ msg（空＝他先開口）, last, sky: sun｜cloud｜rain｜night, today: 今天的見聞, account }
   function reply(p, chat, c) {
-    const m = memory(chat), at = c.msg ? topicOf(c.msg, people) : 'open', rest = ['huh', 'joke', 'habit', 'like', 'dream', 'today']; (m.asked ??= new Set()).add(at);
+    const m = memory(chat), at = c.topic ?? (c.msg ? quickTopic(c.msg, p.name) ?? topicOf(c.msg, people) : 'open'), rest = ['huh', 'joke', 'habit', 'like', 'dream', 'today']; (m.asked ??= new Set()).add(at);
     const say = keys => take(p, chat, [...keys, ...rest], c.account) ?? { mood: 'calm', text: pick(p.say.fallback) };
     const story = () => { const text = (c.today ?? []).find(s => !m.said.has(s)); if (text) { m.said.add(text); m.topics.add('today'); } return text ? { mood: 'calm', text } : null; };
     let out;
     if (chat.care && !['thanks', 'sleep', 'tired', 'family', 'bye'].includes(at)) out = say(['bad', 'tired', 'sleep']); // 剛說過很難過的話：不開玩笑
-    else if (at === 'open') out = story() ?? say(chat.field ? ['today', 'habit'] : ['doing', 'today']);
+    else if (at === 'open') out = story() ?? opening(p, chat, c.account);
     else if (at === 'bye') return { text: pick(p.bye), mood: 'calm', end: true };
     else if (at === 'today') out = story() ?? say(['today']);
     else if (at === 'weather') out = say([c.sky]);
     else if (at?.[0] === '@') out = at === '@' + p.name ? say(['who']) : say([at, 'other']);
-    else out = say(at ? [at] : []);
+    else out = say(at ? [at, ALSO[at]].filter(Boolean) : []);
     if (SHORT.has(at) && !chat.care && !c.last && !p.only && !/[？?]|換你|你說|你想/.test(out.text)) { const more = story() ?? take(p, chat, ['joke', 'today', 'poring', 'habit', 'like'], c.account); if (more && (out.text + more.text).length <= 80) out = { ...more, text: out.text + more.text }; } // 只應一聲的時候，他自己接著講
     return c.last ? { ...out, text: out.text + pick(p.bye) } : out;
   }
-  return { reply, chips };
+  return { reply, chips, quick };
 }
