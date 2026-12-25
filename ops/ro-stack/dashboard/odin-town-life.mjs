@@ -71,7 +71,7 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
   function adopt(fresh) { // 換成現在這座城的人。fresh：剛進圖（伺服器的人還沒送來，直接畫劇本的）
     town = towns.get(map) ?? null; if (!town) return;
     people = [...town.data.cast, ...(town.data.gone ?? []).map(([id, ...at]) => ({ id, at }))].map(c => ({ c, who: c.local ? `${map}:${c.id}:${c.at}` : c.id, own: fresh && clock() !== null, server: null, bad: false, missed: 0, asked: false })); classes.clear(); for (const p of people) classes.set(p.c.id, p);
-    actors = town.agents.map((a, i) => ({ a, lap: a, p: people[a.p], gid: GID + i, on: false, fade: 0, leaving: false, look: null, near: Infinity, again: 0, at: {}, off: 0, out: false, u: NaN, vx: 0, vy: 0, vs: 0 }));
+    actors = town.agents.map((a, i) => ({ a, lap: a, p: people[a.p], gid: GID + i, on: false, fade: 0, leaving: false, look: null, near: Infinity, again: 0, at: {}, off: 0, sx: 0, sy: 0, out: false, u: NaN, vx: 0, vy: 0, vs: 0 }));
     for (const e of sent.values()) meet(e);
     due = -Infinity;
   }
@@ -135,7 +135,7 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
   function put(q, fade) {
     emit({ e: 'in', at: 0, id: q.gid, kd: 'npc', cls: q.p.c.walk, x: Math.round(q.at.x), y: Math.round(q.at.y), dir: 0, st: 0, spd: 200, opt: 0, lv: 1, nm: '', src: 'sight' });
     const e = get(q.gid);
-    q.on = Boolean(e); q.u = NaN; q.fade = fade; q.leaving = q.out = false; q.off = 0;
+    q.on = Boolean(e); q.u = NaN; q.fade = fade; q.leaving = q.out = false; q.off = q.sx = q.sy = 0;
     if (e) { stagger(q, e); const pal = dye(q.p.c.walk, q.p.who); if (pal) e.files.body.pal = pal; } // 同款的人各穿各的顏色（odin-town-dye.mjs）；null＝原色
   }
   function away(q) { if (q.guest) greeter.drop(q); if (q.on && get(q.gid)) drop(q.gid); q.on = false; q.look = null; }
@@ -256,7 +256,8 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
       const c = Math.cos(f / LIFE.reach * Math.PI / 2), side = q.off ? Math.sign(q.off) : l > 0 ? -1 : 1, move = side * (LIFE.body + side * l) * c * c; if (Math.abs(move) > Math.abs(want)) want = Math.max(-LIFE.body, Math.min(LIFE.body, move));
     }
     const most = LIFE.sway * ms / 1000; q.off += Math.max(-most, Math.min(most, want - q.off)); if (Math.abs(q.off) < 0.01 && !want) q.off = 0;
-    const x = a.x + dy * q.off, y = a.y - dx * q.off;
+    const tx = dy * q.off - q.sx, ty = -dx * q.off - q.sy, far = Math.sqrt(tx * tx + ty * ty), k = far > most ? most / far : 1; q.sx += tx * k; q.sy += ty * k; // 讓到一半轉彎：讓的方向慢慢轉，不一次跳半格
+    const x = a.x + q.sx, y = a.y + q.sy;
     return q.off && walkable(Math.round(x), Math.round(y)) ? [x, y] : [a.x, a.y];
   }
 
