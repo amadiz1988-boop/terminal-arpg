@@ -15,6 +15,9 @@ const MUTANTS = [
   ['another storage is not asked for', '/portable-session.mjs', 'renew({storId, bag: false}', 'renew({storId: 0, bag: false}'],
   ['what cannot be stored can be ticked', '/kafra-surface.mjs', 'fixed:kept||', 'fixed:'],
   ['a refused kind stops the batch', '/trade-queue.mjs', 'if (!REFUSED_ITEM.has(code) || ', 'if (true || '],
+  ['整理背包 flies to the merchant again', '/bag-tidy.mjs', "globalThis.openPortableService(kind, mode); return '';", "document.querySelector(`.world-tree-portal [data-tab=\"${kind.toLowerCase()}\"]`).click(); return '';"],
+  ['整理背包 flies when the portable shop is off', '/bag-tidy.mjs', "return on === false ?", "return document.querySelector(`.world-tree-portal [data-tab=\"${kind.toLowerCase()}\"]`).click(), on === false ?"],
+  ['賣雜物 opens on 購買', '/portable-service.mjs', "{...options, mode, title", "{...options, title"],
   ['the chat key lies on the board', '/liquid-glass.css', '> #chatDockToggle { visibility: hidden; }', '> #chatDockToggle { }'],
 ];
 for (const [name, file, from, to] of MUTANTS) test(`mutant killed: ${name}`, {timeout: 200000}, async () => {

@@ -1,6 +1,6 @@
 import {registerServiceEntry} from './service-entry.mjs';
 import {MerchantController} from './merchant-ui.mjs';
-import {createSellPart,takeWish} from './bag-tidy.mjs';
+import {createSellPart} from './bag-tidy.mjs';
 import {createServiceShell} from './service-shell.mjs';
 import {createTradeQueue,stopWhenAway} from './trade-queue.mjs';
 import {createStepper} from './qty-stepper.mjs';
@@ -11,7 +11,7 @@ const STACK_MAX=30000; // Native MAX_AMOUNT (map.hpp): one stack
 const count=value=>Number(value).toLocaleString('en-US');
 
 // 商人: 購買 is the shop's own list, 販賣 the shared one (trade-list.mjs through bag-tidy.mjs). The frame is the shared service shell.
-// quiet: the portable shop (portable-service.mjs), no film. leave: where × and 完成 go.
+// quiet: the portable shop (portable-service.mjs), no film. mode 'sell' (整理背包, bag-tidy.mjs): opens on 販賣, where the junk is already ticked. leave: where × and 完成 go.
 export function merchantSurface(controller,{mode:first='buy',title='商人',quiet=false,leave=()=>window.ServiceEntryContext?.close()}={}) {
   let film,mode=first,shop=null,lastSnapshot=null,lastReceipt=controller.state==='CONFIRMED'?controller.detail?.commandId:null;
   const shell=createServiceShell({title,quiet,tabs:[{id:'buy',label:'購買'},{id:'sell',label:'販賣'}],onTab:id=>show(id),onClose:leave,
@@ -172,8 +172,7 @@ export function mountMerchant(){
   window.addEventListener('merchant-scope-reset',()=>controller.reset());
   registerServiceEntry('MERCHANT', {preview:true,close:()=>{controller.detach();closeSurface();scene=null;}, mount:({host,snapshot,isCurrent,pending=false})=>{
     if(!isCurrent())return;
-    // 整理背包 on the home asked to sell junk: the shop opens on 販賣, where the junk is already ticked.
-    controller.snapshot=snapshot; scene=merchantSurface(controller,{mode:takeWish('MERCHANT')?'sell':'buy'});
+    controller.snapshot=snapshot; scene=merchantSurface(controller);
     try{openSurface(scene,host);}catch(error){scene.dispose();scene=null;throw error;}
     const activate=fresh=>{controller.snapshot=fresh;scene.render(controller.state,fresh,controller.detail);
       void controller.resume(fresh).catch(e=>{if(scene?.isConnected)scene.querySelector('.town-service-notice').textContent=e.message;});};

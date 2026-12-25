@@ -42,7 +42,7 @@ vi.mock('../../ops/ro-stack/dashboard/service-shell.mjs', async () => {
 });
 vi.mock('../../ops/ro-stack/dashboard/bag-tidy.mjs', async () => {
   const {create} = await import('../../ops/ro-stack/dashboard/krm-frozen-shared.mjs');
-  return {takeWish: () => false, createSellPart: () => ({element: create('div'), running: false, update() {}, close: vi.fn()})};
+  return {createSellPart: () => ({element: create('div'), running: false, update() {}, close: vi.fn()})};
 });
 
 import {merchantSurface, mountMerchant} from '../../ops/ro-stack/dashboard/merchant-frozen-ui.mjs';
