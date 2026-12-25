@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BANK, FRESH_N, bankCode, bedCode, freshCode, glowCode, landCode } from '../ops/ro-stack/dashboard/odin-fresh-glsl.mjs';
-import { CORNERS, FRESH_STRIDE, MINE, freshMesh } from '../ops/ro-stack/dashboard/odin-fresh-mesh.mjs';
+import { CORNERS, FRESH_STRIDE, MINE, freshMesh, layersOf, solve } from '../ops/ro-stack/dashboard/odin-fresh-mesh.mjs';
 import { FRESH, KINDS, createFresh, freshAt, freshMaps } from '../ops/ro-stack/dashboard/odin-fresh.mjs';
 import { cutPosted } from '../ops/ro-stack/dashboard/odin-map-chunks.mjs';
 import { AT, COUNT } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
@@ -43,6 +43,16 @@ test('彎河：花紋的座標順著彎走，一路往下游、不倒退、不�
   const stretch = (mid.at(-1).s - mid[0].s) / (48 * Math.abs(turn(mid.at(-1)) - turn(mid[0]))); assert.ok(stretch > 0.75 && stretch < 1.35, `走一格大約推一格：${stretch}`);
   for (const p of at.values()) { near(Math.hypot(p.dx, p.dz), 1, 0.02); const a = turn(p); if (a > 0.25 && a < 1.3) assert.ok((-Math.sin(a) * p.dx + Math.cos(a) * p.dz) * way > 0.8, '順著河道，不會撞岸'); assert.ok(p.fast > 0.3 && p.fast < 1.99); }
   const inner = mid[mid.length >> 1], outer = [...at.values()].filter(p => Math.abs(turn(p) - turn(inner)) < 0.05 && Math.hypot(p.x, p.z) > 53)[0]; assert.ok(Math.abs(outer.n - inner.n) > 3, 'n＝離左右岸多遠');
+});
+test('河道座標整塊水一起解：有破洞、有的地方連得很弱，照樣每一片都對；河再長也只要幾十趟', () => {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const [W, H] of [[30, 30], [6, 400]]) {
+    const has = Array.from({ length: W * H }, (_, c) => c === 0 || rnd() > 0.1), list = [0], at = new Map([[0, 0]]), side = c => [c % W < W - 1 ? c + 1 : -1, c % W ? c - 1 : -1, c + W < W * H ? c + W : -1, c - W].map(j => (j >= 0 && has[j] ? j : -1)); for (let a = 0; a < list.length; a++) for (const j of side(list[a])) if (j >= 0 && !at.has(j)) { at.set(j, list.length); list.push(j); }
+    const n = list.length, link = Int32Array.from(list.flatMap(side), j => (j < 0 ? -1 : at.get(j))), pull = new Float64Array(n * 4), t = new Float64Array(n * 4), u = new Float64Array(n), fixed = new Uint8Array(n); fixed[0] = 1; assert.ok(n > W * H * 0.8);
+    for (let c = 0; c < n; c++) for (const k of [0, 2]) { const j = link[c * 4 + k]; if (j < 0) continue; pull[c * 4 + k] = pull[j * 4 + k + 1] = rnd() < 0.2 ? 0.02 : 1; t[c * 4 + k] = rnd() * 2 - 1; t[j * 4 + k + 1] = -t[c * 4 + k]; }
+    const times = solve(layersOf(list, W, link, pull, fixed), u, link, pull, t, 1e-4); assert.ok(times < 45, `${W}×${H}：${times} 趟`); assert.equal(u[0], 0, '定死的那一片不動');
+    for (let c = 1; c < n; c++) { let sum = 0, own = 0; for (let q = c * 4; q < c * 4 + 4; q++) if (link[q] >= 0) { sum += pull[q] * (u[link[q]] - t[q] - u[c]); own += pull[q]; } near(sum / own, 0, 1e-3, `${W}×${H} 第 ${c} 片`); }
+  }
 });
 test('湖沒有水流：花紋順著風；水深、離岸多遠都對；頂點和原廠水面一個對一個', () => {
   const d = LAKE(), wind = [0.8, 0.6], cut = freshMesh(d, { wind, clear: 100 }), P = read(cut); assert.equal(P.length, d.waterVertCount); assert.equal(FRESH_STRIDE * P.length, cut.fresh.byteLength); assert.deepEqual(cut.drift, wind); near(cut.level, 0, 0); assert.equal(cut.deepest, 3);
