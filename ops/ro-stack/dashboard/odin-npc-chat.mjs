@@ -8,6 +8,7 @@ export const NOTICE = '對話由 AI 產生，你說的話會送到外部服務�
 const SEEN = 'npc-chat-notice', MAX = 100;
 // 表情代號（伺服器 npc-chat.mjs MOODS 同一份）→ RO 表情編號（emotion-contract.mjs）、動作（odin-town-greet.mjs）；臉的圖由橫幅給
 export const MOODS = Object.freeze({ calm: [null, 'still'], happy: [18, 'hop'], surprise: [0, 'back'], shy: [40, 'still'], angry: [6, 'still'], sad: [28, 'still'], sleepy: [45, 'still'], effort: [27, 'hop'], yield: [4, 'back'] });
+const MISHEARD = '沒聽清楚，再說一次，或改用打字';
 const ERRORS = { npc_chat_off: '現在不能聊天', npc_voice_limit: '這次說太多段了，改用打字吧', npc_voice_too_large: '這段太長了，說短一點', npc_voice_format: '這段聽不清楚，再說一次', npc_chat_closed: '他已經走了' };
 
 // 手機錄的（mp4／webm）→ 16 kHz、16 位元、單聲道 WAV；離線解碼器會直接換好取樣率
@@ -20,7 +21,7 @@ export async function toWav(bytes, most = 15000, Offline = globalThis.OfflineAud
 }
 
 // card：路過版橫幅（hero-card.mjs，已經滑入）：這裡的內容展開在它裡面，臉由它換；沒有（找不到臉）就自己畫一塊放進 home。城裡和野外同一套
-// post(內容, 額外標頭)：送出，受理回 { commandId }；npc：{ id, name }；act(表情, 動作, 話)：讓他演；stay(毫秒)：再留他多久，0＝可以走了；done()：窗關了
+// post(內容, 額外標頭)：送出，受理回 { commandId }；npc：{ id, name }；act(表情, 動作)：讓他演；stay(毫秒)：再留他多久，0＝可以走了；done()：窗關了
 export function openNpcChat({ npc, post, act, stay, done = () => {}, voiceMs = 15000, card = null, home = document.querySelector('.odin-explore'), doc = document, win = window, uuid = () => crypto.randomUUID(), storage = win.localStorage, rules = CHAT }) {
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   const box = el('section', card ? 'odin-chat in-card' : 'odin-chat lg-over'), head = el('header'), left = el('small'), shut = el('button', '', '✕'), log = el('div', 'odin-chat-log'), note = el('p', 'odin-chat-note'), form = el('form'), mic = el('button', 'lg-key odin-chat-mic'), field = el('label', 'lg-field'), input = el('input'), go = el('button', 'lg-key', '送出');
@@ -29,7 +30,7 @@ export function openNpcChat({ npc, post, act, stay, done = () => {}, voiceMs = 1
   Object.assign(input, { type: 'text', maxLength: MAX, placeholder: '說點什麼…', autocomplete: 'off', enterKeyHint: 'send' }); input.setAttribute('aria-label', '要說的話');
   head.append(el('b', '', npc.name), left, shut); field.append(input); form.append(mic, field, go); box.append(head, log, note, form); if (card) card.expand(box); else home.append(box);
   let open = true, over = false, waiting = null, idle = 0, rec = null; const leave = new AbortController();
-  const tip = text => { note.textContent = text; note.hidden = !text; };
+  const tip = text => { note.textContent = text; note.hidden = !text; log.scrollTop = log.scrollHeight; }; // 提示佔掉一行，對話要跟著捲到底
   let seen = false; try { seen = storage?.getItem(SEEN) === '1'; storage?.setItem(SEEN, '1'); } catch { /* 不能存就每次都說 */ } tip(seen ? '' : NOTICE);
   const paint = () => { const off = over || Boolean(waiting); go.disabled = off || !input.value.trim(); mic.disabled = off; box.dataset.wait = waiting ? 'yes' : 'no'; };
   const alive = () => { clearTimeout(idle); if (!over) { stay(rules.idle + rules.answer + 20000); idle = setTimeout(() => { if (!waiting && !rec) void send({ op: 'bye', idle: true }); else alive(); }, rules.idle); } };
@@ -45,12 +46,13 @@ export function openNpcChat({ npc, post, act, stay, done = () => {}, voiceMs = 1
   const bye = () => { if (!over) void post({ commandId: uuid(), op: 'bye' }).catch(() => {}); stay(0); close(); };
   function result(r) { // 伺服器推來的那一句；沒等到就是 null
     const w = waiting; if (!w || !open) return; clearTimeout(w.timer); waiting = null; w.dots?.remove();
-    if (r?.heard !== undefined) { if (r.heard) { input.value = r.heard; tip('看一下字對不對，再按送出'); } else tip('沒聽清楚，再說一次'); paint(); alive(); return; }
+    if (r?.heard !== undefined) { if (r.heard) { input.value = r.heard; tip('看一下字對不對，再按送出'); } else tip(MISHEARD); paint(); alive(); return; }
+    if (!r && w.op === 'voice') { tip(MISHEARD); paint(); alive(); return; } // 聽寫失敗：留在原地，還是可以打字
     if (!r) { if (w.op === 'say') { input.value = w.text; w.row?.remove(); } if (w.op !== 'say') { tip('他好像有事先走了'); stay(0); close(2500); return; } tip('他沒聽清楚，再送一次看看'); paint(); alive(); return; }
-    const [emo, move] = MOODS[r.mood] ?? MOODS.calm, short = [...r.text]; card?.face(MOODS[r.mood] ? r.mood : 'calm'); act(emo, move, short.length > 14 ? short.slice(0, 13).join('') + '…' : r.text); say(r.text);
+    const [emo, move] = MOODS[r.mood] ?? MOODS.calm; card?.face(MOODS[r.mood] ? r.mood : 'calm'); act(emo, move); say(r.text); // 話在小窗裡，頭上只冒表情
     if (r.help) line('help', r.help); // 固定的求助資訊：程式附上，不經過模型
-    tip(r.notice ? NOTICE : ''); left.textContent = !r.end && r.left <= 3 ? `還能聊 ${r.left} 句` : '';
-    if (r.end) { const read = short.length * rules.step + rules.keep; stay(read); close(read); } else alive();
+    if (r.notice) tip(NOTICE); else if (w.op !== 'open') tip(''); left.textContent = !r.end && r.left <= 3 ? `還能聊 ${r.left} 句` : '';
+    if (r.end) { const read = [...r.text].length * rules.step + rules.keep; stay(read); close(read); } else alive();
     paint();
   }
   const heard = event => { const r = event.detail?.npcChat; if (r && waiting && r.commandId === waiting.id) result(r); };

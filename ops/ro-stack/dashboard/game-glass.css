@@ -1014,6 +1014,9 @@ html.odin-fs #game .combat-window.odin-eye-full > #log { user-select: none; -web
 .odin-greet .odin-greet-talk[hidden] { display: none; }
 /* G8L-211 和 NPC 聊天的小窗（odin-npc-chat.mjs）：液態玻璃的深色底，不模糊（底下每格都在動，同互動列）；鍵盤出來時往上讓 --kb */
 .odin-chat { position: absolute; left: 50%; bottom: max(calc(var(--bottom-reserve, 0px) + 12px), calc(var(--kb, 0px) + 8px)); z-index: 3; box-sizing: border-box; display: grid; gap: 8px; width: min(420px, calc(100% - 20px)); padding: 12px 14px 14px; transform: translateX(-50%); pointer-events: auto; background: rgb(15 24 46 / 72%); -webkit-backdrop-filter: none; backdrop-filter: none; font-size: 16px; line-height: 1.5; animation: odin-greet-in 180ms ease-out; }
+@media not all and (orientation: landscape) and (max-height: 560px) { .hero-card.hc-is-pass:not(.hc-low) { --hc-top: calc(100dvh - var(--bottom-reserve, 0px) - 312px); } } /* 路過版放搖桿上方：放上面會蓋住站在旁邊的他 */
+.hero-card .hc-row .odin-greet .odin-greet-talk { background: #fff; }
+.hero-card .odin-chat > .odin-chat-note { grid-area: 3 / 2; } /* 提示放話的下面，不被臉蓋住 */
 .odin-chat.in-card { position: static; width: auto; padding: 0; transform: none; background: none; animation: none; }
 .odin-chat header { display: flex; align-items: center; gap: 10px; font-size: 16px; }
 .odin-chat header small { color: var(--lg-ink-soft); font-size: 13px; }

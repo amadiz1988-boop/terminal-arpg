@@ -45,7 +45,7 @@ export function mountHeroCard({ home, faces, base, doc = document, win = window,
   }
   function fold() { // 大橫幅縮進小條的位置
     if (now.stage !== 'big') return; now.stage = 'tag'; const { big, tag } = now; tag.hidden = false; void now.small.set(now.id, 'calm');
-    move(big, [{ transform: 'none', opacity: 1 }, { transform: 'translate(-4%, var(--hc-drop, -20px)) scale(.42)', opacity: 0 }], time.fold, IN); move(tag, [{ transform: 'translateX(-105%)', opacity: 1 }, { transform: 'none', opacity: 1 }], 420, SPRING, time.fold * 0.5); later(time.fold, () => { big.remove(); });
+    move(big, [{ transform: 'none', opacity: 1 }, { transform: 'translate(-46%, -30%) scale(.42)', opacity: 0 }], time.fold, IN); move(tag, [{ transform: 'translateX(-105%)', opacity: 1 }, { transform: 'none', opacity: 1 }], 420, SPRING, time.fold * 0.5); later(time.fold, () => { big.remove(); });
   }
   const fight = {
     // id：外觀或怪物編號；text：登場話（不給用 faces.json 的）。載到臉才滑入；回 true／false
@@ -65,7 +65,7 @@ export function mountHeroCard({ home, faces, base, doc = document, win = window,
       if (!now || mode !== 'fight' || now.stage === 'end') return; const early = Math.max(0, ms - time.swap);
       if (now.stage === 'big') {
         clearTimeout(now.away); later(early, () => void now.face.set(now.id, 'effort'));
-        later(ms, () => { if (now.stage !== 'big') return; const { pane, shard, face, flash } = now; if (!still()) { pane.animate([{ transform: 'translate(12px,-5px) scale(1.03)' }, { transform: 'translate(-7px,3px)', offset: 0.35 }, { transform: 'translate(3px,-1px)', offset: 0.65 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' }); shard.animate([{ transform: 'translate(22px,6px)' }, { transform: 'none' }], { duration: 420, easing: EASE }); face.box.animate([{ transform: 'scale(1.3)' }, { transform: 'scale(1.17)' }], { duration: 420, easing: EASE, fill: 'both' }); } flash.animate([{ opacity: 0.6 }, { opacity: 0 }], { duration: 190, easing: 'ease-out' }); });
+        later(ms, () => { if (now.stage !== 'big') return; const { pane, shard, face, flash } = now; if (!still()) { pane.animate([{ transform: 'translate(12px,-5px) scale(1.03)' }, { transform: 'translate(-7px,3px)', offset: 0.35 }, { transform: 'translate(3px,-1px)', offset: 0.65 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' }); shard.animate([{ transform: 'translate(22px,6px)' }, { transform: 'none' }], { duration: 420, easing: EASE }); face.box.animate([{ transform: 'scale(1.3)' }, { transform: 'scale(1.17)' }], { duration: 420, easing: EASE, fill: 'both' }); } flash.animate([{ opacity: 0.42 }, { opacity: 0 }], { duration: 190, easing: 'ease-out' }); });
         now.away = later(ms + time.hold, fold);
       } else { later(early, () => void now.small.set(now.id, 'effort')); clearTimeout(now.back); now.back = later(ms + time.grit, () => void now.small.set(now.id, 'calm')); }
     },

@@ -144,7 +144,7 @@ export function createGreeter({ lines, allowed, bar, walkable, people, busy, nex
     frame, pose, answer,
     dismiss() { if (visit?.name === 'wait' && visit.held === undefined) ignore(); }, // 點旁邊
     hold(ms) { if (visit?.name !== 'wait') return false; visit.held = now() + ms; return true; }, // 再留幾毫秒（從現在算，可以一直續）；0＝可以走了。結束時會呼叫 bar.close()
-    act(face, act, text) { if (visit?.name !== 'wait' || visit.held === undefined) return false; if (face !== null) emo(visit.q, face); say(visit.q, text); visit.play = { at: now(), act }; return true; }, // 聊天中：冒表情、頭上說一句、動一下
+    act(face, act, text) { if (visit?.name !== 'wait' || visit.held === undefined) return false; if (face !== null) emo(visit.q, face); if (text) say(visit.q, text); visit.play = { at: now(), act }; return true; }, // 聊天中：冒表情、頭上說一句、動一下
     enter() { visit = list = null; ignored = 0; spot = null; due = now() + between(rules.first); }, // 進城
     leave() { if (visit) { visit.q.guest = null; bar.close(); } visit = list = null; due = Infinity; },
     drop(q) { if (visit?.q === q) { bar.close(); q.guest = null; visit = null; later(); } }, // 他被收掉了（傳送、重連）
