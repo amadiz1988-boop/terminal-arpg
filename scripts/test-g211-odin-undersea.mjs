@@ -1,0 +1,122 @@
+// G8L-211 海底洞窟（odin-undersea*.mjs；使用者看過 sky3、sky4 樣片）。純規則＋拿 Legacy 真的原文驗著色器錨點＋假 gl 走一次進圖、每格、離圖。
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { groundVsFill, modelGlslFill } from './gen-odin-rbl-bundle.mjs';
+import * as G from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { worldAnimated, worldGround, worldModels } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
+import { underseaShaders } from '../ops/ro-stack/dashboard/odin-undersea-glsl.mjs';
+import { KIND, LIFE, WHO, createLife, mixDepth, roofGrid } from '../ops/ro-stack/dashboard/odin-undersea-life.mjs';
+import { SEE_SIZE, UNIT, createDrawer } from '../ops/ro-stack/dashboard/odin-undersea-draw.mjs';
+import { readWater, waterUrl } from '../ops/ro-stack/dashboard/odin-water-pack.mjs';
+import { LOOK, UNDERSEA, installUndersea, placesOf, underseaOn } from '../ops/ro-stack/dashboard/odin-undersea.mjs';
+import { GFX } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { KNOBS } from '../ops/ro-stack/dashboard/odin-balance.mjs';
+import { ownSky } from '../ops/ro-stack/dashboard/odin-water.mjs';
+
+const seeded = (seed = 7) => () => { seed = seed * 16807 % 2147483647; return seed / 2147483647; };
+const store = (v = null) => ({ v, getItem() { return this.v; }, setItem(_, x) { this.v = x; } });
+
+test('開關：預設關；?undersea=new 打開並記住；?undersea=old 退回', () => {
+  const s = store(); assert.equal(underseaOn('', s), UNDERSEA.on); assert.equal(UNDERSEA.on, false); assert.equal(underseaOn('?undersea=new', s), true); assert.equal(underseaOn('', s), true, 'remembered'); assert.equal(underseaOn('?undersea=old', s), false); assert.equal(underseaOn('', s), false);
+});
+
+// ---- 生物 ----
+test('排班：二十分鐘裡同時最多兩隻、同一種不連著來、抹香鯨在場時只有小魚群作伴、三層都有鯨魚、路線連續不跳', () => {
+  for (const depth of [0, 0.5, 1]) {
+    const life = createLife({ depth, random: seeded(11 + depth * 10) }), out = new Float32Array(48), who = new Set(), seen = []; let was = new Map();
+    for (let t = 0; t < 1200; t += 0.05) {
+      const crowd = life.frame(t, [100, 100], 0, out, { over: 1 }); assert.ok(crowd.length <= 2); const now = new Map(crowd.map(c => [c, [c.x, c.z, c.a]]));
+      for (const [c, p] of now) { who.add(c.kind); if (!was.has(c)) { seen.push(c.kind); assert.ok(c.a < 0.01, 'fades in'); } else { const q = was.get(c); assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.3); assert.ok(Math.abs(p[2] - q[2]) < 0.05); } } was = now;
+      if (crowd.some(c => c.kind === 'whale')) for (const c of crowd) assert.ok(c.kind === 'whale' || seen.at(-1) === 'whale' || c.K.many, c.kind);
+      for (const v of out) assert.ok(Number.isFinite(v));
+    }
+    assert.ok(who.has('whale'), `depth ${depth}`); for (const k of who) assert.ok(k === 'whale' || WHO[depth * 2].list.includes(k)); assert.ok(seen.length > 25, `${seen.length}`); for (let i = 1; i < seen.length; i++) assert.notEqual(seen[i], seen[i - 1]);
+  }
+});
+test('高塔：路上有東西比牠高就換路或游高；每一趟、每一刻都在塔頂上面；真的過不去就不派，過幾秒再試', () => {
+  const towers = [[108, 100, 9], [90, 112, 14], [100, 88, 7], [120, 120, 20]], roof = (x, z, r) => Math.max(0, ...towers.filter(([a, b]) => Math.hypot(a - x, b - z) < 3 + r).map(q => q[2]));
+  let trips = 0, lifted = 0; for (let n = 0; n < 120; n++) { const life = createLife({ depth: 0, random: seeded(n + 1), roof }), kind = ['manta', 'turtle', 'whale', 'school', 'jelly'][n % 5], c = life.send(kind, [100, 100], 0); if (!c) continue; trips++; if (c.lift > 0) lifted++; assert.ok(-c.y <= c.K.h[1] + LIFE.room);
+    for (let t = 0; life.crowd.includes(c) && t < 60; t += 0.1) { life.frame(t, null, 0, new Float32Array(48)); const top = roof(c.x, c.z, 0); assert.ok(-c.y > top + 0.3, `${kind} ${-c.y} over ${top}`); } }
+  assert.ok(trips > 90, `${trips}`); assert.ok(lifted > 0);
+  const wall = createLife({ depth: 0, random: seeded(3), roof: () => 40 }); assert.equal(wall.send('manta', [0, 0], 0), null); for (let t = 0; t < 200; t += 0.1) assert.equal(wall.frame(t, [0, 0], 0, new Float32Array(48)).length, 0);
+});
+test('屋頂表：模型頂點最高的那一點蓋住它附近；沒有模型的地方＝地面', () => {
+  const v = new Float32Array(18); v.set([10, -12, 10], 0); v.set([30, -3, 30], 9); const top = roofGrid({ width: 40, height: 40, vertices: v, ground: () => 1 });
+  assert.equal(top(10, 10), 12); assert.equal(top(13, 10, 1), 12); assert.equal(top(30, 30), 3); assert.equal(top(22, 10), 1); assert.equal(top(-50, -50), -Infinity);
+});
+test('平衡器：第 1 級剩一隻（多的淡掉不是消失）、微粒減半；第 2 級生物、影子、光紋收掉；第 3 級整套退回', () => {
+  assert.deepEqual([KNOBS.sealife, KNOBS.seacast, KNOBS.undersea], [[1, 0.5, 0, 0, 0], [1, 1, 0, 0, 0], [1, 1, 1, 0, 0]]);
+  const life = createLife({ depth: 0, random: seeded(5) }), out = new Float32Array(48); life.send('manta', [0, 0], 0); life.send('turtle', [0, 0], 0); let t = 0; for (; t < 12; t += 0.05) life.frame(t, null, 0, out, { over: 0.9 }); const [, second] = life.crowd; assert.equal(second.a, 1); assert.ok(out[5] > 0.8);
+  let last = 1; for (let i = 0; i < 80; i++) { t += 0.05; life.frame(t, null, 0, out, { over: 0, most: 1 }); if (life.crowd.includes(second)) { assert.ok(last - second.a < 0.06, 'fades'); last = second.a; } } assert.equal(life.crowd.length, 1); assert.equal(out[5], 0, 'no shadow'); for (let i = 0; i < 80; i++) { t += 0.05; life.frame(t, null, 0, out, { over: 0, most: 0 }); } assert.equal(life.crowd.length, 0, '第 2 級一隻都不留');
+  const deep = createLife({ depth: 1, random: seeded(5) }); deep.send('squid', [0, 0], 0); for (t = 0; t < 10; t += 0.05) deep.frame(t, null, 0, out, { over: 0 }); assert.ok(out[5] < 0, '會發光的：影子濃度是負的'); assert.equal(KIND.squid.glow > 0, true);
+  assert.equal(mixDepth([1, 3, 7], 0.25), 2); assert.deepEqual(mixDepth([[1, 2], [3, 4], [5, 6]], 1), [5, 6]);
+});
+
+// ---- 著色器 ----
+const vendor = async (file, fill = s => s) => (await import(`data:text/javascript;base64,${Buffer.from(fill(readFileSync(new URL(`../ops/ro-stack/dashboard/vendor/rbl/Renderer/${file}`, import.meta.url), 'utf8'))).toString('base64')}`)).default;
+const model = n => [`Effects/Shaders/GLSL/Models.${n}.raw.js`, s => modelGlslFill(`Renderer/Effects/Shaders/GLSL/Models.${n}.raw.js`, s)];
+function samplers(source) { // 同 test-g211-odin-gfx-world.mjs：從 main 走得到的函式裡用到幾張貼圖
+  const s = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, ''), size = new Map(), body = new Map(), words = t => new Set(t.split(/[^A-Za-z0-9_]+/)), seen = new Set(), go = ['main']; let text = '';
+  for (const m of s.matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?[iu]?sampler\w+\s+([^;]+);/g)) for (const n of m[1].split(',')) { const [, name, k] = /(\w+)\s*(?:\[\s*(\d+)\s*\])?/.exec(n.trim()); size.set(name, k ? Number(k) : 1); }
+  for (const m of s.matchAll(/\b\w+\s+(\w+)\s*\([^(){};]*\)\s*\{/g)) { let d = 1, i = m.index + m[0].length; for (; d && i < s.length; i++) d += s[i] === '{' ? 1 : s[i] === '}' ? -1 : 0; body.set(m[1], (body.get(m[1]) ?? '') + s.slice(m.index + m[0].length, i)); }
+  while (go.length) { const f = go.pop(); if (seen.has(f)) continue; seen.add(f); const b = body.get(f) ?? '', w = words(b); text += b; for (const n of body.keys()) if (w.has(n)) go.push(n); }
+  const w = words(text); return [...size].reduce((n, [name, k]) => n + (w.has(name) ? k : 0), 0);
+}
+test('著色器：有光影包、沒有光影包都接得上每一個錨點；手機一支最多 16 張圖；沒水的時候走原廠那一行', async () => {
+  const [gVs, gFs, mVs, mFs, aFs, sVs, sFs] = await Promise.all([vendor('Map/Ground.vs.raw.js', groundVsFill), vendor('Map/Ground.fs.raw.js'), vendor(...model('vs')), vendor(...model('fs')), vendor('Map/AnimatedModels.fs.raw.js'), vendor('SpriteBatch.vs.raw.js'), vendor('SpriteBatch.fs.raw.js')]);
+  const plain = { ground: G.injectGround(gVs, gFs), models: { vs: G.injectModelsVs(mVs), fs: G.injectModels(mFs) }, anim: { vs: '', fs: G.injectAnimated(aFs) } }, packed = { ground: worldGround(plain.ground), models: worldModels(plain.models), anim: worldAnimated({ vs: await vendor('Map/AnimatedModels.vs.raw.js'), fs: plain.anim.fs }) };
+  const count = {}; for (const [set, S] of Object.entries({ plain, packed })) for (const kind of ['ground', 'models', 'anim']) {
+    const p = S[kind], [v, f] = underseaShaders(kind, p.vs, p.fs), why = `${set} ${kind}`; assert.notEqual(f, p.fs, why); count[why] = samplers(f); assert.ok(count[why] <= 16, `${why}: ${count[why]}`);
+    assert.match(f, /if \(uwA\.x > 0\.0\) \{ vec4 uwIn = fragColor; if \(uwA\.x < 1\.0\) fragColor\s*= mix\([^;]+; vec3 uwOut = fragColor\.rgb; fragColor = uwIn; fragColor\.rgb = mix\(uwOut, uwWater\([^;]+, uwA\.x\); \} else fragColor\s*= mix/, why); assert.match(f, /fragColor\.rgb = uwBed\(fragColor\.rgb/, why); assert.equal(f.split('uniform UW {').length, 2, why); assert.ok(!f.includes('undefined'));
+    if (kind === 'ground') { assert.match(f, /uPosterize && uwA\.x < 0\.5/); assert.match(f, /float uwl = dot\(lightmap/); assert.equal(v, p.vs); } else assert.match(f, /uwCoral\((uwBase|g211Base)/, why);
+    if (kind === 'models') { assert.ok(v.includes('float lag = h * 0.75'), 'water weed'); assert.ok(!f.includes('texture(uG211Noise, xz'), 'cloud shade is a constant'); assert.ok(f.includes('0.294')); assert.ok(!f.includes('texelFetch(uG211Win')); }
+  }
+  assert.ok(count['packed models'] <= 14, JSON.stringify(count));
+  const s = G.injectSpriteBatch(sVs, sFs, true, true), [sv, sf] = underseaShaders('sprite', s.vs, s.fs); assert.equal(sv, s.vs); assert.match(sf, /uwBody\(fragColor\.rgb/); assert.ok(samplers(sf) <= 16);
+  assert.deepEqual(underseaShaders(null, 'v', 'void main() {}'), ['v', 'void main() {}']); assert.deepEqual(underseaShaders('ground', 'v', 'unknown'), ['v', 'unknown'], '原廠改版接不上：照原本的');
+});
+
+// ---- 進圖、每格、離圖（假 gl 記帳）----
+const block = 4 * 4 * 2, sheet = (name, n = 1) => ({ name, w: 4, h: 4, n, levels: 1, block: 0, ch: 2, repeat: 1, aniso: 1 });
+function packOf(data, sheets) { const h = Buffer.from(JSON.stringify({ v: 1, data, sheets })), at = Math.ceil((4 + h.length) / 16) * 16, b = Buffer.alloc(at + sheets.reduce((n, s) => n + block * s.n, 0), 1); b.writeUInt32LE(h.length); h.copy(b, 4); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }
+const ENTRY = { depth: 1, lamps: [[0, -20, 0, 80, 0.1, 0.2, 0.2]], racks: [[25, -5, 25]], vents: [[10, 0, 10], [-10, 0, 5]] };
+const PACKS = () => [packOf({ iz_dun05: ENTRY }, [sheet('slope'), sheet('life')]), packOf(null, [sheet('caustic', 2)])];
+function ledger() { // 建了幾個、刪了幾個；綁定查得到
+  const live = new Map(), calls = [], programs = [], make = k => () => { const o = { k }; live.set(o, k); return o; }, drop = o => { live.delete(o); }, on = new Set(['BLEND', 'DEPTH_TEST']);
+  const base = { canvas: { width: 390, height: 844 }, getExtension: () => null, getParameter: k => (k === 'VIEWPORT' ? [0, 0, 390, 844] : k === 'BLEND_SRC_RGB' ? 'SRC_ALPHA' : k === 'BLEND_DST_RGB' ? 'ONE_MINUS_SRC_ALPHA' : k === 'DEPTH_WRITEMASK' ? true : null), isEnabled: k => on.has(k), getUniformBlockIndex: p => (p.ub ? 0 : 0xffffffff), isProgram: p => live.has(p), getAttribLocation: () => 0, getUniformLocation: () => ({}) };
+  for (const k of ['Texture', 'Buffer', 'Framebuffer', 'VertexArray']) { base[`create${k}`] = make(k); base[`delete${k}`] = drop; } base.deleteProgram = drop;
+  const gl = new Proxy(base, { get: (o, k) => (k in o ? o[k] : typeof k === 'string' && /^[A-Z0-9_]+$/.test(k) ? k : (...a) => { calls.push([k, ...a]); }), set: (o, k, v) => { o[k] = v; return true; } });
+  const WebGL = { createShaderProgram: (g, v, f) => { const p = { k: 'Program', ub: f.includes('uwA') || v.includes('uwA'), uniform: new Proxy({}, { get: (_, n) => (typeof n === 'string' && !n.endsWith('[0]') && (n !== 'uwCau' || p.reads) ? { n, p } : undefined) }) }; p.reads = f.includes('uniform sampler2DArray uwCau') || f.includes('uniform highp sampler2DArray uwCau'); programs.push(p); live.set(p, 'Program'); return p; } };
+  return { gl, WebGL, live, calls, programs, kinds: () => [...live.values()].sort().join() };
+}
+const until = async (ok, n = 200) => { for (; n-- && !ok();) await new Promise(r => setTimeout(r, 1)); assert.ok(ok(), 'in time'); };
+function game({ packs = PACKS, amount = { sealife: 1, seacast: 1, undersea: 1 } } = {}) {
+  const L = ledger(), log = [], me = { objecttype: 0, position: [50, 50, 0], direction: 0 }, light = { diffuse: [0.5, 0.5, 0.5], ambient: [0.3, 0.3, 0.3], env: new Float32Array([0.6, 0.6, 0.6]) }, fog = { use: false, exist: false, near: 1, far: 2 }, fogs = [], urls = [], TYPE = { HEAL: 1, SP: 2, MISS: 4, CRIT: 8 };
+  const o = { Sky: { render: () => log.push('sky') }, Water: { render: () => log.push('water') }, EffectManager: { spam: p => log.push(`spam ${p.effectId}`) }, Damage: { TYPE, render: (...a) => { log.push('damage'); fogs.push(a[3].use); }, add: () => log.push('hit') }, Models: { init: () => log.push('models') }, EntityManager: { forEach: f => f(me) }, Altitude: { width: 100, height: 100, getCellHeight: () => 0 }, MapRenderer: { light } };
+  const sea = installUndersea({ gl: L.gl, WebGL: L.WebGL, ...o, hero: () => me, amount: k => amount[k], random: seeded(3), fetchPack: async (entry, astc) => { urls.push(waterUrl(entry, astc)); const p = packs(); return readWater(p[entry.file === 'undersea' ? 0 : 1]); } });
+  let t = 1000; const mv = Float32Array.from([1, 0, 0, 0, 0, 0.7, 0.7, 0, 0, -0.7, 0.7, 0, -50, 20, -60, 1]), pr = Float32Array.from([2, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -1, 0]);
+  const frame = () => { t += 16; fog.use = false; sea.step({ modelView: mv, projection: pr, fog, env: {}, state: { sky: true }, level: 1, t }); o.Sky.render(L.gl, mv, pr, fog, t); o.Water.render(L.gl, mv, pr, fog, light, t); o.Damage.render(L.gl, mv, pr, fog, t); };
+  return { ...L, ...o, sea, log, light, fog, fogs, urls, frame, amount, me, advance: ms => { t += ms; } };
+}
+test('進圖 → 每格 → 第 3 級慢慢淡回原廠 → 離圖：東西全部放掉、燈光與霧還原；陸地上什麼都不多做', async () => {
+  const g = game(), dry = g.kinds(); assert.equal(dry, 'Buffer', '平常只有那一塊 448 位元組的參數'); g.frame(); assert.deepEqual(g.log.splice(0), ['sky', 'water', 'damage']); assert.equal(g.light.diffuse[0], 0.5); assert.equal(g.sea.wind(0.3), 0.3);
+  g.sea.enter('iz_dun05'); assert.equal(g.sea.busy(), true); g.frame(); assert.deepEqual(g.log.splice(0), ['sky', 'water', 'damage'], '素材還沒到：照原廠'); await until(() => !g.sea.busy()); assert.equal(g.sea.diagnostics().error, null); assert.equal(g.urls.length, 2);
+  for (const p of g.programs.filter(p => p.reads)) assert.ok(g.calls.some(c => c[0] === 'uniform1i' && c[1].p === p && c[1].n === 'uwCau' && c[2] === UNIT.caustic), '讀光紋的每一支（玻璃那支沒有參數塊）都要指好格子，不然讀到別人的圖');
+  g.calls.length = 0; g.frame(); assert.deepEqual(g.log.splice(0), ['damage'], '天空、水面換成自己的'); assert.equal(g.fogs.at(-1), false, '數字不進水'); assert.equal(ownSky, true); assert.equal(g.fog.exist, true); assert.notEqual(g.light.diffuse[0], 0.5); assert.equal(g.sea.wind(0.3), LOOK.wind); assert.equal(g.sea.flat, true);
+  const ub = g.calls.find(c => c[0] === 'bufferSubData' && c[1] === 'UNIFORM_BUFFER')[3]; assert.equal(ub.length * 4, UNDERSEA.bytes); assert.equal(ub[0], 1); assert.ok(ub.every(Number.isFinite)); assert.equal(g.calls.some(c => /^(getParameter|isEnabled|getUniformBlockIndex|readPixels|copyTex|compile)/.test(c[0])), false);
+  g.EffectManager.spam({ effectId: 109 }); g.EffectManager.spam({ effectId: 44 }); assert.deepEqual(g.log.splice(0), ['spam 44']); g.Damage.add(10, g.me, 0, null, 8); g.frame(); assert.equal(g.sea.diagnostics().pops >= 1, true, '打中冒泡');
+  const o = { mapLights: ['town'], night: 0, t: 100, fires: GFX.torch }, lit = g.sea.lamps(o); assert.equal(lit.mapLights.length, 2); assert.equal(lit.night, 1); assert.deepEqual(lit.mapLights.map(l => g.sea.keeps(l)), [true, false], '火把架沒有烘進光影包：照樣即時算');
+  g.amount.undersea = 0; let last = g.light.diffuse[0]; for (let i = 0; i < 40; i++) { g.frame(); const d = g.light.diffuse[0], u = g.calls.findLast(c => c[0] === 'bufferSubData' && c[1] === 'UNIFORM_BUFFER')[3][0]; assert.ok(Math.abs(d - last) < 0.02 && d >= last && u > 0 && u <= 1, `淡出第 ${i} 格`); last = d; } assert.equal(ownSky, false, '淡的時候原廠天空墊在底下'); g.log.length = 0; g.frame(); assert.deepEqual(g.log.splice(0), ['sky', 'water', 'damage']); assert.equal(g.fog.exist, true); const mid = g.sea.lamps(o); assert.ok(mid.night > 0 && mid.night < 1 && mid.fires.gain > LOOK.hand.gain && mid.fires.gain < GFX.torch.gain);
+  for (let i = 0; i < 160; i++) g.frame(); g.log.length = 0; g.frame(); assert.deepEqual(g.log.splice(0), ['sky', 'water', 'damage']); assert.equal(g.light.diffuse[0], 0.5); assert.equal(g.light.env[0], Math.fround(0.6)); assert.equal(g.fog.exist, false); assert.equal(ownSky, false); assert.equal(g.sea.lamps(o), o);
+  g.amount.undersea = 1; g.frame(); g.frame(); assert.ok(g.sea.diagnostics().part < 0.05, '回來也用淡的'); for (let i = 0; i < 170; i++) g.frame(); assert.equal(g.sea.diagnostics().part, 1); g.sea.leave(); assert.equal(g.kinds(), dry, '離開地圖 0 件'); assert.deepEqual([...g.light.diffuse, g.fog.near], [0.5, 0.5, 0.5, 1]); assert.equal(ownSky, false); assert.equal(g.sea.diagnostics().bound, 0);
+});
+test('素材沒有或壞掉：照原廠，不卡在載入；載到一半離開：收乾淨；換了新的 WebGL 環境：參數先補回來再重載', async () => {
+  const bad = game({ packs: () => [new ArrayBuffer(8), new ArrayBuffer(8)] }); bad.sea.enter('iz_dun03'); await until(() => !bad.sea.busy()); assert.ok(bad.sea.diagnostics().error); bad.frame(); assert.deepEqual(bad.log, ['sky', 'water', 'damage']); assert.equal(bad.kinds(), 'Buffer');
+  const quick = game(); quick.sea.ahead('iz_dun05'); quick.sea.enter('iz_dun05'); assert.equal(quick.urls.length, 2, '先抓的那一份直接用'); await new Promise(r => setTimeout(r, 2)); quick.sea.leave(); await new Promise(r => setTimeout(r, 60)); assert.equal(quick.kinds(), 'Buffer'); assert.equal(quick.sea.busy(), false);
+  const g = game(); g.sea.enter('iz_dun05'); await until(() => !g.sea.busy()); g.frame(); g.calls.length = 0; g.live.clear(); g.sea.lost(); assert.ok(g.calls.some(c => c[0] === 'bindBufferBase'), '人物的著色器少了它整個畫不出來'); assert.equal(g.sea.busy(), true); await until(() => !g.sea.busy()); g.log.length = 0; g.frame(); assert.deepEqual(g.log, ['damage']);
+});
+test('素材包與位置：短了就不收；RSW 座標換成世界座標；貼圖格不撞', () => {
+  const [a] = PACKS(), p = readWater(a); assert.deepEqual(Object.keys(p.sheets), ['slope', 'life']); assert.deepEqual(p.data.iz_dun05, ENTRY); assert.throws(() => readWater(a.slice(0, a.byteLength - 1)), /bytes/); assert.match(waterUrl(UNDERSEA.pack, true), /gfx-bake\/undersea\.bin\?v=[0-9a-f]{12}$/); assert.match(waterUrl(UNDERSEA.pack, false), /undersea-pc\.bin\?v=[0-9a-f]{12}$/);
+  const { all, vents } = placesOf(ENTRY, 100, 100); assert.deepEqual(all[0].p, [55, -2.9, 55]); assert.equal(all[0].rack, true); assert.deepEqual(all[1].p, [50, -4, 50]); assert.equal(vents.length, 2); assert.notEqual(UNIT.see, UNIT.caustic); assert.deepEqual([...SEE_SIZE], [180, 128]); assert.equal(typeof createDrawer, 'function');
+});
