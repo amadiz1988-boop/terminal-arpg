@@ -2,12 +2,22 @@
 // R41 整合（12/15）：test-g211-odin-gfx.mjs 合併 rain／weather／glass 後超過 800 行（structure-budget），原樣搬出、兩檔共用（test-g211-odin-gfx-rain.mjs）。
 import { installGfx } from '../../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { injectGround } from '../../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { lensOf, rainField } from '../../ops/ro-stack/dashboard/odin-gfx-rain.mjs';
 import groundVs from '../../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.vs.raw.js';
 import groundFs from '../../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.fs.raw.js';
 import modelsFs from '../../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.fs.raw.js';
 import modelsVs from '../../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
 import spriteFs from '../../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.fs.raw.js';
 import spriteVs from '../../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.vs.raw.js';
+
+// 鏡頭（Legacy 世界座標：y 往下為正；eye＝[x, 離地, z]；yaw 0 往北看、pitch 負的往下看，度）→ { view, proj }。雨要真的鏡頭才知道鋪在哪裡（odin-gfx-rain.mjs lensOf）。
+export function camera({ eye: [x, up, z], yaw = 0, pitch = -50, fov = 15, aspect = 390 / 844 }) {
+  const a = yaw * Math.PI / 180, b = pitch * Math.PI / 180, F = 1 / Math.tan(fov * Math.PI / 360), E = [x, -up, z], dot = v => v[0] * E[0] + v[1] * E[1] + v[2] * E[2];
+  const r = [Math.cos(a), 0, Math.sin(a)], u = [Math.sin(a) * Math.sin(b), -Math.cos(b), -Math.cos(a) * Math.sin(b)], k = [Math.sin(a) * Math.cos(b), Math.sin(b), -Math.cos(a) * Math.cos(b)]; // 右、上、往後
+  return { view: new Float32Array([r[0], u[0], k[0], 0, r[1], u[1], k[1], 0, r[2], u[2], k[2], 0, -dot(r), -dot(u), -dot(k), 1]), proj: new Float32Array([F / aspect, 0, 0, 0, 0, F, 0, 0, 0, 0, -1.001, -1, 0, 0, -1, 0]) };
+}
+// 這個鏡頭下，n 滴實際畫幾滴（畫面越窄越少，rainField share）
+export const rainCount = (cam, n) => Math.round(n * rainField(lensOf(cam.view, cam.proj), () => 0).share);
 
 // ---- 假 gl＋假 Legacy 物件 ----
 export function fakeGl() {
@@ -32,8 +42,9 @@ export function rig({ performanceMode = false, compileFails = false, io = {}, in
   const gfx = install({ gl, WebGL, Ground, EffectManager, EntityManager: { forEach() {} }, Entity, Altitude: { getCellHeight: () => 0 }, PostProcess,
     GraphicsSettings: { performanceMode }, MapRenderer: { currentMap: 'prt_fild08.gat' }, sources, enabled: () => settings.enabled, now: () => t, fetchJson: async () => ({ maps: {} }), ...io });
   const programs = { ground: WebGL.createShaderProgram(gl, groundVs, groundFs), sprite: WebGL.createShaderProgram(gl, spriteVs, spriteFs) };
-  const frame = (ms = 16.7) => { t += ms; Ground.render(gl, new Float32Array(16), new Float32Array(16), null, null, { direction: [-0.5, -0.707, -0.5] }); };
-  return { gl, on, calls, u1f, u3f, u4f, tex, WebGL, gfx, Entity, Ground, PostProcess, EffectManager, programs, settings, frame, mods: () => mods, advance: ms => { t += ms; } };
+  const cam = camera({ eye: [10, 48, -30], aspect: 2 });
+  const frame = (ms = 16.7) => { t += ms; Ground.render(gl, cam.view, cam.proj, null, null, { direction: [-0.5, -0.707, -0.5] }); };
+  return { gl, on, calls, u1f, u3f, u4f, tex, WebGL, gfx, Entity, Ground, PostProcess, EffectManager, programs, settings, frame, fewer: n => rainCount(cam, n), mods: () => mods, advance: ms => { t += ms; } };
 }
 
 // 特效層：清單與每格的呼叫順序照原廠（EffectManager.js:410 add、:515 beforeRender、:570 render、:582 free、:590 afterRender、:594 類別 free）。
