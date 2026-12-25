@@ -129,7 +129,7 @@
           "attack": 0,
           "defense": 0,
           "slots": 0,
-          "description": "天翼之鍊的怪物卡片。\n由黃金蠍、劇毒的黃金蠍掉落。\n用途之後開放。"
+          "description": "輔助\n天翼之鍊的怪物卡片。\n由黃金蠍、劇毒的黃金蠍掉落。\n用途之後開放。"
         }
       ],
       "zeny": [
@@ -267,7 +267,7 @@
           "attack": 0,
           "defense": 0,
           "slots": 0,
-          "description": "天翼之鍊的怪物卡片。\n由沙漠鴨戰士掉落。\n用途之後開放。"
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由沙漠鴨戰士掉落。\n用途之後開放。"
         }
       ],
       "zeny": [
@@ -405,7 +405,7 @@
           "attack": 0,
           "defense": 0,
           "slots": 0,
-          "description": "天翼之鍊的怪物卡片。\n由蜥蜴人、粗暴的蜥蜴人掉落。\n用途之後開放。"
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由蜥蜴人、粗暴的蜥蜴人掉落。\n用途之後開放。"
         }
       ],
       "zeny": [
@@ -450,7 +450,7 @@
           "attack": 0,
           "defense": 0,
           "slots": 0,
-          "description": "天翼之鍊的怪物卡片。\n由沙漠鴨戰士掉落。\n用途之後開放。"
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由沙漠鴨戰士掉落。\n用途之後開放。"
         }
       ],
       "zeny": [
@@ -681,7 +681,7 @@
           "attack": 0,
           "defense": 0,
           "slots": 0,
-          "description": "天翼之鍊的怪物卡片。\n由毀滅芙莉塔掉落。\n用途之後開放。"
+          "description": "被動\n天翼之鍊的怪物卡片。\n由毀滅芙莉塔掉落。\n用途之後開放。"
         }
       ],
       "zeny": [
