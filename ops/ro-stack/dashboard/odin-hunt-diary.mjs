@@ -13,10 +13,10 @@ const ACTION = 'immersive_hunt_diag', MOST = 8000; // MOST：一份最多幾個�
 // R120：bake、astc＝當下的光影、貼圖是新（1）是舊（0），level 那幾筆也有；wMain＝最慢那格主程式自己花幾毫秒（小＝不是我們的程式卡的）
 // 12/25 變熱：keys＝全螢幕圓鈕的毛玻璃由畫布畫（1）還是瀏覽器糊（0）、dry＝那一刻玻璃直接疊在畫面上（下雨、有霧時照舊＝0）、cut＝地圖三刀開了幾刀。記的都是真的用到的，不是開關
 const PACE = Object.freeze({ least: 300, mostMs: 300000, capMs: 100, crowd: 12 }), QUOTA = { level: DIARY.levels, pace: [0, 6], warm: [2, 6], fxprobe: [0, 3], skip: [2, 3] }; // QUOTA：有自己位子的（最早幾筆＋最近幾筆），不佔水位那 20 筆
-// warm（12/25 手機變熱）：開頁後每滿 3 分鐘一筆（最後不滿的不記），這 3 分鐘每格平均隔多久、60 格幾成、主程式幾毫秒；越後面越久＝手機開始降速。只把上面 10 秒一小段的數字加起來，每格不多做事。不分地圖與模式，所以要停在同一種畫面才比得準
-const WARM = 180;
 // 瀏覽器自己的無害提示（格子大小量到一半又變，下一格補量），不是程式錯；紀錄不收，報表也不當成當機原因
 export const harmless = msg => String(msg ?? '').startsWith('ResizeObserver loop ');
+// warm（12/25 手機變熱）：開頁後每滿 3 分鐘一筆（最後不滿的不記），這 3 分鐘每格平均隔多久、60 格幾成、主程式幾毫秒；越後面越久＝手機開始降速。只把上面 10 秒一小段的數字加起來，每格不多做事。不分地圖與模式，所以要停在同一種畫面才比得準
+const WARM = 180;
 export const band = ms => (ms < 25 ? 0 : ms < 41.7 ? 1 : ms < 58.3 ? 2 : 3); // 16.7、33.3、50 毫秒、更久：分界取兩個節奏的中間
 // 這一格比上一格多了什麼：p 編了幾支程式、t 建了幾張貼圖、m 多傳幾 MB、L 還在載圖；x＝沒看到特別的事。a、b：前後兩格的 { prog, tex, bytes }
 export const causeOf = (a, b, loading) => [['p', b.prog - a.prog], ['t', b.tex - a.tex], ['m', Math.round((b.bytes - a.bytes) / 104857.6) / 10]].filter(([, v]) => v > 0).map(([k, v]) => k + v).join('') + (loading ? 'L' : '') || 'x';

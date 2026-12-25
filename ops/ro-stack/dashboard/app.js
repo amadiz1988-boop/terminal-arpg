@@ -1188,6 +1188,8 @@ const combatLogReady = import('/combat-log-push.mjs?v=g285-v1').then(({ createCo
   lineForEvent: event => combatEventLine(event, {
     monsterName: id => monsterDisplayName('', id),
     itemName: id => localizedItemDisplayName({ itemId: id }),
+    // 技能中文名用技能音效的同一份表（約 110 KB，打出第一個技能才抓一次；抓到以前那一行只寫「技能」）
+    skillName: id => { if (!globalThis.roOdinSkillTables) void import('/odin-skill-tables.generated.js').catch(() => {}); return globalThis.roOdinSkillTables?.names?.[id] ?? ''; },
   }),
   // G8L-211 W4: the page's one combat-timeline; LOG rows land on its logRow cues, sound and numbers on the others.
   timing: { profile: (entity, facts) => combatActorProfile(entity, facts),
@@ -1199,7 +1201,7 @@ function shouldRenderPlayerLog(line) {
   const text = String(line ?? '');
   if (/^You are now job level |Job (?:Level|Lv)|職業等級/i.test(text)) return false; // 職業等級已不給玩家看（12/24）：不列、不響、不跳升級膠囊
   if (/^(?:鎖定 |You are now attacking |Attacking |Dropping target |Can't reach or damage target|Routing towards Monster |Calculating route to .*attack)/i.test(text)) return false;
-  if (!/^(?:攻擊 |You attack Monster )/i.test(text)) return true;
+  if (!/^(?:攻擊 |技能 |You attack Monster )/i.test(text)) return true;
   const damage = damageEvent(text);
   return Boolean(damage && Number(damage.total) > 0);
 }
@@ -1352,7 +1354,7 @@ let odinEyeMaintFlag = false;
 // the fallback. One load for both callers; a load that gave no stage is asked again by the next open intent.
 let odinRblLoad = null;
 function loadOdinRblStage() {
-  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=da931c5e4e3b')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
+  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=b30550cbdbcc')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
     : Promise.all([Promise.resolve(globalThis.roOpeningPreload?.stage()).then(() => import('./odin-rbl-bundle/odin-rbl-stage.js')).catch(() => import('./odin-rbl-stage.mjs')), import('./lobby-stage.mjs')]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => (index.guardians ? lobby.currentGuardian() : null) ?? null, exploring: () => odinExploreField?.allowed === true,
       audioContext: pageAudioContext, volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
@@ -3739,6 +3741,36 @@ function worldMapFarmRouteText(routed, name) { // a supply journey's next destin
   const key = routed?.routeReason === 'NEXT_DESTINATION_SET' ? 'NEXT_DESTINATION_SET' : route === 'SUPPLY' ? 'SUPPLY' : route === 'START' ? 'START' : 'TRAVEL';
   return words[key].replace('{name}', () => name);
 }
+// D9（使用者定）：傳送冷卻中按出發，伺服器等到冷卻完才走；回條帶著冷卻到幾點（receipt.cooldownUntil，伺服器秒），這段時間告訴玩家還要幾秒。
+// 只用推來的回條與狀態，秒數在本機數（伺服器時鐘）；時間到、換了圖、停止掛機或換了角色就收掉。角色狀態照樣只寫「掛機中」。
+let closeFarmWait = () => {};
+function showFarmWait(row) {
+  const charId = Number(lastState?.character?.charId), receipt = row?.receipt;
+  if (!receipt?.route || Number(row.charId) !== charId) return;
+  closeFarmWait();
+  const until = receipt.route === 'TRAVEL' && globalThis.StateDelta.commands.outcome(row) !== 'REJECTED' ? receipt.cooldownUntil : null;
+  const from = pushedPlayerView().currentMap, home = $('#game .combat-window');
+  if (!Number.isSafeInteger(until) || !home) return;
+  const note = document.createElement('div');
+  note.className = 'farm-wait-note';
+  note.setAttribute('role', 'timer');
+  let farmWaitTimer = null, farming = false;
+  const close = () => { clearInterval(farmWaitTimer); pushedStateWaiters.delete(tick); note.remove(); closeFarmWait = () => {}; };
+  const tick = () => {
+    const { currentMap, phase } = pushedPlayerView();
+    farming ||= phase === 'AUTO_FARM';
+    const left = globalThis.StateDelta.teleportCooldownLeft({ teleportAvailableAt: until }) ?? Math.ceil(until - Date.now() / 1000);
+    if (left <= 0 || currentMap !== from || (farming && phase !== 'AUTO_FARM') || Number(lastState?.character?.charId) !== charId) { close(); return; }
+    const text = `傳送冷卻中\n${left} 秒後自動前往`;
+    if (note.textContent !== text) note.textContent = text;
+    if (!note.isConnected) home.append(note);
+  };
+  closeFarmWait = close;
+  farmWaitTimer = setInterval(tick, 1000);
+  pushedStateWaiters.add(tick);
+  tick();
+}
+globalThis.StateDelta?.commands?.subscribe?.(showFarmWait);
 async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command = null, signal = worldMapTravelLifetime.signal) {
   const charId = Number(command?.charId ?? lastState?.character?.charId), owner = appCommandScope(charId),
     current = () => !signal.aborted && owner.isCurrent();

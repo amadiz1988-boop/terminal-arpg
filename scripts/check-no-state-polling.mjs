@@ -111,6 +111,7 @@ export const TIMER_ALLOWLIST = Object.freeze([
   // R7e（11/05）：本機 bitmap 回收、不讀狀態、不發請求；原廠 MapRenderer.js:375-376 每幀觸發 MemoryManager.js:111-155 的 10 秒節流掃表／idle 分批回收；保留 rAF 外計時器以守 M52 每幀工作量上限。
   "interval::ops/ro-stack/dashboard/appearance-raw-loader.mjs::if(autoCollect){timer=setInterval(()=>scheduleCollect(),10000);timer.unref?.();}",
   "interval::ops/ro-stack/dashboard/app.js::worldMapCooldownTimer = setInterval(() => void tick(), 1000);",
+  "interval::ops/ro-stack/dashboard/app.js::farmWaitTimer = setInterval(tick, 1000);", // 傳送冷卻的倒數字，只算本機時鐘、不讀任何東西，最長 60 秒就停
   "timeout-poll::ops/ro-stack/dashboard/app.js::audioSaveTimer = setTimeout(() => {",
   "timeout-poll::ops/ro-stack/dashboard/app.js::petSettingsSaveTimer = setTimeout(() => {",
   "interval::ops/ro-stack/dashboard/player-minimap.js::minimapFreshnessTimer = setInterval(renderMinimapFreshness, 250);",

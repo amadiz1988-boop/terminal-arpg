@@ -6,10 +6,10 @@
 //   假 gl＋假 Legacy 物件跑 installGfx。
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs'; import { gzipSync } from 'node:zlib';
 import test from 'node:test';
 import { GFX, LEVEL, puddleTable, lightAt, trackGlState, GL_LOW, parts, castsShadow, shadowShape, shadowMesh, noiseTable, cloudTable, sampleRepeat, cloudAt, cloudMean, cloudDepth, cloudGain, bakeColors, installGfx, overcast } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
-import { BAKE_FLOOR, BAKE_LIGHT, BAKE_MANIFEST, BAKE_ROOT, bakeImageUrl, PARTICLE, PARTICLE_FS, replaceOnce, injectGround, injectModels, injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { BAKE_FLOOR, BAKE_INDEX, BAKE_LIGHT, BAKE_ROOT, bakeEntryUrl, bakeImageUrl, PARTICLE, PARTICLE_FS, replaceOnce, injectGround, injectModels, injectSpriteBatch } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { WEATHER, rainSwell } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { RAIN, RAIN_FS, rainDrops } from '../ops/ro-stack/dashboard/odin-gfx-rain.mjs';
 import { smokeLook } from '../ops/ro-stack/dashboard/odin-gfx-smoke.mjs';
@@ -20,6 +20,7 @@ import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shad
 import spriteFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.fs.raw.js';
 import spriteVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.vs.raw.js';
 import { effectLayer, rig, runShade } from './lib/odin-gfx-test-rig.mjs';
+const bakeJson = maps => async url => (url === BAKE_INDEX ? { maps: Object.fromEntries(Object.keys(maps).map(m => [m, m])) } : maps[/\/m\/(.+)\.json$/.exec(url)[1]]); // 假的光影清單：索引，再來是那張圖自己的一筆
 
 const vendor = p => readFileSync(new URL(`../ops/ro-stack/dashboard/vendor/rbl/${p}`, import.meta.url), 'utf8');
 const lines = s => s.split('\n').map(l => l.trim()).filter(Boolean);
@@ -320,25 +321,31 @@ void test('odin-gfx-glsl R9: 火把保色壓亮 — 被點光源照到又接近�
   const sum = c => c[0] + c[1] + c[2]; assert.ok(sum(out[4]) > sum(out[1]) + 0.1, `faint light at the rim compresses less (no seam) ${out[4]} vs ${out[1]}`);
 });
 
-void test('odin-gfx-glsl: 光影清單網址的 ?v= 就是清單檔內容的 sha256（改清單沒改版本＝快取一直給舊清單）', () => {
-  const bytes = readFileSync(new URL('../public/ro/client/gfx-bake/manifest.json', import.meta.url));
-  assert.equal(BAKE_MANIFEST, `${BAKE_ROOT}manifest.json?v=${createHash('sha256').update(bytes).digest('hex').slice(0, 12)}`);
+void test('光影清單拆成一張地圖一個檔：索引的 ?v= 就是內容的 sha256；每個檔和完整清單一致（改了 manifest.json 忘了重拆會紅）；玩家抓的只有索引和自己那張', async () => {
+  const { borrowed, scenesOf, split } = await import('./gen-gfx-bake-index.mjs'), { payloadOf, RECORD_PATH } = await import('./lib/odin-rbl-assets.mjs'), at = p => readFileSync(new URL(`../public/ro/client/gfx-bake/${p}`, import.meta.url), 'utf8'), manifest = JSON.parse(at('manifest.json')), alias = scenesOf(JSON.parse(payloadOf(JSON.parse(readFileSync(new URL(`../${RECORD_PATH}`, import.meta.url), 'utf8'))).scope).mapAlias);
+  const text = at('index.json'), index = JSON.parse(text), made = split(manifest, alias); assert.equal(text, made.index, '跑 node scripts/gen-gfx-bake-index.mjs --write'); assert.equal(BAKE_INDEX, `${BAKE_ROOT}index.json?v=${createHash('sha256').update(text).digest('hex').slice(0, 12)}`);
+  assert.deepEqual(readdirSync(new URL('../public/ro/client/gfx-bake/m/', import.meta.url)).toSorted(), [...made.files.keys()].toSorted(), '沒有多的、沒有少的'); const own = map => JSON.parse(at(bakeEntryUrl(index, map).slice(BAKE_ROOT.length)));
+  for (const [map, entry] of Object.entries(manifest.maps)) assert.deepEqual(own(map), entry, map);
+  assert.equal(alias.prt_fild08a, 'prt_fild08'); assert.deepEqual(own('prt_fild08a'), borrowed(manifest.maps.prt_fild08)); assert.equal(own('prt_fild08a').file, undefined, '借場景的地圖：兩個開關沒開時照舊沒有烤圖'); assert.deepEqual(own('prt_fild08a').world.scene, manifest.maps.prt_fild08.scene);
+  assert.equal(bakeEntryUrl(index, 'no_such_map'), null); assert.equal(bakeEntryUrl(null, 'prontera'), null); assert.equal(bakeEntryUrl(index, 'constructor'), null, '不是自己的欄位不算');
+  // 414 個場景時：索引要小；每人每張圖只多抓一筆
+  const many = split({ maps: Object.fromEntries(Array.from({ length: 414 }, (_, i) => [`map_fild${i}`, { ...manifest.maps.prontera, file: `${i}.webp` }])) }, {}); assert.ok(many.index.length < 24_000, `索引 ${many.index.length}`); assert.ok(gzipSync(many.index).length < 6_000, `索引 gzip ${gzipSync(many.index).length}`); assert.ok(Math.max(...[...many.files.values()].map(t => gzipSync(t).length)) < 6_000);
 });
 
 void test('opening-preload R5: 烘焙檔排進預載（地圖檔之後），網址和執行時 loadBake 同一個（bakeImageUrl）；設定關、沒有這張圖、沒部署都不列', async () => {
   const { bakeMedia, openingPreloadList } = await import('../ops/ro-stack/dashboard/opening-preload.mjs');
   const entry = { file: 'prt_fild08.png', sha256: 'abcdef0123456789ff', bytes: 4619273 };
-  const fetchOf = (manifest, status = 200) => { const asked = []; return { asked, fetch: async (url, init) => { asked.push([url, init?.cache ?? null]); if (url === BAKE_MANIFEST) return { ok: status === 200, status, json: async () => manifest }; if (url.endsWith('prt_fild08.json')) return { ok: true, json: async () => ({ schema: 'odin-rbl-prefetch/2', files: [['data/prt_fild08.rsw', 10]] }) }; return { ok: false, status: 404 }; } }; };
+  const entryUrl = `${BAKE_ROOT}m/prt_fild08.json`, fetchOf = (list, status = 200) => { const asked = []; return { asked, fetch: async (url, init) => { asked.push([url, init?.cache ?? null]); if (url === BAKE_INDEX) return { ok: status === 200, status, json: async () => ({ maps: Object.fromEntries(Object.keys(list.maps).map(m => [m, m])) }) }; if (url === entryUrl && list.maps.prt_fild08) return { ok: true, json: async () => list.maps.prt_fild08 }; if (url.endsWith('prt_fild08.json')) return { ok: true, json: async () => ({ schema: 'odin-rbl-prefetch/2', files: [['data/prt_fild08.rsw', 10]] }) }; return { ok: false, status: 404 }; } }; };
   const net = fetchOf({ maps: { prt_fild08: entry } });
-  assert.deepEqual(await bakeMedia('prt_fild08', { fetch: net.fetch, enabled: () => true }), [{ url: BAKE_MANIFEST, bytes: null }, { url: bakeImageUrl(entry), bytes: entry.bytes }]);
+  assert.deepEqual(await bakeMedia('prt_fild08', { fetch: net.fetch, enabled: () => true }), [{ url: BAKE_INDEX, bytes: null }, { url: entryUrl, bytes: null }, { url: bakeImageUrl(entry), bytes: entry.bytes }]);
   assert.equal(bakeImageUrl(entry), '/ro/client/gfx-bake/prt_fild08.png?v=abcdef012345', 'the stage asks this very URL (odin-gfx.mjs loadBake)');
-  assert.deepEqual(net.asked[0], [BAKE_MANIFEST, 'force-cache']);
+  assert.deepEqual(net.asked, [[BAKE_INDEX, 'force-cache'], [entryUrl, 'force-cache']], '不抓完整清單');
   assert.deepEqual(await bakeMedia('prt_fild08', { fetch: fetchOf({ maps: { prt_fild08: entry } }).fetch, enabled: () => false }), [], '畫面增強關：不抓');
-  const off = fetchOf({ maps: {} }); assert.deepEqual(await bakeMedia('prt_fild08', { fetch: off.fetch, enabled: () => true }), [], '沒有這張圖');
-  assert.deepEqual(await bakeMedia('prt_fild08', { fetch: fetchOf(null, 404).fetch, enabled: () => true }), [], '沒部署 manifest（404）');
+  const off = fetchOf({ maps: {} }); assert.deepEqual(await bakeMedia('prt_fild08', { fetch: off.fetch, enabled: () => true }), [], '沒有這張圖'); assert.equal(off.asked.length, 1, '沒有就不再問');
+  assert.deepEqual(await bakeMedia('prt_fild08', { fetch: fetchOf(null, 404).fetch, enabled: () => true }), [], '沒部署索引（404）');
   assert.deepEqual(await bakeMedia('prt_fild08', { fetch: fetchOf({ maps: { prt_fild08: { ...entry, bytes: '4' } } }).fetch, enabled: () => true }), [], '大小不明：不列（預算算不了）');
   const list = await openingPreloadList({ map: 'prt_fild08', lobby: null, services: null, fetch: net.fetch, bake: (m, o) => bakeMedia(m, { ...o, enabled: () => true }) });
-  assert.deepEqual(list.map(i => [i.url, i.part]), [['/ro/client/rbl/data/prt_fild08.rsw', 'map'], [BAKE_MANIFEST, 'bake'], [bakeImageUrl(entry), 'bake']]);
+  assert.deepEqual(list.map(i => [i.url, i.part]), [['/ro/client/rbl/data/prt_fild08.rsw', 'map'], [BAKE_INDEX, 'bake'], [entryUrl, 'bake'], [bakeImageUrl(entry), 'bake']]);
   assert.deepEqual((await openingPreloadList({ map: 'prt_fild08', lobby: null, services: null, fetch: net.fetch, bake: async () => { throw new Error('x'); } })).map(i => i.part), ['map'], '烘焙那段失敗：其餘照列');
   assert.deepEqual(await openingPreloadList({ map: null, lobby: null, services: null, fetch: net.fetch, bake: async () => [{ url: '/x', bytes: 1 }] }), [], '沒有地圖：不列烘焙檔');
   globalThis.localStorage = { getItem: () => JSON.stringify({ gfxEnhance: false }) };
@@ -355,7 +362,7 @@ void test('odin-gfx R5: 烘焙圖背景解碼（createImageBitmap，縮圖也由
   try {
     for (const reject of [false, true]) {
       rejectOptions = reject; calls.length = 0;
-      const asked = [], r = rig({ io: { fetchJson: async () => ({ maps: { prt_fild08: entry } }), fetchBlob: async url => (asked.push(url), { blob: async () => 'BLOB' }) } });
+      const asked = [], r = rig({ io: { fetchJson: bakeJson({ prt_fild08: entry }), fetchBlob: async url => (asked.push(url), { blob: async () => 'BLOB' }) } });
       const uploads = []; const tex = r.gl.texImage2D; r.gl.texImage2D = (...a) => uploads.push(a.at(-1)?.tag);
       r.Ground.init(r.gl, {});
       for (let i = 0; i < 50 && !uploads.length; i++) await Promise.resolve(); // 只跑微任務：上傳之前沒有讓出工作
@@ -380,7 +387,7 @@ void test('odin-gfx r9: baking() 在烘焙圖載入／上傳期間為真，載�
   globalThis.createImageBitmap = async () => ({ close() {} });
   globalThis.OffscreenCanvas = class { getContext() { return { drawImage() {}, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) }; } };
   try {
-    let send; const r = rig({ io: { fetchJson: async () => ({ maps: { prt_fild08: entry } }), fetchBlob: () => new Promise(ok => { send = ok; }) } });
+    let send; const r = rig({ io: { fetchJson: bakeJson({ prt_fild08: entry }), fetchBlob: () => new Promise(ok => { send = ok; }) } });
     assert.equal(r.gfx.baking(), false, '換圖前：沒有在烘焙');
     r.Ground.init(r.gl, {});
     await new Promise(res => setTimeout(res, 5));
@@ -389,7 +396,7 @@ void test('odin-gfx r9: baking() 在烘焙圖載入／上傳期間為真，載�
     for (let i = 0; i < 50 && r.gfx.baking(); i++) await new Promise(res => setTimeout(res, 1));
     assert.ok(r.gfx.diagnostics().bake, 'nonvacuous: 上傳完成');
     assert.equal(r.gfx.baking(), false, '上傳、縮圖讀完：歸零');
-    const bad = rig({ io: { fetchJson: async () => ({ maps: { prt_fild08: entry } }), fetchBlob: async () => { throw new Error('HTTP 404'); } } });
+    const bad = rig({ io: { fetchJson: bakeJson({ prt_fild08: entry }), fetchBlob: async () => { throw new Error('HTTP 404'); } } });
     bad.Ground.init(bad.gl, {}); await new Promise(res => setTimeout(res, 5));
     assert.equal(bad.gfx.baking(), false, '沒有檔：也歸零（照原廠光照，不卡揭露）');
   } finally { globalThis.createImageBitmap = saved; globalThis.OffscreenCanvas = savedC; if (!saved) delete globalThis.createImageBitmap; if (!savedC) delete globalThis.OffscreenCanvas; }
@@ -401,7 +408,7 @@ void test('odin-gfx R41 R2e G: 目的地一確定就高優先序先抓烘焙圖�
   globalThis.createImageBitmap = async () => ({ close() {} });
   globalThis.OffscreenCanvas = class { getContext() { return { drawImage() {}, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) }; } };
   try {
-    const r = rig({ io: { MapRenderer: { currentMap: 'prt_fild08.gat' }, fetchJson: async () => ({ maps: { prt_fild08: entry, g8l_hub: hub } }), fetchBlob: async (url, init) => (asked.push([url, init?.priority ?? null]), { blob: async () => 'B' }) } });
+    const r = rig({ io: { MapRenderer: { currentMap: 'prt_fild08.gat' }, fetchJson: bakeJson({ prt_fild08: entry, g8l_hub: hub }), fetchBlob: async (url, init) => (asked.push([url, init?.priority ?? null]), { blob: async () => 'B' }) } });
     r.gfx.prefetchBake('g8l_hub'); await tick(); r.gfx.prefetchBake('prt_fild08'); await tick();
     assert.deepEqual(asked, [['/ro/client/gfx-bake/g8l_hub.webp?v=0123456789ab', 'high'], ['/ro/client/gfx-bake/prt_fild08.webp?v=abcdef012345', 'high']], 'the destination first, high priority');
     r.gfx.prefetchBake('prt_fild08'); await tick();
@@ -423,7 +430,7 @@ void test('odin-gfx R5→12/16: 省電（第 3 級）烘焙圖留著；第 4 級
   globalThis.createImageBitmap = async () => ({ close() {} });
   globalThis.OffscreenCanvas = class { getContext() { return { drawImage() {}, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) }; } };
   try {
-    const r = rig({ io: { fetchJson: async () => ({ maps: { prt_fild08: entry } }), fetchBlob: async url => (asked.push(url), { blob: async () => 'B' }) } });
+    const r = rig({ io: { fetchJson: bakeJson({ prt_fild08: entry }), fetchBlob: async url => (asked.push(url), { blob: async () => 'B' }) } });
     const deleted = []; r.gl.deleteTexture = t => deleted.push(t);
     r.Ground.init(r.gl, {}); await new Promise(res => setTimeout(res, 5)); while (r.gfx.baking()) await new Promise(res => setTimeout(res, 1)); // 等載完（不靠牆鐘）
     assert.ok(r.gfx.diagnostics().bake, 'loaded at level 1');
@@ -477,7 +484,7 @@ void test('天氣 R3：場景花瓣／落葉只走低密度的世界座標批次
   for (const [map, kind, id, n] of [['prontera', 'petal', PARTICLE.petal, 58], ['payon', 'leaf', PARTICLE.leaf, 43], ['g8l_hub', 'leaf', PARTICLE.leaf, 0], ['amatsu', 'petal', PARTICLE.petal, 58], ['prt_fild08', null, null, 0]]) {
     const entry = { file: `${map}.png`, sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400], scene: { particle: kind } };
     let vendor = false;
-    const r = rig({ io: { MapRenderer: { currentMap: `${map}.gat` }, hero: () => ({ position: [20, 20, 0] }), fetchJson: async () => ({ maps: { [map]: entry } }), vendorWeather: () => vendor } });
+    const r = rig({ io: { MapRenderer: { currentMap: `${map}.gat` }, hero: () => ({ position: [20, 20, 0] }), fetchJson: bakeJson({ [map]: entry }), vendorWeather: () => vendor } });
     const screen = [];
     r.gl.uniform4f = (loc, _, k) => { if (loc?.n === 'uG211P') screen.push(k); };
     r.Ground.init(r.gl, {});
@@ -556,7 +563,7 @@ void test('odin-gfx R7: 伺服器送了原廠 EF_RAIN／EF_SNOW（RainWeather／
 void test('odin-gfx 落葉／花瓣（G8L-211 玻璃層 r4，使用者 12/10「少一點、慢一點、不能閃」；R41 遷移到世界座標場景花葉）：數量不跟陣風增減', async () => {
   for (const [map, kind] of [['prontera', 'petal'], ['payon', 'leaf']]) {
     const entry = { file: `${map}.png`, sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400], scene: { particle: kind } };
-    const r = rig({ io: { MapRenderer: { currentMap: `${map}.gat` }, hero: () => ({ position: [20, 20, 0] }), fetchJson: async () => ({ maps: { [map]: entry } }) } });
+    const r = rig({ io: { MapRenderer: { currentMap: `${map}.gat` }, hero: () => ({ position: [20, 20, 0] }), fetchJson: bakeJson({ [map]: entry }) } });
     r.Ground.init(r.gl, {}); await new Promise(resolve => setImmediate(resolve)); // 場景清單（manifest）讀進來
     r.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); r.gfx.forceWeather('clear');
     const counts = new Set();
@@ -779,7 +786,7 @@ void test('odin-gfx 雨 R2: 換圖時 Models.init 的頂點拿去建「頭上最
 
 void test('天氣 R3：南門晴天，沒輪到落葉的天氣段一片都不畫（使用者 12/17）', async () => {
   const entry = { file: 'prt_fild08.png', sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400], scene: { particle: 'leaf' } };
-  const r = rig({ io: { MapRenderer: { currentMap: 'prt_fild08.gat' }, hero: () => ({ position: [20, 20, 0] }), fetchJson: async () => ({ maps: { prt_fild08: entry } }) } });
+  const r = rig({ io: { MapRenderer: { currentMap: 'prt_fild08.gat' }, hero: () => ({ position: [20, 20, 0] }), fetchJson: bakeJson({ prt_fild08: entry }) } });
   r.Ground.init(r.gl, {}); await new Promise(resolve => setImmediate(resolve));
   r.gfx.forceTime(Date.parse('2026-12-09T09:00:00+08:00')); r.gfx.forceWeather('clear'); r.gfx.forceLevel(1); r.frame(1000); r.EffectManager.render();
   const c = r.gfx.diagnostics().weather.counts; assert.equal(c[2] - c[0], 0);

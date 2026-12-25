@@ -12,6 +12,8 @@ import spriteFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.
 import spriteVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.vs.raw.js';
 import { gameHour } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { parts } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
+import { BAKE_INDEX } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+const bakeJson = maps => async url => (url === BAKE_INDEX ? { maps: Object.fromEntries(Object.keys(maps).map(m => [m, m])) } : maps[/\/m\/(.+)\.json$/.exec(url)[1]]); // 假的光影清單：索引，再來是那張圖自己的一筆
 
 const GFX = '../ops/ro-stack/dashboard/odin-gfx.mjs', clock = h => { const ms = Date.UTC(2027, 0, 5); return ms + ((h - gameHour(ms) + 24) % 24) / 24 * 7200e3; }, NOON = clock(12), NIGHT = clock(23); // 遊戲一天＝現實 2 小時
 const settle = async () => { for (let i = 0; i < 40; i++) await new Promise(r => setImmediate(r)); };
@@ -28,7 +30,7 @@ async function stage({ installGfx }) {
   const scene = { sway: ['a'], building: [], lamp: [], lights: [[104, -3, 104, 9, 1, 0.8, 0.5], [90, -3, 95, 9, 1, 0.8, 0.5]] }, mv = Float32Array.of(1, 0, 0, 0, 0, 0.94, -0.33, 0, 0, 0.33, 0.94, 0, -100, -33, -120, 1), proj = Float32Array.of(2, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -2, 0); // 鏡頭看著主角與兩盞夜燈：地面、房子只收照得到畫面的燈（g211-fps-chunks）
   const gfx = installGfx({ gl, WebGL, Ground, Models, EffectManager: { add() {}, render() {} }, EntityManager: { forEach(cb) { cb(hero); } }, Entity: { prototype: { hideShadow: false } }, Altitude: { width: 400, height: 400, getCellHeight: () => 0 }, PostProcess: { register(m, g) { m.init(g); }, clean() {} },
     GraphicsSettings: { performanceMode: false }, MapRenderer: { currentMap: 'prt_fild08.gat' }, sources: { groundVs, groundFs, modelsVs, modelsFs, spriteVs, spriteFs }, hero: () => hero, enabled: () => setting, now: () => t,
-    fetchJson: async () => ({ maps: { prt_fild08: { file: 'a.png', sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400], scene } } }), fetchBlob: () => new Promise(r => { release = () => r({ blob: async () => 'B' }); }) });
+    fetchJson: bakeJson({ prt_fild08: { file: 'a.png', sha256: 'abc', bytes: 9, gain: 1, res: 2048, rect: [0, 0, 400, 400], scene } }), fetchBlob: () => new Promise(r => { release = () => r({ blob: async () => 'B' }); }) });
   let used; const compile = () => { used = [[groundVs, groundFs], [modelsVs, modelsFs], [spriteVs, spriteFs]].map(([vs, fs]) => WebGL.createShaderProgram(gl, vs, fs)); }; // 地面、模型、角色：現在在用的三支
   gfx.shadowLight.take(true); // 正式舞台的影子歸 odin-actor-shadow.mjs
   gfx.forceTime(NOON); gfx.forceWeather('clear'); Ground.init(gl, {}); await settle();

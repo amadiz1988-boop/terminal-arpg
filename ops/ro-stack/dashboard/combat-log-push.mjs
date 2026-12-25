@@ -11,13 +11,13 @@ function damageExpression(facts) {
 }
 
 // Preserve the existing terminal line grammar, names still come from the shared resolver.
-export function combatEventLine(event, { monsterName = () => '', itemName = itemNameFallback } = {}) {
+export function combatEventLine(event, { monsterName = () => '', itemName = itemNameFallback, skillName = () => '' } = {}) {
   const f = event.facts;
   const name = monsterName(f.mobId) || `怪物 #${f.mobId}`;
   if (event.eventType === 'MONSTER_HIT') return `攻擊 ${name} (${f.entityId}) 造成 ${f.damage} 傷害`;
   // Own attack on a monster only; other ATTACK_ACT lines have no existing grammar yet (W4).
   if (event.eventType === 'ATTACK_ACT') return f.sk === 'pc' && f.tk === 'mob'
-    ? `攻擊 ${monsterName(f.tc) || `怪物 #${f.tc}`} (${f.t}) 造成 ${damageExpression(f)} 傷害` : null;
+    ? `${f.skl > 0 ? `技能 ${skillName(f.skl) || '技能'} Lv.${f.lv} ` : ''}攻擊 ${monsterName(f.tc) || `怪物 #${f.tc}`} (${f.t}) 造成 ${damageExpression(f)} 傷害` : null;
   if (event.eventType === 'MONSTER_KILL') return `擊倒 ${name} (${f.entityId})`;
   if (event.eventType === 'MONSTER_ZENY') return `[拾取] ${name}：獲得 ${f.amount.toLocaleString('en-US')} Zeny`;
   if (event.eventType === 'FIELD_STORAGE_DEPOSIT') return `隨身倉庫：存入 ${f.amount} 件`;
