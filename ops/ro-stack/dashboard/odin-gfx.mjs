@@ -17,7 +17,7 @@ import { installSmoke, smokeLook } from './odin-gfx-smoke.mjs';
 import { installLightPass } from './odin-gfx-light.mjs';
 import { sideOf } from './odin-actor-relief.mjs';
 import { createActorLook, litAt } from './odin-gfx-actor.mjs'; // 人物融進場景（12/23）
-import { installTouch, touchChoice } from './odin-gfx-touch.mjs'; // 雨、沙、雪碰得到人（12/24，預設關：?touch=new 才裝）
+import { installTouch, touchChoice } from './odin-gfx-touch.mjs'; // 雨、沙、雪碰得到人（12/24；?touch=old 不裝）
 
 export const GFX = Object.freeze({
   cloud: 0.62, cloudScale: 1 / 512, wind: Object.freeze([0.005, 0.0024]), // 雲影：一朵雲遮掉太陽光的比例、每格幾張表（一張鋪 512 格）、每秒飄幾張表（約 2.8 格）
@@ -680,7 +680,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     const t = now();
     if (t - lookAt >= 1000) { lookAt = t; setSkyLook(state.sky && env ? skyLookOf(env, sunL ?? [0.55, -0.42, 0.62], { map: mapName, cave: skyCaveOf(mapName), night: nightOf(clockMs()) }) : null); } // 天空每秒換一次（時段、雲量）
   }
-  // 雨、沙、雪碰得到人（odin-gfx-touch.mjs；?touch=new 才裝）：角色、雨、沙之後畫一次，沒有東西就不畫
+  // 雨、沙、雪碰得到人（odin-gfx-touch.mjs；?touch=old 不裝）：角色、雨、沙之後畫一次，沒有東西就不畫
   touch = touching && Client ? installTouch({ gl, glState, WebGL, EntityManager, EffectManager, Client, Camera, hero, noise, now, height: (x, z) => Altitude.getCellHeight(x - 0.5, z - 0.5), surface: rain.surface, light: (x, up, z) => (lightsNow.length ? lightAt(lightsNow, x, -up, z) : 0), wade: (x, z) => Boolean(Altitude.getCellType(Math.floor(x), Math.floor(z)) & Altitude.TYPE.WATER), pool: (x, z) => puddleMask(sampleRepeat(pudT, 256, x * RAIN.puddleScale, z * RAIN.puddleScale), env?.weather.puddle ?? 0) }) : null;
   if (touch) { const prepare = PostProcess.prepare; PostProcess.prepare = function (...args) { touch.bake(); return prepare.apply(this, args); }; } // 清畫面之前：新打出來的坑先印好（同角色影子的遮罩那個時機）
   function drawTouch(tick) {

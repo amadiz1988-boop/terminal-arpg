@@ -1,6 +1,6 @@
 // G8L-211 雨、沙、雪碰得到人（odin-gfx-touch.mjs、odin-gfx-prints.mjs、odin-ground-kinds.mjs；使用者 12/24）。
 // - 名單、腳步、腳印、命中：純邏輯用假的場上人物驗（期望值照使用者的話與原廠數字，寫在每一條）。
-// - 沒開（?touch=old 或沒帶）＝畫面每一個 GL 指令和沒有這項功能時一樣；沒有東西要畫就一個指令都不送。
+// - 關掉（?touch=old）＝畫面每一個 GL 指令和沒有這項功能時一樣；沒有東西要畫就一個指令都不送。
 // - 著色器在真的 WebGL2（無頭 Chromium）畫：編得過、腳印只暗在鞋印裡、迎光那側亮、水花落在頭上不浮空。
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -28,13 +28,13 @@ function world(list, { soil = LOOK.sand, wet = false, out = new Set(), shape = (
 const rows = (sheet, width) => Array.from({ length: sheet.n }, (_, i) => Array.from(sheet.a.subarray(i * width * 4, (i + 1) * width * 4)));
 const near = (a, b, d, say) => assert.ok(Math.abs(a - b) <= d, `${say}: ${a} vs ${b}`);
 
-void test('touch: 預設關；?touch=new 開、?touch=old 關，記在這支手機；不給存（無痕）時只照網址', () => {
+void test('touch: 預設開；?touch=old 關、?touch=new 開回來，記在這支手機；不給存（無痕）時只照網址', () => {
   const kept = new Map(), store = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
-  assert.equal(touchChoice('', store), false); assert.equal(touchChoice('?touch=1', store), false); assert.equal(kept.size, 0);
-  assert.equal(touchChoice('?touch=new', store), true); assert.equal(touchChoice('', store), true, 'remembered');
-  assert.equal(touchChoice('?a=1&touch=old', store), false); assert.equal(touchChoice('', store), false, 'the off switch is remembered too');
+  assert.equal(touchChoice('', store), true); assert.equal(touchChoice('?touch=1', store), true); assert.equal(kept.size, 0);
+  assert.equal(touchChoice('?a=1&touch=old', store), false); assert.equal(touchChoice('', store), false, 'the off switch is remembered');
+  assert.equal(touchChoice('?touch=new', store), true); assert.equal(touchChoice('', store), true, 'and so is turning it back on');
   const sealed = { getItem() { throw new Error('private'); }, setItem() { throw new Error('private'); } };
-  assert.equal(touchChoice('?touch=new', sealed), true); assert.equal(touchChoice('', sealed), false);
+  assert.equal(touchChoice('?touch=old', sealed), false); assert.equal(touchChoice('', sealed), true);
 });
 
 void test('touch: 輪廓——每一點都真的在圖的上緣（照圖逐點對）；鏡像、掛在身上的頭都算；沒有圖＝null', () => {
@@ -227,7 +227,7 @@ void test('換圖、回到畫面: 清掉之後沒有上一張圖的東西；毛�
 void test('地面種類: 只認得沙和雪（照貼圖名，英文大小寫、斜線都一樣）；草地、泥土、石板、沒聽過的都是 0＝沒有反應；一塊地＝2×2 走路格', () => {
   const kr = s => String.fromCharCode(...s), field = 'ÇÊµå¹Ù´Ú\\', sand = `${field}moc_${kr([0xb8, 0xc7, 0xb6, 0xa5])}08.bmp`; // 필드바닥、moc_맨땅（夢羅克的地；原始位元組）
   assert.equal(kindOf(sand), LOOK.sand); assert.equal(kindOf(sand.replace('moc', 'MOC').replace('.bmp', '.BMP').replace('\\', '/')), LOOK.sand); assert.equal(kindOf(`${field}xmas_${kr([0xb4, 0xab, 0xb9, 0xd9, 0xb4, 0xda])}01.bmp`), LOOK.snow, 'xmas_눈바닥（雪地）');
-  for (const [say, name] of [['prt_초원（草原）', `${field}prt_${kr([0xc3, 0xca, 0xbf, 0xf8])}01.bmp`], ['prt_흙（土）', `${field}prt_${kr([0xc8, 0xeb])}02.bmp`], ['prt_도시（城裡石板）', `${field}prt_${kr([0xb5, 0xb5, 0xbd, 0xc3])}02.bmp`], ['水底下', 'BACKSIDE.BMP'], ['沒聽過的', 'nobody-knows.bmp'], ['沒有名字', undefined]]) assert.equal(kindOf(name), 0, say);
+  for (const [say, name] of [['prt_초원（草原）', `${field}prt_${kr([0xc3, 0xca, 0xbf, 0xf8])}01.bmp`], ['prt_흙（土）', `${field}prt_${kr([0xc8, 0xeb])}02.bmp`], ['prt_도시（城裡石板）', `${field}prt_${kr([0xb5, 0xb5, 0xbd, 0xc3])}02.bmp`], ['水底下', 'BACKSIDE.BMP'], ['世界樹的土步道（顏色像沙）', 'fild02\jt_campf_001.bmp'], ['沒聽過的', 'nobody-knows.bmp'], ['沒有名字', undefined]]) assert.equal(kindOf(name), 0, say);
   assert.deepEqual([...groundKinds({ width: 2, height: 2, textures: ['backside.bmp', sand], tiles: [{ texture: 1 }, { texture: 0 }], surfaces: [{ tile_up: 0 }, { tile_up: 1 }, { tile_up: -1 }, { tile_up: 0 }] })], [LOOK.sand, 0, 0, LOOK.sand]);
   assert.equal(groundKinds({ width: 2, height: 2, textures: [] }), null);
 });
@@ -269,9 +269,9 @@ void test('GL 狀態: 畫完混色、程式、深度都還原；同一格畫第�
   s.touch.frame({ tick: 7, view: EYE, proj: LENS, rain: 1, wet: 1, sand: 0, wind: [0, 0], gust: 0, tint: [1, 1, 1], sun: [0, 1], share: 1, zoom: 125 }); assert.equal(s.touch.logic.steps.n, n);
 });
 
-void test('關著: ?touch 沒開時，白天、夜裡、省電、關四種設定的每一個 GL 指令，和沒有這項功能（沒有 Client）時一字不差', () => {
+void test('關著: ?touch=old 時，白天、夜裡、省電、關四種設定的每一個 GL 指令，和沒有這項功能（沒有 Client）時一字不差', () => {
   gfxCallLog(o => installGfx(o)); // 同一個程序的第一次會多問一次畫布大小，先跑掉
-  const off = gfxCallLog(o => installGfx({ ...o, Client: { loadFile: () => null }, touching: false })), none = gfxCallLog(o => installGfx(o)), on = gfxCallLog(o => installGfx({ ...o, Client: { loadFile: () => null }, touching: true }));
+  const off = gfxCallLog(o => installGfx({ ...o, Client: { loadFile: () => null }, touching: false })), none = gfxCallLog(o => installGfx({ ...o, touching: false })), on = gfxCallLog(o => installGfx({ ...o, Client: { loadFile: () => null }, touching: true }));
   assert.deepEqual(off.log, none.log); assert.equal(off.gfx.touch, null); assert.ok(on.gfx.touch, 'and the switch does install it'); assert.notDeepEqual(on.log, off.log);
 });
 

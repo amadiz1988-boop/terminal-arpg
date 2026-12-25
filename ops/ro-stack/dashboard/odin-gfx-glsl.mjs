@@ -274,7 +274,7 @@ const SPRITE_ACTOR = [
   '  o.z = n.z / n.w * o.w; return o;',
   '}',
 ].join(NL);
-// 衣服變濕、小腿沾沙（odin-gfx-touch.mjs；?touch=new 才有）：濕＝顏色往自己的平方靠（深色更深、亮色幾乎不動，臉和衣服認得出來），沙＝離腳底一格以內偏沙色。uG211Wear＝(濕, 沙, 0, 0)
+// 衣服變濕、小腿沾沙（odin-gfx-touch.mjs；?touch=old 沒有）：濕＝顏色往自己的平方靠（深色更深、亮色幾乎不動，臉和衣服認得出來），沙＝離腳底一格以內偏沙色。uG211Wear＝(濕, 沙, 0, 0)
 const SPRITE_WEAR = ['in float vG211Up; uniform vec4 uG211Wear;', 'vec3 g211Wear(vec3 c) { if (vG211Up > 50.0) return c; c = mix(c, c * c, 0.3 * uG211Wear.x); return mix(c, vec3(0.95, 0.8, 0.56) * (0.3 + 0.8 * dot(c, vec3(0.2126, 0.7152, 0.0722))), uG211Wear.y * (1.0 - smoothstep(0.05, 0.95, vG211Up))); }'].join(NL);
 // 角色受光（使用者 12/25）：光從哪一側來，那一側亮、背光那一側暗。方向圖與貼圖怎麼來在 odin-actor-relief.mjs；開關關著就不注入，著色器文字和以前一樣。
 //   頂點：這個角色的光從哪來、多強、什麼顏色，算一次。亮度平方當權重：最強的那盞說了算，走近走遠都連續；兩邊各一盞就互相抵掉，不會亂（和 g211Rim 同一個規矩）。沒有側光＝0，片段照走原本那條路。

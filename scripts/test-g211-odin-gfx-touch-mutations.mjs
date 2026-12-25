@@ -11,7 +11,7 @@ const SELF = 'scripts/test-g211-odin-gfx-touch.mjs', RAINY = 'scripts/test-g211-
 // [改壞什麼, 檔, 原文, 換成, 必須紅的測試（名字開頭）, 測試檔]
 const MUTANTS = [
   // 開關與名單
-  ['沒帶網址參數也開', TOUCH, "return q === 'new';", "return q !== 'old';", 'touch: 預設關'],
+  ['預設又關回去', TOUCH, "return q !== 'old';", "return q === 'new';", 'touch: 預設開'],
   ['鏡頭外的人也算', TOUCH, '|| !inView(e)) return;', ') return;', 'touch: 名單最多'],
   ['會飛的也有腳印', TOUCH, 'if (shape.low > TOUCH.hover) return null; ', '', 'touch: 腳印的種類'],
   // 晴天的草地、泥土、石板什麼都沒有（使用者 12/25）

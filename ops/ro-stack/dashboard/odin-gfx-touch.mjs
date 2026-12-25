@@ -23,11 +23,11 @@ export const TOUCH = Object.freeze({
   wetS: 12, dryS: 45, // 衣服幾秒濕透、幾秒乾（沾沙同一組）
   live: Object.freeze({ step: 1.2, hit: 1.4 }), // 腳步、命中最久幾秒（最長的長相）
 });
-// 先關著，樣片使用者點頭、手機量過才換預設。網址 ?touch=new 開、?touch=old 關，記在這支裝置上（同 odin-glass.mjs leanChoice）。回 true＝裝
+// 預設開（12/25）。網址 ?touch=old 關、?touch=new 開回來，記在這支裝置上（同 odin-glass.mjs leanChoice）。回 true＝裝
 export function touchChoice(search = globalThis.location?.search ?? '', store = null) {
   let q = null; try { q = new URLSearchParams(search).get('touch'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
   try { if (q === 'old' || q === 'new') store.setItem('g8l-touch', q); else q = store.getItem('g8l-touch'); } catch { /* 存不了：只照網址 */ }
-  return q === 'new';
+  return q !== 'old';
 }
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), PLAYER = new Set([0, 9]), KINDS = new Set([0, 5, 6, 7, 8, 9, 10]), dusty = look => look > LOOK.water; // 玩家、傭兵；玩家、怪、NPC、寵物、生命體、傭兵、精靈（同 odin-gfx.mjs SHADOW_TYPES；坐著的也算）
 
