@@ -119,7 +119,7 @@ function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = fals
   w.above = ([x, z], b, ground = 0) => { const m = w.camera, view = (px, py, pz, up = 0) => [1, 2].map(k => m[k] * px + m[k + 4] * py + m[k + 8] * pz + m[k + 12] + (k === 1 ? up : 0)), [y0, z0] = view(100.5, ground - 0.2, 100.5, b), [y1, z1] = view(x, w.ground(x, z), z); return (y1 / z1 - y0 / z0) * z0; };
   const textures = w.textures = { index: 'I', rgba: 'R', palettes: 'P', indexSize: 2048 }; // still：沒變就沿用上一張遮罩（FPS-4 f）；其他測試每格換一張圖集＝每格都重畫，照舊逐格看內容
   w.shadow = install({ gl, WebGL: { createShaderProgram: () => { if (fail) throw new Error('compile'); return { uniform: { uK: 'uK' } }; } }, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas: { textures }, SpriteRenderer, Altitude,
-    Camera: { modelView: w.camera, direction: 0 }, hero: () => w.hero ?? w.list[0], light: w.light, amount, now: () => w.t, step: e => w.step?.(e) });
+    Camera: w.lens = { modelView: w.camera, direction: 0 }, hero: () => w.hero ?? w.list[0], light: w.light, amount, now: () => w.t, step: e => w.step?.(e) });
   w.pane = () => { const { prepare } = PostProcess, from = calls.length; PostProcess.prepare = () => {}; try { EffectManager.render(gl, 'mv2', 'pj2', null, 0, true); EntityManager.render(gl, 'mv2', 'pj2', null, false); } finally { PostProcess.prepare = prepare; } return calls.slice(from); }; // 沉浸多畫的那一格（odin-hunt-stage.mjs second：自己的 prepare、自己的鏡頭）
   w.frame = (ms = 16) => { w.t += ms; if (!w.still) textures.index = {}; const from = calls.length; PostProcess.prepare(gl); EffectManager.render(gl, 'mv', 'pj', null, 0, true); EntityManager.render(gl, 'mv', 'pj', null, false); EffectManager.render(gl, 'mv', 'pj', null, 0, false); EntityManager.render(gl, 'mv', 'pj', null, true); return calls.slice(from); };
   w.free = () => Ground.free(gl);
@@ -360,6 +360,20 @@ const STILL_RULES = {
   },
 };
 
+// ---- 城裡走路的 NPC（12/25，#1017）：影子隔一格畫一次，往前放半步，離腳最多差半步；主角、怪、其他玩家照舊每格 ----
+const TOWN_RULES = {
+  '只有 NPC 在走：一半的格不重畫，影子離人不到 0.05 格；離得近、走得快（一步太大）就每格畫': install => {
+    globalThis.innerHeight = 844; for (const alone of [false, true]) { const run = (pace, frames = 120) => { const w = calm(install, w => { if (alone) w.list.pop(); w.lens.projection = [2, 0, 0, 0, 0, 1.5]; w.npc = w.add({ position: [98, 101, 0], objecttype: 6, constructor: { TYPE_NPC: 6 } }); }); let n = 0, off = 0, rows = null; const first = w.npc.position[0];
+      for (let i = 0; i < frames; i++) { w.npc.position = [first + (i + 1) * pace, 101, 0]; const f = w.frame(); if (painted(f)) { n++; rows = bodies(w.rows(f)); } if (i > 4) off = Math.max(off, Math.min(...rows.map(q => Math.abs(q.at[0] - w.npc.position[0] - 0.5)))); } return [n, off]; };
+    const [n, off] = run(0.04); assert.ok(n >= 55 && n <= 70, `120 格重畫 ${n} 次`); assert.ok(off < 0.05, `離人 ${off.toFixed(3)} 格`); assert.ok(run(0.3, 20)[0] >= 19, '一步太大：每格畫'); }
+  },
+  '旁邊有 NPC 在走，主角、怪、其他玩家一動照樣當格重畫': install => {
+    globalThis.innerHeight = 844; for (const k of [0, 1, 2, -1]) { const w = calm(install, w => { w.lens.projection = [2, 0, 0, 0, 0, 1.5]; if (k < 0) w.list.pop(); else w.player({ position: [103, 99, 0] }); w.npc = w.add({ position: [98, 101, 0], objecttype: 6, constructor: { TYPE_NPC: 6 } }); }); let n = 0;
+      for (let i = 0; i < 40; i++) { w.npc.position = [98 + i * 0.04, 101, 0]; const e = w.list[Math.max(k, 0)]; e.position = [e.position[0] + 0.04, e.position[1], 0]; if (painted(w.frame())) n++; } assert.ok(n >= 39, `第 ${k} 位：40 格重畫 ${n} 次`); }
+  },
+};
+for (const [name, rule] of Object.entries(TOWN_RULES)) void test('城裡的 NPC：' + name, () => rule(installActorShadow));
+
 // ---- R-trim（12/24，總表 C17）：只貼真的有影子的半格。怪的圖用亂數的（有空角、有洞、會左右翻、會轉），遮罩照 MASK_FS 的算式在這裡重算一遍當標準答案 ----
 const dice = seed => () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
 // 一張怪的圖：中間一塊橢圓、外加一隻手，四角是空的；square＝整張塗滿（2＝只有右邊三成有東西：光從側面來、腳底收窄時會往中間移）；type 1＝RGBA
@@ -453,3 +467,5 @@ for (const [name, from, to] of [['柔邊沒留', 'l -= soft; r += soft;', ''], [
   ['少看一條', 'o < s.length; o += 4) {\n        const a0', 'o < s.length - 4; o += 4) {\n        const a0'], ['別人的那半格沒補', 'ground[slot[k] * CELL + 6] |= side << 1; return; }', 'return; }'], ['兩半弄反', 'side |= 1;', 'side |= 2;'], ['腳下那圈沒算', 'for (const k of [1, 0.72]) shadowCells(', 'for (const k of [1, 0.72]) if (!w.cast) shadowCells('], ['外框以外的也貼', 'if (!framed(who, i, j)) return;', ''], ['整格都貼（沒省）', ...WHOLE]])
   void test('改壞也抓得到（R-trim）：' + name, async () => { const whole = (await load(...WHOLE)).installActorShadow, bad = await load(from, to); assert.throws(() => halfRules(bad.installActorShadow, whole), { code: 'ERR_ASSERTION' }); });
 for (const [name, from, to] of [['右邊少一點', '(r + 1 + soft) / W', '(r + soft) / W'], ['每次都重算', 'shapes.set(frame, shape); return shape;', 'return shape;'], ['RGBA 看錯位元組', 'type === 1 ? 4 : 1', '1'], ['下面少一列', 'y < end; y++) {', 'y < end - 1; y++) {']]) void test('改壞也抓得到（R-trim 圖的形狀）：' + name, async () => { const bad = await load(from, to); assert.throws(() => shapeRules(bad.shapeOf), { code: 'ERR_ASSERTION' }); });
+for (const [name, from, to, hit] of [['又每格都畫', 'const LEAD = 1.5;', 'const LEAD = 0;', '只有'], ['一直沿用不畫', 'printed.kept || !L.length', '!L.length', '只有'], ['主角在走也照省', 'if (e === me) { if (p[0] !== w.ex || p[1] !== w.ey) return false; continue; }', 'if (e === me) continue;', '旁邊']])
+  void test('改壞也抓得到（城裡的 NPC）：' + name, async () => { const bad = await load(from, to), [, rule] = Object.entries(TOWN_RULES).find(([k]) => k.startsWith(hit)); assert.throws(() => rule(bad.installActorShadow), { code: 'ERR_ASSERTION' }); });
