@@ -26,11 +26,11 @@ export const LIFE = Object.freeze({ slots: 3, most: 2, whale: [50, 110], first: 
 
 // 每 cell×cell 格最高的東西有多高（格，往上是正）。vertices：合併後的模型頂點（一點 stride 個數，前三個是世界座標，往上是負）；ground(x, z)＝地面多高
 export function roofGrid({ width, height, vertices = null, stride = 9, ground = () => 0, cell = 4 }) {
-  const w = Math.ceil(width / cell), h = Math.ceil(height / cell), top = new Float32Array(w * h);
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) top[j * w + i] = ground(Math.min(width - 1, i * cell + cell / 2), Math.min(height - 1, j * cell + cell / 2));
-  if (vertices) for (let o = 0; o + 2 < vertices.length; o += stride) { const i = Math.floor(vertices[o] / cell), j = Math.floor(vertices[o + 2] / cell); if (i >= 0 && j >= 0 && i < w && j < h && -vertices[o + 1] > top[j * w + i]) top[j * w + i] = -vertices[o + 1]; }
+  const w = Math.ceil(width / cell), h = Math.ceil(height / cell), peak = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) peak[j * w + i] = ground(Math.min(width - 1, i * cell + cell / 2), Math.min(height - 1, j * cell + cell / 2));
+  if (vertices) for (let o = 0; o + 2 < vertices.length; o += stride) { const i = Math.floor(vertices[o] / cell), j = Math.floor(vertices[o + 2] / cell); if (i >= 0 && j >= 0 && i < w && j < h && -vertices[o + 1] > peak[j * w + i]) peak[j * w + i] = -vertices[o + 1]; }
   // (x, z) 方圓 r 格裡最高的；多看一格：大片的牆頂只有四個角有點
-  return (x, z, r = 0) => { let m = -Infinity; const i0 = Math.max(0, Math.floor((x - r) / cell) - 1), i1 = Math.min(w - 1, Math.floor((x + r) / cell) + 1), j0 = Math.max(0, Math.floor((z - r) / cell) - 1), j1 = Math.min(h - 1, Math.floor((z + r) / cell) + 1); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) m = Math.max(m, top[j * w + i]); return m; };
+  return (x, z, r = 0) => { let m = -Infinity; const i0 = Math.max(0, Math.floor((x - r) / cell) - 1), i1 = Math.min(w - 1, Math.floor((x + r) / cell) + 1), j0 = Math.max(0, Math.floor((z - r) / cell) - 1), j1 = Math.min(h - 1, Math.floor((z + r) / cell) + 1); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) m = Math.max(m, peak[j * w + i]); return m; };
 }
 
 export function createLife({ depth = 0, random = Math.random, roof = null } = {}) {

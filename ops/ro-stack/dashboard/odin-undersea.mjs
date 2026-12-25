@@ -42,7 +42,8 @@ export function placesOf(entry, width, height) {
 export const flowAt = t => [0.07 * t + 0.42 * Math.sin(t * 0.55) + 0.10 * Math.sin(t * 1.31 + 1), 0.035 * t + 0.26 * Math.sin(t * 0.47 + 2), 0.07 + 0.231 * Math.cos(t * 0.55) + 0.131 * Math.cos(t * 1.31 + 1), 0.035 + 0.122 * Math.cos(t * 0.47 + 2)]; // 一股水流：慢慢往東北漂＋十來秒一次的來回晃
 
 const spotOf = p => p[0] * 1e4 + p[2], RAD = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-export function installUndersea({ gl, WebGL, Models, Sky, Water, EffectManager, EntityManager, Damage, Altitude, MapRenderer, hero = () => null, amount = () => 1, night = () => 0, random = Math.random, fetchPack = (entry, astc) => fetchWater(entry, astc, { signal: AbortSignal.timeout(30000) }) }) {
+const getPack = (entry, astc) => fetchWater(entry, astc, { signal: AbortSignal.timeout(30000) });
+export function installUndersea({ gl, WebGL, Models, Sky, Water, EffectManager, EntityManager, Damage, Altitude, MapRenderer, hero = () => null, amount = () => 1, night = () => 0, random = Math.random, fetchPack = getPack }) {
   const S = LOOK, glState = trackGlState(gl), ub = new Float32Array(UNDERSEA.bytes / 4), over = ub.subarray(64), bound = new Map();
   let map = '', here = 0, loading = false, error = null, early = null, drawer = null, block = null; // here：第幾次進圖（在途的載入看到號碼換了就自己收掉）
   let depth = 0, places = null, life = null, roof = null, live = false, part = 0, keep = null, T = 0, eye = [0, 0, 0], stepAt = 0, mixed = 1, fresh = true, dusk = 0, duskAt = -Infinity, seeAt = -Infinity;
@@ -141,7 +142,7 @@ export function installUndersea({ gl, WebGL, Models, Sky, Water, EffectManager, 
     kind: 'undersea', covers, leave, step, scene: UNDERSEA.scene, wind: base => (live ? base + (S.wind - base) * mixed : base), get flat() { return live; }, // flat：光從四面八方來，腳下只有一圈柔影，不往一邊倒（odin-actor-shadow.mjs）
     ahead(name) { if (!drawer && !loading && name !== map) { early = grab(); early.catch(() => {}); } },
     enter(name) { map = name; fresh = true; void load(name); }, busy: () => loading,
-    lost() { makeBlock(); for (const [p, kind] of [...bound]) if (gl.isProgram(p)) bind(p, kind); else bound.delete(p); if (!map) return; for (const p of drawer?.programs() ?? []) bound.delete(p); calm(); fresh = true; drawer = null; void load(map); }, // 舊環境的東西都不在了，不用刪
+    lost() { makeBlock(); for (const [p, kind] of bound) if (gl.isProgram(p)) bind(p, kind); else bound.delete(p); if (!map) return; for (const p of drawer?.programs() ?? []) bound.delete(p); calm(); fresh = true; drawer = null; void load(map); }, // 舊環境的東西都不在了，不用刪
     shaders: (kind, v, f) => underseaShaders(kind, v, f), compiled: bind,
     lamps(o) { return live ? { ...o, mapLights: rows, night: mixed, t: o.t * S.lampSlow, fires: mixed < 1 ? between(o.fires, S.hand, mixed) : S.hand } : o; }, // 冷光不像燭火跳：起伏放慢
     keeps: l => live && racks.has(spotOf(l)), // 光影包沒有烘到火把架（原廠那裡沒有燈）
