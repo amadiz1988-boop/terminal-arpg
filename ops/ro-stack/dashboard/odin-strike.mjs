@@ -567,7 +567,7 @@ export function installStrike(env) {
     gl.disable(gl.SCISSOR_TEST); if (lean) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); gl.bindFramebuffer(gl.FRAMEBUFFER, from); gl.viewport(0, 0, W, H); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   }
   // 等玩家出招（R-once，12/24；使用者：算一次、大家共用、隔一陣子才更新）：掛機會在這裡停幾小時。沒有負片的格，剪影只用來讓圈躲到主角後面，舊的做法卻每格在場景中途換兩次畫布留深度（手機的分塊顯示卡每次要把整張顏色和深度存出去、再讀回來），還把整團星雲再畫一遍、遮罩照星雲的大小開（沉浸時比螢幕還寬）。
-  // 省的做法（先關著：網址 ?strike=new，或執行中 strike.lean = true）：貴的是留深度，一秒 12 次；剪影每格照這一刻的姿勢、位置重畫，但圖只有主角那麼大。真的有負片的格照舊。近鏡頭環直接畫在身上（over），剪影沒有用就不畫。
+  // 省的做法（預設開；關：網址 ?strike=old，或執行中 strike.lean = false）：貴的是留深度，一秒 12 次；剪影每格照這一刻的姿勢、位置重畫，但圖只有主角那麼大。真的有負片的格照舊。近鏡頭環直接畫在身上（over），剪影沒有用就不畫。
   // 深度一定要「還沒畫任何人」那一刻的，和舊的一樣。試過更省的，長相都會變：場景畫完才搬，裡面已經有他自己和怪，剪影缺一塊；原廠說沒擋（OccluderFade）就不看，可是它只看一條線，屋頂蓋住腳、樹葉蓋住頭都說沒擋；剪影也一秒 12 次，揮刀換姿勢的那幾格環會壓到臉上
   const strong = c => Boolean(c && (c.k > 0 || c.glow > 0)), KEEP_MS = 80, due = () => middle().over < 1 && (!kept || now() - kept.t >= KEEP_MS); // 80 比 60 格的五格少一點點：一秒剛好 12 次
   function stash() { // 留深度。場景直接畫在畫面上時（沒有後製）沒有深度可留
