@@ -4334,8 +4334,8 @@
   "mobsAbsent": []
  },
  "client": {
-  "manifestSha256": "c2ea57eecf7bfbf9643a95d4e4e058a2b6c70fdb5356ef4f76eba114c099a3d2",
-  "manifestRows": 490627
+  "manifestSha256": "ad8ab8a1dc6d41427d73940e39865e244688aca7be93cd0715b45e6335b79e17",
+  "manifestRows": 490749
  },
  "selectionSha256": "6bdf604011fb4b4f9f5b0e151b8ce6c3c981c25b477a473c19c019a54f97c9d6",
  "world": {
