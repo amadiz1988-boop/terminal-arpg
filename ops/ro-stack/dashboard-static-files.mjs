@@ -433,6 +433,7 @@ const browserFiles = [
   "odin-mob-hpbar.mjs",
   "odin-mob-swarm.mjs",
   "odin-npc-chat.mjs",
+  "odin-npc-sys-lines.mjs",
   "odin-number-queue.mjs",
   "odin-occluder-ask.mjs",
   "odin-rail.mjs",

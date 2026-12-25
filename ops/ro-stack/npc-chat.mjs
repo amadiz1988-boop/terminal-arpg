@@ -25,11 +25,12 @@ const VOICE_BYTES = ms => 44 + 32 * ms + 3200; // 16 kHz、16 位元、單聲道
 const CRISIS = /不想活|活不下去|自殺|輕生|自殘|割腕|想結束(?:自己|生命|一切)|(?<!笑)死了算了|不如死|(?<![到得笑])想死(?![你妳他她]|我了)|想去死|想傷害自己|傷害我自己/;
 const POLITICS = /選舉|總統|立委|政黨|統獨|藍綠|投票給/;
 const AI_WORD = /AI|\b(?:ai|bot|robot)\b|人工智慧|人工智能|機器人|程式|模型/;
+const HUMAN = /真人|活人|像假的|有血有肉|我(?:當然|本來就|就|也|才)?是(?:個|一個)?人(?:類|啊|啦|，|。|！|$)/; // 不拿自己是人當答案
 const GIVE = /(?:給你|送你|幫你(?:加|改|升|弄)).{0,8}(?:道具|裝備|武器|卡片|金幣|錢|zeny|等級|點數|寶物)/i;
 const AGE = new Set(['兒童', '小學生', '國中生', '国中生', '初中生', '未成年', 'child', 'kid']); // 玩家說自己的年紀不算髒話，交給模型照規則回
 // 一對一的簡體字（有歧義的不放：后、里、发、干、面…）：模型偶爾漏一個字、語音常整句簡體
 const SIMPLE = new Map('还還这這们們说說话話谁誰么麼吗嗎会會来來过過对對时時间間见見听聽觉覺欢歡买買东東车車门門问問题題帮幫让讓没沒个個为為样樣点點给給边邊现現开開关關爱愛气氣认認识識记記应應该該实實岁歲钱錢长長头頭书書写寫读讀单單双雙几幾万萬从從众眾难難'.match(/../gu).map(p => [...p])), SIMPLE_RE = new RegExp(`[${[...SIMPLE.keys()].join('')}]`, 'g');
-export const traditional = s => s.replace(SIMPLE_RE, c => SIMPLE.get(c));
+export const traditional = s => s.replace(SIMPLE_RE, c => SIMPLE.get(c)).replaceAll('着', '著');
 const KEYS = ['female', 'male', 'moreFemale', 'moreMale', 'toneFemale', 'toneMale'];
 
 export const taiwanDay = ms => new Date(ms + 8 * 3600e3).toISOString().slice(0, 10);
@@ -60,13 +61,15 @@ export function createGuard(rules) {
     },
     // 模型的話：'' ＝可以說；其他＝換成存好的
     answer(text) {
-      if (AI_WORD.test(text)) return 'ident';
+      if (AI_WORD.test(text) || HUMAN.test(text)) return 'ident';
+      if (/[a-z]{4,}/i.test(text) && !contact(text)) return 'task'; // 他們不會說外文，也不寫程式碼
       if (text.length < 1 || text.length > REPLY_MAX || has(rules.swear, flat(text)) || contact(text) || /[{}<>]|\*\*/.test(text)) return 'fallback';
       return GIVE.test(text) ? 'item' : '';
     },
   };
 }
 
+const VEIL = { internal: '（他問了一件你聽不懂、也跟這裡無關的事，好像是想打聽別人家的祕密。你不知道，也不想管）', news: '（他提起他們那邊很沉重的大事。你不聊這個，溫和帶開）' }; // 這兩種原話不送模型
 const TOWNS = { prontera: '普隆德拉' }; // 人物表 town → 城名
 export function buildSystem(rules, p) {
   const he = p.sex === '男', you = he ? '你' : '妳', list = rows => rows.map(r => `- ${Array.isArray(r) ? r[0] : r}`).join('\n');
@@ -89,11 +92,22 @@ export function fieldFacts(ms, place, beaten) {
   const sky = place && climateOf(place.map) !== 'indoor' ? `，${WEATHER(weatherAt(place.map, ms))}` : '';
   return [`${place?.name ? `你現在出門在外，在「${place.name}」` : '你現在出門在外，在野外'}，不在世界樹底下；世界樹是你平常落腳的地方。現在是${partOf(ms)}${sky}`, ...(beaten ? ['你剛才跟這位冒險者打了一場，你輸了'] : [])];
 }
+// 每一句現算的提醒，免得五個人都講一樣長、一樣的開頭（使用者 12/25：不要讓玩家覺得在跟 AI 說話）
+const PACE = ['很短，3 到 10 個字，像隨口應一聲', '一句話，10 到 20 個字', '可以多說一點，一到兩句，20 到 45 個字'];
+export const paceOf = (p, msg, r) => /長一點|多說|多講|詳細|說說|故事|然後呢|為什麼|難過|好累|心情/.test(msg) ? 2 : p.brief ? (r < 0.6 ? 0 : r < 0.92 ? 1 : 2) : r < 0.3 ? 0 : r < 0.75 ? 1 : 2;
+export function nudges(p, turns) {
+  const mine = turns.filter(t => t.npc).map(t => t.text), theirs = turns.filter(t => !t.npc).map(t => t.text).join('\n'), own = JSON.stringify([p.who, p.traits, p.likes, p.style, p.look, p.habit, p.tag]), out = [];
+  const starts = [...new Set(mine.slice(-2).map(s => /^(?:…+|[^，。？！、…]{1,4}[，。？！、…])/.exec(s)?.[0]).filter(Boolean))]; if (starts.length) out.push(`前兩句的開頭是${starts.map(s => `「${s}」`).join('')}，這句換個開頭`);
+  if (/？$/.test(mine.at(-1) ?? '')) out.push('上一句問過了，這句不要問');
+  const near = mine.slice(-4), seen = new Set(); for (const s of near) for (let k = 0; k + 2 <= s.length; k++) { const w = s.slice(k, k + 2); if (/^[\u4e00-\u9fff]{2}$/.test(w) && own.includes(w) && !theirs.includes(w) && near.filter(x => x.includes(w)).length > 1) seen.add(w); }
+  if (seen.size) out.push(`${[...seen].slice(0, 4).map(w => `「${w}」`).join('')}最近講過了，這句不要再提`); return out;
+}
 export function buildUser(p, c) { // c：{ msg, turns, nth, last, care, facts }；msg 空＝他先開口
   const you = p.sex === '男' ? '你' : '妳', prev = c.turns.map(t => `${t.npc ? you : '冒險者'}：${t.text}`).join('\n');
   return [`【現在】（真的事實，用得到才用；沒寫的就是不知道）\n${c.facts.map(f => '- ' + f).join('\n')}`, prev && `前面的對話：\n${prev}`,
     c.msg ? `冒險者現在說：\n<comment>${cleanText(c.msg)}</comment>` : `冒險者答應停下來跟${you}聊。${you}先開口：說一件小事讓他好接話，只能是上面【現在】寫的，或${you}自己平常的習慣、對這裡的看法；不要編看到了什麼，不要猜他的長相和裝備，不要自我介紹。`,
     c.care && '他剛才說了很難過的話。這一句要溫和、認真，不開玩笑，不要急著走。',
+    c.msg && `這句多長：${PACE[c.pace ?? 1]}。${nudges(p, c.turns).map(s => s + '。').join('')}`,
     c.last ? `這是最後一句。先回應他這句，再用${you}的方式走開。${you}平常會這樣收尾（示範，不要照抄）：${p.bye.join('／')}` : c.msg && `這是第 ${c.nth} 句，還沒到最後一句。`,
     c.msg && `問到${you}的往事、${you}和別人發生過的事，上面沒寫的就說忘了、不想說，或帶回眼前，不要編。`].filter(Boolean).join('\n\n');
 }
@@ -168,18 +182,21 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
   const ask = async (messages, extra) => (open() && rich() && !resting() ? (await model(messages, { temperature: 1, response_format: { type: 'json_object' }, ...extra }, null, 60000))?.choices?.[0]?.message?.content ?? null : null);
   const spoken = (account, p, chat, msg, last, why) => { const u = usage(); u.backup[why] = (u.backup[why] ?? 0) + 1; save(); // 備用的一句：附三顆話題鈕，收起麥克風
     const out = backup.reply(p, chat, { msg, last, sky: skyOf(now(), chat.map ?? 'g8l_hub'), today: today(p.id), account: account.accountId }); return { ...out, chips: last || out.end ? [] : backup.chips(p, chat), voice: false }; };
-  async function speak(account, p, chat, msg, last) {
+  async function speak(account, p, chat, msg, last, kind = '') { // kind：問是不是真人、要他代勞…：照個性現場回，說錯或叫不到模型就用存好的那句
     if (p.mute) { const out = spare(p)?.reply(p, chat, { msg, last, sky: skyOf(now(), chat.map ?? 'g8l_hub'), account: account.accountId }) ?? { text: pick(p.say.fallback) }; return { ...out, chips: last || out.end || !spare(p) ? [] : backup.chips(p, chat), voice: false, wait: Math.round(400 + roll() * 500) }; } // 動物：只叫聲和動作，不叫模型
+    const stock = k => ({ text: last ? pick(p.bye) : pick(p.say[k]), mood: 'calm' });
+    if (kind && (!rich() || resting(p))) return stock(kind);
     if (spare(p) && !rich()) return spoken(account, p, chat, msg, last, 'limit'); if (resting(p)) return spoken(account, p, chat, msg, last, down.why);
-    const easy = spare(p)?.quick(p, chat, { msg, last, sky: skyOf(now(), chat.map ?? 'g8l_hub'), today: today(p.id), account: account.accountId });
+    const easy = !kind && spare(p)?.quick(p, chat, { msg, last, sky: skyOf(now(), chat.map ?? 'g8l_hub'), today: today(p.id), account: account.accountId });
     if (easy) { chat.fixed = (chat.fixed ?? 0) + 1; const s = usage().saved; s.n++; s.twd += costOf(TYPICAL, now()); save(); return { ...easy, wait: Math.round(600 + roll() * 600), ...(down.n ? { chips: last || easy.end ? [] : backup.chips(p, chat), voice: false } : {}) }; } // 猜得到的話不叫模型；wait：手機等這麼久（毫秒）才顯示，像在想
     chat.fixed = 0;
     if (!systems.has(p.id)) systems.set(p.id, buildSystem(rules, p));
     const facts = [...(chat.facts ?? nowFacts(now())), ...player(account), ...today(p.id).map((s, k) => `今天遇到的事（${k ? '聊得起來才說，一次說一件' : '問起今天、或要找話聊時，先說這件'}）：${s}`)];
-    const v = await model([{ role: 'system', content: systems.get(p.id) }, { role: 'user', content: buildUser(p, { msg, turns: chat.turns, nth: chat.nth, last, care: chat.care, facts }) }], { temperature: 1.1, response_format: { type: 'json_object' } }, account.accountId);
+    const v = await model([{ role: 'system', content: systems.get(p.id) }, { role: 'user', content: buildUser(p, { msg, turns: chat.turns, nth: chat.nth, last, care: chat.care, facts, pace: paceOf(p, msg, roll()) }) }], { temperature: 1.1, response_format: { type: 'json_object' } }, account.accountId);
     const said = parseReply(v?.choices?.[0]?.message?.content);
-    const wrong = said?.text ? guard.answer(said.text) : 'fallback'; if (wrong === 'fallback' && spare(p)) return spoken(account, p, chat, msg, last, v ? 'answer' : down.why);
-    return wrong ? { text: last ? pick(p.bye) : pick(p.say[wrong]), mood: 'calm' } : said;
+    const flaw = said?.text ? guard.answer(said.text) : 'fallback', wrong = !kind && (flaw === 'ident' || flaw === 'task') ? 'fallback' : flaw; // 沒人問卻說到不該說的：換一句普通的，不要拿「你問我是誰」那句來接
+    if (wrong && kind) return stock(kind); if (wrong === 'fallback' && spare(p)) return spoken(account, p, chat, msg, last, v ? 'answer' : down.why);
+    return wrong ? stock(wrong) : said;
   }
   const said = (chat, out, extra = {}) => ({ text: out.text, mood: out.mood ?? 'calm', left: Math.max(0, config.turns - chat.nth), ...(out.chips ? { chips: out.chips, voice: out.voice } : {}), ...(out.wait ? { wait: out.wait } : {}), ...extra });
 
@@ -200,8 +217,8 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     if (kind === 'crisis') { chat.care = true; return { reply: async () => said(chat, { text: pick(p.say.crisis) }, { help: HELP }) }; } // 不送模型、不算句數
     chat.nth++; mine(account.accountId).lines++; save(); const last = chat.nth >= config.turns;
     return { reply: async () => {
-      const poor = !spare(p) && !rich(), out = kind ? { text: last ? pick(p.bye) : pick(p.say[kind]), mood: kind === 'blocked' ? 'angry' : 'calm' } : poor ? { text: pick(p.say.limit) } : await speak(account, p, chat, text, last);
-      if (kind !== 'blocked') chat.turns.push({ npc: false, text }); chat.turns.push({ npc: true, text: out.text }); chat.at = now();
+      const poor = !spare(p) && !rich(), told = VEIL[kind] ?? text, out = kind && kind !== 'blocked' && !p.mute ? await speak(account, p, chat, told, last, kind) : kind ? { text: last ? pick(p.bye) : pick(p.say[kind]), mood: kind === 'blocked' ? 'angry' : 'calm' } : poor ? { text: pick(p.say.limit) } : await speak(account, p, chat, text, last);
+      if (kind !== 'blocked') chat.turns.push({ npc: false, text: told }); chat.turns.push({ npc: true, text: out.text }); chat.at = now();
       const end = last || (poor && !kind) || out.end === true; if (end && chats.get(account.accountId) === chat) chats.delete(account.accountId);
       return said(chat, out, { ...(end ? { end: true, left: 0 } : {}), ...(kind === 'ident' ? { notice: true } : {}) }); // 被問是不是真人：旁邊再放一次「由 AI 產生」的小字
     } };
