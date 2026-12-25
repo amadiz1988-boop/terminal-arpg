@@ -7,7 +7,7 @@
 //   會動的模型（旗子、風車）：一張貼圖一疊（一層）。原廠另外送、由主執行緒自己抓圖（Renderer/Map/AnimatedModels.js loadTexture），所以在背景切好、跟著那座模型一起送；沒有這個檔或少了某張，那張照舊抓。
 export const TEX = Object.freeze({ v: 1, formats: Object.freeze({ 6: 0x93b4, 8: 0x93b7 }) }); // COMPRESSED_RGBA_ASTC_6x6_KHR、8x8（WEBGL_compressed_texture_astc）
 const HOME = 'data\\texture\\', pad = n => Math.ceil(n / 16) * 16;
-export const texOf = entry => { const t = entry?.tex; return t?.v === 1 && ['ground', 'models'].every(k => typeof t[k]?.file === 'string' && t[k].sha256) ? t : null; }; // gfx-bake 清單一張地圖的 tex 欄
+export const texOf = entry => { const t = entry?.tex; return t?.v === 1 && ['ground', 'models'].every(k => typeof t[k]?.file === 'string' ? t[k].sha256 : k === 'ground' && !t[k]) ? t : null; }; // gfx-bake 清單一張地圖的 tex 欄；沒有 ground＝這張圖沒有地面貼圖（吉普車裡 ma_zif01）
 export const levelBytes = (w, h, level, block) => Math.ceil(Math.max(1, w >> level) / block) * Math.ceil(Math.max(1, h >> level) / block) * 16; // 一層的一個縮小版
 
 // ---- 背景執行緒

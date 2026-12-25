@@ -170,7 +170,7 @@ function switchRules() {
   const box = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; }, s = box();
   s.setItem('g8l-tex', 'old'); assert.equal(TEX_PACK.on, true, '預設開'); same([texOn('', s), texOn('?tex=1', s), texOn('?tex=old', s), texOn('', s), texOn('?tex=new', s), texOn('', s)], [true, true, false, false, true, true], '以前記的 old 不算；關掉會記得、打開也會記得'); assert.equal(texOn('?tex=old', { getItem() { throw new Error('無痕'); }, setItem() { throw new Error('無痕'); } }), false);
   assert.equal(texLimit({ getExtension: () => null, getParameter: () => 4096 }), 0, '不收 ASTC'); assert.equal(texLimit({ getExtension: n => n === 'WEBGL_compressed_texture_astc' && {}, getParameter: k => k, MAX_TEXTURE_SIZE: 8192 }), 8192); assert.equal(texLimit(null), 0);
-  assert.equal(texOf(entry), entry.tex); for (const x of [undefined, {}, { tex: { ...entry.tex, v: 2 } }, { tex: { v: 1, ground: entry.tex.ground } }, { tex: { ...entry.tex, models: { file: 'a' } } }]) assert.equal(texOf(x), null);
+  assert.equal(texOf(entry), entry.tex); const { ground: _, ...rest } = entry.tex; assert.equal(texOf({ tex: rest }), rest, '沒有地面貼圖的地圖：只有模型包'); for (const x of [undefined, {}, { tex: { ...entry.tex, v: 2 } }, { tex: { v: 1, ground: entry.tex.ground } }, { tex: { ...entry.tex, ground: { file: 'a' } } }, { tex: { ...entry.tex, models: { file: 'a' } } }]) assert.equal(texOf(x), null);
 }
 async function preloadRules(src = SRC) {
   const m = src === SRC ? { openingPreloadList, texMedia, waterMedia } : await import(dataUrl(src.preload.replaceAll(/(from |import\()'\.\//g, `$1'${home}/`))), rows = [['data/texture/%C2%BF%C3%B6/water300.jpg', 5], ['data/texture/a.bmp', 7], ['data/m.gnd', 3], ['data/m.rsw', 2]], asked = [];
