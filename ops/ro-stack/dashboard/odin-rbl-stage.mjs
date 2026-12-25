@@ -793,7 +793,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
       if (flew) return;
       if (!on && Camera.target) Camera.init();
     },
-    greet: make => life?.greet(make), drawn: fn => immersive.drawn(fn), drone: () => immersive.pad(), minimap: view => { minimapView = typeof view === 'function' ? view : null; }, glassClaims: (x, y) => glass?.claims(x, y) ?? false, glassRub: (id, x, y) => glass?.rub(id, x, y), // drone: 空拍機開著時的操作面（搖桿、升降、回到角色），沒開是 null; the explore minimap's frame (null: none); 鏡頭玻璃層（使用者 12/09 ①）：起點在霧／水上＝擦、不轉鏡頭（odin-explore wipe），擦的手指移動（rub）
+    greet: make => life?.greet(make), elsewhere: (id, out) => life?.elsewhere(id, out), drawn: fn => immersive.drawn(fn), drone: () => immersive.pad(), minimap: view => { minimapView = typeof view === 'function' ? view : null; }, glassClaims: (x, y) => glass?.claims(x, y) ?? false, glassRub: (id, x, y) => glass?.rub(id, x, y), // drone: 空拍機開著時的操作面（搖桿、升降、回到角色），沒開是 null; the explore minimap's frame (null: none); 鏡頭玻璃層（使用者 12/09 ①）：起點在霧／水上＝擦、不轉鏡頭（odin-explore wipe），擦的手指移動（rub）
     diagnostics: () => ({ map, parked, booted, failure, settle: { tex: texturesLoading(), looks: looks !== null, baking: Boolean(gfx?.baking?.()), behind: Background.behind, held: Background.held }, ...immersive.diagnostics(), gfx: gfx?.diagnostics() ?? null, glass: glass?.diagnostics() ?? null, unseen: unseen.diagnostics(), balance: balance.diagnostics(), missing: { ...missing.counts }, follower: follower?.GID ?? null, feed: feed?.diagnostics() ?? null,
       music: musicSet ? { want, ready, file: BGM.filename, playing: !BGM.audio.paused, lobbyHeld: held !== null } : null }),
   };

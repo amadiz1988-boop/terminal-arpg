@@ -65,7 +65,7 @@ export function createTown(data) {
   }
   function now(a, ms) { // 這一刻該照哪一份走：平常那一圈、出城、進城；不在這座城回 null
     const r = trips.get(a); if (!r || (ms >= r.lo && ms < r.hi)) return r ? r.who : a;
-    const C = data.travel.cycle * 60000, n = Math.floor((ms - GAME_EPOCH) / C), L = []; r.lo = -Infinity; r.hi = Infinity; r.who = null;
+    const C = (r.cycle ?? data.travel.cycle) * 60000, n = Math.floor((ms - GAME_EPOCH) / C), L = []; r.lo = -Infinity; r.hi = Infinity; r.who = null;
     for (const m of [n - 1, n, n + 1]) for (const [from, to] of r.stays) {
       const k = m * C + from * 60000; if (!r.known.has(k)) { const o = GAME_EPOCH + k, e = o + ((to - from) * 60000 + C) % C, i = reach(o, r.arrive.phase), q = reach(e, r.leave.phase); r.known.set(k, [[i, r.arrive], [reach(i + 1000, (r.arrive.phase + r.ms[1]) % T), a], [q, r.leave], [reach(q + 1000, (r.leave.phase + r.ms[0]) % T), null]]); }
       L.push(...r.known.get(k));

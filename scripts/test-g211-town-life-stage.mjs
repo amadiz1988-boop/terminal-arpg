@@ -110,6 +110,12 @@ void test('★有人出城、進城：在旁邊看著的兩支手機（一支早
   assert.ok(both > turns.length * 40, `看到 ${both} 次`);
 });
 
+void test('★搬去別座城的人：伺服器還站在原位，手機把他收起來；劇本壞掉就照舊站著。演在別處（野外）的人：城裡先不畫，放回來才又出現', async () => {
+  const [id, x, y] = data.gone[0], w = world({ hero: [x + 1, y - 2] }), there = v => [...v.ents.values()].filter(e => e.job === id).length; await settle(); w.base(); w.run(5); assert.equal(there(w), 0); assert.ok(w.seen.size > 0);
+  const b = world({ hero: [x + 1, y - 2], load: () => Promise.reject(new Error('404')) }); await settle(); b.base(); b.run(5); assert.equal(there(b), 1);
+  const c = world(); await settle(); c.base(); c.run(20); const who = c.shown()[0].id, sees = () => c.shown().some(p => p.id === who); c.life.elsewhere(who, true); c.run(1); assert.equal(sees(), false); let back = 0; c.run(400, () => { if (sees()) back++; }, 200); assert.equal(back, 0); c.life.elsewhere(who, false); c.run(400, () => { if (sees()) back++; }, 200); assert.ok(back > 0);
+});
+
 void test('★主動打招呼接在劇本上：真的世界樹、真的走法，來十趟：不瞬移、不穿人、不碰玩家，走回去時和劇本接得上，另一支手機的那一位照走', { timeout: 120000 }, async () => {
   let done = 0, met = 0; for (const [n, hour] of [3, 11, 17, 21].entries()) {
     const w = world({ hero: [[200, 182], [200, 170], [192, 190], [210, 178]][n % 4], hour, side: 5 }), said = []; let g = null, seed = n * 7919 + 11, was = null, hop = 0; await settle(); w.base();
