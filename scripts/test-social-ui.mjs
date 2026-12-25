@@ -511,7 +511,7 @@ try {
       const initialCandidate=document.querySelector('#equipmentInventoryList .inventory-item[data-action=\"equip\"]');
       if(initialCandidate){
         initialCandidate.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
-        await waitFor(()=>document.querySelector('#equipmentItemNotice').textContent.includes('伺服器已確認穿上裝備'));
+        await waitFor(()=>document.querySelector('#equipmentItemNotice').textContent.startsWith('已穿上 '));
         equipped=document.querySelector('.equip-slot.equipped[data-bin-id]');
       }
     }
@@ -521,13 +521,13 @@ try {
       equipped.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
       await waitFor(()=>document.querySelector('#equipmentItemNotice').textContent.includes('指令已送出'),1000);
       itemAckMs=Math.round(performance.now()-unequipStarted);
-      unequipConfirmed=await waitFor(()=>document.querySelector('#equipmentItemNotice').textContent.includes('伺服器已確認卸下裝備'));
+      unequipConfirmed=await waitFor(()=>document.querySelector('#equipmentItemNotice').textContent.startsWith('已卸下 '));
       unequipMs=Math.round(performance.now()-unequipStarted);
       const candidate=[...document.querySelectorAll('#equipmentInventoryList .inventory-item')].find(node=>node.dataset.binId===binId && node.dataset.action==='equip');
       if(candidate){
         const equipStarted=performance.now();
         candidate.dispatchEvent(new MouseEvent('dblclick',{bubbles:true}));
-        equipConfirmed=await waitFor(()=>document.querySelector('#equipmentItemNotice').textContent.includes('伺服器已確認穿上裝備'));
+        equipConfirmed=await waitFor(()=>document.querySelector('#equipmentItemNotice').textContent.startsWith('已穿上 '));
         equipMs=Math.round(performance.now()-equipStarted);
       }
     }

@@ -57,7 +57,7 @@
   const statPaths = Object.fromEntries(STAT_KEYS.flatMap(key => [
     [`character.${key}`, {cells: [`stat:${key}`]}], [`derived.${key}`, {cells: [`stat:${key}`]}],
     [`derived.${key}Bonus`, {cells: [`stat:${key}`]}]]));
-  const derivedStatPaths = Object.fromEntries(['attack', 'attackBonus', 'def', 'defBonus', 'matkMin', 'matkMax', 'mdef',
+  const derivedStatPaths = Object.fromEntries(['attack', 'attackBonus', 'def', 'defBonus', 'matk', 'matkBonus', 'mdef',
     'mdefBonus', 'hit', 'flee', 'fleeBonus', 'critical', 'aspd'].map(key => [`derived.${key}`, {cells: ['derivedStats']}]));
   const allStatCells = [...STAT_KEYS.map(key => `stat:${key}`), 'statusPoint'];
   const MODEL_CELLS = Object.freeze({

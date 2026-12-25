@@ -1,8 +1,8 @@
 {
  "schema": "world-tree-gacha-private-assets/1",
  "source": "User-approved private assets (AI-generated films/frames, RO Client icons). Not for public Git.",
- "fileCount": 2954,
- "totalBytes": 30841412,
+ "fileCount": 2957,
+ "totalBytes": 30850944,
  "files": [
   {
    "path": "exchange/films/exchange-zerofuku-papiyas-poster.jpg",
@@ -14675,14 +14675,29 @@
    "sha256": "363ac03c4f16c9342308b6b0e546f405def38e968f5701cbd06600650074ab0b"
   },
   {
+   "path": "gods/item-icons/enchant-stone-72.webp",
+   "bytes": 3126,
+   "sha256": "e9cdc28ca12fc480750e0ba84392164b3717d6ad766910a72f24de2aca971dd1"
+  },
+  {
    "path": "gods/item-icons/enchant-stone.png",
    "bytes": 20725,
    "sha256": "9f122ca62d9ca2694784eadaac1a7283ace9b1e0784efcf660c914c977500d69"
   },
   {
+   "path": "gods/item-icons/gacha-currency-72.webp",
+   "bytes": 3368,
+   "sha256": "1d7a58fcabeca9e44b0fcb23f4ee7c9c52b3b8f4972a6213b64aa03bf4d3d457"
+  },
+  {
    "path": "gods/item-icons/gacha-currency.png",
    "bytes": 889458,
    "sha256": "2d8e62dbf3f0b2eb8407bc4174af7ac9dab4abc06e30f6fe40cc77d921885b26"
+  },
+  {
+   "path": "gods/item-icons/tw-currency-72.webp",
+   "bytes": 3038,
+   "sha256": "864dca10a5ac273bd45b18221db5f29e3b5558ed08e21a5613efe5dc857f6031"
   },
   {
    "path": "gods/item-icons/tw-currency.png",

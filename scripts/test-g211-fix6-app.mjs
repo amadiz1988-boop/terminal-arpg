@@ -32,7 +32,7 @@ function harness() {
     characterCommandMeta: () => ({ commandId: randomUUID() }),
     beginExperienceTrace: () => null, markExperienceRequest() {}, markExperienceResponse() {}, markExperienceAuthoritative() {}, settleExperienceTrace() {},
     stopStatHold() {}, refresh: () => refreshes.push('full'),
-    authoritativePositionOf: () => null, nonConsumableTravelItemIds: new Set(), inventoryMatchesIdentity: (a, b) => a.id === b.id,
+    authoritativePositionOf: () => null, nonConsumableTravelItemIds: new Set(), localizedItemDisplayName: item => item.name, inventoryMatchesIdentity: (a, b) => a.id === b.id,
     pendingItemCommands: new Map(), optimisticItemActions: new Map(), setItemActionNotice: text => node('#itemNotice').textContent = text,
     setInventory() {}, setEquipment() {}, itemEquipmentEntry: item => item, equippedItemEntries: () => [],
     setCharacter: (character, derived) => { ui.push({ character: structuredClone(character), derived: structuredClone(derived) }); c.project(character, derived); },

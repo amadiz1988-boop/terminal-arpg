@@ -16,6 +16,8 @@
   // its shadow whole, else the integer fit below. Desktop stays integer-only.
   const PHONE_QUERY = '(max-width: 720px)';
   const PHONE_SCALES = Object.freeze([1.7, 1.6, 1.5]);
+  // The equipment stage ('turn') fits all eight directions at once: a wide hat or a long robe steps down instead of halving the character.
+  const TURN_SCALES = Object.freeze([...PHONE_SCALES, 1.4, 1.3, 1.2, 1.1]);
   // R5 (2026-12-01): the character-select portrait ('fine') is roBrowser's CharSelect canvas (CharSelectV2: 126x132,
   // renderEntity 1x) scaled by frameHeight / 132. Unlike roBrowser (feet 2px above the bottom, shadow clipped) the
   // shadow centre is (frameWidth / 2, frameHeight - shadowHalfHeight * scale - footInset), so the ellipse stays whole
@@ -157,7 +159,7 @@
           left: centerX - sh.width * scale / 2, top: centerY - sh.height * scale / 2 },
       };
     }
-    const fractional = phone && reserved ? phoneScale(reserved, viewportWidth, viewportHeight, PHONE_SCALES) : null;
+    const fractional = phone && reserved ? phoneScale(reserved, viewportWidth, viewportHeight, phone === 'turn' ? TURN_SCALES : PHONE_SCALES) : null;
     const result = fractional
       ? { ...integer, scale: fractional, fits: true, mode: 'phone' }
       : { ...integer, mode: 'integer' };

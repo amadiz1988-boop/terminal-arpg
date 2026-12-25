@@ -301,7 +301,7 @@ function itemHarness(inventory) {
     GhostIslandItemActions: Object.freeze([...ITEM_ACTIONS]),
     $: node, document: { addEventListener: (type, fn) => { if (type === 'dblclick') handler = fn; } },
     lastState: { character: { charId: 7 }, inventory, equipment: [] }, inventoryItems: [], inventoryLoading: false, inventoryItemClickTimer: null,
-    optimisticItemActions: new Map(), pendingItemCommands: new Set(), pushedStateWaiters: new Set(), nonConsumableTravelItemIds: new Set(),
+    optimisticItemActions: new Map(), pendingItemCommands: new Set(), pushedStateWaiters: new Set(), nonConsumableTravelItemIds: new Set(), localizedItemDisplayName: item => item.name ?? '',
     itemCommandObservers: new Map(), // fix9: the item click registers an observer per commandId
     statCommandQueue: [], skillCommandProjections: new Map(), statAuthoritativeState: null, statCharacterId: null,
     statCommandQueueLimit: 8,
@@ -390,7 +390,7 @@ test('M2-3 MINOR-4：期限後才由本 commandId 的結果確認 → 那格照�
   h.result(h.posts[0].commandId, 'CONFIRMED');
   assert.equal(await within(run), undefined);
   assert.equal(shown(h, 's').equipped, true);
-  assert.equal(h.notice(), '伺服器已確認穿上裝備');
+  assert.equal(h.notice(), '已穿上 道具');
   assert.equal(h.ctx.refreshes, 0);
 });
 
@@ -457,7 +457,7 @@ test('M2-5 期限後只先收到 CONFIRMED 列（那格推送還沒到）→ 收
   assert.equal(shown(h, 's')?.equipped, false, 'R3：沒有推送就不寫回');
   assert.equal(h.ctx.lastState.inventory.find((i) => i.itemKey === 's')?.equipped, false);
   assert.equal(shown(h, 'p').amount, 10);
-  assert.equal(h.notice(), '伺服器已確認穿上裝備');
+  assert.equal(h.notice(), '已穿上 道具');
   assert.equal(h.ctx.refreshes, 0);
   h.push([potion(10), sword(true)]);
   assert.equal(shown(h, 's')?.equipped, true, '之後的推送照常顯示');

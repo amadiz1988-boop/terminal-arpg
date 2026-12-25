@@ -293,6 +293,9 @@ const NATIVE_CASES = [
   ['stats one key', {stats: {dex: 16}}, ['stat:dex']],
   ['stats every key, same points', {stats: {str: 11, agi: 21, vit: 6, int: 31, dex: 16, luk: 2, points: 12}}, STAT_ALL.slice(0, 6)],
   ['stats points', {stats: {points: 11}}, STAT_ALL],
+  ['stats magic attack alone', {stats: {matk: 40}}, ['derivedStats']],
+  ['stats magic attack bonus alone', {stats: {matkBonus: 5}}, ['derivedStats']],
+  ['stats bonus below 0', {stats: {strBonus: -3}}, ['stat:str']],
   ['grind (Native farm target)', {grind: {map: 'gef_dun01'}}, ['grind']],
   ['farm', {farm: {kills: 3, gainB: 10, gainJ: 5}}, ['counters']],
   ['farm base exp gain only', {farm: {gainB: 10}}, ['counters']],
@@ -327,7 +330,7 @@ const BODY_CASES = [
   ['sk ready path', 'sk', stamp({skillsReady: true}), ['skills']],
   ['sk Basic level alias', 'sk', stamp({basicSkillLevel: 0}), ['skills', 'jobChange']],
   ['sk Basic up alias', 'sk', stamp({basicSkillUpgradable: true}), ['skills']],
-  ['stats.d (N-STATS2)', 'stats', stamp({attack: 60, attackBonus: 1, def: 11, defBonus: 1, matkMin: 1, matkMax: 2, mdef: 1, mdefBonus: 1,
+  ['stats.d (N-STATS2)', 'stats', stamp({attack: 60, attackBonus: 1, def: 11, defBonus: 1, matk: 1, matkBonus: 2, mdef: 1, mdefBonus: 1,
     hit: 1, flee: 1, fleeBonus: 1, critical: 1, aspd: 150}), ['derivedStats']],
   ['stat bonus', null, stamp({strBonus: 1, agiBonus: 1, vitBonus: 1, intBonus: 1, dexBonus: 1, lukBonus: 1}), STAT_ALL.slice(0, 6)],
   ['level maxed (#262)', 'nxt', stamp({baseLevelMaxed: true, jobLevelMaxed: true}), ['level']],
@@ -378,6 +381,13 @@ const COMMAND_CASES = [
   ['service command (its own window)', {action: 'service_kafra_storage'}, {inventoryIndex: 1}, []],
 ];
 
+test('a Native full carries the short stats only (the 26 figures follow in their own frame): the figures already known stay', () => {
+  const figures = {attack: 148, attackBonus: 37, matk: 40, matkBonus: 5, strBonus: -3};
+  const known = push(startState(), {stats: figures}).next;
+  const {next, dirty} = body(known, StateDelta.project({stats: {str: 10, agi: 20, vit: 5, int: 30, dex: 15, luk: 1, points: 12}}, 7, known, true));
+  for (const [key, value] of Object.entries(figures)) assert.equal(next.derived[key], value, key);
+  assert.ok(![...dirty].includes('derivedStats'), [...dirty].join());
+});
 for (const [label, f, expected] of NATIVE_CASES)
   test(`row: Native ${label} -> ${expected.join(',') || 'no cell'}; the same push again dirties nothing`, () => {
     const state = startState(), first = push(state, f);
