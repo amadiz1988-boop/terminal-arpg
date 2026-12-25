@@ -6,7 +6,7 @@ import { heading } from './odin-town-path.mjs';
 import { GREET, findWay, onWay } from './odin-town-greet.mjs';
 import { hash32 } from './odin-gfx-sky.mjs';
 import { heroTalk } from './hero-talk.mjs';
-import LINES from './odin-greet-lines.mjs';
+import LINES from './odin-greet-lines.mjs'; import TRIP from './odin-trip-lines.mjs';
 
 export const FIELD = Object.freeze({
   first: 22280, last: 22293, hp: 10,
@@ -105,8 +105,8 @@ export function createHeroField({ parts, card, layer, faces, chat = null, charId
     e.position[0] = g.x; e.position[1] = g.y; e.position[2] = Altitude.getCellHeight(g.x, g.y) + (g.jump && !g.way ? Math.sin((jump % 1) * Math.PI) * 0.4 : 0); e.effectColor[3] = g.a;
     if (g.way && pose?.go) { if (e.action !== 1) e.setAction(WALKING); e.walk.dist = pose.s; e.direction = g.d; } else { if (e.action === 1) e.setAction(IDLE); if (g.phase !== 'leave') g.d = heading(p[0] - g.x, p[1] - g.y); e.direction = g.d; }
   }
-  // 路過的話：主角在野外說「pass」；其他時候用他打招呼的話（還沒有的寫在 faces 的 city），跳過提到樹下的
-  const says = id => LINES[id] ?? faces[id].city;
+  // 路過的話：主角在野外說「pass」；其他時候說出門在外的話（odin-trip-lines.mjs），道別沒另外寫就用他自己的，跳過提到樹下的。沒有出門的話就不來，不拿自己城裡的招呼語頂替
+  const says = id => TRIP[id] && { ...LINES[id], ...TRIP[id] };
   function line(g, kind) { const f = faces[g.who], own = on === 'field' ? f[kind === 'hi' ? 'pass' : 'bye'] : null; if (own) return own; const all = says(g.who)[kind], L = all.filter(s => !TREE.test(s)); return (L.length ? L : all)[hash32('hero-line', kind, g.who, slot) % (L.length || all.length)]; }
   function hello(g) { const can = chat?.about(Number(g.who)); g.told = true; count(g.who); plan(); emo(2); guard(() => { if (G === g) card.show({ id: Number(g.who), text: line(g, 'hi'), actions: can ? button() : null }); }); }
   function tell(g, t) { // 認輸演完、時間到

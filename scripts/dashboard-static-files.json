@@ -380,6 +380,7 @@
     "odin-fx-gl.mjs",
     "odin-greet-bar.mjs",
     "odin-greet-lines.mjs",
+    "odin-trip-lines.mjs",
     "odin-npc-chat.mjs",
     "odin-npc-sys-lines.mjs",
     "odin-look-picture.mjs",

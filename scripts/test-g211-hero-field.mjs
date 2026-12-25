@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { FIELD, createHeroField, passAt, passWho } from '../ops/ro-stack/dashboard/odin-hero-field.mjs';
 import { GREET, createGreeter } from '../ops/ro-stack/dashboard/odin-town-greet.mjs';
 import { createTravel } from '../ops/ro-stack/dashboard/odin-town-travel.mjs';
-import LINES from '../ops/ro-stack/dashboard/odin-greet-lines.mjs';
+import LINES from '../ops/ro-stack/dashboard/odin-greet-lines.mjs'; import TRIP from '../ops/ro-stack/dashboard/odin-trip-lines.mjs';
 import { taiwanDay } from '../ops/ro-stack/npc-chat.mjs';
 
 const read = f => readFileSync(new URL(`../ops/ro-stack/dashboard/${f}`, import.meta.url), 'utf8'), faces = JSON.parse(read('hero-faces.json')), SELF = 3, GID = 1960090000, FRAME = 50, DAY = Date.UTC(2026, 11, 26, 4);
@@ -132,7 +132,15 @@ void test('走到一半被叫走、還沒開口：不算次數；同一頁一整
 void test('★名單：有人設又會走路的居民也會來，走路外觀照名字找；RO 本地人、不會走路的、畫面上已經有的不來；每位都有不提樹的話', () => {
   const seen = new Set(), list = [19357, 100, 19300]; for (let k = 0; k < 60; k++) { const w = town({ start: passAt(9, slotOf(DAY) + k) - 1000, list }); if (k % 2) for (const id of heroIds) w.map.set(Number(id), entity(Number(id), 150, 150, 6, k % 4 === 1 ? Number(id) : faces[id].walk)); w.run(35000); for (const r of shows(w)) { seen.add(r.id); if (k % 2) assert.equal(r.id, 19357); } }
   assert.ok(seen.has(19357) && !seen.has(100) && !seen.has(19300)); assert.ok(seen.size > 8);
-  for (const id of [...heroIds, ...Object.keys(LINES)]) for (const kind of ['hi', 'bye']) { const L = (LINES[id] ?? faces[id].city)[kind].filter(s => !CASTLE.test(s)); assert.ok(L.length, `${id} ${kind}`); for (const s of L) assert.ok([...s].length <= 14 && !/[A-Za-z]/.test(s), s); }
+  for (const id of [...heroIds, ...Object.keys(LINES)]) for (const kind of ['hi', 'bye']) { const L = ({ ...LINES[id], ...TRIP[id] })[kind].filter(s => !CASTLE.test(s)); assert.ok(L.length, `${id} ${kind}`); for (const s of L) assert.ok([...s].length <= 14 && !/[A-Za-z]/.test(s), s); }
+});
+void test('★外出時不說本城的招呼語（使用者 12/26）：會出門的每一位都有自己的 3 句；共用的不超過三分之一；野外、城裡真的跑，說出口的都不是他在自己城裡說的', () => {
+  const plan = JSON.parse(readFileSync(new URL('../public/ro/data/town-life/travel.json', import.meta.url), 'utf8')), ids = [...plan.people.map(r => r.id), ...plan.out], home = new Set(Object.values(LINES).flatMap(v => v.hi)), all = Object.values(TRIP).flatMap(v => v.hi); assert.ok(ids.length > 50);
+  for (const id of ids) assert.ok(TRIP[id], `${id} 會出門，缺外出的開場白（odin-trip-lines.mjs）`);
+  for (const [id, v] of Object.entries(TRIP)) { assert.equal(new Set(v.hi).size, 3, id); assert.ok(v.hi.filter(s => all.filter(x => x === s).length > 1).length <= 1, `${id} 共用句太多`); for (const s of [...v.hi, ...v.bye ?? []]) { assert.ok([...s].length <= 14 && !/[A-Za-z]/.test(s) && !CASTLE.test(s) && !/歡迎|光臨|櫃台|人工智慧|模型|程式/.test(s), `${id} ${s}`); } for (const s of v.hi) assert.ok(!home.has(s), `${id} 本城的話：${s}`); }
+  for (const [id, sound] of [[19311, /^[喵嗚]+$/], [19314, /^喵+$/], [19345, /^汪+$/], [19318, /^嘻+$/]]) for (const s of TRIP[id].hi) assert.match(s.replace(/（.*?）|[，。！？～…]/g, ''), sound, `${id} 不說人話：${s}`);
+  const heard = new Set(); for (const where of ['town', 'field']) for (let k = 0; k < 60; k++) { const w = town({ start: passAt(9, slotOf(DAY) + k) - 1000, list: [19357] }); w.where = where; w.run(35000); for (const [, , id, text] of w.log.filter(r => r[0] === 'show').map(r => [0, 0, r[2].id, r[2].text])) { heard.add(id); assert.ok(TRIP[id].hi.includes(text) || (where === 'field' && text === faces[id]?.pass), `${where} ${id}：${text}`); assert.ok(!LINES[id]?.hi.includes(text)); } }
+  assert.ok(heard.has(19357) && heard.size > 8);
 });
 void test('★只從正在外出的人裡挑：真的總表跑一天，來的都是那一刻不在城裡的人；沒人在外面就不來', () => {
   const travel = createTravel(JSON.parse(readFileSync(new URL('../public/ro/data/town-life/travel.json', import.meta.url), 'utf8'))); let met = 0, could = 0; // 假舞台只放主角：有主角在外面的時段才會有人來（真的還有居民，隨時至少一位：test-g211-town-life.mjs）
