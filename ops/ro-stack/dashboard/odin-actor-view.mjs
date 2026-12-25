@@ -38,7 +38,7 @@ export function planesOf(P, out = new Float64Array(20)) {
 
 let L = null, pane = false, on = true, pick = true; // L：Legacy 的物件（installActorView）；pane：正在畫小視窗、分格；pick：這一格有沒有人要用滑鼠外框
 let cast = null, beat = 0, ex = 0, ey = 0, ez = 0, far = 0, wide = 0, up = 0, down = 0, disk = 0; // cast：這一格人形影子最長伸多遠（不投影＝null）；其餘是剛剛問的那個人：在哪、多遠、圖往左右、往上、往下最多伸幾格，腳下圓影最多幾格
-const planes = new Float64Array(20), stepped = new Set(); // stepped：這一格已經走過路的（只有先畫了小視窗的那一格才有東西；特效類的在第二趟才畫，畫完那趟才清：MapRenderer.js:393、404）
+const planes = new Float64Array(20), stepped = new Set(); // stepped：這一格已經走過路的（先畫了小視窗的那一格、有影子而且在走路的人；特效類的在第二趟才畫，畫完那趟才清：MapRenderer.js:393、404）
 const known = new Map(), worn = new WeakMap(); // known：動作檔名 → measure（檔名一樣內容就一樣，清掉重載也不用重量）；worn：玩家 → 身上那幾個檔與大小
 
 function sizeOf(f) { // 還沒載好＝null
@@ -108,6 +108,7 @@ function pulse(e, s, calcAnimation) {
 
 // ---- 打包時插進 EntityRender.js render 的三個呼叫
 export const first = e => stepped.size === 0 || !stepped.has(e); // 走路、動作這一格還沒推進過
+export function step(e) { if (first(e)) { stepped.add(e); e.animations.process(); e.walkProcess(); e.entitiesWalkProcess(); } } // 先走這一格（小視窗、影子都比主畫面的人早畫），等一下畫人就不再走
 export function away(e, modelView, projection, calcAnimation) { // true＝畫不到，這一格的事已經做完
   if (!L || !on || pane || extra(e) || !ask(e)) return false;
   place(e, modelView, projection); if (touches(Math.max(disk, cast ? Math.hypot(Math.min(cast.reach * up, cast.most), Math.max(wide, 1)) + PAD : 0))) return false; // 影子照身高往外伸，腳下那一圈最多 1 格（odin-actor-shadow.mjs update）
@@ -131,7 +132,7 @@ export function installActorView(legacy) {
     const near = [], now = Date.now();
     EntityManager.forEach(e => {
       if (!e || e.culled || (e.objecttype === Entity.TYPE_EFFECT) !== Boolean(effects) || (e.remove_tick && e.remove_tick + e.remove_delay < now)) return; // 到期的由主畫面那一遍移除（EntityManager.js:477）
-      if (first(e)) { stepped.add(e); e.animations.process(); e.walkProcess(); e.entitiesWalkProcess(); }
+      step(e);
       const all = extra(e) || !ask(e); place(e, modelView, projection); if (all || touches(disk)) near.push([far, e]);
     });
     if (!near.length) { EntityComposer.endFrame(gl); return undefined; }
