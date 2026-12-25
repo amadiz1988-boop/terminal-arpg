@@ -43,6 +43,7 @@ export const TOPICS = Object.freeze([
 ].map(Object.freeze));
 const ALSO = { am: 'hi', pm: 'hi', eaten: 'food' }; // 題庫沒有這題就用相近的
 const HOME = new Set(['tree', 'doing', 'weather', 'home']); // 在樹下才說得通的，野外不主動提
+const NEAR = /樹|木屋|長椅|泉水|草地|屋簷/, FAR = new Set(['tree', 'why', 'home', 'doing']); // 句子裡有樹下的東西，野外就跳過；玩家自己問起樹、怎麼來的那幾題照說
 const SKY = ['sun', 'cloud', 'rain', 'night'], SHORT = new Set(['yes', 'no', 'laugh']), CHIPS = TOPICS.filter(t => t[1]), KEEP = 60;
 const ownName = { 娜雅: '娜雅特蕾依', 麥子: '小波麥子', 專員: '回收專員' };
 
@@ -86,9 +87,10 @@ export function createBackup(file, people, roll = Math.random) {
   for (const p of people) for (const k of NEED) if (!file.people?.[p.id]?.[k]?.length) throw new Error(`${p.id} ${k}`);
   function memory(chat) { return chat.backup ??= { said: new Set(), topics: new Set() }; }
   // 挑一句：這場說過的不再說，最近幾場說過的先避開；這題說完了就換下一題
+  const linesOf = (p, chat, k) => (file.people[p.id][k] ?? []).filter(l => !memory(chat).said.has(l[1]) && !(chat.field && !FAR.has(k) && NEAR.test(l[1])));
   function take(p, chat, keys, account) {
-    const m = memory(chat), key = `${account}:${p.id}`, old = recent.get(key) ?? [], lines = file.people[p.id];
-    for (const k of keys) { const left = (lines[k] ?? []).filter(l => !m.said.has(l[1])); if (!left.length) continue;
+    const m = memory(chat), key = `${account}:${p.id}`, old = recent.get(key) ?? [];
+    for (const k of keys) { const left = linesOf(p, chat, k); if (!left.length) continue;
       const fresh = left.filter(l => !old.includes(l[1])), got = pick(fresh.length ? fresh : left); m.said.add(got[1]); m.topics.add(k);
       recent.delete(key); recent.set(key, [...old.filter(t => t !== got[1]), got[1]].slice(-KEEP)); if (recent.size > 2000) recent.delete(recent.keys().next().value); return { mood: got[0], text: got[1] }; }
     return null;
@@ -104,7 +106,7 @@ export function createBackup(file, people, roll = Math.random) {
     if (at === 'bye') return reply(p, chat, { ...c, topic: at }); if (chat.care || (chat.fixed ?? 0) >= 2) return null; // 難過的時候、已經連兩句固定句
     if (['hi', 'am', 'pm'].includes(at) && chat.nth > 2) return null; if (['yes', 'laugh'].includes(at) && /[？?]/.test(before)) return null; // 他剛問了問題，這是在回答
     if (chat.field && HOME.has(at)) return null; const key = at === 'weather' ? c.sky : at, today = at === 'today' && (c.today ?? []).some(s => !m.said.has(s));
-    return today || (file.people[p.id][key] ?? []).some(l => !m.said.has(l[1])) ? reply(p, chat, { ...c, topic: at }) : null; // 這題的句子說完了
+    return today || linesOf(p, chat, key).length ? reply(p, chat, { ...c, topic: at }) : null; // 這題的句子說完了
   }
   function chips(p, chat) { // 三顆還沒聊過的話題；其中一顆問他認識的人
     const m = memory(chat), names = Object.keys(file.people[p.id]).filter(k => k[0] === '@' && !m.topics.has(k)), L = CHIPS.filter(([k]) => !m.topics.has(k) && !m.asked?.has(k) && !(chat.field && HOME.has(k))).map(t => t[1]), out = [];
@@ -114,7 +116,8 @@ export function createBackup(file, people, roll = Math.random) {
   function reply(p, chat, c) {
     const m = memory(chat), at = c.topic ?? (c.msg ? quickTopic(c.msg, p.name) ?? topicOf(c.msg, people) : 'open'), rest = ['huh', 'joke', 'habit', 'like', 'dream', 'today']; (m.asked ??= new Set()).add(at);
     const say = keys => take(p, chat, [...keys, ...rest], c.account) ?? { mood: 'calm', text: pick(p.say.fallback) };
-    const story = () => { const text = (c.today ?? []).find(s => !m.said.has(s)); if (text) { m.said.add(text); m.topics.add('today'); } return text ? { mood: 'calm', text } : null; };
+    const story = () => { const key = `${c.account}:${p.id}`, old = recent.get(key) ?? [], left = (c.today ?? []).filter(s => !m.said.has(s)), text = left.find(s => !old.includes(s)) ?? (at === 'today' ? left[0] : null); // 他自己提起時，前幾場講過的就不再講
+      if (!text) return null; m.said.add(text); m.topics.add('today'); recent.set(key, [...old.filter(t => t !== text), text].slice(-KEEP)); return { mood: 'calm', text }; };
     let out;
     if (chat.care && !['thanks', 'sleep', 'tired', 'family', 'bye'].includes(at)) out = say(['bad', 'tired', 'sleep']); // 剛說過很難過的話：不開玩笑
     else if (at === 'open') out = story() ?? opening(p, chat, c.account);

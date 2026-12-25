@@ -1451,7 +1451,8 @@ const loadHeroCard = () => loadHeroCardFiles().then(({ mountHeroCard, faces }) =
 // G8L-211 野外的天翼主角（odin-hero-field.mjs）：第一次開沉浸時才載；之後只在舞台每格的回呼裡看，沒有自己的計時器
 const openNpcTalk = async options => (await import('./odin-npc-chat.mjs')).openNpcChat({ ...options, voiceMs: chatCapabilities?.npcChat?.voiceMs, // G8L-211 和 NPC 聊天
   post: (body, headers) => api('/api/social/npc', { ...appCommandScope(Number(lastState?.character?.charId)), method: 'POST', headers: headers ?? { 'content-type': 'application/json' }, body: headers ? body : JSON.stringify(body) }) });
-const npcTalk = { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, open: openNpcTalk };
+const npcTalk = { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, open: openNpcTalk,
+  hi: id => { const lore = chatCapabilities?.npcChat?.lore, v = lore?.hi?.[id], t = Date.now(); return v && t >= v.at && t < lore.until ? v : null; } }; // 今日見聞的招呼
 let odinHeroFieldLoad = null;
 function loadOdinHeroField() {
   odinHeroFieldLoad ??= Promise.all([import('./odin-hero-field.mjs'), loadOdinRblStage(), loadHeroCardFiles()]).then(([{ mountHeroField }, stage, files]) => mountHeroField({ stage, ...files, chat: npcTalk, charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId) }))

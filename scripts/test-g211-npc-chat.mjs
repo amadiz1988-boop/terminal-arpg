@@ -27,8 +27,8 @@ async function rig({ config = {}, key = KEY, rules = RULES, answer = () => ({ re
   w.last = () => w.sent.at(-1); w.me = me; w.asked = () => JSON.parse(w.calls.at(-1).init.body).messages; w.end = () => rmSync(dir, { recursive: true, force: true }); return w;
 }
 
-void test('人物設定：15 位都有打招呼台詞、欄位齊全、每條背景有來源；說話示範不超過上限、自己過得了檢查', () => {
-  assert.equal(people.length, 15); assert.deepEqual(people.map(p => String(p.id)).toSorted(), Object.keys(LINES).toSorted());
+void test('人物設定：15 位城裡的都有打招呼台詞、3 位只在野外遇到、欄位齊全、每條背景有來源；說話示範不超過上限、自己過得了檢查', () => {
+  assert.equal(people.length, 18); assert.deepEqual(people.map(p => String(p.id)).filter(id => !LINES[id]).toSorted(), ['19004', '19011', '19013']); for (const id of Object.keys(LINES)) assert.ok(people.some(p => String(p.id) === id), id);
   const guard = createGuard(RULES);
   for (const p of people) {
     assert.ok(['男', '女'].includes(p.sex) && p.traits && p.likes && p.hates && p.style && p.never, p.name); for (const row of [...p.who, p.why, ...p.rel.map(r => r.slice(1))]) assert.ok(row[0] && row[1], `${p.name} 沒寫來源`);
@@ -239,4 +239,13 @@ void test('真的備用題庫：15 位、每題 2 句以上、聽不懂 10 句�
   const file = JSON.parse(readFileSync(REAL, 'utf8')), rules = JSON.parse(readFileSync(process.env.NPC_CHAT_RULES, 'utf8')), guard = createGuard(rules); createBackup(file, people);
   for (const [, chip] of TOPICS) if (chip) assert.equal(guard.ask(chip), '', chip); for (const p of people) assert.equal(guard.ask(chipFor(p.name)), '', p.name);
   const wrong = []; for (const p of people) { const f = file.people[p.id]; assert.ok(f.huh.length >= 10, p.name); for (const k of ['am', 'pm', 'eaten']) assert.ok(f[k], `${p.name} ${k}`); for (const [name] of p.rel) assert.ok(f['@' + name], `${p.name} ${name}`); const seen = new Set(); for (const [k, L] of Object.entries(f)) { assert.ok(L.length >= 2 || k[0] === '@', `${p.name} ${k}`); for (const [mood, text] of L) { if (!MOODS.includes(mood) || guard.answer(text) || text.length > 45 || /昨天|隔天(?!跟|還)/.test(text) || (p.only ? [...text].some(c => !p.only.includes(c)) : seen.has(text))) wrong.push(`${p.name} ${k} ${text} ${guard.answer(text)}`); seen.add(text); } } } assert.deepEqual(wrong, []);
+});
+const NEAR = /樹|木屋|長椅|泉水|草地|屋簷/;
+void test('★野外的備用話不提樹下的東西；問起樹照答，城裡不變', () => {
+  const p = people[0], file = structuredClone(BACKUP); file.people[p.id].rain = [['happy', '樹根那邊有水流'], ['calm', '鞋子全濕了']]; file.people[p.id].tree = [['happy', '這棵樹好大']];
+  const back = createBackup(file, people, () => 0), say = (field, topic) => back.reply(p, { field, turns: [] }, { msg: '話', topic, sky: 'rain', account: 1 }).text;
+  assert.equal(say(true, 'weather'), '鞋子全濕了'); assert.equal(say(false, 'weather'), '樹根那邊有水流'); assert.equal(say(true, 'tree'), '這棵樹好大');
+});
+void test('正式題庫：野外每位、每題都還有不提樹下的話可說', { skip: !process.env.NPC_CHAT_BACKUP }, () => {
+  const file = JSON.parse(readFileSync(process.env.NPC_CHAT_BACKUP, 'utf8')); for (const p of people) for (const [key, L] of Object.entries(file.people[p.id])) if (!['tree', 'why', 'home', 'doing'].includes(key)) assert.ok(L.some(l => !NEAR.test(l[1])), `${p.name} ${key}`);
 });
