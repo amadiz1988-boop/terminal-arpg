@@ -456,7 +456,8 @@ async function privateRules(source = SW) {
   const probing = slow.raw(FILM, 'bytes=0-1'); await settle(); push('first-');
   assert.equal(await (await probing).text(), 'fi', 'the first bytes come before the file is whole');
   const all = await slow.raw(FILM, `bytes=0-${text.length - 1}`), middle = await slow.raw(FILM, 'bytes=11-16'), open = await slow.raw(FILM, 'bytes=0-');
-  const listed = slow.raw(FILM, null); push('half|sec'); push('ond-half'); push(null);
+  const listed = slow.raw(FILM, null); await settle(); // it has asked what it asks before the rest of the film comes
+  push('half|sec'); push('ond-half'); push(null);
   assert.equal(await all.text(), text); assert.equal(await middle.text(), 'second'); assert.equal(await open.text(), text);
   await slow.stored(); assert.equal(await (await listed).text(), text);
   assert.equal(slow.calls.filter(call => call.path.startsWith(FILM)).length, 1, 'every range asked meanwhile shares the one download');
@@ -515,7 +516,7 @@ async function recordedRules(mod) {
   const next = JSON.parse((await ask('/ro/asset-versions.json')).body);
   assert.deepEqual(await piece(next, 'auction'), { [LOBBY + 'npcs/a.png']: 'c'.repeat(16) }); assert.equal(next.shards.gacha, root.shards.gacha, 'only the changed tree moves');
   fs.rmSync(t.dir, { recursive: true, force: true });
-  const lost = await server(mod, tree(), { recorded: async () => { throw new Error('record missing'); } });
+  const lost = await server(mod, tree(), { recorded: async () => { throw new Error('record missing'); } }).catch(error => assert.fail(`the scan stopped: ${error.message}`));
   assert.equal(await lost.versions.verify('/ro/client/npcs/freyja/anim.mp4', sha('film-1').slice(0, 16)), true, 'a record that cannot be read costs only its own files');
   fs.rmSync(lost.t.dir, { recursive: true, force: true });
 }
