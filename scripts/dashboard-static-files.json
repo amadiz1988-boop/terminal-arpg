@@ -997,6 +997,7 @@
     "vendor/rbl/__stubs__/npm/granny-ro-js/wasm.js",
     "service-shell.mjs",
     "portable-session.mjs",
+    "qty-stepper.mjs",
     "portable-service.mjs",
     "service-back.mjs",
     "service-link.mjs",

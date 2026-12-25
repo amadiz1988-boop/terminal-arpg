@@ -88,10 +88,9 @@
 .trade-list:not(#x.x) .trade-count { position: relative; display: block; min-width: 48px; min-height: 18px; border-radius: 0; background: none; color: var(--lg-ink-soft); font-size: 13px; font-weight: 600; text-align: left; text-decoration: underline rgb(255 255 255 / 50%); text-underline-offset: 3px; pointer-events: auto; }
 .trade-count::before { content: ''; position: absolute; inset: -18px -14px -8px -6px; } /* 44 high under the thumb */
 .trade-value { font-weight: 700; text-align: right; }
-.trade-amount { display: grid; grid-column: 1 / -1; grid-template-columns: 52px 1fr 52px 76px; gap: 6px; padding: 2px 0 6px; }
+.trade-amount { position: relative; z-index: 1; display: flex; grid-column: 1 / -1; align-items: center; justify-content: flex-end; gap: 8px; padding: 2px 0 6px; }
 .trade-row > .trade-amount { pointer-events: auto; }
-.trade-list:not(#x.x) .trade-amount button { z-index: 1; font-size: 18px; }
-.trade-amount input { position: relative; z-index: 1; box-sizing: border-box; min-width: 0; width: 100%; height: 44px; border: 1px solid rgb(255 255 255 / 45%); border-radius: 12px; background: var(--lg-field); color: var(--lg-ink); font: 700 18px/1 system-ui, sans-serif; text-align: center; }
+.trade-list:not(#x.x) .trade-amount > button { width: 76px; font-size: 16px; }
 .trade-split { margin: 0; padding: 6px 8px; color: var(--lg-ink-soft); font-size: 13px; }
 :is(.trade-row.locked, .trade-row:has(> .trade-hit:disabled)) :is(.trade-tick, .trade-icon) { opacity: .45; }
 .trade-row.locked .trade-value { grid-column: 4; }
@@ -142,9 +141,7 @@ button.trade-star[aria-pressed='true']::before { background: var(--lg-ink); opac
 .kafra-state:not(:has(> :not([hidden]))) { display: none; }
 .kafra-state .town-service-notice { flex: 1; margin: 0; padding: 9px 12px; border-radius: var(--lg-r-field); background: var(--lg-field); color: var(--lg-ink); font: 600 14px/1.45 system-ui, sans-serif; }
 #game .svc .kafra-state button { position: relative; flex: none; min-height: 40px; padding: 0 16px; background: var(--lg-field); font-weight: 700; }
-.kafra-pages:not([hidden]) { display: flex; gap: 6px; overflow-x: auto; }
-#game .svc .kafra-pages button { flex: none; min-height: 40px; padding: 0 14px; border-radius: 14px; background: var(--lg-field); font-size: 13px; font-weight: 700; }
-#game .svc .kafra-pages button[aria-pressed='true'] { background: var(--svc-lit); }
+#game .svc .kafra-pages[hidden] { display: none; } /* 樣式和商店分類同一套（liquid-glass.css .svc-chips） */
 /* G8L-197 bounded travel overlay for 「回世界樹」 and off-hub 轉蛋; below the arrival toast (1300). */
 .world-tree-travel-overlay { position: fixed; inset: 0; z-index: 1250; display: grid; place-items: center; background: rgb(0 0 0 / 72%); color: #fff; touch-action: none; }
 .world-tree-travel-overlay[hidden] { display: none; }

@@ -23,7 +23,7 @@ export async function runPortableChecks({transform = (_p, text) => text, shotDir
     const context = await browser.newContext({viewport, isMobile: viewport.width < 600, hasTouch: true}), page = await context.newPage(); page.setDefaultTimeout(8000);
     const json = (route, body, status = 200) => route.fulfill({status, contentType: 'application/json', body: JSON.stringify(body)});
     await context.route('**/api/ro-assets', route => json(route, getRoAssetPublicSnapshot()));
-    await context.route(/\/(portable-(service|session)|service-(back|shell)|merchant-frozen-ui|kafra-surface|bag-tidy|trade-(list|queue)|liquid-glass)\.(mjs|css)/, async route => {
+    await context.route(/\/(portable-(service|session)|service-(back|shell)|merchant-frozen-ui|qty-stepper|kafra-surface|bag-tidy|trade-(list|queue)|liquid-glass)\.(mjs|css)/, async route => {
       const response = await route.fetch(); await route.fulfill({response, body: transform(new URL(route.request().url()).pathname, await response.text())}); });
     page.on('pageerror', error => errors.push(error.message));
     page.on('request', request => { const url = new URL(request.url()); sent.push(`${request.method()} ${url.pathname}`); });
@@ -51,8 +51,8 @@ export async function runPortableChecks({transform = (_p, text) => text, shotDir
       const target = page.locator(`.svc-quiet ${selector}`).filter({visible: true, ...(text ? {hasText: text} : {})}).first(); await target.waitFor();
       const box = await target.boundingBox(), covered = await target.evaluate((node, [x, y]) => { const top = document.elementFromPoint(x, y); return node.contains(top) || top?.contains(node) ? null : top?.id || top?.className || 'nothing'; }, [box.x + box.width / 2, box.y + box.height / 2]);
       assert.equal(covered, null, `${selector} ${text ?? ''} is covered by ${covered}`); await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); };
-    const away = async why => { await page.waitForFunction(() => !document.querySelector('.svc-quiet, .service-entry-host'), null, {timeout: 3000}).catch(() => { throw Error(`${why}: the window is still there`); });
-      assert.equal(await page.evaluate(() => document.querySelector('.panel.active')?.id), 'inventory', `${why}: back on 道具`);
+    const away = async (why, page0 = 'inventory') => { await page.waitForFunction(() => !document.querySelector('.svc-quiet, .service-entry-host'), null, {timeout: 3000}).catch(() => { throw Error(`${why}: the window is still there`); });
+      assert.equal(await page.evaluate(() => document.querySelector('.panel.active')?.id), page0, `${why}: back where it was opened`);
       await page.waitForFunction(() => !history.state?.service, null, {timeout: 3000}).catch(() => { throw Error(`${why}: its history entry is left`); }); };
     const main = verb => page.waitForFunction(v => [...document.querySelectorAll('.svc-quiet .trade-keys .lg-key')].some(b => b.getClientRects().length && b.textContent.includes(v) && !b.disabled), verb);
 
@@ -79,10 +79,13 @@ export async function runPortableChecks({transform = (_p, text) => text, shotDir
 
     // 商店: a typed amount outlives a kill, buy, then sell two kinds.
     await open('MERCHANT'); await shot('portable-buy');
-    const amount = page.locator('.svc-quiet .town-service-trade-row input').first(); await amount.fill('3'); await page.locator('.svc-quiet h2').click();
+    const row = page.locator('.svc-quiet .town-service-trade-row').first(), amount = row.locator('.qty-number'); for (let i = 0; i < 3; i++) await hit('.town-service-trade-row .qty-more'); await amount.click(); await row.locator('input').fill('3'); await page.locator('.svc-quiet h2').click();
     w.loot({inventoryIndex: 12, itemId: 914, amount: 5}); mirror(); await page.waitForFunction(() => lastState.inventory.some(r => r.inventoryIndex === 12)); await page.waitForTimeout(2600);
-    assert.equal(await amount.inputValue(), '3', 'the amount typed stays after a kill'); await hit('.town-service-foot .primary'); await page.waitForFunction(() => document.querySelector('.svc-quiet').dataset.state === 'CONFIRMED');
+    assert.equal(await amount.textContent(), '3', 'the amount typed stays after a kill'); await hit('.town-service-foot .primary'); await page.waitForFunction(() => document.querySelector('.svc-quiet').dataset.state === 'CONFIRMED');
     assert.deepEqual(posts.at(-1).payload, {operation: 'BUY', itemId: 501, quantity: 3});
+    // A potion, and two swords of another group: one command where Native takes several, else one after another.
+    const from = posts.length, plus = page.locator('.svc-quiet .town-service-trade-row .qty-more'); await plus.first().click(); await page.locator('.svc-quiet [data-category="weapons"]').click(); const sword = page.locator('.svc-quiet [data-item-id="1201"] .qty-more'); await sword.click(); await sword.click(); await hit('.town-service-foot .primary'); await page.waitForFunction(() => /買好了 3 件，花了 150 Zeny/.test(document.querySelector('#merchantStatus').textContent));
+    const swords = [{itemId: 1201, quantity: 1}, {itemId: 1201, quantity: 1}], bought = [{itemId: 501, quantity: 1}, ...swords]; assert.deepEqual(posts.slice(from).map(p => p.payload), paged ? [{operation: 'BUY', inputs: bought}] : bought.map(line => ({operation: 'BUY', ...line})));
     await hit('.svc-seg button', '販賣'); await shot('portable-sell'); await hit('.trade-tabs button', '全部');
     await page.evaluate(() => { for (const b of document.querySelectorAll('.svc-quiet .trade-list .trade-hit[aria-pressed="false"]')) if (b.closest('.trade-row').textContent.includes('Z')) b.click(); });
     await hit('.trade-keys .lg-key'); await page.waitForTimeout(100); if (await page.locator('.svc-quiet .trade-confirm').count()) await hit('.trade-confirm .lg-key');
@@ -98,6 +101,17 @@ export async function runPortableChecks({transform = (_p, text) => text, shotDir
     await open('KAFRA'); await page.evaluate(() => history.back()); await away('上一頁');
     await open('KAFRA'); await bar('hunt'); await page.waitForFunction(() => !document.querySelector('.svc-quiet')); assert.equal(await page.evaluate(() => document.querySelector('.panel.active')?.id), 'hunt'); await bar('inventory');
     await open('KAFRA'); await open('MERCHANT'); assert.equal(await page.locator('.svc').count(), 1, 'one window at a time'); await hit('.svc-x'); await away('× after a second one');
+    // 整理背包 on the World Tree home (user, 12/25): its keys open the same two windows there. Nobody travels, the hunt goes on, and × is back on the home.
+    await bar('quests'); const tidy = nth => page.locator('.world-tree-tidy button').nth(nth), able = on => page.evaluate(value => { lastState.derived = {...lastState.derived, portableService: value}; }, on), why = page.locator('.world-tree-tidy-why');
+    const pressed = async (nth, what) => { await able(true); const at = sent.length, was = posts.length; await tidy(nth).click(); await page.locator('.svc-quiet').waitFor(); await page.waitForFunction(() => document.querySelectorAll('.svc-quiet .trade-list:not([hidden]) .trade-row').length > 0); await page.waitForTimeout(300);
+      assert.deepEqual(posts.slice(was).map(p => p.action), ['portable_open'], `${what}: no travel, no stop`); assert.deepEqual(sent.slice(at).filter(line => !line.startsWith('GET ')).map(line => line.replace(/.*\//, '')), ['commands'], `${what}: nothing else is sent`); };
+    const chosen = () => page.locator('.svc-quiet .trade-list:not([hidden]) .trade-row').evaluateAll(all => all.filter(n => n.querySelector('.trade-hit').getAttribute('aria-pressed') === 'true').map(n => n.querySelector('.trade-hit').getAttribute('aria-label')));
+    w.bag = w.bag.filter(row => row.itemId === 501 || row.itemId === 1201 || row.itemId === 2301); w.loot({inventoryIndex: 40, itemId: 501, amount: 2}); mirror(); await page.waitForFunction(() => lastState.inventory.some(r => r.inventoryIndex === 40) && !lastState.inventory.some(r => r.itemId === 914)); await pressed(0, '賣雜物 without any');
+    assert.equal(await page.locator('.svc-quiet [data-view="sell"]').getAttribute('aria-selected'), 'true', 'opens on 販賣'); assert.deepEqual(await chosen(), []); await hit('.svc-x'); await away('賣雜物 ×', 'quests');
+    w.loot({inventoryIndex: 41, itemId: 914, amount: 6}); w.loot({inventoryIndex: 42, itemId: 914, amount: 4, fv: 1}); mirror(); await page.waitForFunction(() => lastState.inventory.some(r => r.inventoryIndex === 42)); await pressed(0, '賣雜物'); assert.deepEqual([await chosen(), await page.locator('.svc-quiet .trade-list:not([hidden]) .trade-row').count()], [[resolveItemAsset(914).name], 2], 'junk is ticked, a starred one is not'); await shot('tidy-sell'); await hit('.svc-x'); await away('賣雜物 ×', 'quests');
+    await pressed(1, '存進倉庫'); assert.match(await page.locator('.svc-quiet .trade-list:not([hidden]) .trade-keys').innerText(), /存入/); await shot('tidy-store'); await hit('.svc-x'); await away('存進倉庫 ×', 'quests');
+    for (const [on, text] of [[false, /目前沒有開放/], [undefined, /還在讀取/]]) { await able(on); const at = sent.length; await tidy(0).click(); assert.match(await why.innerText(), text); await page.waitForTimeout(300); assert.equal(await page.locator('.svc').count(), 0); assert.deepEqual(sent.slice(at).filter(line => !line.startsWith('GET ')), [], 'the reason, not a flight'); }
+    assert.equal(await page.evaluate(() => document.querySelector('.panel.active')?.id), 'quests'); await bar('inventory');
     // Nothing but the two commands, no film, no travel, one read per content.
     assert.deepEqual([...new Set(posts.map(p => p.action))].sort(), ['portable_open', 'portable_transact']); assert.ok(posts.every(p => p.payload));
     const since = sent.slice(mark); assert.deepEqual(since.filter(line => !line.includes('/rainbow-bridge/') /* the page's own idle preload after login */ && /\.(mp4|webm|mp3|ogg|wav)$|service_entry|\/api\/(kafra|merchant)$/.test(line)), [], 'no film, no music, no World Tree window');

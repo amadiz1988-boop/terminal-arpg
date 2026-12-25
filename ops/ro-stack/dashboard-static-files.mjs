@@ -542,6 +542,7 @@ const browserFiles = [
   "portable-session.mjs",
   "privacy.html",
   "public-chat-contract.mjs",
+  "qty-stepper.mjs",
   "rainbow-bridge.css",
   "rainbow-item-search.js",
   "reason-text.generated.mjs",

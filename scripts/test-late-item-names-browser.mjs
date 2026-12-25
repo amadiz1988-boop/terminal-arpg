@@ -57,8 +57,8 @@ for (const engine of ['chromium', 'webkit']) await test(`${engine}: names that a
         const seen = () => page.evaluate(() => { const host = document.querySelector('#lateNames'); return host.innerText + ' ' + [...host.querySelectorAll('[aria-label]')].filter(e => e.getClientRects().length).map(e => e.getAttribute('aria-label')).join(' '); });
         await eventually(page, async () => assert.ok((await seen()).includes(word), `${kind}: before the answer it is called ${word}: ${await seen()}`));
         assert.doesNotMatch(await seen(), /#\s?\d/, `${kind}: no number while waiting`);
-        const amount = page.locator('#lateNames input[type="number"]').first();
-        if (/buy/i.test(kind)) { await amount.focus(); await amount.fill('7'); }
+        const amount = page.locator('#lateNames input.qty-number').first();
+        if (/buy/i.test(kind)) { await page.locator('#lateNames .qty-more').first().click(); await page.locator('#lateNames button.qty-number').first().click(); await amount.fill('7'); }
         release();
         await eventually(page, async () => assert.ok((await seen()).includes(name), `${kind}: the name fills itself in: ${await seen()}`));
         const after = await seen();

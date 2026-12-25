@@ -662,6 +662,11 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-g211-shop-plus.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-tw-card-items-browser.mjs"
   ],
   [
