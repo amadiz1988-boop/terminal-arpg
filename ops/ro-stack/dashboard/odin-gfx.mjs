@@ -8,7 +8,7 @@ import { installWeather, skyLookOf, weatherTier } from './odin-gfx-weather.mjs';
 import { MAP, groundPass, opaqueOnly, seesBall } from './odin-map-chunks.mjs';
 import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
 import { AIR, airFog, airOn, deep, setSkyAir, setSkyLook } from './odin-sky.mjs';
-import { createSeams } from './odin-ground-seams.mjs';
+import { createSeams } from './odin-ground-seams.mjs'; import { createGroundLight } from './odin-ground-light.mjs';
 import { BAKE_INDEX, BAKE_LIGHT, CLASS, MAX_LIGHTS, NONE, PARTICLE, PARTICLE_FS, PARTICLE_VS, SHADOW_FS, SHADOW_VS, bakeEntryUrl, bakeImageUrl, covers, texLimit, texOn, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, voidCells } from './odin-gfx-glsl.mjs';
 import { WEATHER, canRain, climateOf, environment, gust, leavesNow, nightOf, nightSeed, skyCaveOf, rainSwell, sunVector, windowsLit } from './odin-gfx-sky.mjs';
 import { gustBurst, installRain, puddleMask, rainDrops, rainTier, RAIN } from './odin-gfx-rain.mjs'; import { oldRain, rainOld } from './odin-gfx-rain-old.mjs';
@@ -319,11 +319,11 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   let index = null, asked = null, bake = null, mapName = '', scene = null, sceneSet = false, bakeError = null, baking = 0; // baking: loadBake runs under way (web-perf-bisect r9: the reveal waits, odin-rbl-stage settled)
   // 換圖：城鎮質感、光影包、角色受光各自看這張圖用不用。retreat：平衡器收到最低一級還是慢（第 4 級）→ 這張圖退回舊畫面：先抓舊的光（抓到才換，不閃），角色受光淡掉；下次進圖再試
   const enter = name => { gaveUp = false; lit.enter(name); setMips(lit.look.depth ? LOOK.depth.mips : 1); actor.air.mood = lit.look.tone ? LOOK.actor : undefined; if (relief) relief.on = covers(relief.maps, name); };
-  let gaveUp = false; const retreat = () => { gaveUp = true; if (relief) relief.on = false; void loadBake(mapName); }, settle = () => { if (gaveUp && lit.kind) { lit.retreat(); actor.air.mood = undefined; bake = null; } }; // settle：舊的光到了（或這張圖本來就沒有），真的換
-  const seams = createSeams({ gl, glState, uni, program: (vs, fs) => create.call(WebGL, gl, vs, fs), where: () => { const q = hero()?.position; return q ? [(q[0] + 0.5) / 2, (q[1] + 0.5) / 2] : null; } }), init = Ground.init; let voids = voidCells(null, 1); // voids：這張圖的純黑地磚（Worker 記的 g211Void，odin-rbl-worker-loads markVoid）
+  let gaveUp = false; const retreat = () => { gaveUp = true; if (relief) relief.on = false; void loadBake(mapName); }, settle = () => { if (gaveUp && lit.kind) { lit.retreat(); void oldLight.restore(); actor.air.mood = undefined; bake = null; } }; // settle：舊的光到了（或這張圖本來就沒有），真的換
+  const seams = createSeams({ gl, glState, uni, program: (vs, fs) => create.call(WebGL, gl, vs, fs), where: () => { const q = hero()?.position; return q ? [(q[0] + 0.5) / 2, (q[1] + 0.5) / 2] : null; } }), init = Ground.init, oldLight = createGroundLight({ gl, Ground, root: '/ro/client/rbl/', map: () => mapName }); let voids = voidCells(null, 1); // voids：這張圖的純黑地磚（Worker 記的 g211Void，odin-rbl-worker-loads markVoid）
   Ground.init = function (g, _data) {
     mapName = String(MapRenderer.currentMap || '').replace(/\.(gat|rsw)$/i, ''); if (lit.on || relief) enter(mapName); // 編著色器之前就要知道是哪一張
-    const packed = Boolean(_data?.g8lAtlas), r = init.apply(this, arguments); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
+    const packed = Boolean(_data?.g8lAtlas), r = init.apply(this, arguments); oldLight.onMap(); // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is; kept so the minified bundle stays byte-identical
     if (bake?.texture) g.deleteTexture(bake.texture);
     lit.leave(); bake = null; scene = null; sceneSet = false; fogBase = null; freeVtx(); rain.onMap(); actor.onMap(); touch?.onMap(_data); if (newTex) seams.onMap(_data, packed || clearer); relief?.onMap(); meshCache = new WeakMap(); voids = voidCells(_data?.g211Void, _data?.textures?.length || 1);
     void loadBake(mapName);
@@ -357,7 +357,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     try {
       const found = await entryOf(name), entry = lit.scene(found, name) ?? found;
       if (name === mapName) { scene = entry?.scene ?? null; sceneSet = true; buildVtx(); const tree = 3 * (scene?.sway?.length ?? 0), house = scene?.building?.length ?? 0; actor.air.leafy = tree + house ? tree / (tree + house) : 0.7; } // R6 場景清單（植物／房屋／燈、夜燈位置）
-      if (name === mapName && !toLegacy() && !gaveUp && lit.wants(entry, name)) { const own = await lit.load(entry, () => name === mapName); if (own) { bake = own; return; } } if (name === mapName && !entry?.file) settle(); if (!entry?.file || name !== mapName || toLegacy()) return; // 已退回原廠：不載（不佔下載後的解碼、上傳與顯示卡記憶體）
+      if (name === mapName && !toLegacy() && !gaveUp && lit.wants(entry, name)) { const own = await lit.load(entry, () => name === mapName); if (own) { bake = own; oldLight.drop(); return; } } if (name === mapName && !entry?.file) settle(); if (!entry?.file || name !== mapName || toLegacy()) return; // 已退回原廠：不載（不佔下載後的解碼、上傳與顯示卡記憶體）
       // R5：瀏覽器背景執行緒解碼（含縮成 CPU 縮圖），主執行緒只上傳；上傳和讀縮圖分兩個工作。R4 的 Image＋texImage2D＋2048² 畫布縮圖
       // 在手機條件（CPU 4×）是一個 0.8～1.1 秒的長任務（proto/r5/cache-local-*.json）。同一個網址（bakeImageUrl），預載過就從 HTTP 快取拿。
       const url = bakeImageUrl(entry), mine = early?.url === url ? early : null; if (mine) early = null;
@@ -520,7 +520,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     frame++; post.register();
     if (stateOf !== (on ? level : 0)) { stateOf = on ? level : 0; state = parts(on, level); }
     const legacyNow = toLegacy();
-    if (legacyNow && bake?.texture) { gl.deleteTexture(bake.texture); lit.free(); bake = null; } // 退回原廠：放掉烘焙貼圖（約 21 MB 含 mipmap）
+    if (legacyNow && bake?.texture) { gl.deleteTexture(bake.texture); lit.free(); bake = null; void oldLight.restore(); } // 退回原廠：放掉烘焙貼圖（約 21 MB 含 mipmap）
     if (wasLegacy && !legacyNow && !bake && mapName) void loadBake(mapName); // 從關切回來：補載
     wasLegacy = legacyNow; if (lit.now && !gaveUp && !balance.pinned && lit.look.on && balance.level >= 4) retreat();
     light = L;

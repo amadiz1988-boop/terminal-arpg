@@ -114,7 +114,7 @@ export function worldAnimated({ vs, fs }) {
 const HEAD = ['#version 300 es', 'precision highp float; precision highp sampler2DArrayShadow; precision highp sampler2DArray;'].join(NL), DITHER = 'float dither() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); } // 抖動：大片平滑的明暗不出現色階';
 // 間接光混成一張（光變了才跑）：天光、倍率、8 個時刻的反彈色（相鄰兩格混）、夜燈、整天亮的燈。uTiles：4×3 格 256²（0～7 反彈色、8 夜燈色相、9 整天亮的燈、10 倍率）
 export const COMPOSE_FS = [HEAD, 'in vec2 vUv; out vec4 o; uniform sampler2D uOpen, uLampI, uTiles; uniform vec3 uSky, uSun, uLamp, uGlow, uSlot; uniform float uFill; // uFill：被擋住的地方多補幾成天光；uSlot：(前一個時刻, 後一個時刻, 比例)', DITHER,
-  'vec3 tile(float k) { vec2 u = clamp(vUv, 0.002, 0.998); return texture(uTiles, vec2((mod(k + 0.5, 4.0) - 0.5 + u.x) * 0.25, (floor((k + 0.5) * 0.25) + u.y) / 3.0)).rgb; }',
+  'vec3 tile(float k) { float e = 2.0 / float(textureSize(uTiles, 0).x); vec2 u = clamp(vUv, e, 1.0 - e); return texture(uTiles, vec2((mod(k + 0.5, 4.0) - 0.5 + u.x) * 0.25, (floor((k + 0.5) * 0.25) + u.y) / 3.0)).rgb; }',
   'void main() { float s = texture(uOpen, vUv).r, d = (1.0 - s) * (1.0 - s), l = texture(uLampI, vUv).r; s += 0.28 * d * d * d * d + uFill * (1.0 - s); // 最暗的下限：東西貼地的地方不會全黑（s 大於 0.4 幾乎不變）'
   + NL + ' vec3 p = tile(uSlot.x), q = tile(uSlot.y), g = tile(9.0);',
   '  vec3 L = uSky * s * tile(10.0).r * 2.5 + uSun * mix(p * p, q * q, uSlot.z) + uLamp * tile(8.0) * l * l + uGlow * g * g; o = vec4(sqrt(L * 0.25) + (dither() - 0.5) / 1023.0, 1.0); }'].join(NL); // 存 √(光÷4)：暗處才夠細，最亮到 4（夜燈先除掉時段色）

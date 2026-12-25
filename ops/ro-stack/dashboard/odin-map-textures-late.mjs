@@ -34,16 +34,17 @@ export function* uploadPack(gl, pack, each, most = LATE.bytes) {
 
 // send(要什麼)：請背景執行緒抓一種（null＝停）；它的回話交給 got。map()：現在哪張圖；view()：鏡頭的矩陣；quiet()：現在能不能換（斷界、負片、開場過場時不換）；swap[種類](gl, pack, 貼圖, names) 回 false＝不能換
 export function createLate({ gl, send, map, view, quiet, swap, clear, saves = () => globalThis.navigator?.connection?.saveData === true, now = () => performance.now() }) {
-  let name = '', since = -1, step = -1, job = null, made = null, got = null, ready = 0; const last = new Float64Array(16), note = { state: '', longest: 0, from: 0, done: 0 };
+  let away = false, name = '', since = -1, step = -1, job = null, made = null, got = null, ready = 0; const last = new Float64Array(16), note = { state: '', longest: 0, from: 0, done: 0 };
   const drop = () => { job?.return(); job = null; for (const t of made?.flat() ?? []) gl.deleteTexture(t); made = got = null; };
   const ask = () => { step++; if (step < LATE.kinds.length) send({ map: name, kind: LATE.kinds[step] }); else { step = -2; note.state = '換好'; note.done = now(); } };
+  globalThis.document?.addEventListener?.('visibilitychange', () => { if (globalThis.document.hidden && step >= 0 && !got) { send(null); away = true; } }); // 切到背景：正在抓的停下；回來時（frame）這一包重抓
   return {
     note, // 量測用：做到哪、一格最久花幾毫秒、開始與做完的時間
-    reset() { if (step >= 0) send(null); drop(); since = step = -1; name = ''; note.state = ''; note.longest = 0; }, // 換圖、離圖
+    reset() { if (step >= 0) send(null); drop(); since = step = -1; away = false; name = ''; note.state = ''; note.longest = 0; }, // 換圖、離圖
     got(data) { if (step < 0 || data?.map !== name || data.kind !== LATE.kinds[step]) return; if (data.hold) { step = -2; note.state = '下次才用'; note.done = now(); } else if (data.pack) { got = data; job = uploadPack(gl, data.pack, data.kind !== 'models'); } else ask(); }, // 這一種沒有、壞了：照舊用原本的圖
     frame() { // 每格叫一次，場景畫完之後
       const at = now(); let moved = 0; const v = view(); for (let i = 0; i < 16; i++) { moved = Math.max(moved, Math.abs(v[i] - last[i])); last[i] = v[i]; }
-      if (step === -2) return; if (since < 0) { since = at; return; }
+      if (step === -2) return; if (away) { away = false; send({ map: name, kind: LATE.kinds[step] }); } if (since < 0) { since = at; return; }
       if (step === -1) { if (at - since < LATE.wait) return; if (clear() || saves()) { step = -2; return; } name = map(); note.from = at; note.state = '抓'; ask(); return; }
       if (job) { const r = job.next(); if (r.done) { job = null; made = r.value; got.pack.bytes = null; ready = at; } }
       else if (made && quiet() && (moved > 0.02 || at - ready > LATE.still)) { if (swap[got.kind](gl, got.pack, made, got.names) !== false) made = null; drop(); ask(); }

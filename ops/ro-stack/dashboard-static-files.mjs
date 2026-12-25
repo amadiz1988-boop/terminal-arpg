@@ -415,6 +415,7 @@ const browserFiles = [
   "odin-greet-bar.mjs",
   "odin-greet-lines.mjs",
   "odin-ground-kinds.mjs",
+  "odin-ground-light.mjs",
   "odin-ground-seams.mjs",
   "odin-hero-field.mjs",
   "odin-hero-moves.json",

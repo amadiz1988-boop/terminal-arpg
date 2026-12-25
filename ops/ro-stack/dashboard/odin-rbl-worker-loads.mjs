@@ -119,21 +119,7 @@ export function packGround(mesh, { textures, lightmap, width, height }) {
 // 補出來的地方從來不畫：全部 1067 張地圖平均，圖集 12.1 MB 只用到 4.6 MB。WebGL2 可用任意長寬，這裡用剛好的尺寸；貼圖座標是「第幾個像素÷長寬」，兩邊一起換，取樣落點不變。
 // 光照圖每格是 明暗（a）＋顏色（rgb）；三成的地圖（多數野外與城鎮）整張沒有顏色，只送明暗那一個位元組：著色器照樣讀 rgba，gl.ALPHA 貼圖的 rgb 就是 0（Renderer/Map/Ground.js initLightmap）。
 // 主執行緒那一半（上傳的長寬與格式）由 gen-odin-rbl-bundle.mjs groundUpload 換。
-export function lightmapImage({ lightmap: { count, data, per_cell: per } }) {
-  const cols = Math.round(Math.sqrt(count)), rows = Math.ceil(Math.sqrt(count)), W = cols * 8;
-  let plain = true;
-  for (let i = 0; plain && i < count; i++) for (let k = i * 4 * per + per, end = k + 192; k < end; k++) if (data[k]) { plain = false; break; }
-  const n = plain ? 1 : 4, out = new Uint8Array(W * rows * 8 * n);
-  for (let i = 0; i < count; i++) {
-    const from = i * 4 * per, to = (i % cols) * 8 + ((i / cols) | 0) * 8 * W;
-    for (let k = 0; k < 64; k++) {
-      const at = (to + (k & 7) + (k >> 3) * W) * n;
-      if (n === 4) { out[at] = data[from + per + k * 3]; out[at + 1] = data[from + per + k * 3 + 1]; out[at + 2] = data[from + per + k * 3 + 2]; }
-      out[at + n - 1] = data[from + k];
-    }
-  }
-  return out;
-}
+export { lightmapImage } from './odin-ground-light.mjs';
 
 // wide：世界光影包（odin-gfx-world.mjs）開著時，長邊超過幾格的面，頂點不和別的面合併——它在光影圖上有自己的一塊，共用的點放不下兩個座標（世界樹多 3.5% 的頂點）；關著＝Infinity，全部合併
 const legs = (b, t) => { const e = [0, 1, 2].map(i => { const p = (t + i) * 9, q = (t + (i + 1) % 3) * 9; return Math.hypot(b[p] - b[q], b[p + 1] - b[q + 1], b[p + 2] - b[q + 2]); }).sort((x, y) => x - y); return e[1]; }; // 三角形兩條直角邊裡長的那條
