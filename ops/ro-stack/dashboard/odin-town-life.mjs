@@ -34,7 +34,7 @@ export function lifeChoice(search = globalThis.location?.search ?? '', store = n
   return q !== 'old';
 }
 // 有劇本的城 → 資料檔內容的雜湊（gen-town-life.mjs --write 會改）：換資料就換網址，同一版程式的每支手機一定拿到同一份
-export const VERSION = Object.freeze({ g8l_hub: '0bb4fe41ea88', geffen: '2b9341ffbfdf', payon: 'f9d97fb5c8c3', morocc: '724bc8d20902', izlude: '33bdbd9916ca', alberta: 'e34af400f78a', aldebaran: '248f87b917af', yuno: '23aa47085b29', harboro1: 'c053d7248094', gonryun: 'f0ca4ea45823', louyang: '8b894a1a1b10', ayothaya: '2dc8bb1f9937', einbroch: 'c010e64c95b6', einbech: '26a7dc34ce54', moscovia: 'a07a7f5aa12a', brasilis: '469b5de388e5', lighthalzen: '1889568901f6', comodo: '402f6af2668e', dewata: '19d4afa2bea0', umbala: 'd5840aae68bd', amatsu: '9c243ee2662c', malaya: '19585526760a' });
+export const VERSION = Object.freeze({ g8l_hub: 'cea3f9060f6c', prontera: '3689efb13269', geffen: '2b9341ffbfdf', payon: 'f9d97fb5c8c3', morocc: '724bc8d20902', izlude: '33bdbd9916ca', alberta: 'e34af400f78a', aldebaran: '248f87b917af', yuno: '23aa47085b29', harboro1: 'c053d7248094', gonryun: 'f0ca4ea45823', louyang: '8b894a1a1b10', ayothaya: '2dc8bb1f9937', einbroch: 'c010e64c95b6', einbech: '26a7dc34ce54', moscovia: 'a07a7f5aa12a', brasilis: '469b5de388e5', lighthalzen: '1889568901f6', comodo: '402f6af2668e', dewata: '19d4afa2bea0', umbala: 'd5840aae68bd', amatsu: '9c243ee2662c', malaya: '19585526760a' });
 export const lifeUrl = map => `/ro/data/town-life/${map}.json?v=${VERSION[map]}`;
 const read = map => fetch(lifeUrl(map)).then(r => { if (!r.ok) throw new Error(`town life ${r.status}`); return r.json(); });
 const apart = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));

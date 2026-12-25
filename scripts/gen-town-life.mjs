@@ -27,7 +27,7 @@ export const mainsOf = town => (Array.isArray(town.main[0]) ? town.main : [town.
 export const localsOf = map => (townOf(map).locals ?? []).map(([id, x, y, kind, cells = 1.5, walk = id]) => ({ id, walk, kind, cells, at: [x, y] })), peopleOf = map => [...PEOPLE.filter(p => p.towns.includes(map)), ...localsOf(map)];
 export const isHim = (p, r) => p.id === r[0] && (!p.at || (p.at[0] === r[1] && p.at[1] === r[2])); // 站著的這一位 r 是不是名單上的 p
 // 不再出現的（cast.json out）、搬走了的人：Native 還站在這裡，但名單上現在住別座城。手機要把他收起來，不然一個人出現在兩座城（那座城還沒上線就照舊站著）
-export const goneFrom = map => npcsOf(map).filter(r => OUT.includes(r[0]) || PEOPLE.some(p => p.id === r[0] && !p.towns.includes(map) && p.towns.some(t => TOWNS.includes(t))));
+export const goneFrom = map => npcsOf(map).filter(r => OUT.includes(r[0]) || PEOPLE.some(p => p.id === r[0] && !p.towns.includes(map) && p.towns.some(t => TOWNS.includes(t) && !npcsOf(t).some(v => v[0] === p.id)))); // 住的那座城自己就站著他＝RO 通用外觀（98～101），別城同款的是別人，不收
 // 那座城站著的 NPC：[外觀編號, x, y]
 export const npcsOf = map => (map === HUB_NPCS.map ? HUB_NPCS.npcs.map(r => r.slice(0, 3)) : townOf(map).npcs); // 世界樹的另有一份（舞台也用），其他城寫在自己的設定裡（new-town-life.mjs）
 const TEMPO = { shy: 820, quick: 600, chatty: 720, stroll: 700, march: 820, pet: 640, cat: 700 }; // 左右腳各走一步共幾毫秒（天翼原圖 990）。每格幾毫秒＝這個 ÷ 走一輪幾格（圖檔記的步幅），腳踩在地上不會滑

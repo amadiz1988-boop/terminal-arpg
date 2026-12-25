@@ -67,7 +67,7 @@ void test('★使用者要的：主場早中晚夜都有人在走，最長空窗
     // 不到標準（八成時間有人走、空窗 10 秒內；人少的城＝設定有寫 most：四成、60 秒）的地點：整圈每一秒都看，出門旅行的每一種「誰不在」都算，取最差的那一種
     const S = town.T / 1000, who = data.travel?.who ?? [], C = data.travel?.cycle, o = {}, seen = spots.map(() => Array.from({ length: S }, () => [])); for (const a of town.agents) for (let k = 0; k < S; k++) { town.where(a, k * 1000, o); if (o.on && o.go) for (const [i, [x, y]] of spots.entries()) if (inPhone(o.x - x, o.y - y)) seen[i][k].push(a.p); }
     const crowd = new Uint8Array(spots.length * S); for (const a of town.agents) for (let k = 0; k < S; k++) { town.where(a, k * 1000, o); if (o.on) for (const [i, [x, y]] of spots.entries()) if (inPhone(o.x - x, o.y - y)) crowd[i * S + k]++; }
-    assert.ok(crowd.reduce((a, b) => Math.max(a, b), 0) <= 10, `${map} 主場直式畫面同時 ${crowd.reduce((a, b) => Math.max(a, b), 0)} 位會走的居民`); // 目標 9 位（約多 0.2 毫秒一格，12/25 量的）；世界樹現在的行程有一個地點、一圈 2 秒是 10 位，重排時收到 9
+    assert.ok(crowd.reduce((a, b) => Math.max(a, b), 0) <= 9, `${map} 主場直式畫面同時 ${crowd.reduce((a, b) => Math.max(a, b), 0)} 位會走的居民`); // 全部城共用的上限（12/25 量的：約多 0.2 毫秒一格）
     let most = 0; const home = (r, m, D = r.cycle ?? C) => r.stays.some(([a, b]) => (m % D - a + D) % D < (b - a + D) % D), gone = new Set(Array.from({ length: 1440 }, (_, m) => who.filter(r => !home(r, m)).map(r => r.p).join())); // 總表的週期都除得盡一天
     for (const key of gone) { const X = new Set(key === '' ? [] : key.split(',').map(Number)); let poor = 0; for (const list of seen) { let have = 0, run = 0, gap = 0; for (let k = 0; k < S * 2; k++) if (list[k % S].some(p => !X.has(p))) { run = 0; if (k < S) have++; } else gap = Math.max(gap, ++run); if (have < S * (few ? 0.4 : 0.8) || gap > (few ? 60 : 10)) poor++; } most = Math.max(most, poor); }
     assert.ok((!data.travel || gone.size > 4) && most <= spots.length * 0.25, `${map} 不到標準的 ${most}/${spots.length}`);
@@ -164,7 +164,7 @@ void test('★主角的行程（聊天用）：一天去 1～3 趟、世界樹�
 });
 
 void test('搬家的人：Native 還站在原本那座城，手機把他收起來；一個人只在一座城的名單上長住', () => {
-  for (const { map, data } of cities) { assert.deepEqual(data.gone ?? [], goneFrom(map)); for (const [id] of data.gone ?? []) assert.ok(!data.cast.some(c => c.id === id) && (OUT.includes(id) || cities.some(v => v.data.cast.some(c => c.id === id))), `${id} 收起來了，別的地方也沒有`); }
+  for (const { map, data } of cities) { assert.deepEqual(data.gone ?? [], goneFrom(map)); for (const [id] of data.gone ?? []) assert.ok(!data.cast.some(c => c.id === id) && (OUT.includes(id) || cities.some(v => v.data.cast.some(c => c.id === id))), `${id} 收起來了，別的地方也沒有`); if (map !== 'g8l_hub') assert.deepEqual(data.gone ?? [], [], `${map} 的原廠路人被當成別城搬走的人收掉`); }
 });
 
 void test('拿掉的 14 位（和主角重複的分身、制服版、站著的另一位貝雅，使用者 12/25）：名單、行程、彩蛋、約會、打招呼的台詞都沒有他；伺服器還放著的，手機收起來；主角本人都還在', () => {
