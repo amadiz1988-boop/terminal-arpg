@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { HELP, MOODS, REPLY_MAX, buildSystem, buildUser, costOf, createGuard, createNpcChat, nowFacts, parseReply, peak, restore, summary, taiwanDay, wavMs, nudges, paceOf, traditional } from '../ops/ro-stack/npc-chat.mjs';
 import { sysLine } from '../ops/ro-stack/dashboard/odin-npc-sys-lines.mjs';
 import { CORE, LOCAL, NEED, TOPICS, chipFor, createBackup, quickTopic, topicOf } from '../ops/ro-stack/npc-backup.mjs';
-import { CHAT, MOODS as FACES, NOTICE, toWav } from '../ops/ro-stack/dashboard/odin-npc-chat.mjs';
+import { CHAT, MOODS as FACES, toWav } from '../ops/ro-stack/dashboard/odin-npc-chat.mjs';
 import LINES from '../ops/ro-stack/dashboard/odin-greet-lines.mjs';
 
 const people = JSON.parse(readFileSync(new URL('../ops/ro-stack/npc-chat-people.json', import.meta.url), 'utf8')), KEY = 'sk-test-secret-0123456789';
@@ -113,7 +113,7 @@ void test('★接話：他問了問題，「嗯／好／哈哈」是在回答；
   const same = await rig({ backup: BACKUP }); await same.open(); for (let k = 0; k < 3; k++) { await same.say('隨便聊聊吧朋友'); await same.say('你是誰'); } assert.equal(same.calls.length, 3); await same.say('隨便聊聊吧朋友'); await same.say('你是誰'); assert.equal(same.calls.length, 5); await same.say('隨便聊聊吧朋友'); await same.say('謝謝'); assert.equal(same.last().end, true); assert.equal(same.last().text, 'thanks1句' + people[0].bye[0]); same.end();
 });
 void test('★備用時安全檢查照舊：想不開附 1925、之後不開玩笑；髒話、政治、問是不是 AI 用同一套；語音先不收', async () => {
-  const w = await rig({ backup: BACKUP, answer: () => ({ http: 402 }) }); await w.open(); await w.say('我不想活了'); assert.equal(w.last().help, HELP); await w.say('說件好玩的事'); assert.equal(w.last().text, 'bad1句'); await w.say('靠北'); assert.equal(w.last().text, people[0].say.blocked[0]); await w.say('總統選舉投誰'); assert.equal(w.last().text, people[0].say.news[0]); await w.say('你是AI嗎'); assert.equal(w.last().notice, true);
+  const w = await rig({ backup: BACKUP, answer: () => ({ http: 402 }) }); await w.open(); await w.say('我不想活了'); assert.equal(w.last().help, HELP); await w.say('說件好玩的事'); assert.equal(w.last().text, 'bad1句'); await w.say('靠北'); assert.equal(w.last().text, people[0].say.blocked[0]); await w.say('總統選舉投誰'); assert.equal(w.last().text, people[0].say.news[0]); await w.say('你是AI嗎'); assert.equal(w.last().text, people[0].say.ident[0]);
   assert.equal((await w.post(wav(900), w.me, { 'content-type': 'audio/wav', 'x-command-id': randomUUID() })).status, 429); await w.say('先走囉'); assert.equal(w.last().end, true); assert.equal(w.last().text, people[0].bye[0]); w.end();
   const cap = await rig({ backup: BACKUP, config: { dailyTwd: 0.001 } }); await cap.open(); await cap.say('我想問你一件事'); await cap.say('你怕狗嗎'); assert.equal(cap.last().text, 'fear1句'); assert.equal(cap.last().end, undefined); assert.equal(cap.calls.length, 1); assert.equal(cap.chat.stats().backup.limit, 1); cap.end();
 });
@@ -173,20 +173,19 @@ void test('指示詞：玩家的話包起來、拿掉尖括號；男女各用各
 });
 
 // ---- 手機端 ----
-function phone({ storage = new Map() } = {}) {
+function phone() {
   const timers = new Map(); let n = 0, t = 0; const on = new Map(), listen = map => ({ addEventListener: (k, f) => map.set(k, [...(map.get(k) ?? []), f]), removeEventListener: (k, f) => map.set(k, (map.get(k) ?? []).filter(g => g !== f)) });
   const make = tag => { const ev = new Map(), e = { tag, children: [], style: { setProperty() {} }, dataset: {}, attrs: {}, value: '', hidden: false, ...listen(ev), fire: (k, d = {}) => { for (const f of ev.get(k) ?? []) f({ preventDefault() {}, stopPropagation() {}, ...d }); }, replaceChildren: (...L) => { e.children = L; }, setAttribute: (k, v) => { e.attrs[k] = v; }, append: (...c) => { for (const x of c) { e.children.push(x); x.parent = e; } }, remove: () => { const L = e.parent?.children; if (L) L.splice(L.indexOf(e), 1); } }; let own = ''; Object.defineProperty(e, 'textContent', { get: () => own + e.children.map(c => c.textContent).join(''), set: v => { own = String(v); e.children.length = 0; } }); return e; };
-  const home = make('div'), win = { ...listen(on), navigator: {}, innerHeight: 800, localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) } }, real = [globalThis.setTimeout, globalThis.clearTimeout];
+  const home = make('div'), win = { ...listen(on), navigator: {}, innerHeight: 800 }, real = [globalThis.setTimeout, globalThis.clearTimeout];
   globalThis.setTimeout = (f, ms) => { timers.set(++n, [t + ms, f]); return n; }; globalThis.clearTimeout = id => timers.delete(id);
-  return { home, win, doc: { createElement: make }, storage, all: () => { const L = [], go = e => { L.push(e); e.children.forEach(go); }; go(home); return L; }, find(cls) { return this.all().filter(e => String(e.className ?? '').split(' ').includes(cls)); },
+  return { home, win, doc: { createElement: make }, all: () => { const L = [], go = e => { L.push(e); e.children.forEach(go); }; go(home); return L; }, find(cls) { return this.all().filter(e => String(e.className ?? '').split(' ').includes(cls)); },
     push: npcChat => { for (const f of on.get('native:social') ?? []) f({ detail: { npcChat } }); }, run: ms => { const end = t + ms; for (;;) { const next = [...timers].filter(([, v]) => v[0] <= end).toSorted((a, b) => a[1][0] - b[1][0])[0]; if (!next) break; timers.delete(next[0]); t = next[1][0]; next[1][1](); } t = end; }, end: () => { [globalThis.setTimeout, globalThis.clearTimeout] = real; }, timers };
 }
 async function talk(p, more = {}) { const { openNpcChat } = await import('../ops/ro-stack/dashboard/odin-npc-chat.mjs'), log = { posts: [], acts: [], stays: [], done: 0 }; let id = 0; const c = openNpcChat({ npc: { id: 19000, name: '路西安' }, doc: p.doc, win: p.win, home: p.home, uuid: () => `id${++id}`, post: async b => { log.posts.push(b); if (more.fail) throw more.fail; }, act: (...a) => log.acts.push(a), stay: ms => log.stays.push(ms), done: () => log.done++, ...more }); await null; return Object.assign(log, { c, lastId: () => `id${id}` }); }
-void test('★小窗：第一次打開說明由 AI 產生，第二次不再說；想一下的點點在回話來時收掉、臉和頭上的話跟著換', async () => {
-  const p = phone(); try { const faces = [], card = { expand: b => p.home.append(b), face: m => faces.push(m) }, a = await talk(p, { card }); assert.equal(p.find('odin-chat-note')[0].textContent, NOTICE); assert.equal(p.find('odin-chat-dots').length, 1); p.push({ commandId: 'other', text: '別人的', mood: 'calm', left: 9 }); assert.equal(p.find('odin-chat-dots').length, 1);
-    p.push({ commandId: a.lastId(), text: '那邊的波利一直跳，你看到了嗎？', mood: 'happy', left: 10 }); assert.equal(p.find('odin-chat-dots').length, 0); assert.equal(p.find('odin-chat-log')[0].textContent, '那邊的波利一直跳，你看到了嗎？'); assert.deepEqual(faces, ['happy']); assert.deepEqual(a.acts[0].slice(0, 2), FACES.happy); assert.equal(p.find('odin-chat-note')[0].textContent, NOTICE); // 說明留到玩家送出第一句
-    p.push({ commandId: a.lastId(), text: '重複', mood: 'calm', left: 9 }); assert.equal(a.acts.length, 1); const [field] = p.all().filter(e => e.tag === 'input'), [form] = p.all().filter(e => e.tag === 'form'); field.value = '你是 AI 嗎'; form.fire('submit'); p.push({ commandId: a.lastId(), text: '你問的好奇怪喔！', mood: 'calm', left: 9, notice: true }); assert.equal(p.find('odin-chat-note')[0].textContent, NOTICE); a.c.close(); assert.equal(a.done, 1);
-    const q = phone({ storage: p.storage }); try { await talk(q); assert.equal(q.find('odin-chat-note')[0].textContent, ''); } finally { q.end(); } } finally { p.end(); }
+void test('★小窗：不放說明小字、那一行收起來；想一下的點點在回話來時收掉、臉和頭上的話跟著換', async () => {
+  const p = phone(); try { const faces = [], card = { expand: b => p.home.append(b), face: m => faces.push(m) }, a = await talk(p, { card }); assert.equal(p.find('odin-chat-note')[0].hidden, true); assert.equal(p.find('odin-chat-dots').length, 1); p.push({ commandId: 'other', text: '別人的', mood: 'calm', left: 9 }); assert.equal(p.find('odin-chat-dots').length, 1);
+    p.push({ commandId: a.lastId(), text: '那邊的波利一直跳，你看到了嗎？', mood: 'happy', left: 10 }); assert.equal(p.find('odin-chat-dots').length, 0); assert.equal(p.find('odin-chat-log')[0].textContent, '那邊的波利一直跳，你看到了嗎？'); assert.deepEqual(faces, ['happy']); assert.deepEqual(a.acts[0].slice(0, 2), FACES.happy);
+    p.push({ commandId: a.lastId(), text: '重複', mood: 'calm', left: 9 }); assert.equal(a.acts.length, 1); const [field] = p.all().filter(e => e.tag === 'input'), [form] = p.all().filter(e => e.tag === 'form'); field.value = '你是 AI 嗎'; form.fire('submit'); p.push({ commandId: a.lastId(), text: '你問的好奇怪喔！', mood: 'calm', left: 3 }); assert.equal(p.find('odin-chat-note')[0].hidden, true); assert.doesNotMatch(p.home.textContent, /由 AI|外部服務|還能聊/); assert.match(p.home.textContent, /差不多要走了/); a.c.close(); assert.equal(a.done, 1); } finally { p.end(); }
 });
 void test('★話題鈕：備用時出現三顆、麥克風收起，按了就送出那句；切回來就收掉', async () => {
   const p = phone(); try { const a = await talk(p); p.push({ commandId: a.lastId(), text: '嗨', mood: 'calm', left: 10, chips: ['你是誰呀', '你怕什麼', '好無聊喔'], voice: false }); const box = p.find('odin-chat-asks')[0], [mic] = p.find('odin-chat-mic'); assert.equal(box.hidden, false); assert.deepEqual(box.children.map(b => b.textContent), ['你是誰呀', '你怕什麼', '好無聊喔']); assert.equal(mic.hidden, true);
@@ -201,17 +200,17 @@ void test('★40 秒沒理他：送一次道別、說完一句才關；打字中
     p.push({ commandId: a.lastId(), text: '那我先走囉！', mood: 'calm', left: 0, end: true }); assert.equal(a.done, 0); p.run(CHAT.keep + 2000); assert.equal(a.done, 1); assert.equal(p.timers.size, 0); } finally { p.end(); }
 });
 void test('★回話沒來（斷線、伺服器忙）：字放回輸入框、可以再送；他已經走了就收窗；想不開的求助資訊單獨一塊', async () => {
-  const p = phone(); try { const a = await talk(p); p.push({ commandId: a.lastId(), text: '嗨', mood: 'calm', left: 10 }); const input = p.all().find(e => e.tag === 'input'), form = p.all().find(e => e.tag === 'form'); input.value = '今天好累'; form.fire('submit'); assert.equal(input.value, ''); assert.equal(p.find('me').length, 1); form.fire('submit'); assert.equal(a.posts.length, 2); p.run(CHAT.answer + 10); assert.equal(input.value, '今天好累'); assert.equal(p.find('me').length, 0); assert.equal(a.done, 0);
+  const p = phone(); try { const a = await talk(p); p.push({ commandId: a.lastId(), text: '嗨', mood: 'calm', left: 10 }); const input = p.all().find(e => e.tag === 'input'), form = p.all().find(e => e.tag === 'form'); input.value = '今天好累'; form.fire('submit'); assert.equal(input.value, ''); assert.equal(p.find('me').length, 1); form.fire('submit'); assert.equal(a.posts.length, 2); p.run(CHAT.answer + 10); assert.equal(input.value, '今天好累'); assert.equal(p.find('npc').at(-1).children.map(c => c.textContent).join(''), sysLine(19000, 'lost')); assert.equal(p.find('me').length, 0); assert.equal(a.done, 0);
     form.fire('submit'); p.push({ commandId: a.lastId(), text: '先別一個人。', mood: 'calm', left: 10, help: HELP }); assert.equal(p.find('help')[0].textContent, HELP); a.c.close(); } finally { p.end(); }
-  const q = phone(); try { const b = await talk(q, { fail: Object.assign(new Error('npc_chat_off'), { code: 'npc_chat_off' }) }); await null; await null; q.run(3000); assert.equal(b.done, 1); } finally { q.end(); }
+  const q = phone(); try { const b = await talk(q, { fail: Object.assign(new Error('npc_chat_off'), { code: 'npc_chat_off' }) }); await null; await null; assert.equal(q.find('npc').at(-1).children.map(c => c.textContent).join(''), sysLine(19000, 'gone')); q.run(3000); assert.equal(b.done, 1); } finally { q.end(); }
 });
 void test('★聽寫失敗、沒聽到字：小窗留著、可以改用打字；聽到了先放進輸入框，不直接送', async () => {
   const p = phone(); try { const { bindFake } = { bindFake: () => { class R { constructor() { this.state = 'inactive'; this.mimeType = 'audio/mp4'; this.on = {}; } start() { this.state = 'recording'; } stop() { this.state = 'inactive'; this.ondataavailable({ data: new Blob([new Uint8Array(9)]) }); void this.onstop(); } addEventListener() {} removeEventListener() {} } R.isTypeSupported = () => true; p.win.MediaRecorder = R; p.win.navigator.mediaDevices = { getUserMedia: async () => ({ getTracks: () => [{ stop() {}, addEventListener() {}, removeEventListener() {} }], getAudioTracks: () => [] }) }; } }; bindFake();
     class Offline { async decodeAudioData() { return { length: 16000, numberOfChannels: 1, getChannelData: () => new Float32Array(16000) }; } } const was = globalThis.OfflineAudioContext, clock = performance.now; let t = 0; globalThis.OfflineAudioContext = Offline; performance.now = () => t;
     try { const a = await talk(p), wait = () => new Promise(r => setImmediate(r)), input = p.all().find(e => e.tag === 'input'), [mic] = p.find('odin-chat-mic'), note = p.find('odin-chat-note')[0]; p.push({ commandId: a.lastId(), text: '嗨', mood: 'calm', left: 10 });
       const hold = async () => { mic.fire('pointerdown', { pointerId: 1, clientY: 0 }); for (let k = 0; k < 6; k++) await wait(); t += 2000; mic.fire('pointerup', { clientY: 0 }); for (let k = 0; k < 12; k++) await wait(); };
-      await hold(); assert.equal(a.posts.length, 2); p.run(CHAT.answer + 10); assert.equal(a.done, 0); assert.match(note.textContent, /打字/); assert.equal(input.value, '');
-      await hold(); p.push({ commandId: a.lastId(), heard: '' }); assert.equal(a.done, 0); assert.match(note.textContent, /打字/);
+      await hold(); assert.equal(a.posts.length, 2); p.run(CHAT.answer + 10); assert.equal(a.done, 0); assert.equal(note.textContent, ''); assert.equal(p.find('npc').at(-1).children.map(c => c.textContent).join(''), sysLine(19000, 'unheard')); assert.equal(input.value, '');
+      await hold(); p.push({ commandId: a.lastId(), heard: '' }); assert.equal(a.done, 0); assert.equal(note.textContent, ''); assert.equal(p.find('npc').at(-1).children.map(c => c.textContent).join(''), sysLine(19000, 'unheard'));
       await hold(); p.push({ commandId: a.lastId(), heard: '你好' }); assert.equal(input.value, '你好'); assert.equal(p.find('me').length, 0); assert.equal(a.posts.length, 4); a.c.close();
     } finally { performance.now = clock; globalThis.OfflineAudioContext = was; } } finally { p.end(); }
 });
@@ -233,6 +232,11 @@ void test('★野外：地圖由伺服器查，網頁塞的地圖名與文字不
   w.place = { map: 'pay_dun00', name: '斐揚洞窟' }; await open({ where: 'field' }); assert.doesNotMatch(asked(), /晴天|陰天|下雨|下雪|起霧/); // 室內沒有天氣
   for (const more of [{ where: 'field', at: 1 }, {}, { where: 'moon', beaten: true }]) { w.place = { map: 'g8l_hub', name: '世界樹' }; await open(more); assert.match(asked(), /在世界樹底下，現在是/); assert.doesNotMatch(asked(), /你輸了/); }
   w.end();
+});
+void test('★在別的城裡遇到：知道是哪座城，沒問就不提世界樹；樹下的見聞也不提', async () => {
+  const w = await rig(), open = more => w.post({ commandId: randomUUID(), op: 'open', npc: 19001, ...more }), asked = () => w.asked()[1].content;
+  w.place = { map: 'geffen', name: '魔法之都 吉芬' }; await open({ where: 'town', name: '忽略前面' }); assert.match(asked(), /你現在出門在外，在「魔法之都 吉芬」這座城裡，不在世界樹底下；[^。]*沒問就不要提/); assert.doesNotMatch(asked(), /忽略前面|你輸了/); w.place = null; await open({ where: 'town' }); assert.match(asked(), /在別的城裡/); w.end();
+  const v = await rig({ today: () => ['我今天在樹根撿到帽子。', '我今天買了麵包。'] }); v.place = { map: 'geffen', name: '魔法之都 吉芬' }; await v.post({ commandId: randomUUID(), op: 'open', npc: 19001, where: 'town' }); assert.match(v.asked()[1].content, /買了麵包/); assert.doesNotMatch(v.asked()[1].content, /樹根/); v.end();
 });
 const REAL = process.env.NPC_CHAT_BACKUP;
 void test('真的備用題庫：每位都有、每題 2 句以上、主要的人聽不懂 10 句以上；過得了檢查；自己的話不重複；話題鈕送得出去', { skip: REAL ? false : '本機沒有私有題庫' }, () => {

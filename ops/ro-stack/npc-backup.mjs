@@ -43,7 +43,8 @@ export const TOPICS = Object.freeze([
 ].map(Object.freeze));
 const ALSO = { am: 'hi', pm: 'hi', eaten: 'food' }; // 題庫沒有這題就用相近的
 const HOME = new Set(['tree', 'doing', 'weather', 'home']); // 在樹下才說得通的，野外不主動提
-const NEAR = /樹|木屋|長椅|泉水|草地|屋簷/, FAR = new Set(['tree', 'why', 'home', 'doing']); // 句子裡有樹下的東西，野外就跳過；玩家自己問起樹、怎麼來的那幾題照說
+export const NEAR = /樹|木屋|長椅|泉水|草地|屋簷/;
+const FAR = new Set(['tree', 'why', 'home', 'doing']); // 句子裡有樹下的東西，野外就跳過；玩家自己問起樹、怎麼來的那幾題照說
 const SKY = ['sun', 'cloud', 'rain', 'night'], SHORT = new Set(['yes', 'no', 'laugh']), CHIPS = TOPICS.filter(t => t[1]), KEEP = 60;
 const ownName = { 娜雅: '娜雅特蕾依', 專員: '回收專員', 隆索特: '隆索特·古奈伊特' };
 

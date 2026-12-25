@@ -65,8 +65,9 @@ html .hero-card.hc-low .hc-row { bottom: calc(var(--bottom-reserve, 0px) + 12px)
 @media (max-width: 350px) { .hc-row { grid-template-columns: 78px 1fr auto; column-gap: 6px; } .hc-row:has(> .odin-greet:not([hidden])) .hc-text { margin: 0 88px 0 82px; } .hc-text .hc-say { font-size: 14px; } } /* 320 寬：14 個字剛好兩行 */
 
 body:has(.hero-card:is(.hc-is-chat, .hc-low)) #game > #chatDockToggle { visibility: hidden; } /* 全螢幕時左下的聊天鈕會壓在麥克風上 */
-/* 野外那一層（odin-hero-field.mjs）：只在全螢幕的狩獵沉浸裡，沒有搖桿。斷界演出時整層讓開；手機吃力時按鈕不掃光、不呼吸 */
+body:has(.hero-card) .odin-explore-hint { visibility: hidden; } /* 第一次進城的操作提示會從橫幅底下透出來：先讓開，人走了再出來 */
+/* 野外與城裡那一層（odin-hero-field.mjs）：全螢幕，或城裡走動時。斷界演出時整層讓開；手機吃力時按鈕不掃光、不呼吸 */
 .odin-hero-layer { position: fixed; inset: 0; z-index: 40; --bottom-reserve: env(safe-area-inset-bottom); pointer-events: none; font-family: var(--glass-font); transition: opacity 160ms, visibility 160ms; } .odin-hero-layer.is-aside { opacity: 0; visibility: hidden; }
-html:not(.odin-fs) .odin-hero-layer { display: none; }
+html:not(.odin-fs, :has(.odin-explore:not([hidden]))) .odin-hero-layer { display: none; } /* 城裡走動時不用全螢幕也看得到 */
 .odin-hero-layer.hc-lite :is(.hero-talk, .hero-talk *, .hero-talk::before, .hero-talk::after) { animation: none !important; }
 @media (orientation: landscape) and (max-height: 560px) { html.odin-fs .odin-hero-layer .hc-row { top: auto; bottom: 14px; left: calc(64px + env(safe-area-inset-left)); } } /* 野外橫放：他站在主角左右，放左上會蓋住他的身體；左下避開聊天鈕 */
