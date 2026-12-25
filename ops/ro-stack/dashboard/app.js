@@ -2831,11 +2831,10 @@ const lootEmptyPlaceholder = Object.freeze({ name: '尚未撿取物品', amount:
 function setLoot(items) {
   if (globalThis.hallOwed?.('loot', () => setLoot(items))) return;
   if (Number.isFinite(items)) { // farm.pickups counts successful floor pickups, not item kinds/amounts.
-    $('#itemKinds').textContent = '—'; $('#lootTotal').textContent = `${items} 次`;
+    $('#lootTotal').textContent = `${items} 次`;
     const label = document.createElement('span'), row = document.createElement('div');
     label.textContent = `已撿取 ${items} 次`; row.append(label); $('#lootSummary').replaceChildren(row); return;
   }
-  $('#itemKinds').textContent = items.length;
   $('#lootTotal').textContent =
     `${items.reduce((sum, item) => sum + item.amount, 0)} 件`;
   $('#lootSummary').replaceChildren(
@@ -4192,7 +4191,8 @@ function applyStateBody(incoming) {
     ['#baseExpGained', state.baseExpGained]])
     if (Number.isFinite(Number(value)) && value !== null && value !== '')
       write(selector, selector === '#kills' ? Number(value) : Number(value).toLocaleString());
-  write('#deaths', '—'); // no Native deaths counter yet: always a dash
+  const deaths = state.derived?.cycles?.death; // 伺服器推送的這次掛機死亡次數（開始掛機歸零）
+  if (Number.isFinite(deaths)) write('#deaths', deaths);
   write('#duration', duration(state.startedAt, state.endedAt, state.derived?.farmUpMs));
   setCharacter(state.character, state.derived);
   if (statCommandQueue.length) void reconcilePendingStatCommands();
