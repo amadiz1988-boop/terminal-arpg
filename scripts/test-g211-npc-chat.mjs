@@ -27,8 +27,8 @@ async function rig({ config = {}, key = KEY, rules = RULES, answer = () => ({ re
   w.last = () => w.sent.at(-1); w.me = me; w.asked = () => JSON.parse(w.calls.at(-1).init.body).messages; w.end = () => rmSync(dir, { recursive: true, force: true }); return w;
 }
 
-void test('人物設定：15 位都有打招呼台詞、欄位齊全、每條背景有來源；說話示範不超過上限、自己過得了檢查', () => {
-  assert.equal(people.length, 15); assert.deepEqual(people.map(p => String(p.id)).toSorted(), Object.keys(LINES).toSorted());
+void test('人物設定：15 位城裡的都有打招呼台詞、3 位只在野外遇到、欄位齊全、每條背景有來源；說話示範不超過上限、自己過得了檢查', () => {
+  assert.equal(people.length, 18); assert.deepEqual(people.map(p => String(p.id)).filter(id => !LINES[id]).toSorted(), ['19004', '19011', '19013']); for (const id of Object.keys(LINES)) assert.ok(people.some(p => String(p.id) === id), id);
   const guard = createGuard(RULES);
   for (const p of people) {
     assert.ok(['男', '女'].includes(p.sex) && p.traits && p.likes && p.hates && p.style && p.never, p.name); for (const row of [...p.who, p.why, ...p.rel.map(r => r.slice(1))]) assert.ok(row[0] && row[1], `${p.name} 沒寫來源`);
