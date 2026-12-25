@@ -14,6 +14,7 @@ vi.mock('../../ops/ro-stack/dashboard/krm-frozen-shared.mjs', () => {
     append(...nodes: Element[]) {this.children.push(...nodes);}
     replaceChildren(...nodes: Element[]) {this.children = nodes;}
     setAttribute() {}
+    toggleAttribute() {}
     querySelectorAll(selector: string): Element[] {
       return this.children.flatMap(node => [
         ...(selector.startsWith('.') ? node.className.split(' ').includes(selector.slice(1)) : node.tagName === selector) ? [node] : [],
@@ -28,6 +29,8 @@ vi.mock('../../ops/ro-stack/dashboard/krm-frozen-shared.mjs', () => {
     forgeSoundToggle: () => create('button'), itemIcon: () => create('img'), bindDoubleActivate: vi.fn(),
     displayItem: (item: unknown) => item, lateNames: () => () => {}};
 });
+// 「＋」 and the queue behind 購買 are browser code with their own test (scripts/test-g211-shop-plus.mjs).
+vi.mock('../../ops/ro-stack/dashboard/trade-queue.mjs', () => ({createTradeQueue: () => ({running: false, step() {}, stop() {}}), stopWhenAway: () => () => {}}));
 // The shared frame and the shared sell list have their own tests; here only their places in the page.
 vi.mock('../../ops/ro-stack/dashboard/service-shell.mjs', async () => {
   const {create} = await import('../../ops/ro-stack/dashboard/krm-frozen-shared.mjs');
@@ -39,7 +42,7 @@ vi.mock('../../ops/ro-stack/dashboard/service-shell.mjs', async () => {
 });
 vi.mock('../../ops/ro-stack/dashboard/bag-tidy.mjs', async () => {
   const {create} = await import('../../ops/ro-stack/dashboard/krm-frozen-shared.mjs');
-  return {takeWish: () => false, createSellPart: () => ({element: create('div'), running: false, update() {}, close: vi.fn()})};
+  return {createSellPart: () => ({element: create('div'), running: false, update() {}, close: vi.fn()})};
 });
 
 import {merchantSurface, mountMerchant} from '../../ops/ro-stack/dashboard/merchant-frozen-ui.mjs';

@@ -90,7 +90,7 @@ export const SPRITE_FILES = Object.freeze({
   head: 'data/sprite/\u00c0\u00ce\u00b0\u00a3\u00c1\u00b7/\u00b8\u00d3\u00b8\u00ae\u00c5\u00eb/\u00bf\u00a9/1_\u00bf\u00a9',
 });
 let spritesPromise = null;
-function loadSprites(fetchImpl = globalThis.fetch) {
+export function loadSprites(fetchImpl = globalThis.fetch) {
   spritesPromise ??= (async () => {
     const [{ default: SPR }, { default: ACT }] = await Promise.all([import('./vendor/rbl/Loaders/Sprite.js'), import('./vendor/rbl/Loaders/Action.js')]);
     const part = async (name) => {
@@ -128,11 +128,11 @@ function drawAnimation(ctx, part, actionIndex, animIndex, x, y) {
   return animation.pos?.[0] ?? { x: 0, y: 0 };
 }
 // Emoticons.js:293-305: the window shows animations[floor(length / 5)] of the emote's action.
-function drawEmote(canvas, sprites, sprite) {
+export function drawEmote(canvas, sprites, sprite, part = 1 / 5) { // part: how far into the emote (the greeting bar, odin-greet-bar.mjs, shows the middle)
   const ctx = canvas.getContext('2d'), animations = sprites.emotion.act.actions[sprite].animations;
-  const first = animations[Math.floor(animations.length / 5)].layers[0]?.pos ?? [0, 0];
+  const at = Math.floor(animations.length * part), first = animations[at].layers[0]?.pos ?? [0, 0];
   ctx.imageSmoothingEnabled = false;
-  drawAnimation(ctx, sprites.emotion, sprite, Math.floor(animations.length / 5), canvas.width / 2 - first[0], canvas.height / 2 - first[1]);
+  drawAnimation(ctx, sprites.emotion, sprite, at, canvas.width / 2 - first[0], canvas.height / 2 - first[1]);
 }
 // Bubble length: frames x the action's delay (Action.js reads delay = float x 25 ms).
 const emoteDurationMs = (sprites, sprite) => {

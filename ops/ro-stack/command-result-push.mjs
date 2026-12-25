@@ -247,15 +247,16 @@ export function createCommandResultPush({ sql, broker,
     if (entry) entry.settled = true;
     try { onSettled?.(row); } catch {}
   }
-  // A Native command frame (relay): classify, compare and settle the caller's bookkeeping. While comparing the in-flight
-  // entry stays, so the Web side still reaches its own terminal for the comparison. In web mode (PK-W4: no wake read any
-  // more) the frame is the only terminal the server sees: it ends a registered entry and settles the caller once.
+  // A Native command frame (relay): classify, compare and settle the caller's bookkeeping. The frame ends the in-flight entry in
+  // every mode: the comparison keeps its own table (sources), and since PK-W4 no wake read would end it, so 16 commands within
+  // the TTL (a stick turned 16 times) filled the character's list and its next Web-own command was refused (COMMAND_PUSH_CAPACITY).
   function observeNative(command) {
     const id = String(command?.commandId ?? '').toLowerCase(), cid = Number(command?.charId);
     if (!command || !COMMAND_ID.test(id) || !isTerminalOutcome(commandOutcome(command))) return;
-    if (comparing()) { settledOnce(command, 'native'); return; }
-    if (!inflight.get(cid)?.has(id)) return;
+    const watched = inflight.get(cid)?.has(id);
     remove(cid, id);
+    if (comparing()) { settledOnce(command, 'native'); return; }
+    if (!watched) return;
     try { onSettled?.(command); } catch {}
   }
   broker.relay?.onEvent?.((event) => { if (event?.type === 'command') observeNative(event.command); });

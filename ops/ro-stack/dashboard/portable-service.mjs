@@ -1,6 +1,6 @@
 /* eslint-disable no-undef -- lastState 是 app.js 的共用變數（畫面目前的狀態） */
-// 隨身倉庫、隨身商店的視窗：道具頁的「倉庫」「商店」鈕呼叫 openPortableService('KAFRA' | 'MERCHANT')。蓋在道具頁上，不換頁、不傳送、不停掛機、沒有影片；
-// × 、上一頁、完成都回到道具頁，按別的分頁就關掉。資料與交易在 portable-session.mjs。
+// 隨身倉庫、隨身商店的視窗：道具頁的「倉庫」「商店」鈕、世界樹首頁的「整理背包」呼叫 openPortableService('KAFRA' | 'MERCHANT', 'sell'＝先開販賣)。蓋在原本那一頁上，不換頁、不傳送、不停掛機、沒有影片；
+// × 、上一頁、完成都回到原本那一頁，按別的分頁就關掉。資料與交易在 portable-session.mjs。
 import {PortableStorage, PortableShop, say} from './portable-session.mjs';
 import {kafraSurface} from './kafra-surface.mjs';
 import {merchantSurface} from './merchant-frozen-ui.mjs';
@@ -10,7 +10,7 @@ import {holdBack, dropBack} from './service-back.mjs';
 const REDRAW_MS = 2000; // a hunting character's bag changes with every kill; the rows on screen follow at this pace, a trade always uses the bag of now
 let open = null;
 
-export function openPortableService(kind) {
+export function openPortableService(kind, mode = 'buy') {
   const game = document.querySelector('#game'), live = () => (typeof lastState === 'undefined' ? null : lastState), charId = Number(live()?.character?.charId);
   if (!game || !Number.isSafeInteger(charId) || charId <= 0 || kind !== 'KAFRA' && kind !== 'MERCHANT') return;
   open?.();
@@ -35,7 +35,7 @@ export function openPortableService(kind) {
   const own = scope => scope.signal.addEventListener('abort', close, {once: true});
   open = close; game.append(host);
   const options = {quiet: true, leave: close};
-  const surface = kind === 'KAFRA' ? kafraSurface(controller, null, {...options, title: '隨身倉庫', say}) : merchantSurface(controller, {...options, title: '隨身商店'});
+  const surface = kind === 'KAFRA' ? kafraSurface(controller, null, {...options, title: '隨身倉庫', say}) : merchantSurface(controller, {...options, mode, title: '隨身商店'});
   const body = surface.querySelector('.svc-body');
   if (kind === 'KAFRA') { hint.textContent = '掛機中拿出來的道具可能會被自動賣掉或存回，要留在身上請上鎖。'; body.prepend(hint); }
   body.prepend(more); scene = surface; openSurface(surface, host); draw();

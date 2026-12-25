@@ -77,12 +77,12 @@ const MUTANTS = [
   ['level-lost-on-clean-end', D, "SENT = new Set(['strike', 'level', 'fxprobe', 'pace', 'warm', 'skip'])", "SENT = new Set(['strike', 'fxprobe', 'pace', 'warm', 'skip'])"],
   ['pace-not-sent', D, "SENT = new Set(['strike', 'level', 'fxprobe', 'pace', 'warm', 'skip'])", "SENT = new Set(['strike', 'level', 'fxprobe', 'warm', 'skip'])"], // 中控 12/23：平常的格距分布，正常離開也要送
   ['pace-any-length', D, 'if (!p || p.n < PACE.least) return;', 'if (!p) return;'],
-  ['pace-one-situation', D, "key = [map, mode, full, look, mobs >= PACE.crowd, bake, astc].join()", "key = [map, mode, full].join()"],
+  ['pace-one-situation', D, "key = [map, mode, full, look, mobs >= PACE.crowd, bake, astc, keys, dry, cut].join()", "key = [map, mode, full].join()"],
   ['pace-no-cause', D, 'bit.why = causeOf(was, { prog: live.prog, tex: live.tex, bytes: live.texBytes }, loading());', ''],
   ['pace-probe-counted', D, 'rest() { from = null; }', 'rest() {}'],
   ['report-too-big', D, "if (!out || JSON.stringify(out).length <= MOST) break;", 'break;'], // 使用者 12/23：正常離開也要拿得到平衡器的升降
   ['level-washed-away', D, '[...own.slice(0, first), ...own.slice(first).slice(-late)]', '[]'],
-  ['level-no-place', D, 'load: s.load, mobs: s.mobs, full: s.full, look: s.look, bake: s.bake, astc: s.astc, ...step', '...step'],
+  ['level-no-place', D, 'load: s.load, mobs: s.mobs, full: s.full, look: s.look, bake: s.bake, astc: s.astc, keys: s.keys, dry: s.dry, cut: s.cut, ...step', '...step'],
   ['cli-new-needs-state', C, "if (!state) throw new Error('--new 要 --state <檔>');", ''],
 ];
 const HOOK = `import { registerHooks } from 'node:module';
