@@ -8,7 +8,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { normalizeHuntDiag } from '../ops/ro-stack/dashboard/odin-hunt-diary.mjs';
-import { decode, encode, explain, isHot, judge, sentence, word } from '../ops/ro-stack/dashboard/phone-lab-result.mjs';
+import { gameHour } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { NAMES, decode, encode, explain, isHot, judge, sentence, word } from '../ops/ro-stack/dashboard/phone-lab-result.mjs';
 import { calibrate, fit, guess } from './phone-lab-estimate.mjs';
 import { main as report } from './player-crash-report.mjs';
 
@@ -21,11 +22,19 @@ test('one number per scene: a chunk somebody else slowed down does not count, a 
 });
 test('the word follows the heaviest scene: 9 ms survives the phone at 54% speed, 16.7 is one frame', () => {
   const say = ms => word(result([take(3), take(3)], [take(ms)], [take(2)])); assert.deepEqual([9, 9.1, 16.7, 16.8].map(say), ['順', '勉強', '勉強', '不順']);
-  assert.match(sentence(result([take(3), take(3)], [take(12)], [take(2)])), /^勉強：最重的是「普隆德拉野外 30 隻怪」，每格 12 毫秒/);
+  assert.match(sentence(result([take(3), take(3)], [take(12)], [take(2)])), /^勉強：最重的是「普隆德拉野外 30 隻怪（遊戲 12 點）」，每格 12 毫秒/);
 });
 test('the rain measured again at the end tells a phone that got hot', () => {
   assert.equal(isHot(result([take(10), take(10), take(11), take(11)], [take(5)], [take(5)])), false); const hot = result([take(10), take(10), take(18), take(18.4)], [take(5)], [take(5)]);
   assert.equal(hot.heat, 1.8); assert.equal(isHot(hot), true); assert.match(explain(hot)[0], /手機變熱，最後是一開始的 1\.8 倍，這次不準/);
+});
+test('old new new old old new: the first old round against the last one, not the best of two against one', () => {
+  const ab = list => judge({ 'strike-old': list.map(v => take(v)), 'strike-new': [take(5), take(5), take(5)] }).heat; assert.equal(ab([10, 9, 10]), 1, '中間那輪快一點不會讓手機看起來變涼'); assert.equal(ab([10, 10, 12]), 1.2);
+});
+test('the hours are what the titles say: a game day is two hours, so night has to be asked for in those two hours', () => {
+  const src = read('phone-lab.mjs'), NIGHT = 20 + 22 / 12, at = h => Math.round(gameHour(Date.UTC(2027, 0, 5) + (h - 8) * 3600000) * 10) / 10; assert.ok(src.includes('const NIGHT = 20 + 22 / 12;') && src.includes('ms = Date.UTC(2027, 0, 5) + (s.hour - 8) * 3600000'));
+  assert.deepEqual([at(NIGHT), at(17.42), at(21.5)], [22, 17, 18]); assert.doesNotMatch(src, /hour: 21\.5/); for (const [, h] of src.matchAll(/hour: ([\d.]+)/g)) assert.ok([12, 17].includes(at(+h)), `hour ${h}`);
+  assert.ok(Object.entries(NAMES).filter(([, say]) => /夜/.test(say)).every(([, say]) => say.includes('遊戲 22 點')), '寫夜的都是遊戲 22 點');
 });
 test('the one line goes through the existing inbox unchanged and comes back; other lines are not ours', () => {
   const r = result([take(10.4, 3.2), take(10.4, 3.2)], [take(6.1)], [take(7.7)]), line = encode(r); assert.equal(line, 'L2|abcd1234|1170x2097|1|rain:10.4/3.2|mobs:6.1/2|fly:7.7/2'); assert.deepEqual(decode(` ${line}\n`), r);
@@ -41,7 +50,7 @@ test('player-crash-report --fxprobe prints it in words beside the in-game probe'
   const dir = mkdtempSync(join(tmpdir(), 'phone-lab-')), at = Date.UTC(2026, 11, 24, 3), out = [];
   try {
     const row = fx => JSON.stringify({ actionId: 'immersive_hunt_diag', at, charId: 1, rows: [{ kind: 'fxprobe', t: at, fx }] }); writeFileSync(join(dir, 'web-experience-telemetry-1.ndjson'), ['L2|abcd1234|1170x2097|1|rain:10.4/3.2', 'h2|0001|1170x2097|ends:5/1/1/5/1/1|0:16.7/99/5', 'L|abcd1234|1170x2097|1|rain:10.4/3.2', 'h|0001|1170x2097|ends:5/1/1/5/1/1|0:16.7/99/5'].map(x => `${row(x)}\n`).join(''));
-    report(['--fxprobe', '--days', '1', '--dir', dir], { print: x => out.push(x), now: at + 1000 }); assert.match(out[0], /免登入測試頁（舞台檔 abcd1234.*\n.*世界樹夜雨抬頭：整格 10\.4、主程式 3\.2 毫秒/); assert.match(out[1], /耐熱/); assert.doesNotMatch(out[0] + out[1], /舊量法/); assert.match(out[2], /舊量法/); assert.match(out[3], /耐熱.*舊量法：連畫偏高/);
+    report(['--fxprobe', '--days', '1', '--dir', dir], { print: x => out.push(x), now: at + 1000 }); assert.match(out[0], /免登入測試頁（舞台檔 abcd1234.*\n.*世界樹夜雨抬頭（遊戲 22 點）：整格 10\.4、主程式 3\.2 毫秒/); assert.match(out[1], /耐熱/); assert.doesNotMatch(out[0] + out[1], /舊量法/); assert.match(out[2], /舊量法/); assert.match(out[3], /耐熱.*舊量法：連畫偏高/);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -72,7 +81,7 @@ async function run({ js = 2, gpu = 6, hot = null, login = false, hide = false, s
   let touch = null; globalThis.fakeStage = options => { touch = globalThis.localStorage.getItem('g8l-touch');
     const loop = () => { const m = `${+map.first}${+map.plain}${+map.top}`; if (maps.at(-1) !== m) maps.push(m); frames++; loose++; wall += js * slow() * (fresh ? 1.5 : 1); owed += gpu * slow() * (fresh ? 0.5 : 1) * (kind === 'over' && fed.at(-1) === 'g8l_hub' ? 0.5 : 1); camera.update(0); if (covers.pose && flying) { const x = covers.pose({ main: { aim: [0, 0, 1] }, pip: 'x', comic: 'x' }), kind = x.pip ? 'pip' : `quad${x.comic.panels.length}`; if (covers.kinds.at(-1) !== kind) covers.kinds.push(kind); if (covers.on && kind !== dead) { covers.shown++; owed -= 1; } } if (flying) flights.at(-1).push(camera.modelView[14]); if (options.enhance() !== 'std' || options.glassStrength() !== 'std') throw Error('標準畫質'); globalThis.localStorage.setItem('odin.hunt.diary', 'x'); requestAnimationFrame(loop); }; requestAnimationFrame(loop); const canvas = { style: {}, width: 300, height: 150 };
     return { canvas, size(w, h, d) { fit = [w * d, h * d]; }, open: () => ({ feed(e, base) { if (base) { [canvas.width, canvas.height] = fit; /* 和真的一樣：載到地圖才定下來 */ active = true; fed.push(base.map); } else sight.push(e); } }), active: () => active, ready: () => active, immersive(on) { flying = on; if (on) flights.push([]); }, cameraReset() { flying = false; }, cameraLook() {}, diagnostics: () => ({ settle: {}, gfx: { bake: { world: search.includes('ab=look') ? lost !== 'bake' : search.includes('bake=new') && !lost, town: search.includes('look=new') && !lost } } }),
-      strike: () => blade, probe: f => f({ balance: { pin() {} }, parts: () => ({ gl, camera, gfx: { forceTime() {}, forceWeather() {}, light, map }, glass: { force() {}, use(k) { kinds.push(k); kind = stuck ? null : k; }, diagnostics: () => ({ over: kind === 'over', lean: kind === 'new' ? 'wet' : null }) }, pose(fn) { covers.pose = fn; }, unseen: { get on() { return covers.on; }, turn(on) { covers.on = on; covers.turns.push(on); }, diagnostics: () => ({ shown: covers.shown }) } }), strength: f => { strengths.push(f()); }, hero: () => ({ x: 170, y: 200 }), local: e => events.push(e) }) };
+      strike: () => blade, probe: f => f({ balance: { pin() {} }, parts: () => ({ gl, camera, gfx: { forceTime() {}, forceWeather() {}, light, map }, glass: { force() {}, use(k) { kinds.push(k); kind = stuck ? null : k; }, diagnostics: () => ({ over: kind === 'over' || (/glass=dry/.test(search) && !lost), lean: kind === 'new' ? 'wet' : null }) }, pose(fn) { covers.pose = fn; }, unseen: { get on() { return covers.on; }, turn(on) { covers.on = on; covers.turns.push(on); }, diagnostics: () => ({ shown: covers.shown }) } }), strength: f => { strengths.push(f()); }, hero: () => ({ x: 170, y: 200 }), local: e => events.push(e) }) };
   };
   const doc = { hidden: false, documentElement: el('html'), getElementById: el, createElement: () => ({ kids: [], append(...x) { this.kids.push(...x); } }), }, saved = Object.fromEntries(['window', 'document', 'location', 'localStorage', 'requestAnimationFrame', 'cancelAnimationFrame', 'fetch', 'createImageBitmap', 'phoneLab'].map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   const put = (k, value) => Object.defineProperty(globalThis, k, { value, writable: true, configurable: true });
@@ -87,19 +96,19 @@ async function run({ js = 2, gpu = 6, hot = null, login = false, hide = false, s
   }
 }
 test('?auto=1 measures three scenes by itself: whole frame and main program, without a login the line is there to copy', { timeout: 120000 }, async () => {
-  const r = await run(); assert.equal(r.lab.error, null); assert.deepEqual(r.rows, [['世界樹夜雨抬頭', '8.0', '2.0'], ['普隆德拉野外 30 隻怪', '8.0', '2.0'], ['沉浸運鏡（晴天）', '8.0', '2.0']]); assert.match(r.say.textContent, /^順：/);
+  const r = await run(); assert.equal(r.lab.error, null); assert.deepEqual(r.rows, [['世界樹夜雨抬頭（遊戲 22 點）', '8.0', '2.0'], ['普隆德拉野外 30 隻怪（遊戲 12 點）', '8.0', '2.0'], ['沉浸運鏡（晴天，遊戲 12 點）', '8.0', '2.0']]); assert.match(r.say.textContent, /^順：/);
   assert.equal(r.lab.done.line, 'L2|01234567|1170x2097|1|rain:8/2|mobs:8/2|fly:8/2'); assert.deepEqual(r.switched, [], '平常不碰新舊開關'); assert.equal(r.touch, 'old', '雨、沙碰得到人預設開著：別的量測項固定關，不混進來'); assert.equal((await run({ search: '?auto=1&ab=touchsand' })).touch, 'new', '量它自己的時候才裝'); assert.deepEqual(r.charged, [], '平常不載斷界'); assert.equal(r.lab.done.sent, false); assert.match(r.sent, /複製結果/); assert.equal(r.result.hidden, false); assert.equal(r.go.disabled, false);
   assert.deepEqual(r.fed, ['g8l_hub', 'prt_fild08', 'g8l_hub'], '夜雨頭尾都量'); assert.equal(Math.max(...r.events.filter(e => e.e === 'in').map(e => e.id)) - 1900000000 + 1, 30);
   const blows = r.events.filter(e => e.e === 'act'); assert.ok(blows.length > 200, `每 9 格打 3 下 ${blows.length}`); assert.ok(blows.every(e => e.s === 10 && Number.isInteger(e.t) && e.t >= 1900000000 && e.t < 1900000030));
   assert.deepEqual(r.disk, [], '同一個網址的遊戲設定與當機日記不碰'); assert.deepEqual(r.asked.map(a => a[0]), ['/ro/client/rbl/scope.json', '/api/web-experience/telemetry']);
 });
-test('every frame of a burst is handed to the graphics chip (gl.flush): without it the page reads high', { timeout: 120000 }, async () => { const r = await run({ cut: true }); assert.equal(r.lab.error, null); assert.deepEqual(r.rows[0], ['世界樹夜雨抬頭', '11.0', '2.0'], '拿掉 flush：6 毫秒的顯示晶片讀成 9，上面那條就會紅'); });
+test('every frame of a burst is handed to the graphics chip (gl.flush): without it the page reads high', { timeout: 120000 }, async () => { const r = await run({ cut: true }); assert.equal(r.lab.error, null); assert.deepEqual(r.rows[0], ['世界樹夜雨抬頭（遊戲 22 點）', '11.0', '2.0'], '拿掉 flush：6 毫秒的顯示晶片讀成 9，上面那條就會紅'); });
 test('?ab=strike: thirty mobs being fought, the blade full and nobody pressing (only the golden ring left), old new new old old new', { timeout: 240000 }, async () => {
-  const r = await run({ search: '?auto=1&ab=strike' }); assert.equal(r.lab.error, null); assert.deepEqual(r.switched, [false, true, true, false, false, true]); assert.deepEqual(r.charged, [1, 1, 1, 1, 1, 1]); assert.match(r.lab.done.line, /\|strike-old:[\d.]+\/[\d.]+\|strike-new:/); assert.deepEqual(r.rows.map(x => x[0]), ['斷界神力滿、不出招（30 隻怪）：舊', '斷界神力滿、不出招（30 隻怪）：新']);
+  const r = await run({ search: '?auto=1&ab=strike' }); assert.equal(r.lab.error, null); assert.deepEqual(r.switched, [false, true, true, false, false, true]); assert.deepEqual(r.charged, [1, 1, 1, 1, 1, 1]); assert.match(r.lab.done.line, /\|strike-old:[\d.]+\/[\d.]+\|strike-new:/); assert.deepEqual(r.rows.map(x => x[0]), ['斷界神力滿、不出招（遊戲 12 點、30 隻怪）：舊', '斷界神力滿、不出招（遊戲 12 點、30 隻怪）：新']);
   assert.deepEqual(r.fed, ['prt_fild08']); assert.equal(Math.max(...r.events.filter(e => e.e === 'in').map(e => e.id)) - 1900000000 + 1, 30); assert.ok(r.events.filter(e => e.e === 'act').length > 100, '自動戰鬥照打');
 });
 test('?ab=light: one night scene with fire bolts, old new new old old new, two rows; an unknown name is the ordinary page', { timeout: 240000 }, async () => {
-  const r = await run({ search: '?auto=1&ab=light' }); assert.equal(r.lab.error, null); assert.deepEqual(r.switched, [false, true, true, false, false, true]); assert.deepEqual(r.rows, [['技能光（怪旁邊連放火箭術）：舊', '8.0', '2.0'], ['技能光（怪旁邊連放火箭術）：新', '6.0', '3.0']]); assert.equal(r.lab.done.line, 'L2|01234567|1170x2097|1|light-old:8/2|light-new:6/3'); assert.match(r.say.textContent, /換成新的，每格省 2 毫秒（8 → 6），其中主程式多 1 毫秒/);
+  const r = await run({ search: '?auto=1&ab=light' }); assert.equal(r.lab.error, null); assert.deepEqual(r.switched, [false, true, true, false, false, true]); assert.deepEqual(r.rows, [['技能光（遊戲 22 點、怪旁邊連放火箭術）：舊', '8.0', '2.0'], ['技能光（遊戲 22 點、怪旁邊連放火箭術）：新', '6.0', '3.0']]); assert.equal(r.lab.done.line, 'L2|01234567|1170x2097|1|light-old:8/2|light-new:6/3'); assert.match(r.say.textContent, /換成新的，每格省 2 毫秒（8 → 6），其中主程式多 1 毫秒/);
   assert.deepEqual(r.fed, ['prt_fild08']); const bolts = r.events.filter(e => e.e === 'skl'); assert.ok(bolts.length >= 6 * 3 && bolts.every(e => e.sk === 19 && e.s === 10 && e.t === 1900000000 && e.div === 10 && e.ty === 8), `火箭術 ${bolts.length}`); assert.equal(r.events.filter(e => e.e === 'act').length, 0); assert.equal(Math.max(...r.events.filter(e => e.e === 'in').map(e => e.id)), 1900000000, '一隻怪');
   const odd = await run({ search: '?auto=1&ab=toString' }); assert.equal(odd.rows.length, 3);
 });
@@ -115,8 +124,8 @@ test('?ab=crowd: 40 players, then 200, dressed and walking, through the door the
 });
 test('?ab=glass: the three panes take turns on wet and on dry glass, each really running, and the sentence names the winner', { timeout: 600000 }, async () => {
   const turn3 = ['old', 'new', 'over', 'over', 'new', 'old'], r = await run({ search: '?auto=1&ab=glass' }); assert.equal(r.lab.error, null); assert.deepEqual(r.kinds, [...turn3, ...turn3, null], '濕、乾各一輪，量完換回安裝時的選擇'); assert.deepEqual(r.fed, ['g8l_hub', 'prt_fild08'], '場景每段只擺一次'); assert.deepEqual(r.strengths, []);
-  assert.deepEqual(decode(r.lab.done.line).rows.map(x => x.id), ['glasswet-old', 'glasswet-new', 'glasswet-over', 'glassdry-old', 'glassdry-new', 'glassdry-over']); assert.deepEqual(r.rows.map(x => x[0]), ['濕玻璃（夜雨抬頭）：現在的', '濕玻璃（夜雨抬頭）：省力三刀', '濕玻璃（夜雨抬頭）：疊上去版', '乾玻璃（晴天 30 隻怪）：現在的', '乾玻璃（晴天 30 隻怪）：省力三刀', '乾玻璃（晴天 30 隻怪）：疊上去版']);
-  assert.match(r.say.textContent, /^濕玻璃（夜雨抬頭）：疊上去版最快，每格省 3 毫秒（現在 8／省力 8／疊上去 5）；乾玻璃（晴天 30 隻怪）：三種差不多，用現在的就好（現在 8／省力 8／疊上去 8）$/);
+  assert.deepEqual(decode(r.lab.done.line).rows.map(x => x.id), ['glasswet-old', 'glasswet-new', 'glasswet-over', 'glassdry-old', 'glassdry-new', 'glassdry-over']); assert.deepEqual(r.rows.map(x => x[0]), ['濕玻璃（遊戲 22 點夜雨抬頭）：現在的', '濕玻璃（遊戲 22 點夜雨抬頭）：省力三刀', '濕玻璃（遊戲 22 點夜雨抬頭）：疊上去版', '乾玻璃（遊戲 12 點晴天 30 隻怪）：現在的', '乾玻璃（遊戲 12 點晴天 30 隻怪）：省力三刀', '乾玻璃（遊戲 12 點晴天 30 隻怪）：疊上去版']);
+  assert.match(r.say.textContent, /^濕玻璃（遊戲 22 點夜雨抬頭）：疊上去版最快，每格省 3 毫秒（現在 8／省力 8／疊上去 5）；乾玻璃（遊戲 12 點晴天 30 隻怪）：三種差不多，用現在的就好（現在 8／省力 8／疊上去 8）$/);
   assert.deepEqual(decode('L2|abcd1234|1170x2097|1|glass-old:8/2|glass-new:6/3').rows.map(x => x.id), ['glass-old', 'glass-new'], '12/24 中午以前用舊名字量的結果行還讀得回來');
   const no = await run({ search: '?auto=1&ab=glass', stuck: true }); assert.match(no.lab.error, /玻璃沒有換成要量的畫法（要 new、實際 old）/); assert.match(no.say.textContent, /^沒量成：/);
 });
@@ -137,6 +146,13 @@ test('a phone that slows down half way is told so', { timeout: 120000 }, async (
 test('every visit of the flight flies the same path', { timeout: 120000 }, async () => {
   const { flights: [, first, ...rest] } = await run(); assert.ok(new Set(first.map(x => x.toFixed(2))).size > 30, '鏡頭真的在走'); assert.equal(rest.length, 3); // 第一趟是先走一遍載素材
   for (const f of rest) { assert.equal(f.length, first.length); f.forEach((v, i) => assert.ok(Math.abs(v - first[i]) < 1e-3, `第 ${i} 格 ${v} ${first[i]}`)); }
+});
+void test('?ab=dry|heat: the canvas is made with or without depth when the page opens, so the page reloads itself; heat also turns the three map knives, and glass that did not switch is not compared', { timeout: 600000 }, async () => {
+  for (const [name, on] of [['dry', '000'], ['heat', '111']]) {
+    let search = `?ab=${name}`, r = null; const seen = [], maps = [], sent = []; for (let i = 0; i < 7 && !r?.lab.done; i++) { r = await run({ search: i ? search : `?ab=${name}&auto=1`, gpu: /glass=dry/.test(search) ? 5 : 6, login: true }); assert.equal(r.lab.error, null); if (r.rows.length || r.lab.moved) maps.push(r.maps.at(-1)); sent.push(...r.asked.filter(a => a[0].startsWith('/api/'))); if (r.lab.moved) { search = r.lab.moved; seen.push(new URLSearchParams(search).get('glass')); } }
+    assert.deepEqual(seen, ['old', 'dry', 'dry', 'old'], name); assert.deepEqual(maps.filter(Boolean).slice(-4), ['000', on, on, '000'], name); assert.equal(r.lab.done.line, `L2|01234567|1170x2097|1|${name}-old:8/2|${name}-new:7/2`); assert.equal(sent.length, 1); assert.deepEqual(decode(r.lab.done.line).rows.map(x => x.id), [`${name}-old`, `${name}-new`]);
+  }
+  const bad = await run({ search: '?ab=dry&auto=1&glass=dry&so=2,2,2,2/8,8,8,8', lost: true }); assert.match(bad.lab.error, /玻璃沒有換成要量的畫法/); assert.equal(bad.lab.moved, undefined);
 });
 test('switching away stops it with a sentence, not a number', { timeout: 120000 }, async () => { const r = await run({ hide: true }); assert.match(r.say.textContent, /中途切走了/); assert.equal(r.lab.done, null); assert.equal(r.go.disabled, false); });
 void test('?ab=bakerain|bakedusk|bakemobs|look: the page reloads itself old new new old, the numbers travel in the address, one line at the end; a pack that did not load is not compared', { timeout: 600000 }, async () => {

@@ -1,10 +1,10 @@
 // G8L-211 免登入手機測試頁（phone-lab.html）的結果：怎麼從幾段量到的毫秒得出一個數字、一句結論、一行可以送出或複製的字。
 // 頁面、scripts/player-crash-report.mjs --fxprobe、scripts/phone-lab-estimate.mjs 共用。
-export const SCENES = Object.freeze({ rain: '世界樹夜雨抬頭', mobs: '普隆德拉野外 30 隻怪', fly: '沉浸運鏡（晴天）' });
+export const SCENES = Object.freeze({ rain: '世界樹夜雨抬頭（遊戲 22 點）', mobs: '普隆德拉野外 30 隻怪（遊戲 12 點）', fly: '沉浸運鏡（晴天，遊戲 12 點）' });
 // ?ab=名字：同一個場景，把一項改動的新舊兩種交替量（擺法在 phone-lab.mjs AB），結果兩列：名字-old、名字-new
-export const AB = Object.freeze({ actorlight: '角色受光（夜裡 10 隻怪、旁邊連放火箭術）', light: '技能光（怪旁邊連放火箭術）', first: '地圖・房子先畫（夜雨抬頭）', plain: '地圖・不丟點（夜雨抬頭）', maprain: '地圖三刀一起（夜雨抬頭）', maptop: '地圖三刀一起（30 隻怪）', strike: '斷界神力滿、不出招（30 隻怪）', glassoff: '擋風玻璃（夜雨抬頭，新＝關掉）', glass: '擋風玻璃（夜雨抬頭，新＝關掉）', touch: '雨碰得到人（暴雨夜、八隻怪一直走一直打）', touchsand: '沙地腳印、揚沙、大招的坑（沙塵、八隻怪一直走一直打）', crowd: '人擠人（舊＝40 人，新＝200 人）', coveredquad: '蓋住的不畫（四格分鏡）', coveredpip: '蓋住的不畫（離場小視窗）', bakerain: '光影包（夜雨抬頭）', bakedusk: '光影包（世界樹黃昏抬頭）', bakemobs: '光影包（30 隻怪）', look: '城鎮新畫面（普隆德拉噴水池、旁邊連放火箭術）' }); // glass：12/24 中午以前的結果行用這個名字（之後 ?ab=glass 改成下面的三種輪流比），留著才讀得回來
+export const AB = Object.freeze({ actorlight: '角色受光（遊戲 22 點、10 隻怪、旁邊連放火箭術）', light: '技能光（遊戲 22 點、怪旁邊連放火箭術）', first: '地圖・房子先畫（遊戲 22 點夜雨抬頭）', plain: '地圖・不丟點（遊戲 22 點夜雨抬頭）', maprain: '地圖三刀一起（遊戲 22 點夜雨抬頭）', maptop: '地圖三刀一起（遊戲 12 點、30 隻怪）', strike: '斷界神力滿、不出招（遊戲 12 點、30 隻怪）', glassoff: '擋風玻璃（遊戲 22 點夜雨抬頭，新＝關掉）', glass: '擋風玻璃（遊戲 22 點夜雨抬頭，新＝關掉）', touch: '雨碰得到人（遊戲 22 點暴雨、八隻怪一直走一直打）', touchsand: '沙地腳印、揚沙、大招的坑（沙塵、八隻怪一直走一直打）', crowd: '人擠人（舊＝40 人，新＝200 人）', coveredquad: '蓋住的不畫（四格分鏡）', coveredpip: '蓋住的不畫（離場小視窗）', bakerain: '光影包（遊戲 22 點夜雨抬頭）', bakedusk: '光影包（世界樹遊戲 17 點抬頭）', bakemobs: '光影包（遊戲 12 點、30 隻怪）', dry: '乾玻璃直接畫在畫面上（遊戲 12 點、30 隻怪）', heat: '降溫兩刀：乾玻璃直接畫＋地圖三刀（遊戲 12 點、30 隻怪）', look: '城鎮新畫面（普隆德拉噴水池、旁邊連放火箭術）' }); // glass：12/24 中午以前的結果行用這個名字（之後 ?ab=glass 改成下面的三種輪流比），留著才讀得回來
 // ?ab=glass：擋風玻璃三種畫法輪流比（FPS-L1 第九階段，擺法在 phone-lab.mjs TRIO）。濕、乾各一段，結果六列：glass濕乾-畫法
-export const GLASS3 = Object.freeze({ scenes: { wet: '濕玻璃（夜雨抬頭）', dry: '乾玻璃（晴天 30 隻怪）' }, kinds: { old: '現在的', new: '省力三刀', over: '疊上去版' } });
+export const GLASS3 = Object.freeze({ scenes: { wet: '濕玻璃（遊戲 22 點夜雨抬頭）', dry: '乾玻璃（遊戲 12 點晴天 30 隻怪）' }, kinds: { old: '現在的', new: '省力三刀', over: '疊上去版' } });
 // ?ab=名字 一次比好幾個場景的：結果一張表，每個場景兩列
 export const GROUPS = Object.freeze({ covered: Object.freeze(['coveredquad', 'coveredpip']) });
 // ?ab=life：會生活的城鎮，畫面上一直是同樣 20 位天翼 NPC，其中幾位在走
@@ -18,10 +18,10 @@ export const mid = list => { const s = [...list].sort((a, b) => a - b), n = s.le
 // takes：{ 場景: [{ ms: [每一小塊的整格], main: [每一小塊的主程式] }, …照量的先後] }。每一輪走的是同一段，第 k 小塊畫的東西都一樣：
 // 別的程式插隊、系統忽然忙只會讓它變久，所以同一塊取各輪最快的那次，再把各塊平均
 const fastest = (list, k) => { const n = list[0][k].length; let sum = 0; for (let i = 0; i < n; i++) sum += Math.min(...list.map(x => x[k][i])); return sum / n; };
-// heat：夜雨開頭量幾輪、最後再量同樣幾輪，橫跨整趟；後半是前半的幾倍。新舊交替的看舊的那幾輪
+// heat：夜雨開頭量幾輪、最後再量同樣幾輪，橫跨整趟；後半是前半的幾倍（奇數輪不看正中間那輪：兩邊輪數不一樣，多的那邊取最快會偏低）。新舊交替的看舊的那幾輪。只有一兩輪時電腦上同一版也會跳兩成，超過門檻只是請人再量一次，不能當成變熱的證據
 export function judge(takes) {
-  const same = takes.rain ?? takes['life-0'] ?? takes[Object.keys(takes).find(id => id.endsWith('-old'))], rows = Object.keys(NAMES).filter(id => takes[id]?.length).map(id => ({ id, ms: round(fastest(takes[id], 'ms')), main: round(fastest(takes[id], 'main')) })), half = same.length / 2;
-  return { rows, heat: round(fastest(same.slice(half), 'ms') / Math.max(0.01, fastest(same.slice(0, half), 'ms')), 100) };
+  const same = takes.rain ?? takes['life-0'] ?? takes[Object.keys(takes).find(id => id.endsWith('-old'))], rows = Object.keys(NAMES).filter(id => takes[id]?.length).map(id => ({ id, ms: round(fastest(takes[id], 'ms')), main: round(fastest(takes[id], 'main')) })), half = Math.floor(same.length / 2);
+  return { rows, heat: round(fastest(same.slice(-half), 'ms') / Math.max(0.01, fastest(same.slice(0, half), 'ms')), 100) };
 }
 export const worst = r => r.rows.reduce((a, b) => (b.ms > a.ms ? b : a));
 export const word = r => { const ms = worst(r).ms; return ms <= LIMIT.cool ? '順' : ms <= LIMIT.frame ? '勉強' : '不順'; };
