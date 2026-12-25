@@ -159,9 +159,9 @@ void test('沒人看就不做：關眼、切到背景、離開世界樹——計
 });
 
 void test('伺服器時刻：心跳（每 10 秒）只會把它往前校，慢到的那一筆不會讓時鐘倒退；手機睡著醒來也補得回來', () => {
-  const app = playerPageSource(), from = app.indexOf('      const was = globalThis.roServerTime'), step = app.slice(from, app.indexOf('      globalThis.roOdinSight', from)), root = { performance: { now: () => root.p }, p: 0 }; root.globalThis = root; vm.createContext(root);
+  const app = playerPageSource(), from = app.indexOf('  const serverClock = ms =>'), step = app.slice(from, app.indexOf('  stream.addEventListener(', from)) + 'serverClock(data.timestamp);', root = { performance: { now: () => root.p }, p: 0 }; root.globalThis = root; vm.createContext(root);
   const beat = (p, timestamp) => { root.p = p; root.data = { timestamp }; vm.runInContext(`{${step}}`, root); return root.roServerTime && serverNow(root.roServerTime, p); };
-  assert.equal(beat(0, 5000), undefined, '還沒收到完整狀態就不動'); root.roServerTime = { serverMs: 10000 - 900, localMs: 1000 }; // 第一筆因為頁面在忙，晚了 0.9 秒才處理
+  assert.equal(beat(0, undefined), undefined, '第一包沒帶時刻：還沒有'); assert.equal(beat(0, 5000), 5000, '下一包帶了就有（正式機 12/25：開頁第一包沒有 ts，城裡一直沒人走）'); root.roServerTime = { serverMs: 10000 - 900, localMs: 1000 }; // 第一筆因為頁面在忙，晚了 0.9 秒才處理
   assert.equal(beat(2000, 10950), 10950, '晚 0.05 秒的心跳比較準：換它'); assert.equal(beat(12000, 20600), 20950, '晚 0.4 秒的心跳：不理'); assert.equal(beat(13000, 90000), 90000, '手機睡著，自己的時鐘停過：跳到現在'); assert.equal(beat(14000, undefined), 91000);
 });
 

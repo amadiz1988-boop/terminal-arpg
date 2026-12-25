@@ -1892,14 +1892,18 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     heard();
     return data;
   };
+  // 伺服器時刻（日夜、會生活的城鎮用，odin-gfx-sky.mjs serverNow；不看手機時鐘）：哪一包帶了都算。推送在路上、頁面忙，都只會讓它看起來比較晚；算出來比較早到就換，兩支手機看到的同一位 NPC 才不會差半步
+  const serverClock = ms => {
+    const was = globalThis.roServerTime, at = performance.now();
+    if (Number.isFinite(ms) && (!was || ms > was.serverMs + at - was.localMs)) globalThis.roServerTime = { serverMs: ms, localMs: at };
+  };
   stream.addEventListener('heartbeat', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     try {
       const data = seen('heartbeat', event);
       if (!data) return;
       stateDeltaClient?.handle('heartbeat', data);
-      const was = globalThis.roServerTime, at = performance.now(); // G8L-211 會生活的城鎮：推送在路上、頁面忙，都只會讓伺服器時刻看起來比較晚；心跳算出來比較早到就換它，兩支手機看到的同一位 NPC 才不會差半步
-      if (was && data.timestamp > was.serverMs + at - was.localMs) globalThis.roServerTime = { serverMs: data.timestamp, localMs: at };
+      serverClock(data.timestamp);
       globalThis.roOdinSight?.maintenanceFlag?.(data.eyeMaint === 1); // 12/15: the server-wide 奧丁之眼維護 switch rides the heartbeat
       if (Number.isFinite(data.timestamp) && data.epoch === undefined && data.seq === undefined) {
         stateStreamSession.degrade?.(); stateStreamWaiting.start(stream);
@@ -1925,7 +1929,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         if (!data) return;
         result = stateDeltaClient?.handle(type, data);
         if (result === 'full') stream.fullSeen = true;
-        if (result === 'full' && Number.isFinite(data.ts)) globalThis.roServerTime = { serverMs: data.ts, localMs: performance.now() }; // G8L-211 畫面增強 R6：日夜用伺服器時刻（odin-gfx-stage.mjs serverNow），不看手機時鐘
+        if (result === 'full' || result === 'applied') serverClock(data.ts); // 開頁第一包是轉接站存的，沒有 ts：下一包就補上
         // Only a frame the delta client accepted: a duplicate or a gap must not bring an old eye value back.
         if (result === 'full' || result === 'applied') globalThis.roOdinSight?.state?.(data.f);
         if (result === 'full' || result === 'applied') globalThis.ChatRoom?.state(data.f); // G8L-211 chat room P1: the chatroom field opens / closes the room window
