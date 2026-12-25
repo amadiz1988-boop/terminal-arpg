@@ -253,14 +253,54 @@ body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
 #game .svc .trade-list .trade-tabs > button[role][aria-selected='true'] { background: var(--svc-lit); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 40%), inset 0 1px 0 rgb(255 255 255 / 50%); } /* 藍色只留給主按鈕 */
 #game .svc .trade-confirm { background: rgb(34 26 40 / 97%); }
 /* 商人的購買頁（merchant-frozen-ui.mjs）；販賣頁用共用清單。 */
-#game .svc .town-service-trade-row { gap: 8px; min-height: 44px; padding: 2px 0; border-bottom: 0; }
-#game .svc .town-service-trade-row small { display: inline; margin-left: 6px; }
-#game .svc .town-service-price { font-weight: 700; color: #fff; }
-#game .svc .town-service-trade-row input { width: 58px; height: 40px; min-height: 0; padding: 0 6px; border: 1px solid rgb(255 255 255 / 34%); border-radius: 12px; background: var(--lg-field); color: #fff; font: 700 16px/1 inherit; text-align: center; }
-#game .svc .town-service-foot { display: flex; align-items: center; gap: 10px; padding: 0 4px; border: 0; color: var(--lg-ink-soft); font-size: 13px; }
-#game .svc .town-service-total { margin-left: auto; }
+#game .svc .svc-swipe { --back: 0px; --on: 0px; position: relative; flex: none; }
+#game .svc .svc-swipe[data-back] { --back: 46px; }
+#game .svc .svc-swipe[data-on] { --on: 46px; }
+#game .svc .svc-swipe > .svc-chips { position: relative; margin: 0; padding: 0; mask: linear-gradient(90deg, transparent calc(var(--back) * .55), #000 var(--back), #000 calc(100% - var(--on)), transparent calc(100% - var(--on) * .55)); }
+#game .svc .svc-swipe > button { position: absolute; top: -2px; width: 44px; height: 44px; font: 700 26px/40px system-ui, sans-serif; color: #fff; }
+#game .svc .svc-swipe-back { left: -12px; }
+#game .svc .svc-swipe-on { right: -12px; }
+#game .svc .svc-swipe:not([data-back]) > .svc-swipe-back, #game .svc .svc-swipe:not([data-on]) > .svc-swipe-on { display: none; }
+#game .svc .town-service-trade-list { display: flex; flex-direction: column; gap: 6px; padding: 0; border-radius: 16px; background: none; }
+#game .svc .town-service-trade-row { flex: none; gap: 10px; min-height: 58px; padding: 6px 7px 6px 10px; border: 0; border-radius: 16px; background: var(--lg-field); box-shadow: inset 0 0 0 1px var(--svc-hair); transition: box-shadow 160ms ease, background-color 160ms ease; }
+#game .svc .town-service-trade-row[data-chosen] { background: var(--svc-lit); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 88%), 0 0 12px rgb(168 208 255 / 26%); }
+#game .svc .town-service-trade-row .town-service-item-icon { position: relative; width: 34px; height: 34px; }
+#game .svc .town-service-badge { position: absolute; top: -5px; right: -8px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: #fff; font: 700 12px/20px system-ui, sans-serif; text-align: center; color: #173d8f; }
+#game .svc .town-service-badge:empty { display: none; }
+#game .svc .town-service-trade-name { display: flex; flex: 1; flex-wrap: wrap; align-content: flex-start; gap: 1px 8px; min-width: 0; height: 40px; overflow: hidden; } /* 「持有」放不下就整個不出現 */
+#game .svc .town-service-trade-name b { flex: 0 0 100%; overflow: hidden; font-size: 15px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; color: #fff; }
+#game .svc .town-service-trade-name > :not(b) { line-height: 19px; white-space: nowrap; }
+#game .svc .town-service-price { font-size: 13px; font-weight: 600; white-space: nowrap; color: #fff; }
+#game .svc .town-service-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 0 0 4px; border: 0; color: var(--lg-ink-soft); font-size: 13px; line-height: 18px; }
+#game .svc .town-service-wallet { display: grid; grid-template-columns: auto 1fr; align-items: center; flex: 999 0 auto; white-space: nowrap; }
+#game .svc .town-service-wallet b { font-size: 13px; color: #fff; }
+#game .svc .town-service-wallet small { grid-column: 2; font-size: 12px; }
+#game .svc .town-service-total { display: grid; justify-items: end; align-content: center; flex: none; height: 46px; padding: 0 4px; text-align: right; color: var(--lg-ink-soft); }
+#game .svc .town-service-total small { font-size: 12px; text-decoration: underline rgb(255 255 255 / 60%); text-underline-offset: 3px; }
+#game .svc .town-service-total:disabled small { text-decoration: none; }
 #game .svc .town-service-total b { font-size: 15px; color: #fff; }
-#game .shop-scene.svc :is(.svc-chips, .svc-list, .svc-foot)[hidden] { display: none; }
+#game .svc .town-service-foot .svc-key { flex: 1 0 auto; padding: 0 20px; } /* 金額太長時換到第二行、佔滿整行 */
+@media (max-width: 359px) {
+  #game .svc .town-service-foot { gap: 4px; padding: 0; }
+  #game .svc .town-service-wallet :is(b, small) { font-size: 12px; }
+  #game .svc .town-service-total b { font-size: 13px; }
+  #game .svc .town-service-foot .svc-key { padding: 0 12px; }
+}
+/* 加減（qty-stepper.mjs）：購買、販賣、倉庫共用。沒加時只有一顆 ＋，加了原地變成 − 數字 ＋。 */
+.qty { display: flex; flex: none; border-radius: 99px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.qty[data-open] { background: rgb(5 11 26 / 46%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%); }
+#game .qty.qty > :is(button, input) { box-sizing: border-box; flex: none; width: 44px; height: 44px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 99px; background: none; box-shadow: none; font: 700 22px/44px system-ui, sans-serif; text-align: center; color: #fff; touch-action: manipulation; }
+#game .qty.qty > .qty-number { width: auto; min-width: 40px; padding: 0 2px; font-size: 16px; font-variant-numeric: tabular-nums; }
+#game .qty.qty > input.qty-number { width: 64px; border-radius: 12px; background: rgb(255 255 255 / 20%); outline: 2px solid rgb(168 208 255 / 92%); outline-offset: -2px; user-select: text; -webkit-user-select: text; }
+#game .qty.qty > .qty-more { background: rgb(255 255 255 / 20%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%), inset 0 1px 0 rgb(255 255 255 / 50%); }
+#game .qty.qty > button:active:not(:disabled) { background: rgb(255 255 255 / 36%); }
+#game .qty.qty > .qty-more[data-full] { opacity: .5; }
+#game .qty.qty:not([data-open]) > :is(.qty-less, .qty-number) { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .qty[data-open] > :is(.qty-less, .qty-number) { animation: qty-open 160ms ease-out 1; }
+  @keyframes qty-open { from { opacity: 0; transform: translateX(16px); } }
+}
+#game .shop-scene.svc :is(.svc-swipe, .svc-list, .svc-foot)[hidden] { display: none; }
 /* 隨身倉庫、隨身商店（portable-service.mjs）：蓋在道具頁上，沒有影片，板子從上方資訊列下面開始。 */
 @media (max-width: 899px) { #game .svc-quiet { --svc-top: calc(var(--top-bar-group-h, 58px) + var(--top-edge) + 6px); } }
 #game:has(> .service-entry-host > .svc-quiet:not(.svc-folded)) > #chatDockToggle { visibility: hidden; } /* 板子上面沒有空位放聊天鈕；收合或關掉就回來 */

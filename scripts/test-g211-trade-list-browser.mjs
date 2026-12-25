@@ -31,8 +31,8 @@ test('locked stays, valuables are asked about, 全選 keeps to its group, a stop
     assert.ok(!five.scrolls && five.end <= 436, `436 high: five rows without scrolling (${JSON.stringify(five)})`);
     assert.ok(short.scrolls && short.rows >= 52 && short.end <= 340, `340 high: only the rows scroll, the key stays (${JSON.stringify(short)})`); await box(436); await tab('雜物');
 
-    await page.locator('.trade-count', {hasText: '×145'}).click(); const input = page.locator('.trade-amount input'); await input.fill('100'); await input.press('Enter');
-    assert.match(await page.locator('.trade-sum').innerText(), /合計 430 Z/); await input.fill('999'); await input.press('Enter'); assert.equal(await input.inputValue(), '145', 'never more than there is'); await input.fill('100'); await input.press('Enter');
+    await page.locator('.trade-count', {hasText: '×145'}).click(); const number = page.locator('.trade-amount .qty-number'), input = page.locator('.trade-amount input'), enter = async value => { await number.click(); await input.fill(value); await input.press('Enter'); }; await enter('100');
+    assert.match(await page.locator('.trade-sum').innerText(), /合計 430 Z/); await enter('999'); assert.equal(await number.textContent(), '145', 'never more than there is'); await enter('100');
     await tab('裝備'); await all.click(); assert.equal(await main.innerText(), '賣出 3 種', '全選 adds this group without its locked row');
     await main.click(); const ask = page.locator('.trade-confirm'); assert.match(await ask.innerText(), /這 1 樣[\s\S]*物4[\s\S]*另外還有 2 種，合計 455 Z/); assert.deepEqual(await started(), []);
     await ask.locator('.trade-plain').click(); await all.click(); assert.equal(await main.innerText(), '賣出 2 種');

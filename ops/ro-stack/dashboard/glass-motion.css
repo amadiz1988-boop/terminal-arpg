@@ -178,7 +178,7 @@
   background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M6.5 11.5l3 3 6-7' fill='none' stroke='%23111' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 18px no-repeat;
   animation: gm-saved-badge 1900ms var(--gm-badge) 1 both;
 }
-@keyframes gm-saved-label { 0% { opacity: 1; transform: translateY(45%); } 12%, 84% { opacity: 1; transform: none; } 100% { opacity: 1; transform: translateY(-100%); } }
+@keyframes gm-saved-label { 0% { opacity: 1; transform: translateY(45%); } 12%, 84% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-100%); } }
 @keyframes gm-saved-badge { 0% { transform: scale(1); clip-path: inset(0 100% 0 0 round 50%); } 13% { transform: scale(1.18); clip-path: inset(0 0 0 0 round 50%); }
   24%, 84% { transform: scale(1); } 100% { transform: scale(0); } }
 

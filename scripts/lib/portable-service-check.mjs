@@ -21,7 +21,7 @@ export async function runPortableChecks({transform = (_p, text) => text, shotDir
     const context = await browser.newContext({viewport, isMobile: viewport.width < 600, hasTouch: true}), page = await context.newPage(); page.setDefaultTimeout(8000);
     const json = (route, body, status = 200) => route.fulfill({status, contentType: 'application/json', body: JSON.stringify(body)});
     await context.route('**/api/ro-assets', route => json(route, getRoAssetPublicSnapshot()));
-    await context.route(/\/(portable-(service|session)|service-(back|shell)|merchant-frozen-ui|kafra-surface|bag-tidy|trade-(list|queue)|liquid-glass)\.(mjs|css)/, async route => {
+    await context.route(/\/(portable-(service|session)|service-(back|shell)|merchant-frozen-ui|qty-stepper|kafra-surface|bag-tidy|trade-(list|queue)|liquid-glass)\.(mjs|css)/, async route => {
       const response = await route.fetch(); await route.fulfill({response, body: transform(new URL(route.request().url()).pathname, await response.text())}); });
     page.on('pageerror', error => errors.push(error.message));
     page.on('request', request => { const url = new URL(request.url()); sent.push(`${request.method()} ${url.pathname}`); });
@@ -72,9 +72,9 @@ export async function runPortableChecks({transform = (_p, text) => text, shotDir
 
     // 商店: a typed amount outlives a kill, buy, then sell two kinds.
     await open('MERCHANT'); await shot('portable-buy');
-    const amount = page.locator('.svc-quiet .town-service-trade-row input').first(); await amount.fill('3'); await page.locator('.svc-quiet h2').click();
+    const row = page.locator('.svc-quiet .town-service-trade-row').first(), amount = row.locator('.qty-number'); for (let i = 0; i < 3; i++) await hit('.town-service-trade-row .qty-more'); await amount.click(); await row.locator('input').fill('3');
     w.loot({inventoryIndex: 12, itemId: 914, amount: 5}); mirror(); await page.waitForFunction(() => lastState.inventory.some(r => r.inventoryIndex === 12)); await page.waitForTimeout(2600);
-    assert.equal(await amount.inputValue(), '3', 'the amount typed stays after a kill'); await hit('.town-service-foot .primary'); await page.waitForFunction(() => document.querySelector('.svc-quiet').dataset.state === 'CONFIRMED');
+    assert.equal(await row.locator('input').inputValue(), '3', 'the amount typed stays after a kill'); await page.locator('.svc-quiet h2').click(); assert.equal(await amount.textContent(), '3'); await hit('.town-service-foot .primary'); await page.waitForFunction(() => document.querySelector('.svc-quiet').dataset.state === 'CONFIRMED');
     assert.deepEqual(posts.at(-1).payload, {operation: 'BUY', itemId: 501, quantity: 3});
     await hit('.svc-seg button', '販賣'); await shot('portable-sell'); await hit('.trade-tabs button', '全部');
     await page.evaluate(() => { for (const b of document.querySelectorAll('.svc-quiet .trade-list .trade-hit[aria-pressed="false"]')) if (b.closest('.trade-row').textContent.includes('Z')) b.click(); });
