@@ -128,7 +128,7 @@ export const forScenery = (...texts) => { const out = texts.map(t => FOR_SCENERY
 // gl；createProgram：Legacy 的（回 program.uniform）；draw(程式)：畫滿一張（odin-glass 的四邊形）
 export function createWaterLayer({ gl, createProgram, fill, toss = () => {}, send = g => g }) { // toss(g)：現在綁著的畫布馬上要整張重畫（省力玻璃先把舊內容丟掉）；send(g)：用誰設參數（省力玻璃給一個「值沒變就不重送」的）
   const P = { small: createProgram(gl, GLASS_VS, SMALL_FS), bead: createProgram(gl, BEAD_VS, BEAD_FS), drop: createProgram(gl, DROP_VS, DROP_FS), shade: createProgram(gl, SHADE_VS, SHADE_FS), glow: createProgram(gl, GLASS_VS, GLOW_FS), haze: createProgram(gl, GLASS_VS, HAZE_FS) };
-  const cap = WATER.cap + 48, D = new Float32Array(cap * 12); let small = null, glow = null, haze = null, data = null, trail = null, trailSize = null, fresh = false; // fresh：這一格的縮圖是剛畫的（不是沿用上一格的）
+  const cap = WATER.cap + 48, D = new Float32Array(cap * 12); let small = null, glow = null, haze = null, data = null, trail = null, trailSize = null, fresh = false, copy = null; // fresh：這一格的縮圖是剛畫的（不是沿用上一格的）
   // 水滴資料上傳（先切到第 0 格再叫）。一趟版在開始畫最後那一趟之前先傳，其他照舊在畫水珠前傳。為什麼要分：Safari 的 WebGL（ANGLE 的 Metal 後端，TextureMtl.mm GetBlitCommandEncoderForResources）
   // 上傳到「這一批還沒送出的指令裡已經畫過的貼圖」會把正在畫的那一趟切斷（整張存出去、之後再整張讀回來）；怪貼玻璃時同一格會畫兩次水珠，舊的寫法第二次上傳就會這樣
   const put = g => {
@@ -136,7 +136,7 @@ export function createWaterLayer({ gl, createProgram, fill, toss = () => {}, sen
     g.pixelStorei(g.UNPACK_ALIGNMENT, 4); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, cap, 3, g.RGBA, g.FLOAT, D); };
   const make = (levels, format, w, h, wrap, min) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, levels, format, w, h); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, min === gl.NEAREST ? gl.NEAREST : gl.LINEAR], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
   let PS = null; const prog = () => { if (!small?.env) return P; if (!PS) { const [bv, dv, df, sv, gf, hf] = forScenery(BEAD_VS, DROP_VS, DROP_FS, SHADE_VS, GLOW_FS, HAZE_FS); PS = { bead: createProgram(gl, bv, BEAD_FS), drop: createProgram(gl, dv, df), shade: createProgram(gl, sv, SHADE_FS), glow: createProgram(gl, GLASS_VS, gf), haze: createProgram(gl, GLASS_VS, hf) }; } return PS; }; // 讀小圖的那一組程式：用到才編（疊上去版預設不啟用）
-  const dropSmall = () => { for (const t of [small, glow, haze]) if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); } small = glow = haze = null; };
+  const dropSmall = keep => { for (const t of [small, glow, haze, keep ? null : copy]) if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); } small = glow = haze = null; if (!keep) copy = null; }; // keep：剛從畫布抄來、正要縮的那張（grab）留著
   const board = (g, levels, w, h, wrap, min) => { const tex = make(levels, g.SRGB8_ALPHA8, w, h, wrap, min), fb = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, fb); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, tex, 0); return { tex, fb, w, h }; };
   const eighth = g => board(g, 1, Math.max(1, Math.round(small.w / 2)), Math.max(1, Math.round(small.h / 2)), g.CLAMP_TO_EDGE, g.LINEAR), onto = (g, t, p) => { g.useProgram(p); g.bindFramebuffer(g.FRAMEBUFFER, t.fb); toss(g); g.viewport(0, 0, t.w, t.h); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, small.tex); };
   return {
@@ -145,9 +145,14 @@ export function createWaterLayer({ gl, createProgram, fill, toss = () => {}, sen
     shrink(g, input, W, H, lamp = 0, keep = false) {
       const w = Math.max(1, Math.round(W / 4)), h = Math.max(1, Math.round(H / 4)); g.activeTexture(g.TEXTURE0);
       if (keep && small?.w === w && small.h === h) { fresh = false; return small.tex; } fresh = true;
-      if (!small || small.w !== w || small.h !== h) { dropSmall(); small = board(g, 1 + Math.floor(Math.log2(Math.max(w, h))), w, h, g.MIRRORED_REPEAT, g.LINEAR_MIPMAP_LINEAR); }
+      if (!small || small.w !== w || small.h !== h) { dropSmall(input === copy?.tex); small = board(g, 1 + Math.floor(Math.log2(Math.max(w, h))), w, h, g.MIRRORED_REPEAT, g.LINEAR_MIPMAP_LINEAR); }
       g.useProgram(P.small); g.bindFramebuffer(g.FRAMEBUFFER, small.fb); toss(g); g.viewport(0, 0, w, h); g.bindTexture(g.TEXTURE_2D, input); g.uniform1i(P.small.uniform.uTex, 0); g.uniform2f(P.small.uniform.uStep, 1 / W, 1 / H); g.uniform1f(P.small.uniform.uLamp, lamp); fill(P.small);
       g.bindTexture(g.TEXTURE_2D, small.tex); g.generateMipmap(g.TEXTURE_2D); return small.tex;
+    },
+    // 場景直接畫在畫布上（乾玻璃疊上去）：這一格全部畫完後從畫布抄一張 1/4 的，再交給 shrink
+    grab(g, W, H) {
+      const w = Math.max(1, Math.round(W / 4)), h = Math.max(1, Math.round(H / 4)); if (copy?.w !== w || copy.h !== h) { if (copy) { g.deleteTexture(copy.tex); g.deleteFramebuffer(copy.fb); } g.activeTexture(g.TEXTURE0); const tex = make(1, g.RGB8, w, h, g.CLAMP_TO_EDGE, g.LINEAR), fb = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, fb); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, tex, 0); copy = { tex, fb, w, h }; }
+      g.bindFramebuffer(g.READ_FRAMEBUFFER, null); g.bindFramebuffer(g.DRAW_FRAMEBUFFER, copy.fb); g.blitFramebuffer(0, 0, W, H, 0, 0, w, h, g.COLOR_BUFFER_BIT, g.LINEAR); return copy.tex;
     },
     // 疊上去版：水珠與霧光要讀的景換成這張小圖（px：w×h×4 位元組，螢幕色，第 0 列＝畫面最下面；a＝那一點有幾成是亮著的燈）。連縮圖鏈；之後 mist／halo／draw 都讀它，直到下一次 shrink
     scenery(g, px, w, h) {
@@ -184,7 +189,7 @@ export function createWaterLayer({ gl, createProgram, fill, toss = () => {}, sen
     },
     put,
     free() { dropSmall(); if (data) gl.deleteTexture(data); if (trail) gl.deleteTexture(trail); data = trail = null; },
-    lost() { small = glow = haze = data = trail = null; }, // 換了 WebGL 環境：程式由殼重放，貼圖下一幀重建
+    lost() { small = glow = haze = copy = data = trail = null; }, // 換了 WebGL 環境：程式由殼重放，貼圖下一幀重建
     diagnostics: () => ({ small: small ? [small.w, small.h] : null, data: Boolean(data), trail: trailSize }),
   };
 }

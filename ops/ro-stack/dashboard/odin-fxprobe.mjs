@@ -10,7 +10,8 @@
 import { band, causeOf, deviceOf, noteDiary } from './odin-hunt-diary.mjs';
 
 export const PROBE = Object.freeze({ liveMs: 8000, fixMs: 6000, sceneMs: 3000, restMs: 180, burstMs: 340, draws: Object.freeze([4, 20]), rounds: 2, blurMs: 1700, dropMs: 400, heatMin: 10, heatMs: 5000, lift: 0.27, herd: 30, fx: 49, same: 0.02, move: 0.04, crowd: 0.12, jump: 1.25, tired: 1.15 }); // lift：手指往上拖畫面高的幾成（抬頭看天）；fx：量技能光時主角身上放的小火花；same：差不到百分之二算沒差（連畫本身的誤差）；move、crowd：前後兩次全開的三角形、筆數差超過這個＝畫面有變（筆數放寬：路人走進走出、小火花本來就會差幾筆）；jump：一樣多卻差這麼多倍＝手機忽然變速；tired：頭尾差這麼多倍才說手機變慢
-export const SCENES = Object.freeze({ rain: Object.freeze({ name: '夜雨抬頭', weather: 'rain', hour: 21.5, look: true }), mobs: Object.freeze({ name: '30 隻怪', weather: 'clear', hour: 15, look: false, herd: true }), sun: Object.freeze({ name: '晴天抬頭', weather: 'clear', hour: 11, look: true }) });
+// hour 是台灣時刻，遊戲一天＝2 小時（odin-gfx-sky.mjs GAME_DAY）：遊戲幾點＝除以 2 的餘數 × 12。12/25 前夜雨寫 21.5＝遊戲 18 點，之前的夜雨數字不能直接比
+export const SCENES = Object.freeze({ rain: Object.freeze({ name: '遊戲 22 點夜雨抬頭', weather: 'rain', hour: 20 + 22 / 12, look: true }), mobs: Object.freeze({ name: '遊戲 12 點 30 隻怪', weather: 'clear', hour: 15, look: false, herd: true }), sun: Object.freeze({ name: '遊戲 12 點晴天抬頭', weather: 'clear', hour: 11, look: true }) });
 export const ITEMS = Object.freeze([
   { id: 'glass', name: '玻璃整塊', glass: 'off' }, { id: 'comp', name: '玻璃・合成', skip: 'comp' }, { id: 'drops', name: '玻璃・水滴', skip: 'drops' }, { id: 'air', name: '玻璃・霧與光暈', amt: { glassAir: 0 } },
   { id: 'glow', name: '技能光', amt: { glow: 0 } }, { id: 'shadow', name: '人物影子', amt: { shadow: 0 } }, { id: 'model', name: '房子樹木', skip: 'model' }, { id: 'ground', name: '地面', skip: 'ground' }, { id: 'sky', name: '天空', skip: 'sky' },
@@ -60,9 +61,9 @@ export function decode(text) {
 const condText = ({ cond: c, px, old }) => [`${c[3] === '1' ? '全螢幕' : '視窗版'} ${px.replace('x', '×')}`, c[0] === '1' ? '充電中' : '沒充電', c[1] === '1' ? '亮度開滿' : '亮度一般', c[2] === '1' ? '手機已經熱' : '手機不熱', ...(old ? ['舊量法：連畫偏高'] : [])].join('、');
 export function explain(r) { // 幾行中文
   if (r.mode === 'q') return [`快測（${condText(r)}）`, ...r.scenes.flatMap(s => [`${SCENES[s.id].name}：平均每格 ${s.avg} 毫秒，主程式 ${s.main}；60 格 ${s.d[0]}%、30 格 ${s.d[1]}%、20 格 ${s.d[2]}%、更慢 ${s.d[3]}%；最慢 ${s.worst} 毫秒（${causeText(s.why)}）`, `　連畫 3 倍 ${s.b[0]}、2 倍 ${s.b[1]}、73 萬點 ${s.b[2]}、1 倍 ${s.b[3]}、空畫面 ${s.b[4]}（其中送指令 ${s.js}）→ ${limitOf(s.b, s.d)}`]),
-    `間隔穩不穩（夜雨抬頭，和平均平均差幾毫秒）：不限制 ${r.scenes[0]?.sway}${r.fixed.map(f => `、每張固定 ${f.want === 30 ? '33.3' : '25'} 毫秒 ${f.sway}（實際平均 ${f.avg}）`).join('')}${r.fixed.some(f => f.want === 40) ? '' : '；這支手機的網頁最快 60 格，25 毫秒那段做不到'}`, endsText(r.ends)];
-  if (r.mode === 'd') return [`細測（夜雨抬頭；${condText(r)}）：全開連畫 ${r.full.ms}，其中送指令 ${r.full.js}，每格 ${r.full.drawn} 筆`, ...[...r.items].sort((a, b) => b.save - a.save).map(x => `${nameOf(x.id)}：${verdict(x)}${x.cut ? `，少畫 ${x.cut} 筆` : ''}`), `真的跑來比：${[['遮擋詢問', r.ask], ['瀏覽器毛玻璃', r.blur], ['受擊亮（打 11 隻）', r.hit]].map(([n, v]) => `${n} ${v === null ? '量不出（全開就到 60 格上限）' : Math.abs(v) < 0.8 ? '沒差' : `每格 ${v} 毫秒`}`).join('、')}`, endsText(r.ends)];
-  return [`耐熱（夜雨抬頭；${condText(r)}）`, ...r.mins.map(m => `第 ${m.at} 分鐘：平均每格 ${m.avg} 毫秒、60 格 ${m.d[0]}%、連畫 ${m.ms}`), endsText(r.ends)];
+    `間隔穩不穩（${SCENES.rain.name}，和平均平均差幾毫秒）：不限制 ${r.scenes[0]?.sway}${r.fixed.map(f => `、每張固定 ${f.want === 30 ? '33.3' : '25'} 毫秒 ${f.sway}（實際平均 ${f.avg}）`).join('')}${r.fixed.some(f => f.want === 40) ? '' : '；這支手機的網頁最快 60 格，25 毫秒那段做不到'}`, endsText(r.ends)];
+  if (r.mode === 'd') return [`細測（${SCENES.rain.name}；${condText(r)}）：全開連畫 ${r.full.ms}，其中送指令 ${r.full.js}，每格 ${r.full.drawn} 筆`, ...[...r.items].sort((a, b) => b.save - a.save).map(x => `${nameOf(x.id)}：${verdict(x)}${x.cut ? `，少畫 ${x.cut} 筆` : ''}`), `真的跑來比：${[['遮擋詢問', r.ask], ['瀏覽器毛玻璃', r.blur], ['受擊亮（打 11 隻）', r.hit]].map(([n, v]) => `${n} ${v === null ? '量不出（全開就到 60 格上限）' : Math.abs(v) < 0.8 ? '沒差' : `每格 ${v} 毫秒`}`).join('、')}`, endsText(r.ends)];
+  return [`耐熱（${SCENES.rain.name}；${condText(r)}）`, ...r.mins.map(m => `第 ${m.at} 分鐘：平均每格 ${m.avg} 毫秒、60 格 ${m.d[0]}%、連畫 ${m.ms}`), endsText(r.ends)];
 }
 
 // 攔繪圖指令。want()＝{ skip, flat, drawn、hidden、dots（這段畫了、攔下幾筆，送了幾個點） }；回傳還原
