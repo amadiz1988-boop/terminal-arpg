@@ -3247,7 +3247,7 @@ const npcChat = await createNpcChat({ dir: join(runtime, 'npc-chat'), people: np
   send: (account, data) => stateSseBroker.publishNpcChat(Number(account.characterId), Number(account.accountId), data),
   player: account => [`跟你說話的冒險者：${resolveJobName(account.classId) ?? '初心者'}，等級 ${Number(account.baseLevel) || 1}`],
   place: account => { const map = stateSseBroker.live.mirror(Number(account.characterId))?.f?.map; return map ? { map, name: worldMapNames[map] ?? null } : null; } }); // 野外遇到主角：地圖由這裡查，不收網頁說的
-const npcTravel = await import('./dashboard/odin-town-travel.mjs').then(async m => m.createTravel(JSON.parse(await readFile(join(root, 'public/ro/data/town-life/travel.json'), 'utf8'))), () => null).catch(() => null); // 誰幾點在哪座城；普隆德拉還沒上線就沒有這個檔，只講世界樹
+const npcTravel = null; // 誰幾點在哪座城：普隆德拉上線（odin-town-travel.mjs）才接；現在只講世界樹
 npcLore = await createNpcLore({ dir: join(runtime, 'npc-chat'), people: npcChatPeople, data: npcLoreData, where: npcTravel ? (id, ms) => { const at = npcTravel.at(id, ms); return at ? at.city : 'g8l_hub'; } : undefined, ask: npcChat.ask, check: npcChat.check, on: npcChat.loreOn });
 void npcLore.refresh(); // G8L-211 今日見聞：今天還沒有才做，不擋開機
 await sql(`START TRANSACTION;
