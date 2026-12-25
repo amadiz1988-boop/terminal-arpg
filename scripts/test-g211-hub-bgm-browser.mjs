@@ -50,7 +50,7 @@ const MUTANTS = {
   immersiveStageNotAsked: ['player-tables.js', '  odinRblStage?.syncVolume?.(); // the stage', '  // the stage', 'immersive'],
   immersiveEyeNotTold: ['app.js', 'lobbyOwns: map => musicImmersive || ', 'lobbyOwns: map => ', 'immersive'],
   immersiveButtonUnwired: ['app.js', 'odinRblStage.immersive(on); setMusicImmersive(on); }', 'odinRblStage.immersive(on); }', 'immersive'],
-  immersiveLeftKept: ['app.js', 'odinRblStage?.cameraReset?.(); setMusicImmersive(false); }', 'odinRblStage?.cameraReset?.(); }', 'immersive'],
+  immersiveLeftKept: ['app.js', 'odinRblStage?.cameraReset?.(); setMusicImmersive(false); pageUncovered(); }', 'odinRblStage?.cameraReset?.(); pageUncovered(); }', 'immersive'],
 };
 async function open(before, mutant) {
   const s = await openSightPage();

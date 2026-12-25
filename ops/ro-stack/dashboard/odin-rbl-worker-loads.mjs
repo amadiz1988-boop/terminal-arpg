@@ -42,7 +42,7 @@ export function indexedLooks(FileManager) {
 // （送出後只剩 requests.close／onload，:601-610）。整塊獨占（view 蓋滿自己的 buffer）才移轉、同一塊只列一次；貼圖、字串、動畫模型照舊複製。
 // 主執行緒收到的內容逐位元組相同（scripts/test-g211-worker-transfer.mjs）。打包時由 gen-odin-rbl-bundle 接在 Worker 入口。
 const cut = d => [d.chunks, d.waterChunks].flatMap(c => Object.values(c ?? {})).concat(d.g8lAtlas?.bytes, d.infos?.find(i => i.texture?.g8lTex)?.texture.g8lTex.bytes); // FPS-8 切塊表（odin-map-chunks.mjs cutPosted）；地圖貼圖包（odin-map-textures.mjs）
-const OWNED = { MAP_ALTITUDE: d => [d.cells], MAP_GROUND: d => [d.mesh, d.quads, d.index, ...cut(d), d.waterMesh, d.lightmap, d.tileColor, d.shadowMap], MAP_MODELS: d => [d.buffer, d.vertices, d.index, ...cut(d)] };
+const OWNED = { MAP_ALTITUDE: d => [d.cells], MAP_GROUND: d => [d.mesh, d.quads, d.index, d.kinds, ...cut(d), d.waterMesh, d.lightmap, d.tileColor, d.shadowMap], MAP_MODELS: d => [d.buffer, d.vertices, d.index, ...cut(d)] };
 const whole = v => ArrayBuffer.isView(v) && v.buffer instanceof ArrayBuffer && v.byteOffset === 0 && v.byteLength === v.buffer.byteLength;
 export const ownedBuffers = msg => { const pick = msg?.data && OWNED[msg.type]; return pick ? [...new Set(pick(msg.data).filter(whole).map(v => v.buffer))] : []; };
 export function transferOwned(scope, ready = () => {}) { // ready(msg)：送出前最後一步（FPS-8 cutPosted）
@@ -256,6 +256,27 @@ function bmpImage(buffer) {
   }
   return { width: w, height: h, data };
 }
+// G8L-211 g211-glow-edge（12/25，使用者沙漠夜的截圖）：發光圖的四邊沒有收到 0，暗的地面上看得到方框。原廠的圖就這樣：打擊白光 pok3.tga 四邊的透明度停在 30／255，一次疊四張、大小不同，就是一層層框。
+// 做法：把「最外一圈的那一點亮」減掉，邊剛好到 0。整條邊都有的淡光（到中位數的兩倍為止）往內四分之一慢慢減完；圖案剛好碰到邊的那一小段（圓環貼著邊）多出來的只收最外六十四分之一，不挖進圖案裡。
+// 減掉的不超過邊上的那一點，中間一半完全不動。載圖時在背景檔做一次，每格不多花。
+// 只收淡的邊：實心畫到邊的（圓筒要左右接起來的 ring_*、鏡射拼起來的翅膀、冰柱、石頭）不動。哪一邊算淡：四分之一以上有亮的，過半亮（128）的不到 5%；沒那麼長的，最亮不到 96。
+// 原廠對照：Renderer/Effects/ThreeDEffect.js、StrEffect.js 直接畫，沒有收邊。
+export function softEdges(px, W, H) {
+  if (W < 16 || H < 16) return;
+  let solid = true; for (let i = 3; i < px.length && solid; i += 4) solid = px[i] === 255;
+  const lit = i => (solid ? Math.max(px[i], px[i + 1], px[i + 2]) : px[i + 3]); // 沒有透明度的圖是疊加上去的，黑＝看不到
+  const side = (n, at) => { // 回 [每一點的亮, 其中算整片淡光的]；不用收回 null
+    const v = Float32Array.from({ length: n }, (_, i) => lit(at(i) * 4)), over = than => v.filter(x => x > than).length, some = over(0), most = 2 * v.slice().sort()[n >> 1];
+    if (!some || (some < n / 4 ? over(96) > 0 : over(128) > n / 20)) return null;
+    return [v, v.map(x => Math.min(x, most))];
+  };
+  const top = side(W, x => x), low = side(W, x => (H - 1) * W + x), left = side(H, y => y * W), right = side(H, y => y * W + W - 1); if (!top && !low && !left && !right) return;
+  const fade = (edge, i, d, n) => (edge && d < n / 4 ? Math.max(edge[1][i] * (1 - d * 4 / n), edge[0][i] * (1 - d * 64 / n)) : 0);
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
+    const cut = Math.max(fade(top, x, y, H), fade(low, x, H - 1 - y, H), fade(left, y, x, W), fade(right, y, W - 1 - x, W)); if (!cut) continue;
+    const v = lit(i); px[i + 3] = v > cut ? px[i + 3] * (1 - cut / v) : 0;
+  }
+}
 // kind：bmp 或 tga；Targa：Loaders/Targa.js。回 { type: 1, width, height, data }，和一格 RGBA 精靈圖同一種樣子（Core/Client.js:318-338 照它上傳）；不認得的 BMP 回 null。
 export function effectPicture(kind, buffer, Targa) {
   let image; if (kind.toLowerCase() === 'bmp') image = bmpImage(buffer); else { const tga = new Targa(); tga.load(new Uint8Array(buffer)); image = tga.getImageData(); }
@@ -270,6 +291,7 @@ export function effectPicture(kind, buffer, Targa) {
     }
   }
   for (let i = 0; i < px.length; i += 4) { const a = px[i + 3]; if (a && a !== 255) for (let k = i; k < i + 3; k++) px[k] = Math.round(px[k] * 255 / a); }
+  softEdges(px, W, H);
   return { type: 1, width: W, height: H, data: new Uint8Array(px.buffer) };
 }
 export function effectPictures(FileManager, Targa) {
