@@ -3242,7 +3242,8 @@ await voiceMessages.init();
 // G8L-211 和世界樹的 NPC 聊天：少了金鑰、私有規則檔或總開關就是關閉，不影響開機
 const npcChat = await createNpcChat({ dir: join(runtime, 'npc-chat'), people: npcChatPeople,
   send: (account, data) => stateSseBroker.publishNpcChat(Number(account.characterId), Number(account.accountId), data),
-  player: account => [`跟你說話的冒險者：${resolveJobName(account.classId) ?? '初心者'}，等級 ${Number(account.baseLevel) || 1}`] });
+  player: account => [`跟你說話的冒險者：${resolveJobName(account.classId) ?? '初心者'}，等級 ${Number(account.baseLevel) || 1}`],
+  place: account => { const map = stateSseBroker.live.mirror(Number(account.characterId))?.f?.map; return map ? { map, name: worldMapNames[map] ?? null } : null; } }); // 野外遇到主角：地圖由這裡查，不收網頁說的
 await sql(`START TRANSACTION;
 INSERT INTO inventory (char_id,nameid,amount,equip,identify)
 SELECT c.char_id,7060,30,0,1

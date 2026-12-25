@@ -120,6 +120,7 @@ export function createBackup(file, people, roll = Math.random) {
     else if (at === 'open') out = story() ?? opening(p, chat, c.account);
     else if (at === 'bye') return { text: pick(p.bye), mood: 'calm', end: true };
     else if (at === 'today') out = story() ?? say(['today']);
+    else if (at === 'doing' && chat.field) out = say(['habit']); // 在野外：他在做什麼那幾句都是樹下的事
     else if (at === 'weather') out = say([c.sky]);
     else if (at?.[0] === '@') out = at === '@' + p.name ? say(['who']) : say([at, 'other']);
     else out = say(at ? [at, ALSO[at]].filter(Boolean) : []);

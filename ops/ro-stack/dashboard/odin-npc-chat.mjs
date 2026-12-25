@@ -22,7 +22,7 @@ export async function toWav(bytes, most = 15000, Offline = globalThis.OfflineAud
 
 // card：路過版橫幅（hero-card.mjs，已經滑入）：這裡的內容展開在它裡面，臉由它換；沒有（找不到臉）就自己畫一塊放進 home。城裡和野外同一套
 // post(內容, 額外標頭)：送出，受理回 { commandId }；npc：{ id, name }；act(表情, 動作)：讓他演；stay(毫秒)：再留他多久，0＝可以走了；done()：窗關了
-export function openNpcChat({ npc, post, act, stay, done = () => {}, voiceMs = 15000, card = null, home = document.querySelector('.odin-explore'), doc = document, win = window, uuid = () => crypto.randomUUID(), storage = win.localStorage, rules = CHAT }) {
+export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {}, voiceMs = 15000, card = null, home = document.querySelector('.odin-explore'), doc = document, win = window, uuid = () => crypto.randomUUID(), storage = win.localStorage, rules = CHAT }) {
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   const box = el('section', card ? 'odin-chat in-card' : 'odin-chat lg-over'), head = el('header'), left = el('small'), shut = el('button', '', '✕'), log = el('div', 'odin-chat-log'), note = el('p', 'odin-chat-note'), form = el('form'), mic = el('button', 'lg-key odin-chat-mic'), field = el('label', 'lg-field'), input = el('input'), go = el('button', 'lg-key', '送出'), asks = el('div', 'odin-chat-asks'); asks.hidden = true;
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', `和${npc.name}聊天`); log.setAttribute('aria-live', 'polite'); shut.type = mic.type = 'button'; shut.setAttribute('aria-label', '不聊了'); mic.setAttribute('aria-label', '按住說話');
@@ -91,6 +91,6 @@ export function openNpcChat({ npc, post, act, stay, done = () => {}, voiceMs = 1
 
   const lift = () => { const v = win.visualViewport, lost = v ? Math.max(0, win.innerHeight - v.height - v.offsetTop) : 0; home.style.setProperty('--kb', `${lost > 120 ? Math.round(lost) : 0}px`); }; // 手機鍵盤蓋住下面：往上讓（同 chat-room.mjs）
   win.visualViewport?.addEventListener('resize', lift); lift(); win.addEventListener('native:social', heard);
-  alive(); void send({ op: 'open', npc: npc.id });
+  alive(); void send({ op: 'open', npc: npc.id, ...scene }); // scene：野外遇到的多帶 { where: 'field', beaten }
   return { close: () => { if (!open) return; if (!over) bye(); }, state: () => ({ open, over, waiting: waiting?.op ?? null, recording: Boolean(rec) }) };
 }
