@@ -4,8 +4,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { rainOld } from '../ops/ro-stack/dashboard/odin-gfx-rain-old.mjs';
 import { RAIN, RAIN_TIERS, installRain, lensOf, rainDrops, rainField } from '../ops/ro-stack/dashboard/odin-gfx-rain.mjs';
-import { camera } from './lib/odin-gfx-test-rig.mjs';
+import { camera, rig } from './lib/odin-gfx-test-rig.mjs';
 
 const SRC = readFileSync(new URL('../ops/ro-stack/dashboard/odin-gfx-rain.mjs', import.meta.url), 'utf8');
 const HERO = [100, 100]; // 平地、高度 0；鏡頭 [x, 離地, z]
@@ -146,4 +147,30 @@ void test('odin-gfx-rain 鋪滿: 每一級、每種雨量、每個鏡位，頂�
     if (name === '平視' && target === 1.6) s[tier] = d.spots / most;
   }
   assert.ok(Math.abs(s[1] / s[0] - 1) < 0.02 && s[2] < s[1] * 0.75 && Math.abs(s[3] / s[2] - 1) < 0.03, `far splashes only at L0, L1: ${s}`);
+});
+
+// ---- 退回以前的雨（?rain=old） ----
+void test('odin-gfx ?rain=old: 預設是鋪滿的雨；old 退回、new 開回來，記在這支手機；不給存（無痕）時只照網址', () => {
+  const kept = new Map(), store = { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+  assert.equal(rainOld('', store), false); assert.equal(rainOld('?rain=1', store), false); assert.equal(kept.size, 0);
+  assert.equal(rainOld('?a=1&rain=old', store), true); assert.equal(rainOld('', store), true, 'going back is remembered');
+  assert.equal(rainOld('?rain=new', store), false); assert.equal(rainOld('', store), false, 'and so is the new rain');
+  const sealed = { getItem() { throw new Error('private'); }, setItem() { throw new Error('private'); } };
+  assert.equal(rainOld('?rain=old', sealed), true); assert.equal(rainOld('', sealed), false);
+});
+
+void test('odin-gfx ?rain=old: 整套裝起來真的換成以前那支雨；雨量（雨聲、煙、水花看這個）照走；水窪水位和新的一樣', () => {
+  const keep = ['document', 'location'].map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
+  const play = search => {
+    Object.defineProperty(globalThis, 'location', { value: { search }, configurable: true });
+    const EffectManager = { add() {}, render() {} }, r = rig({ io: { hero: () => ({ position: [50, 50, 0] }), EffectManager } }); r.Ground.init(r.gl, {});
+    r.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); r.gfx.forceWeather('storm'); for (let i = 0; i < 2; i++) { r.frame(); EffectManager.render(r.gl, null, null, null, 1, false); }
+    const sent = list => list.some(([n]) => n === 'uTier'); // 新的雨送 3 個數、以前的送 4 個
+    return { now: sent(r.u3f), old: sent(r.u4f), amount: r.gfx.diagnostics().rain.amount, pool: r.u4f.filter(([n]) => n === 'uG211Pud').at(-1)[1] };
+  };
+  try {
+    Object.defineProperty(globalThis, 'document', { value: { createElement: () => ({ getContext: () => new Proxy({}, { get: () => () => {} }) }) }, configurable: true });
+    const now = play(''), old = play('?rain=old');
+    assert.deepEqual([now.now, now.old, old.now, old.old], [true, false, false, true]); assert.ok(now.amount > 0 && now.pool[0] > 0.5); assert.deepEqual(old.pool, now.pool);
+  } finally { for (const [k, d] of keep) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
 });

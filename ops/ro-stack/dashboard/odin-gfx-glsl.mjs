@@ -1,5 +1,5 @@
 // G8L-211 畫面增強（g211-gfx-style R4）的著色器片段與注入。只有字串處理，沒有 WebGL：node 測試直接拿 Legacy 真的著色器原文驗。
-import { PUDDLE_GLSL, PUDDLE_UV } from './odin-gfx-rain.mjs';
+import { PUDDLE_GLSL, PUDDLE_LEVEL, PUDDLE_UV } from './odin-gfx-rain.mjs';
 // 注入照原廠做法：Legacy 自己用 OccluderFade.injectShader 在 Models／AnimatedModels 的片段著色器原文裡換一行（Renderer/Map/OccluderFade.js:25,87；
 // Models.js:100），我們在同一個入口（WebGL.createShaderProgram）對 Ground、SpriteBatch、Models 三支原文各換固定錨點。錨點不唯一或找不到就回 null，
 // 呼叫端照用原文（畫面＝原廠），不會編出半套。每段加的程式都由 uniform 開關：全關時算式和原廠逐項相同（uG211On＝0 走原式、uG211Grade＝0 原色）。
@@ -94,33 +94,41 @@ export const POINT = [
 ].join(NL);
 
 // 雨 R4 水窪（三方比勝者，PLAN／REPORT「水窪」節）：水位 uG211Pud.x 淹過地面起伏（雜訊 G 通道）的地方是水，在地面著色器每個像素算（原廠 RainWeather.fs 每個水窪
-// 一次 draw call、CPU 逐滴找最近水窪）。使用者 12/25「水窪很醜」後重做：
-//   - 以前不分角度、不分地方蓋上 0.6 倍天色，夜裡是一塊發亮的淡藍貼紙。現在地面照樣看得到（變深），上面照鏡子看到的方向讀一次那張間接光小圖：開闊＝天色、屋邊＝暗、燈旁邊帶一點暖光；
-//     越斜看越亮（真正的眼睛位置 uG211Eye，從 modelView 反推；原廠傳的 Camera.position 是負的主角座標，不是眼睛，Camera.js:280-282）；
+// 一次 draw call、CPU 逐滴找最近水窪）。使用者 12/25「水窪很醜」後重做（以前不分角度、不分地方蓋上 0.6 倍天色，夜裡是一塊發亮的淡藍貼紙）：
+//   - 斜看（視線和地面 14.5 度以內）：地面變深，上面照鏡子看到的方向讀一次那張間接光小圖——開闊＝天色、屋邊＝暗、燈旁邊帶一點暖光；越斜越亮（真正的眼睛位置 uG211Eye，從 modelView 反推；
+//     原廠傳的 Camera.position 是負的主角座標，不是眼睛，Camera.js:280-282）；
+//   - 從上面看（30 度以上，平常的鏡頭就是）：鏡子幾乎不反光，照實算是一灘黑影，看不出是水（中控 12/25）。改成地面留七成、蓋一層淡淡的冷天色：中間深、映天多，靠邊淺、看得到石頭；
+//     深色只留外圈（泡濕的邊，比水面寬一截），最多暗一成七。不讀倒影，改讀一次雜訊圖當水面：雲影（R）讓它微微忽亮忽暗、水邊亮一線，起伏（G）的中線是細細的波光，都跟著雲影的風慢慢漂。兩種角度中間漸變，只有這一段兩張圖都讀；
 //   - 水面的圈只有雨打出來的雙環（odin-gfx-rain.mjs，同一張起伏圖）；以前這裡每個像素再算兩層小圈，占水窪一半以上的錢。
+// g211Keep 只能是一個數：分紅綠藍三個，要一路留到最後的數多兩個，實測整片地面（沒下雨也是）慢 1% 以上；冷色只加在水面的光。
 const PUDDLE_SHADE = [
   'in vec3 vG211Pos; uniform vec4 uG211Pud; uniform vec3 uG211Eye; // (水位, 0, 0, 0)、眼睛世界座標',
   PUDDLE_GLSL,
   'float g211Low = 0.0; vec3 g211Mirror(vec2 xz) { return uG211Sky * 0.7; } // g211Low：這一點的地面貼圖多暗（石縫）；g211Mirror：往那裡看到的光。沒有光影包（草原、森林）不知道哪裡有樹，天色只拿七成，夜裡才不會發亮；有光影包時讀小圖（odin-gfx-world-glsl.mjs）',
-  'vec3 g211Puddle(float pud, vec3 L) {',
-  '  vec3 e = normalize(uG211Eye - vG211Pos); float fr = 1.0 - abs(e.y); fr *= fr * fr; // 俯看 0、斜看變亮（原廠 :36 是 pow 3.5）',
-  '  vec3 m = g211Mirror(vG211Pos.xz - e.xz * (4.0 / max(abs(e.y), 0.2))); // 視線在水面彈起、升到約 4 格高（燈、屋簷）時走到哪裡，就拿那裡的光',
-  '  vec3 w = (m * 0.9 + vec3(0.03)) * (0.45 + 0.7 * fr) + L * (0.25 + 0.4 * fr);',
-  '  return w / (1.0 + dot(w, vec3(0.3))) * pud * pud; // 除：燈旁邊不會亮成一片、看不到地磚；平方：最外圈只有變深（泡濕的邊），往裡才開始反光',
+  'float g211Keep = 1.0; vec3 g211Sheen = vec3(0.0); // 水窪裡地面留幾成、上面再加多少光',
+  'void g211Puddle(float h, vec3 L) { // h：這一點的起伏',
+  `  float th = mix(${PUDDLE_LEVEL.dry.toFixed(2)}, ${PUDDLE_LEVEL.full.toFixed(2)}, min(1.0, uG211Pud.x)); if (h + 0.07 < th) return; // 連石縫都淹不到（g211Low 最多 0.07）：大部分地面到這裡就結束`,
+  '  vec3 e = normalize(uG211Eye - vG211Pos); float up = abs(e.y), fr = 1.0 - up, top = clamp(up * 4.0 - 1.0, 0.0, 1.0); fr *= fr * fr; // fr：俯看 0、斜看變亮（原廠 :36 是 pow 3.5）；top：從上面看幾成',
+  '  float pud = g211Pud(h + g211Low * (1.0 - 0.65 * top), uG211Pud.x), water = clamp(pud * 4.0 - 2.2, 0.0, 1.0); // 暗的地方（石縫）先積水，邊緣才不是一條平滑的線；從上面看水邊很清楚，少吃一點，不然石縫裡會有碎點。water：從上面看，泡濕的邊以內才是水面',
+  '  g211Keep = 1.0 - mix(0.68 * pud * (2.0 - pud), 0.17 * clamp((h - th) * 16.0 + 1.0, 0.0, 1.0) + 0.14 * water, top); if (pud <= 0.15) return; // 最外圈只有變深，往裡才開始反光',
+  '  vec2 n = top > 0.0 ? textureLod(uG211Noise, (vG211Pos.xz - e.xz * 4.0) * vec2(0.04, 0.032) + uG211Cloud.zw * 2.0, 0.0).rg : vec2(0.0); // 減 e：鏡頭一動波光跟著滑，才像映上去的。位移的倍率要整數：雲繞一圈回 0 才接得上',
+  '  float lit = 0.88 * min(1.0, 0.35 + n.r) * max(0.0, 1.0 - 9.0 * abs(pud - 0.74)) + 0.6 * water * max(0.0, 1.0 - 11.0 * abs(n.g - 0.5)); // 水邊亮一線（保底 0.35，雲影飄走也不會消失）、水面波光',
+  '  vec3 m = uG211Sky * (0.7 + 0.35 * uG211TintD.r); if (top < 1.0) m = mix(g211Mirror(vG211Pos.xz - e.xz * (4.0 / max(up, 0.2))), m, top); // 斜看：視線在水面彈起、升到約 4 格高（燈、屋簷）時走到哪裡，就拿那裡的光。從上面看：七成天色，夜裡再收一點',
+  '  vec3 w = (m * 0.9 + 0.03) * (0.45 + 0.7 * fr) + L * (0.25 + 0.4 * fr); w *= 1.0 + vec3(-0.14, 0.0, 0.14) * (top * max(0.0, 1.0 + 1.5 * uG211TintD.r)); // 從上面看偏冷一點；夜裡時段色已經偏藍，收起來',
+  '  g211Sheen = w / (1.0 + dot(w, vec3(0.3))) * mix(pud * pud, water * (0.4 + 0.5 * min(1.0, (h - th) * 3.6) + 0.2 * n.r) + lit, top); // 除：燈旁邊不會亮成一片、看不到地磚',
   '}',
 ].join(NL);
 
 // 地面：原廠 textureSample.rgb *= lightmap.a（Ground.fs）換成「太陽×可見度×雲＋天空×可見度」；沒有烘焙檔的地圖只疊雲影。
 const GROUND_SHADE = [
-  'uniform float uG211Wet; vec3 g211L = vec3(0.0); vec3 g211Sheen = vec3(0.0);',
+  'uniform float uG211Wet; vec3 g211L = vec3(0.0);',
   'vec3 g211Shade(float a) {',
   '  if (uG211On < 0.5) return vec3(a);',
   '  g211L = g211Lights(vG211Pos); g211GrayK = 1.0 - clamp(max(g211L.r, max(g211L.g, g211L.b)) * 3.0, 0.0, 1.0);',
   // R10（中控 12/10：雨天地面要濕）：整片變深 26%，雜訊圖固定位置取出的水窪再深 12%、帶一點天空的灰藍反光，燈光也映在水窪裡；乾的時候（uG211Wet＝0）全是 0
-  // R4：水窪改成水位淹起伏（PUDDLE_SHADE），暗的地方（石縫）先積水，邊緣才不是一條平滑的線；水窪裡地面剩三成，上面再加倒影（g211Sheen）
-  '  float pud = uG211Pud.x > 0.0 ? g211Pud(texture(uG211Noise, vG211Pos.xz * ' + PUDDLE_UV + ').g + g211Low, uG211Pud.x) : 0.0; // 乾地不讀起伏圖（水位整個畫面同一個值）',
-  '  float cl = g211Cloud(vG211Pos.xz), wet = (1.0 - 0.26 * uG211Wet) * (1.0 - 0.68 * pud * (2.0 - pud));',
-  '  g211Sheen = pud > 0.15 ? g211Puddle(pud, g211L) : vec3(0.0); // 最外圈反光不到 2%，不算',
+  // R4：水窪改成水位淹起伏（PUDDLE_SHADE）
+  '  if (uG211Pud.x > 0.0) g211Puddle(texture(uG211Noise, vG211Pos.xz * ' + PUDDLE_UV + ').g, g211L); // 乾地不讀起伏圖（水位整個畫面同一個值）',
+  '  float cl = g211Cloud(vG211Pos.xz), wet = (1.0 - 0.26 * uG211Wet) * g211Keep;',
   '  if (uG211HasBake < 0.5) return vec3(a * mix(1.0, cl, 0.6) * uG211Comp) * wet + g211L;',
   '  vec3 s = g211Bake(vG211Pos.xz);',
   `  return max((uG211Sun * s.r * cl + uG211Sky * s.g) * s.b, vec3(a * ${BAKE_FLOOR.toFixed(2)})) * wet + g211L;`,

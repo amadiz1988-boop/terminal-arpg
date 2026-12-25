@@ -10,7 +10,7 @@ import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
 import { AIR, airFog, airOn, deep, setSkyAir, setSkyLook } from './odin-sky.mjs';
 import { BAKE_INDEX, BAKE_LIGHT, CLASS, MAX_LIGHTS, NONE, PARTICLE, PARTICLE_FS, PARTICLE_VS, SHADOW_FS, SHADOW_VS, bakeEntryUrl, bakeImageUrl, covers, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, voidCells } from './odin-gfx-glsl.mjs';
 import { WEATHER, canRain, climateOf, environment, gust, leavesNow, nightOf, nightSeed, skyCaveOf, rainSwell, sunVector, windowsLit } from './odin-gfx-sky.mjs';
-import { gustBurst, installRain, puddleMask, rainDrops, rainTier, RAIN } from './odin-gfx-rain.mjs';
+import { gustBurst, installRain, puddleMask, rainDrops, rainTier, RAIN } from './odin-gfx-rain.mjs'; import { oldRain, rainOld } from './odin-gfx-rain-old.mjs';
 import { createRainAudio } from './odin-rain-audio.mjs';
 import { installThunder } from './odin-gfx-thunder.mjs';
 import { installSmoke, smokeLook } from './odin-gfx-smoke.mjs';
@@ -640,6 +640,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   // 雨 R2（g211-gfx-rain）：我們自己的 GPU 雨（odin-gfx-rain.mjs，取代 260 條螢幕空間雨絲）。伺服器送了原廠 EF_RAIN（RainWeather 在跑）照原廠畫、我們不疊，
   // 和雪同一條（R7 B3）；第 4 級（全部還給原廠）不畫。雨量、陣風、時段色、地面濕都跟畫面增強同一份環境。
   const rain = installRain({ gl, glState, WebGL, Altitude, noise, now, needed: () => canRain(mapName) || (Boolean(touch) && climateOf(mapName) !== 'indoor') }), rainAudio = createRainAudio({ sound, AudioCtx });
+  if (rainOld()) rain.frame = oldRain({ gl, glState, WebGL, noise }, rain); // 網址 ?rain=old：退回以前只下在主角身邊的雨（水窪照新的）
   const thunder = installThunder({ gl, glState, WebGL, Altitude, EffectManager, now }); // R3 打雷閃電（照原廠 RainWeather，odin-gfx-thunder.mjs）
   const smoke = installSmoke({ ThreeDEffect, sprite: smokeSprite, look: () => (state.sky && env && !env.indoor ? smokeLook(rain.amount(), env.tod.night) : null) }); // R4 雨天煙囪煙（原廠 EF_SMOKE 外包層）
   function rainPlan() {

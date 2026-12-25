@@ -1,6 +1,6 @@
-// 12/25 以前的雨（以主角為中心的三個盒子，g211-gfx-rain R4），只給免登入測試頁 ?ab=rainfill 在手機上量「以前的雨／現在的雨／不下雨」各要幾毫秒；遊戲不載這支。
-// 著色器與送參數照當時的 odin-gfx-rain.mjs 原樣；沒變的規則（滴數、漸變、毛毛雨、水窪遮罩）從現在那支拿。手機量完就可以連同 phone-lab.mjs 的 rainswap、rainnone 一起刪。
-import { PUDDLE_GLSL, PUDDLE_UV, RAIN, RAIN_FS, RAIN_TIERS, drizzleLite, rainAlpha, rainDrops, rampRain, ringScale } from './odin-gfx-rain.mjs';
+// 12/25 以前的雨（以主角為中心的三個盒子，g211-gfx-rain R4）。兩個地方用：遊戲網址 ?rain=old 退回（只退雨；水窪照新的，雙環還是對得上），免登入測試頁 ?ab=rainfill 在手機上量「以前的雨／現在的雨／不下雨」各要幾毫秒。
+// 著色器與送參數照當時的 odin-gfx-rain.mjs 原樣；沒變的規則（滴數、漸變、毛毛雨、水窪遮罩）從現在那支拿。手機量完、使用者看過就可以刪：這支、odin-gfx.mjs 的 rainOld、phone-lab.mjs 的 rainswap、rainnone。
+import { PUDDLE_GLSL, PUDDLE_UV, RAIN, RAIN_FS, RAIN_TIERS, drizzleLite, rainAlpha, rainDrops, ringScale } from './odin-gfx-rain.mjs';
 
 const NL = JSON.parse('"\\n"'), L = [
   { weight: 0.55, speed: [14, 22], width: [1.6, 2.4], alpha: 0.42, box: 22, top: [14, 24], ring: 0.2 },
@@ -72,12 +72,17 @@ const VS = [
 ].join(NL);
 const FS = RAIN_FS.replace('smoothstep(0.4, 1.0, abs(vQ.x))', 'smoothstep(0.25, 1.0, abs(vQ.x))');
 
-// kit：odin-gfx.mjs 給雨的那幾樣（gfx.rain.kit）；surface()：現在的雨建好的頭上最高面，兩種雨用同一張。回傳的函式取代 gfx.rain.frame
-export function oldRain({ gl, glState, WebGL, noise }, surface) {
-  const prog = WebGL.createShaderProgram.call(WebGL, gl, VS, FS), vao = gl.createVertexArray(), loc = new Map(), U = name => { if (!loc.has(name)) loc.set(name, gl.getUniformLocation(prog, name)); return loc.get(name); };
-  let amount = 0, last = null;
+// 網址 ?rain=old 退回、?rain=new 再打開，記在這支裝置上（同 odin-gfx-touch.mjs touchChoice）。回 true＝用以前的雨
+export function rainOld(search = globalThis.location?.search ?? '', store = null) {
+  let q = null; try { q = new URLSearchParams(search).get('rain'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
+  try { if (q === 'old' || q === 'new') store.setItem('g8l-rain', q); else q = store.getItem('g8l-rain'); } catch { /* 存不了：只照網址 */ }
+  return q === 'old';
+}
+// 第一個參數：odin-gfx.mjs 給雨的那幾樣（gfx.rain.kit）；rain：現在那支。回傳的函式取代 rain.frame：雨量漸變、頭上最高面照樣由現在那支算（給它一份沒有鏡頭的計畫，它只算不畫），這裡只負責畫
+export function oldRain({ gl, glState, WebGL, noise }, rain) {
+  const count = rain.frame, prog = WebGL.createShaderProgram.call(WebGL, gl, VS, FS), vao = gl.createVertexArray(), loc = new Map(), U = name => { if (!loc.has(name)) loc.set(name, gl.getUniformLocation(prog, name)); return loc.get(name); };
   return plan => {
-    const t = performance.now(), dt = last === null ? 0 : (t - last) / 1000, S = surface(); last = t; amount = dt === 0 && plan ? plan.target : rampRain(amount, plan ? plan.target : 0, dt);
+    count(plan && { ...plan, view: null }); const t = performance.now(), amount = rain.amount(), S = rain.surface();
     const n = plan ? Math.round(rainDrops(plan.tier, amount, plan.burst) * (plan.share ?? 1)) : 0; if (!S || !n || !plan.view || !plan.proj || !plan.center) return 0;
     const T = RAIN_TIERS[plan.tier], cw = gl.canvas.width, ch = gl.canvas.height;
     const blend = gl.isEnabled(gl.BLEND), depth = gl.isEnabled(gl.DEPTH_TEST), func = [...glState.blend], prev = glState.program, mask = glState.depthMask;

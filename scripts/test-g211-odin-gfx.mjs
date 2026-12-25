@@ -652,9 +652,9 @@ void test('odin-gfx-glsl R10 雨: 地面濕——整片變深、水窪更深帶�
   const Y = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], tol = 2 / 255;
   assert.ok(Math.abs(Y(out[1]) / Y(out[0]) - 0.74) < 0.02, `wet ground 26% darker ${out[1]} vs ${out[0]}`);
   out[3].forEach((ch, k) => assert.ok(Math.abs(ch - out[0][k]) <= tol, `dry = unchanged even where puddles would be ${out[3]}`));
-  // 12/25 遷移（使用者：水窪像發亮的淡藍貼紙）：水窪裡地面＝濕地 ×0.32（看得到地磚），倒影＝(天空光 ×0.7×0.9＋0.03)×0.45（正上方看，Fresnel 0；以前整個天空光 ×0.9、×0.6），再壓頂 ÷(1＋0.3×三色和)
-  const seen = [0.38, 0.46, 0.6].map(x => (x * 0.7 * 0.9 + 0.03) * 0.45), sheen = seen.map(x => x / (1 + 0.3 * seen.reduce((a, b) => a + b))), puddleBase = out[0].map(x => x * 0.74 * 0.32);
-  out[2].forEach((ch, k) => assert.ok(Math.abs(ch - (puddleBase[k] + sheen[k])) <= 3 / 255, `puddle = wet ground × 0.32 + sky reflection ${out[2]}`));
+  // 12/25 遷移（使用者：水窪像發亮的淡藍貼紙；中控：俯看不能是一灘黑影）：從正上方看，水窪裡地面＝濕地 ×0.69，上面一層天色＝(天空光 ×0.7×0.9＋0.03)×0.45×冷色(0.86, 1, 1.14)，壓頂 ÷(1＋0.3×三色和)，再 ×(0.4＋0.5×深度＋0.2×雲影)＝1.1
+  const seen = [0.38, 0.46, 0.6].map((x, k) => (x * 0.7 * 0.9 + 0.03) * 0.45 * [0.86, 1, 1.14][k]), sheen = seen.map(x => x / (1 + 0.3 * seen.reduce((a, b) => a + b)) * 1.1), puddleBase = out[0].map(x => x * 0.74 * 0.69);
+  out[2].forEach((ch, k) => assert.ok(Math.abs(ch - (puddleBase[k] + sheen[k])) <= 3 / 255, `puddle from above = wet ground × 0.69 + a cool film of sky ${out[2]}`));
   assert.ok(out[2][2] / out[2][0] > out[1][2] / out[1][0] + 0.05, `puddle reflects the sky (bluer) ${out[2]} vs ${out[1]}`);
   const sum = c => c[0] + c[1] + c[2], lift = (lit, dark) => sum(lit) - sum(dark);
   assert.ok(Math.max(...out[4]) < 0.99, 'not clipped');

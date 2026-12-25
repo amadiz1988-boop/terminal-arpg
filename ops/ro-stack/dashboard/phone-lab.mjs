@@ -5,7 +5,7 @@
 import { GROUPS, NAMES, WALKERS, encode, isHot, judge, sentence } from './phone-lab-result.mjs';
 import { heading } from './odin-town-path.mjs';
 import { deviceOf } from './odin-hunt-diary.mjs';
-import { oldRain } from './phone-lab-rain-old.mjs';
+import { oldRain } from './odin-gfx-rain-old.mjs';
 
 const VIEW = [390, 699, 3]; // 使用者 iPhone 全螢幕實測時的畫布 1170×2097；寫死，網址列收不收都一樣大
 const HUB = 'g8l_hub', FIELD = 'prt_fild08', SAND = 'moc_fild12', TOWN = 'prontera', AT = { [HUB]: [200, 170], [FIELD]: [170, 200], [SAND]: [160, 197], [TOWN]: [156, 180] };
@@ -52,7 +52,7 @@ async function posed(name) {
   const cam = i => { const a = 0.9 + 1.3 * i, d = i ? 6 : 11; return { eye: [hx + 0.5 + Math.sin(a) * d, hy + 0.5 + Math.cos(a) * d, z + (i ? 1 : 3)], aim: [hx + 0.5, hy + 0.5, z], fov: i ? 26 : 40 }; };
   P.parts().pose(show => { z ??= show.main.aim[2]; return draw(show, cam); });
 }
-let rains = null; const rainAs = kind => { const { rain } = P.parts().gfx; rains ??= { now: rain.frame, old: oldRain(rain.kit, rain.surface), none: () => 0 }; rain.frame = rains[kind]; };
+let rains = null; const rainAs = kind => { const { rain } = P.parts().gfx; rains ??= { now: rain.frame, old: oldRain(rain.kit, rain), none: () => 0 }; rain.frame = rains[kind]; };
 const reach = fresh => { const T = P.parts().gfx.touch; for (const k of Object.keys(T)) T[k] = fresh ? 1 : 0; };
 // ?ab=glass（FPS-L1 第九階段）：擋風玻璃三種畫法輪流比——現在的、省力三刀、疊上去版；濕、乾各一段。場景每段只擺一次，換畫法（glass.use）後先走 30 格再量；順序兩頭對稱，手機慢慢變熱時三種分到的一樣
 const TRIO = ['old', 'new', 'over', 'over', 'new', 'old'], TRIO_SCENES = { wet: SETUP.rain, dry: SETUP.mobs };
