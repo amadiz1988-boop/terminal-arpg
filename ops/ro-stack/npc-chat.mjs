@@ -199,7 +199,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
       const poor = !backup && !rich(), out = kind ? { text: last ? pick(p.bye) : pick(p.say[kind]), mood: kind === 'blocked' ? 'angry' : 'calm' } : poor ? { text: pick(p.say.limit) } : await speak(account, p, chat, text, last);
       if (kind !== 'blocked') chat.turns.push({ npc: false, text }); chat.turns.push({ npc: true, text: out.text }); chat.at = now();
       const end = last || (poor && !kind) || out.end === true; if (end && chats.get(account.accountId) === chat) chats.delete(account.accountId);
-      return said(chat, out, { ...(end ? { end: true, left: 0 } : {}), ...(kind === 'ident' ? { notice: true } : {}) }); // 被問是不是真人：旁邊再放一次「由 AI 產生」的小字
+      return said(chat, out, { ...(end ? { end: true, left: 0 } : {}) });
     } };
   }
   async function hear(account, chat, wav, ms) {
