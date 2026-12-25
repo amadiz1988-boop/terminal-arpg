@@ -112,7 +112,7 @@ export function summary(u, balance = null) {
     calls: u.calls, fails: u.fails, outOfBalance: u.outOfBalance, backup: u.backup ?? {}, saved: { n: u.saved?.n ?? 0, twd: money(u.saved?.twd ?? 0) }, cacheHit: u.tokens?.all ? Math.round(u.tokens.hit / u.tokens.all * 1000) / 10 : null, top: Object.entries(u.npcs).toSorted((a, b) => b[1] - a[1]).slice(0, 3).map(([id, k]) => [Number(id), k]), balance };
 }
 
-export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_API_KEY, send, player = () => [], today = () => [], fetch = globalThis.fetch, now = Date.now, roll = Math.random, warn = console.warn, pause = ms => new Promise(done => setTimeout(done, ms)) }) {
+export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_API_KEY, send, player = () => [], today = () => [], fetch = globalThis.fetch, now = Date.now, roll = Math.random, warn = console.warn }) {
   const byId = new Map(people.map(p => [p.id, p])), chats = new Map(), busy = new Set(), files = { rules: join(dir, 'rules.json'), config: join(dir, 'config.json'), backup: join(dir, 'backup.json'), usage: join(dir, 'usage.json'), daily: join(dir, 'daily.jsonl') };
   const down = { n: 0, at: 0, why: '' }; // 連續失敗幾次、上次試是什麼時候、為什麼
   let config = DEFAULTS, backup = null, rules = null, guard = null, systems = new Map(), use = null, saving = null, dirty = false, running = 0, settling = Promise.resolve();
@@ -163,7 +163,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
   async function speak(account, p, chat, msg, last) {
     if (backup && !rich()) return spoken(account, p, chat, msg, last, 'limit'); if (resting()) return spoken(account, p, chat, msg, last, down.why);
     const easy = backup?.quick(p, chat, { msg, last, sky: skyOf(now(), 'g8l_hub'), today: today(p.id), account: account.accountId });
-    if (easy) { chat.fixed = (chat.fixed ?? 0) + 1; const s = usage().saved; s.n++; s.twd += costOf(TYPICAL, now()); save(); await pause(600 + roll() * 600); return down.n ? { ...easy, chips: last || easy.end ? [] : backup.chips(p, chat), voice: false } : easy; } // 猜得到的話不叫模型；停一下，像在想
+    if (easy) { chat.fixed = (chat.fixed ?? 0) + 1; const s = usage().saved; s.n++; s.twd += costOf(TYPICAL, now()); save(); return { ...easy, wait: Math.round(600 + roll() * 600), ...(down.n ? { chips: last || easy.end ? [] : backup.chips(p, chat), voice: false } : {}) }; } // 猜得到的話不叫模型；wait：手機等這麼久（毫秒）才顯示，像在想
     chat.fixed = 0;
     if (!systems.has(p.id)) systems.set(p.id, buildSystem(rules, p));
     const facts = [...nowFacts(now()), ...player(account), ...today(p.id).map(s => `今天遇到的事（聊得起來才說，一次說一件）：${s}`)];
@@ -172,7 +172,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     const wrong = said?.text ? guard.answer(said.text) : 'fallback'; if (wrong === 'fallback' && backup) return spoken(account, p, chat, msg, last, v ? 'answer' : down.why);
     return wrong ? { text: last ? pick(p.bye) : pick(p.say[wrong]), mood: 'calm' } : said;
   }
-  const said = (chat, out, extra = {}) => ({ text: out.text, mood: out.mood ?? 'calm', left: Math.max(0, config.turns - chat.nth), ...(out.chips ? { chips: out.chips, voice: out.voice } : {}), ...extra });
+  const said = (chat, out, extra = {}) => ({ text: out.text, mood: out.mood ?? 'calm', left: Math.max(0, config.turns - chat.nth), ...(out.chips ? { chips: out.chips, voice: out.voice } : {}), ...(out.wait ? { wait: out.wait } : {}), ...extra });
 
   function begin(account, npc) {
     const p = byId.get(npc); if (!p) return { status: 422, error: 'npc_unknown' };
