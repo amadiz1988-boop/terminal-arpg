@@ -60,9 +60,11 @@ void test('任何一刻：兩人不疊在一起；每位在城裡只有一個', 
   } }
 });
 
+// r97 從 Native 拿掉的 14 位重複居民（手機上本來就不顯示）：「大家站著時」的人數仍照當初的站位算，上限不因名單變短而改變
+const STOOD = { g8l_hub: [[19014, 188, 165], [19362, 212, 185], [19335, 215, 188], [19141, 181, 174], [19160, 192, 151], [19361, 180, 168], [19359, 179, 148], [19360, 180, 193], [19142, 223, 197], [19367, 185, 135], [19363, 191, 134], [19364, 236, 169], [19353, 237, 177], [19309, 259, 191]] };
 void test('★使用者要的：主場早中晚夜都有人在走，最長空窗 10 秒；畫面上的總人數不比大家站著時多', { timeout: 120000 }, () => {
   for (const { map, town, config, data } of cities.filter(v => !v.config.places)) {
-    const walkable = readCells(map), all = npcsOf(map), still = rest({ map, data }), spots = [], few = config.most !== undefined; for (const [mx, my, R] of mainsOf(config)) for (let y = my - R; y <= my + R; y += 3) for (let x = mx - R; x <= mx + R; x += 3) if (walkable(x, y) && far(x, y, mx, my) <= R) spots.push([x, y]);
+    const walkable = readCells(map), all = npcsOf(map), still = rest({ map, data }), spots = [], few = config.most !== undefined; for (const [id] of STOOD[map] ?? []) assert.ok(!all.some(r => r[0] === id), `${id} 又回到名單上，會算兩次`); for (const [mx, my, R] of mainsOf(config)) for (let y = my - R; y <= my + R; y += 3) for (let x = mx - R; x <= mx + R; x += 3) if (walkable(x, y) && far(x, y, mx, my) <= R) spots.push([x, y]);
     let share = 0; for (const [k, p] of spots.entries()) share += watch(town, p, when([7, 12, 19, 1][k % 4]), 120).share; assert.ok((few && data.travel) || share / spots.length >= (few ? 0.65 : 0.8), `${map} 主場平均 ${(share / spots.length * 100).toFixed(0)}%`); // 人少的城有人輪流出門：下面整圈精算
     // 不到標準（八成時間有人走、空窗 10 秒內；人少的城＝設定有寫 most：四成、60 秒）的地點：整圈每一秒都看，出門旅行的每一種「誰不在」都算，取最差的那一種
     const S = town.T / 1000, who = data.travel?.who ?? [], o = {}, seen = spots.map(() => Array.from({ length: S }, () => [])); for (const a of town.agents) for (let k = 0; k < S; k++) { town.where(a, k * 1000, o); if (o.on && o.go) for (const [i, [x, y]] of spots.entries()) if (inPhone(o.x - x, o.y - y)) seen[i][k].push(a.p); }
@@ -76,7 +78,7 @@ void test('★使用者要的：主場早中晚夜都有人在走，最長空窗
       assert.ok(wide / n / spots.length <= config.most && tall / n / spots.length <= 3, `${map} 橫放 ${(wide / n / spots.length).toFixed(1)} 位、直式 ${(tall / n / spots.length).toFixed(1)} 位`); continue;
     }
     for (const [name, sees] of Object.entries({ '場上 14 格': (dx, dy) => Math.abs(dx) <= 14 && Math.abs(dy) <= 14, 橫放的鏡頭: inWide })) {
-      let was = 0, now = 0; for (const [x, y] of spots) { was += all.filter(r => sees(r[1] - x, r[2] - y)).length; now += still.filter(r => sees(r[1] - x, r[2] - y)).length; }
+      let was = 0, now = 0; for (const [x, y] of spots) { was += all.concat(STOOD[map] ?? []).filter(r => sees(r[1] - x, r[2] - y)).length; now += still.filter(r => sees(r[1] - x, r[2] - y)).length; }
       const day = [when(0, 4008), when(0, 4020)], n = 500; for (let k = 0; k < n; k++) { const t = day[0] + (day[1] - day[0]) * k / n; for (const lap of town.agents) { const a = town.now(lap, t); if (a && town.where(a, town.time(t), o).on) for (const [x, y] of spots) if (sees(o.x - x, o.y - y)) now += 1 / n; } } // 照真的一天：出門旅行的不算
       assert.ok(now <= was * 1.02, `${map} ${name}：原本平均 ${(was / spots.length).toFixed(1)} 位，現在 ${(now / spots.length).toFixed(1)} 位`);
     }
