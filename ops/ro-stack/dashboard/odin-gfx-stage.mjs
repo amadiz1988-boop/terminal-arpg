@@ -40,7 +40,7 @@ import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js';
 import EntityComposer from './vendor/rbl/Renderer/Entity/EntityComposer.js';
 import Thread from './vendor/rbl/Core/Thread.js';
 import { createRelief, reliefChoice } from './odin-actor-relief.mjs';
-import { ACTOR_SHADOW, installActorShadow } from './odin-actor-shadow.mjs';
+import { ACTOR_SHADOW, installActorShadow } from './odin-actor-shadow.mjs'; import { step } from './odin-actor-view.mjs';
 import { fixCloudEffectId } from './odin-gfx-weather.mjs';
 import SakuraWeatherEffect from './vendor/rbl/Renderer/Effects/SakuraWeatherEffect.js';
 import CloudWeatherEffect from './vendor/rbl/Renderer/Effects/CloudWeatherEffect.js';
@@ -56,7 +56,7 @@ export function installStageGfx(gl, enabled, amount = () => 1, balance) { // bal
     standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); // odin-cinema-stage.mjs:146 同一組
   cloudsKeepOrder(Sky, Models, WeatherTable.sky);
   if (ACTOR_SHADOW.on) { // F-1 人物影子跟著光源走；關著就完全不裝
-    const people = gfx.actorShadow = installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas, SpriteRenderer, Altitude, Camera, hero: () => Session.Entity, light: gfx.shadowLight, amount: () => amount('shadow') });
+    const people = gfx.actorShadow = installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas, SpriteRenderer, Altitude, Camera, hero: () => Session.Entity, light: gfx.shadowLight, amount: () => amount('shadow'), step });
     const again = gfx.contextRestored.bind(gfx), report = gfx.diagnostics; gfx.contextRestored = () => { again(); people?.contextRestored(); }; gfx.diagnostics = () => ({ ...report(), people: people?.diagnostics() ?? null });
   }
   return gfx;
