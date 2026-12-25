@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { HELP, MOODS, REPLY_MAX, buildSystem, buildUser, costOf, createGuard, createNpcChat, nowFacts, parseReply, peak, restore, summary, taiwanDay, wavMs, nudges, paceOf, traditional } from '../ops/ro-stack/npc-chat.mjs';
+import { HELP, MOODS, REPLY_MAX, buildSystem, buildUser, costOf, createGuard, createNpcChat, nowFacts, parseReply, peak, restore, summary, taiwanDay, wavMs, nudges, paceOf } from '../ops/ro-stack/npc-chat.mjs';
+import { traditional } from '../ops/ro-stack/zh-tw.mjs';
 import { sysLine } from '../ops/ro-stack/dashboard/odin-npc-sys-lines.mjs';
 import { CORE, LOCAL, NEED, TOPICS, asksStar, chipFor, createBackup, quickTopic, topicOf } from '../ops/ro-stack/npc-backup.mjs';
 import { CHAT, MOODS as FACES, toWav } from '../ops/ro-stack/dashboard/odin-npc-chat.mjs';
@@ -189,7 +190,7 @@ void test('同一個人同時送兩段錄音：只處理一段，只花一次錢
 });
 void test('語音轉出簡體就換成台灣字；請模型換不成就逐字換；回話漏了一個簡體字也換', async () => {
   const run = async second => { const w = await rig({ answer: (n, url) => url.endsWith('/asr') ? { text: '这里有波利吗' } : n < 2 ? { reply: '嗨', mood: 'calm' } : second }); await w.open(); await w.post(wav(900), w.me, { 'content-type': 'audio/wav', 'x-command-id': randomUUID() }); const h = w.last().heard; w.end(); return h; };
-  assert.equal(await run('這裡有波利嗎？'), '這裡有波利嗎？'); assert.equal(await run({ http: 500 }), '這里有波利嗎'); assert.equal(parseReply('{"reply":"我比他还清醒"}').text, '我比他還清醒');
+  assert.equal(await run('這裡有波利嗎？'), '這裡有波利嗎？'); assert.equal(await run({ http: 500 }), '這裡有波利嗎'); assert.equal(parseReply('{"reply":"我比他还清醒"}').text, '我比他還清醒');
 });
 void test('花費：尖峰兩倍、快取命中較便宜；一天的界線是台灣時間', () => {
   const u = { prompt_tokens: 2600, prompt_cache_hit_tokens: 2200, completion_tokens: 40 }, off = Date.UTC(2026, 11, 26, 4), on = Date.UTC(2026, 11, 25, 7); assert.equal(peak(on), true); assert.equal(peak(off), false); assert.ok(Math.abs(costOf(u, on) / costOf(u, off) - 2) < 1e-9); assert.ok(costOf(u, off) > 0.002 && costOf(u, off) < 0.004);
