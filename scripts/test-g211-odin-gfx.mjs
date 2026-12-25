@@ -652,9 +652,9 @@ void test('odin-gfx-glsl R10 雨: 地面濕——整片變深、水窪更深帶�
   const Y = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], tol = 2 / 255;
   assert.ok(Math.abs(Y(out[1]) / Y(out[0]) - 0.74) < 0.02, `wet ground 26% darker ${out[1]} vs ${out[0]}`);
   out[3].forEach((ch, k) => assert.ok(Math.abs(ch - out[0][k]) <= tol, `dry = unchanged even where puddles would be ${out[3]}`));
-  // R4 遷移（水窪改水位式＋天空倒影，工作單 R4-3）：水窪裡地面＝濕地 ×0.3（水面蓋掉七成紋理），倒影＝(天空光 ×0.9＋0.03)×0.6（正上方看，Fresnel 0）
-  const sheen = [0.38, 0.46, 0.6].map(x => (x * 0.9 + 0.03) * 0.6), puddleBase = out[0].map(x => x * 0.74 * 0.3);
-  out[2].forEach((ch, k) => assert.ok(Math.abs(ch - (puddleBase[k] + sheen[k])) <= 3 / 255, `puddle = wet ground × 0.3 + sky reflection ${out[2]}`));
+  // 12/25 遷移（使用者：水窪像發亮的淡藍貼紙；中控：俯看不能是一灘黑影）：從正上方看，水窪裡地面＝濕地 ×0.69，上面一層天色＝(天空光 ×0.7×0.9＋0.03)×0.45×冷色(0.86, 1, 1.14)，壓頂 ÷(1＋0.3×三色和)，再 ×(0.4＋0.5×深度＋0.2×雲影)＝1.1
+  const seen = [0.38, 0.46, 0.6].map((x, k) => (x * 0.7 * 0.9 + 0.03) * 0.45 * [0.86, 1, 1.14][k]), sheen = seen.map(x => x / (1 + 0.3 * seen.reduce((a, b) => a + b)) * 1.1), puddleBase = out[0].map(x => x * 0.74 * 0.69);
+  out[2].forEach((ch, k) => assert.ok(Math.abs(ch - (puddleBase[k] + sheen[k])) <= 3 / 255, `puddle from above = wet ground × 0.69 + a cool film of sky ${out[2]}`));
   assert.ok(out[2][2] / out[2][0] > out[1][2] / out[1][0] + 0.05, `puddle reflects the sky (bluer) ${out[2]} vs ${out[1]}`);
   const sum = c => c[0] + c[1] + c[2], lift = (lit, dark) => sum(lit) - sum(dark);
   assert.ok(Math.max(...out[4]) < 0.99, 'not clipped');
@@ -681,9 +681,10 @@ void test('odin-gfx-glsl R10 雨: 天色轉陰——降飽和、亮度不變、�
   assert.ok(sat(out[4]) > sat(out[3]) * 1.5, `lit ground keeps the fire colour ${out[4]} vs ${out[3]}`);
 });
 
-void test('odin-gfx-glsl R10 雨: 雨絲在手機直式畫布上看得見——寬（遠層 ≥3、近層 ≥8 像素）、不透明度 ≥0.42、顏色亮（雨 R2：雨絲改由 odin-gfx-rain.mjs 畫）', () => {
+void test('odin-gfx-glsl R10 雨: 雨絲在手機直式畫布上看得見——寬（遠層 ≥3、近層 ≥6 像素）、不透明度 ≥0.42、顏色亮（雨 R2：雨絲改由 odin-gfx-rain.mjs 畫）', () => {
+  // 12/25 遷移（近層 ≥8 → ≥6）：雨鋪滿整個畫面後，近層不再是角色頭上那一小片，太粗會蓋掉太多畫面（滴數與蓋到的點都不得比以前多）
   const k = 2115 / 844; // 手機 390×844 外網實拍的畫布高（g211-gfx-rain R2 proto/r2/out/s1.json：1152×2115）÷ 參考高
-  assert.ok(RAIN.layers[0].width[0] * k >= 3 && RAIN.layers[2].width[0] * k >= 8, `rain streak width far ${RAIN.layers[0].width[0] * k} near ${RAIN.layers[2].width[0] * k} px`);
+  assert.ok(RAIN.layers[0].width[0] * k >= 3 && RAIN.layers[2].width[0] * k >= 6, `rain streak width far ${RAIN.layers[0].width[0] * k} near ${RAIN.layers[2].width[0] * k} px`);
   const m = RAIN_FS.match(/vKind == 0 \? vec3\(([\d.]+), ([\d.]+), ([\d.]+)\)/); assert.ok(m, 'rain streak colour');
   const [r, g, b] = m.slice(1).map(Number);
   assert.ok(RAIN.layers.every(l => l.alpha >= 0.42) && Math.min(r, g, b) >= 0.85, `bright, opaque enough ${String([r, g, b])} ${String(RAIN.layers.map(l => l.alpha))}`);
@@ -728,11 +729,11 @@ void test('odin-gfx 雨 R2: 雨在角色之後那層畫、每幀一次 draw call
   assert.equal(draws(), 1, 'one draw call for all rain (streaks, splashes, droplets)');
   const sw = rainSwell(r.gfx.diagnostics().map, Date.parse('2026-12-09T13:00:00+08:00')); // R4 陣雨：該級 ±25%（遷移：原 1000／438／630 是雨量不漂移時的值）
   assert.ok(sw >= 0.75 && sw <= 1.25 && sw !== 1, `swell ${sw}`);
-  assert.equal(r.gfx.diagnostics().rain.drawn, rainDrops(0, sw), 'rain 1 × swell at L0');
+  assert.equal(r.gfx.diagnostics().rain.drawn, r.fewer(rainDrops(0, sw)), 'rain 1 × swell at L0');
   assert.equal(draws(true), 0, 'not in the layer under the characters (MapRenderer.js:390)');
   vendor = true; assert.equal(draws(), 0, 'Legacy RainWeather running: ours off'); assert.equal(r.gfx.diagnostics().rain.drawn, 0);
   vendor = false; assert.equal(draws(), 1);
-  r.gfx.forceLevel(LEVEL.LEGACY_SHADOW); draws(); assert.equal(r.gfx.diagnostics().rain.drawn, rainDrops(2, sw), 'level 3 = L2');
+  r.gfx.forceLevel(LEVEL.LEGACY_SHADOW); draws(); assert.equal(r.gfx.diagnostics().rain.drawn, r.fewer(rainDrops(2, sw)), 'level 3 = L2');
   r.gfx.forceLevel(LEVEL.LEGACY); assert.equal(draws(), 0, 'level 4: everything back to Legacy');
   r.gfx.forceLevel(LEVEL.FULL); r.gfx.forceWeather('clear'); assert.equal(draws(), 0, 'no rain'); assert.deepEqual(r.gfx.diagnostics().particles, []);
   r.settings.enabled = false; r.gfx.forceWeather('rain'); assert.equal(draws(), 0, 'setting off');
@@ -740,7 +741,7 @@ void test('odin-gfx 雨 R2: 雨在角色之後那層畫、每幀一次 draw call
   r.Ground.init(r.gl, {}); assert.equal(r.gfx.diagnostics().rain.grid, null, 'map change: the old roof grid is dropped');
   const low = rig({ performanceMode: true, io: { hero: () => ({ position: [10, 10, 0] }) } }); low.Ground.init(low.gl, {});
   low.gfx.forceTime(Date.parse('2026-12-09T13:00:00+08:00')); low.gfx.forceWeather('storm'); low.advance(1500); low.frame(); low.EffectManager.render(low.gl, null, null, null, 0, false);
-  assert.equal(low.gfx.diagnostics().rain.drawn, rainDrops(3, 1.6 * sw), 'performance mode: L3 (storm 1.6 × swell)');
+  assert.equal(low.gfx.diagnostics().rain.drawn, low.fewer(rainDrops(3, 1.6 * sw)), 'performance mode: L3 (storm 1.6 × swell)');
 });
 
 void test('odin-gfx 雨 R2 順修: 技能光只把疊加混色當光——煙（一般混色）同一筆也畫進「之前」快照（前後相減消掉），疊加的照算；畫完把 drawArrays 還原', () => {

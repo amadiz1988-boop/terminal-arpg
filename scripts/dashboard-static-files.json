@@ -953,6 +953,7 @@
     "odin-crowd-gate.mjs",
     "odin-number-queue.mjs",
     "odin-gfx-rain.mjs",
+    "odin-gfx-rain-old.mjs",
     "odin-early-programs.mjs",
     "odin-gfx-touch.mjs",
     "odin-gfx-touch-glsl.mjs",
