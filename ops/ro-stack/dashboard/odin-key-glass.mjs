@@ -1,5 +1,5 @@
 // G8L-211 變熱（12/25）：全螢幕時浮在遊戲畫面上的圓鈕、聊天泡泡，底下那一小塊毛玻璃由遊戲畫布自己畫（CSS backdrop-filter 收掉，top-bar.css、chat-dock.css 的 html[data-key-glass]）。
-// 為什麼：畫布上面只要有一塊毛玻璃，系統每格都要先把整張畫面疊好、再逐顆模糊；電腦量七顆約佔整體顯示卡三分之一（手機未量，所以先關著：網址 ?keys=new 打開、?keys=old 取消，記在這支裝置上）。
+// 為什麼：畫布上面只要有一塊毛玻璃，系統每格都要先把整張畫面疊好、再逐顆模糊；電腦量七顆約佔整體顯示卡三分之一（手機未量）。預設開（使用者 12/25）：網址 ?keys=old 關、?keys=new 開回來，記在這支裝置上。
 // 做法：每 EVERY 格把鈕底下那幾塊拷出來（縮小後才模糊，很小一張），每格照 CSS 的 blur／saturate／brightness 貼回同一個位置。畫在拍照之後（odin-hunt-stage.mjs），照片裡沒有；錄影拿的是畫布，錄影中退回 CSS。
 // 鈕在動（收合、按下）、不見、換大小：當下退回 CSS，位置停下來 REST 次才再接手，所以動畫照舊。
 import { keepGl } from './odin-hunt-panes.mjs';
@@ -9,10 +9,10 @@ export const KINDS = Object.freeze([
   { pick: '.odin-fs-bar > button > i, .odin-drone-pad > button > i', blur: 12, sat: 1.6, light: 1, shape: 0 },
   { pick: '.chat-dock-toggle .chat-dock-icon svg', blur: 2, sat: 1.9, light: 1.2, shape: 1 },
 ]);
-export function keysChoice(search = globalThis.location?.search ?? '', store = null) { // 寫法同 odin-glass.mjs leanChoice
+export function keysChoice(search = globalThis.location?.search ?? '', store = null) { // 寫法同 odin-glass.mjs leanChoice，只是沒選過＝開。回 true＝開
   let q = null; try { q = new URLSearchParams(search).get('keys'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
   try { if (q === 'old' || q === 'new') store.setItem('g8l-keys', q); else q = store.getItem('g8l-keys'); } catch { /* 存不了：只照網址 */ }
-  return q === 'new';
+  return q !== 'old';
 }
 const VS = ['#version 300 es', 'uniform vec4 uAt; out vec2 v;', 'void main() { v = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4((uAt.xy + v * uAt.zw) * 2.0 - 1.0, 0.0, 1.0); }'].join(NL);
 const HEAD = ['#version 300 es', 'precision highp float;', 'uniform sampler2D uTex; uniform float uI; in vec2 v; out vec4 o;'];
@@ -26,7 +26,7 @@ const DRAW = [...HEAD, 'uniform vec4 uHow; uniform float uPx;', 'void main() {',
 
 export function createKeyGlass({ on = keysChoice(), doc = globalThis.document, view = globalThis, track = null } = {}) {
   if (!on || !doc) return { draw() {}, lost() {}, diagnostics: () => ({ on: false }) };
-  const root = doc.documentElement; let gpu = null, frame = 0, keys = [], sig = '', still = 0, live = false, broken = false;
+  const root = doc.documentElement; let gpu = null, sure = false, frame = 0, keys = [], sig = '', still = 0, live = false, broken = false;
   const off = () => { still = 0; if (live) { live = false; delete root.dataset.keyGlass; } };
   doc.addEventListener('pointerdown', e => { if (e.target?.closest?.('.odin-fs-bar, .odin-drone-pad, .chat-dock-toggle')) off(); }, { capture: true, passive: true }); // 按下去的回彈、收合：照舊
   // 鈕現在在哪（畫布的點，由下往上，同 GL）。看不見的、疊著一半透明的都不算
@@ -46,9 +46,16 @@ export function createKeyGlass({ on = keysChoice(), doc = globalThis.document, v
       g.bindFramebuffer(g.FRAMEBUFFER, f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0); return { t, f }; };
     return { vao: g.createVertexArray(), blur: prog(BLUR), draw: prog(DRAW), raw: tex(TILE * MOST, TILE, 4), a: tex(SOFT * MOST, SOFT, 1), b: tex(SOFT * MOST, SOFT, 1) };
   }
+  // 第一次（換過環境也是）讀回來核對一次：有的手機不給從畫布拷圖，會拷到全黑或報錯 → 丟錯，整頁退回 CSS
+  function check(g) {
+    const dot = (fb, x, y) => { const p = new Uint8Array(4); g.bindFramebuffer(g.READ_FRAMEBUFFER, fb); g.readPixels(x, y, 1, 1, g.RGBA, g.UNSIGNED_BYTE, p); return p; }, far = keys.filter((k, i) => { const a = dot(null, k.x + (k.w >> 1), k.y + (k.h >> 1)), b = dot(gpu.raw.f, i * TILE + TILE / 2, TILE / 2); return a[0] + a[1] + a[2] > 24 && b[0] + b[1] + b[2] === 0; });
+    const wrong = g.getError(); if (wrong || far.length) throw new Error(`讀不到畫面（${wrong}、${far.length} 顆全黑）`);
+  }
   function soften(g) { // 拷出來 → 縮小 → 橫、直各模糊一次
-    const { raw, a, b, blur } = gpu; g.bindFramebuffer(g.READ_FRAMEBUFFER, null); g.bindFramebuffer(g.DRAW_FRAMEBUFFER, raw.f);
+    const { raw, a, b, blur } = gpu; if (!sure) for (let i = 0; i < 8 && g.getError(); i++); // 別處以前的錯不算
+    g.bindFramebuffer(g.READ_FRAMEBUFFER, null); g.bindFramebuffer(g.DRAW_FRAMEBUFFER, raw.f);
     keys.forEach((k, i) => g.blitFramebuffer(k.x, k.y, k.x + k.w, k.y + k.h, i * TILE, 0, (i + 1) * TILE, TILE, g.COLOR_BUFFER_BIT, g.LINEAR));
+    if (!sure) { check(g); sure = true; }
     g.bindTexture(g.TEXTURE_2D, raw.t); g.generateMipmap(g.TEXTURE_2D); g.useProgram(blur.p); g.uniform1i(blur.u.uTex, 0); g.viewport(0, 0, SOFT * MOST, SOFT);
     for (const [to, from, x, y] of [[a, raw, 1, 0], [b, a, 0, 1]]) { g.bindFramebuffer(g.DRAW_FRAMEBUFFER, to.f); g.bindTexture(g.TEXTURE_2D, from.t);
       keys.forEach((k, i) => { const s = k.kind.blur / k.css; g.uniform4f(blur.u.uAt, i / MOST, 0, 1 / MOST, 1); g.uniform1f(blur.u.uI, i); g.uniform2f(blur.u.uDir, x * s, y * s); g.uniform1f(blur.u.uLod, from === raw ? Math.min(3, Math.max(0, Math.round(Math.log2(s * 0.375 * TILE)))) : 0); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }); }
@@ -65,9 +72,9 @@ export function createKeyGlass({ on = keysChoice(), doc = globalThis.document, v
           keys.forEach((k, i) => { g.uniform4f(u.uAt, k.x / W, k.y / H, k.w / W, k.h / H); g.uniform1f(u.uI, i); g.uniform4f(u.uHow, k.kind.sat, k.kind.light, k.kind.shape, 0); g.uniform1f(u.uPx, k.w); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); });
         });
         if (!live) { live = true; root.dataset.keyGlass = ''; }
-      } catch (e) { broken = true; off(); view.console?.warn?.('key glass', e); } // 編不起來：整頁照舊用 CSS
+      } catch (e) { broken = true; off(); view.console?.warn?.('key glass', e); } // 編不起來、讀不到畫面：整頁照舊用 CSS
     },
-    lost() { gpu = null; off(); },
+    lost() { gpu = null; sure = false; off(); },
     diagnostics: () => ({ on: true, live, keys: keys.length, broken }),
   };
 }

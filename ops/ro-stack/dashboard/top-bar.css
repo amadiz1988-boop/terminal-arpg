@@ -162,7 +162,7 @@
   backdrop-filter: blur(12px) saturate(160%);
   box-shadow: 0 2px 8px rgb(0 0 0 / 35%);
 }
-/* G8L-211 變熱（12/25，預設不開）：全螢幕時這塊毛玻璃由遊戲畫布自己畫（odin-key-glass.mjs），系統不必每格再糊一次。 */
+/* G8L-211 變熱（12/25）：全螢幕時這塊毛玻璃由遊戲畫布自己畫（odin-key-glass.mjs），系統不必每格再糊一次。 */
 html.odin-fs[data-key-glass] :is(.odin-fs-bar, .odin-drone-pad) > button > i { -webkit-backdrop-filter: none; backdrop-filter: none; }
 #topBar .top-bar-icon > svg,
 #topBar .quick-audio > svg { position: relative; width: 18px; height: 18px; }

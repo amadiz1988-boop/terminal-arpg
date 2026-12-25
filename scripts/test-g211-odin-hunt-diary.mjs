@@ -140,6 +140,11 @@ const PACES = {
     for (let i = 0; i < 4; i++) { noteDiary('strike', { snd: 'x'.repeat(400) }); noteDiary('fxprobe', { fx: 'x'.repeat(700) }); } for (let i = 0; i < 12; i++) d.level({ was: 1, lv: 2, step: 'slow', avgMs: 28.4, main: 12.2 }); for (let i = 0; i < 8; i++) noteDiary('pace', { map: 'prt_fild08', mode: 'immersive', n: 17600, d16: 92.1, d33: 6.5, d50: 1, d99: 0.4, avgMs: 18.1, main: 7.2, worstMs: 420, why: 'p2t3m1.5L', up: 345.6, full: 1, look: 1, mobs: 28, lv: 2 });
     d.frame(0, 16, false); play(d, 16, 250016); const sent = takeHuntDiary(p.page()); assert.equal(sent.unclean, true); assert.ok(JSON.stringify(sent).length <= 8000, `${JSON.stringify(sent).length}`); assert.ok(sent.rows.filter(r => r.kind === 'tick').length >= 17); assert.ok(rows(storage).length === 0);
   },
+  'pace, warm, level: which drawing was really used (12/25 heat: keys, dry, cut); a change starts a new part'() {
+    const p = phone(), storage = p.page(), win = window(); let at = { map: 'prt_fild08', mode: 'immersive', full: 1, keys: 1, dry: 1, cut: 3 }; const d = createHuntDiary({ storage, win, snap: () => at }); let t = 0; const go = ms => { for (const end = t + ms; t < end;) { t += 16; win.performance.now = () => t; d.frame(t, 16, false, 5); } }; win.performance = { now: () => t };
+    d.frame(0, 16, false); go(60000); d.level({ was: 0, lv: 1 }); at = { ...at, dry: 0 }; go(200000); win.dispatchEvent(new Event('pagehide')); const sent = takeHuntDiary(p.page()).rows, of = kind => sent.filter(r => r.kind === kind).map(r => [r.keys, r.dry, r.cut]);
+    assert.deepEqual([of('pace'), of('level'), of('warm')], [[[1, 1, 3], [1, 0, 3]], [[1, 1, 3]], [[1, 0, 3]]], JSON.stringify(sent));
+  },
 };
 for (const [name, rule] of Object.entries(PACES)) void test(name, rule);
 

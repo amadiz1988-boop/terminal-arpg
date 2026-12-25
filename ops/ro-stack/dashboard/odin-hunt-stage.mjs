@@ -87,7 +87,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   // 分格保護（R3）：分格中嚴重卡住就收回、這次沉浸停用一段時間（odin-hunt-comic.mjs GUARD）。切回前景的第一幀間隔是背景暫停，不算（只記旗標，下一幀才定時間）。
   const guard = createComicGuard(); let comicWas = false, resumed = false;
   // 真機紀錄（odin-hunt-diary.mjs，G8L-211 crash-report）：地圖畫面每一幀都記（開頁前 90 秒每 5 秒、之後每 10 秒一筆水位；iphone-hang 加 texMB／canvasMB）；where()：舞台給地圖與畫面增強等級；模式在這裡判。
-  const diary = createHuntDiary({ loading, storage: (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })(), snap: () => { const d = director.diagnostics(); return { ...where(), mode: director.on() ? 'immersive' : drone.on() || exploring() ? 'explore' : globalThis.document?.documentElement?.classList.contains('odin-fs') ? 'full' : 'hunt', lv: balance?.level ?? null, pipLevel: pacer.level(), canvasM: (Renderer.canvas?.width ?? 0) * (Renderer.canvas?.height ?? 0) / 1e6, canvasMB: (Renderer.canvas?.width ?? 0) * (Renderer.canvas?.height ?? 0) * 4 / 1048576, samples: canvasSamples(), load: Number(loading()), mobs: mobs().length, full: Number(globalThis.document?.documentElement?.classList.contains('odin-fs') === true), look: Number(tilt.on()), heapMB: (globalThis.performance?.memory?.usedJSHeapSize ?? NaN) / 1048576, comics: d.comics, shot: d.shot }; } });
+  const diary = createHuntDiary({ loading, storage: (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })(), snap: () => { const d = director.diagnostics(); return { ...where(), mode: director.on() ? 'immersive' : drone.on() || exploring() ? 'explore' : globalThis.document?.documentElement?.classList.contains('odin-fs') ? 'full' : 'hunt', lv: balance?.level ?? null, pipLevel: pacer.level(), canvasM: (Renderer.canvas?.width ?? 0) * (Renderer.canvas?.height ?? 0) / 1e6, canvasMB: (Renderer.canvas?.width ?? 0) * (Renderer.canvas?.height ?? 0) * 4 / 1048576, samples: canvasSamples(), load: Number(loading()), mobs: mobs().length, full: Number(globalThis.document?.documentElement?.classList.contains('odin-fs') === true), look: Number(tilt.on()), keys: Number(keys.diagnostics().live === true), heapMB: (globalThis.performance?.memory?.usedJSHeapSize ?? NaN) / 1048576, comics: d.comics, shot: d.shot }; } });
   // R4：子畫面與小格在同一張 WebGL 畫布裡貼（odin-hunt-panes.mjs）；context lost 時 handle 全作廢，下次用到時重建。
   const panes = createPanes({ track: trackGlState }), keys = createKeyGlass({ track: trackGlState }); // iphone-hang 18:00：GL 狀態讀 odin-gfx 記下的值
   try { Renderer.canvas?.addEventListener('webglcontextlost', () => { diary.note('lost'); panes.lost(); keys.lost(); }); Renderer.canvas?.addEventListener('webglcontextrestored', () => diary.note('restored')); } catch { /* no canvas yet */ }
@@ -489,7 +489,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     panes.draw(gl); // R4：主畫面整幀（含後製）畫完，子畫面與小格貼回同一張畫布
     holes();
     for (const take of shots.splice(0)) take(); // phone-std 8c：畫布不留拷貝，拍照只能在畫完這一格的當下讀
-    keys.draw(gl); // 浮在畫面上的圓鈕底下那一小塊毛玻璃（odin-key-glass.mjs，預設不開）：排在拍照後面，照片裡沒有
+    keys.draw(gl); // 浮在畫面上的圓鈕底下那一小塊毛玻璃（odin-key-glass.mjs）：排在拍照後面，照片裡沒有
     return out;
   };
   return {
