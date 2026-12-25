@@ -6,7 +6,7 @@ import { STEP, heading } from './odin-town-path.mjs';
 export const GREET = Object.freeze({
   first: [30000, 50000], every: [120000, 240000], // 進城多久第一次、之後多久一次
   slower: 2, quit: 2, // 沒理一次，間隔變幾倍；連續幾次沒理，這次進城不再來
-  retry: 3000, reach: 13, from: 7, stop: 2, // 沒有合適的人幾毫秒後再看；從幾格內找人、最好離幾格（看得到他跑過來）；停在玩家前幾格
+  retry: 3000, again: 15000, reach: 13, from: 7, stop: 2, // 沒有合適的人幾毫秒後再看；跑來卻沒走到（玩家換地方、開頁面）多久後換一位；從幾格內找人、最好離幾格（看得到他跑過來）；停在玩家前幾格
   still: 1500, far: 3, // 玩家這段時間內走不到幾格＝站著或慢走
   run: 230, walk: 330, flee: 170, // 每格幾毫秒：跑來、走回去、逃走
   wait: 8000, answer: 600, act: 2600, bye: 2000, // 等玩家多久、按了之後多久回應、演多久、沒理他時站多久
@@ -58,6 +58,7 @@ export function createGreeter({ lines, today = () => null, allowed, bar, walkabl
   let due = Infinity, ignored = 0, visit = null, last = null, spot = null, spotAt = 0, asked = 0, answered = 0, spoke = -Infinity; const used = new Map(); // used：人＋表情 → 上次用第幾種反應
   const facing = () => visit !== null && TALK.has(visit.name);
   const later = () => { due = ignored >= rules.quit ? Infinity : now() + between(rules.every) * rules.slower ** ignored; };
+  const soon = () => { due = now() + rules.again; }; // 沒走到玩家面前：不算來過
   // 別人接下來各站哪：要查很多次，所以查過的留著，warm 每格只先備幾個時刻，到要走時已經齊了（12 秒內每 250 毫秒一格，再後面 500）
   let memo = new Map(); const slot = t => { const step = t < 12000 ? 250 : 500; return Math.round((now() + t) / step) * step; };
   const others = k => { let L = memo.get(k); if (!L) memo.set(k, L = busy(k - now())); return L; };
@@ -66,7 +67,12 @@ export function createGreeter({ lines, today = () => null, allowed, bar, walkabl
   const quiet = (x, y, t, long) => { for (let k = 0; k <= long; k += 500) if (!free(x, y, t + k)) return false; return true; };
   const cells = (x, y, p) => Math.max(Math.abs(x - p[0]), Math.abs(y - p[1]));
   const walk = (from, left, ms, most, stop, clear = 2) => { const me = hero(); return findWay(from, left, { walkable, ms, most, stop, free: (x, y, t) => cells(x, y, me) >= clear - 0.25 && free(x, y, t) }); };
-  const toHero = (from, slack = 0, most = rules.reach + 6) => { const me = hero(); return walk(from, (x, y) => { const d = cells(x, y, me) - rules.stop; return d < 0 ? -d : Math.max(0, d - slack); }, rules.run, most, (x, y, t) => quiet(x, y, t, rules.room)); };
+  const beside = () => { // 從玩家腳下幾步內走得到的格子：不隔著牆打招呼
+    const open = [[...hero().map(Math.round), 0]], seen = new Set([open[0][0] * 4096 + open[0][1]]);
+    for (const [x, y, n] of open) if (n < rules.stop + rules.slack + 2) for (const [i, j] of STEP) { const X = x + i, Y = y + j, k = X * 4096 + Y; if (seen.has(k) || !walkable(X, Y) || (i && j && !(walkable(X, y) && walkable(x, Y)))) continue; seen.add(k); open.push([X, Y, n + 1]); }
+    return seen;
+  };
+  const toHero = (from, slack = 0, most = rules.reach + 6) => { const me = hero(), near = beside(); return walk(from, (x, y) => { const d = cells(x, y, me) - rules.stop; return d < 0 ? -d : Math.max(0, d - slack); }, rules.run, most, (x, y, t) => near.has(x * 4096 + y) && quiet(x, y, t, rules.room)); };
   const enter = (name, more = {}) => { Object.assign(visit, { name, at: now(), way: null, ...more }); };
 
   // 找路最花時間（別人接下來十幾秒站哪都要查）：一格畫面只試一條
@@ -135,8 +141,8 @@ export function createGreeter({ lines, today = () => null, allowed, bar, walkabl
     }
     const v = visit, dt = t - v.at;
     if (v.name === 'come') {
-      if (!allowed()) { enter('leave'); home(); later(); return; }
-      if (len(me[0] - v.goal[0], me[1] - v.goal[1]) > 1.5) { const way = v.chase < rules.chase ? toHero([v.x, v.y]) ?? toHero([v.x, v.y], rules.slack) : null; if (!way) { home(); later(); return; } enter('come', { way, goal: me.slice(), chase: v.chase + 1 }); return; }
+      if (!allowed()) { home(); soon(); return; }
+      if (len(me[0] - v.goal[0], me[1] - v.goal[1]) > 1.5) { const way = v.chase < rules.chase ? toHero([v.x, v.y]) ?? toHero([v.x, v.y], rules.slack) : null; if (!way) { home(); soon(); return; } enter('come', { way, goal: me.slice(), chase: v.chase + 1 }); return; }
       if (dt >= v.way.at(-1)[2]) { [v.x, v.y] = v.way.at(-1); enter('wait'); const fresh = today(v.q.p.c.id), hi = (v.fresh = fresh && roll() < 0.7 ? fresh : null)?.hi ?? pick(v.line.hi); emo(v.q, 2); say(v.q, hi); bar.open(v.q.p.c.id, hi); }
     } else if (v.name === 'wait') { if (v.held !== undefined) keep(v, t, me); else if (dt > rules.wait || !allowed() || len(me[0] - v.x, me[1] - v.y) > rules.leash) ignore(); }
     else if (v.name === 'think') { if (dt > rules.answer) react(); else warm(8000); }
@@ -168,7 +174,8 @@ export function createGreeter({ lines, today = () => null, allowed, bar, walkabl
     act(face, act, text) { if (visit?.name !== 'wait' || visit.held === undefined) return false; if (face !== null) emo(visit.q, face); if (text) say(visit.q, text); visit.play = { at: now(), act }; return true; }, // 聊天中：冒表情、頭上說一句、動一下
     enter() { visit = list = null; ignored = 0; spot = null; due = now() + between(rules.first); }, // 進城
     leave() { if (visit) { visit.q.guest = null; bar.close(); } visit = list = null; due = Infinity; },
-    drop(q) { if (visit?.q === q) { bar.close(); q.guest = null; visit = null; later(); } }, // 他被收掉了（傳送、重連）
+    coming: q => visit?.q === q && visit.name === 'come',
+    drop(q) { if (visit?.q === q) { const came = visit.name !== 'come'; bar.close(); q.guest = null; visit = null; if (came) later(); else soon(); } }, // 他被收掉了（傳送、重連）
     forget() { last = null; }, // 測試用
     diagnostics: () => ({ name: visit?.name ?? null, who: visit?.q.p.c.id ?? null, due, ignored, asked, answered }),
   };

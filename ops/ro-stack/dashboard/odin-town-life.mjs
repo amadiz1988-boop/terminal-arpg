@@ -186,7 +186,7 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
       const [d, left] = town.distance(q.a, u, me[0], me[1], LIFE.early);
       if (d > LIFE.early && !q.guest) { away(q); q.near = Infinity; q.again = p0 + Math.max(1, Math.min(LIFE.slow, left / 1.6, (d - LIFE.early) / LIFE.closing * 1000)); continue; }
       whereIs(q, u, q.at); close.push(q); q.near = q.at.on ? apart([q.at.x, q.at.y], me) : Infinity;
-      if (q.on) { if (!q.at.on || !sees(q.at.x, q.at.y, LIFE.ring[1])) away(q); else if (q.at.go && !q.guest && sees(q.at.x, q.at.y, 0)) { walking++; if (q.near <= LIFE.follow && q.near < (best?.near ?? Infinity)) best = q; } continue; }
+      if (q.on) { if (!q.at.on || (!sees(q.at.x, q.at.y, LIFE.ring[1]) && !(q.guest && greeter.coming(q)))) away(q); else if (q.at.go && !q.guest && sees(q.at.x, q.at.y, 0)) { walking++; if (q.near <= LIFE.follow && q.near < (best?.near ?? Infinity)) best = q; } continue; }
       if (!q.p.own || q.a.rank >= share * 100) continue;
       if (q.at.on && sees(q.at.x, q.at.y, LIFE.ring[0])) { fresh.push(q); continue; }
       if (!veiled && (q.a.i + round) % 4) continue; // 往後看幾秒最花時間：四次輪完一遍（一秒）
