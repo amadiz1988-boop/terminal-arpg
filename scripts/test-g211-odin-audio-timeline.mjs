@@ -111,7 +111,7 @@ function expectRows(arrivals, profile = () => null) {
       if (e.eventType === 'ATTACK_ACT') {
         const plan = rblSegments(f, lastSpeed.get(f.s), profile(f));
         const parts = plan.segs.map(s => s[1]);
-        const text = f.sk === 'pc' && f.tk === 'mob' ? `攻擊 波利 (${f.t}) 造成 ${!parts.some(Boolean) ? 'Miss'
+        const text = f.sk === 'pc' && f.tk === 'mob' ? `${f.skl > 0 ? `技能 技能 Lv.${f.lv} ` : ''}攻擊 波利 (${f.t}) 造成 ${!parts.some(Boolean) ? 'Miss'
           : parts.length > 1 && parts.every(p => p === parts[0]) ? `${parts[0]}*${parts.length}` : parts.join(' + ')} 傷害` : null;
         if (historical) { if (text) rows.log.push([local, text]); continue; }
         const T0 = at + PLAY_DELAY;

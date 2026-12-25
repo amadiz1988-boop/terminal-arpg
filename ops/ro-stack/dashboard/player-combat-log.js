@@ -39,6 +39,8 @@ function localize(line) {
     .replace(/^鎖定 (.+?)(?:\s+\(\d+\))?$/, (_, name) => `[索敵] 鎖定 ${monsterDisplayName(name)}`)
     .replace(/^攻擊 (.+?)(?:\s+\(\d+\))?(?: 造成 (.+) 傷害)?$/, (_, name, damage) =>
       `[攻擊] 攻擊 ${monsterDisplayName(name)}${damage ? ` 造成 ${damage} 傷害` : ''}`)
+    .replace(/^技能 (.+?) Lv\.(-?\d+) 攻擊 (.+?)(?:\s+\(\d+\))? 造成 (.+) 傷害$/, (_, skill, level, name, damage) =>
+      `[主動技能] ${skill}${level > 0 ? ` Lv.${level}` : ''} · 攻擊 ${monsterDisplayName(name)} 造成 ${damage} 傷害`)
     .replace(/^擊倒 (.+?)(?:\s+\(\d+\))?$/, (_, name) => `[擊倒] ${monsterDisplayName(name)}`)
     .replace(/^拾取 (.+?) \(\d+\) × (\d+)$/, '[拾取] $1 × $2')
     .replace(/^切換地圖：(.+)$/, (_, mapId) => `[地圖] 進入 ${mapDisplayLabel(mapId)}`)
@@ -177,7 +179,7 @@ function passiveProcName(line) {
 }
 function eventClass(line) {
   if (passiveProcName(line)) return 'passive-proc';
-  if (/You use /.test(line)) return 'active-skill';
+  if (/You use |^技能 /.test(line)) return 'active-skill';
   if (/Item |inventory|^拾取 |^\[拾取\]/.test(line)) return 'drop-event';
   if (/gained|level/.test(line)) return 'exp';
   if (/attacks you|died|^擊倒 /.test(line)) return 'hurt';
@@ -186,8 +188,8 @@ function eventClass(line) {
   return 'system';
 }
 function damageEvent(line) {
-  if (!/You (?:attack|use)|^攻擊 /.test(line)) return null;
-  const target = line.match(/(?:Monster |^攻擊 )(.+?) \((\d+)\)/),
+  if (!/You (?:attack|use)|^(?:技能 .+? Lv\.-?\d+ )?攻擊 /.test(line)) return null;
+  const target = line.match(/(?:Monster |^(?:技能 .+? Lv\.-?\d+ )?攻擊 )(.+?) \((\d+)\)/),
     damage = line.match(/\(Dmg: ([^)]+)\)/) ?? line.match(/造成 (.+) 傷害$/);
   if (!target || !damage) return null;
   const expression = damage[1].trim();
