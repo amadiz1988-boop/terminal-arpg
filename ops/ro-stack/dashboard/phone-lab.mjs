@@ -15,6 +15,7 @@ const NIGHT = 20 + 22 / 12;
 const SETUP = { rain: { map: HUB, weather: 'rain', hour: NIGHT, look: true }, mobs: { map: FIELD, weather: 'clear', hour: 15, herd: 30 }, fly: { map: FIELD, weather: 'clear', hour: 11, herd: 8, fly: true } };
 // 普隆德拉暴雨、鏡頭從角色旁邊往上飛到 190 格高再下來（城鎮沉浸的空拍；使用者 12/25 在這一段超載）：走法同 PATH
 const RISE = { map: TOWN, weather: 'storm', hour: NIGHT, fly: { pitch: [233, 268], yaw: [0, 34], dist: [17, 190], aim: [1.5, 0] } };
+const WILD = { map: SEA, weather: 'storm', hour: 13, pose: 'sea', wait: 120 }; // 颱風級的浪、碼頭上沒有怪（打鬥時大浪不打玩家）；wait：換過去以後先走幾格再量
 // 夜雨頭兩輪、尾兩輪，另外兩個交替：手機中途變慢看得出來
 const ORDER = ['rain', 'rain', 'mobs', 'fly', 'fly', 'mobs', 'mobs', 'fly', 'fly', 'mobs', 'rain', 'rain'];
 // ?ab=名字：一項改動新舊交替量，順序舊新新舊舊新（手機慢慢變熱時兩邊都分到）。要比別的就加一列：用哪個場景、怎麼換（true＝新的）；中文名字寫在 phone-lab-result.mjs AB
@@ -45,6 +46,8 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 
   // 海面（odin-sea.mjs）：站在碼頭平視外海，身邊 30 隻怪、一直放技能＝最忙的時候；舊＝原廠的水。swell：浪直接到位，不用等風慢慢長（null＝照天氣、1＝颱風級）
   sea: { scene: { map: SEA, weather: 'clear', hour: 13, herd: 30, cast: true, pose: 'sea', use: () => swell(null) }, reload: WATER }, storm: { scene: { map: SEA, weather: 'storm', hour: 13, herd: 30, cast: true, pose: 'sea', use: () => swell(1) }, reload: WATER },
   beach: { scene: { map: SHORE, weather: 'clear', hour: 13, herd: 30, cast: true, pose: 'beach', use: () => swell(null) }, reload: WATER }, // 只量，沙灘還沒上線
+  // 暴風時浪花撞碼頭、海水打上玻璃（odin-sea-crash.mjs）：同一片海，舊＝沒有浪花，新＝有。後兩段叫一道大浪來打：4.5 秒、5.5 秒後開始量，「整格」剛好落在撲到眼前那一秒、水蓋上玻璃那一秒。?ab=spray 一次比完
+  spraysea: { scene: WILD, use: fresh => gale(fresh) }, spraywall: { scene: { ...WILD, wait: 273 }, use: fresh => gale(fresh, true) }, sprayglass: { scene: { ...WILD, wait: 333 }, use: fresh => gale(fresh, true) },
   // 雨鋪滿整個畫面（odin-gfx-rain.mjs）：同一段往上飛，以前的雨／現在的雨，再比有雨／沒雨——分得出多少是雨、多少是城本身。?ab=rainfill 一次比完
   rainswap: { scene: RISE, use: fresh => rainAs(fresh ? 'now' : 'old') }, rainnone: { scene: RISE, use: fresh => rainAs(fresh ? 'none' : 'now') },
 }, AB_ORDER = [false, true, true, false, false, true], GROUP_ORDER = [false, true, true, false];
@@ -54,7 +57,7 @@ let covered = 0; const unseen = fresh => { const u = P.parts().unseen, { shown }
 const POSES = { quad: polys => (show, cam) => ({ ...show, pip: null, comic: { id: 'p4a', panels: polys.map((x, i) => ({ role: x.role, poly: x.poly, place: x.place, view: i ? cam(i) : undefined })) }, main: cam(0) }), pip: () => (show, cam) => ({ ...show, comic: null, pip: cam(2), pipAlpha: 1, pipBig: 0, main: cam(0) }),
   sea: () => still([207, 196.15, -1.4], [217, 195.8, -2.3]), beach: () => still([177.3, 83.6, 1.9], [167.5, 82.1, 0.5]) }; // 眼睛離地兩格多，朝外海微微往下看（碼頭面高 -4、沙灘高 -0.3）
 const still = (eye, aim) => show => ({ ...show, comic: null, pip: null, main: { eye, aim, fov: 55 } });
-const swell = S => P.parts().gfx.water?.now?.force?.(S);
+const swell = S => P.parts().gfx.water?.now?.force?.(S), gale = (fresh, hit = false) => { P.balance.pin(fresh ? {} : { sea: 0.99 }); swell(1); if (fresh && hit && !P.parts().gfx.water.now.strike()) throw Error('大浪沒有叫起來，這次不算'); }; // sea 0.99：海一樣大，浪花收掉（odin-sea.mjs rage）
 async function posed(name) {
   const { LAYOUTS } = await import('./odin-hunt-comic.mjs'), draw = POSES[name](LAYOUTS.p4a.panels), [hx, hy] = AT[FIELD]; let z = null;
   const cam = i => { const a = 0.9 + 1.3 * i, d = i ? 6 : 11; return { eye: [hx + 0.5 + Math.sin(a) * d, hy + 0.5 + Math.cos(a) * d, z + (i ? 1 : 3)], aim: [hx + 0.5, hy + 0.5, z], fov: i ? 26 : 40 }; };
@@ -96,6 +99,7 @@ void (async () => { for (;;) { await beat(); if (!held) step(); } })(); // 載�
 
 let stage = null, feed = null, P = null, map = null, herd = 0, swing = 0, swinging = false, update = null, flown = false;
 async function open() {
+  if (NAME.startsWith('spray')) memory.set('g8l-sea', 'new'); // 海面預設關
   memory.set('g8l-touch', (new URLSearchParams(location.search).get('ab') ?? '').startsWith('touch') ? 'new' : 'old'); // 只有 ?ab=touch、touchsand 裝；別項的雨、怪不混進水花與沙塵，才能和以前的數字比
   const read = url => fetch(url).then(r => (r.ok ? r.json() : null)), index = (await read('/ro/client/rbl/scope.json')) ?? (await read('/ro/client/rbl/index.json')); if (!index?.scope) throw Error('素材表讀不到');
   if (PAIR?.spot) AT[HUB] = PAIR.spot; // 玩家聚集的地方，比抵達點人多
@@ -156,7 +160,7 @@ async function setup(s) { // 擺好一個場景。同一串亂數、同一個出
   stage.cameraReset(); gfx.forceTime(ms); gfx.forceWeather(s.weather); glass.force({ ms, weather: s.weather, wet: s.weather === 'rain' || s.weather === 'storm' ? 1 : 0 }); herdTo(s.herd ?? 0); await steps(36); // 半秒內再按一次鏡頭，原廠會回正
   if (s.look) { stage.cameraLook(w / 2, h * 0.8); for (let i = 1; i <= 20; i++) { await steps(1); stage.cameraLook(w / 2, h * (0.8 - 0.27 * i / 20)); } stage.cameraLook(null); }
   if ((s.fly || s.pose) && !flown) { flown = true; stage.immersive(true); await steps(120); await settle(); stage.cameraReset(); } // 第一次進場先走一遍，天空照片才不會量到一半才載
-  await steps(60); await settle(); if (s.pose) { await posed(s.pose); stage.immersive(true); await steps(30); } else if (!s.fly) hold(true); await charge(s.power === true); s.use?.(); if (s.crowd) { await steps(240); await settle(); } seed = 7; swing = 0; swinging = s.walk !== undefined ? stroll(s.walk) : s.cast ? bolts : s.march ? march : s.crowd ? strolls : s.herd && !s.calm ? hits : false; if (s.fly) { stage.immersive(true); flight(s.fly); } await steps(60);
+  await steps(60); await settle(); if (s.pose) { await posed(s.pose); stage.immersive(true); await steps(30); } else if (!s.fly) hold(true); await charge(s.power === true); s.use?.(); if (s.crowd) { await steps(240); await settle(); } seed = 7; swing = 0; swinging = s.walk !== undefined ? stroll(s.walk) : s.cast ? bolts : s.march ? march : s.crowd ? strolls : s.herd && !s.calm ? hits : false; if (s.fly) { stage.immersive(true); flight(s.fly); } await steps(s.wait ?? 60);
 }
 const here = async () => { await beat(); if (document.hidden) throw Error('中途切走了，請再按一次'); };
 const parts = async one => { const out = []; for (let i = 0; i < PARTS; i++) out.push(await one()); return out; };
@@ -176,8 +180,8 @@ async function measure() {
   const trio = NAME === 'glass' ? Object.entries(TRIO_SCENES).flatMap(([w, scene]) => TRIO.map((kind, i) => [`glass${w}-${kind}`, { ...scene, kind, first: i === 0 }])) : null;
   const group = Object.hasOwn(GROUPS, NAME) ? GROUPS[NAME] : null; // 一組：每個場景只擺一次，舊新新舊只換開關（兩個場景 40 秒內）
   const plan = trio ?? (group ? group.flatMap(id => GROUP_ORDER.map((fresh, i) => [`${id}-${side(fresh)}`, { ...AB[id].scene, use: () => AB[id].use(fresh) }, i > 0])) : NAME === 'life' ? [...WALKERS, ...WALKERS.toReversed()].map(n => [`life-${n}`, { ...STROLL, walk: n }]) : PAIR?.reload ? [0, 1].map(() => [`${NAME}-${side(TURNS[so.length])}`, { ...PAIR.scene, use: () => PAIR.use?.(TURNS[so.length]) }]) : PAIR ? AB_ORDER.map(fresh => [`${NAME}-${side(fresh)}`, { ...PAIR.scene, use: () => PAIR.use(fresh) }]) : ORDER.map(id => [id, SETUP[id]]));
-  for (const [i, [id, scene, again]] of plan.entries()) { say(`${PAIR?.reload ? `第 ${so.length + 1}／${TURNS.length} 次載入，` : ''}量測中 ${i + 1}／${plan.length}：${NAMES[id]}，手先不要碰`); if (again) { scene.use(); seed = 7; swing = 0; if (scene.fly) flight(scene.fly); await steps(scene.fly ? 60 : 12); } else if (trio ? scene.first : PAIR || group || id !== last || scene.fly || scene.walk !== undefined) await setup(scene); if (trio) await pane(scene.kind); last = id; const main = await live(); (takes[id] ??= []).push({ main, ms: await burst() }); }
-  if (trio) P.parts().glass.use(null); if (group) { unseen(false); P.parts().pose(null); } held = false; return takes;
+  for (const [i, [id, scene, again]] of plan.entries()) { say(`${PAIR?.reload ? `第 ${so.length + 1}／${TURNS.length} 次載入，` : ''}量測中 ${i + 1}／${plan.length}：${NAMES[id]}，手先不要碰`); if (again) { scene.use(); seed = 7; swing = 0; if (scene.fly) flight(scene.fly); await steps(scene.wait ?? (scene.fly ? 60 : 12)); } else if (trio ? scene.first : PAIR || group || id !== last || scene.fly || scene.walk !== undefined) await setup(scene); if (trio) await pane(scene.kind); last = id; const main = await live(); (takes[id] ??= []).push({ main, ms: await burst() }); }
+  if (trio) P.parts().glass.use(null); if (group) { unseen(false); P.parts().pose(null); P.balance.pin({}); } held = false; return takes;
 }
 // 要重新載入的：這一次的兩輪合成一筆（同一小塊取快的）放進網址；四次都有了，拆回 judge 要的樣子
 const turn = list => { location.replace(lab.moved = `?ab=${NAME}&auto=1&${PAIR.reload.key}=${PAIR.reload.values[+TURNS[list.length]]}&so=${list.join(';')}`); };
