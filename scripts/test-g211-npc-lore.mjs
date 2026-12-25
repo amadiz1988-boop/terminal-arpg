@@ -62,7 +62,7 @@ void test('★把自己講成別人：退回重寫；「我是○○」和提到
 });
 void test('★時事優先但不過度：最多 6 位、一人一則排第一件、一早就能說；同一則最多兩人而且看法不同；節日最多 2 位', () => {
   const run = (news, day = DAY) => { const rows = planDay({ day, people, data, where: hub, news }).flatMap(g => g.rows), told = rows.filter(r => r.items.some(i => i.heard)); return { rows, told, fest: rows.filter(r => r.items.some(i => i.fest)) }; }, news = n => Array.from({ length: n }, (_, k) => `第${k}件大家在聊的事`);
-  for (const [n, want] of [[0, 0], [1, 2], [2, 4], [3, 6], [6, 6]]) for (const day of [DAY, '2026-12-28', '2027-01-15']) { const { rows, told, fest } = run(news(n), day); assert.equal(told.length, want, `${day} ${n} 則`); assert.equal(rows.length, 15); assert.ok(fest.length <= (n ? 2 : 3)); assert.ok(!told.some(r => fest.includes(r) || r.p.only));
+  for (const [n, want] of [[0, 0], [1, 2], [2, 4], [3, 6], [6, 6]]) for (const day of [DAY, '2026-12-28', '2027-01-15']) { const { rows, told, fest } = run(news(n), day); assert.equal(told.length, want, `${day} ${n} 則`); assert.equal(rows.length, people.length); assert.ok(fest.length <= (n ? 2 : 3)); assert.ok(!told.some(r => fest.includes(r) || r.p.only));
     for (const r of told) { assert.equal(r.items.length, 3); assert.deepEqual(r.items.map(i => Boolean(i.heard)), [true, false, false]); assert.ok(r.items[0].at >= dayStart(day) && r.items[0].at < dayStart(day) + 2 * HOUR); }
     const by = Object.groupBy(told, r => r.items[0].topic); assert.equal(Object.keys(by).length, Math.min(n, 6)); for (const L of Object.values(by)) { assert.ok(L.length <= 2); assert.equal(new Set(L.map(r => r.items[0].view)).size, L.length); } assert.ok(told.filter(r => r.hi === 0).length <= 5); }
 });
