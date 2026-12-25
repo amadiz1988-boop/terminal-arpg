@@ -382,6 +382,7 @@
     "odin-greet-lines.mjs",
     "odin-npc-chat.mjs",
     "odin-town-greet.mjs",
+    "odin-town-travel.mjs",
     "hero-card.css",
     "hero-card.mjs",
     "hero-faces.json",
