@@ -141,7 +141,7 @@ async function movingRules(src = SRC) {
 // ---- 開關與預載
 function switchRules() {
   const box = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; }, s = box();
-  assert.equal(TEX_PACK.on, false, '預設關'); same([texOn('', s), texOn('?tex=1', s), texOn('?tex=new', s), texOn('', s), texOn('?tex=old', s), texOn('', s)], [false, false, true, true, false, false], '打開會記得、關掉也會記得'); assert.equal(texOn('?tex=new', { getItem() { throw new Error('無痕'); }, setItem() { throw new Error('無痕'); } }), true);
+  s.setItem('g8l-tex', 'old'); assert.equal(TEX_PACK.on, true, '預設開'); same([texOn('', s), texOn('?tex=1', s), texOn('?tex=old', s), texOn('', s), texOn('?tex=new', s), texOn('', s)], [true, true, false, false, true, true], '以前記的 old 不算；關掉會記得、打開也會記得'); assert.equal(texOn('?tex=old', { getItem() { throw new Error('無痕'); }, setItem() { throw new Error('無痕'); } }), false);
   assert.equal(texLimit({ getExtension: () => null, getParameter: () => 4096 }), 0, '不收 ASTC'); assert.equal(texLimit({ getExtension: n => n === 'WEBGL_compressed_texture_astc' && {}, getParameter: k => k, MAX_TEXTURE_SIZE: 8192 }), 8192); assert.equal(texLimit(null), 0);
   assert.equal(texOf(entry), entry.tex); for (const x of [undefined, {}, { tex: { ...entry.tex, v: 2 } }, { tex: { v: 1, ground: entry.tex.ground } }, { tex: { ...entry.tex, models: { file: 'a' } } }]) assert.equal(texOf(x), null);
 }

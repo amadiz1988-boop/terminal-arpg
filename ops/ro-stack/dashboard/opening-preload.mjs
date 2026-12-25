@@ -55,7 +55,7 @@ export async function bakeMedia(map, { fetch = globalThis.fetch, enabled = gfxEn
   return entry && typeof entry.file === 'string' && Number.isSafeInteger(entry.bytes) ? [...urls, { url: bakeImageUrl(entry), bytes: entry.bytes }] : [];
 }
 
-// 場景貼圖包（odin-map-textures.mjs；?tex=new，預設關）：這張圖有包、裝置收 ASTC → 預載包的檔（有會動的模型是三個），清單裡的地面貼圖就不抓（在包裡；水面照舊），不會新舊各抓一次。沒開就什麼都不問。
+// 場景貼圖包（odin-map-textures.mjs；預設開，?tex=old 退回）：這張圖有包、裝置收 ASTC → 預載包的檔（有會動的模型是三個），清單裡的地面貼圖就不抓（在包裡；水面照舊），不會新舊各抓一次。沒開就什麼都不問。
 const takesAstc = limit => { const gl = new OffscreenCanvas(1, 1).getContext('webgl2'), ok = limit(gl) > 0; gl?.getExtension('WEBGL_lose_context')?.loseContext(); return ok; }, PACKED = /^data\/texture\/(?!.*\/water\d+\.jpg$)/i;
 export async function texMedia(map, { fetch = globalThis.fetch, module = () => import('./odin-gfx-glsl.mjs'), able = takesAstc } = {}) {
   const glsl = await module(), { texLimit, texOn, worldUrl } = glsl; if (!texOn() || !able(texLimit)) return [];
@@ -82,7 +82,7 @@ export async function npcMedia(module = () => import('./odin-hub-npcs.mjs')) {
 // by the very URLs the page asks (the import's through the import map, the worker's with its own content hash: gen-odin-rbl-bundle.mjs pinWorkers), so the first eye finds them in the HTTP cache.
 // bytes = the file as stored (the stream here counts decoded bytes, and a compressed answer has no Content-Length, so a HEAD cannot size it);
 // gen-odin-rbl-bundle.mjs --write rewrites this line with the bundle; scripts/test-g211-first-visit.mjs compares it with the files, so a rebuilt bundle cannot leave it stale.
-export const STAGE_FILES = Object.freeze([['odin-rbl-bundle/odin-rbl-stage.js', 3481523], ['odin-rbl-bundle/ThreadEventHandler.js?v=29c7d0462369999d', 441207]]);
+export const STAGE_FILES = Object.freeze([['odin-rbl-bundle/odin-rbl-stage.js', 3481719], ['odin-rbl-bundle/ThreadEventHandler.js?v=29c7d0462369999d', 441207]]);
 // The page's import goes through the import map (static-content stamps `?v=` on the stage), so ask the URL the import resolves to, or the stage is fetched
 // twice (R41 R2c netlog: 3.02 MB with and without `?v=`). Outside a page (Node, no import map) it stays the bare path.
 const pageUrl = file => { try { const u = new URL(import.meta.resolve(`./${file}`)); if (/^https?:$/.test(u.protocol)) return u.pathname + u.search; } catch {} return `/${file}`; };
