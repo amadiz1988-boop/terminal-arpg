@@ -5,6 +5,8 @@
 // fails silently) stays 0. CI has no client: the route answers every name the record holds with a well-formed stand-in sprite, so Legacy asks on.
 // The closure (scripts/lib/odin-rbl-universe.mjs universeNames) must name each of those files; MAX_CARTS and the option bits come from Native
 // (scripts/build-look-universe.mjs rideRows). G211_LOOK_MUTANT=<name> changes one guard in memory; the last test runs each, every one must turn red.
+// The stage draws at most CROWD.people players at once (odin-crowd-gate.mjs, R114), so the scenes come in batches of that many: one batch in, its files
+// asked for, out again, the next one in.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -52,6 +54,7 @@ const { universeNames } = await import(`../${UNIVERSE}`);
 const { DB } = await import('./lib/odin-rbl-paperdoll.mjs');
 const { rblKey, rblKeyOfPath } = await import('../ops/ro-stack/dashboard/rbl-client-static.mjs');
 const { RECORD_PATH, payloadOf } = await import('./lib/odin-rbl-assets.mjs');
+const { CROWD } = await import('../ops/ro-stack/dashboard/odin-crowd-gate.mjs');
 const { actBytes, sampleSprite } = await import('./lib/odin-fx-k6a-files.mjs');
 const { default: MountTable } = await import('../ops/ro-stack/dashboard/vendor/rbl/DB/Jobs/MountTable.js');
 const readJson = path => JSON.parse(readFileSync(join(repo, path), 'utf8'));
@@ -114,28 +117,35 @@ try {
   const stage = createRblStage({ scope: ${JSON.stringify(scope)}, volume: () => 0, selfLook: () => ({ sex: 1, hair: 1 }) });
   document.getElementById('slot').append(stage.canvas);
   stage.size(320, 240, 1);
+  stage.probe(({ balance }) => balance.pin({})); // a slow machine must not lower the picture level: fewer players would be let in
   const feed = stage.open();
   feed.feed(undefined, { k: 'base', map: 'prt_fild08', self: { id: 10, kd: 'pc', cls: 0, x: 170, y: 370, dir: 0, st: 0, spd: 150, opt: 0, lv: 9 } });
   MapRenderer.onLoad(); // the map's own files are not this test's (test-g211-odin-rbl-assets): the units take their place now
-  for (const s of scenes) {
-    feed.feed({ e: 'in', at: Date.now(), id: s.id, kd: 'pc', cls: s.cls, x: 172, y: 372, dir: 4, st: 0, spd: 150, opt: s.opt, lv: 9, src: 'sight',
-      look: [s.cls, 1, s.weapon ?? 0, s.shield ?? 0, 0, 0, 0, 0, s.pal ?? 0, 0, s.sex, 0] });
-    if (s.cart) feed.feed({ e: 'sc', at: Date.now(), id: s.id, type: ${EFST_ON_PUSH_CART}, on: 1, ms: 9999, v1: s.cart });
-  }
-  out.entities = scenes.map(s => [s.id, EntityManager.get(s.id)?.objecttype ?? null]);
-  // Every request Legacy makes is answered at once; wait until the route has seen no new name since the stage counted all its misses.
-  for (let quiet = 0, last = -1; quiet < 20;) {
-    await new Promise(r => setTimeout(r, 100));
-    const n = Number(await (await fetch('/__asked')).text()), d = stage.diagnostics().missing, counted = Object.values(d).reduce((a, b) => a + b, 0);
-    const misses = Number(await (await fetch('/__misses')).text());
-    quiet = n === last && counted === misses ? quiet + 1 : 0; last = n;
+  const job = suffix => s => EntityManager.get(s.id + suffix)?.job ?? null;
+  Object.assign(out, { entities: [], carts: [], falcons: [], wolves: [], mounted: [], pals: [] });
+  for (let at = 0; at < scenes.length; at += ${CROWD.people[0]}) {
+    const batch = scenes.slice(at, at + ${CROWD.people[0]});
+    for (const s of batch) {
+      feed.feed({ e: 'in', at: Date.now(), id: s.id, kd: 'pc', cls: s.cls, x: 172, y: 372, dir: 4, st: 0, spd: 150, opt: s.opt, lv: 9, src: 'sight',
+        look: [s.cls, 1, s.weapon ?? 0, s.shield ?? 0, 0, 0, 0, 0, s.pal ?? 0, 0, s.sex, 0] });
+      if (s.cart) feed.feed({ e: 'sc', at: Date.now(), id: s.id, type: ${EFST_ON_PUSH_CART}, on: 1, ms: 9999, v1: s.cart });
+    }
+    out.entities.push(...batch.map(s => [s.id, EntityManager.get(s.id)?.objecttype ?? null]));
+    // Every request Legacy makes is answered at once; wait until the route has seen no new name since the stage counted all its misses.
+    for (let quiet = 0, last = -1; quiet < 10;) {
+      await new Promise(r => setTimeout(r, 100));
+      const n = Number(await (await fetch('/__asked')).text()), d = stage.diagnostics().missing, counted = Object.values(d).reduce((a, b) => a + b, 0);
+      const misses = Number(await (await fetch('/__misses')).text());
+      quiet = n === last && counted === misses ? quiet + 1 : 0; last = n;
+    }
+    out.carts.push(...batch.filter(s => s.opt & ${OPT.OPTION_CART1}).map(job('_CART')));
+    out.falcons.push(...batch.filter(s => s.opt & ${OPT.OPTION_FALCON}).map(job('_FALCON')));
+    out.wolves.push(...batch.filter(s => s.opt & ${OPT.OPTION_WUG}).map(job('_WUG')));
+    out.mounted.push(...batch.filter(s => s.opt & ${OPT.OPTION_RIDING}).map(s => EntityManager.get(s.id)?.costume ?? null));
+    out.pals.push(...batch.filter(s => s.pal).map(s => EntityManager.get(s.id)?.files.body.pal ?? null)); // the palette Legacy dyes the mount with (loaded when drawn)
+    for (const s of batch) feed.feed({ e: 'out', at: Date.now(), id: s.id, why: 0 });
   }
   out.missing = stage.diagnostics().missing;
-  out.carts = scenes.filter(s => s.opt & ${OPT.OPTION_CART1}).map(s => EntityManager.get(s.id + '_CART')?.job ?? null);
-  out.falcons = scenes.filter(s => s.opt & ${OPT.OPTION_FALCON}).map(s => EntityManager.get(s.id + '_FALCON')?.job ?? null);
-  out.wolves = scenes.filter(s => s.opt & ${OPT.OPTION_WUG}).map(s => EntityManager.get(s.id + '_WUG')?.job ?? null);
-  out.mounted = scenes.filter(s => s.opt & ${OPT.OPTION_RIDING}).map(s => EntityManager.get(s.id)?.costume ?? null);
-  out.pals = scenes.filter(s => s.pal).map(s => EntityManager.get(s.id)?.files.body.pal ?? null); // the palette Legacy dyes the mount with (loaded when drawn)
   feed.close();
 } catch (error) { out.error = String(error?.stack ?? error); }
 out.done = true;
