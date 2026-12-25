@@ -304,4 +304,5 @@ body #auth #loginServerStatus { top: calc(12px + env(safe-area-inset-top)); }
 /* 隨身倉庫、隨身商店（portable-service.mjs）：蓋在道具頁上，沒有影片，板子從上方資訊列下面開始。 */
 @media (max-width: 899px) { #game .svc-quiet { --svc-top: calc(var(--top-bar-group-h, 58px) + var(--top-edge) + 6px); } }
 #game:has(> .service-entry-host > .svc-quiet:not(.svc-folded)) > #chatDockToggle { visibility: hidden; } /* 板子上面沒有空位放聊天鈕；收合或關掉就回來 */
+#game:has(> .service-entry-host > .svc-quiet:not(.svc-folded)) #quests { visibility: hidden; } /* 從世界樹首頁打開時，底下那張板子的外框不透出來 */
 #game .svc .portable-hint { margin: 0; font-size: 13px; }
