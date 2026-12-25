@@ -117,6 +117,7 @@ export const modelUpload = swapPlugin('g8l-models', 'Renderer/Map/Models.js', mo
 export const MODEL_GLSL_SWAPS = Object.freeze({
   'Renderer/Effects/Shaders/GLSL/Models.vs.raw.js': [[/out float vAlpha;/, 'out float vAlpha; out vec2 vG8lTex; uniform highp sampler2D uG8lTable;'], [/vAlpha          = aAlpha;/, STACK_VS]],
   'Renderer/Effects/Shaders/GLSL/Models.fs.raw.js': [[/uniform sampler2D uDiffuse;/, `uniform sampler2D uDiffuse; ${STACK_FS} ${CUT_FS}`], [/texture\( uDiffuse,  vTextureCoord\.st \)/, 'g8lCut(g8lTexture(vTextureCoord.st))']],
+  'Renderer/Map/AnimatedModels.fs.raw.js': [[/uniform sampler2D uDiffuse;/, `uniform sampler2D uDiffuse; ${CUT_FS}`], [/texture\(uDiffuse, vTextureCoord\.st\)/, 'g8lCut(texture(uDiffuse, vTextureCoord.st))']],
 });
 export const modelGlslFill = (file, code) => swapped(file, MODEL_GLSL_SWAPS[file], code);
 export const modelShaders = { name: 'g8l-model-glsl', transform(code, id) {
@@ -126,13 +127,17 @@ export const modelShaders = { name: 'g8l-model-glsl', transform(code, id) {
 // FPS-8：會動的模型與水面也照鏡頭挑。會動的在收下模型時切（主執行緒才有整段動畫的關鍵格）；水面和地面一起在背景切，跟著那一包來，經 MapRenderer 交給 Water.init。
 // 水面都在鏡頭外時整段略過，只留它會改到的兩個狀態，後面畫的東西照舊。
 export const CHUNK_SWAPS = Object.freeze({
-  'Renderer/Map/AnimatedModels.js': [`import { createChunks as g8lCreateChunks, cutAnimated as g8lCutAnimated } from '../../../../odin-map-chunks.mjs';\nimport G8lCamera from '../Camera.js';\n`, [
+  'Renderer/Map/AnimatedModels.js': [`import { createChunks as g8lCreateChunks, cutAnimated as g8lCutAnimated } from '../../../../odin-map-chunks.mjs';\nimport { takeMoving as g8lTakeMoving } from '../../../../odin-map-textures.mjs';\nimport G8lCamera from '../Camera.js';\n`, [
     [/\t\/\/ Upload static geometry buffer once with gl\.STATIC_DRAW\n/, '\tanimModel.g8lChunks = g8lCreateChunks(g8lCutAnimated(animModel, Object.values(textureGroups)));\n\tanimModel.g8lTexture = b => animModel.textureObjects[meshInfos[b].textureIdx];\n\n\t// Upload static geometry buffer once with gl.STATIC_DRAW\n'],
+    // 場景貼圖包：包裡有的直接上傳，沒有的照舊抓；用包的那座去背一刀切（同 Models.js，理由見 odin-map-textures.mjs CUT_FS）
+    [/\t\tloadTexture\(gl, animModel, texturePath, t\);\n/, '\t\tif (g8lOwn[t]) {\n\t\t\tanimModel.textureObjects[t] = g8lOwn[t];\n\t\t\tcontinue;\n\t\t}\n\t\tloadTexture(gl, animModel, texturePath, t);\n'],
+    [/\t\tuFogUse: gl\.getUniformLocation/, "\t\tuG8lCut: gl.getUniformLocation(_program, 'uG8lCut'),\n\t\tuFogUse: gl.getUniformLocation"],
+    [/\t\/\/ Load textures\n/, '\tconst g8lOwn = g8lTakeMoving(gl, modelData);\n\tanimModel.g8lCut = g8lOwn.some(Boolean) ? 1 : 0;\n\t// Load textures\n'],
     [/function drawModels\(gl\) \{/, 'function drawModels(gl, g8lPick) {'],
     // 審查第 21 條：原廠每個動畫刻（每秒 26 次）把每一座的矩陣全部重算、整張重傳（普隆德拉 1,838 個、118 KB），看不看得到都一樣。改成先記下是哪個時間點，真的要畫（或詢問）到它才算；算的是同一個時間點，畫面一模一樣
     [/\tmodel\.lastFrame = frame;\n/, '\tmodel.lastFrame = frame;\n\tmodel.g8lDue = true;\n\tif (force) {\n\t\tg8lPose(gl, model);\n\t}\n}\n\nfunction g8lPose(gl, model) {\n\tif (!model.g8lDue) {\n\t\treturn;\n\t}\n\n\tmodel.g8lDue = false;\n\tconst frame = model.lastFrame;\n'],
     [/\t\tif \(!model\.buffer \|\| model\.meshInfos\.length === 0\) \{\n\t\t\tcontinue;\n\t\t\}\n/, '\t\tif (!model.buffer || model.meshInfos.length === 0) {\n\t\t\tcontinue;\n\t\t}\n\n\t\tconst g8lSeen = model.g8lChunks && g8lPick(model.g8lChunks);\n\t\tif (g8lSeen && !g8lSeen.batches.length) {\n\t\t\tcontinue;\n\t\t}\n\t\tg8lPose(gl, model);\n'],
-    [/gl\.bindVertexArray\(model\.vao\);/, 'gl.bindVertexArray(model.vao);\n\n\t\tif (g8lSeen) {\n\t\t\tmodel.g8lChunks.draw(gl, g8lSeen, model.g8lTexture);\n\t\t\tcontinue;\n\t\t}'],
+    [/gl\.bindVertexArray\(model\.vao\);/, 'gl.uniform1f(_program.uniform.uG8lCut, model.g8lCut);\n\t\tgl.bindVertexArray(model.vao);\n\n\t\tif (g8lSeen) {\n\t\t\tmodel.g8lChunks.draw(gl, g8lSeen, model.g8lTexture);\n\t\t\tcontinue;\n\t\t}'],
     [/OccluderFade\.renderOpaque\(gl, _program\.uniform, \(\) => drawModels\(gl\)\);/, 'const g8lPick = chunks => chunks.pick(gl, modelView, projection);\n\tOccluderFade.renderOpaque(gl, _program.uniform, () => drawModels(gl, g8lPick));'],
     [/\(\) => drawModels\(gl\), OccluderFade\.QUERY\.ANIMATED\);/, '() => drawModels(gl, chunks => chunks.near(gl, modelView, G8lCamera.focus)), OccluderFade.QUERY.ANIMATED, () => _animatedModels.some(m => m.buffer && (!m.g8lChunks || m.g8lChunks.near(gl, modelView, G8lCamera.focus).batches.length > 0)));'],
     [/OccluderFade\.renderBlend\(gl, _program\.uniform, \(\) => drawModels\(gl\)\);/, 'OccluderFade.renderBlend(gl, _program.uniform, () => drawModels(gl, chunks => chunks.pick(gl, modelView, projection)));'],

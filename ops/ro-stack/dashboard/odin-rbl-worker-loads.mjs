@@ -39,10 +39,10 @@ export function indexedLooks(FileManager) {
 // 地面網格、水面、光影圖、格色、陰影、模型合併頂點、走路格整包複製一份（南門約 18 MB），兩份並存到 Worker 這邊被回收。
 // 這裡只移轉「這次 compile 新建、Worker 送出後不再讀」的型別陣列：Ground.js compile 的回傳（:770-783，GND 物件不留引用；之後 loadModels 只讀
 // ground.width／height，MapLoader.js:375、462）、Altitude.js:81 的 cells（GAT 物件送出後丟棄，MapLoader.js:339）、MapLoader.js:549 合併頂點
-// （送出後只剩 requests.close／onload，:601-610）。整塊獨占（view 蓋滿自己的 buffer）才移轉、同一塊只列一次；貼圖、字串、動畫模型照舊複製。
+// （送出後只剩 requests.close／onload，:601-610）。整塊獨占（view 蓋滿自己的 buffer）才移轉、同一塊只列一次；貼圖、字串、動畫模型照舊複製（只有它自己那份貼圖包移轉）。
 // 主執行緒收到的內容逐位元組相同（scripts/test-g211-worker-transfer.mjs）。打包時由 gen-odin-rbl-bundle 接在 Worker 入口。
 const cut = d => [d.chunks, d.waterChunks].flatMap(c => Object.values(c ?? {})).concat(d.g8lAtlas?.bytes, d.infos?.find(i => i.texture?.g8lTex)?.texture.g8lTex.bytes); // FPS-8 切塊表（odin-map-chunks.mjs cutPosted）；地圖貼圖包（odin-map-textures.mjs）
-const OWNED = { MAP_ALTITUDE: d => [d.cells], MAP_GROUND: d => [d.mesh, d.quads, d.index, d.kinds, ...cut(d), d.waterMesh, d.lightmap, d.tileColor, d.shadowMap], MAP_MODELS: d => [d.buffer, d.vertices, d.index, ...cut(d)] };
+const OWNED = { MAP_ALTITUDE: d => [d.cells], MAP_GROUND: d => [d.mesh, d.quads, d.index, d.kinds, ...cut(d), d.waterMesh, d.lightmap, d.tileColor, d.shadowMap], MAP_MODELS: d => [d.buffer, d.vertices, d.index, ...cut(d)], MAP_ANIMATED_MODEL: d => (d.g8lTex ?? []).map(pack => pack?.bytes) };
 const whole = v => ArrayBuffer.isView(v) && v.buffer instanceof ArrayBuffer && v.byteOffset === 0 && v.byteLength === v.buffer.byteLength;
 export const ownedBuffers = msg => { const pick = msg?.data && OWNED[msg.type]; return pick ? [...new Set(pick(msg.data).filter(whole).map(v => v.buffer))] : []; };
 export function transferOwned(scope, ready = () => {}) { // ready(msg)：送出前最後一步（FPS-8 cutPosted）

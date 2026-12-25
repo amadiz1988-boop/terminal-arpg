@@ -14,7 +14,8 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { BAKE_ROOT, TEX_PACK, texLimit, texOn, worldUrl } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { texOf } from '../ops/ro-stack/dashboard/odin-map-textures.mjs';
 import { openingPreloadList, texMedia } from '../ops/ro-stack/dashboard/opening-preload.mjs';
-import { groundUploadFill, modelFill } from './gen-odin-rbl-bundle.mjs';
+import { CHUNK_SWAPS, groundUploadFill, modelFill } from './gen-odin-rbl-bundle.mjs';
+import { animated } from './lib/map-chunks-town.mjs';
 import { sheetsOf, writePack } from './lib/odin-map-textures-pack.mjs';
 
 const DASH = join(import.meta.dirname, '..', 'ops/ro-stack/dashboard'), read = f => readFileSync(join(DASH, f), 'utf8'), home = pathToFileURL(DASH).href, T = 'data\\texture\\';
@@ -28,10 +29,10 @@ let seq = 0; const dataUrl = code => `data:text/javascript;base64,${Buffer.from(
 // ---- 樣品包：一個縮小版的一塊 16 bytes 全填同一個號碼，號碼＝(第幾張, 第幾個縮小版)，上傳時看得出是哪一段。大小自己手算：8×8 一塊
 const blocks = (w, h, l, b) => Math.ceil(Math.max(1, w >> l) / b) * Math.ceil(Math.max(1, h >> l) / b);
 const layer = (name, id, w, h, levels, solid = true, b = 8) => ({ name, solid, w, h, levels, data: Array.from({ length: levels }, (_, l) => Buffer.alloc(blocks(w, h, l, b) * 16, id * 8 + l)) });
-const GROUND = ['g\\a.bmp', 'g\\b.bmp', 'g\\c.bmp'], MODELS = [...Array.from({ length: 5 }, (_, i) => layer(`m\\big${i}.bmp`, i + 1, 64, 64, 4, i !== 2)), ...Array.from({ length: 2 }, (_, i) => layer(`m\\tall${i}.bmp`, i + 6, 32, 128, 3, false))];
+const GROUND = ['g\\a.bmp', 'g\\b.bmp', 'g\\c.bmp'], MOVING = ['w\\mill.bmp', 'w\\flag.bmp'].map((n, i) => layer(n, i + 20, 32 << i, 64, 2, i === 0)), MODELS = [...Array.from({ length: 5 }, (_, i) => layer(`m\\big${i}.bmp`, i + 1, 64, 64, 4, i !== 2)), ...Array.from({ length: 2 }, (_, i) => layer(`m\\tall${i}.bmp`, i + 6, 32, 128, 3, false))];
 const sheets = list => sheetsOf(list).map(s => ({ ...s, levels: s.layers[0].levels }));
-const groundPack = (names = GROUND, w = 1032) => writePack(8, [{ w, h: 516, levels: 3, names, layers: [layer(null, 9, w, 516, 3)] }]), modelPack = (list = MODELS) => writePack(8, sheets(list));
-const entry = { tex: { v: 1, ground: { file: 'm.g.bin', sha256: 'a'.repeat(64), bytes: 10 }, models: { file: 'm.m.bin', sha256: 'b'.repeat(64), bytes: 20 } } }, MANIFEST = { maps: { m: entry, other: { file: 'x.webp' } } };
+const groundPack = (names = GROUND, w = 1032) => writePack(8, [{ w, h: 516, levels: 3, names, layers: [layer(null, 9, w, 516, 3)] }]), modelPack = (list = MODELS) => writePack(8, sheets(list)), animPack = (list = MOVING) => writePack(8, list.map(l => ({ ...l, layers: [l] })));
+const entry = { tex: { v: 1, ground: { file: 'm.g.bin', sha256: 'a'.repeat(64), bytes: 10 }, models: { file: 'm.m.bin', sha256: 'b'.repeat(64), bytes: 20 }, anim: { file: 'm.a.bin', sha256: 'c'.repeat(64), bytes: 5 } } }, MANIFEST = { maps: { m: entry, other: { file: 'x.webp' } } };
 
 // ---- 背景執行緒：真的 MapLoader，跑完一張圖
 async function worker(src = SRC, o = {}) {
@@ -45,20 +46,25 @@ async function worker(src = SRC, o = {}) {
   const fetch = async (url, { signal } = {}) => { fetched.push(url); signals.push(signal); await tick(); signal?.throwIfAborted(); if (url === 'index') return sheet() ? Response.json({ maps: Object.fromEntries(Object.keys(sheet().maps).map(m => [m, `${m}.1`])) }) : new Response('', { status: 500 }); if (url.startsWith(`${BAKE_ROOT}m/`)) { if (o.lost) return new Response('', { status: 404 }); return Response.json(sheet().maps[/m\/(.+)\.1\.json$/.exec(url)[1]]); } const b = files[url.split('/').pop().split('?')[0]]; if (b instanceof Error) throw b; return b ? new Response(b) : new Response('', { status: 404 }); };
   oneLoadAtATime(MapLoader); tex.packedTextures(scope, MapLoader, fetch); markVoid(MapLoader); // 同 Worker 入口的先後
   if (on) for (const f of scope.listeners) f({ data: { type: 'G8L_TEX', data: { limit: on, index: 'index', root: BAKE_ROOT } } });
-  const open = (name, want = MODELS.map(m => m.name)) => { const map = new MapLoader(), got = {}; map.onprogress = () => {}; map.ondata = (type, d) => { got[type] = d; }; map.loadModels = () => map.mergeMeshes(want.map(n => ({ texture: T + n, mesh: new Float32Array(27) })), want.length * 27);
+  const open = (name, want = MODELS.map(m => m.name)) => { const map = new MapLoader(), got = {}; map.onprogress = () => {}; map.ondata = (type, d) => { if (type === 'MAP_ANIMATED_MODEL') (got.moving ??= []).push(d); else got[type] = d; }; map._animatedModels = (o.moving ?? []).map(textures => ({ filename: 'a.rsm', textures, instances: [], nodes: [], box: { center: [], max: [], min: [], offset: [], range: [] } })); map.loadModels = () => map.mergeMeshes(want.map(n => ({ texture: T + n, mesh: new Float32Array(27) })), want.length * 27);
     const end = new Promise(ok => { map.onload = done => ok({ done, ...got }); }); map.load(name); return { map, end }; };
   return { tex, asked, fetched, signals, open, ownedBuffers, textures: () => asked.filter(n => n.startsWith(T) && !/water\d+\.jpg$/.test(n)).map(n => n.slice(T.length)) };
 }
-const good = () => ({ 'm.g.bin': groundPack(), 'm.m.bin': modelPack() });
+const good = () => ({ 'm.g.bin': groundPack(), 'm.m.bin': modelPack(), 'm.a.bin': animPack() });
 
 async function workerRules(src = SRC) {
   const warn = console.warn; console.warn = () => {}; try {
     let w = await worker(src, { files: good() }), r = await w.open('m.rsw').end; assert.ok(r.done, '載完'); same(w.textures(), [], '包裡有的一張都不抓'); assert.equal(w.asked.filter(n => /water\d+\.jpg$/.test(n)).length, 32, '水面照舊');
-    same(w.fetched, ['index', '/ro/client/gfx-bake/m/m.1.json', '/ro/client/gfx-bake/m.g.bin?v=aaaaaaaaaaaa', '/ro/client/gfx-bake/m.m.bin?v=bbbbbbbbbbbb'].map((x, i, all) => x).toSorted((a, b) => w.fetched.indexOf(a) - w.fetched.indexOf(b)), '索引、自己那一筆、兩個檔各一次');
+    same(w.fetched, ['index', '/ro/client/gfx-bake/m/m.1.json', '/ro/client/gfx-bake/m.g.bin?v=aaaaaaaaaaaa', '/ro/client/gfx-bake/m.a.bin?v=cccccccccccc', '/ro/client/gfx-bake/m.m.bin?v=bbbbbbbbbbbb'].toSorted((a, b) => w.fetched.indexOf(a) - w.fetched.indexOf(b)), '索引、自己那一筆、三個檔各一次');
     const G = r.MAP_GROUND, M = r.MAP_MODELS; same(G.textures, GROUND, '幾張地面貼圖照舊（純黑地磚照張數算位置）'); assert.ok(Array.isArray(G.g211Void)); same([G.g8lAtlas.sheets[0].w, G.g8lAtlas.sheets[0].h, G.g8lAtlas.sheets[0].n], [1032, 516, 1]);
     assert.ok(M.infos.every(i => i.texture.g8lTex === M.infos[0].texture.g8lTex), '同一包只送一份'); for (const i of M.infos) { const s = i.texture.g8lTex.sheets[i.texture.sheet], want = MODELS.find(m => T + m.name === i.filename); same([s.w, s.h, s.solid[i.texture.layer]], [want.w, want.h, want.solid ? 1 : 0], i.filename); }
     for (const [type, d] of [['MAP_GROUND', G], ['MAP_MODELS', M]]) assert.ok(w.ownedBuffers({ type, data: d }).includes((d.g8lAtlas ?? d.infos[0].texture.g8lTex).bytes.buffer), `${type}：移轉不複製`); assert.ok(!JSON.stringify([G.g8lAtlas, M.infos[0].texture.g8lTex]).includes('bmp'), '名單不送');
     await w.open('m.rsw').end; assert.equal(w.fetched.filter(u => u === 'index').length, 1, '索引整頁只問一次');
+    // 會動的模型：每座各拿自己那幾張、各自一整塊（送出時移轉）；同一張兩座都要就各一份；包裡沒有的、整個檔沒有的：照舊由主執行緒抓
+    const [mill, flag] = MOVING.map(m => m.name), two = { moving: [[flag, 'w\\old.bmp'], [mill, flag]] }; w = await worker(src, { files: good(), ...two }); r = await w.open('m.rsw').end;
+    same(r.moving.map(d => d.g8lTex.map(p => p && [p.sheets[0].w, p.sheets[0].n, p.sheets[0].at, p.sheets[0].solid, p.bytes[0], p.bytes.at(-1), p.bytes.length === [0, 1].reduce((n, l) => n + blocks(p.sheets[0].w, 64, l, 8) * 16, 0)])), [[[64, 1, 0, [0], 168, 169, true], null], [[32, 1, 0, [1], 160, 161, true], [64, 1, 0, [0], 168, 169, true]]]);
+    for (const d of r.moving) assert.equal(w.ownedBuffers({ type: 'MAP_ANIMATED_MODEL', data: d }).length, d.g8lTex.filter(Boolean).length, '移轉不複製'); assert.ok(!w.asked.some(n => n.includes('w\\')), '背景不去抓會動模型的圖'); same(w.ownedBuffers({ type: 'MAP_ANIMATED_MODEL', data: {} }), []);
+    w = await worker(src, { files: { ...good(), 'm.a.bin': undefined }, ...two }); r = await w.open('m.rsw').end; assert.ok(r.moving.length === 2 && r.moving.every(d => !d.g8lTex) && r.MAP_GROUND.g8lAtlas && r.MAP_MODELS.infos.every(i => i.texture.g8lTex), '少這個檔：其他照用'); w = await worker(src, { files: good(), on: 0, ...two }); r = await w.open('m.rsw').end; assert.ok(r.moving.every(d => !('g8lTex' in d)), '沒開：和原廠一樣');
     // 任何一種缺：缺的那一半照舊抓原本的圖，另一半照用
     const whole = gunzipSync(good()['m.m.bin']), bad = { 少檔: undefined, 斷線: new Error('net'), 壞檔: Buffer.concat([good()['m.m.bin'].subarray(0, 60), Buffer.from('zz'), good()['m.m.bin'].subarray(62)]), 短一截: gzipSync(whole.subarray(0, -16)), 版本不對: gzipSync(Buffer.from(whole.toString('latin1').replace('"v":1', '"v":2'), 'latin1')), 壓法不認得: writePack(5, sheets(MODELS.map((m, i) => layer(m.name, i + 1, m.w, m.h, m.levels, m.solid, 5)))) };
     for (const [why, file] of Object.entries(bad)) {
@@ -76,7 +82,7 @@ async function workerRules(src = SRC) {
     }
     // 清單這次抓不到，下一張圖再問；包抓到一半換圖：前一張停掉（不補抓原本的圖、不送），後一張完整
     const o = { files: good(), manifest: null }; w = await worker(src, o); await w.open('m.rsw').end; o.manifest = MANIFEST; r = await w.open('m.rsw').end; assert.ok(r.MAP_GROUND.g8lAtlas, '清單補問到了');
-    const said = []; console.warn = (...a) => said.push(a); w = await worker(src, { files: good() }); const a = w.open('m.rsw'); let first = null; void a.end.then(x => { first = x; }); for (let i = 0; i < 50 && !w.fetched.some(u => u.includes('m.g.bin')); i++) await tick(); r = await w.open('m.rsw').end; await tick(); same(w.signals.filter(Boolean).map(x => x.aborted), [true, true, true, false, false, false], '前一張抓到一半的停掉（自己那一筆＋兩個檔）');
+    const said = []; console.warn = (...a) => said.push(a); w = await worker(src, { files: good() }); const a = w.open('m.rsw'); let first = null; void a.end.then(x => { first = x; }); for (let i = 0; i < 50 && !w.fetched.some(u => u.includes('m.g.bin')); i++) await tick(); r = await w.open('m.rsw').end; await tick(); same(w.signals.filter(Boolean).map(x => x.aborted), [true, true, true, true, false, false, false, false], '前一張抓到一半的停掉（自己那一筆＋三個檔）');
     assert.ok(r.done && r.MAP_GROUND.g8lAtlas && r.MAP_MODELS.infos.every(i => i.texture.g8lTex)); same([first, w.textures(), said], [null, [], []], '前一張不再送、不報錯');
   } finally { console.warn = warn; }
 }
@@ -120,6 +126,18 @@ async function uploadRules(src = SRC) {
   const g4 = fakeGl(), four = infosOf(MODELS); Models.init(g4, { vertices: 1, index: 1, chunks: null, infos: four.infos }); assert.equal([...g4.live].filter(o => o.ups?.[0].kind === 'store' && o.ups[0].a.length === 4).length, 7); Models.free(g4); assert.equal(g4.live.size, 0);
 }
 
+// 會動的模型：真的打包替換後的 AnimatedModels.js。包裡有的直接上傳、沒有的照舊抓，用包的那座才一刀切，離圖全還
+async function movingRules(src = SRC) {
+  const { readPack } = await import(dataUrl(src.tex)), glm = (await import('../ops/ro-stack/dashboard/vendor/rbl/Utils/gl-matrix.js')).default, F = 'Renderer/Map/AnimatedModels.js', [head, swaps] = CHUNK_SWAPS[F]; assert.ok(head.includes('takeMoving')); globalThis.__g8lTexGl = { program: {}, loaded: [] };
+  const code = (head + swaps.reduce((s, [a, b]) => { assert.match(s, a); return s.replace(a, () => b); }, read(`vendor/rbl/${F}`))).replace(/^import .*$/gm, l => (l.includes('odin-map-textures') ? l.replace(/'[^']+'/, `'${dataUrl(src.tex)}'`) : ''))
+    .replace('const mat3 = glMatrix.mat3;', "const glMatrix = globalThis.__g8lGlm, T = globalThis.__g8lTexGl, Client = { loadFile(p, done) { T.loaded.push(p); done(p); } }, WebGL = { createShaderProgram: () => T.program, texture: (gl, p, done) => done(Object.assign(gl.createTexture(), { p })) }, GraphicsSettings = {}, _vertexShader = '', _fragmentShader = '', G8lCamera = {}, g8lCreateChunks = () => null, g8lCutAnimated = () => null, OccluderFade = { injectShader: s => s, QUERY: {}, renderOpaque: (g, u, f) => f(), renderQuery() {} };\nconst mat3 = glMatrix.mat3;");
+  globalThis.__g8lGlm = glm; const A = (await import(dataUrl(code))).default, gl = fakeGl(), take = gl.getParameter; gl.getParameter = () => 8192; gl.getUniformLocation = (_, n) => n; const raw = gunzipSync(animPack()), got = readPack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), one = i => ({ block: 8, bytes: got.pack.bytes.slice(got.pack.sheets[i].at, got.pack.sheets[i + 1]?.at), sheets: [{ ...got.pack.sheets[i], at: 0 }] });
+  const [a, b] = animated(glm); a.g8lTex = [null, one(1)]; A.add(gl, a); A.add(gl, b); same(globalThis.__g8lTexGl.loaded, ['a.bmp', 'a.bmp', 'b.bmp'].map(n => T + n), '包裡有的不抓'); assert.equal(a.g8lTex, null, '傳完不留');
+  const own = [...gl.live].filter(o => o.ups?.[0].kind === 'store'); assert.equal(own.length, 1); same(own[0].ups.map(u => u.a), [[2, 0x93b7, 64, 64], [0, 0, 0, 64, 64, 0x93b7], [1, 0, 0, 32, 32, 0x93b7]]); same(puts(own[0]).map(u => [u.data[0], u.data.at(-1)]), [[168, 168], [169, 169]]);
+  gl.calls.length = 0; gl.unit = 0; const seen = []; gl.drawArrays = () => seen.push(gl.bound['0TEXTURE_2D']); A.render(gl, glm.mat4.create(), glm.mat4.create(), null, {}, { direction: [0, 1, 0] }, 0); same(gl.calls.filter(c => c[0] === 'uniform1f' && c[1] === 'uG8lCut').map(c => c[2]), [1, 0], '用包的那座才切'); assert.ok(seen.includes(own[0]) && seen.some(t => t.p === `${T}a.bmp`), '畫的時候用的就是包裡那張');
+  A.free(gl); assert.equal(gl.live.size, 0, '離圖：全部還'); gl.getParameter = take;
+}
+
 // ---- 開關與預載
 function switchRules() {
   const box = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; }, s = box();
@@ -132,7 +150,7 @@ async function preloadRules(src = SRC) {
   const fetch = async url => { asked.push(url); return url.includes('/prefetch/') ? Response.json({ schema: 'odin-rbl-prefetch/2', files: rows }) : Response.json(url === 'index' ? { maps: { m: 'm', other: 'other' } } : MANIFEST.maps[url]); }, glsl = on => async () => ({ BAKE_INDEX: 'index', bakeEntryUrl: (index, map) => index?.maps?.[map] ?? null, texLimit, texOn: () => on, worldUrl });
   const list = async (map, on, able) => (await m.openingPreloadList({ map, lobby: null, services: null, bake: null, fetch, tex: (name, o) => m.texMedia(name, { ...o, module: glsl(on), able: () => able }) })).map(i => [i.url.split('/').pop().split('?')[0], i.bytes]);
   const old = [['m.rsw', 2], ['m.gnd', 3], ['water300.jpg', 5], ['a.bmp', 7]]; same(await list('m', false, true), old, '沒開'); assert.ok(!asked.includes('index'), '沒開就什麼都不問'); same(await list('m', true, false), old, '不收 ASTC'); same(await list('other', true, true), old, '這張圖沒有包');
-  same(await list('m', true, true), [['m.rsw', 2], ['m.gnd', 3], ['water300.jpg', 5], ['m.g.bin', 10], ['m.m.bin', 20]], '地面貼圖換成包，水面照舊');
+  same(await list('m', true, true), [['m.rsw', 2], ['m.gnd', 3], ['water300.jpg', 5], ['m.g.bin', 10], ['m.m.bin', 20], ['m.a.bin', 5]], '地面貼圖換成包，水面照舊');
 }
 
 const MUTANTS = [ // [哪個檔, 原本, 改壞]
@@ -141,15 +159,17 @@ const MUTANTS = [ // [哪個檔, 原本, 改壞]
   ['tex', "got?.names[0].join('|') === ground.textures.join('|')", 'Boolean(got)'], ['tex', 'textures: []', 'textures: ground.textures'], ['tex', 'own ? ground.textures : textures', 'textures'], ['tex', 'tex.models(); callback', 'callback'], ['tex', 'ground: open(entry', "ground: (queueMicrotask(() => this.g8lTex.models()), 0) || open(entry"],
   ['tex', 'list ??= fetch(home.index)', 'list = fetch(home.index)'], ['tex', 'at += one * s.n;', 'at += one;'], ['tex', 'at + one * layer, at + one * (layer + 1)', 'at, at + one'], ['tex', "gl.getExtension('WEBGL_compressed_texture_astc');", ''], ['tex', 'gl.LINEAR_MIPMAP_LINEAR', 'gl.LINEAR'], ['tex', 'info.texture = null;', ''], ['tex', 'pack ? 1 : 0', '0'], ['tex', 'pack ? 1 : 0', '1'], ['tex', 'pack.bytes = null; return own;', 'return own;'], ['tex', 't.g8lSolid = pack', 't.g8lOther = pack'], ['tex', 'if (!stacks?.has(b))', 'if (!stacks)'],
   ['stacks', 'a.sheet >= STACK.most', 'false'], ['stacks', 'a.sheet + 1;', 'a.sheet;'], ['stacks', '= a.layer;', '= 0;'], ['stacks', 'solid[a.layer] === 1) solid.add(b)', 'solid[0] === 1) solid.add(b)'], ['stacks', 'stacks.push(put())', 'put()'], ['stacks', 'send(); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.activeTexture(gl.TEXTURE0);\n    },\n    map', 'gl.activeTexture(gl.TEXTURE0);\n    },\n    map'],
-  ['loads', 'd.g8lAtlas?.bytes, ', 'undefined, '], ['loads', ", d.infos?.find(i => i.texture?.g8lTex)?.texture.g8lTex.bytes", ''], ['preload', '!PACKED.test(path)', 'true'], ['preload', 'pack.length && listed', 'listed'], ['preload', '(?!.*\\/water\\d+\\.jpg$)', ''], ['preload', '!texOn() || ', ''], ['preload', ' || !able(texLimit)', ''],
+  ['loads', 'd.g8lAtlas?.bytes, ', 'undefined, '], ['loads', ", d.infos?.find(i => i.texture?.g8lTex)?.texture.g8lTex.bytes", ''], ['preload', '!PACKED.test(path)', 'true'], ['preload', 'pack.length && listed', 'listed'], ['preload', '(?!.*\\/water\\d+\\.jpg$)', ''], ['preload', '!texOn() || ', ''], ['preload', ' || !able(texLimit)', ''], ['preload', ', tex.anim]', ']'],
+  ['tex', 'Promise.all([tex.ground, tex.anim])', 'Promise.all([tex.ground, null])'], ['tex', 'at.has(name) ? ', ''], ['tex', 'pack.bytes.slice(s.at, s.at + n)', 'pack.bytes.subarray(s.at, s.at + n)'], ['tex', '{ ...s, at: 0 }', 's'], ['tex', 'data.g8lTex = null; return own;', 'return own;'], ['loads', 'pack => pack?.bytes', '() => null'],
 ];
 test('背景：有包就用、缺什麼都照舊抓原本的圖', () => workerRules());
 test('主執行緒：上傳的是自己那一段、離圖全還', () => uploadRules());
+test('會動的模型：包裡有的直接上傳，其他照舊', () => movingRules());
 test('開關與預載', async () => { switchRules(); await preloadRules(); });
 test('變異 0 存活', async () => {
-  for (const rule of [workerRules, uploadRules, preloadRules]) await rule(); // 沒改壞時是綠的，紅的才算數
+  for (const rule of [workerRules, uploadRules, movingRules, preloadRules]) await rule(); // 沒改壞時是綠的，紅的才算數
   const kept = process.listeners('unhandledRejection'); process.removeAllListeners('unhandledRejection'); process.on('unhandledRejection', () => {}); // 改壞的那一份丟在半路的錯不算這裡的
-  const alive = []; for (const [file, from, to] of MUTANTS) { assert.equal(SRC[file].split(from).length, 2, `變異的錨點：${from}`); const src = { ...SRC, [file]: SRC[file].replace(from, () => to) }; let red = false; for (const rule of [workerRules, uploadRules, preloadRules]) { try { await Promise.race([rule(src), new Promise((_, no) => setTimeout(() => no(new Error('卡住')), 4000))]); } catch { red = true; break; } } if (!red) alive.push(`${file}「${from}」→「${to}」`); }
+  const alive = []; for (const [file, from, to] of MUTANTS) { assert.equal(SRC[file].split(from).length, 2, `變異的錨點：${from}`); const src = { ...SRC, [file]: SRC[file].replace(from, () => to) }; let red = false; for (const rule of [workerRules, uploadRules, movingRules, preloadRules]) { try { await Promise.race([rule(src), new Promise((_, no) => setTimeout(() => no(new Error('卡住')), 4000))]); } catch { red = true; break; } } if (!red) alive.push(`${file}「${from}」→「${to}」`); }
   await tick(); process.removeAllListeners('unhandledRejection'); for (const f of kept) process.on('unhandledRejection', f);
   same(alive, [], '活下來的');
 });
