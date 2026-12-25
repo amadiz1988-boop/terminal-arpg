@@ -61,7 +61,7 @@ export function kafraSurface(controller,manifest,{title='倉庫',quiet=false,lea
   const refresh=create('button','lg-rim','核對'),check=create('button','lg-rim','檢查交易結果'),bar=create('div','kafra-state');refresh.type=check.type='button';bar.append(notice,refresh,check);
   // G8L-287 A: one key per storage with its use, and the list shows the chosen one only (user, 12/25). Hidden while there is only the main one. The portable storage gets
   // its page when chosen (controller.selectPage); the World Tree window has them all.
-  const breakdown=create('div','kafra-pages');let shown=0;breakdown.setAttribute('role','group');breakdown.setAttribute('aria-label','選擇倉庫');
+  const breakdown=create('div','svc-chips kafra-pages');let shown=0;breakdown.setAttribute('role','group');breakdown.setAttribute('aria-label','選擇倉庫');
   const pageOf=()=>controller.selectPage?controller.page:storages().some(s=>s.storId===shown)?shown:0;
   const choosePage=storId=>{if(parts.WITHDRAW.queue.running||storId===pageOf())return;if(controller.selectPage)void controller.selectPage(storId);else{shown=storId;paint();}};
   const blocked=()=>controller.busy||Boolean(controller.pending)||Boolean(controller.staleSnapshot)||!controller.snapshot?.available||!controller.snapshot?.consistent||controller.state==='UNCERTAIN';
@@ -87,7 +87,7 @@ export function kafraSurface(controller,manifest,{title='倉庫',quiet=false,lea
     breakdown.hidden=side!=='WITHDRAW'||!snapshot?.consistent||storages().length<2;
     if(!breakdown.hidden){
       const places=storages();while(breakdown.children.length>places.length)breakdown.lastChild.remove();
-      while(breakdown.children.length<places.length){const key=create('button','lg-rim');key.type='button';key.addEventListener('click',()=>choosePage(Number(key.dataset.storId)));breakdown.append(key);}
+      while(breakdown.children.length<places.length){const key=create('button');key.type='button';key.addEventListener('click',()=>choosePage(Number(key.dataset.storId)));breakdown.append(key);}
       places.forEach((place,i)=>{const key=breakdown.children[i];key.dataset.storId=place.storId;key.textContent=`${place.storId?`擴充倉 ${place.storId}`:'主倉'}・${place.usedSlots}/${place.capacity}`;
         key.setAttribute('aria-pressed',String(place.storId===pageOf()));key.disabled=running||controller.busy||Boolean(controller.pending);});
     }

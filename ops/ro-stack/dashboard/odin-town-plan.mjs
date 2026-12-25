@@ -54,6 +54,26 @@ export function createTown(data) {
     const p = trace(P, b[o] >> 5), steps = p.len * c.gait / c.beat, whole = Math.max(1, Math.round(steps));
     return g.line = { k: 1, t0: g.t, t1: g.t + lasts(p.len, c.ms), p, a: 0, b: p.len, ms: c.ms, fit: whole / steps * (c.pace ?? 1), hop: c.hop ? p.len / whole : 0, out: Boolean(out), in: Boolean(into) };
   }
+  // 出門旅行的人（data.travel，總表 scripts/town-life/travel.json）：這幾段時間住在這座城。時間到了，等平常那一圈走到固定的那一刻，改走出城那一趟；回來也一樣。
+  // 什麼時候換只由伺服器時刻算出來，所以任何一支手機、不管何時打開，答案都一樣
+  const trips = new Map(); for (const r of data.travel?.who ?? []) { const [leave, arrive] = agents.slice(r.at, r.at + 2), lap = agents.find(a => a.p === r.p); leave.i = arrive.i = lap.i; leave.rank = arrive.rank = lap.rank; trips.set(lap, { ...r, leave, arrive, known: new Map(), lo: Infinity, hi: -Infinity, who: null }); }
+  if (data.travel) agents.length = data.travel.who[0].at; // agents 只留平常那一圈：一人一個
+  function reach(ms, u) { // ms 之後，劇本第一次走到 u 是哪一刻（劇本一秒最多走 1.5 秒，照 1.65 估就不會走過頭）
+    let left = (u - scriptTime(data.map, T, ms) + T) % T;
+    while (left > 0.5) { const step = left / 1.65, a = scriptTime(data.map, T, ms); ms += step; left -= (scriptTime(data.map, T, ms) - a + T) % T; }
+    return ms;
+  }
+  function now(a, ms) { // 這一刻該照哪一份走：平常那一圈、出城、進城；不在這座城回 null
+    const r = trips.get(a); if (!r || (ms >= r.lo && ms < r.hi)) return r ? r.who : a;
+    const C = data.travel.cycle * 60000, n = Math.floor((ms - GAME_EPOCH) / C), L = []; r.lo = -Infinity; r.hi = Infinity; r.who = null;
+    for (const m of [n - 1, n, n + 1]) for (const [from, to] of r.stays) {
+      const k = m * C + from * 60000; if (!r.known.has(k)) { const o = GAME_EPOCH + k, e = o + ((to - from) * 60000 + C) % C, i = reach(o, r.arrive.phase), q = reach(e, r.leave.phase); r.known.set(k, [[i, r.arrive], [reach(i + 1000, (r.arrive.phase + r.ms[1]) % T), a], [q, r.leave], [reach(q + 1000, (r.leave.phase + r.ms[0]) % T), null]]); }
+      L.push(...r.known.get(k));
+    }
+    for (const [t, who] of L.toSorted((x, y) => x[0] - y[0])) { if (t <= ms) { r.lo = t; r.who = who; } else { r.hi = t; break; } }
+    for (const k of r.known.keys()) if (k < (n - 2) * C) r.known.delete(k);
+    return r.who;
+  }
   const local = (a, u) => (u - a.phase + T) % T;
   function trip(a, t) { // 最近出發的是第幾趟（-1＝還沒出門）
     let k = a.k; const L = a.trips;
@@ -109,5 +129,5 @@ export function createTown(data) {
     if (!b && node.d !== undefined && r('turn', 100) < 40) { const [dx, dy] = STEP[(node.d + [2, 6, 4][r('way', 3)]) % 8]; L.push({ wait: 800, who: a[0], look: [a[1] + dx * 3, a[2] + dy * 3] }); } // 一個人看東西：偶爾轉頭看看別處
     return L;
   }
-  return { data, T, agents, seats, nodes, where, distance, chat, rains: ms => rains(data.map, segmentAt(ms)), time: ms => scriptTime(data.map, T, ms), line, gate, slot: (n, ms) => Math.floor((ms + n * 977) / PLAN.slot), slotAt: (n, slot) => slot * PLAN.slot - n * 977 };
+  return { data, T, now, agents, seats, nodes, where, distance, chat, rains: ms => rains(data.map, segmentAt(ms)), time: ms => scriptTime(data.map, T, ms), line, gate, slot: (n, ms) => Math.floor((ms + n * 977) / PLAN.slot), slotAt: (n, slot) => slot * PLAN.slot - n * 977 };
 }

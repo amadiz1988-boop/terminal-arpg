@@ -1444,6 +1444,9 @@ function pageUncovered() {
   renderNativeLogFreshness(); payHall();
   void Promise.resolve(heimdallMedia?.resume()).then(() => window.ServiceEntryContext?.film(true));
 }
+// G8L-211 主角橫幅（hero-card.mjs）：臉、名字、那句話；載不到就回 null，打招呼照樣用小泡泡和按鈕列
+const loadHeroCard = () => Promise.all([import('./hero-card.mjs'), fetch('/hero-faces.json').then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))), import('./service-shell.mjs').then(({ loadStyle }) => loadStyle('/hero-card.css'))])
+  .then(([{ mountHeroCard }, faces]) => mountHeroCard({ faces, home: () => document.querySelector('.odin-explore') })).catch(error => { console.warn('Hero card unavailable', error); return null; });
 function loadOdinExplore() {
   // G8L-211 W3 (odin-fullscreen.mjs): the fully open eye's full-screen button, turn buttons, photo and video of Legacy's canvas.
   odinFullscreenLoad ??= import('./odin-fullscreen.mjs').then(({ createOdinFullscreen }) => createOdinFullscreen({ win: $('#log')?.closest('.combat-window'),
@@ -1461,6 +1464,11 @@ function loadOdinExplore() {
     odinExplore.update(odinExploreField);
     odinExplore.room(odinInRoom, ROOM_STICK_TEXT);
     odinExplore.mapLoading(odinMapLoading);
+    // G8L-211 NPC 主動打招呼（odin-greet-bar.mjs）：城裡會生活的 NPC 跑來說一句話，玩家回一個表情；只在這支手機演
+    void Promise.all([import('./odin-greet-bar.mjs'), loadOdinRblStage(), loadHeroCard()]).then(([{ mountGreetBar }, stage, card]) => { if (stage?.greet) mountGreetBar({ card, attach: stage.greet, send: key => void globalThis.ChatEmotes?.picker?.send(key),
+      chat: { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, open: async options => (await import('./odin-npc-chat.mjs')).openNpcChat({ ...options, voiceMs: chatCapabilities?.npcChat?.voiceMs, // G8L-211 和 NPC 聊天
+        post: (body, headers) => api('/api/social/npc', { ...appCommandScope(Number(lastState?.character?.charId)), method: 'POST', headers: headers ?? { 'content-type': 'application/json' }, body: headers ? body : JSON.stringify(body) }) }) },
+      allowed: () => odinExploreField?.allowed === true && !odinInRoom && !odinMapLoading && !odinRblStage?.drone?.() }); }).catch(error => console.warn('Odin greeting unavailable', error));
   }).catch(error => { odinExploreLoad = null; console.warn('Odin explore unavailable', error); });
 }
 // G8L-211 explore minimap (odin-minimap.mjs): Legacy's MiniMap in the eye's top-left corner while fully open, drawn in the stage's frame; the map
@@ -2835,11 +2843,10 @@ const lootEmptyPlaceholder = Object.freeze({ name: '尚未撿取物品', amount:
 function setLoot(items) {
   if (globalThis.hallOwed?.('loot', () => setLoot(items))) return;
   if (Number.isFinite(items)) { // farm.pickups counts successful floor pickups, not item kinds/amounts.
-    $('#itemKinds').textContent = '—'; $('#lootTotal').textContent = `${items} 次`;
+    $('#lootTotal').textContent = `${items} 次`;
     const label = document.createElement('span'), row = document.createElement('div');
     label.textContent = `已撿取 ${items} 次`; row.append(label); $('#lootSummary').replaceChildren(row); return;
   }
-  $('#itemKinds').textContent = items.length;
   $('#lootTotal').textContent =
     `${items.reduce((sum, item) => sum + item.amount, 0)} 件`;
   $('#lootSummary').replaceChildren(
@@ -4196,7 +4203,8 @@ function applyStateBody(incoming) {
     ['#baseExpGained', state.baseExpGained]])
     if (Number.isFinite(Number(value)) && value !== null && value !== '')
       write(selector, selector === '#kills' ? Number(value) : Number(value).toLocaleString());
-  write('#deaths', '—'); // no Native deaths counter yet: always a dash
+  const deaths = state.derived?.cycles?.death; // 伺服器推送的這次掛機死亡次數（開始掛機歸零）
+  if (Number.isFinite(deaths)) write('#deaths', deaths);
   write('#duration', duration(state.startedAt, state.endedAt, state.derived?.farmUpMs));
   setCharacter(state.character, state.derived);
   if (statCommandQueue.length) void reconcilePendingStatCommands();

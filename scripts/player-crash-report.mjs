@@ -92,11 +92,12 @@ export function main(argv, { print = console.log, now = Date.now() } = {}) {
     const taps = []; each('strike', (r, l) => { if (l.isTest !== true && l.testUa !== true) taps.push(r.tap); return `${r.snd ?? '沒有內容'}${r.tap ? `｜${r.tap}` : ''}`; });
     for (const line of tapReport(taps)) print(line); return 0;
   }
-  const pack = r => (r.bake === undefined && r.astc === undefined ? '' : `、光影${r.bake ? '新' : '舊'}、貼圖${r.astc ? '新' : '舊'}`); // R120 起才有
+  const heat = r => (r.cut === undefined ? '' : `${r.full === 0 ? '' : `、圓鈕${r.keys ? '新' : '舊'}`}、玻璃${r.dry ? '新' : '舊'}、地圖 ${r.cut} 刀`); // 12/25 變熱三樣，真的用到哪一種
+  const pack = r => (r.bake === undefined && r.astc === undefined ? '' : `、光影${r.bake ? '新' : '舊'}、貼圖${r.astc ? '新' : '舊'}`) + heat(r); // R120 起才有
   if (argv.includes('--level')) return each('level', r => `開頁後 ${r.up ?? '?'} 秒 ${r.map ?? '地圖不明'}（${MODE[r.mode] ?? '模式不明'}${r.full ? '、全螢幕' : ''}${r.look ? '、抬頭' : ''}）第 ${r.was ?? '?'} → ${r.lv ?? '?'} 級：${WHY[r.step] ?? r.step ?? '原因不明'}，平均 ${r.avgMs ?? '?'} 毫秒${r.main ? `（主程式 ${r.main}）` : ''}，${r.load ? '還在載圖' : '沒在載圖'}，怪 ${r.mobs ?? '?'} 隻${pack(r)}`);
   if (argv.includes('--fxprobe')) return each('fxprobe', r => { const lab = decodeLab(r.fx); return (lab ? explainLab(lab) : explain(decode(r.fx))).join('\n   '); });
   if (argv.includes('--skip')) return each('skip', r => `${r.map ?? '地圖不明'}：跳過 ${r.msg ?? '內容不明'}`);
-  if (argv.includes('--warm')) return each('warm', (r, l) => { const all = l.rows.filter(x => x.kind === 'warm'); return all[0] === r ? all.map(x => `第 ${Math.round((x.up ?? 0) / 60)} 分鐘止 ${x.map ?? '地圖不明'}：平均 ${x.avgMs ?? '?'} 毫秒、60 格 ${x.d16 ?? 0}%、主程式 ${x.main ?? '?'}`).join('｜') : null; });
+  if (argv.includes('--warm')) return each('warm', (r, l) => { const all = l.rows.filter(x => x.kind === 'warm'); return all[0] === r ? all.map(x => `第 ${Math.round((x.up ?? 0) / 60)} 分鐘止 ${x.map ?? '地圖不明'}${heat(x)}：平均 ${x.avgMs ?? '?'} 毫秒、60 格 ${x.d16 ?? 0}%、主程式 ${x.main ?? '?'}`).join('｜') : null; });
   if (argv.includes('--pace')) return each('pace', r => `${r.map ?? '地圖不明'}（${MODE[r.mode] ?? '模式不明'}${r.full ? '、全螢幕' : ''}${r.look ? '、抬頭' : ''}，怪 ${r.mobs ?? '?'} 隻、第 ${r.lv ?? '?'} 級${pack(r)}）${r.n ?? '?'} 格：60 格 ${r.d16 ?? 0}%、30 格 ${r.d33 ?? 0}%、20 格 ${r.d50 ?? 0}%、更慢 ${r.d99 ?? 0}%；平均 ${r.avgMs ?? '?'} 毫秒、主程式 ${r.main ?? '?'}；最慢 ${r.worstMs ?? '?'}（${causeText(r.why)}${r.wMain === undefined ? '' : `；那格主程式 ${r.wMain}`}）`);
   const recent = crashes.filter(c => timeOf(c) >= now - days * 86400000), lines = report(recent, readRestarts(dir));
   print(lines.length ? `最近 ${days} 天真人疑似當機 ${recent.length} 次：` : `最近 ${days} 天沒有真人疑似當機`);

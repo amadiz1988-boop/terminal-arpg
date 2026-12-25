@@ -66,6 +66,8 @@ import {parseRefineReceipt, parseRefineTenReceipt, validateRefineIntent} from '.
 import {CHAT_ACTIONS, GLOBAL_CHAT_ACTION, enabledChatActions, globalChatCapability, guildChatCapability, partyChatCapability, publicChatCapability, whisperChatCapability} from './dashboard/public-chat-contract.mjs';
 import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
+import { createNpcChat } from './npc-chat.mjs';
+import npcChatPeople from './npc-chat-people.json' with { type: 'json' };
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {attachServiceWindowPush} from './persistent-agent/service-window-push.mjs';
 import {portablePayload, portableWindow, PORTABLE_MOVED} from './persistent-agent/portable-window.mjs';
@@ -3237,6 +3239,10 @@ const voiceMessages = createVoiceMessageService({ sql, decodeHexText, voiceRoot,
   enforceSocialRateLimit, readPublicChatCapability, queueOwnershipCommand, randomUUID, json, securityHeaders,
   fs: { writeFile, unlink, readFile, mkdir }, runtimeMode });
 await voiceMessages.init();
+// G8L-211 和世界樹的 NPC 聊天：少了金鑰、私有規則檔或總開關就是關閉，不影響開機
+const npcChat = await createNpcChat({ dir: join(runtime, 'npc-chat'), people: npcChatPeople,
+  send: (account, data) => stateSseBroker.publishNpcChat(Number(account.characterId), Number(account.accountId), data),
+  player: account => [`跟你說話的冒險者：${resolveJobName(account.classId) ?? '初心者'}，等級 ${Number(account.baseLevel) || 1}`] });
 await sql(`START TRANSACTION;
 INSERT INTO inventory (char_id,nameid,amount,equip,identify)
 SELECT c.char_id,7060,30,0,1
@@ -4870,7 +4876,7 @@ function pushedChatCapabilities(account) {
     partyText: capability.party, privateText: capability.whisper, globalText: capability.global, guildText: capability.guild,
     emotion: emotionCapability(capability), voice: voiceMessages.outbound(capability),
     voiceMaxDurationMs: voiceMessages.config.maxDurationMs,
-    voiceRecorder: {audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes},
+    voiceRecorder: {audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes}, npcChat: npcChat.capability(),
   };
 }
 async function readPublicChatCapability(account) {
@@ -6582,8 +6588,8 @@ async function handleDashboardRequest(request, response) {
       const combat = await combatSseRollout.read({ force: true });
       const itemIndexVersion = reloadRoAssetIndexes();
       await assetVersions.scan();
-      const policy = await rolloutGate.reload();
-      return json(response, 200, { ok: true, stateSse, combat, itemIndexVersion, rolloutRevision: policy?.revision ?? null });
+      const policy = await rolloutGate.reload(), chat = await npcChat.reload();
+      return json(response, 200, { ok: true, npcChat: chat, stateSse, combat, itemIndexVersion, rolloutRevision: policy?.revision ?? null });
     }
     if (url.pathname === '/api/internal/health') {
       if (!loopbackRequest(request))
@@ -7320,7 +7326,7 @@ async function handleDashboardRequest(request, response) {
           emotion: emotionCapability(capability), // G8L-239
           voice: voiceMessages.outbound(capability),
           voiceMaxDurationMs: voiceMessages.config.maxDurationMs, // G8L-244: from config/voice-limits.json
-          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes },
+          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes }, npcChat: npcChat.capability(),
         },
       });
     }
@@ -7334,6 +7340,10 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       return voiceMessages.handleUpload(account, request, response);
+    }
+    if (url.pathname === '/api/social/npc' && request.method === 'POST') {
+      const { status, body } = await npcChat.handle(account, request, { requestBody, requestBinary });
+      return json(response, status, body);
     }
     if (url.pathname.startsWith('/api/social/') && account.characterId &&
         (await voiceMessages.handle(url, request, response, account))) return;

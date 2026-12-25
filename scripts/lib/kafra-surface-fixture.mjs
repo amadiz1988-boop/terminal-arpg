@@ -35,7 +35,7 @@ export function mountKafraSurface(controller, {typeOf = () => 'Healing', nameOf 
     window: {roAssetResolver: {resolveItemAsset: row => ({type: typeOf(row), slots: 1})}}, displayItem: row => ({...row, name: nameOf(row)}), lateNames: () => () => {}});
   const scene = mount(controller, {}), all = nodesOf(scene); controller.update = (...args) => scene.render(...args);
   const side = operation => { all.find(e => e.dataset.view === operation).handlers.click(); return lists[operation === 'DEPOSIT' ? 0 : 1]; };
-  const breakdown = all.find(e => e.className === 'kafra-pages');
+  const breakdown = all.find(e => /\bkafra-pages\b/.test(e.className));
   // Every row of both sides as the player finds it; `disabled`: it cannot be sent now.
   const rows = (operation = null) => (operation ? [operation] : ['DEPOSIT', 'WITHDRAW']).flatMap(op => { const list = side(op), keys = breakdown.hidden ? [null] : breakdown.children; // one storage at a time: each chosen in turn
     return keys.flatMap(key => { key?.handlers.click(); return list.lines.map(line => ({operation: op, storId: line.storId, amount: line.quantity, group: line.group, tag: line.tag,

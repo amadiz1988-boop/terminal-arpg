@@ -22,7 +22,7 @@ try {
   // ?bed：地面全紅。左邊一張有洞的海報和「後面才畫的牆」同一平面（牆在名單裡，照原本先後）；右邊草地（沒洞）上 0.004 格放有洞的花——普隆德拉噴水池旁的花圃：花原本先畫，邊緣半透明那一圈會混到底下的地面
   const BED = location.search === '?bed', tint = (color, holed = false) => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 64; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = holed && (x + y * 3) % 5 === 0 ? 'rgb(255,0,255)' : color; g.fillRect(x * 8, y * 8, 8, 8); } return c.toDataURL(); };
   const bed = () => { const flat = (x0, z0, x1, z1, y) => [[x0, z0, 0, 0], [x1, z0, 1, 0], [x1, z1, 1, 1], [x1, z1, 1, 1], [x0, z1, 0, 1], [x0, z0, 0, 0]].flatMap(([x, z, u, v]) => [x, y, z, 0, -1, 0, u, v, 1]), parts = [flat(58, 38, 70, 50, -9), flat(58, 38, 70, 50, -9), flat(60, 60, 68, 68, -9.004), flat(58, 58, 70, 70, -9)]; return { buffer: new Float32Array(parts.flat()), infos: ['poster.bmp', 'GLST-cstle7_1.bmp', 'flower.bmp', 'soil.bmp'].map((n, i) => ({ filename: 'data/texture/'.replaceAll('/', String.fromCharCode(92)) + n, vertOffset: i * 6, vertCount: 6 })) }; };
-  if (location.search !== '?off') Object.assign(C.MAP, { first: true, plain: true, top: true }); // 三刀的開關（odin-map-chunks.mjs MAP），上線預設都關
+  { const on = location.search !== '?off'; Object.assign(C.MAP, { first: on, plain: on, top: on }); } // 三刀的開關（odin-map-chunks.mjs MAP）
   Client.loadFile = (path, ok) => ok(paint(path.endsWith('a.bmp') ? 11 : 12)); // 會動的模型自己要貼圖
   const fresh = () => { const G = { ...L.packGround(L.clientCut(T.ground()), { textures: ['a', 'b'], lightmap: { count: 4 }, width: T.W / 2, height: T.H / 2 }), width: T.W / 2, height: T.H / 2, textures: [paint(1, 64, 64, FRONT), paint(2, 64, 64, FRONT)], lightmap: new Uint8Array(16 * 16 * 4).map((_, i) => (i % 4 === 3 ? 120 + (i * 7) % 130 : (i * 3) % 40)), lightmapSize: 4, tileColor: new Uint8Array(T.W * T.H).map((_, i) => (FRONT && i % 4 === 3 ? 255 : 200 + (i * 13) % 56)), shadowMap: null, waterMesh: T.water() }, m = BED ? bed() : T.models(); if (BED) G.textures = [tint('rgb(220,0,0)'), tint('rgb(220,0,0)')]; G.meshVertCount = G.index.length; G.waterVertCount = G.waterMesh.length / 5; m.infos.forEach((x, i) => { x.texture = BED ? tint(['rgb(240,240,240)', 'rgb(40,60,220)', 'rgb(240,240,240)', 'rgb(0,170,0)'][i], i % 2 === 0) : paint(i, T.SHEETS[i][1], T.SHEETS[i][2], FRONT && (i < 5 || i === 7)); }); /* 第 7 批：貼圖沒洞、但是半透明的 */ return { G, m }; };
   async function world(tag, cut) { // 一個版本：自己的畫布、自己的模組
@@ -97,7 +97,7 @@ async function bedRules() {
   if (r.error) throw new Error(r.error); const { tie, poster, wall, first, leak, error } = r.bed; assert.deepEqual([first, error], [2, 0], '草地真的先畫了');
   assert.deepEqual([tie, poster, wall], [0, 0, 84 * 84], '同一平面：牆照原本的先後後畫，把海報整張蓋掉，一個像素都不變'); assert.ok(leak[0] > 100, `對照：照舊的先後，花的邊緣會混到底下的紅地（${leak[0]} 點）`); assert.equal(leak[1], 0, `沒洞的先畫：花的邊緣混到的是草地，不漏紅（${leak[1]} 點）`); return leak;
 }
-async function rules(kind = '') { // kind：''＝三刀都開；front＝都開、照沉浸的先後畫；off＝都關（上線預設）
+async function rules(kind = '') { // kind：''＝三刀都開；front＝都開、照沉浸的先後畫；off＝都關（?map=old）
   const front = kind === 'front', on = kind !== 'off';
   const page = await browser.newPage(); let r;
   try { await page.goto(base + (kind && `?${kind}`)); await page.waitForFunction(() => window.__out?.done, null, { timeout: 120000 }); r = await page.evaluate(() => window.__out); } finally { await page.close(); }
@@ -120,7 +120,7 @@ async function rules(kind = '') { // kind：''＝三刀都開；front＝都開�
 }
 test('FPS-8 切塊＋貼圖疊：每一格和原廠逐像素相同，送的點與筆數變少', { timeout: 150_000 }, async () => { const r = await rules(); console.log(r.points.join('｜'), `｜遮擋 ${r.hit}／24 格有擋到`); });
 test('FPS-9：沒洞的房子先畫、再畫地面與天空、最後才是有洞的，畫面一樣', { timeout: 150_000 }, async () => { await rules('front'); });
-test('三刀都關（上線預設）：每一格和原廠逐像素相同，不多編程式', { timeout: 150_000 }, async () => { await rules('off'); });
+test('三刀都關（?map=old）：每一格和原廠逐像素相同，不多編程式', { timeout: 150_000 }, async () => { await rules('off'); });
 
 test('沒洞的先畫：同一平面的照原本先後；花圃（花在草地上 0.004 格）邊緣混到草地、不漏出底下的地面', { timeout: 150_000 }, async () => { const [was, now] = await bedRules(); console.log(`花圃邊緣漏出地面的點：${was} → ${now}`); });
 
