@@ -8,6 +8,7 @@ import { isAppearanceStaticPath, representation } from './appearance-static.mjs'
 const readonlyCatalogs = new Set([
   '/ro/client/showcase/manifest.json', '/ro/data/skill-trees.json', '/ro/data/map-info.json',
   '/skill-tree-layouts.json', '/skill-ui-assets.json',
+  '/ro/data/town-faces.json', // names the residents' hashed portraits: the entry's cache kept the last release's list for up to an hour
 ]);
 
 // A client file whose name carries its own content hash never changes under that name: name.<16 hex of sha256>.ext (card art, town service,
@@ -33,7 +34,7 @@ export function serveStaticContent(pathname, target, content, response, request,
   const cacheableCode =
     (!pathname.startsWith('/admin/') && !pathname.startsWith('/ro/') &&
       ['.js', '.mjs', '.css'].includes(extension));
-  const catalog = readonlyCatalogs.has(pathname) || pathname.startsWith('/ro/data/map-info/') || (cacheableCode && !/[?&]v=[0-9a-f]{16}(?:&|$)/.test(request.url ?? ''));
+  const catalog = readonlyCatalogs.has(pathname) || pathname.startsWith('/ro/data/map-info/') || pathname.startsWith('/ro/data/town-locals/') || (cacheableCode && !/[?&]v=[0-9a-f]{16}(?:&|$)/.test(request.url ?? ''));
   const headers = {
     'content-type': mime[extension] ?? 'application/octet-stream',
     'cache-control': staticCacheControl(pathname, cacheableCode, catalog),
