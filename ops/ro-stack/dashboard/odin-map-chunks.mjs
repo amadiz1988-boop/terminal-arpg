@@ -149,13 +149,13 @@ export function groundOpaque(gl, draw, Models, args) {
 }
 // 地圖的三刀，各自能開關（中控 12/24 新規矩：會影響畫圖順序的刀要能單獨開關、在手機上分開量；省力玻璃電腦上變快、手機反而慢 0.9～4.6 毫秒）：
 //   first＝完全沒洞的房子先畫，再畫地面與天空；plain＝沒洞的房子、地面換成不會丟點的那一份著色器；top＝俯視時鏡頭裡的地面全都不透明，也照沉浸那一套畫（房子先畫、不會丟點在俯視要一起開才有）
-// 三刀都先關著，等手機量過再開（改這裡的預設：q 沒有值時當成 'new'）。網址 ?map=new 全開、?map=old 全關、?map=first,plain 只開這幾刀，記在這支裝置上，之後不用再加（同 odin-glass.mjs leanChoice）；執行中也能直接改（gfx.map，不必重開頁），下一格就換過去
+// 三刀預設全開（使用者 12/25）。網址 ?map=old 全關、?map=new 全開、?map=first,plain 只開這幾刀，記在這支裝置上，之後不用再加（同 odin-glass.mjs leanChoice）；執行中也能直接改（gfx.map，不必重開頁），下一格就換過去
 const KNIVES = ['first', 'plain', 'top'];
 export function mapChoice(search = globalThis.location?.search ?? '', store = null) {
   let q = null; const on = v => (v === 'new' ? KNIVES : (v ?? '').split(',').filter(k => KNIVES.includes(k)));
   try { q = new URLSearchParams(search).get('map'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
   try { if (q === 'old' || on(q).length) store.setItem('g8l-map', q); else q = store.getItem('g8l-map'); } catch { /* 存不了：只照網址 */ }
-  return Object.fromEntries(KNIVES.map(k => [k, on(q).includes(k)]));
+  return Object.fromEntries(KNIVES.map(k => [k, on(q ?? 'new').includes(k)]));
 }
 export const MAP = mapChoice();
 // 一格的地面（odin-gfx.mjs 每格叫）。opaque：沉浸，或俯視但鏡頭裡的地面全都不透明（Ground.g8lClear；主要地圖九成以上的地方都是，只有地圖最外圈不是）→ 照上面那套；其他照原廠混色。

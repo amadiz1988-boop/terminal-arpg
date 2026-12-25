@@ -287,6 +287,14 @@ export class StateSseBroker {
     }
   }
 
+  // G8L-211 NPC chat (npc-chat.mjs): one reply, only to this account's own viewer of its character.
+  publishNpcChat(characterId, accountId, npcChat) {
+    for (const viewer of this.byCharacter.get(characterId) ?? []) {
+      if (!viewer.delta || viewer.closed || viewer.accountId !== accountId) continue;
+      this.write(viewer, encodeSseEvent({event: 'social', data: {v: 1, t: 'social', cid: characterId, characterId, npcChat}}));
+    }
+  }
+
   // Index by character: one frame visits only its viewers, with no global fan-out.
   publish(event) {
     if (event.type === 'released') return; // Local cache lifecycle, never a Native wire frame.

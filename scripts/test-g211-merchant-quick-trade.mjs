@@ -1,7 +1,7 @@
 // G8L-211: the merchant in the shared service frame (merchant-frozen-ui.mjs), in a browser.
 // 販賣 (user, 12/24) is the list shared with the storage: it replaced the bag window, its quantity box and its 多選. Native without batchMax takes one row per
 //     command, so the ticked rows go out one confirmed trade after another; a refusal stops the rest and is told in the list.
-// 購買: a non-stackable offer double-clicked opens the purchase question (quantity 1); a stackable offer keeps the quantity flow.
+// 購買 is 「＋」 since 12/25: test-g211-shop-plus.mjs.
 // The controller is a fake (records submissions, confirms, then pushes the bag); no Native, DB or Production transport.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -112,23 +112,6 @@ for (const viewport of VIEWPORTS) {
       {operation: 'SELL', itemId: 2609, inventoryIndex: 3, quantity: 1}, {operation: 'SELL', itemId: 1505, inventoryIndex: 4, quantity: 1},
       {operation: 'SELL', itemId: 501, inventoryIndex: 6, quantity: 12}]);
     await page.locator('.trade-note', {hasText: '已賣'}).waitFor();
-    assert.deepEqual(errors, []);
-    await context.close();
-  });
-
-  test(`U4 ${viewport.name}: a non-stackable offer double-clicked in Buy opens the purchase confirm; a stackable one does not`, {timeout: 60_000}, async () => {
-    const {page, context, errors} = await open(viewport);
-    await page.locator('.town-service-trade-row', {hasText: '紅色藥水'}).dblclick();
-    assert.equal(await page.getByRole('dialog').count(), 0, 'stackable offers keep the quantity flow');
-    await page.locator('.town-service-trade-row', {hasText: '骷髏戒指'}).dblclick();
-    const dialog = page.getByRole('dialog', {name: '確認購買'});
-    await dialog.waitFor();
-    assert.match(await dialog.textContent(), /骷髏戒指 ×1/);
-    assert.match(await dialog.textContent(), /7,500 Zeny/);
-    await shot(page, `u4-${viewport.name}-buy-confirm`);
-    await dialog.getByRole('button', {name: '確定購買'}).click();
-    await page.waitForFunction(() => window.submissions.length === 1);
-    assert.deepEqual((await submissions(page)).map(({gen, ...s}) => s), [{operation: 'BUY', itemId: 2609, inventoryIndex: null, quantity: 1}]);
     assert.deepEqual(errors, []);
     await context.close();
   });

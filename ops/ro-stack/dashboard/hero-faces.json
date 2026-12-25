@@ -1,0 +1,287 @@
+{
+ "19000": {
+  "name": "路西安",
+  "mob": 22280,
+  "color": "#2f7bea",
+  "hi": "哇，打怪算我一份！",
+  "lose": "好痛！你很強耶！",
+  "after": "欸，要不要聊一下？",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr01",
+   "surprise": "expr11",
+   "shy": "expr10",
+   "angry": "expr07",
+   "sad": "expr08",
+   "sleepy": "expr03",
+   "effort": "expr02",
+   "yield": "expr05"
+  }
+ },
+ "19001": {
+  "name": "波里斯",
+  "mob": 22281,
+  "color": "#5f5bc4",
+  "hi": "……別擋路。",
+  "lose": "……是我輸了。",
+  "after": "我再待一下。",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr02",
+   "surprise": "expr05",
+   "shy": "expr04",
+   "angry": "expr03",
+   "sad": "expr06",
+   "sleepy": "expr01",
+   "effort": "expr03",
+   "yield": "expr06"
+  }
+ },
+ "19002": {
+  "name": "麥克斯明",
+  "mob": 22282,
+  "color": "#c9532f",
+  "hi": "來啊，誰怕誰！",
+  "lose": "可惡，再比一次！",
+  "after": "服了，坐下來聊聊？",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr01",
+   "surprise": "expr04",
+   "shy": "expr09",
+   "angry": "expr02",
+   "sad": "expr08",
+   "sleepy": "expr05",
+   "effort": "expr07",
+   "yield": "expr06"
+  }
+ },
+ "19003": {
+  "name": "希培林",
+  "mob": 22283,
+  "color": "#e8452f",
+  "hi": "看好了，這招很快。",
+  "lose": "唉，疼疼疼……",
+  "after": "輸了，聊兩句吧。",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr07",
+   "surprise": "expr06",
+   "shy": "expr01",
+   "angry": "expr04",
+   "sad": "expr08",
+   "sleepy": "expr02",
+   "effort": "expr05",
+   "yield": "expr03"
+  }
+ },
+ "19005": {
+  "name": "蘭吉艾",
+  "mob": 22289,
+  "color": "#5aaedb",
+  "hi": "請多指教。",
+  "lose": "……受教了。",
+  "after": "方便聊幾句嗎？",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr06",
+   "surprise": "expr05",
+   "shy": "expr04",
+   "angry": "expr10",
+   "sad": "expr07",
+   "sleepy": "expr02",
+   "effort": "expr08",
+   "yield": "expr09"
+  }
+ },
+ "19006": {
+  "name": "伊扎克",
+  "mob": 22290,
+  "color": "#4358d8",
+  "hi": "讓我看看你的本事！",
+  "lose": "哈，輸得痛快！",
+  "after": "好身手！歇一下？",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr01",
+   "surprise": "expr06",
+   "shy": "expr02",
+   "angry": "expr04",
+   "sad": "expr03",
+   "sleepy": "expr03",
+   "effort": "expr05",
+   "yield": "expr02"
+  }
+ },
+ "19007": {
+  "name": "美菈",
+  "mob": 22284,
+  "color": "#ee6a2c",
+  "hi": "讓姐姐陪你玩玩。",
+  "lose": "哎呀，大意了。",
+  "after": "陪姐姐聊聊？",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr02",
+   "surprise": "expr08",
+   "shy": "expr07",
+   "angry": "expr06",
+   "sad": "expr05",
+   "sleepy": "expr05",
+   "effort": "expr03",
+   "yield": "expr04"
+  }
+ },
+ "19008": {
+  "name": "蒂琪愛兒",
+  "mob": 22285,
+  "color": "#a68df0",
+  "hi": "蒂琪愛兒來囉！",
+  "lose": "嗚哇，好痛喔！",
+  "after": "你好厲害，陪我聊天！",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr01",
+   "surprise": "expr07",
+   "shy": "expr02",
+   "angry": "expr06",
+   "sad": "expr03",
+   "sleepy": "expr10",
+   "effort": "expr06",
+   "yield": "expr04"
+  }
+ },
+ "19009": {
+  "name": "伊絲萍",
+  "mob": 22286,
+  "color": "#dd2430",
+  "hi": "站好，這是命令！",
+  "lose": "不、不算！再來！",
+  "after": "准你跟我說話。",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr01",
+   "surprise": "expr21",
+   "shy": "expr05",
+   "angry": "expr20",
+   "sad": "expr03",
+   "sleepy": "expr06",
+   "effort": "expr07",
+   "yield": "expr04"
+  }
+ },
+ "19010": {
+  "name": "娜雅特蕾依",
+  "mob": 22287,
+  "color": "#4f77d2",
+  "hi": "……要開始了。",
+  "lose": "……你贏了。",
+  "after": "……想說什麼？",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr01",
+   "surprise": "expr03",
+   "shy": "expr04",
+   "angry": "expr06",
+   "sad": "expr07",
+   "sleepy": "expr05",
+   "effort": "expr02",
+   "yield": "expr05"
+  }
+ },
+ "19012": {
+  "name": "克蘿愛",
+  "mob": 22292,
+  "color": "#3b9a57",
+  "hi": "擋在我前面，想好了？",
+  "lose": "……這次不算。",
+  "after": "站那麼遠做什麼。",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr06",
+   "surprise": "expr02",
+   "shy": "expr04",
+   "angry": "expr09",
+   "sad": "expr03",
+   "sleepy": "expr07",
+   "effort": "expr08",
+   "yield": "expr05"
+  }
+ },
+ "19019": {
+  "name": "耶夫南",
+  "mob": null,
+  "color": "#5d7fa3",
+  "hi": "",
+  "lose": "",
+  "after": "路過而已。要聊嗎？",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr11",
+   "surprise": "expr09",
+   "shy": "expr02",
+   "angry": "expr10",
+   "sad": "expr08",
+   "sleepy": "expr05",
+   "effort": "expr06",
+   "yield": "expr07"
+  }
+ },
+ "19004": {
+  "name": "喬書亞",
+  "mob": 22288,
+  "color": "#4a6cc0",
+  "hi": "好戲才正要開始。",
+  "lose": "看來得改劇本了。",
+  "after": "中場休息，聊聊？",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr06",
+   "surprise": "expr03",
+   "shy": "expr04",
+   "angry": "expr08",
+   "sad": "expr07",
+   "sleepy": "expr12",
+   "effort": "expr09",
+   "yield": "expr05"
+  }
+ },
+ "19011": {
+  "name": "雅娜逸絲",
+  "mob": 22291,
+  "color": "#ee5f86",
+  "hi": "我、我也會戰鬥的！",
+  "lose": "嗚……輸掉了。",
+  "after": "那個……可以聊聊嗎？",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr01",
+   "surprise": "expr09",
+   "shy": "expr06",
+   "angry": "expr02",
+   "sad": "expr05",
+   "sleepy": "expr07",
+   "effort": "expr04",
+   "yield": "expr03"
+  }
+ },
+ "19013": {
+  "name": "貝雅",
+  "mob": 22293,
+  "color": "#9468d8",
+  "hi": "嘻嘻，找到你了。",
+  "lose": "好暈……不玩了。",
+  "after": "不打了，說說話嘛。",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr03",
+   "surprise": "expr04",
+   "shy": "expr07",
+   "angry": "expr05",
+   "sad": "expr06",
+   "sleepy": "expr13",
+   "effort": "expr09",
+   "yield": "expr12"
+  }
+ }
+}

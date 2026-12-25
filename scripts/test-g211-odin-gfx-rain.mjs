@@ -770,9 +770,8 @@ void test('odin-gfx 平衡器: 雨 ×幾成就畫幾成滴、雨量本身不動�
   knob.rain = knob.lamps = 1; const back = see(); assert.equal(back.lights, 1); assert.ok(Math.abs(back.drawn - full.drawn) <= 1 + Math.abs(back.amount - full.amount) * 1000 && warm() > 0.3);
 });
 
-void test('odin-gfx-glsl 雨 R4 水窪: 水位淹過起伏才是水；越斜看倒影越亮（Fresnel，真眼睛位置）；從上面看不是一灘黑影、也不是發亮的貼紙；外圈只泡濕變深', { timeout: 120000 }, async () => {
+void test('odin-gfx-glsl 雨 R4 水窪: 水位淹過起伏才是水；越斜看倒影越亮（Fresnel，真眼睛位置）；外圈只泡濕變深、往裡才反光（從上面看的樣子在 test-g211-odin-gfx-rain-fill.mjs）', { timeout: 120000 }, async () => {
   const base = { mode: 5, a: 0.8, bake: [255, 255, 128], c: [0.5, 0.45, 0.4], wet: 1 }, high = [0, 255, 0], mid = [0, 200, 0];
-  const night = { sun: [0.145, 0.139, 0.139], sky: [0.497, 0.56, 0.705], tint: [0.591, 0.653, 0.805] }, day = { sun: [0.327, 0.282, 0.222], sky: [0.553, 0.585, 0.656] }; // 普隆德拉 12/24 20:27 暴雨、12/22 19:09 下雨時真的送進著色器的數字
   const low = [60, -14, 0.5], flat = [60, -3, 0.5]; // 眼睛：看下去 13 度、3 度
   const cases = [
     { ...base, noise: high, pud: [0, 0, 0, 0] }, // 0 水位 0：沒有水窪（只有濕）
@@ -782,28 +781,16 @@ void test('odin-gfx-glsl 雨 R4 水窪: 水位淹過起伏才是水；越斜看�
     { ...base, noise: high, pud: [1, 0, 0, 0], eye: flat }, // 4 滿水位、很斜地看
     { ...base, noise: high, pud: [1, 0, 0, 0], sky: [0.02, 0.03, 0.06] }, // 5 夜（天空光很暗）
     { ...base, noise: [0, 178, 0], pud: [1, 0, 0, 0] }, // 6 滿水位的邊（起伏 0.698：半深）
-    { ...base, ...night, noise: high }, // 7 夜、濕地
-    { ...base, ...night, noise: high, pud: [1, 0, 0, 0] }, // 8 夜、同一處積水（雲影最暗的時候）
-    { ...base, noise: high, pud: [1, 0, 0, 0], eye: low }, // 9 滿水位、斜看 13 度
-    { ...base, ...night, noise: [255, 255, 0], pud: [1, 0, 0, 0] }, // 10 夜、雲影最亮的時候
-    { ...base, ...day, noise: high }, { ...base, ...day, noise: high, pud: [1, 0, 0, 0] }, { ...base, ...day, noise: [255, 255, 0], pud: [1, 0, 0, 0] }, // 11 雨天白天濕地、12 積水（雲影最暗）、13（最亮）
-    { ...base, ...day, noise: [0, 178, 0], pud: [1, 0, 0, 0] }, // 14 雨天白天、水邊泡濕的一圈
-    { ...base, ...day, noise: [0, 185, 0], pud: [1, 0, 0, 0] }, // 15 剛進水面（淺）
-    { ...base, ...day, noise: [0, 156, 0], pud: [1, 0, 0, 0] }, // 16 水邊外面一點
+    { ...base, noise: high, pud: [1, 0, 0, 0], eye: low }, // 7 滿水位、斜看 13 度
   ];
   const out = await runShade(cases), Y = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], same = (a, b) => a.every((v, k) => Math.abs(v - b[k]) <= 1 / 255);
   assert.ok(same(out[1], out[0]), `level 0.2 does not reach bump 0.78 ${out[1]} vs ${out[0]}`);
   assert.ok(!same(out[2], out[0]), `level 0.2 floods the highest bumps ${out[2]}`);
   assert.ok(out[3][2] / out[3][0] > out[0][2] / out[0][0] + 0.05, `puddle mirrors the (blue-grey) sky ${out[3]} vs ${out[0]}`);
-  assert.ok(Y(out[4]) > Y(out[9]) + 0.05, `grazing view reflects more (Fresnel) ${out[4]} vs ${out[9]}`);
+  assert.ok(Y(out[4]) > Y(out[7]) + 0.05, `grazing view reflects more (Fresnel) ${out[4]} vs ${out[7]}`);
   // 斜看（14.5 度以內）照 12/25 第一次重做的算式，一個數都沒動（中控：「夜裡草原現在那樣就很好，不要動」）：地面 ×0.32＋倒影 (天色 ×0.7×0.9＋0.03)×(0.45＋0.7×斜度³) 壓頂
-  for (const [i, eye] of [[4, flat], [9, low]]) { const fr = (1 + eye[1] / Math.hypot(59.5, eye[1])) ** 3, w = [0.38, 0.46, 0.6].map(x => (x * 0.63 + 0.03) * (0.45 + 0.7 * fr)), top = 1 + 0.3 * (w[0] + w[1] + w[2]); w.forEach((x, k) => assert.ok(Math.abs(out[i][k] - (out[0][k] * 0.32 + x / top)) <= 2 / 255, `slanted view unchanged ${out[i]}`)); }
+  for (const [i, eye] of [[4, flat], [7, low]]) { const fr = (1 + eye[1] / Math.hypot(59.5, eye[1])) ** 3, w = [0.38, 0.46, 0.6].map(x => (x * 0.63 + 0.03) * (0.45 + 0.7 * fr)), top = 1 + 0.3 * (w[0] + w[1] + w[2]); w.forEach((x, k) => assert.ok(Math.abs(out[i][k] - (out[0][k] * 0.32 + x / top)) <= 2 / 255, `slanted view unchanged ${out[i]}`)); }
   assert.ok(Y(out[5]) < Y(out[3]) - 0.05, `night sky: dim reflection ${out[5]} vs ${out[3]}`);
   // 12/25 使用者：「水窪很醜」（夜裡一塊發亮的淡藍貼紙、邊緣一刀切）。水面的圈改成只有雨打出來的雙環（odin-gfx-rain.mjs）：以前地面每個像素再算兩層小圈，占水窪一半以上的錢
   assert.ok(Y(out[6]) < Y(out[0]) - 0.02 && Y(out[6]) < Y(out[3]), `the rim is only soaked (darker than the wet ground and than the water) ${out[6]}`);
-  // 中控 12/25：「俯看像一灘黑影或油漬」→ 從上面看，水面比旁邊的濕地稍亮、偏冷，雲影飄到最暗最亮都一樣；也不能回到發亮的貼紙（以前夜裡是旁邊的兩倍亮）。深色只留外圈，最多暗一成七（上一版整片暗、最暗三成五）
-  for (const [n, wet, ...water] of [['night', 7, 8, 10], ['day', 11, 12, 13]]) for (const i of water) { const r = Y(out[i]) / Y(out[wet]); assert.ok(r > 1.03 && r < 1.5 && out[i][2] / out[i][0] > out[wet][2] / out[wet][0], `${n}: water from above a little brighter and cooler than the wet ground ×${r.toFixed(2)} ${out[i]} vs ${out[wet]}`); }
-  assert.ok(Math.abs(Y(out[14]) / Y(out[11]) - 0.83) < 0.02, `the soaked rim is 17% darker ${out[14]} vs ${out[11]}`);
-  assert.ok(Y(out[16]) < Y(out[11]) - 0.01 && Y(out[16]) > Y(out[14]) + 0.01, `the soaked rim fades out beyond the water ${out[16]}`);
-  assert.ok(Y(out[15]) > Y(out[14]) + 0.02 && Y(out[15]) < Y(out[12]) - 0.02, `shallow water near the edge shows the stones, the deep middle mirrors more sky ${out[15]} vs ${out[12]}`); // 整片一樣亮＝一張貼紙
 });

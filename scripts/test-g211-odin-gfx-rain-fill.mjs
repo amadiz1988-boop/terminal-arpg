@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { rainOld } from '../ops/ro-stack/dashboard/odin-gfx-rain-old.mjs';
 import { RAIN, RAIN_TIERS, installRain, lensOf, rainDrops, rainField } from '../ops/ro-stack/dashboard/odin-gfx-rain.mjs';
-import { camera, rig } from './lib/odin-gfx-test-rig.mjs';
+import { camera, rig, runShade } from './lib/odin-gfx-test-rig.mjs';
 
 const SRC = readFileSync(new URL('../ops/ro-stack/dashboard/odin-gfx-rain.mjs', import.meta.url), 'utf8');
 const HERO = [100, 100]; // 平地、高度 0；鏡頭 [x, 離地, z]
@@ -147,6 +147,22 @@ void test('odin-gfx-rain 鋪滿: 每一級、每種雨量、每個鏡位，頂�
     if (name === '平視' && target === 1.6) s[tier] = d.spots / most;
   }
   assert.ok(Math.abs(s[1] / s[0] - 1) < 0.02 && s[2] < s[1] * 0.75 && Math.abs(s[3] / s[2] - 1) < 0.03, `far splashes only at L0, L1: ${s}`);
+});
+
+// ---- 水窪從上面看（同一次改的；斜看與水位在 test-g211-odin-gfx-rain.mjs「水窪」） ----
+void test('odin-gfx-glsl 水窪從上面看: 不是一灘黑影、也不是發亮的貼紙——水面比旁邊的濕地稍亮偏冷，中間映天多、靠邊看得到石頭；深色只有外圈泡濕的那一截', { timeout: 120000 }, async () => {
+  const light = { // 普隆德拉 12/24 20:27 暴雨、12/22 19:09 下雨時真的送進著色器的數字
+    night: { sun: [0.145, 0.139, 0.139], sky: [0.497, 0.56, 0.705], tint: [0.591, 0.653, 0.805] }, day: { sun: [0.327, 0.282, 0.222], sky: [0.553, 0.585, 0.656] },
+  };
+  const spots = { deep: [0, 255, 0], bright: [255, 255, 0], shallow: [0, 185, 0], rim: [0, 178, 0], beyond: [0, 156, 0] }, names = Object.keys(spots); // 雜訊 (雲影, 起伏)：中間（雲影最暗、最亮）、剛進水面、泡濕圈、水邊外面一點
+  const base = { mode: 5, a: 0.8, bake: [255, 255, 128], c: [0.5, 0.45, 0.4], wet: 1 }, Y = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  const out = await runShade(Object.values(light).flatMap(l => [{ ...base, ...l, noise: [0, 255, 0] }, ...names.map(n => ({ ...base, ...l, noise: spots[n], pud: [1, 0, 0, 0] }))]));
+  Object.keys(light).forEach((when, i) => {
+    const [wet, ...px] = out.slice(i * (names.length + 1), (i + 1) * (names.length + 1)), k = Object.fromEntries(names.map((n, j) => [n, Y(px[j]) / Y(wet)])), say = `${when} ${JSON.stringify(k)}`; if (process.env.PEEK) console.log(say);
+    for (const n of ['deep', 'bright']) assert.ok(k[n] > 1.05 && k[n] < 1.45 && px[names.indexOf(n)][2] / px[names.indexOf(n)][0] > wet[2] / wet[0], `a little brighter and cooler than the ground around it: ${say}`); // 上一版 0.84～0.95（黑影）、最早夜裡約 2 倍（貼紙）
+    assert.ok(k.shallow > k.rim + 0.1 && k.shallow < k.deep - 0.05, `the stones show near the edge, the middle mirrors more sky: ${say}`); // 整片一樣亮＝一張貼紙
+    assert.ok(Math.abs(k.rim - 0.83) < 0.02 && k.beyond > 0.86 && k.beyond < 0.95, `only the soaked rim is dark, and it fades out beyond the water: ${say}`); // 上一版最暗 0.62
+  });
 });
 
 // ---- 退回以前的雨（?rain=old） ----

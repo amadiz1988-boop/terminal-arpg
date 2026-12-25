@@ -533,7 +533,7 @@ const NO_WAIT = () => { window.wait = false; };
 const STAGE = '/odin-rbl-stage.mjs', EYE = '/odin-eye.js', SHELL = '/vendor/rbl/__stubs__/UI/Background.js';
 const BAD = {
   // 規則 1
-  fadeToBlackFirst: [mutant(SHELL, 'if (reveal) {', 'if (false) {'), null, firstOpen],
+  fadeToBlackFirst: [mutant(SHELL, 'if (reveal || behind) {', 'if (false) {'), null, firstOpen],
   revealNeverAsked: [mutant(STAGE, 'Background.reveal = !teleport || parked;', 'Background.reveal = false;'), null, firstOpen],
   revealOnlyFirstMap: [mutant(STAGE, 'Background.reveal = !teleport || parked;', 'Background.reveal = !teleport;'), null, reopen],
   revealOverLoadingPicture: [mutant(SHELL, 'const reveal = own.reveal && !screen;', 'const reveal = own.reveal;'), null, exploreChange],

@@ -47,13 +47,13 @@ export function leanChoice(search = globalThis.location?.search ?? '', store = n
   try { if (q === 'old' || q === 'new') store.setItem('g8l-glass', q); else q = store.getItem('g8l-glass'); } catch { /* 存不了：只照網址 */ }
   return q === 'new';
 }
-// 疊上去版（FPS-L1 第九階段，12/24；預設不開）：網址加 ?glass=over 打開；?glass=wet＝只在濕或有霧時用、乾玻璃照舊（乾的舊畫法本來就只有兩筆）。和省力玻璃記在同一格，?glass=old／new 取消。回 'over'／'wet'／null
-// ?glass=dry（12/25 手機變熱，預設不開、手機量過再說）：玻璃是乾的、這一格沒有人要場景的貼圖時，場景直接畫到畫布，玻璃疊上去；其餘照舊畫法。手機的畫布這時才帶深度（odin-rbl-context.mjs），所以要重開頁
+// 疊上去版（FPS-L1 第九階段，12/24）：網址加 ?glass=over 打開；?glass=wet＝只在濕或有霧時用、乾玻璃照舊（乾的舊畫法本來就只有兩筆）。和省力玻璃記在同一格，?glass=old／new 取消。回 'over'／'wet'／null
+// ?glass=dry（12/25 手機變熱；使用者 12/25 起沒選過就是它，?glass=old 關）：玻璃是乾的、這一格沒有人要場景的貼圖時，場景直接畫到畫布，玻璃疊上去；其餘照舊畫法。手機的畫布這時才帶深度（odin-rbl-context.mjs），所以要重開頁
 const PLANS = new Set(['over', 'wet', 'dry']);
 export function planChoice(search = globalThis.location?.search ?? '', store = null) {
   let q = null; try { q = new URLSearchParams(search).get('glass'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
   try { if (PLANS.has(q)) store.setItem('g8l-glass', q); else if (q !== 'old' && q !== 'new') q = store.getItem('g8l-glass'); } catch { /* 存不了：只照網址 */ }
-  return PLANS.has(q) ? q : null;
+  return PLANS.has(q) ? q : q === 'old' || q === 'new' ? null : 'dry';
 }
 export const glassSettings = (gfx, glass) => ({ enabled: () => gfxMode(gfx()) !== 'off', strength: () => glassStrength(glass()), fine: () => (gfxMode(gfx()) === 'save' ? 0 : 1) }); // 省電：水珠少一點、不做色散，每顆的樣子不變（R7）
 const clamp01 = x => Math.min(1, Math.max(0, x));
