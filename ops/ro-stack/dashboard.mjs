@@ -1555,7 +1555,7 @@ function serverAgentInventoryItems(readModel, jobId = 0) {
       equippable: category === 'equipment',
       canEquip: category === 'equipment' && !equipRestriction,
       equipRestriction,
-      mergeable: category === 'card',
+      mergeable: category === 'card' && facts.equipLocations.length > 0,
     };
   });
 }
@@ -4623,6 +4623,8 @@ async function queueItemAction(account, input) {
   if (!serverAgent && runtimeMode !== 'isolated-test')
     throw new HttpError(409, 'LEGACY_OPENKORE_MIGRATION_REQUIRED', 0, '', 'refused');
   if (action === 'card') {
+    if (item.mergeable === false)
+      throw new HttpError(400, '這張卡片不能插進裝備', 0, '', 'refused');
     const targetBinId = Number(input.targetBinId),
       requestedTargetKey = String(input.targetItemKey ?? ''),
       requestedTargetIndex = Number(input.targetInventoryIndex),

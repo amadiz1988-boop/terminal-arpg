@@ -1352,7 +1352,7 @@ let odinEyeMaintFlag = false;
 // the fallback. One load for both callers; a load that gave no stage is asked again by the next open intent.
 let odinRblLoad = null;
 function loadOdinRblStage() {
-  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=885873aa540b')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
+  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=da931c5e4e3b')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
     : Promise.all([Promise.resolve(globalThis.roOpeningPreload?.stage()).then(() => import('./odin-rbl-bundle/odin-rbl-stage.js')).catch(() => import('./odin-rbl-stage.mjs')), import('./lobby-stage.mjs')]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => (index.guardians ? lobby.currentGuardian() : null) ?? null, exploring: () => odinExploreField?.allowed === true,
       audioContext: pageAudioContext, volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
@@ -3122,7 +3122,7 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
           trigger.className = 'card-art-trigger';
           trigger.setAttribute(
             'aria-label',
-            `查看${localizedItemDisplayName(drop)}原廠卡片美術`,
+            `查看${localizedItemDisplayName(drop)}${resolvedDrop?.cardSet === 'tw' ? '' : '原廠'}卡片美術`,
           );
           trigger.setAttribute('aria-haspopup', 'dialog');
           attachCardArtPreviewData(trigger, drop, resolvedDrop);
@@ -3134,6 +3134,7 @@ function renderMapInfo(mapId, map = mapInfoCache.get(mapId)) {
         const rate = document.createElement('span');
         rate.className = 'drop-rate';
         rate.textContent = percentage(drop.ratePerTenThousand);
+        dropName.append(...[window.roAssetResolver?.cardKindMark?.(drop)].filter(Boolean));
         dropSummary.append(dropName, rate);
         const description = document.createElement('div');
         description.className = 'drop-description';
@@ -6626,8 +6627,12 @@ async function confirmItemAction(action, trackedIdentity, before, experienceTrac
   setItemActionNotice(
     refusal
       ? globalThis.StateDelta.itemRefusalText(refusal)
-      : `${{ card: '已插入', use: '已使用', equip: '已穿上' }[action] ?? '已卸下'} ${(before && localizedItemDisplayName(before)) || '道具'}`,
+      : (action === 'use' && settled.confirmed.receipt?.got?.map(([itemId, amount]) => `獲得 ${localizedItemDisplayName({ itemId })} × ${amount}`).join('、'))
+        || `${{ card: '已插入', use: '已使用', equip: '已穿上' }[action] ?? '已卸下'} ${(before && localizedItemDisplayName(before)) || '道具'}`,
   );
+  // pc_isUseitem's rule for a box; it is still in the bag.
+  if (refusal?.reasonCode === 'item_not_usable' && globalThis.roAssetResolver?.resolveItemAsset?.(before)?.boxSet)
+    setItemActionNotice('現在打不開：背包要空出 11 格以上，負重低於九成');
   if (action === 'card'
     && inventoryIdentityKey(selectedCardIdentity()) === inventoryIdentityKey(trackedIdentity)) {
     closeCardMergeDialog({restoreFocus: false});

@@ -30,6 +30,7 @@ function createItemIcon(item, preResolved = null) {
   holder.append(image);
   return holder;
 }
+// Cards that go into gear. A TW monster card (cardSet 'tw') fits none: it is looked at, stored, traded and sold like a card, never inserted.
 function verifiedCardArt(resolved) {
   const asset =
     resolved?.asset?.assetRole === 'card-art' ? resolved.asset : resolved?.cardArt;
@@ -38,13 +39,14 @@ function verifiedCardArt(resolved) {
     resolved?.assetStatus !== 'ready' ||
     asset?.verified !== true ||
     asset?.assetRole !== 'card-art' ||
-    Number(asset.sourceWidth) !== 300 ||
-    Number(asset.sourceHeight) !== 400 ||
+    Number(asset.sourceWidth) < 300 ||
+    Number(asset.sourceWidth) * 4 !== Number(asset.sourceHeight) * 3 ||
     !asset.webPath
   )
     return null;
   return {
     source: asset.webPath,
+    tile: resolved.tileArt ?? asset.webPath, // a list cell: a TW card has its own small file, an RO card only the one
     width: Number(asset.sourceWidth) || 300,
     height: Number(asset.sourceHeight) || 400,
   };
@@ -81,7 +83,7 @@ function attachCardArtPreviewData(node, item, resolved) {
   node.dataset.itemCategory = item.category ?? resolved.category ?? 'card';
   node.dataset.itemBinId = item.binId ?? '';
   node.dataset.itemKey = item.itemKey ?? '';
-  node.dataset.itemAction = item.category === 'card' ? 'card' : '';
+  node.dataset.itemAction = item.category === 'card' && item.mergeable !== false ? 'card' : '';
   node.__roItemDetail = { item, resolved };
   return art;
 }
@@ -101,7 +103,7 @@ function attachItemDetailData(node, item, resolved) {
   node.dataset.itemBinId = item.binId ?? '';
   node.dataset.itemKey = item.itemKey ?? '';
   node.dataset.itemAction =
-    item.category === 'card'
+    item.category === 'card' && item.mergeable !== false
       ? 'card'
       : item.category === 'equipment'
         ? item.equipped ? 'unequip' : item.canEquip === false ? '' : 'equip'
@@ -626,7 +628,7 @@ function renderInventoryList(target, category) {
       node.dataset.blockedReason = item.equipRestriction || '';
       node.dataset.action =
         item.category === 'card'
-          ? 'card'
+          ? item.mergeable !== false ? 'card' : ''
           : item.category === 'equipment'
             ? item.equipped
               ? 'unequip'
@@ -649,17 +651,19 @@ function renderInventoryList(target, category) {
               : item.canEquip === false
                 ? item.equipRestriction || '此裝備目前無法穿上'
                 : '點一下看說明'
-            : item.usable
+            : item.usable || resolvedItem?.cardSet === 'tw'
               ? '點一下看說明'
               : '此物品不可使用';
       const icon = createItemIcon(item, resolvedItem);
       const mark = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
-      if (cardArt) icon.replaceChildren(Object.assign(document.createElement('img'), { src: cardArt.source, alt: '', loading: 'lazy', decoding: 'async' }));
+      if (cardArt) icon.replaceChildren(Object.assign(document.createElement('img'), { src: cardArt.tile, alt: '', loading: 'lazy', decoding: 'async' }));
       icon.classList.toggle('gear-card', Boolean(cardArt));
       icon.classList.add('gear-box');
       if (item.category === 'equipment') icon.append(...gearMarks(item, resolvedItem));
       const place = item.category === 'card' && cardPlaces.find(([location]) => (resolvedItem?.equipLocations ?? item.equipLocations ?? []).includes(location));
       if (place) icon.append(mark('em', place[1]));
+      const kind = window.roAssetResolver?.cardKindMark?.(item, true);
+      if (kind) icon.append(kind);
       if (Number(item.fv) === 1) icon.append(Object.assign(mark('q', '★'), { title: '已上鎖' }));
       if (item.equipped) icon.append(mark('s', '穿'));
       if (Number(item.amount) > 1) icon.append(mark('strong', Number(item.amount).toLocaleString('en-US')));
@@ -670,7 +674,7 @@ function renderInventoryList(target, category) {
         trigger.className = 'card-art-trigger';
         trigger.setAttribute(
           'aria-label',
-          `查看${localizedItemDisplayName(item)}原廠卡片美術`,
+          `查看${localizedItemDisplayName(item)}${resolvedItem?.cardSet === 'tw' ? '' : '原廠'}卡片美術${kind ? `，${kind.getAttribute('aria-label')}` : ''}`,
         );
         trigger.setAttribute('aria-haspopup', 'dialog');
         attachCardArtPreviewData(trigger, item, resolvedItem);

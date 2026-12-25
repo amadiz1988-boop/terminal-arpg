@@ -152,7 +152,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61359,
+          "aegisName": "TW_Card_C359",
+          "name": "岩漿泡泡卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由岩漿泡泡掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 228,
@@ -277,7 +290,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61100,
+          "aegisName": "TW_Card_C100",
+          "name": "彈跳侏儒卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由彈跳侏儒掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 266,

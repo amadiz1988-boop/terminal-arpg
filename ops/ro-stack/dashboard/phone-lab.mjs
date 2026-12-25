@@ -24,7 +24,10 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: 21.5, herd: 1
   // 主畫面被小格、小視窗蓋住的那塊不畫（odin-unseen.mjs，預設關）：晴天、玻璃是乾的才有得省。鏡頭與格子固定，人物照動
   coveredquad: { scene: { map: FIELD, weather: 'clear', hour: 15, herd: 8, calm: true, pose: 'quad' }, use: fresh => unseen(fresh) }, coveredpip: { scene: { map: FIELD, weather: 'clear', hour: 15, herd: 8, calm: true, pose: 'pip' }, use: fresh => unseen(fresh) },
   strike: { scene: { ...SETUP.mobs, power: true }, use: fresh => { blade.lean = fresh; } }, // 斷界神力滿、不出招（掛機會停在這裡幾小時）：odin-strike.mjs outline
+  // 光影包（odin-gfx-glsl.mjs worldOn）：載圖時就決定頂點表長相、哪些面合併，同一頁切不過來。reload：網頁自己重新載入 TURNS 那幾次（?bake=old／new），量到的數字放在網址（so）帶著走
+  bakerain: { scene: SETUP.rain, reload: true }, bakedusk: { scene: { map: HUB, weather: 'clear', hour: 17.42, look: true }, reload: true }, bakemobs: { scene: SETUP.mobs, reload: true },
 }, AB_ORDER = [false, true, true, false, false, true], GROUP_ORDER = [false, true, true, false];
+const TURNS = [false, true, true, false]; const ask = new URLSearchParams(location.search), NAME = ask.get('ab') ?? '', PAIR = Object.hasOwn(AB, NAME) ? AB[NAME] : null, so = (ask.get('so') ?? '').split(';').filter(Boolean).slice(0, TURNS.length - 1), side = fresh => (fresh ? 'new' : 'old');
 let covered = 0; const unseen = fresh => { const u = P.parts().unseen, { shown } = u.diagnostics(); if (u.on && shown === covered) throw Error('蓋住的沒有生效，這次不算'); covered = shown; u.turn(fresh); }; // covered：上次切換時擋過幾格，新的那一段沒增加＝沒生效
 // 固定的擺法：主鏡頭、三個小格（或小視窗）各看主角的一邊。show＝導演這一格（只取地面高度）
 const POSES = { quad: polys => (show, cam) => ({ ...show, pip: null, comic: { id: 'p4a', panels: polys.map((x, i) => ({ role: x.role, poly: x.poly, place: x.place, view: i ? cam(i) : undefined })) }, main: cam(0) }), pip: () => (show, cam) => ({ ...show, comic: null, pip: cam(2), pipAlpha: 1, pipBig: 0, main: cam(0) }) };
@@ -142,18 +145,27 @@ function fail(error) { say(`沒量成：${String(error?.message ?? error).slice(
 // 收件入口要登入；同一支手機登入過遊戲、而且遊戲沒開著才收得到。不重送
 const send = async fx => { try { const r = await fetch('/api/web-experience/telemetry', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ events: [{ actionId: 'immersive_hunt_diag', timestamp: clock(), unclean: false, rows: [{ kind: 'fxprobe', t: clock(), fx }], dev: deviceOf() }] }) }); return r.ok && (await r.json()).ok === true; } catch { return false; } };
 async function measure() {
-  const takes = {}, name = new URLSearchParams(location.search).get('ab'), pair = Object.hasOwn(AB, name ?? '') ? AB[name] : null; let last = null;
-  const trio = name === 'glass' ? Object.entries(TRIO_SCENES).flatMap(([w, scene]) => TRIO.map((kind, i) => [`glass${w}-${kind}`, { ...scene, kind, first: i === 0 }])) : null;
-  const group = Object.hasOwn(GROUPS, name ?? '') ? GROUPS[name] : null, side = fresh => (fresh ? 'new' : 'old'); // 一組：每個場景只擺一次，舊新新舊只換開關（兩個場景 40 秒內）
-  const plan = trio ?? (group ? group.flatMap(id => GROUP_ORDER.map((fresh, i) => [`${id}-${side(fresh)}`, { ...AB[id].scene, use: () => AB[id].use(fresh) }, i > 0])) : name === 'life' ? [...WALKERS, ...WALKERS.toReversed()].map(n => [`life-${n}`, { ...STROLL, walk: n }]) : pair ? AB_ORDER.map(fresh => [`${name}-${fresh ? 'new' : 'old'}`, { ...pair.scene, use: () => pair.use(fresh) }]) : ORDER.map(id => [id, SETUP[id]]));
-  for (const [i, [id, scene, again]] of plan.entries()) { say(`量測中 ${i + 1}／${plan.length}：${NAMES[id]}，手先不要碰`); if (again) { scene.use(); seed = 7; swing = 0; await steps(12); } else if (trio ? scene.first : pair || group || id !== last || scene.fly || scene.walk !== undefined) await setup(scene); if (trio) await pane(scene.kind); last = id; const main = await live(); (takes[id] ??= []).push({ main, ms: await burst() }); }
+  const takes = {}; let last = null;
+  const trio = NAME === 'glass' ? Object.entries(TRIO_SCENES).flatMap(([w, scene]) => TRIO.map((kind, i) => [`glass${w}-${kind}`, { ...scene, kind, first: i === 0 }])) : null;
+  const group = Object.hasOwn(GROUPS, NAME) ? GROUPS[NAME] : null; // 一組：每個場景只擺一次，舊新新舊只換開關（兩個場景 40 秒內）
+  const plan = trio ?? (group ? group.flatMap(id => GROUP_ORDER.map((fresh, i) => [`${id}-${side(fresh)}`, { ...AB[id].scene, use: () => AB[id].use(fresh) }, i > 0])) : NAME === 'life' ? [...WALKERS, ...WALKERS.toReversed()].map(n => [`life-${n}`, { ...STROLL, walk: n }]) : PAIR?.reload ? [0, 1].map(() => [`${NAME}-${side(TURNS[so.length])}`, PAIR.scene]) : PAIR ? AB_ORDER.map(fresh => [`${NAME}-${side(fresh)}`, { ...PAIR.scene, use: () => PAIR.use(fresh) }]) : ORDER.map(id => [id, SETUP[id]]));
+  for (const [i, [id, scene, again]] of plan.entries()) { say(`${PAIR?.reload ? `第 ${so.length + 1}／${TURNS.length} 次載入，` : ''}量測中 ${i + 1}／${plan.length}：${NAMES[id]}，手先不要碰`); if (again) { scene.use(); seed = 7; swing = 0; await steps(12); } else if (trio ? scene.first : PAIR || group || id !== last || scene.fly || scene.walk !== undefined) await setup(scene); if (trio) await pane(scene.kind); last = id; const main = await live(); (takes[id] ??= []).push({ main, ms: await burst() }); }
   if (trio) P.parts().glass.use(null); if (group) { unseen(false); P.parts().pose(null); } held = false; return takes;
 }
+// 光影包：這一次的兩輪合成一筆（同一小塊取快的）放進網址；四次都有了，拆回 judge 要的樣子
+const turn = list => { location.replace(lab.moved = `?ab=${NAME}&auto=1&bake=${side(TURNS[list.length])}&so=${list.join(';')}`); };
+const note = ([a, b]) => ['main', 'ms'].map(k => a[k].map((v, i) => Math.min(v, b[k][i]).toFixed(2)).join(',')).join('/');
+const back = list => list.reduce((all, x, i) => { const [main, ms] = x.split('/').map(v => v.split(',').map(Number)); (all[`${NAME}-${side(TURNS[i])}`] ??= []).push({ main, ms }); return all; }, {});
 async function start() {
+  if (PAIR?.reload && (lab.done || ask.get('bake') !== side(TURNS[so.length]))) return turn(lab.done ? [] : so); // 還沒載對版本，或整輪再來一次
   $('go').disabled = true; $('result').hidden = true; const awake = await navigator.wakeLock?.request('screen').catch(() => null); // 量的時候沒人碰，手機會自己暗掉鎖住
   try {
     if (!stage) { say('載入中，約 10～30 秒'); await open(); }
-    const version = new URL(import.meta.resolve('./odin-rbl-bundle/odin-rbl-stage.js')).searchParams.get('v')?.slice(0, 8) ?? 'dev', takes = await measure(), { width, height } = stage.canvas;
+    const version = new URL(import.meta.resolve('./odin-rbl-bundle/odin-rbl-stage.js')).searchParams.get('v')?.slice(0, 8) ?? 'dev'; let takes = await measure(); const { width, height } = stage.canvas; // 畫布大小量完才讀：載到地圖才會定下來
+    if (PAIR?.reload) {
+      if (Boolean(stage.diagnostics().gfx?.bake?.world) !== TURNS[so.length]) throw Error('新光影沒有載到，這次不算'); // 包沒載到會悄悄用舊的畫
+      const list = [...so, note(Object.values(takes)[0])]; if (list.length < TURNS.length) { say(`量完 ${list.length}／${TURNS.length} 次，網頁會自己重新整理，手先不要碰`); return turn(list); } takes = back(list);
+    }
     const r = { version, px: `${width}x${height}`, ...judge(takes) }, line = encode(r), sent = await send(line);
     $('rows').replaceChildren(...r.rows.map(x => { const tr = document.createElement('tr'); for (const v of [NAMES[x.id], x.ms.toFixed(1), x.main.toFixed(1)]) tr.append(Object.assign(document.createElement('td'), { textContent: v })); return tr; }));
     say(isHot(r) ? '手機變熱，這次不準。放涼 5 分鐘再量一次' : sentence(r), isHot(r) ? 'done hot' : 'done'); $('line').value = line; $('sent').textContent = sent ? '結果已經自動送出。' : '這次沒辦法自動送出（沒登入遊戲，或遊戲正開著）：請按「複製結果」貼給我們。'; $('result').hidden = false; $('go').textContent = '再量一次'; $('go').disabled = false;
@@ -164,4 +176,5 @@ $('go').addEventListener('click', () => void start());
 $('copy').addEventListener('click', async () => { $('line').select(); try { await navigator.clipboard.writeText($('line').value); $('copy').textContent = '已複製'; } catch { $('copy').textContent = '請長按上面那一行，選「拷貝」'; } });
 // 本機推估表（scripts/phone-lab-estimate.mjs）用同一套場景
 const lab = globalThis.phoneLab = { done: null, error: null, ready: true, SETUP, open, setup, step, hurry(n) { every = n; }, parts: () => P.parts(), look: () => stage.diagnostics(), hero: () => P.hero(), local: e => P.local(e) }; // hero、local：scripts/g211-event-fuzz.mjs 餵事件用
-if (new URLSearchParams(location.search).get('auto') === '1') void start();
+if (PAIR?.reload && ask.get('auto') !== '1') say(`${NAMES[`${NAME}-old`].slice(0, -2)}：按「開始」後網頁會自己重新整理 ${TURNS.length} 次，約 2～3 分鐘量完。先關掉低耗電模式、不要邊充電，中間手都不要碰。`);
+if (ask.get('auto') === '1') void start();

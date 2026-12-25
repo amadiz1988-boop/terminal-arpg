@@ -6,7 +6,7 @@
 // Existing TW entries are kept as they are (names the owner already saw) while their plan row keeps the same TW monster; an id the
 // plan re-skins (G8L-211 12/18: reuse ids, new TW monster on the same RO pair) gets the new look and name; ids Native retired go away.
 // Usage: node scripts/sync-tw-mobs.mjs <native tree> [--check]
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { TW_NPC_PATH, TW_MOB_RANGES, isTwMobId } from './lib/odin-rbl-tw.mjs';
 
@@ -31,6 +31,11 @@ export function parseCsv(text) {
   const [head, ...body] = rows;
   return body.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
 }
+
+// The 14 TalesWeaver heroes who come for a hunting character (Native db/import/mob_db_tw_heroes.yml, 22280-22293 in the order of their boxes
+// 60101-60114; look tw_<TW character id>, made by Native tools/tw-monsters/twhero.py). No plan row and on no map.
+export const HEROES = [[2000000, '路西安'], [2000001, '波里斯'], [2000002, '麥克斯明'], [2000003, '希培林'], [2000007, '美菈'], [2000008, '蒂琪愛兒'], [2000009, '伊絲萍'],
+  [2000010, '娜雅特蕾依'], [2000004, '喬書亞'], [2000005, '蘭吉艾'], [2000006, '伊扎克'], [2000011, '雅娜逸絲'], [2000012, '克蘿愛'], [2000013, '貝雅']];
 
 // the TW monster (enemyCharacter) a monsters.json entry was written for by this script; null for any other entry
 export function planEntry(e) {
@@ -57,6 +62,9 @@ export function build(native, repo) {
     const id = Number(r.mob_id);
     if (db.has(id) && !look.has(id)) look.set(id, { file: r.look, zh: r.tw_zh, tw: r.tw_id });
   }
+  const heroFile = 'db/import/mob_db_tw_heroes.yml', heroes = existsSync(join(native, heroFile)) ? readTwMobDb(readFileSync(join(native, heroFile), 'utf8')) : new Map();
+  if (heroes.size && heroes.size !== HEROES.length) throw new Error(`${heroFile}: ${heroes.size} heroes, ${HEROES.length} looks`);
+  [...heroes].sort(([a], [b]) => a - b).forEach(([id, row], i) => { db.set(id, row); look.set(id, { file: `tw_${HEROES[i][0]}`, zh: HEROES[i][1], tw: HEROES[i][0], hero: true }); });
   const legacy = legacyMobIds(readFileSync(join(repo, LEGACY_MONSTERS), 'utf8'));
   for (const id of db.keys()) {
     if (!look.has(id)) throw new Error(`mob ${id} has no plan row`);
@@ -80,7 +88,7 @@ export function build(native, repo) {
     const d = db.get(id);
     if (have.has(id)) { // kept as it is, except an AegisName Native cut to 23 characters (R5: mob.cpp:5149 warns on longer ones)
       const e = monsters.entries.find((x) => x.mobId === id);
-      if (planEntry(e) === Number(l.tw)) {
+      if (l.hero || planEntry(e) === Number(l.tw)) {
         if (e.aegisName !== d.aegis) { e.aliases = e.aliases.map((a) => (a === e.aegisName ? d.aegis : a)); e.aegisName = e.internalName = d.aegis; }
         continue;
       }
@@ -91,8 +99,8 @@ export function build(native, repo) {
       mobId: id, aegisName: d.aegis, internalName: d.aegis, zhHantName: zh, canonicalZhHant: zh, enName: d.name,
       aliases: [d.name, d.aegis, zh], translationStatus: 'verified-zh-hant', assetStatus: 'missing', verificationGrade: 'B',
       provenance: [
-        { tier: 1, sourceType: 'talesweaver-client', sourcePath: `d_monster_inittab enemyCharacter ${l.tw} (zh-Hant by character conversion, G8L-211 tools/tw-monsters/plan.csv${zh === l.zh ? '' : '; TW prefix: an RO monster has the same name'})`, verifiedAt: today },
-        { tier: 2, sourceType: 'rathena', sourcePath: 'db/import/mob_db_tw.yml', verifiedAt: today },
+        { tier: 1, sourceType: 'talesweaver-client', sourcePath: l.hero ? `character ${l.tw} (Native tools/tw-monsters/twhero.py)` : `d_monster_inittab enemyCharacter ${l.tw} (zh-Hant by character conversion, G8L-211 tools/tw-monsters/plan.csv${zh === l.zh ? '' : '; TW prefix: an RO monster has the same name'})`, verifiedAt: today },
+        { tier: 2, sourceType: 'rathena', sourcePath: l.hero ? heroFile : 'db/import/mob_db_tw.yml', verifiedAt: today },
       ],
     });
   }

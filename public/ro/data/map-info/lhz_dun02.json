@@ -291,7 +291,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61273,
+          "aegisName": "TW_Card_C273",
+          "name": "天翼巫婆卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由天翼巫婆掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 272,
@@ -642,7 +655,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61240,
+          "aegisName": "TW_Card_C240",
+          "name": "被活捉的惡靈礦工卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由被活捉的惡靈礦工掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 274,
@@ -674,7 +700,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61282,
+          "aegisName": "TW_Card_C282",
+          "name": "古肋骨尼亞卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由古肋骨尼亞掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 274,
@@ -815,7 +854,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61273,
+          "aegisName": "TW_Card_C273",
+          "name": "天翼巫婆卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由天翼巫婆掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 276,
@@ -1057,7 +1109,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61377,
+          "aegisName": "TW_Card_C377",
+          "name": "狗頭妖精鬥士卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由狗頭妖精鬥士掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 278,
@@ -1089,7 +1154,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61273,
+          "aegisName": "TW_Card_C273",
+          "name": "天翼巫婆卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由天翼巫婆掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 278,

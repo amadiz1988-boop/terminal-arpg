@@ -147,7 +147,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61099,
+          "aegisName": "TW_Card_C099",
+          "name": "實驗室惡夢的西伯克卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由實驗室惡夢的西伯克掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 224,
@@ -365,7 +378,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61099,
+          "aegisName": "TW_Card_C099",
+          "name": "實驗室惡夢的西伯克卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由實驗室惡夢的西伯克掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 232,
@@ -397,7 +423,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61099,
+          "aegisName": "TW_Card_C099",
+          "name": "實驗室惡夢的西伯克卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由實驗室惡夢的西伯克掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 232,
@@ -615,7 +654,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61278,
+          "aegisName": "TW_Card_C278",
+          "name": "被活捉的黑翼惡魔卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由被活捉的黑翼惡魔掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 238,
@@ -647,7 +699,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61184,
+          "aegisName": "TW_Card_C184",
+          "name": "怪手卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由怪手掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 238,

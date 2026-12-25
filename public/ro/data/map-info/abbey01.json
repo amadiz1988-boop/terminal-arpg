@@ -225,7 +225,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61356,
+          "aegisName": "TW_Card_C356",
+          "name": "狗頭妖精精銳兵卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由狗頭妖精精銳兵掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 238,
@@ -257,7 +270,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61134,
+          "aegisName": "TW_Card_C134",
+          "name": "毒眼精靈卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由毒眼精靈掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 238,
@@ -362,7 +388,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61325,
+          "aegisName": "TW_Card_C325",
+          "name": "幻影殭屍卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由幻影殭屍掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 250,
@@ -495,7 +534,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61134,
+          "aegisName": "TW_Card_C134",
+          "name": "毒眼精靈卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由毒眼精靈掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 254,
@@ -612,7 +664,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61134,
+          "aegisName": "TW_Card_C134",
+          "name": "毒眼精靈卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由毒眼精靈掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 256,
@@ -822,7 +887,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61134,
+          "aegisName": "TW_Card_C134",
+          "name": "毒眼精靈卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由毒眼精靈掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 268,
@@ -854,7 +932,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61357,
+          "aegisName": "TW_Card_C357",
+          "name": "黑狼卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由黑狼掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 268,

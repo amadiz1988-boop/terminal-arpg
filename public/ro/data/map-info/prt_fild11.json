@@ -334,7 +334,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61147,
+          "aegisName": "TW_Card_C147",
+          "name": "鴨戰士卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由鴨戰士掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 96,
@@ -366,7 +379,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61146,
+          "aegisName": "TW_Card_C146",
+          "name": "西歐庭園-雪怪卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由西歐庭園-雪怪掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 96,
@@ -653,7 +679,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61016,
+          "aegisName": "TW_Card_C016",
+          "name": "布布卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由布布掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 104,
@@ -685,7 +724,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61128,
+          "aegisName": "TW_Card_C128",
+          "name": "黃土士兵卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由黃土士兵、怨恨的黃土士兵掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 104,
@@ -818,7 +870,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61128,
+          "aegisName": "TW_Card_C128",
+          "name": "黃土士兵卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由黃土士兵、怨恨的黃土士兵掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 106,
@@ -850,7 +915,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61148,
+          "aegisName": "TW_Card_C148",
+          "name": "西歐庭園-鍊甲獸卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由西歐庭園-鍊甲獸掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 106,

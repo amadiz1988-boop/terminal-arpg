@@ -280,7 +280,7 @@ function mergeLiveInventory(items, derived, jobId = 0) {
         equippable: item.category === 'equipment',
         canEquip: item.category === 'equipment' && !equipRestriction,
         equipRestriction,
-        mergeable: item.category === 'card',
+        mergeable: item.category === 'card' && resolveItemAsset(item.itemId)?.equipLocations?.length !== 0,
       };
     });
   const stored = [...items];

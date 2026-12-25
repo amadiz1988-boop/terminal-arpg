@@ -385,7 +385,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61114,
+          "aegisName": "TW_Card_C114",
+          "name": "骷髏戰士卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由骷髏戰士掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 76,
@@ -417,7 +430,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61113,
+          "aegisName": "TW_Card_C113",
+          "name": "妖火卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由妖火掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 76,
@@ -619,7 +645,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61113,
+          "aegisName": "TW_Card_C113",
+          "name": "妖火卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由妖火掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 108,

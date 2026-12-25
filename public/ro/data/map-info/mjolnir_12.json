@@ -201,7 +201,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61063,
+          "aegisName": "TW_Card_C063",
+          "name": "飛蛾怪卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由飛蛾怪掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 132,
@@ -318,7 +331,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61013,
+          "aegisName": "TW_Card_C013",
+          "name": "毒菇卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由毒菇掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 134,
@@ -419,7 +445,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61181,
+          "aegisName": "TW_Card_C181",
+          "name": "漂白卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由漂白掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 138,

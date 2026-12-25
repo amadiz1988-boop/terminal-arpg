@@ -580,7 +580,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61176,
+          "aegisName": "TW_Card_C176",
+          "name": "殭屍戈露愛卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由殭屍戈露愛掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 130,
@@ -612,7 +625,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61180,
+          "aegisName": "TW_Card_C180",
+          "name": "殭屍雅奈絲卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由殭屍雅奈絲掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 130,
@@ -806,7 +832,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61180,
+          "aegisName": "TW_Card_C180",
+          "name": "殭屍雅奈絲卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由殭屍雅奈絲掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 146,

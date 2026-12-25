@@ -1,7 +1,7 @@
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { parseTwroMapNames } from './ro-map-name-normalize.mjs';
-import { parseYamlRecords, rathenaFarmMonsterFlags, readMobDbText } from './lib/ro-yaml-records.mjs';
+import { parseYamlRecords, rathenaFarmMonsterFlags, readMobDbText, readTwCardRows } from './lib/ro-yaml-records.mjs';
 import sharp from 'sharp';
 
 const root = process.cwd();
@@ -249,10 +249,13 @@ const [itemTexts, scriptTexts] = await Promise.all([
   ),
 ]);
 const mobById = new Map(parseYamlRecords(mobText, true).map((mob) => [mob.Id, mob]));
-const items = itemTexts.flatMap((text) => parseYamlRecords(text));
+const items = [...itemTexts.flatMap((text) => parseYamlRecords(text)), ...await readTwCardRows((path) => readFile(join(rathena, path), 'utf8'))];
 const itemByAegis = new Map(items.map((item) => [item.AegisName, item]));
 const twNames = parseHashTable(twNameText);
 const twDescriptions = parseTwDescriptions(twDescriptionText);
+// TW monster cards: twRO does not know them, their text is in the item index (scripts/build-tw-card-index.mjs).
+for (const entry of JSON.parse(await readFile(join(root, 'docs', 'ro-asset-index', 'items.json'), 'utf8')).entries)
+  if (entry.cardSet === 'tw') twDescriptions.set(entry.itemId, entry.description);
 const twMapNames = parseTwroMapNames(twMapText);
 const worldPositionData = JSON.parse(worldPositionText);
 const townFlagMaps = new Set((await Promise.all([

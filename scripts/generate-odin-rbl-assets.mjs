@@ -168,7 +168,8 @@ export async function run(mode, { clientRoot, stage = null, log = console.log } 
   // maps' spawns, so the stand-in for a sprite the tree lacks (odin-rbl-stage) is only for what the client itself lacks.
   // G8L-211 H2: and every 3D monster (look-universe model3d: mob_db ids with a .gr2 body; a script spawns them by variable ids), drawn from its model.
   const mobs = [...new Set([...world.covered.flatMap(map => spawns.get(map) ?? []), ...readUniverse(repo).universe.monster.map(row => row.id),
-    ...readUniverse(repo).universe.model3d.map(row => row.id)])].sort((a, b) => a - b);
+    ...readUniverse(repo).universe.model3d.map(row => row.id), ...Object.keys(twMobs).map(Number)])].sort((a, b) => a - b);
+  // And every TW monster: the heroes (db/import/mob_db_tw_heroes.yml) are on no map's list.
   // G8L-211 H4: every NPC class Native's sight can send (look-universe npc: the NPCs the loaded scripts place), drawn by Legacy's getBodyPath.
   const npcs = [...new Set([...readUniverse(repo).universe.npc.map(row => row.id), ...Object.keys(twNpcs).map(Number)])].sort((a, b) => a - b);
   // G8L-211 H3: every item a monster drops (look-universe item): its iteminfo row, msgstringtable 183 and its sprites; an id iteminfo lacks is Legacy's

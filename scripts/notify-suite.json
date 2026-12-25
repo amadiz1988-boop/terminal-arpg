@@ -38,6 +38,7 @@
     "scripts/test-g211-composer-canvas.mjs",
     "scripts/test-g211-map-free.mjs",
     "scripts/test-g211-map-chunks.mjs",
+    "scripts/test-g211-map-textures.mjs",
     "scripts/test-g211-combat-audio.mjs",
     "scripts/test-g211-damage-cues.mjs",
     "scripts/test-g211-damage-eye.mjs",
@@ -66,6 +67,7 @@
     "scripts/test-g211-service-fixes.mjs",
     "scripts/test-g211-bag-tidy.mjs",
     "scripts/test-portable-service.mjs",
+    "scripts/test-tw-card-items.mjs",
     "scripts/test-g211-kafra-list.mjs",
     "scripts/test-g211-trade-batch.mjs",
     "scripts/test-refine-ten-web.mjs",
@@ -659,6 +661,11 @@
   [
     "node",
     "--max-old-space-size=2048",
+    "scripts/test-tw-card-items-browser.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
     "scripts/test-refine-mobile-list-browser.mjs"
   ],
   [
@@ -879,9 +886,12 @@
     "scripts/test-g211-phone-idle.mjs",
     "scripts/test-g211-balance.mjs",
     "scripts/test-g211-odin-gfx-actor.mjs",
+    "scripts/test-g211-odin-gfx-world.mjs",
+    "scripts/test-g211-odin-world-bake.mjs",
     "scripts/test-g211-ground-tight.mjs",
     "scripts/test-g211-map-chunks-browser.mjs",
     "scripts/test-g211-ground-cut.mjs",
+    "scripts/test-g211-model-parts.mjs",
     "scripts/test-g211-odin-fxprobe.mjs",
     "scripts/test-g211-phone-lab.mjs",
     "scripts/test-g211-hall-quiet.mjs",

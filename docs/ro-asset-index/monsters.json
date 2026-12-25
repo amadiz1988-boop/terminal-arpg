@@ -81403,6 +81403,538 @@
           "verifiedAt": "2026-12-17"
         }
       ]
+    },
+    {
+      "mobId": 22280,
+      "aegisName": "TW_HERO_LUCIAN",
+      "internalName": "TW_HERO_LUCIAN",
+      "zhHantName": "路西安",
+      "canonicalZhHant": "路西安",
+      "enName": "TW Lucian",
+      "aliases": [
+        "TW Lucian",
+        "TW_HERO_LUCIAN",
+        "路西安"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "character 2000000 (Native tools/tw-monsters/twhero.py)",
+          "verifiedAt": "2026-12-24"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw_heroes.yml",
+          "verifiedAt": "2026-12-24"
+        }
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2000000.webp",
+        "webSha256": "ca23afdf809c827ed9183d7fd606fa4aba6ae6d1af6cd1daa043314f08f51091",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
+    },
+    {
+      "mobId": 22281,
+      "aegisName": "TW_HERO_BORIS",
+      "internalName": "TW_HERO_BORIS",
+      "zhHantName": "波里斯",
+      "canonicalZhHant": "波里斯",
+      "enName": "TW Boris",
+      "aliases": [
+        "TW Boris",
+        "TW_HERO_BORIS",
+        "波里斯"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "character 2000001 (Native tools/tw-monsters/twhero.py)",
+          "verifiedAt": "2026-12-24"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw_heroes.yml",
+          "verifiedAt": "2026-12-24"
+        }
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2000001.webp",
+        "webSha256": "1ac5895b3f44d308ea29adcbaff522306873ee2d56dd80e452ec0e961d3815ed",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
+    },
+    {
+      "mobId": 22282,
+      "aegisName": "TW_HERO_MAXIMIN",
+      "internalName": "TW_HERO_MAXIMIN",
+      "zhHantName": "麥克斯明",
+      "canonicalZhHant": "麥克斯明",
+      "enName": "TW Maximin",
+      "aliases": [
+        "TW Maximin",
+        "TW_HERO_MAXIMIN",
+        "麥克斯明"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "character 2000002 (Native tools/tw-monsters/twhero.py)",
+          "verifiedAt": "2026-12-24"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw_heroes.yml",
+          "verifiedAt": "2026-12-24"
+        }
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2000002.webp",
+        "webSha256": "8fa935d37b2741c2cfa4370fd541af98fd5637e499cfc253cac6c90e728bd036",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
+    },
+    {
+      "mobId": 22283,
+      "aegisName": "TW_HERO_SIVELIN",
+      "internalName": "TW_HERO_SIVELIN",
+      "zhHantName": "希培林",
+      "canonicalZhHant": "希培林",
+      "enName": "TW Sivelin",
+      "aliases": [
+        "TW Sivelin",
+        "TW_HERO_SIVELIN",
+        "希培林"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "character 2000003 (Native tools/tw-monsters/twhero.py)",
+          "verifiedAt": "2026-12-24"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw_heroes.yml",
+          "verifiedAt": "2026-12-24"
+        }
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2000003.webp",
+        "webSha256": "605d6319569b263e8e5c350cbf0193f2ad36833bebdb799ccac9138e2b057d78",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
+    },
+    {
+      "mobId": 22284,
+      "aegisName": "TW_HERO_MILA",
+      "internalName": "TW_HERO_MILA",
+      "zhHantName": "美菈",
+      "canonicalZhHant": "美菈",
+      "enName": "TW Mila",
+      "aliases": [
+        "TW Mila",
+        "TW_HERO_MILA",
+        "美菈"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "character 2000007 (Native tools/tw-monsters/twhero.py)",
+          "verifiedAt": "2026-12-24"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw_heroes.yml",
+          "verifiedAt": "2026-12-24"
+        }
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2000007.webp",
+        "webSha256": "d25beeedba642af8ea518933802f6efdd3ce25dc4dd8c21c84523be9fd47c465",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
+    },
+    {
+      "mobId": 22285,
+      "aegisName": "TW_HERO_TICHIEL",
+      "internalName": "TW_HERO_TICHIEL",
+      "zhHantName": "蒂琪愛兒",
+      "canonicalZhHant": "蒂琪愛兒",
+      "enName": "TW Tichiel",
+      "aliases": [
+        "TW Tichiel",
+        "TW_HERO_TICHIEL",
+        "蒂琪愛兒"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "character 2000008 (Native tools/tw-monsters/twhero.py)",
+          "verifiedAt": "2026-12-24"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw_heroes.yml",
+          "verifiedAt": "2026-12-24"
+        }
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2000008.webp",
+        "webSha256": "0b91bfedf5ecbf76d96ba5b546ee73a3e9c25feb26e71b6516f0f96e1bdcae69",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
+    },
+    {
+      "mobId": 22286,
+      "aegisName": "TW_HERO_ISPIN",
+      "internalName": "TW_HERO_ISPIN",
+      "zhHantName": "伊絲萍",
+      "canonicalZhHant": "伊絲萍",
+      "enName": "TW Ispin",
+      "aliases": [
+        "TW Ispin",
+        "TW_HERO_ISPIN",
+        "伊絲萍"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "character 2000009 (Native tools/tw-monsters/twhero.py)",
+          "verifiedAt": "2026-12-24"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw_heroes.yml",
+          "verifiedAt": "2026-12-24"
+        }
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2000009.webp",
+        "webSha256": "e59fa81128865bbaf8eb74ca3eec0d311f4f3b637b6d15352344b4ccda96934f",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
+    },
+    {
+      "mobId": 22287,
+      "aegisName": "TW_HERO_NAYATREI",
+      "internalName": "TW_HERO_NAYATREI",
+      "zhHantName": "娜雅特蕾依",
+      "canonicalZhHant": "娜雅特蕾依",
+      "enName": "TW Nayatrei",
+      "aliases": [
+        "TW Nayatrei",
+        "TW_HERO_NAYATREI",
+        "娜雅特蕾依"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "character 2000010 (Native tools/tw-monsters/twhero.py)",
+          "verifiedAt": "2026-12-24"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw_heroes.yml",
+          "verifiedAt": "2026-12-24"
+        }
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2000010.webp",
+        "webSha256": "bc48decaf0d743514156332eeaa0d489b43fb658b2969ab786ada1e19828de74",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
+    },
+    {
+      "mobId": 22288,
+      "aegisName": "TW_HERO_JOSHUA",
+      "internalName": "TW_HERO_JOSHUA",
+      "zhHantName": "喬書亞",
+      "canonicalZhHant": "喬書亞",
+      "enName": "TW Joshua",
+      "aliases": [
+        "TW Joshua",
+        "TW_HERO_JOSHUA",
+        "喬書亞"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "character 2000004 (Native tools/tw-monsters/twhero.py)",
+          "verifiedAt": "2026-12-24"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw_heroes.yml",
+          "verifiedAt": "2026-12-24"
+        }
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2000004.webp",
+        "webSha256": "663a2bf770f1d7f45a6ea3dafa055fc807301177cecc1705563dab72f2cdccb9",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
+    },
+    {
+      "mobId": 22289,
+      "aegisName": "TW_HERO_RANZIE",
+      "internalName": "TW_HERO_RANZIE",
+      "zhHantName": "蘭吉艾",
+      "canonicalZhHant": "蘭吉艾",
+      "enName": "TW Ranzie",
+      "aliases": [
+        "TW Ranzie",
+        "TW_HERO_RANZIE",
+        "蘭吉艾"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "character 2000005 (Native tools/tw-monsters/twhero.py)",
+          "verifiedAt": "2026-12-24"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw_heroes.yml",
+          "verifiedAt": "2026-12-24"
+        }
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2000005.webp",
+        "webSha256": "74ed2ede979126d0c2b3ce377357665497bda0169b61e49d48a57fdcb62c570b",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
+    },
+    {
+      "mobId": 22290,
+      "aegisName": "TW_HERO_ISAAC",
+      "internalName": "TW_HERO_ISAAC",
+      "zhHantName": "伊扎克",
+      "canonicalZhHant": "伊扎克",
+      "enName": "TW Isaac",
+      "aliases": [
+        "TW Isaac",
+        "TW_HERO_ISAAC",
+        "伊扎克"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "character 2000006 (Native tools/tw-monsters/twhero.py)",
+          "verifiedAt": "2026-12-24"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw_heroes.yml",
+          "verifiedAt": "2026-12-24"
+        }
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2000006.webp",
+        "webSha256": "47d43477375eca5d23baa3eebe8853926a45bdcd4922d08a10f09e5fa2c2e1e9",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
+    },
+    {
+      "mobId": 22291,
+      "aegisName": "TW_HERO_ANAIS",
+      "internalName": "TW_HERO_ANAIS",
+      "zhHantName": "雅娜逸絲",
+      "canonicalZhHant": "雅娜逸絲",
+      "enName": "TW Anais",
+      "aliases": [
+        "TW Anais",
+        "TW_HERO_ANAIS",
+        "雅娜逸絲"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "character 2000011 (Native tools/tw-monsters/twhero.py)",
+          "verifiedAt": "2026-12-24"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw_heroes.yml",
+          "verifiedAt": "2026-12-24"
+        }
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2000011.webp",
+        "webSha256": "2d2efd068b2a913df6217774b9711be38ee6fa4c518e8d349f79624e84982c1e",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
+    },
+    {
+      "mobId": 22292,
+      "aegisName": "TW_HERO_CHLOE",
+      "internalName": "TW_HERO_CHLOE",
+      "zhHantName": "克蘿愛",
+      "canonicalZhHant": "克蘿愛",
+      "enName": "TW Chloe",
+      "aliases": [
+        "TW Chloe",
+        "TW_HERO_CHLOE",
+        "克蘿愛"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "character 2000012 (Native tools/tw-monsters/twhero.py)",
+          "verifiedAt": "2026-12-24"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw_heroes.yml",
+          "verifiedAt": "2026-12-24"
+        }
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2000012.webp",
+        "webSha256": "68face7ba5198f539b04b480613b25342caeb12c3ce9f74fd9f37aa95a2877a6",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
+    },
+    {
+      "mobId": 22293,
+      "aegisName": "TW_HERO_BENYA",
+      "internalName": "TW_HERO_BENYA",
+      "zhHantName": "貝雅",
+      "canonicalZhHant": "貝雅",
+      "enName": "TW Benya",
+      "aliases": [
+        "TW Benya",
+        "TW_HERO_BENYA",
+        "貝雅"
+      ],
+      "translationStatus": "verified-zh-hant",
+      "assetStatus": "missing",
+      "verificationGrade": "B",
+      "provenance": [
+        {
+          "tier": 1,
+          "sourceType": "talesweaver-client",
+          "sourcePath": "character 2000013 (Native tools/tw-monsters/twhero.py)",
+          "verifiedAt": "2026-12-24"
+        },
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/import/mob_db_tw_heroes.yml",
+          "verifiedAt": "2026-12-24"
+        }
+      ],
+      "thumbnail": {
+        "webPath": "/ro/client/monsters/tw_2000013.webp",
+        "webSha256": "31cfd7695d782c3fd8670a63f24ddc58f91be3328d6c1833e636f3dfe94fe310",
+        "width": 96,
+        "height": 96,
+        "conversion": "ACT/SPR first idle frame to lossless WebP",
+        "verified": true
+      }
     }
   ]
 }

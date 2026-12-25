@@ -138,7 +138,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61099,
+          "aegisName": "TW_Card_C099",
+          "name": "實驗室惡夢的西伯克卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由實驗室惡夢的西伯克掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 78,
@@ -247,7 +260,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61100,
+          "aegisName": "TW_Card_C100",
+          "name": "彈跳侏儒卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由彈跳侏儒掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 82,
@@ -433,7 +459,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61101,
+          "aegisName": "TW_Card_C101",
+          "name": "實驗室破爛的實驗體卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由實驗室破爛的實驗體掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 86,
@@ -542,7 +581,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61102,
+          "aegisName": "TW_Card_C102",
+          "name": "實驗室液體怪物卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由實驗室液體怪物掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 90,

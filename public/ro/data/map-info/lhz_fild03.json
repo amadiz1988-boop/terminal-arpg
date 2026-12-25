@@ -283,7 +283,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61106,
+          "aegisName": "TW_Card_C106",
+          "name": "毒果凍雞卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由毒果凍雞掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 170,
@@ -400,7 +413,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61072,
+          "aegisName": "TW_Card_C072",
+          "name": "千年樹妖卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由千年樹妖掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 176,
@@ -501,7 +527,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61215,
+          "aegisName": "TW_Card_C215",
+          "name": "庫洛米濃卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由庫洛米濃掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 180,
@@ -590,7 +629,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61251,
+          "aegisName": "TW_Card_C251",
+          "name": "石像魔卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由高原石像魔、殘暴的高原石像魔、石像魔掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 190,
@@ -816,7 +868,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61014,
+          "aegisName": "TW_Card_C014",
+          "name": "嘟嘟卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由嘟嘟掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 192,
