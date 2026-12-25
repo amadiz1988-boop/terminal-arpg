@@ -32,7 +32,7 @@ export function lifeChoice(search = globalThis.location?.search ?? '', store = n
   return q !== 'old';
 }
 // 有劇本的城 → 資料檔內容的雜湊（gen-town-life.mjs --write 會改）：換資料就換網址，同一版程式的每支手機一定拿到同一份
-export const VERSION = Object.freeze({ g8l_hub: 'b5107cb4f2e5' });
+export const VERSION = Object.freeze({ g8l_hub: '09319a49858f' });
 export const lifeUrl = map => `/ro/data/town-life/${map}.json?v=${VERSION[map]}`;
 const read = map => fetch(lifeUrl(map)).then(r => { if (!r.ok) throw new Error(`town life ${r.status}`); return r.json(); });
 const apart = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
@@ -60,7 +60,7 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
   function adopt(fresh) { // 換成現在這座城的人。fresh：剛進圖（伺服器的人還沒送來，直接畫劇本的）
     town = towns.get(map) ?? null; if (!town) return;
     people = town.data.cast.map(c => ({ c, own: fresh && clock() !== null, server: null, bad: false, missed: 0, asked: false })); classes.clear(); for (const p of people) classes.set(p.c.id, p);
-    actors = town.agents.map((a, i) => ({ a, p: people[a.p], gid: GID + i, on: false, fade: 0, leaving: false, look: null, near: Infinity, again: 0, at: {}, off: 0 }));
+    actors = town.agents.map((a, i) => ({ a, lap: a, p: people[a.p], gid: GID + i, on: false, fade: 0, leaving: false, look: null, near: Infinity, again: 0, at: {}, off: 0 }));
     for (const e of sent.values()) meet(e);
     due = -Infinity;
   }
@@ -138,6 +138,8 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
     const close = [];
     for (const q of actors) {
       if (q.on && !get(q.gid)) q.on = false; // 同一張圖傳送、重連時，Legacy 把所有人都清掉了
+      const a = town.now(q.lap, ms); if (!a) { away(q); q.at.on = false; q.near = Infinity; continue; } // 出門旅行，不在這座城
+      if (a !== q.a) { q.a = a; q.again = 0; }
       if (p0 < q.again) continue; // 還遠得很
       const [d, left] = town.distance(q.a, u, me[0], me[1], LIFE.early);
       if (d > LIFE.early) { away(q); q.near = Infinity; q.again = p0 + Math.max(1, Math.min(LIFE.slow, left / 1.6, (d - LIFE.early) / LIFE.closing * 1000)); continue; }
@@ -268,7 +270,7 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
       const ms = broken ? null : time(), next = towns.get(name);
       if (ms === null || !next) return list;
       const u = next.time(ms), cast = next.data.cast, out = {}, near = new Map();
-      for (const a of next.agents) if (!near.has(a.p) && next.distance(a, u, ...at, 14)[0] <= 14) { next.where(a, u, out); const d = out.on ? Math.max(Math.abs(out.x - at[0]) * 1.6, Math.abs(out.y - at[1])) : 99; if (d <= 16) near.set(a.p, d); }
+      for (const lap of next.agents) { const a = next.now(lap, ms); if (a && !near.has(a.p) && next.distance(a, u, ...at, 14)[0] <= 14) { next.where(a, u, out); const d = out.on ? Math.max(Math.abs(out.x - at[0]) * 1.6, Math.abs(out.y - at[1])) : 99; if (d <= 16) near.set(a.p, d); } }
       const picked = [...near].toSorted((a, b) => a[1] - b[1]).slice(0, 12).map(([p]) => cast[p]), mine = new Set(cast.filter(c => c.at).map(c => c.id));
       return [...picked.map(c => [c.walk, ...at, path(c.walk), c.spr, c.act_]), ...list.filter(r => !mine.has(r[0]))];
     },
