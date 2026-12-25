@@ -16,7 +16,7 @@ export function installLazyPost({ PostProcess, keep = () => false }) {
   const state = { made: 0, released: 0, live: 0 };
   if (typeof PostProcess?.createFbo !== 'function') return state;
   let pool = [], proxies = new Set(), size = null, ours = 0, tearing = 0, frame = 0, plain = null, deep = false;
-  const bare = new WeakMap(), flat = gl => { if (!bare.has(gl)) bare.set(gl, gl.getContextAttributes?.()?.depth === false); return bare.get(gl); }, thinGl = new WeakMap(), phone = gl => { if (!thinGl.has(gl)) thinGl.set(gl, gl.getContextAttributes?.()?.preserveDrawingBuffer === false); return thinGl.get(gl); }; // flat：畫布沒有深度；phone：手機那組設定（odin-rbl-context.mjs contextOptions）
+  const bare = new WeakMap(), flat = gl => { if (!bare.has(gl)) bare.set(gl, gl.getContextAttributes?.()?.depth === false); return bare.get(gl); }, thinGl = new WeakMap(), phone = gl => { if (!thinGl.has(gl)) thinGl.set(gl, flat(gl) || gl.getContextAttributes?.()?.preserveDrawingBuffer === false); return thinGl.get(gl); }; // flat：畫布沒有深度；phone：手機那組設定（odin-rbl-context.mjs contextOptions）：畫布沒有深度，或（乾玻璃直接疊）有深度但不留拷貝
   state.used = () => pool.find(r => r.taken)?.real.texture ?? null; // 這一幀借出過的那張（電腦沒有效果在跑＝null；手機沒有效果的幀也先畫在這裡，見下面 plain）：後製跑完內容就沒人要了，下一次 prepare 才會再借走（諸神黃昏斷界拿來放定格畫面，不另建全畫面緩衝）
   const drop = (gl, real) => { // PostProcess.js:141-152
     if (gl.isTexture(real.texture)) gl.deleteTexture(real.texture);
