@@ -39,6 +39,7 @@ const RAD = Math.PI / 180, TAU = 2 * Math.PI, CALM = 0.06, WET = 0.02, SAVE = 0.
 const TILE = [47, 11.3, 2.45], CHOP = 2.6, TURN = [18, 47, -13].map(a => [Math.cos(a * RAD), Math.sin(a * RAD)]), DRIFT = [[0.13, 0.05], [0.09, -0.07], [-0.05, 0.06]]; // 三層小浪：一張圖鋪幾格、轉幾度、每秒漂幾格；下雨時最細那層換成雨打出來的（CHOP）
 const KD = [0.62, 0.26, 0.22], CLEAR = [0.013, 0.086, 0.122], ROUGH = [0.034, 0.098, 0.102]; // 每格吃掉多少紅綠藍；平常與暴風的水色（暴風照 NOAA 照片 wea00816：深灰綠、濁）
 const LAY = [[1.15, 1.0, 0, 16, 0.32, 0.66], [0.80, 0.8, 0, 16, 0.22, 0.44], [0.62, 0.62, 0, 19, 0.14, 0.27], [0.95, 0.55, 13, 46, 0.26, 0.50], [1.60, 0.50, 38, 110, 0.36, 0.66]]; // 水花五層：格寬、幾秒一輪、從多遠、到多遠、最小、最大（格）
+const BARE = Object.freeze({ sway: Object.freeze([]) }); // 沒有光影檔的海邊圖自己帶的場景清單：沒有會擺的植物，只為了讓船建得了頂點小表
 const WALKER = new Set([0, 1, 5, 6, 7, 8, 9, 10, 12, 13, 14]), frac = v => v - Math.floor(v); // 會站在甲板上的（Entity.js:110-124）；傳送點、地上的東西不算
 // 看得到這片海嗎：每一塊水面一顆球（odin-map-chunks.mjs 切好的外框），貼著圖邊的再往外接幾顆大的（圖外當外海，一直到海平線）
 export function seaBalls(box, [w, h], level) {
@@ -258,7 +259,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     shaders(kind, v, f) { const x = kind === 'models' && M?.at.boat && !M.failed ? injectBoats(v, M.at.level) : null; return x ? [x, f] : undefined; }, // 只改模型（船）；地面不改
     compiled(p, kind) { const m = M; if (kind !== 'models' || !m?.at.boat || m.failed) return; const was = glState.program; p.g8lBoat = Boolean(loc(p, 'uG211Boat')); if (p.g8lBoat) { gl.useProgram(p); gl.uniform4fv(loc(p, 'uG211Boat'), m.hull); gl.useProgram(was); } },
     busy() { pump(); return Boolean(M?.asked && !M.failed && (!M.ready || M.mix === null || (M.mix > 0 && M.cold.length))) || (typeof M?.spare === 'number' && performance.now() - M.spare < 4000); }, // 備好但還沒決定畫不畫、要畫但還沒暖機、正在等原廠水（最多四秒）：都還在忙
-    get scene() { return M?.at.boat && !M.failed ? {} : null; }, // 有船才建頂點小表（odin-gfx.mjs buildVtx）
+    get scene() { return M?.at.boat && !M.failed ? BARE : null; }, // 有船才建頂點小表（odin-gfx.mjs buildVtx）
     get boat() { const m = M; return !m?.at.boat || !m.asked || m.failed ? null : !m.data ? { wait: true } : { cls: 4, is: m.at.boat, at(x, z) { let best = -1, d = 40; m.boats.forEach((b, i) => { const n = Math.hypot(x - b.at[0], z - b.at[1]); if (n < d) { d = n; best = i; } }); return best; } }; },
     show(on) { shown = on; if (M && M.mix !== null && (on || M.spare === true)) M.mix = Number(on); }, force(S) { force = Number.isFinite(S) ? S : null; if (M) M.fresh = true; }, strike: () => (M?.fury ? M.fury.force(M.last, M.S, M.eye, M.yaw) : null), // 量測、拍片用：開關、固定海況（null＝照天氣），下一格直接到位；strike：現在就來一道打玩家的浪
     diagnostics: () => (M ? { map: M.name, live, mix: +(M.mix ?? 0).toFixed(2), seen, ready: M.ready, failed: M.failed, spare: M.spare === true ? 'in' : M.spare === null ? 'later' : 'asked', S: +M.S.toFixed(3), wind: +M.wind.toFixed(2), rain: +M.rain.toFixed(2), tier: M.tier, storm: M.storm.after, sky: M.kind, k: +M.k.toFixed(2), points: M.points, fierce: +M.fierce.toFixed(2), fury: M.fury?.diagnostics() ?? null, boats: M.boats.map(b => ({ heave: +b.now.heave.toFixed(2), roll: +b.now.roll.toFixed(1), pitch: +b.now.pitch.toFixed(1), share: +b.share.toFixed(2) })), textures: M.textures.length, waiting: (M.queue?.length ?? 0) + M.pending.length + M.cold.length } : null) };

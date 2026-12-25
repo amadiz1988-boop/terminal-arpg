@@ -8,7 +8,7 @@ import { deviceOf } from './odin-hunt-diary.mjs';
 import { oldRain } from './odin-gfx-rain-old.mjs';
 
 const VIEW = [390, 699, 3]; // 使用者 iPhone 全螢幕實測時的畫布 1170×2097；寫死，網址列收不收都一樣大
-const HUB = 'g8l_hub', FIELD = 'prt_fild08', SAND = 'moc_fild12', TOWN = 'prontera', AT = { [HUB]: [200, 170], [FIELD]: [170, 200], [SAND]: [160, 197], [TOWN]: [156, 180] };
+const HUB = 'g8l_hub', FIELD = 'prt_fild08', SAND = 'moc_fild12', TOWN = 'prontera', DEEP = 'iz_dun04', AT = { [DEEP]: [45, 217], [HUB]: [200, 170], [FIELD]: [170, 200], [SAND]: [160, 197], [TOWN]: [156, 180] };
 const SEA = 'alberta', SHORE = 'cmd_fild04'; AT[SEA] = [213, 195]; AT[SHORE] = [177, 84]; // 碼頭上、沙灘上
 // hour 是台灣時刻；遊戲一天＝2 小時（odin-gfx-sky.mjs GAME_DAY），遊戲幾點＝除以 2 的餘數 × 12：11、13、15 點都是遊戲中午、17.42 是遊戲 17 點。12/25 前夜裡寫 21.5＝遊戲 18 點（黃昏），改成遊戲 22 點；那之前量的夜雨數字不能直接比
 const NIGHT = 20 + 22 / 12;
@@ -20,6 +20,7 @@ const ORDER = ['rain', 'rain', 'mobs', 'fly', 'fly', 'mobs', 'mobs', 'fly', 'fly
 // ?ab=名字：一項改動新舊交替量，順序舊新新舊舊新（手機慢慢變熱時兩邊都分到）。要比別的就加一列：用哪個場景、怎麼換（true＝新的）；中文名字寫在 phone-lab-result.mjs AB
 const BAKE = { key: 'bake', values: ['old', 'new'], ran: () => Boolean(stage.diagnostics().gfx?.bake?.world), say: '新光影沒有載到' }, DRY = { key: 'glass', values: ['old', 'dry'], ran: () => P.parts().glass.diagnostics().over, say: '玻璃沒有換成要量的畫法' },
   LIFE = { key: 'life', values: ['old', 'new'], ran: () => { let n = 0; stage.strike(x => x).EntityManager.forEach(e => { if (Math.floor(e.GID / 100000) === 19600) n++; }); return n > 0; }, say: '走動的人沒有載到' },
+  DEEPS = { key: 'undersea', values: ['old', 'new'], ran: () => Boolean(stage.diagnostics().gfx?.water?.live), say: '海底畫面沒有載對' },
   LOOK = { key: 'look', values: ['old', 'new'], ran: () => { const b = stage.diagnostics().gfx?.bake; return b?.world ? b.town : null; }, say: '新光影沒有載到' }, // 舊的那次也要有光影包，兩邊才只差城鎮質感
   WATER = { key: 'sea', values: ['old', 'new'], ran: () => { const w = stage.diagnostics().gfx?.water; return Boolean(w?.live) && (NAME !== 'storm' || w.S > 0.95); }, say: '海面沒有載對' };
 const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 1, cast: true }, use: fresh => { P.parts().gfx.light.late = fresh; } },
@@ -42,6 +43,7 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 
   look: { scene: { map: TOWN, weather: 'clear', hour: 15, herd: 6, cast: true }, reload: LOOK }, // 城鎮質感（odin-gfx-look.mjs）：普隆德拉噴水池，旁邊幾個人、一直放技能；舊＝同一張圖不加城鎮質感（光影包、高清貼圖兩邊都開）
   // 會生活的城鎮整套新舊（odin-town-life.mjs）：進場就決定用哪一套，所以也是重新載入。舊＝?life=old 大家站著；新＝照劇本走。伺服器時刻固定，每次載到的是同一刻、同一批人
   town: { scene: { map: HUB, weather: 'clear', hour: 15 }, reload: LIFE, spot: [200, 182], at: Date.UTC(2026, 11, 25, 8, 46) },
+  undersea: { scene: { map: DEEP, weather: 'clear', hour: 13, herd: 30, cast: true }, reload: DEEPS }, // 海底洞窟五樓（odin-undersea.mjs）：30 隻怪＋一直放技能＝最忙的時候；舊＝原廠樣子
   // 海面（odin-sea.mjs）：站在碼頭平視外海，身邊 30 隻怪、一直放技能＝最忙的時候；舊＝原廠的水。swell：浪直接到位，不用等風慢慢長（null＝照天氣、1＝颱風級）
   sea: { scene: { map: SEA, weather: 'clear', hour: 13, herd: 30, cast: true, pose: 'sea' }, reload: WATER, use: () => swell(null) }, storm: { scene: { map: SEA, weather: 'storm', hour: 13, herd: 30, cast: true, pose: 'sea' }, reload: WATER, use: () => swell(1) },
   beach: { scene: { map: SHORE, weather: 'clear', hour: 13, herd: 30, cast: true, pose: 'beach' }, reload: WATER, use: () => swell(null) }, // 只量，沙灘還沒上線
