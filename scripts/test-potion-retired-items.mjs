@@ -18,7 +18,7 @@ function withSwitch(value, run) {
 }
 test('the list: old potions, food, World Tree fruit, coconut, first aid boxes; not the three, the wings, materials and what the merchant sells for them', () => {
   for (const id of [501, 505, 512, 518, 522, 526, 569, 607, 608, 645, 657, 11515, 12001, 23484, 23502, 1100036]) assert.ok(retired.has(id), id);
-  for (const id of [...POTIONS, 601, 602, 507, 508, 509, 510, 511, 537, 610, 678, 11513, 12046, 12050, 12051, 12061, 12075, 12079, 12095, 12241]) assert.ok(!retired.has(id), id);
+  for (const id of [...POTIONS, 601, 602, 507, 508, 509, 510, 511, 528, 537, 540, 541, 610, 678, 11513, 12046, 12050, 12051, 12061, 12075, 12079, 12095, 12241]) assert.ok(!retired.has(id), id);
   assert.ok(withSwitch('1', () => itemRetired('501')) && !withSwitch('0', () => itemRetired(501)) && !withSwitch('1', () => itemRetired(60202)));
 });
 const native = process.env.GHOST_ISLAND_NATIVE_ROOT ?? process.env.RO_RATHENA_ROOT, file = native && join(native, 'src/map/potion.cpp');
