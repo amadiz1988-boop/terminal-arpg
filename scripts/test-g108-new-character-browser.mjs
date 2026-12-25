@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {createFixture} from './world-tree-browser-fixture.mjs';
+import {m1ConfigExecutionCapabilities} from '../ops/ro-stack/dashboard/config-capabilities.mjs';
+import {newCharacterSql} from '../ops/ro-stack/persistent-agent/south-gate-spawn.mjs';
 const repo = path.resolve(import.meta.dirname, '..');
 const require = createRequire(import.meta.url);
 const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -16,25 +18,41 @@ assert.ok(!/ghost-island-production/i.test(output));
 fs.mkdirSync(output, {recursive: true});
 const read = r => fs.readFileSync(path.join(repo, r), 'utf8');
 const realPage = {index: read('ops/ro-stack/dashboard/index.html'), registry: read('ops/ro-stack/dashboard/world-tree/registry.generated.mjs')};
-const results = [], errors = [], consoleErrors = [];
+// What a new character has once it is online: the rows of the real creation SQL (switch WebPotionEnabled) and, with the endless potions on
+// (battle config potion), the three that Native potion_login gives and the field it pushes (checked in Native tools/pa-command-contract/test-potion.py).
+const newCharacter = potions => {
+  const was = process.env.PA_POTION_ENABLED; process.env.PA_POTION_ENABLED = potions ? '1' : '0';
+  const sql = newCharacterSql({accountId: 3, name: 'G108South', hair: 7, hairColor: 4, sex: 'M', now: 1}).join('\n');
+  if (was === undefined) delete process.env.PA_POTION_ENABLED; else process.env.PA_POTION_ENABLED = was;
+  const rows = [...sql.matchAll(/INSERT INTO inventory .*? SELECT char_id,(\d+),(\d+),(\d+),1 /g)].map(([, ...row]) => row.map(Number));
+  if (potions) rows.push([60201, 1, 0], [60202, 1, 0], [60203, 1, 0]);
+  return {hunting: true, execution: {applied: true, editable: true, capabilities: m1ConfigExecutionCapabilities(true, true, true)}, inventory: rows.map(([itemId, amount, equipMask], inventoryIndex) => ({inventoryIndex, itemId, amount, equipMask})),
+    push: {inv: {gen: 7, d: rows.map(([id, n, eq], i) => ({i, id, n, eq, category: eq ? 'equipment' : 'consumable'}))}, slots: [potions ? 2 : 5, 100],
+      potion: potions ? {price: [0, 0, 0], until: [0, 0], red: 100} : null}};
+};
+const publicRoot = process.env.WORLD_TREE_FIXTURE_PUBLIC_ROOT ?? fileURLToPath(new URL('../public', import.meta.url)); // as createFixture
+const missing = new Set(), results = [], errors = [], consoleErrors = [];
 let browser, pass = false;
 try {
   browser = await chromium.launch({headless: true, channel: process.env.WORLD_TREE_BROWSER_CHANNEL || 'msedge'});
-  for (const viewport of [{width: 1440, height: 900}, {width: 390, height: 844}]) {
+  for (const [viewport, potions] of [[{width: 1440, height: 900}, false], [{width: 390, height: 844}, false], [{width: 390, height: 844}, true]]) {
     const fixture = createFixture({realPage, services: [], newAccount: true});
+    Object.assign(fixture.state, newCharacter(potions));
     await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
     const origin = `http://127.0.0.1:${fixture.server.address().port}`;
     const context = await browser.newContext({viewport}); const page = await context.newPage();
     const w = viewport.width;
     page.on('pageerror', e => errors.push({width: w, error: e.stack}));
-    page.on('response', r => { if (r.status() >= 400) errors.push({width: w, url: r.url(), status: r.status()}); });
+    // A private picture, film or song (not in Git) that the public root given lacks: noted in the evidence, no error. What the test looks at it checks itself.
+    const absent = url => { const p = new URL(url || origin).pathname; return /^\/(ro\/client|assets\/ui-themes)\//.test(p) && !fs.existsSync(path.join(publicRoot, p)) && Boolean(missing.add(p)); };
+    page.on('response', r => { if (r.status() >= 400 && !absent(r.url())) errors.push({width: w, url: r.url(), status: r.status()}); });
     let offline = false; // the reconnect step disconnects on purpose; only that window's network errors are expected
-    page.on('console', m => { if (m.type() === 'error' && !(offline && /ERR_INTERNET_DISCONNECTED/.test(m.text())))
-      consoleErrors.push({width: w, error: m.text()}); });
-    const step = name => results.push({width: w, step: name, result: 'PASS'});
-    const shot = name => page.screenshot({path: path.join(output, `${w}-${name}.png`), fullPage: false});
-    const enterGame = async () => {
-      await page.locator('#selectEnter').waitFor({state: 'visible'}); await page.locator('#selectEnter').click();
+    page.on('console', m => { if (m.type() === 'error' && !absent(m.location().url) && !(offline && /ERR_INTERNET_DISCONNECTED/.test(m.text())))
+      consoleErrors.push({width: w, error: m.text(), url: m.location().url}); });
+    const step = name => results.push({width: w, potions, step: name, result: 'PASS'});
+    const shot = name => page.screenshot({path: path.join(output, `${w}${potions ? '-potions' : ''}-${name}.png`), fullPage: false});
+    const enterGame = async (created = false) => { // a character just created goes straight into the game (app.js autoEnter)
+      if (!created) { await page.locator('#selectEnter').waitFor({state: 'visible'}); await page.locator('#selectEnter').click(); }
       await page.locator('#game:not(.hidden)').waitFor();
       await page.waitForFunction(() => window.getServiceEntryIdentity?.() === 9);
     };
@@ -49,7 +67,7 @@ try {
       await page.locator('#characterSelectForm:not(.hidden)').waitFor();
       await page.locator('#emptyCharacterSlot').waitFor({state: 'visible'});
       await shot('select-empty');
-      await page.getByRole('button', {name: '創造角色'}).click();
+      await page.getByRole('button', {name: '創造角色', exact: true}).click();
       await page.locator('#characterForm:not(.hidden)').waitFor();
       assert.equal(await page.locator('#characterForm [name="targetJob"], #characterForm .create-job').count(), 0);
       assert.doesNotMatch(await page.locator('#characterForm').innerText(), /一轉|志願|劍士|盜賊|超級初心者/);
@@ -70,13 +88,13 @@ try {
       assert.match(await page.locator('#hairStyleGrid [data-hair-style="7"]').getAttribute('style'), /novice-male-hair-7-c4\.png/);
       assert.match(await page.locator('#hairStyleGrid [data-hair-style="12"]').getAttribute('style'), /novice-male-hair-12-c0\.png/);
       assert.equal(await page.locator('#hairValue').textContent(), '7 / 42');
-      assert.ok(await page.locator('#createPaperdoll').evaluate(i => i.complete && i.naturalWidth === 64));
+      await page.waitForFunction(() => { const i = document.querySelector('#createPaperdoll'); return i.complete && i.naturalWidth === 64; });
       await page.locator('#characterName').fill('G108South');
       await shot('create-form');
       step('hair picker shows 42 styles and palette swatches; style 7 + colour 4 update preview and grid');
       step('create form has no first-job intent UI; name/sex/hair controls intact; no overflow');
       await page.locator('#characterForm button[type="submit"]').click();
-      await enterGame();
+      await enterGame(true);
       assert.equal(fixture.metrics.createPosts.length, 1);
       assert.equal(fixture.metrics.createPosts[0].name, 'G108South');
       assert.deepEqual(Object.keys(fixture.metrics.createPosts[0]).sort(), ['hair', 'hairColor', 'name', 'sex']);
@@ -84,16 +102,35 @@ try {
       step('real create form posts once and the character enters the game');
       await quiet();
       const nav = await page.locator('#game .tabs > button[data-tab]').evaluateAll(b => b.map(x => x.dataset.tab));
-      assert.deepEqual(nav, ['hunt', 'quests', 'character', 'skills', 'equipment', 'inventory', 'mapInfo', 'rankings']); // 系統 is the 更多 menu (G8L-211 P1-B)
+      assert.deepEqual(nav, ['hunt', 'quests', 'lobby', 'equipment', 'inventory', 'mapInfo', 'rankings', 'mail']);
       assert.match(await page.locator('#game .tabs > button[data-tab="quests"]').textContent(), /世界樹/);
       assert.equal(await page.locator('#quests .legacy-retired').isVisible(), false);
       assert.equal(await page.locator('.job-change-window').isVisible(), false);
-      assert.match(await page.locator('#game').innerText(), /普隆德拉原野|prt_fild08/);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await shot('first-entry');
       // In-game paperdoll: anchored render with the chosen style and colour (no floating legacy head).
       await page.waitForFunction(() => /hair-color\/novice-male-hair-7-c4\.png$/.test(document.querySelector('#paperdollBody')?.getAttribute('src') ?? ''));
-      step('first entry at the South Gate field: no onboarding/quest request, 9-slot nav, quest UI hidden, no overflow');
+      step('first entry at the South Gate field: no onboarding/quest request, 8-slot nav, quest UI hidden, no overflow');
+      // What it was given, on the 道具 page, and which potions the hunt settings speak of.
+      await page.locator('#game .tabs > button[data-tab="inventory"]').click();
+      const count = potions ? '背包 2／100' : '背包 5／100'; // the wings and the three potions take no slot, only while the switch is on
+      await page.waitForFunction(text => document.getElementById('inventoryTotal').textContent === text, count);
+      const has = await page.evaluate(() => inventoryItems.map(item => [item.itemId, item.amount]));
+      assert.deepEqual(has, potions ? [[1201, 1], [2301, 1], [601, 8], [602, 8], [60201, 1], [60202, 1], [60203, 1]]
+        : [[1201, 1], [2301, 1], [501, 88], [601, 8], [602, 8]]);
+      assert.equal(await page.locator('#inventoryList .inventory-item').count(), has.length);
+      await shot('bag');
+      await page.locator('#game .tabs > button[data-tab="hunt"]').click();
+      const editor = page.locator('#configEditor');
+      await page.waitForFunction(() => document.querySelector('#configEditor')?.textContent.includes('攻擊方式'));
+      assert.match(await page.locator('#game').innerText(), /普隆德拉原野|prt_fild08/); // the lobby it enters on names no map
+      const settings = await editor.evaluate(node => node.textContent);
+      if (potions) {
+        for (const text of ['勇敢藥水', '紅色藥水', '藍色藥水', '免費・喝不完']) assert.ok(settings.includes(text), text);
+        assert.equal(await page.evaluate(() => lastState.derived.potion.red), 100);
+        assert.doesNotMatch(settings, /已停|藥水使用順序/);
+      } else { assert.match(settings, /藥水使用順序/); assert.doesNotMatch(settings, /勇敢藥水/); }
+      step(potions ? 'endless potions on: no red potions, all three, the first red bottle full and free' : 'endless potions off: 88 red potions and the old settings');
       await page.reload(); await enterGame(); await quiet();
       assert.equal(fixture.metrics.createPosts.length, 1);
       step('refresh right after first entry: no new creation, onboarding or quest request');
@@ -103,7 +140,7 @@ try {
       step('reconnect: same character, still no onboarding or quest request');
       await page.locator('#game .tabs > button[data-tab="quests"]').click();
       await page.locator('#quests.active .world-tree-portal').waitFor();
-      assert.deepEqual(await page.locator('.world-tree-portal > button b').allTextContents(), ['商人', '倉庫', '精煉', '卡片合成', '轉職']);
+      assert.deepEqual(await page.locator('.world-tree-portal > button b').allTextContents(), ['回世界樹', '商人', '倉庫', '精煉', '卡片合成', '轉職', '轉蛋', '拍賣場']);
       await shot('world-tree');
       step('World Tree portal intact for the new character');
       const openJob = async scene => {
@@ -117,7 +154,7 @@ try {
       fixture.state.historicalTargetJob = 'thief';
       // Outside-hub travel (Heimdall film + teleport) is covered by the G107 real-app suite; here the
       // character already stands in g8l_hub so 轉職 opens HUB_DIRECT.
-      fixture.state.map = 'g8l_hub'; await page.reload(); await enterGame();
+      Object.assign(fixture.state, {map: 'g8l_hub', hunting: false, push: null}); await page.reload(); await enterGame();
       fixture.state.job = {classId: 0, baseLevel: 8, jobLevel: 10};
       await openJob('.job-change-scene');
       const blocked = await page.locator('.job-change-scene').innerText();
@@ -150,11 +187,11 @@ try {
   {
     const fixture = createFixture({realPage, services: [], newAccount: true});
     await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
-    const context = await browser.newContext({viewport: {width: 390, height: 844}}); const page = await context.newPage();
+    const context = await browser.newContext({viewport: {width: 390, height: 844}, serviceWorkers: 'block'}); const page = await context.newPage();
     await page.route('**/ro/client/paperdoll/hair-color/**', route => route.fulfill({status: 404, body: ''}));
     try {
       await page.goto(`http://127.0.0.1:${fixture.server.address().port}`);
-      await page.getByRole('button', {name: '創造角色'}).click();
+      await page.getByRole('button', {name: '創造角色', exact: true}).click();
       await page.waitForFunction(() => document.querySelectorAll('#hairStyleGrid .ro-hair-cell').length === 42);
       await page.waitForTimeout(500);
       assert.equal(await page.locator('#hairColorSwatches .ro-hair-swatch').count(), 1);
@@ -171,7 +208,7 @@ try {
 } finally {
   await browser?.close();
   fs.writeFileSync(path.join(output, 'evidence.json'), JSON.stringify({result: pass ? 'PASS' : 'FAIL',
-    layer: 'ISOLATED_REAL_APP_BROWSER', results, errors, consoleErrors, nativeAuthority: 'MOCK_ONLY',
+    layer: 'ISOLATED_REAL_APP_BROWSER', results, errors, consoleErrors, missingPrivateAssets: [...missing], nativeAuthority: 'MOCK_ONLY',
     note: 'Creation, spawn and direct Auto Farm authority are Dashboard/Native; this proves the Browser path only',
     productionTouched: false}, null, 2));
 }
