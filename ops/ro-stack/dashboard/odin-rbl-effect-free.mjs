@@ -81,8 +81,29 @@ export function keepPrograms(gl, api = WebGL) {
   api.createShaderProgram = function (g, vs, fs, ...rest) {
     if (g !== gl) return create.call(this, g, vs, fs, ...rest);
     const source = `${vs}\n${fs}`;
-    if (!made.has(source)) made.set(source, create.call(this, g, vs, fs, ...rest));
+    if (!made.has(source)) made.set(source, taken(source) ?? create.call(this, g, vs, fs, ...rest));
     return made.get(source);
+  };
+  // 先送去編、還沒人要的程式（odin-early-programs.mjs）。連不過就當沒送過，照原廠再編一次（錯誤訊息也由原廠那條路說）
+  const sent = new Map(), ext = gl.getExtension('KHR_parallel_shader_compile');
+  function taken(source) {
+    const p = sent.get(source); if (!p) return null; sent.delete(source); const ok = gl.getProgramParameter(p, gl.LINK_STATUS);
+    for (const shader of gl.getAttachedShaders(p) ?? []) gl.deleteShader(shader);
+    if (!ok) { drop.call(gl, p); return null; }
+    p.attribute = {}; p.uniform = {}; // 原廠 Utils/WebGL.js createShaderProgram 的兩張表
+    for (let i = gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i-- > 0;) { const { name } = gl.getActiveAttrib(p, i); p.attribute[name] = gl.getAttribLocation(p, name); }
+    for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i-- > 0;) { const { name } = gl.getActiveUniform(p, i); p.uniform[name] = gl.getUniformLocation(p, name); }
+    return p;
+  }
+  return {
+    // 回傳 done()：全部編好了嗎（問這一句不會等）。瀏覽器不能這樣問（沒有這個擴充）就不送，回 null
+    send(list) {
+      if (!ext) return null; const mine = [];
+      for (const [vs, fs] of list) { const source = `${vs}\n${fs}`; if (made.has(source) || sent.has(source)) continue; const p = gl.createProgram();
+        for (const [type, text] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(type); gl.shaderSource(s, text.replace(/^\s+/, '')); gl.compileShader(s); gl.attachShader(p, s); }
+        gl.linkProgram(p); sent.set(source, p); mine.push(p); }
+      return () => mine.every(p => gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR));
+    },
   };
 }
 
