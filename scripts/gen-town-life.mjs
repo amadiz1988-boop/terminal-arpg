@@ -51,7 +51,8 @@ export function readCells(map) {
 // ---- 出門的總表（town-life/travel.json）：誰、哪座城、第幾分到第幾分。沒列的人都住在自己那座城不離開
 // 能出門（使用者 12/25）：天翼角色、有正式臉圖（只有一張平常臉的先留守，補圖後重產就加入）；各城 RO 本地人不出城
 const HERO = json(join(repo, 'ops/ro-stack/dashboard/hero-faces.json')), FACES = json(join(repo, 'public/ro/data/town-faces.json'));
-export const canGo = id => Boolean(HERO[id]) || Boolean(FACES[id] && !FACES[id].town && Object.keys(FACES[id].faces).length > 1);
+const TABLE = json(join(DIR, 'travel.json'));
+export const canGo = id => !TABLE.stay.includes(id) && (Boolean(HERO[id]) || Boolean(FACES[id] && !FACES[id].town && Object.keys(FACES[id].faces).length > 1));
 // 輪流：一座城的人排成一圈，每 step（各城自己的）分鐘下一位出門、最早出門的那位回來，所以隨時剛好 away 位在外面。住的城還沒有走位、也沒站在別座城裡的人（out）：不在任何城，一律算在外面；那座城一加進來就自動改成輪流
 export function rota({ step, away, order }, { people = PEOPLE, towns = TOWNS, can = canGo, stands = id => towns.some(map => npcsOf(map).some(r => r[0] === id)) } = {}) {
   const go = people.filter(p => can(p.id)), rows = towns.filter(map => away[map]).flatMap(map => {
@@ -60,7 +61,7 @@ export function rota({ step, away, order }, { people = PEOPLE, towns = TOWNS, ca
   });
   return { rows, out: go.filter(p => !towns.includes(p.towns[0]) && !stands(p.id)).map(p => p.id) };
 }
-const TABLE = json(join(DIR, 'travel.json')), ROTA = rota(TABLE);
+const ROTA = rota(TABLE);
 export const TRAVEL = { ...TABLE, people: ROTA.rows, out: ROTA.out }, travellers = map => TRAVEL.people.filter(r => r.stays.some(v => v[0] === map));
 // 給聊天用的行程（伺服器、手機都讀得到；怎麼查見 odin-town-travel.mjs）：總表＋沒列的人住哪
 export const PLAN = join(repo, 'public/ro/data/town-life', 'travel.json'), planText = () => `${JSON.stringify({ people: TRAVEL.people, out: TRAVEL.out, homes: Object.fromEntries(PEOPLE.filter(p => !TRAVEL.people.some(r => r.id === p.id)).map(p => [p.id, p.towns[0]])) })}\n`;

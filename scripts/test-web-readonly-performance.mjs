@@ -189,7 +189,7 @@ async function serverFixture(t) {
 }
 for (const [encoding, decode] of [['gzip', gunzipSync], ['br', brotliDecompressSync]]) test(`standard ${encoding} compression negotiates encoding and preserves Vary`, async t => {
   const get = await serverFixture(t);
-  for (const path of ['/app.js', '/api/ro-assets']) {
+  for (const path of ['/app.js', '/api/ro-assets', '/api/auction/assets/manifest.json?v=0123456789abcdef', '/api/gacha/assets/gods/pools.json']) { // the last two: G8L-211 C18, the private lists
     const r = await get(path, encoding);
     assert.equal(r.headers['content-encoding'], encoding);
     assert.match(r.headers.vary, /Origin/); assert.match(r.headers.vary, /Accept-Encoding/i);
@@ -203,7 +203,7 @@ test('SSE delivers its first event before end, and API/no-transform/identity rem
     const sse = await get(path, 'gzip, br');
     assert.equal(sse.headers['content-encoding'], undefined); assert.equal(sse.body.toString(), 'data: first\n\n');
   }
-  for (const [path, enc] of [['/api/state', 'gzip, br'], ['/no-transform.js', 'gzip'], ['/app.js', 'identity']]) {
+  for (const [path, enc] of [['/api/state', 'gzip, br'], ['/api/auction/snapshot', 'gzip, br'], ['/api/gacha/assets/hub/god-1.webp', 'gzip, br'], ['/api/auction/assetsx.json', 'gzip, br'], ['/no-transform.js', 'gzip'], ['/app.js', 'identity']]) {
     const r = await get(path, enc); assert.equal(r.headers['content-encoding'], undefined); assert.equal(r.body.length, 20000);
   }
 });

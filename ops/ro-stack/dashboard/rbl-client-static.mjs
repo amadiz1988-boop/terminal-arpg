@@ -63,7 +63,9 @@ export function createRblClientStatic({ publicRoot, itemIcons }) {
         const target = itemIcons?.().paths.get(Number(byId));
         const privateIcon = target?.startsWith('/api/gacha/assets/');
         if (privateIcon || target?.startsWith('/ro/client/fx/')) {
-          response.writeHead(302, { ...securityHeaders, location: target, 'cache-control': privateIcon ? 'private, no-store' : 'public, max-age=60' });
+          // A private picture is asked by the hash of its bytes, so a pointer kept a day never shows wrong bytes: an old hash is answered with the current file.
+          const v = privateIcon && itemIcons().privateVersions?.get(target);
+          response.writeHead(302, { ...securityHeaders, location: v ? `${target}?v=${v}` : target, 'cache-control': privateIcon ? 'private, max-age=86400' : 'public, max-age=60' });
           response.end();
           return true;
         }

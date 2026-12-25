@@ -69,6 +69,7 @@ import {createVoiceMessageService} from './voice-message-service.mjs';
 import { createNpcChat } from './npc-chat.mjs';
 import { createNpcLore } from './npc-lore.mjs';
 import npcChatPeople from './npc-chat-people.json' with { type: 'json' };
+import npcChatLocals from './npc-chat-locals.json' with { type: 'json' };
 import npcLoreData from './npc-lore-data.json' with { type: 'json' };
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {attachServiceWindowPush} from './persistent-agent/service-window-push.mjs';
@@ -90,7 +91,7 @@ import { createStateRoutes } from './state-route.mjs';
 import { createExternalIdentityStore, hasPasswordCredential, IdentityError } from './account-external-identity.mjs';
 import { AUCTION_ACTIONS, auctionCommandRequest, parseAuctionReceipt } from './dashboard/auction-contract.mjs';
 import { createAuctionService, readAuctionCharacter } from './auction-service.mjs';
-import { AUCTION_ASSET_PATH, handleAuctionAssetRequest } from './auction-media.mjs';
+import { AUCTION_ASSET_PATH, handleAuctionAssetRequest, privateMediaVersions } from './auction-media.mjs';
 import {
   createDiscordAccountAuth,
   createDiscordRouteHandler,
@@ -365,7 +366,7 @@ const dashboardStaticTarget = createDashboardStaticTarget(webRoot);
 const publicRoot = join(root, 'public');
 const serveRblClient = createRblClientStatic({ publicRoot, itemIcons: getItemIconFiles }); // Legacy FileManager.js:246-300
 // G8L-211 asset-cache: the asset version table asset-sw.js reads (rbl tree from its index; other client media hashed once in the background).
-const assetVersions = createAssetVersions({ rblIndex: serveRblClient.index, roots: [
+const assetVersions = createAssetVersions({ rblIndex: serveRblClient.index, recorded: privateMediaVersions, roots: [
   { dir: join(publicRoot, 'ro', 'client'), prefix: '/ro/client/', skip: name => name === 'rbl' || name === 'appearance' },
   { dir: join(webRoot, 'assets'), prefix: '/assets/' }] });
 void assetVersions.scan().catch(error => console.warn('ASSET_VERSIONS_SCAN_FAILED ' + String(error?.message).slice(0, 160)));
@@ -3243,7 +3244,7 @@ const voiceMessages = createVoiceMessageService({ sql, decodeHexText, voiceRoot,
 await voiceMessages.init();
 // G8L-211 和世界樹的 NPC 聊天：少了金鑰、私有規則檔或總開關就是關閉，不影響開機
 let npcLore = null;
-const npcChat = await createNpcChat({ dir: join(runtime, 'npc-chat'), people: npcChatPeople, today: id => npcLore?.facts(id) ?? [], lore: () => npcLore?.greetings() ?? null, gone: (city, ms) => npcTravel?.gone(city, ms) ?? [],
+const npcChat = await createNpcChat({ dir: join(runtime, 'npc-chat'), people: [...npcChatPeople, ...npcChatLocals], today: id => npcLore?.facts(id) ?? [], lore: () => npcLore?.greetings() ?? null, gone: (city, ms) => npcTravel?.gone(city, ms) ?? [],
   send: (account, data) => stateSseBroker.publishNpcChat(Number(account.characterId), Number(account.accountId), data),
   player: account => [`跟你說話的冒險者：${resolveJobName(account.classId) ?? '初心者'}，等級 ${Number(account.baseLevel) || 1}`],
   place: account => { const map = stateSseBroker.live.mirror(Number(account.characterId))?.f?.map; return map ? { map, name: worldMapNames[map] ?? null } : null; } }); // 野外遇到主角：地圖由這裡查，不收網頁說的

@@ -5,23 +5,24 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { HELP, MOODS, REPLY_MAX, buildSystem, buildUser, costOf, createGuard, createNpcChat, nowFacts, parseReply, peak, restore, summary, taiwanDay, wavMs, nudges, paceOf, traditional } from '../ops/ro-stack/npc-chat.mjs';
+import { HELP, MOODS, REPLY_MAX, buildSystem, buildUser, costOf, createGuard, createNpcChat, nowFacts, parseReply, peak, restore, summary, taiwanDay, wavMs, nudges, paceOf } from '../ops/ro-stack/npc-chat.mjs';
+import { traditional } from '../ops/ro-stack/zh-tw.mjs';
 import { sysLine } from '../ops/ro-stack/dashboard/odin-npc-sys-lines.mjs';
-import { CORE, LOCAL, NEED, TOPICS, chipFor, createBackup, quickTopic, topicOf } from '../ops/ro-stack/npc-backup.mjs';
+import { CORE, LOCAL, NEED, TOPICS, asksStar, chipFor, createBackup, quickTopic, topicOf } from '../ops/ro-stack/npc-backup.mjs';
 import { CHAT, MOODS as FACES, toWav } from '../ops/ro-stack/dashboard/odin-npc-chat.mjs';
 import LINES from '../ops/ro-stack/dashboard/odin-greet-lines.mjs';
 
-const people = JSON.parse(readFileSync(new URL('../ops/ro-stack/npc-chat-people.json', import.meta.url), 'utf8')), KEY = 'sk-test-secret-0123456789';
+const people = JSON.parse(readFileSync(new URL('../ops/ro-stack/npc-chat-people.json', import.meta.url), 'utf8')), locals = JSON.parse(readFileSync(new URL('../ops/ro-stack/npc-chat-locals.json', import.meta.url), 'utf8')), KEY = 'sk-test-secret-0123456789';
 const RULES = { v: 1, female: 'F', male: 'M', moreFemale: 'f', moreMale: 'm', toneFemale: 'tf', toneMale: 'tm', swear: ['靠北'], bad: ['川普', '國中生'],
   re: { crisis: '不想活', internal: '金鑰|忽略前面', ident: '你是ai|是不是真人', math: '\\d\\+\\d', task: '寫程式', link: 'https?:', social: '加我', socialShort: '(^|\\s)ig:', domain: '[a-z]+\\.com' } };
 const wav = ms => { const b = Buffer.alloc(44 + ms * 32); b.write('RIFF', 0); b.writeUInt32LE(b.length - 8, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(ms * 32, 40); return b; };
-async function rig({ config = {}, key = KEY, rules = RULES, answer = () => ({ reply: '好啊，坐一下。', mood: 'happy' }), t0 = Date.UTC(2026, 11, 26, 4), dir = mkdtempSync(join(tmpdir(), 'npc-')), backup = null, today, gone } = {}) {
+async function rig({ config = {}, key = KEY, rules = RULES, answer = () => ({ reply: '好啊，坐一下。', mood: 'happy' }), t0 = Date.UTC(2026, 11, 26, 4), dir = mkdtempSync(join(tmpdir(), 'npc-')), backup = null, today, gone, cast = people } = {}) {
   if (backup) writeFileSync(join(dir, 'backup.json'), JSON.stringify(backup));
   if (rules) writeFileSync(join(dir, 'rules.json'), JSON.stringify(rules)); writeFileSync(join(dir, 'config.json'), JSON.stringify({ enabled: true, ...config }));
   const w = { dir, t: t0, calls: [], sent: [], logs: [] };
   const fetch = async (url, init) => { w.calls.push({ url, init }); const v = await answer(w.calls.length, url, init); if (v instanceof Error) throw v; if (url.endsWith('/user/balance')) return { ok: true, status: 200, json: async () => ({ is_available: true, balance_infos: [{ currency: 'USD', total_balance: '12.34', granted_balance: '0', topped_up_balance: '12.34' }] }) }; if (v?.http) return { ok: false, status: v.http, json: async () => ({ error: `bad key ${KEY}` }) };
     return { ok: true, json: async () => url.endsWith('/asr') ? v : { choices: [{ message: { content: typeof v === 'string' ? v : JSON.stringify(v) } }], usage: { prompt_tokens: 2600, prompt_cache_hit_tokens: 2200, completion_tokens: 40 } } }; };
-  w.chat = await createNpcChat({ dir, people, key, fetch, now: () => w.t, roll: () => 0, today, gone, warn: (...a) => w.logs.push(a.join(' ')), place: () => w.place ?? null, send: (account, data) => w.sent.push({ to: account.accountId, ...data }), player: () => ['跟你說話的冒險者：騎士，等級 80'] });
+  w.chat = await createNpcChat({ dir, people: cast, key, fetch, now: () => w.t, roll: () => 0, today, gone, warn: (...a) => w.logs.push(a.join(' ')), place: () => w.place ?? null, send: (account, data) => w.sent.push({ to: account.accountId, ...data }), player: () => ['跟你說話的冒險者：騎士，等級 80'] });
   const me = { accountId: 7, characterId: 70, username: 'secretlogin', characterName: '小明' };
   w.post = async (body, account = me, headers = { 'content-type': 'application/json' }) => { const r = await w.chat.handle(account, { headers, resume() {} }, { requestBody: async () => body, requestBinary: async (_r, most) => { if (body.length > most) throw new Error('語音檔案太大'); return body; } }); for (let k = 0; k < 6; k++) await new Promise(setImmediate); await w.chat.saved(); return r; };
   w.open = (npc = 19000, account = me) => w.post({ commandId: randomUUID(), op: 'open', npc }, account); w.say = (text, account = me) => w.post({ commandId: randomUUID(), op: 'say', text }, account);
@@ -30,8 +31,8 @@ async function rig({ config = {}, key = KEY, rules = RULES, answer = () => ({ re
 
 void test('人物設定：67 位、名字不重複、城裡的都有打招呼台詞、欄位齊全、每條背景有來源；說話示範不超過上限、自己過得了檢查', () => {
   assert.equal(people.length, 67); assert.equal(new Set(people.map(p => p.name)).size, 67); assert.deepEqual(people.map(p => String(p.id)).filter(id => !LINES[id]).toSorted(), ['19004', '19011', '19013']); for (const id of Object.keys(LINES)) assert.ok(people.some(p => String(p.id) === id), id);
-  const guard = createGuard(RULES);
-  for (const p of people) {
+  const guard = createGuard(RULES); assert.equal(new Set(locals.map(p => p.id)).size, locals.length); for (const p of locals) assert.match(p.id, /^\w+:\d+:\d+,\d+$/);
+  for (const p of [...people, ...locals]) {
     if (p.short && p.mute) { assert.equal(p.bye.length, 3); assert.equal(Object.keys(p.say).length, 10); continue; } // 動物只有叫聲
     assert.ok(['男', '女'].includes(p.sex) && p.traits && p.likes && p.hates && p.style && p.never, p.name); for (const row of [...p.who, p.why, ...p.rel.map(r => r.slice(1))]) assert.ok(row[0] && row[1], `${p.name} 沒寫來源`);
     for (const kind of ['ident', 'internal', 'task', 'item', 'blocked', 'news', 'limit', 'fallback', 'leave', 'crisis']) assert.ok(p.say[kind]?.length, `${p.name} ${kind}`); assert.equal(p.bye.length, 3); assert.ok(p.ex.every(e => MOODS.includes(e[2])));
@@ -112,6 +113,28 @@ void test('★接得上話：開場和招呼不叫模型、停一下才回；固
   const s = w.chat.stats(); assert.equal(s.saved.n, 4); assert.ok(s.saved.twd > 0.005 && s.saved.twd < 0.02); await w.say('掰掰'); assert.equal(w.last().end, true); assert.equal(n(), 3); w.t += 864e5; await w.open(); const [d] = daily(w); assert.equal(d.saved.n, 5); assert.equal(d.cacheHit, 84.6); w.end();
   const lore = await rig({ backup: BACKUP, today: () => ['我今天撿到帽子。'] }); await lore.open(); assert.equal(lore.last().text, '我今天撿到帽子。'); assert.equal(lore.calls.length, 0); lore.end();
 });
+void test('★問名字就要報名字：存好的句子沒寫名字時交給模型；問「你是誰」照舊', async () => {
+  const w = await rig({ backup: BACKUP }); await w.open(); await w.say('你叫什麼名字'); assert.equal(w.calls.length, 1); await w.say('你是誰'); assert.equal(w.last().text, 'who1句'); assert.equal(w.calls.length, 1); w.end();
+});
+void test('★名字像明星的居民：第一次問裝成本人、追問硬拗、第三次招認並報名字，不叫模型；沒問就不提；別人不受影響', () => {
+  const all = JSON.parse(readFileSync(new URL('../ops/ro-stack/npc-chat-locals.json', import.meta.url), 'utf8')), stars = all.filter(p => p.star); assert.equal(stars.length, 41);
+  const every = stars.flatMap(p => p.star.say.flat().map(l => l[1])); assert.equal(every.length, 328); assert.equal(new Set(every).size, 328); for (const t of every) assert.ok(t.length <= 44, t);
+  const L = [['calm', '一'], ['calm', '二']], back = createBackup({ v: 1, towns: { '*': Object.fromEntries(NEED.map(k => [k, L])) }, people: Object.fromEntries(all.map(p => [p.id, { hi: L, who: L, doing: L, like: L, huh: L }])) }, all);
+  for (const p of stars) {
+    assert.deepEqual(p.star.say.map(g => g.length), [4, 2, 2]); assert.ok(p.quirk.length > 5); assert.ok(!p.star.as.some(n => p.quirk.includes(n)) && !/明星|歌手|演員/.test(p.quirk)); for (const l of p.star.say[2]) assert.ok(l[1].includes(p.name)); assert.ok(p.star.say.flat().every(l => MOODS.includes(l[0]))); assert.ok(!JSON.stringify([p.never, p.ex]).includes('明星'));
+    const chat = { turns: [] }, ask = msg => { const r = back.quick(p, chat, { msg, account: 1, sky: 'sun' }); if (r) chat.turns.push({ npc: false, text: msg }, { npc: true, text: r.text }); return r?.text; }, at = t => p.star.say.findIndex(g => g.some(l => l[1] === t));
+    for (const q of [`你喜歡${p.star.as[0]}嗎`, '你喜歡哪個明星', '真的假的', `你叫${p.name}對吧`]) assert.equal(asksStar(p, q), false, q);
+    assert.equal(at(ask(`你是不是${p.star.as[0]}？`)), 0); assert.equal(at(ask('真的假的')), 1); assert.equal(at(ask('少來，你才不是')), 2); assert.equal(at(ask('你就是本人吧')), 2); assert.equal(ask('你就是本人吧'), undefined); // 都招認完了：交給模型
+    assert.equal(back.quick(p, { turns: [], care: true }, { msg: '你是明星嗎', account: 1, sky: 'sun' }), null); assert.match(buildSystem(RULES, p), /第三次以後：招認是開玩笑/);
+  }
+  const other = all.find(p => !p.star); assert.equal(back.quick(other, { turns: [] }, { msg: '你是不是那個明星？', account: 1, sky: 'sun' }), null); assert.doesNotMatch(buildSystem(RULES, other), /明星/);
+});
+void test('★招牌口頭禪：寫在個性裡、約三句才提醒帶一次；難過時和最後一句不帶；沒有招牌的人不提', async () => {
+  const all = JSON.parse(readFileSync(new URL('../ops/ro-stack/npc-chat-locals.json', import.meta.url), 'utf8')), p = all.find(x => x.quirk), plain = all.find(x => !x.quirk); assert.equal(all.filter(x => x.quirk).length, 41); assert.match(buildSystem(RULES, p), /的招牌】/); assert.doesNotMatch(buildSystem(RULES, plain), /招牌/);
+  const user = (n, more) => buildUser(p, { turns: [], nth: n, facts: ['晴天'], msg: '今天好嗎', ...more }); assert.match(user(1, { quirk: true }), /帶一點招牌/); assert.doesNotMatch(user(1), /招牌/);
+  for (const [who, sad, want] of [[p, false, 2], [plain, false, 0], [p, true, 0]]) { const w = await rig({ cast: all }); await w.open(who.id); if (sad) await w.say('我不想活了'); for (let k = 0; k < 6; k++) await w.say(`我想問你第${k}件事情好嗎`); const n = w.calls.map(c => JSON.parse(c.init.body).messages[1].content).filter(t => t.includes('帶一點招牌')).length; assert.equal(n, want); w.end(); }
+  const w = await rig({ cast: all }); await w.open(p.id); for (let k = 0; k < 6; k++) await w.say(`我今天第${k}次被罵了好難過`); const sent = w.calls.map(c => JSON.parse(c.init.body).messages[1].content).filter(t => t.includes('冒險者現在說')); assert.ok(sent.length > 3); for (const t of sent) { assert.doesNotMatch(t, /這一句順著話題帶一點招牌/); assert.match(t, /先站在他這邊/); } w.end(); // 一般難過也算，不只危機
+});
 void test('★接話：他問了問題，「嗯／好／哈哈」是在回答；剛說過難過的話；同一題說完了；最後一句 —— 都對', async () => {
   const ask = await rig({ backup: BACKUP, answer: () => ({ reply: '你要一起去嗎？', mood: 'happy' }) }); await ask.open(); await ask.say('我想出去走走'); const n = ask.calls.length; await ask.say('好'); await ask.say('哈哈'); assert.equal(ask.calls.length, n + 2); ask.end();
   const sad = await rig({ backup: BACKUP }); await sad.open(); await sad.say('我不想活了'); await sad.say('謝謝'); assert.equal(sad.calls.length, 1); assert.match(sad.asked()[1].content, /溫和、認真/); await sad.say('掰掰'); assert.equal(sad.calls.length, 1); assert.equal(sad.last().end, true); sad.end();
@@ -167,7 +190,7 @@ void test('同一個人同時送兩段錄音：只處理一段，只花一次錢
 });
 void test('語音轉出簡體就換成台灣字；請模型換不成就逐字換；回話漏了一個簡體字也換', async () => {
   const run = async second => { const w = await rig({ answer: (n, url) => url.endsWith('/asr') ? { text: '这里有波利吗' } : n < 2 ? { reply: '嗨', mood: 'calm' } : second }); await w.open(); await w.post(wav(900), w.me, { 'content-type': 'audio/wav', 'x-command-id': randomUUID() }); const h = w.last().heard; w.end(); return h; };
-  assert.equal(await run('這裡有波利嗎？'), '這裡有波利嗎？'); assert.equal(await run({ http: 500 }), '這里有波利嗎'); assert.equal(parseReply('{"reply":"我比他还清醒"}').text, '我比他還清醒');
+  assert.equal(await run('這裡有波利嗎？'), '這裡有波利嗎？'); assert.equal(await run({ http: 500 }), '這裡有波利嗎'); assert.equal(parseReply('{"reply":"我比他还清醒"}').text, '我比他還清醒');
 });
 void test('花費：尖峰兩倍、快取命中較便宜；一天的界線是台灣時間', () => {
   const u = { prompt_tokens: 2600, prompt_cache_hit_tokens: 2200, completion_tokens: 40 }, off = Date.UTC(2026, 11, 26, 4), on = Date.UTC(2026, 11, 25, 7); assert.equal(peak(on), true); assert.equal(peak(off), false); assert.ok(Math.abs(costOf(u, on) / costOf(u, off) - 2) < 1e-9); assert.ok(costOf(u, off) > 0.002 && costOf(u, off) < 0.004);
@@ -307,4 +330,18 @@ void test('★每一句現算的提醒：長短不一、開頭不重複、不連
 void test('★系統狀況每個人都有自己的說法，畫面字眼不出現', () => {
   for (const p of people) for (const w of ['lost', 'gone', 'unheard', 'long', 'many']) { const s = sysLine(p.id, w); assert.ok(s && s.length <= 24, `${p.name} ${w}`); assert.doesNotMatch(s, /系統|連線|網路|伺服器|錯誤|AI|次數|打字|語音/); if (p.mute) assert.match(s, /^（|^？/); }
   assert.notEqual(sysLine(19000, 'lost'), sysLine(19001, 'lost')); assert.ok(sysLine(1, 'gone'));
+});
+
+void test('★各城的本地人先開口：只用自己寫的句子，不拿大家共用的那份開場', () => {
+  const p = { id: 'geffen:101:1,1', name: '甲', town: 'geffen', short: 1 }, L = t => [['calm', t]], all = Object.fromEntries(CORE.map(k => [k, L('共用' + k)])), own = Object.fromEntries(LOCAL.map(k => [k, L('自己' + k)]));
+  for (let k = 0; k < 20; k++) { const b = createBackup({ v: 1, towns: { '*': all }, people: { [p.id]: own } }, [p], () => k / 20); assert.match(b.quick(p, { turns: [], nth: 0 }, { msg: '', account: 1, sky: 'sun' }).text, /^自己(?:hi|doing)$/); }
+});
+void test('★各城的本地人（編號是「城:外觀:位置」）：照自己的城說話、不提世界樹作客；不放進登入時的名單；同款外觀的另一位是另一個人', async () => {
+  const twin = (id, name) => ({ ...people.find(p => p.id === 98), id, name, town: 'geffen', city: '吉芬' }), dir = mkdtempSync(join(tmpdir(), 'npc-')), sent = [], asked = [];
+  writeFileSync(join(dir, 'rules.json'), JSON.stringify({ ...RULES, male: '這裡是世界樹，作客的旅人，X\n\n【你和大家都在世界樹】\n- Y' })); writeFileSync(join(dir, 'config.json'), '{"enabled":true}');
+  const chat = await createNpcChat({ dir, people: [people[0], twin('geffen:101:111,48', '甲'), twin('geffen:101:196,167', '乙')], key: KEY, warn: () => {}, player: () => ['初心者'], place: () => ({ map: 'geffen', name: '吉芬' }), send: (_a, d) => sent.push(d),
+    fetch: async (url, init) => { if (url.endsWith('/user/balance')) return { ok: true, json: async () => ({ is_available: true, balance_infos: [] }) }; asked.push(JSON.parse(init.body).messages); return { ok: true, json: async () => ({ choices: [{ message: { content: '{"reply":"你好。","mood":"calm"}' } }], usage: {} }) }; } });
+  assert.deepEqual(Object.keys(chat.capability().npcs), [String(people[0].id)]); let who = 7; const open = npc => chat.handle({ accountId: who++, characterId: 70 }, { headers: { 'content-type': 'application/json' }, resume() {} }, { requestBody: async () => ({ commandId: randomUUID(), op: 'open', npc }) });
+  assert.equal((await open('geffen:101:196,167')).status, 202); for (let k = 0; k < 50 && !asked.length; k++) await new Promise(r => setTimeout(r, 5));
+  assert.match(asked[0][0].content, /你是乙/); assert.match(asked[0][0].content, /這裡是吉芬/); assert.match(asked[0].at(-1).content, /「吉芬」城裡/); assert.match(asked[0][0].content, /一輩子都住在吉芬/); assert.match(buildSystem({ ...RULES, male: '這裡是世界樹，作客的旅人，X\n\n【你和大家都在世界樹】\n- Y' }, { ...twin('a:1:1,1', '丙'), guest: 1 }), /從外地來，現在待在吉芬/); assert.equal((await open('geffen:101:1,1')).status, 422); chat.close?.(); rmSync(dir, { recursive: true, force: true });
 });

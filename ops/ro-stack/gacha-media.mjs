@@ -10,8 +10,8 @@ const etagMatches = (header, etag) => String(header ?? '').split(',').some(item 
 // World Tree gacha private media (films, posters, costume icons, pool data). The bytes are user-owned private
 // assets and never enter Git; only the hash record below is tracked. Every response re-verifies size and
 // SHA-256 against that record, so a drifted or substituted file fails closed with 503 and sends no ETag.
-// The ETag is the record sha256 of the bytes that just matched. Logged-in only: private, no-cache, so a
-// shared cache never stores them and every reuse revalidates (RFC 9111 §5.2.2.1, §5.2.2.4).
+// The ETag is the record sha256 of the bytes that just matched. Logged-in only: private, so a shared cache never
+// stores them (RFC 9111 §5.2.2.7); privateCacheHeaders below says how long the player's own browser keeps them.
 // Repository fs-read SSOT. Kept in this built-in-only module because the pinned
 // KRM media runner deliberately stages only this module and its gacha record.
 export const RUNTIME_FS_READS = Object.freeze({
@@ -45,6 +45,15 @@ export function mediaRange(header, length) {
   return [start, end].every(Number.isSafeInteger) && start >= 0 && start <= end && start < length ? { start, end, status: 206 } : null;
 }
 
+// G8L-211 C18: a URL that carries the hash of the recorded bytes (?v=<first 12 to 16 hex>, or name.<16 hex>.ext) can never mean other bytes, so the browser
+// keeps the answer a year, the rule asset-versions.mjs has for public files. X-Asset-V lets asset-sw.js store it. Any other URL, or an error (ok is falsy), revalidates.
+export function privateCacheHeaders(request, entry, ok) {
+  const v = /[?&]v=([0-9a-f]{12,16})(?:&|$)/.exec(request.url ?? '')?.[1];
+  const hash = v ?? /\.([0-9a-f]{16})\.[a-z0-9]+$/.exec(entry.path)?.[1];
+  return ok && hash && entry.sha256.startsWith(hash)
+    ? { 'Cache-Control': 'private, max-age=31536000, immutable', ...(v ? { 'X-Asset-V': v } : {}) } : { 'Cache-Control': 'private, no-cache' };
+}
+
 let recordCache = null;
 async function record() {
   recordCache ??= readFile(GACHA_ASSET_RECORD, 'utf8').then((text) => {
@@ -72,7 +81,7 @@ export async function serveGachaMedia(request, response, relative, root = defaul
   if (bytes.length !== entry.bytes || digest !== entry.sha256) fail('GACHA_PRIVATE_ASSET_DRIFT', 503);
   const etag = `"${entry.sha256}"`;
   const range = mediaRange(request.headers.range, bytes.length);
-  const headers = { 'Cache-Control': 'private, no-cache', ETag: etag, 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' };
+  const headers = { ...privateCacheHeaders(request, entry, range), ETag: etag, 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' };
   if (etagMatches(request.headers['if-none-match'], etag)) {
     delete headers['Content-Length'];
     response.writeHead(304, headers);

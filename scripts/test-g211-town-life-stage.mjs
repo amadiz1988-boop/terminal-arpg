@@ -11,6 +11,7 @@ import { createTown } from '../ops/ro-stack/dashboard/odin-town-plan.mjs';
 import { LIFE, createTownLife, inView, lifeChoice } from '../ops/ro-stack/dashboard/odin-town-life.mjs';
 import LINES from '../ops/ro-stack/dashboard/odin-greet-lines.mjs';
 import { createGreeter } from '../ops/ro-stack/dashboard/odin-town-greet.mjs';
+import { readBlock, readPack } from '../ops/ro-stack/dashboard/odin-map-cells.mjs';
 import { createTwGate } from '../ops/ro-stack/dashboard/odin-tw-chatter.mjs';
 import { isHim, npcsOf, outOf, townOf } from './gen-town-life.mjs';
 import { playerPageSource } from './lib/player-page-source.mjs';
@@ -21,14 +22,14 @@ const at = (hour, day = 4000) => GAME_EPOCH + day * GAME_DAY + hour * HOUR, sett
 const lens = (me, side = 3.8) => ({ direction: 0, modelView: [1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -me[0] - 0.5, -me[1] - 1.5, 0, 1], projection: [1 / side, 0, 0, 0, 0, 0.1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] });
 
 // 一座假的舞台：ents＝Legacy 的人物（編號 → 人）、伺服器照主角位置送 in／out、life 接法同 odin-rbl-stage.mjs
-function world({ hour = 10, load = () => file(), clock = true, seats = () => Infinity, decodeMs = 40, broken = null, hero = HUB_NPCS.arrival, side = 3.8, dud = () => false, unseen = null, home = 'g8l_hub', list = HUB_NPCS.npcs, mine = n => movers.has(n.cls) } = {}) {
+function world({ hour = 10, load = () => file(), clock = true, seats = () => Infinity, decodeMs = 40, broken = null, hero = HUB_NPCS.arrival, side = 3.8, dud = () => false, unseen = null, walkable = () => true, home = 'g8l_hub', list = HUB_NPCS.npcs, mine = n => movers.has(n.cls) } = {}) {
   const w = { ms: 1000, server: at(hour), clock, ents: new Map(), me: [...hero], seen: new Set(), log: [], loads: 0, decodes: [], ready: new Set(), kept: new Set(), warned: [], frames: 0, people: [], tired: false, popped: 0, gone: 0 };
   const npcs = list.map(([cls, x, y], i) => ({ id: SERVER0 + i, cls, x, y }));
-  const make = e => { w.ents.set(e.id, { GID: e.id, job: e.cls, position: [e.x, e.y, 0], direction: 0, action: 0, animation: { tick: 0 }, walk: { dist: 0 }, render() { w.drawn = (w.drawn ?? 0) + 1; }, effectColor: [1, 1, 1, 1], setAction(o) { this.action = o.action; } }); };
+  const make = e => { w.ents.set(e.id, { GID: e.id, job: e.cls, position: [e.x, e.y, 0], direction: 0, action: 0, animation: { tick: 0 }, walk: { dist: 0 }, render() { w.drawn = (w.drawn ?? 0) + 1; }, effectColor: [1, 1, 1, 1], files: { body: { pal: null } }, setAction(o) { this.action = o.action; } }); };
   const packets = e => { w.log.push(e); if (e.e === 'in') { if (!w.ents.has(e.id)) make(e); } else if (e.e === 'out') w.ents.delete(e.id); return true; };
   let gate = createTwGate({ hero: () => ({ position: w.me }), loaded: () => true }), inMap = false;
   w.life = createTownLife({ map: home, clock: () => (w.clock ? w.server : null), hero: () => ({ position: w.me }), view: () => lens(w.me, w.side ?? side), get: id => { if (broken && w.frames > 60) { broken = null; throw new Error('壞掉'); } return w.ents.get(id) ?? null; }, drop: id => w.ents.delete(id), emit: packets,
-    evict: id => { gate.pass({ e: 'out', id }); w.ents.delete(id); }, restore: packets, others: () => w.people, height: () => 0, path: cls => `look${cls}`, loaded: cls => w.ready.has(cls), keep: (cls, on) => (on ? w.kept.add(cls) : w.kept.delete(cls)), free: cls => w.ready.delete(cls),
+    evict: id => { gate.pass({ e: 'out', id }); w.ents.delete(id); }, restore: packets, others: () => w.people, height: () => 0, walkable, path: cls => `look${cls}`, picture: (cls, who) => `圖${cls}/${who}`, dye: (cls, who) => `色${cls}/${who}`, undye: () => { w.undyed = (w.undyed ?? 0) + 1; }, loaded: cls => w.ready.has(cls), keep: (cls, on) => (on ? w.kept.add(cls) : w.kept.delete(cls)), free: cls => w.ready.delete(cls),
     decode: (cls, done) => w.decodes.push({ cls, due: w.ms + decodeMs, done }), seats, unseen, tired: () => w.tired, load: async map => { w.loads++; return load(map); }, now: () => w.ms, warn: (...a) => w.warned.push(a) });
   const send = e => { if (!w.life.take(e)) for (const one of gate.pass(e)) packets(one); };
   w.sight = () => { for (const n of npcs) { const near = Math.max(Math.abs(n.x - w.me[0]), Math.abs(n.y - w.me[1])) <= SIGHT; if (near === w.seen.has(n.id)) continue; if (near) w.seen.add(n.id); else w.seen.delete(n.id); send(near ? { e: 'in', kd: 'npc', ...n } : { e: 'out', id: n.id }); } };
@@ -125,25 +126,47 @@ void test('★城裡自己的路人：同款站了好幾個，會走的收起來
   assert.ok(twin && new Set(locals.map(c => c.id)).size < locals.length, '這座城要有同款的人才測得到');
   for (const [x, y] of [townOf(map).arrival, ...locals.map(c => c.at), twin.slice(1)]) {
     const w = world({ home: map, list, mine, hero: [x, y - 2], load: () => structuredClone(own) }); await settle(); w.base(); w.run(30); assert.equal(w.standing(), 0, `${x},${y} 會走的還站在原位`);
+    for (const p of w.shown()) { const e = w.ents.get(p.gid), pal = e.files.body.pal; assert.ok(pal.startsWith(`色${e.job}/`), '每一位進畫面都問過自己的顏色'); if (own.cast.find(c => c.walk === e.job)?.local) assert.match(pal, new RegExp(`/${map}:\\d+:\\d+,\\d+$`)); }
     if (x === twin[1] && y === twin[2]) assert.ok([...w.ents.values()].some(e => e.GID < 110001000 && e.job === twin[0] && e.position[0] === x && e.position[1] === y), '不會走的同款不能跟著不見');
     const here = w.shown().map(p => p.i); assert.equal(new Set(here).size, here.length);
+    const undyed = w.undyed ?? 0; w.leave(); assert.equal(w.undyed ?? 0, undyed + 1, '離開這座城：顏色全放掉');
   }
 });
 
 void test('★主動打招呼接在劇本上：真的世界樹、真的走法，來十趟：不瞬移、不穿人、不碰玩家，走回去時和劇本接得上，另一支手機的那一位照走', { timeout: 120000 }, async () => {
-  let done = 0, met = 0; for (const [n, hour] of [3, 11, 17, 21].entries()) {
+  let done = 0, left = 0, met = 0; /* left：下一站太遠，走出畫面再接回行程 */ for (const [n, hour] of [3, 11, 17, 21].entries()) {
     const w = world({ hero: [[200, 182], [200, 170], [192, 190], [210, 178]][n % 4], hour, side: 5 }), said = []; let g = null, seed = n * 7919 + 11, was = null, hop = 0; await settle(); w.base();
-    w.life.greet(host => (g = createGreeter({ ...host, say: (q, text) => said.push(text), lines: LINES, allowed: () => host.ready(), bar: { open() {}, close() {} }, roll: () => (seed = seed * 16807 % 2147483647) / 2147483647 }))); let name = null;
+    w.life.greet(host => (assert.equal(host.look({ p: { c: { walk: 19446 }, who: 'geffen:101:1,2' } }), '圖19446/geffen:101:1,2'), g = createGreeter({ ...host, say: (q, text) => said.push(text), lines: LINES, allowed: () => host.ready(), bar: { open() {}, close() {} }, roll: () => (seed = seed * 16807 % 2147483647) / 2147483647 }))); let name = null;
     for (let k = 0; k < 12000; k++) {
-      w.frame(50); const d = w.check(), v = g.diagnostics(); if (v.name === 'wait' && name !== 'wait') { met++; if (met % 3) g.answer(met % 5); } if (name === 'home' && v.name === null) done++; name = v.name;
+      w.frame(50); const d = w.check(), v = g.diagnostics(); if (v.name === 'wait' && name !== 'wait') { met++; if (met % 3) g.answer(met % 5); } if (name === 'home' && v.name === null) done++; if (name === 'exit' && v.name === null) left++; name = v.name;
       const q = d.people.find(p => p.id === (v.who ?? was?.id)), e = q && w.ents.get(q.gid); if (!q || !e) { was = null; continue; } const now = { id: q.id, x: e.position[0], y: e.position[1] };
       if (was?.id === now.id) assert.ok(dist(was, now) < 0.42, `${now.id} 跳了 ${dist(was, now).toFixed(2)} 格（${name}）`); was = now; hop = Math.max(hop, e.position[2]);
       if (v.who) { assert.ok(Math.max(Math.abs(now.x - w.me[0]), Math.abs(now.y - w.me[1])) >= 0.9, '踩到玩家'); for (const p of d.people) if (p.gid !== q.gid) assert.ok(Math.max(Math.abs(p.x - now.x), Math.abs(p.y - now.y)) >= 0.4, `${now.id} 穿過 ${p.id}（${name}）`); }
     }
     assert.equal(w.gone, 0); assert.deepEqual(w.warned, []); assert.ok(said.length >= 2, `${hour} 點沒人來`);
-    const asked = g.diagnostics().asked; if (n % 2) w.tired = true; else w.people = Array.from({ length: 9 }, (_, i) => [w.me[0] - 14 + i, w.me[1] - 13]); w.run(400, null, 200); assert.ok(g.diagnostics().asked <= asked + 1, '手機吃力、真人很多的時候不來');
   }
-  assert.ok(met >= 10 && done >= 9, `來了 ${met} 趟、走回去 ${done} 趟`);
+  assert.ok(met >= 10 && done >= 6 && done + left === met, `來了 ${met} 趟、走回去 ${done} 趟、走出畫面 ${left} 趟`);
+});
+
+// R126 上線後世界樹（常駐 56 位）沒有人來打招呼：真人 8 位以上、手機吃力時整個停掉。人多只該少放背景走動的人
+const LAND = (() => { const p = readPack(new Uint8Array(readFileSync(join(import.meta.dirname, '../public/ro/data/odin-map-cells/g8l_hub.bin')))), B = new Map(); return (x, y) => { if (x < 0 || y < 0 || x >= p.width || y >= p.height) return false; const k = (x >> 6) * 99 + (y >> 6); let b = B.get(k); if (!b) B.set(k, b = readBlock(p, x >> 6, y >> 6)); return (b.types[(y & 63) * b.width + (x & 63)] & 2) !== 0; }; })();
+void test('★進城兩分鐘內一定有人來：世界樹擠 56 位、站在地圖邊、手機吃力、空城，各 12 次至少 95%；不憑空出現消失、不瞬移、不穿過站著的人，演完回得去', { timeout: 120000 }, async () => {
+  for (const [name, spot, crowd, tired] of [['56 位', [200, 170], 56], ['地圖邊 56 位', [258, 206], 56], ['地圖邊沒人', [258, 206], 0], ['手機吃力', [200, 170], 56, true], ['空城', [200, 170], 0]]) {
+    let came = 0; for (let n = 0; n < 12; n++) {
+      let seed = n * 7919 + 13, was = null; const roll = () => (seed = seed * 16807 % 2147483647) / 2147483647, w = world({ hero: spot, hour: n * 2, walkable: LAND, side: n % 3 ? 3.8 : 7 }); roll(); roll(); let g = null; await settle(); w.tired = Boolean(tired);
+      while (w.people.length < Math.min(crowd, 40)) { const p = [spot[0] + Math.floor(roll() * 29) - 14, spot[1] + Math.floor(roll() * 29) - 14]; if (LAND(...p) && dist({ x: p[0], y: p[1] }, { x: spot[0], y: spot[1] }) >= 1) w.people.push(p); } // 畫面上的真人最多 40 位（odin-crowd-gate.mjs）
+      w.base(); w.life.greet(host => (g = createGreeter({ ...host, lines: LINES, allowed: () => host.ready(), bar: { open() {}, close() {} }, roll }))); let first = false;
+      for (let k = 0; k < 4800; k++) {
+        w.frame(50); const d = w.life.diagnostics(), v = g.diagnostics(); if (n % 3) w.life.waiting(); /* 同圖傳送、重連、揭幕逾時：沒有人來問 waiting，也要來 */ if (!first && v.name === 'wait' && k <= 2400) { first = true; came++; if (n % 2) g.answer(n % 5); }
+        const q = v.who && d.people.find(p => p.id === v.who), e = q && w.ents.get(q.gid); if (!e) { w.seenBy = new Set(d.people.map(p => p.gid)); if (was) { assert.ok(!w.inside(was.x, was.y) || w.ents.has(was.gid), `${name} ${n}：在畫面裡消失`); if (first && !v.who) break; } was = null; continue; }
+        const now = { x: e.position[0], y: e.position[1], gid: q.gid }; if (was) assert.ok(dist(was, now) < 0.42, `${name} ${n}：瞬移（${v.name}）`); else assert.ok(w.seenBy?.has(q.gid) || !w.inside(now.x, now.y), `${name} ${n}：憑空出現`); was = now;
+        assert.ok(Math.max(Math.abs(now.x - spot[0]), Math.abs(now.y - spot[1])) >= 0.9, '踩到玩家'); assert.ok(!w.people.some(p => Math.max(Math.abs(p[0] - now.x), Math.abs(p[1] - now.y)) < 0.4), `${name} ${n}：穿過真人（${v.name}）`);
+        w.seenBy = new Set(d.people.map(p => p.gid));
+      }
+      assert.equal(g.diagnostics().name, null, `${name} ${n}：演完沒有回去`); assert.deepEqual(w.warned, []);
+    }
+    assert.ok(came / 12 >= 0.95, `${name}：12 次只來 ${came} 次`);
+  }
 });
 
 void test('真人多就讓位：8 位以上少放、20 位以上不放；只在鏡頭外減，門檻附近不會忽有忽無；手機吃力也少放', async () => {
