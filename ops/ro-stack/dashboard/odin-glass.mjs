@@ -392,7 +392,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
   let forced = { ms: null, weather: null, wet: null }, frames = 0, drawn = 0, deferred = null;
   function refresh(t) {
     const m = String(map() ?? '').replace(/\.(gat|rsw)$/i, '');
-    if (m !== mapName) { mapName = m; envAt = -Infinity; soaked = null; dropWipe(); }
+    if (m !== mapName) { mapName = m; soaked = null; envAt = -Infinity; dropWipe(); }
     if (t - envAt < GLASS.envMs) return;
     envAt = t;
     const ms = forced.ms ?? clock();
