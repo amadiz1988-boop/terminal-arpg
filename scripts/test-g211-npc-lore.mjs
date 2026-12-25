@@ -5,7 +5,7 @@ const J = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8')), pe
 const namesIn = text => people.filter(p => text.includes(`## ${p.name}（`)).map(p => p.name);
 async function rig({ answer, t = NOON, on = true, news = { items: [] }, dir = mkdtempSync(join(tmpdir(), 'lore-')), where } = {}) {
   const w = { dir, t, on, asked: [], fetched: 0, timers: [], logs: [] }; let n = 0;
-  const good = text => JSON.stringify({ 共同經過: '大家一起搬了箱子。', people: Object.fromEntries(namesIn(text).map(name => [name, { hi: `箱子好重喔${++n}`, days: Array.from({ length: 3 }, (_, k) => `聽冒險者說這裡有一個很重的箱子，第 ${++n} 次了${'啊'.repeat(k)}`) }])) });
+  const good = text => JSON.stringify({ 共同經過: '大家一起搬了箱子。', people: Object.fromEntries(namesIn(text).map(name => [name, { hi: `箱子好重喔${++n}`, bye: `那我先走${++n}`, re: ['謝謝你喔', '笑什麼啦', '你好你好', '昨天嚇到我', '我先走囉'].map((s, k) => `${s}${++n}`), days: Array.from({ length: 3 }, (_, k) => `${text.split(`## ${name}（`)[1].split('\n## ')[0].split(`第 ${k + 1} 件：`)[1].startsWith('聽冒險者說') ? '聽冒險者說' : ''}這裡有一個很重的箱子，第 ${++n} 次了${'啊'.repeat(k)}`) }])) });
   w.make = async () => { w.lore = await createNpcLore({ dir, people, data, where, check: s => (s.includes('髒話') ? 'fallback' : ''), on: () => w.on, now: () => w.t, warn: (...a) => w.logs.push(a.join(' ')), later: (fn, ms) => w.timers.push([fn, ms]), fetch: async () => { w.fetched++; if (news instanceof Error) throw news; return { ok: true, text: async () => JSON.stringify(news) }; },
     ask: async (messages, extra) => { w.asked.push(messages); const isNews = messages[0].content.includes('短評'); return answer ? answer(messages, isNews, good) : isNews ? '{"facts":[]}' : good(messages[1].content); } }); return w; }; await w.make(); w.end = () => rmSync(dir, { recursive: true, force: true }); return w;
 }
@@ -24,7 +24,7 @@ void test('★檢查：太長、不是今天、數字掉寶、政治災難、提
 });
 void test('★時間到了才說得出來；只給今天的；換日就沒有，直到新的做好', async () => {
   const w = await rig({ t: dayStart(DAY) }); const v = await w.lore.refresh(), id = Object.keys(v.people).map(Number).find(k => v.people[k].hi); assert.equal(v.day, DAY); assert.equal(Object.keys(v.people).length, 15); assert.deepEqual(w.lore.facts(id), []);
-  w.t = v.people[id].days[0].at; assert.equal(w.lore.facts(id).length, 1); w.t = dayStart(DAY) + 23 * HOUR; assert.equal(w.lore.facts(id).length, 3); const g = w.lore.greetings(); assert.deepEqual(g.hi[id], [v.people[id].hi, v.people[id].days[0].at]); assert.equal(g.hi[19311], undefined); w.t = dayStart(DAY) + 24 * HOUR; assert.equal(g.until, w.t); assert.deepEqual(w.lore.facts(id), []); assert.equal(w.lore.greetings(), null); w.end();
+  w.t = v.people[id].days[0].at; assert.equal(w.lore.facts(id).length, 1); w.t = dayStart(DAY) + 23 * HOUR; assert.equal(w.lore.facts(id).length, 3); const g = w.lore.greetings(); assert.deepEqual([g.hi[id].hi, g.hi[id].at], [v.people[id].hi, v.people[id].days[0].at]); assert.match(g.hi[id].bye, /那我先走/); assert.equal(g.hi[id].re.length, 5); assert.equal(g.hi[id].re[3], null); assert.equal(g.hi[19311], undefined); w.t = dayStart(DAY) + 24 * HOUR; assert.equal(g.until, w.t); assert.deepEqual(w.lore.facts(id), []); assert.equal(w.lore.greetings(), null); w.end();
 });
 void test('★一天只做一次：重開機讀檔不重做；同時叫兩次只做一次；05:00 的鬧鐘到了才做下一天，不輪詢', async () => {
   const w = await rig(); await Promise.all([w.lore.refresh(), w.lore.refresh()]); const n = w.asked.length; assert.equal(w.fetched, 1); assert.ok(n >= 6 && n <= 18); assert.equal(w.timers.length, 1); assert.equal(w.t + w.timers[0][1], dayStart('2026-12-26') + 1000); await w.lore.refresh(); await w.make(); await w.lore.refresh(); assert.equal(w.asked.length, n); assert.equal(w.fetched, 1);
@@ -43,4 +43,7 @@ void test('★時事：只送 24 小時內、可以聊的；當資料送；模�
 void test('留 14 天；最近說過的句子不再用；用過的題目記 30 天', async () => {
   const w = await rig(); writeFileSync(join(w.dir, 'lore/2026-01-01.json'), '{"people":{}}'); for (let d = 0; d < 16; d++) { w.t = dayStart(DAY) + (24 * d + 7) * HOUR; await w.lore.refresh(); }
   const L = readdirSync(join(w.dir, 'lore')); assert.equal(L.filter(n => /^\d/.test(n)).length, 14); assert.ok(!L.includes('2026-01-01.json') && !L.includes(`${DAY}.json`)); const used = JSON.parse(readFileSync(join(w.dir, 'lore/used.json'), 'utf8')); assert.ok(Object.keys(used[19000]).length > 25); w.end();
+});
+void test('★寫錯件、招呼叫成別人的名字：退回重寫，還是不對就換底稿', async () => {
+  const w = await rig({ answer: (m, news, good) => { if (news) return null; const v = JSON.parse(good(m[1].content)); for (const p of Object.values(v.people)) { p.hi = '路西安，你來啦'; p.days[1] = '今天是聖誕節，大家都在送禮物喔'; } return JSON.stringify(v); } }), v = await w.lore.refresh(), all = Object.values(v.people); assert.ok(all.every(p => p.hi === null)); assert.ok(all.filter(p => p.days[1].ai).length <= 3); assert.match(w.asked.find(m => m.length > 2).at(-1).content, /不是別件/); w.end();
 });

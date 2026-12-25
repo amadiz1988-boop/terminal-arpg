@@ -49,10 +49,12 @@ const SYSTEM = `妳替一個奇幻小鎮的居民寫「今天的見聞」。這�
 - 先寫「共同經過」：用一句話把共同事件定下來，寫清楚哪幾個人、誰做了什麼、最後怎樣。
 - days：照給的件數寫，每件 18 到 32 個字（標點也算），第一人稱，有一個具體的小細節，讓人想接話。寫著「共同事件」的那件，誰做了什麼、結果都照共同經過，只有看法不同，要提到另一人的名字。
 - 寫著「聽冒險者說」的那件，用外地人的誤解或好奇來說，句子裡要有「聽冒險者說」，不補沒給的細節。
-- hi：他主動跑來跟冒險者打招呼時說的一句話，6 到 11 個字（標點也算），講共同事件裡的東西，自然，不要像廣告。沒有共同事件就講第一件。
+- hi：他主動跑來跟冒險者打招呼時說的一句話，6 到 11 個字（標點也算），講共同事件裡的東西，自然，不要像廣告；是對冒險者說的，不要叫別人的名字。沒有共同事件就講第一件。
+- bye：冒險者沒理他，他自己找台階走開時說的一句，5 到 11 個字，不埋怨。
+- re：冒險者分別回他愛心、大笑、打招呼、驚訝、生氣這五種表情時，他的反應，照這個順序各一句，5 到 11 個字；收到生氣就難過或趕快走開，不吵架。
 - 事情都是今天發生、已經結束的。不要寫隔天、昨天、明天、今晚。
 - 不可以編：道具的功能、怪物掉什麼、數字機率、過去的往事、去過沒給的地方。只能提到同組的人。
-只輸出 JSON：{"共同經過":"…","people":{"人名":{"hi":"…","days":["…"]}}}`;
+只輸出 JSON：{"共同經過":"…","people":{"人名":{"hi":"…","bye":"…","re":["…","…","…","…","…"],"days":["…"]}}}`;
 
 export async function createNpcLore({ dir, people, data, ask, check, on, where = () => 'g8l_hub', fetch = globalThis.fetch, now = Date.now, warn = console.warn, later = (fn, ms) => setTimeout(fn, ms).unref?.() }) {
   const files = join(dir, 'lore'); let today = null, running = null, armed = false;
@@ -66,22 +68,23 @@ export async function createNpcLore({ dir, people, data, ask, check, on, where =
       return (Array.isArray(v.facts) ? v.facts : []).filter(s => typeof s === 'string').map(traditional).filter(s => s.length >= 8 && s.length <= 40 && !HARD.test(s) && !WHEN.test(s) && !NUMBER.test(s) && !check(s) && !rows.some(x => s.includes(String(x.who)))).slice(0, 3);
     } catch (error) { warn('npc lore news skipped', error?.name); return []; }
   }
-  async function write(group, past) { // 一組一次呼叫，最多重寫兩次；還不過的那一句換底稿
+  async function write(group, past, fest) { // 一組一次呼叫，最多重寫兩次；還不過的那一句換底稿
     const team = group.rows.map(r => r.p), rows = group.rows.filter(r => !r.p.only && r.items.length), out = new Map(), place = i => `在${data.cities[i.city].name}`; let event = '';
     if (rows.length) {
       const messages = [{ role: 'system', content: SYSTEM }, { role: 'user', content: [group.both ? `共同事件（${team.map(p => p.name).join('、')}，${place(group.both)}，${group.both.sky}）：${group.both.topic}` : '今天沒有共同事件，「共同經過」留空。', `地方：${[...new Set(rows.flatMap(r => r.items.map(i => i.city)))].map(c => `${data.cities[c].name}有${data.cities[c].has}`).join('；')}`,
         ...rows.map(r => `\n## ${r.p.name}（${r.p.sex}）\n個性：${r.p.traits}\n說話：${r.p.style}\n口頭禪（偶爾）：${r.p.tag.join('／')}\n絕不會：${r.p.never}\n${r.items.map((i, k) => `第 ${k + 1} 件：${i.shared ? '共同事件' : i.heard ? `聽冒險者說：${i.topic}` : i.fest ? i.topic : `${place(i)}，${i.sky}，${i.topic}`}`).join('\n')}`)].join('\n') }];
       for (let turn = 0; turn < 3; turn++) {
-        const text = await ask(messages, { max_tokens: 1200 }); if (!text) break; let v; try { v = JSON.parse(traditional(text)); } catch { v = {}; } const bad = []; event = String(v['共同經過'] ?? '').slice(0, 120);
-        for (const { p, items } of rows) { const got = v.people?.[p.name], rule = { p, team, all: people, check, past }, hi = wrongIn(got?.hi, { ...rule, most: 14 }), days = items.map((i, k) => wrongIn(got?.days?.[k], { ...rule, most: 40 }) || (i.heard && !/聽.{0,6}說/.test(got.days[k]) ? '要說是聽冒險者說的' : '')); if (hi) bad.push(`${p.name} hi：${hi}`); days.forEach((d, k) => d && bad.push(`${p.name} 第 ${k + 1} 件：${d}`)); out.set(p.id, { hi: hi ? null : got.hi, days: days.map((d, k) => (d ? null : got.days[k])) }); }
+        const text = await ask(messages, { max_tokens: 2000 }); if (!text) break; let v; try { v = JSON.parse(traditional(text)); } catch { v = {}; } const bad = v.people ? [] : ['整份不是正確的 JSON']; event = String(v['共同經過'] ?? '').slice(0, 120);
+        for (const { p, items } of rows) { const got = v.people?.[p.name], rule = { p, team, all: people, check, past }, hi = wrongIn(got?.hi, { ...rule, most: 14 }) || (people.some(q => got.hi.startsWith(q.name)) ? '這句是對冒險者說的' : ''), days = items.map((i, k) => wrongIn(got?.days?.[k], { ...rule, most: 40 }) || (i.heard && !/聽.{0,6}說/.test(got.days[k]) ? '要說是聽冒險者說的' : !i.heard && !i.fest && (/聽冒險者說/.test(got.days[k]) || (fest && got.days[k].includes(fest))) ? `要寫「${i.topic}」，不是別件` : '')); if (hi) bad.push(`${p.name} hi：${hi}`); days.forEach((d, k) => d && bad.push(`${p.name} 第 ${k + 1} 件：${d}`)); const small = s => (typeof s === 'string' && !wrongIn(s, { ...rule, most: 14 }) ? s : null), re = Array.isArray(got?.re) && got.re.length === 5 ? got.re.map(small) : null; // 這幾句不合就用原本固定的，不為它重寫
+          out.set(p.id, { hi: hi ? null : got.hi, bye: small(got?.bye), re, days: days.map((d, k) => (d ? null : got.days[k])) }); }
         if (!bad.length) break; messages.splice(2, 2, { role: 'assistant', content: text }, { role: 'user', content: `這幾處不合規則，改好整份重給：\n${bad.join('\n')}` });
       }
     }
-    return { event, people: group.rows.map(({ p, items }) => { const v = out.get(p.id), spare = Object.fromEntries(Object.keys(data.cities).map(c => [c, (data.people[p.id][c] ?? []).filter(s => !past.has(s))])); return [p.id, { name: p.name, hi: v?.hi ?? null, days: items.map((i, k) => { const text = v?.days[k] ?? spare[i.city].shift() ?? data.people[p.id][i.city][k % 3]; return { at: i.at, city: i.city, text, ai: Boolean(v?.days[k]), topic: i.topic }; }) }]; }) };
+    return { event, people: group.rows.map(({ p, items }) => { const v = out.get(p.id), spare = Object.fromEntries(Object.keys(data.cities).map(c => [c, (data.people[p.id][c] ?? []).filter(s => !past.has(s))])); return [p.id, { name: p.name, hi: v?.hi ?? null, bye: v?.bye ?? null, re: v?.re ?? null, days: items.map((i, k) => { const text = v?.days[k] ?? spare[i.city].shift() ?? data.people[p.id][i.city][k % 3]; return { at: i.at, city: i.city, text, ai: Boolean(v?.days[k]), topic: i.topic }; }) }]; }) };
   }
   async function make(day) {
-    const names = (await readdir(files)).filter(n => /^\d{4}-\d\d-\d\d\.json$/.test(n)).toSorted(), before = names.filter(n => n < `${day}.json`).slice(-KEEP), past = new Set(); for (const n of before) for (const v of Object.values((await read(n))?.people ?? {})) for (const s of [v.hi, ...v.days.map(d => d.text)]) if (s) past.add(s);
-    const used = await read('used.json') ?? {}, news = await heard(now()), groups = planDay({ day, people, data, where, used, news }), done = []; for (const g of groups) done.push(await write(g, past));
+    const names = (await readdir(files)).filter(n => /^\d{4}-\d\d-\d\d\.json$/.test(n)).toSorted(), before = names.filter(n => n < `${day}.json`).slice(-KEEP), past = new Set(); for (const n of before) for (const v of Object.values((await read(n))?.people ?? {})) for (const s of [v.hi, v.bye, ...(v.re ?? []), ...v.days.map(d => d.text)]) if (s) past.add(s);
+    const used = await read('used.json') ?? {}, news = await heard(now()), groups = planDay({ day, people, data, where, used, news }), done = []; for (const g of groups) done.push(await write(g, past, data.festivals.find(f => f[0] === day || f[0] === day.slice(5))?.[1]));
     const v = { day, made: new Date(now()).toISOString(), news, events: done.map(d => d.event).filter(Boolean), people: Object.fromEntries(done.flatMap(d => d.people)) }; await save(`${day}.json`, v);
     const old = new Date(Date.parse(day) - REST * 24 * HOUR).toISOString().slice(0, 10); for (const g of groups) for (const { p, items } of g.rows) { const u = used[p.id] = Object.fromEntries(Object.entries(used[p.id] ?? {}).filter(([, d]) => d >= old)); for (const i of items) if (!i.heard && !i.fest) u[i.topic] = day; } await save('used.json', used);
     for (const n of names.slice(0, Math.max(0, names.length + (names.includes(`${day}.json`) ? 0 : 1) - KEEP))) await rm(join(files, n), { force: true }); return v;
@@ -96,5 +99,5 @@ export async function createNpcLore({ dir, people, data, ask, check, on, where =
   await mkdir(files, { recursive: true });
   return { refresh,
     facts: id => (live()?.people[id]?.days ?? []).filter(d => d.at <= now()).map(d => d.text),
-    greetings: () => { const v = live(); return v ? { until: dayStart(v.day) + 24 * HOUR, hi: Object.fromEntries(Object.entries(v.people).filter(([, p]) => p.hi && p.days[0]).map(([id, p]) => [id, [p.hi, p.days[0].at]])) } : null; } };
+    greetings: () => { const v = live(); return v ? { until: dayStart(v.day) + 24 * HOUR, hi: Object.fromEntries(Object.entries(v.people).filter(([, p]) => p.hi && p.days[0]).map(([id, p]) => [id, { at: p.days[0].at, hi: p.hi, bye: p.bye, re: p.re }])) } : null; } };
 }

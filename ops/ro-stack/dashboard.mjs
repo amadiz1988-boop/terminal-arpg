@@ -3239,7 +3239,8 @@ const npcPeople = JSON.parse(await readFile(new URL('./npc-chat-people.json', im
 const npcChat = await createNpcChat({ dir: join(runtime, 'npc-chat'), people: npcPeople, today: id => npcLore?.facts(id) ?? [], lore: () => npcLore?.greetings() ?? null,
   send: (account, data) => stateSseBroker.publishNpcChat(Number(account.characterId), Number(account.accountId), data),
   player: account => [`跟你說話的冒險者：${resolveJobName(account.classId) ?? '初心者'}，等級 ${Number(account.baseLevel) || 1}`] });
-npcLore = await createNpcLore({ dir: join(runtime, 'npc-chat'), people: npcPeople, data: JSON.parse(await readFile(new URL('./npc-lore-data.json', import.meta.url), 'utf8')), ask: npcChat.ask, check: npcChat.check, on: npcChat.loreOn });
+const npcTravel = await import('./dashboard/odin-town-travel.mjs').then(async m => m.createTravel(JSON.parse(await readFile(join(root, 'public/ro/data/town-life/travel.json'), 'utf8'))), () => null).catch(() => null); // 誰幾點在哪座城；普隆德拉還沒上線就沒有這個檔，只講世界樹
+npcLore = await createNpcLore({ dir: join(runtime, 'npc-chat'), people: npcPeople, data: JSON.parse(await readFile(new URL('./npc-lore-data.json', import.meta.url), 'utf8')), where: npcTravel ? (id, ms) => npcTravel.at(id, ms)?.city ?? null : undefined, ask: npcChat.ask, check: npcChat.check, on: npcChat.loreOn });
 void npcLore.refresh(); // G8L-211 今日見聞：今天還沒有才做，不擋開機
 await sql(`START TRANSACTION;
 INSERT INTO inventory (char_id,nameid,amount,equip,identify)

@@ -83,13 +83,13 @@ export function createGreeter({ lines, today = () => null, allowed, bar, walkabl
     visit.after = Math.max(0, late) + 1000; visit.seat = null; const to = [Math.round(seat.x), Math.round(seat.y)]; if (cells(x, y, to) * ms > late) return; const way = walk([x, y], (i, j) => cells(i, j, to), ms, 40, (i, j, t) => t <= late && quiet(i, j, t, late - t), clear);
     if (way) { const [i, j, t] = way.at(-1); way.push([seat.x, seat.y, t + 1 + len(seat.x - i, seat.y - j) * ms]); enter('home', { way, d: seat.d, until: now() + late }); }
   }
-  function ignore() { bar.close(); ignored++; later(); emo(visit.q, 9); say(visit.q, pick(visit.line.bye)); enter('bye'); }
+  function ignore() { bar.close(); ignored++; later(); emo(visit.q, 9); say(visit.q, visit.fresh?.bye ?? pick(visit.line.bye)); enter('bye'); }
   function answer(k) { // 玩家按了第 k 個表情（頁面呼叫）
     if (visit?.name !== 'wait') return false;
     bar.close(); ignored = 0; answered++; later(); enter('think', { k }); return true;
   }
   function react() {
-    const { q, line, k } = visit, key = `${q.p.c.id}:${k}`, n = used.has(key) ? 1 - used.get(key) : Math.floor(roll() * 2) % 2, [face, act, text] = line.re[k][n]; used.set(key, n);
+    const { q, line, k } = visit, key = `${q.p.c.id}:${k}`, n = used.has(key) ? 1 - used.get(key) : Math.floor(roll() * 2) % 2, [face, act, fixed] = line.re[k][n], text = (!used.has(key) && visit.fresh?.re?.[k]) || fixed; used.set(key, n);
     emo(q, face); say(q, text); enter('act', { act }); if (act === 'show' && !show(q)) visit.act = 'hop'; // 背對鏡頭沒有招牌動作的圖
     if (act === 'flee' || act === 'back') {
       const me = hero(); // 逃 7 格；旁邊擠就逃近一點
@@ -118,7 +118,7 @@ export function createGreeter({ lines, today = () => null, allowed, bar, walkabl
     if (v.name === 'come') {
       if (!allowed()) { enter('leave'); home(); later(); return; }
       if (len(me[0] - v.goal[0], me[1] - v.goal[1]) > 1.5) { const way = v.chase < rules.chase ? toHero([v.x, v.y]) : null; if (!way) { home(); later(); return; } enter('come', { way, goal: me.slice(), chase: v.chase + 1 }); return; }
-      if (dt >= v.way.at(-1)[2]) { [v.x, v.y] = v.way.at(-1); enter('wait'); const fresh = today(v.q.p.c.id), hi = fresh && roll() < 0.7 ? fresh : pick(v.line.hi); emo(v.q, 2); say(v.q, hi); bar.open(v.q.p.c.id, hi); }
+      if (dt >= v.way.at(-1)[2]) { [v.x, v.y] = v.way.at(-1); enter('wait'); const fresh = today(v.q.p.c.id), hi = (v.fresh = fresh && roll() < 0.7 ? fresh : null)?.hi ?? pick(v.line.hi); emo(v.q, 2); say(v.q, hi); bar.open(v.q.p.c.id, hi); }
     } else if (v.name === 'wait') { if (v.held !== undefined) keep(v, t, me); else if (dt > rules.wait || !allowed() || len(me[0] - v.x, me[1] - v.y) > rules.leash) ignore(); }
     else if (v.name === 'think') { if (dt > rules.answer) react(); else warm(8000); }
     else if (v.name === 'act') { if (dt > rules.act) home(v.act === 'flee' ? rules.run : rules.walk); else warm(25000); }

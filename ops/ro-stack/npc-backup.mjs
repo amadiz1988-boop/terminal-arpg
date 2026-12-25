@@ -114,7 +114,8 @@ export function createBackup(file, people, roll = Math.random) {
   function reply(p, chat, c) {
     const m = memory(chat), at = c.topic ?? (c.msg ? quickTopic(c.msg, p.name) ?? topicOf(c.msg, people) : 'open'), rest = ['huh', 'joke', 'habit', 'like', 'dream', 'today']; (m.asked ??= new Set()).add(at);
     const say = keys => take(p, chat, [...keys, ...rest], c.account) ?? { mood: 'calm', text: pick(p.say.fallback) };
-    const story = () => { const text = (c.today ?? []).find(s => !m.said.has(s)); if (text) { m.said.add(text); m.topics.add('today'); } return text ? { mood: 'calm', text } : null; };
+    const story = () => { const key = `${c.account}:${p.id}`, old = recent.get(key) ?? [], left = (c.today ?? []).filter(s => !m.said.has(s)), text = left.find(s => !old.includes(s)) ?? (at === 'today' ? left[0] : null); // 他自己提起時，前幾場講過的就不再講
+      if (!text) return null; m.said.add(text); m.topics.add('today'); recent.set(key, [...old.filter(t => t !== text), text].slice(-KEEP)); return { mood: 'calm', text }; };
     let out;
     if (chat.care && !['thanks', 'sleep', 'tired', 'family', 'bye'].includes(at)) out = say(['bad', 'tired', 'sleep']); // 剛說過很難過的話：不開玩笑
     else if (at === 'open') out = story() ?? opening(p, chat, c.account);
