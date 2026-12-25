@@ -126,7 +126,9 @@ async function scenario(browser, server, viewport, css, shots) {
     for (let t = 0; t < 5000; t += 250) { await step(250); await legacy(); } // 開眼過場照播（崩解＋光束淡入）
     const before = await page.evaluate(() => window.eye.state());
     const open = await look(page, `${name}-open-end`, shots);
-    await page.click('#odinEyeToggle');
+    await page.click('#odinEyeToggle'); // 半開 → 全開（12/01 起按鈕是三段）
+    for (let t = 0; t < 5000; t += 250) { await step(250); await legacy(); }
+    await page.click('#odinEyeToggle'); // 全開 → 關
     const closing = [];
     for (let t = 0; t < 900; t += 300) { await step(300); closing.push((await page.evaluate(() => window.eye.state())).phase); }
     await step(300); // 0.9 秒反向過場播完（odin-eye.js frame：closeAt 後 >900 收尾）
