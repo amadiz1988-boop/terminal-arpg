@@ -67,6 +67,7 @@ import {CHAT_ACTIONS, GLOBAL_CHAT_ACTION, enabledChatActions, globalChatCapabili
 import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
 import { createNpcChat } from './npc-chat.mjs';
+import npcChatPeople from './npc-chat-people.json' with { type: 'json' };
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {attachServiceWindowPush} from './persistent-agent/service-window-push.mjs';
 import {portablePayload, portableWindow, PORTABLE_MOVED} from './persistent-agent/portable-window.mjs';
@@ -3239,7 +3240,7 @@ const voiceMessages = createVoiceMessageService({ sql, decodeHexText, voiceRoot,
   fs: { writeFile, unlink, readFile, mkdir }, runtimeMode });
 await voiceMessages.init();
 // G8L-211 和世界樹的 NPC 聊天：少了金鑰、私有規則檔或總開關就是關閉，不影響開機
-const npcChat = await createNpcChat({ dir: join(runtime, 'npc-chat'), people: JSON.parse(await readFile(new URL('./npc-chat-people.json', import.meta.url), 'utf8')),
+const npcChat = await createNpcChat({ dir: join(runtime, 'npc-chat'), people: npcChatPeople,
   send: (account, data) => stateSseBroker.publishNpcChat(Number(account.characterId), Number(account.accountId), data),
   player: account => [`跟你說話的冒險者：${resolveJobName(account.classId) ?? '初心者'}，等級 ${Number(account.baseLevel) || 1}`] });
 await sql(`START TRANSACTION;
