@@ -1188,6 +1188,8 @@ const combatLogReady = import('/combat-log-push.mjs?v=g285-v1').then(({ createCo
   lineForEvent: event => combatEventLine(event, {
     monsterName: id => monsterDisplayName('', id),
     itemName: id => localizedItemDisplayName({ itemId: id }),
+    // 技能中文名用技能音效的同一份表（約 110 KB，打出第一個技能才抓一次；抓到以前那一行只寫「技能」）
+    skillName: id => { if (!globalThis.roOdinSkillTables) void import('/odin-skill-tables.generated.js').catch(() => {}); return globalThis.roOdinSkillTables?.names?.[id] ?? ''; },
   }),
   // G8L-211 W4: the page's one combat-timeline; LOG rows land on its logRow cues, sound and numbers on the others.
   timing: { profile: (entity, facts) => combatActorProfile(entity, facts),
@@ -1199,7 +1201,7 @@ function shouldRenderPlayerLog(line) {
   const text = String(line ?? '');
   if (/^You are now job level |Job (?:Level|Lv)|職業等級/i.test(text)) return false; // 職業等級已不給玩家看（12/24）：不列、不響、不跳升級膠囊
   if (/^(?:鎖定 |You are now attacking |Attacking |Dropping target |Can't reach or damage target|Routing towards Monster |Calculating route to .*attack)/i.test(text)) return false;
-  if (!/^(?:攻擊 |You attack Monster )/i.test(text)) return true;
+  if (!/^(?:攻擊 |技能 |You attack Monster )/i.test(text)) return true;
   const damage = damageEvent(text);
   return Boolean(damage && Number(damage.total) > 0);
 }
