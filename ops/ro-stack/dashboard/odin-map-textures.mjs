@@ -7,7 +7,7 @@
 //   會動的模型（旗子、風車）：一張貼圖一疊（一層）。原廠另外送、由主執行緒自己抓圖（Renderer/Map/AnimatedModels.js loadTexture），所以在背景切好、跟著那座模型一起送；沒有這個檔或少了某張，那張照舊抓。
 export const TEX = Object.freeze({ v: 1, formats: Object.freeze({ 6: 0x93b4, 8: 0x93b7 }) }); // COMPRESSED_RGBA_ASTC_6x6_KHR、8x8（WEBGL_compressed_texture_astc）
 const HOME = 'data\\texture\\', pad = n => Math.ceil(n / 16) * 16;
-export const texOf = (entry, v = 1) => { const t = entry?.tex; return t?.v === v && ['ground', 'models'].every(k => typeof t[k]?.file === 'string' && t[k].sha256) ? t : null; }; // gfx-bake 清單一張地圖的 tex 欄。v 1：進場就載包；v 2：進場照舊載原本的圖，站穩後才換（odin-map-textures-late.mjs），包已經在快取裡的才直接用
+export const texOf = entry => { const t = entry?.tex; return t?.v === 1 && ['ground', 'models'].every(k => typeof t[k]?.file === 'string' && t[k].sha256) ? t : null; }; // gfx-bake 清單一張地圖的 tex 欄
 export const levelBytes = (w, h, level, block) => Math.ceil(Math.max(1, w >> level) / block) * Math.ceil(Math.max(1, h >> level) / block) * 16; // 一層的一個縮小版
 
 // ---- 背景執行緒
@@ -21,35 +21,22 @@ export function readPack(buffer) { // 解好的檔 → { pack: { block, bytes, s
 // 接在 Worker 入口（gen-odin-rbl-bundle.mjs），要在 markVoid 之前（它記在原本那份地面上）。舞台開機時說一聲才開（G8L_TEX：limit＝這張顯示卡最大能放多大的貼圖；index、root＝索引和檔案的網址，由舞台帶過來：在這裡 import odin-gfx-glsl.mjs 會把整包著色器文字帶進背景執行緒那支，沒開的人也要多抓 11 KB）。
 const oneOf = (pack, i) => { const s = pack.sheets[i]; let n = 0; for (let l = 0; l < s.levels; l++) n += levelBytes(s.w, s.h, l, pack.block) * s.n; return { block: pack.block, bytes: pack.bytes.slice(s.at, s.at + n), sheets: [{ ...s, at: 0 }] }; }; // 一疊自己一份，送出時整塊移轉
 export function packedTextures(scope, MapLoader, fetch = (...a) => globalThis.fetch(...a)) {
-  let limit = 0, maps = true, stop = null, list = null, home = null, later = null, floor = null; const { load, loadGroundTextures, sendAnimatedModels } = MapLoader.prototype;
-  scope.addEventListener?.('message', event => { if (event.data?.type === 'G8L_TEX') ({ limit, maps = true } = home = event.data.data); else if (event.data?.type === 'G8L_TEX_LATE') void late(event.data.data); }); // maps：哪幾張圖用（true＝每張；odin-gfx-glsl.mjs covers）
-  const index = () => (list ??= fetch(home.index).then(x => x.json()).catch(() => { list = null; return null; })), url = f => `${home.root}${f.file}?v=${f.sha256.slice(0, 12)}`, own = (m, map) => (m?.maps?.[map] ? `${home.root}m/${m.maps[map]}.json` : null); // 網址同 odin-gfx-glsl.mjs bakeEntryUrl
-  const kept = (what, signal) => fetch(what, { cache: 'only-if-cached', mode: 'same-origin', signal }).then(r => (r.ok ? r : null)).catch(() => null); // 只看快取，沒有就是沒有，不上網
-  // v 2：清單那一筆和每一包都已經在快取裡才用，少一個就整張圖照舊（那一筆不在＝沒來過，連等都不用等）
-  const again = async (what, signal) => { const t = texOf(await (await kept(what, signal))?.json(), 2); if (!t) return null; const keys = ['ground', 'models', 'anim'].filter(k => t[k]), all = await Promise.all(keys.map(k => kept(url(t[k]), signal))); return all.every(Boolean) ? { ...t, kept: Object.fromEntries(keys.map((k, i) => [k, all[i]])) } : null; };
-  // 第二段：主執行緒一次要一種（null＝停）。低優先序、一次一個檔，不和怪物、角色的圖搶
-  const late = async want => {
-    later?.abort(); later = null; if (!want || !limit) return; const { signal } = later = new AbortController(), { map, kind } = want, say = (data = {}, moved = []) => { if (!signal.aborted) scope.postMessage({ type: 'G8L_TEX_LATE', data: { map, kind, ...data } }, moved); };
-    try {
-      const low = { signal, priority: 'low' }, what = own(await index(), map), t = what && texOf(await (await fetch(what, low)).json(), 2); if (!t) { say(); return; }
-      if (t.hold) { for (const k of ['ground', 'models', 'anim']) if (t[k]) await (await fetch(url(t[k]), low)).body.pipeTo(new WritableStream()); say({ hold: true }); return; } // 只放進快取
-      const got = await open(t, kind, signal, low), fits = got && (kind !== 'ground' || (floor?.map === map && got.names[0].join('|') === floor.names)); if (fits) say({ pack: got.pack, names: got.names }, [got.pack.bytes.buffer]); else say();
-    } catch (error) { if (!signal.aborted) { console.warn('[odin] map texture pack:', error); say(); } }
-  };
-  const open = async (entry, file, signal, how = { signal }) => { // 失敗＝null，照舊抓原本的圖（找不到檔的回應也解不開）
-    try { const e = await entry, w = e?.[file]; if (!w) return null; const got = readPack(await new Response((e.kept?.[file] ?? await fetch(url(w), how)).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); return got.pack.sheets.every(s => s.w <= limit && s.h <= limit) ? got : null; }
+  let limit = 0, maps = true, stop = null, list = null, home = null; const { load, loadGroundTextures, sendAnimatedModels } = MapLoader.prototype;
+  scope.addEventListener?.('message', event => { if (event.data?.type === 'G8L_TEX') ({ limit, maps = true } = home = event.data.data); }); // maps：哪幾張圖用（true＝每張；odin-gfx-glsl.mjs covers）
+  const open = async (entry, file, signal) => { // 失敗＝null，照舊抓原本的圖（找不到檔的回應也解不開）
+    try { const w = (await entry)?.[file]; if (!w) return null; const got = readPack(await new Response((await fetch(`${home.root}${w.file}?v=${w.sha256.slice(0, 12)}`, { signal })).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); return got.pack.sheets.every(s => s.w <= limit && s.h <= limit) ? got : null; }
     catch (error) { if (!signal.aborted) console.warn('[odin] map texture pack:', error); return null; }
   };
   MapLoader.prototype.load = function loadPacked(...args) {
-    const r = load.apply(this, args), map = String(args[0]).replace(/\.(rsw|gat)$/i, ''); stop?.abort(); stop = null; later?.abort(); floor = null; this.g8lMap = map; if (!limit || !(maps === true || maps.includes(map))) return r;
-    const { signal } = stop = new AbortController(), entry = index().then(m => { const what = own(m, map); return !what ? null : m.now?.includes(map) ? fetch(what, { signal }).then(x => x.json()).then(e => texOf(e)) : again(what, signal); }).catch(() => null); // now：進場就載包的那幾張（gen-gfx-bake-index.mjs）
+    const r = load.apply(this, args), map = String(args[0]).replace(/\.(rsw|gat)$/i, ''); stop?.abort(); stop = null; if (!limit || !(maps === true || maps.includes(map))) return r;
+    const { signal } = stop = new AbortController(), entry = (list ??= fetch(home.index).then(x => x.json()).catch(() => { list = null; return null; })).then(m => { const own = m?.maps?.[map]; return own ? fetch(`${home.root}m/${own}.json`, { signal }).then(x => x.json()).then(texOf) : null; }).catch(() => null); // 網址同 odin-gfx-glsl.mjs bakeEntryUrl
     const models = open(entry, 'models', signal).then(got => new Map(got?.names.flatMap((all, sheet) => all.map((name, layer) => [HOME + name, { g8lTex: got.pack, sheet, layer }])))), q = this.requests, { request, take } = q;
     q.request = file => (file.startsWith(HOME) ? entry.then(e => (e ? null : request.call(q, file))) : request.call(q, file)); // 先要的貼圖（MapLoader.js:313）：這張圖有包就不先抓，輪到時包裡沒有的才抓
     this.g8lTex = { ground: open(entry, 'ground', signal), anim: open(entry, 'anim', signal), moving: null, models: () => { q.take = file => models.then(at => at.get(file) ?? take.call(q, file)); } };
     return r;
   };
   MapLoader.prototype.loadGroundTextures = function loadAtlas(world, ground, callback) {
-    const tex = this.g8lTex; floor = { map: this.g8lMap, names: ground.textures.join('|') }; if (!tex) return loadGroundTextures.call(this, world, ground, callback);
+    const tex = this.g8lTex; if (!tex) return loadGroundTextures.call(this, world, ground, callback);
     void Promise.all([tex.ground, tex.anim]).then(([got, anim]) => {
       if (anim) { const at = new Map(anim.names.map(([name], i) => [name, i])); tex.moving = name => (at.has(name) ? oneOf(anim.pack, at.get(name)) : null); }
       const own = got?.names[0].join('|') === ground.textures.join('|'); if (own) ground.g8lAtlas = got.pack;
@@ -78,17 +65,13 @@ export function packedWater(scope, MapLoader, fetch = (...a) => globalThis.fetch
 
 // ---- 主執行緒（接在 Map/Ground.js、Models.js、Water.js）：整疊、整張一次上傳，不解碼、不經過畫布、不當場算縮小版
 export function putSheet(gl, pack, sheet, layer = -1) { // layer < 0：整疊（TEXTURE_2D_ARRAY）；不然只拿那一層（TEXTURE_2D）。上傳到現在的貼圖格
-  const s = pack.sheets[sheet], all = layer < 0, target = all ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, format = TEX.formats[pack.block], t = readySheet(gl, target, format, s, all ? s.n : 0);
+  const s = pack.sheets[sheet], all = layer < 0, target = all ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, format = TEX.formats[pack.block], t = gl.createTexture(); gl.getExtension('WEBGL_compressed_texture_astc'); // 每個環境都要說一次才收
+  gl.bindTexture(target, t); if (all) gl.texStorage3D(target, s.levels, format, s.w, s.h, s.n); else gl.texStorage2D(target, s.levels, format, s.w, s.h);
   for (let l = 0, at = s.at; l < s.levels; l++) {
     const w = Math.max(1, s.w >> l), h = Math.max(1, s.h >> l), one = levelBytes(s.w, s.h, l, pack.block);
     if (all) gl.compressedTexSubImage3D(target, l, 0, 0, 0, w, h, s.n, format, pack.bytes.subarray(at, at + one * s.n)); else gl.compressedTexSubImage2D(target, l, 0, 0, w, h, format, pack.bytes.subarray(at + one * layer, at + one * (layer + 1)));
     at += one * s.n;
   }
-  return t;
-}
-export function readySheet(gl, target, format, s, layers) { // 先佔好位置、設好取樣的空貼圖，綁在現在的貼圖格。layers：0＝一張，不然是一疊幾層
-  const t = gl.createTexture(); gl.getExtension('WEBGL_compressed_texture_astc'); // 每個環境都要說一次才收
-  gl.bindTexture(target, t); if (layers) gl.texStorage3D(target, s.levels, format, s.w, s.h, layers); else gl.texStorage2D(target, s.levels, format, s.w, s.h);
   for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(target, k, v);
   return t;
 }
@@ -107,18 +90,4 @@ export function takeTextures(gl, infos, stacks, program) {
   stacks?.adopt(infos.map(i => i.texture), pack.sheets.map((_, sheet) => () => putSheet(gl, pack, sheet)));
   infos.forEach((info, b) => { const at = info.texture; if (!at?.g8lTex) return; let t = null; if (!stacks?.has(b)) { t = putSheet(gl, pack, at.sheet, at.layer); t.g8lSolid = pack.sheets[at.sheet].solid[at.layer] === 1; } own.set(b, t); info.texture = null; });
   pack.bytes = null; return own; // 名單還有人留著（odin-gfx.mjs modelsData），資料不留
-}
-// ---- 主執行緒：第二段換上（odin-map-textures-late.mjs；接在 Models.js、AnimatedModels.js 的 g8lSwap）。names：第幾疊第幾層是哪張（不帶 data\\texture\\）
-export const layersOf = (pack, names) => new Map(names.flatMap((all, sheet) => all.map((name, layer) => [HOME + name, { g8lTex: pack, sheet, layer }])));
-// 每一批都要在包裡，不然不換。create()：開一套新的貼圖疊。回傳新的那一套；objects 的貼圖換成新的，舊的全還
-export function swapTextures(gl, { pack, made, names }, files, objects, old, create, program) {
-  const all = layersOf(pack, names), at = files.map(f => all.get(f)); if (!at.length || at.some(a => !a)) return null;
-  const was = new Set(objects.map(o => o.texture)), stacks = create(), kept = made.map(list => list[0]); stacks.adopt(at, made.map((_, k) => () => { gl.bindTexture(gl.TEXTURE_2D_ARRAY, kept[k]); return kept[k]; }));
-  objects.forEach((o, b) => { o.texture = null; if (stacks.has(b)) return; const t = made[at[b].sheet][at[b].layer]; t.g8lSolid = pack.sheets[at[b].sheet].solid[at[b].layer] === 1; o.texture = t; });
-  old.free(); for (const t of was) if (t) gl.deleteTexture(t); gl.useProgram(program); gl.uniform1f(program.uniform.uG8lCut ?? null, 1); texNow.on = 1; return stacks;
-}
-export function swapMoving(gl, made, names, models, sheets) { // 會動的模型：包裡有的換掉，那一座改成一刀切；沒人用到的還掉
-  names.forEach((_, i) => { made[i][0].g8lSoft = sheets[i].solid[0] === 2; }); const at = new Map(names.map(([name], i) => [name, made[i][0]])), used = new Set(), gone = new Set();
-  for (const m of models) { let hit = false; m.g8lNames.forEach((name, t) => { const next = at.get(name); if (!next || !m.textureObjects[t]) return; gone.add(m.textureObjects[t]); m.textureObjects[t] = next; used.add(next); hit = true; }); if (hit) m.g8lCut = cuts(Object.values(m.textureObjects)); }
-  for (const t of [...gone, ...[...at.values()].filter(x => !used.has(x))]) gl.deleteTexture(t);
 }

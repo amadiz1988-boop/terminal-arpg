@@ -1,9 +1,8 @@
-// G8L-211 光影瘦身：照地圖面積給的尺寸（odin-gfx-world.mjs sizesOf）、用不到的原廠光照圖還掉再載回來（odin-ground-light.mjs）、清晰版切到背景就停（odin-map-textures-late.mjs）
+// G8L-211 光影瘦身：照地圖面積給的尺寸（odin-gfx-world.mjs sizesOf）、用不到的原廠光照圖還掉再載回來（odin-ground-light.mjs）
 import assert from 'node:assert/strict'; import { test } from 'node:test'; import { gzipSync } from 'node:zlib';
 import { createGroundLight, gndName, lightmapOf } from '../ops/ro-stack/dashboard/odin-ground-light.mjs';
 import { lightmapImage } from '../ops/ro-stack/dashboard/odin-rbl-worker-loads.mjs';
 import { PLANES, WORLD, createWorld, sizesOf } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
-import { createLate, LATE } from '../ops/ro-stack/dashboard/odin-map-textures-late.mjs';
 import { GROUND_UPLOAD_SWAPS } from './gen-odin-rbl-bundle.mjs';
 
 const FIT = { low: [320, 256], lamp: [160, 128], tile: 128, shadow: 1024, near: 768 }, COUNT = 5;
@@ -46,13 +45,3 @@ void test('抓不到：留著小張、記成還沒載回，下次還能再試', 
   const sent = [], warn = console.warn; let ok = false; console.warn = () => {}; try { const l = createGroundLight({ gl: 0, Ground: { g8lLight: (...a) => sent.push(a) }, root: '/', map: () => 'm', load: async p => { if (!ok) throw new Error('HTTP 404'); return p.endsWith('.rsw') ? rsw('m.gnd') : gnd(true); } }); l.drop(); await l.restore(); assert.deepEqual([sent.length, l.gone], [1, true]); ok = true; await l.restore(); assert.deepEqual([sent.length, l.gone], [2, false]); } finally { console.warn = warn; }
 });
 void test('打包：地面真的給得出換光照圖的入口', () => { assert.ok(GROUND_UPLOAD_SWAPS.some(([, to]) => String(to).includes('g8lLight: initLightmap'))); });
-
-void test('清晰版：切到背景，正在抓的停下；回來同一包重抓；已經抓到的不丟', () => {
-  let at = 0, hidden = false, hear = null; const asked = [], was = globalThis.document; globalThis.document = { get hidden() { return hidden; }, addEventListener: (k, f) => { hear = f; } };
-  try {
-    const l = createLate({ gl: {}, send: x => asked.push(x?.kind ?? x), map: () => 'm', view: () => new Float32Array(16), quiet: () => true, swap: {}, clear: () => false, saves: () => false, now: () => at }); l.frame(); hidden = true; hear(); assert.deepEqual(asked, [], '還沒開始抓就沒事'); hidden = false; at = LATE.wait + 1; l.frame(); assert.deepEqual(asked, ['ground']);
-    hidden = true; hear(); assert.deepEqual(asked, ['ground', null]); hidden = false; hear(); l.frame(); assert.deepEqual(asked, ['ground', null, 'ground']); l.frame(); assert.equal(asked.length, 3);
-    hidden = true; hear(); l.got({ map: 'm', kind: 'ground', hold: true }); hidden = false; l.frame(); assert.deepEqual(asked.slice(3), [null], '停之前就已經抓完的：照收，不重抓'); l.reset(); asked.length = 0; at++; l.frame(); at += LATE.wait + 1; l.frame(); assert.deepEqual(asked, ['ground']);
-    hidden = true; hear(); l.reset(); hidden = false; l.frame(); assert.equal(asked.at(-1), null, '離圖之後不再抓');
-  } finally { globalThis.document = was; }
-});
