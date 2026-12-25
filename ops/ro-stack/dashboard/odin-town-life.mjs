@@ -147,7 +147,7 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
   const ahead = (q, after, out) => { const ms = last + after; return town.where(q.a, town.time(ms), out); };
   const guests = {
     look: q => picture(q.p.c.walk, q.p.who), // 沒有人像的人，橫幅用他自己的走路圖
-    now, hero: () => { const p = hero()?.position; return p ? [p[0], p[1]] : null; }, walkable, ready: () => on && !curtain, // 真人多、手機吃力只少放走動的人（quota），打招呼照來：一次本來就只有一位
+    now, hero: () => { const p = hero()?.position; return p ? [p[0], p[1]] : null; }, walkable, ready: () => on && (!curtain || now() - entered >= LIFE.veil), // 真人多、手機吃力只少放走動的人（quota），打招呼照來：一次本來就只有一位
     people: r => line.filter(q => q.on && q.fade >= 1 && !q.leaving && q.p.own && Math.abs(q.off) < 0.05 && q.near <= r && town.now(q.lap, last + LIFE.visit) === q.a).map(q => ({ q, x: q.at.x, y: q.at.y, d: q.near })), // 快要出城的不來
     busy: after => { // after 毫秒後每個人站哪
       const L = crowded.map(p => [p[0], p[1]]), o = {}; for (const q of actors) { const b = q.a.box; if ((q.on || q.a.rank < share * 100) && b[0] < mx + LIFE.about && b[2] > mx - LIFE.about && b[1] < my + LIFE.about && b[3] > my - LIFE.about && ahead(q, after, o).on && apart([o.x, o.y], [mx, my]) < LIFE.about) L.push([o.x, o.y, q]); }
