@@ -901,6 +901,7 @@
     "scripts/test-g211-frame-waste.mjs",
     "scripts/test-g211-sprite-uploads.mjs",
     "scripts/test-g211-effect-pictures.mjs",
+    "scripts/test-g211-effect-edges.mjs",
     "scripts/test-g211-sprite-atlas-small.mjs",
     "scripts/test-g211-pk-w3-hidden-stream.mjs",
     "scripts/test-g211-pk-w3-shown-probe.mjs",
