@@ -133,7 +133,7 @@ const FRAGMENT = [
   '  float crest = 0.0; if (D < 16.0 && (GALE < 1 || uStorm.x < 0.75) && (HERO < 1 || uHero2.y < 0.5)) { vec2 k = ringOf(xz * 0.869565, 1.0) * smoothstep(16.0, 9.0, D); if (D < 11.0) k += back(ringOf(turn(xz) * 1.25, 0.8)) * smoothstep(11.0, 7.0, D); k *= min(0.45 + 0.55 * uFx.x, 1.0) * (GALE > 0 ? smoothstep(0.75, 0.5, uStorm.x) : 1.0); s += k * 1.75; crest = dot(k, V.xz) * inversesqrt(max(dot(V.xz, V.xz), 1e-8)); }',
   '#endif',
   // 平均菲涅爾（形狀照 Bruneton 2010，換成只用乘法的近似）：有浪就沒那麼像鏡子。斜著看時，看得到的多半是「朝向你」的小浪面 → 倒影往高處的天空偏（tilt；vC.x＝粗糙度×平視的份量）
-  '  float vs = V.y - dot(s, V.xz), face = max(vs, 0.0), f1 = 1.0 - min(face * (1.0 - 0.5 * dot(s, s)), 1.0), f2 = f1 * f1, F = 0.02 + f1 * f2 * mix(f2, 1.0, vF.x) * vF.y, r = vC.x, r2 = r * r, tilt = face + r2 * (1.25 * r + face) / (r2 + face * (0.9 * r + face));',
+  '  float vs = V.y - dot(s, V.xz), face = max(vs, 0.0), f1 = 1.0 - clamp(face * (HERO > 0 ? inversesqrt(1.0 + dot(s, s)) : 1.0 - 0.5 * dot(s, s)), 0.0, 1.0), f2 = f1 * f1, F = 0.02 + f1 * f2 * mix(f2, 1.0, vF.x) * vF.y, r = vC.x, r2 = r * r, tilt = face + r2 * (1.25 * r + face) / (r2 + face * (0.9 * r + face));',
   // 反射方向直接換成倒影圖（立體投影）上的位置：反射向量不必單位化，只除一次
   '  vec2 sv = s - V.xz * ((tilt - vs) * vC.y); float nn = 1.0 + dot(sv, sv), t2 = 2.0 * tilt; vec3 refl = textureLod(uSkyR, 0.5 - (t2 * sv + nn * V.xz) * (0.4762 / (nn * (1.0 - V.y) + t2)), vF.z).rgb; refl *= refl;',
   '#if TIER',
@@ -143,7 +143,7 @@ const FRAGMENT = [
   '#endif',
   // 水的顏色。往下看時沒有天空倒影，看到的全是水裡散出來的光：亮一點、藍一點（vD），浪面的明暗也要明顯一點，不然俯視是一片深灰（vC.z）
   '  float su = dot(s, uSunD.xz); vec3 body = vD.rgb * ((1.25 - 0.5 * f1) * clamp(1.0 - su * vC.z, 0.45, 1.9)); float al = 1.0, foam = 0.0;',
-  '#if GALE', '  { float b2 = 0.5 - 0.5 * uSunD.y + 0.263 * su * vC.z; body += vec3(0.02, 0.22, 0.18) * uSunC.rgb * (vD.w * b2 * b2 * b2); }', '#endif', // 浪尖透光
+  '#if GALE', '  { float b2 = min(0.5 - 0.5 * uSunD.y + 0.263 * su * vC.z, 1.0); body += vec3(0.02, 0.22, 0.18) * uSunC.rgb * (vD.w * b2 * b2 * b2); }', '#endif', // 浪尖透光
   // 看不看得到底：夠深就完全不透明，那些海底才能不送。斜著看淺水時視線會落在沒有送的海底：那裡鋪著一片黑底（odin-sea.mjs seaPit），不會透出天空
   '  float near = sh.b * 8.0, Tm = 0.0; if (vM.y > 0.0) { Tm = max(exp(-(sh.r * sh.r + max(up, 0.0) * 0.0625) * uKd.w * (1.61 - 0.21 * V.y)) * 1.1 - 0.1, 0.0); float shut = 1.0;',
   // 沙灘的水線也算「旁邊有東西」：看水有多厚（不看離岸表，才會貼著真的水邊）；最邊上收掉，沙地那一側的碎沫接著（shoreCode rest）
