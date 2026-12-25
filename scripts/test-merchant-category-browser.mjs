@@ -38,7 +38,7 @@ try {
     assert.equal(await page.getByText('全部商品', { exact: true }).count(), 0);
     assert.equal(metrics().filter(r => r.category && r.category !== 'popular').length, 0);
     cases.push('INITIAL_POPULAR8_UNCLICKED0');
-    for (const [id,size] of [['consumables',15],['ammunition',10],['weapons',106],['armor',73],['skills',25],['cooking',27],['pets',29],['misc',55]]) {
+    for (const [id,size] of [['consumables',23],['ammunition',23],['weapons',106],['armor',73],['skills',25],['cooking',27],['pets',29],['misc',55]]) {
       await select(id); assert.equal(await rows.count(), size); assert.equal(count(id), 1);
     }
     cases.push('ALL_NINE_SERVER_SUBSETS');
@@ -129,7 +129,7 @@ try {
       overlapMs: Math.min(w.end, c.end) - Math.max(w.start, c.start), weaponsStart: w.start, weaponsEnd: w.end, consumablesStart: c.start, consumablesEnd: c.end };
     assert.ok(w.start < c.start && c.end < w.end && race.overlapMs > 0 && w.end - c.start < 1500, JSON.stringify(race));
     report.race = race; console.log('RACE_ORDER ' + JSON.stringify(race));
-    assert.equal(await rows.count(), 15, 'stale weapons response must not replace the latest consumables request');
+    assert.equal(await rows.count(), 23, 'stale weapons response must not replace the latest consumables request');
     assert.equal(await category('consumables').getAttribute('aria-selected'), 'true');
     assert.equal(await category('weapons').getAttribute('aria-selected'), 'false');
     assert.equal(await page.evaluate(() => window.fixture.controller.category), 'consumables');

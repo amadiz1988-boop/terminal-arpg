@@ -16,11 +16,11 @@ export const BUFF_POTIONS = Object.freeze([
   Object.freeze({ id: 657, name: '狂暴藥水', icon: 'Berserk_Potion' }),
 ]);
 // G8L-211 the three endless potions (Native potion.hpp). Native pushes `potion` once they are switched on: {price: [brave, red, blue],
-// until: [brave, blue] in epoch seconds, red: % left in the bottle}; null or absent = the old potions and their settings.
+// until: [brave, blue] in epoch seconds, red: % left in the bottle, blue: % of the natural SP recovery with this character's INT}; null or absent = the old potions and their settings.
 export const POTIONS = Object.freeze([
   Object.freeze({ key: 'brave', id: 60201, name: '勇敢藥水', effect: '移動、施法、攻擊都快 20%' }),
   Object.freeze({ key: 'red', id: 60202, name: '紅色藥水', effect: '血低於設定就喝・一口補一成以上' }),
-  Object.freeze({ key: 'blue', id: 60203, name: '藍色藥水', effect: '魔力自然回復變兩倍' }),
+  Object.freeze({ key: 'blue', id: 60203, name: '藍色藥水', effect: '魔力恢復變快，智力越高越快（2～3 倍）' }),
 ]);
 const money = (value) => Number(value).toLocaleString('en-US');
 // What the page says of them: a line under each, the summary, the note, and whether the red bottle shows what is left.
@@ -42,7 +42,9 @@ export function potionCopy(potion, on, zeny, now = Date.now() / 1000) {
     : used.some(({ key }) => short(key) && !works(key)) ? '<b>Zeny 不夠</b>・藥水先停，掛機繼續'
     : [timed.length ? timed.map(({ name }) => name.slice(0, 2)).join('、') + '每小時 <b>' + money(timed.reduce((sum, { key }) => sum + price[key] * 2, 0)) + '</b> Zeny' : '',
       on.red ? '紅色喝多少算多少' : ''].filter(Boolean).join('・');
-  return { lines: Object.fromEntries(POTIONS.map(({ key }) => [key, line(key)])), summary, left, showLeft: !free,
+  const blue = Number(potion?.blue) || 0; // absent from a Native before it follows INT
+  return { blueEffect: blue ? '魔力恢復變 ' + blue / 100 + ' 倍，智力越高越快（最多 3 倍）' : POTIONS[2].effect,
+    lines: Object.fromEntries(POTIONS.map(({ key }) => [key, line(key)])), summary, left, showLeft: !free,
     note: free ? '67 級起才開始收費，等級越高越貴。' : '錢不夠時藥水先停，掛機不會停；有錢就自動續上。' };
 }
 export const DEATH_GUARD_WINDOWS = Object.freeze([5, 10, 30]);

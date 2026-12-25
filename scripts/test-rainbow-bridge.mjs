@@ -289,3 +289,12 @@ test("a map's page: its floors in order, its monsters, what each drops (a card f
   const paid = p.context.rainbowMapDetail(maps.prt_fild08, { cost: 1200 }, { close() {}, select() {} }); assert.match(paid.teleportInfo.textContent, /傳送費 1,200 Zeny$/);
   assert.deepEqual(paid.floorPicker.children.length, 0, 'a field has no floors');
 });
+
+test('G8L-211: once Native pushes the endless potions the search no longer finds the drops that are gone', async () => {
+  const items = p => p.list.all(e => e.dataset.itemId).map(e => e.dataset.itemId);
+  for (const [potion, count] of [[null, 7], [{ price: [0, 0, 0] }, 0]]) {
+    const p = page(); p.context.lastState = { derived: { potion } }; let found = 0;
+    for (const id of ['504', '505', '522', '526', '553', '607', '608']) { await p.type(id); found += items(p).includes(id); }
+    assert.equal(found, count); await p.type('603'); assert.ok(items(p).includes('603'), 'the others stay');
+  }
+});
