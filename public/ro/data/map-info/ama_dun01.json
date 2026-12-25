@@ -229,7 +229,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61244,
+          "aegisName": "TW_Card_C244",
+          "name": "古肋骨尼亞看守卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由古肋骨尼亞看守掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 178,
@@ -346,7 +359,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61246,
+          "aegisName": "TW_Card_C246",
+          "name": "黑暗守衛卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由黑暗守衛掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 184,
@@ -378,7 +404,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61245,
+          "aegisName": "TW_Card_C245",
+          "name": "殭屍波里斯卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由殭屍波里斯掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 184,

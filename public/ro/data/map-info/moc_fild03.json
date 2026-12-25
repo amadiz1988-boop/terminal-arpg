@@ -291,7 +291,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61029,
+          "aegisName": "TW_Card_C029",
+          "name": "普伊德卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由普伊德掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 98,
@@ -323,7 +336,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61021,
+          "aegisName": "TW_Card_C021",
+          "name": "酷酷蟻卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由酷酷蟻掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 98,
@@ -432,7 +458,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61033,
+          "aegisName": "TW_Card_C033",
+          "name": "花果山猴子卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "輔助\n天翼之鍊的怪物卡片。\n由花果山猴子掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 102,
@@ -533,7 +572,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61021,
+          "aegisName": "TW_Card_C021",
+          "name": "酷酷蟻卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由酷酷蟻掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 104,

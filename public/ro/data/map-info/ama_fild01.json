@@ -367,7 +367,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61195,
+          "aegisName": "TW_Card_C195",
+          "name": "扭扭蛋卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "輔助\n天翼之鍊的怪物卡片。\n由超級扭扭蛋、扭扭蛋掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 152,
@@ -492,7 +505,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61209,
+          "aegisName": "TW_Card_C209",
+          "name": "愛拉拉大頭鯊卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由愛拉拉大頭鯊掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 174,

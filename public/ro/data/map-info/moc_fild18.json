@@ -216,7 +216,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61029,
+          "aegisName": "TW_Card_C029",
+          "name": "普伊德卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由普伊德掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 32,
@@ -333,7 +346,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61023,
+          "aegisName": "TW_Card_C023",
+          "name": "獨眼忍狐卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "輔助\n天翼之鍊的怪物卡片。\n由獨眼忍狐掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 36,
@@ -503,7 +529,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61043,
+          "aegisName": "TW_Card_C043",
+          "name": "朱古八腳蟲卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "輔助\n天翼之鍊的怪物卡片。\n由朱古八腳蟲掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 40,

@@ -297,7 +297,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61149,
+          "aegisName": "TW_Card_C149",
+          "name": "虎魚拳擊手卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由虎魚拳擊手掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 94,
@@ -552,7 +565,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61007,
+          "aegisName": "TW_Card_C007",
+          "name": "虎魚女巫卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由虎魚女巫掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 108,
@@ -584,7 +610,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61150,
+          "aegisName": "TW_Card_C150",
+          "name": "虎魚鬥士卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由虎魚鬥士掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 108,

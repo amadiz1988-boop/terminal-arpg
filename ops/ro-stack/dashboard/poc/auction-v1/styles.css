@@ -60,6 +60,7 @@
 #game .svc .grid-pick button { position: relative; display: grid; align-content: center; justify-items: center; min-height: 58px; padding: 5px 3px; border-radius: 12px; background: radial-gradient(circle at 50% 34%, rgb(255 255 255 / 42%), transparent 62%), var(--lg-field); font-size: 11px; line-height: 14px; }
 #game .svc .grid-pick button span { overflow: hidden; width: 100%; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 #game .svc .grid-pick img { width: 28px; height: 28px; object-fit: contain; image-rendering: pixelated; }
+#game .svc .grid-pick button > .card-kind { position: absolute; top: 3px; left: 3px; }
 #game .svc .grid-pick button > i { position: absolute; right: 5px; top: 2px; font: 700 12px/15px system-ui; }
 #game .svc .grid-pick button[aria-pressed="true"] { background: var(--lg-key); box-shadow: inset 0 0 0 2px rgb(255 255 255 / 80%); }
 #game .svc .grid-pick .locked { opacity: .5; }
@@ -74,6 +75,8 @@
 #game .svc .hero { display: flex; align-items: center; gap: 12px; }
 #game .svc .hero .ico { width: 56px; height: 56px; }
 #game .svc .hero .ico img { width: 44px; height: 44px; }
+#game .svc .hero .ico.art { width: 84px; height: 112px; flex: none; }
+#game .svc .hero .ico.art img { width: 84px; height: 112px; border-radius: 8px; }
 #game .svc .hero b { font-size: 17px; }
 #game .svc .hero small { display: block; font-size: 12px; color: var(--lg-ink-soft); }
 #game .svc .kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding: 12px 14px; font-size: 13px; }

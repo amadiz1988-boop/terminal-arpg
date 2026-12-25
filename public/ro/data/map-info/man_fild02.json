@@ -166,7 +166,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61350,
+          "aegisName": "TW_Card_C350",
+          "name": "高原蜘蛛卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由高原蜘蛛、高原劇毒蜘蛛掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 258,
@@ -198,7 +211,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61370,
+          "aegisName": "TW_Card_C370",
+          "name": "利刃螳魂卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由利刃螳魂掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 258,
@@ -315,7 +341,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61371,
+          "aegisName": "TW_Card_C371",
+          "name": "烏帕魯帕卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由烏帕魯帕掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 264,
@@ -493,7 +532,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61316,
+          "aegisName": "TW_Card_C316",
+          "name": "獸角不倒翁卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由獸角不倒翁掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 274,

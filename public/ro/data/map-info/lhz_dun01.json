@@ -146,7 +146,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61102,
+          "aegisName": "TW_Card_C102",
+          "name": "實驗室液體怪物卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由實驗室液體怪物掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 170,
@@ -223,7 +236,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61226,
+          "aegisName": "TW_Card_C226",
+          "name": "餓鬼兔卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由餓鬼兔掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 198,
@@ -437,7 +463,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61249,
+          "aegisName": "TW_Card_C249",
+          "name": "實驗室實驗用洞窟獵人卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由實驗室實驗用洞窟獵人掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 250,
@@ -578,7 +617,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61099,
+          "aegisName": "TW_Card_C099",
+          "name": "實驗室惡夢的西伯克卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由實驗室惡夢的西伯克掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 272,
@@ -828,7 +880,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61310,
+          "aegisName": "TW_Card_C310",
+          "name": "鐵匠-谷班倫卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由鐵匠-谷班倫掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 274,
@@ -860,7 +925,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61309,
+          "aegisName": "TW_Card_C309",
+          "name": "實驗室古肋骨尼亞研究員卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由實驗室古肋骨尼亞研究員掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 274,
@@ -1001,7 +1079,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61099,
+          "aegisName": "TW_Card_C099",
+          "name": "實驗室惡夢的西伯克卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由實驗室惡夢的西伯克掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 276,
@@ -1243,7 +1334,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61099,
+          "aegisName": "TW_Card_C099",
+          "name": "實驗室惡夢的西伯克卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由實驗室惡夢的西伯克掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 278,

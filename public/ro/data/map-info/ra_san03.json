@@ -156,7 +156,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61355,
+          "aegisName": "TW_Card_C355",
+          "name": "魂之冤魔卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由魂之冤魔掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 244,
@@ -257,7 +270,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61262,
+          "aegisName": "TW_Card_C262",
+          "name": "特種花蕾卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由特種花蕾掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 248,
@@ -289,7 +315,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61268,
+          "aegisName": "TW_Card_C268",
+          "name": "暴怒高登卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由暴怒高登掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 248,
@@ -491,7 +530,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61346,
+          "aegisName": "TW_Card_C346",
+          "name": "斐博洛伍卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由斐博洛伍掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 252,
@@ -523,7 +575,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61355,
+          "aegisName": "TW_Card_C355",
+          "name": "魂之冤魔卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由魂之冤魔掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 252,
@@ -628,7 +693,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61268,
+          "aegisName": "TW_Card_C268",
+          "name": "暴怒高登卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由暴怒高登掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 256,

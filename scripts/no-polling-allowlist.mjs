@@ -72,6 +72,7 @@ export const NATIVE_POLL_ALLOWLIST = Object.freeze([
   {"key":"native-timer::src/char/char_mapif.cpp::server_owned_auth_timeout","cls":"③","reason":"N-18 代管登入授權 30 秒逾時"},
   {"key":"native-timer::src/map/mob_swarm.cpp::mob_swarm_timer","cls":"④","reason":"G8L-211 怪物成群（遊戲規則）：唯一一個計時器，只在有活的群怪時每秒走一次，或等站穩 2 秒／緩衝結束／區冷卻到期；沒人看＝不存在，無 SQL、不讀玩家狀態"},
   {"key":"native-timer::src/map/odin_strike.cpp::odin_strike_timer","cls":"④","reason":"G8L-211 諸神黃昏斷界（遊戲規則）：一刀一個單發計時器，到點扣血；超過 30 隻多一次、1 秒後（視野車道每秒 120 筆上限）。沒出招＝不存在，無 SQL、不重排","n":2},
+  {"key":"native-timer::src/map/tw_hero.cpp::mob_timer_delete","cls":"④","reason":"G8L-211 天翼主角（遊戲規則）：出現時設一個單發計時器，停留到點就離場（原廠 mob_timer_delete，同召喚怪）。沒出現＝不存在，不重排、無 SQL、不讀玩家狀態","ahead":true},
   {"key":"native-timer::src/map/persistent_agent_farm.cpp::farm_arrival_expiry_timer","cls":"③","reason":"N-17 抵達意圖 30／90 秒逾時","n":3},
   {"key":"native-timer::src/map/persistent_agent_farm.cpp::farm_arrival_start_timer","cls":"④","reason":"N-25 0ms 脫離呼叫堆疊","n":2},
   {"key":"native-timer::src/map/persistent_agent_farm.cpp::farm_return_timer","cls":"④","reason":"N-25 等世界傳送冷卻結束（遊戲規則）","n":3},

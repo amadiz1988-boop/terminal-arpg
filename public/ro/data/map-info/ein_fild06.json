@@ -301,7 +301,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61106,
+          "aegisName": "TW_Card_C106",
+          "name": "毒果凍雞卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由毒果凍雞掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 170,
@@ -463,7 +476,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61040,
+          "aegisName": "TW_Card_C040",
+          "name": "中秋月兔卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由中秋月兔(白)、中秋月兔(粉)、中秋月兔(黃)掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 178,
@@ -495,7 +521,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61040,
+          "aegisName": "TW_Card_C040",
+          "name": "中秋月兔卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由中秋月兔(白)、中秋月兔(粉)、中秋月兔(黃)掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 178,
@@ -527,7 +566,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61042,
+          "aegisName": "TW_Card_C042",
+          "name": "阿狸卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由阿狸掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 178,

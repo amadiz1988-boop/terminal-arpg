@@ -47,6 +47,7 @@ const indexText = readFileSync(INDEX, 'utf8');
 const index = JSON.parse(indexText);
 const byId = new Map(index.entries.map((e) => [e.mobId, e]));
 const tw = readTwMobs(repo);
+for (const [id, name] of Object.entries(tw)) if (/^tw_20000\d\d$/.test(name)) mapIds.add(Number(id)); // the heroes: on no map (sync-tw-mobs.mjs HEROES)
 const mapInfoMob = new Map();
 for (const file of readdirSync(join(repo, 'public/ro/data/map-info')).filter((n) => n.endsWith('.json')))
   for (const m of JSON.parse(readFileSync(join(repo, 'public/ro/data/map-info', file), 'utf8')).monsters) mapInfoMob.set(m.id, m);

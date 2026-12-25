@@ -215,7 +215,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61037,
+          "aegisName": "TW_Card_C037",
+          "name": "綠藻精卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由綠藻精掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 76,
@@ -316,7 +329,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61104,
+          "aegisName": "TW_Card_C104",
+          "name": "咕嘟嘟卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由咕嘟嘟掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 102,
@@ -502,7 +528,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61136,
+          "aegisName": "TW_Card_C136",
+          "name": "獨角螺卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由獨角螺掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 104,
@@ -619,7 +658,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61137,
+          "aegisName": "TW_Card_C137",
+          "name": "針刺海馬卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由針刺海馬掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 114,

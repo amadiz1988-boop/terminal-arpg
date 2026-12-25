@@ -309,7 +309,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch1.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61019,
+          "aegisName": "TW_Card_C019",
+          "name": "黑貓卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由黑貓掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 14,
@@ -487,7 +500,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch1.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61018,
+          "aegisName": "TW_Card_C018",
+          "name": "天翼蠍子卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由天翼蠍子掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 20,

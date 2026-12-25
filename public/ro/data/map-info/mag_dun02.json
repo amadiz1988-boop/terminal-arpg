@@ -128,7 +128,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61317,
+          "aegisName": "TW_Card_C317",
+          "name": "水晶刺野狼卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由水晶刺野狼掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 208,
@@ -213,7 +226,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61318,
+          "aegisName": "TW_Card_C318",
+          "name": "狗頭妖精大魔法師卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由狗頭妖精大魔法師掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 210,
@@ -678,7 +704,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61118,
+          "aegisName": "TW_Card_C118",
+          "name": "粉紅侏儒卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由粉紅侏儒掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 222,

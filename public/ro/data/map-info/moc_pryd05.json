@@ -142,7 +142,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61130,
+          "aegisName": "TW_Card_C130",
+          "name": "鐮刀手達克卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由鐮刀手達克掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 112,
@@ -174,7 +187,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61129,
+          "aegisName": "TW_Card_C129",
+          "name": "幽靈死神卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由幽靈死神掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 112,
@@ -291,7 +317,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61129,
+          "aegisName": "TW_Card_C129",
+          "name": "幽靈死神卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由幽靈死神掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 118,

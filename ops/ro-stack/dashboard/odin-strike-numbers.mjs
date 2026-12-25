@@ -2,23 +2,23 @@
 // 素材與動作都是原版：RO 怪＝숫자.spr 數字＋爆擊黃字＋msg.spr #3 爆炸底＋EF_HIT 命中閃光（lens1／lens2，EffectTable.js:487）；
 //   天翼怪＝天翼自己的數字、跳法與 CRITICAL 爆炸（素材框、每格大小、軌跡直接用 odin-tw-damage.mjs，不另寫一份）。同一刀混著打就兩種一起出現。
 // 省：全部拼成一張 512×256 圖集、一次 instanced 繪製（原廠 Damage.js 每個數字建一張貼圖）。一般攻擊的數字完全不經過這裡：每包每隻 6 段、只有第一個爆擊有爆炸的上限（odin-tw-damage.mjs PER_PACKET）照舊。
-// 傷害是伺服器算好、真的扣了血才送來的，這裡只播。資料形狀 { mobs: [{ id, hits: [{ dmg, crit, block? }], dead }], total }：dmg 0＝沒打中（block＝被擋下，天翼才有這張圖）；王怪免疫＝只有一段 dmg 0、dead false（R27）；各段相加＝那隻實際傷害、total＝全部相加；沒打到的怪不在裡面＝不演。
+// 傷害是伺服器算好、真的扣了血才送來的，這裡只播。資料形狀 { mobs: [{ id, hits: [{ dmg, crit, block? }], dead }], total }：dmg 0＝沒打中（block＝被擋下，天翼才有這張圖）；王怪免疫＝只有一段 dmg 0、dead false（R27）；天翼主角＝只有一段 dmg 1、dead false；各段相加＝那隻實際傷害、total＝全部相加；沒打到的怪不在裡面＝不演。
 import { CRIT_MS, DIGIT_FRAMES, DIGIT_MS, DIGIT_SPACING, MISS_MS, MISS_RISE, TICK_MS, TW_DAMAGE_URL, TW_HEIGHT, TW_RECTS, criticalPose, rootPosition } from './odin-tw-damage.mjs';
 
 export const NUM = Object.freeze({ hits: 10, lifeMs: 720, cap: 350, floats: 12, quads: 3600, sweep: 0.33, spread: 0.59, burstMs: 250, missMs: 800, crit: 25, plain: 19 }); // hits：每隻固定幾段；sweep／spread：佔「合上」這一拍的比例（刀尾那隻晚多久開始、一隻的各段分散多久）；crit／plain 字高 css px
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), out2 = x => 1 - (1 - clamp(x)) ** 2;
 
-const immune = m => m.hits.length === 1 && m.hits[0]?.dmg === 0 && !m.dead; // 王怪
+const immune = m => m.hits.length === 1 && m.hits[0]?.dmg <= 1 && !m.dead; // 王怪（0）；天翼主角（1：一次出手只算 1 下，打完還站著）
 // 資料對不對：形狀、段數、總和。對不上回字串（呼叫端記錄、不播），對了回 null
 export function badDamage(d) {
   if (!d || !Array.isArray(d.mobs)) return '沒有 mobs'; let sum = 0; const seen = new Set();
   for (const m of d.mobs) { if (seen.has(m?.id)) return `怪 ${m?.id} 重複`; seen.add(m?.id); if (!Array.isArray(m?.hits) || (m.hits.length !== NUM.hits && !immune(m))) return `怪 ${m?.id} 段數不對`; for (const h of m.hits) { if (!Number.isInteger(h?.dmg) || h.dmg < 0) return `怪 ${m.id} 的傷害不是整數`; sum += h.dmg; } }
   return sum === d.total ? null : `總和 ${sum} 不等於 total ${d.total}`;
 }
-// 伺服器的收據（SSE command.receipt.strike；g211-strike-server FRONTEND.md 第 3、4 點）→ 上面那種形狀。hits：base64，每段 3 個位元組（大端），每隻 10 段；crit：每隻一個 10 位元的遮罩；miss：免疫的王
+// 伺服器的收據（SSE command.receipt.strike；g211-strike-server FRONTEND.md 第 3、4 點）→ 上面那種形狀。hits：base64，每段 3 個位元組（大端），每隻 10 段；crit：每隻一個 10 位元的遮罩；miss：免疫的王；one：天翼主角（Native tw_hero.cpp），各扣 1，不在 total 裡
 export function strikeReceipt(s) {
   if (!s || !Array.isArray(s.ids)) return null; const b = Uint8Array.from(atob(s.hits ?? ''), c => c.charCodeAt(0)), n = NUM.hits; if (b.length !== s.ids.length * n * 3) return null;
-  return { total: s.total, mobs: [...s.ids.map((id, m) => ({ id, dead: true, hits: Array.from({ length: n }, (_, k) => { const o = (m * n + k) * 3; return { dmg: b[o] << 16 | b[o + 1] << 8 | b[o + 2], crit: (s.crit[m] >> k & 1) === 1 }; }) })), ...(s.miss ?? []).map(id => ({ id, dead: false, hits: [{ dmg: 0, crit: false }] }))] };
+  const one = s.one ?? []; return { total: s.total + one.length, mobs: [...s.ids.map((id, m) => ({ id, dead: true, hits: Array.from({ length: n }, (_, k) => { const o = (m * n + k) * 3; return { dmg: b[o] << 16 | b[o + 1] << 8 | b[o + 2], crit: (s.crit[m] >> k & 1) === 1 }; }) })), ...(s.miss ?? []).map(id => ({ id, dead: false, hits: [{ dmg: 0, crit: false }] })), ...one.map(id => ({ id, dead: false, hits: [{ dmg: 1, crit: false }] }))] };
 }
 // 每段何時、在哪跳。targets：[{ id, x, y, u, tw }]（畫面 css px，u＝在刀上的位置，由起筆往收筆）；roll：這一拍幾毫秒；startMs：先僵直多久。回傳 { list }，照時間排
 export function planNumbers(data, targets, rnd, { roll, startMs = 100, S = 1 } = {}) {

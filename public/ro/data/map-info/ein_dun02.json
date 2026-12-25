@@ -166,7 +166,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61267,
+          "aegisName": "TW_Card_C267",
+          "name": "炎之瑪娜卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "輔助\n天翼之鍊的怪物卡片。\n由炎之瑪娜掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 190,
@@ -267,7 +280,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61268,
+          "aegisName": "TW_Card_C268",
+          "name": "暴怒高登卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由暴怒高登掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 192,
@@ -299,7 +325,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61269,
+          "aegisName": "TW_Card_C269",
+          "name": "焊接機械人卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由焊接機械人掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 192,
@@ -469,7 +508,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61270,
+          "aegisName": "TW_Card_C270",
+          "name": "火元素卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由火元素掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 200,
@@ -574,7 +626,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61269,
+          "aegisName": "TW_Card_C269",
+          "name": "焊接機械人卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由焊接機械人掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 202,
