@@ -23,6 +23,9 @@ export const LOOK = Object.freeze({
   stone: Object.freeze({ bump: 0.85, pit: 0.35, near: 16, far: 60, unit: 18, scale: 2 }), // 凹凸、縫的暗、多遠開始淡、多遠就不讀；放第幾格（odin-map-stacks.mjs 那一格是疊圖用的，一般貼圖那一面空著）；圖集縮幾倍
   depth: Object.freeze({ mips: 3, clear: 14, blur: 45, low: 10, near: 24, far: 330, day: Object.freeze([0.5, 0.64, 0.92]), dusk: Object.freeze([0.86, 0.5, 0.42]), night: Object.freeze([0.1, 0.15, 0.34]) }),
   skill: Object.freeze({ radius: 11, day: 0.22, night: 0.42, spill: 0.75 }),
+  // 別的城的亮暗收斂（12/25：裴揚帳篷死白、樹影裡的草太黑）。普隆德拉是使用者看過的樣子，不在名單裡＝0，一點都不動。maps：影子補幾成（石頭城的影子本來就看得清楚，伊斯魯得少補，暖陽才留得住）
+  // sky、fill：地面的天光多幾成、被樹和房子擋住的地方多補幾成；wall、air：房屋的角落、整體天光；top：房屋吃到的光太多的部分收掉幾成；hue：補的光偏暖一點，不然草會發藍
+  even: Object.freeze({ maps: Object.freeze({ izlude: 0.15, geffen: 1, payon: 1, pay_arche: 1 }), sky: 0.6, fill: 0.35, wall: 0.35, air: 0.28, top: 0.95, hue: Object.freeze([1.08, 1, 0.78]) }),
   lamp: Object.freeze({ ground: 1.6, color: Object.freeze([1.25, 0.88, 0.46]), halo: 1.5 }),
 });
 
@@ -32,10 +35,14 @@ export const hourOf = (elev, night) => { const dusk = (1 - smooth((elev - 6) / 2
 export const blend = (T, h) => T.day.map((c, i) => c * h.day + T.dusk[i] * h.dusk + T.night[i] * h.night);
 export const tones = (h, k = 'sun') => blend({ day: LOOK.day[k], dusk: LOOK.dusk[k], night: LOOK.night[k] }, h);
 // 光影包這一刻的光（odin-gfx-world.mjs step 的 now）→ 換成這個樣子的。clear：晴的程度（陰雨天照原本的，不加重明暗）
-export function lookLight(now, look, { elev, night, clear = 1 }) {
+export function lookLight(now, look, { elev, night, clear = 1, even = 0, flat = 1 }) {
   const h = hourOf(elev, night), by = (c, m, k) => c.map((x, i) => x * (1 + (m[i] - 1) * k)), out = { ...now };
   if (look.tone) { const s = tones(h, 'sun'), a = tones(h, 'sky'), k = clear, w = k * LOOK.model; out.sun = by(now.sun, s, k); out.sky = by(now.sky, a, k); out.msun = by(now.msun, s, w); out.msky = by(now.msky, a, w); }
   if (look.lamp) out.lamp = now.lamp.map((c, i) => c * LOOK.lamp.ground * LOOK.lamp.color[i]);
+  if (look.tone && even) { // 別的城的影子：天光補多少，直射就少多少（顏色不變），曬到的平地一樣亮
+    const E = LOOK.even, k = clear * (1 - night), x = even * k, lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], more = (c, by) => c.map((v, i) => v + lum(c) * by * E.hue[i]);
+    out.sun = out.sun.map(c => c * Math.max(0.6, 1 - lum(out.sky) * E.sky * x / Math.max(lum(out.sun) * flat, 1e-6))); out.sky = more(out.sky, E.sky * x); out.msky = more(out.msky, E.air * x); out.fill = E.fill * x; out.even = [E.wall * x, E.top * k];
+  }
   return out;
 }
 // 遠處淡進去的顏色與距離（原廠霧）：back＝鏡頭拉遠多少格

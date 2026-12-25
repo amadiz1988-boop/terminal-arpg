@@ -53,7 +53,7 @@ void test('關著：每一個 GL 呼叫都和沒說這件事時相同；光、�
 void test('著色器的錨點都在：地面、房屋（每一疊都帶縮小的程度）、人物影子、泛光真的換了', async () => {
   const [gVs, gFs, mVs, mFs] = await Promise.all([['Map/Ground.vs.raw.js', groundVsFill], ['Map/Ground.fs.raw.js'], ['Effects/Shaders/GLSL/Models.vs.raw.js', s => modelGlslFill('Renderer/Effects/Shaders/GLSL/Models.vs.raw.js', s)], ['Effects/Shaders/GLSL/Models.fs.raw.js', s => modelGlslFill('Renderer/Effects/Shaders/GLSL/Models.fs.raw.js', s)]].map(([f, fill = s => s]) => bundled(f, fill)));
   const g = worldGround(injectGround(gVs, gFs)).fs, ground = lookGround(g, TOWN); assert.match(ground, /uniform sampler2D uG211Stone;/); assert.match(ground, /vec2 st = g211Stone\(vG211Pos\)/); assert.equal(lookGround(g, NONE), g);
-  const m = worldModels({ vs: injectModelsVs(mVs), fs: injectModels(mFs) }).fs, models = lookModels(m); assert.match(models, /uniform vec2 uG211Far;/); assert.equal(models.match(/texture\(uG8lStack\[\d\], p, far\)/g).length, STACK.most); assert.doesNotMatch(models, /uG8lStack\[\d\], p\)/);
+  const { vs: mv, fs: m } = worldModels({ vs: injectModelsVs(mVs), fs: injectModels(mFs) }), models = lookModels(m); assert.match(models, /uniform vec2 uG211Far;/); assert.match(mv, /uG211Even\.y \* max\(m - vec2\(0\.92, 1\.02\), 0\.0\)/); assert.doesNotMatch(m, /uG211Even/, '亮部收斂只在頂點：片段一個指令都不多'); assert.equal(models.match(/texture\(uG8lStack\[\d\], p, far\)/g).length, STACK.most); assert.doesNotMatch(models, /uG8lStack\[\d\], p\)/);
   assert.match(lookRead(worldRead(LAY_FS)), /uG211SunD\.w - uG211SunD\.y\) \/ \(1\.0 \+ uG211SunD\.w\), uG211Flat\), k, 1\.0\)/); assert.match(lookRead(worldRead(LAY_FS)), /0\.75 \* all\), uG211Flat\)/); assert.match(lookRead(worldRead(LAY_FS)), /uniform float uG211Flat;/);
   assert.match(softSpill(SPILL_FS), /top \* top/); assert.equal(lookGround('沒有錨點', TOWN), null); assert.equal(lookModels('沒有錨點'), null); assert.equal(softSpill('沒有錨點'), '沒有錨點'); // 錨點不見：呼叫的地方用回原本那支
 });
@@ -78,4 +78,11 @@ void test('技能照地：放了才有、放完淡掉；白色的雷光不比火
   let t = 1000; const a = createActorLook({ now: () => t }), lum = c => c[4] * 0.3 + c[5] * 0.59 + c[6] * 0.11, cast = file => { a.onMap(); a.effect({ effect: { file }, Inst: { position: [5, 5, 0], startTick: 0, endTick: 0 } }); }; assert.deepEqual(a.glows(11, 0.4, [1, 1, 1]), []);
   const peak = {}; for (const file of ['firewall', 'lightning', 'thunderstorm', 'frostdiver', 'magnificat', 'stormgust']) { cast(file); let most = 0; for (let i = 0; i < 600; i++, t += 10) for (const g of a.glows(11, 0.4, [1, 1, 1])) most = Math.max(most, lum(g)); peak[file] = most; assert.deepEqual(a.glows(11, 0.4, [1, 1, 1]), [], `${file} 放完要淡掉`); }
   const lit = Object.values(peak).filter(Boolean); assert.ok(lit.length > 0, JSON.stringify(peak)); assert.ok(Math.max(...lit) <= 0.4 * 0.6 + 1e-9, JSON.stringify(peak));
+});
+// 12/25 中控看裴揚：帳篷死白、樹影裡的草太黑。收斂只對別的城，普隆德拉（使用者看過的樣子）一個數字都不變
+void test('亮暗收斂：普隆德拉、夜裡、雨天不動；別的城影子變亮、曬到的平地一樣亮；收光在頂點做（上面錨點那一項）', () => {
+  const lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], close = (a, b, k) => assert.ok(Math.abs(a / b - 1) < k, `${a} ${b}`), now = { sun: [1, .8, .5], sky: [.3, .33, .4], msun: [1, .8, .5], msky: [1.2, 1.3, 1.4], lamp: [0, 0, 0], fill: 0, even: [0, 0] }, at = o => lookLight(now, TOWN, { elev: 40, night: 0, flat: 0.8, ...o });
+  assert.equal(LOOK.even.maps.prontera, undefined); assert.ok(Object.keys(LOOK.even.maps).every(m => LOOK_PACK.maps.includes(m))); assert.equal(Object.keys(LOOK.even.maps).length, LOOK_PACK.maps.length - 1, '新加的城要在名單裡，不然會有同樣的毛病');
+  const seen = at({}), payon = at({ even: 1 }); assert.deepEqual([seen.fill, seen.even], [0, [0, 0]]); for (const o of [{ night: 1 }, { clear: 0 }]) assert.deepEqual(at({ ...o, even: 1 }), at(o));
+  close(lum(payon.sun) * 0.8 + lum(payon.sky), lum(seen.sun) * 0.8 + lum(seen.sky), 0.01); assert.ok(lum(payon.sky) > lum(seen.sky) * 1.5); payon.sun.forEach((c, i) => close(c / payon.sun[0], seen.sun[i] / seen.sun[0], 1e-9)); // 直射的顏色不變，只變弱
 });
