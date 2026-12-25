@@ -13,6 +13,8 @@ import groundFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Map/Ground.f
 import modelsFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.fs.raw.js';
 import modelsVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.vs.raw.js';
 import spriteFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.fs.raw.js';
+import { BAKE_INDEX } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+const bakeJson = maps => async url => (url === BAKE_INDEX ? { maps: Object.fromEntries(Object.keys(maps).map(m => [m, m])) } : maps[/\/m\/(.+)\.json$/.exec(url)[1]]); // 假的光影清單：索引，再來是那張圖自己的一筆
 
 const DASH = new URL('../ops/ro-stack/dashboard/', import.meta.url);
 const read = file => readFileSync(new URL(file, DASH), 'utf8');
@@ -34,7 +36,7 @@ async function bakeCycle(install) {
     const gfx = install({ gl, WebGL: { createShaderProgram: (g, vs, fs) => ({ vs, fs, uniform: {}, attribute: { aPosition: 0 } }) }, Ground, EffectManager: { add() {}, render() {} },
       EntityManager: { forEach() {} }, Entity: { prototype: { hideShadow: false } }, Altitude: { getCellHeight: () => 0 }, PostProcess: { register(m, g) { m.init(g); }, clean() {} },
       GraphicsSettings: { performanceMode: false }, MapRenderer, sources: { groundVs, groundFs, modelsVs, modelsFs, spriteFs }, enabled: () => true, now: () => 1000,
-      fetchJson: async () => ({ maps: { prt_fild08: entry } }), fetchBlob: async () => ({ blob: async () => 'B' }) });
+      fetchJson: bakeJson({ prt_fild08: entry }), fetchBlob: async () => ({ blob: async () => 'B' }) });
     const settle = async () => { await new Promise(r => setTimeout(r, 5)); while (gfx.baking()) await new Promise(r => setTimeout(r, 1)); };
     const base = live.size; // noise 等常駐貼圖
     Ground.init(gl, {}); await settle();
@@ -140,7 +142,7 @@ async function modelsHeld(install, { inManifest, gateManifest, prior = false }) 
   const gfx = install({ gl, WebGL: { createShaderProgram: (g, vs, fs) => ({ vs, fs, uniform: {}, attribute: { aPosition: 0 } }) }, Ground, EffectManager: { add() {}, render() {} },
     EntityManager: { forEach() {} }, Entity: { prototype: { hideShadow: false } }, Altitude: { getCellHeight: () => 0 }, PostProcess: { register(m, g) { m.init(g); }, clean() {} },
     GraphicsSettings: { performanceMode: false }, MapRenderer, Models, sources: { groundVs, groundFs, modelsVs, modelsFs, spriteFs }, enabled: () => true, now: () => 1000,
-    fetchJson: async () => { const g = gate; await g; return { maps: inManifest ? { pay_fild01: { scene: { lights: [], plants: [] } } } : {} }; }, fetchBlob: async () => ({ blob: async () => 'B' }) });
+    fetchJson: async url => { const g = gate; await g; return bakeJson(inManifest ? { pay_fild01: { scene: { lights: [], plants: [] } } } : {})(url); }, fetchBlob: async () => ({ blob: async () => 'B' }) });
   const settle = async () => { await new Promise(r => setTimeout(r, 5)); while (gfx.baking()) await new Promise(r => setTimeout(r, 1)); };
   const alive = async ref => { for (let i = 0; i < 3; i++) { await new Promise(r => setTimeout(r, 0)); gc(); } return Boolean(ref.deref()); };
   if (prior) { Ground.init(gl, {}); await settle(); MapRenderer.currentMap = 'pay_fild01.gat'; } // 上一張是清單外的圖（確定沒有）
@@ -155,7 +157,7 @@ test('M24 清單外的圖：模型頂點不留到換圖（兩種抵達順序）�
   const first = await modelsHeld(installGfx, { inManifest: false, gateManifest: false }); // 清單先到（確定沒有）→ 頂點到了就放
   const later = await modelsHeld(installGfx, { inManifest: false, gateManifest: true }); // 頂點先到 → 清單到了（確定沒有）才放
   const kept = await modelsHeld(installGfx, { inManifest: true, gateManifest: true }); // 清單內：場景到了但 Altitude 還沒好 → 照留（之後建表）
-  const next = await modelsHeld(installGfx, { inManifest: true, gateManifest: true, prior: true }); // 上一張確定沒有、這張清單內（清單已快取：Ground.init 內同步標記，所以 sceneSet 不必在換圖時另外重置）
+  const next = await modelsHeld(installGfx, { inManifest: true, gateManifest: true, prior: true }); // 上一張確定沒有、這張清單內（那張圖自己的一筆要另外抓：換圖時 sceneSet 要歸零，不然頂點先到就被當成沒有場景丟掉）
   console.log('頂點存活', JSON.stringify({ first, later, kept, next }));
   assert.deepEqual([next.before, next.after], [true, true], '換到清單內的圖：上一張的「確定沒有」不能沿用');
   assert.equal(first.after, false, '清單先到、確定沒有場景：頂點還留著');
@@ -168,6 +170,7 @@ test('M24 變異必須紅', async () => {
   const MUT = [
     ['不放', '    if (sceneSet && !scene) modelsData = null;', '    if (false) modelsData = null;', o => o.first.after === false && o.later.after === false],
     ['還沒到也放', '    if (sceneSet && !scene) modelsData = null;', '    if (!scene) modelsData = null;', o => o.later.before === true],
+    ['換圖不歸零', ' sceneSet = false; fogBase', ' fogBase', o => o.next.after === true],
     ['清單到了不標記', 'scene = entry?.scene ?? null; sceneSet = true; buildVtx();', 'scene = entry?.scene ?? null; buildVtx();', o => o.first.after === false],
   ];
   const alive = [];

@@ -59,16 +59,18 @@ import { awaitLiveRevision as awaitLiveRevisionOnRelay } from './persistent-agen
 const notifyPersistentAgentCommand = createCommandWakeNotifier({ relay: () => stateSseBroker.relay }), persistentAgentResultWake = createCommandResultWakeReceiver();
 const moveDirect = createMoveDirect({ relay: () => stateSseBroker.relay }); // G8L-211 move direct W1: explore_move over the hub, 0 SQL
 if (!notifyPersistentAgentCommand.enabled) console.warn('COMMAND_WAKE_DISABLED');
-import { merchantSellInputs, merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
+import { merchantBuyInputs, merchantSellInputs, merchantSnapshot, parseMerchantReceipt } from './dashboard/merchant-contract.mjs';
 import { projectMerchantCategory, merchantSessionScope } from './merchant-category-projection.mjs';
 import { kafraSnapshot, kafraItemStorable, kafraServiceProjection, isKafraAction, normalizeKafraPayload, validateKafraSelection, parseKafraReceipt } from './dashboard/kafra-contract.mjs';
 import {parseRefineReceipt, parseRefineTenReceipt, validateRefineIntent} from './dashboard/refine-contract.mjs';
 import {CHAT_ACTIONS, GLOBAL_CHAT_ACTION, enabledChatActions, globalChatCapability, guildChatCapability, partyChatCapability, publicChatCapability, whisperChatCapability} from './dashboard/public-chat-contract.mjs';
 import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
+import { createNpcChat } from './npc-chat.mjs';
+import npcChatPeople from './npc-chat-people.json' with { type: 'json' };
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {attachServiceWindowPush} from './persistent-agent/service-window-push.mjs';
-import {portablePayload, portableWindow} from './persistent-agent/portable-window.mjs';
+import {portablePayload, portableWindow, PORTABLE_MOVED} from './persistent-agent/portable-window.mjs';
 import {createServiceSnapshots, mirrorConfirms, serviceReaders, snapshotMerchantRow, kafraSnapshotRows, gachaSnapshotRow} from './persistent-agent/service-snapshots.mjs';
 import {createAdminLive} from './persistent-agent/admin-live.mjs';
 import {readSocialFeed} from './persistent-agent/system-message-read-model.mjs';
@@ -2011,9 +2013,12 @@ async function readKafraSnapshot(account) {
 function readPortableWindow(account, params, sessionScope) {
   const charId = Number(account.characterId), accountId = Number(account.accountId), kind = params.get('kind');
   if (kind !== 'KAFRA' && kind !== 'MERCHANT') throw new HttpError(422, 'invalid_payload');
-  const window = portableWindow(serviceSnapshots.latest(charId, kind), { charId, accountId });
+  const page = Number(params.get('page') ?? 0);
+  if (!Number.isInteger(page) || page < 0 || page > 8) throw new HttpError(422, 'invalid_payload');
+  const window = portableWindow(serviceSnapshots.latest(charId, kind), { charId, accountId, page, view: serviceSnapshots.view(charId, kind) });
   if (!window.consistent) return window;
-  for (const row of [...window.inventory, ...(window.storage ?? []), ...(window.extensions ?? []).flatMap(e => e.storage)])
+  if (kind === 'KAFRA' && params.get('bag') === String(window.inventoryGeneration)) delete window.inventory; // the page has this very bag
+  for (const row of [...(window.inventory ?? []), ...(window.storage ?? [])])
     row.name = catalogEntry(row.itemId)?.name || `物品 #${row.itemId}`;
   if (kind === 'KAFRA') return window;
   try { return projectMerchantCategory(window, { accountId, sessionScope, params, resolveMetadata: resolveItemAsset }); }
@@ -2873,8 +2878,10 @@ async function queueOwnershipCommand(
     payloadObject = strike ? { viewerToken: body.viewerToken, tempo: body.tempo } : { on: body.on, viewerToken: body.viewerToken };
   } else if (portable) {
     // No revision and no bag generation: a hunting character's change with every kill. Native checks each slot named.
-    payloadObject = portablePayload(action, body);
+    const kind = body.operation === 'SELL' ? 'MERCHANT' : 'KAFRA';
+    payloadObject = portablePayload(action, body, { body: serviceSnapshots.latest(charId, kind), view: serviceSnapshots.view(charId, kind) });
     if (!payloadObject) throw new HttpError(422, 'invalid_payload', 0, '', 'refused');
+    if (payloadObject.moved) throw new HttpError(409, PORTABLE_MOVED, 0, PORTABLE_MOVED, 'refused');
   } else if (isGachaAction(action)) payloadObject = prepareGachaIntent(action, body).payload;
   else if (action === 'explore_move' || action === 'explore_enter') {
     // G8L-211 town explore: Native's strict payloads (persistent_agent_commands.json explore_move / explore_enter); like odin_eye no revision is compared.
@@ -3052,8 +3059,8 @@ async function queueOwnershipCommand(
     } catch { throw new HttpError(409, 'CARD_SYNTHESIS_SELECTION_STALE', 0, '', 'refused'); }
   } else if (worldTree.ownsAction(action)) {
     payloadObject = await worldTree.payloadFor(account, body);
-  } else if (action === 'service_shop_sell' && body.inputs !== undefined) {
-    try { payloadObject = merchantSellInputs(await readMerchantSnapshot(account), body, expectedRevision); }
+  } else if ((action === 'service_shop_sell' || action === 'service_shop_buy') && body.inputs !== undefined) {
+    try { payloadObject = (action === 'service_shop_buy' ? merchantBuyInputs : merchantSellInputs)(await readMerchantSnapshot(account), body, expectedRevision); }
     catch { throw new HttpError(409, 'MERCHANT_SELECTION_STALE', 0, '', 'refused'); }
   } else if (action.startsWith('service_')) {
     // Generic service actions carry an explicit NPC identity from the browser.
@@ -3232,6 +3239,10 @@ const voiceMessages = createVoiceMessageService({ sql, decodeHexText, voiceRoot,
   enforceSocialRateLimit, readPublicChatCapability, queueOwnershipCommand, randomUUID, json, securityHeaders,
   fs: { writeFile, unlink, readFile, mkdir }, runtimeMode });
 await voiceMessages.init();
+// G8L-211 和世界樹的 NPC 聊天：少了金鑰、私有規則檔或總開關就是關閉，不影響開機
+const npcChat = await createNpcChat({ dir: join(runtime, 'npc-chat'), people: npcChatPeople,
+  send: (account, data) => stateSseBroker.publishNpcChat(Number(account.characterId), Number(account.accountId), data),
+  player: account => [`跟你說話的冒險者：${resolveJobName(account.classId) ?? '初心者'}，等級 ${Number(account.baseLevel) || 1}`] });
 await sql(`START TRANSACTION;
 INSERT INTO inventory (char_id,nameid,amount,equip,identify)
 SELECT c.char_id,7060,30,0,1
@@ -3545,10 +3556,15 @@ function publicErrorMessage(error) {
 const requestBodyCache = new WeakMap();
 function requestBody(request, maximum = 8192) {
   if (requestBodyCache.has(request)) return requestBodyCache.get(request);
+  // Said at once and written down: the same body is refused the same way each time, and nothing of it was stored.
+  const tooLarge = bytes => {
+    console.warn(`REQUEST_TOO_LARGE ${request.method} ${String(request.url).split('?')[0].slice(0, 96)} bytes=${bytes} max=${maximum}`);
+    return new HttpError(413, '請求內容過大', 0, 'REQUEST_TOO_LARGE', 'invalid');
+  };
   const parsed = new Promise((resolve, reject) => {
     const declared = Number(request.headers['content-length'] ?? 0);
     if (declared > maximum) {
-      reject(new HttpError(413, '請求內容過大'));
+      reject(tooLarge(declared));
       request.resume();
       return;
     }
@@ -3560,7 +3576,7 @@ function requestBody(request, maximum = 8192) {
       total += chunk.length;
       if (total > maximum) {
         settled = true;
-        reject(new HttpError(413, '請求內容過大'));
+        reject(tooLarge(total));
         request.pause();
         return;
       }
@@ -4860,7 +4876,7 @@ function pushedChatCapabilities(account) {
     partyText: capability.party, privateText: capability.whisper, globalText: capability.global, guildText: capability.guild,
     emotion: emotionCapability(capability), voice: voiceMessages.outbound(capability),
     voiceMaxDurationMs: voiceMessages.config.maxDurationMs,
-    voiceRecorder: {audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes},
+    voiceRecorder: {audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes}, npcChat: npcChat.capability(),
   };
 }
 async function readPublicChatCapability(account) {
@@ -6572,8 +6588,8 @@ async function handleDashboardRequest(request, response) {
       const combat = await combatSseRollout.read({ force: true });
       const itemIndexVersion = reloadRoAssetIndexes();
       await assetVersions.scan();
-      const policy = await rolloutGate.reload();
-      return json(response, 200, { ok: true, stateSse, combat, itemIndexVersion, rolloutRevision: policy?.revision ?? null });
+      const policy = await rolloutGate.reload(), chat = await npcChat.reload();
+      return json(response, 200, { ok: true, npcChat: chat, stateSse, combat, itemIndexVersion, rolloutRevision: policy?.revision ?? null });
     }
     if (url.pathname === '/api/internal/health') {
       if (!loopbackRequest(request))
@@ -7310,7 +7326,7 @@ async function handleDashboardRequest(request, response) {
           emotion: emotionCapability(capability), // G8L-239
           voice: voiceMessages.outbound(capability),
           voiceMaxDurationMs: voiceMessages.config.maxDurationMs, // G8L-244: from config/voice-limits.json
-          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes },
+          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes }, npcChat: npcChat.capability(),
         },
       });
     }
@@ -7324,6 +7340,10 @@ async function handleDashboardRequest(request, response) {
       if (!account.characterId)
         return json(response, 409, { error: '請先建立角色' });
       return voiceMessages.handleUpload(account, request, response);
+    }
+    if (url.pathname === '/api/social/npc' && request.method === 'POST') {
+      const { status, body } = await npcChat.handle(account, request, { requestBody, requestBinary });
+      return json(response, status, body);
     }
     if (url.pathname.startsWith('/api/social/') && account.characterId &&
         (await voiceMessages.handle(url, request, response, account))) return;

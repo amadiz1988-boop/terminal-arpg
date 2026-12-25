@@ -19,7 +19,7 @@ const specs = [
   [app, 'duration(state.startedAt, state.endedAt, state.derived?.farmUpMs)', 'duration(state.startedAt, state.endedAt)'],
   [app, 'duration(sessionStartedAt, sessionEndedAt, lastState?.derived?.farmUpMs)', 'duration(sessionStartedAt, sessionEndedAt)'],
   [app, 'if (Number.isFinite(state.derived?.pickups)) setLoot(state.derived.pickups);', ''],
-  [app, "$('#itemKinds').textContent = '—';", "$('#itemKinds').textContent = items;"],
+  [app, "if (Number.isFinite(deaths)) write('#deaths', deaths);", ''],
   [apply, "'derived.farmUpMs': {cells: ['counters']}", "'derived.farmUpMs': {cells: ['loot']}"],
   [apply, "'derived.pickups': {cells: ['loot']}", "'derived.pickups': {cells: ['counters']}"],
 ];

@@ -119,7 +119,7 @@ export function createGreeter({ lines, allowed, bar, walkable, people, busy, nex
     if (v.name === 'come') {
       if (!allowed()) { enter('leave'); home(); later(); return; }
       if (len(me[0] - v.goal[0], me[1] - v.goal[1]) > 1.5) { const way = v.chase < rules.chase ? toHero([v.x, v.y]) : null; if (!way) { home(); later(); return; } enter('come', { way, goal: me.slice(), chase: v.chase + 1 }); return; }
-      if (dt >= v.way.at(-1)[2]) { [v.x, v.y] = v.way.at(-1); enter('wait'); emo(v.q, 2); say(v.q, pick(v.line.hi)); bar.open(v.q.p.c.id); }
+      if (dt >= v.way.at(-1)[2]) { [v.x, v.y] = v.way.at(-1); enter('wait'); const hi = pick(v.line.hi); emo(v.q, 2); say(v.q, hi); bar.open(v.q.p.c.id, hi); }
     } else if (v.name === 'wait') { if (v.held !== undefined) keep(v, t, me); else if (dt > rules.wait || !allowed() || len(me[0] - v.x, me[1] - v.y) > rules.leash) ignore(); }
     else if (v.name === 'think') { if (dt > rules.answer) react(); else warm(8000); }
     else if (v.name === 'act') { if (dt > rules.act) home(v.act === 'flee' ? rules.run : rules.walk); else warm(25000); }
@@ -128,10 +128,13 @@ export function createGreeter({ lines, allowed, bar, walkable, people, busy, nex
     else if (v.name === 'stay') { if (dt > 1500 + (v.way?.at(-1)[2] ?? 0)) home(); }
     else if (v.name === 'home' && t >= v.until) { if (back(v.q, v.x, v.y)) { v.q.guest = null; visit = null; } else home(); } // 時鐘校正過、開始下雨：劇本不在那裡就再走一次
   }
+  // 聊天時的小動作：站著跳兩下、嚇一跳；不離開原地
+  function played(v, out) { const f = (now() - v.play.at) / rules.hop, n = v.play.act === 'hop' ? 2 : v.play.act === 'back' ? 1 : 0; if (f >= n) v.play = null; else if (!out.go) out.hop = Math.sin((f % 1) * Math.PI) * 0.4; return out; }
   // 他現在在哪：寫進 out（和劇本的 where 同一種欄位），hop 是離地多高
   function pose(v, out) {
     const t = now() - v.at, me = hero(); out.on = true; out.a = 1; out.hop = 0; out.go = false;
     if (v.way) { out.d = v.turn; onWay(v.way, t, out); v.x = out.x; v.y = out.y; if (v.act === 'back' && v.name === 'act') { out.go = false; out.d = heading(me[0] - v.x, me[1] - v.y); } if (v.name === 'home' && !out.go) out.d = v.d; v.turn = out.d; } else { out.x = v.x; out.y = v.y; out.d = v.turn = v.name === 'stay' || v.name === 'seek' ? v.turn : heading(me[0] - v.x, me[1] - v.y); }
+    if (v.name === 'wait' && v.play) return played(v, out);
     if (v.name !== 'act') return out;
     const jump = (n, high) => { const f = t / rules.hop; return f < n ? Math.sin((f % 1) * Math.PI) * high : 0; };
     if (v.act === 'hop') out.hop = jump(2, 0.55); else if (v.act === 'wave') out.hop = jump(2, 0.16); else if (v.act === 'spin' && t < 800) out.d = (v.turn + Math.floor(t / 100)) % 8;
@@ -142,6 +145,7 @@ export function createGreeter({ lines, allowed, bar, walkable, people, busy, nex
     frame, pose, answer,
     dismiss() { if (visit?.name === 'wait' && visit.held === undefined) ignore(); }, // 點旁邊
     hold(ms) { if (visit?.name !== 'wait') return false; visit.held = now() + ms; return true; }, // 再留幾毫秒（從現在算，可以一直續）；0＝可以走了。結束時會呼叫 bar.close()
+    act(face, act, text) { if (visit?.name !== 'wait' || visit.held === undefined) return false; if (face !== null) emo(visit.q, face); if (text) say(visit.q, text); visit.play = { at: now(), act }; return true; }, // 聊天中：冒表情、頭上說一句、動一下
     enter() { visit = list = null; ignored = 0; spot = null; due = now() + between(rules.first); }, // 進城
     leave() { if (visit) { visit.q.guest = null; bar.close(); } visit = list = null; due = Infinity; },
     drop(q) { if (visit?.q === q) { bar.close(); q.guest = null; visit = null; later(); } }, // 他被收掉了（傳送、重連）

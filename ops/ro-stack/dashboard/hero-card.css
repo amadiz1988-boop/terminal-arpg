@@ -1,0 +1,64 @@
+/* 天翼主角的橫幅（hero-card.mjs）。玻璃照 liquid-glass.css：白字、亮邊、煙灰底，加一點他的盲盒顏色。底下的遊戲畫面每格在動，所以不用模糊（PERF-RULES），靠底色保證字看得清楚。 */
+.hero-card { --hc-deep: color-mix(in srgb, var(--hc-color) 34%, #23232c); position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; color: #fff; font-family: var(--glass-font, "Noto Sans TC", "Microsoft JhengHei", sans-serif); line-height: 1.35; letter-spacing: 0; text-align: left; }
+.hero-card :is(b, p) { margin: 0; } .hero-card [hidden] { display: none !important; }
+.hc-face { position: absolute; will-change: transform; } .hc-face img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+
+/* 對戰版：放下方三分之一，上面兩個人對打的樣子才看得到。一片斜切的玻璃，後面一條他的顏色先衝進來 */
+.hc-big { position: absolute; left: 0; bottom: calc(var(--bottom-reserve, 0px) + 104px); width: min(100%, 520px); height: 150px; will-change: transform, opacity; }
+.hc-shard { position: absolute; inset: 26px 3% -11px 0; background: linear-gradient(90deg, var(--hc-color) 30%, color-mix(in srgb, var(--hc-color) 60%, #fff)); clip-path: polygon(0 13%, 100% 0, 88% 86%, 0 100%); will-change: transform; }
+.hc-pane { position: absolute; inset: 0 5% 0 0; will-change: transform; } .hc-pane > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hc-cut { position: absolute; inset: 1px 0; clip-path: polygon(0 13%, 100% 0, 87% 86%, 0 100%); }
+.hc-lines { position: absolute; inset: -20% -60% -20% 0; background: repeating-linear-gradient(97deg, transparent 0 34px, rgb(255 255 255 / 13%) 35px 37px, transparent 39px 61px, rgb(255 255 255 / 8%) 62px 68px, transparent 70px 97px); will-change: transform; }
+.hc-big .hc-face { left: -14px; top: -62px; width: 238px; height: 268px; transform-origin: 50% 48%; }
+.hc-flash { position: absolute; inset: 0; background: #fff; opacity: 0; will-change: opacity; }
+.hc-words { position: absolute; left: 53%; right: 5%; top: 30%; will-change: transform, opacity; text-shadow: 0 1px 2px rgb(0 0 0 / 55%), 0 0 10px rgb(0 0 0 / 35%); }
+.hc-name { display: block; font-size: 29px; font-weight: 900; line-height: 1.15; white-space: nowrap; transform: skewX(-9deg); transform-origin: 0 100%; } .hc-words .hc-say { margin-top: 7px; font-size: 16px; font-weight: 700; }
+.hc-name.long { font-size: 24px; }
+
+/* 收起來的小條：貼左邊，斜尾巴 */
+.hc-tag { position: absolute; left: 0; top: var(--hc-tag-top, calc(env(safe-area-inset-top) + 154px)); display: flex; align-items: center; box-sizing: border-box; width: 186px; height: 52px; padding: 0 26px 0 calc(58px + env(safe-area-inset-left)); will-change: transform, opacity; }
+.hc-tag::before { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, color-mix(in srgb, var(--hc-color) 78%, transparent), color-mix(in srgb, var(--hc-deep) 80%, transparent) 62%); clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%); }
+.hc-tag::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(255 255 255 / 85%), rgb(255 255 255 / 35%)); clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%, 0 calc(100% - 1.5px), calc(100% - 19.2px) calc(100% - 1.5px), calc(100% - 2px) 1.5px, 0 1.5px); }
+.hc-tag .hc-face { left: calc(-5px + env(safe-area-inset-left)); bottom: 0; width: 66px; height: 74px; clip-path: inset(0 0 9px 0); margin-bottom: -9px; z-index: 1; }
+.hc-tag .hc-flash { clip-path: polygon(0 0, 100% 0, calc(100% - 18px) 100%, 0 100%); z-index: 2; }
+.hc-info { position: relative; z-index: 1; min-width: 0; flex: 1; text-shadow: 0 1px 2px rgb(0 0 0 / 60%); } .hc-info b { display: block; font-size: 14px; font-weight: 800; white-space: nowrap; }
+.hc-hp { display: flex; gap: 2px; margin-top: 4px; } .hc-hp i { flex: 1; height: 8px; border-radius: 1px; background: #fff; transform: skewX(-16deg); transition: opacity 160ms, transform 160ms; } .hc-hp i.off { opacity: 0.24; transform: skewX(-16deg) scaleY(0.6); }
+.hc-last { font-size: 14px; font-weight: 700; white-space: nowrap; }
+
+/* 路過版：圓角、柔和，臉從玻璃上緣探出來 */
+.hc-row, .hc-chat { position: absolute; left: 50%; box-sizing: border-box; width: min(420px, calc(100% - 20px)); margin-left: calc(min(420px, 100% - 20px) / -2); will-change: transform, opacity; pointer-events: auto; }
+.hc-plate { position: absolute; inset: 0; border-radius: 28px; background: linear-gradient(115deg, color-mix(in srgb, var(--hc-color) 52%, rgb(46 46 58 / 78%)), rgb(46 47 60 / 80%) 46%, rgb(46 47 60 / 74%)); box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 62%), inset 0 0 0 1px rgb(255 255 255 / 24%), 0 8px 22px rgb(10 14 26 / 26%); }
+.hc-glow { position: absolute; left: 0; bottom: 0; width: 260px; max-width: 100%; height: 100%; border-radius: 28px; background: radial-gradient(150px 120px at 56px 62%, color-mix(in srgb, var(--hc-color) 70%, #fff), transparent); opacity: 0.6; }
+.hc-row { bottom: calc(var(--bottom-reserve, 0px) + 164px); /* 搖桿正上方：放上面會蓋住站在玩家旁邊的人和他頭上的話 */ display: grid; grid-template-columns: 86px 1fr auto; align-items: center; column-gap: 10px; min-height: 76px; padding: 10px 12px 10px 14px; }
+.hc-row > :not(.hc-face, .hc-plate, .hc-glow), .hc-row .odin-greet button:not(.hero-talk) { position: relative; } /* 不寫就會被墊在玻璃底下，白鈕變灰 */
+.hc-row .hc-face { left: 0; top: -36px; width: 100px; height: 112px; clip-path: inset(-20px 0 0 0 round 0 0 0 28px); }
+.hc-text { grid-column: 2; grid-row: 1; min-width: 0; min-height: 56px; display: flex; flex-direction: column; justify-content: center; text-shadow: 0 1px 2px rgb(0 0 0 / 45%); } .hc-text b { font-size: 15px; font-weight: 800; } .hc-text .hc-say { font-size: 15px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+/* 「要聊聊嗎」的外觀是共用按鈕（g211-npc-chat），這裡只排位置 */
+.hc-row .hero-talk { grid-column: 3; grid-row: 1; max-width: 84px; }
+.hc-row button:not(.hero-talk):active { transform: scale(0.95); }
+.hc-row.hc-row > .odin-greet:not([hidden]) { display: contents; }
+.hc-row .odin-greet button:not(.hero-talk) { position: relative; grid-row: 2; height: 48px; min-width: 44px; margin-top: 8px; border: 0; border-radius: 16px; background: rgb(255 255 255 / 16%); padding: 0; }
+.hc-row .odin-greet canvas { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+/* 五個表情排第二行，佔滿寬：外框 display: contents，所以用六欄的格子（臉＋字佔前面，聊聊佔最後） */
+.hc-row:has(> .odin-greet:not([hidden])) .hc-face { clip-path: none; }
+.hc-row:has(> .odin-greet:not([hidden])) { grid-template-columns: repeat(5, 1fr); column-gap: 6px; }
+.hc-row:has(> .odin-greet:not([hidden])) .hc-text { grid-column: 1 / -1; margin: 0 91px 0 90px; } .hc-row:has(> .odin-greet:not([hidden])) .hero-talk { grid-column: 1 / -1; justify-self: end; }
+html .hero-card.hc-low .hc-row { bottom: calc(var(--bottom-reserve, 0px) + 12px); }
+
+/* 聊天版：路過版長成下方一塊，最高畫面三分之一；內容是 odin-npc-chat.mjs 的（標題、對話、提示、打字列），外框拆掉直接排進來 */
+.hc-chat { bottom: max(calc(var(--bottom-reserve, 0px) + 12px), calc(var(--kb, 0px) + 8px)); display: grid; grid-template: auto minmax(0, 1fr) auto auto / 92px minmax(0, 1fr); column-gap: 8px; max-height: 33.3dvh; padding: 10px 12px 12px; }
+.hc-chat > .odin-chat { display: contents; } .hc-chat .odin-chat > * { position: relative; }
+.hc-chat .hc-face { left: 0; bottom: 66px; width: 116px; height: 130px; }
+.hc-chat .odin-chat > header { grid-area: 1 / 2; min-height: 30px; padding-right: 86px; gap: 8px; white-space: nowrap; } .hc-chat .odin-chat > header small { overflow: hidden; text-overflow: ellipsis; } .hc-chat .odin-chat > header button { position: absolute; right: -4px; top: -7px; margin: 0; }
+.hc-chat .hc-min { position: absolute; right: 48px; top: 3px; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #fff; }
+.hc-chat .odin-chat-log { grid-area: 2 / 2; min-height: 84px; max-height: calc(33.3dvh - 122px); margin-top: 4px; font-size: 15px; line-height: 1.45; } .hc-chat .odin-chat-log p { max-width: 100%; box-sizing: border-box; }
+.hc-chat .odin-chat-log .npc { background: none; padding: 2px 0; } .hc-chat .odin-chat-log .me { background: rgb(255 255 255 / 90%); color: #23232c; }
+.hc-chat .odin-chat-note { grid-area: 3 / 2; margin-top: 6px; } .hc-chat .odin-chat > form { grid-area: 4 / 1 / auto / 3; margin-top: 8px; }
+.hc-chat form .lg-key { height: 46px; } .hc-chat .lg-key { background: color-mix(in srgb, var(--hc-color) 72%, #23232c); }
+
+@media (orientation: landscape) and (max-height: 560px) { /* 橫放：都靠左上，右邊留給技能鈕；聊天靠右下，和原本的小窗同一邊 */
+  .hc-big { width: min(48%, 420px); height: 132px; bottom: 34px; } .hc-big .hc-face { width: 196px; height: 220px; top: -50px; } .hc-name { font-size: 24px; } .hc-words .hc-say { font-size: 14px; } .hc-tag { top: var(--hc-tag-top, 148px); }
+  .hc-row { left: calc(12px + env(safe-area-inset-left)); margin-left: 0; width: min(380px, 50%); bottom: auto; top: var(--hc-top, 178px); } html:not(.odin-fs) .hc-row { top: auto; bottom: 20px; }
+  .hc-chat, html .hero-card.hc-low .hc-row { left: auto; right: calc(12px + env(safe-area-inset-right)); margin-left: 0; width: min(370px, 44%); } html .hero-card.hc-low .hc-row { top: auto; bottom: 20px; } .hc-chat { max-height: 58dvh; } .hc-chat .odin-chat-log { min-height: 48px; max-height: calc(58dvh - 122px); }
+}
+@media (max-width: 350px) { .hc-row { grid-template-columns: 78px 1fr auto; column-gap: 6px; } .hc-row:has(> .odin-greet:not([hidden])) .hc-text { margin: 0 88px 0 82px; } .hc-text .hc-say { font-size: 14px; } } /* 320 寬：14 個字剛好兩行 */

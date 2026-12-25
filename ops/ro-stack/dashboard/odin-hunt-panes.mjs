@@ -24,6 +24,23 @@ const box = ([x, y, w, h]) => { const X = Math.floor(x), Y = Math.floor(y); retu
 const union = (a, b) => { const x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]); return [x, y, Math.max(a[0] + a[2], b[0] + b[2]) - x, Math.max(a[1] + a[3], b[1] + b[3]) - y]; };
 const ENABLES = ['BLEND', 'DEPTH_TEST', 'CULL_FACE', 'SCISSOR_TEST', 'STENCIL_TEST'];
 
+// 動到的 GL 狀態：記下 → fn → 還原（odin-key-glass.mjs 也用）。0 號貼圖單元、開關全關、整張可寫。
+export function keepGl(g, track, fn) {
+  const t = track?.(g, true);
+  const at = t ? t.unit : g.getParameter(g.ACTIVE_TEXTURE); g.activeTexture(g.TEXTURE0);
+  const s = t ? { read: t.readFb, draw: t.fb, tex: t.tex2d.has(g.TEXTURE0) ? t.tex2d.get(g.TEXTURE0) : t.tex2d.set(g.TEXTURE0, g.getParameter(g.TEXTURE_BINDING_2D)).get(g.TEXTURE0), sampler: t.sampler0, prog: t.program, vao: t.vao, arr: t.buffer, view: [...t.viewport], on: ENABLES.map(k => t.on[g[k]]), mask: [...t.mask], clear: [...t.clear], scissor: [...t.scissor], blend: [...t.blend] } : { read: g.getParameter(g.READ_FRAMEBUFFER_BINDING), draw: g.getParameter(g.DRAW_FRAMEBUFFER_BINDING), tex: g.getParameter(g.TEXTURE_BINDING_2D), sampler: g.getParameter(g.SAMPLER_BINDING),
+    prog: g.getParameter(g.CURRENT_PROGRAM), vao: g.getParameter(g.VERTEX_ARRAY_BINDING), arr: g.getParameter(g.ARRAY_BUFFER_BINDING), view: g.getParameter(g.VIEWPORT),
+    on: ENABLES.map(k => g.isEnabled(g[k])), mask: g.getParameter(g.COLOR_WRITEMASK), clear: g.getParameter(g.COLOR_CLEAR_VALUE), scissor: g.getParameter(g.SCISSOR_BOX), blend: ['BLEND_SRC_RGB', 'BLEND_DST_RGB', 'BLEND_SRC_ALPHA', 'BLEND_DST_ALPHA'].map(k => g.getParameter(g[k])) };
+  try {
+    ENABLES.forEach(k => g.disable(g[k])); g.colorMask(true, true, true, true); g.bindSampler(0, null);
+    fn();
+  } finally {
+    g.bindFramebuffer(g.READ_FRAMEBUFFER, s.read); g.bindFramebuffer(g.DRAW_FRAMEBUFFER, s.draw); g.bindTexture(g.TEXTURE_2D, s.tex); g.bindSampler(0, s.sampler); g.activeTexture(at);
+    g.useProgram(s.prog); g.bindVertexArray(s.vao); g.bindBuffer(g.ARRAY_BUFFER, s.arr); g.viewport(...s.view); g.colorMask(...s.mask); g.clearColor(...s.clear); g.scissor(...s.scissor); g.blendFuncSeparate(...s.blend);
+    ENABLES.forEach((k, i) => (s.on[i] ? g.enable(g[k]) : g.disable(g[k])));
+  }
+}
+
 // track(g)：odin-gfx trackGlState（iphone-hang 18:00：每幀每格不再 getParameter／isEnabled 等 GPU 同步，讀它記下的值；0 號單元沒記過就查一次記進去）；沒給就照舊查。
 // 這一格從哪裡到哪裡真的有畫（舊 2D 畫布上畫過的 V，換成主畫布的點）：框外沒畫過，會透出主畫面
 const drawnBox = ({ R, L, V }) => [R[0] + V[0] / L[0] * R[2], R[1] + V[1] / L[1] * R[3], R[0] + (V[0] + V[2]) / L[0] * R[2], R[1] + (V[1] + V[3]) / L[1] * R[3]];
@@ -53,24 +70,11 @@ export function createPanes({ track = null } = {}) {
     for (const [k, v] of [['TEXTURE_MIN_FILTER', 'LINEAR'], ['TEXTURE_MAG_FILTER', 'LINEAR'], ['TEXTURE_WRAP_S', 'CLAMP_TO_EDGE'], ['TEXTURE_WRAP_T', 'CLAMP_TO_EDGE']]) g.texParameteri(g.TEXTURE_2D, g[k], g[v]);
     return t;
   };
-  // 動到的 GL 狀態：記下 → fn → 還原。
-  function kept(g, fn) {
-    const t = track?.(g, true);
-    const at = t ? t.unit : g.getParameter(g.ACTIVE_TEXTURE); g.activeTexture(g.TEXTURE0);
-    const s = t ? { read: t.readFb, draw: t.fb, tex: t.tex2d.has(g.TEXTURE0) ? t.tex2d.get(g.TEXTURE0) : t.tex2d.set(g.TEXTURE0, g.getParameter(g.TEXTURE_BINDING_2D)).get(g.TEXTURE0), sampler: t.sampler0, prog: t.program, vao: t.vao, arr: t.buffer, view: [...t.viewport], on: ENABLES.map(k => t.on[g[k]]), mask: [...t.mask], clear: [...t.clear], scissor: [...t.scissor], blend: [...t.blend] } : { read: g.getParameter(g.READ_FRAMEBUFFER_BINDING), draw: g.getParameter(g.DRAW_FRAMEBUFFER_BINDING), tex: g.getParameter(g.TEXTURE_BINDING_2D), sampler: g.getParameter(g.SAMPLER_BINDING),
-      prog: g.getParameter(g.CURRENT_PROGRAM), vao: g.getParameter(g.VERTEX_ARRAY_BINDING), arr: g.getParameter(g.ARRAY_BUFFER_BINDING), view: g.getParameter(g.VIEWPORT),
-      on: ENABLES.map(k => g.isEnabled(g[k])), mask: g.getParameter(g.COLOR_WRITEMASK), clear: g.getParameter(g.COLOR_CLEAR_VALUE), scissor: g.getParameter(g.SCISSOR_BOX), blend: ['BLEND_SRC_RGB', 'BLEND_DST_RGB', 'BLEND_SRC_ALPHA', 'BLEND_DST_ALPHA'].map(k => g.getParameter(g[k])) };
-    try {
-      if (!u) build(g);
-      ENABLES.forEach(k => g.disable(g[k])); g.colorMask(true, true, true, true); g.bindSampler(0, null);
-      g.useProgram(prog); g.bindVertexArray(vao); g.bindBuffer(g.ARRAY_BUFFER, buf); g.uniform1i(u.uTex, 0); g.uniform1f(u.uAlpha, 1);
-      fn();
-    } finally {
-      g.bindFramebuffer(g.READ_FRAMEBUFFER, s.read); g.bindFramebuffer(g.DRAW_FRAMEBUFFER, s.draw); g.bindTexture(g.TEXTURE_2D, s.tex); g.bindSampler(0, s.sampler); g.activeTexture(at);
-      g.useProgram(s.prog); g.bindVertexArray(s.vao); g.bindBuffer(g.ARRAY_BUFFER, s.arr); g.viewport(...s.view); g.colorMask(...s.mask); g.clearColor(...s.clear); g.scissor(...s.scissor); g.blendFuncSeparate(...s.blend);
-      ENABLES.forEach((k, i) => (s.on[i] ? g.enable(g[k]) : g.disable(g[k])));
-    }
-  }
+  const kept = (g, fn) => keepGl(g, track, () => {
+    if (!u) build(g);
+    g.useProgram(prog); g.bindVertexArray(vao); g.bindBuffer(g.ARRAY_BUFFER, buf); g.uniform1i(u.uTex, 0); g.uniform1f(u.uAlpha, 1);
+    fn();
+  });
   const quad = (g, pts, vw, vh) => {
     g.bufferData(g.ARRAY_BUFFER, new Float32Array(pts.flat()), g.STREAM_DRAW); g.uniform2f(u.uView, vw, vh);
     g.drawArrays(g.TRIANGLE_FAN, 0, pts.length);

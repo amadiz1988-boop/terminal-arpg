@@ -1188,6 +1188,8 @@ const combatLogReady = import('/combat-log-push.mjs?v=g285-v1').then(({ createCo
   lineForEvent: event => combatEventLine(event, {
     monsterName: id => monsterDisplayName('', id),
     itemName: id => localizedItemDisplayName({ itemId: id }),
+    // 技能中文名用技能音效的同一份表（約 110 KB，打出第一個技能才抓一次；抓到以前那一行只寫「技能」）
+    skillName: id => { if (!globalThis.roOdinSkillTables) void import('/odin-skill-tables.generated.js').catch(() => {}); return globalThis.roOdinSkillTables?.names?.[id] ?? ''; },
   }),
   // G8L-211 W4: the page's one combat-timeline; LOG rows land on its logRow cues, sound and numbers on the others.
   timing: { profile: (entity, facts) => combatActorProfile(entity, facts),
@@ -1199,7 +1201,7 @@ function shouldRenderPlayerLog(line) {
   const text = String(line ?? '');
   if (/^You are now job level |Job (?:Level|Lv)|職業等級/i.test(text)) return false; // 職業等級已不給玩家看（12/24）：不列、不響、不跳升級膠囊
   if (/^(?:鎖定 |You are now attacking |Attacking |Dropping target |Can't reach or damage target|Routing towards Monster |Calculating route to .*attack)/i.test(text)) return false;
-  if (!/^(?:攻擊 |You attack Monster )/i.test(text)) return true;
+  if (!/^(?:攻擊 |技能 |You attack Monster )/i.test(text)) return true;
   const damage = damageEvent(text);
   return Boolean(damage && Number(damage.total) > 0);
 }
@@ -1352,7 +1354,7 @@ let odinEyeMaintFlag = false;
 // the fallback. One load for both callers; a load that gave no stage is asked again by the next open intent.
 let odinRblLoad = null;
 function loadOdinRblStage() {
-  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=b30550cbdbcc')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
+  return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=78fd01716eb7')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
     : Promise.all([Promise.resolve(globalThis.roOpeningPreload?.stage()).then(() => import('./odin-rbl-bundle/odin-rbl-stage.js')).catch(() => import('./odin-rbl-stage.mjs')), import('./lobby-stage.mjs')]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => (index.guardians ? lobby.currentGuardian() : null) ?? null, exploring: () => odinExploreField?.allowed === true,
       audioContext: pageAudioContext, volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
@@ -1442,6 +1444,9 @@ function pageUncovered() {
   renderNativeLogFreshness(); payHall();
   void Promise.resolve(heimdallMedia?.resume()).then(() => window.ServiceEntryContext?.film(true));
 }
+// G8L-211 主角橫幅（hero-card.mjs）：臉、名字、那句話；載不到就回 null，打招呼照樣用小泡泡和按鈕列
+const loadHeroCard = () => Promise.all([import('./hero-card.mjs'), fetch('/hero-faces.json').then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))), import('./service-shell.mjs').then(({ loadStyle }) => loadStyle('/hero-card.css'))])
+  .then(([{ mountHeroCard }, faces]) => mountHeroCard({ faces, home: () => document.querySelector('.odin-explore') })).catch(error => { console.warn('Hero card unavailable', error); return null; });
 function loadOdinExplore() {
   // G8L-211 W3 (odin-fullscreen.mjs): the fully open eye's full-screen button, turn buttons, photo and video of Legacy's canvas.
   odinFullscreenLoad ??= import('./odin-fullscreen.mjs').then(({ createOdinFullscreen }) => createOdinFullscreen({ win: $('#log')?.closest('.combat-window'),
@@ -1460,7 +1465,9 @@ function loadOdinExplore() {
     odinExplore.room(odinInRoom, ROOM_STICK_TEXT);
     odinExplore.mapLoading(odinMapLoading);
     // G8L-211 NPC 主動打招呼（odin-greet-bar.mjs）：城裡會生活的 NPC 跑來說一句話，玩家回一個表情；只在這支手機演
-    void Promise.all([import('./odin-greet-bar.mjs'), loadOdinRblStage()]).then(([{ mountGreetBar }, stage]) => { if (stage?.greet) mountGreetBar({ attach: stage.greet, send: key => void globalThis.ChatEmotes?.picker?.send(key),
+    void Promise.all([import('./odin-greet-bar.mjs'), loadOdinRblStage(), loadHeroCard()]).then(([{ mountGreetBar }, stage, card]) => { if (stage?.greet) mountGreetBar({ card, attach: stage.greet, send: key => void globalThis.ChatEmotes?.picker?.send(key),
+      chat: { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, open: async options => (await import('./odin-npc-chat.mjs')).openNpcChat({ ...options, voiceMs: chatCapabilities?.npcChat?.voiceMs, // G8L-211 和 NPC 聊天
+        post: (body, headers) => api('/api/social/npc', { ...appCommandScope(Number(lastState?.character?.charId)), method: 'POST', headers: headers ?? { 'content-type': 'application/json' }, body: headers ? body : JSON.stringify(body) }) }) },
       allowed: () => odinExploreField?.allowed === true && !odinInRoom && !odinMapLoading && !odinRblStage?.drone?.() }); }).catch(error => console.warn('Odin greeting unavailable', error));
   }).catch(error => { odinExploreLoad = null; console.warn('Odin explore unavailable', error); });
 }
@@ -1890,14 +1897,18 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
     heard();
     return data;
   };
+  // 伺服器時刻（日夜、會生活的城鎮用，odin-gfx-sky.mjs serverNow；不看手機時鐘）：哪一包帶了都算。推送在路上、頁面忙，都只會讓它看起來比較晚；算出來比較早到就換，兩支手機看到的同一位 NPC 才不會差半步
+  const serverClock = ms => {
+    const was = globalThis.roServerTime, at = performance.now();
+    if (Number.isFinite(ms) && (!was || ms > was.serverMs + at - was.localMs)) globalThis.roServerTime = { serverMs: ms, localMs: at };
+  };
   stream.addEventListener('heartbeat', (event) => {
     if (stateStream !== stream || stateStreamSession.isTaken()) return;
     try {
       const data = seen('heartbeat', event);
       if (!data) return;
       stateDeltaClient?.handle('heartbeat', data);
-      const was = globalThis.roServerTime, at = performance.now(); // G8L-211 會生活的城鎮：推送在路上、頁面忙，都只會讓伺服器時刻看起來比較晚；心跳算出來比較早到就換它，兩支手機看到的同一位 NPC 才不會差半步
-      if (was && data.timestamp > was.serverMs + at - was.localMs) globalThis.roServerTime = { serverMs: data.timestamp, localMs: at };
+      serverClock(data.timestamp);
       globalThis.roOdinSight?.maintenanceFlag?.(data.eyeMaint === 1); // 12/15: the server-wide 奧丁之眼維護 switch rides the heartbeat
       if (Number.isFinite(data.timestamp) && data.epoch === undefined && data.seq === undefined) {
         stateStreamSession.degrade?.(); stateStreamWaiting.start(stream);
@@ -1923,7 +1934,7 @@ function openStateStream(lastId = stateDeltaClient?.lastId() ?? null) {
         if (!data) return;
         result = stateDeltaClient?.handle(type, data);
         if (result === 'full') stream.fullSeen = true;
-        if (result === 'full' && Number.isFinite(data.ts)) globalThis.roServerTime = { serverMs: data.ts, localMs: performance.now() }; // G8L-211 畫面增強 R6：日夜用伺服器時刻（odin-gfx-stage.mjs serverNow），不看手機時鐘
+        if (result === 'full' || result === 'applied') serverClock(data.ts); // 開頁第一包是轉接站存的，沒有 ts：下一包就補上
         // Only a frame the delta client accepted: a duplicate or a gap must not bring an old eye value back.
         if (result === 'full' || result === 'applied') globalThis.roOdinSight?.state?.(data.f);
         if (result === 'full' || result === 'applied') globalThis.ChatRoom?.state(data.f); // G8L-211 chat room P1: the chatroom field opens / closes the room window
@@ -2832,11 +2843,10 @@ const lootEmptyPlaceholder = Object.freeze({ name: '尚未撿取物品', amount:
 function setLoot(items) {
   if (globalThis.hallOwed?.('loot', () => setLoot(items))) return;
   if (Number.isFinite(items)) { // farm.pickups counts successful floor pickups, not item kinds/amounts.
-    $('#itemKinds').textContent = '—'; $('#lootTotal').textContent = `${items} 次`;
+    $('#lootTotal').textContent = `${items} 次`;
     const label = document.createElement('span'), row = document.createElement('div');
     label.textContent = `已撿取 ${items} 次`; row.append(label); $('#lootSummary').replaceChildren(row); return;
   }
-  $('#itemKinds').textContent = items.length;
   $('#lootTotal').textContent =
     `${items.reduce((sum, item) => sum + item.amount, 0)} 件`;
   $('#lootSummary').replaceChildren(
@@ -3742,6 +3752,36 @@ function worldMapFarmRouteText(routed, name) { // a supply journey's next destin
   const key = routed?.routeReason === 'NEXT_DESTINATION_SET' ? 'NEXT_DESTINATION_SET' : route === 'SUPPLY' ? 'SUPPLY' : route === 'START' ? 'START' : 'TRAVEL';
   return words[key].replace('{name}', () => name);
 }
+// D9（使用者定）：傳送冷卻中按出發，伺服器等到冷卻完才走；回條帶著冷卻到幾點（receipt.cooldownUntil，伺服器秒），這段時間告訴玩家還要幾秒。
+// 只用推來的回條與狀態，秒數在本機數（伺服器時鐘）；時間到、換了圖、停止掛機或換了角色就收掉。角色狀態照樣只寫「掛機中」。
+let closeFarmWait = () => {};
+function showFarmWait(row) {
+  const charId = Number(lastState?.character?.charId), receipt = row?.receipt;
+  if (!receipt?.route || Number(row.charId) !== charId) return;
+  closeFarmWait();
+  const until = receipt.route === 'TRAVEL' && globalThis.StateDelta.commands.outcome(row) !== 'REJECTED' ? receipt.cooldownUntil : null;
+  const from = pushedPlayerView().currentMap, home = $('#game .combat-window');
+  if (!Number.isSafeInteger(until) || !home) return;
+  const note = document.createElement('div');
+  note.className = 'farm-wait-note';
+  note.setAttribute('role', 'timer');
+  let farmWaitTimer = null, farming = false;
+  const close = () => { clearInterval(farmWaitTimer); pushedStateWaiters.delete(tick); note.remove(); closeFarmWait = () => {}; };
+  const tick = () => {
+    const { currentMap, phase } = pushedPlayerView();
+    farming ||= phase === 'AUTO_FARM';
+    const left = globalThis.StateDelta.teleportCooldownLeft({ teleportAvailableAt: until }) ?? Math.ceil(until - Date.now() / 1000);
+    if (left <= 0 || currentMap !== from || (farming && phase !== 'AUTO_FARM') || Number(lastState?.character?.charId) !== charId) { close(); return; }
+    const text = `傳送冷卻中\n${left} 秒後自動前往`;
+    if (note.textContent !== text) note.textContent = text;
+    if (!note.isConnected) home.append(note);
+  };
+  closeFarmWait = close;
+  farmWaitTimer = setInterval(tick, 1000);
+  pushedStateWaiters.add(tick);
+  tick();
+}
+globalThis.StateDelta?.commands?.subscribe?.(showFarmWait);
 async function waitForWorldMapAuthority(predicate, _timeoutMs = 30000, command = null, signal = worldMapTravelLifetime.signal) {
   const charId = Number(command?.charId ?? lastState?.character?.charId), owner = appCommandScope(charId),
     current = () => !signal.aborted && owner.isCurrent();
@@ -4163,7 +4203,8 @@ function applyStateBody(incoming) {
     ['#baseExpGained', state.baseExpGained]])
     if (Number.isFinite(Number(value)) && value !== null && value !== '')
       write(selector, selector === '#kills' ? Number(value) : Number(value).toLocaleString());
-  write('#deaths', '—'); // no Native deaths counter yet: always a dash
+  const deaths = state.derived?.cycles?.death; // 伺服器推送的這次掛機死亡次數（開始掛機歸零）
+  if (Number.isFinite(deaths)) write('#deaths', deaths);
   write('#duration', duration(state.startedAt, state.endedAt, state.derived?.farmUpMs));
   setCharacter(state.character, state.derived);
   if (statCommandQueue.length) void reconcilePendingStatCommands();

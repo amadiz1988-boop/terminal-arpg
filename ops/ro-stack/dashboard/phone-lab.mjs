@@ -8,29 +8,37 @@ import { deviceOf } from './odin-hunt-diary.mjs';
 
 const VIEW = [390, 699, 3]; // 使用者 iPhone 全螢幕實測時的畫布 1170×2097；寫死，網址列收不收都一樣大
 const HUB = 'g8l_hub', FIELD = 'prt_fild08', SAND = 'moc_fild12', TOWN = 'prontera', AT = { [HUB]: [200, 170], [FIELD]: [170, 200], [SAND]: [160, 197], [TOWN]: [156, 180] };
-const SETUP = { rain: { map: HUB, weather: 'rain', hour: 21.5, look: true }, mobs: { map: FIELD, weather: 'clear', hour: 15, herd: 30 }, fly: { map: FIELD, weather: 'clear', hour: 11, herd: 8, fly: true } };
+// hour 是台灣時刻；遊戲一天＝2 小時（odin-gfx-sky.mjs GAME_DAY），遊戲幾點＝除以 2 的餘數 × 12：11、13、15 點都是遊戲中午、17.42 是遊戲 17 點。12/25 前夜裡寫 21.5＝遊戲 18 點（黃昏），改成遊戲 22 點；那之前量的夜雨數字不能直接比
+const NIGHT = 20 + 22 / 12;
+const SETUP = { rain: { map: HUB, weather: 'rain', hour: NIGHT, look: true }, mobs: { map: FIELD, weather: 'clear', hour: 15, herd: 30 }, fly: { map: FIELD, weather: 'clear', hour: 11, herd: 8, fly: true } };
 // 夜雨頭兩輪、尾兩輪，另外兩個交替：手機中途變慢看得出來
 const ORDER = ['rain', 'rain', 'mobs', 'fly', 'fly', 'mobs', 'mobs', 'fly', 'fly', 'mobs', 'rain', 'rain'];
 // ?ab=名字：一項改動新舊交替量，順序舊新新舊舊新（手機慢慢變熱時兩邊都分到）。要比別的就加一列：用哪個場景、怎麼換（true＝新的）；中文名字寫在 phone-lab-result.mjs AB
-const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: 21.5, herd: 1, cast: true }, use: fresh => { P.parts().gfx.light.late = fresh; } },
-  actorlight: { scene: { map: FIELD, weather: 'clear', hour: 21.5, herd: 10, cast: true }, use: fresh => { P.parts().gfx.relief.on = fresh; } }, // 角色受光（odin-actor-relief.mjs）
+const BAKE = { key: 'bake', values: ['old', 'new'], ran: () => Boolean(stage.diagnostics().gfx?.bake?.world), say: '新光影沒有載到' }, DRY = { key: 'glass', values: ['old', 'dry'], ran: () => P.parts().glass.diagnostics().over, say: '玻璃沒有換成要量的畫法' },
+  LIFE = { key: 'life', values: ['old', 'new'], ran: () => { let n = 0; stage.strike(x => x).EntityManager.forEach(e => { if (Math.floor(e.GID / 100000) === 19600) n++; }); return n > 0; }, say: '走動的人沒有載到' },
+  LOOK = { key: 'look', values: ['old', 'new'], ran: () => { const b = stage.diagnostics().gfx?.bake; return b?.world ? b.town : null; }, say: '新光影沒有載到' }; // 舊的那次也要有光影包，兩邊才只差城鎮質感
+const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 1, cast: true }, use: fresh => { P.parts().gfx.light.late = fresh; } },
+  actorlight: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 10, cast: true }, use: fresh => { P.parts().gfx.relief.on = fresh; } }, // 角色受光（odin-actor-relief.mjs）
   // 地圖三刀（odin-map-chunks.mjs MAP）：各自量；glass 量的是玻璃整塊值多少（新＝關掉，不是要關）
   first: { scene: SETUP.rain, use: fresh => knives(fresh, false, false) }, plain: { scene: SETUP.rain, use: fresh => knives(true, fresh, false) },
   maprain: { scene: SETUP.rain, use: fresh => knives(fresh, fresh, fresh) }, maptop: { scene: SETUP.mobs, use: fresh => knives(fresh, fresh, fresh) },
   glassoff: { scene: SETUP.rain, use: fresh => { P.strength(() => (fresh ? 'off' : 'std')); } },
   // 雨、沙、雪碰得到人（odin-gfx-touch.mjs）：八隻怪一直走、一直被打＝最忙的時候。開頁就要裝好（localStorage g8l-touch），舊＝每一項都關
-  touch: { scene: { map: FIELD, weather: 'storm', hour: 21.5, herd: 8, march: true }, use: fresh => reach(fresh) }, touchsand: { scene: { map: SAND, weather: 'sand', hour: 13, herd: 8, march: true }, use: fresh => reach(fresh) },
+  touch: { scene: { map: FIELD, weather: 'storm', hour: NIGHT, herd: 8, march: true }, use: fresh => reach(fresh) }, touchsand: { scene: { map: SAND, weather: 'sand', hour: 13, herd: 8, march: true }, use: fresh => reach(fresh) },
   crowd: { scene: { map: HUB, weather: 'clear', hour: 11, crowd: true }, use: fresh => crowdTo(fresh ? 200 : 40) }, // 畫面人數天花板（odin-crowd-gate.mjs）：40 人在上限內，200 人超過；每格差不多＝撐得住
   // 主畫面被小格、小視窗蓋住的那塊不畫（odin-unseen.mjs，預設關）：晴天、玻璃是乾的才有得省。鏡頭與格子固定，人物照動
   coveredquad: { scene: { map: FIELD, weather: 'clear', hour: 15, herd: 8, calm: true, pose: 'quad' }, use: fresh => unseen(fresh) }, coveredpip: { scene: { map: FIELD, weather: 'clear', hour: 15, herd: 8, calm: true, pose: 'pip' }, use: fresh => unseen(fresh) },
   strike: { scene: { ...SETUP.mobs, power: true }, use: fresh => { blade.lean = fresh; } }, // 斷界神力滿、不出招（掛機會停在這裡幾小時）：odin-strike.mjs outline
-  // 光影包（odin-gfx-glsl.mjs worldOn）：載圖時就決定頂點表長相、哪些面合併，同一頁切不過來。reload：網頁自己重新載入 TURNS 那幾次（?bake=old／new；寫名字就用那個參數），量到的數字放在網址（so）帶著走
-  bakerain: { scene: SETUP.rain, reload: true }, bakedusk: { scene: { map: HUB, weather: 'clear', hour: 17.42, look: true }, reload: true }, bakemobs: { scene: SETUP.mobs, reload: true },
-  look: { scene: { map: TOWN, weather: 'clear', hour: 15, herd: 6, cast: true }, reload: 'look' }, // 城鎮質感（odin-gfx-look.mjs）：普隆德拉噴水池，旁邊幾個人、一直放技能；舊＝同一張圖不加城鎮質感（光影包、高清貼圖兩邊都開）
+  // reload：開頁時就決定、同一頁切不過來的，網頁自己重新載入 TURNS 那幾次（網址換 key＝舊／新的值），量到的數字放在網址（so）帶著走；ran：真的走到新的才算
+  // 光影包（odin-gfx-glsl.mjs worldOn）：載圖時就決定頂點表長相、哪些面合併
+  bakerain: { scene: SETUP.rain, reload: BAKE }, bakedusk: { scene: { map: HUB, weather: 'clear', hour: 17.42, look: true }, reload: BAKE }, bakemobs: { scene: SETUP.mobs, reload: BAKE },
+  // 手機變熱（12/25）：乾玻璃時場景直接畫在畫面上（odin-glass.mjs PLANS dry；畫布帶不帶深度是開頁時定的）。heat 再加地圖三刀
+  dry: { scene: SETUP.mobs, reload: DRY }, heat: { scene: SETUP.mobs, reload: DRY, use: fresh => knives(fresh, fresh, fresh) },
+  look: { scene: { map: TOWN, weather: 'clear', hour: 15, herd: 6, cast: true }, reload: LOOK }, // 城鎮質感（odin-gfx-look.mjs）：普隆德拉噴水池，旁邊幾個人、一直放技能；舊＝同一張圖不加城鎮質感（光影包、高清貼圖兩邊都開）
   // 會生活的城鎮整套新舊（odin-town-life.mjs）：進場就決定用哪一套，所以也是重新載入。舊＝?life=old 大家站著；新＝照劇本走。伺服器時刻固定，每次載到的是同一刻、同一批人
-  town: { scene: { map: HUB, weather: 'clear', hour: 15 }, reload: 'life', spot: [200, 182], at: Date.UTC(2026, 11, 25, 8, 46), ran: () => { let n = 0; stage.strike(x => x).EntityManager.forEach(e => { if (Math.floor(e.GID / 100000) === 19600) n++; }); return n > 0; } },
+  town: { scene: { map: HUB, weather: 'clear', hour: 15 }, reload: LIFE, spot: [200, 182], at: Date.UTC(2026, 11, 25, 8, 46) },
 }, AB_ORDER = [false, true, true, false, false, true], GROUP_ORDER = [false, true, true, false];
-const TURNS = [false, true, true, false]; const ask = new URLSearchParams(location.search), NAME = ask.get('ab') ?? '', PAIR = Object.hasOwn(AB, NAME) ? AB[NAME] : null, SWAP = PAIR?.reload === true ? 'bake' : PAIR?.reload, so = (ask.get('so') ?? '').split(';').filter(Boolean).slice(0, TURNS.length - 1), side = fresh => (fresh ? 'new' : 'old');
+const TURNS = [false, true, true, false]; const ask = new URLSearchParams(location.search), NAME = ask.get('ab') ?? '', PAIR = Object.hasOwn(AB, NAME) ? AB[NAME] : null, so = (ask.get('so') ?? '').split(';').filter(Boolean).slice(0, TURNS.length - 1), side = fresh => (fresh ? 'new' : 'old');
 let covered = 0; const unseen = fresh => { const u = P.parts().unseen, { shown } = u.diagnostics(); if (u.on && shown === covered) throw Error('蓋住的沒有生效，這次不算'); covered = shown; u.turn(fresh); }; // covered：上次切換時擋過幾格，新的那一段沒增加＝沒生效
 // 固定的擺法：主鏡頭、三個小格（或小視窗）各看主角的一邊。show＝導演這一格（只取地面高度）
 const POSES = { quad: polys => (show, cam) => ({ ...show, pip: null, comic: { id: 'p4a', panels: polys.map((x, i) => ({ role: x.role, poly: x.poly, place: x.place, view: i ? cam(i) : undefined })) }, main: cam(0) }), pip: () => (show, cam) => ({ ...show, comic: null, pip: cam(2), pipAlpha: 1, pipBig: 0, main: cam(0) }) };
@@ -153,22 +161,22 @@ async function measure() {
   const takes = {}; let last = null;
   const trio = NAME === 'glass' ? Object.entries(TRIO_SCENES).flatMap(([w, scene]) => TRIO.map((kind, i) => [`glass${w}-${kind}`, { ...scene, kind, first: i === 0 }])) : null;
   const group = Object.hasOwn(GROUPS, NAME) ? GROUPS[NAME] : null; // 一組：每個場景只擺一次，舊新新舊只換開關（兩個場景 40 秒內）
-  const plan = trio ?? (group ? group.flatMap(id => GROUP_ORDER.map((fresh, i) => [`${id}-${side(fresh)}`, { ...AB[id].scene, use: () => AB[id].use(fresh) }, i > 0])) : NAME === 'life' ? [...WALKERS, ...WALKERS.toReversed()].map(n => [`life-${n}`, { ...STROLL, walk: n }]) : PAIR?.reload ? [0, 1].map(() => [`${NAME}-${side(TURNS[so.length])}`, PAIR.scene]) : PAIR ? AB_ORDER.map(fresh => [`${NAME}-${side(fresh)}`, { ...PAIR.scene, use: () => PAIR.use(fresh) }]) : ORDER.map(id => [id, SETUP[id]]));
+  const plan = trio ?? (group ? group.flatMap(id => GROUP_ORDER.map((fresh, i) => [`${id}-${side(fresh)}`, { ...AB[id].scene, use: () => AB[id].use(fresh) }, i > 0])) : NAME === 'life' ? [...WALKERS, ...WALKERS.toReversed()].map(n => [`life-${n}`, { ...STROLL, walk: n }]) : PAIR?.reload ? [0, 1].map(() => [`${NAME}-${side(TURNS[so.length])}`, { ...PAIR.scene, use: () => PAIR.use?.(TURNS[so.length]) }]) : PAIR ? AB_ORDER.map(fresh => [`${NAME}-${side(fresh)}`, { ...PAIR.scene, use: () => PAIR.use(fresh) }]) : ORDER.map(id => [id, SETUP[id]]));
   for (const [i, [id, scene, again]] of plan.entries()) { say(`${PAIR?.reload ? `第 ${so.length + 1}／${TURNS.length} 次載入，` : ''}量測中 ${i + 1}／${plan.length}：${NAMES[id]}，手先不要碰`); if (again) { scene.use(); seed = 7; swing = 0; await steps(12); } else if (trio ? scene.first : PAIR || group || id !== last || scene.fly || scene.walk !== undefined) await setup(scene); if (trio) await pane(scene.kind); last = id; const main = await live(); (takes[id] ??= []).push({ main, ms: await burst() }); }
   if (trio) P.parts().glass.use(null); if (group) { unseen(false); P.parts().pose(null); } held = false; return takes;
 }
-// 光影包：這一次的兩輪合成一筆（同一小塊取快的）放進網址；四次都有了，拆回 judge 要的樣子
-const turn = list => { location.replace(lab.moved = `?ab=${NAME}&auto=1&${SWAP}=${side(TURNS[list.length])}&so=${list.join(';')}`); };
+// 要重新載入的：這一次的兩輪合成一筆（同一小塊取快的）放進網址；四次都有了，拆回 judge 要的樣子
+const turn = list => { location.replace(lab.moved = `?ab=${NAME}&auto=1&${PAIR.reload.key}=${PAIR.reload.values[+TURNS[list.length]]}&so=${list.join(';')}`); };
 const note = ([a, b]) => ['main', 'ms'].map(k => a[k].map((v, i) => Math.min(v, b[k][i]).toFixed(2)).join(',')).join('/');
 const back = list => list.reduce((all, x, i) => { const [main, ms] = x.split('/').map(v => v.split(',').map(Number)); (all[`${NAME}-${side(TURNS[i])}`] ??= []).push({ main, ms }); return all; }, {});
 async function start() {
-  if (PAIR?.reload && (lab.done || ask.get(SWAP) !== side(TURNS[so.length]))) return turn(lab.done ? [] : so); // 還沒載對版本，或整輪再來一次
+  if (PAIR?.reload && (lab.done || ask.get(PAIR.reload.key) !== PAIR.reload.values[+TURNS[so.length]])) return turn(lab.done ? [] : so); // 還沒載對版本，或整輪再來一次
   $('go').disabled = true; $('result').hidden = true; const awake = await navigator.wakeLock?.request('screen').catch(() => null); // 量的時候沒人碰，手機會自己暗掉鎖住
   try {
     if (!stage) { say('載入中，約 10～30 秒'); await open(); }
     const version = new URL(import.meta.resolve('./odin-rbl-bundle/odin-rbl-stage.js')).searchParams.get('v')?.slice(0, 8) ?? 'dev'; let takes = await measure(); const { width, height } = stage.canvas; // 畫布大小量完才讀：載到地圖才會定下來
     if (PAIR?.reload) {
-      const b = stage.diagnostics().gfx?.bake, fresh = TURNS[so.length]; if (PAIR.ran && PAIR.ran() !== fresh) throw Error('走動的人沒有載到，這次不算'); if (!PAIR.ran && (SWAP === 'look' ? !b?.world || b.town !== fresh : Boolean(b?.world) !== fresh)) throw Error('新光影沒有載到，這次不算'); // 包沒載到會悄悄用舊的畫
+      if (PAIR.reload.ran() !== TURNS[so.length]) throw Error(`${PAIR.reload.say}，這次不算`); // 包沒載到會悄悄用舊的畫
       const list = [...so, note(Object.values(takes)[0])]; if (list.length < TURNS.length) { say(`量完 ${list.length}／${TURNS.length} 次，網頁會自己重新整理，手先不要碰`); return turn(list); } takes = back(list);
     }
     const r = { version, px: `${width}x${height}`, ...judge(takes) }, line = encode(r), sent = await send(line);

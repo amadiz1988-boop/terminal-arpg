@@ -17,6 +17,7 @@ import Configs from './vendor/rbl/Core/Configs.js';
 import Client from './vendor/rbl/Core/Client.js';
 import PacketVer from './vendor/rbl/__stubs__/Network/PacketVerManager.js';
 import { texturesReset } from './odin-rbl-textures.mjs';
+import { planChoice } from './odin-glass.mjs';
 
 // 這些呼叫建立或描述一支 shader／program（boot 以外也要記）；其餘呼叫只在 boot 期間記。
 const NOTED = new Set(['createShader', 'shaderSource', 'compileShader', 'createProgram', 'attachShader', 'bindAttribLocation', 'transformFeedbackVaryings',
@@ -160,8 +161,9 @@ function reloadDamage(gl) {
 // powerPreference 用 default（WebKit bug 276959：iPhone 上 high-performance 可能只剩約 20 fps）。
 // phone-std 8c：preserveDrawingBuffer 開著，WebKit 另留一張整個畫布的顏色，每格多拷一次（推估 14.4 MB）；畫布自己的深度也約 14.4 MB。兩樣都不要：拍照改在畫完一格的
 // 當下取（odin-hunt-stage.mjs drawn），場景一律畫進有深度的後製緩衝再上畫布（odin-rbl-post-lazy.mjs）。其他值照原廠預設（Utils/WebGL.js:28-37）；電腦（DPR 1）整組照原廠。
-export const contextOptions = (dpr = globalThis.devicePixelRatio) => (dpr >= 2
-  ? { alpha: false, depth: false, stencil: false, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'default' } : undefined);
+// G8L-211 變熱（12/25）：乾玻璃直接疊在畫布上（odin-glass.mjs planChoice 'dry'）時場景直接畫進畫布，畫布就要自己的深度；那時平常的格子用不到後製緩衝（少一張顏色＋深度約 20 MB，多這張深度約 12 MB，推算）。
+export const contextOptions = (dpr = globalThis.devicePixelRatio, deep = typeof planChoice === 'function' && planChoice() === 'dry') => (dpr >= 2
+  ? { alpha: false, depth: deep, stencil: false, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: false, powerPreference: 'default' } : undefined);
 // Renderer：Legacy 的；getContext：Utils/WebGL.js 的；parts()：我們自己只建一次東西的模組（各有 contextRestored）；on(kind)：'lost'（舞台放掉地圖）、'renewed'（新環境好了：各模組重建、要新的 base）、'dead'（建不出新環境）。
 export function watchContext({ Renderer, getContext, parts = () => [], on, doc = globalThis.document }) {
   const gl = Renderer.gl, shell = shells.get(gl), first = Renderer.canvas;

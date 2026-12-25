@@ -380,6 +380,8 @@
   "NPC_SELECT_CONFIRM_FAILED": "尚未能確認對話選項的結果，請先核對對話內容，勿重送",
   "NPC_SELECT_FAILED": "對話選項未能送交處理，請先核對目前對話選項",
   "PARTY_MEMBERSHIP_OR_NATIVE_REJECT": "尚未加入隊伍，或伺服器目前不允許傳送隊伍訊息",
+  "REQUEST_TOO_LARGE": "一次選太多了，東西沒有動，請分成兩次",
+  "SNAPSHOT_TOO_LARGE": "東西太多，內容一次送不完，已經記錄下來，請通知管理員",
   "PORTABLE_BUSY": "角色正在補給或使用其他服務，請稍後再試",
   "PORTABLE_MAP_CHANGING": "角色正在換地圖，請稍後再試",
   "PORTABLE_SERVICE_OFF": "隨身倉庫和商店目前沒有開放",

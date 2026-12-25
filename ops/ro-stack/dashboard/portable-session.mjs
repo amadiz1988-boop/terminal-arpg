@@ -34,7 +34,7 @@ export class PortableFlow {
   // A notice: the content changed (lost: it did not reach the server). Outside a trade it is read at once.
   notice(detail) {
     if (this.closed || detail?.serviceKind !== this.kind || Number(detail.cid ?? this.charId) !== this.charId) return;
-    this.notices += 1; this.lost = detail.lost === true; this.wake?.(!this.lost);
+    this.notices += 1; this.lost = detail.lost === true; this.tooLarge = detail.tooLarge === true; this.wake?.(!this.lost);
     if (!this.view.busy && !this.lost) void this.read().then(() => { if (!this.closed && !this.view.busy) this.show(this.view.state, this.view.detail); });
   }
   arrived(since) {
@@ -76,14 +76,15 @@ export class PortableFlow {
     });
   }
 
-  // '' = the content on screen is of now, else why it is not.
-  async renew() {
-    const since = this.notices, row = await this.command('portable_open', {serviceKind: this.kind});
+  // '' = the content on screen is of now, else why it is not. refused(reason): Native took nothing in hand, what was on screen still is.
+  async renew(fields = this.view.place?.() ?? {}, refused = say) {
+    const since = this.notices, row = await this.command('portable_open', {serviceKind: this.kind, ...fields});
     if (!row || this.closed) return '';
     if (row.late) return say('PORTABLE_BUSY');
-    if (row.refused || commandOutcome(row) !== 'CONFIRMED') return say(row.refused || row.reasonCode);
-    return await this.arrived(since) && await this.read() ? '' : UNREAD;
+    if (row.refused || commandOutcome(row) !== 'CONFIRMED') return refused(row.refused || row.reasonCode);
+    return this.content(since);
   }
+  async content(since) { return await this.arrived(since) && await this.read() ? '' : this.tooLarge ? say('SNAPSHOT_TOO_LARGE') : UNREAD; }
   stale(reason) { this.view.staleSnapshot = reason ? {reason} : null; }
 
   async open() {
@@ -97,14 +98,14 @@ export class PortableFlow {
     const {view} = this; if (view.busy || view.pending || view.staleSnapshot || this.closed) return false;
     const since = this.notices;
     view.stoppedAt = null; view.busy = true; view.pending = {operation: fields.operation}; this.show('SUBMITTING');
-    const row = await this.command('portable_transact', fields, () => { view.busy = false; this.show('CHECKING'); });
+    const row = await this.command('portable_transact', {...fields, view: view.window?.view}, () => { view.busy = false; this.show('CHECKING'); });
     if (!row || this.closed) return true;
     if (row.late) { view.busy = false; this.show('UNCERTAIN'); return true; }
     view.busy = true;
     const outcome = row.refused ? 'REJECTED' : commandOutcome(row), reason = row.refused || row.reasonCode;
     if (outcome === 'CONFIRMED') {
       // Shown as done only with the content after it: the storage is being saved until then and takes nothing.
-      this.stale(await this.arrived(since) && await this.read() ? '' : UNREAD); if (this.closed) return true;
+      this.stale(await this.content(since)); if (this.closed) return true;
       view.stoppedAt = row.receipt?.stoppedAt ?? null;
       this.settle('CONFIRMED', {...row.receipt, commandId: row.commandId}); return true;
     }
@@ -138,18 +139,32 @@ export function liveBag(window, state) {
   });
   return {inventory, missing, inventoryGeneration: live ? generation : window.inventoryGeneration, ...(live && Number.isSafeInteger(state.character.zeny) ? {zeny: state.character.zeny} : {})};
 }
-const inputOf = (row, quantity, slot) => ({[slot]: row[slot], itemId: row.itemId, quantity, ...(validItemIdentity(row.itemIdentity) ? {itemIdentity: row.itemIdentity} : {})});
+// own: the player saw this very piece; the server adds its identity from the same content (`view`), so 100 pieces fit one request.
+const inputOf = (row, quantity, slot) => ({[slot]: row[slot], itemId: row.itemId, quantity, ...(validItemIdentity(row.itemIdentity) ? {own: 1} : {})});
 const picksOf = (row, quantity) => (Array.isArray(row) ? row : [{row, quantity}]);
 
 export class PortableStorage {
   constructor({charId, update = () => {}, live = () => null, request = requestJson, ...options}) {
-    Object.assign(this, {update, live, snapshot: null, window: null, state: 'IDLE', detail: null, busy: false, pending: null, staleSnapshot: null, stoppedAt: null, missing: 0});
+    Object.assign(this, {update, live, snapshot: null, window: null, page: 0, state: 'IDLE', detail: null, busy: false, pending: null, staleSnapshot: null, stoppedAt: null, missing: 0});
     this.flow = new PortableFlow(this, {kind: 'KAFRA', charId, request, ...options, show: (state, detail = null) => { this.state = state; this.detail = detail; this.update(state, this.snapshot, detail); },
       load: async () => {
-        const window = await request('/api/portable?kind=KAFRA', {signal: this.flow.life.signal});
+        const held = this.turning ? this.window : null, window = await request(`/api/portable?kind=KAFRA&page=${this.page}${held ? `&bag=${held.inventoryGeneration}` : ''}`, {signal: this.flow.life.signal});
         if (!window?.consistent || window.charId !== charId) return false;
-        this.window = window; this.applyInventory(); return true;
+        // A page turned over the same bag comes without it.
+        this.window = window.inventory ? window : {...window, inventory: held.inventory}; this.page = window.storId; this.applyInventory(); return true;
       }});
+  }
+  // One storage on screen, the main one first; the next one comes when it is chosen (user, 12/25), without the bag.
+  place() { return this.window?.paged ? {storId: this.page} : {}; }
+  async selectPage(storId) {
+    if (this.busy || this.pending || this.staleSnapshot || this.flow.closed || storId === this.page || !this.window?.pages.some(page => page.storId === storId)) return false;
+    const before = this.page; let kept = false;
+    this.page = storId; this.busy = this.turning = true; this.flow.show('IDLE');
+    const problem = this.window.paged ? await this.flow.renew({storId, bag: false}, code => { kept = true; return say(code); }) : await this.flow.read() ? '' : UNREAD;
+    this.turning = false; if (this.flow.closed) return false;
+    if (problem) this.page = before;
+    if (!kept) this.flow.stale(problem);
+    this.busy = false; this.flow.show(problem ? 'REJECTED' : 'READY', problem || null); return !problem;
   }
   applyInventory(state = this.live()) {
     if (!this.window) return;
@@ -160,7 +175,7 @@ export class PortableStorage {
   check() { return this.flow.check(); }
   submit(row, operation, quantity = 1) {
     const picks = picksOf(row, quantity), slot = operation === 'DEPOSIT' ? 'inventoryIndex' : 'storageIndex';
-    const storId = operation === 'DEPOSIT' ? 0 : [this.snapshot, ...(this.snapshot.extensions ?? [])].find(place => place.storage.includes(picks[0].row))?.storId ?? 0;
+    const storId = operation === 'DEPOSIT' ? 0 : this.snapshot.storId;
     return this.flow.trade({operation, storId, inputs: picks.map(pick => inputOf(pick.row, pick.quantity, slot))});
   }
   close() { this.flow.close(); }
@@ -198,7 +213,8 @@ export class PortableShop extends MerchantController {
   refresh() { return this.flow.open(); }
   submit(shop, row, operation, quantity = 1) {
     if (this.stateLoading || this.categoryLoading || operation === 'BUY' && this.categoryError) return Promise.resolve(false);
-    return this.flow.trade(operation === 'BUY' ? {operation, itemId: row.itemId, quantity}
+    const many = Array.isArray(row) && row.length > 1, one = Array.isArray(row) ? row[0] : {row, quantity};
+    return this.flow.trade(operation === 'BUY' ? {operation, ...(many ? {inputs: row.map(pick => ({itemId: pick.row.itemId, quantity: pick.quantity}))} : {itemId: one.row.itemId, quantity: one.quantity})}
       : {operation, inputs: picksOf(row, quantity).map(pick => inputOf(pick.row, pick.quantity, 'inventoryIndex'))});
   }
   close() { this.flow.close(); this.detach(); }

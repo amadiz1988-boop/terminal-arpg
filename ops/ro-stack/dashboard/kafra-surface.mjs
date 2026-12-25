@@ -18,7 +18,7 @@ const unstorable=(row,asset)=>NO_STORAGE_ITEMS.has(row.itemId)||Number(row.itemI
 export function kafraLines(snapshot,operation,display=displayItem){
   if(!snapshot?.consistent)return [];
   const deposit=operation==='DEPOSIT',seen=new Map(),line=(row,storage)=>{
-    const item=display(row),storId=storage?.storId??0,key=`${storId}:${identityKey(row)}`,nth=(seen.get(key)??0)+1;seen.set(key,nth);
+    const item=display(row),storId=storage?.storId??snapshot.storId??0,key=`${storId}:${identityKey(row)}`,nth=(seen.get(key)??0)+1;seen.set(key,nth);
     const asset=window.roAssetResolver?.resolveItemAsset?.(row),locked=deposit&&Number(row.fv??row.itemIdentity.favorite)>0,kept=deposit&&unstorable(row,asset);
     return {key:`${key}:${nth}`,item,row,storId,quantity:row.amount,group:JUNK_ITEMS.has(row.itemId)?'雜物':asset?.category==='costume'?'裝備':categories[asset?.type]??'其他',
       locked,fixed:kept||Boolean(storage&&!storage.available),unsure:false,valuable:false,ticked:false,tag:kept?'不能存倉':storId?`擴充倉 ${storId}`:''};
@@ -28,7 +28,7 @@ export function kafraLines(snapshot,operation,display=displayItem){
 }
 // The same item in the snapshot of now; `taken`: rows another line of the same command has.
 export function kafraRow(snapshot,line,operation,taken=new Set()){
-  const rows=operation==='DEPOSIT'?snapshot?.inventory:line.storId?snapshot?.extensions?.find(ext=>ext.storId===line.storId)?.storage:snapshot?.storage;
+  const rows=operation==='DEPOSIT'?snapshot?.inventory:line.storId===(snapshot?.storId??0)?snapshot?.storage:snapshot?.extensions?.find(ext=>ext.storId===line.storId)?.storage;
   const same=(rows??[]).filter(row=>!taken.has(row)&&identityKey(row)===identityKey(line.row)),index=operation==='DEPOSIT'?'inventoryIndex':'storageIndex';
   return same.find(row=>row[index]===line.row[index])??same[0]??null;
 }
@@ -59,10 +59,13 @@ export function kafraSurface(controller,manifest,{title='倉庫',quiet=false,lea
   const scene=shell.root;scene.classList.add('kafra-scene');scene.dataset.kafraImage=shownImage;
   const notice=create('p','town-service-notice');notice.id='kafraStatus';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');
   const refresh=create('button','lg-rim','核對'),check=create('button','lg-rim','檢查交易結果'),bar=create('div','kafra-state');refresh.type=check.type='button';bar.append(notice,refresh,check);
-  // G8L-287 A: per-storage usage of the main + extension storages; stays hidden while Native exports no extension storage.
-  const breakdown=create('p','kafra-storage-breakdown');
+  // G8L-287 A: one key per storage with its use, and the list shows the chosen one only (user, 12/25). Hidden while there is only the main one. The portable storage gets
+  // its page when chosen (controller.selectPage); the World Tree window has them all.
+  const breakdown=create('div','svc-chips kafra-pages');let shown=0;breakdown.setAttribute('role','group');breakdown.setAttribute('aria-label','選擇倉庫');
+  const pageOf=()=>controller.selectPage?controller.page:storages().some(s=>s.storId===shown)?shown:0;
+  const choosePage=storId=>{if(parts.WITHDRAW.queue.running||storId===pageOf())return;if(controller.selectPage)void controller.selectPage(storId);else{shown=storId;paint();}};
   const blocked=()=>controller.busy||Boolean(controller.pending)||Boolean(controller.staleSnapshot)||!controller.snapshot?.available||!controller.snapshot?.consistent||controller.state==='UNCERTAIN';
-  const storages=()=>[controller.snapshot,...(controller.snapshot.extensions??[])];
+  const storages=()=>controller.snapshot.pages??[controller.snapshot,...(controller.snapshot.extensions??[])];
   const meter=()=>{
     if(!controller.snapshot?.consistent)return {text:controller.state==='IDLE'&&controller.busy?'讀取中':'倉庫資料尚未核對',used:0,max:1};
     const used=storages().reduce((n,s)=>n+s.usedSlots,0),max=storages().reduce((n,s)=>n+s.capacity,0);return {text:`倉庫 ${used} / ${max} 格`,used,max};
@@ -80,9 +83,14 @@ export function kafraSurface(controller,manifest,{title='倉庫',quiet=false,lea
   const paint=()=>{
     const snapshot=controller.snapshot,running=parts[side].queue.running,needsCheck=!snapshot?.consistent||Boolean(controller.staleSnapshot);
     for(const [operation,{list,key}] of Object.entries(parts)){key.disabled=running&&operation!==side;list.element.hidden=operation!==side;}
-    shell.selectTab(side);parts[side].list.setReady(!blocked());if(!running){const lines=kafraLines(snapshot,side);parts[side].list.setLines(lines);askNames(lines.map(line=>line.row));}
-    breakdown.hidden=side!=='WITHDRAW'||!snapshot?.consistent||!snapshot.extensions?.length;
-    breakdown.textContent=breakdown.hidden?'':[`主倉 ${snapshot.usedSlots}/${snapshot.capacity}`,...snapshot.extensions.map(e=>`擴充倉 ${e.storId} ${e.usedSlots}/${e.capacity}`)].join('・');
+    shell.selectTab(side);parts[side].list.setReady(!blocked());if(!running){const lines=kafraLines(snapshot,side).filter(line=>side==='DEPOSIT'||line.storId===(controller.selectPage?snapshot.storId:pageOf()));parts[side].list.setLines(lines);askNames(lines.map(line=>line.row));}
+    breakdown.hidden=side!=='WITHDRAW'||!snapshot?.consistent||storages().length<2;
+    if(!breakdown.hidden){
+      const places=storages();while(breakdown.children.length>places.length)breakdown.lastChild.remove();
+      while(breakdown.children.length<places.length){const key=create('button');key.type='button';key.addEventListener('click',()=>choosePage(Number(key.dataset.storId)));breakdown.append(key);}
+      places.forEach((place,i)=>{const key=breakdown.children[i];key.dataset.storId=place.storId;key.textContent=`${place.storId?`擴充倉 ${place.storId}`:'主倉'}・${place.usedSlots}/${place.capacity}`;
+        key.setAttribute('aria-pressed',String(place.storId===pageOf()));key.disabled=running||controller.busy||Boolean(controller.pending);});
+    }
     refresh.hidden=!needsCheck;refresh.disabled=controller.busy||Boolean(controller.pending);check.hidden=!controller.pending||controller.busy;check.disabled=controller.busy;
   };
   const states={IDLE:'讀取中',READY:'',SUBMITTING:'送出中',WAITING_CONFIRMATION:'等待伺服器確認與資料更新',CONFIRMED:'',REJECTED:'交易遭拒絕',UNCERTAIN:'結果待確認，請檢查同一筆交易',CHECKING:'結果確認中',CLOSED:'交易已結案'};
