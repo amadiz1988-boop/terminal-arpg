@@ -1445,8 +1445,9 @@ function pageUncovered() {
   void Promise.resolve(heimdallMedia?.resume()).then(() => window.ServiceEntryContext?.film(true));
 }
 // G8L-211 主角橫幅（hero-card.mjs）：臉、名字、那句話；載不到就回 null，打招呼照樣用小泡泡和按鈕列
-const loadHeroCardFiles = () => Promise.all([import('./hero-card.mjs'), fetch('/hero-faces.json').then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))), import('./service-shell.mjs').then(({ loadStyle }) => loadStyle('/hero-card.css'))])
-  .then(([{ mountHeroCard }, faces]) => ({ mountHeroCard, faces }));
+const loadHeroCardFiles = () => Promise.all([import('./hero-card.mjs'), fetch('/hero-faces.json').then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))), import('./service-shell.mjs').then(({ loadStyle }) => loadStyle('/hero-card.css')),
+  fetch('/ro/data/town-faces.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({}))]) // 一般居民的臉（補圖時只換這個檔和圖，不必重啟）；抓不到就只有主角有橫幅
+  .then(([{ mountHeroCard }, faces, , town]) => ({ mountHeroCard, faces: { ...town, ...faces } }));
 const loadHeroCard = () => loadHeroCardFiles().then(({ mountHeroCard, faces }) => mountHeroCard({ faces, home: () => document.querySelector('.odin-explore') })).catch(error => { console.warn('Hero card unavailable', error); return null; });
 // G8L-211 野外的天翼主角（odin-hero-field.mjs）：第一次開沉浸時才載；之後只在舞台每格的回呼裡看，沒有自己的計時器
 const openNpcTalk = async options => (await import('./odin-npc-chat.mjs')).openNpcChat({ ...options, voiceMs: chatCapabilities?.npcChat?.voiceMs, // G8L-211 和 NPC 聊天

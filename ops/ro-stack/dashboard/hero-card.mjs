@@ -6,10 +6,10 @@ export const MOODS = Object.freeze(['calm', 'happy', 'surprise', 'shy', 'angry',
 export const TIME = Object.freeze({ enter: 900, wait: 3000, hold: 1000, fold: 320, swap: 120, grit: 700, bow: 1900, out: 300, load: 2500 }); // 毫秒：滑入、最多等放招多久、放招後停多久、收成小條、換表情、小條上用力多久、認輸停多久、滑出、圖最久等多久
 const EASE = 'cubic-bezier(.16,1,.3,1)', SPRING = 'cubic-bezier(.34,1.56,.64,1)', IN = 'cubic-bezier(.5,0,.9,.4)';
 
-// 編號（外觀 19000 起、野外主角怪 22280 起）＋表情代號 → 圖檔網址；沒有這個人回 null，沒有這個表情給平常
+// 編號（外觀 19000 起、野外主角怪 22280 起）＋表情代號 → 圖檔網址；沒有這個人回 null，沒有這個表情給平常。居民（town-faces.json）寫的是帶雜湊的檔名，換圖只換檔和名單；沒有大張
 export function portraitOf(faces, base = '/ro/client/tw-face/') {
   const key = id => (faces[id] ? String(id) : Object.keys(faces).find(k => faces[k].mob === Number(id)));
-  return (id, mood = 'calm', big = false) => { const k = key(id); return k ? `${base}${k}-${faces[k].faces[mood] ? mood : 'calm'}${big ? '-big' : ''}.webp` : null; };
+  return (id, mood = 'calm', big = false) => { const k = key(id), F = k && faces[k].faces, file = F && (F[mood] ?? F.calm); return /\.webp$/.test(file ?? '') ? base + file : k ? `${base}${k}-${faces[k].faces[mood] ? mood : 'calm'}${big ? '-big' : ''}.webp` : null; };
 }
 
 export function mountHeroCard({ home, faces, base, doc = document, win = window, time = TIME, busy = () => false }) { // busy()：斷界等全螢幕演出中，大橫幅讓路、只出小條
