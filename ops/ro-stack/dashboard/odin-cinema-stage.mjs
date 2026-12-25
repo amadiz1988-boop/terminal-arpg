@@ -17,7 +17,7 @@ import Sky from './vendor/rbl/Renderer/Effects/Sky.js';
 import SpriteRenderer from './vendor/rbl/Renderer/SpriteRenderer.js';
 import VerticalFlip from './vendor/rbl/Renderer/Effects/Shaders/VerticalFlip.js';
 import Blind from './vendor/rbl/Renderer/Effects/Shaders/Blind.js';
-import { createSky, skyLook } from './odin-sky.mjs';
+import { createSky, skyLook } from './odin-sky.mjs'; import { ownSky } from './odin-water.mjs';
 import { createFilm } from './odin-film.mjs';
 import { installDof } from './odin-dof.mjs';
 
@@ -94,7 +94,7 @@ export function installCinema({ director, lens, film: filmed = true, amount = ()
   // god view looks at the ground and is left as it was. Its haze is the map's fog colour (MapRenderer.js:610-615) where the map has one.
   const skyDome = createSky({ small: () => GraphicsSettings.performanceMode }), legacySky = Sky.render; // 照片天空：效能模式用 2048 版
   Sky.render = (gl, modelView, projection, fog, tick) => {
-    if (director().on() || skyLook().cave === true) skyDome.draw(gl, modelView, projection, tick, fog.exist ? fog.color : undefined); // 洞穴：俯瞰時中間與牆外的黑洞也透出星雲（cave-nebula）
+    if (ownSky) /* 在水裡：odin-undersea.mjs 自己畫 */; else if (director().on() || skyLook().cave === true) skyDome.draw(gl, modelView, projection, tick, fog.exist ? fog.color : undefined); // 洞穴：俯瞰時中間與牆外的黑洞也透出星雲（cave-nebula）
     else skyDome.warm(gl);
     legacySky(gl, modelView, projection, fog, tick);
   };
