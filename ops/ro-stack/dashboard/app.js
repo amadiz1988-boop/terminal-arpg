@@ -1461,6 +1461,8 @@ function loadOdinExplore() {
     odinExplore.mapLoading(odinMapLoading);
     // G8L-211 NPC 主動打招呼（odin-greet-bar.mjs）：城裡會生活的 NPC 跑來說一句話，玩家回一個表情；只在這支手機演
     void Promise.all([import('./odin-greet-bar.mjs'), loadOdinRblStage()]).then(([{ mountGreetBar }, stage]) => { if (stage?.greet) mountGreetBar({ attach: stage.greet, send: key => void globalThis.ChatEmotes?.picker?.send(key),
+      chat: { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, open: async options => (await import('./odin-npc-chat.mjs')).openNpcChat({ ...options, voiceMs: chatCapabilities?.npcChat?.voiceMs, // G8L-211 和 NPC 聊天
+        post: (body, headers) => api('/api/social/npc', { ...appCommandScope(Number(lastState?.character?.charId)), method: 'POST', headers: headers ?? { 'content-type': 'application/json' }, body: headers ? body : JSON.stringify(body) }) }) },
       allowed: () => odinExploreField?.allowed === true && !odinInRoom && !odinMapLoading && !odinRblStage?.drone?.() }); }).catch(error => console.warn('Odin greeting unavailable', error));
   }).catch(error => { odinExploreLoad = null; console.warn('Odin explore unavailable', error); });
 }
