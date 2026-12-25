@@ -106,6 +106,7 @@ function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = fals
     e.renderEntity = w.legacyRender; w.list.push(e); return e;
   };
   w.legacyRender = function () { this.paint(this); };
+  w.wear = (e, frame, down) => { EntityComposer.on = true; SpriteRenderer.size = [frame.width, frame.height]; EntityComposer.capture(e, frame, null, [0, down]); EntityComposer.on = false; }; // 頭飾：放在站的位置下面 down 點
   w.player = (o = {}) => w.add({ objecttype: 0, job: 1, tex: { name: 'p' }, paint: e => { EntityComposer.on = true; SpriteRenderer.size = [64, 128]; EntityComposer.capture(e, e.pose ?? POSE, null, [0, -35]); EntityComposer.on = false; w.put(e.tex, { y: -35, width: 100, height: 160, source: 0, row: -1 }); }, ...o });
   // 原廠鏡頭：往下看 down 度（負的＝抬頭）、轉 turn 度、離主角 25 格；at＝從鏡頭看到主角的腳是往下幾度（抬頭時主角在畫面下半部，仍然是往下看到腳）
   w.camera = Array(16).fill(0); w.look = (down, turn = 0, at = down) => {
@@ -118,7 +119,7 @@ function world({ sun = [-0.5, -0.707, -0.5], lamps = [], env = null, fail = fals
   w.above = ([x, z], b, ground = 0) => { const m = w.camera, view = (px, py, pz, up = 0) => [1, 2].map(k => m[k] * px + m[k + 4] * py + m[k + 8] * pz + m[k + 12] + (k === 1 ? up : 0)), [y0, z0] = view(100.5, ground - 0.2, 100.5, b), [y1, z1] = view(x, w.ground(x, z), z); return (y1 / z1 - y0 / z0) * z0; };
   const textures = w.textures = { index: 'I', rgba: 'R', palettes: 'P', indexSize: 2048 }; // still：沒變就沿用上一張遮罩（FPS-4 f）；其他測試每格換一張圖集＝每格都重畫，照舊逐格看內容
   w.shadow = install({ gl, WebGL: { createShaderProgram: () => { if (fail) throw new Error('compile'); return { uniform: { uK: 'uK' } }; } }, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas: { textures }, SpriteRenderer, Altitude,
-    Camera: { modelView: w.camera, direction: 0 }, hero: () => w.hero ?? w.list[0], light: w.light, amount, now: () => w.t });
+    Camera: { modelView: w.camera, direction: 0 }, hero: () => w.hero ?? w.list[0], light: w.light, amount, now: () => w.t, step: e => w.step?.(e) });
   w.pane = () => { const { prepare } = PostProcess, from = calls.length; PostProcess.prepare = () => {}; try { EffectManager.render(gl, 'mv2', 'pj2', null, 0, true); EntityManager.render(gl, 'mv2', 'pj2', null, false); } finally { PostProcess.prepare = prepare; } return calls.slice(from); }; // 沉浸多畫的那一格（odin-hunt-stage.mjs second：自己的 prepare、自己的鏡頭）
   w.frame = (ms = 16) => { w.t += ms; if (!w.still) textures.index = {}; const from = calls.length; PostProcess.prepare(gl); EffectManager.render(gl, 'mv', 'pj', null, 0, true); EntityManager.render(gl, 'mv', 'pj', null, false); EffectManager.render(gl, 'mv', 'pj', null, 0, false); EntityManager.render(gl, 'mv', 'pj', null, true); return calls.slice(from); };
   w.free = () => Ground.free(gl);
@@ -410,6 +411,34 @@ function shapeRules(of = shapeOf) {
 }
 void test('R-trim：每張圖四橫條，有東西的點都在裡面、算一次大家共用', () => shapeRules());
 for (const [name, rule] of Object.entries(STILL_RULES)) void test('FPS-4 f：' + name, () => rule(installActorShadow));
+
+// ---- 走路時腳底和影子的距離（使用者 12/25 iPhone 錄影：站著貼地、一走就浮；第二次報）----
+// 數字的出處：官方頭飾背對鏡頭時整張挪到腳底下（玫瑰 1999 走路背面離身體定點 239 點、眼鏡 3 是 240.5、口罩 91 是 309.5；1/35 格一點）；走路時身體圖的底上下動 8～13 點（盜賊女 17）；走一格 150 毫秒（原廠預設）
+const FACE_ITEM = { width: 32, height: 16, originalWidth: 12, originalHeight: 10 }, AWAY = [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]];
+// 走一步照原廠：同一格先被影子叫過，畫人時就不再走（odin-actor-view.mjs step／first）
+function walker(install, { hat = 239, fps = 60, hill = 0, mob = false } = {}) {
+  const w = world({ install }), stepped = new Set(), bottoms = [-8, -10, -13, -10]; w.look(20, 0, 28); if (hill) w.ground = (x, z) => -hill * (z - 100.5);
+  const e = mob ? w.add() : w.player(), paint = e.paint; let go = null, walked = 0, drawn = null;
+  const low = () => (e.action === ACTION.WALK ? bottoms[Math.floor(walked * 4) % 4] : -8);
+  w.step = o => { if (stepped.has(o)) return; stepped.add(o); if (go) { o.position[0] += go[0]; o.position[1] += go[1]; walked += Math.hypot(...go); o.position[2] = -w.ground(o.position[0] + 0.5, o.position[1] + 0.5); } };
+  e.paint = o => { w.step(o); stepped.clear(); o.boundingRect = { x1: -20, x2: 20, y1: 70, y2: low() }; o.pose = { ...POSE, originalHeight: 70 - 2 * low() }; if (!mob && hat) w.wear(o, FACE_ITEM, hat); paint(o); drawn = [...o.position]; };
+  return { w, e, move(v) { go = v && v.map(q => q * 1000 / 150 / fps / Math.hypot(...v)); e.action = v ? ACTION.WALK : ACTION.IDLE; e.walk = { total: v ? 8 : 0 }; if (v) e.direction = AWAY.findIndex(q => q[0] === v[0] && q[1] === v[1]); },
+    // 這一格畫出來的：圈心在畫面上比「這一格的鞋底」低幾格（＋＝掉在腳下面）、離人真正站的地方左右幾格
+    frame() { const f = w.rows(w.frame(1000 / fps)).find(q => q.kind === 4); if (!f) return null; const [x, , h] = drawn, z = drawn[1], m = w.camera, v = (px, py, pz, up = 0) => [1, 2].map(k => m[k] * px + m[k + 4] * py + m[k + 8] * pz + m[k + 12] + (k === 1 ? up : 0)), [y0, z0] = v(x + 0.5, -h - 0.2, z + 0.5, low() / 35), [y1, z1] = v(f.at[0], w.ground(f.at[0], f.at[1]), f.at[1]); return { gap: -(y1 / z1 - y0 / z0) * z0, side: f.at[0] - x - 0.5 }; } };
+}
+const WALK_RULES = {
+  '走八個方向、每秒 60 和 30 格、上下坡、戴著背面會挪到腳下的頭飾：影子都在腳下，和站著一樣，左右不拖在後面'(install) {
+    for (const fps of [60, 30]) for (const hill of [0, 0.3, -0.3]) for (const mob of [false, true]) for (const way of AWAY) {
+      const p = walker(install, { fps, hill, mob }); p.frame(); p.frame(); const stand = p.frame().gap; assert.ok(stand < 0 && stand > -0.25, `站著 ${stand}`); p.move(way); p.frame(); p.frame();
+      for (let i = 0; i < 40; i++) { const { gap, side } = p.frame(), at = `${mob ? '怪' : '人'} 每秒 ${fps} 格 坡 ${hill} 往 ${way} 第 ${i} 格`; assert.ok(gap < 0.08 && gap > -0.3, `${at}：影子掉到鞋底下 ${gap.toFixed(3)} 格`); assert.ok(Math.abs(side) < 0.02, `${at}：偏 ${side.toFixed(3)} 格`); }
+      p.move(null); p.frame(); const stop = p.frame(); assert.ok(Math.abs(stop.gap - stand) < 0.06 && Math.abs(stop.side) < 0.02, `停下 ${stop.gap}`);
+    }
+  },
+  '站著：頭飾挪到腳底下多遠都不影響影子站的地方'(install) {
+    const at = hat => { const p = walker(install, { hat }); p.frame(); p.frame(); return p.frame().gap; }, bare = at(0); for (const hat of [239, 240.5, 309.5]) near(at(hat), bare, 1e-6);
+  },
+};
+for (const [name, rule] of Object.entries(WALK_RULES)) void test('走路接地：' + name, () => rule(installActorShadow));
 const load = (from, to) => { assert.equal(SOURCE.split(from).length, 2, '變異錨點 ' + from); return import('data:text/javascript;base64,' + Buffer.from(SOURCE.replace(from, () => to)).toString('base64')); };
 const SOURCE = readFileSync(new URL('../ops/ro-stack/dashboard/odin-actor-shadow.mjs', import.meta.url), 'utf8').replaceAll('\r\n', '\n').replace(/from '\.\/([\w-]+\.mjs)'/g, (_, file) => 'from ' + JSON.stringify(new URL('../ops/ro-stack/dashboard/' + file, import.meta.url).href));
 for (const [name, from, to, hit] of [
@@ -418,6 +447,8 @@ for (const [name, from, to, hit] of [
 ]) void test('改壞也抓得到（FPS-4 f）：' + name, async () => {
   assert.equal(SOURCE.split(from).length, 2, '變異錨點 ' + from); const mod = await import('data:text/javascript;base64,' + Buffer.from(SOURCE.replace(from, () => to)).toString('base64')); const [, rule] = Object.entries(STILL_RULES).find(([k]) => k.startsWith(hit)); assert.throws(() => rule(mod.installActorShadow), assert.AssertionError);
 });
+for (const [name, from, to, hit] of [['腳底又照整個外框（含頭飾）算', '(q.y2 < Infinity ? Math.max(q.y2, b) : b) * ky', 'b * ky', '站著'], ['腳底又照整個外框（含頭飾）算', '(q.y2 < Infinity ? Math.max(q.y2, b) : b) * ky', 'b * ky', '走八'], ['影子又慢人一格', 'if (cast[i]?.e.walk?.total) step(cast[i].e);', ';', '走八']])
+  void test('改壞也抓得到（走路接地）：' + name + '：' + hit, async () => { const bad = await load(from, to), [, rule] = Object.entries(WALK_RULES).find(([k]) => k.startsWith(hit)); assert.throws(() => rule(bad.installActorShadow), { code: 'ERR_ASSERTION' }); });
 for (const [name, from, to] of [['柔邊沒留', 'l -= soft; r += soft;', ''], ['往上的柔邊沒留', 't += soft;', ''], ['遠的那頭柔邊少算', '(t + 0.076) / 2.8', '0'], ['內插那一點沒留', 'edge = 1.42 * S / A.res', 'edge = 0'], ['腳底收窄沒算', 'Math.min(l, l * w.narrow) - edge, Math.max(r, r * w.narrow) + edge', 'l - edge, r + edge'], ['左右翻沒算', 'x + Math.min(c * a0, c * a1) + Math.min(n * b0, n * b1), x + Math.max(c * a0, c * a1) + Math.max(n * b0, n * b1)', 'x + c * a0 + Math.min(n * b0, n * b1), x + c * a1 + Math.max(n * b0, n * b1)'], ['轉的方向反了', 'q = -lay[j + 10] * Math.PI / 180', 'q = lay[j + 10] * Math.PI / 180'],
   ['少看一條', 'o < s.length; o += 4) {\n        const a0', 'o < s.length - 4; o += 4) {\n        const a0'], ['別人的那半格沒補', 'ground[slot[k] * CELL + 6] |= side << 1; return; }', 'return; }'], ['兩半弄反', 'side |= 1;', 'side |= 2;'], ['腳下那圈沒算', 'for (const k of [1, 0.72]) shadowCells(', 'for (const k of [1, 0.72]) if (!w.cast) shadowCells('], ['外框以外的也貼', 'if (!framed(who, i, j)) return;', ''], ['整格都貼（沒省）', ...WHOLE]])
   void test('改壞也抓得到（R-trim）：' + name, async () => { const whole = (await load(...WHOLE)).installActorShadow, bad = await load(from, to); assert.throws(() => halfRules(bad.installActorShadow, whole), { code: 'ERR_ASSERTION' }); });
