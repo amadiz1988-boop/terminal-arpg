@@ -142,8 +142,9 @@ button.trade-star[aria-pressed='true']::before { background: var(--lg-ink); opac
 .kafra-state:not(:has(> :not([hidden]))) { display: none; }
 .kafra-state .town-service-notice { flex: 1; margin: 0; padding: 9px 12px; border-radius: var(--lg-r-field); background: var(--lg-field); color: var(--lg-ink); font: 600 14px/1.45 system-ui, sans-serif; }
 #game .svc .kafra-state button { position: relative; flex: none; min-height: 40px; padding: 0 16px; background: var(--lg-field); font-weight: 700; }
-.kafra-storage-breakdown { margin: 0 8px; color: var(--lg-ink-soft); font-size: 12px; }
-.kafra-storage-breakdown:empty { display: none; }
+.kafra-pages:not([hidden]) { display: flex; gap: 6px; overflow-x: auto; }
+#game .svc .kafra-pages button { flex: none; min-height: 40px; padding: 0 14px; border-radius: 14px; background: var(--lg-field); font-size: 13px; font-weight: 700; }
+#game .svc .kafra-pages button[aria-pressed='true'] { background: var(--svc-lit); }
 /* G8L-197 bounded travel overlay for 「回世界樹」 and off-hub 轉蛋; below the arrival toast (1300). */
 .world-tree-travel-overlay { position: fixed; inset: 0; z-index: 1250; display: grid; place-items: center; background: rgb(0 0 0 / 72%); color: #fff; touch-action: none; }
 .world-tree-travel-overlay[hidden] { display: none; }
