@@ -555,7 +555,7 @@
         }
       },
       "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1",
-      "statePrecondition": "runtime resident, fd=0, character alive; native rAthena pc_useitem remains authoritative for item usability, map/state restrictions and cooldowns"
+      "statePrecondition": "runtime resident, fd=0, character alive; native rAthena pc_useitem remains authoritative for item usability, map/state restrictions and cooldowns; a box (item_db Container) answers result_json {got:[[itemId,amount],...]}"
     },
     {"action": "refine_ten", "category": "item", "dispatcher": "process_refine_ten", "enqueueAdmitted": true, "strictUnknownFields": true, "payload": {"required": {}, "optional": {}}, "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1", "statePrecondition": "resident, fd=0, alive, PERSISTENT_IDLE, no service or NPC interaction in progress (else invalid_transition); in g8l_hub with the World Tree smith available (else REFINE_SERVICE_INVALID); 30 seconds since the last one by the server clock, a character variable (else REFINE_TEN_COOLDOWN); at least one worn item that can be refined, is not rental and is below +10 (else REFINE_TEN_NOTHING); a refusal saves nothing; view admission leaves revision and active intent untouched; CONFIRMED result_json {operation,status,items:[[inventoryIndex,itemId,before,after]],readyAt}"},
     {"action": "item_lock", "category": "item", "dispatcher": "process_item_lock", "enqueueAdmitted": true, "strictUnknownFields": true, "payload": {"required": {"itemId": "unsigned_integer", "inventoryIndex": "integer", "locked": "boolean"}, "optional": {}}, "ownerPrecondition": "control_owner=SERVER_AGENT, ownership_state=SERVER_AGENT, agent_enabled=1", "statePrecondition": "resident sd!=nullptr fd=0, alive (else invalid_transition); the bag slot holds itemId (else item_not_found); locked is the state wanted, not a toggle, so a resend changes nothing; view admission leaves revision and active intent untouched; allowed while farming, supplying or in a service; the new state is the slot's fv in the inventory push"},
@@ -684,9 +684,12 @@
         "required": {
           "serviceKind": "string"
         },
-        "optional": {}
+        "optional": {
+          "storId": "unsigned_integer",
+          "bag": "boolean"
+        }
       },
-      "statePrecondition": "resident sd!=nullptr fd=0 (else invalid_transition); serviceKind KAFRA or MERCHANT; pa_field_supply on (PORTABLE_SERVICE_OFF), alive (SERVICE_CHARACTER_DEAD), not changing map (PORTABLE_MAP_CHANGING), no service, NPC or supply journey (PORTABLE_BUSY), KAFRA: no storage being saved or loaded (STORAGE_NOT_READY); any map, also while hunting; view admission leaves revision and active intent untouched; CONFIRMED then pushes the service snapshot of that kind; nothing moves"
+      "statePrecondition": "resident sd!=nullptr fd=0 (else invalid_transition); serviceKind KAFRA or MERCHANT; pa_field_supply on (PORTABLE_SERVICE_OFF), alive (SERVICE_CHARACTER_DEAD), not changing map (PORTABLE_MAP_CHANGING), no service, NPC or supply journey (PORTABLE_BUSY), KAFRA: no storage being saved or loaded (STORAGE_NOT_READY); any map, also while hunting; view admission leaves revision and active intent untouched; storId (KAFRA, 0-8, 0 when left out; an extension that does not exist: STORAGE_NOT_READY) is the one storage shown, bag false (only with storId) leaves the bag out; CONFIRMED then pushes the service snapshot of that kind; nothing moves"
     },
     {
       "action": "portable_transact",
@@ -705,7 +708,7 @@
           "inputs": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 50,
+            "maxItems": 100,
             "items": {
               "required": {
                 "itemId": "unsigned_integer",
@@ -720,7 +723,7 @@
           }
         }
       },
-      "statePrecondition": "as portable_open; operation DEPOSIT or WITHDRAW (storId 0-8 and inputs), SELL (inputs) or BUY (itemId and quantity), nothing else (else invalid_payload); inputs: 1-50 different slots, inventoryIndex (WITHDRAW: storageIndex), itemIdentity required for an item that does not stack; no generation is asked: each slot must still hold what the line names; SELL all together or not at all; DEPOSIT and WITHDRAW in order up to the first that cannot (CONFIRMED with lines and stoppedAt, REJECTED when none moved); an extension not in memory is loaded first (ACCEPTED STORAGE_LOADING, nothing moved, REJECTED when it does not come or the character leaves)"
+      "statePrecondition": "as portable_open; operation DEPOSIT or WITHDRAW (storId 0-8 and inputs), SELL (inputs) or BUY (itemId and quantity, or inputs of itemId and quantity), nothing else (else invalid_payload); inputs: 1-100 different slots, inventoryIndex (WITHDRAW: storageIndex), itemIdentity required for an item that does not stack; no generation is asked: each slot must still hold what the line names; SELL and BUY all together or not at all; DEPOSIT and WITHDRAW in order up to the first that cannot (CONFIRMED with lines and stoppedAt, REJECTED when none moved); an extension not in memory is loaded first (ACCEPTED STORAGE_LOADING, nothing moved, REJECTED when it does not come or the character leaves)"
     },
     {
       "action": "service_shop_buy",
@@ -731,13 +734,26 @@
       "payload": {
         "required": {
           "npcName": "string",
-          "targetMap": "string",
-          "itemId": "unsigned_integer",
-          "quantity": "integer"
+          "targetMap": "string"
         },
-        "optional": {}
+        "optional": {
+          "itemId": "unsigned_integer",
+          "quantity": "integer",
+          "inputs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "required": {
+                "itemId": "unsigned_integer",
+                "quantity": "integer"
+              },
+              "optional": {}
+            }
+          }
+        }
       },
-      "statePrecondition": "runtime resident, fd=0, service not active, agent_mode=PERSISTENT_IDLE"
+      "statePrecondition": "runtime resident, fd=0, service not active, agent_mode=PERSISTENT_IDLE; exactly one of the single line (itemId and quantity together) or inputs (1-100 lines, bought all together or not at all), else invalid_payload"
     },
     {
       "action": "service_shop_sell",
@@ -758,7 +774,7 @@
           "inputs": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 50,
+            "maxItems": 100,
             "items": {
               "required": {
                 "inventoryIndex": "integer",
@@ -770,7 +786,7 @@
           }
         }
       },
-      "statePrecondition": "runtime resident, fd=0, service not active, agent_mode=PERSISTENT_IDLE; exactly one of the single line (itemId, quantity and inventoryIndex together) or inputs (1-50 different slots, sold all together or not at all), else invalid_payload; a locked slot is ITEM_LOCKED"
+      "statePrecondition": "runtime resident, fd=0, service not active, agent_mode=PERSISTENT_IDLE; exactly one of the single line (itemId, quantity and inventoryIndex together) or inputs (1-100 different slots, sold all together or not at all), else invalid_payload; a locked slot is ITEM_LOCKED"
     },
     {
       "action": "service_refine_item",
@@ -849,7 +865,7 @@
           "inputs": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 50,
+            "maxItems": 100,
             "items": {
               "required": {
                 "inventoryIndex": "integer",
@@ -861,7 +877,7 @@
           }
         }
       },
-      "statePrecondition": "authenticated owner, resident fd=0, PERSISTENT_IDLE, exact inventory and account storage identity, rAthena Kafra admission; exactly one of the single line (itemId, quantity, inventoryIndex and itemIdentity together) or inputs (1-50 different slots, moved in order up to the first that cannot: CONFIRMED with lines and stoppedAt, REJECTED when none moved), else invalid_payload"
+      "statePrecondition": "authenticated owner, resident fd=0, PERSISTENT_IDLE, exact inventory and account storage identity, rAthena Kafra admission; exactly one of the single line (itemId, quantity, inventoryIndex and itemIdentity together) or inputs (1-100 different slots, moved in order up to the first that cannot: CONFIRMED with lines and stoppedAt, REJECTED when none moved), else invalid_payload"
     },
     {
       "action": "service_storage_withdraw",
@@ -888,7 +904,7 @@
           "inputs": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 50,
+            "maxItems": 100,
             "items": {
               "required": {
                 "storageIndex": "integer",
@@ -900,7 +916,7 @@
           }
         }
       },
-      "statePrecondition": "authenticated owner, resident fd=0, PERSISTENT_IDLE, exact account storage identity and native inventory capacity; exactly one of the single line (itemId, quantity, storageIndex and itemIdentity together) or inputs (1-50 different slots, moved in order up to the first that cannot: CONFIRMED with lines and stoppedAt, REJECTED when none moved), else invalid_payload"
+      "statePrecondition": "authenticated owner, resident fd=0, PERSISTENT_IDLE, exact account storage identity and native inventory capacity; exactly one of the single line (itemId, quantity, storageIndex and itemIdentity together) or inputs (1-100 different slots, moved in order up to the first that cannot: CONFIRMED with lines and stoppedAt, REJECTED when none moved), else invalid_payload"
     },
     {
       "action": "auction_cancel",

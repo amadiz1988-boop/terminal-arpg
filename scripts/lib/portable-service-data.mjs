@@ -17,7 +17,7 @@ export function compactRow(slot, amount, v) {
 export const wireBytes = body => Buffer.byteLength(JSON.stringify(body));
 export const received = body => expandServiceBody(JSON.parse(JSON.stringify(body)));
 // The world's rows from Native's: the real 407 slots and 89 bag rows of 150075, or made ones: fullRow is a slot with
-// everything on it, every field at the end of its type (no game has that); richRow the same with numbers as long as the game's own get.
+// everything on it, the ids and numbers at the end of their type and the small fields at the game's own most; richRow the same with numbers as long as the game's own get.
 const rowsOf = (list, slot) => list.map(row => { const {amount, itemId, itemIdentity} = itemRow(row, slot); return {[slot]: row[0], itemId, amount, identity: itemIdentity, unique: itemIdentity.uniqueId, equipMask: itemIdentity.equip, fv: itemIdentity.favorite}; });
 export function real407() { const data = JSON.parse(fs.readFileSync(new URL('../fixtures/portable-storage-407.json', import.meta.url), 'utf8')); return {storage: rowsOf(data.storage, 'storageIndex'), bag: rowsOf(data.bag, 'inventoryIndex')}; }
 export const fullRow = (slot, itemId = 4294967295, n = slot) => [slot, itemId, 1, 4294967295, String(18446744073709551615n - BigInt(n)), 0, 1, 20, 1, [4294967295, 4294967295, 4294967295, 4294967295],

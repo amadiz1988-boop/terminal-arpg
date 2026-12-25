@@ -34,7 +34,7 @@ test('the real storage of 12/25: as the older Native sent it, it does not fit on
   console.log('MEASURE', JSON.stringify({beforeBytes: wireBytes(before.body('KAFRA')), afterBytes: wireBytes(after.body('KAFRA')), pageOnlyBytes: wireBytes(after.body('KAFRA', {page: 1, bag: false}))}));
 });
 
-// Every field at the end of its type still fits; with numbers as long as the game's own get there is a quarter to spare, for what is added later.
+// The longest a slot can be still fits (Native's own count: test-service-window-wire.py P4); with numbers as long as the game's own get there is a quarter to spare, for what is added later.
 test('the most a page can be fits: 600 slots and 200 rows of bag, every field at its longest', () => {
   for (const [kind, make, most] of [['KAFRA', fullRow, 1], ['KAFRA', richRow, 0.75], ['MERCHANT', fullRow, 0.75]]) {
     const name = `${kind} ${make.name}`, world = portableWorld({paged: true, bag: fullRows(200, 'inventoryIndex', undefined, make), pages: {0: fullRows(600, 'storageIndex', undefined, make)}});
@@ -78,6 +78,18 @@ test('one storage at a time: the first comes with the bag, the next one when it 
   const line = kafraLines(view.snapshot, 'WITHDRAW', row => row)[0]; assert.deepEqual([line.storId, line.tag, kafraRow(view.snapshot, line, 'WITHDRAW')], [1, '擴充倉 1', view.snapshot.storage[0]]);
   await view.submit(view.snapshot.storage[0], 'WITHDRAW', 25); await flush(); assert.deepEqual([view.state, seen.posts.at(-1).storId, view.snapshot.storage.length, view.snapshot.storId], ['CONFIRMED', 1, 0, 1]);
   assert.equal(await view.selectPage(2), true); assert.equal(view.snapshot.storage.length, 600);
+});
+
+test('the bag changes while the page turns (the hunt goes on): the old bag beside the new page moves nothing wrong, and the page opens again', async () => {
+  const {view, seen, w, o, loot} = rig('KAFRA', {world: {paged: true}}); await view.open(); await flush(); const swords = () => [...w.bag, ...w.storage].filter(row => row.itemId === 1201).map(row => row.unique);
+  // Slot 4 held sword 71; when the answer to the page comes it holds another sword, 99.
+  o.reply = (action, payload) => { if (action === 'portable_open' && payload.bag === false) { w.bag.splice(w.bag.findIndex(row => row.inventoryIndex === 4), 1); loot({inventoryIndex: 4, itemId: 1201, amount: 1, unique: '99'}); } };
+  assert.equal(await view.selectPage(1), true); await flush(); const sword = () => view.snapshot.inventory.find(row => row.inventoryIndex === 4);
+  assert.deepEqual([view.snapshot.storId, sword().itemIdentity.uniqueId], [1, '71'], 'the page shows the piece it knew');
+  await view.submit(sword(), 'DEPOSIT', 1); await flush();
+  assert.equal(seen.posts.at(-2).inputs[0].itemIdentity.uniqueId, '71', 'Native is told which piece was meant'); assert.deepEqual([view.state, view.staleSnapshot, swords()], ['REJECTED', null, ['99']], 'refused; the other sword is where it was');
+  assert.deepEqual(seen.posts.at(-1), {serviceKind: 'KAFRA', storId: 1}, 'opened again by itself, the bag with it'); assert.deepEqual([view.snapshot.storId, sword().itemIdentity.uniqueId], [1, '99']);
+  await view.submit(sword(), 'DEPOSIT', 1); await flush(); assert.deepEqual([view.state, w.storage.at(-1).unique, swords()], ['CONFIRMED', '99', ['99']]);
 });
 
 test('a page that Native does not give now: the one on screen stays and can be used', async () => {
