@@ -130,6 +130,8 @@ export function merchantSurface(controller,{mode:first='buy',title='商人',quie
     // Frozen UI has one shop. Do not invent a shop picker or silently choose one.
     shop=snapshot?.available&&snapshot?.shops?.length===1?snapshot.shops[0]:null;
     for(const row of shop?.buy??[])if(cart.has(row.itemId))cart.get(row.itemId).row=row; // the offer and price of now
+    if(state!=='IDLE'&&state!=='READY'&&state!=='CONFIRMED'&&!buying.running)told='';
+    buying.step();if(buying.running)scene.dataset.state='WAITING_CONFIRMATION'; // several kinds are one purchase on screen; before the keys below ask whether it still runs
     shell.setPlate(shop?.displayName??shop?.npcName??'');
     retry.hidden=!controller.categoryError;retry.disabled=pending()||loading();
     for(const tab of shell.nav.children)tab.disabled=pending()||buying.running;
@@ -141,8 +143,6 @@ export function merchantSurface(controller,{mode:first='buy',title='商人',quie
       button.addEventListener('click',()=>{chosen=null;told='';void controller.selectCategory(category.id);});
       return button;
     }));}
-    if(state!=='IDLE'&&state!=='READY'&&state!=='CONFIRMED'&&!buying.running)told='';
-    buying.step();if(buying.running)scene.dataset.state='WAITING_CONFIRMATION'; // several kinds are one purchase on screen
     paintParts();paint();sale.update();
     // Keep the selected category visible in the swipe row without moving the page.
     const active=mode==='buy'&&categories.querySelector('[aria-selected="true"]');

@@ -18,6 +18,7 @@ const MUTANTS = [
   ['one stack has no end', SHOP, 'STACK_MAX-(owned.get(row.itemId)??0)', 'Infinity'],
   ['no reason is said', SHOP, "told=wanted>quantity?", "told=false?"],
   ['what was paid stays in the list', SHOP, "if(detail.operation==='BUY')for", 'if(false)for'],
+  ['the keys stay locked after a purchase', SHOP, 'tab.disabled=pending()||buying.running;', 'tab.disabled=pending()||buying.running||buying.done>0;'],
   ['a batch is sent kind by kind', SHOP, 'most:()=>controller.snapshot?.buyBatchMax,', ''],
   ['three swords in one row', SHOP, 'left-=row.maxQuantityPerCommand)parts.push({offer:row,item:displayItem(row),unitPrice:row.unitPrice,quantity:Math.min(left,row.maxQuantityPerCommand)})', 'left=0)parts.push({offer:row,item:displayItem(row),unitPrice:row.unitPrice,quantity:left})'],
   ['another group empties the list', SHOP, "chosen=null;told='';void controller.selectCategory(category.id);", "chosen=null;cart.clear();void controller.selectCategory(category.id);"],

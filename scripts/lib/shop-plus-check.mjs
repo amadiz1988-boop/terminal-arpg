@@ -95,6 +95,7 @@ export async function runShopPlusChecks({transform = (_p, text) => text, viewpor
     // An old server takes one kind per command: one after another, and the paid amounts leave the list.
     await buy.tap(); await confirmed(4); assert.deepEqual((await sent()).map(s => [s.operation, s.many, ...s.lines]), [['BUY', false, [501, 250]], ['BUY', false, [1201, 1]], ['BUY', false, [1201, 1]], ['BUY', false, [1202, 1]]]);
     await page.waitForFunction(() => /買好了/.test(document.querySelector('#merchantStatus').textContent)); assert.match(await text('#merchantStatus'), /買好了 253 件，花了 12,800 Zeny/); assert.match(await text('.town-service-foot'), /還沒選/); assert.equal(await page.locator('.town-service-trade-row[data-chosen]').count(), 0);
+    assert.ok(await page.getByRole('tab', {name: '販賣', exact: true}).isEnabled() && await page.locator('[data-category="popular"]').isEnabled(), 'bought: the other keys answer at once');
     // A new one takes all kinds at once.
     await mount({batch: 50}); await more(501).tap(); await more(502).tap(); await page.evaluate(() => window.controller.selectCategory('weapons')); await more(1201).tap(); await more(1201).tap(); await buy.tap(); await confirmed(1);
     assert.deepEqual(await sent(), [{operation: 'BUY', many: true, lines: [[501, 1], [502, 1], [1201, 1], [1201, 1]]}]); assert.match(await text('.town-service-foot'), /還沒選/);
