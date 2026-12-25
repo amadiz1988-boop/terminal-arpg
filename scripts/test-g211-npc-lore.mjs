@@ -56,6 +56,7 @@ void test('★把自己講成別人：退回重寫；「我是○○」和提到
   const p = people.find(v => v.name === '麥克斯明'), q = people.find(v => v.name === '回收專員'), rule = { most: 40, p, team: [p, q], all: people, check: () => '', past: new Set() };
   for (const s of ['麥克斯明嘴裡唸著麻煩死了，還是跟回收專員一起把長椅搬進屋簷下。', '我是麥克斯明，麥克斯明最怕麻煩']) assert.match(wrongIn(s, rule), /不要叫自己的名字/);
   for (const s of ['我嘴裡唸著麻煩死了，還是跟回收專員一起搬長椅', '你好你好，我是麥克斯明', '我叫麥克斯明，記住了']) assert.equal(wrongIn(s, rule), '', s);
+  assert.equal(wrongIn('這句話沒問題喔', { ...rule, check: () => 'fallback' }), '不能這樣說');
   let bad = 0; const w = await rig({ answer: (m, news, good) => { if (news) return null; const v = JSON.parse(good(m[1].content)); if (m.length === 2) for (const [name, r] of Object.entries(v.people)) { bad++; r.days[0] = `${name}今天搬了一個很重的箱子`; } return JSON.stringify(v); } }), v = await w.lore.refresh();
   assert.ok(bad > 0); assert.match(w.asked.find(m => m.length > 2).at(-1).content, /不要叫自己的名字/); for (const r of Object.values(v.people)) { assert.equal(r.days[0].ai, r.name !== '迷你貓', r.name); assert.ok(!r.days[0].text.includes(r.name)); } w.end();
 });

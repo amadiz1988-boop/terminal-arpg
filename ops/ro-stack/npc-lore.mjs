@@ -42,7 +42,8 @@ export function planDay({ day, people, data, where, used = {}, news = [] }) {
 export function wrongIn(text, { most, p, team, all, check, past }) { // 回傳哪裡不行，'' ＝可以
   const s = String(text ?? ''), n = [...s].length; if (n < 4) return '太短'; if (n > most) return `${n} 字，最多 ${most}`; if (past.has(s)) return '最近說過一樣的';
   if (WHEN.test(s)) return '不能提今天以外的時間'; if (NUMBER.test(s) || hard(s)) return '提到不該提的'; const other = all.find(q => q !== p && !team.includes(q) && s.includes(q.name)); if (other) return `不能提到${other.name}`;
-  if (s.replace(/我[是叫]/g, '\n').replaceAll(`\n${p.name}`, '').includes(p.name)) return '要用「我」講自己，不要叫自己的名字'; return check(s) // 15 位的人設都沒有用名字自稱的；「我是○○」可以 ? '不能這樣說' : '';
+  // 15 位的人設都沒有用名字自稱的；「我是○○」可以
+  if (s.replace(/我[是叫]/g, '\n').replaceAll(`\n${p.name}`, '').includes(p.name)) return '要用「我」講自己，不要叫自己的名字'; return check(s) ? '不能這樣說' : '';
 }
 const SYSTEM = `妳替一個奇幻小鎮的居民寫「今天的見聞」。這些人從各自的世界順著世界樹的樹根走到這裡，對這個世界和冒險者說的外面的事都是外地人，常常聽不太懂。
 規則：
