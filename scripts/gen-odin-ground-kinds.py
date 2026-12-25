@@ -81,6 +81,7 @@ def average(file):
 # 名字說得清楚的照名字；其餘照平均色（韓文檔名多半只有「地圖名＋編號」）。先寫的先比
 KEYS = [
     (NONE, ('물', '바다', '용암', 'water', 'lava', '하늘', 'backside', 'black', 'jt_campf')),  # jt_campf：世界樹（splendide）草地裡的土步道，顏色像沙
+    (NONE, ('일본바닥', 'moc_성내', 'las_city_bot', '라헬마을바닥', 'ecl_flower', 'dadami', 'xmas-s5')),  # 顏色像沙但不是沙（12/25 逐張看過）：天津町與崑崙的枯草地和石頭、夢羅克城內石板、起司城黃地、拉赫城內石板、花、榻榻米、圖案。平均色和真的沙重疊，收緊顏色分不開，只能認名字
     (SNOW, ('눈바닥', '눈길', 'snow', '얼음', '빙판')),
     (NONE, ('절벽', '도시', '돌', '바위', '벽', '계단', '타일', '보도', '블럭', '블록', '대리석', '도로', 'stone', 'rock', 'brick', 'tile', 'block', 'stair', 'road', 'wall', 'prt_y_bot', 'prt_ch_', 'pryd', 'bath')),
     (NONE, ('초원', '잔디', '풀', '숲', 'grass')),
