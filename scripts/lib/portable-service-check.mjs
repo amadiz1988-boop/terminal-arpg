@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {createFixture} from '../world-tree-browser-fixture.mjs';
-import {portableWorld, received, CID, AID} from './portable-service-data.mjs';
+import {portableWorld, received, real407, fullRows, CID, AID} from './portable-service-data.mjs';
+import {portableBig} from './portable-live-check.mjs';
 import {createServiceSnapshots} from '../../ops/ro-stack/persistent-agent/service-snapshots.mjs';
 import {portablePayload, portableWindow} from '../../ops/ro-stack/persistent-agent/portable-window.mjs';
 import {projectMerchantCategory} from '../../ops/ro-stack/merchant-category-projection.mjs';
@@ -102,6 +103,13 @@ export async function runPortableChecks({transform = (_p, text) => text, shotDir
     assert.deepEqual([...new Set(posts.map(p => p.action))].sort(), ['portable_open', 'portable_transact']); assert.ok(posts.every(p => p.payload));
     const since = sent.slice(mark); assert.deepEqual(since.filter(line => !line.includes('/rainbow-bridge/') /* the page's own idle preload after login */ && /\.(mp4|webm|mp3|ogg|wav)$|service_entry|\/api\/(kafra|merchant)$/.test(line)), [], 'no film, no music, no World Tree window');
     out.reads = since.filter(line => line === 'GET /api/portable').length; assert.ok(out.reads <= posts.length * 2, `${out.reads} reads for ${posts.length} commands`); out.posts = posts.length;
+    // The release's own check with a big character, against a big one: 407 slots, a second storage, 100 pieces stored, taken and sold in one command each. A small one fails it.
+    if (paged) {
+      const swords = fullRows(100, 'inventoryIndex', 1201); for (const row of swords) row.identity = {...row.identity, bound: 0, equipSwitch: 0, expireTime: 0};
+      await assert.rejects(portableBig(page), /too small to prove anything/); w.bag.splice(0, Infinity, ...swords); w.storage.splice(0, Infinity, ...real407().storage); w.revision += 1; w.generation += 1; mirror();
+      await page.waitForFunction(() => lastState.inventory.length === 100); out.big = await portableBig(page, {lookMs: 4000, tradeMs: 8000, trade: true, sell: [1201]});
+      assert.deepEqual([out.big.pages[0][1], out.big.trades.map(t => t.moved)], [407, [100, 100, 100]]);
+    }
     assert.deepEqual(errors, []); return out;
   } finally { await browser.close(); fixture.server.closeAllConnections?.(); await new Promise(resolve => fixture.server.close(resolve)); }
 }
