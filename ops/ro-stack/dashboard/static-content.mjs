@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { extname, join, normalize, relative, isAbsolute } from 'node:path';
+import { dirname, extname, join, normalize, relative, isAbsolute } from 'node:path';
 import { petFeatureHtml } from '../pet-feature.mjs';
 import { auctionAssetHtml } from '../auction-media.mjs';
 import { isAppearanceStaticPath, representation } from './appearance-static.mjs';
@@ -25,6 +26,21 @@ export function staticCacheControl(pathname, cacheableCode = false, catalog = fa
       pathname.startsWith('/assets/ui-themes/') ? 'public, max-age=86400' : 'no-store';
 }
 
+// 開場 logo（使用者 12/26：「剛開始開場的時候是不是卡住了」）：樣式、程式和 logo 圖直接寫進首頁，第一個回應到了就畫得出來，不必再等別的檔。
+// index.html 裡仍是兩個外部標籤（測試與沒經過這裡的伺服器照舊能用）；少任何一個檔就原樣送出。CSP 只放行這兩段的雜湊。
+export function inlineSplash(html, dir) {
+  if (!html.includes('/idle-splash.js')) return { html, allow: {} };
+  const allow = {}, text = file => readFileSync(join(dir, file), 'utf8').replaceAll('\r\n', '\n');
+  const put = (tag, body) => { allow[tag] = `'sha256-${createHash('sha256').update(body).digest('base64')}'`; return `<${tag}>${body}</${tag}>`; };
+  try {
+    const logo = `data:image/webp;base64,${readFileSync(join(dir, 'app-icon/idle-splash.webp')).toString('base64')}`;
+    const css = text('idle-splash.css'), js = text('idle-splash.js').replace(/"\/app-icon\/idle-splash\.webp[^"]*"/, () => `"${logo}"`);
+    const out = html.replace(/<link rel="stylesheet" href="\/idle-splash\.css[^"]*" ?\/?>/, () => put('style', css))
+      .replace(/<script src="\/idle-splash\.js[^"]*"><\/script>/, () => put('script', js));
+    return { html: out, allow };
+  } catch { return { html, allow: {} }; }
+}
+
 // Five minutes bounds the reuse of code asked with its version (?v=, scripts/gen-dashboard-asset-versions.mjs). Code asked without one validates on reuse, as the
 // unversioned catalogs do: a worker's file and what it imports (an import map does not reach a worker) would else be the last release's under a new page for five
 // minutes (g211-fps-main 12/24: a new stage with an old worker never left its loading picture; appearance-raw-worker.mjs is asked the same way).
@@ -41,6 +57,11 @@ export function serveStaticContent(pathname, target, content, response, request,
     ...securityHeaders,
   };
   // Import maps are inline by HTML specification. Authorize only the generated map's exact bytes.
+  if (extension === '.html') {
+    const splash = inlineSplash(content.toString(), dirname(target)); content = splash.html;
+    if (headers['content-security-policy']) for (const [tag, hash] of Object.entries(splash.allow))
+      headers['content-security-policy'] = headers['content-security-policy'].replace(new RegExp(`(\\b${tag}-src\\s+[^;]*)`), `$1 ${hash}`);
+  }
   if (extension === '.html' && headers['content-security-policy']) {
     const map = content.toString().match(/<script type="importmap" data-dashboard-asset-versions>([\s\S]*?)<\/script>/);
     if (map) {

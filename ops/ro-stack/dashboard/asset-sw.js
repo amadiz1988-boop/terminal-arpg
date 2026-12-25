@@ -111,12 +111,12 @@ function storable(response) {
   headers.delete('content-encoding'); headers.delete('content-length'); headers.delete('content-range');
   return new Response(response.body, { status: 200, headers });
 }
+// 回 { response, stored }：回應馬上可以交給頁面（開場進度條照收到的位元組走，不等整檔存完才一次跳），stored 是存好（或放棄）的時候。
 async function download(cache, pathname, v, signal) {
   const response = await fetch(v ? `${pathname}?v=${v}` : pathname, { credentials: 'same-origin', signal });
   // 只存伺服器確認是這個版本的（x-asset-v）；名字帶雜湊的本身就是版本。
   const ok = response.status === 200 && !response.redirected && (v ? response.headers.get('x-asset-v') === v : true);
-  if (ok) await cache.put(pathname, storable(response.clone()));
-  return response;
+  return { response, stored: ok ? cache.put(pathname, storable(response.clone())).catch(() => {}) : Promise.resolve() };
 }
 
 // R41 R2c（冷快取 netlog：01-title.mp3、transfer-wave.mp4 各下載兩份）：媒體元素從頭要（bytes=0-）時，向伺服器要 ?v= 那份從頭串流給它，
@@ -132,7 +132,7 @@ async function streamAndKeep(event, cache, pathname, v) {
     const whole = (response.status === 200 || (response.status === 206 && span && Number(span[1]) + 1 === Number(span[2])))
       && !response.redirected && (v ? response.headers.get('x-asset-v') === v : true);
     if (whole) cache.put(pathname, storable(response.clone())).catch(() => {}).then(release);
-    else { release(); if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).catch(() => {})); }
+    else { release(); if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).then(got => got.stored).catch(() => {})); }
     return response;
   } catch (error) { release(); throw error; }
 }
@@ -179,6 +179,7 @@ async function answer(event, url) {
   const { request } = event, pathname = url.pathname;
   try {
     const hashed = HASHED.test(pathname);
+    if (!hashed && !PRIVATE.test(pathname) && pathname.endsWith('.json')) return await fetch(request); // 公開的清單不在版本表裡，不必先花一趟去查
     const v = hashed ? null : await versionOf(pathname);
     if (!hashed && !v?.startsWith(WITH_V.exec(url.search)?.[1] ?? '')) return await fetch(request); // 表裡沒有、或頁面要的不是表上這一版：照舊走網路
     const cache = await caches.open(CACHE);
@@ -198,16 +199,17 @@ async function answer(event, url) {
       }
       if (/^bytes=0-$/.test(request.headers.get('range').trim())) return await streamAndKeep(event, cache, pathname, v);
       // 媒體元素只要一段：這次照舊走網路，音樂另在背景整首存一次，下次就從本機給。
-      if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).catch(() => {}));
+      if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).then(got => got.stored).catch(() => {}));
       return await fetch(request);
     }
     const pending = filling.get(pathname);
     if (pending) { await pending; const kept = await cache.match(pathname); if (kept) return kept; }
     // 同一檔同時要兩次（開場預載和舞台）：後到的等先到的存好，不另抓一份。先到的失敗或被取消：後到的自己抓。
     let release; const kept = new Promise(resolve => { release = resolve; });
-    filling.set(pathname, kept);
-    try { return await download(cache, pathname, v, request.signal); }
-    finally { if (filling.get(pathname) === kept) filling.delete(pathname); release(); }
+    filling.set(pathname, kept); event.waitUntil(kept);
+    const finish = () => { if (filling.get(pathname) === kept) filling.delete(pathname); release(); };
+    try { const { response, stored } = await download(cache, pathname, v, request.signal); void stored.then(finish); return response; }
+    catch (error) { finish(); throw error; }
   } catch {
     return fetch(request);
   }

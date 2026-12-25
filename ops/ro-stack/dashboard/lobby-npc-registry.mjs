@@ -272,10 +272,10 @@ function cultureGroups(layout) {
 const cultureMemberIds = layout => cultureGroups(layout).flatMap(group => group.members);
 const heroMemberIds = layout => cultureGroups(layout).filter(group => group.id === 'heroes').flatMap(group => group.members);
 async function draconiaShowcases(layout, ids, heroes, guifei) {
-  const base = await loadAuctionJson('draconia', 'npcs/draconia-manifest.json'), extra = await loadOptionalJson('draconia-r4', 'npcs/draconia-manifest-r4.json');
-  const batch = await loadOptionalJson('lobby-batch25', 'npcs/lobby-batch25-manifest-r2.json'), batch2 = await loadOptionalJson('lobby-batch2', 'npcs/lobby-batch2-manifest.json');
-  const lucky = await loadOptionalJson('lobby-lucky-gods', 'npcs/lobby-lucky-gods-manifest.json');
-  const xian = await loadOptionalJson('lobby-xian', 'npcs/lobby-xian-manifest-r2.json');
+  // 六份一起問：一份等一份要六趟來回，開場 logo 的下載清單就卡在這裡
+  const [base, extra, batch, batch2, lucky, xian] = await Promise.all([loadAuctionJson('draconia', 'npcs/draconia-manifest.json'), loadOptionalJson('draconia-r4', 'npcs/draconia-manifest-r4.json'),
+    loadOptionalJson('lobby-batch25', 'npcs/lobby-batch25-manifest-r2.json'), loadOptionalJson('lobby-batch2', 'npcs/lobby-batch2-manifest.json'),
+    loadOptionalJson('lobby-lucky-gods', 'npcs/lobby-lucky-gods-manifest.json'), loadOptionalJson('lobby-xian', 'npcs/lobby-xian-manifest-r2.json')]);
   return npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes, xian, guifei});
 }
 function npcShowcases(layout, ids, {base, extra, batch, batch2, lucky, heroes, xian, guifei}) {
