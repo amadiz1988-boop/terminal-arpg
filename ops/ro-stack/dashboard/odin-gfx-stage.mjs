@@ -33,7 +33,7 @@ import Blind from './vendor/rbl/Renderer/Effects/Shaders/Blind.js';
 import ThreeDEffect from './vendor/rbl/Renderer/Effects/ThreeDEffect.js';
 import EffectTable from './vendor/rbl/DB/Effects/EffectTable.js';
 import { installGfx } from './odin-gfx.mjs'; import { LOOK_PACK, lookOf, NONE, worldOn } from './odin-gfx-glsl.mjs';
-import { cloudsKeepOrder } from './odin-map-chunks.mjs';
+import { cloudsKeepOrder } from './odin-map-chunks.mjs'; import { createWaters } from './odin-water.mjs';
 import SpriteRenderer from './vendor/rbl/Renderer/SpriteRenderer.js';
 import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js';
 import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js';
@@ -51,7 +51,7 @@ import Sky from './vendor/rbl/Renderer/Effects/Sky.js';
 // enabled()：關／省電／標準（odin-dof gfxMode）；amount(項目)：畫質平衡器（odin-balance.mjs）。
 export function installStageGfx(gl, enabled, amount = () => 1, balance) { // balance：現在第幾級、有沒有重頭戲（odin-balance.mjs；斷界期間角色照原樣，怪群、斷界、收到 1 級以上不亮受擊）
   const packs = worldOn(), own = lookOf(), look = packs ? own : NONE /* ?bake=old：城鎮質感疊在光影包上，角色受光一起退 */, maps = reliefChoice() || (look.on && LOOK_PACK.maps), relief = maps ? Object.assign(createRelief({ gl, send: Thread.send, hero: () => Session.Entity, atlases: () => [SpriteAtlas.textures.indexSize, 1024] }), { maps }) : null; // 角色受光：跟著城鎮質感在那幾張圖開（covers）；?actorlight=1 每張都開
-  const gfx = installGfx({ packs, look, gl, WebGL, SpriteRenderer, relief, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models, AnimatedModels, Camera, ThreeDEffect, Damage, Client, balance, smokeSprite: EffectTable[44]?.[0]?.spriteName, // 雨 R4：煙囪煙 EF_SMOKE（EffectTable.js:1960）
+  const water = createWaters([]), gfx = installGfx({ water, packs, look, gl, WebGL, SpriteRenderer, relief, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models, AnimatedModels, Camera, ThreeDEffect, Damage, Client, balance, smokeSprite: EffectTable[44]?.[0]?.spriteName, // 雨 R4：煙囪煙 EF_SMOKE（EffectTable.js:1960）
     sources: { groundVs, groundFs, modelsVs, modelsFs: OccluderFade.injectShader(modelsFs), animFs: OccluderFade.injectShader(animFs), spriteVs, spriteFs }, enabled, amount, hero: () => Session.Entity, serverNow, vendorWeather: () => !!(RainWeather.isActive() || SnowWeather.isActive()), sound: AudioPreferences.Sound, // 雨 R2：雨聲跟原廠雨聲同一個玩家音效開關／音量（RainWeather.js:508,563）
     standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); // odin-cinema-stage.mjs:146 同一組
   cloudsKeepOrder(Sky, Models, WeatherTable.sky);

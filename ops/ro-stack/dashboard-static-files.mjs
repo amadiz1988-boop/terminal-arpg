@@ -486,6 +486,7 @@ const browserFiles = [
   "odin-tw-damage.mjs",
   "odin-tw-mob-sound.mjs",
   "odin-unseen.mjs",
+  "odin-water.mjs",
   "opening-preload.mjs",
   "original-minimap.js",
   "pages-glass.css",
