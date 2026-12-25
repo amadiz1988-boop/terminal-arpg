@@ -32,6 +32,7 @@
 :is(.hc-row, .hc-chat) .hc-face { z-index: -1; left: 0; pointer-events: none; bottom: calc(100% - var(--hc-dip)); width: var(--hc-w); height: var(--hc-tall); transform-origin: 0 100%; }
 :is(.hc-row, .hc-chat) .hc-face img { top: auto; bottom: 0; width: auto; transform-origin: 0 100%; animation: hc-breath 4.2s ease-in-out infinite; } @keyframes hc-breath { 50% { transform: scale(1.006, 1.014); } }
 .hc-is-small .hc-face img { image-rendering: pixelated; }
+.hc-is-flip :is(.hc-row, .hc-chat) .hc-face { left: calc(var(--hc-tall) * -0.008); } .hc-is-flip :is(.hc-row, .hc-chat) .hc-face img { scale: -1 1; transform-origin: 50% 100%; } /* 名單標 flip 的：原圖右邊被切斷，整個人左右翻轉，切口就貼在畫面左緣；圖邊的幾點空白也推出去 */
 .hc-is-raw.hc-is-raw :is(.hc-row, .hc-chat) { --hc-tall: calc(max(var(--hc-step, 103px), round(down, var(--hc-h), var(--hc-step, 103px))) * var(--hc-px) / 103); } /* 本地人的走路圖：最高的那位（103 點）放得下的最大倍數，大家同一倍，小孩才不會和大人一樣高；每個像素都佔整數格螢幕點 */
 @media (min-resolution: 2dppx) { .hc-is-raw { --hc-step: 51.5px; } } @media (min-resolution: 3dppx) { .hc-is-raw { --hc-step: calc(103px / 3); } }
 .hc-row > b, .hc-chat .odin-chat > header b { position: absolute; top: -32px; left: calc(var(--hc-w) - 1px); max-width: calc(100% - var(--hc-w)); box-sizing: border-box; height: 34px; padding: 0 16px; display: flex; align-items: center; border-radius: 4px 17px 17px 4px; font-size: 17px; font-weight: 900; letter-spacing: 1px; white-space: nowrap; text-shadow: 0 1px 2px rgb(0 0 0 / 45%); background: linear-gradient(180deg, color-mix(in srgb, var(--hc-color) 78%, #fff), var(--hc-color) 48%, color-mix(in srgb, var(--hc-color) 82%, #000)); box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 75%), inset 0 0 0 1px rgb(255 255 255 / 28%), 0 4px 10px rgb(10 14 26 / 35%); }
@@ -78,6 +79,7 @@ html .hero-card.hc-low .hc-row { --hc-h: 136px; bottom: calc(var(--bottom-reserv
   body:has(.hero-card:is(.hc-is-chat, .hc-is-pass:not(.hc-low))) #game :is(.odin-minimap, #chatDockToggle) { visibility: hidden !important; } /* 左上小地圖、左下聊天鈕先讓給人像；只是看不見，使用者自己收起的狀態不動 */
 }
 @media (orientation: portrait) and (max-height: 700px) { html:not(.odin-fs) .hc-row { bottom: calc(var(--bottom-reserve, 0px) + 12px); } } /* 矮手機的小畫面：主角就在正中間，放低才不蓋到他（小畫面沒有搖桿） */
+.hc-is-long .hc-row > b, .hc-is-long .hc-chat .odin-chat > header b { padding: 0 10px; font-size: 14px; letter-spacing: 0; } /* 六個字以上的名字：縮小，右邊才不會被切掉 */
 @media (max-width: 350px) { .hc-text .hc-say { font-size: 15px; } .hc-row > b, .hc-chat .odin-chat > header b { padding: 0 10px; font-size: 15px; letter-spacing: 0; } }
 @media (prefers-reduced-motion: reduce) { .hc-face.hc-face img { animation: none; } }
 
