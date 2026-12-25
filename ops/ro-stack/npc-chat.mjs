@@ -95,8 +95,10 @@ export function fieldFacts(ms, place, beaten, town = false) {
 // 每一句現算的提醒，免得五個人都講一樣長、一樣的開頭（使用者 12/25：不要讓玩家覺得在跟 AI 說話）
 const PACE = ['很短，3 到 10 個字，像隨口應一聲', '一句話，10 到 20 個字', '可以多說一點，一到兩句，20 到 45 個字'];
 export const paceOf = (p, msg, r) => /長一點|多說|多講|詳細|說說|故事|然後呢|為什麼|難過|好累|心情/.test(msg) ? 2 : p.brief ? (r < 0.6 ? 0 : r < 0.92 ? 1 : 2) : r < 0.3 ? 0 : r < 0.75 ? 1 : 2;
-export function nudges(p, turns) {
+const SHOP = /全聯|7-?11|小七|(?<![你妳我他她們])全家(?!人|福|都|一起)|萊爾富|超商|超市|便利商店|好市多|costco|家樂福|大潤發|寶雅|屈臣氏|康是美|星巴克|路易莎|麥當勞|肯德基|摩斯|必勝客|五十嵐|50嵐|ikea|宜家|誠品|蝦皮|foodpanda|uber/i;
+export function nudges(p, turns, msg = '') {
   const mine = turns.filter(t => t.npc).map(t => t.text), theirs = turns.filter(t => !t.npc).map(t => t.text).join('\n'), own = JSON.stringify([p.who, p.traits, p.likes, p.style, p.look, p.habit, p.tag]), out = [];
+  if (SHOP.test(msg)) out.push(`他說的是他們那邊賣東西的地方，你猜得到，不要問那是什麼、不要說沒聽過、不要重複店名；從你喜歡或在意的事（${p.likes}）接一句，不編開到幾點`);
   const starts = [...new Set(mine.slice(-2).map(s => /^(?:…+|[^，。？！、…]{1,4}[，。？！、…])/.exec(s)?.[0]).filter(Boolean))]; if (starts.length) out.push(`前兩句的開頭是${starts.map(s => `「${s}」`).join('')}，這句換個開頭`);
   if (/？$/.test(mine.at(-1) ?? '')) out.push('上一句問過了，這句不要問');
   const near = mine.slice(-4), seen = new Set(); for (const s of near) for (let k = 0; k + 2 <= s.length; k++) { const w = s.slice(k, k + 2); if (/^[\u4e00-\u9fff]{2}$/.test(w) && own.includes(w) && !theirs.includes(w) && near.filter(x => x.includes(w)).length > 1) seen.add(w); }
@@ -107,7 +109,7 @@ export function buildUser(p, c) { // c：{ msg, turns, nth, last, care, facts }�
   return [`【現在】（真的事實，用得到才用；沒寫的就是不知道）\n${c.facts.map(f => '- ' + f).join('\n')}`, prev && `前面的對話：\n${prev}`,
     c.msg ? `冒險者現在說：\n<comment>${cleanText(c.msg)}</comment>` : `冒險者答應停下來跟${you}聊。${you}先開口：說一件小事讓他好接話，只能是上面【現在】寫的，或${you}自己平常的習慣、對這裡的看法；不要編看到了什麼，不要猜他的長相和裝備，不要自我介紹。`,
     c.care && '他剛才說了很難過的話。這一句要溫和、認真，不開玩笑，不要急著走。',
-    c.msg && `這句多長：${PACE[c.pace ?? 1]}。${nudges(p, c.turns).map(s => s + '。').join('')}`,
+    c.msg && `這句多長：${PACE[c.pace ?? 1]}。${nudges(p, c.turns, c.msg).map(s => s + '。').join('')}`,
     c.last ? `這是最後一句。先回應他這句，再用${you}的方式走開。${you}平常會這樣收尾（示範，不要照抄）：${p.bye.join('／')}` : c.msg && `這是第 ${c.nth} 句，還沒到最後一句。`,
     c.msg && `問到${you}的往事、${you}和別人發生過的事，上面沒寫的就說忘了、不想說，或帶回眼前，不要編。`].filter(Boolean).join('\n\n');
 }

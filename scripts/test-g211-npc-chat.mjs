@@ -280,7 +280,7 @@ void test('★每一句現算的提醒：長短不一、開頭不重複、不連
   const p = people.find(x => x.name === '路西安'), t = text => ({ npc: true, text }), u = text => ({ npc: false, text });
   assert.deepEqual([paceOf(p, '嗨', 0.1), paceOf(p, '嗨', 0.5), paceOf(p, '嗨', 0.9), paceOf(p, '講長一點', 0), paceOf({ brief: 1 }, '嗨', 0.5)], [0, 1, 2, 2, 0]);
   const word = p.likes.slice(0, 2), n = nudges(p, [t(`嗶。我有${word}`), u('喔'), t(`${word}很好啊，要看嗎？`)]).join('｜'); assert.match(n, /「嗶。」/); assert.match(n, /這句不要問/); assert.ok(n.includes(`「${word}」`), n);
-  assert.ok(!nudges(p, [t(`有${word}`), u(`${word}是什麼`), t(`${word}啊`)]).join().includes('不要再提')); assert.deepEqual(nudges(p, []), []);
+  assert.ok(!nudges(p, [t(`有${word}`), u(`${word}是什麼`), t(`${word}啊`)]).join().includes('不要再提')); assert.deepEqual(nudges(p, []), []); assert.ok(nudges(p, [], '全聯開到幾點')[0].includes(p.likes)); assert.deepEqual(nudges(p, [], '我們全家一起出門'), []);
   assert.match(buildUser(p, { msg: '嗨', turns: [], nth: 1, facts: [], pace: 0 }), /這句多長：很短/); assert.equal(traditional('躺着'), '躺著');
 });
 void test('★系統狀況每個人都有自己的說法，畫面字眼不出現', () => {
