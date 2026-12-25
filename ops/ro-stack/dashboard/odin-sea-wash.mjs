@@ -87,7 +87,7 @@ export function seaManners({ Session, Camera, Renderer, balance, still = globalT
 }
 export function wearWash({ gl, glass, PostProcess = null, covered = () => false, now }) {
   const wash = createWash({ gl, soak: o => glass.soak(o), now }), { over } = glass; let other = null; worn = { wash, covered };
-  if (PostProcess) { const { prepare } = PostProcess; PostProcess.prepare = function () { const r = prepare.apply(this, arguments); if (wash.shut()) gl.clearBufferfv(gl.DEPTH, 0, NEAREST); return r; }; } // 整片蓋滿：深度全部當成最近，後面畫的東西顯示卡都不必算顏色 // oxlint-disable-line prefer-rest-params -- forwards Legacy's call as is
+  if (PostProcess) { const { prepare } = PostProcess; PostProcess.prepare = function (...args) { const r = prepare.apply(this, args); if (wash.shut()) gl.clearBufferfv(gl.DEPTH, 0, NEAREST); return r; }; } // 整片蓋滿：深度全部當成最近，後面畫的東西顯示卡都不必算顏色
   glass.over = layer => { other = layer; }; // 怪物噴到玻璃那一層照舊叫 glass.over(…)
   over({ live: () => wash.live() || Boolean(other?.live()), plain: () => !other?.live(), shut: () => wash.shut() && !other?.live(), step(t, env) { other?.step(t, env); wash.step(); }, draw(g, o) { other?.draw(g, o); wash.draw(g, o); }, rub: (...a) => other?.rub(...a), at: (...a) => Boolean(other?.at(...a)), clear(moved) { other?.clear(moved); wash.clear(moved); }, lost() { other?.lost(); wash.lost(); } });
   return glass;

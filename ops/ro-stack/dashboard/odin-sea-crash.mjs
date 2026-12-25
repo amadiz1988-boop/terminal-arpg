@@ -124,7 +124,7 @@ export const layCode = ([vs], at, count) => [vs, ['#version 300 es', `precision 
 export const HERO_GLSL = [`#define H_FRONT ${HERO.front.toFixed(3)}`, `#define H_BACK ${HERO.back.toFixed(3)}`, `#define H_PULL ${HERO.pull.toFixed(3)}`, 'vec2 heroD = vec2(99.0, 0.0);', 'vec3 heroWave(vec2 p) {',
   '  if (uHero2.y < 0.01) return vec3(0.0); vec2 d = p - uHero.xy; float a = -dot(d, uHero.zw) - uHero2.x, s = dot(d, vec2(-uHero.w, uHero.z)) / uHero2.z, w = a > 0.0 ? H_FRONT : H_BACK, f = a / w, g = (a - 12.0) / 6.0, k = uHero2.y * exp(-s * s) * (1.0 + 0.06 * sin(s * 9.0 + 1.3) + 0.045 * sin(s * 23.0 + 0.4)), x = exp(-f * f), y = H_PULL * exp(-g * g);',
   '  heroD = vec2(a, k); return k * vec3(x - y, (2.0 * f / w * x - 2.0 * g / 6.0 * y) * uHero.zw);', '}'];
-const NL = JSON.parse('"\\n"'), ROWS = 8, BAND = 28, num = x => (Number.isInteger(x) ? `${x}.0` : String(x)), list = (type, v) => `${type}[${v.length}](${v.map(x => (Array.isArray(x) ? `vec2(${x.map(num)})` : num(x)))})`;
+const NL = JSON.parse('"\\n"'), ROWS = 8, BAND = 28, num = x => (Number.isInteger(x) ? `${x}.0` : String(x)), list = (type, v) => `${type}[${v.length}](${v.map(x => (Array.isArray(x) ? `vec2(${x.map(num).join()})` : num(x)))})`;
 // 炸開的水花：一次撞牆一片，面向鏡頭，照 PLUME 播。裁成水花的外形（七排、水面以下不畫），每點讀三次圖：形狀（三個時刻加陰影）、水絲粗細兩層（一層的話近看一格一格重複）
 // 水絲圖（uGrain）的 R＝「厚到幾成時這一點有水」：厚的地方是實的白水，薄的地方自己撕成水絲、結點、水珠；G＝從上面打光的明暗。大塊的明暗在 PLUME 的 A。撞上後約一秒換成細一級的（水花越張越大）
 // uC：createCrash cards；uHow：(只畫多不透明以上的, 風把水往岸上吹多快, 厚度多少以下不畫, 打折)：同一支畫兩次——畫海之前先畫實心的白水、寫深度（後面那一塊海就不必算），最後補半透明的邊。at、count：odin-sea-glsl.mjs AT、COUNT（和海面同一份參數）
