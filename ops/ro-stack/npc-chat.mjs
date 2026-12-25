@@ -44,7 +44,7 @@ export const cleanText = value => String(value ?? '').replace(/[\u0000-\u001f\u0
 
 export function createGuard(rules) {
   const re = Object.fromEntries(Object.entries(rules.re).map(([k, v]) => [k, new RegExp(v, 'i')]));
-  const flat = s => s.toLowerCase().replace(/[\s・·.\-_~*、,，。!！?？'"`|/\\]/g, ''), has = (list, s) => list.some(w => s.includes(w));
+  const flat = s => s.toLowerCase().replace(/[\s・·.\-_~*、,，。!！?？'"`|/\\]/g, '').replace(/媽媽|媽咪|爸媽|(?<=我)媽(?=的)|三小(?=時)/g, '□'), has = (list, s) => list.some(w => s.includes(w));
   const contact = s => { const raw = s.replace(/[０-９]/g, d => String.fromCharCode(d.charCodeAt(0) - 0xfee0)).replaceAll('＠', '@');
     return re.link.test(raw) || re.domain.test(raw) || re.social.test(raw) || re.socialShort.test(raw) || /@[a-z0-9_.]{2,}/i.test(raw) || /\d{7,}/.test(raw.replace(/[\s\-.()（）+＋]/g, '')); };
   const swear = rules.swear.filter(w => !AGE.has(w)), bad = rules.bad.filter(w => !AGE.has(w));

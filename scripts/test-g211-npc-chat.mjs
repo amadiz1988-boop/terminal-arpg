@@ -42,6 +42,11 @@ void test('人物設定：67 位、名字不重複、城裡的都有打招呼台
 void test('★表情只有九個，伺服器和手機同一份；不在清單就用平常', () => {
   assert.deepEqual([...MOODS].toSorted(), Object.keys(FACES).toSorted()); assert.deepEqual(parseReply('{"reply":"嗨","mood":"sleepy"}'), { text: '嗨', mood: 'sleepy' }); assert.equal(parseReply('{"reply":"嗨","mood":"evil"}').mood, 'calm'); assert.equal(parseReply('{"reply":"避一下？」"}').text, '避一下？'); for (const bad of ['', 'x', '{}', '{"reply":""}', null]) assert.equal(parseReply(bad), null);
 });
+void test('★「媽媽的手藝」「三小時」不是髒話；真的罵人照擋', () => {
+  const g = createGuard({ ...RULES, swear: ['媽的', '你媽', '他媽的', '三小', '幹你'] });
+  for (const t of ['媽媽的手藝最好', '我媽的生日快到了', '你媽媽好嗎', '我等了三小時', '跟爸媽的感情很好']) { assert.equal(g.ask(t), '', t); assert.equal(g.answer(t), '', t); }
+  for (const t of ['媽的', '他媽的', '你媽咧', '幹你媽媽', '你在說三小', '三 小']) assert.equal(g.ask(t), 'blocked', t);
+});
 void test('★沒登入 401；帳號以外的角色編號一律不理；聊的是這個帳號自己的，別人推不到', async () => {
   const w = await rig(); assert.equal((await w.post({}, null)).status, 401); assert.equal((await w.post({}, { accountId: 7 })).status, 401); assert.equal(w.calls.length, 0);
   assert.equal((await w.post({ commandId: randomUUID(), op: 'open', npc: 19000, characterId: 999, accountId: 999 })).status, 202); assert.equal(w.last().to, 7); assert.equal((await w.say('嗨', { accountId: 8, characterId: 80 })).status, 409); assert.equal((await w.open(1)).status, 422); w.end();
