@@ -168,7 +168,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     if (easy) { chat.fixed = (chat.fixed ?? 0) + 1; const s = usage().saved; s.n++; s.twd += costOf(TYPICAL, now()); save(); return { ...easy, wait: Math.round(600 + roll() * 600), ...(down.n ? { chips: last || easy.end ? [] : backup.chips(p, chat), voice: false } : {}) }; } // 猜得到的話不叫模型；wait：手機等這麼久（毫秒）才顯示，像在想
     chat.fixed = 0;
     if (!systems.has(p.id)) systems.set(p.id, buildSystem(rules, p));
-    const facts = [...nowFacts(now()), ...player(account), ...today(p.id).map(s => `今天遇到的事（聊得起來才說，一次說一件）：${s}`)];
+    const facts = [...nowFacts(now()), ...player(account), ...today(p.id).map((s, k) => `今天遇到的事（${k ? '聊得起來才說，一次說一件' : '問起今天、或要找話聊時，先說這件'}）：${s}`)];
     const v = await model([{ role: 'system', content: systems.get(p.id) }, { role: 'user', content: buildUser(p, { msg, turns: chat.turns, nth: chat.nth, last, care: chat.care, facts }) }], { temperature: 1.1, response_format: { type: 'json_object' } }, account.accountId);
     const said = parseReply(v?.choices?.[0]?.message?.content); if (said && p.only) said.text = [...said.text].filter(c => p.only.includes(c)).join('').replace(/^[，。]+|[，。]+(?=[，。！？])/g, ''); // 貓只會喵
     const wrong = said?.text ? guard.answer(said.text) : 'fallback'; if (wrong === 'fallback' && backup) return spoken(account, p, chat, msg, last, v ? 'answer' : down.why);
