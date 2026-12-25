@@ -179,11 +179,19 @@ const behindShell = async page => {
   assert.equal(b, false, '傳送黑幕接手的揭露：黑幕蓋著，不是 behind');
 };
 void test('r9 behind：只在 loading 頁後面；停黑結束、cancel 歸零', () => run(SHELL, behindShell));
+// 正式機 12/25：開頁載入圖還蓋著時同一張圖又傳送一次，停黑被取消、behind 沒人歸零，ready() 永遠不成立，載入圖一直不走。
+const behindTeleport = async page => {
+  const a = await page.evaluate(() => { document.getElementById('c').hidden = true; window.B.shown = () => false; window.ok = false; window.B.settled = () => window.ok; window.B.reveal = true; window.B.remove(() => {}); window.hit = 0; window.B.remove(() => { window.hit++; }); return [window.B.behind, window.hit]; });
+  assert.deepEqual(a, [true, 1], '又傳送一次：回呼照走，還在載入圖後面');
+  await page.evaluate(() => { window.ok = true; }); await tick(page, 200);
+  assert.equal(await page.evaluate(() => window.B.behind), false, '東西都到了：載入圖放行');
+};
+void test('載入圖蓋著時同圖再傳送：不會永遠卡住', () => run(SHELL, behindTeleport));
 
 // 變異：每個改壞外殼一處，對應的判定必須紅。
 const BAD = {
-  holdIgnored: [mutate("if (typeof own.settled === 'function') { own.behind = !took && !onScreen(); anim = hold(out); } else out();", 'out();'), held], // D31 r9: anchor text only
-  behindOverLegacy: [mutate('own.behind = !took && !onScreen();', 'own.behind = !took;'), held], // r9: a canvas on the screen is not behind the loading page (2.5 s cap, black fade)
+  holdIgnored: [mutate("if (typeof own.settled === 'function') { own.behind = behind || (!took && !onScreen()); anim = hold(out); } else out();", 'out();'), held], // D31 r9: anchor text only
+  behindOverLegacy: [mutate('own.behind = behind || (!took && !onScreen());', 'own.behind = behind || !took;'), held], // r9: a canvas on the screen is not behind the loading page (2.5 s cap, black fade)
   holdNoSettled: [mutate('calm >= 2 && own.settled())', 'calm >= 2)'), held],
   holdNoCalm: [mutate('calm >= 2 && own.settled())', 'own.settled())'), held],
   holdCalmNotReset: [mutate('calm = now - last < HOLD.smooth ? calm + 1 : 0;', 'calm++;'), held],
@@ -199,8 +207,9 @@ const BAD = {
   shortFade: [mutate('const DURATION = 500;', 'const DURATION = 100;'), timeline],
   wholePage: [mutate('canvas.after(veil);', 'document.body.append(veil);'), timeline],
   cancelKeepsCallback: [mutate('cancel() { own.behind = false; if (anim) anim.cancelled = true; anim = null; drop();', 'cancel() { own.behind = false; anim = null; drop();'), closed], // D31 r9: anchor text only
+  teleportKeepsBehind: [mutate('if (reveal || behind) {', 'if (reveal) {'), behindTeleport],
   cancelKeepsBehind: [mutate('cancel() { own.behind = false; ', 'cancel() { '), behindShell], // r9
-  behindUnderCover: [mutate('own.behind = !took && !onScreen();', 'own.behind = !onScreen();'), behindShell], // r9
+  behindUnderCover: [mutate('own.behind = behind || (!took && !onScreen());', 'own.behind = behind || !onScreen();'), behindShell], // r9
   behindNotEnded: [mutate('const out = () => { own.behind = false; ', 'const out = () => { '), behindShell], // r9
   keepsFirstCallback: [mutate('    if (anim) anim.cancelled = true;\n', ''), twice],
   cutIgnored: [mutate('    if (cut) { own.cancel(); cb?.(); return; }', '    if (false) { own.cancel(); cb?.(); return; }'), hardCut],
@@ -552,7 +561,7 @@ void test('眼＋舞台：同圖瞬移不出現「地圖準備中」、黑幕 0�
   }
   server.source = STAGE;
   for (const [name, source] of Object.entries({ // r9: the Background shell's two changes
-    behindOff: bgMutant('{ own.behind = !took && !onScreen(); anim = hold(out); }', '{ own.behind = false; anim = hold(out); }'),
+    behindOff: bgMutant('{ own.behind = behind || (!took && !onScreen()); anim = hold(out); }', '{ own.behind = false; anim = hold(out); }'),
     behindCapShort: bgMutant('behind: 20000 }', 'behind: 2500 }'), // the loading page's cap is not the black's 2.5 s
   })) {
     server.files = { [BG_PATH]: source };

@@ -36,6 +36,7 @@ export const NOT_COMMAND_ROUTES = Object.freeze([
   route('POST /api/characters', 'creates the character: account/character lifecycle like POST /api/account (rAthena char-server CH_MAKE_CHAR, char_clif.cpp:1251, never a map-server command); the SERVER_AGENT claim and first hunt it queues are server-built and admitted only as char.bootstrap', { serverSource: 'char.bootstrap' }),
   route(String.raw`POST regex:^\/api\/admin\/characters\/(\d{1,10})\/agent\/(autonomy|farm)$`, 'admin surface: claim / farm of one character through runAdminAgentAction (rAthena GM commands: atcommand.cpp:11943 is_atcommand, a privileged table apart from the player packets); its claim_agent / farm writes are server-built and admitted only as admin.agent', { serverSource: 'admin.agent', members: ['/api/admin/characters/:id/agent/autonomy', '/api/admin/characters/:id/agent/farm'] }),
   route('ANY /api/state', 'state snapshot read with no method test; QUEST_PAGE only projects existing state'),
+  route('POST /api/social/npc', 'G8L-211 NPC chat: a sentence (JSON) or a recording (audio/wav) to the chat service (npc-chat.mjs handle); queues no game command, the reply is pushed as a social frame'),
   route('POST /api/social/voice','voice message upload: stores the file, then queues social_voice through the injected queueOwnershipCommand (voice-message-service.mjs:89). m3: the write is already social.voice (SERVER_SOURCES, J3, due 11-17); D64 followsExtension keeps this debt on the W-GATE day', DEBT),
 ]);
 

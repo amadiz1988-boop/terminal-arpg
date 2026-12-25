@@ -1,5 +1,5 @@
 // TT-W entries execute production validation, admission, gate and route code. Only DB/Native are fixtures.
-import { portablePayload } from '../../ops/ro-stack/persistent-agent/portable-window.mjs';
+import { portablePayload, PORTABLE_MOVED } from '../../ops/ro-stack/persistent-agent/portable-window.mjs';
 import vm from 'node:vm';
 import {createCommandGate} from '../../ops/ro-stack/command-gate.mjs';
 import {createCommandAbandon} from '../../ops/ro-stack/command-abandon.mjs';
@@ -164,7 +164,9 @@ function viewSwitchEntry({db, native}) {
     isKafraAction: () => false, isGachaAction: () => false, sql, databaseQueueFull, worldTree: {ownsAction: () => false},
     escapeSql: text => String(text).replaceAll("'", "''"), notifyPersistentAgentCommand() {}, sessionCapabilities: {read: forbidden},
     moveDirect: createMoveDirect({enabled: false}), // G8L-211 move direct: the production default (switch off) keeps this row's DB path
-    waitForCommandResult: native?.waitFor ?? forbidden, SERVER_AGENT_OWNER: 'SERVER_AGENT', COMMAND_TABLE, portablePayload,
+    waitForCommandResult: native?.waitFor ?? forbidden, SERVER_AGENT_OWNER: 'SERVER_AGENT', COMMAND_TABLE, portablePayload, PORTABLE_MOVED,
+    serviceSnapshots: { latest: () => null, view: () => null }, // no window content came: a trade that names no piece needs none
+   
   });
   vm.runInContext(['queueOwnershipCommand', 'buildAgentCommandInsertSql', 'ownershipCommandReadback', 'commandControllerStatus'].map(name => functionSource(source, name)).join('\n') + '\n' +
     between(source, "const STATE_REVISION = Symbol(", '\nasync function queueOwnershipCommand('), context);

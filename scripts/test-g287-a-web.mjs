@@ -135,18 +135,20 @@ test('2 extension rows withdraw from their own storage, never as a main-storage 
 // The real kafraSurface with a minimal DOM: the lines it gives the shared list (取出 = every storage).
 const surface = snapshot => mountKafraSurface({ state: 'READY', snapshot, busy: false, pending: null, staleSnapshot: null, detail: null, open() {}, check() {}, submit() { throw Error('no submit'); } },
   { typeOf: row => (row?.itemId === 4001 ? 'Card' : 'Healing'), nameOf: row => `品${row.itemId}` });
-test('2 surface: extensions merged with total and per-storage usage; without them the window is unchanged', () => {
+test('2 surface: one key per storage with its use, the chosen storage on the list; without extensions the window is unchanged', () => {
   const plain = surface(kafraSnapshot(kafraInput()));
   assert.equal(plain.meter(), '倉庫 2 / 600 格');
   assert.deepEqual(plain.rows('WITHDRAW').map(r => [r.storId, r.tag]), [[0, ''], [0, '']]);
   assert.equal(plain.breakdown.hidden, true);
-  assert.equal(plain.breakdown.textContent, '');
+  assert.equal(plain.breakdown.children.length, 0);
   const merged = surface(kafraSnapshot(kafraInput([extRow(1, 600), extRow(5, 2)])));
   assert.equal(merged.meter(), '倉庫 604 / 1800 格');
   const rows = merged.rows('WITHDRAW');
   assert.equal(merged.breakdown.hidden, false);
-  assert.equal(merged.breakdown.textContent, '主倉 2/600・擴充倉 1 600/600・擴充倉 5 2/600');
-  assert.equal(rows.length, 604, 'every storage row withdraws');
+  assert.deepEqual(merged.breakdown.children.map(key => key.textContent), ['主倉・2/600', '擴充倉 1・600/600', '擴充倉 5・2/600']);
+  const list = merged.side('WITHDRAW'), counts = merged.breakdown.children.map(key => { key.handlers.click(); assert.equal(key.attributes['aria-pressed'], 'true'); return list.lines.length; });
+  assert.deepEqual(counts, [2, 600, 2], 'one storage at a time (user, 12/25)');
+  assert.equal(rows.length, 604, 'every storage row withdraws, each on its own page');
   assert.equal(new Set(rows.map(r => r.line.key)).size, 604, 'every row can be ticked on its own');
   for (const row of rows.slice(2)) { assert.match(row.tag, /^擴充倉 [15]$/); assert.equal(row.disabled, false); }
   assert.deepEqual([...new Set(rows.slice(2).map(r => r.storId))], [1, 5]);

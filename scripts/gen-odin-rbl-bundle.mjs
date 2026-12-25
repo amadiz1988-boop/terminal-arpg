@@ -119,6 +119,7 @@ export const modelUpload = swapPlugin('g8l-models', 'Renderer/Map/Models.js', mo
 export const MODEL_GLSL_SWAPS = Object.freeze({
   'Renderer/Effects/Shaders/GLSL/Models.vs.raw.js': [[/out float vAlpha;/, 'out float vAlpha; out vec2 vG8lTex; uniform highp sampler2D uG8lTable;'], [/vAlpha          = aAlpha;/, STACK_VS]],
   'Renderer/Effects/Shaders/GLSL/Models.fs.raw.js': [[/uniform sampler2D uDiffuse;/, `uniform sampler2D uDiffuse; ${STACK_FS} ${CUT_FS}`], [/texture\( uDiffuse,  vTextureCoord\.st \)/, 'g8lCut(g8lTexture(vTextureCoord.st))']],
+  'Renderer/Map/AnimatedModels.fs.raw.js': [[/uniform sampler2D uDiffuse;/, `uniform sampler2D uDiffuse; ${CUT_FS}`], [/texture\(uDiffuse, vTextureCoord\.st\)/, 'g8lCut(texture(uDiffuse, vTextureCoord.st))']],
 });
 export const modelGlslFill = (file, code) => swapped(file, MODEL_GLSL_SWAPS[file], code);
 export const modelShaders = { name: 'g8l-model-glsl', transform(code, id) {
@@ -128,14 +129,18 @@ export const modelShaders = { name: 'g8l-model-glsl', transform(code, id) {
 // FPS-8：會動的模型與水面也照鏡頭挑。會動的在收下模型時切（主執行緒才有整段動畫的關鍵格）；水面和地面一起在背景切，跟著那一包來，經 MapRenderer 交給 Water.init。
 // 水面都在鏡頭外時整段略過，只留它會改到的兩個狀態，後面畫的東西照舊。
 export const CHUNK_SWAPS = Object.freeze({
-  'Renderer/Map/AnimatedModels.js': [`import { createChunks as g8lCreateChunks, cutAnimated as g8lCutAnimated } from '../../../../odin-map-chunks.mjs';\nimport G8lCamera from '../Camera.js';\n`, [
+  'Renderer/Map/AnimatedModels.js': [`import { createChunks as g8lCreateChunks, cutAnimated as g8lCutAnimated } from '../../../../odin-map-chunks.mjs';\nimport { takeMoving as g8lTakeMoving } from '../../../../odin-map-textures.mjs';\nimport G8lCamera from '../Camera.js';\n`, [
     [/\t\/\/ Upload static geometry buffer once with gl\.STATIC_DRAW\n/, '\tanimModel.g8lChunks = g8lCreateChunks(g8lCutAnimated(animModel, Object.values(textureGroups)));\n\tanimModel.g8lTexture = b => animModel.textureObjects[meshInfos[b].textureIdx];\n\n\t// Upload static geometry buffer once with gl.STATIC_DRAW\n'],
+    // 場景貼圖包：包裡有的直接上傳，沒有的照舊抓；用包的那座去背一刀切（同 Models.js，理由見 odin-map-textures.mjs CUT_FS）
+    [/\t\tloadTexture\(gl, animModel, texturePath, t\);\n/, '\t\tif (g8lOwn[t]) {\n\t\t\tanimModel.textureObjects[t] = g8lOwn[t];\n\t\t\tcontinue;\n\t\t}\n\t\tloadTexture(gl, animModel, texturePath, t);\n'],
+    [/\t\tuFogUse: gl\.getUniformLocation/, "\t\tuG8lCut: gl.getUniformLocation(_program, 'uG8lCut'),\n\t\tuFogUse: gl.getUniformLocation"],
+    [/\t\/\/ Load textures\n/, '\tconst g8lOwn = g8lTakeMoving(gl, modelData);\n\tanimModel.g8lCut = g8lOwn.some(Boolean) ? 1 : 0;\n\t// Load textures\n'],
     [/if \(!_program\) \{(?=\n\t\tinit\(gl\);\n\t\}\n\n\t\/\/ Deserialize)/, 'if (!_program || _program.g8lStale?.()) { // 同 Ground.js'],
     [/function drawModels\(gl\) \{/, 'function drawModels(gl, g8lPick) {'],
     // 審查第 21 條：原廠每個動畫刻（每秒 26 次）把每一座的矩陣全部重算、整張重傳（普隆德拉 1,838 個、118 KB），看不看得到都一樣。改成先記下是哪個時間點，真的要畫（或詢問）到它才算；算的是同一個時間點，畫面一模一樣
     [/\tmodel\.lastFrame = frame;\n/, '\tmodel.lastFrame = frame;\n\tmodel.g8lDue = true;\n\tif (force) {\n\t\tg8lPose(gl, model);\n\t}\n}\n\nfunction g8lPose(gl, model) {\n\tif (!model.g8lDue) {\n\t\treturn;\n\t}\n\n\tmodel.g8lDue = false;\n\tconst frame = model.lastFrame;\n'],
     [/\t\tif \(!model\.buffer \|\| model\.meshInfos\.length === 0\) \{\n\t\t\tcontinue;\n\t\t\}\n/, '\t\tif (!model.buffer || model.meshInfos.length === 0) {\n\t\t\tcontinue;\n\t\t}\n\n\t\tconst g8lSeen = model.g8lChunks && g8lPick(model.g8lChunks);\n\t\tif (g8lSeen && !g8lSeen.batches.length) {\n\t\t\tcontinue;\n\t\t}\n\t\tg8lPose(gl, model);\n'],
-    [/gl\.bindVertexArray\(model\.vao\);/, 'gl.bindVertexArray(model.vao);\n\n\t\tif (g8lSeen) {\n\t\t\tmodel.g8lChunks.draw(gl, g8lSeen, model.g8lTexture);\n\t\t\tcontinue;\n\t\t}'],
+    [/gl\.bindVertexArray\(model\.vao\);/, 'gl.uniform1f(_program.uniform.uG8lCut, model.g8lCut);\n\t\tgl.bindVertexArray(model.vao);\n\n\t\tif (g8lSeen) {\n\t\t\tmodel.g8lChunks.draw(gl, g8lSeen, model.g8lTexture);\n\t\t\tcontinue;\n\t\t}'],
     [/OccluderFade\.renderOpaque\(gl, _program\.uniform, \(\) => drawModels\(gl\)\);/, 'const g8lPick = chunks => chunks.pick(gl, modelView, projection);\n\tOccluderFade.renderOpaque(gl, _program.uniform, () => drawModels(gl, g8lPick));'],
     [/\(\) => drawModels\(gl\), OccluderFade\.QUERY\.ANIMATED\);/, '() => drawModels(gl, chunks => chunks.near(gl, modelView, G8lCamera.focus)), OccluderFade.QUERY.ANIMATED, () => _animatedModels.some(m => m.buffer && (!m.g8lChunks || m.g8lChunks.near(gl, modelView, G8lCamera.focus).batches.length > 0)));'],
     [/OccluderFade\.renderBlend\(gl, _program\.uniform, \(\) => drawModels\(gl\)\);/, 'OccluderFade.renderBlend(gl, _program.uniform, () => drawModels(gl, chunks => chunks.pick(gl, modelView, projection)));'],
@@ -166,6 +171,34 @@ export const SPRITE_ATLAS_SWAPS = Object.freeze([
   [/this\.allocate\(Math\.min\(this\.capacity \* 2, this\.maxLayers\)\);/, 'this.allocate(this.capacity + 1);'],
   [/_index = new ArrayAtlas\(gl, false, 2048, 2, 16\);/, '_index = new ArrayAtlas(gl, false, 2048, 1, 16);'],
   [/_rgba = new ArrayAtlas\(gl, true, 1024, 1, 16\);/, '_rgba = new ArrayAtlas(gl, true, 1024, 0, 16);'],
+  // 12/25 會走動的人一直換圖：站著的和走動的混在同一層，一層要整層沒人用才收得回，走一圈世界樹會長到 16 層（64 MB，真的在用的只有 16 MB）。
+  // 舞台放掉一位的圖之後叫一次（兩格之間）：沒有空層、又有一層用不到四成，就把那一層的檔收回來，下次畫到再放（同原廠第一次畫到時），空出來的那層接著用
+  [/let _paletteNext = 0;\n/, 'let _paletteNext = 0;\nconst g8lFiles = new Set();\n'],
+  [/\tspr\._atlasRelease = \(\) => \{\n/, '\tg8lFiles.add(spr);\n\tspr._atlasRelease = () => {\n\t\tg8lFiles.delete(spr);\n'],
+  [/\tstatic recyclePalettes\(\) \{\n/, `\tstatic g8lTidy() {
+\t\tif (!_index || _index.use.includes(0)) {
+\t\t\treturn;
+\t\t}
+\t\tconst area = _index.use.map(() => 0), files = area.map(() => new Set());
+\t\tfor (const spr of g8lFiles) {
+\t\t\tfor (const { _atlas: a, width, height } of spr.frames) {
+\t\t\t\tif (a && !a.rgba) {
+\t\t\t\t\tarea[a.layer] += width * height;
+\t\t\t\t\tfiles[a.layer].add(spr);
+\t\t\t\t}
+\t\t\t}
+\t\t}
+\t\tarea[_index.layer] = Infinity;
+\t\tconst low = area.indexOf(Math.min(...area));
+\t\tif (area[low] < _index.size * _index.size * 0.4) {
+\t\t\tfor (const spr of files[low]) {
+\t\t\t\tspr._atlasRelease();
+\t\t\t}
+\t\t}
+\t}
+
+\tstatic recyclePalettes() {
+`],
 ]);
 export const spriteAtlasFill = code => swapped('Renderer/SpriteAtlas.js', SPRITE_ATLAS_SWAPS, code);
 export const spriteAtlas = swapPlugin('g8l-sprite-atlas', 'Renderer/SpriteAtlas.js', spriteAtlasFill);

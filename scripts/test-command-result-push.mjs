@@ -326,6 +326,41 @@ test('上限：每角色 16、全域 4096', async () => {
   } finally { h.close(); }
 });
 
+// 12/25 使用者回報「搖桿是壞掉的」時查到的登記洞：正式服是 both，伺服器結果到了卻不離開名單，150 秒內轉 16 次搖桿就塞滿，
+// 接著收信、關注市場這些網頁自己的指令被拒（COMMAND_PUSH_CAPACITY 429）。每種模式都要一到就離開，比對照舊。
+for (const commandSource of ['web', 'both']) test(`上限：連推 40 次搖桿（${commandSource}），伺服器結果到了就離開名單，下一個網頁指令照樣登記得進去`, async () => {
+  need();
+  const settled = [], h = rig({settings: {commandSource}}), p = h.make({onSettled: (row) => settled.push(row.commandId)});
+  try {
+    for (let n = 1; n <= 40; n += 1) {
+      assert.equal(p.register(7, ID(n), 'explore_move'), true, `第 ${n} 次登記`);
+      p.observeNative({commandId: ID(n), charId: 7, action: 'explore_move', status: 'CONFIRMED', reasonCode: null, confirmedAt: h.now.t});
+      h.now.t += 150;
+    }
+    assert.equal(p.size(), 0);
+    assert.equal(p.metrics.registerRejected, 0);
+    assert.equal(settled.length, 40, '每筆只結一次');
+    assert.equal(p.register(7, ID(99), 'web_mail_read'), true);
+    p.observeNative({commandId: ID(99), charId: 7, action: 'web_mail_read', status: 'ACCEPTED', reasonCode: null});
+    assert.equal(p.has(7, ID(99)), true, '還沒結束的不離開');
+  } finally { h.close(); }
+});
+
+test('both：離開名單後，網頁那一側讀到同一筆終態仍然比對得到、不重複結', async () => {
+  need();
+  const settled = [], h = rig({settings: {commandSource: 'both'}}), p = h.make({onSettled: (row) => settled.push(row.commandId)});
+  try {
+    p.register(7, ID(1), 'service_enter');
+    const command = {commandId: ID(1), charId: 7, action: 'service_enter', status: 'CONFIRMED', reasonCode: null, confirmedAt: h.now.t};
+    p.observeNative(command);
+    h.db.rows.set(ID(1), row(1, {status: 'CONFIRMED', confirmedAt: h.now.t}));
+    await p.readView({accountId: 1, characterId: 7}, 7, ID(1));
+    assert.equal(p.metrics.sourceMatched, 1);
+    assert.deepEqual(settled, [ID(1)]);
+    assert.equal(p.size(), 0);
+  } finally { h.close(); }
+});
+
 test('m3: 名單滿了 register 被拒時寫有上限的 log（比照 COMMAND_REASON_UNREGISTERED），指標照常累計', () => {
   need();
   const h = rig();

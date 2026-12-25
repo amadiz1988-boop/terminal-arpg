@@ -112,6 +112,7 @@ void test('8a 位元組：低優先抓一次整檔，失敗不影響玩家', asy
 });
 
 // 8b 與接線：從玩家頁原始碼取出那幾個函式，配假畫面跑
+const UNCOVERED = { $: () => null, logRows() {}, followLogBottom() {}, odinDamageView: null, renderNativeLogFreshness() {}, payHall() {} }; // pageUncovered 補畫紀錄與大廳那幾支，這裡不測
 const page = playerPageSource();
 const cut = (text, start, end) => { const from = text.indexOf(start), to = text.indexOf(end, from); assert.ok(from >= 0 && to > from, `${start} … ${end}`); return text.slice(from, to); };
 function frames() { let id = 0; const list = new Map(); return { raf: fn => { list.set(++id, fn); return id; }, cancel: n => list.delete(n), size: () => list.size, step: now => { const run = [...list.values()]; list.clear(); for (const fn of run) fn(now); } }; }
@@ -134,7 +135,7 @@ function rankingRule(text) {
 void test('8b 排行榜：只在自己那頁顯示時跑', () => rankingRule());
 async function wiring(text = page) {
   const log = []; let loaded = null;
-  const c = vm.createContext({ minimapFrame: 1, requestAnimationFrame() {}, paintMinimap() {}, heimdallMedia: { release: () => log.push('傳送放'), resume: () => { log.push('傳送載'); return new Promise(ok => { loaded = ok; }); } }, window: { ServiceEntryContext: { film: on => log.push(on ? '服務載' : '服務放') } } });
+  const c = vm.createContext({ ...UNCOVERED, minimapFrame: 1, requestAnimationFrame() {}, paintMinimap() {}, heimdallMedia: { release: () => log.push('傳送放'), resume: () => { log.push('傳送載'); return new Promise(ok => { loaded = ok; }); } }, window: { ServiceEntryContext: { film: on => log.push(on ? '服務載' : '服務放') } } });
   vm.runInContext(cut(text, 'function pageCovered()', 'function loadOdinExplore()'), c);
   c.pageCovered(); assert.deepEqual(log.splice(0), ['傳送放', '服務放']);
   c.pageUncovered(); await tick(); assert.deepEqual(log.splice(0), ['傳送載'], '先載傳送那支'); loaded('READY'); await tick(); assert.deepEqual(log, ['服務載'], '載好才輪到服務那支：一次只建一個解碼器');
@@ -143,7 +144,7 @@ void test('8a 接線：進全螢幕兩支都放，離開先載傳送那支', () 
 function minimap(text = page) {
   const f = frames(); let draws = 0, sized = 0, full = false, seen = null;
   const ctx = new Proxy({}, { get: (_, k) => (k === 'fillRect' ? () => { draws++; } : () => {}), set: () => true }), canvas = { width: 300, height: 300, dataset: {}, getContext: () => ctx, closest: () => 'wrap' };
-  const c = vm.createContext({ minimapFrame: null, minimapOnScreen: true, minimapLive: { players: [] }, minimapLastPaint: 0, minimapTracks: new Map([['m', { until: 1e9 }]]), damageFlashUntil: 0, mapField: null, $: () => canvas,
+  const c = vm.createContext({ ...UNCOVERED, minimapFrame: null, minimapOnScreen: true, minimapLive: { players: [] }, minimapLastPaint: 0, minimapTracks: new Map([['m', { until: 1e9 }]]), damageFlashUntil: 0, mapField: null, $: () => canvas,
     syncMinimapCanvas: () => { sized++; }, document: { documentElement: { classList: { contains: k => k === 'odin-fs' && full } } }, requestAnimationFrame: f.raf, cancelAnimationFrame: f.cancel,
     IntersectionObserver: class { constructor(fn) { seen = on => fn([{ isIntersecting: !on }, { isIntersecting: on }]); } observe(node) { assert.equal(node, 'wrap'); } }, window: {}, heimdallMedia: null });
   vm.runInContext(cut(text, 'function paintMinimap(now)', '\n}\n') + '\n}\n' + cut(text, 'function pageUncovered()', '\n}\n') + '\n}\n' + cut(text, 'new IntersectionObserver((entries) => {\n  minimapOnScreen', '// G8L-211 S11-A'), c);

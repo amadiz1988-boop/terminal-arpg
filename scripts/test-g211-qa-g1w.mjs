@@ -26,7 +26,7 @@ function screen() {
     localizedItemDisplayName: item => item.name, console: {warn() {}, error() {}}, window: {dispatchEvent() {}}, Event,
     statCommandQueue: [], optimisticItemActions: new Map(), taskInProgress: () => false,
     fetch: () => assert.fail('displaying a pushed counter must not fetch'),
-    setInterval: callback => {clock = callback;}, performance: {now: () => 0}, nativeLogSyncedAt: 0, lastEventAt: 0});
+    setInterval: callback => {clock = callback;}, performance: {now: () => 0}, nativeLogSyncedAt: 0, lastEventAt: 0, gameEntryBootstrap: null, bindItemName: (node, item) => { node.textContent = item.name; }});
   for (const name of ['resetAppCommandScope', 'mountCharacterConfigEditor', 'syncAdminSurfaceLink', 'renderAfkStatus',
     'syncAutomationControls', 'setCharacter', 'renderMinimap', 'setMusicContext', 'setInventory', 'setEquipment',
     'setServices', 'setSupplyCycle', 'syncGrindTargetSummary']) context[name] = () => {};
@@ -61,7 +61,6 @@ test('Native farm counters reach both projection paths and render elapsed time /
   assert.equal(snapshot.pickups, 7);
   assert.equal(context.duration(null, null, pushed.derived.farmUpMs), '01:02:03');
   context.setLoot(pushed.derived.pickups);
-  assert.equal($('#itemKinds').textContent, '—', 'a pickup counter cannot certify distinct item kinds');
   assert.equal($('#lootTotal').textContent, '7 次');
   assert.equal($('#lootSummary').children[0].children[0].textContent, '已撿取 7 次');
 });
@@ -91,12 +90,21 @@ for (const [upMs, pickups, elapsed] of [[0, 0, '00:00:00'], [999, 1, '00:00:00']
   });
 }
 
+test('deaths come from the pushed farm session count and keep the screen when a frame has none', () => {
+  const {context, $, project} = screen();
+  context.applyStateBody(project({cycles: {supply: 0, death: 3}}, 42, null, true));
+  assert.equal(String($('#deaths').textContent), '3');
+  context.applyStateBody(project({farm: {upMs: 1000}}, 42, context.state()));
+  assert.equal(String($('#deaths').textContent), '3');
+  context.applyStateBody(project({cycles: {supply: 0, death: 0}}, 42, context.state()));
+  assert.equal(String($('#deaths').textContent), '0', 'a new farm session starts from zero');
+});
+
 test('legacy start/end and item-list rendering remain unchanged without Native counters', () => {
   const {context, $, project} = screen();
   context.applyStateBody({...project({}, 42, null, true), startedAt: 1000, endedAt: 61000,
     items: [{name: '蘋果', amount: 10}, {name: '香蕉', amount: 2}]});
   assert.equal($('#duration').textContent, '00:01:00');
-  assert.equal($('#itemKinds').textContent, 2);
   assert.equal($('#lootTotal').textContent, '12 件');
   assert.equal($('#lootSummary').children[0].children[0].textContent, '蘋果');
   assert.equal(context.duration(null, null), '—'); // G8L-211 R2（12/01）：第一個 farm 幀之前顯示「—」，不是 00:00:00

@@ -140,6 +140,11 @@ const PACES = {
     for (let i = 0; i < 4; i++) { noteDiary('strike', { snd: 'x'.repeat(400) }); noteDiary('fxprobe', { fx: 'x'.repeat(700) }); } for (let i = 0; i < 12; i++) d.level({ was: 1, lv: 2, step: 'slow', avgMs: 28.4, main: 12.2 }); for (let i = 0; i < 8; i++) noteDiary('pace', { map: 'prt_fild08', mode: 'immersive', n: 17600, d16: 92.1, d33: 6.5, d50: 1, d99: 0.4, avgMs: 18.1, main: 7.2, worstMs: 420, why: 'p2t3m1.5L', up: 345.6, full: 1, look: 1, mobs: 28, lv: 2 });
     d.frame(0, 16, false); play(d, 16, 250016); const sent = takeHuntDiary(p.page()); assert.equal(sent.unclean, true); assert.ok(JSON.stringify(sent).length <= 8000, `${JSON.stringify(sent).length}`); assert.ok(sent.rows.filter(r => r.kind === 'tick').length >= 17); assert.ok(rows(storage).length === 0);
   },
+  'pace, warm, level: which drawing was really used (12/25 heat: keys, dry, cut); a change starts a new part'() {
+    const p = phone(), storage = p.page(), win = window(); let at = { map: 'prt_fild08', mode: 'immersive', full: 1, keys: 1, dry: 1, cut: 3 }; const d = createHuntDiary({ storage, win, snap: () => at }); let t = 0; const go = ms => { for (const end = t + ms; t < end;) { t += 16; win.performance.now = () => t; d.frame(t, 16, false, 5); } }; win.performance = { now: () => t };
+    d.frame(0, 16, false); go(60000); d.level({ was: 0, lv: 1 }); at = { ...at, dry: 0 }; go(200000); win.dispatchEvent(new Event('pagehide')); const sent = takeHuntDiary(p.page()).rows, of = kind => sent.filter(r => r.kind === kind).map(r => [r.keys, r.dry, r.cut]);
+    assert.deepEqual([of('pace'), of('level'), of('warm')], [[[1, 1, 3], [1, 0, 3]], [[1, 1, 3]], [[1, 0, 3]]], JSON.stringify(sent));
+  },
 };
 for (const [name, rule] of Object.entries(PACES)) void test(name, rule);
 
@@ -231,7 +236,7 @@ void test('diary: only the allowlisted kinds, numbers and words leave the phone 
   assert.equal(normalizeHuntDiag({ actionId: 'other', timestamp: 1, rows: [{ kind: 'tick' }] }), null);
   assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [] }), null);
   assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', rows: [{ kind: 'tick' }] }), null, 'no timestamp');
-  assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: Array.from({ length: 60 }, () => ({ kind: 'tick' })) }).rows.length, 47, '20, 3 strikes, 10 of the balancer, 6 of the pace, 3 of the probe, 5 skipped events (odin-event-guard.mjs)');
+  assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: Array.from({ length: 60 }, () => ({ kind: 'tick' })) }).rows.length, 55, '20, 3 strikes, 10 of the balancer, 6 of the pace, 8 of the 3-minute averages, 3 of the probe, 5 skipped events (odin-event-guard.mjs)');
   for (const dev of [undefined, null, 0, '', false, 'ios', { home: 1 }, { home: 'yes' }, { os: 'mac', browser: 'Chrome 1', screen: '1x1', web: '<x>', toString: 'x', constructor: 'x' }])
     assert.equal(JSON.stringify(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'tick' }], dev }).dev ?? {}), '{}', `dev ${typeof dev} ${JSON.stringify(dev)}`);
   assert.equal(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, rows: [{ kind: 'toString' }, { kind: '__proto__' }, { kind: 'constructor' }] }), null);
@@ -289,4 +294,16 @@ void test('server: any account\'s report is written to the existing rolling file
     assert.equal(off.record(diag, { accountId: 3 }).accepted, false, 'telemetry off: not written');
     await off.close?.();
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+// 12/25 手機變熱：自己看得出來的只有「每格隔多久」越來越長。每滿 3 分鐘一筆，不滿的不記，正常離開也送得出去，報表一頁一行
+void test('warm: every full 3 minutes after the page opened is one row of averages, cheap per frame, sent after a normal end and read back as one line', async () => {
+  const p = phone(), storage = p.page(), win = window(); let up = 0, t = 0; win.performance = { now: () => up * 1000 }; const d = createHuntDiary({ storage, win, snap: () => ({ map: up < 300 ? 'payon' : 'prt_fild08', mode: 'explore' }) });
+  const go = (s, ms, busy) => { for (const end = t + s * 1000; t < end;) { t += ms; up = t / 1000; d.frame(t, ms, false, busy); } }, warm = () => rows(storage).filter(r => r.kind === 'warm');
+  d.frame(0, 16, false); go(170, 16, 2); assert.equal(warm().length, 0, 'the first 3 minutes are not over'); go(190, 16, 2); go(190, 33, 4); go(60, 33, 4);
+  const got = warm(); assert.equal(got.length, 3); assert.deepEqual(got.map(r => r.map), ['payon', 'prt_fild08', 'prt_fild08']); assert.ok(got[0].avgMs === 16 && got[0].d16 === 100 && got[0].main === 2, JSON.stringify(got[0])); assert.ok(got[2].avgMs > 30 && got[2].d16 < 15 && got[2].main > 3.5, `slower at the end: ${JSON.stringify(got[2])}`); assert.ok(got.every((r, i) => Math.abs(r.up - 180 * (i + 1)) <= 11), 'three, six, nine minutes');
+  win.dispatchEvent(new Event('pagehide')); const sent = takeHuntDiary(p.page()); assert.equal(sent.unclean, false); assert.equal(sent.rows.filter(r => r.kind === 'warm').length, 3, 'the last part is shorter: no row');
+  const { main } = await import('./player-crash-report.mjs'), { mkdtempSync, rmSync, writeFileSync } = await import('node:fs'), dir = mkdtempSync(path.join(tmpdir(), 'hunt-warm-')), out = [], at = sent.rows.at(-1).t;
+  try { writeFileSync(path.join(dir, 'web-experience-telemetry-1.ndjson'), `${JSON.stringify({ ...sent, at, charId: 1 })}\n`); main(['--warm', '--days', '1', '--dir', dir], { print: x => out.push(x), now: at + 1000 }); } finally { rmSync(dir, { recursive: true, force: true }); }
+  assert.equal(out.length, 1, 'one page, one line'); assert.match(out[0], /第 3 分鐘止 payon：平均 16 毫秒、60 格 100%、主程式 2｜第 6 分鐘止 .*｜第 9 分鐘止 prt_fild08：平均 3\d/);
 });
