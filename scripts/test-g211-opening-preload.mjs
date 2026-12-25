@@ -521,7 +521,7 @@ async function realPage({ splashOn, saveData = false, app = null, press = false 
     await context.addInitScript(() => { window.pcts = []; new MutationObserver(() => { const pct = document.getElementById('splash')?.dataset.pct; if (pct !== undefined && Number(pct) !== window.pcts.at(-1)) window.pcts.push(Number(pct)); }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-pct'] }); });
     const page = await context.newPage();
     // 烘焙光照（G8L-211 畫面增強）不在這裡驗：本機 public/ 有沒有烘焙 PNG 不該改變這裡的位元組（烘焙預載見 test-g211-odin-gfx.mjs）
-    await context.route('**/ro/client/gfx-bake/manifest.json*', route => route.fulfill({ contentType: 'application/json', body: '{"maps":{}}' }));
+    await context.route('**/ro/client/gfx-bake/index.json*', route => route.fulfill({ contentType: 'application/json', body: '{"maps":{}}' }));
     await context.route('**/ro/client/rbl/prefetch/*.json', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ schema: 'odin-rbl-prefetch/2', files: [['data/g8l_hub.rsw', 3000], ['data/texture/hub.bmp', 2000]] }) }));
     // R7：世界樹的 NPC（odin-hub-npcs.mjs）換成一組小夾具：清單排在地圖三檔之後（act 先、spr 後）
     await context.route('**/odin-hub-npcs.mjs*', route => route.fulfill({ contentType: 'text/javascript', body: "export const HUB_NPCS = { map: 'g8l_hub', arrival: [200, 170], npcs: [[19017, 200, 170, 'data/sprite/npc/tw_t', 100, 50]] };" }));

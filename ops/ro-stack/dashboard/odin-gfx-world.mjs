@@ -1,5 +1,5 @@
 // G8L-211 世界光影包（g211-bake-world 樣品）：整張地圖的光用離線光線追蹤算好，地面、房屋、樹都有；執行時只查。開關 worldOn（odin-gfx-glsl.mjs）預設開，
-// 開著、而且 gfx-bake/manifest.json 那張圖有 world 欄才用；缺檔、解不開、原廠模型檔換過（頂點指紋不同）都照舊畫。
+// 開著、而且 gfx-bake 清單裡那張圖有 world 欄才用；缺檔、解不開、原廠模型檔換過（頂點指紋不同）都照舊畫。
 // 四個檔：verts＝合併後每個頂點 13 bytes（天光、夜燈、整天亮的燈、反彈光、平滑法線、燈的色相；gzip）；atlas＝大面的光影圖（天光、夜燈、整天亮的燈三張灰階上下疊）；
 //   ind＝地面的原料 1024×2816（天光 1024²、夜燈 1024²、12 格 256²：0～7 是 8 個時刻的反彈色、8 夜燈色相、9 整天亮的燈、10 倍率）；sun＝日照表 256×512（每格幾點曬到幾點），角色站在影子裡要變暗用。
 // 每格固定要做的只有查；三件重的（混間接光、畫影子圖、算進地面）太陽走了、鏡頭走遠才做，而且輪流，一格最多一件。著色器在 odin-gfx-world-glsl.mjs。
@@ -201,7 +201,7 @@ export function wireWorld({ on = WORLD_PACK.on, look = NONE, stone: stoneK = () 
   };
   const models = p => {
     ground(p); const n = now; gl.uniformMatrix4x3fv(uni(p, 'uG211ShN'), false, n && world.close ? world.close.look : AWAY); if (!n) return; // 近層；沒有就放到圖外
-    const k = world.pack, g = (p === programs.anim ? [1, 1, 1] : tone).map(c => c * k.w.gain); // tone：這張圖的環境色（原廠 light.env）；房屋先乘在這裡，每點少兩個指令，會動的模型照原廠在片段乘
+    const k = world.pack, g = (p === programs.anim ? [1, 1, 1] : tone).map((c, i) => c * k.w.gain * (k.w.tint?.[i] ?? 1)); // tint：原廠的光有顏色的洞穴（水底三層偏藍），gain 只看紅色，另外兩色補回來（compose4.py）； tone：這張圖的環境色（原廠 light.env）；房屋先乘在這裡，每點少兩個指令，會動的模型照原廠在片段乘
     const sky = n.msky.map((c, i) => c * g[i] * n.mk), direct = n.msun.map((c, i) => c * g[i]), cap = wallCap(direct, sky);
     put(p, 'uG211MSun', gl.uniform3f, ...direct.map(c => c * cap)); put(p, 'uG211MSky', gl.uniform3f, ...sky); const top = Math.max(...sky), held = 1 - n.even[1] * Math.max(top - 0.92, 0) / Math.max(top, 1e-4); put(p, 'uG211MSkyB', gl.uniform3f, ...sky.map(c => c * held)); /* 大面在片段才加的天光：先收好（同 MODEL_VS 影子那一邊），片段不多一個指令 */ put(p, 'uG211GlowK', gl.uniform3f, ...n.glowM); put(p, 'uG211LampK', gl.uniform3f, ...n.lamp);
     put(p, 'uG211Bk', gl.uniform4f, ...n.curve); put(p, 'uG211Even', gl.uniform2f, ...n.even); put(p, 'uG211AtlasPx', gl.uniform2f, ...k.px); put(p, 'uG211Floor', gl.uniform1f, floorY()); put(p, 'uG211Rect', gl.uniform4f, ...rect);

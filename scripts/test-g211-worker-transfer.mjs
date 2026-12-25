@@ -128,7 +128,7 @@ const MUTANTS = [
   ['M08 no dedupe', 'return pick ? [...new Set(pick(msg.data).filter(whole).map(v => v.buffer))] : [];', 'return pick ? pick(msg.data).filter(whole).map(v => v.buffer) : [];'],
   ['M08 partial views moved', 'v.byteOffset === 0 && v.byteLength === v.buffer.byteLength', 'true'],
   ['M08 caller list dropped', 'if (transfer !== undefined) return send.call(scope, msg, transfer);', ''],
-  ['M08 models not moved', ' MAP_MODELS: d => [d.buffer, d.vertices, d.index, ...cut(d)] ', ' '],
+  ['M08 models not moved', ' MAP_MODELS: d => [d.buffer, d.vertices, d.index, ...cut(d)],', ''],
   ['FPS-8 chunk tables not moved', 'const cut = d => [d.chunks, d.waterChunks]', 'const cut = d => []'],
   ['FPS-8 water table not moved', 'const cut = d => [d.chunks, d.waterChunks]', 'const cut = d => [d.chunks]'],
   ['FPS-8 not cut before sending', '    ready(msg);\n', ''],
