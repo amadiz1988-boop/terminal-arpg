@@ -49,7 +49,21 @@ export function packedTextures(scope, MapLoader, fetch = (...a) => globalThis.fe
   };
 }
 
-// ---- 主執行緒（接在 Map/Ground.js、Models.js）：整疊、整張一次上傳，不解碼、不經過畫布、不當場算縮小版
+// ---- 原廠的水面（12/26）：一種水 32 張循環小圖，原廠是 32 個 JPG 各抓、各解、各傳成沒壓縮的（Renderer/Map/Water.js:102），128×128 一組佔 2 MB、岩漿 256×256 一組 8 MB。
+// 這裡一種水一個檔（同上面的格式：一疊 32 層、ASTC 6×6、沒有縮小版，因為原廠沒有），佔 0.24／0.92 MB。每張地圖都用，不管它有沒有自己的貼圖包；裝置不收、?tex=old、沒做過的水種、抓不到：照舊抓那 32 張。
+export const WATERS = Object.freeze({ 0: ['821fe1885d17', 239340], 1: ['c34cd2f61518', 233646], 2: ['d78731d92052', 243105], 3: ['e9c6ca06103c', 239574], 4: ['2cfb5890b87c', 915136], 5: ['be37d3040806', 153658], 8: ['ea44c97697d5', 157581] }); // 水種（RSW 的 water.type）：[檔案 sha256 前 12 碼, 位元組]
+export const waterFile = (type, root) => (WATERS[type] ? { url: `${root}water-v${type}.bin?v=${WATERS[type][0]}`, bytes: WATERS[type][1] } : null);
+export function packedWater(scope, MapLoader, fetch = (...a) => globalThis.fetch(...a)) { // 接在 packedTextures 之前（要包在它裡面：它把圖集記在原本那份地面上，這裡往下傳的是抄一份的）
+  let root = null; const NONE = [], { loadGroundTextures } = MapLoader.prototype; scope.addEventListener?.('message', event => { if (event.data?.type === 'G8L_TEX') ({ root } = event.data.data); });
+  const get = async ({ url }) => { try { return readPack(await new Response((await fetch(url)).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()).pack; } catch (error) { console.warn('[odin] water pack:', error); return null; } };
+  MapLoader.prototype.loadGroundTextures = function loadWater(world, ground, callback) {
+    const file = root && ground.waterVertCount ? waterFile(world.water.type, root) : null; if (!file) return loadGroundTextures.call(this, world, ground, callback);
+    const water = get(file); // 和地面貼圖同時抓
+    loadGroundTextures.call(this, world, { ...ground, waterVertCount: 0 }, (_, textures) => { void water.then(pack => (pack ? callback(pack, textures) : loadGroundTextures.call(this, world, { ...ground, textures: NONE }, images => callback(images, textures)))); });
+  };
+}
+
+// ---- 主執行緒（接在 Map/Ground.js、Models.js、Water.js）：整疊、整張一次上傳，不解碼、不經過畫布、不當場算縮小版
 export function putSheet(gl, pack, sheet, layer = -1) { // layer < 0：整疊（TEXTURE_2D_ARRAY）；不然只拿那一層（TEXTURE_2D）。上傳到現在的貼圖格
   const s = pack.sheets[sheet], all = layer < 0, target = all ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, format = TEX.formats[pack.block], t = gl.createTexture(); gl.getExtension('WEBGL_compressed_texture_astc'); // 每個環境都要說一次才收
   gl.bindTexture(target, t); if (all) gl.texStorage3D(target, s.levels, format, s.w, s.h, s.n); else gl.texStorage2D(target, s.levels, format, s.w, s.h);
