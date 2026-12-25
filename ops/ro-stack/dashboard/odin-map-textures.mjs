@@ -1,4 +1,4 @@
-// G8L-211 場景貼圖包（g211-tex-ai，樣品）：地面、房子、樹的貼圖離線放大好、壓成 ASTC（連縮小版一起），一張地圖兩個檔；顯示卡直接讀壓縮的，不用解開。開關 texOn（odin-gfx-glsl.mjs）預設關。
+// G8L-211 場景貼圖包（g211-tex-ai，樣品）：地面、房子、樹的貼圖離線放大好、壓成 ASTC（連縮小版一起），一張地圖兩個檔；顯示卡直接讀壓縮的，不用解開。開關 texOn（odin-gfx-glsl.mjs）預設開。
 // 開著、裝置收 ASTC、gfx-bake/manifest.json 那張圖有 tex 欄才用。少一個檔、解不開、地面的名單對不上、包裡沒有某一張：那一份照舊抓原本的圖（全在背景執行緒決定，主執行緒收到的一定是能畫的），不會黑、不會缺。
 // 原廠對照：roBrowserLegacy 每張貼圖抓 .bmp、瀏覽器解碼、從畫布上傳 RGBA8（Utils/WebGL.js:187-229），地面拼成一張圖集（Renderer/Map/Ground.js:265-320），沒有壓縮貼圖的路。
 //   這裡只換「像素從哪來」：地面圖集的格子排法、比例（258 格裡 256）和模型貼圖疊（odin-map-stacks.mjs）都不變，貼圖座標與著色器一個字都不用改。
@@ -19,15 +19,16 @@ export function readPack(buffer) { // 解好的檔 → { pack: { block, bytes, s
 }
 // 接在 Worker 入口（gen-odin-rbl-bundle.mjs），要在 markVoid 之前（它記在原本那份地面上）。舞台開機時說一聲才開（G8L_TEX：limit＝這張顯示卡最大能放多大的貼圖；manifest、root＝清單和檔案的網址，由舞台帶過來：在這裡 import odin-gfx-glsl.mjs 會把整包著色器文字帶進背景執行緒那支，沒開的人也要多抓 11 KB）。
 export function packedTextures(scope, MapLoader, fetch = (...a) => globalThis.fetch(...a)) {
-  let limit = 0, stop = null, list = null, home = null; const { load, loadGroundTextures } = MapLoader.prototype;
-  scope.addEventListener?.('message', event => { if (event.data?.type === 'G8L_TEX') ({ limit } = home = event.data.data); });
+  let limit = 0, maps = true, stop = null, list = null, home = null; const { load, loadGroundTextures } = MapLoader.prototype;
+  scope.addEventListener?.('message', event => { if (event.data?.type === 'G8L_TEX') ({ limit, maps = true } = home = event.data.data); // maps：哪幾張圖用（true＝每張；odin-gfx-glsl.mjs covers）
+  });
   const open = async (entry, file, signal) => { // 失敗＝null，照舊抓原本的圖（找不到檔的回應也解不開）
     try { const w = (await entry)?.[file]; if (!w) return null; const got = readPack(await new Response((await fetch(`${home.root}${w.file}?v=${w.sha256.slice(0, 12)}`, { signal })).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); return got.pack.sheets.every(s => s.w <= limit && s.h <= limit) ? got : null; }
     catch (error) { if (!signal.aborted) console.warn('[odin] map texture pack:', error); return null; }
   };
   MapLoader.prototype.load = function loadPacked(...args) {
-    const r = load.apply(this, args); stop?.abort(); stop = null; if (!limit) return r;
-    const { signal } = stop = new AbortController(), entry = (list ??= fetch(home.manifest).then(x => x.json()).catch(() => { list = null; return null; })).then(m => texOf(m?.maps?.[String(args[0]).replace(/\.(rsw|gat)$/i, '')]));
+    const r = load.apply(this, args), map = String(args[0]).replace(/\.(rsw|gat)$/i, ''); stop?.abort(); stop = null; if (!limit || !(maps === true || maps.includes(map))) return r;
+    const { signal } = stop = new AbortController(), entry = (list ??= fetch(home.manifest).then(x => x.json()).catch(() => { list = null; return null; })).then(m => texOf(m?.maps?.[map]));
     const models = open(entry, 'models', signal).then(got => new Map(got?.names.flatMap((all, sheet) => all.map((name, layer) => [HOME + name, { g8lTex: got.pack, sheet, layer }])))), q = this.requests, { request, take } = q;
     q.request = file => (file.startsWith(HOME) ? entry.then(e => (e ? null : request.call(q, file))) : request.call(q, file)); // 先要的貼圖（MapLoader.js:313）：這張圖有包就不先抓，輪到時包裡沒有的才抓
     this.g8lTex = { ground: open(entry, 'ground', signal), models: () => { q.take = file => models.then(at => at.get(file) ?? take.call(q, file)); } };
@@ -58,8 +59,9 @@ export function putSheet(gl, pack, sheet, layer = -1) { // layer < 0：整疊（
 // 用包的那張圖，去背一刀切：過半才畫、畫就全畫。原廠只丟掉完全透明的點（Models.fs「a == 0.0」），半透明的邊會和「還沒畫到牆」的天空混在一起、又佔住深度，變成葉子邊的白線；縮小版的半透明點更多，不切的話遠處會露出一片片天空。
 //   舊貼圖不動（uG8lCut 0）。RO 的去背本來就只有有、沒有兩種，縮小版離線時已把看得見的面積調成和原尺寸一樣（遠處的樹不會變稀）。
 export const CUT_FS = 'uniform float uG8lCut; vec4 g8lCut(vec4 c) { if (uG8lCut > 0.5) c.a = step(0.5, c.a); return c; }';
+export const texNow = { on: 0 }; // 這張圖用的是不是新貼圖（觀測用：odin-rbl-stage.mjs where）
 export function takeTextures(gl, infos, stacks, program) {
-  const own = new Map(), pack = infos.find(i => i.texture?.g8lTex)?.texture.g8lTex; gl.useProgram(program); gl.uniform1f(program.uniform.uG8lCut ?? null, pack ? 1 : 0); if (!pack) return own; // 著色器整頁共用一份：每張圖都說一次
+  const own = new Map(), pack = infos.find(i => i.texture?.g8lTex)?.texture.g8lTex; texNow.on = Number(Boolean(pack)); gl.useProgram(program); gl.uniform1f(program.uniform.uG8lCut ?? null, pack ? 1 : 0); if (!pack) return own; // 著色器整頁共用一份：每張圖都說一次
   stacks?.adopt(infos.map(i => i.texture), pack.sheets.map((_, sheet) => () => putSheet(gl, pack, sheet)));
   infos.forEach((info, b) => { const at = info.texture; if (!at?.g8lTex) return; let t = null; if (!stacks?.has(b)) { t = putSheet(gl, pack, at.sheet, at.layer); t.g8lSolid = pack.sheets[at.sheet].solid[at.layer] === 1; } own.set(b, t); info.texture = null; });
   pack.bytes = null; return own; // 名單還有人留著（odin-gfx.mjs modelsData），資料不留

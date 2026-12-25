@@ -88,7 +88,7 @@ async function world({ view, still = STILL, patch = c => c, files, late = () => 
   mod?.installActorStill({ Entity, Camera: deps.Camera, Session: deps.Session, Client, SpriteBatch: deps.SpriteBatch, SpriteRenderer, Damage: deps.Damage }); W.hit = (e, at) => deps.Damage.add(1, e, at);
   W.view = mod?.installActorView({ EntityManager: EM, Entity, EntityComposer: deps.EntityComposer, SpriteRenderer, SpriteBatch: deps.SpriteBatch, Client, Camera: deps.Camera, Session: deps.Session, shadow: () => W.reach, picking: () => W.mouse });
   const draw = cam => { deps.Camera.direction = cam.direction; if (fresh) EM.forEach(e => { if (e.depth === 0) e.depth = apply(cam.projection, ...feet(cam, e.position))[3]; }); EM.render({}, cam.modelView, cam.projection, {}, false); EM.render({}, cam.modelView, cam.projection, {}, true); };
-  return Object.assign(W, { EM, Entity, Session: deps.Session, list: () => { const L = []; EM.forEach(e => { L.push(e); }); return L; }, take(...keys) { return keys.map(k => { const v = W[k]; W[k] = []; return v; }); },
+  return Object.assign(W, { step: mod?.step, EM, Entity, Session: deps.Session, list: () => { const L = []; EM.forEach(e => { L.push(e); }); return L; }, take(...keys) { return keys.map(k => { const v = W[k]; W[k] = []; return v; }); },
     frame(cam) { W.factor = W.binds = 0; draw(cam); }, pane(cam) { W.view.pane(true); try { draw(cam); } finally { W.view.pane(false); } } });
 }
 
@@ -222,6 +222,12 @@ async function arriving({ view, still }) {
 }
 // 七關。變異各指名一關去抓
 const real = Date.now, STAGES = { 邊上: edge, 主畫面: async o => { await play({ ...o, seed: 11, reach: { reach: 1.4, most: 8 } }); await play({ ...o, seed: 23, blob: true }); await play({ ...o, seed: 53, mouse: true, frames: 90 }); }, 小視窗: async o => { await play({ ...o, seed: 37, mouse: true, reach: { reach: 3, most: 11 }, panes: true }); await play({ ...o, seed: 41, blob: true, panes: true }); await play({ ...o, seed: 61, panes: true, kinds: ['TYPE_MOB', 'TYPE_PC'], frames: 100 }); }, 畫面外的玩家: kept, 狀態光: glowing, 亮度: lit, 進場: arriving };
+// 影子先替人走了這一格，這一格卻沒畫到人（切頁、換圖、眼睛開關、顯示卡中斷）：名單只讓他少走接下來那一格，不會一直停住；連著好幾格都沒畫也一樣
+STAGES.少畫一格 = async ({ view, still }) => {
+  const files = library(random(9)), cam = camera({ focus: [0, 0, 1.5], dist: 40, tilt: 0.7, yaw: 0.3, fov: 0.6, aspect: 1 }); clock = 9e6; const w = await world({ view, still, files }); w.Session.Entity = {};
+  const e = new w.Entity({ at: [0, 0, 1.5], dir: 1, body: 'mob0', set: { GID: 1, objecttype: TYPE.TYPE_MOB } }); w.EM.add(e); e.setAction({ action: ACTIONS.WALK, repeat: true });
+  for (const blank of [1, 5]) { e.steps = 0; for (let i = 0; i < blank; i++) { clock += 16; w.step(e); } assert.equal(e.steps, 1, '沒畫到人的那幾格不會重複走'); const seen = []; for (let i = 0; i < 4; i++) { clock += 16; if (i) w.step(e); w.frame(cam); seen.push(e.steps); } assert.deepEqual(seen, [1, 2, 3, 4], '最多停一格，之後每格走一次'); }
+};
 async function rules(o, ...names) { Date.now = () => clock; try { for (const n of names) await STAGES[n](o); } finally { Date.now = real; } }
 
 void test('換掉的地方：三處各剛好一次，別的檔不動，錨點對不上就丟錯', () => {
@@ -266,6 +272,7 @@ void test('變異：每一條改壞都抓得到', { timeout: 300000 }, async t =
     ['邊上', '圓影不算', 'touches(Math.max(disk, ', 'touches(Math.max(0, '], ['主畫面', '圓影的開關也隔幾格問', 's.disk = disk; }', 's.disk = e.hideShadow ? 0 : disk; }'],
     ['小視窗', '小視窗又走一次路', 'export const first = e => stepped.size === 0 || !stepped.has(e);', 'export const first = () => true;'],
     ['小視窗', '小視窗走過就不再走', 'finally { if (effects) stepped.clear(); }', 'finally { }'],
+    ['少畫一格', '走過的名單沒清，人一直停住', 'finally { if (effects) stepped.clear(); }', 'finally { }'], ['少畫一格', '影子走過又走一次', 'if (first(e)) { stepped.add(e);', 'if (true) { stepped.add(e);'],
     ['小視窗', '特效類的一格走兩次', 'finally { if (effects) stepped.clear(); }', 'finally { if (!effects) stepped.clear(); }'],
     ['小視窗', '小視窗不排遠近', 'near.sort((a, b) => b[0] - a[0]);', ''],
     ['小視窗', '小視窗也碰 DOM', 'if (pane) return true;\n', ''],

@@ -40,7 +40,8 @@ const MUTANTS = [
   ['no-hide-on-takeover', D, "if (on) page.current?.note('hide');", ''],
   // ---- note / frame / listeners
   ['dev-not-written', D, "if (kind === 'tick') storage?.setItem(`${DIARY.key}.dev`, JSON.stringify(deviceOf(win.navigator, win)));", ''],
-  ['error-every-time', D, 'if (!msg || msg === lastMsg) return;', 'if (!msg) return;'],
+  ['error-every-time', D, 'if (!msg || msg === lastMsg || harmless(msg)) return;', 'if (!msg || harmless(msg)) return;'],
+  ['harmless-kept', D, ' || harmless(msg)) return;', ') return;'], ['cli-harmless-is-cause', C, ' && !harmless(r.msg)', ''],
   ['msg-not-cleaned', D, ".replace(/[<>\\n]/g, ' ')", ''],
   ['file-full-url', D, ".split(/[?#]/)[0].split('/').pop()", ''],
   ['pagehide-ignored', D, "on(win, 'pagehide', () => { flush(); note('hide'); });", ''],
@@ -69,19 +70,19 @@ const MUTANTS = [
   ['cli-lost-ignored', C, "rows.some(r => r.kind === 'lost')", 'false'],
   ['cli-heavy-any-fall', C, 'low < best / 2', 'low < best'],
   ['cli-heavy-no-long-frame', C, '&& worst >= 1000', ''],
-  ['cli-error-ignored', C, "rows.filter(r => r.kind === 'error').at(-1)", 'null'],
+  ['cli-error-ignored', C, "rows.filter(r => r.kind === 'error' && !harmless(r.msg)).at(-1)", 'null'],
   ['cli-restart-far', C, 'const NEAR_MS = 2 * 60 * 1000;', 'const NEAR_MS = 20 * 60 * 1000;'],
   ['cli-days-all', C, 'timeOf(c) >= now - days * 86400000', 'true'],
   ['cli-days-unchecked', C, 'if (!(days > 0)) throw', 'if (false) throw'],
   ['level-lost-on-clean-end', D, "SENT = new Set(['strike', 'level', 'fxprobe', 'pace', 'warm', 'skip'])", "SENT = new Set(['strike', 'fxprobe', 'pace', 'warm', 'skip'])"],
   ['pace-not-sent', D, "SENT = new Set(['strike', 'level', 'fxprobe', 'pace', 'warm', 'skip'])", "SENT = new Set(['strike', 'level', 'fxprobe', 'warm', 'skip'])"], // 中控 12/23：平常的格距分布，正常離開也要送
   ['pace-any-length', D, 'if (!p || p.n < PACE.least) return;', 'if (!p) return;'],
-  ['pace-one-situation', D, "key = [map, mode, full, look, mobs >= PACE.crowd].join()", "key = [map, mode, full].join()"],
+  ['pace-one-situation', D, "key = [map, mode, full, look, mobs >= PACE.crowd, bake, astc].join()", "key = [map, mode, full].join()"],
   ['pace-no-cause', D, 'bit.why = causeOf(was, { prog: live.prog, tex: live.tex, bytes: live.texBytes }, loading());', ''],
   ['pace-probe-counted', D, 'rest() { from = null; }', 'rest() {}'],
   ['report-too-big', D, "if (!out || JSON.stringify(out).length <= MOST) break;", 'break;'], // 使用者 12/23：正常離開也要拿得到平衡器的升降
   ['level-washed-away', D, '[...own.slice(0, first), ...own.slice(first).slice(-late)]', '[]'],
-  ['level-no-place', D, 'load: s.load, mobs: s.mobs, full: s.full, look: s.look, ...step', '...step'],
+  ['level-no-place', D, 'load: s.load, mobs: s.mobs, full: s.full, look: s.look, bake: s.bake, astc: s.astc, ...step', '...step'],
   ['cli-new-needs-state', C, "if (!state) throw new Error('--new 要 --state <檔>');", ''],
 ];
 const HOOK = `import { registerHooks } from 'node:module';
