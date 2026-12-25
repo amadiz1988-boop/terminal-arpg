@@ -131,6 +131,29 @@ for (const route of routes) {
     assert.equal(out.body.length, rows[0].bytes);
   });
 
+  // G8L-211 C18: a URL that carries the hash of the bytes (?v=, or a hash in the file's own name) is a year's private immutable answer; any other URL validates as before.
+  test(route.name + ': ?v= of the recorded bytes is private, a year, immutable, for the whole file, a range, HEAD and 304', async t => {
+    const mod = await fresh(route.module);
+    const {dir, rows} = stage(t, route.record, route.files, route.source), [row] = rows, v = row.sha256.slice(0, 16);
+    const ask = async (search, headers = {}, method = 'GET') => { const out = response(); await route.serve(mod, {...request(headers, method), url: '/any/' + row.path + search}, out, row.path, dir); return out; };
+    const immutable = 'private, max-age=31536000, immutable';
+    for (const [headers, method, status] of [[{}, 'GET', 200], [{range: 'bytes=0-1'}, 'GET', 206], [{range: 'bytes=0-' + (row.bytes - 1)}, 'GET', 206], [{}, 'HEAD', 200], [{'if-none-match': '*'}, 'GET', 304]]) {
+      const out = await ask('?v=' + v, headers, method);
+      assert.equal(out.status, status); assert.equal(out.headers['Cache-Control'], immutable, status + ' ' + method); assert.equal(out.headers['X-Asset-V'], v); assert.equal(out.headers.ETag, `"${row.sha256}"`);
+    }
+    assert.equal((await ask('?v=' + v.slice(0, 12))).headers['Cache-Control'], immutable, 'the short form');
+    const partial = await ask('?v=' + v, {range: 'bytes=0-1'});
+    assert.equal(partial.body.length, 2); assert.equal(partial.headers['Content-Range'], `bytes 0-1/${row.bytes}`); assert.equal(partial.headers['Accept-Ranges'], 'bytes');
+    for (const search of ['', '?v=', '?v=' + '0'.repeat(16), '?v=' + v.slice(0, 11), '?v=' + v + 'f', '?v=' + v.toUpperCase().replace(/[0-9]/g, 'A'), '?x=' + v, '?v=__proto__']) {
+      const out = await ask(search);
+      assert.equal(out.status, 200, search); assert.equal(out.headers['Cache-Control'], PRIVATE, search); assert.equal(out.headers['X-Asset-V'], undefined, search);
+    }
+    const refused = await ask('?v=' + v, {range: 'bytes=' + row.bytes + '-'});
+    assert.equal(refused.status, 416); assert.equal(refused.headers['Cache-Control'], PRIVATE, 'an error is not kept');
+    writeFileSync(join(dir, row.path), Buffer.from('substituted bytes'));
+    await assert.rejects(ask('?v=' + v), error => error.status === 503, 'replaced bytes are refused under any URL');
+  });
+
   test(route.name + ': If-None-Match is compared weakly and answers 304 with no body', async t => {
     const mod = await fresh(route.module);
     const {dir, rows} = stage(t, route.record, route.files, route.source);
@@ -218,6 +241,22 @@ test('gacha route without an account is 401, not 304, and carries no ETag', asyn
   );
   assert.notEqual(out.status, 304);
   assert.equal(out.headers?.ETag, undefined);
+});
+
+test('auction: a film named by its own hash is immutable without ?v=', async t => {
+  const mod = await fresh('ops/ro-stack/auction-media.mjs'), name = 'films/sin-1-pride.195f8da510ed3340.mp4';
+  const {dir} = stage(t, 'docs/project-control/world-tree-auction-v1-private-assets.json', [name], AUCTION_COPY), out = response();
+  await mod.serveAuctionMedia({...request({range: 'bytes=0-1'}), url: '/api/auction/assets/' + name}, out, name, dir);
+  assert.equal(out.status, 206); assert.equal(out.headers['Cache-Control'], 'private, max-age=31536000, immutable'); assert.equal(out.headers['X-Asset-V'], undefined);
+});
+
+test('a versioned URL without an account is still 401, on both routes', async () => {
+  const {handleAuctionAssetRequest} = await fresh('ops/ro-stack/auction-media.mjs'), {handleGachaRequest} = await fresh('ops/ro-stack/gacha-transaction.mjs'), out = response();
+  const v = path => JSON.parse(readFileSync(join(repo, 'docs/project-control/' + path), 'utf8')).files.find(row => row.path.endsWith('manifest.json')).sha256.slice(0, 16);
+  await assert.rejects(handleAuctionAssetRequest({...request(), url: '/api/auction/assets/manifest.json?v=' + v('world-tree-auction-v1-private-assets.json')}, out, null, 'manifest.json'), error => error.status === 401);
+  const url = '/api/gacha/assets/exchange/manifest.json?v=' + v('world-tree-gacha-v1-private-assets.json');
+  await assert.rejects(handleGachaRequest({...request(), url}, out, null, new URL(url, 'http://dashboard'), {HttpError: httpErrorClass()}), error => error.status === 401);
+  assert.equal(out.headers, null);
 });
 
 test('auction route checks the account before it can answer 304', async () => {

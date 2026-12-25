@@ -39,6 +39,8 @@ try {
   const { default: Camera } = await import(V + 'Renderer/Camera.js');
   const { default: Mouse } = await import(V + '__stubs__/Controls/MouseEventHandler.js');
   const { default: Session } = await import(V + 'Engine/SessionStorage.js');
+  const { default: EntityManager } = await import(V + 'Renderer/EntityManager.js');
+  const { default: Altitude } = await import(V + 'Renderer/Map/Altitude.js');
   const { mat2, vec2 } = await import(V + 'Utils/gl-matrix.js');
   const { default: PathFinding } = await import(V + 'Utils/PathFinding.js');
   const stage = createRblStage({ scope: { maps: ['prontera', 'geffen'], jobs: [0], sexes: [0, 1], hairs: [0, 1, 2] }, selfLook: () => ({ sex: 1, hair: 2 }) });
@@ -64,6 +66,13 @@ try {
   window.zoomNoMap = () => { const target = Camera.target; Camera.target = null; try { stage.cameraZoom(50); return Camera.zoomFinal; } finally { Camera.target = target; } };
   window.saved = () => JSON.parse(localStorage.getItem('Camera') ?? 'null')?.zoom ?? null; // Legacy's camera preference (Preferences/Camera.js, Camera.js:554-561)
   window.resetNoMap = () => { const target = Camera.target; Camera.target = null; try { stage.cameraReset(); return 'ok'; } catch (error) { return String(error); } finally { Camera.target = target; } };
+  // MapRenderer.onRender's two picks (MapRenderer.js:338, :418-421), with a sprite as big as the canvas under the finger: what each found, what each threw.
+  window.pickFrame = () => {
+    EntityManager.forEach(entity => { entity.boundingRect = { x1: -1, y1: -1, x2: 1e4, y2: 1e4 }; });
+    const got = { on: Mouse.intersect, ray: false, threw: null };
+    try { if (Mouse.intersect) { got.ray = Altitude.intersect(Camera.modelView, Camera.projection, [0, 0]); EntityManager.setOverEntity(EntityManager.intersect()); } } catch (error) { got.threw = error.message; }
+    return { ...got, over: EntityManager.getOverEntity() !== null };
+  };
   window.cam = () => ({ yaw: Camera.angleFinal[1], pitch: Camera.angleFinal[0], zoom: Camera.zoomFinal, dir: Camera.direction, active: Camera.action.active,
     canvas: [stage.canvas.width, stage.canvas.height, Renderer.width, Renderer.height, Renderer.vFov], proj: Array.from(Camera.projection),
     idle: Mouse.screen === idle, intersect: Mouse.intersect, looker: window.x.diagnostics().looker, entityDir: Session.Entity.direction });
@@ -578,7 +587,23 @@ const mouseTwice = async page => {
   await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.getElementById('log')); getSelection().removeAllRanges(); getSelection().addRange(r); });
   await turnTo(page, -45); near((await cam(page)).yaw, -135, 'even on text selected before (in the window)');
 };
-const SCENARIOS = { turns, vertical, mouseTwice, straighten, mapReset, stickTable, holdAndTurn, keysAndTurn, others, letGo, windowStays, watching, exitReset, pinch, pinchWithStick, pinchExit };
+// C13 (12/25) a map load or a teleport while the finger is still down turns Legacy's picks on again (MapRenderer.js:254, :658). The sprite under the
+// finger went to EntityManager.setOverEntity, whose onMouseOver / onMouseOut the eye never installs: from then on every frame threw and the picture stood still.
+const loadWhileHeld = async page => {
+  const quiet = { ray: false, threw: null, over: false };
+  await page.mouse.move(200, 400); await page.mouse.down(); await page.mouse.move(230, 400); await page.clock.runFor(50);
+  assert.equal((await cam(page)).active, true, 'held');
+  for (const map of ['prontera', 'geffen']) { // the same map again is a teleport
+    await page.evaluate(name => window.enterMap(name), map);
+    assert.deepEqual(await page.evaluate(() => window.pickFrame()), { on: true, ...quiet }, `${map} loaded under the finger: nothing picked, nothing thrown`);
+  }
+  await page.mouse.move(260, 400); await page.clock.runFor(50);
+  assert.deepEqual(await page.evaluate(() => window.pickFrame()), { on: false, ...quiet }, 'the finger moves on');
+  await page.mouse.up(); await page.clock.runFor(1000);
+  assert.deepEqual(await page.evaluate(() => window.pickFrame()), { on: true, ...quiet }, 'the finger is up');
+  await turnTo(page, -90); near((await cam(page)).yaw % 360, (await cam(page)).yaw, 'and the next drag turns'); assert.equal((await cam(page)).idle, true);
+};
+const SCENARIOS = { turns, vertical, mouseTwice, straighten, mapReset, loadWhileHeld, stickTable, holdAndTurn, keysAndTurn, others, letGo, windowStays, watching, exitReset, pinch, pinchWithStick, pinchExit };
 for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`camera drag ${name}`, { timeout: 120000 }, () => run({}, scenario));
 
 const mutate = (path, from, to) => () => { const source = read(path); assert.equal(source.split(from).length, 2, `mutation anchor: ${from}`); return { [path]: source.replace(from, () => to) }; };
@@ -596,6 +621,7 @@ const MUTANTS = {
   widthZero: [mutate(STAGE, 'lookScreen.width = Renderer.width;', 'lookScreen.width = 0;'), turns],
   rotateEveryMove: [mutate(STAGE, 'if (!Camera.action.active) Camera.rotate(true);', 'Camera.rotate(true);'), turns],
   rayOn: [mutate(STAGE, 'Mouse.screen = lookScreen; Mouse.intersect = false;', 'Mouse.screen = lookScreen;'), turns],
+  picksUnderFinger: [mutate(STAGE, 'if (lookHeld) return miss; ', ''), loadWhileHeld],
   screenKept: [mutate(STAGE, 'Mouse.screen = idleScreen; ', ''), turns],
   neverLetGo: [mutate(STAGE, 'if (x === null) { Camera.rotate(false);', 'if (x === null) {'), letGo],
   slopZero: [mutate(EXPLORE, 'LOOK_SLOP = 10', 'LOOK_SLOP = 0'), straighten],

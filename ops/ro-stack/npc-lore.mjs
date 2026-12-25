@@ -4,10 +4,11 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gameHour, weatherAt } from './dashboard/odin-gfx-sky.mjs';
-import { traditional } from './npc-chat.mjs';
+import { traditional, traditionalAll } from './zh-tw.mjs';
 
 const HOUR = 3600e3, KEEP = 14, REST = 30, MEAN = [[0.2, 5], [5, 11], [11, 18]]; // 三件事各發生在 05:00 之後幾小時內
 const NEWS = 'https://vote.g8land.com/api/news', TELL = { facts: 6, people: 6, each: 2, hours: [0.2, 2] }; // 時事優先但不過度：一天最多幾則、幾個人講、同一則幾個人；05:00 之後幾小時內就能說
+const GUESTS = 4; // 一般居民（人物表 short）每天輪流幾位有見聞
 const VIEW = ['很好奇，想問清楚', '聽不太懂，和自己原本的世界搞混', '不以為然，有自己的一套看法']; // 同一則兩個人講，看法不同
 const HARD = /選舉|總統|立委|市長|議員|政黨|政府|外交|戰爭|飛彈|軍|兇殺|命案|殺|死|亡|傷者|逮捕|詐騙|毒|槍|性侵|地震|颱風|火災|車禍|墜|洪水|海嘯/; // 時事一律不聊的
 const PRICE = /[\d一二三四五六七八九十百千萬億]\s*(?:元|塊錢|美元|折(?!騰))|折扣|折價|折數|特價|優惠|售價|定價|價格|票價|加盟金|規格|快充|點數|集點/; // 時事不聊商品和價錢
@@ -19,6 +20,11 @@ export const dayStart = day => Date.parse(`${day}T00:00:00Z`) - 3 * HOUR;
 const pickAt = (seed, n) => createHash('sha1').update(seed).digest().readUInt32BE() % n;
 export function skyAt(map, ms) { const w = weatherAt(map, ms), h = gameHour(ms); return w.rain > 0.02 ? '雨' : h < 5 || h >= 19 ? '夜' : '晴'; }
 
+// 今天有見聞的人：主要的每天都有；一般居民（有底稿、不是動物）每天輪流 GUESTS 位，輪完一圈再重來
+export function rosterOf(day, people, data) {
+  const pool = people.filter(p => p.short && !p.only && data.people[p.id]).toSorted((a, b) => pickAt(`turn:${a.id}`, 1e9) - pickAt(`turn:${b.id}`, 1e9)), from = Date.parse(day) / (24 * HOUR) * GUESTS;
+  return [...people.filter(p => !p.short), ...pool.filter((_, k) => (((k - from) % pool.length) + pool.length) % pool.length < GUESTS)];
+}
 // 今天誰和誰一起、各抽到什麼題目。where(編號, 時刻) → 在哪座城（null＝在路上）；used：編號 → { 題目: 上次哪天 }
 export function planDay({ day, people, data, where, used = {}, news = [] }) {
   const from = dayStart(day), order = people.toSorted((a, b) => pickAt(`${day}:${a.id}`, 1e9) - pickAt(`${day}:${b.id}`, 1e9)), groups = [], taken = new Set(), old = new Date(Date.parse(day) - REST * 24 * HOUR).toISOString().slice(0, 10);
@@ -84,7 +90,7 @@ export async function createNpcLore({ dir, people, data, ask, check, on, where =
       const messages = [{ role: 'system', content: SYSTEM }, { role: 'user', content: [group.both ? `共同事件（${team.map(p => p.name).join('、')}，${place(group.both)}，${group.both.sky}）：${group.both.topic}` : '今天沒有共同事件，「共同經過」留空。', `地方：${[...new Set(rows.flatMap(r => r.items.map(i => i.city)))].map(c => `${data.cities[c].name}有${data.cities[c].has}`).join('；')}`,
         ...rows.map(r => `\n## ${r.p.name}（${r.p.sex}）\n個性：${r.p.traits}\n說話：${r.p.style}\n口頭禪（偶爾）：${r.p.tag.join('／')}\n絕不會：${r.p.never}\n${r.items.map((i, k) => `第 ${k + 1} 件：${i.shared ? '共同事件' : i.heard ? `聽冒險者說：${i.topic}（看法：${i.view}）` : i.fest ? i.topic : `${place(i)}，${i.sky}，${i.topic}`}`).join('\n')}\n這個人的 hi 要講第 ${(r.hi ?? 0) + 1} 件（${r.items[r.hi ?? 0].topic}），不是別件`)].join('\n') }];
       for (let turn = 0; turn < 3; turn++) {
-        const text = await ask(messages, { max_tokens: 2000 }); if (!text) break; let v; try { v = JSON.parse(traditional(text)); } catch { v = {}; } const bad = v.people ? [] : ['整份不是正確的 JSON']; event = String(v['共同經過'] ?? '').slice(0, 120);
+        const text = await ask(messages, { max_tokens: 2000 }); if (!text) break; let v; try { v = traditionalAll(JSON.parse(text)); } catch { v = {}; } const bad = v.people ? [] : ['整份不是正確的 JSON']; event = String(v['共同經過'] ?? '').slice(0, 120);
         for (const { p, items } of rows) { const got = v.people?.[p.name], rule = { p, team, all: people, check, past }, hi = wrongIn(got?.hi, { ...rule, most: 14 }) || (people.some(q => got.hi.startsWith(q.name)) ? '這句是對冒險者說的' : ''), days = items.map((i, k) => wrongIn(got?.days?.[k], { ...rule, most: 40 }) || (i.heard && !/聽.{0,6}說/.test(got.days[k]) ? '要說是聽冒險者說的' : !i.heard && !i.fest && (/聽冒險者說/.test(got.days[k]) || (fest && got.days[k].includes(fest))) ? `要寫「${i.topic}」，不是別件` : '')); if (hi) bad.push(`${p.name} hi：${hi}`); days.forEach((d, k) => d && bad.push(`${p.name} 第 ${k + 1} 件：${d}`)); const small = s => (typeof s === 'string' && !wrongIn(s, { ...rule, most: 14 }) ? s : null), re = Array.isArray(got?.re) && got.re.length === 5 ? got.re.map(small) : null; // 這幾句不合就用原本固定的，不為它重寫
           out.set(p.id, { hi: hi ? null : got.hi, bye: small(got?.bye), re, days: days.map((d, k) => (d ? null : got.days[k])) }); }
         if (!bad.length) break; messages.splice(2, 2, { role: 'assistant', content: text }, { role: 'user', content: `這幾處不合規則，改好整份重給：\n${bad.join('\n')}` });
@@ -94,7 +100,7 @@ export async function createNpcLore({ dir, people, data, ask, check, on, where =
   }
   async function make(day) {
     const names = (await readdir(files)).filter(n => /^\d{4}-\d\d-\d\d\.json$/.test(n)).toSorted(), before = names.filter(n => n < `${day}.json`).slice(-KEEP), past = new Set(); for (const n of before) for (const v of Object.values((await read(n))?.people ?? {})) for (const s of [v.hi, v.bye, ...(v.re ?? []), ...v.days.map(d => d.text)]) if (s) past.add(s);
-    const used = await read('used.json') ?? {}, news = await heard(now(), (await read(before.at(-1) ?? ''))?.told ?? []), groups = planDay({ day, people, data, where, used, news }), done = []; for (const g of groups) done.push(await write(g, past, data.festivals.find(f => f[0] === day || f[0] === day.slice(5))?.[1]));
+    const used = await read('used.json') ?? {}, news = await heard(now(), (await read(before.at(-1) ?? ''))?.told ?? []), groups = planDay({ day, people: rosterOf(day, people, data), data, where: (id, ms) => data.people[id]?.city ?? where(id, ms), used, news }), done = []; for (const g of groups) done.push(await write(g, past, data.festivals.find(f => f[0] === day || f[0] === day.slice(5))?.[1]));
     const v = { day, made: new Date(now()).toISOString(), news, told: ids, events: done.map(d => d.event).filter(Boolean), people: Object.fromEntries(done.flatMap(d => d.people)) }; await save(`${day}.json`, v);
     const old = new Date(Date.parse(day) - REST * 24 * HOUR).toISOString().slice(0, 10); for (const g of groups) for (const { p, items } of g.rows) { const u = used[p.id] = Object.fromEntries(Object.entries(used[p.id] ?? {}).filter(([, d]) => d >= old)); for (const i of items) if (!i.heard && !i.fest) u[i.topic] = day; } await save('used.json', used);
     for (const n of names.slice(0, Math.max(0, names.length + (names.includes(`${day}.json`) ? 0 : 1) - KEEP))) await rm(join(files, n), { force: true }); return v;
@@ -102,7 +108,7 @@ export async function createNpcLore({ dir, people, data, ask, check, on, where =
   // 開機、設定重讀、有人進遊戲或聊天時叫；今天的有了就直接回，沒有才在背景做一次（約 20 秒，不擋人）。不另外計時，沒人上線的日子就不花錢
   function refresh() {
     if (!on()) return Promise.resolve(null); const day = loreDay(now()); if (today?.day === day) return Promise.resolve(today); if (broke === day) return Promise.resolve(null);
-    return running ??= (async () => { today = await read(`${day}.json`) ?? await make(day); return today; })().catch(error => { broke = day; warn('npc lore not made', error?.name); return null; }).finally(() => { running = null; });
+    return running ??= (async () => { today = traditionalAll(await read(`${day}.json`)) ?? await make(day); return today; })().catch(error => { broke = day; warn('npc lore not made', error?.name); return null; }).finally(() => { running = null; });
   }
   const live = () => { if (on() && today?.day === loreDay(now())) return today; void refresh(); return null; };
   await mkdir(files, { recursive: true });
