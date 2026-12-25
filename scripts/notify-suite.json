@@ -90,6 +90,7 @@
     "scripts/test-g211-game-cli.mjs",
     "scripts/test-g211-gone-preserves-behavior.mjs",
     "scripts/test-g211-ground-free.mjs",
+    "scripts/test-g211-hero-moves.mjs",
     "scripts/test-g211-hide-weight.mjs",
     "scripts/test-g211-hub-loss-no-vouch.mjs",
     "scripts/test-g211-i43-minimap-freshness.mjs",

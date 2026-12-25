@@ -92,7 +92,7 @@ void test('圖解不開、四周走不過來：安靜放棄，不留空橫幅；
 });
 void test('資料：14 位都有路過、休息、道別的話（14 字內、中文）、走路圖與重擊時刻；平衡器表有這一項、舞台有接、樣式不模糊底下', () => {
   assert.equal(heroIds.length, 14); for (const id of heroIds) { const f = faces[id]; for (const k of ['hi', 'lose', 'after', 'pass', 'rest', 'bye']) { assert.ok(f[k] && [...f[k]].length <= 14, `${f.name} ${k}`); assert.doesNotMatch(f[k], /[A-Za-z]/); } assert.ok(f.walk >= 19370, f.name); assert.doesNotMatch(f.rest + f.pass, /聊/); }
-  assert.ok(read('odin-rbl-stage.mjs').includes("immersive.reel.steady() === 'held'"), '按下節奏圈就變負片，那時還沒出招：也要讓路'); assert.match(read('odin-rbl-stage.mjs'), /heroField\.draw\(event/); assert.match(read('odin-hero-field.mjs'), /amount\('card'\)/); assert.doesNotMatch(read('hero-card.css'), /backdrop-filter/); assert.doesNotMatch(read('odin-hero-field.mjs'), /fetch\(|setInterval|setTimeout/);
+  assert.ok(read('odin-rbl-stage.mjs').includes("immersive.reel.steady() === 'held'"), '按下節奏圈就變負片，那時還沒出招：也要讓路'); assert.match(read('odin-rbl-stage.mjs'), /heroField\.draw\(one/); assert.match(read('odin-hero-field.mjs'), /amount\('card'\)/); assert.doesNotMatch(read('hero-card.css'), /backdrop-filter/); assert.doesNotMatch(read('odin-hero-field.mjs'), /fetch\(|setInterval|setTimeout/);
 });
 void test('★一般居民的臉：每位能聊的人都有橫幅用的臉；檔名帶雜湊、沒有的表情給平常；主角照舊', async () => {
   const { portraitOf } = await import('../ops/ro-stack/dashboard/hero-card.mjs'), J = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8')), town = J('../public/ro/data/town-faces.json'), people = J('../ops/ro-stack/npc-chat-people.json'), all = { ...town, ...faces }, src = portraitOf(all);
