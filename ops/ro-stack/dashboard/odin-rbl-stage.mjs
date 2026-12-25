@@ -241,8 +241,7 @@ function dressHero(entity, tuple) {
 const balance = createBalance({ phone: globalThis.devicePixelRatio >= 2 && globalThis.matchMedia?.('(pointer: coarse)').matches === true, onLevel: (level, why, now, ms) => { noteLevel(level, why, now, ms, work); gfxLevel(level); } });
 let busy = 0, work = 0; // 主程式自己花幾毫秒：上一格、最近二十格左右的平均（只看自己的時鐘，不問顯示卡）。日記分「畫面太重」還是「主程式忙」用
 let twDamage = null, mobHpBar = null, mobSwarm = null, hunt = null, twSound = null, booted = false, onContext = null, loadFailed = null, gfx = null, gfxOn = () => true, glassOn = () => 'std', glassAway = () => false, gfxLevel = () => {}, loading = () => false, glass = null, heroUv = [0.5, 0.5]; // gfxOn: the page's 畫面增強 setting (createRblStage enhance); heroUv: where the hero stands on the canvas (uv, y up; size)
-let heroField = null; // 野外的天翼主角（odin-hero-field.mjs）：頁面第一次開狩獵沉浸才載、才裝（heroField 下面）
-let strike = null; // 諸神黃昏斷界（odin-strike-stage.mjs）：Native 推了神力欄位，頁面才載、才裝（strike 下面）
+let strike = null, heroField = null; // heroField：野外的天翼主角（odin-hero-field.mjs），第一次開狩獵沉浸才載。strike： // 諸神黃昏斷界（odin-strike-stage.mjs）：Native 推了神力欄位，頁面才載、才裝（strike 下面）
 // G8L-211 explore touch: the tapped walk's cell (Native's to) gets GridSelector after the ground, as Legacy's hover cell (MapRenderer.js:338-358).
 let marked = null;
 // A map the worker could not load (ThreadEventHandler.js:145-150 onload(false, error)): Legacy shows its error box and stays on the loading
@@ -756,14 +755,7 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
         SoundManager, AudioPreferences, Session, Altitude, lazyPost, reel: immersive.reel, flying: immersive.flying, elite: job => mobHpBar.elite(job), race: job => mobHpBar.race(job), glass, npc: tables?.npc,
         rested: () => balance.level <= 1 }); // 現在不吃力：斷界自己降的分級可以回來了。用 ≤1：怪群在的時候手機固定讓在第 1 級，要 12 隻以上才能出招，等 0 就永遠等不到
       return strike;
-    },
-    // 野外的天翼主角：另一支檔（不在打包檔裡），一頁裝一次。draw：每一筆事件真的畫的那一刻；frame：每格；reset：換圖、重連
-    heroField(install) {
-      boot(mapAlias);
-      heroField ??= install({ EntityManager, Entity, Session, Altitude, local: event => feed?.local(event), look: { loaded: lookReady, decode: decodeLook, keep: holdLook }, clock: serverNow,
-        hunting: () => immersive.on() && !immersive.flying() && !exploring() && map !== null && !parked, striking: () => strike?.busy() === true, amount: k => balance.amount(k), elite: job => mobHpBar.elite(job) });
-      return heroField;
-    },
+    }, heroField(install) { boot(mapAlias); return heroField ??= install({ EntityManager, Entity, Session, Altitude, local: event => feed?.local(event), look: { loaded: lookReady, decode: decodeLook, keep: holdLook }, clock: serverNow, hunting: () => immersive.on() && !immersive.flying() && !exploring() && map !== null && !parked, striking: () => strike?.busy() === true, amount: k => balance.amount(k), elite: job => mobHpBar.elite(job) }); }, // 野外的天翼主角：另一支檔（不在打包檔裡），一頁裝一次。draw：每一筆事件真的畫的那一刻；frame：每格；reset：換圖、重連
     probe(install) { return install({ stage: this, balance, parts: () => ({ gfx, glass, gl: Renderer.gl, renderer: Renderer, settings: GraphicsSettings, camera: Camera, ask: occluderAsk, turns: TURNS, unseen, pose: fn => immersive.pose(fn) }), strength: fn => { const was = glassOn; glassOn = fn; return was; }, local: event => feed?.local(event), hero: () => ({ id: Session.AID, x: Session.Entity?.position[0] ?? 0, y: Session.Entity?.position[1] ?? 0 }), counts: () => ({ prog: live.prog, tex: live.tex, bytes: live.texBytes, load: loading() }) }); }, // 手機一鍵實測（odin-fxprobe.mjs；網址帶 ?fxprobe=1，app.js 才載）
     // G8L-211 camera drag: a finger at (x, y) turns Legacy's camera as its right-button drag does (Controls/MapControl.js:200-202, Core/Mobile.js:336-351
     // fill Mouse.screen and call Camera.rotate; Camera.js:384 turns 720 deg a screen width, :322-346 a second press within 500 ms back to straight);
