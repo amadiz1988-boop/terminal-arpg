@@ -7,6 +7,7 @@
 //   node scripts/player-crash-report.mjs --level --days N [--dir ...]：畫質平衡器每次升降（使用者 12/23：待機也收到最低）：哪級到哪級、原因、當時一秒平均幾毫秒、是否還在載圖、怪數、全螢幕、抬頭；玩家下次開頁才送來，測試帳號也列、標出來。
 //   node scripts/player-crash-report.mjs --fxprobe --days N [--dir ...]：手機一鍵實測（?fxprobe=1）的結果：快測、細測、耐熱；免登入測試頁（phone-lab.html）送來的也列在這裡。
 //   node scripts/player-crash-report.mjs --skip --days N [--dir ...]：奧丁之眼跳過的事件（單一事件丟錯，舞台沒退出；odin-event-guard.mjs）：事件種類、技能或狀態編號、錯誤訊息、在哪張圖。同一種錯每次開頁一筆。
+//   node scripts/player-crash-report.mjs --warm --days N [--dir ...]：開頁後每 3 分鐘的平均（同一頁一行，從早到晚；越後面越久＝手機降速）。
 //   node scripts/player-crash-report.mjs --pace --days N [--dir ...]：平常每格隔多久（同一種情況一段一筆：60／30／20 格與更慢各幾成、主程式毫秒、最慢那格在做什麼）。
 // 其他報表測試帳號（is_test、UA 含 G211TEST）一律不列。對照同一時間的伺服器重啟（含部署換版：每次都重開 dashboard），來源是 dashboard 每次啟動的 *.out.log 第一行 at。
 import { readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -85,8 +86,8 @@ export function main(argv, { print = console.log, now = Date.now() } = {}) {
     return 0;
   }
   const days = Number(arg('--days'));
-  if (!(days > 0)) throw new Error('用法：--new --state <檔>、--days N、--strike --days N、--level --days N、--skip --days N、--pace --days N 或 --fxprobe --days N');
-  const each = (kind, say) => { for (const l of readCrashes(dir, diary)) for (const r of l.rows) if (r.kind === kind && (r.t ?? timeOf(l)) >= now - days * 86400000) print(`${hhmm(r.t ?? timeOf(l))} 角色 ${l.charId ?? '不明'}${l.isTest === true || l.testUa === true ? '（測試）' : ''} ${OS[l.dev?.os] ?? '裝置不明'} ${l.dev?.browser ?? '?'} ${l.dev?.ver ?? ''}｜${say(r, l)}`); return 0; };
+  if (!(days > 0)) throw new Error('用法：--new --state <檔>、--days N、--strike --days N、--level --days N、--skip --days N、--pace --days N、--warm --days N 或 --fxprobe --days N');
+  const each = (kind, say) => { for (const l of readCrashes(dir, diary)) for (const r of l.rows) { const text = r.kind === kind && (r.t ?? timeOf(l)) >= now - days * 86400000 ? say(r, l) : null; if (text !== null) print(`${hhmm(r.t ?? timeOf(l))} 角色 ${l.charId ?? '不明'}${l.isTest === true || l.testUa === true ? '（測試）' : ''} ${OS[l.dev?.os] ?? '裝置不明'} ${l.dev?.browser ?? '?'} ${l.dev?.ver ?? ''}｜${text}`); } return 0; };
   if (argv.includes('--strike')) {
     const taps = []; each('strike', (r, l) => { if (l.isTest !== true && l.testUa !== true) taps.push(r.tap); return `${r.snd ?? '沒有內容'}${r.tap ? `｜${r.tap}` : ''}`; });
     for (const line of tapReport(taps)) print(line); return 0;
@@ -95,6 +96,7 @@ export function main(argv, { print = console.log, now = Date.now() } = {}) {
   if (argv.includes('--level')) return each('level', r => `開頁後 ${r.up ?? '?'} 秒 ${r.map ?? '地圖不明'}（${MODE[r.mode] ?? '模式不明'}${r.full ? '、全螢幕' : ''}${r.look ? '、抬頭' : ''}）第 ${r.was ?? '?'} → ${r.lv ?? '?'} 級：${WHY[r.step] ?? r.step ?? '原因不明'}，平均 ${r.avgMs ?? '?'} 毫秒${r.main ? `（主程式 ${r.main}）` : ''}，${r.load ? '還在載圖' : '沒在載圖'}，怪 ${r.mobs ?? '?'} 隻${pack(r)}`);
   if (argv.includes('--fxprobe')) return each('fxprobe', r => { const lab = decodeLab(r.fx); return (lab ? explainLab(lab) : explain(decode(r.fx))).join('\n   '); });
   if (argv.includes('--skip')) return each('skip', r => `${r.map ?? '地圖不明'}：跳過 ${r.msg ?? '內容不明'}`);
+  if (argv.includes('--warm')) return each('warm', (r, l) => { const all = l.rows.filter(x => x.kind === 'warm'); return all[0] === r ? all.map(x => `第 ${Math.round((x.up ?? 0) / 60)} 分鐘止 ${x.map ?? '地圖不明'}：平均 ${x.avgMs ?? '?'} 毫秒、60 格 ${x.d16 ?? 0}%、主程式 ${x.main ?? '?'}`).join('｜') : null; });
   if (argv.includes('--pace')) return each('pace', r => `${r.map ?? '地圖不明'}（${MODE[r.mode] ?? '模式不明'}${r.full ? '、全螢幕' : ''}${r.look ? '、抬頭' : ''}，怪 ${r.mobs ?? '?'} 隻、第 ${r.lv ?? '?'} 級${pack(r)}）${r.n ?? '?'} 格：60 格 ${r.d16 ?? 0}%、30 格 ${r.d33 ?? 0}%、20 格 ${r.d50 ?? 0}%、更慢 ${r.d99 ?? 0}%；平均 ${r.avgMs ?? '?'} 毫秒、主程式 ${r.main ?? '?'}；最慢 ${r.worstMs ?? '?'}（${causeText(r.why)}${r.wMain === undefined ? '' : `；那格主程式 ${r.wMain}`}）`);
   const recent = crashes.filter(c => timeOf(c) >= now - days * 86400000), lines = report(recent, readRestarts(dir));
   print(lines.length ? `最近 ${days} 天真人疑似當機 ${recent.length} 次：` : `最近 ${days} 天沒有真人疑似當機`);

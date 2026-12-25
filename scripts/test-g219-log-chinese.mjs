@@ -74,3 +74,15 @@ test('service entry messages keep internal ownership codes out of player text', 
   for (const message of Object.values(SERVICE_ENTRY_MESSAGES)) assert.doesNotMatch(message, legacy);
   assert.match(SERVICE_ENTRY_MESSAGES.active_openkore, /[\u3400-\u9fff]/u);
 });
+test('a skill hit names the skill (狂擊), a plain hit stays 攻擊, damage parsing and the miss filter are the same', async () => {
+  const { combatEventLine } = await import('../ops/ro-stack/dashboard/combat-log-push.mjs');
+  const act = facts => ({ eventType: 'ATTACK_ACT', facts: { s: 1, t: 4567, sk: 'pc', tk: 'mob', sc: 0, tc: 1002, amo: 500, dmo: 288, dmg: 104, dmg2: 0, div: 1, ty: 0, skl: 0, lv: 0, ...facts } });
+  const line = (facts, names = { 5: '狂擊' }) => combatEventLine(act(facts), { monsterName: () => '波利', skillName: id => names[id] ?? '' });
+  const bash = line({ skl: 5, lv: 10 });
+  assert.equal(context.localize(bash), '[主動技能] 狂擊 Lv.10 · 攻擊 波利 造成 104 傷害');
+  assert.equal(context.localize(line({})), '[攻擊] 攻擊 波利 造成 104 傷害');
+  assert.equal(context.localize(line({ skl: 5, lv: 10 }, {})), '[主動技能] 技能 Lv.10 · 攻擊 波利 造成 104 傷害'); // names still loading
+  assert.equal(context.damageEvent(bash).total, 104); assert.equal(context.damageEvent(bash).target, '波利:4567');
+  assert.equal(context.eventClass(bash), 'active-skill'); assert.equal(context.shouldRenderPlayerLog(bash), true);
+  assert.equal(context.shouldRenderPlayerLog(line({ skl: 5, lv: 10, dmg: 0 })), false);
+});

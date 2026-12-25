@@ -184,7 +184,7 @@ function nearRules(m, t = townOf(m)) {
 
 // ---- 6. 會動的模型：真的 AnimatedModels.js（打包替換過）收模型、照時間跑，每個點隨時都在外框裡
 async function animRules(m) {
-  const make = code => code.replace(/^import .*$/gm, l => (l.includes('odin-map-chunks') ? l.replace("'../../../../odin-map-chunks.mjs'", `'${dataUrl(m.chunksSource)}'`) : l.includes('gl-matrix') ? `import glMatrix from '${url('vendor/rbl/Utils/gl-matrix.js')}';` : ''))
+  const make = code => code.replace(/^import .*$/gm, l => (l.includes('takeMoving') ? 'const g8lTakeMoving = () => [];' : l.includes('odin-map-chunks') ? l.replace("'../../../../odin-map-chunks.mjs'", `'${dataUrl(m.chunksSource)}'`) : l.includes('gl-matrix') ? `import glMatrix from '${url('vendor/rbl/Utils/gl-matrix.js')}';` : ''))
     .replace('const mat3 = glMatrix.mat3;', "const Client = { loadFile() {} }, WebGL = { createShaderProgram: () => ({}) }, GraphicsSettings = { performanceMode: false }, _vertexShader = '', _fragmentShader = '', G8lCamera = { get focus() { return globalThis.g8lFocus; } }, OccluderFade = { injectShader: s => s, QUERY: {}, renderOpaque: (g, u, f) => f(), renderQuery: (g, u, f) => { asked = true; f(); asked = false; } }; export let asked = false; export const cuts = []; const g8lKeep = (...a) => (cuts.push(g8lCutAnimated(...a)), cuts.at(-1));\nconst mat3 = glMatrix.mat3;") + '\nexport const all = () => _animatedModels;';
   const mod = await import(dataUrl(make(m.animSource).replace('g8lCreateChunks(g8lCutAnimated(', 'g8lCreateChunks(g8lKeep('))), A = mod.default, gl = fakeGl();
   const old = await import(dataUrl(make(ANIM))), gl0 = fakeGl(), sent = [0, 0]; for (const [i, g] of [gl, gl0].entries()) g.texSubImage2D = () => { sent[i]++; }; // old：原廠原封不動那一份，同一串時間、同一組鏡頭；sent：矩陣各重傳幾次

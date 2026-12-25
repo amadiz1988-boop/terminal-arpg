@@ -12,11 +12,11 @@ import { strikeReceipt } from './odin-strike-numbers.mjs';
 import { installStageStrike } from './odin-strike-stage.mjs';
 import { splatAfterStrike } from './odin-glass-splat-stage.mjs';
 
-// 等出招的省的做法（odin-strike.mjs outline）先關著，手機量贏了才把預設換過來（同 odin-gfx-light.mjs lateChoice）：網址加 ?strike=new 打開、?strike=old 取消，記在這支裝置上。回 true＝用省的
+// 等出招的省的做法（odin-strike.mjs outline）預設開：12/25 使用者 iPhone 實測（phone-lab ?ab=strike）整格 3.7 → 3.3 毫秒、主程式 2.2 → 1.8。網址加 ?strike=old 關、?strike=new 開回來，記在這支裝置上。回 true＝用省的
 export function leanChoice(search = globalThis.location?.search ?? '', store = null) {
   let q = null; try { q = new URLSearchParams(search).get('strike'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
   try { if (q === 'old' || q === 'new') store.setItem('g8l-strike', q); else q = store.getItem('g8l-strike'); } catch { /* 存不了：只照網址 */ }
-  return q === 'new';
+  return q !== 'old';
 }
 const DEAD = 1; // 視野 out.why＝rAthena clr_type：1 是死亡（docs/g211/sight-contract.md）
 const defaultPost = (charId, body) => requestCommandJson(stateFetch, commandPath(charId), { method: 'POST', charId, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

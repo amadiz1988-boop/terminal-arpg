@@ -193,7 +193,7 @@ test('G8L-211 service shell exit tests have both scheduling and explicit registr
 
 test('G8L-211 portable storage and shop tests have both scheduling and explicit registrations', () => {
   const registry = readNotifyRegistry();
-  for (const file of ['scripts/test-portable-service.mjs', 'scripts/test-portable-service-browser.mjs', 'scripts/test-portable-service-mutations.mjs']) {
+  for (const file of ['scripts/test-portable-big.mjs', 'scripts/test-portable-service.mjs', 'scripts/test-portable-service-browser.mjs', 'scripts/test-portable-service-mutations.mjs']) {
     assert.equal(stages.flat().filter(arg => arg === file).length, 1);
     assert.equal(registry.added.filter(arg => arg === file).length, 1);
   }
