@@ -57,6 +57,8 @@ test('actual static handler permits short player script caching and conditional 
   for (const url of ['/game-background.js', '/game-background.js?v=', '/game-background.js?v=old']) { // no version (a worker and its imports): validated on reuse, never the last release's
     const bare = response(); await serve('/game-background.js', bare, { method: 'GET', url, headers: {} }); assert.equal(bare.headers['cache-control'], 'public, max-age=0, must-revalidate', url); assert.equal(bare.headers.etag, first.headers.etag);
   }
+  const own = first.headers.etag.slice(3, 19), pinned = response(); // 版本＝這一份內容的雜湊：一年不必再問；差一碼就照舊
+  await serve('/game-background.js', pinned, { method: 'GET', url: `/game-background.js?v=${own}`, headers: {} }); assert.equal(pinned.headers['cache-control'], 'public, max-age=31536000, immutable');
   assert.match(first.headers.etag, /^W\/"[a-f0-9]{64}"$/);
   const warm = response();
   await serve('/game-background.js', warm, { method: 'GET', headers: { 'if-none-match': first.headers.etag } });

@@ -49,7 +49,10 @@ export function serveStaticContent(pathname, target, content, response, request,
     }
   }
   if (cacheableCode || catalog || isPetAsset(pathname)) {
-    headers.etag = 'W/"' + createHash('sha256').update(content).digest('hex') + '"';
+    const sha = createHash('sha256').update(content).digest('hex'), asked = /[?&]v=([0-9a-f]{16})(?:&|$)/.exec(request.url ?? '')?.[1];
+    // 要的正是這一份內容（封版網址的 v 就是它的雜湊）：一年不必再問。對不上（剛換版、舊頁面）照舊五分鐘。同 asset-versions.mjs verify／pinImmutable
+    if (cacheableCode && sha.startsWith(asked)) headers['cache-control'] = 'public, max-age=31536000, immutable';
+    headers.etag = 'W/"' + sha + '"';
     const matches = String(request.headers['if-none-match'] ?? '').split(',')
       .some(tag => tag.trim() === '*' || tag.trim().replace(/^W\//, '') === headers.etag.slice(2));
     if (['GET', 'HEAD'].includes(request.method) && matches) {
