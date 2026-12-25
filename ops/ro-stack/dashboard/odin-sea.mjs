@@ -22,7 +22,7 @@ export const SEAS = Object.freeze({
   cmd_fild04: Object.freeze({ file: 'sea-cmd_fild04', sha: Object.freeze(['6507dfc9aaaa25d5c96cc5e664b50a4bbf12d36804ea7d4cb99372b75b30c939', '369b7f7592041a2c7cd96a75e692090eb2db0dd55baf460c341c83467f378771']), level: -1, depthK: 2, surf: 1, boat: null }),
 });
 const SHARED = Object.freeze({ file: 'sea', sha: Object.freeze(['23355b3ef5d67b62330a7f4e0538fc7ae4cda8bcee0fe5731c7709fca9b3512d', '135df780de0875a4f1ad00c6e00b69b6deacd6832afc6c9237650dcd00f2ae96']) }); // 每張海圖共用：浪形、泡沫、水圈、水花
-const FURY = Object.freeze({ file: 'sea-spray', sha: Object.freeze(['163edd20c7e23371fc23133f812ce3c309a85b02cb90dd2fadd69f5689b5c74d', '66709db6faa8794f312ee55d895a76f624faa7895aab1853ab946c826eae45f0']) }); // 第二批：水膜（玻璃上的水、浪頂的霧）、顆粒、撞牆水花的翻頁圖
+const FURY = Object.freeze({ file: 'sea-spray', sha: Object.freeze(['024b108b32367ce1fe1f6b5d88c7779b93b5ebfc0c45155843d926812690d063', 'c3721107047957caf37e79339cbbfd0678e81a2650d52221c811ad8f9a87dac2']) }); // 第二批：水膜（玻璃上的水、浪頂的霧）、顆粒、撞牆水花的翻頁圖
 export const seaMaps = () => Object.fromEntries(Object.entries(SEAS).map(([k, { level, depthK, surf, boat }]) => [k, { level, depthK, surf, boat }])); // 給背景執行緒（odin-rbl-worker-loads.mjs）：切地圖時把岸邊、海底挑開
 export function seaChoice(search = globalThis.location?.search ?? '', store = null) { // 同 odin-map-chunks.mjs mapChoice
   let q = null; const ok = v => v === 'old' || v === 'mild' || v === 'new';
