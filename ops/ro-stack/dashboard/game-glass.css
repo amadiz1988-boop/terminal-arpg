@@ -1039,11 +1039,10 @@ button.hero-talk.hero-talk:active { transform: none; } button.hero-talk.hero-tal
 .odin-chat-dots i:nth-child(2) { animation-delay: 0.16s; } .odin-chat-dots i:nth-child(3) { animation-delay: 0.32s; }
 @keyframes odin-chat-dot { 0%, 60%, 100% { opacity: 0.35; transform: none; } 30% { opacity: 1; transform: translateY(-4px); } }
 .odin-chat-note { margin: 0; color: var(--lg-ink-soft); font-size: 13px; line-height: 1.4; } .odin-chat-note[hidden] { display: none; }
-.odin-chat-asks { display: flex; gap: 8px; } .odin-chat-asks[hidden] { display: none; } /* 備用對話的三顆話題鈕；在橫幅裡自成一排，臉往上讓 */
+.odin-chat-asks { display: flex; gap: 8px; } .odin-chat-asks[hidden] { display: none; } /* 備用對話的三顆話題鈕；在橫幅裡自成一排 */
 .odin-chat .odin-chat-asks .lg-key { flex: 1 1 0; min-width: 0; height: 44px; padding: 0 4px; font-size: 13px; line-height: 1.2; white-space: normal; } .odin-chat-asks[data-off="yes"] .lg-key { opacity: 0.5; }
 .odin-chat .odin-chat-mic[hidden] { display: none; }
-.hc-chat .odin-chat > .odin-chat-asks { grid-area: 4 / 1 / auto / 3; margin-top: 8px; } .hc-chat .odin-chat > .odin-chat-asks:not([hidden]) + form { grid-row: 5; }
-.hc-chat:has(.odin-chat-asks:not([hidden])) { max-height: calc(33.3dvh + 52px); } .hc-chat:has(.odin-chat-asks:not([hidden])) .hc-face { bottom: 118px; }
+.hc-chat .odin-chat > .odin-chat-asks { margin-top: 8px; }
 .odin-chat form { display: flex; gap: 8px; align-items: center; }
 .odin-chat .lg-field { position: relative; flex: 1; min-width: 0; height: 46px; background: rgb(5 11 26 / 55%); } .odin-chat .lg-field input { box-sizing: border-box; width: 100%; height: 100%; padding: 0 14px; border: 0; outline: 0; background: none; font-size: 16px; }
 .odin-chat .lg-key { flex: none; height: 46px; padding: 0 16px; font-size: 15px; font-weight: 700; } .odin-chat .lg-key:disabled { opacity: 0.45; }

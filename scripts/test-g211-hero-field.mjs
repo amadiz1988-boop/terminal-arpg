@@ -97,9 +97,10 @@ void test('資料：14 位都有路過、休息、道別的話（14 字內、中
 void test('★一般居民的臉：每位能聊的人都有橫幅用的臉；檔名帶雜湊、沒有的表情給平常；主角照舊', async () => {
   const { portraitOf } = await import('../ops/ro-stack/dashboard/hero-card.mjs'), J = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8')), town = J('../public/ro/data/town-faces.json'), people = J('../ops/ro-stack/npc-chat-people.json'), all = { ...town, ...faces }, src = portraitOf(all);
   for (const p of people) { const u = src(p.id, 'calm'); assert.match(u, faces[p.id] ? /tw-face\/\d+-calm\.webp$/ : /tw-face\/\d+-calm\.[0-9a-f]{16}\.webp$/, p.name); assert.equal(all[p.id].name, p.name); assert.match(all[p.id].color, /^#[0-9a-f]{6}$/); assert.equal(all[p.id].town, p.town); }
-  assert.equal(Object.keys(town).filter(id => faces[id] || !people.some(p => String(p.id) === id)).length, 0); assert.equal(src(101, 'angry'), src(101, 'calm')); assert.notEqual(src(19164, 'angry'), src(19164, 'calm')); assert.match(src(19000, 'calm', true), /19000-calm-big\.webp$/); assert.equal(src(12345), null);
+  assert.equal(Object.keys(town).filter(id => faces[id] || !people.some(p => String(p.id) === id)).length, 0); assert.equal(src(101, 'angry'), src(101, 'calm')); assert.notEqual(src(19164, 'angry'), src(19164, 'calm')); assert.match(src(19000, 'calm', 'big'), /19000-calm-big\.webp$/); assert.match(src(19000, 'calm', 'bust'), /19000-calm-bust\.webp$/); assert.equal(src(12345), null);
   assert.ok(Object.values(town).every(f => !f.mob)); // 一般居民不是野外對手
-  const b = portraitOf({ 1: { faces: { calm: 'a.webp', shy: 'b.webp' }, big: { calm: 'c.webp' } } }, ''); assert.deepEqual([b(1, 'calm', true), b(1, 'shy', true), b(1, 'angry', true), b(1, 'calm')], ['c.webp', 'b.webp', 'c.webp', 'a.webp']); // 大張：有就用，沒有就用一般的
+  const L = portraitOf({ 'geffen:101:111,48': { faces: { calm: 'blob:x/1' }, big: { calm: 'blob:x/1' } } }); assert.equal(L('geffen:101:111,48', 'happy', 'bust'), 'blob:x/1'); assert.equal(L('geffen:101:111,49'), null); assert.equal(portraitOf({ a: { faces: { calm: 'data:image/png;base64,AA' } } })('a', 'shy', 'bust'), 'data:image/png;base64,AA'); assert.match(read('hero-card.css'), /\.hc-is-raw :is\(\.hc-row, \.hc-chat\) \{ --hc-tall: [^}]*round\(down[^}]*\* var\(--hc-px\) \/ 103\)/, '大家同一倍'); // 本地人：手機上現做的圖，網址照用
+  const b = portraitOf({ 1: { faces: { calm: 'a.webp', shy: 'b.webp' }, big: { calm: 'c.webp' } } }, ''); assert.deepEqual([b(1, 'calm', 'bust'), b(1, 'shy', 'bust'), b(1, 'angry', 'big'), b(1, 'calm')], ['c.webp', 'b.webp', 'c.webp', 'a.webp']); // 大張：有就用，沒有就用一般的
 });
 
 // ── 城裡（使用者 12/25）──
@@ -152,4 +153,15 @@ void test('★有居民的城也來，和居民同時到點：一次只有一個
 });
 void test('有居民的城：停下來不站在別人身上', () => {
   for (let n = 0; n < 6; n++) { const w = town({ start: passAt(9, slotOf(DAY) + n) + 60000 }); let id = 500; for (let x = 98; x <= 102; x++) for (let y = 98; y <= 102; y++) if ((x + y) % 2 && !(x === 100 && y === 100)) w.map.set(++id, entity(id, x, y, 6, 45)); w.run(27000); const g = w.guest(); assert.ok(g); const [a, b] = g.position.map(Math.round); assert.ok(![...w.map.values()].some(e => e !== g && e.position[0] === a && e.position[1] === b), `${a},${b}`); }
+});
+void test('★橫幅與聊天的人像整張露出、全身實心（使用者 12/25）：直放站在框上，框最多蓋掉最底下 5%；橫放站在畫面最左、框在右邊、小地圖先讓開；開鍵盤踩著鍵盤；名牌在人像右邊', () => {
+  const css = read('hero-card.css').replace(/\/\*[\s\S]*?\*\//g, ''), rules = [...css.matchAll(/([^{};]+)\{([^{}]*)\}/g)].map(m => [m[1].trim(), m[2]]), mine = rules.filter(([s]) => /hc-(row|chat)|hc-low|hc-face\.hc-face/.test(s));
+  const dips = mine.flatMap(([, b]) => [...b.matchAll(/--hc-dip:\s*([^;]+)/g)].map(m => m[1].trim())), dip = Number(/^calc\(var\(--hc-tall\) \* ([\d.]+)\)$/.exec(dips[0])?.[1]);
+  assert.equal(dips.length, 1, '每一種模樣共用同一個比例'); assert.ok(dip > 0 && dip * 1.5 <= 0.05, '人像底下比平均寬，面積最多是高度比例的 1.5 倍'); // 十五位各九張實際量過，見 tools/exposed.py
+  const at = mine.filter(([s, b]) => /\.hc-face$/.test(s) && /bottom|top/.test(b)); assert.deepEqual(at.map(([, b]) => /bottom:\s*([^;]+)/.exec(b)?.[1].trim()), ['calc(100% - var(--hc-dip))', '0', '-12px'], '站在框上緣；開鍵盤踩著鍵盤；橫放踩著畫面下緣');
+  for (const [s, b] of mine) if (s.includes('hc-face')) assert.doesNotMatch(b, /clip-path|mask|filter|overflow/, `${s} 不裁、不淡化人像`);
+  assert.match(css, /\.hc-row > b, \.hc-chat \.odin-chat > header b \{[^}]*left: calc\(var\(--hc-w\) - 1px\)/, '名牌緊貼人像右緣'); const wide = css.slice(css.indexOf('container-type: size'));
+  assert.match(wide, /--hc-h: min\(86cqh [^;]*\(50cqw - 24cqh\) \/ var\(--hc-r, 0\.9\)\)/, '橫放高約八成六，放不下就等比縮小，不碰到正中的人'); assert.match(wide, /\.hc-chat \.hc-plate, [^{]*\{ left: var\(--hc-x\)/); assert.match(wide, /:is\(\.odin-minimap, #chatDockToggle\) \{ visibility: hidden/, '只是看不見：收起狀態是使用者的');
+  const chat = read('odin-npc-chat.mjs'); assert.match(css, /\.hc-chat \.odin-chat-log \{[^}]*min-height: 44px; max-height: 78px/); assert.match(chat, /ROWS = 78, LINE = 44/); assert.match(css, /\.odin-chat-log\[data-more='1'\] \{[^}]*mask: linear-gradient/);
+  const card = read('hero-card.mjs'); assert.match(card, /face = window_\('bust'\)/); assert.match(card, /size !== 'bust'\) throw error; return load\(src\(id, mood\)\)/, '沒有半身圖的人退回小張');
 });
