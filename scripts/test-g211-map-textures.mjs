@@ -11,7 +11,7 @@ import test from 'node:test';
 import { inspect, isDeepStrictEqual } from 'node:util';
 import { Worker } from 'node:worker_threads';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { BAKE_ROOT, covers, LOOK_PACK, TEX_PACK, texLimit, texOn, worldUrl } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
+import { BAKE_ROOT, covers, TEX_PACK, texLimit, texOn, worldUrl } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { texOf } from '../ops/ro-stack/dashboard/odin-map-textures.mjs';
 import { openingPreloadList, texMedia } from '../ops/ro-stack/dashboard/opening-preload.mjs';
 import { groundUploadFill, modelFill } from './gen-odin-rbl-bundle.mjs';
@@ -125,7 +125,7 @@ async function uploadRules(src = SRC) {
 // ---- 開關與預載
 function switchRules() {
   const box = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; }, s = box();
-  assert.equal(TEX_PACK.on, false, '預設關'); same([texOn('', s), texOn('?tex=1', s), texOn('?tex=new', s), texOn('', s), texOn('?tex=old', s), texOn('', s)], [LOOK_PACK.maps, LOOK_PACK.maps, true, true, false, LOOK_PACK.maps], '打開會記得；沒打開＝城鎮質感那幾張'); assert.equal(texOn('?tex=new', { getItem() { throw new Error('無痕'); }, setItem() { throw new Error('無痕'); } }), true);
+  s.setItem('g8l-tex', 'old'); assert.equal(TEX_PACK.on, true, '預設開'); same([texOn('', s), texOn('?tex=1', s), texOn('?tex=old', s), texOn('', s), texOn('?tex=new', s), texOn('', s)], [true, true, false, false, true, true], '以前記的 old 不算；關掉會記得、打開也會記得'); assert.equal(texOn('?tex=old', { getItem() { throw new Error('無痕'); }, setItem() { throw new Error('無痕'); } }), false);
   assert.equal(texLimit({ getExtension: () => null, getParameter: () => 4096 }), 0, '不收 ASTC'); assert.equal(texLimit({ getExtension: n => n === 'WEBGL_compressed_texture_astc' && {}, getParameter: k => k, MAX_TEXTURE_SIZE: 8192 }), 8192); assert.equal(texLimit(null), 0);
   assert.equal(texOf(entry), entry.tex); for (const x of [undefined, {}, { tex: { ...entry.tex, v: 2 } }, { tex: { v: 1, ground: entry.tex.ground } }, { tex: { ...entry.tex, models: { file: 'a' } } }]) assert.equal(texOf(x), null);
 }

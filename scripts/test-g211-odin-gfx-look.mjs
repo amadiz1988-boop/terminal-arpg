@@ -20,13 +20,10 @@ const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard'), bundled = a
 const box = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 const TOWN = lookOf('?look=town', box());
 
-void test('開關：預設開，只有那幾張城鎮；?look=old 整套退回、記在裝置上，new 再打開；可以單獨開；光影包與貼圖包跟著同一份名單', () => {
+void test('開關：預設開，只有那幾張城鎮；?look=old 整套退回、記在裝置上，new 再打開；可以單獨開；不牽動光影包與貼圖包', () => {
   assert.equal(LOOK_PACK.on, true); assert.deepEqual(PARTS.map(k => lookOf('', box())[k]), PARTS.map(() => true)); assert.deepEqual(PARTS.map(k => TOWN[k]), PARTS.map(() => true)); assert.deepEqual(PARTS.map(k => Boolean(NONE[k])), PARTS.map(() => false));
   const one = lookOf('?look=stone', box()); assert.deepEqual(PARTS.filter(k => one[k]), ['stone']); assert.equal(one.on, true); assert.equal(lookOf('?look=%20亂打', box()).on, false);
-  for (const where of [worldOn, texOn]) {
-    const s = box(); assert.equal(where('', s), LOOK_PACK.maps); assert.equal(where('?look=old', s), false); assert.equal(where('', s), false, '記住了'); assert.equal(lookOf('', s).on, false); assert.equal(where('?look=new', s), LOOK_PACK.maps); assert.equal(where('', s), LOOK_PACK.maps);
-    const key = where === worldOn ? 'bake' : 'tex'; assert.equal(where(`?${key}=old`, box()), false); assert.equal(where(`?${key}=new`, box()), true, '指名要的：每一張都用');
-  }
+  const s = box(); assert.equal(lookOf('?look=old', s).on, false); assert.equal(lookOf('', s).on, false, '記住了'); for (const where of [worldOn, texOn]) assert.equal(where('?look=old', s), true, '只退城鎮質感，光影包與貼圖包照開'); assert.equal(lookOf('?look=new', s).on, true); assert.equal(lookOf('', s).on, true);
   for (const map of ['prontera', 'izlude', 'geffen', 'payon', 'pay_arche']) assert.equal(covers(LOOK_PACK.maps, map), true, map); for (const map of ['g8l_hub', 'prt_fild08', 'prt_fild05', 'pay_dun00', 'prontera2', '', undefined]) assert.equal(covers(LOOK_PACK.maps, map), false, `${map}`);
   assert.equal(covers(true, 'prt_fild08'), true); assert.equal(covers(false, 'prontera'), false);
 });

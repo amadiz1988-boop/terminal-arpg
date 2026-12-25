@@ -26,7 +26,7 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: 21.5, herd: 1
   strike: { scene: { ...SETUP.mobs, power: true }, use: fresh => { blade.lean = fresh; } }, // 斷界神力滿、不出招（掛機會停在這裡幾小時）：odin-strike.mjs outline
   // 光影包（odin-gfx-glsl.mjs worldOn）：載圖時就決定頂點表長相、哪些面合併，同一頁切不過來。reload：網頁自己重新載入 TURNS 那幾次（?bake=old／new；寫名字就用那個參數），量到的數字放在網址（so）帶著走
   bakerain: { scene: SETUP.rain, reload: true }, bakedusk: { scene: { map: HUB, weather: 'clear', hour: 17.42, look: true }, reload: true }, bakemobs: { scene: SETUP.mobs, reload: true },
-  look: { scene: { map: TOWN, weather: 'clear', hour: 15, herd: 6, cast: true }, reload: 'look' }, // 城鎮質感（odin-gfx-look.mjs）：普隆德拉噴水池，旁邊幾個人、一直放技能；舊＝線上原本的畫面
+  look: { scene: { map: TOWN, weather: 'clear', hour: 15, herd: 6, cast: true }, reload: 'look' }, // 城鎮質感（odin-gfx-look.mjs）：普隆德拉噴水池，旁邊幾個人、一直放技能；舊＝同一張圖不加城鎮質感（光影包、高清貼圖兩邊都開）
 }, AB_ORDER = [false, true, true, false, false, true], GROUP_ORDER = [false, true, true, false];
 const TURNS = [false, true, true, false]; const ask = new URLSearchParams(location.search), NAME = ask.get('ab') ?? '', PAIR = Object.hasOwn(AB, NAME) ? AB[NAME] : null, SWAP = PAIR?.reload === true ? 'bake' : PAIR?.reload, so = (ask.get('so') ?? '').split(';').filter(Boolean).slice(0, TURNS.length - 1), side = fresh => (fresh ? 'new' : 'old');
 let covered = 0; const unseen = fresh => { const u = P.parts().unseen, { shown } = u.diagnostics(); if (u.on && shown === covered) throw Error('蓋住的沒有生效，這次不算'); covered = shown; u.turn(fresh); }; // covered：上次切換時擋過幾格，新的那一段沒增加＝沒生效
@@ -164,7 +164,7 @@ async function start() {
     if (!stage) { say('載入中，約 10～30 秒'); await open(); }
     const version = new URL(import.meta.resolve('./odin-rbl-bundle/odin-rbl-stage.js')).searchParams.get('v')?.slice(0, 8) ?? 'dev'; let takes = await measure(); const { width, height } = stage.canvas; // 畫布大小量完才讀：載到地圖才會定下來
     if (PAIR?.reload) {
-      if (Boolean(stage.diagnostics().gfx?.bake?.world) !== TURNS[so.length]) throw Error('新光影沒有載到，這次不算'); // 包沒載到會悄悄用舊的畫
+      const b = stage.diagnostics().gfx?.bake, fresh = TURNS[so.length]; if (SWAP === 'look' ? !b?.world || b.town !== fresh : Boolean(b?.world) !== fresh) throw Error('新光影沒有載到，這次不算'); // 包沒載到會悄悄用舊的畫
       const list = [...so, note(Object.values(takes)[0])]; if (list.length < TURNS.length) { say(`量完 ${list.length}／${TURNS.length} 次，網頁會自己重新整理，手先不要碰`); return turn(list); } takes = back(list);
     }
     const r = { version, px: `${width}x${height}`, ...judge(takes) }, line = encode(r), sent = await send(line);

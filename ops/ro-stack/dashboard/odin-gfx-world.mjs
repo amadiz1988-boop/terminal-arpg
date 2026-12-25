@@ -1,4 +1,4 @@
-// G8L-211 世界光影包（g211-bake-world 樣品）：整張地圖的光用離線光線追蹤算好，地面、房屋、樹都有；執行時只查。開關 worldOn（odin-gfx-glsl.mjs）預設關，
+// G8L-211 世界光影包（g211-bake-world 樣品）：整張地圖的光用離線光線追蹤算好，地面、房屋、樹都有；執行時只查。開關 worldOn（odin-gfx-glsl.mjs）預設開，
 // 開著、而且 gfx-bake/manifest.json 那張圖有 world 欄才用；缺檔、解不開、原廠模型檔換過（頂點指紋不同）都照舊畫。
 // 四個檔：verts＝合併後每個頂點 13 bytes（天光、夜燈、整天亮的燈、反彈光、平滑法線、燈的色相；gzip）；atlas＝大面的光影圖（天光、夜燈、整天亮的燈三張灰階上下疊）；
 //   ind＝地面的原料 1024×2816（天光 1024²、夜燈 1024²、12 格 256²：0～7 是 8 個時刻的反彈色、8 夜燈色相、9 整天亮的燈、10 倍率）；sun＝日照表 256×512（每格幾點曬到幾點），角色站在影子裡要變暗用。
@@ -252,6 +252,6 @@ export function wireWorld({ on = WORLD_PACK.on, look = NONE, stone: stoneK = () 
     },
     // 角色染色（odin-gfx-actor.mjs actorTone 的 air）：這裡的底光是天空色加 warm 份太陽色（ambient），陰影裡的角色照同一個顏色；原本「陰影偏冷、偏綠」只留四成，不然傍晚站在影子裡會發灰
     tone(air) { air.sunW += WORLD.warm * air.skyW; air.shade *= 0.4; },
-    diagnostics: () => (world.pack ? { world: true, tau: sun?.tau, ...world.stats } : { worldError: error }),
+    diagnostics: () => (world.pack ? { world: true, town: here.on, tau: sun?.tau, ...world.stats } : { worldError: error }),
   };
 }
