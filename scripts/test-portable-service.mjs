@@ -3,18 +3,14 @@
 import test from 'node:test';
 import {createTradeQueue} from '../ops/ro-stack/dashboard/trade-queue.mjs';
 import assert from 'node:assert/strict';
-import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
+import {rig, flush, ids} from './lib/portable-service-rig.mjs';
 import {portableWorld, CID, AID} from './lib/portable-service-data.mjs';
 import {portablePayload, portableWindow} from '../ops/ro-stack/persistent-agent/portable-window.mjs';
 import {serviceWindowEvent} from '../ops/ro-stack/persistent-agent/service-window-push.mjs';
 import {createServiceSnapshots} from '../ops/ro-stack/persistent-agent/service-snapshots.mjs';
-import {projectMerchantCategory} from '../ops/ro-stack/merchant-category-projection.mjs';
-import {PortableStorage, PortableShop, liveBag, say} from '../ops/ro-stack/dashboard/portable-session.mjs';
+import {liveBag, say} from '../ops/ro-stack/dashboard/portable-session.mjs';
 import {ReasonText} from '../ops/ro-stack/dashboard/reason-text.generated.mjs';
 
-const context = {setTimeout, clearTimeout}; context.globalThis = context;
-const flush = async () => { for (let n = 0; n < 30; n++) await new Promise(r => setImmediate(r)); };
-const ids = {charId: CID, accountId: AID};
 
 test('the payloads are exactly the ones Native takes', () => {
   const w = portableWorld(), own = w.body('KAFRA').inventory[2].itemIdentity;
@@ -25,7 +21,7 @@ test('the payloads are exactly the ones Native takes', () => {
   assert.deepEqual(portablePayload('portable_transact', {operation: 'SELL', storId: 0, inputs: deposit.inputs}), {operation: 'SELL', inputs: deposit.inputs});
   assert.deepEqual(portablePayload('portable_transact', {operation: 'BUY', itemId: 501, quantity: 9, inputs: []}), {operation: 'BUY', itemId: 501, quantity: 9});
   for (const bad of [{...deposit, storId: 9}, {...deposit, storId: undefined}, {...deposit, inputs: []}, {...deposit, operation: 'WITHDRAW'}, {...deposit, inputs: [deposit.inputs[0], deposit.inputs[0]]}, {...deposit, operation: 'GIVE'},
-    {...deposit, inputs: Array.from({length: 51}, (_, i) => ({inventoryIndex: i, itemId: 909, quantity: 1}))}, {...deposit, inputs: [{inventoryIndex: 3, itemId: 909, quantity: 0}]}, {...deposit, inputs: [{inventoryIndex: 4, itemId: 1201, quantity: 1, itemIdentity: {itemId: 1201}}]},
+    {...deposit, inputs: Array.from({length: 101}, (_, i) => ({inventoryIndex: i, itemId: 909, quantity: 1}))}, {...deposit, inputs: [{inventoryIndex: 3, itemId: 909, quantity: 0}]}, {...deposit, inputs: [{inventoryIndex: 4, itemId: 1201, quantity: 1, itemIdentity: {itemId: 1201}}]},
     {operation: 'BUY', itemId: 501, quantity: 30001}, {operation: 'BUY', itemId: 501}]) assert.equal(portablePayload('portable_transact', bad), null, JSON.stringify(bad).slice(0, 90));
 });
 
@@ -36,7 +32,8 @@ test('the last content pushed is the window, though the hunting character has mo
   listener(event('KAFRA'));
   const storage = portableWindow(snapshots.latest(CID, 'KAFRA'), ids);
   assert.equal(storage.consistent && storage.available, true); assert.equal(storage.service.batchMax, 50);
-  assert.deepEqual([storage.storage.length, storage.extensions.length, storage.inventory[2].itemIdentity.uniqueId], [2, 1, '71']);
+  assert.deepEqual([storage.storId, storage.storage.length, storage.pages, storage.inventory[2].itemIdentity.uniqueId], [0, 2, [{storId: 0, usedSlots: 2, capacity: 600}, {storId: 1, usedSlots: 1, capacity: 600}], '71']);
+  const second = portableWindow(snapshots.latest(CID, 'KAFRA'), {...ids, page: 1}); assert.deepEqual([second.storId, second.storage.map(row => row.itemId), portableWindow(w.body('KAFRA'), {...ids, page: 2}).consistent], [1, [938], false], 'one storage at a time');
   assert.equal(portableWindow(snapshots.latest(CID, 'KAFRA'), {charId: CID, accountId: 4}).consistent, false, 'another account gets nothing');
   epoch = 'e2'; assert.equal(snapshots.latest(CID, 'KAFRA'), null, 'nor does a content of an earlier connection');
   const shop = portableWindow(w.body('MERCHANT'), ids); assert.equal(shop.shops[0].sell.length, 4); assert.equal(shop.inventory[2].itemIdentity.uniqueId, '71');
@@ -52,27 +49,6 @@ test('every code Native can answer has its sentence, without a word about weight
   for (const code of ['PORTABLE_SERVICE_OFF', 'PORTABLE_BUSY', 'STORAGE_NOT_READY', 'INVENTORY_CAPACITY_REJECTED', 'BUY_ITEM_OR_CAPACITY_REJECTED', 'ITEM_LOCKED', 'STORAGE_RESULT_UNKNOWN', 'STORAGE_LOADING']) assert.match(ReasonText.known(code, 'portable') ?? '', /[一-鿿]/, code);
 });
 
-// The page: what it sends goes through the server's own check, the answer comes as a pushed row, the content as a notice and one read.
-function rig(kind, {lazyNotice = false} = {}) {
-  loadDashboardCore({files: ['state-delta'], autoRequires: false, context});
-  const w = portableWorld(), results = context.StateDelta.createCommandBus?.() ?? context.StateDelta.commands, seen = {posts: [], reads: [], states: []}; let next = 0, bag = w.state(), pushed = w.body(kind);
-  const answer = (id, action, extra) => results.deliver({command: {commandId: id, charId: CID, action, reasonCode: null, ...extra}});
-  const notice = (o = {}) => { pushed = w.body(kind); view.flow.notice({cid: CID, serviceKind: kind, sid: 1, ...o}); };
-  const request = async (path, {body} = {}) => {
-    if (!body) { seen.reads.push(path); const params = new URL(path, 'http://x').searchParams, window = portableWindow(pushed, ids); return kind === 'KAFRA' ? window : projectMerchantCategory(window, {accountId: AID, sessionScope: 's', params}); }
-    const {action, commandId, ...rest} = JSON.parse(body), payload = portablePayload(action, rest); assert.ok(payload, body); seen.posts.push(payload);
-    const extra = o.reply?.(action, payload); if (extra?.throw) throw extra.throw;
-    const done = action === 'portable_open' ? o.open ?? {} : extra ?? w.transact(payload);
-    setImmediate(() => {
-      answer(commandId, action, done.status ? done : done.reason ? {status: 'REJECTED', reasonCode: done.reason} : {status: 'CONFIRMED', receipt: done.receipt ?? null, resultingRevision: w.revision});
-      if (action === 'portable_transact') bag = w.state();
-      if (!done.reason && !done.status && !o.quiet) (lazyNotice ? o.later = () => notice() : notice());
-    });
-    return {command: {commandId, charId: CID, action, status: 'QUEUED', reasonCode: null}};
-  };
-  const o = {}, view = new (kind === 'KAFRA' ? PortableStorage : PortableShop)({charId: CID, live: () => bag, request, results, noticeMs: 60, newId: () => `00000000-0000-4000-8000-${String(++next).padStart(12, '0')}`, update: state => seen.states.push(state)});
-  return {w, view, seen, o, notice, answer, loot: row => { w.loot(row); bag = w.state(); view.applyInventory(); }};
-}
 const last = seen => seen.posts.at(-1);
 
 test('opening reads the window once; a stack picked up while it is open can be stored at once, a new piece of equipment waits for 更新', async () => {
@@ -90,10 +66,11 @@ test('opening reads the window once; a stack picked up while it is open can be s
 test('taking out names the storage of the row; nothing more is sent until the storage is saved and its content came', async () => {
   const {view, seen, o} = rig('KAFRA', {lazyNotice: true}); const opening = view.open(); await flush(); o.later(); await opening;
   view.flow.noticeMs = 5000;
-  const done = view.submit(view.snapshot.extensions[0].storage[0], 'WITHDRAW', 2); await flush();
+  assert.equal(view.snapshot.storage.length, 2); assert.equal(await view.selectPage(1), true); assert.equal(seen.posts.length, 1, 'an older Native sent them all: the page is read, nothing is asked of it');
+  const done = view.submit(view.snapshot.storage[0], 'WITHDRAW', 2); await flush();
   assert.deepEqual([last(seen).storId, last(seen).inputs[0].storageIndex, view.busy], [1, 0, true]);
   assert.equal(await view.submit(view.snapshot.storage[0], 'WITHDRAW', 1), false); assert.equal(seen.posts.length, 2);
-  o.later(); await done; assert.deepEqual([view.state, view.busy, view.snapshot.extensions[0].storage[0].amount], ['CONFIRMED', false, 5]);
+  o.later(); await done; assert.deepEqual([view.state, view.busy, view.snapshot.storage[0].amount], ['CONFIRMED', false, 5]);
 });
 
 test('no content after a trade: it says so, sends nothing on old rows, and 更新 brings it back', async () => {
