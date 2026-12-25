@@ -18,6 +18,7 @@ export const HELP = '在台灣可以打 1925 安心專線，24 小時都有人�
 export const TEXT_MAX = 100, REPLY_MAX = 90;
 const API = 'https://api.deepseek.com', MODEL = 'deepseek-flash', TWD = 32.5;
 const PRICE = { hit: 0.003, miss: 0.15, out: 0.6, hour: 0.116 }; // 美元：每百萬 token（離峰）、語音每小時
+const TYPICAL = { prompt_tokens: 3130, prompt_cache_hit_tokens: 2860, completion_tokens: 33 }; // 一句平常的用量（實測 16 句的平均），算省了多少錢用
 const DOWN = 3, RETRY = 600e3, HURRY = 3000; // DeepSeek 連續失敗幾次就先不叫；多久由一位玩家的真實發話順便試一次；失敗過之後最多等多久
 const VOICE_BYTES = ms => 44 + 32 * ms + 3200; // 16 kHz、16 位元、單聲道
 // 想不開的念頭：私有清單之外，這幾個字一定在（清單壞了也擋得到）
@@ -104,17 +105,17 @@ export function wavMs(b) {
   return (b.length - 44) / 32;
 }
 
-const fresh = day => ({ day, twd: 0, calls: 0, voices: 0, fails: 0, outOfBalance: 0, backup: {}, npcs: {}, people: {} });
+const fresh = day => ({ day, twd: 0, calls: 0, voices: 0, fails: 0, outOfBalance: 0, backup: {}, saved: { n: 0, twd: 0 }, tokens: { all: 0, hit: 0 }, npcs: {}, people: {} });
 // 讀回用量檔；第一版每個人只記一個數字（次數），一起換成新的樣子。壞的回 null
 export const restore = u => /^\d{4}-\d\d-\d\d$/.test(u?.day) && u.twd >= 0 && u.people ? { ...fresh(u.day), ...u, people: Object.fromEntries(Object.entries(u.people).map(([id, p]) => [id, { chats: 0, lines: 0, voices: 0, twd: 0, ...(typeof p === 'number' ? { chats: p } : p) }])) } : null;
 // 一天的用量 → 一行總結。只有數字和角色編號，沒有帳號、沒有對話
 export function summary(u, balance = null) {
   const all = Object.values(u.people), pay = all.map(p => p.twd).toSorted((a, b) => a - b), n = all.length, sum = k => all.reduce((s, p) => s + p[k], 0), money = v => Math.round(v * 1e4) / 1e4, mid = n ? (pay[(n - 1) >> 1] + pay[n >> 1]) / 2 : 0;
   return { day: u.day, twd: money(u.twd), people: n, chats: sum('chats'), lines: sum('lines'), voices: sum('voices'), avgTwd: money(n ? sum('twd') / n : 0), midTwd: money(mid), maxTwd: money(pay.at(-1) ?? 0), avgLines: Math.round((n ? sum('lines') / n : 0) * 10) / 10,
-    calls: u.calls, fails: u.fails, outOfBalance: u.outOfBalance, backup: u.backup ?? {}, top: Object.entries(u.npcs).toSorted((a, b) => b[1] - a[1]).slice(0, 3).map(([id, k]) => [Number(id), k]), balance };
+    calls: u.calls, fails: u.fails, outOfBalance: u.outOfBalance, backup: u.backup ?? {}, saved: { n: u.saved?.n ?? 0, twd: money(u.saved?.twd ?? 0) }, cacheHit: u.tokens?.all ? Math.round(u.tokens.hit / u.tokens.all * 1000) / 10 : null, top: Object.entries(u.npcs).toSorted((a, b) => b[1] - a[1]).slice(0, 3).map(([id, k]) => [Number(id), k]), balance };
 }
 
-export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_API_KEY, send, player = () => [], place = () => null, today = () => [], fetch = globalThis.fetch, now = Date.now, roll = Math.random, warn = console.warn }) {
+export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_API_KEY, send, player = () => [], place = () => null, today = () => [], lore = () => null, fetch = globalThis.fetch, now = Date.now, roll = Math.random, warn = console.warn }) {
   const byId = new Map(people.map(p => [p.id, p])), chats = new Map(), busy = new Set(), files = { rules: join(dir, 'rules.json'), config: join(dir, 'config.json'), backup: join(dir, 'backup.json'), usage: join(dir, 'usage.json'), daily: join(dir, 'daily.jsonl') };
   const down = { n: 0, at: 0, why: '' }; // 連續失敗幾次、上次試是什麼時候、為什麼
   let config = DEFAULTS, backup = null, rules = null, guard = null, systems = new Map(), use = null, saving = null, dirty = false, running = 0, settling = Promise.resolve();
@@ -149,21 +150,26 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
   }
   const rich = () => !(config.dailyTwd > 0) || usage().twd + running * 0.05 < config.dailyTwd; // 正在叫的先各算 0.05 元
   const pick = list => list[Math.min(list.length - 1, Math.floor(roll() * list.length))];
-  async function call(path, init, bill, who) { // 失敗一律回 null；錯誤只記種類，不記內容和金鑰
+  async function call(path, init, bill, who, ms = config.timeoutMs) { // 失敗一律回 null；錯誤只記種類，不記內容和金鑰
     running++; down.at = now(); // 先記時間：十分鐘內只有一個人去試
     try {
-      const r = await fetch(API + path, { ...init, method: 'POST', headers: { ...init.headers, authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(down.n && backup ? Math.min(HURRY, config.timeoutMs) : config.timeoutMs) });
+      const r = await fetch(API + path, { ...init, method: 'POST', headers: { ...init.headers, authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(down.n && backup ? Math.min(HURRY, ms) : ms) });
       if (r.status === 402) usage().outOfBalance++; if (!r.ok) throw new Error(`HTTP ${r.status}`); // 402 ＝餘額用完
       const v = await r.json(), cost = bill(v); usage().twd += cost; if (who) mine(who).twd += cost; down.n = 0; return v;
     } catch (error) { usage().fails++; down.why = error?.name === 'TimeoutError' ? 'timeout' : error?.message === 'HTTP 402' ? 'balance' : /^HTTP \d+$/.test(error?.message) ? 'http' : 'network'; down.n = down.why === 'balance' ? DOWN : down.n + 1; // 沒餘額不用再試兩次
       warn('npc chat call failed', error?.name === 'TimeoutError' ? 'timeout' : /^HTTP \d+$/.test(error?.message) ? error.message : 'network'); return null; } finally { running--; save(); }
   }
-  const model = (messages, extra, who) => { usage().calls++; return call('/chat/completions', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: MODEL, messages, thinking: { type: 'disabled' }, max_tokens: 200, ...extra }) }, v => costOf(v.usage, now()), who); };
+  const model = (messages, extra, who, ms) => { usage().calls++; return call('/chat/completions', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: MODEL, messages, thinking: { type: 'disabled' }, max_tokens: 200, ...extra }) }, v => { const t = usage().tokens; t.all += Number(v.usage?.prompt_tokens) || 0; t.hit += Number(v.usage?.prompt_cache_hit_tokens) || 0; return costOf(v.usage, now()); }, who, ms); };
   const resting = () => Boolean(backup) && down.n >= DOWN && now() - down.at < RETRY; // 先全部走備用
+  // 給今日見聞（npc-lore.mjs）用：同一把金鑰、同一份用量；回模型的文字，正在走備用或失敗就回 null
+  const ask = async (messages, extra) => (open() && rich() && !resting() ? (await model(messages, { temperature: 1, response_format: { type: 'json_object' }, ...extra }, null, 60000))?.choices?.[0]?.message?.content ?? null : null);
   const spoken = (account, p, chat, msg, last, why) => { const u = usage(); u.backup[why] = (u.backup[why] ?? 0) + 1; save(); // 備用的一句：附三顆話題鈕，收起麥克風
     const out = backup.reply(p, chat, { msg, last, sky: skyOf(now(), chat.map ?? 'g8l_hub'), today: today(p.id), account: account.accountId }); return { ...out, chips: last || out.end ? [] : backup.chips(p, chat), voice: false }; };
   async function speak(account, p, chat, msg, last) {
     if (backup && !rich()) return spoken(account, p, chat, msg, last, 'limit'); if (resting()) return spoken(account, p, chat, msg, last, down.why);
+    const easy = backup?.quick(p, chat, { msg, last, sky: skyOf(now(), chat.map ?? 'g8l_hub'), today: today(p.id), account: account.accountId });
+    if (easy) { chat.fixed = (chat.fixed ?? 0) + 1; const s = usage().saved; s.n++; s.twd += costOf(TYPICAL, now()); save(); return { ...easy, wait: Math.round(600 + roll() * 600), ...(down.n ? { chips: last || easy.end ? [] : backup.chips(p, chat), voice: false } : {}) }; } // 猜得到的話不叫模型；wait：手機等這麼久（毫秒）才顯示，像在想
+    chat.fixed = 0;
     if (!systems.has(p.id)) systems.set(p.id, buildSystem(rules, p));
     const facts = [...(chat.facts ?? nowFacts(now())), ...player(account), ...today(p.id).map(s => `今天遇到的事（聊得起來才說，一次說一件）：${s}`)];
     const v = await model([{ role: 'system', content: systems.get(p.id) }, { role: 'user', content: buildUser(p, { msg, turns: chat.turns, nth: chat.nth, last, care: chat.care, facts }) }], { temperature: 1.1, response_format: { type: 'json_object' } }, account.accountId);
@@ -171,7 +177,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     const wrong = said?.text ? guard.answer(said.text) : 'fallback'; if (wrong === 'fallback' && backup) return spoken(account, p, chat, msg, last, v ? 'answer' : down.why);
     return wrong ? { text: last ? pick(p.bye) : pick(p.say[wrong]), mood: 'calm' } : said;
   }
-  const said = (chat, out, extra = {}) => ({ text: out.text, mood: out.mood ?? 'calm', left: Math.max(0, config.turns - chat.nth), ...(out.chips ? { chips: out.chips, voice: out.voice } : {}), ...extra });
+  const said = (chat, out, extra = {}) => ({ text: out.text, mood: out.mood ?? 'calm', left: Math.max(0, config.turns - chat.nth), ...(out.chips ? { chips: out.chips, voice: out.voice } : {}), ...(out.wait ? { wait: out.wait } : {}), ...extra });
 
   function begin(account, npc, { where, beaten } = {}) {
     const p = byId.get(npc); if (!p) return { status: 422, error: 'npc_unknown' };
@@ -242,5 +248,6 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     return accept(account, body.commandId, say(account, chat, text));
   }
   await mkdir(dir, { recursive: true }); await reload();
-  return { handle, reload, enabled: open, capability: () => open() ? { npcs: Object.fromEntries(people.map(p => [p.id, p.name])), turns: config.turns, voiceMs: config.voiceMs } : null, stats: () => ({ ...usage(), people: Object.keys(usage().people).length, open: open(), chats: chats.size }), saved: async () => { await settling; await saving; } };
+  return { handle, reload, enabled: open, ask, check: text => (guard ? guard.answer(text) : 'off'), loreOn: () => { usage(); return open() && config.lore !== false; }, // usage()：05:00 那次順便把前一天結算掉
+    capability: () => open() ? { npcs: Object.fromEntries(people.map(p => [p.id, p.name])), turns: config.turns, voiceMs: config.voiceMs, lore: lore() } : null, stats: () => ({ ...usage(), people: Object.keys(usage().people).length, open: open(), chats: chats.size }), saved: async () => { await settling; await saving; } };
 }

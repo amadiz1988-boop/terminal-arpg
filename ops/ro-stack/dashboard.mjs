@@ -67,6 +67,7 @@ import {CHAT_ACTIONS, GLOBAL_CHAT_ACTION, enabledChatActions, globalChatCapabili
 import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
 import { createNpcChat } from './npc-chat.mjs';
+import { createNpcLore } from './npc-lore.mjs';
 import {readRefineSnapshot as readRefineModel} from './persistent-agent/refine-read-model.mjs';
 import {attachServiceWindowPush} from './persistent-agent/service-window-push.mjs';
 import {portablePayload, portableWindow} from './persistent-agent/portable-window.mjs';
@@ -3234,10 +3235,14 @@ const voiceMessages = createVoiceMessageService({ sql, decodeHexText, voiceRoot,
   fs: { writeFile, unlink, readFile, mkdir }, runtimeMode });
 await voiceMessages.init();
 // G8L-211 和世界樹的 NPC 聊天：少了金鑰、私有規則檔或總開關就是關閉，不影響開機
-const npcChat = await createNpcChat({ dir: join(runtime, 'npc-chat'), people: JSON.parse(await readFile(new URL('./npc-chat-people.json', import.meta.url), 'utf8')),
+const npcPeople = JSON.parse(await readFile(new URL('./npc-chat-people.json', import.meta.url), 'utf8')); let npcLore = null;
+const npcChat = await createNpcChat({ dir: join(runtime, 'npc-chat'), people: npcPeople, today: id => npcLore?.facts(id) ?? [], lore: () => npcLore?.greetings() ?? null,
   send: (account, data) => stateSseBroker.publishNpcChat(Number(account.characterId), Number(account.accountId), data),
   player: account => [`跟你說話的冒險者：${resolveJobName(account.classId) ?? '初心者'}，等級 ${Number(account.baseLevel) || 1}`],
   place: account => { const map = stateSseBroker.live.mirror(Number(account.characterId))?.f?.map; return map ? { map, name: worldMapNames[map] ?? null } : null; } }); // 野外遇到主角：地圖由這裡查，不收網頁說的
+const npcTravel = await import('./dashboard/odin-town-travel.mjs').then(async m => m.createTravel(JSON.parse(await readFile(join(root, 'public/ro/data/town-life/travel.json'), 'utf8'))), () => null).catch(() => null); // 誰幾點在哪座城；普隆德拉還沒上線就沒有這個檔，只講世界樹
+npcLore = await createNpcLore({ dir: join(runtime, 'npc-chat'), people: npcPeople, data: JSON.parse(await readFile(new URL('./npc-lore-data.json', import.meta.url), 'utf8')), where: npcTravel ? (id, ms) => { const at = npcTravel.at(id, ms); return at ? at.city : 'g8l_hub'; } : undefined, ask: npcChat.ask, check: npcChat.check, on: npcChat.loreOn });
+void npcLore.refresh(); // G8L-211 今日見聞：今天還沒有才做，不擋開機
 await sql(`START TRANSACTION;
 INSERT INTO inventory (char_id,nameid,amount,equip,identify)
 SELECT c.char_id,7060,30,0,1
@@ -6578,7 +6583,7 @@ async function handleDashboardRequest(request, response) {
       const combat = await combatSseRollout.read({ force: true });
       const itemIndexVersion = reloadRoAssetIndexes();
       await assetVersions.scan();
-      const policy = await rolloutGate.reload(), chat = await npcChat.reload();
+      const policy = await rolloutGate.reload(), chat = await npcChat.reload(); void npcLore.refresh();
       return json(response, 200, { ok: true, npcChat: chat, stateSse, combat, itemIndexVersion, rolloutRevision: policy?.revision ?? null });
     }
     if (url.pathname === '/api/internal/health') {

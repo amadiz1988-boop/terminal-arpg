@@ -8,7 +8,8 @@ const twd = v => `NT$${v.toFixed(v < 1 ? 3 : 2)}`, WHY = { balance: '餘額用�
 export function line(r, names) {
   const head = `${r.day}　`, tail = r.balance?.length ? `；DeepSeek 餘額 ${r.balance.map(([c, n]) => `${n.toFixed(2)} ${COIN[c] ?? c}`).join('、')}` : '', bad = `${r.outOfBalance ? `；餘額用完 ${r.outOfBalance} 次` : ''}${r.fails ? `；沒接通 ${r.fails} 次` : ''}${Object.keys(r.backup ?? {}).length ? `；備用對話 ${Object.entries(r.backup).map(([k, n]) => `${WHY[k] ?? k} ${n} 句`).join('、')}` : ''}`;
   if (!r.people) return `${head}沒有人聊${r.twd ? `，其他花費 ${twd(r.twd)}` : ''}${bad}${tail}`;
-  return `${head}${r.people} 人聊了 ${r.chats} 次、${r.lines} 句（語音 ${r.voices} 次），共 ${twd(r.twd)}\n　　每人平均 ${twd(r.avgTwd)}、中位 ${twd(r.midTwd)}、最高 ${twd(r.maxTwd)}，平均 ${r.avgLines} 句；最常被找：${r.top.map(([id, n]) => `${names.get(id) ?? id} ${n} 次`).join('、')}${bad}${tail}`;
+  const kept = `${r.saved?.n ? `；固定句子省下 ${r.saved.n} 次、約 ${twd(r.saved.twd)}` : ''}${r.cacheHit ? `；折扣價比例 ${r.cacheHit}%` : ''}`;
+  return `${head}${r.people} 人聊了 ${r.chats} 次、${r.lines} 句（語音 ${r.voices} 次），共 ${twd(r.twd)}\n　　每人平均 ${twd(r.avgTwd)}、中位 ${twd(r.midTwd)}、最高 ${twd(r.maxTwd)}，平均 ${r.avgLines} 句；最常被找：${r.top.map(([id, n]) => `${names.get(id) ?? id} ${n} 次`).join('、')}${kept}${bad}${tail}`;
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const days = Math.max(1, Number(process.argv[2]) || 7), root = fileURLToPath(new URL('..', import.meta.url)), dir = process.argv[3] ?? join(process.env.RO_RUNTIME_ROOT ?? join(root, '.local', 'ro-stack'), 'npc-chat');
