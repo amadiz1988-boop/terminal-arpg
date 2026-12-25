@@ -129,6 +129,12 @@ test('素材沒有或壞掉：照原廠，不卡在載入；載到一半離開�
   const quick = game(); quick.sea.ahead('iz_dun05'); quick.sea.enter('iz_dun05'); assert.equal(quick.urls.length, 2, '先抓的那一份直接用'); await new Promise(r => setTimeout(r, 2)); quick.sea.leave(); await new Promise(r => setTimeout(r, 60)); assert.equal(quick.kinds(), 'Buffer'); assert.equal(quick.sea.busy(), false);
   const g = game(); g.sea.enter('iz_dun05'); await until(() => !g.sea.busy()); g.frame(); g.calls.length = 0; g.live.clear(); g.sea.lost(); assert.ok(g.calls.some(c => c[0] === 'bindBufferBase'), '人物的著色器少了它整個畫不出來'); assert.equal(g.sea.busy(), true); await until(() => !g.sea.busy()); g.log.length = 0; g.frame(); assert.deepEqual(g.log, ['damage']);
 });
+test('有光影包的圖：珊瑚、水草照樣算會擺的（光影包自己的清單沒有那兩張）', () => {
+  const src = readFileSync(new URL('../ops/ro-stack/dashboard/odin-gfx.mjs', import.meta.url), 'utf8'), line = /const own = water\?\.now\?\.scene; if \(own[^;]+; \}/.exec(src)?.[0]; assert.ok(line);
+  const merge = new Function('scene', 'water', `${line} return scene;`), mine = UNDERSEA.scene;
+  const pack = { sway: ['a.bmp'], building: ['b.bmp'] }; assert.deepEqual(merge(pack, { now: { scene: mine } }), { sway: ['a.bmp', ...mine.sway], building: ['b.bmp'] }); assert.equal(merge(pack, null), pack, '陸地上不動'); assert.equal(merge(mine, { now: { scene: mine } }), mine);
+});
+
 test('素材包與位置：短了就不收；RSW 座標換成世界座標；貼圖格不撞', () => {
   const [a] = PACKS(), p = readWater(a); assert.deepEqual(Object.keys(p.sheets), ['slope', 'life']); assert.deepEqual(p.data.iz_dun05, ENTRY); assert.throws(() => readWater(a.slice(0, a.byteLength - 1)), /bytes/); assert.match(waterUrl(UNDERSEA.pack, true), /gfx-bake\/undersea\.bin\?v=[0-9a-f]{12}$/); assert.match(waterUrl(UNDERSEA.pack, false), /undersea-pc\.bin\?v=[0-9a-f]{12}$/);
   const { all, vents } = placesOf(ENTRY, 100, 100); assert.deepEqual(all[0].p, [55, -2.9, 55]); assert.equal(all[0].rack, true); assert.deepEqual(all[1].p, [50, -4, 50]); assert.equal(vents.length, 2); assert.notEqual(UNIT.see, UNIT.caustic); assert.deepEqual([...SEE_SIZE], [180, 132]); assert.equal(typeof createDrawer, 'function');

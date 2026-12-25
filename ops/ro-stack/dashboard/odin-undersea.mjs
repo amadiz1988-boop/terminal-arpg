@@ -10,7 +10,7 @@ import { createLife, mixDepth, roofGrid } from './odin-undersea-life.mjs';
 import { underseaShaders } from './odin-undersea-glsl.mjs';
 export const UNDERSEA = Object.freeze({ on: false, block: 7, bytes: 448, // block：這一塊參數綁在幾號
   pack: Object.freeze({ file: 'undersea', sha: Object.freeze(['0ac5eb18f2d513de668d2031c5872401ccc6558f395adc1a29c2a7465c27850e', 'eeaa0e638531f1b66efa564355fe4073fb103e374c9897d997dffc8b050aa354']) }), // 坡度、生物剪影、三層樓的燈與氣泡口；光紋和海面共用一個檔（odin-water-pack.mjs CAUSTIC）
-  scene: Object.freeze({ sway: ['malangdo\\ma_etc_01.bmp', 'malangdo\\ma_etc_04.bmp'], building: [], lamp: [] }), // 會擺的水草與珊瑚（有光影包時用它自己的清單，那兩張也要列進去）
+  scene: Object.freeze({ sway: ['malangdo\\ma_etc_01.bmp', 'malangdo\\ma_etc_04.bmp'], building: [], lamp: [] }), // 會擺的水草與珊瑚（有光影包時加進它的清單：odin-gfx.mjs）
   maps: Object.freeze(['iz_dun03', 'iz_dun04', 'iz_dun05']) });
 // 樣片定案的數字。三個一組的是 [淺, 中, 深] 三層樓，由 mixDepth 照比例混
 export const LOOK = Object.freeze({

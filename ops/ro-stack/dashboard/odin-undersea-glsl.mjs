@@ -23,9 +23,9 @@ export const BLOCK = [
   'float uwMurk(vec3 w) { return 1.0 + uwQ.w * sin(w.x * 5.0 + uwA.y * 0.03 + 2.0 * sin(w.y * 4.0 - uwA.y * 0.025)) * sin(w.y * 6.0 + w.z * 4.0 - uwA.y * 0.035); }', // 水不是均勻的：有的地方濃一點，遠處建築才不會整片一樣平
   'vec3 uwHaze(float d, float h) { return uwC.w * uwL.rgb * vec3(0.10, 0.40, 0.46) * (1.0 - exp(-0.22 * d)) * (0.55 + 0.75 * smoothstep(0.25, -0.55, h)); }', // 自己的燈照亮鏡頭前的水
 ].join(NL);
-const PACK = Object.freeze({ floor: 0.68, wall: 0.64 }); // 世界光影包在水裡打幾折：使用者看過的明暗（沒有包的時候）差不多這麼亮
+const PACK = Object.freeze({ floor: 0.68, wall: 0.64, coral: 0.5 }); // 世界光影包在水裡打幾折：使用者看過的明暗（沒有包的時候）差不多這麼亮
 // 光影包的光：只拿形狀（哪裡暗、哪裡亮）。原廠的藍色（tint）不要，水色由 uwWater 給，兩個疊在一起房子會變成鮮藍色。紅那一格沒有乘過藍色，拿它當亮度
-const lit = (x, k) => `mix(${x}, vec3((${x}).r * ${k.toFixed(2)}), uwA.x)`, PACKED = Object.freeze({ ground: ['+ i) * wet + g211L;', `+ ${lit('i', PACK.floor)}) * wet + g211L;`], models: ['? g211World() :', '? uwPack(g211World()) :'], anim: ['? vG211L :', `? ${lit('vG211L', PACK.wall)} :`] }), packed = (s, what) => (s && s.includes(PACKED[what][0]) ? s.replace(PACKED[what][0], () => PACKED[what][1]) : s); // 沒有光影包的圖沒有這幾句，照舊
+const lit = (x, k) => `mix(${x}, vec3((${x}).r * ${k.toFixed(2)}), uwA.x)`, PACKED = Object.freeze({ ground: ['+ i) * wet + g211L;', `+ ${lit('i', PACK.floor)}) * wet + g211L;`], models: ['? g211World() :', `? uwPack(g211World()) * (abs(vG211Cls.x - 1.0) < 0.5 ? mix(1.0, ${(PACK.coral / PACK.wall).toFixed(2)}, uwA.x) : 1.0) :`], anim: ['? vG211L :', `? ${lit('vG211L', PACK.coral)} :`] }), packed = (s, what) => (s && s.includes(PACKED[what][0]) ? s.replace(PACKED[what][0], () => PACKED[what][1]) : s); // 沒有光影包的圖沒有這幾句，照舊
 const FRAG = [
   `vec3 uwPack(vec3 l) { return ${lit('l', PACK.wall)}; }`,
   'uniform highp sampler2D uwSee;', // 每格先畫好的小圖：這個方向的水色（開根號存，暗處才不會一格一格），a＝自己的燈照亮鏡頭前那層水
