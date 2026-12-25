@@ -51,7 +51,7 @@ export function onWay(way, t, out = {}) {
 
 // lines：編號 → { hi, bye, re }；allowed()：現在可不可以來（眼睛開著、沒開頁面、不在斷界或過場、手機不吃力）；bar：{ prepare(), open(), close() } 頁面的五個表情；walkable(x, y)
 // 其餘由 odin-town-life.mjs 給：people(半徑) → 附近可以來的人 [{ q, x, y }]；busy(ms 後) → 那時候每個人站哪 [[x, y, q（真人、站著的沒有）], …]；next(q, 從幾毫秒後) → 他下一次站著的 { x, y, d, t }；hero() → [x, y]；emo(q, 編號)、say(q, 話)、show(q)
-export function createGreeter({ lines, today = () => null, allowed, bar, walkable, people, busy, next, back = () => true, hero, emo, say, show, now = () => performance.now(), roll = Math.random, rules = GREET }) {
+export function createGreeter({ look = () => null, lines, today = () => null, allowed, bar, walkable, people, busy, next, back = () => true, hero, emo, say, show, now = () => performance.now(), roll = Math.random, rules = GREET }) {
   const between = ([a, b]) => a + roll() * (b - a), pick = list => list[Math.min(list.length - 1, Math.floor(roll() * list.length))];
   let due = Infinity, ignored = 0, visit = null, last = null, spot = null, spotAt = 0, asked = 0, answered = 0, spoke = -Infinity; const used = new Map(); // used：人＋表情 → 上次用第幾種反應
   const facing = () => visit !== null && TALK.has(visit.name);
@@ -123,7 +123,7 @@ export function createGreeter({ lines, today = () => null, allowed, bar, walkabl
     if (v.name === 'come') {
       if (!allowed()) { enter('leave'); home(); later(); return; }
       if (len(me[0] - v.goal[0], me[1] - v.goal[1]) > 1.5) { const way = v.chase < rules.chase ? toHero([v.x, v.y]) : null; if (!way) { home(); later(); return; } enter('come', { way, goal: me.slice(), chase: v.chase + 1 }); return; }
-      if (dt >= v.way.at(-1)[2]) { [v.x, v.y] = v.way.at(-1); enter('wait'); const fresh = today(idOf(v.q)), hi = (v.fresh = fresh && roll() < 0.7 ? fresh : null)?.hi ?? pick(v.line.hi); emo(v.q, 2); say(v.q, hi); bar.open(v.q.p.c.id, hi); }
+      if (dt >= v.way.at(-1)[2]) { [v.x, v.y] = v.way.at(-1); enter('wait'); const fresh = today(idOf(v.q)), hi = (v.fresh = fresh && roll() < 0.7 ? fresh : null)?.hi ?? pick(v.line.hi); emo(v.q, 2); say(v.q, hi); bar.open(idOf(v.q), hi, () => look(v.q)); }
     } else if (v.name === 'wait') { if (v.held !== undefined) keep(v, t, me); else if (dt > rules.wait || !allowed() || len(me[0] - v.x, me[1] - v.y) > rules.leash) ignore(); }
     else if (v.name === 'think') { if (dt > rules.answer) react(); else warm(8000); }
     else if (v.name === 'act') { if (dt > rules.act) home(v.act === 'flee' ? rules.run : rules.walk); else warm(25000); }

@@ -28,7 +28,7 @@ function world({ hour = 10, load = () => file(), clock = true, seats = () => Inf
   const packets = e => { w.log.push(e); if (e.e === 'in') { if (!w.ents.has(e.id)) make(e); } else if (e.e === 'out') w.ents.delete(e.id); return true; };
   let gate = createTwGate({ hero: () => ({ position: w.me }), loaded: () => true }), inMap = false;
   w.life = createTownLife({ map: home, clock: () => (w.clock ? w.server : null), hero: () => ({ position: w.me }), view: () => lens(w.me, w.side ?? side), get: id => { if (broken && w.frames > 60) { broken = null; throw new Error('壞掉'); } return w.ents.get(id) ?? null; }, drop: id => w.ents.delete(id), emit: packets,
-    evict: id => { gate.pass({ e: 'out', id }); w.ents.delete(id); }, restore: packets, others: () => w.people, height: () => 0, path: cls => `look${cls}`, loaded: cls => w.ready.has(cls), keep: (cls, on) => (on ? w.kept.add(cls) : w.kept.delete(cls)), free: cls => w.ready.delete(cls),
+    evict: id => { gate.pass({ e: 'out', id }); w.ents.delete(id); }, restore: packets, others: () => w.people, height: () => 0, path: cls => `look${cls}`, picture: cls => `圖${cls}`, loaded: cls => w.ready.has(cls), keep: (cls, on) => (on ? w.kept.add(cls) : w.kept.delete(cls)), free: cls => w.ready.delete(cls),
     decode: (cls, done) => w.decodes.push({ cls, due: w.ms + decodeMs, done }), seats, unseen, tired: () => w.tired, load: async map => { w.loads++; return load(map); }, now: () => w.ms, warn: (...a) => w.warned.push(a) });
   const send = e => { if (!w.life.take(e)) for (const one of gate.pass(e)) packets(one); };
   w.sight = () => { for (const n of npcs) { const near = Math.max(Math.abs(n.x - w.me[0]), Math.abs(n.y - w.me[1])) <= SIGHT; if (near === w.seen.has(n.id)) continue; if (near) w.seen.add(n.id); else w.seen.delete(n.id); send(near ? { e: 'in', kd: 'npc', ...n } : { e: 'out', id: n.id }); } };
@@ -133,7 +133,7 @@ void test('★城裡自己的路人：同款站了好幾個，會走的收起來
 void test('★主動打招呼接在劇本上：真的世界樹、真的走法，來十趟：不瞬移、不穿人、不碰玩家，走回去時和劇本接得上，另一支手機的那一位照走', { timeout: 120000 }, async () => {
   let done = 0, met = 0; for (const [n, hour] of [3, 11, 17, 21].entries()) {
     const w = world({ hero: [[200, 182], [200, 170], [192, 190], [210, 178]][n % 4], hour, side: 5 }), said = []; let g = null, seed = n * 7919 + 11, was = null, hop = 0; await settle(); w.base();
-    w.life.greet(host => (g = createGreeter({ ...host, say: (q, text) => said.push(text), lines: LINES, allowed: () => host.ready(), bar: { open() {}, close() {} }, roll: () => (seed = seed * 16807 % 2147483647) / 2147483647 }))); let name = null;
+    w.life.greet(host => (assert.equal(host.look({ p: { c: { walk: 19446 } } }), '圖19446'), g = createGreeter({ ...host, say: (q, text) => said.push(text), lines: LINES, allowed: () => host.ready(), bar: { open() {}, close() {} }, roll: () => (seed = seed * 16807 % 2147483647) / 2147483647 }))); let name = null;
     for (let k = 0; k < 12000; k++) {
       w.frame(50); const d = w.check(), v = g.diagnostics(); if (v.name === 'wait' && name !== 'wait') { met++; if (met % 3) g.answer(met % 5); } if (name === 'home' && v.name === null) done++; name = v.name;
       const q = d.people.find(p => p.id === (v.who ?? was?.id)), e = q && w.ents.get(q.gid); if (!q || !e) { was = null; continue; } const now = { id: q.id, x: e.position[0], y: e.position[1] };
