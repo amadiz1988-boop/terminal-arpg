@@ -7,7 +7,7 @@
 // 原廠對照：roBrowserLegacy 沒有。和怪物噴到玻璃（odin-glass-splat-stage.mjs）共用同一個掛點：wearWash 把兩層疊在一起，那邊不用改。
 // 時間軸（秒，0＝水碰到玻璃）：掃滿 0.08 → 整片厚水往下流 → 0.32 起從上往下、從薄的地方先破開 → 0.95 中間已經看得清楚 → 之後只剩一條條往下流的水 → 1.85 沒了
 import { smooth } from './odin-sea-swell.mjs';
-export const WASH = Object.freeze({ sweep: 0.08, hold: 0.32, clear: 0.95, end: 1.85, dry: 2.4, swap: [0.30, 0.58], keep: 3 }); // dry：退水的快慢（算到這一秒全乾；最底下 1.8 秒就乾了）、swap：後面的景從留下的那張換成現在的；keep：留下的那張最多等幾秒（浪沒打上來就還掉）
+export const WASH = Object.freeze({ sweep: 0.08, hold: 0.32, clear: 0.95, end: 1.85, dry: 2.4, swap: [0.30, 0.58], keep: 3 }); // dry：退水的快慢（算到這一秒全乾；收掉那一刻最底下乾到九成五，剩的已經淡到沒有）、swap：後面的景從留下的那張換成現在的；keep：留下的那張最多等幾秒（浪沒打上來就還掉）
 const NL = JSON.parse('"\\n"'), clamp01 = x => Math.min(1, Math.max(0, x)), NEAREST = new Float32Array([0]);
 // 這一刻：cover 掃到畫面幾成、dry 退掉幾成（先快後慢）、thick 厚水剩幾成（看不清）、film 最後那幾條水多明顯、burst 剛打上來花紋從中間往外張；big、fine 兩層各往下流了幾個螢幕高
 export const washAt = (t, W = WASH) => ({ cover: t < 0 ? 0 : clamp01(t / W.sweep) * 1.65, dry: 1 - (1 - clamp01((t - W.hold) / (W.dry - W.hold))) ** 1.7, thick: smooth(0, 0.08, t) * (1 - smooth(W.hold, W.clear + 0.10, t)), film: 1 - smooth(W.end - 0.4, W.end, t), burst: 1 + 0.4 * Math.exp(-9 * Math.max(t, 0)), big: 0.55 * (1 - Math.exp(-2.2 * t)) + 0.13 * t, fine: 1.15 * (1 - Math.exp(-1.8 * t)) + 0.22 * t });
