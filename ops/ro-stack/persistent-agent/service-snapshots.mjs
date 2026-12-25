@@ -32,8 +32,13 @@ export function createServiceSnapshots({ relay, live, clock = Date.now, limit = 
       const kinds = entries.get(cid) ?? new Map();
       entries.delete(cid); // newest last: the bound drops the character that heard nothing for longest
       entries.set(cid, kinds);
-      const body = event.lost === undefined ? event.body : null;
-      kinds.set(event.serviceKind, { epoch: event.epoch, at: clock(), body });
+      let body = event.lost === undefined ? event.body : null;
+      // Another page of the portable storage comes without the bag: the bag of the page before stays, with its own generation. None held = nothing to show, the page opens again.
+      if (body?.page !== undefined && body.inventory === undefined) {
+        const held = kinds.get(event.serviceKind), bag = held?.epoch === event.epoch && held.body?.page !== undefined ? held.body : null;
+        body = bag?.inventory ? { ...body, inventory: bag.inventory, inventoryGeneration: bag.inventoryGeneration } : null;
+      }
+      kinds.set(event.serviceKind, { epoch: event.epoch, at: clock(), body, sid: event.sid });
       metrics[body ? 'stored' : 'lost'] += 1;
     } else if (['released', 'gone', 'resync'].includes(event?.type)) entries.delete(cid);
   };
@@ -44,7 +49,8 @@ export function createServiceSnapshots({ relay, live, clock = Date.now, limit = 
     const cid = Number(characterId);
     const entry = relay?.serviceSnapshots === true ? entries.get(cid)?.get(kind) : null;
     const body = entry?.body, status = body?.status;
-    const ok = Boolean(status) && relay.position(cid)?.epoch === entry.epoch && clock() >= entry.at &&
+    // A page of the portable storage (`page`) is never a World Tree window's content.
+    const ok = Boolean(status) && body.page === undefined && relay.position(cid)?.epoch === entry.epoch && clock() >= entry.at &&
       mirrorConfirms(live, cid, { revision: body.revision, zeny: status.zeny, map: status.map, weight: status.weight }) &&
       live.mirror(cid).f.inv?.gen === body.inventoryGeneration &&
       (body.character === undefined || Number(live.mirror(cid).f.job) === body.character.classId);
@@ -56,7 +62,12 @@ export function createServiceSnapshots({ relay, live, clock = Date.now, limit = 
     const cid = Number(characterId), entry = entries.get(cid)?.get(kind);
     return entry?.body && relay?.position(cid)?.epoch === entry.epoch ? entry.body : null;
   }
-  return { accept, current, latest, metrics, size: () => entries.size };
+  // The name of that content: the page sends it back with a trade, so the server fills in the identities of the rows the player saw and no others.
+  function view(characterId, kind) {
+    const entry = latest(characterId, kind) && entries.get(Number(characterId)).get(kind);
+    return entry ? `${entry.epoch}:${entry.sid}` : null;
+  }
+  return { accept, current, latest, view, metrics, size: () => entries.size };
 }
 
 // dashboard.mjs parsePersistentAgentLiveStatusRow's shape. targetRules: the state row's at the same revision (the export's subquery).

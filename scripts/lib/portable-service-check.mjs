@@ -5,16 +5,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {createFixture} from '../world-tree-browser-fixture.mjs';
-import {portableWorld, CID, AID} from './portable-service-data.mjs';
+import {portableWorld, received, CID, AID} from './portable-service-data.mjs';
+import {createServiceSnapshots} from '../../ops/ro-stack/persistent-agent/service-snapshots.mjs';
 import {portablePayload, portableWindow} from '../../ops/ro-stack/persistent-agent/portable-window.mjs';
 import {projectMerchantCategory} from '../../ops/ro-stack/merchant-category-projection.mjs';
 import {getRoAssetPublicSnapshot, resolveItemAsset} from '../../ops/ro-stack/ro-asset-resolver.mjs';
 const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const read = file => fs.readFileSync(path.resolve(import.meta.dirname, '../..', file), 'utf8');
 
-export async function runPortableChecks({transform = (_p, text) => text, shotDir = null, viewport = {width: 390, height: 844}} = {}) {
+export async function runPortableChecks({transform = (_p, text) => text, shotDir = null, paged = true, viewport = {width: 390, height: 844}} = {}) {
   const fixture = createFixture({realPage: {index: read('ops/ro-stack/dashboard/index.html'), registry: read('ops/ro-stack/dashboard/world-tree/registry.generated.mjs')}, services: []});
-  const w = portableWorld(), bodies = {}, sent = [], posts = [], errors = [], browser = await chromium.launch(), out = {};
+  const w = portableWorld({paged}), sent = [], posts = [], errors = [], browser = await chromium.launch(), out = {};
+  const snapshots = createServiceSnapshots({relay: {onEvent() {}, position: () => ({epoch: 'e1'})}}); let asked = {};
   const mirror = () => { const bag = w.state(); Object.assign(fixture.state, {hunting: true, map: 'prt_fild08', zeny: w.zeny, gen: w.generation, rev: w.revision, inventory: bag.inventory.map(({inventoryGeneration, ...row}) => row)}); };
   try {
     mirror(); await new Promise(resolve => fixture.server.listen(0, '127.0.0.1', resolve));
@@ -26,16 +28,18 @@ export async function runPortableChecks({transform = (_p, text) => text, shotDir
     page.on('pageerror', error => errors.push(error.message));
     page.on('request', request => { const url = new URL(request.url()); sent.push(`${request.method()} ${url.pathname}`); });
     await context.route('**/api/portable?*', route => {
-      const params = new URL(route.request().url()).searchParams, window = portableWindow(bodies[params.get('kind')], {charId: CID, accountId: AID});
-      for (const item of window.inventory ?? []) item.name = resolveItemAsset(item.itemId)?.name; for (const item of [...(window.storage ?? []), ...(window.extensions ?? []).flatMap(e => e.storage)]) item.name = resolveItemAsset(item.itemId)?.name;
+      const params = new URL(route.request().url()).searchParams, kind = params.get('kind'), window = portableWindow(snapshots.latest(CID, kind), {charId: CID, accountId: AID, page: Number(params.get('page') ?? 0), view: snapshots.view(CID, kind)});
+      if (params.get('bag') === String(window.inventoryGeneration)) delete window.inventory;
+      for (const item of window.inventory ?? []) item.name = resolveItemAsset(item.itemId)?.name; for (const item of window.storage ?? []) item.name = resolveItemAsset(item.itemId)?.name;
       return json(route, params.get('kind') === 'KAFRA' ? window : projectMerchantCategory(window, {accountId: AID, sessionScope: 's', params, resolveMetadata: resolveItemAsset}));
     });
     await context.route('**/ownership/commands', async route => {
-      const {action, commandId, ...rest} = route.request().postDataJSON(), payload = portablePayload(action, rest); posts.push({action, payload});
+      const {action, commandId, ...rest} = route.request().postDataJSON(), kindOf = rest.operation === 'SELL' ? 'MERCHANT' : 'KAFRA', payload = portablePayload(action, rest, {body: snapshots.latest(CID, kindOf), view: snapshots.view(CID, kindOf)}); posts.push({action, payload}); asked = {page: payload?.storId ?? 0, bag: payload?.bag !== false};
+      assert.ok(!payload?.moved, 'the rows are the ones the page read');
       if (!payload || !/^portable_/.test(action)) return json(route, {error: 'invalid_payload', admission: 'refused'}, 422);
       const kind = payload.serviceKind ?? (['BUY', 'SELL'].includes(payload.operation) ? 'MERCHANT' : 'KAFRA'), done = action === 'portable_open' ? {} : w.transact(payload); mirror();
       await json(route, {command: {commandId, charId: CID, action, ...(done.reason ? {status: 'REJECTED', reasonCode: done.reason} : {status: 'CONFIRMED', reasonCode: 'OK', receipt: done.receipt ?? null, resultingRevision: w.revision})}});
-      if (!done.reason) setTimeout(() => { bodies[kind] = w.body(kind); void page.evaluate(detail => window.dispatchEvent(new CustomEvent('native:service', {detail})), {type: 'service', cid: CID, serviceKind: kind, sid: posts.length}).catch(() => {}); }, 60);
+      if (!done.reason) setTimeout(() => { snapshots.accept({type: 'svcsnap', cid: CID, epoch: 'e1', serviceKind: kind, sid: posts.length, body: received(w.body(kind, asked))}); void page.evaluate(detail => window.dispatchEvent(new CustomEvent('native:service', {detail})), {type: 'service', cid: CID, serviceKind: kind, sid: posts.length}).catch(() => {}); }, 60);
     });
     await page.goto(`http://127.0.0.1:${fixture.server.address().port}/`); await page.locator('#selectEnter').click();
     await page.locator('#game:not(.hidden)').waitFor(); await page.waitForFunction(() => window.getServiceEntryIdentity?.() === 9 && window.openPortableService);
@@ -66,8 +70,11 @@ export async function runPortableChecks({transform = (_p, text) => text, shotDir
     await hit('.trade-keys .lg-key'); await main('完成').catch(async () => { throw Error(`the deposit did not end: ${await page.locator('.svc-quiet').innerText()}`); });
     assert.deepEqual(posts.at(-1).payload.inputs.map(line => [line.inventoryIndex, line.itemId, line.quantity, line.itemIdentity?.uniqueId]).sort(), [[3, 909, 40, undefined], [4, 1201, 1, '71']]);
     await shot('portable-stored');
-    await hit('.svc-seg button', '取出'); await shot('portable-take'); await hit('.trade-list:not([hidden]) .trade-hit >> nth=2'); await hit('.trade-list:not([hidden]) .trade-keys .lg-key'); await main('完成');
-    assert.equal(posts.at(-1).payload.operation, 'WITHDRAW'); const before = posts.length;
+    await hit('.svc-seg button', '取出'); await shot('portable-take'); const taking = page.locator('.svc-quiet .trade-list:not([hidden]) .trade-row');
+    assert.deepEqual(await page.locator('.svc-quiet .kafra-pages button').allTextContents(), ['主倉・4/600', '擴充倉 1・1/600']); assert.equal(await taking.count(), 4, 'one storage at a time');
+    await hit('.kafra-pages button', '擴充倉 1'); await page.waitForFunction(() => document.querySelectorAll('.svc-quiet .trade-list:not([hidden]) .trade-row').length === 1); assert.equal(await page.locator('.svc-quiet .trade-list:not([hidden]) .trade-tabs small').first().textContent(), '1', 'the counts are this storage\'s');
+    await shot('portable-take-second'); assert.deepEqual(posts.at(-1).payload, paged ? {serviceKind: 'KAFRA', storId: 1, bag: false} : posts.at(-1).payload); await hit('.trade-list:not([hidden]) .trade-hit >> nth=0'); await hit('.trade-list:not([hidden]) .trade-keys .lg-key'); await main('完成');
+    assert.deepEqual([posts.at(-1).payload.operation, posts.at(-1).payload.storId], ['WITHDRAW', 1]); const before = posts.length;
     await hit('.trade-keys .lg-key'); await away('完成'); assert.equal(posts.length, before);
 
     // 商店: a typed amount outlives a kill, buy, then sell two kinds.
