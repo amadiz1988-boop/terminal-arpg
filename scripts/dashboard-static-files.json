@@ -947,6 +947,7 @@
     "odin-sand-craters.mjs",
     "odin-gfx-sky.mjs",
     "odin-gfx-actor.mjs",
+    "odin-gfx-look.mjs",
     "odin-gfx-world.mjs",
     "odin-gfx-world-glsl.mjs",
     "odin-gfx-smoke.mjs",

@@ -47,8 +47,8 @@ const whole = v => ArrayBuffer.isView(v) && v.buffer instanceof ArrayBuffer && v
 export const ownedBuffers = msg => { const pick = msg?.data && OWNED[msg.type]; return pick ? [...new Set(pick(msg.data).filter(whole).map(v => v.buffer))] : []; };
 export function transferOwned(scope, ready = () => {}) { // ready(msg)：送出前最後一步（FPS-8 cutPosted）
   const send = scope.postMessage; // Worker 對主執行緒的 postMessage（同程序，不是網路流程）
-  let wide; // 光影包開著：舞台開機時先說大面的界線（odin-rbl-stage.mjs）
-  scope.addEventListener?.('message', event => { if (event.data?.type === 'G8L_BAKE') wide = event.data.data; });
+  let baked = null, wide; // baked：舞台開機時說的 { wide 大面的界線, maps 哪幾張圖用光影包（true＝每張；odin-gfx-glsl.mjs covers） }；wide：正在載的這張圖要不要照它
+  scope.addEventListener?.('message', ({ data: m }) => { if (m?.type === 'G8L_BAKE') baked = m.data; else if (m?.type === 'LOAD_MAP') wide = baked && (baked.maps === true || baked.maps.includes(String(m.data).replace(/\.(rsw|gat)$/i, ''))) ? baked.wide : undefined; });
   scope.postMessage = function postOwned(msg, transfer) {
     if (transfer !== undefined) return send.call(scope, msg, transfer);
     const one = msg?.arguments?.[0]; if (one?.type === 1 && whole(one.data)) return send.call(scope, msg, [one.data.buffer]); // 解好的特效圖（effectPicture），送出後這邊不再用
