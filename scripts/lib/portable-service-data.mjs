@@ -53,9 +53,9 @@ export function portableWorld({map = 'prt_fild08', paged = false, bag = null, st
     if (p.operation === 'BUY' && p.inputs) { // all of them or none (npc_buylist)
       const offer = new Map(w.body('MERCHANT').shop.shops[0].buy.map(row => [row.itemId, row])), before = w.zeny, total = p.inputs.reduce((n, line) => n + offer.get(line.itemId)?.unitPrice * line.quantity, 0);
       if (!paged || !Number.isFinite(total)) return {reason: 'BUY_ITEM_NOT_IN_SHOP'}; if (total > w.zeny) return {reason: 'INSUFFICIENT_ZENY'}; w.zeny -= total;
-      for (const line of p.inputs) w.bag.push({inventoryIndex: 200 + w.bag.length, itemId: line.itemId, amount: line.quantity}); touch();
+      for (const line of p.inputs) w.bag.push({inventoryIndex: 200 + w.bag.length, itemId: line.itemId, amount: line.quantity, ...(stackable(line.itemId) ? {} : {unique: String(900 + w.bag.length)})}); touch();
       return {receipt: {operation: 'BUY', lines: p.inputs.map(line => [line.itemId, line.quantity, offer.get(line.itemId).unitPrice]), totalAmount: total, zenyBefore: before, zenyAfter: w.zeny, status: 'CONFIRMED'}}; }
-    if (p.operation === 'BUY') { const total = 50 * p.quantity; if (total > w.zeny) return {reason: 'INSUFFICIENT_ZENY'}; const before = w.zeny; w.zeny -= total; w.bag.find(row => row.itemId === p.itemId).amount += p.quantity; touch();
+    if (p.operation === 'BUY') { const total = 50 * p.quantity; if (total > w.zeny) return {reason: 'INSUFFICIENT_ZENY'}; const before = w.zeny; w.zeny -= total; const own = stackable(p.itemId) && w.bag.find(row => row.itemId === p.itemId); if (own) own.amount += p.quantity; else w.bag.push({inventoryIndex: 200 + w.bag.length, itemId: p.itemId, amount: p.quantity, unique: String(900 + w.bag.length)}); touch();
       return {receipt: {operation: 'BUY', itemId: p.itemId, quantity: p.quantity, unitPrice: 50, zenyBefore: before, zenyAfter: w.zeny, status: 'CONFIRMED'}}; }
     const take = p.operation === 'WITHDRAW', key = take ? 'storageIndex' : 'inventoryIndex', store = stores[p.storId ?? 0], from = take ? store : w.bag, lines = []; let stoppedAt = null;
     const fits = line => { const row = from.find(r => r[key] === line[key]); return row?.itemId === line.itemId && row.amount >= line.quantity && (line.itemIdentity ? line.itemIdentity.uniqueId === (row.unique ?? '0') : stacks(row)) && row; };
