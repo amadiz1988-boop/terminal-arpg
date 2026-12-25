@@ -1355,7 +1355,7 @@ let odinEyeMaintFlag = false;
 let odinRblLoad = null;
 function loadOdinRblStage() {
   return (odinRblLoad ??= Promise.resolve().then(() => fetch('/ro/client/rbl/scope.json?v=78fd01716eb7')).then(response => (response.ok ? response : fetch('/ro/client/rbl/index.json'))).then(response => (response.ok ? response.json() : null)).then(index => !index?.scope ? null
-    : Promise.all([Promise.resolve(globalThis.roOpeningPreload?.stage()).then(() => import('./odin-rbl-bundle/odin-rbl-stage.js')).catch(() => import('./odin-rbl-stage.mjs')), import('./lobby-stage.mjs')]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => (index.guardians ? lobby.currentGuardian() : null) ?? null, exploring: () => odinExploreField?.allowed === true,
+    : Promise.all([Promise.resolve(globalThis.roOpeningPreload?.stage()).then(() => import('./odin-rbl-bundle/odin-rbl-stage.js')).catch(() => import('./odin-rbl-stage.mjs')).then(async stage => { await stage.prepareStage?.(gfxSetting(audioPrefs.gfxEnhance)).catch(() => {}); return stage; }), import('./lobby-stage.mjs')]).then(([{ createRblStage }, lobby]) => (odinRblStage = createRblStage({ scope: index.scope, mapAlias: index.mapAlias, tables: index.tables, guardians: index.guardians, guardian: () => (index.guardians ? lobby.currentGuardian() : null) ?? null, exploring: () => odinExploreField?.allowed === true,
       audioContext: pageAudioContext, volume: () => (audioPrefs.soundEnabled && !audioPrefs.muted ? audioPrefs.soundVolume / 100 * masterGain() : 0), selfLook: () => lastState?.character?.look,
       // The map's original track: the page's copy of mp3nametable (map-bgm.generated.js), the music setting and mute of the lobby's own music, and its element.
       music: { audio: () => { odinMusicTaken = true; return odinMusicAudio; },
@@ -4743,9 +4743,11 @@ async function enterGameUnguarded(latencyTrace = null, intent = captureClassicAc
   applyChatReadiness(false, '正在同步對話紀錄');
   selectChatChannel(currentChatChannel);
   selectChatSendChannel(currentChatSendChannel);
+  // A read that timed out goes out once more: the page's own work (the stage's shaders) can hold the main thread past the limit though the server answered.
+  const twice = read => read().catch(error => { if (!intent.isCurrent() || entryErrorMessage(error) !== LOGIN_DOWN_MESSAGE) throw error; return read(); });
   await Promise.all([
-    reportWebPresence(ObservationInterest.COMBAT_PAGE, false, GAME_ENTRY_TIMEOUT_MS),
-    loadGameEntryLeanState(latencyTrace, intent),
+    twice(() => reportWebPresence(ObservationInterest.COMBAT_PAGE, false, GAME_ENTRY_TIMEOUT_MS)),
+    twice(() => loadGameEntryLeanState(latencyTrace, intent)),
   ]);
   if (!intent.isCurrent()) return;
   // RETIRE: persistent-life has no mounted player window; do not resurrect its automatic HTTP read.

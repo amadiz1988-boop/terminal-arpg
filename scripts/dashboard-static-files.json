@@ -951,6 +951,7 @@
     "odin-crowd-gate.mjs",
     "odin-number-queue.mjs",
     "odin-gfx-rain.mjs",
+    "odin-early-programs.mjs",
     "odin-gfx-touch.mjs",
     "odin-gfx-touch-glsl.mjs",
     "odin-gfx-prints.mjs",

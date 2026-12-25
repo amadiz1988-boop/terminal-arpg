@@ -367,6 +367,7 @@ const browserFiles = [
   "odin-drone-tour.mjs",
   "odin-drone-worker.mjs",
   "odin-drone.mjs",
+  "odin-early-programs.mjs",
   "odin-entities.js",
   "odin-event-guard.mjs",
   "odin-explore.mjs",

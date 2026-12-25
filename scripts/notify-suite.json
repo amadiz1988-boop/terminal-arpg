@@ -854,6 +854,7 @@
     "scripts/test-g211-odin-fullscreen.mjs",
     "scripts/test-g211-odin-gfx-light.mjs",
     "scripts/test-g211-odin-gfx-rain.mjs",
+    "scripts/test-g211-entry-stall.mjs",
     "scripts/test-g211-odin-gfx-touch.mjs",
     "scripts/test-g211-odin-gfx-touch-mutations.mjs",
     "scripts/test-g211-odin-gfx-sky.mjs",
@@ -1389,6 +1390,7 @@
     "--test-timeout=150000",
     "scripts/test-service-media-casekey.mjs",
     "scripts/test-private-media-etag.mjs",
+    "scripts/test-publish-gacha-media.mjs",
     "scripts/test-service-media-immutable-route.mjs",
     "scripts/test-service-media-immutable.mjs"
   ],

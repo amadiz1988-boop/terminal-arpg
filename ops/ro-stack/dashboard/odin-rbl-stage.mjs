@@ -38,8 +38,8 @@ import { createRblFeed, entryLook } from './odin-rbl-feed.mjs';
 import DB from './vendor/rbl/DB/DBManager.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
 import { countMissing, missing, watchMissing } from './odin-rbl-missing.mjs';
-import { contextOptions, sameUniforms, shellGl, watchContext } from './odin-rbl-context.mjs'; // G8L-211 resume-freeze: a WebGL context the phone took back is replaced (odin-rbl-context.mjs)
-import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
+import { EARLY } from './odin-early-programs.mjs'; import { contextOptions, sameUniforms, shellGl, watchContext } from './odin-rbl-context.mjs'; // G8L-211 resume-freeze: a WebGL context the phone took back is replaced (odin-rbl-context.mjs)
+import { installSoundGuard, shareAudioContext } from './odin-rbl-sound-guard.mjs';
 import { eyeProjection } from './odin-hunt-director.mjs';
 import { CROWD, createCrowdGate } from './odin-crowd-gate.mjs'; import { createTwChatter, createTwGate, aheadLooks, freeLook, keepLooks, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js'; import { installSpriteSmooth } from './odin-rbl-sprite-smooth.mjs'; installSpriteSmooth({ api: WebGL, Batch: SpriteBatch, Renderer: SpriteRenderer }); import { installLazyPost } from './odin-rbl-post-lazy.mjs'; const lazyPost = installLazyPost({ PostProcess, keep: () => !balance.idle }); import { installUnseen } from './odin-unseen.mjs'; import { trackGlState } from './odin-gfx.mjs'; const unseen = installUnseen({ PostProcess, track: trackGlState }); /* 小格、小視窗、沒崩開的 LOG 蓋住的那幾塊不畫 */ import { installGroundFree } from './odin-rbl-ground-free.mjs'; installGroundFree({ Ground, Texture }); // G8L-211 mem-budget B：怪物／NPC 索引圖的 LINEAR 著色器（在 odin-gfx 注入之前裝）；C：後製緩衝用到才建；E：地面拼圖畫布上傳後放掉
 import { createTownLife, lifeChoice } from './odin-town-life.mjs'; import { lookPicture } from './odin-look-picture.mjs'; import * as townSight from './odin-actor-view.mjs'; import { serverNow } from './odin-gfx-sky.mjs'; // G8L-211 會生活的城鎮（預設開，?life=old 關）
@@ -295,28 +295,23 @@ function scopeOverlays() {
     try { return render.apply(this, args); } finally { drawing = false; }
   };
 }
-// G8L-211 L4: the sounds go through the page's unlocked AudioContext. Legacy's SoundManager makes its own context on its first play (Audio/SoundManager.js:42-62
-// getContext, cached for good) and drops a sound while that context is not running (:140-143); on iOS a context made outside a gesture stays suspended until the
-// next tap, so the first sounds after the eye opens were lost. The original client has one context for the whole client (roBrowser has one page, one SoundManager);
-// here the page already holds the one its gesture unlocked (app.js unlockAudio, :3598-3602), so SoundManager is given that one: only for the call in which it makes
-// its context, `new window.AudioContext()` answers the page's (a constructor that returns an object gives that object); vendor/rbl is not touched. BGM.js plays an
-// <audio> element (:24, :132-143), not a context: it is already covered by the element the page unlocked (music.audio).
-let sharedContext = null, sharedGiven = false;
-function shareAudioContext(provide) {
-  sharedContext = provide;
-  if (sharedGiven) return;
-  sharedGiven = true;
-  const play = Reflect.get(SoundManager, 'play');
-  SoundManager.play = function (...args) {
-    const context = sharedContext?.(); // SoundManager caches the context it first makes (:40-62), so the swap only matters for that one call
-    if (!context) return Reflect.apply(play, this, args); // no page context (no Web Audio): Legacy's own handling
-    const was = globalThis.AudioContext; // SoundManager.js:44 reads `window.AudioContext || window.webkitAudioContext`: the first name is enough
-    globalThis.AudioContext = function () { return context; };
-    try { return Reflect.apply(play, this, args); } finally { globalThis.AudioContext = was; }
-  };
-}
 // Engine/GameEngine.js:137,145. The context is made here, before Renderer.init: Legacy's first init would also hook window resize and
 // contextmenu for a full-window client; the eye is a panel of the page, so the stage sizes the canvas (size below) and the page keeps its menu.
+let programs = null, prepared = null;
+function openGl() {
+  if (programs) return;
+  Renderer.gl = shellGl(getContext(Renderer.canvas, contextOptions())); countGl(Renderer.gl); sameUniforms(Renderer.gl); // G8L-211 crash-report: live textures / buffers (odin-hunt-diary.mjs), from the context's first object
+  if (!Renderer.gl) throw new Error('WebGL is not available');
+  programs = keepPrograms(Renderer.gl); // FPS-1（12/23）：同一支著色器一頁只編一次
+}
+// 開機前先等大支著色器在背景編好（odin-early-programs.mjs），頁面這段時間照常動。最多等 PREPARE_MS，還沒好就照舊開機。frames：畫面增強開著才用得到這些
+const PREPARE_MS = 12000;
+export function prepareStage(frames = true) {
+  return (prepared ??= (async () => {
+    if (booted || !frames) return; openGl(); const done = programs.send(EARLY), from = performance.now(); if (!done) return;
+    while (!done() && performance.now() - from < PREPARE_MS) await new Promise(resolve => setTimeout(resolve, 30));
+  })());
+}
 function boot(aliases) {
   if (booted) return;
   installEffectFree(); installSoundGuard({ prefix: `${ASSET_ROOT}data/wav/` }); // a wav the tree lacks or a browser cannot decode: asked once, no page error
@@ -328,10 +323,8 @@ function boot(aliases) {
   // hands its alias table to the thread at start (GameEngine.js:98 Thread.send('CLIENT_FILES_ALIAS', DB.mapalias)) and MapLoader.js:292-296 asks
   // data/<alias>. The stage runs no DB.init, so it hands the tree's scope.json rows (generator: mapAliases, the same parse) the same way.
   Thread.send('CLIENT_FILES_ALIAS', aliases ?? {}); const baked = worldOn(); if (baked) Thread.send('G8L_BAKE', { wide: WORLD_PACK.wide, maps: baked }); // 世界光影包開著才說：頂點怎麼合併要和離線算的一樣（odin-rbl-worker-loads.mjs sharedVertices）
-  Renderer.gl = shellGl(getContext(Renderer.canvas, contextOptions())); countGl(Renderer.gl); sameUniforms(Renderer.gl); // G8L-211 crash-report: live textures / buffers (odin-hunt-diary.mjs), from the context's first object
-  if (!Renderer.gl) throw new Error('WebGL is not available');
+  openGl();
   const drawn = texOn(), most = drawn ? texLimit(Renderer.gl) : 0; if (most) Thread.send('G8L_TEX', { limit: most, maps: drawn, index: BAKE_INDEX, root: BAKE_ROOT }); // 場景貼圖包（odin-map-textures.mjs）：開著、顯示卡收 ASTC 才說
-  keepPrograms(Renderer.gl); // FPS-1（12/23）：同一支著色器一頁只編一次
   const draw = Renderer._render; // oxlint-disable-line typescript/unbound-method -- 存著原本的，用 .apply(this) 呼叫
   Renderer._render = function (...args) { const tick = this.tick, from = performance.now(); try { return draw.apply(this, args); } finally { if (this.tick !== tick) { busy = performance.now() - from; work += (busy - work) * 0.05; } } }; // 沒畫的那幾次（高更新率螢幕照 60 格限速）不算
   Renderer.init(); gfx = installStageWeather(installStageGfx(Renderer.gl, () => gfxOn(), k => balance.amount(k), balance)); glass = installStageGlass(Renderer.gl, () => gfxOn(), () => hunt?.heroUv() ?? heroUv, () => glassOn(), () => glassAway(), () => gfx.lamps(), k => balance.amount(k)); // before the first map: Legacy compiles the ground / model / sprite shaders once; the glass compiles and draws its programs once here (the warm, behind the logo)
@@ -373,7 +366,7 @@ function boot(aliases) {
 // onLoading(on): another map starts (true) / ends (false) loading - upstream removes its UI, the stick too, for that time (MapRenderer.js:153, MapEngine.js:626-719); the page hides its stick the same way (odin-explore mapLoading).
 export function createRblStage({ scope, mapAlias = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null, audioContext = null, onLoading = null, rebase = null, onDead = null, enhance = null, glassStrength = null, glassCovered = null, onGfxLevel = null, exploring = () => false }) {
   missing.report = diagnose; if (enhance) gfxOn = enhance; if (glassStrength) glassOn = glassStrength; if (glassCovered) glassAway = glassCovered; if (onGfxLevel) gfxLevel = onGfxLevel; // 畫面增強／擋風玻璃 settings; onGfxLevel: 標準 stepped down (the settings line)
-  if (audioContext) shareAudioContext(audioContext); // the page's unlocked AudioContext (see shareAudioContext)
+  if (audioContext) shareAudioContext(SoundManager, audioContext); // the page's unlocked AudioContext (see shareAudioContext)
   let feed = null, map = null, self = null, appearance = null, failure = null, follower = null;
   // Events that arrive while the map loads. The real client's server sends the units only after the map has loaded (the client's
   // NOTIFY_ACTORINIT, sent from MapRenderer.onLoad's side, Engine/MapEngine.js:626-700), so the GAT PathFinding reads is not there before it.
@@ -475,8 +468,8 @@ export function createRblStage({ scope, mapAlias = null, tables = null, volume =
   // The eye's idle mouse point: NaN, inside no rectangle. Its Mouse is the Controls shell (point 0, 0), and Legacy's hover pick (MapRenderer.js:418-421,
   // turned on again by every teleport and map load, :254, :658) found any sprite over the canvas's corner and threw out the rest of each frame (R18 實掛).
   const idleScreen = Mouse.screen = { x: NaN, y: NaN, width: 0, height: 0 }, lookScreen = { x: 0, y: 0, width: 0, height: 0 };
-  // g211-fps-main: NaN hits nothing, yet Legacy walks its floor ray 200 steps and then every entity's box, each frame (MapRenderer.js:338, :418): answered at once.
-  for (const [owner, miss] of [[Altitude, false], [EntityManager, null]]) { const pick = owner.intersect; owner.intersect = function (...args) { return Number.isNaN(Mouse.screen.x) ? miss : pick.apply(this, args); }; }
+  // g211-fps-main: NaN hits nothing, yet Legacy walks its floor ray 200 steps and then every entity's box, each frame (MapRenderer.js:338, :418): answered at once. 手指按著鏡頭時也一樣（lookHeld）：換圖、瞬移會把原廠的選取打開（:254、:658），選到手指下的角色就叫 onMouseOver，眼睛沒裝，之後每一格都出錯、畫面停住
+  for (const [owner, miss] of [[Altitude, false], [EntityManager, null]]) { const pick = owner.intersect; owner.intersect = function (...args) { if (lookHeld) return miss; return Number.isNaN(Mouse.screen.x) ? miss : pick.apply(this, args); }; }
   Object.assign(CameraPreferences, { zoom: 125, indoorZoom: 125 }); let lookHeld = null, zoomHome = null; // zoomHome: the saved zoom before the first pinch (cameraZoom), given back by every cameraReset; a page closed while pinched out in full screen never gave the zoom back: each page starts at Legacy's default
   let canvas = Renderer.canvas, panel = { width: 0, height: 0, dpr: 1, cx: 0, cy: 0, scaleH: 0 }, fitted = { ...panel }; const SIDES = Object.keys(panel);
   // Renderer.resize (Renderer/Renderer.js:291-334) with the eye's panel in place of the window. Legacy's camera looks at the hero from the

@@ -32,3 +32,23 @@ export function installSoundGuard({ prefix, win = globalThis, warn = console.war
   };
   return guard;
 }
+// G8L-211 L4: the sounds go through the page's unlocked AudioContext. Legacy's SoundManager makes its own context on its first play (Audio/SoundManager.js:42-62
+// getContext, cached for good) and drops a sound while that context is not running (:140-143); on iOS a context made outside a gesture stays suspended until the
+// next tap, so the first sounds after the eye opens were lost. The original client has one context for the whole client (roBrowser has one page, one SoundManager);
+// here the page already holds the one its gesture unlocked (app.js unlockAudio, :3598-3602), so SoundManager is given that one: only for the call in which it makes
+// its context, `new window.AudioContext()` answers the page's (a constructor that returns an object gives that object); vendor/rbl is not touched. BGM.js plays an
+// <audio> element (:24, :132-143), not a context: it is already covered by the element the page unlocked (music.audio).
+let sharedContext = null, sharedGiven = false;
+export function shareAudioContext(SoundManager, provide) {
+  sharedContext = provide;
+  if (sharedGiven) return;
+  sharedGiven = true;
+  const play = Reflect.get(SoundManager, 'play');
+  SoundManager.play = function (...args) {
+    const context = sharedContext?.(); // SoundManager caches the context it first makes (:40-62), so the swap only matters for that one call
+    if (!context) return Reflect.apply(play, this, args); // no page context (no Web Audio): Legacy's own handling
+    const was = globalThis.AudioContext; // SoundManager.js:44 reads `window.AudioContext || window.webkitAudioContext`: the first name is enough
+    globalThis.AudioContext = function () { return context; };
+    try { return Reflect.apply(play, this, args); } finally { globalThis.AudioContext = was; }
+  };
+}
