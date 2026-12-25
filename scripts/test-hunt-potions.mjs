@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createContext, runInContext } from 'node:vm';
 import { defaultCanonicalConfig, validateHuntSafety, HUNT_SAFETY_DEFAULTS } from '../ops/ro-stack/dashboard/config-schema.mjs';
 import { huntSafetyPayload } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
 import * as model from '../ops/ro-stack/dashboard/hunt-settings-model.mjs';
@@ -115,4 +116,30 @@ test('the page: old until Native pushes the potions, new from that push on, back
   push(null);
   assert.match(root.innerHTML, />補給</); assert.doesNotMatch(root.innerHTML, /三瓶藥水/);
   scope.abort();
+});
+
+// G8L-211: the foot of both bags. Native has already left out the potions and the wings; the page must not count its rows instead.
+test('the bag counter is the server\'s, never 105／100', () => {
+  const source = readFileSync(new URL('../ops/ro-stack/dashboard/gear-bag.js', import.meta.url), 'utf8');
+  const shows = (text, rows, derived, inventoryLoading = false) => {
+    const feet = {}, foot = (id) => feet[id] ??= { textContent: '', style: { setProperty(_, value) { feet.full = value; } } };
+    const context = createContext({ $: foot, inventoryItems: Array(rows).fill({}), inventoryLoading, lastState: derived === null ? null : { derived } });
+    runInContext(text + '\nrenderBagCount();', context);
+    assert.equal(feet['#equipmentBagCount'].textContent, feet['#inventoryTotal'].textContent);
+    return [feet['#inventoryTotal'].textContent, feet.full];
+  };
+  const check = (text) => {
+    assert.deepEqual(shows(text, 105, { inventorySlots: 100, inventoryMaxSlots: 100 }), ['背包 100／100', '100%']);
+    assert.deepEqual(shows(text, 74, { inventorySlots: 69, inventoryMaxSlots: 100 }), ['背包 69／100', '69%']);
+    assert.deepEqual(shows(text, 3, { inventorySlots: 0, inventoryMaxSlots: 100 }), ['背包 0／100', '0%']);
+    assert.deepEqual(shows(text, 105, null), ['背包 100／100', '100%'], 'before the server has said so');
+    assert.deepEqual(shows(text, 7, {}), ['背包 7／100', '7%']);
+    assert.deepEqual(shows(text, 101, { inventorySlots: 101, inventoryMaxSlots: 100 }), ['背包 100／100', '100%']);
+    assert.equal(shows(text, 0, { inventorySlots: 69, inventoryMaxSlots: 100 }, true)[0], '背包讀取中');
+  };
+  check(source);
+  for (const [from, to] of [['? derived.inventorySlots : items.length', '? items.length : items.length'], ['Math.min(max, ', '('], ['used * 100 / max', '100']]) {
+    assert.equal(source.split(from).length, 2, 'one place: ' + from);
+    assert.throws(() => check(source.replace(from, () => to)), undefined, 'survived: ' + from);
+  }
 });
