@@ -104,7 +104,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
   function more(m) { // 做一件；還有能馬上做的回 true
     try {
       if (m.blow && m.data) { for (const [sheet, unit] of Object.entries(GALES)) m.queue.push([m.blow, sheet, unit]); m.blow = null; m.fury = createFury(m.data, { me, quiet, ground: (x, z) => Altitude.getCellHeight(x, z) - m.at.level, splash: (from, few, soon) => soak({ from, few, soon, sheet: m.sheet }) }); m.pending.push(m.crash, m.cards); if (m.data.walls?.length) { const code = seaCode({ surf: m.at.surf, rain: 1, gale: 1, hero: 1 }); m.pending.push(m.seas.hero = link(code), m.seas.lay = link(layCode(code, AT, COUNT))); } return true; }
-      const next = m.queue?.shift(); if (next) { const t = putWater(gl, ...next); m.textures.push(t); if (next[1] in GALES) (m.sheet ??= {})[next[1]] = t; return true; }
+      const next = m.queue?.shift(); if (next) { const t = putWater(gl, ...next); m.textures.push(t); if (next[1] === 'marble') m.marble = t; if (next[1] in GALES) (m.sheet ??= {})[next[1]] = t; return true; }
       if (m.pending.length) { if (!attach(m.pending[0])) return false; const e = m.pending.shift(); if (e !== m.mirror) m.cold.push(e); return true; }
       if (!m.ready && m.queue) { shapes(m); m.ready = true; } if (m.gale === 1 && m.fury && !m.cold.length) m.gale = 2;
     } catch (error) { fail(m, error); } return false;
@@ -227,7 +227,9 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     const tier = level >= 3 ? 0 : 1, dt = Math.max(0, secs - m.last); if (tier !== m.tier) compile(m, tier); m.balls ??= m.box?.length ? seaBalls(m.box, m.data.size, m.at.level) : [[m.data.size[0] / 2, -m.at.level, m.data.size[1] / 2, 4000]]; // 沒切塊（?chunks 關）：一律當看得到
     const see = seesBall(mv, pr), sea = sees(m.balls, see, m.hit), hull = m.boats.length > 0 && (sea >= 0 || sees(m.hulls, see, 0) >= 0); seen = sea >= 0; if (seen) m.hit = sea;
     if (seen || hull || m.fresh) { m.last = secs; if (env) weather(m, env, Math.min(amount('sea'), tier ? 1 : SAVE), dt); m.waves.step(m.S, secs % WRAP); if (hull) { sail(m, t, dt); rock(m, programs.models, true); } m.fresh = false; }
-    if (seen || m.cold.length) { if (t - m.skyAt > 2500) reflect(m, t); light(m, dt); frame(m, mv, pr, fog, secs); base(m, fog, secs); if (m.fury) rage(m, secs, dt); } due = seen && live; late = seen && !live; wet = seen && m.rain >= WET; if (m.cold.length && (dark() || Math.abs(t - m.warmAt) > 300)) { m.warmAt = t; warm(m); } // 黑幕後面一格一支；玩到一半才要的（起大浪）隔 0.3 秒一支，不連著掉格
+    if (seen || m.cold.length) { if (t - m.skyAt > 2500) reflect(m, t); light(m, dt); frame(m, mv, pr, fog, secs); base(m, fog, secs); if (m.fury) rage(m, secs, dt); } due = seen && live; late = seen && !live; wet = seen && m.rain >= WET;
+    if (wet || (seen && m.S > CALM)) { gl.activeTexture(gl.TEXTURE0 + UNIT.uMarble); gl.bindTexture(gl.TEXTURE_2D, m.marble); if (m.sheet?.sheet) { gl.activeTexture(gl.TEXTURE0 + UNIT.uSheet); gl.bindTexture(gl.TEXTURE_2D, m.sheet.sheet); } gl.activeTexture(gl.TEXTURE0); } // 玻璃疊上去的那條路（odin-glass.mjs ovm）每格把第 1～11 格的一般貼圖解開；只有起浪的那支和浪花用到
+    if (m.cold.length && (dark() || Math.abs(t - m.warmAt) > 300)) { m.warmAt = t; warm(m); } // 黑幕後面一格一支；玩到一半才要的（起大浪）隔 0.3 秒一支，不連著掉格
   }
   // ---- 畫
   const over = () => { gl.enable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); }, done = was => { gl.bindVertexArray(null); gl.depthMask(true); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(was); };

@@ -189,7 +189,12 @@ test('貼圖格：海面長住的那幾格沒有別人在用（同一格的一�
   const stacks = Array.from({ length: STACK.most }, (_, i) => STACK.unit + i), { units: world } = WORLD, layered = ['uWave', 'uHigh', 'uChop', 'uCau'], flat = [1, 2, 3, 4, 8, 9, 10, 11, 12, 13, ...PHOTO.units, 16, 17, STACK.unit, STACK.unit + STACK.most, world.near, world.verts], arrays = [5, 6, ...stacks, RELIEF.unit, RELIEF.unit - 1, world.depth]; // 1～4 後製借用；5、6 角色圖集；8～13 地圖與天氣；16、17 人影；18 石板
   for (const [name, unit] of Object.entries(UNIT)) if (unit) assert.ok(!(layered.includes(name) ? arrays : flat).includes(unit), `${name} ${unit}`); const kept = Object.entries(UNIT).filter(([k, u]) => u && !layered.includes(k)).map(([, u]) => u); assert.equal(new Set(kept).size, kept.length);
 });
-
+test('玻璃疊上去的那條路（?glass=dry、over）每格把第 1～11 格的一般貼圖解開：起浪的海面畫之前先把泡沫的紋路綁回去；平靜用不到就不綁', async () => {
+  const g = game(), { gl, PostProcess: post } = g, clear = post.prepare; post.prepare = () => { clear(); for (let i = 11; i >= 0; i--) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } }; // odin-glass.mjs pass() ovm
+  const back = () => g.calls.findIndex((c, k) => c[0] === 'bindTexture' && c[2] && g.calls[k - 1][1] === 'TEXTURE05'); g.enter(); await ready(g); g.frame(); assert.equal(back(), -1);
+  g.sea.force(0.4); for (let i = 0; i < 3; i++) { g.frame(); const k = back(); assert.ok(k > 0 && k < g.calls.findIndex(c => /^draw/.test(c[0])) && g.live.has(g.calls[k][2])); assert.deepEqual(g.calls[k + 1].slice(0, 2), ['activeTexture', 'TEXTURE0'], '別人都當成第 0 格'); }
+  g.set.view = UP; g.frame(); assert.equal(back(), -1, '看不到海'); g.sea.leave(); assert.equal(g.kinds(), '');
+});
 // ---- 第二批（?sea=new）：撞牆、浪牆、打玻璃 ----
 const isWall = o => Boolean(o.text?.includes('#define HERO 1') && !o.text.includes('uHow') && !o.text.includes('uLow')), isLay = o => Boolean(o.text?.includes('uLow')); // 有浪牆的那支海面（uHow：水花那一支；uLow：把畫好的一半大貼上去那一支）
 const PIER = { ...PACK, 'sea-alberta': packOf({ came, top: 4.6, size: [280, 280], ships: SHIPS, walls: Array.from({ length: 60 }, (_, i) => [140, 40 + 1.5 * i, 1, 0, 4.6, 0.6, 0]) }, ['shore', 'mirror', 'tone', 'open'].map(n => sheet(n))) };

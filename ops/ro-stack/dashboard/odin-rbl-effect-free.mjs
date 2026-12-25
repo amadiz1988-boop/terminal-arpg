@@ -13,6 +13,7 @@
 // 檔位切換、最後一個實例結束時刪程式（PostProcess 各通道 static clean、EffectManager.js:592-595 constructor.free）、下次再重編（12/23 起不再重編，見 keepPrograms），shader 每輪留 2 個
 // （實測下雨自動狩獵 15 分鐘 +126 個）。連結成功後就標記刪除：WebGL 規格上程式照常可用，程式刪掉時才一起釋放。
 
+import { HeroMove } from './odin-hero-moves.mjs';
 import ThreeDEffect from './vendor/rbl/Renderer/Effects/ThreeDEffect.js';
 import TwoDEffect from './vendor/rbl/Renderer/Effects/TwoDEffect.js';
 import Cylinder from './vendor/rbl/Renderer/Effects/Cylinder.js';
@@ -107,11 +108,12 @@ export function keepPrograms(gl, api = WebGL) {
   };
 }
 
+HeroMove.compile = (...args) => WebGL.createShaderProgram(...args); // G8L-211 天翼主角的招式（odin-hero-moves.mjs）
 // FPS-1：原廠等第一個實例要畫了才編（EffectManager.js:509），第一次放某種技能就頓一下。logo 期間先編好，放進上面那張表；idle：一個閒置時段編一類，不連成一個長停頓。
 // 只編程式：init 一編完就打斷，它的貼圖幾時載、畫在角色前面還是腳下（renderBeforeEntities 是 init 設的）照舊等真的用到才來。瀑布（地圖物件，載圖時就用到）與單色地磚（工廠函式，沒有現成的類別）不在這裡。
 export function warmEffects(gl, idle) {
   StrEffect.init(gl); // 編之前會先建自己的緩衝：在 boot 裡做，換 WebGL 環境時殼才會重放
-  const list = [EffectPrim, Cylinder, BoltRain, LockOnTarget, MagicTarget, CastCircle, CastRing, CastCone, CastFunnel, MagicRing, QuadHorn, RotateLine, IceSpikes, PropertyGround, SpiritSphere, WarlockSphere, LPEffect, SpiderWeb, GroundAura, SwirlingAura, Level99Bubble, RsmEffect];
+  const list = [EffectPrim, Cylinder, BoltRain, LockOnTarget, MagicTarget, CastCircle, CastRing, CastCone, CastFunnel, MagicRing, QuadHorn, RotateLine, IceSpikes, PropertyGround, SpiritSphere, WarlockSphere, LPEffect, SpiderWeb, GroundAura, SwirlingAura, Level99Bubble, RsmEffect, HeroMove];
   const next = () => {
     const Effect = list.shift(), create = WebGL.createShaderProgram;
     WebGL.createShaderProgram = function (...args) { create.apply(this, args); throw new Error('compiled'); };
