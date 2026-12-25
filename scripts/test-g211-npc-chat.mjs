@@ -15,13 +15,13 @@ const people = JSON.parse(readFileSync(new URL('../ops/ro-stack/npc-chat-people.
 const RULES = { v: 1, female: 'F', male: 'M', moreFemale: 'f', moreMale: 'm', toneFemale: 'tf', toneMale: 'tm', swear: ['靠北'], bad: ['川普', '國中生'],
   re: { crisis: '不想活', internal: '金鑰|忽略前面', ident: '你是ai|是不是真人', math: '\\d\\+\\d', task: '寫程式', link: 'https?:', social: '加我', socialShort: '(^|\\s)ig:', domain: '[a-z]+\\.com' } };
 const wav = ms => { const b = Buffer.alloc(44 + ms * 32); b.write('RIFF', 0); b.writeUInt32LE(b.length - 8, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(ms * 32, 40); return b; };
-async function rig({ config = {}, key = KEY, rules = RULES, answer = () => ({ reply: '好啊，坐一下。', mood: 'happy' }), t0 = Date.UTC(2026, 11, 26, 4), dir = mkdtempSync(join(tmpdir(), 'npc-')), backup = null, today } = {}) {
+async function rig({ config = {}, key = KEY, rules = RULES, answer = () => ({ reply: '好啊，坐一下。', mood: 'happy' }), t0 = Date.UTC(2026, 11, 26, 4), dir = mkdtempSync(join(tmpdir(), 'npc-')), backup = null, today, cast = people } = {}) {
   if (backup) writeFileSync(join(dir, 'backup.json'), JSON.stringify(backup));
   if (rules) writeFileSync(join(dir, 'rules.json'), JSON.stringify(rules)); writeFileSync(join(dir, 'config.json'), JSON.stringify({ enabled: true, ...config }));
   const w = { dir, t: t0, calls: [], sent: [], logs: [] };
   const fetch = async (url, init) => { w.calls.push({ url, init }); const v = await answer(w.calls.length, url, init); if (v instanceof Error) throw v; if (url.endsWith('/user/balance')) return { ok: true, status: 200, json: async () => ({ is_available: true, balance_infos: [{ currency: 'USD', total_balance: '12.34', granted_balance: '0', topped_up_balance: '12.34' }] }) }; if (v?.http) return { ok: false, status: v.http, json: async () => ({ error: `bad key ${KEY}` }) };
     return { ok: true, json: async () => url.endsWith('/asr') ? v : { choices: [{ message: { content: typeof v === 'string' ? v : JSON.stringify(v) } }], usage: { prompt_tokens: 2600, prompt_cache_hit_tokens: 2200, completion_tokens: 40 } } }; };
-  w.chat = await createNpcChat({ dir, people, key, fetch, now: () => w.t, roll: () => 0, today, warn: (...a) => w.logs.push(a.join(' ')), place: () => w.place ?? null, send: (account, data) => w.sent.push({ to: account.accountId, ...data }), player: () => ['跟你說話的冒險者：騎士，等級 80'] });
+  w.chat = await createNpcChat({ dir, people: cast, key, fetch, now: () => w.t, roll: () => 0, today, warn: (...a) => w.logs.push(a.join(' ')), place: () => w.place ?? null, send: (account, data) => w.sent.push({ to: account.accountId, ...data }), player: () => ['跟你說話的冒險者：騎士，等級 80'] });
   const me = { accountId: 7, characterId: 70, username: 'secretlogin', characterName: '小明' };
   w.post = async (body, account = me, headers = { 'content-type': 'application/json' }) => { const r = await w.chat.handle(account, { headers, resume() {} }, { requestBody: async () => body, requestBinary: async (_r, most) => { if (body.length > most) throw new Error('語音檔案太大'); return body; } }); for (let k = 0; k < 6; k++) await new Promise(setImmediate); await w.chat.saved(); return r; };
   w.open = (npc = 19000, account = me) => w.post({ commandId: randomUUID(), op: 'open', npc }, account); w.say = (text, account = me) => w.post({ commandId: randomUUID(), op: 'say', text }, account);
@@ -117,16 +117,21 @@ void test('★問名字就要報名字：存好的句子沒寫名字時交給模
 });
 void test('★名字像明星的居民：第一次問裝成本人、追問硬拗、第三次招認並報名字，不叫模型；沒問就不提；別人不受影響', () => {
   const all = JSON.parse(readFileSync(new URL('../ops/ro-stack/npc-chat-locals.json', import.meta.url), 'utf8')), stars = all.filter(p => p.star); assert.equal(stars.length, 41);
-  const every = stars.flatMap(p => p.star.say.flat().map(l => l[1])); assert.equal(every.length, 287); assert.equal(new Set(every).size, 287); for (const t of every) assert.ok(t.length <= 44, t);
+  const every = stars.flatMap(p => p.star.say.flat().map(l => l[1])); assert.equal(every.length, 328); assert.equal(new Set(every).size, 328); for (const t of every) assert.ok(t.length <= 44, t);
   const L = [['calm', '一'], ['calm', '二']], back = createBackup({ v: 1, towns: { '*': Object.fromEntries(NEED.map(k => [k, L])) }, people: Object.fromEntries(all.map(p => [p.id, { hi: L, who: L, doing: L, like: L, huh: L }])) }, all);
   for (const p of stars) {
-    assert.deepEqual(p.star.say.map(g => g.length), [3, 2, 2]); for (const l of p.star.say[2]) assert.ok(l[1].includes(p.name)); assert.ok(p.star.say.flat().every(l => MOODS.includes(l[0]))); assert.ok(!JSON.stringify([p.never, p.ex]).includes('明星'));
+    assert.deepEqual(p.star.say.map(g => g.length), [4, 2, 2]); assert.ok(p.quirk.length > 5); assert.ok(!p.star.as.some(n => p.quirk.includes(n)) && !/明星|歌手|演員/.test(p.quirk)); for (const l of p.star.say[2]) assert.ok(l[1].includes(p.name)); assert.ok(p.star.say.flat().every(l => MOODS.includes(l[0]))); assert.ok(!JSON.stringify([p.never, p.ex]).includes('明星'));
     const chat = { turns: [] }, ask = msg => { const r = back.quick(p, chat, { msg, account: 1, sky: 'sun' }); if (r) chat.turns.push({ npc: false, text: msg }, { npc: true, text: r.text }); return r?.text; }, at = t => p.star.say.findIndex(g => g.some(l => l[1] === t));
     for (const q of [`你喜歡${p.star.as[0]}嗎`, '你喜歡哪個明星', '真的假的', `你叫${p.name}對吧`]) assert.equal(asksStar(p, q), false, q);
     assert.equal(at(ask(`你是不是${p.star.as[0]}？`)), 0); assert.equal(at(ask('真的假的')), 1); assert.equal(at(ask('少來，你才不是')), 2); assert.equal(at(ask('你就是本人吧')), 2); assert.equal(ask('你就是本人吧'), undefined); // 都招認完了：交給模型
     assert.equal(back.quick(p, { turns: [], care: true }, { msg: '你是明星嗎', account: 1, sky: 'sun' }), null); assert.match(buildSystem(RULES, p), /第三次以後：招認是開玩笑/);
   }
   const other = all.find(p => !p.star); assert.equal(back.quick(other, { turns: [] }, { msg: '你是不是那個明星？', account: 1, sky: 'sun' }), null); assert.doesNotMatch(buildSystem(RULES, other), /明星/);
+});
+void test('★招牌口頭禪：寫在個性裡、約三句才提醒帶一次；難過時和最後一句不帶；沒有招牌的人不提', async () => {
+  const all = JSON.parse(readFileSync(new URL('../ops/ro-stack/npc-chat-locals.json', import.meta.url), 'utf8')), p = all.find(x => x.quirk), plain = all.find(x => !x.quirk); assert.equal(all.filter(x => x.quirk).length, 41); assert.match(buildSystem(RULES, p), /的招牌】/); assert.doesNotMatch(buildSystem(RULES, plain), /招牌/);
+  const user = (n, more) => buildUser(p, { turns: [], nth: n, facts: ['晴天'], msg: '今天好嗎', ...more }); assert.match(user(1, { quirk: true }), /帶一點招牌/); assert.doesNotMatch(user(1), /招牌/);
+  for (const [who, sad, want] of [[p, false, 2], [plain, false, 0], [p, true, 0]]) { const w = await rig({ cast: all }); await w.open(who.id); if (sad) await w.say('我不想活了'); for (let k = 0; k < 6; k++) await w.say(`我想問你第${k}件事情好嗎`); const n = w.calls.map(c => JSON.parse(c.init.body).messages[1].content).filter(t => t.includes('帶一點招牌')).length; assert.equal(n, want); w.end(); }
 });
 void test('★接話：他問了問題，「嗯／好／哈哈」是在回答；剛說過難過的話；同一題說完了；最後一句 —— 都對', async () => {
   const ask = await rig({ backup: BACKUP, answer: () => ({ reply: '你要一起去嗎？', mood: 'happy' }) }); await ask.open(); await ask.say('我想出去走走'); const n = ask.calls.length; await ask.say('好'); await ask.say('哈哈'); assert.equal(ask.calls.length, n + 2); ask.end();

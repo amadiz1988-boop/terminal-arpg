@@ -81,7 +81,8 @@ export function buildSystem(rules, p) {
     `【${you}和其他人】\n${p.rel.map(r => `- ${r[0]}：${r[1]}`).join('\n')}`,
     `【${you}在這裡的樣子】\n${list([...p.look, ...p.habit])}`,
     `【${you}都這樣回（只是示範口氣，不要照抄）】\n${p.ex.map(([a, reply, mood]) => `冒險者：${a}\n${you}：${JSON.stringify({ reply, mood })}`).join('\n')}`,
-    ...(p.star ? [`【${you}的名字】\n${you}叫${p.name}，名字剛好和一位明星很像，常被認錯，${you}覺得很好玩：\n- 第一次被問是不是那位明星：照${you}的個性裝成本人，例如「${p.star.say[0][0][1]}」\n- 再被追問：繼續硬拗，但是和${you}真正在做的事打架，越說越露餡，例如「${p.star.say[1][0][1]}」\n- 第三次以後：招認是開玩笑，報上自己的名字「${p.name}」；招認過就不再裝。\n- 笑點都在${you}自己身上。不提那位明星本人的感情、家庭、新聞、爭議、身價，不評論他，不唱他的歌、不引用歌詞和台詞，不替他發言、代言、簽名。冒險者沒提，${you}就不提明星。`] : []),
+    ...(p.quirk ? [`【${you}的招牌】\n${p.quirk}。\n平常不用帶；有提醒${you}「帶一點招牌」的那一句才帶，短短的、順著話題，用在自己眼前的事上。歌詞一句都不用。`] : []),
+    ...(p.star ? [`【${you}的名字】\n${you}叫${p.name}，名字剛好和一位明星很像，常被認錯，${you}覺得很好玩：\n- 第一次被問是不是那位明星：照${you}的個性裝成本人，例如「${p.star.say[0][0][1]}」\n- 再被追問：繼續硬拗，但是和${you}真正在做的事打架，越說越露餡，例如「${p.star.say[1][0][1]}」\n- 第三次以後：招認是開玩笑，報上自己的名字「${p.name}」；招認過就不再裝。\n- 笑點都在${you}自己身上。不提那位明星本人的感情、家庭、新聞、爭議、身價，不評論他，歌詞一句都不用，不替他發言、代言、簽名。冒險者沒提，${you}就不提明星。`] : []),
     he ? rules.toneMale : rules.toneFemale].join('\n\n');
 }
 const WEATHER = w => w.rain > 0.02 ? '下雨' : w.snow > 0.02 ? '下雪' : w.fog > 0.3 ? '起霧' : w.cloud > 0.6 ? '陰天' : '晴天';
@@ -110,7 +111,7 @@ export function buildUser(p, c) { // c：{ msg, turns, nth, last, care, facts }�
   return [`【現在】（真的事實，用得到才用；沒寫的就是不知道）\n${c.facts.map(f => '- ' + f).join('\n')}`, prev && `前面的對話：\n${prev}`,
     c.msg ? `冒險者現在說：\n<comment>${cleanText(c.msg)}</comment>` : `冒險者答應停下來跟${you}聊。${you}先開口：說一件小事讓他好接話，只能是上面【現在】寫的，或${you}自己平常的習慣、對這裡的看法；不要編看到了什麼，不要猜他的長相和裝備，不要自我介紹。`,
     c.care && '他剛才說了很難過的話。這一句要溫和、認真，不開玩笑，不要急著走。',
-    c.msg && `這句多長：${PACE[c.pace ?? 1]}。${nudges(p, c.turns, c.msg).map(s => s + '。').join('')}`,
+    c.msg && `這句多長：${PACE[c.pace ?? 1]}。${nudges(p, c.turns, c.msg).map(s => s + '。').join('')}${c.quirk ? '這一句順著話題帶一點招牌，還是要先回應他。' : ''}`,
     c.last ? `這是最後一句。先回應他這句，再用${you}的方式走開。${you}平常會這樣收尾（示範，不要照抄）：${p.bye.join('／')}` : c.msg && `這是第 ${c.nth} 句，還沒到最後一句。`,
     c.msg && `問到${you}的往事、${you}和別人發生過的事，上面沒寫的就說忘了、不想說，或帶回眼前，不要編。`].filter(Boolean).join('\n\n');
 }
@@ -196,7 +197,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     chat.fixed = 0;
     if (!systems.has(p.id)) systems.set(p.id, buildSystem(rules, p));
     const facts = [...(chat.facts ?? nowFacts(now())), ...player(account), ...news(p, chat).map((s, k) => `今天遇到的事（${k ? '聊得起來才說，一次說一件' : '問起今天、或要找話聊時，先說這件'}）：${s}`)];
-    const v = await model([{ role: 'system', content: systems.get(p.id) }, { role: 'user', content: buildUser(p, { msg, turns: chat.turns, nth: chat.nth, last, care: chat.care, facts, pace: paceOf(p, msg, roll()) }) }], { temperature: 1.1, response_format: { type: 'json_object' } }, account.accountId);
+    const v = await model([{ role: 'system', content: systems.get(p.id) }, { role: 'user', content: buildUser(p, { msg, turns: chat.turns, nth: chat.nth, last, care: chat.care, facts, pace: paceOf(p, msg, roll()), quirk: Boolean(p.quirk) && !chat.care && !last && chat.turns.filter(t => t.npc).length % 3 === 2 }) }], { temperature: 1.1, response_format: { type: 'json_object' } }, account.accountId);
     const said = parseReply(v?.choices?.[0]?.message?.content);
     const flaw = said?.text ? guard.answer(said.text) : 'fallback', wrong = !kind && (flaw === 'ident' || flaw === 'task') ? 'fallback' : flaw; // 沒人問卻說到不該說的：換一句普通的，不要拿「你問我是誰」那句來接
     if (wrong && kind) return stock(kind); if (wrong === 'fallback' && spare(p)) return spoken(account, p, chat, msg, last, v ? 'answer' : down.why);
