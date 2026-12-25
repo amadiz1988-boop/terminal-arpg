@@ -288,12 +288,16 @@ void test('★系統狀況每個人都有自己的說法，畫面字眼不出現
   assert.notEqual(sysLine(19000, 'lost'), sysLine(19001, 'lost')); assert.ok(sysLine(1, 'gone'));
 });
 
+void test('★各城的本地人先開口：只用自己寫的句子，不拿大家共用的那份開場', () => {
+  const p = { id: 'geffen:101:1,1', name: '甲', town: 'geffen', short: 1 }, L = t => [['calm', t]], all = Object.fromEntries(CORE.map(k => [k, L('共用' + k)])), own = Object.fromEntries(LOCAL.map(k => [k, L('自己' + k)]));
+  for (let k = 0; k < 20; k++) { const b = createBackup({ v: 1, towns: { '*': all }, people: { [p.id]: own } }, [p], () => k / 20); assert.match(b.quick(p, { turns: [], nth: 0 }, { msg: '', account: 1, sky: 'sun' }).text, /^自己(?:hi|doing)$/); }
+});
 void test('★各城的本地人（編號是「城:外觀:位置」）：照自己的城說話、不提世界樹作客；不放進登入時的名單；同款外觀的另一位是另一個人', async () => {
   const twin = (id, name) => ({ ...people.find(p => p.id === 98), id, name, town: 'geffen', city: '吉芬' }), dir = mkdtempSync(join(tmpdir(), 'npc-')), sent = [], asked = [];
-  writeFileSync(join(dir, 'rules.json'), JSON.stringify({ ...RULES, male: '這裡是世界樹，作客的旅人，X' })); writeFileSync(join(dir, 'config.json'), '{"enabled":true}');
+  writeFileSync(join(dir, 'rules.json'), JSON.stringify({ ...RULES, male: '這裡是世界樹，作客的旅人，X\n\n【你和大家都在世界樹】\n- Y' })); writeFileSync(join(dir, 'config.json'), '{"enabled":true}');
   const chat = await createNpcChat({ dir, people: [people[0], twin('geffen:101:111,48', '甲'), twin('geffen:101:196,167', '乙')], key: KEY, warn: () => {}, player: () => ['初心者'], place: () => ({ map: 'geffen', name: '吉芬' }), send: (_a, d) => sent.push(d),
     fetch: async (url, init) => { if (url.endsWith('/user/balance')) return { ok: true, json: async () => ({ is_available: true, balance_infos: [] }) }; asked.push(JSON.parse(init.body).messages); return { ok: true, json: async () => ({ choices: [{ message: { content: '{"reply":"你好。","mood":"calm"}' } }], usage: {} }) }; } });
   assert.deepEqual(Object.keys(chat.capability().npcs), [String(people[0].id)]); let who = 7; const open = npc => chat.handle({ accountId: who++, characterId: 70 }, { headers: { 'content-type': 'application/json' }, resume() {} }, { requestBody: async () => ({ commandId: randomUUID(), op: 'open', npc }) });
   assert.equal((await open('geffen:101:196,167')).status, 202); for (let k = 0; k < 50 && !asked.length; k++) await new Promise(r => setTimeout(r, 5));
-  assert.match(asked[0][0].content, /你是乙/); assert.match(asked[0][0].content, /這裡是吉芬/); assert.match(asked[0].at(-1).content, /「吉芬」城裡/); assert.equal((await open('geffen:101:1,1')).status, 422); chat.close?.(); rmSync(dir, { recursive: true, force: true });
+  assert.match(asked[0][0].content, /你是乙/); assert.match(asked[0][0].content, /這裡是吉芬/); assert.match(asked[0].at(-1).content, /「吉芬」城裡/); assert.match(asked[0][0].content, /一輩子都住在吉芬/); assert.match(buildSystem({ ...RULES, male: '這裡是世界樹，作客的旅人，X\n\n【你和大家都在世界樹】\n- Y' }, { ...twin('a:1:1,1', '丙'), guest: 1 }), /從外地來，現在待在吉芬/); assert.equal((await open('geffen:101:1,1')).status, 422); chat.close?.(); rmSync(dir, { recursive: true, force: true });
 });

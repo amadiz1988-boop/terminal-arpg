@@ -103,7 +103,7 @@ export function createBackup(file, people, roll = Math.random, warn = () => {}) 
     return null;
   }
   function opening(p, chat, account) { // 他先開口：從好幾題裡挑最近沒說過的，免得每次都一樣
-    const all = chat.field ? ['today', 'habit', 'joke'] : ['doing', 'today', 'habit', 'poring', 'joke', 'tree'], from = Math.min(all.length - 1, Math.floor(roll() * all.length)), keys = [...all.slice(from), ...all.slice(0, from)], old = recent.get(`${account}:${p.id}`) ?? [];
+    const all = chat.field && !p.town ? ['today', 'habit', 'joke'] : ['doing', 'today', 'habit', 'poring', 'joke', 'tree', ...(p.town ? ['hi'] : [])].filter(k => file.people[p.id][k]?.length), from = Math.min(all.length - 1, Math.floor(roll() * all.length)), keys = [...all.slice(from), ...all.slice(0, from)], old = recent.get(`${account}:${p.id}`) ?? [];
     return take(p, chat, [keys.find(k => words.get(p.id)[k].some(l => !old.includes(l[1]))), ...keys].filter(Boolean), account);
   }
   // 平常（DeepSeek 正常）時：猜得到的話就用題庫回，回 null ＝交給模型
