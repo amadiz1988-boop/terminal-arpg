@@ -1,0 +1,67 @@
+// G8L-211 NPC 主動打招呼（odin-town-greet.mjs）：假時鐘、假的城，照規格一條一條走
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import LINES from '../ops/ro-stack/dashboard/odin-greet-lines.mjs';
+import { FACES, GREET, createGreeter } from '../ops/ro-stack/dashboard/odin-town-greet.mjs';
+import { emotionById } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
+
+const FRAME = 50;
+function stage({ allowed = true, npcs = [[19009, 108, 100]], wall = () => false, others = () => [], roll } = {}) {
+  let t = 0, seed = 7; const log = [], w = { hero: [100, 100], allowed, open: false, t: () => t, log, seats: { x: npcs[0]?.[1], y: npcs[0]?.[2], d: 0 }, asks: 0 };
+  const actors = npcs.map(([id, x, y]) => ({ p: { c: { id } }, x, y, guest: null }));
+  const g = createGreeter({ lines: LINES, allowed: () => (w.asks++, w.allowed), bar: { open: () => { w.open = true; log.push(['open', t]); }, close: () => { w.open = false; } }, walkable: (x, y) => !wall(x, y), now: () => t, roll: roll ?? (() => (seed = seed * 16807 % 2147483647) / 2147483647),
+    people: r => actors.map(q => ({ q, x: q.x, y: q.y, d: Math.max(Math.abs(q.x - w.hero[0]), Math.abs(q.y - w.hero[1])) })).filter(p => p.d <= r), busy: after => others(t + after), next: (q, after) => ({ x: q.x, y: q.y, d: 4, t: after + 9000 }), hero: () => w.hero,
+    emo: (q, id) => log.push(['emo', t, id]), say: (q, text) => log.push(['say', t, text]), show: () => log.push(['show', t]) });
+  const run = (ms, each) => { for (const end = t + ms; t < end; t += FRAME) { g.frame(); const q = actors.find(v => v.guest), p = q ? { ...g.pose(q.guest, {}), id: q.p.c.id } : null; w.pos = p; each?.(p, t); } };
+  const until = (name, most = 400000) => { for (const end = t + most; t < end && g.diagnostics().name !== name;) run(FRAME); assert.equal(g.diagnostics().name, name); };
+  g.enter(); return Object.assign(w, { g, run, until, actors });
+}
+const far = (p, h) => Math.max(Math.abs(p.x - h[0]), Math.abs(p.y - h[1]));
+
+void test('★進城 30～60 秒來一位：跑到前 2 格、面向玩家、冒表情加一句話，互動列打開；路上不瞬移、跑步不滑步', () => {
+  const s = stage(); let last = null, moved = 0; s.run(29000); assert.equal(s.asks, 0); assert.equal(s.pos, null); // 沒輪到＝只比時間
+  for (let k = 0; k < 40000 / FRAME && !s.open; k++) s.run(FRAME, p => { if (p && last) { const d = Math.hypot(p.x - last.x, p.y - last.y); assert.ok(d <= FRAME / GREET.run + 0.01); moved += d; if (p.go) assert.ok(Math.abs(p.s - moved) < 0.3); } last = p && { ...p }; });
+  assert.ok(s.open && s.t() <= 66000); assert.equal(far(s.pos, s.hero), GREET.stop); assert.equal(s.pos.d, 2); // 他在東邊，臉朝西
+  assert.deepEqual(s.log.map(v => v[0]), ['emo', 'say', 'open']); assert.ok(LINES[19009].hi.includes(s.log[1][2]));
+});
+void test('★五種表情都有各自的回應：約 0.6 秒後才反應；同一種連按兩次，反應不一樣；演完走回自己的位子才交還', () => {
+  for (let k = 0; k < 5; k++) {
+    const got = []; const s = stage(); for (let n = 0; n < 2; n++) {
+      s.until('wait'); const t0 = s.t(), from = s.log.length; assert.equal(s.g.answer(k), true); assert.equal(s.open, false); s.run(500); assert.equal(s.log.length, from); s.run(300); assert.ok(s.log.length >= from + 2 && s.log[from][1] - t0 >= 600);
+      got.push(JSON.stringify(s.log.slice(from).map(v => v[2]))); let most = 0, low = 99; s.run(2400, p => { most = Math.max(most, far(p, s.hero)); low = Math.min(low, p.hop); }); if (k === 4) assert.ok(most >= 5, '生氣要逃遠'); if (k === 3) assert.ok(most >= 2.9 && most <= 4, `嚇一跳退一步 ${most}`);
+      s.until('home'); const q = s.actors[0]; s.run(30000, p => { if (p) q.end = [p.x, p.y]; }); assert.equal(q.guest, null); assert.deepEqual(q.end, [q.x, q.y]); s.g.enter(); s.g.forget(); // forget：測試用，准同一位再來
+    }
+    assert.notEqual(got[0], got[1]);
+  }
+});
+void test('★沒理他：8 秒後「…」走掉；下次隔兩倍；連續兩次沒理，這次進城不再來；換一次進城又會來', () => {
+  const s = stage({ npcs: [[19009, 108, 100], [19005, 92, 100]] }); s.until('wait'); const t0 = s.t(); s.until('bye'); assert.ok(s.t() - t0 >= 8000 && s.t() - t0 < 8200); assert.equal(s.open, false); assert.equal(s.log.at(-2)[2], 9);
+  const first = s.t(), who = s.pos.id; s.until('wait', 600000); assert.ok(s.t() - first >= GREET.every[0] * 2); assert.notEqual(s.pos.id, who); s.g.dismiss(); assert.equal(s.g.diagnostics().name, 'bye'); s.run(3600000); assert.equal(s.g.diagnostics().asked, 2); s.g.enter(); s.until('wait');
+});
+void test('回了他就照平常的間隔 2～4 分鐘；同一位不會連續來兩次', () => {
+  const s = stage({ npcs: [[19009, 108, 100], [19005, 92, 100]] }); let was = null; for (let n = 0; n < 4; n++) { s.until('wait', 300000); assert.notEqual(s.pos.id, was); was = s.pos.id; const t = s.t(); s.g.answer(1); const due = s.g.diagnostics().due - t; assert.ok(due >= 120000 && due <= 240000); }
+});
+void test('不該來的時候不來：眼睛關了／開著頁面、一直在跑、附近沒人、走不到、手機吃力；來的途中開了頁面就轉身回去', () => {
+  const a = stage({ allowed: false }); a.run(300000); assert.equal(a.g.diagnostics().asked, 0);
+  const b = stage(); b.run(200000, () => { b.hero = [100 + b.t() / 250 % 40, 100]; }); assert.equal(b.g.diagnostics().asked, 0);
+  const c = stage({ npcs: [[19009, 130, 100]] }); c.run(100000); assert.equal(c.pos, null); assert.ok(c.g.diagnostics().asked > 3);
+  const d = stage({ wall: x => x === 104 }); d.run(100000); assert.equal(d.pos, null);
+  const e = stage(); e.until('come'); e.allowed = false; e.run(FRAME * 2); assert.equal(e.g.diagnostics().name, 'home'); assert.equal(e.open, false);
+});
+void test('★玩家走開就算沒理；他跑來時玩家換地方，他跟著改路，追兩次追不到就算了', () => {
+  const a = stage(); a.until('wait'); a.hero = [100, 108]; a.run(FRAME * 2); assert.equal(a.g.diagnostics().name, 'bye');
+  const b = stage(); b.until('come'); b.hero = [100, 103]; b.until('wait'); assert.equal(far(b.pos, b.hero), GREET.stop);
+  const c = stage({ npcs: [[19009, 112, 100]] }); c.until('come'); for (let k = 0; k < 4 && c.g.diagnostics().name === 'come'; k++) { c.hero = [100 - k * 3, 100]; c.run(150); } assert.equal(c.g.diagnostics().name, 'home');
+});
+void test('★不穿過別人、不踩到玩家；停下來的那一格，等的時候不會有人走過', () => {
+  const crowd = t => [[104, 100], [102, 98 + (t / 400) % 5], [103, 101]], s = stage({ others: crowd }); // 正前方站著一位、另一位在玩家旁邊來回走
+  s.until('come'); let n = 0; for (const end = s.t() + 14000; s.t() < end;) s.run(FRAME, (p, t) => { if (!p) return; n++; for (const o of crowd(t)) assert.ok(Math.max(Math.abs(o[0] - p.x), Math.abs(o[1] - p.y)) >= 0.45, `碰到 ${o} 他在 ${p.x},${p.y}`); assert.ok(far(p, s.hero) >= 0.99); }); assert.ok(n > 200);
+});
+void test('離開這座城、他被收掉：馬上結束，互動列也收掉', () => {
+  const a = stage(); a.until('wait'); a.g.leave(); assert.equal(a.open, false); assert.equal(a.actors[0].guest, null); a.run(600000); assert.equal(a.g.diagnostics().asked, 1);
+  const b = stage(); b.until('wait'); b.g.drop(b.actors[0]); assert.equal(b.open, false); assert.equal(b.actors[0].guest, null);
+});
+void test('台詞：15 位、每句十幾字以內、每種表情兩種反應、表情編號都是 RO 有的', () => {
+  assert.equal(Object.keys(LINES).length, 15); for (const id of FACES) assert.ok(emotionById(id));
+  for (const [id, L] of Object.entries(LINES)) { assert.equal(L.re.length, 5); for (const text of [...L.hi, ...L.bye, ...L.re.flat().map(r => r[2])]) assert.ok(text.length > 0 && text.length <= 14, `${id} ${text}`); for (const pair of L.re) { assert.equal(pair.length, 2); assert.notDeepEqual(pair[0], pair[1]); for (const [face, act] of pair) assert.ok(emotionById(face) && ['show', 'hop', 'wave', 'spin', 'back', 'flee', 'still'].includes(act)); } }
+});

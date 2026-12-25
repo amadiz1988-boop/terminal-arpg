@@ -1003,6 +1003,16 @@ html.odin-fs #game .combat-window.odin-eye-full > #log { user-select: none; -web
 .odin-explore-knob { position: absolute; left: 37px; top: 37px; width: 44px; height: 44px; box-sizing: border-box; border-radius: 50%;
   border: 1px solid rgb(255 255 255 / 55%); background: rgb(255 255 255 / 6%); transition: transform 180ms ease; }
 .odin-explore-stick.is-active .odin-explore-knob { transition: none; }
+/* G8L-211 NPC 主動打招呼（odin-greet-bar.mjs）：五個表情，在搖桿上方正中間；橫放時和搖桿同高。不用毛玻璃模糊：底下的畫面每格都在動，模糊每格要重算（PERF-RULES） */
+.odin-greet { position: absolute; left: 50%; bottom: calc(var(--bottom-reserve, 0px) + 164px); transform: translateX(-50%); display: flex; gap: 6px; padding: 8px; pointer-events: auto; touch-action: manipulation;
+  border: 1px solid rgb(255 255 255 / 38%); border-radius: 22px; background: rgb(15 24 46 / 46%); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 1px 0 rgb(255 255 255 / 34%), 0 8px 22px rgb(10 20 40 / 28%); animation: odin-greet-in 220ms ease-out; }
+.odin-greet[hidden] { display: none; }
+.odin-greet button { width: 52px; height: 52px; min-width: 0; padding: 0; border: 0; border-radius: 16px; background: rgb(255 255 255 / 10%); color: #fff; font-size: 12px; }
+.odin-greet button:active { background: rgb(255 255 255 / 30%); transform: scale(0.94); }
+.odin-greet canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+@keyframes odin-greet-in { from { opacity: 0; transform: translate(-50%, 10px); } }
+@media (orientation: landscape) and (max-height: 560px) { .odin-greet { bottom: calc(var(--bottom-reserve, 0px) + 20px); } }
+@media (prefers-reduced-motion: reduce) { .odin-greet { animation: none; } }
 .odin-explore-hintrow { position: absolute; left: 0; bottom: 132px; display: flex; align-items: flex-end; gap: 6px; pointer-events: none; } /* R41 整合：提示列不接手指（main #809 浮動搖桿從畫面左下按起），只有「?」鈕接 */
 .odin-explore-hint { box-sizing: border-box; width: max-content; max-width: calc(100vw - 130px - env(safe-area-inset-left) - env(safe-area-inset-right)); /* 右側 64px 留給空拍機按鈕欄（44px 鈕＋10px 邊）：提示字換行，不壓到鈕 */ padding: 4px 10px; border-radius: 12px; background: rgb(0 0 0 / 70%); color: #fff; font-size: 13px; pointer-events: none; }
 .odin-explore-hint[hidden] { display: none; }

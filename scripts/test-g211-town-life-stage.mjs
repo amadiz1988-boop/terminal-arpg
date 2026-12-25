@@ -9,6 +9,8 @@ import { GAME_DAY, GAME_EPOCH, serverNow } from '../ops/ro-stack/dashboard/odin-
 import { HUB_NPCS } from '../ops/ro-stack/dashboard/odin-hub-npcs.mjs';
 import { createTown } from '../ops/ro-stack/dashboard/odin-town-plan.mjs';
 import { LIFE, createTownLife, inView, lifeChoice } from '../ops/ro-stack/dashboard/odin-town-life.mjs';
+import LINES from '../ops/ro-stack/dashboard/odin-greet-lines.mjs';
+import { createGreeter } from '../ops/ro-stack/dashboard/odin-town-greet.mjs';
 import { createTwGate } from '../ops/ro-stack/dashboard/odin-tw-chatter.mjs';
 import { playerPageSource } from './lib/player-page-source.mjs';
 
@@ -106,6 +108,22 @@ void test('★有人出城、進城：在旁邊看著的兩支手機（一支早
     assert.equal(a.gone, 0);
   }
   assert.ok(both > turns.length * 40, `看到 ${both} 次`);
+});
+
+void test('★主動打招呼接在劇本上：真的世界樹、真的走法，來十趟：不瞬移、不穿人、不碰玩家，走回去時和劇本接得上，另一支手機的那一位照走', { timeout: 120000 }, async () => {
+  let done = 0, met = 0; for (const [n, hour] of [3, 11, 17, 21].entries()) {
+    const w = world({ hero: [[200, 182], [200, 170], [192, 190], [210, 178]][n % 4], hour, side: 5 }), said = []; let g = null, seed = n * 7919 + 11, was = null, hop = 0; await settle(); w.base();
+    w.life.greet(host => (g = createGreeter({ ...host, say: (q, text) => said.push(text), lines: LINES, allowed: () => host.ready(), bar: { open() {}, close() {} }, roll: () => (seed = seed * 16807 % 2147483647) / 2147483647 }))); let name = null;
+    for (let k = 0; k < 12000; k++) {
+      w.frame(50); const d = w.check(), v = g.diagnostics(); if (v.name === 'wait' && name !== 'wait') { met++; if (met % 3) g.answer(met % 5); } if (name === 'home' && v.name === null) done++; name = v.name;
+      const q = d.people.find(p => p.id === (v.who ?? was?.id)), e = q && w.ents.get(q.gid); if (!q || !e) { was = null; continue; } const now = { id: q.id, x: e.position[0], y: e.position[1] };
+      if (was?.id === now.id) assert.ok(dist(was, now) < 0.42, `${now.id} 跳了 ${dist(was, now).toFixed(2)} 格（${name}）`); was = now; hop = Math.max(hop, e.position[2]);
+      if (v.who) { assert.ok(Math.max(Math.abs(now.x - w.me[0]), Math.abs(now.y - w.me[1])) >= 0.9, '踩到玩家'); for (const p of d.people) if (p.gid !== q.gid) assert.ok(Math.max(Math.abs(p.x - now.x), Math.abs(p.y - now.y)) >= 0.4, `${now.id} 穿過 ${p.id}（${name}）`); }
+    }
+    assert.equal(w.gone, 0); assert.deepEqual(w.warned, []); assert.ok(said.length >= 2, `${hour} 點沒人來`);
+    const asked = g.diagnostics().asked; if (n % 2) w.tired = true; else w.people = Array.from({ length: 9 }, (_, i) => [w.me[0] - 14 + i, w.me[1] - 13]); w.run(400, null, 200); assert.ok(g.diagnostics().asked <= asked + 1, '手機吃力、真人很多的時候不來');
+  }
+  assert.ok(met >= 10 && done >= 9, `來了 ${met} 趟、走回去 ${done} 趟`);
 });
 
 void test('真人多就讓位：8 位以上少放、20 位以上不放；只在鏡頭外減，門檻附近不會忽有忽無；手機吃力也少放', async () => {
