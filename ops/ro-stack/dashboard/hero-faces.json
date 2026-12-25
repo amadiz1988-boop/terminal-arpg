@@ -1,0 +1,212 @@
+{
+ "19000": {
+  "name": "路西安",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr01",
+   "surprise": "expr11",
+   "shy": "expr10",
+   "angry": "expr07",
+   "sad": "expr08",
+   "sleepy": "expr03",
+   "effort": "expr02",
+   "yield": "expr05"
+  }
+ },
+ "19001": {
+  "name": "波里斯",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr02",
+   "surprise": "expr05",
+   "shy": "expr04",
+   "angry": "expr03",
+   "sad": "expr06",
+   "sleepy": "expr01",
+   "effort": "expr03",
+   "yield": "expr06"
+  }
+ },
+ "19002": {
+  "name": "麥克斯明",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr01",
+   "surprise": "expr04",
+   "shy": "expr09",
+   "angry": "expr02",
+   "sad": "expr08",
+   "sleepy": "expr05",
+   "effort": "expr07",
+   "yield": "expr06"
+  }
+ },
+ "19003": {
+  "name": "希培林",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr07",
+   "surprise": "expr06",
+   "shy": "expr01",
+   "angry": "expr04",
+   "sad": "expr08",
+   "sleepy": "expr02",
+   "effort": "expr05",
+   "yield": "expr03"
+  }
+ },
+ "19005": {
+  "name": "蘭吉艾",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr06",
+   "surprise": "expr05",
+   "shy": "expr04",
+   "angry": "expr10",
+   "sad": "expr07",
+   "sleepy": "expr02",
+   "effort": "expr08",
+   "yield": "expr09"
+  }
+ },
+ "19006": {
+  "name": "伊扎克",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr01",
+   "surprise": "expr06",
+   "shy": "expr02",
+   "angry": "expr04",
+   "sad": "expr03",
+   "sleepy": "expr03",
+   "effort": "expr05",
+   "yield": "expr02"
+  }
+ },
+ "19007": {
+  "name": "美菈",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr02",
+   "surprise": "expr08",
+   "shy": "expr07",
+   "angry": "expr06",
+   "sad": "expr05",
+   "sleepy": "expr05",
+   "effort": "expr03",
+   "yield": "expr04"
+  }
+ },
+ "19008": {
+  "name": "蒂琪愛兒",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr01",
+   "surprise": "expr07",
+   "shy": "expr02",
+   "angry": "expr06",
+   "sad": "expr03",
+   "sleepy": "expr10",
+   "effort": "expr06",
+   "yield": "expr04"
+  }
+ },
+ "19009": {
+  "name": "伊絲萍",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr01",
+   "surprise": "expr21",
+   "shy": "expr05",
+   "angry": "expr20",
+   "sad": "expr03",
+   "sleepy": "expr06",
+   "effort": "expr07",
+   "yield": "expr04"
+  }
+ },
+ "19010": {
+  "name": "娜雅特蕾依",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr01",
+   "surprise": "expr03",
+   "shy": "expr04",
+   "angry": "expr06",
+   "sad": "expr07",
+   "sleepy": "expr05",
+   "effort": "expr02",
+   "yield": "expr05"
+  }
+ },
+ "19012": {
+  "name": "克蘿愛",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr06",
+   "surprise": "expr02",
+   "shy": "expr04",
+   "angry": "expr09",
+   "sad": "expr03",
+   "sleepy": "expr07",
+   "effort": "expr08",
+   "yield": "expr05"
+  }
+ },
+ "19019": {
+  "name": "耶夫南",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr11",
+   "surprise": "expr09",
+   "shy": "expr02",
+   "angry": "expr10",
+   "sad": "expr08",
+   "sleepy": "expr05",
+   "effort": "expr06",
+   "yield": "expr07"
+  }
+ },
+ "19004": {
+  "name": "喬書亞",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr06",
+   "surprise": "expr03",
+   "shy": "expr04",
+   "angry": "expr08",
+   "sad": "expr07",
+   "sleepy": "expr12",
+   "effort": "expr09",
+   "yield": "expr05"
+  }
+ },
+ "19011": {
+  "name": "雅娜逸絲",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr01",
+   "surprise": "expr09",
+   "shy": "expr06",
+   "angry": "expr02",
+   "sad": "expr05",
+   "sleepy": "expr07",
+   "effort": "expr04",
+   "yield": "expr03"
+  }
+ },
+ "19013": {
+  "name": "貝雅",
+  "faces": {
+   "calm": "expr00",
+   "happy": "expr03",
+   "surprise": "expr04",
+   "shy": "expr07",
+   "angry": "expr05",
+   "sad": "expr06",
+   "sleepy": "expr13",
+   "effort": "expr09",
+   "yield": "expr12"
+  }
+ }
+}
