@@ -1461,6 +1461,9 @@ function loadOdinExplore() {
     odinExplore.update(odinExploreField);
     odinExplore.room(odinInRoom, ROOM_STICK_TEXT);
     odinExplore.mapLoading(odinMapLoading);
+    // G8L-211 NPC 主動打招呼（odin-greet-bar.mjs）：城裡會生活的 NPC 跑來說一句話，玩家回一個表情；只在這支手機演
+    void Promise.all([import('./odin-greet-bar.mjs'), loadOdinRblStage()]).then(([{ mountGreetBar }, stage]) => { if (stage?.greet) mountGreetBar({ attach: stage.greet, send: key => void globalThis.ChatEmotes?.picker?.send(key),
+      allowed: () => odinExploreField?.allowed === true && !odinInRoom && !odinMapLoading && !odinRblStage?.drone?.() }); }).catch(error => console.warn('Odin greeting unavailable', error));
   }).catch(error => { odinExploreLoad = null; console.warn('Odin explore unavailable', error); });
 }
 // G8L-211 explore minimap (odin-minimap.mjs): Legacy's MiniMap in the eye's top-left corner while fully open, drawn in the stage's frame; the map
