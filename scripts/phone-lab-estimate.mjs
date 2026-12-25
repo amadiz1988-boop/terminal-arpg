@@ -17,7 +17,7 @@ import { RECORD_PATH, clientFile, payloadOf, readClientManifest } from './lib/od
 import { addKoreanRows } from './lib/odin-rbl-kr.mjs';
 import { addTwRows } from './lib/odin-rbl-tw.mjs';
 
-const REPO = resolve(import.meta.dirname, '..'), DASH = 'ops/ro-stack/dashboard', PAGE = ['phone-lab.html', 'phone-lab.css', 'phone-lab.mjs', 'phone-lab-result.mjs'];
+const REPO = resolve(import.meta.dirname, '..'), DASH = 'ops/ro-stack/dashboard', PAGE = ['phone-lab.html', 'phone-lab.css', 'phone-lab.mjs', 'phone-lab-rain-old.mjs', 'phone-lab-result.mjs'];
 const CLIENT = process.env.RO_CLIENT_FULL_ROOT ?? 'E:/codex-task-data/ro-client-full', BAKED = process.env.PHONE_LAB_BAKED ?? 'C:/Users/Administrator/ghost-island-production/ro-stack/public'; // BAKED：不在 git 裡的光影圖，只讀
 const POINTS = join(REPO, 'scripts/fixtures/phone-lab-points.json');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.json': 'application/json', '.jpg': 'image/jpeg', '.wav': 'audio/wav', '.mp3': 'audio/mpeg' };

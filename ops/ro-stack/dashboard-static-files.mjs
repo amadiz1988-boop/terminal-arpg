@@ -496,6 +496,7 @@ const browserFiles = [
   "pet-feature.css",
   "pet-showcase.js",
   "pet-sprite-source.js",
+  "phone-lab-rain-old.mjs",
   "phone-lab-result.mjs",
   "phone-lab.css",
   "phone-lab.html",

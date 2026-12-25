@@ -92,21 +92,20 @@ export const POINT = [
   '}',
 ].join(NL);
 
-// 雨 R4 水窪（三方比勝者，PLAN／REPORT「水窪」節）：水位 uG211Pud.x 淹過地面起伏（雜訊 G 通道）的地方是水；水面照原廠 RainWeather.fs:17-55 的
-// 同心波＋Fresnel＋假天空反射，但改在地面著色器每個像素算（原廠每個水窪一次 draw call、CPU 逐滴找最近水窪），而且：
-//   - 天空反射用這一刻的天空光色（uG211Sky，已乘時段色：夜裡自然變暗，不會像原廠固定 (0.88,0.92,1) 白金色在夜裡發亮）＋點光源（燈、火把倒影）；
-//   - Fresnel 用真正的眼睛位置（uG211Eye，從 modelView 反推；原廠傳的 Camera.position 是負的主角座標，不是眼睛，Camera.js:280-282）；
-//   - 同心波：水面上兩層、每層每 0.5 格一個雨點，各自隨機位置與時機擴一圈（Lagarde 的漣漪貼圖做法，程序產生、不用貼圖），只在下雨時（uG211Pud.y 雨量）。
+// 雨 R4 水窪（三方比勝者，PLAN／REPORT「水窪」節）：水位 uG211Pud.x 淹過地面起伏（雜訊 G 通道）的地方是水，在地面著色器每個像素算（原廠 RainWeather.fs 每個水窪
+// 一次 draw call、CPU 逐滴找最近水窪）。使用者 12/25「水窪很醜」後重做：
+//   - 以前不分角度、不分地方蓋上 0.6 倍天色，夜裡是一塊發亮的淡藍貼紙。現在地面照樣看得到（變深），上面照鏡子看到的方向讀一次那張間接光小圖：開闊＝天色、屋邊＝暗、燈旁邊帶一點暖光；
+//     越斜看越亮（真正的眼睛位置 uG211Eye，從 modelView 反推；原廠傳的 Camera.position 是負的主角座標，不是眼睛，Camera.js:280-282）；
+//   - 水面的圈只有雨打出來的雙環（odin-gfx-rain.mjs，同一張起伏圖）；以前這裡每個像素再算兩層小圈，占水窪一半以上的錢。
 const PUDDLE_SHADE = [
-  'in vec3 vG211Pos; uniform vec4 uG211Pud; uniform vec3 uG211Eye; // (水位, 這一刻的雨量, 秒, 0)、眼睛世界座標',
+  'in vec3 vG211Pos; uniform vec4 uG211Pud; uniform vec3 uG211Eye; // (水位, 0, 0, 0)、眼睛世界座標',
   PUDDLE_GLSL,
-  'float g211Ring(vec2 p, float t) { vec2 c = floor(p), f = fract(p); vec2 h = fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5453);',
-  '  float u = fract(t * 0.9 + h.x), d = length(f - (0.3 + 0.4 * h)); return exp(-pow((d - 0.28 * u) / 0.05, 2.0)) * (1.0 - u); } // 圈最大 0.28 格內、不出格子（不會被格線切斷）',
+  'float g211Low = 0.0; vec3 g211Mirror(vec2 xz) { return uG211Sky * 0.7; } // g211Low：這一點的地面貼圖多暗（石縫）；g211Mirror：往那裡看到的光。沒有光影包（草原、森林）不知道哪裡有樹，天色只拿七成，夜裡才不會發亮；有光影包時讀小圖（odin-gfx-world-glsl.mjs）',
   'vec3 g211Puddle(float pud, vec3 L) {',
-  '  vec3 e = normalize(uG211Eye - vG211Pos); float fr = pow(1.0 - abs(e.y), 3.5); // 原廠 :36 pow 3.5（俯看 0、斜看變亮）',
-  '  float rip = uG211Pud.y > 0.01 ? (g211Ring(vG211Pos.xz * 2.0, uG211Pud.z) + g211Ring(vG211Pos.xz * 2.0 + 0.5, uG211Pud.z + 0.37)) * min(1.0, uG211Pud.y) : 0.0;',
-  // 水面是鏡子：地面紋理被蓋掉七成（g211Shade 的 wet），換成天空倒影（底 0.6＋Fresnel 0.5）與燈影；白天是平滑的灰藍水面，夜裡天暗就是暗水面＋燈影
-  '  return ((uG211Sky * 0.9 + vec3(0.03)) * (0.6 + 0.5 * fr + 0.35 * rip) + L * (0.45 + 0.3 * rip)) * pud;',
+  '  vec3 e = normalize(uG211Eye - vG211Pos); float fr = 1.0 - abs(e.y); fr *= fr * fr; // 俯看 0、斜看變亮（原廠 :36 是 pow 3.5）',
+  '  vec3 m = g211Mirror(vG211Pos.xz - e.xz * (4.0 / max(abs(e.y), 0.2))); // 視線在水面彈起、升到約 4 格高（燈、屋簷）時走到哪裡，就拿那裡的光',
+  '  vec3 w = (m * 0.9 + vec3(0.03)) * (0.45 + 0.7 * fr) + L * (0.25 + 0.4 * fr);',
+  '  return w / (1.0 + dot(w, vec3(0.3))) * pud * pud; // 除：燈旁邊不會亮成一片、看不到地磚；平方：最外圈只有變深（泡濕的邊），往裡才開始反光',
   '}',
 ].join(NL);
 
@@ -117,10 +116,10 @@ const GROUND_SHADE = [
   '  if (uG211On < 0.5) return vec3(a);',
   '  g211L = g211Lights(vG211Pos); g211GrayK = 1.0 - clamp(max(g211L.r, max(g211L.g, g211L.b)) * 3.0, 0.0, 1.0);',
   // R10（中控 12/10：雨天地面要濕）：整片變深 26%，雜訊圖固定位置取出的水窪再深 12%、帶一點天空的灰藍反光，燈光也映在水窪裡；乾的時候（uG211Wet＝0）全是 0
-  // R4：水窪改成水位淹起伏（PUDDLE_SHADE）；水窪裡地面只剩三成（水面蓋掉紋理；實機 R4 截圖四成太淡），其餘換成倒影（g211Sheen）
-  '  float pud = uG211Pud.x > 0.0 ? g211Pud(texture(uG211Noise, vG211Pos.xz * ' + PUDDLE_UV + ').g, uG211Pud.x) : 0.0; // 乾地不讀起伏圖（水位整個畫面同一個值）',
-  '  float cl = g211Cloud(vG211Pos.xz), wet = (1.0 - 0.26 * uG211Wet) * (1.0 - 0.7 * pud);',
-  '  g211Sheen = pud > 0.0 ? g211Puddle(pud, g211L) : vec3(0.0);',
+  // R4：水窪改成水位淹起伏（PUDDLE_SHADE），暗的地方（石縫）先積水，邊緣才不是一條平滑的線；水窪裡地面剩三成，上面再加倒影（g211Sheen）
+  '  float pud = uG211Pud.x > 0.0 ? g211Pud(texture(uG211Noise, vG211Pos.xz * ' + PUDDLE_UV + ').g + g211Low, uG211Pud.x) : 0.0; // 乾地不讀起伏圖（水位整個畫面同一個值）',
+  '  float cl = g211Cloud(vG211Pos.xz), wet = (1.0 - 0.26 * uG211Wet) * (1.0 - 0.68 * pud * (2.0 - pud));',
+  '  g211Sheen = pud > 0.15 ? g211Puddle(pud, g211L) : vec3(0.0); // 最外圈反光不到 2%，不算',
   '  if (uG211HasBake < 0.5) return vec3(a * mix(1.0, cl, 0.6) * uG211Comp) * wet + g211L;',
   '  vec3 s = g211Bake(vG211Pos.xz);',
   `  return max((uG211Sun * s.r * cl + uG211Sky * s.g) * s.b, vec3(a * ${BAKE_FLOOR.toFixed(2)})) * wet + g211L;`,
@@ -159,7 +158,7 @@ export function injectGround(vs, fs) {
   const f = chain(fs, [
     ['in vec2 vTextureCoord;', 'centroid in vec2 vTextureCoord;'],
     ['vec3 posterize(vec3 c) {', `${GRADE}${NL}${LIGHT}${NL}${POINT}${NL}${PUDDLE_SHADE}${NL}${GROUND_SHADE}${NL}${AIR_EDGE}${NL}vec3 posterize(vec3 c) {`],
-    ['textureSample.rgb *= lightmap.a;', `textureSample.rgb *= g211Shade(lightmap.a);${NL}    textureSample.rgb = g211Knee(textureSample.rgb);${NL}    textureSample.rgb += g211Sheen;`],
+    ['textureSample.rgb *= lightmap.a;', `g211Low = clamp(0.1 - 0.3 * textureSample.g, -0.07, 0.07);${NL}    textureSample.rgb *= g211Shade(lightmap.a);${NL}    textureSample.rgb = g211Knee(textureSample.rgb);${NL}    textureSample.rgb += g211Sheen;`],
     ['textureSample    *= texture( uTileColor, vTileColorCoord.st);', 'g211Tile = texture( uTileColor, vTileColorCoord.st); textureSample *= g211Tile;'],
     ['fragColor = textureSample;', `fragColor = textureSample;${NL}    if (max(fragColor.r, max(fragColor.g, fragColor.b)) < 0.07 * uG211Deep) discard;${NL}    if (uG211Air > 0.5) fragColor = vec4(fragColor.rgb / max(fragColor.a, 0.1), 1.0); // 見 AIR_EDGE${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
     ['float fogFactor = smoothstep( uFogNear, uFogFar, depth );', `float fogFactor = smoothstep( uFogNear, uFogFar, depth );${NL}        if (uG211Air > 0.5) fogFactor = max(fogFactor, (g211Blank(vTextureCoord.st) ? 1.0 : vTileColorCoord.st == vec2(0.0) ? 0.0 : g211Paint(g211Tile.rgb)) * smoothstep(12.0, 60.0, depth));`], // 格色座標 (0, 0)＝側牆，沒有格色（原文同一個判斷）
