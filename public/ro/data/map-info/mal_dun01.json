@@ -386,7 +386,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61115,
+          "aegisName": "TW_Card_C115",
+          "name": "水晶石人卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由水晶石人掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 182,
@@ -418,7 +431,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61253,
+          "aegisName": "TW_Card_C253",
+          "name": "魔法水晶卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由魔法水晶掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 182,
@@ -604,7 +630,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61254,
+          "aegisName": "TW_Card_C254",
+          "name": "巨毒水母卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由巨毒水母掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 190,
@@ -709,7 +748,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61255,
+          "aegisName": "TW_Card_C255",
+          "name": "彩蛋雞王卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由彩蛋雞王掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 198,

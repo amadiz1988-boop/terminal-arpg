@@ -144,7 +144,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61261,
+          "aegisName": "TW_Card_C261",
+          "name": "冰翼獨角獸卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由冰翼獨角獸、粗暴的冰翼獨角獸掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 198,
@@ -338,7 +351,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61280,
+          "aegisName": "TW_Card_C280",
+          "name": "冰冰小子卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由冰冰小子掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 204,
@@ -439,7 +465,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61281,
+          "aegisName": "TW_Card_C281",
+          "name": "雪地蚯蚓卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由雪地蚯蚓掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 218,
@@ -556,7 +595,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61282,
+          "aegisName": "TW_Card_C282",
+          "name": "古肋骨尼亞卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由古肋骨尼亞掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 220,

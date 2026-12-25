@@ -360,7 +360,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61193,
+          "aegisName": "TW_Card_C193",
+          "name": "鋼管稻草人卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由鋼管稻草人掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 136,
@@ -740,7 +753,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61155,
+          "aegisName": "TW_Card_C155",
+          "name": "棕熊卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由飢餓的棕熊、骯髒的棕熊掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 148,
@@ -772,7 +798,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61166,
+          "aegisName": "TW_Card_C166",
+          "name": "搗蛋忍猴仔卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由搗蛋忍猴仔掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 148,
@@ -881,7 +920,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61196,
+          "aegisName": "TW_Card_C196",
+          "name": "地之精靈卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由地之精靈、腐敗的地之精靈掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 152,

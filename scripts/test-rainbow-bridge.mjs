@@ -23,6 +23,7 @@ class El {
   set textContent(v) { this.words = String(v); this.children = []; }
   get textContent() { return this.words + this.children.map(c => c.textContent).join(''); }
   append(...kids) { for (const kid of kids) { kid.parentElement = this; this.children.push(kid); } }
+  querySelector(tag) { for (const kid of this.children) { const hit = kid.tagName === tag.toUpperCase() ? kid : kid.querySelector(tag); if (hit) return hit; } return null; }
   replaceChildren(...kids) { this.words = ''; this.children = []; this.append(...kids); }
   setAttribute(name, value) { this.attributes[name] = String(value); }
   removeAttribute(name) { delete this.attributes[name]; }

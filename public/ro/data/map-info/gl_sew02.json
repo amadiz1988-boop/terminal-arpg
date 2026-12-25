@@ -136,7 +136,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61075,
+          "aegisName": "TW_Card_C075",
+          "name": "幼蟲惡靈卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由幼蟲惡靈掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 172,
@@ -346,7 +359,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61273,
+          "aegisName": "TW_Card_C273",
+          "name": "天翼巫婆卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由天翼巫婆掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 208,
@@ -378,7 +404,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61121,
+          "aegisName": "TW_Card_C121",
+          "name": "蝙蝠惡靈卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由蝙蝠惡靈掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 208,

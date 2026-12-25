@@ -249,7 +249,7 @@ test('load fetches the gzip index once, decodes it and keeps it for synchronous 
   await search.load(fetcher);
   assert.deepEqual(calls, [search.GZIP_URL]);
   assert.equal(search.index, loaded);
-  assert.match(search.GZIP_URL, /^\/ro\/data\/rainbow-item-drops\.json\.gz\?v=g236-v4$/);
+  assert.match(search.GZIP_URL, /^\/ro\/data\/rainbow-item-drops\.json\.gz\?v=g236-v5$/);
   assert.equal(search.INDEX_URL, search.GZIP_URL.replace('.json.gz', '.json'));
 });
 

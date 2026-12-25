@@ -300,6 +300,7 @@ function rainbowHits(query) {
       const node = rainbowHitNode(rainbowItemIcon(hit.item.id, rainbowItemName(hit.item)), rainbowItemName(hit.item), rainbowDroppers(hit.rows[0]), hit.rows.length,
         () => pick(rainbowItemName(hit.item), () => rainbowDropRows(hit)));
       node.dataset.itemId = String(hit.item.id);
+      node.querySelector('b').append(...[window.roAssetResolver?.cardKindMark?.({ itemId: hit.item.id })].filter(Boolean)); // a TW monster card: 主動 beside its name
       return [node, ...(found.items.length === 1 ? rainbowDropRows(hit) : [])]; // the one item it can be lists its maps at once
     }],
   ];

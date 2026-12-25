@@ -138,7 +138,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61193,
+          "aegisName": "TW_Card_C193",
+          "name": "鋼管稻草人卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由鋼管稻草人掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 208,
@@ -250,7 +263,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61329,
+          "aegisName": "TW_Card_C329",
+          "name": "沼澤死屍卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由沼澤死屍掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 218,
@@ -282,7 +308,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61328,
+          "aegisName": "TW_Card_C328",
+          "name": "怒威爾卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由怒威爾掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 218,
@@ -367,7 +406,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61330,
+          "aegisName": "TW_Card_C330",
+          "name": "青綠沼澤蛇卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由青綠沼澤蛇掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 238,

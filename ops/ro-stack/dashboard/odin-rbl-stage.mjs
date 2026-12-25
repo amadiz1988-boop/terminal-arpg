@@ -44,15 +44,13 @@ import { eyeProjection } from './odin-hunt-director.mjs';
 import { CROWD, createCrowdGate } from './odin-crowd-gate.mjs'; import { createTwChatter, createTwGate, aheadLooks, freeLook, keepLooks, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js'; import { installSpriteSmooth } from './odin-rbl-sprite-smooth.mjs'; installSpriteSmooth({ api: WebGL, Batch: SpriteBatch, Renderer: SpriteRenderer }); import { installLazyPost } from './odin-rbl-post-lazy.mjs'; const lazyPost = installLazyPost({ PostProcess, keep: () => !balance.idle }); import { installUnseen } from './odin-unseen.mjs'; import { trackGlState } from './odin-gfx.mjs'; const unseen = installUnseen({ PostProcess, track: trackGlState }); /* 小格、小視窗、沒崩開的 LOG 蓋住的那幾塊不畫 */ import { installGroundFree } from './odin-rbl-ground-free.mjs'; installGroundFree({ Ground, Texture }); // G8L-211 mem-budget B：怪物／NPC 索引圖的 LINEAR 著色器（在 odin-gfx 注入之前裝）；C：後製緩衝用到才建；E：地面拼圖畫布上傳後放掉
 import { createTownLife, lifeChoice } from './odin-town-life.mjs'; import { serverNow } from './odin-gfx-sky.mjs'; // G8L-211 會生活的城鎮（預設開，?life=old 關）
 import OccluderFade from './vendor/rbl/Renderer/Map/OccluderFade.js'; import { installOccluderAsk } from './odin-occluder-ask.mjs'; const occluderAsk = installOccluderAsk({ OccluderFade, Camera, loading: texturesLoading }); // FPS-4 a（12/23）：主角有沒有被擋住，少問幾次
-import { installHunt } from './odin-hunt-stage.mjs'; import { countGl, live, noteDiary } from './odin-hunt-diary.mjs'; import { createEventGuard } from './odin-event-guard.mjs'; import { installStageGfx, installStageWeather } from './odin-gfx-stage.mjs'; import { createBalance } from './odin-balance.mjs'; import { noteLevel } from './odin-balance-feed.mjs'; import { installStageGlass } from './odin-glass-stage.mjs'; // G8L-211 畫面增強（第三段：鏡頭玻璃層）
+import { BAKE_MANIFEST, BAKE_ROOT, WORLD_PACK, texLimit, texOn, worldOn } from './odin-gfx-glsl.mjs'; import { installHunt } from './odin-hunt-stage.mjs'; import { countGl, live, noteDiary } from './odin-hunt-diary.mjs'; import { createEventGuard } from './odin-event-guard.mjs'; import { installStageGfx, installStageWeather } from './odin-gfx-stage.mjs'; import { createBalance } from './odin-balance.mjs'; import { noteLevel } from './odin-balance-feed.mjs'; import { installStageGlass } from './odin-glass-stage.mjs'; // G8L-211 畫面增強（第三段：鏡頭玻璃層）
 import HatTable from './vendor/rbl/DB/Items/HatTable.js'; import RobeTable from './vendor/rbl/DB/Items/RobeTable.js'; import ClassTable from './vendor/rbl/DB/Jobs/JobNameTable.js'; import PaletteTable from './vendor/rbl/DB/Jobs/PalNameTable.js'; import ItemTable from './vendor/rbl/DB/Items/ItemTable.js'; import MonsterTable from './vendor/rbl/DB/Monsters/MonsterTable.js';
 import { resolveEntityWeapons } from './vendor/rbl/Engine/MapEngine/OffhandWeapon.js';
 import Inventory from './vendor/rbl/__stubs__/UI/Components/Inventory/Inventory.js';
 import Equipment from './vendor/rbl/__stubs__/UI/Components/Equipment/Equipment.js';
 import MemoryManager from './vendor/rbl/Core/MemoryManager.js';
-import Altitude from './vendor/rbl/Renderer/Map/Altitude.js';
-import Ground from './vendor/rbl/Renderer/Map/Ground.js';
-import GridSelector from './vendor/rbl/Renderer/Map/GridSelector.js';
+import Altitude from './vendor/rbl/Renderer/Map/Altitude.js'; import Ground from './vendor/rbl/Renderer/Map/Ground.js'; import GridSelector from './vendor/rbl/Renderer/Map/GridSelector.js';
 // G8L-211 gap 20 (user 11/04 Q4, DECISIONS 11/04 18:09): the guardian follows the hero as a paperdoll at half the player's size, with walking and directions, on by default
 // (no switch in this version). In Legacy's screen it is a picture only: one more Legacy Entity that nothing sends packets to, that the hero's own walk step drags after it, and that no click or hover can pick.
 //   Legacy does this for its companions in the hero's walk step: Renderer/Entity/EntityWalk.js:849 entitiesWalkProcess (called each frame from
@@ -154,6 +152,8 @@ export function installLookTables({ hat = {}, robe = {}, classNum = {}, hatEffec
   for (const [id, [unidName, unidRes, idName, idRes]] of Object.entries(items)) ItemTable[id] = { ...(typeof ItemTable[id] === 'object' && ItemTable[id]),
     unidentifiedDisplayName: unidName.replace(/_/g, ' '), unidentifiedResourceName: unidRes, identifiedDisplayName: idName.replace(/_/g, ' '),
     identifiedResourceName: idRes, unidentifiedDescriptionName: [], identifiedDescriptionName: [] };
+  // TW monster cards (61000 + card number) are not in the client: on the ground they lie as RO cards do (4001's sprite), under their own name, never as Legacy's unknown item (an apple, DBManager.js:451).
+  if (items[4001]) for (const card of globalThis.roAssetResolver?.twCards?.() ?? []) ItemTable[card.itemId] = { ...ItemTable[4001], unidentifiedDisplayName: card.name, identifiedDisplayName: card.name };
   const getMessage = DB.getMessage; // oxlint-disable-line typescript/unbound-method -- called as getMessage.call(DB); MsgStringTable (:277) is filled by DB.init only; its rows answer getMessage (:3099-3105)
   DB.getMessage = (id, defaultText) => (Object.hasOwn(msg, id) ? msg[id] : getMessage.call(DB, id, defaultText));
 }
@@ -327,9 +327,10 @@ function boot(aliases) {
   // R3: a map that is another map's copy (data/resnametable.txt; DBManager.js:591-597 loadTable -> DB.mapalias) reads that map's files: Legacy
   // hands its alias table to the thread at start (GameEngine.js:98 Thread.send('CLIENT_FILES_ALIAS', DB.mapalias)) and MapLoader.js:292-296 asks
   // data/<alias>. The stage runs no DB.init, so it hands the tree's scope.json rows (generator: mapAliases, the same parse) the same way.
-  Thread.send('CLIENT_FILES_ALIAS', aliases ?? {});
+  Thread.send('CLIENT_FILES_ALIAS', aliases ?? {}); if (worldOn()) Thread.send('G8L_BAKE', WORLD_PACK.wide); // 世界光影包開著才說：頂點怎麼合併要和離線算的一樣（odin-rbl-worker-loads.mjs sharedVertices）
   Renderer.gl = shellGl(getContext(Renderer.canvas, contextOptions())); countGl(Renderer.gl); sameUniforms(Renderer.gl); // G8L-211 crash-report: live textures / buffers (odin-hunt-diary.mjs), from the context's first object
   if (!Renderer.gl) throw new Error('WebGL is not available');
+  const most = texOn() ? texLimit(Renderer.gl) : 0; if (most) Thread.send('G8L_TEX', { limit: most, manifest: BAKE_MANIFEST, root: BAKE_ROOT }); // 場景貼圖包（odin-map-textures.mjs）：開著、顯示卡收 ASTC 才說
   keepPrograms(Renderer.gl); // FPS-1（12/23）：同一支著色器一頁只編一次
   const draw = Renderer._render; // oxlint-disable-line typescript/unbound-method -- 存著原本的，用 .apply(this) 呼叫
   Renderer._render = function (...args) { const tick = this.tick, from = performance.now(); try { return draw.apply(this, args); } finally { if (this.tick !== tick) { busy = performance.now() - from; work += (busy - work) * 0.05; } } }; // 沒畫的那幾次（高更新率螢幕照 60 格限速）不算

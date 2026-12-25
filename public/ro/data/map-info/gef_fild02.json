@@ -407,7 +407,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61060,
+          "aegisName": "TW_Card_C060",
+          "name": "綠葉毒果凍雞卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由綠葉毒果凍雞掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 68,
@@ -516,7 +529,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61059,
+          "aegisName": "TW_Card_C059",
+          "name": "馬蜂卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "輔助\n天翼之鍊的怪物卡片。\n由馬蜂掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 72,
@@ -617,7 +643,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61094,
+          "aegisName": "TW_Card_C094",
+          "name": "羽翼水晶卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由羽翼水晶掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 76,
@@ -819,7 +858,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61089,
+          "aegisName": "TW_Card_C089",
+          "name": "哈尼貝爾卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由哈尼貝爾掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 84,
@@ -851,7 +903,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61103,
+          "aegisName": "TW_Card_C103",
+          "name": "明庫斯卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由明庫斯掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 84,

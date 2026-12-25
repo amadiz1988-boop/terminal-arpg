@@ -144,7 +144,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61033,
+          "aegisName": "TW_Card_C033",
+          "name": "花果山猴子卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "輔助\n天翼之鍊的怪物卡片。\n由花果山猴子掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 32,
@@ -338,7 +351,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61023,
+          "aegisName": "TW_Card_C023",
+          "name": "獨眼忍狐卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "輔助\n天翼之鍊的怪物卡片。\n由獨眼忍狐掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 36,
@@ -439,7 +465,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61034,
+          "aegisName": "TW_Card_C034",
+          "name": "沙猴卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由沙猴掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 40,

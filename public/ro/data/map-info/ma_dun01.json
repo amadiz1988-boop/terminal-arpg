@@ -101,7 +101,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61324,
+          "aegisName": "TW_Card_C324",
+          "name": "古肋骨尼亞造景師卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由古肋骨尼亞造景師掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 218,
@@ -133,7 +146,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61325,
+          "aegisName": "TW_Card_C325",
+          "name": "幻影殭屍卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由幻影殭屍掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 218,
@@ -290,7 +316,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61326,
+          "aegisName": "TW_Card_C326",
+          "name": "冰霜巨人族園丁卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由冰霜巨人族園丁掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 222,
@@ -375,7 +414,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61325,
+          "aegisName": "TW_Card_C325",
+          "name": "幻影殭屍卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由幻影殭屍掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 230,

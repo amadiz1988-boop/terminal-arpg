@@ -50,6 +50,7 @@ next-env.d.ts
 /public/ro/client/**/*.gif
 /public/ro/client/**/*.bmp
 /public/ro/client/**/*.webp
+/public/ro/client/gfx-bake/*.bin
 /public/ro/client/**/*.wav
 /public/ro/client/**/*.ogg
 /public/ro/client/**/*.mp3

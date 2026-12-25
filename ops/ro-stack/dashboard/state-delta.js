@@ -34,7 +34,7 @@
       amount: item.n ?? item.amount, inventoryGeneration: generation, equipped: equipMask !== 0, equipMask,
       refine: Number(item.rf ?? 0), cardIds: Array.isArray(item.c) ? item.c.map(Number) : []};
     if (catalog) Object.assign(out, {category: catalog.category, equipTarget: Number(catalog.equipTarget ?? equipMask),
-      usable: catalog.category === 'consumable', equippable: catalog.category === 'equipment', mergeable: catalog.category === 'card'},
+      usable: catalog.category === 'consumable', equippable: catalog.category === 'equipment', mergeable: catalog.category === 'card' && catalog.equipLocations?.length !== 0},
       Object.fromEntries(['name', 'aegisName', 'slotCount', 'equipLocations'].filter(key => catalog[key] !== undefined).map(key => [key, catalog[key]])));
     return out;
   }

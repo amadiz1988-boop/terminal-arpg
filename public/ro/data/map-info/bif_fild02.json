@@ -146,7 +146,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61342,
+          "aegisName": "TW_Card_C342",
+          "name": "酷猴小皮卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由酷猴小皮掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 226,
@@ -279,7 +292,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61167,
+          "aegisName": "TW_Card_C167",
+          "name": "蠻蠻破卡牛卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由蠻蠻破卡牛掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 248,
@@ -376,7 +402,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61376,
+          "aegisName": "TW_Card_C376",
+          "name": "泡泡泥漿怪卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由泡泡泥漿怪掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 288,
@@ -530,7 +569,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61328,
+          "aegisName": "TW_Card_C328",
+          "name": "怒威爾卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由怒威爾掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 292,
@@ -627,7 +679,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61010,
+          "aegisName": "TW_Card_C010",
+          "name": "黑帶瘋鬥鼠卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由黑帶瘋鬥鼠掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 296,
@@ -736,7 +801,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61364,
+          "aegisName": "TW_Card_C364",
+          "name": "納泰斯寇卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由納泰斯寇、精靈湖的納泰斯寇掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 298,

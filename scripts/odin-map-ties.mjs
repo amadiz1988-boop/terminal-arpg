@@ -48,7 +48,7 @@ export function keepOrder(ties, solid) {
   return late;
 }
 
-async function client() { // 真的原廠 MapLoader，檔案改從客戶端資料夾讀
+export async function client() { // 真的原廠 MapLoader，檔案改從客戶端資料夾讀
   globalThis.self ??= globalThis; // 原廠模組當自己在 Worker 裡
   const at = f => pathToFileURL(join(REPO, f)).href, { readClientManifest, clientFile, payloadOf, RECORD_PATH } = await import(at('scripts/lib/odin-rbl-assets.mjs')), { rblKey } = await import(at('ops/ro-stack/dashboard/rbl-client-static.mjs'));
   const manifest = readClientManifest(CLIENT), RBL = pathToFileURL(join(DASH, 'vendor/rbl')).href, read = name => { const row = manifest.rows.get(rblKey(name)); try { return row ? readFileSync(clientFile(CLIENT, row)) : null; } catch { return null; } };
@@ -57,7 +57,7 @@ async function client() { // 真的原廠 MapLoader，檔案改從客戶端資�
   const dir = mkdtempSync(join(tmpdir(), 'map-ties-')), file = join(dir, 'loader.mjs');
   writeFileSync(file, readFileSync(join(DASH, 'vendor/rbl/Loaders/MapLoader.js'), 'utf8').replace("import FileManager from '../Core/FileManager.js';", 'const FileManager = globalThis.__odinMapTies;').replaceAll("from '../", `from '${RBL}/`).replaceAll("from './", `from '${RBL}/Loaders/`));
   const { default: MapLoader } = await import(pathToFileURL(file).href); rmSync(dir, { recursive: true, force: true });
-  return { read, maps: [...manifest.rows.keys()].filter(k => /^data\/[^/]+\.rsw$/i.test(k)).map(k => k.slice(5, -4)), models: map => new Promise(ok => { const l = new MapLoader(); let got = null; l.onprogress = () => {}; l.ondata = (type, d) => { if (type === 'MAP_MODELS') got = d; }; const late = setTimeout(() => ok(got), 60000), done = () => { clearTimeout(late); ok(got); got = null; }; l.onload = done; l.load(`${map}.rsw`); }) };
+  return { read, maps: [...manifest.rows.keys()].filter(k => /^data\/[^/]+\.rsw$/i.test(k)).map(k => k.slice(5, -4)), models: (map, tell = () => {}) => new Promise(ok => { const l = new MapLoader(); let got = null; l.onprogress = () => {}; l.ondata = (type, d) => { tell(type, d); if (type === 'MAP_MODELS') got = d; }; const late = setTimeout(() => ok(got), 60000), done = () => { clearTimeout(late); ok(got); got = null; }; l.onload = done; l.load(`${map}.rsw`); }) };
 }
 // 這張貼圖有沒有洞（洋紅去背、TGA 透明；判斷同 odin-rbl-textures.mjs removeMagenta）。讀不懂的當成有洞
 export function whole(b) {

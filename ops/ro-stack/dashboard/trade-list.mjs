@@ -8,6 +8,7 @@ import {GROUPS, totalOf} from './bag-junk.mjs';
 const count = value => Number(value).toLocaleString('en-US');
 const button = (className, text) => Object.assign(create('button', className, text), {type: 'button'});
 const rank = line => (line.locked ? 2 : 0) + (line.fixed ? 1 : 0); // what cannot be ticked after what can, locked rows last
+const kindMark = (item, corner) => window.roAssetResolver?.cardKindMark?.(item, corner);
 const nameOf = item => (Number(item.refine) ? `+${item.refine} ` : '') + item.name;
 // What tells two items of one name apart.
 const extraOf = item => {
@@ -61,9 +62,10 @@ export function createTradeList({verb = '賣出', first = '全部', start, stop,
   function detailKey(line) {
     const resolved = window.roAssetResolver?.resolveItemAsset?.(line.item), art = tab === '卡片' && globalThis.verifiedCardArt?.(resolved), icon = create(resolved?.asset ? 'button' : 'span', 'trade-icon');
     if (resolved?.asset && globalThis.attachItemDetailData?.(icon, line.item, resolved)) { icon.type = 'button'; icon.dataset.itemAction = ''; icon.classList.add('card-art-trigger'); icon.setAttribute('aria-label', `${line.item.name}說明`); }
-    if (art) { const image = Object.assign(create('img', 'trade-art'), {loading: 'lazy', decoding: 'async', width: 300, height: 400, alt: ''}); image.addEventListener('error', () => image.replaceWith(itemIcon(line.item)), {once: true}); image.src = art.source; icon.append(image); }
+    if (art) { const image = Object.assign(create('img', 'trade-art'), {loading: 'lazy', decoding: 'async', width: 300, height: 400, alt: ''}); image.addEventListener('error', () => image.replaceWith(itemIcon(line.item)), {once: true}); image.src = art.tile ?? art.source; icon.append(image); }
     else icon.append(itemIcon(line.item));
     const part = tab === '卡片' && PART[resolved?.equipLocations?.[0]]; if (part) icon.append(create('small', 'trade-part', part));
+    const kind = tab === '卡片' && kindMark(line.item, true); if (kind) icon.append(kind); // a cell has the letter, a row (below) the word beside the name
     return icon;
   }
   function longPress(hit, open) {
@@ -90,7 +92,8 @@ export function createTradeList({verb = '賣出', first = '全部', start, stop,
     for (const line of here) {
       if (line.locked && !list.querySelector('.trade-split')) list.append(create('p', 'trade-split', word === '賣' ? '上鎖的不會賣掉' : `上鎖的不跟全選一起${word}`));
       const row = create('div', `trade-row${line.locked ? ' locked' : ''}`), hit = button('trade-hit'), name = create('span', 'trade-name', nameOf(line.item)), value = create('span', 'trade-value');
-      hit.setAttribute('aria-label', nameOf(line.item)); hit.disabled = line.fixed;
+      const kind = kindMark(line.item); if (kind && tab !== '卡片') name.append(kind);
+      hit.setAttribute('aria-label', nameOf(line.item) + (kind ? `，${kind.getAttribute('aria-label')}` : '')); hit.disabled = line.fixed;
       const icon = detailKey(line); if (icon.matches('button')) longPress(hit, () => icon.click());
       hit.addEventListener('click', () => { if (phase === 'result') return resume(); if (phase !== 'list') return; if (!picks.delete(line.key)) picks.add(line.key); paint(); });
       const extra = [line.tag, extraOf(line.item)].filter(Boolean).join('・'); if (extra) name.append(create('small', 'trade-extra', extra));
@@ -128,7 +131,7 @@ export function createTradeList({verb = '賣出', first = '全部', start, stop,
   // Equipment, cards and refined items: named once, all together. Plain junk is not asked about.
   function confirm(picked) {
     const dear = picked.filter(line => line.valuable), ask = create('div', 'trade-confirm lg-rim'), names = create('div', 'trade-rows'), ends = create('div', 'trade-keys'), back = button('trade-plain lg-rim', '回去改'), go = button('lg-key', '全部賣出');
-    for (const line of dear) { const row = create('div', 'trade-row'), icon = create('span', 'trade-icon'); icon.append(itemIcon(line.item)); row.append(icon, create('span', 'trade-name', nameOf(line.item) + (line.quantity > 1 ? ` ×${line.quantity}` : '')), create('span', 'trade-value', `${count(line.quantity * line.unitPrice)} Z`)); names.append(row); }
+    for (const line of dear) { const row = create('div', 'trade-row'), icon = create('span', 'trade-icon'), name = create('span', 'trade-name', nameOf(line.item) + (line.quantity > 1 ? ` ×${line.quantity}` : '')); name.append(...[kindMark(line.item)].filter(Boolean)); icon.append(itemIcon(line.item)); row.append(icon, name, create('span', 'trade-value', `${count(line.quantity * line.unitPrice)} Z`)); names.append(row); }
     const rest = picked.length - dear.length, close = () => { ask.remove(); phase = 'list'; draw(); };
     back.addEventListener('click', close); go.addEventListener('click', () => { ask.remove(); begin(picked); });
     ask.setAttribute('role', 'alertdialog'); ask.setAttribute('aria-label', '確定要賣嗎'); ends.append(back, go);

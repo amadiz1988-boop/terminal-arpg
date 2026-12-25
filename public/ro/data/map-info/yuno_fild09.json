@@ -362,7 +362,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61094,
+          "aegisName": "TW_Card_C094",
+          "name": "羽翼水晶卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由羽翼水晶掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 154,
@@ -516,7 +529,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61039,
+          "aegisName": "TW_Card_C039",
+          "name": "墨鏡貓卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由墨鏡貓掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 158,
@@ -633,7 +659,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch3.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61030,
+          "aegisName": "TW_Card_C030",
+          "name": "咕嚕咕布布卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由咕嚕咕布布掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 170,

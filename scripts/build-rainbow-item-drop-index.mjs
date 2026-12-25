@@ -6,7 +6,7 @@
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { parseYamlRecords, readMobDbText } from './lib/ro-yaml-records.mjs';
+import { parseYamlRecords, readMobDbText, readTwCardRows } from './lib/ro-yaml-records.mjs';
 import { auditMapInfo, buildRainbowItemDropIndex, gzipIndex, parseSpawnCounts }
   from './lib/rainbow-item-drop-index.mjs';
 
@@ -54,6 +54,7 @@ const details = await Promise.all((await readdir(detailRoot)).filter((n) => n.en
 const mobById = byId([await readMobDbText((path) => read(path).catch(() => null))], true);
 const itemById = byId(await Promise.all(['db/re/item_db_equip.yml', 'db/re/item_db_etc.yml',
   'db/re/item_db_usable.yml', 'db/import/item_db.yml'].map(read)), false);
+for (const row of await readTwCardRows(read)) itemById.set(row.Id, row);
 const scriptTexts = await Promise.all((await activeRenewalScripts()).map(read));
 const drift = auditMapInfo({ details, mobById, spawnCounts: parseSpawnCounts(scriptTexts) });
 if (drift.length) {

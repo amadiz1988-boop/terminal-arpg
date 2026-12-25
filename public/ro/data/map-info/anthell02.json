@@ -146,7 +146,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61057,
+          "aegisName": "TW_Card_C057",
+          "name": "大頭鯊卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由大頭鯊掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 56,
@@ -239,7 +252,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61084,
+          "aegisName": "TW_Card_C084",
+          "name": "布套機卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由布套機掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 64,
@@ -340,7 +366,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61081,
+          "aegisName": "TW_Card_C081",
+          "name": "拳擊手葛拉斯卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "輔助\n天翼之鍊的怪物卡片。\n由拳擊手葛拉斯掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 70,
@@ -441,7 +480,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61082,
+          "aegisName": "TW_Card_C082",
+          "name": "水晶蝴蝶卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "輔助\n天翼之鍊的怪物卡片。\n由水晶蝴蝶掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 72,
@@ -611,7 +663,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61083,
+          "aegisName": "TW_Card_C083",
+          "name": "赤血蟻卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "天翼之鍊的怪物卡片。\n由赤血蟻掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 74,
@@ -712,7 +777,20 @@
       "sourceFiles": [
         "npc/custom/g8l_tw_batch4.txt"
       ],
-      "drops": [],
+      "drops": [
+        {
+          "itemId": 61056,
+          "aegisName": "TW_Card_C056",
+          "name": "武鬥玄虎卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由武鬥玄虎掉落。\n用途之後開放。"
+        }
+      ],
       "zeny": [
         {
           "amount": 78,
