@@ -17,10 +17,10 @@ const wav = ms => { const b = Buffer.alloc(44 + ms * 32); b.write('RIFF', 0); b.
 async function rig({ config = {}, key = KEY, rules = RULES, answer = () => ({ reply: '好啊，坐一下。', mood: 'happy' }), t0 = Date.UTC(2026, 11, 26, 4), dir = mkdtempSync(join(tmpdir(), 'npc-')), backup = null, today } = {}) {
   if (backup) writeFileSync(join(dir, 'backup.json'), JSON.stringify(backup));
   if (rules) writeFileSync(join(dir, 'rules.json'), JSON.stringify(rules)); writeFileSync(join(dir, 'config.json'), JSON.stringify({ enabled: true, ...config }));
-  const w = { dir, t: t0, calls: [], sent: [], logs: [], waits: [] };
+  const w = { dir, t: t0, calls: [], sent: [], logs: [] };
   const fetch = async (url, init) => { w.calls.push({ url, init }); const v = await answer(w.calls.length, url, init); if (v instanceof Error) throw v; if (url.endsWith('/user/balance')) return { ok: true, status: 200, json: async () => ({ is_available: true, balance_infos: [{ currency: 'USD', total_balance: '12.34', granted_balance: '0', topped_up_balance: '12.34' }] }) }; if (v?.http) return { ok: false, status: v.http, json: async () => ({ error: `bad key ${KEY}` }) };
     return { ok: true, json: async () => url.endsWith('/asr') ? v : { choices: [{ message: { content: typeof v === 'string' ? v : JSON.stringify(v) } }], usage: { prompt_tokens: 2600, prompt_cache_hit_tokens: 2200, completion_tokens: 40 } } }; };
-  w.chat = await createNpcChat({ dir, people, key, fetch, now: () => w.t, roll: () => 0, pause: async ms => { w.waits.push(ms); }, today, warn: (...a) => w.logs.push(a.join(' ')), send: (account, data) => w.sent.push({ to: account.accountId, ...data }), player: () => ['跟你說話的冒險者：騎士，等級 80'] });
+  w.chat = await createNpcChat({ dir, people, key, fetch, now: () => w.t, roll: () => 0, today, warn: (...a) => w.logs.push(a.join(' ')), send: (account, data) => w.sent.push({ to: account.accountId, ...data }), player: () => ['跟你說話的冒險者：騎士，等級 80'] });
   const me = { accountId: 7, characterId: 70, username: 'secretlogin', characterName: '小明' };
   w.post = async (body, account = me, headers = { 'content-type': 'application/json' }) => { const r = await w.chat.handle(account, { headers, resume() {} }, { requestBody: async () => body, requestBinary: async (_r, most) => { if (body.length > most) throw new Error('語音檔案太大'); return body; } }); for (let k = 0; k < 6; k++) await new Promise(setImmediate); await w.chat.saved(); return r; };
   w.open = (npc = 19000, account = me) => w.post({ commandId: randomUUID(), op: 'open', npc }, account); w.say = (text, account = me) => w.post({ commandId: randomUUID(), op: 'say', text }, account);
@@ -100,8 +100,8 @@ void test('★猜得到的日常話：整句都是那類詞才算；問句、否
   for (const text of ['嗨你昨天說的那個人後來呢', '早上好累', '早安是誰教你的', '晚安是什麼意思', '你先走我殿後', '謝謝你昨天幫我', '我沒有錯', '你不可愛', '你很可愛嗎', '你好奇怪', '你好強喔教我', '我好美', '哈哈那後來呢', '好？', '是喔？', '好累', '不要', '對了', '了', '😭', '😡', '你是誰的弟弟', '你在幹嘛我好無聊', '你喜歡什麼樣的人', '你誰都不怕嗎', '吃飽沒事做', '']) assert.equal(quickTopic(text, '路西安'), null, text);
 });
 void test('★接得上話：開場和招呼不叫模型、停一下才回；固定句最多連兩句；模型看得到前面的固定句；話題鈕不出現', async () => {
-  const w = await rig({ backup: BACKUP }), n = () => w.calls.length; await w.open(); assert.equal(w.last().text, 'doing1句'); await w.say('嗨'); assert.equal(w.last().text, 'hi1句'); assert.equal(n(), 0); assert.equal(w.last().chips, undefined); assert.equal(w.last().voice, undefined); assert.ok(w.waits.length === 2 && w.waits.every(ms => ms >= 600 && ms <= 1200));
-  await w.say('你是誰'); assert.equal(n(), 1); assert.match(w.asked()[1].content, /doing1句[\s\S]*嗨[\s\S]*hi1句/); await w.say('你是誰'); assert.equal(w.last().text, 'who1句'); await w.say('哈哈哈'); assert.equal(n(), 1); await w.say('你好厲害'); assert.equal(n(), 2); await w.say('哈囉'); assert.equal(n(), 3); // 聊開了才說哈囉：交給模型
+  const w = await rig({ backup: BACKUP }), n = () => w.calls.length; await w.open(); assert.equal(w.last().text, 'doing1句'); await w.say('嗨'); assert.equal(w.last().text, 'hi1句'); assert.equal(n(), 0); assert.equal(w.last().chips, undefined); assert.equal(w.last().voice, undefined); assert.ok(w.sent.every(r => r.wait >= 600 && r.wait <= 1200));
+  await w.say('你是誰'); assert.equal(n(), 1); assert.equal(w.last().wait, undefined); assert.match(w.asked()[1].content, /doing1句[\s\S]*嗨[\s\S]*hi1句/); await w.say('你是誰'); assert.equal(w.last().text, 'who1句'); await w.say('哈哈哈'); assert.equal(n(), 1); await w.say('你好厲害'); assert.equal(n(), 2); await w.say('哈囉'); assert.equal(n(), 3); // 聊開了才說哈囉：交給模型
   const s = w.chat.stats(); assert.equal(s.saved.n, 4); assert.ok(s.saved.twd > 0.005 && s.saved.twd < 0.02); await w.say('掰掰'); assert.equal(w.last().end, true); assert.equal(n(), 3); w.t += 864e5; await w.open(); const [d] = daily(w); assert.equal(d.saved.n, 5); assert.equal(d.cacheHit, 84.6); w.end();
   const lore = await rig({ backup: BACKUP, today: () => ['我今天撿到帽子。'] }); await lore.open(); assert.equal(lore.last().text, '我今天撿到帽子。'); assert.equal(lore.calls.length, 0); lore.end();
 });
@@ -191,6 +191,10 @@ void test('★小窗：第一次打開說明由 AI 產生，第二次不再說�
 void test('★話題鈕：備用時出現三顆、麥克風收起，按了就送出那句；切回來就收掉', async () => {
   const p = phone(); try { const a = await talk(p); p.push({ commandId: a.lastId(), text: '嗨', mood: 'calm', left: 10, chips: ['你是誰呀', '你怕什麼', '好無聊喔'], voice: false }); const box = p.find('odin-chat-asks')[0], [mic] = p.find('odin-chat-mic'); assert.equal(box.hidden, false); assert.deepEqual(box.children.map(b => b.textContent), ['你是誰呀', '你怕什麼', '好無聊喔']); assert.equal(mic.hidden, true);
     box.children[1].fire('click'); assert.deepEqual([a.posts.at(-1).op, a.posts.at(-1).text], ['say', '你怕什麼']); box.children[0].fire('click'); assert.equal(a.posts.length, 2); p.push({ commandId: a.lastId(), text: '怕無聊', mood: 'calm', left: 9 }); assert.equal(box.hidden, true); assert.equal(mic.hidden, false); a.c.close(); } finally { p.end(); }
+});
+void test('★固定句先停一下才出現：這段時間點點還在、不能重送；重複推送、關窗都不會亂', async () => {
+  const p = phone(); try { const a = await talk(p), r = { commandId: a.lastId(), text: '嗨', mood: 'happy', left: 10, wait: 900 }; p.push(r); p.push(r); assert.equal(p.find('odin-chat-dots').length, 1); assert.equal(a.acts.length, 0); p.run(850); assert.equal(a.acts.length, 0); p.run(100); assert.equal(a.acts.length, 1); assert.equal(p.find('odin-chat-dots').length, 0); p.run(5000); assert.equal(a.acts.length, 1);
+    p.all().find(e => e.tag === 'input').value = '你好'; p.all().find(e => e.tag === 'form').fire('submit'); p.push({ ...r, commandId: a.lastId() }); a.c.close(); p.run(5000); assert.equal(a.acts.length, 1); assert.equal(p.timers.size, 0); } finally { p.end(); }
 });
 void test('★40 秒沒理他：送一次道別、說完一句才關；打字中會重新算', async () => {
   const p = phone(); try { const a = await talk(p); p.push({ commandId: a.lastId(), text: '嗨', mood: 'calm', left: 10 }); p.run(CHAT.idle - 1000); p.all().find(e => e.tag === 'input').fire('input'); p.run(CHAT.idle - 1000); assert.equal(a.posts.length, 1); p.run(1100); assert.deepEqual([a.posts[1].op, a.posts[1].idle], ['bye', true]);

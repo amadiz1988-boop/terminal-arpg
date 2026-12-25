@@ -1,4 +1,4 @@
-// G8L-211 NPC 的今日見聞（使用者 12/25）：每天台灣時間 05:00 跑一次，全服共用一份。程式算行程、天氣、抽題，DeepSeek 用各人的口氣寫，程式再檢查；不過就用手寫底稿（npc-lore-data.json）。
+// G8L-211 NPC 的今日見聞（使用者 12/25）：每天台灣時間 05:00 換新，之後第一次有人進遊戲或聊天時做一次，全服共用一份。程式算行程、天氣、抽題，DeepSeek 用各人的口氣寫，程式再檢查；不過就用手寫底稿（npc-lore-data.json）。
 // 事情有發生的時刻，時間到了才會被說出來。存在 <runtime>/npc-chat/lore/<日期>.json，留 14 天；網頁跟著聊天功能的設定一起拿，不輪詢。沒有任何一步要人每天動手。
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
@@ -56,8 +56,8 @@ const SYSTEM = `妳替一個奇幻小鎮的居民寫「今天的見聞」。這�
 - 不可以編：道具的功能、怪物掉什麼、數字機率、過去的往事、去過沒給的地方。只能提到同組的人。
 只輸出 JSON：{"共同經過":"…","people":{"人名":{"hi":"…","bye":"…","re":["…","…","…","…","…"],"days":["…"]}}}`;
 
-export async function createNpcLore({ dir, people, data, ask, check, on, where = () => 'g8l_hub', fetch = globalThis.fetch, now = Date.now, warn = console.warn, later = (fn, ms) => setTimeout(fn, ms).unref?.() }) {
-  const files = join(dir, 'lore'); let today = null, running = null, armed = false;
+export async function createNpcLore({ dir, people, data, ask, check, on, where = () => 'g8l_hub', fetch = globalThis.fetch, now = Date.now, warn = console.warn }) {
+  const files = join(dir, 'lore'); let today = null, running = null, broke = ''; // broke：哪一天做壞了；那天不再試，免得每次有人聊天都重做、重複花錢
   const read = async name => { try { return JSON.parse(await readFile(join(files, name), 'utf8')); } catch { return null; } };
   const save = async (name, v) => { await writeFile(join(files, name + '.tmp'), JSON.stringify(v, null, 1)); await rename(join(files, name + '.tmp'), join(files, name)); };
   async function heard(ms) { // 一天讀一次；外部文字當資料。只留看得出在講什麼、可以聊的，換成不點名、不提品牌的一句事實
@@ -89,13 +89,12 @@ export async function createNpcLore({ dir, people, data, ask, check, on, where =
     const old = new Date(Date.parse(day) - REST * 24 * HOUR).toISOString().slice(0, 10); for (const g of groups) for (const { p, items } of g.rows) { const u = used[p.id] = Object.fromEntries(Object.entries(used[p.id] ?? {}).filter(([, d]) => d >= old)); for (const i of items) if (!i.heard && !i.fest) u[i.topic] = day; } await save('used.json', used);
     for (const n of names.slice(0, Math.max(0, names.length + (names.includes(`${day}.json`) ? 0 : 1) - KEEP))) await rm(join(files, n), { force: true }); return v;
   }
-  // 開機、設定重讀、每天 05:00 各叫一次：今天的有了就讀，沒有才做
+  // 開機、設定重讀、有人進遊戲或聊天時叫；今天的有了就直接回，沒有才在背景做一次（約 20 秒，不擋人）。不另外計時，沒人上線的日子就不花錢
   function refresh() {
-    if (!armed) { armed = true; const next = dayStart(loreDay(now())) + 24 * HOUR + 1000; later(() => { armed = false; void refresh(); }, next - now()); }
-    if (!on()) return Promise.resolve(null); const day = loreDay(now()); if (today?.day === day) return Promise.resolve(today);
-    return running ??= (async () => { today = await read(`${day}.json`) ?? await make(day); return today; })().catch(error => { warn('npc lore not made', error?.name); return null; }).finally(() => { running = null; });
+    if (!on()) return Promise.resolve(null); const day = loreDay(now()); if (today?.day === day) return Promise.resolve(today); if (broke === day) return Promise.resolve(null);
+    return running ??= (async () => { today = await read(`${day}.json`) ?? await make(day); return today; })().catch(error => { broke = day; warn('npc lore not made', error?.name); return null; }).finally(() => { running = null; });
   }
-  const live = () => (on() && today?.day === loreDay(now()) ? today : null);
+  const live = () => { if (on() && today?.day === loreDay(now())) return today; void refresh(); return null; };
   await mkdir(files, { recursive: true });
   return { refresh,
     facts: id => (live()?.people[id]?.days ?? []).filter(d => d.at <= now()).map(d => d.text),

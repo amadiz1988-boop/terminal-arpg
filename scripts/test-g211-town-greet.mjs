@@ -27,7 +27,7 @@ void test('★進城 30～60 秒來一位：跑到前 2 格、面向玩家、冒
 void test('今天的見聞：招呼、沒理他、第一次的反應用今天寫的；少哪一句就用固定的', () => {
   const day = { hi: '今天的招呼', bye: '今天的道別', re: ['今天的謝謝', null, null, null, null] }, words = s => s.log.filter(v => v[0] === 'say').map(v => v[2]), roll = () => 0.3;
   const s = stage({ today: id => (id === 19009 ? day : null), roll }); s.until('wait'); assert.deepEqual(words(s), ['今天的招呼']); s.g.answer(0); s.run(1000); assert.equal(words(s)[1], '今天的謝謝');
-  const r = stage({ today: () => day }); for (let n = 0; n < 2; n++) { r.until('wait'); r.g.answer(0); r.run(1000); } assert.equal(words(r).filter(v => v === '今天的謝謝').length, 1); // 同一句反應不講兩次
+  const r = stage({ today: () => day, roll }); for (let n = 0; n < 2; n++) { r.until('wait'); r.g.answer(0); r.run(1000); r.until('home'); r.run(30000); r.g.enter(); r.g.forget(); } assert.equal(words(r).filter(v => v === '今天的謝謝').length, 1); // 同一句反應不講兩次
   const t = stage({ today: () => day, roll }); t.until('wait'); t.g.answer(1); t.run(1000); assert.ok(LINES[19009].re[1].some(r => r[2] === words(t)[1])); const u = stage({ today: () => day, roll }); u.until('wait'); u.run(GREET.wait + 1000); assert.equal(words(u)[1], '今天的道別');
 });
 void test('★五種表情都有各自的回應：約 0.6 秒後才反應；同一種連按兩次，反應不一樣；演完走回自己的位子才交還', () => {

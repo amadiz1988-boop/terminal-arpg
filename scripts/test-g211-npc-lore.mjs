@@ -1,12 +1,12 @@
 // G8L-211 今日見聞：抽題、檢查、換底稿、時間到才說、每天一次、留 14 天。不連網、不花錢。
-import assert from 'node:assert/strict'; import test from 'node:test'; import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+import assert from 'node:assert/strict'; import test from 'node:test'; import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import { createNpcLore, dayStart, loreDay, planDay, wrongIn } from '../ops/ro-stack/npc-lore.mjs';
 const J = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8')), people = J('../ops/ro-stack/npc-chat-people.json'), data = J('../ops/ro-stack/npc-lore-data.json'), HOUR = 3600e3, DAY = '2026-12-25', NOON = dayStart(DAY) + 7 * HOUR, hub = () => 'g8l_hub';
 const namesIn = text => people.filter(p => text.includes(`## ${p.name}（`)).map(p => p.name);
 async function rig({ answer, t = NOON, on = true, news = { items: [] }, dir = mkdtempSync(join(tmpdir(), 'lore-')), where } = {}) {
-  const w = { dir, t, on, asked: [], fetched: 0, timers: [], logs: [] }; let n = 0;
+  const w = { dir, t, on, asked: [], fetched: 0, logs: [] }; let n = 0;
   const good = text => JSON.stringify({ 共同經過: '大家一起搬了箱子。', people: Object.fromEntries(namesIn(text).map(name => [name, { hi: `箱子好重喔${++n}`, bye: `那我先走${++n}`, re: ['謝謝你喔', '笑什麼啦', '你好你好', '昨天嚇到我', '我先走囉'].map((s, k) => `${s}${++n}`), days: Array.from({ length: 3 }, (_, k) => `${text.split(`## ${name}（`)[1].split('\n## ')[0].split(`第 ${k + 1} 件：`)[1].startsWith('聽冒險者說') ? '聽冒險者說' : ''}這裡有一個很重的箱子，第 ${++n} 次了${'啊'.repeat(k)}`) }])) });
-  w.make = async () => { w.lore = await createNpcLore({ dir, people, data, where, check: s => (s.includes('髒話') ? 'fallback' : ''), on: () => w.on, now: () => w.t, warn: (...a) => w.logs.push(a.join(' ')), later: (fn, ms) => w.timers.push([fn, ms]), fetch: async () => { w.fetched++; if (news instanceof Error) throw news; return { ok: true, text: async () => JSON.stringify(news) }; },
+  w.make = async () => { w.lore = await createNpcLore({ dir, people, data, where, check: s => (s.includes('髒話') ? 'fallback' : ''), on: () => w.on, now: () => w.t, warn: (...a) => w.logs.push(a.join(' ')), fetch: async () => { w.fetched++; if (news instanceof Error) throw news; return { ok: true, text: async () => JSON.stringify(news) }; },
     ask: async (messages, extra) => { w.asked.push(messages); const isNews = messages[0].content.includes('短評'); return answer ? answer(messages, isNews, good) : isNews ? '{"facts":[]}' : good(messages[1].content); } }); return w; }; await w.make(); w.end = () => rmSync(dir, { recursive: true, force: true }); return w;
 }
 void test('資料：每位每座城至少 3 句底稿、不超過 40 字、只講今天；題目不重複', () => {
@@ -26,9 +26,9 @@ void test('★時間到了才說得出來；只給今天的；換日就沒有，
   const w = await rig({ t: dayStart(DAY) }); const v = await w.lore.refresh(), id = Object.keys(v.people).map(Number).find(k => v.people[k].hi); assert.equal(v.day, DAY); assert.equal(Object.keys(v.people).length, 15); assert.deepEqual(w.lore.facts(id), []);
   w.t = v.people[id].days[0].at; assert.equal(w.lore.facts(id).length, 1); w.t = dayStart(DAY) + 23 * HOUR; assert.equal(w.lore.facts(id).length, 3); const g = w.lore.greetings(); assert.deepEqual([g.hi[id].hi, g.hi[id].at], [v.people[id].hi, v.people[id].days[0].at]); assert.match(g.hi[id].bye, /那我先走/); assert.equal(g.hi[id].re.length, 5); assert.equal(g.hi[id].re[3], null); assert.equal(g.hi[19311], undefined); w.t = dayStart(DAY) + 24 * HOUR; assert.equal(g.until, w.t); assert.deepEqual(w.lore.facts(id), []); assert.equal(w.lore.greetings(), null); w.end();
 });
-void test('★一天只做一次：重開機讀檔不重做；同時叫兩次只做一次；05:00 的鬧鐘到了才做下一天，不輪詢', async () => {
-  const w = await rig(); await Promise.all([w.lore.refresh(), w.lore.refresh()]); const n = w.asked.length; assert.equal(w.fetched, 1); assert.ok(n >= 6 && n <= 18); assert.equal(w.timers.length, 1); assert.equal(w.t + w.timers[0][1], dayStart('2026-12-26') + 1000); await w.lore.refresh(); await w.make(); await w.lore.refresh(); assert.equal(w.asked.length, n); assert.equal(w.fetched, 1);
-  w.t = dayStart('2026-12-26') + 1000; w.timers.at(-1)[0](); await w.lore.refresh(); assert.equal(loreDay(w.t), '2026-12-26'); assert.equal(w.fetched, 2); assert.ok(existsSync(join(w.dir, 'lore/2026-12-26.json'))); w.end();
+void test('★一天只做一次：重開機讀檔不重做；同時叫兩次只做一次；過了 05:00 有人用才做下一天，不計時', async () => {
+  const w = await rig(); await Promise.all([w.lore.refresh(), w.lore.refresh()]); const n = w.asked.length; assert.equal(w.fetched, 1); assert.ok(n >= 6 && n <= 18); await w.lore.refresh(); await w.make(); await w.lore.refresh(); assert.equal(w.asked.length, n); assert.equal(w.fetched, 1);
+  w.t = dayStart('2026-12-26') + 1000; assert.deepEqual(w.lore.facts(19000), []); assert.equal(w.lore.greetings(), null); await w.lore.refresh(); assert.equal(loreDay(w.t), '2026-12-26'); assert.equal(w.fetched, 2); assert.ok(existsSync(join(w.dir, 'lore/2026-12-26.json'))); w.end();
 });
 void test('★壞掉也有話說：模型沒回、回壞的、句子不合規，都換手寫底稿；關著就完全不做', async () => {
   const dead = await rig({ answer: () => null }), v = await dead.lore.refresh(); for (const [id, p] of Object.entries(v.people)) for (const d of p.days) { assert.equal(d.ai, false); assert.ok(data.people[id].g8l_hub.includes(d.text)); } dead.end();
@@ -46,4 +46,9 @@ void test('留 14 天；最近說過的句子不再用；用過的題目記 30 �
 });
 void test('★寫錯件、招呼叫成別人的名字：退回重寫，還是不對就換底稿', async () => {
   const w = await rig({ answer: (m, news, good) => { if (news) return null; const v = JSON.parse(good(m[1].content)); for (const p of Object.values(v.people)) { p.hi = '路西安，你來啦'; p.days[1] = '今天是聖誕節，大家都在送禮物喔'; } return JSON.stringify(v); } }), v = await w.lore.refresh(), all = Object.values(v.people); assert.ok(all.every(p => p.hi === null)); assert.ok(all.filter(p => p.days[1].ai).length <= 3); assert.match(w.asked.find(m => m.length > 2).at(-1).content, /不是別件/); w.end();
+});
+void test('★存不起來：那天只做一次，有人再聊也不重做、不重複花錢；隔天再試', async () => {
+  const w = await rig(), block = join(w.dir, 'lore', '2026-12-25.json.tmp'); mkdirSync(block); assert.equal(await w.lore.refresh(), null); const n = w.asked.length; assert.ok(n > 0);
+  for (let k = 0; k < 5; k++) { assert.deepEqual(w.lore.facts(19000), []); assert.equal(await w.lore.refresh(), null); } assert.equal(w.asked.length, n); assert.equal(w.logs.length, 1);
+  w.t += 24 * 3600e3; assert.equal((await w.lore.refresh()).day, '2026-12-26'); w.end();
 });
