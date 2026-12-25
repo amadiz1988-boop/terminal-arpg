@@ -299,6 +299,7 @@ const browserFiles = [
   "hero-card.css",
   "hero-card.mjs",
   "hero-faces.json",
+  "hero-talk.mjs",
   "http-read.mjs",
   "hunt-settings-model.mjs",
   "hunt-settings.css",

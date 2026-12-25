@@ -1004,14 +1004,25 @@ html.odin-fs #game .combat-window.odin-eye-full > #log { user-select: none; -web
   border: 1px solid rgb(255 255 255 / 55%); background: rgb(255 255 255 / 6%); transition: transform 180ms ease; }
 .odin-explore-stick.is-active .odin-explore-knob { transition: none; }
 /* G8L-211 NPC 主動打招呼（odin-greet-bar.mjs）：五個表情，在搖桿上方正中間；橫放時和搖桿同高。不用毛玻璃模糊：底下的畫面每格都在動，模糊每格要重算（PERF-RULES） */
-.odin-greet { position: absolute; left: 50%; bottom: calc(var(--bottom-reserve, 0px) + 164px); transform: translateX(-50%); display: flex; box-sizing: border-box; width: max-content; max-width: calc(100vw - 12px); gap: min(6px, 1.2vw); padding: 8px; pointer-events: auto; touch-action: manipulation; /* 放得下六顆：320 寬時每顆縮到 44 以上 */
+.odin-greet { position: absolute; left: 50%; bottom: calc(var(--bottom-reserve, 0px) + 164px); transform: translateX(-50%); display: flex; flex-wrap: wrap; box-sizing: border-box; width: min(302px, calc(100vw - 12px)); gap: min(6px, 1.2vw); padding: 8px; pointer-events: auto; touch-action: manipulation; /* 放得下六顆：320 寬時每顆縮到 44 以上 */
   border: 1px solid rgb(255 255 255 / 38%); border-radius: 22px; background: rgb(15 24 46 / 46%); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset 0 1px 0 rgb(255 255 255 / 34%), 0 8px 22px rgb(10 20 40 / 28%); animation: odin-greet-in 220ms ease-out; }
 .odin-greet[hidden] { display: none; }
 .odin-greet button { flex: 0 1 52px; height: 52px; min-width: 44px; padding: 0; border: 0; border-radius: 16px; background: rgb(255 255 255 / 10%); color: #fff; font-size: 12px; }
 .odin-greet button:active { background: rgb(255 255 255 / 30%); transform: scale(0.94); }
 .odin-greet canvas { display: block; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
-.odin-greet .odin-greet-talk { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: 700 11px/1 var(--glass-font); white-space: nowrap; }
-.odin-greet .odin-greet-talk[hidden] { display: none; }
+/* 橫幅的主按鈕（hero-talk.mjs）。底色壓深到白字對比 4.5 以上（最淺的主色）。光暈是一層畫好的漸層，只動透明度和縮放；8 秒一輪＝呼吸三次、停一下 */
+button.hero-talk.hero-talk { position: relative; isolation: isolate; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 84px; height: 56px; padding: 0; border: 0; background: none; color: #fff; font: 800 14px/1.1 var(--glass-font); white-space: nowrap; text-shadow: 0 1px 2px rgb(0 0 0 / 35%); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; animation: hero-talk-breathe 8s ease-in-out 900ms infinite; }
+button.hero-talk.hero-talk[hidden] { display: none; }
+.hero-talk::before { content: ''; position: absolute; inset: -12px; z-index: -1; border-radius: 34px; background: radial-gradient(closest-side, color-mix(in srgb, var(--hc-color, #3a7cf0) 40%, #fff) 74%, transparent); opacity: 0.35; animation: hero-talk-glow 8s ease-in-out 900ms infinite; }
+.hero-talk-face { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: 20px; background: color-mix(in srgb, var(--hc-color, #3f86ff) 68%, #000); box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 70%), 0 5px 14px rgb(10 14 26 / 34%); }
+.hero-talk-face::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 75%) 50%, transparent 70%); transform: translateX(-110%); animation: hero-talk-shine 700ms ease-out 350ms backwards; }
+button.hero-talk.hero-talk:active { transform: none; } button.hero-talk.hero-talk.is-hit { animation: hero-talk-hit 200ms ease-out; }
+@keyframes hero-talk-breathe { 0%, 25%, 50%, 75%, 100% { transform: none; } 12.5%, 37.5%, 62.5% { transform: scale(1.04); } }
+@keyframes hero-talk-glow { 0%, 25%, 50%, 75%, 100% { opacity: 0.35; transform: none; } 12.5%, 37.5%, 62.5% { opacity: 1; transform: scale(1.06); } }
+@keyframes hero-talk-shine { from { transform: translateX(-110%); } to { transform: translateX(110%); } }
+@keyframes hero-talk-hit { 35% { transform: scale(0.9); } 70% { transform: scale(1.08); } }
+.odin-explore > .odin-greet button.hero-talk { flex: 1 0 100%; order: -1; flex-direction: row; gap: 8px; height: 48px; } /* 沒有橫幅的人：自己一整排，在五個表情上面 */
+@media (prefers-reduced-motion: reduce) { button.hero-talk.hero-talk, button.hero-talk.hero-talk.is-hit, .hero-talk::before, .hero-talk-face::after { animation: none; } .hero-talk::before { opacity: 0.9; } }
 /* G8L-211 和 NPC 聊天的小窗（odin-npc-chat.mjs）：液態玻璃的深色底，不模糊（底下每格都在動，同互動列）；鍵盤出來時往上讓 --kb */
 .odin-chat { position: absolute; left: 50%; bottom: max(calc(var(--bottom-reserve, 0px) + 12px), calc(var(--kb, 0px) + 8px)); z-index: 3; box-sizing: border-box; display: grid; gap: 8px; width: min(420px, calc(100% - 20px)); padding: 12px 14px 14px; transform: translateX(-50%); pointer-events: auto; background: rgb(15 24 46 / 72%); -webkit-backdrop-filter: none; backdrop-filter: none; font-size: 16px; line-height: 1.5; animation: odin-greet-in 180ms ease-out; }
 .odin-chat.in-card { position: static; width: auto; padding: 0; transform: none; background: none; animation: none; }

@@ -2,6 +2,7 @@
 // 只在可以探索時載入（app.js loadOdinExplore）；NPC 的戲在 odin-town-greet.mjs，只在這支手機演。
 import { drawEmote, loadSprites } from './chat-emotes.mjs';
 import { emotionById } from './emotion-contract.mjs';
+import { heroTalk } from './hero-talk.mjs';
 import LINES from './odin-greet-lines.mjs';
 import { FACES, createGreeter } from './odin-town-greet.mjs';
 
@@ -21,9 +22,7 @@ export function mountGreetBar({ attach, allowed, send, chat = null, card = null,
       void sprites().then(s => drawEmote(c, s, emotionById(id).sprite, 1 / 2)).catch(() => { b.textContent = NAMES[k]; }); // 圖抓不到才寫字
     }
     if (chat) {
-      talk = doc.createElement('button'); talk.type = 'button'; talk.className = 'odin-greet-talk'; talk.hidden = true;
-      talk.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 5h16v11H10l-4 4v-4H4Z"/><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/></svg><span>要聊聊嗎</span>';
-      talk.addEventListener('click', () => void begin()); bar.append(talk);
+      talk = heroTalk('要聊聊嗎', () => void begin(), doc); talk.classList?.add('odin-greet-talk'); talk.hidden = true; bar.append(talk);
     }
     for (const type of ['pointerdown', 'mousedown']) bar.addEventListener(type, event => event.stopPropagation());
   }

@@ -385,6 +385,7 @@
     "hero-card.css",
     "hero-card.mjs",
     "hero-faces.json",
+    "hero-talk.mjs",
     "odin-explore.mjs",
     "opening-preload.mjs",
     "odin-hub-npcs.mjs",
