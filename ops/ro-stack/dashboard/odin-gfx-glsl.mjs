@@ -14,22 +14,21 @@ export const BAKE_FLOOR = 0.7;
 export const BAKE_ROOT = '/ro/client/gfx-bake/';
 export const BAKE_MANIFEST = `${BAKE_ROOT}manifest.json?v=95252d31fdff`; // 內容 sha256 前 12 碼（test-g211-odin-gfx.mjs 比對）：不帶版本會一直拿到邊緣與瀏覽器快取的舊清單
 export const bakeImageUrl = entry => `${BAKE_ROOT}${entry.file}?v=${String(entry.sha256).slice(0, 12)}`;
-// 世界光影包（odin-gfx-world.mjs；使用者 12/25 在 iPhone 看過說沒問題，改成預設開）。放在這裡：背景載圖（odin-rbl-worker-loads.mjs）、開場預載（opening-preload.mjs）、舞台要用同一份開關與網址。wide：長邊超過幾格的大面不合併頂點
-export const WORLD_PACK = Object.freeze({ on: true, wide: 4, files: Object.freeze(['sun', 'ind', 'atlas', 'verts']) });
-// 這支裝置要不要用：網址加 ?bake=old 退回、?bake=new 再打開（記住，之後不用再加；做法同 odin-glass.mjs leanChoice）；沒選過就照 WORLD_PACK.on。
-// 名稱尾巴的 2：預設關那一版（g8l-bake）記的選擇一律不算，不會有手機一直停在舊的（中控 12/25）
+// 世界光影包（odin-gfx-world.mjs；樣品，預設關）。放在這裡：背景載圖（odin-rbl-worker-loads.mjs）、開場預載（opening-preload.mjs）、舞台要用同一份開關與網址。wide：長邊超過幾格的大面不合併頂點
+export const WORLD_PACK = Object.freeze({ on: false, wide: 4, files: Object.freeze(['sun', 'ind', 'atlas', 'verts']) });
+// 這支裝置要不要用：網址加 ?bake=new 打開、?bake=old 關掉（記住，之後不用再加；做法同 odin-glass.mjs leanChoice）；沒選過就照 WORLD_PACK.on
 export function worldOn(search = globalThis.location?.search ?? '', store = null) {
   let q = null; try { q = new URLSearchParams(search).get('bake'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
-  try { if (q === 'old' || q === 'new') store.setItem('g8l-bake2', q); else q = store.getItem('g8l-bake2'); } catch { /* 存不了：只照網址 */ }
+  try { if (q === 'old' || q === 'new') store.setItem('g8l-bake', q); else q = store.getItem('g8l-bake'); } catch { /* 存不了：只照網址 */ }
   return q === 'new' || (q !== 'old' && WORLD_PACK.on);
 }
 export const worldOf = entry => { const w = entry?.world; return w?.v === 4 && WORLD_PACK.files.every(k => typeof w[k]?.file === 'string' && w[k].sha256) ? w : null; };
 export const worldUrl = f => `${BAKE_ROOT}${f.file}?v=${String(f.sha256).slice(0, 12)}`; // 同 bakeImageUrl：內容換了網址就換
-// 場景貼圖包（odin-map-textures.mjs；同日改成預設開）。同上：?tex=old 退回、?tex=new 再打開，記在這支裝置上
-export const TEX_PACK = Object.freeze({ on: true });
+// 場景貼圖包（odin-map-textures.mjs；樣品，預設關）。同上：?tex=new 打開、?tex=old 關掉，記在這支裝置上
+export const TEX_PACK = Object.freeze({ on: false });
 export function texOn(search = globalThis.location?.search ?? '', store = null) {
   let q = null; try { q = new URLSearchParams(search).get('tex'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
-  try { if (q === 'old' || q === 'new') store.setItem('g8l-tex2', q); else q = store.getItem('g8l-tex2'); } catch { /* 存不了：只照網址 */ }
+  try { if (q === 'old' || q === 'new') store.setItem('g8l-tex', q); else q = store.getItem('g8l-tex'); } catch { /* 存不了：只照網址 */ }
   return q === 'new' || (q !== 'old' && TEX_PACK.on);
 }
 export const texLimit = gl => (gl?.getExtension('WEBGL_compressed_texture_astc') ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 0); // 收不收 ASTC；收的話一張最大多大

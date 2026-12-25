@@ -24,10 +24,10 @@ const DASH = join(import.meta.dirname, '../ops/ro-stack/dashboard');
 const bundled = async (file, fill = src => src) => { const out = fill(readFileSync(join(DASH, 'vendor/rbl/Renderer', file), 'utf8')); return (await import(`data:text/javascript;base64,${Buffer.from(out).toString('base64')}`)).default; }, vendor = file => bundled(file);
 const [gVs, gFs, mVs, mFs, aVs, aFs] = await Promise.all(['Map/Ground.vs.raw.js', 'Map/Ground.fs.raw.js', 'Effects/Shaders/GLSL/Models.vs.raw.js', 'Effects/Shaders/GLSL/Models.fs.raw.js', 'Map/AnimatedModels.vs.raw.js', 'Map/AnimatedModels.fs.raw.js'].map(vendor));
 
-void test('開關預設開；退回舊的（?bake=old）時整段畫面（白天、夜晚、省電、關、標準）不碰新光影的任何東西', () => {
-  assert.equal(WORLD_PACK.on, true);
+void test('開關預設關；關著時整段畫面（白天、夜晚、省電、關、標準）的每一個 GL 呼叫都和完全沒有這個模組時相同', () => {
+  assert.equal(WORLD_PACK.on, false);
   gfxCallLog(o => installGfx(o)); // 暖一次：地面「畫面外先畫一次」整個遊戲只做一次、記在模組裡（odin-map-chunks.mjs groundPass）
-  const off = gfxCallLog(o => installGfx({ ...o, packs: false })).log;
+  const off = gfxCallLog(o => installGfx(o)).log, forced = gfxCallLog(o => installGfx({ ...o, packs: false })).log; assert.deepEqual(off, forced);
   const text = JSON.stringify(off); for (const word of ['uG211World', 'uG211Atlas', 'uG211Vw', 'uG211Sh', 'uG211Near', 'TEXTURE5', 'TEXTURE13', 'DEPTH_COMPONENT16']) assert.ok(!text.includes(word), `關著不該碰 ${word}`);
   assert.ok(JSON.stringify(gfxCallLog(o => installGfx({ ...o, packs: true })).log).includes('uG211World'), '開著才有（這條測試真的量得到）');
 });
@@ -86,11 +86,11 @@ void test('重的三件事：第一格全部做完；之後一格最多一件、
   const none = rig({ mesh: false }), q = none.make(files()); await q.load(W, 7); q.compose(NOW); q.shade({ dir: [0, -1, 0], power: 1, up: 1 }, view, proj, 0, () => {}); q.resolve(NOW, [0, 0, 1, 1]); assert.equal(q.stats.resolved, 0, '沒有切塊資料：不算進地面，也不出錯'); assert.equal(q.window, null);
   const before = w.stats.drawn; w.shade({ dir: [0, -1, 0], power: 0, up: 0 }, view, proj, 0, () => assert.fail('太陽沒了還在畫')); assert.equal(w.stats.drawn, before);
 });
-void test('開關：預設開、不認預設關那一版記的 old；網址 ?bake=new／old 記在這支裝置；背景執行緒聽舞台的（沒說＝全部合併）；預載抓的就是舞台會抓的四個檔', async () => {
-  const store = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; }, s = store(); s.setItem('g8l-bake', 'old'); assert.equal(worldOn('', s), true, '以前記的 old 不算'); assert.equal(worldOn('?bake=old', s), false); assert.equal(worldOn('', s), false, '記住了'); assert.equal(worldOn('?bake=new', s), true); assert.equal(worldOn('', s), true); assert.equal(worldOn('?bake=x', store()), true); assert.equal(worldOn('?bake=old', { getItem() { throw new Error('無痕'); }, setItem() { throw new Error('無痕'); } }), false, '不給存也照網址');
+void test('開關：預設關；網址 ?bake=new／old 記在這支裝置；背景執行緒聽舞台的（沒說＝全部合併）；預載抓的就是舞台會抓的四個檔', async () => {
+  const store = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; }, s = store(); assert.equal(worldOn('', s), false); assert.equal(worldOn('?bake=new', s), true); assert.equal(worldOn('', s), true, '記住了'); assert.equal(worldOn('?bake=old', s), false); assert.equal(worldOn('', s), false); assert.equal(worldOn('?bake=x', store()), false); assert.equal(worldOn('?bake=new', { getItem() { throw new Error('無痕'); }, setItem() { throw new Error('無痕'); } }), true, '不給存也照網址');
   const sent = [], hear = [], scope = { postMessage: m => sent.push(m), addEventListener: (_, f) => hear.push(f) }, big = () => ({ type: 'MAP_MODELS', data: { buffer: Float32Array.from([...Array(2)].flatMap(() => [[0, 0, 0], [9, 0, 0], [0, 9, 0]].flatMap(p => [...p, 0, 0, 1, 0, 0, 1]))), infos: [{ filename: 'a', vertOffset: 0, vertCount: 6 }] } }); transferOwned(scope); scope.postMessage(big()); hear.forEach(f => f({ data: { type: 'G8L_BAKE', data: WORLD_PACK.wide } })); scope.postMessage(big()); assert.deepEqual(sent.map(m => m.data.vertices.length / 9), [3, 6]);
   const w = Object.fromEntries(WORLD_PACK.files.map((k, i) => [k, { file: `m.w4-${k}.bin`, sha256: `${i}`.repeat(64), bytes: 10 + i }])), entry = { file: 'm.png', sha256: 'f'.repeat(64), bytes: 99, world: { v: 4, ...w } }, ask = maps => bakeMedia('m', { enabled: () => true, fetch: async () => ({ ok: true, json: async () => ({ maps }) }) }), had = globalThis.localStorage;
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: store() }); try { globalThis.localStorage.setItem('g8l-bake2', 'old'); assert.equal((await ask({ m: entry })).length, 2, '關著：舊的那張'); globalThis.localStorage.setItem('g8l-bake2', 'new'); assert.deepEqual(await ask({ m: entry }), [{ url: BAKE_MANIFEST, bytes: null }, ...WORLD_PACK.files.map(k => ({ url: worldUrl(w[k]), bytes: w[k].bytes }))]); assert.equal((await ask({ m: { ...entry, world: null } })).length, 2, '沒有包的地圖照舊'); } finally { Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: had }); }
+  assert.equal((await ask({ m: entry })).length, 2, '關著：舊的那張'); Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: store() }); try { globalThis.localStorage.setItem('g8l-bake', 'new'); assert.deepEqual(await ask({ m: entry }), [{ url: BAKE_MANIFEST, bytes: null }, ...WORLD_PACK.files.map(k => ({ url: worldUrl(w[k]), bytes: w[k].bytes }))]); assert.equal((await ask({ m: { ...entry, world: null } })).length, 2, '沒有包的地圖照舊'); } finally { Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: had }); }
 });
 void test('清單那一欄：版本、四個檔都要對', () => {
   assert.equal(worldOf({ world: W }), W); assert.equal(worldOf(undefined), null); assert.equal(worldOf({}), null); assert.equal(worldOf({ world: { ...W, v: 3 } }), null);

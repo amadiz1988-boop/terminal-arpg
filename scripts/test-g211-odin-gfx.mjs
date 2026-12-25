@@ -366,7 +366,7 @@ void test('odin-gfx R5: 烘焙圖背景解碼（createImageBitmap，縮圖也由
       assert.equal(calls.some(c => c[0] === 'read'), false, '縮圖還沒讀：在下一個工作');
       await new Promise(res => setTimeout(res, 5));
       assert.deepEqual(calls.find(c => c[0] === 'draw'), ['draw', reject ? 'full' : 'small', 0, 0, GFX.cpuRes, GFX.cpuRes]);
-      assert.deepEqual(r.gfx.diagnostics().bake, { gain: 1.07, res: 2048, worldError: null }); // 新光影預設開，這張圖沒有包：照舊那張
+      assert.deepEqual(r.gfx.diagnostics().bake, { gain: 1.07, res: 2048 });
       assert.equal(calls.filter(c => c[0] === 'close').length, 2, 'both bitmaps released');
       r.gl.texImage2D = tex;
     }
