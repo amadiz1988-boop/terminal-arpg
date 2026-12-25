@@ -409,6 +409,7 @@
     "odin-drone-worker.mjs",
     "odin-drone-tour.mjs",
     "odin-hunt-stage.mjs",
+    "odin-key-glass.mjs",
     "odin-look.mjs",
     "odin-look-stage.mjs",
     "odin-gold-poring.mjs",
