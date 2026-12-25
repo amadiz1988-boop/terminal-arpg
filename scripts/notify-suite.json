@@ -855,6 +855,8 @@
     "scripts/test-g211-odin-fullscreen.mjs",
     "scripts/test-g211-odin-gfx-light.mjs",
     "scripts/test-g211-odin-gfx-rain.mjs",
+    "scripts/test-g211-odin-water.mjs",
+    "scripts/test-g211-odin-undersea.mjs",
     "scripts/test-g211-odin-gfx-rain-fill.mjs",
     "scripts/test-g211-entry-stall.mjs",
     "scripts/test-g211-odin-gfx-touch.mjs",
