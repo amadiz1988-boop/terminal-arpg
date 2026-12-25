@@ -1,8 +1,11 @@
 // G8L-211 NPC 主動打招呼（odin-town-greet.mjs）：假時鐘、假的城，照規格一條一條走
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import LINES from '../ops/ro-stack/dashboard/odin-greet-lines.mjs';
 import { FACES, GREET, createGreeter } from '../ops/ro-stack/dashboard/odin-town-greet.mjs';
+import { mountGreetBar } from '../ops/ro-stack/dashboard/odin-greet-bar.mjs';
+import { lookPixels, lookTone } from '../ops/ro-stack/dashboard/odin-look-picture.mjs';
 import { emotionById } from '../ops/ro-stack/dashboard/emotion-contract.mjs';
 
 const FRAME = 50;
@@ -74,7 +77,47 @@ void test('離開這座城、他被收掉：馬上結束，互動列也收掉', 
   const a = stage(); a.until('wait'); a.g.leave(); assert.equal(a.open, false); assert.equal(a.actors[0].guest, null); a.run(600000); assert.equal(a.g.diagnostics().asked, 1);
   const b = stage(); b.until('wait'); b.g.drop(b.actors[0]); assert.equal(b.open, false); assert.equal(b.actors[0].guest, null);
 });
-void test('台詞：15 位、每句十幾字以內、每種表情兩種反應、表情編號都是 RO 有的', () => {
-  assert.equal(Object.keys(LINES).length, 15); for (const id of FACES) assert.ok(emotionById(id));
+void test('台詞：64 位、每句十幾字以內、每種表情兩種反應、表情編號都是 RO 有的', () => {
+  assert.equal(Object.keys(LINES).length, 64); for (const id of FACES) assert.ok(emotionById(id));
   for (const [id, L] of Object.entries(LINES)) { assert.equal(L.re.length, 5); for (const text of [...L.hi, ...L.bye, ...L.re.flat().map(r => r[2])]) assert.ok(text.length > 0 && text.length <= 14, `${id} ${text}`); for (const pair of L.re) { assert.equal(pair.length, 2); assert.notDeepEqual(pair[0], pair[1]); for (const [face, act] of pair) assert.ok(emotionById(face) && ['show', 'hop', 'wave', 'spin', 'back', 'flee', 'still'].includes(act)); } }
+});
+
+test('各城的本地人：同款外觀站好幾位也各認各的（城:外觀:位置），台詞和名字到了那座城才抓、只抓一次；抓不到先當沒有，一分鐘後再試', async () => {
+  const { townLines } = await import('../ops/ro-stack/dashboard/odin-greet-bar.mjs'); const asked = []; let t = 0, down = false;
+  const find = townLines(async url => { asked.push(url); if (down) throw new Error('斷線'); return { 'geffen:101:111,48': { name: '甲' }, 'geffen:101:196,167': { name: '乙' } }; }, () => t), wait = () => new Promise(r => setTimeout(r, 0));
+  assert.equal(find('geffen:101:111,48'), null); await wait(); assert.equal(find('geffen:101:111,48').name, '甲'); assert.equal(find('geffen:101:196,167').name, '乙'); assert.equal(find('geffen:97:1,1'), null); assert.deepEqual(asked, ['/ro/data/town-locals/geffen.json']);
+  down = true; find('payon:98:1,1'); await wait(); find('payon:98:1,1'); assert.equal(asked.length, 2); t = 61000; down = false; find('payon:98:1,1'); assert.equal(asked.length, 3);
+});
+
+test('各城的本地人：每位的台詞和規格一致，人物表、舞台上的位置、台詞檔三邊對得上', () => {
+  const read = p => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8')), people = read('../ops/ro-stack/npc-chat-locals.json');
+  for (const map of new Set(people.map(p => p.town))) {
+    const lines = read(`../public/ro/data/town-locals/${map}.json`), here = people.filter(p => p.town === map), spots = read(`../public/ro/data/town-life/${map}.json`).cast.filter(c => c.local).map(c => `${map}:${c.id}:${c.at}`);
+    assert.deepEqual(Object.keys(lines).toSorted(), here.map(p => p.id).toSorted()); for (const p of here) { assert.ok(spots.includes(p.id), p.id); assert.equal(lines[p.id].name, p.name); }
+    for (const L of Object.values(lines)) { assert.equal(L.re.length, 5); for (const text of [...L.hi, ...L.bye, ...L.re.flat().map(r => r[2])]) assert.ok(text.length > 0 && text.length <= 14, text); }
+  }
+});
+void test('★本地人用「城:外觀:位置」認人：招呼開橫幅時給的是完整編號，和他自己的走路圖', () => {
+  const id = 'geffen:101:111,48', L = LINES[19009], q = { p: { c: { id: 101 }, who: id }, guest: null }; let t = 0, got = null; const pic = {};
+  const g = createGreeter({ lines: v => (v === id ? L : null), allowed: () => true, look: v => (v === q ? pic : null), bar: { open: (...a) => { got = a; }, close() {} }, walkable: () => true, now: () => t, roll: () => 0.4, people: () => [{ q, x: 108, y: 100, d: 8 }], busy: () => [], next: (v, after) => ({ x: 108, y: 100, d: 4, t: after + 9000 }), back: () => false, hero: () => [100, 100], emo() {}, say() {}, show() {} });
+  g.enter(); for (; t < 100000 && !got; t += FRAME) { g.frame(); if (q.guest) g.pose(q.guest, {}); }
+  assert.equal(got?.[0], id); assert.equal(got[2](), pic);
+});
+void test('★小人圖：照站姿的分層疊、左右翻面、第 0 色透明、四邊不留白；調色盤和點陣兩種存法結果一樣', () => {
+  const palette = new Uint8Array(1024); palette.set([10, 20, 200, 255], 4); palette.set([0, 200, 0, 255], 8);
+  const layer = (index, x, y, more) => ({ index, spr_type: 0, pos: [x, y], scale: [1, 1], is_mirror: 0, color: [1, 1, 1, 1], ...more }), act = { actions: [{ animations: [{ layers: [layer(0, 0, 0), layer(-1, 0, 0), layer(1, 0, -3, { is_mirror: 1 })] }] }] };
+  const frames = [{ type: 0, width: 4, height: 4, data: Uint8Array.from([0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0]) }, { type: 0, width: 2, height: 2, data: Uint8Array.from([2, 0, 2, 0]) }], p = lookPixels({ frames, palette, rgba_index: 2, old_rgba_index: 2 }, act);
+  assert.deepEqual([p.width, p.height], [2, 5]); const at = (x, y) => [...p.data.subarray((y * 2 + x) * 4, (y * 2 + x) * 4 + 4)];
+  assert.deepEqual([at(0, 0), at(1, 0), at(1, 1), at(1, 2), at(0, 3), at(1, 4)], [[0, 0, 0, 0], [0, 200, 0, 255], [0, 200, 0, 255], [0, 0, 0, 0], [10, 20, 200, 255], [10, 20, 200, 255]]);
+  const rgba = frames.map(f => ({ ...f, type: 1, data: Uint8Array.from([...f.data].flatMap(i => (i ? [...palette.subarray(i * 4, i * 4 + 4)] : [0, 0, 0, 0]))) })); assert.deepEqual(lookPixels({ frames: rgba, rgba_index: 0, old_rgba_index: 2 }, act), p);
+  assert.equal(lookPixels({ frames, palette }, { actions: [] }), null); assert.match(lookTone({ data: new Uint8ClampedArray(Array(100).fill([230, 180, 150, 255]).flat()) }), /^#/); assert.match(lookTone({ data: new Uint8ClampedArray(Array(100).fill([20, 40, 200, 255]).flat()) }), /^hsl\(2/);
+});
+void test('★橫幅列：本地人有人像用人像、沒有才用自己的小人、能聊天；原本就有人像的照舊；圖不在手上只有按鈕', () => {
+  const el = () => { const e = { kids: [], hidden: false, parentNode: null, setAttribute() {}, addEventListener() {}, classList: { add() {}, toggle() {} }, style: {}, append(...v) { for (const k of v) { if (k && typeof k === 'object') k.parentNode = e; e.kids.push(k); } }, contains: () => false }; return e; }, doc = { createElement: el, createTextNode: v => v, addEventListener() {}, removeEventListener() {} }, home = el(), calls = [], id = 'geffen:101:111,48';
+  const card = { show(v) { calls.push(v); if (!v.who && v.id !== 19009) return false; el().append(v.actions); return true; }, close() {} }, chat = { about: () => '伊索蕾', list: () => [1] };
+  const view = mountGreetBar({ attach() {}, allowed: () => true, send() {}, chat, card, layer: () => home, doc, sprites: () => Promise.reject(Error('沒圖')), locals: v => (v === id ? { name: '甲' } : null) });
+  view.open(id, '嗨', () => ({ color: '#123456', url: 'data:x' })); assert.equal(calls[0].name, '甲'); assert.deepEqual(calls[0].who, { name: '甲', color: '#123456', faces: { calm: 'data:x' }, big: { calm: 'data:x' } }); const talk = calls[0].actions.kids.at(-1); assert.equal(talk.hidden, false);
+  view.close(); view.open(19009, '嗨', () => assert.fail('有人像的不用小人')); assert.equal('who' in calls[1], false); view.close(); view.open(id, '嗨', () => null); assert.equal('who' in calls[2], false); assert.ok(home.kids.includes(calls[2].actions));
+  const row = (name, more) => ({ name, color: '#654321', faces: { calm: `${name}.webp`, happy: `${name}-h.webp` }, big: { calm: `${name}-b.webp` }, ...more }), pick = faces => { view.close(); card.faces = faces; view.open(id, '嗨', () => ({ color: '#123456', url: 'data:x' })); return calls.at(-1).who; };
+  assert.equal(pick({ 101: row('同款') }).faces.calm, 'data:x'); assert.deepEqual(pick({ 101: row('同款'), [id]: row('自己', { flip: true }) }), { ...row('自己', { flip: true }), name: '甲' }); // 只用自己的人像，不借同外觀別人的臉；名字永遠是他自己的
 });

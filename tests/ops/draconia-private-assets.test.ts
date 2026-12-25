@@ -82,7 +82,7 @@ it.each(added.map(row => [row.path, row] as const))('%s keeps login, private no-
   const req = {method: 'GET', headers: {}};
   await assert.rejects(handleAuctionAssetRequest(req, out(), null, name, root), error => typeof error === 'object' && error !== null && 'status' in error && error.status === 401);
   const response = out(); await handleAuctionAssetRequest(req, response, {id: 1}, name, root);
-  assert.equal(response.status, 200); assert.equal(response.headers['Cache-Control'], 'private, no-cache'); assert.equal(response.headers.ETag, `"${row.sha256}"`); assert.ok(response.body, 'successful asset response has a body'); assert.equal(response.body.length, row.bytes);
+  assert.equal(response.status, 200); assert.equal(response.headers['Cache-Control'], isSlimFilm(row) ? 'private, max-age=31536000, immutable' : 'private, no-cache', 'a film named by its own bytes is kept a year (G8L-211 C18); a plain name without ?v= validates'); assert.equal(response.headers.ETag, `"${row.sha256}"`); assert.ok(response.body, 'successful asset response has a body'); assert.equal(response.body.length, row.bytes);
   const cached = out(); await handleAuctionAssetRequest({method: 'GET', headers: {'if-none-match': `W/"${row.sha256}"`}}, cached, {id: 1}, name, root);
   assert.equal(cached.status, 304); assert.equal(cached.body, undefined);
   const range = out(); await handleAuctionAssetRequest({method: 'GET', headers: {range: 'bytes=0-31'}}, range, {id: 1}, name, root);

@@ -26,7 +26,7 @@ export const mobRaces = info => new Map((info?.monsters ?? []).filter(mob => mob
 
 // EntityManager / Entity：Legacy 的；load(map) -> Promise<map-info 物件>。
 export function installMobHpBar({ EntityManager, Entity, load, now = () => Date.now() }) {
-  let elite = null, races = null, current = null, few = true;
+  let elite = null, races = null, town = false, current = null, few = true;
   const fading = new WeakMap(); // life -> 開始淡出的時間
   const hidden = [];
   const isMob = entity => entity?.objecttype === Entity.TYPE_MOB;
@@ -53,7 +53,7 @@ export function installMobHpBar({ EntityManager, Entity, load, now = () => Date.
     try { return render.apply(this, args); } finally { for (const life of hidden) life.display = true; hidden.length = 0; }
   };
   function reset() {
-    elite = races = null; few = true;
+    elite = races = null; town = false; few = true;
     EntityManager.forEach(entity => { if (entity?.life && fading.delete(entity.life)) entity.life.canvas.style.opacity = ''; });
   }
   return {
@@ -62,10 +62,11 @@ export function installMobHpBar({ EntityManager, Entity, load, now = () => Date.
       if (name && name === current) return; // 同圖瞬移／重開：名單沿用（讀檔中的那次照常生效）
       reset(); current = name;
       if (!name) return;
-      Promise.resolve().then(() => load(name)).then(info => { if (current === name) { elite = eliteMobIds(info); races = mobRaces(info); } }, () => {});
+      Promise.resolve().then(() => load(name)).then(info => { if (current === name) { elite = eliteMobIds(info); races = mobRaces(info); town = info?.category === 'TOWN'; } }, () => {});
     },
     elite: job => elite?.has(Number(job)) === true, // 小王、首領（名單還沒到＝都不是）
     race: job => races?.get(Number(job)) ?? null, // 種族（小王、首領、名單還沒到＝null）
+    town: () => town, // 這張圖是城鎮（名單還沒到＝不是）
     state: () => ({ active: Boolean(elite), few }),
   };
 }

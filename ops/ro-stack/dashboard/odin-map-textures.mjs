@@ -49,7 +49,31 @@ export function packedTextures(scope, MapLoader, fetch = (...a) => globalThis.fe
   };
 }
 
-// ---- 主執行緒（接在 Map/Ground.js、Models.js）：整疊、整張一次上傳，不解碼、不經過畫布、不當場算縮小版
+// ---- 原廠的水面（12/26）：一種水 32 張循環小圖，原廠是 32 個 JPG 各抓、各解、各傳成沒壓縮的（Renderer/Map/Water.js:102），128×128 一組佔 2 MB、岩漿 256×256 一組 8 MB。
+// 這裡一種水一個檔（同上面的格式：一疊 32 層、ASTC 6×6、沒有縮小版，因為原廠沒有），佔 0.24／0.92 MB。每張地圖都用，不管它有沒有自己的貼圖包；裝置不收、?tex=old、沒做過的水種、抓不到：照舊抓那 32 張。
+export const WATERS = Object.freeze({ 0: ['821fe1885d17', 239340], 1: ['c34cd2f61518', 233646], 2: ['d78731d92052', 243105], 3: ['e9c6ca06103c', 239574], 4: ['2cfb5890b87c', 915136], 5: ['be37d3040806', 153658], 8: ['ea44c97697d5', 157581] }); // 水種（RSW 的 water.type）：[檔案 sha256 前 12 碼, 位元組]
+export const waterFile = (type, root) => (WATERS[type] ? { url: `${root}water-v${type}.bin?v=${WATERS[type][0]}`, bytes: WATERS[type][1] } : null);
+export function packedWater(scope, MapLoader, fetch = (...a) => globalThis.fetch(...a)) { // 接在 packedTextures 之前（要包在它裡面：它把圖集記在原本那份地面上，這裡往下傳的是抄一份的）
+  let root = null, seas = null, owed = null; const NONE = [], name = file => String(file).replace(/\.(rsw|gat)$/i, ''), { load, loadGroundTextures } = MapLoader.prototype;
+  scope.addEventListener?.('message', ({ data: m }) => {
+    if (m?.type === 'G8L_TEX') ({ root } = m.data); else if (m?.type === 'G8L_SEA') seas = m.data;
+    else if (m?.type === 'G8L_WATER') void (owed?.map === m.data ? owed.get() : Promise.resolve(null)).then(images => scope.postMessage({ uid: m.uid, arguments: [images] }, images?.bytes ? [images.bytes.buffer] : [])); // 要退回原廠水了（odin-sea.mjs lacking）
+  });
+  const get = async ({ url }) => { try { return readPack(await new Response((await fetch(url)).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()).pack; } catch (error) { console.warn('[odin] water pack:', error); return null; } };
+  const jpgs = (loader, type, done) => loadGroundTextures.call(loader, { water: { type } }, { textures: NONE, waterVertCount: 1 }, done); // 只抓那 32 張
+  const later = (map, type, file, Files) => ({ map, get: async () => (file && await get(file)) || new Promise(done => { jpgs(Object.assign(new MapLoader(), { requests: new Files(6) }), type, done); }) }); // 那時候這張圖的要檔佇列早關了，開一份新的。自己一個函式：留著的只有這四個值，不會把整張圖的地形資料一起留住
+  MapLoader.prototype.load = function loadSea(...args) { const map = name(args[0]); this.g8lSea = seas && Object.hasOwn(seas, map) ? map : null; return load.apply(this, args); };
+  MapLoader.prototype.loadGroundTextures = function loadWater(world, ground, callback) {
+    if (!ground.waterVertCount) return loadGroundTextures.call(this, world, ground, callback);
+    const { type } = world.water, file = root ? waterFile(type, root) : null, others = { ...ground, waterVertCount: 0 };
+    if (this.g8lSea) { owed = later(this.g8lSea, type, file, this.requests.constructor); return loadGroundTextures.call(this, world, others, (_, textures) => callback({ later: true }, textures)); } // 海面接手的圖（odin-sea.mjs）：先不抓，真的要退回時才來要
+    if (!file) return loadGroundTextures.call(this, world, ground, callback);
+    const water = get(file); // 和地面貼圖同時抓
+    loadGroundTextures.call(this, world, others, (_, textures) => { void water.then(pack => (pack ? callback(pack, textures) : jpgs(this, type, images => callback(images, textures)))); });
+  };
+}
+
+// ---- 主執行緒（接在 Map/Ground.js、Models.js、Water.js）：整疊、整張一次上傳，不解碼、不經過畫布、不當場算縮小版
 export function putSheet(gl, pack, sheet, layer = -1) { // layer < 0：整疊（TEXTURE_2D_ARRAY）；不然只拿那一層（TEXTURE_2D）。上傳到現在的貼圖格
   const s = pack.sheets[sheet], all = layer < 0, target = all ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, format = TEX.formats[pack.block], t = gl.createTexture(); gl.getExtension('WEBGL_compressed_texture_astc'); // 每個環境都要說一次才收
   gl.bindTexture(target, t); if (all) gl.texStorage3D(target, s.levels, format, s.w, s.h, s.n); else gl.texStorage2D(target, s.levels, format, s.w, s.h);

@@ -4334,8 +4334,8 @@
   "mobsAbsent": []
  },
  "client": {
-  "manifestSha256": "6b10eeef4d9deb534c2e7abb9d93c41e9aada5116b778038434bfa08b7f3149f",
-  "manifestRows": 490647
+  "manifestSha256": "9894670da9fc1b552bef250a9358d4d184aaeee84fc5f55c4ae10ea42fa42c22",
+  "manifestRows": 490749
  },
  "selectionSha256": "6bdf604011fb4b4f9f5b0e151b8ce6c3c981c25b477a473c19c019a54f97c9d6",
  "world": {
@@ -34915,6 +34915,57 @@
    19443,
    19444,
    19445,
+   19446,
+   19447,
+   19448,
+   19449,
+   19450,
+   19451,
+   19452,
+   19453,
+   19454,
+   19455,
+   19456,
+   19457,
+   19458,
+   19459,
+   19460,
+   19461,
+   19462,
+   19463,
+   19464,
+   19465,
+   19466,
+   19467,
+   19468,
+   19469,
+   19470,
+   19471,
+   19472,
+   19473,
+   19474,
+   19475,
+   19476,
+   19477,
+   19478,
+   19479,
+   19480,
+   19481,
+   19482,
+   19483,
+   19484,
+   19485,
+   19486,
+   19487,
+   19488,
+   19489,
+   19490,
+   19491,
+   19492,
+   19493,
+   19494,
+   19495,
+   19496,
    20353,
    20355,
    20357,
@@ -35286,6 +35337,8 @@
    "data/sprite/npc/4_f_06.spr",
    "data/sprite/npc/4_f_07.act",
    "data/sprite/npc/4_f_07.spr",
+   "data/sprite/npc/4_f_07_w.act",
+   "data/sprite/npc/4_f_07_w.spr",
    "data/sprite/npc/4_f_acolyte.act",
    "data/sprite/npc/4_f_acolyte.spr",
    "data/sprite/npc/4_f_across.act",
@@ -35314,10 +35367,14 @@
    "data/sprite/npc/4_f_berrytea.spr",
    "data/sprite/npc/4_f_brz_indian.act",
    "data/sprite/npc/4_f_brz_indian.spr",
+   "data/sprite/npc/4_f_brz_indian_w.act",
+   "data/sprite/npc/4_f_brz_indian_w.spr",
    "data/sprite/npc/4_f_brz_indold.act",
    "data/sprite/npc/4_f_brz_indold.spr",
    "data/sprite/npc/4_f_brz_woman.act",
    "data/sprite/npc/4_f_brz_woman.spr",
+   "data/sprite/npc/4_f_brz_woman_w.act",
+   "data/sprite/npc/4_f_brz_woman_w.spr",
    "data/sprite/npc/4_f_capegirl.act",
    "data/sprite/npc/4_f_capegirl.spr",
    "data/sprite/npc/4_f_cave1.act",
@@ -35334,12 +35391,16 @@
    "data/sprite/npc/4_f_chndoctor.spr",
    "data/sprite/npc/4_f_chndress1.act",
    "data/sprite/npc/4_f_chndress1.spr",
+   "data/sprite/npc/4_f_chndress1_w.act",
+   "data/sprite/npc/4_f_chndress1_w.spr",
    "data/sprite/npc/4_f_chndress2.act",
    "data/sprite/npc/4_f_chndress2.spr",
    "data/sprite/npc/4_f_chndress3.act",
    "data/sprite/npc/4_f_chndress3.spr",
    "data/sprite/npc/4_f_chnwoman.act",
    "data/sprite/npc/4_f_chnwoman.spr",
+   "data/sprite/npc/4_f_chnwoman_w.act",
+   "data/sprite/npc/4_f_chnwoman_w.spr",
    "data/sprite/npc/4_f_coatneis.act",
    "data/sprite/npc/4_f_coatneis.spr",
    "data/sprite/npc/4_f_cru.act",
@@ -35354,6 +35415,8 @@
    "data/sprite/npc/4_f_drkafra01.spr",
    "data/sprite/npc/4_f_dst_child.act",
    "data/sprite/npc/4_f_dst_child.spr",
+   "data/sprite/npc/4_f_dst_child_w.act",
+   "data/sprite/npc/4_f_dst_child_w.spr",
    "data/sprite/npc/4_f_dst_grand.act",
    "data/sprite/npc/4_f_dst_grand.spr",
    "data/sprite/npc/4_f_eden_master.act",
@@ -35364,6 +35427,8 @@
    "data/sprite/npc/4_f_einold.spr",
    "data/sprite/npc/4_f_einwoman.act",
    "data/sprite/npc/4_f_einwoman.spr",
+   "data/sprite/npc/4_f_einwoman_w.act",
+   "data/sprite/npc/4_f_einwoman_w.spr",
    "data/sprite/npc/4_f_elena.act",
    "data/sprite/npc/4_f_elena.spr",
    "data/sprite/npc/4_f_estloveloy.act",
@@ -35400,6 +35465,8 @@
    "data/sprite/npc/4_f_godemom.spr",
    "data/sprite/npc/4_f_gon.act",
    "data/sprite/npc/4_f_gon.spr",
+   "data/sprite/npc/4_f_gon_w.act",
+   "data/sprite/npc/4_f_gon_w.spr",
    "data/sprite/npc/4_f_guillotine.act",
    "data/sprite/npc/4_f_guillotine.spr",
    "data/sprite/npc/4_f_gunslinger.act",
@@ -35418,6 +35485,8 @@
    "data/sprite/npc/4_f_hunter_evil.spr",
    "data/sprite/npc/4_f_huwoman.act",
    "data/sprite/npc/4_f_huwoman.spr",
+   "data/sprite/npc/4_f_huwoman_w.act",
+   "data/sprite/npc/4_f_huwoman_w.spr",
    "data/sprite/npc/4_f_iris.act",
    "data/sprite/npc/4_f_iris.spr",
    "data/sprite/npc/4_f_iu.act",
@@ -35434,8 +35503,12 @@
    "data/sprite/npc/4_f_jpn.spr",
    "data/sprite/npc/4_f_jpn2.act",
    "data/sprite/npc/4_f_jpn2.spr",
+   "data/sprite/npc/4_f_jpn2_w.act",
+   "data/sprite/npc/4_f_jpn2_w.spr",
    "data/sprite/npc/4_f_jpnchibi.act",
    "data/sprite/npc/4_f_jpnchibi.spr",
+   "data/sprite/npc/4_f_jpnchibi_w.act",
+   "data/sprite/npc/4_f_jpnchibi_w.spr",
    "data/sprite/npc/4_f_jpnmu.act",
    "data/sprite/npc/4_f_jpnmu.spr",
    "data/sprite/npc/4_f_jpnoba.act",
@@ -35490,6 +35563,8 @@
    "data/sprite/npc/4_f_madame.spr",
    "data/sprite/npc/4_f_malaya.act",
    "data/sprite/npc/4_f_malaya.spr",
+   "data/sprite/npc/4_f_malaya_w.act",
+   "data/sprite/npc/4_f_malaya_w.spr",
    "data/sprite/npc/4_f_mask.act",
    "data/sprite/npc/4_f_mask.spr",
    "data/sprite/npc/4_f_mask1.act",
@@ -35554,6 +35629,8 @@
    "data/sprite/npc/4_f_runain.spr",
    "data/sprite/npc/4_f_ruschild.act",
    "data/sprite/npc/4_f_ruschild.spr",
+   "data/sprite/npc/4_f_ruschild_w.act",
+   "data/sprite/npc/4_f_ruschild_w.spr",
    "data/sprite/npc/4_f_rusgreen.act",
    "data/sprite/npc/4_f_rusgreen.spr",
    "data/sprite/npc/4_f_ruswoman1.act",
@@ -35592,18 +35669,24 @@
    "data/sprite/npc/4_f_thaiayo.spr",
    "data/sprite/npc/4_f_thaigirl.act",
    "data/sprite/npc/4_f_thaigirl.spr",
+   "data/sprite/npc/4_f_thaigirl_w.act",
+   "data/sprite/npc/4_f_thaigirl_w.spr",
    "data/sprite/npc/4_f_thaishaman.act",
    "data/sprite/npc/4_f_thaishaman.spr",
    "data/sprite/npc/4_f_trainee.act",
    "data/sprite/npc/4_f_trainee.spr",
    "data/sprite/npc/4_f_twgirl.act",
    "data/sprite/npc/4_f_twgirl.spr",
+   "data/sprite/npc/4_f_twgirl_w.act",
+   "data/sprite/npc/4_f_twgirl_w.spr",
    "data/sprite/npc/4_f_twgrandmom.act",
    "data/sprite/npc/4_f_twgrandmom.spr",
    "data/sprite/npc/4_f_twmaskgirl.act",
    "data/sprite/npc/4_f_twmaskgirl.spr",
    "data/sprite/npc/4_f_twmidwoman.act",
    "data/sprite/npc/4_f_twmidwoman.spr",
+   "data/sprite/npc/4_f_twmidwoman_w.act",
+   "data/sprite/npc/4_f_twmidwoman_w.spr",
    "data/sprite/npc/4_f_umgirl.act",
    "data/sprite/npc/4_f_umgirl.spr",
    "data/sprite/npc/4_f_umoldwoman.act",
@@ -35668,12 +35751,20 @@
    "data/sprite/npc/4_lgtscience.spr",
    "data/sprite/npc/4_m_01.act",
    "data/sprite/npc/4_m_01.spr",
+   "data/sprite/npc/4_m_01_w.act",
+   "data/sprite/npc/4_m_01_w.spr",
    "data/sprite/npc/4_m_02.act",
    "data/sprite/npc/4_m_02.spr",
+   "data/sprite/npc/4_m_02_w.act",
+   "data/sprite/npc/4_m_02_w.spr",
    "data/sprite/npc/4_m_03.act",
    "data/sprite/npc/4_m_03.spr",
+   "data/sprite/npc/4_m_03_w.act",
+   "data/sprite/npc/4_m_03_w.spr",
    "data/sprite/npc/4_m_04.act",
    "data/sprite/npc/4_m_04.spr",
+   "data/sprite/npc/4_m_04_w.act",
+   "data/sprite/npc/4_m_04_w.spr",
    "data/sprite/npc/4_m_05.act",
    "data/sprite/npc/4_m_05.spr",
    "data/sprite/npc/4_m_06.act",
@@ -35742,8 +35833,12 @@
    "data/sprite/npc/4_m_brz_indian.spr",
    "data/sprite/npc/4_m_brz_jaci.act",
    "data/sprite/npc/4_m_brz_jaci.spr",
+   "data/sprite/npc/4_m_brz_jaci_w.act",
+   "data/sprite/npc/4_m_brz_jaci_w.spr",
    "data/sprite/npc/4_m_brz_man1.act",
    "data/sprite/npc/4_m_brz_man1.spr",
+   "data/sprite/npc/4_m_brz_man1_w.act",
+   "data/sprite/npc/4_m_brz_man1_w.spr",
    "data/sprite/npc/4_m_brz_man2.act",
    "data/sprite/npc/4_m_brz_man2.spr",
    "data/sprite/npc/4_m_buddhist.act",
@@ -35778,6 +35873,8 @@
    "data/sprite/npc/4_m_chnmonk.spr",
    "data/sprite/npc/4_m_chnold.act",
    "data/sprite/npc/4_m_chnold.spr",
+   "data/sprite/npc/4_m_chnold_w.act",
+   "data/sprite/npc/4_m_chnold_w.spr",
    "data/sprite/npc/4_m_chnsoldier.act",
    "data/sprite/npc/4_m_chnsoldier.spr",
    "data/sprite/npc/4_m_cookie.act",
@@ -35806,16 +35903,26 @@
    "data/sprite/npc/4_m_desert.spr",
    "data/sprite/npc/4_m_dewboy.act",
    "data/sprite/npc/4_m_dewboy.spr",
+   "data/sprite/npc/4_m_dewboy_w.act",
+   "data/sprite/npc/4_m_dewboy_w.spr",
    "data/sprite/npc/4_m_dewgirl.act",
    "data/sprite/npc/4_m_dewgirl.spr",
+   "data/sprite/npc/4_m_dewgirl_w.act",
+   "data/sprite/npc/4_m_dewgirl_w.spr",
    "data/sprite/npc/4_m_dewman.act",
    "data/sprite/npc/4_m_dewman.spr",
+   "data/sprite/npc/4_m_dewman_w.act",
+   "data/sprite/npc/4_m_dewman_w.spr",
    "data/sprite/npc/4_m_dewoldman.act",
    "data/sprite/npc/4_m_dewoldman.spr",
+   "data/sprite/npc/4_m_dewoldman_w.act",
+   "data/sprite/npc/4_m_dewoldman_w.spr",
    "data/sprite/npc/4_m_dewoldwoman.act",
    "data/sprite/npc/4_m_dewoldwoman.spr",
    "data/sprite/npc/4_m_dewwoman.act",
    "data/sprite/npc/4_m_dewwoman.spr",
+   "data/sprite/npc/4_m_dewwoman_w.act",
+   "data/sprite/npc/4_m_dewwoman_w.spr",
    "data/sprite/npc/4_m_dewzatichief.act",
    "data/sprite/npc/4_m_dewzatichief.spr",
    "data/sprite/npc/4_m_dewzatiman.act",
@@ -35854,6 +35961,10 @@
    "data/sprite/npc/4_m_einman.spr",
    "data/sprite/npc/4_m_einman2.act",
    "data/sprite/npc/4_m_einman2.spr",
+   "data/sprite/npc/4_m_einman2_w.act",
+   "data/sprite/npc/4_m_einman2_w.spr",
+   "data/sprite/npc/4_m_einman_w.act",
+   "data/sprite/npc/4_m_einman_w.spr",
    "data/sprite/npc/4_m_einminer.act",
    "data/sprite/npc/4_m_einminer.spr",
    "data/sprite/npc/4_m_einold.act",
@@ -35916,6 +36027,8 @@
    "data/sprite/npc/4_m_heinrich.spr",
    "data/sprite/npc/4_m_huboy.act",
    "data/sprite/npc/4_m_huboy.spr",
+   "data/sprite/npc/4_m_huboy_w.act",
+   "data/sprite/npc/4_m_huboy_w.spr",
    "data/sprite/npc/4_m_hugranfa.act",
    "data/sprite/npc/4_m_hugranfa.spr",
    "data/sprite/npc/4_m_human_01.act",
@@ -35950,10 +36063,14 @@
    "data/sprite/npc/4_m_jpn2.spr",
    "data/sprite/npc/4_m_jpnchibi.act",
    "data/sprite/npc/4_m_jpnchibi.spr",
+   "data/sprite/npc/4_m_jpnchibi_w.act",
+   "data/sprite/npc/4_m_jpnchibi_w.spr",
    "data/sprite/npc/4_m_jpnoji.act",
    "data/sprite/npc/4_m_jpnoji.spr",
    "data/sprite/npc/4_m_jpnoji2.act",
    "data/sprite/npc/4_m_jpnoji2.spr",
+   "data/sprite/npc/4_m_jpnoji2_w.act",
+   "data/sprite/npc/4_m_jpnoji2_w.spr",
    "data/sprite/npc/4_m_kage_old.act",
    "data/sprite/npc/4_m_kage_old.spr",
    "data/sprite/npc/4_m_khboy.act",
@@ -35966,6 +36083,8 @@
    "data/sprite/npc/4_m_khman.spr",
    "data/sprite/npc/4_m_kid1.act",
    "data/sprite/npc/4_m_kid1.spr",
+   "data/sprite/npc/4_m_kid1_w.act",
+   "data/sprite/npc/4_m_kid1_w.spr",
    "data/sprite/npc/4_m_kid2.act",
    "data/sprite/npc/4_m_kid2.spr",
    "data/sprite/npc/4_m_knight_black.act",
@@ -35992,14 +36111,20 @@
    "data/sprite/npc/4_m_lgtguard2.spr",
    "data/sprite/npc/4_m_lgtman.act",
    "data/sprite/npc/4_m_lgtman.spr",
+   "data/sprite/npc/4_m_lgtman_w.act",
+   "data/sprite/npc/4_m_lgtman_w.spr",
    "data/sprite/npc/4_m_lgtpoor.act",
    "data/sprite/npc/4_m_lgtpoor.spr",
+   "data/sprite/npc/4_m_lgtpoor_w.act",
+   "data/sprite/npc/4_m_lgtpoor_w.spr",
    "data/sprite/npc/4_m_lieman.act",
    "data/sprite/npc/4_m_lieman.spr",
    "data/sprite/npc/4_m_lyingdog.act",
    "data/sprite/npc/4_m_lyingdog.spr",
    "data/sprite/npc/4_m_malaya.act",
    "data/sprite/npc/4_m_malaya.spr",
+   "data/sprite/npc/4_m_malaya_w.act",
+   "data/sprite/npc/4_m_malaya_w.spr",
    "data/sprite/npc/4_m_manager.act",
    "data/sprite/npc/4_m_manager.spr",
    "data/sprite/npc/4_m_mask.act",
@@ -36036,6 +36161,8 @@
    "data/sprite/npc/4_m_mocass2.spr",
    "data/sprite/npc/4_m_monk.act",
    "data/sprite/npc/4_m_monk.spr",
+   "data/sprite/npc/4_m_monk_w.act",
+   "data/sprite/npc/4_m_monk_w.spr",
    "data/sprite/npc/4_m_mut1.act",
    "data/sprite/npc/4_m_mut1.spr",
    "data/sprite/npc/4_m_mut2.act",
@@ -36074,6 +36201,8 @@
    "data/sprite/npc/4_m_orient01.spr",
    "data/sprite/npc/4_m_orient02.act",
    "data/sprite/npc/4_m_orient02.spr",
+   "data/sprite/npc/4_m_orient02_w.act",
+   "data/sprite/npc/4_m_orient02_w.spr",
    "data/sprite/npc/4_m_patient.act",
    "data/sprite/npc/4_m_patient.spr",
    "data/sprite/npc/4_m_pay_soldier.act",
@@ -36126,6 +36255,8 @@
    "data/sprite/npc/4_m_rekenber.spr",
    "data/sprite/npc/4_m_repair.act",
    "data/sprite/npc/4_m_repair.spr",
+   "data/sprite/npc/4_m_repair_w.act",
+   "data/sprite/npc/4_m_repair_w.spr",
    "data/sprite/npc/4_m_roel.act",
    "data/sprite/npc/4_m_roel.spr",
    "data/sprite/npc/4_m_rogue.act",
@@ -36142,16 +36273,24 @@
    "data/sprite/npc/4_m_rupert.spr",
    "data/sprite/npc/4_m_rusbald.act",
    "data/sprite/npc/4_m_rusbald.spr",
+   "data/sprite/npc/4_m_rusbald_w.act",
+   "data/sprite/npc/4_m_rusbald_w.spr",
    "data/sprite/npc/4_m_ruschild.act",
    "data/sprite/npc/4_m_ruschild.spr",
+   "data/sprite/npc/4_m_ruschild_w.act",
+   "data/sprite/npc/4_m_ruschild_w.spr",
    "data/sprite/npc/4_m_rusking.act",
    "data/sprite/npc/4_m_rusking.spr",
    "data/sprite/npc/4_m_rusknight.act",
    "data/sprite/npc/4_m_rusknight.spr",
    "data/sprite/npc/4_m_rusman1.act",
    "data/sprite/npc/4_m_rusman1.spr",
+   "data/sprite/npc/4_m_rusman1_w.act",
+   "data/sprite/npc/4_m_rusman1_w.spr",
    "data/sprite/npc/4_m_rusman2.act",
    "data/sprite/npc/4_m_rusman2.spr",
+   "data/sprite/npc/4_m_rusman2_w.act",
+   "data/sprite/npc/4_m_rusman2_w.spr",
    "data/sprite/npc/4_m_sage_a.act",
    "data/sprite/npc/4_m_sage_a.spr",
    "data/sprite/npc/4_m_sage_c.act",
@@ -36190,20 +36329,30 @@
    "data/sprite/npc/4_m_teleporter.spr",
    "data/sprite/npc/4_m_thaiayo.act",
    "data/sprite/npc/4_m_thaiayo.spr",
+   "data/sprite/npc/4_m_thaiayo_w.act",
+   "data/sprite/npc/4_m_thaiayo_w.spr",
    "data/sprite/npc/4_m_thaiold.act",
    "data/sprite/npc/4_m_thaiold.spr",
+   "data/sprite/npc/4_m_thaiold_w.act",
+   "data/sprite/npc/4_m_thaiold_w.spr",
    "data/sprite/npc/4_m_thaiongbak.act",
    "data/sprite/npc/4_m_thaiongbak.spr",
+   "data/sprite/npc/4_m_thaiongbak_w.act",
+   "data/sprite/npc/4_m_thaiongbak_w.spr",
    "data/sprite/npc/4_m_trainee.act",
    "data/sprite/npc/4_m_trainee.spr",
    "data/sprite/npc/4_m_tristan.act",
    "data/sprite/npc/4_m_tristan.spr",
    "data/sprite/npc/4_m_twboy.act",
    "data/sprite/npc/4_m_twboy.spr",
+   "data/sprite/npc/4_m_twboy_w.act",
+   "data/sprite/npc/4_m_twboy_w.spr",
    "data/sprite/npc/4_m_twmaskman.act",
    "data/sprite/npc/4_m_twmaskman.spr",
    "data/sprite/npc/4_m_twmidman.act",
    "data/sprite/npc/4_m_twmidman.spr",
+   "data/sprite/npc/4_m_twmidman_w.act",
+   "data/sprite/npc/4_m_twmidman_w.spr",
    "data/sprite/npc/4_m_twoldman.act",
    "data/sprite/npc/4_m_twoldman.spr",
    "data/sprite/npc/4_m_twteaman.act",
@@ -36214,8 +36363,12 @@
    "data/sprite/npc/4_m_umdancekid.spr",
    "data/sprite/npc/4_m_umdancekid2.act",
    "data/sprite/npc/4_m_umdancekid2.spr",
+   "data/sprite/npc/4_m_umdancekid_w.act",
+   "data/sprite/npc/4_m_umdancekid_w.spr",
    "data/sprite/npc/4_m_umkid.act",
    "data/sprite/npc/4_m_umkid.spr",
+   "data/sprite/npc/4_m_umkid_w.act",
+   "data/sprite/npc/4_m_umkid_w.spr",
    "data/sprite/npc/4_m_umoldman.act",
    "data/sprite/npc/4_m_umoldman.spr",
    "data/sprite/npc/4_m_umsoldier.act",
@@ -162233,6 +162386,57 @@
     "19443": "tw_00294_walk",
     "19444": "tw_04606_walk",
     "19445": "tw_04385_walk",
+    "19446": "4_f_twgirl_w",
+    "19447": "4_m_twboy_w",
+    "19448": "4_m_orient02_w",
+    "19449": "4_f_twmidwoman_w",
+    "19450": "4_m_twmidman_w",
+    "19451": "4_m_chnold_w",
+    "19452": "4_f_chndress1_w",
+    "19453": "4_f_chnwoman_w",
+    "19454": "4_m_huboy_w",
+    "19455": "4_m_thaiold_w",
+    "19456": "4_m_thaiongbak_w",
+    "19457": "4_m_thaiayo_w",
+    "19458": "4_f_thaigirl_w",
+    "19459": "4_m_einman_w",
+    "19460": "4_f_einwoman_w",
+    "19461": "4_m_einman2_w",
+    "19462": "4_m_03_w",
+    "19463": "4_m_repair_w",
+    "19464": "4_m_rusman2_w",
+    "19465": "4_m_ruschild_w",
+    "19466": "4_m_rusbald_w",
+    "19467": "4_m_rusman1_w",
+    "19468": "4_f_ruschild_w",
+    "19469": "4_m_kid1_w",
+    "19470": "4_f_huwoman_w",
+    "19471": "4_f_brz_woman_w",
+    "19472": "4_m_brz_man1_w",
+    "19473": "4_f_brz_indian_w",
+    "19474": "4_m_dewboy_w",
+    "19475": "4_f_dst_child_w",
+    "19476": "4_m_brz_jaci_w",
+    "19477": "4_m_lgtman_w",
+    "19478": "4_m_lgtpoor_w",
+    "19479": "4_f_gon_w",
+    "19480": "4_m_02_w",
+    "19481": "4_f_07_w",
+    "19482": "4_m_04_w",
+    "19483": "4_m_dewgirl_w",
+    "19484": "4_m_dewwoman_w",
+    "19485": "4_m_dewman_w",
+    "19486": "4_m_dewoldman_w",
+    "19487": "4_m_umkid_w",
+    "19488": "4_m_umdancekid_w",
+    "19489": "4_m_monk_w",
+    "19490": "4_m_jpnoji2_w",
+    "19491": "4_m_jpnchibi_w",
+    "19492": "4_f_jpnchibi_w",
+    "19493": "4_f_jpn2_w",
+    "19494": "4_m_01_w",
+    "19495": "4_m_malaya_w",
+    "19496": "4_f_malaya_w",
     "20695": "tw_2100044",
     "20736": "tw_2100038",
     "20738": "tw_2100187",
@@ -171039,10 +171243,10 @@
   ]
  },
  "runtimeDir": "public/ro/client/rbl",
- "treeSha256": "1bec9a35a20602f5d3e9d8e1a5982a5638a88cc244a4737c67eccad10e7eff94",
- "fileCount": 109376,
- "objectCount": 77824,
- "totalBytes": 10095293964,
+ "treeSha256": "17915c20bc51e910fb8e197c6f81bd5eb146a77c8e6409a7eea28626ab474e05",
+ "fileCount": 109478,
+ "objectCount": 77926,
+ "totalBytes": 10103685540,
  "missing": [],
  "files": [
   {
@@ -268608,6 +268812,20 @@
    "sha256": "f9b74f22ddb779beaf96cab7a48409453e6d91f8c2d82e54e4fd9ba637bca037"
   },
   {
+   "key": "data/sprite/npc/4_f_07_w.act",
+   "path": "data/sprite/npc/4_f_07_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "49aa732b8592f1f4fb003f228b7c1c0407c1132176a46f6d0049451b0e785a68"
+  },
+  {
+   "key": "data/sprite/npc/4_f_07_w.spr",
+   "path": "data/sprite/npc/4_f_07_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 41551,
+   "sha256": "edb344892af483b5205b55f19ff2295c7e5682ae7f726085445e8d119bdf0167"
+  },
+  {
    "key": "data/sprite/npc/4_f_acolyte.act",
    "path": "data\\sprite\\npc\\4_f_acolyte.act",
    "source": "data0.grf",
@@ -268804,6 +269022,20 @@
    "sha256": "823176020382a0ee60d729cbd1e9c72f214871d04f17e317ee84704b5863a2b2"
   },
   {
+   "key": "data/sprite/npc/4_f_brz_indian_w.act",
+   "path": "data/sprite/npc/4_f_brz_indian_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "b5f8b90cf4b7f0f2b3f421b981665fe3e8070d60879aa1693fa37ce8a53b7efe"
+  },
+  {
+   "key": "data/sprite/npc/4_f_brz_indian_w.spr",
+   "path": "data/sprite/npc/4_f_brz_indian_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 36550,
+   "sha256": "e9f72193ea043ad5485c88d4a49d5d7f7aea376b5886b025154125ca567f1c9c"
+  },
+  {
    "key": "data/sprite/npc/4_f_brz_indold.act",
    "path": "data\\sprite\\npc\\4_f_brz_indold.act",
    "source": "data0.grf",
@@ -268830,6 +269062,20 @@
    "source": "data0.grf",
    "bytes": 6198,
    "sha256": "a9b4e0292f12b7c60474503f70e2564fbf322bf5b39f34b7dab15e680b006db3"
+  },
+  {
+   "key": "data/sprite/npc/4_f_brz_woman_w.act",
+   "path": "data/sprite/npc/4_f_brz_woman_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "ca60023238f363da4fb83f0e4837c284313c8392ebae193799742823868490c3"
+  },
+  {
+   "key": "data/sprite/npc/4_f_brz_woman_w.spr",
+   "path": "data/sprite/npc/4_f_brz_woman_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 47707,
+   "sha256": "9657fe11c777957d5761269520d939468fb2691f579db97eb038395723d07681"
   },
   {
    "key": "data/sprite/npc/4_f_capegirl.act",
@@ -268944,6 +269190,20 @@
    "sha256": "6231bc1a485093fd9171f1fd18459ee6b5e2ce0a1820884f8c2acba5b9a064b2"
   },
   {
+   "key": "data/sprite/npc/4_f_chndress1_w.act",
+   "path": "data/sprite/npc/4_f_chndress1_w.act",
+   "source": "tw-dec2026",
+   "bytes": 12820,
+   "sha256": "b8e1d1696c94c6351551febbbd1a2ebf09a8d3b8deaab15b8cfc98a32d224ff9"
+  },
+  {
+   "key": "data/sprite/npc/4_f_chndress1_w.spr",
+   "path": "data/sprite/npc/4_f_chndress1_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 77134,
+   "sha256": "3799b5e9911171d2e3a66c239bd9516d48064f5a44c7502f2fbcf254a23d9728"
+  },
+  {
    "key": "data/sprite/npc/4_f_chndress2.act",
    "path": "data\\sprite\\npc\\4_f_chndress2.act",
    "source": "data0.grf",
@@ -268984,6 +269244,20 @@
    "source": "data0.grf",
    "bytes": 26639,
    "sha256": "d7c30fb0b3e261820be3e229fe65f759253b1bf0be8550859b11dc016f193b03"
+  },
+  {
+   "key": "data/sprite/npc/4_f_chnwoman_w.act",
+   "path": "data/sprite/npc/4_f_chnwoman_w.act",
+   "source": "tw-dec2026",
+   "bytes": 14932,
+   "sha256": "cd4d6ebb0cc91b972bd3627e0c200ad3919a60542aac4f4ad780063358aaeae7"
+  },
+  {
+   "key": "data/sprite/npc/4_f_chnwoman_w.spr",
+   "path": "data/sprite/npc/4_f_chnwoman_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 60628,
+   "sha256": "d42d4a2eb6575571a96b3989bff32ea46f65b16c867452c69aabb525f9f2dd5b"
   },
   {
    "key": "data/sprite/npc/4_f_coatneis.act",
@@ -269084,6 +269358,20 @@
    "sha256": "e1749404f53962f524e3a54efaae2a1b36f3c7cc47639ddcd82b46cc9e8919b1"
   },
   {
+   "key": "data/sprite/npc/4_f_dst_child_w.act",
+   "path": "data/sprite/npc/4_f_dst_child_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "351315129063bb180635fbdbd063e98a663e45dde4a9f3c3425e4514b6f95170"
+  },
+  {
+   "key": "data/sprite/npc/4_f_dst_child_w.spr",
+   "path": "data/sprite/npc/4_f_dst_child_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 35931,
+   "sha256": "927a49c60e661fbe70c553327484e44e4e4c653e5c2680a2dd8127b5418db4f8"
+  },
+  {
    "key": "data/sprite/npc/4_f_dst_grand.act",
    "path": "data\\sprite\\npc\\4_f_dst_grand.act",
    "source": "data0.grf",
@@ -269152,6 +269440,20 @@
    "source": "data0.grf",
    "bytes": 6446,
    "sha256": "27c798001536cb9fced73abd96f0abce6ba5383a03c09cf2176cf4387ff5a67a"
+  },
+  {
+   "key": "data/sprite/npc/4_f_einwoman_w.act",
+   "path": "data/sprite/npc/4_f_einwoman_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "236a63cb539bd7e97c1fdac5532a29f8124fa66509d34752bdf06252c32e8ee1"
+  },
+  {
+   "key": "data/sprite/npc/4_f_einwoman_w.spr",
+   "path": "data/sprite/npc/4_f_einwoman_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 49457,
+   "sha256": "1c7d18622b4e89690c043c99436fa2dfb51a7d6deedd798e5f275ecc3389eb53"
   },
   {
    "key": "data/sprite/npc/4_f_elena.act",
@@ -269406,6 +269708,20 @@
    "sha256": "42b6f00e238662d0a28be3c793268edcb61bc80c61967e6dccc4d34c6d66c257"
   },
   {
+   "key": "data/sprite/npc/4_f_gon_w.act",
+   "path": "data/sprite/npc/4_f_gon_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "e129805e7a1db875191b727650bf457fc6b30a1b6008dea46169dbb2f4d574d6"
+  },
+  {
+   "key": "data/sprite/npc/4_f_gon_w.spr",
+   "path": "data/sprite/npc/4_f_gon_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 41846,
+   "sha256": "dc1b5ac10a1dbc5a081d0d5782cc045af4e7c621108b51f3c5bad9a1cf3a00fd"
+  },
+  {
    "key": "data/sprite/npc/4_f_guillotine.act",
    "path": "data\\sprite\\npc\\4_f_guillotine.act",
    "source": "data0.grf",
@@ -269532,6 +269848,20 @@
    "sha256": "1e06f477dfd337423a7bcabe86af77e4bef16b0c8d7e9ccaea924ca1b3423a3d"
   },
   {
+   "key": "data/sprite/npc/4_f_huwoman_w.act",
+   "path": "data/sprite/npc/4_f_huwoman_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "7960605ac91b647a54fbb7d8671bc82d19f1912a3815196fe63cbecbc5d5a7be"
+  },
+  {
+   "key": "data/sprite/npc/4_f_huwoman_w.spr",
+   "path": "data/sprite/npc/4_f_huwoman_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 40355,
+   "sha256": "6d964ca51b8e72ef6c6645f7760ce02cdaf07fc0a367c1c5238f840ce77c89f6"
+  },
+  {
    "key": "data/sprite/npc/4_f_iris.act",
    "path": "data\\sprite\\npc\\4_f_iris.act",
    "source": "data0.grf",
@@ -269644,6 +269974,20 @@
    "sha256": "d1b75be86f5d96ef79f749cd7f10a5344de42ef1743ef141e1334aca9ef55582"
   },
   {
+   "key": "data/sprite/npc/4_f_jpn2_w.act",
+   "path": "data/sprite/npc/4_f_jpn2_w.act",
+   "source": "tw-dec2026",
+   "bytes": 19860,
+   "sha256": "21d6196311ffe2835431c980d5f844a5551c403e998b16fb7ba28a14bdedf7f3"
+  },
+  {
+   "key": "data/sprite/npc/4_f_jpn2_w.spr",
+   "path": "data/sprite/npc/4_f_jpn2_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 77495,
+   "sha256": "729ab69bd48edbec8e4e193fe336c226f4768d6d7c651b76f9f5c303df0d64ae"
+  },
+  {
    "key": "data/sprite/npc/4_f_jpnchibi.act",
    "path": "data\\sprite\\npc\\4_f_jpnchibi.act",
    "source": "data0.grf",
@@ -269656,6 +270000,20 @@
    "source": "data0.grf",
    "bytes": 21487,
    "sha256": "5bbd90d4d7970841cf51e512fdf09b9f762a10c7b6c74f4a9d3dff2a24428307"
+  },
+  {
+   "key": "data/sprite/npc/4_f_jpnchibi_w.act",
+   "path": "data/sprite/npc/4_f_jpnchibi_w.act",
+   "source": "tw-dec2026",
+   "bytes": 15636,
+   "sha256": "70411dd3fe08c621e63f51e3d5496044096e40ca345b832d44f314f6587a5521"
+  },
+  {
+   "key": "data/sprite/npc/4_f_jpnchibi_w.spr",
+   "path": "data/sprite/npc/4_f_jpnchibi_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 48100,
+   "sha256": "e6b5345955ca65ad6038626f92a197f31b781fcb09b71fcab5345ed3cab5df7f"
   },
   {
    "key": "data/sprite/npc/4_f_jpnmu.act",
@@ -270034,6 +270392,20 @@
    "source": "data0.grf",
    "bytes": 3468,
    "sha256": "696dd05e4d1c1d7273639087d695fad6f22386702d0726242388171215b83c95"
+  },
+  {
+   "key": "data/sprite/npc/4_f_malaya_w.act",
+   "path": "data/sprite/npc/4_f_malaya_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "eb89191dda7beff59bacc6f9c0cad3528fcffa2cdefba44a1e39689c252d77f4"
+  },
+  {
+   "key": "data/sprite/npc/4_f_malaya_w.spr",
+   "path": "data/sprite/npc/4_f_malaya_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 44905,
+   "sha256": "9645646bcda14e97ba5e74620e000a2c457c97d1eb33180a6826f8270090eae1"
   },
   {
    "key": "data/sprite/npc/4_f_mask.act",
@@ -270484,6 +270856,20 @@
    "sha256": "2a1ab18259c8fdb25c201e8a44cd66239ff2542f9fedb2319e31a4eddc2e005e"
   },
   {
+   "key": "data/sprite/npc/4_f_ruschild_w.act",
+   "path": "data/sprite/npc/4_f_ruschild_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "e76f6e09869b3f1f6b29af670c7107291b2e5e534f1bd584f17917d1254460c8"
+  },
+  {
+   "key": "data/sprite/npc/4_f_ruschild_w.spr",
+   "path": "data/sprite/npc/4_f_ruschild_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 36332,
+   "sha256": "553828fef93e7f6b807d67534fa0687bc37f048865b61181cba98fa4851b8d8a"
+  },
+  {
    "key": "data/sprite/npc/4_f_rusgreen.act",
    "path": "data\\sprite\\npc\\4_f_rusgreen.act",
    "source": "data0.grf",
@@ -270750,6 +271136,20 @@
    "sha256": "6b761b96202547484367caad4c2f137192daa89ff8e4749c07774f24cc0ff940"
   },
   {
+   "key": "data/sprite/npc/4_f_thaigirl_w.act",
+   "path": "data/sprite/npc/4_f_thaigirl_w.act",
+   "source": "tw-dec2026",
+   "bytes": 12820,
+   "sha256": "0540ce5a44008b9e8766536cce3e3df05b6bcb585c47cb02f2591d88e47d25d6"
+  },
+  {
+   "key": "data/sprite/npc/4_f_thaigirl_w.spr",
+   "path": "data/sprite/npc/4_f_thaigirl_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 80217,
+   "sha256": "f61cf832dfe6a3ce82ce73c0fabf8e8690302925c980426a6cb92fc60ed34516"
+  },
+  {
    "key": "data/sprite/npc/4_f_thaishaman.act",
    "path": "data\\sprite\\npc\\4_f_thaishaman.act",
    "source": "data0.grf",
@@ -270792,6 +271192,20 @@
    "sha256": "b80f830276f27179b8b3011b3055646f1d3315383d79b41bcfc1b80d70cb3333"
   },
   {
+   "key": "data/sprite/npc/4_f_twgirl_w.act",
+   "path": "data/sprite/npc/4_f_twgirl_w.act",
+   "source": "tw-dec2026",
+   "bytes": 39572,
+   "sha256": "7920cc452cbbcbc0984df15985fd2ada7647dc8868d951dcab13e2cc734f792f"
+  },
+  {
+   "key": "data/sprite/npc/4_f_twgirl_w.spr",
+   "path": "data/sprite/npc/4_f_twgirl_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 62903,
+   "sha256": "10eac892e706befef537bedd2f1b16aabd8099026b5e583978910d19af70ad66"
+  },
+  {
    "key": "data/sprite/npc/4_f_twgrandmom.act",
    "path": "data\\sprite\\npc\\4_f_twgrandmom.act",
    "source": "data0.grf",
@@ -270832,6 +271246,20 @@
    "source": "data0.grf",
    "bytes": 24481,
    "sha256": "c82c7e9d04422e11ac1c5d455e55b13ba2104070446daa96077ad04bf83fdb9d"
+  },
+  {
+   "key": "data/sprite/npc/4_f_twmidwoman_w.act",
+   "path": "data/sprite/npc/4_f_twmidwoman_w.act",
+   "source": "tw-dec2026",
+   "bytes": 31124,
+   "sha256": "fd0a0df36c16beac1f063ec99ea26c846dedb41b15ba947269484981c66841ca"
+  },
+  {
+   "key": "data/sprite/npc/4_f_twmidwoman_w.spr",
+   "path": "data/sprite/npc/4_f_twmidwoman_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 62489,
+   "sha256": "424d4b6d5c140ef0b945955f85193e3bdc1d85544a76d0106f7dbc95d39ab7d6"
   },
   {
    "key": "data/sprite/npc/4_f_umgirl.act",
@@ -271282,6 +271710,20 @@
    "sha256": "6e18dda42a40b8895120428c7b8101baa655d9f1152d1a2556d91c99c8e2320f"
   },
   {
+   "key": "data/sprite/npc/4_m_01_w.act",
+   "path": "data/sprite/npc/4_m_01_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "265a0d207204fc12cfa68d570e03f3ba09780edc1163876410314f2860a76855"
+  },
+  {
+   "key": "data/sprite/npc/4_m_01_w.spr",
+   "path": "data/sprite/npc/4_m_01_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 40361,
+   "sha256": "460e702d08c47e0c8316aaf0d0008f1124e5d91541720a429fd2f56fe295ab4d"
+  },
+  {
    "key": "data/sprite/npc/4_m_02.act",
    "path": "data\\sprite\\npc\\4_m_02.act",
    "source": "data0.grf",
@@ -271294,6 +271736,20 @@
    "source": "data0.grf",
    "bytes": 5288,
    "sha256": "08f10153f730e923bc1ff3582c1604a334da6bbf009634dcdbbb5141f08d8bc5"
+  },
+  {
+   "key": "data/sprite/npc/4_m_02_w.act",
+   "path": "data/sprite/npc/4_m_02_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "75d8ee3f5ca8a94ced829cfeb2fe76b37a2b307725553b7fdb0604cb34c7074f"
+  },
+  {
+   "key": "data/sprite/npc/4_m_02_w.spr",
+   "path": "data/sprite/npc/4_m_02_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 39071,
+   "sha256": "55f8ca6be168706def6d078752f2ed97c85c89c652e3528819799d053faccddd"
   },
   {
    "key": "data/sprite/npc/4_m_03.act",
@@ -271310,6 +271766,20 @@
    "sha256": "328af4c2e967296d9201cfa31a0f91f5fbd896ea0db11af2d165bd330b3e226b"
   },
   {
+   "key": "data/sprite/npc/4_m_03_w.act",
+   "path": "data/sprite/npc/4_m_03_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "7d270f4b8aaecda12796854ef80a8b93e2b465b13ea12268e7270238931dee36"
+  },
+  {
+   "key": "data/sprite/npc/4_m_03_w.spr",
+   "path": "data/sprite/npc/4_m_03_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 42734,
+   "sha256": "b5e6c51e13c1455fd2364d8a3efa943a2906a7023b1274a50bba03a8ae80f7c3"
+  },
+  {
    "key": "data/sprite/npc/4_m_04.act",
    "path": "data\\sprite\\npc\\4_m_04.act",
    "source": "data0.grf",
@@ -271322,6 +271792,20 @@
    "source": "data0.grf",
    "bytes": 5533,
    "sha256": "ddd559bc752f0645ee001135372f33d74764e4aa78a41169293b71b73148a954"
+  },
+  {
+   "key": "data/sprite/npc/4_m_04_w.act",
+   "path": "data/sprite/npc/4_m_04_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "1a690420e5cc17ed7ef262b298f9abd753ad5e7b0747c1103032e73082af9a45"
+  },
+  {
+   "key": "data/sprite/npc/4_m_04_w.spr",
+   "path": "data/sprite/npc/4_m_04_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 41492,
+   "sha256": "c3112720016cf66b80dd9a0c95377c1f17626e05c0d0909919cfb0688f782b3a"
   },
   {
    "key": "data/sprite/npc/4_m_05.act",
@@ -271800,6 +272284,20 @@
    "sha256": "d9f782f28388089d8d88af0490074a85e969974856927ecf58d9a920316d7bc0"
   },
   {
+   "key": "data/sprite/npc/4_m_brz_jaci_w.act",
+   "path": "data/sprite/npc/4_m_brz_jaci_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "c689a789258dc2e7a453da2c11925c6b348cbaebfe9c3cee2f3b01d455f2d270"
+  },
+  {
+   "key": "data/sprite/npc/4_m_brz_jaci_w.spr",
+   "path": "data/sprite/npc/4_m_brz_jaci_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 43284,
+   "sha256": "e919e0af2db22249add83e6a75e252a98bf6b6d767817f5118f4430dfee30401"
+  },
+  {
    "key": "data/sprite/npc/4_m_brz_man1.act",
    "path": "data\\sprite\\npc\\4_m_brz_man1.act",
    "source": "data0.grf",
@@ -271812,6 +272310,20 @@
    "source": "data0.grf",
    "bytes": 5957,
    "sha256": "fc86761d829631ff91e5600e3b494d5f940b145479cb4f36ae1dfb0975cd70d7"
+  },
+  {
+   "key": "data/sprite/npc/4_m_brz_man1_w.act",
+   "path": "data/sprite/npc/4_m_brz_man1_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "543a6534529c78e6d367eec3c042169f715fb9a9cdc76c6d9c2c63ab9ebb0468"
+  },
+  {
+   "key": "data/sprite/npc/4_m_brz_man1_w.spr",
+   "path": "data/sprite/npc/4_m_brz_man1_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 44985,
+   "sha256": "7b00b983a956da08437933654536caf5d211aa932a986bd4354d64e843ee685e"
   },
   {
    "key": "data/sprite/npc/4_m_brz_man2.act",
@@ -272052,6 +272564,20 @@
    "sha256": "c18e6885445512bf05a99613953d8b8ec324850503183ed4da343305e5b130f1"
   },
   {
+   "key": "data/sprite/npc/4_m_chnold_w.act",
+   "path": "data/sprite/npc/4_m_chnold_w.act",
+   "source": "tw-dec2026",
+   "bytes": 17044,
+   "sha256": "e3d064359cdd36f53527e7fa90288524cc6884f669df0443d4e5eab26bf4d393"
+  },
+  {
+   "key": "data/sprite/npc/4_m_chnold_w.spr",
+   "path": "data/sprite/npc/4_m_chnold_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 54405,
+   "sha256": "82ca80f99e435e2c1d2d74306b1f98d434ea7d41f2028d9eee66701aab5a4ecd"
+  },
+  {
    "key": "data/sprite/npc/4_m_chnsoldier.act",
    "path": "data\\sprite\\npc\\4_m_chnsoldier.act",
    "source": "data0.grf",
@@ -272248,6 +272774,20 @@
    "sha256": "5d6bf9bd07dce338dbc56ad5304a0d0d7923bfdf1159b356d5f1aca921a15035"
   },
   {
+   "key": "data/sprite/npc/4_m_dewboy_w.act",
+   "path": "data/sprite/npc/4_m_dewboy_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "28dc5079abd759bdbc1039a87b93c3d57d9d68df978b4bed1686b1367d002df2"
+  },
+  {
+   "key": "data/sprite/npc/4_m_dewboy_w.spr",
+   "path": "data/sprite/npc/4_m_dewboy_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 32708,
+   "sha256": "4f7402394df2108404330f0201ce3517fab7a053325f1296d8012321787afa08"
+  },
+  {
    "key": "data/sprite/npc/4_m_dewgirl.act",
    "path": "data\\sprite\\npc\\4_m_dewgirl.act",
    "source": "data0.grf",
@@ -272260,6 +272800,20 @@
    "source": "data0.grf",
    "bytes": 4661,
    "sha256": "32bb0bbfbb117f3167a45943aa40d31617a0edc5c1f62a7d274cf61749f6c89d"
+  },
+  {
+   "key": "data/sprite/npc/4_m_dewgirl_w.act",
+   "path": "data/sprite/npc/4_m_dewgirl_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "96274ece2c0f1f871b45a47ecf043f4cb0ebf01492b0b09d70c9f64509456eaf"
+  },
+  {
+   "key": "data/sprite/npc/4_m_dewgirl_w.spr",
+   "path": "data/sprite/npc/4_m_dewgirl_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 33417,
+   "sha256": "532da4b5639e457eee3b7a6c4da2d7d13c76969ebeaead846b0eb23c65e0d4a5"
   },
   {
    "key": "data/sprite/npc/4_m_dewman.act",
@@ -272276,6 +272830,20 @@
    "sha256": "30d1f6bae5cc6d5076d8733f1cb06fbba5f1dd6d55a492962b3b9edea81d1e8d"
   },
   {
+   "key": "data/sprite/npc/4_m_dewman_w.act",
+   "path": "data/sprite/npc/4_m_dewman_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "e55699a9f3ca36119e7c9c3c4f0a26cf8a3673d296d3951827cf9821a8f8c920"
+  },
+  {
+   "key": "data/sprite/npc/4_m_dewman_w.spr",
+   "path": "data/sprite/npc/4_m_dewman_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 41983,
+   "sha256": "8552f92b29d5215fc106a124447f722b9609c0af7c2beac5cd75de3a091aa177"
+  },
+  {
    "key": "data/sprite/npc/4_m_dewoldman.act",
    "path": "data\\sprite\\npc\\4_m_dewoldman.act",
    "source": "data0.grf",
@@ -272288,6 +272856,20 @@
    "source": "data0.grf",
    "bytes": 5262,
    "sha256": "48b8730cb57562d76ed2a1c05a18c57048bd0294d13b51fac2e13e886b06fdcd"
+  },
+  {
+   "key": "data/sprite/npc/4_m_dewoldman_w.act",
+   "path": "data/sprite/npc/4_m_dewoldman_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "3cc4b6588dbb0aa25c8c6d9a181e55bea56b15aaf67be4205ea2318240bd9c79"
+  },
+  {
+   "key": "data/sprite/npc/4_m_dewoldman_w.spr",
+   "path": "data/sprite/npc/4_m_dewoldman_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 38950,
+   "sha256": "4afa6ca4cb42fa0c4db96d571975ebed6b7562054823bc3afbf6fd085932ecd9"
   },
   {
    "key": "data/sprite/npc/4_m_dewoldwoman.act",
@@ -272316,6 +272898,20 @@
    "source": "data0.grf",
    "bytes": 5540,
    "sha256": "f1aa963580bf08ca6c52825d5d50480b491af468d1de559e44d1f92c99a3ddb8"
+  },
+  {
+   "key": "data/sprite/npc/4_m_dewwoman_w.act",
+   "path": "data/sprite/npc/4_m_dewwoman_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "678d91b2ce7f02e76e784414f9d1b4fa326815271cd3de7789bcac6652a34f98"
+  },
+  {
+   "key": "data/sprite/npc/4_m_dewwoman_w.spr",
+   "path": "data/sprite/npc/4_m_dewwoman_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 41184,
+   "sha256": "e8dcf4e663762fa2b58ed135f39716a95ac0737838452c187381bbf8553f2b34"
   },
   {
    "key": "data/sprite/npc/4_m_dewzatichief.act",
@@ -272582,6 +273178,34 @@
    "source": "data0.grf",
    "bytes": 6228,
    "sha256": "44e6d0d5489effcaafcc765c7dfb5e2c4758e6ff4f34e152f9f85f28448bbe68"
+  },
+  {
+   "key": "data/sprite/npc/4_m_einman2_w.act",
+   "path": "data/sprite/npc/4_m_einman2_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "bfdfb9e2e51a87b870b16f6a2e3abb67d3d81d7191ebe72e24cc176635ac8df4"
+  },
+  {
+   "key": "data/sprite/npc/4_m_einman2_w.spr",
+   "path": "data/sprite/npc/4_m_einman2_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 47373,
+   "sha256": "6890e88bceb74b71e4c3be9e8fdc28a3b702f17da0162be93fa8e558a0021ff4"
+  },
+  {
+   "key": "data/sprite/npc/4_m_einman_w.act",
+   "path": "data/sprite/npc/4_m_einman_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "8ae3ee0265ee20ffd8d37be22d464de991de94a44cca19ede6d301b887dfb3dc"
+  },
+  {
+   "key": "data/sprite/npc/4_m_einman_w.spr",
+   "path": "data/sprite/npc/4_m_einman_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 47797,
+   "sha256": "521e01f66204f4eb39e315842c64a31de552eb65a2f4eac7fe2e02f321d11575"
   },
   {
    "key": "data/sprite/npc/4_m_einminer.act",
@@ -273018,6 +273642,20 @@
    "sha256": "8895cfd9999c5554357e28eda8668e7a929458925f811f33661aec3075b922f5"
   },
   {
+   "key": "data/sprite/npc/4_m_huboy_w.act",
+   "path": "data/sprite/npc/4_m_huboy_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "d2ab8e754df6c09feec16b241d10cc3bacdd77a1f554b302c5db2759991bf55b"
+  },
+  {
+   "key": "data/sprite/npc/4_m_huboy_w.spr",
+   "path": "data/sprite/npc/4_m_huboy_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 34962,
+   "sha256": "6275bdb4dff6c40d0625399143208c65543aa33fa678b11b2817814fe0d2c8a9"
+  },
+  {
    "key": "data/sprite/npc/4_m_hugranfa.act",
    "path": "data\\sprite\\npc\\4_m_hugranfa.act",
    "source": "data0.grf",
@@ -273256,6 +273894,20 @@
    "sha256": "847f6b2f54af91ff1eedc0eb820ea4a5fe6fc17d15569372a45daeba38853174"
   },
   {
+   "key": "data/sprite/npc/4_m_jpnchibi_w.act",
+   "path": "data/sprite/npc/4_m_jpnchibi_w.act",
+   "source": "tw-dec2026",
+   "bytes": 37460,
+   "sha256": "0a8d41c15cf07ac9e7d7155acac4f29f8f7a2cb249da1f2dd8a2241ff49bf3f6"
+  },
+  {
+   "key": "data/sprite/npc/4_m_jpnchibi_w.spr",
+   "path": "data/sprite/npc/4_m_jpnchibi_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 48801,
+   "sha256": "7375f9d8ff3d733a93db51e34dd1f9313a5741f603b1703035a1a9eb3f6515fe"
+  },
+  {
    "key": "data/sprite/npc/4_m_jpnoji.act",
    "path": "data\\sprite\\npc\\4_m_jpnoji.act",
    "source": "data0.grf",
@@ -273282,6 +273934,20 @@
    "source": "data0.grf",
    "bytes": 17653,
    "sha256": "d388286f5007843722be89c99fb4876aa8de361cc181cb1de9a9ce73b99be3d1"
+  },
+  {
+   "key": "data/sprite/npc/4_m_jpnoji2_w.act",
+   "path": "data/sprite/npc/4_m_jpnoji2_w.act",
+   "source": "tw-dec2026",
+   "bytes": 39572,
+   "sha256": "f6cc92594e395e9c81ff7d7d179851bbe3060c75108dc6347d00a9215e8031ba"
+  },
+  {
+   "key": "data/sprite/npc/4_m_jpnoji2_w.spr",
+   "path": "data/sprite/npc/4_m_jpnoji2_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 50922,
+   "sha256": "6d339be8fc0f3fb0b0d5399777cc304560d1d9535cde0ce05321349deb9b2c72"
   },
   {
    "key": "data/sprite/npc/4_m_kage_old.act",
@@ -273366,6 +274032,20 @@
    "source": "data0.grf",
    "bytes": 4585,
    "sha256": "b4d1aff433977b906b60deaf2bab8706b95582168768f60703f4b65b3c3e8512"
+  },
+  {
+   "key": "data/sprite/npc/4_m_kid1_w.act",
+   "path": "data/sprite/npc/4_m_kid1_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "b8dc791418b5cc5ac7c3076b31c57f59cb2f09422ba8710ced98c31a7697f2e1"
+  },
+  {
+   "key": "data/sprite/npc/4_m_kid1_w.spr",
+   "path": "data/sprite/npc/4_m_kid1_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 33070,
+   "sha256": "600b012904d8b1609f8dcba1d51053dcbabb8b0a0d0451f77c3aeaec05050c54"
   },
   {
    "key": "data/sprite/npc/4_m_kid2.act",
@@ -273550,6 +274230,20 @@
    "sha256": "9dbdfe2977d06f1c41c2bb965f3666e867159129b83d0171a36e0d9beb052e7f"
   },
   {
+   "key": "data/sprite/npc/4_m_lgtman_w.act",
+   "path": "data/sprite/npc/4_m_lgtman_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "b35fb67b09aa01bad71020651cef8c98b7d5a424d2ec8ff0ddf330efe4fcee14"
+  },
+  {
+   "key": "data/sprite/npc/4_m_lgtman_w.spr",
+   "path": "data/sprite/npc/4_m_lgtman_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 44979,
+   "sha256": "ab328344cb511f6cbcc75685f17b860f12f29d7ca60844b5de994510606561d7"
+  },
+  {
    "key": "data/sprite/npc/4_m_lgtpoor.act",
    "path": "data\\sprite\\npc\\4_m_lgtpoor.act",
    "source": "data0.grf",
@@ -273562,6 +274256,20 @@
    "source": "data0.grf",
    "bytes": 5503,
    "sha256": "8606bb5c881dacf29a614ecae80ac6ead02901b94c94aabddac9ce8ff6e5862c"
+  },
+  {
+   "key": "data/sprite/npc/4_m_lgtpoor_w.act",
+   "path": "data/sprite/npc/4_m_lgtpoor_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "ab1d4b895b352b7593da61b3a73b3b36266c5f9ffcfaa3e5aaea25dd63662d43"
+  },
+  {
+   "key": "data/sprite/npc/4_m_lgtpoor_w.spr",
+   "path": "data/sprite/npc/4_m_lgtpoor_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 40734,
+   "sha256": "87272b5a9a9e2d79cd4d274587ce9287a2a2f0486aa06b4ca806288e176a7b3b"
   },
   {
    "key": "data/sprite/npc/4_m_lieman.act",
@@ -273604,6 +274312,20 @@
    "source": "data0.grf",
    "bytes": 3681,
    "sha256": "5248134e85407100704db885b2b665ba8ae97931d0d5888dec1876519ff098fa"
+  },
+  {
+   "key": "data/sprite/npc/4_m_malaya_w.act",
+   "path": "data/sprite/npc/4_m_malaya_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "55c8fb47780e2023c3561e942400865830180cef5ba16f479acd38af0294d654"
+  },
+  {
+   "key": "data/sprite/npc/4_m_malaya_w.spr",
+   "path": "data/sprite/npc/4_m_malaya_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 44042,
+   "sha256": "155301cc3a02d8035867f8fd57d03171bdf233d0a5838ec7d530089c07cd25c6"
   },
   {
    "key": "data/sprite/npc/4_m_manager.act",
@@ -273856,6 +274578,20 @@
    "source": "data0.grf",
    "bytes": 31429,
    "sha256": "6d4c811a1172a3189c6dd3ce9613c6f98a740b3516ee71c96c4ab4e0fec5d0e3"
+  },
+  {
+   "key": "data/sprite/npc/4_m_monk_w.act",
+   "path": "data/sprite/npc/4_m_monk_w.act",
+   "source": "tw-dec2026",
+   "bytes": 14228,
+   "sha256": "e30fe43561582fe613486deef4419c16ab10bea34c27432a27f73a2b60c15638"
+  },
+  {
+   "key": "data/sprite/npc/4_m_monk_w.spr",
+   "path": "data/sprite/npc/4_m_monk_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 71114,
+   "sha256": "8368a8550a6bfd3e06406d9bfd0c3391f28c6e33d8328b54ed25838099aa2589"
   },
   {
    "key": "data/sprite/npc/4_m_mut1.act",
@@ -274122,6 +274858,20 @@
    "source": "data0.grf",
    "bytes": 5888,
    "sha256": "7740df3cdfa8bc322f2cc1f52fc7d75b1ef7e641d01fa498994aa25d5e55a6a4"
+  },
+  {
+   "key": "data/sprite/npc/4_m_orient02_w.act",
+   "path": "data/sprite/npc/4_m_orient02_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "d930378214f796f86c6ee14e1f3a1be40f70ed893c7c2e9f32cbef40b89eef4f"
+  },
+  {
+   "key": "data/sprite/npc/4_m_orient02_w.spr",
+   "path": "data/sprite/npc/4_m_orient02_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 44558,
+   "sha256": "6ea4085ebf2342bad6ef2c24309153a2b872d32daa6a14e67ea7969138baf231"
   },
   {
    "key": "data/sprite/npc/4_m_patient.act",
@@ -274488,6 +275238,20 @@
    "sha256": "a742412715162daea8a41a7e7c6d02a5f837bae38764f794b6345ccda285a08c"
   },
   {
+   "key": "data/sprite/npc/4_m_repair_w.act",
+   "path": "data/sprite/npc/4_m_repair_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "5565f54a8ed6d6edfb4b0be4b2fb52dd4486f4ec59b3266583385c249a33642f"
+  },
+  {
+   "key": "data/sprite/npc/4_m_repair_w.spr",
+   "path": "data/sprite/npc/4_m_repair_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 45178,
+   "sha256": "b0e7baa7299d6b54b80362b69a11123f03b2f1049160995ca3c130890722bc3f"
+  },
+  {
    "key": "data/sprite/npc/4_m_roel.act",
    "path": "data\\sprite\\npc\\4_m_roel.act",
    "source": "data0.grf",
@@ -274600,6 +275364,20 @@
    "sha256": "4d757f9e52238c8bfb6be009b2047aab9fa6841ab71ceb675315610b252aedd6"
   },
   {
+   "key": "data/sprite/npc/4_m_rusbald_w.act",
+   "path": "data/sprite/npc/4_m_rusbald_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "05979a63039b473e84669919728f27bd1a11f033d82d327bd738aef658963223"
+  },
+  {
+   "key": "data/sprite/npc/4_m_rusbald_w.spr",
+   "path": "data/sprite/npc/4_m_rusbald_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 56288,
+   "sha256": "624be1f3cf4aed3b1a66791b0e56a6fb4c208e00c6a4364e7f3bdc370e870a59"
+  },
+  {
    "key": "data/sprite/npc/4_m_ruschild.act",
    "path": "data\\sprite\\npc\\4_m_ruschild.act",
    "source": "data0.grf",
@@ -274612,6 +275390,20 @@
    "source": "data0.grf",
    "bytes": 4821,
    "sha256": "f5e2ba822be394b9c689b0208d76661db409b600da3b9e26a6c61739bfb91b01"
+  },
+  {
+   "key": "data/sprite/npc/4_m_ruschild_w.act",
+   "path": "data/sprite/npc/4_m_ruschild_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "1d70e5a00678a77f7e0d4cc226bf5c84b20eaf7269701ab5b1ed536c8f1faf5d"
+  },
+  {
+   "key": "data/sprite/npc/4_m_ruschild_w.spr",
+   "path": "data/sprite/npc/4_m_ruschild_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 35063,
+   "sha256": "8cd44f2551752f1c8f0bcb351b0eed5965bd3199c75e0f65a800841e40b7ac35"
   },
   {
    "key": "data/sprite/npc/4_m_rusking.act",
@@ -274656,6 +275448,20 @@
    "sha256": "2f45ef99421a96150e2f9555c030f6d395dfd3830c9ad358a199e08d4de63e6b"
   },
   {
+   "key": "data/sprite/npc/4_m_rusman1_w.act",
+   "path": "data/sprite/npc/4_m_rusman1_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "9bb7721074ff2db24982086814ae3d38d2601c8e9fd0e6c31a371ab251d6c544"
+  },
+  {
+   "key": "data/sprite/npc/4_m_rusman1_w.spr",
+   "path": "data/sprite/npc/4_m_rusman1_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 42412,
+   "sha256": "c5719c9dd156a1e93021101dffdb7e0e98e43acdfd5c98905402b15e4625c98b"
+  },
+  {
    "key": "data/sprite/npc/4_m_rusman2.act",
    "path": "data\\sprite\\npc\\4_m_rusman2.act",
    "source": "data0.grf",
@@ -274668,6 +275474,20 @@
    "source": "data0.grf",
    "bytes": 5143,
    "sha256": "65806f5dfbb14893a8f00c68c8c9b801ed17428ccc417f5034ccd75834945883"
+  },
+  {
+   "key": "data/sprite/npc/4_m_rusman2_w.act",
+   "path": "data/sprite/npc/4_m_rusman2_w.act",
+   "source": "tw-dec2026",
+   "bytes": 6484,
+   "sha256": "7841417d1588bbcfe6c3d72ea8baf37ec7a9955b07e407bf82d79b494d6dd3c1"
+  },
+  {
+   "key": "data/sprite/npc/4_m_rusman2_w.spr",
+   "path": "data/sprite/npc/4_m_rusman2_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 37954,
+   "sha256": "c97045bdcefe3c4ceeffe0dd9a5bfa9e027fe0ae3655160e38b09aed608bfb11"
   },
   {
    "key": "data/sprite/npc/4_m_sage_a.act",
@@ -274936,6 +275756,20 @@
    "sha256": "900bbbd6ad780cd46a6e1d23a2d323081392a6919063fdf9f62b887f13d49132"
   },
   {
+   "key": "data/sprite/npc/4_m_thaiayo_w.act",
+   "path": "data/sprite/npc/4_m_thaiayo_w.act",
+   "source": "tw-dec2026",
+   "bytes": 12116,
+   "sha256": "7af85694d0f921ce884750dfaa85ed2c2107a8004920e92c8581741e2eee667d"
+  },
+  {
+   "key": "data/sprite/npc/4_m_thaiayo_w.spr",
+   "path": "data/sprite/npc/4_m_thaiayo_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 65753,
+   "sha256": "1e5e4b81f98d916258b8817349184fa0f3b04f29d9a0585842f625c54857d179"
+  },
+  {
    "key": "data/sprite/npc/4_m_thaiold.act",
    "path": "data\\sprite\\npc\\4_m_thaiold.act",
    "source": "data0.grf",
@@ -274950,6 +275784,20 @@
    "sha256": "a41594b0f00c0c0baa64c0a14b36fbde337a57c176cbc4c83ebce035ccba96a2"
   },
   {
+   "key": "data/sprite/npc/4_m_thaiold_w.act",
+   "path": "data/sprite/npc/4_m_thaiold_w.act",
+   "source": "tw-dec2026",
+   "bytes": 14932,
+   "sha256": "377fab5bbd72f9158a0fba0640c642d14f8b04143124a65b24598d758bc969e1"
+  },
+  {
+   "key": "data/sprite/npc/4_m_thaiold_w.spr",
+   "path": "data/sprite/npc/4_m_thaiold_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 61434,
+   "sha256": "0ab5f5f29a9774a3c8311f2cd2990010a9e4c6a2f63933487b70cf021acbae47"
+  },
+  {
    "key": "data/sprite/npc/4_m_thaiongbak.act",
    "path": "data\\sprite\\npc\\4_m_thaiongbak.act",
    "source": "data0.grf",
@@ -274962,6 +275810,20 @@
    "source": "data0.grf",
    "bytes": 20677,
    "sha256": "3746c8c426a322a1558a363e969e911acd0ea345013fe29f1d82d2314e5d7ecf"
+  },
+  {
+   "key": "data/sprite/npc/4_m_thaiongbak_w.act",
+   "path": "data/sprite/npc/4_m_thaiongbak_w.act",
+   "source": "tw-dec2026",
+   "bytes": 12116,
+   "sha256": "0369c99062516357c2c7fcbf331376cd82646df570212ca7697268743e3f70b8"
+  },
+  {
+   "key": "data/sprite/npc/4_m_thaiongbak_w.spr",
+   "path": "data/sprite/npc/4_m_thaiongbak_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 61238,
+   "sha256": "4f255a894a3c2a71ce94941c87431d890c48e9bc6f585f61a633ac0d7bf27ee2"
   },
   {
    "key": "data/sprite/npc/4_m_trainee.act",
@@ -275006,6 +275868,20 @@
    "sha256": "cba43e846ac68317f84216500ca0e7f793d8ab57fbfd22c2a27520116c640d4c"
   },
   {
+   "key": "data/sprite/npc/4_m_twboy_w.act",
+   "path": "data/sprite/npc/4_m_twboy_w.act",
+   "source": "tw-dec2026",
+   "bytes": 38164,
+   "sha256": "f0ad33ae7dcb81308736dc7d7e5b98acc65027af8f83face0d71edba8ecfd04e"
+  },
+  {
+   "key": "data/sprite/npc/4_m_twboy_w.spr",
+   "path": "data/sprite/npc/4_m_twboy_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 62614,
+   "sha256": "83321d8d4cb927e653404e44ca701f6e39bd99e6f6457a07d43dd3bc3fb1bffb"
+  },
+  {
    "key": "data/sprite/npc/4_m_twmaskman.act",
    "path": "data\\sprite\\npc\\4_m_twmaskman.act",
    "source": "data0.grf",
@@ -275032,6 +275908,20 @@
    "source": "data0.grf",
    "bytes": 25116,
    "sha256": "5582d1b5aed1871e7661fbe8209df72894675246512cb893c990d7cb9f5bebf4"
+  },
+  {
+   "key": "data/sprite/npc/4_m_twmidman_w.act",
+   "path": "data/sprite/npc/4_m_twmidman_w.act",
+   "source": "tw-dec2026",
+   "bytes": 26900,
+   "sha256": "2c006f8f300008c007c4e95ebaa3eb81064909ce3682eed16da440fdcfc365ec"
+  },
+  {
+   "key": "data/sprite/npc/4_m_twmidman_w.spr",
+   "path": "data/sprite/npc/4_m_twmidman_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 64481,
+   "sha256": "2580dd95df9f827b1d610476c0ac1024e84464cc0e2cd3cda4297fcd2fb3159f"
   },
   {
    "key": "data/sprite/npc/4_m_twoldman.act",
@@ -275104,6 +275994,20 @@
    "sha256": "be40d7e380cb480a40844f37c1927f8cf577730633a14183f2e9c6dd01e51f4f"
   },
   {
+   "key": "data/sprite/npc/4_m_umdancekid_w.act",
+   "path": "data/sprite/npc/4_m_umdancekid_w.act",
+   "source": "tw-dec2026",
+   "bytes": 28308,
+   "sha256": "0d60d6341d4024321dde8b18c2cb1e6e9fc4e8bbcaf683a80640466c2489f241"
+  },
+  {
+   "key": "data/sprite/npc/4_m_umdancekid_w.spr",
+   "path": "data/sprite/npc/4_m_umdancekid_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 79501,
+   "sha256": "13a0790180900981108ef7f3d4edbc0ad927851b51155aaede9926baa20605dd"
+  },
+  {
    "key": "data/sprite/npc/4_m_umkid.act",
    "path": "data\\sprite\\npc\\4_m_umkid.act",
    "source": "data0.grf",
@@ -275116,6 +276020,20 @@
    "source": "data0.grf",
    "bytes": 12495,
    "sha256": "88167d6c92bbe86ad31253c4807b6fe574cac99e2dfc0766f658d6df0b8a1d11"
+  },
+  {
+   "key": "data/sprite/npc/4_m_umkid_w.act",
+   "path": "data/sprite/npc/4_m_umkid_w.act",
+   "source": "tw-dec2026",
+   "bytes": 17044,
+   "sha256": "5f2d784a9804172991e06747383eb0889aaf6211fb668754db10da6cadbd0cb6"
+  },
+  {
+   "key": "data/sprite/npc/4_m_umkid_w.spr",
+   "path": "data/sprite/npc/4_m_umkid_w.spr",
+   "source": "tw-dec2026",
+   "bytes": 27024,
+   "sha256": "5cf2efbe9ec91114d499a94fe137c583f4ada7d57f0289eb2472f643f5138b02"
   },
   {
    "key": "data/sprite/npc/4_m_umoldman.act",
@@ -727060,197 +727978,197 @@
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000000.act",
    "path": "data/sprite/몬스터/tw_2000000.act",
    "source": "tw-dec2026",
-   "bytes": 41220,
-   "sha256": "0a5bc10dbc9d0b0e5c10e1b04610d4fde1e6ef40c6527cdb1bb56a5d7ef61482"
+   "bytes": 88980,
+   "sha256": "cf3e121287fd74dac78c64d5c71a47b8d6d758bb0a3a95f53a19b36231b86dcb"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000000.spr",
    "path": "data/sprite/몬스터/tw_2000000.spr",
    "source": "tw-dec2026",
-   "bytes": 434257,
-   "sha256": "e3edf066b9bbe4fa0c907fa9f13a367e7f7472083d99001e95ab7a16284a4a34"
+   "bytes": 1008655,
+   "sha256": "67b413b303da1aabf4ed04210480c09b2215a488c6615cd9adba9e81a9c48a20"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000001.act",
    "path": "data/sprite/몬스터/tw_2000001.act",
    "source": "tw-dec2026",
-   "bytes": 33108,
-   "sha256": "a8c82c662ee69c10d258f37371c7da8c110c6e379d093edd6e6fa4a165023913"
+   "bytes": 95220,
+   "sha256": "3dba19e6b802aa372547d269afc4543d1c669cac5c7622a4af0f87149e9e009e"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000001.spr",
    "path": "data/sprite/몬스터/tw_2000001.spr",
    "source": "tw-dec2026",
-   "bytes": 541537,
-   "sha256": "e97ed4a9719d15b2df76bc6851316628683a56c545525a0022ba857f28c43d8b"
+   "bytes": 1201056,
+   "sha256": "3450268ab18550ae1c15749135010e88062620e0b52f7c87882522a979ef0ee0"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000002.act",
    "path": "data/sprite/몬스터/tw_2000002.act",
    "source": "tw-dec2026",
-   "bytes": 38932,
-   "sha256": "e627755b912a68d5c3d5225bc63bebde516d7001e08c8d2dd2b878a17a9eee8b"
+   "bytes": 84820,
+   "sha256": "2c48f6ea9e46395dcf2f347da74ecdf870ca24dd8be799d0c8fec87211f6b87b"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000002.spr",
    "path": "data/sprite/몬스터/tw_2000002.spr",
    "source": "tw-dec2026",
-   "bytes": 473198,
-   "sha256": "34a66bf66bc5e616a4639169568569176ffb2a467569d66a78454bebcb9ee88a"
+   "bytes": 818377,
+   "sha256": "874e3328011583a4b1fb18e03bad2c6081cc6d82cb3d4a1d27d6e63fd0cd99b2"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000003.act",
    "path": "data/sprite/몬스터/tw_2000003.act",
    "source": "tw-dec2026",
-   "bytes": 35604,
-   "sha256": "2111f7059dccb45be12746bb70d757cc4105b5a83cbea36e444a84a7e5b2ea6e"
+   "bytes": 126420,
+   "sha256": "110fab03f9651571a32141bfd46c906786deba84d85ff3307e1cbc61995051d0"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000003.spr",
    "path": "data/sprite/몬스터/tw_2000003.spr",
    "source": "tw-dec2026",
-   "bytes": 471361,
-   "sha256": "0fed749b3eefd6da9939e0beb62d78ab96bbbc41e7aa5f8b7b33bbd1e6fae691"
+   "bytes": 1055316,
+   "sha256": "8c0a9516c4ef440dac206677f1da0ab0a8bede219b01e565f289e71d0c674848"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000004.act",
    "path": "data/sprite/몬스터/tw_2000004.act",
    "source": "tw-dec2026",
-   "bytes": 38100,
-   "sha256": "eb3386137142fef98b01f0204aeb671f61664441cc084c78e514d7d6ce37d08f"
+   "bytes": 170060,
+   "sha256": "c22e1b9ef45f63b8ed904849dbb9f1bcb2bc8b1801d3d9d8d40f2647c8d8e8ae"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000004.spr",
    "path": "data/sprite/몬스터/tw_2000004.spr",
    "source": "tw-dec2026",
-   "bytes": 345305,
-   "sha256": "37422af8efffc8ed76305e245e6dd3f1b31aa7049bb4e60f4f552cab9430018a"
+   "bytes": 588123,
+   "sha256": "f10b9d1761ea325910a1e2171ce78ede07fa3db81c9bd6eeb562b715cb3c306e"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000005.act",
    "path": "data/sprite/몬스터/tw_2000005.act",
    "source": "tw-dec2026",
-   "bytes": 56404,
-   "sha256": "2ff80769da77a4c121f5364e9e1885cd755817c102a7cbf14e9d980ecd5e25ba"
+   "bytes": 116436,
+   "sha256": "4556d1b361f20c8d8dbd0622c141a8ccf4e2a22fd1374fd6a54f7cb8b6fb2afb"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000005.spr",
    "path": "data/sprite/몬스터/tw_2000005.spr",
    "source": "tw-dec2026",
-   "bytes": 390580,
-   "sha256": "2b580765cfe5b53014adf74d884ed39ae67a6b2e71f1a6ee7416495443bb0376"
+   "bytes": 701639,
+   "sha256": "5e5c9cf9b0c33edcbd62b77a8ace090ea405833da13e08888a8cc95a58150e05"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000006.act",
    "path": "data/sprite/몬스터/tw_2000006.act",
    "source": "tw-dec2026",
-   "bytes": 44756,
-   "sha256": "072a04aa3ae8287d57b162af374f6b777e107e26674c1eccf49dd53100959522"
+   "bytes": 183124,
+   "sha256": "48b5015f1cb00f449f478566d8a6ec1ed8116ec52140c99410c207c6b8006866"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000006.spr",
    "path": "data/sprite/몬스터/tw_2000006.spr",
    "source": "tw-dec2026",
-   "bytes": 388333,
-   "sha256": "7bab97cadddaa6da5ee19d4faa2e046cca06f9cdab6d03353c994a65204f3e89"
+   "bytes": 879196,
+   "sha256": "da2a8225ebaa07680d46b79f221c35bec4ae77b6f53327c878bafd62f8a1bd59"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000007.act",
    "path": "data/sprite/몬스터/tw_2000007.act",
    "source": "tw-dec2026",
-   "bytes": 44756,
-   "sha256": "97fedec906ee9d315ac0554f6a9e60234f5587c18b4dfa0333e4428a3bba7fdf"
+   "bytes": 83988,
+   "sha256": "a5648ac67e8b73b120294860965d8fc04d4efdac6c7e2ec3e4a484cb77ec9b65"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000007.spr",
    "path": "data/sprite/몬스터/tw_2000007.spr",
    "source": "tw-dec2026",
-   "bytes": 368788,
-   "sha256": "c1582f44e71f876602ef21c4bbbc449530421dce2c42e0f613206e96f234b585"
+   "bytes": 609253,
+   "sha256": "820232dd867d016a2c0fd4db49c2f86d3c761a9dd6e3e1eea8c7ce7ff7a7f336"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000008.act",
    "path": "data/sprite/몬스터/tw_2000008.act",
    "source": "tw-dec2026",
-   "bytes": 43092,
-   "sha256": "10954399e2940dc1d697a508471c81c2582c2323e032c55fcd7d6801f218f310"
+   "bytes": 102292,
+   "sha256": "1aa60898e7bda9e129ee29d6e5e68fd8d34708da295ec3879dfb5564d12c8cb1"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000008.spr",
    "path": "data/sprite/몬스터/tw_2000008.spr",
    "source": "tw-dec2026",
-   "bytes": 280531,
-   "sha256": "924c118b153601d9ce6bc066db8b6ec86161e653cb0258d4cdd7f37d9c5c55bc"
+   "bytes": 383764,
+   "sha256": "9dd72e64c20ee8f5915cc9e02b4ce6768586df27943293ee5aee2a63283e2747"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000009.act",
    "path": "data/sprite/몬스터/tw_2000009.act",
    "source": "tw-dec2026",
-   "bytes": 38100,
-   "sha256": "b5d62b75df654bcbe0e2801e2b2428956ba04322e77747444104ccdf9908e496"
+   "bytes": 76188,
+   "sha256": "0a9c9621b47842eee60d67ed8dffd878f6b052fdde7e6c5bd8312900e8804453"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000009.spr",
    "path": "data/sprite/몬스터/tw_2000009.spr",
    "source": "tw-dec2026",
-   "bytes": 400046,
-   "sha256": "95142c6881593f66c0555e4a54a1621e7a5d3cb206966ab231364c7cc23690fb"
+   "bytes": 747898,
+   "sha256": "7ad8be4a9a531248c13c8e5620f7e605e09f6e9a7a5e39a3cb837afa429697a1"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000010.act",
    "path": "data/sprite/몬스터/tw_2000010.act",
    "source": "tw-dec2026",
-   "bytes": 43924,
-   "sha256": "c665254f430899c73f239bfc71a3bda1120a530a1f133fdb13b8496aa104f780"
+   "bytes": 128980,
+   "sha256": "bc0db9e3285eaebda8ea25b787e0ec1f3e4f6d50267f2c5a875b7e666062ba7c"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000010.spr",
    "path": "data/sprite/몬스터/tw_2000010.spr",
    "source": "tw-dec2026",
-   "bytes": 465952,
-   "sha256": "6d726ffc760dd5e95d45d5b9ff6dfef9bbc20622169089523f3e9b8bd2078ad5"
+   "bytes": 1204221,
+   "sha256": "d647d6f90fef75a3dea29ce2afa3ce6ef7a2959c3a1c06245d6ea5a3130038ee"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000011.act",
    "path": "data/sprite/몬스터/tw_2000011.act",
    "source": "tw-dec2026",
-   "bytes": 35604,
-   "sha256": "fcc385389d6c15bc7f3561bc0f32bca6c32c5f44236a0aeb01f986c5f42b2b61"
+   "bytes": 81172,
+   "sha256": "8c334a90fbdec0650ae989b64b1a8a6dfbeccc47fdb46e7d2cc9d9b37181381e"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000011.spr",
    "path": "data/sprite/몬스터/tw_2000011.spr",
    "source": "tw-dec2026",
-   "bytes": 815639,
-   "sha256": "5d80889fa7fd9bd401e1678f715a52e121ddbd6efb5b29d2608a3dfd7905e347"
+   "bytes": 1508028,
+   "sha256": "10d623c5655da9a5e77298bd1f15129043469d0fbdea4c46a4fed9463bf3f5be"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000012.act",
    "path": "data/sprite/몬스터/tw_2000012.act",
    "source": "tw-dec2026",
-   "bytes": 47252,
-   "sha256": "814f934b750dfd229a1c91ef290d61893a636ccb91d81bf7eaec1459fb20a9ac"
+   "bytes": 83156,
+   "sha256": "15545fcebf4513468591affdcaca54777d145d15259329b8de2c2bf825f125ae"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000012.spr",
    "path": "data/sprite/몬스터/tw_2000012.spr",
    "source": "tw-dec2026",
-   "bytes": 418310,
-   "sha256": "1dfd907cb3ff47fddc63d5d8224a29d2d7c4e49c17ffea95b4e02234c5981593"
+   "bytes": 549172,
+   "sha256": "aafe5cca71c03d2031f73f9506b6dc265909ec7d075d33ca26244fdd8a892cc6"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000013.act",
    "path": "data/sprite/몬스터/tw_2000013.act",
    "source": "tw-dec2026",
-   "bytes": 36436,
-   "sha256": "5b8a3229248b08e73a2d7a5b349a889551749fefd3aada955ca30f7a79ed043c"
+   "bytes": 52340,
+   "sha256": "a774438fec78c5156f83028ffd022a2dcddc9c28549dceb40d67ef9b9af0aa31"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2000013.spr",
    "path": "data/sprite/몬스터/tw_2000013.spr",
    "source": "tw-dec2026",
-   "bytes": 2637767,
-   "sha256": "8224e760aeee048294391e4c7faed5ed33691a4d7509c6df1abc33e4d398ef9c"
+   "bytes": 1568508,
+   "sha256": "a50f8ec0278e3187155463e771ea6c03962cc563836c4840d78cf3dc41a4a2cf"
   },
   {
    "key": "data/sprite/¸ó½ºÅÍ/tw_2100003.act",

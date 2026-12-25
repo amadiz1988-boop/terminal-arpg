@@ -30,11 +30,11 @@ const VERTEX = [
   '  float mood = 1.0 + uF[6].y * (2.0 * pat - 1.0); vA = vec3(0.98 * mix(1.0, mood, 0.5) / (1.0 + sg * (4.6 + 24.0 * sg)), max(clamp(42.0 * sg - 0.2, 0.0, 4.2), 5.0 * smoothstep(0.55, 0.74, V.y)), uF[9].z * mood);', // 後一個：天空倒影讀多糊。從上面看只要天光，不要一塊一塊的雲
   '  vAmb = textureLod(uSkyR, vec2(0.5), 7.0).rgb; vAmb *= vAmb; vAmb = mix(vec3(dot(vAmb, vec3(0.3, 0.5, 0.2))), vAmb, 0.77); vec3 lit = uSunC.rgb * max(uSunD.y, 0.0); float sun = dot(lit, vec3(0.3, 0.5, 0.2)), amb = dot(vAmb, vec3(0.3, 0.5, 0.2)), dull = 1.0 - min(sun / (amb + 0.001), 1.0); vC.rgb = uF[4].rgb * (1.0 + vec3(0.15, 0.05, -0.05) * (2.0 * g.b - 1.0) + uF[6].y * vec3(0.9, 0.7, 0.45) * (2.0 * g.b - 1.0)) * (vAmb * (1.15 + 1.1 * dull) + lit * 0.35);',
   // 水底光紋多明顯：日光佔幾成、水多深（水邊沒有）、一個像素蓋多大（太糊就看不出來；照畫面大小，俯視的長鏡頭才不會提早收掉）
-  '  vC.a = uF[8].w * sun / (sun + amb + 0.001) * clamp(depth * 3.0, 0.0, 1.0) * smoothstep(3.6, 2.2, lf - uF[9].w);',
+  '  vC.a = uF[8].w * sun / (sun + amb + 0.001) * clamp(depth * 3.0, 0.0, 1.0) * (1.0 - smoothstep(2.2, 3.6, lf - uF[9].w));',
   '  float mist = clamp((D - uTk.w) * uTl.w, 0.0, 1.0), clean = exp(-D * (1.0 - V.y) * uAir.a) * (1.0 - uSunD.w * mist * mist * (3.0 - 2.0 * mist)); vW = vec3(clean * uFx.y, (1.0 - clean) * uFx.y, aD);',
   // 日月波光：每個點只剩一個高斯（同海面，散得開一點；越往腳下看收得越淡：靜水近處太平滑，太陽會映成一塊死白）；vGl：光的顏色除以亮度
   '  vec3 hv = uSunD.xyz + V; float hh = dot(hv, hv), fh = 1.0 - sqrt(hh) * 0.5, q5 = fh * fh, hy = max(hv.y * hv.y, 1e-4), ls = 2.0 * sg * sg + uFx.w + 0.0030;',
-  '  float vl = 0.85 * dot(uSunC.rgb, vec3(0.3, 0.5, 0.2)); vGl = uSunC.rgb / max(vl, 1e-4); vS = vec4(hv.xz / max(hv.y, 0.02), vl * uSunC.w * ((0.02 + 0.98 * q5 * q5 * fh) * hh * hh / (12.566 * ls * (max(V.y, 0.0) + 0.5 * sg + 0.03) * hy * hy) * smoothstep(-0.02, 0.05, uSunD.y) * smoothstep(0.65, 0.25, V.y)), 1.0 / ls);',
+  '  float vl = 0.85 * dot(uSunC.rgb, vec3(0.3, 0.5, 0.2)); vGl = uSunC.rgb / max(vl, 1e-4); vS = vec4(hv.xz / max(hv.y, 0.02), vl * uSunC.w * ((0.02 + 0.98 * q5 * q5 * fh) * hh * hh / (12.566 * ls * (max(V.y, 0.0) + 0.5 * sg + 0.03) * hy * hy) * smoothstep(-0.02, 0.05, uSunD.y) * (1.0 - smoothstep(0.25, 0.65, V.y))), 1.0 / ls);',
   '}'];
 const FRAGMENT = [
   'in vec4 vP, vQ, vX, vY, vS, vC; in vec3 vV, vW, vA; in vec4 vF; in vec2 vZ; flat in vec3 vAmb, vGl; out vec4 color;',
@@ -44,7 +44,7 @@ const FRAGMENT = [
   'void main() {',
   '  vec3 V = vV; vec4 w = vec4(texture(uWave, vec3(vQ.xy, uF[0].x)).ra, texture(uWave, vec3(vQ.zw, uF[0].y)).ra); vec2 s = vec2(dot(w, vX), dot(w, vY)) + vZ;', // V 不必每點重算：一片只有 2 格寬
   '#if RAIN',
-  '  float D = vF.x, crest = 0.0; if (D < 34.0) { vec2 k = ringOf(vP.xy * 1.15, 0.8) * (smoothstep(34.0, 20.0, D) * min(0.45 + 0.55 * uFx.x, 1.0)); s += k * uF[0].z; crest = dot(k, V.xz) * inversesqrt(max(dot(V.xz, V.xz), 1e-8)); }',
+  '  float D = vF.x, crest = 0.0; if (D < 34.0) { vec2 k = ringOf(vP.xy * 1.15, 0.8) * ((1.0 - smoothstep(20.0, 34.0, D)) * min(0.45 + 0.55 * uFx.x, 1.0)); s += k * uF[0].z; crest = dot(k, V.xz) * inversesqrt(max(dot(V.xz, V.xz), 1e-8)); }',
   '#endif',
   // 菲涅爾、反射方向：同海面，坡度都很小，省掉單位化。(t2 × s ＋ V.xz) 是反射方向的反方向
   '  float tip = dot(s, V.xz), face = max(V.y - tip, 0.03), f1 = 1.0 - face, f2 = f1 * f1, F = vA.z + f2 * f2 * vA.x, t2 = 2.0 * face, up = max(t2 - V.y, 1e-3); vec3 refl = textureLod(uSkyR, 0.5 - (t2 * s + V.xz) * (0.4762 / (1.0 + up)), vA.y).rgb; refl *= refl;',

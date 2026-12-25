@@ -10,7 +10,7 @@ import { fireworkBursts, fireworksAt } from './odin-gfx-sky.mjs';
 import { AIR, airFog, airOn, deep, setSkyAir, setSkyLook } from './odin-sky.mjs';
 import { BAKE_INDEX, BAKE_LIGHT, CLASS, MAX_LIGHTS, NONE, PARTICLE, PARTICLE_FS, PARTICLE_VS, SHADOW_FS, SHADOW_VS, bakeEntryUrl, bakeImageUrl, covers, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, voidCells } from './odin-gfx-glsl.mjs';
 import { WEATHER, canRain, climateOf, environment, gust, leavesNow, nightOf, nightSeed, skyCaveOf, rainSwell, sunVector, windowsLit } from './odin-gfx-sky.mjs';
-import { gustBurst, installRain, puddleMask, rainDrops, rainTier, RAIN } from './odin-gfx-rain.mjs';
+import { gustBurst, installRain, puddleMask, rainDrops, rainTier, RAIN } from './odin-gfx-rain.mjs'; import { oldRain, rainOld } from './odin-gfx-rain-old.mjs';
 import { createRainAudio } from './odin-rain-audio.mjs';
 import { installThunder } from './odin-gfx-thunder.mjs';
 import { installSmoke, smokeLook } from './odin-gfx-smoke.mjs';
@@ -173,17 +173,20 @@ const smooth = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0),
 // 雲影的濃淡表（使用者 12/22：舊的「太平均、不像現實」——舊表是白雜訊鋪 285 格，每塊只有 1～3 格寬，比帳篷還小）：一朵朵分開的積雲，30～150 格寬、
 // 大小不一、中間厚邊緣薄；邊緣化開約 10 格（太陽有 0.53° 大，雲高 1 km 的半影約 9 m）。做法：60 個方向、相位隨機的整數波疊起來（整數才無縫、沒有方格感），
 // 最高的三成是雲。先算 128²（波都比 1/18 張寬，夠細）再放大成 256²。GPU 每個像素照舊只取 1 次，CPU（角色明暗）用同一張表。
-export function cloudTable(n = 256) {
-  const h = n / 2, f = new Float32Array(h * h), axis = Array.from({ length: h }, (_, i) => (i + 0.5) * 2 * Math.PI / h);
-  let s = 777, power = 0; const rand = () => { s = (s * 1103515245 + 12345) >>> 0; return (s >>> 8) / 16777216; };
-  for (let w = 0; w < 60;) {
-    const k = 2.2 * (18 / 2.2) ** (rand() ** 0.8), a = rand() * 2 * Math.PI, p = rand() * 2 * Math.PI, kx = Math.round(k * Math.cos(a)), ky = Math.round(k * Math.sin(a)), len = Math.hypot(kx, ky);
+function swell(h, waves, lo, hi, slope, s) { // 一張橫跨 lo～hi 個波、共 waves 個方向；越長的波越高（slope）。回每一點除以標準差
+  const f = new Float32Array(h * h), axis = Array.from({ length: h }, (_, i) => (i + 0.5) * 2 * Math.PI / h);
+  let power = 0; const rand = () => { s = (s * 1103515245 + 12345) >>> 0; return (s >>> 8) / 16777216; };
+  for (let w = 0; w < waves;) {
+    const k = lo * (hi / lo) ** (rand() ** 0.8), a = rand() * 2 * Math.PI, p = rand() * 2 * Math.PI, kx = Math.round(k * Math.cos(a)), ky = Math.round(k * Math.sin(a)), len = Math.hypot(kx, ky);
     if (len < 1.5) continue; // 橫跨整張的波：整張一半全陰，不要
-    const amp = len ** -1.25, cx = axis.map(t => amp * Math.cos(kx * t + p)), sx = axis.map(t => amp * Math.sin(kx * t + p)), cy = axis.map(t => Math.cos(ky * t)), sy = axis.map(t => Math.sin(ky * t));
+    const amp = len ** -slope, cx = axis.map(t => amp * Math.cos(kx * t + p)), sx = axis.map(t => amp * Math.sin(kx * t + p)), cy = axis.map(t => Math.cos(ky * t)), sy = axis.map(t => Math.sin(ky * t));
     for (let j = 0, at = 0; j < h; j++) { const c = cy[j], q = sy[j]; for (let i = 0; i < h; i++) f[at++] += cx[i] * c - sx[i] * q; }
     power += amp * amp / 2; w++;
   }
-  const sd = Math.sqrt(power), small = Uint8Array.from(f, x => Math.round(255 * (0.72 * smooth(0.15, 0.67, x / sd) + 0.28 * smooth(0.55, 1.65, x / sd)))), d = new Uint8Array(n * n);
+  const sd = Math.sqrt(power); for (let i = 0; i < f.length; i++) f[i] /= sd; return f;
+}
+export function cloudTable(n = 256) {
+  const h = n / 2, small = Uint8Array.from(swell(h, 60, 2.2, 18, 1.25, 777), x => Math.round(255 * (0.72 * smooth(0.15, 0.67, x) + 0.28 * smooth(0.55, 1.65, x)))), d = new Uint8Array(n * n);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) d[j * n + i] = Math.round(255 * sampleRepeat(small, h, (i + 0.5) / n, (j + 0.5) / n));
   return d;
 }
@@ -203,16 +206,9 @@ export function bakeColors(entry, L, comp = 1) {
   const up = Math.max(-L[1], 0.05);
   return { sun: BAKE_LIGHT.sun.map(c => c * up * comp), sky: BAKE_LIGHT.sky.map(c => c) };
 }
-// 雨 R4 水窪的地面起伏（雜訊貼圖的 G 通道；R＝雲）：三層白雜訊疊起來（×1、×2、×4）是鐘形分佈、平滑起伏，水位門檻從高往低掃過去，
-// 水窪就從零星小點慢慢長大連成片（雲那張表過了 smoothstep 是兩極分佈，門檻一動就整片出現）。換圖前在載入時算一次（256² 約 20 萬次取樣）。
-export function puddleTable(base = noiseTable(), n = 256) {
-  const d = new Uint8Array(n * n);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const u = (i + 0.5) / n, v = (j + 0.5) / n, f = (k, o) => sampleRepeat(base, n, u * k + o, v * k + o);
-    d[j * n + i] = Math.round(Math.min(1, Math.max(0, (f(1, 0) * 0.55 + f(2, 0.37) * 0.3 + f(4, 0.11) * 0.15 - 0.2) / 0.7)) * 255);
-  }
-  return d;
-}
+// 雨 R4 水窪的地面起伏（雜訊貼圖的 G 通道；R＝雲）：和雲同一種疊波（3～18 格一個起伏：有的地方成片、有的地方乾），鐘形分佈，水位門檻從高往低掃過去，水窪就從零星小點慢慢長大連成片。
+// 使用者 12/25（「水窪很醜」）：原本是三層白雜訊、每點 3 格，顯示卡在點與點之間拉直線，門檻一切就是直邊的多邊形；波長至少 6 點才切得出圓滑的邊。
+export function puddleTable(n = 256) { const f = swell(n, 32, 7, 48, 1.1, 11), d = new Uint8ClampedArray(n * n); for (let i = 0; i < d.length; i++) d[i] = 255 * (0.5 + 0.19 * f[i]); return d; }
 // 雲在整片地上的平均透光（同一張雜訊表，64² 格取樣）
 export function cloudMean(table, amount = GFX.cloud) {
   let s = 0; const n = 64; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) s += cloudAt(table, i / n / GFX.cloudScale, j / n / GFX.cloudScale, [0, 0], amount);
@@ -359,8 +355,8 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   async function loadBake(name) {
     baking++;
     try {
-      const found = await entryOf(name), entry = lit.scene(found, name) ?? found ?? water?.now; // 清單外的海邊圖：海面自己那筆（有船才有 scene，沒有光影檔）
-      if (name === mapName) { scene = entry?.scene ?? null; sceneSet = true; buildVtx(); const tree = 3 * (scene?.sway?.length ?? 0), house = scene?.building?.length ?? 0; actor.air.leafy = tree + house ? tree / (tree + house) : 0.7; } // R6 場景清單（植物／房屋／燈、夜燈位置）
+      const found = await entryOf(name), entry = lit.scene(found, name) ?? found ?? (water?.now?.scene ? { scene: water.now.scene } : undefined);
+      if (name === mapName) { scene = entry?.scene ?? null; const own = water?.now?.scene; if (own && scene && scene !== own) scene = { ...scene, sway: [...(scene.sway ?? []), ...own.sway] }; /* 光影包的清單沒有海底那兩張會擺的（珊瑚、水草） */ sceneSet = true; buildVtx(); const tree = 3 * (scene?.sway?.length ?? 0), house = scene?.building?.length ?? 0; actor.air.leafy = tree + house ? tree / (tree + house) : 0.7; } // R6 場景清單（植物／房屋／燈、夜燈位置）
       if (name === mapName && !toLegacy() && !gaveUp && lit.wants(entry, name)) { const own = await lit.load(entry, () => name === mapName); if (own) { bake = own; return; } } if (name === mapName && !entry?.file) settle(); if (!entry?.file || name !== mapName || toLegacy()) return; // 已退回原廠：不載（不佔下載後的解碼、上傳與顯示卡記憶體）
       // R5：瀏覽器背景執行緒解碼（含縮成 CPU 縮圖），主執行緒只上傳；上傳和讀縮圖分兩個工作。R4 的 Image＋texImage2D＋2048² 畫布縮圖
       // 在手機條件（CPU 4×）是一個 0.8～1.1 秒的長任務（proto/r5/cache-local-*.json）。同一個網址（bakeImageUrl），預載過就從 HTTP 快取拿。
@@ -428,7 +424,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     if (torchAmount(env) > 0) EntityManager.forEach(e => { if (e !== h && e.objecttype === 0 && e.position && !e.hideEntity && castsShadow(e)) { const o = at(e); o.d = (o.x - me.x) ** 2 + (o.z - me.z) ** 2; if (o.d < 400) others.push(o); } });
     others.sort((a, b) => a.d - b.d);
     lampFrom = torchAmount(env) > 0 ? 1 + Math.min(others.length, GFX.torch.others) : 0;
-    const all = { hero: me, others, mapLights: scene?.lights ?? [], torch: torchAmount(env), night: env.indoor ? 0 : env.tod.night, t: t / 1000, tint: state.sky ? env.tod.tint : undefined, share: amount('lamps') }; lightsNow = pickLights(water?.now?.lamps?.(all) ?? all);
+    const all = { hero: me, others, mapLights: scene?.lights ?? [], torch: torchAmount(env), night: env.indoor ? 0 : env.tod.night, t: t / 1000, tint: state.sky ? env.tod.tint : undefined, share: amount('lamps'), fires: GFX.torch }; lightsNow = pickLights(water?.now?.lamps?.(all) ?? all);
     if (lightsNow.length) { const seen = seesBall(view, proj); lightsSeen = lightsNow.filter(l => seen(l[0], l[1], l[2], l[3])); if (lit.now) lightsSeen = lightsSeen.filter(l => lightsNow.indexOf(l) < lampFrom || water?.now?.keeps?.(l)); packLamps(lightsSeen, lp, lc); } // 光影包：地圖的夜燈已經烘進去，地面與房屋只剩火把要即時算
   }
   function pointUniforms(p, n = lightsSeen.length, a = lp, b = lc) {
@@ -531,7 +527,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     refreshEnv(t);
     const dt = prevT ? Math.min(0.25, (t - prevT) / 1000) : 0; prevT = t;
     const sky = state.sky && env;
-    windNow = sky ? gust(forcedWind ?? env.weather.wind, t / 1000) : 0;
+    windNow = sky ? gust(forcedWind ?? water?.now?.wind?.(env.weather.wind) ?? env.weather.wind, t / 1000) : 0;
     if (!vtx && modelsData) buildVtx();
     if (slow?.env !== env || slow.state !== state || slow.bake !== bake || slow.vtx !== vtx || slow.voids !== voids || slow.x !== L[0] || slow.y !== L[1] || slow.z !== L[2]) relight(L);
     if (sky) { const v = (1.5 + 5 * windNow) * GFX.cloudScale; cloudPos = [(cloudPos[0] + env.weather.windDir[0] * v * dt) % 1, (cloudPos[1] + env.weather.windDir[1] * v * dt) % 1]; cloudOffset = cloudPos; } // 雲影跟風向走
@@ -547,10 +543,9 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     Entity.prototype.hideShadow = state.newShadow ? !(feet > 0) : shadowWas; // 原廠開關（Entity.js:654 預設 false）
     const prev = glState.program, grade = state.grade ? GFX.grade : 0;
     if (programs.ground) {
-      const p = Ground.g8lUse?.(gl, MAP.plain && opaque && !deep) ?? programs.ground, fresh = due(p), fall = rain.amount(); gl.useProgram(p); lightUniforms(p, fresh); pointUniforms(p);
-      if (fresh) { put(p, 'uG211Grade', gl.uniform1f, grade); put(p, 'uG211Wet', gl.uniform1f, sky ? env.weather.wet : 0); put(p, 'uG211Gray', gl.uniform1f, slow.gray); gl.uniform4fv(uni(p, 'uG211Blank'), voids); } // R10：雨夜地面一樣濕（不再夜裡打折）
+      const p = Ground.g8lUse?.(gl, MAP.plain && opaque && !deep) ?? programs.ground, fresh = due(p); gl.useProgram(p); lightUniforms(p, fresh); pointUniforms(p);
+      if (fresh) { put(p, 'uG211Grade', gl.uniform1f, grade); put(p, 'uG211Wet', gl.uniform1f, sky ? env.weather.wet : 0); put(p, 'uG211Gray', gl.uniform1f, slow.gray); put(p, 'uG211Pud', gl.uniform4f, slow.puddle, 0, 0, 0); gl.uniform4fv(uni(p, 'uG211Blank'), voids); } // R10：雨夜地面一樣濕（不再夜裡打折）
       put(p, 'uG211Air', gl.uniform1f, airOn ? 1 : 0); put(p, 'uG211Deep', gl.uniform1f, deep);
-      put(p, 'uG211Pud', gl.uniform4f, slow.puddle, fall, fall > 0.01 ? (t / 1000) % 3600 : 0, 0); // 秒只給雨滴的圈用（odin-gfx-glsl g211PudShade：雨量 0.01 以下不畫圈）
       const m = modelView, eye = i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]); put(p, 'uG211Eye', gl.uniform3f, eye(0), eye(1), eye(2)); // 雨 R4 水窪 Fresnel：modelView 反推眼睛位置
     }
     for (const p of [programs.models, MAP.first && opaque && Models?.g8lPlain?.(gl)]) if (p) { // 沒洞的房子先畫時用不會丟點的那一份，參數兩份都要給
@@ -647,6 +642,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   // 雨 R2（g211-gfx-rain）：我們自己的 GPU 雨（odin-gfx-rain.mjs，取代 260 條螢幕空間雨絲）。伺服器送了原廠 EF_RAIN（RainWeather 在跑）照原廠畫、我們不疊，
   // 和雪同一條（R7 B3）；第 4 級（全部還給原廠）不畫。雨量、陣風、時段色、地面濕都跟畫面增強同一份環境。
   const rain = installRain({ gl, glState, WebGL, Altitude, noise, now, needed: () => canRain(mapName) || (Boolean(touch) && climateOf(mapName) !== 'indoor') }), rainAudio = createRainAudio({ sound, AudioCtx });
+  if (rainOld()) rain.frame = oldRain({ gl, glState, WebGL, noise }, rain); // 網址 ?rain=old：退回以前只下在主角身邊的雨（水窪照新的）
   const thunder = installThunder({ gl, glState, WebGL, Altitude, EffectManager, now }); // R3 打雷閃電（照原廠 RainWeather，odin-gfx-thunder.mjs）
   const smoke = installSmoke({ ThreeDEffect, sprite: smokeSprite, look: () => (state.sky && env && !env.indoor ? smokeLook(rain.amount(), env.tod.night) : null) }); // R4 雨天煙囪煙（原廠 EF_SMOKE 外包層）
   function rainPlan() {
@@ -704,11 +700,11 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   const fxOuter = EffectManager.render;
   EffectManager.render = function (...args) { const r = fxOuter.apply(this, args); if (!args[5]) { actor.tick(args[4]); drawRain(args[4]); drawParticles(); drawTouch(args[4]); } return r; }; // args[4]＝tick、args[5]＝beforeEntities（EffectManager.js:484）
   return {
-    actor: actor.on, touch: touch?.on ?? null, relief, light: post.mode, level: () => level, lamps: () => lightsNow.slice(lampFrom), layered: () => post.layered(), baking: () => baking > 0 || Boolean(water?.now?.busy?.()), prefetchBake,
+    actor: actor.on, touch: touch?.on ?? null, relief, rain: Object.assign(rain, { kit: { gl, glState, WebGL, noise } }), /* rain：測試頁換一種雨來量（phone-lab.mjs rainAs） */ light: post.mode, level: () => level, lamps: () => lightsNow.slice(lampFrom), layered: () => post.layered(), baking: () => baking > 0 || Boolean(water?.now?.busy?.()), prefetchBake,
     // F-1（odin-actor-shadow.mjs）：這一刻照在角色身上的光；uniforms(p)＝和地面同一組光照值（太陽、天空、烘焙、雲、點光源）
-    shadowLight: { take(on) { shadowTaken = on; }, get on() { return state.newShadow; }, get sun() { return lit.now?.dir ?? sunL ?? light; }, get lamps() { return lightsNow; }, get env() { return state.sky ? env : null; },
+    shadowLight: { get flat() { return Boolean(water?.now?.flat); }, take(on) { shadowTaken = on; }, get on() { return state.newShadow; }, get sun() { return lit.now?.dir ?? sunL ?? light; }, get lamps() { return lightsNow; }, get env() { return state.sky ? env : null; },
       uniforms(p) { lightUniforms(p, due(p)); bindLight(); pointUniforms(p); } },
-    contextRestored() { slow = null; thunder.contextRestored(); touch?.contextRestored(); glState.reread(); relief?.contextRestored(); if (lit.lost()) { bake = null; void loadBake(mapName); } water?.now?.lost?.(); }, // G8L-211 resume-freeze（odin-rbl-context.mjs）：重放的新程式沒有我們送過的 uniform 值（取樣單元等），全部重送
+    contextRestored() { slow = null; thunder.contextRestored(); touch?.contextRestored(); glState.reread(); relief?.contextRestored(); if (lit.lost()) { bake = null; void loadBake(mapName); } water?.lost(); }, // G8L-211 resume-freeze（odin-rbl-context.mjs）：重放的新程式沒有我們送過的 uniform 值（取樣單元等），全部重送
     diagnostics: () => ({ on: state.bake, level, air: airOn, deep, parts: { ...state }, map: mapName, bake: bake ? { gain: bake.entry.gain, res: bake.entry.res, ...lit.diagnostics() } : null, programs: Object.keys(programs), light: post.diagnostics(), effectAgeMs: Math.round(Math.min(now() - lastEffect, 1e9)), standDown: Boolean(standDown()), frame,
       env: env ? { ms: clockMs(), server: serverNow() !== null, climate: env.climate, elev: +env.sun.elev.toFixed(1), az: +env.sun.az.toFixed(1), night: +env.tod.night.toFixed(2), weather: env.weather.kind, wet: +env.weather.wet.toFixed(2), fog: +env.weather.fog.toFixed(2), wind: +windNow.toFixed(2) } : null,
       bakeError, heroRect: hero()?.boundingRect ? { ...hero().boundingRect } : null, lights: lightsNow.length, lightsSeen: lightsSeen.length, lightList: lightsNow.map(l => l.map(v => Math.round(v * 100) / 100)), sceneLights: scene?.lights?.length ?? 0, relief: relief?.diagnostics() ?? null, water: water?.now?.diagnostics?.() ?? null, vtx: vtx ? { ms: vtx.ms, verts: vtx.verts, windows: vtx.windows } : null, particles: [...particleList(), ...rainList(), ...weatherList()].map(([k, n]) => [k, Math.round(n)]), rain: rain.diagnostics(), thunder: thunder.diagnostics(), touch: touch?.diagnostics() ?? null, smoke: smoke.diagnostics(), puddle: env ? +(env.weather.puddle ?? 0).toFixed(3) : 0, weather: { ...weather.diagnostics(), show: show ? { start: show.show.start, end: show.show.end, bursts: show.bursts.length } : null } }),

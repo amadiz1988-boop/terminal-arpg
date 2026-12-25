@@ -1,9 +1,9 @@
 // G8L-211 畫面增強：把 odin-gfx.mjs 接到 Legacy 的真物件上（瀏覽器專用：vendor 樹在載入時就碰 DOM）。odin-rbl-stage.mjs boot 在 Renderer.init 之後、
 // 第一次載圖之前呼叫，地面／模型／精靈的著色器第一次編譯時就是注入版。
 // R6 伺服器時刻：app.js 收到 state SSE 的 full（ts＝伺服器 Date.now()，state-sse-helpers.mjs:322）時記在 globalThis.roServerTime＝{ serverMs, localMs }。
-import { serverNow } from './odin-gfx-sky.mjs';
+import { environment, serverNow } from './odin-gfx-sky.mjs'; import { installUndersea, underseaOn } from './odin-undersea.mjs';
 import WebGL from './vendor/rbl/Utils/WebGL.js';
-import Ground from './vendor/rbl/Renderer/Map/Ground.js';
+import Ground from './vendor/rbl/Renderer/Map/Ground.js'; import Water from './vendor/rbl/Renderer/Map/Water.js';
 import groundVs from './vendor/rbl/Renderer/Map/Ground.vs.raw.js';
 import groundFs from './vendor/rbl/Renderer/Map/Ground.fs.raw.js';
 import modelsFs from './vendor/rbl/Renderer/Effects/Shaders/GLSL/Models.fs.raw.js';
@@ -13,7 +13,7 @@ import animFs from './vendor/rbl/Renderer/Map/AnimatedModels.fs.raw.js';
 import AnimatedModels from './vendor/rbl/Renderer/Map/AnimatedModels.js';
 import spriteFs from './vendor/rbl/Renderer/SpriteBatch.fs.raw.js';
 import spriteVs from './vendor/rbl/Renderer/SpriteBatch.vs.raw.js';
-import Damage from './vendor/rbl/Renderer/Effects/Damage.js'; import Water from './vendor/rbl/Renderer/Map/Water.js';
+import Damage from './vendor/rbl/Renderer/Effects/Damage.js';
 import Background from './vendor/rbl/__stubs__/UI/Background.js';
 import OccluderFade from './vendor/rbl/Renderer/Map/OccluderFade.js';
 import EffectManager from './vendor/rbl/Renderer/EffectManager.js';
@@ -53,16 +53,16 @@ import Sky from './vendor/rbl/Renderer/Effects/Sky.js';
 // enabled()：關／省電／標準（odin-dof gfxMode）；amount(項目)：畫質平衡器（odin-balance.mjs）。
 export function installStageGfx(gl, enabled, amount = () => 1, balance) { // balance：現在第幾級、有沒有重頭戲（odin-balance.mjs；斷界期間角色照原樣，怪群、斷界、收到 1 級以上不亮受擊）
   const packs = worldOn(), own = lookOf(), look = packs ? own : NONE /* ?bake=old：城鎮質感疊在光影包上，角色受光一起退 */, maps = reliefChoice() || (look.on && LOOK_PACK.maps), relief = maps ? Object.assign(createRelief({ gl, send: Thread.send, hero: () => Session.Entity, atlases: () => [SpriteAtlas.textures.indexSize, 1024] }), { maps }) : null; // 角色受光：跟著城鎮質感在那幾張圖開（covers）；?actorlight=1 每張都開
-  const salt = seaChoice() !== 'old', fresh = waterChoice() === 'new', houses = Models.render, sea = (salt || fresh) && installSea({ salt, fresh, Models: { render(...a) { const was = GraphicsSettings.occluderFade; GraphicsSettings.occluderFade = 'off'; try { houses.apply(Models, a); } finally { GraphicsSettings.occluderFade = was; } } } /* 岸上的倒影：從正上方拍一次房子與樹，不淡化、不詢問（同 odin-gfx-world.mjs cast） */, gl, Water, Ground, EntityManager, EffectManager, PostProcess, Altitude, amount, mode: () => gfxMode(enabled()), dark: () => Background.behind || Number(document.querySelector('.odin-eye-veil')?.style.opacity) > 0.9, rough: seaChoice() === 'new', ...seaManners({ Session, Camera, Renderer, balance }) }); if (sea) Thread.send('G8L_SEA', seaMaps(salt, fresh)); // 海面、河湖池：關著就完全不裝；背景執行緒切地圖時要知道哪幾張有（odin-rbl-worker-loads.mjs）
-  const water = createWaters([sea]), gfx = installGfx({ water, packs, look, gl, WebGL, SpriteRenderer, relief, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models, AnimatedModels, Camera, ThreeDEffect, Damage, Client, balance, smokeSprite: EffectTable[44]?.[0]?.spriteName, // 雨 R4：煙囪煙 EF_SMOKE（EffectTable.js:1960）
+  const salt = seaChoice() !== 'old', fresh = waterChoice() === 'new', houses = Models.render, sea = (salt || fresh) && installSea({ salt, fresh, Models: { render(...a) { const was = GraphicsSettings.occluderFade; GraphicsSettings.occluderFade = 'off'; try { houses.apply(Models, a); } finally { GraphicsSettings.occluderFade = was; } } } /* 岸上的倒影：從正上方拍一次房子與樹，不淡化、不詢問（同 odin-gfx-world.mjs cast） */, gl, Water, Ground, EntityManager, EffectManager, PostProcess, Altitude, amount, mode: () => gfxMode(enabled()), dark: () => Background.behind || Number(document.querySelector('.odin-eye-veil')?.style.opacity) > 0.9, rough: seaChoice() === 'new', spare: (map, done) => Thread.send('G8L_WATER', map, done), ...seaManners({ Session, Camera, Renderer, balance }) }); if (sea) Thread.send('G8L_SEA', seaMaps(salt, fresh)); // 海面、河湖池：關著就完全不裝；背景執行緒切地圖時要知道哪幾張有（odin-rbl-worker-loads.mjs）
+  const water = createWaters([sea, underseaOn() && installUndersea({ gl, WebGL, Models, Sky, Water, EffectManager, EntityManager, Damage, Altitude, MapRenderer, hero: () => Session.Entity, amount, night: () => environment('prontera', serverNow() ?? Date.now()).tod.night })]), gfx = installGfx({ water, packs, look, gl, WebGL, SpriteRenderer, relief, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models, AnimatedModels, Camera, ThreeDEffect, Damage, Client, balance, smokeSprite: EffectTable[44]?.[0]?.spriteName, // 雨 R4：煙囪煙 EF_SMOKE（EffectTable.js:1960）
     sources: { groundVs, groundFs, modelsVs, modelsFs: OccluderFade.injectShader(modelsFs), animFs: OccluderFade.injectShader(animFs), spriteVs, spriteFs }, enabled, amount, hero: () => Session.Entity, serverNow, vendorWeather: () => !!(RainWeather.isActive() || SnowWeather.isActive()), sound: AudioPreferences.Sound, // 雨 R2：雨聲跟原廠雨聲同一個玩家音效開關／音量（RainWeather.js:508,563）
     standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); // odin-cinema-stage.mjs:146 同一組
-  cloudsKeepOrder(Sky, Models, WeatherTable.sky);
+  gfx.water = water; cloudsKeepOrder(Sky, Models, WeatherTable.sky); // water：手機測試頁、拍片時叫生物來（odin-undersea.mjs life）
   if (ACTOR_SHADOW.on) { // F-1 人物影子跟著光源走；關著就完全不裝
     const people = gfx.actorShadow = installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas, SpriteRenderer, Altitude, Camera, hero: () => Session.Entity, light: gfx.shadowLight, amount: () => amount('shadow'), step });
     const again = gfx.contextRestored.bind(gfx), report = gfx.diagnostics; gfx.contextRestored = () => { again(); people?.contextRestored(); }; gfx.diagnostics = () => ({ ...report(), people: people?.diagnostics() ?? null });
   }
-  if (sea) { gfx.water = water; sea.hook(); } return gfx; // 海在人物之前畫，要包在人物影子外面；water：手機測試頁、拍片用
+  if (sea) sea.hook(); return gfx; // 海在人物之前畫，要包在人物影子外面
 }
 // G8L-211 天氣補齊（g211-gfx-weather）：原廠雲霧大小寫 bug 外包一層修（不改原廠檔）；原廠雪／櫻花落葉／雲霧／煙火在跑時，我們同一種不疊。
 export function installStageWeather(gfx) {
