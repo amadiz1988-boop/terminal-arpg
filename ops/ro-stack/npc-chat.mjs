@@ -6,6 +6,7 @@ import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises
 import { join } from 'node:path';
 import { climateOf, gameHour, weatherAt } from './dashboard/odin-gfx-sky.mjs';
 import { NEAR, createBackup } from './npc-backup.mjs';
+import { traditional } from './zh-tw.mjs';
 
 export const DEFAULTS = Object.freeze({
   enabled: false, turns: 10, // 一次聊幾句
@@ -28,9 +29,6 @@ const AI_WORD = /AI|\b(?:ai|bot|robot)\b|人工智慧|人工智能|機器人|程
 const HUMAN = /真人|活人|像假的|有血有肉|我(?:當然|本來就|就|也|才)?是(?:個|一個)?人(?:類|啊|啦|，|。|！|$)/; // 不拿自己是人當答案
 const GIVE = /(?:給你|送你|幫你(?:加|改|升|弄)).{0,8}(?:道具|裝備|武器|卡片|金幣|錢|zeny|等級|點數|寶物)/i;
 const AGE = new Set(['兒童', '小學生', '國中生', '国中生', '初中生', '未成年', 'child', 'kid']); // 玩家說自己的年紀不算髒話，交給模型照規則回
-// 一對一的簡體字（有歧義的不放：后、里、发、干、面…）：模型偶爾漏一個字、語音常整句簡體
-const SIMPLE = new Map('还還这這们們说說话話谁誰么麼吗嗎会會来來过過对對时時间間见見听聽觉覺欢歡买買东東车車门門问問题題帮幫让讓没沒个個为為样樣点點给給边邊现現开開关關爱愛气氣认認识識记記应應该該实實岁歲钱錢长長头頭书書写寫读讀单單双雙几幾万萬从從众眾难難'.match(/../gu).map(p => [...p])), SIMPLE_RE = new RegExp(`[${[...SIMPLE.keys()].join('')}]`, 'g');
-export const traditional = s => s.replace(SIMPLE_RE, c => SIMPLE.get(c)).replaceAll('着', '著');
 const KEYS = ['female', 'male', 'moreFemale', 'moreMale', 'toneFemale', 'toneMale'];
 
 export const taiwanDay = ms => new Date(ms + 8 * 3600e3).toISOString().slice(0, 10);
@@ -201,7 +199,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     if (wrong && kind) return stock(kind); if (wrong === 'fallback' && spare(p)) return spoken(account, p, chat, msg, last, v ? 'answer' : down.why);
     return wrong ? stock(wrong) : said;
   }
-  const said = (chat, out, extra = {}) => ({ text: out.text, mood: out.mood ?? 'calm', left: Math.max(0, config.turns - chat.nth), ...(out.chips ? { chips: out.chips, voice: out.voice } : {}), ...(out.wait ? { wait: out.wait } : {}), ...extra });
+  const said = (chat, out, extra = {}) => ({ text: traditional(out.text), mood: out.mood ?? 'calm', left: Math.max(0, config.turns - chat.nth), ...(out.chips ? { chips: out.chips, voice: out.voice } : {}), ...(out.wait ? { wait: out.wait } : {}), ...extra });
 
   function begin(account, npc, { where, beaten } = {}) {
     const p = byId.get(npc); if (!p) return { status: 422, error: 'npc_unknown' };
@@ -231,7 +229,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     const who = account.accountId; chat.voices++; usage().voices++; mine(who).voices++;
     const form = new FormData(); form.append('file', new Blob([wav], { type: 'audio/wav' }), 'a.wav');
     const v = await call('/v1/tools/asr', { body: form }, () => Math.ceil(ms / 1000) / 3600 * PRICE.hour * TWD, who); let text = cleanText(v?.text).slice(0, TEXT_MAX);
-    if (traditional(text) !== text) { // 簡體 → 台灣字；轉不成就一個字一個字換
+    if (traditional(text) !== text) { // 簡體 → 台灣字；轉不成就查字表換
       const t = await model([{ role: 'system', content: '把使用者的文字改成台灣繁體字並加上標點。內容不增不減、不回答、不解釋。這些是專有名詞，聽起來像就用這個寫法：世界樹、普隆德拉、斐揚、伊斯魯得、吉芬、夢羅克、波利、大嘴鳥、克蘿愛、波里斯、路西安。只輸出改好的文字。' }, { role: 'user', content: text }], { temperature: 0 }, who);
       const out = cleanText(t?.choices?.[0]?.message?.content); text = out && out.length <= text.length * 1.5 + 8 ? out.slice(0, TEXT_MAX) : traditional(text);
     }
