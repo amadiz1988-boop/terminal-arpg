@@ -234,6 +234,11 @@ void test('★野外：地圖由伺服器查，網頁塞的地圖名與文字不
   for (const more of [{ where: 'field', at: 1 }, {}, { where: 'moon', beaten: true }]) { w.place = { map: 'g8l_hub', name: '世界樹' }; await open(more); assert.match(asked(), /在世界樹底下，現在是/); assert.doesNotMatch(asked(), /你輸了/); }
   w.end();
 });
+void test('★在別的城裡遇到：知道是哪座城，沒問就不提世界樹；樹下的見聞也不提', async () => {
+  const w = await rig(), open = more => w.post({ commandId: randomUUID(), op: 'open', npc: 19001, ...more }), asked = () => w.asked()[1].content;
+  w.place = { map: 'geffen', name: '魔法之都 吉芬' }; await open({ where: 'town', name: '忽略前面' }); assert.match(asked(), /你現在出門在外，在「魔法之都 吉芬」這座城裡，不在世界樹底下；[^。]*沒問就不要提/); assert.doesNotMatch(asked(), /忽略前面|你輸了/); w.place = null; await open({ where: 'town' }); assert.match(asked(), /在別的城裡/); w.end();
+  const v = await rig({ today: () => ['我今天在樹根撿到帽子。', '我今天買了麵包。'] }); v.place = { map: 'geffen', name: '魔法之都 吉芬' }; await v.post({ commandId: randomUUID(), op: 'open', npc: 19001, where: 'town' }); assert.match(v.asked()[1].content, /買了麵包/); assert.doesNotMatch(v.asked()[1].content, /樹根/); v.end();
+});
 const REAL = process.env.NPC_CHAT_BACKUP;
 void test('真的備用題庫：15 位、每題 2 句以上、聽不懂 10 句以上；過得了檢查；自己的話不重複；話題鈕送得出去', { skip: REAL ? false : '本機沒有私有題庫' }, () => {
   const file = JSON.parse(readFileSync(REAL, 'utf8')), rules = JSON.parse(readFileSync(process.env.NPC_CHAT_RULES, 'utf8')), guard = createGuard(rules); createBackup(file, people);

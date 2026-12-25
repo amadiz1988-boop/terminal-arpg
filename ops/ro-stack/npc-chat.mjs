@@ -5,7 +5,7 @@
 import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { climateOf, gameHour, weatherAt } from './dashboard/odin-gfx-sky.mjs';
-import { createBackup } from './npc-backup.mjs';
+import { NEAR, createBackup } from './npc-backup.mjs';
 
 export const DEFAULTS = Object.freeze({
   enabled: false, turns: 10, // 一次聊幾句
@@ -82,10 +82,10 @@ const WEATHER = w => w.rain > 0.02 ? '下雨' : w.snow > 0.02 ? '下雪' : w.fog
 const skyOf = (ms, map) => { const w = weatherAt(map, ms), h = gameHour(ms); return w.rain > 0.02 ? 'rain' : h < 5 || h >= 19 ? 'night' : w.snow > 0.02 || w.fog > 0.3 || w.cloud > 0.6 ? 'cloud' : 'sun'; };
 const partOf = ms => { const h = gameHour(ms); return h < 5 || h >= 19 ? '晚上' : h < 8 ? '清晨' : h < 11 ? '早上' : h < 14 ? '中午' : h < 17 ? '下午' : '傍晚'; };
 export const nowFacts = (ms, map = 'g8l_hub') => [`在世界樹底下，現在是${partOf(ms)}，${WEATHER(weatherAt(map, ms))}`];
-// 在野外遇到（使用者 12/25）：place＝伺服器自己查到的 { map, name }，查不到是 null；beaten：剛輸給這位玩家。只有固定的字，網頁傳來的文字一個都不進來
-export function fieldFacts(ms, place, beaten) {
+// 在野外、在別的城裡（town）遇到（使用者 12/25）：place＝伺服器自己查到的 { map, name }，查不到是 null；beaten：剛輸給這位玩家。只有固定的字，網頁傳來的文字一個都不進來
+export function fieldFacts(ms, place, beaten, town = false) {
   const sky = place && climateOf(place.map) !== 'indoor' ? `，${WEATHER(weatherAt(place.map, ms))}` : '';
-  return [`${place?.name ? `你現在出門在外，在「${place.name}」` : '你現在出門在外，在野外'}，不在世界樹底下；世界樹是你平常落腳的地方。現在是${partOf(ms)}${sky}`, ...(beaten ? ['你剛才跟這位冒險者打了一場，你輸了'] : [])];
+  return [`${town ? `你現在出門在外，在${place?.name ? `「${place.name}」這座` : '別的'}城裡` : place?.name ? `你現在出門在外，在「${place.name}」` : '你現在出門在外，在野外'}，不在世界樹底下；世界樹是你平常落腳的地方${town ? '，冒險者沒問就不要提' : ''}。現在是${partOf(ms)}${sky}`, ...(beaten ? ['你剛才跟這位冒險者打了一場，你輸了'] : [])];
 }
 export function buildUser(p, c) { // c：{ msg, turns, nth, last, care, facts }；msg 空＝他先開口
   const you = p.sex === '男' ? '你' : '妳', prev = c.turns.map(t => `${t.npc ? you : '冒險者'}：${t.text}`).join('\n');
@@ -163,15 +163,16 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
   const resting = () => Boolean(backup) && down.n >= DOWN && now() - down.at < RETRY; // 先全部走備用
   // 給今日見聞（npc-lore.mjs）用：同一把金鑰、同一份用量；回模型的文字，正在走備用或失敗就回 null
   const ask = async (messages, extra) => (open() && rich() && !resting() ? (await model(messages, { temperature: 1, response_format: { type: 'json_object' }, ...extra }, null, 60000))?.choices?.[0]?.message?.content ?? null : null);
+  const news = (p, chat) => today(p.id).filter(s => !(chat.field && NEAR.test(s))); // 出門在外：樹下的見聞不提
   const spoken = (account, p, chat, msg, last, why) => { const u = usage(); u.backup[why] = (u.backup[why] ?? 0) + 1; save(); // 備用的一句：附三顆話題鈕，收起麥克風
-    const out = backup.reply(p, chat, { msg, last, sky: skyOf(now(), chat.map ?? 'g8l_hub'), today: today(p.id), account: account.accountId }); return { ...out, chips: last || out.end ? [] : backup.chips(p, chat), voice: false }; };
+    const out = backup.reply(p, chat, { msg, last, sky: skyOf(now(), chat.map ?? 'g8l_hub'), today: news(p, chat), account: account.accountId }); return { ...out, chips: last || out.end ? [] : backup.chips(p, chat), voice: false }; };
   async function speak(account, p, chat, msg, last) {
     if (backup && !rich()) return spoken(account, p, chat, msg, last, 'limit'); if (resting()) return spoken(account, p, chat, msg, last, down.why);
-    const easy = backup?.quick(p, chat, { msg, last, sky: skyOf(now(), chat.map ?? 'g8l_hub'), today: today(p.id), account: account.accountId });
+    const easy = backup?.quick(p, chat, { msg, last, sky: skyOf(now(), chat.map ?? 'g8l_hub'), today: news(p, chat), account: account.accountId });
     if (easy) { chat.fixed = (chat.fixed ?? 0) + 1; const s = usage().saved; s.n++; s.twd += costOf(TYPICAL, now()); save(); return { ...easy, wait: Math.round(600 + roll() * 600), ...(down.n ? { chips: last || easy.end ? [] : backup.chips(p, chat), voice: false } : {}) }; } // 猜得到的話不叫模型；wait：手機等這麼久（毫秒）才顯示，像在想
     chat.fixed = 0;
     if (!systems.has(p.id)) systems.set(p.id, buildSystem(rules, p));
-    const facts = [...(chat.facts ?? nowFacts(now())), ...player(account), ...today(p.id).map((s, k) => `今天遇到的事（${k ? '聊得起來才說，一次說一件' : '問起今天、或要找話聊時，先說這件'}）：${s}`)];
+    const facts = [...(chat.facts ?? nowFacts(now())), ...player(account), ...news(p, chat).map((s, k) => `今天遇到的事（${k ? '聊得起來才說，一次說一件' : '問起今天、或要找話聊時，先說這件'}）：${s}`)];
     const v = await model([{ role: 'system', content: systems.get(p.id) }, { role: 'user', content: buildUser(p, { msg, turns: chat.turns, nth: chat.nth, last, care: chat.care, facts }) }], { temperature: 1.1, response_format: { type: 'json_object' } }, account.accountId);
     const said = parseReply(v?.choices?.[0]?.message?.content); if (said && p.only) said.text = [...said.text].filter(c => p.only.includes(c)).join('').replace(/^[，。]+|[，。]+(?=[，。！？])/g, ''); // 貓只會喵
     const wrong = said?.text ? guard.answer(said.text) : 'fallback'; if (wrong === 'fallback' && backup) return spoken(account, p, chat, msg, last, v ? 'answer' : down.why);
@@ -184,8 +185,8 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     const u = usage(), used = u.people[account.accountId]?.chats ?? 0;
     if (used >= config.chatsPerDay || (!backup && !rich())) return { reply: async () => ({ text: pick(p.say.limit), mood: 'calm', left: 0, end: true }) };
     mine(account.accountId).chats++; u.npcs[npc] = (u.npcs[npc] ?? 0) + 1; save();
-    const chat = { npc, turns: [], nth: 0, voices: 0, care: false, at: now() }, at = where === 'field' ? place(account) : null;
-    if (where === 'field' && at?.map !== 'g8l_hub') { chat.field = true; chat.map = at?.map; chat.facts = fieldFacts(now(), at, beaten === true); } // 開口時定下，整場都是這個；人其實在世界樹就照世界樹的
+    const chat = { npc, turns: [], nth: 0, voices: 0, care: false, at: now() }, out = where === 'field' || where === 'town', at = out ? place(account) : null;
+    if (out && at?.map !== 'g8l_hub') { chat.field = true; chat.map = at?.map; chat.facts = fieldFacts(now(), at, beaten === true, where === 'town'); } // 開口時定下，整場都是這個；人其實在世界樹就照世界樹的
     for (const [k, c] of chats) if (now() - c.at > config.idleMs) chats.delete(k); // 忘記關的順手清掉
     chats.set(account.accountId, chat);
     return { chat, reply: async () => { const out = await speak(account, p, chat, '', false); chat.turns.push({ npc: true, text: out.text }); return said(chat, out); } };

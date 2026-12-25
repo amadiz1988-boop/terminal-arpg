@@ -3,21 +3,24 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { FIELD, createHeroField, passAt, passWho } from '../ops/ro-stack/dashboard/odin-hero-field.mjs';
+import LINES from '../ops/ro-stack/dashboard/odin-greet-lines.mjs';
+import { taiwanDay } from '../ops/ro-stack/npc-chat.mjs';
 
 const read = f => readFileSync(new URL(`../ops/ro-stack/dashboard/${f}`, import.meta.url), 'utf8'), faces = JSON.parse(read('hero-faces.json')), SELF = 3, GID = 1960090000, FRAME = 50, DAY = Date.UTC(2026, 11, 26, 4);
 const heroIds = Object.keys(faces).filter(id => faces[id].mob);
 function entity(id, x, y, type, job) { return { GID: id, objecttype: type, _job: job, position: [x, y, 0], direction: 0, action: 0, ACTION: { DIE: 8 }, animation: { tick: 1 }, walk: {}, effectColor: [1, 1, 1, 1], setAction(a) { this.action = a.action; this.animation.tick++; } }; }
-function stage({ start = DAY, chat = true, decode = done => done(), store = new Map() } = {}) {
-  let t = 1000; const map = new Map(), log = [], drawn = [], loaded = new Set(), w = { log, drawn, map, hunting: true, striking: false, amount: 1, elites: new Set(), store, opened: [], camera: { modelView: new Float32Array(16) }, wall: () => false, scans: 0, now: () => t }, Entity = { TYPE_PC: 0, TYPE_MOB: 5, TYPE_NPC: 6 };
+function stage({ start = DAY, chat = true, list = [], decode = done => done(), store = new Map() } = {}) {
+  let t = 1000; const map = new Map(), log = [], drawn = [], loaded = new Set(), w = { log, drawn, map, hunting: true, where: 'field', visible: true, striking: false, amount: 1, elites: new Set(), store, opened: [], camera: { modelView: new Float32Array(16) }, wall: () => false, scans: 0, now: () => t }, Entity = { TYPE_PC: 0, TYPE_MOB: 5, TYPE_NPC: 6 };
   const hero = entity(SELF, 100, 100, Entity.TYPE_PC); map.set(SELF, hero); w.hero = hero;
   const note = name => (...a) => { log.push([name, t, ...a]); return true; }, card = { fight: { show: note('fight'), strike: note('strike'), hp: note('hp'), lose: note('lose'), leave: note('gone'), fold: note('fold') }, show: note('show'), say: note('say'), face: note('face'), close: note('close'), destroy: note('destroy') };
   const classes = new Set(), layer = { classList: { toggle: (c, on) => classes[on ? 'add' : 'delete'](c) } }; w.classes = classes;
   const doc = { createElement: tag => { const n = { tag, classList: { add() {}, remove() {} }, setAttribute() {}, querySelector: () => ({}), addEventListener: (type, fn) => { if (type === 'click') w.tap = fn; } }; return n; } };
   const legacy = event => { drawn.push(event); if (event.e === 'in') map.set(event.id, entity(event.id, event.x, event.y, event.kd === 'mob' ? Entity.TYPE_MOB : event.kd === 'pc' ? Entity.TYPE_PC : Entity.TYPE_NPC, event.cls)); if (event.e === 'out') map.delete(event.id); return true; };
   const parts = { Camera: w.camera, EntityManager: { get: id => map.get(id), remove: id => map.delete(id), forEach: fn => { w.scans++; map.forEach(fn); } }, Entity, Session: { Entity: hero, AID: SELF }, Altitude: { TYPE: { WALKABLE: 1 }, getCellType: (x, y) => (w.wall(x, y) ? 0 : 1), getCellHeight: () => 0 }, local: event => w.field.draw(event, legacy),
-    look: { loaded: c => loaded.has(c), decode: (c, done) => decode(() => { loaded.add(c); done(); }), keep: note('keep') }, clock: () => start + t, hunting: () => w.hunting, striking: () => w.striking, amount: () => w.amount, elite: job => w.elites.has(job) };
-  w.field = createHeroField({ parts, card, layer, faces, charId: () => 9, doc, now: () => t, store: { getItem: k => w.store.get(k) ?? null, setItem: (k, v) => w.store.set(k, v) },
-    chat: chat && { about: id => (id === 19004 ? null : `名${id}`), open: async o => { w.opened.push(o); return { close: note('chat-closed') }; } } });
+    look: { loaded: c => loaded.has(c), decode: (c, done) => decode(() => { loaded.add(c); done(); }), keep: note('keep') }, clock: () => start + t, place: () => (w.hunting ? w.where : null), npc: { 19001: 'tw_a', 19370: 'tw_a_walk', 19357: 'tw_r', 19388: 'tw_r_walk', 100: 'ro', 19391: 'ro_walk', 19300: 'tw_s' }, striking: () => w.striking, amount: () => w.amount, elite: job => w.elites.has(job) };
+  const more = { ...faces, 19357: { name: '回收專員', color: '#888', faces: {} }, 100: { name: '尼歐', color: '#888', faces: {}, town: 'prontera' }, 19300: { name: '威拉', color: '#888', faces: {} } };
+  w.field = createHeroField({ parts, card, layer, faces: more, charId: () => 9, shown: () => w.visible, doc, now: () => t, store: { getItem: k => w.store.get(k) ?? null, setItem: (k, v) => w.store.set(k, v) },
+    chat: chat && { list: () => list, about: id => (id === 19004 ? null : `名${id}`), open: async o => { w.opened.push(o); return { close: note('chat-closed') }; } } });
   w.say = event => w.field.draw({ at: 0, ...event }, legacy); w.run = (ms, each) => { for (const end = t + ms; t < end; t += FRAME) { w.field.frame(); each?.(map.get(GID), t); } }; w.names = () => log.map(r => r[0]); w.last = name => log.findLast(r => r[0] === name); w.guest = () => map.get(GID);
   w.fight = (cls = 22281) => { w.say({ e: 'in', id: 7001, kd: 'mob', cls, x: 106, y: 104 }); }; w.beat = (n = 10) => { for (let k = 0; k < n; k++) w.say({ e: 'act', s: SELF, t: 7001, dmg: 1 }); }; w.kill = () => w.say({ e: 'out', id: 7001, why: 1 }); return w;
 }
@@ -89,4 +92,39 @@ void test('圖解不開、四周走不過來：安靜放棄，不留空橫幅；
 void test('資料：14 位都有路過、休息、道別的話（14 字內、中文）、走路圖與重擊時刻；平衡器表有這一項、舞台有接、樣式不模糊底下', () => {
   assert.equal(heroIds.length, 14); for (const id of heroIds) { const f = faces[id]; for (const k of ['hi', 'lose', 'after', 'pass', 'rest', 'bye']) { assert.ok(f[k] && [...f[k]].length <= 14, `${f.name} ${k}`); assert.doesNotMatch(f[k], /[A-Za-z]/); } assert.ok(f.walk >= 19370, f.name); assert.doesNotMatch(f.rest + f.pass, /聊/); }
   assert.ok(read('odin-rbl-stage.mjs').includes("immersive.reel.steady() === 'held'"), '按下節奏圈就變負片，那時還沒出招：也要讓路'); assert.match(read('odin-rbl-stage.mjs'), /heroField\.draw\(event/); assert.match(read('odin-hero-field.mjs'), /amount\('card'\)/); assert.doesNotMatch(read('hero-card.css'), /backdrop-filter/); assert.doesNotMatch(read('odin-hero-field.mjs'), /fetch\(|setInterval|setTimeout/);
+});
+
+// ── 城裡（使用者 12/25）──
+const town = (o = {}) => { const w = stage(o); w.where = 'town'; return w; }, shows = w => w.log.filter(r => r[0] === 'show').map(r => r[2]), CASTLE = /樹|木屋|長椅|泉水|草地|屋簷/, day = w => (w.store.get('g8l-hero-day-9') ?? ':').split(':')[1].split(',').filter(Boolean);
+void test('★城裡：這一格時間到了還沒遇過，到城後 10～20 秒走過來；遇過就不再來（野外遇過也算）；時間還沒到就等到那一刻', () => {
+  const late = passAt(9, slotOf(DAY)) + 60000, w = town({ start: late }); w.run(9800); assert.equal(w.guest(), undefined); let came = 0; w.run(12000, g => { if (g) came ||= w.now(); }); assert.ok(came >= 11000 && came <= 21500, came); w.run(8000); assert.equal(shows(w).length, 1); assert.doesNotMatch(shows(w)[0].text, CASTLE);
+  w.run(60000); assert.equal(w.guest(), undefined); w.field.reset(); w.run(60000); assert.equal(shows(w).length, 1); const out = stage({ start: late + 1000, store: w.store }); out.run(120000); assert.equal(shows(out).length, 0); // 換一座城、回野外、重新整理
+  const v = town({ start: before(60000) }); v.run(55000); assert.equal(v.guest(), undefined); v.run(20000); assert.equal(shows(v).length, 1);
+  const x = stage({ start: before() }); x.run(30000); assert.equal(shows(x).length, 1); x.where = 'town'; x.field.reset(); x.run(60000); assert.equal(shows(x).length, 1);
+});
+void test('★有居民的城一個都不來；正在野外聊的跟回去聊完；城裡聊天帶「在城裡」；橫幅那一層被視窗蓋住就等', async () => {
+  const w = stage({ start: before() }); w.where = 'home'; w.run(120000); assert.equal(w.guest(), undefined); assert.equal(shows(w).length, 0); assert.equal(w.field.state().on, null);
+  const v = town({ start: before() }); v.visible = false; v.run(60000); assert.equal(v.guest(), undefined); assert.equal(day(v).length, 0); v.visible = true; v.run(9000); assert.equal(shows(v).length, 1); v.tap(); await new Promise(r => setTimeout(r, 250)); assert.deepEqual(v.opened[0].scene, { where: 'town', beaten: false }); v.opened[0].stay(1e6); v.where = 'home'; v.run(FRAME); assert.equal(v.guest(), undefined); assert.ok(v.last('chat-closed'));
+  const x = stage({ start: before() }); x.run(12000); x.tap(); await new Promise(r => setTimeout(r, 250)); x.opened[0].stay(1e6); x.where = 'home'; x.run(3000); assert.ok(x.guest()); x.opened[0].done(); x.run(12000); assert.equal(x.guest(), undefined);
+});
+void test('★一天最多 3 位、都不同人，野外和城裡合計；第 4 次不來；重新整理仍記得；隔天歸零；打倒留下來的不算', () => {
+  const store = new Map(), k0 = slotOf(DAY), who = []; const meet = (k, where) => { const w = stage({ start: passAt(9, k) - 5000, store }); w.where = where; w.run(40000); who.push(...shows(w).map(r => r.id)); return shows(w).length; };
+  assert.deepEqual([meet(k0, 'field'), meet(k0 + 1, 'town'), meet(k0 + 2, 'field')], [1, 1, 1]); assert.equal(new Set(who).size, 3); for (let k = 3; k < 8; k++) assert.equal(meet(k0 + k, k % 2 ? 'town' : 'field'), 0); // 第 4 次起，每次都是新的一頁
+  const w = stage({ start: passAt(9, k0 + 3) - 5000, store }); w.run(200); const next = w.field.state().slot * FIELD.slot; assert.notEqual(taiwanDay(next), taiwanDay(DAY)); assert.equal(taiwanDay(next - 1), taiwanDay(DAY)); const s = w.scans; w.run(600000); assert.equal(w.scans, s); // 滿了就睡到明天
+  w.fight(); w.beat(); w.kill(); w.run(3000); assert.ok(w.guest()); assert.equal(day(w).length, 3); assert.equal(meet(slotOf(next), 'town'), 1); const n = stage({ start: next, store }); assert.equal(day(n).length, 1);
+  const z = stage({ start: before() }); z.fight(); z.run(200); z.beat(); z.kill(); z.run(50000); assert.equal(day(z).length, 0);
+});
+void test('走到一半被叫走、還沒開口：不算次數；同一頁一整天也只有 3 位', () => {
+  const w = stage({ start: before() }); let g; for (let k = 0; k < 400 && !g; k++) { w.run(FRAME); g = w.guest(); } assert.ok(g); w.fight(); w.run(5000); assert.equal(day(w).length, 0);
+  const v = stage({ start: DAY }); for (let k = 0; k < 11; k++) v.run(30 * 60000); assert.equal(shows(v).length, 3); assert.equal(new Set(shows(v).map(r => r.id)).size, 3);
+});
+void test('★名單：有人設又會走路的居民也會來，走路外觀照名字找；RO 本地人、不會走路的、畫面上已經有的不來；每位都有不提樹的話', () => {
+  const seen = new Set(), list = [19357, 100, 19300]; for (let k = 0; k < 60; k++) { const w = town({ start: passAt(9, slotOf(DAY) + k) - 1000, list }); if (k % 2) for (const id of heroIds) w.map.set(Number(id), entity(Number(id), 150, 150, 6, k % 4 === 1 ? Number(id) : faces[id].walk)); w.run(35000); for (const r of shows(w)) { seen.add(r.id); if (k % 2) assert.equal(r.id, 19357); } }
+  assert.ok(seen.has(19357) && !seen.has(100) && !seen.has(19300)); assert.ok(seen.size > 8);
+  for (const id of [...heroIds, ...Object.keys(LINES)]) for (const kind of ['hi', 'bye']) { const L = (LINES[id] ?? faces[id].city)[kind].filter(s => !CASTLE.test(s)); assert.ok(L.length, `${id} ${kind}`); for (const s of L) assert.ok([...s].length <= 14 && !/[A-Za-z]/.test(s), s); }
+});
+void test('接線：舞台分得出城鎮與有居民的城；全開眼睛就載；不用全螢幕也看得到橫幅', async () => {
+  const s = read('odin-rbl-stage.mjs'); assert.match(s, /map === 'prontera' \|\| Object\.hasOwn\(LIVED, map\) \? 'home' : mobHpBar\.town\(\) \? 'town'/); assert.match(read('app.js'), /function loadOdinExplore\(\) \{\n  loadOdinHeroField\(\);/); assert.match(read('hero-card.css'), /:has\(\.odin-explore:not\(\[hidden\]\)\)\) \.odin-hero-layer/);
+  const { installMobHpBar } = await import('../ops/ro-stack/dashboard/odin-mob-hpbar.mjs'), info = name => JSON.parse(readFileSync(new URL(`../public/ro/data/map-info/${name}.json`, import.meta.url), 'utf8')), bar = installMobHpBar({ EntityManager: { render() {}, forEach() {} }, Entity: {}, load: info }), at = async name => { bar.map(name); await new Promise(r => setTimeout(r, 5)); return bar.town(); };
+  assert.deepEqual([await at('geffen'), await at('prt_fild08'), await at('payon'), await at('沒有這張')], [true, false, true, false]);
 });

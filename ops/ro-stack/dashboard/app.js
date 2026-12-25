@@ -1448,10 +1448,10 @@ function pageUncovered() {
 const loadHeroCardFiles = () => Promise.all([import('./hero-card.mjs'), fetch('/hero-faces.json').then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))), import('./service-shell.mjs').then(({ loadStyle }) => loadStyle('/hero-card.css'))])
   .then(([{ mountHeroCard }, faces]) => ({ mountHeroCard, faces }));
 const loadHeroCard = () => loadHeroCardFiles().then(({ mountHeroCard, faces }) => mountHeroCard({ faces, home: () => document.querySelector('.odin-explore') })).catch(error => { console.warn('Hero card unavailable', error); return null; });
-// G8L-211 野外的天翼主角（odin-hero-field.mjs）：第一次開沉浸時才載；之後只在舞台每格的回呼裡看，沒有自己的計時器
+// G8L-211 野外與城裡的天翼角色（odin-hero-field.mjs）：第一次全開奧丁之眼時才載；之後只在舞台每格的回呼裡看，沒有自己的計時器
 const openNpcTalk = async options => (await import('./odin-npc-chat.mjs')).openNpcChat({ ...options, voiceMs: chatCapabilities?.npcChat?.voiceMs, // G8L-211 和 NPC 聊天
   post: (body, headers) => api('/api/social/npc', { ...appCommandScope(Number(lastState?.character?.charId)), method: 'POST', headers: headers ?? { 'content-type': 'application/json' }, body: headers ? body : JSON.stringify(body) }) });
-const npcTalk = { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, open: openNpcTalk,
+const npcTalk = { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, list: () => Object.keys(chatCapabilities?.npcChat?.npcs ?? {}), open: openNpcTalk,
   hi: id => { const lore = chatCapabilities?.npcChat?.lore, v = lore?.hi?.[id], t = Date.now(); return v && t >= v.at && t < lore.until ? v : null; } }; // 今日見聞的招呼
 let odinHeroFieldLoad = null;
 function loadOdinHeroField() {
@@ -1459,10 +1459,11 @@ function loadOdinHeroField() {
     .catch(error => { odinHeroFieldLoad = null; console.warn('Odin hero field unavailable', error); });
 }
 function loadOdinExplore() {
+  loadOdinHeroField();
   // G8L-211 W3 (odin-fullscreen.mjs): the fully open eye's full-screen button, turn buttons, photo and video of Legacy's canvas.
   odinFullscreenLoad ??= import('./odin-fullscreen.mjs').then(({ createOdinFullscreen }) => createOdinFullscreen({ win: $('#log')?.closest('.combat-window'),
     canvas: () => odinRblStage?.canvas ?? null, drawn: fn => odinRblStage.drawn(fn), left: () => { odinRblStage?.cameraReset?.(); setMusicImmersive(false); pageUncovered(); }, entered: pageCovered,
-    immersive: on => { odinRblStage.immersive(on); setMusicImmersive(on); if (on) loadOdinHeroField(); }, sound: pageAudioCopy, drone: () => odinRblStage?.drone?.() ?? null })).catch(error => { odinFullscreenLoad = null; console.warn('Odin full screen unavailable', error); });
+    immersive: on => { odinRblStage.immersive(on); setMusicImmersive(on); }, sound: pageAudioCopy, drone: () => odinRblStage?.drone?.() ?? null })).catch(error => { odinFullscreenLoad = null; console.warn('Odin full screen unavailable', error); });
   odinExploreLoad ??= import('./odin-explore.mjs').then(({ createOdinExplore }) => {
     odinExplore = createOdinExplore({ win: $('#log')?.closest('.combat-window'), charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId),
       viewerToken: () => globalThis.stateWriter?.token() ?? '', mapName: code => mapDisplayName(code), storage: globalThis.localStorage,
