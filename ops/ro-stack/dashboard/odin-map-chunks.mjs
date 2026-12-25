@@ -12,6 +12,7 @@
 //     c.draw(gl, s, texture) 照著畫（頂點屬性、著色器自己先綁好）；c.free(gl) 離圖時還。c.rank([每張貼圖 1＝完全沒洞]) 之後，pick 最後一個參數 true＝沒洞的排前面：draw 最後一個參數 1＝只畫沒洞的、2＝只畫其他的（中間可以插別的東西）；不給就照原本的先後。view、proj 用畫的那兩個矩陣；正交投影（太陽看下來）也可以，用自己單獨一份、不放寬。
 //   seesBall(view, proj)＝(x, y, z, 半徑) → 這顆球碰不碰得到畫面（夜燈用）。
 //   地面的那一份在 Ground.g8lMesh＝{ chunks, vertices, stride }（頂點緩衝、每點幾個位元組；位置 3 個 float 在 0、法線在 12），沒有切塊資料是 null。
+import { freshMesh } from './odin-fresh-mesh.mjs';
 import { codeTexture } from './odin-map-stacks.mjs';
 
 export const CHUNK = Object.freeze({
@@ -79,7 +80,7 @@ export function swayBoxes(box, ground) {
 //   0 一般；1 岸邊：水線經過的那一片，有沙灘的圖再加離水四片以內的沙地（照樣畫，上面再疊水底的顏色、濕沙）；2 整片都在水下、還看得到一點的海底（換便宜的一支畫）；3 看不到的：深到海水完全不透明、隔壁八片也都是（不送）
 // sea＝{ level 水面高度（往上為正）, depthK 深度倍率, surf 有沙灘 }。一片 2 格；y 往下為正 → 水深＝y＋level。牆夾在兩片中間：兩邊都看不到才不送。看不到的那一類和離線量的（tools/shore.py deep）逐片比對過
 export const SEA_SEE = 4.9, SEA_CLEAR = 0.05; // 看不到底：乘上 depthK 之後幾格深（海面著色器的 uDeep.w 用同一個數）；水線經過的那一片：最淺的角不到幾格深（整片都在水下的走便宜海底）
-export function sortSea({ mesh, width, height }, { rel, runs }, { level, depthK, surf }) {
+export function sortSea({ mesh, width, height }, { rel, runs }, { level, depthK, surf, hide }) {
   const n = runs[runs.length - 2] / 6, at = new Int32Array(n * 2), hi = new Float32Array(width * height).fill(Infinity), lo = hi.slice(), kind = new Uint8Array(width * height); // hi、lo：這一片最淺、最深在水下幾格（水上是負的）；沒有頂面的當成很深
   for (let i = 0; i < n; i++) {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -90,10 +91,11 @@ export function sortSea({ mesh, width, height }, { rel, runs }, { level, depthK,
   const around = (k, r, is) => { const x = k % width, z = (k - x) / width; for (let j = Math.max(0, z - r); j <= Math.min(height - 1, z + r); j++) for (let i = Math.max(0, x - r); i <= Math.min(width - 1, x + r); i++) if (is(i + j * width)) return true; return false; };
   const wet = k => lo[k] > 0, seen = k => wet(k) && hi[k] * depthK < SEA_SEE;
   for (let k = 0; k < kind.length; k++) kind[k] = !wet(k) ? Number(Boolean(surf) && lo[k] > -3.5 && around(k, 4, wet)) : hi[k] < SEA_CLEAR ? 1 : around(k, 1, seen) ? 2 : 3;
+  if (hide) for (let k = 0; k < kind.length; k++) kind[k] = hide[k] ? 3 : 0; // 河湖池：水底自己畫的、看不到的都不送（odin-fresh-mesh.mjs freshMesh）；牆照舊
   const ends = new Uint32Array((runs.length / 2 - 1) * 3);
   for (let r = 0; r * 3 < ends.length; r++) {
     const from = runs[r * 2], old = rel.slice(from, runs[r * 2 + 2]), sorted = [[], [], [], []]; let to = from;
-    for (let j = 0; j < old.length; j += 6) { const p = kind[at[(from + j) / 3]], q = kind[at[(from + j) / 3 + 1]]; sorted[p === 1 || q === 1 ? 1 : p === 0 || q === 0 ? 0 : Math.min(p, q)].push(j); }
+    for (let j = 0; j < old.length; j += 6) { const p = kind[at[(from + j) / 3]], q = kind[at[(from + j) / 3 + 1]]; sorted[p === 1 || q === 1 ? 1 : p === 0 || q === 0 || (hide && at[(from + j) / 3] !== at[(from + j) / 3 + 1]) ? 0 : Math.min(p, q)].push(j); }
     for (let c = 0; c < 4; c++) { for (const j of sorted[c]) { rel.set(old.subarray(j, j + 6), to); to += 6; } if (c < 3) ends[r * 3 + c] = to; }
   }
   return ends;
@@ -106,13 +108,14 @@ const rockBoxes = ({ infos, chunks: { box, ends } }, is) => infos.forEach((o, b)
 export const TIED = new Set('a_railing_02.bmp|abyss_j_05.bmp|alde-inirn01.bmp|alde_we_01.bmp|box2-side.bmp|busi_soja.bmp|c-gibon(side).bmp|ch_b01.bmp|ch_bd01.bmp|cmd_w03.bmp|com_tra3 copy.bmp|cursed_gate04.bmp|des_min210.bmp|dic_a02.bmp|dic_a03.bmp|dic_dgri01.bmp|dic_o02.bmp|gevent_z_07.bmp|glst-cstle7_1.bmp|heroage_y_17.bmp|hyper_s_18.bmp|ia_j_01.bmp|ildesk-side1.bmp|ilus_j_110.bmp|ilus_j_48.bmp|ilus_j_70.bmp|ilus_s_102.bmp|ilus_s_117.bmp|ilus_s_121.bmp|ilus_s_14.bmp|ilus_s_34.bmp|ilus_s_56.bmp|ilus_s_61.bmp|ilus_s_66.bmp|ilus_y_15.bmp|ilus_y_21.bmp|ilus_y_23.bmp|ilus_y_24.bmp|ind_house07.bmp|invasion_s_03.bmp|j_bo2.bmp|j_yatai02.bmp|job4for_j_05.bmp|jt_campob3.bmp|kung_ca_01.bmp|lion ring.bmp|lt_o004.bmp|ma_house016.bmp|ma_house08.bmp|mal_07.bmp|mal_08.bmp|mdesk3.bmp|mo-castle-st1.bmp|mo-fie02.bmp|mo-sang.bmp|mo-tree-block.bmp|ni_mar06.bmp|odin_j_04.bmp|odin_j_05.bmp|one-side1.bmp|pe_kingch_05.bmp|prihouse12.bmp|pron-ctwr4.bmp|pron_kan2_01 copy.bmp|prt_h_13.bmp|prt_h_14.bmp|prt_j_17.bmp|prt_k_11.bmp|prt_k_12.bmp|prt_k_24.bmp|prt_s_16.bmp|prt_s_21.bmp|rachel_arch.bmp|rc_st003.bmp|ridge_j_15.bmp|ridge_s_05.bmp|ridge_s_06.bmp|ridge_s_15.bmp|ridge_s_26.bmp|sage_ta003.bmp|sage_ta005.bmp|st_fieldso02_a.bmp|st_infactory04.bmp|st_ino016.bmp|st_ydoor1 copy.bmp|stone-down.bmp|table-up.bmp|tanaweapon_4nd_02.bmp|te_boway.bmp|te_juwall.bmp|te_juwall02.bmp|tera_s_03.bmp|tera_s_16.bmp|tera_s_19.bmp|tn_ino007.bmp|tor_ob002.bmp|tor_ob003.bmp|tr-side1.bmp|tr3-side1.bmp|uno_centr04.bmp|uno_cup.bmp|uno_table.bmp|ver_h_06.bmp|ver_h_13.bmp|ver_h_14.bmp|ver_h_27.bmp|ver_h_36.bmp|ver_j_03.bmp|ver_j_08.bmp|ver_j_19.bmp|ver_k_38.bmp|ver_k_41.bmp|whi_dunf4 copy.bmp|winebarrel.bmp|xmas_box02.bmp|xmas_bread.bmp|xmas_bread0.bmp'.split('|'));
 // Worker 送出地圖資料的那一刻切（odin-rbl-worker-loads.mjs transferOwned）；切好就不用再送整份編號。送的順序：高度表 → 世界（水的浪高）→ 地面 → 模型（Loaders/MapLoader.js）
 let low = null, wave = 0;
-export function cutPosted(msg, sea = null) { // sea：這張圖開著海面（{ level, depthK, surf, boat 船的貼圖名 }），沒有＝null
+export function cutPosted(msg, sea = null) { // sea：這張圖開著海面（{ level, depthK, surf, boat 船的貼圖名 }；河湖池多一個 fresh，見 odin-fresh.mjs freshMaps），沒有＝null
   const d = msg?.data;
   if (msg?.type === 'MAP_ALTITUDE') low = lowestGround(d);
   else if (msg?.type === 'MAP_WORLD') wave = Math.abs(d.water?.waveHeight || 0);
   else if (msg?.type === 'MAP_GROUND') {
-    if (d.index?.length) { d.chunks = cutMap(d.mesh, 12, d.index, [d.index.length], 6, CHUNK.ground); if (d.tileColor) d.chunks.clear = clearRuns(d, d.chunks.runs); if (sea) d.chunks.sea = sortSea(d, d.chunks, sea); d.index = null; }
-    if (d.waterVertCount) { d.waterChunks = cutMap(d.waterMesh, 5, null, [d.waterVertCount], 6, CHUNK.ground); const { box } = d.waterChunks; for (let o = 0; o < box.length; o += 6) { box[o + 1] -= wave; box[o + 4] += wave; } } // 浪：Water.vs 上下最多一個浪高
+    const still = sea?.fresh && d.waterVertCount ? freshMesh(d, sea.fresh) : null, hide = still?.hide; if (still) delete still.hide; // 河湖池：水面與水底的頂點
+    if (d.index?.length) { d.chunks = cutMap(d.mesh, 12, d.index, [d.index.length], 6, CHUNK.ground); if (d.tileColor) d.chunks.clear = clearRuns(d, d.chunks.runs); if (sea) d.chunks.sea = sortSea(d, d.chunks, sea.fresh ? { ...sea, level: still?.level ?? -1e4, hide } : sea); d.index = null; }
+    if (d.waterVertCount) { d.waterChunks = cutMap(d.waterMesh, 5, null, [d.waterVertCount], 6, CHUNK.ground); const { box } = d.waterChunks; for (let o = 0; o < box.length; o += 6) { box[o + 1] -= wave; box[o + 4] += wave + (still?.deepest ?? 0); } if (still) Object.assign(d.waterChunks, still); } // 浪：Water.vs 上下最多一個浪高；河湖池的水底用同一份切塊
   } else if (msg?.type === 'MAP_MODELS' && d.index?.length) { d.chunks = cutMap(d.buffer, 9, d.index, d.infos.map(i => i.vertOffset + i.vertCount), 3, CHUNK.model); swayBoxes(d.chunks.box, low); if (sea?.boat) rockBoxes(d, sea.boat); codeTexture(d.vertices, d.infos); for (const i of d.infos) if (TIED.has(String(i.filename).split('\\').pop().toLowerCase())) i.thin = true; d.index = null; }
 }
 

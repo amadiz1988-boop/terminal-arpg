@@ -4,13 +4,13 @@
 // 手機成本（PERF-RULES）：能事先算的都在圖裡（浪形、泡沫、水圈、岸邊），平滑變化的量在頂點算；看不到底、離牆遠的海面不查岸邊表；只有真的有白沫的地方才讀泡沫圖。條件裡面讀圖一律自己給縮圖級數（vM.z），不靠相鄰像素相減（蘋果晶片在分支裡相減會出雜點，textureGrad 又慢）。
 import { HERO_GLSL } from './odin-sea-crash.mjs';
 import { SHAPE, WRAP } from './odin-sea-swell.mjs';
-const NL = JSON.parse('"\\n"');
+export const NL = JSON.parse('"\\n"');
 export const SEGS = 28, RINGS = 100; // 跟著鏡頭的扇形網格：左右幾格、前後幾圈
 // 全部參數排在同一個陣列，一次送完（uniform4fv）。名字＝著色器裡的 #define，順序＝格子
 const NAMES = ['uVP', '', '', '', 'uEye', 'uGrid', 'uRing', 'uLevel', 'uRect', 'uAmp', 'uTk', 'uTl', 'uM0', 'uM1', 'uM2', 'uI0', 'uI1', 'uI2', 'uKd', 'uAir', 'uFx', 'uSurf', 'uRain', 'uSunD', 'uSunC', 'uDeep', 'uPx', 'uW0', 'uW1', 'uW2', 'uW3', 'uW4', 'uG0', 'uG1', 'uG2', 'uG3', 'uG4', 'uStorm', 'uGale', 'uFade', 'uBrk', 'uOpenK', 'uHero', 'uHero2'];
 export const AT = Object.freeze(Object.fromEntries(NAMES.map((n, i) => [n, i * 4]).filter(([n]) => n))), COUNT = NAMES.length;
 const f3 = v => v.toFixed(3), turns = n => (n / WRAP).toFixed(9), SAMPLERS = ['uWave', 'uHigh', 'uChop', 'uSkyR', 'uShore', 'uFoam', 'uGust', 'uMir', 'uTone', 'uDrop', 'uSplash', 'uOpen', 'uMarble'];
-const HEAD = ['#version 300 es', 'precision highp float; precision highp int; precision highp sampler2DArray;', `uniform vec4 U[${COUNT}];`,
+export const HEAD = ['#version 300 es', 'precision highp float; precision highp int; precision highp sampler2DArray;', `uniform vec4 U[${COUNT}];`,
   ...NAMES.map((n, i) => (!n ? '' : n === 'uVP' ? '#define uVP mat4(U[0], U[1], U[2], U[3])' : `#define ${n} U[${i}]`)).filter(Boolean), `#define SEGS ${SEGS}.0`, `#define SW0 ${NAMES.indexOf('uW0')}`,
   `#define SHARP ${f3(SHAPE.sharp)}`, `#define LEAN ${f3(SHAPE.lean)}`, `#define BASE ${f3(SHAPE.base)}`, `uniform sampler2DArray ${SAMPLERS.slice(0, 3).join(', ')}; uniform sampler2D ${SAMPLERS.slice(3).join(', ')};`];
 // turns(n)：半小時剛好漂 n 圈，時鐘歸零那一刻接得起來
@@ -91,7 +91,7 @@ const VERTEX = [
   '  gl_Position = uVP * vec4(p.x, -vP.y, p.y, 1.0); gl_Position.z = min(gl_Position.z, gl_Position.w * (0.9998 + 0.000001 * aG.x));',
   '}'];
 // 雨打出來的細碎起伏（換掉最細那一層浪）、一滴的水圈：坡度是事先照真的水波算好的；圈最大剛好碰到格子邊，所以一個點只看一格。第 c 格這一輪的雨滴 dropAt：xy 落點、z 落下後幾秒、w 大小亂數；水圈和水花同一條式子，位置和時間一定對得上
-const DROP = [
+export const DROP = [
   'vec4 dropAt(vec2 c, float P) { vec3 h = texelFetch(uDrop, ivec2(c) & 63, 0).rgb; float q = uLevel.w / P + h.b, n = floor(q); return vec4(c + 0.32 + 0.36 * fract(h.rg + n * vec2(0.618034, 0.754878)), (q - n) * P, fract(h.r * 5.31 + h.b * 3.7 + n * 0.569840)); }',
   'vec2 turn(vec2 p) { return vec2(0.79864 * p.x + 0.60182 * p.y, 0.79864 * p.y - 0.60182 * p.x); }', // 第二層轉 37 度，看不出格子
   'vec2 back(vec2 p) { return vec2(0.79864 * p.x - 0.60182 * p.y, 0.79864 * p.y + 0.60182 * p.x); }'];
