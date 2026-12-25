@@ -99,6 +99,7 @@ void test('★一般居民的臉：每位能聊的人都有橫幅用的臉；檔
   for (const p of people) { const u = src(p.id, 'calm'); assert.match(u, faces[p.id] ? /tw-face\/\d+-calm\.webp$/ : /tw-face\/\d+-calm\.[0-9a-f]{16}\.webp$/, p.name); assert.equal(all[p.id].name, p.name); assert.match(all[p.id].color, /^#[0-9a-f]{6}$/); assert.equal(all[p.id].town, p.town); }
   assert.equal(Object.keys(town).filter(id => faces[id] || !people.some(p => String(p.id) === id)).length, 0); assert.equal(src(101, 'angry'), src(101, 'calm')); assert.notEqual(src(19164, 'angry'), src(19164, 'calm')); assert.match(src(19000, 'calm', true), /19000-calm-big\.webp$/); assert.equal(src(12345), null);
   assert.ok(Object.values(town).every(f => !f.mob)); // 一般居民不是野外對手
+  const b = portraitOf({ 1: { faces: { calm: 'a.webp', shy: 'b.webp' }, big: { calm: 'c.webp' } } }, ''); assert.deepEqual([b(1, 'calm', true), b(1, 'shy', true), b(1, 'angry', true), b(1, 'calm')], ['c.webp', 'b.webp', 'c.webp', 'a.webp']); // 大張：有就用，沒有就用一般的
 });
 
 // ── 城裡（使用者 12/25）──
