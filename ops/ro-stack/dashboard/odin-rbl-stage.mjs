@@ -39,7 +39,7 @@ import DB from './vendor/rbl/DB/DBManager.js';
 import { installRecovery } from './odin-rbl-recovery.mjs';
 import { countMissing, missing, watchMissing } from './odin-rbl-missing.mjs';
 import { EARLY } from './odin-early-programs.mjs'; import { contextOptions, sameUniforms, shellGl, watchContext } from './odin-rbl-context.mjs'; // G8L-211 resume-freeze: a WebGL context the phone took back is replaced (odin-rbl-context.mjs)
-import { installSoundGuard } from './odin-rbl-sound-guard.mjs';
+import { installSoundGuard, shareAudioContext } from './odin-rbl-sound-guard.mjs';
 import { eyeProjection } from './odin-hunt-director.mjs';
 import { CROWD, createCrowdGate } from './odin-crowd-gate.mjs'; import { createTwChatter, createTwGate, aheadLooks, freeLook, keepLooks, lookDecoded, preloadLooks, removeWithoutQuery } from './odin-tw-chatter.mjs'; import SpriteAtlas from './vendor/rbl/Renderer/SpriteAtlas.js'; import SpriteBatch from './vendor/rbl/Renderer/SpriteBatch.js'; import { installSpriteSmooth } from './odin-rbl-sprite-smooth.mjs'; installSpriteSmooth({ api: WebGL, Batch: SpriteBatch, Renderer: SpriteRenderer }); import { installLazyPost } from './odin-rbl-post-lazy.mjs'; const lazyPost = installLazyPost({ PostProcess, keep: () => !balance.idle }); import { installUnseen } from './odin-unseen.mjs'; import { trackGlState } from './odin-gfx.mjs'; const unseen = installUnseen({ PostProcess, track: trackGlState }); /* 小格、小視窗、沒崩開的 LOG 蓋住的那幾塊不畫 */ import { installGroundFree } from './odin-rbl-ground-free.mjs'; installGroundFree({ Ground, Texture }); // G8L-211 mem-budget B：怪物／NPC 索引圖的 LINEAR 著色器（在 odin-gfx 注入之前裝）；C：後製緩衝用到才建；E：地面拼圖畫布上傳後放掉
 import { createTownLife, lifeChoice } from './odin-town-life.mjs'; import * as townSight from './odin-actor-view.mjs'; import { serverNow } from './odin-gfx-sky.mjs'; // G8L-211 會生活的城鎮（預設開，?life=old 關）
@@ -295,26 +295,6 @@ function scopeOverlays() {
     try { return render.apply(this, args); } finally { drawing = false; }
   };
 }
-// G8L-211 L4: the sounds go through the page's unlocked AudioContext. Legacy's SoundManager makes its own context on its first play (Audio/SoundManager.js:42-62
-// getContext, cached for good) and drops a sound while that context is not running (:140-143); on iOS a context made outside a gesture stays suspended until the
-// next tap, so the first sounds after the eye opens were lost. The original client has one context for the whole client (roBrowser has one page, one SoundManager);
-// here the page already holds the one its gesture unlocked (app.js unlockAudio, :3598-3602), so SoundManager is given that one: only for the call in which it makes
-// its context, `new window.AudioContext()` answers the page's (a constructor that returns an object gives that object); vendor/rbl is not touched. BGM.js plays an
-// <audio> element (:24, :132-143), not a context: it is already covered by the element the page unlocked (music.audio).
-let sharedContext = null, sharedGiven = false;
-function shareAudioContext(provide) {
-  sharedContext = provide;
-  if (sharedGiven) return;
-  sharedGiven = true;
-  const play = Reflect.get(SoundManager, 'play');
-  SoundManager.play = function (...args) {
-    const context = sharedContext?.(); // SoundManager caches the context it first makes (:40-62), so the swap only matters for that one call
-    if (!context) return Reflect.apply(play, this, args); // no page context (no Web Audio): Legacy's own handling
-    const was = globalThis.AudioContext; // SoundManager.js:44 reads `window.AudioContext || window.webkitAudioContext`: the first name is enough
-    globalThis.AudioContext = function () { return context; };
-    try { return Reflect.apply(play, this, args); } finally { globalThis.AudioContext = was; }
-  };
-}
 // Engine/GameEngine.js:137,145. The context is made here, before Renderer.init: Legacy's first init would also hook window resize and
 // contextmenu for a full-window client; the eye is a panel of the page, so the stage sizes the canvas (size below) and the page keeps its menu.
 let programs = null, prepared = null;
@@ -386,7 +366,7 @@ function boot(aliases) {
 // onLoading(on): another map starts (true) / ends (false) loading - upstream removes its UI, the stick too, for that time (MapRenderer.js:153, MapEngine.js:626-719); the page hides its stick the same way (odin-explore mapLoading).
 export function createRblStage({ scope, mapAlias = null, tables = null, volume = () => 1, selfLook = () => null, guardians = null, guardian = () => null, music = null, diagnose = null, audioContext = null, onLoading = null, rebase = null, onDead = null, enhance = null, glassStrength = null, glassCovered = null, onGfxLevel = null, exploring = () => false }) {
   missing.report = diagnose; if (enhance) gfxOn = enhance; if (glassStrength) glassOn = glassStrength; if (glassCovered) glassAway = glassCovered; if (onGfxLevel) gfxLevel = onGfxLevel; // 畫面增強／擋風玻璃 settings; onGfxLevel: 標準 stepped down (the settings line)
-  if (audioContext) shareAudioContext(audioContext); // the page's unlocked AudioContext (see shareAudioContext)
+  if (audioContext) shareAudioContext(SoundManager, audioContext); // the page's unlocked AudioContext (see shareAudioContext)
   let feed = null, map = null, self = null, appearance = null, failure = null, follower = null;
   // Events that arrive while the map loads. The real client's server sends the units only after the map has loaded (the client's
   // NOTIFY_ACTORINIT, sent from MapRenderer.onLoad's side, Engine/MapEngine.js:626-700), so the GAT PathFinding reads is not there before it.
