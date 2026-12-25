@@ -109,10 +109,13 @@ function pulse(e, s, calcAnimation) {
 // ---- 打包時插進 EntityRender.js render 的三個呼叫
 export const first = e => stepped.size === 0 || !stepped.has(e); // 走路、動作這一格還沒推進過
 export function step(e) { if (first(e)) { stepped.add(e); e.animations.process(); e.walkProcess(); e.entitiesWalkProcess(); } } // 先走這一格（小視窗、影子都比主畫面的人早畫），等一下畫人就不再走
+let inset = -9; // 上次畫小視窗是第幾格
+export const offstage = e => !pane && beat - inset > 2 && noteOf(e).off; // 上一次畫的時候，整個人連影子都碰不到畫面（小視窗的鏡頭不一樣，開著就不算）
 export function away(e, modelView, projection, calcAnimation) { // true＝畫不到，這一格的事已經做完
+  const s = noteOf(e); if (!pane) s.off = false;
   if (!L || !on || pane || extra(e) || !ask(e)) return false;
   place(e, modelView, projection); if (touches(Math.max(disk, cast ? Math.hypot(Math.min(cast.reach * up, cast.most), Math.max(wide, 1)) + PAD : 0))) return false; // 影子照身高往外伸，腳下那一圈最多 1 格（odin-actor-shadow.mjs update）
-  e.depth = far; pulse(e, noteOf(e), calcAnimation); const b = e.boundingRect; b.x1 = b.x2 = b.y1 = b.y2 = NaN; // 滑鼠點不到畫面外的人（EntityManager.js:560）
+  s.off = true; e.depth = far; pulse(e, noteOf(e), calcAnimation); const b = e.boundingRect; b.x1 = b.x2 = b.y1 = b.y2 = NaN; // 滑鼠點不到畫面外的人（EntityManager.js:560）
   return true;
 }
 export function bare(e, modelView, projection) { // true＝頭上的 DOM 與滑鼠外框（EntityRender.js:145 renderGUI）沒事要做，只記遠近。小視窗那一遍連遠近都不寫：主畫面接著會寫
@@ -141,5 +144,5 @@ export function installActorView(legacy) {
     try { for (const [, e] of near) e.render(modelView, projection); } finally { SpriteRenderer.endBatch(); EntityComposer.endFrame(gl); }
     SpriteRenderer.unbind(gl); return undefined;
   };
-  return { pane(v) { pane = v; aside(v); }, on(v) { on = v; } }; // pane：odin-hunt-stage.mjs second 畫小視窗、分格的前後；on：對照用
+  return { pane(v) { pane = v; inset = beat; aside(v); }, on(v) { on = v; } }; // pane：odin-hunt-stage.mjs second 畫小視窗、分格的前後；on：對照用
 }

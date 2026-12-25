@@ -20,15 +20,15 @@ const at = (hour, day = 4000) => GAME_EPOCH + day * GAME_DAY + hour * HOUR, sett
 const lens = (me, side = 3.8) => ({ direction: 0, modelView: [1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -me[0] - 0.5, -me[1] - 1.5, 0, 1], projection: [1 / side, 0, 0, 0, 0, 0.1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] });
 
 // 一座假的舞台：ents＝Legacy 的人物（編號 → 人）、伺服器照主角位置送 in／out、life 接法同 odin-rbl-stage.mjs
-function world({ hour = 10, load = () => file(), clock = true, seats = () => Infinity, decodeMs = 40, broken = null, hero = HUB_NPCS.arrival, side = 3.8, dud = () => false } = {}) {
+function world({ hour = 10, load = () => file(), clock = true, seats = () => Infinity, decodeMs = 40, broken = null, hero = HUB_NPCS.arrival, side = 3.8, dud = () => false, offstage = () => false } = {}) {
   const w = { ms: 1000, server: at(hour), clock, ents: new Map(), me: [...hero], seen: new Set(), log: [], loads: 0, decodes: [], ready: new Set(), kept: new Set(), warned: [], frames: 0, people: [], tired: false, popped: 0, gone: 0 };
   const npcs = HUB_NPCS.npcs.map(([cls, x, y], i) => ({ id: SERVER0 + i, cls, x, y }));
-  const make = e => { w.ents.set(e.id, { GID: e.id, job: e.cls, position: [e.x, e.y, 0], direction: 0, action: 0, animation: { tick: 0 }, walk: { dist: 0 }, effectColor: [1, 1, 1, 1], setAction(o) { this.action = o.action; } }); };
+  const make = e => { w.ents.set(e.id, { GID: e.id, job: e.cls, position: [e.x, e.y, 0], direction: 0, action: 0, animation: { tick: 0 }, walk: { dist: 0 }, render() { w.drawn = (w.drawn ?? 0) + 1; }, effectColor: [1, 1, 1, 1], setAction(o) { this.action = o.action; } }); };
   const packets = e => { w.log.push(e); if (e.e === 'in') { if (!w.ents.has(e.id)) make(e); } else if (e.e === 'out') w.ents.delete(e.id); return true; };
   let gate = createTwGate({ hero: () => ({ position: w.me }), loaded: () => true }), inMap = false;
   w.life = createTownLife({ map: 'g8l_hub', clock: () => (w.clock ? w.server : null), hero: () => ({ position: w.me }), view: () => lens(w.me, side), get: id => { if (broken && w.frames > 60) { broken = null; throw new Error('壞掉'); } return w.ents.get(id) ?? null; }, drop: id => w.ents.delete(id), emit: packets,
     evict: id => { gate.pass({ e: 'out', id }); w.ents.delete(id); }, restore: packets, others: () => w.people, height: () => 0, path: cls => `look${cls}`, loaded: cls => w.ready.has(cls), keep: (cls, on) => (on ? w.kept.add(cls) : w.kept.delete(cls)), free: cls => w.ready.delete(cls),
-    decode: (cls, done) => w.decodes.push({ cls, due: w.ms + decodeMs, done }), seats, tired: () => w.tired, load: async map => { w.loads++; return load(map); }, now: () => w.ms, warn: (...a) => w.warned.push(a) });
+    decode: (cls, done) => w.decodes.push({ cls, due: w.ms + decodeMs, done }), seats, offstage, tired: () => w.tired, load: async map => { w.loads++; return load(map); }, now: () => w.ms, warn: (...a) => w.warned.push(a) });
   const send = e => { if (!w.life.take(e)) for (const one of gate.pass(e)) packets(one); };
   w.sight = () => { for (const n of npcs) { const near = Math.max(Math.abs(n.x - w.me[0]), Math.abs(n.y - w.me[1])) <= SIGHT; if (near === w.seen.has(n.id)) continue; if (near) w.seen.add(n.id); else w.seen.delete(n.id); send(near ? { e: 'in', kd: 'npc', ...n } : { e: 'out', id: n.id }); } };
   w.base = (map = 'g8l_hub') => { w.ents.clear(); gate = createTwGate({ hero: () => ({ position: w.me }), loaded: () => true }); w.seen = new Set(); inMap = map === 'g8l_hub'; w.life.enter(map); if (inMap) w.sight(); w.was = null; }; // 進圖、同圖傳送、視野整批重送
@@ -157,6 +157,24 @@ void test('退回：資料抓不到、時鐘沒校正、半路出錯、圖還沒
   const early = world({ clock: false }); await settle(); early.base(); early.run(3); assert.equal(early.standing(), all, '時鐘還沒校正：照舊站著');
   const crash = world({ broken: 'get' }); await settle(); crash.base(); for (let k = 0; k < 120; k++) crash.frame(); assert.equal(crash.life.diagnostics().broken, true); assert.equal(crash.standing(), all, '半路出錯：全部回到原位'); assert.equal(crash.life.diagnostics().shown, 0);
   const blank = world({ dud: () => true }); await settle(); blank.base(); blank.run(60); assert.equal(blank.life.diagnostics().shown, 0); assert.ok(blank.standing() >= 1 && blank.life.diagnostics().bad >= 1, '走路圖還沒放上去：解不開的照舊站著');
+});
+
+void test('畫面外的人打盹：站著不動時四格才算一次、畫一次；醒來的位置和一直醒著的一樣；鏡頭一動、進到畫面裡、被別的鏡頭看到，當格就醒', async () => {
+  const make = async on => { let hide = on; const w = world({ hour: 12, offstage: e => hide && !w.inside(e.position[0], e.position[1]) }); await settle(); w.base(); w.run(6); w.show = () => { hide = false; }; w.paint = () => { w.drawn = 0; for (const p of w.shown()) w.ents.get(p.gid)?.render(); return w.drawn; }; return w; };
+  const a = await make(true), b = await make(false), cost = w => { const p = w.life.diagnostics().poses; let n = 0; for (let k = 0; k < 400; k++) { w.frame(16); w.check(); n += w.paint(); } return [w.life.diagnostics().poses - p, n]; }, [pa, na] = cost(a), [pb, nb] = cost(b);
+  assert.ok(pa < pb * 0.85 && na < nb * 0.75, `算 ${pa}／${pb}、畫 ${na}／${nb}`); assert.deepEqual([a.popped, a.gone], [0, 0]); assert.deepEqual(a.shown().map(p => p.gid), b.shown().map(p => p.gid));
+  const same = why => { const P = new Map(b.shown().map(p => [p.gid, p])); for (const p of a.shown()) { const e = a.ents.get(p.gid), f = b.ents.get(P.get(p.gid).gid); assert.ok(Math.hypot(e.position[0] - f.position[0], e.position[1] - f.position[1]) < 0.02, `${why} ${p.id}`); } };
+  for (const w of [a, b]) { w.me[0] += 0.2; w.frame(16); } same('鏡頭動了'); assert.equal(a.paint(), a.shown().length, '全醒'); for (const w of [a, b]) for (let k = 0; k < 7; k++) w.frame(16); assert.ok(a.paint() < a.shown().length, '又睡了'); a.show(); assert.equal(a.paint(), a.shown().length, '睡到一半被小視窗的鏡頭看到：照畫');
+});
+
+void test('畫面內的人隔格才問劇本：每秒 60 格走三分鐘，位置和每格問的差不到 0.06 格；問的次數少四成', async () => {
+  const w = world({ hour: 12 }); await settle(); w.base(); w.run(6); const town = createTown(file()), was = new Map(); let far = 0, back = 0, n = 0, seen = 0; const p0 = w.life.diagnostics().poses;
+  for (let k = 0; k < 10800; k++) {
+    w.frame(1000 / 60); const d = w.life.diagnostics(), now = new Map(d.people.map(p => [p.gid, p]));
+    for (const [gid, p] of now) { const e = w.ents.get(gid), a = town.now(town.agents.find(q => q.p === data.cast.findIndex(c => c.id === p.id)), w.server); if (!a) continue; const o = town.where(a, d.u, {}); if (!o.on || Math.hypot(o.x - w.me[0], o.y - w.me[1]) < 4) { was.delete(gid); continue; } seen++;
+      far = Math.max(far, Math.hypot(e.position[0] - o.x, e.position[1] - o.y)); const b = was.get(gid); if (b && o.go && b.o.go && o.d === b.o.d && (e.position[0] - b.x) * (o.x - b.o.x) + (e.position[1] - b.y) * (o.y - b.o.y) < -1e-9) back++; was.set(gid, { x: e.position[0], y: e.position[1], o }); n++; }
+  }
+  assert.ok(n > 5000, `看了 ${n} 次`); assert.ok(far < 0.06, `最多差 ${far.toFixed(3)} 格`); assert.ok(back <= n / 500, `急停、轉彎那一格多走的收回來（手機上不到 2 點）：${back} 次`); const asked = w.life.diagnostics().poses - p0; assert.ok(asked < seen * 1.6, `問 ${asked} 次、人次 ${seen}`);
 });
 
 void test('沒人看就不做：關眼、切到背景、離開世界樹——計算、計時器、下載都是 0；回來直接在當下的位置', async t => {
