@@ -4,13 +4,15 @@
 // webkitRequestFileSystem 已廢、Safari 沒有，這裡用 Cache Storage。版本照原廠 patcher 的清單做：伺服器的版本表（asset-versions.mjs，
 // /ro/asset-versions.json＋256 片）說每個素材網址目前的內容版本，本機那份版本相同就直接給，不發請求、不驗證；不同才下載那一個檔
 // （網址帶 ?v=<版本>，伺服器驗證後回一年 immutable 並帶 x-asset-v）。Workbox CacheFirst（雜湊網址）＋ workbox-range-requests 同一做法。
-// 只管 /ro/client/、/assets/ 底下的素材（表裡有的、或名字帶雜湊的）；API、頁面、程式、清單一律不碰。
+// 只管 /ro/client/、/assets/ 底下的素材（表裡有的、或名字帶雜湊的），和登入後才送的私有素材（大廳、拍賣、轉蛋：/api/auction/assets/、/api/gacha/assets/）；其他 API、頁面、程式、清單一律不碰。
+// 私有素材非經過這裡不可（G8L-211 C18）：WebKit 對「被接管的頁面、這支卻沒接手」的請求完全不用 HTTP 快取，標頭寫 immutable 也每次開頁重抓（12/25 實測，和 iPhone 紀錄相同）。
 // 停用開關：把這支換成只 unregister 的版本（瀏覽器每次開頁都會不經 HTTP 快取檢查這支有沒有更新）。
 const CACHE = 'g8-assets-1', META = 'g8-asset-versions-1';
 const ROOT = '/ro/asset-versions.json';
 // 紙娃娃（appearance/）不經這裡：載入器要核對 br 與 Content-Length（appearance-loader.mjs），存進本機的那份沒有這兩個檔頭，第二次開頁就整組失敗；
 // 它的檔名都帶雜湊、伺服器回一年 immutable，瀏覽器自己的 HTTP 快取就夠。
-const SCOPE = /^\/(?:ro\/client\/(?!appearance\/)|assets\/)/;
+const SCOPE = /^\/(?:ro\/client\/(?!appearance\/)|assets\/|api\/(?:auction|gacha)\/assets\/)/;
+const PRIVATE = /^\/api\/(auction|gacha)\/assets\//;
 const HASHED = /\.[0-9a-f]{16}\.[a-z0-9.]+$|^\/ro\/client\/rbl\/obj\/[0-9a-f]{64}\.bin$/;
 const RBL = '/ro/client/rbl/';
 const WITH_V = /^\?v=([0-9a-f]{12,16})$/; // 頁面自己帶內容版本的（光影圖、天空、傷害數字）：和版本表相同才由這裡給
@@ -24,6 +26,8 @@ function assetKey(pathname) {
     ? RBL + decoded.slice(RBL.length).replaceAll('\\', '/').replace(/[A-Z]/g, c => c.toLowerCase()) : decoded;
 }
 async function shardOf(key) {
+  const own = PRIVATE.exec(key);
+  if (own) return own[1];
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)));
   return digest[0].toString(16).padStart(2, '0');
 }
@@ -88,11 +92,11 @@ async function versionOf(pathname) {
   return table && Object.hasOwn(table, key) && typeof table[key] === 'string' ? table[key] : null;
 }
 
-// 本機那份給 Range 請求（<video>/<audio>；iOS Safari 一定要 206）：dashboard.mjs serveMediaRange 同一套切法。
-async function ranged(hit, request) {
+// 本機那份給 Range 請求（<video>/<audio>；iOS Safari 一定要 206）：dashboard.mjs serveMediaRange 同一套切法。film：還在下載的那份（openLive），邊下邊切。
+async function ranged(hit, request, film = null) {
   const range = /^bytes=(\d*)-(\d*)$/.exec((request.headers.get('range') ?? '').trim());
   if (!range || (!range[1] && !range[2])) return hit;
-  const blob = await hit.blob(), size = blob.size;
+  const blob = film ?? await hit.blob(), size = blob.size;
   const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
   const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
   const headers = new Headers(hit.headers);
@@ -133,6 +137,44 @@ async function streamAndKeep(event, cache, pathname, v) {
   } catch (error) { release(); throw error; }
 }
 
+// G8L-211 C18：iPhone 的 <video>／<audio> 先問 bytes=0-1、再問 bytes=0-<結尾>，WebKit 的 HTTP 快取又不收影音，以前這兩段都直接走網路，每次開頁整支重抓。
+// 現在同一檔的各段共用一次整檔下載：邊下邊給（不必等整支），下完存進本機，下次全部從本機切。
+const live = new Map(); // pathname -> Promise<film>，存好就拿掉
+function openLive(event, cache, pathname, v) {
+  const opened = (async () => {
+    const response = await fetch(v ? `${pathname}?v=${v}` : pathname, { credentials: 'same-origin' });
+    const size = Number(response.headers.get('content-length'));
+    if (response.status !== 200 || response.redirected || !(size > 0) || (v && response.headers.get('x-asset-v') !== v)) throw new Error(`HTTP ${response.status}`);
+    let [mine, rest] = response.body.tee(); // rest 沒有人讀，只留著給之後的段再分
+    return { size, headers: storable(new Response(null, { headers: response.headers })).headers,
+      stored: cache.put(pathname, storable(new Response(mine, { headers: response.headers }))).catch(() => {}),
+      slice(from, to) { [mine, rest] = rest.tee(); return cut(mine, from, to); } };
+  })();
+  const kept = opened.then(film => film.stored.then(() => { live.delete(pathname); }), () => { live.delete(pathname); });
+  live.set(pathname, opened);
+  filling.set(pathname, kept); event.waitUntil(kept);
+  void kept.then(() => { if (filling.get(pathname) === kept) filling.delete(pathname); });
+  return opened;
+}
+// 串流裡 [from, to) 那一段（和 Blob.slice 同樣的兩個數字）。
+function cut(stream, from, to) {
+  const reader = stream.getReader();
+  let at = 0;
+  return new ReadableStream({
+    async pull(controller) {
+      for (let sent = false; !sent;) {
+        const { done, value } = await reader.read();
+        if (done) { controller.close(); return; }
+        const skip = Math.max(0, from - at);
+        if (skip < value.length) { controller.enqueue(value.subarray(skip, to - at)); sent = true; }
+        at += value.length;
+        if (at >= to) { controller.close(); void reader.cancel(); return; }
+      }
+    },
+    cancel() { void reader.cancel(); },
+  });
+}
+
 async function answer(event, url) {
   const { request } = event, pathname = url.pathname;
   try {
@@ -143,6 +185,17 @@ async function answer(event, url) {
     const hit = await cache.match(pathname);
     if (hit && (hashed || hit.headers.get('x-asset-v') === v)) return await ranged(hit, request);
     if (request.headers.has('range')) {
+      const range = request.headers.get('range').trim();
+      const bounded = /^bytes=0-\d+$/.test(range);
+      if (bounded && !live.has(pathname) && filling.has(pathname)) { // 開場預載正在抓整檔：等它存好
+        await filling.get(pathname);
+        const stored = await cache.match(pathname);
+        if (stored) return await ranged(stored, request);
+      }
+      if (bounded || live.has(pathname)) {
+        const film = await (live.get(pathname) ?? openLive(event, cache, pathname, v));
+        return await ranged(new Response(null, { headers: film.headers }), request, film);
+      }
       if (/^bytes=0-$/.test(request.headers.get('range').trim())) return await streamAndKeep(event, cache, pathname, v);
       // 媒體元素只要一段：這次照舊走網路，音樂另在背景整首存一次，下次就從本機給。
       if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).catch(() => {}));

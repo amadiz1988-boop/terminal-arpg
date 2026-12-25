@@ -56,12 +56,20 @@ export async function bakeMedia(map, { fetch = globalThis.fetch, enabled = gfxEn
 }
 
 // 場景貼圖包（odin-map-textures.mjs；預設開，?tex=old 退回）：這張圖有包、裝置收 ASTC → 預載包的檔（有會動的模型是三個），清單裡的地面貼圖就不抓（在包裡；水面照舊），不會新舊各抓一次。沒開就什麼都不問。
-const takesAstc = limit => { const gl = new OffscreenCanvas(1, 1).getContext('webgl2'), ok = limit(gl) > 0; gl?.getExtension('WEBGL_lose_context')?.loseContext(); return ok; }, PACKED = /^data\/texture\/(?!.*\/water\d+\.jpg$)/i;
+let astc = null; // 一台裝置只問一次（場景貼圖包、水面都要問）
+const takesAstc = limit => { if (astc === null) { const gl = new OffscreenCanvas(1, 1).getContext('webgl2'); astc = limit(gl) > 0; gl?.getExtension('WEBGL_lose_context')?.loseContext(); } return astc; }, PACKED = /^data\/texture\/(?!.*\/water\d+\.jpg$)/i;
 export async function texMedia(map, { fetch = globalThis.fetch, module = () => import('./odin-gfx-glsl.mjs'), able = takesAstc } = {}) {
   const glsl = await module(), { covers, texLimit, texOn, worldUrl } = glsl; if (!covers(texOn(), map) || !able(texLimit)) return [];
   const { texOf } = await import('./odin-map-textures.mjs');
   const tex = texOf((await bakeEntry(map, fetch, glsl)).entry);
   return tex ? [tex.ground, tex.models, tex.anim].filter(Boolean).map(f => ({ url: worldUrl(f), bytes: f.bytes })) : [];
+}
+// 原廠的水面（同一支 packedWater）：清單裡有這張圖的 32 張水面小圖、裝置收 ASTC、有這一種水的包 → 換成那一個檔（網址和舞台問的一樣）
+const WATER_JPG = /^data\/texture\/.*\/water(\d+)\d\d\.jpg$/i;
+export async function waterMedia(files, { module = () => import('./odin-gfx-glsl.mjs'), able = takesAstc } = {}) {
+  const type = files.map(([path]) => WATER_JPG.exec(path)?.[1]).find(Boolean); if (!type) return null;
+  const { BAKE_ROOT, texLimit, texOn } = await module(); if (!able(texLimit) || !texOn()) return null;
+  return (await import('./odin-map-textures.mjs')).waterFile(type, BAKE_ROOT);
 }
 
 // ②a R7 (user 12/08 19:40-19:45): every NPC standing on the World Tree (odin-hub-npcs.mjs, Native's placement), nearest the bridge's arrival first,
@@ -82,7 +90,7 @@ export async function npcMedia(module = () => import('./odin-hub-npcs.mjs')) {
 // by the very URLs the page asks (the import's through the import map, the worker's with its own content hash: gen-odin-rbl-bundle.mjs pinWorkers), so the first eye finds them in the HTTP cache.
 // bytes = the file as stored (the stream here counts decoded bytes, and a compressed answer has no Content-Length, so a HEAD cannot size it);
 // gen-odin-rbl-bundle.mjs --write rewrites this line with the bundle; scripts/test-g211-first-visit.mjs compares it with the files, so a rebuilt bundle cannot leave it stale.
-export const STAGE_FILES = Object.freeze([['odin-rbl-bundle/odin-rbl-stage.js', 3495395], ['odin-rbl-bundle/ThreadEventHandler.js?v=ec2ba399e05e6461', 441380]]);
+export const STAGE_FILES = Object.freeze([['odin-rbl-bundle/odin-rbl-stage.js', 3529965], ['odin-rbl-bundle/ThreadEventHandler.js?v=13b482e236f9fd77', 453533]]);
 // The page's import goes through the import map (static-content stamps `?v=` on the stage), so ask the URL the import resolves to, or the stage is fetched
 // twice (R41 R2c netlog: 3.02 MB with and without `?v=`). Outside a page (Node, no import map) it stays the bare path.
 const pageUrl = file => { try { const u = new URL(import.meta.resolve(`./${file}`)); if (/^https?:$/.test(u.protocol)) return u.pathname + u.search; } catch {} return `/${file}`; };
@@ -96,7 +104,7 @@ export const pageList = options => openingPreloadList({ stage: stageMedia, ...op
 // not logged in has none) ② the map the character stands on: prefetch/<map>.json of the Legacy tree (scripts/generate-odin-rbl-prefetch.mjs:
 // its three files and ground textures, each with its size) ②a the World Tree's NPCs (npcMedia) ②b the bake ③ the service NPCs' films (serviceMedia above; R2f: after the map, which saves more per
 // eye opening than a film per hub visit). A part that cannot be listed is left out, never guessed.
-export async function openingPreloadList({ map = null, lobby = lobbyMedia, services = serviceMedia, bake = bakeMedia, tex = texMedia, stage = null, npcs = null, fetch = globalThis.fetch } = {}) {
+export async function openingPreloadList({ map = null, lobby = lobbyMedia, services = serviceMedia, bake = bakeMedia, tex = texMedia, water = waterMedia, stage = null, npcs = null, fetch = globalThis.fetch } = {}) {
   const items = [], add = (url, bytes = null, part = 'map') => { if (typeof url === 'string' && url && !items.some(item => item.url === url)) items.push({ url, bytes, part }); };
   let entered = false; // ③ rides with ①: a player who can enter the lobby (logged in) can walk to the world tree
   if (lobby) try { for (const url of await lobby()) add(url, null, 'lobby'); entered = true; } catch { /* not logged in, or the lobby's tree is not there */ }
@@ -107,8 +115,9 @@ export async function openingPreloadList({ map = null, lobby = lobbyMedia, servi
     // Legacy's own order: the three map files before anything else (Loaders/MapLoader.js:229 rsw, :175 gat, :188 gnd), the rest as listed.
     const rank = path => ['.rsw', '.gat', '.gnd'].findIndex(ext => path.toLowerCase().endsWith(ext)) >>> 0;
     const listed = response.ok ? await response.json() : null; if (pack.length && listed?.files) listed.files = listed.files.filter(([path]) => !PACKED.test(path));
+    const wet = listed?.files ? await water(listed.files).catch(() => null) : null; if (wet) listed.files = listed.files.filter(([path]) => !WATER_JPG.test(path));
     if (listed?.schema === LIST_SCHEMA) for (const [path, bytes] of listed.files.toSorted((a, b) => rank(a[0]) - rank(b[0]))) if (Number.isSafeInteger(bytes) && bytes >= 0) add(RBL + path, bytes);
-    for (const file of pack) add(file.url, file.bytes);
+    for (const file of wet ? [...pack, wet] : pack) add(file.url, file.bytes);
   } catch { /* a tree deployed before the lists: the first open loads the map, as before */ }
   if (entered && npcs) try { for (const item of await npcs()) add(item.url, item.bytes, 'npc'); } catch { /* not loaded: the NPCs load as they come into sight */ }
   if (map && bake) try { for (const item of await bake(map, { fetch })) add(item.url, item.bytes, 'bake'); } catch { /* no bake deployed: the stage draws Legacy's own light */ }

@@ -1,18 +1,5 @@
 {
- "//": "跨城的總表：誰、哪座城、伺服器時間第幾分到第幾分（從 GAME_EPOCH 起每 cycle 分鐘重複）。kind：often 常旅行、sometimes 偶爾出門；沒列的人住在自己那座城不離開。時間到了要等他走到路口才算離開（最久約 11 分鐘），所以兩段之間至少空 15 分鐘，每段至少 20 分鐘。加一座城＝在這裡加那座城的時段，再重產有關的城",
+ "//": "★目前沒有人跨城（使用者 12/25：天翼角色不排時刻表，在別的城遇到他們走路過打招呼那一套 odin-hero-field.mjs）。跨城的總表：誰、哪座城、伺服器時間第幾分到第幾分（從 GAME_EPOCH 起每 cycle 分鐘重複）。kind：often 常旅行、sometimes 偶爾出門、star 會跟玩家聊天的 15 位主角（自己寫 cycle 1440＝台灣時間一天一輪，每天去 1～3 趟，世界樹隨時至少留 6 位）；只去走位做好的城；沒列的人住在自己那座城不離開。時間到了要等他走到路口才算離開（最久約 11 分鐘），所以兩段之間至少空 15 分鐘，每段至少 20 分鐘。加一座城＝在這裡加那座城的時段，再重產有關的城",
  "cycle": 240,
- "people": [
-  {"id": 19016, "kind": "often", "stays": [["g8l_hub", 0, 130], ["prontera", 145, 225]]},
-  {"id": 19160, "kind": "often", "stays": [["g8l_hub", 30, 160], ["prontera", 175, 15]]},
-  {"id": 19353, "kind": "often", "stays": [["g8l_hub", 60, 190], ["prontera", 205, 45]]},
-  {"id": 19256, "kind": "often", "stays": [["g8l_hub", 90, 220], ["prontera", 235, 75]]},
-  {"id": 19368, "kind": "often", "stays": [["g8l_hub", 120, 10], ["prontera", 25, 105]]},
-  {"id": 19300, "kind": "often", "stays": [["g8l_hub", 150, 40], ["prontera", 55, 135]]},
-  {"id": 19286, "kind": "often", "stays": [["g8l_hub", 180, 70], ["prontera", 85, 165]]},
-  {"id": 19314, "kind": "often", "stays": [["g8l_hub", 210, 100], ["prontera", 115, 195]]},
-  {"id": 19307, "kind": "sometimes", "stays": [["g8l_hub", 75, 25], ["prontera", 40, 60]]},
-  {"id": 19364, "kind": "sometimes", "stays": [["g8l_hub", 15, 205], ["prontera", 220, 0]]},
-  {"id": 19211, "kind": "sometimes", "stays": [["g8l_hub", 135, 85], ["prontera", 100, 120]]},
-  {"id": 19142, "kind": "sometimes", "stays": [["g8l_hub", 195, 145], ["prontera", 160, 180]]}
- ]
+ "people": []
 }

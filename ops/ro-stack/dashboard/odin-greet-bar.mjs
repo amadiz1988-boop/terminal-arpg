@@ -6,12 +6,22 @@ import { heroTalk } from './hero-talk.mjs';
 import LINES from './odin-greet-lines.mjs';
 import { FACES, createGreeter } from './odin-town-greet.mjs';
 
+// 各城本地人的名字和台詞一城一檔，走到那座城、第一次要找人時才抓；抓不到就先當作沒有台詞，過一分鐘再試
+export function townLines(get = url => fetch(url).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }), now = () => performance.now()) {
+  const towns = new Map();
+  return id => {
+    const map = String(id).split(':')[0]; let t = towns.get(map);
+    if (!t || (t.failed && now() - t.at > 60000)) { towns.set(map, t = { at: now() }); const mine = t; get(`/ro/data/town-locals/${map}.json`).then(p => { mine.people = p; }, () => { mine.failed = true; }); }
+    return t.people?.[id] ?? null;
+  };
+}
 const NAMES = ['愛心', '開心', '打招呼', '驚訝', '生氣'];
 
 // chat：{ about(編號) → 名字，不能聊就回 null；hi(編號) → 今天的 { hi, bye, re } 或 null；open({ npc, act, stay, done }) → { close } }（odin-npc-chat.mjs）：第六顆「要聊聊嗎」；沒給就只有五個表情
-// card：路過版橫幅（臉、名字、那句招呼；找不到臉 show 回 false，就只有小泡泡和按鈕列）
+// card：路過版橫幅（臉、名字、那句招呼；本地人先用人像：名單 card.faces 裡「地圖:外觀:x,y」那列；不借同外觀別人的臉；沒有才用 look() 拿他自己的走路圖；圖不在手上 show 才回 false，就只有小泡泡和按鈕列）
 // attach(make)：舞台收下做打招呼的人（odin-town-life.mjs greet）；allowed()：現在可以探索、沒開頁面；send('e:編號')：送玩家的表情
-export function mountGreetBar({ attach, allowed, send, chat = null, card = null, layer = () => document.querySelector('.odin-explore'), doc = document, sprites = loadSprites }) {
+export function mountGreetBar({ attach, allowed, send, chat = null, card = null, layer = () => document.querySelector('.odin-explore'), doc = document, sprites = loadSprites, locals = townLines() }) {
+  const local = id => typeof id === 'string' && id.includes(':'), nameOf = id => (local(id) ? (chat?.list?.().length ? locals(id)?.name : null) : chat?.about(id)) ?? null;
   let bar = null, greeter = null, talk = null, who = 0, window = null, shown = false;
   const outside = event => { if (!bar.contains(event.target) && !event.target.closest?.('.hero-card')) greeter?.dismiss(); }; // 點橫幅本身不算點旁邊
   function build() {
@@ -27,7 +37,7 @@ export function mountGreetBar({ attach, allowed, send, chat = null, card = null,
     for (const type of ['pointerdown', 'mousedown']) bar.addEventListener(type, event => event.stopPropagation());
   }
   async function begin() { // 先留住他，再開小窗；開不起來就讓他走
-    const npc = { id: who, name: chat.about(who) }; if (window || !npc.name || !greeter?.hold(20000)) return;
+    const npc = { id: who, name: nameOf(who) }; if (window || !npc.name || !greeter?.hold(20000)) return;
     hide(); const mine = window = { close() { mine.gone = true; } };
     try { const opened = await chat.open({ npc, card: shown ? card : null, act: (...a) => greeter?.act(...a), stay: ms => greeter?.hold(ms), done: () => { fold(); window = null; } }); if (mine.gone) opened.close(); else if (window === mine) window = opened; }
     catch (error) { fold(); window = null; greeter?.hold(0); console.warn('NPC chat unavailable', error); }
@@ -35,13 +45,14 @@ export function mountGreetBar({ attach, allowed, send, chat = null, card = null,
   const fold = () => { if (shown) { shown = false; card.close(); } }; // 橫幅縮小滑出
   const hide = () => { bar.hidden = true; doc.removeEventListener('pointerdown', outside, true); };
   const view = {
+    spoke: () => greeter?.spoke() ?? -Infinity,
     prepare() { if (!bar) build(); }, // 快要有人來了：先把圖備好
-    open(id, text) { if (!bar) build(); who = id; if (talk) talk.hidden = !chat.about(id); const home = layer(); if (!home) return; bar.hidden = false; shown = card?.show({ id, name: chat?.about(id) ?? '', text, actions: bar }) ?? false; if (shown) for (const type of ['pointerdown', 'mousedown']) bar.parentNode.addEventListener(type, event => event.stopPropagation()); else if (bar.parentNode !== home) home.append(bar); doc.addEventListener('pointerdown', outside, true); },
+    open(id, text, look = () => null) { if (!bar) build(); who = id; if (talk) talk.hidden = !nameOf(id); const home = layer(); if (!home) return; bar.hidden = false; const face = card && local(id) ? card.faces?.[id] : null, doll = card && local(id) && !face ? look() : null, sheet = face ? { ...face, name: nameOf(id) ?? '' } : doll && { name: nameOf(id) ?? '', color: doll.color, faces: { calm: doll.url }, big: { calm: doll.url } }; shown = card?.show({ id, name: nameOf(id) ?? '', text, actions: bar, ...(sheet && { who: sheet }) }) ?? false; if (shown) for (const type of ['pointerdown', 'mousedown']) bar.parentNode.addEventListener(type, event => event.stopPropagation()); else if (bar.parentNode !== home) home.append(bar); doc.addEventListener('pointerdown', outside, true); },
     hold: ms => greeter?.hold(ms) ?? false, // 他在等的時候，再留幾毫秒（可以一直續；0＝可以走了）
     close() { const w = window; window = null; w?.close(); fold(); if (bar && !bar.hidden) hide(); }, // 他走了（時間到、玩家走開、換圖）：小窗也收
   };
   let seenAt = -Infinity, seen = false; // 選單、聊天開著時整層會隱藏（chat-dock.css）；量樣式要花時間，每 250 毫秒看一次
   const open = () => { const t = performance.now(), home = layer(); if (t - seenAt > 250) { seenAt = t; seen = Boolean(home) && !home.hidden && getComputedStyle(home).visibility === 'visible'; } return seen; };
-  attach(host => { greeter = createGreeter({ ...host, lines: LINES, today: id => chat?.hi?.(id) ?? null, allowed: () => allowed() && host.ready() && open(), bar: view }); return greeter; });
+  attach(host => { greeter = createGreeter({ ...host, lines: id => (local(id) ? locals(id) : LINES[id]), today: id => chat?.hi?.(id) ?? null, allowed: () => allowed() && host.ready() && open(), bar: view }); return greeter; });
   return view;
 }
