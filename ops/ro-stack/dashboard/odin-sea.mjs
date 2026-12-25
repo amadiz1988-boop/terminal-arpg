@@ -15,8 +15,10 @@ import { WRAP, bigWave, createBoat, createWaves, ease, heightAt, rise, seaState,
 import { SKY_SHADERS, skyLook, skyMirror } from './odin-sky.mjs';
 import { CAUSTIC, fetchWater, putWater, takesAstc } from './odin-water-pack.mjs';
 // 每張圖：level 平常水面多高（格，往上為正）、depthK 深度倍率（淺海調濃）、surf 有沙灘、boat 船的貼圖。浪從哪來、碼頭多高、船在哪都在素材包裡
+const SHIP = /(^|[\\/])al-ship\d\.bmp$/i; // 艾爾貝塔的帆船模型，伊斯魯德也擺了一艘
 export const SEAS = Object.freeze({
-  alberta: Object.freeze({ file: 'sea-alberta', sha: Object.freeze(['600cc3be355ab4d34e429902576eb1f1fe2db4e054b52b8908716b9b953386cb', '85748b6f7fe17765126351b7426672977acf64050b4103a29be41c764bf9f7a5']), level: -8.6, depthK: 3.6, surf: 0, boat: /(^|[\\/])al-ship\d\.bmp$/i }),
+  alberta: Object.freeze({ file: 'sea-alberta', sha: Object.freeze(['85d452fa5f77325bed7d6c96cbd9f9e3cdc6a0317d32665c29c11857232a9609', '5e5fe10e3298aa11b822edb6f964e7198b560af20c2b7d80cc8a5d57c3f100ad']), level: -8.6, depthK: 3.6, surf: 0, boat: SHIP }),
+  izlude: Object.freeze({ file: 'sea-izlude', sha: Object.freeze(['888408d38238bc1ac779ce19ee4477042a5e26c750b4024db28e3de7fceca3eb', '8ef37545134355d686f5036c69e5ef5dd03d203d0e5bdf73426cda347371f43a']), level: -9, depthK: 2, surf: 0, boat: SHIP }),
   cmd_fild04: Object.freeze({ file: 'sea-cmd_fild04', sha: Object.freeze(['6507dfc9aaaa25d5c96cc5e664b50a4bbf12d36804ea7d4cb99372b75b30c939', '369b7f7592041a2c7cd96a75e692090eb2db0dd55baf460c341c83467f378771']), level: -1, depthK: 2, surf: 1, boat: null }),
 });
 const SHARED = Object.freeze({ file: 'sea', sha: Object.freeze(['23355b3ef5d67b62330a7f4e0538fc7ae4cda8bcee0fe5731c7709fca9b3512d', '135df780de0875a4f1ad00c6e00b69b6deacd6832afc6c9237650dcd00f2ae96']) }); // 每張海圖共用：浪形、泡沫、水圈、水花

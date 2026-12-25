@@ -239,7 +239,7 @@ export function createChunks(cut) {
     const step = total > 16384 ? 16384 : 2048, size = Math.ceil(total / step) * step; // 大小只用固定幾種：iPhone 的顯示層照「一樣大」回收舊的，每次都差一點就會一直堆（ANGLE mtl_buffer_manager）
     if (list.length < size) list = new Uint32Array(size);
     if (sorted) { // 地面一筆畫完（一般＋岸邊；海底也要照原樣畫的時候排在兩者中間），岸邊那一截再疊一次。海面還在淡進淡出：看得到一點的海底也算岸邊
-      const put = (a, b) => { const from = at; for (let i = 0; i < n; i++) { const base = runs[seen[i] * 2 + 1]; for (let j = edge(seen[i], a), end = edge(seen[i], b); j < end; j++) list[at++] = rel[j] + base; } return [from, at - from]; };
+      const put = (a, b) => { const from = at; for (let i = 0; i < n; i++) { const base = runs[seen[i] * 2 + 1]; for (let j = edge(seen[i], a), end = edge(seen[i], b); j < end; j++) list[at++] = base + rel[j]; } return [from, at - from]; };
       put(0, 1); if (!sunk) put(3, 4); s.shore = put(1, sunk ? 2 : 3); s.batches.push([0, 0, at]); if (sunk) s.bed = put(2, 3);
     } else for (const part of s.split ? [1, 0] : [0]) { // 沒洞的先、其他的後；各自照原本的順序
       let b = 0, open = null;
@@ -283,7 +283,7 @@ export function createChunks(cut) {
         const lens = proj[0] + proj[8]; s ??= views.find(v => v.lens === lens) ?? views.find(v => v.used < clock - 12) ?? views.reduce((a, b) => (b.used < a.used ? b : a)); s.lens = lens; if (s.split !== split) { s.split = split; s.ids = null; } s.loose = clock - made < 20; made = s.made = clock;
         fill(gl, s, choose(view, proj, s.loose ? CHUNK.loose : CHUNK.tight)); s.side.set(side);
       }
-      s.used = clock; last = s; return s;
+      last = s; s.used = clock; return s;
     },
     // 遮擋詢問：只有「眼睛到主角」那條線旁邊的點算數，其他的著色器一律丟掉（OccluderFade.glsl 模式 4），所以外框碰不到那條線的不用送；一段都沒碰到（batches 是空的）＝沒擋，連顯示卡都不用問（odin-occluder-ask.mjs）
     near(gl, view, focus) {
