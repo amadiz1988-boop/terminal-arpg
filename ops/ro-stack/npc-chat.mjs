@@ -98,7 +98,7 @@ export function wavMs(b) {
   return (b.length - 44) / 32;
 }
 
-export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_API_KEY, send, player = () => [], today = () => [], fetch = globalThis.fetch, now = Date.now, roll = Math.random, warn = console.warn }) {
+export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_API_KEY, send, player = () => [], today = () => [], lore = () => null, fetch = globalThis.fetch, now = Date.now, roll = Math.random, warn = console.warn }) {
   const byId = new Map(people.map(p => [p.id, p])), chats = new Map(), busy = new Set(), files = { rules: join(dir, 'rules.json'), config: join(dir, 'config.json'), usage: join(dir, 'usage.json') };
   let config = DEFAULTS, rules = null, guard = null, systems = new Map(), use = null, saving = null, dirty = false, running = 0;
   const fresh = day => ({ day, twd: 0, calls: 0, voices: 0, fails: 0, people: {} });
@@ -117,15 +117,17 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
   }
   const rich = () => usage().twd + running * 0.05 < config.dailyTwd; // 正在叫的先各算 0.05 元
   const pick = list => list[Math.min(list.length - 1, Math.floor(roll() * list.length))];
-  async function call(path, init, bill) { // 失敗一律回 null；錯誤只記種類，不記內容和金鑰
+  async function call(path, init, bill, ms = config.timeoutMs) { // 失敗一律回 null；錯誤只記種類，不記內容和金鑰
     running++;
     try {
-      const r = await fetch(API + path, { ...init, method: 'POST', headers: { ...init.headers, authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(config.timeoutMs) });
+      const r = await fetch(API + path, { ...init, method: 'POST', headers: { ...init.headers, authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(ms) });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const v = await r.json(); usage().twd += bill(v); return v;
     } catch (error) { usage().fails++; warn('npc chat call failed', error?.name === 'TimeoutError' ? 'timeout' : /^HTTP \d+$/.test(error?.message) ? error.message : 'network'); return null; } finally { running--; save(); }
   }
-  const model = (messages, extra = {}) => { usage().calls++; return call('/chat/completions', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: MODEL, messages, thinking: { type: 'disabled' }, max_tokens: 200, ...extra }) }, v => costOf(v.usage, now())); };
+  const model = (messages, extra = {}, ms) => { usage().calls++; return call('/chat/completions', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: MODEL, messages, thinking: { type: 'disabled' }, max_tokens: 200, ...extra }) }, v => costOf(v.usage, now()), ms); };
+  // 給今日見聞（npc-lore.mjs）用：同一把金鑰、同一份花費上限；回模型的文字或 null
+  const ask = async (messages, extra) => (open() && rich() ? (await model(messages, { temperature: 1, response_format: { type: 'json_object' }, ...extra }, 60000))?.choices?.[0]?.message?.content ?? null : null);
   async function speak(account, p, chat, msg, last) {
     if (!systems.has(p.id)) systems.set(p.id, buildSystem(rules, p));
     const facts = [...nowFacts(now()), ...player(account), ...today(p.id)];
@@ -204,5 +206,5 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     return accept(account, body.commandId, say(account, chat, text));
   }
   await mkdir(dir, { recursive: true }); await reload();
-  return { handle, reload, enabled: open, capability: () => open() ? { npcs: Object.fromEntries(people.map(p => [p.id, p.name])), turns: config.turns, voiceMs: config.voiceMs } : null, stats: () => ({ ...usage(), people: Object.keys(usage().people).length, open: open(), chats: chats.size }), saved: () => saving };
+  return { handle, reload, enabled: open, ask, check: text => (guard ? guard.answer(text) : 'off'), loreOn: () => open() && config.lore !== false, capability: () => open() ? { npcs: Object.fromEntries(people.map(p => [p.id, p.name])), turns: config.turns, voiceMs: config.voiceMs, lore: lore() } : null, stats: () => ({ ...usage(), people: Object.keys(usage().people).length, open: open(), chats: chats.size }), saved: () => saving };
 }
