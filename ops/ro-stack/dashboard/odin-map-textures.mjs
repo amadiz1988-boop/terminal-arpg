@@ -1,12 +1,12 @@
 // G8L-211 場景貼圖包（g211-tex-ai，樣品）：地面、房子、樹的貼圖離線放大好、壓成 ASTC（連縮小版一起），一張地圖兩個檔；顯示卡直接讀壓縮的，不用解開。開關 texOn（odin-gfx-glsl.mjs）預設關。
-// 開著、裝置收 ASTC、gfx-bake/manifest.json 那張圖有 tex 欄才用。少一個檔、解不開、地面的名單對不上、包裡沒有某一張：那一份照舊抓原本的圖（全在背景執行緒決定，主執行緒收到的一定是能畫的），不會黑、不會缺。
+// 開著、裝置收 ASTC、gfx-bake 清單裡那張圖有 tex 欄才用。少一個檔、解不開、地面的名單對不上、包裡沒有某一張：那一份照舊抓原本的圖（全在背景執行緒決定，主執行緒收到的一定是能畫的），不會黑、不會缺。
 // 原廠對照：roBrowserLegacy 每張貼圖抓 .bmp、瀏覽器解碼、從畫布上傳 RGBA8（Utils/WebGL.js:187-229），地面拼成一張圖集（Renderer/Map/Ground.js:265-320），沒有壓縮貼圖的路。
 //   這裡只換「像素從哪來」：地面圖集的格子排法、比例（258 格裡 256）和模型貼圖疊（odin-map-stacks.mjs）都不變，貼圖座標與著色器一個字都不用改。
 // 檔案（gzip；gzip 自帶檢查碼，壞檔解不開）：[4 bytes 表頭長度][表頭 JSON][補到 16 的倍數][資料]。表頭 { v, block, sheets: [{ w, h, levels, names, solid }] }：一疊一筆，names＝每一層是哪張貼圖（MapLoader 要檔的那個名字）、solid＝每一層是不是完全沒洞；
 //   資料照疊、照縮小版（大到小）、照層排，一個接一個。地面只有一疊一層：names＝這張圖的地面貼圖名單（照順序），solid 一個。
 export const TEX = Object.freeze({ v: 1, formats: Object.freeze({ 6: 0x93b4, 8: 0x93b7 }) }); // COMPRESSED_RGBA_ASTC_6x6_KHR、8x8（WEBGL_compressed_texture_astc）
 const HOME = 'data\\texture\\', pad = n => Math.ceil(n / 16) * 16;
-export const texOf = entry => { const t = entry?.tex; return t?.v === 1 && ['ground', 'models'].every(k => typeof t[k]?.file === 'string' && t[k].sha256) ? t : null; }; // gfx-bake/manifest.json 一張地圖的 tex 欄
+export const texOf = entry => { const t = entry?.tex; return t?.v === 1 && ['ground', 'models'].every(k => typeof t[k]?.file === 'string' && t[k].sha256) ? t : null; }; // gfx-bake 清單一張地圖的 tex 欄
 export const levelBytes = (w, h, level, block) => Math.ceil(Math.max(1, w >> level) / block) * Math.ceil(Math.max(1, h >> level) / block) * 16; // 一層的一個縮小版
 
 // ---- 背景執行緒
@@ -17,7 +17,7 @@ export function readPack(buffer) { // 解好的檔 → { pack: { block, bytes, s
   if (at !== buffer.byteLength) throw new Error(`texture pack ${buffer.byteLength}/${at} bytes`);
   return { pack: { block: head.block, bytes: new Uint8Array(buffer), sheets }, names: head.sheets.map(s => s.names) };
 }
-// 接在 Worker 入口（gen-odin-rbl-bundle.mjs），要在 markVoid 之前（它記在原本那份地面上）。舞台開機時說一聲才開（G8L_TEX：limit＝這張顯示卡最大能放多大的貼圖；manifest、root＝清單和檔案的網址，由舞台帶過來：在這裡 import odin-gfx-glsl.mjs 會把整包著色器文字帶進背景執行緒那支，沒開的人也要多抓 11 KB）。
+// 接在 Worker 入口（gen-odin-rbl-bundle.mjs），要在 markVoid 之前（它記在原本那份地面上）。舞台開機時說一聲才開（G8L_TEX：limit＝這張顯示卡最大能放多大的貼圖；index、root＝索引和檔案的網址，由舞台帶過來：在這裡 import odin-gfx-glsl.mjs 會把整包著色器文字帶進背景執行緒那支，沒開的人也要多抓 11 KB）。
 export function packedTextures(scope, MapLoader, fetch = (...a) => globalThis.fetch(...a)) {
   let limit = 0, stop = null, list = null, home = null; const { load, loadGroundTextures } = MapLoader.prototype;
   scope.addEventListener?.('message', event => { if (event.data?.type === 'G8L_TEX') ({ limit } = home = event.data.data); });
@@ -27,7 +27,7 @@ export function packedTextures(scope, MapLoader, fetch = (...a) => globalThis.fe
   };
   MapLoader.prototype.load = function loadPacked(...args) {
     const r = load.apply(this, args); stop?.abort(); stop = null; if (!limit) return r;
-    const { signal } = stop = new AbortController(), entry = (list ??= fetch(home.manifest).then(x => x.json()).catch(() => { list = null; return null; })).then(m => texOf(m?.maps?.[String(args[0]).replace(/\.(rsw|gat)$/i, '')]));
+    const { signal } = stop = new AbortController(), entry = (list ??= fetch(home.index).then(x => x.json()).catch(() => { list = null; return null; })).then(m => { const own = m?.maps?.[String(args[0]).replace(/\.(rsw|gat)$/i, '')]; return own ? fetch(`${home.root}m/${own}.json`, { signal }).then(x => x.json()).then(texOf) : null; }).catch(() => null); // 網址同 odin-gfx-glsl.mjs bakeEntryUrl
     const models = open(entry, 'models', signal).then(got => new Map(got?.names.flatMap((all, sheet) => all.map((name, layer) => [HOME + name, { g8lTex: got.pack, sheet, layer }])))), q = this.requests, { request, take } = q;
     q.request = file => (file.startsWith(HOME) ? entry.then(e => (e ? null : request.call(q, file))) : request.call(q, file)); // 先要的貼圖（MapLoader.js:313）：這張圖有包就不先抓，輪到時包裡沒有的才抓
     this.g8lTex = { ground: open(entry, 'ground', signal), models: () => { q.take = file => models.then(at => at.get(file) ?? take.call(q, file)); } };
