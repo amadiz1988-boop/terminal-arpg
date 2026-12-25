@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 import {createFixture} from './world-tree-browser-fixture.mjs';
 import {m1ConfigExecutionCapabilities} from '../ops/ro-stack/dashboard/config-capabilities.mjs';
