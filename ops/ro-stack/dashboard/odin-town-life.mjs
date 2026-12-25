@@ -210,6 +210,7 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
     if (!followed || !(p0 - began > LIFE.notice[noticed]) || !followed.on || followed.at.go || followed.at.left < 1500 || followed.near > LIFE.follow || loud()) return;
     const { gid, p: { c } } = followed; // 被跟久了：下次停下來時有反應（彩蛋；只在自己的手機上，不改行程）
     glance(followed, me, p0, LIFE.stare);
+    began = Math.max(began, p0 - LIFE.notice[noticed]); // 他走了很久才停：第二個反應也要再隔一陣子，不會兩個連著冒
     emit({ e: 'emo', id: gid, emo: noticed++ ? { quick: 7, cat: 3 }[c.kind] ?? 4 : 1 }); told++; heard();
   }
   function glance(q, at, p0, ms) { q.look = { d: heading(at[0] - q.at.x, at[1] - q.at.y), since: p0, from: q.shown ?? q.at.d, until: p0 + ms }; } // 轉過去看一眼

@@ -142,8 +142,8 @@ void test('搬家的人：Native 還站在原本那座城，手機把他收起�
   for (const { map, data } of cities) { assert.deepEqual(data.gone ?? [], goneFrom(map)); for (const [id] of data.gone ?? []) assert.ok(!data.cast.some(c => c.id === id) && (OUT.includes(id) || cities.some(v => v.data.cast.some(c => c.id === id))), `${id} 收起來了，別的地方也沒有`); }
 });
 
-void test('拿掉的 13 位（和主角重複的分身、制服版，使用者 12/25）：名單、行程、彩蛋、約會、打招呼的台詞都沒有他；伺服器還放著的，手機收起來；主角本人都還在', () => {
-  assert.equal(new Set(OUT).size, 13); const no = (list, where) => assert.deepEqual(list.filter(id => OUT.includes(id)), [], where);
+void test('拿掉的 14 位（和主角重複的分身、制服版、站著的另一位貝雅，使用者 12/25）：名單、行程、彩蛋、約會、打招呼的台詞都沒有他；伺服器還放著的，手機收起來；主角本人都還在', () => {
+  assert.equal(new Set(OUT).size, 14); const no = (list, where) => assert.deepEqual(list.filter(id => OUT.includes(id)), [], where);
   no(PEOPLE.map(p => p.id), '名單'); no(TRAVEL.people.map(r => r.id), '行程'); no(Object.keys(LINES).map(Number), '台詞');
   for (const { map, data, config } of cities) { no([...(config.eggs ?? []), ...(config.dates ?? [])].flatMap(e => [...e.who, e.with]), `${map} 彩蛋、約會`); for (const [id] of npcsOf(map)) if (OUT.includes(id)) assert.ok(data.gone.some(g => g[0] === id), `${map} ${id} 還站著`); }
   for (const id of [19001, 19003, 19004, 19005, 19006, 19007, 19008, 19009, 19010, 19011, 19013, 19016]) assert.ok(PEOPLE.some(p => p.id === id && p.star), `主角 ${id}`);
