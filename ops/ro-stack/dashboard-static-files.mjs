@@ -485,6 +485,7 @@ const browserFiles = [
   "odin-town-life.mjs",
   "odin-town-path.mjs",
   "odin-town-plan.mjs",
+  "odin-town-travel.mjs",
   "odin-tw-chatter.mjs",
   "odin-tw-damage.mjs",
   "odin-tw-mob-sound.mjs",

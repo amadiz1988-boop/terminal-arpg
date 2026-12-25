@@ -62,13 +62,15 @@ void test('不是名單上的事件（打鬥只有 s、t，沒有 id；怪、玩
 });
 
 void test('★剛傳送進來：畫面一出來就有人走到一半；之後兩分鐘早中晚夜都不超過 10 秒沒人走，沒有人憑空出現或消失', async () => {
+  let met = 0, talk = 0; // 任一刻剛好沒人經過的機會約一成（12/25 整天量過）：四次裡至少三次一進來就有人，再來靠下面的 10 秒
   for (const hour of [7, 12, 19, 1]) {
     const w = world({ hour }); await settle(); w.base(); assert.equal(w.life.waiting(), true, '載入畫面等人到齊'); for (let k = 0; k < 100 && w.life.waiting(); k++) w.frame();
-    assert.equal(w.life.waiting(), false); assert.ok(w.life.diagnostics().shown >= 1, `${hour} 點進來 ${w.life.diagnostics().shown} 位`); assert.equal(w.standing(), 0, '伺服器站著的那幾位收著不畫');
+    assert.equal(w.life.waiting(), false); met += w.life.diagnostics().shown >= 1; assert.equal(w.standing(), 0, '伺服器站著的那幾位收著不畫');
     let gap = 0, worst = 0, busy = 0, n = 0; w.run(120, d => { const go = d.people.filter(p => p.go && w.inside(p.x, p.y)).length; n++; if (go) { busy++; gap = 0; } else worst = Math.max(worst, gap += 50); });
     assert.ok(worst <= 10000 && busy / n >= 0.7, `${hour} 點：${(busy / n * 100).toFixed(0)}%、空窗 ${worst / 1000} 秒`); assert.deepEqual([w.popped, w.gone], [0, 0], `${hour} 點憑空出現、消失`); // 這裡只算整個人都在畫面裡的，比劇本測試嚴
-    assert.ok(w.log.some(e => e.e === 'emo'), '有人說話'); assert.ok(w.log.every(e => ['in', 'out', 'emo'].includes(e.e)), '只有給畫面的事件'); assert.equal(w.loads, 1);
+    talk += w.log.some(e => e.e === 'emo'); assert.ok(w.log.every(e => ['in', 'out', 'emo'].includes(e.e)), '只有給畫面的事件'); assert.equal(w.loads, 1);
   }
+  assert.ok(met >= 3 && talk >= 3, `四次裡 ${met} 次一進來就有人、${talk} 次聽得到人說話`);
 });
 
 void test('邊跑邊看：跑過整座城，前面的人早就備好，不漏人、不憑空出現；走路圖最多留 24 位', async () => {

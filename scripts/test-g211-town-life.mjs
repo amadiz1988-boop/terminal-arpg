@@ -35,7 +35,7 @@ void test('名單以人為單位：每位只出現在標了可以去的城；原
   for (const { map, data } of cities) {
     const may = PEOPLE.filter(p => p.towns.includes(map)).map(p => p.id); assert.deepEqual(data.cast.map(c => c.id), may.filter(id => data.cast.some(c => c.id === id))); assert.ok(data.cast.length >= may.length * 0.9, `${may.length} 位只排進 ${data.cast.length} 位`);
     for (const c of data.cast) { assert.ok(c.ms >= 320 && c.ms <= 680 && c.spr > 0 && c.gait > 0 && c.beat > 0, String(c.id)); const here = npcsOf(map).filter(r => r[0] === c.id); if (c.at) assert.deepEqual(here.map(r => r.slice(1)), [c.at]); else assert.equal(here.length, 0, `${c.id} 站在這裡卻沒交接`); }
-    for (const [cls, x, y] of data.still) assert.ok(npcsOf(map).some(r => r[0] === cls && r[1] === x && r[2] === y) && !data.cast.some(c => c.id === cls), '站著不動的人不在會走的名單裡');
+    for (const [cls, x, y] of data.still) assert.ok(npcsOf(map).some(r => r[0] === cls && r[1] === x && r[2] === y) && !data.cast.some(c => c.id === cls), `${cls} 站著不動，卻在會走的名單裡`);
   }
 });
 
@@ -74,7 +74,7 @@ void test('★使用者要的：主場早中晚夜都有人在走，最長空窗
     }
     for (const [name, sees] of Object.entries({ '場上 14 格': (dx, dy) => Math.abs(dx) <= 14 && Math.abs(dy) <= 14, 橫放的鏡頭: inWide })) {
       let was = 0, now = 0; for (const [x, y] of spots) { was += all.filter(r => sees(r[1] - x, r[2] - y)).length; now += still.filter(r => sees(r[1] - x, r[2] - y)).length; }
-      for (let u = 0; u < town.T; u += 10000) for (const a of town.agents) { town.where(a, u, o); if (o.on) for (const [x, y] of spots) if (sees(o.x - x, o.y - y)) now += 10000 / town.T; }
+      const day = [when(0, 4008), when(0, 4020)], n = 500; for (let k = 0; k < n; k++) { const t = day[0] + (day[1] - day[0]) * k / n; for (const lap of town.agents) { const a = town.now(lap, t); if (a && town.where(a, town.time(t), o).on) for (const [x, y] of spots) if (sees(o.x - x, o.y - y)) now += 1 / n; } } // 照真的一天：出門旅行的不算
       assert.ok(now <= was * 1.02, `${map} ${name}：原本平均 ${(was / spots.length).toFixed(1)} 位，現在 ${(now / spots.length).toFixed(1)} 位`);
     }
   }

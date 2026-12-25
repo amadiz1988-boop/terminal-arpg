@@ -165,9 +165,8 @@ export function writeScript({ seats, nodes, cast, ok, cost, spots: places, box, 
   log(`留下的：看得到人 ${(top.cover.some * 100).toFixed(1)}%、最差 ${(top.cover.worst * 100).toFixed(0)}%、空窗超過 10 秒的地方 ${top.cover.gaps}`);
   function cover() { let some = 0, sum = 0, worst = 1, gaps = 0; for (const i of stage) { const { have, most, total } = blank(i); sum += total; some += have; worst = Math.min(worst, have / bins); if (most * SLOW > 10000) gaps++; } return { some: some / stage.length / bins, mean: sum / stage.length / bins, worst, gaps, done: false }; }
   // 出門旅行的人：平常那一圈之外，另外排「走出城」「走進城」各一趟，接在圈裡站著的時候。和大家的圈、別人的出城進城都不相撞
-  for (const a of agents.slice()) pull(a);
-  for (const a of top.agents) commit(a.who, a.home, a.phase, a.plan);
-  const exits = seats.flatMap((_, s) => (exit(s) ? [s] : [])), legs = travel.map(who => {
+  // 有人排不出路（前面的人把路口佔滿了）：全部重來，他改成先排；先排還是不行＝他自己那一圈停的地方都出不去，那一圈重挑
+  const exits = seats.flatMap((_, s) => (exit(s) ? [s] : [])), road = who => {
     const a = agents.find(v => v.who === who); if (!a) throw Error(`要旅行的第 ${who} 位沒排進劇本`); pull(a);
     const leg = into => {
       const L = a.plan.stays.filter(([p, x, y]) => !door(p) && y - x >= 4000); for (let k = L.length - 1; k > 0; k--) { const j = Math.floor(R() * (k + 1)); [L[k], L[j]] = [L[j], L[k]]; }
@@ -195,14 +194,22 @@ export function writeScript({ seats, nodes, cast, ok, cost, spots: places, box, 
       return into ? trips.toReversed() : trips;
     };
     const pack = (p, e, trips, into) => { // 佔住這幾趟；出城前先站一秒（轉身），進城後站一秒再接回平常那一圈
-      const t = trips[0].t - (into ? 0 : 1000); let here = into ? e : p, last = t;
+      const from = used, t = trips[0].t - (into ? 0 : 1000); let here = into ? e : p, last = t;
       for (const g of trips) {
         const s = { k: 1, t0: g.t, t1: g.t + lasts(g.L.p.len, cast[who].ms), p: g.L.p, a: 0, b: g.L.p.len, ms: cast[who].ms, fit: 1, hop: 0 }; if (!door(here)) for (let c = last; c < g.t; c += TICK) add(c / TICK % ticks, ...seats[here].slice(0, 2), 0);
         for (let c = g.t; c < s.t1; c += TICK) { pose(s, c, out); add(c / TICK % ticks, out.x, out.y, 1); } here = g.to; last = Math.ceil(s.t1 / 250) * 250;
       }
-      return { who, home: into ? e : p, phase: t % T, trips: trips.map(g => ({ t: g.t - t, to: g.to, P: g.L.P, style: g.L.style })), ms: last - t + 1000 };
+      taken.push([from, used]); return { who, home: into ? e : p, phase: t % T, trips: trips.map(g => ({ t: g.t - t, to: g.to, P: g.L.P, style: g.L.style })), ms: last - t + 1000 };
     }, leave = leg(false), arrive = leg(true); commit(a.who, a.home, a.phase, a.plan); return { who, leave, arrive };
-  });
+  };
+  let first = travel, legs = null, again = false; const taken = []; // taken：出城進城佔住的那幾段，重來時放掉
+  for (let round = 0; !legs; round++) {
+    for (const [a, b] of taken.splice(0).toReversed()) drop(a, b); for (const a of agents.slice()) pull(a); for (const a of top.agents) commit(a.who, a.home, a.phase, a.plan);
+    if (again) { const a = agents.find(v => v.who === first[0]); pull(a); better(a.who, a.home, many(a.who) * 3, -Infinity, a); top = { agents: agents.slice(), cover: cover() }; again = false; }
+    const made = new Map(); let stuck = null;
+    for (const who of first) { try { made.set(who, road(who)); } catch (error) { if (round > 30) throw error; stuck = who; again = who === first[0]; log(`${error.message}，${again ? '這一圈重挑' : '改成先排'}`); break; } }
+    if (stuck === null) legs = travel.map(who => made.get(who)); else first = [stuck, ...first.filter(v => v !== stuck)];
+  }
   return { ...top, legs, lanes: lanes.size };
 }
 // 劇本 → 位元組（讀法在 odin-town-plan.mjs createTown）

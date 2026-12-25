@@ -381,6 +381,7 @@
     "odin-greet-bar.mjs",
     "odin-greet-lines.mjs",
     "odin-town-greet.mjs",
+    "odin-town-travel.mjs",
     "odin-explore.mjs",
     "opening-preload.mjs",
     "odin-hub-npcs.mjs",
