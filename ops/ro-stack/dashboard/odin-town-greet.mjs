@@ -74,7 +74,8 @@ export function createGreeter({ lines, today = () => null, allowed, bar, walkabl
     if (!warm(rules.room + 5000)) return;
     const p = list.shift(); if (!p) { list = null; due = now() + rules.retry; return; }
     const seat = next(p.q, rules.wait + 6000); if (!seat || seat.t > 45000 || cells(seat.x, seat.y, hero()) > 20) return; // 演完不久就能走回行程的人才來，免得事後呆站
-    visit = { q: p.q }; const way = toHero([p.x, p.y]); visit = null; if (!way || way.length < 3) return;
+    visit = { q: p.q }; const way = quiet(p.x, p.y, 0, 750) && quiet(Math.round(p.x), Math.round(p.y), 0, 750) ? toHero([p.x, p.y]) : null; visit = null; // 起步時旁邊剛好有人經過：先不來
+    if (!way || way.length < 3) return;
     list = null; visit = { q: p.q, line: lines[p.q.p.c.id], goal: hero().slice(), chase: 0 }; last = p.q.p.c.id; enter('come', { way }); p.q.guest = visit;
   }
   function home(ms = rules.walk) { enter('seek', { ms, after: 0, clear: 2 }); } // 走去他下一次站著的位子；走到了等劇本接手

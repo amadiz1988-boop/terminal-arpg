@@ -7,9 +7,10 @@ export const TIME = Object.freeze({ enter: 900, wait: 3000, hold: 1000, fold: 32
 const EASE = 'cubic-bezier(.16,1,.3,1)', SPRING = 'cubic-bezier(.34,1.56,.64,1)', IN = 'cubic-bezier(.5,0,.9,.4)';
 
 // 編號（外觀 19000 起、野外主角怪 22280 起）＋表情代號 → 圖檔網址；沒有這個人回 null，沒有這個表情給平常。size：'' 小張、'big' 對戰版、'bust' 整張半身（聊天與橫幅）
+// 居民（town-faces.json）寫的是帶雜湊的檔名，換圖只換檔和名單；大張寫在 big（兩種大小共用），沒有就用一般的
 export function portraitOf(faces, base = '/ro/client/tw-face/') {
   const key = id => (faces[id] ? String(id) : Object.keys(faces).find(k => faces[k].mob === Number(id)));
-  return (id, mood = 'calm', size = '') => { const k = key(id); return k ? `${base}${k}-${faces[k].faces[mood] ? mood : 'calm'}${size && `-${size}`}.webp` : null; };
+  return (id, mood = 'calm', size = '') => { const k = key(id), F = k && faces[k].faces, B = k && size && faces[k].big, file = F && (B?.[mood] ?? F[mood] ?? B?.calm ?? F.calm); return /\.webp$/.test(file ?? '') ? base + file : k ? `${base}${k}-${faces[k].faces[mood] ? mood : 'calm'}${size && `-${size}`}.webp` : null; };
 }
 
 export function mountHeroCard({ home, faces, base, doc = document, win = window, time = TIME, busy = () => false }) { // busy()：斷界等全螢幕演出中，大橫幅讓路、只出小條

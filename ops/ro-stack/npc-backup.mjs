@@ -46,7 +46,7 @@ const HOME = new Set(['tree', 'doing', 'weather', 'home']); // 在樹下才說�
 export const NEAR = /樹|木屋|長椅|泉水|草地|屋簷/;
 const FAR = new Set(['tree', 'why', 'home', 'doing']); // 句子裡有樹下的東西，野外就跳過；玩家自己問起樹、怎麼來的那幾題照說
 const SKY = ['sun', 'cloud', 'rain', 'night'], SHORT = new Set(['yes', 'no', 'laugh']), CHIPS = TOPICS.filter(t => t[1]), KEEP = 60;
-const ownName = { 娜雅: '娜雅特蕾依', 麥子: '小波麥子', 專員: '回收專員' };
+const ownName = { 娜雅: '娜雅特蕾依', 專員: '回收專員', 隆索特: '隆索特·古奈伊特' };
 
 // ---- 猜得到的日常話（做法照 Hub 動態牆：整句都只由那類詞組成才算；有多講別的、問句、否定都不算，交給模型）----
 const FILL = '[啊呀喔哦噢唷耶欸呢啦吧的～~ー、，,。！!？?・.…\\s]', whole = words => new RegExp(`^(?:${words})+$`, 'i');
@@ -81,14 +81,20 @@ export function topicOf(text, people) {
 }
 export const chipFor = name => `你和${name}熟嗎`;
 export const NEED = Object.freeze([...TOPICS.map(t => t[0]).filter(k => k !== 'bye' && k !== 'weather'), ...SKY, 'other', 'huh']);
+// 一般居民（人物表 short）只寫常用的 20 題；其他題用相近的一題回，話題鈕和「猜得到的話」只用他自己有寫的
+const LIKE = { sorry: 'thanks', fight: 'tired', work: 'tired', sleep: 'tired', home: 'why', family: 'habit', love: 'praise', looks: 'praise', bored: 'joke', laugh: 'joke', tease: 'huh', dream: 'like', yes: 'like', no: 'like', skill: 'habit', other: 'habit', age: 'who', again: 'hi', sun: 'tree', cloud: 'tree', rain: 'tree', night: 'tree' };
+export const CORE = Object.freeze(NEED.filter(k => !LIKE[k]));
+export const LOCAL = Object.freeze(['hi', 'who', 'doing', 'like', 'huh']); // 本地人（人物表 town）自己至少要有這幾題，其他題用那座城共用的一份（題庫 towns）
 
-export function createBackup(file, people, roll = Math.random) {
+export function createBackup(file, people, roll = Math.random, warn = () => {}) {
   if (file?.v !== 1) throw new Error('format');
   const recent = new Map(), pick = L => L[Math.min(L.length - 1, Math.floor(roll() * L.length))]; // 帳號:角色 → 最近講過的話，只在記憶體
-  for (const p of people) for (const k of NEED) if (!file.people?.[p.id]?.[k]?.length) throw new Error(`${p.id} ${k}`);
+  const words = new Map(); // 逐人判斷：題庫缺了誰，只有他沒有備用對話；題庫多出來的人不管。分批上人時題庫和程式不必同時換
+  for (const p of people) { const mine = file.people?.[p.id], own = mine && p.town ? { ...file.towns?.[p.town], ...mine } : mine, miss = (p.short ? CORE : NEED).filter(k => !own?.[k]?.length); if (p.town) miss.push(...LOCAL.filter(k => !mine?.[k]?.length)); if (miss.length) warn('npc backup missing', `${p.id} ${miss.slice(0, 3).join(' ')}`); else words.set(p.id, own); }
+  if (!words.size) throw new Error('nobody');
   function memory(chat) { return chat.backup ??= { said: new Set(), topics: new Set() }; }
   // 挑一句：這場說過的不再說，最近幾場說過的先避開；這題說完了就換下一題
-  const linesOf = (p, chat, k) => (file.people[p.id][k] ?? []).filter(l => !memory(chat).said.has(l[1]) && !(chat.field && !FAR.has(k) && NEAR.test(l[1])));
+  const linesOf = (p, chat, k) => (words.get(p.id)[k] ?? words.get(p.id)[LIKE[k]] ?? []).filter(l => !memory(chat).said.has(l[1]) && !(chat.field && !FAR.has(k) && NEAR.test(l[1])));
   function take(p, chat, keys, account) {
     const m = memory(chat), key = `${account}:${p.id}`, old = recent.get(key) ?? [];
     for (const k of keys) { const left = linesOf(p, chat, k); if (!left.length) continue;
@@ -98,7 +104,7 @@ export function createBackup(file, people, roll = Math.random) {
   }
   function opening(p, chat, account) { // 他先開口：從好幾題裡挑最近沒說過的，免得每次都一樣
     const all = chat.field ? ['today', 'habit', 'joke'] : ['doing', 'today', 'habit', 'poring', 'joke', 'tree'], from = Math.min(all.length - 1, Math.floor(roll() * all.length)), keys = [...all.slice(from), ...all.slice(0, from)], old = recent.get(`${account}:${p.id}`) ?? [];
-    return take(p, chat, [keys.find(k => file.people[p.id][k].some(l => !old.includes(l[1]))), ...keys].filter(Boolean), account);
+    return take(p, chat, [keys.find(k => words.get(p.id)[k].some(l => !old.includes(l[1]))), ...keys].filter(Boolean), account);
   }
   // 平常（DeepSeek 正常）時：猜得到的話就用題庫回，回 null ＝交給模型
   function quick(p, chat, c) {
@@ -107,10 +113,10 @@ export function createBackup(file, people, roll = Math.random) {
     if (at === 'bye') return reply(p, chat, { ...c, topic: at }); if (chat.care || (chat.fixed ?? 0) >= 2) return null; // 難過的時候、已經連兩句固定句
     if (['hi', 'am', 'pm'].includes(at) && chat.nth > 2) return null; if (['yes', 'laugh'].includes(at) && /[？?]/.test(before)) return null; // 他剛問了問題，這是在回答
     if (chat.field && HOME.has(at)) return null; const key = at === 'weather' ? c.sky : at, today = at === 'today' && (c.today ?? []).some(s => !m.said.has(s));
-    return today || linesOf(p, chat, key).length ? reply(p, chat, { ...c, topic: at }) : null; // 這題的句子說完了
+    return today || (words.get(p.id)[key] && linesOf(p, chat, key).length) ? reply(p, chat, { ...c, topic: at }) : null; // 這題的句子說完了
   }
   function chips(p, chat) { // 三顆還沒聊過的話題；其中一顆問他認識的人
-    const m = memory(chat), names = Object.keys(file.people[p.id]).filter(k => k[0] === '@' && !m.topics.has(k)), L = CHIPS.filter(([k]) => !m.topics.has(k) && !m.asked?.has(k) && !(chat.field && HOME.has(k))).map(t => t[1]), out = [];
+    const m = memory(chat), own = words.get(p.id), names = Object.keys(own).filter(k => k[0] === '@' && !m.topics.has(k)), L = CHIPS.filter(([k]) => (own[k] || k === 'weather' && own.sun) && !m.topics.has(k) && !m.asked?.has(k) && !(chat.field && HOME.has(k))).map(t => t[1]), out = [];
     if (names.length && roll() < 0.5) out.push(chipFor(pick(names).slice(1))); while (out.length < 3 && L.length) out.push(...L.splice(Math.min(L.length - 1, Math.floor(roll() * L.length)), 1)); return out;
   }
   // c：{ msg（空＝他先開口）, last, sky: sun｜cloud｜rain｜night, today: 今天的見聞, account }
@@ -131,5 +137,5 @@ export function createBackup(file, people, roll = Math.random) {
     if (SHORT.has(at) && !chat.care && !c.last && !p.only && !/[？?]|換你|你說|你想/.test(out.text)) { const more = story() ?? take(p, chat, ['joke', 'today', 'poring', 'habit', 'like'], c.account); if (more && (out.text + more.text).length <= 80) out = { ...more, text: out.text + more.text }; } // 只應一聲的時候，他自己接著講
     return c.last ? { ...out, text: out.text + pick(p.bye) } : out;
   }
-  return { reply, chips, quick };
+  return { reply, chips, quick, has: id => words.has(id) };
 }
