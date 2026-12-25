@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BANK, FRESH_N, bankCode, bedCode, freshCode, glowCode, landCode } from '../ops/ro-stack/dashboard/odin-fresh-glsl.mjs';
 import { CORNERS, FRESH_STRIDE, MINE, freshMesh } from '../ops/ro-stack/dashboard/odin-fresh-mesh.mjs';
-import { FRESH, KINDS, freshAt, freshMaps } from '../ops/ro-stack/dashboard/odin-fresh.mjs';
+import { FRESH, KINDS, createFresh, freshAt, freshMaps } from '../ops/ro-stack/dashboard/odin-fresh.mjs';
 import { cutPosted } from '../ops/ro-stack/dashboard/odin-map-chunks.mjs';
+import { AT, COUNT } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
 import { SEAS, seaMaps, waterChoice } from '../ops/ro-stack/dashboard/odin-sea.mjs';
 
 const near = (a, b, e, why) => assert.ok(Math.abs(a - b) <= e, `${why ?? ''} ${a} vs ${b}`), store = (v = null) => ({ v, getItem() { return this.v; }, setItem(_, x) { this.v = x; } });
@@ -54,6 +55,27 @@ test('水底誰畫：整片都在水下的換我們畫（原廠不送），岸�
   const dark = read(freshMesh(LAKE(), { shelf: [1, 9], clear: 4 })); assert.ok(dark.some(p => p.who === 3), '湖中間看不見底'); assert.ok(dark.filter(p => p.shore < 1).every(p => p.who !== 3), '岸邊看得到');
   const { surf, boat, depthK } = freshMaps().splendide, msg = { type: 'MAP_GROUND', data: LAKE() }; cutPosted(msg, { depthK, surf, boat, fresh: { flow: false, wind: [1, 0], shelf: [0, 0], clear: 100 } }); const c = msg.data.chunks, w = msg.data.waterChunks, runs = c.box.length / 6; let sent = 0, kept = 0;
   for (let r = 0; r < runs; r++) { kept += c.sea[r * 3 + 2] - c.runs[r * 2]; sent += c.runs[r * 2 + 2] - c.sea[r * 3 + 2]; } assert.equal(kept + sent, d.index.length, '沒有少一片'); assert.equal(sent, P.filter(p => p.who > 0).length, '換我們畫的，原廠那邊剛好少送這幾片'); assert.ok(w.fresh && w.hide === undefined, '用完就丟');
+});
+
+// ---- 岸邊倒影表：什麼時候重畫、沒重畫時挪到哪裡查 ----
+function pond(kind = 'canal') {
+  const sent = {}, drawn = [], gl = new Proxy({}, { get: (_, k) => (k === 'uniform4fv' ? (at, v) => { sent[at] = Float32Array.from(v); } : () => null) }), U = new Float32Array(COUNT * 4);
+  const pool = createFresh({ gl, glState: { on: {} }, land() {}, aside: (fb, _size, _keep, draw) => { drawn.push(fb); draw(); } }), m = { at: { look: KINDS[kind], level: 0 }, now: 1e5, steep: 0.2, half: 0.5, yaw: 0, tone: [0.5, 0.5, 0.5], wind: 0, rain: 0, seas: { bank: { p: {}, u: { uB: 'uB' } }, land: { p: {}, u: {} } } };
+  m.still = pool.keep(m, { fresh: new Int16Array(FRESH_STRIDE / 2), size: [200, 200], drift: [1, 0], turn: 0, level: 0 }); Object.assign(m.still, { fog: {}, light: {}, bankFb: 'bank', landFb: 'land', tone: [...m.tone], shot: m.now });
+  const go = (x, z, yaw = 0) => { const n = drawn.length; U[AT.uEye] = x; U[AT.uEye + 1] = 3; U[AT.uEye + 2] = z; m.yaw = yaw; pool.mirror(m, U); return drawn.length - n; };
+  return { m, U, go, look(x, z) { U[AT.uEye] = x; U[AT.uEye + 2] = z; pool.frame(m, U, 1, {}); pool.paint(m, { p: {}, u: { U: 'U', uF: 'uF' } }, U, true, () => {}, () => {}); return sent.uF; } };
+}
+test('走路時倒影表約三格重畫一次，站著不動、稍微轉頭都沿用；轉出範圍、天色變了才重畫；從上面看不畫', () => {
+  const p = pond(); assert.equal(p.go(50, 50), 1); let n = 0; for (let i = 0; i < 20; i++) n += p.go(50, 50); assert.equal(n, 0, '不動'); for (let i = 1; i <= 30; i++) n += p.go(50 + 0.11 * i, 50); assert.equal(n, 10, '每格走 0.11 格');
+  const q = pond(); q.go(50, 50); assert.equal(q.go(50, 50, 0.1), 0, '表畫得比畫面寬一點'); assert.equal(q.go(50, 50, 0.2), 1); assert.equal(q.go(50, 50, 0.2 + Math.PI), 1, '回頭'); q.m.tone = [0.51, 0.5, 0.5]; assert.equal(q.go(50, 50, 0.2 + Math.PI), 1, '天色'); q.m.steep = BANK.steep + 0.01; assert.equal(q.go(60, 60), 0, '從上面看');
+});
+test('沿用上一張表時，岸上（遠近照 far）映出來的位置不會跟著人跑', () => {
+  for (const kind of Object.keys(KINDS)) for (const yaw of [0, 1.1, -2.3]) {
+    const p = pond(kind), { far } = KINDS[kind], h = [Math.sin(yaw), Math.cos(yaw)], wide = Math.tan(p.m.half * 1.25); p.go(50, 50, yaw);
+    for (const [dx, dz] of [[0, 0], [0.2, 0.1], [-0.15, 0.22], [0.05, -0.28]]) for (const side of [-0.4, 0, 0.35]) {
+      const F = p.look(50 + dx, 50 + dz), at = [50 + far * (h[0] - h[1] * side), 50 + far * (h[1] + h[0] * side)], d = [at[0] - 50 - dx, at[1] - 50 - dz], u = F[29] + F[22] * (d[1] * F[20] - d[0] * F[21]) / (d[0] * F[20] + d[1] * F[21]); near(u, 0.5 + 0.5 * side / wide, 1e-5, `${kind} ${yaw} ${dx},${dz}`);
+    }
+  }
 });
 
 // ---- 著色器 ----
