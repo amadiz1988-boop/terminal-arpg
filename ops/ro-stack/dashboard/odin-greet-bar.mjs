@@ -6,8 +6,8 @@ import { heroTalk } from './hero-talk.mjs';
 import LINES from './odin-greet-lines.mjs';
 import { FACES, createGreeter } from './odin-town-greet.mjs';
 
-// 各城本地人的名字和台詞一城一檔，走到那座城、第一次要找人時才抓；抓不到就先當作沒有台詞，過一分鐘再試
-export function townLines(get = url => fetch(url).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }), now = () => performance.now()) {
+// 各城本地人的名字和台詞一城一檔，走到那座城、第一次要找人時才抓（no-cache：手機上存的舊版先問過伺服器，沒變只回 304）；抓不到就先當作沒有台詞，過一分鐘再試
+export function townLines(get = url => fetch(url, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }), now = () => performance.now()) {
   const towns = new Map();
   return id => {
     const map = String(id).split(':')[0]; let t = towns.get(map);
