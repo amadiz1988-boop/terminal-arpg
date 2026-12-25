@@ -515,6 +515,9 @@ async function recordedRules(mod) {
   const next = JSON.parse((await ask('/ro/asset-versions.json')).body);
   assert.deepEqual(await piece(next, 'auction'), { [LOBBY + 'npcs/a.png']: 'c'.repeat(16) }); assert.equal(next.shards.gacha, root.shards.gacha, 'only the changed tree moves');
   fs.rmSync(t.dir, { recursive: true, force: true });
+  const lost = await server(mod, tree(), { recorded: async () => { throw new Error('record missing'); } });
+  assert.equal(await lost.versions.verify('/ro/client/npcs/freyja/anim.mp4', sha('film-1').slice(0, 16)), true, 'a record that cannot be read costs only its own files');
+  fs.rmSync(lost.t.dir, { recursive: true, force: true });
 }
 
 test('the real records fill the private shards: every plain-named file but the numbered item icons, by its own bytes', { timeout: 30_000 }, async () => {
@@ -704,7 +707,8 @@ const SERVER_MUTANTS = [
   ['verify ignores a replaced file', 'return info !== null && info.size === entry.size && info.mtimeMs === entry.mtimeMs;', 'return true;'],
   ['hashed names in table', '|| HASHED_NAME.test(name)', ''],
   ['hashed private names in table', 'if (!HASHED_NAME.test(key)) put(key, v);', 'put(key, v);'],
-  ['private rows not read', 'listed = await recorded?.() ?? listed;', ''],
+  ['private rows not read', 'listed = await recorded?.()', 'listed = await undefined?.()'],
+  ['a lost record stops the scan', "return null; }) ?? listed;", "throw error; }) ?? listed;"],
   ['private rows never change', 'if (JSON.stringify(listed) !== before) plainVersion++;', ''],
   ['private shard name', 'PRIVATE.exec(key)?.[1] ?? ', ''],
   ['private shard path', '([0-9a-f]{2}|auction|gacha)', '([0-9a-f]{2})'],

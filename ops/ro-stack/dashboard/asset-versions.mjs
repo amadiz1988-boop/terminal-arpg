@@ -84,7 +84,8 @@ export function createAssetVersions({ rblIndex, roots, recorded } = {}) {
     if (scanning) return scanning;
     return (scanning = (async () => {
       const before = JSON.stringify(listed);
-      listed = await recorded?.() ?? listed;
+      // 紀錄讀不到只少這兩片（那些檔照舊每次問伺服器），不連累公開素材的表。
+      listed = await recorded?.().catch(error => { console.warn('ASSET_VERSIONS_RECORD_FAILED ' + String(error?.message).slice(0, 160)); return null; }) ?? listed;
       if (JSON.stringify(listed) !== before) plainVersion++;
       const seen = new Set();
       for (const root of roots ?? []) await walk(root.dir, [], root, seen);
