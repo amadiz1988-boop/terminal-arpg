@@ -497,7 +497,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     pose(fn) { directed ??= director.frame; director.frame = fn ? function (...a) { const show = directed.apply(this, a); return show && fn(show); } : directed; }, // 測試頁（phone-lab ?ab=covered）：導演的每一格換成固定的擺法；null＝照導演的。平常不叫
     drawn(fn) { shots.push(fn); }, // 下一格畫完的當下叫一次（畫布這時有整張畫面）
     warm: gl => { cinema.warmSky(gl); unseen?.warm(gl); }, // 舞台 boot（logo 期間）叫一次
-    contextRestored() { pulse?.load(); panes.lost(); keys.lost(); unseen?.contextRestored(); cinema.contextRestored(); }, // G8L-211 iphone-hang（接 #911 換新 WebGL 環境，odin-rbl-stage parts）：分格 handle 作廢、景深與天空重建
+    contextRestored() { pulse?.load(); panes.lost(); unseen?.contextRestored(); keys.lost(); cinema.contextRestored(); }, // G8L-211 iphone-hang（接 #911 換新 WebGL 環境，odin-rbl-stage parts）：分格 handle 作廢、景深與天空重建
     flying: () => drone.on(),
     landed: () => { const was = landed; landed = false; return was; },
     // 沉浸鈕（PLAN §5.2）：城鎮＋可探索 → 空拍機；否則 → 狩獵導演（現狀）。關：兩者都結束。

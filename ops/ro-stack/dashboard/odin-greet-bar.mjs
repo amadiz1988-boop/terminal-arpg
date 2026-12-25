@@ -8,7 +8,7 @@ import { FACES, createGreeter } from './odin-town-greet.mjs';
 
 const NAMES = ['愛心', '開心', '打招呼', '驚訝', '生氣'];
 
-// chat：{ about(編號) → 名字，不能聊就回 null；open({ npc, act, stay, done }) → { close } }（odin-npc-chat.mjs）：第六顆「要聊聊嗎」；沒給就只有五個表情
+// chat：{ about(編號) → 名字，不能聊就回 null；hi(編號) → 今天的 { hi, bye, re } 或 null；open({ npc, act, stay, done }) → { close } }（odin-npc-chat.mjs）：第六顆「要聊聊嗎」；沒給就只有五個表情
 // card：路過版橫幅（臉、名字、那句招呼；找不到臉 show 回 false，就只有小泡泡和按鈕列）
 // attach(make)：舞台收下做打招呼的人（odin-town-life.mjs greet）；allowed()：現在可以探索、沒開頁面；send('e:編號')：送玩家的表情
 export function mountGreetBar({ attach, allowed, send, chat = null, card = null, layer = () => document.querySelector('.odin-explore'), doc = document, sprites = loadSprites }) {
@@ -42,6 +42,6 @@ export function mountGreetBar({ attach, allowed, send, chat = null, card = null,
   };
   let seenAt = -Infinity, seen = false; // 選單、聊天開著時整層會隱藏（chat-dock.css）；量樣式要花時間，每 250 毫秒看一次
   const open = () => { const t = performance.now(), home = layer(); if (t - seenAt > 250) { seenAt = t; seen = Boolean(home) && !home.hidden && getComputedStyle(home).visibility === 'visible'; } return seen; };
-  attach(host => { greeter = createGreeter({ ...host, lines: LINES, allowed: () => allowed() && host.ready() && open(), bar: view }); return greeter; });
+  attach(host => { greeter = createGreeter({ ...host, lines: LINES, today: id => chat?.hi?.(id) ?? null, allowed: () => allowed() && host.ready() && open(), bar: view }); return greeter; });
   return view;
 }

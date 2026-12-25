@@ -53,7 +53,7 @@ const MUTANTS = [
   ['怪一倒地就把大招的塵擠掉', TOUCH, 'if (on.wave && !under) ring(', 'if (on.wave) ring(', '大招的塵: 貼地滾的'],
   ['下雨的水圈也換成塵', TOUCH, 'const d = dusty(look), secs', 'const d = true, secs', '大招的塵: 貼地滾的'],
   ['大招的塵被白光蓋完就沒了', TOUCH, 'last: Object.freeze([0.55, 2.3, 2.3])', 'last: Object.freeze([0.55, 0.7, 0.7])', '著色器'],
-  ['平衡器減量時塵還在', TOUCH, 'if (!any || given <= 0.5 || w.dirty) return;', 'if (!any || w.dirty) return;', '大招的塵: 畫在人物之前'],
+  ['平衡器減量時塵還在', TOUCH, 'if (!any || given <= 0.5 || w.dirty || !usable()) return;', 'if (!any || w.dirty || !usable()) return;', '大招的塵: 畫在人物之前'],
   // 平衡器第 2 級起整組關
   ['整組關時人物之後還在畫', TOUCH, 'if (!(few > 0)) { if (logic.people.length) logic.clear(); return 0; }', '', '平衡器: 給 0 成'],
   ['整組關時地上的還在畫', TOUCH, 'if (!(given > 0)) return; if (on.print) {', 'if (on.print) {', '平衡器: 給 0 成'],
@@ -69,7 +69,7 @@ const MUTANTS = [
   ['水花從腳邊也冒', TOUCH, 'if (y < E.top * T.shoulder) continue;', '', '雨: 頭肩'],
   ['沒打中也濺', TOUCH, 'if (!(damage > 0) || !e ||', 'if (!e ||', '命中'],
   ['同一隻連著濺', TOUCH, '< T.sameMs) continue;', '< 0) continue;', '命中'],
-  ['沒有東西也送指令', TOUCH, 'q += logic.waves.n * PART.wave; if (!q) return 0;', 'q += logic.waves.n * PART.wave;', '成本: 沒下雨'],
+  ['沒有東西也送指令', TOUCH, 'q += logic.waves.n * PART.wave; if (!q || !usable()) return 0;', 'q += logic.waves.n * PART.wave; if (!usable()) return 0;', '成本: 沒下雨'],
   // R4
   ['不會下雨的圖每格又補建一次落點圖', RAIN, '&& (plan.target > 0 || needed())) start();', ') start();', 'odin-gfx-rain install: 不會下雨', RAINY],
   ['進圖就建', RAIN, 'if (!needed()) return; ', '', 'odin-gfx-rain install: 不會下雨', RAINY],
