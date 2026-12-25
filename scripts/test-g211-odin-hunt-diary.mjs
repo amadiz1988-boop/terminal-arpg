@@ -113,10 +113,10 @@ void test('diary: the quality balancer\'s steps (odin-balance.mjs): one row each
 
 // 使用者 12/23：手機在世界樹待機也收到第 4 級，城鎮沒有日記、查不到當時多慢
 void test('level rows (the balancer, 12/23): every step in town or field with what was going on; the first 3 and the last 7 outlive the ticks; sent after a normal end too, never as a crash; the whole report stays under 8 KB', () => {
-  const p = phone(), storage = p.page(), win = window(), at = { map: 'g8l_hub', mode: 'explore', gfx: 1, load: 1, mobs: 0, full: 1, look: 1, canvasM: 2.96, canvasMB: 11.3, samples: 0, pipLevel: 1, comics: 0 }, d = createHuntDiary({ storage, win, snap: () => at });
+  const p = phone(), storage = p.page(), win = window(), at = { map: 'g8l_hub', mode: 'explore', gfx: 1, bake: 1, astc: 1, load: 1, mobs: 0, full: 1, look: 1, canvasM: 2.96, canvasMB: 11.3, samples: 0, pipLevel: 1, comics: 0 }, d = createHuntDiary({ storage, win, snap: () => at });
   d.frame(0, 16, false); play(d, 16, 60000); for (let i = 1; i <= 14; i++) { d.level({ was: i - 1, lv: i, step: 'slow', avgMs: 40.26 }); play(d, 60000 + i * 20000, 80000 + i * 20000); }
   const kept = rows(storage), steps = kept.filter(r => r.kind === 'level'); assert.deepEqual(steps.map(r => r.lv), [1, 2, 3, 8, 9, 10, 11, 12, 13, 14]); assert.equal(kept.filter(r => r.kind !== 'level' && r.kind !== 'pace').length, DIARY.keep, 'the crash rows keep their own 20');
-  const { t, ...first } = steps[0]; assert.ok(t > 0); assert.deepEqual(first, { kind: 'level', up: 120, gfx: 1, lv: 1, was: 0, avgMs: 40.3, load: 1, mobs: 0, full: 1, look: 1, map: 'g8l_hub', mode: 'explore', step: 'slow' }); assert.deepEqual([kept.at(-2).load, kept.at(-2).mobs], [1, 0], 'the ticks say it too');
+  const { t, ...first } = steps[0]; assert.ok(t > 0); assert.deepEqual(first, { kind: 'level', up: 120, gfx: 1, lv: 1, was: 0, avgMs: 40.3, load: 1, mobs: 0, full: 1, look: 1, bake: 1, astc: 1, map: 'g8l_hub', mode: 'explore', step: 'slow' }); assert.deepEqual([kept.at(-2).load, kept.at(-2).mobs], [1, 0], 'the ticks say it too');
   assert.ok(JSON.stringify(normalizeHuntDiag({ actionId: 'immersive_hunt_diag', timestamp: 1, unclean: true, rows: kept })).length < 8192, 'one small report');
   win.dispatchEvent(new Event('pagehide')); const sent = takeHuntDiary(p.page()); assert.equal(sent.unclean, false); assert.equal(sent.rows.filter(r => r.kind === 'level').length, 10); assert.ok(sent.rows.every(r => r.kind === 'level' || r.kind === 'pace'));
 });
@@ -124,10 +124,10 @@ void test('level rows (the balancer, 12/23): every step in town or field with wh
 // 幀數計畫 FPS-0（中控 12/23）：平衡器那幾筆只記「決定升降那一秒」；平常每格隔多久，正常離開也要送
 const PACES = {
   'pace: how it ran in one situation (same map, mode, looking up, a crowd or not) is one row: shares of 60 / 30 / 20 fps and slower, the main thread, the slowest frame and what came with it'() {
-    const p = phone(), storage = p.page(), win = window(); let at = { map: 'g8l_hub', mode: 'explore', full: 1, look: 0, mobs: 0, lv: 1 }, heavy = false; const d = createHuntDiary({ storage, win, snap: () => at, loading: () => heavy }); let t = 0; const go = (n, ms, busy = 5) => { while (n-- > 0) { t += ms; d.frame(t, ms, false, busy); } }, paces = () => rows(storage).filter(r => r.kind === 'pace');
+    const p = phone(), storage = p.page(), win = window(); let at = { map: 'g8l_hub', mode: 'explore', full: 1, look: 0, mobs: 0, lv: 1, bake: 1, astc: 0 }, heavy = false; const d = createHuntDiary({ storage, win, snap: () => at, loading: () => heavy }); let t = 0; const go = (n, ms, busy = 5) => { while (n-- > 0) { t += ms; d.frame(t, ms, false, busy); } }, paces = () => rows(storage).filter(r => r.kind === 'pace');
     d.frame(0, 16, false); go(600, 16); go(200, 33, 11); go(20, 50); live.prog += 2; live.tex += 3; live.texBytes += 1.5 * 1048576; heavy = true; go(1, 420, 40); heavy = false; go(300, 16); assert.equal(paces().length, 0, 'the same situation goes on: nothing yet');
     at = { ...at, look: 1 }; go(700, 16); const [one] = paces(); assert.ok(one, 'looking up now: the part before is written'); const n = one.n; assert.ok(n > 950 && n < 1000, `whole 10 s parts of it: ${n}`);
-    assert.deepEqual([one.map, one.mode, one.full, one.look, one.lv], ['g8l_hub', 'explore', 1, 0, 1]); assert.ok(Math.abs(one.d16 + one.d33 + one.d50 + one.d99 - 100) < 0.3 && Math.abs(one.d33 - 20000 / n) < 0.2 && Math.abs(one.d50 - 2000 / n) < 0.2 && one.d99 > 0, JSON.stringify(one)); assert.deepEqual([one.worstMs, one.why], [420, 'p2t3m1.5L']); assert.ok(one.main > 5.5 && one.main < 6.5, `${one.main}`); assert.ok(one.avgMs > 20 && one.avgMs < 20.6, `a frame counts 100 ms at most: ${one.avgMs}`);
+    assert.deepEqual([one.map, one.mode, one.full, one.look, one.lv, one.bake, one.astc], ['g8l_hub', 'explore', 1, 0, 1, 1, 0]); assert.ok(Math.abs(one.d16 + one.d33 + one.d50 + one.d99 - 100) < 0.3 && Math.abs(one.d33 - 20000 / n) < 0.2 && Math.abs(one.d50 - 2000 / n) < 0.2 && one.d99 > 0, JSON.stringify(one)); assert.deepEqual([one.worstMs, one.wMain, one.why], [420, 40, 'p2t3m1.5L']); assert.ok(one.main > 5.5 && one.main < 6.5, `${one.main}`); assert.ok(one.avgMs > 20 && one.avgMs < 20.6, `a frame counts 100 ms at most: ${one.avgMs}`);
     win.dispatchEvent(new Event('pagehide')); const sent = takeHuntDiary(p.page()); assert.equal(sent.unclean, false); assert.deepEqual(sent.rows.map(r => [r.kind, r.look]), [['pace', 0], ['pace', 1]], 'sent after a normal end');
   },
   'pace: under 300 frames says nothing, a long one is cut every 5 minutes, the last 6 stay; the probe drawing the same frame over and over is not how it runs'() {
@@ -203,6 +203,7 @@ void test('crash: continuing here after a takeover records again', () => {
 void test('crash: a context lost and an uncaught error each leave one row (the same error every frame only once; message cut, file name only)', () => {
   const p = phone(), win = window(), d = createHuntDiary({ storage: p.page(), win });
   d.note('lost');
+  win.dispatchEvent(Object.assign(new Event('error'), { message: 'ResizeObserver loop completed with undelivered notifications.' })); // 瀏覽器的無害提示：不記
   for (let i = 0; i < 3; i++) win.dispatchEvent(Object.assign(new Event('error'), { message: 'x is <b>undefined</b>\nat', filename: 'https://play.g8land.com/odin-hunt-stage.mjs?v=1#a' }));
   win.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason: new Error('boom') }));
   const sent = takeHuntDiary(p.page()).rows;

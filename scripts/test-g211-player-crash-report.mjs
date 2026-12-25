@@ -66,6 +66,7 @@ void test('causes: one sample each (resources not freed, display memory, too hea
   assert.deepEqual(causesOf([tick(0, { fps: 60 }), tick(1, { fps: 20, worstMs: 900 }), tick(2, { fps: 20 }), tick(3, { fps: 20 })]), []);
   assert.deepEqual(causesOf([tick(0, { fps: 60 }), tick(1, { fps: 50, worstMs: 3000 }), tick(2), tick(3)]), []);
   assert.deepEqual(causesOf([tick(0, { tex: 100 }), tick(1, { tex: 140 })]), []);
+  assert.deepEqual(causesOf([tick(0), { kind: 'error', t: T0, msg: 'ResizeObserver loop completed with undelivered notifications.' }]), [], 'the browser says that to itself: not a cause');
   assert.deepEqual(causesOf([tick(0, { fps: 60 }), tick(1, { fps: 5, worstMs: 3000 })]), [], 'nothing before the last rows to compare with');
   const r = room();
   try {

@@ -211,7 +211,7 @@ export const RAIN_FS = [
 
 // gl、glState（odin-gfx trackGlState：目前的程式、混色、深度寫入，畫完照原樣還回去）、WebGL（Legacy Utils/WebGL.js）、Altitude（Legacy Map/Altitude.js）、noise（odin-gfx 的雲／水窪雜訊貼圖）。
 // later(fn)：分片排程（預設 setTimeout 0；換圖時在載入畫面上跑）；budgetMs：每片最多花幾毫秒（遠小於 50 ms 上限）。
-export function installRain({ gl, glState, WebGL, Altitude, noise, now = () => performance.now(), later = fn => { setTimeout(() => fn(), 0); }, budgetMs = 12 }) {
+export function installRain({ gl, glState, WebGL, Altitude, noise, now = () => performance.now(), later = fn => { setTimeout(() => fn(), 0); }, budgetMs = 12, needed = () => true }) { // needed()：這張圖用不用得到頭上最高面（不會下雨的圖不建：省 1～1.3 MB 與進圖那一段，12/24）
   const prog = WebGL.createShaderProgram.call(WebGL, gl, RAIN_VS, RAIN_FS), vao = gl.createVertexArray();
   const loc = new Map(), U = name => { if (!loc.has(name)) loc.set(name, gl.getUniformLocation(prog, name)); return loc.get(name); };
   let models = null, surf = null, grid = null, job = null, gen = 0, amount = 0, last = null, drawn = 0, ring = 1, lite = 0, stat = { ms: null, cells: 0, covered: 0, slices: 0, maxSliceMs: 0 };
@@ -242,14 +242,14 @@ export function installRain({ gl, glState, WebGL, Altitude, noise, now = () => p
   }
   return {
     onMap() { free(); models = null; amount = 0; last = null; }, // Ground.init：新地圖
-    onModels(data) { models = data; start(); }, // Models.init：模型頂點（只留到建完）
-    amount: () => amount,
+    onModels(data) { if (!needed()) return; models = data; start(); }, // Models.init：模型頂點（只留到建完）
+    amount: () => amount, surface: () => (grid ? { tex: surf, grid } : null), // surface：頭上最高面（odin-gfx-touch.mjs 也用這張：地高、有沒有屋頂）
     // plan＝null 不畫（雨量照樣往 0 走）。plan：{ tier, target, view, proj, center: [x, z], wind: [x, z], burst, tint, puddle, lat, zoom }
     frame(plan) {
       const t = now(), dt = last === null ? 0 : (t - last) / 1000; last = t;
       amount = dt === 0 && plan ? plan.target : rampRain(amount, plan ? plan.target : 0, dt); drawn = 0; // 進圖第一幀就是那一刻的雨量（到的時候已經在下），之後的變化才漸變
       if (!plan) return 0;
-      if (!grid && !job) start();
+      if (!grid && !job && (plan.target > 0 || needed())) start(); // 不會下雨的圖：真的要下雨（強制天氣）才建
       const n = Math.round(rainDrops(plan.tier, amount, plan.burst) * (plan.share ?? 1)); // share：畫質平衡器（odin-balance.mjs rain）
       if (!grid || !n || !plan.view || !plan.proj || !plan.center) return 0;
       const T = RAIN_TIERS[plan.tier], cw = gl.canvas.width, ch = gl.canvas.height;

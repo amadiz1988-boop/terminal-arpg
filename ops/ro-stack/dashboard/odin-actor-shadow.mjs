@@ -6,7 +6,7 @@
 //   緩衝又沒有 alpha、沒有模板可以代替（Utils/WebGL.js:31、Effects/PostProcess.js:283）。這裡改成主角周圍 40×40 格的地面遮罩（1.8 MB）：剪影用 MAX 畫進去
 //   （身體、頭、武器、隔壁的人疊在一起只算最濃的），再用走路格（同 Renderer/Map/Altitude.js:237 generatePlane：每格各用自己四個角的高度）乘回地面，一格只畫一次。
 // 一幀的順序：清畫面之前畫遮罩（PostProcess.prepare）→ 地面、模型 → 貼地（EffectManager.render「角色之前」那一次）→ 角色（順便記下剪影，給下一幀用；
-//   慢一幀和舊影子 odin-gfx drawShadows 一樣）。影子全部在角色之前畫完，不會蓋到人。
+//   慢一幀的只有剪影的姿勢；站的位置由 update 先走完這一格，和人同一刻）。影子全部在角色之前畫完，不會蓋到人。
 import { castsShadow, trackGlState } from './odin-gfx.mjs';
 import { LIGHT, POINT } from './odin-gfx-glsl.mjs';
 const NL = JSON.parse('"\\n"'); // 同 odin-gfx-glsl.mjs：打包器不把換行折進字面值
@@ -159,7 +159,7 @@ export const LAY_FS = ['#version 300 es', 'precision highp float;',
   '} }'].join(NL);
 
 // Legacy 的物件由 odin-gfx-stage.mjs 給；light＝odin-gfx 的 shadowLight（這一刻的光、和地面同一組 uniform）。編不過就回 null：照舊影子。
-export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas, SpriteRenderer, Altitude, Camera, hero, light, amount = () => 1, now = () => performance.now() }) {
+export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas, SpriteRenderer, Altitude, Camera, hero, light, amount = () => 1, now = () => performance.now(), step = () => {} }) {
   const A = ACTOR_SHADOW, S = A.cells, glState = trackGlState(gl);
   let maskP, layP;
   try { maskP = WebGL.createShaderProgram(gl, MASK_VS, MASK_FS); layP = WebGL.createShaderProgram(gl, LAY_VS, LAY_FS); } catch { return null; }
@@ -237,9 +237,9 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
     const l = whole ? box[0] : q.x1, r = whole ? box[1] : q.x2, b = whole ? box[2] : q.y2, t = whole ? box[3] : q.y1;
     if (lays === from || !(r > l && t > b)) { lays = from; return; } // 圖還沒到
     let w = people.get(e);
-    if (!w) people.set(e, w = { round: 0, from: 0, to: 0, l: 0, r: 0, b: 0, t: 0, foot: 0, rest: 0, pose: 0, was: NaN, cast: null, x: 0, z: 0, dx: 0, dz: 0, ax: 0, az: 0, base: 0, lamp: false, gain: 0, narrow: 1, fade: 1, solid: 1, deep: 0.55 });
+    if (!w) people.set(e, w = { round: 0, from: 0, to: 0, l: 0, r: 0, b: 0, t: 0, foot: 0, rest: 0, sole: 0, pose: 0, was: NaN, cast: null, x: 0, z: 0, dx: 0, dz: 0, ax: 0, az: 0, base: 0, lamp: false, gain: 0, narrow: 1, fade: 1, solid: 1, deep: 0.55 });
     if (whole && !(w.parts?.length === parts.length && parts.every((v, i) => v === w.parts[i]))) { w.parts = parts.slice(); redone = true; }
-    w.round = round; w.from = from; w.to = lays; w.l = l * kx; w.r = r * kx; w.b = b * ky; w.t = t * ky;
+    w.round = round; w.from = from; w.to = lays; w.l = l * kx; w.r = r * kx; w.b = b * ky; w.t = t * ky; w.sole = (q.y2 < Infinity ? Math.max(q.y2, b) : b) * ky; // sole：鞋底只看身體那張圖。官方頭飾背對鏡頭時不是拿掉，是挪到腳底下 240～310 點（口罩、眼鏡、嘴上的花、蝴蝶結，共 144 款會低過腳）；整個外框的底不是腳
     w.foot = whole ? 0.5 * e.xSize / 5 : Math.min(Math.max((w.r - w.l) * 0.36, 0.2), 1); // 腳下那一小圈的半徑（左右）；玩家的外框含武器和帽子，不照它算
     w.pose = e.action * 8 + ((Camera.direction + e.direction) & 7); w.e = e; cast.push(w); // pose：畫的是哪個動作、哪一面（和外框同一刻記）
   }
@@ -313,6 +313,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
     if (!me) return;
     const rl = Math.hypot(m[0], m[8]) || 1, rx = right[0] = m[0] / rl, rz = right[1] = m[8] / rl, tilt = m[9] * rx - m[1] * rz, level = -m[5]; // 畫面的右邊；(-rz, rx)＝往遠處。往遠處走 1 格：畫面往上 tilt（抬頭看是負的）、離鏡頭遠 level
     x0 = Math.floor(me[0] + 0.5) - S / 2; z0 = Math.floor(me[1] + 0.5) - S / 2; // 對齊整格：主角走動時遮罩的像素格不滑動，影子邊緣不閃
+    for (let i = cast.length; i--;) if (cast[i]?.e.walk?.total) step(cast[i].e); // 影子比人先畫：先把這一格的路走完，不然影子永遠慢一格（每秒 30 格＝0.22 格，往遠處走就掉在腳下面）。倒著數：走到底可能當場收掉一個人
     const sun = { dir: light.sun, power: env?.indoor ? A.cave : 0.6 * (env ? lum(...env.tod.sun) * env.weather.sunDim : 1) }, tick = Date.now(); // 0.6：烘焙的太陽光（BAKE_LIGHT.sun 亮度 0.88 × 仰角）
     const day = lamps.length ? null : pickCast([0, 0, 0], sun, lamps); // 沒有燈：每個人背的都是同一個太陽（月亮），一格算一次
     for (const w of cast) {
@@ -324,7 +325,7 @@ export function installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManag
       const side = (-dz * rx + dx * rz) / size; // 剪影的右邊朝畫面右邊（來源固定一邊，光從鏡頭後面來時人形左右相反）；快要正側面時沿用上一次，不來回翻
       if (c) c.flip = Math.abs(side) < 0.1 && was?.flip ? was.flip : side < 0 ? -1 : 1;
       const flip = c?.flip ?? 1, wide = w.foot; w.narrow = Math.max(0.3, Math.abs(side));
-      const base = w.base = w.b > 0 ? w.b : Math.max(Math.min(0, w.b + A.sole), -A.sink), rest = w.rest = w.pose !== w.was || ms > 300 ? w.b : w.rest + (w.b - w.rest) * (1 - Math.exp(-ms / (w.b < w.rest ? A.fallMs : A.riseMs))), land = Math.min(Math.max(1 - rest / A.lift, 0), 1); w.was = w.pose; // 飛行怪、跳起來的那幾格（最低點比站的位置高）：照舊貼在腳下那一格，不跟著離地高度飄走
+      const low = w.sole, base = w.base = low > 0 ? low : Math.max(Math.min(0, low + A.sole), -A.sink), rest = w.rest = w.pose !== w.was || ms > 300 ? low : w.rest + (low - w.rest) * (1 - Math.exp(-ms / (low < w.rest ? A.fallMs : A.riseMs))), land = Math.min(Math.max(1 - rest / A.lift, 0), 1); w.was = w.pose; // 飛行怪、跳起來的那幾格（最低點比站的位置高）：照舊貼在腳下那一格，不跟著離地高度飄走
       // 影子從「畫面上兩腳中間」正後面的那一點地面長出去：那一點比站的位置高 up 格（鏡頭座標），順著視線落在地上＝往遠處 up × long 格（long＝1／dip，貼地時封頂）。鏡頭高低、抬頭低頭同一條算式
       const hill = Math.min(Math.max(Altitude.getCellHeight(p[0] + rz / 2, p[1] - rx / 2) - Altitude.getCellHeight(p[0] - rz / 2, p[1] + rx / 2), -1), 1); // 往遠處走 1 格，地面降多少（y 往下是正；懸崖邊封頂）：山坡上的圈才不會拉過頭
       const far = -(m[2] * x + m[6] * y + m[10] * z + m[14]), sight = (m[1] * x + m[5] * y + m[9] * z + m[13]) / far, up = land * (A.lift * (level - m[6] * sight) + Math.max(rest, -A.sink - A.sole) + A.mid * wide), dip = tilt + m[5] * hill - (level - m[6] * hill) * (sight + up / far), long = dip > 0 ? Math.min(1 / dip, dip / (A.grazing * A.grazing)) : 0, away = up * long, deep = 0.55 + Math.max(0, A.round * long - 0.55) * land; // 離地的那一圈維持原樣（地上 0.55 倍扁）

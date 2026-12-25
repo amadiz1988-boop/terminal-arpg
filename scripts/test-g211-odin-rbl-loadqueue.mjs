@@ -61,8 +61,9 @@ for (const queued of [true, false]) {
     const browser = await chromium.launch({ headless: true });
     try {
       const page = await browser.newPage();
-      const errors = [];
+      const errors = [], skipped = []; // skipped: what the event guard (odin-event-guard.mjs) dropped because Legacy threw on it
       page.on('pageerror', error => errors.push(error.message));
+      page.on('console', line => { if (line.text().startsWith('Odin event skipped')) skipped.push(line.text()); });
       if (!queued) {
         const source = readFileSync(join(DASH, 'odin-rbl-stage.mjs'), 'utf8');
         const anchor = 'if (queue) { queue.push(event); return true; }';
@@ -76,11 +77,14 @@ for (const queued of [true, false]) {
       assert.equal(out.stray, null, 'a map that finishes while the canvas is off the page leaves it off');
       if (queued) {
         assert.deepEqual(out.loading, { active: true, failed: null, early: [true, true], mob: null }, 'nothing is drawn before onLoad, and nothing fails');
+        assert.deepEqual(skipped, [], 'no event is lost');
         assert.deepEqual(out.loaded, { active: true, failed: null, mob: 5, at: [172, 371], routed: true, late: true },
           'after onLoad the unit is there at its entry cell with its route, and the feed is live');
       } else {
-        assert.equal(out.loading.active, false, 'unqueued, the move reaches PathFinding without a GAT and the stage leaves the Legacy map');
-        assert.match(out.loading.failed, /TypeError/);
+        // Since 383026f71 one event that throws is skipped alone and the stage stays: unqueued, the unit is there before the map and its move is lost on the missing GAT.
+        assert.equal(out.loading.mob, 5, 'unqueued, the unit is drawn while the map still loads');
+        assert.equal(skipped.length, 1); assert.match(skipped[0], /^Odin event skipped mv TypeError/, 'the move reaches PathFinding without a GAT');
+        assert.equal(out.loaded.routed, false, 'and its route never comes back');
       }
     } finally {
       await browser.close();

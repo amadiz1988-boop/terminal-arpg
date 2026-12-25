@@ -146,7 +146,7 @@ async function scenario(browser, server, viewport, css, shots) {
     for (let t = 0; t < 8000; t += 250) { await step(250); await legacy(); }
     const full = await look(page, `${name}-full`, shots);
     if (shots) await page.screenshot({ path: join(shots, `${name}-full-page.png`) });
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); // 使用者捲到底
+    await page.evaluate(() => { window.scrollTo(0, document.documentElement.scrollHeight); const hunt = document.getElementById('hunt'); hunt.scrollTop = hunt.scrollHeight; }); // 使用者捲到底：手機是狩獵面板自己捲（game-glass.css #hunt.active，12/06 #787），桌機是整頁捲
     const statsScrolled = await look(page, `${name}-full-stats`, shots);
     if (shots) await page.screenshot({ path: join(shots, `${name}-full-stats-page.png`) });
     return { name, errors, half, full, statsScrolled };

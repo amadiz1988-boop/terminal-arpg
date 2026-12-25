@@ -14,21 +14,33 @@ export const BAKE_FLOOR = 0.7;
 export const BAKE_ROOT = '/ro/client/gfx-bake/';
 export const BAKE_MANIFEST = `${BAKE_ROOT}manifest.json?v=95252d31fdff`; // 內容 sha256 前 12 碼（test-g211-odin-gfx.mjs 比對）：不帶版本會一直拿到邊緣與瀏覽器快取的舊清單
 export const bakeImageUrl = entry => `${BAKE_ROOT}${entry.file}?v=${String(entry.sha256).slice(0, 12)}`;
-// 世界光影包（odin-gfx-world.mjs；樣品，預設關）。放在這裡：背景載圖（odin-rbl-worker-loads.mjs）、開場預載（opening-preload.mjs）、舞台要用同一份開關與網址。wide：長邊超過幾格的大面不合併頂點
-export const WORLD_PACK = Object.freeze({ on: false, wide: 4, files: Object.freeze(['sun', 'ind', 'atlas', 'verts']) });
-// 這支裝置要不要用：網址加 ?bake=new 打開、?bake=old 關掉（記住，之後不用再加；做法同 odin-glass.mjs leanChoice）；沒選過就照 WORLD_PACK.on
+// 世界光影包（odin-gfx-world.mjs；使用者 12/25 在 iPhone 看過說沒問題，改成預設開）。放在這裡：背景載圖（odin-rbl-worker-loads.mjs）、開場預載（opening-preload.mjs）、舞台要用同一份開關與網址。wide：長邊超過幾格的大面不合併頂點
+export const WORLD_PACK = Object.freeze({ on: true, wide: 4, files: Object.freeze(['sun', 'ind', 'atlas', 'verts']) });
+// 這張圖用不用：where＝false 都不用、true 每張都用、名單＝只有這幾張
+export const covers = (where, map) => where === true || (Array.isArray(where) && where.includes(map));
+// 這支裝置要不要用：網址加 ?bake=old 退回、?bake=new 再打開（記住，之後不用再加；做法同 odin-glass.mjs leanChoice）；沒選過就照 WORLD_PACK.on。
+// 名稱尾巴的 2：預設關那一版（g8l-bake）記的選擇一律不算，不會有手機一直停在舊的（中控 12/25）
 export function worldOn(search = globalThis.location?.search ?? '', store = null) {
   let q = null; try { q = new URLSearchParams(search).get('bake'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
-  try { if (q === 'old' || q === 'new') store.setItem('g8l-bake', q); else q = store.getItem('g8l-bake'); } catch { /* 存不了：只照網址 */ }
+  try { if (q === 'old' || q === 'new') store.setItem('g8l-bake2', q); else q = store.getItem('g8l-bake2'); } catch { /* 存不了：只照網址 */ }
   return q === 'new' || (q !== 'old' && WORLD_PACK.on);
+}
+// 城鎮質感（odin-gfx-look.mjs；使用者 12/25 看過對照圖：「新的很好，用新的就好了」）：預設開，只在 maps 這幾張生效——原廠標成城鎮的（rAthena npc/mapflag/town.txt）裡面有光影包的。世界樹也標了城鎮，但使用者還沒看過它的新樣子，先不放。
+// 網址 ?look=old 整套退回舊畫面、?look=new 再打開、?look=sun,stone 只開幾件（記住，同 worldOn）。放在這裡：開場預載也要知道會用到光影包
+export const LOOK_PACK = Object.freeze({ on: true, maps: Object.freeze(['prontera', 'izlude', 'geffen', 'payon', 'pay_arche']) });
+export const PARTS = Object.freeze(['sun', 'tone', 'stone', 'depth', 'skill', 'lamp']), NONE = Object.freeze({ on: false });
+export function lookOf(search = globalThis.location?.search ?? '', store = null) {
+  let q = null; try { q = new URLSearchParams(search).get('look'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
+  try { if (q !== null) store.setItem('g8l-look', q); else q = store.getItem('g8l-look'); } catch { /* 存不了：只照網址 */ }
+  const some = q === 'town' || q === 'new' || (q === null && LOOK_PACK.on) ? PARTS : String(q ?? '').split(',').filter(k => PARTS.includes(k)); return some.length ? Object.freeze({ on: true, ...Object.fromEntries(some.map(k => [k, true])) }) : NONE;
 }
 export const worldOf = entry => { const w = entry?.world; return w?.v === 4 && WORLD_PACK.files.every(k => typeof w[k]?.file === 'string' && w[k].sha256) ? w : null; };
 export const worldUrl = f => `${BAKE_ROOT}${f.file}?v=${String(f.sha256).slice(0, 12)}`; // 同 bakeImageUrl：內容換了網址就換
-// 場景貼圖包（odin-map-textures.mjs；樣品，預設關）。同上：?tex=new 打開、?tex=old 關掉，記在這支裝置上
-export const TEX_PACK = Object.freeze({ on: false });
+// 場景貼圖包（odin-map-textures.mjs；同日改成預設開）。同上：?tex=old 退回、?tex=new 再打開，記在這支裝置上
+export const TEX_PACK = Object.freeze({ on: true });
 export function texOn(search = globalThis.location?.search ?? '', store = null) {
   let q = null; try { q = new URLSearchParams(search).get('tex'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
-  try { if (q === 'old' || q === 'new') store.setItem('g8l-tex', q); else q = store.getItem('g8l-tex'); } catch { /* 存不了：只照網址 */ }
+  try { if (q === 'old' || q === 'new') store.setItem('g8l-tex2', q); else q = store.getItem('g8l-tex2'); } catch { /* 存不了：只照網址 */ }
   return q === 'new' || (q !== 'old' && TEX_PACK.on);
 }
 export const texLimit = gl => (gl?.getExtension('WEBGL_compressed_texture_astc') ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 0); // 收不收 ASTC；收的話一張最大多大
@@ -292,6 +304,8 @@ const SPRITE_ACTOR = [
   '  o.z = n.z / n.w * o.w; return o;',
   '}',
 ].join(NL);
+// 衣服變濕、小腿沾沙（odin-gfx-touch.mjs；?touch=old 沒有）：濕＝顏色往自己的平方靠（深色更深、亮色幾乎不動，臉和衣服認得出來），沙＝離腳底一格以內偏沙色。uG211Wear＝(濕, 沙, 0, 0)
+const SPRITE_WEAR = ['in float vG211Up; uniform vec4 uG211Wear;', 'vec3 g211Wear(vec3 c) { if (vG211Up > 50.0) return c; c = mix(c, c * c, 0.3 * uG211Wear.x); return mix(c, vec3(0.95, 0.8, 0.56) * (0.3 + 0.8 * dot(c, vec3(0.2126, 0.7152, 0.0722))), uG211Wear.y * (1.0 - smoothstep(0.05, 0.95, vG211Up))); }'].join(NL);
 // 角色受光（使用者 12/25）：光從哪一側來，那一側亮、背光那一側暗。方向圖與貼圖怎麼來在 odin-actor-relief.mjs；開關關著就不注入，著色器文字和以前一樣。
 //   頂點：這個角色的光從哪來、多強、什麼顏色，算一次。亮度平方當權重：最強的那盞說了算，走近走遠都連續；兩邊各一盞就互相抵掉，不會亂（和 g211Rim 同一個規矩）。沒有側光＝0，片段照走原本那條路。
 //   片段：每點多讀一次方向圖；原本由輪廓推受光面要讀的兩次省掉。
@@ -320,16 +334,16 @@ const RELIEF_FS = [
   '  return c * (1.0 + min(g, 0.0) * (1.0 - soft) + max(g, 0.0) * min(1.0, 4.0 - 4.0 * soft) * (1.0 - 0.75 * max(c.r, max(c.g, c.b)))); // 越白加得越少：臉、白甲、劍不過曝',
   '}',
 ].join(NL).replace('RELIEF_DARK', '0.36');
-export function injectSpriteBatch(vs, fs, relief = false) {
+export function injectSpriteBatch(vs, fs, relief = false, wear = false) {
   const v = chain(vs, [
     ['flat out float vShadow;', ''],
-    ['void main(void) {', `${SPRITE_ACTOR}${NL}void main(void) {`],
-    ['vShadow = aAngleDepthShadowCap.z;', `vShadow = g211Tone(aAngleDepthShadowCap.z); g211Rim(vec3(aPositionZIndex.x + 0.5, -aPositionZIndex.z - 1.0, aPositionZIndex.y + 0.5));${NL}    if (aPositionZIndex.w == -1.0) { vG211Rim = vec4(0.0); if (uG211Look.y > 0.0) { gl_Position = g211Lay(position.xy); vColor.a *= uG211Look.y; vG211Rim.w = -uG211RimLamp.z; } }`],
+    ['void main(void) {', `${SPRITE_ACTOR}${NL}${wear ? `out float vG211Up;${NL}` : ''}void main(void) {`],
+    ['vShadow = aAngleDepthShadowCap.z;', `${wear ? `vG211Up = aPositionZIndex.w == -1.0 ? 99.0 : position.y + 0.2;${NL}    ` : ''}vShadow = g211Tone(aAngleDepthShadowCap.z); g211Rim(vec3(aPositionZIndex.x + 0.5, -aPositionZIndex.z - 1.0, aPositionZIndex.y + 0.5));${NL}    if (aPositionZIndex.w == -1.0) { vG211Rim = vec4(0.0); if (uG211Look.y > 0.0) { gl_Position = g211Lay(position.xy); vColor.a *= uG211Look.y; vG211Rim.w = -uG211RimLamp.z; } }`],
   ]);
   const f = chain(fs, [
     ['flat in float vShadow;', 'flat in vec3 vShadow;'],
-    ['void main(void) {', `${GRADE}${NL}${SPRITE_LIGHT}${NL}void main(void) {${NL}    vec2 g211Duv = dFdx(vTextureCoord) * vG211Rim.x + dFdy(vTextureCoord) * vG211Rim.y;`],
-    ['textureSample.rgb   *= vShadow;', `textureSample = g211Sprite(textureSample, vTextureCoord, g211Duv);${NL}    textureSample.rgb   *= vShadow;`],
+    ['void main(void) {', `${GRADE}${NL}${SPRITE_LIGHT}${NL}${wear ? `${SPRITE_WEAR}${NL}` : ''}void main(void) {${NL}    vec2 g211Duv = dFdx(vTextureCoord) * vG211Rim.x + dFdy(vTextureCoord) * vG211Rim.y;`],
+    ['textureSample.rgb   *= vShadow;', `textureSample = g211Sprite(textureSample, vTextureCoord, g211Duv);${NL}    ${wear ? `textureSample.rgb = g211Wear(textureSample.rgb);${NL}    ` : ''}textureSample.rgb   *= vShadow;`],
     ['fragColor   = textureSample * vColor;', `fragColor   = textureSample * vColor;${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
   ]);
   return !v || !f ? null : !relief ? { vs: v, fs: f } : { vs: chain(v, [

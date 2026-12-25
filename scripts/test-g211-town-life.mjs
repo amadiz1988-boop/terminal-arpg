@@ -60,7 +60,7 @@ void test('★使用者要的：主場早中晚夜都有人在走，最長空窗
     const walkable = readCells(map), all = npcsOf(map), rest = all.filter(r => !data.cast.some(c => c.id === r[0])), spots = []; for (let y = my - R; y <= my + R; y += 3) for (let x = mx - R; x <= mx + R; x += 3) if (walkable(x, y) && far(x, y, mx, my) <= R) spots.push([x, y]);
     let share = 0, poor = 0; for (const [k, p] of spots.entries()) { const w = watch(town, p, when([7, 12, 19, 1][k % 4]), 120); share += w.share; if (w.share < 0.8 || w.gap > 10000) poor++; }
     assert.ok(share / spots.length >= 0.8 && poor <= spots.length * 0.25, `${map} 主場平均 ${(share / spots.length * 100).toFixed(0)}%、不到標準的 ${poor}/${spots.length}`);
-    for (const [name, sees] of [['場上 14 格', (dx, dy) => Math.abs(dx) <= 14 && Math.abs(dy) <= 14], ['橫放的鏡頭', (dx, dy) => dy <= 11 && dy >= -9 && Math.abs(dx) <= 17.8 + 0.18 * dy]]) {
+    for (const [name, sees] of Object.entries({ '場上 14 格': (dx, dy) => Math.abs(dx) <= 14 && Math.abs(dy) <= 14, 橫放的鏡頭: (dx, dy) => dy <= 11 && dy >= -9 && Math.abs(dx) <= 17.8 + 0.18 * dy })) {
       let was = 0, now = 0; const o = {}; for (const [x, y] of spots) { was += all.filter(r => sees(r[1] - x, r[2] - y)).length; now += rest.filter(r => sees(r[1] - x, r[2] - y)).length; }
       for (let u = 0; u < town.T; u += 10000) for (const a of town.agents) { town.where(a, u, o); if (o.on) for (const [x, y] of spots) if (sees(o.x - x, o.y - y)) now += 10000 / town.T; }
       assert.ok(now <= was * 1.02, `${map} ${name}：原本平均 ${(was / spots.length).toFixed(1)} 位，現在 ${(now / spots.length).toFixed(1)} 位`);
