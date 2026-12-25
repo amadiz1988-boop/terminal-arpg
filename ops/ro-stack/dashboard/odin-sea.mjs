@@ -14,7 +14,7 @@ import { crashCode, crashCount, createFury, heroAt } from './odin-sea-crash.mjs'
 import { AT, BOATS_MAX, COUNT, RINGS, SEGS, SURF_WAVES, bedCode, injectBoats, mirrorCode, seaCode, shoreCode, splashCode, stormTop } from './odin-sea-glsl.mjs';
 import { WRAP, bigWave, createBoat, createWaves, ease, heightAt, rise, seaState, smooth, stormSize } from './odin-sea-swell.mjs';
 import { SKY_SHADERS, skyLook, skyMirror } from './odin-sky.mjs';
-import { CAUSTIC, fetchWater, putWater, takesAstc } from './odin-water-pack.mjs';
+import { CAUSTIC, fetchWater, putWater, takesAstc } from './odin-water-pack.mjs'; export { seaChoice, waterChoice } from './odin-water-pack.mjs';
 // 每張圖：level 平常水面多高（格，往上為正）、depthK 深度倍率（淺海調濃）、surf 有沙灘、boat 船的貼圖。浪從哪來、碼頭多高、船在哪都在素材包裡
 const SHIP = /(^|[\\/])al-ship\d\.bmp$/i; // 艾爾貝塔的帆船模型，伊斯魯德也擺了一艘
 export const SEAS = Object.freeze({
@@ -25,13 +25,6 @@ export const SEAS = Object.freeze({
 const SHARED = Object.freeze({ file: 'sea', sha: Object.freeze(['23355b3ef5d67b62330a7f4e0538fc7ae4cda8bcee0fe5731c7709fca9b3512d', '135df780de0875a4f1ad00c6e00b69b6deacd6832afc6c9237650dcd00f2ae96']) }); // 每張海圖共用：浪形、泡沫、水圈、水花
 const FURY = Object.freeze({ file: 'sea-storm', sha: Object.freeze(['7b68e1500d3ddf3bdef6a9c367654b21239d8d21e252bdadf99ef58f61f3f3c5', 'cd6ddc8b3a014792de48b18c1e26f84322932f80e2c5870fda9851a1fbc989ab']) }); // 第二批：水絲、顆粒、撞牆水花的形狀
 export const seaMaps = (salt = true, fresh = false) => ({ ...(salt ? Object.fromEntries(Object.entries(SEAS).map(([k, { level, depthK, surf, boat }]) => [k, { level, depthK, surf, boat }])) : {}), ...(fresh ? freshMaps() : {}) }); // 給背景執行緒（odin-rbl-worker-loads.mjs）：切地圖時把岸邊、海底挑開
-const choice = (name, all) => (search = globalThis.location?.search ?? '', store = null) => { // 同 odin-map-chunks.mjs mapChoice
-  let q = null; const ok = v => all.includes(v);
-  try { q = new URLSearchParams(search).get(name); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
-  try { if (ok(q)) store.setItem(`g8l-${name}`, q); else q = store.getItem(`g8l-${name}`); } catch { /* 存不了：只照網址 */ }
-  return ok(q) ? q : 'old';
-};
-export const seaChoice = choice('sea', ['old', 'mild', 'new']), waterChoice = choice('water', ['old', 'new']); // 海；河、湖、池塘、護城河（odin-fresh.mjs）：?water=new 打開、?water=old 退回原廠
 // 貼圖放在第幾格（進圖後一直綁著；別的模組沒用這幾格的這一種貼圖）。圖名是包裡的名字
 const SHEETS = [[SHARED, { waves: 7, height: 8, chop: 9, foam: 21, gust: 22, splash: 26, marble: 5, drop: 25 }], [null, { shore: 20, mirror: 23, tone: 24, open: 27 }], [CAUSTIC, { caustic: CAUSTIC.unit }], [FURY, { spray: 6, grain: 28, plume: 31 }]];
 const UNIT = { uWave: 7, uHigh: 8, uChop: 9, uSkyR: 19, uShore: 20, uFoam: 21, uGust: 22, uMir: 23, uTone: 24, uDrop: 25, uSplash: 26, uOpen: 27, uMarble: 5, uSpray: 6, uGrain: 28, uBurst: 31, uCau: CAUSTIC.unit, uBed: 0, uBank: 20, uLand: 23, uShot: 0, uShotZ: 24, uGlow: 26, uPhoto: 27, uPlus: 21 }; // uBed：每次畫之前才綁（第 0 格人人都用）
@@ -134,7 +127,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     const [sw, sh = sw] = [size].flat(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, sw, sh); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.depthMask(false); if (soft) { gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, soft); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); } else gl.disable(gl.BLEND);
     draw(); gl.bindFramebuffer(gl.FRAMEBUFFER, main); gl.viewport(x, y, w, h); gl.depthMask(true); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); if (blend) gl.enable(gl.BLEND); else gl.disable(gl.BLEND); if (depth) gl.enable(gl.DEPTH_TEST); if (cull) gl.enable(gl.CULL_FACE); gl.useProgram(program);
   }
-  const pool = createFresh({ gl, glState, land: land && ((...a) => land.call(Ground, gl, ...a)), atlas: () => Ground.g8lAtlas?.tex ?? null, Models, torches, fetch, link, canvas, aside, sheets: SHARED }); // 河、湖、池塘、護城河
+  const pool = createFresh({ gl, glState, land: land && ((...a) => land.call(Ground, gl, ...a)), atlas: () => Ground.g8lAtlas?.tex ?? null, Models, torches, fetch, link, canvas, aside }); // 河、湖、池塘、護城河
   // ---- 天空倒影小圖（清畫面之前更新，不打斷場景那一張）：平常一秒一次；換照片時 3 秒內每 0.12 秒疊一次，不會突然變色
   function reflect(m, t) {
     if (t - m.skyAt < (t < m.mixUntil ? 120 : 1000)) return;

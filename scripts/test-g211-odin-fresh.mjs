@@ -7,7 +7,7 @@ import { CORNERS, FRESH_STRIDE, MINE, freshMesh, layersOf, solve } from '../ops/
 import { FRESH, KINDS, ROOMS, createFresh, freshAt, freshMaps } from '../ops/ro-stack/dashboard/odin-fresh.mjs';
 import { cutPosted } from '../ops/ro-stack/dashboard/odin-map-chunks.mjs';
 import { AT, COUNT } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
-import { SEAS, seaMaps, waterChoice } from '../ops/ro-stack/dashboard/odin-sea.mjs';
+import { SEAS, seaChoice, seaMaps, waterChoice } from '../ops/ro-stack/dashboard/odin-sea.mjs';
 
 const near = (a, b, e, why) => assert.ok(Math.abs(a - b) <= e, `${why ?? ''} ${a} vs ${b}`), store = (v = null) => ({ v, getItem() { return this.v; }, setItem(_, x) { this.v = x; } });
 const CORNER = [[0, 0], [1, 0], [1, 1], [1, 1], [0, 1], [0, 0]];
@@ -27,8 +27,8 @@ function read(d) { // 每個點拆開
   for (let v = 0; v < n; v++) { const w = v * FRESH_STRIDE / 2, b = v * FRESH_STRIDE + 12, k = Math.floor(d.fresh[w] / MINE), c = Math.floor((d.fresh[w] - k * MINE) / CORNERS); out.push({ x: d.fresh[w] - k * MINE - c * CORNERS, z: d.fresh[w + 1], c, who: k, deep: Y[w / 2 + 1], s: d.fresh[w + 4] / 16, n: d.fresh[w + 5] / 16, dx: B[b] / 127, dz: B[b + 1] / 127, fast: B[b + 2] / 64, shore: B[b + 3] / 4 }); } return out;
 }
 
-test('開關：預設關；?water=new 打開並記住；?water=old 退回原廠水；和海的開關互不影響', () => {
-  const s = store(); assert.equal(waterChoice('', s), 'old'); assert.equal(waterChoice('?sea=new', s), 'old'); assert.equal(waterChoice('?water=new', s), 'new'); assert.equal(waterChoice('', s), 'new', '記住'); assert.equal(waterChoice('?water=typo', s), 'new'); assert.equal(waterChoice('?water=old', s), 'old'); assert.equal(waterChoice('', s), 'old');
+test('開關：預設開；?water=old 退回原廠水並記住、?water=new 再打開；和海的開關互不影響（海面照舊預設關）', () => {
+  const s = store(); assert.equal(waterChoice('', s), 'new'); assert.equal(waterChoice('?sea=old', s), 'new'); assert.equal(waterChoice('?water=old', s), 'old'); assert.equal(waterChoice('', s), 'old', '記住'); assert.equal(waterChoice('?water=typo', s), 'old'); assert.equal(waterChoice('?water=new', s), 'new'); assert.equal(waterChoice('', s), 'new'); assert.equal(waterChoice('?water=old', { getItem() { throw new Error('無痕'); }, setItem() { throw new Error('無痕'); } }), 'old', '不給存：照網址'); assert.equal(seaChoice('', store()), 'old');
   assert.deepEqual(Object.keys(seaMaps(true, false)), Object.keys(SEAS)); assert.deepEqual(Object.keys(seaMaps(false, true)), Object.keys(FRESH)); assert.ok(Object.keys(FRESH).every(name => !Object.hasOwn(SEAS, name)), '一張圖不會同時是海又是河');
 });
 test('四類各有自己的一套；名單外的圖不碰；沒有一類有海浪或白沫', () => {

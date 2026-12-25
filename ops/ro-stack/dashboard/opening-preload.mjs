@@ -64,12 +64,14 @@ export async function texMedia(map, { fetch = globalThis.fetch, module = () => i
   const tex = texOf((await bakeEntry(map, fetch, glsl)).entry);
   return tex ? [tex.ground, tex.models, tex.anim].filter(Boolean).map(f => ({ url: worldUrl(f), bytes: f.bytes })) : [];
 }
-// 原廠的水面（同一支 packedWater）：清單裡有這張圖的 32 張水面小圖、裝置收 ASTC、有這一種水的包 → 換成那一個檔（網址和舞台問的一樣）
+// 水面：清單裡有這張圖的 32 張水面小圖時，換成舞台真的會抓的檔（網址一樣）。河、湖、池塘、護城河＝新的水那兩包（odin-fresh.mjs），原廠那 32 張一張都不抓；
+//   畫面增強關著、?water=old、海、沼澤、岩漿：照原廠（packedWater）——裝置收 ASTC、有這一種水的包就抓那一個檔。null＝清單照舊
 const WATER_JPG = /^data\/texture\/.*\/water(\d+)\d\d\.jpg$/i;
-export async function waterMedia(files, { module = () => import('./odin-gfx-glsl.mjs'), able = takesAstc } = {}) {
+export async function waterMedia(files, { map = null, enabled = gfxEnhanceOn, module = () => import('./odin-gfx-glsl.mjs'), able = takesAstc } = {}) {
   const type = files.map(([path]) => WATER_JPG.exec(path)?.[1]).find(Boolean); if (!type) return null;
-  const { BAKE_ROOT, texLimit, texOn } = await module(); if (!able(texLimit) || !texOn()) return null;
-  return (await import('./odin-map-textures.mjs')).waterFile(type, BAKE_ROOT);
+  const { BAKE_ROOT, texLimit, texOn } = await module(), astc = able(texLimit);
+  if (enabled()) { const [{ FRESH_MAPS }, { freshFiles, waterChoice }] = await Promise.all([import('./odin-fresh-maps.mjs'), import('./odin-water-pack.mjs')]); if (waterChoice() === 'new' && Object.values(FRESH_MAPS).some(maps => maps.split(' ').includes(map))) return freshFiles(astc); }
+  const file = astc && texOn() ? (await import('./odin-map-textures.mjs')).waterFile(type, BAKE_ROOT) : null; return file && [file];
 }
 
 // ②a R7 (user 12/08 19:40-19:45): every NPC standing on the World Tree (odin-hub-npcs.mjs, Native's placement), nearest the bridge's arrival first,
@@ -115,9 +117,9 @@ export async function openingPreloadList({ map = null, lobby = lobbyMedia, servi
     // Legacy's own order: the three map files before anything else (Loaders/MapLoader.js:229 rsw, :175 gat, :188 gnd), the rest as listed.
     const rank = path => ['.rsw', '.gat', '.gnd'].findIndex(ext => path.toLowerCase().endsWith(ext)) >>> 0;
     const listed = response.ok ? await response.json() : null; if (pack.length && listed?.files) listed.files = listed.files.filter(([path]) => !PACKED.test(path));
-    const wet = listed?.files ? await water(listed.files).catch(() => null) : null; if (wet) listed.files = listed.files.filter(([path]) => !WATER_JPG.test(path));
+    const wet = listed?.files ? await water(listed.files, { map }).catch(() => null) : null; if (wet) listed.files = listed.files.filter(([path]) => !WATER_JPG.test(path));
     if (listed?.schema === LIST_SCHEMA) for (const [path, bytes] of listed.files.toSorted((a, b) => rank(a[0]) - rank(b[0]))) if (Number.isSafeInteger(bytes) && bytes >= 0) add(RBL + path, bytes);
-    for (const file of wet ? [...pack, wet] : pack) add(file.url, file.bytes);
+    for (const file of wet ? [...pack, ...wet] : pack) add(file.url, file.bytes);
   } catch { /* a tree deployed before the lists: the first open loads the map, as before */ }
   if (entered && npcs) try { for (const item of await npcs()) add(item.url, item.bytes, 'npc'); } catch { /* not loaded: the NPCs load as they come into sight */ }
   if (map && bake) try { for (const item of await bake(map, { fetch })) add(item.url, item.bytes, 'bake'); } catch { /* no bake deployed: the stage draws Legacy's own light */ }

@@ -10,7 +10,7 @@ import { topDown } from './odin-gfx-world.mjs';
 import { SEA_SEE, createChunks } from './odin-map-chunks.mjs';
 import { AT, mirrorCode } from './odin-sea-glsl.mjs';
 import { SKY_SHADERS } from './odin-sky.mjs';
-import { CAUSTIC, fetchWater, takesAstc } from './odin-water-pack.mjs';
+import { CAUSTIC, FRESH_PACK, fetchWater, takesAstc } from './odin-water-pack.mjs';
 export const FRESH = Object.freeze(Object.fromEntries(Object.entries(FRESH_MAPS).flatMap(([kind, maps]) => maps.split(' ').map(name => [name, kind])))); // 哪張圖是哪一類：照地形產生的清單（scripts/gen-odin-fresh-maps.mjs）
 // tile 兩層花紋一張鋪幾格；long 順流拉長幾倍；speed 兩層每秒走幾格；pace 波自己起伏多快（1＝照真的水波；靜水慢一點，不會一直閃）；swell 起伏的明暗多明顯；rough 平滑處與細碎處多斜；patch 交替多明顯、一塊多大（順、橫，格）、每秒走幾格；calm 離岸幾格內變平
 // body 水自己的顏色、clear 看得多深（格，剩三成七）；shelf 離岸每格看起來再深幾格、最多幾格（原廠的河床多半是平的，只有半格深）；sky 正上方往下看映出幾成天光；bank 岸邊倒影幾成；ring 雨圈多明顯；gale 風大時細碎處再多斜多少；net 晴天陽光照進水裡的光網多明顯；mood 天光一塊濃一塊淡、水色一塊深一塊淺差多少（0＝整片一個樣）；far 岸大約多遠（格），走路時倒影照這個距離挪（mirror）；day 太陽照進水裡把水照亮幾倍、大太陽時看得更深幾成（陰天、下雨、黃昏、夜裡太陽幾乎沒有，這兩個數字就沒作用）；flow 有水流
@@ -26,13 +26,13 @@ const WIND = [0.8, 0.6], DEEP = 3.3; // 沒有水流的水，花紋順著這個�
 const best = look => look.clear * (1 + look.day[1]), hard = look => SEA_SEE / (DEEP * best(look)), flat = ([x, z, w, h]) => new Float32Array([2 / w, 0, 0, 0, 0, 0, 1e-4, 0, 0, 2 / h, 0, 0, -2 * x / w - 1, -2 * z / h - 1, 0, 1]); // best：最清的時候看得多深；flat：從正上方看這一塊（odin-gfx-world.mjs topDown 的鏡頭乘上投影）
 export const freshAt = name => { const look = lookOf(name); return look ? { kind: FRESH[name], look, level: 0, depthK: hard(look), surf: 0, boat: null } : null; }; // level 等背景執行緒的頂點到了才知道
 export const freshMaps = () => Object.fromEntries(Object.keys(FRESH).map(name => { const look = lookOf(name); return [name, { depthK: hard(look), surf: 0, boat: null, fresh: { flow: look.flow, wind: WIND, shelf: look.shelf, clear: DEEP * best(look) } }]; })); // 給背景執行緒（odin-map-chunks.mjs cutPosted）
-const TORCH = 47, SHEETS = { waves: 7, gust: 22, drop: 25 }, WEB = 4, LAND = 256, PHOTO = 128, REFR = 1.2, DARK = [0, 0, 0], TAU = Math.PI * 2, frac = v => v - Math.floor(v), SPREAD = 0.076, SLIP = 0.3; // 用到海面素材包的哪幾張、放第幾格；光網一張鋪幾格；岸上那張圖多大；水底的光那張圖多大（一點一格，同海面水底的照片）；水底跟著波紋晃多少；波紋圖自己的坡度離散程度（量的；花紋要多斜就除以它）；鏡頭走幾格才重畫一次倒影表
+const TORCH = 47, SHEETS = { waves: 7, gust: 22, drop: 25 }, WEB = 4, LAND = 256, PHOTO = 128, REFR = 1.2, DARK = [0, 0, 0], TAU = Math.PI * 2, frac = v => v - Math.floor(v), SPREAD = 0.076, SLIP = 0.3; // 素材包的三張放第幾格；光網一張鋪幾格；岸上那張圖多大；水底的光那張圖多大（一點一格，同海面水底的照片）；水底跟著波紋晃多少；波紋圖自己的坡度離散程度（量的；花紋要多斜就除以它）；鏡頭走幾格才重畫一次倒影表
 
-// 海面那邊給的：land 原廠地面、atlas 地面拼圖、link 編程式、canvas 自己畫的小圖、aside 暫時改畫到小圖、sheets 素材包。Models：岸上的房子與樹（沒有就只映地面）
-export function createFresh({ gl, glState, land, atlas = () => null, Models, torches = () => null, fetch, link, canvas, aside, sheets }) {
+// 海面那邊給的：land 原廠地面、atlas 地面拼圖、link 編程式、canvas 自己畫的小圖、aside 暫時改畫到小圖。Models：岸上的房子與樹（沒有就只映地面）
+export function createFresh({ gl, glState, land, atlas = () => null, Models, torches = () => null, fetch, link, canvas, aside }) {
   const W = new Float32Array(4), T = new Float32Array(TORCHES * 4);
   const F = new Float32Array(FRESH_N * 4), B = new Float32Array(16), K = new Float32Array(12), put = (a, i, x, y, z, w) => { a[i * 4] = x; a[i * 4 + 1] = y; a[i * 4 + 2] = z; a[i * 4 + 3] = w; };
-  const grab = look => Promise.all([sheets, look?.net ? CAUSTIC : null].map(e => e && fetchWater(e, takesAstc(gl), { fetch }))).catch(error => ({ error }));
+  const grab = look => Promise.all([FRESH_PACK, look?.net ? CAUSTIC : null].map(e => e && fetchWater(e, takesAstc(gl), { fetch }))).catch(error => ({ error }));
   function load(m, early, mine, fail) { // 素材與程式一起要；頂點隨地圖來（keep）
     const { look } = m.at, make = (key, code) => m.pending.push(m.seas[key] = link(code)), got = m.asked = early ?? grab(look); m.pending.push(m.mirror = link(look.room ? roomCode() : mirrorCode(SKY_SHADERS))); make('land', landCode()); make('bank', bankCode(look.room)); make('bed', bedCode()); make('glow', glowCode()); make('dry', freshCode(look, 0)); if (!look.room) make('wet', freshCode(look, 1)); make('legs', legsCode());
     void got.then(packs => (packs.error ? grab(look) : packs)).then(packs => { if (!mine(got)) return; if (packs.error) fail(packs.error); else m.queue = [...Object.entries(SHEETS).map(([sheet, unit]) => [packs[0], sheet, unit]), ...(look.net ? [[packs[1], 'caustic', CAUSTIC.unit]] : [])]; });
