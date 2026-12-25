@@ -335,8 +335,8 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   const legacy = MapRenderer.onRender.bind(MapRenderer); let directed = null;
   // 每格白工第 3、4 條（g211-fps-actors）：畫不到的人和怪只走路、推進動作、出聲；小視窗、分格那一遍只畫看得到的。picking：滑鼠在畫面上、或人形影子沒裝成（舊影子照外框的高度拉長）才要每人的外框
   // 人形影子這一刻最長伸身高的幾倍：沒有燈時大家背的都是同一個太陽（月亮），照它的仰角；有燈時每個人背的不一樣，用上限。平衡器收掉、省電、關著就沒有
-  function casting() { const l = light(), lamps = l?.lamps.length; if (!l?.on || !((balance?.amount('shadow') ?? 1) > 0)) return null; const c = lamps ? null : pickCast([0, 0, 0], { dir: l.sun, power: 1 }, []); return { reach: lamps ? ACTOR_SHADOW.reach : c ? Math.hypot(c.dx, c.dz) : 0, most: ACTOR_SHADOW.most }; }
-  const actors = installActorView({ EntityManager, Entity, EntityComposer, SpriteRenderer, SpriteBatch, Client, Camera, Session, shadow: casting, picking: () => !Number.isNaN(Mouse.screen.x) || !light() });
+  function casting() { const l = light(), lamps = l?.lamps.length; if (!l?.on || !((balance?.amount('shadow') ?? 1) > 0)) return null; const c = lamps ? null : pickCast([0, 0, 0], { dir: l.sun, power: 1 }, []); return { reach: lamps ? ACTOR_SHADOW.reach : c ? Math.hypot(c.dx, c.dz) : 0, most: ACTOR_SHADOW.most, toward: p => (lamps ? [pickCast([0, 0, 0], { dir: l.sun, power: 1 }, []), pickCast([p[0] + 0.5, -p[2], p[1] + 0.5], null, l.lamps)] : [c]).filter(Boolean) }; } // toward：站在 p 的人影子會往哪倒（日月、最亮的那盞燈）
+  const actors = installActorView({ EntityManager, Entity, EntityComposer, SpriteRenderer, SpriteBatch, Client, Camera, Session, rest: true, shadow: casting, picking: () => !Number.isNaN(Mouse.screen.x) || !light() });
   installActorStill({ Entity, Camera, Session, Client, SpriteBatch, SpriteRenderer, Damage }); // 動作圖沒換就沿用、亮度與環境色隔幾格問
   const alike = installActorSame({ EntityComposer, SpriteRenderer, Camera }); // 玩家的圖層沒變就不重抓；小視窗各記自己的合成圖（以前和主畫面共用一張，開著時每格互相蓋掉重拼）
   // 多跑的那一次：跳過 §8.4 表列的副作用（暫時換成空函式，畫完還原；和包 Sky.render、Damage.render 同一種做法，不改 vendor）。

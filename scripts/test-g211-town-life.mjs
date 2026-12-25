@@ -11,7 +11,7 @@ import { createTown, scriptTime } from '../ops/ro-stack/dashboard/odin-town-plan
 import { createTravel } from '../ops/ro-stack/dashboard/odin-town-travel.mjs';
 import LINES from '../ops/ro-stack/dashboard/odin-greet-lines.mjs';
 import { WALKERS, decode, encode, isHot, judge, sentence } from '../ops/ro-stack/dashboard/phone-lab-result.mjs';
-import { PEOPLE, PLAN, TOWNS, TRAVEL, canWalk, goneFrom, mainsOf, npcsOf, outOf, readAct, planText, readCells, sourceOf } from './gen-town-life.mjs';
+import { OUT, PEOPLE, PLAN, TOWNS, TRAVEL, canWalk, goneFrom, mainsOf, npcsOf, outOf, readAct, planText, readCells, sourceOf } from './gen-town-life.mjs';
 import { encode as pack, inPhone, inWide, writeScript } from './lib/town-script.mjs';
 
 const HOUR = GAME_DAY / 24, DAY = 4000, when = (h, day = DAY) => GAME_EPOCH + day * GAME_DAY + h * HOUR;
@@ -64,10 +64,10 @@ void test('★使用者要的：主場早中晚夜都有人在走，最長空窗
     const walkable = readCells(map), all = npcsOf(map), still = rest({ map, data }), spots = [], few = config.most !== undefined; for (const [mx, my, R] of mainsOf(config)) for (let y = my - R; y <= my + R; y += 3) for (let x = mx - R; x <= mx + R; x += 3) if (walkable(x, y) && far(x, y, mx, my) <= R) spots.push([x, y]);
     let share = 0; for (const [k, p] of spots.entries()) share += watch(town, p, when([7, 12, 19, 1][k % 4]), 120).share; assert.ok(share / spots.length >= (few ? 0.65 : 0.8), `${map} 主場平均 ${(share / spots.length * 100).toFixed(0)}%`);
     // 不到標準（八成時間有人走、空窗 10 秒內；人少的城＝設定有寫 most：四成、60 秒）的地點：整圈每一秒都看，出門旅行的每一種「誰不在」都算，取最差的那一種
-    const S = town.T / 1000, who = data.travel.who, C = data.travel.cycle, o = {}, seen = spots.map(() => Array.from({ length: S }, () => [])); for (const a of town.agents) for (let k = 0; k < S; k++) { town.where(a, k * 1000, o); if (o.on && o.go) for (const [i, [x, y]] of spots.entries()) if (inPhone(o.x - x, o.y - y)) seen[i][k].push(a.p); }
+    const S = town.T / 1000, who = data.travel?.who ?? [], C = data.travel?.cycle, o = {}, seen = spots.map(() => Array.from({ length: S }, () => [])); for (const a of town.agents) for (let k = 0; k < S; k++) { town.where(a, k * 1000, o); if (o.on && o.go) for (const [i, [x, y]] of spots.entries()) if (inPhone(o.x - x, o.y - y)) seen[i][k].push(a.p); }
     let most = 0; const home = (r, m, D = r.cycle ?? C) => r.stays.some(([a, b]) => (m % D - a + D) % D < (b - a + D) % D), gone = new Set(Array.from({ length: 1440 }, (_, m) => who.filter(r => !home(r, m)).map(r => r.p).join())); // 總表的週期都除得盡一天
-    for (const key of gone) { const X = new Set(key.split(',').map(Number)); let poor = 0; for (const list of seen) { let have = 0, run = 0, gap = 0; for (let k = 0; k < S * 2; k++) if (list[k % S].some(p => !X.has(p))) { run = 0; if (k < S) have++; } else gap = Math.max(gap, ++run); if (have < S * (few ? 0.4 : 0.8) || gap > (few ? 60 : 10)) poor++; } most = Math.max(most, poor); }
-    assert.ok(gone.size > 4 && most <= spots.length * 0.25, `${map} 不到標準的 ${most}/${spots.length}`);
+    for (const key of gone) { const X = new Set(key === '' ? [] : key.split(',').map(Number)); let poor = 0; for (const list of seen) { let have = 0, run = 0, gap = 0; for (let k = 0; k < S * 2; k++) if (list[k % S].some(p => !X.has(p))) { run = 0; if (k < S) have++; } else gap = Math.max(gap, ++run); if (have < S * (few ? 0.4 : 0.8) || gap > (few ? 60 : 10)) poor++; } most = Math.max(most, poor); }
+    assert.ok((!data.travel || gone.size > 4) && most <= spots.length * 0.25, `${map} 不到標準的 ${most}/${spots.length}`);
     if (few) { // 中控 12/25 定的上限：橫放平均最多 most 位、直式最多 3 位（含站著的），照真的一天有人來有人走算
       let wide = 0, tall = 0, n = 0; for (let t = when(0, 4008); t < when(0, 4020); t += 97000, n++) { const L = still.map(r => [r[1], r[2]]); for (const lap of town.agents) { const a = town.now(lap, t); if (a && town.where(a, town.time(t), o).on) L.push([o.x, o.y]); } for (const [x, y] of spots) for (const [i, j] of L) { if (inWide(i - x, j - y)) wide++; if (inPhone(i - x, j - y)) tall++; } }
       assert.ok(wide / n / spots.length <= config.most && tall / n / spots.length <= 3, `${map} 橫放 ${(wide / n / spots.length).toFixed(1)} 位、直式 ${(tall / n / spots.length).toFixed(1)} 位`); continue;
@@ -126,6 +126,9 @@ void test('★不同時間打開的手機答案一樣：換時段前後一分鐘
 
 void test('★主角的行程（聊天用）：一天去 1～3 趟、世界樹隨時至少 6 位；查到的城市和畫面上走的一致；從哪來、下一站、幾點走都有', { timeout: 120000 }, () => {
   assert.equal(readFileSync(PLAN, 'utf8').replaceAll('\r', ''), planText(), '過期了：node scripts/gen-town-life.mjs --write'); const travel = createTravel(JSON.parse(readFileSync(PLAN, 'utf8'))), stars = Object.keys(LINES).map(Number), from = when(0, 4008), DAY_MS = 1440 * MIN;
+  if (!TRAVEL.people.length) { // 使用者 12/25：天翼角色不排時刻表。大家都住在自己那座城，聊天查到的也是
+    for (const p of PEOPLE) { const a = travel.at(p.id, from); assert.equal(a.city, p.towns[0]); assert.equal(a.leaves, null); } assert.equal(travel.inCity('g8l_hub', from).filter(id => stars.includes(id)).length, stars.length); for (const { data } of cities) assert.equal(data.travel, undefined); return;
+  }
   for (const id of stars) { const row = TRAVEL.people.find(r => r.id === id), away = row.stays.filter(v => v[0] !== 'g8l_hub'); assert.ok(row.kind === 'star' && row.cycle === 1440 && away.length >= 1 && away.length <= 3, String(id)); for (const [city] of away) assert.ok(TOWNS.includes(city), `${city} 還沒有走位`); }
   let least = 99; for (let t = from; t < from + DAY_MS; t += 5 * MIN) {
     least = Math.min(least, travel.inCity('g8l_hub', t).filter(id => stars.includes(id)).length);
@@ -136,7 +139,14 @@ void test('★主角的行程（聊天用）：一天去 1～3 趟、世界樹�
 });
 
 void test('搬家的人：Native 還站在原本那座城，手機把他收起來；一個人只在一座城的名單上長住', () => {
-  for (const { map, data } of cities) { assert.deepEqual(data.gone ?? [], goneFrom(map)); for (const [id] of data.gone ?? []) assert.ok(!data.cast.some(c => c.id === id) && cities.some(v => v.data.cast.some(c => c.id === id)), `${id} 收起來了，別的地方也沒有`); }
+  for (const { map, data } of cities) { assert.deepEqual(data.gone ?? [], goneFrom(map)); for (const [id] of data.gone ?? []) assert.ok(!data.cast.some(c => c.id === id) && (OUT.includes(id) || cities.some(v => v.data.cast.some(c => c.id === id))), `${id} 收起來了，別的地方也沒有`); }
+});
+
+void test('拿掉的 13 位（和主角重複的分身、制服版，使用者 12/25）：名單、行程、彩蛋、約會、打招呼的台詞都沒有他；伺服器還放著的，手機收起來；主角本人都還在', () => {
+  assert.equal(new Set(OUT).size, 13); const no = (list, where) => assert.deepEqual(list.filter(id => OUT.includes(id)), [], where);
+  no(PEOPLE.map(p => p.id), '名單'); no(TRAVEL.people.map(r => r.id), '行程'); no(Object.keys(LINES).map(Number), '台詞');
+  for (const { map, data, config } of cities) { no([...(config.eggs ?? []), ...(config.dates ?? [])].flatMap(e => [...e.who, e.with]), `${map} 彩蛋、約會`); for (const [id] of npcsOf(map)) if (OUT.includes(id)) assert.ok(data.gone.some(g => g[0] === id), `${map} ${id} 還站著`); }
+  for (const id of [19001, 19003, 19004, 19005, 19006, 19007, 19008, 19009, 19010, 19011, 19013, 19016]) assert.ok(PEOPLE.some(p => p.id === id && p.star), `主角 ${id}`);
 });
 
 void test('出城、進城的人也不穿人、不走進牆', { timeout: 120000 }, () => {

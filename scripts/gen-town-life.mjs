@@ -19,12 +19,12 @@ const { default: Action } = await import('../ops/ro-stack/dashboard/vendor/rbl/L
 const repo = join(import.meta.dirname, '..'), DIR = join(import.meta.dirname, 'town-life'), json = f => JSON.parse(readFileSync(f, 'utf8'));
 export const outOf = map => join(repo, 'public/ro/data/town-life', `${map}.json`);
 const LOOKS = join(DIR, 'looks.json'), NAMES = 'docs/project-control/odin-rbl-tw-npc.json', LIFE = join(repo, 'ops/ro-stack/dashboard/odin-town-life.mjs');
-export const PEOPLE = json(join(DIR, 'cast.json')).people, townOf = map => ({ map, ...json(join(DIR, `${map}.json`)) });
+export const { people: PEOPLE, out: OUT } = json(join(DIR, 'cast.json')); const townOf = map => ({ map, ...json(join(DIR, `${map}.json`)) });
 export const TOWNS = readdirSync(DIR).filter(f => !['cast.json', 'looks.json', 'travel.json'].includes(f)).map(f => f.slice(0, -5));
 // 玩家聚集的地方：一處 [x, y, 幾格內, 看重幾倍（不寫＝4）]，或好幾處（一條街排成一串）
 export const mainsOf = town => (Array.isArray(town.main[0]) ? town.main : [town.main]);
-// 搬走了的人：Native 還站在這裡，但名單上現在住別座城。手機要把他收起來，不然一個人出現在兩座城
-export const goneFrom = map => npcsOf(map).filter(r => PEOPLE.some(p => p.id === r[0] && !p.towns.includes(map)));
+// 不再出現的（cast.json out）、搬走了的人：Native 還站在這裡，但名單上現在住別座城。手機要把他收起來，不然一個人出現在兩座城
+export const goneFrom = map => npcsOf(map).filter(r => OUT.includes(r[0]) || PEOPLE.some(p => p.id === r[0] && !p.towns.includes(map)));
 // 那座城站著的 NPC：[外觀編號, x, y]
 export const npcsOf = map => (map === HUB_NPCS.map ? HUB_NPCS.npcs.map(r => r.slice(0, 3)) : townOf(map).npcs); // 世界樹的另有一份（舞台也用），其他城寫在自己的設定裡（new-town-life.mjs）
 const TEMPO = { shy: 820, quick: 600, chatty: 720, stroll: 700, march: 820, pet: 640, cat: 700 }; // 左右腳各走一步共幾毫秒（天翼原圖 990）。每格幾毫秒＝這個 ÷ 走一輪幾格（圖檔記的步幅），腳踩在地上不會滑
