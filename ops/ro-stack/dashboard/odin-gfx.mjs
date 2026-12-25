@@ -92,9 +92,9 @@ export const lightAt = (lights, x, y, z) => lum(litAt([0, 0, 0], lights, x, y, z
 // 模型頂點資料表（gl_VertexID 取）：buffer＝Legacy 合併後的模型頂點（每頂點 9 個 float，前 3 個是世界座標，MapLoader.js:543-606），
 // infos＝[{ filename, vertOffset, vertCount }]；scene＝manifest 的 sway／building／lamp 貼圖清單；ground(x, z)＝那一點地面的世界 y。
 // 回 Uint8Array（每頂點 4 byte：會擺的＝離地高度×4／房屋＝窗戶表的列號（1 起，0＝這張貼圖沒有窗）／燈＝燈罩玻璃 1、分類、這一段的編號（同一扇窗同一晚亮不亮的種子）、0），
-// 只填有分類的貼圖那幾段，其他是 0（不擺、不發光＝原廠）。win＝窗戶表（每列 WIN_COLS 個矩形 u0,v0,u1,v1×255；R7 逐扇窗，manifest scene.windows）。
+// 只填有分類的貼圖那幾段，其他是 0（不擺、不發光＝原廠）。boat＝{ cls, is（貼圖名的規則）, at(x, z) }：海上會搖的船自成一類（odin-sea.mjs），第一格＝第幾艘＋1；at 回 −1＝不是船。win＝窗戶表（每列 WIN_COLS 個矩形 u0,v0,u1,v1×255；R7 逐扇窗，manifest scene.windows）。
 export const WIN_COLS = 6;
-export function vertexTable(buffer, infos, scene, ground, width = GFX.vtxWidth) {
+export function vertexTable(buffer, infos, scene, ground, width = GFX.vtxWidth, boat = null) {
   const n = Math.floor(buffer.length / 9), rows = Math.max(1, Math.ceil(n / width)), out = new Uint8Array(width * rows * 4);
   const name = f => String(f ?? '').replace(/^data[\\/]texture[\\/]/i, '');
   const cls = new Map(), slot = new Map(), rects = [];
@@ -109,11 +109,12 @@ export function vertexTable(buffer, infos, scene, ground, width = GFX.vtxWidth) 
     rects.push(row); slot.set(t, rects.length);
   }
   (infos ?? []).forEach((info, i) => {
-    const t = name(info.filename), c = cls.get(t);
+    const t = name(info.filename), c = boat?.is.test(t) ? boat.cls : cls.get(t);
     if (!c) return;
     const end = Math.min(n, info.vertOffset + info.vertCount), s = c === CLASS.BUILDING ? (slot.get(t) ?? 0) : c === CLASS.LAMP && glass.has(t) ? 1 : 0;
     for (let v = info.vertOffset; v < end; v++) {
       let h = s;
+      if (c === boat?.cls) { h = boat.at(buffer[v * 9], buffer[v * 9 + 2]) + 1; if (h < 1) continue; }
       if (c === CLASS.SWAY) { const x = buffer[v * 9], y = buffer[v * 9 + 1], z = buffer[v * 9 + 2]; h = Math.min(255, Math.max(0, Math.round((ground(x, z) - y) * 4))); }
       out[v * 4] = h; out[v * 4 + 1] = c; out[v * 4 + 2] = i % 251;
     }
@@ -229,12 +230,12 @@ export function trackGlState(gl, full = false) {
     on: Object.fromEntries(TRACKED_CAPS.map(k => [gl[k], Boolean(low.isEnabled ? low.isEnabled(gl[k]) : gl.isEnabled?.(gl[k]))])), mask: [...(gl.getParameter(gl.COLOR_WRITEMASK) ?? [true, true, true, true])], clear: [...(gl.getParameter(gl.COLOR_CLEAR_VALUE) ?? [0, 0, 0, 0])], scissor: [...(gl.getParameter(gl.SCISSOR_BOX) ?? [0, 0, 0, 0])] });
   // 換了新的 WebGL 環境（odin-rbl-context.mjs）：記的都是舊環境的狀態，照新環境重查一次（installGfx 的 contextRestored）
   // 省指令用的，都是「確定已經送到顯示卡」的值，不確定的是 null／空的＝下一次照送。late：深度遮罩改過還沒送、sent：送出去的那個；at：貼圖單元；bare：綁的是不是平常那一份頂點設定（沒有 VAO）、attr：那一份哪幾欄開著；mixed：混色的記錄算不算數
-  const low = {}, s = {}, attr = []; let sent = null, late = false, at = null, bare = null, mixed = false;
-  const flush = () => { if (!late) return; late = false; if (sent !== s.depthMask) low.depthMask(sent = s.depthMask); };
+  const low = {}, s = {}, attr = []; let sent = null, late = false, at = null, bare = null, mixed = false, veil = false; // veil：這段時間畫的一律不寫深度（s.depthMask 照舊是程式要的值；odin-sea.mjs 先畫水裡的人）
+  const flush = () => { if (!late) return; late = false; const m = s.depthMask && !veil; if (sent !== m) low.depthMask(sent = m); };
   const forget = () => { sent = at = bare = null; late = mixed = false; attr.length = 0; s.tex2d?.clear(); }; // 換新環境、底下那層換回殼的那一刻：舊的記錄全部作廢（同 odin-rbl-context.mjs sameUniforms）。各模組重建的指令都排在 reread 前面，拿舊環境的去比會漏送
   const reread = () => { flush(); Object.assign(s, read()); s.tex2d.set(s.unit, gl.getParameter(gl.TEXTURE_BINDING_2D) ?? null); sent = s.depthMask; at = s.unit; bare = !s.vao; mixed = true; attr.length = 0; };
   reread();
-  Object.defineProperty(s, 'reread', { value: reread }); // 不可列舉：測試比對 s 的欄位不受影響
+  Object.defineProperty(s, 'reread', { value: reread }); Object.defineProperty(s, 'veil', { set(on) { veil = on; late = true; } }); // 不可列舉：測試比對 s 的欄位不受影響
   tracked.set(gl, s);
   // 固定參數個數（Legacy 每幀呼叫上百次，不配置 rest 陣列）；屬性名寫死（P-GUARD 把 x[name](…) 當成動態呼叫）。往下呼叫的那一層放在 low：舞台的轉發殼（odin-rbl-context.mjs）boot 結束時換成原生方法、換新環境時換回殼（GL_LOW），熱路徑不多繞一層。
   const hook = gl[GL_LOW];
@@ -453,14 +454,14 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
   const freeVtx = () => { dropVtx(); modelsData = null; };
   function buildVtx() {
     if (sceneSet && !scene) modelsData = null; // M24：這張圖確定沒有場景清單（清單外的圖）＝頂點表不建，頂點不留到換圖；還沒到的照留
-    if (vtx || !modelsData || !scene || !Altitude.width) return;
+    if (vtx || !modelsData || !scene || !Altitude.width || water?.now?.boat?.wait) return; // wait：船在哪還沒下載好（odin-sea.mjs），下一格再問
     let built;
     const t0 = now();
     // 地面高度每格只查一次（世界樹 72 萬頂點逐點查要 200 ms／4 倍降速，R6 外網量到）：取格子中心高度，擺動量 0.25 格一階，差異看不出
     const W = Altitude.width, H = Altitude.height, grid = new Float32Array(W * H).fill(NaN);
     const ground = (x, z) => { const cx = Math.min(W - 1, Math.max(0, Math.floor(x))), cz = Math.min(H - 1, Math.max(0, Math.floor(z))), k = cz * W + cx; let g = grid[k]; if (g !== g) g = grid[k] = -Altitude.getCellHeight(cx, cz); return g; };
     // 去重後的點（odin-rbl-worker-loads.mjs sharedVertices）：gl_VertexID＝編號＝第幾個留下的點
-    try { built = vertexTable(modelsData.vertices, modelsData.infos.map(i => ({ filename: i.filename, vertOffset: i.keptFrom, vertCount: i.kept })), scene, ground); } catch { modelsData = null; return; }
+    try { built = vertexTable(modelsData.vertices, modelsData.infos.map(i => ({ filename: i.filename, vertOffset: i.keptFrom, vertCount: i.kept })), scene, ground, undefined, water?.now?.boat); } catch { modelsData = null; return; }
     modelsData = null; lit.tag(built.data);
     const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, built.width, built.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, built.data);
