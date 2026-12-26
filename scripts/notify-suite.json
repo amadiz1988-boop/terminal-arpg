@@ -141,6 +141,7 @@
     "scripts/test-g211-odin-fx-g3.mjs",
     "scripts/test-g211-odin-gfx-setting.mjs",
     "scripts/test-g211-odin-gfx-weather.mjs",
+    "scripts/test-g211-odin-horizon.mjs",
     "scripts/test-g211-sight-gap.mjs",
     "scripts/test-g211-odin-sky-idle.mjs",
     "scripts/test-g211-odin-eye-glow-cap.mjs",
