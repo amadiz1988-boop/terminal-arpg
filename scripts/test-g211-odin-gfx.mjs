@@ -335,11 +335,12 @@ void test('光影清單拆成一張地圖一個檔：索引的檔名就是內容
 
 // 玩家到得了的地圖（odin-map-cells 的 selection.maps：可掛機＋城鎮＋走得到的室內）全部要走新版；漏一張就紅。真的做不了的列在這裡，寫原因
 const NO_PACK = {}, NO_LIGHT = { ma_zif01: '吉普車裡，沒有地面，烘不出光影' }; // 室內與地下城不套（12/26）：新光影沒有原廠地面的燈色、牆也太亮，氣氛會跑掉；照遊戲自己的分類，不列名單
+const LIT = { pay_dun00: '骷髏洞 1 樓早就上線了新光影；改回去地上會出現一塊塊的紫黃色塊，比較醜（12/26 看圖後決定留著）' };
 void test('玩家到得了的每張地圖都有清晰貼圖包，戶外和城鎮都有場景光影、室內和地下城都沒有；例外要列名單', async () => {
   const read = p => JSON.parse(readFileSync(new URL(`../public/ro/${p}`, import.meta.url), 'utf8')), { scenesOf } = await import('./gen-gfx-bake-index.mjs'), { payloadOf, RECORD_PATH } = await import('./lib/odin-rbl-assets.mjs'), { texOf } = await import('../ops/ro-stack/dashboard/odin-map-textures.mjs'), { worldOf } = await import('../ops/ro-stack/dashboard/odin-gfx-glsl.mjs'), { climateOf } = await import('../ops/ro-stack/dashboard/odin-gfx-sky.mjs');
   const { maps } = read('data/odin-map-cells/index.json').selection, index = read(BAKE_INDEX.slice('/ro/'.length)), alias = scenesOf(JSON.parse(payloadOf(JSON.parse(readFileSync(new URL(`../${RECORD_PATH}`, import.meta.url), 'utf8'))).scope).mapAlias), own = new Map(maps.map(m => { const url = bakeEntryUrl(index, m); return [m, url && read(url.slice('/ro/'.length))]; }));
-  assert.ok(maps.length > 500); const lost = (has, except) => maps.filter(m => !has(own.get(m)) && !except[m] && !except[alias[m]]), inside = m => [m, alias[m]].some(x => x && climateOf(x) === 'indoor');
-  assert.deepEqual(lost(texOf, NO_PACK), [], '這些地圖還在用原本的貼圖'); assert.deepEqual(lost(worldOf, NO_LIGHT).filter(m => !inside(m)), [], '這些地圖還在用原廠光影'); assert.deepEqual(maps.filter(m => inside(m) && worldOf(own.get(m))), [], '室內、地下城套到新光影了'); assert.ok(inside('pay_dun00') && inside('pvp_n_1-2') && !inside('prontera'));
+  assert.ok(maps.length > 500); const lost = (has, except) => maps.filter(m => !has(own.get(m)) && !except[m] && !except[alias[m]]), inside = m => [m, alias[m]].some(x => x && climateOf(x) === 'indoor') && !LIT[m] && !LIT[alias[m]];
+  assert.deepEqual(lost(texOf, NO_PACK), [], '這些地圖還在用原本的貼圖'); assert.deepEqual(lost(worldOf, NO_LIGHT).filter(m => !inside(m)), [], '這些地圖還在用原廠光影'); assert.deepEqual(maps.filter(m => inside(m) && worldOf(own.get(m))), [], '室內、地下城套到新光影了'); assert.ok(inside('pay_dun01') && inside('pvp_n_1-2') && !inside('prontera'));
   assert.deepEqual(Object.keys(NO_LIGHT).filter(m => worldOf(own.get(m))), [], '已經有光影了，從例外拿掉');
 });
 
