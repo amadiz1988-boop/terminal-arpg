@@ -12,7 +12,7 @@ import { HUB_NPCS } from '../ops/ro-stack/dashboard/odin-hub-npcs.mjs';
 import { canRain } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { readBlock, readPack, LIMITS, TYPE } from '../ops/ro-stack/dashboard/odin-map-cells.mjs';
 import { STEP, far } from '../ops/ro-stack/dashboard/odin-town-path.mjs';
-import { MIND, encode, mulberry, writeScript } from './lib/town-script.mjs';
+import { MIND, encode, inPhone, mulberry, writeScript } from './lib/town-script.mjs';
 
 globalThis.self ??= globalThis; // 原廠讀檔程式是給瀏覽器用的（Utils/BinaryReader.js:24）
 const { default: MonsterTable } = await import('../ops/ro-stack/dashboard/vendor/rbl/DB/Monsters/MonsterTable.js');
@@ -43,9 +43,9 @@ export function canWalk(act) {
 export const readAct = bytes => new Action(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
 
 // ---- 可走格
-export function readCells(map) {
+export function readCells(map, type = TYPE.WALKABLE) {
   const pack = readPack(readFileSync(join(repo, 'public/ro/data/odin-map-cells', `${map}.bin`))), W = pack.width, set = new Uint8Array(W * pack.height);
-  for (let by = 0; by < pack.blocksY; by++) for (let bx = 0; bx < pack.blocksX; bx++) { const b = readBlock(pack, bx, by); for (let y = 0; y < b.height; y++) for (let x = 0; x < b.width; x++) set[(by * LIMITS.block + y) * W + bx * LIMITS.block + x] = b.types[y * b.width + x] & TYPE.WALKABLE ? 1 : 0; }
+  for (let by = 0; by < pack.blocksY; by++) for (let bx = 0; bx < pack.blocksX; bx++) { const b = readBlock(pack, bx, by); for (let y = 0; y < b.height; y++) for (let x = 0; x < b.width; x++) set[(by * LIMITS.block + y) * W + bx * LIMITS.block + x] = b.types[y * b.width + x] & type ? 1 : 0; }
   return (x, y) => x >= 0 && y >= 0 && x < W && y < pack.height && set[y * W + x] === 1;
 }
 
@@ -70,7 +70,7 @@ const cycleOf = r => r.cycle;
 
 // ---- 地圖＋設定 → 站的位子、玩家可能站的地方、排劇本要的東西
 export function layout(town, people) {
-  const [X, Y, W, H] = town.box, walkable = readCells(town.map), away = goneFrom(town.map), rows = npcsOf(town.map).filter(r => !away.some(v => v[0] === r[0])), mains = mainsOf(town), moves = r => people.some(p => isHim(p, r)), still = rows.filter(r => !moves(r)), R = mulberry(town.seed * 7919), key = (x, y) => y * 1000 + x, shuffle = L => { for (let k = L.length - 1; k > 0; k--) { const j = Math.floor(R() * (k + 1)); [L[k], L[j]] = [L[j], L[k]]; } return L; };
+  const [X, Y, W, H] = town.box, walkable = readCells(town.map), wet = town.wade ? () => false : readCells(town.map, TYPE.WATER), away = goneFrom(town.map), rows = npcsOf(town.map).filter(r => !away.some(v => v[0] === r[0])), mains = mainsOf(town), moves = r => people.some(p => isHim(p, r)), still = rows.filter(r => !moves(r)), R = mulberry(town.seed * 7919), key = (x, y) => y * 1000 + x, shuffle = L => { for (let k = L.length - 1; k > 0; k--) { const j = Math.floor(R() * (k + 1)); [L[k], L[j]] = [L[j], L[k]]; } return L; };
   const shut = new Set(); for (const [, x, y] of still) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) shut.add(key(x + a, y + b)); // 站得住：可走，而且不在站著不動的人周圍一格
   const free = (x, y) => x >= X && y >= Y && x < X + W && y < Y + H && walkable(x, y) && !shut.has(key(x, y));
   // 落點上剛好站著 NPC 的城（埃因貝赫）：從他旁邊兩格開始算
@@ -79,11 +79,11 @@ export function layout(town, people) {
   const seats = [], nodes = [], weight = [], bins = new Map(), bin = (x, y) => key(x >> 3, y >> 3), hot = (x, y) => (town.most && far(x, y, ...town.arrival) <= 14 ? (town.places ? 10 : 2.5) : mains.some(([i, j, r, n]) => (n || mains.length === 1) && far(x, y, i, j) <= r + 4) ? 1 : mains.some(([i, j, r]) => far(x, y, i, j) <= r + 10) ? 0.15 : (town.places ?? []).some(p => far(x, y, ...p) <= 12) ? 0.15 : mains.some(([i, j]) => far(x, y, i, j) <= 110) ? 0.03 : town.places ? 0.05 : 0); // 多常有人去：玩家最常站的地方（人少的城＝落點；主場有寫人數的）最多，再來主場其他段和地標，太偏僻的不去
   const put = (x, y, n) => { seats.push([x, y, n]); weight.push(hot(x, y)); const k = bin(x, y); if (!bins.has(k)) bins.set(k, []); bins.get(k).push([x, y]); return seats.length - 1; };
   const near = (x, y, d) => { for (let j = (y - d) >> 3; j <= (y + d) >> 3; j++) for (let i = (x - d) >> 3; i <= (x + d) >> 3; i++) if (bins.get(key(i, j))?.some(p => far(...p, x, y) < d)) return true; return false; };
-  const airy = (x, y) => reach.has(key(x, y)) && !quiet(x, y) && [-1, 0, 1].every(a => walkable(x + a, y) && walkable(x, y + a)), fits = (x, y) => airy(x, y) && !near(x, y, 1.9);
+  const airy = (x, y) => reach.has(key(x, y)) && !wet(x, y) && !quiet(x, y) && [-1, 0, 1].every(a => walkable(x + a, y) && walkable(x, y + a)), fits = (x, y) => airy(x, y) && !near(x, y, 1.9);
   for (const [name, L] of Object.entries({ door: town.doors ?? [], gate: town.gates ?? [] })) for (const [x, y, ix, iy] of L) { nodes.push({ k: name, in: [ix * 3.3, iy * 3.3] }); put(x - ix * 2, y - iy * 2, nodes.length - 1); if (!reach.has(key(x - ix * 2, y - iy * 2))) throw Error(`${name} (${x},${y}) 前面走不到`); }
   for (const [cls, x, y, sx, sy] of town.shops ?? []) { nodes.push({ k: 'shop', f: [x, y], m: [still.findIndex(r => r[0] === cls && r[1] === x && r[2] === y)] }); put(sx, sy, nodes.length - 1); } // 來找服務 NPC 的客人站側邊
   // 自己的老位子（原本站的地方，或設定 homes）
-  const own = people.map(p => { const [x, y] = town.homes?.[p.id] ?? p.at ?? rows.find(r => isHim(p, r))?.slice(1) ?? []; if (x === undefined) return -1; let best = null; for (let j = y - 7; j <= y + 7; j++) for (let i = x - 7; i <= x + 7; i++) { const d = far(i, j, x, y); if (reach.has(key(i, j)) && !near(i, j, 1.9) && (!best || d < best[0])) best = [d, i, j]; } if (!best) return -1; nodes.push({ k: 'home', d: 0 }); return put(best[1], best[2], nodes.length - 1); });
+  const own = people.map(p => { const [x, y] = town.homes?.[p.id] ?? p.at ?? rows.find(r => isHim(p, r))?.slice(1) ?? []; if (x === undefined) return -1; let best = null; for (let j = y - 7; j <= y + 7; j++) for (let i = x - 7; i <= x + 7; i++) { const d = far(i, j, x, y); if (reach.has(key(i, j)) && !wet(i, j) && !near(i, j, 1.9) && (!best || d < best[0])) best = [d, i, j]; } if (!best) return -1; nodes.push({ k: 'home', d: 0 }); return put(best[1], best[2], nodes.length - 1); });
   // 站著不動的每一位：旁邊兩格站得下一、兩個人，走過去和他聊
   const services = new Set((town.shops ?? []).map(s => s.slice(0, 3).join()));
   for (const [k, r] of still.entries()) {
@@ -100,7 +100,7 @@ export function layout(town, people) {
     let left = Math.min(4, 1 + Math.floor(blob.length / 12)); for (const [i, j, fx, fy] of shuffle([...ring.values()])) { if (!left) break; if (!fits(i, j) || near(i, j, 3.5)) continue; nodes.push({ k: 'sight', f: [fx, fy] }); put(i, j, nodes.length - 1); left--; }
   }
   // 居民少的城：傳送落點四周留幾個約見面、等人的位子，玩家一到就常有人在附近辦自己的事
-  if (town.places) { const [ax, ay] = town.arrival, spots = shuffle([...reach].map(k => [k % 1000, Math.floor(k / 1000)]).filter(([x, y]) => Math.abs(x - ax) <= 4 && Math.abs(y - ay) <= 8 && far(x, y, ax, ay) >= 3)); let pair = 2, one = 5;
+  if (town.places) { const [ax, ay] = town.arrival, spots = shuffle([...reach].map(k => [k % 1000, Math.floor(k / 1000)]).filter(([x, y]) => inPhone(x - ax, y - ay) && far(x, y, ax, ay) >= 3)); let pair = 2, one = 5;
     for (const [x, y] of spots) if (pair && !near(x, y, 3.5) && [-2, -1, 0, 1, 2].every(a => airy(x + a, y))) { nodes.push({ k: 'meet', f: [x, y] }); put(x - 1, y, nodes.length - 1); put(x + 1, y, nodes.length - 1); pair--; }
     for (const [x, y] of spots) if (one && fits(x, y) && !near(x, y, 2.6)) { nodes.push({ k: 'sight', d: [0, 1, 2, 6, 7][one - 1] }); put(x, y, nodes.length - 1); one--; } }
   // 約見面：靠街邊、站得下兩個人面對面的地方
@@ -108,7 +108,7 @@ export function layout(town, people) {
   for (const [x, y] of cells) { if (!pairs) break; if (!hot(x, y) || near(x, y, 4.5) || ![-2, -1, 0, 1, 2].every(a => airy(x + a, y)) || !STEP.some(([a, b]) => !walkable(x + a * 4, y + b * 4))) continue; nodes.push({ k: 'meet', f: [x, y] }); put(x - 1, y, nodes.length - 1); put(x + 1, y, nodes.length - 1); pairs--; }
   const hall = [...(town.doors ?? []), ...(town.gates ?? [])].map(([x, y, ix, iy]) => [x - ix * 2, y - iy * 2, ix, iy]), ok = (x, y) => reach.has(key(Math.floor(x + 0.5), Math.floor(y + 0.5))) || hall.some(([cx, cy, ix, iy]) => { const u = (x - cx) * ix + (y - cy) * iy, v = Math.abs((x - cx) * iy - (y - cy) * ix); return u >= 0 && u <= 3.4 && v <= 0.7; });
   const taken = new Map(); for (const [x, y] of seats) for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) taken.set(key(x + a, y + b), 1);
-  const cost = (x, y) => { if (!reach.has(key(x, y)) || far(x, y, ...town.arrival) < 1.6) return 0; let c = taken.has(key(x, y)) ? 4 : 1; for (const [dx, dy] of STEP) if (!reach.has(key(x + dx, y + dy))) c += 0.35; return c; }; // 貼牆貴一點、別人站的位子繞開、抵達那一格留給玩家
+  const cost = (x, y) => { if (!reach.has(key(x, y)) || far(x, y, ...town.arrival) < 1.6) return 0; let c = (taken.has(key(x, y)) ? 4 : 1) + (wet(x, y) ? 40 : 0); for (const [dx, dy] of STEP) if (!reach.has(key(x + dx, y + dy))) c += 0.35; return c; }; // 貼牆貴一點、別人站的位子繞開、抵達那一格留給玩家、不踩水（碼頭的木板也標成水，只有那條路時才走；設定 wade：那座城的水只是岸邊幾格，照走）
   return { seats, nodes, weight, own, still, ok, cost, box: town.box };
 }
 const DAY = 120 * 60000, WAIT = 120000; // 一圈＝遊戲一天（現實 2 小時）；要出城的人，時間到了至少再過 WAIT 才走出路口
@@ -132,14 +132,15 @@ export function build(town, looks, log) {
     for (const e of eggs) for (let h = e.hours[0] + 0.6; h < e.hours[1] - 0.3; h += 4) { if (e.near) list.push({ who: index(e.who[0]), s: closest(e.near, s => L.seats[s][2] === e.spot), t0: hourAt(h), early: 15000, stay: 50000 }); if (e.with) date(index(e.who[0]), index(e.with), any(meetNodes, Q), hourAt(h), 60000); }
     for (const d of town.dates ?? []) for (let m = 7 + Math.floor(Q() * 10); m < 118; m += 34) { if (d.who.length > 1) date(index(d.who[0]), index(d.who[1]), pairAt(d.near), m * 60000, d.stay * 1000); }
     if (meetNodes.length) for (let g = 0; g < many; g++) { const team = order.filter(w => group[w] === g); if (team.length < 2) continue; for (let t = rand(1, 5) * 60000; t < T - 60000; t += rand(3.5, 7) * 60000 * (wet ? 2 : 1) * (4 / Math.min(4, team.length))) { const a = any(team, Q), b = any(team.filter(v => v !== a), Q); if (Q() < (MIND[cast[a].kind].meet + MIND[cast[b].kind].meet) / 2.4) date(a, b, any(meetNodes.filter(v => L.weight[v[0]] >= Q()), Q) ?? meetNodes[0], round(t), round(rand(28000, 65000))); } }
-    if (town.most) { const few = Boolean(town.places), spots = L.seats.flatMap(([x, y, n], s) => (['sight', 'friend'].includes(L.nodes[n].k) && Math.abs(x - town.arrival[0]) <= 4 && Math.abs(y - town.arrival[1]) <= 9 ? [s] : [])); // 居民少的城：大家輪流到傳送落點一帶辦事，玩家一到常看得到人
-      if (spots.length) for (let t = 90000, k = 0; t < T - 90000; t += few ? 200000 : 80000, k++) list.push({ who: order[k % order.length], s: any(spots, Q), t0: round(t + rand(0, 40000)), early: 45000, stay: round(few ? rand(80000, 190000) : rand(35000, 80000)) }); }
     // 同一位的約太近就只留先排的；同一個地方同時只約一場
     const kept = [], bad = new Set(), clash = (p, q) => (p.who === q.who || p.s === q.s && kindOf(p.s) === 'meet') && Math.min((p.t0 - q.t0 + T) % T, (q.t0 - p.t0 + T) % T) < (p.who === q.who ? (p.must || q.must ? 260000 : 130000) + dist(p.s, q.s) * 1.3 * cast[p.who].ms : 120000);
     for (const v of list) if (kept.some(q => clash(q, v))) { if (v.must) throw Error(`${people[v.who].id} 兩次出城太近`); if (v.meet !== undefined) bad.add(v.meet); } else kept.push(v);
+    // 大家輪流到傳送落點一帶辦事，玩家一到常看得到人：輪到的那位沒空就換下一位去，不要整班空著；不跟上一位站同一處
+    if (town.most) { const few = Boolean(town.places), slow = people.length < 4 ? 1.4 : 1 /* 只有兩三位：每班久一點、班距長一點 */, spots = L.seats.flatMap(([x, y, n], s) => (['sight', 'friend'].includes(L.nodes[n].k) && inPhone(x - town.arrival[0], y - town.arrival[1]) ? [s] : [])).filter((_, k, all) => all.length < 2 || k % 2 === Number(wet)) /* 晴天和雨天站不同處：換天氣時兩份行程混在一起，才不會站到同一格 */; let last = -1;
+      if (spots.length) for (let t = 60000, k = 0; t < T - 90000; t += few ? 200000 * slow : 80000) { const s = any(spots.filter(v => v !== last || spots.length === 1), Q), duty = { s, t0: round(t + rand(0, 25000)), early: 45000, stay: round(few ? rand(110000, 200000) * slow : rand(35000, 80000)) }; for (let n = 0; n < order.length; n++) { const v = { ...duty, who: order[(k + n) % order.length] }; if (kept.some(q => clash(q, v))) continue; kept.push(v); k += n + 1; last = s; break; } } }
     return kept.filter(v => !bad.has(v.meet));
   }
-  const musts = agenda(false).filter(v => v.must), clocks = Array.from({ length: T / 30000 }, (_, k) => k * 30000), phases = people.map((_, k) => any(clocks.filter(p => musts.every(v => v.who !== k || ((v.t0 - p + T) % T > 420000 && (v.t0 - p + T) % T < T - 420000))), R)), write = wet => writeScript({ ...L, cast, T, homes, phases, anchors: agenda(wet), seed: town.seed + (wet ? 500 : 0), wet, log, ...(town.places && { soon: 720000, idle: 200000 }) }), made = write(false), rainy = doors.length && canRain(town.map) ? write(true) : null; // 沒有門的城：下雨也照同一份（沒有地方躲雨，也沒有屋裡可以換行程）
+  const musts = agenda(false).filter(v => v.must), clocks = Array.from({ length: T / 30000 }, (_, k) => k * 30000), phases = people.map((_, k) => any(clocks.filter(p => musts.every(v => v.who !== k || ((v.t0 - p + T) % T > 420000 && (v.t0 - p + T) % T < T - 420000))), R)), write = wet => writeScript({ ...L, cast, T, homes, phases, anchors: agenda(wet), seed: town.seed + (wet ? 500 : 0), wet, log, ...(town.places && { soon: 720000, idle: 200000, patience: 8 }) }), made = write(false), rainy = doors.length && canRain(town.map) ? write(true) : null; // 沒有門的城：下雨也照同一份（沒有地方躲雨，也沒有屋裡可以換行程）
   // 只留用得到的：排進劇本的人、他們站過的位子、那些地點、那裡站著不動的人
   const keep = list => { const L = [...new Set(list)].toSorted((a, b) => a - b), at = new Map(L.map((v, k) => [v, k])); return { L, at: v => at.get(v) }; }, all = [...made.agents, ...(rainy?.agents ?? [])];
   const seat = keep(all.flatMap(a => [a.home, ...a.trips.map(g => g.to)])), node = keep(seat.L.map(s => L.seats[s][2])), stay = keep(node.L.flatMap(n => L.nodes[n].m ?? [])), seats = seat.L.map(s => [L.seats[s][0], L.seats[s][1], node.at(L.seats[s][2])]);
