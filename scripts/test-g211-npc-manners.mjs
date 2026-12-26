@@ -59,9 +59,9 @@ test('★聊天裡說不想聊：窗收掉就直接走、不再補一句；正�
 test('★死纏爛打：跟一小段、幾句遞進、走走停停，25～40 秒自己找台階下；只有頭上的話；同一位一天一次、全部一天兩次', () => {
   const all = [19009, 19005, 19000, 19007], s = town({ clingy: all }); let clung = 0; const who = [];
   for (let n = 0; n < 4; n++) {
-    s.until('wait'); const id = s.pos.id, t0 = s.t(); s.g.dismiss(true); if (s.name() !== 'cling') { s.run(1000); s.g.leave(); s.g.enter(); continue; } clung++; who.push(id); assert.equal(s.open, false); assert.equal(s.shoo, true); let still = 0, moved = 0, away = 0, was = null;
-    s.run(1e5, (p, t) => { if (s.name() !== 'cling' || !p) return; s.hero = [100 + (t - t0) / 1500, 100]; assert.equal(s.open, false, '不跳橫幅'); if (was) { const step = Math.hypot(p.x - was[0], p.y - was[1]); assert.ok(step < 0.5, '不瞬移'); if (step > 0.01) moved++; else still++; } was = [p.x, p.y]; if (!p.go && p.d !== 2) away++; });
-    const L = s.log.filter(r => r[0] === 'say' && r[1] >= t0), took = L.at(-1)[1] + GREET.bye - t0; assert.deepEqual(L.map(r => r[2]), NAGS[0]); assert.ok(took >= 25000 && took <= 40000, `${took}`); assert.ok(moved > 40 && still > 100, `走 ${moved} 停 ${still}`); assert.ok(away > 20, '有一段裝沒事'); assert.equal(s.shoo, false); assert.equal(s.pos, null); s.hero = [100, 100]; s.g.leave(); s.g.enter();
+    s.until('wait'); const id = s.pos.id, t0 = s.t(); s.g.dismiss(true); if (s.name() !== 'cling') { s.run(1000); s.g.leave(); s.g.enter(); continue; } clung++; who.push(id); assert.equal(s.open, false); assert.equal(s.shoo, true); let still = 0, moved = 0, edge = 0, was = null; const faces = new Set();
+    s.run(1e5, (p, t) => { if (s.name() !== 'cling' || !p) return; s.hero = [100 + Math.min(6, Math.floor((t - t0) / 1500)), 100]; if (t - t0 > 14000 && Math.abs(p.x - s.hero[0]) > 1.05) edge++; assert.equal(s.open, false, '不跳橫幅'); if (was) { const step = Math.hypot(p.x - was[0], p.y - was[1]); assert.ok(step < 0.5, '不瞬移'); if (step > 0.01) moved++; else still++; } was = [p.x, p.y]; if (!p.go && Math.abs(p.x - was[0]) < 0.01 && s.name() === 'cling') faces.add(p.d); });
+    const L = s.log.filter(r => r[0] === 'say' && r[1] >= t0), took = L.at(-1)[1] + GREET.bye - t0; assert.deepEqual(L.map(r => r[2]), NAGS[0]); assert.ok(took >= 25000 && took <= 40000, `${took}`); assert.ok(moved > 20 && still > 100, `走 ${moved} 停 ${still}`); assert.ok(faces.size >= 2, '有一段看別的地方裝沒事'); assert.ok(edge < 40, `話被切掉 ${edge} 格`); assert.equal(s.shoo, false); assert.equal(s.pos, null); s.hero = [100, 100]; s.g.leave(); s.g.enter();
   }
   assert.equal(clung, 2); assert.equal(new Set(who).size, 2);
 });

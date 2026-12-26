@@ -1482,7 +1482,7 @@ function loadOdinExplore() {
     odinExplore.room(odinInRoom, ROOM_STICK_TEXT);
     odinExplore.mapLoading(odinMapLoading);
     // G8L-211 NPC 主動打招呼（odin-greet-bar.mjs）：城裡會生活的 NPC 跑來說一句話，玩家回一個表情；只在這支手機演
-    void Promise.all([import('./odin-greet-bar.mjs'), loadOdinRblStage(), loadHeroCard(), loadManners()]).then(([{ mountGreetBar }, stage, card, polite]) => { if (stage?.greet) odinGreetBar = mountGreetBar({ card, polite, attach: stage.greet, send: key => void globalThis.ChatEmotes?.picker?.send(key),
+    void Promise.all([import('./odin-greet-bar.mjs'), loadOdinRblStage(), loadHeroCard(), loadManners()]).then(([{ mountGreetBar }, stage, card, polite]) => { if (stage?.greet) odinGreetBar = mountGreetBar({ card, polite, turn: () => odinRblStage?.cameraDirection?.() ?? 0, attach: stage.greet, send: key => void globalThis.ChatEmotes?.picker?.send(key),
       chat: npcTalk,
       allowed: () => odinExploreField?.allowed === true && !odinInRoom && !odinMapLoading && !odinRblStage?.drone?.() && odinHeroField?.quiet() !== false }); }).catch(error => console.warn('Odin greeting unavailable', error));
   }).catch(error => { odinExploreLoad = null; console.warn('Odin explore unavailable', error); });

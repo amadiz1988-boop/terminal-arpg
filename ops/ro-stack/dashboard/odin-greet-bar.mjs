@@ -21,7 +21,7 @@ const NAMES = ['愛心', '開心', '打招呼', '驚訝', '生氣'];
 // card：路過版橫幅（臉、名字、那句招呼；本地人先用人像：名單 card.faces 裡「地圖:外觀:x,y」那列；不借同外觀別人的臉；沒有才用 look() 拿他自己的走路圖；圖不在手上 show 才回 false，就只有小泡泡和按鈕列）
 // polite：誰今天別再來、誰會纏人（odin-manners.mjs）
 // attach(make)：舞台收下做打招呼的人（odin-town-life.mjs greet）；allowed()：現在可以探索、沒開頁面；send('e:編號')：送玩家的表情
-export function mountGreetBar({ attach, allowed, send, chat = null, card = null, polite, layer = () => document.querySelector('.odin-explore'), doc = document, sprites = loadSprites, locals = townLines() }) {
+export function mountGreetBar({ attach, allowed, send, chat = null, card = null, polite, turn, layer = () => document.querySelector('.odin-explore'), doc = document, sprites = loadSprites, locals = townLines() }) {
   const local = id => typeof id === 'string' && id.includes(':'), nameOf = id => (local(id) ? (chat?.list?.().length ? locals(id)?.name : null) : chat?.about(id)) ?? null;
   let bar = null, greeter = null, talk = null, who = 0, window = null, shown = false, shoo = null;
   const outside = event => { if (!bar.contains(event.target) && !event.target.closest?.('.hero-card')) greeter?.dismiss(); }; // 點橫幅本身不算點旁邊
@@ -56,6 +56,6 @@ export function mountGreetBar({ attach, allowed, send, chat = null, card = null,
   };
   let seenAt = -Infinity, seen = false; // 選單、聊天開著時整層會隱藏（chat-dock.css）；量樣式要花時間，每 250 毫秒看一次
   const open = () => { const t = performance.now(), home = layer(); if (t - seenAt > 250) { seenAt = t; seen = Boolean(home) && !home.hidden && getComputedStyle(home).visibility === 'visible'; } return seen; };
-  attach(host => { greeter = createGreeter({ ...host, lines: id => (local(id) ? locals(id) : LINES[id]), today: id => chat?.hi?.(id) ?? null, polite, allowed: () => allowed() && host.ready() && open(), bar: view }); return greeter; });
+  attach(host => { greeter = createGreeter({ ...host, lines: id => (local(id) ? locals(id) : LINES[id]), today: id => chat?.hi?.(id) ?? null, polite, turn, allowed: () => allowed() && host.ready() && open(), bar: view }); return greeter; });
   return view;
 }
