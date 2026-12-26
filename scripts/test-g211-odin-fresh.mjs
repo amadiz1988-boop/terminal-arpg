@@ -79,14 +79,19 @@ test('水底誰畫：整片都在水下的換我們畫（原廠不送），岸�
 // ---- 岸邊倒影表：什麼時候重畫、沒重畫時挪到哪裡查 ----
 function pond(kind = 'canal') {
   const sent = {}, drawn = [], gl = new Proxy({}, { get: (_, k) => (k === 'uniform4fv' ? (at, v) => { sent[at] = Float32Array.from(v); } : () => null) }), U = new Float32Array(COUNT * 4);
-  const pool = createFresh({ gl, glState: { on: {} }, land() {}, aside: (fb, _size, _keep, draw) => { drawn.push(fb); draw(); } }), m = { at: { look: KINDS[kind], level: 0 }, now: 1e5, steep: 0.2, half: 0.5, yaw: 0, tone: [0.5, 0.5, 0.5], wind: 0, rain: 0, seas: { bank: { p: {}, u: { uB: 'uB' } }, land: { p: {}, u: {} } } };
+  const pool = createFresh({ gl, glState: { on: {} }, land() {}, loading: () => m.loading === true, aside: (fb, _size, _keep, draw) => { drawn.push(fb); draw(); } }), m = { at: { look: KINDS[kind], level: 0 }, now: 1e5, steep: 0.2, half: 0.5, yaw: 0, tone: [0.5, 0.5, 0.5], wind: 0, rain: 0, seas: { bank: { p: {}, u: { uB: 'uB' } }, land: { p: {}, u: {} } } };
   m.still = pool.keep(m, { fresh: new Int16Array(FRESH_STRIDE / 2), size: [200, 200], drift: [1, 0], turn: 0, level: 0 }); Object.assign(m.still, { fog: {}, light: {}, bankFb: 'bank', landFb: 'land', tone: [...m.tone], shot: m.now });
   const go = (x, z, yaw = 0) => { const n = drawn.length; U[AT.uEye] = x; U[AT.uEye + 1] = 3; U[AT.uEye + 2] = z; m.yaw = yaw; pool.mirror(m, U); return drawn.length - n; };
-  return { m, U, go, look(x, z) { U[AT.uEye] = x; U[AT.uEye + 2] = z; pool.frame(m, U, 1, {}); pool.paint(m, { p: {}, u: { U: 'U', uF: 'uF' } }, U, true, () => {}, () => {}); return sent.uF; } };
+  return { m, U, go, drawn, look(x, z) { U[AT.uEye] = x; U[AT.uEye + 2] = z; pool.frame(m, U, 1, {}); pool.paint(m, { p: {}, u: { U: 'U', uF: 'uF' } }, U, true, () => {}, () => {}); return sent.uF; } };
 }
 test('走路時倒影表約三格重畫一次，站著不動、稍微轉頭都沿用；轉出範圍、天色變了才重畫；從上面看不畫', () => {
   const p = pond(); assert.equal(p.go(50, 50), 1); let n = 0; for (let i = 0; i < 20; i++) n += p.go(50, 50); assert.equal(n, 0, '不動'); for (let i = 1; i <= 30; i++) n += p.go(50 + 0.11 * i, 50); assert.equal(n, 10, '每格走 0.11 格');
   const q = pond(); q.go(50, 50); assert.equal(q.go(50, 50, 0.1), 0, '表畫得比畫面寬一點'); assert.equal(q.go(50, 50, 0.2), 1); assert.equal(q.go(50, 50, 0.2 + Math.PI), 1, '回頭'); q.m.tone = [0.51, 0.5, 0.5]; assert.equal(q.go(50, 50, 0.2 + Math.PI), 1, '天色'); q.m.steep = BANK.steep + 0.01; assert.equal(q.go(60, 60), 0, '從上面看');
+});
+test('岸上的倒影：進圖時光影、貼圖還沒到齊就拍的，到齊後過幾格重拍一次（站著不動也換上新的），之後不再拍；中途變天、地濕了要重拍，二十秒最多一次（12/26 漏看：橋的倒影一直是灰的、雨天岸上的倒影還是大太陽底下的顏色）', () => {
+  const p = pond(), at = () => p.drawn.splice(0), go = n => { for (let i = 0; i < n; i++) p.go(50, 50); return at(); }, both = ['land', 'bank']; p.m.still.tone = null; p.m.loading = true;
+  assert.deepEqual(go(1).slice(-2), both, '先有再說'); assert.deepEqual(go(30), [], '還在載：不重拍'); p.m.loading = false; assert.deepEqual(go(2), []); assert.deepEqual(go(1).slice(-2), both, '到齊了：光影套上去要一兩格'); assert.deepEqual(go(50), []);
+  p.m.air = { sunDim: 0.55, wet: 0 }; assert.deepEqual(go(1), [], '剛拍過'); p.m.now += 20001; assert.deepEqual(go(1).slice(-2), both, '太陽被雲遮了'); assert.deepEqual(go(1), []); p.m.now += 20001; assert.deepEqual(go(1), [], '沒變就不拍'); p.m.air = { sunDim: 0.55, wet: 0.13 }; assert.deepEqual(go(1).slice(-2), both, '地濕了');
 });
 test('沿用上一張表時，岸上（遠近照 far）映出來的位置不會跟著人跑', () => {
   for (const kind of Object.keys(KINDS)) for (const yaw of [0, 1.1, -2.3]) {
