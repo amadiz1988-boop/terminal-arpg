@@ -392,7 +392,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
   let forced = { ms: null, weather: null, wet: null }, frames = 0, drawn = 0, deferred = null;
   function refresh(t) {
     const m = String(map() ?? '').replace(/\.(gat|rsw)$/i, '');
-    if (m !== mapName) { mapName = m; envAt = -Infinity; soaked = null; dropWipe(); }
+    if (m !== mapName) { mapName = m; soaked = null; envAt = -Infinity; dropWipe(); }
     if (t - envAt < GLASS.envMs) return;
     envAt = t;
     const ms = forced.ms ?? clock();
@@ -540,6 +540,9 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
     clean() { free(); over?.clear(true); }, // 換圖：擦痕也清掉
     render(g, input, out) {
       if (ovTail) { const f = ovTail; ovTail = null; drawn = frames; f(input, out); return; } // 疊上去版：前半在 isActive 做過了
+      if (over?.shut?.()) { // 一大片水把玻璃整個蓋住（odin-sea-wash.mjs）：後面看不到，合成、水滴都不畫，只疊那一筆
+        drawn = frames; const b = g.isEnabled(g.BLEND), d = g.isEnabled(g.DEPTH_TEST); g.disable(g.DEPTH_TEST); PostProcess.beforeRenderPass(g, out); over.draw(g, { small: drops.held(), k: seen * (0.4 + 0.6 * Math.min(1, Number(strength()))) }); PostProcess.afterRenderPass(g); if (b) g.enable(g.BLEND); if (d) g.enable(g.DEPTH_TEST); return;
+      }
       drawn = frames; params = look(); // 這一幀的鏡頭在 isActive（PostProcess.prepare）之後才更新：畫的當下再取一次，太陽的光暈才跟景物對得上、不慢一格
       pass(g, input, out, params);
     },
@@ -560,7 +563,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
   };
   return {
     scenery(px, w, h) { scn = px ? [px, w, h] : null; }, // 疊上去版：主程式拼好的小圖（w×h×4 位元組，螢幕色，第 0 列＝畫面最下面，a＝亮著的燈佔幾成）；下一格開頭上傳。每秒給 8 次左右就夠
-    over(layer) { over = layer; }, // { step(t, around), draw(g, …), rub(…), at(u, v, asp), live(), clear(換圖＝true), lost()；可以不寫：plain() 現在不需要水滴厚度圖 }
+    over(layer) { over = layer; }, // { step(t, around), draw(g, …), rub(…), at(u, v, asp), live(), clear(換圖＝true), lost()；可以不寫：plain() 現在不需要水滴厚度圖、shut() 這一格整片玻璃都被蓋住 }
     // 一大片水打上來（海浪，odin-sea-wash.mjs）：clear＝原本的水滴沖掉；drops＝水退掉後留下的 [u, v, 半徑, 停幾秒]。玻璃濕一陣子再慢慢乾，照樣會往下流、手指擦得掉
     soak({ clear = false, drops: list = [] }) {
       const size = sizeOf(gl.drawingBufferWidth / Math.max(1, gl.drawingBufferHeight)); if (clear) { rain.clear(); if (rainAt === null) { rainAt = now(); dried = 1; } } rain.step(0, size);
