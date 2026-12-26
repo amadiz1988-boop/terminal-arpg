@@ -21,7 +21,7 @@ const app=await playerPageSource(), html=await readFile(join(dashboard,'index.ht
 const chunk=(start,end)=>{const a=app.indexOf(start),b=app.indexOf(end,a);if(a<0||b<0)throw Error('fixture source boundary missing');return app.slice(a,b);};
 const productionHandlers=chunk('function renderWorldMapNodes()', 'function syncMapInfoToLive(')+
  chunk('async function waitForWorldMapAuthority(', 'function syncDiscordUi(');
-const head=html.slice(html.indexOf('<head>')+6,html.indexOf('</head>'));
+const head=html.slice(html.indexOf('<head>')+6,html.indexOf('</head>'))+(html.slice(html.indexOf('</head>')).match(/<script src="\/ui-theme\.js"><\/script>|<link rel="stylesheet"[^>]*>/g)??[]).join('');
 const start=html.lastIndexOf('<section',html.indexOf('id="worldMapOverlay"'));
 // The next cardArtPreview div is the exact end of the accepted world-map markup.
 const card=html.indexOf('id="cardArtPreview"'), markupEnd=html.lastIndexOf('<div',card);

@@ -100,18 +100,11 @@ export const stageMedia = () => STAGE_FILES.map(([file, bytes]) => ({ url: pageU
 // the lobby mounts, so a late copy would be fetched twice (measured: 2.1 MB twice).
 export const pageList = options => openingPreloadList({ stage: stageMedia, ...options }).then(items => items.map(item => (item.part === 'service' ? { ...item, part: 'late' } : item)));
 
-// The one list, in priority order: [{ url, bytes }] (bytes null: not in a list, asked of the server). ① the lobby (lobbyMedia above; a player
-// not logged in has none) ② the map the character stands on: prefetch/<map>.json of the Legacy tree (scripts/generate-odin-rbl-prefetch.mjs:
-// its three files and ground textures, each with its size) ②a the World Tree's NPCs (npcMedia) ②b the bake ③ the service NPCs' films (serviceMedia above; R2f: after the map, which saves more per
-// eye opening than a film per hub visit). A part that cannot be listed is left out, never guessed.
-export async function openingPreloadList({ map = null, lobby = lobbyMedia, services = serviceMedia, bake = bakeMedia, tex = texMedia, water = waterMedia, stage = null, npcs = null, fetch = globalThis.fetch } = {}) {
-  const items = [], add = (url, bytes = null, part = 'map') => { if (typeof url === 'string' && url && !items.some(item => item.url === url)) items.push({ url, bytes, part }); };
-  let entered = false; // ③ rides with ①: a player who can enter the lobby (logged in) can walk to the world tree
-  if (lobby) try { for (const url of await lobby()) add(url, null, 'lobby'); entered = true; } catch { /* not logged in, or the lobby's tree is not there */ }
-  // (a) the stage goes ahead of everything (the first eye needs it before the lobby's films), and only for a player who can enter
-  if (entered && stage) try { items.unshift(...(await stage()).filter(item => !items.some(have => have.url === item.url)).map(item => ({ url: item.url, bytes: item.bytes, part: 'stage' }))); } catch { /* no stage listed: it loads when the first eye opens */ }
+// ② the map's own files (openingPreloadList), asked beside the lobby's part.
+async function mapPart({ map, tex, water, fetch }) {
+  const found = [], add = (url, bytes) => found.push({ url, bytes });
   if (map) try {
-    const pack = await tex(map, { fetch }).catch(() => []), response = await fetch(`${RBL}prefetch/${encodeURIComponent(map)}.json`);
+    const [pack, response] = await Promise.all([tex(map, { fetch }).catch(() => []), fetch(`${RBL}prefetch/${encodeURIComponent(map)}.json`)]);
     // Legacy's own order: the three map files before anything else (Loaders/MapLoader.js:229 rsw, :175 gat, :188 gnd), the rest as listed.
     const rank = path => ['.rsw', '.gat', '.gnd'].findIndex(ext => path.toLowerCase().endsWith(ext)) >>> 0;
     const listed = response.ok ? await response.json() : null; if (pack.length && listed?.files) listed.files = listed.files.filter(([path]) => !PACKED.test(path));
@@ -119,6 +112,25 @@ export async function openingPreloadList({ map = null, lobby = lobbyMedia, servi
     if (listed?.schema === LIST_SCHEMA) for (const [path, bytes] of listed.files.toSorted((a, b) => rank(a[0]) - rank(b[0]))) if (Number.isSafeInteger(bytes) && bytes >= 0) add(RBL + path, bytes);
     for (const file of wet ? [...pack, wet] : pack) add(file.url, file.bytes);
   } catch { /* a tree deployed before the lists: the first open loads the map, as before */ }
+  return found;
+}
+
+// The one list, in priority order: [{ url, bytes }] (bytes null: not in a list, asked of the server). ① the lobby (lobbyMedia above; a player
+// not logged in has none) ② the map the character stands on: prefetch/<map>.json of the Legacy tree (scripts/generate-odin-rbl-prefetch.mjs:
+// its three files and ground textures, each with its size) ②a the World Tree's NPCs (npcMedia) ②b the bake ③ the service NPCs' films (serviceMedia above; R2f: after the map, which saves more per
+// eye opening than a film per hub visit). A part that cannot be listed is left out, never guessed.
+export async function openingPreloadList({ map = null, lobby = lobbyMedia, services = serviceMedia, bake = bakeMedia, tex = texMedia, water = waterMedia, stage = null, npcs = null, fetch = globalThis.fetch } = {}) {
+  const items = [], add = (url, bytes = null, part = 'map') => { if (typeof url === 'string' && url && !items.some(item => item.url === url)) items.push({ url, bytes, part }); };
+  // 大廳、地圖、光影同時去問（一段等一段要十幾趟來回，logo 就停在那裡），再照下面的順序收進清單
+  const ahead = ask => { const got = ask(); got.catch(() => {}); return () => got; }, askBake = bake;
+  if (lobby) lobby = ahead(lobby);
+  if (map && bake) bake = ahead(() => askBake(map, { fetch }));
+  const mapFiles = mapPart({ map, tex, water, fetch });
+  let entered = false; // ③ rides with ①: a player who can enter the lobby (logged in) can walk to the world tree
+  if (lobby) try { for (const url of await lobby()) add(url, null, 'lobby'); entered = true; } catch { /* not logged in, or the lobby's tree is not there */ }
+  // (a) the stage goes ahead of everything (the first eye needs it before the lobby's films), and only for a player who can enter
+  if (entered && stage) try { items.unshift(...(await stage()).filter(item => !items.some(have => have.url === item.url)).map(item => ({ url: item.url, bytes: item.bytes, part: 'stage' }))); } catch { /* no stage listed: it loads when the first eye opens */ }
+  for (const file of await mapFiles) add(file.url, file.bytes);
   if (entered && npcs) try { for (const item of await npcs()) add(item.url, item.bytes, 'npc'); } catch { /* not loaded: the NPCs load as they come into sight */ }
   if (map && bake) try { for (const item of await bake(map, { fetch })) add(item.url, item.bytes, 'bake'); } catch { /* no bake deployed: the stage draws Legacy's own light */ }
   if (entered && services) try { for (const url of await services()) add(url, null, 'service'); } catch { /* a service module that did not load: its film loads when it opens */ }
@@ -188,8 +200,9 @@ export function createOpeningPreload({ store = () => globalThis.localStorage, la
     const control = run = new AbortController(), { signal } = control, mine = state = { loaded: 0, total: 0, sized: false, done: false }, withLobby = !lobbyDone && logo; // R7: an urgent run (eye, trip) is the map only. web-perf-bisect (R34 rollback): the lobby part (lobby, World Tree NPCs, films) is the logo's run only; an idle run is the map only too (on a phone line the logo's run had not started when the player reached the World Tree, and the idle run there downloaded all 290 NPCs while the player walked). What did not come loads when it is used (Legacy's own)
     if (urgent) rush = mine;
     try {
+      const listing = Promise.resolve(list({ map, lobby: withLobby ? undefined : null, fetch })); listing.catch(() => {}); // 清單只是幾個小檔：不必等整頁載完才問
       await loaded();
-      const everything = await list({ map, lobby: withLobby ? undefined : null, fetch }), listed = everything.filter(item => item.part !== 'late'); recall(listed.filter(item => item.part === 'stage')); const unseen = listed.filter(item => !fetched.has(item.url));
+      const everything = await listing, listed = everything.filter(item => item.part !== 'late'); recall(listed.filter(item => item.part === 'stage')); const unseen = listed.filter(item => !fetched.has(item.url));
       // first-visit (b): 'late' files are not part of this run (not in the logo's bar, budget or sizing); they wait for operable()
       for (const item of everything) if (item.part === 'late' && !fetched.has(item.url)) later.push(item);
       const stored = await Promise.all(unseen.map(item => cached(item.url))), items = unseen.filter((item, at) => !stored[at]);

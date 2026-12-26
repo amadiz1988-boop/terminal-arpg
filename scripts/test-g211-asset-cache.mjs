@@ -334,6 +334,17 @@ async function swRules(source = SW) {
     assert.equal(odd.calls.filter(call => call.path.startsWith('/ro/client/bgm/track.mp3')).length, 2, `${name}: the stream is not kept, the whole track is fetched`);
     assert.equal(await odd.caches.stores.get('g8-assets-1').get('/ro/client/bgm/track.mp3').clone().text(), 'music-bytes', `${name}: the stored copy is the whole confirmed track`);
   }
+  // 整檔請求邊下邊交給頁面（開場進度條照收到的位元組走），不等整檔下載、存完；公開清單不先查版本表。
+  { const film = '/ro/client/npcs/freyja/anim.mp4', base = fakeServer({ [film]: 'film-1' }); let body;
+    const slow = swWorld((url, range) => { const answer = base(url, range); if (url.pathname !== film) return answer;
+      return new Response(new ReadableStream({ start(c) { body = c; c.enqueue(new TextEncoder().encode('film')); } }), { status: 200, headers: answer.headers }); }, source);
+    const early = await Promise.race([slow.raw(film), new Promise(resolve => { setTimeout(resolve, 2000, null); })]);
+    assert.ok(early, 'the first bytes reach the page before the last ones are here');
+    const reader = early.body.getReader(); assert.equal(new TextDecoder().decode((await reader.read()).value), 'film');
+    body.enqueue(new TextEncoder().encode('-1')); body.close(); assert.equal(new TextDecoder().decode((await reader.read()).value), '-1'); await slow.stored();
+    slow.calls.length = 0; assert.equal(await (await slow.request(film)).text(), 'film-1'); assert.deepEqual(assetCalls(slow.calls), [], 'and it was stored');
+    const lists = swWorld(base, source); await lists.request('/ro/client/npcs/manifest.json');
+    assert.deepEqual(lists.calls.map(call => call.path), ['/ro/client/npcs/manifest.json'], 'a public list: one request, no table'); }
   // 頁面自己帶內容版本的網址（光影圖、天空、傷害數字：sha256 前 12 碼）：同時要兩次只抓一份，之後由本機給；不是表上這一版、或別的查詢字串照舊走網路。
   const PIC = '/ro/client/gfx-bake/hub.webp'; contents[PIC] = 'bake-bytes';
   const short = sha('bake-bytes').slice(0, 12), asked = world => world.calls.filter(call => call.path.startsWith(PIC));
@@ -659,8 +670,10 @@ const SW_MUTANTS = [
   ['scope widened', "if (url.origin !== self.location.origin || (url.search && !WITH_V.test(url.search)) || !SCOPE.test(url.pathname)) return;", "if (url.origin !== self.location.origin || url.search) return;"],
   ['POST intercepted', "if (request.method !== 'GET') return;", ''],
   ['hashed regex', 'const HASHED = /\\.[0-9a-f]{16}\\.[a-z0-9.]+$|', 'const HASHED = /\\.[0-9a-f]{99}\\.[a-z0-9.]+$|'],
-  ['audio not stored', 'if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).catch(() => {}));\n      return await fetch(request);', 'return await fetch(request);'],
-  ['stream fallback not stored', "else { release(); if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).catch(() => {})); }", 'else release();'],
+  ['audio not stored', 'if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).then(got => got.stored).catch(() => {}));\n      return await fetch(request);', 'return await fetch(request);'],
+  ['stream fallback not stored', "else { release(); if (AUDIO.test(pathname)) event.waitUntil(download(cache, pathname, v).then(got => got.stored).catch(() => {})); }", 'else release();'],
+  ['whole file before the first byte', 'void stored.then(finish); return response;', 'await stored; finish(); return response;'],
+  ['public list asks the table', "if (!hashed && !PRIVATE.test(pathname) && pathname.endsWith('.json')) return await fetch(request);", ''],
   ['stream not kept', "if (/^bytes=0-$/.test(request.headers.get('range').trim())) return await streamAndKeep(event, cache, pathname, v);", ''],
   ['stream kept unconfirmed', "&& !response.redirected && (v ? response.headers.get('x-asset-v') === v : true);\n    if (whole)", "&& true;\n    if (whole)"],
   ['partial 206 kept', 'Number(span[1]) + 1 === Number(span[2])', 'true'],
@@ -668,7 +681,7 @@ const SW_MUTANTS = [
   ['content-range kept', " headers.delete('content-range');", ''],
   ['?v= not taken', '(url.search && !WITH_V.test(url.search))', 'url.search'],
   ['?v= not compared', "!v?.startsWith(WITH_V.exec(url.search)?.[1] ?? '')", '!v'],
-  ['two at once: two downloads', '    filling.set(pathname, kept);\n    try {', '    try {'],
+  ['two at once: two downloads', 'filling.set(pathname, kept); event.waitUntil(kept);\n    const finish', 'event.waitUntil(kept);\n    const finish'],
   ['preload does not wait', 'if (pending) { await pending;', 'if (false) { await pending;'],
   ['rbl key case', ".replace(/[A-Z]/g, c => c.toLowerCase())", ''],
   ['redirect stored', 'response.status === 200 && !response.redirected', 'response.status === 200'],
