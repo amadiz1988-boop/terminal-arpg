@@ -1053,6 +1053,9 @@ button.hero-shut.hero-shut.hero-shut.hero-shut.is-alone { top: auto; right: 8px;
 .odin-chat-mic[data-on] { background: linear-gradient(#ff6b61, #d63a31); box-shadow: 0 0 0 6px rgb(255 107 97 / 35%); }
 @media (orientation: landscape) and (max-height: 560px) { .odin-chat { left: auto; right: calc(12px + env(safe-area-inset-right)); width: min(380px, 46%); transform: none; animation: none; } .odin-chat-log { min-height: 48px; max-height: 32dvh; } }
 @media (prefers-reduced-motion: reduce) { .odin-chat, .odin-chat-dots i, .odin-chat-log .npc span { animation: none; } }
+/* 第一次提示可以點居民（odin-greet-bar.mjs hint）：腳下一圈柔光、頭上小字，幾秒就收 */
+.odin-tap-hint { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; color: rgb(255 255 255 / 88%); font-size: 12px; line-height: 20px; text-indent: -24px; white-space: nowrap; text-shadow: 0 1px 3px rgb(0 0 0 / 70%); }
+.odin-tap-hint::before { content: ""; position: absolute; left: -26px; top: -10px; width: 52px; height: 20px; border-radius: 50%; background: radial-gradient(closest-side, transparent 45%, rgb(255 246 214 / 62%) 72%, transparent); }
 @keyframes odin-greet-in { from { opacity: 0; transform: translate(-50%, 10px); } }
 @media (orientation: landscape) and (max-height: 560px) { .odin-greet { bottom: calc(var(--bottom-reserve, 0px) + 20px); } }
 @media (prefers-reduced-motion: reduce) { .odin-greet { animation: none; } }

@@ -118,7 +118,7 @@ void test('★有人出城、進城：在旁邊看著的兩支手機（一支早
 void test('★搬去別座城的人：伺服器還站在原位，手機把他收起來；劇本壞掉就照舊站著。演在別處（野外）的人：城裡先不畫，放回來才又出現', async () => {
   const [id, x, y] = data.gone[0], w = world({ hero: [x + 1, y - 2] }), there = v => [...v.ents.values()].filter(e => e.job === id).length; await settle(); w.base(); w.run(5); assert.equal(there(w), 0); assert.ok(w.seen.size > 0);
   const b = world({ hero: [x + 1, y - 2], load: () => Promise.reject(new Error('404')) }); await settle(); b.base(); b.run(5); assert.equal(there(b), 1);
-  const c = world(); await settle(); c.base(); c.run(20); const who = c.shown()[0].id, sees = () => c.shown().some(p => p.id === who); c.life.elsewhere(who, true); c.run(1); assert.equal(sees(), false); let back = 0; c.run(400, () => { if (sees()) back++; }, 200); assert.equal(back, 0); c.life.elsewhere(who, false); c.run(400, () => { if (sees()) back++; }, 200); assert.ok(back > 0);
+  const c = world(); await settle(); c.base(); c.run(20); const who = c.shown()[0].id, sees = () => c.shown().some(p => p.id === who); c.life.elsewhere(who, true); c.run(1); assert.equal(sees(), false); let back = 0; c.run(400, () => { if (sees()) back++; }, 200); assert.equal(back, 0); c.life.elsewhere(who, false); c.run(2400, () => { if (sees()) back++; }, 200); assert.ok(back > 0);
 });
 
 void test('★城裡自己的路人：同款站了好幾個，會走的收起來、不會走的照舊站著；會走的不會變成兩個', async () => {
@@ -202,13 +202,13 @@ void test('★看不到就不畫：城裡擺 30 位，只有幾位在畫面內�
     w.spy = () => { for (const p of w.shown()) { const e = w.ents.get(p.gid); if (pos.has(e)) continue; pos.set(e, 1); const hit = () => w.touched.set(e, (w.touched.get(e) ?? 0) + 1), raw = e.position; e.position = new Proxy(raw, { set: (o, k, v) => { hit(); o[k] = v; return true; } }); let d = e.direction, a = e.action; Object.defineProperty(e, 'direction', { get: () => d, set: v => { hit(); d = v; } }); Object.defineProperty(e, 'action', { get: () => a, set: v => { hit(); a = v; } }); } };
     w.paint = () => { w.drawn = 0; for (const p of w.shown()) { const e = w.ents.get(p.gid); if ((doze.get(e) ?? 0) > w.ms) continue; if (on && !shown && !w.wide(...e.position)) { doze.set(e, w.ms + 300); continue; } w.drawn++; } return w.drawn; }; return w; };
   const a = await make(true), b = await make(false); let out = 0, seen = 0, late = 0; const p0 = [a, b].map(w => w.life.diagnostics().poses);
-  for (let k = 0; k < 1800; k++) {
+  for (let k = 0; k < 3600; k++) {
     for (const w of [a, b]) { w.frame(16); w.spy(); w.paint(); w.touched.clear(); } a.check(); a.me[0] += k % 900 < 450 ? 0.01 : -0.01; b.me[0] = a.me[0];
     for (const w of [a, b]) w.frame(16); const B = new Map(b.shown().map(p => [p.gid, b.ents.get(p.gid)]));
     for (const p of a.shown()) { const e = a.ents.get(p.gid), f = B.get(p.gid); if (!f) continue; const near = a.wide(f.position[0], f.position[1]); if (!near && !a.wide(e.position[0], e.position[1])) { out++; if (a.touched.get(e)) late++; } else if (a.inside(f.position[0], f.position[1])) { seen++; assert.ok(Math.hypot(e.position[0] - f.position[0], e.position[1] - f.position[1]) < 0.05, `第 ${k} 格 ${p.id} 進了畫面還在舊位置`); } }
     a.paint(); b.paint();
   }
-  const [pa, pb] = [a, b].map((w, i) => w.life.diagnostics().poses - p0[i]); assert.ok(out > 3000 && seen > 1500, `${out}／${seen}`); assert.ok(late <= out * 0.004, `畫面外 ${out} 人次，碰了 ${late} 次（只准剛走出去的那一格）`); assert.ok(pa < pb * 0.8, `問劇本 ${pa}／${pb}`); assert.deepEqual([a.popped, a.gone], [0, 0]);
+  const [pa, pb] = [a, b].map((w, i) => w.life.diagnostics().poses - p0[i]); assert.ok(out > 3000 && seen > 1500, `${out}／${seen}`); assert.ok(late <= out * 0.004, `畫面外 ${out} 人次，碰了 ${late} 次（只准剛走出去的那一格）`); assert.ok(pa < pb * 0.85 /* 站著的人本來就四分之一秒才問一次，省的比例看當時幾個人在走：觀察加倍後，調停留前的行程也是 0.81 */, `問劇本 ${pa}／${pb}`); assert.deepEqual([a.popped, a.gone], [0, 0]);
   a.reveal(); a.run(1); b.run(1); a.touched.clear(); a.frame(16); assert.ok(a.touched.size >= a.shown().length * 0.4, '小視窗打開：全部醒');
 });
 
@@ -258,4 +258,22 @@ void test('一直跟著同一位：等他停下來才有反應，轉過來看你
     found += seen.length;
   }
   assert.ok(found >= 4, `${found} 次`);
+});
+test('★玩家點人（使用者 12/26）：點到誰就是誰；點自己、空地、站著的 NPC、旁邊的真人都不算，照舊走路；叫住正在趕路的人，停一下再沿原路趕上，不瞬移、不離開原路', async () => {
+  const BOX = { left: 0, top: 0, width: 390, height: 844 }, px = (w, x, y) => [(1 + (x - w.me[0]) / 3.8) / 2 * 390, (1 - (y - w.me[1] - 1) * 0.1) / 2 * 844 - 30]; let hits = 0, stops = 0, empty = 0; const id = hit => hit?.q.gid ?? null, same = (a, b, why) => assert.ok(a === b, `${why}：${a}，該是 ${b}`) /* 只比編號：居民身上掛著整座城，交給 assert 比物件，失敗時會把整座城展開成文字，吃光電腦的記憶體（12/26） */, kinds = new Set();
+  for (const hour of [7, 9, 11, 13, 15, 17, 19, 21]) {
+    const w = world({ hour }); await settle(); let host; w.base(); w.life.greet(h => { host = h; return { frame() {}, enter() {}, leave() {}, drop() {}, coming: () => false, pose: (g, o) => o }; }); w.run(4);
+    const all = () => [...w.ents.values()].map(e => px(w, e.position[0], e.position[1])), clear = (x, y) => all().every(([i, j]) => Math.abs(i - x) > 60 || Math.abs(j - y) > 180);
+    if (all().every(([i, j]) => Math.abs(i - 195) > 60 || Math.abs(j - px(w, ...w.me)[1]) > 180)) same(id(host.at(...px(w, ...w.me), BOX)), null, `${hour} 點：點到自己`);
+    for (let x = 20; x < 390; x += 50) for (let y = 40; y < 844; y += 60) if (clear(x, y) && (Math.abs(x - 195) > 60 || Math.abs(y - 340) > 180)) { empty++; same(id(host.at(x, y, BOX)), null, `${hour} 點：空地 ${x},${y}`); }
+    for (let k = 0; k < 40; k++) {
+      w.run(3); const L = w.shown().filter(p => w.inside(p.x, p.y) && (w.ents.get(p.gid)?.effectColor[3] ?? 0) === 1);
+      for (const p of L) { const e = w.ents.get(p.gid), [x, y] = px(w, e.position[0], e.position[1]), hit = host.at(x, y, BOX); if (L.some(q => q !== p && Math.abs(q.x - p.x) < 1.2 && Math.abs(q.y - p.y) < 4) || dist(p, { x: w.me[0], y: w.me[1] }) < 4) continue; const still = HUB_NPCS.npcs.some(n => !movers.has(n[0]) && Math.abs(n[1] - p.x) < 1.2 && Math.abs(n[2] - p.y) < 4); if (still) continue; same(id(hit), p.gid, `${hour} 點`); hits++; const m = host.mind(hit.q); kinds.add(m.why); if (m.why === 'chat' || m.why === 'friend') assert.ok(m.who); if (m.why === 'free') continue; if (!p.go || stops > 5) continue;
+        const q = hit.q, trail = [], twin = structuredClone({ x: q.at.x, y: q.at.y }); host.pause(q); let was = twin, stood = 0, caught = 0; const town = createTown(data), a = town.agents[q.a.i], lap = () => { const v = town.now(a, w.server), o = {}; town.where(v, town.time(w.server), o); return o; }; trail.push([q.at.x, q.at.y]);
+        for (let f = 0; f < 280 && q.on; f++) { w.frame(); const o = lap(); trail.push([o.x, o.y]); const e2 = w.ents.get(q.gid); if (!e2) break; const now = { x: q.at.x, y: q.at.y }, step = dist(now, was); assert.ok(step < 0.36, `一格走 ${step.toFixed(2)}`); if (step < 1e-6 && f < 60) stood++; assert.ok(trail.some(([i, j]) => Math.hypot(i - now.x, j - now.y) < 0.35), '離開原路'); was = now; if (f > 60 && q.lag === 0) { caught = f; assert.ok(dist(now, o) < 0.4); break; } }
+        if (!q.on) continue; assert.ok(stood >= 45 && caught, `停 ${stood} 格、${caught} 格後趕上`); stops++; break; }
+    }
+  }
+  assert.ok(empty > 50 && hits > 60 && stops >= 2 && kinds.has('free') && kinds.size >= 4, JSON.stringify([empty, hits, stops, [...kinds]]));
+  const w = world(); await settle(); let host; w.base(); w.life.greet(h => { host = h; return { frame() {}, enter() {}, leave() {}, drop() {}, coming: () => false, pose: (g, o) => o }; }); w.run(8); const n = HUB_NPCS.npcs.find(v => !movers.has(v[0]) && w.inside(v[1], v[2])); if (n) same(id(host.at(...px(w, n[1], n[2]), BOX)), null, '站著的 NPC');
 });

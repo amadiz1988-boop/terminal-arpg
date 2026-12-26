@@ -80,7 +80,7 @@ void test('★每天一行：次數、句數、語音、金額算到每個人；
 void test('★餘額用完（402）：聊天不中斷，記一筆 outOfBalance；總結的平均、中位、最高', async () => {
   const w = await rig({ answer: n => n === 1 ? { reply: '嗨', mood: 'calm' } : { http: 402 } }); await w.open(); await w.say('嗨'); assert.equal(w.last().text, people[0].say.fallback[0]); assert.deepEqual([w.chat.stats().outOfBalance, w.chat.stats().fails], [1, 1]); w.end();
   const p = twd => ({ chats: 1, lines: 4, voices: 0, twd }), s = summary({ day: '2026-12-25', twd: 1.5, calls: 9, fails: 0, outOfBalance: 0, npcs: {}, people: { 1: p(0.1), 2: p(0.2), 3: p(0.3), 4: p(0.8) } }); assert.deepEqual([s.avgTwd, s.midTwd, s.maxTwd, s.avgLines], [0.35, 0.25, 0.8, 4]);
-  assert.deepEqual(restore({ day: '2026-12-25', twd: 1, people: { 7: 3 } }).people[7], { chats: 3, lines: 0, voices: 0, twd: 0 }); assert.equal(restore({ day: 'x', twd: 1, people: {} }), null);
+  assert.deepEqual(restore({ day: '2026-12-25', twd: 1, people: { 7: 3 } }).people[7], { chats: 3, lines: 0, voices: 0, twd: 0, asks: 0, askLines: 0, askTwd: 0 }); assert.equal(restore({ day: 'x', twd: 1, people: {} }), null);
   const { line } = await import('./npc-chat-report.mjs'); const text = line({ ...s, top: [[19009, 3]], outOfBalance: 2, backup: { balance: 7 }, balance: [['USD', 1.5]] }, new Map([[19009, '伊絲萍']])); assert.match(text, /12-25/); assert.match(text, /伊絲萍/); assert.match(text, /餘額用完 2 次/); assert.match(text, /備用對話 餘額用完 7 句/); assert.match(text, /1\.50 美元/); assert.match(line(summary({ day: '2026-12-26', twd: 0, calls: 0, fails: 0, outOfBalance: 0, npcs: {}, people: {} }), new Map()), /沒有人聊/);
 });
 // ---- 備用對話 ----

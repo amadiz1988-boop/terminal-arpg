@@ -115,7 +115,7 @@ const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is
 // 開著時搖桿與 WASD 是空拍機的連續向量（螢幕右、下，長度 ≤ 1），Space 上升、Shift 下降、Esc 回到角色；不送任何角色指令、點地不走、不出進入卡。
 // 原廠 JoystickCharacterControl.js:24-45 只把搖桿換成 8 方向走路；空拍機沒有原廠對應，手勢判定照用這裡原有的。
 export function createOdinExplore({ drone = () => null, doc = globalThis.document, win, charId, viewerToken, mapName = code => code, camera = () => 0, arm = () => {}, look = () => {}, zoom = () => {}, nav = () => doc.getElementById('gameNavigation'),
-  notify = () => {}, commands = null, post = defaultPost, storage = null, now = () => performance.now(), pick = () => null, mark = () => {}, wipe = () => false, rub = () => {} }) {
+  notify = () => {}, commands = null, post = defaultPost, storage = null, now = () => performance.now(), person = () => false, pick = () => null, mark = () => {}, wipe = () => false, rub = () => {} }) {
   const view = doc.defaultView;
   const layer = doc.createElement('div');
   layer.className = 'odin-explore'; layer.hidden = true; layer.innerHTML = MARKUP;
@@ -218,6 +218,7 @@ export function createOdinExplore({ drone = () => null, doc = globalThis.documen
   function tap(x, y) {
     if (pad()) return; // 空拍機：點地不叫人物走
     if (!shown || pointer !== null || keys.size) return;
+    if (person(x, y)) return; // 點到居民：跟他說話，不走過去
     const cell = pick(x, y);
     if (!Number.isSafeInteger(cell?.x) || !Number.isSafeInteger(cell?.y) || cell.x < 0 || cell.y < 0 || cell.x > 1023 || cell.y > 1023) return;
     tapId = post1({ action: 'explore_move', x: cell.x, y: cell.y }, tapFailed);
