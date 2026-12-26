@@ -316,7 +316,7 @@ const PRELOAD_BAD = {
   mapFilesWrongOrder: [swap(PRELOAD, "['.rsw', '.gat', '.gnd']", "['.gnd', '.gat', '.rsw']"), listRules],
   mapFilesCaseSensitive: [swap(PRELOAD, 'path.toLowerCase().endsWith(ext)', 'path.endsWith(ext)'), listRules],
   restNotLast: [swap(PRELOAD, '.findIndex(ext => path.toLowerCase().endsWith(ext)) >>> 0', '.findIndex(ext => path.toLowerCase().endsWith(ext))'), listRules],
-  servicesBeforeMap: [swap(PRELOAD, "  if (entered && services) try { for (const url of await services()) add(url, null, 'service'); } catch { /* a service module that did not load: its film loads when it opens */ }\n", '').replace("  if (map) try {\n", "  if (entered && services) try { for (const url of await services()) add(url, null, 'service'); } catch { /* x */ }\n  if (map) try {\n"), listRules],
+  servicesBeforeMap: [swap(PRELOAD, "  if (entered && services) try { for (const url of await services()) add(url, null, 'service'); } catch { /* a service module that did not load: its film loads when it opens */ }\n", '').replace("  for (const file of await mapFiles)", "  if (entered && services) try { for (const url of await services()) add(url, null, 'service'); } catch { /* x */ }\n  for (const file of await mapFiles)"), listRules],
   servicesWithoutLogin: [swap(PRELOAD, 'if (entered && services) try {', 'if (services) try {'), listRules],
   servicesThrow: [swap(PRELOAD, "add(url, null, 'service'); } catch { /* a service module that did not load: its film loads when it opens */ }", "add(url, null, 'service'); } finally { /* x */ }"), listRules],
   serviceFilmFirst: [swap(PRELOAD, '.flatMap(film => [film.poster, film.src])', '.flatMap(film => [film.src, film.poster])'), serviceRules],
@@ -427,7 +427,7 @@ const follows = ({ at, set }) => (async () => {
   seen = await at(4000); assert.ok(seen.pct >= was && seen.pct <= 40, `百分比只升不降：${seen.pct}`); assert.deepEqual([seen.gone, seen.out, seen.full], [false, false, false], '沒抓完：過了原本的 2.5 秒也留著');
   await set({ loaded: 1000, total: 1000, sized: true, done: true });
   seen = await at(4200); assert.ok(seen.pct > 45 && seen.pct < 95, `抓完後順順走到底，不跳：${seen.pct}`);
-  seen = await at(4520); assert.deepEqual([seen.pct, seen.out], [100, false], '0.5 秒內到 100%');
+  seen = await at(4520); assert.deepEqual([seen.pct, seen.out, seen.full], [100, false, false], '0.5 秒內到 100%；最後一格還在飛，logo 還不換');
   seen = await at(4700); assert.deepEqual([seen.gone, seen.out, seen.pct], [false, false, 100], '100% 停約 0.3 秒，看得到');
   seen = await at(5050); assert.ok(seen.gone || (seen.full && seen.out), `抓完：換完整 logo 後淡出 ${JSON.stringify(seen)}`); assert.equal((await at(5700)).gone, true, '淡出後移除');
 })();
@@ -484,7 +484,7 @@ const SPLASH_BAD = {
   fullBeforeDone: [swap(SPLASH, 'if(pv.done)real=1;else real=Math.min(real,.99);', 'if(n>=T||pv.sized)real=1;'), 0],
   neverSaysSlow: [swap(SPLASH, 'SLOW=4000,', 'SLOW=40000,'), 1],
   seatsAllAtOnce: [swap(SPLASH, 'while(nr<NS&&shown>=(nr+1)/NS)', 'while(nr<NS&&shown>0)'), 0],
-  pctFalls: [swap(SPLASH, 'if(pn>pct){pct=pn;', '{pct=pn;'), 0],
+  pctFalls: [swap(swap(SPLASH, 'if(pn>pct){pct=pn;', '{pct=pn;'), 'real+=(1-real)*Math.min(1,(n-seen)/(T-seen));moved=now}', 'moved=now}real=T?n/T:0;'), 0],
   pctForEmptyList: [swap(SPLASH, 'if(!pv||(pv.done&&!(pv.total>0)&&pct<0))', 'if(!pv)'), 3],
   logoBeforeFull: [swap(SPLASH, 'if(!full&&nr>=NS&&t>=SE1+260&&t>=last+DUR+100)', 'if(!full&&t>=SE1+260)'), 0],
   logoTooEarly: [swap(SPLASH, 'if(!full&&nr>=NS&&t>=SE1+260&&t>=last+DUR+100)', 'if(!full&&nr>=NS&&t>=last+DUR+100)'), 2],
