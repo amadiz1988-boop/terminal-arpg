@@ -34,6 +34,15 @@ export function heightAt(set, x, z) { // 長浪在這一點多高（還沒乘迎
   for (const { w, g } of set) { if (w[3] < 0.001) continue; const q = px * w[0] + pz * w[1] - w[2], m = 0.62 + 0.38 * Math.cos(px * g[0] + pz * g[1] - g[2]); h += w[3] * m * (Math.exp(sharp * (Math.cos(q + lean * (1 - Math.cos(q))) - 1)) - base) / (1 - base); }
   return h;
 }
+// ---- 拍牆的浪撞上以後，白沫怎麼散：64×64 的小表（海面著色器 uLut）。橫＝離牆幾格（0～8）、直＝這一波過了幾成；四格＝這一波的白沫、上一波的白沫、這一波攪白的水、上一波攪白的水。period 幾秒一波。撞上那一刻貼著牆一片白，往外推到兩格多，牆邊先清，過兩波剛好收乾淨（換下一波時接得起來）
+export function lapTable(period, n = 64) {
+  const out = new Uint8Array(n * n * 4), age = (x, i) => (x + i) * period;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (let i = 0; i < 2; i++) {
+    const near = x / (n - 1) * 8, q = y / (n - 1), a = age(q, i), go = 1 - Math.exp(-0.95 * a), R = 0.3 + 2.2 * go, end = clamp01(2.4 - 1.2 * (q + i)), hollow = 1 - 0.55 * clamp01(a / 2) * (1 - smooth(0, 0.7 * R, near)), at = (y * n + x) * 4;
+    out[at + i] = 255 * (1 - smooth(0.4 * R, R + 0.25, near)) * Math.exp(-0.36 * a) * clamp01(a * 5) * hollow * end; out[at + 2 + i] = 255 * (1 - smooth(0.15 * R, 1.25 * R + 0.8, near)) * Math.exp(-0.24 * a) * clamp01(a * 4) * end;
+  }
+  return out;
+}
 // ---- 船：跟著船底那片浪起伏（短浪被船身蓋掉，所以取五點平均）；船很重，慢慢跟。綁著碼頭的一側動得少、不往碼頭那邊移
 // heave、roll、pitch：[甲板走得上去的, 走不上去的] 最多升降幾格、左右搖幾度、前後幾度；s 多久跟上（一來一回和浪一樣 8～10 秒，不會抖）；hold 綁著的船左右搖的軸往碼頭那側移幾成半寬；sink 海況大時整艘低多少（免得露出船底）；plank、low 登船板多長、從多高以下算登船板
 export const BOAT = Object.freeze({ heave: [1.6, 3.4], roll: [5, 8], pitch: [2.2, 4], s: 0.7, hold: 0.45, sink: 0.4, plank: 3.8, low: 7 });
