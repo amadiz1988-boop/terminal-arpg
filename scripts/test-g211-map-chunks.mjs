@@ -24,7 +24,8 @@ import { GAP, keepOrder, tiesOf } from './odin-map-ties.mjs';
 const DASH = join(import.meta.dirname, '..', 'ops/ro-stack/dashboard'), url = f => pathToFileURL(join(DASH, f)).href, read = f => readFileSync(join(DASH, f), 'utf8');
 const ANIM = read('vendor/rbl/Renderer/Map/AnimatedModels.js'), SRC = { chunks: read('odin-map-chunks.mjs'), stacks: read('odin-map-stacks.mjs'), anim: chunkFill('Renderer/Map/AnimatedModels.js', ANIM) }, { mat4 } = glMatrix;
 let seq = 0; const dataUrl = code => `data:text/javascript;base64,${Buffer.from(`${code}\n// ${seq++}`).toString('base64')}`;
-async function load(src = SRC) { const stacks = dataUrl(src.stacks); return { ...await import(stacks), ...await import(dataUrl(src.chunks.replace("'./odin-map-stacks.mjs'", `'${stacks}'`))), stacksUrl: stacks, animSource: src.anim, chunksSource: src.chunks.replace("'./odin-map-stacks.mjs'", `'${stacks}'`) }; }
+const link = (code, stacks) => code.replace("'./odin-map-stacks.mjs'", `'${stacks}'`).replace(/'\.\/(odin-fresh-\w+\.mjs)'/g, (_, f) => `'${url(f)}'`); // 當成網址載入時沒有「同一個資料夾」：相對路徑換成完整的
+async function load(src = SRC) { const stacks = dataUrl(src.stacks), chunks = link(src.chunks, stacks); return { ...await import(stacks), ...await import(dataUrl(chunks)), stacksUrl: stacks, animSource: src.anim, chunksSource: chunks }; }
 
 // ---- 共用：一次載圖（照 Worker 送出的順序），留著原本那份對答案
 function townOf(m) {

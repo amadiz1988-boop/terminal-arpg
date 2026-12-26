@@ -36,7 +36,7 @@ const { uBank, uPlus, uLand, uShotZ, uBedLit, uPhoto } = FRESH_UNIT, TORCH = 47,
 export function createFresh({ gl, glState, land, atlas = () => null, Models, torches = () => null, fetch, link, canvas, aside }) {
   const W = new Float32Array(4), T = new Float32Array(TORCHES * 4);
   const F = new Float32Array(FRESH_N * 4), B = new Float32Array(16), K = new Float32Array(12), put = (a, i, x, y, z, w) => { a[i * 4] = x; a[i * 4 + 1] = y; a[i * 4 + 2] = z; a[i * 4 + 3] = w; };
-  const grab = look => Promise.all([FRESH_PACK, look?.net ? CAUSTIC : null].map(e => e && fetchWater(e, takesAstc(gl), { fetch }))).catch(error => ({ error }));
+  const grab = look => Promise.all([FRESH_PACK, look?.net ? CAUSTIC : null].map(async e => e && fetchWater(e, takesAstc(gl), { fetch }))).catch(error => ({ error }));
   function load(m, early, mine, fail) { // 素材與程式一起要；頂點隨地圖來（keep）
     const { look } = m.at, make = (key, code) => m.pending.push(m.seas[key] = link(code)), got = m.asked = early ?? grab(look); m.pending.push(m.mirror = link(look.room ? roomCode() : mirrorCode(SKY_SHADERS))); make('land', landCode()); make('bank', bankCode(look.room)); make('bed', bedCode()); make('glow', glowCode()); make('dry', freshCode(look, 0)); if (!look.room) make('wet', freshCode(look, 1)); make('legs', legsCode());
     void got.then(packs => (packs.error ? grab(look) : packs)).then(packs => { if (!mine(got)) return; if (packs.error) fail(packs.error); else m.queue = [...Object.entries(SHEETS).map(([sheet, unit]) => [packs[0], sheet, unit]), ...(look.net ? [[packs[1], 'caustic', CAUSTIC.unit]] : [])]; });
@@ -84,12 +84,12 @@ export function createFresh({ gl, glState, land, atlas = () => null, Models, tor
   // 水底（原廠地面剛畫完，第 0 格還是它的拼圖）。shot：海面那一套剛補拍了一張照片（鏡頭附近 128 格見方的地面，1.5 秒一次）的範圍，沒拍＝null。拍了 → 把日光關掉再拍一張（只剩光照圖疊上去的色光），扣掉它、除掉貼圖的顏色，剩下的就是光
   function floor(m, U, shot, cold = null) { // cold：暖機，只畫那一支
     const f = m.still, { bed, glow } = m.seas, { program } = glState, blend = glState.on[gl.BLEND], cull = glState.on[gl.CULL_FACE], arm = (e, at) => { gl.useProgram(e.p); gl.uniform4fv(e.u.U, U); if (e.u.uF) gl.uniform4fv(e.u.uF, F); gl.uniform4fv(e.u.uK, K); gl.uniformMatrix4fv(e.u.uAt, false, at); gl.bindVertexArray(f.vao); }; put(K, 1, m.shot.x || 0, m.shot.z || 0, 1 / PHOTO, REFR);
-    if (cold === glow) return void aside(f.lampFb, PHOTO, 0, () => { arm(glow, flat([0, 0, 1, 1])); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); });
+    if (cold === glow) { aside(f.lampFb, PHOTO, 0, () => { arm(glow, flat([0, 0, 1, 1])); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); }); return; }
     if (shot) { aside(f.plusFb, PHOTO, m.shot.n > 3 ? 0.35 : 0, () => land(...topDown(shot), f.normal, { ...f.fog, use: false }, { ...f.light, ambient: DARK, diffuse: DARK })); gl.activeTexture(gl.TEXTURE0 + uPlus); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0); aside(f.lampFb, PHOTO, 0, () => { gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]); arm(glow, flat(shot)); gl.drawArrays(gl.TRIANGLES, 0, f.count); }); gl.activeTexture(gl.TEXTURE0 + uBedLit); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0); f.lit = true; }
     if (blend) gl.disable(gl.BLEND); if (cull) gl.disable(gl.CULL_FACE); arm(bed, U.subarray(0, 16)); if (cold) gl.drawArrays(gl.TRIANGLES, 0, 3); else if (f.chunks) f.chunks.draw(gl, f.chunks.pick(gl, m.view, m.proj)); else gl.drawArrays(gl.TRIANGLES, 0, f.count); gl.bindVertexArray(null); gl.useProgram(program); if (blend) gl.enable(gl.BLEND); if (cull) gl.enable(gl.CULL_FACE);
   }
   function paint(m, e, U, deep, over, done) { // 和原廠水面同一份切塊；寫深度：站在水裡的人、景深都照水面算
-    if (e === m.seas.land || e === m.seas.bank) return mirror(m, U); if (e === m.seas.bed || e === m.seas.glow) return floor(m, U, null, e); if (e === m.seas.legs) return void wade(m, U, true); // 暖機：黑幕後面先把岸上拍好
+    if (e === m.seas.land || e === m.seas.bank) return mirror(m, U); if (e === m.seas.bed || e === m.seas.glow) return floor(m, U, null, e); if (e === m.seas.legs) return wade(m, U, true); // 暖機：黑幕後面先把岸上拍好
     const f = m.still, was = glState.program, cull = glState.on[gl.CULL_FACE]; gl.useProgram(e.p); gl.uniform4fv(e.u.U, U); gl.uniform4fv(e.u.uF, F); over(); gl.depthMask(deep); if (cull) gl.disable(gl.CULL_FACE); gl.bindVertexArray(f.vao);
     if (f.chunks) f.chunks.draw(gl, f.chunks.pick(gl, m.view, m.proj)); else gl.drawArrays(gl.TRIANGLES, 0, f.count); wade(m, U); done(was); if (cull) gl.enable(gl.CULL_FACE);
   }

@@ -117,7 +117,7 @@ export function cutPosted(msg, sea = null) { // sea：這張圖開著海面（{ 
   else if (msg?.type === 'MAP_GROUND') {
     const still = sea?.fresh && d.waterVertCount ? freshMesh(d, sea.fresh) : null, hide = still?.hide; legs = still && sunken(still.pool, d.mesh); if (still) delete still.hide; if (still) delete still.pool; // 河湖池：水面與水底的頂點
     if (d.index?.length) { d.chunks = cutMap(d.mesh, 12, d.index, [d.index.length], 6, CHUNK.ground); if (d.tileColor) d.chunks.clear = clearRuns(d, d.chunks.runs); if (sea) d.chunks.sea = sortSea(d, d.chunks, sea.fresh ? { ...sea, level: still?.level ?? -1e4, hide } : sea); d.index = null; }
-    if (d.waterVertCount) { d.waterChunks = cutMap(d.waterMesh, 5, null, [d.waterVertCount], 6, CHUNK.ground); const { box } = d.waterChunks; for (let o = 0; o < box.length; o += 6) { box[o + 1] -= wave; box[o + 4] += wave + (still?.deepest ?? 0); } if (still) Object.assign(d.waterChunks, still); } // 浪：Water.vs 上下最多一個浪高；河湖池的水底用同一份切塊
+    if (d.waterVertCount) { d.waterChunks = cutMap(d.waterMesh, 5, null, [d.waterVertCount], 6, CHUNK.ground); const { box } = d.waterChunks; for (let o = 0; o < box.length; o += 6) { box[o + 1] -= wave; box[o + 4] += wave; box[o + 4] += still?.deepest ?? 0; } if (still) Object.assign(d.waterChunks, still); } // 浪：Water.vs 上下最多一個浪高；河湖池的水底用同一份切塊
   } else if (msg?.type === 'MAP_MODELS' && d.index?.length) { d.chunks = cutMap(d.buffer, 9, d.index, d.infos.map(i => i.vertOffset + i.vertCount), 3, CHUNK.model); swayBoxes(d.chunks.box, low); if (sea?.boat) rockBoxes(d, sea.boat); codeTexture(d.vertices, d.infos); for (const i of d.infos) if (TIED.has(String(i.filename).split('\\').pop().toLowerCase())) i.thin = true; d.index = null; }
 }
 

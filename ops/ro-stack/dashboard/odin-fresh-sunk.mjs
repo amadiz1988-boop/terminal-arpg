@@ -8,9 +8,9 @@ const MOST = 20000, OPEN = 8; // 最多幾個點（547 KB；超過就先不要�
 // 回傳一個函式：模型那一包到了再叫（{ buffer 每角 9 個數, infos }，沒有＝只有岸壁），得到 { data, count }，一面都沒有＝null
 export function sunken({ level, W, H, has, deep, see }, mesh) {
   const out = [], wet = (x, z) => { const i = Math.floor(x / 2), j = Math.floor(z / 2); return i >= 0 && j >= 0 && i < W && j < H && has[i + j * W] === 1 ? i + j * W : -1; };
-  const bed = (x, z) => { // 這個位置的河床在水下幾格：四個角內插；不在水裡的（貼著岸的牆、柱子的邊）照旁邊最深的那一片
+  const bed = (x, z) => { // 這個位置的河床在水下幾格：四個角內插；不在水裡的（貼著岸的牆、柱子的邊、池子的轉角）照旁邊最深的那一片
     const c = wet(x, z); if (c >= 0) { const u = x / 2 - Math.floor(x / 2), v = z / 2 - Math.floor(z / 2), q = c * 4; return (deep[q] * (1 - u) + deep[q + 1] * u) * (1 - v) + (deep[q + 2] * (1 - u) + deep[q + 3] * u) * v; }
-    let most = -OPEN; for (const [a, b] of [[-0.1, 0], [0.1, 0], [0, -0.1], [0, 0.1], [-2, 0], [2, 0], [0, -2], [0, 2]]) { const k = wet(x + a, z + b); if (k >= 0) most = Math.max(most, deep[k * 4], deep[k * 4 + 1], deep[k * 4 + 2], deep[k * 4 + 3]); if (most > 0 && Math.abs(a + b) < 1) break; } return most;
+    let most = -OPEN; for (const [a, b] of [[-0.1, 0], [0.1, 0], [0, -0.1], [0, 0.1], [-0.1, -0.1], [0.1, -0.1], [-0.1, 0.1], [0.1, 0.1], [-2, 0], [2, 0], [0, -2], [0, 2]]) { const k = wet(x + a, z + b); if (k >= 0) most = Math.max(most, deep[k * 4], deep[k * 4 + 1], deep[k * 4 + 2], deep[k * 4 + 3]); if (most > 0 && Math.abs(a + b) < 1) break; } return most;
   };
   const near = (x0, z0, x1, z1) => { let most = -1; for (let j = Math.max(0, Math.floor((z0 - 0.05) / 2)); j <= Math.min(H - 1, Math.floor((z1 + 0.05) / 2)); j++) for (let i = Math.max(0, Math.floor((x0 - 0.05) / 2)); i <= Math.min(W - 1, Math.floor((x1 + 0.05) / 2)); i++) { const c = i + j * W; if (has[c]) for (let k = 0; k < 4; k++) most = Math.max(most, deep[c * 4 + k]); } return most; }; // 碰得到的水最深幾格
   const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
