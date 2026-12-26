@@ -115,11 +115,19 @@ export const MODEL_SWAPS = Object.freeze([
 ]);
 export const modelFill = code => `${chunksImport}import { createStacks as g8lCreateStacks } from '../../../../odin-map-stacks.mjs';\nimport { takeTextures as g8lTakeTextures } from '../../../../odin-map-textures.mjs';\nimport G8lCamera from '../Camera.js';\nconst g8lTexture = b => (_objects[b].complete ? _objects[b].texture : null);\n${swapped('Renderer/Map/Models.js', MODEL_SWAPS, code)}`;
 export const modelUpload = swapPlugin('g8l-models', 'Renderer/Map/Models.js', modelFill);
+const FLOOR_FS = `vec3 axis = normalize(uOccluderFadeFocus - uOccluderFadeEye), rel = worldPos - uOccluderFadeFocus, up = vec3(0.0, -1.0, 0.0) + axis * axis.y;
+	float above = dot(rel, up) / max(length(up), 0.01);
+	float level = smoothstep(0.5, 0.7, abs(normalize(cross(dFdx(worldPos), dFdy(worldPos))).y));
+	float under = max(level * max((1.0 - smoothstep(-0.6, -0.3, above)) * smoothstep(-6.0, -5.0, rel.y), smoothstep(-0.4, -0.2, rel.y)), smoothstep(-0.2, 0.0, rel.y));
+	return radial * along * (1.0 - under) * uOccluderFadeStrength;`.replaceAll('\n', '\\n').replaceAll('\t', '\\t');
 // FPS-8 第二段：模型著色器從貼圖疊裡讀（odin-map-stacks.mjs）。畫面增強的注入錨點（odin-gfx-glsl.mjs injectModels、injectModelsVs）都沒動
 export const MODEL_GLSL_SWAPS = Object.freeze({
   'Renderer/Effects/Shaders/GLSL/Models.vs.raw.js': [[/out float vAlpha;/, 'out float vAlpha; out vec2 vG8lTex; uniform highp sampler2D uG8lTable;'], [/vAlpha          = aAlpha;/, STACK_VS]],
   'Renderer/Effects/Shaders/GLSL/Models.fs.raw.js': [[/uniform sampler2D uDiffuse;/, `uniform sampler2D uDiffuse; ${STACK_FS} ${CUT_FS}`], [/texture\( uDiffuse,  vTextureCoord\.st \)/, 'g8lCut(g8lTexture(vTextureCoord.st))']],
   'Renderer/Map/AnimatedModels.fs.raw.js': [[/uniform sampler2D uDiffuse;/, `uniform sampler2D uDiffuse; ${CUT_FS}`], [/texture\(uDiffuse, vTextureCoord\.st\)/, 'g8lCut(texture(uDiffuse, vTextureCoord.st))']],
+  // 遮蔽淡化不淡腳下的面（使用者 12/26 回報：站在艾爾貝塔的船上，甲板透出海）：原廠問「有沒有擋到」時避開地板（模式 4），真的淡化時沒有，繩索一擋，半徑 5 格內的甲板跟著淡。
+  // 畫面上落在焦點（平常是腳底）以下的東西不可能遮到人：朝上的面（甲板、橋、樓梯、二樓地板）和焦點差不多高、或在「眼睛到焦點」那條線以下 0.5 格（鞋子畫在腳底點下面一點）就不淡（高出 5～6 格以上是樹冠、屋頂，照原廠淡；艾爾貝塔的船緣高 4 格），比焦點低的不論朝哪都不淡。牆、樹、線以上的屋頂照原廠淡。
+  'Renderer/Effects/Shaders/GLSL/OccluderFade.glsl.raw.js': [[/return radial \* along \* uOccluderFadeStrength;/, FLOOR_FS]],
 });
 export const modelGlslFill = (file, code) => swapped(file, MODEL_GLSL_SWAPS[file], code);
 export const modelShaders = { name: 'g8l-model-glsl', transform(code, id) {

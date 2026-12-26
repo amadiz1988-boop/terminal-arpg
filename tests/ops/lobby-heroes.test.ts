@@ -83,11 +83,16 @@ async function pendingHeroes(transform = (_path: string, text: string) => text, 
     }});
   } finally { release(); }
 }
-async function freshStoredHero(id: string, transform = (_path: string, text: string) => text) {
+async function freshStoredHero(id: string, transform = (_path: string, text: string) => text, heroDelay = 0) {
   await withFolderLobby(async (page: Page) => {
     assert.equal(await page.locator('.lobby-stage video[data-film]').getAttribute('data-film'), id);
     assert.equal(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).sin, 'ghost-island.lobby-showcase.v1'), id);
-  }, {...options, saved: {...options.saved, sin: id}, transform});
+  }, {...options, saved: {...options.saved, sin: id}, transform, configure: async (context: import('playwright').BrowserContext) => {
+    if (heroDelay) await context.route('**/api/auction/assets/npcs/lobby-heroes-manifest.json', async route => {
+      await new Promise(resolve => setTimeout(resolve, heroDelay));
+      if (!context.pages()[0]?.isClosed()) await route.fallback();
+    });
+  }});
 }
 it.each(heroes)('fresh stored $id survives its initially deferred manifest without falling back', async hero => {
   await freshStoredHero(hero.id);
@@ -139,6 +144,7 @@ it.each(['404', 'malformed', '5xx', 'not-hero', 'missing-version'])('failed stor
   }});
 }, 120000);
 
+// The manifests are asked together, so the heroes can arrive before the stage picks: hold them, or the mutant is never seen.
 it('kills mutation: remove pending hero member ID forwarding', async () => {
   let applied = 0;
   const anchor = 'pendingMembers: group.members, ';
@@ -146,7 +152,7 @@ it('kills mutation: remove pending hero member ID forwarding', async () => {
     if (pathname !== '/lobby-npc-registry.mjs') return text;
     assert.ok(text.includes(anchor), 'member forwarding mutation anchor exists'); applied++;
     return text.replace(anchor, '');
-  }), error => { assert.ok(error instanceof assert.AssertionError && error.actual === 'draconia:v2' && error.expected === 'hero_odin:v1'); return true; });
+  }, 3000), error => { assert.ok(error instanceof assert.AssertionError && error.actual === 'draconia:v2' && error.expected === 'hero_odin:v1'); return true; });
   assert.ok(applied > 0);
 }, 120000);
 
