@@ -13,10 +13,11 @@ export const FIELD = Object.freeze({
   slot: 30 * 60000, early: 5 * 60000, spread: 20 * 60000, late: 15 * 60000, // 路過：每 30 分鐘一格，在格裡第 5～25 分鐘的某一刻（角色編號＋日期算）；不能來就延後，超過 15 分鐘這次算了
   daily: 5, settle: 10000, // 一天最多幾位（使用者 12/25 定 5；走到面前開口才算；台灣換日，同聊天次數 npc-chat.mjs taiwanDay）；到城後 1～2 倍這麼久才走過來
   apart: 10 * 60000, retry: 1000, // 離上一位主角怪、上一位路過的至少多久；不能來時多久再看一次
-  from: [11, 9, 7], near: 2, greet: 3, follow: 5, lost: 22, // 從幾格外走來；停在主角旁幾格；多近開口；主角走開幾格就跟上；離太遠（傳送）重新走過來
+  from: [11, 9, 7], near: 2, greet: 3, follow: 5, lost: 22, // follow：聊天時才跟； 從幾格外走來；停在主角旁幾格；多近開口；主角走開幾格就跟上；離太遠（傳送）重新走過來
   come: 230, run: 150, walk: 330, again: 700, // 每格幾毫秒：走過來、跟上主角（和主角一樣快）、走開；多久重找一次路
-  stay: 40000, bow: 1900, bye: 1600, coming: 25000, rise: 600, fade: 400, swing: 1600, beats: 4500, // 沒理他多久就走、認輸演多久、道別站多久、走不到就算了、倒下多久才站起來（怪的跪姿 1 秒淡掉，接著淡入）、淡入淡出、放招後最多等動作多久、兩次重擊動畫至少隔多久
+  stay: 14000, leave: 10, bow: 1900, bye: 1600, coming: 25000, rise: 600, fade: 400, swing: 1600, beats: 4500, // 沒理他多久就走、沒在聊時主角走到幾格外他就算了、認輸演多久、道別站多久、走不到就算了、倒下多久才站起來（怪的跪姿 1 秒淡掉，接著淡入）、淡入淡出、放招後最多等動作多久、兩次重擊動畫至少隔多久
 });
+const EASY = { refused() {}, ignored() {}, may: () => true, calm: () => true };
 const GID = 1960090000; // 在城裡居民那一段編號裡（odin-town-life.mjs owns）：站著的人的隨機表情不會挑到他
 const IDLE = Object.freeze({ action: 0, frame: 0, repeat: true, play: true }), WALKING = Object.freeze({ action: 1, frame: 0, repeat: true, play: true });
 const cells = (ax, ay, bx, by) => Math.max(Math.abs(ax - bx), Math.abs(ay - by));
@@ -29,7 +30,7 @@ export const passAt = (charId, k, rules = FIELD) => k * rules.slot + rules.early
 export const passWho = (charId, k, list, not = null) => { const n = hash32('hero-who', charId, k) % list.length; return list[n] === not ? list[(n + 1) % list.length] : list[n]; };
 
 // parts：舞台給的（odin-rbl-stage.mjs heroField）。card：hero-card.mjs；layer：橫幅那一層；chat：{ about(編號) → 名字或 null, list() → 能聊的人的編號, open(選項) → { close } }；shown()：橫幅那一層現在看得到；away(編號, 時刻)：這個人正在外出；residents()：城裡的居民上次找玩家說話是什麼時候（正在說＝現在）
-export function createHeroField({ parts, card, layer, faces, chat = null, charId, shown = () => true, residents = () => -Infinity, away = () => false, doc = globalThis.document, now = () => performance.now(), store = null, rules = FIELD }) {
+export function createHeroField({ parts, card, layer, faces, chat = null, charId, shown = () => true, residents = () => -Infinity, away = () => false, polite = EASY, doc = globalThis.document, now = () => performance.now(), store = null, rules = FIELD }) {
   const { Camera, EntityManager, Entity, Session, Altitude, local, look, clock, place, npc = {}, striking, amount, elite } = parts, heroes = Object.keys(faces).filter(id => faces[id].mob && faces[id].walk), keyOf = new Map(heroes.map(id => [faces[id].mob, id]));
   const classes = new Map(Object.entries(npc).map(([id, name]) => [name, Number(id)])), walkOf = id => faces[id]?.walk ?? classes.get(`${npc[id]}_walk`); // 走路的外觀：主角寫在資料裡，居民照外觀名字找
   let on = null, H = null, G = null, aside = false, lite = false, due = null, slot = null, met = null, arrived = 0, left = -Infinity, metAt = -Infinity, lastWho = null, last = 0, asked = null; const waiting = [], memo = new Map(); // on：'field'、'town' 或 null；met：遇過的那一格；left：上一個人什麼時候還在；H：主角怪；G：留下來的、路過的人；waiting：斷界演完才做的事；asked：正在解誰的圖
@@ -50,9 +51,9 @@ export function createHeroField({ parts, card, layer, faces, chat = null, charId
     H.hp = Math.max(1, H.hp - 1); if (H.shown) card.fight.hp(H.hp); // 一下一格；真的倒了才歸零
   }
   function beaten(body) {
-    if (G?.phase === 'leave') remove(); const { who, mine, shown } = H, f = faces[who], can = chat?.about(Number(who)); H = null; metAt = now(); if (G) { if (shown) card.fight.lose(); return; } // 正在跟別人聊：這位就走了
+    if (G?.phase === 'leave') remove(); const { who, mine, shown } = H, f = faces[who], can = chat?.about(Number(who)); H = null; metAt = now(); if (G || !polite.may(who)) { if (shown) card.fight.lose(); return; } // 正在跟別人聊、今天被拒絕過：這位就走了
     G = guest(who, body, { beaten: mine, phase: 'stay', from: body }); G.until = now() + rules.bow + rules.stay; G.bow = true;
-    guard(() => { const g = G; if (g?.who !== who) return; const next = { text: can ? f.after : f.rest, actions: can ? button() : null }; if (shown) card.fight.lose({ next }); else g.next = next; g.until = now() + rules.bow + rules.stay; g.bowed = now() + rules.bow; });
+    guard(() => { const g = G; if (g?.who !== who || g.phase === 'leave') return; const next = { text: can ? f.after : f.rest, actions: can ? button() : null, shut: shoo }; if (shown) card.fight.lose({ next }); else g.next = next; g.until = now() + rules.bow + rules.stay; g.bowed = now() + rules.bow; });
   }
   const gone = () => { if (H?.shown) card.fight.leave(); H = null; metAt = now(); };
 
@@ -63,13 +64,15 @@ export function createHeroField({ parts, card, layer, faces, chat = null, charId
     local({ e: 'in', at: 0, id: GID, kd: 'npc', cls: walkOf(g.who), x: Math.round(g.x), y: Math.round(g.y), dir: 0, st: 0, spd: 200, opt: 0, lv: 1, nm: '', src: 'sight' }); g.on = Boolean(EntityManager.get(GID)); if (g.on && g.bow) { g.bow = false; emo(4); } return g.on;
   }
   function remove() { if (!G) return; if (EntityManager.get(GID)) EntityManager.remove(GID); look.keep(walkOf(G.who), false); G = null; } // 圖交給 Legacy 自己清：回到世界樹，居民穿的是同一張
-  function dismiss() { const g = G; if (!g) return; g.chat?.close(); g.chat = null; void card.close(); g.phase = 'leave'; g.way = null; g.since = now(); g.tried = -Infinity; }
+  const hang = g => { const c = g?.chat; if (c) { g.chat = null; c.close(); } }; // 我們自己收的：不當成玩家不理他
+  function shoo() { if (!G || G.phase === 'leave') return; polite.refused(G.who); emo(9); dismiss(); } // 按了叉叉
+  function dismiss() { const g = G; if (!g) return; hang(g); void card.close(); g.phase = 'leave'; g.way = null; g.since = now(); g.tried = -Infinity; }
   function button() {
     return heroTalk('聊聊', () => void talk(), doc);
   }
   async function talk() {
     const g = G, id = Number(g?.who); if (!g || g.chat || g.phase === 'leave' || !chat?.about(id)) return; g.until = now() + 20000; const mine = g.chat = { close() { mine.gone = true; } };
-    const done = () => { if (G !== g) return; g.chat = null; g.until = Math.min(g.until, now() + 400); };
+    const done = ({ why } = {}) => { if (G !== g || !g.chat) return; g.chat = null; if (why === 'x' || why === 'no' || why === 'mad') polite.refused(g.who); else if (why === 'idle') polite.ignored(); if (why === 'x') emo(9); dismiss(); }; // 他在窗裡道別過了：直接轉身走
     try { const opened = await chat.open({ npc: { id, name: chat.about(id) }, scene: { where: on, beaten: g.beaten === true }, card, home: layer, act: (face, act) => { if (face !== null) emo(face); if (act === 'hop' || act === 'back') g.jump = { at: now(), n: act === 'hop' ? 2 : 1 }; }, stay: ms => { g.until = now() + ms; }, done }); if (mine.gone || G !== g) opened.close(); else if (g.chat === mine) g.chat = opened; }
     catch (error) { done(); console.warn('NPC chat unavailable', error); }
   }
@@ -95,8 +98,9 @@ export function createHeroField({ parts, card, layer, faces, chat = null, charId
     if (g.phase === 'leave') { if (!g.way && t - g.tried > rules.again) { if (g.walked) g.a = 0; else { g.walked = true; flee(g); } } g.a = far >= 8 || t - g.since > 4000 ? Math.max(0, g.a - dt / rules.fade) : g.a; if (g.a <= 0 && t - g.since > 300) { remove(); return; } }
     else {
       g.a = Math.min(1, g.a + dt / rules.fade);
+      if (g.phase === 'stay' && !g.chat && !(g.bowed > t) && far >= rules.leave) { polite.ignored(); dismiss(); return; } // 主角走了：不追
       if (far > rules.lost) { EntityManager.remove(GID); seek(g); return; } // 主角傳走了：從旁邊再走過來
-      if (!g.way && far > (g.phase === 'come' ? rules.greet : rules.follow) && !(g.bowed > t)) chase(g, g.phase === 'come' ? rules.come : rules.run);
+      if (!g.way && (g.phase === 'come' || g.chat) && far > (g.phase === 'come' ? rules.greet : rules.follow) && !(g.bowed > t)) chase(g, g.phase === 'come' ? rules.come : rules.run);
       if (g.phase === 'come') { if (far <= rules.greet) { g.phase = 'stay'; g.until = t + rules.stay; hello(g); } else if (t - g.born > rules.coming) dismiss(); }
       tell(g, t);
     }
@@ -108,10 +112,10 @@ export function createHeroField({ parts, card, layer, faces, chat = null, charId
   // 路過的話：主角在野外說「pass」；其他時候說出門在外的話（odin-trip-lines.mjs），道別沒另外寫就用他自己的，跳過提到樹下的。沒有出門的話就不來，不拿自己城裡的招呼語頂替
   const says = id => TRIP[id] && { ...LINES[id], ...TRIP[id] };
   function line(g, kind) { const f = faces[g.who], own = on === 'field' ? f[kind === 'hi' ? 'pass' : 'bye'] : null; if (own) return own; const all = says(g.who)[kind], L = all.filter(s => !TREE.test(s)); return (L.length ? L : all)[hash32('hero-line', kind, g.who, slot) % (L.length || all.length)]; }
-  function hello(g) { const can = chat?.about(Number(g.who)); g.told = true; count(g.who); plan(); emo(2); guard(() => { if (G === g) card.show({ id: Number(g.who), text: line(g, 'hi'), actions: can ? button() : null }); }); }
+  function hello(g) { const can = chat?.about(Number(g.who)); g.told = true; count(g.who); plan(); emo(2); guard(() => { if (G === g && g.phase !== 'leave') card.show({ id: Number(g.who), text: line(g, 'hi'), actions: can ? button() : null, shut: shoo }); }); }
   function tell(g, t) { // 認輸演完、時間到
     if (g.bowed && t >= g.bowed) { g.bowed = 0; g.told = true; if (g.next) { card.show({ id: Number(g.who), mood: 'happy', ...g.next }); g.next = null; } emo(18); }
-    if (!g.chat && t >= g.until && g.phase === 'stay' && !striking()) { if (!g.bid) { g.bid = true; g.until = t + rules.bye; card.say(g.pass ? line(g, 'bye') : faces[g.who].bye); card.face('calm'); emo(9); } else dismiss(); }
+    if (!g.chat && t >= g.until && g.phase === 'stay' && !striking()) { if (!g.bid) { g.bid = true; polite.ignored(); g.until = t + rules.bye; card.say(g.pass ? line(g, 'bye') : faces[g.who].bye); card.face('calm'); emo(9); } else dismiss(); }
   }
 
   // ── 路過的時刻 ──
@@ -125,15 +129,15 @@ export function createHeroField({ parts, card, layer, faces, chat = null, charId
   }
   function roster(t) { // 誰能來：正在外出的主角與居民，要有人設、會走路（只住自己城的 RO 本地人不出門）；今天來過的、畫面上已經有的不來
     const had = new Set(today(t)), seen = new Set(); EntityManager.forEach(e => seen.add(Number(e._job)));
-    return [...new Set([...heroes, ...chat?.list?.() ?? []].map(String))].filter(id => faces[id] && !faces[id].town && away(Number(id), t) && walkOf(id) && says(id) && !had.has(id) && !seen.has(Number(id)) && !seen.has(walkOf(id)));
+    return [...new Set([...heroes, ...chat?.list?.() ?? []].map(String))].filter(id => faces[id] && !faces[id].town && away(Number(id), t) && walkOf(id) && says(id) && polite.may(id) && !had.has(id) && !seen.has(Number(id)) && !seen.has(walkOf(id)));
   }
   function boss() { const p = me(); let near = false; EntityManager.forEach(e => { if (e.objecttype === Entity.TYPE_MOB && elite(e._job) && cells(e.position[0], e.position[1], p[0], p[1]) <= 14) near = true; }); return near; }
   function visit(t) { // 到時間了：正在打主角怪、王、斷界、剛打完主角怪就晚一點
     const at = clock(); if (slot === null || !at || at > (on === 'town' ? (slot + 1) * rules.slot : passAt(charId(), slot, rules) + rules.late)) { plan(); return; }
-    due = t + rules.retry; if (G || H || striking() || t - metAt < rules.apart || !me() || !shown() || t - residents() < GREET.every[0] || boss()) return;
+    due = t + rules.retry; if (G || H || striking() || t - metAt < rules.apart || !me() || !shown() || !polite.calm() || t - residents() < GREET.every[0] || boss()) return;
     const list = roster(at); met = slot; write('pass', String(slot)); if (!list.length) { plan(); return; } G = seek(guest(passWho(charId(), slot, list, lastWho), me(), { pass: true })); lastWho = G.who; G.until = t + rules.coming; want(G.who); plan();
   }
-  function close() { G?.chat?.close(); remove(); card.destroy(); waiting.length = 0; H = null; }
+  function close() { hang(G); remove(); card.destroy(); waiting.length = 0; H = null; }
 
   return {
     draw(event, next) { // 舞台真的畫這一筆的那一刻
@@ -167,7 +171,7 @@ export function createHeroField({ parts, card, layer, faces, chat = null, charId
 }
 
 // 頁面接上：做橫幅那一層、裝進舞台。一頁一次
-export function mountHeroField({ stage, faces, mountHeroCard, chat, charId, residents, away, doc = document, store = globalThis.localStorage }) {
+export function mountHeroField({ stage, faces, mountHeroCard, chat, charId, residents, away, polite, doc = document, store = globalThis.localStorage }) {
   let field = null; const layer = doc.createElement('div'); layer.className = 'odin-hero-layer'; doc.body.append(layer); const card = mountHeroCard({ faces, home: layer, busy: () => field?.busy() === true });
-  field = stage.heroField(parts => createHeroField({ parts, card, layer, faces, chat, charId, residents, away, shown: () => { const v = getComputedStyle(layer); return v.display !== 'none' && v.visibility === 'visible'; }, doc, store })); return field;
+  field = stage.heroField(parts => createHeroField({ parts, card, layer, faces, chat, charId, residents, away, polite, shown: () => { const v = getComputedStyle(layer); return v.display !== 'none' && v.visibility === 'visible'; }, doc, store })); return field;
 }
