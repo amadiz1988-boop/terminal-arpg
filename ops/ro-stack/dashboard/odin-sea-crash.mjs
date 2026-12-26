@@ -52,7 +52,7 @@ export function createCrash({ walls, ships }, ground = null) { // ground(x, z)�
         if ((p.i & 3) === turn) {
           if (p.d > CRASH.far) p.was = 9; else {
             const x = p.x + p.nx * 1.5, z = p.z + p.nz * 1.5, own = heroHeight(hero, t, x, z), h = heightAt(set, x, z) * p.open + own, level = Math.max(0.42 * big * p.open, 0.5);
-            const mine = own > level && p.own <= level; if (mine || h > level && p.was <= level && t - p.t0 > CRASH.rest) { let top = h; for (let i = 0; i < 3; i++) top = Math.max(top, heightAt(ahead[i].set, x, z) * p.open + heroHeight(hero, t + 0.2 * (i + 1), x, z)); const k = Math.min(1.35, Math.max(0, top / 5.6) ** 1.15) * smooth(0.25, 0.45, S); if (k > 0.06) { p.t0 = t; p.k = k; if (!mine || (p.i - hero.wall.i) % HERO.gap === 0) card(p, t, h, mine); } }
+            const mine = own > level && p.own <= level; if (mine || h > level && p.was <= level && t - p.t0 > CRASH.rest) { let top = h; for (let i = 0; i < 3; i++) top = Math.max(top, heightAt(ahead[i].set, x, z) * p.open + heroHeight(hero, t + 0.2 * (i + 1), x, z)); const k = Math.min(1.35, Math.max(0, top / 5.6) ** 1.15) * smooth(0.45, 0.65, S); if (k > 0.06) { p.t0 = t; p.k = k; if (!mine || (p.i - hero.wall.i) % HERO.gap === 0) card(p, t, h, mine); } }
             p.was = h; p.own = own; // own：打玩家那一道自己多高。它一到就炸，不管這裡剛才撞過沒
           }
         }
