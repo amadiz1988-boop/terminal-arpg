@@ -64,15 +64,15 @@ export const STRIP_FS = ['#version 300 es', 'precision mediump float; uniform hi
 export function createSeams({ gl, glState, uni, program, where }) {
   let p = null, table = null, tall = null, W = 0, H = 0, at = '', n = 0, vao = null, buf = null; const list = new Uint32Array(MOST), out = new Uint32Array(MOST * SEAMS.words);
   function setup() {
-    p = program(STRIP_VS, STRIP_FS); buf = gl.createBuffer(); vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); const { aStrip, aOwn, aNext, aHigh } = p.attribute, step = SEAMS.words * 4;
+    p ??= program(STRIP_VS, STRIP_FS); buf = gl.createBuffer(); vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); const { aStrip, aOwn, aNext, aHigh } = p.attribute, step = SEAMS.words * 4;
     gl.vertexAttribIPointer(aStrip, 1, gl.UNSIGNED_INT, step, 0); gl.vertexAttribIPointer(aOwn, 3, gl.UNSIGNED_INT, step, 4); gl.vertexAttribIPointer(aNext, 3, gl.UNSIGNED_INT, step, 16); gl.vertexAttribPointer(aHigh, 4, gl.FLOAT, false, step, 28); for (const a of [aStrip, aOwn, aNext, aHigh]) { gl.enableVertexAttribArray(a); gl.vertexAttribDivisor(a, 1); }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, STRIP_INDEX, gl.STATIC_DRAW); gl.bindVertexArray(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null); gl.bindBuffer(gl.ARRAY_BUFFER, null);
   }
   return {
     on: true, // 手機測試頁 ?ab=seam 交替開關
-    get strips() { return n; }, again() { at = ''; }, // again：繪圖環境重來過，窄條要重送
+    get strips() { return n; }, again() { at = ''; if (buf) setup(); }, // again：換了新的 WebGL 環境（切去別的 App 再回來），頂點表跟著舊環境沒了，重建、重送；程式由 odin-rbl-context.mjs 重放
     onMap(ground, packed) { // 每張圖一次。packed：這張圖的地面真的用了新貼圖包；沒有＝不做，畫面照舊
-      const s = ground?.seams; table = tall = null; at = ''; n = 0; if (ground) ground.seams = null; if (!packed || !s) return; W = ground.width; H = ground.height; if (!s.subarray(0, W * H).some(v => v & 15)) return; table = s; tall = new Float32Array(s.buffer, s.byteOffset + W * H * 16, W * H); if (!p) setup();
+      const s = ground?.seams; table = tall = null; at = ''; n = 0; if (ground) ground.seams = null; if (!packed || !s) return; W = ground.width; H = ground.height; if (!s.subarray(0, W * H).some(v => v & 15)) return; table = s; tall = new Float32Array(s.buffer, s.byteOffset + W * H * 16, W * H); if (!buf) setup();
     },
     // 地面畫完接著鋪，一筆。view、proj＝畫地面那兩個矩陣；share：平衡器給幾成（第 1 級＝0，不鋪）；atlas＝地面那張貼圖
     draw(view, proj, share, atlas) {
