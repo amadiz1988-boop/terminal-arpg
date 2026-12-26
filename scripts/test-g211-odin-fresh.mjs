@@ -1,13 +1,21 @@
 // G8L-211 河、湖、池塘、護城河（odin-fresh*.mjs；使用者 12/26：「原廠的水都很醜，這不能改嗎」「海跟河、湖、池塘還是不太一樣」）。
 // 用一條自己做的彎河、一座湖驗：水往哪流、花紋接不接得起來、哪裡是岸、水底誰畫。畫面長相由樣片與離線試驗台看（FRESHWATER-REF.md）。
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { BANK, FRESH_N, bankCode, bedCode, freshCode, glowCode, landCode } from '../ops/ro-stack/dashboard/odin-fresh-glsl.mjs';
+import { gzipSync } from 'node:zlib';
+import { sortMap, textOf } from './gen-odin-fresh-maps.mjs';
+import { ledger, packOf, sheet, until } from './lib/odin-water-gl.mjs';
+import { BANK, FRESH_N, bankCode, bedCode, freshCode, glowCode, landCode, legsCode, roomCode, tellLegs } from '../ops/ro-stack/dashboard/odin-fresh-glsl.mjs';
+import { FRESH_MAPS, FRESH_SHUT } from '../ops/ro-stack/dashboard/odin-fresh-maps.mjs';
 import { CORNERS, FRESH_STRIDE, MINE, freshMesh, layersOf, solve } from '../ops/ro-stack/dashboard/odin-fresh-mesh.mjs';
-import { FRESH, KINDS, ROOMS, createFresh, freshAt, freshMaps } from '../ops/ro-stack/dashboard/odin-fresh.mjs';
+import { SUNK_STRIDE, sunken } from '../ops/ro-stack/dashboard/odin-fresh-sunk.mjs';
+import { FRESH, FRESH_UNIT, GLOOM, KINDS, ROOMS, createFresh, freshAt, freshMaps } from '../ops/ro-stack/dashboard/odin-fresh.mjs';
+import { climateOf } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { cutPosted } from '../ops/ro-stack/dashboard/odin-map-chunks.mjs';
-import { AT, COUNT } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
-import { SEAS, seaChoice, seaMaps, waterChoice } from '../ops/ro-stack/dashboard/odin-sea.mjs';
+import { AT, COUNT, mirrorCode } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
+import { SEAS, UNIT, installSea, seaChoice, seaMaps, waterChoice } from '../ops/ro-stack/dashboard/odin-sea.mjs';
+import { SKY_SHADERS } from '../ops/ro-stack/dashboard/odin-sky.mjs';
 
 const near = (a, b, e, why) => assert.ok(Math.abs(a - b) <= e, `${why ?? ''} ${a} vs ${b}`), store = (v = null) => ({ v, getItem() { return this.v; }, setItem(_, x) { this.v = x; } });
 const CORNER = [[0, 0], [1, 0], [1, 1], [1, 1], [0, 1], [0, 0]];
@@ -32,7 +40,8 @@ test('開關：預設開；?water=old 退回原廠水並記住、?water=new 再�
   assert.deepEqual(Object.keys(seaMaps(true, false)), Object.keys(SEAS)); assert.deepEqual(Object.keys(seaMaps(false, true)), Object.keys(FRESH)); assert.ok(Object.keys(FRESH).every(name => !Object.hasOwn(SEAS, name)), '一張圖不會同時是海又是河');
 });
 test('四類各有自己的一套；名單外的圖不碰；沒有一類有海浪或白沫', () => {
-  for (const [name, kind] of Object.entries(FRESH)) { const at = freshAt(name); assert.equal(at.kind, kind); assert.ok(at.look === KINDS[kind] || at.look === ROOMS[kind], name); assert.equal(at.surf, 0); assert.deepEqual(Object.keys(freshMaps()[name].fresh), ['flow', 'wind', 'shelf', 'clear']); }
+  const shut = new Set(FRESH_SHUT.split(' ')), murky = ['niflheim', 'einbroch', 'einbech'], blue = ({ body: [r, g, b] }) => b > 2 * g && b > 3 * r; for (const m of murky) { const { look } = freshAt(m); assert.ok(blue(look) && look.clear < 1 && look.net === 0 && look.day[0] === 0, `${m}：原廠是看不透的深靛色，不能變清水`); }
+  for (const [name, kind] of Object.entries(FRESH)) { const at = freshAt(name); assert.equal(at.kind, kind); assert.equal(at.look, (climateOf(name) === 'indoor' || shut.has(name) ? ROOMS : murky.includes(name) ? GLOOM : KINDS)[kind], name); assert.equal(at.surf, 0); assert.deepEqual(Object.keys(freshMaps()[name].fresh), ['flow', 'wind', 'shelf', 'clear']); }
   assert.equal(freshAt('alberta'), null); assert.equal(freshAt('mag_dun01'), null); assert.deepEqual(Object.values(KINDS).map(k => k.flow), [true, false, false, false], '只有河會流'); assert.ok(KINDS.river.rough[1] > KINDS.lake.rough[1] && KINDS.lake.rough[1] > KINDS.canal.rough[1] && KINDS.canal.rough[1] > KINDS.pond.rough[1], '河最碎、池塘最像鏡子'); for (const k of Object.values(KINDS)) assert.ok(k.rough[1] + k.gale < 0.12, '再大的風也不會變成海浪');
 });
 
@@ -90,7 +99,92 @@ test('沿用上一張表時，岸上（遠近照 far）映出來的位置不會�
 
 // ---- 著色器 ----
 test('著色器：組出來的字串沒有漏字；一支最多 16 張圖、同一支裡沒有兩張搶同一格；參數陣列夠長；從上面看時倒影剛好淡到零', () => {
-  const all = [...Object.values(KINDS).flatMap(look => [0, 1].map(rain => freshCode(look, rain))), landCode(), bankCode(), bedCode(), glowCode()];
+  const all = [...Object.values(KINDS).flatMap(look => [0, 1].map(rain => freshCode(look, rain))), ...Object.values(ROOMS).map(look => freshCode(look, 0)), landCode(), bankCode(), bankCode(true), roomCode(), bedCode(), glowCode(), legsCode()];
   for (const [v, f] of all) { for (const s of [v, f]) { assert.match(s, /^#version 300 es\n/); assert.doesNotMatch(s, /undefined|NaN|\[object|\/\//); const n = [...s.matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?sampler\w+\s+([^;]+);/g)].flatMap(m => m[1].split(',')).filter(name => s.split(new RegExp(`\\b${name.trim()}\\b`)).length > 2).length; assert.ok(n <= 16, `${n} 張`); } for (const i of `${v}${f}`.matchAll(/\buF\[(\d+)\]\./g)) assert.ok(Number(i[1]) < FRESH_N); }
-  const [, dry] = freshCode(KINDS.lake, 0), fade = Number(/uF\[5\]\.w \* min\(([\d.]+) \* DROP - DROP \* V\.y/.exec(dry)[1]); near(fade, BANK.steep, 1e-9, '倒影在換成「不查表」的那個角度剛好是零，不會有一條界線'); assert.match(freshCode(KINDS.lake, 1)[1], /#define RAIN 1/);
+  const [, dry] = freshCode(KINDS.lake, 0), fade = Number(/uF\[5\]\.w \* min\(([\d.]+) \* DROP - DROP \* V\.y/.exec(dry)[1]); near(fade, BANK.steep, 1e-9, '倒影在換成「不查表」的那個角度剛好是零，不會有一條界線'); assert.match(freshCode(KINDS.lake, 1)[1], /#define RAIN 1/); assert.ok(all.every(code => !/\bflat (in|out)\b/.test(code.join())), '沒有整片同值的變數：iPhone 的瀏覽器每畫一筆要先重排三角形的點');
+});
+
+// ---- 泡在水裡的橋墩、柱子、岸壁（odin-fresh-sunk.mjs）----
+const POOL = { level: 0, W: 6, H: 6, has: Uint8Array.from({ length: 36 }, (_, i) => Number(i % 6 < 4)), deep: new Float32Array(144).fill(2), see: 6 }; // 左邊四排是水（往下為正，水面 0、河床 2），右邊兩排是陸地
+const quad = (a, b, c, d, n, uv = [0, 0]) => [a, b, c, a, c, d].map(p => [...p, ...n, ...uv, 1]), modelOf = (...faces) => { const v = faces.flat(); return { buffer: new Float32Array(v.flat()), infos: [{ filename: 'pier.bmp', vertOffset: 0, vertCount: v.length }] }; };
+const wall = (x, z0, z1, top, bottom) => quad([x, top, z0], [x, top, z1], [x, bottom, z1], [x, bottom, z0], [1, 0, 0]), spots = d => Array.from({ length: d.count }, (_, i) => { const f = i * SUNK_STRIDE / 4, b = new Int8Array(d.data.buffer), at = i * SUNK_STRIDE; return { x: d.data[f], y: d.data[f + 1], z: d.data[f + 2], bed: b[at + 23] / 16, tex: new Uint16Array(d.data.buffer)[at / 2 + 12] }; });
+const areaOf = P => { let sum = 0; for (let i = 0; i < P.length; i += 3) { const [a, b, c] = P.slice(i, i + 3), u = [b.x - a.x, b.y - a.y, b.z - a.z], v = [c.x - a.x, c.y - a.y, c.z - a.z]; sum += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2; } return sum; };
+test('泡在水裡的柱子：只留水面到河床那一段（切齊水線）；陸地上的、朝下的、沒碰到水的都不要；岸壁一起；太多就先不要小片的', () => {
+  const none = new Float32Array(0), pick = (mesh, ...faces) => sunken(POOL, mesh)(faces.length ? modelOf(...faces) : null), pier = pick(none, wall(3, 3, 5, -4, 9)), P = spots(pier); // 一面兩格寬的牆，從水上四格到河床下七格
+  assert.ok(P.length && P.every(p => p.y >= 0 && p.y <= 2.1001 && p.tex === 1 && p.x === 3)); near(areaOf(P), 2 * 2.1, 1e-3); assert.ok(P.some(p => p.y === 0) && P.every(p => Math.abs(p.bed - (2 - p.y)) < 0.1), '離河床還有幾格');
+  for (const [why, face] of [['在陸地上', wall(10.5, 3, 5, -4, 9)], ['都在水上', wall(3, 3, 5, -4, -1)], ['朝下的面從水上看不到', quad([1, 1, 1], [3, 1, 1], [3, 1, 3], [1, 1, 3], [0, 1, 0])]]) assert.equal(pick(none, face), null, why);
+  const bank = new Float32Array([...wall(8, 2, 4, -1, 2).flatMap(v => [...v, 0, 0, 0]), ...quad([0, 2, 0], [2, 2, 0], [2, 2, 2], [0, 2, 2], [0, -1, 0]).flatMap(v => [...v, 0, 0, 0])]), side = spots(pick(bank)); assert.ok(side.length && side.every(p => p.tex === 0 && p.x === 8 && p.y >= 0), '岸壁是地面的貼圖；平的地面不算'); near(areaOf(side), 2 * 2, 1e-3);
+  const chips = Array.from({ length: 4000 }, (_, i) => wall(1 + (i % 50) * 0.1, 1 + Math.floor(i / 50) * 0.05, 1.04 + Math.floor(i / 50) * 0.05, 0.2, 0.4)), many = pick(none, ...chips, wall(3, 3, 5, -4, 9)); assert.ok(many.count <= 20000 && many.count > 19000); assert.ok(areaOf(spots(many).filter(p => p.y === 0 || p.y > 1)) > 3, '大片的留著');
+});
+const PIER = () => { const v = [wall(38, 38, 42, -5, 4), wall(42, 38, 42, -5, 4), wall(70, 4, 6, -5, 1)].flat(); return { buffer: new Float32Array(v.flat()), vertices: new Float32Array(v.length * 9), index: Uint32Array.from(v, (_, i) => i), infos: [{ filename: 'pier.bmp', vertOffset: 0, vertCount: v.length }] }; }; // 湖中間一根柱子（水面 0、河床 3），岸上一片牆
+test('背景執行緒：地面那一包先記著，模型那一包到了才切出水下的柱子；下一張圖沒有水就沒有；水底看得到＝切塊的外框要含到河床', () => {
+  const cut = freshMaps().g8l_hub, land = { type: 'MAP_GROUND', data: LAKE() }, house = { type: 'MAP_MODELS', data: PIER() }; cutPosted(land, cut); const w = land.data.waterChunks; assert.ok(w.fresh && w.pool === undefined && w.hide === undefined, '只在背景用的不送出去'); assert.ok(Array.from(w.box).some((v, i) => i % 6 === 4 && v >= 3));
+  cutPosted(house, cut); const { sunk } = house.data; assert.ok(sunk.count > 0 && spots(sunk).every(p => p.x < 60 && p.y >= 0 && p.y <= 3.11)); assert.equal(sunk.chunks.runs.at(-2), sunk.count); for (let i = 0; i < sunk.chunks.box.length; i += 6) assert.ok(sunk.chunks.box[i] <= 37.9 + 4 && sunk.chunks.box[i + 3] >= 38.1);
+  const next = { type: 'MAP_MODELS', data: PIER() }; cutPosted(next, null); assert.equal(next.data.sunk, undefined, '上一張圖的水不會留到下一張'); cutPosted({ type: 'MAP_GROUND', data: LAKE() }, null); const sea = { type: 'MAP_MODELS', data: PIER() }; cutPosted(sea, null); assert.equal(sea.data.sunk, undefined, '沒開');
+});
+
+// ---- 哪張圖是哪一種水（scripts/gen-odin-fresh-maps.mjs）----
+const shape = (wetAt, type = 0, N = 100) => { const up = new Uint8Array(N * N).fill(1), wet = Uint8Array.from({ length: N * N }, (_, i) => Number(wetAt(i % N, Math.floor(i / N)))); return { W: N, H: N, up, wet, type }; }, disc = (r, x0 = 50, y0 = 50) => (x, y) => Math.hypot(x - x0, y - y0) < r;
+test('照地形分四類：彎彎穿過圖的＝河、封閉又寬＝湖、小的＝池塘、岸直直的＝人工水道；湖中間的小島不會把湖切成河；海、沼澤、岩漿不收', () => {
+  const kind = (w, map = 'x_fild01', base = map) => sortMap(map, w, base).kind; assert.equal(kind(shape((x, y) => Math.abs(x - 50 - 18 * Math.sin(y / 9)) < 4)), 'river'); assert.equal(kind(shape(disc(20))), 'lake'); assert.equal(kind(shape(disc(5))), 'pond'); assert.equal(kind(shape((x, y) => disc(22)(x, y) && !disc(5)(x, y))), 'lake', '湖中島'); assert.equal(kind(shape((x, y) => x > 30 && x < 40 && y > 10 && y < 90)), 'canal'); assert.equal(kind(shape(() => false)), null, '沒有水');
+  for (const [type, name] of [[4, 'lava'], [6, 'lava'], [5, 'swamp'], [8, 'swamp'], [9, 'swamp'], [7, 'magic']]) assert.equal(kind(shape(disc(20), type)), name); assert.equal(kind(shape((x, y) => x < 40), 'alberta'), 'sea'); assert.equal(kind(shape(() => true)), 'sea', '四面都是水的島'); assert.equal(kind(shape((x, y) => Math.abs(x - 50 - 18 * Math.sin(y / 9)) < 4), 'arena_x', 'prontera'), 'canal', '別名的地圖照來源那張');
+  assert.match(textOf([{ map: 'b', kind: 'river' }, { map: 'a', kind: 'river' }, { map: 'c', kind: 'lava' }, { map: 'iz_dun00', kind: 'canal' }]), /river: 'a b',\n {2}lake: '',\n {2}canal: '',/); assert.match(textOf([{ map: 'b', kind: 'pond', shut: true }, { map: 'a', kind: 'lava', shut: true }, { map: 'c', kind: 'pond' }]), /FRESH_SHUT = 'b';/);
+});
+test('清單：一張圖只在一類；不和海、海底洞窟撞；都是玩家去得到的；室內室外張數；水的顏色特別的圖不在裡面', () => {
+  const all = Object.values(FRESH_MAPS).flatMap(v => v.split(' ')), cells = new Set(JSON.parse(readFileSync(new URL('../public/ro/data/odin-map-cells/index.json', import.meta.url), 'utf8')).selection.maps.map(m => (typeof m === 'string' ? m : m.map ?? m.name))); assert.equal(new Set(all).size, all.length); assert.equal(all.length, Object.keys(FRESH).length); assert.deepEqual(all.filter(m => !cells.has(m)), []);
+  for (const m of [...Object.keys(SEAS), 'izlude', 'iz_dun00', 'iz_dun01', 'iz_dun04', 'mag_dun01', 'mag_dun02', 'thor_v01', 'thor_v02']) assert.equal(freshAt(m), null, m); const indoor = all.filter(m => climateOf(m) === 'indoor'); assert.ok(indoor.length > 70 && all.length - indoor.length > 130, `${indoor.length}/${all.length}`); assert.deepEqual(all.filter(m => freshAt(m).look.room && !indoor.includes(m)).toSorted(), FRESH_SHUT.split(' '), '野外裡只有四面高牆、遊戲不畫天空的那幾張用室內版');
+});
+
+// ---- 每格的參數 ----
+test('晴天太陽照進水裡才變亮、變清；陰天、夜裡沒有這兩項；沒有水流的水，花紋方向整張圖同一組；日月光的亮度不會除以零', () => {
+  for (const kind of ['pond', 'canal']) { const p = pond(kind), { day, clear } = KINDS[kind], set = (c, up) => { p.U.set([c, c, c], AT.uSunC); p.U[AT.uSunD + 1] = up; return p.look(50, 50); }; p.go(50, 50); const dull = set(0, 0.8), noon = set(1.8, 0.98); near(dull[19], 1 / (1.5 * clear), 1e-5); near(noon[19], 1 / (1.5 * clear * (1 + day[1])), 1e-5); near(set(1.8, -0.4)[19], 1 / (1.5 * clear), 1e-5, '太陽在地平線下'); near(dull[40], day[0], 1e-6); assert.ok(dull[54] <= 1e4 && noon[54] > 0); }
+  // 兩層花紋讀到的四個數 → 坡度：和照定義乘矩陣一樣（甲層順著 [x, z] 拉長，乙層再轉 25 度、七成五斜；室內換成倒影表的橫向、朝前）
+  for (const look of [KINDS.lake, ROOMS.canal]) for (const yaw of [0, 1.1]) { const p = pond(); p.m.at.look = look; p.m.still.light = null; p.m.still.cut.drift = [0.6, 0.8]; p.go(50, 50, yaw); const F = p.look(50, 50), w = [0.61, 0.32, 0.45, 0.83], [u, v, a, b] = w.map(x => x - 0.5), k = 1 / look.long, c = 0.9063, s = 0.4226, m = [u + 0.75 * (c * a - s * b), v + 0.75 * (s * a + c * b)], east = (k * 0.6 * m[0] - 0.8 * m[1]) / 0.076, north = (k * 0.8 * m[0] + 0.6 * m[1]) / 0.076, [hx, hz] = [Math.sin(yaw), Math.cos(yaw)], want = look.room ? [hz * east - hx * north, -hx * east - hz * north] : [east, north]; [0, 1].forEach(i => near(w.reduce((n, x, j) => n + x * F[44 + i * 4 + j], F[52 + i]), want[i], 1e-3, `${look.room} ${yaw} ${i}`)); }
+});
+
+// ---- 進圖、每格、離圖（假 gl 記帳）----
+const PACKS = { 'water-fresh': packOf(null, [sheet('waves', 2), sheet('gust'), sheet('drop')]), 'water-caustic': packOf(null, [sheet('caustic', 2)]) };
+const ACROSS = Float32Array.from([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, -1, 0, -40, -3, 20, 1]), AWAY = Float32Array.from([1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, -40, -40, 5000, 1]), PR = Float32Array.from([2, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, -2, 0]); // 站在岸上三格高、平視湖面；往天上看
+const sky = (kind, rain = 0, wind = 0.25) => ({ climate: 'temperate', weather: { kind, prevKind: kind, blend: 1, segment: 7, wind, rain, fog: 0 }, tod: { night: 0, tint: [1, 1, 1] } }), SLOW = /^(getParameter|isEnabled|getError|readPixels|getUniformLocation|getProgramParameter|compile|link|create|buffer|texImage|texStorage)/;
+function visit(map = 'g8l_hub', { packs = PACKS, fresh = true, later = true, amount = 1, torches } = {}) { // later：原廠那 32 張水面小圖先不給，give() 才到（odin-map-textures.mjs packedWater）
+  const L = ledger(), log = [], urls = [], asks = [], set = { mode: 'std', env: sky('clear'), view: ACROSS, level: 1 }, land = { type: 'MAP_GROUND', data: LAKE() }, house = { type: 'MAP_MODELS', data: PIER() }, cut = fresh ? freshMaps()[map] : null; cutPosted(land, cut); cutPosted(house, cut);
+  const o = { Water: { full: !later, init() {}, render: () => log.push('vendor water'), g8lFull() { return this.full; }, g8lFill() { this.full = true; } }, EntityManager: { forEach() {}, render: (...a) => { if (!a[4]) log.push('people'); } }, EffectManager: { render() {} }, PostProcess: { prepare() {} }, Altitude: { getCellHeight: () => 0 }, Ground: { g8lMesh: { vertices: {}, chunks: { dry() {}, sea: () => 0 } }, render() { return 'land'; } }, Models: { host: { init() {} }, render() {} } };
+  const sea = installSea({ gl: L.gl, ...o, fresh, torches, amount: () => amount, mode: () => set.mode, spare: (name, done) => asks.push({ name, give: () => done('pictures') }), fetch: async url => { urls.push(url); const pack = packs[/gfx-bake\/([\w-]+?)(-pc)?\.bin/.exec(url)[1]]; return pack ? new Response(gzipSync(new Uint8Array(pack))) : { ok: false, status: 404 }; } }); sea.hook(); let t = 1e6;
+  const enter = () => { if (sea.covers(map)) sea.enter(map); o.Water.init(L.gl, { images: later ? { later } : [], g8lChunks: land.data.waterChunks }); o.Models.host.init(L.gl, house.data); };
+  const frame = (ms = 16) => { t += ms; log.length = L.calls.length = L.masks.length = 0; const fog = { use: false, exist: false, color: [0.6, 0.7, 0.8], near: 1, far: 2 }, light = { ambient: [0.5, 0.5, 0.5], diffuse: [0.5, 0.5, 0.5] }; o.PostProcess.prepare(); sea.step({ modelView: set.view, projection: PR, fog, env: set.env, state: { sky: set.mode !== 'off', wind: true }, level: set.level, t, programs: {} }); o.Ground.render(L.gl, set.view, PR, 'normal', fog, light); L.calls.push(['-- ground']); o.EffectManager.render(L.gl, 0, 0, 0, t, true); o.EntityManager.render(L.gl, 0, 0, 0, false); L.calls.push(['-- people']); o.Water.render(); o.EffectManager.render(L.gl, 0, 0, 0, t, false); return sea.diagnostics(); };
+  const run = (n, ms) => { let d; for (let i = 0; i < n; i++) d = frame(ms); return d; }, ready = async () => { await until(() => { frame(); return !sea.busy(); }); return run(12); }, draws = () => L.calls.filter(c => /^draw/.test(c[0])); return { ...L, sea, log, urls, asks, set, enter, frame, run, ready, draws, code: c => c.at(-1).text };
+}
+test('進圖 → 每格三筆（水底、水面、水下的柱子）→ 下雨 → 看不到水＝一筆都不畫 → 離圖全放掉；原廠那 32 張小圖從頭到尾不要、不佔記憶體', async () => {
+  const g = visit(); assert.equal(g.kinds(), ''); g.enter(); let d = await g.ready(); assert.equal(g.urls.length, 2, '兩個檔'); assert.ok(d.live && d.ready); assert.equal(d.spare, 'later'); d = g.run(3); const at = name => g.calls.findIndex(c => c[0] === name);
+  assert.deepEqual(g.log, ['people'], '原廠水沒有畫'); assert.equal(g.draws().length, 3); assert.deepEqual(g.masks, [true, true, false], '水面寫深度（站在水裡的人照水面算），柱子不寫'); assert.ok(g.calls.indexOf(g.draws()[0]) < at('-- ground') && g.calls.indexOf(g.draws()[2]) < at('-- people'), '水底跟著地面、水面在人物之前'); assert.ok(g.code(g.draws()[1]).includes('#define RAIN 0')); assert.deepEqual(g.calls.filter(c => SLOW.test(c[0])), [], '每格不問顯示卡、不編、不上傳');
+  g.set.env = sky('rain', 1, 0.6); g.run(200, 1000); assert.ok(g.draws().some(c => g.code(c).includes('#define RAIN 1'))); g.set.view = AWAY; g.run(2); assert.equal(g.draws().length, 0); assert.equal(g.calls.some(c => /^uniform/.test(c[0])), false); assert.deepEqual(g.log, ['people']);
+  g.set.view = ACROSS; g.set.level = 3; d = g.run(20); assert.ok(d.live && !g.log.includes('vendor water'), '平衡器降級：淡水不比原廠貴，不退回'); assert.equal(g.asks.length, 0, '舊的水從頭到尾沒下載'); g.sea.leave(); assert.equal(g.kinds(), '');
+});
+test('退路：檔抓不到、著色器編不過、背景執行緒沒給頂點 → 才要原廠的水，到了就照原廠；?water=old：什麼都不抓、不建；平衡器把海面關到 0，淡水照畫', async () => {
+  for (const why of ['404', 'shader', 'mesh']) { const g = visit('g8l_hub', why === '404' ? { packs: {} } : {}); if (why === 'shader') { const ask = g.gl.getProgramParameter; g.gl.getProgramParameter = (p, k) => (k === 'ACTIVE_UNIFORMS' ? ask(p, k) : !p.text.includes('uBank')); } if (why === 'mesh') { g.sea.enter('g8l_hub'); g.sea.step({ modelView: ACROSS, projection: PR, fog: {}, env: g.set.env, state: { sky: true, wind: true }, level: 1, t: 1e6, programs: {} }); g.sea.leave(); }
+    if (why !== 'mesh') { g.enter(); await until(() => { g.frame(300); return g.asks.length > 0; }); assert.equal(g.asks.length, 1, why); g.asks[0].give(); g.run(200, 50); assert.ok(g.log.includes('vendor water'), why); assert.equal(g.draws().length, 0, why); g.run(50); assert.equal(g.asks.length, 1, '只要一次'); g.sea.leave(); } assert.equal(g.kinds(), '', why); }
+  const old = visit('g8l_hub', { fresh: false, later: false }); old.enter(); old.run(5); assert.deepEqual([old.urls.length, old.kinds(), old.draws().length], [0, '', 0]); assert.deepEqual(old.log, ['people', 'vendor water']); const low = visit('g8l_hub', { amount: 0 }); low.enter(); assert.ok((await low.ready()).live); low.sea.leave();
+});
+test('畫面增強關掉＝全部放掉、換回原廠；再打開、或瀏覽器收回顯示卡重來：水面與水下的柱子都回來', async () => {
+  const g = visit(); g.enter(); await g.ready(); const all = g.kinds(); g.set.mode = 'off'; g.run(3); assert.equal(g.asks.length, 1); g.asks[0].give(); g.run(200, 50); assert.ok(g.log.includes('vendor water')); assert.equal(g.kinds(), ''); g.set.mode = 'std'; assert.ok((await g.ready()).live); g.run(200, 50); assert.equal(g.draws().length, 3); assert.equal(g.kinds(), all);
+  g.sea.lost(); assert.ok((await g.ready()).live); g.run(20); assert.equal(g.draws().length, 3, '柱子也在'); g.sea.leave(); assert.equal(g.kinds(), '');
+});
+test('室內：不映天空、不編下雨那支；倒影表只映 25 格內的火把，近的先', async () => {
+  const at = (x, z, id = 47) => ({ id, pos: [x - 40, -4, z - 40] }), g = visit('prt_sewb1', { torches: () => [at(40, 45), at(40, 30), at(300, 30), at(41, 31, 26)] }); g.enter(); await g.ready(); g.set.env = { ...sky('rain', 1), climate: 'indoor', indoor: true }; g.frame(); const texts = [...g.live].filter(([, k]) => k === 'Program').map(([p]) => p.text); assert.ok(texts.length > 5 && !texts.some(s => s.includes('#define RAIN 1') || s.includes('uCloud')), '沒有下雨、沒有雲'); assert.ok(texts.some(s => s.includes('#define ROOM 1')));
+  g.set.view = ACROSS.map((v, i) => v + (i === 14 ? 5 : 0)); g.run(2); const fire = g.calls.findLast(c => c[0] === 'uniform4fv' && c[1].n === 'uFire')[2]; near(fire[0], 40, 1e-4); near(fire[1], 30, 1e-4, '近的先'); near(fire[5], 45, 1e-4); assert.ok(fire[2] > 0 && fire[3] === 1 && fire[7] === 1 && fire.slice(8).every(v => v === 0), '太遠的、別的特效不算'); g.sea.leave(); assert.equal(g.kinds(), '');
+});
+test('水邊：岸上的頂點水深是負的，「看不到底幾成」仍在 0～1（12/26 漏擋：下雨時水邊整條變白、晴天那一條沒有水）；越深越看不到底', () => {
+  for (const look of [KINDS.river, KINDS.canal, ROOMS.canal]) for (const rain of look.room ? [0] : [0, 1]) {
+    const [, line] = /float cloud = (.*?), push = /.exec(freshCode(look, rain)[0]), clear = new Function('depth', 'k', 'up', `const { max, exp } = Math, cloud = ${line.replace('uF[4].w', 'k').replaceAll('V.y', 'up')}; return clear;`); let last = 0;
+    for (const depth of [-40, -8, -0.5, 0, 0.2, 1, 4, 40]) for (const k of [0.3, 0.9]) { const v = clear(depth, k, 0.8); assert.ok(v >= 0 && v <= 1, `水深 ${depth}：${v}`); if (k === 0.9) { assert.ok(v >= last); last = v; } }
+  }
+});
+
+test('貼圖格：同一支著色器裡，一般貼圖和疊圖不能指到同一格（畫不出來、沒有錯誤訊息）；水下柱子那一支自己換格', () => {
+  const units = { ...UNIT, ...FRESH_UNIT }; for (const code of [...Object.values(KINDS).flatMap(look => [freshCode(look, 0), freshCode(look, 1)]), ...Object.values(ROOMS).map(look => freshCode(look, 0)), landCode(), bankCode(true), roomCode(), bedCode(), glowCode(), legsCode(), mirrorCode(SKY_SHADERS)]) for (const [, type, list] of code.join('\n').matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?(\w+)\s+([^;]+);/g)) for (const name of list.split(',').map(v => v.trim().replace(/\[.*/, ''))) if (Object.hasOwn(units, name)) assert.match(type, /^sampler/, `${name} 和貼圖撞名，型別是 ${type}：每次進圖顯示卡多一次錯誤`);
+  const own = {}, u = name => name; tellLegs({ useProgram() {}, uniform1i: (at, v) => { own[at] = v; }, uniform1iv: (at, v) => { own[at] = v; } }, { p: {}, u: new Proxy({}, { get: (_, k) => u(k) }) });
+  for (const [who, code, units] of [...Object.entries({ ...KINDS, 室內: ROOMS.canal }).flatMap(([k, look]) => (look.room ? [0] : [0, 1]).map(rain => [`${k} ${rain}`, freshCode(look, rain), {}])), ['水底', bedCode(), {}], ['光', glowCode(), {}], ['柱子', legsCode(), own]]) {
+    const text = code.join('\n'), used = [...text.matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?(sampler\w+)\s+([^;]+);/g)].flatMap(([, type, list]) => list.split(',').map(n => [n.trim().replace(/\[.*/, ''), type])).filter(([n]) => text.split(new RegExp(`\\b${n}\\b`)).length > (code.every(c => c.includes(n)) ? 3 : 2)), at = {};
+    for (const [n, type] of used) for (const unit of [units[n] ?? FRESH_UNIT[n] ?? UNIT[n]].flat()) { assert.notEqual(unit, undefined, `${who} ${n} 沒有指定貼圖格`); assert.ok((at[unit] ??= type) === type, `${who} 第 ${unit} 格：${at[unit]} 和 ${type}`); }
+  }
 });

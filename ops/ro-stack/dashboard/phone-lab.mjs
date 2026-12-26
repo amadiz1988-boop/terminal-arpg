@@ -23,7 +23,8 @@ const BAKE = { key: 'bake', values: ['old', 'new'], ran: () => Boolean(stage.dia
   LIFE = { key: 'life', values: ['old', 'new'], ran: () => { let n = 0; stage.strike(x => x).EntityManager.forEach(e => { if (Math.floor(e.GID / 100000) === 19600) n++; }); return n > 0; }, say: '走動的人沒有載到' },
   DEEPS = { key: 'undersea', values: ['old', 'new'], ran: () => Boolean(stage.diagnostics().gfx?.water?.live), say: '海底畫面沒有載對' },
   LOOK = { key: 'look', values: ['old', 'new'], ran: () => { const b = stage.diagnostics().gfx?.bake; return b?.world ? b.town : null; }, say: '新光影沒有載到' }, // 舊的那次也要有光影包，兩邊才只差城鎮質感
-  WATER = { key: 'sea', values: ['old', 'new'], ran: () => { const w = stage.diagnostics().gfx?.water; return Boolean(w?.live) && (NAME !== 'storm' || w.S > 0.95); }, say: '海面沒有載對' };
+  WATER = { key: 'sea', values: ['old', 'new'], ran: () => { const w = stage.diagnostics().gfx?.water; return Boolean(w?.live) && (NAME !== 'storm' || w.S > 0.95); }, say: '海面沒有載對' },
+  RIVER = { key: 'water', values: ['old', 'new'], ran: () => Boolean(stage.diagnostics().gfx?.water?.live), say: '河湖的水沒有載對' };
 const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 1, cast: true }, use: fresh => { P.parts().gfx.light.late = fresh; } },
   actorlight: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 10, cast: true }, use: fresh => { P.parts().gfx.relief.on = fresh; } }, // 角色受光（odin-actor-relief.mjs）
   // 地圖三刀（odin-map-chunks.mjs MAP）：各自量；glass 量的是玻璃整塊值多少（新＝關掉，不是要關）
@@ -48,6 +49,7 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 
   // 海面（odin-sea.mjs）：站在碼頭平視外海，身邊 30 隻怪、一直放技能＝最忙的時候；舊＝原廠的水。swell：浪直接到位，不用等風慢慢長（null＝照天氣、1＝颱風級）
   sea: { scene: { map: SEA, weather: 'clear', hour: 13, herd: 30, cast: true, pose: 'sea' }, reload: WATER, use: () => swell(null) }, storm: { scene: { map: SEA, weather: 'storm', hour: 13, herd: 30, cast: true, pose: 'sea' }, reload: WATER, use: () => swell(1) },
   beach: { scene: { map: SHORE, weather: 'clear', hour: 13, herd: 30, cast: true, pose: 'beach' }, reload: WATER, use: () => swell(null) }, // 只量，沙灘還沒上線
+  water: { scene: { map: FIELD, weather: 'clear', hour: 13, herd: 30, cast: true, pose: 'river' }, reload: RIVER, spot: [348, 286] }, // 河（odin-fresh.mjs，預設開）：站在岸上看河，鏡頭照走路的速度來回移三格（倒影要跟著重畫＝最貴的時候），水邊 30 隻怪、一直放技能；舊＝原廠的水
   // 暴風時浪花撞碼頭、海水打上玻璃（odin-sea-crash.mjs）：同一片海，舊＝沒有浪花，新＝有。後兩段叫一道大浪來打：4.5 秒、5.5 秒後開始量，「整格」剛好落在撲到眼前那一秒、水蓋上玻璃那一秒。?ab=spray 一次比完
   spraysea: { scene: WILD, use: fresh => gale(fresh) }, spraywall: { scene: { ...WILD, wait: 273 }, use: fresh => gale(fresh, true) }, sprayglass: { scene: { ...WILD, wait: 333 }, use: fresh => gale(fresh, true) },
   // 雨鋪滿整個畫面（odin-gfx-rain.mjs）：同一段往上飛，以前的雨／現在的雨，再比有雨／沒雨——分得出多少是雨、多少是城本身。?ab=rainfill 一次比完
@@ -57,7 +59,8 @@ const TURNS = [false, true, true, false]; const ask = new URLSearchParams(locati
 let covered = 0; const unseen = fresh => { const u = P.parts().unseen, { shown } = u.diagnostics(); if (u.on && shown === covered) throw Error('蓋住的沒有生效，這次不算'); covered = shown; u.turn(fresh); }; // covered：上次切換時擋過幾格，新的那一段沒增加＝沒生效
 // 固定的擺法：主鏡頭、三個小格（或小視窗）各看主角的一邊。show＝導演這一格（只取地面高度）
 const POSES = { quad: polys => (show, cam) => ({ ...show, pip: null, comic: { id: 'p4a', panels: polys.map((x, i) => ({ role: x.role, poly: x.poly, place: x.place, view: i ? cam(i) : undefined })) }, main: cam(0) }), pip: () => (show, cam) => ({ ...show, comic: null, pip: cam(2), pipAlpha: 1, pipBig: 0, main: cam(0) }),
-  sea: () => still([207, 196.15, -1.4], [217, 195.8, -2.3]), beach: () => still([177.3, 83.6, 1.9], [167.5, 82.1, 0.5]) }; // 眼睛離地兩格多，朝外海微微往下看（碼頭面高 -4、沙灘高 -0.3）
+  sea: () => still([207, 196.15, -1.4], [217, 195.8, -2.3]), beach: () => still([177.3, 83.6, 1.9], [167.5, 82.1, 0.5]),
+  river: () => show => { const u = Math.abs((t / F / 30 + 1) % 2 - 1) * 3.3; return still([346 + u / 2, 281 + 0.866 * u, -5], [351 + u / 2, 289.66 + 0.866 * u, -6.6])(show); } }; // 眼睛離地兩格多，朝外海微微往下看（碼頭面高 -4、沙灘高 -0.3）
 const still = (eye, aim) => show => ({ ...show, comic: null, pip: null, main: { eye, aim, fov: 55 } });
 const swell = S => P.parts().gfx.water?.now?.force?.(S), gale = (fresh, hit = false) => { P.balance.pin(fresh ? {} : { sea: 0.99 }); swell(1); if (fresh && hit && !P.parts().gfx.water.now.strike()) throw Error('大浪沒有叫起來，這次不算'); }; // sea 0.99：海一樣大，浪花收掉（odin-sea.mjs rage）
 async function posed(name) {
@@ -104,7 +107,7 @@ async function open() {
   if (NAME.startsWith('spray')) memory.set('g8l-sea', 'new'); // 海面預設關
   memory.set('g8l-touch', (new URLSearchParams(location.search).get('ab') ?? '').startsWith('touch') ? 'new' : 'old'); // 只有 ?ab=touch、touchsand 裝；別項的雨、怪不混進水花與沙塵，才能和以前的數字比
   const read = url => fetch(url).then(r => (r.ok ? r.json() : null)), index = (await read('/ro/client/rbl/scope.json')) ?? (await read('/ro/client/rbl/index.json')); if (!index?.scope) throw Error('素材表讀不到');
-  if (PAIR?.spot) AT[HUB] = PAIR.spot; // 玩家聚集的地方，比抵達點人多
+  if (PAIR?.spot) AT[PAIR.scene.map] = PAIR.spot; // 城鎮：玩家聚集的地方，比抵達點人多；河：水邊
   if (PAIR?.at) globalThis.roServerTime = { serverMs: PAIR.at, localMs: performance.now() };
   const { createRblStage } = await import('./odin-rbl-bundle/odin-rbl-stage.js'), [w, h, dpr] = VIEW;
   stage = createRblStage({ scope: index.scope, tables: index.tables, mapAlias: index.mapAlias, mapShift: index.mapShift, selfLook: () => ({ sex: 1, hair: 2 }), rebase: () => {}, onDead: () => fail(Error('手機把畫面收走了')), enhance: () => 'std', glassStrength: () => 'std' });

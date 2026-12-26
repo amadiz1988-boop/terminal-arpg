@@ -970,6 +970,8 @@
     "odin-fresh.mjs",
     "odin-fresh-glsl.mjs",
     "odin-fresh-mesh.mjs",
+    "odin-fresh-maps.mjs",
+    "odin-fresh-sunk.mjs",
     "odin-gfx-rain-old.mjs",
     "odin-early-programs.mjs",
     "odin-gfx-touch.mjs",

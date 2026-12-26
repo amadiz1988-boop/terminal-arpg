@@ -7,6 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { climateOf } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
+import { enclosed } from '../ops/ro-stack/dashboard/odin-hunt-director.mjs';
 
 const REPO = resolve(import.meta.dirname, '..'), DASH = join(REPO, 'ops/ro-stack/dashboard'), CLIENT = process.env.RO_CLIENT_FULL_ROOT ?? 'E:/codex-task-data/ro-client-full', OUT = join(DASH, 'odin-fresh-maps.mjs'), KINDS = ['river', 'lake', 'canal', 'pond'];
 // 海：看過俯瞰圖與地名定的（之後換海面版，odin-sea.mjs SEAS），這裡只負責不要把它們分成河、湖。同一批裡沒列到、四面都是水的島，照形狀也認得出來
@@ -62,16 +63,19 @@ export function sortMap(map, water, base = map) { // base：別名指到的那�
 export const textOf = rows => [ // 檔案內容：每一種一串地圖名，照字母排
   '// 由 scripts/gen-odin-fresh-maps.mjs 照地形產生，不要手改（--check 會重算比對）。river 河、lake 湖、canal 護城河與人工水道、pond 池塘；室內（下水道、城堡、洞窟）由 odin-gfx-sky.mjs climateOf 判斷，用同一種水、不映天空。',
   '// 不在這裡的有水地圖照舊用原廠水：海（之後換 odin-sea.mjs）、沼澤與岩漿、海底洞窟（odin-undersea.mjs）。',
-  'export const FRESH_MAPS = Object.freeze({', ...KINDS.map(kind => `  ${kind}: '${rows.filter(r => r.kind === kind && !OWN.has(r.map)).map(r => r.map).toSorted().join(' ')}',`), '});', ''].join('\n');
+  'export const FRESH_MAPS = Object.freeze({', ...KINDS.map(kind => `  ${kind}: '${rows.filter(r => r.kind === kind && !OWN.has(r.map)).map(r => r.map).toSorted().join(' ')}',`), '});',
+  '// 地名是野外、地形卻四面高牆的圖：遊戲當成沒有天空的地方（odin-hunt-director.mjs enclosed），水也用室內版。',
+  `export const FRESH_SHUT = '${rows.filter(r => r.shut && KINDS.includes(r.kind)).map(r => r.map).toSorted().join(' ')}';`, ''].join('\n');
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (!existsSync(join(CLIENT, 'MANIFEST.csv'))) { console.error(`沒有客戶端資料：${CLIENT}（RO_CLIENT_FULL_ROOT）`); process.exit(2); }
-  globalThis.self ??= globalThis; const at = f => pathToFileURL(join(REPO, f)).href, [{ RECORD_PATH, clientFile, payloadOf, readClientManifest }, { addKoreanRows }, { addTwRows }, { rblKey }, { default: World }, { default: Ground }] = await Promise.all(['scripts/lib/odin-rbl-assets.mjs', 'scripts/lib/odin-rbl-kr.mjs', 'scripts/lib/odin-rbl-tw.mjs', 'ops/ro-stack/dashboard/rbl-client-static.mjs', 'ops/ro-stack/dashboard/vendor/rbl/Loaders/World.js', 'ops/ro-stack/dashboard/vendor/rbl/Loaders/Ground.js'].map(f => import(at(f))));
+  globalThis.self ??= globalThis; const at = f => pathToFileURL(join(REPO, f)).href, [{ RECORD_PATH, clientFile, payloadOf, readClientManifest }, { addKoreanRows }, { addTwRows }, { rblKey }, { default: World }, { default: Ground }, { default: Gat }] = await Promise.all(['scripts/lib/odin-rbl-assets.mjs', 'scripts/lib/odin-rbl-kr.mjs', 'scripts/lib/odin-rbl-tw.mjs', 'ops/ro-stack/dashboard/rbl-client-static.mjs', 'ops/ro-stack/dashboard/vendor/rbl/Loaders/World.js', 'ops/ro-stack/dashboard/vendor/rbl/Loaders/Ground.js', 'ops/ro-stack/dashboard/vendor/rbl/Loaders/Altitude.js'].map(f => import(at(f))));
   const manifest = readClientManifest(CLIENT); addKoreanRows(manifest, CLIENT); addTwRows(manifest, CLIENT); const { mapAlias = {} } = JSON.parse(payloadOf(JSON.parse(readFileSync(join(REPO, RECORD_PATH), 'utf8'))).scope);
   const read = name => { const row = manifest.rows.get(rblKey(`data\\${mapAlias[name] ?? name}`)); if (!row) throw new Error(`客戶端沒有 ${name}`); const b = readFileSync(clientFile(CLIENT, row)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
   const flags = process.argv.slice(2).filter(a => a.startsWith('--')), only = process.argv.slice(2).filter(a => !a.startsWith('--')), maps = only.length ? only : JSON.parse(readFileSync(join(REPO, 'public/ro/data/odin-map-cells/index.json'), 'utf8')).selection.maps.map(m => (typeof m === 'string' ? m : m.map ?? m.name)), rows = [], lost = [];
-  for (const map of maps) try { const row = sortMap(map, waterOf(new World(read(`${map}.rsw`)), new Ground(read(`${map}.gnd`))), (mapAlias[`${map}.gnd`] ?? map).replace(/\.gnd$/, '')); if (row.kind) rows.push(row); } catch (error) { lost.push(`${map}：${error.message}`); }
-  if (only.length) { for (const r of rows) console.log(r.map, r.kind, r.indoor ? '室內' : '室外', JSON.stringify(r.by)); for (const l of lost) console.log(l); process.exit(lost.length ? 1 : 0); }
+  const shut = map => { const { cells: c, width: w, height: h } = new Gat(read(`${map}.gat`)); return enclosed(w, h, (x, y) => { const i = (x + y * w) * 5; return -(c[i] + c[i + 1] + c[i + 2] + c[i + 3]) / 4; }, (x, y) => Boolean(c[(x + y * w) * 5 + 4] & Gat.TYPE.WALKABLE)); }; // 同 odin-hunt-stage.mjs 換圖時那一次（Altitude.getCellHeight＝一格四角的平均）
+  for (const map of maps) try { const row = sortMap(map, waterOf(new World(read(`${map}.rsw`)), new Ground(read(`${map}.gnd`))), (mapAlias[`${map}.gnd`] ?? map).replace(/\.gnd$/, '')); if (row.kind) rows.push({ ...row, shut: !row.indoor && shut(map) }); } catch (error) { lost.push(`${map}：${error.message}`); }
+  if (only.length) { for (const r of rows) console.log(r.map, r.kind, r.indoor ? '室內' : r.shut ? '封閉' : '室外', JSON.stringify(r.by)); for (const l of lost) console.log(l); process.exit(lost.length ? 1 : 0); }
   const text = textOf(rows), count = {}; for (const r of rows) { const k = `${r.indoor ? '室內' : '室外'} ${r.kind}`; count[k] = (count[k] ?? 0) + 1; } console.log(`玩家去得到 ${maps.length} 張，有水 ${rows.length} 張`, count, lost.length ? `讀不到 ${lost.length} 張：${lost.join('、')}` : '');
   if (flags.includes('--write')) writeFileSync(OUT, text); if (!existsSync(OUT) || readFileSync(OUT, 'utf8').replaceAll('\r', '') !== text) { console.error('和 odin-fresh-maps.mjs 不一致，跑 --write'); process.exit(1); } console.log('odin-fresh-maps.mjs 一致');
 }
