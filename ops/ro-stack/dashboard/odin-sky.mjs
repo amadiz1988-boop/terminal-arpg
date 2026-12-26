@@ -153,6 +153,9 @@ export function airFog(mv, ground, fog, dye, own) {
   const high = Math.max(0, mv[4] * mv[12] + mv[5] * mv[13] + mv[6] * mv[14] - ground), rgb = skyAir(mv).map((c, i) => c + (dye[i] - c) * own); // high：modelView 反推眼睛（GL 的上方是 -y）
   setSkyAir({ rgb, top: AIR.top + AIR.fogTop * fog }); return { high, near: AIR.near + high, far: AIR.far + high, rgb };
 }
+// 水面的倒影（odin-sea.mjs）：把天空最後一次畫的那一刻送給它的小圖程式（u＝那支的位置）。回傳比較重的那張照片：是哪張、比另一張重多少（換照片途中波光先退再進）、轉到哪（u 的位移）；沒有照片 kind＝null。沒有天空＝null
+let mirrorOf = null;
+export const skyMirror = (gl, u) => mirrorOf?.(gl, u) ?? null;
 async function fetchPhoto(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -229,6 +232,20 @@ export function createSky({ load, small = () => false } = {}) {
   const offset = (kind, sun, tick) => (entryOf(kind).nebula ? 0 : entryOf(kind).sun - Math.atan2(sun[0], sun[2]) / (2 * Math.PI)) + PHOTO.drift * Math.sin(2 * Math.PI * tick / 1000 / PHOTO.period);
   const nebOf = slot => { const e = slot && entryOf(slot.kind); return e?.nebula ? [1, ...e.place] : [0, 0, 0, 0]; };
   const fits = slot => Boolean(slot) && (look.cave !== true || nebOf(slot)[0] === 1); // 洞穴裡不畫任何照片（換圖時還在顯示卡上的藍天照片權重 0，只剩深空漸層）
+  const mixAt = tick => (incoming ? Math.min(1, Math.max(0, (tick - incoming.from) / 1000 / (shown ? PHOTO.fade : PHOTO.first))) : 0), weigh = mix => [[shown, fits(shown) ? 1 - mix : 0], [incoming, fits(incoming) ? mix : 0]];
+  function paint(gl, uniforms, tick, parts) { // 這一刻的天空（顏色、太陽、照片）送給 uniforms 那支程式：天空自己、水面的倒影小圖（skyMirror）
+    gl.uniform3f(uniforms.uSun, ...look.sun); gl.uniform3f(uniforms.uZenith, ...look.zenith); gl.uniform3f(uniforms.uHorizon, ...look.horizon);
+    gl.uniform4f(uniforms.uLook, look.cover, look.night, look.sunVisible, look.cloud); gl.uniform3f(uniforms.uGlow, ...look.glow);
+    const a = shown ?? incoming, b = incoming ?? a; // 沒有照片時兩個單元綁 null（取樣得 0，權重也是 0）
+    gl.uniform4f(uniforms.uAir, ...(air && look.cave !== true ? [...air.rgb, air.top] : [0, 0, 0, 0]));
+    gl.uniform4f(uniforms.uMix, parts[0][1], parts[1][1], a ? offset(a.kind, look.sun, tick) : 0, b ? offset(b.kind, look.sun, tick) : 0);
+    gl.uniform3f(uniforms.uGainA, ...(a ? gainOf(look, a.kind) : [1, 1, 1])); gl.uniform3f(uniforms.uGainB, ...(b ? gainOf(look, b.kind) : [1, 1, 1]));
+    gl.uniform4f(uniforms.uNebA, ...nebOf(a)); gl.uniform4f(uniforms.uNebB, ...nebOf(b)); gl.uniform1f(uniforms.uBelow, look.cave === true ? NEBULA_BELOW + (1 - NEBULA_BELOW) * deep : 0); gl.uniform1f(uniforms.uDeep, deep);
+    gl.activeTexture(gl.TEXTURE0 + PHOTO.units[0]); gl.bindTexture(gl.TEXTURE_2D, a?.tex ?? null); gl.uniform1i(uniforms.uPhotoA, PHOTO.units[0]);
+    gl.activeTexture(gl.TEXTURE0 + PHOTO.units[1]); gl.bindTexture(gl.TEXTURE_2D, b?.tex ?? null); gl.uniform1i(uniforms.uPhotoB, PHOTO.units[1]);
+    gl.activeTexture(gl.TEXTURE0);
+  }
+  mirrorOf = (gl, u) => { const parts = weigh(mixAt(drawnAt)), [p, q] = parts[0][1] >= parts[1][1] ? parts : [parts[1], parts[0]]; paint(gl, u, drawnAt, parts); return { kind: p[1] > 0 ? p[0].kind : null, k: p[1] - q[1], off: p[1] > 0 ? offset(p[0].kind, look.sun, drawnAt) : 0 }; };
   return {
     // G8L-211 iphone-hang（接 #911 換新 WebGL 環境）：程式由殼重放（odin-rbl-context.mjs）；頂點陣列與照片貼圖是舊環境的，下一次畫時重建、照片重新下載
     contextRestored() { uniforms = null; primed = false; shown = incoming = pending = loading = null; },
@@ -246,27 +263,18 @@ export function createSky({ load, small = () => false } = {}) {
       drawnAt = tick; primed = true; // 真的畫了，不必再暖
       want(gl, photoOf(look), tick); // 只在天空會入鏡時（沉浸模式畫天空）才下載
       if (pending) upload(gl, tick);
-      let mix = incoming ? Math.min(1, Math.max(0, (tick - incoming.from) / 1000 / (shown ? PHOTO.fade : PHOTO.first))) : 0;
+      let mix = mixAt(tick);
       if (incoming && mix >= 1) { if (shown) { gl.deleteTexture(shown.tex); counts.deleted++; } shown = { ...incoming }; incoming = null; mix = 0; }
       for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) toWorld[col * 3 + row] = modelView[row * 4 + col];
       gl.useProgram(program);
       gl.uniform4f(uniforms.uRay, 1 / projection[0], 1 / projection[5], projection[8] / projection[0], projection[9] / projection[5]);
       gl.uniformMatrix3fv(uniforms.uToWorld, false, toWorld);
       gl.uniform3f(uniforms.uHaze, haze[0], haze[1], haze[2]);
-      gl.uniform3f(uniforms.uSun, ...look.sun); gl.uniform3f(uniforms.uZenith, ...look.zenith); gl.uniform3f(uniforms.uHorizon, ...look.horizon);
-      gl.uniform4f(uniforms.uLook, look.cover, look.night, look.sunVisible, look.cloud); gl.uniform3f(uniforms.uGlow, ...look.glow);
-      const a = shown ?? incoming, b = incoming ?? a; // 沒有照片時兩個單元綁 null（取樣得 0，權重也是 0）
-      const parts = [[shown, fits(shown) ? 1 - mix : 0], [incoming, fits(incoming) ? mix : 0]];
+      const parts = weigh(mix);
       band = parts.filter(([s, w]) => w > 0 && entryOf(s.kind).rim).map(([s, weight]) => ({ rim: entryOf(s.kind).rim, weight, off: offset(s.kind, look.sun, tick), gain: gainOf(look, s.kind) }));
       const [top, next] = [...parts.map(([s, w]) => [s ? SUN_UP[s.kind] ?? null : null, w]), [null, 1 - parts[0][1] - parts[1][1]]].sort((x, y) => y[1] - x[1]);
       seenSun = { up: top[0], turn: top[0] === null ? 0 : -360 * PHOTO.drift * Math.sin(2 * Math.PI * tick / 1000 / PHOTO.period), k: top[1] - next[1] };
-      gl.uniform4f(uniforms.uAir, ...(air && look.cave !== true ? [...air.rgb, air.top] : [0, 0, 0, 0]));
-      gl.uniform4f(uniforms.uMix, parts[0][1], parts[1][1], a ? offset(a.kind, look.sun, tick) : 0, b ? offset(b.kind, look.sun, tick) : 0);
-      gl.uniform3f(uniforms.uGainA, ...(a ? gainOf(look, a.kind) : [1, 1, 1])); gl.uniform3f(uniforms.uGainB, ...(b ? gainOf(look, b.kind) : [1, 1, 1]));
-      gl.uniform4f(uniforms.uNebA, ...nebOf(a)); gl.uniform4f(uniforms.uNebB, ...nebOf(b)); gl.uniform1f(uniforms.uBelow, look.cave === true ? NEBULA_BELOW + (1 - NEBULA_BELOW) * deep : 0); gl.uniform1f(uniforms.uDeep, deep);
-      gl.activeTexture(gl.TEXTURE0 + PHOTO.units[0]); gl.bindTexture(gl.TEXTURE_2D, a?.tex ?? null); gl.uniform1i(uniforms.uPhotoA, PHOTO.units[0]);
-      gl.activeTexture(gl.TEXTURE0 + PHOTO.units[1]); gl.bindTexture(gl.TEXTURE_2D, b?.tex ?? null); gl.uniform1i(uniforms.uPhotoB, PHOTO.units[1]);
-      gl.activeTexture(gl.TEXTURE0);
+      paint(gl, uniforms, tick, parts);
       gl.depthMask(false); gl.disable(gl.BLEND); // FPS-9：每一條輸出的透明度都是 1，不用混
       gl.bindVertexArray(vao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
