@@ -11,13 +11,21 @@
 #splash .sp-shine::before{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 38%,var(--sp-glow) 50%,transparent 62%);opacity:.75;transform:translateX(-110%);transition:transform .55s ease-out}
 #splash.s2b .sp-shine::before{transform:translateX(110%)}
 #splash .sp-full{opacity:0;transition:opacity .3s ease}
+/* 百分比在彩條正下方、狀態文字在玻璃外面；小圓點只動位移和透明度，程式忙的時候也照樣在動（使用者 12/26：開場不要像卡住） */
+#splash .sp-box>.sp-pct{inset:153px 0 auto;height:auto;opacity:0;transition:opacity .3s ease;font:400 11px/14px system-ui,sans-serif;text-align:center;color:var(--sp-cell)}
+#splash:is(.s2,.s4) .sp-pct{opacity:1}
+#splash .sp-note{position:absolute;inset:calc(50% + 132px) 0 auto;margin:0;font:400 13px/20px system-ui,sans-serif;text-align:center;color:var(--sp-cell);opacity:.86;transition:opacity .3s ease}
+#splash .sp-note i{display:inline-block;width:4px;height:4px;margin-left:5px;border-radius:50%;background:var(--sp-glow);vertical-align:middle;animation:sp-dot 1.2s ease-in-out infinite}
+#splash .sp-note i:nth-of-type(2){animation-delay:.16s}#splash .sp-note i:nth-of-type(3){animation-delay:.32s}
+@keyframes sp-dot{0%,60%,100%{opacity:.3;transform:none}30%{opacity:1;transform:translateY(-4px)}}
+#splash.sp-out .sp-note{opacity:0}
 #splash.s2 .sp-band,#splash.s3 .sp-idle{opacity:1;transform:none}
 #splash.s4 .sp-full{opacity:1}#splash.s4>canvas{opacity:0}
 #splash.sp-out .sp-bg,#splash.sp-out>canvas{opacity:0}
 /* 12/22 液態玻璃第 1 批：logo、彩條、百分比坐在同一塊玻璃上（圓角與亮邊同 liquid-glass.css 的面板；後面是純色，沒有東西可折射，只用 CSS。光只在邊緣，中間不鋪色：logo 圖自己帶底色） */
-#splash .sp-box::before,#splash .sp-box::after{content:'';position:absolute;inset:-24px -24px -40px;border-radius:var(--lg-r-panel);opacity:0;transition:opacity .45s ease}
+#splash .sp-box::before,#splash .sp-box::after{content:'';position:absolute;inset:-24px -24px -40px;border-radius:var(--lg-r-panel,28px);opacity:0;transition:opacity .45s ease}
 #splash .sp-box::before{box-shadow:0 18px 50px rgb(5 2 18/55%),inset 0 0 26px rgb(178 158 255/20%),inset 0 12px 16px -10px rgb(255 255 255/26%)}
-#splash .sp-box::after{padding:1.5px;background:var(--lg-rim);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+#splash .sp-box::after{padding:1.5px;background:var(--lg-rim,linear-gradient(144deg,rgb(255 255 255/88%),rgb(255 255 255/24%) 34%,rgb(255 255 255/15%) 64%,rgb(255 255 255/52%)));mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 #splash:is(.s2,.s4) .sp-box::before,#splash:is(.s2,.s4) .sp-box::after{opacity:1}
-@media (prefers-reduced-motion:reduce){#splash .sp-box,#splash .sp-box>*{transition:opacity .2s ease;transform:none}}
+@media (prefers-reduced-motion:reduce){#splash .sp-box,#splash .sp-box>*{transition:opacity .2s ease;transform:none}#splash .sp-note i{animation:none;opacity:.7}}
 #splash.sp-out .sp-box{opacity:0}
