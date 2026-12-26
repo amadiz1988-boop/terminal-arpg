@@ -148,7 +148,9 @@ export const CHUNK_SWAPS = Object.freeze({
   ]],
   // 原廠的水面 32 張小圖：背景那一端拿到壓縮好的一疊（odin-map-textures.mjs packedWater）就各傳自己那一層，沒有就照舊
   'Renderer/Map/Water.js': [`${chunksImport}import { putSheet as g8lPutSheet } from '../../../../odin-map-textures.mjs';\n`, [
-    [/\tfor \(let i = 0; i < 32; \+\+i\) \{\n\t\tWebGL\.texture\(gl, water\.images\[i\], onTextureLoaded, i\);\n\t\}\n/, '\tfor (let i = 0; i < 32; ++i) {\n\t\tif (water.images.sheets) {\n\t\t\tonTextureLoaded(g8lPutSheet(gl, water.images, 0, i), i);\n\t\t} else {\n\t\t\tWebGL.texture(gl, water.images[i], onTextureLoaded, i);\n\t\t}\n\t}\n\twater.images = null; // 傳完不留\n'],
+    [/\tfunction onTextureLoaded\(texture, index\) \{\n\t\t_textures\[index\] = texture;\n\t\}\n\n\t\/\/ Bind water textures\n\tfor \(let i = 0; i < 32; \+\+i\) \{\n\t\tWebGL\.texture\(gl, water\.images\[i\], onTextureLoaded, i\);\n\t\}\n/, '\tif (!water.images.later) {\n\t\tg8lFill(gl, water.images);\n\t}\n\twater.images = null; // 傳完不留\n'],
+    // later：海面接手的圖先不傳，要退回時才補（odin-sea.mjs lacking）；g8lFull：32 張都到了
+    [/export default \{\n/, '/** G8L: the 32 pictures, from the pack or one by one */\nfunction g8lFill(gl, images) {\n\tfor (let i = 0; i < 32; ++i) {\n\t\tif (images.sheets) {\n\t\t\t_textures[i] = g8lPutSheet(gl, images, 0, i);\n\t\t} else {\n\t\t\tWebGL.texture(gl, images[i], (texture, index) => (_textures[index] = texture), i);\n\t\t}\n\t}\n}\n\nfunction g8lFull() {\n\tfor (let i = 0; i < 32; ++i) {\n\t\tif (!_textures[i]) {\n\t\t\treturn false;\n\t\t}\n\t}\n\treturn true;\n}\n\nexport default {\n\tg8lFill: g8lFill,\n\tg8lFull: g8lFull,\n'],
     [/let _buffer = null;/, 'let _buffer = null, _g8lChunks = null;'],
     [/gl\.bufferData\(gl\.ARRAY_BUFFER, water\.mesh, gl\.STATIC_DRAW\);/, 'gl.bufferData(gl.ARRAY_BUFFER, water.mesh, gl.STATIC_DRAW);\n\t_g8lChunks = g8lCreateChunks(water.g8lChunks);\n\twater.g8lChunks = null;'],
     [/\t\/\/ If no water, don't need to process\.\n\tif \(!_vertCount\) \{\n\t\treturn;\n\t\}\n/, "\t// If no water, don't need to process.\n\tif (!_vertCount) {\n\t\treturn;\n\t}\n\n\tconst g8lSeen = _g8lChunks?.pick(gl, modelView, projection);\n\tif (g8lSeen && !g8lSeen.batches.length) {\n\t\tgl.activeTexture(gl.TEXTURE0);\n\t\tgl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);\n\t\treturn;\n\t}\n"],
@@ -346,8 +348,10 @@ export const actorView = swapPlugin('g8l-actor-view', 'Renderer/Entity/EntityRen
 // 看得到的人每格少配物件（g211-fps-actors；照上游 roBrowserLegacy #1649 的做法，GPL-3）：renderElement 每個部位每格都問八次狀態光、配一個暫時函式和一個選項物件去叫 renderSecondBody，
 //   沒有光暈也沒有殘影時它一進去就返回。getOpt3 只看 virtue，所以它是 0、特效也沒開光暈殘影的，整段不進（讀本體 _virtue：virtue 是每隻自己帶一份的存取器，iPhone Safari 的引擎讀一次很慢）；有的照原文走。附掛圖那一步沒有東西時也不再配函式。
 //   白工第 15 條：EntityManager.render 每格叫兩次，第二次只畫特效類的實體（MapRenderer.js:404）；一個都沒有就不綁程式、不送矩陣與霧、不開關批次。排序照舊每叫一次數一次，先後不變。
+//   裝置的時鐘往回撥（自動對時、玩家改時間）時，動作的起點在未來，原廠算出負的張數、拿不到圖就丟錯，那一格後面的都不畫，直到時鐘追上：改成從現在重新起算。
 export const ACTOR_LEAN_SWAPS = Object.freeze({
   'Renderer/Entity/EntityRender.js': [
+    [/\t\/\/ To avoid look up\n\tconst ACTION = entity\.ACTION;\n/, '\tif (tick < 0) {\n\t\tentity.animation.tick = Date.now();\n\t\ttick = 0;\n\t}\n\n\t// To avoid look up\n\tconst ACTION = entity.ACTION;\n'],
     [/\t\t\/\/ Check if special body effect and enable the correct blend mode\n/, '\t\tif (entity._virtue || entity._enableHalo || entity._enableTrail || entity._fastMoveTrail) {\n'],
     [/\t\t\trenderSecondary\(\);\n\t\t\}\n/, '\t\t\trenderSecondary();\n\t\t}\n\t\t}\n'],
   ],
