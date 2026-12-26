@@ -127,7 +127,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
   const metrics = {posts: 0, entryPosts: [], pollIds: [], executions: {}, missingAssets: [], jobPosts: [], cardPosts: [],
     commandEvents: [], jobServiceGets: [], createPosts: [], onboardingRequests: [], questRequests: []};
   const liveFields = () => ({map:state.map,rev:state.rev,owner:'SERVER_AGENT',own:'SERVER_AGENT',resident:true,
-    job:state.job.classId,lv:[state.job.baseLevel,state.job.jobLevel],skp:state.job.skillPoint??0});
+    job:state.job.classId,lv:[state.job.baseLevel,state.job.jobLevel],skp:state.job.skillPoint??0, ...state.push}); // state.push: more Native fields a test wants on the stream (inv, slots, potion)
   const publicCommand = c => {
     const {body: _body, done: _done, mode: _mode, at: _at, ...row} = c;
     return row;
@@ -316,7 +316,7 @@ export function createFixture({realPage = null, services = [FIXTURE_SERVICE], be
       liveStatus: {fresh: true, resident: true, revision: state.rev, map: state.map, x: state.x, y: state.y}});
     if (realPage && p === '/api/ro/agents/9/ownership') return json(res, {ownership: {charId: 9, accountId: 3, owner: 'SERVER_AGENT',
       ownershipState: 'SERVER_AGENT', agentEnabled: true, agentMode: 'PERSISTENT_IDLE', revision: state.rev}});
-    if (realPage && p === '/api/config') return json(res, {config: defaultCanonicalConfig(9), source: 'fixture'});
+    if (realPage && p === '/api/config') return json(res, {config: defaultCanonicalConfig(9), source: 'fixture', execution: state.execution});
     if (realPage && p === '/api/rankings') return json(res, {ranking: {entries: [], generatedAt: 'fixture'}});
     if (p === '/api/ro/agents/9/ownership/commands' && req.method === 'POST') {
       const body = await read(req);
