@@ -263,6 +263,12 @@ async function swRules(source = SW) {
   for (const pathname of ['/api/session', '/app.js', '/ro/client/npcs/freyja/anim.mp4?x=1', '/ro/data/skill-trees.json',
     '/ro/client/appearance/root.0123456789abcdef.json', '/ro/client/appearance/obj/0123456789abcdef.rap']) assert.equal(await world.request(pathname), null, `not intercepted: ${pathname}`);
   assert.equal(await world.request('/ro/client/npcs/freyja/anim.mp4', { method: 'POST' }), null, 'POST');
+  // 帶內容版本的程式與樣式：接手代抓（WebKit 才用得到自己的 HTTP 快取），原網址、一次、不另存；沒帶版本、後台的不接手。
+  for (const url of ['/app.js?v=0123456789abcdef', '/world-tree/core.mjs?v=0123456789abcdef', '/styles.css?v=0123456789abcdef']) {
+    world.calls.length = 0; assert.ok(await world.request(url), `program fetched here: ${url}`); assert.equal(world.calls.length, 1, url);
+    assert.equal(world.caches.stores.get('g8-assets-1').has(url.split('?')[0]), false, `not stored: ${url}`);
+  }
+  for (const url of ['/app.js?v=old', '/admin/server-ops.js?v=0123456789abcdef', '/api/x.js?v=0123456789abcdef']) assert.equal(await world.request(url), null, `not intercepted: ${url}`);
   world.calls.length = 0;
   const absent = await world.request('/ro/client/npcs/none.mp4');
   assert.equal(absent.status, 404); assert.deepEqual(assetCalls(world.calls).map(call => call.path), ['/ro/client/npcs/none.mp4'], 'not in the table: as before');
@@ -666,6 +672,7 @@ const SW_MUTANTS = [
   ['sweep keeps old versions', "if (table && hit && table[key] !== hit.headers.get('x-asset-v')) await cache.delete(request);", ''],
   ['hashed old versions kept', 'if (latest.has(name)) await cache.delete(latest.get(name));', ''],
   ['query strings intercepted', '|| (url.search && !WITH_V.test(url.search)) ||', '||'],
+  ['programs left alone', 'CODE.test(url.pathname + url.search)', 'false'], ['admin programs taken', '(?!(?:admin|api|ro)\\/)', '(?!(?:api|ro)\\/)'],
   ['paper doll stored', '(?!appearance\\/)', ''],
   ['scope widened', "if (url.origin !== self.location.origin || (url.search && !WITH_V.test(url.search)) || !SCOPE.test(url.pathname)) return;", "if (url.origin !== self.location.origin || url.search) return;"],
   ['POST intercepted', "if (request.method !== 'GET') return;", ''],
