@@ -14,18 +14,20 @@ import { SEA_SEE, createChunks, cutPosted, seesBall, sortSea } from '../ops/ro-s
 import { STACK } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
 import { AT, COUNT, bedCode, injectBoats, seaCode, shoreCode, splashCode } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
 import { BOAT, WRAP, bigWave, createBoat, createWaves, ease, heightAt, lapTable, onBoat, rise, seaState, stormSize } from '../ops/ro-stack/dashboard/odin-sea-swell.mjs';
-import { SEAS, UNIT, installSea, seaBalls, seaChoice, seaMaps, seaPit } from '../ops/ro-stack/dashboard/odin-sea.mjs';
+import { UNIT, installSea, seaBalls, seaMaps, seaPit } from '../ops/ro-stack/dashboard/odin-sea.mjs';
 import { DEFAULT_LOOK, PHOTO, createSky, setAir, setSkyLook } from '../ops/ro-stack/dashboard/odin-sky.mjs';
-import { CAUSTIC, readWater, waterUrl } from '../ops/ro-stack/dashboard/odin-water-pack.mjs';
+import * as W from '../ops/ro-stack/dashboard/odin-water-pack.mjs';
+import { openingPreloadList, seaMedia } from '../ops/ro-stack/dashboard/opening-preload.mjs';
+const { CAUSTIC, SEAS, readWater, seaChoice, waterUrl } = W;
 
 const store = (v = null) => ({ v, getItem() { return this.v; }, setItem(_, x) { this.v = x; } }), near = (a, b, e, why) => assert.ok(Math.abs(a - b) <= e, `${why ?? ''} ${a} vs ${b}`);
 const came = [0.952, 0.305], at = (waves, S, t) => { waves.step(S, t); return waves; }; // 艾爾貝塔：浪從哪邊來
 // 兩艘船：綁在碼頭、離岸拋錨（位置與大小同艾爾貝塔的素材包）
 const SHIPS = [{ at: [208, 218], along: [1, 0], half: [12, 5], dock: -1, gap: 5, loose: 0, open: 0.45 }, { at: [260.5, 72], along: [0.6, 0.8], half: [12, 5], dock: 1, gap: 30, loose: 1, open: 1 }];
 
-test('開關：預設關；?sea=new、?sea=mild 打開並記住；?sea=old 退回原廠水；網址寫錯不算數', () => {
-  const s = store(); assert.equal(seaChoice('', s), 'old'); assert.equal(seaChoice('?sea=new', s), 'new'); assert.equal(seaChoice('', s), 'new', 'remembered'); assert.equal(seaChoice('?sea=mild', s), 'mild'); assert.equal(seaChoice('?sea=typo', s), 'mild'); assert.equal(seaChoice('?sea=old', s), 'old'); assert.equal(seaChoice('', s), 'old');
-  assert.equal(seaChoice('?sea=new', { getItem() { throw new Error('private'); }, setItem() { throw new Error('private'); } }), 'new', '無痕視窗：只照網址');
+test('開關：不寫就是平常的海；?sea=new 再加暴風那一批、?sea=mild 回到平常、?sea=old 退回原廠水，都記得；網址寫錯不算數', () => {
+  const s = store(); assert.equal(seaChoice('', s), 'mild', '預設開，沒有暴風那一批'); assert.equal(seaChoice('?sea=new', s), 'new'); assert.equal(seaChoice('', s), 'new', 'remembered'); assert.equal(seaChoice('?sea=mild', s), 'mild'); assert.equal(seaChoice('?sea=typo', s), 'mild'); assert.equal(seaChoice('?sea=old', s), 'old'); assert.equal(seaChoice('', s), 'old');
+  assert.equal(seaChoice('?sea=old', { getItem() { throw new Error('private'); }, setItem() { throw new Error('private'); } }), 'old', '無痕視窗：只照網址');
 });
 
 // ---- 長浪與船 ----
@@ -116,6 +118,14 @@ test('素材：每個檔兩種（手機、電腦）各自的內容碼；背景�
   assert.deepEqual(Object.keys(seaMaps()), Object.keys(SEAS)); assert.deepEqual(Object.keys(seaMaps().alberta), ['level', 'depthK', 'surf', 'boat']); assert.ok(SEAS.alberta.boat.test('BG\\al-ship1.bmp')); assert.ok(!SEAS.alberta.boat.test('al-shipyard.bmp'));
 });
 
+test('進場前先下載：有海的圖列海面的三個檔、不列原廠的水面；不收壓縮圖的裝置列另一份；退回原廠、畫面增強關著、別的圖照舊', async () => {
+  const files = [['data/m.rsw', 2], ['data/texture/%C2%BF%C3%B6/water000.jpg', 5], ['data/texture/a.bmp', 7]], fetch = async () => Response.json({ schema: 'odin-rbl-prefetch/2', files }), old = ['m.rsw', 'a.bmp', 'water-v0.bin'], phone = { getExtension: () => ({}) }, base = { enabled: () => true, able: limit => limit(phone) > 0 };
+  const list = async (map, o) => (await openingPreloadList({ map, lobby: null, services: null, bake: null, tex: async () => [], water: async left => (left.some(([f]) => f.includes('/water0')) ? { url: '/water-v0.bin', bytes: 9 } : null), fetch, sea: name => seaMedia(name, { ...base, ...o }) })).map(i => i.url.split('/').pop());
+  for (const map of Object.keys(SEAS)) assert.deepEqual(await list(map), ['m.rsw', 'a.bmp', ...W.seaFiles(map).map(e => waterUrl(e, true).split('/').pop())], map);
+  assert.ok((await list('alberta', { able: limit => limit(null) > 0 })).slice(2).every(f => /-pc\.bin\?v=/.test(f)), '桌機那一份'); assert.deepEqual(await list('prontera'), old); assert.deepEqual(await list('alberta', { enabled: () => false }), old); assert.deepEqual(await list('alberta', { module: async () => ({ ...W, seaChoice: () => 'old' }) }), old); assert.deepEqual(await list('alberta', { module: async () => { throw new Error('offline'); } }), old, '名單讀不到：照舊');
+  const g = game('alberta'); g.enter(); await ready(g); assert.deepEqual((await seaMedia('alberta', { ...base, able: () => false })).map(f => f.url).toSorted(), g.urls.toSorted(), '網址和舞台問的一字不差（不會抓兩次）');
+});
+
 // ---- 進圖、每格、離圖（假 gl 記帳）----
 const block = 4 * 4 * 2, sheet = (name, n = 1) => ({ name, w: 4, h: 4, n, levels: 1, block: 0, ch: 2, repeat: 1, aniso: 1 });
 function packOf(data, sheets) { const h = Buffer.from(JSON.stringify({ v: 1, data, sheets })), from = Math.ceil((4 + h.length) / 16) * 16, b = Buffer.alloc(from + sheets.reduce((n, s) => n + block * s.n, 0), 1); b.writeUInt32LE(h.length); h.copy(b, 4); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); }
@@ -166,10 +176,10 @@ test('水底與沙灘：原廠地面畫完接著畫，沒送的海底那裡鋪�
   g.set.view = UP; g.frame(); g.frame(); assert.equal(g.draws().length, 0); assert.equal(calls.some(c => /^uniform/.test(c[0])), false); g.set.view = DOWN; g.near.shore = g.near.bed = 0; g.frame(5000); assert.ok(!g.log.includes('photo') && mine().join() === 'sea', '鏡頭裡沒有岸：不照也不畫'); g.near.shore = 60;
   g.amount.sea = 0; g.frame(); let last = 1; for (let i = 0; i < 100; i++) { const { mix } = g.frame(16), sea = calls.findLast(c => c[0] === 'uniform4fv' && c[1].n === 'uSea'); assert.ok(mix <= last); last = mix; assert.ok(Math.abs(sea[2][0] - mix) < 0.006, '水底的顏色和海面淡得一樣快'); assert.equal(sea[2].length, 16); } for (let i = 0; i < 90; i++) g.frame(16); assert.equal(g.draws().length, 0); assert.deepEqual(g.log, VENDOR); g.sea.leave(); assert.equal(g.kinds(), '', '離圖 0 件');
 });
-test('碼頭邊的小水花：牆點從地形來、最後畫、不寫深度；起大浪、看不到海、沙灘、沒有牆時不畫；離圖放掉', async () => {
+test('碼頭邊的小水花：牆點從地形來、最後畫、不寫深度；起大浪也有（浪更高）；看不到海、沙灘、沒有牆時不畫；離圖放掉', async () => {
   const piers = new Float32Array([140, 61, 1, 0, 140, 63, 1, 0, 139, 60, 0, -1]), g = game('alberta', { piers }), hit = o => o.draws().filter(c => c[0] === 'drawArraysInstanced'); g.enter(); await ready(g); g.masks.length = 0; g.frame();
   assert.deepEqual(hit(g).map(c => c.slice(1, 5)), [['TRIANGLES', 0, 6, 3]], '一個牆點一片'); assert.equal(g.draws().at(-1)[0], 'drawArraysInstanced'); assert.deepEqual(g.masks, [true, false]); assert.deepEqual(g.log, OURS); assert.equal(g.calls.some(c => /^(getParameter|isEnabled|getError|readPixels|getUniformLocation|getProgramParameter|compile|link|create|buffer|texImage)/.test(c[0])), false, '每格不問顯示卡、不編、不上傳');
-  g.sea.force(1); g.frame(); assert.equal(hit(g).length, 0, '起大浪：換第二批'); g.sea.force(null); g.frame(); g.set.view = UP; g.frame(); g.frame(); assert.equal(g.draws().length, 0); g.set.view = DOWN; g.sea.leave(); assert.equal(g.kinds(), '', '離圖 0 件');
+  const lap = () => g.calls.filter(c => c[0] === 'uniform4fv' && c[1].n === 'U').at(-1)[2][AT.uLap], calm = lap(); g.set.env = STORM; g.sea.force(1); g.frame(); assert.equal(hit(g).length, 1, '預設沒有暴風那一批：牆腳還是要有水花'); assert.ok(calm > 0 && lap() > calm * 1.3, '風大，拍牆的浪也大'); g.set.env = CLEAR; g.sea.force(null); g.frame(); g.set.view = UP; g.frame(); g.frame(); assert.equal(g.draws().length, 0); g.set.view = DOWN; g.sea.leave(); assert.equal(g.kinds(), '', '離圖 0 件');
   const sand = game('cmd_fild04', { piers }); sand.enter(); await ready(sand); sand.frame(); assert.equal(hit(sand).length, 0); const bare = game('alberta', { piers: new Float32Array(0) }); bare.enter(); await ready(bare); bare.frame(); assert.equal(bare.draws().length, 1);
 });
 test('遠方的薄霧：平常由近到遠慢慢融進天邊的顏色；真的起霧時換成遊戲自己的霧，慢慢換過去；沒有霧的鏡頭（俯視）不蓋', async () => {

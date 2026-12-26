@@ -4,6 +4,23 @@
 // 檔案（gzip）：[4 bytes 表頭長度][表頭 JSON][補到 16 的倍數][資料]。表頭 { v, data, sheets: [{ name, w, h, n, levels, block, ch, repeat, aniso }] }：data＝這張地圖自己的數字；n＝幾張疊成一疊（1＝一般貼圖）；
 //   block＝ASTC 一塊幾乘幾（0＝沒壓縮，ch＝幾個通道）；repeat 接得起來的圖；aniso 斜看時多取幾次樣。資料照張、照縮小版（大到小）、照層排，一個接一個。
 export const WATER_ROOT = '/ro/client/gfx-bake/', CAUSTIC = Object.freeze({ file: 'water-caustic', sha: ['18f178df145aece8efd701abc7cdb86cdd0912e7dfcfa61151a046747e1d0405', '1ffa53a146db736146603d51101952edd4c5e7749572c5396be0c682157d3958'], unit: 12, n: 32, period: 4 }); // 光紋：海與海底同一個檔。n 張循環，period 秒一輪；每張的兩個通道＝第 i 張與第 i＋1 張，一層只讀一次
+// ---- 海面（odin-sea.mjs）的名單與檔案放在這裡：進場前的下載清單（opening-preload.mjs seaMedia）只要這一小份，不必把整套海面程式抓下來
+// 每張圖：level 平常水面多高（格，往上為正）、depthK 深度倍率（淺海調濃）、surf 有沙灘、boat 船的貼圖。浪從哪來、碼頭多高、船在哪都在素材包裡
+const SHIP = /(^|[\\/])al-ship\d\.bmp$/i; // 艾爾貝塔的帆船模型，伊斯魯德也擺了一艘
+export const SEAS = Object.freeze({
+  alberta: Object.freeze({ file: 'sea-alberta', sha: Object.freeze(['85d452fa5f77325bed7d6c96cbd9f9e3cdc6a0317d32665c29c11857232a9609', '5e5fe10e3298aa11b822edb6f964e7198b560af20c2b7d80cc8a5d57c3f100ad']), level: -8.6, depthK: 3.6, surf: 0, boat: SHIP }),
+  izlude: Object.freeze({ file: 'sea-izlude', sha: Object.freeze(['888408d38238bc1ac779ce19ee4477042a5e26c750b4024db28e3de7fceca3eb', '8ef37545134355d686f5036c69e5ef5dd03d203d0e5bdf73426cda347371f43a']), level: -9, depthK: 2, surf: 0, boat: SHIP }),
+  cmd_fild04: Object.freeze({ file: 'sea-cmd_fild04', sha: Object.freeze(['6507dfc9aaaa25d5c96cc5e664b50a4bbf12d36804ea7d4cb99372b75b30c939', '369b7f7592041a2c7cd96a75e692090eb2db0dd55baf460c341c83467f378771']), level: -1, depthK: 2, surf: 1, boat: null }),
+});
+const SHARED = Object.freeze({ file: 'sea', sha: Object.freeze(['8fdca6785117eb396ac5bb6aa6729c1d21aeb9cc032a9a1e2cb415bdae6bad10', 'a4b17a8e9cf4857153e5b130e0adb6e7002a976853a28ad382e4b37c2f7ff33b']) }); // 每張海圖共用：浪形、泡沫、水圈、水花
+export const seaFiles = name => [SHARED, SEAS[name], CAUSTIC]; // 一張海圖要的檔
+export function seaChoice(search = globalThis.location?.search ?? '', store = null) { // mild 平常的海（預設）、new 再加暴風那一批、old 退回原廠水；記在這支裝置上（同 odin-map-chunks.mjs mapChoice）
+  let q = null; const ok = v => v === 'old' || v === 'mild' || v === 'new';
+  try { q = new URLSearchParams(search).get('sea'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
+  try { if (ok(q)) store.setItem('g8l-sea', q); else q = store.getItem('g8l-sea'); } catch { /* 存不了：只照網址 */ }
+  return ok(q) ? q : 'mild';
+}
+// ---- 讀檔、傳給顯示卡
 const ASTC = Object.freeze({ 4: 0x93b0, 5: 0x93b2, 6: 0x93b4, 8: 0x93b7 }), pad = n => Math.ceil(n / 16) * 16, side = (n, l) => Math.max(1, n >> l);
 const bytesOf = (s, l) => (s.block ? Math.ceil(side(s.w, l) / s.block) * Math.ceil(side(s.h, l) / s.block) * 16 : side(s.w, l) * side(s.h, l) * s.ch) * s.n;
 export function readWater(buffer) { // 解開的檔 → { data, bytes, sheets: { 名字: { …, at } } }；長度不合就丟出去（壞檔不能傳給顯示卡）

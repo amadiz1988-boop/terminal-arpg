@@ -47,7 +47,7 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 
   undersea: { scene: { map: DEEP, weather: 'clear', hour: 13, herd: 30, cast: true }, reload: DEEPS }, // 海底洞窟五樓（odin-undersea.mjs）：30 隻怪＋一直放技能＝最忙的時候；舊＝原廠樣子
   // 海面（odin-sea.mjs）：站在碼頭平視外海，身邊 30 隻怪、一直放技能＝最忙的時候；舊＝原廠的水。swell：浪直接到位，不用等風慢慢長（null＝照天氣、1＝颱風級）
   sea: { scene: { map: SEA, weather: 'clear', hour: 13, herd: 30, cast: true, pose: 'sea' }, reload: WATER, use: () => swell(null) }, storm: { scene: { map: SEA, weather: 'storm', hour: 13, herd: 30, cast: true, pose: 'sea' }, reload: WATER, use: () => swell(1) },
-  beach: { scene: { map: SHORE, weather: 'clear', hour: 13, herd: 30, cast: true, pose: 'beach' }, reload: WATER, use: () => swell(null) }, // 只量，沙灘還沒上線
+  beach: { scene: { map: SHORE, weather: 'clear', hour: 13, herd: 30, cast: true, pose: 'beach' }, reload: WATER, use: () => swell(null) }, // 沙灘
   // 暴風時浪花撞碼頭、海水打上玻璃（odin-sea-crash.mjs）：同一片海，舊＝沒有浪花，新＝有。後兩段叫一道大浪來打：4.5 秒、5.5 秒後開始量，「整格」剛好落在撲到眼前那一秒、水蓋上玻璃那一秒。?ab=spray 一次比完
   spraysea: { scene: WILD, use: fresh => gale(fresh) }, spraywall: { scene: { ...WILD, wait: 273 }, use: fresh => gale(fresh, true) }, sprayglass: { scene: { ...WILD, wait: 333 }, use: fresh => gale(fresh, true) },
   // 雨鋪滿整個畫面（odin-gfx-rain.mjs）：同一段往上飛，以前的雨／現在的雨，再比有雨／沒雨——分得出多少是雨、多少是城本身。?ab=rainfill 一次比完
@@ -101,7 +101,7 @@ void (async () => { for (;;) { await beat(); if (!held) step(); } })(); // 載�
 
 let stage = null, feed = null, P = null, map = null, herd = 0, swing = 0, swinging = false, update = null, flown = false;
 async function open() {
-  if (NAME.startsWith('spray')) memory.set('g8l-sea', 'new'); // 海面預設關
+  if (NAME.startsWith('spray')) memory.set('g8l-sea', 'new'); // 暴風的浪花預設關
   memory.set('g8l-touch', (new URLSearchParams(location.search).get('ab') ?? '').startsWith('touch') ? 'new' : 'old'); // 只有 ?ab=touch、touchsand 裝；別項的雨、怪不混進水花與沙塵，才能和以前的數字比
   const read = url => fetch(url).then(r => (r.ok ? r.json() : null)), index = (await read('/ro/client/rbl/scope.json')) ?? (await read('/ro/client/rbl/index.json')); if (!index?.scope) throw Error('素材表讀不到');
   if (PAIR?.spot) AT[HUB] = PAIR.spot; // 玩家聚集的地方，比抵達點人多

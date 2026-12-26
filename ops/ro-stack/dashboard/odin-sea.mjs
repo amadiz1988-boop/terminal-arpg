@@ -1,9 +1,9 @@
 // G8L-211 海面（使用者 12/25 看過樣片：「早點上」）：有海的圖換成自己算的海。大小浪、天空倒影、波光、靠岸變淺看得到底、碼頭與船邊的白沫、沙灘的拍岸浪、雨打海面；風越大浪越高，船跟著浪起伏。
 // 原廠對照：roBrowserLegacy 的水是一張 32 格循環的貼圖鋪滿、半透明疊在水底上（Renderer/Map/Water.js），天氣不影響它，船是地圖裡不會動的模型。
-// 預設關：?sea=new 打開、?sea=mild 不要第二批（暴風撞牆的水花、浪尖白霧、打玩家與玻璃的那一道浪：odin-sea-crash.mjs、odin-sea-wash.mjs）、?sea=old 退回原廠，記在這支裝置上；關著時一支著色器、一個呼叫都不多。
+// 預設開（odin-water-pack.mjs SEAS 那幾張圖）。?sea=new 再加第二批（暴風撞牆的水花、浪尖白霧、打玩家與玻璃的那一道浪：odin-sea-crash.mjs、odin-sea-wash.mjs；預設關）、?sea=mild 回到預設、?sea=old 退回原廠水，記在這支裝置上。
 // 長浪與船的算式：odin-sea-swell.mjs；著色器：odin-sea-glsl.mjs；素材包（離線做好）：odin-water-pack.mjs；掛進畫面增強的接點：odin-water.mjs。
-// 畫質平衡器（odin-balance.mjs KNOBS.sea）：第 2 級收掉第二批、最高只到「有浪」、第 3 級整套退回原廠水。省電檔也是最高到「有浪」，沒有第二批，少一層泡沫與牆的倒影。看不到海的鏡頭：不推浪、不送參數、不畫。
-// 換成原廠水、換回來都用 FADE 秒交疊著淡過去（那段時間兩種都畫）；進圖時還在黑幕後面就直接到位。
+// 畫質平衡器（odin-balance.mjs KNOBS.sea）：第 2 級收掉第二批、最高只到「有浪」，第 3 級換省電那一支；不會換回原廠水。省電檔＝省電那一支：最高到「有浪」，少一層泡沫、水底亮紋與牆的倒影。看不到海的鏡頭：不推浪、不送參數、不畫。
+// 原廠水只剩兩種時候：畫面增強關著、素材抓不到。換過去、換回來用 FADE 秒交疊著淡（那段時間兩種都畫）；進圖時還在黑幕後面就直接到位。
 // 地面的著色器不改：海面整片接手後，深的海底不照原樣畫（odin-map-chunks.mjs sortSea），看得到一點的換便宜的一支，岸邊那幾片上面再疊一層水底的顏色與濕沙（floor）。看不到海的畫面，地面一點都沒有變貴。
 import { trackGlState } from './odin-gfx.mjs';
 import { hash32 } from './odin-gfx-sky.mjs';
@@ -13,25 +13,11 @@ import { CARD_POINTS, cardCode, crashCode, crashCount, createFury, heroAt, layCo
 import { AT, BOATS_MAX, COUNT, LAP_WAVES, RINGS, SEGS, SURF_WAVES, bedCode, injectBoats, mirrorCode, seaCode, shoreCode, slapCode, splashCode, stormTop } from './odin-sea-glsl.mjs';
 import { WRAP, bigWave, createBoat, createWaves, ease, heightAt, lapTable, rise, seaState, smooth, stormSize } from './odin-sea-swell.mjs';
 import { SKY_SHADERS, airOn, photoOf, skyLook, skyMirror } from './odin-sky.mjs';
-import { CAUSTIC, fetchWater, putWater, takesAstc } from './odin-water-pack.mjs';
-// 每張圖：level 平常水面多高（格，往上為正）、depthK 深度倍率（淺海調濃）、surf 有沙灘、boat 船的貼圖。浪從哪來、碼頭多高、船在哪都在素材包裡
-const SHIP = /(^|[\\/])al-ship\d\.bmp$/i; // 艾爾貝塔的帆船模型，伊斯魯德也擺了一艘
-export const SEAS = Object.freeze({
-  alberta: Object.freeze({ file: 'sea-alberta', sha: Object.freeze(['85d452fa5f77325bed7d6c96cbd9f9e3cdc6a0317d32665c29c11857232a9609', '5e5fe10e3298aa11b822edb6f964e7198b560af20c2b7d80cc8a5d57c3f100ad']), level: -8.6, depthK: 3.6, surf: 0, boat: SHIP }),
-  izlude: Object.freeze({ file: 'sea-izlude', sha: Object.freeze(['888408d38238bc1ac779ce19ee4477042a5e26c750b4024db28e3de7fceca3eb', '8ef37545134355d686f5036c69e5ef5dd03d203d0e5bdf73426cda347371f43a']), level: -9, depthK: 2, surf: 0, boat: SHIP }),
-  cmd_fild04: Object.freeze({ file: 'sea-cmd_fild04', sha: Object.freeze(['6507dfc9aaaa25d5c96cc5e664b50a4bbf12d36804ea7d4cb99372b75b30c939', '369b7f7592041a2c7cd96a75e692090eb2db0dd55baf460c341c83467f378771']), level: -1, depthK: 2, surf: 1, boat: null }),
-});
-const SHARED = Object.freeze({ file: 'sea', sha: Object.freeze(['8fdca6785117eb396ac5bb6aa6729c1d21aeb9cc032a9a1e2cb415bdae6bad10', 'a4b17a8e9cf4857153e5b130e0adb6e7002a976853a28ad382e4b37c2f7ff33b']) }); // 每張海圖共用：浪形、泡沫、水圈、水花
+import { CAUSTIC, SEAS, fetchWater, putWater, seaFiles, takesAstc } from './odin-water-pack.mjs';
 const FURY = Object.freeze({ file: 'sea-spray', sha: Object.freeze(['becdb0138dff62d2102c0e30f880a29896302f60738a2126bc53a2a574718412', '0eda97402b5f46d413593220261a589e37380773baa45290dbd21fd214ca4725']) }); // 第二批：水膜（玻璃上的水、浪頂的霧）、顆粒、撞牆水花的翻頁圖
 export const seaMaps = () => Object.fromEntries(Object.entries(SEAS).map(([k, { level, depthK, surf, boat }]) => [k, { level, depthK, surf, boat }])); // 給背景執行緒（odin-rbl-worker-loads.mjs）：切地圖時把岸邊、海底挑開
-export function seaChoice(search = globalThis.location?.search ?? '', store = null) { // 同 odin-map-chunks.mjs mapChoice
-  let q = null; const ok = v => v === 'old' || v === 'mild' || v === 'new';
-  try { q = new URLSearchParams(search).get('sea'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
-  try { if (ok(q)) store.setItem('g8l-sea', q); else q = store.getItem('g8l-sea'); } catch { /* 存不了：只照網址 */ }
-  return ok(q) ? q : 'old';
-}
-// 貼圖放在第幾格（進圖後一直綁著；別的模組沒用這幾格的這一種貼圖）。圖名是包裡的名字
-const SHEETS = [[SHARED, { waves: 7, height: 8, chop: 9, foam: 21, gust: 22, splash: 26, marble: 5, drop: 25, slap: 0 }], [null, { shore: 20, mirror: 23, tone: 24, open: 27 }], [CAUSTIC, { caustic: CAUSTIC.unit }]], GALES = { sheet: 6, grain: 0, plume: 31 };
+// 貼圖放在第幾格（進圖後一直綁著；別的模組沒用這幾格的這一種貼圖）。一個檔一組（seaFiles 的順序），圖名是包裡的名字
+const SHEETS = [{ waves: 7, height: 8, chop: 9, foam: 21, gust: 22, splash: 26, marble: 5, drop: 25, slap: 0 }, { shore: 20, mirror: 23, tone: 24, open: 27 }, { caustic: CAUSTIC.unit }], GALES = { sheet: 6, grain: 0, plume: 31 };
 export const UNIT = { uWave: 7, uHigh: 8, uChop: 9, uSkyR: 19, uShore: 20, uFoam: 21, uGust: 22, uMir: 23, uTone: 24, uDrop: 25, uSplash: 26, uOpen: 27, uMarble: 5, uSheet: 6, uPlume: 31, uCau: CAUSTIC.unit, uGrain: 0, uBed: 0, uLow: 0, uLut: 0 }; // uGrain、uBed、uLow：每次畫之前才綁（第 0 格人人都用；長住的格子已經滿了，第 28 格是房子貼圖的對照表 odin-map-stacks.mjs）
 // 太陽／月亮在照片裡的位置（u、仰角）、光色（線性，和天空平均亮度同一把尺）、光源本身多散（黃昏那張太陽已落下，亮的是一整帶）、整片天的平均（倒影小圖最小那一級，離線算好）
 // DIM：夜深時平均天色剩幾成（照片自己也壓暗，odin-sky.mjs PHOTO.night）；STARS：星雲夜的平均天色
@@ -71,7 +57,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
   const slice = (at, sec, scale, n, period, tile) => { const t = frac(sec / Math.sqrt(scale) / period) * n, i = Math.floor(t); put(at, i % n, (i + 1) % n, t - i, tile); }; // 循環圖：第幾張、下一張、混多少
   const where = new WeakMap(), loc = (p, name) => { let m = where.get(p); if (!m) where.set(p, m = {}); return name in m ? m[name] : (m[name] = gl.getUniformLocation(p, name)); };
   // ---- 載入：素材與程式一起要，每格最多傳一張圖、接一支程式（畫面還沒揭露：busy）
-  const grab = name => { const astc = takesAstc(gl); const get = e => fetchWater(e, astc, { fetch }); return Promise.all([SHARED, SEAS[name], CAUSTIC].map(get)).catch(error => ({ error })); };
+  const grab = name => { const astc = takesAstc(gl); const get = e => fetchWater(e, astc, { fetch }); return Promise.all(seaFiles(name).map(get)).catch(error => ({ error })); };
   const link = ([vs, fs]) => { const p = gl.createProgram(); for (const [type, text] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); gl.deleteShader(s); } gl.linkProgram(p); return { p, u: null }; };
   function compile(m, tier) { // 平靜、有浪、有浪又下雨；省電檔另外三支，快要用到才編
     for (const [rain, gale] of [[0, 0], [0, 1], [1, 1]]) if (!m.seas[`${tier}${rain}${gale}`]) m.pending.push(m.seas[`${tier}${rain}${gale}`] = link(seaCode({ tier, surf: m.at.surf, rain, gale })));
@@ -81,7 +67,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     m.pending.push(m.mirror = link(mirrorCode(SKY_SHADERS)), m.deep = link(bedCode(m.at.surf)), m.shore = link(shoreCode(m.at.surf)), m.drops = link(splashCode())); if (!m.at.surf) m.pending.push(m.slap = link(slapCode())); compile(m, m.tier = mode() === 'save' ? 0 : 1);
     void got.then(packs => (packs.error ? grab(m.name) : packs)).then(packs => { // 沒抓到再試一次（多半是先抓的那次剛好斷線）
       if (M !== m || m.asked !== got) return; if (packs.error) return fail(m, packs.error);
-      m.data = packs[1].data; m.waves = createWaves(m.data.came); m.height = (x, z) => heightAt(m.waves, x, z); m.boats = (m.at.boat ? m.data.ships ?? [] : []).slice(0, BOATS_MAX).map(b => ({ ...createBoat(b), share: 1 })); m.queue = SHEETS.flatMap(([, list], i) => (packs[i] ? Object.entries(list).map(([sheet, unit]) => [packs[i], sheet, unit]) : []));
+      m.data = packs[1].data; m.waves = createWaves(m.data.came); m.height = (x, z) => heightAt(m.waves, x, z); m.boats = (m.at.boat ? m.data.ships ?? [] : []).slice(0, BOATS_MAX).map(b => ({ ...createBoat(b), share: 1 })); m.queue = SHEETS.flatMap((list, i) => (packs[i] ? Object.entries(list).map(([sheet, unit]) => [packs[i], sheet, unit]) : []));
       m.hulls = m.boats.map(b => [b.at[0], -m.at.level - 12, b.at[1], Math.hypot(b.half[0], 24) + 6]); m.boats.forEach((b, i) => b.pack(m.hull, i * 8));
     });
   }
@@ -186,7 +172,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     put(AT.uAmp, 0.62 * k * (1 + 0.55 * S), 0.55 * k * (1 + 0.55 * S) * (1 - 0.25 * Math.min(1, rain)) * (1 - smooth(0.5, 0.7, S)), rain < WET ? 0.6 * k * (1 - smooth(0.004, WET, rain)) : 0.85 * Math.min(1.25, Math.sqrt(rain)) * smooth(WET, 0.06, rain), 0.02589); // 最細那層換圖的那一刻剛好是 0
     for (let i = 0; i < 3; i++) { const fine = i === 2 && rain >= WET, t = fine ? CHOP : TILE[i], turn = TURN[i]; put(AT.uM0 + i * 4, turn[0] / t, turn[1] / t, frac(DRIFT[i][0] * secs / t), frac(DRIFT[i][1] * secs / t)); if (fine) slice(AT.uI0 + i * 4, secs, 1, 16, 1.2, t); else slice(AT.uI0 + i * 4, secs, t / 48, 64, 8, t); }
     put(AT.uKd, KD[0], KD[1], KD[2], (1 + 2 * S) * 20 * at.depthK * (0.25 * KD[0] + 0.45 * KD[1] + 0.30 * KD[2])); put(AT.uAir, fog.color[0], fog.color[1], fog.color[2], fog.use && fog.exist ? 1 / 1500 + 0.0052 * rain ** 1.3 : 0); put(AT.uFx, rain, live ? 1 : m.mix ?? 1, rain >= WET ? 90 : m.tier ? 70 : 45, m.spread);
-    put(AT.uSurf, at.surf, WRAP / (at.surf ? SURF_WAVES : LAP_WAVES), 10, 0.5); { const on = 1 - smooth(0.45, 0.65, S), t = frac(secs / CAUSTIC.period) * CAUSTIC.n; put(AT.uLap, 0.26 * k * on, 1 / 7, 0.42, on); put(AT.uNet, Math.floor(t), frac(t), 0.46 * (1 - smooth(0.3, 0.6, S)) * (0.4 + 0.6 * Math.min(1, m.color[0] * m.k * 0.6)), 0); } put(AT.uRain, rain, Math.min(1, 0.08 * Math.min(1, rain * 10) + 0.67 * rain), 0.15 * rain, 0.36); put(AT.uSunD, m.sun[0], m.sun[1], m.sun[2], fog.use && fog.exist ? 1 : 0); put(AT.uSunC, m.color[0], m.color[1], m.color[2], m.k * (1 - smooth(0.002, WET, rain)));
+    put(AT.uSurf, at.surf, WRAP / (at.surf ? SURF_WAVES : LAP_WAVES), 10, 0.5); { const t = frac(secs / CAUSTIC.period) * CAUSTIC.n; put(AT.uLap, 0.26 * k, 1 / 7, 0.42, 0); put(AT.uNet, Math.floor(t), frac(t), 0.46 * (1 - smooth(0.3, 0.6, S)) * (0.4 + 0.6 * Math.min(1, m.color[0] * m.k * 0.6)), 0); } put(AT.uRain, rain, Math.min(1, 0.08 * Math.min(1, rain * 10) + 0.67 * rain), 0.15 * rain, 0.36); put(AT.uSunD, m.sun[0], m.sun[1], m.sun[2], fog.use && fog.exist ? 1 : 0); put(AT.uSunC, m.color[0], m.color[1], m.color[2], m.k * (1 - smooth(0.002, WET, rain)));
     const dirt = Math.min(1, 1.15 * S); put(AT.uDeep, CLEAR[0] + (ROUGH[0] - CLEAR[0]) * dirt, CLEAR[1] + (ROUGH[1] - CLEAR[1]) * dirt, CLEAR[2] + (ROUGH[2] - CLEAR[2]) * dirt, SEA_SEE / at.depthK); put(AT.uPx, H, pr[5], S < 0.7 ? 110 : 1e-3, 1 / (1 + smooth(2.8, 5, pr[5]) * (pr[5] / 1.92 - 1))); // 110：中間那層浪畫到幾格（暴風時被長浪和白沫蓋住，看不出來，不畫）；最後一格：望遠鏡頭（一般俯視 15 度）換算成沉浸鏡頭（55 度）看起來多遠
     for (let i = 0; i < 5; i++) { const { w, g, period, steep } = m.waves[i]; put(AT.uW0 + i * 4, w[0], w[1], w[2], w[3]); put(AT.uG0 + i * 4, g[0], g[1], g[2], 0); if (i) { U[AT.uFade + i - 1] = period / 1.7; U[AT.uBrk + i - 1] = Math.max(0.35, 0.86 - 14 * steep + 0.45 * (1 - S)); } }
     put(AT.uStorm, tall, bigWave(S), data.top, rise(S)); put(AT.uGale, -data.came[0], -data.came[1], 1.12 * smooth(0.42, 1.02, S), smooth(0.15, 0.4, S)); put(AT.uOpenK, 1 / data.size[0], 1 / data.size[1], 1 / (1 + 0.55 * bigWave(S)), smooth(0.42, 0.56, S)); // 風和浪同方向；最後一格：順風的泡沫絲，雨天的海況（0.4）還沒有
@@ -238,7 +224,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     const tier = level >= 3 ? 0 : 1, dt = Math.max(0, secs - m.last); if (tier !== m.tier) compile(m, tier); if (level === 2) compile(m, 0); m.tier = tier; m.balls ??= m.box?.length ? seaBalls(m.box, m.data.size, m.at.level) : [[m.data.size[0] / 2, -m.at.level, m.data.size[1] / 2, 4000]]; // 沒切塊（?chunks 關）：一律當看得到
     const see = seesBall(mv, pr), sea = sees(m.balls, see, m.hit), hull = m.boats.length > 0 && (sea >= 0 || sees(m.hulls, see, 0) >= 0); seen = sea >= 0; if (seen) m.hit = sea;
     if (seen || hull || m.fresh) { m.last = secs; if (env) weather(m, env, Math.min(amount('sea'), tier ? 1 : SAVE), dt); m.waves.step(m.S, secs % WRAP); if (hull) { sail(m, t, dt); rock(m, programs.models, true); } m.fresh = false; }
-    if (seen || m.cold.length) { if (t - m.skyAt > 2500) reflect(m, t); light(m, dt); frame(m, mv, pr, fog, secs); base(m, fog, secs); if (m.fury) rage(m, secs, dt); } due = seen && live; late = seen && !live; if (seen && m.edge && Ground.g8lMesh) { m.edge(Ground.g8lMesh.chunks.piers ?? []); m.edge = null; } wet = seen && m.rain >= WET; hem = seen && m.piers > 0 && U[AT.uLap + 3] > 0.02;
+    if (seen || m.cold.length) { if (t - m.skyAt > 2500) reflect(m, t); light(m, dt); frame(m, mv, pr, fog, secs); base(m, fog, secs); if (m.fury) rage(m, secs, dt); } due = seen && live; late = seen && !live; if (seen && m.edge && Ground.g8lMesh) { m.edge(Ground.g8lMesh.chunks.piers ?? []); m.edge = null; } wet = seen && m.rain >= WET; hem = seen && m.piers > 0;
     if (wet || (seen && m.S > CALM)) { gl.activeTexture(gl.TEXTURE0 + UNIT.uMarble); gl.bindTexture(gl.TEXTURE_2D, m.marble); if (m.sheet?.sheet) { gl.activeTexture(gl.TEXTURE0 + UNIT.uSheet); gl.bindTexture(gl.TEXTURE_2D, m.sheet.sheet); } gl.activeTexture(gl.TEXTURE0); } // 玻璃疊上去的那條路（odin-glass.mjs ovm）每格把第 1～11 格的一般貼圖解開；只有起浪的那支和浪花用到
     if (m.cold.length && (dark() || Math.abs(t - m.warmAt) > 300)) { m.warmAt = t; warm(m); } // 黑幕後面一格一支；玩到一半才要的（起大浪）隔 0.3 秒一支，不連著掉格
   }

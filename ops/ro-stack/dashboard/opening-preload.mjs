@@ -71,6 +71,12 @@ export async function waterMedia(files, { module = () => import('./odin-gfx-glsl
   const { BAKE_ROOT, texLimit, texOn } = await module(); if (!able(texLimit) || !texOn()) return null;
   return (await import('./odin-map-textures.mjs')).waterFile(type, BAKE_ROOT);
 }
+// 新海面（odin-sea.mjs，預設開）：這張圖有海、畫面增強開著、沒退回原廠水 → 海面的三個檔；原廠的水面就不必抓（舞台也不抓：odin-map-textures.mjs packedWater）。網址和舞台問的一樣
+export async function seaMedia(map, { enabled = gfxEnhanceOn, module = () => import('./odin-water-pack.mjs'), able = takesAstc } = {}) {
+  if (!enabled()) return [];
+  const pack = await module(); if (!Object.hasOwn(pack.SEAS, map) || pack.seaChoice() === 'old') return [];
+  const astc = able(gl => Number(Boolean(gl) && pack.takesAstc(gl))); return pack.seaFiles(map).map(file => ({ url: pack.waterUrl(file, astc), bytes: null }));
+}
 
 // ②a R7 (user 12/08 19:40-19:45): every NPC standing on the World Tree (odin-hub-npcs.mjs, Native's placement), nearest the bridge's arrival first,
 // .act then .spr as Legacy's EntityView asks them (Renderer/Entity/EntityView.js:387-388), by the URL its FileManager builds (the names are ASCII).
@@ -90,7 +96,7 @@ export async function npcMedia(module = () => import('./odin-hub-npcs.mjs')) {
 // by the very URLs the page asks (the import's through the import map, the worker's with its own content hash: gen-odin-rbl-bundle.mjs pinWorkers), so the first eye finds them in the HTTP cache.
 // bytes = the file as stored (the stream here counts decoded bytes, and a compressed answer has no Content-Length, so a HEAD cannot size it);
 // gen-odin-rbl-bundle.mjs --write rewrites this line with the bundle; scripts/test-g211-first-visit.mjs compares it with the files, so a rebuilt bundle cannot leave it stale.
-export const STAGE_FILES = Object.freeze([['odin-rbl-bundle/odin-rbl-stage.js', 3711482], ['odin-rbl-bundle/ThreadEventHandler.js?v=6ce2a56489a54163', 456067]]);
+export const STAGE_FILES = Object.freeze([['odin-rbl-bundle/odin-rbl-stage.js', 3711173], ['odin-rbl-bundle/ThreadEventHandler.js?v=6ce2a56489a54163', 456067]]);
 // The page's import goes through the import map (static-content stamps `?v=` on the stage), so ask the URL the import resolves to, or the stage is fetched
 // twice (R41 R2c netlog: 3.02 MB with and without `?v=`). Outside a page (Node, no import map) it stays the bare path.
 const pageUrl = file => { try { const u = new URL(import.meta.resolve(`./${file}`)); if (/^https?:$/.test(u.protocol)) return u.pathname + u.search; } catch {} return `/${file}`; };
@@ -101,16 +107,16 @@ export const stageMedia = () => STAGE_FILES.map(([file, bytes]) => ({ url: pageU
 export const pageList = options => openingPreloadList({ stage: stageMedia, ...options }).then(items => items.map(item => (item.part === 'service' ? { ...item, part: 'late' } : item)));
 
 // ② the map's own files (openingPreloadList), asked beside the lobby's part.
-async function mapPart({ map, tex, water, fetch }) {
+async function mapPart({ map, tex, water, sea, fetch }) {
   const found = [], add = (url, bytes) => found.push({ url, bytes });
   if (map) try {
-    const [pack, response] = await Promise.all([tex(map, { fetch }).catch(() => []), fetch(`${RBL}prefetch/${encodeURIComponent(map)}.json`)]);
+    const [pack, ocean, response] = await Promise.all([tex(map, { fetch }).catch(() => []), sea(map).catch(() => []), fetch(`${RBL}prefetch/${encodeURIComponent(map)}.json`)]);
     // Legacy's own order: the three map files before anything else (Loaders/MapLoader.js:229 rsw, :175 gat, :188 gnd), the rest as listed.
     const rank = path => ['.rsw', '.gat', '.gnd'].findIndex(ext => path.toLowerCase().endsWith(ext)) >>> 0;
-    const listed = response.ok ? await response.json() : null; if (pack.length && listed?.files) listed.files = listed.files.filter(([path]) => !PACKED.test(path));
+    const listed = response.ok ? await response.json() : null; if (pack.length && listed?.files) listed.files = listed.files.filter(([path]) => !PACKED.test(path)); if (ocean.length && listed?.files) listed.files = listed.files.filter(([path]) => !WATER_JPG.test(path));
     const wet = listed?.files ? await water(listed.files).catch(() => null) : null; if (wet) listed.files = listed.files.filter(([path]) => !WATER_JPG.test(path));
     if (listed?.schema === LIST_SCHEMA) for (const [path, bytes] of listed.files.toSorted((a, b) => rank(a[0]) - rank(b[0]))) if (Number.isSafeInteger(bytes) && bytes >= 0) add(RBL + path, bytes);
-    for (const file of wet ? [...pack, wet] : pack) add(file.url, file.bytes);
+    for (const file of wet ? [...pack, wet] : [...pack, ...ocean]) add(file.url, file.bytes);
   } catch { /* a tree deployed before the lists: the first open loads the map, as before */ }
   return found;
 }
@@ -119,13 +125,13 @@ async function mapPart({ map, tex, water, fetch }) {
 // not logged in has none) ② the map the character stands on: prefetch/<map>.json of the Legacy tree (scripts/generate-odin-rbl-prefetch.mjs:
 // its three files and ground textures, each with its size) ②a the World Tree's NPCs (npcMedia) ②b the bake ③ the service NPCs' films (serviceMedia above; R2f: after the map, which saves more per
 // eye opening than a film per hub visit). A part that cannot be listed is left out, never guessed.
-export async function openingPreloadList({ map = null, lobby = lobbyMedia, services = serviceMedia, bake = bakeMedia, tex = texMedia, water = waterMedia, stage = null, npcs = null, fetch = globalThis.fetch } = {}) {
+export async function openingPreloadList({ map = null, lobby = lobbyMedia, services = serviceMedia, bake = bakeMedia, tex = texMedia, water = waterMedia, sea = seaMedia, stage = null, npcs = null, fetch = globalThis.fetch } = {}) {
   const items = [], add = (url, bytes = null, part = 'map') => { if (typeof url === 'string' && url && !items.some(item => item.url === url)) items.push({ url, bytes, part }); };
   // 大廳、地圖、光影同時去問（一段等一段要十幾趟來回，logo 就停在那裡），再照下面的順序收進清單
   const ahead = ask => { const got = ask(); got.catch(() => {}); return () => got; }, askBake = bake;
   if (lobby) lobby = ahead(lobby);
   if (map && bake) bake = ahead(() => askBake(map, { fetch }));
-  const mapFiles = mapPart({ map, tex, water, fetch });
+  const mapFiles = mapPart({ map, tex, water, sea, fetch });
   let entered = false; // ③ rides with ①: a player who can enter the lobby (logged in) can walk to the world tree
   if (lobby) try { for (const url of await lobby()) add(url, null, 'lobby'); entered = true; } catch { /* not logged in, or the lobby's tree is not there */ }
   // (a) the stage goes ahead of everything (the first eye needs it before the lobby's films), and only for a player who can enter
