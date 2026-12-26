@@ -358,7 +358,7 @@ export function installGfx({ gl, WebGL, SpriteRenderer = null, Ground, EffectMan
     try {
       const found = await entryOf(name), entry = lit.scene(found, name) ?? found ?? (water?.now?.scene ? { scene: water.now.scene } : undefined);
       if (name === mapName) { scene = entry?.scene ?? null; const own = water?.now?.scene; if (own && scene && scene !== own) scene = { ...scene, sway: [...(scene.sway ?? []), ...own.sway] }; /* 光影包的清單沒有海底那兩張會擺的（珊瑚、水草） */ sceneSet = true; buildVtx(); const tree = 3 * (scene?.sway?.length ?? 0), house = scene?.building?.length ?? 0; actor.air.leafy = tree + house ? tree / (tree + house) : 0.7; } // R6 場景清單（植物／房屋／燈、夜燈位置）
-      if (name === mapName && !toLegacy() && !gaveUp && lit.wants(entry, name)) { const own = await lit.load(entry, () => name === mapName); if (own) { bake = own; oldLight.drop(); return; } } if (name === mapName && !entry?.file) settle(); if (!entry?.file || name !== mapName || toLegacy()) return; // 已退回原廠：不載（不佔下載後的解碼、上傳與顯示卡記憶體）
+      if (name === mapName && !toLegacy() && !gaveUp && lit.wants(entry, name)) { const own = await lit.load(entry, () => name === mapName); if (own) { bake = own; oldLight.drop(); return; } if (own === undefined) return; } if (name === mapName && !entry?.file) settle(); if (!entry?.file || name !== mapName || toLegacy()) return; // 已退回原廠：不載（不佔下載後的解碼、上傳與顯示卡記憶體）
       // R5：瀏覽器背景執行緒解碼（含縮成 CPU 縮圖），主執行緒只上傳；上傳和讀縮圖分兩個工作。R4 的 Image＋texImage2D＋2048² 畫布縮圖
       // 在手機條件（CPU 4×）是一個 0.8～1.1 秒的長任務（proto/r5/cache-local-*.json）。同一個網址（bakeImageUrl），預載過就從 HTTP 快取拿。
       const url = bakeImageUrl(entry), mine = early?.url === url ? early : null; if (mine) early = null;
