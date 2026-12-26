@@ -88,6 +88,8 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
     } });
     feed = rbl() ?? null;
     if (feed) session.timeline.listen((event, frame) => feed.feed(event, frame)); // a base comes as (undefined, frame): the stage enters its map
+    // Still on at Native and no off on the way: it pushes no eye again, only the base is missing, and the caller's request brings it (setWanted, rebase, a retry).
+    if (nativeEye === true && sentOn !== false) session.applyState({ eye: { on: true } });
   }
   function flush() {
     const frames = held, incomplete = lossy;
@@ -243,8 +245,6 @@ export function createOdinSightLink({ charId, viewerToken, ready, closeView, cha
       attempts = 0; reasks = 0; reaskWindowFrom = -Infinity;
       if (on) {
         buildSession();
-        // Still on at Native and no off on the way: only the base is missing, and the request below brings it.
-        if (nativeEye === true && sentOn !== false) session.applyState({ eye: { on: true } });
         if (ready()) requestSend(true);
         return;
       }
