@@ -17,7 +17,7 @@ import Sky from './vendor/rbl/Renderer/Effects/Sky.js';
 import SpriteRenderer from './vendor/rbl/Renderer/SpriteRenderer.js';
 import VerticalFlip from './vendor/rbl/Renderer/Effects/Shaders/VerticalFlip.js';
 import Blind from './vendor/rbl/Renderer/Effects/Shaders/Blind.js';
-import { createSky, skyLook } from './odin-sky.mjs'; import { ownSky } from './odin-water.mjs';
+import Water from './vendor/rbl/Renderer/Map/Water.js'; import Altitude from './vendor/rbl/Renderer/Map/Altitude.js'; import { createSky, seaFog, setFarMap, skyChoice, skyLook, waterMask } from './odin-sky.mjs'; import { ownSky } from './odin-water.mjs';
 import { createFilm } from './odin-film.mjs';
 import { installDof } from './odin-dof.mjs';
 
@@ -26,6 +26,21 @@ import { installDof } from './odin-dof.mjs';
 const GUN_NAMES = { [WeaponType.GUN_HANDGUN]: 'handgun', [WeaponType.GUN_RIFLE]: 'rifle', [WeaponType.GUN_GATLING]: 'gatling', [WeaponType.GUN_SHOTGUN]: 'shotgun', [WeaponType.GUN_GRANADE]: 'grenade' };
 const gunOf = () => GUN_NAMES[DB.getWeaponType(Session.Entity?.weapon, true)] ?? null;
 export const kitOf = () => { const type = DB.getWeaponType(Session.Entity?.weapon, true); return DB.isBow(type) ? 'bow' : type >= WeaponType.GUN_HANDGUN && type <= WeaponType.GUN_GRANADE ? 'gun' : type === WeaponType.ROD || type === WeaponType.TWOHANDROD ? 'magic' : 'melee'; };
+// 海平線（odin-sky.mjs FAR）：進圖時記下長寬、水位、哪幾段邊有水（一張 64×64 的小圖）
+function seaBeyond() {
+  const init = Water.init, free = Water.free, render = Water.render; let mask = null; const bare = () => ({ mapped: Altitude.width > 0, width: Altitude.width || 1e6, height: Altitude.height || 1e6, sheet: () => null });
+  Water.init = function (gl, water, ...rest) {
+    const { width, height } = Altitude, { mesh, vertCount, level } = water; if (!vertCount || !mesh || !width) setFarMap(bare()); else {
+      mask ??= gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mask); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 64, 64, 0, gl.RED, gl.UNSIGNED_BYTE, waterMask(mesh, vertCount, width, height)); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      const box = [1e6, 1e6, -1e6, -1e6]; for (let v = 0; v < vertCount * 5; v += 5) { const x = mesh[v], z = mesh[v + 2]; if (x < box[0]) box[0] = x; if (z < box[1]) box[1] = z; if (x > box[2]) box[2] = x; if (z > box[3]) box[3] = z; }
+      setFarMap({ mapped: true, width, height, level, box, mask, sheet: Water.g8lSheet });
+    }
+    return init.call(this, gl, water, ...rest);
+  };
+  Water.render = function (gl, modelView, projection, fog, ...rest) { return render.call(this, gl, modelView, projection, seaFog(fog), ...rest); };
+  Water.free = function (gl, ...rest) { if (mask) gl.deleteTexture(mask); mask = null; setFarMap(bare()); return free.call(this, gl, ...rest); };
+}
 const stored = (key, fallback) => { try { return globalThis.localStorage?.getItem(key) ?? fallback; } catch { return fallback; } };
 
 // director(): the stage's odin-immersive director. lens(fov): the stage's projection at that vFov.
@@ -92,9 +107,9 @@ export function installCinema({ director, lens, film: filmed = true, amount = ()
   if (film) Renderer._renderBound = undefined; // Renderer.js:347-349 binds it again from the wrapped one
   // 包 1 the sky dome (odin-sky.mjs, from p2) at the step where Legacy draws its own sky (MapRenderer.js:374 Sky.render), while 沉浸模式 is on: the
   // god view looks at the ground and is left as it was. Its haze is the map's fog colour (MapRenderer.js:610-615) where the map has one.
-  const skyDome = createSky({ small: () => GraphicsSettings.performanceMode }), legacySky = Sky.render; // 照片天空：效能模式用 2048 版
+  const skyDome = createSky({ small: () => GraphicsSettings.performanceMode }), legacySky = Sky.render, far = skyChoice() === 'new'; if (far) seaBeyond(); // 照片天空：效能模式用 2048 版
   Sky.render = (gl, modelView, projection, fog, tick) => {
-    if (ownSky) /* 在水裡：odin-undersea.mjs 自己畫 */; else if (director().on() || skyLook().cave === true) skyDome.draw(gl, modelView, projection, tick, fog.exist ? fog.color : undefined); // 洞穴：俯瞰時中間與牆外的黑洞也透出星雲（cave-nebula）
+    if (ownSky) /* 在水裡：odin-undersea.mjs 自己畫 */; else if (director().on() || skyLook().cave === true) skyDome.draw(gl, modelView, projection, tick, fog.exist ? fog.color : undefined, far ? fog : null); // 洞穴：俯瞰時中間與牆外的黑洞也透出星雲（cave-nebula）
     else skyDome.warm(gl);
     legacySky(gl, modelView, projection, fog, tick);
   };

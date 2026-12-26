@@ -10,6 +10,47 @@
 // The view ray of a pixel comes from Legacy's own matrices: the projection the stage fitted (odin-rbl-stage.mjs fit: scaled and shifted) and the
 // rotation of Camera.modelView (Camera.js:536-540, rotateX(height) x rotateY(turn) over the world (x, -altitude, y): up is -y).
 const NL = JSON.parse('"\\n"'); // a line break the stage bundler does not fold into a literal one (it would add bundle lines: the line budget)
+// 海平線（使用者 12/26：「海面跟天空的交界處整個模糊掉、遠處的天空有點壞掉」）：地平線以下、地圖以外看到什麼。只有這一份，天空和每一種水都用它。
+// 以前：照片只到地平線，再往下是照片最底一列往下拉（直條）或一整塊霧色；海只有地圖那麼大，盡頭是一條硬邊。
+// 現在：海從地圖邊用同一張水面圖接著鋪到地平線，離邊越遠越淡成霧；沒有海的那幾邊是一層薄霧。霧色＝照片低處、鏡頭朝的那個方位（skyAir）。
+// 原廠對照：客戶端與 roBrowser 圖外一律是清除色（Renderer/Effects/Sky.js:53-58），鏡頭不會平視遠方，沒有做法可照；水面圖、透明度、霧的起訖照用原廠的。
+// 給別的水用：著色器接 FAR_GLSL，呼叫 g8lFar(顏色, 世界座標 xz, 視線深度)＝那裡該淡成什麼；每格送一次 farUniforms(gl, 名字 → 位置, fog)。圖裡的霧＝seaFog（原廠水面也吃這個），圖外和天空這邊同一條，接得上。
+export const FAR = Object.freeze({ reach: 260, floor: [0.03, 0.09, 0.14], lower: 0.05, body: [0.13, 0.36, 0.45] }); // 離地圖邊幾格就完全是霧；lower：低空的霧矮一點，遠方的雲一路看得到海平線（海接手了下面那一段）；圖外的水底什麼顏色（透過水面看得到四成）；body：沒有下載原廠水面圖的地圖（自己的水），遠處的水什麼顏色
+export const FAR_GLSL = [
+  'uniform vec4 uFarFog, uFarMap; uniform vec3 uFarAir; // 原廠的霧（顏色、有沒有）；地圖長寬、霧的起訖；地平線的顏色',
+  'float g8lOut(vec2 p) { return length(max(max(-p, p - uFarMap.xy), 0.0)); } // 離地圖邊幾格（圖裡＝0）',
+  'float g8lCalm(vec2 p) { return smoothstep(0.0, 50.0, g8lOut(p)); } // 遠方的水多平：0＝照原來的水紋，1＝只剩顏色和一點亮帶；圖邊是 0，接得上',
+  `vec3 g8lFar(vec3 c, vec2 p, float depth) { float k = min(g8lOut(p) / ${FAR.reach}.0, 1.0); c = mix(c, uFarAir * 0.72, 0.5 * g8lCalm(p)); c = mix(c, uFarFog.rgb, uFarFog.a * smoothstep(uFarMap.z, uFarMap.w, depth)); return mix(c, uFarAir, k * (2.0 - k)); } // 先映出天空的顏色（黃昏、雨、夜的海跟著天空走），再淡成霧`,
+].join(NL);
+let farMap = { width: 1e6, height: 1e6, sheet: () => null }, farAir = [0, 0, 0]; // 這張圖：長寬、水位（往下為正）、水在哪裡 mask（貼圖）、水面從哪到哪 box（x、z 最小，x、z 最大）、sheet(tick)＝這一格的水面圖
+export const setFarMap = next => { farMap = next; };
+export const farEdge = () => (farMap.mapped ? [farMap.width, farMap.height] : [0, 0]); // 地面照它在地圖邊淡進霧（odin-gfx-glsl.mjs g211Rim）；0＝不淡（?sky=old）
+// 水面吃的霧：平視遠方時比地面早一點開始、早一點滿，遠處的海才會跟著天空走（黃昏、雨、夜），也看不出水紋一格一格；俯視照原廠
+export const seaFog = fog => (airOn && fog?.use && fog.exist ? { ...fog, use: true, exist: true, color: fog.color, near: Math.max(4, fog.near - 28), far: Math.max(60, fog.far - 75) } : fog);
+export function farUniforms(gl, loc, ground) {
+  const fog = seaFog(ground);
+  gl.uniform4f(loc('uFarFog'), fog.color[0], fog.color[1], fog.color[2], fog.use && fog.exist ? 1 : 0);
+  gl.uniform4f(loc('uFarMap'), farMap.width, farMap.height, fog.near, fog.far); gl.uniform3f(loc('uFarAir'), ...farAir);
+}
+export function skyChoice(search = globalThis.location?.search ?? '', store = null) { // ?sky=old 退回以前的樣子、?sky=new 回來，記在這支裝置上（同 odin-sea.mjs seaChoice）
+  let q = null; const ok = v => v === 'old' || v === 'new';
+  try { q = new URLSearchParams(search).get('sky'); store ??= globalThis.localStorage; } catch { /* 沒有網址、不給存（無痕） */ }
+  try { if (ok(q)) store.setItem('g8l-sky', q); else q = store.getItem('g8l-sky'); } catch { /* 存不了：只照網址 */ }
+  return ok(q) ? q : 'new';
+}
+// 水在哪裡：整張圖縮成 size×size，一格＝那一小塊有幾成是水。取樣夾在邊上：圖外的點拿到離它最近的那一段邊，有水就往外鋪海。mesh：原廠水面，每片 2×2 格、6 點、每點 5 個數（x、水位、z、貼圖）
+export function waterMask(mesh, count, width, height, size = 64) {
+  const W = width / 2, H = height / 2, wet = new Uint8Array(W * H), out = new Uint8Array(size * size);
+  for (let v = 0; v < count; v += 6) wet[mesh[v * 5 + 2] / 2 * W + mesh[v * 5] / 2] = 1;
+  const edge = (at, n, m) => { for (let i = 0; i < n; i++) for (const s of [d => d, d => m - 1 - d]) { let d = 0; while (d < 8 && !wet[at(i, s(d))]) d++; if (d < 8) while (d--) wet[at(i, s(d))] = 1; } }; // 每張圖最外圈一兩片沒有水（原廠沒鋪），從裡面補到邊
+  edge((i, d) => i * W + d, H, W); edge((i, d) => d * W + i, W, H);
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const x0 = Math.floor(i * W / size), x1 = Math.max(x0 + 1, Math.floor((i + 1) * W / size)), z0 = Math.floor(j * H / size), z1 = Math.max(z0 + 1, Math.floor((j + 1) * H / size)); let n = 0;
+    for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) n += wet[z * W + x];
+    out[j * size + i] = 255 * n / ((x1 - x0) * (z1 - z0));
+  }
+  return out;
+}
 const VERTEX = [ // one string per line (joined by NL)
   '#version 300 es',
   'in vec2 aPos;',
@@ -35,6 +76,8 @@ const FRAGMENT = [ // one string per line (joined by NL)
   'uniform vec4 uNebA; uniform vec4 uNebB; // 星雲 (cave-nebula): (1 = this slot is a nebula, centre x, centre y, half size) on the stereographic plane; 0 = a panorama photo',
   'uniform float uDeep;    // a cave seen from above (0..1): the picture\'s middle moves straight under the camera (0 = the turned part below)',
   'uniform float uBelow;   // a cave: under the horizon the same nebula sky again at this brightness (turned and zoomed: no mirror, no seam); 0 = the haze',
+  'uniform vec4 uFar, uFarSea, uFarBox; uniform vec3 uFarFloor, uFarWave, uFarBody; uniform sampler2D uFarSheet, uFarWet; // 圖外：眼睛（x、z、離水面多高）、開關；水面圖一格幾分之一、不透明度、有沒有水面圖（1 有、2 沒有就用單色 uFarBody）、水底要不要淡進霧；圖裡的水面從哪到哪；水底的顏色；水面的起伏',
+  FAR_GLSL,
   'uint hu(uint x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }',
   'float hash(vec2 p) { uvec2 q = uvec2(ivec2(floor(p)) + 65536); return float(hu(q.x * 1597334677U ^ q.y * 3812015801U) >> 8) / 16777216.0; }',
   // a nebula is not a panorama: the upper hemisphere is laid on a plane by the stereographic projection (conformal: shapes are not stretched; 0 at the zenith,',
@@ -64,11 +107,33 @@ const FRAGMENT = [ // one string per line (joined by NL)
   '  if (uMix.y > 0.0) c += tap(uPhotoB, uNebB, uMix.w, d, h, lo, base, uGainB * k) * uMix.y;',
   '  return c;',
   '}',
+  // 地平線以下、地圖蓋不到的地方：視線打到水平面的那一點 p，有水就是海（原廠同一張水面圖，疊在同樣深的水底上），再照遠近淡成霧
+  // 圖裡的水面自己會蓋上來（半透明），那裡只畫水底，不然疊兩層水、圖邊一條深色帶。哪裡蓋得到＝視線離開水面範圍的那一刻已經在水面下（水面的起伏照 Water.vs，兩格一個頂點、中間拉直線）
+  'float swell(vec2 v) { return sin(radians(uFarWave.z + 0.5 * uFarWave.y * (v.x + v.y + 1.0))) * uFarWave.x; }',
+  'bool under(vec3 d) {',
+  '  vec2 a = (uFarBox.xy - uFar.xy) / d.xz, b = (uFarBox.zw - uFar.xy) / d.xz, hi = max(a, b), lo = min(a, b); float o = min(hi.x, hi.y); if (o <= max(max(lo.x, lo.y), 0.0)) return false;',
+  '  vec2 q = uFar.xy + d.xz * o, s = hi.x < hi.y ? vec2(0.0, 2.0) : vec2(2.0, 0.0), v = floor(q * 0.5 + 0.001) * 2.0; if (s.x > 0.0) v.y = q.y; else v.x = q.x;',
+  '  return o * d.y > uFar.z + mix(swell(v), swell(v + s), clamp(dot(q - v, s) * 0.25, 0.0, 1.0));',
+  '}',
+  // 沒有海的那幾邊：一層薄霧鋪到天邊，看得出高低起伏（一整塊同色像沒畫完）；越遠越淡，到地平線就是霧色
+  'vec3 mist(vec2 p, float depth) {',
+  '  vec2 q = p * 0.045; q += 0.9 * sin(q.yx * 0.63 + vec2(0.0, 1.9)); float n = sin(q.x) * sin(q.y * 1.3 + 0.7) + 0.5 * sin(q.x * 2.3 + q.y * 0.9) * sin(q.y * 2.7 - q.x * 0.6);',
+  '  return uFarAir * (1.0 + (0.085 * n - 0.07) * exp(-depth / 170.0));',
+  '}',
+  'vec3 far(vec3 d, vec2 p, float depth, vec4 g) {',
+  '  float wet = uFarSea.z > 0.0 ? smoothstep(0.1, 0.6, texture(uFarWet, p / uFarMap.xy).r) : 0.0; vec3 land = wet < 1.0 ? mist(p, depth) : uFarAir; if (wet <= 0.0) return land;',
+  '  vec3 c = mix(uFarFloor, uFarAir, uFarSea.w * smoothstep(12.0, 60.0, depth)); // 沉浸時圖裡外圈的水底也這樣淡進霧（odin-gfx-glsl.mjs AIR_EDGE）',
+  '  if (!under(d)) { float calm = g8lCalm(p); vec2 q = p + calm * 5.0 * sin(p.yx * 0.13 + p * 0.05); // 越遠越平；水紋帶一點歪，看不出一格一格',
+  '    vec3 w = uFarSea.z > 1.5 ? uFarBody : mix(textureGrad(uFarSheet, fract(q * uFarSea.x), g.xy, g.zw).rgb, textureLod(uFarSheet, vec2(0.5), 9.0).rgb, 0.85 * calm); c = mix(c, w, uFarSea.y); }',
+  '  return mix(land, g8lFar(c, p, depth), wet);',
+  '}',
   'void main() {',
-  '  vec3 d = normalize(uToWorld * vec3(vNdc.x * uRay.x + uRay.z, vNdc.y * uRay.y + uRay.w, -1.0));',
+  '  vec3 e = vec3(vNdc.x * uRay.x + uRay.z, vNdc.y * uRay.y + uRay.w, -1.0), d = normalize(uToWorld * e);',
   '  float h = -d.y; // how far above the horizon the ray points (1: straight up)',
+  '  float t = uFar.z / max(-h, 1e-4); vec2 p = uFar.xy + d.xz * t; vec4 g = vec4(dFdx(p), dFdy(p)) * uFarSea.x;',
   '  if (h >= 0.0) { vec3 s = sky(d, min(h, 1.0), 0.0); color = vec4(uAir.a > 0.0 ? mix(uAir.rgb, s, smoothstep(0.0, uAir.a, h)) : s, 1.0); return; }',
   '  if (uBelow > 0.0) { vec2 r = mat2(-0.737, 0.675, -0.675, -0.737) * d.xz; color = vec4(sky(normalize(vec3(r.x, -d.y, r.y)), min(-h, 1.0), 1.0), 1.0); return; } // a cave: the sky below, turned 137.5°',
+  '  if (uFar.w > 0.0) { color = vec4(far(d, p, t / length(e), g), 1.0); return; }',
   '  if (uAir.a > 0.0) { color = vec4(uAir.rgb, 1.0); return; } // past the map: the same air the far ground ends in',
   '  vec3 f = normalize(vec3(d.x, 0.0, d.z) + vec3(0.0, 0.0, 1e-6)); // the same azimuth on the horizon: the land starts from the sky colour there',
   '  color = vec4(mix(sky(f, 0.0, 0.0), uHaze * (1.0 - 0.7 * uLook.y), (1.0 - smoothstep(-0.22, 0.0, h))), 1.0); // the haze darkens at night',
@@ -84,15 +149,15 @@ export const skyLook = () => look;
 
 // 照片天空：五張 Poly Haven（CC0）puresky 全景的上半，4096×1024（2048×512：效能模式或顯示卡收不下 4096）。sun＝照片裡太陽（夜：月亮）的水平位置
 // （u，模糊後最亮處，ref 量測），畫的時候把它轉到 uSun 的方位。登記照 gfx-bake（odin-gfx-glsl.mjs bakeImageUrl）：檔案不進 Git、放部署機
-// public/ro/client/sky/，網址帶 sha256 前 12 碼。rim＝地平線以上 0～8° 的顏色，繞一圈 16 格（u 從 0 起，每格 rrggbb；從 4096 版量的平均）：給下面的 skyAir。
+// public/ro/client/sky/，網址帶 sha256 前 12 碼。rim＝地平線以上 3～12° 的顏色（12/26 前量 0～8°，晴天那張最底一段是灰紫的霾，整片遠景跟著發灰），繞一圈 16 格（u 從 0 起，每格 rrggbb；從 4096 版量的平均）：給下面的 skyAir。
 export const SKY_ROOT = '/ro/client/sky/';
 const photo = (file, sun, rim, big, small) => Object.freeze({ file, sun, rim: Array.from({ length: 16 }, (_, i) => [0, 2, 4].map(k => parseInt(rim.slice(i * 6 + k, i * 6 + k + 2), 16) / 255)), big: Object.freeze(big), small: Object.freeze(small) });
 export const SKY_PHOTOS = Object.freeze({
-  clear: photo('kloofendal_48d_partly_cloudy-r2', 0.595, '858a9d878c9f8a8e9e9293a18b91a48e95a89da6b5abb5c4bbc4d2bbc6d5b8c0ccaeb6c4a2a8b69198a88e929f8c8e9b', { sha256: '37f87976ad4719e1a96d305884a6d18f2c20273c0ba1fa1a7446e13f42f6f5e5', bytes: 227026 }, { sha256: 'f31a46014d4b11e126211623e9d5dad239b73abeade55fffdd6ac0e54be7a0a0', bytes: 120530 }),
-  cloudy: photo('sunflowers-r2', 0.603, '9fa8a5a4aba69da6a29aa29c9ba29d9ba29da1a69fa9ada5babdb2c7c7b8b8baaeb3b5abadb3ad9facaa98a7a69ba8a7', { sha256: '590e6185cec5837ca19b4da1f139a820bab80cfa1c809a2574a3880fe05a6abc', bytes: 246222 }, { sha256: '5189d251ca4c0e2bdc83b98952037013bf7ff822850f5ac77b1f5f3274749a24', bytes: 133486 }),
-  overcast: photo('overcast_soil-r2', 0.468, '67686984827f94928d7a7875938e879b9387a69a8c92887c7b77707d7b767879776f706f7b7a786f6d6a7071716d6f71', { sha256: '777a43581207df121b4aff598128457b1bdebe22588758c53afe77046d2919b5', bytes: 174286 }, { sha256: '026ee83704b9bd1358d73a24ca7955fa5cfc5b0a68a93cdb4dcca2a418ebc750', bytes: 61622 }),
-  dusk: photo('belfast_sunset-r2', 0.65, '6c6c7d5e5b6a504e5c4948574e4c59524f5c676069857b7ecab39bf6ddb2fef1c5fae3bde6cbb3bfa8a19d8e94807c8b', { sha256: '77060ca6dcd953afa6979090242dfa3f6bdbb5b1b76ca2f0f4a5c062e37567ee', bytes: 188892 }, { sha256: '721e2094e9fbc6c3ca83477e90d6b3a78b54d06b4a0215d9f5eaf30003a08820', bytes: 63738 }),
-  night: photo('qwantani_moonrise-r2', 0.598, '9caeb99aadb78da2b18699a98597a58b9ba595a5aba5b5b8bac7c8d3d8d2becbcba6b8bc90a5ae8097a57a95a889a1b2', { sha256: '8a593d3c9865b51baed8c497381018363f3d4db24e5e7a11d0bbe0cfe2fdf1f8', bytes: 182456 }, { sha256: '93bf99ba50c15b37ce86baa48828de715d59c4e197ab938214218bccb4d1f0ca', bytes: 93446 }),
+  clear: photo('kloofendal_48d_partly_cloudy-r2', 0.595, '7b88a2818ca49295a59c9da98792a98290ab97a4b99eafc7b1bfd4bdc9dbbac3d1a8b4c89aa5b98d98ad9398a7868da0', { sha256: '37f87976ad4719e1a96d305884a6d18f2c20273c0ba1fa1a7446e13f42f6f5e5', bytes: 227026 }, { sha256: 'f31a46014d4b11e126211623e9d5dad239b73abeade55fffdd6ac0e54be7a0a0', bytes: 120530 }),
+  cloudy: photo('sunflowers-r2', 0.603, 'a1a9a6a5aca89fa9a79fa6a1a0a7a4a1a9a6a7aca7b5b8b0c3c6bccbcbbebdbfb5b6b8afaeb4af9ca9a995a7aa9da9a7', { sha256: '590e6185cec5837ca19b4da1f139a820bab80cfa1c809a2574a3880fe05a6abc', bytes: 246222 }, { sha256: '5189d251ca4c0e2bdc83b98952037013bf7ff822850f5ac77b1f5f3274749a24', bytes: 133486 }),
+  overcast: photo('overcast_soil-r2', 0.468, '6567697f7e7c95928e7c7b78938f89948f89958f8787837d7373717b7a787e7e7d6b6c6d747575696b6c7274766e7073', { sha256: '777a43581207df121b4aff598128457b1bdebe22588758c53afe77046d2919b5', bytes: 174286 }, { sha256: '026ee83704b9bd1358d73a24ca7955fa5cfc5b0a68a93cdb4dcca2a418ebc750', bytes: 61622 }),
+  dusk: photo('belfast_sunset-r2', 0.65, '7d798c6c687a645f705f5c6d5d59695d5a6a6c6672887d84b19e9cebcfc1fcf3e4f3e5d9ded0cbc3b4b7a79aa68e8697', { sha256: '77060ca6dcd953afa6979090242dfa3f6bdbb5b1b76ca2f0f4a5c062e37567ee', bytes: 188892 }, { sha256: '721e2094e9fbc6c3ca83477e90d6b3a78b54d06b4a0215d9f5eaf30003a08820', bytes: 63738 }),
+  night: photo('qwantani_moonrise-r2', 0.598, '80a1bb82a3bc7a9fba7497b37293ad7593aa7f9cae91adbca8c1cccfd9d8acc4cf91afc07b9cb16d8fa9698fad7499b6', { sha256: '8a593d3c9865b51baed8c497381018363f3d4db24e5e7a11d0bbe0cfe2fdf1f8', bytes: 182456 }, { sha256: '93bf99ba50c15b37ce86baa48828de715d59c4e197ab938214218bccb4d1f0ca', bytes: 93446 }),
 });
 // 星雲（cave-nebula）：NASA／ESA／CSA 公開影像（署名：index.html 系統設定頁最下方 #skyCredits），方形裁切、飽和 0.9＋gamma 1.15 已烘進檔（nebula-compare 示意圖 mock.py），
 // gain＝畫的時候的亮度（示意圖 0.55～0.62：不要太亮，角色與傷害數字永遠最顯眼）；place＝立體投影平面上的 [中心 x, 中心 y, 半徑]（整片天 [0, 0, 0.86]；
@@ -129,7 +194,7 @@ export function photoOf(l) {
 const gainOf = (l, kind) => { const e = entryOf(kind), n = Number(l.night) || 0; if (!e.nebula) return PHOTO.night.map(g => 1 + (g - 1) * n); const g = e.gain * Math.min(1, Math.max(0, (n - 0.4) / 0.5)); return [g, g, g]; };
 // 空氣（camera-polish 2；使用者 12/22 參考片的遠景）：遠處的地淡成「鏡頭朝的那個方位」天空的地平線色——黃昏向陽與背陽差三倍亮，用整圈平均會接不上。
 // band：這一刻在畫的照片（draw 記下）；沒有照片、星雲＝漸層的地平線色。mv：Legacy 的 modelView（視線＝第三列反向）。回傳 [r, g, b]。
-let band = [], air = null;
+let band = [], sky = null;
 // 畫面上看得到的太陽在哪裡：照片的太陽高度是拍照那一刻的（SUN_UP，度，量法同 sun），不是遊戲時刻的 → 玻璃的光暈對準它（odin-glass.mjs glassParams seen）。
 // up 高度（沒有照片＝漸層畫的太陽在真的位置：null）、turn 比真的方位多轉幾度（雲飄）、k 換照片時舊的退、新的進（中途 0，光暈不會跳過去）
 const SUN_UP = Object.freeze({ clear: 48.5, cloudy: 43.4, dusk: 6.9 });
@@ -140,7 +205,7 @@ export function skyAir(mv) {
   const u = Math.atan2(-mv[2], -mv[10]) / (2 * Math.PI), rest = band.reduce((r, b) => r - b.weight, 1), rims = band.map(b => rimAt(b.rim, u + b.off));
   return look.horizon.map((h, c) => band.reduce((sum, b, k) => sum + b.weight * rims[k][c] * b.gain[c], h * rest));
 }
-export function setSkyAir(next) { air = next; } // { rgb, top }（天空從地平線到仰角正弦 top 都淡成 rgb）；null＝沒有空氣（畫面和以前逐像素相同）
+export function setSkyAir(next) { sky = next; } // { rgb, top }（天空從地平線到仰角正弦 top 都淡成 rgb）；null＝沒有空氣（畫面和以前逐像素相同）
 // 狩獵沉浸（odin-hunt-stage.mjs）說的兩件事，地面著色器（odin-gfx.mjs）也看——airOn：遠處要淡進天空；一般俯視不加（使用者評過變差）。
 // deep（camera-polish 6，g211-audit-camera 第 5 項「大塊死黑像沒載完」）：洞穴俯瞰飛多高（0～1）：幾乎全黑的地面不畫、露出星雲；往下看的星雲調亮、圖中央擺到正下方。
 export let airOn = false, deep = 0;
@@ -184,7 +249,7 @@ export function createSky({ load, small = () => false } = {}) {
   function build(gl) {
     if (!program) compile(gl);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
-    uniforms = Object.fromEntries(['uRay', 'uToWorld', 'uHaze', 'uSun', 'uZenith', 'uHorizon', 'uLook', 'uGlow', 'uPhotoA', 'uPhotoB', 'uMix', 'uGainA', 'uGainB', 'uNebA', 'uNebB', 'uBelow', 'uDeep', 'uAir'].map(name => [name, gl.getUniformLocation(program, name)]));
+    uniforms = Object.fromEntries(['uRay', 'uToWorld', 'uHaze', 'uSun', 'uZenith', 'uHorizon', 'uLook', 'uGlow', 'uPhotoA', 'uPhotoB', 'uMix', 'uGainA', 'uGainB', 'uNebA', 'uNebB', 'uBelow', 'uDeep', 'uAir', 'uFar', 'uFarSea', 'uFarFloor', 'uFarBody', 'uFarBox', 'uFarWave', 'uFarSheet', 'uFarWet', 'uFarFog', 'uFarMap', 'uFarAir'].map(name => [name, gl.getUniformLocation(program, name)]));
     vao = gl.createVertexArray(); // its own vertex array: Legacy's renderers keep their attributes on the default one
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -233,7 +298,7 @@ export function createSky({ load, small = () => false } = {}) {
   const nebOf = slot => { const e = slot && entryOf(slot.kind); return e?.nebula ? [1, ...e.place] : [0, 0, 0, 0]; };
   const fits = slot => Boolean(slot) && (look.cave !== true || nebOf(slot)[0] === 1); // 洞穴裡不畫任何照片（換圖時還在顯示卡上的藍天照片權重 0，只剩深空漸層）
   const mixAt = tick => (incoming ? Math.min(1, Math.max(0, (tick - incoming.from) / 1000 / (shown ? PHOTO.fade : PHOTO.first))) : 0), weigh = mix => [[shown, fits(shown) ? 1 - mix : 0], [incoming, fits(incoming) ? mix : 0]];
-  function paint(gl, uniforms, tick, parts) { // 這一刻的天空（顏色、太陽、照片）送給 uniforms 那支程式：天空自己、水面的倒影小圖（skyMirror）
+  function paint(gl, uniforms, tick, parts, air = sky) { // 這一刻的天空（顏色、太陽、照片）送給 uniforms 那支程式：天空自己、水面的倒影小圖（skyMirror）
     gl.uniform3f(uniforms.uSun, ...look.sun); gl.uniform3f(uniforms.uZenith, ...look.zenith); gl.uniform3f(uniforms.uHorizon, ...look.horizon);
     gl.uniform4f(uniforms.uLook, look.cover, look.night, look.sunVisible, look.cloud); gl.uniform3f(uniforms.uGlow, ...look.glow);
     const a = shown ?? incoming, b = incoming ?? a; // 沒有照片時兩個單元綁 null（取樣得 0，權重也是 0）
@@ -244,6 +309,12 @@ export function createSky({ load, small = () => false } = {}) {
     gl.activeTexture(gl.TEXTURE0 + PHOTO.units[0]); gl.bindTexture(gl.TEXTURE_2D, a?.tex ?? null); gl.uniform1i(uniforms.uPhotoA, PHOTO.units[0]);
     gl.activeTexture(gl.TEXTURE0 + PHOTO.units[1]); gl.bindTexture(gl.TEXTURE_2D, b?.tex ?? null); gl.uniform1i(uniforms.uPhotoB, PHOTO.units[1]);
     gl.activeTexture(gl.TEXTURE0);
+  }
+  function beyond(gl, m, tick, fog, rgb) { // 圖外（FAR）：眼睛由 modelView 反推，同 airFog
+    const eye = i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]), sea = farMap.sheet(tick); farAir = rgb; farUniforms(gl, name => uniforms[name], fog);
+    gl.uniform4f(uniforms.uFar, eye(0), eye(2), Math.max(0.5, (farMap.level ?? 0) - eye(1)), 1); gl.uniform4f(uniforms.uFarSea, 0.1, sea?.opacity ?? 0, sea ? (sea.texture ? 1 : 2) : 0, airOn ? 1 : 0); gl.uniform3f(uniforms.uFarFloor, ...FAR.floor.map(c => c * (1 - 0.6 * look.night)));
+    gl.uniform4f(uniforms.uFarBox, ...(farMap.box ?? [0, 0, 0, 0])); gl.uniform3f(uniforms.uFarBody, ...(farMap.body ?? FAR.body)); gl.uniform3f(uniforms.uFarWave, ...(sea?.wave ?? [0, 0, 0]));
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, farMap.mask ?? null); gl.uniform1i(uniforms.uFarWet, 1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sea?.texture ?? null); gl.uniform1i(uniforms.uFarSheet, 0);
   }
   mirrorOf = (gl, u) => { const parts = weigh(mixAt(drawnAt)), [p, q] = parts[0][1] >= parts[1][1] ? parts : [parts[1], parts[0]]; paint(gl, u, drawnAt, parts); return { kind: p[1] > 0 ? p[0].kind : null, k: p[1] - q[1], off: p[1] > 0 ? offset(p[0].kind, look.sun, drawnAt) : 0 }; };
   return {
@@ -258,7 +329,8 @@ export function createSky({ load, small = () => false } = {}) {
       gl.viewport(-2, -2, 1, 1); gl.disable(gl.BLEND); gl.useProgram(program); gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); gl.enable(gl.BLEND); gl.viewport(...view); // 混色也關著：和真的畫天空同一套狀態（手機的繪圖管線連混色一起編）
     },
     // Inside MapRenderer.onRender, where Legacy draws its sky. Legacy's state (Renderer.js:179-182: depth test LEQUAL, blending) is left as found.
-    draw(gl, modelView, projection, tick, haze = DEFAULT_HAZE) {
+    // fog：原廠這一格的霧（有給＝海平線照上面 FAR 那一段；沒給＝以前的樣子）
+    draw(gl, modelView, projection, tick, haze = DEFAULT_HAZE, fog = null) {
       if (!ready(gl)) return;
       drawnAt = tick; primed = true; // 真的畫了，不必再暖
       want(gl, photoOf(look), tick); // 只在天空會入鏡時（沉浸模式畫天空）才下載
@@ -274,7 +346,8 @@ export function createSky({ load, small = () => false } = {}) {
       band = parts.filter(([s, w]) => w > 0 && entryOf(s.kind).rim).map(([s, weight]) => ({ rim: entryOf(s.kind).rim, weight, off: offset(s.kind, look.sun, tick), gain: gainOf(look, s.kind) }));
       const [top, next] = [...parts.map(([s, w]) => [s ? SUN_UP[s.kind] ?? null : null, w]), [null, 1 - parts[0][1] - parts[1][1]]].sort((x, y) => y[1] - x[1]);
       seenSun = { up: top[0], turn: top[0] === null ? 0 : -360 * PHOTO.drift * Math.sin(2 * Math.PI * tick / 1000 / PHOTO.period), k: top[1] - next[1] };
-      paint(gl, uniforms, tick, parts);
+      const far = fog && look.cave !== true, near = far ? { rgb: skyAir(modelView), ...sky, top: (sky?.top ?? AIR.top) - FAR.lower } : sky; paint(gl, uniforms, tick, parts, near);
+      gl.uniform4f(uniforms.uFar, 0, 0, 0, 0); if (far) beyond(gl, modelView, tick, fog, near.rgb);
       gl.depthMask(false); gl.disable(gl.BLEND); // FPS-9：每一條輸出的透明度都是 1，不用混
       gl.bindVertexArray(vao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
