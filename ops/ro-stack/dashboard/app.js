@@ -1456,10 +1456,11 @@ const openNpcTalk = async options => (await import('./odin-npc-chat.mjs')).openN
   post: (body, headers) => api('/api/social/npc', { ...appCommandScope(Number(lastState?.character?.charId)), method: 'POST', headers: headers ?? { 'content-type': 'application/json' }, body: headers ? body : JSON.stringify(body) }) });
 const npcTalk = { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, list: () => Object.keys(chatCapabilities?.npcChat?.npcs ?? {}), open: openNpcTalk,
   hi: id => { const lore = chatCapabilities?.npcChat?.lore, v = lore?.hi?.[id], t = Date.now(); return v && t >= v.at && t < lore.until ? v : null; } }; // 今日見聞的招呼
+let odinManners = null; const loadManners = () => odinManners ??= import('./odin-manners.mjs').then(({ createManners }) => createManners({ store: globalThis.localStorage, charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId), lines: id => chatCapabilities?.npcChat?.cling?.[id] })).catch(error => { odinManners = null; console.warn('Odin manners unavailable', error); }); // NPC 要識相：被拒絕的今天不再來、誰會纏人
 let odinHeroFieldLoad = null, odinHeroField = null, odinGreetBar = null; // 路過的和居民一次只有一個人找玩家
 const loadTravel = () => Promise.all([import('./odin-town-travel.mjs'), fetch('/ro/data/town-life/travel.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))]).then(([{ createTravel }, data]) => createTravel(data)).catch(error => { console.warn('Travel table unavailable', error); return { away: () => false }; }); // 誰正在外出；抓不到就沒有人路過，主角怪照常
 function loadOdinHeroField() {
-  odinHeroFieldLoad ??= Promise.all([import('./odin-hero-field.mjs'), loadOdinRblStage(), loadHeroCardFiles(), loadTravel()]).then(([{ mountHeroField }, stage, files, travel]) => { odinHeroField = mountHeroField({ stage, ...files, away: travel.away, chat: npcTalk, residents: () => odinGreetBar?.spoke() ?? -Infinity, charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId) }); })
+  odinHeroFieldLoad ??= Promise.all([import('./odin-hero-field.mjs'), loadOdinRblStage(), loadHeroCardFiles(), loadTravel(), loadManners()]).then(([{ mountHeroField }, stage, files, travel, polite]) => { odinHeroField = mountHeroField({ stage, ...files, polite, away: travel.away, chat: npcTalk, residents: () => odinGreetBar?.spoke() ?? -Infinity, charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId) }); })
     .catch(error => { odinHeroFieldLoad = null; console.warn('Odin hero field unavailable', error); });
 }
 function loadOdinExplore() {
@@ -1481,7 +1482,7 @@ function loadOdinExplore() {
     odinExplore.room(odinInRoom, ROOM_STICK_TEXT);
     odinExplore.mapLoading(odinMapLoading);
     // G8L-211 NPC 主動打招呼（odin-greet-bar.mjs）：城裡會生活的 NPC 跑來說一句話，玩家回一個表情；只在這支手機演
-    void Promise.all([import('./odin-greet-bar.mjs'), loadOdinRblStage(), loadHeroCard()]).then(([{ mountGreetBar }, stage, card]) => { if (stage?.greet) odinGreetBar = mountGreetBar({ card, attach: stage.greet, send: key => void globalThis.ChatEmotes?.picker?.send(key),
+    void Promise.all([import('./odin-greet-bar.mjs'), loadOdinRblStage(), loadHeroCard(), loadManners()]).then(([{ mountGreetBar }, stage, card, polite]) => { if (stage?.greet) odinGreetBar = mountGreetBar({ card, polite, turn: () => odinRblStage?.cameraDirection?.() ?? 0, attach: stage.greet, send: key => void globalThis.ChatEmotes?.picker?.send(key),
       chat: npcTalk,
       allowed: () => odinExploreField?.allowed === true && !odinInRoom && !odinMapLoading && !odinRblStage?.drone?.() && odinHeroField?.quiet() !== false }); }).catch(error => console.warn('Odin greeting unavailable', error));
   }).catch(error => { odinExploreLoad = null; console.warn('Odin explore unavailable', error); });

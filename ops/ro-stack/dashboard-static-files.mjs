@@ -430,6 +430,7 @@ const browserFiles = [
   "odin-look-picture.mjs",
   "odin-look-stage.mjs",
   "odin-look.mjs",
+  "odin-manners.mjs",
   "odin-map-cells.mjs",
   "odin-map-chunks.mjs",
   "odin-map-stacks.mjs",

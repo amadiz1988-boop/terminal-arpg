@@ -1169,7 +1169,11 @@ float occluderFadeAmount(vec3 worldPos) {
 	vec2 c = occluderFadeCylinder(worldPos);
 	float radial = 1.0 - smoothstep(uOccluderFadeRadius * 0.5, uOccluderFadeRadius, c.x);
 	float along  = 1.0 - smoothstep(-OCCLUDER_FADE_END, 0.0, c.y);
-	return radial * along * uOccluderFadeStrength;
+	vec3 axis = normalize(uOccluderFadeFocus - uOccluderFadeEye), rel = worldPos - uOccluderFadeFocus, up = vec3(0.0, -1.0, 0.0) + axis * axis.y;
+	float above = dot(rel, up) / max(length(up), 0.01);
+	float level = smoothstep(0.5, 0.7, abs(normalize(cross(dFdx(worldPos), dFdy(worldPos))).y));
+	float under = max(level * max((1.0 - smoothstep(-0.6, -0.3, above)) * smoothstep(-6.0, -5.0, rel.y), smoothstep(-0.4, -0.2, rel.y)), smoothstep(-0.2, 0.0, rel.y));
+	return radial * along * (1.0 - under) * uOccluderFadeStrength;
 }
 
 // Applies the fade to the fragment alpha. Returns false when the fragment must be discarded.

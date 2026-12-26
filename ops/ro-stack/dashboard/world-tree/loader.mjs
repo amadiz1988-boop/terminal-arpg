@@ -22,7 +22,7 @@ export async function mountWorldTreeServices({services = WORLD_TREE_SERVICES, ha
   if (typeof document !== 'undefined' && !document.querySelector('link[data-world-tree-css]')) {
     const link = document.createElement('link');
     link.rel = 'stylesheet'; link.href = new URL('./ui.css', import.meta.url).href; link.dataset.worldTreeCss = '';
-    document.head.append(link);
+    document.body.append(link); // 同 service-shell.mjs loadStyle：接在頁面自己的樣式後面
   }
   const mounted = [];
   for (const service of openServices(services, handlers)) {

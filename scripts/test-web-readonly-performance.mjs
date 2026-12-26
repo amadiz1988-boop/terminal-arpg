@@ -81,7 +81,7 @@ test('no other place gives an unversioned file a long cache', () => {
     'dashboard.mjs': 6, // server-made .fld2.bin (no page reads it), video by Range (a day; SW asks by version), item names / descriptions by id (private, two), private asset lists (60 s, two)
     'gacha-media.mjs': 1, // a private picture asked by the hash of its bytes
     'dashboard/rbl-client-static.mjs': 6, // Legacy's own tree: a day + ETag, asked by version through asset-sw.js; the .png is named by its hash; pointers a day / 60 s
-    'dashboard/static-content.mjs': 5, 'dashboard/asset-versions.mjs': 1, 'dashboard/appearance-static.mjs': 1, 'dashboard/guild-emblem-http.mjs': 1, 'dashboard/service-entry-media-http.mjs': 1, // by version or hash
+    'dashboard/static-content.mjs': 6, 'dashboard/asset-versions.mjs': 1, 'dashboard/appearance-static.mjs': 1, 'dashboard/guild-emblem-http.mjs': 1, 'dashboard/service-entry-media-http.mjs': 1, // by version or hash (static-content's year: only when ?v= is this content's own hash)
     'dashboard/liquid-login.mjs': 1, 'dashboard/liquid-page.mjs': 1, // force-cache: a picture the page itself is showing
     'dashboard/opening-preload.mjs': 2, // force-cache: the preload only fills the cache; the bake lists carry a version or a hash
   };
