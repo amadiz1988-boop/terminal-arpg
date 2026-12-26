@@ -86,7 +86,7 @@ export const CONFIG_ROW_SCHEMAS = Object.freeze({
   attackSkill: [...skillBase,...distanceFields,num('maxAttempts','最大嘗試'),num('maxUses','每目標上限'),
     txt('monsters','限定怪物'),txt('notMonsters','排除怪物'),txt('previousDamage','前次傷害條件'),
     flag('isSelfSkill','對自身施放'),flag('isStartSkill','起手技能'),txt('target_hp','目標 HP'),
-    txt('target_whenStatusInactive','目標缺少狀態'),num('target_timeout','同目標間隔（秒）',0,{step:0.1,max:3600000}),...conditions],
+    txt('conditions.monstersCount','範圍內怪物數條件','',{optional:true}),txt('target_whenStatusInactive','目標缺少狀態'),num('target_timeout','同目標間隔（秒）',0,{step:0.1,max:3600000}),...conditions],
   selfSkill: [...skillBase,flag('smartEncore','Smart Encore'),flag('noSmartHeal','停用 Smart Heal'),...conditions],
   partySkill: [...skillBase,...distanceFields,txt('target','隊友名稱'),txt('target_hp','隊友 HP'),
     txt('target_whenStatusInactive','隊友缺少狀態'),flag('notPartyOnly','不限隊伍'),flag('isSelfSkill','對自身施放'),flag('noSmartHeal','停用 Smart Heal'),...conditions],
@@ -149,7 +149,7 @@ export const CONFIG_FORM_SCHEMA = Object.freeze({supply:GHOST_ISLAND_SUPPLY_CONF
 const allFields = Object.values(CONFIG_FORM_SCHEMA).flatMap(section=>section.fields);
 const allArrays = Object.values(CONFIG_FORM_SCHEMA).flatMap(section=>section.arrays);
 export function defaultConfigRow(kind) {
-  const row = {}; for (const descriptor of CONFIG_ROW_SCHEMAS[kind]) setConfigPath(row,descriptor.path,clone(descriptor.default)); return row;
+  const row = {}; for (const descriptor of CONFIG_ROW_SCHEMAS[kind]) if (!descriptor.optional) setConfigPath(row,descriptor.path,clone(descriptor.default)); return row;
 }
 export function defaultCanonicalConfig(revision=0) {
   const config = {version:CONFIG_VERSION,revision};
@@ -200,7 +200,7 @@ export function applySupplyCycleSettings(config, settings) {
 const isRecord = value => value !== null && typeof value==='object' && !Array.isArray(value);
 function validateField(errors,descriptor,value,path) {
   const fail = message => errors.push({path,message});
-  if (descriptor.nullable && value===null) return;
+  if (descriptor.nullable && value===null || descriptor.optional && value===undefined) return; // optional: rows saved before the field existed
   if (descriptor.type==='checkbox' && typeof value!=='boolean') fail(`${descriptor.label}必須是布林值`);
   if (descriptor.type==='number' && (!Number.isFinite(value) || value<descriptor.min || value>descriptor.max || (!descriptor.step && !Number.isInteger(value)))) fail(`${descriptor.label}數值超出範圍`);
   if (descriptor.type==='select' && !descriptor.options.includes(value)) fail(`${descriptor.label}選項無效`);
@@ -403,6 +403,7 @@ export function canonicalToOpenKorePreview(config) {
         if(['skill','item'].includes(field.path))continue;
         const key=field.matureKey??field.path.replace(/^conditions\./,'');
         let value=getConfigPath(row,field.path);
+        if(field.optional && value===undefined) continue;
         if(key==='disabled' && descriptor.path.startsWith('supply.')) value=value || !getConfigPath(config,descriptor.path.replace(/\.rules$/,'.enabled'));
         lines.push(`\t${key} ${encode(value)}`);
       }

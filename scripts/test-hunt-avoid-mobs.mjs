@@ -167,11 +167,11 @@ async function withPage(viewport, fn) {
   } finally { await browser.close(); await new Promise((resolve) => server.close(resolve)); }
 }
 // 掛上設定頁。putConfig 記下送出的設定；apply 決定伺服器回的 avoidApply（掛機中存檔）並模擬該指令的結果推送。
-const mount = (page, { stored, grindMap = MAP, apply = null } = {}) => page.evaluate(async ({ stored, grindMap, apply, execution }) => {
+const mount = (page, { stored, grindMap = MAP, apply = null, character = {} } = {}) => page.evaluate(async ({ stored, grindMap, apply, character, execution }) => {
   const { defaultCanonicalConfig } = await import('/config-schema.mjs');
   await import('/hunt-settings.js');
   const config = stored ?? defaultCanonicalConfig(0);
-  window.__puts = []; window.__map = { grindMap };
+  window.__puts = []; window.__map = { grindMap, ...character };
   const adapter = { getConfig: async () => ({ config, execution }),
     putConfig: async (request) => {
       window.__puts.push(JSON.parse(JSON.stringify(request)));
@@ -188,7 +188,7 @@ const mount = (page, { stored, grindMap = MAP, apply = null } = {}) => page.eval
       return body;
     } };
   await GhostIslandHuntSettings.mount(document.querySelector('#configEditor'), { getContext: () => ({ characterId: 7, classId: 0, skills: [], inventory: [], ...window.__map }), adapter });
-}, { stored, grindMap, apply, execution: EXECUTION });
+}, { stored, grindMap, apply, character, execution: EXECUTION });
 const sheetText = (page) => page.evaluate(() => document.querySelector('.hs-sheet-host')?.innerText ?? '');
 const openSheet = async (page) => { await page.locator('[data-sheet="avoid"]').evaluate((node) => node.click()); await page.waitForSelector('[data-pick="avoid"]'); };
 const pick = (page, id) => page.locator(`[data-pick="avoid"][data-id="${id}"]`).evaluate((node) => node.click());
@@ -220,6 +220,36 @@ test('UI：列出本圖怪物（含植物）、MVP 鎖定、可選可取消、�
     assert.deepEqual(await page.locator('[data-unavoid]').evaluateAll((nodes) => nodes.map((n) => Number(n.dataset.unavoid))), [1080], 'MVP 沒進清單');
     await page.locator('[data-unavoid="1080"]').evaluate((node) => node.click());
     assert.equal(await page.locator('[data-unavoid]').count(), 0);
+  });
+});
+
+test('UI：巫師加暴風雪與火箭術——大招排上面、5 隻與 50% 起，只用技能，可改可存', { timeout: 90000 }, async () => {
+  await withPage({ width: 393, height: 805, mobile: true, insets: { top: 47, bottom: 34, left: 0, right: 0 } }, async (page) => {
+    // The fixture server has no /ro/data: the page gets the committed table.
+    await page.route('**/ro/data/skill-trees.json*', (route) => route.fulfill({ contentType: 'application/json', body: readFileSync(new URL('../public/ro/data/skill-trees.json', import.meta.url)) }));
+    await page.locator('nav [data-tab="hunt"], [data-tab="hunt"]').first().evaluate((node) => node.click());
+    await page.locator('[data-subtab="settings"]').evaluate((node) => node.click());
+    await mount(page, { character: { classId: 9, skills: [{ handle: 'MG_FIREBOLT', level: 10 }, { handle: 'WZ_STORMGUST', level: 10 }, { handle: 'MG_FIREWALL', level: 10 }] } });
+    const click = (selector) => page.locator(selector).evaluate((node) => node.click());
+    await click('[data-sheet="attack"]');
+    await page.waitForSelector('[data-pick="attack"][data-id="89"]');
+    assert.equal(await page.locator('[data-pick="attack"][data-id="18"]').count(), 0, '火牆術不能選');
+    await click('[data-pick="attack"][data-id="19"]');
+    await click('[data-sheet="attack"]'); await click('[data-pick="attack"][data-id="89"]');
+    const text = () => page.evaluate(() => { document.querySelector('[data-adv="combat"]').open = true; return document.querySelector('#configEditor').innerText; });
+    assert.match(await text(), /暴風雪 Lv 10\s*SP 高於 50%、範圍內有 5 隻怪以上時施放[\s\S]*火箭術 Lv 10\s*SP 高於 10%時施放/);
+    assert.doesNotMatch(await text(), /怪不夠多時沒有技能可放/);
+    if (process.env.HUNT_SHOT) {
+      await page.locator('[data-adv="combat"]').evaluate((node) => node.scrollIntoView({ block: 'center' }));
+      await page.screenshot({ path: process.env.HUNT_SHOT });
+    }
+    await click('[data-remove="attackSkills"][data-index="1"]');
+    assert.match(await text(), /怪不夠多時沒有技能可放/);
+    await save(page);
+    await page.waitForFunction(() => window.__puts.length === 1);
+    const { combat } = await page.evaluate(() => window.__puts[0].config);
+    assert.equal(combat.profile, 'SKILL_CAST');
+    assert.deepEqual(combat.skills.attackSlots.map((row) => [row.skill, row.conditions.sp, row.conditions.monstersCount]), [['89', '>50%', '>= 5']]);
   });
 });
 
