@@ -11,7 +11,7 @@ export const COPY = ['#version 300 es', 'precision highp float; uniform sampler2
 export const BLOCK = [
   'layout(std140) uniform UW { highp vec4 uwA, uwK, uwC, uwZ, uwB, uwV, uwU, uwS, uwI, uwG, uwF, uwL, uwQ, uwX, uwY, uwR, uwO[12]; };',
   // uwA＝(水裡幾成：0 原廠、1 水裡、中間＝淡進淡出, 秒, 光紋強度, 人物吃幾成水)；uwK＝(紅, 綠, 藍 每格吸收, 每格散射)；uwC 平視的水色、w＝自己的燈在水裡的霧光；uwZ 往上看；uwB 往下看；uwV＝(2/寬, 2/高, tanX, tanY)
-  // uwU、uwX、uwY＝世界的「上、東、北」在眼睛座標；uwS＝人物染色；uwI＝光紋（第幾張, 下一張, 比例, 縮放）；uwG＝地面烘好的燈光改成什麼顏色、w＝珊瑚
+  // uwU、uwX、uwY＝世界的「上、東、北」在眼睛座標；uwS＝人物染色；uwI＝光紋（第幾張（.r 這張、.a 下一張）, 糊幾級, 比例, 縮放）；uwG＝地面烘好的燈光改成什麼顏色、w＝珊瑚
   // uwF＝同一股水流（位移 x, 位移 z, 速度 x, 速度 z）；uwL＝潛水艇自己的燈（顏色, 幾格減半）；uwQ＝(泥沙, 珊瑚厚度, 遠處變糊, 水的濃淡不均)；uwR＝(影子剩幾成, 頭頂有沒有生物（沒有就整段不算）, 貼地那一圈, 越深海雪落得越明顯)
   // uwU、uwX、uwY 的 w＝眼睛在世界哪裡（y、x、z）；uwZ.w、uwB.w＝影子往哪邊斜（高 1 格偏幾格）
   // uwO＝頭頂的生物，最多三隻，每隻四格，天上那隻和地上的影子讀同一份：(x, z, 頭的方向 cos、sin ÷ 身長)、(世界 y, 影子多濃, 邊多軟, 每高一格再軟多少)、(身體彎多少, 尾巴甩多少, 甩到哪, 哪一種)、(拍翼多大, 拍到哪, ±1/cos(傾斜)，正負＝往哪邊傾, 翅膀從離中線多遠開始)
@@ -51,8 +51,8 @@ const TONE = 'mediump vec3 uwTone(mediump vec3 c, out mediump float l) { l = dot
 const BED = [
   'uniform highp sampler2DArray uwCau;', TONE,
   'vec3 uwBed(vec3 c, vec3 p, float k, float sand) { mediump float l, m = 0.0; c = uwTone(c, l);',
-  '  if (sand > 0.0) { m = smoothstep(0.42, 0.95, sand + 0.55 * texture(uwCau, vec3(p.zx * 0.19 + 0.3, 5.0), 2.0).r) * uwQ.x; c = mix(c, vec3(1.02, 1.0, 0.95) * (l * 0.72 + 0.055), m); }', // 泥沙：蓋掉石紋、偏灰，一塊一塊
-  '  if (uwA.z > 0.0) { mediump vec2 ca = texture(uwCau, vec3((p.xz + p.y * vec2(0.31, 0.17)) * uwI.w, uwI.x), 3.0).ra; c *= 1.0 + uwA.z * k * (mix(ca.x, ca.y, uwI.z) * 2.2 - 0.6); } return c;',
+  '  if (sand > 0.36) { m = smoothstep(0.42, 0.95, sand + 0.55 * texture(uwCau, vec3(p.zx * 0.19 + 0.3, 5.0), 2.0).r) * uwQ.x; c = mix(c, vec3(1.02, 1.0, 0.95) * (l * 0.72 + 0.055), m); }', // 泥沙：蓋掉石紋、偏灰，一塊一塊；0.36 以下加上細紋也幾乎到不了 0.42，不讀圖
+  '  if (uwA.z > 0.0) { mediump vec2 ca = texture(uwCau, vec3((p.xz + p.y * vec2(0.31, 0.17)) * uwI.w, uwI.x), uwI.y).ra; c *= 1.0 + uwA.z * k * (mix(ca.x, ca.y, uwI.z) * 2.2 - 0.6); } return c;',
   '}',
 ].join(NL);
 // 珊瑚、海草的螢光＋厚度：用貼圖自己的明暗當起伏，朝燈的一側亮、背面暗，薄片才不像紙

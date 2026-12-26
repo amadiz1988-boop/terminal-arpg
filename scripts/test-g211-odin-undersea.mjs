@@ -129,6 +129,12 @@ test('素材沒有或壞掉：照原廠，不卡在載入；載到一半離開�
   const quick = game(); quick.sea.ahead('iz_dun05'); quick.sea.enter('iz_dun05'); assert.equal(quick.urls.length, 2, '先抓的那一份直接用'); await new Promise(r => setTimeout(r, 2)); quick.sea.leave(); await new Promise(r => setTimeout(r, 60)); assert.equal(quick.kinds(), 'Buffer'); assert.equal(quick.sea.busy(), false);
   const g = game(); g.sea.enter('iz_dun05'); await until(() => !g.sea.busy()); g.frame(); g.calls.length = 0; g.live.clear(); g.sea.lost(); assert.ok(g.calls.some(c => c[0] === 'bindBufferBase'), '人物的著色器少了它整個畫不出來'); assert.equal(g.sea.busy(), true); await until(() => !g.sea.busy()); g.log.length = 0; g.frame(); assert.deepEqual(g.log, ['damage']);
 });
+test('地面光紋：4 樓看得出網狀，5、6 樓和原來一樣；糊幾級、多亮、多密都照樓層', () => {
+  assert.deepEqual([0, 0.5, 1].map(d => ['caustic', 'causticScale', 'causticBlur'].map(k => mixDepth(LOOK[k], d))), [[0.35, 0.13, 0], [0.10, 0.075, 3], [0.10, 0.075, 3]]);
+  const f = readFileSync(new URL('../ops/ro-stack/dashboard/odin-undersea-glsl.mjs', import.meta.url), 'utf8'), js = readFileSync(new URL('../ops/ro-stack/dashboard/odin-undersea.mjs', import.meta.url), 'utf8');
+  assert.match(f, /uwI\.w, uwI\.x\), uwI\.y\)\.ra/); assert.match(js, /put\(32, slice % 32, at\(S\.causticBlur\), c - slice, at\(S\.causticScale\)\)/); assert.match(js, /at\(S\.caustic\) \* amount\('seacast'\)/);
+});
+
 test('有光影包的圖：珊瑚、水草照樣算會擺的（光影包自己的清單沒有那兩張）', () => {
   const src = readFileSync(new URL('../ops/ro-stack/dashboard/odin-gfx.mjs', import.meta.url), 'utf8'), line = /const own = water\?\.now\?\.scene; if \(own[^;]+;/.exec(src)?.[0]; assert.ok(line);
   const merge = new Function('scene', 'water', `${line} return scene;`), mine = UNDERSEA.scene;

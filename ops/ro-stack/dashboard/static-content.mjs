@@ -5,11 +5,12 @@ import { petFeatureHtml } from '../pet-feature.mjs';
 import { auctionAssetHtml } from '../auction-media.mjs';
 import { isAppearanceStaticPath, representation } from './appearance-static.mjs';
 
-const readonlyCatalogs = new Set([
-  '/ro/client/showcase/manifest.json', '/ro/data/skill-trees.json', '/ro/data/map-info.json',
-  '/skill-tree-layouts.json', '/skill-ui-assets.json',
-  '/ro/data/town-faces.json', // names the residents' hashed portraits: the entry's cache kept the last release's list for up to an hour
-]);
+const readonlyCatalogs = new Set(['/skill-tree-layouts.json', '/skill-ui-assets.json']);
+// Data under a name that stays the same from release to release (/ro/data/, every /ro/client/ .json): validated on each use. The entry's cache kept the last release's
+// for up to an hour (R127F, the residents' portraits). By rule, not by list, so a file added later cannot be forgotten. A name that carries its content's hash is not one.
+const hashedName = /(?:^|[/._-])[0-9a-f]{12,64}\.[a-z0-9.]+$|^\/ro\/client\/gfx-bake\/m\/[^/]+\.[0-9a-f]{8}\.json$/;
+export const isUnversionedData = pathname => (pathname.startsWith('/ro/data/') || (pathname.startsWith('/ro/client/') && pathname.endsWith('.json'))) &&
+  !pathname.includes('/maps/') && !hashedName.test(pathname);
 
 // A client file whose name carries its own content hash never changes under that name: name.<16 hex of sha256>.ext (card art, town service,
 // item icons) and the rbl tree's obj/<sha256>.bin(.br) (scripts/generate-odin-rbl-assets.mjs).
@@ -34,7 +35,7 @@ export function serveStaticContent(pathname, target, content, response, request,
   const cacheableCode =
     (!pathname.startsWith('/admin/') && !pathname.startsWith('/ro/') &&
       ['.js', '.mjs', '.css'].includes(extension));
-  const catalog = readonlyCatalogs.has(pathname) || pathname.startsWith('/ro/data/map-info/') || pathname.startsWith('/ro/data/town-locals/') || (cacheableCode && !/[?&]v=[0-9a-f]{16}(?:&|$)/.test(request.url ?? ''));
+  const catalog = readonlyCatalogs.has(pathname) || isUnversionedData(pathname) || (cacheableCode && !/[?&]v=[0-9a-f]{16}(?:&|$)/.test(request.url ?? ''));
   const headers = {
     'content-type': mime[extension] ?? 'application/octet-stream',
     'cache-control': staticCacheControl(pathname, cacheableCode, catalog),

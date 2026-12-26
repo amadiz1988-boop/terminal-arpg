@@ -5223,7 +5223,7 @@ const hairColorAsset = (style, color) =>
     : paperdollAsset(currentCreateSex, style);
 function loadHairColorIndex() {
   const scope = captureClassicAccountScope();
-  hairColorIndexLoad ??= readClassicAsset(`${hairColorRoot}/index.json`, { cache: 'force-cache' })
+  hairColorIndexLoad ??= readClassicAsset(`${hairColorRoot}/index.json`)
     .then((index) => {
       if (index?.swatch?.male?.length === 42 && index?.swatch?.female?.length === 42)
         hairColorIndex = index;
