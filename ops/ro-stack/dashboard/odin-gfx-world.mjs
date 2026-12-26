@@ -118,6 +118,8 @@ export function createWorld({ gl, WebGL, glState, fetchBlob, floorMesh }) {
   const free = () => { if (pack) { for (const k of ['low', 'near', 'depth', 'atlas', 'verts', 'open', 'lamp', 'tiles']) gl.deleteTexture(pack[k]); for (const f of pack.fbs) gl.deleteFramebuffer(f); } pack = last = map = close = bound = null; };
   const leave = () => { free(); if (floor) gl.deleteVertexArray(floor.v); floor = tags = null; }; // 換圖才放：分類表跟著地圖走，光影包可以單獨放掉再載回來
   return {
+    // 換了新的 WebGL 環境：只建一次的這幾樣跟著舊環境沒了，丟掉、用到時重建（12/26 漏了：切去別的 App 再回來，光影圖畫不出來、地面全黑）
+    lost() { free(); floor = quad = halo = raw = blank = null; },
     get pack() { return pack; }, free, leave, stats, get shadow() { return map; }, get close() { return close; }, get window() { return map?.win ?? null; },
     // 風、窗、燈的分類併進同一張頂點表；和光影包誰先到都可以
     tag(bytes) { tags = new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4); if (!pack?.table) return; const t = pack.table; for (let i = 0; i < pack.w.count; i++) t[i * 4 + 3] = tags[i]; gl.deleteTexture(pack.verts); pack.verts = uints(t); pack.table = bound = null; },
@@ -223,7 +225,7 @@ export function wireWorld({ on = WORLD_PACK.on, look = NONE, stone: stoneK = () 
     wants: (entry, name) => covers(on, name) && Boolean(worldOf(entry)), ahead: entry => world.ahead(worldOf(entry)), scene: (entry, name) => { const s = covers(on, name) && worldOf(entry)?.scene; return s && !entry.scene ? { ...entry, scene: s } : undefined; }, arrive(vertices) { if (vertices) { crc = crcOf(vertices); modelsIn(true); } }, tag: bytes => world.tag(bytes),
     async load(entry, still) { try { if (!crc && !await new Promise(ok => { modelsIn(false); modelsIn = ok; })) return undefined; /* 模型還沒到就離圖：不等了，也不是失敗 */ await world.load(worldOf(entry), crc, still); rect = entry.rect; error = null; stamp++; return { entry, texture: world.pack.low }; } catch (e) { error = String(e?.message ?? e).slice(0, 120); return null; } },
     leave() { world.leave(); crc = 0; modelsIn(false); drop(); }, free() { world.free(); drop(); }, retreat() { here = NONE; stone?.leave(); world.free(); drop(); }, // retreat：這張圖退回舊畫面（下次 enter 再算）
-    lost() { seen.clear(); stone?.lost(); const had = Boolean(world.pack); world.free(); drop(); return had; },
+    lost() { seen.clear(); stone?.lost(); const had = Boolean(world.pack); world.lost(); drop(); return had; },
     // 這一刻的太陽或月亮（方向、強弱）、天光、夜燈的顏色，地面／影子／模型同一組；主檔一秒算一次。時段色沿用 odin-gfx-sky；整體再乘一個曝光（這個時刻的平均亮度＝原本的畫面，離線量好）。gain：夜燈亮度（GFX.lampGain）
     // 洞穴、室內（w.indoor）：沒有太陽，只有不分方向的底光（角落變暗）和整天亮的燈
     step(gain, sunVector) {

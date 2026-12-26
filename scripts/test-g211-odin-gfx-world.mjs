@@ -104,6 +104,14 @@ void test('不留到玩的時候才編：四支小著色器在建立時就編好
   const r = rig(), made = [], w = createWorld({ gl: r.gl, WebGL: { createShaderProgram: () => { made.push(1); return { uniform: {}, attribute: { aPosition: 0, aLamp: 0, aColor: 1 } }; } }, glState: { ...r.state, viewport: [0, 0, 8, 8], blend: [1, 0, 1, 0] }, floorMesh: () => r.floor, fetchBlob: async url => ({ blob: async () => files()[url.split('/').pop().split('?')[0]] }) }); assert.equal(made.length, 4);
   const lamps = { ...W, halos: [[0, 0, 0, 1, 1, 1, 1]] }, drawn = () => r.calls.filter(c => c[0] === 'drawArrays' && c[1] === 'POINTS').length; await w.load(lamps, 7); w.compose(NOW); w.shade({ dir: [0, -1, 0], power: 1, up: 1 }, view, proj, 0, () => {}); w.resolve(NOW, [0, 0, 400, 400]); assert.equal(made.length, 4, '載入、混光、影子、算進地面都沒有再編'); w.halos(view, proj, 0); w.halos(view, proj, 0); assert.equal(drawn(), 1); w.halos(view, proj, 0.5); assert.equal(drawn(), 2);
 });
+// 手機切去別的 App，系統收掉 WebGL 環境，回來換新的（odin-rbl-context.mjs）：舊環境建的東西拿來用＝什麼都沒畫進去（12/26：光影圖全黑，地面全黑）
+void test('換了新的 WebGL 環境：只建一次的東西也重建，沒有一個指令拿到舊環境的', async () => {
+  const r = rig(), old = new Set(), stale = new Set(); let renewed = false;
+  const gl = new Proxy(r.gl, { get: (o, k) => (typeof o[k] !== 'function' ? o[k] : (...a) => { if (renewed && !String(k).startsWith('delete')) for (const x of a) if (old.has(x)) stale.add(k); const made = o[k](...a); if (!renewed && String(k).startsWith('create')) old.add(made); return made; }) });
+  const w = createWorld({ gl, WebGL: { createShaderProgram: () => ({ uniform: {}, attribute: { aPosition: 0, aLamp: 0, aColor: 1 } }) }, glState: { ...r.state, viewport: [0, 0, 8, 8], blend: [1, 0, 1, 0] }, floorMesh: () => r.floor, fetchBlob: async url => ({ blob: async () => files()[url.split('/').pop().split('?')[0]] }) });
+  const all = async () => { w.bind(); await w.load({ ...W, halos: [[0, 0, 0, 1, 1, 1, 1]] }, 7); w.bind(true); w.compose(NOW); w.shade({ dir: [0, -1, 0], power: 1, up: 1 }, view, proj, 0, () => {}); w.resolve(NOW, [0, 0, 400, 400]); w.halos(view, proj, 1); w.bind(); };
+  await all(); assert.ok(old.size > 15, `量得到（${old.size} 樣）`); renewed = true; w.lost(); await all(); assert.deepEqual([...stale], []);
+});
 void test('洞穴、室內沒有太陽：不配置影子圖和近地光圖（省 13 MB），也不會去畫', async () => {
   const size = async w => { const r = rig(), m = r.make(files()); await m.load(w, 7); m.compose(NOW); m.shade({ dir: [0, -1, 0], power: w.indoor ? 0 : 1, up: 1 }, view, proj, 0, () => {}); m.resolve(NOW, [0, 0, 400, 400]); return [r.calls.find(c => c[0] === 'texStorage3D')[4], r.calls.filter(c => c[0] === 'texStorage2D').some(c => c[3] === 'RGBA8' && c[4] === WORLD.near), m.stats.drawn + m.stats.resolved]; };
   assert.deepEqual(await size(W), [WORLD.shadow.size, true, 3]); assert.deepEqual(await size({ ...W, indoor: true }), [1, false, 0]);
@@ -184,6 +192,10 @@ async function wired() {
   const lit = wireWorld({ on: true, gl: r.gl, WebGL: { createShaderProgram: () => ({ uniform: new Proxy({}, { get: (_, k) => k }), attribute: {} }) }, glState: r.state, programs: {}, put() {}, uni: (p, n) => n, hero: () => null, Altitude: {}, GraphicsSettings: {}, EffectManager: { render() {} }, Ground: { render() {}, g8lMesh: r.floor }, Models: { render() {} }, AnimatedModels: null, fetchBlob: async url => ({ blob: async () => files()[url.split('/').pop().split('?')[0]] }), frame: () => ({ state: { bake: true, sky: true, lamps: true }, env, bake, light: [0, -1, 0], comp: 1 }) });
   const going = lit.load({ rect: [0, 0, 9, 9], world: { ...W, crc: crcOf(verts) } }, () => true); lit.arrive(verts); bake = await going; return { lit, env };
 }
+void test('模型還沒到就離開地圖（載入中切去別的 App、馬上又傳送）：那一次載入要結束、不再抓檔；不然載入計數一直不歸零，之後每張圖都停在載入畫面', async () => {
+  const { lit } = await wired(), entry = { rect: [0, 0, 9, 9], world: { ...W, sun: { ...W.sun, file: 'none.x' } } }, soon = p => Promise.race([p, new Promise(ok => setTimeout(ok, 300, '卡住'))]); let here = true;
+  lit.leave(); const two = [lit.load(entry, () => here), lit.load(entry, () => here)]; assert.equal(await soon(two[0]), '卡住', '模型沒到要等'); here = false; lit.leave(); assert.deepEqual(await soon(Promise.all(two)), [null, null]);
+});
 void test('落地影多濃＝直射陽光多強（連續）：陰雨、暴風雨、濃霧、下雪沒有；沙塵在中間；落葉、櫻花差不多全濃。天氣轉換的那幾分鐘每一秒都只變一點點，不會突然出現或消失', async () => {
   for (const k of ['cloudy', 'drizzle', 'rain', 'storm', 'fog', 'snow', 'smog']) assert.equal(shadowOf(WEATHER[k].sunDim), 0, k); assert.equal(shadowOf(WEATHER.clear.sunDim), 1); assert.ok(shadowOf(WEATHER.sand.sunDim) > 0.1 && shadowOf(WEATHER.sand.sunDim) < 0.6); for (const k of ['sakura', 'leaves']) assert.ok(shadowOf(WEATHER[k].sunDim) > 0.8, k);
   const { lit, env } = await wired(), look = ms => { env.weather = weatherAt('prontera', ms); lit.step(1, () => sunVector(50, 220)); return { dark: 1 - lit.now.veil, sun: lit.now.sun[1], sky: lit.now.sky[1] }; }; let turns = 0;
