@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createServer, request as httpRequest} from 'node:http';
@@ -30,7 +30,9 @@ function tracking(fetch) {
   vm.runInContext(text, c);
   return c;
 }
-const catalogs = ['/ro/client/showcase/manifest.json', '/ro/data/skill-trees.json', '/ro/data/map-info.json', '/skill-tree-layouts.json', '/skill-ui-assets.json', '/ro/data/town-faces.json', '/ro/data/town-locals/geffen.json'];
+const catalogs = ['/ro/client/showcase/manifest.json', '/ro/data/skill-trees.json', '/ro/data/map-info.json', '/skill-tree-layouts.json', '/skill-ui-assets.json', '/ro/data/town-faces.json', '/ro/data/town-locals/geffen.json',
+  '/ro/data/map-names.json', '/ro/data/monster-names-tw.json', '/ro/data/odin-map-cells/prontera.bin', '/ro/data/rainbow-item-drops.json.gz', '/ro/data/town-life/travel.json', '/ro/client/minimaps/manifest.json',
+  '/ro/client/rbl/prefetch/prontera.json', '/ro/client/gfx-bake/index.json', '/ro/client/paperdoll/hair-color/index.json', '/ro/data/a-file-added-later.json'];
 
 for (const url of catalogs) test(`readonly ${url} supports ETag validation without immutable stale data`, () => {
   const send = (body, tag, method = 'GET') => {
@@ -72,8 +74,28 @@ test('map-info/<map>.json: a replaced file is seen by the next read of the same 
   assert.equal(next.status, 200); assert.equal(JSON.parse(gunzipSync(next.body)).zeny, 999); assert.notEqual(next.headers.etag, first.headers.etag);
 });
 
-test('other /ro/ assets keep their hour without a validator', () => {
-  for (const url of ['/ro/data/map-names.json', '/ro/data/map-info-other.json', '/ro/client/ui/a.png']) {
+// The rule itself is in static-content.mjs isUnversionedData. A route or a page that sets its own cache is outside it, so every such line in the server and the page is
+// listed here with its reason: a new one fails until its author has given the file's URL a version, or validates it (max-age=0, must-revalidate + ETag; cache: 'no-cache').
+test('no other place gives an unversioned file a long cache', () => {
+  const known = {
+    'dashboard.mjs': 6, // server-made .fld2.bin (no page reads it), video by Range (a day; SW asks by version), item names / descriptions by id (private, two), private asset lists (60 s, two)
+    'gacha-media.mjs': 1, // a private picture asked by the hash of its bytes
+    'dashboard/rbl-client-static.mjs': 6, // Legacy's own tree: a day + ETag, asked by version through asset-sw.js; the .png is named by its hash; pointers a day / 60 s
+    'dashboard/static-content.mjs': 5, 'dashboard/asset-versions.mjs': 1, 'dashboard/appearance-static.mjs': 1, 'dashboard/guild-emblem-http.mjs': 1, 'dashboard/service-entry-media-http.mjs': 1, // by version or hash
+    'dashboard/liquid-login.mjs': 1, 'dashboard/liquid-page.mjs': 1, // force-cache: a picture the page itself is showing
+    'dashboard/opening-preload.mjs': 2, // force-cache: the preload only fills the cache; the bake lists carry a version or a hash
+  };
+  const root = new URL('../ops/ro-stack/', import.meta.url), found = {};
+  for (const dir of ['', 'dashboard/']) for (const name of readdirSync(new URL(dir, root))) {
+    if (!/\.(?:mjs|js)$/.test(name)) continue;
+    const text = readFileSync(new URL(dir + name, root), 'utf8').replace(/^\s*\/\/.*$/gm, ''), hits = text.match(/max-age=[1-9]|cache: *['"](?:force-cache|only-if-cached)['"]/g);
+    if (hits) found[dir + name] = hits.length;
+  }
+  assert.deepEqual(found, known);
+});
+
+test('a name that carries its hash, pictures and sounds keep their cache', () => {
+  for (const url of ['/ro/client/gfx-bake/m/prontera.0a1b2c3d.json', `/ro/client/ground/layouts/${'ab'.repeat(32)}.json`, '/ro/client/ui/a.png', '/ro/client/sfx/a.wav']) {
     const res = {writeHead(status, headers) {this.headers = headers;}, end() {}};
     serveStaticContent(url, url, Buffer.from('{}'), res, {method: 'GET', headers: {}}, {}, {});
     assert.equal(res.headers['cache-control'], 'public, max-age=3600', url); assert.equal(res.headers.etag, undefined, url);
