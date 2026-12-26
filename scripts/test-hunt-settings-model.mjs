@@ -1,7 +1,8 @@
 // Hunt Settings V3 model contract: defaults, round trip and executor admission.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { defaultCanonicalConfig, validateCanonicalConfig, clone, validateHuntSafety, HUNT_SAFETY_DEFAULTS, resolveHuntSafety } from '../ops/ro-stack/dashboard/config-schema.mjs';
-import { applyViewToConfig, viewFromConfig, defaultHuntView, KEEP_ALL, SLOT_TRIGGER_OFF } from '../ops/ro-stack/dashboard/hunt-settings-model.mjs';
+import { applyViewToConfig, viewFromConfig, defaultHuntView, KEEP_ALL, SLOT_TRIGGER_OFF, addAttackSkill } from '../ops/ro-stack/dashboard/hunt-settings-model.mjs';
 import { configWriteAdmission, m1ConfigExecutionCapabilities } from '../ops/ro-stack/dashboard/config-capabilities.mjs';
 import { nativeSupplyPolicy } from '../ops/ro-stack/persistent-agent/native-supply-policy.mjs';
 import { resolveFarmExecutionProfile } from '../ops/ro-stack/dashboard/farm-execution-profile.mjs';
@@ -33,7 +34,7 @@ ok(() => assert.deepEqual(validateCanonicalConfig(base), []));
 // 3. Every player edit round-trips, validates, passes admission and reaches Native.
 const view = defaultHuntView();
 Object.assign(view.combat, { style: 'HYBRID_DAMAGE', potionHp: 35, potionOrder: 'strong', flySearch: false,
-  attackSkills: [{ skillId: 5, level: 7, enabled: true, sp: 50 }],
+  attackSkills: [{ skillId: 5, level: 7, enabled: true, sp: 50, mobs: 1 }],
   recoverySkills: [{ skillId: 28, level: 3, enabled: true, hp: 40 }] });
 Object.assign(view.supply, { potionBelow: 20, weight: 70, storeLoot: true, keepExtra: [909, 4001],
   slotOn: false, buy: { 501: 200, 502: 0, 503: 0, 504: 50, 645: 0, 656: 0, 657: 0 } });
@@ -53,6 +54,33 @@ ok(() => assert.equal(editedProfile.payload.combatProfile, 'HYBRID_DAMAGE'));
 ok(() => assert.equal(editedProfile.payload.huntRelocationEnabled, false));
 ok(() => assert.deepEqual(editedProfile.payload.attackSkillSlots[0], { skillId: 5, level: 7, hpOperator: '', hpPercent: 0, spOperator: '>', spPercent: 50, timeoutMs: 0 }));
 ok(() => assert.deepEqual(editedProfile.payload.hpPotionRules.map((rule) => rule.itemId), [504, 503, 502, 501]));
+
+// 3b. Mage skills: big area magic waits for five monsters and half the SP, above the small ones; a mage starts on skills only.
+const tree = JSON.parse(readFileSync(new URL('../public/ro/data/skill-trees.json', import.meta.url), 'utf8'));
+const skillOf = (handle) => Object.values(tree.jobs).flatMap((job) => job.skills).find((skill) => skill.handle === handle);
+const mage = defaultHuntView();
+for (const handle of ['MG_FIREBOLT', 'WZ_STORMGUST', 'WZ_JUPITEL', 'MG_SOULSTRIKE', 'WZ_METEOR']) addAttackSkill(mage.combat, skillOf(handle), 10, 9);
+ok(() => assert.deepEqual(mage.combat.attackSkills.map((skill) => [skill.skillId, skill.sp, skill.mobs]),
+  [[89, 50, 5], [84, 50, 1], [83, 50, 5], [19, 10, 1], [13, 10, 1]]));
+ok(() => assert.equal(mage.combat.style, 'SKILL_CAST'));
+const mageConfig = applyViewToConfig(base, mage).config;
+ok(() => assert.deepEqual(validateCanonicalConfig(mageConfig), []));
+ok(() => assert.deepEqual(viewFromConfig(mageConfig), mage));
+ok(() => assert.deepEqual(configWriteAdmission(base, mageConfig, execution), { ok: true, unsupportedPaths: [] }));
+const mageProfile = resolveFarmExecutionProfile(mageConfig, { survivalEnabled: true, skillEnabled: true });
+ok(() => assert.equal(mageProfile.payload.combatProfile, 'SKILL_CAST'));
+ok(() => assert.deepEqual(mageProfile.payload.attackSkillSlots.map((slot) => [slot.skillId, slot.spPercent, slot.minMonsters]),
+  [[89, 50, 5], [84, 50, undefined], [83, 50, 5], [19, 10, undefined], [13, 10, undefined]]));
+// A saved row without the field stays as it is; an unusable condition is refused, not dropped.
+ok(() => assert.equal(Object.hasOwn(edited.combat.skills.attackSlots[0].conditions, 'monstersCount'), false));
+ok(() => assert.equal(resolveFarmExecutionProfile(edited, { survivalEnabled: true, skillEnabled: true }).payload.attackSkillSlots[0].minMonsters, undefined));
+const odd = clone(mageConfig); odd.combat.skills.attackSlots[0].conditions.monstersCount = '< 5';
+ok(() => assert.equal(resolveFarmExecutionProfile(odd, { survivalEnabled: true, skillEnabled: true }).ok, false));
+// Other jobs keep today's defaults, and a mage's own choice of style is not touched again.
+const knight = defaultHuntView(); addAttackSkill(knight.combat, skillOf('KN_BOWLINGBASH'), 10, 7);
+ok(() => assert.deepEqual([knight.combat.style, knight.combat.attackSkills[0].sp, knight.combat.attackSkills[0].mobs], ['MELEE_DAMAGE', 30, 1]));
+const chosen = defaultHuntView(); chosen.combat.style = 'HYBRID_DAMAGE'; addAttackSkill(chosen.combat, skillOf('MG_FIREBOLT'), 10, 2);
+ok(() => assert.equal(chosen.combat.style, 'HYBRID_DAMAGE'));
 
 // 4. Removing a kept item hands it back to storage; skill styles without a skill fall back to melee.
 const removed = applyViewToConfig(edited, { ...view, supply: { ...view.supply, keepExtra: [909] } }).config;

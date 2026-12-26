@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 // Pinned OpenKore attackSkillSlot ordered first-match M1 subset. This only
 // transports character intent; Native/rAthena decide skill and target legality.
-const admittedPaths = new Set(['skill', 'level', 'disabled', 'dist', 'maxDist', 'conditions.hp', 'conditions.sp', 'conditions.timeout']);
+const admittedPaths = new Set(['skill', 'level', 'disabled', 'dist', 'maxDist', 'conditions.hp', 'conditions.sp', 'conditions.timeout', 'conditions.monstersCount']);
 const defaults = defaultConfigRow('attackSkill');
 let skillMetadata;
 function compatibleSelfSkill(row) {
@@ -37,6 +37,13 @@ function percentCondition(value) {
   return { operator: match[1], percent };
 }
 
+// OpenKore monstersCount, the '>= n' form only. Native counts in the skill's own area.
+function minMonsters(value) {
+  if (value === undefined || value === '') return 1;
+  const count = Number(/^>=\s*(\d{1,2})$/.exec(String(value))?.[1]);
+  return count >= 1 && count <= 30 ? count : null;
+}
+
 export function resolveAttackSkillProfile(config) {
   const rows = config?.combat?.skills?.attackSlots;
   if (!Array.isArray(rows)) return { ok: false, reason: 'ATTACK_SKILL_CONFIG_INVALID' };
@@ -68,12 +75,15 @@ export function resolveAttackSkillProfile(config) {
       return { ok: false, reason: 'ATTACK_SKILL_TIMEOUT_INVALID', index };
     const range = rangeIntent(row);
     if (range === null) return { ok: false, reason: 'ATTACK_SKILL_RANGE_INVALID', index };
+    const monsters = minMonsters(row.conditions?.monstersCount);
+    if (monsters === null) return { ok: false, reason: 'ATTACK_SKILL_MONSTERS_CONDITION_UNSUPPORTED', index };
     slots.push({
       skillId, level,
       hpOperator: hp?.operator ?? '', hpPercent: hp?.percent ?? 0,
       spOperator: sp?.operator ?? '', spPercent: sp?.percent ?? 0,
       timeoutMs: Math.round(timeoutSeconds * 1000),
       ...range,
+      ...(monsters > 1 ? { minMonsters: monsters } : {}),
     });
   }
   return { ok: true, slots };

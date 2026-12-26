@@ -93,7 +93,7 @@ export function configCapabilityCounts(execution) {
 const supportedRowPaths = Object.freeze({
   buy: new Set(['item', 'disabled', 'minAmount', 'maxAmount']),
   attackSkill: new Set(['skill', 'level', 'disabled', 'conditions.hp',
-    'conditions.sp', 'conditions.timeout']),
+    'conditions.sp', 'conditions.timeout', 'conditions.monstersCount']),
   selfSkill: new Set(['skill', 'level', 'disabled', 'conditions.hp',
     'conditions.sp', 'conditions.timeout']),
   itemUse: new Set(['item', 'disabled', 'conditions.hp', 'conditions.timeout']),

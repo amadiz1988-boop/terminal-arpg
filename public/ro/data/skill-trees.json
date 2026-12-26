@@ -301,6 +301,7 @@
           "range": 0,
           "automationMode": "attackSelf",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -501,6 +502,7 @@
           "range": 9,
           "automationMode": "attack",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -734,6 +736,7 @@
           "range": 9,
           "automationMode": "attack",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -885,8 +888,9 @@
           "type": "Magic",
           "targetType": "Ground",
           "range": 9,
-          "automationMode": null,
+          "automationMode": "attackGround",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -1087,8 +1091,9 @@
           "type": "Weapon",
           "targetType": "Ground",
           "range": -9,
-          "automationMode": null,
+          "automationMode": "attackGround",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -1904,6 +1909,7 @@
           "range": 1,
           "automationMode": "attack",
           "automationStatus": null,
+          "area": true,
           "quest": true,
           "resources": {
             "spCostByLevel": [
@@ -2579,6 +2585,7 @@
           "range": 0,
           "automationMode": "attackSelf",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -3045,6 +3052,7 @@
           "range": -2,
           "automationMode": "attack",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -4557,6 +4565,7 @@
           "range": 9,
           "automationMode": "attack",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -4790,6 +4799,7 @@
           "range": 9,
           "automationMode": "attack",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -4941,8 +4951,9 @@
           "type": "Magic",
           "targetType": "Ground",
           "range": 9,
-          "automationMode": null,
+          "automationMode": "attackGround",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -5053,6 +5064,7 @@
           "range": 0,
           "automationMode": "attackSelf",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -5096,8 +5108,9 @@
           "type": "Magic",
           "targetType": "Ground",
           "range": 9,
-          "automationMode": null,
+          "automationMode": "attackGround",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -5186,8 +5199,9 @@
           "type": "Magic",
           "targetType": "Ground",
           "range": 9,
-          "automationMode": null,
+          "automationMode": "attackGround",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -5313,6 +5327,7 @@
           "range": 0,
           "automationMode": "attackSelf",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -5356,8 +5371,9 @@
           "type": "Magic",
           "targetType": "Ground",
           "range": 9,
-          "automationMode": null,
+          "automationMode": "attackGround",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -5431,8 +5447,9 @@
           "type": "Magic",
           "targetType": "Ground",
           "range": 9,
-          "automationMode": null,
+          "automationMode": "attackGround",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -5522,6 +5539,7 @@
           "range": 0,
           "automationMode": null,
           "automationStatus": null,
+          "area": true,
           "quest": true,
           "resources": {
             "spCostByLevel": [
@@ -5847,6 +5865,7 @@
           "range": 1,
           "automationMode": "attack",
           "automationStatus": null,
+          "area": true,
           "quest": true,
           "resources": {
             "spCostByLevel": [
@@ -6948,8 +6967,9 @@
           "type": "Weapon",
           "targetType": "Ground",
           "range": -9,
-          "automationMode": null,
+          "automationMode": "attackGround",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -7514,6 +7534,7 @@
           "range": 5,
           "automationMode": "attack",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -8217,6 +8238,7 @@
           "range": 0,
           "automationMode": "attack",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -8715,6 +8737,7 @@
           "range": 0,
           "automationMode": "attackSelf",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -10637,6 +10660,7 @@
           "range": -2,
           "automationMode": "attackSelf",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -10714,6 +10738,7 @@
           "range": -1,
           "automationMode": "attack",
           "automationStatus": null,
+          "area": true,
           "quest": true,
           "resources": {
             "spCostByLevel": [
@@ -10867,6 +10892,7 @@
           "range": 9,
           "automationMode": "attack",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -11100,6 +11126,7 @@
           "range": 9,
           "automationMode": "attack",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -11251,8 +11278,9 @@
           "type": "Magic",
           "targetType": "Ground",
           "range": 9,
-          "automationMode": null,
+          "automationMode": "attackGround",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -11376,8 +11404,9 @@
           "type": "Magic",
           "targetType": "Ground",
           "range": 9,
-          "automationMode": null,
+          "automationMode": "attackGround",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -12788,6 +12817,7 @@
           "range": 0,
           "automationMode": "attackSelf",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -13506,6 +13536,7 @@
           "range": 1,
           "automationMode": "attack",
           "automationStatus": null,
+          "area": true,
           "quest": true,
           "resources": {
             "spCostByLevel": [
@@ -14490,8 +14521,9 @@
           "type": "Weapon",
           "targetType": "Ground",
           "range": -9,
-          "automationMode": null,
+          "automationMode": "attackGround",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -15481,8 +15513,9 @@
           "type": "Weapon",
           "targetType": "Ground",
           "range": -9,
-          "automationMode": null,
+          "automationMode": "attackGround",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -16408,6 +16441,7 @@
           "range": 0,
           "automationMode": "attackSelf",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -16530,6 +16564,7 @@
           "range": 9,
           "automationMode": "attack",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -16763,6 +16798,7 @@
           "range": 9,
           "automationMode": "attack",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -16914,8 +16950,9 @@
           "type": "Magic",
           "targetType": "Ground",
           "range": 9,
-          "automationMode": null,
+          "automationMode": "attackGround",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -18537,6 +18574,7 @@
           "range": 5,
           "automationMode": "attackSelf",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -18716,6 +18754,7 @@
           "range": -9,
           "automationMode": "attack",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -18919,6 +18958,7 @@
           "range": 9,
           "automationMode": "attack",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -19537,8 +19577,9 @@
           "type": "Magic",
           "targetType": "Ground",
           "range": 9,
-          "automationMode": null,
+          "automationMode": "attackGround",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -19579,6 +19620,7 @@
           "range": 0,
           "automationMode": "attack",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -19765,6 +19807,7 @@
           "range": -2,
           "automationMode": "attackSelf",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
@@ -19889,6 +19932,7 @@
           "range": -2,
           "automationMode": "attackSelf",
           "automationStatus": null,
+          "area": true,
           "quest": false,
           "resources": {
             "spCostByLevel": [
