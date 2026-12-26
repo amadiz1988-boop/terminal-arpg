@@ -43,8 +43,8 @@ void test('★五種表情都有各自的回應：約 0.6 秒後才反應；同�
     assert.notEqual(got[0], got[1]);
   }
 });
-void test('★沒理他：8 秒後「…」走掉；下次隔兩倍；連續兩次沒理，這次進城不再來；換一次進城又會來', () => {
-  const s = stage({ npcs: [[19009, 108, 100], [19005, 92, 100]] }); s.until('wait'); const t0 = s.t(); s.until('bye'); assert.ok(s.t() - t0 >= 8000 && s.t() - t0 < 8200); assert.equal(s.open, false); assert.equal(s.log.at(-2)[2], 9);
+void test('★沒理他：13 秒後「…」走掉；下次隔兩倍；連續兩次沒理，這次進城不再來；換一次進城又會來', () => {
+  const s = stage({ npcs: [[19009, 108, 100], [19005, 92, 100]] }); s.until('wait'); const t0 = s.t(); s.until('bye'); assert.ok(s.t() - t0 >= 12000 && s.t() - t0 <= 15000); assert.equal(s.open, false); assert.equal(s.log.at(-2)[2], 9);
   const first = s.t(), who = s.pos.id; s.until('wait', 600000); assert.ok(s.t() - first >= GREET.every[0] * 2); assert.notEqual(s.pos.id, who); s.g.dismiss(); assert.equal(s.g.diagnostics().name, 'bye'); s.run(3600000); assert.equal(s.g.diagnostics().asked, 2); s.g.enter(); s.until('wait');
 });
 void test('回了他就照平常的間隔 2～4 分鐘；同一位不會連續來兩次', () => {
@@ -58,7 +58,7 @@ void test('不該來的時候不來：眼睛關了／開著頁面、一直在跑
   const e = stage(); e.until('come'); e.allowed = false; e.run(FRAME * 2); assert.equal(e.g.diagnostics().name, 'home'); assert.equal(e.open, false);
 });
 void test('★玩家走開就算沒理；他跑來時玩家換地方，他跟著改路，追兩次追不到就算了', () => {
-  const a = stage(); a.until('wait'); a.hero = [100, 108]; a.run(FRAME * 2); assert.equal(a.g.diagnostics().name, 'bye');
+  const a = stage(); a.until('wait'); a.hero = [100, 109]; a.run(FRAME * 2); assert.equal(a.g.diagnostics().name, 'wait'); a.hero = [100, 112]; a.run(FRAME * 2); assert.equal(a.g.diagnostics().name, 'bye');
   const b = stage(); b.until('come'); b.hero = [100, 103]; b.until('wait'); assert.equal(far(b.pos, b.hero), GREET.stop);
   const c = stage({ npcs: [[19009, 112, 100]] }); c.until('come'); for (let k = 0; k < 4 && c.g.diagnostics().name === 'come'; k++) { c.hero = [100 - k * 3, 100]; c.run(150); } assert.equal(c.g.diagnostics().name, 'home');
 });
@@ -66,10 +66,10 @@ void test('★不穿過別人、不踩到玩家；停下來的那一格，等的
   const crowd = t => [[104, 100], [102, 98 + (t / 400) % 5], [103, 101]], s = stage({ others: crowd }); // 正前方站著一位、另一位在玩家旁邊來回走
   s.until('come'); let n = 0; for (const end = s.t() + 14000; s.t() < end;) s.run(FRAME, (p, t) => { if (!p) return; n++; for (const o of crowd(t)) assert.ok(Math.max(Math.abs(o[0] - p.x), Math.abs(o[1] - p.y)) >= 0.45, `碰到 ${o.join()} 他在 ${p.x},${p.y}`); assert.ok(far(p, s.hero) >= 0.99); }); assert.ok(n > 200);
 });
-void test('★聊天時可以一直續：開著頁面、點旁邊都不走；說可以走了或玩家走開才回去，不算沒理他；有人要走過來會讓開', () => {
+void test('★聊天時可以一直續：開著頁面、點旁邊都不走；說可以走了就回去、不算沒理他；玩家走開約 10 格算沒理；有人要走過來會讓開', () => {
   const a = stage(); assert.equal(a.g.hold(60000), false); a.until('wait'); for (let k = 0; k < 6; k++) { assert.equal(a.g.hold(15000), true); a.run(10000); } a.allowed = false; a.g.dismiss(); a.run(4000); assert.equal(a.g.diagnostics().name, 'wait'); assert.equal(a.pos.d, 2);
   a.g.hold(0); a.run(FRAME); assert.notEqual(a.g.diagnostics().name, 'wait'); assert.equal(a.open, false); assert.equal(a.g.diagnostics().ignored, 0); a.allowed = true; a.run(40000); assert.equal(a.actors[0].guest, null);
-  const b = stage(); b.until('wait'); b.g.hold(60000); b.hero = [100, 108]; b.run(FRAME * 2); assert.notEqual(b.g.diagnostics().name, 'wait'); assert.equal(b.g.diagnostics().ignored, 0);
+  const b = stage(); b.until('wait'); b.g.hold(60000); b.hero = [100, 112]; b.run(FRAME * 2); assert.notEqual(b.g.diagnostics().name, 'wait'); assert.equal(b.g.diagnostics().ignored, 1);
   let from = Infinity; const pass = t => [[102, 100 + (t - from) / 400 || 999]], c = stage({ others: pass }); c.until('wait'); from = c.t() + 26000; c.g.hold(60000); let near = 99, most = 0; const at = [c.pos.x, c.pos.y];
   c.run(40000, (p, t) => { for (const o of pass(t)) near = Math.min(near, Math.max(Math.abs(o[0] - p.x), Math.abs(o[1] - p.y))); most = Math.max(most, Math.hypot(p.x - at[0], p.y - at[1])); }); assert.ok(near >= 0.45, `被穿過 ${near}`); assert.ok(most >= 0.9 && far(c.pos, c.hero) <= 3); assert.equal(c.pos.d, Math.round(c.pos.d));
 });

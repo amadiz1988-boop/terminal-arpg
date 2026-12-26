@@ -14,6 +14,10 @@
     <meta name="apple-mobile-web-app-title" content="鬼島傳說" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="stylesheet" href="/idle-splash.css" />
+  </head>
+  <body>
+    <script src="/idle-splash.js"></script>
+    <!-- 樣式放在 logo 後面：瀏覽器不等這三十幾個檔就先畫出 logo；順序不變。之後才掛的樣式要接在 body 裡，才排在這些後面 -->
     <script src="/ui-theme.js"></script>
     <link rel="stylesheet" href="/styles.css" />
     <link rel="stylesheet" href="/pet-feature.css" />
@@ -48,9 +52,6 @@
     <link rel="stylesheet" href="/gear-page.css" />
     <link rel="stylesheet" href="/rainbow-bridge.css" />
     <link rel="stylesheet" href="/glass-motion.css" />
-  </head>
-  <body>
-    <script src="/idle-splash.js"></script>
     <svg width="0" height="0" class="sr-only" aria-hidden="true" focusable="false"><defs><linearGradient id="uiGlassSolidA" gradientUnits="userSpaceOnUse" x1="0" y1="24" x2="0" y2="232"><stop offset="0" stop-color="#fff" stop-opacity="0.86"/><stop offset="0.5" stop-color="#f2f6fb" stop-opacity="0.76"/><stop offset="1" stop-color="#dfe6ef" stop-opacity="0.66"/></linearGradient><linearGradient id="uiGlassSolidAChat" gradientUnits="userSpaceOnUse" x1="0" y1="5" x2="0" y2="20"><stop offset="0" stop-color="#fff" stop-opacity="0.86"/><stop offset="0.5" stop-color="#f2f6fb" stop-opacity="0.76"/><stop offset="1" stop-color="#dfe6ef" stop-opacity="0.66"/></linearGradient></defs></svg>
     <section id="auth" class="auth">
       <button

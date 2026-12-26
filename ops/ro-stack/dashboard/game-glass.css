@@ -1021,6 +1021,9 @@ button.hero-talk.hero-talk:active { transform: none; } button.hero-talk.hero-tal
 @keyframes hero-talk-glow { 0%, 25%, 50%, 75%, 100% { opacity: 0.35; transform: none; } 12.5%, 37.5%, 62.5% { opacity: 1; transform: scale(1.06); } }
 @keyframes hero-talk-shine { from { transform: translateX(-110%); } to { transform: translateX(110%); } }
 @keyframes hero-talk-hit { 35% { transform: scale(0.9); } 70% { transform: scale(1.08); } }
+/* 右上角的叉叉（hero-talk.mjs heroShut）：44 點，浮在橫幅上緣外面，不佔排版。is-alone：他還在旁邊纏的時候單獨留著 */
+button.hero-shut.hero-shut.hero-shut.hero-shut { position: absolute; grid-area: auto; /* 不然會對齊第二排，壓到按鈕 */ z-index: 2; top: -50px; right: max(4px, var(--hc-end, 4px)); width: 44px; height: 44px; min-width: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: rgb(24 28 42 / 72%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 34%); color: #fff; font-size: 17px; pointer-events: auto; }
+button.hero-shut.hero-shut.hero-shut.hero-shut.is-alone { top: auto; right: 8px; bottom: calc(var(--bottom-reserve, 0px) + 236px); }
 .odin-explore > .odin-greet button.hero-talk { flex: 1 0 100%; order: -1; flex-direction: row; gap: 8px; height: 48px; } /* 沒有橫幅的人：自己一整排，在五個表情上面 */
 @media (prefers-reduced-motion: reduce) { button.hero-talk.hero-talk, button.hero-talk.hero-talk.is-hit, .hero-talk::before, .hero-talk-face::after { animation: none; } .hero-talk::before { opacity: 0.9; } }
 /* G8L-211 和 NPC 聊天的小窗（odin-npc-chat.mjs）：液態玻璃的深色底，不模糊（底下每格都在動，同互動列）；鍵盤出來時往上讓 --kb */
