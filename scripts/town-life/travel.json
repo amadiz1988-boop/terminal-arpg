@@ -1,6 +1,6 @@
 {
  "//": "誰輪流出門（使用者 12/25：有些留下、有些會出去，輪流）。每座城的天翼角色排成一圈，每 step 分鐘下一位出門（外出的人少，就讓每位在外面久一點，隨時才有人可以路過）、最早出門的回來；away＝同時幾位在外面；stay＝有臉圖也留守（聖誕小猴住東南角，走到路口的路太遠）；order＝排隊的先後（城裡熱鬧的人錯開，廣場才不會空；沒寫到的接在後面）。誰能出門、還沒上線的城怎麼算：gen-town-life.mjs canGo、rota。改這裡、補臉圖、加一座城，都要重產：node scripts/gen-town-life.mjs --write g8l_hub prontera。時間到了要等他走到路口才算離開（最久 12 分鐘）",
- "step": {"g8l_hub": 20, "prontera": 40},
+ "step": {"g8l_hub": 20, "prontera": 36},
  "stay": [19317],
  "away": {"g8l_hub": 6, "prontera": 2},
  "order": {
