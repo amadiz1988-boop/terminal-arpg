@@ -194,7 +194,7 @@ async function wired() {
 }
 void test('模型還沒到就離開地圖（載入中切去別的 App、馬上又傳送）：那一次載入要結束、不再抓檔；不然載入計數一直不歸零，之後每張圖都停在載入畫面', async () => {
   const { lit } = await wired(), entry = { rect: [0, 0, 9, 9], world: { ...W, sun: { ...W.sun, file: 'none.x' } } }, soon = p => Promise.race([p, new Promise(ok => setTimeout(ok, 300, '卡住'))]); let here = true;
-  lit.leave(); const two = [lit.load(entry, () => here), lit.load(entry, () => here)]; assert.equal(await soon(two[0]), '卡住', '模型沒到要等'); here = false; lit.leave(); assert.deepEqual(await soon(Promise.all(two)), [null, null]);
+  lit.leave(); const two = [lit.load(entry, () => here), lit.load(entry, () => here)]; assert.equal(await soon(two[0]), undefined, '後來的那次取代前一次'); assert.equal(await soon(two[1]), '卡住', '模型沒到要等'); here = false; lit.leave(); assert.deepEqual(await soon(Promise.all(two)), [undefined, undefined]);
 });
 void test('落地影多濃＝直射陽光多強（連續）：陰雨、暴風雨、濃霧、下雪沒有；沙塵在中間；落葉、櫻花差不多全濃。天氣轉換的那幾分鐘每一秒都只變一點點，不會突然出現或消失', async () => {
   for (const k of ['cloudy', 'drizzle', 'rain', 'storm', 'fog', 'snow', 'smog']) assert.equal(shadowOf(WEATHER[k].sunDim), 0, k); assert.equal(shadowOf(WEATHER.clear.sunDim), 1); assert.ok(shadowOf(WEATHER.sand.sunDim) > 0.1 && shadowOf(WEATHER.sand.sunDim) < 0.6); for (const k of ['sakura', 'leaves']) assert.ok(shadowOf(WEATHER[k].sunDim) > 0.8, k);
