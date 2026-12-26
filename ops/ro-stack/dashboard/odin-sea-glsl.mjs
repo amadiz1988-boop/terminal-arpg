@@ -240,9 +240,9 @@ export const slapCode = () => [[...HEAD, ...flags({}), WOB, ...SHARED, ...LAP, .
 [...HEAD, 'in vec3 vQ; flat in vec4 vC; flat in vec3 vF; out vec4 color;', // vQ.z：離牆多遠。碰到牆、碰到水面的地方都淡掉，不留一刀切的邊
   'void main() { vec2 a = textureLod(uLut, (vF.xy + clamp(vQ.xy, 0.004, 0.996)) * vec2(0.125, 0.25), vF.z).ra; a.y *= vC.a * clamp(vQ.z * 9.0, 0.0, 1.0) * clamp(4.4 - 4.6 * vQ.y, 0.0, 1.0) * clamp(5.0 - 10.0 * abs(vQ.x - 0.5), 0.0, 1.0); if (a.y < 0.01) discard; color = vec4(vC.rgb * ((0.45 + 0.55 * a.x) * a.y), a.y); }'].join(NL)];
 // 天空倒影小圖：天空自己的那一段（odin-sky.mjs SKY_SHADERS），換一個 main：整個上半球攤在一張圓盤上（立體投影，不用 atan），再做縮圖＝不同粗糙度的倒影。顏色濃一點點（像戴偏光鏡看海）在這裡就調好；存的是開根號的值
-export const mirrorCode = sky => [sky.vertex, sky.fragment.slice(0, sky.fragment.indexOf('void main()')) + ['void main() {',
+export const mirrorCode = sky => [sky.vertex, sky.fragment.slice(0, sky.fragment.indexOf('void main()')) + ['uniform vec4 uAmb;', 'void main() {',
   '  vec2 p = vNdc * 1.05; float r2 = dot(p, p); vec2 q = p * 2.0 / (1.0 + r2); float h = (1.0 - r2) / (1.0 + r2); if (h < 0.0) { h = 0.0; q = normalize(p); }',
-  '  vec3 s = sky(vec3(q.x, -h, q.y), h, 0.0); s = uAir.a > 0.0 ? mix(uAir.rgb, s, smoothstep(0.0, uAir.a, h)) : s; s *= s; s = max(mix(vec3(dot(s, vec3(0.3, 0.5, 0.2))), s, 1.3), 0.0); color = vec4(sqrt(s), 1.0);',
+  '  vec3 s = sky(vec3(q.x, -h, q.y), h, 0.0); s = uAir.a > 0.0 ? mix(uAir.rgb, s, smoothstep(0.0, uAir.a, h)) : s; s *= s; s = max(mix(vec3(dot(s, vec3(0.3, 0.5, 0.2))), s, 1.3), 0.0); color = vec4(mix(sqrt(s), uAmb.rgb, uAmb.a), 1.0);',
   '}'].join(NL)];
 // ---- 水底與沙灘。地面的著色器一個字都不改，畫完接著畫這兩支（odin-sea.mjs floor），位置的式子和地面一樣：
 //   bedCode：整片都在水下的海底，便宜的一支：顏色取自從正上方拍的小照片（uBed，一格一點），在頂點就調好水下的顏色，只剩光紋是每個點算的。很深的那片黑底也用這一支（沒有霧：蓋住它的是海面，霧由海面算）
@@ -312,7 +312,7 @@ export const shoreCode = surf => [[...FLOOR(surf), ...FLOOR_V, 'out vec4 vP; out
   '  float k = floor(vLap.x), x = vLap.x - k, hit = lapAmp(vLap.y, k) * vLap.z - 0.3, was = lapAmp(vLap.y, k - 1.0) * vLap.z - 0.3; vec3 n = textureLod(uGust, vec2(l * 0.21, y * 0.05 + 0.3), max(vBed.w + 5.4, 0.0)).rgb;',
   '  float top = 1.3 * uLap.w * max(max(hit * min(x * 14.0, 1.0) * (1.0 - 0.5 * x), was * (0.5 - 0.5 * x)), 0.0) + n.r * 0.7 - 0.13, film = clamp((top - y) * 6.0, 0.0, 1.0), damp = clamp((0.40 + n.g * 1.1 - y) * 2.2, 0.0, 1.0), slime = 1.0 - clamp((y + n.b * 0.5) * 2.2 - 0.4, 0.0, 1.0), on = clamp(1.0 - 1.6 * d, 0.0, 1.0);',
   '  M *= mix(vec3(1.0), vec3(0.66) * mix(vec3(1.0), vec3(0.62, 0.82, 0.64), slime), damp * on) * (1.0 - 0.2 * film * on);',
-  `  if (film > 0.0 && hit > 0.0 && x < 0.6) { float run = textureLod(uFoam, vec2(l * 0.42, y * 0.13 + uLevel.w * ${turns(280)}), max(log2(wide) + 7.75, 0.0)).r, cover = min(hit * 1.3, 0.95) * clamp((top - y) / max(top, 0.25) * 1.4, 0.0, 1.0) * (1.0 - x * 1.667), w = clamp((run - 1.0 + cover) * 1.7, 0.0, 1.0); w *= w * (3.0 - 2.0 * w) * 0.72; A *= 1.0 - w; K = vFoam * w; }`,
+  `  if (film > 0.0 && hit > 0.0 && x < 0.6) { float run = textureLod(uFoam, vec2(l * 0.26, y * 0.15 + uLevel.w * ${turns(320)}), max(log2(wide) + 7.06, 0.0)).r, cover = min(hit * 1.3, 0.95) * clamp((top - y) / max(top, 0.25) * 1.4, 0.0, 1.0) * (1.0 - x * 1.667), w = clamp((run - 1.0 + cover) * 1.4, 0.0, 1.0); w *= w * (3.0 - 2.0 * w) * 0.66; A *= 1.0 - w; K = vFoam * w; }`,
   '#endif',
   '  if (d > 0.0) {', // 水底：顏色、光紋
   `    M *= SURF > 0 ? ${SINK} : exp(-uKd.rgb * (d * uSea[0].y * 0.8)); float fade = smoothstep(0.02, 0.35, d) * exp(-d * uSea[0].y * 0.35) * uSea[1].z; vec2 far = vP.xz - uEye.xz; if (fade > 0.02 && dot(far, far) < 900.0) M *= 1.0 + fade * net(vP.xz, vBed.w); }`,

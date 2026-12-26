@@ -12,7 +12,7 @@ import { SEA_SEE, seesBall } from './odin-map-chunks.mjs';
 import { CARD_POINTS, cardCode, crashCode, crashCount, createFury, heroAt, layCode } from './odin-sea-crash.mjs';
 import { AT, BOATS_MAX, COUNT, LAP_WAVES, RINGS, SEGS, SURF_WAVES, bedCode, injectBoats, mirrorCode, seaCode, shoreCode, slapCode, splashCode, stormTop } from './odin-sea-glsl.mjs';
 import { WRAP, bigWave, createBoat, createWaves, ease, heightAt, lapTable, rise, seaState, smooth, stormSize } from './odin-sea-swell.mjs';
-import { SKY_SHADERS, skyLook, skyMirror } from './odin-sky.mjs';
+import { SKY_SHADERS, airOn, photoOf, skyLook, skyMirror } from './odin-sky.mjs';
 import { CAUSTIC, fetchWater, putWater, takesAstc } from './odin-water-pack.mjs';
 // 每張圖：level 平常水面多高（格，往上為正）、depthK 深度倍率（淺海調濃）、surf 有沙灘、boat 船的貼圖。浪從哪來、碼頭多高、船在哪都在素材包裡
 const SHIP = /(^|[\\/])al-ship\d\.bmp$/i; // 艾爾貝塔的帆船模型，伊斯魯德也擺了一艘
@@ -33,8 +33,9 @@ export function seaChoice(search = globalThis.location?.search ?? '', store = nu
 // 貼圖放在第幾格（進圖後一直綁著；別的模組沒用這幾格的這一種貼圖）。圖名是包裡的名字
 const SHEETS = [[SHARED, { waves: 7, height: 8, chop: 9, foam: 21, gust: 22, splash: 26, marble: 5, drop: 25, slap: 0 }], [null, { shore: 20, mirror: 23, tone: 24, open: 27 }], [CAUSTIC, { caustic: CAUSTIC.unit }]], GALES = { sheet: 6, grain: 0, plume: 31 };
 export const UNIT = { uWave: 7, uHigh: 8, uChop: 9, uSkyR: 19, uShore: 20, uFoam: 21, uGust: 22, uMir: 23, uTone: 24, uDrop: 25, uSplash: 26, uOpen: 27, uMarble: 5, uSheet: 6, uPlume: 31, uCau: CAUSTIC.unit, uGrain: 0, uBed: 0, uLow: 0, uLut: 0 }; // uGrain、uBed、uLow：每次畫之前才綁（第 0 格人人都用；長住的格子已經滿了，第 28 格是房子貼圖的對照表 odin-map-stacks.mjs）
-// 太陽／月亮在照片裡的位置（u、仰角）、光色（線性，和天空平均亮度同一把尺）、光源本身多散（黃昏那張太陽已落下，亮的是一整帶）
-const SUNS = { clear: [0.598, 47.1, [2.6, 2.4, 2.05], 0], cloudy: [0.600, 43.1, [0.9, 0.85, 0.75], 0.01], overcast: [0.467, 35, [0.04, 0.04, 0.04], 0.03], dusk: [0.647, 3.6, [0.62, 0.36, 0.14], 0.010], night: [0.600, 14, [0.050, 0.060, 0.085], 0.002] };
+// 太陽／月亮在照片裡的位置（u、仰角）、光色（線性，和天空平均亮度同一把尺）、光源本身多散（黃昏那張太陽已落下，亮的是一整帶）、整片天的平均（倒影小圖最小那一級，離線算好）
+// DIM：夜深時平均天色剩幾成（照片自己也壓暗，odin-sky.mjs PHOTO.night）；STARS：星雲夜的平均天色
+const SUNS = { clear: [0.598, 47.1, [2.6, 2.4, 2.05], 0, [0.513, 0.579, 0.709]], cloudy: [0.600, 43.1, [0.9, 0.85, 0.75], 0.01, [0.594, 0.649, 0.647]], overcast: [0.467, 35, [0.04, 0.04, 0.04], 0.03, [0.573, 0.562, 0.543]], dusk: [0.647, 3.6, [0.62, 0.36, 0.14], 0.010, [0.581, 0.541, 0.577]], night: [0.600, 14, [0.050, 0.060, 0.085], 0.002, [0.410, 0.566, 0.667]] }, DIM = [0.20, 0.295, 0.443], STARS = [0.11, 0.125, 0.23];
 const NONE = new Float32Array(4), FAR = new Float32Array([1]), RAD = Math.PI / 180, TAU = 2 * Math.PI, CALM = 0.06, WET = 0.02, SAVE = 0.4, OUTER = 8, FADE = 2.5, BLOW = 5.5, LATE = [4, 3], UNDER = [2], STIR = 0.42, MIRROR = 128, BED = 128, HULL = BOATS_MAX * 8; // CALM 海況到這裡為止走短的那支；WET 雨量從這裡開始畫水花；SAVE 省電檔最高的海況；OUTER 最外面幾圈（到海平線）；BLOW 風把撞牆的水往岸上吹多快；LATE、UNDER 第二批的哪幾種畫在人物之後、之前；STIR 要起到這麼大的浪才準備第二批；BED 水底的照片幾格見方（一格一點）
 const HAZE = [30, 380]; // 平常的霾從幾格開始、到幾格全是天邊的顏色
 const TILE = [47, 11.3, 2.45], CHOP = 2.6, TURN = [18, 47, -13].map(a => [Math.cos(a * RAD), Math.sin(a * RAD)]), DRIFT = [[0.13, 0.05], [0.09, -0.07], [-0.05, 0.06]]; // 三層小浪：一張圖鋪幾格、轉幾度、每秒漂幾格；下雨時最細那層換成雨打出來的（CHOP）
@@ -143,8 +144,10 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
   // ---- 天空倒影小圖（清畫面之前更新，不打斷場景那一張）：平常一秒一次；換照片時 3 秒內每 0.12 秒疊一次，不會突然變色
   function reflect(m, t) {
     if (t - m.skyAt < (t < m.mixUntil ? 120 : 1000)) return;
-    const was = glState.program; gl.useProgram(m.mirror.p); const s = skyMirror(gl, m.mirror.u); gl.useProgram(was); if (!s) return;
-    if (m.sky && (s.kind !== m.sky.kind || (s.kind !== null && s.k < 0.999))) m.mixUntil = t + 3000; const soft = m.sky !== null && t - m.skyAt < 5000 && t < m.mixUntil ? 0.35 : 0; m.sky = s; m.skyAt = t; if (s.kind === null) s.k = 1;
+    const was = glState.program; gl.useProgram(m.mirror.p); const s = skyMirror(gl, m.mirror.u), look = skyLook(), kind = photoOf(look), row = SUNS[kind], flat = Boolean(s) && !airOn && s.kind !== kind;
+    // 一般俯視不畫天空：照片不會下載，留著的是上次沉浸時的天氣（雨天沉浸完放晴，海還是陰的）→ 光源與天色照「現在該是哪一張」的表
+    if (flat) { s.kind = kind; s.k = 1; s.off = row ? row[0] - Math.atan2(look.sun[0], look.sun[2]) / TAU : 0; } if (s) { const c = row ? row[4].map((v, i) => v * (1 + (DIM[i] - 1) * look.night)) : STARS; gl.uniform4f(m.mirror.u.uAmb, c[0], c[1], c[2], flat ? 0.85 : 0); s.flat = flat; } gl.useProgram(was); if (!s) return;
+    if (m.sky && (s.kind !== m.sky.kind || s.flat !== m.sky.flat || (s.kind !== null && s.k < 0.999))) m.mixUntil = t + 3000; const soft = m.sky !== null && t - m.skyAt < 5000 && t < m.mixUntil ? 0.35 : 0; m.sky = s; m.skyAt = t; if (s.kind === null) s.k = 1;
     aside(m.fbo, MIRROR, soft, () => { gl.useProgram(m.mirror.p); gl.bindVertexArray(m.face); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0 + UNIT.uSkyR); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0); });
     if (s.kind === m.kind) aim(m);
   }
