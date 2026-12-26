@@ -132,7 +132,7 @@ export function installSea({ gl, Water, EntityManager, EffectManager, PostProces
     const [sw, sh = sw] = [size].flat(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, sw, sh); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.depthMask(false); if (soft) { gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, soft); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); } else gl.disable(gl.BLEND);
     draw(); gl.bindFramebuffer(gl.FRAMEBUFFER, main); gl.viewport(x, y, w, h); gl.depthMask(true); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); if (blend) gl.enable(gl.BLEND); else gl.disable(gl.BLEND); if (depth) gl.enable(gl.DEPTH_TEST); if (cull) gl.enable(gl.CULL_FACE); gl.useProgram(program);
   }
-  const pool = createFresh({ gl, glState, land: land && ((...a) => land.call(Ground, gl, ...a)), atlas: () => Ground.g8lAtlas?.tex ?? null, Models, torches, loading, fetch, link, canvas, aside }); // 河、湖、池塘、護城河
+  const pool = createFresh({ gl, glState, land: land && ((...a) => land.call(Ground, gl, ...a)), atlas: () => Ground.g8lAtlas?.tex ?? null, Models, torches, fetch, link, canvas, aside, loading }); // 河、湖、池塘、護城河
   // ---- 天空倒影小圖（清畫面之前更新，不打斷場景那一張）：平常一秒一次；換照片時 3 秒內每 0.12 秒疊一次，不會突然變色
   function reflect(m, t) {
     if (t - m.skyAt < (t < m.mixUntil ? 120 : 1000)) return;
