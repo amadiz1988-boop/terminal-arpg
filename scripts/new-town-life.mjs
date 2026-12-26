@@ -41,7 +41,7 @@ if (process.argv[1] && import.meta.filename === process.argv[1]) {
   const walkable = readCells(map), arrival = cell(arg('--arrival')), { npcs, warps } = placed(root, map), seen = new Set(), queue = [arrival]; if (!walkable(...arrival)) throw Error('抵達點站不住');
   let [x0, y0, x1, y1] = [...arrival, ...arrival]; for (const [x, y] of queue) for (const [dx, dy] of STEP) { const a = x + dx, b = y + dy, k = b * 1000 + a; if (seen.has(k) || !walkable(a, b)) continue; seen.add(k); queue.push([a, b]); x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b); }
   const doors = warps.map(w => door(w, walkable)).filter(d => d && seen.has((d[1] - d[3] * 2) * 1000 + d[0] - d[2] * 2)), file = join(import.meta.dirname, 'town-life', `${map}.json`);
-  const row = v => JSON.stringify(v), town = { seed: 1, minutes: 6, main: [...cell(arg('--main') ?? arg('--arrival')), 20], arrival, box: [x0, y0, x1 - x0 + 1, y1 - y0 + 1], doors, npcs };
+  const row = v => JSON.stringify(v), town = { seed: 1, main: [...cell(arg('--main') ?? arg('--arrival')), 20], arrival, box: [x0, y0, x1 - x0 + 1, y1 - y0 + 1], doors, npcs };
   writeFileSync(file, `{\n "//": "scripts/new-town-life.mjs 產的；欄位說明見 g8l_hub.json",\n${Object.entries(town).map(([k, v]) => ` ${row(k)}: ${row(v)}`).join(',\n')}\n}\n`);
   console.log(`${map}：範圍 ${x1 - x0 + 1}×${y1 - y0 + 1}、走得到 ${seen.size} 格、站著 ${npcs.length} 人、傳送點 ${warps.length} 個（當門的 ${doors.length} 個）→ ${file}`);
 }

@@ -20,7 +20,7 @@ export const LIFE = Object.freeze({
   glance: 2, look: 1500, // 玩家從幾格內走過，站著的人看過去多久
   notice: [40000, 90000], stare: 2800, // 被跟多久會有反應、看你多久
   about: 22, // 打招呼找路時，只看玩家四周幾格內的人
-  visit: 150000, // 來打招呼的人一趟最久多久：這段時間內要出城的不來
+  visit: 200000, // 來打招呼的人一趟最久多久：這段時間內要出城的不來
   crowd: 3, show: 3000, turn: 3600, // 同時最多幾個表情（連站著的人的隨機表情一起算）、亮多久、說話時看著對方多久
 });
 const GID = 1960000000, SPAN = 100000; // 只在畫面上的人用的編號：離 rAthena 的 NPC 編號（1.1 億起）很遠
@@ -34,7 +34,7 @@ export function lifeChoice(search = globalThis.location?.search ?? '', store = n
   return q !== 'old';
 }
 // 有劇本的城 → 資料檔內容的雜湊（gen-town-life.mjs --write 會改）：換資料就換網址，同一版程式的每支手機一定拿到同一份
-export const VERSION = Object.freeze({ g8l_hub: '6b065f96fc50', prontera: 'd422a7637687', geffen: 'b2750ad85899', payon: '47f72a2f14a4', morocc: 'e4ef671c704f', izlude: '64dde9643341', alberta: '4d43359df756', aldebaran: 'c36b75488b29', yuno: '2feab441abba', harboro1: 'f753430159c8', gonryun: '0715a6275e1a', louyang: '11c89bc36493', ayothaya: 'c1c97a8e5035', einbroch: '23ae98413d5c', einbech: '396ea6d40e53', moscovia: '68fdfe808b75', brasilis: '39b7ac98ad05', lighthalzen: 'a3688ec71d01', comodo: '135297a36304', dewata: '121dfab3984e', umbala: '5f4e9f0a4815', amatsu: 'ff0b23e96d19', malaya: 'b2fbbecab80e' });
+export const VERSION = Object.freeze({ g8l_hub: '54035258add1', prontera: '1f077524eb43', geffen: 'c976d074ebd5', payon: '07aedc945299', morocc: '6486ac48858f', izlude: 'c6926d4ad369', alberta: '63dff5771f8c', aldebaran: 'a5a4dbf2babc', yuno: '500a95e2612f', harboro1: 'f88f675f7c31', gonryun: '63311eed8bb8', louyang: '48bf06a29735', ayothaya: '5753200fba4d', einbroch: '5d5ec184cb29', einbech: '91c44148bf09', moscovia: '37cb672e55c8', brasilis: '24c56e59ecd9', lighthalzen: '093f57d6662f', comodo: 'fddd86058a8f', dewata: '328100198e1c', umbala: 'f98c59e44ca0', amatsu: 'fbcca1d858d7', malaya: '12c206953df5' });
 export const lifeUrl = map => `/ro/data/town-life/${map}.json?v=${VERSION[map]}`;
 const read = map => fetch(lifeUrl(map)).then(r => { if (!r.ok) throw new Error(`town life ${r.status}`); return r.json(); });
 const apart = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
@@ -150,10 +150,11 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
     now, hero: () => { const p = hero()?.position; return p ? [p[0], p[1]] : null; }, walkable, ready: () => on && (!curtain || now() - entered >= LIFE.veil), // 真人多、手機吃力只少放走動的人（quota），打招呼照來：一次本來就只有一位
     people: r => line.filter(q => q.on && q.fade >= 1 && !q.leaving && q.p.own && Math.abs(q.off) < 0.05 && q.near <= r && town.now(q.lap, last + LIFE.visit) === q.a).map(q => ({ q, x: q.at.x, y: q.at.y, d: q.near })), // 快要出城的不來
     busy: after => { // after 毫秒後每個人站哪
-      const L = crowded.map(p => [p[0], p[1]]), o = {}; for (const q of actors) { const b = q.a.box; if ((q.on || q.a.rank < share * 100) && b[0] < mx + LIFE.about && b[2] > mx - LIFE.about && b[1] < my + LIFE.about && b[3] > my - LIFE.about && ahead(q, after, o).on && apart([o.x, o.y], [mx, my]) < LIFE.about) L.push([o.x, o.y, q]); }
+      const L = crowded.map(p => [p[0], p[1]]), o = {}; for (const q of actors) { if ((q.on || q.a.rank < share * 100) && town.distance(q.a, town.time(last + after), mx, my)[0] < LIFE.about && ahead(q, after, o).on && apart([o.x, o.y], [mx, my]) < LIFE.about) L.push([o.x, o.y, q]); }
       for (const e of sent.values()) if (!whose(e)?.own && apart([e.x, e.y], [mx, my]) < LIFE.about) L.push([e.x, e.y]); return L;
     },
     next: (q, after) => { const o = {}; for (let t = after; t < after + LIFE.visit; t += 500) if (ahead(q, t, o).on && !o.go && o.a >= 1 && o.left >= 1500) return { x: o.x, y: o.y, d: o.d, t }; return null; }, // 劇本下一次讓他站著的位子
+    toward: q => { const o = ahead(q, 0, {}), g = q.a.trips[q.a.k + (o.go ? 0 : 1)]; return g ? town.seats[g.to].slice(0, 2) : null; }, // 他本來要去的地方：講完往那邊走
     back: (q, x, y) => { const o = ahead(q, 0, {}); return o.on && apart([o.x, o.y], [x, y]) < 0.3; }, // 劇本已經走到他站的地方：可以接手了
     // 附近沒有合適的人：從鏡頭外請一位。edge：鏡頭邊外 2～4 格、從玩家腳下走得到的格子（choose 收人的界線 ring 以內）
     edge: () => {
@@ -175,7 +176,7 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
   let called = null; // 正在請誰來
   let trail = null, since = 0, followed = null, lost = 0, began = 0, noticed = 0, hx = 0, hy = 0, vx = 0, vy = 0;
   function choose(ms, u, me, p0, veiled) { // veiled：載入畫面還蓋著、剛從背景回來：直接就定位
-    const fresh = [], soon = [], round = ++rounds, gap = Math.max(0.05, (p0 - since0) / 1000); let best = null, walking = 0;
+    const fresh = [], soon = [], round = ++rounds, gap = Math.max(0.05, (p0 - since0) / 1000); let best = null, walking = 0, wake = Infinity;
     vx = Math.abs(me[0] - hx) < 8 ? (me[0] - hx) / gap : 0; vy = Math.abs(me[1] - hy) < 8 ? (me[1] - hy) / gap : 0; hx = me[0]; hy = me[1]; since0 = p0; // 主角走多快：前面先備好
     crowded = others(); quota();
     for (const p of people) if (!p.own && !p.bad) handOver(p);
@@ -187,7 +188,9 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
       if (p0 < q.again) continue; // 還遠得很
       const [d, left] = town.distance(q.a, u, me[0], me[1], LIFE.early);
       if (d > LIFE.early && !q.guest) { away(q); q.near = Infinity; q.again = p0 + Math.max(1, Math.min(LIFE.slow, left / 1.6, (d - LIFE.early) / LIFE.closing * 1000)); continue; }
-      whereIs(q, u, q.at); close.push(q); q.near = q.at.on ? apart([q.at.x, q.at.y], me) : Infinity;
+      whereIs(q, u, q.at); q.near = q.at.on ? apart([q.at.x, q.at.y], me) : Infinity;
+      if (q.at.on && q.near > LIFE.early && !q.on && !q.guest) { q.again = p0 + Math.min(LIFE.slow, (q.near - LIFE.early) / LIFE.closing * 1000); continue; } // 這一趟會經過附近，人現在還遠
+      close.push(q); if (!q.at.on && q.at.left > 0) wake = Math.min(wake, q.at.left + 50); // 正要從屋裡出來：那一刻就看，淡入到一半才放得上去
       if (q.on) { if (!q.at.on || (!sees(q.at.x, q.at.y, LIFE.ring[1]) && !(q.guest && greeter.coming(q)))) away(q); else if (q.at.go && !q.guest && sees(q.at.x, q.at.y, 0)) { walking++; if (q.near <= LIFE.follow && q.near < (best?.near ?? Infinity)) best = q; } continue; }
       if (!q.p.own || q.a.rank >= share * 100) continue;
       if (q.at.on && sees(q.at.x, q.at.y, LIFE.ring[0])) { fresh.push(q); continue; }
@@ -209,7 +212,7 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
     line = actors.filter(q => q.on); for (const q of line) if (held.has(q.p.c.walk)) held.set(q.p.c.walk, p0);
     release(p0, LIFE.spare); // 一次放一位，不擠在同一格
     talk(ms, close);
-    due = p0 + (apart(me, looked) < 0.01 && !veiled && !fresh.length ? LIFE.check * 2 : LIFE.check); looked = [me[0], me[1]]; // 主角站著：人半秒走不到 1.5 格，4 格外就先放好了
+    due = p0 + Math.min(wake, apart(me, looked) < 0.01 && !veiled && !fresh.length ? LIFE.check * 2 : LIFE.check); looked = [me[0], me[1]]; // 主角站著：人半秒走不到 1.5 格，4 格外就先放好了
   }
   let looked = [NaN, NaN]; // 上次看誰該在場時，主角站哪
   let party = { day: NaN, map: null, show: null }; // 今天的煙火幾點放：一天算一次
