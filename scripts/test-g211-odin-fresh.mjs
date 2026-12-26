@@ -180,6 +180,12 @@ test('水邊：岸上的頂點水深是負的，「看不到底幾成」仍在 0
   }
 });
 
+test('倒影表：人站在岸上，低頭那幾列的起點落在腳下這一岸時，改從第一個有水的地方開始（12/26 漏看：遠處波紋一斜就映出腳下的草地，水面一條條黑線）；起點在水上、在對岸的不動', () => {
+  for (const room of [false, true]) {
+    const [, line] = /^ {2}(if \(onLand\(O\)\).*)$/m.exec(bankCode(room)[1]), start = new Function('onLand', 'O', `const { max } = Math; ${line.replace('float t', 'let t')} return O;`), shore = t => t < 25 || t > 62, wet = t => !shore(t); // 25 格以內是腳下這一岸，62 格以外是對岸
+    for (const O of [0.6, 5, 17, 24.9]) { const at = start(shore, O); assert.ok(wet(at) && at < 25 * 1.25, `${O} → ${at}`); } for (const O of [25.1, 40, 61, 63, 90]) assert.equal(start(shore, O), O); assert.equal(start(() => true, 9), 9, '這個方向沒有水：照舊');
+  }
+});
 test('貼圖格：同一支著色器裡，一般貼圖和疊圖不能指到同一格（畫不出來、沒有錯誤訊息）；水下柱子那一支自己換格', () => {
   const units = { ...UNIT, ...FRESH_UNIT }; for (const code of [...Object.values(KINDS).flatMap(look => [freshCode(look, 0), freshCode(look, 1)]), ...Object.values(ROOMS).map(look => freshCode(look, 0)), landCode(), bankCode(true), roomCode(), bedCode(), glowCode(), legsCode(), mirrorCode(SKY_SHADERS)]) for (const [, type, list] of code.join('\n').matchAll(/uniform\s+(?:(?:highp|mediump|lowp)\s+)?(\w+)\s+([^;]+);/g)) for (const name of list.split(',').map(v => v.trim().replace(/\[.*/, ''))) if (Object.hasOwn(units, name)) assert.match(type, /^sampler/, `${name} 和貼圖撞名，型別是 ${type}：每次進圖顯示卡多一次錯誤`);
   const own = {}, u = name => name; tellLegs({ useProgram() {}, uniform1i: (at, v) => { own[at] = v; }, uniform1iv: (at, v) => { own[at] = v; } }, { p: {}, u: new Proxy({}, { get: (_, k) => u(k) }) });
