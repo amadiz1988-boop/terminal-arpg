@@ -220,9 +220,9 @@ export function wireWorld({ on = WORLD_PACK.on, look = NONE, stone: stoneK = () 
     compiled(p, what) { if (!mine) { if (what) bare.add(p); return; } const was = glState.program; gl.useProgram(p); toModels(p); gl.useProgram(was); },
     // 載入：模型和四個檔都到了才用；失敗回 null，呼叫端往下載原本那張
     // scene：只有光影包的地圖，植物／燈的清單放在 world.scene（關著的時候舊畫法才會和沒有這一欄一樣）
-    wants: (entry, name) => covers(on, name) && Boolean(worldOf(entry)), ahead: entry => world.ahead(worldOf(entry)), scene: (entry, name) => { const s = covers(on, name) && worldOf(entry)?.scene; return s && !entry.scene ? { ...entry, scene: s } : undefined; }, arrive(vertices) { if (vertices) { crc = crcOf(vertices); modelsIn(); } }, tag: bytes => world.tag(bytes),
-    async load(entry, still) { try { if (!crc) await new Promise(ok => { modelsIn = ok; }); await world.load(worldOf(entry), crc, still); rect = entry.rect; error = null; stamp++; return { entry, texture: world.pack.low }; } catch (e) { error = String(e?.message ?? e).slice(0, 120); return null; } },
-    leave() { world.leave(); crc = 0; drop(); }, free() { world.free(); drop(); }, retreat() { here = NONE; stone?.leave(); world.free(); drop(); }, // retreat：這張圖退回舊畫面（下次 enter 再算）
+    wants: (entry, name) => covers(on, name) && Boolean(worldOf(entry)), ahead: entry => world.ahead(worldOf(entry)), scene: (entry, name) => { const s = covers(on, name) && worldOf(entry)?.scene; return s && !entry.scene ? { ...entry, scene: s } : undefined; }, arrive(vertices) { if (vertices) { crc = crcOf(vertices); modelsIn(true); } }, tag: bytes => world.tag(bytes),
+    async load(entry, still) { try { if (!crc && !await new Promise(ok => { modelsIn(false); modelsIn = ok; })) return undefined; /* 模型還沒到就離圖：不等了，也不是失敗 */ await world.load(worldOf(entry), crc, still); rect = entry.rect; error = null; stamp++; return { entry, texture: world.pack.low }; } catch (e) { error = String(e?.message ?? e).slice(0, 120); return null; } },
+    leave() { world.leave(); crc = 0; modelsIn(false); drop(); }, free() { world.free(); drop(); }, retreat() { here = NONE; stone?.leave(); world.free(); drop(); }, // retreat：這張圖退回舊畫面（下次 enter 再算）
     lost() { seen.clear(); stone?.lost(); const had = Boolean(world.pack); world.free(); drop(); return had; },
     // 這一刻的太陽或月亮（方向、強弱）、天光、夜燈的顏色，地面／影子／模型同一組；主檔一秒算一次。時段色沿用 odin-gfx-sky；整體再乘一個曝光（這個時刻的平均亮度＝原本的畫面，離線量好）。gain：夜燈亮度（GFX.lampGain）
     // 洞穴、室內（w.indoor）：沒有太陽，只有不分方向的底光（角落變暗）和整天亮的燈

@@ -21,21 +21,18 @@ import spriteFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.
 import spriteVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.vs.raw.js';
 import { effectLayer, rig, runShade } from './lib/odin-gfx-test-rig.mjs';
 const bakeJson = maps => async url => (url === BAKE_INDEX ? { maps: Object.fromEntries(Object.keys(maps).map(m => [m, m])) } : maps[/\/m\/(.+)\.json$/.exec(url)[1]]); // 假的光影清單：索引，再來是那張圖自己的一筆
-
 const vendor = p => readFileSync(new URL(`../ops/ro-stack/dashboard/vendor/rbl/${p}`, import.meta.url), 'utf8');
 const lines = s => s.split('\n').map(l => l.trim()).filter(Boolean);
 const keepsOriginal = (before, after, replaced = []) => {
   const out = new Set(lines(after));
   for (const l of lines(before)) if (!replaced.includes(l)) assert.ok(out.has(l), `original line kept: ${l}`);
 };
-
 void test('odin-gfx: parts — A／D 跟著開關；新影子到第 2 級；C 只在第 1 級；關掉全關（R6：日夜天氣 sky 跟 A／D、風粒子亮窗 wind 跟新影子、點光源 lamps 跟 C）', () => {
   assert.deepEqual(parts(true, LEVEL.FULL), { bake: true, cloud: true, grade: true, sky: true, newShadow: true, wind: true, light: true, lamps: true });
   assert.deepEqual(parts(true, LEVEL.NO_LIGHT), { bake: true, cloud: true, grade: true, sky: true, newShadow: true, wind: true, light: false, lamps: false });
   assert.deepEqual(parts(true, LEVEL.LEGACY_SHADOW), { bake: true, cloud: true, grade: true, sky: true, newShadow: false, wind: false, light: false, lamps: false });
   for (const level of Object.values(LEVEL)) assert.deepEqual(Object.values(parts(false, level)), Array(8).fill(false));
 });
-
 void test('odin-gfx: castsShadow 不會比原廠圓影（EntityRender.js 原文條件）多畫', () => {
   const src = vendor('Renderer/Entity/EntityRender.js');
   const m = src.match(/\/\/ Render shadow \(shadow isn't render when player is sit or dead\)\.\s*\n\s*if \((.+)\) \{/);
@@ -58,7 +55,6 @@ void test('odin-gfx: castsShadow 不會比原廠圓影（EntityRender.js 原文�
   proto.hideShadow = true;
   assert.equal(castsShadow(Object.assign(Object.create(proto), { objecttype: 5, action: 0, job: 1002, ACTION })), true);
 });
-
 void test('odin-gfx: shadowMesh — 照原廠 generatePlane 每格各用自己四角高度（起伏地形不切影子）', () => {
   // 地面：每格四角高度＝(i + fx) * 0.7 + 格內 z 方向的坡（同一格 fz=1 那邊高 0.3）
   const corner = (i, j, fx, fz) => -((i + fx) * 0.7 + fz * 0.3);
@@ -93,7 +89,6 @@ void test('odin-gfx: shadowShape — 沿太陽反方向、太陽越低越長、�
   assert.equal(shadowShape(L, 100).width, 0.75 * 3);
   assert.equal(shadowShape(L, 0).width, 0.75 * 0.45);
 });
-
 void test('odin-gfx: 雲 — 和 GPU LINEAR＋REPEAT 同取樣、範圍、平均透光（亮度補償用）', () => {
   const t = noiseTable();
   assert.equal(t.length, 65536);
@@ -126,14 +121,12 @@ void test('odin-gfx: 雲 — 和 GPU LINEAR＋REPEAT 同取樣、範圍、平均
   for (const kind of ['rain', 'storm']) assert.ok(Math.abs(lit(kind) - was(kind)) < 1e-9, `${kind}: no shapes, same light as before`);
   assert.ok(lit('clear') > lit('cloudy') && lit('cloudy') > lit('rain'));
 });
-
 void test('odin-gfx: bakeColors — 太陽乘仰角×補償；天空不變（亮度倍率在烘焙圖 B 通道）', () => {
   const c = bakeColors({ gain: 9 }, [-0.5, -0.707, -0.5], 1.2);
   c.sun.forEach((v, i) => assert.ok(Math.abs(v - BAKE_LIGHT.sun[i] * 0.707 * 1.2) < 1e-12));
   assert.deepEqual(c.sky, [...BAKE_LIGHT.sky]);
   assert.ok(Math.abs(bakeColors({}, [0, 0.3, 0]).sun[0] - BAKE_LIGHT.sun[0] * 0.05) < 1e-12, 'sun below horizon clamps');
 });
-
 void test('odin-gfx-glsl: 拿 Legacy 真原文注入 — 錨點恰好一處、原文全留、關掉走原式', () => {
   for (const [src, anchor] of [[groundVs, 'out float vLightWeighting;'], [groundVs, 'vTextureCoord   = aTextureCoord;'], [groundFs, 'textureSample.rgb *= lightmap.a;'],
     [groundFs, 'fragColor = textureSample;'], [groundFs, 'vec3 posterize(vec3 c) {'], [spriteFs, 'void main(void) {'], [spriteFs, 'fragColor   = textureSample * vColor;']])
@@ -156,7 +149,6 @@ void test('odin-gfx-glsl: 拿 Legacy 真原文注入 — 錨點恰好一處、�
   assert.equal(replaceOnce(null, 'a', 'b'), null);
   assert.equal(replaceOnce('xax', 'a', 'b'), 'xbx');
 });
-
 void test('odin-gfx install: 注入版編不過就用原文（畫面＝原廠，不會黑畫面）', () => {
   const ok = rig(), bad = rig({ compileFails: true });
   assert.match(ok.programs.ground.fs, /g211Shade/);
