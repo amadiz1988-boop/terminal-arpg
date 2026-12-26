@@ -316,7 +316,7 @@ const PRELOAD_BAD = {
   mapFilesWrongOrder: [swap(PRELOAD, "['.rsw', '.gat', '.gnd']", "['.gnd', '.gat', '.rsw']"), listRules],
   mapFilesCaseSensitive: [swap(PRELOAD, 'path.toLowerCase().endsWith(ext)', 'path.endsWith(ext)'), listRules],
   restNotLast: [swap(PRELOAD, '.findIndex(ext => path.toLowerCase().endsWith(ext)) >>> 0', '.findIndex(ext => path.toLowerCase().endsWith(ext))'), listRules],
-  servicesBeforeMap: [swap(PRELOAD, "  if (entered && services) try { for (const url of await services()) add(url, null, 'service'); } catch { /* a service module that did not load: its film loads when it opens */ }\n", '').replace("  if (map) try {\n", "  if (entered && services) try { for (const url of await services()) add(url, null, 'service'); } catch { /* x */ }\n  if (map) try {\n"), listRules],
+  servicesBeforeMap: [swap(PRELOAD, "  if (entered && services) try { for (const url of await services()) add(url, null, 'service'); } catch { /* a service module that did not load: its film loads when it opens */ }\n", '').replace("  for (const file of await mapFiles)", "  if (entered && services) try { for (const url of await services()) add(url, null, 'service'); } catch { /* x */ }\n  for (const file of await mapFiles)"), listRules],
   servicesWithoutLogin: [swap(PRELOAD, 'if (entered && services) try {', 'if (services) try {'), listRules],
   servicesThrow: [swap(PRELOAD, "add(url, null, 'service'); } catch { /* a service module that did not load: its film loads when it opens */ }", "add(url, null, 'service'); } finally { /* x */ }"), listRules],
   serviceFilmFirst: [swap(PRELOAD, '.flatMap(film => [film.poster, film.src])', '.flatMap(film => [film.src, film.poster])'), serviceRules],
@@ -384,6 +384,7 @@ async function splash(source, { pre, reduced = false, loading = false } = {}, fn
       if (url.endsWith('/idle-splash.css')) return route.fulfill({ contentType: 'text/css', body: CSS });
       if (url.includes('/app-icon/')) return route.fulfill({ contentType: 'image/webp', body: fs.readFileSync(path.join(DASH, 'app-icon/idle-splash.webp')) });
       if (/\.mp3/.test(url)) return route.abort();
+      if (url.includes('/part.')) return route.fulfill({ body: Buffer.alloc(1.4e6, 32) });
       return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/idle-splash.css"></head><body style="margin:0;background:#123"><main id="game"></main></body></html>' });
     });
     await page.clock.install({ time: 0 });
@@ -402,7 +403,7 @@ async function splash(source, { pre, reduced = false, loading = false } = {}, fn
       const canvas = el.querySelector('canvas'), dpr = canvas.width / innerWidth, B = 156, bx = (innerWidth - B) / 2, by = (innerHeight - B) / 2;
       const row = canvas.getContext('2d').getImageData(Math.round((bx + B * 0.148) * dpr), Math.round((by + B * 0.9195) * dpr), Math.round(B * 0.704 * dpr), 1).data;
       let lit = 0; for (let i = 0; i < row.length; i += 4) if (row[i + 3] > 128 && row[i + 1] > 60) lit++; // 彩條四色的綠都 > 60；深色底座是 18
-      return { gone: false, pct: el.hasAttribute('data-pct') ? Number(el.dataset.pct) : null, bar: lit / (row.length / 4), full: el.classList.contains('s4'), out: el.classList.contains('sp-out') };
+      return { gone: false, say: el.querySelector('.sp-say').textContent, pct: el.hasAttribute('data-pct') ? Number(el.dataset.pct) : null, bar: lit / (row.length / 4), full: el.classList.contains('s4'), out: el.classList.contains('sp-out') };
     });
     const at = async ms => { await page.clock.runFor(ms - await page.evaluate(() => performance.now() - window.t0p)); return look(); };
     await page.evaluate(() => { window.t0p = performance.now(); });
@@ -416,61 +417,52 @@ const near = (value, want, tolerance, why) => assert.ok(Math.abs(value - want) <
 // 有預載：彩條依位元組比例落格、百分比只升不降；抓完才換完整 logo、接著淡出。
 const follows = ({ at, set }) => (async () => {
   let seen = await at(1700); // 原動畫這時彩條已落了大半（1.3 秒起落）；閃光（1.05～1.47 秒）也過了
-  assert.deepEqual([seen.pct, seen.bar], [null, 0], '還不知道要載多少：不顯示百分比、彩條不落');
+  assert.deepEqual([seen.pct, seen.bar, seen.say], [0, 0, '正在準備'], '還不知道要載多少：0%、彩條不落、寫著正在準備');
   await set({ loaded: 0, total: 1000, sized: true, done: false });
-  seen = await at(2400);
-  assert.deepEqual([seen.pct, seen.full], [0, false], '0%：彩條空著、logo 不換');
-  near(seen.bar, 0, 0.02, '0% 的彩條');
+  seen = await at(2400); assert.deepEqual([seen.pct, seen.full], [0, false], '0%：彩條空著、logo 不換'); near(seen.bar, 0, 0.02, '0% 的彩條');
   await set({ loaded: 400, total: 1000, sized: true, done: false });
-  seen = await at(3000);
-  assert.equal(seen.pct, 40, '40%');
-  near(seen.bar, 0.4, 0.06, '彩條落到 40%');
+  seen = await at(2700); // 真實值一次跳 40%：畫面上每秒最多走 60%
+  assert.ok(seen.pct >= 5 && seen.pct <= 19, `0.3 秒內不瞬間跳：${seen.pct}`); assert.equal(seen.say, '正在下載畫面'); seen = await at(3600); assert.ok(seen.pct >= 38 && seen.pct <= 40, `追上 40%、不超過：${seen.pct}`); near(seen.bar, 0.4, 0.06, '彩條落到 40%'); const was = seen.pct;
   await set({ loaded: 300, total: 1000, sized: true, done: false }); // 新一輪從頭算（換地圖）：畫面上的數字不倒退
-  seen = await at(3200);
-  assert.equal(seen.pct, 40, '百分比只升不降');
-  assert.deepEqual([seen.gone, seen.out, seen.full], [false, false, false], '沒抓完：過了原本的 2.5 秒也留著');
+  seen = await at(4000); assert.ok(seen.pct >= was && seen.pct <= 40, `百分比只升不降：${seen.pct}`); assert.deepEqual([seen.gone, seen.out, seen.full], [false, false, false], '沒抓完：過了原本的 2.5 秒也留著');
   await set({ loaded: 1000, total: 1000, sized: true, done: true });
-  seen = await at(3400);
-  assert.equal(seen.pct, 100, '100%');
-  near(seen.bar, 1, 0.06, '彩條落滿');
-  seen = await at(3800);
-  assert.ok(seen.gone || (seen.full && seen.out), `抓完：換完整 logo 後淡出 ${JSON.stringify(seen)}`);
-  assert.equal((await at(4600)).gone, true, '淡出後移除');
+  seen = await at(4200); assert.ok(seen.pct > 45 && seen.pct < 95, `抓完後順順走到底，不跳：${seen.pct}`);
+  seen = await at(4520); assert.deepEqual([seen.pct, seen.out, seen.full], [100, false, false], '0.5 秒內到 100%；最後一格還在飛，logo 還不換');
+  seen = await at(4700); assert.deepEqual([seen.gone, seen.out, seen.pct], [false, false, 100], '100% 停約 0.3 秒，看得到');
+  seen = await at(5050); assert.ok(seen.gone || (seen.full && seen.out), `抓完：換完整 logo 後淡出 ${JSON.stringify(seen)}`); assert.equal((await at(5700)).gone, true, '淡出後移除');
 })();
 // r2（使用者 12/09）：沒有時間上限，慢但在動就一直等；整體 20 秒沒進度才淡出（彩條停在當時的進度、不假裝完成）。
 const capped = ({ at, set }) => (async () => {
   let seen = await at(9000);
-  assert.deepEqual([seen.gone, seen.out, seen.pct, seen.full], [false, false, 30, false], `9 秒（舊上限 6 秒之後）還在等 ${JSON.stringify(seen)}`); near(seen.bar, 0.3, 0.06, '彩條停在 30%');
+  assert.deepEqual([seen.gone, seen.out, seen.pct, seen.full, seen.say], [false, false, 30, false, '網路比較慢，還在下載'], `9 秒（舊上限 6 秒之後）還在等，並說明網路慢 ${JSON.stringify(seen)}`); near(seen.bar, 0.3, 0.06, '彩條停在 30%');
   await set({ loaded: 400, total: 1000, sized: true, done: false }); seen = await at(28800); // 9 秒又動了：停滯從這裡重算
   assert.deepEqual([seen.gone, seen.out, seen.pct], [false, false, 40], `動過之後 19.8 秒沒進度：還在等 ${JSON.stringify(seen)}`); seen = await at(29200);
   assert.deepEqual([seen.out, seen.full], [true, false], `20 秒沒進度：淡出，不換成畫著滿條的完整 logo ${JSON.stringify(seen)}`); assert.equal((await at(29900)).gone, true);
 })();
 // 沒有預載（省流量模式 progress()＝null、沒東西要載、模組沒載到）：和原動畫一樣，不顯示百分比。
 const original = ({ at }) => (async () => {
-  let seen = await at(2000);
-  near(seen.bar, 1, 0.06, '彩條照原動畫 1.3～1.9 秒落滿');
-  assert.deepEqual([seen.pct, seen.full], [null, false], '不顯示百分比；2.08 秒前還沒換完整 logo');
-  seen = await at(2400);
-  assert.deepEqual([seen.full, seen.out], [true, false], '2.08 秒換完整 logo、2.52 秒前不收');
-  seen = await at(2700);
-  assert.ok(seen.gone || seen.out, '2.52 秒後主畫面好了就收');
-  assert.equal((await at(3400)).gone, true);
+  let seen = await at(2000); near(seen.bar, 1, 0.06, '彩條照原動畫 1.3～1.9 秒落滿'); assert.deepEqual([seen.pct, seen.full], [null, false], '不顯示百分比；2.08 秒前還沒換完整 logo');
+  seen = await at(2400); assert.deepEqual([seen.full, seen.out], [true, false], '2.08 秒換完整 logo、2.52 秒前不收');
+  seen = await at(2700); assert.ok(seen.gone || seen.out, '2.52 秒後主畫面好了就收'); assert.equal((await at(3400)).gone, true);
 })();
 // 模組還沒執行（文件還在載）：先等，不當成沒有預載；文件讀完仍沒有才照原動畫。
 const lateModule = ({ page, at }) => (async () => {
-  let seen = await at(2000);
-  assert.deepEqual([seen.pct, seen.bar], [null, 0], '文件還在載：彩條先不落');
+  let seen = await at(2000); assert.deepEqual([seen.pct, seen.bar], [0, 0], '文件還在載：0%、彩條先不落');
   await page.evaluate(() => { window.docState = 'complete'; });
-  seen = await at(2400);
-  near(seen.bar, 1, 0.06, '文件讀完仍沒有預載模組：照原動畫落滿');
+  seen = await at(2400); near(seen.bar, 1, 0.06, '文件讀完仍沒有預載模組：照原動畫落滿');
+})();
+// 清單出來前：頁面自己的檔（程式、清單、圖）載完一個就往前一段，不是停在 0%。
+const early = ({ page, at }) => (async () => {
+  const load = name => page.evaluate(async url => { await (await fetch(url)).arrayBuffer(); }, `/part.${name}`), seen = [];
+  for (const [name, ms] of [['mjs', 3000], ['json', 6000]]) { await load(name); await page.waitForTimeout(100); seen.push((await at(ms)).pct); }
+  assert.ok(seen[0] >= 6 && seen[0] <= 8 && seen[1] >= 13 && seen[1] <= 15, `程式檔、清單各 1.4 MB，每個約 7%：${seen}`);
 })();
 // 減少動態：只淡入淡出、不顯示百分比，但同樣等預載（20 秒沒進度才放行）。
 const calm = ({ at, set }) => (async () => {
-  let seen = await at(1500);
-  assert.deepEqual([seen.gone, seen.out, seen.pct === null || seen.pct >= 0], [false, false, true], '減少動態：還在抓就等');
+  let seen = await at(1500); assert.deepEqual([seen.gone, seen.out, seen.pct === null || seen.pct >= 0], [false, false, true], '減少動態：還在抓就等');
   await set({ loaded: 10, total: 10, sized: true, done: true });
-  seen = await at(1700);
-  assert.ok(seen.gone || seen.out, '抓完就收');
+  seen = await at(1900); assert.deepEqual([seen.gone, seen.out], [false, false], '減少動態也看得到走到 100%');
+  seen = await at(2450); assert.ok(seen.gone || seen.out, '抓完、100% 停過就收');
 })();
 const SPLASH_RUNS = [
   ['有預載', follows, { pre: { loaded: 0, total: 0, sized: false, done: false } }],
@@ -480,24 +472,28 @@ const SPLASH_RUNS = [
   ['沒有預載模組', original, {}],
   ['模組還沒執行', lateModule, { loading: true }],
   ['減少動態', calm, { pre: { loaded: 0, total: 10, sized: true, done: false }, reduced: true }],
+  ['清單前先算頁面自己的檔', early, { loading: true }],
 ];
 for (const [name, check, options] of SPLASH_RUNS) void test(`logo 讀條：${name}`, { timeout: 120000 }, () => splash(SPLASH, options, check));
 const SPLASH_BAD = {
-  barIgnoresProgress: [swap(SPLASH, 'fr=!pv?1:!pv.sized?0:pv.total>0?pv.loaded/pv.total:1;', 'fr=1;'), 0],
-  unsizedCountsAsDone: [swap(SPLASH, 'fr=!pv?1:!pv.sized?0:pv.total>0?pv.loaded/pv.total:1;', 'fr=!pv?1:pv.total>0?pv.loaded/pv.total:1;'), 0],
-  emptyListHolds: [swap(SPLASH, 'fr=!pv?1:!pv.sized?0:pv.total>0?pv.loaded/pv.total:1;', 'fr=!pv?1:!pv.sized?0:pv.total>0?pv.loaded/pv.total:0;'), 3],
-  seatsAllAtOnce: [swap(SPLASH, 'while(nr<NS&&fr>=(nr+1)/NS)', 'while(nr<NS&&fr>0)'), 0],
-  pctFalls: [swap(SPLASH, 'if(pn>pct){pct=pn;', '{pct=pn;'), 0],
-  pctBeforeSized: [swap(SPLASH, 'if(pv&&pv.sized&&pv.total>0){var pn', 'if(pv){var pn'), 0],
-  pctForEmptyList: [swap(SPLASH, 'if(pv&&pv.sized&&pv.total>0){var pn', 'if(pv&&pv.sized){var pn'), 3],
+  barIgnoresProgress: [swap(SPLASH, 'if(t>SE0)while(nr<NS&&shown>=(nr+1)/NS)', 'if(t>SE0)while(nr<NS)'), 0],
+  jumps: [swap(SPLASH, 'RATE=.6,', 'RATE=60,').replace('(real-shown)*4', '(real-shown)*400'), 0],
+  jumpsAtEnd: [swap(SPLASH, 'LAST=450,', 'LAST=1,'), 0],
+  endsLate: [swap(SPLASH, 'LAST=450,', 'LAST=1450,'), 0],
+  noHold: [swap(SPLASH, '(pct<0||(hund&&n-hund>=HOLD))&&', ''), 0],
+  fullBeforeDone: [swap(SPLASH, 'if(pv.done)real=1;else real=Math.min(real,.99);', 'if(n>=T||pv.sized)real=1;'), 0],
+  neverSaysSlow: [swap(SPLASH, 'SLOW=4000,', 'SLOW=40000,'), 1],
+  seatsAllAtOnce: [swap(SPLASH, 'while(nr<NS&&shown>=(nr+1)/NS)', 'while(nr<NS&&shown>0)'), 0],
+  pctFalls: [swap(swap(SPLASH, 'if(pn>pct){pct=pn;', '{pct=pn;'), 'real+=(1-real)*Math.min(1,(n-seen)/(T-seen));moved=now}', 'moved=now}real=T?n/T:0;'), 0],
+  pctForEmptyList: [swap(SPLASH, 'if(!pv||(pv.done&&!(pv.total>0)&&pct<0))', 'if(!pv)'), 3],
   logoBeforeFull: [swap(SPLASH, 'if(!full&&nr>=NS&&t>=SE1+260&&t>=last+DUR+100)', 'if(!full&&t>=SE1+260)'), 0],
   logoTooEarly: [swap(SPLASH, 'if(!full&&nr>=NS&&t>=SE1+260&&t>=last+DUR+100)', 'if(!full&&nr>=NS&&t>=last+DUR+100)'), 2],
   logoWhileSeatsFly: [swap(SPLASH, 'if(!full&&nr>=NS&&t>=SE1+260&&t>=last+DUR+100)', 'if(!full&&nr>=NS&&t>=SE1+260)'), 0],
-  leavesWhileLoading: [swap(SPLASH, 'if(busy?n-beat>=STALL:(', 'if((busy&&n-beat>=STALL)||('), 6],
-  leavesBeforeLogo: [swap(SPLASH, '(t>=MIN&&ready()&&full)', '(t>=MIN&&ready())'), 0],
+  leavesWhileLoading: [swap(SPLASH, 'if(busy?n-beat>=STALL:(', 'if((busy&&n-beat>=STALL)||(').replace('(pct<0||(hund&&n-hund>=HOLD))&&', ''), 6],
+  onlyCode: [swap(SPLASH, 'e.decodedBodySize:e.encodedBodySize)', 'e.decodedBodySize:0)'), 7],
   noCap: [swap(SPLASH, 'if(busy?n-beat>=STALL:', 'if(busy?false:'), 1],
   capTooLong: [swap(SPLASH, 'STALL=20000,', 'STALL=22000,'), 1],
-  capTooShort: [swap(SPLASH, 'if(busy?n-beat>=STALL:(t>=MAX||', 'if(busy?t>=6000:(t>=MAX||'), 1],
+  capTooShort: [swap(SPLASH, 'if(busy?n-beat>=STALL:(', 'if(busy?t>=6000:('), 1],
   fullLogoAtCap: [swap(SPLASH, 'hush();if(full)el.classList.add("s4");', 'hush();el.classList.add("s4");'), 1],
   moduleNeverAwaited: [swap(SPLASH, 'd.readyState==="complete"?null:WAIT', 'null'), 5],
   moduleAwaitedForever: [swap(SPLASH, 'd.readyState==="complete"?null:WAIT', 'WAIT'), 5],
