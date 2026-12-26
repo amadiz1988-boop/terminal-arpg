@@ -2483,6 +2483,8 @@ function canRequestSkillPoint(skill, live, level, availablePoints, derived) {
     ![...skillCommandProjections.values()].some(p => p.charId === cid && p.skillId === Number(skill.id)));
 }
 
+// G8L-211: with the endless potions these only make old ones (Create Deadly Poison, Spiritual Potion Creation 1 and 2): not shown.
+const POTION_MAKING_SKILLS = new Set([407, 496, 497]);
 function renderSkillTree(character, derived) {
   if (!skillTreeData) return; // Native rows may arrive before this lazy UI's assets.
   // The live character packet is authoritative after a job change. The SQL-backed
@@ -2493,7 +2495,8 @@ function renderSkillTree(character, derived) {
   const catalogRows = Object.values(skillTreeData?.jobs ?? {}).flatMap(job => job.skills);
   const listed = new Set((catalogJob?.skills ?? []).map(skill => Number(skill.id)));
   const job = {skills: [...(catalogJob?.skills ?? []), ...(derived?.skills ?? []).filter(row => !listed.has(row.id)).map(row =>
-    catalogRows.find(skill => Number(skill.id) === row.id) ?? {id: row.id, handle: `NATIVE_${row.id}`, name: `技能 #${row.id}`, maxLevel: '—', requires: []})]};
+    catalogRows.find(skill => Number(skill.id) === row.id) ?? {id: row.id, handle: `NATIVE_${row.id}`, name: `技能 #${row.id}`, maxLevel: '—', requires: []})]
+    .filter(skill => !derived?.potion || !POTION_MAKING_SKILLS.has(Number(skill.id)))};
   const liveSkills = new Map(
       (derived?.skills ?? []).map((skill) => [Number(skill.id), skill]),
     ),
