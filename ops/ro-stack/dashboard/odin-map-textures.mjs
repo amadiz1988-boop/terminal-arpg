@@ -7,7 +7,7 @@
 //   會動的模型（旗子、風車）：一張貼圖一疊（一層）。原廠另外送、由主執行緒自己抓圖（Renderer/Map/AnimatedModels.js loadTexture），所以在背景切好、跟著那座模型一起送；沒有這個檔或少了某張，那張照舊抓。
 export const TEX = Object.freeze({ v: 1, formats: Object.freeze({ 6: 0x93b4, 8: 0x93b7 }) }); // COMPRESSED_RGBA_ASTC_6x6_KHR、8x8（WEBGL_compressed_texture_astc）
 const HOME = 'data\\texture\\', pad = n => Math.ceil(n / 16) * 16;
-export const texOf = entry => { const t = entry?.tex; return t?.v === 1 && ['ground', 'models'].every(k => typeof t[k]?.file === 'string' && t[k].sha256) ? t : null; }; // gfx-bake 清單一張地圖的 tex 欄
+export const texOf = entry => { const t = entry?.tex; return t?.v === 1 && ['ground', 'models'].every(k => typeof t[k]?.file === 'string' ? t[k].sha256 : k === 'ground' && !t[k]) ? t : null; }; // gfx-bake 清單一張地圖的 tex 欄；沒有 ground＝這張圖沒有地面貼圖（吉普車裡 ma_zif01）
 export const levelBytes = (w, h, level, block) => Math.ceil(Math.max(1, w >> level) / block) * Math.ceil(Math.max(1, h >> level) / block) * 16; // 一層的一個縮小版
 
 // ---- 背景執行緒
@@ -88,9 +88,12 @@ export function putSheet(gl, pack, sheet, layer = -1) { // layer < 0：整疊（
 // 模型：放得下的整疊交給貼圖疊，其他各自一張。回傳 Map：第幾批 → 自己那張（null＝在疊裡）；不在裡面的照舊載圖
 // 用包的那張圖，去背一刀切：過半才畫、畫就全畫。原廠只丟掉完全透明的點（Models.fs「a == 0.0」），半透明的邊會和「還沒畫到牆」的天空混在一起、又佔住深度，變成葉子邊的白線；縮小版的半透明點更多，不切的話遠處會露出一片片天空。
 //   舊貼圖不動（uG8lCut 0）。RO 的去背本來就只有有、沒有兩種，縮小版離線時已把看得見的面積調成和原尺寸一樣（遠處的樹不會變稀）。
-export const CUT_FS = 'uniform float uG8lCut; vec4 g8lCut(vec4 c) { if (uG8lCut > 0.5) c.a = step(0.5, c.a); return c; }';
+// 真的半透明的（玻璃、水、光、薄紗；全遊戲 51 張，表頭 solid 記 2）不切，照原廠混色：疊的那張小表記 +128（odin-map-stacks.mjs SOFT）；會動的模型整座不切
+const cutFs = more => `uniform float uG8lCut; vec4 g8lCut(vec4 c) { if (uG8lCut > 0.5${more}) c.a = step(0.5, c.a); return c; }`;
+export const CUT_FS = cutFs(''), STACK_CUT_FS = cutFs(' && vG8lTex.x < 127.5');
+const cuts = list => (list.some(Boolean) && !list.some(t => t?.g8lSoft) ? 1 : 0); // 一座會動的模型切不切
 // 會動的模型：每張貼圖各自一張（原廠也是）。回傳哪幾張換好了；其他照舊載圖
-export const takeMoving = (gl, data) => { const own = data.g8lTex?.map(pack => pack && putSheet(gl, pack, 0, 0)) ?? []; data.g8lTex = null; return own; };
+export const takeMoving = (gl, data) => { const own = data.g8lTex?.map(pack => pack && Object.assign(putSheet(gl, pack, 0, 0), { g8lSoft: pack.sheets[0].solid[0] === 2 })) ?? []; data.g8lTex = null; own.g8lCut = cuts(own); return own; };
 export const texNow = { on: 0 }; // 這張圖用的是不是新貼圖（觀測用：odin-rbl-stage.mjs where）
 export function takeTextures(gl, infos, stacks, program) {
   const own = new Map(), pack = infos.find(i => i.texture?.g8lTex)?.texture.g8lTex; texNow.on = Number(Boolean(pack)); gl.useProgram(program); gl.uniform1f(program.uniform.uG8lCut ?? null, pack ? 1 : 0); if (!pack) return own; // 著色器整頁共用一份：每張圖都說一次
