@@ -12,7 +12,7 @@ export const BAKE_LIGHT = Object.freeze({ sun: Object.freeze([1.06, 0.86, 0.58])
 export const BAKE_FLOOR = 0.7;
 // 烘焙檔的網址：執行時載入（odin-gfx.mjs loadBake）和開場／彩虹橋預載（opening-preload.mjs）用同一個，才會命中瀏覽器快取。
 export const BAKE_ROOT = '/ro/client/gfx-bake/';
-export const BAKE_INDEX = `${BAKE_ROOT}index.67c2be5df240.json`; // 檔名帶內容 sha256 前 12 碼：不會拿到快取的舊索引，上線當下開著的舊頁也照讀它自己那份（index.json）。它和 m/ 由 scripts/gen-gfx-bake-index.mjs 從完整的 manifest.json 拆出來（414 個場景時約 0.9 MB，不讓每個人都抓）
+export const BAKE_INDEX = `${BAKE_ROOT}index.1137b9cff697.json`; // 檔名帶內容 sha256 前 12 碼：不會拿到快取的舊索引，上線當下開著的舊頁也照讀它自己那份（index.json）。它和 m/ 由 scripts/gen-gfx-bake-index.mjs 從完整的 manifest.json 拆出來（414 個場景時約 0.9 MB，不讓每個人都抓）
 export const bakeEntryUrl = (index, map) => (typeof index?.maps?.[map] === 'string' ? `${BAKE_ROOT}m/${index.maps[map]}.json` : null); // 那張地圖自己的一筆；檔名帶內容雜湊。沒有＝null，什麼都不抓
 export const bakeImageUrl = entry => `${BAKE_ROOT}${entry.file}?v=${String(entry.sha256).slice(0, 12)}`;
 // 世界光影包（odin-gfx-world.mjs；使用者 12/25 在 iPhone 看過說沒問題，改成預設開）。放在這裡：背景載圖（odin-rbl-worker-loads.mjs）、開場預載（opening-preload.mjs）、舞台要用同一份開關與網址。wide：長邊超過幾格的大面不合併頂點
