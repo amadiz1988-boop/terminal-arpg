@@ -66,7 +66,7 @@ export function twBoxRows(heroes, art) {
     return {itemId: 60101 + i, aegisName: aegis, internalName: aegis, zhHantName: name, canonicalZhHant: name, aliases: [aegis, name], translationStatus: 'verified-zh-hant',
       type: 'Usable', category: 'consumable', boxSet: 'tw', stackable: true, consumable: true, equipment: false, assetStatus: 'ready', verificationGrade: 'A',
       provenance: [{tier: 1, sourceType: 'native', sourcePath: 'tools/tw-monsters/hero-cards.csv'}],
-      description: [`打開後隨機得到${hero}的一張卡片：`, ...cards.map(card => card.name), `野外掛機時偶爾會遇到${hero}，打倒後有機會掉落。`].join('\n'),
+      description: [`打開後隨機得到${hero}的一張卡片：`, ...cards.map(card => card.name), '五張機會相同。', '卡片可以先收集，用途之後開放。', `野外掛機時偶爾會遇到${hero}，打倒後有機會掉落。`].join('\n'),
       collectionArt: {webPath: `/ro/client/items/tw-box/${art[no].big}`, sourceWidth: 75, sourceHeight: 100, verified: true, assetRole: 'collection-art'}};
   });
 }
