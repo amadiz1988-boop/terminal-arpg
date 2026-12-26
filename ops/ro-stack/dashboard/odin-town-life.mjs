@@ -20,7 +20,7 @@ export const LIFE = Object.freeze({
   glance: 2, look: 1500, // 玩家從幾格內走過，站著的人看過去多久
   notice: [40000, 90000], stare: 2800, // 被跟多久會有反應、看你多久
   halt: 2600, hurry: 0.3, // 正在忙的人被玩家叫住：停多久說一句，之後走快幾成追回行程
-  finger: 22, tall: 2.6, // 點人：左右至少幾點內都算、人有多高（格）
+  finger: 22, moving: 34, tall: 2.6, // 點人：左右至少幾點內都算、走動中的人放寬到幾點（手指按下去時他已經走開半格）、人有多高（格）
   about: 22, // 打招呼找路時，只看玩家四周幾格內的人
   visit: 200000, // 來打招呼的人一趟最久多久：這段時間內要出城的不來
   crowd: 3, show: 3000, turn: 3600, // 同時最多幾個表情（連站著的人的隨機表情一起算）、亮多久、說話時看著對方多久
@@ -50,12 +50,12 @@ export function inView({ modelView: m, projection: q }, x, y, h, ring = 0) {
 }
 
 // 打招呼的台詞：Legacy 的對話框（EntityDialog.js）是 12 點、照 1 倍畫，手機上又小又糊。它排好位置後，用同一張畫布照螢幕解析度重畫大一點，並往上讓開頭上的表情
-function bubble(c, text, size = 15) {
+function bubble(c, text, fit = () => 0, size = 15) { // fit(字框多寬)：往旁邊挪幾點才不會被畫面邊切掉
   const g = c.getContext('2d'), k = Math.min(3, globalThis.devicePixelRatio || 1), font = `bold ${size}px Arial, "PingFang TC", "Microsoft JhengHei", sans-serif`; g.font = font;
   const w = Math.ceil(g.measureText(text).width) + 18, h = size + 13; c.width = Math.round(w * k); c.height = Math.round(h * k); g.scale(k, k); // 改大小會清掉畫布和字型
   g.fillStyle = 'rgba(0,0,0,0.58)'; g.beginPath(); if (g.roundRect) g.roundRect(0, 0, w, h, 6); else g.rect(0, 0, w, h); g.fill(); g.font = font; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(text, 9, h / 2 + 1);
   const lift = Math.max(30, Math.round(globalThis.innerHeight * 0.07)); // 表情泡泡大約這麼高
-  Object.assign(c.style, { width: `${w}px`, height: `${h}px`, transform: `translate(${(c.width - w) / 2}px, ${c.height - h - lift}px)` }); // Legacy 用畫布的點數置中，這裡補回來
+  Object.assign(c.style, { width: `${w}px`, height: `${h}px`, transform: `translate(${(c.width - w) / 2 + fit(w)}px, ${c.height - h - lift}px)` }); // Legacy 用畫布的點數置中，這裡補回來
 }
 
 // map：先備好哪一座；clock()：伺服器時刻，還沒校正回 null；hero()：主角的 entity；view()：Legacy 的 Camera；get(編號)、drop(編號)：Legacy 的人物；emit(事件)：只給畫面的事件；
@@ -157,11 +157,13 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
     const { modelView: m, projection: p } = view(), h = height(x, y), X = x + 0.5, Z = y + 0.5, a = m[0] * X - m[4] * h + m[8] * Z + m[12], b = m[1] * X - m[5] * h + m[9] * Z + m[13], c = m[2] * X - m[6] * h + m[10] * Z + m[14], w = p[3] * a + p[7] * b + p[11] * c + p[15]; if (!(w > 0)) return null;
     const v = b2 => (1 - (p[1] * a + p[5] * b2 + p[9] * c + p[13]) / w) / 2 * box.height + box.top; return { x: (1 + (p[0] * a + p[4] * b + p[8] * c + p[12]) / w) / 2 * box.width + box.left, y: v(b), top: v(b + LIFE.tall), cell: Math.abs(p[0]) / w / 2 * box.width };
   }
+  let frame0 = null; // 畫布在螢幕的位置：玩家點過才知道，之後他說的話不會超出畫面邊
+  function inside(q, w) { const p = get(q.gid)?.position, x = frame0 && p && spot(p[0], p[1], frame0)?.x; return x ? Math.round(Math.max(frame0.left + w / 2 + 6, Math.min(frame0.left + frame0.width - w / 2 - 6, x)) - x) : 0; }
   function touched(x, y, box) {
-    const L = line.filter(q => q.on && q.fade >= 1 && !q.leaving && get(q.gid)).map(q => [get(q.gid).position, q]); let best = null, near = Infinity;
+    frame0 = box; const L = line.filter(q => q.on && q.fade >= 1 && !q.leaving && get(q.gid)).map(q => [get(q.gid).position, q]); let best = null, near = Infinity;
     for (const v of [[mx, my], ...crowded]) L.push([v, null]); for (const e of sent.values()) if (!whose(e)?.own) L.push([[e.x, e.y], null]);
     for (const [at, q] of L) {
-      const s = spot(at[0], at[1], box); if (!s) continue; const dx = Math.abs(x - s.x), wide = Math.max(LIFE.finger, s.cell * 0.6); if (dx > wide || y > s.y + 8 || y < Math.min(s.top, s.y - 2 * LIFE.finger)) continue;
+      const s = spot(at[0], at[1], box); if (!s) continue; const dx = Math.abs(x - s.x), wide = Math.max(q?.at.go ? LIFE.moving : LIFE.finger, s.cell * 0.6); if (dx > wide || y > s.y + 8 || y < Math.min(s.top, s.y - 2 * LIFE.finger)) continue;
       const d = dx - s.y / 1e4; if (d < near) { near = d; best = q && { q, x: at[0], y: at[1], d: q.shown ?? q.at.d }; } // 一樣近：站前面的
     }
     return best;
@@ -204,7 +206,7 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
     },
     bring: (q, x, y) => { called = null; q.at = { on: true, a: 1, x, y, d: 0, go: false, seat: -1, left: 0 }; q.again = 0; put(q, 1); if (q.on && !line.includes(q)) line.push(q); return q.on; },
     off: q => { away(q); q.again = 0; },
-    emo: (q, id) => { if (get(q.gid)) { emit({ e: 'emo', id: q.gid, emo: id }); told++; heard(); } }, say: (q, text) => { const talk = get(q.gid)?.dialog; if (talk) { talk.set(text); bubble(talk.canvas, text); } },
+    emo: (q, id) => { if (get(q.gid)) { emit({ e: 'emo', id: q.gid, emo: id }); told++; heard(); } }, say: (q, text) => { const talk = get(q.gid)?.dialog; if (talk) { talk.set(text); bubble(talk.canvas, text, w => inside(q, w)); } },
     show: q => { const e = get(q.gid), front = Boolean(e) && FRONT.has(((view().direction ?? 0) + e.direction + 8) % 8); if (front) e.setAction(SHOW); return front; },
   };
 
