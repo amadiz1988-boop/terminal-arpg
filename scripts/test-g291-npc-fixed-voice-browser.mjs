@@ -23,17 +23,25 @@ const html = `<!doctype html><meta charset=utf-8><button id=start>開始聊天</
 import { openNpcChat } from '${app}';
 let id;
 const npc = { id: ${JSON.stringify(clip.npc_id)}, name: '梁朝緯' };
-window.reply = (text, audioUrl) => window.dispatchEvent(new CustomEvent('native:social', {
-  detail: { npcChat: { commandId: id, text, left: 8, audioUrl } },
+window.reply = (text, audioUrl, wait) => window.dispatchEvent(new CustomEvent('native:social', {
+  detail: { npcChat: { commandId: id, text, left: 8, audioUrl, wait } },
 }));
 window.media = [];
+window.samples = [];
+new MutationObserver(() => {
+  const lines = document.querySelectorAll('.odin-chat-log p.npc:not(.odin-chat-dots)');
+  for (const line of lines) if (!line.dataset.seen) {
+    line.dataset.seen = '1';
+    samples.push({ text: line.textContent, at: performance.now(), started: media.includes('clip-playing') });
+  }
+}).observe(document.body, { subtree: true, childList: true });
 for (const type of ['playing', 'error']) window.addEventListener(type, e => {
   if (e.target instanceof HTMLAudioElement) media.push(type);
 }, true);
 const AudioElement = window.Audio;
 window.Audio = function() {
   const audio = new AudioElement();
-  audio.addEventListener('playing', () => media.push('clip-playing'));
+  audio.addEventListener('playing', () => { media.push('clip-playing'); window.playAt = performance.now(); });
   audio.addEventListener('error', () => media.push('clip-error'));
   return audio;
 };
@@ -68,11 +76,15 @@ try {
     const subtitle = page.locator('.odin-chat-log p.npc').last();
     const say = async (text, media) => {
       await page.evaluate(([t,u]) => window.reply(t,u), [text,media]);
+      await page.waitForFunction(expected => document.querySelector('.odin-chat-log p.npc:last-of-type')?.textContent === expected, text);
       assert.equal(await subtitle.textContent(), text);
     };
     const another = async () => { await page.fill('.odin-chat input', '你好'); await page.click('.odin-chat form button:last-child'); };
-    await say(clip.text,url);
-    await page.waitForFunction(() => window.media.includes('clip-playing'));
+    await page.evaluate(([text,url]) => { window.replyAt = performance.now(); window.reply(text,url,1500); }, [clip.text,url]);
+    await page.waitForFunction(() => window.samples.length > 0);
+    const timing = await page.evaluate(() => ({ elapsed: playAt - replyAt, sync: samples[0].at - playAt, started: samples[0].started }));
+    assert.equal(await subtitle.textContent(), clip.text);
+    assert.ok(timing.started && timing.sync >= 0 && timing.sync < 100 && timing.elapsed < 900, JSON.stringify(timing));
     await another();
     await say('……？',url);
     assert.equal(requests.length,1);
@@ -86,7 +98,7 @@ try {
     await say(clip.text,url);
     assert.deepEqual(errors, []);
     assert.equal(requests.length,2);
-    console.log('PASS', profile.viewport, 'Opus decoded, subtitle shown, punctuation skipped, missing clip continued');
+    console.log('PASS', profile.viewport, timing, 'Opus decoded, punctuation skipped, missing clip continued');
     await page.close();
   }
 } finally {
