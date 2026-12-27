@@ -300,5 +300,5 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
   }
   await mkdir(dir, { recursive: true }); await reload();
   return { handle, reload, enabled: open, ask, check: text => (guard ? guard.answer(text) : 'off'), loreOn: () => { usage(); return open() && config.lore !== false; }, // usage()：05:00 那次順便把前一天結算掉
-    capability: () => open() ? { npcs: Object.fromEntries(people.filter(p => typeof p.id === 'number').map(p => [p.id, p.name])), turns: config.turns, voiceMs: config.voiceMs, lore: lore(), cling: clingy } : null, stats: () => ({ ...usage(), people: Object.keys(usage().people).length, open: open(), chats: chats.size }), saved: async () => { await settling; await saving; } };
+    capability: () => open() ? { npcs: Object.fromEntries(people.filter(p => typeof p.id === 'number').map(p => [p.id, p.name])), turns: config.turns, voiceMs: config.voiceMs, ...(lookupVoice ? { fixedVoice: true } : {}), lore: lore(), cling: clingy } : null, stats: () => ({ ...usage(), people: Object.keys(usage().people).length, open: open(), chats: chats.size }), saved: async () => { await settling; await saving; } };
 }

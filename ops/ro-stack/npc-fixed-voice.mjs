@@ -6,12 +6,17 @@ export async function loadNpcFixedVoice(dir, warn = console.warn) {
   try {
     const { voices, clips } = JSON.parse(await readFile(join(dir, 'fixed-voice.json'), 'utf8'));
     const byNpc = new Map();
-    for (const { npc_id, text, reference_id, sha256 } of clips) {
+    if (!voices || typeof voices !== 'object' || !Array.isArray(clips)) throw new TypeError('Invalid NPC voice manifest');
+    for (const clip of clips) {
+      if (!clip || typeof clip !== 'object') continue;
+      const { npc_id, text, reference_id, sha256 } = clip;
+      if (typeof npc_id !== 'string' && typeof npc_id !== 'number') continue;
+      const id = String(npc_id);
       if (!Object.hasOwn(voices, npc_id) || voices[npc_id] !== reference_id ||
           !/^[a-f0-9]{32}$/.test(reference_id) || !/^[a-f0-9]{64}$/.test(sha256) ||
           typeof text !== 'string' || !/[^\p{P}\s]/u.test(text)) continue;
-      if (!byNpc.has(npc_id)) byNpc.set(npc_id, new Map());
-      byNpc.get(npc_id).set(text, sha256);
+      if (!byNpc.has(id)) byNpc.set(id, new Map());
+      byNpc.get(id).set(text, sha256);
     }
     return (id, text) => {
       const sha = byNpc.get(String(id))?.get(text);

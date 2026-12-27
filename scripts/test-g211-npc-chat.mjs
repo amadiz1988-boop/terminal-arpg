@@ -374,3 +374,20 @@ void test('固定語音沿用聊天推送，聲線查找失敗仍送字幕', asy
     assert.equal(w.last().audioUrl, undefined);
   } finally { w.end(); }
 });
+
+void test('固定語音清單接受數字與字串 NPC ID，略過壞列', async () => {
+  const { loadNpcFixedVoice } = await import('../ops/ro-stack/npc-fixed-voice.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'npc-fixed-'));
+  const reference_id = 'a'.repeat(32), sha256 = 'b'.repeat(64);
+  try {
+    writeFileSync(join(dir, 'fixed-voice.json'), JSON.stringify({
+      voices: { 19000: reference_id, 'payon:1:2,3': reference_id },
+      clips: [null, { npc_id: 19000, text: '你好', reference_id, sha256 },
+        { npc_id: 'payon:1:2,3', text: '晚安', reference_id, sha256 }],
+    }));
+    const lookup = await loadNpcFixedVoice(dir);
+    assert.ok(lookup(19000, '你好'));
+    assert.equal(lookup('19000', '你好'), lookup(19000, '你好'));
+    assert.ok(lookup('payon:1:2,3', '晚安'));
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

@@ -13,6 +13,7 @@ const json = async path => JSON.parse(await readFile(path, 'utf8'));
 const { jobs } = await json(join(source, '索引.json'));
 const voices = await json(voiceFile);
 const clips = [];
+const missing = [];
 const written = new Set();
 await mkdir(audio, { recursive: true });
 await mkdir(manifest, { recursive: true });
@@ -25,7 +26,7 @@ for (const { npc_id, text, reference_id, file } of jobs) {
   const rel = relative(source, path);
   if (!rel || rel.startsWith('..') || isAbsolute(rel) || !rel.endsWith('.ogg')) throw new Error('Invalid NPC clip path');
   let bytes;
-  try { bytes = await readFile(path); } catch (error) { if (error.code === 'ENOENT') continue; throw error; }
+  try { bytes = await readFile(path); } catch (error) { if (error.code === 'ENOENT') { missing.push(file); continue; } throw error; }
   if (bytes.length < 128 || bytes.toString('ascii', 0, 4) !== 'OggS' || !bytes.subarray(0, 64).includes('OpusHead')) throw new Error('Invalid Opus clip: ' + file);
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   if (!written.has(sha256)) {
@@ -37,4 +38,5 @@ for (const { npc_id, text, reference_id, file } of jobs) {
 const temp = join(manifest, 'fixed-voice.json.tmp');
 await writeFile(temp, JSON.stringify({ voices, clips }) + '\n');
 await rename(temp, join(manifest, 'fixed-voice.json'));
-console.log(JSON.stringify({ indexed: jobs.length, staged: clips.length, files: written.size }));
+await writeFile(join(stage, 'missing-clips.json'), JSON.stringify(missing) + '\n');
+console.log(JSON.stringify({ missing: missing.length, indexed: jobs.length, staged: clips.length, files: written.size }));

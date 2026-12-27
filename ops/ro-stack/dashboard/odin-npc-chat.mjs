@@ -23,7 +23,7 @@ export async function toWav(bytes, most = 15000, Offline = globalThis.OfflineAud
 
 // card：路過版橫幅（hero-card.mjs，已經滑入）：這裡的內容展開在它裡面，臉由它換；沒有（找不到臉）就自己畫一塊放進 home。城裡和野外同一套
 // post(內容, 額外標頭)：送出，受理回 { commandId }；npc：{ id, name }；act(表情, 動作)：讓他演；stay(毫秒)：再留他多久，0＝可以走了；done({ why, low })：窗關了。why：x 按叉叉、no／mad 說了不想聊／生氣、bye 道別、end 聊完、idle 沒理他、lost 斷線、away 外面收的；low：玩家難過（這時不鬧他）
-export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {}, voiceMs = 15000, card = null, home = document.querySelector('.odin-explore'), doc = document, win = window, uuid = () => crypto.randomUUID(), rules = CHAT }) {
+export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {}, voiceMs = 15000, card = null, home = document.querySelector('.odin-explore'), doc = document, win = window, uuid = () => crypto.randomUUID(), rules = CHAT, voiceAudio = null }) {
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   const box = el('section', card ? 'odin-chat in-card' : 'odin-chat lg-over'), head = el('header'), left = el('small'), shut = el('button', '', '✕'), log = el('div', 'odin-chat-log'), note = el('p', 'odin-chat-note'), form = el('form'), mic = el('button', 'lg-key odin-chat-mic'), field = el('label', 'lg-field'), input = el('input'), go = el('button', 'lg-key', '送出'), asks = el('div', 'odin-chat-asks'); asks.hidden = true;
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', `和${npc.name}聊天`); log.setAttribute('aria-live', 'polite'); shut.type = mic.type = 'button'; shut.setAttribute('aria-label', '不聊了'); mic.setAttribute('aria-label', '按住說話');
@@ -38,22 +38,28 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
   const more = () => { log.dataset.more = log.scrollTop + log.clientHeight < log.scrollHeight - 4 ? '1' : ''; }; if (card) log.addEventListener('scroll', more, { passive: true }); // 下面還有字：底邊漸淡，捲到底就消失
   const offer = list => { asks.replaceChildren(...list.slice(0, 3).map(text => { const b = el('button', 'lg-key', text); b.type = 'button'; b.addEventListener('click', () => ask(text)); return b; })); asks.hidden = !list.length; scroll(); }; // 備用對話時的三顆話題鈕
   let playback;
+  let voiceEvents;
+  let closeTimer;
   const stopVoice = () => {
+    voiceEvents?.abort();
     playback?.pause();
     playback?.removeAttribute('src');
     playback = undefined;
   };
-  const updateVoiceVolume = () => { if (playback) applySoundVolume(playback, 1); };
+  const updateVoiceVolume = () => { if (playback) applySoundVolume(playback, 0.35); };
   const unsubscribeVoice = onAudioPrefs(updateVoiceVolume, win);
   function playVoice({ text, audioUrl }, onReady, onFallback) {
     stopVoice();
     if (!/[^\p{P}\s]/u.test(text) || !/^\/ro\/audio\/npc-fixed\/[a-f0-9]{64}\.ogg$/.test(audioUrl ?? '') || !win.Audio) return false;
     try {
-      const audio = playback = new win.Audio();
-      applySoundVolume(audio, 1);
+      const audio = playback = voiceAudio ??= new win.Audio();
+      if (!audio.canPlayType('audio/ogg; codecs=opus')) { stopVoice(); return false; }
+      applySoundVolume(audio, 0.35);
+      voiceEvents = new AbortController();
+      const signal = voiceEvents.signal;
       if (audio.muted) { stopVoice(); return false; }
-      audio.addEventListener('playing', onReady, { once: true, signal: leave.signal });
-      audio.addEventListener('error', onFallback, { once: true, signal: leave.signal });
+      audio.addEventListener('playing', onReady, { once: true, signal });
+      audio.addEventListener('error', onFallback, { once: true, signal });
       audio.src = audioUrl;
       void audio.play().catch(onFallback);
       return true;
@@ -70,8 +76,8 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
   }
   const own = when => { tip(''); say(sysLine(npc.id, when)); };
   function close(after = 0, why = 'end') {
-    if (!open) return; const end = () => { if (!open) return; open = false; clearTimeout(idle); clearTimeout(waiting?.timer); leave.abort(); unsubscribeVoice(); stopVoice(); win.removeEventListener('native:social', heard); win.visualViewport?.removeEventListener('resize', lift); if (!card) box.remove(); done({ why, low }); };
-    over = true; clearTimeout(idle); paint(); if (after) setTimeout(end, after); else end();
+    if (!open) return; clearTimeout(closeTimer); const end = () => { if (!open) return; open = false; clearTimeout(idle); clearTimeout(waiting?.timer); leave.abort(); unsubscribeVoice(); stopVoice(); win.removeEventListener('native:social', heard); win.visualViewport?.removeEventListener('resize', lift); if (!card) box.remove(); done({ why, low }); };
+    over = true; clearTimeout(idle); paint(); if (after) closeTimer = setTimeout(end, after); else end();
   }
   const bye = why => { if (!over) void post({ commandId: uuid(), op: 'bye' }).catch(() => {}); stay(0); close(0, why); };
   function result(r, why) { // 伺服器推來的那一句；沒等到就是 null
@@ -84,7 +90,7 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
     low ||= r.low === true; offer(r.end ? [] : r.chips ?? []);
     if (r.help) line('help', r.help); // 固定的求助資訊：程式附上，不經過模型
     tip(''); left.textContent = !r.end && r.left <= 3 ? '差不多要走了' : '';
-    if (r.end) { const read = [...r.text].length * rules.step + (r.leave || idling ? rules.part : rules.keep); stay(read + 2000); close(read, idling ? 'idle' : r.leave ?? 'end'); } else alive([...r.text].length * rules.step);
+    if (r.end) { const spoken = playback && Number.isFinite(playback.duration) ? (playback.duration - playback.currentTime) * 1000 : 0; const read = Math.max(spoken, [...r.text].length * rules.step + (r.leave || idling ? rules.part : rules.keep)); stay(read + 2000); close(read, idling ? 'idle' : r.leave ?? 'end'); } else alive([...r.text].length * rules.step);
     paint();
   }
   const heard = event => {
@@ -94,6 +100,7 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
     clearTimeout(w.timer);
     const render = () => { if (waiting === w && open) result(r); };
     const fallback = () => { if (waiting === w && open) { stopVoice(); render(); } };
+    stopVoice();
     if (r.audioUrl && playVoice(r, render, fallback)) {
       w.timer = setTimeout(fallback, 900);
     } else if (r.wait > 0 && !r.audioUrl) {
@@ -133,5 +140,5 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
   const lift = () => { const v = win.visualViewport, lost = v ? Math.max(0, win.innerHeight - v.height - v.offsetTop) : 0; home.dataset.kb = lost > 120 ? '1' : ''; home.style.setProperty('--kb', `${lost > 120 ? Math.round(lost) : 0}px`); if (card) scroll(); }; // 手機鍵盤蓋住下面：往上讓（同 chat-room.mjs）
   win.visualViewport?.addEventListener('resize', lift); lift(); win.addEventListener('native:social', heard);
   alive(); void send({ op: 'open', npc: npc.id, ...scene }); // scene：野外遇到的多帶 { where: 'field', beaten }
-  return { close: () => { if (!open) return; if (!over) bye('away'); }, state: () => ({ open, over, low, waiting: waiting?.op ?? null, recording: Boolean(rec) }) };
+  return { close: () => { if (!open) return; if (!over) bye('away'); else close(0, 'away'); }, state: () => ({ open, over, low, waiting: waiting?.op ?? null, recording: Boolean(rec) }) };
 }

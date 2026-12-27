@@ -996,9 +996,7 @@ $('#damagePreviewResizeHandle').addEventListener('keydown', (event) => {
 // (Audio/BGM.js:24) is made by a module the open click has not loaded yet. So the element is made here, in the click (or the first gesture after a stored
 // open), played once on a silent clip, and handed to the stage (music.audio); the stage never touches it before it has taken it.
 let odinMusicAudio = null, odinMusicSilence = null, odinMusicPrimed = false, odinMusicTaken = false;
-function primeOdinMusic() {
-  if (odinMusicPrimed || odinMusicTaken) return;
-  const audio = odinMusicAudio ??= new Audio();
+function silentAudioUrl() {
   if (!odinMusicSilence) {
     const wav = new Uint8Array(44 + 800).fill(0x80), view = new DataView(wav.buffer); // 800 samples of 8 kHz mono 8-bit silence
     const tag = (at, text) => { for (let i = 0; i < text.length; i++) wav[at + i] = text.charCodeAt(i); };
@@ -1006,7 +1004,12 @@ function primeOdinMusic() {
     view.setUint32(24, 8000, true); view.setUint32(28, 8000, true); view.setUint16(32, 1, true); view.setUint16(34, 8, true); tag(36, 'data'); view.setUint32(40, 800, true);
     odinMusicSilence = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })); // CSP media-src allows blob:, not data:
   }
-  audio.src = odinMusicSilence;
+  return odinMusicSilence;
+}
+function primeOdinMusic() {
+  if (odinMusicPrimed || odinMusicTaken) return;
+  const audio = odinMusicAudio ??= new Audio();
+  audio.src = silentAudioUrl();
   audio.play().then(() => { odinMusicPrimed = true; if (audio.src === odinMusicSilence) audio.pause(); }, () => {}); // refused: the next gesture asks again
 }
 // G8L-211 L4: the one AudioContext of the page; the eye's Legacy SoundManager plays through it too (odin-rbl-stage.mjs shareAudioContext).
@@ -1452,8 +1455,15 @@ const loadHeroCardFiles = () => Promise.all([import('./hero-card.mjs'), fetch('/
   .then(([{ mountHeroCard }, faces, , town]) => ({ mountHeroCard, faces: { ...town, ...faces } }));
 const loadHeroCard = () => loadHeroCardFiles().then(({ mountHeroCard, faces }) => Object.assign(mountHeroCard({ faces, home: () => document.querySelector('.odin-explore') }), { faces })).catch(error => { console.warn('Hero card unavailable', error); return null; });
 // G8L-211 野外與城裡的天翼角色（odin-hero-field.mjs）：第一次全開奧丁之眼時才載；之後只在舞台每格的回呼裡看，沒有自己的計時器
-const openNpcTalk = async options => (await import('./odin-npc-chat.mjs')).openNpcChat({ ...options, voiceMs: chatCapabilities?.npcChat?.voiceMs, // G8L-211 和 NPC 聊天
-  post: (body, headers) => api('/api/social/npc', { ...appCommandScope(Number(lastState?.character?.charId)), method: 'POST', headers: headers ?? { 'content-type': 'application/json' }, body: headers ? body : JSON.stringify(body) }) });
+const openNpcTalk = async options => {
+  let voiceAudio;
+  if (chatCapabilities?.npcChat?.fixedVoice && window.Audio && !window.roAudio?.get()?.muted) {
+    voiceAudio = new Audio(silentAudioUrl());
+    void voiceAudio.play().catch(() => {});
+  }
+  return (await import('./odin-npc-chat.mjs')).openNpcChat({ ...options, voiceAudio, voiceMs: chatCapabilities?.npcChat?.voiceMs,
+    post: (body, headers) => api('/api/social/npc', { ...appCommandScope(Number(lastState?.character?.charId)), method: 'POST', headers: headers ?? { 'content-type': 'application/json' }, body: headers ? body : JSON.stringify(body) }) });
+};
 const npcTalk = { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, list: () => Object.keys(chatCapabilities?.npcChat?.npcs ?? {}), open: openNpcTalk,
   hi: id => { const lore = chatCapabilities?.npcChat?.lore, v = lore?.hi?.[id], t = Date.now(); return v && t >= v.at && t < lore.until ? v : null; } }; // 今日見聞的招呼
 let odinManners = null; const loadManners = () => odinManners ??= import('./odin-manners.mjs').then(({ createManners }) => createManners({ store: globalThis.localStorage, charId: () => Number(lastState?.character?.charId ?? nativeLogCharacterId), lines: id => chatCapabilities?.npcChat?.cling?.[id] })).catch(error => { odinManners = null; console.warn('Odin manners unavailable', error); }); // NPC 要識相：被拒絕的今天不再來、誰會纏人

@@ -23,8 +23,8 @@ const html = `<!doctype html><meta charset=utf-8><button id=start>開始聊天</
 import { openNpcChat } from '${app}';
 let id;
 const npc = { id: ${JSON.stringify(clip.npc_id)}, name: '梁朝緯' };
-window.reply = (text, audioUrl, wait) => window.dispatchEvent(new CustomEvent('native:social', {
-  detail: { npcChat: { commandId: id, text, left: 8, audioUrl, wait } },
+window.reply = (text, audioUrl, wait, end) => window.dispatchEvent(new CustomEvent('native:social', {
+  detail: { npcChat: { commandId: id, text, left: 8, audioUrl, wait, end } },
 }));
 window.media = [];
 window.samples = [];
@@ -40,12 +40,12 @@ for (const type of ['playing', 'error']) window.addEventListener(type, e => {
 }, true);
 const AudioElement = window.Audio;
 window.Audio = function() {
-  const audio = new AudioElement();
+  const audio = window.clipAudio = new AudioElement();
   audio.addEventListener('playing', () => { media.push('clip-playing'); window.playAt = performance.now(); });
   audio.addEventListener('error', () => media.push('clip-error'));
   return audio;
 };
-document.querySelector('#start').onclick = () => openNpcChat({
+document.querySelector('#start').onclick = () => window.chat = openNpcChat({
   npc, post: async ({ commandId }) => { id = commandId; }, act() {}, stay() {},
 });
 </script>`;
@@ -88,6 +88,7 @@ try {
     await another();
     await say('……？',url);
     assert.equal(requests.length,1);
+    assert.ok(await page.evaluate(() => clipAudio.paused));
     await another();
     await say('測試缺檔仍有字幕',missing);
     await page.waitForFunction(() => window.media.includes('clip-error'));
@@ -98,6 +99,12 @@ try {
     await say(clip.text,url);
     assert.deepEqual(errors, []);
     assert.equal(requests.length,2);
+    await page.evaluate(() => localStorage.removeItem('ro-audio'));
+    await another();
+    await page.evaluate(([text,url]) => window.reply(text,url,0,true), [clip.text,url]);
+    await page.waitForFunction(() => chat.state().over && !clipAudio.paused);
+    await page.evaluate(() => chat.close());
+    assert.ok(await page.evaluate(() => !chat.state().open && clipAudio.paused));
     console.log('PASS', profile.viewport, timing, 'Opus decoded, punctuation skipped, missing clip continued');
     await page.close();
   }
