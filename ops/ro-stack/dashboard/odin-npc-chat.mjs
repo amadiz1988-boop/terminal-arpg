@@ -32,6 +32,12 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
   head.append(el('b', '', npc.name), left, shut); field.append(input); form.append(mic, field, go); box.append(head, log, note, asks, form); if (card) card.expand(box); else home.append(box);
   const scroll = () => { // 在橫幅裡：框照最後一來一往縮高（一行到三行）；一句就超過三行的，停在那句的開頭往下捲
     if (!card) { log.scrollTop = log.scrollHeight; return; } const all = [...log.children], last = all.at(-1); if (!last) return; const end = last.offsetTop + last.offsetHeight;
+    if (last.className === 'help') {
+      log.style.height = `${Math.max(ROWS, last.offsetHeight)}px`;
+      log.scrollTop += last.getBoundingClientRect().bottom - log.getBoundingClientRect().bottom;
+      more();
+      return;
+    }
     const from = all.findLast(p => p.className === 'me') ?? last, start = end - from.offsetTop <= ROWS ? from : all.findLast(p => p.className.startsWith('npc')) ?? last, tall = end - start.offsetTop, pad = Math.max(0, (LINE - tall) / 2); // 只有一行：上下留白，上一句才不會露半截
     if (pad) start.style.marginTop = last.style.marginBottom = `${pad}px`; log.style.height = `${Math.min(ROWS, tall + pad * 2)}px`; log.scrollTop = start.offsetTop - pad; more();
   };
@@ -105,6 +111,7 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
     const [emo, move] = MOODS[r.mood] ?? MOODS.calm; card?.face(MOODS[r.mood] ? r.mood : 'calm'); act(emo, move);
     const spoken = playback && Number.isFinite(playback.duration) ? Math.max(0, (playback.duration - playback.currentTime) * 1000) : 0;
     const caption = say(r.text, spoken, Boolean(playback)); // 話在小窗裡，頭上只冒表情
+    if (r.help) line('help', r.help);
     low ||= r.low === true; offer(r.end ? [] : r.chips ?? []);
     tip(''); left.textContent = !r.end && r.left <= 3 ? '差不多要走了' : '';
     if (r.end) { const read = Math.max(spoken, caption + (r.leave || idling ? rules.part : rules.keep)); stay(read + 2000); close(read, idling ? 'idle' : r.leave ?? 'end'); } else alive(caption);
@@ -118,12 +125,12 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
     const render = () => { if (waiting === w && open) result(r); };
     const fallback = () => { if (waiting === w && open) { stopVoice(); render(); } };
     stopVoice();
-    if (r.help) { line('help', r.help); render(); return; }
+    if (r.help) { render(); return; }
     const prefs = audioPrefs();
     const silent = prefs.muted || !prefs.soundEnabled || prefs.soundVolume <= 0 || prefs.masterVolume <= 0;
     if (!silent && r.audioUrl && playVoice(r, render, fallback)) {
       w.timer = setTimeout(fallback, 900);
-    } else if (r.wait > 0 && (silent || !r.audioUrl)) {
+    } else if (r.wait > 0) {
       w.timer = setTimeout(render, Math.min(r.wait, 1500));
     } else render();
   };

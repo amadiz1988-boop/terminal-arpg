@@ -18,7 +18,7 @@ assert.equal(lookup(clip.npc_id, '……？'), undefined);
 
 const missing = '/ro/audio/npc-fixed/' + '0'.repeat(64) + '.ogg';
 const app = './odin-npc-chat.mjs';
-const html = `<!doctype html><meta charset=utf-8><button id=start>開始聊天</button><div class=odin-explore></div>
+const html = `<!doctype html><meta charset=utf-8><link rel=stylesheet href=/game-glass.css><button id=start>開始聊天</button><div class=odin-explore></div>
 <script type=module>
 import { openNpcChat } from '${app}';
 let id;
@@ -41,21 +41,25 @@ for (const type of ['playing', 'error']) window.addEventListener(type, e => {
 const AudioElement = window.Audio;
 window.Audio = function() {
   const audio = window.clipAudio = new AudioElement();
+  if (window.noOpus) audio.canPlayType = () => '';
+  Object.defineProperty(audio, 'duration', { get: () => 1.8 });
   audio.addEventListener('playing', () => { media.push('clip-playing'); window.playAt = performance.now(); });
   audio.addEventListener('error', () => media.push('clip-error'));
   return audio;
 };
 document.querySelector('#start').onclick = () => window.chat = openNpcChat({
-  npc, post: async ({ commandId }) => { id = commandId; }, act() {}, stay() {},
+  npc, card: location.search ? { face() {}, expand(box) {
+    box.style.width = '220px'; document.querySelector('.odin-explore').append(box);
+  } } : null, post: async ({ commandId }) => { id = commandId; }, act() {}, stay() {},
 });
 </script>`;
-const files = new Set(['odin-npc-chat.mjs', 'odin-npc-sys-lines.mjs', 'voice-recording.mjs', 'audio-prefs.mjs']);
+const files = new Set(['game-glass.css', 'odin-npc-chat.mjs', 'odin-npc-sys-lines.mjs', 'voice-recording.mjs', 'audio-prefs.mjs']);
 const server = createServer(async (req, res) => {
   try {
-    if (req.url === '/') { res.writeHead(200, {'content-type':'text/html; charset=utf-8'}); res.end(html); }
+    if (req.url === '/' || req.url === '/?card') { res.writeHead(200, {'content-type':'text/html; charset=utf-8'}); res.end(html); }
     else if (files.has(req.url.slice(1))) {
       const bytes = await readFile(new URL('../ops/ro-stack/dashboard' + req.url, import.meta.url));
-      res.writeHead(200, {'content-type':'text/javascript'}); res.end(bytes);
+      res.writeHead(200, {'content-type': req.url.endsWith('.css') ? 'text/css' : 'text/javascript'}); res.end(bytes);
     } else if (req.url === url) {
       const bytes = await readFile(join(stage, 'public', url));
       res.writeHead(200, {'content-type':'audio/ogg', 'content-length': bytes.length}); res.end(bytes);
@@ -76,7 +80,7 @@ try {
     const subtitle = page.locator('.odin-chat-log p.npc').last();
     const say = async (text, media) => {
       await page.evaluate(([t,u]) => window.reply(t,u), [text,media]);
-      await page.waitForFunction(expected => document.querySelector('.odin-chat-log p.npc:last-of-type')?.textContent === expected, text);
+      await page.waitForFunction(expected => [...document.querySelectorAll('.odin-chat-log p.npc:not(.odin-chat-dots)')].at(-1)?.textContent === expected, text);
       assert.equal(await subtitle.textContent(), text);
     };
     const another = async () => { await page.fill('.odin-chat input', '你好'); await page.click('.odin-chat form button:last-child'); };
@@ -87,7 +91,8 @@ try {
     assert.ok(timing.started && timing.sync >= 0 && timing.sync < 100 && timing.elapsed < 900, JSON.stringify(timing));
     const delays = await subtitle.locator('span').evaluateAll(spans => spans.map(span => parseFloat(span.style.animationDelay) * (span.style.animationDelay.endsWith('ms') ? 1 : 1000)));
     assert.equal(delays[0], 0);
-    assert.ok(delays[1] >= 59.99, JSON.stringify({delays, duration: await page.evaluate(() => clipAudio.duration)}));
+    const durationMs = await page.evaluate(() => clipAudio.duration * 1000);
+    assert.ok(delays.at(-1) >= durationMs * 0.7 && delays.at(-1) <= durationMs, JSON.stringify(delays));
     await subtitle.click();
     assert.ok(await subtitle.locator('span').evaluateAll(spans => spans.every(span => span.style.animationName === 'none')));
     await another();
@@ -117,6 +122,28 @@ try {
     assert.ok(await page.evaluate(() => !chat.state().open && clipAudio.paused));
     console.log('PASS', profile.viewport, timing, 'Opus decoded, punctuation skipped, missing clip continued');
     await page.close();
+    const card = await browser.newPage(profile);
+    await card.goto('http://127.0.0.1:' + server.address().port + '/?card');
+    await card.click('#start');
+    await card.evaluate(() => {
+      window.noOpus = true;
+      window.reply('裝置沒有音訊時仍保留停頓', '/ro/audio/npc-fixed/' + '0'.repeat(64) + '.ogg', 500);
+      if (window.chat.state().waiting !== 'open') throw new Error('Opus fallback skipped the pause');
+    });
+    await card.locator('.odin-chat-log .npc:not(.odin-chat-dots)').waitFor();
+    await card.fill('.odin-chat input', '我想問一個問題');
+    await card.click('.odin-chat form button:last-child');
+    const visible = await card.evaluate(() => {
+      window.reply('這一句會換行，原先會把上方求助資訊捲出去。請先找信得過的人陪你坐一會兒。', undefined, 1500, false,
+        '在台灣可以打 1925 安心專線，24 小時都有人接；不在台灣，請打當地的求助專線。');
+      const log = document.querySelector('.odin-chat-log');
+      const help = log.querySelector('.help');
+      const frame = log.getBoundingClientRect();
+      const row = help.getBoundingClientRect();
+      return help === log.lastElementChild && row.top >= frame.top - 1 && row.bottom <= frame.bottom + 1;
+    });
+    assert.ok(visible, 'help must be fully visible in the NPC banner immediately');
+    await card.close();
   }
 } finally {
   await browser.close();
