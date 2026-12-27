@@ -23,8 +23,8 @@ const html = `<!doctype html><meta charset=utf-8><button id=start>開始聊天</
 import { openNpcChat } from '${app}';
 let id;
 const npc = { id: ${JSON.stringify(clip.npc_id)}, name: '梁朝緯' };
-window.reply = (text, audioUrl, wait, end) => window.dispatchEvent(new CustomEvent('native:social', {
-  detail: { npcChat: { commandId: id, text, left: 8, audioUrl, wait, end } },
+window.reply = (text, audioUrl, wait, end, help) => window.dispatchEvent(new CustomEvent('native:social', {
+  detail: { npcChat: { commandId: id, text, left: 8, audioUrl, wait, end, help } },
 }));
 window.media = [];
 window.samples = [];
@@ -58,7 +58,7 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, {'content-type':'text/javascript'}); res.end(bytes);
     } else if (req.url === url) {
       const bytes = await readFile(join(stage, 'public', url));
-      res.writeHead(200, {'content-type':'audio/ogg'}); res.end(bytes);
+      res.writeHead(200, {'content-type':'audio/ogg', 'content-length': bytes.length}); res.end(bytes);
     } else { res.writeHead(404); res.end(); }
   } catch { res.writeHead(500); res.end(); }
 });
@@ -85,7 +85,13 @@ try {
     const timing = await page.evaluate(() => ({ elapsed: playAt - replyAt, sync: samples[0].at - playAt, started: samples[0].started }));
     assert.equal(await subtitle.textContent(), clip.text);
     assert.ok(timing.started && timing.sync >= 0 && timing.sync < 100 && timing.elapsed < 900, JSON.stringify(timing));
+    const delays = await subtitle.locator('span').evaluateAll(spans => spans.map(span => parseFloat(span.style.animationDelay) * (span.style.animationDelay.endsWith('ms') ? 1 : 1000)));
+    assert.equal(delays[0], 0);
+    assert.ok(delays[1] >= 59.99, JSON.stringify({delays, duration: await page.evaluate(() => clipAudio.duration)}));
+    await subtitle.click();
+    assert.ok(await subtitle.locator('span').evaluateAll(spans => spans.every(span => span.style.animationName === 'none')));
     await another();
+    assert.ok(await page.evaluate(() => clipAudio.paused));
     await say('……？',url);
     assert.equal(requests.length,1);
     assert.ok(await page.evaluate(() => clipAudio.paused));
@@ -94,6 +100,10 @@ try {
     await page.waitForFunction(() => window.media.includes('clip-error'));
     await another();
     await say('這句維持純字幕');
+    await another();
+    await page.evaluate(url => window.reply('求助測試', url, 1500, false, '求助資訊'), url);
+    assert.equal(await page.locator('.odin-chat-log p.help').textContent(), '求助資訊');
+    assert.equal(requests.length, 2);
     await another();
     await page.evaluate(() => localStorage.setItem('ro-audio', JSON.stringify({ muted: true })));
     await say(clip.text,url);
