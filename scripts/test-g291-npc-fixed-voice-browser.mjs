@@ -91,7 +91,9 @@ try {
     page.on('pageerror', e => errors.push(e.message));
     page.on('request', r => { if (r.url().includes('/npc-fixed/')) requests.push(r.url()); });
     await page.goto('http://127.0.0.1:' + server.address().port);
+    assert.deepEqual(requests, [], 'page load must not request NPC clips');
     await page.click('#start');
+    assert.deepEqual(requests, [], 'opening chat must wait for the specific reply');
     const subtitle = page.locator('.odin-chat-log p.npc').last();
     const say = async (text, media) => {
       const previous = await page.evaluate(() => window.samples.length);
@@ -103,6 +105,8 @@ try {
     const another = async () => { await page.fill('.odin-chat input', '你好'); await page.click('.odin-chat form button:last-child'); };
     await page.evaluate(([text,url]) => { window.replyAt = performance.now(); window.reply(text,url,1500); }, [clip.text,url]);
     await page.waitForFunction(() => window.samples.length > 0);
+    assert.ok(requests.length > 0, 'the spoken reply must request its clip');
+    assert.deepEqual([...new Set(requests.map(request => new URL(request).pathname))], [url]);
     const timing = await page.evaluate(() => ({ elapsed: playAt - replyAt, sync: samples[0].at - playAt, started: samples[0].started }));
     assert.equal(await subtitle.textContent(), clip.text);
     assert.ok(timing.started && timing.sync >= 0 && timing.sync < 100 && timing.elapsed < 900, JSON.stringify(timing));
@@ -112,17 +116,11 @@ try {
     assert.ok(totalChars > 2);
     await page.waitForFunction(() => Number.isFinite(clipAudio.duration) && clipAudio.duration > 0, undefined, { timeout:10000 });
     await page.waitForFunction(() => clipAudio.currentTime >= clipAudio.duration * 0.25, undefined, { polling: 10 });
-    await page.evaluate(() => clipAudio.pause());
     const quarter = await visibleCount();
     assert.ok(quarter > 0 && quarter < totalChars, JSON.stringify({ phase:'quarter', quarter, totalChars }));
-    await page.waitForTimeout(650);
-    assert.equal(await visibleCount(), quarter, 'subtitle must stop while the real media clock is paused');
-    await page.evaluate(() => clipAudio.play());
     await page.waitForFunction(() => clipAudio.currentTime >= clipAudio.duration * 0.75, undefined, { polling: 10 });
-    await page.evaluate(() => clipAudio.pause());
     const later = await visibleCount();
     assert.ok(later > quarter && later < totalChars, JSON.stringify({ phase:'later', later, quarter, totalChars }));
-    await page.evaluate(() => clipAudio.play());
     await page.waitForFunction(() => clipAudio.ended);
     assert.equal(await visibleCount(), totalChars);
     await another();
@@ -174,9 +172,29 @@ try {
     assert.equal(requests.length,voiceRequests + 1);
     await page.evaluate(() => localStorage.removeItem('ro-audio'));
     await another();
-    await page.evaluate(([text,url]) => window.reply(text,url,0,true), [clip.text,url]);
+    await page.evaluate(([text,url]) => window.reply(text,url), [clip.text,url]);
+    await page.waitForFunction(() => !clipAudio.paused && clipAudio.currentTime > 0);
+    await page.evaluate(() => clipAudio.pause());
+    await page.waitForFunction(() => {
+      const spans = document.querySelectorAll('.odin-chat-log p.npc:last-child span');
+      return spans.length > 0 && [...spans].every(span => span.style.opacity === '1');
+    });
+    await another();
+    const longFarewell = fixed.captionStarts?.at(-1) > 4;
+    await page.evaluate(([text,url,starts,unknownDuration]) => {
+      if (unknownDuration) Object.defineProperty(clipAudio, 'duration', { get: () => NaN });
+      window.reply(text,url,0,true,undefined,starts);
+    }, [clip.text,url,fixed.captionStarts,longFarewell]);
     await page.waitForFunction(() => chat.state().over && !clipAudio.paused);
-    await page.evaluate(() => chat.close());
+    if (longFarewell) {
+      await page.waitForFunction(() => clipAudio.currentTime > 3);
+      assert.ok(await page.evaluate(() => chat.state().open && !clipAudio.ended));
+      await page.waitForFunction(() => clipAudio.ended);
+      assert.ok(await page.evaluate(() => chat.state().open));
+      await page.waitForFunction(() => !chat.state().open);
+    } else {
+      await page.evaluate(() => chat.close());
+    }
     assert.ok(await page.evaluate(() => !chat.state().open && clipAudio.paused));
     console.log('PASS', profile.viewport, timing, 'Opus decoded, punctuation skipped, missing clip continued');
     await page.close();

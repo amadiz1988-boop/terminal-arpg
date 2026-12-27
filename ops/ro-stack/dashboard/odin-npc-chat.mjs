@@ -124,11 +124,12 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
         if (finishCaption === finish) finishCaption = undefined;
       };
       finishCaption = finish;
-      for (const event of ['timeupdate', 'durationchange', 'seeked', 'pause'])
+      for (const event of ['timeupdate', 'durationchange', 'seeked'])
         audio.addEventListener(event, update, { signal: events.signal });
       audio.addEventListener('playing', resume, { signal: events.signal });
-      for (const event of ['ended', 'error'])
+      for (const event of ['ended', 'error', 'pause', 'waiting'])
         audio.addEventListener(event, finish, { signal: events.signal });
+      doc.addEventListener('visibilitychange', () => { if (doc.hidden) finish(); }, { signal: events.signal });
       p.addEventListener('click', finish, { once: true });
       tick();
     } else p.addEventListener('click', showAll, { once: true });
@@ -154,7 +155,22 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
     if (r.help) line('help', r.help);
     low ||= r.low === true; offer(r.end ? [] : r.chips ?? []);
     tip(''); left.textContent = !r.end && r.left <= 3 ? '差不多要走了' : '';
-    if (r.end) { const read = caption + (r.leave || idling ? rules.part : rules.keep); stay(read + 2000); close(read, idling ? 'idle' : r.leave ?? 'end'); } else alive(caption);
+    if (r.end) {
+      const hold = r.leave || idling ? rules.part : rules.keep;
+      const reason = idling ? 'idle' : r.leave ?? 'end';
+      const audio = playback;
+      if (audio && !audio.ended && !audio.error) {
+        const limit = Math.max(30000, caption + 2000, [...r.text].length * 300 + 2000);
+        const settle = () => { if (open && playback === audio) close(hold, reason); };
+        for (const event of ['ended', 'error'])
+          audio.addEventListener(event, settle, { once: true, signal: voiceEvents.signal });
+        stay(limit + hold + 2000);
+        close(limit + hold, reason);
+      } else {
+        stay(caption + hold + 2000);
+        close(caption + hold, reason);
+      }
+    } else alive(caption);
     paint();
   }
   const heard = event => {
