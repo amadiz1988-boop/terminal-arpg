@@ -123,6 +123,7 @@ def main():
     p.add_argument('--catalog-snapshot',type=Path)
     p.add_argument('--popularity-snapshot',type=Path)
     p.add_argument('--user-selected',type=Path)
+    p.add_argument('--previous-index',type=Path, help='Retain prior choices for unchanged in-scope NPC keys')
     a = p.parse_args()
     people = json.loads(a.seed.read_text(encoding='utf-8-sig'))
     pins = json.loads(a.pinned.read_text(encoding='utf-8-sig'))
@@ -219,6 +220,13 @@ def main():
                             'association':association,'casting_basis':basis,'reference_id':voice,'status':status,
                             'fish_audio_url':f'https://fish.audio/app/m/{voice}/' if voice else '',
                             'ready_for_generation':'no'})
+    if a.previous_index:
+        with a.previous_index.open(encoding='utf-8-sig',newline='') as f:
+            previous = {row['npc_id']:row for row in csv.DictReader(f)}
+        for index, row in enumerate(assignments):
+            old = previous.get(row['npc_id'])
+            if old and old['npc_name'] == row['npc_name'] and row['status'] != 'user_selected_casting_candidate':
+                assignments[index] = old
     with (a.out/'npc-voice-index.csv').open('w',newline='',encoding='utf-8-sig') as f:
         writer = csv.DictWriter(f,list(assignments[0]))
         writer.writeheader()

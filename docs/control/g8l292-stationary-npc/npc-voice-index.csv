@@ -1,39 +1,4 @@
 ﻿npc_id,npc_name,role,person,association,casting_basis,reference_id,status,fish_audio_url,ready_for_generation
-"airplane:853:31,77",Drunken Man,,,,,,role_unconfirmed,,no
-"airplane:729:33,47",Nudor,,,,,,role_unconfirmed,,no
-"airplane:73:33,69",Kaci,,,,,,role_unconfirmed,,no
-"airplane:833:47,61",Crewman,,,,,,role_unconfirmed,,no
-"airplane:86:50,66",Apple Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"airplane:787:64,94",Umbala Kid,young,安妮亞·佛傑,named_catalog,NPC name,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"airplane:714:65,63",Maelin,,,,,,role_unconfirmed,,no
-"airplane:783:66,93",Umbala Lady,,,,,,role_unconfirmed,,no
-"airplane:789:71,91",Umbala Man,,,,,,role_unconfirmed,,no
-"airplane:702:72,34",Aanos,,,,,,role_unconfirmed,,no
-"airplane:724:75,53",Cheerful Dancer,performer,初音未來,named_catalog,NPC name,6717a74323274cb296ea9a0da654c977,role_casting_candidate,https://fish.audio/app/m/6717a74323274cb296ea9a0da654c977/,no
-"airplane:724:76,56",Young Dancer,performer,芙寧娜,named_catalog,NPC name,1929ea04f2c141e0bd5625610f95a150,role_casting_candidate,https://fish.audio/app/m/1929ea04f2c141e0bd5625610f95a150/,no
-"airplane:724:79,55",Mature Looking Dancer,performer,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"airplane:834:80,71",Zerta,,,,,,role_unconfirmed,,no
-"airplane:852:100,69",Airship Crew,,,,,,role_unconfirmed,,no
-"airplane:852:221,158",Pilot,,,,,,role_unconfirmed,,no
-"airplane:486:222,67",Karian,,,,,,role_unconfirmed,,no
-"airplane:706:236,63",Hallen,young,安妮亞·佛傑,named_catalog,Native sprite constant,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"airplane:873:236,163",Airship Captain,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"airplane:88:238,54",Adventurer,,,,,,role_unconfirmed,,no
-"airplane:857:240,40",Exit,,,,,,role_unconfirmed,,no
-"airplane:857:240,64",Exit,,,,,,role_unconfirmed,,no
-"airplane:878:246,47",Eocatt,,,,,,role_unconfirmed,,no
-"airplane:857:247,40",Exit,,,,,,role_unconfirmed,,no
-"airplane:857:247,64",Exit,,,,,,role_unconfirmed,,no
-"airplane:67:250,58",Airship Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"airport:90:126,43",Airport Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"airport:90:126,51",Arrival Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"airport:90:143,43",Airport Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"airport:90:143,49",Arrival Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"airport:852:148,41",Freight Manager,,,,,,role_unconfirmed,,no
-"airport:90:158,43",Airport Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"airport:90:158,50",Arrival Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"airport:99:174,41",Young Man,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"airport:88:176,41",Old Man,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
 "alberta:105:23,238",Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
 "alberta:83:26,229",Kafra Employee,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
 "alberta:116:28,229",Kafra Employee,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
@@ -280,6 +245,25 @@
 "amatsu:735:274,178",Veterinarian,,,,,,role_unconfirmed,,no
 "amatsu:1323:283,203",Bonubonu,,,,,,role_unconfirmed,,no
 "amatsu:766:287,266",Jyaburo,,,,,,role_unconfirmed,,no
+"arena_room:124:38,88",Lv60 Waiting Room,,,,,,role_unconfirmed,,no
+"arena_room:750:41,93",Helper Ben,,,,,,role_unconfirmed,,no
+"arena_room:124:52,42",Lv70 Waiting Room,,,,,,role_unconfirmed,,no
+"arena_room:730:53,49",Helper Vicious,,,,,,role_unconfirmed,,no
+"arena_room:124:64,138",Lv50 Waiting Room,,,,,,role_unconfirmed,,no
+"arena_room:726:68,135",Helper Pat,,,,,,role_unconfirmed,,no
+"arena_room:79:94,82",Arena Record Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
+"arena_room:97:94,93",Vendigos,,,,,,role_unconfirmed,,no
+"arena_room:57:105,82",Arena Record Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
+"arena_room:55:105,93",Teleporter,,,,,,role_unconfirmed,,no
+"arena_room:124:136,138",Acolyte Waiting Room,,,,,,role_unconfirmed,,no
+"arena_room:729:140,136",Guide Alias,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
+"arena_room:124:147,42",Lv80 Waiting Room,,,,,,role_unconfirmed,,no
+"arena_room:727:147,49",Helper Epin,,,,,,role_unconfirmed,,no
+"arena_room:828:158,82",Helper Lonik,,,,,,role_unconfirmed,,no
+"arena_room:828:158,93",Helper Lunic,,,,,,role_unconfirmed,,no
+"arena_room:124:162,88",Ponox,,,,,,role_unconfirmed,,no
+"arena_room:802:195,5",log-on-aco,,,,,,role_unconfirmed,,no
+"arena_room:802:195,10",acolink,,,,,,role_unconfirmed,,no
 "ayo_in01:10234:77,157",Talisman Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
 "ayo_in01:10004:77,159",Mado Gear Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
 "ayo_in01:634:77,161",Arrow Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
@@ -420,8 +404,6 @@
 "comodo:101:296,125",Souvenir Vendor,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
 "comodo:700:322,178",Comodo Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
 "comodo:881:339,224",Man in Hiding,,,,,,role_unconfirmed,,no
-"dew_in01:540:15,49",Tribal Chief Paiko,,,,,,role_unconfirmed,,no
-"dew_in01:541:22,48",Sage Kasyapa,,,,,,role_unconfirmed,,no
 "dewata:834:62,192",Monk,healer,丁真,popular_tag_match,NPC name,54a5170264694bfc8e9ad98df7bd89c3,role_casting_candidate,https://fish.audio/app/m/54a5170264694bfc8e9ad98df7bd89c3/,no
 "dewata:834:63,190",Monk,healer,蔡徐坤,popular_tag_match,NPC name,e4642e5edccd4d9ab61a69e82d4f8a14,role_casting_candidate,https://fish.audio/app/m/e4642e5edccd4d9ab61a69e82d4f8a14/,no
 "dewata:834:65,188",Monk,healer,嘉岚3.0,popular_tag_match,NPC name,fbe02f8306fc4d3d915e9871722a39d5,role_casting_candidate,https://fish.audio/app/m/fbe02f8306fc4d3d915e9871722a39d5/,no
@@ -477,166 +459,6 @@
 "dewata:887:279,213",Tourist,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
 "dewata:726:280,236",Settler,,,,,,role_unconfirmed,,no
 "dewata:535:280,277",Happily Married Grandma,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"dic_in01:489:29,119",Resting Piom,,,,,,role_unconfirmed,,no
-"dic_in01:449:32,54",Venknick,,,,,,role_unconfirmed,,no
-"dic_in01:453:40,193",Papyrus,,,,,,role_unconfirmed,,no
-"dic_in01:449:40,270",Transport Dept. 2 Mgr,,,,,,role_unconfirmed,,no
-"dic_in01:489:42,250",Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"dic_in01:453:42,264",Adventurer Clerk,,,,,,role_unconfirmed,,no
-"dic_in01:449:43,273",Transport Dept. 1 Mgr,,,,,,role_unconfirmed,,no
-"dic_in01:449:48,263",Hunting Dept. 1 Manager,,,,,,role_unconfirmed,,no
-"dic_in01:449:48,273",Supply Dept. 2 Manager,,,,,,role_unconfirmed,,no
-"dic_in01:449:51,266",Hunting Dept. 2 Manager,,,,,,role_unconfirmed,,no
-"dic_in01:449:51,270",Supply Dept. 1 Manager,,,,,,role_unconfirmed,,no
-"dic_in01:454:87,102",Resting Piom,,,,,,role_unconfirmed,,no
-"dic_in01:489:91,113",Suspicious Piom,,,,,,role_unconfirmed,,no
-"dic_in01:492:98,96",Lost Galten,,,,,,role_unconfirmed,,no
-"dic_in01:489:98,110",Worried Piom,,,,,,role_unconfirmed,,no
-"dic_in01:492:138,225",Diel Guard,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"dic_in01:455:149,104",Tired Piom,,,,,,role_unconfirmed,,no
-"dic_in01:451:158,188",Jarute HesLanta,,,,,,role_unconfirmed,,no
-"dic_in01:454:165,104",Frede,,,,,,role_unconfirmed,,no
-"dic_in01:491:168,116",Tired Piom,,,,,,role_unconfirmed,,no
-"dic_in01:900:238,107",Peddler,,,,,,role_unconfirmed,,no
-"dic_in01:495:242,119",Cat Paw Shrimp Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"dic_in01:884:245,119",Shay,,,,,,role_unconfirmed,,no
-"dic_in01:711:252,103",Eating Adventurer,,,,,,role_unconfirmed,,no
-"dic_in01:498:260,194",Cheshire,,,,,,role_unconfirmed,,no
-"dic_in01:450:263,193",Diel Guard,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"dic_in01:498:294,276",Secret Adjutant,,,,,,role_unconfirmed,,no
-"dic_in01:493:300,280",Minister Ahat,,,,,,role_unconfirmed,,no
-"dic_in01:490:335,34",Talkative Piom,,,,,,role_unconfirmed,,no
-"dic_in01:491:341,113",Tired Piom,,,,,,role_unconfirmed,,no
-"dic_in01:449:349,129",Bouy,,,,,,role_unconfirmed,,no
-"dic_in01:492:349,282",Waiting Galten,,,,,,role_unconfirmed,,no
-"dic_in01:454:353,37",Kareka,,,,,,role_unconfirmed,,no
-"dic_in01:492:354,219",Resting Galten,,,,,,role_unconfirmed,,no
-"dic_in01:449:360,125",Serious Venknicka,,,,,,role_unconfirmed,,no
-"dic_in01:492:365,197",Resting Galten,,,,,,role_unconfirmed,,no
-"dic_in01:492:370,261",Waiting Galten,,,,,,role_unconfirmed,,no
-"dic_in01:492:370,282",Waiting Galten,,,,,,role_unconfirmed,,no
-"dic_in01:490:372,116",Thrilled Piom,,,,,,role_unconfirmed,,no
-"dic_in01:492:381,261",Waiting Galten,,,,,,role_unconfirmed,,no
-"dic_in01:454:387,30",Manuk Piom,,,,,,role_unconfirmed,,no
-"dicastes01:491:112,248",Resting Piom,,,,,,role_unconfirmed,,no
-"dicastes01:491:117,262",Frede,,,,,,role_unconfirmed,,no
-"dicastes01:489:164,180",Limpy Piom,,,,,,role_unconfirmed,,no
-"dicastes01:453:175,217",Kalipo,,,,,,role_unconfirmed,,no
-"dicastes01:105:187,207",Mado Gear Armorer,craft,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"dicastes01:453:187,230",Laponte,,,,,,role_unconfirmed,,no
-"dicastes01:481:189,191",Traveler Ichack,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"dicastes01:450:191,202",Complaining Galten,,,,,,role_unconfirmed,,no
-"dicastes01:450:194,95",Sentinel,,,,,,role_unconfirmed,,no
-"dicastes01:492:194,159",Excited Galten,,,,,,role_unconfirmed,,no
-"dicastes01:450:202,86",Sentinel,,,,,,role_unconfirmed,,no
-"dicastes01:449:202,197",Crazy Venknick,,,,,,role_unconfirmed,,no
-"dicastes01:700:207,200",Point Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"dicastes01:449:207,210",Walking Knit,,,,,,role_unconfirmed,,no
-"dicastes01:453:208,230",Pura,,,,,,role_unconfirmed,,no
-"dicastes01:453:211,178",Moltuka,,,,,,role_unconfirmed,,no
-"dicastes01:453:223,190",Calyon,,,,,,role_unconfirmed,,no
-"dicastes01:453:225,211",Tragis,,,,,,role_unconfirmed,,no
-"dicastes01:450:234,158",Training Galten,,,,,,role_unconfirmed,,no
-"dicastes01:490:235,245",Excited Piom,,,,,,role_unconfirmed,,no
-"dicastes01:450:244,166",Training Galten,,,,,,role_unconfirmed,,no
-"dicastes01:449:246,210",Free Venknick,,,,,,role_unconfirmed,,no
-"dicastes01:450:248,129",Training Galten,,,,,,role_unconfirmed,,no
-"dicastes01:450:249,140",Training Galten,,,,,,role_unconfirmed,,no
-"dicastes01:450:272,166",Training Galten,,,,,,role_unconfirmed,,no
-"dicastes01:453:282,210",Free Knit,,,,,,role_unconfirmed,,no
-"dicastes01:453:284,262",Favorable Knit,,,,,,role_unconfirmed,,no
-"ecl_hub01:435:132,12",Chief of Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ecl_in01:447:8,71",Eclage Guard,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"ecl_in01:440:26,88",Cecilia,young,小智,named_catalog,Native sprite constant,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"ecl_in01:447:31,49",Eclage Guard,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"ecl_in01:513:32,51",Traveler Litrip,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"ecl_in01:515:32,52",Traveler Fome,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ecl_in01:443:33,98",Herb Merchant Plafina,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"ecl_in01:514:35,51",Traveler Chiba,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"ecl_in01:620:35,89",Magic Scholar Armandi,young,安妮亞·佛傑,named_catalog,Native sprite constant,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"ecl_in01:611:37,90",Magic Scholar Lemony,,,,,,role_unconfirmed,,no
-"ecl_in01:441:38,37",A kneeling boy,young,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ecl_in01:10007:38,98",Interdimensional Device,,,,,,role_unconfirmed,,no
-"ecl_in01:447:40,96",Eclage Guard,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"ecl_in01:439:41,103",A blushing girl,young,小智,named_catalog,NPC name,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"ecl_in01:513:44,53",Delivery Man,,,,,,role_unconfirmed,,no
-"ecl_in01:462:44,97",Combat Laphine,,,,,,role_unconfirmed,,no
-"ecl_in01:461:44,99",Combat Laphine,,,,,,role_unconfirmed,,no
-"ecl_in01:462:46,97",Combat Laphine,,,,,,role_unconfirmed,,no
-"ecl_in01:461:46,99",Combat Laphine,,,,,,role_unconfirmed,,no
-"ecl_in01:447:46,102",Commander Laphine,,,,,,role_unconfirmed,,no
-"ecl_in01:447:48,60",Eclage Guard,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"ecl_in01:462:48,97",Combat Laphine,,,,,,role_unconfirmed,,no
-"ecl_in01:461:48,99",Combat Laphine,,,,,,role_unconfirmed,,no
-"ecl_in01:442:50,104",Choir member,performer,初音未來,named_catalog,NPC name,6717a74323274cb296ea9a0da654c977,role_casting_candidate,https://fish.audio/app/m/6717a74323274cb296ea9a0da654c977/,no
-"ecl_in01:442:51,103",Choir member,performer,芙寧娜,named_catalog,NPC name,1929ea04f2c141e0bd5625610f95a150,role_casting_candidate,https://fish.audio/app/m/1929ea04f2c141e0bd5625610f95a150/,no
-"ecl_in01:442:52,102",Choir Conductor,young,派蒙,named_catalog,Native sprite constant,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ecl_in01:442:52,104",Choir member,performer,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"ecl_in01:444:53,92",Lafiki,young,小智,named_catalog,Native sprite constant,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"ecl_in01:442:53,103",Choir member,performer,初音未來,named_catalog,NPC name,6717a74323274cb296ea9a0da654c977,role_casting_candidate,https://fish.audio/app/m/6717a74323274cb296ea9a0da654c977/,no
-"ecl_in01:443:54,91",Dandy,young,安妮亞·佛傑,named_catalog,Native sprite constant,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"ecl_in01:442:54,104",Choir member,performer,芙寧娜,named_catalog,NPC name,1929ea04f2c141e0bd5625610f95a150,role_casting_candidate,https://fish.audio/app/m/1929ea04f2c141e0bd5625610f95a150/,no
-"ecl_in01:520:55,25",Mijani,,,,,,role_unconfirmed,,no
-"ecl_in01:443:60,71",Old Man,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"ecl_in01:436:64,97",Slot Expert Nattuer,,,,,,role_unconfirmed,,no
-"ecl_in01:436:66,95",Armor Merchant Naphara,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"ecl_in01:445:67,39",Replication Expert Paltu,,,,,,role_unconfirmed,,no
-"ecl_in01:495:70,88",Sack Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"ecl_in01:495:72,86",Cat Paw Shrimp Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"ecl_in01:442:73,51",Murah,young,派蒙,named_catalog,Native sprite constant,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ecl_in01:445:80,77",Dominic,young,小智,named_catalog,Native sprite constant,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"ecl_in01:447:82,70",Eclage Guard,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"ecl_in02:461:98,32",Eclage Guard,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"ecl_in02:461:133,115",Prison Guard,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"ecl_in02:442:135,45",Injured Laphine,,,,,,role_unconfirmed,,no
-"ecl_in02:441:137,44",Doctor Laphine,healer,董宇辉,popular_tag_match,NPC name,c7cbda1c101c4ce8906c046f01eca1a2,role_casting_candidate,https://fish.audio/app/m/c7cbda1c101c4ce8906c046f01eca1a2/,no
-"ecl_in02:622:146,114",Clever,,,,,,role_unconfirmed,,no
-"ecl_in02:619:149,117",Wuhuru,,,,,,role_unconfirmed,,no
-"ecl_in02:441:160,36",Eirinn,young,安妮亞·佛傑,named_catalog,Native sprite constant,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"ecl_in02:835:164,56",Receptionist,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ecl_in02:438:168,41",Pambo,young,派蒙,named_catalog,Native sprite constant,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ecl_in03:624:41,90",Mayor Jun Kardui,,,,,,role_unconfirmed,,no
-"ecl_in03:444:175,69",Bourbon,young,小智,named_catalog,Native sprite constant,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"ecl_in03:440:244,57",Resting Laphine,young,安妮亞·佛傑,named_catalog,Native sprite constant,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"ecl_in03:439:245,54",Laphine official duty,young,派蒙,named_catalog,Native sprite constant,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ecl_in03:435:245,93",Chief of Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ecl_in04:520:77,104",Mother Rosa,,,,,,role_unconfirmed,,no
-"ecl_in04:437:78,108",Daughter Luen,young,小智,named_catalog,Native sprite constant,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"ecl_in04:557:80,105",A foreign substance,,,,,,role_unconfirmed,,no
-"ecl_in04:81:85,104",Poppy,,,,,,role_unconfirmed,,no
-"ecl_in04:447:85,110",Father Dames,,,,,,role_unconfirmed,,no
-"ecl_in04:621:109,215",Hiel,,,,,,role_unconfirmed,,no
-"ecl_in04:626:179,226",Oliver,,,,,,role_unconfirmed,,no
-"ecl_in04:446:182,224",Yube,young,安妮亞·佛傑,named_catalog,Native sprite constant,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"ecl_in04:447:203,196",Father Dames,,,,,,role_unconfirmed,,no
-"ecl_in04:461:203,199",Balumin,,,,,,role_unconfirmed,,no
-"ecl_in04:442:205,198",Cruyan,young,派蒙,named_catalog,Native sprite constant,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ecl_in04:437:208,194",Daughter Luen,young,小智,named_catalog,Native sprite constant,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"ecl_in04:807:209,200",Wandering Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"ecl_in04:520:210,197",Mother Rosa,,,,,,role_unconfirmed,,no
-"ecl_in04:615:223,230",Alp Ocart,,,,,,role_unconfirmed,,no
-"ecl_in04:612:223,234",Maggi Steen,,,,,,role_unconfirmed,,no
-"ecl_in04:616:224,234",Mark Esha,,,,,,role_unconfirmed,,no
-"ecl_in04:628:226,231",Du Lian,,,,,,role_unconfirmed,,no
-"eclage:435:101,130",Wutapoa,,,,,,role_unconfirmed,,no
-"eclage:443:102,32",Fairy Carpenter,craft,Mark Rober,named_catalog,NPC name,a72828717ffa4daea2de8e868955ab81,role_casting_candidate,https://fish.audio/app/m/a72828717ffa4daea2de8e868955ab81/,no
-"eclage:444:106,61",Markoza,young,安妮亞·佛傑,named_catalog,Native sprite constant,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"eclage:461:112,40",Eclage Guard Leo,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"eclage:444:126,151",Pompe,young,派蒙,named_catalog,Native sprite constant,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"eclage:439:137,169",Tato,young,小智,named_catalog,Native sprite constant,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"eclage:836:155,91",,,,,,,role_unconfirmed,,no
-"eclage:438:163,228",Goatie,young,安妮亞·佛傑,named_catalog,Native sprite constant,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"eclage:442:164,102",Cruyan,young,派蒙,named_catalog,Native sprite constant,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"eclage:443:170,195",Svery,young,小智,named_catalog,Native sprite constant,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"eclage:446:191,200",Yube,young,安妮亞·佛傑,named_catalog,Native sprite constant,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"eclage:437:200,272",Masione,young,派蒙,named_catalog,Native sprite constant,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"eclage:807:222,131",Wandering Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"eclage:443:265,166",Shul,young,小智,named_catalog,Native sprite constant,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"eclage:444:266,216",Moreng,young,安妮亞·佛傑,named_catalog,Native sprite constant,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"eclage:436:274,294",Laphines Conversation,young,派蒙,named_catalog,Native sprite constant,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"eclage:445:275,294",Eclage Resident,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"eclage:620:282,255",Wuhari,young,小智,named_catalog,Native sprite constant,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"eclage:438:283,275",Glaces,young,安妮亞·佛傑,named_catalog,Native sprite constant,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
 "ein_in01:86:15,87",Tirehaus,,,,,,role_unconfirmed,,no
 "ein_in01:86:16,36",Morriphen,,,,,,role_unconfirmed,,no
 "ein_in01:731:18,28",Guildsman,,,,,,role_unconfirmed,,no
@@ -1158,6 +980,25 @@
 "gonryun:636:175,99",Ninja Tool Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
 "gonryun:85:180,118",Iron man,,,,,,role_unconfirmed,,no
 "gonryun:776:237,226",Han Ran Jiao,,,,,,role_unconfirmed,,no
+"grademk:10098:34,184",Sratos,,,,,,role_unconfirmed,,no
+"har_in01:10212:14,24",Ivoka Skudi,,,,,,role_unconfirmed,,no
+"har_in01:50:16,86",Armor Dealer,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
+"har_in01:10162:17,74",Contraband Processor,,,,,,role_unconfirmed,,no
+"har_in01:67:19,86",Weapon Dealer,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
+"har_in01:10211:20,30",Wyatt Warp,,,,,,role_unconfirmed,,no
+"har_in01:74:24,69",Affable Lady,,,,,,role_unconfirmed,,no
+"har_in01:10234:30,84",Talisman Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
+"har_in01:633:32,77",Ammunition Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
+"har_in01:636:32,79",Ninja Tool Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
+"har_in01:634:32,81",Arrow Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
+"har_in01:10004:32,83",Mado Gear Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
+"har_in01:10084:34,81",Howard,,,,,,role_unconfirmed,,no
+"har_in01:68:34,84",Tool Dealer,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
+"har_in01:10157:78,25",Egring,,,,,,role_unconfirmed,,no
+"har_in01:695:81,30",Harold,,,,,,role_unconfirmed,,no
+"har_in01:10212:88,22",Ivoka Skudi,,,,,,role_unconfirmed,,no
+"har_in01:10213:89,26",Johnny James,,,,,,role_unconfirmed,,no
+"har_in01:10220:100,14",Vigilante,,,,,,role_unconfirmed,,no
 "harboro1:709:60,215",Karam Pucci,,,,,,role_unconfirmed,,no
 "harboro1:486:73,206",Walter Greenwald,,,,,,role_unconfirmed,,no
 "harboro1:633:74,259",Eloise McCurdy,,,,,,role_unconfirmed,,no
@@ -1296,116 +1137,6 @@
 "harboro1:884:357,152",Steel Vigilante,,,,,,role_unconfirmed,,no
 "harboro1:880:357,155",Steel Vigilante,,,,,,role_unconfirmed,,no
 "harboro1:886:357,163",Food Distributer,,,,,,role_unconfirmed,,no
-"hu_in01:70:14,11",Laura,,,,,,role_unconfirmed,,no
-"hu_in01:74:15,372",Cellette Lavit,,,,,,role_unconfirmed,,no
-"hu_in01:95:16,20",Ashe,,,,,,role_unconfirmed,,no
-"hu_in01:49:18,94",A Part-Timer,,,,,,role_unconfirmed,,no
-"hu_in01:86:18,167",Julian,,,,,,role_unconfirmed,,no
-"hu_in01:803:19,161",Alex,,,,,,role_unconfirmed,,no
-"hu_in01:898:23,311",Party Supplies Shop,,,,,,role_unconfirmed,,no
-"hu_in01:50:26,77",A Part-Timer,,,,,,role_unconfirmed,,no
-"hu_in01:10234:91,383",Talisman Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"hu_in01:636:93,383",Ninja Tool Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"hu_in01:86:94,313",Armor Dealer,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"hu_in01:898:94,390",Weapon Dealer,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"hu_in01:633:95,383",Ammunition Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"hu_in01:634:99,383",Arrow Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"hu_in01:86:100,390",Bow Dealer,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"hu_in01:10004:101,383",Mado Gear Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"hu_in01:86:111,386",Chris,,,,,,role_unconfirmed,,no
-"hu_in01:86:155,82",Julian,,,,,,role_unconfirmed,,no
-"hu_in01:803:158,84",Alex,,,,,,role_unconfirmed,,no
-"hu_in01:70:159,84",Laura,,,,,,role_unconfirmed,,no
-"hu_in01:95:162,85",Ashe,,,,,,role_unconfirmed,,no
-"hu_in01:79:205,204",Praying Nun,healer,蔡徐坤,popular_tag_match,NPC name,e4642e5edccd4d9ab61a69e82d4f8a14,role_casting_candidate,https://fish.audio/app/m/e4642e5edccd4d9ab61a69e82d4f8a14/,no
-"hu_in01:53:241,368",Tool Dealer,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"hu_in01:53:246,107",Inn Maid,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"hu_in01:91:252,370",Gemstone Bagger,craft,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"hu_in01:897:256,40",Herico,,,,,,role_unconfirmed,,no
-"hu_in01:486:267,5",Karian,,,,,,role_unconfirmed,,no
-"hu_in01:879:305,251",Vacant Looking Lady,,,,,,role_unconfirmed,,no
-"hu_in01:891:310,380",Girl,young,小智,named_catalog,NPC name,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"hu_in01:90:326,307",Siria,,,,,,role_unconfirmed,,no
-"hu_in01:995:361,103",Tone-deaf person,,,,,,role_unconfirmed,,no
-"hu_in01:793:365,170",Girl,young,安妮亞·佛傑,named_catalog,NPC name,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"hu_in01:892:377,106",Pub Granny,,,,,,role_unconfirmed,,no
-"hu_in01:105:381,304",Falcon Breeder,,,,,,role_unconfirmed,,no
-"hu_in01:732:382,382",Guild Receptionist,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"hu_in01:97:385,247",Postell Schuwell,,,,,,role_unconfirmed,,no
-"hu_in01:51:386,306",Falcon Flute Trader,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"hu_in01:727:386,373",Hunter Guildsman,,,,,,role_unconfirmed,,no
-"hu_in01:849:387,245",Allen Schuwell,,,,,,role_unconfirmed,,no
-"hugel:868:5,5",Monster Race Manager,,,,,,role_unconfirmed,,no
-"hugel:731:55,200",Bafhail,,,,,,role_unconfirmed,,no
-"hugel:709:56,104",Kurupe,,,,,,role_unconfirmed,,no
-"hugel:798:58,72",Eckar Ellebird,,,,,,role_unconfirmed,,no
-"hugel:798:62,69",Eckar Erenes,,,,,,role_unconfirmed,,no
-"hugel:889:68,99",Booboo the Cow,,,,,,role_unconfirmed,,no
-"hugel:879:70,137",Shede,,,,,,role_unconfirmed,,no
-"hugel:900:71,83",Wayne,,,,,,role_unconfirmed,,no
-"hugel:90:71,197",Lisa,,,,,,role_unconfirmed,,no
-"hugel:101:76,134",Neha,,,,,,role_unconfirmed,,no
-"hugel:495:76,165",Cat Paw Shrimp Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"hugel:892:77,167",Vegetable Gardener,craft,Mark Rober,named_catalog,NPC name,a72828717ffa4daea2de8e868955ab81,role_casting_candidate,https://fish.audio/app/m/a72828717ffa4daea2de8e868955ab81/,no
-"hugel:700:84,125",Layoma,,,,,,role_unconfirmed,,no
-"hugel:866:85,93",Mudie,,,,,,role_unconfirmed,,no
-"hugel:896:86,165",Kayplas,,,,,,role_unconfirmed,,no
-"hugel:86:87,139",Maewan,,,,,,role_unconfirmed,,no
-"hugel:874:88,168",Cool Event Corp. Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"hugel:896:91,158",Guild Warehouse Manager,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"hugel:729:93,153",Eden Teleport Officer,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"hugel:863:98,56",Hugel Guide Granny,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"hugel:866:100,103",Perfitz,,,,,,role_unconfirmed,,no
-"hugel:898:100,174",Strange Man,,,,,,role_unconfirmed,,no
-"hugel:109:102,130",Ledrion,,,,,,role_unconfirmed,,no
-"hugel:100:102,161",Erjan,,,,,,role_unconfirmed,,no
-"hugel:90:105,169",Vendor from Milk Ranch,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"hugel:706:107,67",Torpy,,,,,,role_unconfirmed,,no
-"hugel:90:126,151",Emily,,,,,,role_unconfirmed,,no
-"hugel:706:144,201",Lospii,,,,,,role_unconfirmed,,no
-"hugel:897:147,103",Ghenirhemin,,,,,,role_unconfirmed,,no
-"hugel:118:168,183",Bismarc,,,,,,role_unconfirmed,,no
-"hugel:892:169,112",Old Nikki,,,,,,role_unconfirmed,,no
-"hugel:86:169,139",Gatan,,,,,,role_unconfirmed,,no
-"hugel:897:175,115",Marius,,,,,,role_unconfirmed,,no
-"hugel:414:187,172",Guide Rich King,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"hugel:898:189,143",Young Man,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"hugel:892:191,172",Manainne,,,,,,role_unconfirmed,,no
-"hugel:50:196,164",El Schatt,,,,,,role_unconfirmed,,no
-"hugel:709:209,109",Boatman,,,,,,role_unconfirmed,,no
-"in_hunter:727:99,99",Hunter Info,,,,,,role_unconfirmed,,no
-"in_hunter:634:104,108",Arrow Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"in_moc_16:884:14,27",Assassin,,,,,,role_unconfirmed,,no
-"in_moc_16:55:19,33",Guildsman,,,,,,role_unconfirmed,,no
-"in_moc_16:880:22,20",Sepulchral Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"in_moc_16:885:23,27",Assassin,,,,,,role_unconfirmed,,no
-"in_moc_16:730:25,90",Guildsman,,,,,,role_unconfirmed,,no
-"in_moc_16:725:87,48",Barcardi,,,,,,role_unconfirmed,,no
-"in_moc_16:118:89,98",Thomas,,,,,,role_unconfirmed,,no
-"in_moc_16:106:149,80",Guildmaster,,,,,,role_unconfirmed,,no
-"in_moc_16:55:156,75",[Gayle Maroubitz],,,,,,role_unconfirmed,,no
-"in_moc_16:118:156,77",[Thomas],,,,,,role_unconfirmed,,no
-"in_moc_16:118:156,79",[Beholder],,,,,,role_unconfirmed,,no
-"in_moc_16:725:156,81",[Barcardi],,,,,,role_unconfirmed,,no
-"in_moc_16:106:156,83",[The Anonymous One],,,,,,role_unconfirmed,,no
-"in_moc_16:730:156,85",[Khai],,,,,,role_unconfirmed,,no
-"in_moc_16:55:156,87",[Huey],,,,,,role_unconfirmed,,no
-"in_moc_16:55:186,81",Master Assist,,,,,,role_unconfirmed,,no
-"in_orcs01:1023:31,93",Orc Warrior,,,,,,role_unconfirmed,,no
-"in_orcs01:803:38,175",Eden Member Hooksha,,,,,,role_unconfirmed,,no
-"in_orcs01:1273:119,106",Orc Lady,,,,,,role_unconfirmed,,no
-"in_orcs01:1087:162,33",Orc Hero,,,,,,role_unconfirmed,,no
-"itemmall:831:14,50",Equipment Reform PR Agent,,,,,,role_unconfirmed,,no
-"itemmall:91:19,74",Stylist,craft,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"itemmall:899:21,45",Exit Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"itemmall:898:24,74",Blacksmith Brock,craft,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"itemmall:826:24,77",Blacksmith Basta,craft,Mark Rober,named_catalog,NPC name,a72828717ffa4daea2de8e868955ab81,role_casting_candidate,https://fish.audio/app/m/a72828717ffa4daea2de8e868955ab81/,no
-"itemmall:826:27,77",Mighty Hammer,villager,派蒙,named_catalog,Native sprite constant,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"itemmall:63:29,71",Devil Enchant Master,,,,,,role_unconfirmed,,no
-"itemmall:726:31,76",Shadow Blacksmith,craft,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"itemmall:64:35,75",Mergician,,,,,,role_unconfirmed,,no
-"itemmall:495:41,53",Cat Hand Salesman Macaroon,,,,,,role_unconfirmed,,no
-"itemmall:495:41,55",Cat Hand Salesman Tunkarom,,,,,,role_unconfirmed,,no
 "izlude:10050:1,1",Shorty,,,,,,role_unconfirmed,,no
 "izlude:734:47,170",Mercenary Manager,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
 "izlude:893:55,170",Mercenary Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
@@ -1466,230 +1197,6 @@
 "izlude:873:198,213",Captain Carocc,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
 "izlude:90:202,75",Airship Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
 "izlude:893:245,250",Mercenary Switch,,,,,,role_unconfirmed,,no
-"izlude_a:734:47,170",Mercenary Manager,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"izlude_a:98:55,159",Cebalis,,,,,,role_unconfirmed,,no
-"izlude_a:893:55,170",Mercenary Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"izlude_a:85:57,159",Red,,,,,,role_unconfirmed,,no
-"izlude_a:90:71,92",Bonne,,,,,,role_unconfirmed,,no
-"izlude_a:84:85,103",Dega,,,,,,role_unconfirmed,,no
-"izlude_a:740:93,143",Manufacturing Maniac,,,,,,role_unconfirmed,,no
-"izlude_a:979:95,146",Mom,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"izlude_a:545:96,125",Enchanter Mounds,,,,,,role_unconfirmed,,no
-"izlude_a:882:97,138",Romantic Female,,,,,,role_unconfirmed,,no
-"izlude_a:538:97,144",Etinifni,,,,,,role_unconfirmed,,no
-"izlude_a:54:97,147",Dad,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_a:881:99,138",Romantic Male,,,,,,role_unconfirmed,,no
-"izlude_a:71:102,150",Wedding Secretary,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_a:100:102,171",Promotional Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_a:546:108,139",Enchanter Almond J,,,,,,role_unconfirmed,,no
-"izlude_a:894:115,181",Shop Helper,,,,,,role_unconfirmed,,no
-"izlude_a:495:117,165",Cat Paw Shrimp Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"izlude_a:105:120,207",Information Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_a:64:122,105",Channel Warp Official,,,,,,role_unconfirmed,,no
-"izlude_a:903:122,207",Criatura Academy Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_a:53:124,165",Fruit Gardener,craft,Mark Rober,named_catalog,NPC name,a72828717ffa4daea2de8e868955ab81,role_casting_candidate,https://fish.audio/app/m/a72828717ffa4daea2de8e868955ab81/,no
-"izlude_a:92:125,175",Smile Assistance,,,,,,role_unconfirmed,,no
-"izlude_a:124:127,175",Hypnotist,,,,,,role_unconfirmed,,no
-"izlude_a:117:128,148",Kafra Employee,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_a:90:128,158",Vendor from Milk Ranch,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"izlude_a:105:129,175",Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_a:729:131,148",Eden Teleport Officer,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_a:105:133,113",Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_a:888:136,94",Mailbox,,,,object name or sprite,,non_dialogue_object,,no
-"izlude_a:700:138,163",Point Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"izlude_a:97:140,186",Kylick,,,,,,role_unconfirmed,,no
-"izlude_a:639:140,249",Academy Student,,,,,,role_unconfirmed,,no
-"izlude_a:887:140,260",Instructor Argos,,,,,,role_unconfirmed,,no
-"izlude_a:1078:141,251",Cultivated Red Plant,,,,,,role_unconfirmed,,no
-"izlude_a:703:143,205",Talkative Kid,young,小智,named_catalog,NPC name,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"izlude_a:86:145,122",Tadde,,,,,,role_unconfirmed,,no
-"izlude_a:706:146,205",Talkative Adventurer,young,安妮亞·佛傑,named_catalog,Native sprite constant,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"izlude_a:726:147,131",Repairing Blacksmith,craft,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"izlude_a:881:148,122",Refining Maniac,,,,,,role_unconfirmed,,no
-"izlude_a:406:153,121",Refining Machine Wagjak,,,,,,role_unconfirmed,,no
-"izlude_a:84:153,126",Refinery Owner Han,,,,,,role_unconfirmed,,no
-"izlude_a:84:155,132",Locas,,,,,,role_unconfirmed,,no
-"izlude_a:86:158,130",Repair Man,,,,,,role_unconfirmed,,no
-"izlude_a:54:160,186",Butcher,craft,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"izlude_a:105:165,156",Soldier,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"izlude_a:853:172,73",Scamp,,,,,,role_unconfirmed,,no
-"izlude_a:91:172,215",Charfri,,,,,,role_unconfirmed,,no
-"izlude_a:124:174,164",Cuskoal,host,派蒙,named_catalog,Native sprite constant,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_a:49:179,219",Edgar,,,,,,role_unconfirmed,,no
-"izlude_a:71:180,224",Honeymoon Helper,,,,,,role_unconfirmed,,no
-"izlude_a:554:182,218",Odgnalam,,,,,,role_unconfirmed,,no
-"izlude_a:495:195,213",Con-Chliina Crewman,,,,,,role_unconfirmed,,no
-"izlude_a:100:197,205",Sailor,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"izlude_a:873:198,213",Captain Carocc,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"izlude_a:90:202,75",Airship Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_b:734:47,170",Mercenary Manager,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"izlude_b:98:55,159",Cebalis,,,,,,role_unconfirmed,,no
-"izlude_b:893:55,170",Mercenary Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"izlude_b:85:57,159",Red,,,,,,role_unconfirmed,,no
-"izlude_b:90:71,92",Bonne,,,,,,role_unconfirmed,,no
-"izlude_b:84:85,103",Dega,,,,,,role_unconfirmed,,no
-"izlude_b:740:93,143",Manufacturing Maniac,,,,,,role_unconfirmed,,no
-"izlude_b:979:95,146",Mom,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_b:545:96,125",Enchanter Mounds,,,,,,role_unconfirmed,,no
-"izlude_b:882:97,138",Romantic Female,,,,,,role_unconfirmed,,no
-"izlude_b:538:97,144",Etinifni,,,,,,role_unconfirmed,,no
-"izlude_b:54:97,147",Dad,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"izlude_b:881:99,138",Romantic Male,,,,,,role_unconfirmed,,no
-"izlude_b:71:102,150",Wedding Secretary,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_b:100:102,171",Promotional Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_b:546:108,139",Enchanter Almond J,,,,,,role_unconfirmed,,no
-"izlude_b:894:115,181",Shop Helper,,,,,,role_unconfirmed,,no
-"izlude_b:495:117,165",Cat Paw Shrimp Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"izlude_b:105:120,207",Information Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_b:64:122,105",Channel Warp Official,,,,,,role_unconfirmed,,no
-"izlude_b:903:122,207",Criatura Academy Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_b:53:124,165",Fruit Gardener,craft,Tony Stark,named_catalog,NPC name,b11cbcf305ad47e5b6035cf80da69491,role_casting_candidate,https://fish.audio/app/m/b11cbcf305ad47e5b6035cf80da69491/,no
-"izlude_b:92:125,175",Smile Assistance,,,,,,role_unconfirmed,,no
-"izlude_b:124:127,175",Hypnotist,,,,,,role_unconfirmed,,no
-"izlude_b:117:128,148",Kafra Employee,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_b:90:128,158",Vendor from Milk Ranch,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"izlude_b:105:129,175",Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_b:729:131,148",Eden Teleport Officer,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_b:105:133,113",Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_b:888:136,94",Mailbox,,,,object name or sprite,,non_dialogue_object,,no
-"izlude_b:700:138,163",Point Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"izlude_b:97:140,186",Kylick,,,,,,role_unconfirmed,,no
-"izlude_b:639:140,249",Academy Student,,,,,,role_unconfirmed,,no
-"izlude_b:887:140,260",Instructor Argos,,,,,,role_unconfirmed,,no
-"izlude_b:1078:141,251",Cultivated Red Plant,,,,,,role_unconfirmed,,no
-"izlude_b:703:143,205",Talkative Kid,young,安妮亞·佛傑,named_catalog,NPC name,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"izlude_b:86:145,122",Tadde,,,,,,role_unconfirmed,,no
-"izlude_b:706:146,205",Talkative Adventurer,young,派蒙,named_catalog,Native sprite constant,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_b:726:147,131",Repairing Blacksmith,craft,Mark Rober,named_catalog,NPC name,a72828717ffa4daea2de8e868955ab81,role_casting_candidate,https://fish.audio/app/m/a72828717ffa4daea2de8e868955ab81/,no
-"izlude_b:881:148,122",Refining Maniac,,,,,,role_unconfirmed,,no
-"izlude_b:406:153,121",Refining Machine Wagjak,,,,,,role_unconfirmed,,no
-"izlude_b:84:153,126",Refinery Owner Han,,,,,,role_unconfirmed,,no
-"izlude_b:84:155,132",Locas,,,,,,role_unconfirmed,,no
-"izlude_b:86:158,130",Repair Man,,,,,,role_unconfirmed,,no
-"izlude_b:54:160,186",Butcher,craft,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"izlude_b:105:165,156",Soldier,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"izlude_b:853:172,73",Scamp,,,,,,role_unconfirmed,,no
-"izlude_b:91:172,215",Charfri,,,,,,role_unconfirmed,,no
-"izlude_b:124:174,164",Cuskoal,host,派蒙,named_catalog,Native sprite constant,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_b:49:179,219",Edgar,,,,,,role_unconfirmed,,no
-"izlude_b:71:180,224",Honeymoon Helper,,,,,,role_unconfirmed,,no
-"izlude_b:554:182,218",Odgnalam,,,,,,role_unconfirmed,,no
-"izlude_b:495:195,213",Con-Chliina Crewman,,,,,,role_unconfirmed,,no
-"izlude_b:100:197,205",Sailor,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_b:873:198,213",Captain Carocc,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"izlude_b:90:202,75",Airship Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_c:734:47,170",Mercenary Manager,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"izlude_c:98:55,159",Cebalis,,,,,,role_unconfirmed,,no
-"izlude_c:893:55,170",Mercenary Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"izlude_c:85:57,159",Red,,,,,,role_unconfirmed,,no
-"izlude_c:90:71,92",Bonne,,,,,,role_unconfirmed,,no
-"izlude_c:84:85,103",Dega,,,,,,role_unconfirmed,,no
-"izlude_c:740:93,143",Manufacturing Maniac,,,,,,role_unconfirmed,,no
-"izlude_c:979:95,146",Mom,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"izlude_c:545:96,125",Enchanter Mounds,,,,,,role_unconfirmed,,no
-"izlude_c:882:97,138",Romantic Female,,,,,,role_unconfirmed,,no
-"izlude_c:538:97,144",Etinifni,,,,,,role_unconfirmed,,no
-"izlude_c:54:97,147",Dad,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_c:881:99,138",Romantic Male,,,,,,role_unconfirmed,,no
-"izlude_c:71:102,150",Wedding Secretary,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_c:100:102,171",Promotional Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_c:546:108,139",Enchanter Almond J,,,,,,role_unconfirmed,,no
-"izlude_c:894:115,181",Shop Helper,,,,,,role_unconfirmed,,no
-"izlude_c:495:117,165",Cat Paw Shrimp Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"izlude_c:105:120,207",Information Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_c:64:122,105",Channel Warp Official,,,,,,role_unconfirmed,,no
-"izlude_c:903:122,207",Criatura Academy Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_c:53:124,165",Fruit Gardener,craft,Mark Rober,named_catalog,NPC name,a72828717ffa4daea2de8e868955ab81,role_casting_candidate,https://fish.audio/app/m/a72828717ffa4daea2de8e868955ab81/,no
-"izlude_c:92:125,175",Smile Assistance,,,,,,role_unconfirmed,,no
-"izlude_c:124:127,175",Hypnotist,,,,,,role_unconfirmed,,no
-"izlude_c:117:128,148",Kafra Employee,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_c:90:128,158",Vendor from Milk Ranch,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"izlude_c:105:129,175",Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_c:729:131,148",Eden Teleport Officer,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_c:105:133,113",Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_c:888:136,94",Mailbox,,,,object name or sprite,,non_dialogue_object,,no
-"izlude_c:700:138,163",Point Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"izlude_c:97:140,186",Kylick,,,,,,role_unconfirmed,,no
-"izlude_c:639:140,249",Academy Student,,,,,,role_unconfirmed,,no
-"izlude_c:887:140,260",Instructor Argos,,,,,,role_unconfirmed,,no
-"izlude_c:1078:141,251",Cultivated Red Plant,,,,,,role_unconfirmed,,no
-"izlude_c:703:143,205",Talkative Kid,young,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_c:86:145,122",Tadde,,,,,,role_unconfirmed,,no
-"izlude_c:706:146,205",Talkative Adventurer,young,小智,named_catalog,Native sprite constant,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"izlude_c:726:147,131",Repairing Blacksmith,craft,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"izlude_c:881:148,122",Refining Maniac,,,,,,role_unconfirmed,,no
-"izlude_c:406:153,121",Refining Machine Wagjak,,,,,,role_unconfirmed,,no
-"izlude_c:84:153,126",Refinery Owner Han,,,,,,role_unconfirmed,,no
-"izlude_c:84:155,132",Locas,,,,,,role_unconfirmed,,no
-"izlude_c:86:158,130",Repair Man,,,,,,role_unconfirmed,,no
-"izlude_c:54:160,186",Butcher,craft,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"izlude_c:105:165,156",Soldier,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"izlude_c:853:172,73",Scamp,,,,,,role_unconfirmed,,no
-"izlude_c:91:172,215",Charfri,,,,,,role_unconfirmed,,no
-"izlude_c:124:174,164",Cuskoal,host,派蒙,named_catalog,Native sprite constant,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_c:49:179,219",Edgar,,,,,,role_unconfirmed,,no
-"izlude_c:71:180,224",Honeymoon Helper,,,,,,role_unconfirmed,,no
-"izlude_c:554:182,218",Odgnalam,,,,,,role_unconfirmed,,no
-"izlude_c:495:195,213",Con-Chliina Crewman,,,,,,role_unconfirmed,,no
-"izlude_c:100:197,205",Sailor,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"izlude_c:873:198,213",Captain Carocc,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"izlude_c:90:202,75",Airship Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_d:734:47,170",Mercenary Manager,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"izlude_d:98:55,159",Cebalis,,,,,,role_unconfirmed,,no
-"izlude_d:893:55,170",Mercenary Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"izlude_d:85:57,159",Red,,,,,,role_unconfirmed,,no
-"izlude_d:90:71,92",Bonne,,,,,,role_unconfirmed,,no
-"izlude_d:84:85,103",Dega,,,,,,role_unconfirmed,,no
-"izlude_d:740:93,143",Manufacturing Maniac,,,,,,role_unconfirmed,,no
-"izlude_d:979:95,146",Mom,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_d:545:96,125",Enchanter Mounds,,,,,,role_unconfirmed,,no
-"izlude_d:882:97,138",Romantic Female,,,,,,role_unconfirmed,,no
-"izlude_d:538:97,144",Etinifni,,,,,,role_unconfirmed,,no
-"izlude_d:54:97,147",Dad,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"izlude_d:881:99,138",Romantic Male,,,,,,role_unconfirmed,,no
-"izlude_d:71:102,150",Wedding Secretary,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_d:100:102,171",Promotional Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_d:546:108,139",Enchanter Almond J,,,,,,role_unconfirmed,,no
-"izlude_d:894:115,181",Shop Helper,,,,,,role_unconfirmed,,no
-"izlude_d:495:117,165",Cat Paw Shrimp Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"izlude_d:105:120,207",Information Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_d:64:122,105",Channel Warp Official,,,,,,role_unconfirmed,,no
-"izlude_d:903:122,207",Criatura Academy Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_d:53:124,165",Fruit Gardener,craft,Tony Stark,named_catalog,NPC name,b11cbcf305ad47e5b6035cf80da69491,role_casting_candidate,https://fish.audio/app/m/b11cbcf305ad47e5b6035cf80da69491/,no
-"izlude_d:92:125,175",Smile Assistance,,,,,,role_unconfirmed,,no
-"izlude_d:124:127,175",Hypnotist,,,,,,role_unconfirmed,,no
-"izlude_d:117:128,148",Kafra Employee,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_d:90:128,158",Vendor from Milk Ranch,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"izlude_d:105:129,175",Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_d:729:131,148",Eden Teleport Officer,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_d:105:133,113",Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_d:888:136,94",Mailbox,,,,object name or sprite,,non_dialogue_object,,no
-"izlude_d:700:138,163",Point Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"izlude_d:97:140,186",Kylick,,,,,,role_unconfirmed,,no
-"izlude_d:639:140,249",Academy Student,,,,,,role_unconfirmed,,no
-"izlude_d:887:140,260",Instructor Argos,,,,,,role_unconfirmed,,no
-"izlude_d:1078:141,251",Cultivated Red Plant,,,,,,role_unconfirmed,,no
-"izlude_d:703:143,205",Talkative Kid,young,小智,named_catalog,NPC name,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"izlude_d:86:145,122",Tadde,,,,,,role_unconfirmed,,no
-"izlude_d:706:146,205",Talkative Adventurer,young,安妮亞·佛傑,named_catalog,Native sprite constant,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"izlude_d:726:147,131",Repairing Blacksmith,craft,Tony Stark,named_catalog,NPC name,b11cbcf305ad47e5b6035cf80da69491,role_casting_candidate,https://fish.audio/app/m/b11cbcf305ad47e5b6035cf80da69491/,no
-"izlude_d:881:148,122",Refining Maniac,,,,,,role_unconfirmed,,no
-"izlude_d:406:153,121",Refining Machine Wagjak,,,,,,role_unconfirmed,,no
-"izlude_d:84:153,126",Refinery Owner Han,,,,,,role_unconfirmed,,no
-"izlude_d:84:155,132",Locas,,,,,,role_unconfirmed,,no
-"izlude_d:86:158,130",Repair Man,,,,,,role_unconfirmed,,no
-"izlude_d:54:160,186",Butcher,craft,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"izlude_d:105:165,156",Soldier,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"izlude_d:853:172,73",Scamp,,,,,,role_unconfirmed,,no
-"izlude_d:91:172,215",Charfri,,,,,,role_unconfirmed,,no
-"izlude_d:124:174,164",Cuskoal,host,派蒙,named_catalog,Native sprite constant,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_d:49:179,219",Edgar,,,,,,role_unconfirmed,,no
-"izlude_d:71:180,224",Honeymoon Helper,,,,,,role_unconfirmed,,no
-"izlude_d:554:182,218",Odgnalam,,,,,,role_unconfirmed,,no
-"izlude_d:495:195,213",Con-Chliina Crewman,,,,,,role_unconfirmed,,no
-"izlude_d:100:197,205",Sailor,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"izlude_d:873:198,213",Captain Carocc,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"izlude_d:90:202,75",Airship Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
 "izlude_in:125:55,105",Monster Tamer,,,,,,role_unconfirmed,,no
 "izlude_in:83:55,110",Gemstone Bagger,craft,Mark Rober,named_catalog,NPC name,a72828717ffa4daea2de8e868955ab81,role_casting_candidate,https://fish.audio/app/m/a72828717ffa4daea2de8e868955ab81/,no
 "izlude_in:878:57,92",Dorian,,,,,,role_unconfirmed,,no
@@ -1712,74 +1219,6 @@
 "izlude_in:98:118,175",Knight De Thomas,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
 "izlude_in:65:125,164",Aaron,,,,,,role_unconfirmed,,no
 "izlude_in:102:173,88",Nain,,,,,,role_unconfirmed,,no
-"lasagna:10166:77,263",Tali,,,,,,role_unconfirmed,,no
-"lasagna:10167:85,93",Shaman meow,,,,,,role_unconfirmed,,no
-"lasagna:555:131,245",The diligent second son,,,,,,role_unconfirmed,,no
-"lasagna:10164:131,250",The brave third,,,,,,role_unconfirmed,,no
-"lasagna:10166:134,113",Stylist,craft,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"lasagna:561:139,299",Captain of Anchovy Fish,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"lasagna:546:140,245",The sensitive-minded ela,,,,,,role_unconfirmed,,no
-"lasagna:10165:140,250",The skittish fourth,,,,,,role_unconfirmed,,no
-"lasagna:10163:165,125",Tool Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"lasagna:495:166,117",Cat Paw Shrimp Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"lasagna:10167:168,125",Kid,young,安妮亞·佛傑,named_catalog,NPC name,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"lasagna:849:171,105",Emergency Patient,,,,,,role_unconfirmed,,no
-"lasagna:10162:174,160",Vigilante Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"lasagna:125:179,176",Pet Groomer,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"lasagna:560:180,230",Youngster meow,,,,,,role_unconfirmed,,no
-"lasagna:422:184,234",Youngster meow,,,,,,role_unconfirmed,,no
-"lasagna:10167:186,231",Youngster meow,,,,,,role_unconfirmed,,no
-"lasagna:559:190,239",Youngster meow,,,,,,role_unconfirmed,,no
-"lasagna:554:192,245",Youngster meow,,,,,,role_unconfirmed,,no
-"lasagna:586:195,235",Cute Baby,,,,,,role_unconfirmed,,no
-"lasagna:560:200,278",Recruiter,,,,,,role_unconfirmed,,no
-"lasagna:10165:202,276",Gomae,,,,,,role_unconfirmed,,no
-"lasagna:10162:202,291",Vigilante Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"lasagna:495:205,325",Eggling,,,,,,role_unconfirmed,,no
-"lasagna:495:208,188",Cat Paw Service,,,,,,role_unconfirmed,,no
-"lasagna:10167:209,301",Mustachi,,,,,,role_unconfirmed,,no
-"lasagna:559:211,186",Boarding Attendant,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"lasagna:544:217,192",Kittie,,,,,,role_unconfirmed,,no
-"lasagna:546:219,178",Kittie,,,,,,role_unconfirmed,,no
-"lasagna:422:220,172",Master of Property,,,,,,role_unconfirmed,,no
-"lasagna:559:220,190",Customer,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"lasagna:495:220,194",Serious Doram,,,,,,role_unconfirmed,,no
-"lasagna:545:221,175",Smart Doram,,,,,,role_unconfirmed,,no
-"lasagna:549:222,123",Hypnotist,,,,,,role_unconfirmed,,no
-"lasagna:548:222,187",Chef,craft,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"lasagna:10164:224,126",Healer Haru,healer,蔡徐坤,popular_tag_match,NPC name,e4642e5edccd4d9ab61a69e82d4f8a14,role_casting_candidate,https://fish.audio/app/m/e4642e5edccd4d9ab61a69e82d4f8a14/,no
-"lasagna:555:225,174",Doram On The Journey,,,,,,role_unconfirmed,,no
-"lasagna:421:225,290",Workshop Manager,,,,,,role_unconfirmed,,no
-"lasagna:548:226,181",Kalu,,,,,,role_unconfirmed,,no
-"lasagna:10166:226,196",Aram,,,,,,role_unconfirmed,,no
-"lasagna:544:227,187",Vongolo,,,,,,role_unconfirmed,,no
-"lasagna:10163:228,193",Porto,,,,,,role_unconfirmed,,no
-"lasagna:10164:229,197",Tos,,,,,,role_unconfirmed,,no
-"lasagna:560:230,192",Perky Doram,,,,,,role_unconfirmed,,no
-"lasagna:559:232,181",Linguina,,,,,,role_unconfirmed,,no
-"lasagna:545:232,187",Fettuccina,,,,,,role_unconfirmed,,no
-"lasagna:561:233,174",Boozer,,,,,,role_unconfirmed,,no
-"lasagna:10155:233,197",Vigilante Olio,,,,,,role_unconfirmed,,no
-"lasagna:10164:235,178",Goon meow,,,,,,role_unconfirmed,,no
-"lasagna:10157:235,193",Customer,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"lasagna:10152:235,198",Chief Peperoncino,,,,,,role_unconfirmed,,no
-"lasagna:561:236,173",Boozer,,,,,,role_unconfirmed,,no
-"lasagna:10163:236,179",Meow goon,,,,,,role_unconfirmed,,no
-"lasagna:544:244,231",Crewman of Anchovy Fish,,,,,,role_unconfirmed,,no
-"lasagna:10050:246,103",Gopara,,,,,,role_unconfirmed,,no
-"lasagna:10049:247,101",Daldal,,,,,,role_unconfirmed,,no
-"lasagna:10151:248,105",Legalas,,,,,,role_unconfirmed,,no
-"lasagna:546:260,134",Rasmus,,,,,,role_unconfirmed,,no
-"lasagna:554:263,156",Grandma,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"lasagna:10162:298,84",Vigilante,,,,,,role_unconfirmed,,no
-"lhz_airport:90:126,43",Airship Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"lhz_airport:90:126,51",Arrival Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"lhz_airport:90:143,43",Airport Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"lhz_airport:90:143,49",Arrival Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"lhz_airport:90:158,43",Airship Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"lhz_airport:90:158,50",Arrival Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"lhz_airport:10116:187,40",Skia,,,,,,role_unconfirmed,,no
-"lhz_airport:10118:189,39",Crux,,,,,,role_unconfirmed,,no
 "lhz_in02:877:16,205",Poison Herb Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
 "lhz_in02:91:17,220",Vegetable Gardener,craft,Tony Stark,named_catalog,NPC name,b11cbcf305ad47e5b6035cf80da69491,role_casting_candidate,https://fish.audio/app/m/b11cbcf305ad47e5b6035cf80da69491/,no
 "lhz_in02:851:19,274",Maintenance Guy,,,,,,role_unconfirmed,,no
@@ -2085,124 +1524,6 @@
 "ma_in01:10004:71,21",Mado Gear Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
 "ma_in01:536:73,22",Weapon Dealer,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
 "ma_in01:1761:125,107",Ghost Diwata,,,,,,role_unconfirmed,,no
-"mal_in01:403:15,16",Fallen Angel,,,,,,role_unconfirmed,,no
-"mal_in01:555:19,213",Waiting Cat,,,,,,role_unconfirmed,,no
-"mal_in01:614:20,107",Lace La Zard,,,,,,role_unconfirmed,,no
-"mal_in01:561:20,124",Designer Heidam,,,,,,role_unconfirmed,,no
-"mal_in01:505:22,113",Aver De Dosh,,,,,,role_unconfirmed,,no
-"mal_in01:560:30,222",Interview Cat,,,,,,role_unconfirmed,,no
-"mal_in01:549:31,210",Cat Gamers Director,,,,,,role_unconfirmed,,no
-"mal_in01:544:86,222",Paa,,,,,,role_unconfirmed,,no
-"mal_in01:544:91,216",Ser,,,,,,role_unconfirmed,,no
-"mal_in01:422:91,222",Kuka,,,,,,role_unconfirmed,,no
-"mal_in01:547:114,169",Rican,,,,,,role_unconfirmed,,no
-"mal_in01:563:116,168",Dry Machine,,,,,,role_unconfirmed,,no
-"mal_in01:546:133,214",Leader,,,,,,role_unconfirmed,,no
-"mal_in01:422:134,221",KungKung,,,,,,role_unconfirmed,,no
-"mal_in01:554:136,212",YongYong,,,,,,role_unconfirmed,,no
-"mal_in01:421:136,213",Libs,,,,,,role_unconfirmed,,no
-"mal_in01:876:136,214",Debong,,,,,,role_unconfirmed,,no
-"mal_in01:559:136,215",Row,,,,,,role_unconfirmed,,no
-"mal_in01:553:136,216",Seichi,,,,,,role_unconfirmed,,no
-"mal_in01:890:155,222",Uneet,,,,,,role_unconfirmed,,no
-"mal_in01:545:160,34","Missing, the Cleaner",,,,,,role_unconfirmed,,no
-"mal_in01:544:172,26",Madeca,,,,,,role_unconfirmed,,no
-"mal_in01:561:172,28",Albo,,,,,,role_unconfirmed,,no
-"mal_in02:556:22,62",Tomas,,,,,,role_unconfirmed,,no
-"mal_in02:495:28,56",Samuel,,,,,,role_unconfirmed,,no
-"mal_in02:544:76,63",Cleanyang,,,,,,role_unconfirmed,,no
-"mal_in02:544:102,94",Cleaning Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"mal_in02:545:109,62",Picky Crew,,,,,,role_unconfirmed,,no
-"mal_in02:561:132,95",Scary Crew,,,,,,role_unconfirmed,,no
-"mal_in02:505:134,31",Investment Cat Helper,,,,,,role_unconfirmed,,no
-"mal_in02:553:140,94",Bob,,,,,,role_unconfirmed,,no
-"mal_in02:555:166,74",Neat Crew,,,,,,role_unconfirmed,,no
-"mal_in02:549:174,64",Linguist Devore,,,,,,role_unconfirmed,,no
-"mal_in02:546:177,58",Koon,,,,,,role_unconfirmed,,no
-"mal_in02:422:178,66",Scottfold,,,,,,role_unconfirmed,,no
-"mal_in02:559:179,57",Geologist Mali,,,,,,role_unconfirmed,,no
-"mal_in02:545:181,55",Brie,,,,,,role_unconfirmed,,no
-"mal_in02:421:182,61",President of Meeting,,,,,,role_unconfirmed,,no
-"mal_in02:547:184,72",Gozangee,,,,,,role_unconfirmed,,no
-"mal_in02:548:187,58",Chef Nyas,craft,Mark Rober,named_catalog,NPC name,a72828717ffa4daea2de8e868955ab81,role_casting_candidate,https://fish.audio/app/m/a72828717ffa4daea2de8e868955ab81/,no
-"malangdo:543:3,1",Guidance for quest,,,,,,role_unconfirmed,,no
-"malangdo:550:114,157",Crack,,,,object name or sprite,,non_dialogue_object,,no
-"malangdo:557:116,196",Suspicious Sand Pile,,,,object name or sprite,,non_dialogue_object,,no
-"malangdo:10031:124,152",Mysterious Cookie Shop,,,,,,role_unconfirmed,,no
-"malangdo:545:125,147",Patrol Leader,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"malangdo:547:127,111",Strange Cat,,,,,,role_unconfirmed,,no
-"malangdo:545:129,146",Crime Prevention Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"malangdo:557:133,134",Strange Pile of Sand,,,,,,role_unconfirmed,,no
-"malangdo:550:134,150",Crack,,,,object name or sprite,,non_dialogue_object,,no
-"malangdo:557:136,122",Suspicious Sand Pile,,,,object name or sprite,,non_dialogue_object,,no
-"malangdo:549:137,200",Pipielle,,,,,,role_unconfirmed,,no
-"malangdo:550:137,239",Crack,,,,object name or sprite,,non_dialogue_object,,no
-"malangdo:557:142,120",Suspicious Sand Pile,,,,object name or sprite,,non_dialogue_object,,no
-"malangdo:554:147,117",Innkeeper,,,,,,role_unconfirmed,,no
-"malangdo:485:149,120",Wanderer,,,,,,role_unconfirmed,,no
-"malangdo:495:150,135",Roving Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"malangdo:557:150,195",Suspicious Sand Pile,,,,object name or sprite,,non_dialogue_object,,no
-"malangdo:479:151,120",Minstrel,performer,初音未來,named_catalog,NPC name,6717a74323274cb296ea9a0da654c977,role_casting_candidate,https://fish.audio/app/m/6717a74323274cb296ea9a0da654c977/,no
-"malangdo:557:152,143",Suspicious Sand Pile,,,,object name or sprite,,non_dialogue_object,,no
-"malangdo:876:161,197",Eryu,,,,,,role_unconfirmed,,no
-"malangdo:495:162,146",Wandering Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"malangdo:550:162,183",Crack,,,,object name or sprite,,non_dialogue_object,,no
-"malangdo:853:164,203",Cat Trainer,,,,,,role_unconfirmed,,no
-"malangdo:561:165,223",Expert Cat,,,,,,role_unconfirmed,,no
-"malangdo:543:171,163",Awfully Suspious Dealer,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"malangdo:560:172,178",Cat Detective,,,,,,role_unconfirmed,,no
-"malangdo:496:173,145",Stinky Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"malangdo:559:173,177",Friend of Detective,,,,,,role_unconfirmed,,no
-"malangdo:550:173,199",Crack,,,,object name or sprite,,non_dialogue_object,,no
-"malangdo:549:175,145",Can Agency Guard,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"malangdo:561:175,206",Gobonge,,,,,,role_unconfirmed,,no
-"malangdo:544:176,165",Deckhand Bubi,,,,,,role_unconfirmed,,no
-"malangdo:547:177,202",Gonanee,,,,,,role_unconfirmed,,no
-"malangdo:557:178,145",Suspicious Sand Pile,,,,object name or sprite,,non_dialogue_object,,no
-"malangdo:547:180,202",Gobyungee,,,,,,role_unconfirmed,,no
-"malangdo:560:181,119",Eff,,,,,,role_unconfirmed,,no
-"malangdo:547:181,205",Gobulee,,,,,,role_unconfirmed,,no
-"malangdo:547:183,202",Godoree,,,,,,role_unconfirmed,,no
-"malangdo:560:184,139",Storekeeper,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"malangdo:547:186,201",Gosigee,,,,,,role_unconfirmed,,no
-"malangdo:546:190,167",Portali,,,,,,role_unconfirmed,,no
-"malangdo:557:191,223",Suspicious Sand Pile,,,,object name or sprite,,non_dialogue_object,,no
-"malangdo:546:197,120",A Foolish Cat,,,,,,role_unconfirmed,,no
-"malangdo:557:197,237",Strange Pile of Sand,,,,,,role_unconfirmed,,no
-"malangdo:543:203,116",Suspious Dealer,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"malangdo:543:205,116",Very Suspious Dealer,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"malangdo:559:208,166",Richard,,,,,,role_unconfirmed,,no
-"malangdo:557:208,174",Suspicious Sand Pile,,,,object name or sprite,,non_dialogue_object,,no
-"malangdo:560:211,203",[Meow Team] Charo,,,,,,role_unconfirmed,,no
-"malangdo:555:213,167",Mayomayo,,,,,,role_unconfirmed,,no
-"malangdo:700:214,163",Point Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"malangdo:559:214,204",[Meow Team] Rosy,,,,,,role_unconfirmed,,no
-"malangdo:564:215,119",Thanks Ticket Machine,,,,,,role_unconfirmed,,no
-"malangdo:553:215,166",Jeremy,,,,,,role_unconfirmed,,no
-"malangdo:553:215,201",[Meow Team] Roku,,,,,,role_unconfirmed,,no
-"malangdo:558:216,168",Cat Trainer,,,,,,role_unconfirmed,,no
-"malangdo:550:217,109",Crack,,,,object name or sprite,,non_dialogue_object,,no
-"malangdo:495:218,81",Con-Chliina Crewman,,,,,,role_unconfirmed,,no
-"malangdo:546:218,101",Malangdo Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"malangdo:545:218,123",Namis,,,,,,role_unconfirmed,,no
-"malangdo:857:218,126",Cat Paw Merchants Notice,,,,,,role_unconfirmed,,no
-"malangdo:562:218,165",Special Vending Machine,,,,object name or sprite,,non_dialogue_object,,no
-"malangdo:545:219,86",Kong,,,,,,role_unconfirmed,,no
-"malangdo:564:220,167",Coin Exchanger CX-1,,,,,,role_unconfirmed,,no
-"malangdo:557:221,139",Suspicious Sand Pile,,,,object name or sprite,,non_dialogue_object,,no
-"malangdo:550:221,155",Crack,,,,object name or sprite,,non_dialogue_object,,no
-"malangdo:559:221,174",Holink,,,,,,role_unconfirmed,,no
-"malangdo:544:224,172",Clink,,,,,,role_unconfirmed,,no
-"malangdo:555:230,197",Stew,,,,,,role_unconfirmed,,no
-"malangdo:560:232,163",Tool Dealer Myo,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"malangdo:560:233,160",Gemstone Bagger,craft,Mark Rober,named_catalog,NPC name,a72828717ffa4daea2de8e868955ab81,role_casting_candidate,https://fish.audio/app/m/a72828717ffa4daea2de8e868955ab81/,no
-"malangdo:564:233,180",Dark MachineTX100,,,,,,role_unconfirmed,,no
-"malangdo:550:233,197",Crack,,,,object name or sprite,,non_dialogue_object,,no
-"malangdo:554:236,179",Dark Merchant K,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"malangdo:550:239,157",Crack,,,,object name or sprite,,non_dialogue_object,,no
-"malangdo:557:242,175",Suspicious Sand Pile,,,,object name or sprite,,non_dialogue_object,,no
-"malangdo:546:244,144",Ketchup,,,,,,role_unconfirmed,,no
-"malangdo:550:284,237",Crack,,,,object name or sprite,,non_dialogue_object,,no
 "malaya:574:41,127",Old Man,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
 "malaya:569:55,72",Nurse,healer,温柔动听女声,popular_tag_match,NPC name,faccba1a8ac54016bcfc02761285e67f,role_casting_candidate,https://fish.audio/app/m/faccba1a8ac54016bcfc02761285e67f/,no
 "malaya:582:62,245",Jeepney Driver,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
@@ -2266,195 +1587,6 @@
 "malaya:100:326,68",Pedro the Sailor,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
 "malaya:582:341,153",Jeepney Driver,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
 "malaya:582:363,283",Local,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"moc_para01:721:10,185",Kafra Employee,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"moc_para01:419:12,179",Battleground Master,,,,,,role_unconfirmed,,no
-"moc_para01:743:14,19",Old scholar,,,,,,role_unconfirmed,,no
-"moc_para01:743:14,168",Map Expert,,,,,,role_unconfirmed,,no
-"moc_para01:900:16,22",Old Adventurer,,,,,,role_unconfirmed,,no
-"moc_para01:564:17,37",Vending Machine for Nov,,,,object name or sprite,,non_dialogue_object,,no
-"moc_para01:646:17,77",Aigu,,,,,,role_unconfirmed,,no
-"moc_para01:643:17,95",Mingmin,,,,,,role_unconfirmed,,no
-"moc_para01:814:20,35",Office Assistant Neede,,,,,,role_unconfirmed,,no
-"moc_para01:878:21,172",Party Recruiting Expert,,,,,,role_unconfirmed,,no
-"moc_para01:704:22,16",Catalog Magician,performer,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"moc_para01:468:23,35",Instructor Ur,,,,,,role_unconfirmed,,no
-"moc_para01:734:24,175",Siege Master,,,,,,role_unconfirmed,,no
-"moc_para01:469:25,35",Instructor Boya,,,,,,role_unconfirmed,,no
-"moc_para01:10040:26,95",Roel,,,,,,role_unconfirmed,,no
-"moc_para01:952:27,35",Secretary Lime Evenor,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"moc_para01:868:28,167",Memorial Dungeon Expert,,,,,,role_unconfirmed,,no
-"moc_para01:10039:29,95",Runane,,,,,,role_unconfirmed,,no
-"moc_para01:914:32,30",Spike,,,,,,role_unconfirmed,,no
-"moc_para01:895:32,179",Tutorial Goal,,,,,,role_unconfirmed,,no
-"moc_para01:904:34,178",Tutorial Instructor,,,,,,role_unconfirmed,,no
-"moc_para01:10242:35,23",Kafra Teleportation,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"moc_para01:857:36,38",Mission [11 - 25],,,,,,role_unconfirmed,,no
-"moc_para01:629:37,95",Gelkah,,,,,,role_unconfirmed,,no
-"moc_para01:857:38,38",Mission [26 - 40],,,,,,role_unconfirmed,,no
-"moc_para01:952:38,175",Secretary Lime Evenor,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"moc_para01:857:40,38",Mission [41 - 55],,,,,,role_unconfirmed,,no
-"moc_para01:647:41,76",Ragi,,,,,,role_unconfirmed,,no
-"moc_para01:630:41,95",Rohtert,,,,,,role_unconfirmed,,no
-"moc_para01:64:41,169",Reno,,,,,,role_unconfirmed,,no
-"moc_para01:857:42,38",Mission [56 - 70],,,,,,role_unconfirmed,,no
-"moc_para01:496:44,19",Cat Paw Agent,,,,,,role_unconfirmed,,no
-"moc_para01:857:44,38",Mission [71 - 85],,,,,,role_unconfirmed,,no
-"moc_para01:648:44,81",Melody-Jack,,,,,,role_unconfirmed,,no
-"moc_para01:857:48,175",86-90 Mission Board,,,,,,role_unconfirmed,,no
-"moc_para01:857:48,177",91-99 Mission Board,,,,,,role_unconfirmed,,no
-"moc_para01:779:106,38",Market Group Hustler,,,,,,role_unconfirmed,,no
-"moc_para01:813:111,83",Blacksmith Thorn,craft,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"moc_para01:851:112,79",Weapons Expert BK,,,,,,role_unconfirmed,,no
-"moc_para01:967:112,96",Administrator Michael,,,,,,role_unconfirmed,,no
-"moc_para01:951:133,170",Commander Arquien,,,,,,role_unconfirmed,,no
-"moc_para01:883:172,28",Eden's Intern,,,,,,role_unconfirmed,,no
-"moc_para01:10057:172,164",Archaeologist Aures,,,,,,role_unconfirmed,,no
-"moc_para01:952:174,165",Lime Evenor,,,,,,role_unconfirmed,,no
-"moc_para01:953:178,167",Luke Lapez,,,,,,role_unconfirmed,,no
-"moc_para01:820:179,44",Chef,craft,Tony Stark,named_catalog,NPC name,b11cbcf305ad47e5b6035cf80da69491,role_casting_candidate,https://fish.audio/app/m/b11cbcf305ad47e5b6035cf80da69491/,no
-"moc_para01:886:182,48",Eden's Chief,,,,,,role_unconfirmed,,no
-"moc_ruins:99:52,85",Jeweler,,,,,,role_unconfirmed,,no
-"moc_ruins:92:59,154",Smile Assistance,,,,,,role_unconfirmed,,no
-"moc_ruins:114:59,157",Kafra Employee,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"moc_ruins:707:65,44",Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"moc_ruins:84:66,164",Thief Trainer,,,,,,role_unconfirmed,,no
-"moc_ruins:729:68,164",Eden Teleport Officer,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"moc_ruins:707:70,164",Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"moc_ruins:93:71,139",Trader,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"moc_ruins:888:72,166",Mailbox,,,,object name or sprite,,non_dialogue_object,,no
-"moc_ruins:728:75,162",Maroll Battle Recruiter,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"moc_ruins:99:75,171",Suspicious Man,,,,,,role_unconfirmed,,no
-"moc_ruins:880:77,167",Foreign Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"moc_ruins:98:78,173",Auction Hall Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"moc_ruins:85:81,113",Item Collector,craft,Tony Stark,named_catalog,NPC name,b11cbcf305ad47e5b6035cf80da69491,role_casting_candidate,https://fish.audio/app/m/b11cbcf305ad47e5b6035cf80da69491/,no
-"moc_ruins:118:86,103",Thug,,,,,,role_unconfirmed,,no
-"moc_ruins:58:87,109",Butcher,craft,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"moc_ruins:99:90,67",Suspicious Man,,,,,,role_unconfirmed,,no
-"moc_ruins:99:90,149",Trader,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"moc_ruins:93:91,150",Ponka-Hontas,,,,,,role_unconfirmed,,no
-"moc_ruins:85:93,53",Item Collector,craft,Mark Rober,named_catalog,NPC name,a72828717ffa4daea2de8e868955ab81,role_casting_candidate,https://fish.audio/app/m/a72828717ffa4daea2de8e868955ab81/,no
-"moc_ruins:48:94,117",Pale Looking Young Man,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"moc_ruins:66:95,128",Gemstone Bagger,craft,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"moc_ruins:929:101,133",Foreign Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"moc_ruins:50:105,62",Jacob,,,,,,role_unconfirmed,,no
-"moc_ruins:10027:106,140",Tamarin,,,,,,role_unconfirmed,,no
-"moc_ruins:716:107,62",Tommy,,,,,,role_unconfirmed,,no
-"moc_ruins:99:107,94",Repairman,craft,Tony Stark,named_catalog,NPC name,b11cbcf305ad47e5b6035cf80da69491,role_casting_candidate,https://fish.audio/app/m/b11cbcf305ad47e5b6035cf80da69491/,no
-"moc_ruins:99:109,138",Diamond Young Man,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"moc_ruins:102:110,105",Jeweler,,,,,,role_unconfirmed,,no
-"moc_ruins:99:113,126",Trader,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"moc_ruins:703:115,82",Little Girl,young,小智,named_catalog,NPC name,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"moc_ruins:86:115,123",Chef Assistant,craft,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"moc_ruins:899:115,143",Cash Sales Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"moc_ruins:83:115,144",Muka Young Man,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"moc_ruins:706:118,82",Little Boy,young,安妮亞·佛傑,named_catalog,NPC name,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"moc_ruins:88:118,99",Roberto,,,,,,role_unconfirmed,,no
-"moc_ruins:125:118,170",Pet Groomer,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"moc_ruins:66:121,116",Picky Lady,,,,,,role_unconfirmed,,no
-"moc_ruins:99:123,154",Young Man,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"moc_ruins:89:125,135",Trader,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"moc_ruins:61:128,153",Grampa,,,,,,role_unconfirmed,,no
-"moc_ruins:93:131,138",Trader,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"moc_ruins:85:132,144",Wolf Young Man,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"moc_ruins:48:137,70",Book-Touching Man,,,,,,role_unconfirmed,,no
-"moc_ruins:707:137,89",Time-Space Gap Guard,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"moc_ruins:118:143,43",Assassin Boy,young,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"moc_ruins:732:152,147",Ibrahim,,,,,,role_unconfirmed,,no
-"moc_ruins:47:155,107",Ant Man,,,,,,role_unconfirmed,,no
-"moc_ruins:888:156,52",Mailbox,,,,object name or sprite,,non_dialogue_object,,no
-"moc_ruins:707:159,53",Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"moc_ruins:89:173,55",Dieshin Man,,,,,,role_unconfirmed,,no
-"moc_ruins:48:173,70",Uncle Morocc,,,,,,role_unconfirmed,,no
-"moc_ruins:49:173,141",Dimitri,,,,,,role_unconfirmed,,no
-"moc_ruins:54:174,120",Fly Man,,,,,,role_unconfirmed,,no
-"monk_in:110:18,38",Priest Gardron,healer,丁真（锐刻五代版）,popular_tag_match,NPC name,332941d1360c48949f1b4e0cabf912cd,role_casting_candidate,https://fish.audio/app/m/332941d1360c48949f1b4e0cabf912cd/,no
-"monk_in:60:19,43",Bishop Maugins,healer,工商旅游001女,popular_tag_match,NPC name,e46d11a7ce9147de9eca8f4c778d1883,role_casting_candidate,https://fish.audio/app/m/e46d11a7ce9147de9eca8f4c778d1883/,no
-"monk_in:60:99,58",Sensei Moohae,,,,,,role_unconfirmed,,no
-"monk_in:60:103,176",Karven,,,,,,role_unconfirmed,,no
-"mora:516:25,158",Raffle Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"mora:514:30,128",Relaxing Traveler,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"mora:522:31,138",Raffle Researcher,,,,,,role_unconfirmed,,no
-"mora:513:35,119",Rondo,,,,,,role_unconfirmed,,no
-"mora:517:43,113",Wounded Rafflesia,,,,,,role_unconfirmed,,no
-"mora:522:43,127",Innkeeper,,,,,,role_unconfirmed,,no
-"mora:510:46,152",Flower Smelling Lady,,,,,,role_unconfirmed,,no
-"mora:512:48,152",Sharp Eyed Man,,,,,,role_unconfirmed,,no
-"mora:516:52,138",Mungmung,,,,,,role_unconfirmed,,no
-"mora:495:55,124",Jones,,,,,,role_unconfirmed,,no
-"mora:553:57,150",Dolangmal,,,,,,role_unconfirmed,,no
-"mora:519:65,145",Pitt,,,,,,role_unconfirmed,,no
-"mora:518:72,51",Raffle Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"mora:495:88,89",Keeper of Secrets,,,,,,role_unconfirmed,,no
-"mora:495:96,74",Master of Relics,,,,,,role_unconfirmed,,no
-"mora:518:98,66",Lilitia,,,,,,role_unconfirmed,,no
-"mora:516:98,104",Moved Raffle,,,,,,role_unconfirmed,,no
-"mora:516:99,65",Banana Rafflesia,,,,,,role_unconfirmed,,no
-"mora:495:99,93",Artifact Crafter,,,,,,role_unconfirmed,,no
-"mora:515:99,100",Decoy,,,,,,role_unconfirmed,,no
-"mora:517:100,118",Tool Dealer,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"mora:518:101,107",Excited Raffle,,,,,,role_unconfirmed,,no
-"mora:517:102,107",Relieved Raffle,,,,,,role_unconfirmed,,no
-"mora:946:103,74",Expedition Member,,,,,,role_unconfirmed,,no
-"mora:518:103,100",Impressed Raffle,,,,,,role_unconfirmed,,no
-"mora:495:104,76",Guardian of Artifacts,,,,,,role_unconfirmed,,no
-"mora:520:104,172",Victim,,,,,,role_unconfirmed,,no
-"mora:518:105,100",Rangrang,,,,,,role_unconfirmed,,no
-"mora:514:105,104",Boaster,,,,,,role_unconfirmed,,no
-"mora:509:105,176",Master Tailor,craft,Mark Rober,named_catalog,NPC name,a72828717ffa4daea2de8e868955ab81,role_casting_candidate,https://fish.audio/app/m/a72828717ffa4daea2de8e868955ab81/,no
-"mora:516:106,117",Quiver Maker,,,,,,role_unconfirmed,,no
-"mora:516:108,182",Worker,craft,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"mora:495:110,118",Cat Paw Shrimp Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"mora:523:112,161",Knights Leader,,,,,,role_unconfirmed,,no
-"mora:516:113,185",Reading Raffle,,,,,,role_unconfirmed,,no
-"mora:522:114,163",Knights Head,,,,,,role_unconfirmed,,no
-"mora:520:115,68",Euridi's Friend,,,,,,role_unconfirmed,,no
-"mora:509:115,98",Hotcha,,,,,,role_unconfirmed,,no
-"mora:700:115,118",Point Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"mora:524:115,138",Raffle Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"mora:524:116,165",Knights Boss,,,,,,role_unconfirmed,,no
-"mora:521:117,66",Euridi,,,,,,role_unconfirmed,,no
-"mora:525:118,166",Knights Chief,,,,,,role_unconfirmed,,no
-"mora:513:119,103",Bow-wow,,,,,,role_unconfirmed,,no
-"mora:516:119,118",General Goods Dealer,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"mora:517:122,97",Relaxing Raffle,,,,,,role_unconfirmed,,no
-"mora:515:123,94",Visitor to Mora,,,,,,role_unconfirmed,,no
-"mora:509:123,177",Pendant Crafter,,,,,,role_unconfirmed,,no
-"mora:522:124,82",Artifact Collector,,,,,,role_unconfirmed,,no
-"mora:514:124,108",Woof-grrr,,,,,,role_unconfirmed,,no
-"mora:520:125,174",A Random Customer,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"mora:518:127,112",Commodities Dealer,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"mora:513:130,96",Relaxing Traveler,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"mora:520:131,165",Wandering Customer,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"mora:524:132,183",Mora Villager,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"mora:522:132,184",Mora Villager,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"mora:518:132,185",Mora Villager,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"mora:509:133,80",Elephantine,,,,,,role_unconfirmed,,no
-"mora:518:133,183",Mora Villager,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"mora:1790:133,184",Mora Villager,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"mora:524:133,185",Mora Villager,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"mora:509:134,166",Bulberry Westhood,,,,,,role_unconfirmed,,no
-"mora:522:134,183",Mora Villager,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"mora:516:134,184",Mora Villager,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"mora:525:134,185",Mora Villager,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"mora:513:138,72",Traveler,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"mora:518:138,110",Mora Chef,craft,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"mora:513:139,73",Traveler,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"mora:515:139,102",Humming,,,,,,role_unconfirmed,,no
-"mora:513:140,72",Traveler,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"mora:517:140,186",Raffle Philosopher,,,,,,role_unconfirmed,,no
-"mora:521:148,98",Artifact Researcher,,,,,,role_unconfirmed,,no
-"mora:515:152,97",Guardian of Power,,,,,,role_unconfirmed,,no
-"mora:513:155,72",Visitor to Mora,,,,,,role_unconfirmed,,no
-"mora:517:160,123",Nemnem,,,,,,role_unconfirmed,,no
-"mora:522:167,76",Raffle Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"mora:513:168,161",Warehouse Worker,craft,Mark Rober,named_catalog,NPC name,a72828717ffa4daea2de8e868955ab81,role_casting_candidate,https://fish.audio/app/m/a72828717ffa4daea2de8e868955ab81/,no
-"mora:515:170,101",Soul Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"mora:518:174,171",Warehouse Worker,craft,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"mora:518:175,161",Warehouse Worker,craft,Tony Stark,named_catalog,NPC name,b11cbcf305ad47e5b6035cf80da69491,role_casting_candidate,https://fish.audio/app/m/b11cbcf305ad47e5b6035cf80da69491/,no
-"mora:518:177,157",Indifferent Worker,craft,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"mora:516:179,155",Novice Worker,craft,Mark Rober,named_catalog,NPC name,a72828717ffa4daea2de8e868955ab81,role_casting_candidate,https://fish.audio/app/m/a72828717ffa4daea2de8e868955ab81/,no
-"mora:516:184,169",Worker,craft,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"mora:516:185,163",Warehouse Manager,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
 "morocc:725:27,112",Wickebine,,,,,,role_unconfirmed,,no
 "morocc:707:28,170",Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
 "morocc:93:34,68",Trader,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
@@ -2610,90 +1742,6 @@
 "mosk_in:962:202,269",Mikhail,,,,,,role_unconfirmed,,no
 "mosk_in:960:211,259",Larissa,,,,,,role_unconfirmed,,no
 "mosk_in:970:215,46","Baba Yaga, the Horrible",,,,,,role_unconfirmed,,no
-"nif_in:800:16,27",Undead Chicken,,,,,,role_unconfirmed,,no
-"nif_in:799:16,30",Undead Familiar,,,,,,role_unconfirmed,,no
-"nif_in:794:31,20",Kuzkahina,,,,,,role_unconfirmed,,no
-"nif_in:801:37,84",Armor Dealer,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"nif_in:801:37,93",Axe Dealer,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"nif_in:794:105,81",Crayu,,,,,,role_unconfirmed,,no
-"nif_in:801:145,23",Tool Dealer,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"nif_in:793:156,93",Child,young,安妮亞·佛傑,named_catalog,NPC name,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"nif_in:792:188,168",Witch,,,,,,role_unconfirmed,,no
-"nif_in:738:190,112",Deviruchi,,,,,,role_unconfirmed,,no
-"paramk:10079:34,184",Suribell,,,,,,role_unconfirmed,,no
-"paramk:807:49,103",Hans,,,,,,role_unconfirmed,,no
-"paramk:405:53,47",Market Guard,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"paramk:405:53,67",Market Guard,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"paramk:813:53,104",Dus the Smith,craft,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"paramk:862:65,30",Miffy,,,,,,role_unconfirmed,,no
-"paramk:524:65,86",Cocktail Master,,,,,,role_unconfirmed,,no
-"paramk:900:68,15",Zephet,,,,,,role_unconfirmed,,no
-"paramk:91:69,102",Aurora,,,,,,role_unconfirmed,,no
-"paramk:881:70,31",Nelsha,,,,,,role_unconfirmed,,no
-"paramk:679:71,15",Heimhunter,,,,,,role_unconfirmed,,no
-"paramk:704:74,15",Leria,,,,,,role_unconfirmed,,no
-"paramk:518:75,86",Pomegranate,,,,,,role_unconfirmed,,no
-"paramk:750:75,102",Dye the Alchemist,,,,,,role_unconfirmed,,no
-"paramk:688:77,60",Window-shopper,,,,,,role_unconfirmed,,no
-"paramk:882:78,31",Coco,,,,,,role_unconfirmed,,no
-"paramk:10001:78,44",A wise customer,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"paramk:10003:80,104",Earl the Alchemist,,,,,,role_unconfirmed,,no
-"paramk:49:87,101",Manbok,,,,,,role_unconfirmed,,no
-"paramk:97:90,31",Minho Doh,,,,,,role_unconfirmed,,no
-"paramk:405:92,17",Market Guard,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"paramk:869:94,32",Lapelt,,,,,,role_unconfirmed,,no
-"paramk:754:95,102",Madoha,,,,,,role_unconfirmed,,no
-"paramk:982:100,30",Head Pharmacist,healer,温柔动听女声,popular_tag_match,NPC name,faccba1a8ac54016bcfc02761285e67f,role_casting_candidate,https://fish.audio/app/m/faccba1a8ac54016bcfc02761285e67f/,no
-"paramk:755:100,102",Magiha,,,,,,role_unconfirmed,,no
-"paramk:831:101,22",Market Group Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"paramk:405:103,17",Market Guard,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"paramk:748:106,27",Brewer Wyn,,,,,,role_unconfirmed,,no
-"paramk:475:106,32",Johanna,,,,,,role_unconfirmed,,no
-"paramk:690:106,61",Customer,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"paramk:80:113,56",Cassie,,,,,,role_unconfirmed,,no
-"paramk:92:114,30",Lucky Day Napeed,,,,,,role_unconfirmed,,no
-"paramk:971:116,100",Hwaran,,,,,,role_unconfirmed,,no
-"paramk:894:118,31",Manager Parayo,,,,,,role_unconfirmed,,no
-"paramk:819:119,80",A dining customer,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"paramk:91:121,11",Thrann,,,,,,role_unconfirmed,,no
-"paramk:90:124,11",Kalin,,,,,,role_unconfirmed,,no
-"paramk:692:124,20",Drunk,,,,,,role_unconfirmed,,no
-"paramk:943:124,97",Gecko the Trainer,,,,,,role_unconfirmed,,no
-"paramk:544:126,34",Whiteberry,,,,,,role_unconfirmed,,no
-"paramk:944:126,100",Tamer Tete,,,,,,role_unconfirmed,,no
-"paramk:693:127,10",Annoyed Customer,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"paramk:698:127,16",Rahoul,,,,,,role_unconfirmed,,no
-"paramk:820:127,88",Sobok the Cook,craft,Mark Rober,named_catalog,NPC name,a72828717ffa4daea2de8e868955ab81,role_casting_candidate,https://fish.audio/app/m/a72828717ffa4daea2de8e868955ab81/,no
-"paramk:496:129,33",Blackphone,,,,,,role_unconfirmed,,no
-"paramk:732:130,98",Mist the Hunter,,,,,,role_unconfirmed,,no
-"paramk:690:133,16",Lana,,,,,,role_unconfirmed,,no
-"paramk:696:134,21",Lucy,,,,,,role_unconfirmed,,no
-"paramk:688:136,16",Mara,,,,,,role_unconfirmed,,no
-"paramk:691:136,20",Matina,,,,,,role_unconfirmed,,no
-"paramk:10001:138,19",Panel,,,,,,role_unconfirmed,,no
-"paramk:10002:140,18",Vincent,,,,,,role_unconfirmed,,no
-"paramk:405:142,48",Market Guard,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"paramk:405:142,67",Market Guard,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"paramk:58:144,13",Jeffrey,,,,,,role_unconfirmed,,no
-"pay_arche:904:41,136",Eden Member Karl,,,,,,role_unconfirmed,,no
-"pay_arche:91:44,121",Gift Supplies Clerk,,,,,,role_unconfirmed,,no
-"pay_arche:726:44,124",Marry Jae,,,,,,role_unconfirmed,,no
-"pay_arche:708:44,133",Payon Soldier,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"pay_arche:644:46,135",Muyeon,,,,,,role_unconfirmed,,no
-"pay_arche:92:48,137",Young Scholar,,,,,,role_unconfirmed,,no
-"pay_arche:117:55,123",Kafra Employee,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"pay_arche:888:55,127",Mailbox,,,,object name or sprite,,non_dialogue_object,,no
-"pay_arche:88:77,131",Archer Joe,,,,,,role_unconfirmed,,no
-"pay_arche:727:84,139",Seisner,,,,,,role_unconfirmed,,no
-"pay_arche:708:86,33",Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"pay_arche:51:91,134",Falcon Flute Trader,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"pay_arche:732:99,167",Mercenary Manager,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"pay_arche:879:102,167",Mercenary Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"pay_arche:832:103,165",Reidin Corse,,,,,,role_unconfirmed,,no
-"pay_arche:712:109,169",Arpesto,,,,,,role_unconfirmed,,no
-"pay_arche:88:122,100",Dollshoi,,,,,,role_unconfirmed,,no
-"pay_arche:740:130,113",Alchemist Guildmember,,,,,,role_unconfirmed,,no
-"pay_arche:879:170,185",Mercenary Switch,,,,,,role_unconfirmed,,no
 "payon:78:65,119",Broom Grandma,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
 "payon:89:69,65",Kimeunbang,,,,,,role_unconfirmed,,no
 "payon:95:79,171",Friar,,,,,,role_unconfirmed,,no
@@ -2812,15 +1860,6 @@
 "payon_in01:90:180,7",Waitress,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
 "payon_in01:10050:190,24",Shorty,,,,,,role_unconfirmed,,no
 "payon_in01:75:193,23",Chanmo,,,,,,role_unconfirmed,,no
-"payon_in02:59:21,31",Hunter,,,,,,role_unconfirmed,,no
-"payon_in02:86:25,71",Boy,young,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"payon_in02:55:54,13",Master Kavaruk,,,,,,role_unconfirmed,,no
-"payon_in02:729:58,58",Eden Teleport Officer,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"payon_in02:85:64,71",Archer Guildsman,,,,,,role_unconfirmed,,no
-"payon_in02:51:67,65",Bard Jet,performer,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"payon_in02:564:71,75",Vending Machine for Nov,,,,object name or sprite,,non_dialogue_object,,no
-"payon_in02:88:84,40",Gemstone Bagger,craft,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"payon_in02:558:85,38",Advanced Potion Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
 "payon_in03:1416:8,31",Maid,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
 "payon_in03:77:8,193",Nanhyang,,,,,,role_unconfirmed,,no
 "payon_in03:808:11,31",Daewoon,,,,,,role_unconfirmed,,no
@@ -2947,14 +1986,6 @@
 "prontera:114:282,200",Kafra Employee,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
 "prontera:105:282,208",Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
 "prontera:105:299,379",Mercenary Switch,guard,Leon S. Kennedy,named_catalog,Native sprite constant,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"prt_are01:700:134,140",Kienna,,,,,,role_unconfirmed,,no
-"prt_are01:700:136,150",Kienna,,,,,,role_unconfirmed,,no
-"prt_are01:700:138,159",Kienna,,,,,,role_unconfirmed,,no
-"prt_are01:700:149,162",Kienna,,,,,,role_unconfirmed,,no
-"prt_are01:700:150,138",Kienna,,,,,,role_unconfirmed,,no
-"prt_are01:700:161,140",Kienna,,,,,,role_unconfirmed,,no
-"prt_are01:700:161,160",Kienna,,,,,,role_unconfirmed,,no
-"prt_are01:700:163,147",Kienna,,,,,,role_unconfirmed,,no
 "prt_church:60:16,41",High Bishop,healer,陶衿,popular_tag_match,NPC name,b7f6ea6bf21246de894f6b9b499add43,role_casting_candidate,https://fish.audio/app/m/b7f6ea6bf21246de894f6b9b499add43/,no
 "prt_church:60:16,114",Father Bamph,,,,,,role_unconfirmed,,no
 "prt_church:887:19,111",,,,,,,role_unconfirmed,,no
@@ -3074,188 +2105,53 @@
 "prt_in:709:251,129",Maos,,,,,,role_unconfirmed,,no
 "prt_in:862:253,168",Alora,,,,,,role_unconfirmed,,no
 "prt_in:55:284,168",Ginedin Rephere,,,,,,role_unconfirmed,,no
-"que_avan01:1198:22,40",Avant's Summon,,,,,,role_unconfirmed,,no
-"que_avan01:623:23,34",Hisie,,,,,,role_unconfirmed,,no
-"que_avan01:623:25,41",Hisie,,,,,,role_unconfirmed,,no
-"que_avan01:618:26,41",Avant Magic Scholar,,,,,,role_unconfirmed,,no
-"que_avan01:1198:29,32",Avant's Summon,,,,,,role_unconfirmed,,no
-"que_avan01:1198:29,36",Avant's Summon,,,,,,role_unconfirmed,,no
-"que_avan01:1198:29,40",Avant's Summon,,,,,,role_unconfirmed,,no
-"ra_in01:51:50,387",Upset Looking Bard,performer,芙寧娜,named_catalog,NPC name,1929ea04f2c141e0bd5625610f95a150,role_casting_candidate,https://fish.audio/app/m/1929ea04f2c141e0bd5625610f95a150/,no
-"ra_in01:929:58,389",Guant Prisoner,,,,,,role_unconfirmed,,no
-"ra_in01:707:58,389",Jesse,,,,,,role_unconfirmed,,no
-"ra_in01:10234:169,359",Talisman Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"ra_in01:10004:169,361",Mado Gear Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"ra_in01:634:169,363",Arrow Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"ra_in01:633:169,365",Ammunition Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"ra_in01:636:169,367",Ninja Tool Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"ra_in01:866:175,196",Oresa Rava,,,,,,role_unconfirmed,,no
-"ra_in01:919:175,364",Armor Dealer,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"ra_in01:931:176,389",Weapon Dealer,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"ra_in01:916:186,148",Stylist,craft,Tony Stark,named_catalog,NPC name,b11cbcf305ad47e5b6035cf80da69491,role_casting_candidate,https://fish.audio/app/m/b11cbcf305ad47e5b6035cf80da69491/,no
-"ra_in01:931:235,194",Katinshuell,,,,,,role_unconfirmed,,no
-"ra_in01:495:243,272",Cat Paw Shrimp Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"ra_in01:929:250,19",Mr. Shendar,,,,,,role_unconfirmed,,no
-"ra_in01:931:254,300",Fruit Gardener,craft,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"ra_in01:700:256,273",Point Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"ra_in01:49:257,266",Black Marketeer,,,,,,role_unconfirmed,,no
-"ra_in01:66:263,281",Trap Specialist,,,,,,role_unconfirmed,,no
-"ra_in01:926:297,50",Suspicious-Looking Man,,,,,,role_unconfirmed,,no
-"ra_in01:927:301,50",Normal-Looking Man,,,,,,role_unconfirmed,,no
-"ra_in01:927:301,52",Common-Looking Man,,,,,,role_unconfirmed,,no
-"ra_in01:930:308,59",Waiter,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ra_in01:486:357,128",Karian,,,,,,role_unconfirmed,,no
-"ra_in01:979:358,130",Old Woman,,,,,,role_unconfirmed,,no
-"ra_in01:929:372,200",Manson,,,,,,role_unconfirmed,,no
-"ra_in01:931:376,69",Inn Keeper,,,,,,role_unconfirmed,,no
-"ra_in01:47:384,246",Vincent,,,,,,role_unconfirmed,,no
-"ra_in01:85:388,63",Employee,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ra_temin:920:40,124",Female Follower,,,,,,role_unconfirmed,,no
-"ra_temin:934:42,124",Rachel Guard,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"ra_temin:934:82,133",Rachel Guard,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"ra_temin:934:87,133",Rachel Guard,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"ra_temin:917:103,151",Female Follower,,,,,,role_unconfirmed,,no
-"ra_temin:934:113,140",Rachel Guard,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"ra_temin:926:134,128",Pope's Office Guard,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"ra_temin:926:134,134",Pope's Office Guard,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"ra_temin:921:138,64",Child Follower,young,小智,named_catalog,NPC name,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"ra_temin:945:170,35",Rachel Resident,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"ra_temin:915:170,38",Niren,,,,,,role_unconfirmed,,no
-"ra_temin:920:170,46",Panno,,,,,,role_unconfirmed,,no
-"ra_temin:919:171,42",Rachelite,,,,,,role_unconfirmed,,no
-"ra_temin:916:172,36",Priest Freya,healer,蔡徐坤,popular_tag_match,NPC name,e4642e5edccd4d9ab61a69e82d4f8a14,role_casting_candidate,https://fish.audio/app/m/e4642e5edccd4d9ab61a69e82d4f8a14/,no
-"ra_temin:917:173,32",Rachel Resident,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ra_temin:934:173,40",Guard Dent,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"ra_temin:930:173,43",Rachelite,,,,,,role_unconfirmed,,no
-"ra_temin:929:174,34",Rachel Resident,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"ra_temin:939:174,38",Guard Neil,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"ra_temin:940:175,36",Rachelite,,,,,,role_unconfirmed,,no
-"ra_temin:921:177,33",Rachel Resident,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ra_temin:915:213,87",Niren,,,,,,role_unconfirmed,,no
-"ra_temin:926:228,303",Freya's Follower,,,,,,role_unconfirmed,,no
-"ra_temin:926:230,303",Freya's Follower,,,,,,role_unconfirmed,,no
-"ra_temin:934:256,130",Temple Knight,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"ra_temin:932:277,159",High Priest Zhed,healer,嘉岚3.0,popular_tag_match,NPC name,fbe02f8306fc4d3d915e9871722a39d5,role_casting_candidate,https://fish.audio/app/m/fbe02f8306fc4d3d915e9871722a39d5/,no
-"ra_temin:926:287,88",Follower Lekua,,,,,,role_unconfirmed,,no
-"ra_temin:915:294,149",High Priestess Niren,,,,,,role_unconfirmed,,no
-"rachel:891:1,1",Festival Manager,,,,,,role_unconfirmed,,no
-"rachel:91:31,89",Tiling,,,,,,role_unconfirmed,,no
-"rachel:934:31,130",Rachel Guard,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"rachel:941:36,45",Naiman,,,,,,role_unconfirmed,,no
-"rachel:931:37,42",Karl,,,,,,role_unconfirmed,,no
-"rachel:921:38,44",Samariam,,,,,,role_unconfirmed,,no
-"rachel:10250:39,132",Box,,,,,,role_unconfirmed,,no
-"rachel:944:40,45",Lukshi,,,,,,role_unconfirmed,,no
-"rachel:67:40,73",Shiroan,,,,,,role_unconfirmed,,no
-"rachel:10250:40,133",Box,,,,,,role_unconfirmed,,no
-"rachel:10250:41,132",Box,,,,,,role_unconfirmed,,no
-"rachel:10250:42,133",Box,,,,,,role_unconfirmed,,no
-"rachel:86:45,163",Gatan,,,,,,role_unconfirmed,,no
-"rachel:894:48,237",Jenny,,,,,,role_unconfirmed,,no
-"rachel:919:65,80",Vegetable Gardener,craft,Mark Rober,named_catalog,NPC name,a72828717ffa4daea2de8e868955ab81,role_casting_candidate,https://fish.audio/app/m/a72828717ffa4daea2de8e868955ab81/,no
-"rachel:10381:68,146",Tamarin,,,,,,role_unconfirmed,,no
-"rachel:919:69,117",Villager,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"rachel:921:69,234",Jarad,,,,,,role_unconfirmed,,no
-"rachel:10376:70,147",Maram,,,,,,role_unconfirmed,,no
-"rachel:10376:72,42",Maram,,,,,,role_unconfirmed,,no
-"rachel:919:73,244",Lachellen,,,,,,role_unconfirmed,,no
-"rachel:914:74,150",Girl,young,安妮亞·佛傑,named_catalog,NPC name,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"rachel:928:75,44",Bearded Jack,,,,,,role_unconfirmed,,no
-"rachel:927:76,77",Rachel Priest,healer,温柔动听女声,popular_tag_match,NPC name,faccba1a8ac54016bcfc02761285e67f,role_casting_candidate,https://fish.audio/app/m/faccba1a8ac54016bcfc02761285e67f/,no
-"rachel:942:87,122",Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"rachel:68:88,151",Ishira,,,,,,role_unconfirmed,,no
-"rachel:930:91,273",?,,,,,,role_unconfirmed,,no
-"rachel:919:100,72",Rohi,,,,,,role_unconfirmed,,no
-"rachel:943:103,141",Salesman,,,,,,role_unconfirmed,,no
-"rachel:10381:105,73",Tamarin,,,,,,role_unconfirmed,,no
-"rachel:931:105,134",Villager,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"rachel:105:106,130",Riding Creature Master,,,,,,role_unconfirmed,,no
-"rachel:105:106,134",Mado Gear Armorer,craft,Tony Stark,named_catalog,NPC name,b11cbcf305ad47e5b6035cf80da69491,role_casting_candidate,https://fish.audio/app/m/b11cbcf305ad47e5b6035cf80da69491/,no
-"rachel:58:106,142",Rare Diamond Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"rachel:943:107,102",Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"rachel:10428:108,74",Dumplings,,,,,,role_unconfirmed,,no
-"rachel:874:109,138",Cool Event Corp. Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"rachel:929:113,97",Mohadian,,,,,,role_unconfirmed,,no
-"rachel:869:114,232",Logan,,,,,,role_unconfirmed,,no
-"rachel:85:115,77",Girke,,,,,,role_unconfirmed,,no
-"rachel:10242:116,139",Kafra Teleportation,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"rachel:915:116,200",Niren,,,,,,role_unconfirmed,,no
-"rachel:10243:118,139",Zonda Teleportation,,,,,,role_unconfirmed,,no
-"rachel:10377:118,197",Miriam,,,,,,role_unconfirmed,,no
-"rachel:833:119,131",Royal Messenger,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"rachel:10378:119,199",Suad,,,,,,role_unconfirmed,,no
-"rachel:85:120,47",Idle Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"rachel:10365:121,120",Magi,,,,,,role_unconfirmed,,no
-"rachel:553:121,126",Dolangmal,,,,,,role_unconfirmed,,no
-"rachel:10383:122,120",Mark,,,,,,role_unconfirmed,,no
-"rachel:888:122,146",Post Box,,,,,,role_unconfirmed,,no
-"rachel:896:123,145",Guild Warehouse Manager,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"rachel:722:124,120",Mardol,,,,,,role_unconfirmed,,no
-"rachel:722:124,130",Banadis,,,,,,role_unconfirmed,,no
-"rachel:921:124,132",Citizen,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"rachel:934:125,33",Rachel Guard,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"rachel:729:125,144",Eden Teleport Officer,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"rachel:914:127,117",Child Follower,young,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"rachel:899:128,144",Cash Sales Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"rachel:891:132,117",Rhehe Ravies,,,,,,role_unconfirmed,,no
-"rachel:930:135,64",Shopkeeper,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"rachel:722:135,131",Gefn,,,,,,role_unconfirmed,,no
-"rachel:917:135,208",Physics,,,,,,role_unconfirmed,,no
-"rachel:930:136,95",Dahil,,,,,,role_unconfirmed,,no
-"rachel:722:136,120",Cyr,,,,,,role_unconfirmed,,no
-"rachel:929:137,135",Villager,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"rachel:85:138,73",Idle Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"rachel:722:138,126",Horn,,,,,,role_unconfirmed,,no
-"rachel:934:138,146",Rachel Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"rachel:415:142,152",Assistant Mumuz,,,,,,role_unconfirmed,,no
-"rachel:10375:142,155",Carbonated Water Vending Machine,,,,object name or sprite,,non_dialogue_object,,no
-"rachel:916:142,167",Seeking Follower,,,,,,role_unconfirmed,,no
-"rachel:934:144,243",Cheshrumnir Guard,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"rachel:728:149,138",Maroll Battle Recruiter,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"rachel:921:151,155",Kid,young,小智,named_catalog,NPC name,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"rachel:928:152,131",Sakjul,,,,,,role_unconfirmed,,no
-"rachel:935:155,236",Junok,,,,,,role_unconfirmed,,no
-"rachel:934:155,243",Cheshrumnir Guard,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"rachel:916:157,183",Sincere Follower Urstia,,,,,,role_unconfirmed,,no
-"rachel:706:158,215",Lospii,,,,,,role_unconfirmed,,no
-"rachel:870:159,173",Squain,,,,,,role_unconfirmed,,no
-"rachel:916:163,196",Molly,,,,,,role_unconfirmed,,no
-"rachel:10377:167,242",Miriam,,,,,,role_unconfirmed,,no
-"rachel:10378:167,244",Suad,,,,,,role_unconfirmed,,no
-"rachel:10399:169,245",Ordinary Person,,,,,,role_unconfirmed,,no
-"rachel:934:170,80",Greedy Man,,,,,,role_unconfirmed,,no
-"rachel:944:172,80",Abused Child,young,安妮亞·佛傑,named_catalog,NPC name,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"rachel:915:174,138",High Priestess Niren,,,,,,role_unconfirmed,,no
-"rachel:944:175,80",Abused Child,young,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"rachel:10007:176,145",Dream,,,,,,role_unconfirmed,,no
-"rachel:935:177,139",Temple Item Manager,,,,,,role_unconfirmed,,no
-"rachel:931:177,178",Crowd,,,,,,role_unconfirmed,,no
-"rachel:930:179,171",Crowd,,,,,,role_unconfirmed,,no
-"rachel:917:179,175",Crowd,,,,,,role_unconfirmed,,no
-"rachel:929:181,51",Amodipin,,,,,,role_unconfirmed,,no
-"rachel:929:181,170",Crowd,,,,,,role_unconfirmed,,no
-"rachel:917:182,176",Masked Girl,young,小智,named_catalog,NPC name,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"rachel:917:184,171",Crowd,,,,,,role_unconfirmed,,no
-"rachel:917:186,173",Crowd,,,,,,role_unconfirmed,,no
-"rachel:746:190,30",Senado,,,,,,role_unconfirmed,,no
-"rachel:921:196,77",Kid,young,安妮亞·佛傑,named_catalog,NPC name,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"rachel:51:197,137",Bard,performer,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"rachel:926:201,174",Freya's Follower,,,,,,role_unconfirmed,,no
-"rachel:920:206,30",Freya's Priest,healer,丁真（锐刻五代版）,popular_tag_match,NPC name,332941d1360c48949f1b4e0cabf912cd,role_casting_candidate,https://fish.audio/app/m/332941d1360c48949f1b4e0cabf912cd/,no
-"rachel:921:209,198",Kinos,,,,,,role_unconfirmed,,no
-"rachel:46:210,52",Japer,,,,,,role_unconfirmed,,no
-"rachel:74:212,52",Hari,,,,,,role_unconfirmed,,no
-"rachel:109:215,71",Ledrion,,,,,,role_unconfirmed,,no
-"rachel:69:240,182",Dina,,,,,,role_unconfirmed,,no
-"rachel:921:243,37",Kid,young,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"rachel:731:245,132",Bafhail,,,,,,role_unconfirmed,,no
-"rachel:918:258,207",Jeojin,,,,,,role_unconfirmed,,no
-"rachel:914:260,175",Anku,,,,,,role_unconfirmed,,no
-"rachel:931:263,32",Kid,young,小智,named_catalog,NPC name,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"rachel:930:265,98",Hamion,,,,,,role_unconfirmed,,no
-"rachel:918:266,35",Grandma,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"rachel:934:268,120",Rachel Guard,guard,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"rachel:921:272,141",Himuhimu,,,,,,role_unconfirmed,,no
+"pub_cat:61:28,71",Bartender,,,,,,role_unconfirmed,,no
+"pub_cat:567:39,95",Guest,,,,,,role_unconfirmed,,no
+"pub_cat:539:41,98",Guest,,,,,,role_unconfirmed,,no
+"pub_cat:93:45,96",Guest,,,,,,role_unconfirmed,,no
+"pub_cat:869:45,99",Guest,,,,,,role_unconfirmed,,no
+"pub_cat:519:47,95",Guest,,,,,,role_unconfirmed,,no
+"pub_cat:887:47,100",Guest,,,,,,role_unconfirmed,,no
+"pub_cat:851:51,29",Tired Guest,,,,,,role_unconfirmed,,no
+"pub_cat:46:52,32",Bartender,,,,,,role_unconfirmed,,no
+"pub_cat:931:53,69",Guest,,,,,,role_unconfirmed,,no
+"pub_cat:547:55,33",Sales Manager,,,,,,role_unconfirmed,,no
+"pub_cat:688:55,60",Guest,,,,,,role_unconfirmed,,no
+"pub_cat:851:55,69",Guest,,,,,,role_unconfirmed,,no
+"pub_cat:690:56,58",Guest,,,,,,role_unconfirmed,,no
+"pub_cat:879:57,67",Guest,,,,,,role_unconfirmed,,no
+"pub_cat:898:61,46",Employee,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
+"pub_cat:726:62,79",Guest,,,,,,role_unconfirmed,,no
+"pub_cat:109:62,82",Bartender,,,,,,role_unconfirmed,,no
+"pub_cat:828:63,69",Guest,,,,,,role_unconfirmed,,no
+"pub_cat:746:64,66",Guest,,,,,,role_unconfirmed,,no
+"pub_cat:850:64,79",Guest,,,,,,role_unconfirmed,,no
+"pub_cat:995:64,82",Bartender,,,,,,role_unconfirmed,,no
+"pub_cat:554:67,73",Bullet President,,,,,,role_unconfirmed,,no
+"pub_cat:855:70,71",Guest,,,,,,role_unconfirmed,,no
+"pub_cat:854:70,72",Guest,,,,,,role_unconfirmed,,no
+"pub_cat:80:73,75",Bartender,,,,,,role_unconfirmed,,no
+"pub_cat:876:74,73",Vice President,,,,,,role_unconfirmed,,no
+"pub_cat:688:75,58",Guest,,,,,,role_unconfirmed,,no
+"pub_cat:748:75,58",Guest,,,,,,role_unconfirmed,,no
+"pub_cat:810:84,66",Wilde,,,,,,role_unconfirmed,,no
+"pub_cat:10201:86,33",Ansuriya,,,,,,role_unconfirmed,,no
+"pub_cat:10197:89,32",Gerbena,,,,,,role_unconfirmed,,no
+"pub_cat:10182:93,105",Philofontes,,,,,,role_unconfirmed,,no
+"pub_cat:10193:94,43",Yulma,,,,,,role_unconfirmed,,no
+"pub_cat:10192:95,103",Elena Volkova,,,,,,role_unconfirmed,,no
+"pub_cat:10299:95,103",Kaya,,,,,,role_unconfirmed,,no
+"pub_cat:10299:102,62",Kaya,,,,,,role_unconfirmed,,no
+"pub_cat:10300:104,63",Aas,,,,,,role_unconfirmed,,no
+"pub_cat:709:104,106",Retired Rebellion,,,,,,role_unconfirmed,,no
+"pub_cat:10179:105,58",Lazy,,,,,,role_unconfirmed,,no
+"pub_cat:10179:106,69",Lazy,,,,,,role_unconfirmed,,no
+"pub_cat:10299:109,71",Kaya Tos,,,,,,role_unconfirmed,,no
+"pub_cat:10300:112,72",Aas,,,,,,role_unconfirmed,,no
+"pub_cat:10182:160,102",Philofontes,,,,,,role_unconfirmed,,no
+"pub_cat:10299:163,102",Middle-Aged Man,,,,,,role_unconfirmed,,no
+"pub_cat:10300:165,103",Rekenber Senior Guard,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
+"pub_cat:10183:166,100",Commander Est,,,,,,role_unconfirmed,,no
 "s_atelier:89:15,65",Part-Timer,,,,,,role_unconfirmed,,no
 "s_atelier:67:17,110",Part-Timer,,,,,,role_unconfirmed,,no
 "s_atelier:899:25,75",Manager,,,,,,role_unconfirmed,,no
@@ -3270,14 +2166,6 @@
 "s_atelier:70:137,60",Part-Timer,,,,,,role_unconfirmed,,no
 "s_atelier:806:167,129",Manager,,,,,,role_unconfirmed,,no
 "s_atelier:923:168,65",Manager,,,,,,role_unconfirmed,,no
-"spl_in02:446:60,231",Yoop,,,,,,role_unconfirmed,,no
-"spl_in02:446:77,107",Assistant,,,,,,role_unconfirmed,,no
-"spl_in02:437:78,110",Assistant,,,,,,role_unconfirmed,,no
-"spl_in02:465:80,108",Guild Master,,,,,,role_unconfirmed,,no
-"spl_in02:439:84,103",Assistant,,,,,,role_unconfirmed,,no
-"spl_in02:438:139,65",Middle-Ranked Laphine,,,,,,role_unconfirmed,,no
-"spl_in02:447:236,92",Arc,,,,,,role_unconfirmed,,no
-"spl_in02:441:239,93",Terra,,,,,,role_unconfirmed,,no
 "um_in:121:27,23",Fastidious-Looking Guy,,,,,,role_unconfirmed,,no
 "um_in:784:39,122",Utan Chief,,,,,,role_unconfirmed,,no
 "um_in:782:44,71",Utan Shaman,,,,,,role_unconfirmed,,no
@@ -3316,222 +2204,6 @@
 "umbala:785:163,257",Hibilaithan,,,,,,role_unconfirmed,,no
 "umbala:789:193,208",Utan Man,,,,,,role_unconfirmed,,no
 "umbala:733:215,181",Billik,,,,,,role_unconfirmed,,no
-"ve_in:945:78,314",Magistrate,,,,,,role_unconfirmed,,no
-"ve_in:946:81,296",Soldier,guard,Leon S. Kennedy,named_catalog,NPC name,c109ef2dbb044a73acfcb020d5a1c94f,role_casting_candidate,https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/,no
-"ve_in:849:90,298",Towner,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ve_in:484:98,159",Fighter,,,,,,role_unconfirmed,,no
-"ve_in:943:101,314",Towner,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"ve_in:946:111,379",Ward,,,,,,role_unconfirmed,,no
-"ve_in:946:119,386",Prisoner,,,,,,role_unconfirmed,,no
-"ve_in:946:126,378",Ward,,,,,,role_unconfirmed,,no
-"ve_in:709:157,219",Inn Master,,,,,,role_unconfirmed,,no
-"ve_in:940:163,212",Towner,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ve_in:121:169,310",Strange Old Man,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"ve_in:946:180,232",Towner,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ve_in:946:190,215",Towner,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"ve_in:940:222,122",Towner,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ve_in:943:222,125",Towner,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"ve_in:80:228,108",Waitress,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ve_in:940:232,117",Drunken Lady,,,,,,role_unconfirmed,,no
-"ve_in:943:232,124",Towner,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ve_in:946:232,135",Towner,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"ve_in:901:233,116",Drunken Man,,,,,,role_unconfirmed,,no
-"ve_in:946:234,105",Towner,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ve_in:940:234,115",Drunken Lady,,,,,,role_unconfirmed,,no
-"ve_in:947:235,135",Bartender,,,,,,role_unconfirmed,,no
-"ve_in:107:237,125",King Crab,,,,,,role_unconfirmed,,no
-"ve_in:940:237,131",Female Customer,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"ve_in:940:238,120",Drunkard,,,,,,role_unconfirmed,,no
-"ve_in:943:239,107",Male Customer,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ve_in:943:239,115",Drunkard,,,,,,role_unconfirmed,,no
-"ve_in:946:239,135",Towner,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"ve_in:484:240,131",???,,,,,,role_unconfirmed,,no
-"ve_in:110:241,128",Sludge Worm,,,,,,role_unconfirmed,,no
-"ve_in:849:242,124",Towner,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ve_in:69:244,126",Waitress,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ve_in:930:246,303",Young Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"ve_in:942:252,313",Magical Item Seller,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"ve_in:941:253,304",Fruit Gardener,craft,Tony Stark,named_catalog,NPC name,b11cbcf305ad47e5b6035cf80da69491,role_casting_candidate,https://fish.audio/app/m/b11cbcf305ad47e5b6035cf80da69491/,no
-"ve_in:495:263,303",Cat Paw Shrimp Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"ve_in:943:318,121",Towner,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"ve_in:931:336,243",Weapon Dealer,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"ve_in:10234:347,243",Talisman Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"ve_in:634:349,243",Arrow Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"ve_in:633:351,243",Arrow Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"ve_in:636:353,243",Arrow Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"ve_in:10004:355,243",Arrow Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"ve_in:849:361,243",Towner,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"ve_in:919:374,230",Armor Dealer,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"ve_in:931:386,245",Weapon Dealer,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"ve_in02:898:37,28",Factory Manager,,,,,,role_unconfirmed,,no
-"ve_in02:943:54,49",Factory Worker,craft,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"ve_in02:943:68,39",Factory Worker,craft,Mark Rober,named_catalog,NPC name,a72828717ffa4daea2de8e868955ab81,role_casting_candidate,https://fish.audio/app/m/a72828717ffa4daea2de8e868955ab81/,no
-"veins:938:68,215",Camel,,,,,,role_unconfirmed,,no
-"veins:938:72,227",Camel,,,,,,role_unconfirmed,,no
-"veins:938:73,215",Camel,,,,,,role_unconfirmed,,no
-"veins:938:77,219",Camel,,,,,,role_unconfirmed,,no
-"veins:938:78,226",Camel,,,,,,role_unconfirmed,,no
-"veins:938:81,222",Camel,,,,,,role_unconfirmed,,no
-"veins:706:97,245",Lospii,,,,,,role_unconfirmed,,no
-"veins:943:111,50",Towner,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"veins:940:112,51",Towner,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"veins:847:115,59",Saraman,,,,,,role_unconfirmed,,no
-"veins:945:121,199",Old Man,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"veins:943:137,179",Towner,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"veins:941:138,71",Kid,young,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"veins:86:138,207",Gatan,,,,,,role_unconfirmed,,no
-"veins:940:148,41",Towner,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"veins:934:156,160",K,,,,,,role_unconfirmed,,no
-"veins:946:157,123",Towner,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"veins:945:159,171",Towner,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"veins:945:161,63",Old Man,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"veins:943:162,34",Towner,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"veins:946:166,91",Towner,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"veins:943:171,256",Towner,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"veins:942:177,147",Old Lady,,,,,,role_unconfirmed,,no
-"veins:900:181,166",Lockenlock,,,,,,role_unconfirmed,,no
-"veins:892:187,143",Peddler,,,,,,role_unconfirmed,,no
-"veins:934:189,101",Veins Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"veins:945:191,134",Old Man,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"veins:10242:196,133",Kafra Teleportation,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"veins:943:197,219",Towner,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"veins:10243:198,133",Zonda Teleportation,,,,,,role_unconfirmed,,no
-"veins:833:200,108",Royal Messenger,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"veins:700:202,128",Point Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"veins:731:202,235",Bafhail,,,,,,role_unconfirmed,,no
-"veins:896:205,130",Guild Warehouse Manager,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"veins:941:206,275",Kid,young,小智,named_catalog,NPC name,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"veins:874:208,128",Cool Event Corp. Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"veins:934:210,345",Veins Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"veins:415:215,122",Assistant Eureka,,,,,,role_unconfirmed,,no
-"veins:10375:218,122",Carbonated Water Vending Machine,,,,object name or sprite,,non_dialogue_object,,no
-"veins:888:218,123",Post Box,,,,,,role_unconfirmed,,no
-"veins:945:218,323",Towner,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"veins:729:220,109",Eden Teleport Officer,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"veins:943:221,120",Young Town Native,,,,,,role_unconfirmed,,no
-"veins:944:223,165",Kid,young,安妮亞·佛傑,named_catalog,NPC name,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"veins:941:223,180",Girl,young,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"veins:940:227,127",Ivory,,,,,,role_unconfirmed,,no
-"veins:942:232,169",Old lady,,,,,,role_unconfirmed,,no
-"veins:945:235,126",Old Man,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"veins:944:248,301",Kid,young,小智,named_catalog,NPC name,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"veins:944:253,133",Kid,young,安妮亞·佛傑,named_catalog,NPC name,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"veins:943:263,153",Towner,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"veins:945:270,164",Old Man,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"veins:109:274,188",Ledrion,,,,,,role_unconfirmed,,no
-"veins:10376:289,281",Maram,,,,,,role_unconfirmed,,no
-"veins:944:291,205",Kid,young,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"veins:939:291,215",Vigilante,,,,,,role_unconfirmed,,no
-"veins:945:291,259",Old Man,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"veins:942:291,284",Old Lady,,,,,,role_unconfirmed,,no
-"veins:943:293,282",Dandelion,,,,,,role_unconfirmed,,no
-"veins:940:296,184",Towner,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"veins:946:310,195",Towner,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"veins:943:320,254",Towner,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"veins:944:327,185",Kid,young,小智,named_catalog,NPC name,e19e2f1bef5e44b8b966041a760a6383,role_casting_candidate,https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/,no
-"veins:940:333,318",Towner,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"veins:919:341,287",Estillda,,,,,,role_unconfirmed,,no
-"wolfvill:10390:53,234",Transport Cart,,,,,,role_unconfirmed,,no
-"wolfvill:10392:58,113",Half Flower,,,,object name or sprite,,non_dialogue_object,,no
-"wolfvill:919:61,170",Folklorist Gudra,,,,,,role_unconfirmed,,no
-"wolfvill:10392:65,95",Half Flower,,,,object name or sprite,,non_dialogue_object,,no
-"wolfvill:10392:78,222",Half Flower,,,,object name or sprite,,non_dialogue_object,,no
-"wolfvill:10388:79,213",Camille,,,,,,role_unconfirmed,,no
-"wolfvill:99:83,109",Karr,,,,,,role_unconfirmed,,no
-"wolfvill:931:85,111",Zlan,,,,,,role_unconfirmed,,no
-"wolfvill:943:87,109",Redcell,,,,,,role_unconfirmed,,no
-"wolfvill:10392:88,57",Half Flower,,,,object name or sprite,,non_dialogue_object,,no
-"wolfvill:959:90,261",Syeil,,,,,,role_unconfirmed,,no
-"wolfvill:919:99,178",Aisha,,,,,,role_unconfirmed,,no
-"wolfvill:931:103,230",Budan,,,,,,role_unconfirmed,,no
-"wolfvill:941:106,224",Dinar,,,,,,role_unconfirmed,,no
-"wolfvill:10285:117,113",Pando,,,,,,role_unconfirmed,,no
-"wolfvill:10398:117,119",Scania,,,,,,role_unconfirmed,,no
-"wolfvill:919:120,117",Aisha,,,,,,role_unconfirmed,,no
-"wolfvill:10376:120,121",Maram,,,,,,role_unconfirmed,,no
-"wolfvill:428:121,113",Peco,,,,,,role_unconfirmed,,no
-"wolfvill:10285:123,110",Guest,,,,,,role_unconfirmed,,no
-"wolfvill:10394:123,162",Zen,,,,,,role_unconfirmed,,no
-"wolfvill:890:124,116",Sheep,,,,,,role_unconfirmed,,no
-"wolfvill:10377:124,253",Miriam,,,,,,role_unconfirmed,,no
-"wolfvill:10285:125,111",Cute,,,,,,role_unconfirmed,,no
-"wolfvill:10378:126,252",Suad,,,,,,role_unconfirmed,,no
-"wolfvill:928:127,155",Ahab,,,,,,role_unconfirmed,,no
-"wolfvill:10376:127,250",Maram,,,,,,role_unconfirmed,,no
-"wolfvill:928:129,248",Citizen,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"wolfvill:931:129,251",Citizen,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"wolfvill:10392:130,203",Half Flower,,,,object name or sprite,,non_dialogue_object,,no
-"wolfvill:10250:131,257",Goods,,,,,,role_unconfirmed,,no
-"wolfvill:10250:131,258",Goods,,,,,,role_unconfirmed,,no
-"wolfvill:10397:132,250",Citizen,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"wolfvill:10250:132,256",Goods,,,,,,role_unconfirmed,,no
-"wolfvill:10250:132,258",Goods,,,,,,role_unconfirmed,,no
-"wolfvill:10377:142,109",Miriam,,,,,,role_unconfirmed,,no
-"wolfvill:10392:143,43",Half Flower,,,,object name or sprite,,non_dialogue_object,,no
-"wolfvill:10376:143,110",Maram,,,,,,role_unconfirmed,,no
-"wolfvill:10379:143,113",Imril,,,,,,role_unconfirmed,,no
-"wolfvill:10376:143,114",Maram,,,,,,role_unconfirmed,,no
-"wolfvill:10377:145,114",Miriam,,,,,,role_unconfirmed,,no
-"wolfvill:10402:146,131",Village child,young,安妮亞·佛傑,named_catalog,NPC name,266222115ffc442ca319832fce7310c5,role_casting_candidate,https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/,no
-"wolfvill:944:147,97",Ahir,,,,,,role_unconfirmed,,no
-"wolfvill:10376:148,145",Maram,,,,,,role_unconfirmed,,no
-"wolfvill:942:154,184",Shanina,,,,,,role_unconfirmed,,no
-"wolfvill:10399:154,217",Sarana,,,,,,role_unconfirmed,,no
-"wolfvill:10399:164,137",Emmet,,,,,,role_unconfirmed,,no
-"wolfvill:10025:164,251",Building materials,,,,,,role_unconfirmed,,no
-"wolfvill:10026:165,250",Building materials,,,,,,role_unconfirmed,,no
-"wolfvill:10024:165,254",Building materials,,,,,,role_unconfirmed,,no
-"wolfvill:10250:166,252",Building materials,,,,,,role_unconfirmed,,no
-"wolfvill:10397:167,135",Asad,,,,,,role_unconfirmed,,no
-"wolfvill:10250:167,253",Building materials,,,,,,role_unconfirmed,,no
-"wolfvill:10394:170,131",Bamdat,,,,,,role_unconfirmed,,no
-"wolfvill:10395:170,248",Old Man,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"wolfvill:931:170,251",Villager,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"wolfvill:930:171,253",Ezekiel,,,,,,role_unconfirmed,,no
-"wolfvill:849:172,250",Injured,,,,,,role_unconfirmed,,no
-"wolfvill:10394:173,247",Old Man,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"wolfvill:10394:174,111",Old Man,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"wolfvill:10376:174,252",Maram,,,,,,role_unconfirmed,,no
-"wolfvill:10393:175,249",Old Man,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"wolfvill:10393:176,111",Old Man,villager,哆啦A夢,named_catalog,NPC name,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
-"wolfvill:10395:178,110",Old Man,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"wolfvill:944:180,179",Village Boy,young,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"wolfvill:940:180,204",Amira,,,,,,role_unconfirmed,,no
-"wolfvill:931:182,82",Albert,,,,,,role_unconfirmed,,no
-"wolfvill:10401:188,140",Cassoulet,,,,,,role_unconfirmed,,no
-"wolfvill:10395:192,146",Oha,,,,,,role_unconfirmed,,no
-"wolfvill:10392:193,238",Half Flower,,,,object name or sprite,,non_dialogue_object,,no
-"wolfvill:943:197,170",Larama,,,,,,role_unconfirmed,,no
-"wolfvill:10400:202,130",Hiyares,,,,,,role_unconfirmed,,no
-"wolfvill:919:202,166",Eruin,,,,,,role_unconfirmed,,no
-"wolfvill:10392:208,245",Half Flower,,,,object name or sprite,,non_dialogue_object,,no
-"wolfvill:10392:212,86",Half Flower,,,,object name or sprite,,non_dialogue_object,,no
-"wolfvill:10402:224,230",Director,,,,,,role_unconfirmed,,no
-"wolfvill:10392:258,226",Half Flower,,,,object name or sprite,,non_dialogue_object,,no
-"wolfvill:960:269,68",Seil,,,,,,role_unconfirmed,,no
-"xmas_in:701:27,103",Lenient Aunt,,,,,,role_unconfirmed,,no
-"xmas_in:495:32,38",Cat Paw Shrimp Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"xmas_in:797:35,30",Hat Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"xmas_in:86:36,37",Gemstone Bagger,craft,館長,named_catalog,NPC name,1507ab9f651b44bdacb9a435d2daf006,role_casting_candidate,https://fish.audio/app/m/1507ab9f651b44bdacb9a435d2daf006/,no
-"xmas_in:718:100,96",Santa Claus,,,,,,role_unconfirmed,,no
-"xmas_in:10234:167,93",Talisman Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"xmas_in:711:167,173",Duffle,,,,,,role_unconfirmed,,no
-"xmas_in:101:168,104",Armor Dealer,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"xmas_in:702:169,34",Gift Seller,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"xmas_in:634:169,93",Arrow Merchant,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"xmas_in:633:171,93",Ammunition Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"xmas_in:636:173,93",Ninja Tool Merchant,shop,周杰倫,named_catalog,NPC name,1512d05841734931bf905d0520c272b1,role_casting_candidate,https://fish.audio/app/m/1512d05841734931bf905d0520c272b1/,no
-"xmas_in:49:174,98",Weapon Dealer,shop,彭于晏,named_catalog,NPC name,6df306900c4547158edfdd824240ea78,role_casting_candidate,https://fish.audio/app/m/6df306900c4547158edfdd824240ea78/,no
-"xmas_in:10004:175,93",Mado Gear Merchant,shop,李立群,named_catalog,NPC name,2e0b4accacbd4d6d9c368de628e7a217,role_casting_candidate,https://fish.audio/app/m/2e0b4accacbd4d6d9c368de628e7a217/,no
-"y_airport:90:126,43",Airport Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"y_airport:90:126,51",Arrival Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"y_airport:91:140,63",International Boarding,,,,,,role_unconfirmed,,no
-"y_airport:90:143,43",Airport Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"y_airport:90:143,49",Arrival Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"y_airport:91:145,63",Domestic Boarding,,,,,,role_unconfirmed,,no
-"y_airport:90:158,43",Airport Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"y_airport:90:158,50",Arrival Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
-"y_airport:10118:168,41",Crux,,,,,,role_unconfirmed,,no
 "yuno:891:1,1",Festival Manager,,,,,,role_unconfirmed,,no
 "yuno:91:14,262",Airship Staff,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
 "yuno:700:59,212",Juno Guide,host,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
@@ -3622,6 +2294,8 @@
 "yuno_in01:712:172,100",Old Man,villager,派蒙,named_catalog,NPC name,eacc56f8ab48443fa84421c547d3b60e,role_casting_candidate,https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/,no
 "yuno_in01:826:173,18",Basta,villager,哆啦A夢,named_catalog,Native sprite constant,21b6f9377d534d1caebe4de37f4b382c,role_casting_candidate,https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/,no
 "yuno_in01:86:175,28",Repairman,craft,Mark Rober,named_catalog,NPC name,a72828717ffa4daea2de8e868955ab81,role_casting_candidate,https://fish.audio/app/m/a72828717ffa4daea2de8e868955ab81/,no
+"yuno_in02:743:38,61",Dean of the Academy,,,,,,role_unconfirmed,,no
+"yuno_in02:742:88,164",Metheus Sylphe,,,,,,role_unconfirmed,,no
 "yuno_in03:1275:10,39",Alice,,,,,,role_unconfirmed,,no
 "yuno_in03:1315:10,45",Assulter,,,,,,role_unconfirmed,,no
 "yuno_in03:1097:12,50",Ant Egg,,,,,,role_unconfirmed,,no

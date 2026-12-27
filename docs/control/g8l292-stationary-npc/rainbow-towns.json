@@ -1,0 +1,256 @@
+{
+  "visible_town_destinations": [
+    {
+      "map": "alberta",
+      "name": "港都 艾爾貝塔",
+      "location_class": "ACTUAL_TOWN",
+      "landing": {
+        "x": 31,
+        "y": 231,
+        "source": "npc/kafras/kafras.txt"
+      }
+    },
+    {
+      "map": "aldebaran",
+      "name": "運河之都 艾爾帕蘭",
+      "location_class": "ACTUAL_TOWN",
+      "landing": {
+        "x": 143,
+        "y": 109,
+        "source": "npc/kafras/kafras.txt"
+      }
+    },
+    {
+      "map": "amatsu",
+      "name": "天水之國 天津町",
+      "location_class": "ACTUAL_TOWN",
+      "landing": {
+        "x": 116,
+        "y": 94,
+        "source": "npc/kafras/kafras.txt"
+      }
+    },
+    {
+      "map": "ayothaya",
+      "name": "哎喲泰雅",
+      "location_class": "ACTUAL_TOWN",
+      "landing": {
+        "x": 149,
+        "y": 69,
+        "source": "npc/kafras/kafras.txt"
+      }
+    },
+    {
+      "map": "brasilis",
+      "name": "巴西",
+      "location_class": "ACTUAL_TOWN",
+      "landing": {
+        "x": 195,
+        "y": 259,
+        "source": "npc/kafras/kafras.txt"
+      }
+    },
+    {
+      "map": "comodo",
+      "name": "海邊之都 克魔島",
+      "location_class": "ACTUAL_TOWN",
+      "landing": {
+        "x": 204,
+        "y": 143,
+        "source": "npc/kafras/kafras.txt"
+      }
+    },
+    {
+      "map": "dewata",
+      "name": "德瓦他",
+      "location_class": "ACTUAL_TOWN",
+      "landing": {
+        "x": 206,
+        "y": 174,
+        "source": "npc/re/kafras/kafras.txt"
+      }
+    },
+    {
+      "map": "einbech",
+      "name": "採礦村艾音貝赫",
+      "location_class": "ACTUAL_TOWN",
+      "landing": {
+        "x": 182,
+        "y": 124,
+        "source": "npc/kafras/kafras.txt"
+      }
+    },
+    {
+      "map": "einbroch",
+      "name": "鋼鐵之都  艾音布羅克",
+      "location_class": "ACTUAL_TOWN",
+      "landing": {
+        "x": 238,
+        "y": 198,
+        "source": "npc/kafras/kafras.txt"
+      }
+    },
+    {
+      "map": "g8l_hub",
+      "name": "世界樹",
+      "location_class": "SERVICE_HUB",
+      "landing": {
+        "x": 200,
+        "y": 170,
+        "source": "world-tree:g8l_hub"
+      }
+    },
+    {
+      "map": "geffen",
+      "name": "魔法之都 吉芬",
+      "location_class": "ACTUAL_TOWN",
+      "landing": {
+        "x": 119,
+        "y": 40,
+        "source": "npc/kafras/kafras.txt"
+      }
+    },
+    {
+      "map": "gonryun",
+      "name": "神仙之島崑崙",
+      "location_class": "ACTUAL_TOWN",
+      "landing": {
+        "x": 160,
+        "y": 62,
+        "source": "npc/kafras/kafras.txt"
+      }
+    },
+    {
+      "map": "harboro1",
+      "name": "洛克理奇岩嶺",
+      "location_class": "SERVICE_HUB",
+      "landing": {
+        "x": 355,
+        "y": 207,
+        "source": "npc/re/kafras/kafras.txt"
+      }
+    },
+    {
+      "map": "izlude",
+      "name": "衛星都市 依斯魯得島",
+      "location_class": "ACTUAL_TOWN",
+      "landing": {
+        "x": 94,
+        "y": 103,
+        "source": "rathena-kafra-save:izlude"
+      }
+    },
+    {
+      "map": "lighthalzen",
+      "name": "企業之都里希塔樂鎮",
+      "location_class": "ACTUAL_TOWN",
+      "landing": {
+        "x": 158,
+        "y": 94,
+        "source": "npc/kafras/kafras.txt"
+      }
+    },
+    {
+      "map": "louyang",
+      "name": "古都龍之城",
+      "location_class": "ACTUAL_TOWN",
+      "landing": {
+        "x": 217,
+        "y": 92,
+        "source": "npc/kafras/kafras.txt"
+      }
+    },
+    {
+      "map": "malaya",
+      "name": "馬來港",
+      "location_class": "ACTUAL_TOWN",
+      "landing": {
+        "x": 44,
+        "y": 56,
+        "source": "npc/re/kafras/kafras.txt"
+      }
+    },
+    {
+      "map": "morocc",
+      "name": "沙漠之都 夢羅克",
+      "location_class": "ACTUAL_TOWN",
+      "landing": {
+        "x": 156,
+        "y": 46,
+        "source": "npc/kafras/kafras.txt"
+      }
+    },
+    {
+      "map": "moscovia",
+      "name": "莫斯科",
+      "location_class": "ACTUAL_TOWN",
+      "landing": {
+        "x": 221,
+        "y": 194,
+        "source": "npc/kafras/kafras.txt"
+      }
+    },
+    {
+      "map": "payon",
+      "name": "山岳之都 斐揚",
+      "location_class": "ACTUAL_TOWN",
+      "landing": {
+        "x": 160,
+        "y": 58,
+        "source": "npc/kafras/kafras.txt"
+      }
+    },
+    {
+      "map": "prontera",
+      "name": "盧恩 米德加茲王國  首都普隆德拉",
+      "location_class": "ACTUAL_TOWN",
+      "landing": {
+        "x": 116,
+        "y": 73,
+        "source": "npc/kafras/kafras.txt"
+      }
+    },
+    {
+      "map": "umbala",
+      "name": "雨檀族村落 汶巴拉",
+      "location_class": "ACTUAL_TOWN",
+      "landing": {
+        "x": 126,
+        "y": 131,
+        "source": "npc/kafras/kafras.txt"
+      }
+    },
+    {
+      "map": "yuno",
+      "name": "秀發茲發德共和國首都朱諾",
+      "location_class": "ACTUAL_TOWN",
+      "landing": {
+        "x": 158,
+        "y": 125,
+        "source": "npc/kafras/kafras.txt"
+      }
+    }
+  ],
+  "source_sha256": {
+    "web/ops/ro-stack/dashboard/map-field-format.mjs": "9a1d92f6deb5f90fefa91225d35d801cac77f2bb455f259ce28b546daee6dbb9",
+    "web/ops/ro-stack/persistent-agent/player-world-map-projection.mjs": "3883b1f2a78322c08ec02fbeddf54bcffa920cbd15f242858913167f23a4e740",
+    "web/ops/ro-stack/persistent-agent/world-map-teleport-catalog.mjs": "64223382306fd8d76f8a1bc3d06bb578f0da5a11b03a332a914625d4cf4bec39",
+    "web/ops/ro-stack/persistent-agent/map-route.mjs": "2d0024450036bb695ba0f4142af197134071b121ec7dd7ad0a5558bdacf9fd57",
+    "web/public/ro/data/map-info.json": "c17dcaaa76b6f611449b9c675507d369774302e5952552680a6fd66707ef9527",
+    "web/public/ro/data/map-names.json": "a4b31d1ca14711be461035d357346ed3645e633f99d210771506ad47032325c7",
+    "web/ops/ro-stack/persistent-agent/world-map-teleport-source.json": "1a50f1e98859346ecdcecb61e729e530a04eb062b0df569f75a4b370f267cbfa",
+    "native/db/import/map_cache.dat": "b2a175c53bc0ba3deddbba513d25cca9ef7d97911efd6c2df64050bbbbdcf561",
+    "native/db/re/map_cache.dat": "e871cb73bae86d4be6e32d35ed34cc0456920203f3ffa4687bdba8eedaf627fd",
+    "native/db/map_cache.dat": "00d277d00e70f476ceef9608f0b45a2a85bfc5ebf1fabf92f46e86f63648282e",
+    "native/npc/re/mapflag/town.txt": "6996d1fa05ac49dfd90fd94f9fc7e4f79b63d068cf8f63fa44b594a7652d326b",
+    "native/npc/mapflag/town.txt": "c94400285e463c9cb9b33bda9df06cb8a686323750266dc6edd9ab7217af267b",
+    "native/npc/mapflag/nowarpto.txt": "fb125d61ca488bacdb1840645d8384f5b40c915f219c33eb88114cac4e8f838b",
+    "native/npc/re/mapflag/nowarpto.txt": "b881f9bb5759e110376a55860cbe4774e69ad69385147bcf16b9b9ec42d7492f",
+    "native/npc/re/mapflag/gvg.txt": "fc3c95978249252923def5d2c0db1d45083325981e1ed2af231c0a958c65052f",
+    "native/npc/mapflag/battleground.txt": "1698af05bd1717e2973e10b900154d08fc766048fa23ae00b385292988e5f657",
+    "native/npc/mapflag/gvg.txt": "bc4fadb58d17f726e7206b4a317b5c9384851266f305bfd173304ce63c737f5a",
+    "native/npc/kafras/kafras.txt": "02a386a75f17a3e0ad2079e210a38052bc7e97f7501ef6971dab019077a412a3",
+    "native/npc/re/kafras/kafras.txt": "93cb79dff84383e8a342129c47da50d3d0581ccdd622b80a65e59a2e742e4fa6",
+    "web/ops/ro-stack/dashboard/player-rainbow-bridge.js": "b5dee38d98c84bf80b48162597a0d2d895dbb4f668f76754fb2f349792f07f7d"
+  }
+}

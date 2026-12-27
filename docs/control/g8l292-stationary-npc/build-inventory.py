@@ -18,22 +18,28 @@ ID_FIELDS = ('npc_id', 'map', 'map_category', 'x', 'y', 'sprite', 'sprite_source
 def git(repo, *args):
     return subprocess.check_output(['git', '-C', str(repo), *args])
 
-def scopes(records, edges, configured):
+# These indoor maps have direct paired city doors despite their no-warp-to map flag.
+CITY_INTERIOR = {'har_in01', 'pub_cat', 'grademk', 'yuno_in02', 'arena_room'}
+
+def scopes(records, edges, configured, towns):
     loaded = {row['id']: row for row in records if row['id'] in configured}
-    towns = {key for key, row in loaded.items() if row['category'] == 'TOWN'}
-    towns.update({'g8l_hub'} & configured)
+    if not towns or not towns <= configured:
+        raise ValueError('Rainbow Bridge destinations are empty or missing from Native map config')
     interior = {key for key, row in loaded.items() if row['category'] == 'INTERIOR'}
-    reached = set(towns)
+    interior |= CITY_INTERIOR & configured
+    covered = {key: 'TOWN' for key in sorted(towns)}
+    entrances = {}
     queue = deque(sorted(towns))
     while queue:
-        for other in edges.get(queue.popleft(), ()):
-            row = loaded.get(other)
-            if other not in reached and row and (other in interior or
-                row['category'] == 'OTHER_KNOWN' and row['hasMonsterSpawn'] is False):
-                reached.add(other)
+        current = queue.popleft()
+        for other, source in sorted(edges.get(current, {}).items()):
+            if other in interior and other not in covered:
+                parent = entrances.get(current)
+                covered[other] = 'INTERIOR'
+                entrances[other] = {'town': parent['town'] if parent else current,
+                                    'from': current, **source}
                 queue.append(other)
-    return {key: ('TOWN' if key in towns else 'INTERIOR' if key in interior else 'TOWN_WARP_REVIEW')
-            for key in towns | interior | reached}
+    return covered, entrances
 
 def sprite_ids(header, custom):
     part = header.split('enum e_job_types',1)[1].split('{',1)[1].split('}',1)[0]
@@ -108,6 +114,7 @@ def main():
     parser.add_argument('--ref', default='origin/main')
     parser.add_argument('--native-code', type=Path, required=True)
     parser.add_argument('--native-ref', default='HEAD')
+    parser.add_argument('--rainbow-towns', type=Path, required=True)
     args = parser.parse_args()
     source = git(args.web, 'rev-parse', args.ref).decode().strip()
     def web(path):
@@ -125,22 +132,22 @@ def main():
     if not scripts or not configured:
         raise SystemExit('Missing Native script or map configuration')
     edges = {}
-    for content in scripts.values():
-        for line in content.splitlines():
+    for path, content in scripts.items():
+        for line_number, line in enumerate(content.splitlines(), 1):
             match = WARP.match(line)
             if match:
                 origin, target = match.groups()
-                edges.setdefault(origin, set()).add(target)
+                edges.setdefault(origin, {}).setdefault(target, {'source':path,'line':line_number})
     records = web('docs/openkore-reference/world-map-inventory.json')['records']
-    covered = scopes(records, edges, configured)
-    expected_maps = {row['id'] for row in records if row['configuredForLoad'] and row['category'] in {'TOWN','INTERIOR'}}
-    native_only_maps = sorted(configured - {row['id'] for row in records} - covered.keys())
+    rainbow = json.loads(args.rainbow_towns.read_text(encoding='utf-8-sig'))
+    towns_from_bridge = {row['map'] for row in rainbow['visible_town_destinations']}
+    covered, entrances = scopes(records, edges, configured, towns_from_bridge)
     towns = {}
     for path in paths('public/ro/data/town-life'):
         if path.endswith('.json') and not path.endswith('/travel.json'):
             data = web(path)
-            towns[data['map']] = data
-    covered.update({key:'TOWN' for key in towns if key in configured and key not in covered})
+            if data['map'] in covered:
+                towns[data['map']] = data
     names = {}
     for path in paths('public/ro/data/town-locals'):
         if path.endswith('.json'):
@@ -179,8 +186,6 @@ def main():
                 status = 'excluded_moving' if moving else 'excluded_gone'
             elif sprite in signage or re.fullmatch(r'(?:signposts?|sign|bulletin board|公告牌|路標)', label, re.I):
                 status = 'excluded_signage'
-            elif covered[map_id] == 'TOWN_WARP_REVIEW':
-                status = 'review_map'
             elif not sprite.lstrip('-').isdigit():
                 status = 'review_sprite'
             elif '\ufffd' in native:
@@ -212,8 +217,8 @@ def main():
     meta = dict(web_sha=source, native_header_sha=native_sha, loaded_scripts=len(scripts), missing=sorted(missing),
                 counts=dict(Counter(row['status'] for row in rows)),
                 map_categories=dict(Counter(covered.values())), maps=covered,
-                catalog_expected_but_unloaded=sorted(expected_maps-configured),
-                config_maps_outside_catalog=native_only_maps,
+                rainbow_town_destinations=rainbow['visible_town_destinations'],
+                interior_entrances=entrances,
                 web_only=web_only, source_sha256=hashes)
     (args.out/'inventory-provenance.json').write_text(json.dumps(meta, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
     print(json.dumps({**meta['counts'], **meta['map_categories'], 'web_only':len(web_only),

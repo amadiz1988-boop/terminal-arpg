@@ -11613,9 +11613,9 @@
     ]
   },
   "counts": {
-    "role_unconfirmed": 2134,
-    "role_casting_candidate": 1468,
-    "non_dialogue_object": 78,
+    "role_casting_candidate": 953,
+    "role_unconfirmed": 1365,
+    "non_dialogue_object": 36,
     "user_selected_casting_candidate": 7
   }
 }
