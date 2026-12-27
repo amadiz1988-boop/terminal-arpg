@@ -10,7 +10,11 @@
     "url": "https://fish.audio/app/m/1a5dd24226294e109e82c0c1e689e019/",
     "selection": "user_selected",
     "npc_id": null,
-    "licensed_flag": false
+    "licensed_flag": false,
+    "suggested_npc_id": "prontera:105:154,187",
+    "suggested_role": "host",
+    "suggestion_basis": "城內嚮導，先試清楚的短句指路",
+    "assignment_status": "suggested_listening_required"
   },
   {
     "reference_id": "2e028cf47b584f92b62d4109b77dbb37",
@@ -25,7 +29,11 @@
     "url": "https://fish.audio/app/m/2e028cf47b584f92b62d4109b77dbb37/",
     "selection": "user_selected",
     "npc_id": null,
-    "licensed_flag": false
+    "licensed_flag": false,
+    "suggested_npc_id": "prt_in:53:61,141",
+    "suggested_role": "host",
+    "suggestion_basis": "旅店接待，先試室內歡迎句",
+    "assignment_status": "suggested_listening_required"
   },
   {
     "reference_id": "a15eaf9a9bb94e82b814834219e327ea",
@@ -38,7 +46,11 @@
     "url": "https://fish.audio/app/m/a15eaf9a9bb94e82b814834219e327ea/",
     "selection": "user_selected",
     "npc_id": null,
-    "licensed_flag": false
+    "licensed_flag": false,
+    "suggested_npc_id": "prontera:105:150,331",
+    "suggested_role": "guard",
+    "suggestion_basis": "皇家守衛，先試威嚴的招呼",
+    "assignment_status": "suggested_listening_required"
   },
   {
     "reference_id": "c4119192a4b640c5a002b4bc3627a960",
@@ -51,7 +63,11 @@
     "url": "https://fish.audio/app/m/c4119192a4b640c5a002b4bc3627a960/",
     "selection": "user_selected",
     "npc_id": null,
-    "licensed_flag": false
+    "licensed_flag": false,
+    "suggested_npc_id": "prt_church:79:108,124",
+    "suggested_role": "healer",
+    "suggestion_basis": "教堂修女，先試平靜的問候",
+    "assignment_status": "suggested_listening_required"
   },
   {
     "reference_id": "f647a6f1aed04aa69db8f8f52cecfcfe",
@@ -64,7 +80,11 @@
     "url": "https://fish.audio/app/m/f647a6f1aed04aa69db8f8f52cecfcfe/",
     "selection": "user_selected",
     "npc_id": null,
-    "licensed_flag": false
+    "licensed_flag": false,
+    "suggested_npc_id": "amatsu:709:194,79",
+    "suggested_role": "guard",
+    "suggestion_basis": "船長，先試簡潔的登船提示",
+    "assignment_status": "suggested_listening_required"
   },
   {
     "reference_id": "ab99ff8b0bb34cceb769eeb719da214c",
@@ -77,7 +97,11 @@
     "url": "https://fish.audio/app/m/ab99ff8b0bb34cceb769eeb719da214c/",
     "selection": "user_selected",
     "npc_id": null,
-    "licensed_flag": false
+    "licensed_flag": false,
+    "suggested_npc_id": "amatsu:760:243,202",
+    "suggested_role": "performer",
+    "suggestion_basis": "戲劇老師，先試有抑揚的開場",
+    "assignment_status": "suggested_listening_required"
   },
   {
     "reference_id": "3acb4760f4e348eaa26df643e2205c47",
@@ -90,6 +114,10 @@
     "url": "https://fish.audio/app/m/3acb4760f4e348eaa26df643e2205c47/",
     "selection": "user_selected",
     "npc_id": null,
-    "licensed_flag": false
+    "licensed_flag": false,
+    "suggested_npc_id": "prt_church:741:89,108",
+    "suggested_role": "performer",
+    "suggestion_basis": "教堂吟遊詩人，先試帶故事感的招呼",
+    "assignment_status": "suggested_listening_required"
   }
 ]

@@ -11593,10 +11593,29 @@
         "id": "eacc56f8ab48443fa84421c547d3b60e",
         "source": "named_catalog"
       }
+    ],
+    "young": [
+      {
+        "name": "安妮亞·佛傑",
+        "id": "266222115ffc442ca319832fce7310c5",
+        "source": "named_catalog"
+      },
+      {
+        "name": "派蒙",
+        "id": "eacc56f8ab48443fa84421c547d3b60e",
+        "source": "named_catalog"
+      },
+      {
+        "name": "小智",
+        "id": "e19e2f1bef5e44b8b966041a760a6383",
+        "source": "named_catalog"
+      }
     ]
   },
   "counts": {
-    "role_unconfirmed": 2887,
-    "role_casting_candidate": 800
+    "role_unconfirmed": 2134,
+    "role_casting_candidate": 1468,
+    "non_dialogue_object": 78,
+    "user_selected_casting_candidate": 7
   }
 }

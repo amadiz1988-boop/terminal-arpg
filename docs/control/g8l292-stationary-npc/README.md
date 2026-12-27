@@ -25,10 +25,24 @@
 
 此輪透過 Fish Audio 公開聲音庫完成 151 個去重後的搜尋詞，共 77 個名人、明星、網紅、動畫與遊戲等搜尋對象。63 個有標題及語言符合的候選。每詞先用相關度抓一頁，最多 50 筆，防止直接用人氣搜尋時混入無關熱門模型。程式再用 Unicode 正規化後的姓名及別名精確比對，要求語言一致，最後按聲音庫使用次數排序。並列、語言未確認或查詢失敗不選定。只有 zh 標記的模型不能因此證明會說粵語。這是命中範圍內的排名。
 
-依 NPC 名稱中的職業做初步選角，800 筆有聲線候選，其中 777 筆使用具名候選，23 筆依熱門聲線標籤配對，另有 2,887 筆角色定位待補。角色用途相符時，先安排具名且轉換超過 1,000 次的聲線。其次使用語言相符、標籤適合且超過 1,000 次的熱門聲線，最後保留使用次數較少的具名候選。使用次數取 Fish Audio task_count。具名屬優先條件，通用聲線可用。按職業配到的是暫選聲線，須試聽角色個性與語言並核對新用途授權後才轉成可產音。既有手選模型只認原 NPC 位置鍵，不能自動搬給另一角色。名人姓名搜尋與 NPC 角色配對是兩個不同的步驟。所有列預設 ready_for_generation=no。此輪只查公開模型資料，沒有合成 API 請求。使用者另指定七個本批要使用的模型，其中五個轉換超過 1,000 次。七個模型全數保留，NPC 位置鍵尚未指定。
+依 NPC 名稱及 Native 外觀常量初步選角。3,687 筆位置中，1,475 筆已有暫選，2,134 筆仍缺足夠角色依據，另有 78 筆信箱、販賣機等非聊天物件保留在清單。暫選包含 1,397 筆名稱比對、71 筆外觀常量比對，以及七個使用者指定模型的首選試聽位置。新增暫選 675 筆。角色用途相符時，先安排具名且轉換超過 1,000 次的聲線。其次使用語言相符、標籤適合且超過 1,000 次的熱門聲線，最後保留使用次數較少的具名候選。使用次數取 Fish Audio task_count。
+
+角色、位置及語言需在試聽後確認。既有手選模型只認原 NPC 位置鍵，七個新指定模型的首選存在 suggested_npc_id，正式 npc_id 保持待確認。全部維持 ready_for_generation=no。這一輪使用已保存的 Fish Audio 資料進行本機比對。
 
 [Fish Audio CLI 聲音庫參數](https://docs.fish.audio/cli/reference)
 [Fish Audio 聲音搜尋與排序說明](https://docs.fish.audio/api-reference/sdk/go/client)
+
+## 指定聲線首選試聽
+
+| Fish Audio 模型 | NPC | 位置鍵 |
+| --- | --- | --- |
+| [铃](https://fish.audio/app/m/1a5dd24226294e109e82c0c1e689e019/) | Guide | prontera:105:154,187 |
+| [千登世郁子](https://fish.audio/app/m/2e028cf47b584f92b62d4109b77dbb37/) | Inn Employee | prt_in:53:61,141 |
+| [宇智波斑](https://fish.audio/app/m/a15eaf9a9bb94e82b814834219e327ea/) | Royal Guard | prontera:105:150,331 |
+| [仙侠古风女声](https://fish.audio/app/m/c4119192a4b640c5a002b4bc3627a960/) | Nun | prt_church:79:108,124 |
+| [邵氏男声](https://fish.audio/app/m/f647a6f1aed04aa69db8f8f52cecfcfe/) | Sea Captain | amatsu:709:194,79 |
+| [邵氏女声](https://fish.audio/app/m/ab99ff8b0bb34cceb769eeb719da214c/) | Drama Teacher | amatsu:760:243,202 |
+| [安魂曲](https://fish.audio/app/m/3acb4760f4e348eaa26df643e2205c47/) | Bard | prt_church:741:89,108 |
 
 ## 檔案與來源
 

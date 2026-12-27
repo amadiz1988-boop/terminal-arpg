@@ -27,6 +27,7 @@ ROLE_RULES = (
      ('Tony Stark','李立群','伍佰','Joeman','Mark Rober','館長')),
     ('villager', r'\b(?:villager|resident|townsman|townswoman|citizen|local|farmer|fisherman|traveler|traveller)\b|村民|居民|旅人|漁夫|農夫',
      ('哆啦A夢','派蒙','蔡康永','蔡阿嘎','孫燕姿','楊丞琳','Joeman','伍佰')),
+    ('young', r'(?!)', ('安妮亞·佛傑','派蒙','小智')),
 )
 
 ROLE_TAGS = {
@@ -37,7 +38,31 @@ ROLE_TAGS = {
     'performer': {'animated','playful','theatrical','energetic'},
     'craft': {'informative','clear','mature','professional'},
     'villager': {'conversational','friendly','natural','casual'},
+    'young': {'young','playful'},
 }
+
+OBJECT_NAME = re.compile(
+    r'^(?:mailbox|bulletin board|signpost|crack|suspicious sand pile|half flower)$|\bvending machine\b', re.I
+)
+OBJECT_SPRITE = re.compile(r'(?:^|_)VENDING_MACHINE\d*$|_BULLETIN_BOARD\d*$', re.I)
+EXTRA_NAME_RULES = (
+    ('guard', r'\b(?:guardsman|captain|gate\s*keeper|watchman|mercenary manager|battle recruiter)\b'),
+    ('host', r'\b(?:teleport officer|warehouse manager|staff|messenger|spokesperson|employee|'
+             r'pet groomer|maid|waiter|waitress|teacher|volunteer)\b'),
+    ('craft', r'\b(?:bagger|gardener|artificer|repairman|stylist|butcher|worker|laborer|'
+              r'item collector|carpenter|apprentice)\b'),
+    ('healer', r'\b(?:nun|medic|pharmacist)\b'),
+    ('performer', r'\b(?:choir member|actor|actress|magician|drama teacher)\b'),
+    ('villager', r'\b(?:towner|customer|trainee|sailor|tourist|traveler|driver|'
+                 r'old man|young man|grandma|grandpa|mom|dad)\b'),
+    ('young', r'\b(?:child|kid|boy|girl)\b'),
+)
+SPRITE_ROLE_RULES = (
+    ('guard', r'^(?:[248][A-Z]?_)?(?:[MF]_)?(?:SOLDIER|GUARD|KNIGHT|SWORDMAN)\d*$'),
+    ('host', r'^(?:[248][A-Z]?_)?(?:[MF]_)?(?:TELEPORTER|KAFRA\d*|MAID\d*)$'),
+    ('villager', r'^(?:[248][A-Z]?_)?(?:[MF]_)?(?:SAILOR|FISHERMAN|FARMER|DWARF)\d*$'),
+    ('young', r'^(?:[248][A-Z]?_)?(?:[MF]_)?(?:KID|GIRL|BOY|FAIRYKID)\d*$'),
+)
 
 def normalize(text):
     return ''.join(c for c in unicodedata.normalize('NFKC',text).casefold() if c.isalnum())
@@ -97,6 +122,7 @@ def main():
         p.add_argument('--'+arg,type=Path,required=True)
     p.add_argument('--catalog-snapshot',type=Path)
     p.add_argument('--popularity-snapshot',type=Path)
+    p.add_argument('--user-selected',type=Path)
     a = p.parse_args()
     people = json.loads(a.seed.read_text(encoding='utf-8-sig'))
     pins = json.loads(a.pinned.read_text(encoding='utf-8-sig'))
@@ -128,6 +154,13 @@ def main():
         ]
     with a.inventory.open(encoding='utf-8-sig',newline='') as f:
         rows = list(csv.DictReader(f))
+    selected_models = json.loads(a.user_selected.read_text(encoding='utf-8')) if a.user_selected else []
+    suggestions = {model['suggested_npc_id']:model for model in selected_models if model.get('suggested_npc_id')}
+    if len(suggestions) != sum(bool(model.get('suggested_npc_id')) for model in selected_models):
+        raise ValueError('duplicate NPC key in user-selected voice suggestions')
+    stationary_keys = {row['npc_id'] for row in rows if row['status']=='stationary_source'}
+    if not suggestions.keys() <= stationary_keys:
+        raise ValueError('user-selected voice target absent from stationary inventory')
     offsets = Counter()
     assignments = []
     for row in rows:
@@ -139,6 +172,7 @@ def main():
         status = 'role_unconfirmed'
         role = ''
         association = ''
+        basis = ''
         match = labels.get(key)
         if key in pins:
             person = match['person'] if match else pins[key].get('npc','')
@@ -150,22 +184,39 @@ def main():
             voice = catalog[person]['candidate_id'] or ''
             status = catalog[person]['status']
             association = 'exact_npc_id'
+        elif OBJECT_NAME.search(row['name']) or OBJECT_SPRITE.search(row['sprite_source']):
+            status = 'non_dialogue_object'
+            basis = 'object name or sprite'
         else:
-            for role_name,regex,_ in ROLE_RULES:
-                if re.search(regex,row['name'],re.I):
-                    role = role_name
-                    options = role_models[role]
-                    if options:
-                        option = options[offsets[role]%len(options)]
-                        offsets[role] += 1
-                        person, voice = option['name'], option['id']
-                        status = 'role_casting_candidate'
-                        association = option['source']
-                    else:
-                        status = 'no_role_voice_in_catalog'
-                    break
+            name_rules = [(role_name, pattern) for role_name, pattern, _ in ROLE_RULES]
+            for rules, field in ((name_rules + list(EXTRA_NAME_RULES), 'name'),
+                                 (SPRITE_ROLE_RULES, 'sprite_source')):
+                role = next((name for name, pattern in rules if re.search(pattern, row[field], re.I)), '')
+                if not role:
+                    continue
+                basis = 'NPC name' if field == 'name' else 'Native sprite constant'
+                options = role_models[role]
+                if options:
+                    # Keep the original name-rule rotation independent of new classifications.
+                    key_offset = (role, field, any(name == role and re.search(pattern, row['name'], re.I)
+                                                  for name, pattern in name_rules))
+                    option = options[offsets[key_offset] % len(options)]
+                    offsets[key_offset] += 1
+                    person, voice = option['name'], option['id']
+                    status = 'role_casting_candidate'
+                    association = option['source']
+                else:
+                    status = 'no_role_voice_in_catalog'
+                break
+            if key in suggestions:
+                option = suggestions[key]
+                person, voice = option['title'], option['reference_id']
+                role = option['suggested_role']
+                status = 'user_selected_casting_candidate'
+                association = 'user_selected'
+                basis = option['suggestion_basis']
         assignments.append({'npc_id':key,'npc_name':row['name'],'role':role,'person':person,
-                            'association':association,'reference_id':voice,'status':status,
+                            'association':association,'casting_basis':basis,'reference_id':voice,'status':status,
                             'fish_audio_url':f'https://fish.audio/app/m/{voice}/' if voice else '',
                             'ready_for_generation':'no'})
     with (a.out/'npc-voice-index.csv').open('w',newline='',encoding='utf-8-sig') as f:
