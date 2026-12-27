@@ -1,0 +1,56 @@
+{
+  "geffen:97:203,146": {
+    "npc": "李奧納少",
+    "reference_id": "4e414e29b3af4177bc50f46b1885bf32"
+  },
+  "morocc:86:240,72": {
+    "npc": "周杰輪",
+    "reference_id": "2dca245b171d4b45aeb2ab95c4cabc66",
+    "status": "試聽通過"
+  },
+  "alberta:99:43,244": {
+    "npc": "梁朝緯",
+    "reference_id": "f3881f87481b49aa8147c42c2066a9d8",
+    "status": "試聽通過"
+  },
+  "morocc:99:201,30": {
+    "npc": "古天落",
+    "reference_id": "b21442325a2c4fcea586bef65a5a16bb",
+    "status": "使用者指定"
+  },
+  "payon:99:91,77": {
+    "npc": "劉德滑",
+    "reference_id": "76422fd11ee445e38bc2d242ad02c7c5",
+    "status": "使用者指定"
+  },
+  "harboro1:99:352,199": {
+    "npc": "周星持",
+    "reference_id": "faa3273e5013411199abc13d8f3d6445",
+    "status": "使用者指定"
+  },
+  "lighthalzen:870:164,127": {
+    "npc": "犀力哥",
+    "reference_id": "564c8b29098743e1a0b3700d42ca2574",
+    "status": "使用者指定"
+  },
+  "lighthalzen:97:125,68": {
+    "npc": "湯姆酷魯斯",
+    "reference_id": "b1bdb64c4dec4351831f3d92ffc20cfd",
+    "status": "使用者指定"
+  },
+  "geffen:99:103,42": {
+    "npc": "徐乃零",
+    "reference_id": "93b9e399e6cf40219068bd383bd8f6d9",
+    "status": "使用者指定"
+  },
+  "aldebaran:98:67,154": {
+    "npc": "休傑克慢",
+    "reference_id": "bea26a43299348b499ea1c0bd6cd059b",
+    "status": "使用者指定"
+  },
+  "ayothaya:841:197,189": {
+    "npc": "東尼假",
+    "reference_id": "3a7ba16933304d7c8a09c48dd90975f8",
+    "status": "使用者指定"
+  }
+}

@@ -1,0 +1,439 @@
+[
+  {
+    "person": "楊丞琳",
+    "npc_id": "alberta:96:117,135",
+    "aliases": [
+      "楊丞琳",
+      "杨丞琳"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "梁朝偉",
+    "npc_id": "alberta:99:43,244",
+    "aliases": [
+      "梁朝偉",
+      "梁朝伟"
+    ],
+    "language": "yue"
+  },
+  {
+    "person": "蔡康永",
+    "npc_id": "alberta:99:58,80",
+    "aliases": [
+      "蔡康永"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "葛優",
+    "npc_id": "ayothaya:842:143,102",
+    "aliases": [
+      "葛優",
+      "葛优"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "蕭敬騰",
+    "npc_id": "einbroch:855:236,191",
+    "aliases": [
+      "蕭敬騰",
+      "萧敬腾"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "徐乃麟",
+    "npc_id": "geffen:99:103,42",
+    "aliases": [
+      "徐乃麟"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "張惠妹",
+    "npc_id": "gonryun:770:169,71",
+    "aliases": [
+      "張惠妹",
+      "张惠妹"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "周星馳",
+    "npc_id": "harboro1:99:352,199",
+    "aliases": [
+      "周星馳",
+      "周星驰"
+    ],
+    "language": "yue"
+  },
+  {
+    "person": "伍佰",
+    "npc_id": "harboro1:98:352,172",
+    "aliases": [
+      "伍佰"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "彭于晏",
+    "npc_id": "lighthalzen:869:147,105",
+    "aliases": [
+      "彭于晏"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "犀利哥",
+    "npc_id": "lighthalzen:870:164,127",
+    "aliases": [
+      "犀利哥"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "李立群",
+    "npc_id": "lighthalzen:854:89,73",
+    "aliases": [
+      "李立群"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "古天樂",
+    "npc_id": "morocc:99:201,30",
+    "aliases": [
+      "古天樂",
+      "古天乐"
+    ],
+    "language": "yue"
+  },
+  {
+    "person": "金城武",
+    "npc_id": "morocc:99:273,79",
+    "aliases": [
+      "金城武"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "張震嶽",
+    "npc_id": "morocc:89:54,251",
+    "aliases": [
+      "張震嶽",
+      "张震岳"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "周杰倫",
+    "npc_id": "morocc:86:240,72",
+    "aliases": [
+      "周杰倫",
+      "周杰伦"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "林志炫",
+    "npc_id": "moscovia:968:233,204",
+    "aliases": [
+      "林志炫"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "言承旭",
+    "npc_id": "moscovia:967:211,215",
+    "aliases": [
+      "言承旭"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "孫燕姿",
+    "npc_id": "moscovia:958:252,203",
+    "aliases": [
+      "孫燕姿",
+      "孙燕姿"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "劉德華",
+    "npc_id": "payon:99:91,77",
+    "aliases": [
+      "劉德華",
+      "刘德华"
+    ],
+    "language": "yue"
+  },
+  {
+    "person": "費玉清",
+    "npc_id": "payon:99:161,54",
+    "aliases": [
+      "費玉清",
+      "费玉清"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "王心凌",
+    "npc_id": "yuno:96:217,114",
+    "aliases": [
+      "王心凌"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "木村拓哉",
+    "npc_id": "alberta:100:53,39",
+    "aliases": [
+      "木村拓哉",
+      "Takuya Kimura",
+      "Kimura Takuya"
+    ],
+    "language": "ja"
+  },
+  {
+    "person": "夏奇拉",
+    "npc_id": "aldebaran:101:81,61",
+    "aliases": [
+      "Shakira"
+    ],
+    "language": "es"
+  },
+  {
+    "person": "安潔莉娜裘莉",
+    "npc_id": "aldebaran:101:146,124",
+    "aliases": [
+      "Angelina Jolie"
+    ],
+    "language": "en"
+  },
+  {
+    "person": "貝克漢",
+    "npc_id": "aldebaran:97:212,122",
+    "aliases": [
+      "David Beckham"
+    ],
+    "language": "en"
+  },
+  {
+    "person": "萊恩葛斯林",
+    "npc_id": "aldebaran:97:46,129",
+    "aliases": [
+      "Ryan Gosling"
+    ],
+    "language": "en"
+  },
+  {
+    "person": "休傑克曼",
+    "npc_id": "aldebaran:98:67,154",
+    "aliases": [
+      "Hugh Jackman"
+    ],
+    "language": "en"
+  },
+  {
+    "person": "東尼賈",
+    "npc_id": "ayothaya:841:197,189",
+    "aliases": [
+      "Tony Jaa"
+    ],
+    "language": "th"
+  },
+  {
+    "person": "女神卡卡",
+    "npc_id": "geffen:101:111,48",
+    "aliases": [
+      "Lady Gaga"
+    ],
+    "language": "en"
+  },
+  {
+    "person": "小賈斯汀",
+    "npc_id": "geffen:97:147,26",
+    "aliases": [
+      "Justin Bieber"
+    ],
+    "language": "en"
+  },
+  {
+    "person": "李奧納多",
+    "npc_id": "geffen:97:203,146",
+    "aliases": [
+      "Leonardo DiCaprio"
+    ],
+    "language": "en"
+  },
+  {
+    "person": "泰勒絲",
+    "npc_id": "geffen:101:196,167",
+    "aliases": [
+      "Taylor Swift"
+    ],
+    "language": "en"
+  },
+  {
+    "person": "傑森摩莫亞",
+    "npc_id": "harboro1:100:352,190",
+    "aliases": [
+      "Jason Momoa"
+    ],
+    "language": "en"
+  },
+  {
+    "person": "湯姆克魯斯",
+    "npc_id": "lighthalzen:97:125,68",
+    "aliases": [
+      "Tom Cruise"
+    ],
+    "language": "en"
+  },
+  {
+    "person": "孔劉",
+    "npc_id": "lighthalzen:85:141,162",
+    "aliases": [
+      "공유",
+      "Gong Yoo",
+      "孔劉"
+    ],
+    "language": "ko"
+  },
+  {
+    "person": "基努李維",
+    "npc_id": "morocc:98:102,298",
+    "aliases": [
+      "Keanu Reeves"
+    ],
+    "language": "en"
+  },
+  {
+    "person": "麥考利克金",
+    "npc_id": "moscovia:962:223,210",
+    "aliases": [
+      "Macaulay Culkin"
+    ],
+    "language": "en"
+  },
+  {
+    "person": "巨石強森",
+    "npc_id": "moscovia:964:234,168",
+    "aliases": [
+      "Dwayne Johnson",
+      "The Rock"
+    ],
+    "language": "en"
+  },
+  {
+    "person": "布蘭妮",
+    "npc_id": "yuno:101:208,164",
+    "aliases": [
+      "Britney Spears"
+    ],
+    "language": "en"
+  },
+  {
+    "person": "艾瑪華森",
+    "npc_id": "yuno:101:164,200",
+    "aliases": [
+      "Emma Watson"
+    ],
+    "language": "en"
+  },
+  {
+    "person": "成龍",
+    "aliases": [
+      "成龍",
+      "成龙",
+      "Jackie Chan"
+    ],
+    "language": "yue"
+  },
+  {
+    "person": "郭富城",
+    "aliases": [
+      "郭富城",
+      "Aaron Kwok"
+    ],
+    "language": "yue"
+  },
+  {
+    "person": "張學友",
+    "aliases": [
+      "張學友",
+      "张学友",
+      "Jacky Cheung"
+    ],
+    "language": "yue"
+  },
+  {
+    "person": "阿滴",
+    "aliases": [
+      "阿滴",
+      "阿滴英文",
+      "Ray Du"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "Joeman",
+    "aliases": [
+      "Joeman",
+      "九妹",
+      "翁雋明"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "蔡阿嘎",
+    "aliases": [
+      "蔡阿嘎"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "館長",
+    "aliases": [
+      "館長",
+      "馆长",
+      "陳之漢",
+      "陈之汉"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "千千",
+    "aliases": [
+      "千千進食中",
+      "千千 Chien"
+    ],
+    "language": "zh"
+  },
+  {
+    "person": "MrBeast",
+    "aliases": [
+      "MrBeast",
+      "Jimmy Donaldson"
+    ],
+    "language": "en"
+  },
+  {
+    "person": "Mark Rober",
+    "aliases": [
+      "Mark Rober"
+    ],
+    "language": "en"
+  },
+  {
+    "person": "PewDiePie",
+    "aliases": [
+      "PewDiePie",
+      "Felix Kjellberg"
+    ],
+    "language": "en"
+  }
+]
