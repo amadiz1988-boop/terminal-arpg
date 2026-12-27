@@ -14,20 +14,30 @@ from urllib.request import urlopen
 
 ROLE_RULES = (
     ('guard', r'\b(?:guard|soldier|sentry|patrol|knight)\b|守衛|士兵|騎士',
-     ('Tony Jaa','Tom Cruise','Jason Momoa','Keanu Reeves','Dwayne Johnson','周星馳','館長')),
+     ('Leon S. Kennedy','Cloud Strife','Tony Jaa','Tom Cruise','Jason Momoa','Keanu Reeves','Dwayne Johnson','周星馳','館長')),
     ('shop', r'\b(?:merchant|vendor|shopkeeper|trader|dealer|seller|storekeeper)\b|商人|老闆|販賣',
-     ('伍佰','李立群','費玉清','蔡康永','周杰倫','彭于晏','Joeman','蔡阿嘎')),
+     ('Tifa Lockhart','伍佰','李立群','費玉清','蔡康永','周杰倫','彭于晏','Joeman','蔡阿嘎')),
     ('host', r'\b(?:receptionist|guide|kafra|secretary|attendant|concierge)\b|接待|嚮導|卡普拉|秘書',
-     ('Emma Watson','楊丞琳','王心凌','孫燕姿','Angelina Jolie','Taylor Swift','蔡阿嘎')),
+     ('派蒙','Aerith Gainsborough','Emma Watson','楊丞琳','王心凌','孫燕姿','Angelina Jolie','Taylor Swift','蔡阿嘎')),
     ('healer', r'\b(?:healer|nurse|doctor|priest|bishop|monk)\b|醫生|護士|祭司|修女',
-     ('Angelina Jolie','孫燕姿','Emma Watson','梁朝偉','Hugh Jackman')),
+     ('Mercy','Aerith Gainsborough','Angelina Jolie','孫燕姿','Emma Watson','梁朝偉','Hugh Jackman')),
     ('performer', r'\b(?:bard|musician|dancer|singer|performer|minstrel)\b|詩人|歌手|舞者',
-     ('張惠妹','Lady Gaga','Taylor Swift','蕭敬騰','林志炫','周杰倫')),
+     ('初音未來','芙寧娜','張惠妹','Lady Gaga','Taylor Swift','蕭敬騰','林志炫','周杰倫')),
     ('craft', r'\b(?:blacksmith|armorer|tailor|refiner|smith|craftsman|cook|chef)\b|鐵匠|精煉|裁縫|廚師',
-     ('李立群','伍佰','Joeman','Mark Rober','館長')),
+     ('Tony Stark','李立群','伍佰','Joeman','Mark Rober','館長')),
     ('villager', r'\b(?:villager|resident|townsman|townswoman|citizen|local|farmer|fisherman|traveler|traveller)\b|村民|居民|旅人|漁夫|農夫',
-     ('蔡康永','蔡阿嘎','孫燕姿','楊丞琳','Joeman','伍佰')),
+     ('哆啦A夢','派蒙','蔡康永','蔡阿嘎','孫燕姿','楊丞琳','Joeman','伍佰')),
 )
+
+ROLE_TAGS = {
+    'guard': {'authoritative','assertive','commanding','confident'},
+    'shop': {'conversational','friendly','sales','enthusiastic'},
+    'host': {'host','announcer','friendly','professional'},
+    'healer': {'calm','gentle','soothing','empathetic'},
+    'performer': {'animated','playful','theatrical','energetic'},
+    'craft': {'informative','clear','mature','professional'},
+    'villager': {'conversational','friendly','natural','casual'},
+}
 
 def normalize(text):
     return ''.join(c for c in unicodedata.normalize('NFKC',text).casefold() if c.isalnum())
@@ -57,14 +67,7 @@ def rank_models(voices, aliases, language):
         return 'tied', None, ranked
     return 'candidate_listening_required', ranked[0]['id'], ranked
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
-    for arg in ('inventory','seed','pinned','out'):
-        p.add_argument('--'+arg,type=Path,required=True)
-    a = p.parse_args()
-    people = json.loads(a.seed.read_text(encoding='utf-8-sig'))
-    pins = json.loads(a.pinned.read_text(encoding='utf-8-sig'))
-    labels = {s['npc_id']:s for s in people if s.get('npc_id')}
+def fetch_people(people):
     queries = sorted({term for entry in people for term in entry['aliases']})
     def lookup(term):
         try:
@@ -84,9 +87,45 @@ def main():
             selected = None
         catalog[entry['person']] = {**entry,'status':status, 'candidate_id':selected,
                                     'candidates':candidates,'lookup_errors':failures}
+    return catalog, {'checked_utc':datetime.now(timezone.utc).isoformat(),
+                     'queries':len(queries), 'pages_per_query':1, 'models_per_query':50,
+                     'sort_by':'score'}
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    for arg in ('inventory','seed','pinned','out'):
+        p.add_argument('--'+arg,type=Path,required=True)
+    p.add_argument('--catalog-snapshot',type=Path)
+    p.add_argument('--popularity-snapshot',type=Path)
+    a = p.parse_args()
+    people = json.loads(a.seed.read_text(encoding='utf-8-sig'))
+    pins = json.loads(a.pinned.read_text(encoding='utf-8-sig'))
+    labels = {s['npc_id']:s for s in people if s.get('npc_id')}
+    if a.catalog_snapshot:
+        snapshot = json.loads(a.catalog_snapshot.read_text(encoding='utf-8'))
+        catalog = snapshot['people']
+        checked = {key:snapshot[key] for key in ('checked_utc','queries','pages_per_query','models_per_query','sort_by')}
+    else:
+        catalog, checked = fetch_people(people)
+    public = json.loads(a.popularity_snapshot.read_text(encoding='utf-8'))['models'] if a.popularity_snapshot else []
     role_models = {}
+    named_ids = {v['candidate_id'] for v in catalog.values() if v['candidate_id']}
     for role,_,names in ROLE_RULES:
-        role_models[role] = [name for name in names if (catalog.get(name) or {}).get('candidate_id')]
+        options = [name for name in names if (catalog.get(name) or {}).get('candidate_id')]
+        preferred = [name for name in options if catalog[name]['candidates'][0]['uses'] > 1000]
+        matching = [v for v in public if v['id'] not in named_ids and v['uses'] > 1000
+                    and 'zh' in v['languages'] and ROLE_TAGS[role].intersection(tag.casefold() for tag in v['tags'])]
+        top = matching[:8]
+        role_models[role] = [
+            {'name':name,'id':catalog[name]['candidate_id'],'source':'named_catalog'}
+            for name in preferred
+        ] or [
+            {'name':v['title'],'id':v['id'],'source':'popular_tag_match'}
+            for v in top
+        ] or [
+            {'name':name,'id':catalog[name]['candidate_id'],'source':'named_catalog'}
+            for name in options
+        ]
     with a.inventory.open(encoding='utf-8-sig',newline='') as f:
         rows = list(csv.DictReader(f))
     offsets = Counter()
@@ -117,11 +156,11 @@ def main():
                     role = role_name
                     options = role_models[role]
                     if options:
-                        person = options[offsets[role]%len(options)]
+                        option = options[offsets[role]%len(options)]
                         offsets[role] += 1
-                        voice = catalog[person]['candidate_id']
+                        person, voice = option['name'], option['id']
                         status = 'role_casting_candidate'
-                        association = 'role_only'
+                        association = option['source']
                     else:
                         status = 'no_role_voice_in_catalog'
                     break
@@ -133,11 +172,10 @@ def main():
         writer = csv.DictWriter(f,list(assignments[0]))
         writer.writeheader()
         writer.writerows(assignments)
-    data = {'checked_utc':datetime.now(timezone.utc).isoformat(), 'queries':len(queries), 'pages_per_query':1,
-            'models_per_query':50, 'sort_by':'score', 'people':catalog, 'role_pools':role_models,
+    data = {**checked, 'people':catalog, 'role_pools':role_models,
             'counts':dict(Counter(row['status'] for row in assignments))}
     (a.out/'fish-catalog.json').write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
-    print(json.dumps({'queries':len(queries),'query_errors':sum(bool(v[1]) for v in results.values()),
+    print(json.dumps({'queries':checked['queries'],'query_errors':sum(len(v['lookup_errors']) for v in catalog.values()),
                       'people_with_exact_candidate':sum(bool(v['candidate_id']) for v in catalog.values()),
                       **data['counts']}, ensure_ascii=False))
 

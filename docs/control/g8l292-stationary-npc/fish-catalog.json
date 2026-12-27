@@ -1,6 +1,6 @@
 {
-  "checked_utc": "2026-12-27T11:09:47.470267+00:00",
-  "queries": 84,
+  "checked_utc": "2026-12-27T11:13:03.898431+00:00",
+  "queries": 151,
   "pages_per_query": 1,
   "models_per_query": 50,
   "sort_by": "score",
@@ -4961,7 +4961,7 @@
           "languages": [
             "en"
           ],
-          "uses": 17282,
+          "uses": 17284,
           "licensed_flag": false,
           "url": "https://fish.audio/app/m/f69f900293c4427da78743fa1a22da5e/"
         },
@@ -5061,7 +5061,7 @@
           "languages": [
             "en"
           ],
-          "uses": 498,
+          "uses": 499,
           "licensed_flag": false,
           "url": "https://fish.audio/app/m/b2d78f78f1fc42c4bec6037db5258ddb/"
         },
@@ -5141,7 +5141,7 @@
           "languages": [
             "en"
           ],
-          "uses": 324,
+          "uses": 325,
           "licensed_flag": false,
           "url": "https://fish.audio/app/m/91fb97a86b5446768ca239dc71b5bfae/"
         },
@@ -8335,7 +8335,7 @@
           "languages": [
             "en"
           ],
-          "uses": 217217,
+          "uses": 217219,
           "licensed_flag": false,
           "url": "https://fish.audio/app/m/a9261e0625ce4253914f5349fa0d7852/"
         },
@@ -8656,51 +8656,2943 @@
         }
       ],
       "lookup_errors": {}
+    },
+    "蒙其·D·魯夫": {
+      "kind": "anime",
+      "work": "航海王",
+      "person": "蒙其·D·魯夫",
+      "aliases": [
+        "モンキー・D・ルフィ",
+        "ルフィ",
+        "Monkey D. Luffy"
+      ],
+      "language": "ja",
+      "status": "candidate_listening_required",
+      "candidate_id": "22fab86ffaac4c82a1aa91a47854187e",
+      "candidates": [
+        {
+          "id": "22fab86ffaac4c82a1aa91a47854187e",
+          "title": "Monkey D. Luffy",
+          "languages": [
+            "ja",
+            "en"
+          ],
+          "uses": 5966,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/22fab86ffaac4c82a1aa91a47854187e/"
+        },
+        {
+          "id": "b9cfd9211ed04aadb34d688cd048bc4d",
+          "title": "ルフィ",
+          "languages": [
+            "ja"
+          ],
+          "uses": 1837,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/b9cfd9211ed04aadb34d688cd048bc4d/"
+        },
+        {
+          "id": "96d3853344ae4b658454fdcb33debe59",
+          "title": "ルフィ",
+          "languages": [
+            "ja"
+          ],
+          "uses": 1770,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/96d3853344ae4b658454fdcb33debe59/"
+        },
+        {
+          "id": "41ddfa4e9928413a876be0964344346e",
+          "title": "Monkey D Luffy",
+          "languages": [
+            "ja"
+          ],
+          "uses": 1089,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/41ddfa4e9928413a876be0964344346e/"
+        },
+        {
+          "id": "804e04f293c0470a9d4b353122e0cd5a",
+          "title": "Monkey D. Luffy",
+          "languages": [
+            "ja"
+          ],
+          "uses": 803,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/804e04f293c0470a9d4b353122e0cd5a/"
+        },
+        {
+          "id": "178c3c57b71b48679b58077928106d8b",
+          "title": "Monkey D Luffy",
+          "languages": [
+            "ja"
+          ],
+          "uses": 757,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/178c3c57b71b48679b58077928106d8b/"
+        },
+        {
+          "id": "9d7d548f08be44c9a9bc2c554fecd8cc",
+          "title": "Monkey D Luffy",
+          "languages": [
+            "ja"
+          ],
+          "uses": 669,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/9d7d548f08be44c9a9bc2c554fecd8cc/"
+        },
+        {
+          "id": "ee04dd4a7d434a23addf9b8450a82b8c",
+          "title": "ルフィ",
+          "languages": [
+            "ja"
+          ],
+          "uses": 403,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/ee04dd4a7d434a23addf9b8450a82b8c/"
+        },
+        {
+          "id": "5f8466a8448b4ba187d508e2c38c76cb",
+          "title": "Monkey D Luffy",
+          "languages": [
+            "ja"
+          ],
+          "uses": 368,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/5f8466a8448b4ba187d508e2c38c76cb/"
+        },
+        {
+          "id": "cfa9ffc6af32451b81803457ed2bf6e9",
+          "title": "Monkey D. Luffy",
+          "languages": [
+            "ja"
+          ],
+          "uses": 91,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/cfa9ffc6af32451b81803457ed2bf6e9/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "漩渦鳴人": {
+      "kind": "anime",
+      "work": "火影忍者",
+      "person": "漩渦鳴人",
+      "aliases": [
+        "うずまきナルト",
+        "Naruto Uzumaki",
+        "漩涡鸣人"
+      ],
+      "language": "ja",
+      "status": "candidate_listening_required",
+      "candidate_id": "94dd8d184edd4e76a97859b81606e364",
+      "candidates": [
+        {
+          "id": "94dd8d184edd4e76a97859b81606e364",
+          "title": "漩涡鸣人",
+          "languages": [
+            "ja"
+          ],
+          "uses": 4679,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/94dd8d184edd4e76a97859b81606e364/"
+        },
+        {
+          "id": "b7f690e418a54778a2154bf6f4bc6fab",
+          "title": "Naruto Uzumaki!",
+          "languages": [
+            "ja"
+          ],
+          "uses": 1851,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/b7f690e418a54778a2154bf6f4bc6fab/"
+        },
+        {
+          "id": "80f78dc785a5401e9d292d15c5d74f08",
+          "title": "漩涡鸣人",
+          "languages": [
+            "ja"
+          ],
+          "uses": 905,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/80f78dc785a5401e9d292d15c5d74f08/"
+        },
+        {
+          "id": "2526500ea61446098fdb6cb0c7d57ad9",
+          "title": "Naruto Uzumaki",
+          "languages": [
+            "ja"
+          ],
+          "uses": 635,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/2526500ea61446098fdb6cb0c7d57ad9/"
+        },
+        {
+          "id": "c8b202a773ee43e484c430fee8301fb9",
+          "title": "naruto uzumaki",
+          "languages": [
+            "ja"
+          ],
+          "uses": 379,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/c8b202a773ee43e484c430fee8301fb9/"
+        },
+        {
+          "id": "56899e74fdbf43c89b39707a4b0d8c29",
+          "title": "Naruto Uzumaki",
+          "languages": [
+            "ja"
+          ],
+          "uses": 258,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/56899e74fdbf43c89b39707a4b0d8c29/"
+        },
+        {
+          "id": "217e1cebf09d46148ae033cb182ed4c8",
+          "title": "Naruto Uzumaki ",
+          "languages": [
+            "ja"
+          ],
+          "uses": 209,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/217e1cebf09d46148ae033cb182ed4c8/"
+        },
+        {
+          "id": "c9825de79c034bc4bcbe3c03fa789349",
+          "title": "漩涡鸣人",
+          "languages": [
+            "ja"
+          ],
+          "uses": 105,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/c9825de79c034bc4bcbe3c03fa789349/"
+        },
+        {
+          "id": "8bc9e92f0d8b4581a36fff74219daace",
+          "title": "漩涡鸣人",
+          "languages": [
+            "ja"
+          ],
+          "uses": 63,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/8bc9e92f0d8b4581a36fff74219daace/"
+        },
+        {
+          "id": "7bf705ae176443e184062a7a03053634",
+          "title": "漩涡鸣人",
+          "languages": [
+            "ja"
+          ],
+          "uses": 40,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/7bf705ae176443e184062a7a03053634/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "竈門炭治郎": {
+      "kind": "anime",
+      "work": "鬼滅之刃",
+      "person": "竈門炭治郎",
+      "aliases": [
+        "竈門炭治郎",
+        "Kamado Tanjiro",
+        "Tanjiro Kamado"
+      ],
+      "language": "ja",
+      "status": "candidate_listening_required",
+      "candidate_id": "00948a6e032249199e4a2699f0e0828e",
+      "candidates": [
+        {
+          "id": "00948a6e032249199e4a2699f0e0828e",
+          "title": "Kamado Tanjiro",
+          "languages": [
+            "ja"
+          ],
+          "uses": 7018,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/00948a6e032249199e4a2699f0e0828e/"
+        },
+        {
+          "id": "d859e418ef1a4f4a8ad8c6186a3f9057",
+          "title": "Tanjiro kamado",
+          "languages": [
+            "ja"
+          ],
+          "uses": 1014,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/d859e418ef1a4f4a8ad8c6186a3f9057/"
+        },
+        {
+          "id": "69e0d0733fc7410ca9072a75a4c26ed1",
+          "title": "Tanjiro Kamado",
+          "languages": [
+            "ja"
+          ],
+          "uses": 496,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/69e0d0733fc7410ca9072a75a4c26ed1/"
+        },
+        {
+          "id": "6b9d97625a5c482e93c5ffb3fa2228d4",
+          "title": "TANJIRO KAMADO",
+          "languages": [
+            "ja"
+          ],
+          "uses": 221,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/6b9d97625a5c482e93c5ffb3fa2228d4/"
+        },
+        {
+          "id": "9678e1682eb94c24bdfee06f1064347d",
+          "title": "Tanjiro Kamado ",
+          "languages": [
+            "ja"
+          ],
+          "uses": 214,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/9678e1682eb94c24bdfee06f1064347d/"
+        },
+        {
+          "id": "14ae2add36144b67b23db7ada96a3850",
+          "title": "竈門炭治郎",
+          "languages": [
+            "ja"
+          ],
+          "uses": 148,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/14ae2add36144b67b23db7ada96a3850/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "孫悟空": {
+      "kind": "anime",
+      "work": "七龍珠",
+      "person": "孫悟空",
+      "aliases": [
+        "孫悟空",
+        "Son Goku",
+        "Goku"
+      ],
+      "language": "ja",
+      "status": "candidate_listening_required",
+      "candidate_id": "0167b8186549432a9dcce04f374bdb23",
+      "candidates": [
+        {
+          "id": "0167b8186549432a9dcce04f374bdb23",
+          "title": "Son Goku",
+          "languages": [
+            "ja"
+          ],
+          "uses": 5065,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/0167b8186549432a9dcce04f374bdb23/"
+        },
+        {
+          "id": "3aea269415464c75abb0325a5f819652",
+          "title": "Goku",
+          "languages": [
+            "ja"
+          ],
+          "uses": 4501,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/3aea269415464c75abb0325a5f819652/"
+        },
+        {
+          "id": "a9e19c98796a4bad9d7ffeb3843e77b6",
+          "title": "Goku",
+          "languages": [
+            "ja"
+          ],
+          "uses": 4136,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/a9e19c98796a4bad9d7ffeb3843e77b6/"
+        },
+        {
+          "id": "615b699733944b7da87e2821ae366c86",
+          "title": "孫悟空",
+          "languages": [
+            "ja"
+          ],
+          "uses": 3527,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/615b699733944b7da87e2821ae366c86/"
+        },
+        {
+          "id": "1be670abf1cf4d5fac45eb1613d3781b",
+          "title": "Son Goku",
+          "languages": [
+            "ja"
+          ],
+          "uses": 1542,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/1be670abf1cf4d5fac45eb1613d3781b/"
+        },
+        {
+          "id": "5c0d7337340f42b2bd4e3f3fabf96ef2",
+          "title": "孫悟空",
+          "languages": [
+            "ja"
+          ],
+          "uses": 962,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/5c0d7337340f42b2bd4e3f3fabf96ef2/"
+        },
+        {
+          "id": "998e5f0a082e4a0db9ec31c501b88240",
+          "title": "Son Goku",
+          "languages": [
+            "ja"
+          ],
+          "uses": 258,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/998e5f0a082e4a0db9ec31c501b88240/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "江戶川柯南": {
+      "kind": "anime",
+      "work": "名偵探柯南",
+      "person": "江戶川柯南",
+      "aliases": [
+        "江戸川コナン",
+        "江户川柯南",
+        "Conan Edogawa"
+      ],
+      "language": "ja",
+      "status": "candidate_listening_required",
+      "candidate_id": "aec7e8aef4204bc9bea20eaefbdacc1b",
+      "candidates": [
+        {
+          "id": "aec7e8aef4204bc9bea20eaefbdacc1b",
+          "title": "江戸川コナン ",
+          "languages": [
+            "ja"
+          ],
+          "uses": 130,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/aec7e8aef4204bc9bea20eaefbdacc1b/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "哆啦A夢": {
+      "kind": "anime",
+      "work": "哆啦A夢",
+      "person": "哆啦A夢",
+      "aliases": [
+        "ドラえもん",
+        "哆啦A夢",
+        "哆啦A梦",
+        "Doraemon"
+      ],
+      "language": "ja",
+      "status": "candidate_listening_required",
+      "candidate_id": "21b6f9377d534d1caebe4de37f4b382c",
+      "candidates": [
+        {
+          "id": "21b6f9377d534d1caebe4de37f4b382c",
+          "title": "ドラえもん",
+          "languages": [
+            "ja"
+          ],
+          "uses": 20880,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/21b6f9377d534d1caebe4de37f4b382c/"
+        },
+        {
+          "id": "bfa2274127b84bea85f798fa4c99b795",
+          "title": "ドラえもん",
+          "languages": [
+            "ja"
+          ],
+          "uses": 4570,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/bfa2274127b84bea85f798fa4c99b795/"
+        },
+        {
+          "id": "5b202fcbbb3d4e41a60edc5007f177ac",
+          "title": "Doraemon ",
+          "languages": [
+            "ja"
+          ],
+          "uses": 2427,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/5b202fcbbb3d4e41a60edc5007f177ac/"
+        },
+        {
+          "id": "8effb177fbb14c109d26b75fcf63c6cc",
+          "title": "Doraemon",
+          "languages": [
+            "ko",
+            "zh",
+            "ja",
+            "vi"
+          ],
+          "uses": 2176,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/8effb177fbb14c109d26b75fcf63c6cc/"
+        },
+        {
+          "id": "58b538946dd84353a57be1b2b54ebc98",
+          "title": "ドラえもん",
+          "languages": [
+            "ja"
+          ],
+          "uses": 921,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/58b538946dd84353a57be1b2b54ebc98/"
+        },
+        {
+          "id": "a85cdf7840144f9093760a720fb3e4a0",
+          "title": "Doraemon ",
+          "languages": [
+            "ja",
+            "en"
+          ],
+          "uses": 367,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/a85cdf7840144f9093760a720fb3e4a0/"
+        },
+        {
+          "id": "b1d32e1ab1e546d18860c9dceb15aff1",
+          "title": "Doraemon ",
+          "languages": [
+            "en",
+            "ja"
+          ],
+          "uses": 231,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/b1d32e1ab1e546d18860c9dceb15aff1/"
+        },
+        {
+          "id": "3f96e95f1b854486980275b67c1a7147",
+          "title": "ドラえもん ",
+          "languages": [
+            "ja"
+          ],
+          "uses": 206,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/3f96e95f1b854486980275b67c1a7147/"
+        },
+        {
+          "id": "a7340af36fc74db4a61136d197333090",
+          "title": "Doraemon",
+          "languages": [
+            "ja"
+          ],
+          "uses": 152,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/a7340af36fc74db4a61136d197333090/"
+        },
+        {
+          "id": "ff3e5390228a4a6bacd95850bc9f9231",
+          "title": "Doraemon ",
+          "languages": [
+            "th",
+            "ja"
+          ],
+          "uses": 117,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/ff3e5390228a4a6bacd95850bc9f9231/"
+        },
+        {
+          "id": "0d71b67f2f514a9aac74f02ed1fc53d3",
+          "title": "哆啦A梦",
+          "languages": [
+            "ja"
+          ],
+          "uses": 28,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/0d71b67f2f514a9aac74f02ed1fc53d3/"
+        },
+        {
+          "id": "6731eb122f7d4c29958b6929d0807d0c",
+          "title": "哆啦a梦",
+          "languages": [
+            "ja"
+          ],
+          "uses": 26,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/6731eb122f7d4c29958b6929d0807d0c/"
+        },
+        {
+          "id": "0711c921596244dfaf985fea9f8b3f7f",
+          "title": "ドラえもん",
+          "languages": [
+            "ja"
+          ],
+          "uses": 20,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/0711c921596244dfaf985fea9f8b3f7f/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "安妮亞·佛傑": {
+      "kind": "anime",
+      "work": "SPY×FAMILY",
+      "person": "安妮亞·佛傑",
+      "aliases": [
+        "アーニャ・フォージャー",
+        "Anya Forger"
+      ],
+      "language": "ja",
+      "status": "candidate_listening_required",
+      "candidate_id": "266222115ffc442ca319832fce7310c5",
+      "candidates": [
+        {
+          "id": "266222115ffc442ca319832fce7310c5",
+          "title": "ANYA FORGER",
+          "languages": [
+            "ja"
+          ],
+          "uses": 1388,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/266222115ffc442ca319832fce7310c5/"
+        },
+        {
+          "id": "f123c9c9ba4a48e68689273f72add02b",
+          "title": "anya forger",
+          "languages": [
+            "ja"
+          ],
+          "uses": 836,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/f123c9c9ba4a48e68689273f72add02b/"
+        },
+        {
+          "id": "3b5bdf7495ad44d5b1f235b7392efdde",
+          "title": "Anya forger",
+          "languages": [
+            "ja"
+          ],
+          "uses": 227,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/3b5bdf7495ad44d5b1f235b7392efdde/"
+        },
+        {
+          "id": "acc745010cbb431584c7be8e0b142497",
+          "title": "Anya Forger ",
+          "languages": [
+            "ja"
+          ],
+          "uses": 219,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/acc745010cbb431584c7be8e0b142497/"
+        },
+        {
+          "id": "9dec19002a6546f9992ee1bf715ecd4a",
+          "title": "Anya Forger",
+          "languages": [
+            "ja"
+          ],
+          "uses": 199,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/9dec19002a6546f9992ee1bf715ecd4a/"
+        },
+        {
+          "id": "9ead8a89687e4ddbbc7492714ab83667",
+          "title": "Anya Forger",
+          "languages": [
+            "ja"
+          ],
+          "uses": 31,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/9ead8a89687e4ddbbc7492714ab83667/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "五條悟": {
+      "kind": "anime",
+      "work": "咒術迴戰",
+      "person": "五條悟",
+      "aliases": [
+        "五条悟",
+        "五條悟",
+        "Satoru Gojo",
+        "Gojo Satoru"
+      ],
+      "language": "ja",
+      "status": "candidate_listening_required",
+      "candidate_id": "827be896a6954a8199ce4b2baad6af36",
+      "candidates": [
+        {
+          "id": "827be896a6954a8199ce4b2baad6af36",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 38941,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/827be896a6954a8199ce4b2baad6af36/"
+        },
+        {
+          "id": "f53c548d18ba46368acd103b7479b28c",
+          "title": "Gojo Satoru",
+          "languages": [
+            "ja",
+            "ko"
+          ],
+          "uses": 28634,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/f53c548d18ba46368acd103b7479b28c/"
+        },
+        {
+          "id": "7d23c16d93d4401e859f92058f96633a",
+          "title": "Gojo satoru ",
+          "languages": [
+            "en",
+            "ja",
+            "ko"
+          ],
+          "uses": 5018,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/7d23c16d93d4401e859f92058f96633a/"
+        },
+        {
+          "id": "181d5f7fbe6e41aaa27a10bd630149da",
+          "title": "gojo satoru",
+          "languages": [
+            "ja"
+          ],
+          "uses": 3368,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/181d5f7fbe6e41aaa27a10bd630149da/"
+        },
+        {
+          "id": "9d14f2fe235b4d648e22578c8de1e07c",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 3140,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/9d14f2fe235b4d648e22578c8de1e07c/"
+        },
+        {
+          "id": "0fc55583121248e580520ae05ac4df7d",
+          "title": "gojo Satoru",
+          "languages": [
+            "ja"
+          ],
+          "uses": 2691,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/0fc55583121248e580520ae05ac4df7d/"
+        },
+        {
+          "id": "1d7919b38b164b7281d49bfc06bbba99",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 1792,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/1d7919b38b164b7281d49bfc06bbba99/"
+        },
+        {
+          "id": "ccdae6172c3148cf91b0e17cbd2ee3ed",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 1245,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/ccdae6172c3148cf91b0e17cbd2ee3ed/"
+        },
+        {
+          "id": "23b7548d4c76481b8bea5cc58781d390",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 945,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/23b7548d4c76481b8bea5cc58781d390/"
+        },
+        {
+          "id": "6a027ae999544616aa7ab10dd9d84464",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 683,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/6a027ae999544616aa7ab10dd9d84464/"
+        },
+        {
+          "id": "570785ce2c3a4e9d9cb1acd816846465",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 356,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/570785ce2c3a4e9d9cb1acd816846465/"
+        },
+        {
+          "id": "b8a30747495c48498ffcf914194c6594",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 239,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/b8a30747495c48498ffcf914194c6594/"
+        },
+        {
+          "id": "a38d691956aa48939293a59b150a7893",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 192,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/a38d691956aa48939293a59b150a7893/"
+        },
+        {
+          "id": "c335a27378dd4ebebefc3ce6ebabc103",
+          "title": "GOJO SATORU",
+          "languages": [
+            "ja"
+          ],
+          "uses": 192,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/c335a27378dd4ebebefc3ce6ebabc103/"
+        },
+        {
+          "id": "0263025604a04bfca6e9c1253bd2e7de",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 150,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/0263025604a04bfca6e9c1253bd2e7de/"
+        },
+        {
+          "id": "2051ece9336048f082d8e2bb5f88b101",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 126,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/2051ece9336048f082d8e2bb5f88b101/"
+        },
+        {
+          "id": "ded79821d80a40b7839ab491695a6225",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 115,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/ded79821d80a40b7839ab491695a6225/"
+        },
+        {
+          "id": "871b6008d2ba406dad96b481b2a1db76",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 104,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/871b6008d2ba406dad96b481b2a1db76/"
+        },
+        {
+          "id": "9e864a31faf245b68ffa8f08a944acb4",
+          "title": "五條悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 80,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/9e864a31faf245b68ffa8f08a944acb4/"
+        },
+        {
+          "id": "40fd12ca7ba44197bc17eef35c737d0c",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 64,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/40fd12ca7ba44197bc17eef35c737d0c/"
+        },
+        {
+          "id": "8ce3dc3cbf524d49aedee25c86cc440e",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 50,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/8ce3dc3cbf524d49aedee25c86cc440e/"
+        },
+        {
+          "id": "144fae7b4c864d089aa478b52942df8b",
+          "title": "五條悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 44,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/144fae7b4c864d089aa478b52942df8b/"
+        },
+        {
+          "id": "99df81addb394c8e82140ba94d166f15",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 40,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/99df81addb394c8e82140ba94d166f15/"
+        },
+        {
+          "id": "f6984fe16c4e48d0851f431ad6b276b0",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 32,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/f6984fe16c4e48d0851f431ad6b276b0/"
+        },
+        {
+          "id": "224590b651f9445b8748e2436d911ea1",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 28,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/224590b651f9445b8748e2436d911ea1/"
+        },
+        {
+          "id": "c16d2f40325242a786e87aa2be738c65",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 28,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/c16d2f40325242a786e87aa2be738c65/"
+        },
+        {
+          "id": "4988ec657dbc4ca6a7afa2346626a51f",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 23,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/4988ec657dbc4ca6a7afa2346626a51f/"
+        },
+        {
+          "id": "16a1a38e753841a9904e418fd6981db7",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 22,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/16a1a38e753841a9904e418fd6981db7/"
+        },
+        {
+          "id": "a73bc97b3706488eaead5a615e6983ea",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 17,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/a73bc97b3706488eaead5a615e6983ea/"
+        },
+        {
+          "id": "7e2fc5f62c5c458a8d62ccd44970545d",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 13,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/7e2fc5f62c5c458a8d62ccd44970545d/"
+        },
+        {
+          "id": "c421c8eddefa4273b6052e8866e5acd8",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 7,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/c421c8eddefa4273b6052e8866e5acd8/"
+        },
+        {
+          "id": "78bb4aaa7c564e90a3afcfaa611adac0",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 3,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/78bb4aaa7c564e90a3afcfaa611adac0/"
+        },
+        {
+          "id": "02d80575255843cdbf98d1d730638f97",
+          "title": "五条悟",
+          "languages": [
+            "ja"
+          ],
+          "uses": 2,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/02d80575255843cdbf98d1d730638f97/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "月野兔": {
+      "kind": "anime",
+      "work": "美少女戰士",
+      "person": "月野兔",
+      "aliases": [
+        "月野うさぎ",
+        "月野兔",
+        "Usagi Tsukino"
+      ],
+      "language": "ja",
+      "status": "candidate_listening_required",
+      "candidate_id": "b078a50d5054445f918b68672108185a",
+      "candidates": [
+        {
+          "id": "b078a50d5054445f918b68672108185a",
+          "title": "Usagi tsukino ",
+          "languages": [
+            "ja"
+          ],
+          "uses": 389,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/b078a50d5054445f918b68672108185a/"
+        },
+        {
+          "id": "d4eef9468350496e9051e31dcd6cdce6",
+          "title": "Usagi Tsukino",
+          "languages": [
+            "ja"
+          ],
+          "uses": 312,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/d4eef9468350496e9051e31dcd6cdce6/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "愛德華·艾力克": {
+      "kind": "anime",
+      "work": "鋼之鍊金術師",
+      "person": "愛德華·艾力克",
+      "aliases": [
+        "エドワード・エルリック",
+        "Edward Elric"
+      ],
+      "language": "ja",
+      "status": "candidate_listening_required",
+      "candidate_id": "658f9a27599d41b1add3639eb47d6cd7",
+      "candidates": [
+        {
+          "id": "658f9a27599d41b1add3639eb47d6cd7",
+          "title": "エドワード・エルリック",
+          "languages": [
+            "ja"
+          ],
+          "uses": 796,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/658f9a27599d41b1add3639eb47d6cd7/"
+        },
+        {
+          "id": "fc0dcf5fc76a4b93baeaef1f31847818",
+          "title": "Edward Elric",
+          "languages": [
+            "ja"
+          ],
+          "uses": 612,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/fc0dcf5fc76a4b93baeaef1f31847818/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "小智": {
+      "kind": "anime",
+      "work": "寶可夢",
+      "person": "小智",
+      "aliases": [
+        "サトシ",
+        "Satoshi from Pokémon"
+      ],
+      "language": "ja",
+      "status": "candidate_listening_required",
+      "candidate_id": "e19e2f1bef5e44b8b966041a760a6383",
+      "candidates": [
+        {
+          "id": "e19e2f1bef5e44b8b966041a760a6383",
+          "title": "サトシ",
+          "languages": [
+            "ja"
+          ],
+          "uses": 3108,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/e19e2f1bef5e44b8b966041a760a6383/"
+        },
+        {
+          "id": "08081c65fe2a44ad9d4543200d1cc51c",
+          "title": "サトシ",
+          "languages": [
+            "ja"
+          ],
+          "uses": 271,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/08081c65fe2a44ad9d4543200d1cc51c/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "Cloud Strife": {
+      "kind": "game",
+      "work": "FINAL FANTASY VII",
+      "person": "Cloud Strife",
+      "aliases": [
+        "クラウド・ストライフ",
+        "Cloud Strife"
+      ],
+      "language": "ja",
+      "status": "candidate_listening_required",
+      "candidate_id": "b48ea7ece0884498bab1b2d280d97e1f",
+      "candidates": [
+        {
+          "id": "b48ea7ece0884498bab1b2d280d97e1f",
+          "title": "Cloud Strife",
+          "languages": [
+            "ja"
+          ],
+          "uses": 426,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/b48ea7ece0884498bab1b2d280d97e1f/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "Tifa Lockhart": {
+      "kind": "game",
+      "work": "FINAL FANTASY VII",
+      "person": "Tifa Lockhart",
+      "aliases": [
+        "ティファ・ロックハート",
+        "Tifa Lockhart"
+      ],
+      "language": "ja",
+      "status": "candidate_listening_required",
+      "candidate_id": "167bbc0d4de24b15a7165311188dff73",
+      "candidates": [
+        {
+          "id": "167bbc0d4de24b15a7165311188dff73",
+          "title": "ティファロックハート",
+          "languages": [
+            "ja"
+          ],
+          "uses": 293,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/167bbc0d4de24b15a7165311188dff73/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "Aerith Gainsborough": {
+      "kind": "game",
+      "work": "FINAL FANTASY VII",
+      "person": "Aerith Gainsborough",
+      "aliases": [
+        "エアリス・ゲインズブール",
+        "Aerith Gainsborough"
+      ],
+      "language": "ja",
+      "status": "language_unverified",
+      "candidate_id": null,
+      "candidates": [
+        {
+          "id": "19e0fb5083d44efb8aec7e08d88d896b",
+          "title": "Aerith Gainsborough",
+          "languages": [
+            "en"
+          ],
+          "uses": 8453,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/19e0fb5083d44efb8aec7e08d88d896b/"
+        },
+        {
+          "id": "1c18dbc7a9be42fd9f6bc4ffd4a224cc",
+          "title": "Aerith Gainsborough ",
+          "languages": [
+            "en"
+          ],
+          "uses": 3117,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/1c18dbc7a9be42fd9f6bc4ffd4a224cc/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "Leon S. Kennedy": {
+      "kind": "game",
+      "work": "Resident Evil",
+      "person": "Leon S. Kennedy",
+      "aliases": [
+        "Leon S. Kennedy",
+        "Leon Scott Kennedy"
+      ],
+      "language": "en",
+      "status": "candidate_listening_required",
+      "candidate_id": "c109ef2dbb044a73acfcb020d5a1c94f",
+      "candidates": [
+        {
+          "id": "c109ef2dbb044a73acfcb020d5a1c94f",
+          "title": "Leon S. Kennedy",
+          "languages": [
+            "en"
+          ],
+          "uses": 29932,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/c109ef2dbb044a73acfcb020d5a1c94f/"
+        },
+        {
+          "id": "359c0bd811954ae5a19fa93a01b40f72",
+          "title": "leon s kennedy",
+          "languages": [
+            "en"
+          ],
+          "uses": 3128,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/359c0bd811954ae5a19fa93a01b40f72/"
+        },
+        {
+          "id": "3b7ce9eb49574e77b7517c8dd056ef4e",
+          "title": "Leon S. Kennedy",
+          "languages": [
+            "en"
+          ],
+          "uses": 2536,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/3b7ce9eb49574e77b7517c8dd056ef4e/"
+        },
+        {
+          "id": "73b6cd8abd3346958a3f0e7a7ad70bfc",
+          "title": "Leon s Kennedy ",
+          "languages": [
+            "en"
+          ],
+          "uses": 1580,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/73b6cd8abd3346958a3f0e7a7ad70bfc/"
+        },
+        {
+          "id": "011cd154fad14b0fb50459d3079a7daf",
+          "title": "Leon s Kennedy ",
+          "languages": [
+            "en"
+          ],
+          "uses": 411,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/011cd154fad14b0fb50459d3079a7daf/"
+        },
+        {
+          "id": "e5f4ca8090774c3e9421d5d37cd22f0a",
+          "title": "Leon S Kennedy",
+          "languages": [
+            "en"
+          ],
+          "uses": 232,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/e5f4ca8090774c3e9421d5d37cd22f0a/"
+        },
+        {
+          "id": "c6e1ace4dae3426fa26f49c67e2a3709",
+          "title": "Leon S kennedy",
+          "languages": [
+            "en"
+          ],
+          "uses": 138,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/c6e1ace4dae3426fa26f49c67e2a3709/"
+        },
+        {
+          "id": "1995a9e6760244c4b11abcfbe4e8a44c",
+          "title": "Leon s kennedy",
+          "languages": [
+            "en"
+          ],
+          "uses": 76,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/1995a9e6760244c4b11abcfbe4e8a44c/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "Lara Croft": {
+      "kind": "game",
+      "work": "Tomb Raider",
+      "person": "Lara Croft",
+      "aliases": [
+        "Lara Croft"
+      ],
+      "language": "en",
+      "status": "candidate_listening_required",
+      "candidate_id": "8099b8618bcf44268a488ab18fc3438c",
+      "candidates": [
+        {
+          "id": "8099b8618bcf44268a488ab18fc3438c",
+          "title": "Lara Croft",
+          "languages": [
+            "en"
+          ],
+          "uses": 9467,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/8099b8618bcf44268a488ab18fc3438c/"
+        },
+        {
+          "id": "3367d93a96214b0f9cf55a481dd400b8",
+          "title": "Lara Croft",
+          "languages": [
+            "en"
+          ],
+          "uses": 4795,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/3367d93a96214b0f9cf55a481dd400b8/"
+        },
+        {
+          "id": "b55648e7862648c585238cb5ad586695",
+          "title": "Lara Croft ",
+          "languages": [
+            "en"
+          ],
+          "uses": 1980,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/b55648e7862648c585238cb5ad586695/"
+        },
+        {
+          "id": "9564b3076bdc453c96fd87dec1395652",
+          "title": "Lara croft",
+          "languages": [
+            "en"
+          ],
+          "uses": 720,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/9564b3076bdc453c96fd87dec1395652/"
+        },
+        {
+          "id": "be829fba6254468792309b11d874ebd7",
+          "title": "Lara Croft ",
+          "languages": [
+            "en"
+          ],
+          "uses": 450,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/be829fba6254468792309b11d874ebd7/"
+        },
+        {
+          "id": "acd028633c2b4dba886000d17afa4801",
+          "title": "Lara Croft",
+          "languages": [
+            "en"
+          ],
+          "uses": 203,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/acd028633c2b4dba886000d17afa4801/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "Mercy": {
+      "kind": "game",
+      "work": "Overwatch",
+      "person": "Mercy",
+      "aliases": [
+        "Mercy (Overwatch)",
+        "Mercy Overwatch",
+        "Angela Ziegler"
+      ],
+      "language": "en",
+      "status": "candidate_listening_required",
+      "candidate_id": "4124334d90ea4110924750ec1edd724a",
+      "candidates": [
+        {
+          "id": "4124334d90ea4110924750ec1edd724a",
+          "title": "mercy overwatch",
+          "languages": [
+            "en"
+          ],
+          "uses": 505,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/4124334d90ea4110924750ec1edd724a/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "阿璃": {
+      "kind": "game",
+      "work": "League of Legends",
+      "person": "阿璃",
+      "aliases": [
+        "Ahri (League of Legends)",
+        "Ahri LoL",
+        "阿璃"
+      ],
+      "language": "en",
+      "status": "language_unverified",
+      "candidate_id": null,
+      "candidates": [
+        {
+          "id": "864c5050653a4a4a80a7829d12cae563",
+          "title": "Ahri lol",
+          "languages": [
+            "pt"
+          ],
+          "uses": 613,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/864c5050653a4a4a80a7829d12cae563/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "派蒙": {
+      "kind": "game",
+      "work": "原神",
+      "person": "派蒙",
+      "aliases": [
+        "派蒙",
+        "Paimon (Genshin Impact)",
+        "Paimon Genshin Impact"
+      ],
+      "language": "zh",
+      "status": "candidate_listening_required",
+      "candidate_id": "eacc56f8ab48443fa84421c547d3b60e",
+      "candidates": [
+        {
+          "id": "eacc56f8ab48443fa84421c547d3b60e",
+          "title": "派蒙",
+          "languages": [
+            "zh"
+          ],
+          "uses": 23668,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/eacc56f8ab48443fa84421c547d3b60e/"
+        },
+        {
+          "id": "a86f6a1da4744c71b313c504a0f638f3",
+          "title": "派蒙",
+          "languages": [
+            "zh"
+          ],
+          "uses": 6604,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/a86f6a1da4744c71b313c504a0f638f3/"
+        },
+        {
+          "id": "586c457ca1774e46bf1c3033bf737716",
+          "title": "派蒙",
+          "languages": [
+            "zh"
+          ],
+          "uses": 588,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/586c457ca1774e46bf1c3033bf737716/"
+        },
+        {
+          "id": "a9855aa7509c4b498e236384b52b8bc5",
+          "title": "派蒙",
+          "languages": [
+            "zh"
+          ],
+          "uses": 181,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/a9855aa7509c4b498e236384b52b8bc5/"
+        },
+        {
+          "id": "fd4afe3a08864b6ea1570f87bcc9dd9d",
+          "title": "派蒙",
+          "languages": [
+            "zh"
+          ],
+          "uses": 179,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/fd4afe3a08864b6ea1570f87bcc9dd9d/"
+        },
+        {
+          "id": "664c21d9212d4d049775a46c8de98a62",
+          "title": "派蒙",
+          "languages": [
+            "zh"
+          ],
+          "uses": 73,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/664c21d9212d4d049775a46c8de98a62/"
+        },
+        {
+          "id": "fbb4949986984cb88ce5b254b9ed72e0",
+          "title": "派蒙",
+          "languages": [
+            "zh"
+          ],
+          "uses": 41,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/fbb4949986984cb88ce5b254b9ed72e0/"
+        },
+        {
+          "id": "80bfe2a2ad4445f6bf80753af0b94bae",
+          "title": "派蒙",
+          "languages": [
+            "zh"
+          ],
+          "uses": 40,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/80bfe2a2ad4445f6bf80753af0b94bae/"
+        },
+        {
+          "id": "b6c85e1fd97646dd8f5ca2fb0b56a441",
+          "title": "派蒙",
+          "languages": [
+            "zh"
+          ],
+          "uses": 16,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/b6c85e1fd97646dd8f5ca2fb0b56a441/"
+        },
+        {
+          "id": "ca84325d3c4141a18989a5bd8873a19b",
+          "title": "派蒙",
+          "languages": [
+            "zh"
+          ],
+          "uses": 6,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/ca84325d3c4141a18989a5bd8873a19b/"
+        },
+        {
+          "id": "720bab997cda43798d45aff1217968a7",
+          "title": "派蒙",
+          "languages": [
+            "zh"
+          ],
+          "uses": 2,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/720bab997cda43798d45aff1217968a7/"
+        },
+        {
+          "id": "81b6c639face4543925725a7245a9883",
+          "title": "派蒙",
+          "languages": [
+            "zh"
+          ],
+          "uses": 2,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/81b6c639face4543925725a7245a9883/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "芙寧娜": {
+      "kind": "game",
+      "work": "原神",
+      "person": "芙寧娜",
+      "aliases": [
+        "芙寧娜",
+        "芙宁娜",
+        "Furina"
+      ],
+      "language": "zh",
+      "status": "candidate_listening_required",
+      "candidate_id": "1929ea04f2c141e0bd5625610f95a150",
+      "candidates": [
+        {
+          "id": "1929ea04f2c141e0bd5625610f95a150",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 9483,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/1929ea04f2c141e0bd5625610f95a150/"
+        },
+        {
+          "id": "a805c3327b3a473aa3256d88fa808151",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 728,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/a805c3327b3a473aa3256d88fa808151/"
+        },
+        {
+          "id": "f04e0458edcb45e294d397533a9c34cd",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 408,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/f04e0458edcb45e294d397533a9c34cd/"
+        },
+        {
+          "id": "c1606c643ff243cd9a4b31f89059ab63",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 345,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/c1606c643ff243cd9a4b31f89059ab63/"
+        },
+        {
+          "id": "f6099a973efd4d50ac1bbd6a6112ba41",
+          "title": "芙宁娜",
+          "languages": [
+            "zh",
+            "ja"
+          ],
+          "uses": 154,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/f6099a973efd4d50ac1bbd6a6112ba41/"
+        },
+        {
+          "id": "66a7c25fa0244b4fbdce9d64d5625c6d",
+          "title": "Furina ",
+          "languages": [
+            "zh"
+          ],
+          "uses": 144,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/66a7c25fa0244b4fbdce9d64d5625c6d/"
+        },
+        {
+          "id": "0ac341144c03439c8fc763c266e08bfe",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 119,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/0ac341144c03439c8fc763c266e08bfe/"
+        },
+        {
+          "id": "5cab6ae7c1d445bdb33779eb4c571868",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 110,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/5cab6ae7c1d445bdb33779eb4c571868/"
+        },
+        {
+          "id": "c801d87ab0034a55b621786eaa82d6eb",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 104,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/c801d87ab0034a55b621786eaa82d6eb/"
+        },
+        {
+          "id": "fe0d22d124dc443ab8ef6b780af4dfc2",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 102,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/fe0d22d124dc443ab8ef6b780af4dfc2/"
+        },
+        {
+          "id": "0f0857b349654760b9341307454fc7c7",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 96,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/0f0857b349654760b9341307454fc7c7/"
+        },
+        {
+          "id": "c0388197f6524d6488dae054e01ab748",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 40,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/c0388197f6524d6488dae054e01ab748/"
+        },
+        {
+          "id": "fedafef443584cb1bdda31f861b75d27",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 32,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/fedafef443584cb1bdda31f861b75d27/"
+        },
+        {
+          "id": "4aca7e4005a341f79e33bb1b936724b1",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 25,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/4aca7e4005a341f79e33bb1b936724b1/"
+        },
+        {
+          "id": "e0b4225e957346bebc97c68345d89d5e",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 23,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/e0b4225e957346bebc97c68345d89d5e/"
+        },
+        {
+          "id": "299700f498254e58a69da173a495bc20",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 21,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/299700f498254e58a69da173a495bc20/"
+        },
+        {
+          "id": "d29f3e5f1fb74cdfabf31de2057198ae",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 20,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/d29f3e5f1fb74cdfabf31de2057198ae/"
+        },
+        {
+          "id": "9dbb084a89214c28a256307a481ae8ca",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 18,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/9dbb084a89214c28a256307a481ae8ca/"
+        },
+        {
+          "id": "a8602d2112154c3491927f1b7675ad97",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 18,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/a8602d2112154c3491927f1b7675ad97/"
+        },
+        {
+          "id": "6cb426cca84f499e92fc4838b54a40e5",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 17,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/6cb426cca84f499e92fc4838b54a40e5/"
+        },
+        {
+          "id": "a4b5371a5655485287ea8c4a29f5e62d",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 14,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/a4b5371a5655485287ea8c4a29f5e62d/"
+        },
+        {
+          "id": "ab50fd10c5374427b37797dd0f273a1c",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 11,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/ab50fd10c5374427b37797dd0f273a1c/"
+        },
+        {
+          "id": "983cb5f4fdbd466dbe0971ce518877b6",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 10,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/983cb5f4fdbd466dbe0971ce518877b6/"
+        },
+        {
+          "id": "e98e156f18e643a4a8ec1a9fd6f83d78",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 10,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/e98e156f18e643a4a8ec1a9fd6f83d78/"
+        },
+        {
+          "id": "89defa9f667a4a60b89e22235131dde5",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 9,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/89defa9f667a4a60b89e22235131dde5/"
+        },
+        {
+          "id": "ad2ed9aa65d549729b2bfc3707afb114",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 9,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/ad2ed9aa65d549729b2bfc3707afb114/"
+        },
+        {
+          "id": "5c890bf744e74d968ad393e92adf332a",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 7,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/5c890bf744e74d968ad393e92adf332a/"
+        },
+        {
+          "id": "018b560f0d174520b4d1cc393fcc3e73",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 4,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/018b560f0d174520b4d1cc393fcc3e73/"
+        },
+        {
+          "id": "1264669c26154c439df236193a160f2e",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 4,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/1264669c26154c439df236193a160f2e/"
+        },
+        {
+          "id": "a6cc416554ff494bbde69d7a47b2957b",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 4,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/a6cc416554ff494bbde69d7a47b2957b/"
+        },
+        {
+          "id": "35e26e3bf8254f1c8faf02842d5a1147",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 3,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/35e26e3bf8254f1c8faf02842d5a1147/"
+        },
+        {
+          "id": "f491df54aed54cd1b304732e628849b4",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 3,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/f491df54aed54cd1b304732e628849b4/"
+        },
+        {
+          "id": "48d80e62b5834f08ab4dd6c3087e0378",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 2,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/48d80e62b5834f08ab4dd6c3087e0378/"
+        },
+        {
+          "id": "4a214b72b936438c8bd873975b40a903",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 2,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/4a214b72b936438c8bd873975b40a903/"
+        },
+        {
+          "id": "5298458bbb8a4ba1912e607aa1a0450a",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 2,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/5298458bbb8a4ba1912e607aa1a0450a/"
+        },
+        {
+          "id": "7a864ac7258943579b3996b12d7c5699",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 0,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/7a864ac7258943579b3996b12d7c5699/"
+        },
+        {
+          "id": "f579a484594b463ba3b2c9295cc384a7",
+          "title": "芙宁娜",
+          "languages": [
+            "zh"
+          ],
+          "uses": 0,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/f579a484594b463ba3b2c9295cc384a7/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "鍾離": {
+      "kind": "game",
+      "work": "原神",
+      "person": "鍾離",
+      "aliases": [
+        "鍾離",
+        "钟离",
+        "Zhongli"
+      ],
+      "language": "zh",
+      "status": "candidate_listening_required",
+      "candidate_id": "cc2e5e2fd66e4779b1d0a22f36ff59f6",
+      "candidates": [
+        {
+          "id": "cc2e5e2fd66e4779b1d0a22f36ff59f6",
+          "title": "钟离",
+          "languages": [
+            "zh"
+          ],
+          "uses": 952,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/cc2e5e2fd66e4779b1d0a22f36ff59f6/"
+        },
+        {
+          "id": "ad10ca12fec5405ea22d6ca2379d8963",
+          "title": "钟离",
+          "languages": [
+            "zh"
+          ],
+          "uses": 950,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/ad10ca12fec5405ea22d6ca2379d8963/"
+        },
+        {
+          "id": "adf9fd90d697425cb64bb9949d34c2d1",
+          "title": "钟离",
+          "languages": [
+            "zh"
+          ],
+          "uses": 315,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/adf9fd90d697425cb64bb9949d34c2d1/"
+        },
+        {
+          "id": "b9ff3b73a3d34cec94d3a5cbf85446cd",
+          "title": "钟离",
+          "languages": [
+            "zh"
+          ],
+          "uses": 60,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/b9ff3b73a3d34cec94d3a5cbf85446cd/"
+        },
+        {
+          "id": "56823932429046e6adb20c1b853fe0e6",
+          "title": "钟离",
+          "languages": [
+            "zh"
+          ],
+          "uses": 57,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/56823932429046e6adb20c1b853fe0e6/"
+        },
+        {
+          "id": "9c05ebd4becf4ff2a2184c1cf103152b",
+          "title": "钟离",
+          "languages": [
+            "zh"
+          ],
+          "uses": 42,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/9c05ebd4becf4ff2a2184c1cf103152b/"
+        },
+        {
+          "id": "92d75e64b97c4362a6dc75190f9e3a7f",
+          "title": "钟离",
+          "languages": [
+            "zh"
+          ],
+          "uses": 27,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/92d75e64b97c4362a6dc75190f9e3a7f/"
+        },
+        {
+          "id": "e35dfebf230249a0bebc326a089ef3ca",
+          "title": "钟离",
+          "languages": [
+            "zh"
+          ],
+          "uses": 16,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/e35dfebf230249a0bebc326a089ef3ca/"
+        },
+        {
+          "id": "6089d6dccc5d41e2b42caa8e08313abc",
+          "title": "钟离",
+          "languages": [
+            "zh"
+          ],
+          "uses": 12,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/6089d6dccc5d41e2b42caa8e08313abc/"
+        },
+        {
+          "id": "78bba7ba7d3f4cea9cb4e304e1dc5470",
+          "title": "钟离",
+          "languages": [
+            "zh"
+          ],
+          "uses": 10,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/78bba7ba7d3f4cea9cb4e304e1dc5470/"
+        },
+        {
+          "id": "37763b4618dd470387024a6b94699fce",
+          "title": "钟离",
+          "languages": [
+            "zh"
+          ],
+          "uses": 7,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/37763b4618dd470387024a6b94699fce/"
+        },
+        {
+          "id": "91b8865e56944c2d9c6bdec56c7fe87d",
+          "title": "钟离",
+          "languages": [
+            "zh"
+          ],
+          "uses": 7,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/91b8865e56944c2d9c6bdec56c7fe87d/"
+        },
+        {
+          "id": "89aaaa7b4bdc4e2f9f9a2d9b66a4aa3f",
+          "title": "钟离",
+          "languages": [
+            "zh"
+          ],
+          "uses": 5,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/89aaaa7b4bdc4e2f9f9a2d9b66a4aa3f/"
+        },
+        {
+          "id": "b61a32ec2ec04eddb082f6e4aebef42a",
+          "title": "钟离",
+          "languages": [
+            "zh"
+          ],
+          "uses": 5,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/b61a32ec2ec04eddb082f6e4aebef42a/"
+        },
+        {
+          "id": "4b7e9b8c789f4e4fa74a113ce1af51f1",
+          "title": "钟离",
+          "languages": [
+            "zh"
+          ],
+          "uses": 4,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/4b7e9b8c789f4e4fa74a113ce1af51f1/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "三月七": {
+      "kind": "game",
+      "work": "崩壞：星穹鐵道",
+      "person": "三月七",
+      "aliases": [
+        "三月七",
+        "March 7th (Honkai Star Rail)"
+      ],
+      "language": "zh",
+      "status": "candidate_listening_required",
+      "candidate_id": "2beb59413ea94427b20758cb4c52cb62",
+      "candidates": [
+        {
+          "id": "2beb59413ea94427b20758cb4c52cb62",
+          "title": "三月七",
+          "languages": [
+            "zh"
+          ],
+          "uses": 1881,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/2beb59413ea94427b20758cb4c52cb62/"
+        },
+        {
+          "id": "cd1270d717244c10a5a3a02582c72265",
+          "title": "三月七",
+          "languages": [
+            "zh"
+          ],
+          "uses": 1573,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/cd1270d717244c10a5a3a02582c72265/"
+        },
+        {
+          "id": "7fa02a3cba7b44eaa140e9131beecdf8",
+          "title": "三月七",
+          "languages": [
+            "zh"
+          ],
+          "uses": 1107,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/7fa02a3cba7b44eaa140e9131beecdf8/"
+        },
+        {
+          "id": "413ee369c3074908a673b620c4d19e43",
+          "title": "三月七",
+          "languages": [
+            "zh"
+          ],
+          "uses": 197,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/413ee369c3074908a673b620c4d19e43/"
+        },
+        {
+          "id": "7f5299b2b1e64b15a7bafcb8d819591e",
+          "title": "三月七",
+          "languages": [
+            "zh"
+          ],
+          "uses": 169,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/7f5299b2b1e64b15a7bafcb8d819591e/"
+        },
+        {
+          "id": "49f59b9945b14c8ca97b43dc5630ae51",
+          "title": "三月七",
+          "languages": [
+            "zh"
+          ],
+          "uses": 33,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/49f59b9945b14c8ca97b43dc5630ae51/"
+        },
+        {
+          "id": "6b80ba1135364d67b2dde85f1d5761a3",
+          "title": "三月七",
+          "languages": [
+            "zh"
+          ],
+          "uses": 11,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/6b80ba1135364d67b2dde85f1d5761a3/"
+        },
+        {
+          "id": "fbde595960f748b6ad4308a0e23093ce",
+          "title": "三月七",
+          "languages": [
+            "zh"
+          ],
+          "uses": 9,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/fbde595960f748b6ad4308a0e23093ce/"
+        },
+        {
+          "id": "706c0a7339b04a688d3db03f599018a4",
+          "title": "三月七",
+          "languages": [
+            "zh"
+          ],
+          "uses": 3,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/706c0a7339b04a688d3db03f599018a4/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "卡芙卡": {
+      "kind": "game",
+      "work": "崩壞：星穹鐵道",
+      "person": "卡芙卡",
+      "aliases": [
+        "卡芙卡",
+        "Kafka (Honkai Star Rail)",
+        "Kafka Honkai Star Rail"
+      ],
+      "language": "zh",
+      "status": "candidate_listening_required",
+      "candidate_id": "901be428c02c44a6b42127df1385658e",
+      "candidates": [
+        {
+          "id": "901be428c02c44a6b42127df1385658e",
+          "title": "卡芙卡",
+          "languages": [
+            "zh"
+          ],
+          "uses": 4337,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/901be428c02c44a6b42127df1385658e/"
+        },
+        {
+          "id": "12f9614cbcbc46c4aa0192e81d68dd47",
+          "title": "卡芙卡",
+          "languages": [
+            "zh"
+          ],
+          "uses": 811,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/12f9614cbcbc46c4aa0192e81d68dd47/"
+        },
+        {
+          "id": "c69f8376aa3c41fc9f7f17367562d9b6",
+          "title": "卡芙卡",
+          "languages": [
+            "zh"
+          ],
+          "uses": 691,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/c69f8376aa3c41fc9f7f17367562d9b6/"
+        },
+        {
+          "id": "d5078f8587b841c7bb9971c8814b6bce",
+          "title": "卡芙卡",
+          "languages": [
+            "zh"
+          ],
+          "uses": 654,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/d5078f8587b841c7bb9971c8814b6bce/"
+        },
+        {
+          "id": "bdc9ef0556a445dd865acd608e885476",
+          "title": "卡芙卡",
+          "languages": [
+            "zh"
+          ],
+          "uses": 568,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/bdc9ef0556a445dd865acd608e885476/"
+        },
+        {
+          "id": "f3575f7fb1154fb8a785885c15835904",
+          "title": "卡芙卡",
+          "languages": [
+            "zh"
+          ],
+          "uses": 168,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/f3575f7fb1154fb8a785885c15835904/"
+        },
+        {
+          "id": "d8b13a1974cb47dbb701071e5a06b560",
+          "title": "卡芙卡",
+          "languages": [
+            "zh"
+          ],
+          "uses": 72,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/d8b13a1974cb47dbb701071e5a06b560/"
+        },
+        {
+          "id": "5a74fd86d2cd4acc9029d68d1851db27",
+          "title": "卡芙卡",
+          "languages": [
+            "zh"
+          ],
+          "uses": 50,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/5a74fd86d2cd4acc9029d68d1851db27/"
+        },
+        {
+          "id": "8e2e9f435cb6433aa60cbc63ff417507",
+          "title": "卡芙卡",
+          "languages": [
+            "zh"
+          ],
+          "uses": 4,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/8e2e9f435cb6433aa60cbc63ff417507/"
+        },
+        {
+          "id": "270ad657d40b4b6cad5d1250540dec70",
+          "title": "卡芙卡",
+          "languages": [
+            "zh"
+          ],
+          "uses": 3,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/270ad657d40b4b6cad5d1250540dec70/"
+        },
+        {
+          "id": "7d583e91652f4ce18b48768bb20b81e7",
+          "title": "卡芙卡",
+          "languages": [
+            "zh"
+          ],
+          "uses": 1,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/7d583e91652f4ce18b48768bb20b81e7/"
+        },
+        {
+          "id": "2123969b5dcd4043800fb8d4cd32569c",
+          "title": "卡芙卡",
+          "languages": [
+            "zh"
+          ],
+          "uses": 0,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/2123969b5dcd4043800fb8d4cd32569c/"
+        },
+        {
+          "id": "37c8ed288bfd416ea70be783efb049da",
+          "title": "卡芙卡",
+          "languages": [
+            "zh"
+          ],
+          "uses": 0,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/37c8ed288bfd416ea70be783efb049da/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "Tony Stark": {
+      "kind": "fiction",
+      "work": "Marvel",
+      "person": "Tony Stark",
+      "aliases": [
+        "Tony Stark",
+        "Tony Stark (Iron Man)"
+      ],
+      "language": "en",
+      "status": "candidate_listening_required",
+      "candidate_id": "b11cbcf305ad47e5b6035cf80da69491",
+      "candidates": [
+        {
+          "id": "b11cbcf305ad47e5b6035cf80da69491",
+          "title": "Tony stark",
+          "languages": [
+            "en"
+          ],
+          "uses": 13085,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/b11cbcf305ad47e5b6035cf80da69491/"
+        },
+        {
+          "id": "346b667fa43a44758f9a2db0a1e20005",
+          "title": "Tony stark",
+          "languages": [
+            "en"
+          ],
+          "uses": 7826,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/346b667fa43a44758f9a2db0a1e20005/"
+        },
+        {
+          "id": "0eedd563e33f4057903dc1c57ae1100d",
+          "title": "Tony Stark",
+          "languages": [
+            "en"
+          ],
+          "uses": 2604,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/0eedd563e33f4057903dc1c57ae1100d/"
+        },
+        {
+          "id": "0cccf6b790e3455fa35cd7013a319ddf",
+          "title": "Tony Stark",
+          "languages": [
+            "en"
+          ],
+          "uses": 2063,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/0cccf6b790e3455fa35cd7013a319ddf/"
+        },
+        {
+          "id": "51061f778abc47d58f499eafc05e492d",
+          "title": "tony stark ",
+          "languages": [
+            "en"
+          ],
+          "uses": 832,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/51061f778abc47d58f499eafc05e492d/"
+        },
+        {
+          "id": "4c2fa4cff4c44071b2994dbaf1ee783b",
+          "title": "Tony Stark ",
+          "languages": [
+            "en"
+          ],
+          "uses": 734,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/4c2fa4cff4c44071b2994dbaf1ee783b/"
+        },
+        {
+          "id": "1b913560632f4561ac67683cda6e65e0",
+          "title": "Tony stark ",
+          "languages": [
+            "en"
+          ],
+          "uses": 395,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/1b913560632f4561ac67683cda6e65e0/"
+        },
+        {
+          "id": "fe4ebf5a417c4470830a06b3ec6af2c9",
+          "title": "Tony Stark",
+          "languages": [
+            "en"
+          ],
+          "uses": 335,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/fe4ebf5a417c4470830a06b3ec6af2c9/"
+        },
+        {
+          "id": "55e41c86922440d791d03c17cbd1e9f1",
+          "title": "Tony stark",
+          "languages": [
+            "en"
+          ],
+          "uses": 300,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/55e41c86922440d791d03c17cbd1e9f1/"
+        },
+        {
+          "id": "7bddf47907704d36b4ad146133bb6132",
+          "title": "Tony stark",
+          "languages": [
+            "en"
+          ],
+          "uses": 294,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/7bddf47907704d36b4ad146133bb6132/"
+        },
+        {
+          "id": "36f3a4dc8e24496d99cceb35f124c058",
+          "title": "Tony Stark",
+          "languages": [
+            "en"
+          ],
+          "uses": 274,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/36f3a4dc8e24496d99cceb35f124c058/"
+        },
+        {
+          "id": "69afe5b0f4664f2088012de3806f435f",
+          "title": "Tony Stark",
+          "languages": [
+            "en"
+          ],
+          "uses": 235,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/69afe5b0f4664f2088012de3806f435f/"
+        },
+        {
+          "id": "14d4739b6c994386a7c6455915cb2448",
+          "title": "Tony Stark",
+          "languages": [
+            "en"
+          ],
+          "uses": 199,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/14d4739b6c994386a7c6455915cb2448/"
+        },
+        {
+          "id": "a18c1fc615db4651a3d1ba4491179d15",
+          "title": "Tony Stark",
+          "languages": [
+            "en"
+          ],
+          "uses": 188,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/a18c1fc615db4651a3d1ba4491179d15/"
+        },
+        {
+          "id": "0825faeff08a421ea32cdbf3c26a8b48",
+          "title": "Tony Stark",
+          "languages": [
+            "en"
+          ],
+          "uses": 153,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/0825faeff08a421ea32cdbf3c26a8b48/"
+        }
+      ],
+      "lookup_errors": {}
+    },
+    "初音未來": {
+      "kind": "fiction",
+      "work": "VOCALOID",
+      "person": "初音未來",
+      "aliases": [
+        "初音ミク",
+        "初音未來",
+        "初音未来",
+        "Hatsune Miku"
+      ],
+      "language": "ja",
+      "status": "candidate_listening_required",
+      "candidate_id": "6717a74323274cb296ea9a0da654c977",
+      "candidates": [
+        {
+          "id": "6717a74323274cb296ea9a0da654c977",
+          "title": "Hatsune Miku",
+          "languages": [
+            "cy",
+            "ja",
+            "en"
+          ],
+          "uses": 276809,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/6717a74323274cb296ea9a0da654c977/"
+        },
+        {
+          "id": "f77a554c56df4c9caf578cb43e6bac43",
+          "title": "Hatsune Miku",
+          "languages": [
+            "en",
+            "la",
+            "tl",
+            "ja"
+          ],
+          "uses": 25679,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/f77a554c56df4c9caf578cb43e6bac43/"
+        },
+        {
+          "id": "81197b1ff5b34a458ac8ba39bde0f9e1",
+          "title": "Hatsune Miku! ",
+          "languages": [
+            "en",
+            "ja",
+            "km"
+          ],
+          "uses": 22538,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/81197b1ff5b34a458ac8ba39bde0f9e1/"
+        },
+        {
+          "id": "18a8937bc0d9437b9ae7d23311ec7ea7",
+          "title": "Hatsune Miku ",
+          "languages": [
+            "ja"
+          ],
+          "uses": 19054,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/18a8937bc0d9437b9ae7d23311ec7ea7/"
+        },
+        {
+          "id": "0861878abcaf45d9a5a37c250391568d",
+          "title": "Hatsune Miku ",
+          "languages": [
+            "ja"
+          ],
+          "uses": 6124,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/0861878abcaf45d9a5a37c250391568d/"
+        },
+        {
+          "id": "4f2147a022f84927a64aeb44bd8ee963",
+          "title": "Hatsune Miku ",
+          "languages": [
+            "ru",
+            "ja"
+          ],
+          "uses": 5952,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/4f2147a022f84927a64aeb44bd8ee963/"
+        },
+        {
+          "id": "0d8f7c17ae174d6a808d36e7f6c7c1c7",
+          "title": "Hatsune Miku ",
+          "languages": [
+            "ja"
+          ],
+          "uses": 5035,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/0d8f7c17ae174d6a808d36e7f6c7c1c7/"
+        },
+        {
+          "id": "e1ad165769d1406fa210771947567da5",
+          "title": "Hatsune Miku",
+          "languages": [
+            "zh",
+            "ja",
+            "en"
+          ],
+          "uses": 4560,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/e1ad165769d1406fa210771947567da5/"
+        },
+        {
+          "id": "c382e8ca42b147c0937332d6072e1510",
+          "title": "初音ミク",
+          "languages": [
+            "en",
+            "ja"
+          ],
+          "uses": 2951,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/c382e8ca42b147c0937332d6072e1510/"
+        },
+        {
+          "id": "fe6e79f7d2b3431595522623ca9403df",
+          "title": "Hatsune Miku",
+          "languages": [
+            "ja"
+          ],
+          "uses": 2154,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/fe6e79f7d2b3431595522623ca9403df/"
+        },
+        {
+          "id": "4171fd963fac4ef2b882053e0ab3e93e",
+          "title": "Hatsune Miku",
+          "languages": [
+            "ja",
+            "en"
+          ],
+          "uses": 1421,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/4171fd963fac4ef2b882053e0ab3e93e/"
+        },
+        {
+          "id": "8098a141f9ac47ca8bfa72d6c1212843",
+          "title": "Hatsune Miku ",
+          "languages": [
+            "ru",
+            "ja"
+          ],
+          "uses": 1017,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/8098a141f9ac47ca8bfa72d6c1212843/"
+        },
+        {
+          "id": "205c7a73cb1147debbeb62118c4ebdec",
+          "title": "初音ミク",
+          "languages": [
+            "ja"
+          ],
+          "uses": 764,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/205c7a73cb1147debbeb62118c4ebdec/"
+        },
+        {
+          "id": "83f5e888f4f64feeb4fecba653d5c960",
+          "title": "Hatsune Miku ",
+          "languages": [
+            "ja"
+          ],
+          "uses": 763,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/83f5e888f4f64feeb4fecba653d5c960/"
+        },
+        {
+          "id": "38e463cc73ab4895b05845d129b7d2f6",
+          "title": "初音ミク ",
+          "languages": [
+            "ja"
+          ],
+          "uses": 234,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/38e463cc73ab4895b05845d129b7d2f6/"
+        },
+        {
+          "id": "aaa49b52cc5c414e857a684f69b175d2",
+          "title": "初音未来",
+          "languages": [
+            "ja"
+          ],
+          "uses": 181,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/aaa49b52cc5c414e857a684f69b175d2/"
+        },
+        {
+          "id": "04928d558cc14219ad0f402541f085fd",
+          "title": "初音未来",
+          "languages": [
+            "ja"
+          ],
+          "uses": 125,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/04928d558cc14219ad0f402541f085fd/"
+        },
+        {
+          "id": "1e929c5e276e43f8b57b448237ff5e30",
+          "title": "初音未来",
+          "languages": [
+            "ja"
+          ],
+          "uses": 102,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/1e929c5e276e43f8b57b448237ff5e30/"
+        },
+        {
+          "id": "6b730eda3e3e4a3a9c654a5f3a544b37",
+          "title": "初音未来",
+          "languages": [
+            "ja"
+          ],
+          "uses": 68,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/6b730eda3e3e4a3a9c654a5f3a544b37/"
+        },
+        {
+          "id": "052b5274bcca418dbcea6c2dc74afe13",
+          "title": "初音ミク",
+          "languages": [
+            "ja"
+          ],
+          "uses": 58,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/052b5274bcca418dbcea6c2dc74afe13/"
+        },
+        {
+          "id": "650ba756b8704cddaeb9cf461f092ba6",
+          "title": "初音未来",
+          "languages": [
+            "ja"
+          ],
+          "uses": 39,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/650ba756b8704cddaeb9cf461f092ba6/"
+        },
+        {
+          "id": "9ce90a11824f490289b7c443a64e2966",
+          "title": "初音未来",
+          "languages": [
+            "ja"
+          ],
+          "uses": 19,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/9ce90a11824f490289b7c443a64e2966/"
+        },
+        {
+          "id": "20fc2ff5b76a4066bf620d25c37dce35",
+          "title": "初音ミク",
+          "languages": [
+            "ja"
+          ],
+          "uses": 14,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/20fc2ff5b76a4066bf620d25c37dce35/"
+        },
+        {
+          "id": "c52f83654a274a8bb6666a814f626fc2",
+          "title": "初音ミク",
+          "languages": [
+            "ja"
+          ],
+          "uses": 9,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/c52f83654a274a8bb6666a814f626fc2/"
+        },
+        {
+          "id": "cab2071c949e4b12a135d553911357b0",
+          "title": "初音未来",
+          "languages": [
+            "ja"
+          ],
+          "uses": 8,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/cab2071c949e4b12a135d553911357b0/"
+        },
+        {
+          "id": "f09df5a9423e49e7879276901ddbfd84",
+          "title": "初音未来",
+          "languages": [
+            "ja"
+          ],
+          "uses": 5,
+          "licensed_flag": false,
+          "url": "https://fish.audio/app/m/f09df5a9423e49e7879276901ddbfd84/"
+        }
+      ],
+      "lookup_errors": {}
     }
   },
   "role_pools": {
     "guard": [
-      "館長"
+      {
+        "name": "Leon S. Kennedy",
+        "id": "c109ef2dbb044a73acfcb020d5a1c94f",
+        "source": "named_catalog"
+      },
+      {
+        "name": "館長",
+        "id": "1507ab9f651b44bdacb9a435d2daf006",
+        "source": "named_catalog"
+      }
     ],
     "shop": [
-      "伍佰",
-      "李立群",
-      "費玉清",
-      "蔡康永",
-      "周杰倫",
-      "彭于晏",
-      "Joeman",
-      "蔡阿嘎"
+      {
+        "name": "李立群",
+        "id": "2e0b4accacbd4d6d9c368de628e7a217",
+        "source": "named_catalog"
+      },
+      {
+        "name": "周杰倫",
+        "id": "1512d05841734931bf905d0520c272b1",
+        "source": "named_catalog"
+      },
+      {
+        "name": "彭于晏",
+        "id": "6df306900c4547158edfdd824240ea78",
+        "source": "named_catalog"
+      }
     ],
     "host": [
-      "楊丞琳",
-      "王心凌",
-      "孫燕姿",
-      "蔡阿嘎"
+      {
+        "name": "派蒙",
+        "id": "eacc56f8ab48443fa84421c547d3b60e",
+        "source": "named_catalog"
+      }
     ],
     "healer": [
-      "孫燕姿"
+      {
+        "name": "丁真",
+        "id": "54a5170264694bfc8e9ad98df7bd89c3",
+        "source": "popular_tag_match"
+      },
+      {
+        "name": "蔡徐坤",
+        "id": "e4642e5edccd4d9ab61a69e82d4f8a14",
+        "source": "popular_tag_match"
+      },
+      {
+        "name": "嘉岚3.0",
+        "id": "fbe02f8306fc4d3d915e9871722a39d5",
+        "source": "popular_tag_match"
+      },
+      {
+        "name": "温柔动听女声",
+        "id": "faccba1a8ac54016bcfc02761285e67f",
+        "source": "popular_tag_match"
+      },
+      {
+        "name": "丁真（锐刻五代版）",
+        "id": "332941d1360c48949f1b4e0cabf912cd",
+        "source": "popular_tag_match"
+      },
+      {
+        "name": "工商旅游001女",
+        "id": "e46d11a7ce9147de9eca8f4c778d1883",
+        "source": "popular_tag_match"
+      },
+      {
+        "name": "陶衿",
+        "id": "b7f6ea6bf21246de894f6b9b499add43",
+        "source": "popular_tag_match"
+      },
+      {
+        "name": "董宇辉",
+        "id": "c7cbda1c101c4ce8906c046f01eca1a2",
+        "source": "popular_tag_match"
+      }
     ],
     "performer": [
-      "張惠妹",
-      "蕭敬騰",
-      "林志炫",
-      "周杰倫"
+      {
+        "name": "初音未來",
+        "id": "6717a74323274cb296ea9a0da654c977",
+        "source": "named_catalog"
+      },
+      {
+        "name": "芙寧娜",
+        "id": "1929ea04f2c141e0bd5625610f95a150",
+        "source": "named_catalog"
+      },
+      {
+        "name": "周杰倫",
+        "id": "1512d05841734931bf905d0520c272b1",
+        "source": "named_catalog"
+      }
     ],
     "craft": [
-      "李立群",
-      "伍佰",
-      "Joeman",
-      "Mark Rober",
-      "館長"
+      {
+        "name": "Tony Stark",
+        "id": "b11cbcf305ad47e5b6035cf80da69491",
+        "source": "named_catalog"
+      },
+      {
+        "name": "李立群",
+        "id": "2e0b4accacbd4d6d9c368de628e7a217",
+        "source": "named_catalog"
+      },
+      {
+        "name": "Mark Rober",
+        "id": "a72828717ffa4daea2de8e868955ab81",
+        "source": "named_catalog"
+      },
+      {
+        "name": "館長",
+        "id": "1507ab9f651b44bdacb9a435d2daf006",
+        "source": "named_catalog"
+      }
     ],
     "villager": [
-      "蔡康永",
-      "蔡阿嘎",
-      "孫燕姿",
-      "楊丞琳",
-      "Joeman",
-      "伍佰"
+      {
+        "name": "哆啦A夢",
+        "id": "21b6f9377d534d1caebe4de37f4b382c",
+        "source": "named_catalog"
+      },
+      {
+        "name": "派蒙",
+        "id": "eacc56f8ab48443fa84421c547d3b60e",
+        "source": "named_catalog"
+      }
     ]
   },
   "counts": {

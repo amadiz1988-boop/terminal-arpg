@@ -1,0 +1,95 @@
+[
+  {
+    "reference_id": "1a5dd24226294e109e82c0c1e689e019",
+    "title": "铃",
+    "languages": [
+      "zh"
+    ],
+    "uses": 1544,
+    "priority": "preferred",
+    "url": "https://fish.audio/app/m/1a5dd24226294e109e82c0c1e689e019/",
+    "selection": "user_selected",
+    "npc_id": null,
+    "licensed_flag": false
+  },
+  {
+    "reference_id": "2e028cf47b584f92b62d4109b77dbb37",
+    "title": "千登世郁子",
+    "languages": [
+      "ja",
+      "zh",
+      "en"
+    ],
+    "uses": 2031,
+    "priority": "preferred",
+    "url": "https://fish.audio/app/m/2e028cf47b584f92b62d4109b77dbb37/",
+    "selection": "user_selected",
+    "npc_id": null,
+    "licensed_flag": false
+  },
+  {
+    "reference_id": "a15eaf9a9bb94e82b814834219e327ea",
+    "title": "宇智波斑",
+    "languages": [
+      "zh"
+    ],
+    "uses": 2134,
+    "priority": "preferred",
+    "url": "https://fish.audio/app/m/a15eaf9a9bb94e82b814834219e327ea/",
+    "selection": "user_selected",
+    "npc_id": null,
+    "licensed_flag": false
+  },
+  {
+    "reference_id": "c4119192a4b640c5a002b4bc3627a960",
+    "title": "仙侠古风女声",
+    "languages": [
+      "zh"
+    ],
+    "uses": 1020,
+    "priority": "preferred",
+    "url": "https://fish.audio/app/m/c4119192a4b640c5a002b4bc3627a960/",
+    "selection": "user_selected",
+    "npc_id": null,
+    "licensed_flag": false
+  },
+  {
+    "reference_id": "f647a6f1aed04aa69db8f8f52cecfcfe",
+    "title": "邵氏男声",
+    "languages": [
+      "zh"
+    ],
+    "uses": 855,
+    "priority": "standard",
+    "url": "https://fish.audio/app/m/f647a6f1aed04aa69db8f8f52cecfcfe/",
+    "selection": "user_selected",
+    "npc_id": null,
+    "licensed_flag": false
+  },
+  {
+    "reference_id": "ab99ff8b0bb34cceb769eeb719da214c",
+    "title": "邵氏女声",
+    "languages": [
+      "zh"
+    ],
+    "uses": 513,
+    "priority": "standard",
+    "url": "https://fish.audio/app/m/ab99ff8b0bb34cceb769eeb719da214c/",
+    "selection": "user_selected",
+    "npc_id": null,
+    "licensed_flag": false
+  },
+  {
+    "reference_id": "3acb4760f4e348eaa26df643e2205c47",
+    "title": "安魂曲",
+    "languages": [
+      "zh"
+    ],
+    "uses": 1486,
+    "priority": "preferred",
+    "url": "https://fish.audio/app/m/3acb4760f4e348eaa26df643e2205c47/",
+    "selection": "user_selected",
+    "npc_id": null,
+    "licensed_flag": false
+  }
+]

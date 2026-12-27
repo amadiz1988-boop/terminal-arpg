@@ -435,5 +435,272 @@
       "Felix Kjellberg"
     ],
     "language": "en"
+  },
+  {
+    "kind": "anime",
+    "work": "航海王",
+    "person": "蒙其·D·魯夫",
+    "aliases": [
+      "モンキー・D・ルフィ",
+      "ルフィ",
+      "Monkey D. Luffy"
+    ],
+    "language": "ja"
+  },
+  {
+    "kind": "anime",
+    "work": "火影忍者",
+    "person": "漩渦鳴人",
+    "aliases": [
+      "うずまきナルト",
+      "Naruto Uzumaki",
+      "漩涡鸣人"
+    ],
+    "language": "ja"
+  },
+  {
+    "kind": "anime",
+    "work": "鬼滅之刃",
+    "person": "竈門炭治郎",
+    "aliases": [
+      "竈門炭治郎",
+      "Kamado Tanjiro",
+      "Tanjiro Kamado"
+    ],
+    "language": "ja"
+  },
+  {
+    "kind": "anime",
+    "work": "七龍珠",
+    "person": "孫悟空",
+    "aliases": [
+      "孫悟空",
+      "Son Goku",
+      "Goku"
+    ],
+    "language": "ja"
+  },
+  {
+    "kind": "anime",
+    "work": "名偵探柯南",
+    "person": "江戶川柯南",
+    "aliases": [
+      "江戸川コナン",
+      "江户川柯南",
+      "Conan Edogawa"
+    ],
+    "language": "ja"
+  },
+  {
+    "kind": "anime",
+    "work": "哆啦A夢",
+    "person": "哆啦A夢",
+    "aliases": [
+      "ドラえもん",
+      "哆啦A夢",
+      "哆啦A梦",
+      "Doraemon"
+    ],
+    "language": "ja"
+  },
+  {
+    "kind": "anime",
+    "work": "SPY×FAMILY",
+    "person": "安妮亞·佛傑",
+    "aliases": [
+      "アーニャ・フォージャー",
+      "Anya Forger"
+    ],
+    "language": "ja"
+  },
+  {
+    "kind": "anime",
+    "work": "咒術迴戰",
+    "person": "五條悟",
+    "aliases": [
+      "五条悟",
+      "五條悟",
+      "Satoru Gojo",
+      "Gojo Satoru"
+    ],
+    "language": "ja"
+  },
+  {
+    "kind": "anime",
+    "work": "美少女戰士",
+    "person": "月野兔",
+    "aliases": [
+      "月野うさぎ",
+      "月野兔",
+      "Usagi Tsukino"
+    ],
+    "language": "ja"
+  },
+  {
+    "kind": "anime",
+    "work": "鋼之鍊金術師",
+    "person": "愛德華·艾力克",
+    "aliases": [
+      "エドワード・エルリック",
+      "Edward Elric"
+    ],
+    "language": "ja"
+  },
+  {
+    "kind": "anime",
+    "work": "寶可夢",
+    "person": "小智",
+    "aliases": [
+      "サトシ",
+      "Satoshi from Pokémon"
+    ],
+    "language": "ja"
+  },
+  {
+    "kind": "game",
+    "work": "FINAL FANTASY VII",
+    "person": "Cloud Strife",
+    "aliases": [
+      "クラウド・ストライフ",
+      "Cloud Strife"
+    ],
+    "language": "ja"
+  },
+  {
+    "kind": "game",
+    "work": "FINAL FANTASY VII",
+    "person": "Tifa Lockhart",
+    "aliases": [
+      "ティファ・ロックハート",
+      "Tifa Lockhart"
+    ],
+    "language": "ja"
+  },
+  {
+    "kind": "game",
+    "work": "FINAL FANTASY VII",
+    "person": "Aerith Gainsborough",
+    "aliases": [
+      "エアリス・ゲインズブール",
+      "Aerith Gainsborough"
+    ],
+    "language": "ja"
+  },
+  {
+    "kind": "game",
+    "work": "Resident Evil",
+    "person": "Leon S. Kennedy",
+    "aliases": [
+      "Leon S. Kennedy",
+      "Leon Scott Kennedy"
+    ],
+    "language": "en"
+  },
+  {
+    "kind": "game",
+    "work": "Tomb Raider",
+    "person": "Lara Croft",
+    "aliases": [
+      "Lara Croft"
+    ],
+    "language": "en"
+  },
+  {
+    "kind": "game",
+    "work": "Overwatch",
+    "person": "Mercy",
+    "aliases": [
+      "Mercy (Overwatch)",
+      "Mercy Overwatch",
+      "Angela Ziegler"
+    ],
+    "language": "en"
+  },
+  {
+    "kind": "game",
+    "work": "League of Legends",
+    "person": "阿璃",
+    "aliases": [
+      "Ahri (League of Legends)",
+      "Ahri LoL",
+      "阿璃"
+    ],
+    "language": "en"
+  },
+  {
+    "kind": "game",
+    "work": "原神",
+    "person": "派蒙",
+    "aliases": [
+      "派蒙",
+      "Paimon (Genshin Impact)",
+      "Paimon Genshin Impact"
+    ],
+    "language": "zh"
+  },
+  {
+    "kind": "game",
+    "work": "原神",
+    "person": "芙寧娜",
+    "aliases": [
+      "芙寧娜",
+      "芙宁娜",
+      "Furina"
+    ],
+    "language": "zh"
+  },
+  {
+    "kind": "game",
+    "work": "原神",
+    "person": "鍾離",
+    "aliases": [
+      "鍾離",
+      "钟离",
+      "Zhongli"
+    ],
+    "language": "zh"
+  },
+  {
+    "kind": "game",
+    "work": "崩壞：星穹鐵道",
+    "person": "三月七",
+    "aliases": [
+      "三月七",
+      "March 7th (Honkai Star Rail)"
+    ],
+    "language": "zh"
+  },
+  {
+    "kind": "game",
+    "work": "崩壞：星穹鐵道",
+    "person": "卡芙卡",
+    "aliases": [
+      "卡芙卡",
+      "Kafka (Honkai Star Rail)",
+      "Kafka Honkai Star Rail"
+    ],
+    "language": "zh"
+  },
+  {
+    "kind": "fiction",
+    "work": "Marvel",
+    "person": "Tony Stark",
+    "aliases": [
+      "Tony Stark",
+      "Tony Stark (Iron Man)"
+    ],
+    "language": "en"
+  },
+  {
+    "kind": "fiction",
+    "work": "VOCALOID",
+    "person": "初音未來",
+    "aliases": [
+      "初音ミク",
+      "初音未來",
+      "初音未来",
+      "Hatsune Miku"
+    ],
+    "language": "ja"
   }
 ]
