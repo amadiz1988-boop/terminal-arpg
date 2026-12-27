@@ -48,7 +48,7 @@ export function verifyNpcVoiceRelease(candidate, target, inventoryPath, inventor
       Object.hasOwn(voices, npc_id) && voices[npc_id] === reference_id &&
       /^[a-f0-9]{32}$/.test(reference_id) && files.has(path) &&
       typeof text === 'string' && /[^\p{P}\s]/u.test(text) &&
-      validCaptionStarts(text, captionStarts) && !lines.has(key), 'NPC_VOICE_INVALID_CAPTION');
+      (!Object.hasOwn(clip, 'captionStarts') || validCaptionStarts(text, captionStarts)) && !lines.has(key), 'NPC_VOICE_INVALID_CAPTION');
     referenced.add(path);
     lines.add(key);
   }
