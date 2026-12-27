@@ -33,8 +33,10 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
   const scroll = () => { // 在橫幅裡：框照最後一來一往縮高（一行到三行）；一句就超過三行的，停在那句的開頭往下捲
     if (!card) { log.scrollTop = log.scrollHeight; return; } const all = [...log.children], last = all.at(-1); if (!last) return; const end = last.offsetTop + last.offsetHeight;
     if (last.className === 'help') {
-      log.style.height = `${Math.max(ROWS, last.offsetHeight)}px`;
-      log.scrollTop += last.getBoundingClientRect().bottom - log.getBoundingClientRect().bottom;
+      const reply = all.findLast(p => p.className === 'npc') ?? last;
+      const wanted = end - reply.offsetTop;
+      log.style.height = `${wanted}px`;
+      log.scrollTop = log.clientHeight >= wanted ? reply.offsetTop : last.offsetTop;
       more();
       return;
     }

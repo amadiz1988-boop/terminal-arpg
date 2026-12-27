@@ -57,6 +57,7 @@ html .hero-card.hc-low .hc-row { --hc-h: 136px; bottom: calc(var(--bottom-reserv
 .hc-chat .odin-chat > header { position: static; display: contents; } .hc-chat .odin-chat > header small { order: -1; } .hc-chat .odin-chat > header small:empty { display: none; }
 .hc-chat .odin-chat > header button, .hc-chat .hc-min { position: absolute; z-index: 1; right: 6px; top: 6px; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; background: none; color: #fff; } .hc-chat .hc-min { right: 50px; }
 .hc-chat .odin-chat-log { min-height: 44px; max-height: 78px; margin-right: 84px; font-size: 17px; line-height: 1.5; align-content: safe center; } .hc-chat .odin-chat-log p { max-width: 100%; box-sizing: border-box; }
+.hc-chat .odin-chat-log:has(> .help:last-child) { max-height: max(78px, min(40dvh, calc(100dvh - var(--kb, 0px) - 110px))); }
 .hc-chat .odin-chat-log .npc { background: none; padding: 0 0 0 4px; font-weight: 600; text-shadow: 0 1px 2px rgb(0 0 0 / 45%); } .hc-chat .odin-chat-log .me { padding: 3px 12px; background: rgb(255 255 255 / 90%); color: #23232c; }
 .hc-chat .odin-chat-log[data-more='1'] { -webkit-mask: linear-gradient(#000 calc(100% - 34px), rgb(0 0 0 / 12%)); mask: linear-gradient(#000 calc(100% - 34px), rgb(0 0 0 / 12%)); } /* 下面還有字 */
 .hc-chat .odin-chat-note { margin-top: 4px; } .hc-chat .odin-chat > form { margin-top: 8px; }
