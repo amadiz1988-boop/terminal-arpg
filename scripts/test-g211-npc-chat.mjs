@@ -355,13 +355,14 @@ void test('固定語音沿用聊天推送，聲線查找失敗仍送字幕', asy
     answer: () => ({ reply: '好啊，坐一下。', mood: 'happy' }),
     fixedVoice(id, text) {
       assert.equal(id, 19000);
-      if (!miss && text === '好啊，坐一下。') return url;
+      if (!miss && text === '好啊，坐一下。') return { audioUrl: url, captionStarts: [0,.2,.3,.4,.5,.6,.7] };
       throw new Error('missing clip');
     },
   });
   try {
     await w.open();
     assert.equal(w.last().audioUrl, url);
+    assert.deepEqual(w.last().captionStarts, [0,.2,.3,.4,.5,.6,.7]);
     miss = true;
     await w.say('最近好嗎');
     assert.ok(w.last().text);
@@ -382,12 +383,12 @@ void test('固定語音清單接受數字與字串 NPC ID，略過壞列', async
   try {
     writeFileSync(join(dir, 'fixed-voice.json'), JSON.stringify({
       voices: { 19000: reference_id, 'payon:1:2,3': reference_id },
-      clips: [null, { npc_id: 19000, text: '你好', reference_id, sha256 },
-        { npc_id: 'payon:1:2,3', text: '晚安', reference_id, sha256 }],
+      clips: [null, { npc_id: 19000, text: '你好', reference_id, sha256, captionStarts:[0,.25] },
+        { npc_id: 'payon:1:2,3', text: '晚安', reference_id, sha256, captionStarts:[.3,.1] }],
     }));
     const lookup = await loadNpcFixedVoice(dir);
-    assert.ok(lookup(19000, '你好'));
-    assert.equal(lookup('19000', '你好'), lookup(19000, '你好'));
-    assert.ok(lookup('payon:1:2,3', '晚安'));
+    assert.deepEqual(lookup(19000, '你好').captionStarts, [0,.25]);
+    assert.deepEqual(lookup('19000', '你好'), lookup(19000, '你好'));
+    assert.equal(lookup('payon:1:2,3', '晚安').captionStarts, undefined);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

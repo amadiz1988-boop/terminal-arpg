@@ -3,6 +3,7 @@
 // 只在按下按鈕時載入（odin-greet-bar.mjs）。伺服器做的事：npc-chat.mjs。
 import { acquireMicrophone, bindRecording } from './voice-recording.mjs';
 import { applySoundVolume, audioPrefs, onAudioPrefs } from './audio-prefs.mjs';
+import { validCaptionStarts } from './npc-caption-timing.mjs';
 import { sysLine } from './odin-npc-sys-lines.mjs';
 
 export const CHAT = Object.freeze({ idle: 15000, typing: 40000, part: 1800, answer: 14000, step: 32, keep: 5000, reach: 60, least: 400 }); // 多久沒理他就走（字打到一半、鍵盤開著就多等）、不想聊時道別多留多久、等回話最久多久、逐字一個字幾毫秒、道別後留多久、按住時滑開幾點算取消、錄音最短
@@ -47,8 +48,10 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
   const offer = list => { asks.replaceChildren(...list.slice(0, 3).map(text => { const b = el('button', 'lg-key', text); b.type = 'button'; b.addEventListener('click', () => ask(text)); return b; })); asks.hidden = !list.length; scroll(); }; // 備用對話時的三顆話題鈕
   let playback;
   let voiceEvents;
+  let finishCaption;
   let closeTimer;
   const stopVoice = () => {
+    finishCaption?.();
     voiceEvents?.abort();
     playback?.pause();
     playback?.removeAttribute('src');
@@ -79,24 +82,60 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
   const paint = () => { const off = over || Boolean(waiting); go.disabled = off || !input.value.trim(); mic.disabled = off; asks.dataset.off = off ? 'yes' : 'no'; box.dataset.wait = waiting ? 'yes' : 'no'; };
   const alive = (read = 0) => { clearTimeout(idle); if (!over) { stay(rules.typing + rules.answer + 20000); idle = setTimeout(() => { if (!waiting && !rec) { idling = true; void send({ op: 'bye', idle: true }); } else alive(); }, input.value.trim() || home?.dataset.kb === '1' ? rules.typing : rules.idle + read); } };
   const line = (who, text) => { const p = el('p', who, text); log.append(p); scroll(); return p; };
-  function say(text, spoken = 0, voiced = false) {
-    const chars = [...text];
-    const weights = chars.map(c => voiced && /\p{P}/u.test(c) ? 1.5 : 1);
-    const total = weights.reduce((sum, weight) => sum + weight, 0);
-    const step = voiced ? (spoken > 0 && total ? Math.max(60, Math.min(220, spoken * 0.9 / total)) : 150) : rules.step;
-    let delay = 0;
-    const p = line('npc', '');
-    for (const [k, c] of chars.entries()) {
+  function say(text, audio, timing) {
+    const chars = [...text], p = line('npc', '');
+    const spans = chars.map((c, index) => {
       const span = el('span', '', c);
-      span.style.animationDelay = `${delay}ms`;
+      if (audio) span.style.animation = 'none';
+      else span.style.animationDelay = `${index * rules.step}ms`;
       p.append(span);
-      delay += weights[k] * step;
-    }
-    p.addEventListener('click', () => {
-      for (const span of p.children) span.style.animation = 'none';
-    }, { once: true });
+      return span;
+    });
+    const showAll = () => { for (const span of spans) span.style.animation = 'none'; };
+    if (audio && spans.length) {
+      const starts = [0];
+      for (let i = 1; i < chars.length; i++)
+        starts.push(starts[i - 1] + (/\p{P}/u.test(chars[i - 1]) ? 1.5 : 1));
+      const timed = validCaptionStarts(text, timing);
+      const end = starts.at(-1), events = new AbortController();
+      const startTime = audio.currentTime;
+      let frame, visible = -1;
+      const reveal = count => {
+        if (visible === count) return;
+        for (const [i, span] of spans.entries()) span.style.opacity = i < count ? '1' : '0';
+        visible = count;
+      };
+      const update = () => {
+        const duration = audio.duration - startTime;
+        const elapsed = Math.max(0, audio.currentTime - startTime);
+        const progress = Number.isFinite(duration) && duration > 0 ? elapsed / duration : 0;
+        reveal(timed ? timing.filter(at => at <= audio.currentTime).length :
+          starts.filter(at => at <= progress * end).length);
+      };
+      const tick = () => {
+        update();
+        if (!audio.paused && !audio.ended) frame = win.requestAnimationFrame(tick);
+      };
+      const resume = () => { win.cancelAnimationFrame(frame); tick(); };
+      const finish = () => {
+        events.abort();
+        win.cancelAnimationFrame(frame);
+        reveal(spans.length);
+        if (finishCaption === finish) finishCaption = undefined;
+      };
+      finishCaption = finish;
+      for (const event of ['timeupdate', 'durationchange', 'seeked', 'pause'])
+        audio.addEventListener(event, update, { signal: events.signal });
+      audio.addEventListener('playing', resume, { signal: events.signal });
+      for (const event of ['ended', 'error'])
+        audio.addEventListener(event, finish, { signal: events.signal });
+      p.addEventListener('click', finish, { once: true });
+      tick();
+    } else p.addEventListener('click', showAll, { once: true });
     scroll();
-    return delay;
+    return audio && Number.isFinite(audio.duration)
+      ? Math.max(0, (audio.duration - audio.currentTime) * 1000)
+      : chars.length * rules.step;
   }
   const own = when => { tip(''); say(sysLine(npc.id, when)); };
   function close(after = 0, why = 'end') {
@@ -111,12 +150,11 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
     if (!r && w.op === 'voice') { own(why ?? 'unheard'); paint(); alive(); return; } // 聽寫失敗：留在原地，還是可以打字
     if (!r) { if (w.op === 'say') { input.value = w.text; w.row?.remove(); } if (w.op !== 'say') { own('gone'); stay(4000); close(2500, idling ? 'idle' : 'lost'); return; } own(why ?? 'lost'); paint(); alive(); return; }
     const [emo, move] = MOODS[r.mood] ?? MOODS.calm; card?.face(MOODS[r.mood] ? r.mood : 'calm'); act(emo, move);
-    const spoken = playback && Number.isFinite(playback.duration) ? Math.max(0, (playback.duration - playback.currentTime) * 1000) : 0;
-    const caption = say(r.text, spoken, Boolean(playback)); // 話在小窗裡，頭上只冒表情
+    const caption = say(r.text, playback, r.captionStarts); // 話在小窗裡，頭上只冒表情
     if (r.help) line('help', r.help);
     low ||= r.low === true; offer(r.end ? [] : r.chips ?? []);
     tip(''); left.textContent = !r.end && r.left <= 3 ? '差不多要走了' : '';
-    if (r.end) { const read = Math.max(spoken, caption + (r.leave || idling ? rules.part : rules.keep)); stay(read + 2000); close(read, idling ? 'idle' : r.leave ?? 'end'); } else alive(caption);
+    if (r.end) { const read = caption + (r.leave || idling ? rules.part : rules.keep); stay(read + 2000); close(read, idling ? 'idle' : r.leave ?? 'end'); } else alive(caption);
     paint();
   }
   const heard = event => {

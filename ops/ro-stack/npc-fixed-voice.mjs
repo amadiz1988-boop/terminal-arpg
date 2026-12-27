@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { validCaptionStarts } from './dashboard/npc-caption-timing.mjs';
 
 // Private manifest. Audio bytes use the dashboard's existing /ro static delivery.
 export async function loadNpcFixedVoice(dir, warn = console.warn) {
@@ -9,18 +10,18 @@ export async function loadNpcFixedVoice(dir, warn = console.warn) {
     if (!voices || typeof voices !== 'object' || !Array.isArray(clips)) throw new TypeError('Invalid NPC voice manifest');
     for (const clip of clips) {
       if (!clip || typeof clip !== 'object') continue;
-      const { npc_id, text, reference_id, sha256 } = clip;
+      const { npc_id, text, reference_id, sha256, captionStarts } = clip;
       if (typeof npc_id !== 'string' && typeof npc_id !== 'number') continue;
       const id = String(npc_id);
       if (!Object.hasOwn(voices, npc_id) || voices[npc_id] !== reference_id ||
           !/^[a-f0-9]{32}$/.test(reference_id) || !/^[a-f0-9]{64}$/.test(sha256) ||
           typeof text !== 'string' || !/[^\p{P}\s]/u.test(text)) continue;
       if (!byNpc.has(id)) byNpc.set(id, new Map());
-      byNpc.get(id).set(text, sha256);
+      byNpc.get(id).set(text, { audioUrl: `/ro/audio/npc-fixed/${sha256}.ogg`,
+        ...(validCaptionStarts(text, captionStarts) ? { captionStarts } : {}) });
     }
     return (id, text) => {
-      const sha = byNpc.get(String(id))?.get(text);
-      return sha ? `/ro/audio/npc-fixed/${sha}.ogg` : undefined;
+      return byNpc.get(String(id))?.get(text);
     };
   } catch (error) {
     warn('npc fixed voice manifest unavailable', error?.code ?? error?.name);

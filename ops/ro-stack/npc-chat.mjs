@@ -259,11 +259,11 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     busy.add(id); void job.reply().then(out => {
       busy.delete(id);
       if (!out) return;
-      let audioUrl;
+      let fixedClip;
       if (lookupVoice && typeof out.text === 'string' && /[^\p{P}\s]/u.test(out.text) && byId.has(npc) && !byId.get(npc).mute) {
-        try { audioUrl = lookupVoice(npc, out.text); } catch (error) { warn('npc fixed voice lookup failed', error?.name); }
+        try { fixedClip = lookupVoice(npc, out.text); } catch (error) { warn('npc fixed voice lookup failed', error?.name); }
       }
-      send(account, { commandId, ...out, ...(audioUrl ? { audioUrl } : {}) });
+      send(account, { commandId, ...out, ...(typeof fixedClip === 'string' ? { audioUrl: fixedClip } : fixedClip ?? {}) });
     }, error => { busy.delete(id); warn('npc chat failed', error?.name); });
     return { status: 202, body: { commandId, status: 'ACCEPTED' } };
   }

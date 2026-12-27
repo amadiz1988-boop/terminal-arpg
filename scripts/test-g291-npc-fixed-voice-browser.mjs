@@ -9,10 +9,12 @@ const stage = process.argv[2];
 if (!stage) throw new Error('Pass the NPC voice fixture staging directory');
 const manifest = JSON.parse(await readFile(join(stage, 'runtime/npc-chat/fixed-voice.json'), 'utf8'));
 const lookup = await loadNpcFixedVoice(join(stage, 'runtime/npc-chat'));
-const clip = manifest.clips.find(c => c.npc_id === 'alberta:99:43,244');
+const fixtureIndex = Number(process.argv[3] ?? 0);
+const clip = manifest.clips[fixtureIndex];
 assert.ok(clip);
-const url = lookup(clip.npc_id, clip.text);
-assert.equal(url, '/ro/audio/npc-fixed/' + clip.sha256 + '.ogg');
+const fixed = lookup(clip.npc_id, clip.text);
+const url = fixed.audioUrl;
+assert.equal(fixed.audioUrl, '/ro/audio/npc-fixed/' + clip.sha256 + '.ogg');
 assert.equal(lookup('different-npc', clip.text), undefined);
 assert.equal(lookup(clip.npc_id, '……？'), undefined);
 
@@ -23,8 +25,8 @@ const html = `<!doctype html><meta charset=utf-8><link rel=stylesheet href=/game
 import { openNpcChat } from '${app}';
 let id;
 const npc = { id: ${JSON.stringify(clip.npc_id)}, name: '梁朝緯' };
-window.reply = (text, audioUrl, wait, end, help) => window.dispatchEvent(new CustomEvent('native:social', {
-  detail: { npcChat: { commandId: id, text, left: 8, audioUrl, wait, end, help } },
+window.reply = (text, audioUrl, wait, end, help, captionStarts) => window.dispatchEvent(new CustomEvent('native:social', {
+  detail: { npcChat: { commandId: id, text, left: 8, audioUrl, wait, end, help, captionStarts } },
 }));
 window.media = [];
 window.samples = [];
@@ -42,7 +44,6 @@ const AudioElement = window.Audio;
 window.Audio = function() {
   const audio = window.clipAudio = new AudioElement();
   if (window.noOpus) audio.canPlayType = () => '';
-  Object.defineProperty(audio, 'duration', { get: () => 1.8 });
   audio.addEventListener('playing', () => { media.push('clip-playing'); window.playAt = performance.now(); });
   audio.addEventListener('error', () => media.push('clip-error'));
   return audio;
@@ -60,7 +61,7 @@ document.querySelector('#start').onclick = () => window.chat = openNpcChat({
   } } : null, post: async ({ commandId }) => { id = commandId; }, act() {}, stay() {},
 });
 </script>`;
-const files = new Set(['game-glass.css', 'hero-card.css', 'odin-npc-chat.mjs', 'odin-npc-sys-lines.mjs', 'voice-recording.mjs', 'audio-prefs.mjs']);
+const files = new Set(['game-glass.css', 'hero-card.css', 'odin-npc-chat.mjs', 'odin-npc-sys-lines.mjs', 'voice-recording.mjs', 'npc-caption-timing.mjs', 'audio-prefs.mjs']);
 const server = createServer(async (req, res) => {
   try {
     if (req.url === '/' || req.url === '/?card') { res.writeHead(200, {'content-type':'text/html; charset=utf-8'}); res.end(html); }
@@ -69,7 +70,14 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, {'content-type': req.url.endsWith('.css') ? 'text/css' : 'text/javascript'}); res.end(bytes);
     } else if (req.url === url) {
       const bytes = await readFile(join(stage, 'public', url));
-      res.writeHead(200, {'content-type':'audio/ogg', 'content-length': bytes.length}); res.end(bytes);
+      const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
+      const start = range ? Number(range[1]) : 0;
+      const end = range?.[2] ? Math.min(Number(range[2]),bytes.length - 1) : bytes.length - 1;
+      const headers = {'content-type':'audio/ogg','accept-ranges':'bytes'};
+      if (start > end) { res.writeHead(416, {...headers,'content-range':`bytes */${bytes.length}`}); res.end(); return; }
+      if (range) headers['content-range'] = `bytes ${start}-${end}/${bytes.length}`;
+      res.writeHead(range ? 206 : 200, {...headers,'content-length': end-start+1});
+      res.end(req.method === 'HEAD' ? undefined : bytes.subarray(start,end+1));
     } else { res.writeHead(404); res.end(); }
   } catch { res.writeHead(500); res.end(); }
 });
@@ -86,8 +94,10 @@ try {
     await page.click('#start');
     const subtitle = page.locator('.odin-chat-log p.npc').last();
     const say = async (text, media) => {
+      const previous = await page.evaluate(() => window.samples.length);
       await page.evaluate(([t,u]) => window.reply(t,u), [text,media]);
-      await page.waitForFunction(expected => [...document.querySelectorAll('.odin-chat-log p.npc:not(.odin-chat-dots)')].at(-1)?.textContent === expected, text);
+      await page.waitForFunction(([count,expected]) => samples.length > count && samples.at(-1).text === expected,
+        [previous,text]);
       assert.equal(await subtitle.textContent(), text);
     };
     const another = async () => { await page.fill('.odin-chat input', '你好'); await page.click('.odin-chat form button:last-child'); };
@@ -96,16 +106,57 @@ try {
     const timing = await page.evaluate(() => ({ elapsed: playAt - replyAt, sync: samples[0].at - playAt, started: samples[0].started }));
     assert.equal(await subtitle.textContent(), clip.text);
     assert.ok(timing.started && timing.sync >= 0 && timing.sync < 100 && timing.elapsed < 900, JSON.stringify(timing));
-    const delays = await subtitle.locator('span').evaluateAll(spans => spans.map(span => parseFloat(span.style.animationDelay) * (span.style.animationDelay.endsWith('ms') ? 1 : 1000)));
-    assert.equal(delays[0], 0);
-    const durationMs = await page.evaluate(() => clipAudio.duration * 1000);
-    assert.ok(delays.at(-1) >= durationMs * 0.7 && delays.at(-1) <= durationMs, JSON.stringify(delays));
-    await subtitle.click();
-    assert.ok(await subtitle.locator('span').evaluateAll(spans => spans.every(span => span.style.animationName === 'none')));
+    const visibleCount = () => subtitle.locator('span').evaluateAll(spans =>
+      spans.filter(span => getComputedStyle(span).opacity === '1').length);
+    const totalChars = [...clip.text].length;
+    assert.ok(totalChars > 2);
+    await page.waitForFunction(() => Number.isFinite(clipAudio.duration) && clipAudio.duration > 0, undefined, { timeout:10000 });
+    await page.waitForFunction(() => clipAudio.currentTime >= clipAudio.duration * 0.25, undefined, { polling: 10 });
+    await page.evaluate(() => clipAudio.pause());
+    const quarter = await visibleCount();
+    assert.ok(quarter > 0 && quarter < totalChars, JSON.stringify({ phase:'quarter', quarter, totalChars }));
+    await page.waitForTimeout(650);
+    assert.equal(await visibleCount(), quarter, 'subtitle must stop while the real media clock is paused');
+    await page.evaluate(() => clipAudio.play());
+    await page.waitForFunction(() => clipAudio.currentTime >= clipAudio.duration * 0.75, undefined, { polling: 10 });
+    await page.evaluate(() => clipAudio.pause());
+    const later = await visibleCount();
+    assert.ok(later > quarter && later < totalChars, JSON.stringify({ phase:'later', later, quarter, totalChars }));
+    await page.evaluate(() => clipAudio.play());
+    await page.waitForFunction(() => clipAudio.ended);
+    assert.equal(await visibleCount(), totalChars);
+    await another();
+    if (fixed.captionStarts) {
+      await page.evaluate(([text, url, starts]) => window.reply(text, url, 0, false, undefined, starts),
+        [clip.text, url, fixed.captionStarts]);
+      await page.waitForFunction(() => samples.length >= 2);
+      const bounds = await page.evaluate(async starts => {
+        const points = [];
+        const spans = [...document.querySelectorAll('.odin-chat-log p.npc')].at(-1).children;
+        const text = [...spans].map(span => span.textContent);
+        return new Promise(resolve => {
+          const sample = () => {
+            const visible = [...spans].filter(span => span.style.opacity === '1').length;
+            for (let i = points.length; i < visible; i++) points.push(clipAudio.currentTime);
+            if (clipAudio.ended) {
+              resolve(points.flatMap((at, i) => /[，、。！？；]/u.test(text[i]) ? [Math.round(1000 * (at - starts[i]))] : []));
+            } else requestAnimationFrame(sample);
+          };
+          sample();
+        });
+      }, fixed.captionStarts);
+      assert.ok(bounds.length && bounds.every(ms => Math.abs(ms) <= 200), JSON.stringify(bounds));
+      console.log('Caption punctuation browser delta ms:', bounds);
+    } else {
+      await say(clip.text, url);
+      await subtitle.click();
+      assert.equal(await visibleCount(), totalChars);
+    }
     await another();
     assert.ok(await page.evaluate(() => clipAudio.paused));
+    const voiceRequests = requests.length;
     await say('……？',url);
-    assert.equal(requests.length,1);
+    assert.equal(requests.length,voiceRequests);
     assert.ok(await page.evaluate(() => clipAudio.paused));
     await another();
     await say('測試缺檔仍有字幕',missing);
@@ -115,12 +166,12 @@ try {
     await another();
     await page.evaluate(url => window.reply('求助測試', url, 1500, false, '求助資訊'), url);
     assert.equal(await page.locator('.odin-chat-log p.help').textContent(), '求助資訊');
-    assert.equal(requests.length, 2);
+    assert.equal(requests.length, voiceRequests + 1);
     await another();
     await page.evaluate(() => localStorage.setItem('ro-audio', JSON.stringify({ muted: true })));
     await say(clip.text,url);
     assert.deepEqual(errors, []);
-    assert.equal(requests.length,2);
+    assert.equal(requests.length,voiceRequests + 1);
     await page.evaluate(() => localStorage.removeItem('ro-audio'));
     await another();
     await page.evaluate(([text,url]) => window.reply(text,url,0,true), [clip.text,url]);

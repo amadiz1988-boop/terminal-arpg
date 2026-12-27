@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { validCaptionStarts } from '../ops/ro-stack/dashboard/npc-caption-timing.mjs';
+import { decodeCaptionPcm, estimateCaptionStarts } from './lib/npc-caption-silence.mjs';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 
 // Run into a separate release staging directory. The live dashboard never runs this script.
-const [indexDir, voiceFile, output] = process.argv.slice(2);
-if (!indexDir || !voiceFile || !output) throw new Error('Usage: node scripts/pack-npc-fixed-voice.mjs <index-dir> <npc-voices.json> <staging-dir>');
+const [indexDir, voiceFile, output, ffmpeg = process.env.NPC_CAPTION_FFMPEG] = process.argv.slice(2);
+if (!indexDir || !voiceFile || !output) throw new Error('Usage: node scripts/pack-npc-fixed-voice.mjs <index-dir> <npc-voices.json> <staging-dir> [ffmpeg]');
 const source = resolve(indexDir);
 const stage = resolve(output);
 const audio = join(stage, 'public', 'ro', 'audio', 'npc-fixed');
@@ -15,6 +17,8 @@ const voices = await json(voiceFile);
 const clips = [];
 const missing = [];
 const written = new Set();
+const timingJobs = new Set();
+let timings = 0;
 await mkdir(audio, { recursive: true });
 await mkdir(manifest, { recursive: true });
 for (const { npc_id, text, reference_id, file } of jobs) {
@@ -33,10 +37,29 @@ for (const { npc_id, text, reference_id, file } of jobs) {
     await writeFile(join(audio, sha256 + '.ogg'), bytes);
     written.add(sha256);
   }
-  clips.push({ npc_id, text, reference_id, sha256 });
+  let starts;
+  try {
+    const sidecar = await json(path + '.timing.json');
+    if (sidecar.sha256 === sha256 && sidecar.text === text && sidecar.reference_id === reference_id &&
+        validCaptionStarts(text, sidecar.starts)) starts = sidecar.starts;
+  } catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error; }
+  const clip = { npc_id, text, reference_id, sha256 };
+  if (starts) { clip.captionStarts = starts; clip.captionSource = 'fish'; timings++; }
+  clips.push(clip);
+  if (!starts && ffmpeg) {
+    const job = decodeCaptionPcm(ffmpeg, bytes).then(pcm => {
+      const estimate = estimateCaptionStarts(text, pcm);
+      if (validCaptionStarts(text, estimate)) {
+        clip.captionStarts = estimate; clip.captionSource = 'silence'; timings++;
+      }
+    }).catch(() => {}).finally(() => timingJobs.delete(job));
+    timingJobs.add(job);
+    if (timingJobs.size >= 4) await Promise.race(timingJobs);
+  }
 }
+await Promise.all(timingJobs);
 const temp = join(manifest, 'fixed-voice.json.tmp');
 await writeFile(temp, JSON.stringify({ voices, clips }) + '\n');
 await rename(temp, join(manifest, 'fixed-voice.json'));
 await writeFile(join(stage, 'missing-clips.json'), JSON.stringify(missing) + '\n');
-console.log(JSON.stringify({ missing: missing.length, indexed: jobs.length, staged: clips.length, files: written.size }));
+console.log(JSON.stringify({ missing: missing.length, indexed: jobs.length, staged: clips.length, files: written.size, timings }));
