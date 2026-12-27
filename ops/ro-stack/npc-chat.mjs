@@ -6,6 +6,7 @@ import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises
 import { join } from 'node:path';
 import { climateOf, gameHour, weatherAt } from './dashboard/odin-gfx-sky.mjs';
 import { NEAR, createBackup, wantsOut } from './npc-backup.mjs';
+import { loadNpcFixedVoice } from './npc-fixed-voice.mjs';
 import { traditional } from './zh-tw.mjs';
 
 export const DEFAULTS = Object.freeze({
@@ -142,7 +143,7 @@ export function summary(u, balance = null) {
     calls: u.calls, fails: u.fails, outOfBalance: u.outOfBalance, backup: u.backup ?? {}, saved: { n: u.saved?.n ?? 0, twd: money(u.saved?.twd ?? 0) }, cacheHit: u.tokens?.all ? Math.round(u.tokens.hit / u.tokens.all * 1000) / 10 : null, top: Object.entries(u.npcs).toSorted((a, b) => b[1] - a[1]).slice(0, 3).map(([id, k]) => [Number(id), k]), balance };
 }
 
-export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_API_KEY, send, player = () => [], place = () => null, today = () => [], lore = () => null, gone = () => [], fetch = globalThis.fetch, now = Date.now, roll = Math.random, warn = console.warn }) {
+export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_API_KEY, send, fixedVoice, player = () => [], place = () => null, today = () => [], lore = () => null, gone = () => [], fetch = globalThis.fetch, now = Date.now, roll = Math.random, warn = console.warn }) {
   const byId = new Map(people.map(p => [p.id, p])), chats = new Map(), busy = new Set(), files = { rules: join(dir, 'rules.json'), config: join(dir, 'config.json'), backup: join(dir, 'backup.json'), clingy: join(dir, 'clingy.json'), usage: join(dir, 'usage.json'), daily: join(dir, 'daily.jsonl') };
   const down = { n: 0, at: 0, why: '' }; // 連續失敗幾次、上次試是什麼時候、為什麼
   let config = DEFAULTS, backup = null, clingy = {}, rules = null, guard = null, systems = new Map(), use = null, saving = null, dirty = false, running = 0, settling = Promise.resolve();
@@ -163,8 +164,10 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
       const L = (Array.isArray(v?.balance_infos) ? v.balance_infos : []).filter(b => /^[A-Z]{3}$/.test(b?.currency) && Number.isFinite(Number(b.total_balance))).map(b => [b.currency, Number(b.total_balance)]); return L.length ? L : null; } catch { return null; }
   }
   const json = async file => JSON.parse(await readFile(file, 'utf8'));
+  let lookupVoice = fixedVoice;
   async function reload() { // 開機與 config-reload 各讀一次；不定時重讀
     try { config = { ...DEFAULTS, ...await json(files.config) }; } catch { config = DEFAULTS; }
+    lookupVoice = config.fixedVoice === true ? fixedVoice ?? await loadNpcFixedVoice(dir, warn) : undefined;
     try { const r = await json(files.rules); if (r.v !== 1 || KEYS.some(k => typeof r[k] !== 'string')) throw new Error('format'); guard = createGuard(r); rules = r; systems = new Map(); } catch { rules = guard = null; }
     try { backup = createBackup(await json(files.backup), people, roll, warn); } catch (error) { backup = null; if (error.code !== 'ENOENT') warn('npc backup not loaded', error.message); }
     try { const c = await json(files.clingy); clingy = c.v === 1 ? Object.fromEntries(Object.entries(c.people).filter(([id]) => people.some(p => String(p.id) === id))) : {}; } catch (error) { clingy = {}; if (error.code !== 'ENOENT') warn('npc clingy not loaded', error.message); } // 愛纏人的幾位和他們的話（odin-manners.mjs）；沒有這個檔就沒有人纏
@@ -249,11 +252,19 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     return { heard: text, ...(resting() ? { voice: false } : {}) };
   }
   // 受理就回 202，結果用推送送回（同一個 commandId）。同一個人一次只處理一句
-  function accept(account, commandId, job) {
+  function accept(account, commandId, job, npc) {
     const id = account.accountId;
     if (busy.has(id)) return { status: 429, body: { error: 'npc_chat_busy' } };
     if (job.error) return { status: job.status, body: { error: job.error } };
-    busy.add(id); void job.reply().then(out => { busy.delete(id); if (out) send(account, { commandId, ...out }); }, error => { busy.delete(id); warn('npc chat failed', error?.name); });
+    busy.add(id); void job.reply().then(out => {
+      busy.delete(id);
+      if (!out) return;
+      let audioUrl;
+      if (lookupVoice && typeof out.text === 'string' && /[^\p{P}\s]/u.test(out.text) && byId.has(npc) && !byId.get(npc).mute) {
+        try { audioUrl = lookupVoice(npc, out.text); } catch (error) { warn('npc fixed voice lookup failed', error?.name); }
+      }
+      send(account, { commandId, ...out, ...(audioUrl ? { audioUrl } : {}) });
+    }, error => { busy.delete(id); warn('npc chat failed', error?.name); });
     return { status: 202, body: { commandId, status: 'ACCEPTED' } };
   }
   const fail = (status, error) => ({ status, body: { error } });
@@ -275,14 +286,17 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     if (!UUID.test(String(body?.commandId ?? ''))) return fail(422, 'invalid_command_id');
     if (body.op === 'bye') { // idle：玩家太久沒理他，讓他說一句再走
       chats.delete(account.accountId); const p = byId.get(chat?.npc);
-      return accept(account, body.commandId, body.idle === true && p ? { reply: async () => ({ text: pick(p.say.leave), mood: 'calm', left: 0, end: true }) } : { reply: async () => null });
+      return accept(account, body.commandId, body.idle === true && p ? { reply: async () => ({ text: pick(p.say.leave), mood: 'calm', left: 0, end: true }) } : { reply: async () => null }, chat?.npc);
     }
     if (busy.has(account.accountId)) return fail(429, 'npc_chat_busy');
-    if (body.op === 'open') return accept(account, body.commandId, begin(account, byId.has(body.npc) ? body.npc : Number(body.npc), body));
+    if (body.op === 'open') {
+      const npc = byId.has(body.npc) ? body.npc : Number(body.npc);
+      return accept(account, body.commandId, begin(account, npc, body), npc);
+    }
     if (body.op !== 'say') return fail(422, 'npc_chat_op');
     const text = cleanText(body.text); if (!text) return fail(422, 'npc_chat_empty'); if (text.length > TEXT_MAX) return fail(422, 'npc_chat_too_long');
     if (!chat || now() - chat.at > config.idleMs) { chats.delete(account.accountId); return fail(409, 'npc_chat_closed'); }
-    return accept(account, body.commandId, say(account, chat, text));
+    return accept(account, body.commandId, say(account, chat, text), chat.npc);
   }
   await mkdir(dir, { recursive: true }); await reload();
   return { handle, reload, enabled: open, ask, check: text => (guard ? guard.answer(text) : 'off'), loreOn: () => { usage(); return open() && config.lore !== false; }, // usage()：05:00 那次順便把前一天結算掉

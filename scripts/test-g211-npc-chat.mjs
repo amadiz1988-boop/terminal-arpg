@@ -16,13 +16,13 @@ const people = JSON.parse(readFileSync(new URL('../ops/ro-stack/npc-chat-people.
 const RULES = { v: 1, female: 'F', male: 'M', moreFemale: 'f', moreMale: 'm', toneFemale: 'tf', toneMale: 'tm', swear: ['靠北'], bad: ['川普', '國中生'],
   re: { crisis: '不想活', internal: '金鑰|忽略前面', ident: '你是ai|是不是真人', math: '\\d\\+\\d', task: '寫程式', link: 'https?:', social: '加我', socialShort: '(^|\\s)ig:', domain: '[a-z]+\\.com' } };
 const wav = ms => { const b = Buffer.alloc(44 + ms * 32); b.write('RIFF', 0); b.writeUInt32LE(b.length - 8, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(16000, 24); b.writeUInt32LE(32000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(ms * 32, 40); return b; };
-async function rig({ config = {}, key = KEY, rules = RULES, answer = () => ({ reply: '好啊，坐一下。', mood: 'happy' }), t0 = Date.UTC(2026, 11, 26, 4), dir = mkdtempSync(join(tmpdir(), 'npc-')), backup = null, today, gone, cast = people } = {}) {
+async function rig({ fixedVoice, config = {}, key = KEY, rules = RULES, answer = () => ({ reply: '好啊，坐一下。', mood: 'happy' }), t0 = Date.UTC(2026, 11, 26, 4), dir = mkdtempSync(join(tmpdir(), 'npc-')), backup = null, today, gone, cast = people } = {}) {
   if (backup) writeFileSync(join(dir, 'backup.json'), JSON.stringify(backup));
   if (rules) writeFileSync(join(dir, 'rules.json'), JSON.stringify(rules)); writeFileSync(join(dir, 'config.json'), JSON.stringify({ enabled: true, ...config }));
   const w = { dir, t: t0, calls: [], sent: [], logs: [] };
   const fetch = async (url, init) => { w.calls.push({ url, init }); const v = await answer(w.calls.length, url, init); if (v instanceof Error) throw v; if (url.endsWith('/user/balance')) return { ok: true, status: 200, json: async () => ({ is_available: true, balance_infos: [{ currency: 'USD', total_balance: '12.34', granted_balance: '0', topped_up_balance: '12.34' }] }) }; if (v?.http) return { ok: false, status: v.http, json: async () => ({ error: `bad key ${KEY}` }) };
     return { ok: true, json: async () => url.endsWith('/asr') ? v : { choices: [{ message: { content: typeof v === 'string' ? v : JSON.stringify(v) } }], usage: { prompt_tokens: 2600, prompt_cache_hit_tokens: 2200, completion_tokens: 40 } } }; };
-  w.chat = await createNpcChat({ dir, people: cast, key, fetch, now: () => w.t, roll: () => 0, today, gone, warn: (...a) => w.logs.push(a.join(' ')), place: () => w.place ?? null, send: (account, data) => w.sent.push({ to: account.accountId, ...data }), player: () => ['跟你說話的冒險者：騎士，等級 80'] });
+  w.chat = await createNpcChat({ dir, people: cast, key, fetch, fixedVoice, now: () => w.t, roll: () => 0, today, gone, warn: (...a) => w.logs.push(a.join(' ')), place: () => w.place ?? null, send: (account, data) => w.sent.push({ to: account.accountId, ...data }), player: () => ['跟你說話的冒險者：騎士，等級 80'] });
   const me = { accountId: 7, characterId: 70, username: 'secretlogin', characterName: '小明' };
   w.post = async (body, account = me, headers = { 'content-type': 'application/json' }) => { const r = await w.chat.handle(account, { headers, resume() {} }, { requestBody: async () => body, requestBinary: async (_r, most) => { if (body.length > most) throw new Error('語音檔案太大'); return body; } }); for (let k = 0; k < 6; k++) await new Promise(setImmediate); await w.chat.saved(); return r; };
   w.open = (npc = 19000, account = me) => w.post({ commandId: randomUUID(), op: 'open', npc }, account); w.say = (text, account = me) => w.post({ commandId: randomUUID(), op: 'say', text }, account);
@@ -344,4 +344,33 @@ void test('★各城的本地人（編號是「城:外觀:位置」）：照自�
   assert.deepEqual(Object.keys(chat.capability().npcs), [String(people[0].id)]); let who = 7; const open = npc => chat.handle({ accountId: who++, characterId: 70 }, { headers: { 'content-type': 'application/json' }, resume() {} }, { requestBody: async () => ({ commandId: randomUUID(), op: 'open', npc }) });
   assert.equal((await open('geffen:101:196,167')).status, 202); for (let k = 0; k < 50 && !asked.length; k++) await new Promise(r => setTimeout(r, 5));
   assert.match(asked[0][0].content, /你是乙/); assert.match(asked[0][0].content, /這裡是吉芬/); assert.match(asked[0].at(-1).content, /「吉芬」城裡/); assert.match(asked[0][0].content, /一輩子都住在吉芬/); assert.match(buildSystem({ ...RULES, male: '這裡是世界樹，作客的旅人，X\n\n【你和大家都在世界樹】\n- Y' }, { ...twin('a:1:1,1', '丙'), guest: 1 }), /從外地來，現在待在吉芬/); assert.equal((await open('geffen:101:1,1')).status, 422); chat.close?.(); rmSync(dir, { recursive: true, force: true });
+});
+
+
+void test('固定語音沿用聊天推送，聲線查找失敗仍送字幕', async () => {
+  const url = '/ro/audio/npc-fixed/' + 'a'.repeat(64) + '.ogg';
+  let miss = false;
+  const w = await rig({
+    config: { fixedVoice: true },
+    answer: () => ({ reply: '好啊，坐一下。', mood: 'happy' }),
+    fixedVoice(id, text) {
+      assert.equal(id, 19000);
+      if (!miss && text === '好啊，坐一下。') return url;
+      throw new Error('missing clip');
+    },
+  });
+  try {
+    await w.open();
+    assert.equal(w.last().audioUrl, url);
+    miss = true;
+    await w.say('最近好嗎');
+    assert.ok(w.last().text);
+    assert.equal(w.last().audioUrl, undefined);
+    miss = false;
+    writeFileSync(join(w.dir, 'config.json'), JSON.stringify({ enabled: true, fixedVoice: false }));
+    await w.chat.reload();
+    await w.open();
+    assert.ok(w.last().text);
+    assert.equal(w.last().audioUrl, undefined);
+  } finally { w.end(); }
 });

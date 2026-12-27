@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { chromium, devices } from 'playwright';
+import { loadNpcFixedVoice } from '../ops/ro-stack/npc-fixed-voice.mjs';
+
+const stage = process.argv[2];
+if (!stage) throw new Error('Pass the NPC voice fixture staging directory');
+const manifest = JSON.parse(await readFile(join(stage, 'runtime/npc-chat/fixed-voice.json'), 'utf8'));
+const lookup = await loadNpcFixedVoice(join(stage, 'runtime/npc-chat'));
+const clip = manifest.clips.find(c => c.npc_id === 'alberta:99:43,244');
+assert.ok(clip);
+const url = lookup(clip.npc_id, clip.text);
+assert.equal(url, '/ro/audio/npc-fixed/' + clip.sha256 + '.ogg');
+assert.equal(lookup('different-npc', clip.text), undefined);
+assert.equal(lookup(clip.npc_id, '……？'), undefined);
+
+const missing = '/ro/audio/npc-fixed/' + '0'.repeat(64) + '.ogg';
+const app = './odin-npc-chat.mjs';
+const html = `<!doctype html><meta charset=utf-8><button id=start>開始聊天</button><div class=odin-explore></div>
+<script type=module>
+import { openNpcChat } from '${app}';
+let id;
+const npc = { id: ${JSON.stringify(clip.npc_id)}, name: '梁朝緯' };
+window.reply = (text, audioUrl) => window.dispatchEvent(new CustomEvent('native:social', {
+  detail: { npcChat: { commandId: id, text, left: 8, audioUrl } },
+}));
+window.media = [];
+for (const type of ['playing', 'error']) window.addEventListener(type, e => {
+  if (e.target instanceof HTMLAudioElement) media.push(type);
+}, true);
+const AudioElement = window.Audio;
+window.Audio = function() {
+  const audio = new AudioElement();
+  audio.addEventListener('playing', () => media.push('clip-playing'));
+  audio.addEventListener('error', () => media.push('clip-error'));
+  return audio;
+};
+document.querySelector('#start').onclick = () => openNpcChat({
+  npc, post: async ({ commandId }) => { id = commandId; }, act() {}, stay() {},
+});
+</script>`;
+const files = new Set(['odin-npc-chat.mjs', 'odin-npc-sys-lines.mjs', 'voice-recording.mjs', 'audio-prefs.mjs']);
+const server = createServer(async (req, res) => {
+  try {
+    if (req.url === '/') { res.writeHead(200, {'content-type':'text/html; charset=utf-8'}); res.end(html); }
+    else if (files.has(req.url.slice(1))) {
+      const bytes = await readFile(new URL('../ops/ro-stack/dashboard' + req.url, import.meta.url));
+      res.writeHead(200, {'content-type':'text/javascript'}); res.end(bytes);
+    } else if (req.url === url) {
+      const bytes = await readFile(join(stage, 'public', url));
+      res.writeHead(200, {'content-type':'audio/ogg'}); res.end(bytes);
+    } else { res.writeHead(404); res.end(); }
+  } catch { res.writeHead(500); res.end(); }
+});
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const browser = await chromium.launch({ channel: 'msedge', headless: true });
+try {
+  for (const profile of [devices['Desktop Edge'], devices['Pixel 7']]) {
+    const page = await browser.newPage(profile);
+    const errors = [];
+    const requests = [];
+    page.on('pageerror', e => errors.push(e.message));
+    page.on('request', r => { if (r.url().includes('/npc-fixed/')) requests.push(r.url()); });
+    await page.goto('http://127.0.0.1:' + server.address().port);
+    await page.click('#start');
+    const subtitle = page.locator('.odin-chat-log p.npc').last();
+    const say = async (text, media) => {
+      await page.evaluate(([t,u]) => window.reply(t,u), [text,media]);
+      assert.equal(await subtitle.textContent(), text);
+    };
+    const another = async () => { await page.fill('.odin-chat input', '你好'); await page.click('.odin-chat form button:last-child'); };
+    await say(clip.text,url);
+    await page.waitForFunction(() => window.media.includes('clip-playing'));
+    await another();
+    await say('……？',url);
+    assert.equal(requests.length,1);
+    await another();
+    await say('測試缺檔仍有字幕',missing);
+    await page.waitForFunction(() => window.media.includes('clip-error'));
+    await another();
+    await say('這句維持純字幕');
+    await another();
+    await page.evaluate(() => localStorage.setItem('ro-audio', JSON.stringify({ muted: true })));
+    await say(clip.text,url);
+    assert.deepEqual(errors, []);
+    assert.equal(requests.length,2);
+    console.log('PASS', profile.viewport, 'Opus decoded, subtitle shown, punctuation skipped, missing clip continued');
+    await page.close();
+  }
+} finally {
+  await browser.close();
+  server.close();
+}
