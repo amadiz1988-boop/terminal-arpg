@@ -3,7 +3,7 @@
 // 沒輪到的時候每格只比一次時間。台詞與反應：odin-greet-lines.mjs。整支由 odin-greet-bar.mjs 在可以探索時才載入。
 import { STEP, heading } from './odin-town-path.mjs';
 
-const EASY = { refused() {}, ignored() {}, may: () => true, calm: () => true, cling: () => null }; // 沒給 polite：不記冷卻、沒有人纏
+const EASY = { refused() {}, ignored() {}, may: () => true, calm: () => true, cling: () => null, cool() {}, mood: () => 0, thaw() {} }; // 沒給 polite：不記冷卻、沒有人纏
 
 export const GREET = Object.freeze({
   first: [30000, 50000], every: [120000, 240000], // 進城多久第一次、之後多久一次
@@ -18,11 +18,12 @@ export const GREET = Object.freeze({
   room: 14000, slack: 1, // 停下來的那一格，之後這麼久都不能有人走過；玩家旁邊擠：再退一格也可以（再遠就超過 leash）
   soon: 45000, enter: 24, tries: 6, // 演完多久內能走回行程的才走回去，不然走出鏡頭外再收掉；從鏡頭外走進來最多幾格、一次試幾個進場的地方
   cling: [26000, 35000], pace: 1, lost: 14, // 愛纏人的：前後纏多久、站在畫面正中左右幾格內（直拿手機再過去，頭上的話會被切掉）、玩家走到幾格外就放棄
+  near: 4, load: 1500, going: 3, hint: [6000, 6000], // 玩家點了他（使用者 12/26）：幾格內就地聊，再遠他走過來；台詞最多等多久；同時最多幾位正在走回去；進城站定多久後提示、亮多久
   look: 60000, hop: 380, // 回行程最多往後看多久；跳一下多久
 });
 export const FACES = Object.freeze([3, 18, 2, 0, 36]); // 愛心、開心、打招呼、驚訝、生氣：RO 原本的表情編號（emotion-contract.mjs）
 
-const TALK = new Set(['come', 'wait', 'think', 'act', 'bye', 'cling']); // 正在找玩家：跑來到演完，走回去不算
+const TALK = new Set(['hail', 'come', 'wait', 'think', 'act', 'bye', 'cling']); // 正在找玩家：跑來到演完，走回去不算
 const len = (dx, dy) => Math.sqrt(dx * dx + dy * dy);
 // 找路（A*）：一步一格，八方向，不切牆角；free(x, y, 第幾毫秒) 要沒有人；left(x, y)：到終點至少還要幾格，0＝在終點，stop(x, y, 第幾毫秒) 再確認能不能停在那裡。回 [[x, y, 到達的毫秒], …]，找不到回 null
 export function findWay(from, left, { walkable, free = () => true, stop = () => true, ms, most = 24 }) {
@@ -56,10 +57,11 @@ export function onWay(way, t, out = {}) {
 // lines：編號 → { hi, bye, re }；allowed()：現在可不可以來（眼睛開著、沒開頁面、不在斷界或過場、手機不吃力）；bar：{ prepare(), open(), close() } 頁面的五個表情；walkable(x, y)
 // 其餘由 odin-town-life.mjs 給：people(半徑) → 附近可以來的人 [{ q, x, y }]；busy(ms 後) → 那時候每個人站哪 [[x, y, q（真人、站著的沒有）], …]；next(q, 從幾毫秒後) → 他下一次站著的 { x, y, d, t }；edge() → 鏡頭外一點、走得到玩家的格子 [[x, y], …]；call(可不可以) → 請一位沒在畫面上的（圖還沒解好回 null）；bring(q, x, y) 放到鏡頭外那一格；off(q) 走出鏡頭後收掉；
 // toward(q) → 他接下來要去的地方 [x, y] 或 null：走出鏡頭時往那邊走；turn()：鏡頭朝哪（0～7）；polite：冷卻與纏人（odin-manners.mjs）；bar.shoo(開關)：只留一顆叉叉
+// at(x, y, 畫布框) → 點到哪一位 { q, x, y }；mind(q) → 照行程他現在在忙什麼 { why: free 閒著／door 進屋／gate 出城／shop 辦事／friend 找人／meet 赴約／chat 正在聊, who, name }；pause(q)：停一下、看玩家，再照原路趕上行程；foot(q, 框) → 他腳下在畫面哪裡；words(編號) → 被搭話時的台詞（Promise）；nameOf(編號)
 // hero() → [x, y]；emo(q, 編號)、say(q, 話)、show(q)
-export function createGreeter({ look = () => null, lines, today = () => null, allowed, bar, walkable, people, busy, next, back = () => true, edge = () => [], call = () => null, bring = () => false, off = () => {}, toward = () => null, turn = () => 0, polite = EASY, hero, emo, say, show, now = () => performance.now(), roll = Math.random, rules = GREET }) {
+export function createGreeter({ look = () => null, lines, today = () => null, allowed, bar, walkable, people, busy, next, back = () => true, edge = () => [], call = () => null, bring = () => false, off = () => {}, toward = () => null, turn = () => 0, polite = EASY, at = () => null, mind = () => ({ why: 'free' }), pause = () => {}, foot = () => null, words = async () => null, nameOf = () => null, hero, emo, say, show, now = () => performance.now(), roll = Math.random, rules = GREET }) {
   const between = ([a, b]) => a + roll() * (b - a), pick = list => list[Math.min(list.length - 1, Math.floor(roll() * list.length))];
-  let due = Infinity, ignored = 0, visit = null, last = null, spot = null, spotAt = 0, asked = 0, answered = 0, spoke = -Infinity; const used = new Map(); // used：人＋表情 → 上次用第幾種反應
+  let due = Infinity, ignored = 0, visit = null, last = null, spot = null, spotAt = 0, asked = 0, answered = 0, spoke = -Infinity, going = [], tip = null; const waited = new Set(), used = new Map(); // used：人＋表情 → 上次用第幾種反應
   const facing = () => visit !== null && TALK.has(visit.name);
   const later = () => { due = ignored >= rules.quit ? Infinity : now() + between(rules.every) * rules.slower ** ignored; };
   const soon = () => { due = now() + rules.again; }; // 沒走到玩家面前：不算來過
@@ -85,7 +87,7 @@ export function createGreeter({ look = () => null, lines, today = () => null, al
   let list = null, outs = null; // outs：鏡頭外的格子，這一輪要用到才找
   const ways = () => (outs ??= edge());
   function start() { // 找一位：走得到、不是上次那位
-    const fits = q => Boolean(lineOf(idOf(q))) && idOf(q) !== last && polite.may(idOf(q));
+    const fits = q => !q.guest && Boolean(lineOf(idOf(q))) && idOf(q) !== last && polite.may(idOf(q));
     if (!list) { asked++; memo.clear(); outs = null; const near = people(rules.reach).filter(p => fits(p.q)).toSorted((a, b) => Math.abs(a.d - rules.from) - Math.abs(b.d - rules.from)); list = [...near, ...near.map(p => ({ ...p, slack: rules.slack })), null]; }
     if (!warm(rules.room + 5000)) return;
     const p = list.shift(); if (p === undefined) { list = null; due = now() + rules.retry; return; }
@@ -115,9 +117,9 @@ export function createGreeter({ look = () => null, lines, today = () => null, al
   }
   // 玩家不理他了。why：x 按叉叉、no／mad 在聊天裡說不想聊／生氣、idle 聊到一半沒回、away 走開、mute 沒回招呼。low：玩家在難過
   function snub(why, low = false) {
-    const id = idOf(visit.q), said = why === 'no' || why === 'mad' || why === 'idle'; low = bar.close() === true || low; ignored++; later(); // said：聊天窗裡已經說過道別
-    if (why === 'x' || why === 'no' || why === 'mad') polite.refused(id); else polite.ignored();
-    const lines = low || why === 'mad' || !allowed() ? null : polite.cling(id); if (lines) { bar.shoo?.(true); enter('cling', { lines, n: 0, next: now() + 1800, gap: between(rules.cling) / (lines.length - 1), shy: 0, tried: 0 }); return; }
+    const id = idOf(visit.q), said = why === 'no' || why === 'mad' || why === 'idle', mine = visit.asked && why !== 'mad'; low = bar.close() === true || low; if (!visit.asked) ignored++; later(); // said：聊天窗裡已經說過道別
+    if (!mine) { if (why === 'x' || why === 'no' || why === 'mad') polite.refused(id); else polite.ignored(); if (!low) polite.cool(id, why === 'mad' ? 3 : why === 'x' || why === 'no' ? 2 : 1); } // 玩家自己來找他、又不聊了：不算拒絕
+    const lines = visit.asked || low || why === 'mad' || !allowed() ? null : polite.cling(id); if (lines) { bar.shoo?.(true); enter('cling', { lines, n: 0, next: now() + 1800, gap: between(rules.cling) / (lines.length - 1), shy: 0, tried: 0 }); return; }
     if (said) { home(); return; } emo(visit.q, 9); say(visit.q, visit.fresh?.bye ?? pick(visit.line.bye)); enter('bye', { stand: why === 'x' ? rules.part : rules.bye });
   }
   // 愛纏人的那幾位：跟一小段、說幾句、停下來裝沒事，最後一句自己找台階走。只用頭上的話，不佔畫面；再按一次叉叉、開選單、去掛機就馬上走
@@ -130,11 +132,11 @@ export function createGreeter({ look = () => null, lines, today = () => null, al
   }
   function part(why, low) { // 聊天窗關了（odin-npc-chat.mjs done）
     if (visit?.name !== 'wait') return; if (why !== 'end' && why !== 'bye' && why !== 'lost') { snub(why, low); return; }
-    bar.close(); ignored = 0; later(); home();
+    polite.thaw(idOf(visit.q), 2); bar.close(); ignored = 0; later(); home();
   }
   function answer(k) { // 玩家按了第 k 個表情（頁面呼叫）
     if (visit?.name !== 'wait') return false;
-    bar.close(); ignored = 0; answered++; later(); enter('think', { k }); return true;
+    if (k < 3) polite.thaw(idOf(visit.q), 1); bar.close(); ignored = 0; answered++; later(); enter('think', { k }); return true;
   }
   function react() {
     const { q, line, k } = visit, key = `${idOf(q)}:${k}`, n = used.has(key) ? 1 - used.get(key) : Math.floor(roll() * 2) % 2, [face, act, fixed] = line.re[k][n], text = (!used.has(key) && visit.fresh?.re?.[k]) || fixed; used.set(key, n);
@@ -146,14 +148,47 @@ export function createGreeter({ look = () => null, lines, today = () => null, al
   }
   // 外面（聊天）要他多留一會兒：時間到就回去，不算沒理；玩家走開算；開著頁面也留著。有人要從他站的地方走過，先讓到旁邊
   function keep(v, t, me) {
-    if (len(me[0] - v.x, me[1] - v.y) > rules.leash) { snub('away'); return; } if (t >= v.held) { bar.close(); ignored = 0; later(); home(); return; }
+    if (len(me[0] - v.x, me[1] - v.y) > (v.leash ?? rules.leash)) { snub('away'); return; } if (t >= v.held) { bar.close(); ignored = 0; later(); home(); return; }
     if (v.way) { if (t - v.at >= v.way.at(-1)[2]) { [v.x, v.y] = v.way.at(-1); enter('wait'); } return; }
     if (t < (v.check ?? 0)) return; if (memo.size > 300) memo.clear(); if (!warm(8000)) return; v.check = t + 500; if (quiet(v.x, v.y, 0, 3000)) return;
     const way = walk([v.x, v.y], (x, y) => Math.max(0, cells(x, y, me) - 3), rules.walk, 6, (x, y, k) => quiet(x, y, k, 5000)); if (way) enter('wait', { way });
   }
+  // ---- 玩家主動搭話（使用者 12/26）：點一下居民。他在忙什麼照他真正的行程：沒空就停一下、說一句、接著走；閒著就停下來聊
+  const fresh = (list, key) => { if (!list?.length) return null; const n = list.length, was = used.get(key), k = was === undefined ? Math.floor(roll() * n) % n : (was + 1 + Math.floor(roll() * (n - 1 || 1)) % (n - 1 || 1)) % n; used.set(key, k); return list[k]; }; // 不連著說同一句
+  function tap(x, y, box) { // 回 true＝點到人，這一下不走路
+    if (visit?.held !== undefined && visit.name === 'wait') return false; const hit = allowed() ? at(x, y, box) : null; if (!hit) return false;
+    const { q } = hit, id = idOf(q), t = now(); endTip(true);
+    if (visit?.q === q && (visit.name === 'hail' || visit.name === 'come' || visit.name === 'wait' || visit.name === 'think')) return true;
+    const mine = visit?.q === q ? visit : going.find(v => v.q === q); // 剛聊完、正在走回去的人：又叫住他
+    const { why, who, name } = mine ? { why: 'free' } : mind(q);
+    if (why !== 'free') { if (t < (q.told ?? 0)) return true; q.told = t + 3000; pause(q); emo(q, why === 'chat' ? 9 : 4); waited.add(id); void words(id).then(w => { const text = fresh(w?.[why], `${id}${why}`); if (text && t + 3000 > now()) say(q, text.replaceAll('{誰}', () => name ?? nameOf(who) ?? '朋友')); }); return true; }
+    if (visit && visit !== mine) { if (going.length >= rules.going) return true; if (facing()) { bar.close(); home(); } going.push(visit); }
+    going = going.filter(v => v !== mine); if (mine) bar.close(); list = null; memo.clear(); outs = null;
+    visit = { q, x: hit.x, y: hit.y, turn: hit.d, asked: true, line: lineOf(id), late: waited.delete(id), cold: polite.mood(id) }; enter('hail', { step: 0, words: undefined }); q.guest = visit; emo(q, 0);
+    const v = visit; void words(id).then(w => { v.words = w; }, () => { v.words = null; }); return true;
+  }
+  function hail(v, t, me) { // 停下來了：台詞到了、看好站哪裡，就開口（或走過來）
+    if (!allowed()) { home(); return; } v.line ??= lineOf(idOf(v.q)); const slow = t - v.at > rules.load; if (!v.line) { if (slow) home(); return; } if ((v.words === undefined && !slow) || !warm(rules.room + 5000)) return;
+    const d = cells(v.x, v.y, me), seat = next(v.q, rules.wait + 6000); v.out = !seat || seat.t > rules.soon || cells(seat.x, seat.y, me) > 20;
+    if (v.step === 0 && d >= 1 && d <= rules.near && quiet(Math.round(v.x), Math.round(v.y), 0, rules.room)) { greet(v, me); return; }
+    const way = v.step < 2 ? toHero([v.x, v.y], v.step * rules.slack) : null; if (way?.length > 1) enter('come', { way, goal: me.slice(), chase: 0 }); else if (++v.step > 2) greet(v, me); // 走不過來就在原地聊
+  }
+  function greet(v, me) { // 開口、開橫幅
+    enter('wait', { leash: Math.max(rules.leash, len(me[0] - v.x, me[1] - v.y) + 3) }); const id = idOf(v.q);
+    if (v.asked) { const w = v.words, hi = (v.cold ? fresh(w?.[`cold${v.cold}`], `${id}cold${v.cold}`) : v.late ? fresh(w?.free, `${id}free`) : fresh(w?.hi, `${id}hi`)) ?? pick(v.line.hi); emo(v.q, v.cold === 3 ? 6 : v.cold ? 9 : 2); say(v.q, hi); bar.open(id, hi, () => look(v.q), { by: 'player', ...(v.cold && { cold: v.cold }) }); return; }
+    const news = today(id), hi = (v.fresh = news && roll() < 0.7 ? news : null)?.hi ?? pick(v.line.hi); emo(v.q, 2); say(v.q, hi); bar.open(id, hi, () => look(v.q));
+  }
+  // 第一次的提示：站著、附近有閒著的人，他腳下亮一圈幾秒。bar.hint 沒給或用過了就完全不做
+  function endTip(done = false) { if (tip?.q || (tip && done)) bar.hint?.(null, done); if (tip?.q || done) tip = null; }
+  function tease(t) {
+    if (!tip.q) { tip.at = t + 1000; const me = hero(); if (visit || !me || !allowed()) return; const p = people(rules.near + 2).find(p => p.d >= 1 && mind(p.q).why === 'free' && lineOf(idOf(p.q))); if (p) tip = { q: p.q, at: t + rules.hint[1] }; return; }
+    if (t > tip.at || visit || !allowed()) { endTip(); return; } bar.hint(box => foot(tip?.q, box));
+  }
+
   // 每格一次。沒有人來的時候只比時間
   function frame() {
-    const t = now(); if (!visit && t < due) return;
+    if (going.length) { const main = visit, me = hero(), t = now(); if (me) for (const v of going) { visit = v; live(v, t, me); if (visit === null) going = going.filter(o => o !== v); } visit = main; }
+    const t = now(); if (tip && (tip.q || t >= tip.at)) tease(t); if (!visit && t < due) return;
     if (facing()) spoke = t;
     const me = hero(); if (!me) return;
     if (list) { start(); return; }
@@ -163,12 +198,16 @@ export function createGreeter({ look = () => null, lines, today = () => null, al
       if (t - spotAt < rules.still) { due = t + 250; return; }
       spot = null; start(); return;
     }
-    const v = visit, dt = t - v.at;
-    if (v.name === 'come') {
+    live(visit, t, me);
+  }
+  function live(v, t, me) { // 這一位現在該做什麼
+    const dt = t - v.at;
+    if (v.name === 'hail') hail(v, t, me);
+    else if (v.name === 'come') {
       if (!allowed()) { home(); soon(); return; }
       if (len(me[0] - v.goal[0], me[1] - v.goal[1]) > 1.5) { const way = v.chase < rules.chase ? toHero([v.x, v.y]) ?? toHero([v.x, v.y], rules.slack) : null; if (!way) { home(); soon(); return; } enter('come', { way, goal: me.slice(), chase: v.chase + 1 }); return; }
-      if (dt >= v.way.at(-1)[2]) { [v.x, v.y] = v.way.at(-1); enter('wait'); const fresh = today(idOf(v.q)), hi = (v.fresh = fresh && roll() < 0.7 ? fresh : null)?.hi ?? pick(v.line.hi); emo(v.q, 2); say(v.q, hi); bar.open(idOf(v.q), hi, () => look(v.q)); }
-    } else if (v.name === 'wait') { if (v.held !== undefined) keep(v, t, me); else if (dt > rules.wait || !allowed() || len(me[0] - v.x, me[1] - v.y) > rules.leash) snub('mute'); }
+      if (dt >= v.way.at(-1)[2]) { [v.x, v.y] = v.way.at(-1); greet(v, me); }
+    } else if (v.name === 'wait') { if (v.held !== undefined) keep(v, t, me); else if (dt > rules.wait || !allowed() || len(me[0] - v.x, me[1] - v.y) > (v.leash ?? rules.leash)) snub('mute'); }
     else if (v.name === 'think') { if (dt > rules.answer) react(); else warm(8000); }
     else if (v.name === 'act') { if (dt > rules.act) home(v.act === 'flee' ? rules.run : rules.walk); else warm(25000); }
     else if (v.name === 'cling') cling(v, t, me);
@@ -193,17 +232,18 @@ export function createGreeter({ look = () => null, lines, today = () => null, al
     return out;
   }
   return {
-    frame, pose, answer,
+    frame, pose, answer, tap,
+    on: (x, y, box) => visit !== null && at(x, y, box)?.q === visit.q, // 點的就是眼前這一位：不算點旁邊
     spoke: () => (facing() ? now() : spoke), // 上次找玩家是什麼時候（正在找＝現在）：路過的天翼角色照這個讓開（odin-hero-field.mjs）
     dismiss(x = false) { if (visit?.name === 'cling') { if (x) { polite.refused(idOf(visit.q)); bar.close(); emo(visit.q, 9); home(); } } else if (visit?.name === 'wait' && visit.held === undefined) snub(x ? 'x' : 'mute'); }, // 點旁邊；x：按了叉叉
     part,
     hold(ms) { if (visit?.name !== 'wait') return false; visit.held = now() + ms; return true; }, // 再留幾毫秒（從現在算，可以一直續）；0＝可以走了。結束時會呼叫 bar.close()
     act(face, act, text) { if (visit?.name !== 'wait' || visit.held === undefined) return false; if (face !== null) emo(visit.q, face); if (text) say(visit.q, text); visit.play = { at: now(), act }; return true; }, // 聊天中：冒表情、頭上說一句、動一下
-    enter() { visit = list = null; ignored = 0; spot = null; due = now() + between(rules.first); }, // 進城
-    leave() { if (visit) { visit.q.guest = null; bar.close(); } visit = list = null; due = Infinity; },
-    coming: q => visit?.q === q && (visit.name === 'come' || visit.name === 'cling'), // 還在跟玩家：走出畫面也不收
-    drop(q) { if (visit?.q === q) { const came = visit.name !== 'come'; bar.close(); q.guest = null; visit = null; if (came) later(); else soon(); } }, // 他被收掉了（傳送、重連）
+    enter() { visit = list = null; going = []; waited.clear(); tip = bar.hint && bar.wantsHint?.() ? { at: now() + rules.hint[0] } : null; ignored = 0; spot = null; due = now() + between(rules.first); }, // 進城
+    leave() { endTip(); tip = null; for (const v of going) v.q.guest = null; going = []; if (visit) { visit.q.guest = null; bar.close(); } visit = list = null; due = Infinity; },
+    coming: q => visit?.q === q && (visit.name === 'come' || visit.name === 'hail' || visit.name === 'cling'), // 還在跟玩家：走出畫面也不收
+    drop(q) { if (going.some(v => v.q === q)) { going = going.filter(v => v.q !== q); q.guest = null; } else if (visit?.q === q) { const came = visit.name !== 'come'; bar.close(); q.guest = null; visit = null; if (came) later(); else soon(); } }, // 他被收掉了（傳送、重連）
     forget() { last = null; }, // 測試用
-    diagnostics: () => ({ name: visit?.name ?? null, who: visit ? idOf(visit.q) : null, due, ignored, asked, answered }),
+    diagnostics: () => ({ name: visit?.name ?? null, who: visit ? idOf(visit.q) : null, going: going.length, due, ignored, asked, answered }),
   };
 }

@@ -251,6 +251,9 @@ function rainbowRowNode(row, note = null) {
 const rainbowByLevel = (rows) => [...rows].sort((a, b) => (a.range?.min ?? Infinity) - (b.range?.min ?? Infinity) || (a.range?.max ?? Infinity) - (b.range?.max ?? Infinity) ||
   a.name.localeCompare(b.name, 'zh-Hant') || a.map.localeCompare(b.map));
 const rainbowItemName = (item) => localizedItemDisplayName({ itemId: item.id, name: item.zh });
+// G8L-211: these drops of the item index are gone once Native pushes the endless potions (ops/ro-stack/retired-items.mjs).
+const RAINBOW_RETIRED = new Set([504, 505, 522, 526, 553, 607, 608]);
+const rainbowDropped = (item) => !(RAINBOW_RETIRED.has(item.id) && typeof lastState !== 'undefined' && lastState?.derived?.potion);
 const rainbowMvpText = (text) => text.replace(/MVP Boss|MVP/g, '魔王');
 // 地圖 by name (or its number), 怪物 from the maps' main monsters and the item index, 道具 as before (Chinese, English or number).
 function rainbowSearch(query) {
@@ -265,7 +268,7 @@ function rainbowSearch(query) {
   for (const item of index?.items ?? []) for (const [map, id] of [...item.drops, ...(item.mvpDrops ?? [])])
     if (index.mobs[id]) add(id, index.mobs[id][0], index.mobs[id][1], map);
   const items = !index ? [] : globalThis.RainbowItemSearch.search(index, query, { allowedMaps: new Set(farms.keys()),
-    mapNames: Object.fromEntries([...farms].map(([map, row]) => [map, row.name])) });
+    mapNames: Object.fromEntries([...farms].map(([map, row]) => [map, row.name])) }).filter((hit) => rainbowDropped(hit.item));
   return { maps: rainbowByLevel(rows.filter((row) => row.name.toLowerCase().includes(text) || row.map.includes(text))),
     mobs: [...mobs.values()].sort((a, b) => b.maps.size - a.maps.size || a.level - b.level), items, loading: !index && !rainbowBridge.itemsFailed };
 }
@@ -398,7 +401,7 @@ function rainbowMapDetail(map, availability, { close, select }) {
   void loadRainbowItems().then((index) => {
     if (!index) return;
     for (const [id, holder] of drops) {
-      const items = index.items.filter((item) => item.drops.some(([where, mob]) => where === map.id && mob === id)).sort((a, b) => Boolean(b.card) - Boolean(a.card));
+      const items = index.items.filter((item) => rainbowDropped(item) && item.drops.some(([where, mob]) => where === map.id && mob === id)).sort((a, b) => Boolean(b.card) - Boolean(a.card));
       holder.replaceChildren(...(items.length ? items.slice(0, 4).map((item) => {
         const icon = rainbowItemIcon(item.id, rainbowItemName(item)); icon.classList.toggle('card', item.card === true); return icon;
       }) : [rainbowNode('small', '', '只掉錢')]), ...(items.length > 4 ? [rainbowNode('small', '', `+${items.length - 4}`)] : []));
