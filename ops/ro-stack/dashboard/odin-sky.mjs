@@ -24,10 +24,10 @@ export const FAR_GLSL = [
 ].join(NL);
 let farMap = { width: 1e6, height: 1e6, sheet: () => null }, farAir = [0, 0, 0]; // 這張圖：長寬、水位（往下為正）、水在哪裡 mask（貼圖）、水面從哪到哪 box（x、z 最小，x、z 最大）、sheet(tick)＝這一格的水面圖
 export const setFarMap = next => { farMap = next; };
-// 天邊的兩個顏色：haze＝地平線最亮的那一帶、near＝地圖邊的地淡成什麼（地面的著色器也要）。地圖邊多半是海的圖兩個都是霧色（海景已定案）；黃昏少靠一點，不然一整片橘
+// 天邊的兩個顏色：haze＝地平線最亮的那一帶、near＝地圖邊的地淡成什麼（地面的著色器也要）。地圖邊多半是海的圖兩個都是霧色（海景已定案）；黃昏少靠一點（不然一整片橘），陰雨也是（天灰、天邊也要灰）
 export function farTones(rgb) {
   if (farMap.coast) return { haze: rgb, near: rgb };
-  const k = FAR.haze * (1 - 0.7 * look.glow[0]), haze = rgb.map((c, i) => c + (look.horizon[i] - c) * k); return { haze, near: haze.map((c, i) => rgb[i] + (c - rgb[i]) * FAR.near) };
+  const k = FAR.haze * (1 - 0.7 * look.glow[0]) * (1 - 0.85 * look.cover), haze = rgb.map((c, i) => c + (look.horizon[i] - c) * k); return { haze, near: haze.map((c, i) => rgb[i] + (c - rgb[i]) * FAR.near) };
 }
 export const farNear = () => farTones(sky?.rgb ?? farAir).near;
 export const farEdge = () => (farMap.mapped ? [farMap.width, farMap.height] : [0, 0]); // 地面照它在地圖邊淡進霧（odin-gfx-glsl.mjs g211Rim）；0＝不淡（?sky=old）
@@ -66,7 +66,7 @@ export function borderMap(wet, hill, width, height, size = 64) {
   }
   for (let k = 0; k < size * size; k++) out[k * 2] = wet[k];
   for (const [k, top] of rim) out[k * 2 + 1] = Math.round(255 * (top - low) / (high - low || 1));
-  return { edge: out, low, span: high - low, coast: [...rim.keys()].filter(k => wet[k] > 100).length > 0.2 * rim.size };
+  return { edge: out, low, span: high - low, coast: [...rim.keys()].filter(k => wet[k] > 100).length > 0.3 * rim.size };
 }
 const VERTEX = [ // one string per line (joined by NL)
   '#version 300 es',
