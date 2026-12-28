@@ -1,3 +1,13 @@
+## 2026-12-29 00:37:26 +08:00 | 完成
+- Linear 任務：G8L-211
+- 做了什麼：三個原始 SPR 與使用者確認的勇水 121.wav 已保存，附來源與 SHA256。
+- 動到的分支和 commit SHA：ghost-island-assets 的 chore/G8L-211-potion-use-fx，`5e79c85c91d610f01d82aa0ef4850f3c0c758e27`。
+- 推送結果：成功。[私有素材索引](https://github.com/amadiz1988-boop/ghost-island-assets/blob/5e79c85c91d610f01d82aa0ef4850f3c0c758e27/lineage/potion-use-fx/README.md)
+- 有沒有部署：沒有。
+- 測試結果：提交內檔案逐位元核對，遠端 SHA 相符。
+- 下一步打算做什麼：由三瓶藥水工作線接手使用效果。
+- 需要使用者決定的事：無。
+
 ## 2026-12-29 00:34:41 +08:00 | 開始
 - Linear 任務：G8L-211
 - 做了什麼：沿三瓶藥水工作線，整理三個使用特效及已確認的勇水音效。model=GPT-6 effort=未提供
