@@ -121,7 +121,7 @@ export function createHeroMoves({ EntityManager, EffectManager, gl, tick, takesA
       const tex = sheets.get(m.cls)?.tex; if (!tex || (!target && hero.fx[fx].mode !== 7)) { if (!sheets.has(m.cls)) void prepare(m.cls); return; }
       for (const start of starts) { // 連擊：同一招的特效跟著刀接連出現；傷害只有伺服器算的那一下
         const effect = new HeroMove({ fx: hero.fx[fx], tex, box: [data.w, data.h], from: entity, to: target, start: now + start });
-        EffectManager.add(effect, { Inst: { position: effect.position, renderBeforeEntities: hero.fx[fx].layer === 0 } });
+        EffectManager.add(effect, { Init: {}, Inst: { position: effect.position, renderBeforeEntities: hero.fx[fx].layer === 0 } }); // Init：任何人離開、死掉、施法中斷時，Legacy 會問每個特效「你是不是牠的」（EffectManager.js:340）；沒有這一格就丟錯，那筆事件整個被跳過
       }
     },
     state: () => ({ sheets: [...sheets].map(([cls, s]) => [cls, Boolean(s.tex)]) }),
