@@ -757,7 +757,7 @@ export const SCENARIOS = [
     await s.waitPosts(2);
     assert.equal(s.posts[1].on, true, 'an on that brings a base');
     assert.notEqual(s.posts[1].commandId, s.posts[0].commandId);
-    assert.equal(await s.isOpen(), false, 'a new session: it waits for its base');
+    assert.equal(await s.isOpen(), true, 'Native still has the eye on and pushes it no more (live, 12/26): the new session is open and waits only for its base');
     await s.grant(s.posts[1]);
     assert.equal(await s.isOpen(), true);
     await s.settled();

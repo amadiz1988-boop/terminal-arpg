@@ -29,6 +29,12 @@ export function skyLight(sunVec, arc = null) {
 export const wrapOf = up => 0.4 * (1 - smooth(up / 0.6)), facing = (d, w) => Math.max(0, (d + w) / (1 + w));
 // 太陽低的時候：亮面更暖、陰影更冷（正午＝1，不改）；夜裡月亮不加。
 export function golden(up, day) { const k = day ? 1 - smooth(up / 0.5) : 0, m = b => 1 + (b - 1) * k; return { sun: [m(1.16), m(0.9), m(0.6)], sky: [m(0.96), m(0.99), m(1.05)] }; }
+// 野外、沒調過的城鎮：新光影的光色拉回原版（中控 12/29：線上比原版黃 10～47%）。亮度、影子一點不動，只換顏色；from＝這張圖原版的光色（有舊烘焙的是暖光，其他是原廠白光）。k：拉回幾成（陰雨、夜裡不拉）。
+// 太陽低的時候直射光少拉一點，黃昏才看得出來（底光照拉，樹影才不會發藍）。沙地本來就黃，同樣的光加進去飽和度多三倍，所以沙漠、熱帶留得少。量法：飽和度比原版多一成以內
+export const TONE = Object.freeze({ pull: 0.9, dusk: 0.25, sand: 0.07 }), SANDY = new Set(['desert', 'tropic']);
+export function trueTone(now, from, k, low) {
+  const L = lum(from); for (const n of ['sun', 'sky', 'msun', 'msky', 'bounce']) { const l = lum(now[n]) / L, a = n === 'sky' || n === 'msky' ? k : k * (1 - low); now[n] = now[n].map((c, i) => c + (l * from[i] - c) * a); } return now;
+}
 // 底光（不分方向的那一份）的顏色：天空色加 warm 份太陽色，亮度不變。現在的烘焙圖平均下來就是這個色；只用天空色的話，白石地的陰影、黃昏、夜裡會整片發藍（普隆德拉實測）
 const lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 export function ambient(sky, sun, warm = WORLD.warm) { const m = sky.map((c, i) => c + sun[i] * warm), k = lum(sky) / Math.max(lum(m), 1e-6); return m.map(c => c * k); }
@@ -118,6 +124,8 @@ export function createWorld({ gl, WebGL, glState, fetchBlob, floorMesh }) {
   const free = () => { if (pack) { for (const k of ['low', 'near', 'depth', 'atlas', 'verts', 'open', 'lamp', 'tiles']) gl.deleteTexture(pack[k]); for (const f of pack.fbs) gl.deleteFramebuffer(f); } pack = last = map = close = bound = null; };
   const leave = () => { free(); if (floor) gl.deleteVertexArray(floor.v); floor = tags = null; }; // 換圖才放：分類表跟著地圖走，光影包可以單獨放掉再載回來
   return {
+    // 換了新的 WebGL 環境：只建一次的這幾樣跟著舊環境沒了，丟掉、用到時重建（12/26 漏了：切去別的 App 再回來，光影圖畫不出來、地面全黑）
+    lost() { free(); floor = quad = halo = raw = blank = null; },
     get pack() { return pack; }, free, leave, stats, get shadow() { return map; }, get close() { return close; }, get window() { return map?.win ?? null; },
     // 風、窗、燈的分類併進同一張頂點表；和光影包誰先到都可以
     tag(bytes) { tags = new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4); if (!pack?.table) return; const t = pack.table; for (let i = 0; i < pack.w.count; i++) t[i * 4 + 3] = tags[i]; gl.deleteTexture(pack.verts); pack.verts = uints(t); pack.table = bound = null; },
@@ -223,7 +231,7 @@ export function wireWorld({ on = WORLD_PACK.on, look = NONE, stone: stoneK = () 
     wants: (entry, name) => covers(on, name) && Boolean(worldOf(entry)), ahead: entry => world.ahead(worldOf(entry)), scene: (entry, name) => { const s = covers(on, name) && worldOf(entry)?.scene; return s && !entry.scene ? { ...entry, scene: s } : undefined; }, arrive(vertices) { if (vertices) { crc = crcOf(vertices); modelsIn(true); } }, tag: bytes => world.tag(bytes),
     async load(entry, still) { try { if (!crc && !await new Promise(ok => { modelsIn(false); modelsIn = ok; })) return undefined; /* 模型還沒到就離圖：不等了，也不是失敗 */ await world.load(worldOf(entry), crc, still); rect = entry.rect; error = null; stamp++; return { entry, texture: world.pack.low }; } catch (e) { error = String(e?.message ?? e).slice(0, 120); return null; } },
     leave() { world.leave(); crc = 0; modelsIn(false); drop(); }, free() { world.free(); drop(); }, retreat() { here = NONE; stone?.leave(); world.free(); drop(); }, // retreat：這張圖退回舊畫面（下次 enter 再算）
-    lost() { seen.clear(); stone?.lost(); const had = Boolean(world.pack); world.free(); drop(); return had; },
+    lost() { seen.clear(); stone?.lost(); const had = Boolean(world.pack); world.lost(); drop(); return had; },
     // 這一刻的太陽或月亮（方向、強弱）、天光、夜燈的顏色，地面／影子／模型同一組；主檔一秒算一次。時段色沿用 odin-gfx-sky；整體再乘一個曝光（這個時刻的平均亮度＝原本的畫面，離線量好）。gain：夜燈亮度（GFX.lampGain）
     // 洞穴、室內（w.indoor）：沒有太陽，只有不分方向的底光（角落變暗）和整天亮的燈
     step(gain, sunVector) {
@@ -236,6 +244,7 @@ export function wireWorld({ on = WORLD_PACK.on, look = NONE, stone: stoneK = () 
       const soft = (warm, k) => (w.indoor ? [1, 1, 1] : ambient(top, low, warm)).map((c, i) => c * k * g.sky[i] * e.sky * dull * (1 + 0.25 * night)), msun = low.map((c, i) => c * SUN_TRIM[i] * g.sun[i] * e.sun * (1 - 0.2 * night) * comp * sun.power * (sky ? env.weather.sunDim : 1)), K = [0.2126, 0.7152, 0.0722];
       now = { tau: sun.tau, sun: msun.map((c, i) => c * P.sun[i]), sky: soft(P.warm, P.sky), msun: msun.map(c => c * P.wall), msky: soft(rest, 1), bounce: msun.map(c => c * P.sky * w.bounce * w.bounceScale), dull, mk: w.modelSky * dullM / dull,
         lamp: tint.map(c => gain * night * w.lamp / c), glow: tint.map(c => w.glow * (1 - 0.5 * night) / Math.sqrt(c)), glowM: tint.map(c => w.glow * (sky ? 0.5 : 1) / Math.sqrt(c)), dir: [...sun.dir, wrapOf(sun.up)], curve: world.curve(sun.tau), veil, slot: slotOf(w, sun.tau), fill: 0, even: [0, 0] };
+      if (!here.on && sky) trueTone(now, bake.entry?.file ? top.map((c, i) => c + low[i]) : [1, 1, 1], TONE.pull * (1 - veil) * (1 - env.tod.night), env.sun.elev > 0 ? (SANDY.has(env.climate) ? TONE.sand : TONE.dusk) * (1 - smooth(sun.real / 0.5)) : 0);
       if (here.on && sky) now = lookLight(now, here, { elev: env.sun.elev, night: env.tod.night, clear: 1 - veil, even, flat: facing(sun.up, wrapOf(sun.up)) });
       if (veil > 0.99) sun.power = 0; // 沒有直射影子：影子圖不用畫（shade 看 power）
       Object.assign(now, { ks: lum(now.sky), kb: now.bounce.map((c, i) => c * K[i]), kg: now.glow.map((c, i) => c * K[i]), kd: lum(now.sun) * facing(sun.up, wrapOf(sun.up)) }); return { sun: now.sun, sky: now.sky, sunLum: 1, skyLum: 1 }; // 主檔自己送給地面、影子（slow）；sunLum、skyLum＝1：角色的亮度 at() 已經乘好

@@ -220,7 +220,7 @@ html.odin-fs .odin-explore { --bottom-reserve: env(safe-area-inset-bottom); }
 .odin-fs-hint > div, .odin-fs-sheet > div { display: grid; justify-items: center; gap: 8px; padding: 14px 18px; border-radius: 18px; text-shadow: 0 1px 2px #000; }
 .odin-fs-hint svg { width: 40px; height: 40px; }
 .odin-fs-sheet > div { pointer-events: auto; max-width: 70vw; }
-.odin-fs-sheet :is(img, video) { display: block; max-width: 100%; max-height: 52dvh; border-radius: 8px; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; touch-action: auto; }
+.odin-fs-sheet :is(img, video) { display: block; max-width: 100%; max-height: 52dvh; border-radius: 8px; -webkit-touch-callout: default; -webkit-user-select: text; user-select: text; -webkit-user-drag: auto; touch-action: auto; }
 .odin-fs-sheet p { margin: 0; font-size: 14px; }
 .odin-fs-sheet nav { display: flex; gap: 10px; }
 .odin-fs-sheet button { min-width: 88px; min-height: 40px; border: 1px solid rgb(255 255 255 / 50%); border-radius: 20px; background: var(--glass-icon-fill, rgb(12 20 38 / 58%)); color: #fff; font: inherit; }

@@ -2,7 +2,7 @@
 // /api/config admission, Native policy and rAthena remain authoritative.
 import { AVOID_MOB_LIMIT, clone } from './config-schema.mjs';
 import { itemNameOf } from './item-name.mjs';
-import { ATTACK_STYLES, BUFF_POTIONS, DEATH_GUARD_WINDOWS, HEAL_POTIONS, LIMITS, ammoForClass, applyViewToConfig,
+import { ATTACK_MODES, ATTACK_STYLES, BUFF_POTIONS, DEATH_GUARD_WINDOWS, HEAL_POTIONS, LIMITS, addAttackSkill, ammoForClass, applyViewToConfig,
   changedSettingCount, defaultHuntView, POTIONS, potionCopy, supplyCopy, viewFromConfig } from './hunt-settings-model.mjs';
 import { allocate, budgetBp, carriedBpFrom, fitToBudget, migrationSeed, potionWeightsBlock, purchasePlan, toBp, weightsFromConfig } from './supply-weight-alloc.mjs';
 import { createFetchAdapter, supplyFacts } from './supply-weight-api.mjs';
@@ -157,7 +157,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
   function potionRows() {
     const copy = potionState(), c = view.combat;
     return [group('藥水・永遠帶在身上'), ...POTIONS.map(({ key, id, name, effect }) => row({ icon: itemIconPath(id), title: name,
-      sub: effect + '<br><span data-potion-line="' + key + '">' + copy.lines[key] + '</span>', ctl: sw('combat.potions.' + key),
+      sub: (key === 'blue' ? '<span data-potion-blue>' + copy.blueEffect + '</span>' : effect) + '<br><span data-potion-line="' + key + '">' + copy.lines[key] + '</span>', ctl: sw('combat.potions.' + key),
       below: key === 'red' && c.potions.red ? slider('combat.potionHp', LIMITS.potionHp, '%') + (copy.showLeft
         ? '<label class="hs-left"><small>這瓶還剩 <span data-potion-left>' + copy.left + '</span>%，喝完才扣下一瓶</small><progress max="100" value="' + copy.left + '"></progress></label>' : '') : '' })),
       '<p class="hs-note" data-potion-note>' + copy.note + '</p>'];
@@ -172,6 +172,8 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     if (drawn === 'old') return;
     const copy = potionState(), left = root.querySelector('[data-potion-left]'), bar = root.querySelector('.hs-left progress');
     for (const node of root.querySelectorAll('[data-potion-line]')) node.textContent = copy.lines[node.dataset.potionLine];
+    const blue = root.querySelector('[data-potion-blue]');
+    if (blue) blue.textContent = copy.blueEffect;
     const note = root.querySelector('[data-potion-note]'), head = root.querySelector('.hs-summary');
     if (note) note.textContent = copy.note;
     if (left) left.textContent = copy.left;
@@ -218,10 +220,11 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     const attackRows = c.attackSkills.map((skill, index) => {
       const info = skillInfo(skill.skillId);
       const max = Math.max(1, candidates.find((entry) => Number(entry.id) === skill.skillId)?.learned || info.maxLevel || 10);
-      return row({ icon: info.handle ? SKILL(info.handle) : null, sym: '✦', title: esc(info.name) + ' Lv ' + skill.level, sub: 'SP 高於 ' + skill.sp + '% 時施放',
+      return row({ icon: info.handle ? SKILL(info.handle) : null, sym: '✦', title: esc(info.name) + ' Lv ' + skill.level, sub: 'SP 高於 ' + skill.sp + '%' + (skill.mobs > 1 ? '、範圍內有 ' + skill.mobs + ' 隻怪以上' : '') + '時施放',
         ctl: sw('combat.attackSkills.' + index + '.enabled'),
         below: stepper('combat.attackSkills.' + index + '.level', [1, max, 1]) +
           chips('combat.attackSkills.' + index + '.sp', LIMITS.skillSp.map((value, i) => [value, (i ? '' : 'SP ') + value + '%'])) +
+          (info.area ? chips('combat.attackSkills.' + index + '.mobs', LIMITS.skillMobs.map((value) => [value, value === 1 ? '不限隻數' : value + ' 隻'])) : '') +
           '<button type="button" class="hs-chip is-remove ' + B + '" data-remove="attackSkills" data-index="' + index + '">移除</button>' });
     }).join('');
     const recoveryRows = c.recoverySkills.map((skill, index) => {
@@ -231,11 +234,14 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
         below: chips('combat.recoverySkills.' + index + '.hp', LIMITS.recoveryHp.map((value, i) => [value, (i ? '' : 'HP ') + value + '%'])) +
           '<button type="button" class="hs-chip is-remove ' + B + '" data-remove="recoverySkills" data-index="' + index + '">移除</button>' });
     }).join('');
-    const canAttack = candidates.some((skill) => skill.learned > 0 && ['attack', 'attackSelf'].includes(skill.automationMode) && !c.attackSkills.some((row) => row.skillId === Number(skill.id)));
+    const canAttack = candidates.some((skill) => skill.learned > 0 && ATTACK_MODES.includes(skill.automationMode) && !c.attackSkills.some((row) => row.skillId === Number(skill.id)));
     const canRecover = candidates.some((skill) => skill.learned > 0 && skill.automationMode === 'selfRecovery' && !c.recoverySkills.some((row) => row.skillId === Number(skill.id)));
+    const enabled = c.attackSkills.filter((skill) => skill.enabled);
     const adv = [
       group('攻擊技能（由上往下優先）'),
       attackRows || '<p class="hs-note">尚未設定攻擊技能，會使用普攻。</p>',
+      c.style === 'SKILL_CAST' && enabled.length && enabled.every((skill) => skill.mobs > 1)
+        ? '<p class="hs-note">怪不夠多時沒有技能可放，建議再加一招不限隻數的技能。</p>' : '',
       canAttack && c.attackSkills.length < 8 ? '<div class="hs-add"><button type="button" class="hs-pill ' + B + '" data-sheet="attack">＋ 加入攻擊技能</button></div>' : '',
       group('自身回復技能'),
       recoveryRows || '<p class="hs-note">尚未設定回復技能。</p>',
@@ -310,7 +316,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
       const taken = new Set((recovery ? view.combat.recoverySkills : view.combat.attackSkills).map((row) => row.skillId));
       title = recovery ? '加入回復技能' : '加入攻擊技能';
       items = jobSkills().filter((skill) => skill.learned > 0 && !taken.has(Number(skill.id)) &&
-        (recovery ? skill.automationMode === 'selfRecovery' : ['attack', 'attackSelf'].includes(skill.automationMode)))
+        (recovery ? skill.automationMode === 'selfRecovery' : ATTACK_MODES.includes(skill.automationMode)))
         .map((skill) => '<button type="button" class="hs-pick ' + B + '" data-pick="' + ui.sheet + '" data-id="' + skill.id + '" data-level="' + skill.learned + '">' +
           row({ icon: SKILL(skill.handle), title: esc(skill.name), sub: '已學 Lv ' + skill.learned, ctl: '<span class="hs-check"></span>' }) + '</button>');
       if (!items.length) items = ['<p class="hs-note">沒有可加入的技能。</p>'];
@@ -522,7 +528,7 @@ function create(root, getContext, api = createFetchAdapter(), account = {}) {
     else if (d.closeSheet !== undefined) ui.sheet = null;
     else if (d.remove) view.combat[d.remove].splice(Number(d.index), 1);
     else if (d.unkeep) view.supply.keepExtra = view.supply.keepExtra.filter((id) => id !== Number(d.unkeep));
-    else if (d.pick === 'attack') { view.combat.attackSkills.push({ skillId: Number(d.id), level: Number(d.level) || 1, enabled: true, sp: 30 }); ui.sheet = null; }
+    else if (d.pick === 'attack') { addAttackSkill(view.combat, skillInfo(d.id), d.level, ctx().classId); ui.sheet = null; }
     else if (d.pick === 'recovery') { view.combat.recoverySkills.push({ skillId: Number(d.id), level: Number(d.level) || 1, enabled: true, hp: 60 }); ui.sheet = null; }
     else if (d.unavoid) view.combat.avoid = view.combat.avoid.filter((id) => id !== Number(d.unavoid));
     else if (d.unpriority) view.combat.priority = view.combat.priority.filter((id) => id !== Number(d.unpriority));

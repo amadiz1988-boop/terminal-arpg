@@ -13,7 +13,7 @@ import { gfxCallLog } from './lib/odin-gfx-test-rig.mjs';
 import { BAKE_INDEX, BAKE_LIGHT, injectAnimated, injectGround, injectModels, injectModelsVs, injectSpriteBatch, LOOK_PACK, lookOf, SHADOW_FS, SHADOW_VS, WORLD_PACK, worldOf, worldOn, worldUrl } from '../ops/ro-stack/dashboard/odin-gfx-glsl.mjs';
 import { installGfx } from '../ops/ro-stack/dashboard/odin-gfx.mjs';
 import { boundary, GAME_DAY, gameSun, sunVector, WEATHER, weatherAt } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
-import { ARC, PLANES, PUNCH, WORLD, shadowOf, createWorld, leafy, overcast, punch, crcOf, facing, nearArea, shadowArea, skyLight, softAt, sunMatrices, topDown, unpackVerts, visAt, wallCap, wireWorld, wrapOf } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
+import { ARC, PLANES, PUNCH, WORLD, shadowOf, createWorld, leafy, overcast, punch, TONE, trueTone, crcOf, facing, nearArea, shadowArea, skyLight, softAt, sunMatrices, topDown, unpackVerts, visAt, wallCap, wireWorld, wrapOf } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
 import { worldAnimated, worldGround, worldModels, worldRead } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
 import { STACK } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
 import { bakeMedia } from '../ops/ro-stack/dashboard/opening-preload.mjs';
@@ -104,6 +104,14 @@ void test('不留到玩的時候才編：四支小著色器在建立時就編好
   const r = rig(), made = [], w = createWorld({ gl: r.gl, WebGL: { createShaderProgram: () => { made.push(1); return { uniform: {}, attribute: { aPosition: 0, aLamp: 0, aColor: 1 } }; } }, glState: { ...r.state, viewport: [0, 0, 8, 8], blend: [1, 0, 1, 0] }, floorMesh: () => r.floor, fetchBlob: async url => ({ blob: async () => files()[url.split('/').pop().split('?')[0]] }) }); assert.equal(made.length, 4);
   const lamps = { ...W, halos: [[0, 0, 0, 1, 1, 1, 1]] }, drawn = () => r.calls.filter(c => c[0] === 'drawArrays' && c[1] === 'POINTS').length; await w.load(lamps, 7); w.compose(NOW); w.shade({ dir: [0, -1, 0], power: 1, up: 1 }, view, proj, 0, () => {}); w.resolve(NOW, [0, 0, 400, 400]); assert.equal(made.length, 4, '載入、混光、影子、算進地面都沒有再編'); w.halos(view, proj, 0); w.halos(view, proj, 0); assert.equal(drawn(), 1); w.halos(view, proj, 0.5); assert.equal(drawn(), 2);
 });
+// 手機切去別的 App，系統收掉 WebGL 環境，回來換新的（odin-rbl-context.mjs）：舊環境建的東西拿來用＝什麼都沒畫進去（12/26：光影圖全黑，地面全黑）
+void test('換了新的 WebGL 環境：只建一次的東西也重建，沒有一個指令拿到舊環境的', async () => {
+  const r = rig(), old = new Set(), stale = new Set(); let renewed = false;
+  const gl = new Proxy(r.gl, { get: (o, k) => (typeof o[k] !== 'function' ? o[k] : (...a) => { if (renewed && !String(k).startsWith('delete')) for (const x of a) if (old.has(x)) stale.add(k); const made = o[k](...a); if (!renewed && String(k).startsWith('create')) old.add(made); return made; }) });
+  const w = createWorld({ gl, WebGL: { createShaderProgram: () => ({ uniform: {}, attribute: { aPosition: 0, aLamp: 0, aColor: 1 } }) }, glState: { ...r.state, viewport: [0, 0, 8, 8], blend: [1, 0, 1, 0] }, floorMesh: () => r.floor, fetchBlob: async url => ({ blob: async () => files()[url.split('/').pop().split('?')[0]] }) });
+  const all = async () => { w.bind(); await w.load({ ...W, halos: [[0, 0, 0, 1, 1, 1, 1]] }, 7); w.bind(true); w.compose(NOW); w.shade({ dir: [0, -1, 0], power: 1, up: 1 }, view, proj, 0, () => {}); w.resolve(NOW, [0, 0, 400, 400]); w.halos(view, proj, 1); w.bind(); };
+  await all(); assert.ok(old.size > 15, `量得到（${old.size} 樣）`); renewed = true; w.lost(); await all(); assert.deepEqual([...stale], []);
+});
 void test('洞穴、室內沒有太陽：不配置影子圖和近地光圖（省 13 MB），也不會去畫', async () => {
   const size = async w => { const r = rig(), m = r.make(files()); await m.load(w, 7); m.compose(NOW); m.shade({ dir: [0, -1, 0], power: w.indoor ? 0 : 1, up: 1 }, view, proj, 0, () => {}); m.resolve(NOW, [0, 0, 400, 400]); return [r.calls.find(c => c[0] === 'texStorage3D')[4], r.calls.filter(c => c[0] === 'texStorage2D').some(c => c[3] === 'RGBA8' && c[4] === WORLD.near), m.stats.drawn + m.stats.resolved]; };
   assert.deepEqual(await size(W), [WORLD.shadow.size, true, 3]); assert.deepEqual(await size({ ...W, indoor: true }), [1, false, 0]);
@@ -179,11 +187,15 @@ void test('影子用的太陽：最高 50 度、最低 23 度；早上在東南�
   const pm = skyLight(sunVector(gameSun(1798002330000).elev, gameSun(1798002330000).az), ARC).dir, old = [-0.5, -0.7071, -0.5]; assert.ok(deg(Math.acos(pm.reduce((a, x, i) => a + x * old[i], 0))) < 8, '下午和原版固定的方向差不到 8 度');
 });
 // 接好線、載好包的一份；env.weather 直接改就是換天氣
-async function wired() {
+async function wired(look) {
   const r = rig(), env = { sun: { elev: 60, az: 180 }, tod: { sun: [1, 1, 1], sky: [1, 1, 1], tint: [1, 1, 1], night: 0 }, weather: { sunDim: 1 }, indoor: false }, verts = new Float32Array(9 * COUNT); let bake = null;
-  const lit = wireWorld({ on: true, gl: r.gl, WebGL: { createShaderProgram: () => ({ uniform: new Proxy({}, { get: (_, k) => k }), attribute: {} }) }, glState: r.state, programs: {}, put() {}, uni: (p, n) => n, hero: () => null, Altitude: {}, GraphicsSettings: {}, EffectManager: { render() {} }, Ground: { render() {}, g8lMesh: r.floor }, Models: { render() {} }, AnimatedModels: null, fetchBlob: async url => ({ blob: async () => files()[url.split('/').pop().split('?')[0]] }), frame: () => ({ state: { bake: true, sky: true, lamps: true }, env, bake, light: [0, -1, 0], comp: 1 }) });
-  const going = lit.load({ rect: [0, 0, 9, 9], world: { ...W, crc: crcOf(verts) } }, () => true); lit.arrive(verts); bake = await going; return { lit, env };
+  const lit = wireWorld({ on: true, look, gl: r.gl, WebGL: { createShaderProgram: () => ({ uniform: new Proxy({}, { get: (_, k) => k }), attribute: {} }) }, glState: r.state, programs: {}, put() {}, uni: (p, n) => n, hero: () => null, Altitude: {}, GraphicsSettings: {}, EffectManager: { render() {} }, Ground: { render() {}, g8lMesh: r.floor }, Models: { render() {} }, AnimatedModels: null, fetchBlob: async url => ({ blob: async () => files()[url.split('/').pop().split('?')[0]] }), frame: () => ({ state: { bake: true, sky: true, lamps: true }, env, bake, light: [0, -1, 0], comp: 1 }) });
+  const going = lit.load({ rect: [0, 0, 9, 9], world: { ...W, crc: crcOf(verts) } }, () => true); lit.arrive(verts); bake = await going; return { lit, env, bake };
 }
+void test('模型還沒到就離開地圖（載入中切去別的 App、馬上又傳送）：那一次載入要結束、不再抓檔；不然載入計數一直不歸零，之後每張圖都停在載入畫面', async () => {
+  const { lit } = await wired(), entry = { rect: [0, 0, 9, 9], world: { ...W, sun: { ...W.sun, file: 'none.x' } } }, soon = p => Promise.race([p, new Promise(ok => setTimeout(ok, 300, '卡住'))]); let here = true;
+  lit.leave(); const two = [lit.load(entry, () => here), lit.load(entry, () => here)]; assert.equal(await soon(two[0]), undefined, '後來的那次取代前一次'); assert.equal(await soon(two[1]), '卡住', '模型沒到要等'); here = false; lit.leave(); assert.deepEqual(await soon(Promise.all(two)), [undefined, undefined]);
+});
 void test('落地影多濃＝直射陽光多強（連續）：陰雨、暴風雨、濃霧、下雪沒有；沙塵在中間；落葉、櫻花差不多全濃。天氣轉換的那幾分鐘每一秒都只變一點點，不會突然出現或消失', async () => {
   for (const k of ['cloudy', 'drizzle', 'rain', 'storm', 'fog', 'snow', 'smog']) assert.equal(shadowOf(WEATHER[k].sunDim), 0, k); assert.equal(shadowOf(WEATHER.clear.sunDim), 1); assert.ok(shadowOf(WEATHER.sand.sunDim) > 0.1 && shadowOf(WEATHER.sand.sunDim) < 0.6); for (const k of ['sakura', 'leaves']) assert.ok(shadowOf(WEATHER[k].sunDim) > 0.8, k);
   const { lit, env } = await wired(), look = ms => { env.weather = weatherAt('prontera', ms); lit.step(1, () => sunVector(50, 220)); return { dark: 1 - lit.now.veil, sun: lit.now.sun[1], sky: lit.now.sky[1] }; }; let turns = 0;
@@ -194,6 +206,14 @@ void test('落地影多濃＝直射陽光多強（連續）：陰雨、暴風雨
   const tint = () => lit.now.sky[0] / lit.now.sky[2]; env.weather = { sunDim: 0.55 }; lit.step(1, () => sunVector(50, 220)); const gray = tint(); env.tod.night = 1; lit.step(1, () => sunVector(-50, 40)); const night = tint(); env.tod.night = 0; assert.ok(gray < night * 0.95, '陰雨天的底光比夜裡少摻太陽色，地面才不會偏褐');
   const world = () => lit.diagnostics().drawn, frames = n => { for (let i = 0; i < n; i++) lit.shade(view, proj, null, null, { env: [1, 1, 1] }); }, at = (dim, az) => { env.weather = { ...WEATHER.clear, sunDim: dim }; lit.step(1, () => sunVector(50, az)); };
   at(1, 220); frames(9); const fine = world(); assert.ok(fine > 0); for (let i = 0; i < 9; i++) { at(0.55, 200 - i * 10); frames(3); } assert.equal(world(), fine, '陰雨天太陽再怎麼走，影子圖一次都不畫'); at(1, 100); frames(9); assert.ok(world() > fine, '放晴就重畫');
+});
+void test('野外的光色拉回原版：亮度不變、只換顏色；底光整天照拉，直射光黃昏留一點暖、沙漠留得更少；陰雨、夜裡不拉；調過的城鎮不套；有舊烘焙的圖拉回它原本的暖光', async () => {
+  const lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], K = ['sun', 'sky', 'msun', 'msky', 'bounce'], red = c => c[0] / c[2], near = (a, b, e, why) => assert.ok(Math.abs(a - b) < e, `${why} ${a}≠${b}`);
+  const raw = () => Object.fromEntries(K.map((n, i) => [n, [1.4, 1, 0.5].map(c => c * (i + 1))])), was = raw(), full = trueTone(raw(), [1, 1, 1], 1, 0), dusk = trueTone(raw(), [1, 1, 1], 1, 0.3); for (const n of K) { near(lum(full[n]), lum(was[n]), 1e-9, '亮度'); near(red(full[n]), 1, 1e-9, '白光'); near(red(dusk[n]), n === 'sky' || n === 'msky' ? 1 : red(dusk.sun), 1e-9, n); } assert.ok(red(dusk.sun) > 1.2 && red(dusk.sun) < red(was.sun)); assert.deepEqual(trueTone(raw(), [1, 1, 1], 0, 0.3), was, '不拉＝一點都不動');
+  const { lit, env, bake } = await wired(), at = (elev, more = {}) => { Object.assign(env, { climate: 'temperate', weather: { sunDim: 1 } }, more); env.sun.elev = elev; env.tod.night = more.night ?? 0; lit.step(1, () => sunVector(Math.max(elev, 1), 220)); return structuredClone(Object.fromEntries(K.map(n => [n, lit.now[n]]))); };
+  const noon = at(64), low = at(9), sand = at(9, { climate: 'desert' }); for (const n of K) assert.ok(red(noon[n]) > 0.94 && red(noon[n]) < 1.12, `白天接近白光 ${n} ${red(noon[n])}`); assert.ok(red(low.sun) > red(sand.sun) + 0.05 && red(sand.sun) > red(noon.sun), '黃昏留暖，沙漠少'); near(red(low.msky), red(sand.msky), 1e-9, '樹影不跟著變');
+  const wet = at(64, { weather: { sunDim: 0.55 } }), night = at(-50, { night: 1 }); assert.ok(red(wet.sun) > red(noon.sun) + 0.1, '陰雨不拉'); assert.ok(red(night.sky) !== red(noon.sky)); bake.entry.file = 'old.bin'; const warm = at(64); assert.ok(red(warm.sun) > red(noon.sun) + 0.1, '舊烘焙的暖光'); for (const n of K) near(lum(warm[n]), lum(noon[n]), 1e-9, '亮度一樣');
+  const town = await wired({ ...LOOK_PACK, on: true }), sun = () => { town.lit.step(1, () => sunVector(64, 220)); return [...town.lit.now.sun]; }; town.lit.enter('prontera'); const kept = sun(); town.bake.entry.file = 'old.bin'; assert.deepEqual(sun(), kept, '調過的城鎮不套（套了就會跟著舊烘焙的光色變）');
 });
 void test('地面的明暗：晴天白天影子裡剩曬到處的三到四成、偏藍，曬到的地方偏暖；陰雨天、夜裡、洞穴一點都不動', () => {
   assert.deepEqual(punch(0.9, 0), { sun: [1, 1, 1], sky: 1, warm: WORLD.warm, wall: 1 }); assert.deepEqual(punch(0.1, 0), punch(0.9, 0));
