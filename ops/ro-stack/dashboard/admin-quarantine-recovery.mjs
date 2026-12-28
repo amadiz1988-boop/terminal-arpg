@@ -64,7 +64,9 @@ export function createAdminQuarantineRecoveryTransport({ sql, audit, issueGrant,
       COALESCE(s.target_map,''),COALESCE(s.last_error_code,''),
       (SELECT COUNT(*) FROM persistent_agent_command p WHERE p.char_id=s.char_id
         AND p.command_status='ACCEPTED' AND NOT (COALESCE(s.last_error_code,'')='AUTO_FARM_START_CONFIRM_FAILED'
-          AND p.command_id=s.last_command_id AND p.action='start_farm'))
+          AND p.command_id=s.last_command_id AND p.action='start_farm')
+        AND NOT (COALESCE(s.last_error_code,'')='REFINE_RESULT_UNKNOWN' AND p.command_id=COALESCE(s.last_command_id,'')
+          AND p.action='service_refine_item' AND COALESCE(p.reason_code,'')='REFINE_RESULT_UNKNOWN'))
       FROM persistent_agent_state s JOIN \`char\` c ON c.char_id=s.char_id
       WHERE s.char_id=${charId} LIMIT 1;`));
     if (!state) return null;
