@@ -72,7 +72,8 @@ const VERTEX = [ // one string per line (joined by NL)
   '#version 300 es',
   'in vec2 aPos;',
   'out vec2 vNdc;',
-  'void main() { vNdc = aPos; gl_Position = vec4(aPos, 1.0, 1.0); }',
+  'uniform vec2 uBand; // 這一筆從畫面的哪一列畫到哪一列（-1 最下、1 最上；都是 0＝整個畫面）',
+  'void main() { vNdc = uBand.x < uBand.y ? vec2(aPos.x, mix(uBand.x, uBand.y, 0.5 * aPos.y + 0.5)) : aPos; gl_Position = vec4(vNdc, 1.0, 1.0); }',
 ].join(NL);
 const SEA = [
   // 地平線以下、地圖蓋不到的地方：視線打到水平面的那一點 p，有水就是海（原廠同一張水面圖，疊在同樣深的水底上），再照遠近淡成霧
@@ -177,6 +178,11 @@ const LOW = [...HEAD, ...SEA,
   '  color = vec4(wet > 0.0 ? mix(uFarNear, sea(d, p, t, g), wet) : uFarNear, 1.0);',
   '}',
 ].join(NL);
+const OUT = LOW.replace('if (!under(d)) {', '{'); // 整列都在水面範圍外：不算水面盡頭的浪
+// 畫面下面整片都在圖裡的水面上（wade 說到哪一列）：只剩水底的顏色。另外一支是因為顯示卡跑長的程式整支都慢，不管那一點用不用得到
+const BED = [...HEAD, 'vec3 bottom(float', 'vec3 bed(float'].map(l => (l.startsWith('vec3 b') ? SEA.find(s => s.startsWith(l)) : l)).concat([
+  'void main() { float t = uFar.z / max((uToWorld * vec3(vNdc.x * uRay.x + uRay.z, vNdc.y * uRay.y + uRay.w, -1.0)).y, 1e-4); color = vec4(bed(t), 1.0); }',
+]).join(NL);
 export const SKY_SHADERS = Object.freeze({ vertex: VERTEX, fragment: FRAGMENT.join(NL) }); // G8L-211 天氣補齊 R2: the tests compile and draw them in a real WebGL2
 export const DEFAULT_HAZE = Object.freeze([0.62, 0.74, 0.80]); // a map with no fog row: a pale day haze
 // G8L-211 天氣補齊：這一刻的天空（odin-gfx.mjs 每秒依台北時刻與天氣算一次，odin-gfx-weather.mjs skyLook）。沒有畫面增強時＝原本的晴天。
@@ -267,7 +273,7 @@ async function fetchPhoto(url) {
 
 // load(url) → ImageBitmap（或任何 createImageBitmap 收的圖，要有 width／height）；small()：用 2048 版。
 export function createSky({ load, small = () => false } = {}) {
-  let program = null, low = null, lowAt = null, vao = null, uniforms = null, failed = false, primed = false; // uniforms：編好、可以畫了；primed：暖機那一筆畫過了
+  let program = null, low = null, lowAt = null, floor = null, floorAt = null, dry = null, dryAt = null, vao = null, uniforms = null, failed = false, primed = false; // uniforms：編好、可以畫了；primed：暖機那一筆畫過了
   let shown = null, incoming = null, loading = null, glRef = null; // shown／incoming：{ kind, tex, from }；loading：正在下載或上傳的 kind
   let pending = null, decoding = false, compressed = null, drawnAt = 0;
   // 同一時間一個解碼工作；只保留被中斷照片的壓縮檔，重開不再下載。
@@ -281,17 +287,17 @@ export function createSky({ load, small = () => false } = {}) {
   function compile(gl) {
     const shader = (type, source) => { const s = gl.createShader(type); gl.shaderSource(s, source); gl.compileShader(s); return s; };
     const link = fragment => { const p = gl.createProgram(); gl.attachShader(p, shader(gl.VERTEX_SHADER, VERTEX)); gl.attachShader(p, fragment); gl.bindAttribLocation(p, 0, 'aPos'); gl.linkProgram(p); return p; }; // aPos 都在 0：兩支共用一個頂點陣列
-    program = link(shader(gl.FRAGMENT_SHADER, SKY_SHADERS.fragment)); low = link(shader(gl.FRAGMENT_SHADER, LOW));
+    program = link(shader(gl.FRAGMENT_SHADER, SKY_SHADERS.fragment)); low = link(shader(gl.FRAGMENT_SHADER, LOW)); floor = link(shader(gl.FRAGMENT_SHADER, BED)); dry = link(shader(gl.FRAGMENT_SHADER, OUT));
   }
   function build(gl) {
     if (!program) compile(gl);
-    for (const p of [program, low]) if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-    const far = ['uRay', 'uToWorld', 'uFar', 'uFarSea', 'uFarFloor', 'uFarBody', 'uFarBox', 'uFarWave', 'uFarSheet', 'uFarWet', 'uFarFog', 'uFarMap', 'uFarAir', 'uFarNear', 'uFarRim'], places = (p, names) => Object.fromEntries(names.map(name => [name, gl.getUniformLocation(p, name)]));
-    lowAt = places(low, far); uniforms = places(program, [...far, 'uHaze', 'uSun', 'uZenith', 'uHorizon', 'uLook', 'uGlow', 'uPhotoA', 'uPhotoB', 'uMix', 'uGainA', 'uGainB', 'uNebA', 'uNebB', 'uBelow', 'uDeep', 'uAir']);
+    for (const p of [program, low, floor, dry]) if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    const far = ['uBand', 'uRay', 'uToWorld', 'uFar', 'uFarSea', 'uFarFloor', 'uFarBody', 'uFarBox', 'uFarWave', 'uFarSheet', 'uFarWet', 'uFarFog', 'uFarMap', 'uFarAir', 'uFarNear', 'uFarRim'], places = (p, names) => Object.fromEntries(names.map(name => [name, gl.getUniformLocation(p, name)]));
+    lowAt = places(low, far); floorAt = places(floor, far); dryAt = places(dry, far); uniforms = places(program, [...far, 'uHaze', 'uSun', 'uZenith', 'uHorizon', 'uLook', 'uGlow', 'uPhotoA', 'uPhotoB', 'uMix', 'uGainA', 'uGainB', 'uNebA', 'uNebB', 'uBelow', 'uDeep', 'uAir']);
     vao = gl.createVertexArray(); // its own vertex array: Legacy's renderers keep their attributes on the default one
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); // one triangle over the screen
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); // the screen
     const at = gl.getAttribLocation(program, 'aPos');
     gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
     gl.bindVertexArray(null);
@@ -367,17 +373,31 @@ export function createSky({ load, small = () => false } = {}) {
     }
     return true;
   }
+  // 往下看著水時，畫面照列分三塊：最下面到 wet 整列都看著圖裡的水面（著色器 inside 的條件，用 BED 畫）；out 以上整列都在水面範圍外（不必算水面盡頭的浪，用 OUT 畫）；中間照常。
+  // 看得到的水面是凸的：整列在裡面＝左右兩端都在裡面；整列在外面＝這一段碰不到水面範圍。兩個都對半找
+  function wade(m, projection) {
+    const eye = i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]), at = [eye(0), eye(2)], box = farMap.box, sea = airOn && box && farMap.sheet(drawnAt); if (!sea || at.some((p, i) => p <= box[i] || p >= box[i + 2])) return { wet: -1, out: 1 };
+    const level = Math.max(0.5, (farMap.level ?? 0) - eye(1)), wave = 1.02 * Math.abs(sea.wave?.[0] ?? 0) + 0.01, ends = (v, deep) => [-1, 1].map(u => {
+      const a = u / projection[0] + projection[8] / projection[0], b = v / projection[5] + projection[9] / projection[5], d = [0, 1, 2].map(i => m[i * 4] * a + m[i * 4 + 1] * b - m[i * 4 + 2]); return d[1] > 0 ? [at[0] + d[0] * deep / d[1], at[1] + d[2] * deep / d[1]] : null;
+    });
+    const inside = v => ends(v, level + wave).every(p => p?.every((x, i) => x > box[i] && x < box[i + 2])), outside = v => {
+      const [p, q] = ends(v, Math.max(0.1, level - wave)); if (!p || !q) return false; let from = 0, to = 1;
+      for (const i of [0, 1]) { const d = q[i] - p[i] || 1e-9, a = (box[i] - p[i]) / d, b = (box[i + 2] - p[i]) / d; from = Math.max(from, Math.min(a, b)); to = Math.min(to, Math.max(a, b)); } return from > to;
+    };
+    const half = (lo, hi, low) => { for (let i = 0; i < 9; i++) { const v = (lo + hi) / 2; if (low(v)) lo = v; else hi = v; } return [lo, hi]; };
+    const wet = !inside(-1) ? -1 : inside(1) ? 1 : half(-1, 1, inside)[0]; return { wet, out: wet < 1 && outside(1) ? half(wet, 1, v => !outside(v))[1] : 1 };
+  }
   mirrorOf = (gl, u) => { const parts = weigh(mixAt(drawnAt)), [p, q] = parts[0][1] >= parts[1][1] ? parts : [parts[1], parts[0]]; paint(gl, u, drawnAt, parts); return { kind: p[1] > 0 ? p[0].kind : null, k: p[1] - q[1], off: p[1] > 0 ? offset(p[0].kind, look.sun, drawnAt) : 0 }; };
   return {
     // G8L-211 iphone-hang（接 #911 換新 WebGL 環境）：程式由殼重放（odin-rbl-context.mjs）；頂點陣列與照片貼圖是舊環境的，下一次畫時重建、照片重新下載
-    contextRestored() { uniforms = lowAt = null; primed = false; shown = incoming = pending = loading = null; },
+    contextRestored() { uniforms = lowAt = floorAt = dryAt = null; primed = false; shown = incoming = pending = loading = null; },
     start(gl) { if (!program) compile(gl); }, // 舞台開機時（logo 期間）
     // 天空還沒入鏡的那幾格：第一格（還在載入畫面後面）先畫一筆，視埠放在畫面外，一個點都不會動到。顯示卡要真的畫過才算編完（同 odin-dof.mjs 的暖機），留到第一次抬頭照樣會頓
     warm(gl) {
       if (primed || !ready(gl)) return;
       primed = true;
       const view = gl.getParameter(gl.VIEWPORT);
-      gl.viewport(-2, -2, 1, 1); gl.disable(gl.BLEND); gl.bindVertexArray(vao); for (const p of [program, low]) { gl.useProgram(p); gl.drawArrays(gl.TRIANGLES, 0, 3); } gl.bindVertexArray(null); gl.enable(gl.BLEND); gl.viewport(...view); // 混色也關著：和真的畫天空同一套狀態（手機的繪圖管線連混色一起編）
+      gl.viewport(-2, -2, 1, 1); gl.disable(gl.BLEND); gl.bindVertexArray(vao); for (const p of [program, low, floor, dry]) { gl.useProgram(p); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } gl.bindVertexArray(null); gl.enable(gl.BLEND); gl.viewport(...view); // 混色也關著：和真的畫天空同一套狀態（手機的繪圖管線連混色一起編）
     },
     // Inside MapRenderer.onRender, where Legacy draws its sky. Legacy's state (Renderer.js:179-182: depth test LEQUAL, blending) is left as found.
     // fog：原廠這一格的霧（有給＝海平線照上面 FAR 那一段；沒給＝以前的樣子）
@@ -391,16 +411,15 @@ export function createSky({ load, small = () => false } = {}) {
       for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) toWorld[col * 3 + row] = modelView[row * 4 + col];
       const parts = weigh(mix);
       band = parts.filter(([s, w]) => w > 0 && entryOf(s.kind).rim).map(([s, weight]) => ({ rim: entryOf(s.kind).rim, weight, off: offset(s.kind, look.sun, tick), gain: gainOf(look, s.kind) }));
-      const [top, next] = [...parts.map(([s, w]) => [s ? SUN_UP[s.kind] ?? null : null, w]), [null, 1 - parts[0][1] - parts[1][1]]].sort((x, y) => y[1] - x[1]);
-      seenSun = { up: top[0], turn: top[0] === null ? 0 : -360 * PHOTO.drift * Math.sin(2 * Math.PI * tick / 1000 / PHOTO.period), k: top[1] - next[1] };
-      const far = fog && look.cave !== true, tones = far && farTones(sky?.rgb ?? skyAir(modelView)), near = far ? { rgb: tones.haze, top: Math.max(farMap.coast ? 0 : 0.156, (sky?.top ?? AIR.top) - FAR.lower) } : sky, down = far && dives(modelView, projection), at = down ? lowAt : uniforms;
-      gl.useProgram(down ? low : program);
-      gl.uniform4f(at.uRay, 1 / projection[0], 1 / projection[5], projection[8] / projection[0], projection[9] / projection[5]); gl.uniformMatrix3fv(at.uToWorld, false, toWorld);
-      if (!down) { gl.uniform3f(at.uHaze, haze[0], haze[1], haze[2]); paint(gl, at, tick, parts, near); gl.uniform4f(at.uFar, 0, 0, 0, 0); }
-      if (far) beyond(gl, at, modelView, tick, fog, tones);
-      gl.depthMask(false); gl.disable(gl.BLEND); // FPS-9：每一條輸出的透明度都是 1，不用混
-      gl.bindVertexArray(vao);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const [first, next] = [...parts.map(([s, w]) => [s ? SUN_UP[s.kind] ?? null : null, w]), [null, 1 - parts[0][1] - parts[1][1]]].sort((x, y) => y[1] - x[1]);
+      seenSun = { up: first[0], turn: first[0] === null ? 0 : -360 * PHOTO.drift * Math.sin(2 * Math.PI * tick / 1000 / PHOTO.period), k: first[1] - next[1] };
+      const far = fog && look.cave !== true, tones = far && farTones(sky?.rgb ?? skyAir(modelView)), near = far ? { rgb: tones.haze, top: Math.max(farMap.coast ? 0 : 0.156, (sky?.top ?? AIR.top) - FAR.lower) } : sky, down = far && dives(modelView, projection), at = down ? lowAt : uniforms, { wet, out } = far ? wade(modelView, projection) : { wet: -1, out: 1 }, top = down ? out : 1;
+      gl.depthMask(false); gl.disable(gl.BLEND); gl.bindVertexArray(vao); // FPS-9：每一條輸出的透明度都是 1，不用混
+      const view = to => { gl.uniform4f(to.uRay, 1 / projection[0], 1 / projection[5], projection[8] / projection[0], projection[9] / projection[5]); gl.uniformMatrix3fv(to.uToWorld, false, toWorld); };
+      const strip = (p, to, a, b) => { gl.useProgram(p); view(to); gl.uniform2f(to.uBand, a, b); if (p === program) { gl.uniform3f(to.uHaze, haze[0], haze[1], haze[2]); paint(gl, to, tick, parts, near); gl.uniform4f(to.uFar, 0, 0, 0, 0); } if (far) beyond(gl, to, modelView, tick, fog, tones); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+      if (wet > -1) strip(floor, floorAt, -1, wet);
+      if (wet < top) strip(down ? low : program, at, wet, top);
+      if (top < 1) strip(dry, dryAt, top, 1);
       gl.bindVertexArray(null);
       gl.depthMask(true); gl.enable(gl.BLEND);
     },
