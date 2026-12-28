@@ -37,6 +37,16 @@ describe('G8L-211 HTML script types', () => {
       expect(inventory.actions.map(a => a.endpoint)).toEqual(['/api/script-type-fixture']);
     });
 
+  it('discovers event handlers with mixed quotes and HTML entities', async () => {
+    const inventory = await discover(`<img onerror="fetch(&quot;/api/handler&quot;); this.src = '/fallback.png'">`);
+    expect(inventory.actions.some(action => action.endpoint === '/api/handler')).toBe(true);
+  });
+
+  it('still fails closed for invalid event handlers', async () => {
+    await expect(discover('<button onclick="const = ;">Go</button>'))
+      .rejects.toThrow('CLIENT_PARSE_FAILED:index.html#handler0');
+  });
+
   it('still fails closed for invalid executable JavaScript', async () => {
     await expect(discover('<script type="module">const = ;</script>'))
       .rejects.toThrow('CLIENT_PARSE_FAILED:index.html#inline0');
