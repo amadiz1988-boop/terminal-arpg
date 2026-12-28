@@ -160,7 +160,7 @@ const MUTANTS = [
   ['gap link.wanted.off.native', LINK, `if (sentOn === true || nativeEye === true) requestSend(false);`, `if (sentOn === true) requestSend(false);`, 'closed when only'],
   ['gap link.wanted.off.else', LINK, `      else cancelSend();\n`, ``, 'closed with an on still'],
   ['gap link.state.guard.fields', LINK, `Boolean(fields) && Object.hasOwn(fields, 'eye')`, `Object.hasOwn(fields, 'eye')`, 'a refused off goes'],
-  ['gap link.wanted.reopen.del', LINK, `        if (nativeEye === true && sentOn !== false) session.applyState({ eye: { on: true } });\n`, ``, 'off then on inside'],
+  ['gap link.wanted.reopen.del', LINK, `    if (nativeEye === true && sentOn !== false) session.applyState({ eye: { on: true } });\n`, ``, 'off then on inside'],
   ['gap link.wanted.same.del', LINK, `      if (on === wanted) return;\n`, ``, 'a repeated open'],
   ['gap link.closed.native.del', LINK, `sentOn = null; nativeEye = null; attempts = 0;`, `sentOn = null; attempts = 0;`, 'a reconnected page'],
   ['gap link.closed.pending.del', LINK, `      cancelSend();\n      clearRequest();\n      destroySession();\n      sentOn = null;`, `      cancelSend();\n      destroySession();\n      sentOn = null;`, 'disconnect with a request'],

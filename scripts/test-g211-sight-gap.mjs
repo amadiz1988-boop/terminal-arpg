@@ -48,3 +48,10 @@ test('一直壞：兩次要求至少隔 REQUEST_SETTLE_MS，不會洗指令', as
   await settle();
   assert.ok(sent.length >= 2 && sent.length <= 20000 / REQUEST_SETTLE_MS + 1, `送了 ${sent.length} 次`);
 });
+// 12/26 正式機：畫面環境被收掉（切 App）後重開連線，Native 的眼睛本來就開著，不會再推一次 eye；新連線要自己算開啟，不然底圖被扣 3 秒丟掉、三次後「奧丁之眼暫時打不開」。
+test('重開連線（rebase）、眼睛本來就開著：不等 eye 再推，新底圖一到就收、畫面續播', async () => {
+  link.rebase(); await settle(); assert.deepEqual(sent.map(r => r.on), [true], '要一次新底圖');
+  assert.equal(link.isOpen(), true); assert.equal(push(ev(2)), false, '舊的一段剩下的幀不收');
+  assert.equal(push(base()), true); assert.equal(push(ev(1)), true); assert.equal(link.diagnostics().hold_expired, 0); assert.equal(sent.length, 1);
+});
+test('Native 說眼睛關了才重開：等它推開啟，不自己當成開著', () => { link.state({ eye: { on: false } }); assert.equal(link.accepting(), true); assert.equal(link.isOpen(), false); });
