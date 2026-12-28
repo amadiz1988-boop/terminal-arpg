@@ -14,6 +14,7 @@ export const DEFAULTS = Object.freeze({
   chatsPerDay: 5, // 每人每天幾次
   tap: false, // 玩家可以點居民搭話（使用者 12/26）：不算在 chatsPerDay 裡、沒有次數上限
   dailyTwd: null, // 全服每天最多花多少（新台幣）；null 或 0 ＝不限制（使用者 12/25）
+  fixedVoice: false, // 固定語音：true ＝全部的人；[帳號編號, …] ＝只有這幾個帳號聽得到（上線前試聽）
   timeoutMs: 8000, idleMs: 180000, voicePerChat: 12, voiceMs: 15000,
 });
 export const MOODS = Object.freeze(['calm', 'happy', 'surprise', 'shy', 'angry', 'sad', 'sleepy', 'effort', 'yield']); // 臉跟著換（odin-npc-chat.mjs MOODS）；不在清單就用 calm
@@ -169,10 +170,11 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
       const L = (Array.isArray(v?.balance_infos) ? v.balance_infos : []).filter(b => /^[A-Z]{3}$/.test(b?.currency) && Number.isFinite(Number(b.total_balance))).map(b => [b.currency, Number(b.total_balance)]); return L.length ? L : null; } catch { return null; }
   }
   const json = async file => JSON.parse(await readFile(file, 'utf8'));
-  let lookupVoice = fixedVoice;
+  let lookupVoice;
+  const hears = account => Boolean(lookupVoice) && (config.fixedVoice === true || config.fixedVoice.includes(Number(account?.accountId)));
   async function reload() { // 開機與 config-reload 各讀一次；不定時重讀
     try { config = { ...DEFAULTS, ...await json(files.config) }; } catch { config = DEFAULTS; }
-    lookupVoice = config.fixedVoice === true ? fixedVoice ?? await loadNpcFixedVoice(dir, warn) : undefined;
+    lookupVoice = config.fixedVoice === true || Array.isArray(config.fixedVoice) ? fixedVoice ?? await loadNpcFixedVoice(dir, warn) : undefined;
     try { const r = await json(files.rules); if (r.v !== 1 || KEYS.some(k => typeof r[k] !== 'string')) throw new Error('format'); guard = createGuard(r); rules = r; systems = new Map(); } catch { rules = guard = null; }
     try { backup = createBackup(await json(files.backup), people, roll, warn); } catch (error) { backup = null; if (error.code !== 'ENOENT') warn('npc backup not loaded', error.message); }
     try { const c = await json(files.clingy); clingy = c.v === 1 ? Object.fromEntries(Object.entries(c.people).filter(([id]) => people.some(p => String(p.id) === id))) : {}; } catch (error) { clingy = {}; if (error.code !== 'ENOENT') warn('npc clingy not loaded', error.message); } // 愛纏人的幾位和他們的話（odin-manners.mjs）；沒有這個檔就沒有人纏
@@ -265,7 +267,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
       busy.delete(id);
       if (!out) return;
       let fixedClip;
-      if (lookupVoice && typeof out.text === 'string' && /[^\p{P}\s]/u.test(out.text) && byId.has(npc) && !byId.get(npc).mute) {
+      if (hears(account) && typeof out.text === 'string' && /[^\p{P}\s]/u.test(out.text) && byId.has(npc) && !byId.get(npc).mute) {
         try { fixedClip = lookupVoice(npc, out.text); } catch (error) { warn('npc fixed voice lookup failed', error?.name); }
       }
       send(account, { commandId, ...out, ...(typeof fixedClip === 'string' ? { audioUrl: fixedClip } : fixedClip ?? {}) });
@@ -305,5 +307,5 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
   }
   await mkdir(dir, { recursive: true }); await reload();
   return { handle, reload, enabled: open, ask, check: text => (guard ? guard.answer(text) : 'off'), loreOn: () => { usage(); return open() && config.lore !== false; }, // usage()：05:00 那次順便把前一天結算掉
-    capability: () => open() ? { npcs: Object.fromEntries(people.filter(p => typeof p.id === 'number').map(p => [p.id, p.name])), turns: config.turns, voiceMs: config.voiceMs, ...(lookupVoice && { fixedVoice: true }), lore: lore(), cling: clingy, ...(config.tap === true && { tap: true }) } : null, stats: () => ({ ...usage(), people: Object.keys(usage().people).length, open: open(), chats: chats.size }), saved: async () => { await settling; await saving; } };
+    capability: account => open() ? { npcs: Object.fromEntries(people.filter(p => typeof p.id === 'number').map(p => [p.id, p.name])), turns: config.turns, voiceMs: config.voiceMs, ...(hears(account) && { fixedVoice: true }), lore: lore(), cling: clingy, ...(config.tap === true && { tap: true }) } : null, stats: () => ({ ...usage(), people: Object.keys(usage().people).length, open: open(), chats: chats.size }), saved: async () => { await settling; await saving; } };
 }

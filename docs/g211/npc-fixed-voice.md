@@ -8,7 +8,8 @@ G8L-291 沿用既有 NPC 聊天推送。固定台詞以 NPC ID、原文與現行
 
 - `public/ro/audio/npc-fixed/*.ogg` 走既有靜態交付。
 - `runtime/npc-chat/fixed-voice.json` 對應正式 runtime 的 `npc-chat/fixed-voice.json`，留在伺服器端。先核對檔案與清單成對，再啟用。
-- 在既有 `npc-chat/config.json` 保留原設定，加入 `"fixedVoice": true` 後走既有 config-reload。設為 `false` 並重讀即可關閉語音。
+- 開關是 `npc-chat/config.json` 的 `fixedVoice`，預設關。`[帳號編號, …]` 只有名單上的帳號聽得到（上線前試聽），`true` 全部的人，`false` 或沒寫就是關。改完走既有 config-reload，玩家下次重整頁面生效。關著時不查音檔、不建播放器、零音檔請求，聊天窗的操作和版面照沒有語音的樣子。
+- `deploy-211.ps1 -NpcVoiceInventory <清單> -NpcVoiceInventorySha <清單 SHA256>` 只放行清單釘住的音檔和字幕索引，不收開關檔。放好後可用 `node ops/ro-stack/deploy-211/npc-voice-release.mjs <根目錄> <清單> <清單 SHA256>` 直接核對正式機目錄。
 - 驗收包括桌機、手機真機、字幕及語音、連續對話、靜音、缺檔和純標點。已生成音檔以外的台詞照原流程顯示字幕。
 
 ## 測試

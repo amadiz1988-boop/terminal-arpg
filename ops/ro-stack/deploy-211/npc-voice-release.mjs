@@ -2,16 +2,15 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isDeepStrictEqual } from 'node:util';
 import { validCaptionStarts } from '../dashboard/npc-caption-timing.mjs';
 
 const indexPath = '.local/ro-stack/npc-chat/fixed-voice.json';
-const configPath = '.local/ro-stack/npc-chat/config.json';
 const audioPath = /^public\/ro\/audio\/npc-fixed\/([a-f0-9]{64})\.ogg$/;
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const need = (condition, error) => { if (!condition) throw new Error(error); };
 
-export function verifyNpcVoiceRelease(candidate, target, inventoryPath, inventorySha) {
+// 只認清單釘住的音檔和字幕索引；開關（npc-chat/config.json）不在這裡，放好檔案之後才由人打開
+export function verifyNpcVoiceRelease(candidate, inventoryPath, inventorySha) {
   const metadata = readFileSync(inventoryPath);
   need(sha(metadata) === inventorySha.toLowerCase(), 'NPC_VOICE_INVENTORY_HASH');
   const inventory = JSON.parse(metadata);
@@ -54,11 +53,6 @@ export function verifyNpcVoiceRelease(candidate, target, inventoryPath, inventor
   }
   need(referenced.size === audio.length, 'NPC_VOICE_UNREFERENCED_AUDIO');
 
-  const config = readFileSync(join(candidate, configPath));
-  const before = JSON.parse(readFileSync(join(target, configPath), 'utf8'));
-  need(before.enabled === true && isDeepStrictEqual(JSON.parse(config), { ...before, fixedVoice: true }),
-    'NPC_VOICE_CONFIG_CHANGE_OUTSIDE_SCOPE');
-  files.set(configPath, sha(config));
   return Object.fromEntries(files);
 }
 

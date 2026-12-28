@@ -4885,7 +4885,7 @@ function pushedChatCapabilities(account) {
     partyText: capability.party, privateText: capability.whisper, globalText: capability.global, guildText: capability.guild,
     emotion: emotionCapability(capability), voice: voiceMessages.outbound(capability),
     voiceMaxDurationMs: voiceMessages.config.maxDurationMs,
-    voiceRecorder: {audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes}, npcChat: npcChat.capability(),
+    voiceRecorder: {audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes}, npcChat: npcChat.capability(account),
   };
 }
 async function readPublicChatCapability(account) {
@@ -7338,7 +7338,7 @@ async function handleDashboardRequest(request, response) {
           emotion: emotionCapability(capability), // G8L-239
           voice: voiceMessages.outbound(capability),
           voiceMaxDurationMs: voiceMessages.config.maxDurationMs, // G8L-244: from config/voice-limits.json
-          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes }, npcChat: npcChat.capability(),
+          voiceRecorder: { audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes }, npcChat: npcChat.capability(account),
         },
       });
     }

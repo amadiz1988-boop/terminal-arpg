@@ -49,7 +49,7 @@ window.Audio = function() {
   return audio;
 };
 document.querySelector('#start').onclick = () => window.chat = openNpcChat({
-  npc, card: location.search ? { face() {}, expand(box) {
+  npc, fixedVoice: true, card: location.search ? { face() {}, expand(box) {
     const hero = document.createElement('div');
     hero.className = 'hero-card';
     hero.style.width = '390px';

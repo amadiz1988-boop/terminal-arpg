@@ -392,3 +392,43 @@ void test('固定語音清單接受數字與字串 NPC ID，略過壞列', async
     assert.equal(lookup('payon:1:2,3', '晚安').captionStarts, undefined);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+void test('固定語音的開關：預設關；只給試聽名單；模型停擺用備用台詞、次數用完、玩家主動搭話都帶音，接起來的句子只有字', async () => {
+  const url = '/ro/audio/npc-fixed/' + 'a'.repeat(64) + '.ogg', asked = [], other = { accountId: 8, characterId: 80, username: 'x', characterName: '小華' };
+  const run = async (config, answer, act) => { const w = await rig({ config, answer, backup: BACKUP, fixedVoice: (id, text) => { asked.push(text); return text.includes('＋') ? undefined : { audioUrl: url }; } }); try { await act(w); } finally { w.end(); } };
+  await run({}, undefined, async w => { await w.open(); assert.ok(w.last().text); assert.equal(w.last().audioUrl, undefined); assert.equal('fixedVoice' in w.chat.capability({ accountId: 7 }), false); assert.equal(asked.length, 0, '關著連查都不查'); });
+  await run({ fixedVoice: [7], tap: true, chatsPerDay: 0 }, () => ({ http: 402 }), async w => {
+    assert.equal(w.chat.capability({ accountId: 7 }).fixedVoice, true); assert.equal('fixedVoice' in w.chat.capability({ accountId: 8 }), false); assert.equal('fixedVoice' in w.chat.capability(), false);
+    await w.open(); assert.ok(people[0].say.limit.includes(w.last().text)); assert.equal(w.last().audioUrl, url, '次數用完那句'); await w.open(19000, other); assert.equal(w.last().audioUrl, undefined, '不在名單');
+    await w.post({ commandId: randomUUID(), op: 'open', npc: 19000, by: 'player' }); assert.equal(w.last().audioUrl, url, '玩家主動搭話'); await w.say('你覺得鐵匠鋪那邊的事情後來變成怎樣'); assert.ok(w.last().text); assert.equal(w.chat.stats().fails, 1); assert.equal(w.last().audioUrl, url, '備用台詞');
+  });
+  await run({ fixedVoice: true }, () => ({ reply: '這句＋那句。', mood: 'calm' }), async w => { assert.equal(w.chat.capability({ accountId: 8 }).fixedVoice, true); await w.open(); await w.say('你覺得鐵匠鋪那邊的事情後來變成怎樣'); assert.equal(w.last().text, '這句＋那句。'); assert.equal(w.last().audioUrl, undefined); });
+});
+
+void test('小窗的固定語音：關著或玩家靜音就不碰音檔、操作照舊；開著的道別播完才收，被停住也收', async () => {
+  const url = '/ro/audio/npc-fixed/' + 'a'.repeat(64) + '.ogg', made = [];
+  const stage = () => { const p = phone(); Object.assign(p.doc, { addEventListener() {}, removeEventListener() {} }); Object.assign(p.win, { requestAnimationFrame: () => 1, cancelAnimationFrame() {}, Audio: class extends EventTarget { constructor() { super(); made.push(this); this.asked = []; this.currentTime = 0; this.duration = NaN; this.paused = true; } set src(v) { this.asked.push(v); } canPlayType() { return 'probably'; } async play() { this.paused = false; } pause() { this.paused = true; } removeAttribute() {} } }); return p; };
+  const bye = a => ({ commandId: a.lastId(), text: '那我先走囉！', mood: 'calm', left: 0, end: true, leave: 'bye', audioUrl: url });
+  let p = stage(); try { const a = await talk(p); p.push(bye(a)); assert.equal(made.length, 0, '關著：不建播放器'); assert.equal(p.find('odin-chat')[0].dataset.voice, undefined); a.c.close(); assert.equal(a.done, 0, '關著：道別中外面來收，照舊等他說完'); p.run(CHAT.part + 200); assert.equal(a.done, 1); } finally { p.end(); }
+  const store = globalThis.localStorage; Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '{"muted":true}' }, configurable: true, writable: true });
+  p = stage(); try { const a = await talk(p, { fixedVoice: true }); p.push(bye(a)); assert.equal(made.length, 0, '靜音：零下載'); a.c.close(); } finally { p.end(); Object.defineProperty(globalThis, 'localStorage', { value: store, configurable: true, writable: true }); }
+  for (const stop of ['ended', 'pause']) {
+    p = stage(); try { const a = await talk(p, { fixedVoice: true }); p.push(bye(a)); const audio = made.at(-1); assert.deepEqual(audio.asked, [url]); assert.equal(a.acts.length, 0, '還沒開播不出字'); audio.dispatchEvent(new Event('playing')); assert.equal(a.acts.length, 1);
+      p.run(20000); assert.equal(a.done, 0, '長度讀不到也等他說完'); audio.dispatchEvent(new Event(stop)); p.run(CHAT.part - 100); assert.equal(a.done, 0); p.run(200); assert.equal(a.done, 1, stop); assert.equal(p.timers.size, 0); } finally { p.end(); }
+  }
+  p = stage(); try { const a = await talk(p, { fixedVoice: true }); p.push(bye(a)); p.run(950); assert.equal(a.acts.length, 1, '開不了播就只出字'); made.at(-1).dispatchEvent(new Event('playing')); assert.equal(a.acts.length, 1, '晚到不補播'); a.c.close(); } finally { p.end(); }
+});
+
+void test('語音上線檢查：只認清單釘住的音檔與字幕索引，少一個、改一個位元組、多列、清單被換都擋', async () => {
+  const { verifyNpcVoiceRelease } = await import('../ops/ro-stack/deploy-211/npc-voice-release.mjs'), { createHash } = await import('node:crypto'), { mkdirSync } = await import('node:fs');
+  const dir = mkdtempSync(join(tmpdir(), 'npc-release-')), sha = b => createHash('sha256').update(b).digest('hex'), put = (path, b) => { mkdirSync(join(dir, path, '..'), { recursive: true }); writeFileSync(join(dir, path), b); };
+  try {
+    const ogg = Buffer.concat([Buffer.from('OggS'), Buffer.alloc(24), Buffer.from('OpusHead'), Buffer.alloc(100)]), path = `public/ro/audio/npc-fixed/${sha(ogg)}.ogg`, index = '.local/ro-stack/npc-chat/fixed-voice.json', reference_id = 'c'.repeat(32), clip = { npc_id: '19000', text: '你好', reference_id, sha256: sha(ogg) };
+    const seal = clips => { const body = Buffer.from(JSON.stringify({ voices: { 19000: reference_id }, clips })), inv = Buffer.from(JSON.stringify({ audio_files: 1, audio_bytes: ogg.length, caption_lines: clips.length, audio_manifest: { [path]: { bytes: ogg.length, sha256: sha(ogg) } }, private_caption_index: { bytes: body.length, sha256: sha(body) } })); put(path, ogg); put(index, body); put('inventory.json', inv); return sha(inv); };
+    const check = pin => verifyNpcVoiceRelease(dir, join(dir, 'inventory.json'), pin); let pin = seal([clip]);
+    assert.deepEqual(Object.keys(check(pin)).toSorted(), [index, path].toSorted()); assert.throws(() => check('0'.repeat(64)), /INVENTORY_HASH/);
+    put('.local/ro-stack/npc-chat/config.json', '{"fixedVoice":true}'); assert.equal(Object.keys(check(pin)).length, 2, '開關不在放行名單');
+    const bad = Buffer.from(ogg); bad[60] ^= 1; put(path, bad); assert.throws(() => check(pin), /FILE_HASH/); rmSync(join(dir, path)); assert.throws(() => check(pin), /ENOENT/);
+    pin = seal([clip, clip]); assert.throws(() => check(pin), /INVALID_CAPTION/); pin = seal([{ ...clip, captionStarts: [0.5, 0.1] }]); assert.throws(() => check(pin), /INVALID_CAPTION/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

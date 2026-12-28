@@ -168,7 +168,7 @@ function Get-Plan{
   if(-not $entries.Count){$blockers+='EMPTY_ITEM(no files)'}
   $voiceFiles=@{}
   if($cand -and $NpcVoiceInventory){
-    $raw=& node (Join-Path $here 'npc-voice-release.mjs') $cand $ProductionRoot $NpcVoiceInventory $NpcVoiceInventorySha
+    $raw=& node (Join-Path $here 'npc-voice-release.mjs') $cand $NpcVoiceInventory $NpcVoiceInventorySha
     if($LASTEXITCODE -ne 0){throw 'NPC_VOICE_RELEASE_INVALID'}
     $verified=$raw|ConvertFrom-Json
     foreach($file in $verified.PSObject.Properties){$voiceFiles[$file.Name]=$file.Value}
