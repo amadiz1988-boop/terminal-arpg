@@ -17,7 +17,7 @@ import Sky from './vendor/rbl/Renderer/Effects/Sky.js';
 import SpriteRenderer from './vendor/rbl/Renderer/SpriteRenderer.js';
 import VerticalFlip from './vendor/rbl/Renderer/Effects/Shaders/VerticalFlip.js';
 import Blind from './vendor/rbl/Renderer/Effects/Shaders/Blind.js';
-import Water from './vendor/rbl/Renderer/Map/Water.js'; import Altitude from './vendor/rbl/Renderer/Map/Altitude.js'; import { createSky, seaFog, setFarMap, skyChoice, skyLook, waterMask } from './odin-sky.mjs'; import { ownSky } from './odin-water.mjs';
+import Water from './vendor/rbl/Renderer/Map/Water.js'; import Altitude from './vendor/rbl/Renderer/Map/Altitude.js'; import { borderMap, createSky, seaFog, setFarMap, skyChoice, skyLook, waterMask } from './odin-sky.mjs'; import { ownSky } from './odin-water.mjs';
 import { createFilm } from './odin-film.mjs';
 import { installDof } from './odin-dof.mjs';
 
@@ -28,13 +28,15 @@ const gunOf = () => GUN_NAMES[DB.getWeaponType(Session.Entity?.weapon, true)] ??
 export const kitOf = () => { const type = DB.getWeaponType(Session.Entity?.weapon, true); return DB.isBow(type) ? 'bow' : type >= WeaponType.GUN_HANDGUN && type <= WeaponType.GUN_GRANADE ? 'gun' : type === WeaponType.ROD || type === WeaponType.TWOHANDROD ? 'magic' : 'melee'; };
 // 海平線（odin-sky.mjs FAR）：進圖時記下長寬、水位、哪幾段邊有水（一張 64×64 的小圖）
 function seaBeyond() {
-  const init = Water.init, free = Water.free, render = Water.render; let mask = null; const bare = () => ({ mapped: Altitude.width > 0, width: Altitude.width || 1e6, height: Altitude.height || 1e6, sheet: () => null });
+  const init = Water.init, free = Water.free, render = Water.render; let mask = null;
+  const bare = () => ({ mapped: Altitude.width > 0, width: Altitude.width || 1e6, height: Altitude.height || 1e6, sheet: () => null });
   Water.init = function (gl, water, ...rest) {
-    const { width, height } = Altitude, { mesh, vertCount, level } = water; if (!vertCount || !mesh || !width) setFarMap(bare()); else {
-      mask ??= gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mask); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 64, 64, 0, gl.RED, gl.UNSIGNED_BYTE, waterMask(mesh, vertCount, width, height)); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    const { width, height } = Altitude, { mesh, vertCount, level } = water, sea = vertCount > 0 && mesh; if (!width) setFarMap(bare()); else {
+      const { edge, low, span, coast } = borderMap(sea ? waterMask(mesh, vertCount, width, height) : new Uint8Array(4096), (x, y) => Altitude.getCellHeight(x, y), width, height); mask ??= gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mask); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, 64, 64, 0, gl.RG, gl.UNSIGNED_BYTE, edge); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-      const box = [1e6, 1e6, -1e6, -1e6]; for (let v = 0; v < vertCount * 5; v += 5) { const x = mesh[v], z = mesh[v + 2]; if (x < box[0]) box[0] = x; if (z < box[1]) box[1] = z; if (x > box[2]) box[2] = x; if (z > box[3]) box[3] = z; }
-      setFarMap({ mapped: true, width, height, level, box, mask, sheet: Water.g8lSheet });
+      const land = { ...bare(), edge, low, span, coast, mask }, box = [1e6, 1e6, -1e6, -1e6];
+      if (sea) for (let v = 0; v < vertCount * 5; v += 5) { const x = mesh[v], z = mesh[v + 2]; if (x < box[0]) box[0] = x; if (z < box[1]) box[1] = z; if (x > box[2]) box[2] = x; if (z > box[3]) box[3] = z; }
+      setFarMap(sea ? { ...land, level, box, sheet: Water.g8lSheet } : land);
     }
     return init.call(this, gl, water, ...rest);
   };

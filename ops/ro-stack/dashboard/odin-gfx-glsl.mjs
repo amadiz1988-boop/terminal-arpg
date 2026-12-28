@@ -149,9 +149,9 @@ const GROUND_SHADE = [
 //   緊鄰「沒有地」的那一圈，做圖的人把格色塗黑（俯視時慢慢沒入黑暗；地圖外大片塗黑的也有）：平視時是一條黑線。格色越黑（g211Paint）同樣越淡進空氣。
 //   uG211Deep（camera-polish 6）＝洞穴俯瞰飛多高（0～1）：算完光之後幾乎全黑的地面（通道外的岩壁頂、黑坑）不畫，露出後面的星雲；0＝照原廠。隨高度慢慢開，不會突然挖一個洞。
 const AIR_EDGE = [
-  'uniform float uG211Air, uG211Deep; uniform vec4 uG211Blank[2]; vec4 g211Tile = vec4(0.0); // g211Tile：原廠讀到的格色（main 開頭），地圖邊要用時不必再讀一次',
+  'uniform float uG211Air, uG211Deep; uniform vec4 uG211Blank[2]; vec4 g211Tile = vec4(0.0); float g211Far = 0.0; // g211Tile：原廠讀到的格色（main 開頭），地圖邊要用時不必再讀一次',
   'bool g211Blank(vec2 uv) { for (int i = 0; i < 2; i++) if (all(greaterThanEqual(uv, uG211Blank[i].xy)) && all(lessThan(uv, uG211Blank[i].zw))) return true; return false; }',
-  'uniform vec2 uG211Edge; float g211Rim(vec2 p) { vec2 e = min(p, uG211Edge - p); return uG211Edge.x > 0.0 ? 1.0 - smoothstep(0.0, 26.0, min(e.x, e.y)) : 0.0; }', // 地圖長寬：離地圖邊 26 格內的地（水底也是）淡進霧，圖外是同一層霧（odin-sky.mjs FAR）
+  'uniform vec2 uG211Edge; uniform vec3 uG211RimTo; float g211Rim(vec2 p) { vec2 e = min(p, uG211Edge - p); return uG211Edge.x > 0.0 ? 1.0 - smoothstep(6.0, 34.0, min(e.x, e.y)) : 0.0; }', // 地圖長寬：離地圖邊 34 格內的地（水底也是）淡進霧，剩 6 格就全是霧（最外圈幾格原廠常常沒鋪，淡不滿會留一條外框線），圖外是同一層霧（odin-sky.mjs FAR）
   'float g211Paint(vec3 c) { return 1.0 - smoothstep(0.0, 0.6, max(c.r, max(c.g, c.b))); }',
 ].join(NL);
 // 圖集第 i 張的範圍 [u0, v0, u1, v1]（排法同 Loaders/Ground.js:150-169；圖集長寬剛好，gen-odin-rbl-bundle GROUND_SWAPS）；沒有＝圖集外
@@ -171,7 +171,8 @@ export function injectGround(vs, fs) {
     ['textureSample.rgb *= lightmap.a;', `g211Low = clamp(0.1 - 0.3 * textureSample.g, -0.07, 0.07);${NL}    textureSample.rgb *= g211Shade(lightmap.a);${NL}    textureSample.rgb = g211Knee(textureSample.rgb);${NL}    textureSample.rgb += g211Sheen;`],
     ['textureSample    *= texture( uTileColor, vTileColorCoord.st);', 'g211Tile = texture( uTileColor, vTileColorCoord.st); textureSample *= g211Tile;'],
     ['fragColor = textureSample;', `fragColor = textureSample;${NL}    if (max(fragColor.r, max(fragColor.g, fragColor.b)) < 0.07 * uG211Deep) discard;${NL}    if (uG211Air > 0.5) fragColor = vec4(fragColor.rgb / max(fragColor.a, 0.1), 1.0); // 見 AIR_EDGE${NL}    fragColor.rgb = g211Grade(fragColor.rgb);`],
-    ['float fogFactor = smoothstep( uFogNear, uFogFar, depth );', `float fogFactor = smoothstep( uFogNear, uFogFar, depth );${NL}        if (uG211Air > 0.5) fogFactor = max(fogFactor, (g211Blank(vTextureCoord.st) ? 1.0 : vTileColorCoord.st == vec2(0.0) ? 0.0 : g211Paint(g211Tile.rgb)) * smoothstep(12.0, 60.0, depth)), fogFactor = max(fogFactor, g211Rim(vG211Pos.xz) * smoothstep(12.0, 60.0, depth));`], // 格色座標 (0, 0)＝側牆，沒有格色（原文同一個判斷）
+    ['float fogFactor = smoothstep( uFogNear, uFogFar, depth );', `float fogFactor = smoothstep( uFogNear, uFogFar, depth );${NL}        if (uG211Air > 0.5) fogFactor = max(fogFactor, (g211Blank(vTextureCoord.st) ? 1.0 : vTileColorCoord.st == vec2(0.0) ? 0.0 : g211Paint(g211Tile.rgb)) * smoothstep(12.0, 60.0, depth)), g211Far = g211Rim(vG211Pos.xz) * smoothstep(12.0, 60.0, depth);`], // 格色座標 (0, 0)＝側牆，沒有格色（原文同一個判斷）
+    ['fragColor    = mix( fragColor, vec4(uFogColor, fragColor.w), fogFactor );', `fragColor    = mix( fragColor, vec4(uFogColor, fragColor.w), fogFactor );${NL}        fragColor.rgb = mix(fragColor.rgb, uG211RimTo, g211Far); // 地圖邊淡成天邊在那裡的顏色（odin-sky.mjs farTones）`],
   ]);
   return v && f ? { vs: v, fs: f } : null;
 }
