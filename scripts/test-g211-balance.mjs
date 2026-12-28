@@ -25,6 +25,15 @@ const crowd = (from, to) => [[from, (b, t) => b.mobs(20, t)], [to, (b, t) => b.m
 const quickly = [0, (b, t) => { for (let i = 8; i > 0; i--) b.seen(F, t - i * F); }]; // 載圖時看到連續幾格 60（odin-balance-feed.mjs look）
 
 const RULES = {
+  async 抬頭低頭來回(mod) { // 抬頭要第 3 級才順、低頭都順，每 20 秒換一次：試升沒撐滿 1 分鐘就又慢＝失敗，越等越久；以前撐 10～30 秒不算失敗、撐 30 秒還算成功，每分鐘升降一次
+    const r = run(mod, { cost: (level, t) => (Math.floor(t / 20000) % 2 && level < 3 ? 30 : F), seconds: 600 }), ups = r.log.filter(x => x.why === 'try').map(x => x.at);
+    assert.deepEqual(ups.slice(1).map((x, i) => Math.round((x - ups[i]) / 60000)), [2, 4], `${ups}`); assert.ok(r.log.every((x, i) => x.why !== 'slow' || !r.log[i - 1] || r.log[i - 1].why === 'slow'), '試升後又慢一律記成失敗');
+  },
+  async 剛降完不試升(mod) { // 150040 12/28 10:02 剛降 5 秒就升回去、09:42 隔 28 秒：間隔以前只從上次試升算起，很久沒試過的手機一降完就升，畫面來回變
+    for (const at of [20000, 200000]) { const r = run(mod, { cost: (level, t) => (t >= at && t < at + 1500 ? 30 : F), seconds: at / 1000 + 90 }), down = r.log.filter(x => x.why === 'slow').at(-1), up = r.log.find(x => x.why === 'try');
+      assert.ok(down && up, '降過、之後也升得回來'); assert.ok(up.at - down.at >= 60000 && up.at - down.at < 66000, `降完要滿 1 分鐘才試升，實際 ${up.at - down.at}`); assert.ok(full(r.b)); }
+    const r = run(mod, { cost: (level, t) => (t > 200000 && t < 330000 && level < 2 && t % 40000 < 20000 ? 30 : F), seconds: 340 }); for (const [i, x] of r.log.entries()) if (x.why === 'try' && i && ['slow', 'retry'].includes(r.log[i - 1].why)) assert.ok(x.at - r.log[i - 1].at >= 60000, `降了 ${x.at - r.log[i - 1].at} 毫秒就升`);
+  },
   async 平常不動(mod) {
     let moved = false; const r = run(mod, { cost: (_, t) => jitter(t), seconds: 600, each: b => { moved ||= !full(b); }, events: [[1000, (b, t) => b.mobs(8, t)], [60000, (b, t) => b.mobs(11, t)]] });
     assert.deepEqual([r.log, moved, r.b.effects()], [[], false, 140], '十分鐘、5～11 隻怪、偶爾掉一格：一直是原樣'); for (const ms of [1000 / 120, F, 1000 / 30]) assert.deepEqual(run(mod, { cost: (_, t) => ms + Math.sin(t) * 0.8, seconds: 120 }).log, [], `穩定 ${ms.toFixed(1)} 毫秒不算慢`);
@@ -46,10 +55,10 @@ const RULES = {
   async 撐不住的30不是鎖(mod) { // 看過這支手機跑得到 60：一路 33.3 是畫面太重
     const r = run(mod, { cost: level => (level >= 3 ? F : 1000 / 30), seconds: 300, events: [quickly] }); assert.equal(r.b.level, 3, '停在跑得到 60 的那級'); assert.ok(r.log.find(x => x.level === 3).at < 8000); assert.ok(r.log.filter(x => x.why === 'try').length <= 3, '試升失敗越等越久');
     assert.deepEqual(run(mod, { cost: () => 1000 / 30, seconds: 300 }).log, [], '沒看過它跑快：當成鎖 30，不動');
-    const low = run(mod, { cost: (_, t) => (t < 60000 ? F : 1000 / 30), seconds: 420 }); assert.ok(low.levels.includes(LAST), '中途開低電量模式：分不出來，先收'); assert.ok(full(low.b) && low.log.at(-1).at < 60000 + 240000, '收到最低還是 30：認出是鎖，自己升回原樣'); assert.ok(!low.whys.includes('retry'));
+    const low = run(mod, { cost: (_, t) => (t < 60000 ? F : 1000 / 30), seconds: 420 }); assert.ok(low.levels.includes(LAST), '中途開低電量模式：分不出來，先收'); assert.ok(full(low.b) && low.log.at(-1).at < 60000 + 270000, '收到最低還是 30：認出是鎖，自己升回原樣'); assert.ok(!low.whys.includes('retry'));
   },
   async 試升要一樣穩(mod) { // 第 0 級四成的格掉格（平均 23 毫秒，沒有過「慢」的線）、第 1 級很順：不准升上去就賴著
-    let i = 0; const r = run(mod, { cost: (level, t) => (t < 2000 ? 30 : level > 0 ? F : i++ % 5 < 2 ? 2 * F : F), seconds: 700 }), tries = r.log.filter(x => x.why === 'try' && x.level === 0);
+    let i = 0; const r = run(mod, { cost: (level, t) => (t < 2000 ? 30 : level > 0 ? F : i++ % 5 < 2 ? 2 * F : F), seconds: 710 }), tries = r.log.filter(x => x.why === 'try' && x.level === 0);
     assert.ok(tries.length >= 2 && tries.length <= 4, `${tries.length}`); for (const x of tries) { const next = r.log.find(y => y.at > x.at); assert.deepEqual([next?.why, next?.level], ['retry', 1]); assert.ok(next.at - x.at > 9000 && next.at - x.at < 11500, `${next.at - x.at}`); } assert.equal(r.b.level, 1);
   },
   async 掉到一格也要降(mod) {
@@ -118,6 +127,9 @@ const RULES = {
 for (const [name, rule] of Object.entries(RULES)) void test(name, { timeout: 60000 }, async () => rule(await load()));
 
 const BAD = [
+  ['降完不重新計時', "if (why === 'slow') triedAt = now;", 'if (failed) triedAt = now;', '剛降完不試升'],
+  ['撐過 10 秒就不算失敗', "trial && trial.from > level; trial = null;", "trial && !trial.held && trial.from > level; trial = null;", '抬頭低頭來回'],
+  ['半分鐘就算成功', 'proveMs: 60000', 'proveMs: 10000', '抬頭低頭來回'],
   ['拿最近表現當標準', '? B.locked : B.fast;', '? B.locked : Math.max(B.fast, [...times].sort((x, y) => x - y)[times.length >> 2]);', '一路穩定慢'],
   ['沒有 40 毫秒底線', ' || weary) {', ') {', '底線'],
   ['30 格算慢', '? B.locked : B.fast;', '? B.fast : B.fast;', '平常不動'],
@@ -147,7 +159,7 @@ const BAD = [
   ['試升失敗不加倍', 'wait = Math.min(wait + 1, B.tryMs.length - 1);', '', '持續吃力不震盪'],
   ['試升失敗一次退回', "set(level + n, failed ? 'retry' : why, now);", "set(level + (failed ? 2 : n), failed ? 'retry' : why, now);", '使用者那支手機'],
   ['成功後等待不還原', 'trial = null; wait = 0; }', 'trial = null; }', '等待還原'],
-  ['升不等一分鐘', '|| now - triedAt < B.tryMs[wait]) return;', ') return;', '升要一分鐘一次'],
+  ['升不等一分鐘', '|| now - triedAt < B.tryMs[wait]) return;', ') return;', '剛降完不試升'],
   ['還在淡就說沒在收', 'Object.values(eased).every(v => v === 1)', 'level === 0', '忙完回到原樣'],
   ['升不等穩定', 'if (now - calmFrom >= B.calmMs && slow.length <= frames.length * B.calmShare) calm(now);', 'calm(now);', '忙完回到原樣'],
   ['忙完不還', 'if (to < level) {', 'if (false) {', '忙完回到原樣'],
@@ -177,7 +189,7 @@ void test('等待還原', { timeout: 60000 }, async () => RULES.等待還原(awa
 RULES.使用者那支手機 = async mod => { // 12/23 15:36 iPhone（390×844、3 倍）世界樹抬頭的升降紀錄：滿畫質平均 28～34 毫秒、第 1～2 級 19～20；最後那幾秒每一級都慢，2.8 秒內 0→2→3→4（日記併成一筆「0→4」）
   let acc = 0; const mix = avg => (acc += (avg - F) / F, acc >= 1 ? (acc -= 1, 2 * F) : F), at = [[6400, 20], [7600, 28.4], [13400, 18.7], [19800, 20], [20800, 34.2], [23200, 19], [24400, 28.4], [28600, 18.4], [29200, 20.2], [36000, 19], [41200, 28]];
   const r = run(mod, { cost: (_, t) => mix((at.find(x => t < x[0]) ?? [0, 20])[1]), seconds: 60, events: [[0, (b, t) => b.show('load', true, t)], [24200, (b, t) => b.show('load', false, t)]] });
-  assert.deepEqual([r.whys, r.levels], [['slow', 'try', 'retry', 'slow', 'back', 'retry', 'slow'], [1, 0, 1, 2, 0, 1, 2]], '一次一級，那 5 秒的慢不會一路滑到底'); assert.ok(r.log[6].at - r.log[5].at >= 3000);
+  assert.deepEqual([r.whys, r.levels], [['slow', 'slow', 'slow', 'back', 'retry', 'slow'], [1, 2, 3, 0, 1, 2]], '一次一級，那 5 秒的慢不會一路滑到底；載完一次還'); assert.ok(r.log[5].at - r.log[4].at >= 3000);
 };
 void test('使用者那支手機', { timeout: 60000 }, async () => RULES.使用者那支手機(await load()));
 RULES.底線 = async mod => { const r = run(mod, { cost: (_, t) => (Math.floor(t / 45) % 12 === 0 ? 110 : 34), seconds: 30 }); assert.ok(r.b.level > 0, '九成是 33.3、但平均超過 40：還是慢'); };
