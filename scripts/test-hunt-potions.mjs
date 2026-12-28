@@ -61,6 +61,12 @@ function checkModel(m) {
 }
 test('settings round trip, prices at 66/67/99, no Zeny', () => checkModel(model));
 
+test('blue: the rate of this character as Native pushes it; none pushed = in general', () => {
+  const says = (blue) => model.potionCopy({ price: [0, 0, 0], until: [0, 0], red: 100, ...(blue ? { blue } : {}) }, all, 0, NOW).blueEffect;
+  assert.deepEqual([201, 250, 299, 300].map((blue) => says(blue).match(/變 ([\d.]+) 倍/)[1]), ['2.01', '2.5', '2.99', '3']);
+  assert.equal(says(), '魔力恢復變快，智力越高越快（2～3 倍）');
+});
+
 test('mutants of the model are caught', async () => {
   const url = new URL('../ops/ro-stack/dashboard/hunt-settings-model.mjs', import.meta.url);
   checkModel(model);
@@ -101,8 +107,8 @@ test('the page: old until Native pushes the potions, new from that push on, back
   assert.match(root.innerHTML, /藥水使用順序/); assert.match(root.innerHTML, /輔助藥水/); assert.match(root.innerHTML, />補給</); assert.doesNotMatch(root.innerHTML, /勇敢藥水/);
   push({ price: [0, 0, 0], until: [0, 0], red: 100 });
   assert.match(root.innerHTML, /免費・喝不完/); assert.doesNotMatch(root.innerHTML, /這瓶還剩/);
-  push({ price: [660, 330, 330], until: [0, 0], red: 64 });
-  for (const text of ['藥水・永遠帶在身上', '勇敢藥水', '紅色藥水', '藍色藥水', '每 30 分鐘 660 Zeny・每小時 1,320', '這瓶還剩 <span data-potion-left>64', '>存倉<']) assert.ok(root.innerHTML.includes(text), text);
+  push({ price: [660, 330, 330], until: [0, 0], red: 64, blue: 250 });
+  for (const text of ['魔力恢復變 2.5 倍，智力越高越快', '藥水・永遠帶在身上', '勇敢藥水', '紅色藥水', '藍色藥水', '每 30 分鐘 660 Zeny・每小時 1,320', '這瓶還剩 <span data-potion-left>64', '>存倉<']) assert.ok(root.innerHTML.includes(text), text);
   assert.doesNotMatch(root.innerHTML, /藥水使用順序|輔助藥水/);
   // A click on a switch and 儲存 sends the new block.
   const act = (type, target) => { const event = new Event(type); Object.defineProperty(event, 'target', { value: target }); root.dispatchEvent(event); };

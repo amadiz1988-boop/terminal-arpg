@@ -4,6 +4,126 @@
   "updatedAt": "2026-09-16",
   "entries": [
     {
+      "itemId": 1264,
+      "aegisName": "Various_Jur",
+      "enName": "Specialty Jur",
+      "type": "Weapon",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 4,
+      "equipLocations": [
+        "Both_Hand"
+      ],
+      "equipMask": 34,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:4477"
+        }
+      ]
+    },
+    {
+      "itemId": 2477,
+      "aegisName": "Sabah_Shoes",
+      "enName": "Sapha Shoes",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 1,
+      "equipLocations": [
+        "Shoes"
+      ],
+      "equipMask": 64,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:30580"
+        }
+      ]
+    },
+    {
+      "itemId": 2577,
+      "aegisName": "Sabah_Hood",
+      "enName": "Sapha Hood",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Garment"
+      ],
+      "equipMask": 4,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:32912"
+        }
+      ]
+    },
+    {
+      "itemId": 2886,
+      "aegisName": "Sabah_Ring",
+      "enName": "Sapha Ring",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 0,
+      "equipLocations": [
+        "Both_Accessory"
+      ],
+      "equipMask": 136,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:38918"
+        }
+      ]
+    },
+    {
+      "itemId": 15038,
+      "aegisName": "Sabah_Cloth",
+      "enName": "Sapha's Cloth",
+      "type": "Armor",
+      "category": "equipment",
+      "equipment": true,
+      "stackable": false,
+      "consumable": false,
+      "slots": 1,
+      "equipLocations": [
+        "Armor"
+      ],
+      "equipMask": 16,
+      "translationStatus": "english-fallback",
+      "assetStatus": "missing",
+      "provenance": [
+        {
+          "tier": 2,
+          "sourceType": "rathena",
+          "sourcePath": "db/re/item_db_equip.yml:69380"
+        }
+      ]
+    },
+    {
       "itemId": 1102,
       "aegisName": "Sword_",
       "internalName": "Sword_",

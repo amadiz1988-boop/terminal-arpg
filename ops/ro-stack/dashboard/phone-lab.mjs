@@ -44,7 +44,8 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 
   // 光影包（odin-gfx-glsl.mjs worldOn）：載圖時就決定頂點表長相、哪些面合併
   bakerain: { scene: SETUP.rain, reload: BAKE }, bakedusk: { scene: { map: HUB, weather: 'clear', hour: 17.42, look: true }, reload: BAKE }, bakemobs: { scene: SETUP.mobs, reload: BAKE },
   // 手機變熱（12/25）：乾玻璃時場景直接畫在畫面上（odin-glass.mjs PLANS dry；畫布帶不帶深度是開頁時定的）。heat 再加地圖三刀
-  dry: { scene: SETUP.mobs, reload: DRY }, heat: { scene: SETUP.mobs, reload: DRY, use: fresh => knives(fresh, fresh, fresh) },
+  dry: { scene: SETUP.mobs, reload: DRY }, wet: { scene: SETUP.rain, reload: DRY }, // wet（12/29）：下雨的城裡，濕玻璃也直接畫
+  heat: { scene: SETUP.mobs, reload: DRY, use: fresh => knives(fresh, fresh, fresh) },
   look: { scene: { map: TOWN, weather: 'clear', hour: 15, herd: 6, cast: true }, reload: LOOK }, // 城鎮質感（odin-gfx-look.mjs）：普隆德拉噴水池，旁邊幾個人、一直放技能；舊＝同一張圖不加城鎮質感（光影包、高清貼圖兩邊都開）
   // 會生活的城鎮整套新舊（odin-town-life.mjs）：進場就決定用哪一套，所以也是重新載入。舊＝?life=old 大家站著；新＝照劇本走。伺服器時刻固定，每次載到的是同一刻、同一批人
   town: { scene: { map: HUB, weather: 'clear', hour: 15 }, reload: LIFE, spot: [200, 182], at: Date.UTC(2026, 11, 25, 8, 46) },

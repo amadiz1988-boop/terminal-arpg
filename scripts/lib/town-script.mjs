@@ -48,8 +48,8 @@ export const HABIT = Object.freeze({ stay: { friend: [30, 85], shop: [15, 40], s
 const NIGHT = h => h >= 22 || h < 5;
 
 // seats：[x, y, 地點]；nodes：k＝door 門／gate 城門／friend 站著的人旁邊／shop 辦事／sight 看東西／meet 約見面／home 自己的老位子；cast：[{ ms, kind, gait, beat, hop }]；ok(x, y)：站得住（或正在走進門）；cost(x, y)：找路的價錢
-// homes：每一位從哪個位子開始一天（有門的城＝門）；own：自己的老位子（沒有的 -1）；weight：每個位子多常有人去；anchors：[{ who, s 位子, t0 幾時前要到, early 最多早到多久, stay 待多久, meet 第幾場約會, must 一定要到 }]；wet：排雨天那一份；soon：多久內去過的地方很少再去；patience：試幾次赴不了就算了；idle：在外面沒事做最多多站多久（死巷要等三分鐘才走得回去）
-export function writeScript({ seats, nodes, cast, ok, cost, box, T, homes, own = homes.map(() => -1), weight = seats.map(() => 1), anchors = [], phases = null, seed = 1, wet = false, soon = 2400000, idle = 60000, patience = 25, day = 7200000, log = () => {} }) {
+// homes：每一位從哪個位子開始一天（有門的城＝門）；own：自己的老位子（沒有的 -1）；weight：每個位子多常有人去；anchors：[{ who, s 位子, t0 幾時前要到, early 最多早到多久, stay 待多久, meet 第幾場約會, must 一定要到 }]；wet：排雨天那一份；soon：多久內去過的地方很少再去；patience：試幾次赴不了就算了；idle：在外面沒事做最多多站多久（死巷要等三分鐘才走得回去）；ease：閒著的時間（看東西、老位子）幾倍，找人聊天跟著短一點，玩家才找得到有空的人
+export function writeScript({ seats, nodes, cast, ok, cost, box, T, homes, own = homes.map(() => -1), weight = seats.map(() => 1), anchors = [], phases = null, seed = 1, wet = false, soon = 2400000, idle = 60000, patience = 25, ease = 1, day = 7200000, log = () => {} }) {
   const R = mulberry(seed), among = (a, b) => a + R() * (b - a), any = L => L[Math.floor(R() * L.length)], draw = (L, f) => { const W = L.map(f); let r = R() * W.reduce((a, b) => a + b, 0); return L[W.findIndex(v => (r -= v) < 0)] ?? -1; }, [BX, BY, BW, BH] = box, ticks = T / TICK, up = v => Math.ceil(v / 250) * 250, S = seats.length;
   const kind = seats.map(v => nodes[v[2]].k), into = seats.map(([x, y, n]) => (nodes[n].in ? [x + nodes[n].in[0], y + nodes[n].in[1]] : null)), pace = cast.map(c => Math.round(c.ms * (wet ? PLAN.wet : 1))), doors = kind.flatMap((k, s) => (k === 'door' ? [s] : [])), town = doors.length > 0;
   // ---- 誰在哪：每一刻、每 16 格見方一串
@@ -117,12 +117,12 @@ export function writeScript({ seats, nodes, cast, ok, cost, box, T, homes, own =
         if (left < 60000) { undo(1 + Math.floor(R() * 3), aim); continue; }
       }
       const hour = (t % day + day) % day / day * 24, night = NIGHT(hour), must = town && since > HABIT.outing && !inside && left > 200000; let done = false;
-      const want = { door: town && (inside || must || since > (wet ? 90000 : 200000)) ? (kind[here.s] === 'gate' ? 4 : inside ? 0.05 : 1) * mind.door * (wet ? 3 : 1) * (night ? 2.5 : 1) : 0, friend: must ? 0 : mind.friend * (wet ? 0.5 : 1) * (night ? 0.5 : 1), shop: must ? 0 : mind.shop, sight: must ? 0 : mind.sight * (wet ? 0.15 : 1), home: must || own[who] < 0 ? 0 : mind.home * (wet ? 0.3 : 1) }, sum = Object.values(want).reduce((a, b) => a + b, 0);
+      const want = { door: town && (inside || must || since > (wet ? 90000 : 200000)) ? (kind[here.s] === 'gate' ? 4 : inside ? 0.05 : 1) * mind.door * (wet ? 3 : 1) * (night ? 2.5 : 1) : 0, friend: must ? 0 : mind.friend * (wet ? 0.5 : 1) * (night ? 0.5 : 1), shop: must ? 0 : mind.shop, sight: must ? 0 : mind.sight * ease * (wet ? 0.15 : 1), home: must || own[who] < 0 ? 0 : mind.home * ease * (wet ? 0.3 : 1) }, sum = Object.values(want).reduce((a, b) => a + b, 0);
       const lately = new Set(stays.flatMap(v => (t - v.b < soon ? [seats[v.s][2]] : []))); // 剛去過的地方很少再去
       for (let k = 0; k < 26 && !done; k++) {
         let r = R() * sum, what = 'sight'; for (const [n, v] of Object.entries(want)) if ((r -= v) < 0) { what = n; break; }
         const L0 = what === 'home' ? [own[who]] : around(here.s, what); if (!L0.length) continue; const to = what === 'home' || what === 'door' ? any(L0) : draw(L0, v => weight[v] * (lately.has(seats[v][2]) ? 0.06 : 1)); if (to < 0 || to === here.s || pairs.has(here.s * S + to) || (left < 300000 && apart(to, aim.s) > apart(here.s, aim.s) + 8) || /* 快要赴約了：只做順路的事 */ (what === 'home' && t - been(to) < 600000)) continue;
-        const [s0, s1] = HABIT.stay[what], stay = up(among(s0, s1) * 1000 * (what === 'door' ? (night ? 1.6 : 1) : mind.slow)); if (t + eta(who, here.s, to) + stay + eta(who, to, aim.s) > aim.t0) continue;
+        const [s0, s1] = HABIT.stay[what], stay = up(among(s0, s1) * 1000 * (what === 'door' ? (night ? 1.6 : 1) : mind.slow) * (what === 'sight' || what === 'home' ? ease : what === 'friend' ? 1 / ease : 1)); if (t + eta(who, here.s, to) + stay + eta(who, to, aim.s) > aim.t0) continue;
         const got = fit(to, () => (inside ? [0, 4000, 9000, 16000, 28000] : [0, 750, 1750, 3500, 6000]).map(v => t + v), must ? 60 : 9); if (!got) continue;
         const a = got[1] + lasts(got[0].p.len, pace[who]), b = up(a + stay); if (town && (what === 'door' ? b : b + toDoor[to] * pace[who] + 60000) - (inside ? got[1] : leave()) > HABIT.gap) continue; if (b + eta(who, to, aim.s) > aim.t0 || !waits(to, a, b)) continue;
         push(to, got[0], got[1], a, b); done = true;

@@ -170,8 +170,8 @@ test('every visit of the flight flies the same path', { timeout: 120000 }, async
   const { flights: [, first, ...rest] } = await run(); assert.ok(new Set(first.map(x => x.toFixed(2))).size > 30, '鏡頭真的在走'); assert.equal(rest.length, 3); // 第一趟是先走一遍載素材
   for (const f of rest) { assert.equal(f.length, first.length); f.forEach((v, i) => assert.ok(Math.abs(v - first[i]) < 1e-3, `第 ${i} 格 ${v} ${first[i]}`)); }
 });
-void test('?ab=dry|heat: the canvas is made with or without depth when the page opens, so the page reloads itself; heat also turns the three map knives, and glass that did not switch is not compared', { timeout: 600000 }, async () => {
-  for (const [name, on] of [['dry', '000'], ['heat', '111']]) {
+void test('?ab=dry|wet|heat: the canvas is made with or without depth when the page opens, so the page reloads itself; heat also turns the three map knives, and glass that did not switch is not compared', { timeout: 600000 }, async () => {
+  for (const [name, on] of [['dry', '000'], ['wet', '000'], ['heat', '111']]) {
     let search = `?ab=${name}`, r = null; const seen = [], maps = [], sent = []; for (let i = 0; i < 7 && !r?.lab.done; i++) { r = await run({ search: i ? search : `?ab=${name}&auto=1`, gpu: /glass=dry/.test(search) ? 5 : 6, login: true }); assert.equal(r.lab.error, null); if (r.rows.length || r.lab.moved) maps.push(r.maps.at(-1)); sent.push(...r.asked.filter(a => a[0].startsWith('/api/'))); if (r.lab.moved) { search = r.lab.moved; seen.push(new URLSearchParams(search).get('glass')); } }
     assert.deepEqual(seen, ['old', 'dry', 'dry', 'old'], name); assert.deepEqual(maps.filter(Boolean).slice(-4), ['000', on, on, '000'], name); assert.equal(r.lab.done.line, `L2|01234567|1170x2097|1|${name}-old:8/2|${name}-new:7/2`); assert.equal(sent.length, 1); assert.deepEqual(decode(r.lab.done.line).rows.map(x => x.id), [`${name}-old`, `${name}-new`]);
   }
