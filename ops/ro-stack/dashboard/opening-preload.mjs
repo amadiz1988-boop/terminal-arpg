@@ -113,10 +113,10 @@ async function mapPart({ map, tex, water, sea, fetch }) {
     const [pack, ocean, response] = await Promise.all([tex(map, { fetch }).catch(() => []), sea(map).catch(() => []), fetch(`${RBL}prefetch/${encodeURIComponent(map)}.json`)]);
     // Legacy's own order: the three map files before anything else (Loaders/MapLoader.js:229 rsw, :175 gat, :188 gnd), the rest as listed.
     const rank = path => ['.rsw', '.gat', '.gnd'].findIndex(ext => path.toLowerCase().endsWith(ext)) >>> 0;
-    const listed = response.ok ? await response.json() : null; if (pack.length && listed?.files) listed.files = listed.files.filter(([path]) => !PACKED.test(path)); if (ocean.length && listed?.files) listed.files = listed.files.filter(([path]) => !WATER_JPG.test(path));
-    const wet = listed?.files ? await water(listed.files).catch(() => null) : null; if (wet) listed.files = listed.files.filter(([path]) => !WATER_JPG.test(path));
+    const listed = response.ok ? await response.json() : null; if (pack.length && listed?.files) listed.files = listed.files.filter(([path]) => !PACKED.test(path));
+    const wet = listed?.files && !ocean.length ? await water(listed.files).catch(() => null) : null, seas = wet ? [wet] : ocean; if (seas.length && listed?.files) listed.files = listed.files.filter(([path]) => !WATER_JPG.test(path)); // 有自己的水（海面、原廠水的包）：原廠那 32 張小圖不抓
     if (listed?.schema === LIST_SCHEMA) for (const [path, bytes] of listed.files.toSorted((a, b) => rank(a[0]) - rank(b[0]))) if (Number.isSafeInteger(bytes) && bytes >= 0) add(RBL + path, bytes);
-    for (const file of wet ? [...pack, wet] : [...pack, ...ocean]) add(file.url, file.bytes);
+    for (const file of [...pack, ...seas]) add(file.url, file.bytes);
   } catch { /* a tree deployed before the lists: the first open loads the map, as before */ }
   return found;
 }
