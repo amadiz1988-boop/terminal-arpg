@@ -3125,6 +3125,18 @@
     "kind": "前端需要"
   },
   {
+    "path": "odin-fresh.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-fresh-glsl.mjs",
+    "kind": "前端需要"
+  },
+  {
+    "path": "odin-fresh-mesh.mjs",
+    "kind": "前端需要"
+  },
+  {
     "path": "odin-gfx-rain-old.mjs",
     "kind": "前端需要"
   },

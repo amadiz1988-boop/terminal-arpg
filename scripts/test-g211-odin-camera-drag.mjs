@@ -616,7 +616,7 @@ const MUTANTS = {
   tiltPastLegacysLowest: [mutate(LOOK, 'const bound = p => Math.min(LOOK.down, ', 'const bound = p => Math.min(270, '), vertical],
   tiltUnbounded: [mutate(LOOK, 'Math.max(upLimit(aspect()), p)); //', 'Math.max(60, p)); //'), vertical],
   lensKept: [mutate(LOOK, 'if (!owned) project(LOOK.lens); ', ''), vertical],
-  selects: [mutate(CSS, 'html.odin-fs #game .combat-window.odin-eye-full > #log { user-select: none; -webkit-user-select: none; }', ''), mouseTwice],
+  selects: [mutate(CSS, 'html { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }', ''), mouseTwice],
   ctrlShell: [mutate(STAGE, 'KEYS.CTRL = false;', ''), straighten],
   widthZero: [mutate(STAGE, 'lookScreen.width = Renderer.width;', 'lookScreen.width = 0;'), turns],
   rotateEveryMove: [mutate(STAGE, 'if (!Camera.action.active) Camera.rotate(true);', 'Camera.rotate(true);'), turns],

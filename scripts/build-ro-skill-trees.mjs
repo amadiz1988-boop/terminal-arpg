@@ -111,6 +111,7 @@ const skillDatabase = new Map(
         range: Number.isFinite(Number(skill.Range)) ? Number(skill.Range) : 0,
         splash: skill.DamageFlags?.Splash === true,
         noDamage: skill.DamageFlags?.NoDamage === true,
+        splashArea: skill.SplashArea !== undefined,
         quest: skill.Flags?.IsQuest === true,
         resources: {
           spCostByLevel: costByLevel(requires.SpCost, maxLevel),
@@ -124,7 +125,10 @@ const skillDatabase = new Map(
   }),
 );
 
+// Ground skills a hunt may cast; Native persistent_agent_hunt_ground_skill holds the same list.
+const groundAttacks = new Set(['MG_THUNDERSTORM', 'AC_SHOWER', 'WZ_METEOR', 'WZ_VERMILION', 'WZ_STORMGUST', 'WZ_HEAVENDRIVE', 'NJ_RAIGEKISAI']);
 function automationMode(handle, description, metadata) {
+  if (groundAttacks.has(handle)) return 'attackGround';
   if (metadata.targetType === 'Attack') return 'attack';
   if (
     metadata.targetType === 'Self' &&
@@ -198,6 +202,7 @@ for (const line of (
       range: metadata.range,
       automationMode: automationMode(handle, description, metadata),
       automationStatus: selfBuffStatuses.get(handle) ?? null,
+      ...(groundAttacks.has(handle) || (metadata.splashArea && !metadata.noDamage && ['Attack', 'Self'].includes(metadata.targetType)) ? { area: true } : {}),
       quest: metadata.quest === true,
       resources: metadata.resources ?? {
         spCostByLevel: [],
