@@ -131,10 +131,10 @@ const FRAGMENT = [
   '  if (near < 6.5 && vM.y > 0.0) { dw = max(min(off, near + 0.5) + 0.45, 0.0); if (near < 0.8 || (max(vR.x, vR.y) > 0.02 && near * vR.z < 7.0)) {', // 小浪的時候只有貼牆那一圈要算
   '    vec3 gz = textureLod(uGust, xz * 0.115, max(vM.z - 2.1, 0.0)).rgb; float c = vW.x + LAP_EARLY, x = fract(c);',
   '    vec4 t = textureLod(uLut, vec2(near * (0.68 + 0.64 * gz.b) * vR.z * 0.12305 + 0.0078, x * 0.9844 + 0.0078), 0.0) * vR.xyxy * vec4(vec2(0.80 + 1.25 * gz.r), 1.0, 1.0); milk = min(t.b + t.a, 1.0);',
-  // 彈回去的那道水脊：大浪才有，從牆邊往外走（一秒兩格），前坡暗、脊頂亮，頂上碎著一點白
-  '    float ru = (near - 8.6 * x + 0.1 - (gz.r - 0.5) * 1.1) * 1.55, re = max(1.0 - ru * ru, 0.0); s -= vC.zw * (0.3 * vR.w * ru * re); lapB = 0.30 * vR.w * (re * re - max(1.0 - 2.5 * (ru - 1.25) * (ru - 1.25), 0.0));',
+  // 彈回去的那道水脊：大浪才有，從牆邊往外走（一秒兩格），一段一段、彎彎的，兩側平滑收掉（不能有一條線）；脊上是攪白的水（青綠，不是蓋一層白紗），前坡微暗，頂上碎著幾點白
+  '    float ru = (near - 8.6 * x + 0.1 - (gz.r - 0.5) * 2.4) * 1.15, re = max(1.0 - ru * ru, 0.0); re *= re * vR.w * clamp(1.9 * gz.g - 0.25, 0.0, 1.0); s -= vC.zw * (0.42 * ru * re); lapB = re * (0.16 - 0.34 * ru); milk = min(milk + 0.42 * re, 1.0);',
   // 小浪一下一下舔著牆：一波兩下，每一下散的樣子都不同
-  '    float sw = hump(2.0 * c + 0.40).x * abs(fract(gz.g + floor(2.0 * c + 0.90) * 0.618034) * 2.0 - 1.0), C = max(max(t.r, t.g), clamp(1.0 - near / (0.10 + 0.62 * sw), 0.0, 1.0) * (0.14 + 0.62 * sw)); C = max(C, vR.w * re * (0.10 + 0.60 * gz.g)) - 0.05; if (C > 0.0) {',
+  '    float sw = hump(2.0 * c + 0.40).x * abs(fract(gz.g + floor(2.0 * c + 0.90) * 0.618034) * 2.0 - 1.0), C = max(max(t.r, t.g), clamp(1.0 - near / (0.10 + 0.62 * sw), 0.0, 1.0) * (0.14 + 0.62 * sw)); C = max(C, 0.40 * re * re) - 0.05; if (C > 0.0) {',
   `      vec2 q = (xz - vW.yz + (gz.rg - 0.5) * 0.12) * 0.25 + uLevel.w * vec2(${turns(-83)}, ${turns(61)}), f = textureLod(uFoam, q, vM.z).ra; vec2 dv = (V.xz - 0.5 * uSunD.xz) * 0.014; float e1 = textureLod(uFoam, q + dv, vM.z + 1.9).r, e2 = textureLod(uFoam, q - dv, vM.z + 1.9).r, e = 0.5 * (e1 + e2) - 0.5, m = textureLod(uMarble, q * 1.5 + 0.13, vM.z + 0.6).a;`,
   // 三層疊起來，C 還剩幾成：厚的（一團團、先從低的地方破洞）、蕾絲（越往外越細碎，加幾顆濺出去的小點）、乳白（水裡的氣泡，沒有邊）
   '      float a = clamp(C * 1.75 - 0.60 + e * 0.95 + (f.x - 0.5) * 0.5, 0.0, 1.0), lace = max(clamp(m * 1.54 + (f.x - 0.5) * 0.5 - 0.92 + C * 1.25, 0.0, 1.0) * min(C * 5.0, 1.0) * (0.5 + 0.5 * f.y), clamp(f.y * 9.0 - 8.1, 0.0, 1.0) * clamp(C * 1.76 - 0.08, 0.0, 0.8)); lapF = 1.0 - (1.0 - a * a * (3.0 - 2.0 * a) * (0.8 + 0.2 * f.y)) * (1.0 - lace * 0.8) * (1.0 - min(C * 1.7, 1.0) * (0.14 + 0.30 * gz.g + 0.14 * f.y)); lapT = 0.24 * (f.y - 0.5) + 1.05 * (gz.g - 0.5) + clamp((f.x - 0.5 - e) * 1.4, -0.55, 0.5) + clamp((e1 - e2) * 2.2, -0.65, 0.45) + 0.36 * clamp(C - 0.6, 0.0, 1.0); }', // lapT：明暗。團塊背著鏡頭、朝著光的那一側亮，朝鏡頭的那一側暗（糊過的那張圖，前後兩點相減）
