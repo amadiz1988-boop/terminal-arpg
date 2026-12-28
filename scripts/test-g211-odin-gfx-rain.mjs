@@ -580,7 +580,7 @@ void test('odin-gfx-rain R4: 水窪遮罩——水位 0 沒有；水位漲，淹
   assert.ok(A[0] < 0.002 && A.at(-1) > 0.13 && A.at(-1) < 0.22, `few dots at first, ~17% when full ${A.map(x => x.toFixed(3)).join(",")}`);
   assert.equal(PUDDLE_GLSL, 'float g211Pud(float n, float pool) { if (pool <= 0.0) return 0.0; float th = 1.0000 + -0.3600 * min(1.0, pool); return smoothstep(th, th + 0.1200, n) * min(1.0, pool * 4.0); }');
   assert.deepEqual({ ...PUDDLE_LEVEL }, { dry: 1, full: 0.64, edge: 0.12 });
-  assert.ok(RAIN_VS.includes(PUDDLE_GLSL) && RAIN_VS.includes(`land * ${PUDDLE_UV}, 0.0).g, uWet)`), 'rain splashes use the same puddle mask (G channel)');
+  assert.ok(RAIN_VS.includes(PUDDLE_GLSL) && RAIN_VS.includes(`land * ${PUDDLE_UV}, 0.0).g - S.y, uWet)`), 'rain splashes use the same puddle mask (G channel)');
 });
 
 void test('odin-gfx-rain R4 著色器: 毛毛雨（uLite 1）小環約少一半、沒有彈起水珠、雨絲短；水位低時起伏不夠高的地方沒有水窪雙環', { timeout: 120000 }, async () => {
@@ -788,8 +788,8 @@ void test('odin-gfx-glsl 雨 R4 水窪: 水位淹過起伏才是水；越斜看�
   assert.ok(!same(out[2], out[0]), `level 0.2 floods the highest bumps ${out[2]}`);
   assert.ok(out[3][2] / out[3][0] > out[0][2] / out[0][0] + 0.05, `puddle mirrors the (blue-grey) sky ${out[3]} vs ${out[0]}`);
   assert.ok(Y(out[4]) > Y(out[7]) + 0.05, `grazing view reflects more (Fresnel) ${out[4]} vs ${out[7]}`);
-  // 斜看（14.5 度以內）照 12/25 第一次重做的算式，一個數都沒動（中控：「夜裡草原現在那樣就很好，不要動」）：地面 ×0.32＋倒影 (天色 ×0.7×0.9＋0.03)×(0.45＋0.7×斜度³) 壓頂
-  for (const [i, eye] of [[4, flat], [7, low]]) { const fr = (1 + eye[1] / Math.hypot(59.5, eye[1])) ** 3, w = [0.38, 0.46, 0.6].map(x => (x * 0.63 + 0.03) * (0.45 + 0.7 * fr)), top = 1 + 0.3 * (w[0] + w[1] + w[2]); w.forEach((x, k) => assert.ok(Math.abs(out[i][k] - (out[0][k] * 0.32 + x / top)) <= 2 / 255, `slanted view unchanged ${out[i]}`)); }
+  // 斜看（14.5 度以內）：地面 ×0.32＋倒影 (天色 ×0.7×0.9＋0.03)×(底＋份量×斜度³) 壓頂。12/29 遷移（中控：像薄水面）：白天底 0.45→0.1、份量 0.7→0.95（腳邊透、遠處映天）、×(0.4＋1.2×雲)、少一點紅；夜裡底與份量照原本（中控：「夜裡草原現在那樣就很好，不要動」，puddleGive 的測試在 test-g211-odin-gfx-rain-fill.mjs）
+  for (const [i, eye] of [[4, flat], [7, low]]) { const fr = (1 + eye[1] / Math.hypot(59.5, eye[1])) ** 3, w = [0.38, 0.46, 0.6].map((x, k) => (x * 0.63 + 0.03) * (0.1 + 0.95 * fr) * 1.6 * [0.87, 1, 0.97][k]), top = 1 + 0.3 * (w[0] + w[1] + w[2]); w.forEach((x, k) => assert.ok(Math.abs(out[i][k] - (out[0][k] * 0.32 + x / top)) <= 2 / 255, `slanted view: clear at the feet, sky further out ${out[i]}`)); }
   assert.ok(Y(out[5]) < Y(out[3]) - 0.05, `night sky: dim reflection ${out[5]} vs ${out[3]}`);
   // 12/25 使用者：「水窪很醜」（夜裡一塊發亮的淡藍貼紙、邊緣一刀切）。水面的圈改成只有雨打出來的雙環（odin-gfx-rain.mjs）：以前地面每個像素再算兩層小圈，占水窪一半以上的錢
   assert.ok(Y(out[6]) < Y(out[0]) - 0.02 && Y(out[6]) < Y(out[3]), `the rim is only soaked (darker than the wet ground and than the water) ${out[6]}`);
