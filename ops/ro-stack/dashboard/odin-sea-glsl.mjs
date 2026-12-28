@@ -72,11 +72,11 @@ const VERTEX = [
   '#if GALE', '  { vec3 b = bigSea(p, gap, sh, op.r, vQ, vB); vL = b.yz; h += b.x; hn = h * uOpenK.z; vQ = (0.7 - vQ) * 0.159155; vB = (vB - uBrk) * 2.976 - 0.125; }', '#endif', '#if HERO', '  vH = heroD;', '#endif', // hn：浪尖透光、變綠看的是「在這片浪裡算多高」
   '#if SURF',
   // 拍岸浪的時鐘、離岸的方向（都平滑，內插就好）
-  '  if (r < 160.0) { vec2 gd = vec2(textureLod(uShore, u + vec2(uRect.z, 0.0), 0.0).g, textureLod(uShore, u + vec2(0.0, uRect.w), 0.0).g) - sh.g; vW = vec4(uLevel.w / uSurf.y + surfPhase(p), gd / max(length(gd), 0.004), surfRow(p));',
+  '  vW = vec4(uLevel.w / uSurf.y + surfPhase(p), 0.0, 0.0, surfRow(p)); if (r < 160.0) { vec2 gd = vec2(textureLod(uShore, u + vec2(uRect.z, 0.0), 0.0).g, textureLod(uShore, u + vec2(0.0, uRect.w), 0.0).g) - sh.g; vW.yz = gd / max(length(gd), 0.004);', // 時鐘每一點都要有：只有一邊有的那一圈，內插會從幾百跑到 0，遠處的岸邊變成一格一格的碎白點
   '    h *= mix(1.0, smoothstep(-1.0, 9.0, off) * 0.9 + 0.1, smoothstep(0.1, 0.5, sh.a)); surge = roll(sh, off); if (surge > 0.0) h += surf(vW.w, surge, off, vW.x).x; }',
   '#endif',
   // 拍牆的浪：離牆的方向（牆用離岸表，牆裡面的頂點也有方向；船用離硬東西那一格）、時鐘、哪一段
-  '  vN = vec4(0.0); vR = vec4(0.0, 0.0, 1.0, 0.0); vec2 away = vec2(0.0); if (near < 7.99) {',
+  '  vN = vec4(0.0); vR = vec4(0.0, 0.0, 1.0, 0.0); vec2 away = vec2(0.0);', '#if !SURF', '  vW = vec4(uLevel.w / uSurf.y + lapPhase(p), 0.0, 0.0, lapRow(p));', '#endif', '  if (near < 7.99) {',
   '    float wall = 1.0 - smoothstep(1.2, 3.0, off - near), open = 0.55 + 0.45 * op.r; vec2 e = uRect.zw; vec4 a = textureLod(uShore, u + vec2(e.x, 0.0), 0.0), b = textureLod(uShore, u - vec2(e.x, 0.0), 0.0), c = textureLod(uShore, u + vec2(0.0, e.y), 0.0), d = textureLod(uShore, u - vec2(0.0, e.y), 0.0); away = off < near + 2.5 ? vec2(a.g - b.g, c.g - d.g) : vec2(a.b - b.b, c.b - d.b); away /= max(length(away), 0.004);',
   '    vec2 q = p - away * clamp(off < near + 2.5 ? off : near, 0.0, 8.0);', '#if !SURF', '    vW = vec4(uLevel.w / uSurf.y + lapPhase(q), vec2(0.0), lapRow(q)); float x = fract(vW.x + LAP_EARLY); vW.yz = away * (0.75 * smoothstep(0.0, 2.6, near) * (smoothstep(0.04, 0.42, x) - smoothstep(0.42, 1.0, x)));', '#endif', // 時鐘看正對的那一段牆：浪頭才會和牆平行、從外往裡推。yz：水面的白沫跟著浪一進一退
   '    vec2 l = lap(near, vW.x, vW.w) * (wall * open); h += l.x; vN = vec4(away * l.y, l.x, open * (0.45 + 0.55 * wall)); away *= wall;',
@@ -122,8 +122,8 @@ const FRAGMENT = [
   'void main() {',
   '#if GALE', `  { vec3 lit = uSunC.rgb * max(uSunD.y, 0.0); ${TINT} }`, '#endif',
   '  vec3 E = uEye.xyz - vP; float d2 = dot(E, E), iD = inversesqrt(d2), D = d2 * iD * uPx.w; vec3 V = E * iD; vec2 xz = vP.xz;',
-  '  vec4 sh = vec4(1.0, 1.0, 1.0, 0.0); float off = 16.0; if (vM.y > 0.0) { sh = textureLod(uShore, xz * uRect.zw, 0.0); off = sh.g * 32.0 - 16.0; }', // 沒查表＝深、離岸遠、旁邊沒東西
-  '#if GALE', '  if (off < -0.7) discard;', '#endif', // 浪高時水面可能比碼頭高：陸地那一側不畫（也不能寫深度，不然會把碼頭上的人挖掉）
+  '  vec4 sh = vec4(1.0, 1.0, 1.0, 0.0); float off = 16.0, past = -1.0; if (vM.y > 0.0) { vec2 u = xz * uRect.zw; sh = textureLod(uShore, u, 0.0); off = sh.g * 32.0 - 16.0; u = abs(u - 0.5); past = max(u.x, u.y) - 0.5; }', // 沒查表＝深、離岸遠、旁邊沒東西。past：出了地圖多遠（幾分之幾張圖），負的＝還在圖裡
+  '#if GALE', '  if (off < -0.7 && past < 0.0) discard;', '#endif', // 浪高時水面可能比碼頭高：陸地那一側不畫（也不能寫深度，不然會把碼頭上的人挖掉）
   '  vec2 w1 = vec2(0.0), s = lay(xz, uM0, uI0, vA.x); if (D < uPx.z) { w1 = lay(xz, uM1, uI1, vA.y); s += w1; } if (D < uFx.z && (HERO < 1 || uHero2.y < 3.0)) s += fine(xz, vA.z);',
   '  float cov = 0.0, up = vP.y - uLevel.x;',
   '  float near = sh.b * 8.0, dw = 9.0, milk = 0.0, lapF = 0.0, lapT = 0.0, lapB = 0.0; s += vN.xy;',
@@ -179,7 +179,8 @@ const FRAGMENT = [
   '#if SURF', '    F *= 1.0 - soft * max(1.0 - 4.0 * col, 0.0);', '#endif', // 沙灘最邊上的水很薄，不當鏡子
   // 牆在水裡的那一截：看過去的視線在水裡走多遠才碰到牆，越遠越看不到；攪白的水擋住它
   '    if (dw < 2.4) { Tm *= 1.0 - dot(vC.zw, vC.zw) * clamp(1.6 - 2.0 * dw, 0.0, 1.0); float run = dw / max(dot(V.xz, vC.zw), 0.04), deep = run * V.y / max(sh.r * sh.r * 16.0, 0.3); Tm = max(Tm, exp(-1.1 * run * (1.0 + V.y)) * (1.0 - milk) * clamp(2.2 - 2.4 * deep, 0.0, 1.0)); }',
-  '    if (off < 0.0 && max(abs(xz.x * uRect.z - 0.5), abs(xz.y * uRect.w - 0.5)) > 0.5) { color = vec4(0.0); return; } }', // 陸地那一側的圖外沒有海
+  // 陸地那一側的圖外沒有海：填天空低處的顏色（透明的話，斜著看過去會看到更遠那片黑底，海平線下一塊黑）；圖外也沒有海底，淺水不透
+  '    if (past > 0.0) { if (off < 0.0) { color = vec4(uAir.rgb, 1.0) * uFx.y; return; } Tm = 0.0; } }',
   '#if GALE || SURF', '  cov = min(cov, GALE > 0 ? 1.4 : 1.0);', // 破掉的浪頭、拍岸浪的白沫；風平浪靜的碼頭只有拍牆那一種（lapF）
   // 份量不到一成：碎沫圖要夠白（0.9 以上，千分之六的點）才看得到一點，不讀
   '#if GALE', '  if ((cov > 0.1 && D < 130.0) || (silk > 0.01 && D < 42.0)) { vec2 gf = xg;', '#else', '  if (cov > 0.1 && D < 130.0) { vec2 gf = textureLod(uGust, xz * vec2(0.017, 0.023), vM.z - 4.4).gb, xf = xz;', '#endif',
@@ -196,7 +197,7 @@ const FRAGMENT = [
   // 太陽／月亮的波光：只有波光那一帶才算（vS.xy＝平的水面離「剛好反射到眼睛」差多少坡度）；太亮時收一點，留住光的顏色。外圍一圈淡淡的光暈：沒有它，近處是一塊塊死白的碎片
   '#if RAIN', '  lin += vAmb * (0.55 * max(crest - 0.03, 0.0));', '#else', '  vec2 dz = vS.xy + s; float dd = dot(dz, dz) * vS.w; if (dd < 20.0) { float e = (exp(-dd) + 0.05 * exp(-dd * 0.2)) * vS.z; e /= 1.0 + e * vLum; lin += uSunC.rgb * e; al = max(al, min(e * vLum * 1.4, 1.0)); }', '#endif',
   '  lin = mix(lin, (lapF > 1e-3 ? min(vFoam * 1.45, vec3(0.86, 0.90, 0.91)) * mix(vec3(0.30, 0.47, 0.53), vec3(1.0), smoothstep(-0.9, 0.45, lapT - 0.7 * su)) : vFoam)', '#if GALE', '    * mix(1.0, thick, min(uStorm.x * 5.0, 1.0))', '#endif', '    , veil);',
-  '  color = vec4(sqrt(min(lin, al) * al) * vA.w + uAir.rgb * vF.w, al * vA.w + vF.w);', // 存的是開根號的顏色、已乘上不透明度；遠處的空氣和天空低處同一個顏色。vA.w、vF.w：和原廠水交疊時一起變淡
+  '  color = vec4(sqrt(min(lin, al) * al) * vA.w + uAir.rgb * vF.w, al * vA.w + vF.w);', '  if (past > 0.0) color = mix(vec4(uAir.rgb, 1.0) * uFx.y, color, clamp(max(1.0 - 16.0 * past, off * off * 0.004), 0.0, 1.0));', // 岸線出了地圖就慢慢化進空氣裡，不會一條筆直的白線接到海平線。存的是開根號的顏色、已乘上不透明度；遠處的空氣和天空低處同一個顏色。vA.w、vF.w：和原廠水交疊時一起變淡
   '}'];
 // 海面一支。TIER 0＝省電（沒有牆的倒影、泡沫一層）、SURF 有沙灘、RAIN 下雨、GALE 有長浪、HERO 正在打玩家的那一道浪（只在那幾秒用這一支）
 const flags = o => [...Object.entries({ TIER: 1, SURF: 0, RAIN: 0, GALE: 0, HERO: 0, ...o }).map(([k, v]) => `#define ${k} ${Number(v)}`), `#define HTALL ${o.HERO ? 'heroD.y' : '0.0'}`];

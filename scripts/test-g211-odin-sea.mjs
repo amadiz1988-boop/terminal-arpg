@@ -110,6 +110,14 @@ test('很深的黑底：整張圖都鋪（從碼頭的牆腳底下看過去不�
   const box = new Float32Array([32, 0, 32, 64, 1, 64, 232, 0, 100, 272, 1, 132]), p = seaPit(box, [280, 280], -8.6), at = i => { const q = p.subarray(i * 18, i * 18 + 18), x = [0, 3, 6, 9, 12, 15].map(k => q[k]), z = [2, 5, 8, 11, 14, 17].map(k => q[k]); return [Math.min(...x), Math.min(...z), Math.max(...x), Math.max(...z)]; };
   assert.equal(p.length, 36); assert.deepEqual(at(0), [0, 0, 280, 280]); assert.deepEqual(at(1), [280, 99, 1580, 133]); assert.equal(seaPit([], [280, 280], -8.6).length, 0, '沒有水的圖不鋪'); for (let i = 1; i < p.length; i += 3) assert.ok(Math.abs(p[i] - 20.6) < 1e-5); assert.ok(bedCode()[0].includes('d > 11.0 ? 0.0'), '黑底不加霧'); assert.ok(!seaCode({ surf: 1 })[1].includes('black'));
 });
+test('圖外：岸線出了地圖就慢慢化進天空低處的顏色，陸地那一側整片填滿（透明會露出更遠的黑底：海平線下一塊黑）；浪的時鐘每一點都算，不會有一圈內插從幾百跑到 0、變成一格一格的碎白點', () => {
+  for (const o of [{}, { rain: 1 }, { tier: 0 }, { surf: 1 }, { surf: 1, rain: 1 }, { gale: 1 }, { gale: 1, rain: 1, hero: 1 }]) {
+    const [v, f] = seaCode(o), head = v.slice(v.indexOf('void main()'), v.indexOf(`vW = vec4(uLevel.w / uSurf.y + ${o.surf ? 'surf' : 'lap'}Phase(`)); assert.equal(head.split('{').length - head.split('}').length, 1, '時鐘要寫在所有的 if 外面');
+    assert.ok(f.includes('if (past > 0.0) { if (off < 0.0) { color = vec4(uAir.rgb, 1.0) * uFx.y; return; } Tm = 0.0; }')); assert.ok(f.includes('if (off < -0.7 && past < 0.0) discard;'), '起大浪：碼頭上不畫，圖外還是要填');
+    const js = /color = mix\(vec4\(uAir\.rgb, 1\.0\) \* uFx\.y, color, (.+)\);/.exec(f)[1], keep = new Function('past', 'off', `const clamp = (x, a, b) => Math.min(Math.max(x, a), b), { max } = Math; return ${js};`);
+    for (let off = 0; off <= 16; off += 0.5) { assert.equal(keep(0, off), 1, '圖邊這一格接得起來'); if (off) assert.ok(keep(0.2, off) > keep(0.2, off - 0.5) || keep(0.2, off) === 1); } assert.equal(keep(0.0625, 0), 0); assert.ok(keep(0.2, 4) < 0.1, '白沫那幾格幾乎看不到'); assert.equal(keep(3, 16), 1, '外海照舊');
+  }
+});
 test('著色器：手機一支最多 16 張圖；船接得上模型（有沒有光影包都行）；組出來的字串沒有漏字；水底、沙灘的位置和地面同一條式子', async () => {
   const [gVs, mVs, mFs] = await Promise.all([vendor('Map/Ground.vs.raw.js'), vendor(...model('vs')), vendor(...model('fs'))]), models = { vs: G.injectModelsVs(mVs), fs: G.injectModels(mFs) };
   for (const S of [models, worldModels(models)]) { const v = injectBoats(S.vs, -8.6); assert.ok(v); assert.ok(v.includes('uniform vec4 uG211Boat[16]')); assert.ok(!/undefined|NaN/.test(v)); } assert.equal(injectBoats('unknown', 0), null);
@@ -146,7 +154,7 @@ test('進場前先下載：有海的圖列海面的三個檔、不列原廠的�
   const files = [['data/m.rsw', 2], ['data/texture/%C2%BF%C3%B6/water000.jpg', 5], ['data/texture/a.bmp', 7]], fetch = async () => Response.json({ schema: 'odin-rbl-prefetch/2', files }), old = ['m.rsw', 'a.bmp', 'water-v0.bin'], phone = { getExtension: () => ({}) }, base = { enabled: () => true, able: limit => limit(phone) > 0 };
   const list = async (map, o) => (await openingPreloadList({ map, lobby: null, services: null, bake: null, tex: async () => [], water: async left => (left.some(([f]) => f.includes('/water0')) ? { url: '/water-v0.bin', bytes: 9 } : null), fetch, sea: name => seaMedia(name, { ...base, ...o }) })).map(i => i.url.split('/').pop());
   for (const map of Object.keys(SEAS)) assert.deepEqual(await list(map), ['m.rsw', 'a.bmp', ...W.seaFiles(map).map(e => waterUrl(e, true).split('/').pop())], map);
-  assert.ok((await list('alberta', { able: limit => limit(null) > 0 })).slice(2).every(f => /-pc\.bin\?v=/.test(f)), '桌機那一份'); assert.deepEqual(await list('prontera'), old); assert.deepEqual(await list('alberta', { enabled: () => false }), old); assert.deepEqual(await list('alberta', { module: async () => ({ ...W, seaChoice: () => 'old' }) }), old); assert.deepEqual(await list('alberta', { module: async () => { throw new Error('offline'); } }), old, '名單讀不到：照舊');
+  assert.ok((await list('alberta', { able: limit => limit(null) > 0 })).slice(2).every(f => /-pc\.bin\?v=/.test(f)), '桌機那一份'); assert.deepEqual(await list('prontera'), old); assert.deepEqual(await seaMedia('prontera', base), [], '沒有海的圖：不是靠出錯才不抓'); assert.deepEqual(await list('alberta', { enabled: () => false }), old); assert.deepEqual(await list('alberta', { module: async () => ({ ...W, seaChoice: () => 'old' }) }), old); assert.deepEqual(await list('alberta', { module: async () => { throw new Error('offline'); } }), old, '名單讀不到：照舊');
   const g = game('alberta'); g.enter(); await ready(g); assert.deepEqual((await seaMedia('alberta', { ...base, able: () => false })).map(f => f.url).toSorted(), g.urls.toSorted(), '網址和舞台問的一字不差（不會抓兩次）');
 });
 
