@@ -54,7 +54,7 @@ export { AVOID_MOB_LIMIT };
 export const SLOT_TRIGGER_OFF = 1000;
 export const LIMITS = Object.freeze({
   potionHp: [10, 90, 5], potionBelow: [0, 100, 5], weight: [40, 88, 1], slots: [50, 100, 5],
-  buy: [0, 500, 10], skillSp: [10, 30, 50], recoveryHp: [40, 60, 80],
+  buy: [0, 500, 10], skillSp: [10, 30, 50, 70, 80], skillMobs: [1, 3, 5, 8], recoveryHp: [40, 60, 80],
   butterflyHp: [5, 50, 5], mobCount: [2, 8, 1], deathCount: [2, 5, 1],
 });
 // Archer and Gunslinger families need equipped ammunition to hunt.
@@ -63,6 +63,21 @@ const AMMO_CLASSES = new Map([
   ...[24, 4215].map((id) => [id, { itemId: 13200, name: '子彈' }]),
 ]);
 export const ammoForClass = (classId) => AMMO_CLASSES.get(Number(classId)) ?? null;
+
+// The attack skills the hunt menu offers (skill-trees.json automationMode; Native admits the same).
+export const ATTACK_MODES = Object.freeze(['attack', 'attackSelf', 'attackGround']);
+// Single-target magic that a mage casts all the time; every other attack magic is a big one.
+const SMALL_MAGIC = new Set(['MG_NAPALMBEAT', 'MG_SOULSTRIKE', 'MG_COLDBOLT', 'MG_FROSTDIVER', 'MG_FIREBOLT', 'MG_LIGHTNINGBOLT', 'AL_HOLYLIGHT']);
+const MAGE_CLASSES = new Set([2, 9, 16, 4003, 4010, 4017, 4025, 4032, 4039]);
+// A newly picked skill: big magic waits for a crowd (when it hits an area) and half the SP, and goes above the small ones, so
+// the small ones fill in while its conditions are not met. A mage without skills so far starts on skills only.
+export function addAttackSkill(combat, skill, level, classId) {
+  const magic = skill.type === 'Magic', small = SMALL_MAGIC.has(skill.handle), big = magic && !small;
+  const row = { skillId: Number(skill.id), level: Number(level) || 1, enabled: true, sp: big ? 50 : magic ? 10 : 30, mobs: big && skill.area ? 5 : 1 };
+  const at = big ? combat.attackSkills.findIndex((entry) => entry.sp < 50) : -1;
+  if (MAGE_CLASSES.has(Number(classId)) && !combat.attackSkills.length && combat.style === 'MELEE_DAMAGE') combat.style = 'SKILL_CAST';
+  combat.attackSkills.splice(at < 0 ? combat.attackSkills.length : at, 0, row);
+}
 
 export function defaultHuntView() {
   return {
@@ -110,7 +125,8 @@ export function viewFromConfig(config) {
   view.combat.buffs = Object.fromEntries(HUNT_SAFETY_BUFF_ITEMS.map((id) => [id, safety.buffItems.includes(id)]));
   view.combat.attackSkills = (combat.skills?.attackSlots ?? []).filter((row) => /^\d+$/.test(String(row?.skill ?? '')))
     .map((row) => ({ skillId: Number(row.skill), level: Number(row.level) || 1, enabled: row.disabled !== true,
-      sp: nearest(percent(row.conditions?.sp, '>') ?? 30, LIMITS.skillSp) }));
+      sp: nearest(percent(row.conditions?.sp, '>') ?? 30, LIMITS.skillSp),
+      mobs: nearest(Number(/^>=\s*(\d+)$/.exec(row.conditions?.monstersCount ?? '')?.[1] ?? 1), LIMITS.skillMobs) }));
   view.combat.recoverySkills = (combat.skills?.selfSkills ?? []).filter((row) => /^\d+$/.test(String(row?.skill ?? '')))
     .map((row) => ({ skillId: Number(row.skill), level: Number(row.level) || 1, enabled: row.disabled !== true,
       hp: nearest(percent(row.conditions?.hp, '<') ?? 60, LIMITS.recoveryHp) }));
@@ -176,6 +192,8 @@ export function applyViewToConfig(config, view, { huntSafety = false, potions = 
     attackSkills.map((row) => ({ ...row, key: Number(row.skillId) })), (row, entry) => {
       row.skill = String(entry.key); row.level = Math.max(1, Math.trunc(entry.level));
       row.disabled = entry.enabled !== true; row.conditions.sp = '>' + nearest(entry.sp, LIMITS.skillSp) + '%';
+      const mobs = nearest(entry.mobs ?? 1, LIMITS.skillMobs);
+      if (mobs > 1) row.conditions.monstersCount = '>= ' + mobs; else delete row.conditions.monstersCount;
     });
   combat.skills.selfSkills = upsertRows(combat.skills.selfSkills ?? [], 'selfSkill', (row) => Number(row.skill),
     (view.combat.recoverySkills ?? []).slice(0, 8).map((row) => ({ ...row, key: Number(row.skillId) })), (row, entry) => {
