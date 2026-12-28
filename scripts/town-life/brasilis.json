@@ -1,6 +1,6 @@
 {
  "//": "欄位說明見 g8l_hub.json、prontera.json、gen-town-life.mjs（locals）",
- "seed": 1,
+ "seed": 3,
  "main": [[195, 259, 9]],
  "arrival": [195, 259],
  "box": [40, 29, 313, 327],

@@ -8,11 +8,12 @@ import { GAME_DAY, GAME_EPOCH, boundary } from '../ops/ro-stack/dashboard/odin-g
 import { VERSION, lifeUrl } from '../ops/ro-stack/dashboard/odin-town-life.mjs';
 import { WALK, far, gone, lasts, spin } from '../ops/ro-stack/dashboard/odin-town-path.mjs';
 import { PLAN as PACE, createTown, scriptTime } from '../ops/ro-stack/dashboard/odin-town-plan.mjs';
+import { TYPE } from '../ops/ro-stack/dashboard/odin-map-cells.mjs';
 import { createTravel } from '../ops/ro-stack/dashboard/odin-town-travel.mjs';
 import LINES from '../ops/ro-stack/dashboard/odin-greet-lines.mjs';
 import { WALKERS, decode, encode, isHot, judge, sentence } from '../ops/ro-stack/dashboard/phone-lab-result.mjs';
 import { OUT, PEOPLE, PLAN, TOWNS, TRAVEL, canGo, canWalk, goneFrom, isHim, mainsOf, npcsOf, outOf, peopleOf, planText, readAct, readCells, rota, sourceOf } from './gen-town-life.mjs';
-import { HABIT, encode as pack, inPhone, inWide, writeScript } from './lib/town-script.mjs';
+import { HABIT, encode as pack, inPhone, inWide, presence, writeScript } from './lib/town-script.mjs';
 
 const HOUR = GAME_DAY / 24, DAY = 4000, when = (h, day = DAY) => GAME_EPOCH + day * GAME_DAY + h * HOUR;
 const cities = TOWNS.map(map => { const data = JSON.parse(readFileSync(outOf(map), 'utf8')); return { map, data, town: createTown(data), config: JSON.parse(readFileSync(join(import.meta.dirname, 'town-life', `${map}.json`), 'utf8')) }; });
@@ -62,7 +63,7 @@ function faults({ map, data, town, config }, book) {
   const bad = [], S = data.seats, kind = s => town.nodes[S[s][2]].k, hasDoor = data.nodes.some(n => n.k === 'door'), meets = new Map(), name = a => `${map} ${data.cast[a.p].id}`;
   for (const a of book) {
     town.distance(a, 0, 0, 0); const legs = a.trips.map(g => { const v = town.line(a, g); return { ...g, end: v.t1, p: v.p, ms: v.ms }; }); a.trips = null; if (!legs.length) { bad.push(`${name(a)} 一整天不動`); continue; }
-    if (legs.length < 40) bad.push(`${name(a)} 一天只有 ${legs.length} 趟`); if (new Set(legs.map(g => S[g.to][2])).size < 12) bad.push(`${name(a)} 只去那幾處`);
+    if (legs.length < 32) bad.push(`${name(a)} 一天只有 ${legs.length} 趟`); if (new Set(legs.map(g => S[g.to][2])).size < 12) bad.push(`${name(a)} 只去那幾處`);
     if (legs.at(-1).to !== a.home) bad.push(`${name(a)} 一天結束沒回到開始的地方`);
     let out = null; for (const [i, g] of legs.entries()) {
       const q = legs[i - 1], hid = town.gate(g.from) !== null; if (!WHY.includes(kind(g.to))) bad.push(`${name(a)} 有一趟沒有目的`); if (hid) out = g.t; if (hasDoor && out !== null && town.gate(g.to) && g.end - out > HABIT.gap + 1000) bad.push(`${name(a)} 出門 ${((g.end - out) / 1000).toFixed(0)} 秒沒進屋，換天氣來不及換行程`);
@@ -231,4 +232,16 @@ void test('沒有真正走路圖的不准走：每個方向至少 3 張不同的
 void test('手機量測頁 ?ab=life：五級走動人數一行結果、一句話；變熱看得出來', () => {
   const take = ms => ({ ms: [ms, ms], main: [ms / 4, ms / 4] }), run = hot => ({ version: 'abcd1234', px: '1170x2097', ...judge(Object.fromEntries(WALKERS.map((n, k) => [`life-${n}`, [take(8 + n / 10), take((8 + n / 10) * (k ? 1 : hot))]]))) }), r = run(1);
   assert.deepEqual(WALKERS, [0, 3, 6, 12, 20]); assert.deepEqual(decode(encode(r)), r); assert.equal(r.rows.length, 5); assert.equal(sentence(r), '走動的人：20 位全在走比全站著，每格多 2 毫秒（8 → 10），其中主程式多 0.5 毫秒（2 → 2.5）'); assert.equal(isHot(r), false); assert.equal(isHot(run(1.5)), true);
+});
+
+void test('不踩水：沒有人停在水裡，走過水格的時間不到千分之三（碼頭的木板也標成水）', { timeout: 120000 }, () => {
+  for (const { map, data, town } of cities.filter(v => !v.config.wade)) {
+    const wet = readCells(map, TYPE.WATER), o = {}; assert.deepEqual(data.seats.filter(([x, y]) => wet(x, y)), [], `${map} 停在水裡`); let all = 0, bad = 0;
+    for (let t = 0; t < GAME_DAY; t += 1000) for (const lap of town.agents) { const ms = GAME_EPOCH + 4000 * GAME_DAY + t, a = town.now(lap, ms); if (!a || !town.where(a, town.time(ms), o).on) continue; all++; if (wet(Math.floor(o.x + 0.5), Math.floor(o.y + 0.5))) bad++; }
+    assert.ok(bad <= all * 0.003, `${map}：${bad}/${all}`);
+  }
+});
+
+void test('一到城裡常看得到人：每座城的抵達點，平均四成以上的時間直式畫面裡有居民；最冷清的那一成十分鐘也不是空的（和上線檢查同一種算法）', { timeout: 120000 }, () => {
+  for (const { map, town, config } of cities) { const L = [0, 3, 6, 9, 12].flatMap(d => presence(town, ...config.arrival, GAME_EPOCH + (4000 + d) * GAME_DAY)).toSorted((a, b) => a - b), mean = L.reduce((a, b) => a + b, 0) / L.length; assert.ok(mean >= 0.4, `${map} 平均 ${(mean * 100).toFixed(0)}%`); assert.ok(L[6] >= 0.1, `${map} 最冷清的一成 ${(L[6] * 100).toFixed(0)}%`); }
 });

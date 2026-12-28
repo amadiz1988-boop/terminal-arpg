@@ -21,21 +21,18 @@ import spriteFs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.
 import spriteVs from '../ops/ro-stack/dashboard/vendor/rbl/Renderer/SpriteBatch.vs.raw.js';
 import { effectLayer, rig, runShade } from './lib/odin-gfx-test-rig.mjs';
 const bakeJson = maps => async url => (url === BAKE_INDEX ? { maps: Object.fromEntries(Object.keys(maps).map(m => [m, m])) } : maps[/\/m\/(.+)\.json$/.exec(url)[1]]); // 假的光影清單：索引，再來是那張圖自己的一筆
-
 const vendor = p => readFileSync(new URL(`../ops/ro-stack/dashboard/vendor/rbl/${p}`, import.meta.url), 'utf8');
 const lines = s => s.split('\n').map(l => l.trim()).filter(Boolean);
 const keepsOriginal = (before, after, replaced = []) => {
   const out = new Set(lines(after));
   for (const l of lines(before)) if (!replaced.includes(l)) assert.ok(out.has(l), `original line kept: ${l}`);
 };
-
 void test('odin-gfx: parts — A／D 跟著開關；新影子到第 2 級；C 只在第 1 級；關掉全關（R6：日夜天氣 sky 跟 A／D、風粒子亮窗 wind 跟新影子、點光源 lamps 跟 C）', () => {
   assert.deepEqual(parts(true, LEVEL.FULL), { bake: true, cloud: true, grade: true, sky: true, newShadow: true, wind: true, light: true, lamps: true });
   assert.deepEqual(parts(true, LEVEL.NO_LIGHT), { bake: true, cloud: true, grade: true, sky: true, newShadow: true, wind: true, light: false, lamps: false });
   assert.deepEqual(parts(true, LEVEL.LEGACY_SHADOW), { bake: true, cloud: true, grade: true, sky: true, newShadow: false, wind: false, light: false, lamps: false });
   for (const level of Object.values(LEVEL)) assert.deepEqual(Object.values(parts(false, level)), Array(8).fill(false));
 });
-
 void test('odin-gfx: castsShadow 不會比原廠圓影（EntityRender.js 原文條件）多畫', () => {
   const src = vendor('Renderer/Entity/EntityRender.js');
   const m = src.match(/\/\/ Render shadow \(shadow isn't render when player is sit or dead\)\.\s*\n\s*if \((.+)\) \{/);
@@ -58,7 +55,6 @@ void test('odin-gfx: castsShadow 不會比原廠圓影（EntityRender.js 原文�
   proto.hideShadow = true;
   assert.equal(castsShadow(Object.assign(Object.create(proto), { objecttype: 5, action: 0, job: 1002, ACTION })), true);
 });
-
 void test('odin-gfx: shadowMesh — 照原廠 generatePlane 每格各用自己四角高度（起伏地形不切影子）', () => {
   // 地面：每格四角高度＝(i + fx) * 0.7 + 格內 z 方向的坡（同一格 fz=1 那邊高 0.3）
   const corner = (i, j, fx, fz) => -((i + fx) * 0.7 + fz * 0.3);
@@ -93,7 +89,6 @@ void test('odin-gfx: shadowShape — 沿太陽反方向、太陽越低越長、�
   assert.equal(shadowShape(L, 100).width, 0.75 * 3);
   assert.equal(shadowShape(L, 0).width, 0.75 * 0.45);
 });
-
 void test('odin-gfx: 雲 — 和 GPU LINEAR＋REPEAT 同取樣、範圍、平均透光（亮度補償用）', () => {
   const t = noiseTable();
   assert.equal(t.length, 65536);
@@ -126,14 +121,12 @@ void test('odin-gfx: 雲 — 和 GPU LINEAR＋REPEAT 同取樣、範圍、平均
   for (const kind of ['rain', 'storm']) assert.ok(Math.abs(lit(kind) - was(kind)) < 1e-9, `${kind}: no shapes, same light as before`);
   assert.ok(lit('clear') > lit('cloudy') && lit('cloudy') > lit('rain'));
 });
-
 void test('odin-gfx: bakeColors — 太陽乘仰角×補償；天空不變（亮度倍率在烘焙圖 B 通道）', () => {
   const c = bakeColors({ gain: 9 }, [-0.5, -0.707, -0.5], 1.2);
   c.sun.forEach((v, i) => assert.ok(Math.abs(v - BAKE_LIGHT.sun[i] * 0.707 * 1.2) < 1e-12));
   assert.deepEqual(c.sky, [...BAKE_LIGHT.sky]);
   assert.ok(Math.abs(bakeColors({}, [0, 0.3, 0]).sun[0] - BAKE_LIGHT.sun[0] * 0.05) < 1e-12, 'sun below horizon clamps');
 });
-
 void test('odin-gfx-glsl: 拿 Legacy 真原文注入 — 錨點恰好一處、原文全留、關掉走原式', () => {
   for (const [src, anchor] of [[groundVs, 'out float vLightWeighting;'], [groundVs, 'vTextureCoord   = aTextureCoord;'], [groundFs, 'textureSample.rgb *= lightmap.a;'],
     [groundFs, 'fragColor = textureSample;'], [groundFs, 'vec3 posterize(vec3 c) {'], [spriteFs, 'void main(void) {'], [spriteFs, 'fragColor   = textureSample * vColor;']])
@@ -156,7 +149,6 @@ void test('odin-gfx-glsl: 拿 Legacy 真原文注入 — 錨點恰好一處、�
   assert.equal(replaceOnce(null, 'a', 'b'), null);
   assert.equal(replaceOnce('xax', 'a', 'b'), 'xbx');
 });
-
 void test('odin-gfx install: 注入版編不過就用原文（畫面＝原廠，不會黑畫面）', () => {
   const ok = rig(), bad = rig({ compileFails: true });
   assert.match(ok.programs.ground.fs, /g211Shade/);
@@ -321,15 +313,27 @@ void test('odin-gfx-glsl R9: 火把保色壓亮 — 被點光源照到又接近�
   const sum = c => c[0] + c[1] + c[2]; assert.ok(sum(out[4]) > sum(out[1]) + 0.1, `faint light at the rim compresses less (no seam) ${out[4]} vs ${out[1]}`);
 });
 
-void test('光影清單拆成一張地圖一個檔：索引的 ?v= 就是內容的 sha256；每個檔和完整清單一致（改了 manifest.json 忘了重拆會紅）；玩家抓的只有索引和自己那張', async () => {
+void test('光影清單拆成一張地圖一個檔：索引的檔名就是內容的 sha256；每個檔和完整清單一致（改了 manifest.json 忘了重拆會紅）；玩家抓的只有索引和自己那張', async () => {
   const { borrowed, scenesOf, split } = await import('./gen-gfx-bake-index.mjs'), { payloadOf, RECORD_PATH } = await import('./lib/odin-rbl-assets.mjs'), at = p => readFileSync(new URL(`../public/ro/client/gfx-bake/${p}`, import.meta.url), 'utf8'), manifest = JSON.parse(at('manifest.json')), alias = scenesOf(JSON.parse(payloadOf(JSON.parse(readFileSync(new URL(`../${RECORD_PATH}`, import.meta.url), 'utf8'))).scope).mapAlias);
-  const text = at('index.json'), index = JSON.parse(text), made = split(manifest, alias); assert.equal(text, made.index, '跑 node scripts/gen-gfx-bake-index.mjs --write'); assert.equal(BAKE_INDEX, `${BAKE_ROOT}index.json?v=${createHash('sha256').update(text).digest('hex').slice(0, 12)}`);
-  assert.deepEqual(readdirSync(new URL('../public/ro/client/gfx-bake/m/', import.meta.url)).toSorted(), [...made.files.keys()].toSorted(), '沒有多的、沒有少的'); const own = map => JSON.parse(at(bakeEntryUrl(index, map).slice(BAKE_ROOT.length)));
+  const text = at(BAKE_INDEX.slice(BAKE_ROOT.length)), index = JSON.parse(text), made = split(manifest, alias); assert.equal(text, made.index, '跑 node scripts/gen-gfx-bake-index.mjs --write'); assert.equal(BAKE_INDEX, `${BAKE_ROOT}index.${createHash('sha256').update(text).digest('hex').slice(0, 12)}.json`);
+  const old = JSON.parse(at('index.json')).maps; assert.equal(old.prontera, 'prontera.8b9dea38', '舊頁讀的那份凍結不動，它指到的檔也還在（少一個，那張圖在舊頁就退回原廠畫面）');
+  assert.deepEqual(readdirSync(new URL('../public/ro/client/gfx-bake/m/', import.meta.url)).toSorted(), [...new Set([...made.files.keys(), ...Object.values(old).map(f => `${f}.json`)])].toSorted(), '沒有多的、沒有少的'); const own = map => JSON.parse(at(bakeEntryUrl(index, map).slice(BAKE_ROOT.length)));
   for (const [map, entry] of Object.entries(manifest.maps)) assert.deepEqual(own(map), entry, map);
   assert.equal(alias.prt_fild08a, 'prt_fild08'); assert.deepEqual(own('prt_fild08a'), borrowed(manifest.maps.prt_fild08)); assert.equal(own('prt_fild08a').file, undefined, '借場景的地圖：兩個開關沒開時照舊沒有烤圖'); assert.deepEqual(own('prt_fild08a').world.scene, manifest.maps.prt_fild08.scene);
   assert.equal(bakeEntryUrl(index, 'no_such_map'), null); assert.equal(bakeEntryUrl(null, 'prontera'), null); assert.equal(bakeEntryUrl(index, 'constructor'), null, '不是自己的欄位不算');
   // 414 個場景時：索引要小；每人每張圖只多抓一筆
   const many = split({ maps: Object.fromEntries(Array.from({ length: 414 }, (_, i) => [`map_fild${i}`, { ...manifest.maps.prontera, file: `${i}.webp` }])) }, {}); assert.ok(many.index.length < 24_000, `索引 ${many.index.length}`); assert.ok(gzipSync(many.index).length < 6_000, `索引 gzip ${gzipSync(many.index).length}`); assert.ok(Math.max(...[...many.files.values()].map(t => gzipSync(t).length)) < 6_000);
+});
+
+// 玩家到得了的地圖（odin-map-cells 的 selection.maps：可掛機＋城鎮＋走得到的室內）全部要走新版；漏一張就紅。真的做不了的列在這裡，寫原因
+const NO_PACK = {}, NO_LIGHT = { ma_zif01: '吉普車裡，沒有地面，烘不出光影' }; // 室內與地下城不套（12/26）：新光影沒有原廠地面的燈色、牆也太亮，氣氛會跑掉；照遊戲自己的分類，不列名單
+const LIT = { pay_dun00: '骷髏洞 1 樓早就上線了新光影；改回去地上會出現一塊塊的紫黃色塊，比較醜（12/26 看圖後決定留著）' };
+void test('玩家到得了的每張地圖都有清晰貼圖包，戶外和城鎮都有場景光影、室內和地下城都沒有；例外要列名單', async () => {
+  const read = p => JSON.parse(readFileSync(new URL(`../public/ro/${p}`, import.meta.url), 'utf8')), { scenesOf } = await import('./gen-gfx-bake-index.mjs'), { payloadOf, RECORD_PATH } = await import('./lib/odin-rbl-assets.mjs'), { texOf } = await import('../ops/ro-stack/dashboard/odin-map-textures.mjs'), { worldOf } = await import('../ops/ro-stack/dashboard/odin-gfx-glsl.mjs'), { climateOf } = await import('../ops/ro-stack/dashboard/odin-gfx-sky.mjs');
+  const { maps } = read('data/odin-map-cells/index.json').selection, index = read(BAKE_INDEX.slice('/ro/'.length)), alias = scenesOf(JSON.parse(payloadOf(JSON.parse(readFileSync(new URL(`../${RECORD_PATH}`, import.meta.url), 'utf8'))).scope).mapAlias), own = new Map(maps.map(m => { const url = bakeEntryUrl(index, m); return [m, url && read(url.slice('/ro/'.length))]; }));
+  assert.ok(maps.length > 500); const lost = (has, except) => maps.filter(m => !has(own.get(m)) && !except[m] && !except[alias[m]]), inside = m => [m, alias[m]].some(x => x && climateOf(x) === 'indoor') && !LIT[m] && !LIT[alias[m]];
+  assert.deepEqual(lost(texOf, NO_PACK), [], '這些地圖還在用原本的貼圖'); assert.deepEqual(lost(worldOf, NO_LIGHT).filter(m => !inside(m)), [], '這些地圖還在用原廠光影'); assert.deepEqual(maps.filter(m => inside(m) && worldOf(own.get(m))), [], '室內、地下城套到新光影了'); assert.ok(inside('pay_dun01') && inside('pvp_n_1-2') && !inside('prontera'));
+  assert.deepEqual(Object.keys(NO_LIGHT).filter(m => worldOf(own.get(m))), [], '已經有光影了，從例外拿掉');
 });
 
 void test('opening-preload R5: 烘焙檔排進預載（地圖檔之後），網址和執行時 loadBake 同一個（bakeImageUrl）；設定關、沒有這張圖、沒部署都不列', async () => {

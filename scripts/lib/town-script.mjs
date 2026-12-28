@@ -9,6 +9,10 @@ const TICK = 125; // 比對穿人用的時間格
 export const VIEW = Object.freeze({ side: 3.8, up: 11, down: 9, widen: 0.04 });
 export const inPhone = (dx, dy) => dy <= VIEW.up && dy >= -VIEW.down && Math.abs(dx) <= VIEW.side + VIEW.widen * dy;
 export const inWide = (dx, dy) => dy <= 11 && dy >= -9 && Math.abs(dx) <= 17.8 + 0.18 * dy; // 橫放的鏡頭
+// 站在 (x, y) 不動，直式畫面裡看得到居民的時間比例，每十分鐘一格（同一座城不同十分鐘差很多，只量一格不準）。測試和上線檢查都用這一支：從 from 起算一整個遊戲天
+export function presence(town, x, y, from, spans = 12) {
+  const o = {}; return Array.from({ length: spans }, (_, k) => { let n = 0; for (let s = 0; s < 600; s += 2) { const t = from + (k * 600 + s) * 1000; if (town.agents.some(lap => { const a = town.now(lap, t); return a && town.where(a, town.time(t), o).on && inPhone(o.x - x, o.y - y); })) n++; } return n / 300; });
+}
 // 找一條路：八方位、轉彎加價，走出來是幾段長直線。cost(x, y)：那一格多貴（站不住回 0）；只在兩端外圍 pad 格裡找。回折點 [x, y, x, y, …]，走不到回 null
 export function route(cost, ax, ay, bx, by, pad = 10) {
   const X = Math.min(ax, bx) - pad, Y = Math.min(ay, by) - pad, W = Math.abs(ax - bx) + pad * 2 + 1, H = Math.abs(ay - by) + pad * 2 + 1, size = W * H;
@@ -44,8 +48,8 @@ export const HABIT = Object.freeze({ stay: { friend: [30, 85], shop: [15, 40], s
 const NIGHT = h => h >= 22 || h < 5;
 
 // seats：[x, y, 地點]；nodes：k＝door 門／gate 城門／friend 站著的人旁邊／shop 辦事／sight 看東西／meet 約見面／home 自己的老位子；cast：[{ ms, kind, gait, beat, hop }]；ok(x, y)：站得住（或正在走進門）；cost(x, y)：找路的價錢
-// homes：每一位從哪個位子開始一天（有門的城＝門）；own：自己的老位子（沒有的 -1）；weight：每個位子多常有人去；anchors：[{ who, s 位子, t0 幾時前要到, early 最多早到多久, stay 待多久, meet 第幾場約會, must 一定要到 }]；wet：排雨天那一份；soon：多久內去過的地方很少再去；idle：在外面沒事做最多多站多久（死巷要等三分鐘才走得回去）
-export function writeScript({ seats, nodes, cast, ok, cost, box, T, homes, own = homes.map(() => -1), weight = seats.map(() => 1), anchors = [], phases = null, seed = 1, wet = false, soon = 2400000, idle = 60000, day = 7200000, log = () => {} }) {
+// homes：每一位從哪個位子開始一天（有門的城＝門）；own：自己的老位子（沒有的 -1）；weight：每個位子多常有人去；anchors：[{ who, s 位子, t0 幾時前要到, early 最多早到多久, stay 待多久, meet 第幾場約會, must 一定要到 }]；wet：排雨天那一份；soon：多久內去過的地方很少再去；patience：試幾次赴不了就算了；idle：在外面沒事做最多多站多久（死巷要等三分鐘才走得回去）
+export function writeScript({ seats, nodes, cast, ok, cost, box, T, homes, own = homes.map(() => -1), weight = seats.map(() => 1), anchors = [], phases = null, seed = 1, wet = false, soon = 2400000, idle = 60000, patience = 25, day = 7200000, log = () => {} }) {
   const R = mulberry(seed), among = (a, b) => a + R() * (b - a), any = L => L[Math.floor(R() * L.length)], draw = (L, f) => { const W = L.map(f); let r = R() * W.reduce((a, b) => a + b, 0); return L[W.findIndex(v => (r -= v) < 0)] ?? -1; }, [BX, BY, BW, BH] = box, ticks = T / TICK, up = v => Math.ceil(v / 250) * 250, S = seats.length;
   const kind = seats.map(v => nodes[v[2]].k), into = seats.map(([x, y, n]) => (nodes[n].in ? [x + nodes[n].in[0], y + nodes[n].in[1]] : null)), pace = cast.map(c => Math.round(c.ms * (wet ? PLAN.wet : 1))), doors = kind.flatMap((k, s) => (k === 'door' ? [s] : [])), town = doors.length > 0;
   // ---- 誰在哪：每一刻、每 16 格見方一串
@@ -89,7 +93,7 @@ export function writeScript({ seats, nodes, cast, ok, cost, box, T, homes, own =
   function live(who, home, phase, plans) {
     const mind = MIND[cast[who].kind], legs = [], stays = [{ s: home, a: phase, b: phase + (into[home] ? 1000 * Math.round(among(5, 40)) : 20000), x: -1 }], end = phase + T, been = to => { for (let k = stays.length - 1; k >= 0; k--) if (seats[stays[k].s][2] === seats[to][2]) return stays[k].b; return -1e9; }, pairs = new Set(), last = { s: home, t0: end - 20000, early: 260000, stay: 20000, must: true }; let budget = 2500; const skip = [], miss = new Map(); let stall = 0, top = 0;
     const X = [...plans, last];
-    const undo = (n, v) => { stall++; if (v.t0 - stays.at(-1).b < 240000) miss.set(v, (miss.get(v) ?? 0) + 1); if (miss.get(v) > 25 && !v.must) { X.splice(X.indexOf(v), 1); skip.push(v); return; } // 一直赴不了的約就算了
+    const undo = (n, v) => { stall++; if (v.t0 - stays.at(-1).b < 240000) miss.set(v, (miss.get(v) ?? 0) + 1); if (miss.get(v) > patience && !v.must) { X.splice(X.indexOf(v), 1); skip.push(v); return; } // 一直赴不了的約就算了
        n += Math.floor(stall / 25 * R()); /* 卡越久退越多趟 */ for (; n > 0 && legs.length; n--) { const g = legs.pop(); pairs.delete(g.from * S + g.to); stays.pop(); stays.at(-1).b = g.free; } }, x = () => stays.reduce((m, v) => Math.max(m, v.x), -1) + 1;
     const leave = () => { for (let k = legs.length - 1; k >= 0; k--) if (into[legs[k].from]) return legs[k].t; return phase - 60000; };
     const push = (to, L, t, a, b, i = -1) => { const g = { from: stays.at(-1).s, to, L, t, t1: t + lasts(L.p.len, pace[who]), free: stays.at(-1).b }; stays.at(-1).b = t; legs.push(g); stays.push({ s: to, a, b, x: i, v: i < 0 ? undefined : X[i] }); pairs.add(g.from * S + to); };
