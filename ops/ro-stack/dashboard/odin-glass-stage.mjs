@@ -24,5 +24,5 @@ export function installStageGlass(gl, gfx, hero, glass, covered, lamps, amount =
   const made = installGlass({ gl, PostProcess, Damage, lean: () => lean, plan: () => plan, createProgram: (g, vs, fs) => WebGL.createShaderProgram.call(WebGL, g, vs, fs), enabled, strength, air: () => amount('glassAir'), fine: () => Math.min(fine(), amount('glassFine')), hero: where,
     map: () => MapRenderer.currentMap, clock: () => serverNow() ?? Date.now(), vendorRain: () => RainWeather.isActive(), camera: () => Camera.modelView, projection: () => Camera.projection, sunSeen: photoSun, lamps, covered,
     standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); // odin-gfx-stage.mjs 同一組
-  return seaChoice() === 'new' ? wearWash({ gl, glass: made, covered }) : made; // 海面第二批：大浪打上玻璃
+  return seaChoice() === 'new' ? wearWash({ gl, glass: made, PostProcess, covered }) : made; // 海面第二批：大浪打上玻璃
 }

@@ -83,6 +83,13 @@ void test('亂數劇情 700 格：合成圖、聲音、身形、影子外框、�
   const calm = await story({ seed: 5, busy: 0 }); assert.ok(calm.captured < calm.wasCaptured * 0.15 && calm.asked < calm.was * 0.02, `都站著還在抓：${JSON.stringify(calm)}`);
 });
 void test('小視窗開著：每一格兩邊都和原廠一樣，不再互相蓋掉重拼', { timeout: 60000 }, async () => { const n = await story({ seed: 7, pane: true, frames: 400, busy: 0.05 }); assert.ok(n.now < n.old * 0.35, `重拼 ${n.old} → ${n.now}`); });
+void test('裝置時鐘往回撥：原廠整格丟錯，換過的照畫，動作從現在接著播', { timeout: 60000 }, async () => {
+  let broke = 0; const back = [300, 431, 5000, 3600e3 + 137, 3600e3 + 291]; Date.now = () => clock; try { for (const mine of [false, true]) for (const ms of back) {
+    clock = 2e7; const w = await world({ files: library(random(9)), ...(mine ? { same: SAME } : {}) }), e = new w.Entity({ at: [0, 0, 0], dir: 0, wear: 0 }); w.list.push(e); e.setAction({ action: ACTION.WALK, repeat: true }); e.setAction({ action: ACTION.ATTACK, repeat: true }); w.frame(0);
+    clock -= ms; if (!mine) { try { w.frame(0); } catch (error) { assert.match(error.message, /layers/); broke++; } continue; }
+    w.frame(0); assert.equal(w.draws.length, 1); assert.equal(e.animation.tick, clock); const seen = new Set(); for (let i = 0; i < 60; i++) { clock += 16; w.frame(0); assert.equal(w.draws.length, 1); seen.add(w.draws[0]); } assert.ok(seen.size > 1, '動作停住了');
+  } assert.ok(broke > 0, '原廠沒有重現'); } finally { Date.now = real; }
+});
 void test('替換的地方：錨點各剛好一次，別的檔不動，對不上就丟錯', () => {
   for (const [f, swaps] of Object.entries(ACTOR_SAME_SWAPS)) { assert.notEqual(actorSame.transform(raw[f], `E:/x/vendor/rbl/${f}`), raw[f]); for (const [anchor] of swaps) assert.throws(() => actorSameFill(f, raw[f].replace(new RegExp(anchor.source), 'X')), /anchor moved/, String(anchor)); }
   assert.equal(actorSame.transform('x', 'E:/x/vendor/rbl/Renderer/Entity/EntityView.js'), null);

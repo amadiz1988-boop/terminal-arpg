@@ -1,15 +1,17 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { extname, join, normalize, relative, isAbsolute } from 'node:path';
+import { dirname, extname, join, normalize, relative, isAbsolute } from 'node:path';
 import { petFeatureHtml } from '../pet-feature.mjs';
 import { auctionAssetHtml } from '../auction-media.mjs';
 import { isAppearanceStaticPath, representation } from './appearance-static.mjs';
 
-const readonlyCatalogs = new Set([
-  '/ro/client/showcase/manifest.json', '/ro/data/skill-trees.json', '/ro/data/map-info.json',
-  '/skill-tree-layouts.json', '/skill-ui-assets.json',
-  '/ro/data/town-faces.json', // names the residents' hashed portraits: the entry's cache kept the last release's list for up to an hour
-]);
+const readonlyCatalogs = new Set(['/skill-tree-layouts.json', '/skill-ui-assets.json']);
+// Data under a name that stays the same from release to release (/ro/data/, every /ro/client/ .json): validated on each use. The entry's cache kept the last release's
+// for up to an hour (R127F, the residents' portraits). By rule, not by list, so a file added later cannot be forgotten. A name that carries its content's hash is not one.
+const hashedName = /(?:^|[/._-])[0-9a-f]{12,64}\.[a-z0-9.]+$|^\/ro\/client\/gfx-bake\/m\/[^/]+\.[0-9a-f]{8}\.json$/;
+export const isUnversionedData = pathname => (pathname.startsWith('/ro/data/') || (pathname.startsWith('/ro/client/') && pathname.endsWith('.json'))) &&
+  !pathname.includes('/maps/') && !hashedName.test(pathname);
 
 // A client file whose name carries its own content hash never changes under that name: name.<16 hex of sha256>.ext (card art, town service,
 // item icons) and the rbl tree's obj/<sha256>.bin(.br) (scripts/generate-odin-rbl-assets.mjs).
@@ -25,6 +27,21 @@ export function staticCacheControl(pathname, cacheableCode = false, catalog = fa
       pathname.startsWith('/assets/ui-themes/') ? 'public, max-age=86400' : 'no-store';
 }
 
+// 開場 logo（使用者 12/26：「剛開始開場的時候是不是卡住了」）：樣式、程式和 logo 圖直接寫進首頁，第一個回應到了就畫得出來，不必再等別的檔。
+// index.html 裡仍是兩個外部標籤（測試與沒經過這裡的伺服器照舊能用）；少任何一個檔就原樣送出。CSP 只放行這兩段的雜湊。
+export function inlineSplash(html, dir) {
+  if (!html.includes('/idle-splash.js')) return { html, allow: {} };
+  const allow = {}, text = file => readFileSync(join(dir, file), 'utf8').replaceAll('\r\n', '\n');
+  const put = (tag, body) => { allow[tag] = `'sha256-${createHash('sha256').update(body).digest('base64')}'`; return `<${tag}>${body}</${tag}>`; };
+  try {
+    const logo = `data:image/webp;base64,${readFileSync(join(dir, 'app-icon/idle-splash.webp')).toString('base64')}`;
+    const css = text('idle-splash.css'), js = text('idle-splash.js').replace(/"\/app-icon\/idle-splash\.webp[^"]*"/, () => `"${logo}"`);
+    const out = html.replace(/<link rel="stylesheet" href="\/idle-splash\.css[^"]*" ?\/?>/, () => put('style', css))
+      .replace(/<script src="\/idle-splash\.js[^"]*"><\/script>/, () => put('script', js));
+    return { html: out, allow };
+  } catch { return { html, allow: {} }; }
+}
+
 // Five minutes bounds the reuse of code asked with its version (?v=, scripts/gen-dashboard-asset-versions.mjs). Code asked without one validates on reuse, as the
 // unversioned catalogs do: a worker's file and what it imports (an import map does not reach a worker) would else be the last release's under a new page for five
 // minutes (g211-fps-main 12/24: a new stage with an old worker never left its loading picture; appearance-raw-worker.mjs is asked the same way).
@@ -34,13 +51,18 @@ export function serveStaticContent(pathname, target, content, response, request,
   const cacheableCode =
     (!pathname.startsWith('/admin/') && !pathname.startsWith('/ro/') &&
       ['.js', '.mjs', '.css'].includes(extension));
-  const catalog = readonlyCatalogs.has(pathname) || pathname.startsWith('/ro/data/map-info/') || pathname.startsWith('/ro/data/town-locals/') || (cacheableCode && !/[?&]v=[0-9a-f]{16}(?:&|$)/.test(request.url ?? ''));
+  const catalog = readonlyCatalogs.has(pathname) || isUnversionedData(pathname) || (cacheableCode && !/[?&]v=[0-9a-f]{16}(?:&|$)/.test(request.url ?? ''));
   const headers = {
     'content-type': mime[extension] ?? 'application/octet-stream',
     'cache-control': staticCacheControl(pathname, cacheableCode, catalog),
     ...securityHeaders,
   };
   // Import maps are inline by HTML specification. Authorize only the generated map's exact bytes.
+  if (extension === '.html') {
+    const splash = inlineSplash(content.toString(), dirname(target)); content = splash.html;
+    if (headers['content-security-policy']) for (const [tag, hash] of Object.entries(splash.allow))
+      headers['content-security-policy'] = headers['content-security-policy'].replace(new RegExp(`(\\b${tag}-src\\s+[^;]*)`), `$1 ${hash}`);
+  }
   if (extension === '.html' && headers['content-security-policy']) {
     const map = content.toString().match(/<script type="importmap" data-dashboard-asset-versions>([\s\S]*?)<\/script>/);
     if (map) {
@@ -49,7 +71,10 @@ export function serveStaticContent(pathname, target, content, response, request,
     }
   }
   if (cacheableCode || catalog || isPetAsset(pathname)) {
-    headers.etag = 'W/"' + createHash('sha256').update(content).digest('hex') + '"';
+    const sha = createHash('sha256').update(content).digest('hex'), asked = /[?&]v=([0-9a-f]{16})(?:&|$)/.exec(request.url ?? '')?.[1];
+    // 要的正是這一份內容（封版網址的 v 就是它的雜湊）：一年不必再問。對不上（剛換版、舊頁面）照舊五分鐘。同 asset-versions.mjs verify／pinImmutable
+    if (cacheableCode && sha.startsWith(asked)) headers['cache-control'] = 'public, max-age=31536000, immutable';
+    headers.etag = 'W/"' + sha + '"';
     const matches = String(request.headers['if-none-match'] ?? '').split(',')
       .some(tag => tag.trim() === '*' || tag.trim().replace(/^W\//, '') === headers.etag.slice(2));
     if (['GET', 'HEAD'].includes(request.method) && matches) {

@@ -4,7 +4,7 @@
 import { acquireMicrophone, bindRecording } from './voice-recording.mjs';
 import { sysLine } from './odin-npc-sys-lines.mjs';
 
-export const CHAT = Object.freeze({ idle: 40000, answer: 14000, step: 32, keep: 5000, reach: 60, least: 400 }); // 多久沒理他就走、等回話最久多久、逐字一個字幾毫秒、道別後留多久、按住時滑開幾點算取消、錄音最短
+export const CHAT = Object.freeze({ idle: 15000, typing: 40000, part: 1800, answer: 14000, step: 32, keep: 5000, reach: 60, least: 400 }); // 多久沒理他就走（字打到一半、鍵盤開著就多等）、不想聊時道別多留多久、等回話最久多久、逐字一個字幾毫秒、道別後留多久、按住時滑開幾點算取消、錄音最短
 const MAX = 100, ROWS = 78, LINE = 44; // 一句最多幾個字；橫幅裡對話最高三行、最矮（和右邊兩顆鈕一樣高）幾點
 // 表情代號（伺服器 npc-chat.mjs MOODS 同一份）→ RO 表情編號（emotion-contract.mjs）、動作（odin-town-greet.mjs）；臉的圖由橫幅給
 export const MOODS = Object.freeze({ calm: [null, 'still'], happy: [18, 'hop'], surprise: [0, 'back'], shy: [40, 'still'], angry: [6, 'still'], sad: [28, 'still'], sleepy: [45, 'still'], effort: [27, 'hop'], yield: [4, 'back'] });
@@ -21,7 +21,7 @@ export async function toWav(bytes, most = 15000, Offline = globalThis.OfflineAud
 }
 
 // card：路過版橫幅（hero-card.mjs，已經滑入）：這裡的內容展開在它裡面，臉由它換；沒有（找不到臉）就自己畫一塊放進 home。城裡和野外同一套
-// post(內容, 額外標頭)：送出，受理回 { commandId }；npc：{ id, name }；act(表情, 動作)：讓他演；stay(毫秒)：再留他多久，0＝可以走了；done()：窗關了
+// post(內容, 額外標頭)：送出，受理回 { commandId }；npc：{ id, name }；act(表情, 動作)：讓他演；stay(毫秒)：再留他多久，0＝可以走了；done({ why, low })：窗關了。why：x 按叉叉、no／mad 說了不想聊／生氣、bye 道別、end 聊完、idle 沒理他、lost 斷線、away 外面收的；low：玩家難過（這時不鬧他）
 export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {}, voiceMs = 15000, card = null, home = document.querySelector('.odin-explore'), doc = document, win = window, uuid = () => crypto.randomUUID(), rules = CHAT }) {
   const el = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   const box = el('section', card ? 'odin-chat in-card' : 'odin-chat lg-over'), head = el('header'), left = el('small'), shut = el('button', '', '✕'), log = el('div', 'odin-chat-log'), note = el('p', 'odin-chat-note'), form = el('form'), mic = el('button', 'lg-key odin-chat-mic'), field = el('label', 'lg-field'), input = el('input'), go = el('button', 'lg-key', '送出'), asks = el('div', 'odin-chat-asks'); asks.hidden = true;
@@ -36,32 +36,32 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
   };
   const more = () => { log.dataset.more = log.scrollTop + log.clientHeight < log.scrollHeight - 4 ? '1' : ''; }; if (card) log.addEventListener('scroll', more, { passive: true }); // 下面還有字：底邊漸淡，捲到底就消失
   const offer = list => { asks.replaceChildren(...list.slice(0, 3).map(text => { const b = el('button', 'lg-key', text); b.type = 'button'; b.addEventListener('click', () => ask(text)); return b; })); asks.hidden = !list.length; scroll(); }; // 備用對話時的三顆話題鈕
-  let open = true, over = false, waiting = null, idle = 0, rec = null; const leave = new AbortController();
+  let open = true, over = false, low = false, idling = false, waiting = null, idle = 0, rec = null; const leave = new AbortController();
   const tip = text => { note.textContent = text; note.hidden = !text; scroll(); }; // 提示佔掉一行，對話要跟著捲到底
   const he = text => tip(npc.name + text); tip('');
   const paint = () => { const off = over || Boolean(waiting); go.disabled = off || !input.value.trim(); mic.disabled = off; asks.dataset.off = off ? 'yes' : 'no'; box.dataset.wait = waiting ? 'yes' : 'no'; };
-  const alive = () => { clearTimeout(idle); if (!over) { stay(rules.idle + rules.answer + 20000); idle = setTimeout(() => { if (!waiting && !rec) void send({ op: 'bye', idle: true }); else alive(); }, rules.idle); } };
+  const alive = (read = 0) => { clearTimeout(idle); if (!over) { stay(rules.typing + rules.answer + 20000); idle = setTimeout(() => { if (!waiting && !rec) { idling = true; void send({ op: 'bye', idle: true }); } else alive(); }, input.value.trim() || home?.dataset.kb === '1' ? rules.typing : rules.idle + read); } };
   const line = (who, text) => { const p = el('p', who, text); log.append(p); scroll(); return p; };
   function say(text) { // 逐字出現：每個字晚一點亮（CSS），不用計時器
     const p = line('npc', ''); [...text].forEach((c, k) => { const i = el('span', '', c); i.style.animationDelay = `${k * rules.step}ms`; p.append(i); }); scroll();
   }
   const own = when => { tip(''); say(sysLine(npc.id, when)); };
-  function close(after = 0) {
-    if (!open) return; const end = () => { if (!open) return; open = false; clearTimeout(idle); clearTimeout(waiting?.timer); leave.abort(); win.removeEventListener('native:social', heard); win.visualViewport?.removeEventListener('resize', lift); if (!card) box.remove(); done(); };
+  function close(after = 0, why = 'end') {
+    if (!open) return; const end = () => { if (!open) return; open = false; clearTimeout(idle); clearTimeout(waiting?.timer); leave.abort(); win.removeEventListener('native:social', heard); win.visualViewport?.removeEventListener('resize', lift); if (!card) box.remove(); done({ why, low }); };
     over = true; clearTimeout(idle); paint(); if (after) setTimeout(end, after); else end();
   }
-  const bye = () => { if (!over) void post({ commandId: uuid(), op: 'bye' }).catch(() => {}); stay(0); close(); };
+  const bye = why => { if (!over) void post({ commandId: uuid(), op: 'bye' }).catch(() => {}); stay(0); close(0, why); };
   function result(r, why) { // 伺服器推來的那一句；沒等到就是 null
     const w = waiting; if (!w || !open) return; clearTimeout(w.timer); waiting = null; w.dots?.remove();
     if (r) mic.hidden = r.voice === false; // 備用對話時不收錄音
     if (r?.heard !== undefined) { if (r.heard) { input.value = r.heard; he('聽到的是這樣，對了就按送出'); } else own('unheard'); paint(); alive(); return; }
     if (!r && w.op === 'voice') { own(why ?? 'unheard'); paint(); alive(); return; } // 聽寫失敗：留在原地，還是可以打字
-    if (!r) { if (w.op === 'say') { input.value = w.text; w.row?.remove(); } if (w.op !== 'say') { own('gone'); stay(0); close(2500); return; } own(why ?? 'lost'); paint(); alive(); return; }
+    if (!r) { if (w.op === 'say') { input.value = w.text; w.row?.remove(); } if (w.op !== 'say') { own('gone'); stay(4000); close(2500, idling ? 'idle' : 'lost'); return; } own(why ?? 'lost'); paint(); alive(); return; }
     const [emo, move] = MOODS[r.mood] ?? MOODS.calm; card?.face(MOODS[r.mood] ? r.mood : 'calm'); act(emo, move); say(r.text); // 話在小窗裡，頭上只冒表情
-    offer(r.end ? [] : r.chips ?? []);
+    low ||= r.low === true; offer(r.end ? [] : r.chips ?? []);
     if (r.help) line('help', r.help); // 固定的求助資訊：程式附上，不經過模型
     tip(''); left.textContent = !r.end && r.left <= 3 ? '差不多要走了' : '';
-    if (r.end) { const read = [...r.text].length * rules.step + rules.keep; stay(read); close(read); } else alive();
+    if (r.end) { const read = [...r.text].length * rules.step + (r.leave || idling ? rules.part : rules.keep); stay(read + 2000); close(read, idling ? 'idle' : r.leave ?? 'end'); } else alive([...r.text].length * rules.step);
     paint();
   }
   const heard = event => { const r = event.detail?.npcChat; const w = waiting; if (!r || !w || r.commandId !== w.id || w.held) return; if (!(r.wait > 0)) { result(r); return; } // 伺服器馬上就有答案的話，點點多停一下再說
@@ -71,11 +71,11 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
     if (w.op === 'say') w.row = line('me', body.text); if (w.op !== 'voice') { w.dots = el('p', 'npc odin-chat-dots'); w.dots.append(el('i'), el('i'), el('i')); w.dots.setAttribute('aria-label', '想一下'); log.append(w.dots); scroll(); } else he('正在想你說了什麼…');
     paint();
     try { await post(extra ? body.wav : { commandId: id, ...body }, extra ? { ...extra, 'x-command-id': id } : null); }
-    catch (error) { if (waiting !== w) return; const code = error?.code ?? error?.message; if (code === 'npc_chat_closed' || code === 'npc_chat_off') { clearTimeout(w.timer); waiting = null; w.dots?.remove(); own('gone'); stay(0); close(2500); return; } result(null, ERRORS[code]); }
+    catch (error) { if (waiting !== w) return; const code = error?.code ?? error?.message; if (code === 'npc_chat_closed' || code === 'npc_chat_off') { clearTimeout(w.timer); waiting = null; w.dots?.remove(); own('gone'); stay(4000); close(2500, idling ? 'idle' : 'lost'); return; } result(null, ERRORS[code]); }
   }
   function ask(text) { if (!text || waiting || over) return; tip(''); alive(); void send({ op: 'say', text }); }
   form.addEventListener('submit', event => { event.preventDefault(); const text = input.value.trim(); if (!text || waiting || over) return; input.value = ''; ask(text); });
-  input.addEventListener('input', () => { paint(); alive(); }); shut.addEventListener('click', bye);
+  input.addEventListener('input', () => { paint(); alive(); }); shut.addEventListener('click', () => bye('x'));
   for (const type of ['pointerdown', 'mousedown', 'touchstart', 'wheel']) box.addEventListener(type, event => event.stopPropagation(), { passive: true }); // 點窗不轉鏡頭、不走路
 
   async function record(event) { // 按住錄、放開送去轉文字、往上滑開取消
@@ -98,5 +98,5 @@ export function openNpcChat({ npc, scene = null, post, act, stay, done = () => {
   const lift = () => { const v = win.visualViewport, lost = v ? Math.max(0, win.innerHeight - v.height - v.offsetTop) : 0; home.dataset.kb = lost > 120 ? '1' : ''; home.style.setProperty('--kb', `${lost > 120 ? Math.round(lost) : 0}px`); if (card) scroll(); }; // 手機鍵盤蓋住下面：往上讓（同 chat-room.mjs）
   win.visualViewport?.addEventListener('resize', lift); lift(); win.addEventListener('native:social', heard);
   alive(); void send({ op: 'open', npc: npc.id, ...scene }); // scene：野外遇到的多帶 { where: 'field', beaten }
-  return { close: () => { if (!open) return; if (!over) bye(); }, state: () => ({ open, over, waiting: waiting?.op ?? null, recording: Boolean(rec) }) };
+  return { close: () => { if (!open) return; if (!over) bye('away'); }, state: () => ({ open, over, low, waiting: waiting?.op ?? null, recording: Boolean(rec) }) };
 }

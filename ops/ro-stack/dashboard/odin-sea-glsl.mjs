@@ -116,7 +116,7 @@ const FRAGMENT = [
   // 浪頭破掉：白沫從浪頂往前坡翻下來（前緣很利），浪走了以後留在水面上慢慢散開；哪一段會破看那一群浪多高（整片海一成以內是大塊白）。vQ：浪頂過去幾分之幾個浪（多 0.111）；vB：這一群夠不夠高
   '  s += vL; vec3 gn = textureLod(uGust, xz * vec2(0.017, 0.023), vM.z - 4.4).rgb - 0.5; xg = gn.yz + 0.5; vec4 q = fract(vQ + gn.x * 0.14324), ag = (q - 0.11141) * uFade * (1.0 + D * 0.006), br = clamp(vB + gn.y * 1.637, 0.0, 1.0) * clamp(q * 32.7 - 2.0, 0.0, 1.0), n1 = clamp(1.0 - 0.35 * ag, 0.0, 1.0), n2 = clamp(1.0 - 0.17 * ag, 0.0, 1.0); n1 *= n1; n1 *= n1 * br; n2 *= n2 * br;',
   '  float fresh = max(max(n1.x, n1.y), max(n1.z, n1.w)), old = max(max(n2.x, n2.y), max(n2.z, n2.w));',
-  '#if HERO', '  float wall = min(vH.y * 0.35, 1.0), top = wall * (1.0 - smoothstep(0.2, 2.8, vH.x + gn.x * 2.4 + gn.y * 1.6)) * smoothstep(-9.0, -1.0, vH.x); fresh = max(fresh, top * 0.62); old = max(old, top); xf += uHero.zw * up * wall;', '#endif', // 浪牆：浪頂翻白；泡沫貼著立起來的那一面，不是從正上方投下來拉長
+  '#if HERO', '  float wall = min(vH.y * 0.35, 1.0), top = wall * (1.0 - smoothstep(0.2, 2.8, vH.x + gn.x * 2.4 + gn.y * 1.6)) * smoothstep(-9.0, -1.0, vH.x); fresh = max(fresh, top * 0.95); old = max(old, top * 0.45); xf += uHero.zw * up * wall;', '#endif', // 浪牆：浪頂翻白；泡沫貼著立起來的那一面，不是從正上方投下來拉長
   // 順風的泡沫絲：像大理石紋，跟著水面走、不閃，破過浪的地方最密。海況不大時沒有絲（uOpenK.w＝0）→ 用整張圖的平均值，不讀圖；70 格外第二層看不出來，也用平均值
   '  vec2 m1 = vec2(0.16, 0.148), m2 = vec2(0.2); if (uOpenK.w > 0.0) { vec2 wq = vec2(dot(xf, uGale.xy), dot(xf, vec2(-uGale.y, uGale.x))) + gn.yx * vec2(2.0, 1.5) - vec2(uLevel.w * 0.32, 0.0); m1 = mix(m1, textureLod(uMarble, wq * vec2(0.0208333, 0.0416667), vM.z - 2.6).ra, uOpenK.w); if (D < 70.0) m2 = mix(textureLod(uMarble, wq * vec2(0.0555556, 0.1111111) + 0.37, vM.z - 1.2).ra, m2, max(smoothstep(45.0, 70.0, D), 1.0 - uOpenK.w)); }',
   // lip：小浪朝風那一面很陡就翻白，一道一道細白邊

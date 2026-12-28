@@ -11,7 +11,7 @@ import { taiwanDay } from '../ops/ro-stack/npc-chat.mjs';
 const read = f => readFileSync(new URL(`../ops/ro-stack/dashboard/${f}`, import.meta.url), 'utf8'), faces = JSON.parse(read('hero-faces.json')), SELF = 3, GID = 1960090000, FRAME = 50, DAY = Date.UTC(2026, 11, 26, 4);
 const heroIds = Object.keys(faces).filter(id => faces[id].mob);
 function entity(id, x, y, type, job) { return { GID: id, objecttype: type, _job: job, position: [x, y, 0], direction: 0, action: 0, ACTION: { DIE: 8 }, animation: { tick: 1 }, walk: {}, effectColor: [1, 1, 1, 1], setAction(a) { this.action = a.action; this.animation.tick++; } }; }
-function stage({ start = DAY, chat = true, list = [], away = () => true, decode = done => done(), store = new Map() } = {}) {
+function stage({ start = DAY, chat = true, list = [], away = () => true, decode = done => done(), store = new Map(), polite } = {}) {
   let t = 1000; const map = new Map(), log = [], drawn = [], loaded = new Set(), w = { log, drawn, map, hunting: true, where: 'field', visible: true, striking: false, amount: 1, elites: new Set(), store, opened: [], camera: { modelView: new Float32Array(16) }, wall: () => false, scans: 0, now: () => t }, Entity = { TYPE_PC: 0, TYPE_MOB: 5, TYPE_NPC: 6 };
   const hero = entity(SELF, 100, 100, Entity.TYPE_PC); map.set(SELF, hero); w.hero = hero;
   const note = name => (...a) => { log.push([name, t, ...a]); return true; }, card = { fight: { show: note('fight'), strike: note('strike'), hp: note('hp'), lose: note('lose'), leave: note('gone'), fold: note('fold') }, show: note('show'), say: note('say'), face: note('face'), close: note('close'), destroy: note('destroy') };
@@ -21,7 +21,7 @@ function stage({ start = DAY, chat = true, list = [], away = () => true, decode 
   const parts = { Camera: w.camera, EntityManager: { get: id => map.get(id), remove: id => map.delete(id), forEach: fn => { w.scans++; map.forEach(fn); } }, Entity, Session: { Entity: hero, AID: SELF }, Altitude: { TYPE: { WALKABLE: 1 }, getCellType: (x, y) => (w.wall(x, y) ? 0 : 1), getCellHeight: () => 0 }, local: event => w.field.draw(event, legacy),
     look: { loaded: c => loaded.has(c), decode: (c, done) => decode(() => { loaded.add(c); done(); }), keep: note('keep') }, clock: () => start + t, place: () => (w.hunting ? w.where : null), npc: { 19001: 'tw_a', 19370: 'tw_a_walk', 19357: 'tw_r', 19388: 'tw_r_walk', 100: 'ro', 19391: 'ro_walk', 19300: 'tw_s' }, striking: () => w.striking, amount: () => w.amount, elite: job => w.elites.has(job) };
   const more = { ...faces, 19357: { name: '回收專員', color: '#888', faces: {} }, 100: { name: '尼歐', color: '#888', faces: {}, town: 'prontera' }, 19300: { name: '威拉', color: '#888', faces: {} } };
-  w.field = createHeroField({ parts, card, layer, faces: more, charId: () => 9, shown: () => w.visible, residents: () => w.residents?.() ?? -Infinity, away, doc, now: () => t, store: { getItem: k => w.store.get(k) ?? null, setItem: (k, v) => w.store.set(k, v) },
+  w.field = createHeroField({ parts, card, layer, faces: more, charId: () => 9, shown: () => w.visible, residents: () => w.residents?.() ?? -Infinity, away, polite, doc, now: () => t, store: { getItem: k => w.store.get(k) ?? null, setItem: (k, v) => w.store.set(k, v) },
     chat: chat && { list: () => list, about: id => (id === 19004 ? null : `名${id}`), open: async o => { w.opened.push(o); return { close: note('chat-closed') }; } } });
   w.say = event => w.field.draw({ at: 0, ...event }, legacy); w.run = (ms, each) => { for (const end = t + ms; t < end; t += FRAME) { w.greeter?.frame(); w.field.frame(); each?.(map.get(GID), t); } }; w.names = () => log.map(r => r[0]); w.last = name => log.findLast(r => r[0] === name); w.guest = () => map.get(GID);
   w.fight = (cls = 22281) => { w.say({ e: 'in', id: 7001, kd: 'mob', cls, x: 106, y: 104 }); }; w.beat = (n = 10) => { for (let k = 0; k < n; k++) w.say({ e: 'act', s: SELF, t: 7001, dmg: 1 }); }; w.kill = () => w.say({ e: 'out', id: 7001, why: 1 }); return w;
@@ -34,14 +34,14 @@ void test('★橫幅跟著打：出現就滑入；放招從舞台真的換動作
   w.beat(3); assert.equal(w.last('hp')[2], 7); w.say({ e: 'act', s: SELF, t: 7001, dmg: 0 }); assert.equal(w.last('hp')[2], 7); w.say({ e: 'hp', id: 7001, hp: 5, mhp: 10 }); assert.equal(w.last('hp')[2], 5); // 伺服器說的血量為準
   w.say({ e: 'out', id: 7001, why: 3 }); assert.equal(w.names().at(-1), 'gone'); assert.equal(w.guest(), undefined); // 時間到走了：不留人
 });
-void test('★打倒後原地留下同一個人：先認輸、再變成聊天橫幅；40 秒沒理他說一句、走開、收掉；全程不送伺服器', () => {
+void test('★打倒後原地留下同一個人：先認輸、再變成聊天橫幅；14 秒沒理他說一句、走開、收掉；全程不送伺服器', () => {
   const w = stage(); w.run(200); w.fight(); w.run(2000); w.beat(); w.map.get(7001).position = [103, 102, 0]; w.kill(); assert.equal(w.last('lose')[2].next.text, faces[19001].after); assert.ok(w.last('lose')[2].next.actions);
   w.run(500); assert.equal(w.guest(), undefined); /* 怪還跪著 */ w.run(200); assert.equal(w.guest()._job, faces[19001].walk); assert.deepEqual(w.guest().position.slice(0, 2), [103, 102]); w.run(500); assert.equal(w.guest().effectColor[3], 1);
-  assert.deepEqual(w.drawn.filter(e => e.e === 'emo').map(e => [e.id, e.emo])[0], [GID, 4]); const t0 = w.now(); w.run(39000); assert.equal(w.last('say'), undefined); w.run(4000); assert.equal(w.last('say')[2], faces[19001].bye);
-  assert.ok(w.last('say')[1] - t0 >= 39000); w.run(8000); assert.equal(w.guest(), undefined); assert.ok(w.names().includes('close')); assert.equal(w.field.state().guest, null);
+  assert.deepEqual(w.drawn.filter(e => e.e === 'emo').map(e => [e.id, e.emo])[0], [GID, 4]); const t0 = w.now(); w.run(12000); assert.equal(w.last('say'), undefined); w.run(4500); assert.equal(w.last('say')[2], faces[19001].bye);
+  assert.ok(w.last('say')[1] - t0 >= 12000 && w.last('say')[1] - t0 <= 17000); w.run(8000); assert.equal(w.guest(), undefined); assert.ok(w.names().includes('close')); assert.equal(w.field.state().guest, null);
 });
-void test('★主角走開他跟上：不瞬移、最後停在旁邊；主角傳送很遠，從外圍再走過來', () => {
-  const w = stage(); w.run(200); w.fight(); w.beat(); w.map.get(7001).position = [102, 100, 0]; w.kill(); w.run(3000); w.hero.position = [112, 100, 0]; let was = [...w.guest().position];
+void test('★聊天時主角走開他跟上：不瞬移、最後停在旁邊；主角傳送很遠，從外圍再走過來', async () => {
+  const w = stage(); w.run(200); w.fight(); w.beat(); w.map.get(7001).position = [102, 100, 0]; w.kill(); w.run(3000); w.tap(); await new Promise(r => setTimeout(r, 250)); w.opened[0].stay(1e6); w.hero.position = [112, 100, 0]; let was = [...w.guest().position];
   w.run(4000, g => { assert.ok(far(g.position, was) <= FRAME / FIELD.run * 1.5 + 0.01); was = [...g.position]; }); assert.ok(far(w.guest().position, w.hero.position) <= FIELD.follow);
   w.hero.position = [300, 300, 0]; w.run(FRAME * 3); const g = w.guest(); assert.ok(g && far(g.position, w.hero.position) >= 6); w.run(4000); assert.ok(far(w.guest().position, w.hero.position) <= FIELD.follow);
 });
@@ -49,7 +49,17 @@ void test('★聊天：只多帶「在野外」和「剛輸給你」；聊的時
   const w = stage(); w.run(200); w.fight(); w.beat(); w.kill(); w.run(2500); w.tap(); await new Promise(r => setTimeout(r, 250)); const o = w.opened[0]; assert.deepEqual([o.npc, o.scene], [{ id: 19001, name: '名19001' }, { where: 'field', beaten: true }]);
   o.stay(120000); w.run(60000); assert.ok(w.guest()); o.done(); w.run(12000); assert.equal(w.guest(), undefined);
   const v = stage(); v.run(200); v.map.set(4, entity(4, 105, 104, 0)); v.fight(); assert.equal(v.last('fight'), undefined); v.kill(); v.run(1000); assert.equal(v.last('show'), undefined); v.run(1500); assert.equal(v.last('show')[2].text, faces[19001].after); v.tap(); await new Promise(r => setTimeout(r, 250)); assert.equal(v.opened[0].scene.beaten, false); // 別人的主角怪
-  const x = stage(); x.run(200); x.fight(22288); x.beat(); x.kill(); assert.deepEqual(x.last('lose')[2].next, { text: faces[19004].rest, actions: null });
+  const x = stage(); x.run(200); x.fight(22288); x.beat(); x.kill(); assert.deepEqual([x.last('lose')[2].next.text, x.last('lose')[2].next.actions], [faces[19004].rest, null]);
+});
+void test('★野外也要識相：按叉叉、聊天說不想聊就轉身走，今天不再來、10 分鐘內沒有別人；主角走開 10 格不追；聊完不再補第二句道別', async () => {
+  const begin = async (tap = true) => { const no = [], w = stage({ polite: { refused: id => no.push(['refused', id]), ignored: () => no.push(['ignored']), may: id => w.may?.(id) ?? true, calm: () => w.calm ?? true } }); w.no = no; w.run(200); w.fight(); w.beat(); w.kill(); w.run(2500); if (tap) { w.tap(); await new Promise(r => setTimeout(r, 250)); w.opened[0].stay(1e6); } return w; };
+  const gone = (w, note) => { assert.equal(w.field.state().guest?.phase, 'leave', note); assert.ok(w.last('close')); const at = [...w.guest().position]; w.run(2500); assert.ok(!w.guest() || far(w.guest().position, at) >= 2, note); w.run(6000); assert.equal(w.guest(), undefined); assert.equal(w.last('say'), undefined, note); };
+  const a = await begin(false); a.last('lose')[2].next.shut(); assert.deepEqual(a.no, [['refused', '19001']]); gone(a, '叉叉');
+  for (const [why, want] of [['x', [['refused', '19001']]], ['no', [['refused', '19001']]], ['mad', [['refused', '19001']]], ['idle', [['ignored']]], ['end', []], ['bye', []]]) { const w = await begin(); w.opened[0].done({ why, low: false }); assert.deepEqual(w.no, want, why); gone(w, why); }
+  const b = await begin(false); b.hero.position = [100, 118, 0]; b.run(FRAME * 2); assert.deepEqual(b.no, [['ignored']]); gone(b, '走開');
+  const c = stage({ polite: { refused() {}, ignored() {}, may: () => false, calm: () => true } }); c.run(200); c.fight(); c.beat(); c.kill(); c.run(3000); assert.equal(c.last('lose')[2], undefined); assert.equal(c.guest(), undefined); // 今天拒絕過他：打倒就只是打倒
+  const d = await begin(); d.hunting = false; d.run(FRAME); assert.deepEqual(d.no, []); // 關眼睛不算不理他
+  const calm = { v: false }, e = stage({ polite: { refused() {}, ignored() {}, may: () => true, calm: () => calm.v } }); e.run(40 * 60000); assert.equal(e.last('show'), undefined); calm.v = true; e.run(70 * 60000); assert.ok(e.last('show'));
 });
 void test('★聊到一半換圖：他跟過來；沒在聊就收掉；沉浸一關，人、橫幅、聊天全部收掉，之後每格什麼都不做', async () => {
   const w = stage(); w.run(200); w.fight(); w.beat(); w.kill(); w.run(2500); w.tap(); await new Promise(r => setTimeout(r, 250)); w.opened[0].stay(1e6); w.map.delete(GID); w.field.reset(); w.hero.position = [50, 50, 0]; w.run(5000); assert.ok(far(w.guest().position, w.hero.position) <= FIELD.follow); assert.equal(w.last('destroy'), undefined);
@@ -57,7 +67,7 @@ void test('★聊到一半換圖：他跟過來；沒在聊就收掉；沉浸一
   const v = stage(); v.run(200); v.fight(); v.beat(); v.kill(); v.run(3000); v.map.delete(GID); v.field.reset(); v.run(2000); assert.equal(v.guest(), undefined); assert.ok(v.last('destroy'));
 });
 void test('★斷界演出（含負片）時橫幅整層讓開，打倒的話演完才出；手機吃力：收大橫幅、按鈕不掃光', () => {
-  const w = stage(); w.run(200); w.fight(); w.striking = true; w.run(100); assert.ok(w.classes.has('is-aside')); assert.equal(w.field.busy(), true); w.beat(); w.kill(); w.run(6000); assert.equal(w.last('lose'), undefined); assert.ok(w.guest()); w.striking = false; w.run(100); assert.ok(w.last('lose')); assert.ok(!w.classes.has('is-aside')); w.run(39000); assert.equal(w.last('say'), undefined); // 40 秒從橫幅出來算
+  const w = stage(); w.run(200); w.fight(); w.striking = true; w.run(100); assert.ok(w.classes.has('is-aside')); assert.equal(w.field.busy(), true); w.beat(); w.kill(); w.run(6000); assert.equal(w.last('lose'), undefined); assert.ok(w.guest()); w.striking = false; w.run(100); assert.ok(w.last('lose')); assert.ok(!w.classes.has('is-aside')); w.run(12000); assert.equal(w.last('say'), undefined); // 14 秒從橫幅出來算
   const v = stage(); v.run(200); v.fight(); v.amount = 0; v.run(100); assert.ok(v.classes.has('hc-lite')); assert.ok(v.last('fold')); assert.equal(v.field.busy(), true);
 });
 void test('★路過的時刻：角色編號＋日期算出來、重算一樣；每 30 分鐘一次、相隔 10～50 分鐘；不同角色不同時刻；14 位都輪得到', () => {

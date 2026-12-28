@@ -80,7 +80,7 @@ const SPLASH = {
   // 一直沒進度（斷線、建圖卡住）→ 20 秒淡出（不卡死）
   stalled: async source => near(await splashOut([[0, WAIT]], source), 20000, '20 秒沒進度：收'),
   // 8 秒建好 → 那時就收
-  heldBuilt: async source => near(await splashOut([[0, WAIT], [8000, { ...WAIT, done: true }]], source), 8000, '8 秒建好：就收'),
+  heldBuilt: async source => near(await splashOut([[0, WAIT], [8000, { ...WAIT, done: true }]], source), 8750, '8 秒建好：0.45 秒走完、100% 停 0.3 秒就收'),
   // 慢但在動：15 秒時位元組又動 → 從那裡再算 20 秒（不是舊的 6／15 秒上限）
   bytesMove: async source => near(await splashOut([[0, WAIT], [15000, MOVED]], source), 35000, '15 秒動過：35 秒才收'),
   // 位元組沒動、但頁面有資源載完（Legacy 自己的檔）→ 也算進度
@@ -182,7 +182,7 @@ void test('變異必須紅', { timeout: 600000 }, async () => {
     ['oldCap6s', 'bytesMove', 'if(busy?n-beat>=STALL:', 'if(busy?t>=6000:'], ['oldCap15s', 'bytesMove', 'if(busy?n-beat>=STALL:', 'if(busy?t>=15000:'],
     ['neverLetGo', 'stalled', 'if(busy?n-beat>=STALL:', 'if(busy?false:'], ['stallShort', 'stalled', 'STALL=20000,', 'STALL=10000,'],
     ['bytesNotProgress', 'bytesMove', 'if(s!==sig||d.readyState!=="complete")', 'if(d.readyState!=="complete")'],
-    ['resourceNotProgress', 'resourceMoves', 'po=new PerformanceObserver(function(){beat=performance.now()});', 'po=new PerformanceObserver(function(){});'],
+    ['resourceNotProgress', 'resourceMoves', 'beat=moved=performance.now();', ''],
     ['loadingNotProgress', 'docLoading', 'if(s!==sig||d.readyState!=="complete")', 'if(s!==sig)'],
     ['doneWaitsStall', 'heldBuilt', 'if(busy?n-beat>=STALL:', 'if(busy||n-beat<STALL?n-beat>=STALL:'],
   ]) await assert.rejects(() => SPLASH[run](swapText(splash, from, to)), red(name));

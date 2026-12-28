@@ -127,7 +127,7 @@ const styles = new Map();
 export function loadStyle(href) {
   if (!styles.has(href)) styles.set(href, new Promise(done => {
     const link = Object.assign(document.createElement('link'), {rel: 'stylesheet', href, onload: done, onerror: done});
-    document.head.append(link);
+    document.body.append(link); // 頁面自己的樣式在 body（index.html），接在它們後面才蓋得過
   }));
   return styles.get(href);
 }

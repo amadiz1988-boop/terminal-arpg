@@ -1,0 +1,42 @@
+/* eslint-disable no-undef -- page bodies run in the page */
+// G8L-211：遮蔽淡化不淡角色腳下的面（使用者 12/26 回報：艾爾貝塔的船，甲板透出海）。真 Chromium WebGL2 跑打包替換過的那段 GLSL，一片面一個答案。
+// 期望值：站在原點、鏡頭在斜上方（遊戲平常的角度）。踩的面、下一階、前方高 4 格的船緣都不擋人→0；牆、頭上的屋頂、樹冠會擋→照原廠淡，數字要和原廠一樣。
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+import { chromium } from 'playwright';
+import { modelGlslFill, modelShaders } from './gen-odin-rbl-bundle.mjs';
+
+const NAME = 'Renderer/Effects/Shaders/GLSL/OccluderFade.glsl.raw.js', FILE = join(import.meta.dirname, '..', 'ops/ro-stack/dashboard/vendor/rbl', NAME), RAW = readFileSync(FILE, 'utf8');
+const glsl = async code => (await import(`data:text/javascript,${encodeURIComponent(code)}`)).default;
+// 中心點（x 右、y 往下為正、z 往鏡頭那邊）、面的朝向：flat 平的、wall 直的
+const FLAT = [[1, 0, 0], [0, 0, 1]], WALL = [[1, 0, 0], [0, 1, 0]];
+const KEEP = { 腳下的甲板: [[0, 0, 1], FLAT], 前方的甲板: [[0, 0, 3], FLAT], 往下一階: [[0, 0.8, 2], FLAT], 往鏡頭高半階: [[0, -0.4, 2], FLAT], 前方高四格的船緣: [[0, -4, 4.6], FLAT], 腳底以下的牆: [[0, 1, 1], WALL] };
+const FADE = { 擋在前面的牆: [[0, -3, 2], WALL], 頭上的屋頂: [[0, -8, 6], FLAT], 樹冠: [[0, -10, 9], FLAT], 比腳低一點看過去的高屋簷: [[0, -7, 6.5], FLAT] };
+
+async function ask(page, code) {
+  return page.evaluate(([code, faces]) => {
+    const gl = Object.assign(document.createElement('canvas'), { width: 8, height: 8 }).getContext('webgl2', { preserveDrawingBuffer: true }), p = gl.createProgram();
+    const add = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); gl.attachShader(p, o); };
+    add(gl.VERTEX_SHADER, '#version 300 es\nuniform vec3 c, u, v; out vec3 w; void main() { vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0; w = c + (u * q.x + v * q.y) * 0.05; gl_Position = vec4(q, 0.0, 1.0); }');
+    add(gl.FRAGMENT_SHADER, `#version 300 es\nprecision highp float; in vec3 w; out vec4 o;\n${code}\nvoid main() { o = vec4(occluderFadeAmount(w), 0.0, 0.0, 1.0); }`);
+    gl.linkProgram(p); gl.useProgram(p); const at = n => gl.getUniformLocation(p, n), out = {};
+    gl.uniform3f(at('uOccluderFadeEye'), 0, -38, 32); gl.uniform3f(at('uOccluderFadeFocus'), 0, 0, 0); gl.uniform1f(at('uOccluderFadeRadius'), 5); gl.uniform1f(at('uOccluderFadeStrength'), 1);
+    for (const [name, [c, [u, v]]] of Object.entries(faces)) { gl.uniform3fv(at('c'), c); gl.uniform3fv(at('u'), u); gl.uniform3fv(at('v'), v); gl.drawArrays(gl.TRIANGLES, 0, 3); const px = new Uint8Array(4); gl.readPixels(4, 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); out[name] = px[0] / 255; }
+    return out;
+  }, [code, { ...KEEP, ...FADE }]);
+}
+
+test('踩的面不淡、真的擋住人的照原廠淡；原廠自己會把甲板淡掉', async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage(), old = await ask(page, await glsl(RAW)), now = await ask(page, await glsl(modelGlslFill(NAME, RAW)));
+    for (const k of Object.keys(KEEP)) assert.ok(now[k] < 0.01, `${k} 不該淡：${now[k]}`);
+    for (const k of Object.keys(FADE)) { assert.ok(old[k] > 0.3, `樣本 ${k} 要在原廠會淡的範圍：${old[k]}`); assert.ok(Math.abs(now[k] - old[k]) < 0.01, `${k} 要照原廠淡：${now[k]} / ${old[k]}`); }
+    assert.ok(old.前方的甲板 > 0.1 && old.前方高四格的船緣 > 0.5, `量得到問題：${JSON.stringify(old)}`);
+  } finally { await browser.close(); }
+});
+test('打包時真的換掉，原廠那句變了就報錯', () => {
+  assert.notEqual(modelShaders.transform(RAW, FILE), RAW); assert.throws(() => modelGlslFill(NAME, RAW.replace('radial * along', 'radial')));
+});
