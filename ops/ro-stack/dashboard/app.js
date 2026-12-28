@@ -1475,6 +1475,7 @@ function loadOdinExplore() {
       camera: () => odinRblStage?.cameraDirection?.() ?? 0, arm: (ms, name) => odinRblStage?.exploreLoading?.(ms, name),
       look: (x, y) => odinRblStage?.cameraLook?.(x, y), zoom: px => odinRblStage?.cameraZoom?.(px), commands: globalThis.StateDelta?.commands,
       drone: () => odinRblStage?.drone?.() ?? null, // G8L-211 城鎮空拍機：開著時搖桿／WASD 送空拍機，不送角色指令（odin-explore.mjs）
+      person: (x, y) => odinGreetBar?.tap(x, y) ?? false, // G8L-211 點居民搭話（odin-greet-bar.mjs）
       pick: (x, y) => odinRblStage?.explorePick?.(x, y) ?? null, mark: cell => odinRblStage?.exploreMark?.(cell), // G8L-211 explore touch: tap-to-walk, Legacy's GridSelector
       wipe: (x, y) => odinRblStage?.glassClaims?.(x, y) ?? false, rub: (id, x, y) => odinRblStage?.glassRub?.(id, x, y), // G8L-211 鏡頭玻璃層：起點在霧／水上＝擦、不轉鏡頭；擦的手指移到哪
       notify: code => { const text = globalThis.StateDelta?.knownReasonText?.(code); if (text) $('#automationNotice').textContent = text; } });
@@ -1483,7 +1484,7 @@ function loadOdinExplore() {
     odinExplore.mapLoading(odinMapLoading);
     // G8L-211 NPC 主動打招呼（odin-greet-bar.mjs）：城裡會生活的 NPC 跑來說一句話，玩家回一個表情；只在這支手機演
     void Promise.all([import('./odin-greet-bar.mjs'), loadOdinRblStage(), loadHeroCard(), loadManners()]).then(([{ mountGreetBar }, stage, card, polite]) => { if (stage?.greet) odinGreetBar = mountGreetBar({ card, polite, turn: () => odinRblStage?.cameraDirection?.() ?? 0, attach: stage.greet, send: key => void globalThis.ChatEmotes?.picker?.send(key),
-      chat: npcTalk,
+      chat: npcTalk, store: globalThis.localStorage, box: () => odinRblStage?.canvas?.getBoundingClientRect() ?? null, mayTap: () => chatCapabilities?.npcChat?.tap === true && !document.documentElement.classList.contains('odin-fs'),
       allowed: () => odinExploreField?.allowed === true && !odinInRoom && !odinMapLoading && !odinRblStage?.drone?.() && odinHeroField?.quiet() !== false }); }).catch(error => console.warn('Odin greeting unavailable', error));
   }).catch(error => { odinExploreLoad = null; console.warn('Odin explore unavailable', error); });
 }
