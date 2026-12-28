@@ -64,12 +64,14 @@ export async function texMedia(map, { fetch = globalThis.fetch, module = () => i
   const tex = texOf((await bakeEntry(map, fetch, glsl)).entry);
   return tex ? [tex.ground, tex.models, tex.anim].filter(Boolean).map(f => ({ url: worldUrl(f), bytes: f.bytes })) : [];
 }
-// 原廠的水面（同一支 packedWater）：清單裡有這張圖的 32 張水面小圖、裝置收 ASTC、有這一種水的包 → 換成那一個檔（網址和舞台問的一樣）
+// 水面：清單裡有這張圖的 32 張水面小圖時，換成舞台真的會抓的檔（網址一樣）。河、湖、池塘、護城河＝新的水那兩包（odin-fresh.mjs），原廠那 32 張一張都不抓；
+//   畫面增強關著、?water=old、海、沼澤、岩漿：照原廠（packedWater）——裝置收 ASTC、有這一種水的包就抓那一個檔。null＝清單照舊
 const WATER_JPG = /^data\/texture\/.*\/water(\d+)\d\d\.jpg$/i;
-export async function waterMedia(files, { module = () => import('./odin-gfx-glsl.mjs'), able = takesAstc } = {}) {
+export async function waterMedia(files, { map = null, enabled = gfxEnhanceOn, module = () => import('./odin-gfx-glsl.mjs'), able = takesAstc } = {}) {
   const type = files.map(([path]) => WATER_JPG.exec(path)?.[1]).find(Boolean); if (!type) return null;
-  const { BAKE_ROOT, texLimit, texOn } = await module(); if (!able(texLimit) || !texOn()) return null;
-  return (await import('./odin-map-textures.mjs')).waterFile(type, BAKE_ROOT);
+  const { BAKE_ROOT, texLimit, texOn } = await module(), astc = able(texLimit);
+  if (enabled()) { const [{ FRESH_MAPS }, { freshFiles, waterChoice }] = await Promise.all([import('./odin-fresh-maps.mjs'), import('./odin-water-pack.mjs')]); if (waterChoice() === 'new' && Object.values(FRESH_MAPS).some(maps => maps.split(' ').includes(map))) return freshFiles(astc); }
+  const file = astc && texOn() ? (await import('./odin-map-textures.mjs')).waterFile(type, BAKE_ROOT) : null; return file && [file];
 }
 
 // ②a R7 (user 12/08 19:40-19:45): every NPC standing on the World Tree (odin-hub-npcs.mjs, Native's placement), nearest the bridge's arrival first,
@@ -90,7 +92,7 @@ export async function npcMedia(module = () => import('./odin-hub-npcs.mjs')) {
 // by the very URLs the page asks (the import's through the import map, the worker's with its own content hash: gen-odin-rbl-bundle.mjs pinWorkers), so the first eye finds them in the HTTP cache.
 // bytes = the file as stored (the stream here counts decoded bytes, and a compressed answer has no Content-Length, so a HEAD cannot size it);
 // gen-odin-rbl-bundle.mjs --write rewrites this line with the bundle; scripts/test-g211-first-visit.mjs compares it with the files, so a rebuilt bundle cannot leave it stale.
-export const STAGE_FILES = Object.freeze([['odin-rbl-bundle/odin-rbl-stage.js', 3701567], ['odin-rbl-bundle/ThreadEventHandler.js?v=85938f0f26a79d38', 459087]]);
+export const STAGE_FILES = Object.freeze([['odin-rbl-bundle/odin-rbl-stage.js', 3735247], ['odin-rbl-bundle/ThreadEventHandler.js?v=d753be50d11af4c9', 473372]]);
 // The page's import goes through the import map (static-content stamps `?v=` on the stage), so ask the URL the import resolves to, or the stage is fetched
 // twice (R41 R2c netlog: 3.02 MB with and without `?v=`). Outside a page (Node, no import map) it stays the bare path.
 const pageUrl = file => { try { const u = new URL(import.meta.resolve(`./${file}`)); if (/^https?:$/.test(u.protocol)) return u.pathname + u.search; } catch {} return `/${file}`; };
@@ -108,9 +110,9 @@ async function mapPart({ map, tex, water, fetch }) {
     // Legacy's own order: the three map files before anything else (Loaders/MapLoader.js:229 rsw, :175 gat, :188 gnd), the rest as listed.
     const rank = path => ['.rsw', '.gat', '.gnd'].findIndex(ext => path.toLowerCase().endsWith(ext)) >>> 0;
     const listed = response.ok ? await response.json() : null; if (pack.length && listed?.files) listed.files = listed.files.filter(([path]) => !PACKED.test(path));
-    const wet = listed?.files ? await water(listed.files).catch(() => null) : null; if (wet) listed.files = listed.files.filter(([path]) => !WATER_JPG.test(path));
+    const wet = listed?.files ? await water(listed.files, { map }).catch(() => null) : null; if (wet) listed.files = listed.files.filter(([path]) => !WATER_JPG.test(path));
     if (listed?.schema === LIST_SCHEMA) for (const [path, bytes] of listed.files.toSorted((a, b) => rank(a[0]) - rank(b[0]))) if (Number.isSafeInteger(bytes) && bytes >= 0) add(RBL + path, bytes);
-    for (const file of wet ? [...pack, wet] : pack) add(file.url, file.bytes);
+    for (const file of wet ? [...pack, ...wet] : pack) add(file.url, file.bytes);
   } catch { /* a tree deployed before the lists: the first open loads the map, as before */ }
   return found;
 }
