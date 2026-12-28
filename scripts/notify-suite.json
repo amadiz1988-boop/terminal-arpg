@@ -908,6 +908,7 @@
     "scripts/test-g211-odin-gfx-world.mjs",
     "scripts/test-g211-odin-world-bake.mjs",
     "scripts/test-g211-ground-seams.mjs",
+    "scripts/test-g211-context-parts.mjs",
     "scripts/test-g211-slim-light.mjs",
     "scripts/test-g211-ground-tight.mjs",
     "scripts/test-g211-map-chunks-browser.mjs",
