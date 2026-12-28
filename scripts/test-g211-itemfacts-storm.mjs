@@ -23,6 +23,15 @@ vm.runInContext([constant('equipmentCatalog'), constant('inventoryCatalog'),
 const itemFacts = vm.runInContext('inventoryItemFacts', context);
 const equipmentIds = JSON.parse(read('docs/ro-asset-index/equipment.json')).entries.map(e => Number(e.itemId)).filter(Number.isFinite);
 
+test('equipped Jur and Sapha pieces retain their Native equipment classification without an icon', () => {
+  for (const [id, slots, mask] of [[1264, 4, 34], [2477, 1, 64], [2577, 0, 4], [2886, 0, 136], [15038, 1, 16]]) {
+    const facts = itemFacts(id);
+    assert.equal(facts.category, 'equipment');
+    assert.equal(facts.slotCount, slots);
+    assert.equal(facts.equipTarget, mask);
+  }
+});
+
 // Bag of n Native slots. heavy = refine, four cards and five random options on every slot (an end-game gear bag; no item facts).
 const bag = (n, { heavy = false, ids = i => 1000 + i } = {}) => Array.from({ length: n }, (_, i) => ({ i, id: ids(i), n: 1, eq: 0,
   ...(heavy ? { rf: 7, c: [4001, 4002, 4003, 4004], o: [[1, 5, 0], [2, 9, 0], [3, 4, 0], [4, 8, 0], [5, 2, 0]] } : {}) }));
