@@ -6,10 +6,12 @@ type Skill = {
   automationMode:
     | 'attack'
     | 'attackSelf'
+    | 'attackGround'
     | 'selfRecovery'
     | 'selfBuff'
     | null;
   automationStatus?: string | null;
+  area?: true;
   resources: {
     spCostByLevel: number[];
     zenyCostByLevel: number[];
@@ -46,13 +48,30 @@ describe('RO skill automation data', () => {
     });
   });
 
-  it.each([
-    'MG_SIGHT',
-    'AL_RUWACH',
-    'AL_CRUCIS',
-  ])('does not expose rAthena NoDamage skill %s as an attack', (handle) => {
-    expect(skills.get(handle)?.automationMode).toBeNull();
+  it('offers exactly the ground skills Native casts, as area skills', () => {
+    const ground = [...skills.values()].filter(
+      (skill) => skill.automationMode === 'attackGround',
+    );
+    expect(ground.map((skill) => skill.handle).sort()).toEqual([
+      'AC_SHOWER',
+      'MG_THUNDERSTORM',
+      'NJ_RAIGEKISAI',
+      'WZ_HEAVENDRIVE',
+      'WZ_METEOR',
+      'WZ_STORMGUST',
+      'WZ_VERMILION',
+    ]);
+    expect(ground.every((skill) => skill.area === true)).toBe(true);
+    expect(skills.get('MG_FIREWALL')?.automationMode).toBeNull();
+    expect(skills.get('MG_FIREBOLT')?.area).toBeUndefined();
   });
+
+  it.each(['MG_SIGHT', 'AL_RUWACH', 'AL_CRUCIS'])(
+    'does not expose rAthena NoDamage skill %s as an attack',
+    (handle) => {
+      expect(skills.get(handle)?.automationMode).toBeNull();
+    },
+  );
 
   it.each([
     ['SM_ENDURE', 'EFST_ENDURE'],

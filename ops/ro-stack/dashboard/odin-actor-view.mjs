@@ -140,7 +140,7 @@ function lull(e, s, out) { // 離畫面 out 格：睡。正在走格子的（伺
   if (s.doze > 0) { s.px = e.position[0]; s.py = e.position[1]; s.since = clock; return true; }
   return s.mine = false;
 }
-export function asleep(e) { const s = noteOf(e); if (!(s.doze > 0)) return false; s.mine = true; return napping(e, s); } // 居民：true＝這一格什麼都不用做
+export function asleep(e) { const s = noteOf(e), was = s.mine; if (!(s.doze > 0)) return false; s.mine = true; if (napping(e, s)) return true; s.mine = was; return false; } // 居民：true＝這一格什麼都不用做。真的在睡才歸 odin-town-life.mjs 叫醒：剛睡著、這一格就該醒的若也算它的，沒有人會叫，從此隱形
 export function outside(e, x, y, z) { // 睡夠了，他現在該在 (x, y, z)：還在畫面外就接著睡（不動他），不然叫醒
   const s = noteOf(e); if (!s.mine || pane || beat - inset <= 2 || !on) { rouse(e); return false; }
   const p = [x, y, z]; wide = s.wide; up = s.up; down = s.down; disk = e.hideShadow ? 0 : s.disk; place(p, eye, eye); return lull(e, s, margin(e, p, eye)); // 遠近這裡用不到
