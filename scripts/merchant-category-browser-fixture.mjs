@@ -23,10 +23,11 @@ document.querySelector('#logout').onclick=()=>{controller.reset();closeSurface()
 window.fixture={controller,open};await open();window.fixtureReady=true;
 `;
 const page = `<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>G8L90 isolated merchant fixture</title><link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/krm-frozen.css"><link rel="stylesheet" href="/service-entry.css">
+<title>G8L90 isolated merchant fixture</title>${['styles', 'ro-ui-kit', 'ui-theme', 'krm-frozen', 'service-entry', 'world-tree-portal', 'liquid-glass'].map(name => `<link rel="stylesheet" href="/${name}.css">`).join('')}
+<style>:root { --bottom-bar-h: 64px; --bottom-edge: 0px; }</style>
 <body><main style="width:100%;max-width:1200px;margin:auto"><p>合成商人測試，非正式站與 Native 驗收</p>
 <button id="open">重新開店</button><button id="close">關閉</button><button id="refresh">更新狀態</button><button id="logout">登出測試</button>
-<section id="host" class="service-entry-host" data-service-kind="MERCHANT"></section></main><script type="module" src="/fixture.mjs"></script></body></html>`;
+<div id="game"><section id="host" class="service-entry-host" data-service-kind="MERCHANT"></section></div></main><script type="module" src="/fixture.mjs"></script></body></html>`;
 
 export function createMerchantFixture({ charId = 150105, worldTree = true } = {}) {
   let native = categoryFixture(); native.charId = charId;
@@ -74,12 +75,11 @@ export function createMerchantFixture({ charId = 150105, worldTree = true } = {}
     if(match && Number(match[1])!==native.charId)return json(res,403,{error:'character_ownership_mismatch'});
     if(match?.[2]) {
       const command=commands.get(match[2]);if(!command)return json(res,404,{error:'command_not_found'});
-      if(command.mode==='REJECTED')return json(res,200,{command:{status:'REJECTED',reasonCode:'INSUFFICIENT_ZENY'}});
-      return json(res,200,{command:{status:'CONFIRMED',receipt:command.receipt}});
+      return json(res,200,{command:command.answer});
     }
     if(match && req.method==='POST') {
       let text='';for await(const chunk of req)text+=chunk;const payload=JSON.parse(text);
-      if(commands.has(payload.commandId))return json(res,202,{command:{status:'QUEUED',commandId:payload.commandId}});
+      if(commands.has(payload.commandId))return json(res,202,{command:commands.get(payload.commandId).answer});
       if(nextMode==='STALE'){nextMode='CONFIRMED';return json(res,409,{error:'MERCHANT_SELECTION_STALE'});}
       const operation=payload.action==='service_shop_buy'?'BUY':payload.action==='service_shop_sell'?'SELL':null;
       const shop=native.shops[0],row=operation&&shop[operation.toLowerCase()].find(r=>r.itemId===payload.itemId&&(operation==='BUY'||r.inventoryIndex===payload.inventoryIndex));
@@ -100,7 +100,9 @@ export function createMerchantFixture({ charId = 150105, worldTree = true } = {}
         native.shops[0].sell=native.inventory.filter(r=>r.itemId===501).map(r=>({...r,unitPrice:25}));
       }
       Object.assign(receipt,{zenyAfter:native.zeny,inventoryGenerationAfter:native.inventoryGeneration,resultingRevision:native.revision});
-      commands.set(payload.commandId,{mode,receipt});return json(res,202,{command:{status:'QUEUED',commandId:payload.commandId}});
+      // The answer is final at once: this fixture has no push, and the page never asks again on its own.
+      const answer={commandId:payload.commandId,action:payload.action,charId:native.charId,...(mode==='REJECTED'?{status:'REJECTED',reasonCode:'INSUFFICIENT_ZENY'}:{status:'CONFIRMED',receipt})};
+      commands.set(payload.commandId,{answer});return json(res,202,{command:answer});
     }
     if(staleGuardOff&&p==='/merchant-ui.mjs'){
       const body=(await readFile(resolve(dash,'merchant-ui.mjs'),'utf8')).replaceAll('ticket !== this.selection','false').replaceAll('ticket === this.selection','true');
