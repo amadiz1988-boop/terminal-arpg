@@ -30,16 +30,17 @@ void test('角的座標：16 位元存回來誤差小於地面貼圖四分之一
   const g = land(2, [plain(3, 1, 2), turned(1, 0, 0)]), t = groundSeams(g); g.tiles.forEach((q, i) => [1, 2, 3].forEach(k => { const w = t[k * 2 + i]; for (const [a, b] of [[w & 65535, q[`u${k}`]], [w >>> 16, q[`v${k}`]]]) assert.ok(Math.abs(a / 65535 - b) * COLS * 516 < 0.25); }));
 });
 void test('四個角的高度原封不動存著', () => { const h = [1.5, -2, 3.25, 4], t = groundSeams(land(1, [plain(2, 0, 0)], [h])); assert.equal(t.length, SEAMS.layers); assert.deepEqual([...new Float32Array(t.buffer).subarray(4, 8)], h); });
-void test('隔壁的貼圖怎麼接過來：直接接下去優先；到貼圖邊緣而作者拿它頭尾相接過就換另一頭；都不行就改鋪隔壁那一側；兩側都不行才照鏡子', () => {
+void test('隔壁的貼圖怎麼接過來：直接接下去優先；到貼圖邊緣而作者拿它頭尾相接過就換另一頭；都不行才照鏡子，而且一定鋪在原來那一側（換邊會因為最多只能亮一倍而留下硬縫）', () => {
   const how = (g, i) => { const w = groundSeams(g)[i]; return [0, 1, 2, 3].flatMap(s => (w >> s & 1 ? [[s, w >> 5 + 3 * s & 7]] : [])); }, two = (a, b, more = []) => land(2, [a, b, ...more]);
   assert.deepEqual(how(two(plain(0, 3, 0), plain(1, 2, 0)), 0), [[1, REACH.on]], '隔壁左邊還有貼圖');
-  const edge = two(plain(0, 1, 0), plain(1, 0, 0)); assert.deepEqual([how(edge, 0), how(edge, 1)], [[], [[0, REACH.on]]], '隔壁左邊沒了：改鋪在隔壁那一側，自己的往那邊接');
+  const edge = two(plain(0, 1, 0), plain(1, 0, 0)); assert.deepEqual([how(edge, 0), how(edge, 1)], [[[1, REACH.mirror]], []], '隔壁左邊沒了');
   const stuck = two(plain(0, 3, 0), plain(1, 0, 0)); assert.deepEqual([how(stuck, 0), how(stuck, 1)], [[[1, REACH.mirror]], []], '兩邊都到底：照鏡子');
   const loop = two(plain(0, 3, 0), plain(1, 0, 0), [plain(1, 3, 1), plain(1, 0, 1)]); assert.deepEqual(how(loop, 0).find(([s]) => s === 1), [1, REACH.wrap], '下一排拿它頭尾相接過：從右邊那頭接（u 加一張）');
   const down = land(1, [plain(0, 0, 3), turned(1, 1, 1)]); assert.deepEqual(how(down, 0), [[3, REACH.on]], '轉 90 度也算得對');
 });
 void test('接下去的那一段：交界線上和照鏡子一樣（剛好是隔壁的邊），往裡走是反方向；上下的窄條知道左右有沒有鋪', () => {
   assert.ok(STRIP_VS.includes('if (how > 0) { q = p; if (s < 2) q.x += s == 0 ? 1.0 : -1.0; else q.y += s == 2 ? 1.0 : -1.0; }')); assert.ok(STRIP_FS.includes('clamp(min(vCut.x, vCut.y), 0.0, 1.0)'));
+  assert.ok(STRIP_VS.includes('vBack = vec3(at(aNext, q), how == 0 ? -t.y : how > 1 ? t.y / 0.35 : 1.0); if (how > 0)') && STRIP_FS.includes('if (vBack.z >= 0.0 && vBack.z < 1.0) b = mix(texture(uDiffuse, vBack.xy), b, smoothstep(0.0, 1.0, vBack.z));'), '換到另一頭接的：交界線上仍是隔壁真正的邊（兩頭的點不一定對得上，12/29 gef_fild03 草地直縫）');
   const t = new Uint32Array(SEAMS.layers), out = new Uint32Array(SEAMS.words * 2); t[0] = 16 | 2 | 8 | REACH.on << 8 | REACH.wrap << 14; packStrips(t, 1, 1, Uint32Array.of(1, 3), 2, out); assert.equal(out[0], 1 | REACH.on << 24); assert.equal(out[SEAMS.words], 3 | REACH.wrap << 24 | 2 << 27);
 });
 void test('只挑主角四周的窄條，先左右、後上下；走到下一格前不用重挑', () => {

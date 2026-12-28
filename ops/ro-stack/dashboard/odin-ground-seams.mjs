@@ -1,6 +1,6 @@
 // G8L-211 地磚接縫（使用者 12/25：南門地面看得到一格一格的直線）。原廠排地面時常把接不起來的小塊、轉 90 度的小塊並在一起（南門 29% 的格子邊），貼圖放大後更明顯。
 // 做法（中控 12/25 定）：地面照舊畫、著色器一個字都不動；畫完在接不起來的邊上另外鋪一條 SEAMS.wide 格寬的窄條，貼隔壁那一格的貼圖再往這邊接下去的樣子（12/29：原本一律照鏡子翻過來，近看像墨漬對摺），
-// 接下去會跑出貼圖的：這張圖的作者有拿它自己左右（上下）相接，就從另一頭接；都不行就改鋪在隔壁那一側；兩側都不行（一到兩成）才照鏡子翻。
+// 接下去會跑出貼圖的：這張圖的作者有拿它自己左右（上下）相接，就從另一頭接；都不行才照鏡子翻，而且淡得快一點。不改鋪到隔壁那一側：乘上去最多亮一倍，暗的那側補不到亮的，會留下硬縫（12/29）。
 // 線上完全是隔壁的顏色、往格子裡淡到 0，兩邊就接得起來。只鋪其中一側（兩側各鋪一半試過：蓋到的螢幕多一倍，草地反而比較糊）。貼圖本來就接得起來的邊、有高低差（崖邊、台階）的邊、側牆都不鋪。只鋪主角四周 SEAMS.far 格，全部一筆畫完。
 // 窄條不再算一次光：只算「隔壁的顏色÷自己的顏色」，乘在已經畫好的地面上，光影、雨濕、霧自然和地面一樣（照地面那套全部重算試過，貴一半以上）。
 // 頂點不存：背景執行緒開圖時算一份表（一格 32 位元組，南門 1.3 MB，留在主程式的記憶體），主角走動、鏡頭轉動時挑出看得到的那兩三百條，一條 44 位元組送一次；整張圖的頂點都存要 3 MB 以上的顯示記憶體。
@@ -15,6 +15,7 @@ const PX = 1 / 258, u16 = x => Math.round(Math.min(1, Math.max(0, x)) * 65535);
 // 1～3＝角 1、2、3 的圖集座標（各 16＋16 位元）；4～7＝四個角的高度（float）
 // 隔壁的貼圖怎麼接過來：0＝照鏡子、1＝直接接下去、2～5＝接下去但換到貼圖另一頭（u 加一張、u 減一張、v 加、v 減）
 export const REACH = Object.freeze({ mirror: 0, on: 1, wrap: 2 });
+const BACK = 0.35; // 換到貼圖另一頭接的（2～5）：作者拿它頭尾相接過，不代表兩頭的點真的對得上（12/29：gef_fild03 草地出現直縫）；交界線上仍用照鏡子的，往裡走到這條寬度的幾成才全部換成接下去的
 export function groundSeams({ width: W, height: H, textures, tiles, surfaces }) {
   if (!tiles || !surfaces) return null; const cols = Math.round(Math.sqrt(textures.length)), rows = Math.ceil(Math.sqrt(textures.length)), N = W * H, out = new Uint32Array(N * SEAMS.layers), tall = new Float32Array(out.buffer);
   const hole = textures.map(n => /(^|[\\/])(backside|black)\.bmp\s*$/i.test(n)), top = i => tiles[surfaces[i].tile_up], flat = t => Math.abs(t.u1 + t.u4 - t.u2 - t.u3) * cols + Math.abs(t.v1 + t.v4 - t.v2 - t.v3) * rows < 0.01;
@@ -23,11 +24,10 @@ export function groundSeams({ width: W, height: H, textures, tiles, surfaces }) 
   for (let i = 0; i < N; i++) { const t = top(i); if (!t) continue; out[i] = flat(t) && !hole[t.texture] ? 16 : 0; out[N + i] = u16(t.u1) | u16(t.v1) << 16; out[2 * N + i] = u16(t.u2) | u16(t.v2) << 16; out[3 * N + i] = u16(t.u3) | u16(t.v3) << 16; for (let k = 0; k < 4; k++) tall[(4 + k) * N + i] = surfaces[i].height[k]; }
   const loops = new Set(), local = (t, k) => [(t[`u${k}`] * cols - t.texture % cols - PX) / (1 - 2 * PX), (t[`v${k}`] * rows - Math.floor(t.texture / cols) - PX) / (1 - 2 * PX)]; // loops：作者拿它自己頭尾相接過的貼圖（那個方向可以接續）
   const reach = (t, from, far) => { let how = REACH.on; for (const [k, f] of [[from[0], far[0]], [from[1], far[1]]]) { const p = local(t, k), q = local(t, f); for (const n of [0, 1]) { const z = p[n] + (p[n] - q[n]) * SEAMS.wide; if (z > -0.004 && z < 1.004) continue; if (!loops.has(t.texture * 2 + n) || Math.abs(p[n] - Math.round(p[n])) > 0.008) return REACH.mirror; const w = REACH.wrap + n * 2 + (z > 1 ? 1 : 0); if (how !== REACH.on && how !== w) return REACH.mirror; how = w; } } return how; };
-  const other = { 2: 1, 8: 4 }, put = (i, side, how) => { out[i] |= side | how << 5 + 3 * Math.log2(side); };
   const join = (i, j, [a, b], [c, d], mine, learn) => { // i 的角 a、b 貼著 j 的角 c、d；鋪在 i 這一側
     const s = top(i), t = top(j); if (learn && s?.texture !== t?.texture) return; const h = surfaces[i].height, g = surfaces[j].height; if (!s || !t || !(out[i] & out[j] & 16) || Math.abs(h[a - 1] - g[c - 1]) > SEAMS.step || Math.abs(h[b - 1] - g[d - 1]) > SEAMS.step) return;
     if (near(s, t, a, c) && near(s, t, b, d)) { if (learn) { if (Math.abs(s[`u${a}`] - t[`u${c}`]) * cols > 0.5) loops.add(s.texture * 2); if (Math.abs(s[`v${a}`] - t[`v${c}`]) * rows > 0.5) loops.add(s.texture * 2 + 1); } return; } if (learn) return;
-    const how = reach(t, [c, d], [c === 1 && d === 3 ? 2 : 3, 4]), back = how ? 0 : reach(s, [a, b], [1, a === 2 ? 3 : 2]); if (back) put(j, other[mine], back); else put(i, mine, how);
+    const how = reach(t, [c, d], [c === 1 && d === 3 ? 2 : 3, 4]); out[i] |= mine | how << 5 + 3 * Math.log2(mine);
   };
   for (const learn of [true, false]) for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) { if (x + 1 < W) join(i, i + 1, [2, 4], [1, 3], 2, learn); if (y + 1 < H) join(i, i + W, [3, 4], [1, 2], 8, learn); }
   return out;
@@ -53,20 +53,20 @@ export function packStrips(table, W, H, list, n, out) {
 // 一條 3 個三角形：沿邊走 a、往格子裡走 b；裡面那條線會碰到格子的對角線（角 2～角 3，odin-rbl-worker-loads.mjs clientCut），在那裡切開，才會貼在地面上
 export const STRIP_INDEX = Uint16Array.of(0, 1, 2, 0, 2, 3, 3, 2, 4);
 export const STRIP_VS = ['#version 300 es', 'precision highp float; precision highp int;',
-  'in uint aStrip; in uvec3 aOwn, aNext; in vec4 aHigh; uniform vec4 uG211Seam; uniform float uShare; uniform int uWidth; uniform vec2 uTile; uniform mat4 uModelViewMat, uProjectionMat; out vec2 vOwn, vNext; out float vMix; out vec2 vCut; // uTile：一張貼圖在圖集裡多大；uG211Seam：主角 x、z、鋪多遠、一條多寬（格）；uShare：鋪幾成（平衡器收的時候慢慢淡，不閃）；uWidth：這張圖一排幾格',
+  'in uint aStrip; in uvec3 aOwn, aNext; in vec4 aHigh; uniform vec4 uG211Seam; uniform float uShare; uniform int uWidth; uniform vec2 uTile; uniform mat4 uModelViewMat, uProjectionMat; out vec2 vOwn, vNext; out float vMix; out vec2 vCut; out vec3 vBack; // uTile：一張貼圖在圖集裡多大；uG211Seam：主角 x、z、鋪多遠、一條多寬（格）；uShare：鋪幾成（平衡器收的時候慢慢淡，不閃）；uWidth：這張圖一排幾格',
   'const vec3 T[5] = vec3[5](vec3(0, 0, 0), vec3(0, 1, 0), vec3(1, 1, 1), vec3(1, 0, 0), vec3(1, 1, 0)); // a、b、a 要不要減掉寬度',
   'vec2 at(uvec3 t, vec2 p) { vec2 a = unpackUnorm2x16(t.x); return a + (unpackUnorm2x16(t.y) - a) * p.x + (unpackUnorm2x16(t.z) - a) * p.y; }',
   'void main() { int i = int(aStrip >> 2 & 0x3fffffu), s = int(aStrip & 3u), how = int(aStrip >> 24 & 7u); vec3 t = T[gl_VertexID];',
   '  vec2 p = vec2(t.y * uG211Seam.w, t.x - t.z * uG211Seam.w); if ((s & 1) == 1) p = 1.0 - p; if (s > 1) p = p.yx;',
   '  bool low = p.x + p.y <= 1.0; float h = low ? aHigh.x : aHigh.w; vec2 k = aHigh.yz - h, xz = vec2(i % uWidth, i / uWidth) + p;',
   '  gl_Position = uProjectionMat * (uModelViewMat * vec4(xz.x * 2.0, h + (low ? dot(k, p) : dot(k, 1.0 - p.yx)), xz.y * 2.0, 1.0)); gl_Position.z -= 4e-6 * gl_Position.w; // 往前一點點：和地面同一個平面，不靠繪圖設定去推（少換兩次設定）',
-  '  vOwn = at(aOwn, p); vec2 q = s < 2 ? vec2(1.0 - p.x, p.y) : vec2(p.x, 1.0 - p.y); if (how > 0) { q = p; if (s < 2) q.x += s == 0 ? 1.0 : -1.0; else q.y += s == 2 ? 1.0 : -1.0; }',
+  `  vOwn = at(aOwn, p); vec2 q = s < 2 ? vec2(1.0 - p.x, p.y) : vec2(p.x, 1.0 - p.y); vBack = vec3(at(aNext, q), how == 0 ? -t.y : how > 1 ? t.y / ${BACK} : 1.0); if (how > 0) { q = p; if (s < 2) q.x += s == 0 ? 1.0 : -1.0; else q.y += s == 2 ? 1.0 : -1.0; }`,
   '  vNext = at(aNext, q); if (how > 1) vNext[(how - 2) / 2] += uTile[(how - 2) / 2] * (how % 2 == 0 ? 1.0 : -1.0); vCut = vec2((aStrip >> 27 & 1u) == 1u ? p.x / uG211Seam.w : 1.0, (aStrip >> 28 & 1u) == 1u ? (1.0 - p.x) / uG211Seam.w : 1.0);',
   '  vMix = uShare * (1.0 - t.y) * clamp((uG211Seam.z - distance(xz, uG211Seam.xy)) * 0.5, 0.0, 1.0); }',
 ].join(NL);
 // 畫面上＝地面 × 這裡 × 2（混色 DST_COLOR、SRC_COLOR），所以 0.5＝不變；最多亮一倍。vCut：角落上左右那條已經鋪了，上下這條讓開；兩條都乘上去會變成小黑點
-export const STRIP_FS = ['#version 300 es', 'precision mediump float; uniform highp sampler2D uDiffuse; in highp vec2 vOwn, vNext; in float vMix; in vec2 vCut; out vec4 fragColor;',
-  'void main() { vec4 a = texture(uDiffuse, vOwn), b = texture(uDiffuse, vNext); fragColor = vec4(0.5 + 0.5 * (b.a < 0.1 ? 0.0 : vMix * clamp(min(vCut.x, vCut.y), 0.0, 1.0)) * (b.rgb / max(a.rgb, vec3(0.02)) - 1.0), 0.5); }',
+export const STRIP_FS = ['#version 300 es', 'precision mediump float; uniform highp sampler2D uDiffuse; in highp vec2 vOwn, vNext; in float vMix; in vec2 vCut; in highp vec3 vBack; out vec4 fragColor;',
+  'void main() { vec4 a = texture(uDiffuse, vOwn), b = texture(uDiffuse, vNext); if (vBack.z >= 0.0 && vBack.z < 1.0) b = mix(texture(uDiffuse, vBack.xy), b, smoothstep(0.0, 1.0, vBack.z)); fragColor = vec4(0.5 + 0.5 * (b.a < 0.1 ? 0.0 : vMix * (1.0 + min(vBack.z, 0.0)) * clamp(min(vCut.x, vCut.y), 0.0, 1.0)) * (b.rgb / max(a.rgb, vec3(0.02)) - 1.0), 0.5); }',
 ].join(NL);
 
 // program(vs, fs)：編著色器。where()：主角在哪 [x, z]（格＝地面的格，人走的格的兩倍大），沒有＝不鋪
