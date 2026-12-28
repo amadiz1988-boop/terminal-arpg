@@ -97,6 +97,20 @@ test('existing Admin Browser authority queues exactly one Native recovery action
   assert.deepEqual(f.order, ['ADMITTED', 'insert', 'wake', 'QUEUED']);
 });
 
+test('recovery admits only the matching uncertain refine row to Native settlement', async () => {
+  const input = { charId: '150021', adminContext: actor, originAllowed: true };
+  const f = fixture();
+  assert.equal((await f.transport.submit(input)).status, 202);
+  const query = f.statements.find(s => s.includes("p.command_status='ACCEPTED'"));
+  assert.match(query, /p\.command_id=COALESCE\(s\.last_command_id,''\)/);
+  assert.match(query, /p\.action='service_refine_item' AND COALESCE\(p\.reason_code,''\)='REFINE_RESULT_UNKNOWN'/);
+  const otherPending = quarantined.split('\t');
+  otherPending[15] = '1';
+  const blocked = fixture(otherPending.join('\t'));
+  assert.equal((await blocked.transport.submit(input)).body.error, 'RECOVERY_NATIVE_COMMAND_PENDING');
+  assert.equal(blocked.grants.length, 0);
+});
+
 test('recovery wake is absent on refusal, zero-row admission, replay and INSERT failure', async () => {
   const input = { charId: '150021', adminContext: actor, originAllowed: true };
   for (const f of [fixture(recovered), fixture(quarantined, '', '0'),
