@@ -31,7 +31,7 @@ export const wrapOf = up => 0.4 * (1 - smooth(up / 0.6)), facing = (d, w) => Mat
 export function golden(up, day) { const k = day ? 1 - smooth(up / 0.5) : 0, m = b => 1 + (b - 1) * k; return { sun: [m(1.16), m(0.9), m(0.6)], sky: [m(0.96), m(0.99), m(1.05)] }; }
 // 野外、沒調過的城鎮：新光影的光色拉回原版（中控 12/29：線上比原版黃 10～47%）。亮度、影子一點不動，只換顏色；from＝這張圖原版的光色（有舊烘焙的是暖光，其他是原廠白光）。k：拉回幾成（陰雨、夜裡不拉）。
 // 太陽低的時候直射光少拉一點，黃昏才看得出來（底光照拉，樹影才不會發藍）。沙地本來就黃，同樣的光加進去飽和度多三倍，所以沙漠、熱帶留得少。量法：飽和度比原版多一成以內
-export const TONE = Object.freeze({ pull: 0.9, dusk: 0.3, sand: 0.07 }), SANDY = new Set(['desert', 'tropic']);
+export const TONE = Object.freeze({ pull: 0.9, dusk: 0.25, sand: 0.07 }), SANDY = new Set(['desert', 'tropic']);
 export function trueTone(now, from, k, low) {
   const L = lum(from); for (const n of ['sun', 'sky', 'msun', 'msky', 'bounce']) { const l = lum(now[n]) / L, a = n === 'sky' || n === 'msky' ? k : k * (1 - low); now[n] = now[n].map((c, i) => c + (l * from[i] - c) * a); } return now;
 }
