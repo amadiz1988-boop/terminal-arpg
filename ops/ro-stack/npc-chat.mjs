@@ -114,7 +114,7 @@ const SOUR = ['', '不久前{你}主動跟他打招呼，他沒理{你}。{你}�
 export function buildUser(p, c) { // c：{ asked 玩家主動來搭話, cold 他心裡的疙瘩 0～3, msg, turns, nth, last, care, facts }；msg 空＝他先開口
   const you = p.sex === '男' ? '你' : '妳', prev = c.turns.map(t => `${t.npc ? you : '冒險者'}：${t.text}`).join('\n');
   return [`【現在】（真的事實，用得到才用；沒寫的就是不知道）\n${c.facts.map(f => '- ' + f).join('\n')}`, prev && `前面的對話：\n${prev}`,
-    c.msg ? `冒險者現在說：\n<comment>${cleanText(c.msg)}</comment>` : `${c.asked ? `冒險者主動走過來找${you}說話` : `冒險者答應停下來跟${you}聊`}。${you}先開口：說一件小事讓他好接話，只能是上面【現在】寫的，或${you}自己平常的習慣、對這裡的看法；不要編看到了什麼，不要猜他的長相和裝備，不要自我介紹。`,
+    c.msg ? `冒險者現在說：\n<comment>${cleanText(c.msg)}</comment>` : `${c.asked ? `冒險者主動走過來找${you}說話` : `冒險者答應停下來跟${you}聊`}。${you}先開口：${c.cold ? '只說短短一句，一聽就知道還悶著，不熱絡、不關心他、不問他問題；要提到什麼，' : '說一件小事讓他好接話，'}只能是上面【現在】寫的，或${you}自己平常的習慣、對這裡的看法；不要編看到了什麼，不要猜他的長相和裝備，不要自我介紹。`,
     c.cold && !c.care && !isSad(c.msg) && `${SOUR[c.cold].replaceAll('{你}', you)}。不罵他、不挖苦。他好好說話或道歉，就一句比一句軟化；一直友善就和好。`,
     c.care && '他剛才說了很難過的話。這一句要溫和、認真，不開玩笑，不要急著走。',
     !c.care && isSad(c.msg) && '他在難過。先站在他這邊，溫和一點；不說是他做不好，不挑他的外表，不叫人喝酒解悶，不開玩笑也不帶招牌。',

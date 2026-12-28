@@ -36,7 +36,7 @@ export function lifeChoice(search = globalThis.location?.search ?? '', store = n
   return q !== 'old';
 }
 // 有劇本的城 → 資料檔內容的雜湊（gen-town-life.mjs --write 會改）：換資料就換網址，同一版程式的每支手機一定拿到同一份
-export const VERSION = Object.freeze({ g8l_hub: '98e727939330', prontera: 'e40795d90e30', geffen: '0a26ce8c7853', payon: '3a109885f8d2', morocc: '30684ffb4f05', izlude: 'fcf3d6c41804', alberta: '418ed53bcdfa', aldebaran: '1c9db946c9ad', yuno: 'e532c529658e', harboro1: '6b6efd0cbf0a', gonryun: '0abec1353127', louyang: 'dbda40198d1d', ayothaya: 'bf748752be35', einbroch: 'dfb6282e67e3', einbech: 'e8a897bf9f73', moscovia: 'c799b53e311d', brasilis: '9ffb63a7a654', lighthalzen: '5961ca667896', comodo: '8bdbf71c9c9d', dewata: '5298b7bd8f61', umbala: 'c23f2ef07617', amatsu: '338fb31147b3', malaya: 'eeb1a13345f3' });
+export const VERSION = Object.freeze({ g8l_hub: '98e727939330', prontera: 'e40795d90e30', geffen: '0a26ce8c7853', payon: '3a109885f8d2', morocc: 'aa6f1086f434', izlude: 'fcf3d6c41804', alberta: '84dfcc296796', aldebaran: '1c9db946c9ad', yuno: 'e532c529658e', harboro1: '6b6efd0cbf0a', gonryun: '0abec1353127', louyang: 'dbda40198d1d', ayothaya: 'bf748752be35', einbroch: 'dfb6282e67e3', einbech: 'e8a897bf9f73', moscovia: 'c799b53e311d', brasilis: '9ffb63a7a654', lighthalzen: '5961ca667896', comodo: '8bdbf71c9c9d', dewata: '5298b7bd8f61', umbala: 'c23f2ef07617', amatsu: '338fb31147b3', malaya: 'eeb1a13345f3' });
 export const lifeUrl = map => `/ro/data/town-life/${map}.json?v=${VERSION[map]}`;
 const read = map => fetch(lifeUrl(map)).then(r => { if (!r.ok) throw new Error(`town life ${r.status}`); return r.json(); });
 const apart = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
@@ -50,12 +50,18 @@ export function inView({ modelView: m, projection: q }, x, y, h, ring = 0) {
 }
 
 // 打招呼的台詞：Legacy 的對話框（EntityDialog.js）是 12 點、照 1 倍畫，手機上又小又糊。它排好位置後，用同一張畫布照螢幕解析度重畫大一點，並往上讓開頭上的表情
-function bubble(c, text, fit = () => 0, size = 15) { // fit(字框多寬)：往旁邊挪幾點才不會被畫面邊切掉
-  const g = c.getContext('2d'), k = Math.min(3, globalThis.devicePixelRatio || 1), font = `bold ${size}px Arial, "PingFang TC", "Microsoft JhengHei", sans-serif`; g.font = font;
+export function bubble(talk, text, size = 15) {
+  const c = talk.canvas, g = c.getContext('2d'), k = Math.min(3, globalThis.devicePixelRatio || 1), font = `bold ${size}px Arial, "PingFang TC", "Microsoft JhengHei", sans-serif`; g.font = font;
   const w = Math.ceil(g.measureText(text).width) + 18, h = size + 13; c.width = Math.round(w * k); c.height = Math.round(h * k); g.scale(k, k); // 改大小會清掉畫布和字型
   g.fillStyle = 'rgba(0,0,0,0.58)'; g.beginPath(); if (g.roundRect) g.roundRect(0, 0, w, h, 6); else g.rect(0, 0, w, h); g.fill(); g.font = font; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(text, 9, h / 2 + 1);
   const lift = Math.max(30, Math.round(globalThis.innerHeight * 0.07)); // 表情泡泡大約這麼高
-  Object.assign(c.style, { width: `${w}px`, height: `${h}px`, transform: `translate(${(c.width - w) / 2 + fit(w)}px, ${c.height - h - lift}px)` }); // Legacy 用畫布的點數置中，這裡補回來
+  Object.assign(c.style, { width: `${w}px`, height: `${h}px` }); const first = !talk.hug; talk.hug = { w, h, lift }; if (!first) return;
+  const { render } = talk; talk.render = function (matrix) { render.call(this, matrix); hug(this); }; // 只有頭上有話的時候 Legacy 才會叫它
+}
+const EDGE = 8, GONE = 24; // 字框離畫面邊至少幾點；人走出畫面幾點後字框跟著他離開，不黏在邊上
+function hug({ canvas: c, hug: { w, h, lift } }) { // Legacy 剛把字框擺到他頭上（畫的時候 innerWidth 就是畫面的寬）：照量好的大小夾在畫面內，不重量文字
+  const x = parseFloat(c.style.left) + c.width / 2, top = parseFloat(c.style.top) + c.height - h - lift, W = globalThis.innerWidth, out = Math.max(0, -GONE - x, x - W - GONE), left = Math.max(EDGE, Math.min(W - EDGE - w, x - w / 2)) + (x < 0 ? -out : out);
+  const to = `translate(${Math.round(left - x + c.width / 2)}px, ${Math.round(Math.max(EDGE, top) - top + c.height - h - lift)}px)`; if (c.style.transform !== to) c.style.transform = to; // Legacy 用畫布的點數置中，這裡補回來
 }
 
 // map：先備好哪一座；clock()：伺服器時刻，還沒校正回 null；hero()：主角的 entity；view()：Legacy 的 Camera；get(編號)、drop(編號)：Legacy 的人物；emit(事件)：只給畫面的事件；
@@ -157,10 +163,8 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
     const { modelView: m, projection: p } = view(), h = height(x, y), X = x + 0.5, Z = y + 0.5, a = m[0] * X - m[4] * h + m[8] * Z + m[12], b = m[1] * X - m[5] * h + m[9] * Z + m[13], c = m[2] * X - m[6] * h + m[10] * Z + m[14], w = p[3] * a + p[7] * b + p[11] * c + p[15]; if (!(w > 0)) return null;
     const v = b2 => (1 - (p[1] * a + p[5] * b2 + p[9] * c + p[13]) / w) / 2 * box.height + box.top; return { x: (1 + (p[0] * a + p[4] * b + p[8] * c + p[12]) / w) / 2 * box.width + box.left, y: v(b), top: v(b + LIFE.tall), cell: Math.abs(p[0]) / w / 2 * box.width };
   }
-  let frame0 = null; // 畫布在螢幕的位置：玩家點過才知道，之後他說的話不會超出畫面邊
-  function inside(q, w) { const p = get(q.gid)?.position, x = frame0 && p && spot(p[0], p[1], frame0)?.x; return x ? Math.round(Math.max(frame0.left + w / 2 + 6, Math.min(frame0.left + frame0.width - w / 2 - 6, x)) - x) : 0; }
   function touched(x, y, box) {
-    frame0 = box; const L = line.filter(q => q.on && q.fade >= 1 && !q.leaving && get(q.gid)).map(q => [get(q.gid).position, q]); let best = null, near = Infinity;
+    const L = line.filter(q => q.on && q.fade >= 1 && !q.leaving && get(q.gid)).map(q => [get(q.gid).position, q]); let best = null, near = Infinity;
     for (const v of [[mx, my], ...crowded]) L.push([v, null]); for (const e of sent.values()) if (!whose(e)?.own) L.push([[e.x, e.y], null]);
     for (const [at, q] of L) {
       const s = spot(at[0], at[1], box); if (!s) continue; const dx = Math.abs(x - s.x), wide = Math.max(q?.at.go ? LIFE.moving : LIFE.finger, s.cell * 0.6); if (dx > wide || y > s.y + 8 || y < Math.min(s.top, s.y - 2 * LIFE.finger)) continue;
@@ -206,7 +210,7 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
     },
     bring: (q, x, y) => { called = null; q.at = { on: true, a: 1, x, y, d: 0, go: false, seat: -1, left: 0 }; q.again = 0; put(q, 1); if (q.on && !line.includes(q)) line.push(q); return q.on; },
     off: q => { away(q); q.again = 0; },
-    emo: (q, id) => { if (get(q.gid)) { emit({ e: 'emo', id: q.gid, emo: id }); told++; heard(); } }, say: (q, text) => { const talk = get(q.gid)?.dialog; if (talk) { talk.set(text); bubble(talk.canvas, text, w => inside(q, w)); } },
+    emo: (q, id) => { if (get(q.gid)) { emit({ e: 'emo', id: q.gid, emo: id }); told++; heard(); } }, say: (q, text) => { const talk = get(q.gid)?.dialog; if (talk) { talk.set(text); bubble(talk, text); } },
     show: q => { const e = get(q.gid), front = Boolean(e) && FRONT.has(((view().direction ?? 0) + e.direction + 8) % 8); if (front) e.setAction(SHOW); return front; },
   };
 

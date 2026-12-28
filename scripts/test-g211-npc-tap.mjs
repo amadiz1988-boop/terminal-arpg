@@ -10,6 +10,7 @@ import { tapWords } from '../ops/ro-stack/dashboard/odin-greet-bar.mjs';
 import LINES from '../ops/ro-stack/dashboard/odin-greet-lines.mjs';
 import { MANNERS, createManners } from '../ops/ro-stack/dashboard/odin-manners.mjs';
 import { createGreeter } from '../ops/ro-stack/dashboard/odin-town-greet.mjs';
+import { bubble } from '../ops/ro-stack/dashboard/odin-town-life.mjs';
 import { line } from './npc-chat-report.mjs';
 
 const WORDS = JSON.parse(readFileSync(new URL('../public/ro/data/town-tap.json', import.meta.url), 'utf8')), IDS = [19009, 19005, 19000, 19007], FRAME = 50, tick = () => new Promise(r => setImmediate(r));
@@ -85,6 +86,22 @@ test('預設關：設定沒開 tap，手機不知道有這功能，自稱玩家�
 test('★統計：玩家主動的次數、句數、花費、每人分布；只有數字，沒有對話；舊檔照樣讀', async () => {
   const s = await server(); for (const [id, n] of [[1, 1], [2, 3], [3, 7]]) for (let k = 0; k < n; k++) { await s.post({ op: 'open', npc: 19009, by: 'player', cold: 2 }, id); await s.post({ op: 'say', text: '草帽秘密' }, id); } await s.post({ op: 'open', npc: 19009 }, 4);
   const u = await s.usage(), v = summary(u); assert.deepEqual([v.ask.people, v.ask.chats, v.ask.lines, v.ask.most, v.ask.spread], [3, 11, 11, 7, [1, 1, 1, 0, 0]]); assert.equal(v.chats, 12); assert.ok(v.ask.twd > 0 && v.ask.maxTwd <= v.ask.twd); assert.ok(!JSON.stringify(u).includes('秘密')); assert.match(line(v, new Map()), /玩家主動搭話：3 人、11 次、11 句/);
-  assert.ok(s.asked[0].messages[1].content.includes('冒險者主動走過來')); assert.ok(s.asked[0].messages[1].content.includes('小彆扭')); await s.done();
+  assert.ok(s.asked[0].messages[1].content.includes('冒險者主動走過來')); assert.ok(s.asked[0].messages[1].content.includes('小彆扭')); assert.ok(s.asked[0].messages[1].content.includes('還悶著') && !s.asked[0].messages[1].content.includes('讓他好接話'), '疙瘩還在：第一句不熱絡'); await s.done();
   const old = restore({ day: '2026-12-26', twd: 1, people: { 5: { chats: 2, lines: 3, voices: 0, twd: 1 } } }); assert.equal(summary(old).ask, undefined); const p = { sex: '男', bye: ['走'] }; assert.ok(!buildUser(p, { msg: '', turns: [], facts: [] }).includes('主動走過來'));
+});
+test('★頭上的話夾在畫面內：左右、上方都留 8 點，走到邊上照樣不切；文字只在出現時量一次；人走遠了字框跟著他離開', () => {
+  const had = ['innerWidth', 'innerHeight'].map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]), size = (w, h) => { for (const [k, value] of [['innerWidth', w], ['innerHeight', h]]) Object.defineProperty(globalThis, k, { value, configurable: true, writable: true }); };
+  let measured = 0, wrote = 0; const g = { font: '', measureText: t => (measured++, { width: t.length * 15 }), scale() {}, beginPath() {}, rect() {}, fill() {}, fillText() {} };
+  const style = { left: '0px', top: '0px', get transform() { return this.t; }, set transform(v) { this.t = v; wrote++; } }, canvas = { width: 0, height: 0, style, getContext: () => g };
+  let at = [0, 0]; const talk = { canvas, render() { style.left = `${(at[0] - canvas.width / 2) | 0}px`; style.top = `${(at[1] - canvas.height - 2) | 0}px`; } }; // EntityDialog.js render 的擺法
+  const box = (x, y) => { at = [x, y]; talk.render(); const [dx, dy] = style.transform.match(/-?[\d.]+/g).map(Number), l = parseFloat(style.left) + dx, t = parseFloat(style.top) + dy; return { l, t, r: l + parseFloat(style.width), b: t + parseFloat(style.height) }; };
+  try {
+    for (const [w, h] of [[390, 844], [844, 390]]) {
+      size(w, h); measured = 0; bubble(talk, '我要去找朋友·那個很會講話的'); assert.equal(measured, 1);
+      const mid = box(w / 2, h / 2); assert.ok(Math.abs((mid.l + mid.r) / 2 - w / 2) <= 1); assert.ok(mid.b < h / 2 - 25, '讓開頭上的表情');
+      for (let x = 0; x <= w; x += 3) for (const y of [-40, 0, 30, 60, h / 2, h]) { const b = box(x, y); assert.ok(b.l >= 7.5 && b.r <= w - 7.5 && b.t >= 7.5, `${w}×${h} 人在 ${x},${y}：${JSON.stringify(b)}`); }
+      assert.equal(measured, 1, '走動時不重量'); const n = wrote; box(w / 2, h / 2); const m = wrote; box(w / 2, h / 2); assert.ok(m > n && wrote === m, '沒動就不寫');
+      assert.ok(box(w + 400, h / 2).l > w && box(-400, h / 2).r < 0, '人早就走出畫面：不黏在邊上');
+    }
+  } finally { for (const [k, d] of had) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
 });
