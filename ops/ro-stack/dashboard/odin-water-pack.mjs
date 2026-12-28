@@ -12,7 +12,7 @@ export const SEAS = Object.freeze({
   izlude: Object.freeze({ file: 'sea-izlude', sha: Object.freeze(['888408d38238bc1ac779ce19ee4477042a5e26c750b4024db28e3de7fceca3eb', '8ef37545134355d686f5036c69e5ef5dd03d203d0e5bdf73426cda347371f43a']), level: -9, depthK: 2, surf: 0, boat: SHIP }),
   cmd_fild04: Object.freeze({ file: 'sea-cmd_fild04', sha: Object.freeze(['6507dfc9aaaa25d5c96cc5e664b50a4bbf12d36804ea7d4cb99372b75b30c939', '369b7f7592041a2c7cd96a75e692090eb2db0dd55baf460c341c83467f378771']), level: -1, depthK: 2, surf: 1, boat: null }),
 });
-const SHARED = Object.freeze({ file: 'sea', sha: Object.freeze(['8fdca6785117eb396ac5bb6aa6729c1d21aeb9cc032a9a1e2cb415bdae6bad10', 'a4b17a8e9cf4857153e5b130e0adb6e7002a976853a28ad382e4b37c2f7ff33b']) }); // 每張海圖共用：浪形、泡沫、水圈、水花
+const SHARED = Object.freeze({ file: 'sea', sha: Object.freeze(['6818fc004285a0f8f39259889748ac8c08ac3ef6c8baf6acfa1c6945257816c0', 'b8e8d11672e171f25b01d09840fc2e4bcb5f3f231ba159aed36c9df6af3724fe']) }); // 每張海圖共用：浪形、泡沫、水圈、水花
 export const seaFiles = name => [SHARED, SEAS[name], CAUSTIC]; // 一張海圖要的檔
 export function seaChoice(search = globalThis.location?.search ?? '', store = null) { // mild 平常的海（預設）、new 再加暴風那一批、old 退回原廠水；記在這支裝置上（同 odin-map-chunks.mjs mapChoice）
   let q = null; const ok = v => v === 'old' || v === 'mild' || v === 'new';

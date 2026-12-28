@@ -91,7 +91,9 @@ export function sortSea({ mesh, width, height }, cut, { level, depthK, surf }) {
   const wet = k => lo[k] > 0, seen = k => wet(k) && hi[k] * depthK < SEA_SEE;
   for (let k = 0; k < kind.length; k++) kind[k] = !wet(k) ? Number(Boolean(surf) && lo[k] > -3.5 && around(k, 4, wet)) : hi[k] < SEA_CLEAR ? 1 : around(k, 1, seen) ? 2 : 3;
   const stands = i => pier[i * 4 + 2] + pier[i * 4 + 3] > 0, walls = []; for (let i = 0; i < n; i++) if (stands(i)) { const [x, z, nx, nz] = pier.subarray(i * 4, i * 4 + 4), s = lo[at[i * 2 + 1]] > lo[at[i * 2]] ? 1 : -1; walls.push(x, z, nx * s, nz * s); }
-  cut.piers = new Float32Array(walls); // 站在水裡的牆：一片一點 [x, z, 朝水的方向]，浪拍上來的小水花從這裡濺起（odin-sea.mjs slap）
+  const ties = new Map(), end = (o, e) => [walls[o] + Math.abs(walls[o + 3]) * e, walls[o + 1] + Math.abs(walls[o + 2]) * e].join(), tips = o => [-1, 1].map(e => { const [a, b] = ties.get(end(o, e)); return Math.sign(Math.abs(walls[o + 3]) * a + Math.abs(walls[o + 2]) * b); }); // 兩端：同一個角上的牆朝哪
+  for (let o = 0; o < walls.length; o += 4) for (const e of [-1, 1]) { const k = end(o, e), t = ties.get(k) ?? [0, 0]; t[0] += walls[o + 2]; t[1] += walls[o + 3]; ties.set(k, t); }
+  cut.piers = new Float32Array(walls.length); for (let o = 0; o < walls.length; o += 4) { const [a, b] = tips(o); cut.piers.set([walls[o], walls[o + 1], walls[o + 2] > 0 ? 0 : walls[o + 2] < 0 ? 1 : walls[o + 3] > 0 ? 2 : 3, a + 1 + (b + 1) * 3], o); } // 站在水裡的牆：一片一點 [x, z, 朝水的方向 0 東 1 西 2 北 3 南, 兩端往旁邊偏（轉角）]，浪拍上來的水簾立在這裡（odin-sea.mjs slap）
   const ends = new Uint32Array((runs.length / 2 - 1) * 3);
   for (let r = 0; r * 3 < ends.length; r++) {
     const from = runs[r * 2], old = rel.slice(from, runs[r * 2 + 2]), sorted = [[], [], [], []]; let to = from;

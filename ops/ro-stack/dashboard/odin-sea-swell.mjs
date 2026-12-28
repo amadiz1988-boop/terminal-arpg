@@ -34,12 +34,15 @@ export function heightAt(set, x, z) { // 長浪在這一點多高（還沒乘迎
   for (const { w, g } of set) { if (w[3] < 0.001) continue; const q = px * w[0] + pz * w[1] - w[2], m = 0.62 + 0.38 * Math.cos(px * g[0] + pz * g[1] - g[2]); h += w[3] * m * (Math.exp(sharp * (Math.cos(q + lean * (1 - Math.cos(q))) - 1)) - base) / (1 - base); }
   return h;
 }
-// ---- 拍牆的浪撞上以後，白沫怎麼散：64×64 的小表（海面著色器 uLut）。橫＝離牆幾格（0～8）、直＝這一波過了幾成；四格＝這一波的白沫、上一波的白沫、這一波攪白的水、上一波攪白的水。period 幾秒一波。撞上那一刻貼著牆一片白，往外推到兩格多，牆邊先清，過兩波剛好收乾淨（換下一波時接得起來）
+// ---- 拍牆的浪撞上以後，白沫怎麼散：64×64 的小表（海面著色器 uLut）。橫＝離牆幾格（0～8）、直＝這一波過了幾成；四格＝這一波的白沫（存三分之二）、上一波的白沫、這一波攪白的水、上一波攪白的水。period 幾秒一波
+// 照真的碼頭（12/26 看的影片）：水還在天上時牆腳只有一條細白線 → 半秒後落下來，整片白 → 往外推到兩格多，由厚到薄、牆邊先清 → 破洞、變薄，過兩波剛好收乾淨（換下一波時接得起來）
 export function lapTable(period, n = 64) {
-  const out = new Uint8Array(n * n * 4), age = (x, i) => (x + i) * period;
+  const out = new Uint8Array(n * n * 4);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (let i = 0; i < 2; i++) {
-    const near = x / (n - 1) * 8, q = y / (n - 1), a = age(q, i), go = 1 - Math.exp(-0.95 * a), R = 0.3 + 2.2 * go, end = clamp01(2.4 - 1.2 * (q + i)), hollow = 1 - 0.55 * clamp01(a / 2) * (1 - smooth(0, 0.7 * R, near)), at = (y * n + x) * 4;
-    out[at + i] = 255 * (1 - smooth(0.4 * R, R + 0.25, near)) * Math.exp(-0.36 * a) * clamp01(a * 5) * hollow * end; out[at + 2 + i] = 255 * (1 - smooth(0.15 * R, 1.25 * R + 0.8, near)) * Math.exp(-0.24 * a) * clamp01(a * 4) * end;
+    const near = x / (n - 1) * 8, q = y / (n - 1), a = (q + i) * period, R = 0.2 + 1.55 * smooth(0.26, 1.05, a) + 0.85 * (1 - Math.exp(-0.8 * Math.max(a - 1, 0))), end = clamp01(2.4 - 1.2 * (q + i)), at = (y * n + x) * 4;
+    const foot = clamp01(a * 6) * (1 - smooth(0.12 + 0.5 * a, 0.45 + 0.9 * a, near)) * (1 - smooth(0.6, 1.4, a)), hollow = 1 - 0.7 * smooth(1.2, 2.6, a) * (1 - smooth(0.05 * R, 0.6 * R, near));
+    out[at + i] = 170 * Math.min(1.5, Math.max(foot, 1.35 * smooth(0.24, 0.58, a) * Math.exp(-0.95 * Math.max(a - 1.05, 0)) * (1 - smooth(0.05 * R, R + 1.15, near)) * hollow) * end);
+    out[at + 2 + i] = 255 * smooth(0.3, 0.8, a) * (1 - smooth(0.2 * R, 1.15 * R + 1.5, near)) * Math.exp(-0.26 * Math.max(a - 1, 0)) * end;
   }
   return out;
 }
