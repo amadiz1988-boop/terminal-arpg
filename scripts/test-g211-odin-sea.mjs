@@ -124,6 +124,11 @@ test('著色器：頂點交給每個點的東西不超過 15 格（手機只保�
   const most = Math.max(...all.map(([v]) => slots(v))); assert.ok(most >= 13 && most <= 15, `${most} 格`); assert.ok(!/undefined|NaN/.test(crownCode().join('')));
   const [at, ids] = crownMesh(), n = at.length / 3; assert.ok(n < 400 && ids.every(i => i < n), `一段牆 ${n} 點`); assert.equal(new Set(ids).size, n, '沒有用不到的點'); for (let i = 0; i < n; i++) assert.ok(at[i * 3] >= 0 && at[i * 3] <= 1 && at[i * 3 + 1] >= 0 && at[i * 3 + 1] <= 1);
 });
+test('拍牆的浪換下一波：那條分界線穿過一塊三角形時，線的兩側讀到的還是同一波的大小（三個角各認不同的「這一波」，照先後排的話會有一條硬邊跟著浪跑）', () => {
+  const [v, f] = seaCode({ tier: 1, surf: 0, rain: 0, gale: 0 }), pair = (x, y) => ({ x, y, get yx() { return pair(y, x); }, get xyxy() { return [x, y, x, y]; }, get yxyx() { return [y, x, y, x]; } }), run = (code, re, ...names) => new Function('fract', ...names, `return ${re.exec(code)[1]};`).bind(null, x => x - Math.floor(x)); // 照著色器裡的那兩小段算
+  const put = run(v, /vR = vec4\((fract\(k \* 0\.5\)[^,]*),/, 'k', 'two'), take = run(f, /\* \((fract\(c \* 0\.5\)[^)]*)\)/, 'c', 'vR'), big = k => [0.9, 0.1, 0.6, 0.3, 1][k % 5], corner = k => put(k, pair(big(k), big(k - 1)));
+  for (let k = 1; k < 9; k++) for (const t of [0, 0.3, 0.8, 1]) { const a = corner(k), b = corner(k + 1), vR = pair(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t); near(take(k + 1 - 1e-6, vR)[0], big(k), 1e-9, `第 ${k} 波走完那一側`); near(take(k + 1, vR)[1], big(k), 1e-9, `第 ${k} 波變成上一波那一側`); }
+});
 test('拍牆的浪多大（使用者 12/26 定的）：實心白水晴天最高約牆的三分之一、下雨約一半；晴天同一處多數是小浪、偶爾才一次大的，下雨大的比較常來；大浪沿牆有兩個以上的尖峰、中間有空檔', async () => {
   const js = crownCode()[0].split('\n').filter(l => /^float (wob|lapAmp|lapPeak)\(/.test(l)).map(l => l.replace(/float (\w+)\(([^)]*)\)/, (_, name, a) => `function ${name}(${a.replace(/float /g, '')})`).replace(/\bfloat /g, 'let ').replace(/uStorm\.x/g, 'storm')).join('\n'); // 著色器的三條小式子照搬
   const form = new Function('storm', `const fract = x => x - Math.floor(x), { abs, min, max } = Math, clamp = (x, a, b) => min(max(x, a), b), mix = (a, b, t) => a + (b - a) * t;\n${js}\nreturn { lapAmp, lapPeak };`), WALL = 4.6, SOLID = 0.36; // 牆比水面高幾格；最高的水珠 × 這個＝實心白水的頂（從 12/26 他看過的那版畫面量的）
