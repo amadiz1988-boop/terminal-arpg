@@ -1,3 +1,13 @@
+## 2026-12-28 22:27:34 +08:00 | 完成
+- Linear 任務：G8L-294
+- 做了什麼：保存核可構圖、新製水墨字圖、分鏡草稿、舊樣片及來源索引。
+- 動到的分支和 commit SHA：chore/G8L-294-divine-finger-handoff `c7d69cbf9d27347045203eaa99b3a1de813a3608`。
+- 推送結果：成功。[GitHub 交接索引](https://github.com/amadiz1988-boop/terminal-arpg/blob/c7d69cbf9d27347045203eaa99b3a1de813a3608/docs/control/G8L-294-divine-finger/README.md)
+- 有沒有部署：沒有。
+- 測試結果：完整本機 ZIP 可解壓，15 個已推檔案逐位元核對通過，遠端 SHA 一致。
+- 下一步打算做什麼：由接手設計者重排落指鏡頭，落地演出移除斬痕。
+- 需要使用者決定的事：無。
+
 ## 2026-12-28 22:23:19 +08:00 | 開始
 - Linear 任務：G8L-294
 - 做了什麼：整理神王天威指滅核可構圖、樣片字圖與交接索引。model=GPT-6 effort=未提供
