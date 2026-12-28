@@ -195,7 +195,7 @@ const wide = async s => {
   const [behind, front] = await page.evaluate(() => [window.heads(-5), window.heads(5)]); assert.ok(behind.every(x => x < -5000), `鏡頭後面：移到畫面外 ${behind}`); assert.ok(front.every(x => x > -200 && x < 1000), `前面：照常 ${front}`);
 };
 
-const SCENARIOS = { plain, pinch, hunt, midway, town, drone, gestures, fog, wall, floor, wide }, GLASS = 'odin-glass-stage.mjs', SERVED = { fog: { [GLASS]: read(GLASS).replace('return installGlass(', 'window.heroAt = hero; return window.glass = installGlass(') } }; // fog：把裝好的玻璃留一份在頁面上，好叫它起霧、問它主角在哪
+const SCENARIOS = { plain, pinch, hunt, midway, town, drone, gestures, fog, wall, floor, wide }, GLASS = 'odin-glass-stage.mjs', MADE = 'const made = installGlass(', SERVED = { fog: { [GLASS]: read(GLASS).replace(MADE, 'window.heroAt = hero; const made = window.glass = installGlass(') } }; assert.equal(read(GLASS).split(MADE).length, 2, '玻璃的接點要恰好一處，找不到時霧天那一段等於沒測'); // fog：把裝好的玻璃留一份在頁面上，好叫它起霧、問它主角在哪
 for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`抬頭看天空 ${name}`, { timeout: 240000 }, () => run(SERVED[name] ?? {}, scenario));
 // 第二道保險：接續的走法（odin-look.mjs：先轉再退）故意改成會鑽地的，舞台還是把眼睛擋在地面上（真地圖有坡、角色會走動，光靠走法不夠）
 const DUG = { 'odin-look.mjs': read('odin-look.mjs').replace('const turn = 1 - smooth(Math.min(1, u / 0.65)), reach = 1 - smooth(Math.max(0, (u - 0.35) / 0.65));', 'const reach = 1 - smooth(Math.min(1, u / 0.65)), turn = 1 - smooth(Math.max(0, (u - 0.35) / 0.65));') };
