@@ -5,6 +5,7 @@
 export const STACK = Object.freeze({
   most: 10, // 最多幾疊（同時綁著）：手機一支著色器最多讀 16 張圖，模型自己用 3 張（貼圖、雲影、窗戶表），留 3 張給以後
   bytes: 8 * 1048576, // 一疊最大多少：搬的那一刻新舊並存，分開搬、一格一疊
+  soft: 128, // 小表的「第幾疊」加這個＝真的半透明，不切（odin-map-textures.mjs STACK_CUT_FS）
   unit: 18, // 從第幾個貼圖格開始放（0～17 都有人用：odin-actor-shadow.mjs 的人影在 16、17；手機最多 32 格），綁一次就一直在；表放在最後一疊後面
 });
 
@@ -17,7 +18,7 @@ export function codeTexture(vertices, infos) {
 export const STACK_VS = 'vG8lTex = vec2(0.0); vAlpha = aAlpha; if (aAlpha >= 256.0) { float g8lBatch = floor(aAlpha / 256.0), g8lA = aAlpha - g8lBatch * 256.0; vAlpha = g8lA > 254.5 ? 1.0 : g8lA / 255.0; vG8lTex = texelFetch(uG8lTable, ivec2(int(g8lBatch) - 1, 0), 0).rg * 255.0; }';
 // 不用 flat 傳：iPhone 的顯示層碰到 flat 會把整份編號重排一次（WebKit bug 246335）。三個角的值一樣，內插完四捨五入就是原值
 const branch = (a, b) => (b - a === 1 ? (a === 0 ? 'return texture(uDiffuse, uv);' : `return texture(uG8lStack[${a - 1}], p);`) : `if (s < ${(a + b) >> 1}) { ${branch(a, (a + b) >> 1)} } ${branch((a + b) >> 1, b)}`);
-export const STACK_FS = `in vec2 vG8lTex; uniform lowp sampler2DArray uG8lStack[${STACK.most}]; vec4 g8lTexture(vec2 uv) { int s = int(vG8lTex.x + 0.5); vec3 p = vec3(uv, floor(vG8lTex.y + 0.5)); ${branch(0, STACK.most + 1)} }`;
+export const STACK_FS = `in vec2 vG8lTex; uniform lowp sampler2DArray uG8lStack[${STACK.most}]; vec4 g8lTexture(vec2 uv) { int s = int(vG8lTex.x + 0.5) % ${STACK.soft}; vec3 p = vec3(uv, floor(vG8lTex.y + 0.5)); ${branch(0, STACK.most + 1)} }`;
 
 // 城鎮質感（odin-gfx-look.mjs depth）：遠處的房屋貼圖讀縮小的那幾層，疊的時候順便做（多三成記憶體）。換圖時說一次（odin-gfx.mjs enter），載圖前就要定
 let levels = 1; export const setMips = n => { levels = n; };
@@ -38,13 +39,13 @@ export function createStacks(gl, program, count) {
     return sheets.sort((a, b) => b.length - a.length).slice(0, STACK.most);
   }
   return {
-    has: b => table[b * 2] > 0,
+    has: b => table[b * 2] % STACK.soft > 0,
     solid: b => solid.has(b), // 疊裡的這一張完全沒洞（只有壓縮包知道；搬進來的看貼圖自己的 g8lSolid）
     // 壓縮包（odin-map-textures.mjs）離線就疊好了，載圖時整疊直接上傳。at：每張貼圖 { g8lTex, sheet, layer }；sheets：第幾疊怎麼上傳（裝最多張的先，放不下的不收）；包裡沒有的幾張就一張一張畫，不再另外搬疊
     adopt(at, sheets) {
       plan = [];
       sheets.forEach((put, k) => { if (k >= STACK.most) return; gl.activeTexture(gl.TEXTURE0 + STACK.unit + k); stacks.push(put()); });
-      at.forEach((a, b) => { if (!a?.g8lTex || a.sheet >= STACK.most) return; table[b * 2] = a.sheet + 1; table[b * 2 + 1] = a.layer; if (a.g8lTex.sheets[a.sheet].solid[a.layer] === 1) solid.add(b); });
+      at.forEach((a, b) => { if (!a?.g8lTex) return; const kind = a.g8lTex.sheets[a.sheet].solid[a.layer], own = a.sheet >= STACK.most; table[b * 2] = (own ? 0 : a.sheet + 1) + (kind === 2 ? STACK.soft : 0); if (own) return; table[b * 2 + 1] = a.layer; if (kind === 1) solid.add(b); });
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); send(); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.activeTexture(gl.TEXTURE0);
     },
     map, // 畫疊好的那幾筆時第 0 格也要有一張正常的圖（著色器裡還有原本那個讀法，不能剛好是正在畫的那張畫布）

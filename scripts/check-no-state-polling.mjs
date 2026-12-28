@@ -107,7 +107,7 @@ export function findTimerPolls(text, file) {
 export const TIMER_ALLOWLIST = Object.freeze([
   // 11/27 開場動畫（照 Hub public/splash.js）：本機音效淡出 6 步，與開場收尾檢查（等開場預載完成、20 秒無進度才放行，否則最長 4.2 秒、收掉即 clearInterval）；不讀遊戲狀態、不發請求。
   "interval::ops/ro-stack/dashboard/idle-splash.js::function hush(){var a=au;if(!a)return;au=null;var v=a.volume,n=0,f=setInterval(function(){n++;try{a.volume=Math.max(0,v*(1-n/6))}catch{}if(n>=6){clearInterval(f",
-  "interval::ops/ro-stack/dashboard/idle-splash.js::var iv=setInterval(function(){var n=performance.now(),t=n-t0,pv=pre(),busy=!!pv&&!pv.done,s=pv?pv.loaded+\"/\"+pv.total+\"/\"+pv.sized:\"\";if(s!==sig||d.readyState!=",
+  "interval::ops/ro-stack/dashboard/idle-splash.js::var iv=setInterval(function(){var n=performance.now(),t=n-t0,pv=step(n),busy=!!pv&&!pv.done,s=pv?pv.loaded+\"/\"+pv.total+\"/\"+pv.sized:\"\";if(s!==sig||d.readyState",
   // R7e（11/05）：本機 bitmap 回收、不讀狀態、不發請求；原廠 MapRenderer.js:375-376 每幀觸發 MemoryManager.js:111-155 的 10 秒節流掃表／idle 分批回收；保留 rAF 外計時器以守 M52 每幀工作量上限。
   "interval::ops/ro-stack/dashboard/appearance-raw-loader.mjs::if(autoCollect){timer=setInterval(()=>scheduleCollect(),10000);timer.unref?.();}",
   "interval::ops/ro-stack/dashboard/app.js::worldMapCooldownTimer = setInterval(() => void tick(), 1000);",

@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { STACK_FS, STACK_VS } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
-import { CUT_FS } from '../ops/ro-stack/dashboard/odin-map-textures.mjs';
+import { CUT_FS, STACK_CUT_FS } from '../ops/ro-stack/dashboard/odin-map-textures.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
 export const DASH = join(repo, 'ops/ro-stack/dashboard');
@@ -31,7 +31,7 @@ const isGranny = id => id.replaceAll('\\', '/').endsWith(`/${GRANNY_FILE}`);
 // G8L-211 M09：Ground.js compile 的網格與水面先數再直接填 Float32Array（odin-rbl-worker-loads.mjs groundFloats）。
 export const GROUND_SWAPS = Object.freeze([
   [/const water = \[\],\s*mesh = \[\];/, 'const { water, mesh } = g8lGroundFloats(this, WATER_LEVEL, WATER_HEIGHT);'],
-  [/mesh: new Float32Array\(mesh\),/, '...g8lPackGround(g8lClientCut(mesh.done()), this), kinds: g8lGroundKinds(this),'], // phone-std A2；clientCut：對角線照官方切；kinds：每塊地是不是沙、雪（12/24，踩上去的反應照它）
+  [/mesh: new Float32Array\(mesh\),/, '...g8lPackGround(g8lClientCut(mesh.done()), this), kinds: g8lGroundKinds(this), seams: g8lGroundSeams(this),'], // phone-std A2；clientCut：對角線照官方切；kinds：每塊地是不是沙、雪（12/24，踩上去的反應照它）
   [/waterMesh: new Float32Array\(water\),/, 'waterMesh: water.done(),'],
   // phone-std 8d：圖集與光照圖用剛好的長寬（odin-rbl-worker-loads.mjs lightmapImage 的說明；上傳那一半在 groundUpload）
   [/const ATLAS_WIDTH = Math\.pow\(2, .*\);/, 'const ATLAS_WIDTH = ATLAS_COLS * 258;'],
@@ -46,7 +46,7 @@ const swapped = (file, swaps, code) => {
   return swaps.reduce((c, [a, b]) => c.replace(a, () => b), code);
 };
 const swapPlugin = (name, file, fill) => ({ name, transform: (code, id) => (id.replaceAll('\\', '/').endsWith(`/vendor/rbl/${file}`) ? fill(code) : null) });
-export const groundFill = code => `import { clientCut as g8lClientCut, groundFloats as g8lGroundFloats, lightmapImage as g8lLightmapImage, packGround as g8lPackGround } from '../../../odin-rbl-worker-loads.mjs';\nimport { groundKinds as g8lGroundKinds } from '../../../odin-ground-kinds.mjs';\n${swapped('Loaders/Ground.js', GROUND_SWAPS, code)}`;
+export const groundFill = code => `import { clientCut as g8lClientCut, groundFloats as g8lGroundFloats, lightmapImage as g8lLightmapImage, packGround as g8lPackGround } from '../../../odin-rbl-worker-loads.mjs';\nimport { groundKinds as g8lGroundKinds } from '../../../odin-ground-kinds.mjs';\nimport { groundSeams as g8lGroundSeams } from '../../../odin-ground-seams.mjs';\n${swapped('Loaders/Ground.js', GROUND_SWAPS, code)}`;
 // 頂點怎麼排只說一次：第一格照原廠那幾行設好、留在 VAO 裡，之後每格一個指令。原廠每格重送一遍（地面 15 個、模型 12 個指令），同一批的 Map/AnimatedModels.js:530-553 本來就是這樣做。離圖時還
 const VAO_OPEN = '\tconst g8lFresh = !_g8lVao;\n\tgl.bindVertexArray((_g8lVao ??= gl.createVertexArray()));\n\tif (g8lFresh) {\n\t// Enable all attributes\n', VAO_DONE = /\t\/\/ Is it needed \?\n(?:\tgl\.disableVertexAttribArray\(attribute\.\w+\);\n)+/;
 // phone-std 8d：主執行緒上傳的長寬與格式（和上面背景載入那一半同一組規則；沒有顏色的光照圖一格一個位元組＝gl.ALPHA）。
@@ -75,7 +75,7 @@ export const GROUND_UPLOAD_SWAPS = Object.freeze([
   [/gl\.drawArrays\(gl\.TRIANGLES, 0, _vertCount\);/, 'if (_g8lChunks) {\n\t\t_g8lChunks.draw(gl, _g8lChunks.pick(gl, modelView, projection));\n\t} else {\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, _g8lIndex);\n\t\tgl.drawElements(gl.TRIANGLES, _vertCount, gl.UNSIGNED_INT, 0);\n\t\tgl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);\n\t}'],
   [/gl\.deleteBuffer\(_buffer\);\n\t\t_buffer = null;/, 'gl.deleteBuffer(_buffer);\n\t\tgl.deleteBuffer(_g8lIndex);\n\t\tgl.deleteVertexArray(_g8lVao);\n\t\t_g8lChunks?.free(gl);\n\t\t_buffer = _g8lIndex = _g8lChunks = _g8lVao = null;'],
   [/gl\.bindTexture\(gl\.TEXTURE_2D, _textureAtlas\);\n\tgl\.texImage2D\(/, 'gl.bindTexture(gl.TEXTURE_2D, _textureAtlas);\n\t_g8lAtlas = { tex: _textureAtlas, w: atlas.width, h: atlas.height, cell: 258 }; // 每次上傳都是新的物件：城鎮質感拿它算地面凹凸（odin-gfx-look.mjs）\n\tgl.texImage2D('],
-  [/getShadowFactor: getShadowFactor\n\};/, 'getShadowFactor: getShadowFactor,\n\tget g8lAtlas() {\n\t\treturn _g8lAtlas;\n\t},\n\tg8lUse: (gl, plain) => (_g8lUse = (plain && _g8lWhole && g8lPlainOf(gl, _program)) || _program),\n\tg8lClear: (gl, modelView, projection) => _g8lWhole && _g8lChunks?.pick(gl, modelView, projection).clear === true, // 俯視：鏡頭裡的地面全都不透明（貼圖沒洞、格色也不透明）\n\t// 這張圖的地面切塊與頂點（介面見 odin-map-chunks.mjs 檔頭）：別的著色器要畫地面用\n\tget g8lMesh() {\n\t\treturn _g8lChunks && { chunks: _g8lChunks, vertices: _buffer, stride: 36 };\n\t}\n};'],
+  [/getShadowFactor: getShadowFactor\n\};/, 'getShadowFactor: getShadowFactor,\n\tg8lLight: initLightmap, // 光照圖換一張（odin-ground-light.mjs）\n\tget g8lAtlas() {\n\t\treturn _g8lAtlas;\n\t},\n\tg8lUse: (gl, plain) => (_g8lUse = (plain && _g8lWhole && g8lPlainOf(gl, _program)) || _program),\n\tg8lClear: (gl, modelView, projection) => _g8lWhole && _g8lChunks?.pick(gl, modelView, projection).clear === true, // 俯視：鏡頭裡的地面全都不透明（貼圖沒洞、格色也不透明）\n\t// 這張圖的地面切塊與頂點（介面見 odin-map-chunks.mjs 檔頭）：別的著色器要畫地面用\n\tget g8lMesh() {\n\t\treturn _g8lChunks && { chunks: _g8lChunks, vertices: _buffer, stride: 36 };\n\t}\n};'],
 ]);
 // 場景貼圖包：地面整張圖集離線拼好（格子排法同原廠），直接上傳
 const ATLAS = [/\tinitTextures\(gl, data\.textures\);/, '\tif (data.g8lAtlas) {\n\t\tgl.deleteTexture(_textureAtlas);\n\t\t_textureAtlas = g8lPutSheet(gl, data.g8lAtlas, 0, 0);\n\t\t_g8lWhole = data.g8lAtlas.sheets[0].solid[0] === 1;\n\t\t_g8lAtlas = { tex: _textureAtlas, w: data.g8lAtlas.sheets[0].w, h: data.g8lAtlas.sheets[0].h, cell: 516 }; // 包裡一格放大一倍\n\t\tdata.g8lAtlas = null;\n\t} else {\n\t\tinitTextures(gl, data.textures);\n\t}'];
@@ -123,7 +123,7 @@ const FLOOR_FS = `vec3 axis = normalize(uOccluderFadeFocus - uOccluderFadeEye), 
 // FPS-8 第二段：模型著色器從貼圖疊裡讀（odin-map-stacks.mjs）。畫面增強的注入錨點（odin-gfx-glsl.mjs injectModels、injectModelsVs）都沒動
 export const MODEL_GLSL_SWAPS = Object.freeze({
   'Renderer/Effects/Shaders/GLSL/Models.vs.raw.js': [[/out float vAlpha;/, 'out float vAlpha; out vec2 vG8lTex; uniform highp sampler2D uG8lTable;'], [/vAlpha          = aAlpha;/, STACK_VS]],
-  'Renderer/Effects/Shaders/GLSL/Models.fs.raw.js': [[/uniform sampler2D uDiffuse;/, `uniform sampler2D uDiffuse; ${STACK_FS} ${CUT_FS}`], [/texture\( uDiffuse,  vTextureCoord\.st \)/, 'g8lCut(g8lTexture(vTextureCoord.st))']],
+  'Renderer/Effects/Shaders/GLSL/Models.fs.raw.js': [[/uniform sampler2D uDiffuse;/, `uniform sampler2D uDiffuse; ${STACK_FS} ${STACK_CUT_FS}`], [/texture\( uDiffuse,  vTextureCoord\.st \)/, 'g8lCut(g8lTexture(vTextureCoord.st))']],
   'Renderer/Map/AnimatedModels.fs.raw.js': [[/uniform sampler2D uDiffuse;/, `uniform sampler2D uDiffuse; ${CUT_FS}`], [/texture\(uDiffuse, vTextureCoord\.st\)/, 'g8lCut(texture(uDiffuse, vTextureCoord.st))']],
   // 遮蔽淡化不淡腳下的面（使用者 12/26 回報：站在艾爾貝塔的船上，甲板透出海）：原廠問「有沒有擋到」時避開地板（模式 4），真的淡化時沒有，繩索一擋，半徑 5 格內的甲板跟著淡。
   // 畫面上落在焦點（平常是腳底）以下的東西不可能遮到人：朝上的面（甲板、橋、樓梯、二樓地板）和焦點差不多高、或在「眼睛到焦點」那條線以下 0.5 格（鞋子畫在腳底點下面一點）就不淡（高出 5～6 格以上是樹冠、屋頂，照原廠淡；艾爾貝塔的船緣高 4 格），比焦點低的不論朝哪都不淡。牆、樹、線以上的屋頂照原廠淡。
@@ -142,7 +142,7 @@ export const CHUNK_SWAPS = Object.freeze({
     // 場景貼圖包：包裡有的直接上傳，沒有的照舊抓；用包的那座去背一刀切（同 Models.js，理由見 odin-map-textures.mjs CUT_FS）
     [/\t\tloadTexture\(gl, animModel, texturePath, t\);\n/, '\t\tif (g8lOwn[t]) {\n\t\t\tanimModel.textureObjects[t] = g8lOwn[t];\n\t\t\tcontinue;\n\t\t}\n\t\tloadTexture(gl, animModel, texturePath, t);\n'],
     [/\t\tuFogUse: gl\.getUniformLocation/, "\t\tuG8lCut: gl.getUniformLocation(_program, 'uG8lCut'),\n\t\tuFogUse: gl.getUniformLocation"],
-    [/\t\/\/ Load textures\n/, '\tconst g8lOwn = g8lTakeMoving(gl, modelData);\n\tanimModel.g8lCut = g8lOwn.some(Boolean) ? 1 : 0;\n\t// Load textures\n'],
+    [/\t\/\/ Load textures\n/, '\tconst g8lOwn = g8lTakeMoving(gl, modelData);\n\tanimModel.g8lCut = g8lOwn.g8lCut;\n\t// Load textures\n'],
     [/if \(!_program\) \{(?=\n\t\tinit\(gl\);\n\t\}\n\n\t\/\/ Deserialize)/, 'if (!_program || _program.g8lStale?.()) { // 同 Ground.js'],
     [/function drawModels\(gl\) \{/, 'function drawModels(gl, g8lPick) {'],
     // 審查第 21 條：原廠每個動畫刻（每秒 26 次）把每一座的矩陣全部重算、整張重傳（普隆德拉 1,838 個、118 KB），看不看得到都一樣。改成先記下是哪個時間點，真的要畫（或詢問）到它才算；算的是同一個時間點，畫面一模一樣
