@@ -24,7 +24,7 @@ export const ONCE = Object.freeze({
   'liquid-glass.mjs': { '拿畫布上傳貼圖': [1, '未確認：登入頁與服務頁的玻璃，背景在動時每秒最多 30 次；遊戲畫面裡沒有。手機上一次幾毫秒沒量過'] },
   'odin-actor-shadow.mjs': { '問顯示晶片 isEnabled': [3, KEPT] },
   'odin-dof.mjs': { '問顯示晶片 checkFramebufferStatus': [1, '掛深度貼圖時：進出沉浸、改大小'], '問顯示晶片 isTexture': [3, '進出沉浸、重建畫布時'] },
-  'odin-eye-post.js': { '解圖 toDataURL': [1, '未確認：開奧丁之眼的震波約 1.6 秒，每格一次（整張小圖轉成網址給濾鏡用）；手機上幾毫秒沒量過'] },
+  'odin-eye-post.js': { '解圖 toDataURL': [1, '未確認：開奧丁之眼的震波約 1.6 秒，圖變了的格才轉（整張小圖轉成網址給濾鏡用；波還在畫面裡時每格都在變，手機半開約 96 格轉 76 格）；手機上幾毫秒沒量過'] },
   'odin-eye.js': { '解圖 getImageData': [1, '開奧丁之眼前準備碎片：一次'], '解圖 toDataURL': [1, '開奧丁之眼前準備碎片：一次'] },
   'odin-fx-gl.mjs': { '拿畫布上傳貼圖': [1, '特效圖第一次用到時一張一次；有 rgba 的不走畫布'] },
   'odin-fxprobe.mjs': { '問顯示晶片 isEnabled': [1, '只有網址帶 ?fxprobe=1 的量測頁'], '問顯示晶片 readPixels': [1, '只有網址帶 ?fxprobe=1 的量測頁：就是要等顯示晶片畫完'] },
