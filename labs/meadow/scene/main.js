@@ -157,18 +157,12 @@ const ground = (() => { const c = new OffscreenCanvas(512, 512).getContext('2d',
 const fertile = r => { const n = Math.ceil(r * 4) + 1, a = new Uint8Array(512 * 512), b = new Uint8Array(512 * 512); for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) { let v = 0; for (let k = max(0, x - n); k <= min(511, x + n); k++) if (ground[(y * 512 + k) * 4] < .63 * 255 + 1) { v = 1; break; } a[y * 512 + x] = v; } for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) { let v = 0; for (let k = max(0, y - n); k <= min(511, y + n); k++) if (a[k * 512 + x]) { v = 1; break; } b[y * 512 + x] = v; } return (x, z) => { const i = floor(x * 4 + 256), j = floor(z * 4 + 256); return max(abs(x), abs(z)) > 53 ? 1 : b[j * 512 + i]; }; };
 /** span：跟著人環繞的方塊邊長（0＝固定不動）；from、to：離鏡頭幾米內外才長 */
 const cell = { buf: L.buffer(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0])), stride: 12, at: { position: [3, 0] } }; let rows = 0;
-const herd = (P, once, blade, rise, wide, data, size, fields, count, o) => { const t = tuft(blade, rise, wide), many = o.each ?? blade, slot = [rows, many], live = new Float32Array(count * size), whole = [inter(t.v, 7, TUFT)], lists = [0, 1].map(() => { const part = { buf: L.buffer(live, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW), stride: size * 4, div: 1, at: Object.fromEntries(fields.map(([n, c, q]) => [n, [c, q * 4]])) }; return { buf: part.buf, n: 0, cells: L.mesh([cell, part], six), m: L.mesh([...whole, part], t.i) }; }); rows += Math.ceil(count / floor(G.ONCE_WIDE / many)); return { P, once, slot, data, size, count, live, lists, now: lists[0], show: lists[0], wide, ...o, soil: o.soil ? fertile(wide) : null }; };
+const herd = (P, once, blade, rise, wide, data, size, fields, count, o) => { const t = tuft(blade, rise, wide), many = o.each ?? blade, slot = [rows, many], live = new Float32Array(count * size), whole = [inter(t.v, 7, TUFT)], lists = [0, 1].map(() => { const part = { buf: L.buffer(live, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW), stride: size * 4, div: 1, at: Object.fromEntries(fields.map(([n, c, q]) => [n, [c, q * 4]])) }; return { buf: part.buf, n: 0, cells: L.mesh([cell, part], six), m: L.mesh([...whole, part], t.i) }; }); rows += Math.ceil(count / floor(G.ONCE_WIDE / many)); return { P, once, slot, data, size, count, live, lists, now: lists[0], wide, ...o, soil: o.soil ? fertile(wide) : null }; };
 // near、sprig 各分遠近兩份：遠的一片少一段，頂點少三到四成（split：離鏡頭幾米分界）
 const herds = { near: herd(P.near, P.nearOnce, 7, 3, .17, nearAt, 4, T4, K.near, { span: 34, from: 0, to: model ? 60 : 19, tall: .7, soil: true, split: [0, 10] }), near2: herd(P.near, P.nearOnce, 7, 2, .17, nearAt, 4, T4, K.near, { span: 34, from: 0, to: model ? 60 : 19, tall: .7, soil: true, split: [10, 1e9] }), far: herd(P.far, P.farOnce, 6, 1, .42, farAt, 4, T4, K.far, { span: 96, from: 6, to: 54, tall: .8, soil: true }), hills: herd(P.hills, P.hillsOnce, 6, 1, .85, mead.hills, 4, T4, floor(6500 * K.hills), { span: 0, from: 35, to: 175, tall: 1, soil: true }), sprig: herd(P.sprig, P.sprigOnce, 7, 2, 1, mead.sprigs, 7, [['aSpot', 4, 0], ['aForm', 3, 4]], mead.sprigs.length / 7, { span: 0, from: 0, to: 0, tall: .4, soil: false, each: 1, split: [0, 10] }), sprig2: herd(P.sprig, P.sprigOnce, 7, 1, 1, mead.sprigs, 7, [['aSpot', 4, 0], ['aForm', 3, 4]], mead.sprigs.length / 7, { span: 0, from: 0, to: 0, tall: .4, soil: false, each: 1, split: [10, 1e9] }) };
-/** 頂點要讀的圖（草的小圖、影子圖）都讀上一格畫好的。當格畫、當格頂點就讀，顯示晶片得停下來等前面全部畫完，才能開始排這一格的頂點。
- *  所以小圖和草的名單各有兩份輪流用；鏡頭跳開、上一格的不能用時才當格讀（late＝false） */
-const onceMaps = [0, 1].map(() => L.target(G.ONCE_WIDE, rows)); U.uRows = rows; U.uSlot = [0, 1]; let late = false, onceAt = null;
-/** 小圖是下一格才用的，風先算到下一格 */
-function onceOver() {
-  const time = U.uTime; if (late) U.uTime += clamp(time - onceAt, 0, .05); onceAt = time;
-  const onceMap = onceMaps.reverse()[0]; U.uOnce = onceMaps[late ? 1 : 0].tex; if (!late) for (const h of Object.values(herds)) h.show = h.now;
-  gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); L.into(onceMap); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]); for (const h of Object.values(herds)) if (h.now.n) { U.uSlot = h.slot; L.use(h.once); L.draw(h.once, h.now.cells, h.now.n); } gl.enable(gl.DEPTH_TEST); U.uTime = time;
-}
+/** 兩張輪流：寫這一張時，上一格還在讀另一張，不會互相擋。畫好當格就讀（試過改讀上一格的，實機每格反而慢 4 毫秒） */
+const onceMaps = [0, 1].map(() => L.target(G.ONCE_WIDE, rows)); U.uRows = rows; U.uSlot = [0, 1];
+function onceOver() { const onceMap = onceMaps.reverse()[0]; U.uOnce = onceMap.tex; gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); L.into(onceMap); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]); for (const h of Object.values(herds)) if (h.now.n) { U.uSlot = h.slot; L.use(h.once); L.draw(h.once, h.now.cells, h.now.n); } gl.enable(gl.DEPTH_TEST); }
 /** 挑草：走超過半米或轉超過 2 度就重挑。一趟約兩萬叢拆成四格做，全部挑完才一起換上；轉得快的時候照轉速先看「換上來之後」的方向。
  *  轉太急、跳太遠，手上那份蓋不住了，就當格挑完 */
 const STEP = 1, SPLIT = 4, flocks = [[herds.near, herds.near2], [herds.far], [herds.hills], [herds.sprig, herds.sprig2]], flock = flocks.reduce((a, [h]) => a + h.count, 0); let grass = null, reap = null, lastCam = null, looked = 0;
@@ -192,12 +186,12 @@ const angle = (a, b) => Math.acos(clamp(a.ahead[0] * b.ahead[0] + a.ahead[1] * b
 function pickGrass(cam) {
   const e = cam.stand, yaw = v => atan2(v[0], v[2]), turn = lastCam ? Math.asin(clamp(sin(yaw(cam.ahead) - yaw(lastCam.ahead)), -1, 1)) : 0, quick = abs(turn) > .004, far = ({ eyes: [{ stand: a }, { stand: b } = { stand: a }] }) => { const x = b[0] - a[0], z = b[2] - a[2], k = clamp(((e[0] - a[0]) * x + (e[2] - a[2]) * z) / (x * x + z * z || 1), 0, 1); return hypot(e[0] - a[0] - x * k, e[2] - a[2] - z * k); }; lastCam = cam;
   const apart = ({ eyes: [a, b = a] }) => (angle(a, cam) + angle(b, cam) - angle(a, b)) / 2; // 兩個方向之間都算蓋得住，只算超出去的角度
-  const lost = !grass || far(grass) > STEP || apart(grass) > .09; late = !lost; for (const h of Object.values(herds)) h.show = h.now; if (lost) reap = null; if (!reap && !lost && grass.eyes.length === 1 && !quick && far(grass) < STEP / 2 && apart(grass) < .035) return;
+  const lost = !grass || far(grass) > STEP || apart(grass) > .09; if (lost) reap = null; if (!reap && !lost && grass.eyes.length === 1 && !quick && far(grass) < STEP / 2 && apart(grass) < .035) return;
   if (!reap) { reap = { eyes: quick ? [lost ? cam : swing(cam, turn, SPLIT), swing(cam, turn, SPLIT * 2)] : [cam], pace: lost ? 1e9 : Math.ceil(flock / SPLIT), ns: [] }; reap.go = reaping(cam, reap); }
   if (!reap.done && !(reap.done = reap.go.next().done)) return; if (job && !lost && !quick) return; // 影子正在分格重畫就等它畫完，不擠在同一格上傳
-  for (const [pair, ns] of reap.ns) pair.forEach((h, i) => { const l = h.now = h.lists.find(l => l !== h.show); l.n = ns[i]; if (l.n) { gl.bindBuffer(gl.ARRAY_BUFFER, l.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, h.live, 0, l.n * h.size); } }); grass = reap; reap = null;
+  for (const [pair, ns] of reap.ns) pair.forEach((h, i) => { const l = h.now = h.lists.find(l => l !== h.now); l.n = ns[i]; if (l.n) { gl.bindBuffer(gl.ARRAY_BUFFER, l.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, h.live, 0, l.n * h.size); } }); grass = reap; reap = null;
 }
-const mow = h => { const l = h.show; if (l.n) { U.uSlot = h.slot; L.use(h.P); L.draw(h.P, l.m, l.n); } };
+const mow = h => { const l = h.now; if (l.n) { U.uSlot = h.slot; L.use(h.P); L.draw(h.P, l.m, l.n); } };
 
 /* ---------- 影子 ---------- */
 /** 地面的影子先算好：影子圖每次換新，就把鏡頭看得到的那塊地的柔影子算進一張小圖，地面每點從讀 6 次變讀 1 次。
@@ -212,10 +206,8 @@ function layShade(cam) {
   const [x, z] = box.map(([a]) => floor(a / GRAIN)), [w, h] = [x, z].map((a, k) => Math.ceil(box[k][1] / GRAIN) - a), into = n => [(x + n) * GRAIN, (z + n) * GRAIN, (x + w - n) * GRAIN, (z + h - n) * GRAIN];
   gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); L.into(plotMap); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]); gl.viewport(0, 0, w, h); U.uPlotAt = [x * GRAIN, z * GRAIN, 1 / wide]; U.uPlotIn = into(0); L.use(P.plot); L.draw(P.plot, L.tri, 1); U.uPlotIn = into(1); gl.enable(gl.DEPTH_TEST); laidCells = w * h;
 }
-let laidCells = 0, manWas = null, manAt = null;
-/** 整張影子圖往 d 挪 */
-const nudge = (m, d) => { const o = new Float32Array(m); for (let k = 0; k < 3; k++) o[12 + k] -= m[k] * d[0] + m[4 + k] * d[1] + m[8 + k] * d[2]; return o; };
-const pair = () => Array.from({ length: K.cascades }, () => L.shadowMap(K.shadow)); let suns = pair(), back = pair(); const SZ = SUN, SX = norm(cross([0, 1, 0], SZ)), SY = cross(SZ, SX); const hang = () => { U.uDeep0 = U.uShade0 = suns[0].tex; U.uDeep1 = U.uShade1 = suns.at(-1).tex; }; hang(); U.uSun0 = U.uSun1 = U.uSunMan = U.uSunDeepMan = new Float32Array(16); const manSuns = [L.shadowMap(MAN), L.shadowMap(MAN)]; U.uShadeMan = U.uDeepMan = manSuns[0].tex;
+let laidCells = 0;
+const pair = () => Array.from({ length: K.cascades }, () => L.shadowMap(K.shadow)); let suns = pair(), back = pair(); const SZ = SUN, SX = norm(cross([0, 1, 0], SZ)), SY = cross(SZ, SX); const hang = () => { U.uDeep0 = U.uShade0 = suns[0].tex; U.uDeep1 = U.uShade1 = suns.at(-1).tex; }; hang(); U.uSun0 = U.uSun1 = U.uSunMan = new Float32Array(16); const manSuns = [L.shadowMap(MAN), L.shadowMap(MAN)]; U.uShadeMan = U.uDeepMan = manSuns[0].tex;
 const BIAS = new Float32Array([.5, 0, 0, 0, 0, .5, 0, 0, 0, 0, .5, 0, .5, .5, .5, 1]);
 /** 一段視野的外接球；照影子貼圖的格子對齊，走路時影子邊不會抖 */
 function sunFor(cam, a, b, map, loose = 0, push = [0, 0, 0]) {
@@ -225,9 +217,7 @@ function sunFor(cam, a, b, map, loose = 0, push = [0, 0, 0]) {
 const spans = () => K.cascades === 1 ? [[.1, K.reach]] : [[.1, 5.9], [5.9, K.reach]];
 /** 景物的影子：鏡頭看的中心跑掉半米，或過了 0.1 秒（樹葉在晃）就重畫一張。重畫分三格做，畫在背面那張，畫完才換上來；照鏡頭正在移動的速度，先對準「換上來之後那幾格」的中間。
  *  範圍多留 1 米。突然跳開 3 米以上（瞬移、急轉）就不分格，當格畫完 */
-const LOOSE = 1, SWAY = .1, JUMP = 3; let laidOf = null, dusk = null, dusks = 0, job = null, due = null, wasAt = null; const fresh = () => { dusk = job = due = null; };
-/** 換上畫好的影子圖 */
-const raise = done => { [suns, back] = [back, suns]; hang(); dusk = done; due = null; dusks++; };
+const LOOSE = 1, SWAY = .1, JUMP = 3; let laidOf = null, dusk = null, dusks = 0, job = null, wasAt = null; const fresh = () => { dusk = job = null; };
 const begin = (map, s, clean = true) => { L.into(map); if (clean) gl.clear(gl.DEPTH_BUFFER_BIT); U.viewMatrix = s.view; U.projectionMatrix = s.proj; };
 /** 會投影的東西照頂點數分成三堆，差不多重 */
 function share(s) {
@@ -244,15 +234,14 @@ function castPart(job, k) {
   }); U.uTime = time;
 }
 function shadows(cam, time) {
-  gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); if (due) raise(due); // 上一格畫完的，這一格才換上
+  gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
   const now = spans().map((c, i) => sunFor(cam, ...c, suns[i], LOOSE)), off = made => max(...now.map((s, i) => max(abs(s.x - made[i].x), abs(s.y - made[i].y)))), move = now.map((s, i) => s.c.map((v, k) => wasAt ? v - wasAt[i][k] : 0)); wasAt = now.map(s => s.c);
   const whole = !dusk || time < dusk.time || off(dusk.made) > JUMP; if (whole) job = null; // 沒有舊的可以頂，或差太遠：當格畫完
   if (!job && (whole || time - dusk.time >= SWAY || off(dusk.made) > LOOSE / 2)) job = { time, k: 0, parts: [], made: whole ? now : spans().map((c, i) => sunFor(cam, ...c, suns[i], LOOSE, move[i].map(v => v * PARTS * 1.5))) };
-  if (job) { do castPart(job, job.k++); while (whole && job.k < PARTS); if (job.k === PARTS) { if (whole) raise(job); else due = job; job = null; } }
+  if (job) { do castPart(job, job.k++); while (whole && job.k < PARTS); if (job.k === PARTS) { [suns, back] = [back, suns]; hang(); dusk = job; job = null; dusks++; } }
   if (!still) { // 角色每格畫，一格的大小和景物那張一樣，邊緣才一樣柔
     const s = dusk.made.at(-1).size, at = [0, 1, 2].map(i => U.uHeroAt[i] + [0, 1, 0][i]), on = v => at[0] * v[0] + at[1] * v[1] + at[2] * v[2], x = Math.round(on(SX) / s) * s, y = Math.round(on(SY) / s) * s, w = on(SZ), r = MAN / 2 * s, view = viewOf(SX, SY, SZ, [0, 1, 2].map(i => SX[i] * x + SY[i] * y + SZ[i] * w)), proj = box(r, -r - 30, r + 10);
-    const [manSun] = manSuns.reverse(); begin(manSun, { view, proj }); gl.disable(gl.CULL_FACE); L.use(P.heroCast); L.draw(P.heroCast, person); const was = [U.uShadeMan, U.uSunMan], d = manAt && late ? U.uHeroAt.map((v, i) => v - manAt[i]) : [0, 0, 0]; manAt = U.uHeroAt; U.uShadeMan = U.uDeepMan = manSun.tex; U.uSunMan = mul4(BIAS, mul4(proj, view));
-    U.uSunDeepMan = nudge(U.uSunMan, d); manWas = late ? [was[0], nudge(was[1], d)] : null; // 小圖讀這一格的、頂點讀上一格的，都往前推小人走一格的距離，影子才跟得上
+    const [manSun] = manSuns.reverse(); U.uShadeMan = U.uDeepMan = manSun.tex; begin(manSun, { view, proj }); gl.disable(gl.CULL_FACE); L.use(P.heroCast); L.draw(P.heroCast, person); U.uSunMan = mul4(BIAS, mul4(proj, view));
   }
   gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.disable(gl.POLYGON_OFFSET_FILL); const made = dusk.made; U.uSun1 = made.at(-1).m; U.uSun0 = made[0].m; U.uSplit = [...cam.ahead.map(v => v / 5.9), -(cam.ahead[0] * cam.stand[0] + cam.ahead[1] * cam.stand[1] + cam.ahead[2] * cam.stand[2]) / 5.9]; U.uTexel = [K.cascades === 1 ? 0 : made[0].texel, made.at(-1).texel]; if (PLOT && laidOf !== dusk) { laidOf = dusk; layShade(cam); }
 }
@@ -269,7 +258,7 @@ U.uStep = [0, 0]; U.uWide = 0; U.uFrame = [0, 0, 9, 8]; U.uFace2 = [1, 0, 0]; U.
 function frame(cam, time) {
   sizes(); L.stats.draws = L.stats.tris = 0; L.stats.by = {}; const T = S.scene, high = Math.tan(cam.fov * Math.PI / 360), scale = T.h / S.h;
   Object.assign(U, { uTime: time, uMid: [cam.stand[0] + cam.flat[0] * (model ? 19 : 11), 0, cam.stand[2] + cam.flat[2] * (model ? 19 : 11)], cameraPosition: cam.eye, uStand: cam.stand, uBack: cam.back, uRange: [.1 + cam.back / 2, 480 + cam.back], uFine: max(0, Math.log2((lite ? 11.25 : 22.5) / (T.h / 2 / high * Math.PI / 180)) - .25), uEye: cam.eye, uRight: cam.right.map(v => v * high * cam.aspect), uUp: cam.up.map(v => v * high), uAhead: cam.ahead, uDrift: [-810.8 - 2.8 * time, -853.1 - 1.1 * time] });
-  pickRocks(cam); pickFlowers(cam.stand); pickGrass(cam); shadows(cam, time); onceOver(); if (manWas) [U.uDeepMan, U.uSunDeepMan] = manWas;
+  pickRocks(cam); pickFlowers(cam.stand); pickGrass(cam); shadows(cam, time); onceOver();
   U.viewMatrix = viewOf(cam.right, cam.up, cam.ahead.map(v => -v), cam.eye); U.projectionMatrix = lens(cam.fov, cam.aspect, ...U.uRange);
   L.into(T, true); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.clearColor(...(model ? [.0425, .0425, .0425] : [.62, .85, .95]), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   const put = (p, m, n) => { L.use(p); L.draw(p, m, n); }; gl.disable(gl.CULL_FACE);

@@ -1,4 +1,5 @@
-// 數「頂點要排隊等」的次數：這一格剛畫的圖，同一格的頂點就去讀，手機顯示晶片就得等前面的像素畫完才能開始排頂點。
+// 數「頂點要排隊等」的次數：這一格剛畫的圖，同一格的頂點就去讀，手機顯示晶片照文件說就得等前面的像素畫完才能開始排頂點。
+// 注意：實機量過，把等的次數降到 0 反而每格慢 4 毫秒，所以這個數字只能參考，不能當省多少（報告第十五節）。
 // 用法：node tools/waits.mjs <scene> [多加的網址參數，例如 cam=62.5,50,15]　走 60 格，印出每格平均幾次、是誰讀了哪張圖
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module';
 const load = () => { for (const at of [import.meta.url, '/usr/lib/node_modules/', '/opt/node22/lib/node_modules/']) try { return createRequire(at)('playwright'); } catch { } return createRequire('/')('playwright'); };
