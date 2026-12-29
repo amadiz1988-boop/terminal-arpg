@@ -1,5 +1,6 @@
 // 氣象測試頁的共用部分：方塊場景、日夜、鏡頭、深度縮圖、量測與面板。各現象的頁（例：seafog.mjs）只給場景、鏡頭與怎麼呼叫特效。不連遊戲、不下載素材。
 // 網址參數：view=鏡頭、time=day|dawn|night、u=進度 0～1、level=1～4、depth=0|1、still=1 不自動播也不顯示面板、dpr=畫素倍率
+import { ASH_COAT_GLSL } from '../../ops/ro-stack/dashboard/odin-gfx-ash.mjs';
 import { bakeTable, puff, turns, value } from '../../ops/ro-stack/dashboard/odin-gfx-weather-kit.mjs';
 
 const Q = new URLSearchParams(location.search), canvas = document.getElementById('c');
@@ -42,11 +43,11 @@ void main(){ vec3 e=normalize(vec3(q*uK,-1.)); vec3 d=transpose(mat3(uMV))*e; d.
  c=mix(c*uExp,uAir.rgb,uAir.a*smoothstep(.75,.0,h)); c+=uSunC*uExp*.22*pow(max(s,0.),50.); c=mix(c,uSunC*mix(uExp,1.,.5),smoothstep(.99935,.9996,s)); o=vec4(c,1.); }`);
 const boxP = program(`#version 300 es
 layout(location=0) in vec3 a; layout(location=1) in vec3 n; layout(location=2) in vec4 c; uniform mat4 uMV,uP; out vec3 w,N; out vec4 C; out float d; void main(){ w=a; N=n; C=c; vec4 v=uMV*vec4(a.x,-a.y,a.z,1.); d=-v.z; gl_Position=uP*v; }`, `#version 300 es
-precision highp float; in vec3 w,N; in vec4 C; in float d; out vec4 o; uniform vec3 uL,uSun,uSky,uE,uLow; uniform float uT,uNight; uniform vec4 uCoat; uniform sampler2D uN; ${AIR}
+precision highp float; in vec3 w,N; in vec4 C; in float d; out vec4 o; uniform vec3 uL,uSun,uSky,uE,uLow; uniform float uT,uNight; uniform vec4 uCoat; uniform sampler2D uN; ${AIR} ${ASH_COAT_GLSL}
 void main(){ vec3 c=C.rgb,nn=N,l; float a=texture(uN,w.xz*.021).r,b=texture(uN,w.xz*.13+w.y*.07).a;
  if (C.a>1.5) { vec2 g=texture(uN,w.xz*.045+vec2(uT*6.,uT*3.)).gb+texture(uN,w.xz*.017-vec2(uT*4.,0.)).gb-1.; nn=normalize(vec3(g.x*.5,1.,g.y*.5)); vec3 V=normalize(uE-w); float fr=.04+.96*pow(1.-max(dot(V,nn),0.),5.); vec3 H=normalize(V+uL); c=mix(c*(uSky+uSun*.4)*1.6,uLow,min(fr,.8))+uSun*pow(max(dot(nn,H),0.),90.)*.8; o=vec4(air(c,d),1.); return; }
  if (C.a>.5) { float win=step(.35,fract(w.x*.4+w.z*.4))*step(.4,fract(w.y*.31)); c=mix(c,vec3(.2,.19,.2),win*.55*(1.-uNight)); o=vec4(air(c*(uSky+uSun*max(dot(nn,uL),0.))+vec3(1.,.62,.28)*win*uNight*.75*step(.45,fract(sin(dot(floor(w.xz*.4),vec2(3.1,7.7)))*91.)),d),1.); return; }
- c*=.76+.3*a+.2*b; float up=smoothstep(.3,.9,N.y); c=mix(c,uCoat.rgb*(.85+.3*b),uCoat.a*up*smoothstep(.1,.5,uCoat.a+.5*a+.3*b-.3)); l=uSky+uSun*max(dot(nn,uL),0.); o=vec4(air(c*l,d),1.); }`);
+ c*=.76+.3*a+.2*b; c=ashCoat(c,N.y,.65*a+.35*b,uCoat); l=uSky+uSun*max(dot(nn,uL),0.); o=vec4(air(c*l,d),1.); }`);
 
 // ---- 搭場景：box（四面牆＋頂，lit＝有窗）、roof（人字屋頂）、flat（一片）、water
 export function builder() {
@@ -75,13 +76,13 @@ const drop = t => { if (t) { gl.deleteTexture(t.tex); gl.deleteTexture(t.deep); 
 function sizes(w, h) { if (buf?.w !== w || buf.h !== h) { drop(buf); drop(small); buf = surface(w, h, true); small = surface(Math.ceil(w / 2), Math.ceil(h / 2), false); } return buf; }
 function depthOf(w, h) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, buf.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, small.fb); gl.blitFramebuffer(0, 0, w, h, 0, 0, small.w, small.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, buf.fb); return { tex: small.deep, width: w, height: h }; }
 
-// page：{ views, frame(ctx, o)＝呼叫特效、回畫幾次, air?(o, now)＝{ exposure, sun, disc, fog, near, far, coat }, make() 再做一份特效（數重疊用）, info, phase, name }
+// page：{ views, frame(ctx, o)＝呼叫特效、回畫幾次, air?(o, now, 鏡頭, { start, end })＝{ exposure, sun, sky, disc, fog, near, far, coat }, make() 再做一份特效（數重疊用）, info, phase, name }
 export function start(page) {
   const names = Object.keys(page.views), state = { view: Q.get('view') ?? names[0], time: Q.get('time') ?? 'day', u: Number(Q.get('u') ?? 0.45), level: Number(Q.get('level') ?? 1), depth: Q.get('depth') !== '0', strength: 1, play: Q.get('still') !== '1' };
   page.scene(builder());
   const own = page.make();
   function paint(o, effect = true, tool = own) {
-    const w = canvas.width, h = canvas.height, T = sizes(w, h), now = o.now ?? START + Math.min(0.99999, Math.max(0, o.u)) * LENGTH + (o.ms ?? 0), L = TIMES[o.time ?? 'day'], C = cameraOf(page.views[o.view], w / h), A = (effect && page.air?.(o, now, C)) || {}, U = (p, n) => gl.getUniformLocation(p, n), dir = norm(L.dir);
+    const w = canvas.width, h = canvas.height, T = sizes(w, h), now = o.now ?? START + Math.min(0.99999, Math.max(0, o.u)) * LENGTH + (o.ms ?? 0), L = TIMES[o.time ?? 'day'], C = cameraOf(page.views[o.view], w / h), A = (effect && page.air?.(o, now, C, { start: START, end: START + LENGTH })) || {}, U = (p, n) => gl.getUniformLocation(p, n), dir = norm(L.dir);
     const m = (a, b) => a.map((x, i) => x * b[i]), sun = m(L.sun, A.sun ?? [1, 1, 1]), sky = m(L.sky, A.sky ?? [1, 1, 1]), low = m(L.low, A.sky ?? [1, 1, 1]);
     const common = p => { gl.useProgram(p); gl.uniformMatrix4fv(U(p, 'uMV'), false, C.view); gl.uniform3f(U(p, 'uL'), ...dir); gl.uniform3f(U(p, 'uLow'), ...low); gl.uniform1f(U(p, 'uT'), turns(now, 1 / 200)); gl.uniform1f(U(p, 'uNight'), L.night); gl.uniform4f(U(p, 'uAir'), ...(A.fog ?? low), A.fog ? A.amount : 0.55); gl.uniform2f(U(p, 'uFar'), A.near ?? 80, A.far ?? 620); gl.uniform1f(U(p, 'uExp'), A.exposure ?? 1); };
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.fb); gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, noise); gl.bindVertexArray(vao);
