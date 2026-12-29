@@ -9,6 +9,9 @@
 // Scenario `command` (PK-TT A4): after entry, one user press (a POST), the server pushes the command result on the state stream, then
 // the page is left alone for A4_SECONDS virtual seconds; every API read after the result is `a4.afterResult` (the TT A4 verdict:
 // a page that asks the server for anything after a pushed result is refreshing). Nothing here waives a read.
+// A go-farm command (`hunt`, W-HUNT-a) answers twice: its CONFIRMED row is only the route receipt; the arrival fields {arv, closedThrough}
+// that Native pushes on the state stream end it. Such a view carries `arrival` (those fields) and `finalStatus` (what the page must hold).
+// Scenario `farm`: the player presses the page's real #start / #stop, and the server answers step by step (`command.steps`).
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
 import { setImmediate } from 'node:timers';
@@ -159,13 +162,15 @@ function domFactory(probe, { tabs = [] } = {}) {
 }
 
 // ---- the fake server: one handler for every transport, wrapped by the probe (that is the server-side count) ----
-function fakeServer(probe, { frame = FRAMES.idle, loggedIn = true } = {}) {
+function fakeServer(probe, { frame: source = FRAMES.idle, loggedIn = true, commands = null } = {}) {
+  const frame = { ...source, f: { ...source.f } };
   const streams = new Set();
   let seq = frame.seq, opened = 0, hidden = false, degraded = false, muted = false;
   const urls = [], held = [];
   const encoder = new TextEncoder();
   const account = { accountId: 2000001, characterId: frame.cid, characterName: 'Fixture', sex: 'M' };
-  const character = { charId: frame.cid, name: 'Fixture', classId: 0, baseLevel: 1, jobLevel: 1, baseExp: 0, jobExp: 0, zeny: 0, str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, map: 'prontera', x: 150, y: 150, hp: 40, maxHp: 40, sp: 10, maxSp: 10 };
+  const character = { charId: frame.cid, name: 'Fixture', classId: 0, baseLevel: 1, jobLevel: 1, baseExp: 0, jobExp: 0, zeny: 0, str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1, map: 'prontera', x: 150, y: 150, hp: 40, maxHp: 40, sp: 10, maxSp: 10,
+    ...(commands ? { accountId: account.accountId } : {}) }; // a command press needs the owner of its recovery row (command-tracking.js)
   const body = (path, url) => {
     if (path === '/api/health') return { ok: true, status: 'ok' };
     if (path === '/api/session') return { account: loggedIn ? { ...account, username: 'fixture' } : null, character: loggedIn ? character : null, equipment: [], observationPolicy: publicObservationPolicy(), credentials: { password: true }, characterAutonomy: { eligible: false }, characterRelease: { used: false } };
@@ -191,6 +196,15 @@ function fakeServer(probe, { frame = FRAMES.idle, loggedIn = true } = {}) {
       if (hidden && !degraded && !muted && interest !== 'HIDDEN') for (const s of streams) s.send('heartbeat', { v: 1, t: 'heartbeat', cid: frame.cid, at: probe.now() });
       hidden = interest === 'HIDDEN';
     }
+    // Scenario farm: the 202 carries the queued row (command-gate.mjs), and a row can be read by its id (C8, after a reconnect only).
+    if (commands && url.pathname === '/api/automation' && request.method === 'POST') {
+      const { action, commandId } = JSON.parse(request.body);
+      const row = { commandId, charId: frame.cid, action: action === 'start' ? 'hunt' : 'stop_farm', status: 'QUEUED', reasonCode: null, seq: 100 + commands.length + 1 };
+      commands.push(row);
+      return Response.json({ ok: true, executor: 'SERVER_AGENT', command: row }, { status: 202 });
+    }
+    const read = commands?.find((row) => url.pathname.endsWith(`/ownership/commands/${row.commandId}`));
+    if (read && request.method === 'GET') return Response.json({ command: read });
     if (request.method !== 'GET' && request.method !== 'HEAD') return Response.json({ ok: true, accepted: true }, { status: 202 });
     return Response.json(body(url.pathname, url));
   }, { clientOf: (request) => request.client ?? 'page' });
@@ -204,6 +218,8 @@ function fakeServer(probe, { frame = FRAMES.idle, loggedIn = true } = {}) {
       for (const s of streams) s.send('command', { ...event, characterId: frame.cid });
       return streams.size;
     },
+    // Native fields on the state stream: sent now as a delta, or (send false) only in the next connection's full.
+    fields: (f, send = true) => { seq += 1; Object.assign(frame.f, f); if (send) for (const s of streams) s.send('delta', { v: 1, t: 'delta', cid: frame.cid, epoch: frame.epoch, seq, ts: probe.now(), u: 'imm', r: 'X', f }); },
     // The server side ends every open stream (a real disconnect: relay restart, network drop).
     drop: () => { for (const s of [...streams]) s.close(); },
     get streams() { return streams.size; },
@@ -220,6 +236,21 @@ function fakeServer(probe, { frame = FRAMES.idle, loggedIn = true } = {}) {
     get opened() { return opened; },
     get urls() { return urls; },
   };
+}
+
+// Web Locks of one page: exclusive, in request order; ifAvailable answers null when the name is held.
+function webLocks() {
+  const tails = new Map(), held = new Set();
+  return { request(name, options, work) {
+    if (options?.ifAvailable && held.has(name)) return Promise.resolve(work(null));
+    const run = (tails.get(name) ?? Promise.resolve()).then(async () => {
+      if (options?.signal?.aborted) throw new DOMException('aborted', 'AbortError');
+      held.add(name);
+      try { return await work({ name, mode: 'exclusive' }); } finally { held.delete(name); }
+    });
+    tails.set(name, run.catch(() => {}));
+    return run;
+  } };
 }
 
 // ---- the network the page sees: every primitive goes to the one wrapped handler ----
@@ -304,7 +335,8 @@ export async function runPage({ root = REPO, files = {}, runtime = null, scenari
   const unhandled = (e) => probe.errors.push({ kind: 'unhandledRejection', message: String(e?.message ?? e).slice(0, 200) });
   process.on('unhandledRejection', unhandled);
   const dom = domFactory(probe, { tabs: scenario === 'lifecycle' ? LIFECYCLE_TABS : [] });
-  const server = fakeServer(probe, { loggedIn: scenario !== 'login' });
+  const farmCommands = scenario === 'farm' ? [] : null;
+  const server = fakeServer(probe, { loggedIn: scenario !== 'login', commands: farmCommands, frame: FRAMES[command?.frame ?? 'idle'] });
   const enterGame = scenario !== 'login';
   const net = network(probe, server, dom);
   const storage = () => { const m = new Map(); return { getItem: (k) => (m.has(String(k)) ? m.get(String(k)) : null), setItem: (k, v) => m.set(String(k), String(v)), removeItem: (k) => m.delete(String(k)), clear: () => m.clear(), key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; } }; };
@@ -322,6 +354,7 @@ export async function runPage({ root = REPO, files = {}, runtime = null, scenari
   const g = vm.createContext({});
   const window = vm.runInContext('globalThis', g);
   const navigator = { userAgent: 'g211-page-fixture', language: 'zh-TW', languages: ['zh-TW'], onLine: true, sendBeacon: net.sendBeacon, platform: 'fixture', hardwareConcurrency: 4, maxTouchPoints: 0, clipboard: { writeText: async () => {} }, mediaSession: dom.stub('mediaSession'), serviceWorker: undefined, connection: undefined, userActivation: { isActive: false } };
+  if (farmCommands) navigator.locks = webLocks(); // a command press takes its delivery lease (command-tracking.js) before the POST
   Object.assign(window, {
     window, self: window, top: window, parent: window, document, location, navigator, history: { state: null, length: 1, pushState() {}, replaceState() {}, back() {}, go() {} },
     localStorage: storage(), sessionStorage: storage(), console: { log() {}, info() {}, debug() {}, warn() {}, error: (...a) => probe.errors.push({ kind: 'console.error', message: a.map(String).join(' ').slice(0, 200) }), trace() {}, table() {}, group() {}, groupEnd() {} },
@@ -442,15 +475,44 @@ export async function runPage({ root = REPO, files = {}, runtime = null, scenari
     // the result: one pushed frame on the open state stream, as a stream event (never a user action)
     const resultAt = probe.elapsed();
     let streams = 0;
-    for (const [i, view] of views.entries()) {
+    const latestOf = (view) => window.StateDelta?.commands?.latest?.(view.commandId) ?? null, receipts = [];
+    for (const [i, { arrival = null, finalStatus: _final, ...view }] of views.entries()) {
       streams = probe.event('sse:command', () => server.pushCommand(view));
+      if (arrival) {
+        await probe.advance(1000);
+        receipts.push(latestOf(view)?.status ?? null); // before the arrival: the route receipt is progress, never the result
+        probe.event('sse:delta', () => server.fields(arrival));
+      }
       if (i < views.length - 1) await probe.advance(1000);
     }
     await probe.advance(A4_SECONDS * 1000);
-    const seen = views.map((view) => window.StateDelta?.commands?.latest?.(view.commandId) ?? null);
-    a4 = { pressed, streams, resultSeen: seen.every((latest, i) => Boolean(latest) && latest.status === views[i].status), resultAt,
+    const seen = views.map(latestOf);
+    a4 = { pressed, streams, resultSeen: seen.every((latest, i) => Boolean(latest) && latest.status === (views[i].finalStatus ?? views[i].status)), receipts, resultAt,
       afterResult: probe.requests.filter((r) => r.t > resultAt && READ_METHODS.includes(r.method) && (API_PATH.test(r.path) || r.transport === 'navigation'))
         .map((r) => ({ t: r.t, method: r.method, path: r.path, origin: r.origin, event: r.event })) };
+  }
+  // Scenario farm. press: a click on the button (a disabled button takes no click); receipt: Native's result row of the n-th
+  // command; fields: Native fields as a delta; drop: the stream ends and what Native pushed meanwhile is only in the next full. After each
+  // step the page is left alone for `ms` (default 1 s) and what the player sees and what the page asked for is written down.
+  let farm = null;
+  if (scenario === 'farm') {
+    probe.startIdle();
+    farm = [];
+    const button = (id) => dom.element(id);
+    for (const step of command?.steps ?? []) {
+      const before = probe.requests.length, opened = server.opened, row = farmCommands[step.n ?? farmCommands.length - 1];
+      if (step.press) await settle(probe.user(async () => { for (const id of step.press) if (!button(id).disabled) button(id).onclick(); }));
+      else if (step.receipt) probe.event('sse:command', () => { Object.assign(row, step.receipt); server.pushCommand(row); });
+      else if (step.fields) probe.event('sse:delta', () => server.fields(step.fields(farmCommands)));
+      else if (step.drop) probe.event('server-drop', () => { server.fields(step.drop(farmCommands), false); server.drop(); });
+      else throw new Error('scenario farm: a step is press, receipt, fields or drop');
+      await probe.advance(step.ms ?? 1000);
+      const asked = probe.requests.slice(before);
+      farm.push({ start: Boolean(button('#start').disabled), stop: Boolean(button('#stop').disabled), notice: String(button('#automationNotice').textContent),
+        status: farmCommands.map(({ commandId }) => window.StateDelta.commands.latest(commandId)?.status ?? null), opened: server.opened - opened,
+        posts: asked.filter((r) => r.path === '/api/automation').length,
+        reads: asked.filter((r) => READ_METHODS.includes(r.method) && API_PATH.test(r.path) && !r.path.startsWith('/api/state-stream')).map((r) => `${r.method} ${r.path}`) });
+    }
   }
   let lifecycle = null;
   if (scenario === 'lifecycle') {
@@ -501,8 +563,9 @@ export async function runPage({ root = REPO, files = {}, runtime = null, scenari
     shown = { early, late, reopened: server.opened - opened, open: server.streams,
       full: server.urls.slice(urlsBefore).map((u) => new URL(u, 'http://fixture.invalid').searchParams.get('full')) };
   }
-  if (scenario !== 'command' && scenario !== 'lifecycle' && !scenario.startsWith('shown-')) probe.startIdle();
-  const steps = scenario === 'command' || scenario === 'lifecycle' || scenario.startsWith('shown-') ? 0 : Math.ceil(idleMs / (stepSeconds * 1000));
+  const scripted = ['command', 'farm', 'lifecycle'].includes(scenario) || scenario.startsWith('shown-');
+  if (!scripted) probe.startIdle();
+  const steps = scripted ? 0 : Math.ceil(idleMs / (stepSeconds * 1000));
   for (let i = 0; i < steps; i += 1) {
     if (i % 3 === 0) probe.event('sse:heartbeat', () => server.heartbeat());
     if (scenario === 'drop' && i === 4) probe.event('server-drop', () => server.drop());
@@ -524,7 +587,7 @@ export async function runPage({ root = REPO, files = {}, runtime = null, scenari
   if (document.hidden) { probe.event('visibilitychange', () => { document.hidden = false; document.visibilityState = 'visible'; fireWindow('visibilitychange'); dom.fire(document, 'visibilitychange', {}); }); await probe.advance(1000); }
   process.off('unhandledRejection', unhandled);
   const report = probe.report();
-  return { ...report, a4, lifecycle, shown, loaded, skipped, failed, booted: { streamsBeforeEnter: inGameBefore, streamsAfterEnter: streamOpen, streamsAtEnd: server.streams },
+  return { ...report, a4, farm, lifecycle, shown, loaded, skipped, failed, booted: { streamsBeforeEnter: inGameBefore, streamsAfterEnter: streamOpen, streamsAtEnd: server.streams },
     requests: probe.requests, errors: probe.errors };
 }
 
