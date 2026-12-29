@@ -8,6 +8,7 @@ import { allocate, budgetBp, carriedBpFrom, fitToBudget, migrationSeed, potionWe
 import { createFetchAdapter, supplyFacts } from './supply-weight-api.mjs';
 import { syncWeightDom, weightSection } from './supply-weight-ui.mjs';
 import {readJson} from './http-read.mjs';
+import { ReasonText } from './reason-text.generated.mjs';
 
 const SKILL = (handle) => '/ro/client/skills/' + handle + '.png';
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28,11 +29,7 @@ const loadMapMonsters = (map) => (globalThis.CommandTracking?.readClassicAsset('
 const monsterIconPath = (id) => window.roAssetResolver?.resolveMonsterAsset?.({ mobId: id })?.asset?.webPath ?? null;
 const monsterName = (id, name) => window.roAssetResolver?.resolveMonsterDisplayName?.({ mobId: id, name: name ?? undefined }) ?? name ?? '怪物 #' + id;
 // Own sentences for codes the shared table words for other screens; anything else goes through the shared table.
-const AVOID_REASONS = { STALE_REVISION: '角色狀態剛更新，避開清單尚未套用，請再儲存一次',
-  stale_revision: '角色狀態剛更新，避開清單尚未套用，請再儲存一次',
-  INVALID_TRANSITION: '角色目前不在掛機中，避開清單會在下次開始掛機時生效',
-  invalid_transition: '角色目前不在掛機中，避開清單會在下次開始掛機時生效' };
-const avoidReasonText = (code) => AVOID_REASONS[code] ?? globalThis.StateDelta?.knownReasonText?.(code) ?? '避開清單尚未套用，請稍後再試';
+const avoidReasonText = (code) => ReasonText.known(code, 'huntAvoid') ?? '避開清單尚未套用，請稍後再試';
 // G8L-287: a mob sits in at most one list; picking it in the other one moves it and says so (CONTRACT.md).
 const MOB_LISTS = {
   avoid: { other: 'priority', title: '選擇避開的怪物', note: '避開＝不主動攻擊；被怪物鎖定時仍會還手。', keep: '已避開的怪物', name: '避開的怪物',

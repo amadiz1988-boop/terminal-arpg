@@ -28,6 +28,8 @@
   "teleport": ["teleport","serviceEntry","standby"],
   "serviceEntry": ["serviceEntry","cardSynthesis","base","standby"],
   "hubReturn": ["hubReturn"],
+  "chat": ["chat"],
+  "huntAvoid": ["huntAvoid","base","standby"],
   "jobChange": ["jobChange"],
   "cardSynthesis": ["cardSynthesis"],
   "kafra": ["kafra"],
@@ -1058,6 +1060,40 @@
   },
   "fieldSupply": {
    "STORAGE_FULL": "9 個倉庫都滿了，請整理倉庫"
+  },
+  "chat": {
+   "CHAT_EMOJI_NOT_OPEN": "這個表情符號要等伺服器更新後才能送出",
+   "GLOBAL_CHAT_RATE_LIMITED": "全服頻道發言太快，請稍候再送"
+  },
+  "emote": {
+   "CAPABILITY_NOT_NATIVE": "此功能尚未開放",
+   "EMOTION_NOT_ALLOWED": "此表情無法使用",
+   "MOTION_NOT_ALLOWED": "此動作無法使用",
+   "EMOTION_SKILL_REQUIRED": "需要基本技能 Lv.2 才能使用表情",
+   "EMOTION_BLOCKED": "角色目前無法使用表情",
+   "EMOTION_RATE_LIMITED": "表情使用過快，請稍候再送",
+   "ACTION_RATE_LIMITED": "動作太快，請稍候再試",
+   "ACTION_BLOCKED_WHILE_HUNTING": "掛機中無法做動作",
+   "ACTION_ALREADY_SITTING": "已經坐著了",
+   "ACTION_ALREADY_STANDING": "已經站著了",
+   "ACTION_NOT_ALLOWED": "此動作無法使用",
+   "ACTION_REJECTED_BY_NATIVE": "角色目前無法做這個動作",
+   "CHAT_NOT_CONNECTED": "對話尚未連線"
+  },
+  "chatRoom": {
+   "CHATROOM_TITLE_EMPTY": "請輸入聊天室的名稱",
+   "CHATROOM_TITLE_TOO_LONG": "聊天室名稱太長（最多 36 位元組，中文約 12 字）",
+   "CHATROOM_PASSWORD_TOO_LONG": "密碼太長（最多 8 位元組）",
+   "CHATROOM_TEXT_CONTROL_CHARACTER": "包含不允許的字元",
+   "CHATROOM_LIMIT_INVALID": "人數上限不正確",
+   "CHATROOM_REQUEST_INVALID": "聊天室資料不正確",
+   "CHATROOM_NOT_ALLOWED_HERE": "待機中、在可探索的城鎮打開奧丁之眼，才能開聊天室"
+  },
+  "huntAvoid": {
+   "STALE_REVISION": "角色狀態剛更新，避開清單尚未套用，請再儲存一次",
+   "stale_revision": "角色狀態剛更新，避開清單尚未套用，請再儲存一次",
+   "INVALID_TRANSITION": "角色目前不在掛機中，避開清單會在下次開始掛機時生效",
+   "invalid_transition": "角色目前不在掛機中，避開清單會在下次開始掛機時生效"
   }
  }
 }
