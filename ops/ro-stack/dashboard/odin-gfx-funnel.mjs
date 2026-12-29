@@ -13,11 +13,11 @@ export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return 
 // height 高、base／top 漏斗上下半徑（格）、flare 喇叭口曲線、skirt [底半徑倍率, 頂半徑倍率, 高]、disc 地面暗影半徑、deck 雲底半徑、dense 壁厚、
 // spin 每秒轉幾圈、rise 花紋每秒往上幾張、span 整場事件沿風向走多遠、puff [顆數, 最小, 最大, 揚多高, 噴霧 0/1]、bits 碎屑顆數。
 export const FUNNELS = Object.freeze({
-  tornado: Object.freeze({ height: 46, base: 1.9, top: 8.5, flare: 2.1, skirt: Object.freeze([1.6, 4.6, 9]), disc: 7.5, deck: 74, dense: 1.5, spin: 0.42, rise: 0.16, span: 44, puff: Object.freeze([80, 1.4, 3.7, 9, 0]), bits: 70,
+  tornado: Object.freeze({ dark: 1, height: 46, base: 1.9, top: 8.5, flare: 2.1, skirt: Object.freeze([1.6, 4.6, 9]), disc: 7.5, deck: 74, dense: 1.5, spin: 0.42, rise: 0.16, span: 44, puff: Object.freeze([80, 1.4, 3.7, 9, 0]), bits: 70,
     colour: Object.freeze([0.5, 0.5, 0.49]), dust: Object.freeze([0.46, 0.38, 0.29]), shade: Object.freeze([0.16, 0.13, 0.1]) }),
-  spout: Object.freeze({ height: 44, base: 0.85, top: 5.2, flare: 3.2, skirt: Object.freeze([2.6, 4.6, 3.6]), disc: 9, deck: 62, dense: 0.62, spin: 0.5, rise: 0.22, span: 36, puff: Object.freeze([56, 0.7, 1.9, 4.6, 1]), bits: 40,
+  spout: Object.freeze({ dark: 0.75, height: 44, base: 0.85, top: 5.2, flare: 3.2, skirt: Object.freeze([2.6, 4.6, 3.6]), disc: 9, deck: 62, dense: 0.62, spin: 0.5, rise: 0.22, span: 36, puff: Object.freeze([56, 0.7, 1.9, 4.6, 1]), bits: 40,
     colour: Object.freeze([0.66, 0.71, 0.75]), dust: Object.freeze([0.86, 0.9, 0.93]), shade: Object.freeze([0.05, 0.13, 0.18]) }),
-  devil: Object.freeze({ height: 11, base: 0.42, top: 1.7, flare: 1.25, skirt: Object.freeze([1.3, 3.4, 1.5]), disc: 3, deck: 0, dense: 0.5, spin: 0.8, rise: 0.42, span: 30, puff: Object.freeze([30, 0.35, 1.0, 2.6, 0]), bits: 18,
+  devil: Object.freeze({ dark: 0, height: 11, base: 0.42, top: 1.7, flare: 1.25, skirt: Object.freeze([1.3, 3.4, 1.5]), disc: 3, deck: 0, dense: 0.5, spin: 0.8, rise: 0.42, span: 30, puff: Object.freeze([30, 0.35, 1.0, 2.6, 0]), bits: 18,
     colour: Object.freeze([0.86, 0.67, 0.44]), dust: Object.freeze([0.72, 0.58, 0.41]), shade: Object.freeze([0.3, 0.22, 0.14]) }),
 });
 // 三級降級＋第 4 級（粒子 0，只剩最粗的網格）。seg 一圈幾格、rows 漏斗上下幾格、part 粒子比例、fine 是否讀第二層雜訊、cover 塵團最多疊滿畫面幾次（puffBudget）。
@@ -68,12 +68,20 @@ export function puffBudget(count, cover, proj, far, small, big, reach) {
 // 這一刻的漏斗幾何（畫的人和捲東西的人用同一份，才會繞著同一根軸）：高、上下半徑、彎曲相位；axis(h)／radius(h)＝著色器 axis()、radius() 的同一條式子（h＝高度比例 0～1，不含頂端接雲的喇叭口）。
 export function funnelShape(ev, now) {
   const at = ev ? funnelAt(ev, now) : null, look = at && funnelLook(ev.kind, ev.strength, at.u); if (!look || !(look.alpha > 0)) return null;
-  const F = FUNNELS[ev.kind], size = look.size, H = F.height * size, base = F.base * size * look.width, top = F.top * size * mix(0.45, 1, look.width), bend = look.bend * H * 0.1, ph = (r, k) => (turns(now, r) + k) * TAU, phase = [ph(0.035, 0.1), ph(0.05, 0.4), ph(0.0283, 0.7), ph(0.0617, 0.2)], lean = [at.lean[0] * 0.2, at.lean[1] * 0.2];
+  const F = FUNNELS[ev.kind], size = look.size, H = ev.base > 0 ? Number(ev.base) : F.height * size, base = F.base * size * look.width, top = F.top * size * mix(0.45, 1, look.width), bend = look.bend * H * 0.1, ph = (r, k) => (turns(now, r) + k) * TAU, phase = [ph(0.035, 0.1), ph(0.05, 0.4), ph(0.0283, 0.7), ph(0.0617, 0.2)], lean = [at.lean[0] * 0.2, at.lean[1] * 0.2];
   const sway = h => [Math.sin(phase[0] + h * 3.4) + 0.42 * Math.sin(phase[1] - h * 8.2), Math.cos(phase[2] + h * 2.9) + 0.42 * Math.sin(phase[3] + h * 7.1)], still = sway(0);
   return { F, at, look, size, H, base, top, bend, phase, lean, ground: ev.ground ?? 0,
     axis(h) { const s = sway(h), k = bend * h * (1.25 - 0.5 * h); return [0, 1].map(i => at.pos[i] + lean[i] * h * h * H + (s[i] - still[i]) * k); },
     radius: h => base * (1 + 0.4 * Math.exp(-h * 16)) + (top - base) * h ** F.flare };
 }
+// 龍捲風期間的天空（給接線那邊）：dark 天色壓暗幾成（0～1，跟著事件慢慢來、慢慢退）、base 低雲底離地多高（絕對高度＝漏斗頂端，兩邊用同一個數才接得上）。
+// event.dark（0～1，最暗幾成）、event.base（雲底離地幾格）可以指定；沒有事件或塵捲風＝null，天空不變。
+export function funnelSky(event, now) {
+  const G = funnelShape(event, now), u = G?.at.u, dark = G ? clamp(event.dark ?? G.F.dark) * smooth(0, 0.6, event.strength) * smooth(0, 0.1, u) * (1 - smooth(0.86, 0.99, u)) : 0;
+  return dark > 0 ? { dark, base: G.ground + G.H } : null;
+}
+// 把壓暗套進這一刻的天氣（odin-gfx-sky.mjs 的 env.weather）：雲量加到陰天、太陽剩一點；雨雪霧風都不動。
+export const stormWeather = (weather, sky) => (sky ? { ...weather, cloud: mix(weather.cloud, Math.max(weather.cloud, 0.95), sky.dark), sunDim: mix(weather.sunDim, Math.min(weather.sunDim, 0.4), sky.dark) } : weather);
 export const loopTime = now => fract(now / 1000 / LOOP) * LOOP;
 export const turns = (now, perSecond) => fract(now / 1000 / LOOP * Math.round(perSecond * LOOP)); // 0～1，LOOP 秒剛好整數圈
 

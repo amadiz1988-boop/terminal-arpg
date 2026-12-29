@@ -137,6 +137,24 @@ const d = lift.lift({ id, x, z, ground, boss, owner, hitAt }, serverNowMs, event
 - 海面上 `ground` 與 `groundAt` 都給**水面**高度，不是海底。
 - 預報期先呼叫 `debris.prepare(theme, kind)`。
 
+### 2.6 天色壓暗與雲底高度（一定要接）
+
+漏斗頂端畫了一片旋轉的低雲底，晴天時會像一塊雲孤零零掛在藍天裡，所以事件期間天空要一起變陰：
+
+```js
+const storm = funnelSky(event, serverNowMs); // { dark, base }；沒有事件、塵捲風＝null（天空不變）
+env.weather = stormWeather(env.weather, storm); // 雲量加到陰天、太陽剩四成；雨雪霧風不動
+```
+
+| 參數 | 意思 | 要改的話 |
+|---|---|---|
+| `dark` | 天色壓暗幾成（0～1），前一成時間慢慢暗、最後一成多慢慢亮回來。龍捲風最暗 1、水龍捲 0.75 | `event.dark` |
+| `base` | 雲底的絕對高度，就是漏斗頂端。預設離地 46 格（水龍捲 44）×大小 | `event.base`（離地幾格） |
+
+- `stormWeather` 之後照原本的路走：`skyLookOf` 會自己換成陰天照片，地面光、影子一起變暗。`light` 也要用變暗後的，漏斗才不會比天空亮。
+- 天空照片換張要 6 秒，預報期就先開始套。
+- 改 `event.base` 會連東西飛多高一起改，所以要放在事件裡推給所有人，不要各自算。
+
 ### 3. 深度（邊緣柔化）
 
 不能一邊畫進去一邊讀同一張深度，所以用 `depthCopy` 搬成 1/4：

@@ -6,7 +6,7 @@ import * as funnelModule from '../../ops/ro-stack/dashboard/odin-gfx-funnel.mjs'
 import * as debrisModule from '../../ops/ro-stack/dashboard/odin-gfx-funnel-debris.mjs';
 import * as serveModule from '../../tools/weather-funnel/serve.mjs';
 
-const {LOOP, funnelAt}: any = funnelModule;
+const {LOOP, funnelAt, funnelShape, funnelSky, stormWeather}: any = funnelModule;
 const {DEBRIS_TIERS, THEMES, createLift, debrisAt, debrisMesh, installDebris}: any = debrisModule;
 const {BROWSER, serve}: any = serveModule;
 
@@ -107,6 +107,17 @@ describe('真的怪物：只給偏移，事後完全歸位', () => {
     for (const o of [{boss: true}, {owner: 5}]) { const l = createLift(); for (let t = 280000; t < 320000; t += 50) expect(l.lift(at(2, o), t, event())).toBeNull(); }
     let tried = 0; for (let id = 1; id < 12; id++) { const l = createLift(); let hit = 0, last: any = null; for (let t = 285000; t < 320000; t += 16) { const d = l.lift(at(id, hit ? {hitAt: hit} : {}), t, event()); if (!hit && d && d.y > 4) { hit = t; tried++; } else if (hit) { if (last) expect(d ? far(d, last) : Math.hypot(last.x, last.y, last.z)).toBeLessThan(1.6); if (t - hit > 480 && t - hit < 3000) expect(d).toBeNull(); } last = d; } }
     expect(tried).toBeGreaterThan(5);
+  });
+});
+
+describe('龍捲風期間的天空', () => {
+  it('慢慢暗下來、慢慢亮回去；雲底高度就是漏斗頂端；塵捲風和沒有事件不動天空', () => {
+    let last = 0; for (let t = 1000; t < 601000; t += 500) { const s = funnelSky(event(), t), d = s?.dark ?? 0; expect(Math.abs(d - last)).toBeLessThan(0.02); expect(d).toBeLessThanOrEqual(1); if (s) expect(s.base).toBeCloseTo(3 + funnelShape(event(), t).H); last = d; }
+    expect(last).toBeLessThan(0.02); expect(funnelSky(event(), 300000).dark).toBe(1); expect(funnelSky(event({dark: 0.4, base: 60}), 300000)).toEqual({dark: 0.4, base: 63});
+    for (const s of [funnelSky(null, 300000), funnelSky(event(), 700000), funnelSky(event({kind: 'devil'}), 300000)]) expect(s).toBeNull();
+  });
+  it('只加雲、減太陽，雨雪風不動；本來就更陰的不會變亮', () => {
+    const w = {cloud: 0.42, sunDim: 1, rain: 0, wind: 0.25, kind: 'clear'}; expect(stormWeather(w, null)).toBe(w); expect(stormWeather(w, {dark: 1})).toEqual({...w, cloud: 0.95, sunDim: 0.4}); expect(stormWeather({...w, cloud: 0.99, sunDim: 0.2}, {dark: 1})).toMatchObject({cloud: 0.99, sunDim: 0.2});
   });
 });
 
