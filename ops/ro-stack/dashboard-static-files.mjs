@@ -402,6 +402,7 @@ const browserFiles = [
   "odin-gfx-eyewall.mjs",
   "odin-gfx-funnel-debris.mjs",
   "odin-gfx-funnel-path.mjs",
+  "odin-gfx-funnel-soil.mjs",
   "odin-gfx-funnel.mjs",
   "odin-gfx-glsl.mjs",
   "odin-gfx-light.mjs",
