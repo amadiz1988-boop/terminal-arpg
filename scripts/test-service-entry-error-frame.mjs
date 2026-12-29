@@ -10,19 +10,15 @@ const rule = (css, selector) => {
 };
 const entryCss = read('service-entry.css');
 
-test('G8L-228: error page is scoped to the service panel, not a fixed full viewport', () => {
-  const overlay = rule(entryCss, '.service-entry-transition');
-  assert.match(overlay, /position: absolute;/);
-  assert.doesNotMatch(overlay, /position: fixed/);
+// 使用者 12/29：等待、結果確認中、錯誤都站在服務頁共用的外框裡（service-shell.mjs 的同一塊板子），不再是一大片遮罩。
+test('G8L-228: the waiting and error page is the services\' own board, inside the game frame and on the first screen', () => {
+  const entry = read('service-entry.mjs'), shell = read('liquid-glass.css');
+  assert.match(entry, /transition=el\('div','svc service-entry-transition'\), board=el\('section','svc-board lg-panel'\)/);
+  assert.match(rule(shell, '#game .svc'), /position: fixed;[^}]*justify-content: flex-end;/); // the board stands above the menu, never below the fold
+  assert.match(shell, /#game \.svc\[hidden\]/);
+  for (const css of [entryCss, read('game-glass.css')]) assert.doesNotMatch(css, /service-entry-transition[^{]*\{[^}]*(?:background|inset|backdrop-filter)/, 'no cover of its own');
   assert.match(entryCss, /\[data-service-state\] \{ position: relative; \}/);
   assert.ok(read('index.html').includes(`href="${dashboardAssetUrl('service-entry.css')}"`));
-});
-
-test('G8L-228: ERROR/CLOSED content is top-aligned so retry is on the first screen', () => {
-  const placed = rule(entryCss, '[data-service-state="ERROR"] > .service-entry-transition, [data-service-state="CLOSED"] > .service-entry-transition');
-  assert.match(placed, /align-content: start;/);
-  // Non-error transition states keep centred content.
-  assert.match(rule(entryCss, '.service-entry-transition'), /place-content: center;/);
 });
 
 test('G8L-228: teleport cinematics and world-tree overlay stay full-window', () => {
