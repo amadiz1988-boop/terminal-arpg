@@ -115,7 +115,7 @@ const MARKUP = `<div class="odin-explore-zone"><div class="odin-explore-stick is
 // drone(): G8L-211 城鎮空拍機（g211-drone-cam PLAN §5.1）：空拍機開著時舞台的操作面 { stick(x, y), lift(v), home() }（odin-rbl-stage drone），否則 null。
 // 開著時搖桿與 WASD 是空拍機的連續向量（螢幕右、下，長度 ≤ 1），Space 上升、Shift 下降、Esc 回到角色；不送任何角色指令、點地不走、不出進入卡。
 // follow：G8L-211 搖桿帶動鏡頭（odin-stick-follow.mjs）{ yaw()：鏡頭的左右角，null＝鏡頭不是玩家的；turn(deg, held)：拇指的角度給鏡頭；on()：試玩頁自己決定開關 }。
-// 只在全螢幕；關著時（預設）下面每一條都照原本的。
+// 只在全螢幕；關著時下面每一條都照原本的。
 // 原廠 JoystickCharacterControl.js:24-45 只把搖桿換成 8 方向走路；空拍機沒有原廠對應，手勢判定照用這裡原有的。
 export function createOdinExplore({ drone = () => null, doc = globalThis.document, win, charId, viewerToken, mapName = code => code, camera = () => 0, arm = () => {}, look = () => {}, zoom = () => {}, nav = () => doc.getElementById('gameNavigation'),
   notify = () => {}, commands = null, post = defaultPost, storage = null, now = () => performance.now(), person = () => false, pick = () => null, mark = () => {}, wipe = () => false, rub = () => {}, follow = null }) {
