@@ -72,7 +72,7 @@ exit 0 只表示 **catalog 守門通過**，不是已驗證指定角色可備份
 | 類別 | 表 | 範圍鍵 |
 |---|---|---|
 | 原廠直接 | char, inventory, cart_inventory, memo, skill, hotkey, char_reg_num/str, global_reg_value（舊名稱相容）, sc_data, bonus_script, quest, achievement, skillcooldown, mercenary_owner, mercenary, homunculus, elemental, friends | char_id；有 account_id 同時驗證。friends 只取本方向 |
-| 專案角色狀態 | web_character_grants, web_quest_runtime, web_quest_commit | char_id；commit 隨 quest 狀態一併還原 |
+| 專案角色狀態 | web_character_grants, web_quest_runtime, web_quest_commit, web_story_progress, web_story_asked | char_id；commit 隨 quest 狀態一併還原；劇情進度（019-npc-story.sql）整列照備份 |
 | PA 狀態 | persistent_agent_state, persistent_agent_save_ledger, persistent_agent_live_character/dialog/entity/gacha/inventory/quest/quest_sequence/refine/shop/skill/status, persistent_agent_quest_checkpoint | char_id |
 | 相容守門 | persistent_agent_resident | 有目標列就拒絕；指定上游沒有其 DDL，不冒稱已驗過正式表 |
 | 寵物 | pet | 孵出的 pet 用 char_id，account_id 只能 0 或指定帳號。背包／車的 card0=256 蛋另以 pet_id=card1\|card2<<16 還原仍未孵化（char_id=0、account_id=0、incubate=1）的 pet 列。同一 pet_id 在全服 inventory／cart／storage／guild_storage／mail_attachments／auction 另有一列（主鍵不在本次備份範圍）則 PET_EGG_HELD_ELSEWHERE。倉庫蛋仍拒絕 |

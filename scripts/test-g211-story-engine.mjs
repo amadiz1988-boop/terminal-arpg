@@ -7,9 +7,10 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { setImmediate as turn } from 'node:timers/promises';
 import { BOOK_MAX, REPLY_MAX, emptyProgress, step } from '../ops/ro-stack/story-engine.mjs';
-import { STORY_TABLES, createMemoryStore, createStory } from '../ops/ro-stack/story-service.mjs';
+import { createMemoryStore, createStory } from '../ops/ro-stack/story-service.mjs';
 import { hasClue, loadStory, meets, wasAsked } from '../ops/ro-stack/story-text.mjs';
 
+const STORY_TABLES = readFileSync(new URL('../ops/ro-stack/sql/019-npc-story.sql', import.meta.url), 'utf8');
 const read = name => readFileSync(new URL(`./fixtures/npc-story/${name}`, import.meta.url), 'utf8');
 const root = mkdtempSync(join(tmpdir(), 'story2-')); after(() => rmSync(root, { recursive: true, force: true })); let made = 0;
 async function story(edit = () => {}) {
