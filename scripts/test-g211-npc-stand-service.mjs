@@ -16,9 +16,9 @@ const mount = async () => {
 };
 const click = (page, selector) => page.evaluate(s => document.querySelector(s).click(), selector);
 
-test('★聊到一半開七項服務，每一項都開得起來、聊天好好結束，角色沒有多收到任何指令', { timeout: 300000 }, async () => {
+const run = async ({ transform, services = SERVICES } = {}) => {
   const seen = {}, sent = []; let on = false;
-  await runServiceExitChecks({
+  await runServiceExitChecks({ transform, services,
     beforeOpen: async (page, service) => {
       if (!on) { on = true; page.on('request', r => { if (r.method() === 'POST') sent.push([new URL(r.url()).pathname, r.postDataJSON()?.action ?? null]); }); await click(page, '#game .tabs > button[data-tab="hunt"]'); await page.evaluate(() => { const win = document.querySelector('#hunt .combat-window'); win.classList.add('odin-eye-full'); win.dataset.odinEye = 'open'; }); await page.evaluate(mount); }
       else await click(page, '#game .tabs > button[data-tab="hunt"]');
@@ -29,9 +29,19 @@ test('★聊到一半開七項服務，每一項都開得起來、聊天好好�
     },
     afterOpen: async (page, service) => {
       assert.deepEqual(await page.evaluate(() => ({ open: window.npcTalk.chat.state().open, box: document.querySelectorAll('.odin-chat').length, guest: window.npcTalk.q.guest, under: Boolean(document.elementFromPoint(200, 300)?.closest('.odin-explore')) })), { open: false, box: 0, guest: null, under: false }, service); // under：手指點下去碰不碰得到走動層
-      seen[service] = sent.map(([path, action]) => action ?? path).filter(x => !/npc|telemetry|client-log/.test(x)); if (process.env.NPC_STAND_SHOTS && service === 'kafra') await page.screenshot({ path: `${process.env.NPC_STAND_SHOTS}/service-kafra.png` });
+      // web-presence＝換分頁時告訴伺服器在看哪一頁，不碰角色（route-table.mjs：changes no game state）
+      seen[service] = sent.map(([path, action]) => action ?? path).filter(x => x !== '/api/web-presence' && !/npc|telemetry|client-log/.test(x)); if (process.env.NPC_STAND_SHOTS && service === 'kafra') await page.screenshot({ path: `${process.env.NPC_STAND_SHOTS}/service-kafra.png` });
     },
   });
-  console.log('SENT', JSON.stringify(seen)); assert.deepEqual(Object.keys(seen), SERVICES);
+  return seen;
+};
+test('★聊到一半開七項服務，每一項都開得起來、聊天好好結束，角色沒有多收到任何指令', { timeout: 300000 }, async () => {
+  const seen = await run(); console.log('SENT', JSON.stringify(seen)); assert.deepEqual(Object.keys(seen), SERVICES);
   for (const [service, list] of Object.entries(seen)) assert.deepEqual(list, service === 'gacha' ? [] : ['service_enter'], `${service}：只送原本進服務那一個指令`);
+});
+
+const END = 'globalThis.roNpcTalkEnd?.();';
+for (const [service, file] of [['kafra', 'service-entry.mjs'], ['gacha', 'gacha-shell.mjs']]) test(`改壞對照：${file} 沒有先結束聊天，要紅`, { timeout: 90000 }, async () => {
+  let hit = 0; const transform = (path, text) => { if (!path.endsWith(`/${file}`)) return text; assert.equal(text.split(END).length, 2, '錨點'); hit++; return text.replace(END, ''); };
+  await assert.rejects(run({ transform, services: [service] }), e => e?.code === 'ERR_ASSERTION' && e.actual?.open === true, '沒紅'); assert.ok(hit > 0);
 });
