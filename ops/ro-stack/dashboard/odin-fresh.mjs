@@ -1,7 +1,7 @@
 // G8L-211 河、湖、池塘、護城河（使用者 12/26：「原廠的水都很醜，這不能改嗎」「海跟河、湖、池塘還是不太一樣」）。天氣、日月、天空倒影、淡入淡出、離圖全放掉都是海面那一套（odin-sea.mjs 叫這裡），這裡只有淡水自己的：四類參數、岸邊倒影、畫水面。
 // 原廠對照：roBrowserLegacy 每張圖的水是同一種貼圖半透明疊在水底上（Renderer/Map/Water.js），河不流、湖不映東西。
 // 四類的數字怎麼來：FRESHWATER-REF.md（真實照片對照）。頂點資料：odin-fresh-mesh.mjs（背景執行緒算好）；著色器：odin-fresh-glsl.mjs。
-import { BANK, FRESH_N, LAMP, TORCHES, bankCode, bedCode, freshCode, glowCode, landCode, legsCode, roomCode, tellLegs } from './odin-fresh-glsl.mjs';
+import { BANK, BEYOND, FRESH_N, LAMP, TORCHES, bankCode, bedCode, freshCode, glowCode, landCode, legsCode, roomCode, tellLegs } from './odin-fresh-glsl.mjs';
 import { FRESH_MAPS, FRESH_SHUT } from './odin-fresh-maps.mjs';
 import { FRESH_STRIDE } from './odin-fresh-mesh.mjs';
 import { SUNK_STRIDE } from './odin-fresh-sunk.mjs';
@@ -9,7 +9,7 @@ import { climateOf } from './odin-gfx-sky.mjs';
 import { topDown } from './odin-gfx-world.mjs';
 import { SEA_SEE, createChunks } from './odin-map-chunks.mjs';
 import { AT, mirrorCode } from './odin-sea-glsl.mjs';
-import { SKY_SHADERS } from './odin-sky.mjs';
+import { SKY_SHADERS, farOwn, farRim, farUniforms } from './odin-sky.mjs';
 import { CAUSTIC, FRESH_PACK, fetchWater, takesAstc } from './odin-water-pack.mjs';
 export const FRESH = Object.freeze(Object.fromEntries(Object.entries(FRESH_MAPS).flatMap(([kind, maps]) => maps.split(' ').map(name => [name, kind])))); // 哪張圖是哪一類：照地形產生的清單（scripts/gen-odin-fresh-maps.mjs）
 // tile 兩層花紋一張鋪幾格；long 順流拉長幾倍；speed 兩層每秒走幾格；pace 波自己起伏多快（1＝照真的水波；靜水慢一點，不會一直閃）；swell 起伏的明暗多明顯；rough 平滑處與細碎處多斜；patch 交替多明顯、一塊多大（順、橫，格）、每秒走幾格；calm 離岸幾格內變平
@@ -43,7 +43,7 @@ export function createFresh({ gl, glState, land, atlas = () => null, Models, tor
   }
   const blank = () => ({ lit: false, legs: null, tone: null, sun: 1, wet: 0, early: 0, tint: [1, 1, 1], shot: -Infinity, seen: null, drawn: new Float32Array(16) }); // 拍過、畫過的：關掉畫面增強再打開（素材全部重建）就都不算
   // 地圖到了：這張圖的水。火把（原廠清單用完就丟）、泡在水裡的那幾面（sunk，模型到了 odin-sea.mjs 放進來）只有這時候拿得到；換 WebGL 環境時沿用上一份（old）
-  const keep = (m, cut, old = null) => { if (!cut?.fresh) return null; m.at.level = cut.level; const fires = old?.fires ?? (m.at.look.room ? (torches() ?? []).filter(e => e.id === TORCH).map(e => [e.pos[0] + cut.size[0] / 2, e.pos[2] + cut.size[1] / 2, 1.9 - e.pos[1] - cut.level]) : []); return { cut, fires, sunk: old?.sunk ?? null, size: cut.size, count: cut.fresh.length * 2 / FRESH_STRIDE, normal: null, fog: null, light: null, ...blank() }; };
+  const keep = (m, cut, old = null) => { if (!cut?.fresh) return null; m.at.level = cut.level; const fires = old?.fires ?? (m.at.look.room ? (torches() ?? []).filter(e => e.id === TORCH).map(e => [e.pos[0] + cut.size[0] / 2, e.pos[2] + cut.size[1] / 2, 1.9 - e.pos[1] - cut.level]) : []); return { cut, fires, sunk: old?.sunk ?? null, size: cut.size, count: cut.fresh.length * 2 / FRESH_STRIDE, normal: null, fog: null, light: null, beyond: m.at.look.room ? null : m.at.look.body.map(v => v * BEYOND), ...blank() }; }; // beyond：地圖外接著畫的水什麼顏色
   const mesh = (m, data, spec) => { const vao = gl.createVertexArray(), was = glState.buffer, b = gl.createBuffer(); m.vaos.push(vao); m.buffers.push(b); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); for (const [at, n, type, stride, off, unit = false] of spec) { gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, n, type, unit, stride, off); } gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, was); return vao; };
   function build(m) { // 素材、程式、頂點都到了
     const f = Object.assign(m.still, blank()); m.data = { size: f.size }; f.vao = mesh(m, f.cut.fresh, [[0, 2, gl.SHORT, FRESH_STRIDE, 0], [5, 1, gl.FLOAT, FRESH_STRIDE, 4], [1, 2, gl.SHORT, FRESH_STRIDE, 8], [2, 4, gl.BYTE, FRESH_STRIDE, 12], [3, 2, gl.UNSIGNED_SHORT, FRESH_STRIDE, 16, true], [4, 4, gl.BYTE, FRESH_STRIDE, 20, true]]); f.chunks = createChunks(f.cut);
@@ -93,7 +93,7 @@ export function createFresh({ gl, glState, land, atlas = () => null, Models, tor
   }
   function paint(m, e, U, deep, over, done) { // 和原廠水面同一份切塊；寫深度：站在水裡的人、景深都照水面算
     if (e === m.seas.land || e === m.seas.bank) return mirror(m, U); if (e === m.seas.bed || e === m.seas.glow) return floor(m, U, null, e); if (e === m.seas.legs) return wade(m, U, true); // 暖機：黑幕後面先把岸上拍好
-    const f = m.still, was = glState.program, cull = glState.on[gl.CULL_FACE]; gl.useProgram(e.p); gl.uniform4fv(e.u.U, U); gl.uniform4fv(e.u.uF, F); over(); gl.depthMask(deep); if (cull) gl.disable(gl.CULL_FACE); gl.bindVertexArray(f.vao);
+    const f = m.still, was = glState.program, cull = glState.on[gl.CULL_FACE]; gl.useProgram(e.p); gl.uniform4fv(e.u.U, U); gl.uniform4fv(e.u.uF, F); const rim = farRim(); if (rim) farUniforms(gl, name => e.u[name], f.fog); if (rim || e.rim) gl.uniform4f(e.u.uRim, ...(rim ?? [0, 0, 0, 0])); e.rim = rim; over(); gl.depthMask(deep); if (cull) gl.disable(gl.CULL_FACE); gl.bindVertexArray(f.vao);
     if (f.chunks) f.chunks.draw(gl, f.chunks.pick(gl, m.view, m.proj)); else gl.drawArrays(gl.TRIANGLES, 0, f.count); wade(m, U); done(was); if (cull) gl.enable(gl.CULL_FACE);
   }
   // 泡在水裡的橋墩、樹幹、岸壁（odin-fresh-sunk.mjs）：水面畫完補一筆，鏡頭裡沒有就不畫
@@ -105,7 +105,7 @@ export function createFresh({ gl, glState, land, atlas = () => null, Models, tor
   }
   return { grab, load, keep, build, room, mirror, frame, floor, paint,
     pick: (m, wet) => { const { seas } = m, e = wet ? seas.wet : seas.dry; return e?.u ? e : wet ? seas.dry : seas.wet; },
-    lit(m, normal, fog, light) { const f = m.still; if (f) { f.normal = normal; f.fog = fog; f.light = light; } }, // 地面這一格怎麼打光：拍岸上那張圖要用
+    lit(m, normal, fog, light) { const f = m.still; farOwn(m.mix === 1 ? f?.beyond ?? null : null); if (f) { f.normal = normal; f.fog = fog; f.light = light; } }, // 地面這一格怎麼打光：拍岸上那張圖要用。順便跟天空說地圖外的水現在接誰的
     balls(box, level) { const out = []; for (let i = 0; i < box.length; i += 6) out.push([(box[i] + box[i + 3]) / 2, -level, (box[i + 2] + box[i + 5]) / 2, Math.hypot(box[i + 3] - box[i], box[i + 5] - box[i + 2]) / 2]); return out; },
     free(m) { m.still?.chunks?.free(gl); m.still?.legs?.chunks?.free(gl); } };
 }

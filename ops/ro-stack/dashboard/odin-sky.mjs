@@ -15,15 +15,21 @@ const NL = JSON.parse('"\\n"'); // a line break the stage bundler does not fold 
 // 現在：海從地圖邊用同一張水面圖接著鋪到地平線，離邊越遠越淡成霧；沒有海的那幾邊是一層薄霧。霧色＝照片低處、鏡頭朝的那個方位（skyAir）。
 // 原廠對照：客戶端與 roBrowser 圖外一律是清除色（Renderer/Effects/Sky.js:53-58），鏡頭不會平視遠方，沒有做法可照；水面圖、透明度、霧的起訖照用原廠的。
 // 給別的水用：著色器接 FAR_GLSL，呼叫 g8lFar(顏色, 世界座標 xz, 視線深度)＝那裡該淡成什麼；每格送一次 farUniforms(gl, 名字 → 位置, fog)。圖裡的霧＝seaFog（原廠水面也吃這個），圖外和天空這邊同一條，接得上。
-export const FAR = Object.freeze({ reach: 260, floor: [0.03, 0.09, 0.14], lower: 0.05, body: [0.13, 0.36, 0.45], haze: 0.65, near: 0.6 }); // 離地圖邊幾格就完全是霧；lower：低空的霧矮一點，遠方的雲一路看得到海平線（海接手了下面那一段）；圖外的水底什麼顏色（透過水面看得到四成）；haze：沒海的圖，地平線那一帶往這一刻的地平線色（更亮的淡藍白）靠幾成；near：地圖邊再靠幾成；body：沒有下載原廠水面圖的地圖（自己的水），遠處的水什麼顏色
+export const FAR = Object.freeze({ reach: 260, floor: [0.03, 0.09, 0.14], lower: 0.05, body: [0.044, 0.24, 0.27], haze: 0.65, near: 0.6 }); // 離地圖邊幾格就完全是霧；lower：低空的霧矮一點，遠方的雲一路看得到海平線（海接手了下面那一段）；圖外的水底什麼顏色（透過水面看得到四成）；haze：沒海的圖，地平線那一帶往這一刻的地平線色（更亮的淡藍白）靠幾成；near：地圖邊再靠幾成；body：自己的水（河湖池、新的海）沒有原廠水面圖，遠處的水自己什麼顏色（天光＝1 時的亮度，開根號之前）
 export const FAR_GLSL = [
   'uniform vec4 uFarFog, uFarMap; uniform vec3 uFarAir; // 原廠的霧（顏色、有沒有）；地圖長寬、霧的起訖；地平線的顏色',
   'float g8lOut(vec2 p) { return length(max(max(-p, p - uFarMap.xy), 0.0)); } // 離地圖邊幾格（圖裡＝0）',
+  'vec3 g8lOwn(vec3 body, float up) { float f = 1.0 - up; f *= f; return uFarAir * sqrt(mix(body, vec3(1.0), 0.035 + 0.75 * f * f)); } // 自己的水：看得越斜越映天（up：視線往下多陡，1＝正下方）。圖裡的水在地圖邊淡成它、圖外也畫它，接得上',
   'float g8lCalm(vec2 p) { return smoothstep(0.0, 50.0, g8lOut(p)); } // 遠方的水多平：0＝照原來的水紋，1＝只剩顏色和一點亮帶；圖邊是 0，接得上',
   `vec3 g8lFar(vec3 c, vec2 p, float depth) { float k = min(g8lOut(p) / ${FAR.reach}.0, 1.0); c = mix(c, uFarAir * 0.72, 0.5 * g8lCalm(p)); c = mix(c, uFarFog.rgb, uFarFog.a * smoothstep(uFarMap.z, uFarMap.w, depth)); return mix(c, uFarAir, k * (2.0 - k)); } // 先映出天空的顏色（黃昏、雨、夜的海跟著天空走），再淡成霧`,
 ].join(NL);
 let farMap = { width: 1e6, height: 1e6, sheet: () => null }, farAir = [0, 0, 0]; // 這張圖：長寬、水位（往下為正）、水在哪裡 mask（貼圖）、水面從哪到哪 box（x、z 最小，x、z 最大）、sheet(tick)＝這一格的水面圖
 export const setFarMap = next => { farMap = next; };
+const OWN = Object.freeze({ texture: null, opacity: 1, wave: [0, 0, 0] }), seaNow = tick => (farMap.own ? OWN : farMap.sheet(tick)); // 自己的水：不透明、沒有原廠的起伏
+export const farOwn = body => { farMap.own = body; }; // 河湖池每格說：現在圖裡畫的是自己的水（它自己的顏色），還是原廠的（null）
+export function farRim() { // 自己的水在哪裡接上圖外的水：水面的範圍，離地圖邊 16 格以上的那幾邊放到很遠（waterMask 補到邊也是這麼遠）；不必接＝null
+  const { box, width, height, own } = farMap; if (!airOn || !own || !box) return null; farMap.rim ??= box.map((v, i) => (i < 2 ? (v < 16 ? v : -1e6) : [width, height][i - 2] - v < 16 ? v : 1e6)); return farMap.rim.some(v => Math.abs(v) < 1e6) ? farMap.rim : null;
+}
 // 天邊的兩個顏色：haze＝地平線最亮的那一帶、near＝地圖邊的地淡成什麼（地面的著色器也要）。地圖邊多半是海的圖兩個都是霧色（海景已定案）；黃昏少靠一點（不然一整片橘），陰雨也是（天灰、天邊也要灰）
 export function farTones(rgb) {
   if (farMap.coast) return { haze: rgb, near: rgb };
@@ -90,7 +96,7 @@ const SEA = [
   'vec3 sea(vec3 d, vec2 p, float depth, vec4 g) {',
   '  vec3 c = bottom(depth);',
   '  if (!under(d)) { float calm = g8lCalm(p); vec2 q = p + calm * 5.0 * sin(p.yx * 0.13 + p * 0.05); // 越遠越平：讀越小張的縮圖，只查一次圖；水紋帶一點歪，看不出一格一格',
-  '    vec3 w = uFarSea.z > 1.5 ? uFarBody : textureGrad(uFarSheet, fract(q * uFarSea.x), g.xy * (1.0 + 20.0 * calm), g.zw * (1.0 + 20.0 * calm)).rgb; c = mix(c, w, uFarSea.y); }',
+  '    vec3 w = uFarSea.z > 1.5 ? g8lOwn(uFarBody, uFar.z / length(vec3(p - uFar.xy, uFar.z))) : textureGrad(uFarSheet, fract(q * uFarSea.x), g.xy * (1.0 + 20.0 * calm), g.zw * (1.0 + 20.0 * calm)).rgb; c = mix(c, w, uFarSea.y); }',
   '  return g8lFar(c, p, depth);',
   '}',
   // 視線離開地圖的那一點（o：沿 d.xz 走幾倍），那裡是水邊就接海，不是就接陸地的天邊；s：圖裡的點看它自己
@@ -355,10 +361,10 @@ export function createSky({ load, small = () => false } = {}) {
     gl.activeTexture(gl.TEXTURE0);
   }
   function beyond(gl, uniforms, m, tick, fog, { haze, near }) { // 圖外（FAR）：眼睛由 modelView 反推，同 airFog
-    const eye = i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]), sea = farMap.sheet(tick); farAir = haze; farUniforms(gl, name => uniforms[name], fog);
+    const eye = i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]), sea = seaNow(tick); farAir = haze; farUniforms(gl, name => uniforms[name], fog);
     gl.uniform4f(uniforms.uFar, eye(0), eye(2), Math.max(0.5, (farMap.level ?? 0) - eye(1)), 1); gl.uniform4f(uniforms.uFarSea, 0.1, sea?.opacity ?? 0, sea ? (sea.texture ? 1 : 2) : 0, airOn ? 1 : 0); gl.uniform3f(uniforms.uFarFloor, ...FAR.floor.map(c => c * (1 - 0.6 * look.night)));
     gl.uniform3f(uniforms.uFarNear, ...near); const { low: foot = 0, span = 0 } = farMap; gl.uniform2f(uniforms.uFarRim, -eye(1) - foot, span);
-    gl.uniform4f(uniforms.uFarBox, ...(farMap.box ?? [0, 0, 0, 0])); gl.uniform3f(uniforms.uFarBody, ...(farMap.body ?? FAR.body)); gl.uniform3f(uniforms.uFarWave, ...(sea?.wave ?? [0, 0, 0]));
+    gl.uniform4f(uniforms.uFarBox, ...(farMap.box ?? [0, 0, 0, 0])); gl.uniform3f(uniforms.uFarBody, ...(farMap.own ?? FAR.body)); gl.uniform3f(uniforms.uFarWave, ...(sea?.wave ?? [0, 0, 0]));
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, farMap.mask ?? null); gl.uniform1i(uniforms.uFarWet, 1); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sea?.texture ?? null); gl.uniform1i(uniforms.uFarSheet, 0);
   }
   // 畫面最上面和最下面那幾條視線全都朝下，而且看到的不是海就是地圖邊以內（那裡只有霧色）→ 換便宜的那一支
@@ -376,7 +382,7 @@ export function createSky({ load, small = () => false } = {}) {
   // 往下看著水時，畫面照列分三塊：最下面到 wet 整列都看著圖裡的水面（著色器 inside 的條件，用 BED 畫）；out 以上整列都在水面範圍外（不必算水面盡頭的浪，用 OUT 畫）；中間照常。
   // 看得到的水面是凸的：整列在裡面＝左右兩端都在裡面；整列在外面＝這一段碰不到水面範圍。兩個都對半找
   function wade(m, projection) {
-    const eye = i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]), at = [eye(0), eye(2)], box = farMap.box, sea = airOn && box && farMap.sheet(drawnAt); if (!sea || at.some((p, i) => p <= box[i] || p >= box[i + 2])) return { wet: -1, out: 1 };
+    const eye = i => -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]), at = [eye(0), eye(2)], box = farMap.box, sea = airOn && box && seaNow(drawnAt); if (!sea || at.some((p, i) => p <= box[i] || p >= box[i + 2])) return { wet: -1, out: 1 };
     const level = Math.max(0.5, (farMap.level ?? 0) - eye(1)), wave = 1.02 * Math.abs(sea.wave?.[0] ?? 0) + 0.01, ends = (v, deep) => [-1, 1].map(u => {
       const a = u / projection[0] + projection[8] / projection[0], b = v / projection[5] + projection[9] / projection[5], d = [0, 1, 2].map(i => m[i * 4] * a + m[i * 4 + 1] * b - m[i * 4 + 2]); return d[1] > 0 ? [at[0] + d[0] * deep / d[1], at[1] + d[2] * deep / d[1]] : null;
     });
