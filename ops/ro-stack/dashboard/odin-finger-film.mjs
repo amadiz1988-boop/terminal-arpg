@@ -16,7 +16,7 @@ export const cropOf = (w, h) => { const k = w / h / (SIZE[0] / SIZE[1]); return 
 
 export function createFilm({ gl, blast = BLASTS.cathead, canvas = gl.canvas, document = globalThis.document, fetch = globalThis.fetch, URL = globalThis.URL }) {
   const reels = [OPEN, blast].map(c => ({ c, video: null, url: null, fresh: false, shown: false, frames: 0, at: -1 }));
-  let state = 'idle', why = null, cur = null, tex = null, prog = null, crop = null, uploads = 0, gone = false;
+  let state = 'idle', why = null, cur = null, tex = null, prog = null, crop = null, uploads = 0, gone = false, stale = false; // stale：貼圖裡還是上一次大招的最後一格
   const fail = error => { if (state === 'failed' || gone) return; state = 'failed'; why = String(error?.name && error.name !== 'Error' ? error.name : error?.message ?? error).slice(0, 60); }; // 省電模式不給自動播、下載失敗、解不開：都是「這次不演」
   async function open(r) {
     const video = r.video = document.createElement('video'); Object.assign(video, { muted: true, playsInline: true, preload: 'auto', disableRemotePlayback: true }); video.setAttribute('playsinline', '');
@@ -38,14 +38,14 @@ export function createFilm({ gl, blast = BLASTS.cathead, canvas = gl.canvas, doc
         const want = clipTime(r.c, q), how = chase(want - video.currentTime); if (how === 'seek') { if (!video.seeking) video.currentTime = want; } else video.playbackRate = how;
         if (video.paused && q * FPS < r.c.to) { r.fresh = r.shown = false; video.play().catch(fail); } // 切出去再回來，瀏覽器會自己停掉：接著播
       }
-      if (next !== cur && next.shown) cur = next;
+      if (next !== cur && next.shown && (!cur.shown || next.at + next.c.from / FPS > cur.at + cur.c.from / FPS - 0.5 / FPS)) cur = next; // 後段開播慢了：先停在前段最後一格等它追上，換過去才不會倒退一下
     },
     over(on) { for (const r of reels) if (r.video) r.video.style.zIndex = on && r === cur ? 'auto' : '-1'; },
     // 有新的一格才傳進顯示卡。again：量測用，同一格也重傳
     upload(again = false) {
-      if (!cur?.shown || (!cur.fresh && !again)) return Boolean(tex); gl.activeTexture(gl.TEXTURE0);
+      if (!cur?.shown || (!cur.fresh && !again)) return Boolean(tex) && !stale; gl.activeTexture(gl.TEXTURE0);
       if (!tex) { tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); } else gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, cur.video); cur.fresh = false; uploads++; return true;
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, cur.video); cur.fresh = stale = false; uploads++; return true;
     },
     warm() { if (prog) return; prog = gl.createProgram(); for (const [type, source] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) { const s = gl.createShader(type); gl.shaderSource(s, source); gl.compileShader(s); gl.attachShader(prog, s); gl.deleteShader(s); } gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { fail('shader'); return; } crop = gl.getUniformLocation(prog, 'uCrop'); },
     draw() { // 畫滿現在綁著的目標
@@ -53,7 +53,7 @@ export function createFilm({ gl, blast = BLASTS.cathead, canvas = gl.canvas, doc
       gl.bindTexture(gl.TEXTURE_2D, null); gl.useProgram(null); gl.depthMask(true); gl.enable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
     },
     pause() { for (const r of reels) r.video?.pause(); },
-    rest() { for (const r of reels) { r.video?.pause(); r.fresh = r.shown = false; } cur = null; self.over(false); },
+    rest() { for (const r of reels) { r.video?.pause(); r.fresh = r.shown = false; } cur = null; stale = true; self.over(false); },
     stop() { gone = true; state = 'stopped'; for (const r of reels) { if (r.video) { r.video.pause(); r.video.removeAttribute('src'); r.video.load(); r.video.remove(); } if (r.url) URL.revokeObjectURL(r.url); r.video = r.url = null; } if (tex) gl.deleteTexture(tex); if (prog) gl.deleteProgram(prog); tex = prog = cur = null; },
     diagnostics: () => ({ state, why, uploads, clip: cur?.c.name ?? null, frames: reels.map(r => r.frames), dropped: reels.map(r => r.video?.getVideoPlaybackQuality?.().droppedVideoFrames ?? 0) }),
   };

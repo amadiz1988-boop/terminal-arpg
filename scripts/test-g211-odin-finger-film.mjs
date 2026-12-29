@@ -27,6 +27,10 @@ test('the clock leads: small drift is caught up by speed, a big one by a jump', 
   assert.equal(chase(0.03), 1); assert.equal(chase(0.1), 1.08); assert.equal(chase(-0.1), 0.92); assert.equal(chase(0.3), 'seek');
   assert.equal(clipTime(OPEN, 22 / FPS), 0); assert.ok(Math.abs(clipTime(BLASTS.cathead, 475 / FPS) - 247 / FPS) < 1e-9, '觸地那一格'); assert.equal(clipTime(OPEN, 99), (OPEN.to - OPEN.from + 0.5) / FPS);
 });
+test('後段開播慢了：停在前段最後一格等它追上，不倒退；下一次大招不會先看到上一次的最後一格', async () => {
+  const { film, videos: [open, blast] } = await ready(); film.sync(7.5); open.frame(7.03); film.sync(7.8); await settle(); blast.frame(0.07); film.sync(7.81); assert.equal(film.current, 'open', '7.67 秒的畫面不能接在 7.76 秒後面'); blast.frame(0.2); film.sync(7.82); assert.equal(film.current, 'cathead');
+  assert.equal(film.upload(), true); film.rest(); film.sync(1); assert.equal(film.upload(), false); open.frame(0.3); assert.equal(film.upload(), true);
+});
 test('the second clip takes over only when it really has a picture', async () => {
   const { film, videos: [open, blast] } = await ready(); film.sync(7.5); open.frame(6.77); assert.equal(film.current, 'open'); assert.equal(blast.paused, true);
   film.sync(7.61); await settle(); assert.equal(blast.paused, false); assert.equal(film.current, 'open', '後段還沒有畫面，前段接著播'); blast.frame(0.01); film.sync(7.62); assert.equal(film.current, 'cathead'); assert.ok(Math.abs(film.at - 7.61) < 1e-9); film.sync(7.7); assert.equal(open.paused, true);
