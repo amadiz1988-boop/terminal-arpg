@@ -417,6 +417,7 @@ const MUTANTS = {
   '打洞（camera-polish 5）: the small picture keeps the main view\'s hole (none for it)': [mutate(HUNT, 'target === pip && OccluderFade.isActive() ? HOLED : SKIPS', 'SKIPS'), theHole],
   '打洞（camera-polish 5）: on although the player turned it off': [mutate(HUNT, 'target === pip && OccluderFade.isActive() ? HOLED', 'target === pip ? HOLED'), theHole],
   '打洞（camera-polish 5）: the hole looks from the main camera': [mutate(HUNT, 'glMatrix.mat4.invert(eyeOf, Camera.modelView);', ''), theHole],
+  '打洞（camera-polish 5）: 小東西沒跟主角的位置': [mutate(HUNT, 'if (h && u.uG8lHero) g.uniform3f(', 'if (!h) g.uniform3f('), theHole],
   '遮擋看主角（camera-polish 3）: asks about the middle of the picture': [mutate(HUNT, 'const h = gaze && Session.Entity?.position;', 'const h = null;'), theGaze],
   '圖有多大（camera-polish 3）: never measured': [mutate(HUNT, "body: id => bodies.get(id === 'hero' ? Session.Entity : EntityManager.get(id))?.size ?? null,", ''), theBodies],
   '圖有多大（camera-polish 3）: Legacy\'s own drawing is lost': [mutate(HUNT, 'return drawAttached.call(this, tick);', ''), theBodies],
