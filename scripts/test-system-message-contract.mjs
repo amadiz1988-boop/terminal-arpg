@@ -1,3 +1,4 @@
+import { dashboardSourceWithReadRoutes } from './lib/dashboard-source.mjs';
 import assert from 'node:assert/strict';
 import { readDashboardTestFile as readFile } from './lib/dashboard-asset-version-test.mjs';
 import {
@@ -77,7 +78,7 @@ await check('combined_cursor_round_trip_and_legacy_cursor', () => {
 });
 
 // Server read model with SQL doubles, plus the dashboard.mjs route source.
-const source = (await readFile('ops/ro-stack/dashboard.mjs', 'utf8')).replace(/\r\n/g, '\n');
+const source = dashboardSourceWithReadRoutes();
 const db = (env) => ({ sql: async (q) => { env.sql.push(q); if (env.error) throw env.error; return env.rows; },
   decodeHexText: (h) => Buffer.from(h, 'hex').toString('utf8') });
 const reader = (env) => (cursor) => readSystemMessageFeed(cursor, db(env));

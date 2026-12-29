@@ -13,13 +13,16 @@ const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
 const read = file => fs.readFileSync(new URL(file, dashboard), 'utf8');
 export const productSource = () => read('odin-eye.js');
 export const seamSource = () => read('odin-eye-seam.js');
+export const glowSource = () => read('odin-eye-glow.js');
 export const indexSource = () => read('index.html');
 // 照 index.html 的載入清單：新檔漏掛 script 等於封邊沒上線，判定要跟著紅。
 export const eyeScripts = (html = indexSource()) => [...html.matchAll(/<script src="\/(odin-eye[^"?]*\.js)/g)].map(m => m[1]).filter(file => file !== 'odin-eye.js');
-// 看得到地圖的門檻：min(R,B)-G。正式畫面的地圖上有傷害層 62% 玻璃，純地圖約 92，20≈兩成地圖；主題色、牆面、LOG 玻璃與文字都低於此值。
-export const MAP_SHARE = 20;
+// 看得到地圖的門檻：min(R,B)-G，純地圖是 255，25≈一成地圖；主題色、牆面、LOG 玻璃與文字都低於此值。
+// 11/30 以前地圖上還蓋著傷害層 62% 玻璃，純地圖只有 92、門檻 20（兩成）；那層玻璃拿掉後（odin-eye.css .odin-eye-damage）照一成算，比以前嚴。
+export const MAP_SHARE = 25;
+const ISLAND_SHARE = 55; // 孤島看的是「一塊看得出來的地圖」：照以前的兩成（20/92＝55/255）
 export const EDGE_BAND_CSS = 2;
-const STRIP_STEP = 25;
+const STRIP_STEP = 69; // 面板邊緣比往內 3px 多出這麼多地圖才算落差：以前 25/92，同樣成數＝69/255
 const STRIP_MAX_CSS = 6; // LOG 尖端碰到面板邊時有幾 px 是真的落差
 export const VIEWPORTS = [
   { name: 'iphone-390', width: 390, height: 844, scale: 3, mobile: true, insets: { top: 59, bottom: 34, left: 0, right: 0 } },
@@ -46,7 +49,7 @@ function fixtureHtml(rows) {
     <main id="game" class="desktop"><section id="hunt" class="panel active" style="display:block">${combat}${lines}</div></section></section></main></body></html>`;
 }
 
-export async function seamPage(browser, viewport, { code = productSource(), seam = seamSource(), scripts = eyeScripts(), rows = 28, stored = false, init = null } = {}) {
+export async function seamPage(browser, viewport, { code = productSource(), seam = seamSource(), scripts = eyeScripts(), glow = null, rows = 28, stored = false, init = null } = {}) {
   const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, deviceScaleFactor: viewport.scale, isMobile: viewport.mobile, hasTouch: viewport.mobile });
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
@@ -72,6 +75,7 @@ export async function seamPage(browser, viewport, { code = productSource(), seam
     const sentinel = create.call(document, 'canvas');
     sentinel.width = sentinel.height = 400;
     const g = sentinel.getContext('2d'); g.fillStyle = '#ff00ff'; g.fillRect(0, 0, 400, 400);
+    const stage = { canvas: sentinel, active: () => true, size() {}, syncVolume() {} };
     window.fixture = {
       counts,
       options: {
@@ -81,12 +85,13 @@ export async function seamPage(browser, viewport, { code = productSource(), seam
         storage: stored ? { getItem: () => '1', setItem() {} } : null,
         scene: { setActive() {}, draw() {}, destroy() {} },
         live: () => ({ map: 'fixture', playerX: 200, playerY: 200, monsters: [], players: [] }),
-        map: () => ({ width: 400, height: 400, background: { mode: 'RO_ORIGINAL', image: sentinel } }),
+        // 12/02 起眼睛自己不畫地圖，谷底就是 Legacy 舞台的畫布：純洋紅的畫布當舞台，眼睛照正式的方式擺位置與裁切。
+        legacyScene: () => stage,
       },
       step(ms) { clock += ms; const due = [...queue.values()]; queue.clear(); for (const fn of due) fn(); },
     };
   }, stored);
-  for (const file of scripts) await page.addScriptTag({ content: file === 'odin-eye-seam.js' ? seam : read(file) });
+  for (const file of scripts) await page.addScriptTag({ content: file === 'odin-eye-seam.js' ? seam : file === 'odin-eye-glow.js' && glow ? glow : read(file) });
   await page.addScriptTag({ content: code });
   if (init) await page.evaluate(init); // 掛載前改 fixture.options（例如計數世界讀取）
   await page.evaluate(() => { window.eye = window.roOdinEye.mount(window.fixture.options); });
@@ -98,7 +103,7 @@ export async function seamPage(browser, viewport, { code = productSource(), seam
 }
 
 // 瀏覽器內逐裝置像素分類。幾何（三角形、S、前沿）只用來分區，判定一律看實際截圖的顏色。
-async function classify({ data, band, share, STRIP_STEP }) {
+async function classify({ data, band, share, STRIP_STEP, ISLAND_SHARE }) {
   const f = window.eye.field(), logEl = document.getElementById('log');
   const img = new Image(); img.src = 'data:image/png;base64,' + data; await img.decode();
   const w = img.width, h = img.height, k = w / logEl.getBoundingClientRect().width;
@@ -118,10 +123,11 @@ async function classify({ data, band, share, STRIP_STEP }) {
   const out = { w, h, k, radius: Number.isFinite(radius) ? radius : null, sliver: 0, edge: 0, glass: 0, mapPixels: 0, sliverSamples: 0, edgeSamples: 0, glassSamples: 0, examples: [] };
   for (let y = 0, i = 0; y < h; y++)
     for (let x = 0; x < w; x++, i++) {
-      const j = i * 4, map = Math.min(px[j], px[j + 2]) - px[j + 1] >= share;
+      const j = i * 4, seenMap = Math.min(px[j], px[j + 2]) - px[j + 1], map = seenMap >= share;
       const cx = (x + 0.5) / k, cy = (y + 0.5) / k, r = Math.hypot(cx - f.W, cy);
       const inRev = rev[j + 3] === 255, isNear = near[j + 3] > 0, open = inRev && r < radius - 2;
-      if (map) { out.mapPixels++; isMap[i] = 1; }
+      if (map) out.mapPixels++;
+      if (seenMap >= ISLAND_SHARE) isMap[i] = 1;
       // sliver：揭露區但在邊界的 LOG 側；edge：緊貼 LOG 鋸齒邊的帶；glass：LOG 玻璃蓋著的區域。
       const cls = open && f.S(cx, cy) >= 1 ? 'sliver' : open && isNear ? 'edge' : revNear[j + 3] === 0 || r > radius + 3 ? 'glass' : null; // 前沿外 2px 是防 alpha 洞的搭接，再加 1px 反鋸齒
       if (!cls) continue;
@@ -168,7 +174,7 @@ const readLayout = () => {
 export async function measurePhase(page, name, evidenceDir, prefix) {
   const png = await page.screenshot({ clip: await page.locator('#log').boundingBox() });
   if (evidenceDir) fs.writeFileSync(path.join(evidenceDir, `${prefix}-${name}.png`), png);
-  const stats = await page.evaluate(classify, { data: png.toString('base64'), band: EDGE_BAND_CSS, share: MAP_SHARE, STRIP_STEP });
+  const stats = await page.evaluate(classify, { data: png.toString('base64'), band: EDGE_BAND_CSS, share: MAP_SHARE, STRIP_STEP, ISLAND_SHARE });
   return { phase: name, ...stats, layout: await page.evaluate(readLayout) };
 }
 
@@ -186,16 +192,31 @@ export async function sweep(browser, viewport, { code, seam, scripts, evidenceDi
   return results;
 }
 
+// 掛載前包住發光小圖：數貼了幾個字、做了幾張小圖（頁面裡執行）。
+const countRunes = () => {
+  const glow = window.roOdinEyeGlow, counts = window.fixture.counts;
+  counts.runeDraw = counts.runeSprite = 0; window.runeBudget = glow.BUDGET;
+  window.roOdinEyeGlow = { ...glow, create(makeCanvas, font) {
+    const made = glow.create((...size) => { counts.runeSprite++; return makeCanvas(...size); }, font);
+    return { ...made, rune(...args) { const drawn = made.rune(...args); if (drawn) counts.runeDraw++; return drawn; } };
+  } };
+};
+
 // 開眼後每幀的畫布／DOM 計數（模擬效能驗收）：只計 rAF 內的呼叫，排除建置。
-export async function frameCounts(browser, viewport, { code } = {}) {
-  const page = await seamPage(browser, viewport, { code });
+// 盧恩字的發光小圖（odin-eye-glow.js，12/02：字先畫成小圖再貼，取代每字每幀的陰影）另外算：字是亂數長出來的，張數不固定。
+// runeDraw＝這幀用小圖貼的字；runeSprite＝這幀新做的小圖；runeSpriteMax＝最多的一幀做了幾張。drawImage、createCanvas 已扣掉它們。
+export async function frameCounts(browser, viewport, { code, glow } = {}) {
+  const page = await seamPage(browser, viewport, { code, glow, init: `(${countRunes})()` });
   try {
     await page.toggle();
     await page.step(5000);
     return await page.evaluate(() => {
       const c = window.fixture.counts, before = { ...c }, frames = 30;
-      for (let i = 0; i < frames; i++) window.fixture.step(16);
-      return Object.fromEntries(Object.keys(c).map(key => [key, (c[key] - before[key]) / frames]));
+      let runeSpriteMax = 0;
+      for (let i = 0; i < frames; i++) { const made = c.runeSprite; window.fixture.step(16); runeSpriteMax = Math.max(runeSpriteMax, c.runeSprite - made); }
+      const sum = Object.fromEntries(Object.keys(c).map(key => [key, c[key] - before[key]]));
+      sum.drawImage -= sum.runeDraw; sum.createCanvas -= sum.runeSprite;
+      return { ...Object.fromEntries(Object.entries(sum).map(([key, n]) => [key, n / frames])), runeSpriteMax, runeBudget: window.runeBudget };
     });
   } finally { await page.context().close(); }
 }

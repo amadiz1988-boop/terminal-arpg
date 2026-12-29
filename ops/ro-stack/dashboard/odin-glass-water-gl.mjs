@@ -150,9 +150,11 @@ export function createWaterLayer({ gl, createProgram, fill, toss = () => {}, sen
       g.bindTexture(g.TEXTURE_2D, small.tex); g.generateMipmap(g.TEXTURE_2D); return small.tex;
     },
     // 場景直接畫在畫布上（乾玻璃疊上去）：這一格全部畫完後從畫布抄一張 1/4 的，再交給 shrink
+    // 電腦（DPR 不到 2）的畫布有 4 倍取樣：WebGL 不准從這種畫布縮著 blit，格式不同也不准（INVALID_OPERATION，貼圖留全黑＝12/29 正式機水珠全黑）。那時抄同樣大的一張（copyTexSubImage2D 會先併成一般畫面），shrink 本來就會縮
     grab(g, W, H) {
-      const w = Math.max(1, Math.round(W / 4)), h = Math.max(1, Math.round(H / 4)); if (copy?.w !== w || copy.h !== h) { if (copy) { g.deleteTexture(copy.tex); g.deleteFramebuffer(copy.fb); } g.activeTexture(g.TEXTURE0); const tex = make(1, g.RGB8, w, h, g.CLAMP_TO_EDGE, g.LINEAR), fb = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, fb); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, tex, 0); copy = { tex, fb, w, h }; }
-      g.bindFramebuffer(g.READ_FRAMEBUFFER, null); g.bindFramebuffer(g.DRAW_FRAMEBUFFER, copy.fb); g.blitFramebuffer(0, 0, W, H, 0, 0, w, h, g.COLOR_BUFFER_BIT, g.LINEAR); return copy.tex;
+      if (copy?.W !== W || copy.H !== H) { if (copy) { g.deleteTexture(copy.tex); g.deleteFramebuffer(copy.fb); } const many = g.getContextAttributes?.()?.antialias === true, w = many ? W : Math.max(1, Math.round(W / 4)), h = many ? H : Math.max(1, Math.round(H / 4)); g.activeTexture(g.TEXTURE0); const tex = make(1, g.RGB8, w, h, g.CLAMP_TO_EDGE, g.LINEAR), fb = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, fb); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, tex, 0); copy = { tex, fb, w, h, W, H, many }; }
+      if (copy.many) { g.bindFramebuffer(g.FRAMEBUFFER, null); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, copy.tex); g.copyTexSubImage2D(g.TEXTURE_2D, 0, 0, 0, 0, 0, W, H); return copy.tex; }
+      g.bindFramebuffer(g.READ_FRAMEBUFFER, null); g.bindFramebuffer(g.DRAW_FRAMEBUFFER, copy.fb); g.blitFramebuffer(0, 0, W, H, 0, 0, copy.w, copy.h, g.COLOR_BUFFER_BIT, g.LINEAR); return copy.tex;
     },
     // 疊上去版：水珠與霧光要讀的景換成這張小圖（px：w×h×4 位元組，螢幕色，第 0 列＝畫面最下面；a＝那一點有幾成是亮著的燈）。連縮圖鏈；之後 mist／halo／draw 都讀它，直到下一次 shrink
     scenery(g, px, w, h) {

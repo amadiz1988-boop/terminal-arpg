@@ -317,7 +317,7 @@ test('enterGame: an entry that never answers times out with the down message, ba
 
 test('OAuth begin: a begin call that never answers times out with the down message and the buttons are enabled again', async () => {
   const h = entryTimeoutContext();
-  runClassic(FAST(slice('// Starting OAuth must not hang', 'async function refreshOnce')), h.c);
+  runClassic(FAST(slice('// Starting OAuth must not hang', 'const characterNameLetters')), h.c);
   runClassic(slice("$('#googleLinkButton')?.addEventListener", "$('#googleUnlinkButton')"), h.c);
   runClassic(slice("$('#discordRequiredLink')?.addEventListener", "$('#discordUnlinkButton')"), h.c);
   runClassic(slice("for (const [id, provider] of [['#characterReleaseGoogle'", "$('#characterReleaseCancel').onclick"), h.c);

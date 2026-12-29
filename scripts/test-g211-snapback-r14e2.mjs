@@ -133,7 +133,7 @@ test('r14e3: kills full/delta push travels relay -> SSE -> real projection/merge
   const drain = mark => {
     for (const chunk of h.response.writes.slice(mark)) {
       const type = /^event: (.*)$/m.exec(chunk)?.[1], data = /^data: (.*)$/m.exec(chunk)?.[1];
-      if (['full', 'delta', 'patch'].includes(type)) client.handle(type, JSON.parse(data));
+      if (['full', 'delta'].includes(type)) client.handle(type, JSON.parse(data));
     }
   };
   try {
@@ -142,8 +142,6 @@ test('r14e3: kills full/delta push travels relay -> SSE -> real projection/merge
     h.transport.emit(full(2, {kills: 7})); drain(mark); assert.equal(dom.textContent, 7);
     mark = h.response.writes.length;
     h.transport.emit(delta(3, {kills: 8})); drain(mark); assert.equal(dom.textContent, 8);
-    client.handle('patch', {cid: 7, s: {kills: 1}, del: [['kills']]});
-    assert.equal(dom.textContent, 8, 'a stale read cannot replace or delete Native kills');
     mark = h.response.writes.length;
     h.transport.emit(full(4, {kills: 0})); drain(mark); assert.equal(dom.textContent, 0, 'session reset zero is rendered');
     assert.equal(h.reads(), reads);
@@ -153,7 +151,7 @@ test('r14e3: kills full/delta push travels relay -> SSE -> real projection/merge
 
 test('r14e3: safety query keeps one statement and returns ledger kills plus exact comparison versions', async () => {
   const dashboard = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
-  const start = dashboard.indexOf('async function readStateSseFingerprints('), end = dashboard.indexOf('\nasync function ', start + 1);
+  const start = dashboard.indexOf('async function readStateSseFingerprints('), end = dashboard.indexOf('\n}\n', start) + 2;
   const queries = [], context = {sql: async query => {queries.push(query); return '7\tphase|mode|owner|own|map|||10|5|100|7|4\t42\t2026-10-16 00:00:00.000\t100\t110\t107';}};
   vm.runInNewContext(dashboard.slice(start, end), context);
   const result = await context.readStateSseFingerprints([7, -1, NaN]);

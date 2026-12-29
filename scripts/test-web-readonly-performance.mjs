@@ -1,3 +1,4 @@
+import { dashboardSourceWithReadRoutes } from './lib/dashboard-source.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
@@ -78,7 +79,8 @@ test('map-info/<map>.json: a replaced file is seen by the next read of the same 
 // listed here with its reason: a new one fails until its author has given the file's URL a version, or validates it (max-age=0, must-revalidate + ETag; cache: 'no-cache').
 test('no other place gives an unversioned file a long cache', () => {
   const known = {
-    'dashboard.mjs': 6, // server-made .fld2.bin (no page reads it), video by Range (a day; SW asks by version), item names / descriptions by id (private, two), private asset lists (60 s, two)
+    'dashboard.mjs': 4, // server-made .fld2.bin (no page reads it), video by Range (a day; SW asks by version), item names / descriptions by id (private, two)
+    'dashboard-read-routes.mjs': 2, // private asset lists (60 s, two), moved out of dashboard.mjs verbatim
     'gacha-media.mjs': 1, // a private picture asked by the hash of its bytes
     'dashboard/rbl-client-static.mjs': 6, // Legacy's own tree: a day + ETag, asked by version through asset-sw.js; the .png is named by its hash; pointers a day / 60 s
     'dashboard/static-content.mjs': 6, 'dashboard/asset-versions.mjs': 1, 'dashboard/appearance-static.mjs': 1, 'dashboard/guild-emblem-http.mjs': 1, 'dashboard/service-entry-media-http.mjs': 1, // by version or hash (static-content's year: only when ?v= is this content's own hash)
@@ -125,7 +127,7 @@ test('resolver permits browser HTTP cache across documents and keeps private ETa
   vm.runInContext(source('ro-asset-resolver.js'), c);
   await c.roAssetResolver.load();
   assert.equal(calls[0].options.cache, 'default');
-  const server = readFileSync(new URL('../ops/ro-stack/dashboard.mjs', import.meta.url), 'utf8');
+  const server = dashboardSourceWithReadRoutes();
   const route = server.slice(server.indexOf("if (url.pathname === '/api/ro-assets'"), server.indexOf("if (url.pathname === '/api/internal/probe'"));
   const run = new Function('url', 'request', 'response', 'getRoAssetPublicSnapshot', 'securityHeaders', 'json', route);
   const assets = {version: 'v1', indexes: {}};
