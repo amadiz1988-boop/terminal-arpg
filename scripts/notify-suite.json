@@ -78,6 +78,7 @@
     "scripts/test-g211-weather-events.mjs",
     "scripts/test-g211-weather-live.mjs",
     "scripts/test-g211-weather-force.mjs",
+    "scripts/test-g211-typhoon-live.mjs",
     "scripts/test-g211-story-text.mjs",
     "scripts/test-g211-story-engine.mjs",
     "scripts/test-g211-npc-lore.mjs",

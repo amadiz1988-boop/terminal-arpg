@@ -19,10 +19,11 @@ const flat = v => JSON.stringify(v), mid = e => (e.phases.peak + e.phases.fade) 
 
 async function rules(S, L) { // S：odin-weather-stage、L：odin-weather-live（變異會換成改過的）
   assert.ok(events.length > 200);
-  const scheduled = new Set(events.map(e => e.kind)); for (const kind of scheduled) assert.ok(S.LOCAL[kind] && (WONDERS.includes(kind) || S.FUNNEL_OF[kind] || kind === 'sandstorm' || ['fog', 'thunder', 'blizzard', 'petals', 'leaves'].includes(kind)), `${kind} 排了卻沒有畫面`);
+  const scheduled = new Set(events.map(e => e.kind)); for (const kind of scheduled) if (!['typhoon', 'noctiluca'].includes(kind)) /* 海上的兩種由海面自己畫：test-g211-typhoon-live.mjs */ assert.ok(S.LOCAL[kind] && (WONDERS.includes(kind) || S.FUNNEL_OF[kind] || kind === 'sandstorm' || ['fog', 'thunder', 'blizzard', 'petals', 'leaves'].includes(kind)), `${kind} 排了卻沒有畫面`);
   // 沒有事件：回傳的就是原來那一份物件；結束之後、別張圖也是
   const map = events[0].map, env = Sky.environment(map, FROM); assert.equal(S.tuned(env, null, FROM), env);
   for (const e of [...events.slice(0, 60), ...events.filter(x => x.kind === 'fog').slice(0, 5)]) {
+    if (['typhoon', 'noctiluca'].includes(e.kind)) { const now = Sky.environment(e.map, mid(e)); assert.equal(S.tuned(now, e, mid(e)), now, '海上的兩種：天氣由海面自己疊，這裡不疊第二次'); continue; }
     const base = Sky.environment(e.map, mid(e)), was = flat(base); assert.equal(S.tuned(base, e, e.phases.clear), base, '解除就是原來那一份'); assert.equal(S.tuned(base, e, e.phases.warn - 4 * MIN), base);
     if (!base.indoor) { const out = S.tuned(base, e, mid(e)); assert.notEqual(out, base); assert.equal(flat(base), was, '不改原來那一份'); for (const [k, v] of Object.entries(out.weather)) if (typeof v === 'number') assert.ok(Number.isFinite(v), k); if (WONDERS.includes(e.kind)) assert.ok(out.weather.rain === 0 && out.weather.snow === 0, `${e.kind} 當地沒有雨雪`); }
     assert.equal(S.eventOn(e.map, mid(e))?.map, e.map); assert.equal(S.eventOn('no_such_map', mid(e)), null);
@@ -79,7 +80,7 @@ void test('私有素材：公開庫只有清單，檔案被忽略；頁面認的
 });
 void test('變異：每一條都抓得到', async () => {
   const S = 'odin-weather-stage.mjs', L = 'odin-weather-live.mjs', list = [
-    [S, 'if (!(q > 0)) return env;', ''], [S, "...Object.fromEntries(WONDERS.map(k => [k, ['clear', {}]]))", "...Object.fromEntries(WONDERS.map(k => [k, ['snow', {}]]))"], [S, 'e.map === map && LOCAL[e.kind]', 'LOCAL[e.kind]'], [S, 'weather = { ...env.weather }', 'weather = env.weather'],
+    [S, 'if (!(q > 0)) return env;', ''], [S, "...Object.fromEntries(WONDERS.map(k => [k, ['clear', {}]]))", "...Object.fromEntries(WONDERS.map(k => [k, ['snow', {}]]))"], [S, 'e.map === map && (LOCAL[e.kind] || SEA[e.kind])', '(LOCAL[e.kind] || SEA[e.kind])'], [S, 'weather = { ...env.weather }', 'weather = env.weather'],
     [S, 'ms < e.phases.warn || ms >= e.phases.clear ? null : lerpAt', 'lerpAt'], [S, 'dustdevil: 9', 'dustdevil: 2'], [S, 'stormWeather(weather, funnelSky(shaped(e, ms, 0), ms))', '{ sunDim: 0.9 }'], [S, 'start = a - ua * span', 'start = ms - u * span * 1.5'], [S, "fog: ['cloudy', { fog: 0,", "fog: ['cloudy', { fog: 0.6,"], [S, 'return !out.includes(n);', 'return true;'], [L, "ms >= p.fade || p.clear - ms < ENDING_MS ? 'ending'", "ms >= p.clear ? 'ending'"], [L, "ms < e.phases.warn ? `", "false ? `"], [L, 'state.map === to.map ?', 'false ?'], [L, ' || !to) return null', ') return null'],
   ];
   for (const [file, from, to] of list) { const m = await load(file, from, to), other = await import(`../ops/ro-stack/dashboard/${file === S ? L : S}`); await assert.rejects(rules(...(file === S ? [m, other] : [other, m])), undefined, `沒抓到：${from}`); }

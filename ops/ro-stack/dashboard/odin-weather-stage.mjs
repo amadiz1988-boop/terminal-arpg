@@ -7,7 +7,7 @@ import { FUNNELS, LIGHT, funnelAt, funnelSky, installFunnel, stormWeather } from
 import { createLift, installDebris } from './odin-gfx-funnel-debris.mjs';
 import { dustAir, installDustWall } from './odin-gfx-dustwall.mjs';
 import { installSeafog } from './odin-gfx-seafog.mjs';
-import { eventsAt } from './odin-weather-events.mjs';
+import { cycleAt, cycleEvents, eventsAt } from './odin-weather-events.mjs';
 
 const MIN = 60e3, RAD = Math.PI / 180, clamp01 = x => Math.min(1, Math.max(0, x)), ease = x => { const t = clamp01(x); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
 export const FUNNEL_OF = Object.freeze({ tornado: 'tornado', waterspout: 'spout', dustdevil: 'devil' });
@@ -18,7 +18,10 @@ export const LOCAL = Object.freeze({
 });
 const QUIET = 3 * MIN, BACK = 2 * MIN; // 警戒前三分鐘開始換過去，解除前兩分鐘換回來：看不到雲雪突然消失
 export const sway = (e, ms) => Math.min(ease((ms - e.phases.warn + QUIET) / QUIET), ease((e.phases.clear - ms) / BACK));
-export const eventOn = (map, ms) => eventsAt(ms, 0).current.find(e => e.map === map && LOCAL[e.kind]) ?? null;
+const SEA = Object.freeze({ typhoon: 186, noctiluca: 200 }); // 海上的事件：天氣與浪由 odin-sea-event.mjs 自己疊（這裡不再疊一次），到現場只管鏡頭看哪裡（俯仰幾度）
+export const eventOn = (map, ms) => eventsAt(ms, 0).current.find(e => e.map === map && (LOCAL[e.kind] || SEA[e.kind])) ?? null;
+// 交給海面的清單：給排好的那一份原物件（一場的每一道浪記在物件上，只算一次）；長浪比發布早到、比解除晚走，前後多看一刻鐘
+export function seaEvents(map, ms) { const out = []; for (let c = cycleAt(ms - 15 * MIN); c <= cycleAt(ms + 15 * MIN); c++) for (const e of cycleEvents(c)) if (e.map === map && SEA[e.kind] && !e.held) out.push(e); return out; }
 const lerpAt = (ms, points) => { for (let i = 1; i < points.length; i++) if (ms < points[i][0]) { const [a, u] = points[i - 1], [b, v] = points[i]; return mix(u, v, clamp01((ms - a) / (b - a))); } return 1; };
 // 漏斗與沙牆自己只認得「從 0 走到 1」：把四個階段對上去。漏斗 u＜.2 形成、＜.62 成熟、＜.85 減弱；沙牆 u＝.46 那一刻正好推到現場；海霧 u＜.36 灌入、＜.62 最濃、之後由上往下散
 const pointsOf = e => { const p = e.phases;
@@ -52,11 +55,11 @@ export function aimOf(e, ms, sky) {
   if (w && (e.kind === 'eclipse' || e.kind === 'bloodmoon')) { const f = face(e.kind === 'eclipse' ? w.sun : w.moon); return { yaw: f.yaw, pitch: 180 - f.up }; }
   if (e.kind === 'rainbow' && w) return { yaw: face(w.sun).yaw + 180, pitch: 168 };
   const at = placeOf(e), pos = e.kind === 'fog' ? [at.pos[0] - at.wind[0], at.pos[1] - at.wind[1]] : funnelAt(FUNNEL_OF[e.kind] ? shaped(e, ms, 0) : null, ms)?.pos ?? at.pos, yaw = Math.atan2(-(pos[0] - e.view.x - 0.5), pos[1] - e.view.y - 0.5) / RAD;
-  return { yaw, pitch: w ? 160 : e.kind === 'tornado' || e.kind === 'waterspout' ? 170 : e.kind === 'dustdevil' || e.kind === 'sandstorm' || e.kind === 'fog' ? 186 : 205 };
+  return { yaw, pitch: SEA[e.kind] ?? (w ? 160 : e.kind === 'tornado' || e.kind === 'waterspout' ? 170 : e.kind === 'dustdevil' || e.kind === 'sandstorm' || e.kind === 'fog' ? 186 : 205) };
 }
 // 環境 → 事件當地的環境（新的一份，不改原來的）。沒有事件回原來那一份
 export function tuned(env, e, ms, at = null) {
-  const q = e && !env.indoor ? sway(e, ms) : 0; if (!(q > 0)) return env;
+  const q = e && LOCAL[e.kind] && !env.indoor ? sway(e, ms) : 0; if (!(q > 0)) return env;
   const [kind, more] = LOCAL[e.kind], target = { ...WEATHER[kind], ...more }, weather = { ...env.weather }, dust = e.kind === 'sandstorm' ? dustAir(shaped(e, ms, 0), ms, at ?? [e.view.x, e.view.y]) : null;
   if (e.kind === 'sandstorm') { const k = dust?.amount ?? 0; target.sand *= mix(0.25, 1, k); target.fog = mix(0.1, 0.95, k); }
   for (const key of Object.keys(target)) if (typeof target[key] === 'number' && typeof weather[key] === 'number') weather[key] = mix(weather[key], target[key], q);
@@ -127,6 +130,7 @@ export function installWeatherArt(P) {
     });
     try { return people.apply(this, args); } finally { for (const [m, own] of moved) m.renderEntity = own; }
   };
+  gfx.seaEvents?.((map, ms) => (on ? seaEvents(map, ms) : []));
   P.tuneEnvironment((env, map, ms) => {
     if (!on || clean(map) === '') return env;
     const e = eventOn(clean(map), ms); if (!e) return env;

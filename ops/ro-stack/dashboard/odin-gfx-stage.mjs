@@ -57,12 +57,12 @@ export function installStageGfx(gl, enabled, amount = () => 1, balance) { // bal
   const water = createWaters([sea, underseaOn() && installUndersea({ gl, WebGL, Models, Sky, Water, EffectManager, EntityManager, Damage, Altitude, MapRenderer, hero: () => Session.Entity, amount, night: () => environment('prontera', serverNow() ?? Date.now()).tod.night })]), gfx = installGfx({ filesAlias: Thread.g8lAlias, water, packs, look, gl, WebGL, SpriteRenderer, relief, Ground, EffectManager, EntityManager, Entity, Altitude, PostProcess, GraphicsSettings, MapRenderer, Models, AnimatedModels, Camera, ThreeDEffect, Damage, Client, balance, smokeSprite: EffectTable[44]?.[0]?.spriteName, // 雨 R4：煙囪煙 EF_SMOKE（EffectTable.js:1960）
     sources: { groundVs, groundFs, modelsVs, modelsFs: OccluderFade.injectShader(modelsFs), animFs: OccluderFade.injectShader(animFs), spriteVs, spriteFs }, enabled, amount, hero: () => Session.Entity, serverNow, vendorWeather: () => !!(RainWeather.isActive() || SnowWeather.isActive()), sound: AudioPreferences.Sound, // 雨 R2：雨聲跟原廠雨聲同一個玩家音效開關／音量（RainWeather.js:508,563）
     standDown: () => VerticalFlip.isActive() || Blind.isActive() || GraphicsSettings.performanceMode }); // odin-cinema-stage.mjs:146 同一組
-  gfx.water = water; gfx.bodies = bodies; cloudsKeepOrder(Sky, Models, WeatherTable.sky); // water：手機測試頁、拍片時叫生物來（odin-undersea.mjs life）
+  gfx.water = water; gfx.bodies = bodies; gfx.seaEvents = watchEvents; /* 全服排程的大浪、夜光海從這裡交進來（odin-weather-stage.mjs） */ cloudsKeepOrder(Sky, Models, WeatherTable.sky); // water：手機測試頁、拍片時叫生物來（odin-undersea.mjs life）
   if (ACTOR_SHADOW.on) { // F-1 人物影子跟著光源走；關著就完全不裝
     const people = gfx.actorShadow = installActorShadow({ gl, WebGL, Ground, PostProcess, EffectManager, EntityManager, EntityComposer, SpriteBatch, SpriteAtlas, SpriteRenderer, Altitude, Camera, hero: () => Session.Entity, light: gfx.shadowLight, amount: () => amount('shadow'), step });
     const again = gfx.contextRestored.bind(gfx), report = gfx.diagnostics; gfx.contextRestored = () => { again(); people?.contextRestored(); }; gfx.diagnostics = () => ({ ...report(), people: people?.diagnostics() ?? null });
   }
-  if (eventChoice() !== 'off') watchEvents(trial(eventChoice())); // 氣象事件試看（預設關）；全服排程做好後在這裡換成它的清單
+  if (eventChoice() !== 'off') watchEvents(trial(eventChoice())); // 氣象事件試看（預設關）；全服排程的在 gfx.seaEvents
   if (sea) sea.hook(); return gfx; // 海在人物之前畫，要包在人物影子外面
 }
 // G8L-211 天氣補齊（g211-gfx-weather）：原廠雲霧大小寫 bug 外包一層修（不改原廠檔）；原廠雪／櫻花落葉／雲霧／煙火在跑時，我們同一種不疊。
