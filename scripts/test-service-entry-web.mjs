@@ -10,7 +10,7 @@ import {runInNewContext} from 'node:vm';
 import {ServiceEntrySession} from '../ops/ro-stack/dashboard/service-entry-session.mjs';
 import {serviceEntryPayload, parseServiceEntryReceipt, serviceEntryReady} from '../ops/ro-stack/dashboard/service-entry-contract.mjs';
 import {createWorldTreeServer} from '../ops/ro-stack/dashboard/world-tree/server.mjs';
-import {createServiceMedia, HEIMDALL_ASSETS, LEGACY_HEIMDALL_ASSETS, SERVICE_HEIMDALL_MEDIA, pickServiceFilm} from '../ops/ro-stack/dashboard/service-entry-heimdall.mjs';
+import {createServiceMedia as realServiceMedia, HEIMDALL_ASSETS, LEGACY_HEIMDALL_ASSETS, SERVICE_HEIMDALL_MEDIA, pickServiceFilm} from '../ops/ro-stack/dashboard/service-entry-heimdall.mjs';
 // G8L-86: service entry plays the Heim-Musk-dall films (random ending per transfer).
 const MUSK_FILMS = [...Object.values(HEIMDALL_ASSETS.videos), ...Object.values(HEIMDALL_ASSETS.wideVideos)].map(a => a.url);
 const SERVICE_FILM = HEIMDALL_ASSETS.videos.stern.url;
@@ -371,16 +371,18 @@ test('no pushed result: CHECKING with a channel, explicit SERVICE_ENTRY_WAIT_TIM
     assert.equal(f.posts().length,1);assert.equal(f.readbacks().length,0);
   }
 });
+// The film's bytes are test-heimdall-media.mjs's business (wholeFilm); here the address stands for them.
+const createServiceMedia=(video,options)=>realServiceMedia(video,{whole:async url=>url,...options});
 class Video extends EventTarget {
   constructor(){super();this.readyState=3;this.hidden=true;this.loads=0;}
-  load(){this.loads++;}pause(){}play(){return Promise.resolve();}
+  load(){if(this.src){this.loads++;this.film=this.src;}}removeAttribute(k){delete this[k];}pause(){}play(){return Promise.resolve();}
 }
 test('narrow A2 media uses one preload and waits for real ended; bounded stall fails',async()=>{
   const v=new Video(),m=createServiceMedia(v,{timing:{readiness:2,load:5,playback:20}});
-  const p=m.play();await flush();assert.equal(v.hidden,false);v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');
-  const firstFilm=v.src;assert.ok(MUSK_FILMS.includes(firstFilm));
+  const p=m.play();await flush();assert.equal(v.hidden,false);v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');assert.equal(v.src,undefined,'played: its memory is given back');
+  const firstFilm=v.film;assert.ok(MUSK_FILMS.includes(firstFilm));
   // Each finished transfer loads the next random ending once; a stalled play still fails bounded.
-  assert.equal(await m.play(),'failed');assert.equal(v.loads,2);assert.ok(MUSK_FILMS.includes(v.src));assert.notEqual(v.src,firstFilm);
+  assert.equal(await m.play(),'failed');assert.equal(v.loads,2);assert.ok(MUSK_FILMS.includes(v.film));assert.notEqual(v.film,firstFilm);
 });
 // G8L-211 load-opt 5 R2 (使用者 12/15): the film plays out; its one skip shows only when the server confirmed arrival AND nothing is left to load.
 const skipFake=()=>Object.assign(new EventTarget(),{hidden:true});
@@ -430,31 +432,10 @@ test('media play is single-flight and ignores a premature ended event',async()=>
   v.dispatchEvent(new Event('ended'));await flush();assert.equal(v.hidden,false);assert.equal(v.currentTime,2);
   v.ended=true;v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');m.dispose();
 });
-// 12/29: a film loaded ahead and left paused for 40 s lost its source (MEDIA_ERR_NETWORK the moment it was played): the browser had put the
-// service worker that was streaming it to sleep. The file itself is on the device by then, so the same film is loaded once more.
-const lose=v=>{v.error={code:2};v.dispatchEvent(new Event('error'));};
-test('a film whose source was lost while it waited is loaded again once and plays; its sound stays as it was',async()=>{
-  const v=new Video(),m=createServiceMedia(v,{timing:{load:50,playback:50},getAudio:()=>({muted:false,volume:1})});let plays=0;
-  v.load=()=>{v.loads++;v.error=null;v.currentTime=0;};
-  await m.preload();const film=v.src;v.error={code:2}; // lost before the press: the first play() is refused
-  v.play=()=>{plays++;return v.error?Promise.reject(Error('NotSupportedError')):Promise.resolve();};
-  const p=m.play();await flush();assert.equal(v.loads,2,'one reload for one loss');
-  v.dispatchEvent(new Event('canplay'));await flush();
-  assert.equal(v.src,film,'the same film');assert.equal(v.hidden,false);assert.equal(v.muted,false);assert.equal(plays,2);
-  v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');m.dispose();
-});
-test('a film that loses its source part way goes on from that frame; lost a second time it has failed',async()=>{
-  const v=new Video(),m=createServiceMedia(v,{timing:{load:50,playback:50}});
-  v.load=()=>{v.loads++;v.error=null;v.currentTime=0;};
-  const p=m.play();await flush();v.currentTime=3;lose(v);v.dispatchEvent(new Event('canplay'));await flush();
-  assert.equal(v.currentTime,3);lose(v);assert.equal(await p,'failed');assert.equal(v.loads,2);
-  const q=m.play();await flush();lose(v);await flush();m.stop();assert.equal(await q,'cancelled','left while it loads again');
-  v.dispatchEvent(new Event('canplay'));await flush();assert.equal(v.hidden,true);m.dispose();
-});
 test('slow first media load waits for readiness and explicit retry reloads only after failure',async()=>{
   const v=new Video();v.readyState=0;const m=createServiceMedia(v,{timing:{readiness:1,load:100,playback:100}});
   const first=m.play();await flush();assert.equal(v.loads,1);v.dispatchEvent(new Event('error'));
-  assert.equal(await first,'failed');const retry=m.play();assert.equal(v.loads,2);
+  assert.equal(await first,'failed');const retry=m.play();await flush();assert.equal(v.loads,2);
   for(let i=0;i<30;i++)assert.equal(m.play(),retry);
   v.dispatchEvent(new Event('canplay'));await flush();v.dispatchEvent(new Event('ended'));
   assert.equal(await retry,'ended');m.dispose();
@@ -470,7 +451,7 @@ test('SaveData and weak connections defer idle preload until explicit gesture',a
   for(const connection of [{saveData:true},{effectiveType:'slow-2g'},{effectiveType:'2g'},{effectiveType:'3g'}]){
     const v=new Video(),m=createServiceMedia(v,{timing:{login:1,readiness:2,load:5,playback:10}});
     m.scheduleLogin(connection);await new Promise(r=>setTimeout(r,3));assert.equal(v.loads,0);
-    m.unlock();assert.equal(v.loads,1);m.dispose();
+    m.unlock();await flush();assert.equal(v.loads,1);m.dispose();
   }
 });
 test('mobile audible-play rejection retries muted once and still waits for ended',async()=>{

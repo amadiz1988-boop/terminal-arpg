@@ -1,28 +1,29 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createHeimdallMedia, deferHeimdallPreload, HEIMDALL_ASSETS, HEIMDALL_ENDINGS, HEIMDALL_CLOSEUP,
+import { createHeimdallMedia, wholeFilm, deferHeimdallPreload, HEIMDALL_ASSETS, HEIMDALL_ENDINGS, HEIMDALL_CLOSEUP,
   pickHeimdallEnding, closeupMix, createBackdropSync, prefetchHeimdallFilms, createFilmSkip, filmSkipReady } from '../ops/ro-stack/dashboard/heimdall-media.mjs';
 const videoUrls = Object.values(HEIMDALL_ASSETS.videos).map(v => v.url);
 const tick = ms => new Promise(r => setTimeout(r,ms));
 class Element extends EventTarget {
   dataset = {}; attrs = {}; textContent = ''; classes = new Set();
   classList = {add: c=>this.classes.add(c),remove:c=>this.classes.delete(c),contains:c=>this.classes.has(c)};
-  setAttribute(k,v){this.attrs[k]=v;}
+  style = {vars: {}, setProperty: (k,v)=>{this.style.vars[k]=v;}};
+  setAttribute(k,v){this.attrs[k]=v;} removeAttribute(k){delete this[k];}
 }
-function fixture({ready = true,reject = false,hang = false,random,wide = ()=>false,prefetch = ()=>{},skipButton,frame}={}) {
+function fixture({ready = true,reject = false,hang = false,random,wide = ()=>false,prefetch = ()=>{},skipButton,frame,whole = async url=>url}={}) {
   const video = new Element(), overlay = new Element(), status = new Element(), body = new Element();
   let loads=0,plays=0;
   Object.assign(video,{readyState:ready?4:0,currentTime:0,paused:true,
-    load(){loads++;}, pause(){this.paused=true;}, play(){plays++;this.paused=false;return reject?Promise.reject(Error('NotAllowedError')):hang?new Promise(()=>{}):Promise.resolve();}});
-  const media=createHeimdallMedia({video,overlay,status,body,createImage:()=>({}),wide,
+    load(){if(this.src)loads++;}, pause(){this.paused=true;}, play(){plays++;this.paused=false;return reject?Promise.reject(Error('NotAllowedError')):hang?new Promise(()=>{}):Promise.resolve();}});
+  const media=createHeimdallMedia({video,overlay,status,body,createImage:()=>({}),wide,whole,
     timing:{login:10,readiness:15,load:40,playback:50},prefetch,...(random?{random}:{}),...(skipButton?{skipButton}:{}),...(frame?{frame,cancelFrame:()=>{}}:{})});
   return {media,video,overlay,status,body,loads:()=>loads,plays:()=>plays};
 }
-test('one preload identity, priority escalation and repeated opens do not reload',async()=>{
-  const f=fixture();assert.equal(f.media.state,'NOT_REQUESTED');
+test('one preload identity and repeated opens do not reload',async()=>{
+  const asked=[],f=fixture({whole:async(url,{priority})=>{asked.push([url,priority]);return url;}});assert.equal(f.media.state,'NOT_REQUESTED');
   await Promise.all([f.media.preload(),f.media.preload('high'),f.media.preload()]);
   assert.equal(f.loads(),1);assert.equal(f.media.state,'READY');
-  assert.ok(videoUrls.includes(f.video.src));assert.equal(f.video.attrs.fetchpriority,'high');f.media.dispose();
+  assert.ok(videoUrls.includes(f.video.src));assert.deepEqual(asked,[[f.video.src,'low']]);f.media.dispose();
 });
 test('ending draw covers all three and never repeats the previous ending',()=>{
   assert.deepEqual(HEIMDALL_ENDINGS,['stern','wave','salute']);
@@ -86,14 +87,34 @@ test('login prefetches the other two portrait films at idle and low priority; de
 test('hidden login cancels preload opportunity',async()=>{
   const f=fixture();f.media.scheduleLogin({},()=>false);await tick(15);assert.equal(f.loads(),0);f.media.dispose();
 });
-test('not-ready tolerance resolves fallback, late canplay does not restart playback',async()=>{
-  const f=fixture({ready:false});await f.media.play({name:'吉芬'});
-  assert.equal(f.overlay.dataset.presentation,'waiting');assert.equal(f.plays(),0);
-  f.video.dispatchEvent(new Event('canplay'));await tick(1);assert.equal(f.plays(),0);f.media.dispose();
+// 使用者 12/29: the film always plays out. Pressed before it is all here, the real share is shown and then it plays.
+test('pressed before the film is here: its real share on screen, then it plays; a film that never comes is the fallback',async()=>{
+  let here,share;const f=fixture({whole:(url,{onShare})=>{share=onShare;return new Promise(ok=>{here=()=>ok(url);});}});
+  const p=f.media.play({name:'吉芬'});share(12);await tick(25);
+  assert.equal(f.status.textContent,'正在前往吉芬　12%');assert.equal(f.overlay.dataset.hold,'');assert.equal(f.overlay.style.vars['--travel-load'],'0.12');
+  share(58);assert.equal(f.status.textContent,'正在前往吉芬　58%');assert.equal(f.plays(),0);assert.equal(f.overlay.dataset.presentation,'loading');
+  here();await tick(1);assert.equal(f.plays(),1);assert.equal(f.overlay.dataset.presentation,'playing');assert.equal(f.overlay.dataset.hold,undefined);assert.equal(f.status.classList.contains('hidden'),true);
+  f.video.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');f.media.stop();
+  const q=f.media.play({name:'吉芬'});await tick(25);f.media.stop();here();assert.equal(await q,'cancelled');assert.equal(f.overlay.dataset.hold,undefined,'left while it was coming: no bar stays');f.media.dispose();
+  const g=fixture({ready:false});await g.media.play({name:'吉芬'});assert.equal(g.overlay.dataset.presentation,'waiting');assert.equal(g.plays(),0);
+  g.video.dispatchEvent(new Event('canplay'));await tick(1);assert.equal(g.plays(),0);g.media.dispose();
 });
-test('404/decode error produces terminal failure without repeated download',async()=>{
-  const f=fixture({ready:false});const p=f.media.preload();f.video.dispatchEvent(new Event('error'));await p;
-  assert.equal(f.media.state,'FAILED');await f.media.play({mapId:'geffen'});assert.equal(f.loads(),1);assert.equal(f.plays(),0);f.media.dispose();
+// The whole file is in memory before the element gets it; only silence ends the read, never a slow line.
+test('whole film: every byte is read first, shares are real, a slow line is waited for, silence and an error are not; let go after it played',async()=>{
+  const bytes=[1,2,3,4].map(n=>new Uint8Array(100).fill(n)),answer=(status,wait)=>async(url,{signal})=>new Response(new ReadableStream({async pull(c){
+    const next=this.n=(this.n??-1)+1;if(next===bytes.length){c.close();return;}
+    await Promise.race([tick(wait),new Promise((_,no)=>signal.addEventListener('abort',()=>no(signal.reason)))]);c.enqueue(bytes[next]);}}),{status,headers:{'content-length':'400'}});
+  const shares=[],src=await wholeFilm('/a.mp4',{stall:300,onShare:n=>shares.push(n),fetchImpl:answer(200,120)});
+  assert.match(src,/^blob:/);assert.deepEqual(shares,[25,50,75,99]);assert.equal((await (await fetch(src)).arrayBuffer()).byteLength,400);
+  await assert.rejects(wholeFilm('/a.mp4',{stall:20,fetchImpl:answer(200,400)}),{name:'AbortError'});
+  await assert.rejects(wholeFilm('/a.mp4',{stall:300,fetchImpl:answer(404,1)}),/HTTP 404/);
+  const f=fixture({whole:async()=>src});const p=f.media.play({name:'吉芬'});await tick(1);assert.equal(f.video.src,src);f.video.dispatchEvent(new Event('ended'));await p;f.media.stop();
+  assert.equal(f.video.src,undefined);await assert.rejects(fetch(src),undefined,'its memory is given back');f.media.dispose();
+});
+test('404/decode error: opening the map again does not download again, the press for a trip tries once more',async()=>{
+  const f=fixture({ready:false});const p=f.media.preload();await tick(1);f.video.dispatchEvent(new Event('error'));await p;
+  assert.equal(f.media.state,'FAILED');await f.media.preload();assert.equal(f.loads(),1);
+  const q=f.media.play({mapId:'geffen'});await tick(1);assert.equal(f.loads(),2);f.video.dispatchEvent(new Event('error'));assert.equal(await q,'fallback');assert.equal(f.plays(),0);f.media.dispose();
 });
 test('play rejection resolves fallback, not gameplay error',async()=>{
   const f=fixture({reject:true});assert.equal(await f.media.play({mapId:'geffen'}),'fallback');
@@ -152,18 +173,4 @@ test('travel film held for the destination map: no skip until that map is loaded
   frames.shift()();assert.equal(button.hidden,true);
   loaded=true;frames.shift()?.();assert.equal(button.hidden,false,'map loaded');
   button.dispatchEvent(new Event('click'));assert.equal(await p,'ended');f.media.dispose();
-});
-// 12/29: see test-service-entry-web.mjs — the travel film is loaded ahead at login too.
-test('travel film: a source lost while it waited is loaded again once and the film plays; held, it stays held; a second loss is the fallback',async()=>{
-  const f=fixture(),v=f.video;v.load=()=>{v.error=null;v.currentTime=0;};let plays=0;v.play=()=>{plays++;return Promise.resolve();};
-  const lose=()=>{v.error={code:2};v.dispatchEvent(new Event('error'));};
-  const p=f.media.play({name:'吉芬'});await tick(1);lose();v.dispatchEvent(new Event('canplay'));await tick(1);
-  assert.equal(plays,2);assert.equal(f.overlay.dataset.presentation,'playing');v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');f.media.stop();
-  const q=f.media.play({name:'吉芬'});await tick(1);lose();v.dispatchEvent(new Event('canplay'));await tick(1);lose();assert.equal(await q,'fallback');f.media.stop();
-  const frames=[];let ready=false;const g=fixture({frame:fn=>{frames.push(fn);return frames.length;}}),w=g.video;let runs=0;
-  w.load=()=>{w.error=null;w.currentTime=0;};w.play=()=>{runs++;return Promise.resolve();};
-  const r=g.media.play({name:'吉芬'},{ready:()=>ready,paint(){}});await tick(1);w.currentTime=3.5;frames.shift()();
-  w.error={code:2};w.dispatchEvent(new Event('error'));w.dispatchEvent(new Event('canplay'));await tick(1);
-  assert.equal(runs,1,'still held');assert.equal(w.currentTime,3.5);
-  ready=true;frames.shift()();assert.equal(runs,2);w.dispatchEvent(new Event('ended'));assert.equal(await r,'ended');g.media.dispose();
 });

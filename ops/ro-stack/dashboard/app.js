@@ -2646,7 +2646,7 @@ function paintTravelHold(on, stage, mapId, name) {
 }
 function filmPlaying() {
   const film = $('#worldMapTravelCinematic');
-  return !film.classList.contains('hidden') && film.dataset.presentation === 'playing';
+  return !film.classList.contains('hidden') && film.dataset.presentation !== 'waiting'; // still coming in ('loading', with its share on screen) it is not stalled either
 }
 // This deadline only releases presentation locks; the pushed arrival keeps its owner.
 let worldMapTravelBlockTimer = null;

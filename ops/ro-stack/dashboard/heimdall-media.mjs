@@ -66,21 +66,39 @@ export function prefetchHeimdallFilms(except, { fetchImpl = globalThis.fetch?.bi
   });
 }
 
-// phone-std 8a: the bytes of a film whose element lets it go (release below) stay in the browser's cache, so loading it again asks the network for nothing. A plain fetch: iOS
-// asks a <video>'s file in ranges, which neither its HTTP cache nor asset-sw.js keeps; the films are immutable, so one already kept costs a disk read.
-export function keepFilmBytes(url, fetchImpl = globalThis.fetch?.bind(globalThis)) { fetchImpl?.(url, { priority: 'low' }).then(response => response.arrayBuffer()).catch(() => {}); }
-
-// A film loaded ahead and left paused can lose its source: what it had not read yet still came through the service worker (asset-sw.js), which the browser
-// puts to sleep after some 30 s, and the next play() ends in MEDIA_ERR_NETWORK (12/29, R150). The whole file is on the device by then, so load() again finds it there.
-export function reloadFilm(video, timeoutMs) {
-  return new Promise(resolve => {
-    const done = event => {
-      clearTimeout(timer); video.removeEventListener('canplay', done); video.removeEventListener('error', done); resolve(event?.type === 'canplay');
-    };
-    const timer = setTimeout(done, timeoutMs);
-    video.addEventListener('canplay', done); video.addEventListener('error', done);
-    video.load();
-  });
+// 使用者 12/29：這支片每次都要完整播完。The whole film is read into this page's memory first and the element plays it from there (blob:, as odin-finger-film.mjs does):
+// a <video> given the address asks for the rest of the file whenever it likes, and what it had left to ask was lost when the film waited 40 s before the press (R150, R151).
+// Bounded by silence, not by size: stall ms without a byte is a failure, a slow line is not. onShare: the real share read so far (0-99).
+export async function wholeFilm(url, { priority = 'low', stall = HEIMDALL_TIMING.load, onShare = () => {},
+  fetchImpl = globalThis.fetch?.bind(globalThis) } = {}) {
+  const quiet = new AbortController(), parts = [];
+  let timer, read = 0;
+  const heard = () => { clearTimeout(timer); timer = setTimeout(() => quiet.abort(), stall); };
+  heard();
+  try {
+    const response = await fetchImpl(url, { priority, signal: quiet.signal });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const size = Number(response.headers.get('content-length')), reader = response.body.getReader();
+    for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      heard(); parts.push(part.value); read += part.value.length;
+      if (size > 0) onShare(Math.min(99, Math.floor(read / size * 100)));
+    }
+    return URL.createObjectURL(new Blob(parts, { type: 'video/mp4' }));
+  } finally { clearTimeout(timer); }
+}
+// The element and the one film it holds. drop(): element emptied (its decoder goes too), memory given back.
+export function filmReel(video, whole = wholeFilm) {
+  let held = null;
+  return {
+    async put(url, options) { const src = await whole(url, options); held = src; video.src = src; video.load(); },
+    drop() { if (held === null) return; video.removeAttribute('src'); video.load(); URL.revokeObjectURL(held); held = null; },
+  };
+}
+// The film was asked for before it was all here: its real share, in the bridge's own bar (styles.css data-hold). null: here, or given up.
+export function paintFilmShare(box, status, name, share) {
+  if (share === null) { delete box.dataset.hold; status.classList.add('hidden'); return; }
+  box.dataset.hold = ''; box.style.setProperty('--travel-load', String(share / 100));
+  status.textContent = `正在前往${name}　${share}%`; status.classList.remove('hidden');
 }
 
 // Follows the film's own light: samples the outer film columns every frame and
@@ -155,20 +173,21 @@ export function filmSkipButton(parent) {
 export function createHeimdallMedia({ video, overlay, status, body = document.body,
   getAudio = () => ({ muted: false, volume: 1 }), createImage = () => new Image(),
   timing = HEIMDALL_TIMING, backdrop = null, backdropSync = null, random = Math.random,
-  wide = heimdallWideLayout, prefetch = prefetchHeimdallFilms, skipButton = null, covered = () => false, keep = keepFilmBytes,
+  wide = heimdallWideLayout, prefetch = prefetchHeimdallFilms, skipButton = null, covered = () => false, whole = wholeFilm,
   frame = fn => requestAnimationFrame(fn), cancelFrame = id => cancelAnimationFrame(id), clock = () => performance.now() }) {
   let state = 'NOT_REQUESTED', promise, image, backdropImages = [], loadTimer, loginTimer;
   let generation = 0, accepted = false, stopPlayback, unlockPending = false;
-  let ending = null, drawn = false, gone = false, played = false, arrivedAsked = false, playing = false, endFilm = null, heldBy = null;
+  let ending = null, drawn = false, gone = false, played = false, arrivedAsked = false, playing = false, endFilm = null, heldBy = null, share = 0, shareSeen = null;
+  const reel = filmReel(video, whole);
   const sync = backdropSync || (backdrop ? createBackdropSync({ video, backdrop }) : null);
   const emit = () => { overlay.dataset.mediaState = state; };
   emit();
   const skip = skipButton ? createFilmSkip({ button: skipButton, pending: () => (heldBy && !heldBy.ready() ? 1 : 0), onSkip: () => endFilm?.() }) : null;
   video.addEventListener('timeupdate', () => skip?.check());
   function preload(priority = 'low') {
-    if (priority === 'high') video.setAttribute('fetchpriority', 'high');
+    if (state === 'FAILED' && priority === 'high') promise = undefined; // the player asks for a film that failed: one more try
     if (promise) return promise;
-    state = 'LOADING'; gone = false; emit();
+    state = 'LOADING'; gone = false; share = 0; emit();
     if (!drawn) { ending = pickHeimdallEnding(random, ending); drawn = true; } // a film let go unplayed is the one loaded again
     overlay.dataset.mediaEnding = ending;
     const layout = wide() ? 'wide' : 'portrait';
@@ -191,14 +210,14 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
       };
       const ready = () => settle('READY');
       const failed = () => settle('FAILED');
-      video.addEventListener('canplay', ready);
-      video.addEventListener('error', failed);
-      loadTimer = setTimeout(failed, timing.load);
       video.preload = 'auto'; video.loop = false;
-      video.setAttribute('fetchpriority', priority);
-      video.src = (layout === 'wide' ? HEIMDALL_ASSETS.wideVideos : HEIMDALL_ASSETS.videos)[ending].url;
-      video.load();
-      if (video.readyState >= 3) ready();
+      reel.put((layout === 'wide' ? HEIMDALL_ASSETS.wideVideos : HEIMDALL_ASSETS.videos)[ending].url,
+        { priority, stall: timing.load, onShare: n => { share = n; shareSeen?.(); } }).then(() => {
+        video.addEventListener('canplay', ready);
+        video.addEventListener('error', failed);
+        loadTimer = setTimeout(failed, timing.load);
+        if (video.readyState >= 3) ready();
+      }).catch(failed);
     });
     return promise;
   }
@@ -207,8 +226,8 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
   function release() {
     if (state === 'LOADING') { void promise.then(release); return; }
     if (accepted || unlockPending || !video.getAttribute('src') || !covered()) return;
-    if (state === 'READY') { keep(video.getAttribute('src')); promise = undefined; state = 'NOT_REQUESTED'; emit(); }
-    gone = true; video.removeAttribute('src'); video.load();
+    if (state === 'READY') { promise = undefined; state = 'NOT_REQUESTED'; emit(); }
+    gone = true; reel.drop(); // its bytes are in the browser's cache: loading it again asks the network for nothing
   }
   function reveal() {
     overlay.classList.remove('hidden'); overlay.setAttribute('aria-hidden', 'false');
@@ -216,17 +235,17 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
   }
   function showFallback(destination) {
     reveal(); video.pause(); video.classList.add('hidden'); sync?.stop();
-    overlay.dataset.presentation = 'waiting';
+    delete overlay.dataset.hold; overlay.dataset.presentation = 'waiting';
     status.textContent = `正在前往${destination?.name || destination?.mapId || '目的地'}`;
     status.classList.remove('hidden');
   }
   function stop() {
-    accepted = false; generation++; arrivedAsked = false; skip?.reset();
+    accepted = false; generation++; arrivedAsked = false; shareSeen = null; skip?.reset();
     stopPlayback?.(); stopPlayback = undefined;
     video.pause(); sync?.stop(); overlay.classList.add('hidden'); overlay.setAttribute('aria-hidden', 'true');
-    status.classList.add('hidden'); body.classList.remove('heimdall-transfer-active');
+    paintFilmShare(overlay, status, '', null); body.classList.remove('heimdall-transfer-active');
     // After a teleport, the next preload draws a fresh ending.
-    if (played) { played = drawn = false; promise = undefined; state = 'NOT_REQUESTED'; emit(); }
+    if (played) { played = drawn = false; reel.drop(); promise = undefined; state = 'NOT_REQUESTED'; emit(); }
   }
   // hold: { ready(), paint(on) } - at HEIMDALL_HOLD_AT the film pauses until ready() (at most timing.hold), paint(true) each frame meanwhile;
   // ready before that frame, it plays straight through and paint is never called.
@@ -234,11 +253,12 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
     const ticket = ++generation; accepted = true;
     reveal(); video.classList.add('hidden'); status.classList.add('hidden');
     overlay.dataset.presentation = 'loading';
-    let tolerance;
-    const loaded = await Promise.race([preload('high'),
-      new Promise(resolve => { tolerance = setTimeout(() => resolve('TIMEOUT'), timing.readiness); })]);
-    clearTimeout(tolerance);
+    const showShare = () => paintFilmShare(overlay, status, destination?.name || destination?.mapId || '目的地', share);
+    const late = setTimeout(() => { if (ticket === generation) { shareSeen = showShare; showShare(); } }, timing.readiness);
+    const loaded = await preload('high');
+    clearTimeout(late);
     if (ticket !== generation) return 'cancelled';
+    shareSeen = null; paintFilmShare(overlay, status, '', null);
     if (loaded !== 'READY' || state !== 'READY') { showFallback(destination); return 'fallback'; }
     const audio = getAudio(); video.muted = audio.muted;
     video.volume = Math.max(0, Math.min(1, audio.volume));
@@ -247,7 +267,7 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
     played = true; heldBy = hold; playing = true;
     sync?.start();
     return new Promise(resolve => {
-      let timer, settled = false, watching = 0, heldAt = null, reloading = false, reloaded = false;
+      let timer, settled = false, watching = 0, heldAt = null;
       const finish = (result) => {
         if (settled) return;
         settled = true; clearTimeout(timer); if (watching) cancelFrame(watching);
@@ -259,24 +279,13 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
         resolve(result);
       };
       const ended = () => finish('ended');
-      const lost = () => { state = 'FAILED'; emit(); finish('fallback'); };
-      const failed = async () => {
-        if (settled || reloading) return;
-        if (!video.error || reloaded) { lost(); return; }
-        const at = video.currentTime; reloading = reloaded = true; clearTimeout(timer);
-        const again = await reloadFilm(video, timing.load); reloading = false;
-        if (settled) return;
-        if (!again) { lost(); return; }
-        if (at) video.currentTime = at;
-        if (heldAt === null) run();
-      };
+      const failed = () => { state = 'FAILED'; emit(); finish('fallback'); };
       stopPlayback = () => finish('cancelled'); endFilm = () => finish('ended');
       video.addEventListener('ended', ended); video.addEventListener('error', failed);
       // Also bounds stalled playback and play promises that never settle; not counted while held.
       const run = () => {
-        if (reloading) return;
         timer = setTimeout(failed, timing.playback);
-        try { Promise.resolve(video.play()).catch(failed); } catch { void failed(); }
+        try { Promise.resolve(video.play()).catch(failed); } catch { failed(); }
       };
       const watch = () => {
         skip?.check();
