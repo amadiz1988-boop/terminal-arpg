@@ -687,14 +687,14 @@ export function installStrike(env) {
   }
   const veil = ms => { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); fill([0, 0, 0, 0.3 * clamp(sumMs(ms) / TOTAL.fadeMs) * (1 - sumOut(ms))]); }; // 總傷害背後的畫面暗一點
   // ---- 玩家按跳過（odin-skip.mjs）----
-  // 按下那一刻的畫面留一張縮小的（≤ OWN_PX，淡完就刪），世界同一格就接著走，那一張在上面淡掉：不論停在哪一拍，負片只會直接淡回彩色，不經過白、不會再反一次。淡完世界照走，畫面上什麼都不留；伺服器扣血那一刻（sealAt）總傷害才跳、怪同一格倒，像收刀之後才一起倒（中控 12/29）。死亡通知先到齊就跟通知。
-  // 斷界的收據出招時就到了（Native odin_strike.cpp odin_strike_start：先回收據、6.92 秒才扣血），所以時候一到就有數字；真的還沒到就等，最多等到沒跳過時也會放棄的那一刻
+  // 按下那一刻的畫面留一張縮小的（≤ OWN_PX，淡完就刪），世界同一格就接著走，那一張在上面淡掉：不論停在哪一拍，負片只會直接淡回彩色，不經過白、不會再反一次。淡完世界照走，畫面上什麼都不留；伺服器說已經提前落下（landed，中控 12/30「按下就落」）就在淡完那一格跳總傷害、怪同一格倒。沒有這一聲（舊伺服器、斷線、沒趕上）：等扣血那一刻（sealAt）或死亡通知到齊，一樣同一格。
+  // 斷界的收據出招時就到了（Native odin_strike.cpp odin_strike_start：先回收據、6.92 秒才扣血；odin_strike_land 把那一刻提前到現在），所以時候一到就有數字；真的還沒到就等，最多等到沒跳過時也會放棄的那一刻
   const skipper = createSkip({ id: 'rift', doc, press: skip, store: env.watched, mount: env.mount, edge: () => { const b = env.size(); return { right: view.innerWidth - b.left - b.w + 10, bottom: view.innerHeight - Math.min(b.top + b.h - 10, call(env.floor) ?? Infinity) }; } });
   const dropShot = () => { if (S?.shot) { gl.deleteTexture(S.shot); S.shot = null; } }, shoot = () => { const q = ownScene(); own = null; grab(q.tex, q.w, q.h); S.shot = q.tex; };
   function skip() {
     const ms = now() - (S?.t0 ?? 0); if (S?.mode !== 'run' || S.skip || S.refused || S.hidden || ms >= sumAt(S.T)) return false;
     S.at = S.unfreeze ? Math.min(ms, sealAt(S.T) - 1) : Math.max(ms, S.reduced ? 0 : sealAt(S.T) + 180); const due = S.t0 + sumAt(S.T), land = S.t0 + sealAt(S.T), fell = () => (S.data?.mobs ?? []).filter(m => m.dead).map(m => m.id); // 合上那一下的閃光不留進淡出的那一張
-    S.skip = createEnding({ now, aim() { if (S.data === undefined && env.onHit) S.data = call(env.onHit, strikeTargets(call(env.mobs) ?? [], S.L), S.L); }, rest: () => S.refused || now() >= due || (S.data !== undefined && (now() >= land || (fell().length > 0 && call(env.fallen) >= fell().length))),
+    S.skip = createEnding({ now, aim() { if (S.data === undefined && env.onHit) S.data = call(env.onHit, strikeTargets(call(env.mobs) ?? [], S.L), S.L); }, rest: () => S.refused || now() >= due || (S.data !== undefined && (S.landed || now() >= land || (fell().length > 0 && call(env.fallen) >= fell().length))),
       fade(k) { call(env.duck, k); if (k > 0) { shade(prog.sprite, { uRes: [S.L.W, S.L.H], uBox: [0, 0, S.L.W, S.L.H], uFlip: 1, uNeg: 0, uInv: 0, uK: k, uTex: { unit: 0, tex: S.shot } }); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } else dropShot(); },
       over() { S.played = true; S.numbers = null; S.text = !S.refused && S.data && !badDamage(S.data) && R?.digits ? totalText(S.data.total) : ''; S.t0 = now() - sumAt(S.T); call(env.onPlay, fell()); } });
     call(env.onSkip, SKIP.outMs); return true;
@@ -754,6 +754,7 @@ export function installStrike(env) {
     // 伺服器不准這一刀：畫面平順收回、神力還在、不演傷害。還沒劈開＝顏色退回來；已經劈開＝直接倒吸合上
     result(data) { if (S?.mode !== 'run' || S.refused || S.data !== undefined) return; S.data = data; if (S.hit && !S.played && !S.skip) play(data); }, // 伺服器算好的結果（strikeReceipt 解碼後）：什麼時候到都可以，合上時才演
     holding(id) { const m = S?.mode === 'run' && !S.refused && !(S.played && !S.numbers) ? (S.data ?? null)?.mobs?.find(q => q.id === id) : null; return Boolean(m?.dead) && !(S.numbers && S.numbers.list.findLastIndex(q => q.id === id) < S.next); }, // 這隻的第 10 段還沒落下：死亡封包先到也先別讓牠倒
+    landed() { if (S?.mode === 'run') S.landed = true; }, // 按了跳過，伺服器把這一刀提前落下了（odin-strike-link.mjs）
     refuse() { if (S?.mode !== 'run') return; const ms = now() - S.t0; S.refused = true; used = false; skipper.hide(); if (S.skip) level = 1; if (S.hit || S.skip) return; /* 已經按了跳過：淡完就收，神力還在 */ if (ms < cutAt(S.T) || S.reduced) { view.clearTimeout(S.safety); thaw(); if (S.hidden) call(env.heroHide, false); call(env.duck, 0); back(); } else { S.t0 = Math.min(S.t0, now() - (sealAt(S.T) - S.T.join)); level = 1; } },
     // 鍵盤：穿過怪群主軸的一刀（怪不夠就斜斜一刀），左右輪流起筆
     // 別的手勢沒辦法用鍵盤做：第一下先換成收圈，之後照收圈的節拍按

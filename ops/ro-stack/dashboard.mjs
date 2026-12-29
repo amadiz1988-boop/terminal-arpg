@@ -2736,9 +2736,9 @@ async function queueOwnershipCommand(
     }
   }
   const allocation = action === 'allocate_stat_point' || action === 'allocate_skill_point';
-  const strike = action === 'odin_strike';
+  const strike = action === 'odin_strike', land = action === 'odin_strike_land';
   const portable = action === 'portable_open' || action === 'portable_transact';
-  const viewSwitch = action === 'odin_eye' || strike; // Native never compares a revision here (persistent_agent_state_begin_player_view_command).
+  const viewSwitch = action === 'odin_eye' || strike || land; // Native never compares a revision here (persistent_agent_state_begin_player_view_command).
   if (allocation) {
     const capability = sessionCapabilities.read(account);
     if (!capability) throw new HttpError(503, 'PLAYER_STATE_UNAVAILABLE', 0, '', 'refused');
@@ -2762,10 +2762,10 @@ async function queueOwnershipCommand(
   let payloadObject = {};
   if (viewSwitch) {
     // Exactly Native's strict payload (persistent_agent_commands.json): Native compares the token with the owner hub token.
-    // tempo: which version of the strike's picture the page has begun (odin-strike.mjs TEMPO).
-    if ((strike ? !['std', 'slow', 'short'].includes(body.tempo) : typeof body.on !== 'boolean') || typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128)
+    // tempo: which version of the strike's picture the page has begun (odin-strike.mjs TEMPO). strikeId: the commandId of the strike whose picture the player skips.
+    if ((strike ? !['std', 'slow', 'short'].includes(body.tempo) : land ? !commandIdPattern.test(String(body.strikeId ?? '')) : typeof body.on !== 'boolean') || typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128)
       throw new HttpError(422, 'invalid_payload');
-    payloadObject = strike ? { viewerToken: body.viewerToken, tempo: body.tempo } : { on: body.on, viewerToken: body.viewerToken };
+    payloadObject = strike ? { viewerToken: body.viewerToken, tempo: body.tempo } : land ? { viewerToken: body.viewerToken, strikeId: body.strikeId } : { on: body.on, viewerToken: body.viewerToken };
   } else if (portable) {
     // No revision and no bag generation: a hunting character's change with every kill. Native checks each slot named.
     const kind = body.operation === 'SELL' ? 'MERCHANT' : 'KAFRA';
