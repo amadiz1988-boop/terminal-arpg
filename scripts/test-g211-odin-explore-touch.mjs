@@ -66,7 +66,7 @@ try {
   window.sent = []; window.notes = []; let listener = null;
   window.result = command => listener?.(command);
   window.x = createOdinExplore({ win: document.getElementById('win'), charId: () => 7, viewerToken: () => 'tok', storage: null,
-    camera: () => stage.cameraDirection(), pick: (x, y) => stage.explorePick(x, y) ?? null, mark: cell => stage.exploreMark(cell),
+    person: (x, y) => { (window.asked ??= []).push([x, y]); return window.someone === true; }, camera: () => stage.cameraDirection(), pick: (x, y) => stage.explorePick(x, y) ?? null, mark: cell => stage.exploreMark(cell),
     notify: code => window.notes.push(code), commands: { subscribe(fn) { listener = fn; return () => { listener = null; }; } },
     post: (cid, body) => { window.sent.push(body); return Promise.resolve({}); } });
   out.ready = true;
@@ -246,11 +246,26 @@ const heldAndRefused = async page => {
   assert.deepEqual([await page.evaluate(() => window.notes), (await taps(page)).length, await dirs(page)], [['EXPLORE_NOT_STANDBY'], 2, [0, null, 6, null]],
     'said once, nothing sent again');
 };
-const SCENARIOS = { tapWalks, tapOrStick, floats, notUi, marks, farming, heldAndRefused };
+// T8 玩家點居民搭話（12/26）：點到人就不走過去；拖曳、掛機中不會去問點到誰；沒點到人照舊走
+const talks = async page => {
+  await page.evaluate(() => { window.someone = true; });
+  await press(page, ...UPPER);
+  await press(page, ...LOWER);
+  assert.deepEqual([await sent(page), await page.evaluate(() => window.asked)], [[], [UPPER, LOWER]], 'a tap on somebody walks nowhere');
+  await press(page, ...UPPER, [[20, 0]]);
+  await page.evaluate(() => window.x.update({ allowed: false, dir: null, near: [] }));
+  await press(page, ...UPPER);
+  assert.equal(await page.evaluate(() => window.asked.length), 2, 'a drag, 掛機中: nobody is asked');
+  await page.evaluate(() => { window.someone = false; window.x.update({ allowed: true, dir: null, near: [] }); });
+  await press(page, ...UPPER);
+  assert.equal((await taps(page)).length, 1, 'nobody there: the tap walks');
+};
+const SCENARIOS = { talks, tapWalks, tapOrStick, floats, notUi, marks, farming, heldAndRefused };
 for (const [name, scenario] of Object.entries(SCENARIOS)) void test(`explore touch ${name}`, { timeout: 120000 }, () => run({}, scenario));
 
 const mutate = (path, from, to) => { const source = read(path); assert.equal(source.split(from).length, 2, `mutation anchor: ${from}`); return { [path]: source.replace(from, () => to) }; };
 const MUTANTS = {
+  tapWalksOver: [mutate(EXPLORE, 'if (person(x, y)) return;', 'person(x, y);'), talks],
   slop13: [mutate(EXPLORE, 'DRAG_SLOP = 14', 'DRAG_SLOP = 13'), tapOrStick],
   slop15: [mutate(EXPLORE, 'DRAG_SLOP = 14', 'DRAG_SLOP = 15'), tapOrStick],
   tap599: [mutate(EXPLORE, 'TAP_MS = 600', 'TAP_MS = 599'), tapOrStick],
@@ -265,7 +280,7 @@ const MUTANTS = {
   floatStays: [mutate(EXPLORE, "    zone.classList.remove('is-float');\n", ''), floats],
   originCorner: [mutate(EXPLORE, 'origin = { x: press.x, y: press.y };', 'origin = (b => ({ x: b.left + b.width / 2, y: b.top + b.height / 2 }))(zone.getBoundingClientRect());'), floats],
   cssNoFloat: [mutate(CSS, '.odin-explore-zone.is-float { left: calc(var(--fx) - 60px); top: calc(var(--fy) - 60px); bottom: auto; }', ''), floats],
-  tapWhileHeld: [mutate(EXPLORE, 'if (!shown || pointer !== null || keys.size) return;\n    const cell', 'if (!shown) return;\n    const cell'), heldAndRefused],
+  tapWhileHeld: [mutate(EXPLORE, 'if (!shown || pointer !== null || keys.size) return;\n    if (person', 'if (!shown) return;\n    if (person'), heldAndRefused],
   tapRefusalSilent: [mutate(EXPLORE, 'if (id === tapId && code && !QUIET.has(code)) notify(code);', ''), heldAndRefused],
   tapRefusalIsStick: [mutate(EXPLORE, ': command.commandId === tapId ? tapFailed : moveFailed)', ': moveFailed)'), heldAndRefused],
   pressInRoom: [mutate(EXPLORE, "if (shown && !room && picture?.parentElement === win", "if (shown && picture?.parentElement === win"), farming],
