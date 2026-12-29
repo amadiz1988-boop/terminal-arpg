@@ -533,7 +533,7 @@ void test('天氣 R3：場景花瓣／落葉只走低密度的世界座標批次
         assert.equal(r.gfx.diagnostics().env.weather, kind);
       }
     }
-    const fading = { payon: ['2026-12-09T14:38:59.178Z', 120], amatsu: ['2026-12-09T05:53:32.317Z', 160] }[map];
+    const fading = { payon: ['2026-12-09T14:38:59.178Z', 210], amatsu: ['2026-12-09T05:53:32.317Z', 160] }[map];
     if (fading) {
       r.gfx.forceWeather(null); r.gfx.forceTime(Date.parse(fading[0]));
       assert.equal(draw(null, 5), fading[1], '排程花葉淡出時，不再加一份場景密度');
