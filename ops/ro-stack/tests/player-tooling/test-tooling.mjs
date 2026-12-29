@@ -93,7 +93,7 @@ export function defaultProtocolDefinitions(inventory) {
         { skillId: 1, meta: { characterId: 1, expectedRevision: 10 }, commandId: id, scope: {} });
       definition.stateChecks.push({ expression: 'lastState.derived.skills[0].level', equals: 2 }); definitions.push(definition);
     }
-    if (action.endpoint === '/api/item-action') for (const operation of ['use', 'equip', 'unequip']) {
+    if (action.endpoint === '/api/item-action' && action.file === 'ops/ro-stack/dashboard/app.js') for (const operation of ['use', 'equip', 'unequip']) {
       const definition = mutation(action, `道具 ${operation} exact identity`, { action: operation, binId: 3,
         itemKey: 'fixture-item', inventoryIndex: 2, inventoryGeneration: 8, commandId: id, characterId: 1, expectedRevision: 10 },
       { action: operation, scope: {}, itemCommand: { commandId: id, characterId: 1, expectedRevision: 10 }, trackedIdentity: { binId: 3, itemKey: 'fixture-item', inventoryIndex: 2 },
