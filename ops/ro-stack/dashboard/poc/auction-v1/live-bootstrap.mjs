@@ -11,7 +11,7 @@ export function mountAuction(root, {query = '', onClose = () => {}, connectServi
   shell.root.dataset.service = 'auction'; shell.aside.id = 'zenyText'; shell.body.id = 'panel';
   const make = (tag, props) => Object.assign(document.createElement(tag), props);
   shell.nav.lastChild.append(make('i', {id: 'mailBadge', className: 'svc-dot', hidden: true}));
-  shell.body.before(make('p', {className: 'svc-note preview-note', textContent: '正在讀取伺服器資料…'}));
+  shell.body.before(make('p', {className: 'svc-note preview-note', textContent: '讀取中'}));
   const sheet = make('div', {id: 'sheet', className: 'sheet', hidden: true});
   sheet.innerHTML = '<div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><header><b id="sheetTitle"></b>' +
     '<button class="svc-round svc-x lg-rim" id="sheetClose" type="button" aria-label="關閉"></button></header><div id="sheetBody" class="sheet-body"></div></div>';
