@@ -300,13 +300,15 @@ export function memoizeContextEdges(resolve) {
 // function waiting set remains useful for context-free calls; it must not override a concrete instance's this-member.
 export function createReceiverWaitTools({ contextValues, contextEdges, instance, ownerEvents, isSeed, routers, waits, introducesCarry,
   anyWaits, parameterCallsWait, terminalWait }) {
-  const NONE = [];
+  const edgeInfo = new WeakMap();
   function edgeWaits(edge, seen) {
-    let target = edge.target;
-    if (typeof target !== 'string' && ts.isClassLike(target)) target = target.members.find(ts.isConstructorDeclaration);
+    if (!edgeInfo.has(edge)) {
+      let target = edge.target;
+      if (typeof target !== 'string' && ts.isClassLike(target)) target = target.members.find(ts.isConstructorDeclaration);
+      edgeInfo.set(edge, { target, receivers: [...edge.receivers].filter(instance) });
+    }
+    const { target, receivers } = edgeInfo.get(edge);
     if (!target) return false;
-    let receivers = NONE;
-    for (const receiver of edge.receivers) if (instance(receiver)) (receivers === NONE ? receivers = [] : receivers).push(receiver);
     const direct = receivers.length ? receivers.some(receiver => functionWaits(target, receiver, seen)) : waits(target);
     return direct || (edge.bindings.length > 0 && parameterCallsWait(target,
       edge.arguments_.map(argument => contextValues(argument, receivers[0] ?? null)), new Set(), new Set()));
