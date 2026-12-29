@@ -454,6 +454,7 @@ const browserFiles = [
   "odin-mob-hpbar.mjs",
   "odin-mob-swarm.mjs",
   "odin-nature-body.mjs",
+  "odin-nature-force.mjs",
   "odin-npc-chat.mjs",
   "odin-npc-sys-lines.mjs",
   "odin-npc-voice.mjs",

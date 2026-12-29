@@ -1033,6 +1033,7 @@
     "odin-weather-live.mjs",
     "odin-weather-stage.mjs",
     "odin-weather-talk.mjs",
+    "odin-nature-force.mjs",
     "odin-weather-events.mjs",
     "odin-weather-marks.mjs",
     "odin-weather-news.css",
