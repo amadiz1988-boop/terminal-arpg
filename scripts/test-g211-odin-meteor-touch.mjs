@@ -1,7 +1,7 @@
 // G8L-211 流星雨互動。瀏覽器不在預設位置時用環境變數 CHROMIUM_PATH
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cameraOf, event, openLab, withMutant } from './sky-interact-lab/test-kit.mjs';
+import { cameraOf, event, openLab, withMutant, warmed } from './sky-interact-lab/test-kit.mjs';
 
 const FILE = 'odin-meteor-touch.mjs', load = () => import(`../ops/ro-stack/dashboard/${FILE}`), people = Array.from({ length: 40 }, (_, i) => ({ id: 100 + i, x: i, z: 0 })), DOWN = cameraOf(0, -50), UP = cameraOf(0, 30);
 const input = (e, ms, cam, more = {}) => ({ event: e, ms, hero: { x: 0, z: 0 }, people, ...cam, lamp: 0, level: 1, reduced: false, ...more });
@@ -36,3 +36,8 @@ async function drawn({ shot, errors }) {
 }
 test('真瀏覽器：照亮地面、火流星、星星看得到，俯視不畫天空', () => openLab('meteors', drawn));
 test('改壞會紅：火流星沒有畫出來', () => openLab('meteors', async k => { await assert.rejects(drawn(k), /火流星要看得到/); }, [FILE, 'if (o.shine > 0.01) {', 'if (false) {']));
+
+// 沒有平行編譯的瀏覽器：事件開始就先備好，不等第一次要畫
+const early = (t, m) => { const e = event(), run = (s, level) => warmed(t, m.installMeteor, ms => input(e, e.phases.warn + ms, UP, { level }), s); assert.equal(run(19, 1), 0, '進場 20 秒內不搶'); assert.equal(run(21, 1), 3, '還沒畫之前就要編好'); assert.equal(run(21, 4), 0, '第 4 級不編'); };
+test('沒有平行編譯也提早編好', async t => early(t, await load()));
+test('改壞會紅：等到要畫才編', t => withMutant(FILE, [FILE, 'if (o && i.level < 4) { stars.warm(); streak.warm(); head.warm(); }', ''], async m => assert.throws(() => early(t, m), /還沒畫之前就要編好/)));

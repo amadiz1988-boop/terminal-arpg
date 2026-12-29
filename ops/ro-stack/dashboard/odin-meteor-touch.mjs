@@ -49,7 +49,8 @@ const HEAD_FS = 'out vec4 color; uniform vec3 uTint; void main() { float r = len
 export function installMeteor(kit) {
   const { gl } = kit, logic = createMeteor(), stars = createStars(kit), streak = createPainter(kit, STREAK_VS, STREAK_FS, ['uView', 'uProj', 'uPath', 'uWide', 'uTint', 'uCore']), head = createPainter(kit, HEAD_VS, HEAD_FS, ['uView', 'uProj', 'uAt', 'uTint']), path = new Float32Array((SEG + 1) * 4);
   const line = (view, proj, wide, tint, core) => streak.draw([gl.ONE, gl.ONE], true, loc => { gl.uniformMatrix4fv(loc.uView, false, view); gl.uniformMatrix4fv(loc.uProj, false, proj); gl.uniform4fv(loc.uPath, path); gl.uniform2f(loc.uWide, wide, proj[5] / proj[0]); gl.uniform3f(loc.uTint, ...tint); gl.uniform1f(loc.uCore, core); gl.drawArrays(gl.TRIANGLE_STRIP, 0, (SEG + 1) * 2); });
-  return { step: i => logic.step(i), clear: () => logic.clear(),
+  return { step(i) { const o = logic.step(i); if (o && i.level < 4) { stars.warm(); streak.warm(); head.warm(); } return o; }, // 事件一開始就先編好
+     clear: () => logic.clear(),
     sky(o, view, proj) { // 角色畫完之後（有深度測試，地形和房子擋得住）；鏡頭朝下看不到天空＝不畫
       if (!o || facingUp(view, proj) <= 0) return 0; let n = stars.draw(view, proj, 0.75 * o.eye, 0, o.level > 2 ? 0.5 : 1);
       if (o.trail) { const { of: f, age } = o.trail, k = 0.5 * smooth(0, 0.12, age) * (1 - smooth(0.25, 1, age)); // 餘跡：慢慢被高空的風吹彎、散開
