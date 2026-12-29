@@ -61,8 +61,9 @@ const redeemReceipt = (body, commandId, before, after) => {
   return {schema: 'g8l125-gacha-receipt/1', commandId, requestId: commandId, operation: 'GACHA_REDEEM', accountId: AID, charId: CID, resultingRevision: after.body.revision,
     status: 'CONFIRMED', outcome: 'CONFIRMED', reason: 'OK', mutated: true, currencyItemId: 60000, currencyDelta: a - b, currencyBefore: b, currencyAfter: a,
     inventoryGenerationAfter: after.body.inventoryGeneration, prices: [], rewards: [], request,
+    picklog: [{itemId: 4001, amount: -request.amount, type: 'N'}, {itemId: 60000, amount: a - b, type: 'N'}],
     redeem: {source: 'inventory', sourceIndex: 2, itemId: 4001, amount: request.amount, itemIdentity: request.itemIdentity, inventoryGenerationBefore: before.body.inventoryGeneration,
-      sourceAmountBefore: 6, sourceAmountAfter: 6 - request.amount, storageGenerationBefore: null, storageGenerationAfter: null}};
+      sourceAmountBefore: before.body.inventory[2].amount, sourceAmountAfter: before.body.inventory[2].amount - request.amount, storageGenerationBefore: null, storageGenerationAfter: null}};
 };
 const kafraOf = (w) => ({consistent: true, accountId: AID, charId: CID, revision: w.body.revision, inventoryGeneration: w.body.inventoryGeneration, storageGeneration: 3,
   inventory: w.body.inventory, storage: []});
@@ -214,6 +215,130 @@ test('off the World Tree nothing is sent; the open-gacha list is bounded and doe
     assert.doesNotMatch(text, /setInterval|setTimeout|\bsql\s*\(|fetch\(/);
   } finally { h.stop(); }
 });
+
+// An exchange is checked against /api/kafra's rows, which may still be the old ones when the command is confirmed. Expected: the read
+// after Native's notice settles that same exchange, once (150137's first exchange on Production stayed pending until the page was reopened).
+const CATALOG = JSON.parse(readFileSync(new URL('../ops/ro-stack/dashboard/card-synthesis-pools.json', import.meta.url), 'utf8'));
+const unwritten = () => ({consistent: false, available: false, accountId: AID, charId: CID, reason: 'KAFRA_READBACK_STALE'});
+const NEXT = [world(), world({rev: 21, gen: 11, coins: 1002, cards: 4}), world({rev: 22, gen: 12, coins: 1004, cards: 2})];
+async function exchangePage() {
+  const rows = {answer: () => kafraOf(NEXT[0])}, timers = new Map();
+  let receipt = null, id = 0;
+  const h = await opened({page: 'exchange', catalog: CATALOG, kafra: () => rows.answer(), readCommand: () => ({command: h.command(receipt)}),
+    busTimers: {setTimer: (fn, ms) => { timers.set(++id, {fn, ms}); return id; }, clearTimer: (t) => timers.delete(t)}});
+  return Object.assign(h, {rows,
+    command: (r) => ({commandId: r.commandId, charId: CID, action: 'service_gacha_redeem', expectedRevision: h.state.sent.body.expectedRevision,
+      status: 'CONFIRMED', reasonCode: null, resultingRevision: r.resultingRevision, confirmedAt: '2026-10-15T00:00:00Z', receipt: r}),
+    reads: () => h.count('/api/kafra'), message: () => h.get('transactionMessage'), pending: () => h.get('client.pending'),
+    written(n) { rows.answer = () => kafraOf(NEXT[n]); },
+    // Picks `count` × 2 cards; the caller sends the frames of the nth command with `frames`.
+    async exchange(count = 1) {
+      const card = h.state.now.body.inventory[2], pick = {source: 'inventory', itemId: 4001, itemIdentity: card.itemIdentity, amount: 2, name: '卡片', slot: 2}, state = {};
+      void h.get('redeemBatch')(Array(count).fill(pick)).then((value) => { state.value = plain(value); });
+      await flush(); return state;
+    },
+    async frames(n, order) {
+      const {body} = h.state.sent; receipt = redeemReceipt(body, body.commandId, NEXT[n - 1], NEXT[n]);
+      if (h.state.now !== NEXT[n]) h.move(NEXT[n]);
+      for (const step of order) { if (step === 'confirm') h.confirm(receipt); else h[step](NEXT[n]); await flush(); }
+    },
+    deadline() { const due = [...timers].filter(([, t]) => t.ms === 6000); assert.equal(due.length, 1); timers.delete(due[0][0]); due[0][1].fn(); return flush(); }, timers});
+}
+async function exchangeAgain(h, n) { // the next exchange goes out at once and settles from rows that are written
+  h.written(n); const next = await h.exchange(); await h.frames(n, ['body', 'hint', 'confirm']);
+  assert.deepEqual(next.value, {done: 1, coins: 2, cards: 2, stopped: ''});
+}
+
+for (const [name, answer] of [['not consistent', unwritten], ['still those of before', () => kafraOf(NEXT[0])]])
+  for (const order of [['body', 'confirm'], ['confirm', 'body'], ['confirm']])
+    test(`exchange, rows ${name}, ${order.join(' → ')} → notice: settled once by the read after the notice, and the next one goes out`, async () => {
+      const h = await exchangePage();
+      try {
+        h.rows.answer = answer;
+        const batch = await h.exchange(); await h.frames(1, order);
+        assert.notEqual(batch.value?.done, 1, 'not reported before the rows prove it'); assert.ok(h.pending()); const reads = h.reads();
+        h.written(1);
+        await h.frames(1, order.includes('body') ? ['hint'] : ['hint', 'body']);
+        assert.equal(h.pending(), null, 'the command is settled: the next exchange is not blocked'); assert.deepEqual(batch.value, {done: 1, coins: 2, cards: 2, stopped: ''});
+        assert.match(h.message(), /^兌換完成：2 張，轉蛋貨幣 \+2$/); assert.equal(h.revealed.length, 1); assert.equal(h.revealed[0].results[0].qty, 2);
+        assert.ok(h.reads() - reads <= 1, 'one read for the notice');
+        const settledReads = h.reads(); // the same frames again change nothing
+        await h.frames(1, ['hint', 'body', 'confirm']);
+        assert.equal(h.revealed.length, 1); assert.equal(h.reads(), settledReads); assert.equal(h.get('liveEntry.native.wallet.balance'), 1002);
+        h.revealed[0].onClose(); assert.equal(h.get("canTransact('redeem')"), true);
+        await exchangeAgain(h, 2); assert.equal(h.revealed.length, 2); assert.equal(h.count('/api/gacha'), 1);
+      } finally { h.stop(); }
+    });
+
+test('exchange: the notice overtakes the answer that still says not consistent: one more read settles it', async () => {
+  const h = await exchangePage();
+  try {
+    let answer; h.rows.answer = () => new Promise((resolve) => { answer = () => resolve(unwritten()); });
+    const batch = await h.exchange(), reads = h.reads(); await h.frames(1, ['body', 'confirm', 'hint']);
+    assert.equal(batch.value, undefined); h.written(1); answer(); await flush();
+    assert.deepEqual(batch.value, {done: 1, coins: 2, cards: 2, stopped: ''}); assert.equal(h.reads() - reads, 2); assert.equal(h.revealed.length, 1);
+  } finally { h.stop(); }
+});
+
+test('exchange whose rows are read when the character has already changed again: settled from its own receipt, not left pending', async () => {
+  const h = await exchangePage();
+  try {
+    h.rows.answer = unwritten; const batch = await h.exchange(); await h.frames(1, ['body', 'confirm']);
+    const later = world({rev: 25, gen: 13, coins: 1002, cards: 4}); h.rows.answer = () => kafraOf(later); h.move(later); h.body(later); h.hint(later); await flush();
+    assert.equal(h.pending(), null); assert.deepEqual(batch.value, {done: 1, coins: 2, cards: 2, stopped: ''}); assert.equal(h.revealed.length, 1);
+  } finally { h.stop(); }
+});
+
+test('exchange whose storage read fails outright: manual as before, no wait for a notice; the query settles it', async () => {
+  const h = await exchangePage();
+  try {
+    h.rows.answer = () => { throw Error('network'); }; const batch = await h.exchange(); await h.frames(1, ['body', 'confirm']);
+    assert.equal(batch.value?.done, 0); assert.ok(h.pending()); assert.equal([...h.timers.values()].filter((t) => t.ms === 6000).length, 0);
+    const reads = h.reads(); h.written(1); await h.frames(1, ['hint']); assert.equal(h.reads(), reads, 'a failed read is not repeated by itself');
+    h.button('查詢原指令').onclick(); await flush(); assert.equal(h.pending(), null); assert.match(h.message(), /兌換完成/);
+  } finally { h.stop(); }
+});
+
+test('exchange of two picks: the first one\'s late rows do not end the batch', async () => {
+  const h = await exchangePage();
+  try {
+    h.rows.answer = unwritten; const batch = await h.exchange(2); await h.frames(1, ['body', 'confirm']);
+    h.written(1); await h.frames(1, ['hint']); assert.equal(batch.value, undefined);
+    h.written(2); await h.frames(2, ['body', 'hint', 'confirm']);
+    assert.deepEqual(batch.value, {done: 2, coins: 4, cards: 4, stopped: ''}); assert.equal(h.revealed.length, 1);
+  } finally { h.stop(); }
+});
+
+for (const exit of ['the late notice', 'the manual query']) test(`exchange whose notice does not come: to be confirmed, nothing is read by time, not locked; ${exit} settles it once`, async () => {
+  const h = await exchangePage();
+  try {
+    h.rows.answer = unwritten; const batch = await h.exchange(); await h.frames(1, ['body', 'confirm']); const reads = h.reads();
+    await h.deadline();
+    assert.equal(h.reads(), reads); assert.ok(h.pending()); assert.equal(h.revealed.length, 0); assert.equal(h.get('busy'), false);
+    assert.match(h.message(), /確認/); assert.equal(h.button('查詢原指令').disabled, false); assert.equal(h.button('重試原指令').disabled, true);
+    assert.equal([...h.timers.values()].filter((t) => t.ms === 6000).length, 0, 'one deadline, no repeat');
+    h.written(1);
+    if (exit === 'the late notice') await h.frames(1, ['hint']); else { h.button('查詢原指令').onclick(); await flush(); }
+    assert.equal(h.pending(), null); assert.match(h.message(), /兌換完成，轉蛋貨幣 \+2/); assert.equal(batch.value.done, 0);
+    const text = h.message(); await h.frames(1, ['hint', 'confirm']); assert.equal(h.message(), text); assert.equal(h.revealed.length, 0);
+    await exchangeAgain(h, 2);
+  } finally { h.stop(); }
+});
+
+for (const [name, leave] of [['the tab', async (h) => { await h.deadline(); h.tab(0); }], ['the page', (h) => h.leave()], ['the character', (h) => h.get('liveEntry = {...liveEntry, charId: 99}')]])
+  test(`exchange waiting for its rows: leaving ${name} ends the wait; the notice reports nothing there`, async () => {
+    const h = await exchangePage();
+    try {
+      h.rows.answer = unwritten; const batch = await h.exchange(); await h.frames(1, ['body', 'confirm']);
+      await leave(h); await flush(); h.written(1); await h.frames(1, ['hint']);
+      if (name === 'the tab') {
+        assert.ok(h.pending(), 'left to the manual query'); h.button('查詢原指令').onclick(); await flush();
+        assert.equal(h.pending(), null); assert.match(h.message(), /兌換完成，轉蛋貨幣 \+2/);
+      }
+      assert.equal(h.revealed.length, 0); assert.notEqual(batch.value?.done, 1);
+      if (name !== 'the character') assert.deepEqual([batch.value.done, batch.value.stopped], [0, '已離開交易畫面']);
+    } finally { h.stop(); }
+  });
 
 // Last: a taken-over page's lock is shared by every page of this process.
 test('another device takes the character: the content of this page is not sent to it, and the first page is sent nothing more', async () => {
