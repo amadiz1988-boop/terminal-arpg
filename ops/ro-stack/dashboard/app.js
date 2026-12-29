@@ -1512,9 +1512,9 @@ function loadOdinExplore() {
 }
 // G8L-211 explore minimap (odin-minimap.mjs): Legacy's MiniMap in the eye's top-left corner while fully open, drawn in the stage's frame; the map
 // pictures are the LOG minimap's (ensureOriginalMinimapManager, one load per map). odinMinimap.mount(container) is the full-screen container's mount point.
-// G8L-211 全服氣象事件（odin-weather-live.mjs）：伺服器總開關（capabilities.weather）和網址 ?weatherart=1 都要；缺一個就什麼都不載。
+// G8L-211 全服氣象事件（odin-weather-live.mjs）：伺服器總開關（capabilities.weather）開著就有；關著、或網址 ?weatherart=0 就什麼都不載。
 let odinWeather = null, odinWeatherLoad = null;
-const weatherWanted = () => chatCapabilities?.weather?.on === true && /[?&]weatherart=1(&|$)/.test(location.search);
+const weatherWanted = () => chatCapabilities?.weather?.on === true && !/[?&]weatherart=0(&|$)/.test(location.search);
 function applyWeather() {
   if (!weatherWanted()) { odinWeather?.set(false); return; }
   odinWeatherLoad ??= import('./odin-weather-live.mjs').then(({ createWeatherLive }) => { odinWeather = createWeatherLive({ page: weatherPage }); });

@@ -1,5 +1,6 @@
 // G8L-211 全服排程的颱風與夜光海真的接到海面：同一件事件每次都是同一個物件（一場的每一道浪只算一次）、長浪前後不跳、剛飛到觀賞點的人不會被沖倒、推人的時刻就是畫面上那一道
 import assert from 'node:assert/strict'; import test from 'node:test';
+import './lib/weather-all-on.mjs';
 const D = '../ops/ro-stack/dashboard/', { cycleAt, cycleEvents, eventsAt } = await import(D + 'odin-weather-events.mjs'), { aimOf, eventOn, seaEvents, tuned } = await import(D + 'odin-weather-stage.mjs'), { EYE, SURGE, inland, lag, lead, shoreOf, surgeForces, surges, watchEvents, withEvents } = await import(D + 'odin-sea-event.mjs'), { natureOf } = await import(D + 'odin-nature-force.mjs'), { environment, weatherAt } = await import(D + 'odin-gfx-sky.mjs'), { KINDS } = await import(D + 'odin-weather-spots.mjs');
 const MIN = 60e3, FROM = Date.UTC(2026, 11, 29), all = []; for (let c = cycleAt(FROM); c < cycleAt(FROM) + 400; c++) all.push(...cycleEvents(c)); const storms = all.filter(e => e.kind === 'typhoon'), glows = all.filter(e => e.kind === 'noctiluca');
 
