@@ -221,7 +221,20 @@ function decide(list) {
 }
 const note = ([a, b]) => ['main', 'ms'].map(k => a[k].map((v, i) => Math.min(v, b[k][i]).toFixed(2)).join(',')).join('/');
 const back = list => list.reduce((all, one, i) => { const ids = PANES ? PANE_TURNS[i].ids : [`${NAME}-${side(TURNS[i])}`]; one.split('~').forEach((x, k) => { const [main, ms] = x.split('/').map(v => v.split(',').map(Number)); (all[ids[k]] ??= []).push({ main, ms }); }); return all; }, {}); // ~：同一次開頁的下雨、晴天
+// ?ab=finger：大招影片照真的時間播（phone-lab-finger.mjs），約 2 分半
+async function finger() {
+  $('go').disabled = true; $('result').hidden = true; const awake = await navigator.wakeLock?.request('screen').catch(() => null);
+  try {
+    if (!stage) { say('載入中，約 10～30 秒'); await open(); } await setup(SETUP.mobs); const F1 = await import('./phone-lab-finger.mjs'), { gl } = P.parts();
+    const r = await F1.runFinger({ L: stage.strike(x => ({ ...x, busy: () => false })), gl, step, beat, now, tell: say, hide: on => { $('panel').hidden = on; }, quiet: on => { swinging = on ? false : hits; }, burst: async each => { const was = swinging; if (each) swinging = each; try { return await burst(); } finally { swinging = was; } } });
+    const version = new URL(import.meta.resolve('./odin-rbl-bundle/odin-rbl-stage.js')).searchParams.get('v')?.slice(0, 8) ?? 'dev', text = F1.line(r, version, `${stage.canvas.width}x${stage.canvas.height}`), sent = await send(text);
+    $('rows').replaceChildren(...Object.entries(r.rows).map(([id, x]) => { const tr = document.createElement('tr'); for (const v of [F1.NAMES[id], `${x.fps} 格`, x.main.toFixed(1)]) tr.append(Object.assign(document.createElement('td'), { textContent: v })); return tr; }));
+    if (!$('replay')) { const b = Object.assign(document.createElement('button'), { id: 'replay', type: 'button', textContent: '再看三次切換的那一下（看有沒有閃）' }); $('result').prepend(b); } $('replay').onclick = () => void r.replay().catch(fail);
+    say(F1.say(r), 'done'); $('line').value = text; $('sent').textContent = sent ? '結果已經自動送出。' : '這次沒辦法自動送出（沒登入遊戲，或遊戲正開著）：請按「複製結果」貼給我們。'; $('result').hidden = false; $('go').textContent = '再量一次'; $('go').disabled = false; lab.done = { line: text, sent, r };
+  } catch (error) { held = false; $('panel').hidden = false; fail(error); lab.error = String(error?.stack ?? error); } finally { void awake?.release(); }
+}
 async function start() {
+  if (NAME === 'finger') return finger();
   if (ROUND.length && (lab.done || ask.get(KEY) !== ROUND[so.length])) { if (lab.done || !began) { began = clock(); log.length = was.length = 0; } return lab.done ? turn([], false) : turn(so); } // 還沒載對版本，或整輪再來一次
   began ||= clock(); let waited = 0; $('go').disabled = true; $('result').hidden = true; const awake = await navigator.wakeLock?.request('screen').catch(() => null); // 量的時候沒人碰，手機會自己暗掉鎖住
   try {

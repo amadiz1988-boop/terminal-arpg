@@ -197,6 +197,7 @@
     "scripts/test-g211-opening-preload-stage.mjs",
     "scripts/test-g211-p-stat-0.mjs",
     "scripts/test-g211-phone-context.mjs",
+    "scripts/test-g211-odin-finger-film.mjs",
     "scripts/test-g211-phone-lab.mjs",
     "scripts/test-g211-pk-w3-hidden-stream.mjs",
     "scripts/test-g211-pk-w3-shown-probe.mjs",
