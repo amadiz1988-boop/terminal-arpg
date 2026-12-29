@@ -50,6 +50,7 @@
   "sight.e.cancel": {"flow":"F001","consumer":["ops/ro-stack/dashboard/odin-rbl-feed.mjs"]},
   "sight.e.cast": {"flow":"F001","consumer":["ops/ro-stack/dashboard/odin-rbl-feed.mjs"]},
   "sight.e.emo": {"flow":"F001","consumer":["ops/ro-stack/dashboard/odin-rbl-feed.mjs"]},
+  "sight.e.force": {"flow":"F001","consumer":["ops/ro-stack/dashboard/odin-rbl-feed.mjs"]},
   "sight.e.fx": {"flow":"F001","consumer":["ops/ro-stack/dashboard/odin-rbl-feed.mjs"]},
   "sight.e.gnd": {"flow":"F001","consumer":["ops/ro-stack/dashboard/odin-rbl-feed.mjs"]},
   "sight.e.hat": {"flow":"F001","consumer":["ops/ro-stack/dashboard/odin-rbl-feed.mjs"]},
