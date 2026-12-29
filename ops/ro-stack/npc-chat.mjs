@@ -291,7 +291,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     return { status: 202, body: { commandId, status: 'ACCEPTED' } };
   }
   const fail = (status, error) => ({ status, body: { error } });
-  // POST /api/social/npc：文字用 JSON { commandId, op: open｜say｜bye｜hush, npc, text, hear }；錄音用 audio/wav＋x-command-id
+  // POST /api/social/npc：文字用 JSON { commandId, op: open｜say｜bye｜voice｜hush, npc, text, hear }；錄音用 audio/wav＋x-command-id
   async function handle(account, request, { requestBody, requestBinary }) {
     if (!account?.characterId) return fail(401, 'login_required');
     if (!open()) return fail(503, 'npc_chat_off');
@@ -307,11 +307,15 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     }
     const body = await requestBody(request, 2048);
     if (!UUID.test(String(body?.commandId ?? ''))) return fail(422, 'invalid_command_id');
-    voice.stop(account.accountId); // 送下一句、關窗、靜音（hush）：上一句還沒說完的就算了
+    if (body.op !== 'voice') voice.stop(account.accountId); // 送下一句、關窗、靜音（hush）：上一句還沒說完的就算了
     if (body.op === 'hush') return { status: 200, body: { commandId: body.commandId } };
     if (body.op === 'bye') { // idle：玩家太久沒理他，讓他說一句再走
       chats.delete(account.accountId); const p = byId.get(chat?.npc);
       return accept(account, body.commandId, body.idle === true && p ? { reply: async () => ({ text: pick(p.say.leave), mood: 'calm', left: 0, end: true }) } : { reply: async () => null }, chat?.npc, body.hear === true);
+    }
+    if (body.op === 'voice') { // 居民自己跑來說的固定台詞（odin-npc-voice.mjs）：只查有沒有錄音，直接回；不算聊天次數、不佔「一次一句」
+      const p = hears(account) ? byId.get(body.npc) ?? byId.get(Number(body.npc)) : null, clip = p && !p.mute && typeof body.text === 'string' ? lookupVoice(p.id, body.text) : null;
+      return { status: 200, body: { commandId: body.commandId, ...(clip && { audioUrl: clip.audioUrl ?? clip }) } };
     }
     if (busy.has(account.accountId)) return fail(429, 'npc_chat_busy');
     if (body.op === 'open') {

@@ -1,7 +1,7 @@
 // G8L-291 現場想的話也出聲（npc-live-voice.mjs）：假的聲音伺服器，不連外、不花錢。
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -68,6 +68,10 @@ test('★錢的上限：剛好到頂為止；同時很多句也不超過；每�
 });
 test('★用量檔壞了：不知道今天花了多少，就不再花；明天恢復', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'npc-live-')); writeFileSync(join(dir, 'usage.json'), '{壞掉'); const w = await rig({ dir }); await w.open(); assert.equal(w.made.length, 0); w.t += 864e5; await w.open(); assert.ok(w.made.length > 0); await w.end();
+});
+test('★花費存不進硬碟：不送出，免得重開機後忘記花過', async () => {
+  const w = await rig(); await w.chat.saved(); mkdirSync(join(w.dir, 'usage.json.tmp'), { recursive: true }); await w.open(); assert.equal(w.made.length, 0); assert.deepEqual(w.parts().at(-1), { part: -1 });
+  rmSync(join(w.dir, 'usage.json.tmp'), { recursive: true }); await w.say(); await w.chat.saved(); assert.equal(w.made.length, 2, '能存了就恢復'); assert.ok(Math.abs(w.used().voiceOut.twd - voiceCost(REPLY, TWD)) < 1e-4); await w.end();
 });
 test('預設：關、每天 50、每人 10；一句 25 字約 0.037 元', async () => {
   const { DEFAULTS } = await import('../ops/ro-stack/npc-chat.mjs'); assert.deepEqual([DEFAULTS.liveVoice, DEFAULTS.liveVoiceDailyTwd, DEFAULTS.liveVoicePersonTwd, DEFAULTS.liveVoiceMs], [false, 50, 10, 4000]); assert.equal(voiceCost('字'.repeat(25), TWD).toFixed(4), '0.0366');

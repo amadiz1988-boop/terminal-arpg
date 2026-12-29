@@ -383,6 +383,7 @@
     "odin-greet-lines.mjs",
     "odin-trip-lines.mjs",
     "odin-npc-chat.mjs",
+    "odin-npc-voice.mjs",
     "odin-npc-sys-lines.mjs",
     "odin-look-picture.mjs",
     "odin-manners.mjs",
