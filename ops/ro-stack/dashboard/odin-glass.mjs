@@ -580,6 +580,7 @@ export function installGlass({ gl, PostProcess, Damage, createProgram, enabled =
       soaked = now(); envAt = -Infinity; for (const [u, v, r, stay] of list) rain.add(u * size[0], v * size[1], r, 0.5, stay);
     },
     use(kind = null) { pick = kind; leanOff = false; return pick; }, // 執行中換一種畫法（手機一鍵表輪流比）：'old'＝舊玻璃、'new'＝省力三刀、'over'＝疊上去、'wet'＝只在濕或有霧時疊上去；不給＝回到安裝時的選擇
+    corner(first) { drops.corner(first); }, // odin-glass-water-gl.mjs
     lean(on) { if (on !== undefined) leanOff = !on; return Boolean(leanNow()) && !leanOff; }, // 執行中切換省力玻璃：false＝退回舊玻璃、true＝回來；不給＝只問現在是不是省力的
     contextRestored() { over?.lost(); drops.lost(); rain.again(); Lt = Ot = ovTail = edge = null; sent.clear(); T = lightIn = null; wipeTex = null; mask?.again(); }, // G8L-211 resume-freeze：換了新的 WebGL 環境（odin-rbl-context.mjs）：模糊／水滴的目標下一幀照尺寸重建；程式、髒污圖、四邊形由殼重放；
     // 擦痕貼圖是 boot 之後才建的（殼不重放）：舊環境的丟掉、下一幀在新環境重建並整張重傳；推開的水珠走 uniform，沒有貼圖

@@ -90,7 +90,7 @@ export function createCommandAdmission({ capabilities, mapRow, farmProfile, curr
     } else {
       const town = mapRow('town', mapId);
       if (!town || town.townTeleportAvailable === false) throw refuse(409, 'WORLD_MAP_DESTINATION_UNAVAILABLE', 'refused');
-      payload = { targetMap: mapId, kind: 'town', anchorX: Number(town.landing?.x ?? 0), anchorY: Number(town.landing?.y ?? 0),
+      payload = { targetMap: town.targetMap ?? mapId, kind: 'town', anchorX: Number(town.landing?.x ?? 0), anchorY: Number(town.landing?.y ?? 0),
         intentVersion: INTENT_VERSION, ...(preserveTrip ? { preserveTrip: true } : {}) };
     }
     const expectedRevision = row.id === 'travel.town' ? currentRevision(account) : UNCOMPARED_REVISION;
