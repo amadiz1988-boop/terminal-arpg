@@ -10,7 +10,7 @@ export const FOG_TOUCH = Object.freeze({
   size: 64, cell: 1.5, every: 50, // 小圖幾點、一點幾格、最快幾毫秒算一次
   people: 24, body: 5.5, push: 0.8, // 最多幾個人、一個人推開幾格、推開幾成
   close: 4, // 走過的地方幾秒合攏
-  wait: 3, open: 3, shut: 2, wide: 20, deep: 0.92, // 站定幾秒之後開始變清楚、再幾秒開滿、走動後幾秒縮回來、清楚圈開滿時的半徑（一半濃的地方約 14 格）、中間清掉幾成
+  wait: 3, open: 3, shut: 2, wide: 20, deep: 0.7, // 站定幾秒之後開始變清楚、再幾秒開滿、走動後幾秒縮回來、清楚圈開滿時的半徑（一半濃的地方約 14 格）、中間清掉幾成（留三成薄霧，不然像霧沒了）
   step: 0.12, jump: 6, // 移動不到幾格算站著、一次跳超過幾格算傳送（不留洞）
   giants: 4, near: 5, far: 46, reach: 20, spread: 0.13, // 巨人影子：最多幾個、離燈塔幾格以內與以外不算、影子長、光偏多少弧度還照得到
   glows: 4, glow: 3.4, // 表情的光：最多幾團、多大（格）
@@ -60,7 +60,7 @@ export function createFogField() {
       const r = T.wide * mix(0.35, 1, smooth(0, 1, open)), deep = T.deep * smooth(0, 0.35, open); let changed = false, any = false;
       for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
         const n = b * N + a; let v = trail[n];
-        if (deep > 0) { const d = Math.hypot((cols[a] + 0.5) * T.cell - me.x, (rows[b] + 0.5) * T.cell - me.z); if (d < r) v = 1 - (1 - v) * (1 - deep * (1 - smooth(r * 0.35, r, d))); }
+        if (deep > 0) { const d = Math.hypot((cols[a] + 0.5) * T.cell - me.x, (rows[b] + 0.5) * T.cell - me.z); if (d < r) v = Math.max(v, deep * (1 - smooth(r * 0.35, r, d))); }
         const q = Math.round(v * 255); if (q !== data[n]) { data[n] = q; changed = true; } any ||= q > 0;
       }
       full = any; if (changed) version++;
@@ -89,7 +89,7 @@ export function giantsAt(event, now, beacon, people) {
     const p = people[i], x = p.x - beacon.pos[0], z = p.z - beacon.pos[2], r = Math.hypot(x, z); if (r < T.near || r > T.far) continue;
     const off = Math.abs(Math.sin(Math.atan2(z, x) - turn)); if (off > T.spread * 2.4) continue; // 正弦：兩道光差半圈，一次算完
     if (seafogVisibility(event, now, [p.x, p.z]) === null) continue; // 那裡沒有霧，沒有地方可以投
-    const k = Math.exp(-((off / T.spread) ** 2)) * (p.w ?? 1) * smooth(T.near, T.near + 4, r) * (1 - smooth(T.far - 12, T.far, r)); if (k > 0.02) out.push({ x: p.x, z: p.z, h: p.h ?? event.ground ?? 0, d: [x / r, z / r], k });
+    const k = Math.exp(-((off / T.spread) ** 2)) * (p.w ?? 1) * smooth(T.near, T.near + 4, r) * (1 - smooth(T.far - 12, T.far, r)); if (k > 0.02) out.push({ id: p.id, x: p.x, z: p.z, h: p.h ?? event.ground ?? 0, d: [x / r, z / r], k });
   }
   return out.sort((a, b) => b.k - a.k).slice(0, T.giants);
 }
@@ -101,10 +101,14 @@ export const GIANT_VS = [
 ].join(NL);
 // 一個站著的人：腿、身體、手、頭，全用距離算，越遠越寬、越糊；身體外圍一圈被燈照亮的霧
 export const GIANT_FS = [
-  HEAD, 'uniform vec4 uInk; uniform vec4 uGlow; in vec2 vQ; in float vK; flat in float vG; out vec4 o;',
+  HEAD, 'uniform sampler2D uBody; uniform vec4 uUv; uniform vec4 uBox; uniform float uNow; uniform vec4 uInk; uniform vec4 uGlow; in vec2 vQ; in float vK; flat in float vG; out vec4 o;',
   'float limb(vec2 p, vec2 a, vec2 b, float r) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)) - r; }',
   'float join(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; } // 兩塊糊在一起，沒有關節',
   'void main() { if (vG > 0.5) { float r = length(vQ), g = max(0.0, 1.0 - r); g = g * g * (0.5 + 1.2 * g * g) * vK; if (g < 0.004) discard; o = vec4(vec3(1.0, 0.8, 0.5) * g * 0.7, 0.0); return; } // 加上去的光，不擋東西',
+    '  if (uBox.w > 0.5) { // 玩家自己的輪廓：放大、糊掉、跟著霧流動',
+  '    float y = vQ.y, far = mix(0.35, 1.0, y); vec2 flow = 0.034 * far * vec2(sin(y * 9.0 - uNow * 1.1 + vQ.x * 3.0) + 0.6 * sin(y * 23.0 + uNow * 1.7), 0.7 * sin(vQ.x * 11.0 + uNow * 0.9 + y * 5.0)); vec2 at = vec2(vQ.x * 0.5 * uBox.x, y * uBox.y) + flow; float r = 0.028 * far + 0.012, a = 0.0;',
+  '    for (int i = 0; i < 9; i++) { vec2 q = at + vec2(float(i % 3 - 1), float(i / 3 - 1)) * r * 1.5; if (abs(q.x) > 0.5 || q.y < 0.0 || q.y > 1.0) continue; vec2 t = vec2(q.x + 0.5, 1.0 - q.y); a += textureLod(uBody, mix(uUv.xy, uUv.zw, t), 0.0).a * (i == 4 ? 0.2 : 0.1); }',
+  '    float edge = (1.0 - smoothstep(0.6, 1.0, abs(vQ.x))) * smoothstep(0.0, 0.1, y), k = smoothstep(0.08, 0.85, a) * edge * mix(0.95, 0.6, y) * vK * uInk.a, g = smoothstep(0.0, 0.3, a + 0.12) * edge * edge * vK * uGlow.a * (1.0 - k) * 0.6; if (k + g < 0.004) discard; o = vec4(uInk.rgb * k + uGlow.rgb * g, k); return; }',
   '  float y = vQ.y; vec2 p = vec2(abs(vQ.x) * 0.5 / mix(0.6, 1.15, y), y); float soft = mix(0.02, 0.075, y);',
   '  p.x += 0.012 * sin(y * 31.0) * y; float d = join(join(limb(p, vec2(0.036, 0.0), vec2(0.05, 0.42), 0.036), limb(p, vec2(0.0, 0.42), vec2(0.0, 0.62), 0.085), 0.05), limb(p, vec2(0.07, 0.655), vec2(0.128, 0.38), 0.03), 0.045); d = join(d, length((p - vec2(0.0, 0.775)) * vec2(1.0, 0.92)) - 0.07, 0.04);',
   '  float edge = (1.0 - smoothstep(0.55, 1.0, abs(vQ.x))) * smoothstep(0.0, 0.12, y) * (1.0 - smoothstep(0.86, 1.0, y)), a = (1.0 - smoothstep(-soft, soft, d)) * edge * mix(1.0, 0.75, y) * vK * uInk.a, g = exp(-max(d, 0.0) * 9.0) * edge * edge * vK * uGlow.a * (1.0 - a); if (a + g < 0.004) discard; o = vec4(uInk.rgb * a + uGlow.rgb * g, a); }',
@@ -134,10 +138,13 @@ export function installFogTouch({ gl, glState, WebGL = null }) {
   function shadows(o, list) {
     if (!giant) { if (broken) return 0; const s = K.save(); try { giant = K.build(GIANT_VS, GIANT_FS); vao = gl.createVertexArray(); } catch (e) { broken = String(e?.message ?? e); } K.restore(s); if (!giant) return 0; }
     const s = K.save(), U = n => K.at(giant, n), most = T.giants + T.glows, at = new Float32Array(most * 4), to = new Float32Array(most * 4), ground = o.event.ground ?? 0, night = clamp(o.night ?? 0), sky = o.light?.sky ?? [0.1, 0.13, 0.21];
-    list.forEach((g, i) => { at.set([g.x, g.h, g.z, g.d ? g.k : g.k * mix(0.4, 1, night)], i * 4); to.set(g.d ? [g.d[0], g.d[1], clamp(ground + SEAFOG.top - g.h, 2, SEAFOG.top) * 0.8, 0] : [0, 0, 0, 1], i * 4); });
+    const body = list.map(g => (g.d && o.outline?.(g.id)) || null), plain = list.filter((_, i) => !body[i]), put = some => { at.fill(0); to.fill(0); some.forEach((g, i) => { at.set([g.x, g.h, g.z, g.d ? g.k : g.k * mix(0.4, 1, night)], i * 4); to.set(g.d ? [g.d[0], g.d[1], clamp(ground + SEAFOG.top - g.h, 2, SEAFOG.top) * 0.8, 0] : [0, 0, 0, 1], i * 4); }); gl.uniform4fv(U('uAt'), at); gl.uniform4fv(U('uTo'), to); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, some.length); }; let draws = 0;
     gl.bindVertexArray(vao); gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
-    gl.useProgram(giant); gl.uniformMatrix4fv(U('uMV'), false, o.view); gl.uniformMatrix4fv(U('uP'), false, o.proj); gl.uniform3f(U('uE'), ...eyeOf(o.view)); gl.uniform4f(U('uGlow'), ...(o.beacon?.colour ?? [1, 0.9, 0.68]), 0.3 * smooth(0.05, 0.5, night) * (o.calm ? 0.5 : 1)); gl.uniform4fv(U('uAt'), at); gl.uniform4fv(U('uTo'), to);
-    gl.uniform4f(U('uInk'), sky[0] * 0.18, sky[1] * 0.18, sky[2] * 0.22, 0.78 * smooth(0.05, 0.5, night) * (o.calm ? 0.5 : 1)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, list.length); K.restore(s); return 1;
+    gl.useProgram(giant); gl.uniformMatrix4fv(U('uMV'), false, o.view); gl.uniformMatrix4fv(U('uP'), false, o.proj); gl.uniform3f(U('uE'), ...eyeOf(o.view)); gl.uniform4f(U('uGlow'), ...(o.beacon?.colour ?? [1, 0.9, 0.68]), 0.3 * smooth(0.05, 0.5, night) * (o.calm ? 0.5 : 1));
+    gl.uniform4f(U('uInk'), sky[0] * 0.18, sky[1] * 0.18, sky[2] * 0.22, 0.78 * smooth(0.05, 0.5, night) * (o.calm ? 0.5 : 1)); gl.uniform1i(U('uBody'), UNIT); gl.uniform1f(U('uNow'), (o.now / 1000) % 628.3);
+    // 有自己輪廓的（玩家）一人一筆：影子就是他現在的樣子；其餘和光團照舊一筆畫完
+    list.forEach((g, i) => { const b = body[i]; if (!b) return; gl.activeTexture(gl.TEXTURE0 + UNIT); gl.bindTexture(gl.TEXTURE_2D, b.tex); gl.uniform4f(U('uUv'), ...b.uv); gl.uniform4f(U('uBox'), 1.08 * b.h / Math.max(b.w, 1e-3), 1.08, 0, 1); put([g]); draws++; });
+    if (plain.length) { gl.uniform4f(U('uBox'), 0, 0, 0, 0); put(plain); draws++; } K.restore(s); return draws;
   }
   return {
     field,
@@ -158,7 +165,7 @@ export function installFogTouch({ gl, glState, WebGL = null }) {
         const giants = o.beacon && (o.night ?? 0) > 0.05 ? giantsAt(o.event, o.now, o.beacon, o.people) : [], list = [...giants, ...glowsAt(o.event, o.now, o.people)].filter(g => { // 整個在畫面外的不畫
           const x = g.x + (g.d?.[0] ?? 0) * T.reach, z = g.z + (g.d?.[1] ?? 0) * T.reach; return !outOfSight([Math.min(g.x, x) - 9, Math.max(g.x, x) + 9, g.h - T.glow, g.h + SEAFOG.top, Math.min(g.z, z) - 9, Math.max(g.z, z) + 9], o.view, o.proj);
         });
-        if (list.length && shadows(o, list)) { draws++; last.giants = list.filter(g => g.d).length; last.glows = list.length - last.giants; }
+        const more = list.length ? shadows(o, list) : 0; if (more) { draws += more; last.giants = list.filter(g => g.d).length; last.glows = list.length - last.giants; }
       }
       if (live) { bind(was); gl.activeTexture(unit); }
       return draws;

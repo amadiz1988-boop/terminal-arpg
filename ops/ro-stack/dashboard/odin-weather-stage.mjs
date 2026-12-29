@@ -7,7 +7,7 @@ import { FUNNELS, LIGHT, funnelAt, installFunnel, stormWeather } from './odin-gf
 import { funnelTrips } from './odin-gfx-funnel-path.mjs';
 import { createLift, installDebris } from './odin-gfx-funnel-debris.mjs';
 import { WALL, dustAir, installDustWall } from './odin-gfx-dustwall.mjs';
-import { installSeafog } from './odin-gfx-seafog.mjs';
+import { installFogTouch } from './odin-gfx-seafog-touch.mjs';
 import { installBolt } from './odin-gfx-bolt.mjs';
 import { clearing, installEyewall } from './odin-gfx-eyewall.mjs';
 import { COAT, createCoat } from './odin-gfx-bodysnow.mjs';
@@ -146,6 +146,8 @@ export function installWeatherArt(P) {
     const n = on ? coat.pack(bodies) : 0, gl = Renderer.gl; if (!n && !sent) return; sent = n; gl.uniform1i(uni(p, 'uG211CoatN'), n); if (!n) return;
     gl.uniform4fv(uni(p, 'uG211Coat'), bodies); gl.uniform4f(uni(p, 'uG211CoatC'), ...(coat.kind === 'dust' ? [...COAT.sand, 1] : [...COAT.snow, 0])); gl.uniform2f(uni(p, 'uG211CoatW'), blown, 1);
   };
+  // 推開霧的人（第一個是主角）
+  const foggers = () => { const me = heroAt(); return me ? near(me).map(q => ({ id: q.id, x: q.x + 0.5, z: q.z + 0.5, h: Altitude.getCellHeight(q.x, q.z) || 0 })) : []; };
   const kitOf = gl => ({ gl, glState: gfx.rain.kit.glState, WebGL: gfx.rain.kit.WebGL }), groundOf = e => Altitude.getCellHeight(...(e.focus ? [e.view.x, e.view.y] : [e.x, e.y])); // 往上為正
   function sheetOf(gl, e) { // 怪物圖：龍捲風那張圖才載，一場一次；載不到就只捲東西
     if (e.kind !== 'tornado') return null;
@@ -205,7 +207,7 @@ export function installWeatherArt(P) {
       const o = { event, now: ms, level: level(), performanceMode: GraphicsSettings.performanceMode, view, proj, light, fog: fog?.use && fog.exist ? { rgb: [...fog.color], near: fog.near, far: fog.far } : null, width: gl.drawingBufferWidth, height: gl.drawingBufferHeight };
       const kit = kitOf(gl);
       // 海霧：不給深度＝走霧片（手機要留深度是額外頻寬，等真機量過再開）
-      if (e.kind === 'fog') last.draws = (sea ??= installSeafog(kit)).frame({ ...o, depth: null, night: n, center: heroAt(), beacon: BEACON[e.map] ?? null });
+      if (e.kind === 'fog') last.draws = (sea ??= installFogTouch(kit)).frame({ ...o, people: foggers(), outline: id => { const m = EntityManager.get(id) ?? (id === Session.Entity?.GID ? Session.Entity : null); return m ? gfx.actorShadow?.outline(m) ?? null : null; }, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, depth: null, night: n, center: heroAt(), beacon: BEACON[e.map] ?? null });
       else if (F) { let n = 0; const more = (debris ??= installDebris(kit)).frame({ ...o, theme: themeOf(e), mobs: sheetOf(gl, e), groundAt: e.focus ? null : (x, z) => Altitude.getCellHeight(x - 0.5, z - 0.5) }, () => { n = (funnel ??= installFunnel(kit)).frame(o); }); last.draws = n + more; }
       else { const me = heroAt(); last.draws = (wall ??= installDustWall(kit)).frame({ ...o, center: me, ground: me ? Altitude.getCellHeight(me[0] - 0.5, me[1] - 0.5) : ground }); }
     });

@@ -54,7 +54,7 @@ describe('推開與合攏', () => {
   });
   it('站定三秒才開始看得遠，開滿約 14 格；一走動就縮回去', () => {
     const f = createFogField(); run(f, 0, 2900, () => [at(0, 0)]); expect(f.open).toBe(0); expect(f.at(12, 0)).toBe(0);
-    run(f, 2950, 7000, () => [at(0, 0)]); expect(f.open).toBe(1); expect(f.at(12, 0)).toBeGreaterThan(0.45); expect(f.at(14, 0)).toBeGreaterThan(0.2); expect(f.at(22, 0)).toBe(0);
+    run(f, 2950, 7000, () => [at(0, 0)]); expect(f.open).toBe(1); expect(f.at(0, 0)).toBeLessThan(0.84); /* 站定也留薄霧：身邊頂多清掉八成 */ expect(f.at(12, 0)).toBeGreaterThan(0.35); expect(f.at(14, 0)).toBeGreaterThan(0.2); expect(f.at(22, 0)).toBe(0);
     run(f, 7050, 7050 + T.shut * 1000, t => [at((t - 7000) / 150, 0)]); expect(f.open).toBeLessThan(0.05);
   });
   it('別人站再久也只開自己身邊；一群人的圈連在一起；最多 24 人', () => {
