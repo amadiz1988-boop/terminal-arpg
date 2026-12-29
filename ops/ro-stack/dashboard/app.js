@@ -1034,6 +1034,7 @@ function pageAudioCopy() {
   if (!context?.createMediaStreamDestination) return null;
   if (context.state !== 'running') void context.resume().catch(() => {});
   for (const element of [odinMusicAudio, $('#bgm')]) {
+    if (window.roMediaVolume) { window.roMediaVolume.record(element); continue; } // iPhone：已經（或現在）接在音量那一段後面
     try { if (element && !element.paused) context.createMediaElementSource(element).connect(context.destination); } catch {}
   }
   const copy = context.createMediaStreamDestination();
@@ -1463,8 +1464,8 @@ const openNpcTalk = async options => {
   const fixedVoice = chatCapabilities?.npcChat?.fixedVoice === true, liveVoice = chatCapabilities?.npcChat?.liveVoice === true;
   let voiceAudio;
   if ((fixedVoice || liveVoice) && window.Audio && !window.roAudio?.get()?.muted) {
-    voiceAudio = new Audio(silentAudioUrl());
-    void voiceAudio.play().catch(() => {});
+    voiceAudio = odinNpcVoice?.element(); // 碰過畫面時就解鎖好的那一個：按鈕回彈 200 毫秒才到這裡，手機忙的時候手勢已經過期
+    if (!voiceAudio) { voiceAudio = new Audio(silentAudioUrl()); void voiceAudio.play().catch(() => {}); }
   }
   odinNpcVoice?.hold(true); // 聊天窗開著，打招呼的聲音讓開
   const done = result => { odinNpcVoice?.hold(false); options.done?.(result); };
