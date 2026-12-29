@@ -1,0 +1,185 @@
+// 草原場景：畫面流程、鏡頭、走路、搖桿。景物與公式照 anime-meadow（andrewtdiz，https://github.com/andrewtdiz/anime-meadow ，MIT，見 THIRD_PARTY_NOTICES.md），程式重寫成純 WebGL2。
+import { HAZE, NTREES, ROCKS, SHADE, SUN, SUN_TINT, TAU, TREES, GIRTH, abs, atan2, clamp, cos, cross, floor, hypot, landHeight, max, min, mix, norm, pow, sin, sqrt } from './base.js';
+import * as G from './glsl.js';
+import { NONE, box, glOf, lens, mul4, viewOf } from './gl.js';
+import { growPlants } from './plants.js';
+import { collar, disc, distance, drift, flowers, flowerShape, layRocks, meadow, patch, tuft } from './things.js';
+
+const Q = new URLSearchParams(location.search), canvas = document.getElementById('c'), hud = document.getElementById('hud'), touch = matchMedia('(pointer: coarse)').matches;
+const lite = Q.has('lite') ? Q.get('lite') === '1' : touch, still = Q.get('still'), model = still === 'leaves'; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; // 草的亂數固定，兩張圖才比得起來
+// 兩級的差別都在這裡
+const K = lite ? { near: 5500, far: 4500, leaf: .5, fuller: 1.32, hills: .5, flowers: .5, shadow: 1024, cascades: 1, reach: 42, samples: 4, fine: 0, rock: 0, trees: .5, shafts: false }
+  : { near: 11000, far: 9000, leaf: 1, fuller: 1, hills: 1, flowers: 1, shadow: 2048, cascades: 2, reach: 70, samples: 4, fine: 1.5, rock: 18, trees: 1, shafts: true };
+const L = glOf(canvas), { gl, U } = L; L.stats.check = Q.has('check'); const B8 = gl.BYTE, UB = gl.UNSIGNED_BYTE;
+const pic = async u => createImageBitmap(await (await fetch(u)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), json = async u => (await fetch(u)).json();
+const t0 = performance.now(), [edges, shapes, rockBin, ...pics] = await Promise.all([json('tex/edges.json'), json('tex/rocks.json'), fetch('tex/rocks.bin').then(r => r.arrayBuffer()), ...['cover', 'leaves', 'rock', 'rockface', 'life', lite ? 'clouds-lite' : 'clouds', 'hero'].map(n => pic(`tex/${n}.png`))]);
+// 圖片格式的貼圖要自己上下翻（ImageBitmap 不吃 UNPACK_FLIP_Y）
+const flipRaw = b => { const t = gl.createTexture(), f = gl.createFramebuffer(), w = b.width, h = b.height, d = new Uint8Array(w * h * 4), o = new Uint8Array(w * h * 4); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, UB, b); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.readPixels(0, 0, w, h, gl.RGBA, UB, d); for (let y = 0; y < h; y++) o.set(d.subarray(y * w * 4, (y + 1) * w * 4), (h - 1 - y) * w * 4); gl.deleteFramebuffer(f); gl.deleteTexture(t); return new ImageData(new Uint8ClampedArray(o.buffer), w, h); };
+const [cover, leaves, strokes, face, life, clouds, hero] = pics;
+Object.assign(U, {
+  uSun: SUN, uSunTint: SUN_TINT, uShade: SHADE, uHaze: HAZE, uMist: [.62, .85, .95], uTime: 0, uMid: [0, 0, 0], uWalker: [0, 0, 0], uFuller: K.fuller, uRich: 1, uFine: 0, uTexel: [0, 0], uSplit: [0, 0, 0, 1], uClip: [0, 0, 0], uGhost: 0,
+  uCover: L.texture(cover, { repeat: true, mip: false }), uLeaves: L.texture(flipRaw(leaves), { aniso: lite ? 2 : 4 }), uStrokes: L.texture(flipRaw(strokes), { repeat: true, aniso: 4 }), uFace: L.texture(flipRaw(face), { repeat: true, aniso: 4 }), uLife: L.texture(life), uClouds: L.texture(flipRaw(clouds)), uHero: L.texture(hero, { mip: false }),
+});
+
+/* ---------- 著色器 ---------- */
+const clip = model ? s => s.replace('void main() {', 'uniform vec3 uClip; uniform float uGhost;\nvoid main() {\n if (distance(vWorld.xz, uClip.xy) > uClip.z) discard;') : s => s, dim = s => model ? clip(s).replace('vec4(inHaze(c, vWorld), 1.0)', 'vec4(c * vec3(0.37, 0.37, 0.42) + vec3(0.012, 0.006, 0.026), 1.0)') : s, foot = { foot: true };
+const rockV = G.ROCK_V.replace('attribute vec2 aBase;', 'attribute vec4 iAt; attribute vec4 iBy; mat4 modelOf() { float c = cos(iAt.w), s = sin(iAt.w); return mat4(iBy.x * c, 0.0, -iBy.x * s, 0.0, 0.0, iBy.y, 0.0, 0.0, iBy.x * s, 0.0, iBy.x * c, 0.0, iAt.xyz, 1.0); }\n#define modelMatrix modelOf()\n#define aBase iBy.zw\n').replace('attribute vec2 aLayer;', 'attribute float aLayer;').replace('aLayer.x, high)', 'aLayer, high)').replace('aLayer.y)', 'aLook.w)');
+const collarV = G.COLLAR_V.replace('attribute vec2 aBase;', 'attribute vec4 iAt; attribute vec4 iBy; mat4 modelOf() { float c = cos(iAt.w), s = sin(iAt.w); return mat4(iBy.x * c, 0.0, -iBy.x * s, 0.0, 0.0, iBy.y, 0.0, 0.0, iBy.x * s, 0.0, iBy.x * c, 0.0, iAt.xyz, 1.0); }\n#define modelMatrix modelOf()\n#define aBase iBy.zw\n');
+const quadV = 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+const far1 = G.VEIL_F.replace('(i + jitter) / STEPS', '(i + 0.5 + (jitter - 0.5) * 0.45) / STEPS').replace('float d = texture2D(tDepth, at).r;', 'float d = 1.0 - texture2D(tDepth, at).r;'); // 原作的深度是反的
+const TONE = `vec3 onScreen(vec3 c, vec2 uv) {
+    float peak = max(c.r, max(c.g, c.b)); if (peak > 0.65) c *= (0.65 + 0.50 * (1.0 - exp((0.65 - peak) / 0.90))) / peak;
+    vec2 mid = uv - 0.5; c *= 1.0 - dot(mid, mid) * 0.45; c *= 1.05;
+    float x = min(c.r, min(c.g, c.b)), off = x < 0.08 ? x - 6.25 * x * x : 0.04; c -= off; peak = max(c.r, max(c.g, c.b));
+    if (peak >= 0.76) { float n = 1.0 - 0.0576 / (peak + 0.24 - 0.76); c *= n / peak; c = mix(c, vec3(n), 1.0 - 1.0 / (0.15 * (peak - n) + 1.0)); }
+    c = clamp(c, 0.0, 1.0); return mix(pow(c, vec3(0.41666)) * 1.055 - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
+}`;
+const P = {
+  land: L.program('地面', G.LAND_V, dim(G.LAND_F)), leaf: L.program('葉片', G.LEAF_V, model ? clip(G.LEAF_F).replace(/fragColor|gl_FragColor = vec4\(inHaze\(c, vWorld\), a\);/, 'gl_FragColor = vec4(uGhost > 0.0 ? vec3(0.044 + 0.022 * t.r) : c * 0.5, a);').replace('void main() {', 'void main() { if (uGhost > 1.5) { vec4 q = texture2D(uLeaves, vUv); vec2 e = abs(fract(vUv * 2.0) - 0.5); float edge = step(0.462, max(e.x, e.y)); if (q.a < 0.45 && edge < 0.5) discard; gl_FragColor = vec4(edge > 0.5 ? vec3(0.95, 0.46, 0.12) : vec3(0.92, 0.74, 0.50) * (0.6 + 0.6 * q.r), 1.0); return; }') : G.LEAF_F, foot), wood: L.program('枝幹', G.WOOD_V, model ? clip(G.WOOD_F).replace('gl_FragColor = vec4(inHaze(c, vWorld), 1.0);', 'gl_FragColor = vec4(mix(vec3(0.16, 0.12, 0.085), vec3(0.74, 0.60, 0.44), 0.35 * light + 0.65 * smoothstep(-0.5, 1.0, dot(up, uSun))), 1.0);') : G.WOOD_F), rock: L.program('石頭', rockV, clip(G.ROCK_F)), collar: L.program('石腳陰影', collarV, G.COLLAR_F),
+  near: L.program('近草', G.GRASS_V(34, 0, model ? 60 : 19, .021, .62), dim(G.GRASS_F), foot), far: L.program('遠草', G.GRASS_V(96, 13, 54, .060, .66), dim(G.GRASS_F), foot), hills: L.program('山坡草', G.GRASS_V(400, 54, 175, .105, .85), clip(G.GRASS_F), foot), sprig: L.program('短草', G.SPRIG_V, dim(G.GRASS_F), foot), heads: L.program('山坡花', G.HEAD_V, clip(G.HEAD_F)),
+  petals: L.program('近花', G.FLOWER_V(true), clip(G.FLOWER_F(true)), foot), dots: L.program('遠花', G.FLOWER_V(false), clip(G.FLOWER_F(false)), foot),
+  country: L.program('遠山', G.FAR_V, G.FAR_F), cards: L.program('遠樹', G.CARD_V, G.CARD_F), mist: L.program('薄霧', G.MIST_V, G.MIST_F), sky: L.program('天空', G.SKY_V.replace('vec4(position.xy, 0.0, 1.0)', 'vec4(position.xy, 1.0, 1.0)'), G.SKY_F), drift: L.program('飄花', G.DRIFT_V, G.DRIFT_F.replace('(2.0 + clamp(vUv.y, 0.004, 0.996)) * 0.25', 'clamp(vUv.y, 0.004, 0.996)')),
+  hero: L.program('角色', `
+#include <shadowmap_pars_vertex>
+uniform vec4 uFrame; uniform vec3 uWalker; uniform vec3 uFace2; uniform vec3 uSun; uniform vec3 uHeroAt; varying vec2 vUv; varying vec3 vWorld; varying float vCast;
+void main() {
+    bool casting = projectionMatrix[3][3] > 0.5; vec2 q = position.xy; vec3 side = casting ? normalize(vec3(uSun.z, 0.0, -uSun.x)) : uFace2;
+    vUv = (uFrame.xy + vec2(q.x + 0.5, 1.0 - q.y)) / uFrame.zw; vec3 mvPosition = vec3(0.0), transformedNormal = vec3(0.0, 1.0, 0.0);
+    vWorld = uHeroAt + side * q.x * 2.36 + vec3(0.0, (q.y - 0.15) * 2.95, 0.0); vCast = casting ? 1.0 : 0.0;
+    mvPosition = (viewMatrix * vec4(uHeroAt + vec3(0.0, 0.5, 0.0) + uSun * 0.6, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+    #include <shadowmap_vertex>
+}`, `
+#include <shadowmap_pars_fragment>
+#include <shadowmask_pars_fragment>
+${G.AIR}
+uniform sampler2D uHero; varying vec2 vUv; varying vec3 vWorld; varying float vCast;
+void main() {
+    vec4 t = texture2D(uHero, vUv); if (t.a < 0.5) discard; vec3 c = pow(t.rgb, vec3(2.2)); // 遊戲的圖原色，在樹蔭裡才跟著變暗
+    gl_FragColor = vec4(inHaze(c * mix(vec3(0.42, 0.50, 0.60), vec3(1.10, 1.06, 0.98), vCast > 0.5 ? 1.0 : getShadowMask()), vWorld), 1.0);
+}`, foot),
+  veil: L.program('空氣', quadV, K.shafts ? far1 : far1.replace('end = min(far, 52.0)', 'end = 0.0')), high: L.program('亮部', quadV, lite ? far1.replace(/STEPS = \d+/, 'STEPS = 8').replace(/gl_FragColor = vec4\(c, 1\.0\);\s*\}$/, 'vec3 raw = texture2D(tScene, vUv).rgb; gl_FragColor = vec4(raw * smoothstep(0.92, 0.93, dot(raw, vec3(0.2126, 0.7152, 0.0722))), sum); }') : 'uniform sampler2D tDiffuse; varying vec2 vUv; void main() { vec3 c = texture2D(tDiffuse, vUv).rgb; float v = dot(c, vec3(0.2126, 0.7152, 0.0722)); gl_FragColor = vec4(c * smoothstep(0.92, 0.93, v), 1.0); }'),
+  blur: L.program('暈開', quadV, `uniform sampler2D tDiffuse; uniform vec2 uStep; uniform float uWide; varying vec2 vUv; void main() { float s = uWide / 3.0, sum = 0.39894 / s; vec4 c = texture2D(tDiffuse, vUv) * sum; for (float i = 1.0; i < uWide; i += 1.0) { float w = 0.39894 * exp(-0.5 * i * i / (s * s)) / s; c += (texture2D(tDiffuse, vUv + uStep * i) + texture2D(tDiffuse, vUv - uStep * i)) * w; sum += 2.0 * w; } gl_FragColor = c / sum; }`),
+  last: L.program('上螢幕', quadV, `uniform sampler2D tDiffuse; ${[0, 1, 2, 3, 4].map(i => `uniform sampler2D uGlow${i};`).join(' ')} varying vec2 vUv; ${TONE}
+void main() { vec3 c = texture2D(tDiffuse, vUv).rgb; c += 0.34 * (${[1, .8, .6, .4, .2].map((f, i) => `${mix(f, 1.2 - f, .55).toFixed(4)} * texture2D(uGlow${i}, vUv).rgb`).join(' + ')}); gl_FragColor = vec4(onScreen(c, vUv), 1.0); }`),
+  // 手機版：空氣＋上螢幕一次做完，少兩次整頁讀寫；林間光束在 1/4 大小算、放在暈開那張的透明度裡
+  one: L.program('手機一次完成', quadV, far1.replace('end = min(far, 52.0)', 'end = 0.0').replace('sum = 0.0', 'sum = texture2D(uGlow2, vUv).a').replace(/void main\(\) \{/, `uniform sampler2D uGlow2; ${TONE}\nvoid main() {`).replace(/gl_FragColor = vec4\(c, 1\.0\);\s*\}$/, 'c += texture2D(uGlow2, vUv).rgb * 0.5; gl_FragColor = vec4(onScreen(c, vUv), 1.0); }')),
+  shrink: L.program('縮回', quadV, `varying vec2 vUv; uniform sampler2D tDiffuse; uniform vec2 uFrom; uniform vec2 uTo;
+void main() { vec2 at = vUv * uFrom, corner = floor(at - 0.5) + 0.5, reach = 0.9 * max(vec2(1.0), uFrom / uTo); vec3 sum = vec3(0.0); float total = 0.0;
+    for (int y = -1; y <= 2; y++) for (int x = -1; x <= 2; x++) { vec2 spot = corner + vec2(float(x), float(y)), near = max(vec2(0.0), 1.0 - abs(spot - at) / reach); near = near * near * (3.0 - 2.0 * near); float w = near.x * near.y; sum += texture2D(tDiffuse, spot / uFrom).rgb * w; total += w; }
+    gl_FragColor = vec4(sum / max(total, 0.0001), 1.0); }`),
+};
+for (const k of ['leaf', 'wood', 'rock', 'hero']) { const [n, v, f, o] = P[k].from; P[k + 'Cast'] = L.program(n + '（投影）', v, f, { ...o, shadow: NONE }); }
+if (model) P.ball = L.program('樹冠的球', 'attribute vec4 aBall; attribute vec2 aHigh; varying vec3 vN; varying vec3 vWorld; varying vec3 vP; void main() { vP = position; vec3 r = vec3(aBall.w, aHigh.x, aBall.w); vN = normalize(position / r); vWorld = aBall.xyz + position * r; gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }', 'uniform vec3 uSun; varying vec3 vN; varying vec3 vWorld; varying vec3 vP; void main() { vec3 n = normalize(vN); float l = smoothstep(-0.3, 0.95, dot(n, uSun)); vec3 c = mix(vec3(0.050, 0.040, 0.030), vec3(0.42, 0.34, 0.25), l); float w = min(abs(vP.x) / fwidth(vP.x), min(abs(vP.y) / fwidth(vP.y), abs(vP.z) / fwidth(vP.z))); c = mix(c, vec3(0.62, 0.55, 0.45), 0.35 * (1.0 - smoothstep(0.6, 1.4, w))); gl_FragColor = vec4(c, 1.0); }');
+L.ready();
+
+/* ---------- 網格 ---------- */
+const inter = (v, size, fields, div) => ({ buf: L.buffer(v), stride: size * 4, div, at: Object.fromEntries(fields.map(([n, s, o]) => [n, [s, o * 4]])) });
+const leafy = n => floor(n * K.leaf), plants = growPlants(), W = plants.wood, card = new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), six = new Uint16Array([0, 1, 2, 0, 2, 3]);
+const leafMesh = q => Object.assign(L.mesh([inter(card, 3, [['position', 3, 0]]), inter(q.data, 20, [['aFoot', 4, 0], ['aMass', 4, 4], ['aSpray', 4, 8], ['aSkin', 4, 12], ['aPaint', 4, 16]], 1)], six), { count: q.count });
+const crowns = leafMesh(plants.crowns), groves = leafMesh(plants.groves), bushes = leafMesh(plants.bushes), wood = L.mesh([[W.P, 3, 'position'], [W.N, 3, 'normal'], [W.F, 4, 'aFoot'], [W.S, 4, 'aStem'], [W.B, 4, 'aBark']].map(([v, n, k]) => inter(v, n, [[k, n, 0]])), W.I);
+const d0 = disc(), land = L.mesh([inter(d0.v, 3, [['position', 3, 0]])], d0.i), TUFT = [['position', 3, 0], ['aBlade', 4, 3]], blades = (b, r, w, place, f, n) => { const t = tuft(b, r, w); return Object.assign(L.mesh([inter(t.v, 7, TUFT), inter(place, n, f, 1)], t.i), { place, ix: t.i }); };
+const { kinds, nooks } = layRocks(shapes, edges), mead = meadow(edges, nooks), T4 = [['aTuft', 4, 0]];
+const near = blades(7, 3, .17, patch(11000, 34, rnd), T4, 4), far = blades(6, 1, .42, patch(9000, 96, rnd), T4, 4), hills = blades(6, 1, .85, mead.hills, T4, 4), sprigs = blades(7, 2, 1, mead.sprigs, [['aSpot', 4, 0], ['aForm', 3, 4]], 7), nSprig = mead.sprigs.length / 7;
+const rim = [0, 0, 0], fan = []; for (let i = 0; i < 6; i++) { rim.push(cos(i / 6 * TAU), sin(i / 6 * TAU), 0); fan.push(0, 1 + i, 1 + (i + 1) % 6); } const heads = L.mesh([inter(new Float32Array(rim), 3, [['position', 3, 0]]), inter(mead.heads, 4, [['aSpot', 4, 0]], 1)], new Uint16Array(fan)), nHead = mead.heads.length / 4;
+const F8 = flowers(), nFlower = F8.length / 8, BLOOM = [['aRoot', 4, 0], ['aForm', 4, 4]], shapeOf = c => { const s = flowerShape(c); return [inter(s.v, 5, [['position', 3, 0], ['aPart', 2, 3]]), s.i]; }, [cs, ci] = shapeOf(true), [fs, fi] = shapeOf(false), nearF = new Float32Array(700 * 8), nearPart = { buf: L.buffer(nearF, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW), stride: 32, div: 1, at: { aRoot: [4, 0], aForm: [4, 16] } }, petals = L.mesh([cs, nearPart], ci), dots = L.mesh([fs, inter(F8, 8, BLOOM, 1)], fi);
+const D = distance(), country = L.mesh([inter(D.v, 10, [['position', 3, 0], ['normal', 3, 3], ['aLook', 4, 6]])], D.i), cards = L.mesh([inter(new Float32Array([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0]), 3, [['position', 3, 0]]), inter(D.trees, 8, [['aSpot', 4, 0], ['aWay', 4, 4]], 1)], six), nCard = D.trees.length / 8, mist = L.mesh([inter(D.mist, 5, [['position', 3, 0], ['aSoft', 2, 3]])], D.mistI);
+const gp = [], gi = []; for (let y = 0; y <= 3; y++) for (let x = 0; x <= 2; x++) { gp.push(x / 2 - .5, .5 - y / 3, 0); if (x < 2 && y < 3) { const a = y * 3 + x; gi.push(a, a + 3, a + 1, a + 3, a + 4, a + 1); } } const air = drift(rnd), nAir = lite ? 65 : 130, drifting = L.mesh([inter(new Float32Array(gp), 3, [['position', 3, 0]]), inter(air, 6, [['aSpot', 4, 0], ['aWhat', 2, 4]], 1)], new Uint16Array(gi)), person = L.mesh([inter(new Float32Array([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0]), 3, [['position', 3, 0]])], six);
+// 石頭：每種形狀兩級，照離鏡頭多遠選；看不到的不送
+const rocks = []; for (const [name, k] of kinds) {
+  const s = shapes[name], level = q => [{ buf: L.buffer(new Uint8Array(rockBin, q.v, q.nv * 24)), stride: 24, at: { position: [3, 0], normal: [4, 12, B8, true], aLook: [4, 16, UB, true], aLayer: [1, 20] } }, new Uint32Array(rockBin.slice(q.i, q.i + q.ni * 4))], inst = () => ({ buf: L.buffer(new Float32Array(k.puts.length * 8), gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW), stride: 32, div: 1, at: { iAt: [4, 0], iBy: [4, 16] } });
+  const mk = q => { const i = inst(), [v, ix] = level(q); return { m: L.mesh([v, i], ix), i, n: 0 }; }, c = collar(k.outline, name.startsWith('Near') ? .42 : name.startsWith('Great') ? .75 : .45), all = new Float32Array(k.puts.flatMap(p => p));
+  rocks.push({ name, pebble: name.startsWith('Pebble'), all, n: k.puts.length, reach: max(...k.outline), full: K.rock ? mk(s.full) : null, lite: mk(s.lite), under: L.mesh([inter(c.v, 4, [['position', 3, 0], ['aSoft', 1, 3]]), { buf: L.buffer(all), stride: 32, div: 1, at: { iAt: [4, 0], iBy: [4, 16] } }], c.i) });
+}
+const scratch = new Float32Array(4096); let rockAt = [1e9, 0, 0, 0, 0]; function pickRocks(cam) { const eye = cam.eye, turn = cam.ahead[0] * rockAt[2] + cam.ahead[1] * rockAt[3] + cam.ahead[2] * rockAt[4]; if (hypot(eye[0] - rockAt[0], eye[2] - rockAt[1]) < 1.5 && turn > .995) return; rockAt = [eye[0], eye[2], ...cam.ahead]; for (const r of rocks) { for (const [lv, want] of [[r.full, true], [r.lite, false]]) { if (!lv) continue; let n = 0; for (let i = 0; i < r.n; i++) { const o = i * 8, d = hypot(r.all[o] - eye[0], r.all[o + 2] - eye[2]); if ((r.full ? d < K.rock : false) !== want) continue; if (r.pebble && d > (lite ? 14 : 45)) continue; if (!seen(cam, r.all[o], r.all[o + 1], r.all[o + 2], r.reach * r.all[o + 4] * 1.2 + (r.pebble ? 1.6 : 5), .1)) continue; scratch.set(r.all.subarray(o, o + 8), n++ * 8); } lv.n = n; if (n) gl.bindBuffer(gl.ARRAY_BUFFER, lv.i.buf); if (n) gl.bufferSubData(gl.ARRAY_BUFFER, 0, scratch, 0, n * 8); } } }
+let nNear = 1, flowerAt = [1e9, 0]; function pickFlowers(eye) { const all = floor(nFlower * K.flowers); if (hypot(eye[0] - flowerAt[0], eye[2] - flowerAt[1]) < 1.2) return; flowerAt = [eye[0], eye[2]]; let n = 0; for (let i = 0; i < all && n < 700; i++) { const o = i * 8, x = F8[o] - eye[0], z = F8[o + 1] - eye[2], reach = 8 + (F8[o + 3] === 4 ? 9 : 0); if (x * x + z * z <= reach * reach) nearF.set(F8.subarray(o, o + 8), n++ * 8); } nNear = n; gl.bindBuffer(gl.ARRAY_BUFFER, nearPart.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, nearF, 0, n * 8); }
+let balls = null; if (model) { const p = [], ix = [], A = 48, R = 24; for (let j = 0; j <= R; j++) for (let i = 0; i <= A; i++) { const a = i / A * TAU, b = j / R * Math.PI; p.push(sin(b) * cos(a), cos(b), sin(b) * sin(a)); if (i < A && j < R) { const k = j * (A + 1) + i; ix.push(k, k + 1, k + A + 1, k + 1, k + A + 2, k + A + 1); } } const m = plants.demo, q = m.masses.slice(0, 11); balls = Object.assign(L.mesh([inter(new Float32Array(p), 3, [['position', 3, 0]]), inter(new Float32Array(q.flatMap(b => [m.x + b.x, m.y + b.y, m.z + b.z, b.r, b.h, 0])), 6, [['aBall', 4, 0], ['aHigh', 2, 4]], 1)], new Uint16Array(ix)), { count: q.length }); }
+
+// 說明圖三：挑一顆球上朝鏡頭的五張葉片卡，畫上框
+let samples = null; if (model) { const d = plants.crowns.data, m = plants.demo, q = m.masses[3], out = []; for (let i = 0; i < d.length && out.length < 100; i += 20) { if (abs(d[i] - m.x) > .01 || abs(d[i + 2] - m.z) > .01 || abs(d[i + 4] - q.x) > .01 || abs(d[i + 6] - q.z) > .01) continue; const n = [d[i + 12], d[i + 13], d[i + 14]]; if (n[0] * .4 + n[2] * .75 + n[1] * .2 < .25) continue; const at = [d[i + 8], d[i + 9], d[i + 10]].map(v => v * 1.42); let far = true; for (let k = 0; k < out.length; k += 20) if (hypot(out[k + 8] - at[0], out[k + 9] - at[1], out[k + 10] - at[2]) < .95) far = false; if (far) out.push(...d.subarray(i, i + 8), ...at, .95, ...d.subarray(i + 12, i + 20)); } samples = L.mesh([inter(card, 3, [['position', 3, 0]]), inter(new Float32Array(out.concat(Array(100 - out.length).fill(0))), 20, [['aFoot', 4, 0], ['aMass', 4, 4], ['aSpray', 4, 8], ['aSkin', 4, 12], ['aPaint', 4, 16]], 1)], six); }
+
+/* ---------- 看不到的不畫 ---------- */
+/** 球（中心、半徑）碰不碰得到鏡頭的視野；slack 是多留的角度，給隔幾格才重算的清單用 */
+const seen = (cam, x, y, z, r, slack = 0) => { const dx = x - cam.eye[0], dy = y - cam.eye[1], dz = z - cam.eye[2], on = v => dx * v[0] + dy * v[1] + dz * v[2], d = on(cam.ahead), h = Math.tan(cam.fov * Math.PI / 360) + slack, w = h * cam.aspect + slack; return d > -r && abs(on(cam.right)) - max(0, d) * w <= r * hypot(1, w) && abs(on(cam.up)) - max(0, d) * h <= r * hypot(1, h); };
+/** 同一批實例照格子分組，共用形狀；ball 算每一組的外接球 */
+function grouped(data, size, fields, key, shape, ix, ball) { const by = new Map(); for (let i = 0; i < data.length; i += size) { const k = key(i); by.has(k) ? by.get(k).push(i) : by.set(k, [i]); } const o = new Float32Array(data.length), at = []; let n = 0; for (const [k, list] of by) { at.push([k, list, n]); for (const i of list) o.set(data.subarray(i, i + size), size * n++); } const buf = L.buffer(o); return at.map(([k, list, from]) => ({ ...ball(k, list), n: list.length, m: L.mesh([shape, { buf, stride: size * 4, div: 1, at: Object.fromEntries(fields.map(([f, c, q]) => [f, [c, (from * size + q) * 4]])) }], ix) })); }
+const LEAF = [['aFoot', 4, 0], ['aMass', 4, 4], ['aSpray', 4, 8], ['aSkin', 4, 12], ['aPaint', 4, 16]], cardPart = inter(card, 3, [['position', 3, 0]]);
+const trees = model ? [] : [plants.bushes, plants.crowns, plants.groves].flatMap((p, k) => { const d = p.data.subarray(0, leafy(p.count) * 20), cell = [9, 1, 18][k]; return grouped(d, 20, LEAF, i => floor(d[i] / cell) + ',' + floor(d[i + 2] / cell), cardPart, six, (_, list) => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const i of list) for (let a = 0; a < 3; a++) { const v = d[i + a] + d[i + 4 + a], r = d[i + 7] + 1; lo[a] = min(lo[a], v - r); hi[a] = max(hi[a], v + r); } return { x: (lo[0] + hi[0]) / 2, y: (lo[1] + hi[1]) / 2, z: (lo[2] + hi[2]) / 2, r: hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2 }; }); });
+const turf = [[near, 34, 5, K.near], [far, 96, 6, K.far]].map(([m, span, side, count]) => { const d = m.place.subarray(0, count * 4), w = span / side; return { span, w, list: grouped(d, 4, T4, i => min(side - 1, floor(d[i] / w)) + ',' + min(side - 1, floor(d[i + 1] / w)), m.parts[0], m.ix, k => { const [x, z] = k.split(',').map(Number); return { x: x * w, z: z * w }; }) }; });
+const short = grouped(mead.sprigs, 7, [['aSpot', 4, 0], ['aForm', 3, 4]], i => floor(mead.sprigs[i] / 12) + ',' + floor(mead.sprigs[i + 2] / 12), sprigs.parts[0], sprigs.ix, k => { const [x, z] = k.split(',').map(v => v * 12 + 6); return { x, y: landHeight(x, z) + .5, z }; });
+/** 草片會跟著人環繞，一格可能分在兩頭，兩頭都看 */
+function lawn(P, t, cam) { const f = v => { const at = (c, m) => floor((m - c) / t.span + .5) * t.span; return [...new Set([at(v[0], v[1]), at(v[0] + t.w, v[1])])].map(k => v[0] + k + t.w / 2); }; for (const g of t.list) if (f([g.x, U.uMid[0]]).some(x => f([g.z, U.uMid[2]]).some(z => seen(cam, x, landHeight(x, z) + .3, z, t.w * .72 + 1.2)))) L.draw(P, g.m, g.n); }
+
+/* ---------- 影子 ---------- */
+const suns = Array.from({ length: K.cascades }, () => L.shadowMap(K.shadow)), SZ = SUN, SX = norm(cross([0, 1, 0], SZ)), SY = cross(SZ, SX); if (K.cascades === 1) U.uShade0 = suns[0].tex; else U.uShade0 = suns[0].tex; U.uShade1 = suns.at(-1).tex; U.uDeep0 = U.uShade0; U.uDeep1 = U.uShade1; U.uSun0 = U.uSun1 = new Float32Array(16);
+const BIAS = new Float32Array([.5, 0, 0, 0, 0, .5, 0, 0, 0, 0, .5, 0, .5, .5, .5, 1]);
+/** 一段視野的外接球；照影子貼圖的格子對齊，走路時影子邊不會抖 */
+function sunFor(cam, a, b, map) {
+  const t = Math.tan(cam.fov * Math.PI / 360), k2 = t * t * (1 + cam.aspect * cam.aspect), z = min(b, (a + b) / 2 * (1 + k2)), r = Math.ceil(max(hypot(z - a, a * sqrt(k2)), hypot(b - z, b * sqrt(k2))) * 8) / 8, c = [0, 1, 2].map(i => cam.eye[i] + cam.ahead[i] * z), s = 2 * r / map.w, q = v => c[0] * v[0] + c[1] * v[1] + c[2] * v[2], x = Math.round(q(SX) / s) * s, y = Math.round(q(SY) / s) * s, w = q(SZ), e = [0, 1, 2].map(i => SX[i] * x + SY[i] * y + SZ[i] * w), view = viewOf(SX, SY, SZ, e), proj = box(r, -r - 30, r + 10); return { view, proj, m: mul4(BIAS, mul4(proj, view)), r, has: (x, y, z, R) => { const d = [x - e[0], y - e[1], z - e[2]], on = v => abs(d[0] * v[0] + d[1] * v[1] + d[2] * v[2]); return on(SX) < r + R && on(SY) < r + R; }, texel: 1 / map.w };
+}
+function shadows(cam) {
+  const cut = [[.1, 5.9], [5.9, K.reach]], list = K.cascades === 1 ? [[.1, K.reach]] : cut, made = list.map((c, i) => sunFor(cam, ...c, suns[i])); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
+  const hold = [U.uShade0, U.uShade1]; U.uShade0 = U.uShade1 = null; // 畫影子時不能同時讀影子
+  made.forEach((s, i) => { L.into(suns[i]); gl.clear(gl.DEPTH_BUFFER_BIT); U.viewMatrix = s.view; U.projectionMatrix = s.proj; gl.disable(gl.CULL_FACE); L.use(P.leafCast); if (model) for (const m of [crowns, groves, bushes]) L.draw(P.leafCast, m, m.count); for (const t of trees) if (s.has(t.x, t.y, t.z, t.r)) L.draw(P.leafCast, t.m, t.n); if (!still) { L.use(P.heroCast); L.draw(P.heroCast, person); } gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); L.use(P.woodCast); L.draw(P.woodCast, wood); L.use(P.rockCast); for (const r of rocks) if (!r.pebble) for (const l of [r.full, r.lite]) if (l) L.draw(P.rockCast, l.m, l.n); });
+  gl.cullFace(gl.BACK); gl.disable(gl.POLYGON_OFFSET_FILL); [U.uShade0, U.uShade1] = hold; U.uSun1 = made.at(-1).m; U.uSun0 = made[0].m; U.uSplit = [...cam.ahead.map(v => v / 5.9), -(cam.ahead[0] * cam.eye[0] + cam.ahead[1] * cam.eye[1] + cam.ahead[2] * cam.eye[2]) / 5.9]; U.uTexel = [K.cascades === 1 ? 0 : made[0].texel, made.at(-1).texel];
+}
+
+/* ---------- 畫一格 ---------- */
+let S = null; function sizes() {
+  const w = innerWidth, h = innerHeight, dpr = devicePixelRatio, out = min(lite ? 1.6 : 2, dpr), W0 = Math.round(w * out), H0 = Math.round(h * out); if (S && S.w === W0 && S.h === H0) return; for (const k of ['scene', 'veil', 'tone']) L.drop(S?.[k]); for (const g of S?.glow ?? []) g.forEach(L.drop);
+  canvas.width = W0; canvas.height = H0; const fine = K.fine && max(K.fine, out), fw = K.fine ? Math.round(w * fine) : W0, fh = K.fine ? Math.round(h * fine) : H0; S = { w: W0, h: H0, scene: L.target(fw, fh, { depth: true, samples: K.samples }), glow: [] }; if (!lite) { S.veil = L.target(fw, fh); S.tone = L.target(fw, fh, { kind: L.BYTE }); }
+  let x = Math.round(fw / (lite ? 4 : 2)), y = Math.round(fh / (lite ? 4 : 2)); for (let i = 0; i < (lite ? 1 : 5); i++) { S.glow.push([L.target(x, y), L.target(x, y)]); x = max(1, Math.round(x / 2)); y = max(1, Math.round(y / 2)); }
+}
+const vec = { uEye: 1, uRight: 1, uUp: 1, uAhead: 1 };
+U.uCrowns = new Float32Array(TREES.flatMap(t => { const s = [[5.3, 3.5], [5.3, 3.5], [5.3, 3.4], [4.9, 2.2], [5.6, 2], [5.2, 1.9]][t.kind]; return [t.x, s[0] * t.size, t.z, s[1] * t.size]; }));
+U.uStep = [0, 0]; U.uWide = 0; U.uFrame = [0, 0, 9, 8]; U.uFace2 = [1, 0, 0]; U.uHeroAt = [0, 0, 0]; U.uAir = 1; U.uDrift = [0, 0]; U.uRange = [.1, 480]; U.uFrom = [1, 1]; U.uTo = [1, 1];
+function frame(cam, time) {
+  sizes(); L.stats.draws = L.stats.tris = 0; L.stats.by = {}; const T = S.scene, high = Math.tan(cam.fov * Math.PI / 360), scale = T.h / S.h;
+  Object.assign(U, { uTime: time, uMid: [cam.eye[0] + cam.flat[0] * (model ? 19 : 11), 0, cam.eye[2] + cam.flat[2] * (model ? 19 : 11)], cameraPosition: cam.eye, uFine: max(0, Math.log2((lite ? 11.25 : 22.5) / (T.h / 2 / high * Math.PI / 180)) - .25), uEye: cam.eye, uRight: cam.right.map(v => v * high * cam.aspect), uUp: cam.up.map(v => v * high), uAhead: cam.ahead, uDrift: [-810.8 - 2.8 * time, -853.1 - 1.1 * time] });
+  pickRocks(cam); pickFlowers(cam.eye); shadows(cam);
+  U.viewMatrix = viewOf(cam.right, cam.up, cam.ahead.map(v => -v), cam.eye); U.projectionMatrix = lens(cam.fov, cam.aspect, .1, 480);
+  L.into(T, true); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.clearColor(...(model ? [.0425, .0425, .0425] : [.62, .85, .95]), 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const put = (p, m, n) => { L.use(p); L.draw(p, m, n); }; gl.disable(gl.CULL_FACE);
+  put(P.hero, person, still ? 0 : 1);
+  if (!model) { L.use(P.leaf); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); for (const t of trees) if (seen(cam, t.x, t.y, t.z, t.r)) L.draw(P.leaf, t.m, t.n); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); }
+  else { L.use(P.leaf); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); L.draw(P.leaf, bushes, bushes.count); U.uGhost = 1; gl.depthMask(false); put(P.leaf, crowns, crowns.count); gl.depthMask(true); U.uGhost = 0; gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); put(P.ball, balls, balls.count); U.uGhost = 2; put(P.leaf, samples, 5); U.uGhost = 0; }
+  L.use(P.near); lawn(P.near, turf[0], cam); L.use(P.sprig); for (const g of short) if (seen(cam, g.x, g.y, g.z, 9)) L.draw(P.sprig, g.m, g.n); put(P.petals, petals, nNear); put(P.dots, dots, floor(nFlower * K.flowers)); L.use(P.far); lawn(P.far, turf[1], cam); if (!model) { put(P.hills, hills, floor(6500 * K.hills)); put(P.heads, heads, floor(nHead * K.hills)); }
+  gl.enable(gl.CULL_FACE); put(P.wood, wood, 1); if (!model) { L.use(P.rock); for (const r of rocks) for (const l of [r.full, r.lite]) if (l) L.draw(P.rock, l.m, l.n); } put(P.land, land, 1);
+  if (!model) { put(P.country, country, 1); gl.disable(gl.CULL_FACE); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); put(P.cards, cards, floor(nCard * K.trees)); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.depthMask(false); put(P.sky, L.tri, 1); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); put(P.mist, mist, 1); }
+  gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.CULL_FACE); if (!model) { L.use(P.collar); for (const r of rocks) if (!r.pebble || !lite) L.draw(P.collar, r.under, r.n); }
+  gl.disable(gl.CULL_FACE); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); if (!model) put(P.drift, drifting, nAir); gl.disable(gl.BLEND); L.resolve(T); gl.disable(gl.DEPTH_TEST);
+  // 後製
+  U.tScene = T.tex; U.tDepth = T.depth; let src = T; U.uAir = 1; if (!lite) { U.uAir = model ? 0 : 1; L.pass(P.veil, S.veil); src = S.veil; }
+  U.tDiffuse = src.tex; L.pass(P.high, S.glow[0][0]); S.glow.forEach(([a, b], i) => { if (i) U.tDiffuse = S.glow[i - 1][0].tex; else U.tDiffuse = a.tex; U.uWide = lite ? 9 : [6, 10, 14, 18, 22][i]; U.uStep = [1 / a.w, 0]; L.pass(P.blur, b); U.tDiffuse = b.tex; U.uStep = [0, 1 / a.h]; L.pass(P.blur, a); U['uGlow' + i] = a.tex; });
+  if (lite) { U.uGlow2 = S.glow[0][0].tex; U.uAir = 1; L.pass(P.one, null); } else { U.tDiffuse = src.tex; L.pass(P.last, S.tone); U.tDiffuse = S.tone.tex; U.uFrom = [T.w, T.h]; U.uTo = [S.w, S.h]; L.pass(P.shrink, null); }
+}
+
+/* ---------- 鏡頭與走路 ---------- */
+const lookFrom = (x, y, z, yaw, pitch, fov = 50) => { const cp = cos(pitch), ahead = [-sin(yaw) * cp, sin(pitch), -cos(yaw) * cp], right = [cos(yaw), 0, -sin(yaw)]; return { eye: [x, y, z], ahead, right, up: cross(right, ahead), flat: [-sin(yaw), 0, -cos(yaw)], fov, aspect: innerWidth / max(1, innerHeight), yaw }; };
+const PLACES = { path: [-2, 1.4, -22, 0, .10], gold: [-9, 1.2, -8, -.6, .08], flowers: [-3.2, .9, 14, -.12, .07], boulder: [9, 1.4, -12, .35, .08], clearing: [-14, 1.5, 6, -1.2, .05], first: [.4, 3.9, 19, .06, -.045] };
+if (model) { const m = plants.demo, y = .62, D = 19.4, R = 3.9; U.uClip = [m.x, m.z, 8]; PLACES.leaves = [m.x + sin(y) * D - cos(y) * R, 5.2, m.z + cos(y) * D + sin(y) * R, y, -.085, 38]; }
+const man = { x: .3, z: 12.5, dir: 0, go: 0, step: 0, yaw: .06, pitch: -.16 }, keys = new Set(), stick = { on: false, x: 0, y: 0 }; Object.assign(man, { x: +(Q.get('x') ?? man.x), z: +(Q.get('z') ?? man.z), yaw: +(Q.get('yaw') ?? man.yaw) });
+addEventListener('keydown', e => keys.add(e.code)); addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
+const zone = document.getElementById('stick'), knob = zone.firstElementChild, moveStick = e => { const r = zone.getBoundingClientRect(), x = e.clientX - r.left - 60, y = e.clientY - r.top - 60, d = hypot(x, y) || 1, k = min(1, 38 / d); stick.x = x * k / 38; stick.y = y * k / 38; knob.style.transform = `translate(${x * k}px,${y * k}px)`; };
+zone.addEventListener('pointerdown', e => { zone.setPointerCapture(e.pointerId); stick.on = true; zone.classList.add('on'); moveStick(e); }); zone.addEventListener('pointermove', e => stick.on && moveStick(e)); for (const n of ['pointerup', 'pointercancel']) zone.addEventListener(n, () => { stick.on = false; stick.x = stick.y = 0; knob.style.transform = ''; zone.classList.remove('on'); });
+let drag = null; canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); drag = [e.clientX, e.clientY]; }); canvas.addEventListener('pointermove', e => { if (!drag) return; const k = 2.6 / max(300, innerHeight); man.yaw -= (e.clientX - drag[0]) * k; man.pitch = clamp(man.pitch - (e.clientY - drag[1]) * k, -.75, .30); drag = [e.clientX, e.clientY]; }); for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, () => { drag = null; });
+const held = (...k) => k.some(c => keys.has(c)) ? 1 : 0;
+function walk(dt) {
+  let x = stick.x + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'), y = -stick.y + held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown'); const n = hypot(x, y); man.go = n > .15 ? min(1, n) : 0;
+  if (man.go) { x /= n; y /= n; const v = 3.4 * man.go, s = sin(man.yaw), c = cos(man.yaw), dx = -s * y + c * x, dz = -c * y - s * x; man.x += dx * v * dt; man.z += dz * v * dt; man.dir = atan2(dx, dz); man.step += dt * v * 3.1;
+    const out = (ox, oz, r) => { const ax = man.x - ox, az = man.z - oz, d = hypot(ax, az); if (d < r && d > .001) { man.x = ox + ax / d * r; man.z = oz + az / d * r; } }; for (const t of TREES) out(t.x, t.z, (GIRTH[t.kind] + .06) * t.size + .35); for (const r of ROCKS) out(r.x, r.z, r.r * .95 + .35); const f = hypot(man.x, man.z); if (f > 44) { man.x *= 44 / f; man.z *= 44 / f; } }
+  const g = landHeight(man.x, man.z), rel = man.dir - man.yaw, d = ((Math.round(-rel / (TAU / 8)) % 8) + 8) % 8; U.uFrame = [man.go ? floor(man.step) % 8 : 8, d, 9, 8]; U.uWalker = [man.x, 0, man.z]; U.uHeroAt = [man.x, g, man.z];
+  const back = 5.6, cp = cos(man.pitch), ex = man.x + sin(man.yaw) * back * cp, ez = man.z + cos(man.yaw) * back * cp, ey = max(landHeight(ex, ez) + .45, g + 1.55 - sin(man.pitch) * back); const cam = lookFrom(ex, ey, ez, man.yaw, man.pitch, 50); U.uFace2 = cam.right; return cam;
+}
+
+/* ---------- 主迴圈 ---------- */
+const nums = { dt: [], cpu: [], full: [] }, mean = a => a.reduce((s, v) => s + v, 0) / max(1, a.length), one = new Uint8Array(4), keep = (a, v, n) => { a.push(v); if (a.length > n) a.shift(); };
+let clock = +(Q.get('t') ?? 4), last = 0, count = 0; const bytes = () => L.texBytes + suns.reduce((s, m) => s + m.size, 0) + S.scene.size + (S.veil?.size ?? 0) + (S.tone?.size ?? 0) + S.glow.flat().reduce((s, g) => s + g.size, 0);
+function tick(now, fixed) {
+  const dt = fixed ?? min(.05, (now - last) / 1000 || .016); if (last && !fixed) keep(nums.dt, now - last, 60); last = now; clock += dt; const a = performance.now(); let cam; if (still && PLACES[still]) { const p = PLACES[still]; cam = lookFrom(p[0], landHeight(p[0], p[2]) + p[1], p[2], p[3], p[4], p[5]); U.uWalker = [p[0], model ? 9 : 0, p[2]]; } else cam = walk(dt);
+  frame(cam, clock); const b = performance.now(); keep(nums.cpu, b - a, 60); if (++count % 20 === 0 || Q.has('bench')) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, UB, one); keep(nums.full, performance.now() - a, 20); }
+  if (count % 15 === 0) hud.firstElementChild.textContent = `每格 ${mean(nums.dt).toFixed(1)} 毫秒　畫完 ${mean(nums.full).toFixed(1)}　程式 ${mean(nums.cpu).toFixed(1)}`;
+}
+const link = document.getElementById('mode'); link.textContent = lite ? '手機版' : '完整版'; link.onclick = () => { Q.set('lite', lite ? '0' : '1'); location.search = Q; };
+if (still || Q.has('clean')) document.body.classList.add('clean');
+let run = !Q.has('hold'); (function loop(now) { if (run) tick(now); requestAnimationFrame(loop); })(performance.now());
+window.__meadow = { ready: true, load: Math.round(performance.now() - t0), lite, step: dt => tick(performance.now(), dt), man, stick, nums, mean, info: () => ({ by: L.stats.by, draws: L.stats.draws, tris: Math.round(L.stats.tris), size: [S.scene.w, S.scene.h], canvas: [S.w, S.h], mb: +(bytes() / 1048576).toFixed(1), texMb: +(L.texBytes / 1048576).toFixed(1), full: mean(nums.full), cpu: mean(nums.cpu), dt: mean(nums.dt) }), gl };
