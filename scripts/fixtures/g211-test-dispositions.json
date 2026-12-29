@@ -17,7 +17,6 @@
       "scripts/test-g171-world-tree-return.mjs",
       "scripts/test-g203-paperdoll-pet-browser.mjs",
       "scripts/test-g211-automation-review.mjs",
-      "scripts/test-g211-c1-overlay-cap.mjs",
       "scripts/test-g211-fix6-services-review-mutations.mjs",
       "scripts/test-g211-fix7-auction-get-mutations.mjs",
       "scripts/test-g211-fix7-service-get-mutations.mjs",
