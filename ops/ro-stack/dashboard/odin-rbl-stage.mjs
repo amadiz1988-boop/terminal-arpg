@@ -8,8 +8,7 @@ import Thread from './vendor/rbl/Core/Thread.js'; import Client from './vendor/r
 import MapRenderer from './vendor/rbl/Renderer/MapRenderer.js';
 import Renderer from './vendor/rbl/Renderer/Renderer.js';
 import Session from './vendor/rbl/Engine/SessionStorage.js'; import Sky from './vendor/rbl/Renderer/Effects/Sky.js'; import { photoSun, skyLook } from './odin-sky.mjs'; import { ownSky } from './odin-water.mjs'; import { tuneEnvironment } from './odin-gfx-sky.mjs'; // 後四個：weather()
-import Entity from './vendor/rbl/Renderer/Entity/Entity.js';
-import EntityManager from './vendor/rbl/Renderer/EntityManager.js';
+import Entity from './vendor/rbl/Renderer/Entity/Entity.js'; import EntityManager from './vendor/rbl/Renderer/EntityManager.js';
 import EntityOverlay from './vendor/rbl/Renderer/Entity/EntityOverlay.js';
 import Camera from './vendor/rbl/Renderer/Camera.js';
 import CameraPreferences from './vendor/rbl/Preferences/Camera.js'; // the zoom Camera.save keeps (Camera.js:554-561)
