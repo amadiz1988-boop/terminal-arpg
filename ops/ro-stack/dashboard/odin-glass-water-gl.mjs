@@ -188,6 +188,8 @@ export function createWaterLayer({ gl, createProgram, fill, toss = () => {}, sen
       for (const i of [4, 3, 2, 1, 0]) { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, null); }
     },
     put,
+    // 手機量測頁 ?ab=corner：瀏覽器改成拿三角形第一個角的值時，細水珠也改在第一個角算（BEAD_VS 只算一個角，不換的話水珠會全部不見）。平常不叫，正式的那一支不變
+    corner(first) { P.last ??= P.bead; P.bead = first ? P.first ??= createProgram(gl, BEAD_VS.replace('if (corner < 2) return;', 'if (corner > 0) return;'), BEAD_FS) : P.last; },
     free() { dropSmall(); if (data) gl.deleteTexture(data); if (trail) gl.deleteTexture(trail); data = trail = null; },
     lost() { small = glow = haze = copy = data = trail = null; }, // 換了 WebGL 環境：程式由殼重放，貼圖下一幀重建
     diagnostics: () => ({ small: small ? [small.w, small.h] : null, data: Boolean(data), trail: trailSize }),

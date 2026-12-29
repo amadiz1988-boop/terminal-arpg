@@ -31,7 +31,7 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 
   first: { scene: SETUP.rain, use: fresh => knives(fresh, false, false) }, plain: { scene: SETUP.rain, use: fresh => knives(true, fresh, false) },
   maprain: { scene: SETUP.rain, use: fresh => knives(fresh, fresh, fresh) }, maptop: { scene: SETUP.mobs, use: fresh => knives(fresh, fresh, fresh) },
   glassoff: { scene: SETUP.rain, use: fresh => { P.strength(() => (fresh ? 'off' : 'std')); } },
-  // 頂點順序：一個三角形共用一個值的變數（flat），WebGL 規定拿最後一個角的，蘋果的顯示晶片只會拿第一個角的，瀏覽器只好每一筆都先重排一次頂點（ANGLE metal ProvokingVertexHelper）。新＝改成拿第一個角，不用排；三個角的值本來就一樣，畫面不變。?ab=corner 兩個場景一次比完
+  // 頂點順序：一個三角形共用一個值的變數（flat），WebGL 規定拿最後一個角的，蘋果的顯示晶片只會拿第一個角的，瀏覽器只好每一筆都先重排一次頂點（ANGLE metal ProvokingVertexHelper）。新＝改成拿第一個角，不用排；三個角的值本來就一樣，只有濕玻璃上的細水珠只在一個角算、跟著換過去（glass.corner），所以畫面不變。?ab=corner 兩個場景一次比完
   cornerrain: { scene: SETUP.rain, use: fresh => corner(fresh) }, cornermobs: { scene: SETUP.mobs, use: fresh => corner(fresh) },
   seam: { scene: { map: FIELD, weather: 'clear', hour: 15, look: false }, use: fresh => seam(fresh) }, // 南門地磚接縫（odin-ground-seams.mjs）；真手機新的比舊的多超過 0.3 毫秒就關掉（中控 12/25）
   ridge: { scene: { map: FIELD, weather: 'clear', hour: 15, herd: 8, calm: true, pose: 'ridge' }, use: fresh => ridge(fresh) }, // 遠山（odin-ridge.mjs）：站在南門外平視城牆和後面的妙勒尼
@@ -62,7 +62,7 @@ const AB = { light: { scene: { map: FIELD, weather: 'clear', hour: NIGHT, herd: 
 }, AB_ORDER = [false, true, true, false, false, true], GROUP_ORDER = [false, true, true, false];
 const TURNS = [false, true, true, false]; const ask = new URLSearchParams(location.search), NAME = ask.get('ab') ?? '', PAIR = Object.hasOwn(AB, NAME) ? AB[NAME] : null, so = (ask.get('so') ?? '').split(';').filter(Boolean).slice(0, TURNS.length - 1), side = fresh => (fresh ? 'new' : 'old');
 if (NAME === 'seam') AT[FIELD] = [203, 178]; // 南門接縫最多的地方（窄條占螢幕 14%；平常的位置只有 1%，量不出來）
-const corner = fresh => { const x = P.parts().gl.getExtension('WEBGL_provoking_vertex'); if (!x) throw Error('這支手機的瀏覽器沒有這個開關，不用比'); x.provokingVertexWEBGL(fresh ? x.FIRST_VERTEX_CONVENTION_WEBGL : x.LAST_VERTEX_CONVENTION_WEBGL); };
+const corner = fresh => { const { gl, glass } = P.parts(), x = gl.getExtension('WEBGL_provoking_vertex'); if (!x) throw Error('這支手機的瀏覽器沒有這個開關，不用比'); glass.corner(fresh); x.provokingVertexWEBGL(fresh ? x.FIRST_VERTEX_CONVENTION_WEBGL : x.LAST_VERTEX_CONVENTION_WEBGL); };
 let seamed = false; const seam = fresh => { const { seams } = P.parts().gfx; if (seamed && !seams.strips) throw Error('地面接縫的窄條沒有畫出來，這次不算'); seams.on = seamed = fresh; }; // 剛量完「開」的那段才檢查有沒有真的畫
 let hills = 0; const ridge = fresh => { const r = P.parts().ridge, { drawn } = r.diagnostics(); if (hills && drawn === hills - 1) throw Error('遠山沒有畫出來，這次不算'); hills = fresh ? drawn + 1 : 0; r.on = fresh; }; // 剛量完「開」的那段才檢查有沒有真的畫
 let covered = 0; const unseen = fresh => { const u = P.parts().unseen, { shown } = u.diagnostics(); if (u.on && shown === covered) throw Error('蓋住的沒有生效，這次不算'); covered = shown; u.turn(fresh); }; // covered：上次切換時擋過幾格，新的那一段沒增加＝沒生效
