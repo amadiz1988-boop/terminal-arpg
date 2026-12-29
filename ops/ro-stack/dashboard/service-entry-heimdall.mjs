@@ -1,6 +1,6 @@
 // Service entry plays the same Heim-Musk-dall film set as the Rainbow Bridge (heimdall-media.mjs):
 // one random ending per transfer, the 16:9 film on wide desktop layouts and the portrait film on phones.
-import {HEIMDALL_ASSETS as MUSK_ASSETS, pickHeimdallEnding, heimdallWideLayout, createFilmSkip, keepFilmBytes} from './heimdall-media.mjs';
+import {HEIMDALL_ASSETS as MUSK_ASSETS, pickHeimdallEnding, heimdallWideLayout, createFilmSkip, keepFilmBytes, reloadFilm} from './heimdall-media.mjs';
 // Earlier A2 service media stays servable for cached pages; new playback never selects it.
 export const LEGACY_HEIMDALL_ASSETS = Object.freeze({
   art: {url:'/assets/ui-themes/rainbow-bridge/heimdall-idle.06cd03910777.webp', sha256:'06cd03910777132dbd2591e9eb10b22d7c295c13c41a1ea202e97f7f52832fd0'},
@@ -61,22 +61,35 @@ export function createServiceMedia(video, {timing = {login:2500, readiness:800, 
       const audio = getAudio(); video.muted = audio.muted; video.volume = Math.max(0, Math.min(1, audio.volume));
       video.currentTime = 0; video.hidden = false; film = null;
       return new Promise(resolve => {
-        let settled = false, timer;
+        let settled = false, timer, reloading = false, reloaded = false;
         const finish = result => {
           if (settled) return; settled = true; clearTimeout(timer);
           video.removeEventListener('ended', ended); video.removeEventListener('error', failed);
           stopPlayback = null; playing = false; skip?.reset(); video.pause(); video.hidden = true; resolve(result);
         };
-        const ended = () => {if(video.ended!==false)finish('ended');}, failed = () => finish('failed');
-        stopPlayback = finish; video.addEventListener('ended', ended); video.addEventListener('error', failed);
-        timer = setTimeout(failed, timing.playback);
-        const mutedRetry=()=>{
-          if(settled || ticket!==generation)return;
-          if(video.muted){failed();return;}
-          video.muted=true;
-          try{Promise.resolve(video.play()).catch(failed);}catch{failed();}
+        const ended = () => {if(video.ended!==false)finish('ended');};
+        const failed = async () => {
+          if (settled || reloading) return;
+          if (!video.error || reloaded) { finish('failed'); return; }
+          const at = video.currentTime; reloading = reloaded = true; clearTimeout(timer);
+          const again = await reloadFilm(video, timing.load); reloading = false;
+          if (settled) return;
+          if (!again) { finish('failed'); return; }
+          if (at) video.currentTime = at;
+          start();
         };
-        try { Promise.resolve(video.play()).catch(mutedRetry); } catch { mutedRetry(); }
+        stopPlayback = finish; video.addEventListener('ended', ended); video.addEventListener('error', failed);
+        const mutedRetry=()=>{
+          if(settled || reloading || ticket!==generation)return;
+          if(video.error || video.muted){void failed();return;}
+          video.muted=true;
+          try{Promise.resolve(video.play()).catch(failed);}catch{void failed();}
+        };
+        const start = () => {
+          timer = setTimeout(failed, timing.playback);
+          try { Promise.resolve(video.play()).catch(mutedRetry); } catch { mutedRetry(); }
+        };
+        start();
         playing = true; if (arrivedAsked) skip?.arrive(); // arrival was confirmed before the film started
       });
   }

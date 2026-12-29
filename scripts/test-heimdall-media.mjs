@@ -153,3 +153,17 @@ test('travel film held for the destination map: no skip until that map is loaded
   loaded=true;frames.shift()?.();assert.equal(button.hidden,false,'map loaded');
   button.dispatchEvent(new Event('click'));assert.equal(await p,'ended');f.media.dispose();
 });
+// 12/29: see test-service-entry-web.mjs — the travel film is loaded ahead at login too.
+test('travel film: a source lost while it waited is loaded again once and the film plays; held, it stays held; a second loss is the fallback',async()=>{
+  const f=fixture(),v=f.video;v.load=()=>{v.error=null;v.currentTime=0;};let plays=0;v.play=()=>{plays++;return Promise.resolve();};
+  const lose=()=>{v.error={code:2};v.dispatchEvent(new Event('error'));};
+  const p=f.media.play({name:'吉芬'});await tick(1);lose();v.dispatchEvent(new Event('canplay'));await tick(1);
+  assert.equal(plays,2);assert.equal(f.overlay.dataset.presentation,'playing');v.dispatchEvent(new Event('ended'));assert.equal(await p,'ended');f.media.stop();
+  const q=f.media.play({name:'吉芬'});await tick(1);lose();v.dispatchEvent(new Event('canplay'));await tick(1);lose();assert.equal(await q,'fallback');f.media.stop();
+  const frames=[];let ready=false;const g=fixture({frame:fn=>{frames.push(fn);return frames.length;}}),w=g.video;let runs=0;
+  w.load=()=>{w.error=null;w.currentTime=0;};w.play=()=>{runs++;return Promise.resolve();};
+  const r=g.media.play({name:'吉芬'},{ready:()=>ready,paint(){}});await tick(1);w.currentTime=3.5;frames.shift()();
+  w.error={code:2};w.dispatchEvent(new Event('error'));w.dispatchEvent(new Event('canplay'));await tick(1);
+  assert.equal(runs,1,'still held');assert.equal(w.currentTime,3.5);
+  ready=true;frames.shift()();assert.equal(runs,2);w.dispatchEvent(new Event('ended'));assert.equal(await r,'ended');g.media.dispose();
+});
