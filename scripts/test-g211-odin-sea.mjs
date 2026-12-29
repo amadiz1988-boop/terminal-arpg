@@ -12,6 +12,7 @@ import { worldModels } from '../ops/ro-stack/dashboard/odin-gfx-world-glsl.mjs';
 import { WORLD } from '../ops/ro-stack/dashboard/odin-gfx-world.mjs';
 import { SEA_SEE, createChunks, cutPosted, seesBall, sortSea } from '../ops/ro-stack/dashboard/odin-map-chunks.mjs';
 import { STACK } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
+import { HERO, ROAR } from '../ops/ro-stack/dashboard/odin-sea-crash.mjs';
 import { AT, COUNT, bedCode, crownCode, crownMesh, injectBoats, seaCode, shoreCode, splashCode } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
 import { BOAT, WRAP, bigWave, createBoat, createWaves, ease, heightAt, lapTable, onBoat, rise, seaState, stormSize } from '../ops/ro-stack/dashboard/odin-sea-swell.mjs';
 import { UNIT, installSea, seaBalls, seaMaps, seaPit } from '../ops/ro-stack/dashboard/odin-sea.mjs';
@@ -293,6 +294,16 @@ test('第二批：玻璃疊上去的那條路把第 1～11 格解開時，浪花
 test('第二批：水碰到玻璃時帶著水膜那張圖；沙灘圖沒有牆＝不編浪牆、不撞；第二批的圖抓不到＝這張圖只有第一批', async () => {
   const wet = [], g = game('alberta', { packs: PIER, rough: true, me: () => [138.5, 80.5], quiet: () => ({}), splash: o => { if (!o.few && !o.soon) wet.push(o); } }); g.set.env = STORM; g.set.view = Float32Array.from([0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, -80, 7, 134, 1]); g.enter(); await ready(g); g.sea.force(1); for (let i = 0; i < 9000 && !wet.length; i++) g.frame(33); assert.equal(wet.length, 1, '站在碼頭邊朝著海：打到一次'); assert.ok(wet[0].sheet.sheet && wet[0].sheet.grain && wet[0].sheet.plume); assert.equal(wet[0].from.length, 2);
   const sand = game('cmd_fild04', { rough: true }); sand.set.env = STORM; sand.enter(); await ready(sand); sand.sea.force(1); let d; for (let i = 0; i < 300; i++) d = sand.frame(33); assert.equal(d.fury.n, 0); assert.equal(sand.sea.strike(), null); assert.ok(![...sand.live.keys()].some(isWall)); const lost = game('alberta', { packs: { ...PIER, 'sea-spray': null }, rough: true }); lost.enter(); lost.set.env = STORM; await ready(lost); lost.sea.force(1); for (let i = 0; i < 60; i++) d = lost.frame(33); assert.equal(d.fury, null); assert.equal(d.gale, -1); assert.equal(lost.urls.length, 4, '抓不到：這張圖不一直重抓'); assert.equal(lost.draws().length, 2); assert.deepEqual(lost.log, OURS); lost.sea.leave(); assert.equal(lost.kinds(), '');
+});
+test('氣象事件「夜光海」：夜裡才亮、慢慢亮慢慢暗、走了真的歸零；不多抓、不多編、不多畫一筆', async () => {
+  const g = game(), sea = { ms: 0, swell: 0, glow: 1, rogue: null }, night = (dark, glow) => ({ ...CLEAR, weather: { ...CLEAR.weather, ...(glow && { sea }) }, tod: { night: dark } }), lit = () => [...g.calls.findLast(c => c[0] === 'uniform4fv' && c[1].n === 'U')[2].slice(AT.uGlow, AT.uGlow + 4)]; g.enter(); await ready(g); const held = g.kinds(); assert.deepEqual(lit(), [0, 0, 0, 0], '沒有事件');
+  g.set.env = night(0, true); for (let i = 0; i < 200; i++) g.frame(33); assert.deepEqual(lit(), [0, 0, 0, 0], '白天不亮'); g.set.env = night(1, true); let last = 0; for (let i = 0; i < 700; i++) { g.frame(33); const k = lit()[3]; assert.ok(k >= last && k - last < 0.02, `${last} → ${k}`); last = k; } assert.ok(last > 0.99); assert.ok(lit()[2] > 3 * lit()[1] && lit()[1] > 5 * lit()[0], '藍的');
+  assert.deepEqual([g.draws().length, g.urls.length, g.kinds()], [1, 3, held], '和平常的海一模一樣，只多一個數'); g.set.env = night(1, false); for (let i = 0; i < 800; i++) { g.frame(33); assert.ok(last - lit()[3] < 0.02); last = lit()[3]; } assert.deepEqual(lit(), [0, 0, 0, 0]);
+});
+test('氣象事件「颱風天大浪」：網址什麼都沒寫也會起第二批的大浪；瘋狗浪照排程那一刻撞上、只來一道、從更遠來、前面的波谷更深；事件走了不再來', async () => {
+  const g = game('alberta', { packs: PIER, floor: 4.6 - 8.6, me: () => [138.5, 80.5], quiet: () => ({}) }), sea = rogue => ({ ...STORM, weather: { ...STORM.weather, sea: { ms: 5000, swell: 1, glow: 0, rogue } } }); g.enter(); await ready(g); assert.equal(g.urls.length, 3); g.set.env = sea(null); for (let i = 0; i < 400; i++) g.frame(1000); await until(() => g.frame().gale === 2); for (let i = 0; i < 100; i++) g.frame(33); let d = g.sea.diagnostics(); assert.ok(d.S > 0.95, `${d.S}`); assert.deepEqual([g.urls.length, d.gale], [4, 2]);
+  g.set.env = sea({ id: 'e:0', hit: 5000 + 40e3, turn: 30, tall: 1.3 }); const seen = [], hits = new Set(); let deep = 0; for (let i = 0; i < 1800; i++) { d = g.frame(33); if (i * 0.033 > 14 && d.fury.hero) { seen.push(i * 0.033); hits.add(d.fury.hero.hit); deep = Math.max(deep, g.calls.findLast(c => c[0] === 'uniform4fv' && c[1].n === 'U')[2][AT.uHero2 + 3]); } }
+  assert.equal(hits.size, 1, `${[...hits]}`); near(seen[0], 40 - ROAR.lead, 0.2, '提早幾秒隆起'); near(seen.at(-1), 40 + HERO.last, 0.2, '撞完就收'); assert.equal(deep, 1); g.set.env = CLEAR; for (let i = 0; i < 1200; i++) { d = g.frame(33); assert.ok(!d.fury?.hero || !hits.has(d.fury.hero.hit)); } g.sea.leave(); assert.equal(g.kinds(), '');
 });
 // 放最後：createSky 之後，整個模組都有天空可以映
 test('俯視的光照現在的天氣：天空沒入鏡時，手上那張照片是上次沉浸留下的（雨天沉浸完放晴，海不能還是陰的）；沉浸時跟著畫面上的天空', async () => {
