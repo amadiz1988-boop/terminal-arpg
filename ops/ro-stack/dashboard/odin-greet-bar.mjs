@@ -57,7 +57,8 @@ export function mountGreetBar({ attach, allowed, send, chat = null, card = null,
   const view = {
     spoke: () => greeter?.spoke() ?? -Infinity,
     prepare() { if (!bar) build(); }, // 快要有人來了：先把圖備好
-    tap(x, y) { const b = mayTap() ? box() : null; return b !== null && greeter?.tap(x, y, b) === true; }, // 玩家點畫面：點到居民回 true
+    aim(x, y) { const b = mayTap() ? box() : null; return b === null ? null : greeter?.aim(x, y, b) ?? null; }, // 手指按下去：那一刻點到誰；放開時交給 tap
+    tap(x, y, aimed) { const b = mayTap() ? box() : null; return b !== null && greeter?.tap(x, y, b, aimed) === true; }, // 玩家點畫面：點到居民回 true
     wantsHint: () => { if (!mayTap()) return false; try { return Number(store?.getItem(TIP) ?? 0) < 3; } catch { return false; } },
     hint(at, done = false) { // 他腳下一圈柔光；null＝收掉，done＝會點了，以後不再提示
       try { if (done) store?.setItem(TIP, '9'); else if (at && !tip) store?.setItem(TIP, String(Number(store.getItem(TIP) ?? 0) + 1)); } catch { /* 不給存（無痕）：這次照樣亮 */ }

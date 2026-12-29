@@ -1,4 +1,4 @@
-// G8L-211 iPhone 音量（使用者 2026-12-30：音樂調到很小還是很大聲）。iOS 不准網頁設 audio／video 的 volume：設了沒有用，讀回來永遠是 1
+// G8L-211 iPhone 音量（使用者 2026-12-30：音樂調到很小還是很大聲）。iOS 不准網頁設 audio／video 的 volume：設了沒有用，下一拍讀回來又是 1
 // （Apple「Device-Specific Considerations」）。能設的裝置在下面第二個 return 就離開，什麼都不動。
 // 不能設的：把 volume 補成真的有用——值自己記著，元素正在播的時候接進頁面共用的 AudioContext（app.js pageAudioContext）的增益，停了就拆開。
 // 每一處照舊寫 element.volume = 0.3（大廳音樂、原廠 BGM.js、服務音樂、影片、音效退回元素播放、大招壓低音樂、淡入淡出），不用各自改。
@@ -7,8 +7,10 @@
   'use strict';
   const proto = window.HTMLMediaElement?.prototype, probe = proto && document.createElement('audio');
   if (!probe) return;
-  probe.volume = 0.5;
-  if (probe.volume === 0.5) return;
+  // 不能「設了馬上讀回來」判斷：iPhone 當下會讀到剛設的值，下一拍才自己改回去（WebKit HTMLMediaElement::setVolume 的 m_volumeRevertTask）。12/30 就是這樣誤判成「能設」，整份沒有啟動。
+  let locked = /iPhone|iPod/.test(navigator.userAgent);
+  try { locked ||= probe.matches(':volume-locked'); } catch { /* 舊瀏覽器不認得這個選擇器 */ }
+  if (!locked) { probe.volume = 0.5; if (probe.volume === 0.5) return; }
   const levels = new WeakMap(), nodes = new WeakMap(), heard = new WeakSet(), always = new WeakSet(); // 設過的音量；接好的 { source, gain }（一個元素一輩子只能接一次）；裝過監聽的；錄過影的（音量 100 也要接，才錄得到）
   const playing = new Set(); // 正在播的：停了就放手，不留住元素
   let context = null, voices = 0;
