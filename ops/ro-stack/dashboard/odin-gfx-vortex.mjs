@@ -103,15 +103,19 @@ export const BITS_FS = [HEAD, 'in vec2 vQ; in vec4 vC; flat in vec4 vG; out vec4
 export function installVortex({ gl, glState = null, WebGL = null }) {
   const K = kit(gl, glState, WebGL), X = new Float32Array(ITEMS * 12), R = new Float32Array(20); let made = null, broken = null, half = null, last = { draws: 0 };
   // 準備工作拆成一步一步（五支著色器、東西的網格、俯視圖），被拉過去的那兩秒每格做一步；捲進去時還沒做完的才一次補完
-  const parts = { noise: () => noiseTexture(gl), none: () => gl.createVertexArray(), wall: () => K.build(WALL_VS, WALL_FS), copy: () => K.build(WALL_VS, COPY_FS), solid: () => K.build(SOLID_VS, SOLID_FS), hero: () => K.build(HERO_VS, HERO_FS), bits: () => K.build(BITS_VS, BITS_FS), mesh() {
+  const SHADERS = { wall: [WALL_VS, WALL_FS], copy: [WALL_VS, COPY_FS], solid: [SOLID_VS, SOLID_FS], hero: [HERO_VS, HERO_FS], bits: [BITS_VS, BITS_FS] }, sent = {};
+  // 五支先一次送去編，編好了才接（問「好了沒」不會等）；不等編好就要用（force）或瀏覽器不支援，才會停下來等
+  const send = name => { const p = gl.createProgram(); SHADERS[name].forEach((text, i) => { const s = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); gl.deleteShader(s); }); gl.linkProgram(p); return p; };
+  const program = name => force => { const par = gl.getExtension('KHR_parallel_shader_compile'); for (const n in SHADERS) sent[n] ??= send(n); const p = sent[name]; if (par && !force && !gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR)) return null; if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || name); return p; };
+  const parts = { noise: () => noiseTexture(gl), none: () => gl.createVertexArray(), mesh() {
     const { data, ends } = debrisMesh('meadow'), was = gl.getParameter(gl.ARRAY_BUFFER_BINDING), vao = gl.createVertexArray(), vbo = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     [3, 3, 3, 1].forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 40, i * 12); }); gl.bindBuffer(gl.ARRAY_BUFFER, was); return { vao, vbo, ends };
-  } }, names = Object.keys(parts);
-  function part() { // 做下一件；都好了回 false
+  }, ...Object.fromEntries(Object.keys(SHADERS).map(n => [n, program(n)])) }, names = Object.keys(parts);
+  function part(force) { // 做下一件；都好了回 false。還在編的下一格再問
     const name = names.find(n => !made?.[n]); if (!name || broken) return false; const s = K.save();
-    try { (made ??= {})[name] = parts[name](); } catch (e) { broken = String(e?.message ?? e); } K.restore(s); return true;
+    try { (made ??= {})[name] = parts[name](force); } catch (e) { broken = String(e?.message ?? e); } K.restore(s); return true;
   }
-  const prepare = () => { while (part()); return !broken; };
+  const prepare = () => { while (part(true)); return !broken; };
   // 井底看到的當地地圖：從正上方拍 SURVEY 格見方。draws＝要畫的東西，一格畫一樣（地面、模型…），最後一格做縮圖層級
   let land = null; const SURVEY = 44, PX = 512;
   function survey(at, draws, background = [0.36, 0.33, 0.24]) {
@@ -135,8 +139,8 @@ export function installVortex({ gl, glState = null, WebGL = null }) {
     fly({ view, proj, hero, pos, roll, light = [1, 1, 1] }) { if (!prepare()) return 0; const s = K.save(); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); body(view, proj, hero, pos, roll, [...light, 0], [0, 0, 0, 0]); K.restore(s); return 1; },
     // 被拉過去時每格叫一次，還有事沒做完回 true。at＝漏斗腳 [x, z]；draws＝[(視角, 投影, 法線矩陣) => 畫地面, … => 畫模型]（用 Legacy 自己的 Ground.render、Models.render，畫到目前綁好的那張圖上）
     warm: (at, draws = []) => part() || (at && draws.length ? survey(at, draws) : false),
-    prepare, lost() { made = half = land = broken = null; }, diagnostics: () => ({ ...last, ready: Boolean(made), error: broken }),
-    dispose() { free(); forget(); if (made) { for (const k of ['wall', 'copy', 'solid', 'hero', 'bits']) gl.deleteProgram(made[k] ?? null); gl.deleteTexture(made.noise ?? null); gl.deleteVertexArray(made.none ?? null); if (made.mesh) { gl.deleteVertexArray(made.mesh.vao); gl.deleteBuffer(made.mesh.vbo); } } made = null; },
+    prepare, lost() { made = half = land = broken = null; for (const n in sent) delete sent[n]; }, diagnostics: () => ({ ...last, ready: Boolean(made), error: broken }),
+    dispose() { free(); forget(); if (made) { for (const n in sent) { gl.deleteProgram(sent[n]); delete sent[n]; } gl.deleteTexture(made.noise ?? null); gl.deleteVertexArray(made.none ?? null); if (made.mesh) { gl.deleteVertexArray(made.mesh.vao); gl.deleteBuffer(made.mesh.vbo); } } made = null; },
     // o：{ t（捲進來幾秒）, width, height（畫到的那塊幾像素）, fb（畫到哪，預設畫布）, x?, y?（左下角）, level, performanceMode, hero: { tex（上下正立、透明底）, w, h 幾格 }（井底的地圖用 warm() 拍好的；沒拍＝一片土色）, mobs（同 installDebris） }。整塊蓋掉（顏色與深度），外面的地圖這時不必畫。回畫了幾次；0＝沒畫（還沒好、已經演完）
     // t 在 -VORTEX.wipe～0：只畫蓋住鏡頭的塵土，疊在外面的畫面上
     frame(o) {

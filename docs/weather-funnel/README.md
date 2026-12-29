@@ -7,6 +7,8 @@
 | `ops/ro-stack/dashboard/odin-gfx-funnel.mjs` | 龍捲風、水龍捲、塵捲風；也放兩支共用的小工具（雜訊表、深度縮圖、狀態還原） |
 | `ops/ro-stack/dashboard/odin-gfx-dustwall.mjs` | 沙塵暴牆，以及霧色／能見度／曝光／太陽的建議值 |
 | `ops/ro-stack/dashboard/odin-gfx-vortex.mjs` | 被捲進去之後的漩渦裡面（獨立小場景，演的時候外面的地圖不用畫） |
+| `ops/ro-stack/dashboard/odin-gfx-funnel-path.mjs` | 會走的路線、吸力、給伺服器的那一筆、藍青電弧的時刻（純算式） |
+| `ops/ro-stack/dashboard/odin-wild-mobs.mjs`、`odin-wild-spawns.mjs` | 當地的野外怪；出怪表由 `scripts/build-wild-spawns.mjs` 產生 |
 | `ops/ro-stack/dashboard/odin-gfx-funnel-debris.mjs` | 被捲進去的怪物與東西（配合龍捲風、水龍捲、塵捲風），以及真怪物的 `lift` |
 | `tools/weather-funnel/` | 測試頁、截圖、面積量測 |
 | `tests/ops/odin-gfx-funnel.test.ts` | 31 個測試（含真的 WebGL2 編譯與畫圖） |
@@ -251,6 +253,42 @@ node scripts/generate-dashboard-static-files.mjs --write
 ## 會走的路線（`odin-gfx-funnel-path.mjs`）
 
 `funnelTrips(event)` 回這場會來的 1～3 趟，每一筆直接當 `installFunnel` 的 `event` 用（再加 `groundAt`）。`tornadoForce(event)` 是給伺服器的那一格；`funnelGap(event, 毫秒, x, y)` 問某格離中心多遠（落點要 ≥14）。頁面和伺服器吃同一份，不必傳路線。
+
+## 吸力（`pullAt(離中心幾格, 這一刻的吸力半徑)`）
+
+數字的總表在 `g211-nature-force/DESIGN.md`「龍捲風怎麼吸人」，畫面與伺服器同一組：範圍外完全正常；範圍內沒在操作就慢慢走過去（每格 1000→600 毫秒）；自己走一定走得開（時間變 1→1.8 倍）；3 格內才捲走，2.4 秒一次到底。角色在範圍內只用平常的走路動作，**不播受擊動作**；捲走時固定同一格圖，位置與角度由 `carryAt(t, 腳下, 漏斗腳)` 給，轉、近、高都只往一個方向變。
+
+## 漩渦裡面的依據（`odin-gfx-vortex.mjs`）
+
+| 畫面 | 依據 |
+|---|---|
+| 中間是空的，像一口往上通的井 | 有。凱勒 1928：圓形開口直徑約 50～100 呎、往上至少半哩。霍爾 1948：高 1000 呎以上，中間幾乎是空的 |
+| 牆是轉動的雲，內面平滑、看不穿 | 有。兩人都這樣說；霍爾：壁厚不到 10 呎，內面像上釉的管子 |
+| 整根慢慢擺、上段往一邊傾 | 有。霍爾：輕輕擺動、往東南傾 |
+| 井口一團亮光 | 有。霍爾：上半部中間有像日光燈的亮雲、淡藍光 |
+| 閃電在牆上左右曲折、照亮裡面 | 有。凱勒：不斷有曲折的閃電。我們兩次強閃隔 3 秒以上，是為了不刺眼 |
+| 進到裡面突然變安靜 | 有。凱勒：正上方時幾乎沒有聲音 |
+| 下緣一直生出小漩渦 | 有依據但沒做（凱勒、霍爾都看到） |
+| 塵帶斜著往上捲、角度約 40 度 | 推測。霍爾說的是一圈圈疊起來的環；使用者不喜歡一圈一圈，所以改成斜帶 |
+| 低頭看得到地面越來越遠、塵土整片掃過鏡頭 | 推測、遊戲化 |
+| 人與怪物、木板在裡面一直轉 | 推測、遊戲化。凱勒、霍爾都站在下面看，沒有被捲起來 |
+| 灰白、淡黑、在別的地方醒來 | 遊戲需要 |
+
+出處：[凱勒](https://www.kansashistory.gov/kansapedia/tornado-eyewitness-accounts/15170)、霍爾（[整理一](https://science-frontiers.com/sf052/sf052g18.htm)、[整理二](https://www.kxan.com/weather/everything-was-as-still-as-death-what-survivors-saw-in-the-eye-of-a-tornado/amp/)）。儀器只找到文字：[2003 年南達科他那次氣壓降 100 毫巴](https://www.nbcnews.com/news/amp/wbna3131307)、2004 年愛荷華的探測器鏡頭；**影片本身打不開、沒看到**，上面沒有一項是照影片做的。
+
+## 接線（會走、吸人、漩渦）
+
+1. 路線：`funnelTrips(event)` 每一筆就是 `installFunnel`、`installDebris` 吃的事件，不用再包。第一趟在開始前 3 分鐘雲盤先轉（`lead`），所以要提早載模組。
+2. 落點：到場前用 `funnelGap(event, now, x, y)` 挑離中心 14 格以上的站位。
+3. 電弧：只在晚上而且附近有城鎮才把 `funnelSpark(event, now)` 傳進 `funnel.frame({ spark })`；`pos` 是地面光要打的位置。相鄰兩次至少隔 3 秒。
+4. 伺服器：`tornadoForce(event)`。
+5. 被吸的時候每格呼叫一次 `vortex.warm([漏斗腳 x, z], [畫地面, 畫模型])`，把漩渦要用的東西一步一步備好；回 `false` 就是好了，不用再叫。
+6. 捲走（收到 `carry`）：前 `VORTEX.lift` 秒不畫原本的角色，改用 `carryAt` ＋ `vortex.fly()`；第 `VORTEX.lift − 0.5` 秒起呼叫 `vortex.frame({ t })`（t 從 −0.5 開始，塵土先蓋住鏡頭），t ≥ 0 只畫漩渦，外面的地圖可以停畫。
+7. 醒來的地圖與那句話讀 `CARRY_TO`，這裡沒有寫死任何地圖。
+
+## 水龍捲（12/29 改）
+
+噴霧高約 1.5 格；後面拖一條 13 格的彎曲白沫，每一點 5 秒散掉。下面四成平常是半透明的，成熟那段才整根接上。最後 25 秒由下往上縮回雲裡；之後 1～2 分鐘的雨由天氣那邊下。
 
 ## 當地的野外怪（`odin-wild-mobs.mjs`，火山、沙塵暴、暴風雪也用）
 
