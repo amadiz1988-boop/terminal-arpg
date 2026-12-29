@@ -164,7 +164,7 @@ export function summary(u, balance = null) {
     calls: u.calls, fails: u.fails, outOfBalance: u.outOfBalance, backup: u.backup ?? {}, ...(Object.values(u.voiceOut ?? {}).some(Boolean) && { voiceOut: { ...u.voiceOut, twd: money(u.voiceOut.twd), ...(u.voiceOut.savedTwd && { savedTwd: money(u.voiceOut.savedTwd) }), people: all.filter(p => p.voiceTwd > 0).length, maxTwd: money(Math.max(0, ...all.map(p => p.voiceTwd ?? 0))) } }), saved: { n: u.saved?.n ?? 0, twd: money(u.saved?.twd ?? 0), ...(u.saved?.again && { again: u.saved.again }) }, cacheHit: u.tokens?.all ? Math.round(u.tokens.hit / u.tokens.all * 1000) / 10 : null, top: Object.entries(u.npcs).toSorted((a, b) => b[1] - a[1]).slice(0, 3).map(([id, k]) => [Number(id), k]), balance };
 }
 
-export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_API_KEY, voiceKey = process.env.FISH_API_KEY, send, fixedVoice, player = () => [], place = () => null, today = () => [], lore = () => null, gone = () => [], live = () => [], fetch = globalThis.fetch, now = Date.now, roll = Math.random, warn = console.warn }) {
+export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_API_KEY, voiceKey = process.env.FISH_API_KEY, send, fixedVoice, player = () => [], place = () => null, today = () => [], lore = () => null, gone = () => [], live = () => [], story = () => false, fetch = globalThis.fetch, now = Date.now, roll = Math.random, warn = console.warn }) {
   const byId = new Map(people.map(p => [p.id, p])), chats = new Map(), busy = new Set(), files = { rules: join(dir, 'rules.json'), config: join(dir, 'config.json'), backup: join(dir, 'backup.json'), clingy: join(dir, 'clingy.json'), stand: join(dir, 'stand.json'), usage: join(dir, 'usage.json'), daily: join(dir, 'daily.jsonl') };
   const down = { n: 0, at: 0, why: '' }; // 連續失敗幾次、上次試是什麼時候、為什麼
   let config = DEFAULTS, standing = [], hushed = {}, backup = null, clingy = {}, rules = null, guard = null, systems = new Map(), use = null, saving = null, dirty = false, unsaved = false, lost = '', running = 0, settling = Promise.resolve();
@@ -348,6 +348,7 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     }
     if (busy.has(account.accountId)) return fail(429, 'npc_chat_busy');
     if (body.op === 'open') {
+      if (story(account, body.npc)) return fail(409, 'npc_chat_closed'); // 劇情開著的城：這位走劇情，自由聊天先不開（npc-story.mjs owns）
       const npc = byId.has(body.npc) ? body.npc : Number(body.npc);
       return accept(account, body.commandId, begin(account, npc, body), npc, body.hear === true);
     }
@@ -357,6 +358,6 @@ export async function createNpcChat({ dir, people, key = process.env.DEEPSEEK_AP
     return accept(account, body.commandId, say(account, chat, text), chat.npc, body.hear === true);
   }
   await mkdir(dir, { recursive: true }); await reload();
-  return { handle, reload, enabled: open, ask, check: text => (guard ? guard.answer(text) : 'off'), loreOn: () => { usage(); return open() && config.lore !== false; }, // usage()：05:00 那次順便把前一天結算掉
+  return { handle, reload, enabled: open, clip: (account, id, text) => (hears(account) ? lookupVoice(id, text) : undefined), ask, check: text => (guard ? guard.answer(text) : 'off'), loreOn: () => { usage(); return open() && config.lore !== false; }, // usage()：05:00 那次順便把前一天結算掉
     capability: account => open() ? { npcs: Object.fromEntries(people.filter(p => typeof p.id === 'number').map(p => [p.id, p.name])), turns: config.turns, voiceMs: config.voiceMs, ...(hears(account) && { fixedVoice: true }), ...(lives(account) && { liveVoice: true }), lore: lore(), cling: clingy, ...(config.tap === true && { tap: true }), ...((standing.length || Object.keys(hushed).length) && { stand: [...new Set([...standing.map(p => p.town), ...Object.keys(hushed)])] }) } : null, stats: () => ({ ...usage(), people: Object.keys(usage().people).length, open: open(), chats: chats.size }), saved: async () => { await settling; await saving; await answers.saved(); await keep?.idle(); } };
 }
