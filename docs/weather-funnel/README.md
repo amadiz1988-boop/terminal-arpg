@@ -327,6 +327,8 @@ node scripts/generate-dashboard-static-files.mjs --write
 
 `funnelTrips(event)` 回這場會來的 1～3 趟，每一筆直接當 `installFunnel` 的 `event` 用（再加 `groundAt`）。`tornadoForce(event)` 是給伺服器的那一格；`funnelGap(event, 毫秒, x, y)` 問某格離中心多遠（落點要 ≥14）。頁面和伺服器吃同一份，不必傳路線。
 
+**沙漠**：大龍捲風很少見（排程約草原的三分之一），只在夢羅克遺跡、沙暴剛捲進來的 15 分鐘內出現；規則在 `odin-weather-spots.mjs` 的 `KINDS.tornado.rare`。平常沙漠看到的是塵捲風。
+
 ## 吸力（`pullAt(離中心幾格, 這一刻的吸力半徑)`）
 
 數字的總表在 `g211-nature-force/DESIGN.md`「龍捲風怎麼吸人」，畫面與伺服器同一組：範圍外完全正常；範圍內沒在操作就慢慢走過去（每格 1000→600 毫秒）；自己走一定走得開（時間變 1→1.8 倍）；3 格內才捲走，2.4 秒一次到底。角色在範圍內只用平常的走路動作，**不播受擊動作**；捲走時固定同一格圖，位置與角度由 `carryAt(t, 腳下, 漏斗腳)` 給，轉、近、高都只往一個方向變。
@@ -357,7 +359,7 @@ node scripts/generate-dashboard-static-files.mjs --write
 4. 伺服器：`tornadoForce(event)`。
 5. 被吸的時候每格呼叫一次 `vortex.warm([漏斗腳 x, z], [畫地面, 畫模型])`，把漩渦要用的東西一步一步備好；回 `false` 就是好了，不用再叫。
 6. 捲起來（收到 `carry`）：**已接**。`odin-nature-body.mjs` 的 `take()` 收下，照 `carryAt` 讓那個人繞著柱子越轉越高，現場每個人都看得到；柱子在哪由 `odin-weather-stage.mjs` 裝的 `gfx.bodies.swirl` 給。人被送走（換圖、離場）就自動收掉，3 秒後還在就放回原地。
-7. 漩渦裡面：**還沒接**。第 `VORTEX.lift − 0.5` 秒起呼叫 `vortex.frame({ t })`（t 從 −0.5 開始，塵土先蓋住鏡頭），t ≥ 0 只畫漩渦，外面的地圖可以停畫。
+7. 漩渦裡面：**已接**（`odin-gfx-vortex-show.mjs`，只有主角自己）。畫在自己的一張小畫布上，疊在奧丁之眼上面：伺服器 2.4 秒就換到世界樹，舊地圖收掉、新地圖載入都在底下，演出不斷。演完或點一下跳過就全黑加一句話，世界樹畫出第一格才淡掉（最多等 20 秒）；三秒後人還在原來的地圖＝沒被送走，自己收掉。裝置設定減少動態效果就直接到全黑那段。井底的地面目前是一片土色，沒有拍當地地圖。
 8. 醒來的地圖與那句話讀 `CARRY_TO`，這裡沒有寫死任何地圖。
 
 ## 水龍捲（12/29 改）
