@@ -33,6 +33,8 @@ function fits(kind, map, peak, fade) {
   if (K.after !== 'rain') return true;
   const w = weatherAt(map, soon); return w.blend === 1 && w.rain === 0 && weatherAt(map, w.startsAt - 1).rain > 0 && fade <= w.endsAt; // 播「雨勢停歇」時雨已經停透，整段高峰都沒再下
 }
+// 颱風眼經過的那 60～90 秒：排在瘋狗浪（最晚在高峰的六成）之後，過完高峰至少還剩一分鐘，看得到風雨吹回來。這是唯一定時間的地方：風雨、浪讀這一格（odin-sea-event.mjs eyeAt），雲和天色讀算好的 weather.eye
+const eyeOf = (id, peak, length) => { const from = peak + Math.round(length * (0.68 + 0.04 * unit('eye', id)) / 1000) * 1000; return Object.freeze({ from, until: from + Math.round(60 + 30 * unit('eye-long', id)) * 1000 }); };
 const overlap = (a, b) => a.announce < b.clear && b.announce < a.clear;
 function plan(cycle, slot, kind, others) {
   const start = GAME_EPOCH + cycle * CYCLE, id = `w${cycle}-${slot}`, span = ([a, b], what) => (a + Math.floor(unit(what, id) * (b - a + 1))) * MIN;
@@ -49,7 +51,7 @@ function plan(cycle, slot, kind, others) {
     return Object.freeze({ id, number: cycle * 3 + slot, kind, name, size, grade, place, placeName: placeName(place), map, x: where.at[0], y: where.at[1], view: Object.freeze({ x: where.view[0], y: where.view[1] }),
       focus: where.focus ? Object.freeze({ x: where.focus[0], y: where.focus[1] }) : null, radius, strength: Math.round((0.7 + 0.3 * unit('strength', id)) * 100) / 100,
       phases: Object.freeze({ announce: peak - lead, warn: peak - TIMES.warn * MIN, peak, fade, clear: fade + TIMES.fade * MIN }),
-      rogueAt: kind === 'typhoon' ? peak + Math.round(length * (0.25 + 0.35 * unit('rogue', id)) / 1000) * 1000 : null }); // 瘋狗浪什麼時候打上來：畫面和播報用同一個時刻
+      rogueAt: kind === 'typhoon' ? peak + Math.round(length * (0.25 + 0.35 * unit('rogue', id)) / 1000) * 1000 : null, eye: kind === 'typhoon' ? eyeOf(id, peak, length) : null }); // 瘋狗浪什麼時候打上來、颱風眼什麼時候經過：畫面和播報用同一個時刻
   }
   return null;
 }
