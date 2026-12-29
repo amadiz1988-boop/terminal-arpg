@@ -531,8 +531,8 @@ export const LIFECYCLE_SCENARIOS = [
     s.eye(true);
     await s.waitOpen();
     await s.settled();
-    await s.click();
-    await s.click();
+    await s.toggleBehindLock();
+    await s.toggleBehindLock();
     await s.until('reopened', s.isOpen);
     assert.equal(s.posts.length, 1, 'the on waits for the gap');
     s.base(0);
@@ -701,7 +701,7 @@ export const LIFECYCLE_SCENARIOS = [
     await clockAhead(s);
     await s.openEye();
     await runFor(s, 500);
-    await s.click();
+    await s.toggleBehindLock();
     await s.waitPosts(2);
     await runFor(s, 5000);
     assert.equal((await s.diag()).request, null);

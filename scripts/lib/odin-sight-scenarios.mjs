@@ -717,7 +717,7 @@ export const SCENARIOS = [
     const held = new Promise(resolve => { release = resolve; });
     await s.page.route('**/odin-sight-link.mjs*', async route => { await held; await route.continue(); });
     await s.click();
-    await s.click();
+    await s.toggleBehindLock();
     release();
     await s.waitLoaded();
     assert.equal((await s.diag()).wanted, false);
