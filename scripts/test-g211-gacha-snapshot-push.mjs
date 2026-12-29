@@ -9,20 +9,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {EventEmitter} from 'node:events';
 import {readFileSync} from 'node:fs';
-import {runInNewContext} from 'node:vm';
 import {PaNotifyRelay} from '../ops/ro-stack/pa-notify-relay.mjs';
 import {createLiveProjection} from '../ops/ro-stack/pa-live-projection.mjs';
 import {FakeHub, FakeTransport, full, delta} from './g211-notify-fixtures.mjs';
-import * as media from '../ops/ro-stack/gacha-media.mjs';
-import * as gacha from '../ops/ro-stack/dashboard/poc/gacha-v1/gacha-client.mjs';
 import {connectServicePush} from '../ops/ro-stack/dashboard/service-push.mjs';
-import {readJson} from '../ops/ro-stack/dashboard/http-read.mjs';
-import {commandAdmissionRefused} from '../ops/ro-stack/dashboard/command-post.mjs';
-import {commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
 const {StateSseBroker} = await import(process.env.G211_STATE_SSE ?? '../ops/ro-stack/state-sse.mjs');
-import {gachaScript, pageShell} from './lib/service-page-source.mjs';
-const source = readFileSync(new URL('../ops/ro-stack/dashboard/poc/gacha-v1/app.js', import.meta.url), 'utf8');
-const flush = async (n = 24) => { for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r)); };
+import {chain, canDraw, nativeModel, flush, fireRetry} from './lib/gacha-page-chain.mjs';
 const hint = (extra = {}, cid = 7, epoch = 'e1') => ({v: 1, t: 'service', cid, epoch, serviceKind: 'GACHA', rev: 5, gen: 3, ts: 1_700_000_000_000, ...extra});
 
 // ---------------------------------------------------------------- relay (W1)
@@ -192,8 +184,6 @@ function pushRig(options = {}) {
     readCommand: async () => null, onService: (d) => services.push(d), onReenter: (d) => reenter.push(d.reason), ...options});
   return {push, streams, timers, reenter, services, stream: () => streams.at(-1)};
 }
-// The resubscriber's backoff timer is the only short one (the connection lock is 30 s, the silence watchdog 45 s).
-const fireRetry = (timers) => { for (const t of [...timers].filter((x) => x.ms <= 2000)) { timers.delete(t); t.fn(); } };
 const fullEvent = (seq, extra = {}, epoch = 'e1') => ({v: 1, t: 'full', cid: 7, epoch, seq, f: {map: 'g8l_hub'}, ...extra});
 
 test('W3a: service-push tells the page when it re-enters: reconnect, new epoch, or a full marked gl:1 — never on the first full', () => {
@@ -237,103 +227,7 @@ test('W3a: a hint reaches onService as it is (no snapshot), other characters\' h
 });
 
 // ---------------------------------------------------------------- the page, through the whole chain (W3)
-const reply = (data, status = 200) => ({ok: status < 400, status, json: async () => data});
-function node(tag = 'div', text = '') {
-  return {tag, textContent: text, children: [], dataset: {}, style: {setProperty() {}}, classList: {contains: () => false, toggle() {}, add() {}, remove() {}},
-    append(...v) { this.children.push(...v); }, replaceChildren(...v) { this.children = v; }, setAttribute() {}, addEventListener() {},
-    querySelectorAll: () => [], querySelector: () => null, getBoundingClientRect: () => ({top: 0, right: 0}), play: async () => {}, paused: true};
-}
-const machines = Object.fromEntries(['refine', 'head_top_a', 'head_top_b', 'head_mid', 'head_low', 'multi', 'garment'].map((id) =>
-  [id, {available: true, prices: {1: 5, 10: 50}, admission: {1: true, 10: true}, reason: null, tenReason: null}]));
-const nativeModel = (rev, gen = 3) => ({available: true, charId: 7, accountId: 8, revision: rev, inventoryGeneration: gen, machines, inventory: [],
-  admission: {service_gacha_draw: true, service_gacha_redeem: true}, wallet: {itemId: 60000, balance: 5}});
-
-// The page as in fix7 (real app.js in a vm, DOM stubbed) but wired to the real push chain and the real server-side entry reader.
-function chain({enabled = true, page = 'gacha', failRead = null} = {}) {
-  const hub = new FakeHub({f: {map: 'pay_dun00', phase: 'AUTO_FARM', mode: 'PERSISTENT_AUTO_FARM', rev: 5, hp: [10, 10]}});
-  const transport = hub.connect(), relay = new PaNotifyRelay({transport});
-  transport.up();
-  const broker = new StateSseBroker({relay, heartbeatMs: 600000, changeCheckMs: 600000,
-    loadState: async () => { throw Error('the broker must not read state'); }, log() {}});
-  broker.applySettings({delta: true, safetyNetMs: 5000});
-  // DB rows as the server's /api/gacha sees them. `native` is what readNative would project once the snapshot is consistent.
-  const db = {native: null, liveReads: 0, nativeReads: 0};
-  const liveRow = async () => { db.liveReads += 1; return {fresh: true, map: 'pay_dun00', revision: 5, accountId: 8, charId: 7}; };
-  const gachaLive = media.gachaHubLive((id) => broker.live.mirror(id), liveRow, (id) => broker.live.released(id) ?? null);
-  const account = {accountId: 8, characterId: 7};
-  const gets = [], nodes = new Map(), timers = new Map(), sse = [];
-  let timerId = 0, serveError = null, gate = null;
-  // EventSource → broker.subscribe, SSE text parsed back into events for service-push.
-  class SseToBroker {
-    constructor(url) {
-      this.listeners = {}; sse.push(this);
-      const q = new URL(url, 'http://x').searchParams;
-      this.response = Object.assign(new EventEmitter(), {writeHead() {}, end() {}, write: (text) => {
-        for (const block of String(text).split('\n\n')) {
-          const lines = block.split('\n'), name = lines.find((l) => l.startsWith('event: '))?.slice(7), data = lines.find((l) => l.startsWith('data: '))?.slice(6);
-          if (name && data && !this.closed) this.listeners[name]?.({data});
-        }
-        return true;
-      }});
-      queueMicrotask(() => { if (!this.closed) broker.subscribe({response: this.response, accountId: 8, characterId: 7, optIn: true, token: q.get('token'), resume: q.has('resume'), sessionHash: 's'}); });
-    }
-    addEventListener(type, fn) { this.listeners[type] = fn; }
-    close() { if (this.closed) return; this.closed = true; this.response.emit('close'); }
-  }
-  const data = (url) => {
-    if (url === '/gods/pools.json' || url.endsWith('/gods/pools.json')) return {machines: {multi: {label: '綜合', prizes: []}}, shared: []};
-    if (url.endsWith('/gods/manifest-r2.json')) return {machines: [{name: '轉蛋', idleFocus: [0.5, 0.5]}], timeline: {}};
-    if (url.endsWith('/exchange/manifest.json')) return {scene: {name: '兌換', idleFocus: [0.5, 0.5]}};
-    if (url === '/api/kafra') return {consistent: true, charId: 7, accountId: 8, inventory: [], storage: []};
-    return {};
-  };
-  const getNode = (s) => { if (!nodes.has(s)) nodes.set(s, node()); return nodes.get(s); };
-  const tabs = ['gacha', 'exchange'].map((p) => Object.assign(node('button'), {dataset: {page: p}}));
-  const values = new Map(), listeners = new Map();
-  const storage = {getItem: (k) => values.get(k), setItem: (k, v) => values.set(k, v), removeItem: (k) => values.delete(k)};
-  const pushTimers = new Set(), reentered = [];
-  let pushOptions = null;
-  const win = {handlers: {}, addEventListener(n, f) { this.handlers[n] = f; }, removeEventListener() {}};
-  const doc = {hidden: false, listeners: {}, addEventListener(n, f) { this.listeners[n] = f; }, removeEventListener() {}};
-  const ctx = {...gacha, AbortController, URLSearchParams, location: {pathname: '/live.html', search: '?page=' + page}, localStorage: storage,
-    commandAdmissionRefused, commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT, innerWidth: 1280, innerHeight: 720,
-    createGachaClient: (options) => gacha.createGachaClient({...options, storage, request: (...a) => ctx.fetch(...a)}),
-    readJson: (f, url, options) => readJson(f, url, {...options, setTimer: (fn, ms) => { timers.set(++timerId, {fn, ms}); return timerId; }, clearTimer: (id) => timers.delete(id)}),
-    document: {querySelector: getNode, querySelectorAll: () => tabs, createElement: (tag) => node(tag), body: node(), documentElement: node(), addEventListener() {}},
-    fetch: async (url) => {
-      if (url === '/api/gacha') {
-        gets.push(url);
-        if (failRead && failRead(gets.length)) throw Error('network');
-        if (serveError) return reply({}, serveError);
-        const entry = await media.readGachaEntry(account, gachaLive, {enabled, readNative: async () => { db.nativeReads += 1; return db.native; }});
-        if (gate) { const held = gate; gate = null; await held; }       // the answer is computed now, delivered later (a slow read)
-        return reply(entry);
-      }
-      return reply(data(url));
-    },
-    addEventListener: (name, fn) => listeners.set(name, fn), requestAnimationFrame() {},
-    window: {addEventListener() {}, roAssetResolver: {load: async () => {}, resolveItemAsset: () => ({name: '卡片'})}},
-    connectServicePush: (options) => connectServicePush({...(pushOptions = options), EventSourceImpl: SseToBroker, documentImpl: doc, windowImpl: win,
-      newToken: (() => { let n = 0; return () => 'gacha-tab-' + (++n); })(),
-      setTimer: (fn, ms) => { const t = {fn, ms}; pushTimers.add(t); return t; }, clearTimer: (t) => pushTimers.delete(t), readCommand: async () => null,
-      onReenter: (d) => { reentered.push(d.reason); options.onReenter?.(d); }}),
-    globalThis: {StateDelta: {automationReasonText: (r) => '原因:' + r}}};
-  ctx.page_ = {shell: pageShell(), query: ctx.location.search, LIVE: true, onClose() {}};
-  runInNewContext(gachaScript(source), ctx);
-  for (const tab of tabs) tab.onclick = () => runInNewContext('showPage(' + JSON.stringify(tab.dataset.page) + ')', ctx);
-  const h = {hub, relay, broker, db, gets, timers, pushTimers, sse, reentered, doc, listeners,
-    text: () => JSON.stringify(getNode('#page'), (k, v) => typeof v === 'function' ? undefined : v),
-    get: (name) => runInNewContext(name, ctx),
-    button(label) { const walk = (n) => n && typeof n === 'object' ? [n, ...(n.children || []).flatMap(walk)] : []; return walk(getNode('#page')).find((n) => n.tag === 'button' && n.textContent === label); },
-    serveError(v) { serveError = v; }, account,
-    service(frame) { return pushOptions.onService(frame); },                       // a service frame as the page's push handler gets it
-    hold() { let release; gate = new Promise((r) => { release = r; }); return release; },
-    tab(i) { return tabs[i].onclick(); },
-    leave() { win.handlers.pagehide?.(); listeners.get('pagehide')?.(); },
-    stop() { this.leave(); for (const v of [...broker.viewers]) broker.close(v); relay.stop(); }};
-  return h;
-}
-const canDraw = (h) => h.get("canTransact('draw')");
+// This hub sends no svcsnap (a Native without the content channel). The content path is in test-g211-gacha-content-push.mjs.
 
 test('GACHA-PUSH core (r3~r5): arrive on the World Tree first, the snapshot is written after → the page goes from 暫時無法使用 to usable on the hint, with one extra read', async () => {
   const h = chain();
@@ -477,7 +371,7 @@ test('a hint during another read in flight (e.g. the settle read of a draw) wait
     await flush(); h.hub.push(7, {map: 'g8l_hub'}); await flush();
     const base = h.gets.length;
     const release = h.hold();
-    h.tab(1); await flush();                                           // a read starts and its answer is computed from the old rows
+    void h.get('refreshEntry()'); await flush();                       // a read starts and its answer is computed from the old rows
     assert.equal(h.gets.length, base + 1);
     h.db.native = nativeModel(5); h.hub.exportGacha(7, {rev: 5, gen: 3}); await flush();
     assert.equal(h.gets.length, base + 1, 'not swallowed into the stale read, not started in parallel');

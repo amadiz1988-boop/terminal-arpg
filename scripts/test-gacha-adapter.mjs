@@ -220,7 +220,7 @@ test('real page settles a draw only after refresh, updates wallet, reveals Nativ
   const code=source.slice(source.indexOf('async function settleLive('),source.indexOf('function renderPages()'));
   const scope=source.slice(source.indexOf('let liveScope'),source.indexOf('async function refreshEntry('));
   const page=runInNewContext(`(() => {let busy=false,revealOpen=false,transactionMessage='';${scope}${code};return {liveTransaction,queryPending,message:() => transactionMessage,busy:() => busy};})()`,{
-    client,liveEntry:e,redeemSnapshot:null,refreshEntry:async () => {refreshes++;e.native={...finalSnapshot(r),wallet:{balance:r.currencyAfter}};return true;},
+    client,liveEntry:e,redeemSnapshot:null,pushedEntry:async () => {},refreshEntry:async () => {refreshes++;e.native={...finalSnapshot(r),wallet:{balance:r.currencyAfter}};return true;},
     page:'gacha',AbortController,addEventListener(){},commandAdmissionRefused,commandOutcome,isTerminalOutcome,COMMAND_OUTCOME_TEXT,waitPastDeadline,commandResults:(() => {const bus=globalThis.StateDelta.createCommandBus();return () => bus;})(),
     canRetryPending:()=>true,canTransact:()=>true,StateDelta:globalThis.StateDelta,
     wallet:() => walletUpdates++,renderPages(){},pools:{machines:{refine:{label:'精鍊',prizes:[{id:6635,n:'鐵匠的祝福'}]}}},
@@ -241,7 +241,7 @@ async function drawWithHeldSnapshot(heldRevision) {
   const code=source.slice(source.indexOf('async function settleLive('),source.indexOf('function renderPages()'));
   const scope=source.slice(source.indexOf('let liveScope'),source.indexOf('async function refreshEntry('));
   const page=runInNewContext(`(() => {let busy=false,revealOpen=false,transactionMessage='';${scope}${code};return {liveTransaction};})()`,{
-    client,liveEntry:e,redeemSnapshot:null,refreshEntry:async () => {refreshes++;e.native={...finalSnapshot(r),wallet:{balance:r.currencyAfter}};return true;},
+    client,liveEntry:e,redeemSnapshot:null,pushedEntry:async () => {},refreshEntry:async () => {refreshes++;e.native={...finalSnapshot(r),wallet:{balance:r.currencyAfter}};return true;},
     page:'gacha',AbortController,addEventListener(){},commandAdmissionRefused,commandOutcome,isTerminalOutcome,COMMAND_OUTCOME_TEXT,waitPastDeadline,commandResults:(() => {const bus=globalThis.StateDelta.createCommandBus();return () => bus;})(),
     canRetryPending:()=>true,canTransact:()=>true,StateDelta:globalThis.StateDelta,
     wallet:() => {},renderPages(){},pools:{machines:{refine:{label:'x',prizes:[{id:6635,n:'y'}]}}},
