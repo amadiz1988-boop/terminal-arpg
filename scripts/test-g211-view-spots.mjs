@@ -7,7 +7,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { createCommandAdmission } from '../ops/ro-stack/command-admission.mjs';
 import { COMMAND_TABLE } from '../ops/ro-stack/command-table.mjs';
-import { createPlayerWorldMapAvailability } from '../ops/ro-stack/persistent-agent/player-world-map-projection.mjs';
+import { buildPlayerWorldMapProjection, createPlayerWorldMapAvailability } from '../ops/ro-stack/persistent-agent/player-world-map-projection.mjs';
 import { VIEW_SPOTS, sceneOf, viewRow } from '../ops/ro-stack/view-spots.mjs';
 
 const root = join(import.meta.dirname, '..');
@@ -52,9 +52,11 @@ test('代號不能從網頁直接指定，沒有觀賞區的野外圖也不能�
   await assert.rejects(press('hunt.target', 'g8lv_prt08'), { message: 'WORLD_MAP_DESTINATION_UNAVAILABLE' });
 });
 
+// 真的產生器建的那一欄（其餘輸入空的）
+const { viewRows } = buildPlayerWorldMapProjection({ mapInfo: { maps: {}, worldMap: { regions: [] } }, catalog: new Map(), mapCache: new Map(), townFlagMaps: new Set(), sourceIndex: { maps: [] }, savedPointSources: [] });
 const farmRow = map => ({ map, name: `${map} 的中文名`, kind: 'farm', minLevel: 1 });
 const availability = (map, { availableAt = 0, fresh = true } = {}) => createPlayerWorldMapAvailability({ worldMapTownFlagMaps: new Set(['prontera']),
-  playerWorldMapProjection: { farmRows: new Map(SCENES.map(scene => [scene, farmRow(scene)])), townRows: new Map([['prontera', { map: 'prontera', name: '普隆德拉', kind: 'town' }]]) },
+  playerWorldMapProjection: { farmRows: new Map(SCENES.map(scene => [scene, farmRow(scene)])), townRows: new Map([['prontera', { map: 'prontera', name: '普隆德拉', kind: 'town' }]]), viewRows },
   pushReadModel: { snapshot: () => ({ baseLevel: 50, zeny: 0, teleportAvailableAt: availableAt }), savePoint: () => null },
   readPersistentAgentLiveStatusView: async () => ({ fresh, map, x: 1, y: 1, agentMode: 'PERSISTENT_IDLE' }), sql: async () => '' })({ accountId: 1, characterId: 2 });
 

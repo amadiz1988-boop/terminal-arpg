@@ -2,7 +2,7 @@ import { inflateSync } from 'node:zlib';
 import { KAFRA_CONTENT } from './kafra-content.mjs';
 import { buildWorldMapDestinationList } from './world-map-destination-list.mjs';
 import { worldMapTeleportCost, worldMapTeleportDecision } from './world-map-teleport-policy.mjs';
-import { VIEW_SPOTS } from '../view-spots.mjs';
+import { VIEW_SPOTS, viewRow } from '../view-spots.mjs';
 
 const mapIdPattern = /^[a-z0-9_]{1,31}$/;
 const fieldSaveHubs = new Set(['cmd_fild07', 'prt_fild05']);
@@ -147,7 +147,7 @@ export function buildPlayerWorldMapProjection({ mapInfo, catalog, mapCache,
   const destinationList = buildWorldMapDestinationList({ farmRows, townRows,
     sourceIndex, graph });
   return {
-    rows, farmRows, townRows, savedPoints, unresolvedTowns, destinationList,
+    rows, farmRows, townRows, viewRows: Object.keys(VIEW_SPOTS).map(viewRow), savedPoints, unresolvedTowns, destinationList,
     hiddenMapCount: positioned.size - [...rows.keys()].filter((map) => positioned.has(map)).length,
     worldMap: { image: mapInfo.worldMap.image, width: mapInfo.worldMap.width,
       height: mapInfo.worldMap.height, regions, maps },
@@ -209,9 +209,9 @@ async function playerWorldMapAvailability(account) {
       currentZeny: zeny };
   });
   // 觀賞區（view-spots.mjs）：不進城鎮清單，只有天氣事件的「去看看」用。伺服器對它一律看冷卻，所以當作城鎮間移動來判斷
-  const viewSpots = Object.entries(VIEW_SPOTS).map(([map, view]) => {
+  const viewSpots = (playerWorldMapProjection.viewRows ?? []).map(({ map, targetMap }) => {
     const decision = currentMap && baseLevel !== null && zeny !== null ? worldMapTeleportDecision({ kind: 'town',
-      currentMap, targetMap: view.targetMap, baseLevel, zeny, currentIsTown: true, availableAt, nowSeconds })
+      currentMap, targetMap, baseLevel, zeny, currentIsTown: true, availableAt, nowSeconds })
       : { reason: 'PLAYER_STATE_UNAVAILABLE' };
     return { map, name: playerWorldMapProjection.farmRows.get(map)?.name ?? '野外', kind: 'view', buttonState: decision.reason,
       cost: 0, cooldownRemaining: decision.cooldownRemaining ?? 0, cooldownSeconds: decision.cooldownSeconds ?? 0 };
