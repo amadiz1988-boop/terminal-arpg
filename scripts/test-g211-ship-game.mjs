@@ -71,3 +71,6 @@ test('停止登船只有一個時刻：廣播的「最後登艇」剛好在那�
     assert.equal(gangway(f, shut - 1).gang, 0); assert.ok(gangway(f, f.departAt).gang === 1 && gangway(f, f.departAt).rail === 1, '起飛前收好');
   }
 });
+test('船的疊圖不佔海面長住的格子（依斯魯得空港看得到海）', async () => {
+  const unit = Number(/stack: (\d+)/.exec(read('ops/ro-stack/dashboard/odin-ship-draw.mjs'))[1]), { CAUSTIC } = await import('../ops/ro-stack/dashboard/odin-water-pack.mjs'); assert.ok(![7, 8, 9, CAUSTIC.unit, 16, 17].includes(unit) && unit < 18, `第 ${unit} 格`);
+});
