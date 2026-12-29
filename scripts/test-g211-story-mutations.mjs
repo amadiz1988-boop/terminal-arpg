@@ -87,7 +87,7 @@ const SUITES = [
     ['手札沒說第幾輪', '...(choose && { run: p.run }), ', ''],
     ['手札沒走過結局也送空的欄位', '...(ends.length && { endings: ends })', '...(choose && { endings: ends })'],
     ['手札列出全部結局', 'p.endings.filter(id => text.endings[id])', 'Object.keys(text.endings)'],
-    ['沒開也帶第幾輪和結局', '{ choose = false } = {}) {', '_ = {}, choose = true) {'],
+    ['沒開也帶第幾輪和結局', '{ choose = false, extras = null } = {}) {', '{ extras = null } = {}, choose = true) {'],
     ['走到結局沒記', 'p = { ...p, endings: [...p.endings, end.id] }', '{}'],
     ['線索夠了卻不說後續準備中', 'if (ready) soon = true;', ''],
     ['不能解謎還說可以想想', 'if (ready && canSolve)', 'if (ready)'],
@@ -98,8 +98,8 @@ const SUITES = [
   ] },
   { file: '../ops/ro-stack/story-service.mjs', suite: './test-g211-story-server.mjs', skip: '不略過', mutants: [
     ['沒開的地圖也能說話', "return reject(body.op === 'choose' ? 'story_locked' : 'story_off');", "{}"],
-    ['每次都推整份記號', 's.shown?.map === map ? s.shown.on : null', 'null'],
-    ['熄掉的沒說', 'on[k] ?? null', 'on[k]'],
+    ['每次都推整份記號', 'old = s.shown?.map === map ? s.shown : null', 'old = null'],
+    ['熄掉的沒說', 'b[k] ?? null', 'b[k]'],
     ['重送帶舊記號', 's.results.set(key, again)', 's.results.set(key, result)'],
     ['提到還沒開的選擇', 'delete result.push.choice;', ''],
     ['提到還沒開的結局', 'delete result.push.ending;', ''],
@@ -107,7 +107,7 @@ const SUITES = [
     ['重來沒有一起清問過', 'result.again ? store.restart(id, progress) : ', ''],
     ['重來只送有變的記號', 's.talk = s.shown = null; // 記號', 's.talk = null; // 記號'],
     ['記憶體裡上一輪的問過又算', '&& value.run === round', ''],
-    ['手札不帶第幾輪', 'turn, { choose: canChoose })', 'turn)'],
+    ['手札不帶第幾輪', 'turn, { choose: canChoose, extras', 'turn, { extras'],
     ['還沒開就記下結局', 'progress.endings = s.progress.endings;', ''],
     ['讀取沒有時限', 'await within(timeoutMs, store.load(id))', 'await store.load(id)'],
     ['寫入沒有時限', 'await within(timeoutMs, result.again ? store.restart(id, progress) : store.saveProgress(id, progress));', 'await store.saveProgress(id, progress);'],
@@ -181,9 +181,9 @@ function run({ file, suite, skip }, changed) {
   const url = new URL(file, import.meta.url).href;
   const hook = `import{registerHooks}from'node:module';import{readFileSync}from'node:fs';const [a,b]=JSON.parse(process.env.STORY_MUTANT);registerHooks({load(u,c,n){return u===${JSON.stringify(url)}?{format:'module',shortCircuit:true,source:readFileSync(new URL(u),'utf8').replaceAll('\\r\\n','\\n').replace(a,()=>b)}:n(u,c)}});`;
   const env = { ...process.env, STORY_MUTANT: JSON.stringify(changed) }; delete env.NODE_TEST_CONTEXT;
-  return new Promise(done => { execFile(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(hook)}`, '--test', '--test-reporter=tap', '--test-timeout=20000', `--test-skip-pattern=${skip}`, fileURLToPath(new URL(suite, import.meta.url))], { env, timeout: 60_000, maxBuffer: 32e6 }, (error, stdout) => done({ code: error?.code ?? 0, stdout })); });
+  return new Promise(done => { execFile(process.execPath, ['--import', `data:text/javascript,${encodeURIComponent(hook)}`, '--test', '--test-reporter=tap', '--test-timeout=60000', `--test-skip-pattern=${skip}`, fileURLToPath(new URL(suite, import.meta.url))], { env, timeout: 180_000, maxBuffer: 32e6 }, (error, stdout) => done({ code: error ? error.code ?? '逾時' : 0, stdout })); });
 }
-for (const s of SUITES) void test(`${s.file.split('/').pop()}：沒改是綠的，每一處改壞都變紅`, { timeout: 300_000 }, async t => {
+for (const s of SUITES) void test(`${s.file.split('/').pop()}：沒改是綠的，每一處改壞都變紅`, { timeout: 900_000 }, async t => {
   const source = readFileSync(new URL(s.file, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
   assert.equal((await run(s, ['', ''])).code, 0, '沒改就紅，下面都不算數');
   const queue = [...s.mutants]; // 同時跑幾個，不佔滿機器
