@@ -147,8 +147,7 @@ export function installLookTables({ hat = {}, robe = {}, classNum = {}, hatEffec
   Object.assign(HatTable, hat);
   Object.assign(RobeTable, robe);
   Object.assign(MonsterTable, npc); // G8L-211 TW NPC looks: npcidentity rows DB.init merges (DBManager.js:669-697), so getBodyPath names data/sprite/npc/<row> (:1490-1491)
-  Object.assign(ShadowTable, shadow); // and their shadow sizes (EntityView.js:272)
-  Object.assign(MonsterTable, mob); // the monsters newer than the vendored table (scripts/lib/odin-rbl-universe.mjs mobTable), the same merge; without them Legacy draws the Scorpion (:1551)
+  Object.assign(MonsterTable, mob); Object.assign(ShadowTable, shadow); // the monsters newer than the vendored tables (scripts/lib/odin-rbl-universe.mjs mobTable), the same merge; without them Legacy draws the Scorpion (:1551)
   for (const [id, ClassNum] of Object.entries(classNum)) ItemTable[id] = { ...(typeof ItemTable[id] === 'object' && ItemTable[id]), ClassNum };
   // G8L-211 H3: what AddItem puts in (DBManager.js:5911-5931, names already decoded by the generator) and loadTable's `_` to space (:909, :938).
   for (const [id, [unidName, unidRes, idName, idRes]] of Object.entries(items)) ItemTable[id] = { ...(typeof ItemTable[id] === 'object' && ItemTable[id]),
