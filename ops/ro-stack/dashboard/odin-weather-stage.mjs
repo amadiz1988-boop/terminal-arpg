@@ -11,7 +11,7 @@ import { FIELD, createField } from './odin-gfx-snowfield.mjs';
 import { lampOf } from './odin-gfx-prints.mjs';
 import { installFogTouch } from './odin-gfx-seafog-touch.mjs';
 import { installBolt } from './odin-gfx-bolt.mjs';
-import { installStorm, lampOf } from './odin-gfx-storm.mjs';
+import { installStorm, strikeLamp } from './odin-gfx-storm.mjs';
 import { STORM, momentOf, outflowOf } from './odin-weather-storm.mjs';
 import { createDrift, gustsOf, pilesOf, windAt, windOf } from './odin-weather-drift.mjs';
 import { installDrift } from './odin-gfx-drift.mjs';
@@ -197,7 +197,7 @@ export function installWeatherArt(P) {
     const kit = kitOf(Renderer.gl), groundAt = (x, z) => Altitude.getCellHeight(x - 0.5, z - 0.5) || 0, me = heroAt(), calm = still?.matches === true; bolt ??= installBolt(kit); storm ??= installStorm({ ...kit, heightAt: groundAt }); bolt.prepare(); storm.prepare(); if (!me) return;
     const strikes = storm.strikes(e), { flash, omen } = momentOf(strikes, ms), crowd = omen || (flash?.kind === 'near' && startled !== flash.id) ? near(me) : [];
     if (flash?.kind === 'near' && startled !== flash.id) { startled = flash.id; for (const q of crowd) if (q.npc && Math.hypot(q.x - flash.x, q.z - flash.y) <= STORM.flinch) P.local?.({ e: 'emo', id: q.id, emo: SKY_TOUCH.emote.look }); }
-    gfx.coat.lamp = level() < 4 ? lampOf(flash, ms, flash ? groundAt(flash.x + 0.5, flash.y + 0.5) : 0, gfx.shadowLight.env.tod.tint, calm) : null;
+    gfx.coat.lamp = level() < 4 ? strikeLamp(flash, ms, flash ? groundAt(flash.x + 0.5, flash.y + 0.5) : 0, gfx.shadowLight.env.tod.tint, calm) : null;
     last.draws = storm.frame({ ms, strikes, people: omen ? crowd.map(q => ({ x: q.x + 0.5, z: q.z + 0.5, y: groundAt(q.x + 0.5, q.z + 0.5), seed: q.id })) : [], view, proj, level: level(), calm }) + bolt.frame({ strike: flash, strength: e.strength, calm, now: ms, view, proj, center: me, groundAt, sound: gfx.thunderSound });
   }
   // 櫻吹雪、落葉：空中的、會跑的、葉堆、身上積的，一次畫完；最強的那一瞬身邊的居民抬頭看

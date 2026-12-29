@@ -39,8 +39,8 @@ const CHECKS = {
 for (const [name, check] of Object.entries(CHECKS)) test(name, () => check({ S: storm }));
 
 test('落點的燈：只有打在附近才亮、同一次閃光、減少動態減半；沒有雷就沒有燈', async () => {
-  const { lampOf } = await import('../ops/ro-stack/dashboard/odin-gfx-storm.mjs'), s = { kind: 'near', at: T0, x: 50, y: 60 }, tint = [0.4, 0.4, 0.5]; assert.equal(lampOf(null, T0, 0, tint), null); assert.equal(lampOf(s, T0 - 1, 0, tint), null); assert.equal(lampOf(s, T0 + 420, 0, tint), null); assert.equal(lampOf({ ...s, kind: 'far' }, T0 + 50, 0, tint), null);
-  const full = lampOf(s, T0 + 50, 2, tint), half = lampOf(s, T0 + 50, 2, tint, true); assert.deepEqual(full.slice(0, 4), [50.5, -7, 60.5, 15]); assert.ok(full.every(Number.isFinite)); full.slice(4).forEach((v, i) => assert.ok(Math.abs(half[4 + i] - v / 2) < 1e-9));
+  const { strikeLamp } = await import('../ops/ro-stack/dashboard/odin-gfx-storm.mjs'), s = { kind: 'near', at: T0, x: 50, y: 60 }, tint = [0.4, 0.4, 0.5]; assert.equal(strikeLamp(null, T0, 0, tint), null); assert.equal(strikeLamp(s, T0 - 1, 0, tint), null); assert.equal(strikeLamp(s, T0 + 420, 0, tint), null); assert.equal(strikeLamp({ ...s, kind: 'far' }, T0 + 50, 0, tint), null);
+  const full = strikeLamp(s, T0 + 50, 2, tint), half = strikeLamp(s, T0 + 50, 2, tint, true); assert.deepEqual(full.slice(0, 4), [50.5, -7, 60.5, 15]); assert.ok(full.every(Number.isFinite)); full.slice(4).forEach((v, i) => assert.ok(Math.abs(half[4 + i] - v / 2) < 1e-9));
 });
 test('火花、焦痕、煙：沒事一個指令都不送；打在屋頂不留焦痕；第四級不畫；收掉就還給顯示卡', async () => {
   const { installStorm } = await import('../ops/ro-stack/dashboard/odin-gfx-storm.mjs'), log = [], alive = new Set(); let n = 0;
