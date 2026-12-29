@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import test from 'node:test';
+import './lib/weather-all-on.mjs'; // 血月、櫻吹雪、落葉、雷暴先關著，規則照守
 import * as Sky from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import * as E from '../ops/ro-stack/dashboard/odin-weather-events.mjs';
 import { pickCast } from '../ops/ro-stack/dashboard/odin-actor-shadow.mjs';
