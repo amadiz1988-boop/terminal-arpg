@@ -40,8 +40,9 @@ export function layRocks(shapes, edges) {
   ROCKS.forEach((k, i) => scree(k.x, k.z, `Near${i}`, 1, 0, 18)); return { kinds, nooks };
 }
 /** 石頭腳下那圈軟陰影 */
-export function collar(outline, wide) {
-  const v = [], idx = []; for (const [k, out, dark] of [[.70, 0, 1], [1, 0, .95], [1, .35, .50], [1, 1, 0]]) for (let i = 0; i < 32; i++) { const a = i / 32 * TAU, d = outline[i] * k + wide * out; v.push(cos(a) * d, 0, sin(a) * d, dark); }
+/** 一圈：每點記方向，和「第幾個方向、離中心用輪廓的幾倍、再往外幾倍寬、多暗」 */
+export function collar() {
+  const v = [], idx = []; for (const [k, out, dark] of [[.70, 0, 1], [1, 0, .95], [1, .35, .50], [1, 1, 0]]) for (let i = 0; i < 32; i++) { const a = i / 32 * TAU; v.push(cos(a), sin(a), i, k, out, dark); }
   for (let q = 0; q < 3; q++) for (let i = 0; i < 32; i++) { const a = q * 32 + i, b = q * 32 + (i + 1) % 32; idx.push(a, b, a + 32, b, b + 32, a + 32); } return { v: F(v), i: new Uint16Array(idx) };
 }
 

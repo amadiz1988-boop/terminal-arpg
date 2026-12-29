@@ -21,7 +21,10 @@ const hook = () => {
   wrap('useProgram', function (o, p) { cur = p; o.call(this, p); });
   wrap('bindVertexArray', function (o, v) { vao = v; o.call(this, v); });
   wrap('bindBuffer', function (o, k, b) { if (k === this.ELEMENT_ARRAY_BUFFER) elOf.set(vao, b); if (k === this.ARRAY_BUFFER) el = b; o.call(this, k, b); });
-  wrap('bufferData', function (o, k, d, ...r) { M.buf += d.byteLength ?? d; if (k === this.ELEMENT_ARRAY_BUFFER) M.ix.set(elOf.get(vao), d); o.call(this, k, d, ...r); });
+  wrap('bufferData', function (o, k, d, ...r) { M.buf += d.byteLength ?? d; if (k === this.ELEMENT_ARRAY_BUFFER) M.ix.set(elOf.get(vao), d.slice?.() ?? d); o.call(this, k, d, ...r); });
+  const uniq = new Map(); wrap('bufferSubData', function (o, k, at, d, from = 0, n = 0) { if (k === this.ELEMENT_ARRAY_BUFFER) { const ix = M.ix.get(elOf.get(vao)); ix.set(d.subarray(from, n ? from + n : undefined), at / ix.BYTES_PER_ELEMENT); uniq.delete(ix); } o.call(this, k, at, d, from, n); });
+  /** 一次呼叫畫好幾段的，照樣一段一段記 */
+  wrap('getExtension', function (o, n) { const e = o.call(this, n); if (n !== 'WEBGL_multi_draw' || !e) return e; const gl = this; return { multiDrawElementsInstancedWEBGL(...a) { const [mode, ns, , type, froms, , cs, , many] = a, go = () => e.multiDrawElementsInstancedWEBGL(...a); if (M.mode === 0) { let t = 0, v = 0; const ix = M.ix.get(elOf.get(vao)); for (let i = 0; i < many; i++) if (cs[i]) { t += ns[i] / 3 * cs[i]; v += verts(ix, froms[i], ns[i]) * cs[i]; } M.log.push([M.names(cur), t, v]); return go(); } M.count(gl, go, 0); } }; });
   wrap('bindFramebuffer', function (o, k, f) { if (k !== this.READ_FRAMEBUFFER) fbo = f; o.call(this, k, f); });
   /** 計數版：原本的片段程式照跑（該丟的照丟），最後改寫成 1（4 倍取樣時換算成整個像素一次） */
   const count = (gl, p, keep = false) => {
@@ -29,23 +32,26 @@ const hook = () => {
     const s = src.replace('#version 300 es', '#version 300 es\n#extension GL_OES_sample_variables : require').replace(/void main\(\)/, 'void realMain()') + '\nvoid main() { realMain(); int m = gl_SampleMaskIn[0], n = (m & 1) + ((m >> 1) & 1) + ((m >> 2) & 1) + ((m >> 3) & 1); fragColor = vec4(uMany / float(max(n, 1)), 0.0, 0.0, 1.0); }';
     const fs2 = gl.createShader(gl.FRAGMENT_SHADER); srcSet.call(gl, fs2, s.replace('layout(location = 0)', 'uniform float uMany;\nlayout(location = 0)')); gl.compileShader(fs2); if (!gl.getShaderParameter(fs2, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(fs2));
     attach.call(gl, t, v); attach.call(gl, t, fs2); for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) { const a = gl.getActiveAttrib(p, i), l = gl.getAttribLocation(p, a.name); if (l >= 0) gl.bindAttribLocation(t, l, a.name); } gl.linkProgram(t); if (!gl.getProgramParameter(t, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(t));
-    const U = []; for (let i = 0; i < gl.getProgramParameter(t, gl.ACTIVE_UNIFORMS); i++) { const u = gl.getActiveUniform(t, i); for (let k = 0; k < u.size; k++) { const n = u.name.replace('[0]', `[${k}]`); U.push([gl.getUniformLocation(t, n), gl.getUniformLocation(p, n), u.type, n]); } } t = { p: t, U }; (twin.get(p) ?? twin.set(p, {}).get(p))[key] = t; return t;
+    const U = []; for (let i = 0; i < gl.getProgramParameter(t, gl.ACTIVE_UNIFORMS); i++) { const u = gl.getActiveUniform(t, i); if (!u.name.startsWith('gl_')) for (let k = 0; k < u.size; k++) { const n = u.name.replace('[0]', `[${k}]`); U.push([gl.getUniformLocation(t, n), gl.getUniformLocation(p, n), u.type, n]); } } t = { p: t, U }; (twin.get(p) ?? twin.set(p, {}).get(p))[key] = t; return t;
   };
   const srcSet = WebGL2RenderingContext.prototype.shaderSource, attach = WebGL2RenderingContext.prototype.attachShader;
-  const uniq = new Map(); const verts = (ix, off, n) => { const k = off + ':' + n; let m = uniq.get(ix); if (!m) uniq.set(ix, m = new Map()); if (!m.has(k)) m.set(k, new Set(ix.subarray(off / ix.BYTES_PER_ELEMENT, off / ix.BYTES_PER_ELEMENT + n)).size); return m.get(k); };
+  const verts = (ix, off, n) => { const k = off + ':' + n; let m = uniq.get(ix); if (!m) uniq.set(ix, m = new Map()); if (!m.has(k)) m.set(k, new Set(ix.subarray(off / ix.BYTES_PER_ELEMENT, off / ix.BYTES_PER_ELEMENT + n)).size); return m.get(k); };
   M.names = p => M.nameOf?.get(p) ?? '?';
   wrap('drawElementsInstanced', function (o, mode, n, type, off, c) {
     const gl = this, name = M.names(cur), ix = M.ix.get(elOf.get(vao)); if (M.mode === 0) { M.log.push([name, n / 3 * c, ix ? verts(ix, off, n) * c : 0]); return o.call(gl, mode, n, type, off, c); }
-    if (!M.scene || fbo !== M.scene) return o.call(gl, mode, n, type, off, c); // 只數主畫面
-    const on = M.only === null || M.only.includes(name), was = cur, one = M.mode === 3 && on, t = count(gl, was);
+    M.count(gl, () => o.call(gl, mode, n, type, off, c), c, [mode, n, type, off]);
+  });
+  M.count = (gl, go, c, args) => {
+    if (!M.scene || fbo !== M.scene) return go(); // 只數主畫面
+    const name = M.names(cur), on = M.only === null || M.only.includes(name), was = cur, one = M.mode === 3 && on && args, t = count(gl, was), [mode, n, type, off] = args ?? [];
     const fill = (t, many) => { useP.call(gl, t.p); for (const [l, from, ty, nm] of t.U) { if (nm === 'uMany') { gl.uniform1f(l, many); continue; } const v = gl.getUniform(was, from); if (ty === gl.FLOAT) gl.uniform1f(l, v); else if (ty === gl.FLOAT_VEC2) gl.uniform2fv(l, v); else if (ty === gl.FLOAT_VEC3) gl.uniform3fv(l, v); else if (ty === gl.FLOAT_VEC4) gl.uniform4fv(l, v); else if (ty === gl.FLOAT_MAT4) gl.uniformMatrix4fv(l, false, v); else gl.uniform1i(l, v); } };
     const blend = gl.isEnabled(gl.BLEND), depth = gl.isEnabled(gl.DEPTH_TEST), a2c = gl.isEnabled(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); const f = [gl.BLEND_SRC_RGB, gl.BLEND_DST_RGB, gl.BLEND_SRC_ALPHA, gl.BLEND_DST_ALPHA].map(k => gl.getParameter(k)); gl.blendFunc(gl.ONE, gl.ONE); if (M.mode === 2) gl.disable(gl.DEPTH_TEST);
     if (one) { // 一片一片來：先數（不丟、不寫深度），再照原樣畫一次更新深度
       const base = gl.getExtension('WEBGL_draw_instanced_base_vertex_base_instance'), k = count(gl, was, true); fill(k, 4); fill(t, 0);
       for (let i = 0; i < c; i++) { useP.call(gl, k.p); gl.depthMask(false); base.drawElementsInstancedBaseVertexBaseInstanceWEBGL(mode, n, type, off, 1, 0, i); useP.call(gl, t.p); gl.depthMask(true); base.drawElementsInstancedBaseVertexBaseInstanceWEBGL(mode, n, type, off, 1, 0, i); }
-    } else { fill(t, on ? 4 : 0); o.call(gl, mode, n, type, off, c); }
+    } else { fill(t, on ? 4 : 0); go(); }
     void a2c; blend || gl.disable(gl.BLEND); gl.blendFuncSeparate(...f); if (depth) gl.enable(gl.DEPTH_TEST); useP.call(gl, was);
-  });
+  };
   const useP = Object.getOwnPropertyDescriptor(G, 'useProgram').value;
   /** 讀回主畫面那張的平均 */
   M.sum = (gl, T) => { gl.bindFramebuffer(gl.FRAMEBUFFER, T.fb); const d = new Float32Array(T.w * T.h * 4); gl.readPixels(0, 0, T.w, T.h, gl.RGBA, gl.FLOAT, d); let s = 0, most = 0; const a = new Float32Array(T.w * T.h); for (let i = 0; i < a.length; i++) { a[i] = d[i * 4]; s += a[i]; most = Math.max(most, a[i]); } return { mean: s / a.length, most, a }; };

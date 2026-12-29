@@ -27,13 +27,13 @@ float shadeAt(vec3 at) {
     return s;
 }
 `;
-export function convert(src, vertex, { foot = false, defs = '', shadow = foot ? DEEP() : SHADOW } = {}) {
+export function convert(src, vertex, { foot = false, defs = '', ext = '', shadow = foot ? DEEP() : SHADOW } = {}) {
   let s = src.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '').replace(/#include <(common|lights_pars_begin|tonemapping_fragment|colorspace_fragment)>/g, '').replace(/\b(cast|sample|filter|input|output|partition|active|half|fixed|resource|patch|common|class|union|enum|typedef|template|this|goto|inline|noinline|public|static|extern|external|interface|long|short|double|unsigned|superp|namespace|using|asm|subroutine)\b/g, '$1_'); // WebGL2 的保留字，原作拿來當變數名
   const place = 'transpose(mat3(viewMatrix)) * (mvPosition.xyz + transformedNormal * 0.03) + cameraPosition';
   if (vertex) s = s.replace('#include <shadowmap_pars_vertex>', foot ? shadow + 'varying float vShade;' : 'varying vec3 vShadowAt;').replace(/#include <shadowmap_vertex>/g, foot ? `vShade = shadeAt(${place});` : `vShadowAt = ${place};`);
   else s = s.replace('#include <shadowmap_pars_fragment>', foot ? 'varying float vShade;' : shadow + 'varying vec3 vShadowAt;').replace('#include <shadowmask_pars_fragment>', foot ? 'float getShadowMask() { return vShade; }' : 'float getShadowMask() { return shadeAt(vShadowAt); }');
   const own = n => vertex && new RegExp(`\\b${n}\\b`).test(s) && !new RegExp(`attribute \\w+ ${n}\\b`).test(s) ? `in vec3 ${n};\n` : '';
-  const head = `#version 300 es\nprecision highp float; precision highp int; precision highp sampler2D;\nuniform mat4 viewMatrix, projectionMatrix; uniform vec3 cameraPosition;\n${own('position')}${own('normal')}${vertex ? '' : 'layout(location = 0) out vec4 fragColor;\n'}${defs}\n${/\buWave\b/.test(s) && !/uWave = /.test(s) ? 'const float uWave = 1000.0;\n' : ''}`;
+  const head = `#version 300 es\n${vertex ? ext : ''}precision highp float; precision highp int; precision highp sampler2D;\nuniform mat4 viewMatrix, projectionMatrix; uniform vec3 cameraPosition;\n${own('position')}${own('normal')}${vertex ? '' : 'layout(location = 0) out vec4 fragColor;\n'}${defs}\n${/\buWave\b/.test(s) && !/uWave = /.test(s) ? 'const float uWave = 1000.0;\n' : ''}`;
   s = s.replace(/\battribute\b/g, 'in').replace(/\bvarying\b/g, vertex ? 'out' : 'in').replace(/\btexture2D\b/g, 'texture').replace(/\bgl_FragColor\b/g, 'fragColor'); return head + s;
 }
 export function glOf(canvas, gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'high-performance' })) {
@@ -48,7 +48,7 @@ export function glOf(canvas, gl = canvas.getContext('webgl2', { antialias: false
     const bad = []; for (const P of pending.splice(0)) {
       if (!gl.getProgramParameter(P.p, gl.LINK_STATUS)) { const log = [P.a, P.b].map(s => gl.getShaderInfoLog(s)).join('') + gl.getProgramInfoLog(P.p), n = +(/ERROR: \d+:(\d+)/.exec(log) ?? [])[1], src = (gl.getShaderInfoLog(P.a) ? P.a : P.b).src.split('\n'); bad.push(`${P.name}: ${log}\n${src.slice(max0(n - 2), n + 1).join('\n').slice(0, 500)}`); continue; }
       P.attr = {}; for (let i = 0; i < gl.getProgramParameter(P.p, gl.ACTIVE_ATTRIBUTES); i++) { const a = gl.getActiveAttrib(P.p, i); P.attr[a.name] = gl.getAttribLocation(P.p, a.name); }
-      P.uni = []; for (let i = 0; i < gl.getProgramParameter(P.p, gl.ACTIVE_UNIFORMS); i++) { const u = gl.getActiveUniform(P.p, i); P.uni.push({ n: u.name.replace('[0]', ''), t: u.type, l: gl.getUniformLocation(P.p, u.name) }); }
+      P.uni = []; for (let i = 0; i < gl.getProgramParameter(P.p, gl.ACTIVE_UNIFORMS); i++) { const u = gl.getActiveUniform(P.p, i); if (!u.name.startsWith('gl_')) P.uni.push({ n: u.name.replace('[0]', ''), t: u.type, l: gl.getUniformLocation(P.p, u.name) }); }
     }
     if (bad.length) throw new Error(bad.join('\n\n'));
   }
@@ -61,11 +61,19 @@ export function glOf(canvas, gl = canvas.getContext('webgl2', { antialias: false
   }
   const buffer = (data, kind = gl.ARRAY_BUFFER, how = gl.STATIC_DRAW) => { const b = gl.createBuffer(); gl.bindVertexArray(null); gl.bindBuffer(kind, b); gl.bufferData(kind, data, how); return b; };
   /** parts：[{ buf, stride, div, at: { 名字: [幾個數, 位移, 型別?, 正規化?] } }]；ix：索引陣列 */
-  function mesh(parts, ix) { const ib = buffer(ix, gl.ELEMENT_ARRAY_BUFFER); return { parts, ib, n: ix.length, type: ix instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, vao: new Map() }; }
+  function mesh(parts, ix, how) { const ib = buffer(ix, gl.ELEMENT_ARRAY_BUFFER, how); return { parts, ib, n: ix.length, type: ix instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, vao: new Map() }; }
+  function wire(P, m) {
+    let v = m.vao.get(P);
+    if (!v) { v = gl.createVertexArray(); gl.bindVertexArray(v); for (const q of m.parts) { gl.bindBuffer(gl.ARRAY_BUFFER, q.buf); for (const [name, [size, off, type = gl.FLOAT, unit = false]] of Object.entries(q.at)) { const l = P.attr[name]; if (l === undefined || l < 0) continue; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, type, unit, q.stride, off); gl.vertexAttribDivisor(l, q.div ?? 0); } } gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib); m.vao.set(P, v); } gl.bindVertexArray(v);
+  }
   function draw(P, m, count = 1, from = 0, n = m.n) {
-    if (!count) return; let v = m.vao.get(P);
-    if (!v) { v = gl.createVertexArray(); gl.bindVertexArray(v); for (const q of m.parts) { gl.bindBuffer(gl.ARRAY_BUFFER, q.buf); for (const [name, [size, off, type = gl.FLOAT, unit = false]] of Object.entries(q.at)) { const l = P.attr[name]; if (l === undefined || l < 0) continue; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, type, unit, q.stride, off); gl.vertexAttribDivisor(l, q.div ?? 0); } } gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ib); m.vao.set(P, v); }
-    gl.bindVertexArray(v); gl.drawElementsInstanced(gl.TRIANGLES, n, m.type, from, count); stats.draws++; stats.tris += n / 3 * count; if (stats.check) { stats.by[P.name] = (stats.by[P.name] ?? 0) + n / 3 * count; const e = gl.getError(); if (e) throw new Error(`${P.name} 畫不出來 ${e}`); }
+    if (!count) return; wire(P, m); gl.drawElementsInstanced(gl.TRIANGLES, n, m.type, from, count); stats.draws++; stats.tris += n / 3 * count; if (stats.check) { stats.by[P.name] = (stats.by[P.name] ?? 0) + n / 3 * count; const e = gl.getError(); if (e) throw new Error(`${P.name} 畫不出來 ${e}`); }
+  }
+  /** 一次呼叫畫好幾種形狀（同一份頂點、索引裡的不同段）：著色器用第幾段（WHICH）分辨。不支援的退回一段一段畫 */
+  const many = gl.getExtension('WEBGL_multi_draw'), WHICH = many ? { ext: '#extension GL_ANGLE_multi_draw : require\n', defs: '#define WHICH gl_DrawID' } : { ext: '', defs: 'uniform vec4 uWhich;\n#define WHICH int(uWhich.x)' };
+  function drawAll(P, m, ns, froms, counts) {
+    let tris = 0; for (let i = 0; i < ns.length; i++) tris += ns[i] / 3 * counts[i]; if (!tris) return;
+    if (many) { wire(P, m); many.multiDrawElementsInstancedWEBGL(gl.TRIANGLES, ns, 0, m.type, froms, 0, counts, 0, ns.length); stats.draws++; stats.tris += tris; } else for (let i = 0; i < ns.length; i++) if (counts[i]) { give(P, 'uWhich', [i, 0, 0, 0]); draw(P, m, counts[i], froms[i], ns[i]); }
   }
   const tri = mesh([{ buf: buffer(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0])), stride: 12, at: { position: [3, 0] } }], new Uint16Array([0, 1, 2]));
   /** 放數字的貼圖（不是拿來看的）：頂點程式照編號去讀。kind：U32＝每格 4 個整數、F32＝每格 4 個小數、ONE＝每格 1 個小數 */
@@ -97,7 +105,7 @@ export function glOf(canvas, gl = canvas.getContext('webgl2', { antialias: false
   /** 多重取樣 → 貼圖（顏色與深度），用完的樣本丟掉 */
   function resolve(T) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.fb); gl.blitFramebuffer(0, 0, T.w, T.h, 0, 0, T.w, T.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); if (T.depth) gl.blitFramebuffer(0, 0, T.w, T.h, 0, 0, T.w, T.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]); }
   const pass = (P, T) => { into(T); use(P); draw(P, tri); };
-  return { gl, U, stats, astc, table, U32, F32, ONE, program, ready, use, give, buffer, mesh, draw, texture, target, drop, shadowMap, into, resolve, pass, tri, HALF, BYTE, get texBytes() { return bytes; } };
+  return { gl, U, stats, astc, table, U32, F32, ONE, program, ready, use, give, buffer, mesh, draw, drawAll, WHICH, texture, target, drop, shadowMap, into, resolve, pass, tri, HALF, BYTE, get texBytes() { return bytes; } };
 }
 // 4×4 矩陣（直行排列）
 export const mul4 = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; };
