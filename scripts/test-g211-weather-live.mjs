@@ -111,11 +111,13 @@ void test('落葉只在陣風裡往前跑，風停就停', () => {
   assert.ok(Math.abs(gustTravel(600) - 420) < 1e-6);
 });
 
-void test('雷暴：全服同一道、兩次閃光隔 6 秒以上、三分之一劈到地、都在 30 格外；平常那個打雷停下來', async () => {
-  const { BOLT, boltGlow, strikeAt, strikeNow } = await import('../ops/ro-stack/dashboard/odin-gfx-bolt.mjs'); const MIN = 60e3, e = { id: 'w9-1', kind: 'thunder', strength: 0.9, x: 120, y: 100, view: { x: 100, y: 100 }, phases: { announce: 0, warn: 10 * MIN, peak: 20 * MIN, fade: 40 * MIN, clear: 50 * MIN } }, all = [];
-  for (let n = 0; n * BOLT.every < 50 * MIN; n++) { const s = strikeAt(e, n); if (s) all.push(s); } assert.ok(all.length > 200); for (let i = 1; i < all.length; i++) assert.ok(all[i].at - all[i - 1].at >= 6000);
-  const peak = all.filter(s => s.at >= e.phases.peak && s.at < e.phases.fade), hit = peak.filter(s => s.ground).length / peak.length; assert.ok(hit > 0.2 && hit < 0.47, `${hit}`); assert.ok(all.every(s => s.ground === false || peak.includes(s)));
-  for (const s of all) { assert.ok(s.dist >= 30 && s.x > 100, '在現場那一邊、離人很遠'); assert.equal(strikeNow(e, s.at + 10)?.n, s.n); assert.equal(strikeNow(e, s.at - 1), null); assert.equal(strikeNow(e, s.at + BOLT.ms), null); }
+void test('雷暴：閃電照時刻表畫、中間只暗一半；雲裡的只亮一側；平常那個打雷停下來', async () => {
+  const { BOLT, boltGlow, boltVertices, installBolt } = await import('../ops/ro-stack/dashboard/odin-gfx-bolt.mjs'), { STORM } = await import('../ops/ro-stack/dashboard/odin-weather-storm.mjs'); assert.equal(BOLT.ms, STORM.flash, '時刻表和畫面同一個長度');
   let low = 1; for (let t = 50; t < 190; t += 5) low = Math.min(low, boltGlow(t)); assert.ok(low >= 0.45, '中間只暗一半'); assert.equal(boltGlow(BOLT.ms), 0);
+  const drawn = [], glow = [], gl = new Proxy({}, { get: (_, k) => (/^[A-Z0-9_]+$/.test(String(k)) ? k : (...a) => { if (k === 'drawArrays') drawn.push(a[2]); if (k === 'uniform4f' && a[0] === 'uS') glow.push(a[2]); return k === 'getUniformLocation' ? a[1] : k.startsWith('create') || k.startsWith('get') ? {} : undefined; }) }), heard = [];
+  const bolt = installBolt({ gl, glState: { on: {}, blend: [1, 0, 1, 0], program: null, depthMask: true, unit: 0, tex2d: new Map() }, WebGL: { createShaderProgram: () => ({}) } }), id = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -60, 1];
+  const frame = (kind, more = {}) => { drawn.length = glow.length = 0; return bolt.frame({ strike: { id: kind, kind, at: 1000, x: 0, y: 30, seed: 7 }, now: 1050, view: id, proj: id, groundAt: () => 0, center: [0, 0], sound: d => heard.push(d), ...more }); };
+  assert.equal(bolt.frame({ strike: null, now: 1, view: id, proj: id, groundAt: () => 0 }), 0); assert.equal(drawn.length, 0, '沒有閃電＝一個指令都不送');
+  for (const kind of ['near', 'far']) { assert.equal(frame(kind), 2); assert.deepEqual(drawn, [6, boltVertices]); } assert.equal(frame('cloud'), 1); assert.deepEqual(drawn, [6]); frame('cloud'); assert.equal(heard.length, 3, '一道只響一次'); frame('near'); const [full] = glow; frame('near', { calm: true }); assert.equal(glow[0], full / 2, '減少動態減半');
   assert.equal(readFileSync(new URL('../ops/ro-stack/dashboard/odin-gfx.mjs', import.meta.url), 'utf8').includes('&& !env.ownThunder ? plan.tier : -1'), true);
 });

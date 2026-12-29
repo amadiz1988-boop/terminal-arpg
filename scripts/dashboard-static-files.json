@@ -1007,6 +1007,8 @@
     "odin-gfx-world.mjs",
     "odin-gfx-world-glsl.mjs",
     "odin-gfx-smoke.mjs",
+    "odin-gfx-storm.mjs",
+    "odin-weather-storm.mjs",
     "odin-gfx-thunder.mjs",
     "odin-gfx-weather.mjs",
     "odin-balance-feed.mjs",
