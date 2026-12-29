@@ -30,6 +30,7 @@ function about(text) {
   }
   known.set(text, a = { givers, choices, side, maps }); return a;
 }
+export const giversOf = (text, clue) => about(text).givers.get(clue) ?? [], isSideClue = (text, clue) => about(text).side.has(clue);
 // 支線謎題＝第 1 章裡、不是那一章大謎題的。別的章也可以有兩題，那不是支線
 const isSide = (text, p) => p.chapter === 1 && text.chapters[1]?.puzzle !== p.id;
 const chapterOf = (text, clue) => (about(text).side.has(clue.id) ? 0 : clue.chapter);
@@ -75,8 +76,9 @@ export function whoIs(text, command, turn = 0) {
 export const strangers = (text, p) => [...p.clues.map(c => c[0]).filter(id => !text.clues[id]), ...Object.keys(p.choices).filter(id => !text.choices[id]), ...p.endings.filter(id => !text.endings[id]), ...Object.keys(p.asked).filter(id => !text.npcs[id])];
 
 // 回 { progress, push, save, asked } 或 { error, push? }。save＝線索、選擇、結局有變，要寫好才能推；asked＝哪一位的「問過」變了，可以晚點寫
-export function step(text, progress, command, now, turn = 0) {
-  if (command.op === 'book') return { progress, push: { book: book(text, progress, command) }, save: false, asked: null };
+// extras＝手札要多帶的東西（story-films 的 bookExtras），沒有過場就沒有
+export function step(text, progress, command, now, turn = 0, extras = null) {
+  if (command.op === 'book') return { progress, push: { book: book(text, progress, command, extras) }, save: false, asked: null };
   if (command.op === 'solve') return solve(text, progress, command.clues, now);
   if (command.op === 'choose' && own(progress.choices, command.choice) !== undefined) return no('story_chosen', { chosen: { id: command.choice, option: progress.choices[command.choice] } });
   const id = whoIs(text, command, turn), npc = id && text.npcs[id];
@@ -124,16 +126,16 @@ function daysLeft(text, p) {
   return days === undefined ? {} : { daysLeft: days };
 }
 
-function book(text, p, { chapter, page = 1 }) {
+function book(text, p, { chapter, page = 1 }, extras) {
   const mine = p.clues.filter(c => text.clues[c[0]]), puzzles = visible(text, p), pageOf = z => (isSide(text, z) ? 0 : z.chapter), has = new Set(mine.map(c => chapterOf(text, text.clues[c[0]])));
   const name = n => (has.has(n) && live(text.chapters[n]) ? { name: text.chapters[n].name ?? '' } : {}); // 還沒拿到任何一頁的章，不送章名
   const done = n => { const z = text.puzzles[text.chapters[n]?.puzzle]; return Boolean(z && solved(p, z)); };
   const tabs = [...new Set([...has, ...puzzles.map(pageOf)])].sort((a, b) => (a || Infinity) - (b || Infinity)), at = chapter ?? tabs[0] ?? 1; // 支線放最後
-  const out = { chapter: at, ...name(at), page, more: false, ...daysLeft(text, p), chapters: tabs.map(n => ({ chapter: n, ...name(n), ...(done(n) && { done: true }) })), puzzles: puzzles.filter(z => pageOf(z) === at).map(z => ({ question: z.question ?? '', solved: solved(p, z) })), clues: [] };
+  const out = { chapter: at, ...name(at), page, more: false, ...daysLeft(text, p), chapters: tabs.map(n => ({ chapter: n, ...name(n), ...(done(n) && { done: true }) })), puzzles: puzzles.filter(z => pageOf(z) === at).map(z => ({ question: z.question ?? '', solved: solved(p, z) })), ...extras?.head(at, tabs), clues: [] };
   const room = BOOK_MAX - 256 - bytes(out); let n = 1, used = 0, rows = 0;
   for (const [id, , run] of mine) {
     const c = text.clues[id]; if (chapterOf(text, c) !== at) continue;
-    const row = { id, name: c.name ?? '', page: c.page ?? '', hint: c.hint ?? '', ...from(text, p, id), ...(run !== p.run && { old: true }) };
+    const row = { id, name: c.name ?? '', page: c.page ?? '', hint: c.hint ?? '', ...from(text, p, id), ...(run !== p.run && { old: true }), ...extras?.row(id) };
     while (bytes(row) > room && row.page) row.page = row.page.slice(0, row.page.length >> 1); // 一條就超過整頁：只留得下的部分
     const size = bytes(row) + 1;
     if (rows && (rows === BOOK_ROWS || used + size > room)) { n++; used = 0; rows = 0; }
