@@ -67,6 +67,8 @@
     "scripts/test-g211-npc-chat.mjs",
     "scripts/test-g211-npc-manners.mjs",
     "scripts/test-g211-npc-tap.mjs",
+    "scripts/test-g211-story-text.mjs",
+    "scripts/test-g211-story-engine.mjs",
     "scripts/test-g211-npc-lore.mjs",
     "scripts/test-g211-service-fixes.mjs",
     "scripts/test-g211-bag-tidy.mjs",
@@ -84,6 +86,7 @@
     "scripts/test-g211-fix9-game-commands.mjs",
     "scripts/test-g211-flow-guard-pins.mjs",
     "scripts/test-g211-g6-hub-return-settled.mjs",
+    "scripts/test-g211-gacha-content-push.mjs",
     "scripts/test-g211-gacha-fill2.mjs",
     "scripts/test-g211-gacha-onhub-page.mjs",
     "scripts/test-g211-gacha-snapshot-push.mjs",
@@ -1385,6 +1388,11 @@
     "node",
     "--max-old-space-size=2048",
     "scripts/test-top-bar-mutants.mjs"
+  ],
+  [
+    "node",
+    "--max-old-space-size=2048",
+    "scripts/test-g211-story-mutations.mjs"
   ],
   [
     "node",

@@ -2,12 +2,12 @@
 // Presentation only. LIVE mode never decides balances, draws or exchanges: until the Native gacha admission is available
 // every transaction control stays disabled (fail-closed). PREVIEW mode (preview.mjs, served only by preview-server.mjs on
 // 127.0.0.1) uses local demo data in localStorage.
-import { createGachaClient, createGachaHub, createWalletView, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate, gachaMachineIndex } from './gacha-client.mjs?v=g211-gacha-push';
+import { createGachaClient, createGachaHub, createWalletView, GACHA_POLICY, previewGachaCost, previewGachaWeek, gachaRedeemChoices, gachaRedeemPayload, gachaRedeemRate, gachaMachineIndex } from './gacha-client.mjs?v=g211-gacha-content';
 import { readJson } from '../../http-read.mjs';
 import { itemNameOf } from '../../item-name.mjs';
 import { commandAdmissionRefused } from '../../command-post.mjs';
 import { createServiceShell, mountScope, connectPagePush } from '../../service-shell.mjs';
-import { commandResults, waitPastDeadline } from '../../command-wait.mjs';
+import { commandResults, waitPastDeadline, waitJoinPastDeadline } from '../../command-wait.mjs';
 import { commandOutcome, isTerminalOutcome, COMMAND_OUTCOME_TEXT } from '../../command-outcome.mjs';
 // Card synthesis reel sound (EFF32 per crossing, EFF33 on landing) and its BBOnline light effect, shared as is.
 import { BBCardEffects, primeCardSynthesisSound } from '../../card-synthesis-effects.mjs?v=g171-v2';
@@ -261,7 +261,7 @@ addEventListener('pageshow', event => {
   if (!pools || !gods || !exchange || (LIVE && (!liveEntry || !cardCatalog || (page === 'exchange' && liveEntry.onHub && !redeemSnapshot)))) unavailablePage();
   else renderPages();
 });
-let entryRead = null, readbackFailed = false, catalogReadFailed = false;
+let entryRead = null, readbackFailed = false, readbackEarly = false, catalogReadFailed = false;
 // The page never goes back to an older Native snapshot: a read or push below the revision in hand is a late answer.
 const olderEntry = next => next?.charId === liveEntry?.charId && Number.isSafeInteger(next?.native?.revision) &&
   Number.isSafeInteger(liveEntry?.native?.revision) && next.native.revision < liveEntry.native.revision;
@@ -284,30 +284,30 @@ async function refreshEntry(scope = captureLiveScope(), {fresh = false} = {}) {
     if (!servicePush) servicePush = connectServicePush({characterId: liveEntry.charId, accountId: liveEntry.accountId,
       onPosition: ({map}) => gachaHub.pushed(map),
       onState: pushed => walletView.apply(pushed),
-      // Native hint (no snapshot) or a re-entered push (reconnect, new epoch, a hint dropped for this slow reader): one entry read.
-      onReenter: () => gachaHub.hinted(),
       onTaken: () => abortLiveScope(true), // another device took the character: the draw in flight no longer reveals here; 繼續 goes on with a new scope
       onService: data => {
-        if (data.serviceKind === 'GACHA' && data.snapshot == null) { gachaHub.hinted(); return; }
-        if (data.serviceKind !== 'GACHA' || data.snapshot?.charId !== liveEntry?.charId || olderEntry(data.snapshot)) return;
+        if (data.serviceKind !== 'GACHA') return;
+        // G8L-211 W-C-19~22 (gacha-push.mjs): the server sends the entry after every change and after a reconnect. `lost: true` = none is
+        // coming: one read. Native's bare notice reads nothing (the content comes by itself); it also says the rows are written, so an
+        // exchange readback that came too early is read once more.
+        if (data.lost === true) { contentLosses += 1; gachaHub.hinted(data.reason); contentWake?.(); return; }
+        if (data.snapshot == null) { if (readbackFailed && readbackEarly) pushedReadback(); return; }
+        if (data.snapshot.charId !== liveEntry?.charId || olderEntry(data.snapshot)) return;
+        const shown = sameEntry(data.snapshot, liveEntry), heldStorage = redeemSnapshot, wasFailed = readbackFailed;
         liveEntry = data.snapshot;
+        contentWake?.();
         if (data.readback?.consistent && data.readback.accountId === liveEntry.accountId && data.readback.charId === liveEntry.charId) {
           redeemSnapshot = data.readback; readbackFailed = false;
         } else if (data.readback != null) {
           redeemSnapshot = null; readbackFailed = true;
-        }
+        } else if (!readbackCurrent()) redeemSnapshot = null; // a failed storage read stays failed (manual button)
         gachaHub.adopt(liveEntry);
         if (readbackFailed) gachaHub.readFailed();
-        if (pools) renderPages();
+        if (!redeemSnapshot && !readbackFailed && readbackNeeded()) pushedReadback(); // drawn once the storage is here
+        else if (pools && !(shown && heldStorage === redeemSnapshot && wasFailed === readbackFailed)) renderPages();
       }});
     redeemSnapshot = null;
-    if (liveEntry.onHub && (page === 'exchange' || client.pending?.operation === 'redeem')) {
-      readingReadback = true;
-      const snapshot = await readJson(fetch, '/api/kafra', {signal: scope.signal});
-      if (!currentLiveScope(scope)) return false;
-      if (!snapshot?.consistent || snapshot.accountId !== liveEntry.accountId || snapshot.charId !== liveEntry.charId) throw new Error('READ_UNAVAILABLE');
-      redeemSnapshot = snapshot; readbackFailed = false;
-    }
+    if (readbackNeeded()) { readingReadback = true; return await readReadback(scope); }
     return true;
   }).catch(error => {
     if (currentLiveScope(scope)) { readbackFailed = readingReadback; gachaHub.readFailed(); }
@@ -315,14 +315,62 @@ async function refreshEntry(scope = captureLiveScope(), {fresh = false} = {}) {
   }).finally(() => { if (entryRead === read) entryRead = null; });
   return read.promise;
 }
+const sameEntry = (a, b) => { const bare = e => JSON.stringify({...e, native: e?.native && {...e.native, observedAtUnix: 0}}); return bare(a) === bare(b); };
+// The exchange also needs the storage, which Native's GACHA content does not carry (docs/g211/gacha-push-flow.md): /api/kafra, once
+// per change and only on the exchange tab or for an exchange in flight. /api/gacha is not read with it.
+const readbackNeeded = () => liveEntry?.onHub === true && (page === 'exchange' || client.pending?.operation === 'redeem');
+const readbackCurrent = () => redeemSnapshot?.consistent === true && Number.isSafeInteger(liveEntry?.native?.revision) &&
+  redeemSnapshot.revision === liveEntry.native.revision && redeemSnapshot.inventoryGeneration === liveEntry.native.inventoryGeneration;
+async function readReadback(scope) {
+  const snapshot = await readJson(fetch, '/api/kafra', {signal: scope.signal});
+  if (!currentLiveScope(scope)) return false;
+  // Not consistent = the rows are not written yet: Native's notice after the write reads it once more. A timeout stays manual.
+  readbackEarly = snapshot?.consistent === false && snapshot.charId === liveEntry.charId;
+  if (!snapshot?.consistent || snapshot.accountId !== liveEntry.accountId || snapshot.charId !== liveEntry.charId) throw new Error('READ_UNAVAILABLE');
+  redeemSnapshot = snapshot; readbackFailed = false;
+  return true;
+}
+let readbackRead = null;
+function refreshReadback(scope = captureLiveScope()) {
+  if (!currentLiveScope(scope)) return Promise.resolve(false);
+  if (readbackCurrent()) return Promise.resolve(true);
+  if (entryRead?.signal === scope.signal) return entryRead.promise; // it reads the storage too
+  if (readbackRead?.signal === scope.signal) return readbackRead.promise;
+  const read = {signal: scope.signal}; readbackRead = read; readbackEarly = false;
+  read.promise = readReadback(scope).then(ready => { if (ready) gachaHub.adopt(liveEntry); return ready; }, error => {
+    if (currentLiveScope(scope)) { readbackFailed = true; gachaHub.readFailed(); }
+    throw error;
+  }).finally(() => { if (readbackRead === read) readbackRead = null; });
+  return read.promise;
+}
+function pushedReadback() { refreshReadback().then(ready => { if (ready && pools) renderPages(); }, () => {}); }
+// After CONFIRMED: until the pushed entry of that revision is here, or the server says none is coming, or the time is up (then one read).
+const CONTENT_WAIT_MS = 6000; // past the server's own 5 s deadline for a promised content (gacha-push.mjs NOT_DELIVERED)
+let contentLosses = 0, contentWake = null;
+async function pushedEntry(command, scope) {
+  const results = commandResults(), losses = contentLosses;
+  const settled = () => liveEntry?.native?.revision >= command.resultingRevision || contentLosses !== losses;
+  if (!servicePush || !results?.waitJoin || !Number.isSafeInteger(command.resultingRevision) || entryRead || settled()) return;
+  const wait = new AbortController(), end = () => wait.abort();
+  scope.signal.addEventListener('abort', end, {once: true}); contentWake = () => { if (settled()) end(); };
+  try { await waitJoinPastDeadline(results, command.commandId, settled, {charId: command.charId, timeoutMs: CONTENT_WAIT_MS, onDeadline: end, signal: wait.signal}); }
+  finally { contentWake = null; scope.signal.removeEventListener('abort', end); }
+}
 async function settleLive(command, {scope = captureLiveScope(), late = false} = {}) {
   if (!currentLiveScope(scope)) return '';
   // A late terminal row closes only from its validated Native receipt; an expired intent cannot read back or reveal.
   const draw = command?.receipt?.operation === 'GACHA_DRAW';
-  // Load-opt 5: a draw is first checked against the snapshot the Native push already holds (same check, same source); the entry is read once only if that snapshot is older than the command or does not match.
-  let settledEarly = !late && draw && commandOutcome(command) === 'CONFIRMED' && Number.isSafeInteger(liveEntry?.native?.revision) && Number.isSafeInteger(command.resultingRevision) && liveEntry.native.revision >= command.resultingRevision &&
-    client.settle(command, liveEntry.accountId, liveEntry.native, {terminalOnly: false});
-  if (!settledEarly && !late && commandOutcome(command) === 'CONFIRMED' && !await refreshEntry(scope)) return '';
+  // Load-opt 5: a draw is first checked against the snapshot the Native push already holds (same check, same source); else the pushed entry of the command is awaited, and the entry is read once only if it does not come or does not match.
+  const confirmed = !late && commandOutcome(command) === 'CONFIRMED';
+  const entryReached = () => Number.isSafeInteger(liveEntry?.native?.revision) && Number.isSafeInteger(command.resultingRevision) && liveEntry.native.revision >= command.resultingRevision;
+  const settleHeld = () => confirmed && draw && entryReached() && client.settle(command, liveEntry.accountId, liveEntry.native, {terminalOnly: false});
+  let settledEarly = settleHeld();
+  if (confirmed && !settledEarly) {
+    await pushedEntry(command, scope);
+    if (!currentLiveScope(scope)) return '';
+    settledEarly = settleHeld();
+    if (!settledEarly && !await (!draw && entryReached() ? refreshReadback(scope) : refreshEntry(scope))) return '';
+  }
   if (!currentLiveScope(scope)) return '';
   if (!settledEarly && client.closeUnknown(command)) { wallet(); return COMMAND_OUTCOME_TEXT.UNKNOWN_CLOSED; }
   if (!settledEarly && !client.settle(command, liveEntry.accountId, draw ? liveEntry.native : redeemSnapshot, {terminalOnly: late})) return '原指令仍待收據與權威資料確認，可按「查詢原指令」';
@@ -405,7 +453,7 @@ async function redeemBatch(picks) {
   try {
     for (const p of picks) {
       try {
-        if (!await refreshEntry(scope)) break;
+        if (!await refreshReadback(scope)) break; // the storage in hand is this entry's, or it is read
         // N5: same card (itemId + itemIdentity); prefer the original stack, then any stack holding enough cards.
         const same = gachaRedeemChoices(redeemSnapshot, cardCatalog).filter(c => c.source === p.source && c.row.itemId === p.itemId &&
           JSON.stringify(c.row.itemIdentity) === JSON.stringify(p.itemIdentity) && c.row.amount >= p.amount);
@@ -704,7 +752,7 @@ function renderExchange() {
 }
 function showPage(next) {
   if (busy) return; abortLiveScope(true); page = next; renderPages();
-  if (LIVE && (!cardCatalog || !liveEntry || (page === 'exchange' && liveEntry.onHub && !redeemSnapshot))) void (cardCatalog ? refreshEntry() : loadGachaPage()).then(ready => { if (ready) renderPages(); }).catch(() => {}); // PK-W3 (W-C-52): read once, then the push; a page switch reads only what is lacking
+  if (LIVE && (!cardCatalog || !liveEntry || (page === 'exchange' && liveEntry.onHub && !redeemSnapshot))) void (!cardCatalog ? loadGachaPage() : liveEntry ? refreshReadback() : refreshEntry()).then(ready => { if (ready) renderPages(); }).catch(() => {}); // PK-W3 (W-C-52): read once, then the push; a page switch reads only what is lacking
 }
 
 // LIVE reads /api/gacha once (refreshEntry, which also opens this page's push); later World Tree changes come from the push.

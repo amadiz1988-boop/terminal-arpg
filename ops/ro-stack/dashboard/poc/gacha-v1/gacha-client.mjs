@@ -238,7 +238,7 @@ export function createGachaClient({ request = stateFetch, storage = sessionStora
 // in hand was read off the World Tree (it has no quote), that arrival triggers one entry read: no timer, no retry, no repeat.
 export const GACHA_HUB_MAP = 'g8l_hub';
 
-export function createGachaHub({ read, changed = () => {} }) {
+export function createGachaHub({ read, changed = () => {}, note = console.warn }) {
   let pushedMap = null, entry = null, arrival = 0, readFor = 0, recovery = null, inflight = null, again = false;
   // null: nothing known yet (the load read is still on its way).
   const onHub = () => pushedMap !== null ? pushedMap === GACHA_HUB_MAP : entry ? entry.onHub === true : null;
@@ -270,11 +270,12 @@ export function createGachaHub({ read, changed = () => {} }) {
     recovery: () => onHub() !== false ? recovery : null,
     // Initial/tab entry reads share the same manual error exit as the arrival read.
     readFailed() { recovery = 'error'; changed(); },
-    // P-GACHA-PUSH: Native says a newer gacha snapshot was written (service/GACHA hint, or this page's push had to re-enter). One
-    // entry read while the page is on the World Tree; off the World Tree the arrival read covers it. Hints during a read share one
+    // The server pushes the entry itself (gacha-push.mjs); this is for the one case it says no usable content is coming (`reason`, noted).
+    // One entry read while the page is on the World Tree; off the World Tree the arrival read covers it. Calls during a read share one
     // follow-up read. Nothing is scheduled by time and a failed read is not retried (manual button).
-    hinted() {
+    hinted(reason) {
       if (onHub() !== true) return;
+      note('GACHA_REREAD ' + reason);
       if (inflight) { again = true; return; }
       void readEntry(true);
     },
