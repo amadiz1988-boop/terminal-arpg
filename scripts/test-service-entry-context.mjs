@@ -8,6 +8,8 @@ import {createServiceMedia} from '../ops/ro-stack/dashboard/service-entry-heimda
 import {serviceEntryMessage} from '../ops/ro-stack/dashboard/service-entry-messages.mjs';
 import {COMMAND_OUTCOME_TEXT} from '../ops/ro-stack/dashboard/command-outcome.mjs';
 import {WORLD_TREE_SERVICES, WORLD_TREE_ENTRY_KINDS} from '../ops/ro-stack/dashboard/world-tree/registry.generated.mjs';
+import {serviceAhead} from '../ops/ro-stack/dashboard/service-ahead.mjs';
+import {requestResponseJson} from '../ops/ro-stack/dashboard/http-read.mjs';
 import {loadDashboardCore} from './lib/load-dashboard-core.mjs';
 // G8L-211 push model: the command row Dashboard returns carries no snapshot/controller; the Native result arrives on StateDelta.commands.
 const stateDelta={setTimeout,clearTimeout};loadDashboardCore({files: ['state-delta'], autoRequires: false, context: stateDelta});
@@ -32,14 +34,14 @@ const source=readFileSync(process.env.SERVICE_ENTRY_CONTEXT_SOURCE??new URL('../
   .replace(/^import .*;\r?\n/gm,'').replace('export function registerServiceEntry','function registerServiceEntry');
 const backSource=readFileSync(new URL('../ops/ro-stack/dashboard/service-back.mjs',import.meta.url),'utf8').replace(/^export /gm,'');
 const prtController={charId:7,available:true,controller:'SERVER_AGENT',ownershipState:'SERVER_AGENT',agentEnabled:true,revision:21,liveStatus:{fresh:true,resident:true,revision:21,map:'prt_in',x:126,y:76}};
-function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,clearTimeout},requestOverride=null,data=new Map(),push=null,controllerHint=null,channel=true}={}){
+function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,clearTimeout},requestOverride=null,data=new Map(),push=null,controllerHint=null,channel=true,page={}}={}){
   const document=new Element('document'),window=new EventTarget(),posts=[];
   document.body=document;
   const storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
   document.createElement=tag=>new Element(tag);document.createComment=()=>new Element('comment');
   const farm=new Element('section');farm.id='hunt';farm.className='panel active';const log=new Element('div');log.id='log';farm.append(log);document.append(farm);
   const panels={},tabs={};
-  for(const kind of ['hunt','merchant','refine','kafra','card_synthesis','quests']){
+  for(const kind of ['hunt','merchant','refine','kafra','card_synthesis','job_change','auction','quests']){
     const tab=new Element('button');tab.dataset.tab=kind;document.append(tab);tabs[kind]=tab;
     let panel=kind==='hunt'?farm:new Element('section');panel.id=kind;panel.className='panel';if(kind!=='hunt')document.append(panel);panels[kind]=panel;
     tab.addEventListener('click',()=>{if(window.ServiceEntryContext.navigate(kind)===false)return;for(const p of Object.values(panels))p.classList.remove('active');for(const t of Object.values(tabs))t.classList.remove('active');tab.classList.add('active');panel.classList.add('active');});
@@ -84,7 +86,7 @@ function setup({identity=7,view=null,pending=null,ready=null,timers={setTimeout,
       throw Error(`unexpected read ${p}: the push model never polls`);
     }});}
   }
-  const register=runInNewContext(`${backSource}\n${source}\nregisterServiceEntry`,{document,window,sessionStorage:storage,ServiceEntrySession:Session,createServiceMedia,serviceEntryMessage,COMMAND_OUTCOME_TEXT,teleportLock,queueMicrotask,Number,Promise,Map,Error,Object,...timers,WORLD_TREE_SERVICES,WORLD_TREE_ENTRY_KINDS});
+  const register=runInNewContext(`${backSource}\n${source}\nregisterServiceEntry`,{document,window,sessionStorage:storage,ServiceEntrySession:Session,createServiceMedia,serviceEntryMessage,COMMAND_OUTCOME_TEXT,teleportLock,queueMicrotask,Number,Promise,Map,Error,Object,...timers,WORLD_TREE_SERVICES,WORLD_TREE_ENTRY_KINDS,serviceAhead,...page});
   let mounts=0,closed=0;
   register('MERCHANT',{close:()=>closed++,mount:({host,isCurrent})=>{assert.equal(isCurrent(),true);const scene=new Element('scene');host.append(scene);mounts++;}});
   return {document,window,farm,log,panels,tabs,storage,posts,bus,confirmed,register,setIdentity:id=>{identity=id;},get mounts(){return mounts;},get closed(){return closed;}};
@@ -156,7 +158,7 @@ test('G8L-227 Medium: success resets the budget before another three failures',a
   f.tabs.merchant.click();await tick();f.document.querySelector('.service-entry-retry').click();await tick();
   assert.equal(calls,2);reject=false;f.document.querySelector('.service-entry-retry').click();await tick();
   f.document.querySelector('video').dispatchEvent(new Event('ended'));await tick();assert.equal(f.mounts,1);
-  f.document.querySelector('.service-entry-back').click();reject=true;
+  f.document.querySelector('.service-entry-back').click();reject=true;f.bus.observe(7,'gone'); // no pushed ownership: each press asks for it
   f.tabs.merchant.click();await tick();
   for(let attempt=1;attempt<=3;attempt++){
     assert.equal(calls,3+attempt);assert.equal(f.document.querySelector('.service-entry-retry').hidden,attempt===3);
@@ -470,4 +472,112 @@ test('KNOWN GAP: the view supplies no controller, so a fresh restore refuses wit
   const f=setup({view:'MERCHANT'});f.window.ServiceEntryContext.restore(7);await tick();
   assert.equal(f.posts.length,0);assert.equal(f.mounts,0);
   assert.equal(f.panels.merchant.dataset.serviceError,'SERVICE_CONTROLLER_UNAVAILABLE');
+});
+
+// G8L-211（使用者 12/29）：去服務頁這一趟，影片演的時候就把服務頁準備好；3D 世界樹（被服務頁蓋住）不管載多久都不擋「跳過」，影片也不會因此被切掉。
+test('service trip: the list is asked for behind the film, 跳過 waits for the page and not for the 3D World Tree, the film is never cut',async()=>{
+  const real=globalThis.fetch,asked=[];let answer;
+  globalThis.fetch=async url=>{asked.push(String(url));await new Promise(r=>{answer=r;});return new Response('{"rows":1}',{status:200,headers:{'content-type':'application/json'}});};
+  try{
+    const f=setup({page:{roMapLoadPending:()=>1}});
+    f.tabs.quests.click();f.tabs.merchant.click();for(let i=0;i<4;i++)await tick();
+    const film=f.document.querySelector('video'),skip=f.document.querySelector('.heimdall-skip');
+    assert.equal(film.hidden,false,'the film is on');assert.deepEqual(asked,['/api/merchant?view=state'],'its list is already asked for');
+    film.dispatchEvent(new Event('timeupdate'));assert.equal(skip.hidden,true,'the page is not ready: no 跳過');
+    answer();for(let i=0;i<6;i++)await tick();
+    film.dispatchEvent(new Event('timeupdate'));assert.equal(skip.hidden,false,'the page is ready, the 3D World Tree is not: 跳過');
+    assert.equal(film.hidden,false,'arrival and a ready page do not cut the film');assert.equal(f.mounts,0,'nothing opens or plays behind it');
+    film.dispatchEvent(new Event('ended'));for(let i=0;i<4;i++)await tick();
+    assert.equal(f.mounts,1,'the film is over: the page is open');
+    const got=await requestResponseJson(()=>{throw Error('asked twice');},'/api/merchant?view=state',{});
+    assert.deepEqual(got.data,{rows:1},'the page\'s own first read takes the list that is already here');
+    await assert.rejects(requestResponseJson(async()=>{throw Error('second read');},'/api/merchant?view=state',{}),/second read/,'once');
+  }finally{globalThis.fetch=real;}
+});
+test('service trip: a list the character has moved on from, or one that failed, is not used: the page reads its own',async()=>{
+  const real=globalThis.fetch;let status=200;
+  globalThis.fetch=async()=>new Response('{"old":true}',{status,headers:{'content-type':'application/json'}});
+  const fresh=()=>requestResponseJson(async()=>new Response('{"old":false}',{status:200}),'/api/refine',{}).then(got=>got.data.old);
+  const bus=stateDelta.StateDelta.createCommandBus({});globalThis.StateDelta={commands:bus};
+  try{
+    const trip=async before=>{bus.observe(9,'full',{map:'g8l_hub',rev:5});const ahead=serviceAhead('REFINE',9);assert.equal(ahead.pending(),1);ahead.arrived();ahead.arrived();
+      for(let i=0;i<6;i++)await tick();assert.equal(ahead.pending(),0);before?.();ahead.opening();return fresh();};
+    assert.equal(await trip(),true);
+    assert.equal(await trip(()=>bus.observe(9,'delta',{rev:6})),false,'a later revision');
+    status=503;assert.equal(await trip(),false,'a failed read');status=200;
+    assert.equal(await trip(()=>serviceAhead('KAFRA',9)),false,'another service');
+    const clock=Date.now;try{assert.equal(await trip(()=>{Date.now=()=>clock()+29_000;}),true,'29 s old');Date.now=clock;
+      assert.equal(await trip(()=>{Date.now=()=>clock()+31_000;}),false,'older than 30 s');}finally{Date.now=clock;}
+    const page=globalThis.window=new EventTarget();await import('../ops/ro-stack/dashboard/service-ahead.mjs?with-page');delete globalThis.window;
+    assert.equal(await trip(()=>page.dispatchEvent(new Event('native:service'))),false,'pushed contents are newer');
+    const own=serviceAhead('AUCTION',9,()=>Promise.reject(Error('offline')));own.arrived();for(let i=0;i<4;i++)await tick();assert.equal(own.pending(),0,'a program that failed does not hide 跳過; the page reports it');
+  }finally{globalThis.fetch=real;delete globalThis.StateDelta;}
+});
+// 使用者 12/29 定案：從野外去任何一種服務，角色一到就開服務頁；3D 世界樹只在背景載，誰都不准等它。這裡的 3D 世界樹永遠載不完。
+// 轉蛋（沒有 service_enter、沒有影片）的同一條在 test-g211-service-wait.mjs。
+for(const kind of ['MERCHANT','KAFRA','REFINE','CARD_SYNTHESIS','JOB_CHANGE','AUCTION'])for(const skipped of [false,true])
+test(`${kind}: the 3D World Tree never finishes, the page still opens ${skipped?'on 跳過':'when the film ends'}; the press goes out first and asks nothing`,async()=>{
+  const real=globalThis.fetch,writer=globalThis.stateWriter,sent=[],never=new Promise(()=>{});let mounts=0,files=null;
+  globalThis.fetch=async()=>new Response('{}',{status:200,headers:{'content-type':'application/json'}});
+  globalThis.stateWriter={token:()=>'t',recoveryScope:()=>({accountId:3,charId:7})};
+  try{
+    const npcName=kind==='AUCTION'?'G8L_HubAuction':kind==='JOB_CHANGE'?'G8L_HubJobChange':'FixtureService';
+    const f=setup({page:{roMapLoadPending:()=>1,roWorldTreeReady:()=>never,roWorldTreeAhead:after=>{files=after;return never;}},
+      requestOverride:(path,options)=>{sent.push(`${options?.method??'GET'} ${path}`);},
+      push:body=>{f.bus.observe(7,'full',{map:'g8l_hub',mode:'PERSISTENT_IDLE',rev:21,owner:'SERVER_AGENT',own:'SERVER_AGENT',resident:true,job:6,lv:[40,40],skp:0});
+        return {command:{charId:7,commandId:body.commandId,action:'service_enter',status:'CONFIRMED',resultingRevision:21,receipt:{operation:'SERVICE_ENTER',status:'CONFIRMED',commandId:body.commandId,
+          serviceKind:kind,npcName,targetMap:'g8l_hub',x:126,y:76,travelMode:'TELEPORT',ready:true,resultingRevision:21,
+          ...(kind==='JOB_CHANGE'?{jobChange:{policyVersion:'TEST',available:true,currentJob:6,baseLevel:40,jobLevel:40,skillPoint:0,options:[{nextJob:12,displayNameZh:'刺客'}],missing:[],reason:'OK'}}:{})}}};}});
+    f.bus.observe(7,'full',{map:'prt_fild08',mode:'AUTO_FARM',rev:20,owner:'SERVER_AGENT',own:'SERVER_AGENT',resident:true,job:6,lv:[40,40],skp:0});
+    f.register(kind,{close(){},mount:()=>{mounts++;}});
+    f.tabs.quests.click();f.tabs[kind.toLowerCase()].click();await tick();
+    assert.deepEqual(sent.slice(0,1),['POST /api/ro/agents/7/ownership/commands'],'the press itself sends the command');assert.equal(f.posts[0].expectedRevision,20);
+    assert.ok(files instanceof Promise,'the 3D World Tree is told to wait for the page\'s files');
+    for(let i=0;i<10;i++)await tick();
+    const film=f.document.querySelector('video'),skip=f.document.querySelector('.heimdall-skip');
+    assert.equal(film.hidden,false,'the film is on');assert.equal(mounts,0);
+    film.dispatchEvent(new Event('timeupdate'));assert.equal(skip.hidden,false,'arrived and ready: 跳過');
+    if(skipped)skip.click();else film.dispatchEvent(new Event('ended'));
+    for(let i=0;i<6;i++)await tick();
+    assert.equal(mounts,1,'the page is open');assert.equal(film.hidden,true,'no last frame left standing');
+    assert.equal(f.panels[kind.toLowerCase()].dataset.serviceState,'READY');
+  }finally{globalThis.fetch=real;globalThis.stateWriter=writer;}
+});
+test('a pushed revision the server no longer has: it is asked for once and a new command goes out; any other refusal is shown',async()=>{
+  for(const [message,posts] of [['stale_revision',2],['agent_not_owner',1]]){
+    const sent=[];
+    const f=setup({requestOverride:(path,options)=>{sent.push(options?JSON.parse(options.body):path);
+      if(options&&sent.filter(row=>row.commandId).length===1)throw Object.assign(Error(message),{status:409,data:{error:message,admission:'refused'},payload:{error:message,admission:'refused'}});}});
+    f.bus.observe(7,'full',{map:'prt_fild08',mode:'AUTO_FARM',rev:12,owner:'SERVER_AGENT',own:'SERVER_AGENT',resident:true});
+    f.tabs.merchant.click();for(let i=0;i<6;i++)await tick();
+    const bodies=sent.filter(row=>row.commandId);
+    assert.equal(bodies.length,posts,message);assert.equal(bodies[0].expectedRevision,12);
+    if(posts===1){assert.equal(f.panels.merchant.dataset.serviceError,message);continue;}
+    assert.deepEqual(sent.filter(row=>typeof row==='string'),['/api/ro/agents/7/ownership']);assert.equal(bodies[1].expectedRevision,20);assert.notEqual(bodies[1].commandId,bodies[0].commandId);
+    f.document.querySelector('video').dispatchEvent(new Event('ended'));for(let i=0;i<4;i++)await tick();assert.equal(f.mounts,1);
+  }
+});
+test('a failed service to release, or a job change whose account is not known yet: the ownership is asked for first',async()=>{
+  for(const [kind,mode] of [['MERCHANT','SERVICE_FAILED'],['JOB_CHANGE','AUTO_FARM']]){
+    const sent=[],f=setup({requestOverride:(path,options)=>{sent.push(`${options?.method??'GET'} ${path}`);}});
+    f.bus.observe(7,'full',{map:'prt_fild08',mode,rev:20,owner:'SERVER_AGENT',own:'SERVER_AGENT',resident:true});
+    if(kind!=='MERCHANT')f.register(kind,{close(){},mount(){}});
+    f.tabs[kind.toLowerCase()].click();await tick();
+    assert.equal(sent[0],'GET /api/ro/agents/7/ownership',kind);
+  }
+});
+test('a service that was left, or whose film failed, keeps no list for another way in',async()=>{
+  const real=globalThis.fetch;
+  globalThis.fetch=async()=>new Response('{"old":true}',{status:200,headers:{'content-type':'application/json'}});
+  const fresh=()=>requestResponseJson(async()=>new Response('{"old":false}',{status:200}),'/api/merchant?view=state',{}).then(got=>got.data.old);
+  try{
+    for(const how of ['open','left','failed']){
+      const f=setup();
+      f.tabs.quests.click();f.tabs.merchant.click();for(let i=0;i<4;i++)await tick();
+      f.document.querySelector('video').dispatchEvent(new Event(how==='failed'?'error':'ended'));for(let i=0;i<4;i++)await tick();
+      assert.equal(f.panels.merchant.dataset.serviceState,how==='failed'?'ERROR':'READY');
+      if(how==='left')f.tabs.quests.click();
+      assert.equal(await fresh(),how==='open',how);
+    }
+  }finally{globalThis.fetch=real;}
 });

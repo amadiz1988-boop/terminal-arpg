@@ -225,6 +225,23 @@ async function aheadRules(appSource = playerPageSource().replaceAll('\r\n', '\n'
   };
   const off = run({ map: 'prontera' });
   assert.deepEqual([off.told, off.primed], [[['g8l_hub', true]], ['g8l_hub']], '不在世界樹：急件預載＋Legacy 先載世界樹');
+  // 12/29：去服務頁的那一趟，服務頁的檔先抓完才開始載 3D 世界樹；這段時間送出傳送也不讓舞台搶先（roTravelCover）。
+  const later = run({ map: 'prontera' }); later.told.length = later.primed.length = 0; later.timers.length = 0;
+  let filesIn; const wait3D = later.c.roWorldTreeAhead(new Promise(resolve => { filesIn = resolve; }));
+  await null; assert.deepEqual([later.told, later.primed, Boolean(later.c.hubAheadWaits)], [[], [], true], '服務頁的檔還沒到：3D 不載');
+  filesIn(); await wait3D; assert.deepEqual([later.told, later.primed, Boolean(later.c.hubAheadWaits)], [[['g8l_hub', true]], ['g8l_hub'], false], '到了：3D 在背景開始載');
+  assert.ok(appSource.includes('sent: (url, body, commandId) => !hubAheadWaits && odinRblStage?.travelSent?.(url, body, commandId) === true,'), '送出時舞台也等');
+  // 檔案一直不回來：最多等 10 秒就放行；前一趟結束不清後一趟的旗子，也不替它開始載；沒有服務頁的那一趟馬上放行。
+  const stuck = run({ map: 'prontera' }); stuck.told.length = stuck.primed.length = stuck.timers.length = 0;
+  const beats = async () => { for (let i = 0; i < 9; i += 1) await null; };
+  void stuck.c.roWorldTreeAhead(new Promise(() => {})); void stuck.c.roWorldTreeAhead(new Promise(() => {}));
+  assert.deepEqual(stuck.timers.map(([, ms]) => ms), [10000, 10000]);
+  stuck.tick(0); await beats(); assert.deepEqual([stuck.told, stuck.primed, Boolean(stuck.c.hubAheadWaits)], [[], [], true], '前一趟結束：後一趟還在等');
+  stuck.tick(0); await beats(); assert.deepEqual([stuck.told, stuck.primed, Boolean(stuck.c.hubAheadWaits)], [[['g8l_hub', true]], ['g8l_hub'], false], '10 秒到：放行');
+  void stuck.c.roWorldTreeAhead(new Promise(() => {})); void stuck.c.roWorldTreeAhead(); assert.equal(Boolean(stuck.c.hubAheadWaits), false, '回世界樹：不再等');
+  const there = run({ map: 'prontera' }); there.told.length = there.primed.length = 0;
+  const late = there.c.roWorldTreeAhead(Promise.resolve()); there.c.lastState.character.map = 'g8l_hub'; await late;
+  assert.deepEqual([there.told, there.primed], [[], []], '等檔的時候已經到了：舞台自己會載，不再載一次');
   const on = run({ map: 'g8l_hub' });
   assert.deepEqual([on.told, on.primed], [[], []], '已在世界樹：什麼都不做');
   const saver = run({ map: 'prontera', eye: false, saveData: true });
@@ -248,8 +265,8 @@ async function aheadRules(appSource = playerPageSource().replaceAll('\r\n', '\n'
   }
   // 呼叫點：服務入口在出發（session.enter）之前；回世界樹在送出之前問先載、抵達（ARRIVED）之後等載完才收遮罩。
   const entry = sources.entry, back = sources.back;
-  assert.ok(entry.indexOf('globalThis.roWorldTreeAhead?.();') > 0 && entry.indexOf('globalThis.roWorldTreeAhead?.();') < entry.indexOf('void session.enter(kind,charId,playMedia,'), '服務入口：出發前先載');
-  assert.ok(back.indexOf('globalThis.roWorldTreeAhead?.();') > 0 && back.indexOf('globalThis.roWorldTreeAhead?.();') < back.indexOf("'/api/world-map-teleport'"), '回世界樹：送出前先載');
+  assert.ok(entry.indexOf('globalThis.roWorldTreeAhead?.(view.ahead.files);') > 0 && entry.indexOf('globalThis.roWorldTreeAhead?.(view.ahead.files);') < entry.indexOf('void session.enter(kind,charId,playMedia,'), '服務入口：出發前先載');
+  assert.ok(back.indexOf('globalThis.roWorldTreeAhead?.(page);') > 0 && back.indexOf('globalThis.roWorldTreeAhead?.(page);') < back.indexOf("'/api/world-map-teleport'"), '回世界樹：送出前先載');
   assert.ok(back.includes("if (status === 'ARRIVED' && !page) await globalThis.roWorldTreeReady?.();") && back.indexOf("if (status === 'ARRIVED' && !page) await globalThis.roWorldTreeReady?.();") < back.indexOf("storage.removeItem(hubReturnPendingKey(charId));\n      notify(HUB_RETURN_MESSAGES[status]);"), '回世界樹：抵達後等載完才收遮罩');
 }
 void test('R7：服務入口／回世界樹出發就先載世界樹；回世界樹遮罩等載完（眼開著、最多 15 秒）', () => aheadRules());
@@ -257,14 +274,17 @@ void test('R7 變異必須紅', async () => {
   const app = playerPageSource().replaceAll('\r\n', '\n'), entry = read('service-entry.mjs'), back = read('world-tree-return.mjs');
   for (const [name, a, s] of [
     ['aheadAtHub', swapText(app, "  if (lastState?.character?.map === 'g8l_hub') return;\n", ''), null],
+    ['aheadNotAfterPage', swapText(app, 'await Promise.race([after,', 'await Promise.race([null,'), null],
+    ['aheadNoCap', swapText(app, 'await Promise.race([after, new Promise(done => { setTimeout(done, 10000); })]);', 'setTimeout(() => {}, 10000); await after;'), null],
+    ['aheadOldClears', swapText(app, '    if (hubAheadWaits !== mine) return;', '   '), null],
     ['aheadNotUrgent', swapText(app, "globalThis.roOpeningPreload?.map('g8l_hub', true);", "globalThis.roOpeningPreload?.map('g8l_hub');"), null],
     ['aheadNoPrime', swapText(app, "  if (odinSightWanted || !globalThis.navigator?.connection?.saveData) odinRblStage?.prime?.('g8l_hub');\n};", '};'), null],
     ['aheadIgnoresSaveData', swapText(app, "  if (odinSightWanted || !globalThis.navigator?.connection?.saveData) odinRblStage?.prime?.('g8l_hub');\n};", "  odinRblStage?.prime?.('g8l_hub');\n};"), null],
     ['readyNoWait', swapText(app, "=== 'loading' && odinSightWanted && Date.now() < end ?", "=== 'never' && odinSightWanted && Date.now() < end ?"), null],
     ['readyClosedEyeWaits', swapText(app, "=== 'loading' && odinSightWanted && Date.now() < end ?", "=== 'loading' && Date.now() < end ?"), null],
     ['readyNoCap', swapText(app, "=== 'loading' && odinSightWanted && Date.now() < end ?", "=== 'loading' && odinSightWanted ?"), null],
-    ['entryNoAhead', app, { entry: swapText(entry, '    globalThis.roWorldTreeAhead?.();', '   '), back }],
-    ['backNoAhead', app, { entry, back: swapText(back, '    globalThis.roWorldTreeAhead?.();', '   ') }],
+    ['entryNoAhead', app, { entry: swapText(entry, '    globalThis.roWorldTreeAhead?.(view.ahead.files);', '   '), back }],
+    ['backNoAhead', app, { entry, back: swapText(back, '    globalThis.roWorldTreeAhead?.(page);', '   ') }],
     ['backNoWait', app, { entry, back: swapText(back, "      if (status === 'ARRIVED' && !page) await globalThis.roWorldTreeReady?.();", '     ') }],
   ]) await assert.rejects(() => aheadRules(a, s ?? { entry, back }), red(name));
 });

@@ -93,7 +93,7 @@ assert.match(gacha, /showPanel\(panel => mountGacha\(panel, \{ query: takeLink\(
 assert.ok(!/location\.assign|location\.href/.test(gacha), 'GACHA_OPENS_INSIDE_THE_GAME_PAGE');
 assert.ok(/if \(entry\?\.onHub\) \{ await openGacha\(\); return; \}/.test(gacha));
 // G8L-211 PK-W1: the pushed arrival is the answer; the entry is read once, before the travel, never again after it.
-assert.ok(/worldTreeReturn\.run\(currentCharId\(\), \{ page: true \}\);\s*if \(\['ARRIVED', 'ALREADY_ON_HUB'\]\.includes\(travel\.status\)\) \{ await openGacha\(\); return; \}/.test(gacha),
+assert.ok(/worldTreeReturn\.run\(currentCharId\(\), \{ page: fetchAhead\(\)\.catch\(\(\) => \{\}\) \}\);\s*if \(\['ARRIVED', 'ALREADY_ON_HUB'\]\.includes\(travel\.status\)\) \{ await openGacha\(\); return; \}/.test(gacha),
   'GACHA_OPENS_ON_THE_PUSHED_ARRIVAL');
 assert.equal((gacha.match(/await readEntry\(\)/g) ?? []).length, 1, 'GACHA_NO_READ_AFTER_ARRIVAL');
 const hunt = html.slice(html.indexOf('<section id="hunt"'), html.indexOf('<section class="window combat-window"'));
