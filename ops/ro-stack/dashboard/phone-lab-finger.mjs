@@ -55,3 +55,14 @@ export async function runFinger(kit) {
     return { rows: Object.fromEntries(Object.entries(got).map(([k, v]) => [k, sum(v)])), cut, burst: [plain, heavy], drop: d.dropped, off: round(off.toSorted((a, b) => a - b)[Math.floor(off.length * 0.95)] ?? 0, 100), load, replay: async () => { kit.quiet(true); kit.hide(true); try { for (let i = 0; i < 3; i++) await play('mix', CUT - 1.5, CUT + 1.2, false); } finally { kit.hide(false); kit.quiet(false); } } };
   } catch (error) { film.stop(); throw error; } finally { if (paint) swap(false); kit.quiet(false); }
 }
+
+// ?ab=fingershow：不登入，單獨看一遍遊戲版的指滅（真的舞台、真的斷界接線，只有傷害是假的）。kit：{ stage, sound 已解鎖的 AudioContext, ids 場上的怪, local 餵事件, beat, now, tell, hide }
+export async function runShow({ stage, sound, ids, local, beat, now, tell, hide }) {
+  const [{ installStageStrike }, { STRIKE_ART }] = await Promise.all([import('./odin-strike-stage.mjs'), import('./odin-strike-nebulae.mjs')]);
+  const strike = stage.strike(parts => installStageStrike(parts, { ...STRIKE_ART, finger: true, audioContext: () => sound, style: () => ({ gesture: 'tap' }), onNumber(q) { if (q.last && q.dead) local({ e: 'out', id: q.id, why: 1 }); }, onPlay(fell = []) { for (const id of fell) local({ e: 'out', id, why: 1 }); },
+    onHit() { const mobs = ids().map((id, m) => ({ id, dead: true, hits: Array.from({ length: 10 }, (_, i) => ({ dmg: 6000 + (m * 791 + i * 313) % 3000, crit: (m * 13 + i * 7) % 10 < 3 })) })); return { mobs, total: mobs.reduce((s, m) => s + m.hits.reduce((a, h) => a + h.dmg, 0), 0) }; } }));
+  tell('準備大招（影片約 9 MB）'); strike.charge(1); const from = now(), d = () => strike.diagnostics();
+  while (!d().armed || d().finger.film?.state !== 'ready' || !d().finger.sound) { if (d().finger.film?.state === 'failed') throw Error(`手機不肯播影片（${d().finger.film.why}）：請先關掉低耗電模式`); if (now() - from > 90000) throw Error('一分半還沒備好'); await beat(); }
+  const b = stage.canvas.getBoundingClientRect(), spots = [[0.3, 0.38], [0.5, 0.6], [0.72, 0.45]].map(([x, y]) => [x * b.width, y * b.height]); hide(true);
+  try { strike.land({ grade: 'perfect', dt: 0, cuts: [spots.map(([x, y], i) => ({ x: b.left + x, y: b.top + y, t: i * 100 }))], lay: { kind: 'tap', spots, reach: 40 } }); if (!d().finger.on) throw Error('沒有演成指滅（手機要直的拿）'); while (d().mode === 'run') await beat(); } finally { strike.charge(0); hide(false); }
+}

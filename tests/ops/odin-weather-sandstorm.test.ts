@@ -1,6 +1,7 @@
 /* oxlint-disable typescript/no-explicit-any -- 受測的是純 JS 模組與假的 gl，沒有型別可用 */
 // G8L-211 沙塵暴互動：沙幕和推人同一刻、坐下／背風／三人站得住、積沙抖沙、一次畫完有上限；塵捲風同一套。
 import {describe, expect, it} from 'vitest';
+import '../../scripts/lib/weather-all-on.mjs';
 import * as actModule from '../../ops/ro-stack/dashboard/odin-weather-act.mjs';
 import * as drawModule from '../../ops/ro-stack/dashboard/odin-gfx-weather-act.mjs';
 import * as sandModule from '../../ops/ro-stack/dashboard/odin-weather-sandstorm.mjs';

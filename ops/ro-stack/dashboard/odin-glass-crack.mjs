@@ -113,8 +113,10 @@ export function createCrack({ gl, on = () => true, now = () => performance.now()
 // 接到玻璃：再包一層，怪物噴到玻璃照舊叫 glass.over(…)，海浪那一層不用改
 export function wearCrack({ gl, glass, on, now, get }) {
   const crack = createCrack({ gl, on, now, get }), { over } = glass; let other = null;
-  glass.over = layer => { other = layer; }; glass.crack = { start: crack.start, shock: crack.shock, heal: crack.heal, stop: crack.stop, diagnostics: crack.diagnostics };
-  over({ live: () => crack.live() || Boolean(other?.live()), plain: () => !other?.live(), lone: () => !other?.live(), step(t, env) { other?.step(t, env); crack.step(); }, draw(g, o) { other?.draw(g, o); crack.draw(g, o); },
-    rub: (...a) => other?.rub(...a), at: (...a) => Boolean(other?.at(...a)), clear(moved) { other?.clear(moved); crack.clear(moved); }, lost() { other?.lost(); crack.lost(); } });
+  let lent = false; // 大招自己把裂痕畫在整張畫面的最後（指滅定格時世界不畫，玻璃那層也就不跑）：借出去的時候這一層先不管
+  glass.over = layer => { other = layer; }; glass.crack = { lend(on_) { lent = on_; return on_ ? { step: crack.step, live: crack.live, draw: crack.draw } : null; },  start: crack.start, shock: crack.shock, heal: crack.heal, stop: crack.stop, diagnostics: crack.diagnostics };
+  const own = () => !lent && crack.live();
+  over({ live: () => own() || Boolean(other?.live()), plain: () => !other?.live(), lone: () => !other?.live(), step(t, env) { other?.step(t, env); if (!lent) crack.step(); }, draw(g, o) { other?.draw(g, o); if (!lent) crack.draw(g, o); },
+    rub: (...a) => other?.rub(...a), at: (...a) => Boolean(other?.at(...a)), clear(moved) { other?.clear(moved); if (moved || !lent) crack.clear(moved); }, lost() { other?.lost(); crack.lost(); } });
   return glass;
 }

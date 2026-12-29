@@ -26,7 +26,7 @@ let seq = 0;
 const loadsModule = (loads = LOADS) => import(dataUrl(`${loads}\n// ${seq++}`));
 // Ground.js 以 data: 載入：相對路徑換成檔案網址；groundFloats 指到這一版的 loads
 const groundClass = async (source, loadsUrl) => (await import(dataUrl(`${source
-  .replaceAll("from '../", `from '${pathToFileURL(RBL).href}/`).replace("from '../../../odin-rbl-worker-loads.mjs'", `from '${loadsUrl}'`)}\n// ${seq++}`))).default;
+  .replace("from '../../../odin-rbl-worker-loads.mjs'", `from '${loadsUrl}'`).replaceAll("from '../", `from '${pathToFileURL(RBL).href}/`)}\n// ${seq++}`))).default;
 const { default: GAT } = await import(pathToFileURL(join(RBL, 'Loaders/Altitude.js')).href);
 
 // 合成地面：W×H 格，tile 0..2；各格上／前／右面依種子有無（-1），四角高度在水面上下
@@ -163,4 +163,17 @@ void test('最外圈全黑的地磚不鋪：從邊往內、前面都沒鋪才算
     const deep = run((x, y, d) => (d < 2 ? -1 : d === 2 || d === 5 ? 0 : 1)); assert.deepEqual([deep(2, 2), deep(9, 5), deep(5, 9), deep(3, 3), deep(5, 5)], [-1, -1, -1, 1, 0]);
     const inner = run((x, y, d) => (d === 1 ? 0 : 1)); assert.deepEqual([inner(0, 4), inner(1, 4)], [1, 0], '外面有鋪：裡面的黑地磚是圖的內容'); };
   await rules(body); for (const [from, to] of [['c && bare &&', 'c &&'], ['d < 4', 'd < 1'], ['&& !c[0] ', ''], ['cell.tile_up = cell', 'cell'], ['if (x) surfaces', 'if (false) surfaces'], ['if (y) surfaces', 'if (false) surfaces']]) { assert.equal(body.split(from).length, 2, from); await assert.rejects(rules(body.replace(from, to)), assert.AssertionError, from); }
+});
+
+// 中控 12/30：斐揚南邊近處的水和圖外的水中間一條淺色橫帶。原廠有地磚才鋪水，黑地磚拿掉時上面的水也沒了：同一邊有的鋪到底、有的少幾格
+test('拿掉黑地磚時上面的水補回來：每一邊補到和自己最外面那一片一樣齊，每一片和原廠鋪的一個數都不差；整條邊都停在同一格的、裡面沒有水的、原廠本來就沒鋪的不補（附變異）', async () => {
+  const W = 16, H = 14, fill = (await filler())(GROUND), black = (x, y) => (y < 2 && x < 9) || x < 2 || (x > 13 && y > 4) || (y === H - 1 && x > 5), bare = (x, y) => x === 11 && y === 1, dry = (x, y) => x > 9 && x < 14 && y === 7;
+  const ground = GND => { const g = synthGround(GND, W, H); g.tiles[0].color = [0, 0, 0, 255]; g.tiles[1].color = [9, 20, 30, 255]; g.surfaces = Array.from({ length: W * H }, (_, i) => { const x = i % W, y = (i - x) / W; return { height: Array(4).fill(dry(x, y) ? -9 : 9), tile_up: bare(x, y) ? -1 : black(x, y) ? 0 : 1, tile_front: -1, tile_right: -1 }; }); return g; }; // 9：在水面下；-9：露出水面
+  const cells = ({ waterMesh: m }) => { const out = new Map(); for (let o = 0; o < m.length; o += 30) { const key = `${m[o] / 2},${m[o + 2] / 2}`; assert.ok(!out.has(key), `${key} 鋪了兩次`); out.set(key, m.slice(o, o + 30).join()); } return out; };
+  const rules = async loads => {
+    const url = dataUrl(`${loads}\n// ${seq++}`), vendor = cells(ground(await groundClass(GROUND, url)).compile(3, 1)), out = ground(await groundClass(fill, url)).compile(3, 1), got = cells(out), has = (x, y) => got.has(`${x},${y}`);
+    assert.equal(out.waterVertCount, got.size * 6); assert.equal(out.waterMesh.byteLength, out.waterMesh.buffer.byteLength); for (const [key, patch] of got) assert.equal(patch, vendor.get(key), `${key} 和原廠那一片一樣`);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) assert.equal(has(x, y), x > 1 && !bare(x, y) && !dry(x, y) && !(x > 13 && y === 7), `${x},${y}`); // 南、東、北都有鋪到最外面的 → 那三邊的黑地磚全補（含角落）；西邊兩排全黑 → 不補；第 7 列裡面是陸地 → 東邊那兩片不補
+  };
+  await rules(LOADS); for (const [from, to] of [['more = mendWater(width, height, wet, gone)', 'more = []'], ['gone.has(k) && ', ''], ['wet[at(i, d)] && gone', 'gone'], ['d > line', 'd > 0'], ['d = from;', 'd = 1;'], ['(height - 1 - d) * width + i', 'd * width + i'], ['(i + 1) * width - 1 - d', 'i * width + d'], ['/ 5 || a', '/ 5'], ['/ 5 || b', '/ 5'], ['wet[k] = 1; more', 'more']]) await assert.rejects(rules(swap(LOADS, from, to)), assert.AssertionError, from);
 });

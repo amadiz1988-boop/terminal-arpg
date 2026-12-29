@@ -107,8 +107,11 @@ four-table row specifications are mirrored in [sight-contract.md](sight-contract
 copies under docs/g211/native-contract/ are synchronized at the fixed Native SHA in their manifest.
 
 諸神黃昏斷界: `POST .../ownership/commands {action:"odin_strike",commandId,viewerToken,tempo:"std"|"slow"|"short"}` (same admission as `odin_eye`: one INSERT, no
-revision). The result arrives as `t:"command"` with `receipt.strike = {ms,power,total,ids,crit,hits,miss}`: `ms` after which the damage lands; per id of `ids` ten numbers in
+revision). The result arrives as `t:"command"` with `receipt.strike = {ms,land,power,total,ids,crit,hits,miss}`: `ms` after which the damage lands; per id of `ids` ten numbers in
 `hits` (3 bytes each, big-endian, base64) and ten critical bits in `crit`; `miss` = bosses. State field `strike` = `{n,full}` (power), `null` = switched off. No new read, timer or frame.
+Skip: `{action:"odin_strike_land",commandId,viewerToken,strikeId}`, `strikeId` = the `commandId` of that strike, asks Native to land its damage now. `receipt.strike = {landed}`: `true` = it
+lands at once (the page shows the total and drops the monsters on that word; a list over 30 still dies in two passes a second apart), `false` = landed already or not this character's, nothing
+changed. A page sends it only for a strike whose receipt has `land:1`; without it (an older Native), refused or lost: the damage lands after `ms` as ever. One INSERT, at most one a strike.
 
 Native envelope: `{v:1,t:"sight",cid,aid,epoch,k,ts,ss}`. `k:"base"` starts with `ss:0`, `why:OPEN|MAP|REBASE|OWNER`,
 `map,self`; following `k:"ev"` frames carry ordered `ev` arrays; `k:"end"` carries `why:CLOSE|OWNER|GONE`.
