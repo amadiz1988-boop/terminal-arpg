@@ -67,7 +67,7 @@ export const WEB_RUNTIME_SOURCE_CLASSES = Object.freeze({
 // with OUTSIDE_BOUNDARY until it is reviewed and listed here.
 export const WEB_RUNTIME_IMPORT_CLASS = 'DASHBOARD_WEB_IMPORT';
 const IMPORT_MODULES = {
-  '': 'account-admission account-is-test-login account-external-identity admin-access-auth admin-agent-control admin-fixture-routes auction-media auction-read-model auction-service auction-web-store ' +
+  '': 'account-admission account-is-test-login account-external-identity admin-access-auth admin-agent-control admin-fixture-routes admin-roster auction-media auction-read-model auction-service auction-web-store ' +
     'character-query combat-sse command-abandon command-admission command-admission-mark command-gate command-queue-writer command-replay command-request-intent command-result-push command-table route-table cr-supply-config-test dashboard-background dashboard-push-read-model dashboard-query-monitor dashboard-static-files dashboard-write-scheduler database-write-admission ' +
     'discord-account-auth discord-oauth gacha-media gacha-read-model gacha-transaction google-account-auth google-oauth grind-hub-routing guarded-column-alter ' +
     'http-compression http-error-status isolated-runtime item-action-admission job-name-resolver local-admin-player-session oauth-account-auth ops-control-plane pa-live-projection pa-notify-relay password-account-gate pet-feature player-settings production-item-drop-files retired-items ro-asset-resolver ' +
