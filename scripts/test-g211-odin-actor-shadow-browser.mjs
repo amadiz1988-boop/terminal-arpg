@@ -12,9 +12,10 @@ async function rig({ cases, N, X0, CELLS, version = '' }) {
   const cv = document.createElement('canvas'); cv.width = cv.height = N;
   const gl = cv.getContext('webgl2', { alpha: true, antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: true }), errors = [];
   // 人形 16×32（第 0 列在最上面，同 SpriteBatch.vs 的 aUV）：身體 3～10 欄；手 11～15 欄、4～9 列。圖集裡放在 (8, 8)；自己帶的圖就是整張
-  const ink = (u, v) => u >= 3 && u < 11 || u >= 11 && v >= 4 && v < 10, S = 64, idx = new Uint8Array(S * S), rgba = new Uint8Array(S * S * 4), idxOwn = new Uint8Array(S * S), rgbaOwn = new Uint8Array(S * S * 4);
+  const ink = (u, v) => u >= 3 && u < 11 || u >= 11 && v >= 4 && v < 10, S = 64, idx = new Uint8Array(S * S), rgba = new Uint8Array(S * S * 4), idxOwn = new Uint8Array(S * S), rgbaOwn = new Uint8Array(S * S * 4), lifted = new Uint8Array(S * S * 4), TOP = 42; // lifted：人形只占上面 42 列（66%），下面接著方向圖（odin-actor-relief.mjs lift）
   for (let v = 0; v < 32; v++) for (let u = 0; u < 16; u++) if (ink(u, v)) { const k = (v + 8) * S + u + 8; idx[k] = 5; rgba[k * 4 + 3] = 255; }
   for (let k = 0; k < S * S; k++) if (ink(Math.floor(k % S / 4), Math.floor(k / S / 2))) { idxOwn[k] = 5; rgbaOwn[k * 4 + 3] = 255; }
+  for (let k = 0; k < S * S; k++) lifted[k * 4 + 3] = k >= TOP * S || ink(Math.floor(k % S / 4), Math.floor((Math.floor(k / S) + 0.5) / TOP * 32)) ? 255 : 0;
   const FRAMES = [1, 2].map(k => { const px = k === 2 ? 4 : 1, data = new Uint8Array(16 * 32 * px); for (let v = 0; v < 32; v++) for (let u = 0; u < 16; u++) if (ink(u, v)) data[(v * 16 + u + 1) * px - 1] = 255; return { type: k - 1, width: 16, height: 32, data }; }); // 圖集裡那兩種的原圖：影子模組看得到圖的形狀（R-trim）
   const texture = (target, unit, format, inner, data) => {
     const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target, t);
@@ -23,7 +24,7 @@ async function rig({ cases, N, X0, CELLS, version = '' }) {
     return t;
   };
   const FLAT = gl.TEXTURE_2D, ARRAY = gl.TEXTURE_2D_ARRAY, UV = [8 / S, 8 / S, 24 / S, 40 / S];
-  const atlas = { indexSize: S, index: texture(ARRAY, 9, gl.RED, gl.R8, idx), rgba: texture(ARRAY, 9, gl.RGBA, gl.RGBA8, rgba), palettes: texture(FLAT, 9, gl.RGBA, gl.RGBA8, null) }, own = { 0: texture(FLAT, 9, gl.RGBA, gl.RGBA8, rgbaOwn), 3: texture(FLAT, 9, gl.RED, gl.R8, idxOwn) };
+  const atlas = { indexSize: S, index: texture(ARRAY, 9, gl.RED, gl.R8, idx), rgba: texture(ARRAY, 9, gl.RGBA, gl.RGBA8, rgba), palettes: texture(FLAT, 9, gl.RGBA, gl.RGBA8, null) }, own = { 0: texture(FLAT, 9, gl.RGBA, gl.RGBA8, rgbaOwn), 4: texture(FLAT, 9, gl.RGBA, gl.RGBA8, lifted), 3: texture(FLAT, 9, gl.RED, gl.R8, idxOwn) };
   const bakeTex = texture(FLAT, 3, gl.RGBA, gl.RGBA8, null), cloudy = texture(FLAT, 4, gl.RED, gl.R8, new Uint8Array(S * S).fill(255)); // 濃淡表整張都是雲
   const paint = WebGL.createShaderProgram(gl, '#version 300 es\nlayout(location=0) in vec3 p; uniform mat4 mv; uniform mat4 pj; out vec3 w; void main() { w = p; gl_Position = pj * mv * vec4(p, 1.0); }',
     '#version 300 es\nprecision highp float; in vec3 w; uniform vec4 c; uniform vec3 at; out vec4 o; void main() { o = c.a > 0.5 ? c : vec4((w.xz - at.xy) / at.z, 1.0, 1.0); }');
@@ -39,7 +40,7 @@ async function rig({ cases, N, X0, CELLS, version = '' }) {
     let t = 1000, n = 0; const SpriteRenderer = { size: [0, 0], angle: 0 };
     const SpriteBatch = { MAIN: 1, offset: 0, data: new Float32Array(24 * 64), record() { SpriteBatch.offset = n++ * 24; return SpriteBatch.data; } }, cell = new Float32Array(5), mv = view(o.tilt ?? 90);
     const draw = function () { // 所有人共用同一支（EntityRender.js:1167）
-      const p = this.p, k = p.kind ?? 1; SpriteRenderer.image = { frame: own[k] ? null : FRAMES[k - 1] }; const d = SpriteBatch.record(1, own[k] ?? null, null, 0, 0, false, true, true, false); d.set([0, 0, 0, 150, 0, (p.drop ?? 0) - 1.5, p.flip ?? 1, 2, 1, 1, 1, 1, ...(own[k] ? [0, 0, 1, 1] : UV), 0, 0, 1, 0, k === 3 ? 0 : k, 0, k === 0 ? -1 : 0], SpriteBatch.offset);
+      const p = this.p, k = p.kind ?? 1; SpriteRenderer.image = { frame: own[k] ? null : FRAMES[k - 1] }; const d = SpriteBatch.record(1, own[k] ?? null, null, 0, 0, false, true, true, false); d.set([0, 0, 0, 150, 0, (p.drop ?? 0) - 1.5, p.flip ?? 1, 2, 1, 1, 1, 1, ...(own[k] ? [0, 0, 1, k === 4 ? TOP / S : 1] : UV), 0, 0, 1, 0, k > 2 ? 0 : k, 0, k === 0 || k === 4 ? -1 : 0], SpriteBatch.offset);
       if (p.body) { const x = p.x + 0.5, z = p.z + 0.5, y = -20; mesh([x - 0.4, y, z, x + 0.4, y, z, x + 0.4, y, z + 1.5, x + 0.4, y, z + 1.5, x - 0.4, y, z + 1.5, x - 0.4, y, z], mv, pj, [1, 0, 0, 1]); }
     };
     const list = o.who.map(p => ({ p, renderEntity: draw, objecttype: 5, action: 0, job: 1002, ACTION: { SIT: 2, DIE: 8 }, xSize: 5, ySize: 5, position: [p.x, p.z, 0], effectColor: [1, 1, 1, 1], boundingRect: { x1: -17.5, x2: 17.5, y1: 70 - 35 * (p.drop ?? 0), y2: -35 * (p.drop ?? 0) } }));
@@ -72,7 +73,7 @@ const HOP = { ...me, drop: -0.2 }; // 離地 0.2 格：影子的起點不跟鏡�
 const LAND = { slope: {}, side: {}, bumps: {}, stairs: { steps: true } };
 const CASES = {
   east: { who: [me], sun: sunAt(1, 0) }, west: { who: [me], sun: sunAt(-1, 0) }, north: { who: [me], sun: sunAt(0, 1) }, south: { who: [me], sun: sunAt(0, -1) }, corner: { who: [me], sun: sunAt(Math.SQRT1_2, -Math.SQRT1_2) }, low: { who: [me], sun: sunAt(0, -1, 9) }, noon: { who: [me], sun: sunAt(0, -1, 0.1) }, below: { who: [{ ...me, drop: 0.9 }], sun: sunAt(0, -1) },
-  ...Object.fromEntries([0, 2, 3].map(kind => [`kind${kind}`, { who: [{ ...me, kind }], sun: sunAt(0, -1) }])),
+  ...Object.fromEntries([0, 2, 3, 4].map(kind => [`kind${kind}`, { who: [{ ...me, kind }], sun: sunAt(0, -1) }])),
   same: { who: [me, me, me], sun: sunAt(0, -1) }, beside: { who: [{ x: 100.25, z: 100 }], sun: sunAt(0, -1) }, both: { who: [me, { x: 100.25, z: 100 }], sun: sunAt(0, -1) },
   bodies: { who: [me, { x: 100, z: 101, body: true }], sun: sunAt(0, -1) },
   flat: { who: [HOP], sun: sunAt(-0.8, -0.6), where: true },
@@ -95,13 +96,14 @@ const shot = async (version = '') => (shots ??= (async () => {
     const page = await browser.newPage();
     await page.route('http://actor-shadow.test/**', route => { const { pathname } = new URL(route.request().url()); return pathname === '/' ? route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }) : route.fulfill({ contentType: 'text/javascript', body: served(pathname, route.request().url()) }); });
     await page.goto('http://actor-shadow.test/');
-    const run = async v => { const { out, errors } = await page.evaluate(rig, { cases: Object.values(CASES), N, X0, CELLS, version: v }); assert.deepEqual(errors, []); return out; }, out = await run(version), whole = await run('?whole');
+    const run = async (v, cases = Object.values(CASES)) => { const { out, errors } = await page.evaluate(rig, { cases, N, X0, CELLS, version: v }); assert.deepEqual(errors, []); return out; }, out = await run(version), whole = await run('?whole'); tiles.squash = Buffer.from((await run('?squash', [CASES.kind4]))[0].px, 'base64');
     tiles.now = out.reduce((a, o) => a + (o.tiles ?? 0), 0); tiles.was = whole.reduce((a, o) => a + (o.tiles ?? 0), 0); tiles.whole = Object.fromEntries(Object.keys(CASES).map((k, i) => [k, Buffer.from(whole[i].px, 'base64')]));
     return Object.fromEntries(Object.keys(CASES).map((k, i) => { assert.ok(!out[i].failed, `${k} 著色器編不過`); assert.equal(out[i].error, 0, `${k} GL 錯誤`); return [k, Buffer.from(out[i].px, 'base64')]; }));
   } finally { await browser.close(); }
 })());
+const READ = 'clamp(mix(vUV.xy, vUV.zw, uv), vUV.xy + half_, vUV.zw - half_)'; // ?squash＝玩家的合成圖讀整張
 // ?whole＝原本的做法：照外框和腳底那一排，碰到就整格貼（同一份檔，只換這一步）
-const served = (path, url) => { const code = readFileSync(new URL(`.${path}`, DASH), 'utf8'), from = 'who = w; if (w.cast) silhouette(w);', to = 'who = w; const all = (i, j) => tile(i, j, 3); if (w.cast) shadowCells(w.x, w.z, w.ax, w.az, w.dx, w.dz, w.l - 0.1, w.r + 0.1, -0.1, w.t - w.base + 0.1, all); shadowCells(w.x, w.z, rx, rz, -rz, rx, Math.min(w.cast ? w.l : 0, -w.foot) - 0.1, Math.max(w.cast ? w.r : 0, w.foot) + 0.1, -0.6, 0.6, all);'; if (!url.includes('?whole')) return code; assert.equal(code.split(from).length, 2, '對照版的錨點'); return code.replace(from, () => to); };
+const served = (path, url) => { const code = readFileSync(new URL(`.${path}`, DASH), 'utf8'), from = 'who = w; if (w.cast) silhouette(w);', to = 'who = w; const all = (i, j) => tile(i, j, 3); if (w.cast) shadowCells(w.x, w.z, w.ax, w.az, w.dx, w.dz, w.l - 0.1, w.r + 0.1, -0.1, w.t - w.base + 0.1, all); shadowCells(w.x, w.z, rx, rz, -rz, rx, Math.min(w.cast ? w.l : 0, -w.foot) - 0.1, Math.max(w.cast ? w.r : 0, w.foot) + 0.1, -0.6, 0.6, all);'; if (url.includes('?squash')) { if (path === '/odin-actor-shadow.mjs') assert.equal(code.split(READ).length, 2); return code.replace(READ, 'uv'); } if (!url.includes('?whole')) return code; assert.equal(code.split(from).length, 2, '對照版的錨點'); return code.replace(from, () => to); };
 // (x, z) 那一點暗了幾成（正上方看）；c＝哪個顏色
 const dark = (px, x, z, c = 0) => 1 - px[(Math.floor((z - X0) * PX) * N + Math.floor((x - X0) * PX)) * 4 + c] / BASE[c];
 const each = fn => { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) fn(X0 + (i + 0.5) / PX, X0 + (j + 0.5) / PX, (j * N + i) * 4); };
@@ -125,6 +127,12 @@ void test('影子的形狀就是那張圖：手在畫面右邊、在遠的那一
     assert.ok(dark(s[k], FEET, FEET + side * 1.1) > 0.35 && dark(s[k], FEET + 0.35, FEET + side * 1.1) < 0.03, `${k} 腰`);
   }
   for (const kind of [0, 2, 3]) { let worst = 0; for (let i = 0; i < N * N * 4; i++) worst = Math.max(worst, Math.abs(s[`kind${kind}`][i] - s.south[i])); assert.ok(worst <= 2, `圖放在 ${kind}：差 ${worst}`); }
+});
+
+void test('玩家的合成圖只有上面 66% 是人（下面接著受光用的方向圖）：影子照樣從腳下長出去、一樣長；讀整張就會離開腳', T, async () => {
+  const s = await shot(), long = px => { let near = 9, far = 0; each((x, z) => { const h = z - FEET; if (Math.abs(x - FEET + 0.05) < 0.1 && h > 0.45 && dark(px, x, z) > 0.2) { near = Math.min(near, h); far = Math.max(far, h); } }); return [near, far]; }, [a, b] = long(s.kind4), [c, d] = long(s.kind0);
+  assert.ok(a < 0.55 && Math.abs(a - c) < 0.08 && Math.abs(b - d) < 0.08, JSON.stringify([a, b, c, d]));
+  assert.ok(long(tiles.squash)[0] > a + 0.1, `讀整張（12/25～12/30 的樣子）要看得出來：${long(tiles.squash)}`);
 });
 
 void test('光從側面來：腳底往中間收（兩隻腳前後排成一線，影子才接得到腳），離腳遠就放到全寬；光從前後來不收', T, async () => {
