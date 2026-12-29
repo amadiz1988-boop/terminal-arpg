@@ -1,0 +1,733 @@
+{
+  "id": "nyd_dun01",
+  "name": "史波浪壯麗粗暴者的傷口 1樓",
+  "category": "SCRIPT_GATED",
+  "dungeon": null,
+  "totalMonsters": 139,
+  "normalMonsterCount": 139,
+  "levelRange": {
+    "min": 113,
+    "max": 121
+  },
+  "fullLevelRange": {
+    "min": 101,
+    "max": 135
+  },
+  "levelRangeRule": "排除資源型與 Boss/MVP，再採出生數至少占可戰鬥普通怪 10% 的代表怪物",
+  "primaryMonsters": [
+    {
+      "id": 2013,
+      "name": "暴躁龍",
+      "level": 114,
+      "count": 40
+    },
+    {
+      "id": 21708,
+      "name": "焊接機械人",
+      "level": 113,
+      "count": 31
+    },
+    {
+      "id": 2016,
+      "name": "水精靈",
+      "level": 121,
+      "count": 20
+    },
+    {
+      "id": 21709,
+      "name": "採礦機器人",
+      "level": 121,
+      "count": 15
+    }
+  ],
+  "resourceMonsters": [],
+  "bossMonsters": [],
+  "monsters": [
+    {
+      "id": 2014,
+      "aegisName": "DRACO_EGG",
+      "name": "暴躁龍蛋",
+      "count": 10,
+      "respawnMinMs": 30000,
+      "respawnMaxMs": 60000,
+      "level": 101,
+      "hp": 100000,
+      "baseExp": 1200,
+      "jobExp": 990,
+      "attackMin": 1,
+      "attackMax": 1,
+      "defense": 384,
+      "magicDefense": 30,
+      "size": "中型",
+      "race": "龍族",
+      "element": "地 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/nyd_dun.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 5015,
+          "aegisName": "Egg_Shell",
+          "name": "蛋殼帽",
+          "ratePerTenThousand": 10,
+          "type": "防具",
+          "weight": 20,
+          "attack": 0,
+          "defense": 6,
+          "slots": 0,
+          "description": "戴在頭上裝飾用的蛋殼,相當堅硬。\n系列: 頭具  防禦: 6\n位置: 上  重量: 20\n裝備: 全職業"
+        },
+        {
+          "itemId": 4471,
+          "aegisName": "Egg_Of_Draco_Card",
+          "name": "暴躁龍 蛋 卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "魔法攻擊時,對龍族系敵人的傷害+10%。\n系列: 卡片\n裝備: 武器\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 84,
+          "ratePerTenThousand": 2500
+        }
+      ]
+    },
+    {
+      "id": 2015,
+      "aegisName": "PINGUICULA_D",
+      "name": "黑暗捕蟲堇妖",
+      "count": 10,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 113,
+      "hp": 18092,
+      "baseExp": 2202,
+      "jobExp": 2106,
+      "attackMin": 722,
+      "attackMax": 789,
+      "defense": 59,
+      "magicDefense": 35,
+      "size": "中型",
+      "race": "植物",
+      "element": "毒 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/nyd_dun.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 2148,
+          "aegisName": "Rotha_Shield",
+          "name": "薔薇鋼盾",
+          "ratePerTenThousand": 5,
+          "type": "防具",
+          "weight": 130,
+          "attack": 0,
+          "defense": 130,
+          "slots": 1,
+          "description": "使用異界的金屬加工而成的盾牌, 外觀猶如開花的玫瑰。\n系列: 盾牌 防禦: 130\n重量: 130\n要求等級: 100\n裝備: 3轉劍士系列"
+        },
+        {
+          "itemId": 4468,
+          "aegisName": "Pinguicula_Dark_Card",
+          "name": "黑暗捕蟲堇妖卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "ATK+10,擊倒敵人時有機率掉落毒植物。\n系列: 卡片\n裝備: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 403,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 305,
+          "ratePerTenThousand": 1000
+        },
+        {
+          "amount": 280,
+          "ratePerTenThousand": 1500
+        },
+        {
+          "amount": 200,
+          "ratePerTenThousand": 5
+        },
+        {
+          "amount": 445,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 750,
+          "ratePerTenThousand": 750
+        }
+      ]
+    },
+    {
+      "id": 21707,
+      "aegisName": "TW_2100506_21707",
+      "name": "沮喪菇",
+      "count": 7,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 113,
+      "hp": 18092,
+      "baseExp": 2202,
+      "jobExp": 2106,
+      "attackMin": 722,
+      "attackMax": 789,
+      "defense": 59,
+      "magicDefense": 35,
+      "size": "中型",
+      "race": "植物",
+      "element": "毒 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 61062,
+          "aegisName": "TW_Card_C062",
+          "name": "沮喪菇卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由沮喪菇掉落。\n用途之後開放。"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 234,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 21708,
+      "aegisName": "TW_2103099_21708",
+      "name": "焊接機械人",
+      "count": 31,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 113,
+      "hp": 18092,
+      "baseExp": 2202,
+      "jobExp": 2106,
+      "attackMin": 722,
+      "attackMax": 789,
+      "defense": 59,
+      "magicDefense": 35,
+      "size": "中型",
+      "race": "植物",
+      "element": "毒 2",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 61269,
+          "aegisName": "TW_Card_C269",
+          "name": "焊接機械人卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "主動技\n天翼之鍊的怪物卡片。\n由焊接機械人掉落。\n用途之後開放。"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 234,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 2013,
+      "aegisName": "DRACO",
+      "name": "暴躁龍",
+      "count": 40,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 114,
+      "hp": 18205,
+      "baseExp": 2335,
+      "jobExp": 2128,
+      "attackMin": 818,
+      "attackMax": 110,
+      "defense": 56,
+      "magicDefense": 3,
+      "size": "中型",
+      "race": "龍族",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/nyd_dun.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 6073,
+          "aegisName": "Dragon's_Mane",
+          "name": "龍的鬃毛",
+          "ratePerTenThousand": 1500,
+          "type": "其他",
+          "weight": 0,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "呈現神秘藍光的龍鬃毛, 因美麗的色彩和柔軟的觸感常作裝飾品之用。\n\n重量: 0"
+        },
+        {
+          "itemId": 2399,
+          "aegisName": "Dragon_Vest",
+          "name": "暴躁龍內衣",
+          "ratePerTenThousand": 5,
+          "type": "防具",
+          "weight": 50,
+          "attack": 0,
+          "defense": 20,
+          "slots": 1,
+          "description": "使用暴躁龍的鬃毛所製成的內衣,\nMDEF+3。\n搭配暴躁龍斗篷時, 額外 AGI+5/FLEE+15 \n系列: 鎧甲 防禦: 20\n重量: 50\n裝備: 初學者以外的全部進階職業"
+        },
+        {
+          "itemId": 4444,
+          "aegisName": "Draco_Card",
+          "name": "暴躁龍卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "受到地屬性怪物的物理/魔法傷害-20%,\n對地屬性怪物的物理傷害+5%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 512,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 242,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 600,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 500
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 250
+        }
+      ]
+    },
+    {
+      "id": 2849,
+      "aegisName": "C2_DRACO",
+      "name": "雄壯暴躁龍",
+      "count": 2,
+      "respawnMinMs": 180000,
+      "respawnMaxMs": 180000,
+      "level": 114,
+      "hp": 182050,
+      "baseExp": 11675,
+      "jobExp": 31920,
+      "attackMin": 981,
+      "attackMax": 110,
+      "defense": 56,
+      "magicDefense": 3,
+      "size": "中型",
+      "race": "龍族",
+      "element": "地 1",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/championmobs.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 6073,
+          "aegisName": "Dragon's_Mane",
+          "name": "龍的鬃毛",
+          "ratePerTenThousand": 7500,
+          "type": "其他",
+          "weight": 0,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "呈現神秘藍光的龍鬃毛, 因美麗的色彩和柔軟的觸感常作裝飾品之用。\n\n重量: 0"
+        },
+        {
+          "itemId": 2399,
+          "aegisName": "Dragon_Vest",
+          "name": "暴躁龍內衣",
+          "ratePerTenThousand": 25,
+          "type": "防具",
+          "weight": 50,
+          "attack": 0,
+          "defense": 20,
+          "slots": 1,
+          "description": "使用暴躁龍的鬃毛所製成的內衣,\nMDEF+3。\n搭配暴躁龍斗篷時, 額外 AGI+5/FLEE+15 \n系列: 鎧甲 防禦: 20\n重量: 50\n裝備: 初學者以外的全部進階職業"
+        },
+        {
+          "itemId": 4444,
+          "aegisName": "Draco_Card",
+          "name": "暴躁龍卡片",
+          "ratePerTenThousand": 5,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "受到地屬性怪物的物理/魔法傷害-20%,\n對地屬性怪物的物理傷害+5%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 512,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 242,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 600,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 250,
+          "ratePerTenThousand": 1250
+        }
+      ]
+    },
+    {
+      "id": 2016,
+      "aegisName": "AQUA_ELEMENTAL",
+      "name": "水精靈",
+      "count": 20,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 5000,
+      "level": 121,
+      "hp": 37420,
+      "baseExp": 3047,
+      "jobExp": 2924,
+      "attackMin": 814,
+      "attackMax": 450,
+      "defense": 23,
+      "magicDefense": 8,
+      "size": "大型",
+      "race": "無形",
+      "element": "水 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/nyd_dun.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 6075,
+          "aegisName": "Crystalized_Teardrop",
+          "name": "眼淚結晶",
+          "ratePerTenThousand": 500,
+          "type": "其他",
+          "weight": 0,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "據說是水精靈最後死時只流一滴的淚水\n\n重量: 0"
+        },
+        {
+          "itemId": 2787,
+          "aegisName": "Waterdrop_Brooch",
+          "name": "水珠別針",
+          "ratePerTenThousand": 5,
+          "type": "防具",
+          "weight": 20,
+          "attack": 0,
+          "defense": 0,
+          "slots": 1,
+          "description": "用水精靈之淚水而做的別針,\n來自水屬性怪物傷害-5%。\nMHP+1%, MDEF+2。\n系列: 飾品 防禦: 0\n重量: 20\n要求等級: 1\n裝備: 初學者以外的全部進階職業"
+        },
+        {
+          "itemId": 4443,
+          "aegisName": "Aqua_Elemental_Card",
+          "name": "水精靈卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "受到水屬性怪物的物理/魔法傷害-20%,\n對水屬性怪物的物理傷害+5%。\n系列: 卡片\n裝備: 盾牌\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 356,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 400,
+          "ratePerTenThousand": 50
+        },
+        {
+          "amount": 242,
+          "ratePerTenThousand": 1250
+        }
+      ]
+    },
+    {
+      "id": 21709,
+      "aegisName": "TW_2103081_21709",
+      "name": "採礦機器人",
+      "count": 15,
+      "respawnMinMs": 5000,
+      "respawnMaxMs": 900000,
+      "level": 121,
+      "hp": 37420,
+      "baseExp": 3047,
+      "jobExp": 2924,
+      "attackMin": 814,
+      "attackMax": 450,
+      "defense": 23,
+      "magicDefense": 8,
+      "size": "大型",
+      "race": "無形",
+      "element": "水 4",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/custom/g8l_tw_batch4.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 61336,
+          "aegisName": "TW_Card_C336",
+          "name": "採礦機器人卡片",
+          "ratePerTenThousand": 500,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "被動\n天翼之鍊的怪物卡片。\n由採礦機器人掉落。\n用途之後開放。"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 250,
+          "ratePerTenThousand": 10000
+        }
+      ]
+    },
+    {
+      "id": 2017,
+      "aegisName": "RATA",
+      "name": "刷尾負鼠",
+      "count": 2,
+      "respawnMinMs": 900000,
+      "respawnMaxMs": 900000,
+      "level": 131,
+      "hp": 58299,
+      "baseExp": 5061,
+      "jobExp": 4037,
+      "attackMin": 1080,
+      "attackMax": 211,
+      "defense": 81,
+      "magicDefense": 46,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "地 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/nyd_dun.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 12346,
+          "aegisName": "Unripe_Acorn",
+          "name": "未熟的橡實",
+          "ratePerTenThousand": 2500,
+          "type": "消耗品",
+          "weight": 0,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "苦苦的完全沒熟, 最好不要吃。\n\n重量: 0"
+        },
+        {
+          "itemId": 1548,
+          "aegisName": "Veteran_Hammer",
+          "name": "熟練者之錘",
+          "ratePerTenThousand": 50,
+          "type": "武器",
+          "weight": 180,
+          "attack": 160,
+          "defense": 0,
+          "slots": 2,
+          "description": "用隕石碎片製成的硬錘\n古代聖職人員以為具有神聖的力量,\n每天使之護 1級時, 治癒術恢復量+1%。\n每權杖使用熟練度 1級時, CRI+2 %。\nInt+1, Luk+1。\n系列: 鈍器    攻擊: 160\n重量: 180\n武器等級: 3\n要求等級: 80\n配戴: 服事系"
+        },
+        {
+          "itemId": 4459,
+          "aegisName": "Lata_Card",
+          "name": "刷尾負鼠卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "MATK+10。\n魔法攻擊時有機率4秒內固定詠唱-50%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 49,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 5
+        }
+      ]
+    },
+    {
+      "id": 2018,
+      "aegisName": "DUNEYRR",
+      "name": "杜尼爾",
+      "count": 2,
+      "respawnMinMs": 900000,
+      "respawnMaxMs": 900000,
+      "level": 135,
+      "hp": 63342,
+      "baseExp": 5590,
+      "jobExp": 4815,
+      "attackMin": 1250,
+      "attackMax": 301,
+      "defense": 144,
+      "magicDefense": 28,
+      "size": "中型",
+      "race": "Demihuman",
+      "element": "地 3",
+      "isBoss": false,
+      "isMvp": false,
+      "isResource": false,
+      "sourceFiles": [
+        "npc/re/mobs/dungeons/nyd_dun.txt"
+      ],
+      "drops": [
+        {
+          "itemId": 2783,
+          "aegisName": "Eyes_Stone_Ring",
+          "name": "藍眼珠戒",
+          "ratePerTenThousand": 1,
+          "type": "防具",
+          "weight": 10,
+          "attack": 0,
+          "defense": 0,
+          "slots": 1,
+          "description": "鑲著小珠子的戒指, 感覺到在看我\nCRI+2, MSP+25.\n系列: 飾品\n防禦: 0      重量: 10\n要求等級: 70\n配戴: 初學者以外的全職業"
+        },
+        {
+          "itemId": 1188,
+          "aegisName": "Veteran_Sword",
+          "name": "熟練者之劍",
+          "ratePerTenThousand": 5,
+          "type": "武器",
+          "weight": 200,
+          "attack": 180,
+          "defense": 0,
+          "slots": 1,
+          "description": "唯有對劍的熟練度達到極致的高手才能使用的劍, \n熟練度越高越能操作自如,\n狂擊最高級時狂擊攻擊力+50%。\n怪物互擊最高級時怪物互擊攻擊力+50%。\nStr+1, Dex+1。\n系列: 雙手劍    攻擊: 180\n重量: 200\n武器等級: 4\n要求等級: 80\n配戴: 劍士系"
+        },
+        {
+          "itemId": 1384,
+          "aegisName": "Veteran_Axe",
+          "name": "熟練者之斧",
+          "ratePerTenThousand": 50,
+          "type": "武器",
+          "weight": 300,
+          "attack": 250,
+          "defense": 0,
+          "slots": 2,
+          "description": "用太古鐵匠神賜給人類的金屬製程的斧頭,\n懂得金屬者使用該斧頭時力量能發揮到極大,\n使用大地之擊時有5%機率觸發自動念咒、怒爆Lv.3\n短劍製作最高級時ATK+10。\n劍製作最高級 ATK+10。\n雙手劍製作最高級 ATK+10。\n拳套製作最高級 ATK+10。\n長矛製作最高級 ATK+10。\n斧頭製作最高級 ATK+10。\n權杖製作最高級 ATK+10。\nVit+2。\n系列: 雙手斧    攻擊: 250\n重量: 300\n武器等級: 3\n要求等級: 80\n配戴: 商人系"
+        },
+        {
+          "itemId": 4458,
+          "aegisName": "Duneirre_Card",
+          "name": "杜尼爾卡片",
+          "ratePerTenThousand": 1,
+          "type": "卡片",
+          "weight": 1,
+          "attack": 0,
+          "defense": 0,
+          "slots": 0,
+          "description": "ATK+10。\n物理攻擊時有機率4秒內攻擊速度增加100%。\n系列: 卡片\n裝備: 頭具\n重量: 1"
+        }
+      ],
+      "zeny": [
+        {
+          "amount": 7,
+          "ratePerTenThousand": 2500
+        },
+        {
+          "amount": 352,
+          "ratePerTenThousand": 2000
+        },
+        {
+          "amount": 500,
+          "ratePerTenThousand": 250
+        },
+        {
+          "amount": 1000,
+          "ratePerTenThousand": 5
+        }
+      ]
+    }
+  ]
+}
