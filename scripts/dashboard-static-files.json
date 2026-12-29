@@ -410,6 +410,7 @@
     "odin-cinema-stage.mjs",
     "odin-dof.mjs",
     "odin-event-guard.mjs",
+    "odin-gfx-ash-touch.mjs",
     "odin-gfx-ash.mjs",
     "odin-gfx-glsl.mjs",
     "odin-gfx-light.mjs",

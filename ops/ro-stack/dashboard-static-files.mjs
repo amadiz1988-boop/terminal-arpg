@@ -392,6 +392,7 @@ const browserFiles = [
   "odin-fx-gl.mjs",
   "odin-fxprobe.mjs",
   "odin-gfx-actor.mjs",
+  "odin-gfx-ash-touch.mjs",
   "odin-gfx-ash.mjs",
   "odin-gfx-glsl.mjs",
   "odin-gfx-light.mjs",

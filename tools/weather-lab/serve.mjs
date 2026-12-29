@@ -5,7 +5,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const ALLOW = [join('tools', 'weather-lab') + sep, join('ops', 'ro-stack', 'dashboard', 'odin-gfx-')]; // 只給測試頁與特效模組
+const ALLOW = [join('tools', 'weather-lab') + sep, join('ops', 'ro-stack', 'dashboard', 'odin-gfx-'), join('ops', 'ro-stack', 'dashboard', 'odin-sand-craters.mjs')]; // 只給測試頁與特效模組
 const TYPE = { '.html': 'text/html; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8' };
 // 無頭 Chromium、軟體繪圖；瀏覽器版本和 playwright 套件對不上時，用 CHROMIUM_PATH 指定執行檔。
 export const BROWSER = Object.freeze({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'], ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
