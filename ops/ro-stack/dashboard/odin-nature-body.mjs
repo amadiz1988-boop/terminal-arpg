@@ -5,8 +5,8 @@
 // 姿勢只在「畫的那一刻」換上、畫完還原：角色自己的動作、血量、能不能走都沒動，別的程式看到的還是站著；倒地用角色原本的倒地圖，不是死亡狀態，也不出聲。
 // 原廠對照：roBrowserLegacy 的擊退是瞬間換位置（Engine/MapEngine/Entity.js:460 onEntityJump），沒有滑行、後仰、跌倒爬起。
 const mix = (a, b, k) => a + (b - a) * k, smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
-// cell 滑一格幾毫秒（前快後慢；一開始和水一樣快，每秒 7.6 格，不會跑到水前面）、least 最少滑多久、lean 站不穩斜幾度、slip 幾毫秒後腳才滑開、down 幾毫秒後倒地（腰的高度落到地上約 0.43 秒）、wait 伺服器說可以動了以後最多再躺多久（等水退）、sit 坐起來多久、stand 站穩多久、wet 身上濕多久
-export const BODY = Object.freeze({ cell: 290, least: 420, lean: 13, slip: 100, down: 520, wait: 1300, sit: 430, stand: 320, wet: 9000, skid: 90, drip: 700 });
+// cell 滑一格幾毫秒（前快後慢；一開始和水一樣快，每秒 7.6 格，不會跑到水前面）、least 最少滑多久、lean 站不穩斜幾度、slip 幾毫秒後腳才滑開、down 幾毫秒後倒地（腰的高度落到地上約 0.43 秒）、wait 伺服器說可以動了以後最多再躺多久（等水退）、sit 坐起來多久、stand 站穩多久、wet 身上濕多久、ahead 自己那一筆「停」比「滑」早幾毫秒到（rift-core.js：自己的走和停不等現場畫面那 0.2 秒）
+export const BODY = Object.freeze({ cell: 290, least: 420, lean: 13, slip: 100, down: 520, wait: 1300, sit: 430, stand: 320, wet: 9000, skid: 90, drip: 700, ahead: 200 });
 export const glideMs = cells => Math.max(BODY.least, BODY.cell * cells), glideAt = q => 1 - (1 - Math.min(1, Math.max(0, q))) ** 2.2; // 滑到幾成
 // 這一刻的姿勢。fall：跌倒；ms：滑多久；up：幾毫秒時開始爬起（還沒決定＝Infinity）→ act 用哪個動作、lean 頭往推來的那一側斜幾度（負＝往被推的方向）、tall 站多高（1＝沒變）、done 演完了
 export function poseAt({ fall, ms, up = Infinity }, t) {
@@ -22,9 +22,9 @@ export function installBodies({ EntityManager, SpriteRenderer, Camera, Altitude,
   const bodies = new Map(), way = [0, 0]; let tilt = null, draw = null; // 一個人一筆；tilt：正在畫的這個人怎麼斜
   const body = e => { let b = bodies.get(e); if (!b) bodies.set(e, b = { e, glide: null, pose: null, wet: -Infinity, soak: 0, next: 0, drop: 0, dir: [0, 0] }); return b; };
   const place = (e, x, y) => { e.position[0] = x; e.position[1] = y; e.position[2] = Altitude.getCellHeight(x, y); };
-  function slide(e, x, y) { // 從現在站的地方滑過去
-    const now = tick(), [x0, y0] = e.position, far = Math.hypot(x - x0, y - y0), b = body(e); e.resetRoute(); if (e.action === e.ACTION.WALK) e.setAction({ action: e.ACTION.IDLE, frame: 0, repeat: true, play: true });
-    if (!(far > 0.05 && far < 9)) { b.glide = null; place(e, x, y); return; } b.glide = { x0, y0, x1: x, y1: y, at: now, ms: glideMs(Math.max(Math.abs(x - x0), Math.abs(y - y0))) }; b.dir = [(x - x0) / far, (y - y0) / far]; b.next = 0; if (b.pose && !b.pose.fall) b.pose.ms = b.glide.ms;
+  function slide(e, x, y, wait = 0) { // 從現在站的地方滑過去；wait：幾毫秒後才動
+    const now = tick() + wait, [x0, y0] = e.position, far = Math.hypot(x - x0, y - y0), b = body(e); e.resetRoute(); if (e.action === e.ACTION.WALK) e.setAction({ action: e.ACTION.IDLE, frame: 0, repeat: true, play: true });
+    if (!(far > 0.05 && far < 9)) { b.glide = null; place(e, x, y); return; } b.glide = { x0, y0, x1: x, y1: y, at: now, ms: glideMs(Math.max(Math.abs(x - x0), Math.abs(y - y0))) }; b.dir = [(x - x0) / far, (y - y0) / far]; b.next = now; if (b.pose && !b.pose.fall) b.pose.ms = b.glide.ms;
   }
   function force(event) {
     const e = EntityManager.get(event.id); if (!e?.position || !Number.isInteger(event.x) || !Number.isInteger(event.y)) return; const b = body(e), now = tick(), fall = Boolean(event.fall);
@@ -60,7 +60,9 @@ export function installBodies({ EntityManager, SpriteRenderer, Camera, Altitude,
       if (event.e === 'force') { if (event.act !== 'gust') return false; force(event); return true; }
       if (event.e !== 'slide' && event.e !== 'stop' && event.e !== 'mv' && event.e !== 'in') return false; const e = EntityManager.get(event.id), b = e && bodies.get(e);
       if (event.e === 'slide') { if (!e?.position || !blowing()) return false; slide(e, event.x, event.y); return true; }
-      if (event.e === 'stop') return Boolean(b?.glide && b.glide.x1 === event.x && b.glide.y1 === event.y); // 擊退後面跟著的那筆「停在這一格」：正在滑過去，不要跳
+      if (event.e === 'stop') { // 擊退後面跟著的那筆「停在這一格」：正在滑過去，不要跳。自己的比「滑」先到：差一格半以上就是被推走的（走路的停差不到），等「滑」來了一起走，沒來也會到
+        if (b?.glide && b.glide.x1 === event.x && b.glide.y1 === event.y) return true; if (!e?.position || !blowing() || Math.hypot(event.x - e.position[0], event.y - e.position[1]) < 1.5) return false; slide(e, event.x, event.y, BODY.ahead); return true;
+      }
       if (b) b.glide = null; return false; // 開始走路：從現在的位置走；重新進來：位置照新的
     },
     wet(e, k = 0.5) { const b = body(e), now = tick(); if (now - b.wet > 2500 || k > b.soak) { b.wet = now; b.soak = k; b.drop = now + 700; } }, // 被潑到：不推，只濕
