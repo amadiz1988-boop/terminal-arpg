@@ -121,7 +121,7 @@ export function gachaBatchPlan(rows, tiers, keep) {
     const item = items.get(r.itemId) ?? { itemId: r.itemId, name: r.name, tier: r.tier, rate: r.rate, amount: 0 };
     item.amount += r.amount; items.set(r.itemId, item);
   }
-  const picks = [...items.values()].map(i => ({ ...i, amount: i.amount - (i.tier === 'COSTUME' ? Math.max(1, keep) : keep) })).filter(i => i.amount > 0);
+  const picks = [...items.values()].map(i => { const stays = i.tier === 'COSTUME' ? Math.max(1, keep) : keep; return { ...i, amount: i.amount - stays, keep: stays }; }).filter(i => i.amount > 0);
   return { picks, cards: picks.reduce((n, i) => n + i.amount, 0), coins: picks.reduce((n, i) => n + i.amount * i.rate, 0) };
 }
 // The next command of what is left, bag first (what stays, stays in the storage). null: the rows no longer hold it.
@@ -137,20 +137,27 @@ export function gachaBatchPayload(snapshot, rows, left, slots = GACHA_BATCH.maxS
   return { taken, payload: { inventoryGeneration: snapshot.inventoryGeneration, expectedCurrency: coins, items,
     ...(items.some(i => i[0] === 1) ? { storageGeneration: snapshot.storageGeneration } : {}) } };
 }
-// Sends the confirmed plan, command after command, until nothing is left or one does not succeed.
+// Sends the confirmed plan, command after command, until nothing is left or one does not succeed. Every command starts from fresh rows and
+// never goes below `keep`: the list the player confirmed may be older than the bag. The last read leaves the page with what is there now.
 export async function runGachaBatch({ picks, slots, readRows, transact }) {
   const left = new Map(picks.map(i => [i.itemId, i.amount])), out = { done: 0, cards: 0, coins: 0, stopped: '', expired: false };
-  while ([...left.values()].some(n => n > 0)) {
-    let now;
-    try { now = await readRows(); } catch { out.stopped = '讀取卡片失敗，請稍後手動確認'; break; }
+  const wanted = () => [...left.values()].some(n => n > 0);
+  let fewer = false, now;
+  do {
+    try { now = await readRows(); } catch { if (wanted()) out.stopped = '讀取卡片失敗，請稍後手動確認'; break; }
     if (!now) break; // the page is gone
+    for (const { itemId, keep = 0 } of picks) {
+      const spare = Math.max(0, now.rows.reduce((n, r) => n + (r.itemId === itemId ? r.amount : 0), 0) - keep);
+      if (spare < left.get(itemId)) { fewer = true; left.set(itemId, spare); }
+    }
+    if (!wanted()) { if (fewer) out.stopped = '卡片數量已變動'; break; }
     const next = gachaBatchPayload(now.snapshot, now.rows, left, slots);
     if (!next) { out.stopped = '卡片數量已變動'; break; }
     const r = await transact(next.payload, out); out.expired ||= r?.late === true;
     if (!r?.ok) { out.stopped = r?.reason || ''; break; }
     out.done++; out.coins += r.delta;
     for (const [id, n] of next.taken) { left.set(id, left.get(id) - n); out.cards += n; }
-  }
+  } while (now);
   return out;
 }
 export function validGachaBatchReceipt(r) {

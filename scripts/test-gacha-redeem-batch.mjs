@@ -33,7 +33,7 @@ test('only what Native accepts is offered', () => {
 test('keep counts the bag and the storage together; a costume always leaves one', () => {
   const rows = rowsOf(snap([bag(N(0), 3, 1), bag(N(1), 1, 2), bag(D, 1, 3), bag(D, 1, 4), bag(E, 1, 5)], [box(N(0), 4, 0)]));
   assert.deepEqual(gachaBatchPlan(rows, all, 1), { cards: 7, coins: 9, picks: [
-    { itemId: N(0), name: 'i' + N(0), tier: 'NORMAL', rate: 1, amount: 6 }, { itemId: D, name: 'i' + D, tier: 'COSTUME', rate: 3, amount: 1 }] });
+    { itemId: N(0), name: 'i' + N(0), tier: 'NORMAL', rate: 1, amount: 6, keep: 1 }, { itemId: D, name: 'i' + D, tier: 'COSTUME', rate: 3, amount: 1, keep: 1 }] });
   assert.equal(gachaBatchPlan(rows, all, 0).picks.find(p => p.itemId === D).amount, 1);
   assert.equal(gachaBatchPlan(rows, new Set(['NORMAL']), 0).cards, 8);
   assert.equal(gachaBatchPlan(rows, all, 99).cards, 0);
@@ -53,6 +53,14 @@ test('1,000 cards of 300 kinds take 3 commands and keep one of each', async () =
   assert.deepEqual(before, [0, 300, 500]); // the page shows these while each command runs
   assert.deepEqual(out, { done: 3, cards: 700, coins: 700, stopped: '', expired: false });
   assert.ok(world.inventory.every(r => r.amount === 1));
+});
+
+test('a list older than the bag never costs the copy that was to stay', async () => {
+  const old = snap([bag(M, 2, 1), bag(N(0), 5, 2)]), now = snap([bag(M, 1, 1), bag(N(0), 3, 2)]), picks = gachaBatchPlan(rowsOf(old), all, 1).picks, sent = [];
+  const out = await runGachaBatch({ picks, slots: 100, readRows: async () => ({ snapshot: now, rows: rowsOf(now) }), transact: async p => {
+    sent.push(p.items); now.inventory[1].amount -= p.items[0][3]; return { ok: true, delta: p.expectedCurrency }; } });
+  assert.deepEqual(sent, [[[0, 2, N(0), 2]]]);
+  assert.deepEqual(out, { done: 1, cards: 2, coins: 2, stopped: '卡片數量已變動', expired: false });
 });
 
 test('a refusal, a failed read and moved rows each stop the rest and report what was done', async () => {
