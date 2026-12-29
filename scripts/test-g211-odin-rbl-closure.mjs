@@ -353,8 +353,8 @@ void test('TW monsters: map-info names each in Chinese, lists its own card (5%) 
       assert.deepEqual(mob.zeny, [{ amount: 8 + 2 * mob.level, ratePerTenThousand: 10000 }], `${file} ${mob.id}`);
     }
   }
-  // 304 maps have TW monsters; 30 of them (ba_*, sp_rudus*, verus01/02, treasure_n1/2 …) have no map-info page at all (build-ro-map-info: 393 maps)
-  assert.equal(maps.size, 274, 'every map-info page of a map with TW monsters'); assert.equal(cards, 1060, 'rows with a card (12/25)');
+  // 274 pages on 12/25 + the six dungeons opened 12/30 (5b8e5584d); some maps with TW monsters (ba_*, sp_rudus*, verus01/02, treasure_n1/2 …) have no map-info page
+  assert.equal(maps.size, 280, 'every map-info page of a map with TW monsters'); assert.equal(cards, 1082, 'rows with a card (12/25)');
 });
 
 // R8 (owner 12/17, Linear G8L-105): map-info shows what the server really drops. For every monster on every page, drops and zeny equal the
@@ -430,7 +430,7 @@ void test('map-info monsters: each resolves to a Chinese name and a shipped port
       else assert.ok(!recordPaths.has(path), `${mob.id} borrows ${path}`);
     }
   }
-  assert.equal(seen.size, 1713, 'monster species on map-info pages'); // 852 RO + 861 TW (G8L-211 tw-fill 12/18; main had 639 TW)
+  assert.equal(seen.size, 1773, 'monster species on map-info pages'); // 12/30: six more dungeons open (5b8e5584d) = 60 more kinds
   assert.equal(thumbs.fileCount, thumbs.files.length);
   assert.equal(new Set(thumbs.files.map(f => f.path)).size, thumbs.files.length, 'one file per look');
 });
