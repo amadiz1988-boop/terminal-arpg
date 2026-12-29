@@ -1,10 +1,11 @@
 // 氣象三的獨立測試頁：簡單地面、幾個方塊當建築，不連遊戲、不下載素材。開法：node tools/weather-funnel/serve.mjs
-// 網址參數：kind=tornado|spout|devil|wall、u=進度 0～1、dist=far|mid|near、cam=level|top、level=1～4、depth=0|1、ui=0 藏面板、still=1 不自動播、dpr=畫素倍率
+// 網址參數：kind=tornado|spout|devil|wall、u=進度 0～1、dist=far|mid|near、cam=level|top、level=1～4、depth=0|1、ui=0 藏面板、still=1 不自動播、dpr=畫素倍率、theme=meadow|desert|town|sea|snow、mobs=0|1 有沒有怪物、debris=0 不捲東西
 import { FUNNELS, depthCopy, funnelAt, funnelPhase, installFunnel, noiseTexture, turns } from '../../ops/ro-stack/dashboard/odin-gfx-funnel.mjs';
+import { installDebris } from '../../ops/ro-stack/dashboard/odin-gfx-funnel-debris.mjs';
 import { dustAir, dustWallAt, installDustWall } from '../../ops/ro-stack/dashboard/odin-gfx-dustwall.mjs';
 
 const Q = new URLSearchParams(location.search), canvas = document.getElementById('c'), START = 1.8e12 - (1.8e12 % 600000);
-const state = { kind: Q.get('kind') ?? 'tornado', u: Number(Q.get('u') ?? 0.4), dist: Q.get('dist') ?? 'mid', cam: Q.get('cam') ?? 'level', level: Number(Q.get('level') ?? 1), depth: Q.get('depth') !== '0', strength: 1, play: Q.get('still') !== '1' };
+const state = { kind: Q.get('kind') ?? 'tornado', u: Number(Q.get('u') ?? 0.4), dist: Q.get('dist') ?? 'mid', cam: Q.get('cam') ?? 'level', level: Number(Q.get('level') ?? 1), depth: Q.get('depth') !== '0', theme: Q.get('theme') ?? '', mobs: Q.get('mobs') !== '0', debris: Q.get('debris') !== '0', strength: 1, play: Q.get('still') !== '1' };
 const DPR = Number(Q.get('dpr')) || Math.min(2, devicePixelRatio || 1), LENGTH = 180000; // 測試頁的一場＝3 分鐘
 const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: true });
 const NAMES = { tornado: '龍捲風', spout: '水龍捲', devil: '塵捲風', wall: '沙塵暴' }, WIND = [0.8, 0.6];
@@ -60,7 +61,14 @@ function target(w, h) {
   for (const [t, f, a] of [[tex, gl.RGBA8, gl.COLOR_ATTACHMENT0], [deep, gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, f, w, h); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.framebufferTexture2D(gl.FRAMEBUFFER, a, gl.TEXTURE_2D, t, 0); }
   return buf = { w, h, tex, deep, fb };
 }
-const copy = depthCopy(gl, 4), funnel = installFunnel({ gl }), wall = installDustWall({ gl });
+const copy = depthCopy(gl, 4), funnel = installFunnel({ gl }), wall = installDustWall({ gl }), debris = installDebris({ gl });
+// 自己畫的假怪（公開庫不放遊戲原圖）：兩種、各三格動作，拼成一張。遊戲裡由外面給已載入的怪物圖
+const mobSheet = (() => {
+  const c = document.createElement('canvas'), k = c.getContext('2d'), S = 64, list = []; c.width = S * 3; c.height = S * 2;
+  [['#e2748c', '#f3a9b6'], ['#5f9a4a', '#9ac77e']].forEach(([dark, pale], j) => { const frames = []; for (let f = 0; f < 3; f++) { const w = [22, 25, 19][f], h = [20, 16, 24][f]; k.save(); k.translate(f * S + 32, j * S + 60 - h); k.fillStyle = dark; k.beginPath(); k.ellipse(0, 0, w, h, 0, 0, 7); k.fill(); k.fillStyle = pale; k.beginPath(); k.ellipse(-6, -h * 0.35, w * 0.45, h * 0.35, -0.4, 0, 7); k.fill(); k.fillStyle = '#fff'; for (const x of [-7, 8]) { k.beginPath(); k.arc(x, -2, 5, 0, 7); k.fill(); } k.fillStyle = '#222'; for (const x of [-7, 8]) { k.beginPath(); k.arc(x + f - 1, -2 + f - 1, 2.4, 0, 7); k.fill(); } k.beginPath(); k.ellipse(1, 8, 4, 3 + f, 0, 0, 7); k.fill(); k.restore(); frames.push([f / 3, j / 2, (f + 1) / 3, (j + 1) / 2]); } list.push({ w: 1.7, h: 1.7, frames, fps: 8 }); });
+  const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, a, b); return { tex, list };
+})();
 const noise = noiseTexture(gl); // 測試頁自己的地面、海面、雲也用同一張雜訊表
 
 const LOOKS = {
@@ -80,9 +88,9 @@ function camera(o, now, ev, aspect) {
   const flip = v => [v[0], -v[1], v[2]];
   return { eye, spot: o.stay ? [ev.pos[0] - WIND[0] * 34, ev.pos[1] - WIND[1] * 34] : spot, away, view: lookAt(flip(eye), flip(look)), proj: perspective(fov, aspect) };
 }
-const eventOf = o => ({ kind: o.kind, pos: [6, 4], ground: 0, strength: o.strength ?? 1, start: START, end: START + LENGTH, wind: WIND });
+const eventOf = o => ({ id: 7, kind: o.kind, pos: [6, 4], ground: 0, strength: o.strength ?? 1, start: START, end: START + LENGTH, wind: WIND });
 const rough = o => { const u = Number(o.u); return START + Math.min(0.99999, Math.max(0, u)) * LENGTH; };
-function paint(o, effect = true, tools = { funnel, wall }) {
+function paint(o, effect = true, tools = { funnel, wall, debris }) {
   const w = canvas.width, h = canvas.height, T = target(w, h), now = o.now ?? rough(o), ev = eventOf(o), L = LOOKS[o.kind], C = camera(o, now, ev, w / h), sunDir = norm(o.stay ? [-0.68, 0.3, -0.62] : L.dir); // stay：太陽在牆後面，看它變暗紅
   build(o.kind, C.spot, C.away);
   const dust = o.kind === 'wall' && effect ? dustAir(ev, now, [C.eye[0], C.eye[2]]) : null, m = dust?.amount ?? 0, mixv = (a, b, t) => a + (b - a) * t;
@@ -98,7 +106,7 @@ function paint(o, effect = true, tools = { funnel, wall }) {
     const e = dust?.exposure ?? 1, f = { event: ev, now, level: o.level ?? 1, view: C.view, proj: C.proj, width: w, height: h, center: [C.spot[0], C.spot[1]], fog: { rgb: fog.rgb.map(c => c * e), near: fog.near, far: fog.far }, depth: (o.depth ?? true) ? copy.update(T.fb, w, h) : null,
       light: { dir: sunDir, sun: L.sun.map((c, i) => c * (dust ? mixv(1, dust.sun.dim, 0.7) * mixv(1, dust.sun.color[i], dust.inside) : 1)), sky: L.sky.map(c => c * e) } };
     if (o.cam !== 'top') f.center = [C.eye[0] + C.away[0] * 10, C.eye[2] + C.away[1] * 10]; // 平視：沙粒撒在鏡頭前面
-    draws = (o.kind === 'wall' ? tools.wall : tools.funnel).frame(f);
+    if (o.kind === 'wall') draws = tools.wall.frame(f); else if (o.debris === false || !tools.debris) draws = tools.funnel.frame(f); else { f.theme = o.theme; f.mobs = o.mobs === false ? null : mobSheet; draws = tools.debris.frame(f, () => { draws = tools.funnel.frame(f); }) + draws; }
   }
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   return { draws, now, ev, dust, C };
@@ -109,24 +117,24 @@ const read = () => { const b = new Uint8Array(canvas.width * canvas.height * 4);
 const caps = () => ({ blend: gl.isEnabled(gl.BLEND), depth: gl.isEnabled(gl.DEPTH_TEST), cull: gl.isEnabled(gl.CULL_FACE), mask: gl.getParameter(gl.DEPTH_WRITEMASK), program: gl.getParameter(gl.CURRENT_PROGRAM), vao: gl.getParameter(gl.VERTEX_ARRAY_BINDING), unit: gl.getParameter(gl.ACTIVE_TEXTURE), src: gl.getParameter(gl.BLEND_SRC_RGB), dst: gl.getParameter(gl.BLEND_DST_RGB), srcA: gl.getParameter(gl.BLEND_SRC_ALPHA), dstA: gl.getParameter(gl.BLEND_DST_ALPHA) });
 let counters = null;
 // 數每個畫素被著色幾次（含最後被丟掉的）：同一份頂點程式，片段換成固定的 1/64、疊加
-function counting() {
-  if (counters) return counters;
+function counting(p) {
+  if (counters) { counters.debris.prepare(p.theme, p.kind); return counters; }
   const own = gl.shaderSource; gl.shaderSource = (s, text) => own.call(gl, s, text.includes('out vec4 o;') ? text.replace(/void main\(\)/, 'void unused()') + '\nvoid main() { o = vec4(4.0 / 255.0); }' : text);
-  counters = { funnel: installFunnel({ gl }), wall: installDustWall({ gl }) }; counters.funnel.prepare(); counters.wall.prepare(); delete gl.shaderSource;
+  counters = { funnel: installFunnel({ gl }), wall: installDustWall({ gl }), debris: installDebris({ gl }) }; counters.funnel.prepare(); counters.wall.prepare(); counters.debris.prepare(p.theme, p.kind); delete gl.shaderSource;
   return counters;
 }
 function probe(o) {
-  const p = { level: 1, depth: 1, strength: 1, ...o }; if ('depth' in p) p.depth = Boolean(p.depth);
+  const p = { level: 1, depth: 1, strength: 1, ...o, debris: Boolean(o.debris) }; if ('depth' in p) p.depth = Boolean(p.depth);
   while (gl.getError()); paint(p, false); const plain = read(), w = canvas.width, h = canvas.height;
   if (p.count) {
     const own = gl.blendFuncSeparate; gl.blendFuncSeparate = () => own.call(gl, gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
-    const tools = counting(), clear = tool => ({ frame: f => { gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); return tool.frame(f); } });
-    try { paint(p, true, { funnel: clear(tools.funnel), wall: clear(tools.wall) }); } finally { delete gl.blendFuncSeparate; }
+    const tools = counting(p), clear = tool => ({ frame: (f, between) => { gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); return tool.frame(f, between); } });
+    try { paint(p, true, { funnel: p.debris === false ? clear(tools.funnel) : tools.funnel, wall: clear(tools.wall), debris: clear(tools.debris) }); } finally { delete gl.blendFuncSeparate; }
     const b = read(); let s = 0, top = 0; for (let i = 0; i < b.length; i += 4) { s += b[i]; top = Math.max(top, b[i]); } return { overdraw: s / 4 / (w * h), max: top / 4 };
   }
   // 狀態：故意設成怪的，畫完要一樣
-  const tool = p.kind === 'wall' ? wall : funnel, leaks = [], watch = { frame: f => { gl.enable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.blendFuncSeparate(gl.ONE, gl.ZERO, gl.ONE, gl.ONE); gl.activeTexture(gl.TEXTURE3); const a = caps(), n = tool.frame(f), b = caps(); for (const k of Object.keys(a)) if (a[k] !== b[k]) leaks.push(k); gl.disable(gl.CULL_FACE); return n; } };
-  const r = paint(p, true, { funnel: watch, wall: watch }), full = read(), diff = new Float32Array(w * h); let changed = 0;
+  const tool = p.kind === 'wall' ? wall : p.debris === false ? funnel : debris, leaks = [], watch = { frame: (f, between) => { gl.enable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.blendFuncSeparate(gl.ONE, gl.ZERO, gl.ONE, gl.ONE); gl.activeTexture(gl.TEXTURE3); const a = caps(), n = tool.frame(f, between), b = caps(); for (const k of Object.keys(a)) if (a[k] !== b[k]) leaks.push(k); gl.disable(gl.CULL_FACE); return n; } };
+  const r = paint(p, true, p.debris === false || p.kind === 'wall' ? { funnel: watch, wall: watch } : { funnel, wall, debris: watch }), full = read(), diff = new Float32Array(w * h); let changed = 0;
   for (let i = 0; i < diff.length; i++) { const k = i * 4; diff[i] = (Math.abs(full[k] - plain[k]) + Math.abs(full[k + 1] - plain[k + 1]) + Math.abs(full[k + 2] - plain[k + 2])) / 765; if (diff[i] > 0.02) changed++; }
   // 交界：再畫一次完全不被擋的（free）。同一處「被擋的程度」在相鄰畫素間突然變＝硬切邊；數有幾處（前面建築的輪廓兩種都有，差別只在真的插進特效裡的地方）
   const own = gl.enable; gl.enable = c => { if (c !== gl.DEPTH_TEST) own.call(gl, c); };
@@ -145,6 +153,8 @@ const info = document.createElement('div'); info.id = 'info'; ui.append(info);
 row('種類', 'kind', Object.entries(NAMES));
 row('距離', 'dist', [['far', '遠'], ['mid', '中'], ['near', '近']]).append(...row('', 'cam', [['level', '平視'], ['top', '俯視']]).querySelectorAll('button')); ui.lastChild.remove();
 row('等級', 'level', [[1, '1'], [2, '2'], [3, '3'], [4, '4']]).append(...row('', 'depth', [[true, '讀深度'], [false, '不讀']]).querySelectorAll('button')); ui.lastChild.remove();
+row('地面', 'theme', [['', '預設'], ['meadow', '草原'], ['desert', '沙漠'], ['town', '城鎮'], ['sea', '海面'], ['snow', '雪地']]);
+row('捲入', 'debris', [[true, '有'], [false, '無']]).append(...row('', 'mobs', [[true, '有怪物'], [false, '沒有怪物']]).querySelectorAll('button')); ui.lastChild.remove();
 const slide = (label, key, max = 0.999) => { const r = document.createElement('div'); r.className = 'row'; r.innerHTML = `<span>${label}</span><input type="range" min="0" max="${max}" step="0.001" aria-label="${label}">`; const i = r.querySelector('input'); i.oninput = () => { state[key] = Number(i.value); if (key === 'u') { state.play = false; show(); } }; ui.append(r); return [r, i]; };
 const [bar, slider] = slide('進度', 'u'), [, power] = slide('強度', 'strength', 1); power.value = '1'; const play = document.createElement('button'); play.onclick = () => { state.play = !state.play; show(); }; bar.append(play);
 function show() { for (const [b, k, v] of buttons) b.setAttribute('aria-pressed', String(state[k] === v)); play.textContent = state.play ? '暫停' : '播放'; }

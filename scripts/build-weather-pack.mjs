@@ -1,5 +1,5 @@
 // G8L-211 全服氣象事件的私有素材：主播臉部圖集＋語音＋一份索引 → public/ro/client/weather/（不進公開庫）。檔名都帶內容雜湊，伺服器給一年快取（static-content.mjs hashedClientFile）。
-// node scripts/build-weather-pack.mjs --voice "<語音資料夾>" [--voice "<另一夾>"…] --anchors <主播資料夾> [--quiet <quiet.json>] [--talk <talk.json 的資料夾>]
+// node scripts/build-weather-pack.mjs --voice "<語音資料夾>" [--voice "<另一夾>"…] --anchors <主播資料夾> [--quiet <quiet.json>] [--talk <talk.json 的資料夾>] [--mobs <龍捲風捲的怪物拼圖 mobs.webp>]
 // 記錄檔 docs/project-control/weather-live-v1-private-assets.json；索引檔名要和 odin-weather-live.mjs 的 PACK 一樣（測試比對）。
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-const { values: o } = parseArgs({ options: { voice: { type: 'string', multiple: true }, anchors: { type: 'string' }, quiet: { type: 'string' }, talk: { type: 'string' } } });
+const { values: o } = parseArgs({ options: { voice: { type: 'string', multiple: true }, anchors: { type: 'string' }, quiet: { type: 'string' }, talk: { type: 'string' }, mobs: { type: 'string' } } });
 if (!o.voice?.length || !o.anchors) { console.error('缺 --voice 或 --anchors'); process.exit(2); }
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url))), REL = 'ro/client/weather', OUT = join(ROOT, 'public', REL), files = [];
 const json = p => JSON.parse(readFileSync(p, 'utf8')), sha = b => createHash('sha256').update(b).digest('hex');
@@ -24,6 +24,7 @@ const lines = dirs.flatMap(({ dir, index: { lines } }) => lines.map(l => ({ id: 
   if (!order.includes(v.voice_id)) throw new Error(`沒有這位主播：${l.id} ${v.voice_id}`); const timing = json(join(dir, v.timing)); if (timing.text !== l.text || timing.starts.length !== [...l.text].length) throw new Error(`時間表對不上：${l.id} ${v.voice_id}`);
   return { voice_id: v.voice_id, audio: put(`${l.id}-${order.indexOf(v.voice_id) + 1}`, 'ogg', readFileSync(join(dir, v.audio))), starts: timing.starts, quiet: quiet[v.audio] ?? [], ready: true };
 }) })));
+if (o.mobs) put('mobs', 'webp', readFileSync(o.mobs)); // 檔名寫在 odin-weather-stage.mjs MOB_SHEET
 const pack = put('pack', 'json', Buffer.from(JSON.stringify({ schema: 'weather-pack/1', hosts, lines })));
 writeFileSync(join(ROOT, 'docs/project-control/weather-live-v1-private-assets.json'), `${JSON.stringify({ schema: 'weather-live-private-assets/1', source: '主播臉部圖集與播報語音（使用者自有素材）；私有，不進公開 Git。語音正本：ghost-island-assets chore/weather-broadcast-voice',
   generators: ['scripts/build-weather-pack.mjs'], publicRoot: 'public', relativeRoot: REL, pack, totalBytes: files.reduce((n, f) => n + f.bytes, 0), files: files.sort((a, b) => (a.path < b.path ? -1 : 1)) }, null, 1)}\n`);

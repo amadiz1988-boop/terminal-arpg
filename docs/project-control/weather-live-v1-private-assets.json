@@ -7,7 +7,7 @@
  "publicRoot": "public",
  "relativeRoot": "ro/client/weather",
  "pack": "pack.6bdde70cbb161e26.json",
- "totalBytes": 16333487,
+ "totalBytes": 16367715,
  "files": [
   {
    "path": "face-blueberry.c25cb0bcf93020bb.webp",
@@ -43,6 +43,11 @@
    "path": "face-strawberry.678c6833b476602b.webp",
    "bytes": 45340,
    "sha256": "678c6833b476602b02af3e8fa00aacf133f1389c1630a900b3b1cc588db3bad4"
+  },
+  {
+   "path": "mobs.ede2f133f4027b29.webp",
+   "bytes": 34228,
+   "sha256": "ede2f133f4027b299784963980ab2b1e155a6dbfd662d25832288d890743ded1"
   },
   {
    "path": "pack.6bdde70cbb161e26.json",

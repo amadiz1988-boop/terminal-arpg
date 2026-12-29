@@ -7,6 +7,7 @@ import vm from 'node:vm';
 import * as Sky from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import * as E from '../ops/ro-stack/dashboard/odin-weather-events.mjs';
 import * as V from '../ops/ro-stack/dashboard/odin-weather-spots.mjs';
+import { MOB_SHEET } from '../ops/ro-stack/dashboard/odin-weather-stage.mjs';
 import { WONDERS } from '../ops/ro-stack/dashboard/odin-sky-wonders.mjs';
 import { createCommandAdmission } from '../ops/ro-stack/command-admission.mjs';
 import { COMMAND_TABLE } from '../ops/ro-stack/command-table.mjs';
@@ -27,6 +28,10 @@ async function rules(S, L) { // S：odin-weather-stage、L：odin-weather-live�
     assert.equal(S.eventOn(e.map, mid(e))?.map, e.map); assert.equal(S.eventOn('no_such_map', mid(e)), null);
     // 漏斗／沙牆的進度只會往前，兩頭是空的；離觀賞點夠遠
     if (S.FUNNEL_OF[e.kind] || e.kind === 'sandstorm' || e.kind === 'fog') { let before = -1; for (let t = e.phases.warn; t < e.phases.clear; t += MIN / 2) { const u = S.stageOf(e, t); assert.ok(u >= before && u <= 1); before = u; } assert.equal(S.stageOf(e, e.phases.warn - 1), null); assert.equal(S.stageOf(e, e.phases.clear), null); if (e.kind === 'fog') assert.ok(base.indoor || S.tuned(base, e, mid(e)).weather.fog < 0.02, '海霧期間原本的霧要關掉，不疊兩層'); else if (!e.focus) { const { pos } = S.placeOf(e); assert.ok(Math.hypot(pos[0] - e.view.x - 0.5, pos[1] - e.view.y - 0.5) > 8.9); } }
+    // 漏斗：一個階段裡起點終點不動（捲著的東西才不會跳）、天空跟著變陰；坡度方向、怪物圖照自己那張圖
+    if (S.FUNNEL_OF[e.kind]) { const a = S.shaped(e, mid(e), 3), b = S.shaped(e, mid(e) + 5000, 3); assert.deepEqual([a.start, a.end, a.id, a.ground], [b.start, b.end, e.id, 3]); assert.ok(Math.abs((mid(e) - a.start) / (a.end - a.start) - S.stageOf(e, mid(e))) < 1e-9);
+      if (e.kind !== 'dustdevil' && e.strength > 0.5 && !base.indoor) { const w = S.tuned(base, e, mid(e)).weather; assert.ok(w.cloud > 0.9 && w.sunDim < 0.75, `${e.kind} 天空沒有變陰 ${w.cloud} ${w.sunDim}`); } }
+    if (e.kind === 'tornado') assert.equal(S.mobList(e.map).length, 4); for (const m of S.mobList(e.map)) assert.ok(m.w > 0.3 && m.h < 2.5 && m.frames[0].every(v => v >= 0 && v <= 1));
     // 看得到的時間才有奇觀
     if (WONDERS.includes(e.kind)) assert.equal(S.wonderOf({ ...e, intensity: 0 }, e.phases.announce, { elev: 40, az: 100, night: 0, cover: 0 }), null);
     const a = S.aimOf(e, mid(e), { elev: 40, az: 100, night: 0, cover: 0 }); assert.ok(Number.isFinite(a.yaw) && a.pitch >= 90 && a.pitch <= 230);
@@ -69,12 +74,13 @@ void test('飛到現場：落點只由伺服器排的事件決定；過期、關
 void test('私有素材：公開庫只有清單，檔案被忽略；頁面認的索引就是清單那一份', async () => {
   const list = JSON.parse(read('docs/project-control/weather-live-v1-private-assets.json')), { PACK } = await import('../ops/ro-stack/dashboard/odin-weather-live.mjs'); assert.equal(PACK, `/${list.relativeRoot}/${list.pack}`); assert.ok(read('.gitignore').split('\n').includes(`/public/${list.relativeRoot}/`));
   assert.equal(list.files.filter(f => f.path.endsWith('.ogg')).length, 434, '氣象 48 句＋船與飛空艇 14 句，各 7 位'); for (const f of list.files) assert.ok(f.path.includes(`.${f.sha256.slice(0, 16)}.`), '檔名帶雜湊＝可以快取一年'); assert.ok(existsSync(new URL('scripts/build-weather-pack.mjs', ROOT)));
+  assert.ok(list.files.some(f => `/${list.relativeRoot}/${f.path}` === MOB_SHEET.url), '怪物拼圖的檔名對得上清單');
   const { variantOf } = await import('../ops/ro-stack/dashboard/odin-weather-news.mjs'), v = { voice_id: 'a', audio: 'x.ogg', starts: [0], ready: true }; assert.equal(variantOf({ lines: [{ text: '好', variants: [v] }] }, '好', 0), v, '打包的索引只有內嵌 starts、沒有 timing，也要有聲音');
 });
 void test('變異：每一條都抓得到', async () => {
   const S = 'odin-weather-stage.mjs', L = 'odin-weather-live.mjs', list = [
     [S, 'if (!(q > 0)) return env;', ''], [S, "...Object.fromEntries(WONDERS.map(k => [k, ['clear', {}]]))", "...Object.fromEntries(WONDERS.map(k => [k, ['snow', {}]]))"], [S, 'e.map === map && LOCAL[e.kind]', 'LOCAL[e.kind]'], [S, 'weather = { ...env.weather }', 'weather = env.weather'],
-    [S, 'ms < p.warn || ms >= p.clear ? null : lerpAt', 'lerpAt'], [S, 'dustdevil: 9', 'dustdevil: 2'], [S, "fog: ['cloudy', { fog: 0,", "fog: ['cloudy', { fog: 0.6,"], [S, 'return !out.includes(n);', 'return true;'], [L, "ms >= p.fade || p.clear - ms < ENDING_MS ? 'ending'", "ms >= p.clear ? 'ending'"], [L, "ms < e.phases.warn ? `", "false ? `"], [L, 'state.map === to.map ?', 'false ?'], [L, ' || !to) return null', ') return null'],
+    [S, 'ms < e.phases.warn || ms >= e.phases.clear ? null : lerpAt', 'lerpAt'], [S, 'dustdevil: 9', 'dustdevil: 2'], [S, 'stormWeather(weather, funnelSky(shaped(e, ms, 0), ms))', '{ sunDim: 0.9 }'], [S, 'start = a - ua * span', 'start = ms - u * span * 1.5'], [S, "fog: ['cloudy', { fog: 0,", "fog: ['cloudy', { fog: 0.6,"], [S, 'return !out.includes(n);', 'return true;'], [L, "ms >= p.fade || p.clear - ms < ENDING_MS ? 'ending'", "ms >= p.clear ? 'ending'"], [L, "ms < e.phases.warn ? `", "false ? `"], [L, 'state.map === to.map ?', 'false ?'], [L, ' || !to) return null', ') return null'],
   ];
   for (const [file, from, to] of list) { const m = await load(file, from, to), other = await import(`../ops/ro-stack/dashboard/${file === S ? L : S}`); await assert.rejects(rules(...(file === S ? [m, other] : [other, m])), undefined, `沒抓到：${from}`); }
 });

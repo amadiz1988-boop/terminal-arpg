@@ -3,7 +3,8 @@
 // 只有「主角在事件那張圖、已經看得到、畫面裡真的有」才畫；其他時候每格只比一次時間。不下載、不連線、沒有計時器。
 import { WEATHER, gust, skyCaveOf } from './odin-gfx-sky.mjs';
 import { createWonders, skyDirection, wonderLight, WONDERS } from './odin-sky-wonders.mjs';
-import { FUNNELS, LIGHT, funnelAt, installFunnel } from './odin-gfx-funnel.mjs';
+import { FUNNELS, LIGHT, funnelAt, funnelSky, installFunnel, stormWeather } from './odin-gfx-funnel.mjs';
+import { createLift, installDebris } from './odin-gfx-funnel-debris.mjs';
 import { dustAir, installDustWall } from './odin-gfx-dustwall.mjs';
 import { installSeafog } from './odin-gfx-seafog.mjs';
 import { eventsAt } from './odin-weather-events.mjs';
@@ -20,10 +21,10 @@ export const sway = (e, ms) => Math.min(ease((ms - e.phases.warn + QUIET) / QUIE
 export const eventOn = (map, ms) => eventsAt(ms, 0).current.find(e => e.map === map && LOCAL[e.kind]) ?? null;
 const lerpAt = (ms, points) => { for (let i = 1; i < points.length; i++) if (ms < points[i][0]) { const [a, u] = points[i - 1], [b, v] = points[i]; return mix(u, v, clamp01((ms - a) / (b - a))); } return 1; };
 // 漏斗與沙牆自己只認得「從 0 走到 1」：把四個階段對上去。漏斗 u＜.2 形成、＜.62 成熟、＜.85 減弱；沙牆 u＝.46 那一刻正好推到現場；海霧 u＜.36 灌入、＜.62 最濃、之後由上往下散
-export function stageOf(e, ms) {
-  const p = e.phases, points = e.kind === 'sandstorm' ? [[p.warn, 0], [p.peak, 0.36], [p.fade, 0.52], [p.clear, 1]] : e.kind === 'fog' ? [[p.warn, 0], [p.peak, 0.4], [p.fade, 0.64], [p.clear, 1]] : [[p.warn, 0], [p.peak, 0.25], [p.fade, 0.68], [p.clear, 1]];
-  return ms < p.warn || ms >= p.clear ? null : lerpAt(ms, points);
-}
+const pointsOf = e => { const p = e.phases;
+  return e.kind === 'sandstorm' ? [[p.warn, 0], [p.peak, 0.36], [p.fade, 0.52], [p.clear, 1]] : e.kind === 'fog' ? [[p.warn, 0], [p.peak, 0.4], [p.fade, 0.64], [p.clear, 1]] : [[p.warn, 0], [p.peak, 0.25], [p.fade, 0.68], [p.clear, 1]];
+};
+export const stageOf = (e, ms) => (ms < e.phases.warn || ms >= e.phases.clear ? null : lerpAt(ms, pointsOf(e)));
 // 漏斗站的地方：從觀賞點看過去的後面（海上的用 focus），往左右走、不往人身上走——在現場的玩家永遠不會被捲到。離觀賞點 FAR 格
 const BEACON = Object.freeze({ alberta: { pos: [222, 24.5, 121.5] } }); // 燈塔的燈：[x, 高, z]
 const FAR = Object.freeze({ tornado: 40, dustdevil: 9, sandstorm: 12 });
@@ -35,8 +36,9 @@ export function placeOf(e) {
 }
 export function shaped(e, ms, ground) { // → installFunnel／installDustWall 的 event
   const u = stageOf(e, ms); if (u === null) return null;
-  const span = 60 * MIN, { pos, wind } = placeOf(e), start = ms - u * span;
-  return { kind: FUNNEL_OF[e.kind] ?? e.kind, pos, wind, ground, strength: e.strength, start, end: start + span };
+  // 一個階段裡 start、end 固定不動：捲在半空的東西要回頭算「幾秒前在哪裡」，每格換一次起點牠們就跳來跳去
+  const { pos, wind } = placeOf(e), points = pointsOf(e), i = Math.max(1, points.findIndex(p => ms < p[0])), [a, ua] = points[i - 1], [b, ub] = points[i], span = (b - a) / (ub - ua), start = a - ua * span;
+  return { id: e.id, kind: FUNNEL_OF[e.kind] ?? e.kind, pos, wind, ground, strength: e.strength, start, end: start + span };
 }
 // 天空奇觀的一格。日月畫在天空照片上看得到的那個位置（照片的太陽高度不是遊戲時刻的）；彩虹要太陽低，圓弧才在地平線上
 export function wonderOf(e, ms, { elev, az, night, cover, photo = null }) {
@@ -58,6 +60,7 @@ export function tuned(env, e, ms, at = null) {
   const [kind, more] = LOCAL[e.kind], target = { ...WEATHER[kind], ...more }, weather = { ...env.weather }, dust = e.kind === 'sandstorm' ? dustAir(shaped(e, ms, 0), ms, at ?? [e.view.x, e.view.y]) : null;
   if (e.kind === 'sandstorm') { const k = dust?.amount ?? 0; target.sand *= mix(0.25, 1, k); target.fog = mix(0.1, 0.95, k); }
   for (const key of Object.keys(target)) if (typeof target[key] === 'number' && typeof weather[key] === 'number') weather[key] = mix(weather[key], target[key], q);
+  if (FUNNEL_OF[e.kind]) Object.assign(weather, stormWeather(weather, funnelSky(shaped(e, ms, 0), ms))); // 漏斗頂端是一片低雲底：天空要跟著變陰，不然像一塊雲掛在藍天裡
   if (q > 0.5) weather.kind = kind;
   if (kind === 'storm') { weather.wet = Math.max(weather.wet, q); weather.puddle = Math.max(weather.puddle, 0.8 * q); }
   const out = { ...env, weather, wind: gust(weather.wind, ms / 1000) }, by = (c, k) => c.map((v, i) => v * k[i]), { tod } = env;
@@ -66,6 +69,11 @@ export function tuned(env, e, ms, at = null) {
   if (L) { out.skyNight = tod.night; out.sunShown = L.sunVisible; out.tod = { ...tod, sun: by(tod.sun, L.sun), sky: by(tod.sky, L.sky), tint: by(tod.tint, L.tint), sprite: by(tod.sprite, L.sprite), night: Math.max(tod.night, L.night) }; }
   return out;
 }
+// 龍捲風捲著飛的怪物：這張圖自己有的怪，拼成一張小圖（scripts/build-weather-pack.mjs --mobs；私有）。[x, y, 寬, 高] 是圖上的像素，最後一個是牠幾格高
+export const MOB_SHEET = Object.freeze({ url: '/ro/client/weather/mobs.ede2f133f4027b29.webp', size: Object.freeze([256, 128]), maps: Object.freeze({
+  prt_fild08: [[2, 2, 60, 58, 1.2], [64, 2, 60, 56, 1.1], [126, 2, 60, 48, 0.9], [188, 2, 47, 60, 1.1]], pay_fild08: [[2, 64, 53, 60, 1.6], [57, 64, 24, 60, 1.5], [83, 64, 60, 57, 1.5], [145, 64, 60, 48, 1.1]] }) });
+export const mobList = (map, { size: [W, H], maps } = MOB_SHEET) => (maps[map] ?? []).map(([x, y, w, h, high]) => ({ w: high * w / h, h: high, frames: [[x / W, y / H, (x + w) / W, (y + h) / H]] }));
+export const themeOf = e => (e.kind === 'waterspout' ? 'sea' : /^moc/.test(e.map) ? 'desert' : /^xmas/.test(e.map) ? 'snow' : /_fild/.test(e.map) ? 'meadow' : 'town');
 // 直立圓柱（腳底 pos、高 height、半徑 r）有沒有進畫面：六個角都在同一面外就不畫
 export function columnSeen(view, proj, [x, z], ground, height, r) {
   const out = [0, 0, 0, 0, 0]; let n = 0;
@@ -77,8 +85,8 @@ export function columnSeen(view, proj, [x, z], ground, height, r) {
 }
 
 export function installWeatherArt(P) {
-  const { Renderer, Sky, EffectManager, Session, Altitude, GraphicsSettings, gfx, balance } = P;
-  let on = true, wonders = null, funnel = null, wall = null, sea = null, held = null, facing = null, askedAt = -Infinity, askedMap = null, live = null, faults = 0;
+  const { Renderer, Sky, EffectManager, EntityManager, Session, Altitude, GraphicsSettings, gfx, balance } = P, lift = createLift(), hurt = new Map();
+  let on = true, wonders = null, funnel = null, debris = null, mobs = null, wall = null, sea = null, held = null, facing = null, askedAt = -Infinity, askedMap = null, live = null, faults = 0;
   const last = { wonder: false, draws: 0 }, clean = m => String(m ?? '').toLowerCase().replace(/\.(gat|rsw)$/, '');
   const level = () => Math.max(gfx.level(), Math.min(4, Math.max(1, Math.floor(balance.level) || 1))); // 和雨雪同一個平衡器：吃力就退，第 4 級只剩網格
   const heroAt = () => { const p = Session.Entity?.position; return p ? [p[0] + 0.5, p[1] + 0.5] : null; };
@@ -86,7 +94,7 @@ export function installWeatherArt(P) {
     const env = gfx.shadowLight.env; facing = null;
     const a = aimOf(e, gfx.clock(), { ...(env?.sun ?? { elev: 45, az: 180 }), night: env?.tod.night ?? 0, cover: 0, photo: P.photoSun() }); P.turn(a.yaw, a.pitch);
   }
-  const drop = () => { if (wonders) wonders.free(Renderer.gl); funnel?.dispose(); wall?.dispose(); sea?.dispose(); wonders = funnel = wall = sea = null; }; // 結束：貼圖與程式全部還給顯示卡
+  const drop = () => { if (wonders) wonders.free(Renderer.gl); funnel?.dispose(); debris?.dispose(); wall?.dispose(); sea?.dispose(); if (mobs?.tex) Renderer.gl.deleteTexture(mobs.tex); wonders = funnel = debris = wall = sea = mobs = null; lift.clear(); hurt.clear(); }; // 結束：貼圖與程式全部還給顯示卡
   // 這張圖現在的事件（一秒查一次；換圖馬上查）。強度每格照時刻算
   function now() {
     const map = clean(P.map()), ms = gfx.clock();
@@ -96,6 +104,29 @@ export function installWeatherArt(P) {
     }
     return live;
   }
+  const kitOf = gl => ({ gl, glState: gfx.rain.kit.glState, WebGL: gfx.rain.kit.WebGL }), groundOf = e => Altitude.getCellHeight(...(e.focus ? [e.view.x, e.view.y] : [e.x, e.y])); // 往上為正
+  function sheetOf(gl, e) { // 怪物圖：龍捲風那張圖才載，一場一次；載不到就只捲東西
+    if (e.kind !== 'tornado') return null;
+    if (!mobs) { const mine = mobs = { tex: null, list: mobList(e.map) }, img = new Image(); if (!mine.list.length) return null;
+      img.src = MOB_SHEET.url; img.decode().then(() => { if (mobs !== mine) return; const was = gl.getParameter(gl.TEXTURE_BINDING_2D), tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindTexture(gl.TEXTURE_2D, was); mine.tex = tex; }, () => {}); }
+    return mobs.tex ? mobs : null;
+  }
+  // 場上真的怪物：離漏斗夠近的被捲走一圈再放回原位。只改「畫的時候」的位置，畫完馬上還原——打牠、點牠、伺服器的位置都不變
+  const people = EntityManager.render;
+  EntityManager.render = function (...args) {
+    const e = on && !args[4] ? now() : null, moved = []; if (!e || e.kind === 'dustdevil' || !FUNNEL_OF[e.kind]) return people.apply(this, args);
+    guard(() => {
+      const ms = gfx.clock(), event = shaped(e, ms, groundOf(e)); if (!event) return;
+      EntityManager.forEach(m => {
+        if (m.objecttype !== m.constructor.TYPE_MOB) return; if (m.action === m.ACTION.HURT) hurt.set(m.GID, ms);
+        const at = m.position, d = lift.lift({ id: m.GID, x: at[0] + 0.5, z: at[1] + 0.5, ground: Altitude.getCellHeight(at[0], at[1]), boss: P.elite(m._job), owner: m.owner, hitAt: hurt.get(m.GID) }, ms, event); if (!d) return;
+        const own = m.renderEntity; moved.push([m, own]);
+        m.renderEntity = function (...a) { const p = this.position, [x, y, z] = p; p[0] = x + d.x; p[1] = y + d.z; p[2] = z + d.y; try { return own.apply(this, a); } finally { p[0] = x; p[1] = y; p[2] = z; } };
+      });
+    });
+    try { return people.apply(this, args); } finally { for (const [m, own] of moved) m.renderEntity = own; }
+  };
   P.tuneEnvironment((env, map, ms) => {
     if (!on || clean(map) === '') return env;
     const e = eventOn(clean(map), ms); if (!e) return env;
@@ -117,24 +148,26 @@ export function installWeatherArt(P) {
     const r = effects.apply(this, args); if (args[5]) return r; // 角色之後那一次
     last.draws = 0; const e = on ? now() : null; if (e && facing === e.id && heroAt()) turnTo(e); const kind = e && FUNNEL_OF[e.kind];
     if (e && (kind || e.kind === 'sandstorm' || e.kind === 'fog') && gfx.shadowLight.env) guard(() => {
-      const ms = gfx.clock(), ground = -Altitude.getCellHeight(...(e.focus ? [e.view.x, e.view.y] : [e.x, e.y])), event = shaped(e, ms, ground), F = FUNNELS[kind], [gl, view, proj, fog] = args; if (!event) return;
+      const ms = gfx.clock(), ground = groundOf(e), event = shaped(e, ms, ground), F = FUNNELS[kind], [gl, view, proj, fog] = args;
+      if (F && kind !== 'devil' && sway(e, ms) > 0) { funnel ??= installFunnel(kitOf(gl)); debris ??= installDebris(kitOf(gl)); funnel.prepare(); debris.prepare(themeOf(e), kind); sheetOf(gl, e); } // 預報期就編好、載好，開場才不會卡一下
+      if (!event) return;
       if (F && !columnSeen(view, proj, event.pos, ground, F.height, F.top * 2 + F.span * 0.7)) return;
       const env = gfx.shadowLight.env, S = gfx.shadowLight.sun, n = env.tod.night, dim = env.weather.sunDim ?? 1, light = { dir: [S[0], Math.max(0.15, -S[1]), S[2]], sun: LIGHT.sun.map((c, i) => c * mix(1, [0.2, 0.26, 0.4][i], n) * mix(0.6, 1, dim)), sky: LIGHT.sky.map((c, i) => c * mix(1, [0.3, 0.36, 0.5][i], n)) };
       const o = { event, now: ms, level: level(), performanceMode: GraphicsSettings.performanceMode, view, proj, light, fog: fog?.use && fog.exist ? { rgb: [...fog.color], near: fog.near, far: fog.far } : null, width: gl.drawingBufferWidth, height: gl.drawingBufferHeight };
-      const kit = { gl, glState: gfx.rain.kit.glState, WebGL: gfx.rain.kit.WebGL };
+      const kit = kitOf(gl);
       // 海霧：不給深度＝走霧片（手機要留深度是額外頻寬，等真機量過再開）
       if (e.kind === 'fog') last.draws = (sea ??= installSeafog(kit)).frame({ ...o, depth: null, night: n, center: heroAt(), beacon: BEACON[e.map] ?? null });
-      else if (F) last.draws = (funnel ??= installFunnel(kit)).frame(o);
-      else { const me = heroAt(); last.draws = (wall ??= installDustWall(kit)).frame({ ...o, center: me, ground: me ? -Altitude.getCellHeight(me[0], me[1]) : ground }); }
+      else if (F) { let n = 0; const more = (debris ??= installDebris(kit)).frame({ ...o, theme: themeOf(e), mobs: sheetOf(gl, e), groundAt: e.focus ? null : (x, z) => Altitude.getCellHeight(x - 0.5, z - 0.5) }, () => { n = (funnel ??= installFunnel(kit)).frame(o); }); last.draws = n + more; }
+      else { const me = heroAt(); last.draws = (wall ??= installDustWall(kit)).frame({ ...o, center: me, ground: me ? Altitude.getCellHeight(me[0] - 0.5, me[1] - 0.5) : ground }); }
     });
     return r;
   };
-  Renderer.canvas?.addEventListener?.('webglcontextrestored', () => { wonders?.contextRestored(); funnel?.lost(); wall?.lost(); sea?.lost(); });
+  Renderer.canvas?.addEventListener?.('webglcontextrestored', () => { wonders?.contextRestored(); funnel?.lost(); debris?.lost(); wall?.lost(); sea?.lost(); mobs = null; });
   return {
     event: now,
     // 到了現場：鏡頭轉向事件（玩家隨時可以自己轉走）。這張圖沒有事件＝不動
     face(id) { facing = id; }, // 還沒到也可以先說：那張圖畫出第一格的時候才轉
     stop() { on = false; drop(); held = live = null; }, start() { on = true; askedAt = -Infinity; },
-    diagnostics: () => ({ on, faults, event: live?.id ?? null, kind: live?.kind ?? null, level: level(), ...last, wonders: wonders?.diagnostics() ?? null, funnel: funnel?.diagnostics() ?? null, wall: wall?.diagnostics() ?? null, sea: sea?.diagnostics() ?? null }),
+    diagnostics: () => ({ on, faults, event: live?.id ?? null, kind: live?.kind ?? null, level: level(), ...last, wonders: wonders?.diagnostics() ?? null, funnel: funnel?.diagnostics() ?? null, debris: debris?.diagnostics() ?? null, lifted: lift.size(), wall: wall?.diagnostics() ?? null, sea: sea?.diagnostics() ?? null }),
   };
 }

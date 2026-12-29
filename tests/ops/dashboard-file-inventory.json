@@ -3394,6 +3394,7 @@
   },
   { "path": "odin-gfx-dustwall.mjs", "kind": "前端需要" },
   { "path": "odin-gfx-funnel.mjs", "kind": "前端需要" },
+  { "path": "odin-gfx-funnel-debris.mjs", "kind": "前端需要" },
   { "path": "odin-sky-wonders-glsl.mjs", "kind": "前端需要" },
   { "path": "odin-sky-wonders.mjs", "kind": "前端需要" },
   { "path": "odin-weather-live.mjs", "kind": "前端需要" },

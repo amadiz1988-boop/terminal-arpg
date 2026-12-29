@@ -6,6 +6,7 @@
 |---|---|
 | `ops/ro-stack/dashboard/odin-gfx-funnel.mjs` | 龍捲風、水龍捲、塵捲風；也放兩支共用的小工具（雜訊表、深度縮圖、狀態還原） |
 | `ops/ro-stack/dashboard/odin-gfx-dustwall.mjs` | 沙塵暴牆，以及霧色／能見度／曝光／太陽的建議值 |
+| `ops/ro-stack/dashboard/odin-gfx-funnel-debris.mjs` | 被捲進去的怪物與東西（配合龍捲風、水龍捲、塵捲風），以及真怪物的 `lift` |
 | `tools/weather-funnel/` | 測試頁、截圖、面積量測 |
 | `tests/ops/odin-gfx-funnel.test.ts` | 31 個測試（含真的 WebGL2 編譯與畫圖） |
 
@@ -29,6 +30,22 @@
 ![](devil-life.jpg)
 ![](wall-life.jpg)
 ![](tornado-motion.jpg)
+
+## 捲進去的東西
+
+怪物：被吸著在地上滑 → 離地繞圈，越升越高、圈越大、一直翻 → 從上面甩出去淡掉，或落地彈一下。沒有怪物的地圖捲程式畫的小物，依 `theme` 換：
+
+| theme | 近處的大件 | 其他 |
+|---|---|---|
+| `meadow` | 木桶、柵欄、木板、樹枝 | 葉子、碎木 |
+| `desert`（塵捲風預設） | 風滾草、仙人掌、石頭 | 碎石、布片 |
+| `town` | 招牌、木箱、布棚 | 瓦片、帽子 |
+| `sea`（水龍捲預設） | 魚、浮木、木桶 | 水花 |
+| `snow` | 雪塊、樹枝 | 碎雪 |
+
+件數（怪物／大件／中件／碎屑／貼地塵線）：第 1 級 5／5／14／90／64，第 2 級 4／4／10／56／40，第 3 級 3／3／6／26／20，第 4 級 2／3／0／0／0。場上有怪物時大件最多 2 件。
+
+沒有下載任何圖：小物是程式做的低面數模型。怪物圖由外面傳進來，本模組不碰怪物真正的位置、血量、掛機。
 
 ## 測試頁
 
@@ -67,16 +84,18 @@ node tools/weather-funnel/cost.mjs
 - 每個像素最多讀 2 次雜訊＋2 次深度；只有在建築邊緣才多讀 2 次深度。
 - 程式：兩支合計 48 KB，壓縮後約 20 KB，只在有事件時才需要載。
 
-重疊面積（畫面被重畫幾次，第 1 級，`cost.mjs` 量的）：
+捲進去的東西另加：繪製 2 次（第 4 級 1 次），第 1 級約 5,400～10,700 個頂點，主程式每格約 0.08 毫秒（桌機，僅供參考）。先畫實心的、再畫漏斗、最後畫一次半透明的塵線與碎屑，所以轉到後面的真的會被塵壁蓋住。
+
+重疊面積（畫面被重畫幾次，第 1 級，含捲進去的東西，`cost.mjs` 量的）：
 
 | | 平視 遠／中／近 | 俯視 遠／中／近 |
 |---|---|---|
-| 龍捲風 | 0.45／1.07／2.05 | 1.32／1.91／**2.74** |
-| 水龍捲 | 0.27／0.55／1.28 | 0.70／1.39／2.07 |
-| 塵捲風 | 0.05／0.32／1.63 | 0.16／0.35／0.67 |
+| 龍捲風 | 0.46／1.08／2.10 | 1.22／1.82／**2.78** |
+| 水龍捲 | 0.27／0.56／1.34 | 0.73／1.41／2.10 |
+| 塵捲風 | 0.05／0.33／1.59 | 0.17／0.37／0.71 |
 | 沙塵暴牆 | 0.45／0.97／2.00 | 1.07／1.36／1.44 |
 
-最重的是龍捲風俯視貼近（2.74 次）：第 2～4 級是 2.53／2.18／1.82。真機先量這一格。測試把上限鎖在 2.8。
+最重的是龍捲風俯視貼近（2.78 次）：第 2～4 級是 2.61／2.21／1.81。為了把捲進去的東西也算在 2.8 以內，第 1 級的塵團上限從 0.6 降到 0.5。真機先量這一格。測試把上限鎖在 2.8。
 
 ## 接點（給中控）
 
@@ -101,6 +120,40 @@ const o = { event, now: serverNowMs, level, performanceMode: GraphicsSettings.pe
 - `light` `{dir, sun, sky}`、`fog` `{rgb, near, far}` 不給就用預設；給了會跟當時的時段一致。
 - WebGL 環境換新時呼叫 `lost()`，事件結束呼叫 `dispose()`。
 - `diagnostics()` 有繪製次數、粒子數、錯誤。
+
+### 2.5 捲進去的東西
+
+```js
+const debris = installDebris({ gl, glState, WebGL }), lift = createLift();
+// 畫：把漏斗包在裡面（順序是 實心 → 漏斗 → 半透明）
+debris.frame({ ...o, theme: 'meadow', groundAt: (x, z) => 地面高度, mobs: { tex, list: [{ w, h, frames: [[u0, v0, u1, v1]], fps }] } }, () => funnel.frame(o));
+// 真怪物：畫牠之前問一次，只改這一次畫的位置，畫完馬上還原
+const d = lift.lift({ id, x, z, ground, boss, owner, hitAt }, serverNowMs, event); // null＝不用動；否則 { x, y, z, roll, squash }
+```
+
+- `event.id` 要給：同一個 id、同一刻，每個人看到同樣的東西在同樣的地方。
+- `mobs` 沒給或是空的＝這張圖沒有怪物，改捲大件小物。`list` 的順序要固定（例如照怪物編號排），不然每個人看到的種類會不同。
+- `lift` 給場上真的怪物：靠近的被捲走一圈再平順放回原位；頭目（`boss`）、有主人（`owner`）、剛被打（`hitAt`，伺服器毫秒）不捲，捲到一半被打半秒內放回。換地圖或事件結束呼叫 `lift.clear()`。
+- 海面上 `ground` 與 `groundAt` 都給**水面**高度，不是海底。
+- 預報期先呼叫 `debris.prepare(theme, kind)`。
+
+### 2.6 天色壓暗與雲底高度（一定要接）
+
+漏斗頂端畫了一片旋轉的低雲底，晴天時會像一塊雲孤零零掛在藍天裡，所以事件期間天空要一起變陰：
+
+```js
+const storm = funnelSky(event, serverNowMs); // { dark, base }；沒有事件、塵捲風＝null（天空不變）
+env.weather = stormWeather(env.weather, storm); // 雲量加到陰天、太陽剩四成；雨雪霧風不動
+```
+
+| 參數 | 意思 | 要改的話 |
+|---|---|---|
+| `dark` | 天色壓暗幾成（0～1），前一成時間慢慢暗、最後一成多慢慢亮回來。龍捲風最暗 1、水龍捲 0.75 | `event.dark` |
+| `base` | 雲底的絕對高度，就是漏斗頂端。預設離地 46 格（水龍捲 44）×大小 | `event.base`（離地幾格） |
+
+- `stormWeather` 之後照原本的路走：`skyLookOf` 會自己換成陰天照片，地面光、影子一起變暗。`light` 也要用變暗後的，漏斗才不會比天空亮。
+- 天空照片換張要 6 秒，預報期就先開始套。
+- 改 `event.base` 會連東西飛多高一起改，所以要放在事件裡推給所有人，不要各自算。
 
 ### 3. 深度（邊緣柔化）
 
@@ -136,8 +189,8 @@ const air = dustAir(event, serverNowMs, [x, z]); // 沒有沙塵暴＝null
 
 工作單規定只新增檔案，所以這兩份既有清單沒動：
 
-1. `tests/ops/dashboard-file-inventory.json` 加 `odin-gfx-funnel.mjs`、`odin-gfx-dustwall.mjs`，`kind` 都是「前端需要」。**在加之前，`dashboard-static-boundary.test.ts` 的「classifies every dashboard file」會紅。**
-2. `scripts/dashboard-static-files.json` 加同樣兩支，再執行：
+1. `tests/ops/dashboard-file-inventory.json` 加 `odin-gfx-funnel.mjs`、`odin-gfx-funnel-debris.mjs`、`odin-gfx-dustwall.mjs`，`kind` 都是「前端需要」。**在加之前，`dashboard-static-boundary.test.ts` 的「classifies every dashboard file」會紅。**
+2. `scripts/dashboard-static-files.json` 加同樣三支，再執行：
 
 ```bash
 node scripts/generate-dashboard-static-files.mjs --write

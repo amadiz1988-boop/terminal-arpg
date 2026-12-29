@@ -1018,6 +1018,7 @@
     "odin-rain-audio.mjs",
     "odin-gfx-dustwall.mjs",
     "odin-gfx-funnel.mjs",
+    "odin-gfx-funnel-debris.mjs",
     "odin-sky-wonders-glsl.mjs",
     "odin-sky-wonders.mjs",
     "odin-weather-live.mjs",
