@@ -3939,10 +3939,11 @@ function selectTownWorldMap(mapId, scene = null) { // scene：飛到氣象現場
   if (supplyTravelRefused(mapId)) { showWorldMapNotice(globalThis.SupplyTravelGuard.SUPPLY_TRAVEL_BLOCKED_TEXT); return; }
   const trigger = document.activeElement;
   const confirm = $('#worldMapConfirm');
-  $('#worldMapConfirmTitle').textContent = scene?.title ?? `前往${town.name ?? town.map}？抵達後回城待機。`;
-  $('#worldMapConfirmCost').textContent = scene?.note ?? '傳送費用：免費';
+  $('#worldMapConfirmTitle').textContent = `前往${town.name ?? town.map}？抵達後回城待機。`;
+  $('#worldMapConfirmCost').textContent = '傳送費用：免費';
   const submit = $('#worldMapConfirmSubmit');
-  submit.textContent = scene?.submit ?? '前往城鎮';
+  submit.textContent = '前往城鎮';
+  if (scene) { $('#worldMapConfirmTitle').textContent = scene.title; $('#worldMapConfirmCost').textContent = scene.note; submit.textContent = scene.submit; }
   submit.disabled = false;
   prepareWorldMapTravelFilm('high');
   confirm.classList.remove('hidden');
@@ -3961,7 +3962,8 @@ function selectTownWorldMap(mapId, scene = null) { // scene：飛到氣象現場
       const posted = api('/api/world-map-teleport', {
         method: 'POST', command: true, signal: travelSignal, isCurrent: scope.isCurrent,
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({mapId, requestId: commandId, commandId, ...(scene && {weatherEvent: scene.event})}),
+        body: JSON.stringify({mapId, requestId: commandId, commandId}),
+        ...(scene && {body: JSON.stringify({mapId, requestId: commandId, commandId, weatherEvent: scene.event})}),
       }).then(result => {
         if (scope.isCurrent() && !travelSignal.aborted) deliverAppCommand(result, commandId, charId);
         return result;
