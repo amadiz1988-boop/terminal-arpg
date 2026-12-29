@@ -398,6 +398,7 @@ const browserFiles = [
   "odin-gfx-prints.mjs",
   "odin-gfx-rain-old.mjs",
   "odin-gfx-rain.mjs",
+  "odin-gfx-seafog-touch.mjs",
   "odin-gfx-seafog.mjs",
   "odin-gfx-sky.mjs",
   "odin-gfx-smoke.mjs",
