@@ -98,10 +98,10 @@ await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.ro
     await page.locator('#game:not(.hidden)').waitFor(); await page.waitForFunction(() => window.getServiceEntryIdentity?.() === 9);
     const tap = selector => page.evaluate(s => { const node = document.querySelector(s); if (!node) throw Error('NO_NODE ' + s); node.click(); }, selector);
     const bar = tab => tap(`#game .tabs > button[data-tab="${tab}"]`), card = service => tap(`.world-tree-portal [data-world-tree-service="${service}"]`);
-    const opened = service => page.waitForFunction(id => document.querySelector(`#${id}.active button[aria-label="關閉"]`)?.getClientRects().length > 0
+    const opened = service => page.waitForFunction(id => document.querySelector(`#${id}.active button[aria-label="關閉"]:not(:disabled)`)?.getClientRects().length > 0
       && !document.querySelector(`#${id} [inert]`), service).catch(async () => { throw Error(`${service} did not open: ` + await page.evaluate(id => { const p = document.querySelector("#" + id); return p.className + " " + (p.dataset.serviceState ?? "") + " " + p.innerHTML.slice(0, 600); }, service)); });
     const cross = (service, extra = '') => page.evaluate(([id, extra]) => { // a finger on the X: what is really on top there gets the tap
-      const r = document.querySelector(`#${id}.active button[aria-label="關閉"]${extra}`).getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2), hit = top?.closest('button');
+      const r = document.querySelector(`#${id}.active button[aria-label="關閉"]:not(:disabled)${extra}`).getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2), hit = top?.closest('button');
       if (hit?.getAttribute('aria-label') !== '關閉') throw Error(`X_COVERED ${id} by ${top?.id || top?.className || top?.tagName} at ${Math.round(r.x)},${Math.round(r.y)}`); hit.click(); }, [service, extra]);
     const atHome = async why => {
       await page.waitForFunction(() => document.querySelector('#quests')?.classList.contains('active'), null, {timeout: 5000}).catch(async () => { throw Error(`${why}: not the World Tree page but ${await page.evaluate(() => [...document.querySelectorAll('.panel.active')].map(p => `${p.id} ${p.dataset.serviceState ?? ''} ${p.innerText.slice(0, 60)}`).join('|'))}`); });
@@ -231,7 +231,7 @@ await context.route('**/api/auction/snapshot*', json(AUCTION)); await context.ro
       if (drops === 4) await page.waitForTimeout(10500); // state-delta.js: a seventh drop without ten quiet seconds between logs out
       for (const res of [...fixture.viewers]) res.destroy(); drops++;
       await locked(true); await locked(false); assert.equal(await back, true, `${service}: told that the connection is back`);
-      await opened(service); assert.equal(await page.evaluate(id => document.querySelectorAll(`#${id} .svc`).length, service), 1, `${service}: one frame after a reconnect`);
+      await opened(service); assert.equal(await page.evaluate(id => document.querySelectorAll(`#${id} .svc:not([hidden])`).length, service), 1, `${service}: one frame after a reconnect`);
       await cross(service); await atHome(`${service} 斷線接回後 ×`);
     }
     assert.equal(sent.filter(line => line.endsWith('/api/state-stream')).length, streams + drops, 'one new connection for each drop');
