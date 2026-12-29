@@ -21,11 +21,13 @@ export function createSights({ data, book = null, ships, away, decks = {}, spots
   const mood = id => book?.moods?.[id] ?? MOOD_NAMES[hash32('mood', id) % MOOD_NAMES.length];
   const keep = (map, key, make, most = 6) => { if (map.has(key)) return map.get(key); const v = make(); map.set(key, v); if (map.size > most) map.delete(map.keys().next().value); return v; };
 
-  // ---- 誰搭這一班：整趟都在外出的人裡抽，先抽有這種船的台詞的。單數班次讓開前後兩班的人，海船讓開同一時間的飛空艇，所以沒有人剛下船又上船，也不會同時在兩艘船上
+  // ---- 誰搭這一班：整趟都在外出的人裡抽，先抽有這種船的台詞的，沒有人剛下船又上船，也不會同時在兩艘船上。
+  // 外出的人不多，所以海船先挑：從有人看船的港口開走的那一班帶一位，飛空艇再從剩下的人裡抽；飛空艇單數班次讓開前後兩班的人
   const spare = f => data.riders.map(r => r.id).filter(id => [f.openAt - EARLY, f.departAt, f.arriveAt + LATE].every(t => away(id, t)));
   const crew = f => keep(crews, f.id, () => {
-    const n = number(f), even = n % 2 === 0, near = even ? [] : [n - 1, n + 1].map(k => ships.flight(f.kind, k, ships.epoch)), other = f.kind === 'ship' ? [-1, 0, 1, 2].map(k => ships.flight('air', number(ships.flightAt('air', f.openAt, ships.epoch)) + k, ships.epoch)) : [];
-    const taken = new Set([...near, ...other].flatMap(crew)), fit = id => (book?.kinds?.[id] ? (book.kinds[id] === f.kind ? 0 : 2) : 1); const free = spare(f).filter(id => !taken.has(id)); return draw(f.id, free, even || f.kind === 'ship' ? Math.max(2, Math.min(SIGHT.riders[0], Math.ceil(free.length / 2))) : SIGHT.riders[0] + hash32('many', f.id) % (SIGHT.riders[1] - SIGHT.riders[0] + 1), fit);
+    const n = number(f), sea = f.kind === 'ship', even = n % 2 === 0, side = [n - 1, n + 1].map(k => ships.flight(f.kind, k, ships.epoch)); if (sea && !data.maps[f.from]) return [];
+    const m = sea ? 0 : number(ships.flightAt('ship', f.openAt, ships.epoch)), other = sea ? [] : [m - 1, m, m + 1, m + 2].map(k => ships.flight('ship', k, ships.epoch)).filter(g => g.openAt - EARLY < f.arriveAt + LATE && f.openAt - EARLY < g.arriveAt + LATE), taken = new Set([...sea || even ? [] : side, ...other].flatMap(crew));
+    const free = spare(f).filter(id => !taken.has(id)); return draw(f.id, free, sea ? 1 : even ? Math.max(2, Math.min(SIGHT.riders[0], Math.ceil(free.length / 2))) : SIGHT.riders[0] + hash32('many', f.id) % (SIGHT.riders[1] - SIGHT.riders[0] + 1), id => (book?.kinds?.[id] ? (book.kinds[id] === f.kind ? 0 : 2) : 1));
   }, 60);
   const people = f => crew(f).map(id => ({ id, c: riders.get(id), mood: mood(id) }));
   const around = (kind, ms) => { const n = number(ships.flightAt(kind, ms, ships.epoch)); return [n - 1, n, n + 1].map(k => ships.flight(kind, k, ships.epoch)); };

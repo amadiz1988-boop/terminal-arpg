@@ -27,7 +27,7 @@ const rails = cells.flatMap(({ x, y }) => (x === 10 ? [{ x, y, d: 2, open: true 
 const moods = Object.fromEntries(data.riders.map((r, k) => [r.id, ['緊張', '暈', '新奇', '老手'][k % 4]])), say = Object.fromEntries(data.riders.map(r => [r.id, [{ n: 'a', on: '航行中', by: 'ask', if: '次=1', t: '假台詞一' }, { n: 'b', on: '航行中', by: 'ask', if: '次>=2', t: '假台詞二' }, { n: 'c', on: '登船', by: 'me', t: '假的自言自語' }]])), book = { moods, say, kinds: {} };
 const make = (more = {}) => createSights({ data, book, ships, away: travel.away, decks: { deck: 'air' }, spots: () => ({ cells, rails, from: FROM }), ...more });
 const N0 = Math.floor((Date.UTC(2026, 11, 30) - GAME_EPOCH) / EVERY / 2) * 2, flights = (kind, n, from = N0) => Array.from({ length: n }, (_, k) => flight(kind, from + k, GAME_EPOCH));
-const crewed = make(), busyFlight = flights('air', 60).find(f => bump(f) && crewed.crew(f).length === 3); // 有亂流、有三個人的一班
+const crewed = make(), busyFlight = flights('air', 60).find(f => bump(f) && crewed.crew(f).length === 2); // 有亂流、有兩個人的一班
 // 一座城（或甲板）從 a 到 b 每 step 毫秒走一遍；each(誰, 樣子, 時刻, 狀態)
 function play(town, a, b, step, each) { for (let t = a; t < b; t += step) for (const lap of town.agents) { const g = town.now(lap, t), o = {}; if (g) town.where(g, t, o); each(lap.p, g && o.on ? o : null, t, g?.sight ? town.state(g, t) : null); } }
 
@@ -40,6 +40,7 @@ test('★同一個人不會同時在兩艘船上，也不會剛下船又上下�
   const s = make(), all = [...flights('air', 200), ...flights('ship', 200)], rows = all.map(f => [f, s.crew(f)]); let some = 0;
   for (const [f, ids] of rows) { some += ids.length; for (const id of ids) { assert.ok(travel.away(id, f.openAt) && travel.away(id, f.arriveAt)); assert.equal(s.aboard(id, f.departAt), true); for (const [g, other] of rows) if (g !== f && g.openAt < f.arriveAt + 1000 && f.openAt < g.arriveAt + 1000) assert.ok(!other.includes(id), `${id} ${f.id} ${g.id}`); } }
   assert.ok(some > 300);
+  assert.ok(flights('ship', 100).every(f => s.crew(f).length === (f.from === 'alberta' ? 1 : 0)), '有人看船的港口，每班都有一位旅行者上船');
 });
 test('★甲板上不傻站：兩分鐘內每個人至少換三種行動；同一刻很少兩個人做同一件；換地方至少走 6 格、不回剛站過的地方', () => {
   const s = make(), town = s.town('deck', null, on); let few = 0, all = 0, same = 0, both = 0;
@@ -54,7 +55,7 @@ test('★甲板上不傻站：兩分鐘內每個人至少換三種行動；同�
 test('★亂流：空地上的人滑半步、歪一下，趕去扶欄杆；抓著欄杆的人只晃一點；不瞬移，過了才站直', () => {
   const s = make(), town = s.town('deck', null, on), f = busyFlight, b = bump(f), at = x => f.departAt + x * 1000, tilt = new Map(), held = new Set(), was = new Map();
   play(town, at(b.from - 2), at(b.to + 6), 20, (p, o, t, st) => { if (!o || st?.f !== undefined && st.f.id !== f.id) return; const w = was.get(p); if (w) assert.ok(Math.hypot(w.x - o.x, w.y - o.y) < 0.14, `一格畫面跳了 ${Math.hypot(w.x - o.x, w.y - o.y)}`); was.set(p, { x: o.x, y: o.y }); tilt.set(p, Math.max(tilt.get(p) ?? 0, Math.abs(o.tilt))); assert.ok(on(Math.round(o.x), Math.round(o.y))); if (t > at(b.to) && t < at(b.to + 4)) { const x = Math.round(o.x), y = Math.round(o.y); if (x <= 11 || x >= 38 || y <= 11 || y >= 30) held.add(p); } });
-  assert.equal(tilt.size, 3); for (const v of tilt.values()) assert.ok(v > 3 && v < 16); assert.equal(held.size, 3);
+  assert.equal(tilt.size, 2); for (const v of tilt.values()) assert.ok(v > 3 && v < 16); assert.equal(held.size, 2);
   play(town, at(b.to + 4), at(b.to + 20), 500, (p, o) => { if (o) assert.equal(o.tilt, 0); });
   const J = b.jolts, free = Math.max(...Array.from({ length: 90 }, (_, k) => Math.abs(lurch(J, 1, 115.4 + k / 50, true)?.x ?? 0))), grip = Math.max(...Array.from({ length: 90 }, (_, k) => Math.abs(lurch(J, 1, 115.4 + k / 50, false)?.x ?? 0))); assert.ok(free > 0.35 && grip < 0.1);
 });

@@ -68,15 +68,15 @@ export function createCrowd(area, salt) {
   function stand(p, t0, t1, d, looks = []) { p.segs.push({ k: 0, t0, t1, x: p.pos[0], y: p.pos[1], d, was: p.d, looks }); p.d = looks.at(-1) ?? d; }
   function go(p, t0, to, opt) { const P = ways.corners(p.pos, to), line = P && ways.smooth(P); if (!line) return t0; const w = walk(p.c, line, t0, opt); p.segs.push(w); p.pos = [...to]; p.d = line.turns.at(-1); return w.t1; }
   const takes = (p, to) => { const n = ways.cost(p.pos, to); return Number.isFinite(n) ? lasts(n, p.c.ms) : Infinity; };
-  function pick(p, act, t, most) { // 去哪一格：夠遠、沒站過、沒有人
+  function pick(p, act, t, most, reach = 11) { // 去哪一格：夠遠、沒站過、沒有人
     const kind = ACTS[act].at, r = (...k) => hash32('spot', salt, p.id, p.n, ...k);
     if (kind === 'pal') { // 找一個還會站在那裡夠久的人
       const L = all.filter(q => q !== p).flatMap(q => q.acts.filter(a => a.at !== 'pal' && a.x !== undefined && !a.pal && a.t0 < t && a.t1 - t > 9000 && ways.cost(p.pos, [a.x, a.y]) >= SIGHT.hop && takes(p, [a.x, a.y]) < Math.min(most, a.t1 - t - 9000)).map(a => [q, a])); if (!L.length) return null;
       const [q, a] = L[r('pal') % L.length], S = STEP.map(([i, j]) => [a.x + i * 2, a.y + j * 2]).filter(([x, y]) => ways.ok(x, y) && ways.ok((x + a.x) / 2, (y + a.y) / 2) && far(x, y, ...area.from) > 2.5 && clear(p, x, y, t, t + 60000, a)); if (!S.length) return null;
       const [x, y] = S[r('side') % S.length]; return { x, y, d: heading(a.x - x, a.y - y), pal: a, who: q };
     }
-    const L = area[kind], n = L.length; for (let k = 0, i = r(act) % Math.max(1, n); k < n; k++, i = (i + 7) % n) { // 7 和常見的格數互質就會走遍；沒走遍也只是少看幾格
-      const s = L[i], cost = Math.max(Math.abs(s.x - p.pos[0]), Math.abs(s.y - p.pos[1])); if (cost < SIGHT.hop || cost > 11 || p.was.some(([x, y]) => far(x, y, s.x, s.y) < 4) || !clear(p, s.x, s.y, t, t + 60000) || takes(p, [s.x, s.y]) > most) continue;
+    const L = area[kind], n = L.length, jump = [7, 5, 3].find(v => n % v) ?? 1; for (let k = 0, i = r(act) % Math.max(1, n); k < n; k++, i = (i + jump) % n) { // 跳著看，整圈都會看到
+      const s = L[i], cost = Math.max(Math.abs(s.x - p.pos[0]), Math.abs(s.y - p.pos[1])); if (cost < SIGHT.hop || cost > reach || p.was.some(([x, y]) => far(x, y, s.x, s.y) < 4) || !clear(p, s.x, s.y, t, t + 60000) || takes(p, [s.x, s.y]) > most) continue;
       return s;
     }
     return null;
@@ -97,7 +97,7 @@ export function createCrowd(area, salt) {
       const last = p.acts.slice(-2).map(a => a.act); let done = false;
       for (const strict of [true, false]) { for (let k = hash32('chat', salt, p.id, p.n) % 2 ? -1 : 0; k < mine.length && !done; k++) { // 一半的機會先看看有沒有人可以聊
         const act = k < 0 ? '聊' : mine[(p.cycle + k) % mine.length], most = end - t - 9000; if (last.includes(act) || most < 3000) continue;
-        const s = pick(p, act, t, most); if (!s) continue; const at = t + takes(p, [s.x, s.y]); let to = at + SIGHT.act[0] + hash32('long', salt, p.id, p.n) % (SIGHT.act[1] - SIGHT.act[0]); if (s.pal) to = Math.min(to, s.pal.t1 - 300); if (end - to < 16000) to = end; if (s.pal && to > s.pal.t1) continue; if (strict && busy(p, act, at, to)) continue;
+        const s = pick(p, act, t, most, strict ? 11 : 18); if (!s) continue; const at = t + takes(p, [s.x, s.y]); let to = at + SIGHT.act[0] + hash32('long', salt, p.id, p.n) % (SIGHT.act[1] - SIGHT.act[0]); if (s.pal) to = Math.min(to, s.pal.t1 - 300); if (end - to < 16000) to = end; if (s.pal && to > s.pal.t1) continue; if (strict && busy(p, act, at, to)) continue;
         const from = [...p.pos], arrive = go(p, t, [s.x, s.y]); if (arrive === t) continue; p.was = [from, ...p.was].slice(0, 2); add(p, act, arrive, to, s); t = to; p.cycle++; done = true;
       } if (done) break; }
       if (done) continue;
