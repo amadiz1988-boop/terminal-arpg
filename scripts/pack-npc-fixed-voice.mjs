@@ -10,21 +10,20 @@ if (!indexDir || !voiceFile || !output) throw new Error('Usage: node scripts/pac
 const source = resolve(indexDir);
 const stage = resolve(output);
 const audio = join(stage, 'public', 'ro', 'audio', 'npc-fixed');
-const manifest = join(stage, 'runtime', 'npc-chat');
+const manifest = join(stage, '.local', 'ro-stack', 'npc-chat');
 const json = async path => JSON.parse(await readFile(path, 'utf8'));
 const { jobs } = await json(join(source, '索引.json'));
 const voices = await json(voiceFile);
 const clips = [];
 const missing = [];
-const written = new Set();
+const written = new Map();
 const timingJobs = new Set();
-let timings = 0;
+let timings = 0, stale = 0;
 await mkdir(audio, { recursive: true });
 await mkdir(manifest, { recursive: true });
 for (const { npc_id, text, reference_id, file } of jobs) {
-  if (!Object.hasOwn(voices, npc_id) || voices[npc_id] !== reference_id || !/^[a-f0-9]{32}$/.test(reference_id)) {
-    throw new Error('NPC voice mapping mismatch: ' + npc_id);
-  }
+  if (!/^[a-f0-9]{32}$/.test(reference_id)) throw new Error('Invalid NPC voice: ' + npc_id);
+  if (!Object.hasOwn(voices, npc_id) || voices[npc_id] !== reference_id) { stale++; continue; } // 換了聲音或停用：舊的不播
   if (typeof text !== 'string' || !/[^\p{P}\s]/u.test(text)) continue;
   const path = resolve(source, file);
   const rel = relative(source, path);
@@ -35,16 +34,16 @@ for (const { npc_id, text, reference_id, file } of jobs) {
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   if (!written.has(sha256)) {
     await writeFile(join(audio, sha256 + '.ogg'), bytes);
-    written.add(sha256);
+    written.set(sha256, bytes.length);
   }
-  let starts;
+  let starts, from;
   try {
     const sidecar = await json(path + '.timing.json');
     if (sidecar.sha256 === sha256 && sidecar.text === text && sidecar.reference_id === reference_id &&
-        validCaptionStarts(text, sidecar.starts)) starts = sidecar.starts;
+        validCaptionStarts(text, sidecar.starts)) { starts = sidecar.starts; from = sidecar.source ?? 'fish'; }
   } catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error; }
   const clip = { npc_id, text, reference_id, sha256 };
-  if (starts) { clip.captionStarts = starts; clip.captionSource = 'fish'; timings++; }
+  if (starts) { clip.captionStarts = starts; clip.captionSource = from; timings++; }
   clips.push(clip);
   if (!starts && ffmpeg) {
     const job = decodeCaptionPcm(ffmpeg, bytes).then(pcm => {
@@ -59,7 +58,13 @@ for (const { npc_id, text, reference_id, file } of jobs) {
 }
 await Promise.all(timingJobs);
 const temp = join(manifest, 'fixed-voice.json.tmp');
-await writeFile(temp, JSON.stringify({ voices, clips }) + '\n');
+const index = JSON.stringify({ voices, clips }) + '\n';
+await writeFile(temp, index);
 await rename(temp, join(manifest, 'fixed-voice.json'));
 await writeFile(join(stage, 'missing-clips.json'), JSON.stringify(missing) + '\n');
-console.log(JSON.stringify({ missing: missing.length, indexed: jobs.length, staged: clips.length, files: written.size, timings }));
+// deploy-211/npc-voice-release.mjs 的核對清單
+const inventory = JSON.stringify({ audio_files: written.size, caption_lines: clips.length, audio_bytes: [...written.values()].reduce((a, b) => a + b, 0),
+  private_caption_index: { bytes: Buffer.byteLength(index), sha256: createHash('sha256').update(index).digest('hex') },
+  audio_manifest: Object.fromEntries([...written].toSorted().map(([sha256, bytes]) => [`public/ro/audio/npc-fixed/${sha256}.ogg`, { bytes, sha256 }])) }, null, 1) + '\n';
+await writeFile(join(stage, 'inventory.json'), inventory);
+console.log(JSON.stringify({ missing: missing.length, stale, indexed: jobs.length, staged: clips.length, files: written.size, timings, inventory: createHash('sha256').update(inventory).digest('hex') }));
