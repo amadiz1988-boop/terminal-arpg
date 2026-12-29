@@ -9,20 +9,21 @@ const LISTED = new Set(['MERCHANT', 'REFINE', 'KAFRA', 'CARD_SYNTHESIS']); // a 
 async function picture(kind) {
   const [{nextOf}, {kafraManifest}] = await Promise.all([import('./service-next.mjs'), import('./kafra-surface.mjs')]);
   const next = nextOf(kind.toLowerCase(), kind === 'KAFRA' ? {kafraManifest: await kafraManifest()} : {});
-  if (next?.poster) new Image().src = next.poster;
+  if (next?.poster) await new Promise(done => { const image = new Image(); image.onload = image.onerror = done; image.src = next.poster; });
 }
 export function serviceAhead(kind, charId, program = () => null) {
   const rev = () => commandResults()?.live?.(charId)?.rev;
   let ready = false, asked = false, askedRev;
   dropAhead();
   const loaded = Promise.resolve().then(program).catch(() => {}); // the page asks again and reports it
-  void picture(kind).catch(() => {});
+  const shown = picture(kind).catch(() => {});
   return {
+    files: Promise.all([loaded, shown]), // the 3D World Tree starts after them (app.js roWorldTreeAhead)
     pending: () => (ready ? 0 : 1),
     arrived() {
       if (asked) return;
       asked = true; askedRev = rev();
-      const list = LISTED.has(kind) ? readAhead(stateFetch, serviceSnapshotPath(kind), {credentials: 'same-origin', cache: 'no-store'}) : null;
+      const list = LISTED.has(kind) ? readAhead(stateFetch, serviceSnapshotPath(kind), {credentials: 'same-origin', cache: 'no-store', priority: 'high'}) : null;
       void Promise.all([loaded, list]).then(() => { ready = true; });
     },
     // The page opens now: a list from before the character's last pushed change is not shown, the page reads its own.
