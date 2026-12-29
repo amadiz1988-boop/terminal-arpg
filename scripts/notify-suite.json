@@ -986,6 +986,8 @@
     "scripts/test-g211-trade-list-browser.mjs",
     "scripts/test-g211-tt-base-ref.mjs",
     "scripts/test-g211-tw-mob-sound.mjs",
+    "scripts/test-g211-weather-drift.mjs",
+    "scripts/test-g211-weather-drift-browser.mjs",
     "scripts/test-g211-viewer-limit.mjs",
     "scripts/test-g211-w-look.mjs",
     "scripts/test-g211-w6a-state-apply.mjs",

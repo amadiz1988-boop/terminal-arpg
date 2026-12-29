@@ -1000,6 +1000,8 @@
     "odin-gfx-look.mjs",
     "odin-gfx-world.mjs",
     "odin-gfx-world-glsl.mjs",
+    "odin-gfx-drift.mjs",
+    "odin-weather-drift.mjs",
     "odin-gfx-smoke.mjs",
     "odin-gfx-thunder.mjs",
     "odin-gfx-weather.mjs",
