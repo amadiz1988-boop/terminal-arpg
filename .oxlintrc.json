@@ -139,6 +139,7 @@
         "layerAnchorOffset": "readonly",
         "layoutDamageFloatPreview": "readonly",
         "loadRanking": "readonly",
+        "loadSkillTrees": "readonly",
         "loadSocialOnce": "readonly",
         "localize": "readonly",
         "localizedItemDisplayName": "readonly",
@@ -582,6 +583,29 @@
     },
     {
       "files": [
+        "ops/ro-stack/dashboard/player-skills.js"
+      ],
+      "globals": {
+        "$": "readonly",
+        "canRequestSkillPoint": "readonly",
+        "closeSkillDetail": "readonly",
+        "fillSkillDetail": "readonly",
+        "lastSkillTreeSignature": "writable",
+        "lastState": "readonly",
+        "readClassicAsset": "readonly",
+        "shownSkill": "writable",
+        "skillFull": "readonly",
+        "skillLayoutSections": "readonly",
+        "skillResourceState": "readonly",
+        "skillTextWhole": "writable",
+        "skillTreeData": "writable",
+        "skillTreeLayouts": "writable",
+        "skillsComplete": "readonly",
+        "unmetSkills": "readonly"
+      }
+    },
+    {
+      "files": [
         "ops/ro-stack/dashboard/player-tables.js"
       ],
       "globals": {
@@ -638,6 +662,7 @@
         "ops/ro-stack/dashboard/player-minimap.js",
         "ops/ro-stack/dashboard/player-rainbow-bridge.js",
         "ops/ro-stack/dashboard/player-character.js",
+        "ops/ro-stack/dashboard/player-skills.js",
         "ops/ro-stack/dashboard/app.js"
       ],
       "rules": {

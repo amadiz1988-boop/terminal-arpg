@@ -553,6 +553,7 @@ const browserFiles = [
   "player-rainbow-bridge.js",
   "player-ranking.js",
   "player-showcase.js",
+  "player-skills.js",
   "player-tables.js",
   "player-telemetry.js",
   "player-web-observability.js",

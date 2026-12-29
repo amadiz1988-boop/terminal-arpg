@@ -1164,6 +1164,10 @@
     "kind": "前端需要"
   },
   {
+    "path": "player-skills.js",
+    "kind": "前端需要"
+  },
+  {
     "path": "player-tables.js",
     "kind": "前端需要"
   },

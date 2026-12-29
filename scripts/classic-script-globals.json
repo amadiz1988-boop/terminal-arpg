@@ -2291,7 +2291,7 @@
       "name": "renderSkillTree",
       "files": ["ops/ro-stack/dashboard/player-character.js"],
       "mode": "readonly",
-      "definedIn": "ops/ro-stack/dashboard/app.js"
+      "definedIn": "ops/ro-stack/dashboard/player-skills.js"
     },
     {
       "name": "markExperienceResponse",
@@ -2508,6 +2508,108 @@
       "files": ["ops/ro-stack/dashboard/app.js"],
       "mode": "readonly",
       "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "skillResourceState",
+      "files": ["ops/ro-stack/dashboard/player-skills.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "$",
+      "files": ["ops/ro-stack/dashboard/player-skills.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "shownSkill",
+      "files": ["ops/ro-stack/dashboard/player-skills.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "lastSkillTreeSignature",
+      "files": ["ops/ro-stack/dashboard/player-skills.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "skillLayoutSections",
+      "files": ["ops/ro-stack/dashboard/player-skills.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "skillTreeLayouts",
+      "files": ["ops/ro-stack/dashboard/player-skills.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "unmetSkills",
+      "files": ["ops/ro-stack/dashboard/player-skills.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "closeSkillDetail",
+      "files": ["ops/ro-stack/dashboard/player-skills.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "skillTextWhole",
+      "files": ["ops/ro-stack/dashboard/player-skills.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "lastState",
+      "files": ["ops/ro-stack/dashboard/player-skills.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "skillFull",
+      "files": ["ops/ro-stack/dashboard/player-skills.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "skillsComplete",
+      "files": ["ops/ro-stack/dashboard/player-skills.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "readClassicAsset",
+      "files": ["ops/ro-stack/dashboard/player-skills.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "skillTreeData",
+      "files": ["ops/ro-stack/dashboard/player-skills.js"],
+      "mode": "writable",
+      "definedIn": "ops/ro-stack/dashboard/app.js"
+    },
+    {
+      "name": "canRequestSkillPoint",
+      "files": ["ops/ro-stack/dashboard/player-skills.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "fillSkillDetail",
+      "files": ["ops/ro-stack/dashboard/player-skills.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-character.js"
+    },
+    {
+      "name": "loadSkillTrees",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-skills.js"
     }
   ]
 }
