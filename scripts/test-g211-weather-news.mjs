@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import test, { after, before } from 'node:test';
 import * as E from '../ops/ro-stack/dashboard/odin-weather-events.mjs';
 import { LINES, shownText } from '../ops/ro-stack/dashboard/odin-weather-spots.mjs';
-import { charsAt, timingFits, variantOf, weatherSetting } from '../ops/ro-stack/dashboard/odin-weather-news.mjs';
+import { charsAt, flightText, timingFits, variantOf, voiceFor, weatherSetting } from '../ops/ro-stack/dashboard/odin-weather-news.mjs';
 import { createDashboardFixture } from './lib/dashboard-browser-fixture.mjs';
 import { PUSH_A, openPage } from './lib/top-bar-browser-checks.mjs';
 
@@ -24,12 +24,12 @@ let fixture; before(async () => { fixture = await createDashboardFixture(); if (
 
 const sharp = browser => ({ newPage: o => browser.newPage({ ...o, deviceScaleFactor: 2 }), newContext: o => browser.newContext({ ...o, deviceScaleFactor: 2 }) }); // 給人看的截圖用兩倍解析度
 // at：伺服器時刻從哪裡開始走；missing(path)：哪些語音檔 404；tap：先點一下頁面（手機要有手勢才准播）
-async function stage(size, at, script, { missing = () => false, tap = true, setting = { on: true, index: '/weather-voice/index.json' }, before: prepare = null, hosts = false, visit = null } = {}) {
+async function stage(size, at, script, { missing = () => false, tap = true, setting = { on: true, index: '/weather-voice/index.json' }, before: prepare = null, hosts = false, visit = null, solo = null } = {}) {
   const page = await openPage(SHOTS ? sharp(fixture.browser) : fixture.browser, fixture.server, size), asked = [], all = [];
   page.on('request', r => all.push(new URL(r.url()).pathname));
   await page.route('**/weather-voice/**', route => {
     const path = new URL(route.request().url()).pathname.replace('/weather-voice/', ''); asked.push(path); if (missing(path)) return route.fulfill({ status: 404, body: '' });
-    if (path === 'index.json') return route.fulfill({ json: hosts ? { hosts: HOSTS, lines: INDEX.lines.map(l => ({ ...l, variants: l.variants.map(v => ({ voice_id: v.voice_id, audio: v.audio, ready: true, starts: Array.from({ length: [...l.text].length }, (_, i) => i * PER) })) })) } : INDEX });
+    if (path === 'index.json') return route.fulfill({ json: hosts ? { hosts: HOSTS.toReversed(), lines: INDEX.lines.map(l => ({ ...l, variants: l.variants.filter(v => solo?.text !== l.text || v.voice_id === solo.voice).map(v => ({ voice_id: v.voice_id, audio: v.audio, ready: true, starts: Array.from({ length: [...l.text].length }, (_, i) => i * PER) })) })) } : INDEX });
     if (path === 'face.svg') return route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="200"><circle cx="120" cy="110" r="88" fill="#fc9"/></svg>' });
     const text = INDEX.lines.find(l => path.includes(l.id)).text, n = [...text].length;
     return path.endsWith('.json') ? route.fulfill({ json: { text, sha256: 'x', starts: Array.from({ length: n }, (_, i) => i * PER) } }) : route.fulfill({ contentType: 'audio/wav', body: wav(n * PER) });
@@ -67,7 +67,22 @@ void test('純函式：設定預設關、索引只收自己網站；字數照時
   assert.deepEqual([undefined, {}, { on: 1 }, { on: 'true' }].map(x => weatherSetting(x).on), [false, false, false, false]); assert.deepEqual(['https://x.example/i.json', '//x/i.json', '/\\x', 'i.json', '/v/i.json'].map(index => weatherSetting({ on: true, index }).index), [null, null, null, null, '/v/i.json']);
   assert.deepEqual([-1, 0, 0.4, 0.5, 9].map(t => charsAt([0, 0.5, 0.5, 1.2], t)), [0, 1, 1, 3, 4]);
   assert.ok(timingFits({ text: '浪高', starts: [0, 0.2] }, '浪高')); for (const bad of [null, { text: '浪低', starts: [0, 1] }, { text: '浪高', starts: [0] }, { text: '浪高', starts: [1, 0] }, { text: '浪高', starts: [0, null] }]) assert.equal(timingFits(bad, '浪高'), false);
-  assert.equal(variantOf(INDEX, LINES[4].text, 3).voice_id, 'voice-3'); assert.equal(variantOf(INDEX, '沒有這句', 3), null); assert.equal(variantOf({ lines: [{ text: 'a', variants: [{ voice_id: 'v', audio: 'x', timing: 'y', ready: false }] }] }, 'a', 0), null); assert.equal(variantOf(null, 'a', 0), null);
+  assert.equal(variantOf(INDEX, LINES[4].text, 'voice-3').voice_id, 'voice-3'); assert.equal(variantOf(INDEX, '沒有這句', 'voice-3'), null); assert.equal(variantOf({ lines: [{ text: 'a', variants: [{ voice_id: 'v', audio: 'x', timing: 'y', ready: false }] }] }, 'a', 'v'), null); assert.equal(variantOf(null, 'a', 'v'), null);
+});
+void test('航班：開放時刻、起飛時刻與倒數照時鐘算；時間到了不會出現負數', () => {
+  const at = new Date(2026, 11, 30, 14, 25).getTime(), open = { step: 'open', at, ship: false };
+  assert.deepEqual(flightText(open, at - 582e3), { when: '14:25 起飛', left: '剩 9:42' }); assert.deepEqual(flightText(open, at - 581.2e3).left, '剩 9:42'); assert.equal(flightText({ ...open, step: 'last' }, at - 8e3).left, '剩 0:08');
+  assert.deepEqual(flightText({ ...open, step: 'soon', ship: true }, at - 60e3), { when: '14:25 開放登船', left: '剩 1:00' }); assert.equal(flightText(open, at + 5e3).when, '已起飛');
+  assert.deepEqual(flightText({ ...open, step: 'gone', next: '下一班 朱諾 14:50' }, at + 8e3), { when: '已起飛', left: '下一班 朱諾 14:50' });
+});
+void test('登船廣播一句只錄一位：不管輪到誰都用錄好的那位；同一則後面的句子也是他，他沒錄就只有字', () => {
+  const v = (voice_id, ready = true) => ({ voice_id, ready, audio: `${voice_id}.ogg`, starts: [0] }), said = text => ({ text, voice: true });
+  const index = { lines: [{ text: '共用', variants: ['a', 'b', 'c'].map(x => v(x)) }, { text: '登艇', variants: [v('c')] }, { text: '只有甲', variants: [v('a')] }, { text: '還沒好', variants: [v('b', false)] }] };
+  for (let host = 0; host < 7; host++) {
+    assert.equal(voiceFor(index, [said('登艇'), said('共用')], host), 'c'); assert.equal(variantOf(index, '登艇', 'c').audio, 'c.ogg'); assert.equal(variantOf(index, '只有甲', 'c'), null, '不換別人的聲音');
+    for (const first of ['共用', '還沒好', '沒有這句']) assert.equal(voiceFor(index, [{ text: '登艇', voice: false }, said(first)], host), ['a', 'b', 'c'][host % 3]);
+  }
+  assert.equal(voiceFor(null, [said('登艇')], 3), null);
 });
 void test('關著：頁面零變化、零請求；沒有事件：零下載', async () => {
   const quietAt = (() => { for (let t = FROM; ; t += MIN) if (!E.eventsAt(t, 0).current.length && E.nextNotice(t).at - t > 5 * MIN) return t; })(), n = find('tornado', 'now');
@@ -87,12 +102,29 @@ void test('直式：到時間才播、那一句對應的主播、字跟著聲音
 });
 void test('主播的臉：內嵌時間表就不抓時間檔；念的時候嘴會換、停了就閉；內容往下讓、播完還原；飛到現場那顆鈕', async () => {
   const n = find('tornado', 'now', lone), top = page => page.evaluate(() => Math.round(document.querySelector('#game > .panel.active').getBoundingClientRect().top)), mouth = page => page.evaluate(() => [...document.querySelectorAll('.wn-face b.on')].map(b => b.style.cssText.length + ':' + [...b.parentNode.children].indexOf(b)).join());
+  const who = i => (i ? (n.host + 3) % 7 : n.host); // 橫式那次：這一句只有別人錄過，臉和名字也要跟著換成他；索引裡的臉故意倒著排
   await Promise.all([TALL, WIDE].map((size, i) => stage(size, n.at, async ({ page, until, asked, bar, shot }) => {
-    await until(b => b?.id === n.id && b.playing && b.t > 0.2, '開始念'); const seen = new Set(); for (let k = 0; k < 14; k++) { seen.add(await mouth(page)); await page.waitForTimeout(60); } assert.ok(seen.size > 2, `嘴型 ${seen.size} 種`); assert.equal(asked.filter(p => p.endsWith('.timing.json')).length, 0); assert.equal(await page.textContent('.wn-name'), `主播${n.host}`);
+    await until(b => b?.id === n.id && b.playing && b.t > 0.2, '開始念'); const seen = new Set(); for (let k = 0; k < 14; k++) { seen.add(await mouth(page)); await page.waitForTimeout(60); } assert.ok(seen.size > 2, `嘴型 ${seen.size} 種`); assert.equal(asked.filter(p => p.endsWith('.timing.json')).length, 0); assert.equal(await page.textContent('.wn-name'), `主播${who(i)}`); assert.match((await bar()).sound, new RegExp(`/v${who(i) + 1}\\.wav$`), '臉、名字、聲音同一位');
     const b = await bar(), at = await top(page); assert.ok(at >= b.box.bottom, `內容 ${at} 讓到條的下緣 ${b.box.bottom}`); await shot(`talk-${i}.png`);
     await page.click('.wn-line'); assert.deepEqual([await page.textContent('.wn-go'), await page.isDisabled('.wn-go'), await page.textContent('.wn-why')], i ? ['飛到現場看', true, '等級不夠'] : ['飛到現場看', false, '']); if (!i) { await page.click('.wn-go'); assert.equal(await page.evaluate(() => window.went), n.event.id); } else await page.click('.wn-shut');
     await page.evaluate(() => news.set(null)); assert.ok(await top(page) < at, '還原'); assert.equal(await page.evaluate(() => document.querySelectorAll('.anc').length), 0);
-  }, { hosts: true, visit: { text: '飛到現場看', why: i ? '等級不夠' : null } })));
+  }, { hosts: true, solo: i ? { text: n.words.find(w => w.voice).text, voice: `voice-${who(i)}` } : null, visit: { text: '飛到現場看', why: i ? '等級不夠' : null } })));
+});
+void test('航班條：倒數自己走、不多打請求；點整條就前往登船口；去不了才展開說原因；收起後計時停', async () => {
+  const at = find('tornado', 'now', lone).at;
+  await stage(TALL, at, async ({ page, all }) => {
+    const play = (step, why) => page.evaluate(async ([ms, s, w]) => {
+      const { createWeatherNews } = await import('/odin-weather-news.mjs'), t0 = performance.now(), now = () => ms + performance.now() - t0; window.fly?.stop(); window.went = 0;
+      const one = { id: `f:${s}${w}`, moment: 'now', at: ms, host: 0, grade: 'wonder', event: { id: 'f', name: '飛空艇', placeName: '艾音布羅克', phases: { announce: ms - 1, warn: ms - 1, peak: ms, fade: ms + 6e5, clear: ms + 7e5 } }, flight: { code: 'G8-211', city: '艾音布羅克', step: s, at: ms + 6e5, next: '下一班 朱諾 14:50' }, words: [{ text: '現在開放登艇，十分鐘後起飛。請旅客前往登艇口，免費搭乘。', voice: false }] };
+      window.fly = createWeatherNews({ now, store: null, source: { now: () => [one], next: () => null }, visit: () => ({ text: '前往登艇口', why: w, go: () => { window.went++; } }) }); window.fly.set({ on: true, index: '/weather-voice/index.json' });
+    }, [at, step, why]).then(() => page.waitForFunction(() => document.querySelector('.is-flight:not([hidden]) .wn-left')?.textContent));
+    const left = () => page.textContent('.is-flight .wn-left'), full = () => page.isVisible('.is-flight .wn-full');
+    await page.evaluate(() => window.news.stop()); await play('open', null); all.length = 0; const a = await left(); assert.match(a, /^剩 (10:00|9:5\d)$/); await page.waitForFunction(x => document.querySelector('.wn-left').textContent !== x, a, { timeout: 2500 }); assert.deepEqual(all, []);
+    assert.deepEqual(await covered(page), []); await page.click('.wn-line'); assert.equal(await page.evaluate(() => window.went), 1); assert.equal(await full(), false);
+    await play('open', '角色資料還沒到，請稍候'); await page.click('.wn-line'); assert.equal(await full(), true); assert.equal(await page.evaluate(() => window.went), 0); assert.match(await page.textContent('.wn-why'), /還沒到/);
+    await play('gone', null); await page.click('.wn-line'); assert.equal(await page.evaluate(() => window.went), 0); assert.equal(await full(), false); assert.equal(await left(), '下一班 朱諾 14:50');
+    await page.evaluate(() => { window.fly.stop(); }); assert.equal(await page.locator('.weather-news').count(), 0);
+  }, { setting: null });
 });
 void test('橫式與全螢幕狩獵：不擋按鈕、小地圖；全螢幕是細條、點開看全文', async () => {
   const at = find('sandstorm', 'now', lone).at, wonder = find('meteors', 'ahead', n => lone(n) && n.words[0].voice).at, bolt = find('thunder', 'now', lone).at;
@@ -104,13 +136,13 @@ void test('橫式與全螢幕狩獵：不擋按鈕、小地圖；全螢幕是細
     }, { before: immersive })),
   ]);
 });
-void test('沒有聲音也照走：索引缺、音檔缺、不准播、靜音（零下載）、只關語音（零下載）', async () => {
+void test('沒有聲音也照走：索引缺、音檔缺、不准播、靜音、只關語音（只抓一份主播臉的索引，不抓語音）', async () => {
   const n = find('tornado', 'now', lone), walk = async ({ until, bar }) => { const a = await until(b => b && [...b.said].length >= 2, '自己走'); assert.equal(a.playing, false); await until(b => [...b.said].length > [...a.said].length + 3, '繼續走'); assert.ok(await bar()); };
   await Promise.all([
     stage(TALL, n.at, walk, { missing: p => p === 'index.json' }), stage(TALL, n.at, walk, { missing: p => p.endsWith('.wav') }), stage(TALL, n.at, walk, { missing: p => p.endsWith('.timing.json') }),
     stage(TALL, n.at, walk, { before: () => { HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException('no gesture', 'NotAllowedError')); } }),
-    stage(TALL, n.at, async s => { await walk(s); assert.deepEqual(s.asked, []); }, { before: () => { window.roAudio.set({ muted: true }); } }),
-    stage(TALL, n.at, async s => { await walk(s); assert.deepEqual(s.asked, []); await s.page.click('.wn-line'); assert.equal(await s.page.textContent('.wn-voice'), '語音：關'); assert.equal(await s.page.evaluate(() => window.roAudio.get().muted), false); }, { before: () => localStorage.setItem('g8l-weather-voice', 'off') }),
+    stage(TALL, n.at, async s => { await walk(s); assert.deepEqual(s.asked, ['index.json']); }, { before: () => { window.roAudio.set({ muted: true }); } }),
+    stage(TALL, n.at, async s => { await walk(s); assert.deepEqual(s.asked, ['index.json']); await s.page.click('.wn-line'); assert.equal(await s.page.textContent('.wn-voice'), '語音：關'); assert.equal(await s.page.evaluate(() => window.roAudio.get().muted), false); }, { before: () => localStorage.setItem('g8l-weather-voice', 'off') }),
   ]);
 });
 void test('念到一半關語音或聲音卡住：字從那裡接下去；音量跟著設定', async () => {
@@ -126,7 +158,7 @@ void test('背景不播、回來只看當下、同一則不重播；伺服器關
     stage(TALL, n.at - 1500, async ({ page, bar, until, see, asked }) => { // 先補一則（已發布）→ 切到背景 → 時間到也不播 → 回來才播
       assert.equal((await until(b => b, '上線：預告期播預告')).id, `${n.event.id}:ahead`); await see(true); assert.equal(await bar(), null); const had = asked.length; await page.waitForTimeout(2000); assert.equal(await bar(), null); assert.equal(asked.length, had); assert.equal(await page.evaluate(() => sounds.every(a => a.paused)), true); await see(false); assert.equal((await until(b => b, '回來看當下：正在發生')).id, n.id);
     }),
-    stage(TALL, quiet, async ({ page, until, see }) => { await until(b => b, '補一則'); await see(true); await page.evaluate(ms => { window.skip = ms; }, n.event.phases.peak - quiet + 4 * MIN); await see(false); const b = await until(x => x, '離開很久：說現在的狀況'); assert.equal(b.id, n.id); assert.match(b.said + b.rest, /約再持續\d+分鐘/); await see(true); await see(false); await page.waitForTimeout(800); assert.equal(await page.evaluate(() => document.querySelector('.weather-news').hidden), true, '同一則不重播'); }),
+    stage(TALL, quiet, async ({ page, until, see }) => { await until(b => b, '補一則'); await see(true); await page.evaluate(ms => { window.skip = ms; }, n.event.phases.peak - quiet + 4 * MIN); await see(false); const b = await until(x => x, '離開很久：說現在的狀況'); assert.equal(b.id, n.id); assert.match(b.said + b.rest, /正在(形成|進行|減弱)，約(再持續)?\d+分鐘/); await see(true); await see(false); await page.waitForTimeout(800); assert.equal(await page.evaluate(() => document.querySelector('.weather-news').hidden), true, '同一則不重播'); }),
     stage(TALL, n.at, async ({ page, bar, until }) => { await until(b => b?.playing, '播'); await page.evaluate(() => news.set({ on: false })); assert.equal(await bar(), null); assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('.weather-news, link[data-weather-news]').length, document.documentElement.classList.contains('weather-news-on'), sounds[0].paused, news.state().running]), [0, false, true, false]); }),
   ]);
 });

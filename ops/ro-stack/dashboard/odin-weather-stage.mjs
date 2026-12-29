@@ -7,7 +7,7 @@ import { FUNNELS, LIGHT, funnelAt, funnelSky, installFunnel, stormWeather } from
 import { createLift, installDebris } from './odin-gfx-funnel-debris.mjs';
 import { dustAir, installDustWall } from './odin-gfx-dustwall.mjs';
 import { installSeafog } from './odin-gfx-seafog.mjs';
-import { eventsAt } from './odin-weather-events.mjs';
+import { eventsAt, totalUntil } from './odin-weather-events.mjs';
 
 const MIN = 60e3, RAD = Math.PI / 180, clamp01 = x => Math.min(1, Math.max(0, x)), ease = x => { const t = clamp01(x); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
 export const FUNNEL_OF = Object.freeze({ tornado: 'tornado', waterspout: 'spout', dustdevil: 'devil' });
@@ -21,8 +21,9 @@ export const sway = (e, ms) => Math.min(ease((ms - e.phases.warn + QUIET) / QUIE
 export const eventOn = (map, ms) => eventsAt(ms, 0).current.find(e => e.map === map && LOCAL[e.kind]) ?? null;
 const lerpAt = (ms, points) => { for (let i = 1; i < points.length; i++) if (ms < points[i][0]) { const [a, u] = points[i - 1], [b, v] = points[i]; return mix(u, v, clamp01((ms - a) / (b - a))); } return 1; };
 // 漏斗與沙牆自己只認得「從 0 走到 1」：把四個階段對上去。漏斗 u＜.2 形成、＜.62 成熟、＜.85 減弱；沙牆 u＝.46 那一刻正好推到現場；海霧 u＜.36 灌入、＜.62 最濃、之後由上往下散
+const DISC = 3 * MIN, GREEN = Object.freeze([0.65 * 0.8, 0.8, 0.8]); // 龍捲風逼近時天空轉青綠、再暗兩成（同一張表第 1 項）
 const pointsOf = e => { const p = e.phases;
-  return e.kind === 'sandstorm' ? [[p.warn, 0], [p.peak, 0.36], [p.fade, 0.52], [p.clear, 1]] : e.kind === 'fog' ? [[p.warn, 0], [p.peak, 0.4], [p.fade, 0.64], [p.clear, 1]] : [[p.warn, 0], [p.peak, 0.25], [p.fade, 0.68], [p.clear, 1]];
+  return e.kind === 'sandstorm' ? [[p.warn, 0], [p.peak, 0.36], [p.fade, 0.52], [p.clear, 1]] : e.kind === 'fog' ? [[p.warn, 0], [p.peak, 0.4], [p.fade, 0.64], [p.clear, 1]] : [[p.warn, 0], ...(e.kind === 'dustdevil' ? [] : [[p.warn + DISC, 0.045]]), [p.peak, 0.25], [p.fade, 0.68], [p.clear, 1]]; // 龍捲風：頭三分鐘只有雲盤在轉，漏斗才往下伸（實錄 g211-weather-evidence/tables/龍捲風.md 第 2 項）
 };
 export const stageOf = (e, ms) => (ms < e.phases.warn || ms >= e.phases.clear ? null : lerpAt(ms, pointsOf(e)));
 // 漏斗站的地方：從觀賞點看過去的後面（海上的用 focus），往左右走、不往人身上走——在現場的玩家永遠不會被捲到。離觀賞點 FAR 格
@@ -44,7 +45,7 @@ export function shaped(e, ms, ground) { // → installFunnel／installDustWall �
 export function wonderOf(e, ms, { elev, az, night, cover, photo = null }) {
   if (!WONDERS.includes(e.kind) || !(e.intensity > 0)) return null;
   const strength = clamp01(e.intensity / e.strength), sun = skyDirection(Math.max(4, photo?.up ?? elev), az + (photo?.turn ?? 0)), moon = skyDirection(35, az + 180);
-  return { kind: e.kind, strength, time: ms / 1000, sun: e.kind === 'rainbow' ? skyDirection(Math.min(20, Math.max(6, elev)), az) : sun, moon, night, cover, toward: Math.atan2(e.x - e.view.x, e.y - e.view.y) / RAD, leaving: ms > e.phases.fade };
+  return { kind: e.kind, strength, time: ms / 1000, sun: e.kind === 'rainbow' ? skyDirection(Math.min(20, Math.max(6, elev)), az) : sun, moon, night, cover, toward: Math.atan2(e.x - e.view.x, e.y - e.view.y) / RAD, leaving: ms > (e.kind === 'eclipse' ? totalUntil(e) : e.phases.fade) };
 }
 // 到了現場鏡頭看哪裡（Legacy 的角度：yaw 度；pitch 180＝平視、小於＝抬頭，230＝原廠俯視）
 export function aimOf(e, ms, sky) {
@@ -60,11 +61,12 @@ export function tuned(env, e, ms, at = null) {
   const [kind, more] = LOCAL[e.kind], target = { ...WEATHER[kind], ...more }, weather = { ...env.weather }, dust = e.kind === 'sandstorm' ? dustAir(shaped(e, ms, 0), ms, at ?? [e.view.x, e.view.y]) : null;
   if (e.kind === 'sandstorm') { const k = dust?.amount ?? 0; target.sand *= mix(0.25, 1, k); target.fog = mix(0.1, 0.95, k); }
   for (const key of Object.keys(target)) if (typeof target[key] === 'number' && typeof weather[key] === 'number') weather[key] = mix(weather[key], target[key], q);
-  if (FUNNEL_OF[e.kind]) Object.assign(weather, stormWeather(weather, funnelSky(shaped(e, ms, 0), ms))); // 漏斗頂端是一片低雲底：天空要跟著變陰，不然像一塊雲掛在藍天裡
+  const storm = FUNNEL_OF[e.kind] ? funnelSky(shaped(e, ms, 0), ms) : null; if (storm) Object.assign(weather, stormWeather(weather, storm)); // 漏斗頂端是一片低雲底：天空要跟著變陰，不然像一塊雲掛在藍天裡
   if (q > 0.5) weather.kind = kind;
   if (kind === 'storm') { weather.wet = Math.max(weather.wet, q); weather.puddle = Math.max(weather.puddle, 0.8 * q); }
   const out = { ...env, weather, wind: gust(weather.wind, ms / 1000) }, by = (c, k) => c.map((v, i) => v * k[i]), { tod } = env;
   if (dust) { const k = dust.sun.color.map(c => c * dust.sun.dim); out.tod = { ...tod, sun: by(tod.sun, k), sky: by(tod.sky, k.map(c => mix(1, c, 0.35))) }; }
+  if (storm && e.kind === 'tornado') { const k = GREEN.map(c => mix(1, c, storm.dark)); out.tod = { ...tod, sky: by(tod.sky, k), sun: by(tod.sun, k) }; }
   const w = wonderOf(e, ms, { ...env.sun, night: tod.night, cover: Math.max(0, (weather.cloud - 0.42) / 0.5) }), L = w && wonderLight(w);
   if (L) { out.skyNight = tod.night; out.sunShown = L.sunVisible; out.tod = { ...tod, sun: by(tod.sun, L.sun), sky: by(tod.sky, L.sky), tint: by(tod.tint, L.tint), sprite: by(tod.sprite, L.sprite), night: Math.max(tod.night, L.night) }; }
   return out;

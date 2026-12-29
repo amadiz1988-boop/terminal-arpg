@@ -3,7 +3,7 @@
 // 字照 audio.currentTime 走；沒有語音（沒錄到、讀不到、不准播、靜音、關語音、卡住）就照每秒 PACE 字自己走。
 import { applySoundVolume, audioPrefs, masterGain, onAudioPrefs } from './audio-prefs.mjs';
 import { serverNow } from './odin-gfx-sky.mjs';
-import { nextNotice, noticesNow, phaseAt } from './odin-weather-events.mjs';
+import { nextNotice, noticesNow, stateText } from './odin-weather-events.mjs';
 import { shownText } from './odin-weather-spots.mjs';
 import { Anchor } from './odin-weather-talk.mjs';
 
@@ -18,10 +18,16 @@ export function charsAt(starts, t) { let lo = 0, hi = starts.length; while (lo <
 const paced = n => Array.from({ length: n }, (_, i) => i / PACE);
 // 時間表要和要念的字一個一個對得上，對不上就當沒有語音
 export const timingFits = (timing, text) => timing?.text === text && Array.isArray(timing.starts) && timing.starts.length === [...text].length && timing.starts.every((s, i, a) => Number.isFinite(s) && s >= 0 && (i === 0 || s >= a[i - 1]));
-// 索引 → 這一句、這位主播的檔。句子用全文對；主播順序＝整份索引裡第一次出現的先後，全服同一份索引就同一位
-export function variantOf(index, text, host) {
-  const lines = Array.isArray(index?.lines) ? index.lines : [], voices = [...new Set(lines.flatMap(l => (l.variants ?? []).map(v => v.voice_id)))], id = voices[host % voices.length];
-  const v = lines.find(l => l.text === text)?.variants?.find(x => x.voice_id === id); return v?.ready === true && v.audio && (v.starts || v.timing) ? v : null;
+// 一則由誰播（voice_id）：臉、名字、口型、聲音全照它。輪到的那位（順序＝整份索引裡第一次出現的先後，全服同一份索引就同一位）沒錄第一句時，直接用錄了那句的人：登船廣播一句只錄一位
+const linesOf = index => (Array.isArray(index?.lines) ? index.lines : []);
+export function voiceFor(index, words, host) {
+  const lines = linesOf(index), order = [...new Set(lines.flatMap(l => (l.variants ?? []).map(v => v.voice_id)))], turn = order[host % order.length] ?? null;
+  const own = words.filter(w => w.voice).map(w => lines.find(l => l.text === w.text)?.variants?.filter(v => v.ready === true).map(v => v.voice_id)).find(list => list?.length);
+  return !own || own.includes(turn) ? turn : own[host % own.length];
+}
+// 索引 → 這一句、這位主播的檔，句子用全文對。他沒錄＝這句只有字，不會換別人的聲音
+export function variantOf(index, text, voice) {
+  const v = linesOf(index).find(l => l.text === text)?.variants?.find(x => x.voice_id === voice); return v?.ready === true && v.audio && (v.starts || v.timing) ? v : null;
 }
 
 // 索引（build-weather-pack.mjs）：lines 一句一位一個檔；時間表寫在索引裡（starts）或另一個檔（timing）。hosts＝主播的臉。所有路徑都相對索引、只收自己網站
@@ -38,14 +44,15 @@ function createSpeaker({ fetcher, now }) {
     return index;
   }
   return {
-    async clip(from, text, host, signal) {
+    async voice(from, notice) { return voiceFor(await open(from), notice.words, notice.host); },
+    async clip(from, text, voice, signal) {
       if (!(await open(from)) || signal?.aborted) return null;
-      const v = variantOf(index, text, host); if (!v) return null;
+      const v = variantOf(index, text, voice); if (!v) return null;
       try { const timing = Array.isArray(v.starts) ? { text, starts: v.starts } : await json(at(v.timing), signal), src = at(v.audio); return timingFits(timing, text) ? { src: kept?.src === src ? kept.blob : src, path: src, starts: timing.starts, quiet: v.quiet ?? [] } : null; } catch { return null; }
     },
-    async face(from, host) { const list = (await open(from))?.hosts; try { return Array.isArray(list) && list.length ? { ...list[host % list.length], img: at(list[host % list.length].img) } : null; } catch { return null; } },
+    async face(from, voice) { try { const h = (await open(from))?.hosts?.find(x => x.voice_id === voice); return h ? { ...h, img: at(h.img) } : null; } catch { return null; } },
     async ahead(from, notice) { // 先抓下一則的聲音（圖集交給瀏覽器快取）
-      const word = notice.words.find(w => w.voice), clip = word && await this.clip(from, word.text, notice.host); if (!clip || kept?.src === clip.path) return;
+      const word = notice.words.find(w => w.voice), clip = word && await this.clip(from, word.text, await this.voice(from, notice)); if (!clip || kept?.src === clip.path) return;
       try { const r = await fetcher(clip.path); if (!r.ok) return; const blob = URL.createObjectURL(await r.blob()); drop(); kept = { src: clip.path, blob }; } catch { /* 播的時候再讀一次 */ }
     },
     drop,
@@ -53,48 +60,55 @@ function createSpeaker({ fetcher, now }) {
 }
 
 const TAGS = Object.freeze({ blue: '氣象提醒', yellow: '氣象特報', orange: '氣象警報', red: '大型警報', wonder: '天象奇觀' });
-const minutes = ms => Math.max(1, Math.round(ms / 60e3));
 // 展開後那一行：在哪裡、現在怎樣、還有多久
-export function whereText(e, ms) {
-  const p = e.phases, phase = e.show && ms >= p.warn ? 'peak' : phaseAt(e, ms), say = e.held ? '這一趟取消' : phase === 'forecast' ? `約 ${minutes(p.warn - ms)} 分後開始` : phase === 'warn' ? `正在形成，約 ${minutes(p.peak - ms)} 分後最強` : phase === 'peak' ? `進行中，約 ${minutes(p.clear - ms)} 分後結束` : phase === 'fade' ? `快結束了，剩約 ${minutes(p.clear - ms)} 分` : '已結束';
-  return `${e.placeName}・${say}`;
+export const whereText = (e, ms) => `${e.placeName}・${stateText(e, ms)}`;
+// 航班（notice.flight：{ code 班次, city 哪座城, step 'soon'|'open'|'last'|'gone', at 開放或出發的時刻, ship 海船, next 下一班那句 }）：一行字，時刻用玩家手機的時間
+const hhmm = ms => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+export function flightText(f, ms) {
+  const s = Math.max(0, Math.ceil((f.at - ms) / 1000)), left = `剩 ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, go = f.ship ? '開船' : '起飛', on = f.ship ? '登船' : '登艇';
+  if (f.step === 'gone' || (f.step !== 'soon' && s === 0)) return { when: `已${go}`, left: f.next ?? '' };
+  return { when: f.step === 'soon' ? `${hhmm(f.at)} 開放${on}` : `${hhmm(f.at)} ${go}`, left };
 }
 // visit(event) → { text, why, go } 或 null：「飛到現場看」那顆鈕（why＝不能去的原因）
 function createBar(doc, { onVoice, voiceOn, visit, now }) {
   const el = (tag, name, text) => { const n = doc.createElement(tag); if (name) n.className = name; if (text) n.textContent = text; return n; };
-  const root = el('section', 'weather-news'), box = el('span', 'wn-face'), line = el('button', 'wn-line'), head = el('span', 'wn-head'), name = el('b', 'wn-name'), tag = el('b', 'wn-tag'), view = el('span', 'wn-view'), track = el('span', 'wn-track'), said = el('span', 'wn-said'), rest = el('span', 'wn-rest'), full = el('div', 'wn-full'), where = el('p', 'wn-where'), why = el('p', 'wn-why'), foot = el('footer'), go = el('button', 'wn-go'), voice = el('button', 'wn-voice'), shut = el('button', 'wn-shut', '關閉');
+  const root = el('section', 'weather-news'), box = el('span', 'wn-face'), line = el('button', 'wn-line'), head = el('span', 'wn-head'), name = el('b', 'wn-name'), tag = el('b', 'wn-tag'), view = el('span', 'wn-view'), track = el('span', 'wn-track'), said = el('span', 'wn-said'), rest = el('span', 'wn-rest'), full = el('div', 'wn-full'), where = el('p', 'wn-where'), why = el('p', 'wn-why'), foot = el('footer'), flight = el('span', 'wn-flight'), when = el('b'), left = el('b', 'wn-left'), go = el('button', 'wn-go'), voice = el('button', 'wn-voice'), shut = el('button', 'wn-shut', '關閉');
   root.setAttribute('role', 'status'); root.hidden = true; for (const b of [line, go, voice, shut]) b.type = 'button';
-  track.append(said, rest); view.append(track); head.append(name, tag); line.append(head, view); foot.append(go, voice, shut); full.append(where, why, foot); full.hidden = true; root.append(box, line, full);
-  let chars = [], shown = -1, open = false, notice = null, trip = null, anchor = null;
+  track.append(said, rest); view.append(track); head.append(name, tag); flight.append(when, left); line.append(head, flight, view); foot.append(go, voice, shut); full.append(where, why, foot); full.hidden = true; root.append(box, line, full);
+  let chars = [], shown = -1, open = false, notice = null, trip = null, anchor = null, tick = 0, page = 0;
   const paintVoice = () => { voice.textContent = voiceOn() ? '語音：開' : '語音：關'; voice.setAttribute('aria-pressed', String(voiceOn())); };
   const paintTrip = () => { trip = notice && visit?.(notice.event); go.hidden = !trip; why.hidden = !trip?.why; where.textContent = whereText(notice.event, now()); if (trip) { go.textContent = trip.text; go.disabled = Boolean(trip.why); why.textContent = trip.why ?? ''; } };
   const setOpen = on => { open = on; full.hidden = !on; root.classList.toggle('is-open', on); line.setAttribute('aria-expanded', String(on)); if (on) { paintVoice(); paintTrip(); } place(); };
-  line.addEventListener('click', () => setOpen(!open)); shut.addEventListener('click', () => setOpen(false)); voice.addEventListener('click', () => { onVoice(!voiceOn()); paintVoice(); });
-  go.addEventListener('click', () => { const t = trip; setOpen(false); if (t && !t.why) t.go(); });
+  // 倒數：照時刻自己算，條看得到才走，收起就停
+  const count = () => { clearTimeout(tick); if (!notice?.flight || root.hidden) return; const t = flightText(notice.flight, now()); when.textContent = t.when; left.textContent = t.left; tick = setTimeout(count, 1000 - now() % 1000 + 5); };
+  const leave = () => { const t = trip; setOpen(false); if (t && !t.why) t.go(); };
+  line.addEventListener('click', () => { if (notice?.flight && !open) { if (notice.flight.step === 'gone') return; paintTrip(); if (trip && !trip.why) { leave(); return; } } setOpen(!open); }); // 航班：點整條就前往登船口；去不了才展開說原因
+  shut.addEventListener('click', () => setOpen(false)); voice.addEventListener('click', () => { onVoice(!voiceOn()); paintVoice(); });
+  go.addEventListener('click', leave);
   for (const type of ['pointerdown', 'mousedown', 'touchstart']) root.addEventListener(type, event => event.stopPropagation(), { passive: true }); // 不讓搖桿、轉鏡頭跟著動
-  function place() { // 正在念的字留在框裡：細條往左推，兩行的往上推，展開就整段都看得到
+  function place() { // 正在念的字留在框裡：細條一頁一頁翻（第一頁停住，念到右邊放不下下一個字才翻，左邊一定從完整的字開始），兩行的往上推，展開就整段都看得到
     const strip = getComputedStyle(track).whiteSpace === 'pre'; let x = 0, y = 0;
-    if (!open && strip) { const room = view.clientWidth; x = Math.min(Math.max(0, said.offsetWidth - room * 0.8), Math.max(0, track.scrollWidth - room)); }
+    if (!open && strip) { const size = parseFloat(getComputedStyle(track).fontSize) || 14, done = said.offsetWidth; if (done < page) page = 0; if (done - page > view.clientWidth - 2 * size && rest.textContent) page = done; x = page; }
     else if (!open) { const high = parseFloat(getComputedStyle(track).lineHeight) || 23; y = Math.min(Math.max(0, said.offsetHeight - high), Math.max(0, track.scrollHeight - view.clientHeight)); }
     track.style.transform = x || y ? `translate(${-Math.round(x)}px, ${-Math.round(y)}px)` : '';
   }
   return {
     root, isOpen: () => open,
     show(next, host) {
-      notice = next; const text = shownText(notice.words.map(w => w.text).join('')); chars = [...text]; shown = -1; root.dataset.grade = notice.grade; root.dataset.notice = notice.id; line.setAttribute('aria-label', `氣象播報：${text}`);
-      name.textContent = host?.name ?? ''; tag.textContent = notice.event.show?.tag ?? TAGS[notice.grade] ?? '氣象特報'; root.classList.toggle('no-face', !host); if (host) root.style.setProperty('--wn-host', host.color); anchor?.free(); anchor = host ? new Anchor(box, host, '') : null;
-      root.hidden = false; setOpen(false); doc.documentElement.classList.add('weather-news-on'); this.reach(0);
+      notice = next; const text = shownText(notice.words.map(w => w.text).join('')); chars = [...text]; shown = -1; page = 0; root.dataset.grade = notice.grade; root.dataset.notice = notice.id; line.setAttribute('aria-label', `氣象播報：${text}`);
+      const f = notice.flight; root.classList.toggle('is-flight', Boolean(f)); root.dataset.step = f?.step ?? ''; name.textContent = f ? f.city : host?.name ?? ''; tag.textContent = f ? f.code : notice.event.show?.tag ?? TAGS[notice.grade] ?? '氣象特報'; root.classList.toggle('no-face', !host); if (host) root.style.setProperty('--wn-host', host.color); anchor?.free(); anchor = host ? new Anchor(box, host, '') : null;
+      root.hidden = false; count(); setOpen(false); doc.documentElement.classList.add('weather-news-on'); this.reach(0);
     },
     talk(o) { anchor?.play({ ...o, serious: notice?.grade === 'red' }); }, hush() { anchor?.stop(); },
     reach(n) { // 前 n 個字已經出口
       if (n === shown) return; shown = n; said.textContent = chars.slice(0, n).join(''); rest.textContent = chars.slice(n).join(''); place();
     },
-    hide() { anchor?.free(); anchor = null; setOpen(false); root.hidden = true; doc.documentElement.classList.remove('weather-news-on'); },
+    hide() { clearTimeout(tick); anchor?.free(); anchor = null; setOpen(false); root.hidden = true; doc.documentElement.classList.remove('weather-news-on'); },
   };
 }
 
 // now()：伺服器時刻（ms）；其餘參數給測試換假的
-export function createWeatherNews({ doc = document, now = () => serverNow() ?? Date.now(), clock = () => performance.now(), fetcher = (...a) => fetch(...a), makeAudio = () => new Audio(), store = globalThis.localStorage, visit = null, random = Math.random } = {}) {
+export function createWeatherNews({ doc = document, now = () => serverNow() ?? Date.now(), clock = () => performance.now(), fetcher = (...a) => fetch(...a), makeAudio = () => new Audio(), store = globalThis.localStorage, visit = null, random = Math.random, source = { now: noticesNow, next: nextNotice } } = {}) {
   let setting = weatherSetting(null), running = false, alarm = 0, early = 0, bar = null, audio = null, styled = null, unlisten = null, current = null;
   const speaker = createSpeaker({ fetcher, now: clock });
   let voicePref = true; try { voicePref = store?.getItem(VOICE_KEY) !== 'off'; } catch { /* 無痕：照開 */ }
@@ -121,22 +135,22 @@ export function createWeatherNews({ doc = document, now = () => serverNow() ?? D
       bar.reach(base + n); await nap(TICK_MS, signal);
     }
   }
-  async function speak(word, notice, signal) { // 回傳時間表，或 null＝這段沒有語音
+  async function speak(word, voice, signal) { // 回傳時間表，或 null＝這段沒有語音
     if (!word.voice || !canSpeak()) return null;
     const limit = new AbortController(), stop = () => limit.abort(), late = setTimeout(stop, WAIT_MS); signal.addEventListener('abort', stop);
     try {
-      const clip = await speaker.clip(setting.index, word.text, notice.host, limit.signal); if (!clip || limit.signal.aborted || !canSpeak()) return null;
+      const clip = await speaker.clip(setting.index, word.text, voice, limit.signal); if (!clip || limit.signal.aborted || !canSpeak()) return null;
       audio ??= makeAudio(); audio.preload = 'auto'; audio.src = clip.src; volume();
       const began = await Promise.race([audio.play().then(() => true, () => false), new Promise(done => { if (limit.signal.aborted) done(false); limit.signal.addEventListener('abort', () => done(false)); })]);
       if (began && !signal.aborted) { bar.talk({ text: word.text, starts: clip.starts, quiet: clip.quiet, audio }); return clip.starts; } quiet(); return null;
     } finally { clearTimeout(late); signal.removeEventListener('abort', stop); }
   }
   async function perform(notice, signal) {
-    const [styledIn, host] = await Promise.all([style(), speaker.face(setting.index, notice.host)]); if (!styledIn || signal.aborted) return;
+    const [styledIn, voice] = await Promise.all([style(), speaker.voice(setting.index, notice)]), host = await speaker.face(setting.index, voice); if (!styledIn || signal.aborted) return;
     if (!bar) { bar = createBar(doc, { voiceOn: () => voicePref, onVoice: on => api.voice(on), visit, now }); doc.body.append(bar.root); }
     bar.show(notice, host); let base = 0, heard = false;
     for (const word of notice.words) {
-      const n = [...word.text].length, starts = await speak(word, notice, signal); if (signal.aborted) return;
+      const n = [...word.text].length, starts = await speak(word, voice, signal); if (signal.aborted) return;
       if (starts) heard = true; else if (!heard) bar.talk({ text: word.text, starts: paced(n) }); // 沒聲音（靜音）嘴跟著字動；剛念完一句、後面只有字的那段閉著
       if (starts) await run(starts, base, () => (audio.error ? null : audio.currentTime), () => audio.ended, signal); else await run(paced(n), base, () => null, () => false, signal);
       if (signal.aborted) return; quiet(); base += n;
@@ -149,7 +163,7 @@ export function createWeatherNews({ doc = document, now = () => serverNow() ?? D
   async function drain() { // 一則一則來，每次都看現在這一刻：結束的自然就沒有了
     if (current) return;
     while (running && !doc.hidden) {
-      const done = heardNow(), notice = noticesNow(now()).find(n => !(n.id in done)); if (!notice) return;
+      const done = heardNow(), notice = source.now(now()).find(n => !(n.id in done)); if (!notice) return;
       const mine = current = new AbortController(); current.notice = notice; remember(notice);
       try { await perform(notice, mine.signal); } catch (error) { globalThis.console?.warn?.('Weather news skipped', error); }
       if (current !== mine) return; quiet(); bar?.hide(); current = null;
@@ -157,7 +171,7 @@ export function createWeatherNews({ doc = document, now = () => serverNow() ?? D
   }
   function halt() { current?.abort(); current = null; quiet(); bar?.hide(); }
   function arm() {
-    clearTimeout(alarm); clearTimeout(early); if (!running || doc.hidden) return; const t = now(), next = nextNotice(t), left = (next?.at ?? Infinity) - t;
+    clearTimeout(alarm); clearTimeout(early); if (!running || doc.hidden) return; const t = now(), next = source.next(t), left = (next?.at ?? Infinity) - t;
     if (setting.voice && voicePref && left < SLEEP_MS + AHEAD_MS[1]) early = setTimeout(() => { if (canSpeak()) void speaker.ahead(setting.index, next); }, Math.max(0, left - AHEAD_MS[0] - random() * (AHEAD_MS[1] - AHEAD_MS[0])));
     alarm = setTimeout(wake, Math.min(SLEEP_MS, Math.max(20, (next?.at ?? Infinity) - t + 20))); // 最多睡 10 分鐘：裝置時鐘和伺服器對過之後才不會差太多
   }

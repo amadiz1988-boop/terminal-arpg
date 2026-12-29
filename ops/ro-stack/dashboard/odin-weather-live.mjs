@@ -4,11 +4,11 @@
 import { serverNow } from './odin-gfx-sky.mjs';
 import { eventsAt, noticesNow } from './odin-weather-events.mjs';
 import { GRADES, markIcon } from './odin-weather-marks.mjs';
-import { createWeatherNews, whereText } from './odin-weather-news.mjs';
+import { createWeatherNews, voiceFor, whereText } from './odin-weather-news.mjs';
 import { visitOf } from './odin-weather-spots.mjs';
 import { Anchor } from './odin-weather-talk.mjs';
 
-export const PACK = '/ro/client/weather/pack.6bdde70cbb161e26.json'; // scripts/build-weather-pack.mjs 印出來的那個名字
+export const PACK = '/ro/client/weather/pack.21e46b8dce976af3.json'; // scripts/build-weather-pack.mjs 印出來的那個名字
 const HOME = 'g8l-weather-home', HOME_MS = 2 * 3600e3, ENDING_MS = 4 * 60e3, clock = () => serverNow() ?? Date.now();
 // 大地圖、小地圖的三種狀態：快開始、進行中、快結束（減弱期或剩四分鐘內）
 export function pinState(e, ms) { const p = e.phases; return ms < p.warn ? 'soon' : ms >= p.fade || p.clear - ms < ENDING_MS ? 'ending' : 'live'; }
@@ -58,7 +58,7 @@ export function createWeatherLive({ page, doc = document, store = globalThis.loc
   }
 
   // ── 彩虹橋大地圖：小頭像貼在那一格旁邊（格子由 world-map-grid-config 的歸屬決定，不用手抓座標）──
-  const hostOf = e => noticesNow(now()).find(n => n.event.id === e.id)?.host ?? 0;
+  const faceOf = (index, e) => { const n = noticesNow(now()).find(x => x.event.id === e.id), voice = n && voiceFor(index, n.words, n.host); return index.hosts.find(h => h.voice_id === voice) ?? index.hosts[0]; }; // 和播報同一位
   function clearPins() { clearTimeout(pinTimer); for (const p of pins) { p.face?.free(); p.node.remove(); } pins = []; card?.remove(); card = null; }
   async function bridge(cells, nodes) {
     clearPins(); if (!on || !nodes) return; css();
@@ -71,8 +71,8 @@ export function createWeatherLive({ page, doc = document, store = globalThis.loc
       node.addEventListener('click', event => { event.stopPropagation(); open(e); }); nodes.append(node); made.push({ e, node, box, face: null });
     }
     pins = made; tick();
-    const hosts = made.length ? (await pack)?.hosts : null; if (pins !== made || !hosts?.length) return;
-    for (const p of made) { const h = hosts[hostOf(p.e) % hosts.length]; p.box.replaceChildren(); const inner = doc.createElement('span'); p.box.append(inner); p.face = new Anchor(inner, { ...h, img: new URL(h.img, new URL(PACK, location.origin)).pathname }, ''); }
+    const index = made.length ? await pack : null; if (pins !== made || !index?.hosts?.length) return;
+    for (const p of made) { const h = faceOf(index, p.e); p.box.replaceChildren(); const inner = doc.createElement('span'); p.box.append(inner); p.face = new Anchor(inner, { ...h, img: new URL(h.img, new URL(PACK, location.origin)).pathname }, ''); }
   }
   function tick() { // 大地圖開著才走（關了就收掉）：半分鐘換一次狀態圈；結束的拿掉
     clearTimeout(pinTimer); const ms = now(); if (!pins.length) return;
