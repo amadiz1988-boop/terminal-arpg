@@ -68,6 +68,7 @@ import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
 import { createNpcChat } from './npc-chat.mjs';
 import { createNpcLore } from './npc-lore.mjs';
+import { sceneOf, viewRow } from './view-spots.mjs';
 import npcChatPeople from './npc-chat-people.json' with { type: 'json' };
 import npcChatLocals from './npc-chat-locals.json' with { type: 'json' };
 import npcLoreData from './npc-lore-data.json' with { type: 'json' };
@@ -972,7 +973,7 @@ for (const action of [...GACHA_ACTIONS, ...EMOTION_ACTIONS]) ownershipActions.ad
 const rolloutGate = createRolloutGate({ sql });
 // G8L-211 W-HUNT-a (P-ASYNC-5 §3.3): the one admission of the hunt / travel command-table rows. Native decides everything else.
 const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilities,
-  mapRow: (kind, mapId) => (kind === 'farm' ? playerWorldMapProjection.farmRows : playerWorldMapProjection.townRows).get(mapId) ?? null,
+  mapRow: (kind, mapId) => (kind === 'farm' ? playerWorldMapProjection.farmRows : playerWorldMapProjection.townRows).get(mapId) ?? (kind === 'town' ? viewRow(mapId) : null),
   farmProfile: async (account) => {
     const prepared = readPreparedCanonicalConfig({ instancesRoot,
       accountId: account.accountId, characterId: account.characterId });
@@ -4182,6 +4183,7 @@ async function listAdminCharacters(limit = 200) {
     .filter(Boolean)
     .map((line) => {
       const r = line.split('\t');
+      r[7] = sceneOf(r[7]);
       // PK-N5 1a: saved values from `char`/state; a character this server receives pushes for (someone views it) shows the
       // pushed values instead. Without a push the resident flag is char.online and the age is unknown (never a live-table read).
       const pushed = mirrorLiveRow(stateSseBroker, Number(r[0]), 0);
@@ -4523,7 +4525,7 @@ async function queryCharacter(accountId, charId = null) {
     maxSp: n(20),
     statusPoint: n(21),
     skillPoint: n(22),
-    map: row[23],
+    map: sceneOf(row[23]),
     x: n(24),
     y: n(25),
     online: row[26] === '1',
