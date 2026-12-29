@@ -5,7 +5,7 @@ import { createOdinExplore } from './odin-explore.mjs';
 import { createTurn } from './odin-stick-follow.mjs';
 
 const $ = id => document.getElementById(id), canvas = $('floor'), pen = canvas.getContext('2d'), RAD = Math.PI / 180;
-const NAMES = ['北', '西北', '西', '西南', '南', '東南', '東', '東北'], SPEEDS = { slow: { max: 60, gain: 180 }, mid: {}, fast: { max: 140, gain: 500 } };
+const NAMES = ['北', '西北', '西', '西南', '南', '東南', '東', '東北'], SPEEDS = { slow: { max: 35 }, mid: {}, fast: { max: 80 } };
 const DIST = 62.5, TILT = 50 * RAD, CELLS = 1 / 0.15; // 原廠縮放 125 的距離；人物每 150 毫秒走一格
 const cam = { yaw: 0, final: 0 }, hero = { x: 0, y: 0, dir: null, face: 4, step: 0 };
 let mode = 'mid', turn = createTurn(), sent = 0, last = 0, finger = null, tapped = { t: -1e9, x: 0, y: 0 };
@@ -20,7 +20,7 @@ const stick = createOdinExplore({ win: $('win'), charId: () => 1, viewerToken: (
     const t = performance.now(); if (t - tapped.t < 500 && Math.hypot(x - tapped.x, y - tapped.y) < 10) cam.final = 0;
     finger = { x, y }; tapped = { t, x, y };
   },
-  follow: { on: () => mode !== 'off', yaw: () => cam.yaw, turn: (dir, held) => turn.aim(dir, held) } });
+  follow: { on: () => mode !== 'off', yaw: () => cam.yaw, turn: (deg, held) => turn.aim(deg, held) } });
 stick.update({ allowed: true, dir: null, near: [] });
 $('speed').addEventListener('change', event => { mode = event.target.value; turn = createTurn(SPEEDS[mode]); });
 
@@ -65,7 +65,7 @@ function doll() {
 const say = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
 function tick(ts) {
   const dt = last ? Math.min(0.25, (ts - last) / 1000) : 0; last = ts;
-  const to = turn.frame(dt, cam.yaw, cam.final, finger !== null); if (to !== null) cam.final = to;
+  const to = turn.frame(dt, cam.final, finger !== null); if (to !== null) cam.final = to;
   if (Math.abs(cam.final) > 270) { const lap = Math.sign(cam.final) * 360; cam.final -= lap; cam.yaw -= lap; }
   cam.yaw += (cam.final - cam.yaw) * Math.min(1, dt * 6) * 2;
   if (hero.dir !== null) { const a = hero.dir * 45 * RAD; hero.x -= Math.sin(a) * CELLS * dt; hero.y += Math.cos(a) * CELLS * dt; hero.step += dt; }

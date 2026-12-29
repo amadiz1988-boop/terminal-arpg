@@ -287,7 +287,7 @@ test('Dashboard recovery route and Fleet action preserve the Access host boundar
   const actorStart = dashboard.indexOf('function adminActorFromRequest(');
   const actorEnd = dashboard.indexOf('async function assertSupportSessionDispatchActive(', actorStart);
   const fixtureStart = dashboard.indexOf('const adminTestFixtureTransportContext =');
-  const fixtureEnd = dashboard.indexOf('async function grantNativeTestFixtureCommand(', fixtureStart);
+  const fixtureEnd = dashboard.indexOf('} = createAdminFixtureRoutes(', fixtureStart);
   const contextStart = dashboard.indexOf('function adminRecoveryTransportContext(');
   const contextEnd = dashboard.indexOf('async function grantNativeQuarantineRecovery(', contextStart);
   assert.ok(hostStart >= 0 && hostEnd > hostStart && loopbackEnd > loopbackStart &&

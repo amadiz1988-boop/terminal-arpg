@@ -86,7 +86,7 @@ async function rig(stateOverrides = {}, {deferSocial = false, socialBody = socia
   const client = browser.StateDelta.createDeltaClient({getState: () => vm.runInContext('lastState', browser),
     apply: browser.applyPushed, fullState: browser.applyPushed, reconnect: () => assert.fail('unexpected gap/resubscribe')});
   const receive = (type, payload) => {
-    if (['full','delta','gone','resync','patch','heartbeat','itemfacts'].includes(type)) client.handle(type, payload);
+    if (['full','delta','gone','resync','heartbeat','itemfacts'].includes(type)) client.handle(type, payload);
     else listeners.get(type)?.({data: JSON.stringify(payload)});
   };
   let wireFrames = 0;
@@ -105,7 +105,7 @@ async function rig(stateOverrides = {}, {deferSocial = false, socialBody = socia
   const feed = row => {
     now = row.ms;
     // These three are Dashboard/SSE envelopes, not Native hub frames. Keep their recorded positions in the sequence.
-    if (['heartbeat','itemfacts','patch'].includes(row.event)) receive(row.event, row.payload);
+    if (['heartbeat','itemfacts'].includes(row.event)) receive(row.event, row.payload);
     else transport.emit(structuredClone(row.payload));
   };
   return {broker, relay, model, cache: ctx.cache, browser, $, applied, errors, feed, receive,

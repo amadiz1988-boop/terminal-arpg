@@ -47,7 +47,7 @@ async function skyRun({ src, patterns, steps }) {
   const sea = o => ({ mapped: true, width: 200, height: 200, level: 0, ...edgeOf(o.wet), box: o.box, sheet: () => (o.dry ? null : { texture: one(1, 1, gl.RGBA8, gl.RGBA, [...o.rgb, 255]), opacity: 0.64, wave: o.wave ?? [0, 50, 0] }) }); // 200×200 的圖：左半、右半的邊有沒有水；水面圖是單色
   gl.viewport(0, 0, W, H); const out = [];
   for (const s of steps) {
-    mod.setAir(Boolean(s.on));  mod.setSkyLook(s.look); mod.setSkyAir(s.air ?? null); if (s.sea) mod.setFarMap(sea(s.sea)); mod.setHorizon(Boolean(s.tour), s.mv); sky.draw(gl, s.mv, s.proj, s.tick, [0.5, 0.6, 0.7], s.fog ?? null);
+    mod.setAir(Boolean(s.on)); mod.setSkyLook(s.look); mod.setSkyAir(s.air ?? null); if (s.sea) mod.setFarMap(sea(s.sea)); mod.setHorizon(Boolean(s.tour), s.mv); sky.draw(gl, s.mv, s.proj, s.tick, [0.5, 0.6, 0.7], s.fog ?? null);
     let px = null; if (s.read) { px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); px = Array.from(s.cols ? px.filter((_, i) => (i >> 2) % W % s.cols === 0) : px); } // cols：每幾行取一行（每一列都有），少搬一點
     if (s.flush) await new Promise(r => setTimeout(r, 30));
     out.push({ px, diag: sky.diagnostics(), made, freed, rim: mod.skyAir(s.mv), sun: mod.photoSun() });

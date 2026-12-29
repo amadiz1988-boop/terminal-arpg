@@ -109,7 +109,7 @@ export function installCinema({ director, lens, film: filmed = true, amount = ()
   if (film) Renderer._renderBound = undefined; // Renderer.js:347-349 binds it again from the wrapped one
   // 包 1 the sky dome (odin-sky.mjs, from p2) at the step where Legacy draws its own sky (MapRenderer.js:374 Sky.render), while 沉浸模式 is on: the
   // god view looks at the ground and is left as it was. Its haze is the map's fog colour (MapRenderer.js:610-615) where the map has one.
-  const skyDome = createSky({ small: () => GraphicsSettings.performanceMode }), legacySky = Sky.render, far = skyChoice() === 'new', ridge = far && ridgeChoice() === 'new' ? createRidge({ map, amount: () => amount('ridge') }) : null; if (far) seaBeyond(); // 照片天空：效能模式用 2048 版
+  const skyDome = createSky({ small: () => GraphicsSettings.performanceMode, amount: () => amount('clouds') }), legacySky = Sky.render, far = skyChoice() === 'new', ridge = far && ridgeChoice() === 'new' ? createRidge({ map, amount: () => amount('ridge') }) : null; if (far) seaBeyond(); // 照片天空：效能模式用 2048 版
   Sky.render = (gl, modelView, projection, fog, tick) => {
     setHorizon(!ownSky && director().on(), modelView);
     if (ownSky) /* 在水裡：odin-undersea.mjs 自己畫 */; else if (director().on() || skyLook().cave === true) { skyDome.draw(gl, modelView, projection, tick, fog.exist ? fog.color : undefined, far ? fog : null); if (director().on()) ridge?.draw(gl, modelView, projection, tick); } // 洞穴：俯瞰時中間與牆外的黑洞也透出星雲（cave-nebula）
