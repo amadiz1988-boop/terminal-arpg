@@ -52,7 +52,8 @@ export function createPrints(height, sandy = () => true) {
   return {
     data, left, get clock() { return clock; }, get dirty() { return dirty.length > 0; },
     // 走一格：風大填得快
-    step(dt, gust) { clock += dt * (1 + T.gust * Math.max(0, gust - 0.35)); for (const b of blasts) if (b.hurry) b.late += dt * T.life / T.rush; },
+    step(dt, gust, fill = null) { clock += dt * (fill ?? 1 + T.gust * Math.max(0, gust - 0.35)); // fill：深雪的洞深，照自己的速度填
+      for (const b of blasts) if (b.hurry) b.late += dt * T.life / T.rush; },
     // 一步一個的（鞋、掌、爪、點、圓印）與倒地、被擊退。side：左右腳（±1）；ink：多深（0～1）
     stamp(kind, x, z, fx, fz, size = 1, ink = 1, side = 1) {
       const [hw, hl] = SPAN[kind], reach = T.near * size; if (kind <= KIND.round) for (let i = 0; i < T.max; i++) if (kinds[i] <= KIND.round && clock - born[i] < T.life && Math.hypot(at[i * 2] - x, at[i * 2 + 1] - z) < reach) fade(i, T.worn);
@@ -143,10 +144,10 @@ export const PRINT_FS = [
   'float el(vec2 p, vec2 c, vec2 r) { return (length((p - c) / r) - 1.0) * min(r.x, r.y); }',
   'float both(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }',
   'float toe(vec2 p, vec2 b) { float h = clamp(dot(p, b) / dot(b, b), 0.0, 1.0); return length(p - b * h) - 0.026 + 0.012 * h; } // 一根趾頭：從掌心到趾尖，越來越細',
-  'float hole(vec2 p) { float f = 1.0 - vK.y; return el(p, vec2(0.0, 0.02) + vWind * 0.05 * f, vec2(0.09, 0.145) * (1.0 - 0.4 * f)); } // 從上風那一側先填，洞越來越小、往下風縮',
+  'float hole(vec2 p) { return el(p, vec2(0.0, 0.02), vec2(0.082, 0.172)); }',
   'float deep(vec2 p) { // 這一點壓多深 0～1',
   '  float k = vK.x, s = vK.w; if (k < 4.5) p += 0.005 * vec2(sin(p.y * 31.0 + s), sin(p.x * 37.0 + s * 1.7));',
-  '  if (k < 0.5 && uDeep.x > 0.0) { p.x += 0.008 * sin(p.y * 24.0 + s * 3.0); return max(1.0 - smoothstep(-0.03, 0.01, hole(p)), 0.4 * (1.0 - smoothstep(0.018, 0.05, abs(p.x))) * (1.0 - smoothstep(-0.08, 0.02, p.y)) * smoothstep(-0.27, -0.18, p.y)); } // 深雪：一個直直踩下去的洞，後面拖一道腳跟刮出來的淺溝',
+  '  if (k < 0.5 && uDeep.x > 0.0) { p.x += 0.008 * sin(p.y * 24.0 + s * 3.0); return max(1.0 - smoothstep(-0.022, 0.008, hole(p)), 0.4 * (1.0 - smoothstep(0.018, 0.05, abs(p.x))) * (1.0 - smoothstep(-0.08, 0.02, p.y)) * smoothstep(-0.27, -0.18, p.y)); } // 深雪：一個直直踩下去的洞，後面拖一道腳跟刮出來的淺溝',
   '  if (k < 0.5) { p.x *= vK.z; return 1.0 - smoothstep(-0.034, 0.018, both(el(p, vec2(0.012, 0.075), vec2(0.086, 0.125)), el(p, vec2(-0.006, -0.128), vec2(0.066, 0.084)), 0.07)); }', // 鞋：前掌＋腳跟，中間收腰
   '  if (k < 1.5) { float d = el(p, vec2(0.0, -0.045), vec2(0.075, 0.062)); d = min(d, el(p, vec2(0.0, 0.082), vec2(0.03, 0.038))); d = min(d, el(vec2(abs(p.x), p.y), vec2(0.072, 0.05), vec2(0.027, 0.034))); return 0.9 * (1.0 - smoothstep(-0.02, 0.014, d)); }', // 獸掌：一塊肉墊、三個小點
   '  if (k < 2.5) { float d = min(toe(p, vec2(0.0, 0.17)), toe(vec2(abs(p.x), p.y), vec2(0.105, 0.115))); return 0.95 * (1.0 - smoothstep(-0.014, 0.012, min(d, toe(p, vec2(0.0, -0.085))))); }', // 鳥爪：前三趾、後一趾
@@ -159,9 +160,9 @@ export const PRINT_FS = [
   'void main() {',
   '  float kind = vK.x, k = vK.y; if (k < 0.01) discard; if (kind > 7.5) { o = vec4(mix(vec3(0.5), texture(uField, vP.yx * 0.5 + 0.5 + grit(vP.yx * vK.z * 36.0) * 0.03 / vK.z).rgb, k), 1.0); return; } vec2 p = vP.xy, l = vP.zw * (kind > 5.5 ? 0.05 : kind > 4.5 ? 0.12 : 0.016); float a = deep(p + l), b = deep(p - l), d = 0.5 * (a + b), s = a - b;', // 往光那邊走一點點還在坑裡＝這面牆迎著光
   '  float up = max(s, 0.0), dark = d * (0.22 + (kind > 4.5 ? 0.0 : 0.7) * dot(p, vP.zw)) * (1.0 - 0.7 * up) + 0.2 * max(-s, 0.0);',
-  '  if (uDeep.x > 0.0 && kind < 0.5) { // 實拍（陰天深雪腳印）：洞口遠側 ×0.91、中段 ×0.79、最深 ×(0.69, 0.75, 0.80)；近側洞外一小片斷續翻起的雪，沒有整圈的邊',
-  '    float far = clamp(dot(p, vP.zw) / 0.13, -1.0, 1.0), q = hole(p), lip = smoothstep(0.004, 0.02, q) * (1.0 - smoothstep(0.03, 0.055, q)) * smoothstep(0.1, 0.7, -far) * smoothstep(0.0, 0.6, sin(p.x * 61.0 + vK.w * 3.0) + 0.6 * sin(p.y * 47.0 - vK.w)); vec3 wall = far > 0.0 ? vec3(mix(0.79, 0.91, far)) : mix(vec3(0.69, 0.75, 0.8), vec3(0.79), 1.0 + far);',
-  '    o = vec4(clamp(mix(vec3(1.0), wall, d * k) + 0.07 * lip * k, 0.0, 2.0) * 0.5, 1.0); return; }',
+  '  if (uDeep.x > 0.0 && kind < 0.5) { // 實拍（陰天深雪腳印）：洞口遠側 ×0.91、中段 ×0.79、最深 ×(0.69, 0.75, 0.80)，遊戲再暗一成；近側洞外一小片斷續翻起的雪，沒有整圈的邊。填平：洞底先變白，最後只剩下風側一道弧線（EVIDENCE-SNOW ①之2）',
+  '    float far = clamp(dot(p, vP.zw) / 0.13, -1.0, 1.0), q = hole(p), lip = smoothstep(0.004, 0.02, q) * (1.0 - smoothstep(0.03, 0.055, q)) * smoothstep(0.1, 0.7, -far) * smoothstep(0.0, 0.6, sin(p.x * 61.0 + vK.w * 3.0) + 0.6 * sin(p.y * 47.0 - vK.w)); vec3 wall = far > 0.0 ? vec3(mix(0.79, 0.91, far)) : mix(vec3(0.62, 0.70, 0.78), vec3(0.79), 1.0 + far);',
+  '    o = vec4(clamp(mix(vec3(1.0), wall, d * mix(1.0, smoothstep(-0.075, -0.012, q) * smoothstep(-0.02, 0.09, dot(p, vWind)), smoothstep(0.0, 0.6, 1.0 - k)) * smoothstep(0.0, 0.3, k)) + 0.07 * lip * k, 0.0, 2.0) * 0.5, 1.0); return; }',
   '  vec3 m = 1.0 - k * clamp(dark, 0.0, 0.4) * uShade + k * 0.24 * up;',
   '  o = vec4(clamp(m, 0.0, 2.0) * 0.5, 1.0); // 混色是 2 × 這裡 × 畫面：0.5＝不變',
   '}',

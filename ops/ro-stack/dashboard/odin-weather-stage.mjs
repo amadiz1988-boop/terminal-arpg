@@ -81,7 +81,7 @@ export function aimOf(e, ms, sky) {
 export function tuned(env, e, ms, at = null) {
   const q = e && LOCAL[e.kind] && !env.indoor ? sway(e, ms) : 0; if (!(q > 0)) return env;
   const [kind, more] = LOCAL[e.kind], target = { ...WEATHER[kind], ...more }, weather = { ...env.weather }, dust = e.kind === 'sandstorm' ? dustAir(shaped(e, ms, 0), ms, at ?? [e.view.x, e.view.y]) : null;
-  if (e.kind === 'sandstorm') { const k = dust?.amount ?? 0; target.sand *= mix(0.25, 1, k); target.fog = mix(0.1, 0.95, k); target.cloud = mix(target.cloud, 0.97, dust?.inside ?? 0); } // 在牆裡看不到藍天
+  if (e.kind === 'sandstorm') { const k = dust?.amount ?? 0; target.sand *= mix(0.25, 1, k); target.fog = mix(0.1, 0.95, k); target.cloud = mix(target.cloud, 0.97, dust?.inside ?? 0); target.sunDim = mix(target.sunDim, 0.5, dust?.inside ?? 0); } // 在牆裡看不到藍天，也沒有直射的影子
   for (const key of Object.keys(target)) if (typeof target[key] === 'number' && typeof weather[key] === 'number') weather[key] = mix(weather[key], target[key], q);
   const storm = FUNNEL_OF[e.kind] ? stormOf(e, ms) : null; if (storm) Object.assign(weather, stormWeather(weather, storm)); // 漏斗頂端是一片低雲底：天空要跟著變陰，不然像一塊雲掛在藍天裡
   if (q > 0.5) weather.kind = kind;
@@ -203,8 +203,8 @@ export function installWeatherArt(P) {
   const lift3 = (x, z) => field.at(x, z); let under = 0, clung = null; const snowing = () => on && live?.kind === 'blizzard';
   function floor([gl, view, proj]) {
     const e = now(), me = heroAt(), ms = gfx.clock(), env = gfx.shadowLight.env; if (!e || !me || !env || env.indoor) return 0;
-    const k = sway(e, ms), snow = e.kind === 'blizzard'; if (snow || e.kind === 'sandstorm') gfx.coat.blow = (snow ? FIELD.print.blow : 3) * k; // 腳印被吹平：沙六秒左右
-    if (snow && k > 0) { const w = env.weather.windDir, n = Math.hypot(...w) || 1, step = Math.round(k * 20) / 20; if (clung !== step) { clung = step; gfx.coat.wind = [w[0] / n, w[1] / n]; gfx.coat.cling = [...gfx.coat.wind, FIELD.cling * step]; } gfx.coat.deep = k; gfx.coat.size = FIELD.print.size; gfx.coat.step = FIELD.print.step; gfx.coat.lift = lift3; }
+    const k = sway(e, ms), snow = e.kind === 'blizzard'; if (snow || e.kind === 'sandstorm') gfx.coat.blow = snow ? 0 : 3 * k; // 腳印被吹平：沙六秒左右；雪的洞深，照 FIELD.print.fill
+    if (snow && k > 0) { const w = env.weather.windDir, n = Math.hypot(...w) || 1, step = Math.round(k * 20) / 20; if (clung !== step) { clung = step; gfx.coat.wind = [w[0] / n, w[1] / n]; gfx.coat.cling = [...gfx.coat.wind, FIELD.cling * step]; } gfx.coat.deep = k; gfx.coat.size = FIELD.print.size; gfx.coat.step = FIELD.print.step; gfx.coat.fill = FIELD.print.fill; gfx.coat.kick = FIELD.print.kick; gfx.coat.lift = lift3; }
     if (e.kind === 'blizzard') return (veil ??= installWhiteout(kitOf(gl))).ground(snowAir(e, ms, view, proj));
     const event = e.kind === 'sandstorm' ? shaped(e, ms, groundOf(e)) : null; if (!event) return 0;
     return (wall ??= installSand(kitOf(gl))).ground({ e, place: placeOf(e), o: { event, now: ms, level: level(), performanceMode: GraphicsSettings.performanceMode, view, proj }, night: env.tod.night, groundAt: high, hero: { x: me[0], z: me[1] }, people: folk() });

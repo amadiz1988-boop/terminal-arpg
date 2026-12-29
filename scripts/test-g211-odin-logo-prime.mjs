@@ -250,7 +250,7 @@ async function aheadRules(appSource = playerPageSource().replaceAll('\r\n', '\n'
   const entry = sources.entry, back = sources.back;
   assert.ok(entry.indexOf('globalThis.roWorldTreeAhead?.();') > 0 && entry.indexOf('globalThis.roWorldTreeAhead?.();') < entry.indexOf('void session.enter(kind,charId,playMedia,'), '服務入口：出發前先載');
   assert.ok(back.indexOf('globalThis.roWorldTreeAhead?.();') > 0 && back.indexOf('globalThis.roWorldTreeAhead?.();') < back.indexOf("'/api/world-map-teleport'"), '回世界樹：送出前先載');
-  assert.ok(back.includes("if (status === 'ARRIVED') await globalThis.roWorldTreeReady?.();") && back.indexOf("if (status === 'ARRIVED') await globalThis.roWorldTreeReady?.();") < back.indexOf("storage.removeItem(hubReturnPendingKey(charId));\n      notify(HUB_RETURN_MESSAGES[status]);"), '回世界樹：抵達後等載完才收遮罩');
+  assert.ok(back.includes("if (status === 'ARRIVED' && !page) await globalThis.roWorldTreeReady?.();") && back.indexOf("if (status === 'ARRIVED' && !page) await globalThis.roWorldTreeReady?.();") < back.indexOf("storage.removeItem(hubReturnPendingKey(charId));\n      notify(HUB_RETURN_MESSAGES[status]);"), '回世界樹：抵達後等載完才收遮罩');
 }
 void test('R7：服務入口／回世界樹出發就先載世界樹；回世界樹遮罩等載完（眼開著、最多 15 秒）', () => aheadRules());
 void test('R7 變異必須紅', async () => {
@@ -265,6 +265,6 @@ void test('R7 變異必須紅', async () => {
     ['readyNoCap', swapText(app, "=== 'loading' && odinSightWanted && Date.now() < end ?", "=== 'loading' && odinSightWanted ?"), null],
     ['entryNoAhead', app, { entry: swapText(entry, '    globalThis.roWorldTreeAhead?.();', '   '), back }],
     ['backNoAhead', app, { entry, back: swapText(back, '    globalThis.roWorldTreeAhead?.();', '   ') }],
-    ['backNoWait', app, { entry, back: swapText(back, "      if (status === 'ARRIVED') await globalThis.roWorldTreeReady?.();", '     ') }],
+    ['backNoWait', app, { entry, back: swapText(back, "      if (status === 'ARRIVED' && !page) await globalThis.roWorldTreeReady?.();", '     ') }],
   ]) await assert.rejects(() => aheadRules(a, s ?? { entry, back }), red(name));
 });

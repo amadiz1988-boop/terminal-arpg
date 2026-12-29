@@ -6,8 +6,8 @@ const NL = String.fromCharCode(10);
 export const FIELD = Object.freeze({
   drift: Object.freeze({ high: 0.8, reach: 8, crest: 1.8, front: 0.42, least: 0.45 }), // high 最高幾格、reach 背風拖幾格、crest 離牆幾格最高、front 迎風那面幾成高（貼著牆腳是空溝，堆在一格半外）、least 只有一格寬的東西（柱子、樹幹）幾成高
   ripple: Object.freeze({ long: 0.034, wide: 0.11, deep: 2.2, tint: Object.freeze([0.22, 0.18, 0.12]), foot: 0.38 }), // 雪面起伏：順風、橫著的紋理密度（越小越長），deep 對比，tint 背光那一側各色扣幾成（雪堆背面實拍 ×0.82，紅扣最多＝偏藍）、foot 物體腳邊的溝暗幾成（實拍 ×0.59）；陰天的雪面紋路只有 ±3%，靠洞、雪堆背面、腳邊三種暗處
-  print: Object.freeze({ size: 1.55, step: 0.78, blow: 0.45 }), // 腳印放大幾倍；step 步距剩幾成（雪深走不開）；填平加快多少（0.45＝約 22 秒；真實 15 公分深要 4～16 分，照 EVIDENCE-SNOW 縮短）
-  cling: 0.85, // 迎風面、朝上的面最多蓋幾成
+  print: Object.freeze({ size: 1.6, step: 0.78, fill: 0.56, kick: 1.7 }), // 腳印放大幾倍；step 步距剩幾成（雪深走不開）；fill 填平的快慢（0.56＝約 45 秒；真實 15 公分深要 4～16 分，照 EVIDENCE-SNOW 縮短）；kick 每一步踢起的雪霧放大幾倍
+  cling: 0.55, // 迎風面、朝上的面最多蓋幾成
 });
 // 某一點雪堆多高（格）。blocked(格 x, 格 z)＝擋不擋風；wind＝風往哪邊吹（單位長）
 export function heapAt(x, z, wind, blocked, D = FIELD.drift) {
@@ -27,7 +27,7 @@ export function createField(blocked) {
   return {
     aim(map, [x, z]) { const n = Math.hypot(x, z) || 1, a = Math.round(Math.atan2(z / n, x / n) * 8 / Math.PI) * Math.PI / 8, k = `${map} ${a}`; if (k === key) return key; key = k; kept = new Map(); now = [Math.cos(a), Math.sin(a)]; return key; }, // 風向小幅晃動不搬雪堆
     heap,
-    foot: (x, z) => (blocked(x, z) || blocked(x - 1, z) || blocked(x, z - 1) || blocked(x - 1, z - 1) ? 1 : 0), // 這個格角貼著東西嗎
+    foot: (x, z) => (blocked(x, z) || blocked(x - 1, z) || blocked(x, z - 1) || blocked(x - 1, z - 1) ? (blocked(Math.floor(x + now[0]), Math.floor(z + now[1])) ? 1 : 0.6) : 0), // 這個格角貼著東西嗎；迎風那一側的溝最明顯
     at(x, z) { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j; return (heap(i, j) * (1 - u) + heap(i + 1, j) * u) * (1 - v) + (heap(i, j + 1) * (1 - u) + heap(i + 1, j + 1) * u) * v; },
   };
 }

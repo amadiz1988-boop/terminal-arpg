@@ -98,6 +98,7 @@ function createBar(doc, { onVoice, voiceOn, visit, now }) {
     show(next, host) {
       notice = next; const text = shownText(notice.words.map(w => w.text).join('')); chars = [...text]; shown = -1; page = 0; root.dataset.grade = notice.grade; root.dataset.notice = notice.id; root.dataset.kind = notice.kind ?? ''; line.setAttribute('aria-label', `${notice.say ? '' : '氣象'}播報：${text}`);
       const f = notice.flight; root.classList.toggle('is-flight', Boolean(f)); root.dataset.step = f?.step ?? ''; name.textContent = f ? `${f.from} → ${f.to}` : host?.name ?? ''; tag.textContent = f ? f.code : notice.event.show?.tag ?? TAGS[notice.grade] ?? '氣象特報'; root.classList.toggle('no-face', !host); if (host) root.style.setProperty('--wn-host', host.color); anchor?.free(); anchor = host ? new Anchor(box, host, '') : null;
+      track.style.transition = 'none'; said.textContent = ''; rest.textContent = chars.join(''); track.style.transform = ''; void track.offsetWidth; track.style.transition = ''; // 換一句：先回到頂端再出現，不從上一句的位置捲回來
       root.hidden = false; count(); setOpen(false); doc.documentElement.classList.add('weather-news-on'); this.reach(0);
     },
     talk(o) { anchor?.play({ ...o, serious: notice?.grade === 'red' }); }, hush() { anchor?.stop(); },

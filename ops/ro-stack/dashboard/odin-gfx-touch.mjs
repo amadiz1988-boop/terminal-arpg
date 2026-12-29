@@ -132,7 +132,7 @@ export function createTouch(world, on = { ...TOUCH.on }) {
     p.gone += d; if (!on.step || p.gone < T.stride || t - p.stepAt < T.stepMs) return; // 踩起來的水花、塵
     p.gone = 0; p.stepAt = t; p.lead = -p.lead; const cx = x + 0.5 - fz * p.lead * T.side, cz = z + 0.5 + fx * p.lead * T.side, look = lookAt(cx, cz); if (look < 0) return;
     if (look === LOOK.water) { if (t - p.ringAt < T.ringMs) return; p.ringAt = t; }
-    put(steps, t + T.live.step * 1000, cx, h, cz, sec(t), fx, fz, slid ? 1.5 : clamp(p.half * 1.5, 0.7, 1.5), look + (look === LOOK.water ? Math.min(0.99, world.pool(cx, cz)) : 0));
+    put(steps, t + T.live.step * 1000, cx, h, cz, sec(t), fx, fz, slid ? 1.5 : clamp(p.half * 1.5, 0.7, 1.5) * (look === LOOK.snow ? world.kick?.() ?? 1 : 1), look + (look === LOOK.water ? Math.min(0.99, world.pool(cx, cz)) : 0));
   }
   // 頭肩水花：從現在畫的這張圖的上緣挑一點（就在邊上），順著那裡的坡往外彈；只挑頭和肩。chance：這個雨量的機率；few：平衡器給幾成（主角與目標不減）
   function splash(t, dt, chance, few) {
@@ -228,7 +228,7 @@ export function installTouch({ gl, glState, WebGL, EntityManager, EffectManager,
     let shape = s.book.get(code); if (shape === undefined) { if (scans >= T.scans) return null; scans++; shape = outline(s.parts, a, turn, frames); if (shape) s.book.set(code, shape); } return shape;
   }
   const seen = (x, up, z) => { const m = clip, w = m[3] * x - m[7] * up + m[11] * z + m[15]; if (w < 0.5) return false; const cx = (m[0] * x - m[4] * up + m[8] * z + m[12]) / w, cy = (m[1] * x - m[5] * up + m[9] * z + m[13]) / w; return Math.abs(cx) < 1.15 && cy > -1.4 && cy < 1.15; }; // 腳在畫面下緣外、身體在畫面裡的也算
-  const logic = createTouch({ each: fn => EntityManager.forEach(fn), hero, get: id => (id ? EntityManager.get(id) : null), seen, body: e => shapeOf(e, false), edge: e => shapeOf(e, true), light, look, pool, wet: () => isWet, short: () => (field.deep > 0 ? field.step : 1), stamp: (kind, x, z, fx, fz, size, ...a) => prints.prints.stamp(kind, x, z, fx, fz, size * (field.deep > 0 ? field.size : 1), ...a), strip: (...a) => prints.prints.strip(...a), blast: (...a) => prints.prints.blast(...a), clock: () => prints.prints.clock, area }), on = logic.on;
+  const logic = createTouch({ each: fn => EntityManager.forEach(fn), hero, get: id => (id ? EntityManager.get(id) : null), seen, body: e => shapeOf(e, false), edge: e => shapeOf(e, true), light, look, pool, wet: () => isWet, short: () => (field.deep > 0 ? field.step : 1), kick: () => (field.deep > 0 ? field.kick : 1), stamp: (kind, x, z, fx, fz, size, ...a) => prints.prints.stamp(kind, x, z, fx, fz, size * (field.deep > 0 ? field.size : 1), ...a), strip: (...a) => prints.prints.strip(...a), blast: (...a) => prints.prints.blast(...a), clock: () => prints.prints.clock, area }), on = logic.on;
   // 誰放了哪一招、幾級、落在哪：Legacy 收到封包時叫的三支（MapEngine/Entity.js:1683、1729，MapEngine/Skill.js:142），包一層記下來、原函式照呼叫
   const casts = new Map(), note = (from, id) => { const key = from + '|' + id; let c = casts.get(key); if (!c) { if (casts.size > 200) casts.clear(); casts.set(key, c = { level: 0, at: -Infinity, x: 0, z: 0 }); } return c; };
   function area(id, from) { const c = note(from?.GID, id), r = areaOf(id, c.level); return !r ? null : now() - c.at < 15000 ? { r, x: c.x, z: c.z } : { r }; } // 地面技能：十五秒內那一次的落點
@@ -254,7 +254,7 @@ export function installTouch({ gl, glState, WebGL, EntityManager, EffectManager,
         tick = tickAt = plan.tick; scans = 0; const dt = last === null ? 0 : Math.min(0.25, (t - last) / 1000); last = t; isWet = plan.rain > 0.02 || plan.wet > 0.3;
         const soak = on.wet ? Math.min(1, plan.rain) : 0, dust = on.wet ? 0.45 * Math.min(1, plan.sand) : 0; worn[0] = soak > worn[0] ? Math.min(soak, worn[0] + dt / T.wetS) : Math.max(soak, worn[0] - dt / T.dryS); worn[1] = dust > worn[1] ? Math.min(dust, worn[1] + dt * 0.45 / T.wetS) : Math.max(dust, worn[1] - dt * 0.45 / T.dryS);
         for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) clip[c * 4 + r] = P[r] * V[c * 4] + P[4 + r] * V[c * 4 + 1] + P[8 + r] * V[c * 4 + 2] + P[12 + r] * V[c * 4 + 3];
-        prints.prints.step(dt, plan.gust); if (few > 0) logic.step(t, dt, on.crown ? crownChance(plan.rain) : 0, few);
+        prints.prints.step(dt, plan.gust, field.deep > 0 ? field.fill : null); if (few > 0) logic.step(t, dt, on.crown ? crownChance(plan.rain) : 0, few);
       }
       if (!(few > 0)) { if (logic.people.length) logic.clear(); return 0; } // 平衡器第 2 級起整組關：一個指令都不送，關著時打中的也不補
       let q = 0; ends[0] = q += logic.crowns.length * PART.crown; ends[1] = q += logic.steps.n * PART.step; ends[2] = q += logic.hits.n * PART.hit; q += logic.waves.n * PART.wave; if (!q || !usable()) return 0;
