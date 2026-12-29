@@ -38,6 +38,9 @@ test('頭兩格是原來的畫面，接著負片，影片沒出現以前一直�
 test('影片沒有新的一格、也沒在震：不重畫；震動中每格都畫', () => {
   const { F } = rig(); F.ground('p', 'b'); assert.equal(F.paint(5, () => {}), true); assert.equal(F.paint(5.004, () => {}), false); assert.equal(F.paint(5.04, () => {}), true); assert.equal(F.paint(5.05, () => {}, true), true); F.paint(16.45, () => {}); assert.equal(F.paint(16.452, () => {}), true);
 });
+test('影片晚開播：拉高的畫面照走，不停在那裡', () => {
+  const { F, film, last } = rig(); film.upload = () => false; F.paint(0.76, () => {}); const [a] = last().uLift; assert.equal(F.paint(0.85, () => {}), true); assert.ok(last().uLift[0] > a); film.upload = () => true; film.sync = () => { film.at = 0.8; }; F.paint(0.95, () => {}); const [b] = last().uLift; assert.ok(b > 0.4, '影片落後也不倒退');
+});
 test('玻璃：14.8 秒初裂、觸地與震波各重擊一次、光環收完才補一次；借出時自己畫在最後', () => {
   const { F, glass } = rig(); assert.deepEqual(glass.log.slice(0, 2), [['start', 'tall', 5, 14800], ['lend', true]]); for (let q = 0.1; q < AT.open; q += 1 / 60) F.paint(q, () => {}); assert.equal(glass.log.filter(x => x === 'shock').length, 2); assert.ok(glass.log.some(x => x[0] === 'draw' && x[1] === 'own')); assert.ok(!glass.log.includes('heal'));
   for (let q = AT.open; q < AT.shut - 0.02; q += 1 / 60) F.ring(q, () => {}); assert.ok(!glass.log.includes('heal'), '光環還沒收完不補'); for (let q = AT.shut; q < AT.end; q += 1 / 60) F.ring(q, () => {}); assert.equal(glass.log.filter(x => x === 'heal').length, 1); F.stop(); assert.ok(!glass.log.includes('stop'), '正常演完：讓它補完'); assert.deepEqual(glass.log.at(-1), ['lend', false]);

@@ -6,7 +6,7 @@ import { QUAKES, quakeAt } from './odin-strike-quake.mjs';
 
 const f = n => n / 30;
 // ★ 時刻（秒）。lift 負片定完開始往上拉、touch 指尖觸地（扣血）、wave 震波到腳下、ring 光環從外圈往中心收、shut 收完（玻璃這時才補）
-export const AT = Object.freeze({ lift: f(22), sky: f(56), ground: f(372), dark: f(461), white: f(478), man: f(481), touch: f(475), wave: f(493), sum: f(535), open: f(588), ring: f(589), shut: f(628.6), end: f(659) });
+export const AT = Object.freeze({ lift: f(22), join: f(36), sky: f(56), ground: f(372), dark: f(461), white: f(478), man: f(481), touch: f(475), wave: f(493), sum: f(535), open: f(588), ring: f(589), shut: f(628.6), end: f(659) });
 // 接進斷界的時間表：sealAt＝觸地、sumAt＝總傷害、totalOf＝演完；open 什麼時候世界重新動起來（光環開始收的前一格，那時底片還蓋滿）；stun、pops、small 傷害數字晚多久開始、分散多久、縮成幾成
 export const FINGER = Object.freeze({ still: 733, word: 0, hold: 0, cut: 1, shatter: 1, join: Math.round(AT.touch * 1000) - 735, roll: Math.round((AT.sum - AT.touch) * 1000), sum: 2000, heal: Math.round((AT.end - AT.sum) * 1000) - 2000, open: AT.open * 1000, shut: AT.shut * 1000, stun: 560, pops: 1350, small: 0.6 });
 export const SOUND = Object.freeze({ url: '/ro/client/sky/finger-sound.m4a?v=71b9b0da9e10', bytes: 302614 });
@@ -76,7 +76,8 @@ export function createFinger({ gl, host, crack = null, context, volume, canvas =
     // 畫一格（世界停著）。over 主角疊上去；回 false＝和上一格一樣，不用畫
     paint(q, over, always = false) {
       const r = run; if (q >= AT.lift - 0.06) film.sync(q); r.glass?.step(); if (!r.touched && q >= AT.touch) { r.touched = true; crack?.shock(); } if (!r.waved && q >= AT.wave) { r.waved = true; crack?.shock(); }
-      const has = q >= AT.lift && film.upload(), v = has ? shown(q) : q, shake = quakeAt(QUAKES.finger, q, { aspect: r.aspect, calm: r.calm }), key = `${has ? film.at : q < 0.62 ? q : 0}`; if (!always && !shake && key === r.key) return false; r.key = key;
+      // 拉高的前半秒只看時鐘（join 以前影片還被負片蓋著）：影片晚一點才開播，畫面照樣往上拉，不會停住
+      const has = q >= AT.lift && film.upload(), v = has && q > AT.join ? shown(q) : q, shake = quakeAt(QUAKES.finger, q, { aspect: r.aspect, calm: r.calm }), key = `${v === q ? q : film.at}`; if (!always && !shake && key === r.key) return false; r.key = key;
       const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, screen = s => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); if (!s) gl.viewport(0, 0, W, H); else { const w = Math.round(W * s.scale), h = Math.round(H * s.scale); gl.viewport(Math.round((W - w) / 2 + s.x * W), Math.round((H - h) / 2 - s.y * W), w, h); } };
       if (r.map && v > AT.sky) { drop(r.map); r.map = null; } if (r.plain && v > AT.dark) { drop(r.plain, r.back); r.plain = r.back = null; }
       const part = v < AT.sky && r.map ? 0 : v >= AT.ground && v < AT.dark && r.plain ? 2 : 1, cracked = r.glass?.live() ?? false, own = cracked ? host.own() : null, still = q < AT.white; // 觸地頭兩三格「指滅」兩個字還在：只震玻璃
