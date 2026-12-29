@@ -1208,7 +1208,6 @@
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-entry-heimdall.mjs","key":"timeout::timer = setTimeout(failed, timing.playback);","flow":"F178"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-entry-heimdall.mjs","key":"timeout::const late = setTimeout(() => { if (ticket === generation) { shareSeen = () => waiting(share); shareSeen(); } }, timing.readiness ?? 800);","flow":"F178","note":"按下時影片還沒抓完：過這麼久才顯示真實進度；一次性，不讀狀態。"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-entry.mjs","key":"loop::}).catch(error => {if(isCurrent()){view.openingFailed=true;paint('ERROR',error.message);}});","flow":"F105"},
-  {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-entry.mjs","key":"loop::if(isCurrent())paint('ERROR',error.message);throw error;","flow":"F105"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-entry.mjs","key":"timeout::request.timer=setTimeout(()=>{","flow":"F105"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-entry.mjs","key":"trigger::window.addEventListener('pagehide',()=>{clearRestoreRequest();leave({remember:true});});","flow":"F105"},
   {"kind":"client-timer","file":"ops/ro-stack/dashboard/service-entry.mjs","key":"trigger::window.addEventListener('pageshow',event=>{if(event.persisted){restoredCharacter=null; window.ServiceEntryContext.restore(Number(window.getServiceEntryIdentity?","flow":"F105"},
