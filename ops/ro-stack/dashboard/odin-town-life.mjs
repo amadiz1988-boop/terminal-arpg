@@ -394,7 +394,7 @@ export function createTownLife({ map: first, clock, hero, view, get, drop, emit,
     loud, heard,
     greet(make) { greeter = make(guests); if (on) greeter.enter(map); },
     elsewhere(id, out) { if (out) elsewhere.add(id); else elsewhere.delete(id); due = -Infinity; }, // 這支手機把他演在別處（野外）：城裡先不畫，也不會來打招呼；false＝照行程回來
-    owns: entity => entity.GID >= GID && entity.GID < GID + SPAN,
+    owns: entity => entity.GID >= GID && entity.GID < GID + SPAN, gidOf: who => line.find(q => q.on && q.fade >= 1 && !q.leaving && String(q.p.who) === who)?.gid ?? null,
     rows(name, list, at) { // 進場前先解好的圖：名單上的人換成「現在到幾秒內會出現在 at 附近的那幾位」的走路圖
       const ms = broken ? null : time(), next = towns.get(name);
       if (ms === null || !next) return list;

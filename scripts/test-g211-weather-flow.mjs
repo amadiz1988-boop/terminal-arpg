@@ -21,7 +21,7 @@ const live = ok => { for (let t = Date.UTC(2026, 11, 29), end = t + 60 * 24 * 60
 const [AT, CITY] = live(e => townIds.has(e.map)), [SEEN_AT, SEEN] = live(e => field(e.map) && VIEW_SPOTS[e.map]);
 
 let fixture; before(async () => { fixture = await createDashboardFixture(); if (SHOTS) mkdirSync(SHOTS, { recursive: true }); }); after(async () => { await fixture?.close(); });
-async function game(script, { query = '?weatherart=1', capabilities = { weather: { on: true } }, hunting = true, refuse = null, at = AT } = {}) {
+async function game(script, { query = '', capabilities = { weather: { on: true } }, hunting = true, refuse = null, at = AT } = {}) {
   const browser = { newPage: o => fixture.browser.newPage({ ...o, serviceWorkers: 'block', ...(SHOTS && { deviceScaleFactor: 2 }) }) }, // 素材快取（asset-sw.js）接管後，下面的假素材就攔不到
      page = await openPage(browser, fixture.server, TALL), all = [];
   if (ASSETS) await page.route('**/ro/client/**', route => { const p = new URL(route.request().url()).pathname, f = [join(ASSETS, p), join(import.meta.dirname, '../public', p)].find(existsSync); return f ? route.fulfill({ path: f }) : route.fulfill({ status: 404, body: '' }); });
@@ -79,7 +79,7 @@ void test('有觀賞區的野外：飛過去送的是那張圖和那件事；進
   }, { at: SEEN_AT });
 });
 void test('開關缺一個：零個氣象請求、零節點，大地圖和以前一樣', async () => {
-  for (const o of [{ query: '' }, { capabilities: {} }]) await game(async ({ page, all }) => {
+  for (const o of [{ query: '?weatherart=0' }, { capabilities: {} }]) await game(async ({ page, all }) => {
     await page.evaluate(() => openWorldMap()); await page.waitForSelector('.rainbow-cell'); await page.waitForTimeout(800); assert.deepEqual(all.filter(p => /weather|sky-wonders|gfx-funnel|dustwall/.test(p)), []); assert.equal(await page.evaluate(() => document.querySelectorAll('[class*="weather"]').length), 0);
   }, o);
 });

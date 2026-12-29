@@ -67,9 +67,10 @@ import {CHAT_ACTIONS, globalChatCapability, guildChatCapability, partyChatCapabi
 import {VOICE_ACTION} from './dashboard/voice-message-contract.mjs';
 import {createVoiceMessageService} from './voice-message-service.mjs';
 import { createNpcChat } from './npc-chat.mjs';
+import { createNpcStory } from './npc-story.mjs';
 import { createNpcLore } from './npc-lore.mjs';
 import { eventsAt } from './dashboard/odin-weather-events.mjs';
-import { FLIGHTS_ON, flightView } from './dashboard/odin-weather-flights.mjs';
+import { flightView } from './dashboard/odin-weather-flights.mjs';
 import { createWeatherForce } from './weather-force.mjs';
 import { shipMessage } from './ship-lines.mjs';
 import { sceneOf, viewRow } from './view-spots.mjs';
@@ -466,7 +467,7 @@ const stateSseBroker = new StateSseBroker({
 // G8L-211 自然力：天氣事件送遊戲伺服器一次（{"weatherForce": true}，要和 weatherArt 一起開）；它說支援時才開始送
 const weatherForce = createWeatherForce({on: () => stateSseBroker.settings.weatherArt === true && stateSseBroker.settings.weatherForce === true, send: message => stateSseBroker.relay?.sendForce(message) === true});
 stateSseBroker.relay?.onForce(() => weatherForce.resend(), () => { const s = weatherForce.state(); return s.on || s.sent.length > 0; }); // 開關關著：連問都不問，送給遊戲伺服器的字和以前一樣
-const tellShips = () => stateSseBroker.relay?.sendForce(shipMessage(stateSseBroker.settings.ships === true)); // 船班（{"ships": true}）
+const tellShips = () => stateSseBroker.relay?.sendForce(shipMessage(Boolean(stateSseBroker.settings.ships))); // 船班（{"ships": true}）
 stateSseBroker.relay?.onForce(tellShips); // 沒開也要說一聲「不營運」：伺服器重啟後甲板上可能還有人
 const pushReadModel = createPushReadModel({mirror: id => stateSseBroker.live.mirror(id), classify: inventoryItemFacts});
 // G8L-211 PK-N5 1b: the service window snapshots Native pushes when a window opens (memory only; null = read the export as before).
@@ -976,7 +977,7 @@ const commandAdmission = createCommandAdmission({ capabilities: sessionCapabilit
   allocateStat: (account, stat, body) => queueServerAgentStatPoint(account, stat, body),
   allocateSkill: (account, skillId, body) => queueServerAgentSkillPoint(account, skillId, body),
   // 飛到氣象現場：事件由伺服器自己照時刻算，頁面只說是哪一件；落點是那件事預先選好的觀賞點
-  weatherView: (id, mapId) => (stateSseBroker.settings.weatherArt === true ? eventsAt(Date.now(), 0).current.find(e => e.id === id && e.map === mapId)?.view ?? (FLIGHTS_ON ? flightView(id, mapId, Date.now()) : null) : null),
+  weatherView: (id, mapId) => (stateSseBroker.settings.weatherArt === true ? eventsAt(Date.now(), 0).current.find(e => e.id === id && e.map === mapId)?.view : null) ?? (stateSseBroker.settings.ships ? flightView(id, mapId, Date.now()) : null),
   // publicCode: a 503 (PLAYER_STATE_UNAVAILABLE) reaches the page by its code too (codedErrorBody), not as the generic line.
   refuse: (status, code, mark) => new HttpError(status, code, 0, code, mark) });
 const commandRow = (id) => COMMAND_TABLE.find((row) => row.id === id);
@@ -2741,9 +2742,9 @@ async function queueOwnershipCommand(
     }
   }
   const allocation = action === 'allocate_stat_point' || action === 'allocate_skill_point';
-  const strike = action === 'odin_strike';
+  const strike = action === 'odin_strike', land = action === 'odin_strike_land';
   const portable = action === 'portable_open' || action === 'portable_transact';
-  const viewSwitch = action === 'odin_eye' || strike; // Native never compares a revision here (persistent_agent_state_begin_player_view_command).
+  const viewSwitch = action === 'odin_eye' || strike || land; // Native never compares a revision here (persistent_agent_state_begin_player_view_command).
   if (allocation) {
     const capability = sessionCapabilities.read(account);
     if (!capability) throw new HttpError(503, 'PLAYER_STATE_UNAVAILABLE', 0, '', 'refused');
@@ -2767,10 +2768,10 @@ async function queueOwnershipCommand(
   let payloadObject = {};
   if (viewSwitch) {
     // Exactly Native's strict payload (persistent_agent_commands.json): Native compares the token with the owner hub token.
-    // tempo: which version of the strike's picture the page has begun (odin-strike.mjs TEMPO).
-    if ((strike ? !['std', 'slow', 'short'].includes(body.tempo) : typeof body.on !== 'boolean') || typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128)
+    // tempo: which version of the strike's picture the page has begun (odin-strike.mjs TEMPO). strikeId: the commandId of the strike whose picture the player skips.
+    if ((strike ? !['std', 'slow', 'short'].includes(body.tempo) : land ? !commandIdPattern.test(String(body.strikeId ?? '')) : typeof body.on !== 'boolean') || typeof body.viewerToken !== 'string' || !body.viewerToken || body.viewerToken.length > 128)
       throw new HttpError(422, 'invalid_payload');
-    payloadObject = strike ? { viewerToken: body.viewerToken, tempo: body.tempo } : { on: body.on, viewerToken: body.viewerToken };
+    payloadObject = strike ? { viewerToken: body.viewerToken, tempo: body.tempo } : land ? { viewerToken: body.viewerToken, strikeId: body.strikeId } : { on: body.on, viewerToken: body.viewerToken };
   } else if (portable) {
     // No revision and no bag generation: a hunting character's change with every kill. Native checks each slot named.
     const kind = body.operation === 'SELL' ? 'MERCHANT' : 'KAFRA';
@@ -3135,13 +3136,17 @@ const voiceMessages = createVoiceMessageService({ sql, decodeHexText, voiceRoot,
   fs: { writeFile, unlink, readFile, mkdir }, runtimeMode });
 await voiceMessages.init();
 // G8L-211 和世界樹的 NPC 聊天：少了金鑰、私有規則檔或總開關就是關閉，不影響開機
-let npcLore = null;
-const npcChat = await createNpcChat({ dir: join(runtime, 'npc-chat'), people: [...npcChatPeople, ...npcChatLocals], today: id => npcLore?.facts(id) ?? [], lore: () => npcLore?.greetings() ?? null, gone: (city, ms) => npcTravel?.gone(city, ms) ?? [],
+let npcLore = null, npcStory = null;
+const npcChat = await createNpcChat({ dir: join(runtime, 'npc-chat'), people: [...npcChatPeople, ...npcChatLocals], today: id => npcLore?.facts(id) ?? [], lore: () => npcLore?.greetings() ?? null, gone: (city, ms) => npcTravel?.gone(city, ms) ?? [], story: (account, id) => npcStory?.owns(account, id) ?? false,
   send: (account, data) => stateSseBroker.publishNpcChat(Number(account.characterId), Number(account.accountId), data),
   player: account => [`跟你說話的冒險者：${resolveJobName(account.classId) ?? '初心者'}，等級 ${Number(account.baseLevel) || 1}`],
   place: account => { const map = stateSseBroker.live.mirror(Number(account.characterId))?.f?.map; return map ? { map, name: worldMapNames[map] ?? null } : null; } }); // 野外遇到主角：地圖由這裡查，不收網頁說的
 const npcTravel = await import('./dashboard/odin-town-travel.mjs').then(async m => m.createTravel(JSON.parse(await readFile(join(root, 'public/ro/data/town-life/travel.json'), 'utf8'))), () => null).catch(() => null); // 誰幾點在哪座城；普隆德拉還沒上線就沒有這個檔，只講世界樹
 npcLore = await createNpcLore({ dir: join(runtime, 'npc-chat'), people: npcChatPeople, data: npcLoreData, where: npcTravel ? (id, ms) => { const at = npcTravel.at(id, ms); return at ? at.city : 'g8l_hub'; } : undefined, ask: npcChat.ask, check: npcChat.check, on: npcChat.loreOn });
+// G8L-211 NPC 劇情：私有設定檔沒開就是關的，不讀文本、不碰資料庫
+npcStory = await createNpcStory({ dir: join(runtime, 'npc-story'), sql, voice: npcChat.clip,
+  where: account => stateSseBroker.live.mirror(account.characterId)?.f ?? null,
+  send: (account, data) => stateSseBroker.publishStory(account.characterId, account.accountId, data) });
 void npcLore.refresh(); // G8L-211 今日見聞：今天還沒有才做，不擋開機
 await sql(`START TRANSACTION;
 INSERT INTO inventory (char_id,nameid,amount,equip,identify)
@@ -4500,7 +4505,7 @@ const connectionChatCache = createConnectionChatCache({
   },
 });
 // G8L-211 全服氣象事件：總開關關著就沒有這個欄位（送出去的字和以前一樣）
-const weatherCapability = () => (stateSseBroker.settings.weatherArt === true ? { weather: { on: true } } : {});
+const weatherCapability = () => ({ ...(stateSseBroker.settings.weatherArt === true ? { weather: { on: true } } : {}), ...(stateSseBroker.settings.ships ? { ships: { on: stateSseBroker.settings.ships } } : {}) }); // 航班也是：沒開就沒有 ships
 function pushedChatCapabilities(account) {
   const capability = connectionChatCache.current(account);
   return {
@@ -4509,7 +4514,7 @@ function pushedChatCapabilities(account) {
     partyText: capability.party, privateText: capability.whisper, globalText: capability.global, guildText: capability.guild,
     emotion: emotionCapability(capability), voice: voiceMessages.outbound(capability),
     voiceMaxDurationMs: voiceMessages.config.maxDurationMs,
-    voiceRecorder: {audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes}, npcChat: npcChat.capability(account), ...weatherCapability(),
+    voiceRecorder: {audioBitsPerSecond: voiceMessages.config.audioBitsPerSecond, stopLeadMs: voiceMessages.config.stopLeadMs, maxBytes: voiceMessages.config.maxBytes}, npcChat: npcChat.capability(account), ...npcStory.capability(account), ...weatherCapability(),
   };
 }
 async function readPublicChatCapability(account) {
@@ -5570,7 +5575,7 @@ async function readStateSseFingerprints(charIds) {
 const dashboardReadRoutes = createDashboardReadRoutes({
   characterProjectionCache, combatSseBroker, databaseMetrics, databasePool, databaseWriteAdmission, decodeHexText,
   domainRevisionTracker, eventLoopLagSummary, gcMetrics, isAdminSurfaceHost, json, logProjectionLineLimit,
-  loopbackRequest, moveDirect, notifyPersistentAgentCommand, npcChat, playerWebObservatory,
+  loopbackRequest, moveDirect, notifyPersistentAgentCommand, npcChat, npcStory, playerWebObservatory,
   productionMetricsStartedAt, readPublicChatCapability, securityHeaders, serviceHealth, serviceSnapshots, sql,
   voiceMessages, weatherCapability, webActivityWriter, webExperienceHealth, webExperienceTelemetry, webPresenceSummary,
 });
@@ -5737,6 +5742,7 @@ async function handleDashboardRequest(request, response) {
       const token = cookie(request, 'ro_session');
       if (token) {
         const hash = tokenHash(token);
+        for (const viewer of stateSseBroker.viewers) if (viewer.sessionHash === hash) npcStory.forget(viewer.characterId); // 登出：劇情進度不留在記憶體
         webAuthSession.invalidate(hash);
         await sql(`DELETE FROM web_sessions WHERE token_hash='${hash}';`, 'player_required', `session:${hash}`);
       }
@@ -5791,8 +5797,8 @@ async function handleDashboardRequest(request, response) {
       const combat = await combatSseRollout.read({ force: true });
       const itemIndexVersion = reloadRoAssetIndexes();
       await assetVersions.scan();
-      const policy = await rolloutGate.reload(), chat = await npcChat.reload(); void npcLore.refresh();
-      return json(response, 200, { ok: true, npcChat: chat, stateSse, combat, itemIndexVersion, rolloutRevision: policy?.revision ?? null });
+      const policy = await rolloutGate.reload(), chat = await npcChat.reload(), story = await npcStory.reload(); void npcLore.refresh();
+      return json(response, 200, { ok: true, npcChat: chat, npcStory: story, stateSse, combat, itemIndexVersion, rolloutRevision: policy?.revision ?? null });
     }
     if (url.pathname === '/api/internal/health') {
       return await dashboardReadRoutes.serveInternalHealth(request, response);
@@ -6427,6 +6433,10 @@ async function handleDashboardRequest(request, response) {
     }
     if (url.pathname === '/api/social/npc' && request.method === 'POST') {
       const { status, body } = await npcChat.handle(account, request, { requestBody, requestBinary });
+      return json(response, status, body);
+    }
+    if (url.pathname === '/api/story' && request.method === 'POST') {
+      const { status, body } = npcStory.handle(account, await requestBody(request, 2048));
       return json(response, status, body);
     }
     if (url.pathname.startsWith('/api/social/') && account.characterId &&

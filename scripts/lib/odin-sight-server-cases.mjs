@@ -37,6 +37,7 @@ const accepted = (extra, payload) => async () => {
   assert.deepEqual(JSON.parse(reply.payload), payload, 'exactly the strict payload of persistent_agent_commands.json');
   assert.equal(reply.expected, '0', 'a view switch compares no revision');
 };
+const STRIKE_ID = '3f2b8c1e-5a47-4d0b-9c36-7e1f20a4b85d';
 export const SERVER_CASES = [
   ['on missing', invalid({viewerToken: 't'})],
   ['on not a boolean', invalid({on: 'true', viewerToken: 't'})],
@@ -65,6 +66,14 @@ export const SERVER_CASES = [
     const [first, again] = [await send(), await send()];
     assert.deepEqual([first.status, again.status, db.rows.size], [202, 202, 1]);
     assert.equal(again.data.commandId, body.commandId);
+  }],
+  // 跳過 (Native process_odin_strike_land)
+  ['skip: exactly the token and the strike it is about', accepted({action: 'odin_strike_land', strikeId: STRIKE_ID, viewerToken: 'page.a', tempo: 'std', on: true}, {viewerToken: 'page.a', strikeId: STRIKE_ID})],
+  ['skip: no strike', invalid({action: 'odin_strike_land', on: true, tempo: 'std', viewerToken: 'page.a'})],
+  ['skip: not a command id', invalid({action: 'odin_strike_land', strikeId: 'x', on: true, viewerToken: 'page.a'})],
+  ['skip: token missing', invalid({action: 'odin_strike_land', strikeId: STRIKE_ID})],
+  ['the generic route admits odin_strike_land', async () => {
+    assert.ok(ownershipActionsFrom({AUCTION_ACTIONS: {}, CHAT_ACTIONS: [], VOICE_ACTION: 'social_voice'}).includes('odin_strike_land'));
   }],
   ['the generic route admits odin_strike', async () => {
     assert.ok(ownershipActionsFrom({AUCTION_ACTIONS: {}, CHAT_ACTIONS: [], VOICE_ACTION: 'social_voice'}).includes('odin_strike'));
