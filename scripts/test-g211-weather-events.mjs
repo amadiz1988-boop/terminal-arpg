@@ -107,11 +107,11 @@ const nowCheck = E => {
   for (const e of month(E, STARTS[0]).slice(0, 80)) { assert.ok(E.noticesNow(e.phases.clear - 1).some(n => n.id === `${e.id}:now`)); assert.ok(!E.noticesNow(e.phases.clear).some(n => n.event.id === e.id), '結束了'); }
 };
 void test('中途打開：進行中播「正在發生」、預告期播「預告」、結束的什麼都沒有', () => nowCheck(events));
-void test('台詞表和台詞庫文件逐字相同、順序相同（48 句）；停用的都寫了原因', () => {
+void test('台詞表和台詞庫文件逐字相同、順序相同（49 句）；停用的都寫了原因', () => {
   const doc = readFileSync(join(ROOT, 'docs/WEATHER_BROADCAST_SCRIPTS.md'), 'utf8').split('\n').filter(l => /^\d+\. /.test(l)).map(l => l.replace(/^\d+\. /, '').trim());
-  assert.equal(doc.length, 48); assert.deepEqual(spots.LINES.map(l => l.text), doc);
+  assert.equal(doc.length, 49); assert.deepEqual(spots.LINES.map(l => l.text), doc);
   for (const l of spots.LINES) { if (l.place) assert.ok(l.text.includes(l.place), l.text); if (l.off) assert.ok(l.why); }
-  assert.deepEqual(spots.LINES.map((l, i) => (l.off ? i + 1 : 0)).filter(Boolean), [6, 21, 28, 30]);
+  assert.deepEqual(spots.LINES.map((l, i) => (l.off ? i + 1 : 0)).filter(Boolean), [6, 22, 29, 31]);
 });
 void test('地名與地圖一致；座標站得到、和整張圖連著、從觀看點直直走得到', () => {
   const names = JSON.parse(readFileSync(join(ROOT, 'public/ro/data/map-names.json'), 'utf8')).entries;

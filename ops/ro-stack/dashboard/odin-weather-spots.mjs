@@ -91,6 +91,7 @@ export const LINES = Object.freeze([
   line('waterspout', '龜島', 'now', '龜島海面形成水龍捲，底部噴霧明顯，風速可達每小時八十公里。請民眾留在安全處所，不要前往海邊。'),
   line('tornado', '普隆德拉南門外', 'now', '氣象局發布龍捲風警報。普隆德拉南門外原野出現龍捲風，正朝東方移動。請民眾立即進入堅固建築物，遠離窗戶，不要在戶外停留。'),
   line('tornado', '斐揚郊外', 'now', '斐揚郊外上空漏斗雲已接觸地面，塵土飛揚。氣象局呼籲，附近民眾儘速避難，切勿前往觀看。'),
+  line('tornado', '夢羅克', 'now', '氣象局發布龍捲風警報。夢羅克城外出現龍捲風，柱身裹著大量黃沙，周圍能見度很低。請民眾立即遠離，躲進堅固建築物，不要在戶外停留。'),
   line('dustdevil', '夢羅克', 'now', '夢羅克一帶出現塵捲風，塵土被捲起數十米高。影響範圍小，請民眾經過時注意飛沙。'),
   line('dustdevil', '普隆德拉西門外', 'now', '普隆德拉西門外出現塵捲風，落葉與塵土盤旋上升。請民眾經過時注意安全。'),
   line('sandstorm', '夢羅克', 'ahead', '氣象局發布沙塵暴警報。一道沙塵牆正朝夢羅克推進，高度可達五百米，能見度將降至近乎零。請民眾緊閉門窗，不要外出。'),
@@ -125,7 +126,7 @@ export const LINES = Object.freeze([
   line('closer', null, 'end', '氣象局將持續監測，最新消息請鎖定鬼島氣象台。'),
 ]);
 // 這種現象可以在哪些地方發生：有沒停用的台詞念到、而且有站得到的座標
-export const placesOf = kind => [...new Set(LINES.filter(l => l.kind === kind && !l.off).map(l => l.place))].filter(p => PLACES[p]?.some(s => !s.todo && !s.not?.includes(kind)));
+export const placesOf = kind => [...new Set(LINES.filter(l => l.kind === kind && !l.off).map(l => l.place))].filter(p => PLACES[p]?.some(s => !s.todo && !s.not?.includes(kind))).filter(p => p !== KINDS[kind].rare?.place); // 平常會去的；少見的地點（rare）另外抽，有台詞也不算
 
 // ── 觀賞事件：不是天氣，但同一套排程、播報、飛過去看、地圖標示。要再加一種＝這裡加一筆，別的檔都不用動。 ──
 // on：開關（預設關；頁面和伺服器讀同一份）。every、at：每幾分鐘一次、那一段的第幾分到場；lead 提前幾分預告；come／stay／leave 到場、停留、離開各幾分。lead 到離開要落在同一段裡。
