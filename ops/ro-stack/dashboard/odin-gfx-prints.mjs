@@ -143,7 +143,7 @@ export const PRINT_FS = [
   'float el(vec2 p, vec2 c, vec2 r) { return (length((p - c) / r) - 1.0) * min(r.x, r.y); }',
   'float both(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }',
   'float toe(vec2 p, vec2 b) { float h = clamp(dot(p, b) / dot(b, b), 0.0, 1.0); return length(p - b * h) - 0.026 + 0.012 * h; } // 一根趾頭：從掌心到趾尖，越來越細',
-  'float hole(vec2 p) { float f = 1.0 - vK.y; return el(p, vec2(0.0, 0.02) + vWind * 0.05 * f, vec2(0.082, 0.155) * (1.0 - 0.4 * f)); } // 從上風那一側先填，洞越來越小、往下風縮',
+  'float hole(vec2 p) { float f = 1.0 - vK.y; return el(p, vec2(0.0, 0.02) + vWind * 0.05 * f, vec2(0.09, 0.145) * (1.0 - 0.4 * f)); } // 從上風那一側先填，洞越來越小、往下風縮',
   'float deep(vec2 p) { // 這一點壓多深 0～1',
   '  float k = vK.x, s = vK.w; if (k < 4.5) p += 0.005 * vec2(sin(p.y * 31.0 + s), sin(p.x * 37.0 + s * 1.7));',
   '  if (k < 0.5 && uDeep.x > 0.0) { p.x += 0.008 * sin(p.y * 24.0 + s * 3.0); return max(1.0 - smoothstep(-0.03, 0.01, hole(p)), 0.4 * (1.0 - smoothstep(0.018, 0.05, abs(p.x))) * (1.0 - smoothstep(-0.08, 0.02, p.y)) * smoothstep(-0.27, -0.18, p.y)); } // 深雪：一個直直踩下去的洞，後面拖一道腳跟刮出來的淺溝',
@@ -158,7 +158,11 @@ export const PRINT_FS = [
   '}',
   'void main() {',
   '  float kind = vK.x, k = vK.y; if (k < 0.01) discard; if (kind > 7.5) { o = vec4(mix(vec3(0.5), texture(uField, vP.yx * 0.5 + 0.5 + grit(vP.yx * vK.z * 36.0) * 0.03 / vK.z).rgb, k), 1.0); return; } vec2 p = vP.xy, l = vP.zw * (kind > 5.5 ? 0.05 : kind > 4.5 ? 0.12 : 0.016); float a = deep(p + l), b = deep(p - l), d = 0.5 * (a + b), s = a - b;', // 往光那邊走一點點還在坑裡＝這面牆迎著光
-  '  float up = max(s, 0.0), dark = d * (0.22 + (kind > 4.5 ? 0.0 : 0.7) * dot(p, vP.zw)) * (1.0 - 0.7 * up) + 0.2 * max(-s, 0.0); float rim = 0.0; if (uDeep.x > 0.0 && kind < 0.5) { float q = hole(p); rim = uDeep.x * (1.0 - smoothstep(0.0, 0.032, abs(q - 0.026))); dark = mix(dark, d * (0.34 + 0.26 * (1.0 - smoothstep(-0.03, 0.03, q + 0.05 - 0.5 * dot(p, vP.zw)))), uDeep.x); } vec3 m = 1.0 - k * clamp(dark, 0.0, 0.4 + 0.22 * uDeep.x) * uShade + k * (0.24 * up + 0.1 * rim * (0.35 + 0.65 * sin(atan(p.y, p.x) * 2.0 + vK.w) * sin(atan(p.y, p.x) * 3.0 - vK.w))); // rim：踩下去擠起來的一圈雪',
+  '  float up = max(s, 0.0), dark = d * (0.22 + (kind > 4.5 ? 0.0 : 0.7) * dot(p, vP.zw)) * (1.0 - 0.7 * up) + 0.2 * max(-s, 0.0);',
+  '  if (uDeep.x > 0.0 && kind < 0.5) { // 實拍（陰天深雪腳印）：洞口遠側 ×0.91、中段 ×0.79、最深 ×(0.69, 0.75, 0.80)；近側洞外一小片斷續翻起的雪，沒有整圈的邊',
+  '    float far = clamp(dot(p, vP.zw) / 0.13, -1.0, 1.0), q = hole(p), lip = smoothstep(0.004, 0.02, q) * (1.0 - smoothstep(0.03, 0.055, q)) * smoothstep(0.1, 0.7, -far) * smoothstep(0.0, 0.6, sin(p.x * 61.0 + vK.w * 3.0) + 0.6 * sin(p.y * 47.0 - vK.w)); vec3 wall = far > 0.0 ? vec3(mix(0.79, 0.91, far)) : mix(vec3(0.69, 0.75, 0.8), vec3(0.79), 1.0 + far);',
+  '    o = vec4(clamp(mix(vec3(1.0), wall, d * k) + 0.07 * lip * k, 0.0, 2.0) * 0.5, 1.0); return; }',
+  '  vec3 m = 1.0 - k * clamp(dark, 0.0, 0.4) * uShade + k * 0.24 * up;',
   '  o = vec4(clamp(m, 0.0, 2.0) * 0.5, 1.0); // 混色是 2 × 這裡 × 畫面：0.5＝不變',
   '}',
 ].join(NL);
@@ -229,7 +233,7 @@ export function installPrints({ gl, glState, WebGL, height, sandy }) {
       if (main) { main = false; lampOf(view, sun, aim); } drawn = 0; const live = prints.live(); if (!live.length) return; if (!vao) build();
       const blend = gl.isEnabled(gl.BLEND), depth = gl.isEnabled(gl.DEPTH_TEST), func = [...glState.blend], prev = glState.program, mask = glState.depthMask;
       if (prints.dirty) send(); gl.bindVertexArray(vao);
-      gl.useProgram(prog); gl.uniformMatrix4fv(loc.uMV, false, view); gl.uniformMatrix4fv(loc.uP, false, proj); gl.uniform3f(loc.uSun, sun[0], sun[1], ink); gl.uniform4f(loc.uNow, prints.clock, T.life, fog[0], fog[1]); gl.uniform1i(loc.uField, 11); gl.uniform3f(loc.uDeep, deep, ...wind);
+      gl.useProgram(prog); gl.uniformMatrix4fv(loc.uMV, false, view); gl.uniformMatrix4fv(loc.uP, false, proj); const n = Math.hypot(view[2], view[10]) || 1; gl.uniform3f(loc.uSun, ...(deep > 0 ? [-view[2] / n, -view[10] / n] : [sun[0], sun[1]]), ink); /* 深雪是陰天：明暗不看太陽，看洞壁離鏡頭遠近 */ gl.uniform4f(loc.uNow, prints.clock, T.life, fog[0], fog[1]); gl.uniform1i(loc.uField, 11); gl.uniform3f(loc.uDeep, deep, ...wind);
       if (snow) gl.uniform3f(loc.uShade, 1.15, 1, 0.72); else gl.uniform3f(loc.uShade, 0.88, 1, 1.12);
       gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.DST_COLOR, gl.SRC_COLOR, gl.ZERO, gl.ONE);
       for (const [first, n] of live) {

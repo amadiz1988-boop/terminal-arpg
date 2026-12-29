@@ -42,11 +42,11 @@ export const VEIL_FS = [
   '}',
 ].join(NL);
 export const FLOW_VS = [
-  HEAD, VS_COMMON, 'layout(location = 0) in vec3 aAt; layout(location = 1) in vec3 aHeap; out vec3 vW; out float vF; out vec3 vH; uniform vec4 uC; // aHeap：雪堆多高、往 x、往 z 升多少',
+  HEAD, VS_COMMON, 'layout(location = 0) in vec3 aAt; layout(location = 1) in vec4 aHeap; out vec3 vW; out float vF; out vec4 vH; uniform vec4 uC; // aHeap：雪堆多高、往 x、往 z 升多少、貼不貼著東西',
   `void main() { vec2 r = abs(aAt.xz - uC.xy) / ${VEIL.flow.toFixed(1)}; vF = 1.0 - smoothstep(0.55, 0.98, length(r)); vW = aAt; vH = aHeap; gl_Position = uP * eyeSpace(aAt + vec3(0.0, 0.22, 0.0)); }`,
 ].join(NL);
 export const FLOW_FS = [
-  HEAD, NOISE, 'in vec3 vW; in float vF; in vec3 vH; out vec4 o; uniform vec2 uLamp; uniform vec4 uMen[4]; // 附近的人（x, z, 半徑, 第一個放整體 0～1、第二個放地上那層蓋多厚）',
+  HEAD, NOISE, 'in vec3 vW; in float vF; in vec4 vH; out vec4 o; uniform vec2 uLamp; uniform vec4 uMen[4]; // 附近的人（x, z, 半徑, 第一個放整體 0～1、第二個放地上那層蓋多厚）',
   '// 貼地的雪煙：順風拉長的軟團，兩層快慢不同；地上先蓋一層薄雪（不動），主角幾格外就罩進白霧。雪蛇：貼地一條條平行的細白絲',
   'float soft(vec2 at, vec2 k, float go, float off) { return texture(uN, vec2(at.x * k.x - go, at.y * k.y + off)).r; }',
   'void main() {',
@@ -63,7 +63,7 @@ export const FLOW_FS = [
   '  float snow = (0.62 + 0.26 * texture(uN, vW.xz * 0.041).b) * (0.88 + 0.12 * ring) * uMen[0].w * uMen[1].w; vec3 face = vec3(1.0); // 薄雪（沙的時候少一點）：蓋住黃土和藍冰，厚薄不均',
   '  if (uMen[2].w > 0.5) { // 雪地：雪堆的受光背光，和風刮出來的起伏（往光那邊走一點點，高了還是低了）',
   `    vec2 k = vec2(${FIELD.ripple.long}, ${FIELD.ripple.wide}), e = vec2(dot(uLamp, w), dot(uLamp, c)) * 0.16, q2 = vec2(along, dot(vW.xz, c)); float rip = soft(q2 + e, k, 0.0, 0.21) - soft(q2 - e, k, 0.0, 0.21) + 0.5 * (soft(q2 + e, k * 2.9, 0.0, 0.7) - soft(q2 - e, k * 2.9, 0.0, 0.7));`,
-  `    float lit = clamp(-(dot(vH.yz, uLamp) * 2.4 + rip * ${FIELD.ripple.deep.toFixed(1)}), -1.0, 1.0); snow = max(snow, uMen[0].w * mix(0.86, 1.0, smoothstep(0.03, 0.2, vH.x))); face = 1.0 - vec3(${FIELD.ripple.tint.join(', ')}) * max(-lit, 0.0) + 0.08 * max(lit, 0.0); }`,
+  `    float lit = clamp(-(dot(vH.yz, uLamp) * 2.4 + rip * ${FIELD.ripple.deep.toFixed(1)}), -1.0, 1.0); snow = max(snow, uMen[0].w * mix(0.86, 1.0, smoothstep(0.03, 0.2, vH.x))); face = 1.0 - vec3(${FIELD.ripple.tint.join(', ')}) * max(-lit, 0.0) + 0.05 * max(lit, 0.0); face *= 1.0 - ${FIELD.ripple.foot} * vH.w * vH.w * vec3(1.0, 0.92, 0.8); }`,
   '  vec3 col = uCol * vec3(0.85, 0.888, 0.923) * face * snow * (1.0 - s) + uCol * (0.87 + 0.2 * smoothstep(0.36, 0.64, n)) * mix(1.0, 0.9, smoothstep(4.0, 13.0, length(vW.xz - uC.xy))) * s; col *= 1.0 - vec3(0.36, 0.3, 0.22) * dark * uMen[0].w; float a = 1.0 - (1.0 - snow) * (1.0 - s); if (a * vF < 0.004) discard; o = vec4(col, a) * vF;',
   '}',
 ].join(NL);
@@ -84,14 +84,14 @@ export const FLAKE_VS = [
 export const FLAKE_FS = [HEAD, 'uniform vec3 uTint; in vec2 vQ; flat in float vA; out vec4 o;', 'void main() { float a = (1.0 - smoothstep(0.0, 1.0, abs(vQ.y))) * (1.0 - smoothstep(0.15, 1.0, abs(vQ.x))) * vA; if (a < 0.004) discard; o = vec4(uTint * a, a); }'].join(NL);
 
 export function installWhiteout({ gl, glState = null, WebGL = null }) {
-  const K = kit(gl, glState, WebGL), side = VEIL.flow * 2 / VEIL.step + 1, at = new Float32Array(side * side * 6), men = new Float32Array(16), sheets = new Float32Array(12), box3 = new Float32Array(12), go3 = new Float32Array(12), look3 = new Float32Array(12); let made = null, broken = null, home = null, last = { draws: 0 };
+  const K = kit(gl, glState, WebGL), side = VEIL.flow * 2 / VEIL.step + 1, at = new Float32Array(side * side * 7), men = new Float32Array(16), sheets = new Float32Array(12), box3 = new Float32Array(12), go3 = new Float32Array(12), look3 = new Float32Array(12); let made = null, broken = null, home = null, last = { draws: 0 };
   function prepare() {
     if (made || broken) return Boolean(made);
     const s = K.save(), box = gl.getParameter(gl.ARRAY_BUFFER_BINDING), quads = (side - 1) ** 2, index = new Uint16Array(quads * 6);
     for (let i = 0; i < quads; i++) { const a = Math.floor(i / (side - 1)) * side + i % (side - 1); index.set([a, a + 1, a + side + 1, a, a + side + 1, a + side], i * 6); }
     try {
       made = { veil: K.build(VEIL_VS, VEIL_FS), flow: K.build(FLOW_VS, FLOW_FS), flake: K.build(FLAKE_VS, FLAKE_FS), noise: noiseTexture(gl), vao: gl.createVertexArray(), at: gl.createBuffer(), index: gl.createBuffer(), n: index.length }; home = null;
-      gl.bindVertexArray(made.vao); gl.bindBuffer(gl.ARRAY_BUFFER, made.at); gl.bufferData(gl.ARRAY_BUFFER, at.byteLength, gl.DYNAMIC_DRAW); for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, 12 * i); }
+      gl.bindVertexArray(made.vao); gl.bindBuffer(gl.ARRAY_BUFFER, made.at); gl.bufferData(gl.ARRAY_BUFFER, at.byteLength, gl.DYNAMIC_DRAW); for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3 + i, gl.FLOAT, false, 28, 12 * i); }
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, made.index); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
     } catch (e) { broken = String(e?.message ?? e); }
     K.restore(s); gl.bindBuffer(gl.ARRAY_BUFFER, box);
@@ -100,7 +100,7 @@ export function installWhiteout({ gl, glState = null, WebGL = null }) {
   // 腳下的地形：走出 4 格才重抄一次（3,721 個點）。field：雪堆（odin-gfx-snowfield.mjs createField；沙塵暴沒有）
   function lay([x, z], groundAt, field, stamp) {
     const hx = Math.round(x / 4) * 4, hz = Math.round(z / 4) * 4; if (home && home[0] === hx && home[1] === hz && home[2] === stamp) return; home = [hx, hz, stamp];
-    for (let j = 0, k = 0; j < side; j++) for (let i = 0; i < side; i++) { const px = hx - VEIL.flow + i * VEIL.step, pz = hz - VEIL.flow + j * VEIL.step, h = field ? field.heap(px, pz) : 0; at[k++] = px; at[k++] = groundAt(px, pz) + h; at[k++] = pz; at[k++] = h; at[k++] = field ? (field.heap(px + 1, pz) - field.heap(px - 1, pz)) / 2 : 0; at[k++] = field ? (field.heap(px, pz + 1) - field.heap(px, pz - 1)) / 2 : 0; }
+    for (let j = 0, k = 0; j < side; j++) for (let i = 0; i < side; i++) { const px = hx - VEIL.flow + i * VEIL.step, pz = hz - VEIL.flow + j * VEIL.step, h = field ? field.heap(px, pz) : 0; at[k++] = px; at[k++] = groundAt(px, pz) + h; at[k++] = pz; at[k++] = h; at[k++] = field ? (field.heap(px + 1, pz) - field.heap(px - 1, pz)) / 2 : 0; at[k++] = field ? (field.heap(px, pz + 1) - field.heap(px, pz - 1)) / 2 : 0; at[k++] = field ? field.foot(px, pz) : 0; }
     gl.bindBuffer(gl.ARRAY_BUFFER, made.at); gl.bufferSubData(gl.ARRAY_BUFFER, 0, at);
   }
   // under＝地上那一層：在人物之前畫，不然腳會被它切掉一截；其餘在人物之後
