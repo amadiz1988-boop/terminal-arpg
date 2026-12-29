@@ -15,7 +15,7 @@ async function rig({ cases, N, X0, CELLS, version = '' }) {
   const ink = (u, v) => u >= 3 && u < 11 || u >= 11 && v >= 4 && v < 10, S = 64, idx = new Uint8Array(S * S), rgba = new Uint8Array(S * S * 4), idxOwn = new Uint8Array(S * S), rgbaOwn = new Uint8Array(S * S * 4), lifted = new Uint8Array(S * S * 4), TOP = 42; // lifted：人形只占上面 42 列（66%），下面接著方向圖（odin-actor-relief.mjs lift）
   for (let v = 0; v < 32; v++) for (let u = 0; u < 16; u++) if (ink(u, v)) { const k = (v + 8) * S + u + 8; idx[k] = 5; rgba[k * 4 + 3] = 255; }
   for (let k = 0; k < S * S; k++) if (ink(Math.floor(k % S / 4), Math.floor(k / S / 2))) { idxOwn[k] = 5; rgbaOwn[k * 4 + 3] = 255; }
-  for (let k = 0; k < S * S; k++) lifted[k * 4 + 3] = k >= TOP * S || ink(Math.floor(k % S / 4), Math.floor((Math.floor(k / S) + 0.5) / TOP * 32)) ? 255 : 0;
+  for (let k = 0; k < S * S; k++) lifted[k * 4 + 3] = k < TOP * S && ink(Math.floor(k % S / 4), Math.floor((Math.floor(k / S) + 0.5) / TOP * 32)) ? 255 : 0;
   const FRAMES = [1, 2].map(k => { const px = k === 2 ? 4 : 1, data = new Uint8Array(16 * 32 * px); for (let v = 0; v < 32; v++) for (let u = 0; u < 16; u++) if (ink(u, v)) data[(v * 16 + u + 1) * px - 1] = 255; return { type: k - 1, width: 16, height: 32, data }; }); // 圖集裡那兩種的原圖：影子模組看得到圖的形狀（R-trim）
   const texture = (target, unit, format, inner, data) => {
     const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(target, t);
