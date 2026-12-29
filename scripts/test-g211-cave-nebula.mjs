@@ -262,7 +262,7 @@ try {
   };
   const gl = Renderer.gl, mv = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -10, 1]), proj = new Float32Array([1.2, 0, 0, 0, 0, 0.6, 0, 0, 0, 0, -1, -1, 0, 0, -2, 0]);
   Sky.init(gl, 'prt_fild08.rsw'); // Legacy 的天空：不在 WeatherTable.sky 的圖＝黑、不畫雲（Sky.js:53-58）
-  const draws = look => { setSkyLook(look); let n = 0; for (const k of ['drawArrays', 'drawElements']) gl[k] = (...a) => { n++; return WebGL2RenderingContext.prototype[k].apply(gl, a); }; try { Sky.render(gl, mv, proj, { exist: false }, 1000); } finally { delete gl.drawArrays; delete gl.drawElements; } return n; }; // 天空用網格畫（drawElements），兩種都數
+  const draws = look => { setSkyLook(look); let n = 0; for (const k of ['drawArrays', 'drawElements']) gl[k] = (...a) => { if (gl.getParameter(gl.VIEWPORT)[0] >= 0) n++; return WebGL2RenderingContext.prototype[k].apply(gl, a); }; try { Sky.render(gl, mv, proj, { exist: false }, 1000); } finally { delete gl.drawArrays; delete gl.drawElements; } return n; }; // 天空用網格畫（drawElements），兩種都數；暖機那一筆畫在畫面外（視埠從 -2 起），不算
   out.dungeon = enter('gef_dun00', 0); out.field = enter('prt_fild08', 0);
   out.wallUp = enter('prt_fild08', 40); out.wallDown = enter('prt_fild08', -40); out.after = enter('prt_fild07', 0);
   out.caveSky = draws({ zenith: [0, 0, 0], horizon: [0, 0, 0], sun: [0, -1, 0], cover: 0, night: 1, sunVisible: 0, cloud: 0, glow: [0, 0, 0], cave: true, nebula: 'trifid' });
@@ -358,16 +358,19 @@ function matchRef(r, c, opts) { // 圓內（不淡出的部分）每 3 格取一
   return { n, ratio: ok / Math.max(1, n), worst };
 }
 
-void test('WebGL2 參考值：洞穴抬頭、往下看（轉 137.5°、縮 0.62、換一區、一半亮）每個像素取到星雲圖的那一點；星雲隨 PHOTO.drift 慢慢轉', { timeout: 120000 }, async () => {
+void test('WebGL2 參考值：洞穴抬頭、往下看（轉 137.5°、縮 0.62、換一區、一半亮）每個像素取到星雲圖的那一點；星雲不飄（雲飄動 #1126），?clouds=old 才隨 PHOTO.drift 慢慢轉', { timeout: 120000 }, async () => {
   const up = cam(30, 45, 1.6), down = cam(30, -45, 1.6), Q = PHOTO.period * 1000 / 4; // sin＝±1 的兩個時刻：off＝±PHOTO.drift
   const steps = [...load(CAVE, up), shot(CAVE, up, T * 2), shot(CAVE, down, T * 2), shot(CAVE, up, T * 2 + Q), shot(CAVE, up, T * 2 + 3 * Q)];
-  const r = await inChrome(skyRun, { src: SKY_SRC, patterns: { trifid: POS }, steps });
+  const RIDING = "const riding = cloudsChoice() === 'new';"; assert.equal(SKY_SRC.split(RIDING).length, 2, '錨點 ' + RIDING);
+  for (const [mode, src, drift] of [['雲飄動', SKY_SRC, 0], ['?clouds=old', SKY_SRC.replace(RIDING, 'const riding = false;'), PHOTO.drift]]) {
+  const r = await inChrome(skyRun, { src, patterns: { trifid: POS }, steps });
   const S = i => ({ ...r.out.at(i), W: r.W, H: r.H });
-  for (const [name, s, c, off] of [['抬頭', S(-4), up, 0], ['往下看', S(-3), down, 0], ['飄到 +drift', S(-2), up, PHOTO.drift], ['飄到 −drift', S(-1), up, -PHOTO.drift]]) {
-    const m = matchRef(s, c, { off }); assert.ok(m.n > 200 && m.ratio > 0.9, `${name}：${(m.ratio * 100).toFixed(1)}% 對上參考值（${m.n} 點）${JSON.stringify(m.worst)}`);
+  for (const [name, s, c, off] of [['抬頭', S(-4), up, 0], ['往下看', S(-3), down, 0], ['四分之一週期', S(-2), up, drift], ['四分之三週期', S(-1), up, -drift]]) {
+    const m = matchRef(s, c, { off }); assert.ok(m.n > 200 && m.ratio > 0.9, `${mode} ${name}：${(m.ratio * 100).toFixed(1)}% 對上參考值（${m.n} 點）${JSON.stringify(m.worst)}`);
   }
   let moved = 0, ring = 0; for (let y = 1; y < r.H; y += 3) for (let x = 1; x < r.W; x += 3) { const e = refPixel(up, x, y, r.W, r.H); if (!e.full) continue; ring++; const a = at(S(-2), x, y), b = at(S(-1), x, y); if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) >= 3) moved++; }
-  assert.ok(moved / ring > 0.3, `+drift 與 −drift 兩個時刻星雲有轉（${moved}/${ring}）`);
+  if (drift) assert.ok(moved / ring > 0.3, `${mode}：兩個時刻星雲有轉（${moved}/${ring}）`); else assert.equal(moved, 0, `${mode}：兩個時刻星雲一樣（${moved}/${ring}）`);
+  }
 });
 
 async function deepRules(src) {
