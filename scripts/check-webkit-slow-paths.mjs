@@ -68,7 +68,7 @@ export const ONCE = Object.freeze({
   'vendor/rbl/Loaders/Targa.js': { '解圖 toDataURL': [1, '沒有人叫'] },
   'vendor/rbl/Renderer/Effects/Damage.js': { '拿畫布上傳貼圖': [3, '文字圖（MISS、爆擊底）載入地圖時各一次；數字那一處打包時換成不走畫布的（gen-odin-rbl-bundle.mjs damageNumberFill）'] },
   'vendor/rbl/Renderer/Effects/LockOnTarget.js': { '拿畫布上傳貼圖': [1, '圖載好時一次'] },
-  'vendor/rbl/Renderer/Effects/PoisonEffect.js': { '問顯示晶片 isTexture': [1, '未確認：主角中毒的整段時間每格一次（原廠寫法）；手機上要等多久沒量過'] },
+  'vendor/rbl/Renderer/Effects/PoisonEffect.js': { '問顯示晶片 isTexture': [1, '打包時拿掉這一句，改成記著、換新繪圖環境時才重建（gen-odin-rbl-bundle.mjs poisonKeep）'] },
   'vendor/rbl/Renderer/Effects/PokJukWeatherEffect.js': { '拿畫布上傳貼圖': [1, '煙火第一次出現時一次'] },
   'vendor/rbl/Renderer/Effects/PostProcess.js': { '問顯示晶片 isTexture': [5, '離開地圖、改大小、重建畫布時'], '問顯示晶片 isRenderbuffer': [5, '離開地圖、改大小、重建畫布時'], '問顯示晶片 isFramebuffer': [5, '離開地圖、改大小、重建畫布時'], '問顯示晶片 checkFramebufferStatus': [1, '離開地圖、改大小、重建畫布時'] },
   'vendor/rbl/Renderer/Effects/RainWeather.js': { '問顯示晶片 isTexture': [5, '未確認：伺服器送原廠下雨（EF_RAIN）時每格 5 次；平常的雨是我們自己的，不走這裡。哪些地圖會送沒查出來'], '拿畫布上傳貼圖': [1, '原廠下雨第一次打雷時一次'] },
