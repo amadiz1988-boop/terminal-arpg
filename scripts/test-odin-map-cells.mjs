@@ -6,11 +6,12 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdir
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { test } from 'node:test';
+import nodeTest from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { inflateSync, deflateSync } from 'node:zlib';
 import { LIMITS, TYPE, createOdinMapCells, mapCellsUrl } from '../ops/ro-stack/dashboard/odin-map-cells.mjs';
 import { buildOutputs, encodePack, loadPinnedCaches, parseMapCacheFile } from './gen-odin-map-cells.mjs';
+import { missingText } from './lib/native-root.mjs';
 
 const repo = resolve(import.meta.dirname, '..');
 const packs = join(repo, 'public/ro/data/odin-map-cells');
@@ -22,11 +23,23 @@ const serverCell = (gat) => GAT2CELL[gat] ?? [0, 0, 0];
 // Legacy src/Renderer/Map/Altitude.js:375-382 TYPE_TABLE (WALKABLE 2, NONE 1, WATER 4, SNIPABLE 8 per :359-364).
 const LEGACY_TYPE_TABLE = { 0: 10, 1: 1, 2: 10, 3: 14, 4: 10, 5: 8, 6: 10 };
 
+const hubCache = nativeRoot && join(nativeRoot, 'db/import/map_cache.dat');
+const nativeReady = Boolean(hubCache) && existsSync(hubCache) && parseMapCacheFile(readFileSync(hubCache)).some(entry => entry.name === 'g8l_hub');
+class MissingNative extends Error {}
 function requireNative() {
-  assert.ok(nativeRoot && existsSync(join(nativeRoot, 'db/import/map_cache.dat')),
-    'G108_NATIVE_ROOT must point at a Native origin/main snapshot with db/import/map_cache.dat (Web ci.yml builds it with build.py)');
+  if (!nativeReady) throw new MissingNative('G108_NATIVE_ROOT must point at a Native origin/main snapshot whose db/import/map_cache.dat has g8l_hub (Web ci.yml builds it with build.py)');
   return nativeRoot;
 }
+// A machine without that Native build skips the tests that read it and says so; in CI they stay red.
+const test = (name, ...rest) => {
+  const body = rest.pop();
+  return nodeTest(name, ...rest, async t => {
+    try { await body(t); } catch (error) {
+      if (!(error instanceof MissingNative) || process.env.CI) throw error;
+      t.skip(missingText('Native 的 db/import/map_cache.dat（要含 g8l_hub）', '設 G108_NATIVE_ROOT，map_cache 用 tools/shared-service-hub/build.py 產生'));
+    }
+  });
+};
 // Independent map_cache reader (doc/map_cache.txt; 8-byte main header as map.cpp:164-167 lays it out), rAthena lookup order (map.cpp:3937-3940).
 function serverMap(name) {
   for (const file of ['db/import/map_cache.dat', 'db/re/map_cache.dat', 'db/map_cache.dat']) {

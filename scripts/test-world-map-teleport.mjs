@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import {
   classifyFarmTeleport,
   eligibleNormalFarmMonsters,
   farmTeleportCost,
   worldMapTeleportDecision,
 } from '../ops/ro-stack/persistent-agent/world-map-teleport-policy.mjs';
-import { parseBlockedWorldMapFlags } from
+import { BLOCKED_FLAG_FILES, parseBlockedWorldMapFlags, readBlockedWorldMaps } from
   '../ops/ro-stack/persistent-agent/world-map-teleport-catalog.mjs';
 import { loadWorldMapTestCatalog } from './lib/world-map-test-catalog.mjs';
 
@@ -75,16 +77,33 @@ assert.equal(classifyFarmTeleport({ inventory: { ...loaded, evidence: { flags: [
   'MAP_ACCESS_RESTRICTED');
 assert.deepEqual([...parseBlockedWorldMapFlags('niflheim mapflag restricted 7\nmag_dun03 mapflag nowarpto')],
   ['mag_dun03']);
+// G8L-211: a later `off` takes that one flag off (npc.cpp npc_parse_mapflag); another flag on the map, or an earlier `off`, keeps it blocked.
+assert.deepEqual([...parseBlockedWorldMapFlags('man_fild01\tmapflag\tnowarpto\nmag_dun03\tmapflag\tnowarpto\r', 'man_fild01\tmapflag\tnowarpto\toff')],
+  ['mag_dun03']);
+assert.deepEqual([...parseBlockedWorldMapFlags('a mapflag nowarpto\na mapflag gvg', 'a mapflag nowarpto off')], ['a']);
+assert.deepEqual([...parseBlockedWorldMapFlags('a mapflag nowarpto off', 'a mapflag nowarpto')], ['a']);
+// Read from the server's own folder: one without g8l_vendor_limits_off.txt (before Native #442) keeps them blocked, one with it opens them: six fields, then 14 high dungeons.
+const freed = ['ein_dun03', 'gl_cas02_', 'gl_chyard_', 'lasa_dun01', 'lasa_dun02', 'lasa_dun03', 'lhz_dun03', 'lhz_dun04', 'mag_dun03',
+  'man_fild01', 'man_fild02', 'man_fild03', 'moc_prydn1', 'moc_prydn2', 'nyd_dun01', 'oz_dun01', 'oz_dun02',
+  'spl_fild01', 'spl_fild02', 'spl_fild03'];
+assert.equal(BLOCKED_FLAG_FILES.at(-1), 'npc/custom/g8l_vendor_limits_off.txt', 'loaded after the vendor files');
+const oldServer = mkdtempSync(join(tmpdir(), 'g8l-blocked-'));
+try {
+  for (const path of BLOCKED_FLAG_FILES.slice(0, -1)) {
+    mkdirSync(dirname(join(oldServer, path)), { recursive: true });
+    copyFileSync(join(native, path), join(oldServer, path));
+  }
+  const [blockedBefore, blockedNow] = await Promise.all([oldServer, native].map(readBlockedWorldMaps));
+  assert.deepEqual([...blockedBefore].filter((map) => !blockedNow.has(map)).sort(), freed, 'exactly these maps open');
+} finally { rmSync(oldServer, { recursive: true, force: true }); }
 assert.deepEqual(eligibleNormalFarmMonsters({ monsters: [normal, event] },
   { ...loaded, evidence: { spawns: [] } }), []);
 
 const { mapInfo, catalog } = await loadWorldMapTestCatalog(root, native);
 for (const mapId of ['ver_eju', 'ver_tunn', 'verus03', 'niflheim', 'tur_dun05'])
   assert.equal(catalog.get(mapId)?.farmSelectionAvailable, true, mapId);
-for (const mapId of ['mag_dun03', 'lhz_dun03', 'ein_dun03']) {
-  assert.equal(catalog.get(mapId)?.farmSelectionAvailable, false, mapId);
-  assert.equal(catalog.get(mapId)?.availabilityReason, 'MAP_ACCESS_RESTRICTED', mapId);
-}
+for (const mapId of freed)
+  assert.equal(catalog.get(mapId)?.farmSelectionAvailable, true, mapId);
 assert.equal(catalog.get('tur_dun05')?.landing, null,
   'Native owns the server-selected cell for a map-level farm intent');
 for (const mapId of ['mjolnir_07', 'pay_fild04', 'moc_pryd01']) {
@@ -108,7 +127,7 @@ const after = [...catalog.values()].filter((row) => row.farmSelectionAvailable).
 const positionedMapIds = new Set(mapInfo.worldMap.regions.flatMap((region) => region.mapIds));
 const positioned = [...catalog.values()].filter((row) =>
   row.farmSelectionAvailable && positionedMapIds.has(row.map)).length;
-assert.equal(after, 281);
+assert.equal(after, 301);
 for (const mapId of ['lasa_fild01', 'lasa_fild02'])
   assert.equal(catalog.get(mapId)?.farmSelectionAvailable, true, mapId);
 const towns = [...catalog.values()].filter((row) => row.townTeleportAvailable);
@@ -138,7 +157,7 @@ for (const region of visibleRegions) {
   `${region.regionId}: map-info region projection`);
 }
 assert.equal(visibleFloorUnclassified, 0);
-assert.equal([...visibleIds].length, 360);
+assert.equal([...visibleIds].length, 366);
 const visibleAudit = JSON.parse(await readFile(join(root,
   'docs/openkore-reference/world-map-visible-coverage.json'), 'utf8'));
 assert.equal(visibleAudit.blockedByReason.QUEST_ACCESS_REVIEW_REQUIRED ?? 0, 0);

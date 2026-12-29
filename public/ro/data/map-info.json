@@ -55,8 +55,8 @@
           "y2": 57
         },
         "levelRange": {
-          "min": 73,
-          "max": 119
+          "min": 90,
+          "max": 90
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -174,7 +174,8 @@
         ],
         "availableMapIds": [
           "mag_dun01",
-          "mag_dun02"
+          "mag_dun02",
+          "mag_dun03"
         ],
         "name": "朱諾 諾可羅德 1樓",
         "position": {
@@ -268,7 +269,7 @@
           "y2": 116
         },
         "levelRange": {
-          "min": 73,
+          "min": 81,
           "max": 81
         },
         "availableForAfk": true,
@@ -294,8 +295,8 @@
           "y2": 116
         },
         "levelRange": {
-          "min": 73,
-          "max": 119
+          "min": 84,
+          "max": 90
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -321,7 +322,7 @@
         },
         "levelRange": {
           "min": 84,
-          "max": 119
+          "max": 84
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -539,7 +540,7 @@
           "y2": 173
         },
         "levelRange": {
-          "min": 14,
+          "min": 95,
           "max": 103
         },
         "availableForAfk": true,
@@ -565,7 +566,7 @@
           "y2": 173
         },
         "levelRange": {
-          "min": 80,
+          "min": 83,
           "max": 83
         },
         "availableForAfk": true,
@@ -591,8 +592,8 @@
           "y2": 173
         },
         "levelRange": {
-          "min": 75,
-          "max": 83
+          "min": 81,
+          "max": 81
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -618,7 +619,7 @@
         },
         "levelRange": {
           "min": 119,
-          "max": 128
+          "max": 119
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -735,7 +736,7 @@
           "y2": 212
         },
         "levelRange": {
-          "min": 84,
+          "min": 85,
           "max": 87
         },
         "availableForAfk": true,
@@ -761,7 +762,7 @@
           "y2": 173
         },
         "levelRange": {
-          "min": 73,
+          "min": 83,
           "max": 83
         },
         "availableForAfk": true,
@@ -834,7 +835,7 @@
           "y2": 234
         },
         "levelRange": {
-          "min": 95,
+          "min": 101,
           "max": 101
         },
         "availableForAfk": true,
@@ -860,7 +861,7 @@
           "y2": 234
         },
         "levelRange": {
-          "min": 95,
+          "min": 101,
           "max": 101
         },
         "availableForAfk": true,
@@ -912,7 +913,7 @@
           "y2": 234
         },
         "levelRange": {
-          "min": 101,
+          "min": 108,
           "max": 108
         },
         "availableForAfk": true,
@@ -938,7 +939,7 @@
           "y2": 234
         },
         "levelRange": {
-          "min": 87,
+          "min": 91,
           "max": 91
         },
         "availableForAfk": true,
@@ -965,7 +966,7 @@
         },
         "levelRange": {
           "min": 87,
-          "max": 91
+          "max": 87
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -991,7 +992,7 @@
         },
         "levelRange": {
           "min": 87,
-          "max": 91
+          "max": 87
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -1042,7 +1043,7 @@
           "y2": 234
         },
         "levelRange": {
-          "min": 75,
+          "min": 80,
           "max": 83
         },
         "availableForAfk": true,
@@ -1068,8 +1069,8 @@
           "y2": 234
         },
         "levelRange": {
-          "min": 73,
-          "max": 80
+          "min": 75,
+          "max": 75
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -1094,8 +1095,8 @@
           "y2": 234
         },
         "levelRange": {
-          "min": 73,
-          "max": 81
+          "min": 75,
+          "max": 75
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -1121,7 +1122,7 @@
         },
         "levelRange": {
           "min": 92,
-          "max": 128
+          "max": 119
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -1146,7 +1147,7 @@
           "y2": 234
         },
         "levelRange": {
-          "min": 119,
+          "min": 126,
           "max": 128
         },
         "availableForAfk": true,
@@ -1238,7 +1239,7 @@
           "y2": 293
         },
         "levelRange": {
-          "min": 30,
+          "min": 65,
           "max": 82
         },
         "availableForAfk": true,
@@ -1264,7 +1265,7 @@
           "y2": 251
         },
         "levelRange": {
-          "min": 90,
+          "min": 96,
           "max": 97
         },
         "availableForAfk": true,
@@ -1280,8 +1281,11 @@
           "oz_dun01",
           "oz_dun02"
         ],
-        "availableMapIds": [],
-        "name": "oz_dun01",
+        "availableMapIds": [
+          "oz_dun01",
+          "oz_dun02"
+        ],
+        "name": "歐茲迷宮 1樓",
         "position": {
           "x1": 53,
           "y1": 232,
@@ -1292,10 +1296,10 @@
           "min": 177,
           "max": 179
         },
-        "availableForAfk": false,
-        "unlocked": false,
-        "selectable": false,
-        "unlockCondition": "目前不符合掛機地圖條件"
+        "availableForAfk": true,
+        "unlocked": true,
+        "selectable": true,
+        "unlockCondition": null
       },
       {
         "regionId": "region-50",
@@ -1316,7 +1320,7 @@
         },
         "levelRange": {
           "min": 95,
-          "max": 101
+          "max": 100
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -1341,7 +1345,7 @@
           "y2": 291
         },
         "levelRange": {
-          "min": 81,
+          "min": 86,
           "max": 86
         },
         "availableForAfk": true,
@@ -1367,7 +1371,7 @@
           "y2": 291
         },
         "levelRange": {
-          "min": 81,
+          "min": 84,
           "max": 92
         },
         "availableForAfk": true,
@@ -1954,7 +1958,7 @@
           "y2": 386
         },
         "levelRange": {
-          "min": 65,
+          "min": 70,
           "max": 75
         },
         "availableForAfk": true,
@@ -2084,7 +2088,7 @@
         },
         "levelRange": {
           "min": 101,
-          "max": 105
+          "max": 101
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -2110,7 +2114,7 @@
         },
         "levelRange": {
           "min": 62,
-          "max": 65
+          "max": 62
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -2140,7 +2144,7 @@
         },
         "levelRange": {
           "min": 146,
-          "max": 149
+          "max": 148
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -2198,7 +2202,8 @@
         ],
         "availableMapIds": [
           "ein_dun01",
-          "ein_dun02"
+          "ein_dun02",
+          "ein_dun03"
         ],
         "name": "艾音貝赫礦山 1樓",
         "position": {
@@ -2234,7 +2239,7 @@
           "y2": 453
         },
         "levelRange": {
-          "min": 109,
+          "min": 140,
           "max": 142
         },
         "availableForAfk": true,
@@ -2249,11 +2254,14 @@
         "mapIds": [
           "lhz_dun01",
           "lhz_dun02",
-          "lhz_dun03"
+          "lhz_dun03",
+          "lhz_dun04"
         ],
         "availableMapIds": [
           "lhz_dun01",
-          "lhz_dun02"
+          "lhz_dun02",
+          "lhz_dun03",
+          "lhz_dun04"
         ],
         "name": "活體實驗研究所 地下1樓",
         "position": {
@@ -2263,7 +2271,7 @@
           "y2": 405
         },
         "levelRange": {
-          "min": 81,
+          "min": 95,
           "max": 121
         },
         "availableForAfk": true,
@@ -2310,7 +2318,7 @@
           "y2": 468
         },
         "levelRange": {
-          "min": 101,
+          "min": 110,
           "max": 110
         },
         "availableForAfk": true,
@@ -2409,7 +2417,7 @@
           "y2": 468
         },
         "levelRange": {
-          "min": 32,
+          "min": 34,
           "max": 34
         },
         "availableForAfk": true,
@@ -2435,7 +2443,7 @@
           "y2": 468
         },
         "levelRange": {
-          "min": 65,
+          "min": 70,
           "max": 70
         },
         "availableForAfk": true,
@@ -2462,7 +2470,7 @@
         },
         "levelRange": {
           "min": 65,
-          "max": 70
+          "max": 65
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -2487,7 +2495,7 @@
           "y2": 468
         },
         "levelRange": {
-          "min": 65,
+          "min": 75,
           "max": 75
         },
         "availableForAfk": true,
@@ -2518,7 +2526,7 @@
         },
         "levelRange": {
           "min": 22,
-          "max": 39
+          "max": 24
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -2669,9 +2677,13 @@
         "labelKind": "normal",
         "mapId": "spl_fild01",
         "mapIds": [
+          "spl_fild01",
+          "nyd_dun01"
+        ],
+        "availableMapIds": [
+          "nyd_dun01",
           "spl_fild01"
         ],
-        "availableMapIds": [],
         "name": "史波浪壯麗原野",
         "position": {
           "x1": 482,
@@ -2683,10 +2695,10 @@
           "min": 113,
           "max": 120
         },
-        "availableForAfk": false,
-        "unlocked": false,
-        "selectable": false,
-        "unlockCondition": "目前不符合掛機地圖條件"
+        "availableForAfk": true,
+        "unlocked": true,
+        "selectable": true,
+        "unlockCondition": null
       },
       {
         "regionId": "region-105",
@@ -2706,7 +2718,7 @@
           "y2": 543
         },
         "levelRange": {
-          "min": 109,
+          "min": 140,
           "max": 142
         },
         "availableForAfk": true,
@@ -2736,8 +2748,8 @@
           "y2": 493
         },
         "levelRange": {
-          "min": 1,
-          "max": 75
+          "min": 25,
+          "max": 25
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -2763,7 +2775,7 @@
         },
         "levelRange": {
           "min": 100,
-          "max": 122
+          "max": 100
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -2788,7 +2800,7 @@
           "y2": 527
         },
         "levelRange": {
-          "min": 65,
+          "min": 86,
           "max": 86
         },
         "availableForAfk": true,
@@ -2840,7 +2852,7 @@
           "y2": 527
         },
         "levelRange": {
-          "min": 3,
+          "min": 13,
           "max": 13
         },
         "availableForAfk": true,
@@ -2866,7 +2878,7 @@
           "y2": 527
         },
         "levelRange": {
-          "min": 23,
+          "min": 26,
           "max": 29
         },
         "availableForAfk": true,
@@ -2892,7 +2904,7 @@
           "y2": 527
         },
         "levelRange": {
-          "min": 55,
+          "min": 59,
           "max": 59
         },
         "availableForAfk": true,
@@ -2919,7 +2931,7 @@
         },
         "levelRange": {
           "min": 55,
-          "max": 59
+          "max": 55
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -2945,7 +2957,7 @@
         },
         "levelRange": {
           "min": 47,
-          "max": 59
+          "max": 47
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -2970,7 +2982,7 @@
           "y2": 527
         },
         "levelRange": {
-          "min": 47,
+          "min": 75,
           "max": 75
         },
         "availableForAfk": true,
@@ -3019,13 +3031,17 @@
           "gl_sew02",
           "gl_sew03",
           "gl_sew04",
-          "gl_step"
+          "gl_step",
+          "gl_cas02_",
+          "gl_chyard_"
         ],
         "availableMapIds": [
           "gl_cas01",
           "gl_cas02",
+          "gl_cas02_",
           "gl_church",
           "gl_chyard",
+          "gl_chyard_",
           "gl_dun01",
           "gl_dun02",
           "gl_in01",
@@ -3047,7 +3063,7 @@
           "y2": 522
         },
         "levelRange": {
-          "min": 46,
+          "min": 70,
           "max": 103
         },
         "availableForAfk": true,
@@ -3073,7 +3089,7 @@
           "y2": 548
         },
         "levelRange": {
-          "min": 50,
+          "min": 87,
           "max": 91
         },
         "availableForAfk": true,
@@ -3120,7 +3136,7 @@
           "y2": 586
         },
         "levelRange": {
-          "min": 59,
+          "min": 79,
           "max": 79
         },
         "availableForAfk": true,
@@ -3146,8 +3162,8 @@
           "y2": 586
         },
         "levelRange": {
-          "min": 1,
-          "max": 6
+          "min": 4,
+          "max": 4
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -3193,8 +3209,8 @@
           "y2": 586
         },
         "levelRange": {
-          "min": 1,
-          "max": 6
+          "min": 5,
+          "max": 5
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -3245,7 +3261,7 @@
           "y2": 586
         },
         "levelRange": {
-          "min": 8,
+          "min": 14,
           "max": 14
         },
         "availableForAfk": true,
@@ -3271,8 +3287,8 @@
           "y2": 586
         },
         "levelRange": {
-          "min": 1,
-          "max": 6
+          "min": 3,
+          "max": 3
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -3298,7 +3314,7 @@
         },
         "levelRange": {
           "min": 21,
-          "max": 30
+          "max": 21
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -3323,7 +3339,7 @@
           "y2": 570
         },
         "levelRange": {
-          "min": 30,
+          "min": 38,
           "max": 38
         },
         "availableForAfk": true,
@@ -3401,7 +3417,9 @@
         "mapIds": [
           "spl_fild02"
         ],
-        "availableMapIds": [],
+        "availableMapIds": [
+          "spl_fild02"
+        ],
         "name": "史波浪壯麗原野",
         "position": {
           "x1": 482,
@@ -3411,12 +3429,12 @@
         },
         "levelRange": {
           "min": 105,
-          "max": 109
+          "max": 105
         },
-        "availableForAfk": false,
-        "unlocked": false,
-        "selectable": false,
-        "unlockCondition": "目前不符合掛機地圖條件"
+        "availableForAfk": true,
+        "unlocked": true,
+        "selectable": true,
+        "unlockCondition": null
       },
       {
         "regionId": "region-133",
@@ -3446,7 +3464,9 @@
         "mapIds": [
           "man_fild01"
         ],
-        "availableMapIds": [],
+        "availableMapIds": [
+          "man_fild01"
+        ],
         "name": "魔怒克原野",
         "position": {
           "x1": 661,
@@ -3458,10 +3478,10 @@
           "min": 114,
           "max": 118
         },
-        "availableForAfk": false,
-        "unlocked": false,
-        "selectable": false,
-        "unlockCondition": "目前不符合掛機地圖條件"
+        "availableForAfk": true,
+        "unlocked": true,
+        "selectable": true,
+        "unlockCondition": null
       },
       {
         "regionId": "region-135",
@@ -3470,7 +3490,9 @@
         "mapIds": [
           "man_fild02"
         ],
-        "availableMapIds": [],
+        "availableMapIds": [
+          "man_fild02"
+        ],
         "name": "魔怒克原野",
         "position": {
           "x1": 752,
@@ -3482,10 +3504,10 @@
           "min": 125,
           "max": 133
         },
-        "availableForAfk": false,
-        "unlocked": false,
-        "selectable": false,
-        "unlockCondition": "目前不符合掛機地圖條件"
+        "availableForAfk": true,
+        "unlocked": true,
+        "selectable": true,
+        "unlockCondition": null
       },
       {
         "regionId": "region-136",
@@ -3604,7 +3626,7 @@
         },
         "levelRange": {
           "min": 95,
-          "max": 105
+          "max": 101
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -3650,7 +3672,7 @@
           "y2": 643
         },
         "levelRange": {
-          "min": 13,
+          "min": 38,
           "max": 38
         },
         "availableForAfk": true,
@@ -3677,7 +3699,7 @@
         },
         "levelRange": {
           "min": 13,
-          "max": 19
+          "max": 13
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -3702,7 +3724,7 @@
           "y2": 643
         },
         "levelRange": {
-          "min": 13,
+          "min": 19,
           "max": 19
         },
         "availableForAfk": true,
@@ -3729,7 +3751,7 @@
         },
         "levelRange": {
           "min": 11,
-          "max": 21
+          "max": 11
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -3775,7 +3797,7 @@
           "y2": 643
         },
         "levelRange": {
-          "min": 1,
+          "min": 6,
           "max": 6
         },
         "availableForAfk": true,
@@ -3853,7 +3875,9 @@
         "mapIds": [
           "spl_fild03"
         ],
-        "availableMapIds": [],
+        "availableMapIds": [
+          "spl_fild03"
+        ],
         "name": "史波浪壯麗原野",
         "position": {
           "x1": 482,
@@ -3865,10 +3889,10 @@
           "min": 109,
           "max": 120
         },
-        "availableForAfk": false,
-        "unlocked": false,
-        "selectable": false,
-        "unlockCondition": "目前不符合掛機地圖條件"
+        "availableForAfk": true,
+        "unlocked": true,
+        "selectable": true,
+        "unlockCondition": null
       },
       {
         "regionId": "region-152",
@@ -3889,7 +3913,7 @@
         },
         "levelRange": {
           "min": 118,
-          "max": 132
+          "max": 125
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -3903,7 +3927,9 @@
         "mapIds": [
           "man_fild03"
         ],
-        "availableMapIds": [],
+        "availableMapIds": [
+          "man_fild03"
+        ],
         "name": "魔怒克原野",
         "position": {
           "x1": 661,
@@ -3915,10 +3941,10 @@
           "min": 123,
           "max": 128
         },
-        "availableForAfk": false,
-        "unlocked": false,
-        "selectable": false,
-        "unlockCondition": "目前不符合掛機地圖條件"
+        "availableForAfk": true,
+        "unlocked": true,
+        "selectable": true,
+        "unlockCondition": null
       },
       {
         "regionId": "region-154",
@@ -3995,7 +4021,7 @@
           "y2": 701
         },
         "levelRange": {
-          "min": 43,
+          "min": 44,
           "max": 45
         },
         "availableForAfk": true,
@@ -4225,7 +4251,7 @@
         },
         "levelRange": {
           "min": 100,
-          "max": 105
+          "max": 108
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -4276,8 +4302,8 @@
           "y2": 757
         },
         "levelRange": {
-          "min": 66,
-          "max": 83
+          "min": 80,
+          "max": 80
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -4421,7 +4447,7 @@
         },
         "levelRange": {
           "min": 61,
-          "max": 130
+          "max": 61
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -4473,7 +4499,7 @@
         },
         "levelRange": {
           "min": 48,
-          "max": 66
+          "max": 56
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -4577,7 +4603,7 @@
         },
         "levelRange": {
           "min": 30,
-          "max": 37
+          "max": 30
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -4630,7 +4656,7 @@
           "y2": 743
         },
         "levelRange": {
-          "min": 24,
+          "min": 51,
           "max": 51
         },
         "availableForAfk": true,
@@ -4677,8 +4703,8 @@
           "y2": 799
         },
         "levelRange": {
-          "min": 100,
-          "max": 125
+          "min": 110,
+          "max": 121
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -4704,7 +4730,7 @@
         },
         "levelRange": {
           "min": 64,
-          "max": 72
+          "max": 70
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -4771,7 +4797,11 @@
           "lasa_dun02",
           "lasa_dun03"
         ],
-        "availableMapIds": [],
+        "availableMapIds": [
+          "lasa_dun01",
+          "lasa_dun02",
+          "lasa_dun03"
+        ],
         "name": "龍巢穴1樓",
         "position": {
           "x1": 971,
@@ -4783,10 +4813,10 @@
           "min": 18,
           "max": 20
         },
-        "availableForAfk": false,
-        "unlocked": false,
-        "selectable": false,
-        "unlockCondition": "目前不符合掛機地圖條件"
+        "availableForAfk": true,
+        "unlocked": true,
+        "selectable": true,
+        "unlockCondition": null
       },
       {
         "regionId": "region-188",
@@ -4879,7 +4909,7 @@
           "y2": 803
         },
         "levelRange": {
-          "min": 17,
+          "min": 18,
           "max": 18
         },
         "availableForAfk": true,
@@ -4906,7 +4936,7 @@
         },
         "levelRange": {
           "min": 32,
-          "max": 38
+          "max": 32
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -4953,7 +4983,9 @@
           "moc_pryd03",
           "moc_pryd04",
           "moc_pryd05",
-          "moc_pryd06"
+          "moc_pryd06",
+          "moc_prydn1",
+          "moc_prydn2"
         ],
         "availableMapIds": [
           "moc_pryd01",
@@ -4961,7 +4993,9 @@
           "moc_pryd03",
           "moc_pryd04",
           "moc_pryd05",
-          "moc_pryd06"
+          "moc_pryd06",
+          "moc_prydn1",
+          "moc_prydn2"
         ],
         "name": "夢羅克金字塔 1樓",
         "position": {
@@ -5154,7 +5188,7 @@
           "y2": 834
         },
         "levelRange": {
-          "min": 64,
+          "min": 76,
           "max": 76
         },
         "availableForAfk": true,
@@ -5209,7 +5243,7 @@
         },
         "levelRange": {
           "min": 2,
-          "max": 5
+          "max": 2
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -5338,7 +5372,7 @@
           "y2": 861
         },
         "levelRange": {
-          "min": 1,
+          "min": 8,
           "max": 8
         },
         "availableForAfk": true,
@@ -5364,7 +5398,7 @@
           "y2": 861
         },
         "levelRange": {
-          "min": 25,
+          "min": 29,
           "max": 29
         },
         "availableForAfk": true,
@@ -5443,7 +5477,7 @@
         },
         "levelRange": {
           "min": 45,
-          "max": 48
+          "max": 45
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -5684,7 +5718,7 @@
           "y2": 931
         },
         "levelRange": {
-          "min": 17,
+          "min": 18,
           "max": 18
         },
         "availableForAfk": true,
@@ -5712,7 +5746,7 @@
           "y2": 906
         },
         "levelRange": {
-          "min": 30,
+          "min": 35,
           "max": 37
         },
         "availableForAfk": true,
@@ -5738,8 +5772,8 @@
           "y2": 931
         },
         "levelRange": {
-          "min": 1,
-          "max": 8
+          "min": 6,
+          "max": 6
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -5785,7 +5819,7 @@
           "y2": 950
         },
         "levelRange": {
-          "min": 45,
+          "min": 47,
           "max": 47
         },
         "availableForAfk": true,
@@ -5811,7 +5845,7 @@
           "y2": 950
         },
         "levelRange": {
-          "min": 45,
+          "min": 48,
           "max": 48
         },
         "availableForAfk": true,
@@ -5863,7 +5897,7 @@
           "y2": 950
         },
         "levelRange": {
-          "min": 28,
+          "min": 31,
           "max": 33
         },
         "availableForAfk": true,
@@ -5889,8 +5923,8 @@
           "y2": 950
         },
         "levelRange": {
-          "min": 2,
-          "max": 12
+          "min": 9,
+          "max": 10
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -5916,7 +5950,7 @@
         },
         "levelRange": {
           "min": 12,
-          "max": 16
+          "max": 14
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -6078,7 +6112,7 @@
         },
         "levelRange": {
           "min": 17,
-          "max": 18
+          "max": 17
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -6104,7 +6138,7 @@
         },
         "levelRange": {
           "min": 61,
-          "max": 63
+          "max": 61
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -6181,8 +6215,8 @@
           "y2": 1009
         },
         "levelRange": {
-          "min": 43,
-          "max": 50
+          "min": 48,
+          "max": 48
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -6233,7 +6267,7 @@
           "y2": 1009
         },
         "levelRange": {
-          "min": 12,
+          "min": 16,
           "max": 16
         },
         "availableForAfk": true,
@@ -6259,7 +6293,7 @@
           "y2": 1009
         },
         "levelRange": {
-          "min": 61,
+          "min": 63,
           "max": 63
         },
         "availableForAfk": true,
@@ -6286,7 +6320,7 @@
         },
         "levelRange": {
           "min": 37,
-          "max": 72
+          "max": 37
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -6311,8 +6345,8 @@
           "y2": 1004
         },
         "levelRange": {
-          "min": 40,
-          "max": 90
+          "min": 86,
+          "max": 88
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -6371,8 +6405,8 @@
           "y2": 1014
         },
         "levelRange": {
-          "min": 89,
-          "max": 94
+          "min": 90,
+          "max": 92
         },
         "availableForAfk": true,
         "unlocked": true,
@@ -10466,13 +10500,13 @@
       "hasMvp": false,
       "dungeon": null,
       "category": "SCRIPT_GATED",
-      "farmSelectionAvailable": false,
-      "availabilityReason": "MAP_ACCESS_RESTRICTED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
       "routeClass": null,
-      "availableForAfk": false,
-      "unlocked": false,
-      "selectable": false,
-      "grindable": false,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
       "worldPosition": {
         "mapId": "ein_dun03",
         "x1": 579,
@@ -12480,6 +12514,68 @@
       "townTeleportAvailable": false,
       "worldMapSelectable": true
     },
+    "gl_cas02_": {
+      "id": "gl_cas02_",
+      "name": "幻象迴廊 2樓",
+      "totalMonsters": 195,
+      "monsterTypes": 13,
+      "normalMonsterCount": 192,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 192,
+      "combatMonsterTypes": 10,
+      "resourceMonsterCount": 0,
+      "levelRange": {
+        "min": 151,
+        "max": 151
+      },
+      "fullLevelRange": {
+        "min": 34,
+        "max": 151
+      },
+      "primaryMonsters": [
+        {
+          "id": 2477,
+          "name": "孤魂怨靈",
+          "level": 151,
+          "count": 60
+        },
+        {
+          "id": 21792,
+          "name": "光斑",
+          "level": 151,
+          "count": 45
+        },
+        {
+          "id": 21794,
+          "name": "廢柴殭屍",
+          "level": 151,
+          "count": 44
+        }
+      ],
+      "bossCount": 3,
+      "bossTypes": 3,
+      "hasMvp": true,
+      "dungeon": null,
+      "category": "SCRIPT_GATED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
+      "routeClass": null,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
+      "worldPosition": {
+        "mapId": "gl_cas02_",
+        "x1": 285,
+        "y1": 488,
+        "x2": 375,
+        "y2": 522
+      },
+      "detail": "/ro/data/map-info/gl_cas02_.json",
+      "reviewedDetail": false,
+      "townTeleportAvailable": false,
+      "worldMapSelectable": true
+    },
     "gl_church": {
       "id": "gl_church",
       "name": "克雷斯特漢姆古城 修道院",
@@ -12613,6 +12709,68 @@
       },
       "detail": "/ro/data/map-info/gl_chyard.json",
       "reviewedDetail": true,
+      "townTeleportAvailable": false,
+      "worldMapSelectable": true
+    },
+    "gl_chyard_": {
+      "id": "gl_chyard_",
+      "name": "修道院公墓",
+      "totalMonsters": 358,
+      "monsterTypes": 9,
+      "normalMonsterCount": 358,
+      "normalMonsterTypes": 9,
+      "combatMonsterCount": 358,
+      "combatMonsterTypes": 9,
+      "resourceMonsterCount": 0,
+      "levelRange": {
+        "min": 110,
+        "max": 134
+      },
+      "fullLevelRange": {
+        "min": 110,
+        "max": 143
+      },
+      "primaryMonsters": [
+        {
+          "id": 2481,
+          "name": "守墓怨靈",
+          "level": 110,
+          "count": 91
+        },
+        {
+          "id": 21716,
+          "name": "幻影殭屍",
+          "level": 110,
+          "count": 91
+        },
+        {
+          "id": 21719,
+          "name": "廢柴殭屍",
+          "level": 134,
+          "count": 36
+        }
+      ],
+      "bossCount": 0,
+      "bossTypes": 0,
+      "hasMvp": false,
+      "dungeon": null,
+      "category": "SCRIPT_GATED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
+      "routeClass": null,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
+      "worldPosition": {
+        "mapId": "gl_chyard_",
+        "x1": 285,
+        "y1": 488,
+        "x2": 375,
+        "y2": 522
+      },
+      "detail": "/ro/data/map-info/gl_chyard_.json",
+      "reviewedDetail": false,
       "townTeleportAvailable": false,
       "worldMapSelectable": true
     },
@@ -16863,13 +17021,13 @@
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
-      "farmSelectionAvailable": false,
-      "availabilityReason": "MAP_ACCESS_RESTRICTED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
       "routeClass": null,
-      "availableForAfk": false,
-      "unlocked": false,
-      "selectable": false,
-      "grindable": false,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
       "worldPosition": {
         "mapId": "lasa_dun01",
         "x1": 971,
@@ -16919,13 +17077,13 @@
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
-      "farmSelectionAvailable": false,
-      "availabilityReason": "MAP_ACCESS_RESTRICTED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
       "routeClass": null,
-      "availableForAfk": false,
-      "unlocked": false,
-      "selectable": false,
-      "grindable": false,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
       "worldPosition": {
         "mapId": "lasa_dun02",
         "x1": 971,
@@ -16975,13 +17133,13 @@
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
-      "farmSelectionAvailable": false,
-      "availabilityReason": "MAP_ACCESS_RESTRICTED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
       "routeClass": null,
-      "availableForAfk": false,
-      "unlocked": false,
-      "selectable": false,
-      "grindable": false,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
       "worldPosition": {
         "mapId": "lasa_dun03",
         "x1": 971,
@@ -17346,13 +17504,13 @@
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
-      "farmSelectionAvailable": false,
-      "availabilityReason": "MAP_ACCESS_RESTRICTED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
       "routeClass": null,
-      "availableForAfk": false,
-      "unlocked": false,
-      "selectable": false,
-      "grindable": false,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
       "worldPosition": {
         "mapId": "lhz_dun03",
         "x1": 382,
@@ -17361,6 +17519,68 @@
         "y2": 405
       },
       "detail": "/ro/data/map-info/lhz_dun03.json",
+      "reviewedDetail": false,
+      "townTeleportAvailable": false,
+      "worldMapSelectable": true
+    },
+    "lhz_dun04": {
+      "id": "lhz_dun04",
+      "name": "活體實驗研究所 地下 4樓",
+      "totalMonsters": 462,
+      "monsterTypes": 21,
+      "normalMonsterCount": 455,
+      "normalMonsterTypes": 14,
+      "combatMonsterCount": 455,
+      "combatMonsterTypes": 14,
+      "resourceMonsterCount": 0,
+      "levelRange": {
+        "min": 141,
+        "max": 141
+      },
+      "fullLevelRange": {
+        "min": 141,
+        "max": 142
+      },
+      "primaryMonsters": [
+        {
+          "id": 2223,
+          "name": "闇●智者",
+          "level": 141,
+          "count": 81
+        },
+        {
+          "id": 2225,
+          "name": "闇●神行太保",
+          "level": 141,
+          "count": 57
+        },
+        {
+          "id": 21778,
+          "name": "古肋骨尼亞",
+          "level": 141,
+          "count": 49
+        }
+      ],
+      "bossCount": 7,
+      "bossTypes": 7,
+      "hasMvp": false,
+      "dungeon": null,
+      "category": "SCRIPT_GATED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
+      "routeClass": null,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
+      "worldPosition": {
+        "mapId": "lhz_dun04",
+        "x1": 382,
+        "y1": 372,
+        "x2": 474,
+        "y2": 405
+      },
+      "detail": "/ro/data/map-info/lhz_dun04.json",
       "reviewedDetail": false,
       "townTeleportAvailable": false,
       "worldMapSelectable": true
@@ -18323,13 +18543,13 @@
       "hasMvp": false,
       "dungeon": null,
       "category": "SCRIPT_GATED",
-      "farmSelectionAvailable": false,
-      "availabilityReason": "MAP_ACCESS_RESTRICTED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
       "routeClass": null,
-      "availableForAfk": false,
-      "unlocked": false,
-      "selectable": false,
-      "grindable": false,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
       "worldPosition": {
         "mapId": "mag_dun03",
         "x1": 465,
@@ -18533,13 +18753,13 @@
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
-      "farmSelectionAvailable": false,
-      "availabilityReason": "MAP_ACCESS_RESTRICTED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
       "routeClass": null,
-      "availableForAfk": false,
-      "unlocked": false,
-      "selectable": false,
-      "grindable": false,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
       "worldPosition": {
         "mapId": "man_fild01",
         "x1": 661,
@@ -18607,13 +18827,13 @@
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
-      "farmSelectionAvailable": false,
-      "availabilityReason": "MAP_ACCESS_RESTRICTED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
       "routeClass": null,
-      "availableForAfk": false,
-      "unlocked": false,
-      "selectable": false,
-      "grindable": false,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
       "worldPosition": {
         "mapId": "man_fild02",
         "x1": 752,
@@ -18681,13 +18901,13 @@
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
-      "farmSelectionAvailable": false,
-      "availabilityReason": "MAP_ACCESS_RESTRICTED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
       "routeClass": null,
-      "availableForAfk": false,
-      "unlocked": false,
-      "selectable": false,
-      "grindable": false,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
       "worldPosition": {
         "mapId": "man_fild03",
         "x1": 661,
@@ -20833,6 +21053,142 @@
       "townTeleportAvailable": false,
       "worldMapSelectable": false
     },
+    "moc_prydn1": {
+      "id": "moc_prydn1",
+      "name": "夢羅克金字塔地下1樓 夢魘",
+      "totalMonsters": 314,
+      "monsterTypes": 7,
+      "normalMonsterCount": 314,
+      "normalMonsterTypes": 7,
+      "combatMonsterCount": 314,
+      "combatMonsterTypes": 7,
+      "resourceMonsterCount": 0,
+      "levelRange": {
+        "min": 115,
+        "max": 121
+      },
+      "fullLevelRange": {
+        "min": 58,
+        "max": 121
+      },
+      "primaryMonsters": [
+        {
+          "id": 2353,
+          "name": "米洛斯-夢魘",
+          "level": 121,
+          "count": 78
+        },
+        {
+          "id": 21715,
+          "name": "殭屍波里斯",
+          "level": 117,
+          "count": 71
+        },
+        {
+          "id": 2355,
+          "name": "木乃伊犬-夢魘",
+          "level": 115,
+          "count": 65
+        },
+        {
+          "id": 21713,
+          "name": "殭屍麥克斯明",
+          "level": 115,
+          "count": 65
+        }
+      ],
+      "bossCount": 0,
+      "bossTypes": 0,
+      "hasMvp": false,
+      "dungeon": null,
+      "category": "SCRIPT_GATED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
+      "routeClass": null,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
+      "worldPosition": {
+        "mapId": "moc_prydn1",
+        "x1": 449,
+        "y1": 759,
+        "x2": 538,
+        "y2": 793
+      },
+      "detail": "/ro/data/map-info/moc_prydn1.json",
+      "reviewedDetail": false,
+      "townTeleportAvailable": false,
+      "worldMapSelectable": true
+    },
+    "moc_prydn2": {
+      "id": "moc_prydn2",
+      "name": "夢羅克金字塔地下2樓 夢魘",
+      "totalMonsters": 234,
+      "monsterTypes": 8,
+      "normalMonsterCount": 234,
+      "normalMonsterTypes": 8,
+      "combatMonsterCount": 234,
+      "combatMonsterTypes": 8,
+      "resourceMonsterCount": 0,
+      "levelRange": {
+        "min": 115,
+        "max": 141
+      },
+      "fullLevelRange": {
+        "min": 56,
+        "max": 141
+      },
+      "primaryMonsters": [
+        {
+          "id": 21754,
+          "name": "怨念獸",
+          "level": 141,
+          "count": 64
+        },
+        {
+          "id": 2355,
+          "name": "木乃伊犬-夢魘",
+          "level": 115,
+          "count": 35
+        },
+        {
+          "id": 21964,
+          "name": "殭屍蘭吉爾",
+          "level": 115,
+          "count": 35
+        },
+        {
+          "id": 2356,
+          "name": "邪惡箱-夢魘",
+          "level": 137,
+          "count": 35
+        }
+      ],
+      "bossCount": 0,
+      "bossTypes": 0,
+      "hasMvp": false,
+      "dungeon": null,
+      "category": "SCRIPT_GATED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
+      "routeClass": null,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
+      "worldPosition": {
+        "mapId": "moc_prydn2",
+        "x1": 449,
+        "y1": 759,
+        "x2": 538,
+        "y2": 793
+      },
+      "detail": "/ro/data/map-info/moc_prydn2.json",
+      "reviewedDetail": false,
+      "townTeleportAvailable": false,
+      "worldMapSelectable": true
+    },
     "moc_ruins": {
       "id": "moc_ruins",
       "name": "沙漠之都 夢羅克",
@@ -21662,6 +22018,74 @@
       "townTeleportAvailable": false,
       "worldMapSelectable": true
     },
+    "nyd_dun01": {
+      "id": "nyd_dun01",
+      "name": "史波浪壯麗粗暴者的傷口 1樓",
+      "totalMonsters": 139,
+      "monsterTypes": 10,
+      "normalMonsterCount": 139,
+      "normalMonsterTypes": 10,
+      "combatMonsterCount": 139,
+      "combatMonsterTypes": 10,
+      "resourceMonsterCount": 0,
+      "levelRange": {
+        "min": 113,
+        "max": 121
+      },
+      "fullLevelRange": {
+        "min": 101,
+        "max": 135
+      },
+      "primaryMonsters": [
+        {
+          "id": 2013,
+          "name": "暴躁龍",
+          "level": 114,
+          "count": 40
+        },
+        {
+          "id": 21708,
+          "name": "焊接機械人",
+          "level": 113,
+          "count": 31
+        },
+        {
+          "id": 2016,
+          "name": "水精靈",
+          "level": 121,
+          "count": 20
+        },
+        {
+          "id": 21709,
+          "name": "採礦機器人",
+          "level": 121,
+          "count": 15
+        }
+      ],
+      "bossCount": 0,
+      "bossTypes": 0,
+      "hasMvp": false,
+      "dungeon": null,
+      "category": "SCRIPT_GATED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
+      "routeClass": null,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
+      "worldPosition": {
+        "mapId": "nyd_dun01",
+        "x1": 482,
+        "y1": 455,
+        "x2": 570,
+        "y2": 543
+      },
+      "detail": "/ro/data/map-info/nyd_dun01.json",
+      "reviewedDetail": false,
+      "townTeleportAvailable": false,
+      "worldMapSelectable": true
+    },
     "odin_past": {
       "id": "odin_past",
       "name": "古代奧丁神殿",
@@ -22011,7 +22435,7 @@
     },
     "oz_dun01": {
       "id": "oz_dun01",
-      "name": "oz_dun01",
+      "name": "歐茲迷宮 1樓",
       "totalMonsters": 145,
       "monsterTypes": 3,
       "normalMonsterCount": 145,
@@ -22046,13 +22470,13 @@
       "hasMvp": false,
       "dungeon": null,
       "category": "SCRIPT_GATED",
-      "farmSelectionAvailable": false,
-      "availabilityReason": "MAP_ACCESS_RESTRICTED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
       "routeClass": null,
-      "availableForAfk": false,
-      "unlocked": false,
-      "selectable": false,
-      "grindable": false,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
       "worldPosition": {
         "mapId": "oz_dun01",
         "x1": 53,
@@ -22067,7 +22491,7 @@
     },
     "oz_dun02": {
       "id": "oz_dun02",
-      "name": "oz_dun02",
+      "name": "歐茲迷宮 2樓",
       "totalMonsters": 145,
       "monsterTypes": 4,
       "normalMonsterCount": 145,
@@ -22114,13 +22538,13 @@
       "hasMvp": false,
       "dungeon": null,
       "category": "SCRIPT_GATED",
-      "farmSelectionAvailable": false,
-      "availabilityReason": "MAP_ACCESS_RESTRICTED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
       "routeClass": null,
-      "availableForAfk": false,
-      "unlocked": false,
-      "selectable": false,
-      "grindable": false,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
       "worldPosition": {
         "mapId": "oz_dun02",
         "x1": 53,
@@ -25490,13 +25914,13 @@
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
-      "farmSelectionAvailable": false,
-      "availabilityReason": "MAP_ACCESS_RESTRICTED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
       "routeClass": null,
-      "availableForAfk": false,
-      "unlocked": false,
-      "selectable": false,
-      "grindable": false,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
       "worldPosition": {
         "mapId": "spl_fild01",
         "x1": 482,
@@ -25558,13 +25982,13 @@
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
-      "farmSelectionAvailable": false,
-      "availabilityReason": "MAP_ACCESS_RESTRICTED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
       "routeClass": null,
-      "availableForAfk": false,
-      "unlocked": false,
-      "selectable": false,
-      "grindable": false,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
       "worldPosition": {
         "mapId": "spl_fild02",
         "x1": 482,
@@ -25632,13 +26056,13 @@
       "hasMvp": false,
       "dungeon": null,
       "category": "SERVICE_ONLY",
-      "farmSelectionAvailable": false,
-      "availabilityReason": "MAP_ACCESS_RESTRICTED",
+      "farmSelectionAvailable": true,
+      "availabilityReason": null,
       "routeClass": null,
-      "availableForAfk": false,
-      "unlocked": false,
-      "selectable": false,
-      "grindable": false,
+      "availableForAfk": true,
+      "unlocked": true,
+      "selectable": true,
+      "grindable": true,
       "worldPosition": {
         "mapId": "spl_fild03",
         "x1": 482,

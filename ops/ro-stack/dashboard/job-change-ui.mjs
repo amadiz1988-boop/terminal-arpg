@@ -98,7 +98,7 @@ export const JOB_NAMES = Object.freeze({
   4087: '機械工匠',
   // job-table:end names
 });
-export const jobName = id => id == null ? '讀取中' : JOB_NAMES[id] ?? `職業 ${id}`;
+export const jobName = id => id == null ? '—' : JOB_NAMES[id] ?? `職業 ${id}`;
 const reasonText = r => ReasonText.known(r, 'jobChange') ?? '轉職未完成，職業沒有變更';
 
 // Level gaps and the remaining point blocker come from Native.
@@ -127,7 +127,12 @@ export function jobChangeSurface(snapshot, session) {
   showStats(snapshot?.currentJob, snapshot?.baseLevel ?? '—');
   const paintChoices = () => {
     body.replaceChildren(); footer.hidden = true; confirm.disabled = true;
-    if (!snapshot?.consistent) { body.append(create('p', 'job-change-empty', '轉職資料尚未就緒，請重新開啟轉職服務。')); return; }
+    if (!snapshot) { // its receipt is on the way; a failed trip covers this page. The room its choices take is kept, so the picture does not shrink when they come.
+      const room = create('div', 'job-change-choices'), job = results?.live?.(Number(window.getServiceEntryIdentity?.()))?.job;
+      room.setAttribute('aria-hidden', 'true'); room.append(...Array.from({length: job === 0 ? 6 : 2}, () => create('div', 'job-change-choice')));
+      body.append(create('p', 'job-change-empty', '讀取中'), room); footer.hidden = false; return;
+    }
+    if (!snapshot.consistent) { body.append(create('p', 'job-change-empty', '轉職資料尚未就緒，請重新開啟轉職服務。')); return; }
     if (!snapshot.available) { body.append(create('p', 'job-change-empty', '轉職服務尚未開放。')); return; }
     if (!snapshot.options.length) {
       if (snapshot.reason === 'NO_NEXT_JOB') { body.append(create('p', 'job-change-empty', '目前職業尚無可轉職職業。')); return; }
