@@ -662,7 +662,8 @@ for (const failures of [['service', 'service'], ['lookup', 'service'], ['service
         assert.equal(f.requests.filter(r => r.path.includes('/commands/')).length, index + 1);
       }
       const before = f.requests.length;
-      assert.equal(before, failures.includes('lookup') ? 7 : 8);
+      assert.equal(before, failures.includes('lookup') ? 6 : 7);
+      assert.equal(f.requests.some(r => r.path.endsWith('/ownership')), false, 'the pushed ownership is sent directly, not read first');
       assert.equal(f.requests.filter(r => r.path === '/api/kafra').length, failures.filter(v => v === 'service').length);
       retry.click(); await f.settle();
       console.log(`R2-F1 ${failures.join('-')}: ${before}->${f.requests.length}, POST=${f.posts().length}`);

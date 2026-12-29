@@ -70,6 +70,19 @@ export function prefetchHeimdallFilms(except, { fetchImpl = globalThis.fetch?.bi
 // asks a <video>'s file in ranges, which neither its HTTP cache nor asset-sw.js keeps; the films are immutable, so one already kept costs a disk read.
 export function keepFilmBytes(url, fetchImpl = globalThis.fetch?.bind(globalThis)) { fetchImpl?.(url, { priority: 'low' }).then(response => response.arrayBuffer()).catch(() => {}); }
 
+// A film loaded ahead and left paused can lose its source: what it had not read yet still came through the service worker (asset-sw.js), which the browser
+// puts to sleep after some 30 s, and the next play() ends in MEDIA_ERR_NETWORK (12/29, R150). The whole file is on the device by then, so load() again finds it there.
+export function reloadFilm(video, timeoutMs) {
+  return new Promise(resolve => {
+    const done = event => {
+      clearTimeout(timer); video.removeEventListener('canplay', done); video.removeEventListener('error', done); resolve(event?.type === 'canplay');
+    };
+    const timer = setTimeout(done, timeoutMs);
+    video.addEventListener('canplay', done); video.addEventListener('error', done);
+    video.load();
+  });
+}
+
 // Follows the film's own light: samples the outer film columns every frame and
 // drives backdrop brightness and glow, so flashes and the final blackout reach the edges.
 // Also cross-fades the full-body backdrop into the close-up backdrop as the camera pushes in.
@@ -234,7 +247,7 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
     played = true; heldBy = hold; playing = true;
     sync?.start();
     return new Promise(resolve => {
-      let timer, settled = false, watching = 0, heldAt = null;
+      let timer, settled = false, watching = 0, heldAt = null, reloading = false, reloaded = false;
       const finish = (result) => {
         if (settled) return;
         settled = true; clearTimeout(timer); if (watching) cancelFrame(watching);
@@ -246,11 +259,25 @@ export function createHeimdallMedia({ video, overlay, status, body = document.bo
         resolve(result);
       };
       const ended = () => finish('ended');
-      const failed = () => { state = 'FAILED'; emit(); finish('fallback'); };
+      const lost = () => { state = 'FAILED'; emit(); finish('fallback'); };
+      const failed = async () => {
+        if (settled || reloading) return;
+        if (!video.error || reloaded) { lost(); return; }
+        const at = video.currentTime; reloading = reloaded = true; clearTimeout(timer);
+        const again = await reloadFilm(video, timing.load); reloading = false;
+        if (settled) return;
+        if (!again) { lost(); return; }
+        if (at) video.currentTime = at;
+        if (heldAt === null) run();
+      };
       stopPlayback = () => finish('cancelled'); endFilm = () => finish('ended');
       video.addEventListener('ended', ended); video.addEventListener('error', failed);
       // Also bounds stalled playback and play promises that never settle; not counted while held.
-      const run = () => { timer = setTimeout(failed, timing.playback); try { Promise.resolve(video.play()).catch(failed); } catch { failed(); } };
+      const run = () => {
+        if (reloading) return;
+        timer = setTimeout(failed, timing.playback);
+        try { Promise.resolve(video.play()).catch(failed); } catch { void failed(); }
+      };
       const watch = () => {
         skip?.check();
         if (hold.ready() || (heldAt !== null && clock() - heldAt >= timing.hold)) {
