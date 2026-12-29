@@ -451,6 +451,8 @@
     "odin-gfx.mjs",
     "odin-film.mjs",
     "odin-sky.mjs",
+    "odin-ridge.mjs",
+    "odin-ridge-maps.mjs",
     "vendor/animejs/anime-film.mjs",
     "odin-sight-link.mjs",
     "odin-sight-states.mjs",

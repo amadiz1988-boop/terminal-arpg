@@ -145,6 +145,8 @@
     "scripts/test-g211-odin-horizon.mjs",
     "scripts/test-g211-sight-gap.mjs",
     "scripts/test-g211-odin-sky-idle.mjs",
+    "scripts/test-g211-odin-ridge.mjs",
+    "scripts/test-g211-odin-ridge-browser.mjs",
     "scripts/test-g211-odin-eye-glow-cap.mjs",
     "scripts/test-g211-odin-glass-browser.mjs",
     "scripts/test-g211-odin-glass-wipe.mjs",

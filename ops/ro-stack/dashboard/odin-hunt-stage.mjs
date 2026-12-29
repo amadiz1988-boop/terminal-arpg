@@ -82,7 +82,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
   let director = null, wanted = false;
   // 空拍機只借 cinema 的天空穹頂（抬頭看得到地平線以上，Legacy 那裡是清屏黑）；不呼叫 cinema.set，所以不裝景深管線＝全清楚（FOCUS-RULES 第 42 列）。
   const flyer = { on: () => true, optics: () => drone.optics() }, gazer = { on: () => true, optics: () => ({ fov: Renderer.vFov, dof: tilt.focus(director.optics().dof), damage: Math.min(1, Math.max(0.3, (Camera.zoom * Math.tan((Renderer.vFov * Math.PI) / 360)) / 16.5)) }) }; // gazer：玩家抬頭看（odin-look-stage.mjs），全清楚；近鏡頭傷害數字縮小：照畫面框住幾格高和原廠俯視（125 × tan 7.5°＝16.5 格）的比例，最小同導演的 0.3
-  const cinema = installCinema({ director: () => (drone.on() ? flyer : tilt.on() ? gazer : director), lens, film: false, layered, amount: k => balance?.amount(k) ?? 1 });
+  const cinema = installCinema({ director: () => (drone.on() ? flyer : tilt.on() ? gazer : director), lens, film: false, layered, amount: k => balance?.amount(k) ?? 1, map: () => String(MapRenderer.currentMap ?? '').replace(/\.(gat|rsw)$/i, '') });
   const pacer = createPipPacer(), look = { position: [0, 0, 0] };
   // 分格保護（R3）：分格中嚴重卡住就收回、這次沉浸停用一段時間（odin-hunt-comic.mjs GUARD）。切回前景的第一幀間隔是背景暫停，不算（只記旗標，下一幀才定時間）。
   const guard = createComicGuard(); let comicWas = false, resumed = false;
@@ -496,7 +496,7 @@ export function installHunt({ lens, panel, exploring = () => false, where = () =
     on: () => wanted, reel,
     pose(fn) { directed ??= director.frame; director.frame = fn ? function (...a) { const show = directed.apply(this, a); return show && fn(show); } : directed; }, // 測試頁（phone-lab ?ab=covered）：導演的每一格換成固定的擺法；null＝照導演的。平常不叫
     drawn(fn) { shots.push(fn); }, // 下一格畫完的當下叫一次（畫布這時有整張畫面）
-    warm: gl => { cinema.warmSky(gl); unseen?.warm(gl); }, // 舞台 boot（logo 期間）叫一次
+    ridge: cinema.ridge, warm: gl => { cinema.warmSky(gl); unseen?.warm(gl); }, // 舞台 boot（logo 期間）叫一次
     contextRestored() { pulse?.load(); panes.lost(); unseen?.contextRestored(); keys.lost(); cinema.contextRestored(); }, // G8L-211 iphone-hang（接 #911 換新 WebGL 環境，odin-rbl-stage parts）：分格 handle 作廢、景深與天空重建
     flying: () => drone.on(),
     landed: () => { const was = landed; landed = false; return was; },

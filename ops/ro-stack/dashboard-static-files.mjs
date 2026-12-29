@@ -472,6 +472,8 @@ const browserFiles = [
   "odin-rbl-uploads.mjs",
   "odin-rbl-worker-loads.mjs",
   "odin-relief-bake.mjs",
+  "odin-ridge-maps.mjs",
+  "odin-ridge.mjs",
   "odin-sand-craters.mjs",
   "odin-sea-crash.mjs",
   "odin-sea-glsl.mjs",
