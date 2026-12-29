@@ -9,7 +9,7 @@ import ts from 'typescript';
 import { fixture } from './odin-eye-fixture';
 
 const dashboard = new URL('../../ops/ro-stack/dashboard/', import.meta.url);
-const appSource = ts.createSourceFile('app.js', playerPageSource(), ts.ScriptTarget.Latest, true);
+const appSource = ts.createSourceFile('app.js', mutateOdinSource(playerPageSource(), new URL('app.js', dashboard).pathname), ts.ScriptTarget.Latest, true);
 function appFunction(name: string) {
   return appSource.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === name)!.getText(appSource);
 }

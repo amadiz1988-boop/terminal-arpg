@@ -1521,6 +1521,18 @@
     "fn": "capWall",
     "canvas": "full",
     "assessment": "confirmed pattern: full is drawn onto its own context (g.drawImage(full)) and then drawn into again (wallTex) in the same call, so a deferred source read sees the later pixels. Self-written Odin eye path (A1 retires it); listed, not fixed."
+   },
+   {
+    "file": "ops/ro-stack/dashboard/odin-rbl-textures.mjs",
+    "fn": "powerOfTwo",
+    "canvas": "canvas",
+    "assessment": "candidate: the picture is drawn into the power-of-two canvas and its own size is set to 0 in the same call (to free its pixels at once), so a deferred source read would find it empty. Only pictures whose sides are not powers of two take this path. Not seen on a device; needs an iPhone check before any fix."
+   },
+   {
+    "file": "ops/ro-stack/dashboard/player-rainbow-bridge.js",
+    "fn": "drawRainbowFigure",
+    "canvas": "white",
+    "assessment": "candidate: by reading, not harmful. white is made anew in every call, written first and only drawn from afterwards; the scan does not follow a canvas created through a destructured map()."
    }
   ]
  },

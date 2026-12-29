@@ -1010,6 +1010,12 @@
       "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
     },
     {
+      "name": "rankingSameJob",
+      "files": ["ops/ro-stack/dashboard/app.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
       "name": "renderCharacterShowcase",
       "files": ["ops/ro-stack/dashboard/app.js"],
       "mode": "readonly",
@@ -1101,6 +1107,12 @@
     },
     {
       "name": "rankingJobIds",
+      "files": ["ops/ro-stack/dashboard/player-ranking.js"],
+      "mode": "readonly",
+      "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
+    },
+    {
+      "name": "rankingSameJob",
       "files": ["ops/ro-stack/dashboard/player-ranking.js"],
       "mode": "readonly",
       "definedIn": "ops/ro-stack/dashboard/player-showcase.js"
