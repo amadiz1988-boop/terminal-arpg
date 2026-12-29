@@ -1,0 +1,6 @@
+# G8L-211 app.js 拆檔包（2026-12-29 對 origin/main bfd3387c6 試搬過）：id	file	首名..末名[,…]	留在 app.js 的名稱	檔頭說明
+M10	player-character.js	setCharacterHeader..canRequestSkillPoint,renderJobChange..setLoot	-	character header, job change, equipment, services, loot
+M11	player-skills.js	renderSkillTree..loadSkillTrees,statHoldDelay..continueStatHold	-	skill tree, stat and skill point command queue
+M12	player-map-info.js	supplyStageLabels..showWorldMapDetail	afkLabelHold,farmTargetRouteBlockerMessages	farm status text, hunting map availability, map info
+M13	player-world-map.js	selectWorldMap..syncMapInfoToLive,pushedStateWaiters..supplyTravelRefused	worldMapTravelLifetime	world map pick, travel film, authority wait, town teleport
+M14	player-account.js	syncDiscordUi..beginDiscordLink,characterCreateDraftKey..renderCreateAppearance,characterResetInfo..worldMapZoom	worldMapZoom	Discord and Google link, character create/select/release, character reset
