@@ -1459,16 +1459,16 @@ const npcPost = (body, headers) => api('/api/social/npc', { ...appCommandScope(N
 let odinNpcVoice = null, odinNpcVoiceLoad = null; // G8L-291 居民打招呼的聲音：固定語音開著、玩家碰過畫面才載
 const loadNpcVoice = () => { if (chatCapabilities?.npcChat?.fixedVoice === true) odinNpcVoiceLoad ??= import('./odin-npc-voice.mjs').then(({ createNpcVoice }) => { odinNpcVoice = createNpcVoice({ silence: silentAudioUrl, on: () => chatCapabilities?.npcChat?.fixedVoice === true, ask: (npc, text) => npcPost({ commandId: crypto.randomUUID(), op: 'voice', npc, text }) }); }).catch(error => { odinNpcVoiceLoad = null; console.warn('NPC voice unavailable', error); }); };
 const openNpcTalk = async options => {
-  const fixedVoice = chatCapabilities?.npcChat?.fixedVoice === true;
+  const fixedVoice = chatCapabilities?.npcChat?.fixedVoice === true, liveVoice = chatCapabilities?.npcChat?.liveVoice === true;
   let voiceAudio;
-  if (fixedVoice && window.Audio && !window.roAudio?.get()?.muted) {
+  if ((fixedVoice || liveVoice) && window.Audio && !window.roAudio?.get()?.muted) {
     voiceAudio = new Audio(silentAudioUrl());
     void voiceAudio.play().catch(() => {});
   }
   odinNpcVoice?.hold(true); // 聊天窗開著，打招呼的聲音讓開
   const done = result => { odinNpcVoice?.hold(false); options.done?.(result); };
   try {
-    return (await import('./odin-npc-chat.mjs')).openNpcChat({ ...options, done, fixedVoice, voiceAudio, voiceMs: chatCapabilities?.npcChat?.voiceMs, post: npcPost });
+    return (await import('./odin-npc-chat.mjs')).openNpcChat({ ...options, done, fixedVoice, liveVoice, voiceAudio, voiceMs: chatCapabilities?.npcChat?.voiceMs, post: npcPost });
   } catch (error) { odinNpcVoice?.hold(false); throw error; }
 };
 const npcTalk = { about: id => chatCapabilities?.npcChat?.npcs?.[id] ?? null, list: () => Object.keys(chatCapabilities?.npcChat?.npcs ?? {}), open: openNpcTalk, speak: (id, text) => odinNpcVoice?.speak(id, text),
