@@ -15,7 +15,7 @@ import { climateOf } from '../ops/ro-stack/dashboard/odin-gfx-sky.mjs';
 import { cutPosted } from '../ops/ro-stack/dashboard/odin-map-chunks.mjs';
 import { AT, COUNT, mirrorCode } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
 import { SEAS, UNIT, installSea, seaChoice, seaMaps, waterChoice } from '../ops/ro-stack/dashboard/odin-sea.mjs';
-import { SKY_SHADERS, createSky, farRim, setAir, setFarMap } from '../ops/ro-stack/dashboard/odin-sky.mjs';
+import { SKY_SHADERS, createSky, farNear, farRim, farView, setAir, setFarMap } from '../ops/ro-stack/dashboard/odin-sky.mjs';
 
 const near = (a, b, e, why) => assert.ok(Math.abs(a - b) <= e, `${why ?? ''} ${a} vs ${b}`), store = (v = null) => ({ v, getItem() { return this.v; }, setItem(_, x) { this.v = x; } });
 const CORNER = [[0, 0], [1, 0], [1, 1], [1, 1], [0, 1], [0, 0]];
@@ -103,11 +103,11 @@ test('沿用上一張表時，岸上（遠近照 far）映出來的位置不會�
 });
 
 test('水鋪到地圖邊：沉浸時跟天空說「圖外接著畫這種水」，靠圖邊的那幾邊淡成它；俯視、退回原廠水、室內、水沒鋪到邊、沒有新的天邊（?sky=old）都不接，也不多送參數', () => {
-  const calls = [], gl = new Proxy({}, { get: (_, k) => (/^uniform/.test(String(k)) ? (at, ...v) => { if (typeof at === 'string') calls.push([at, ...v]); } : () => null) }), pool = createFresh({ gl, glState: { on: {} }, aside() {} }), names = Object.fromEntries(['uRim', 'uFarFog', 'uFarMap', 'uFarAir'].map(n => [n, n])), U = new Float32Array(COUNT * 4), fog = { use: true, exist: true, near: 60, far: 200, color: [0.1, 0.2, 0.3] }, e = { p: {}, u: names };
+  const calls = [], gl = new Proxy({}, { get: (_, k) => (/^uniform/.test(String(k)) ? (at, ...v) => { if (typeof at === 'string') calls.push([at, ...v]); } : () => null) }), pool = createFresh({ gl, glState: { on: {} }, aside() {} }), names = Object.fromEntries(['uRim', 'uFarFog', 'uFarMap', 'uFarAir', 'uFarGust'].map(n => [n, n])), U = new Float32Array(COUNT * 4), fog = { use: true, exist: true, near: 60, far: 200, color: [0.1, 0.2, 0.3] }, e = { p: {}, u: names };
   const map = (o = {}) => ({ mapped: true, width: 400, height: 300, level: 0, box: [4, 70, 396, 290], sheet: () => null, ...o }), m = (look = KINDS.river) => { const o = { at: { look, level: 0 }, mix: 1, wind: 0, rain: 0, seas: {} }; o.still = pool.keep(o, { fresh: new Int16Array(FRESH_STRIDE / 2), size: [400, 300], drift: [1, 0], turn: 0, level: 0 }); return o; };
-  const go = (one, far, air = true, use = e) => { setFarMap(far); setAir(air); calls.length = 0; pool.lit(one, null, fog, null); const rim = farRim(); pool.paint(one, use, U, true, () => {}, () => {}); return { rim, sent: calls.map(c => c[0]), last: calls.filter(c => c[0] === 'uRim').at(-1)?.slice(1) ?? null }; };
+  const go = (one, far, air = true, use = e) => { setFarMap(far); setAir(air); calls.length = 0; pool.lit(one, null, fog, null); const rim = farRim(); pool.paint(one, use, U, true, () => {}, () => {}); return { rim, sent: calls.map(c => c[0]), last: calls.filter(c => c[0] === 'uRim').at(-1)?.slice(1) ?? null, haze: calls.find(c => c[0] === 'uFarFog')?.slice(1, 4) }; };
   try {
-    const on = go(m(), map()); assert.deepEqual([on.rim, on.last], [[4, -1e6, 396, 290], [4, -1e6, 396, 290]], '南邊離圖邊 70 格：不是圖邊'); assert.deepEqual(on.sent.toSorted(), ['uFarAir', 'uFarFog', 'uFarMap', 'uRim']);
+    const on = go(m(), map()); assert.deepEqual([on.rim, on.last], [[4, -1e6, 396, 290], [4, -1e6, 396, 290]], '南邊離圖邊 70 格：不是圖邊'); assert.deepEqual(on.sent.toSorted(), ['uFarAir', 'uFarFog', 'uFarGust', 'uFarMap', 'uRim']); assert.equal(farView().land.gust, 22, '圖外的波紋讀風斑那張圖長住的那一格'); assert.deepEqual(on.haze, farNear(), '遠處淡成地圖邊的地也用的顏色'); assert.notDeepEqual(on.haze, fog.color);
     const top = go(m(), map(), false); assert.deepEqual([top.rim, top.sent, top.last], [null, ['uRim'], [0, 0, 0, 0]], '離開沉浸：關掉一次'); assert.deepEqual(go(m(), map(), false).sent, [], '之後一個都不送');
     const pier = Object.assign(m(), { vaos: [], buffers: [] }); pier.seas.legs = { p: {}, u: names }; pier.still.sunk = { data: new Float32Array(SUNK_STRIDE / 4), chunks: null }; assert.deepEqual(go(pier, map(), true, pier.seas.legs).last, [4, -1e6, 396, 290], '泡在水裡的柱子也一起淡掉，不會浮在接上去的水面上');
     for (const [why, one, far] of [['原廠水接手中', { ...m(), mix: 0.6 }, map()], ['室內', m(ROOMS.lake), map()], ['水在圖中間', m(), map({ box: [80, 70, 300, 200] })], ['?sky=old', m(), { width: 1e6, height: 1e6, sheet: () => null }]]) { const r = go(one, far); assert.deepEqual([r.rim, r.sent], [null, []], why); }

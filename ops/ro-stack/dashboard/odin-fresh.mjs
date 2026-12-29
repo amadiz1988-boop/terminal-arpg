@@ -106,7 +106,7 @@ export function createFresh({ gl, glState, land, atlas = () => null, Models, tor
   }
   return { grab, load, keep, build, room, mirror, frame, floor, paint,
     pick: (m, wet) => { const { seas } = m, e = wet ? seas.wet : seas.dry; return e?.u ? e : wet ? seas.dry : seas.wet; },
-    lit(m, normal, fog, light) { const f = m.still; farOwn(m.mix === 1 ? f?.beyond ?? null : null); if (f) { f.normal = normal; f.fog = fog; f.light = light; } }, // 地面這一格怎麼打光：拍岸上那張圖要用。順便跟天空說地圖外的水現在接誰的
+    lit(m, normal, fog, light) { const f = m.still; farOwn(m.mix === 1 ? f?.beyond ?? null : null, SHEETS.gust); if (f) { f.normal = normal; f.fog = fog; f.light = light; } }, // 地面這一格怎麼打光：拍岸上那張圖要用。順便跟天空說地圖外的水現在接誰的
     balls(box, level) { const out = []; for (let i = 0; i < box.length; i += 6) out.push([(box[i] + box[i + 3]) / 2, -level, (box[i + 2] + box[i + 5]) / 2, Math.hypot(box[i + 3] - box[i], box[i + 5] - box[i + 2]) / 2]); return out; },
     free(m) { m.still?.chunks?.free(gl); m.still?.legs?.chunks?.free(gl); } };
 }

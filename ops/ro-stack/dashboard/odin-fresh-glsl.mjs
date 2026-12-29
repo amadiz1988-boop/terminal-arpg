@@ -12,9 +12,9 @@ export const BANK = Object.freeze({ w: 128, h: 40, steps: 32, high: 48, bend: 0.
 // 不用 flat 變數：iPhone 的瀏覽器遇到它，每畫一筆都要先跑一趟把三角形的點重排
 // 頂點算好交給每個點的：vA (菲涅爾的份量, 天空倒影讀多糊, 正上方映幾成天光)、vF (離鏡頭幾格, 光紋讀多糊, 波紋朝哪邊亮 x, z)。往下看時視線的水平方向沒了，靜水改朝太陽那邊亮；河維持朝視線，不然流動的紋路會像鱗片
 //   室內（ROOM）另一套短的：沒有天空照片、日月、雨，顏色照看到的亮度直接混（不開根號、不還原）；只算原本一半。vE (看過去的方向：橫、前，除以眼睛多高；多正對水面)、vF (菲涅爾的份量, 正上方映幾成, 空氣多清, 霧幾成)、vW (水邊兩個數, 看不到幾成水底, 波紋多斜)、vK (波紋把倒影推開幾倍, 岸邊倒影幾成, 光紋讀多糊, 波紋的明暗)
-export const FRESH_N = 14, TORCHES = 8, BEYOND = 2.3; // 室內倒影表最多映幾支火把；地圖外接著畫的水比 body 亮幾倍（天光、日光照進水裡，照地平線的亮度算）
-// 地圖邊（只有沉浸才有）：水鋪到地圖邊的那幾邊，最後 3～26 格慢慢換成天空接著畫的那一片（odin-sky.mjs g8lOwn：同一個顏色、同一層霧），看不出圖到這裡為止。uRim：水面到哪裡為止（x、z 最小，x、z 最大；水沒碰到的那幾邊放到很遠），全 0＝不換
-const RIM = 'uniform vec4 uRim; float rim(vec2 p) { vec2 o = min(p - uRim.xy, uRim.zw - p); return uRim.z > 0.0 ? 1.0 - smoothstep(3.0, 26.0, min(o.x, o.y)) : 0.0; }';
+export const FRESH_N = 14, TORCHES = 8, BEYOND = 2.1; // 室內倒影表最多映幾支火把；地圖外接著畫的水比 body 亮幾倍（天光、日光照進水裡，照地平線的亮度算）
+// 地圖邊（只有沉浸才有）：水鋪到地圖邊的那幾邊，最後幾格慢慢換成天空接著畫的那一片（odin-sky.mjs g8lOwn：同一個顏色、同一層霧），看不出圖到這裡為止。換的那一帶在畫面上差不多一樣高（far：這裡一格的深淺只剩幾分之一），站在圖邊附近，腳前的清水不會被蓋掉；最多 23 格。uRim：水面到哪裡為止（x、z 最小，x、z 最大；水沒碰到的那幾邊放到很遠），全 0＝不換
+const RIM = 'uniform vec4 uRim; float rim(vec2 p, float far) { vec2 o = min(p - uRim.xy, uRim.zw - p); return uRim.z > 0.0 ? 1.0 - smoothstep(0.0, clamp(0.16 * far, 4.0, 23.0), min(o.x, o.y) - 3.0) : 0.0; }';
 const FIRE = f => `6.2 - 4.0 * ${f}`; // 室內的倒影表裡，火存一半亮（火比牆亮得多），水面讀出來乘這個數（f＝1－多正對水面）：照看到的亮度直接混，亮的東西會變淡，越往下看補越多。牆在表裡先除掉同一個數
 const TILT = 'const mat2 TW = mat2(0.9063, 0.4226, -0.4226, 0.9063);'; // 乙層轉 25 度：兩層的紋路不會對齊
 // 頂點怎麼拆：odin-fresh-mesh.mjs FRESH_STRIDE 那一行。at＝(x, 哪個角, 水底誰畫)
@@ -46,7 +46,7 @@ const VERTEX = [
   `  vK = vec4(2.0 * push, uF[5].w * clamp(${BANK.steep} * DROP - DROP * V.y, 0.0, 1.0), lf - uF[9].w, 0.5 * SWELL * (1.0 - down) * V.y); vC.rgb = sqrt(vC.rgb); vAmb = sqrt(vAmb);`,
   '#else',
   '  vP = vec4(p, clear, push); vV = V; vF = vec4(N, lf - uF[9].w, SWELL * mix(V.xz, -0.8 * uSunD.xz / max(length(uSunD.xz), 0.1), down)); vA = vec3(fres.x, max(clamp(42.0 * sg - 0.2, 0.0, 4.2), 5.0 * smoothstep(0.55, 0.74, V.y)), fres.y);', // vA 第二個：天空倒影讀多糊。從上面看只要天光，不要一塊一塊的雲
-  `  float k = rim(p); vR = uAir.rgb * (1.0 - clean); if (k > 0.0) vR = mix(vR, g8lFar(g8lOwn(uF[4].rgb * ${BEYOND}, V.y), p, gl_Position.w), k); vR *= uFx.y; vW = vec4(clean * (1.0 - k) * uFx.y, 0.0, aD, rough);`, // vR：蓋在水上面的那一層（霧、地圖邊），vW.x：水自己剩幾成
+  `  float k = rim(p, D / V.y); vR = uAir.rgb * (1.0 - clean); if (k > 0.0) vR = mix(vR, g8lFar(g8lOwn(uF[4].rgb * ${BEYOND}, V.y, textureLod(uGust, p * uFarGust.x + uFarGust.y, 4.5).rgb), p, gl_Position.w), k); vR *= uFx.y; vW = vec4(clean * (1.0 - k) * uFx.y, 3.0 * k, aD, rough);`, // vR：蓋在水上面的那一層（霧、地圖邊），vW.x：水自己剩幾成，vW.y：地圖邊那一帶照著波紋亮暗多少（水化進遠處的顏色，波紋還在，不會有一段是平的）。風斑在頂點讀，細的看不出來，讀小張的
   // 日月波光：每個點只剩一個高斯（同海面，散得開一點；越往腳下看收得越淡：靜水近處太平滑，太陽會映成一塊死白）
   '  vec3 hv = uSunD.xyz + V; float hh = dot(hv, hv), fh = 1.0 - sqrt(hh) * 0.5, q5 = fh * fh, hy = max(hv.y * hv.y, 1e-4), ls = 2.0 * sg * sg + uFx.w + 0.0030;',
   '  vS = vec4(hv.xz / max(hv.y, 0.02), 0.85 * dot(uSunC.rgb, vec3(0.3, 0.5, 0.2)) * uSunC.w * ((0.02 + 0.98 * q5 * q5 * fh) * hh * hh / (12.566 * ls * (max(V.y, 0.0) + 0.5 * sg + 0.03) * hy * hy) * smoothstep(-0.02, 0.05, uSunD.y) * (1.0 - smoothstep(0.25, 0.65, V.y))), 1.0 / ls);',
@@ -80,7 +80,7 @@ const FRAGMENT = [
   ' vec3 lin = mix(vC.rgb * ((1.0 - Tm) * net * (0.5 + 1.1 * clamp(0.4545 + 0.9091 * (FLOW > 0 ? SWELL * tip : dot(s, vF.zw)), 0.0, 1.0))), refl, F); float al = 1.0 - (1.0 - F) * Tm;',
   '#if RAIN', '  lin += vAmb * (0.6 * max(crest - 0.03, 0.0));',
   '#else', '  { vec2 g = vS.xy + s; float e = exp(-dot(g, g) * vS.w) * vS.z * edge; e /= 1.0 + e; lin += uSunC.rgb * (e * uF[13].z); al = clamp(al + e, 0.0, 1.0); }', '#endif',
-  '  color = vec4(sqrt(min(lin, al) * al) * vW.x + vR, al * vW.x + uFx.y - vW.x);',
+  '  color = vec4(sqrt(min(lin, al) * al) * vW.x + vR * (1.0 + vW.y * tip), al * vW.x + uFx.y - vW.x);',
   '}', '#endif'];
 export const freshCode = (look, rain) => { const top = [...HEAD, `#define ROOM ${Number(look.room ?? false)}`, `uniform vec4 uF[${FRESH_N}]; uniform sampler2D uBank; uniform sampler2DArray uCau;`, `#define RAIN ${rain}`, `#define NET ${Number(look.net > 0 && !rain)}`, `#define FLOW ${Number(look.flow)}`, `#define SWELL ${look.swell.toFixed(1)}`, `#define DROP ${look.room ? '3.0' : '8.0'}`]; return [[...top, ...VERTEX].join(NL), [...top, ...FRAGMENT].join(NL)]; };
 
@@ -129,7 +129,7 @@ export const LAMP = 5, legsCode = () => [[...HEAD, `uniform vec4 uF[${FRESH_N}],
   'void main() {', '  float d = max(aP.y + uLevel.x, 0.0), h = max(uEye.y - uLevel.x, 0.05); vec3 P = aP; P.xz += min(d, 1.5) * uWob.x * vec2(sin(P.z * 1.9 + uWob.y) + sin(P.x * 1.1 + P.y * 2.7 + uWob.z), sin(P.x * 1.7 - uWob.z) + sin(P.z * 1.3 - P.y * 3.1 + uWob.y));',
   '  vec2 q = mix(uEye.xz, P.xz, h / (h + d)); vec4 at = uVP * vec4(P, 1.0), top = uVP * vec4(q.x, -uLevel.x - 0.012, q.y, 1.0); gl_Position = vec4(at.xy, top.z / max(top.w, 0.01) * at.w, at.w); vT = aT; vG8lTex = aB > 0.5 ? texelFetch(uG8lTable, ivec2(int(aB) - 1, 0), 0).rg * 255.0 : vec2(0.0); vW = q * uF[2].xy - uF[1].xy;',
   '  vec3 V = vec3(uEye.x - q.x, h, uEye.z - q.y); float D = length(V); V /= D; float f1 = 1.0 - V.y, f4 = f1 * f1 * f1 * f1, mist = clamp((D - uTk.w) * uTl.w, 0.0, 1.0), clean = exp(-D * f1 * uAir.a) * (1.0 - uSunD.w * mist * mist * (3.0 - 2.0 * mist)) * uFx.y; vD = vec3(d, aN.w * 7.94, uF[4].w * (1.61 - 0.21 * V.y));',
-  '  vec3 N = vec3(aN.x, -aN.y, aN.z); clean *= aB > 0.5 ? smoothstep(0.0, 0.1, dot(N, V)) : 1.0; vA = vec3(0.92 * (1.0 - 0.8 * f4 * f1) * (aB < 0.5 ? uWob.w : step(0.5, vG8lTex.x)), 0.85 * (1.0 - f1 * f1 * f1) * step(0.5, aB), uK[1].w * min(d, 3.0) * mix(uF[3].x, uF[3].y, 0.6) * uF[6].x / (D * uEye.w) * (aB > 0.5 ? clamp(dot(N, V) * 1.5 - 0.1, 0.1, 1.0) : 1.0)); vA.xy *= clean * (1.0 - rim(q));',
+  '  vec3 N = vec3(aN.x, -aN.y, aN.z); clean *= aB > 0.5 ? smoothstep(0.0, 0.1, dot(N, V)) : 1.0; vA = vec3(0.92 * (1.0 - 0.8 * f4 * f1) * (aB < 0.5 ? uWob.w : step(0.5, vG8lTex.x)), 0.85 * (1.0 - f1 * f1 * f1) * step(0.5, aB), uK[1].w * min(d, 3.0) * mix(uF[3].x, uF[3].y, 0.6) * uF[6].x / (D * uEye.w) * (aB > 0.5 ? clamp(dot(N, V) * 1.5 - 0.1, 0.1, 1.0) : 1.0)); vA.xy *= clean * (1.0 - rim(q, D / V.y));',
   // 光：這一帶的平均多一點、腳下那一點少一點（橋的影子裡，柱子自己沒有那麼暗）；朝太陽的那一面亮一點
   '  vec2 g = (aP.xz - uK[1].xy) * uK[1].z; vec4 m = textureLod(uLamp, vec2(0.5), 7.0), l = max(abs(g.x - 0.5), abs(g.y - 0.5)) < 0.49 ? textureLod(uLamp, g, 1.5) : m; vL = mix(m.rgb / max(m.a, 1e-4), l.rgb / max(l.a, 1e-4), step(1e-3, l.a) * 0.4); vL = mix(vL, vec3(dot(vL, vec3(0.3, 0.5, 0.2))), 0.5) * 2.6 * (0.85 + 0.2 * dot(N, uSunD.xyz)); vL = max(vL, vec3(uF[10].z)); vH = sqrt(uF[4].rgb / max(uF[4].r, max(uF[4].g, uF[4].b)));',
   `  vec3 vAmb = textureLod(uSkyR, vec2(0.5), 7.0).rgb; ${GLOW} vF = sqrt(mix(uF[4].rgb * glow, vAmb, uF[9].z + 0.7 * f4));`,
