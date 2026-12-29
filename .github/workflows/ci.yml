@@ -164,6 +164,7 @@ jobs:
         run: |
           node scripts/check-dashboard-syntax.mjs
           node scripts/check-no-state-polling.mjs
+          node scripts/check-webkit-slow-paths.mjs
           node scripts/gen-reason-text.mjs --check
           node scripts/check-flow-registry.mjs
           node scripts/check-private-assets-shared.mjs
