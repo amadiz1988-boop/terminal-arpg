@@ -8,7 +8,7 @@ import { KIND, PRINTS, installPrints } from './odin-gfx-prints.mjs';
 import { HEAD, NL, clamp, kit, mix, progressOf, smooth, tierOf, turns, unit2 } from './odin-gfx-weather-kit.mjs';
 
 export const ASH_TOUCH = Object.freeze({
-  people: 24, every: 50, // 最多幾個人、最快幾毫秒算一次
+  people: 24, walkers: 6, every: 50, // 最多幾個人、同時最多幾個人蓋鞋印（同雪地；其他人只把路踩深，不然腳印表幾秒就被蓋掉）、最快幾毫秒算一次
   keep: 9, stride: 1.18, side: 0.12, jump: 6, step: 0.05, // 腳印比沙地留得久幾倍、鞋印隔幾格、左右岔開幾格、一次跳超過幾格算傳送、移動不到幾格算站著
   cake: 60, shed: 25, // 灰最大時站幾秒積成灰人、走動時幾秒自己掉光
   marks: 24, left: 0.25, away: 1.1, fill: 100, // 人影最多幾個、站到幾成才會留、走開幾格才出現、灰最大時幾秒再蓋回去
@@ -53,15 +53,15 @@ export function createAshField(prints, height = () => 0) {
       if (!people?.length || !Number.isFinite(now) || !(coat > 0 || fall > 0)) { if (at !== null) clear(); return; }
       if (at !== null && now >= at && now - at < T.every) return;
       if (at !== null && now < at) clear(); if (at !== null && now - at > 2000) seen.clear(); // 時間倒退：從頭；切到背景太久：地上的留著，人重新認
-      const dt = at === null ? 0 : clamp((now - at) / 1000, 0, 0.25); at = now; prints?.step(dt / T.keep, 0);
+      const dt = at === null ? 0 : clamp((now - at) / 1000, 0, 0.25); at = now; prints?.step(dt / T.keep, 0); let walkers = 0;
       for (let i = 0; i < people.length && i < T.people; i++) {
         const { id, x, z, h, shake, sole, fly } = people[i]; let p = seen.get(id); if (!p) seen.set(id, p = { x, z, sx: x, sz: z, clean: 0, dust: 0, trod: 0, foot: 1, shook: false });
         const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); p.at = now;
         if (d > T.jump) { leave(p); p.x = p.sx = x; p.z = p.sz = z; p.trod = 0; } // 傳送：原地留影，不拖腳印
         else if (d > T.step) {
           const fx = dx / d, fz = dz / d; p.x = x; p.z = z; p.dust = Math.max(0, p.dust - dt / T.shed); const kind = sole?.kind ?? KIND.shoe, stride = sole?.stride ?? T.stride;
-          if (!fly && coat > 0.08 && kind <= KIND.round) for (p.trod += d; p.trod >= stride;) {
-            p.trod -= stride; p.foot = -p.foot; const s = sole?.side ?? T.side, cx = x - fx * p.trod - fz * p.foot * s, cz = z - fz * p.trod + fx * p.foot * s; prints?.stamp(kind, cx, cz, fx, fz, sole?.size ?? 1, 1, p.foot); tread(cx, cz);
+          const own = !fly && walkers++ < T.walkers; if (!fly && coat > 0.08 && kind <= KIND.round) for (p.trod += d; p.trod >= stride;) {
+            p.trod -= stride; p.foot = -p.foot; const s = sole?.side ?? T.side, cx = x - fx * p.trod - fz * p.foot * s, cz = z - fz * p.trod + fx * p.foot * s; if (own) prints?.stamp(kind, cx, cz, fx, fz, sole?.size ?? 1, 1, p.foot); tread(cx, cz);
           }
         } else { p.dust = Math.min(1, p.dust + dt * fall / T.cake); p.clean = Math.min(1, p.clean + dt * fall / T.cake); }
         const gone = Math.hypot(x - p.sx, z - p.sz); if (gone > T.away) { leave(p); p.sx = x; p.sz = z; }

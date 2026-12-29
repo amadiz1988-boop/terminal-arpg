@@ -39,6 +39,9 @@ describe('地上：腳印、踩出來的路、人影', () => {
     const n = f.stamps.length; run(f, 2050, 4000, () => [at(10, 0)]); expect(f.stamps).toHaveLength(n);
     for (const [more, coat] of [[{fly: true}, 1], [{}, 0.02]] as any) { const g = field(); run(g, 0, 2000, t => [at(t / 200, 0, 0, more)], 1, coat); expect(g.stamps).toHaveLength(0); }
   });
+  it('24 人一起走：只有主角和前 5 個蓋鞋印（不然表幾秒就滿），其他人照樣把路踩深', () => {
+    const f = field(); run(f, 0, 2000, t => Array.from({length: 24}, (_, i) => at(t / 200, i * 4, i))); expect(new Set(f.stamps.map((s: any) => Math.round(s[2] / 4)))).toEqual(new Set([0, 1, 2, 3, 4, 5])); expect([...f.wear.values()].some((c: any) => c.z > 80)).toBe(true);
+  });
   it('腳印留得比沙地久九倍：兩分鐘後還在（沙地 28 秒就沒了）', () => {
     const f = field(); run(f, 0, 1000, t => [at(t / 200, 0)]); const born = f.prints.clock; run(f, 1050, 121000, () => [at(5, 0)]); expect(f.prints.live().length).toBeGreaterThan(0); expect(f.prints.clock - born).toBeLessThan(28 * 0.55); expect(PRINT_SECONDS).toBe(252);
   });
