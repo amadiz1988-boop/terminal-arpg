@@ -14,7 +14,7 @@ import { SEA_SEE, createChunks, cutPosted, seesBall, sortSea } from '../ops/ro-s
 import { STACK } from '../ops/ro-stack/dashboard/odin-map-stacks.mjs';
 import { HERO, ROAR } from '../ops/ro-stack/dashboard/odin-sea-crash.mjs';
 import { SURGE } from '../ops/ro-stack/dashboard/odin-sea-event.mjs';
-import { AT, COUNT, bedCode, crownCode, crownMesh, injectBoats, seaCode, shoreCode, splashCode, stepAt } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
+import { AT, COUNT, bedCode, crownCode, crownMesh, injectBoats, seaCode, shoreCode, splashCode, stepAt, FIRES } from '../ops/ro-stack/dashboard/odin-sea-glsl.mjs';
 import { DRIP_POINTS, FLOOD, FLOOD_POINTS } from '../ops/ro-stack/dashboard/odin-sea-surge.mjs';
 import { BOAT, WRAP, bigWave, createBoat, createWaves, ease, heightAt, lapTable, onBoat, rise, seaState, stormSize } from '../ops/ro-stack/dashboard/odin-sea-swell.mjs';
 import { UNIT, installSea, seaBalls, seaMaps, seaPit } from '../ops/ro-stack/dashboard/odin-sea.mjs';
@@ -187,7 +187,7 @@ function game(map = 'alberta', { packs = PACK, amount = { sea: 1 }, people = [],
   const sea = installSea({ gl: L.gl, ...o, amount: k => amount[k] ?? 1, mode: () => set.mode, dark, rough, spare: (name, done) => asks.push({ name, give: () => done('pictures') }), ...manners, fetch: async url => { urls.push(url); const name = /gfx-bake\/([\w-]+?)(-pc)?\.bin/.exec(url)[1]; if (!packs[name]) return { ok: false, status: 404 }; return new Response(gzipSync(new Uint8Array(packs[name]))); } }); sea.hook();
   const program = (kind, text) => { const p = L.gl.createProgram(); L.live.delete(p); p.text = text; sea.compiled(p, kind); return p; }, programs = {}; let t = 1e6;
   const enter = () => { sea.enter(map); programs.models = program('models', 'uniform vec4 uG211Boat[16];'); o.Water.init(L.gl, { images: later ? { later } : [], g8lChunks: { box: new Float32Array([100, 0, 40, 180, 1, 100]) } }); };
-  const frame = (ms = 16) => { t += ms; log.length = L.calls.length = 0; o.PostProcess.prepare(); sea.step({ modelView: set.view, projection: PR, fog, env: set.env, state, level: set.level, t, programs }); assert.equal(o.Ground.render(L.gl, set.view, PR, 'normal', fog, 'light'), 'land'); o.EffectManager.render(L.gl, 0, 0, 0, t, true); L.calls.push(['-- people']); o.EntityManager.render(L.gl, 0, 0, 0, false); o.Water.render(); o.EffectManager.render(L.gl, 0, 0, 0, t, false); o.EntityManager.render(L.gl, 0, 0, 0, true); return sea.diagnostics(); };
+  const frame = (ms = 16) => { t += ms; log.length = L.calls.length = 0; o.PostProcess.prepare(); sea.step({ modelView: set.view, projection: PR, fog, env: set.env, state, level: set.level, t, programs, lamps: set.lamps }); assert.equal(o.Ground.render(L.gl, set.view, PR, 'normal', fog, 'light'), 'land'); o.EffectManager.render(L.gl, 0, 0, 0, t, true); L.calls.push(['-- people']); o.EntityManager.render(L.gl, 0, 0, 0, false); o.Water.render(); o.EffectManager.render(L.gl, 0, 0, 0, t, false); o.EntityManager.render(L.gl, 0, 0, 0, true); return sea.diagnostics(); };
   return { ...L, ...o, sea, log, urls, asks, state, set, amount, dry, lands, near, fog, programs, enter, frame, draws: () => L.calls.filter(c => /^draw/.test(c[0])), advance: ms => { t += ms; } };
 }
 const ready = async g => { await until(() => { g.frame(); return !g.sea.busy(); }); for (let i = 0; i < 8; i++) g.frame(); };
@@ -214,6 +214,12 @@ test('水底與沙灘：原廠地面畫完接著畫，沒送的海底那裡鋪�
   g.log.length = calls.length = 0; g.Ground.render(g.gl, DOWN, Float32Array.from([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), 0, g.fog, 0); g.gl.viewport(-2, -2, 1, 1); g.Ground.render(g.gl, DOWN, PR, 0, g.fog, 0); g.gl.viewport(0, 0, 390, 844); assert.equal(g.draws().length, 0, '太陽的影子圖、暖機：只有原廠地面');
   g.set.view = UP; g.frame(); g.frame(); assert.equal(g.draws().length, 0); assert.equal(calls.some(c => /^uniform/.test(c[0])), false); g.set.view = DOWN; g.near.shore = g.near.bed = 0; g.frame(5000); assert.ok(!g.log.includes('photo') && mine().join() === 'sea', '鏡頭裡沒有岸：不照也不畫'); g.near.shore = 60;
   g.amount.sea = 0; g.frame(); let last = 1; for (let i = 0; i < 100; i++) { const { mix } = g.frame(16), sea = calls.findLast(c => c[0] === 'uniform4fv' && c[1].n === 'uSea'); assert.ok(mix <= last); last = mix; assert.ok(Math.abs(sea[2][0] - mix) < 0.006, '水底的顏色和海面淡得一樣快'); assert.equal(sea[2].length, 16); } for (let i = 0; i < 90; i++) g.frame(16); assert.equal(g.draws().length, 0); assert.deepEqual(g.log, VENDOR); g.sea.leave(); assert.equal(g.kinds(), '', '離圖 0 件');
+});
+test('夜裡走到水邊：水底的照片隔一陣子才拍、跟不上火把，所以拍照那一下只留不會動的燈，火把即時照在水下的沙上（以前水下那幾片沿著格子邊切出一條黑線）', async () => {
+  const g = game('cmd_fild04', { near: { shore: 60, bed: 30 } }), sent = () => g.calls.filter(c => c[0] === 'uniform4fv' && c[1].n === 'uFire').map(c => [...c[2]]), close = (a, b) => assert.ok(a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-4), `${a} ${b}`), N = FIRES * 8; g.enter(); await ready(g); g.frame(1);
+  assert.ok(sent().length === 2 && sent().every(f => f[N + 3] === 0), '白天沒有火把：海底、岸邊都收到 0 盞'); const fire = x => [x, -1, 20, 3.3, 3, 1.5, 0.4]; g.set.lamps = { even: 0.5, list: [fire(10)], still: on => g.log.push(on ? '只留路燈' : '還原') };
+  g.frame(1600); assert.deepEqual(g.log.slice(0, 5), ['clear', 'ground', '只留路燈', 'photo', '還原']); assert.equal(sent().length, 2); for (const f of sent()) { close(f.slice(0, 8), [10, -1, 20, 1 / 3.3 ** 2, 6, 3, 0.8, 0]); close(f.slice(N), [1.8, 1.8, 1.8, 1]); } // 照片已經乘過這一刻的光（0.5 成）：火光要除回來
+  g.set.lamps = { ...g.set.lamps, list: [1, 2, 3, 4, 5, 6].map(fire) }; g.frame(1); assert.ok(!g.log.includes('只留路燈'), '沒拍照的那一格不動地面的燈'); assert.equal(sent()[0][N + 3], FIRES); assert.equal(sent()[0].length, N + 4, '再多也只收這麼多，不會寫出界'); g.set.lamps = null; g.frame(1); assert.equal(sent()[0][N + 3], 0, '火把滅了：歸零');
 });
 test('碼頭邊的水簾：牆點從地形來、一段牆一份網格、最後畫、不寫深度；起大浪也有（浪更高）；看不到海、沙灘、沒有牆時不畫；離圖放掉', async () => {
   const piers = new Float32Array([140, 61, 0, 4, 140, 63, 0, 4, 139, 60, 3, 4]), g = game('alberta', { piers }), hit = o => o.draws().filter(c => c[0] === 'drawElementsInstanced'); g.enter(); await ready(g); g.masks.length = 0; g.frame();

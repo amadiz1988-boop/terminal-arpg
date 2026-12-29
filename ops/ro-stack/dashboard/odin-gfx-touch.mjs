@@ -205,6 +205,8 @@ export function createTouch(world, on = { ...TOUCH.on }) {
 export const crownChance = rain => (rain <= 0.02 ? 0 : Math.min(1, rain < 1 ? 0.2 + (rain - 0.35) * 0.615 : 0.6 + (rain - 1) * 0.667));
 
 // gl、glState（odin-gfx trackGlState）、WebGL（Legacy Utils/WebGL.js）；EntityManager、Client、Camera、hero：Legacy 的物件；surface()：頭上最高面 { tex, grid }（odin-gfx-rain.mjs）；noise：雲與起伏雜訊；
+// 那一點是不是踩在水裡：格子寫著水，或地面低於這張圖的水位（海邊的淺灘格子多半只寫「可以走」）。water＝Legacy MapRenderer.water，level 往下為正
+export const wading = (Altitude, water, x, z) => Boolean(Altitude.getCellType(Math.floor(x), Math.floor(z)) & Altitude.TYPE.WATER) || (water?.vertCount > 0 && -Altitude.getCellHeight(x - 0.5, z - 0.5) > water.level);
 // height(x, z)：地面多高（往上為正）；wade(x, z)：那一格是水裡嗎（水裡的地不留腳印、不揚塵）；clock：Legacy 動畫用的時鐘（Date.now）
 // 這支很大：Windows（ANGLE D3D11）編 4～5 秒，照原廠寫法一建好就問「編好沒」會把整頁卡住，進場請求跟著逾時（12/25 量到）。
 // 有 KHR_parallel_shader_compile 就只送出去、每格問一次編好沒（問這一句不會等）；沒有的瀏覽器一問就會等，所以進場 LATE_MS 之後、真的要畫時才編

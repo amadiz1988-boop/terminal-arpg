@@ -106,7 +106,7 @@ export function createFury(data, { me = () => null, quiet = () => ({}), splash =
   const wall = (at, open = 0) => { let best = null, d = Infinity; for (const p of crash.points) { if (p.open < open) continue; const e = Math.hypot(p.x - at[0], p.z - at[1]); if (e < d) { d = e; best = p; } } return [best, d]; };
   const inland = (p, eye) => (p.x - eye[0]) * p.nx + (p.z - eye[2]) * p.nz; // 鏡頭在牆的岸上這一側幾格（負＝在海那一側）
   const spin = ([x, z], deg) => { const a = deg * Math.PI / 180; return [x * Math.cos(a) - z * Math.sin(a), z * Math.cos(a) + x * Math.sin(a)]; };
-  const facing = ({ shore }, at) => { const [, side] = ashoreOf(shore, at[0], at[1]), k = Math.min(shore.half, Math.max(-shore.half, side)); return wall([shore.o[0] + shore.along[0] * k, shore.o[1] + shore.along[1] * k])[0]; }; // 主角面前的那一點岸
+  const facing = ({ shore }, at) => { const [, side] = ashoreOf(shore, at[0], at[1]), k = Math.min(shore.half, Math.max(-shore.half, side)); return { x: shore.o[0] + shore.along[0] * k, z: shore.o[1] + shore.along[1] * k, nx: -shore.land[0], nz: -shore.land[1] }; }; // 主角面前的那一點岸。不找最近的那片牆：站在碼頭角上時最近的是旁邊那面，會當成背對著海
   // 來一道。surge：氣象事件的那一道（odin-sea-event.mjs surges；hit＝浪頂到牆的秒數），全服同一刻、同樣高。ashore：就打在事件那段岸上、漫上來，每個人看到的是同一道；離那裡很遠的人只看得到瘋狗浪，從自己面前的碼頭打上來（太斜就撞不上這面牆：最多斜 slant 度）
   function come(t, S, p, eye, yaw, surge = null, ashore = false) {
     const [a, b] = data.came, off = Math.atan2(a * p.nz - b * p.nx, a * p.nx + b * p.nz) * 180 / Math.PI, side = Math.cos(yaw) * (p.x - eye[0]) - Math.sin(yaw) * (p.z - eye[2]), roar = Boolean(surge?.rogue), sign = Math.sign(off) || 1; // off：這面牆朝外的方向離主浪向幾度
@@ -118,12 +118,12 @@ export function createFury(data, { me = () => null, quiet = () => ({}), splash =
   const over = () => { if (hero?.glass === 2) crash.veil(false); hero = null; };
   function land(t, S, eye, yaw, p, w) { // 水碰到玻璃的那一刻。撞上才問：這幾秒裡開打了、出招了、走開了，就只有浪、不上玻璃
     const at = me(); if (!at) return; if (!w) { if (okay(t, S, eye, yaw, p, Math.hypot(p.x - at[0], p.z - at[1]), -Infinity)) { splash(hero.from); hero.glass = 1; } return; }
-    const [d] = ashoreOf(w.shore, at[0], at[1]), q = quiet(); if (d > -1 && d < w.mid + 1 && inland(p, eye) - d <= ASHORE.back && okay(t, S, eye, yaw, p, 0, -Infinity, Infinity)) { splash(hero.from); hero.glass = 1; } else if (d > -1 && d < w.reach + FLOOD.spray && !q.fight && !q.cut && !q.covered) splash([0, 1], true); // 沖得到人的地方：整片沖刷；再遠（和拉得很遠看）：十幾滴
+    const [d] = ashoreOf(w.shore, at[0], at[1]), q = quiet(); if (d > -1 && Math.min(d, hero.stood ?? d) < w.mid + 1 && d < w.reach + 1 && inland(p, eye) - d <= ASHORE.back && okay(t, S, eye, yaw, p, 0, -Infinity, Infinity)) { splash(hero.from); hero.glass = 1; } else if (d > -1 && d < w.reach + FLOOD.spray && !q.fight && !q.cut && !q.covered) splash([0, 1], true); // 沖得到人的地方（看水漫過岸邊那一刻站哪：現在可能已經被推出去了）：整片沖刷；再遠（和拉得很遠看）：十幾滴
   }
   function strike(t, S, eye, yaw) {
     if (hero) {
       if (t > hero.hit + HERO.last || t < hero.hit - hero.lead - 1) return over();
-      const p = hero.wall, w = hero.ashore, far = Math.max(0, inland(p, eye)), wet = w ? hero.hit - SURGE.crest / 1000 + ASHORE.glass + Math.min(far, 20) / ASHORE.speed : hero.hit + HERO.wet + far / 40; if (!hero.soon && t >= wet - (w ? ASHORE.soon : HERO.soon)) { hero.soon = true; if (t < wet) splash(null, false, true); } if (!hero.wet && t >= wet) { hero.wet = true; if (t < wet + 1) land(t, S, eye, yaw, p, w); }
+      const p = hero.wall, w = hero.ashore, far = Math.max(0, inland(p, eye)), wet = w ? hero.hit - SURGE.crest / 1000 + ASHORE.glass + Math.min(far, 20) / ASHORE.speed : hero.hit + HERO.wet + far / 40; if (w && hero.stood === undefined && t >= hero.hit - SURGE.crest / 1000) { const at = me(); if (at) [hero.stood] = ashoreOf(w.shore, at[0], at[1]); } if (!hero.soon && t >= wet - (w ? ASHORE.soon : HERO.soon)) { hero.soon = true; if (t < wet) splash(null, false, true); } if (!hero.wet && t >= wet) { hero.wet = true; if (t < wet + 1) land(t, S, eye, yaw, p, w); }
       hero.low = (!hero.deep || Math.hypot(p.x - eye[0], p.z - eye[2]) < 45) && t > hero.hit + HERO.low[0] && t < (hero.glass && !w ? wet + HERO.low[2] : hero.hit + HERO.low[1]);
       if (hero.glass === 1 && t >= wet + 0.16) { hero.glass = 2; crash.veil(true); } else if (hero.glass === 2 && t >= wet + 1.5) { hero.glass = 0; crash.veil(false); }
       return;

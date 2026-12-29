@@ -183,6 +183,11 @@ function lampsSeen(install) {
   assert.deepEqual([look([10.5, -1, 20.5]), look([10.5, -1, 20.5])], [[1, 1], [1, 1]], '看著主角：地面、角色，火把要算'); assert.deepEqual(look([300, -1, 300]), [0, 1], '看別的地方：火把照不到，地面不算；角色照舊（腳在畫面外、身體在畫面裡的也要亮）'); assert.equal(r.gfx.diagnostics().lightList.length, 1, '挑燈本身沒變（照亮角色的還是那份）');
 }
 test('C8：照不到畫面的燈不送進著色器', () => lampsSeen(installGfx));
+test('海底的照片：火把另外交給海；拍照那一下地面一盞火把都不收，拍完還原', () => {
+  const ent = { objecttype: 0, action: 0, ACTION: { IDLE: 0, DIE: 8, SIT: 2 }, position: [10, 20, 0], direction: 4 }, sent = []; let lamps; const r = gfxRig({ install: installGfx, io: { water: { now: { step: o => { lamps = o.lamps; } }, shaders: (kind, vs, fs) => [vs, fs], compiled() {}, enter() {}, leave() {} }, EntityManager: { forEach(cb) { cb(ent); } }, hero: () => ent } });
+  r.gl.uniform1i = (l, v) => { if (l?.n === 'uG211Ln') sent.push(v); }; r.Ground.init(r.gl, {}); r.gfx.forceWeather('clear'); const look = time => { r.gfx.forceTime(Date.parse(time)); const c = camera(glMatrix, { at: [10.5, -1, 20.5], yaw: 0, pitch: 200, dist: 20, fov: 30, aspect: 0.5 }); r.advance(1100); r.Ground.render(r.gl, c.view, c.proj, null, null, { direction: [-0.5, -0.707, -0.5] }); };
+  look('2026-12-09T20:00:00+08:00'); assert.equal(lamps.list.length, 1, '主角的火把'); assert.ok(lamps.even > 0); sent.length = 0; lamps.still(true); lamps.still(false); assert.deepEqual(sent, [0, 1]); look('2026-12-09T12:55:00+08:00'); assert.equal(lamps, null, '白天沒有火把');
+});
 // C8：不會丟點的那一份（odin-map-chunks.mjs plainTwin）：只有沉浸、不在洞穴俯瞰時地面才用；房子兩份都要給參數；哪一份收到的都和原本那支一樣
 function plainToo(install, MAP = chunksModule.MAP) {
   const shot = (plain, clear = false) => { // plain：地面有沒有那一份；clear：俯視時鏡頭裡的地面是不是全都不透明。回傳：每支程式手上的值、每格問地面要不要用、畫地面時混色開著沒有
